@@ -1,7 +1,7 @@
 # Tech Spec — Avaliação e correção (prova online)
 
 **PRD:** `tasks/prd-avaliacao-e-correcao/prd.md` (RF1 a RF10; os RF11 a RF20 são a F6d)
-**Status:** em revisão (`revisao-spec.md`)
+**Status:** implementada em 28/11/2026 (revisada em `revisao-spec.md`, APROVADA na rodada 4)
 
 Decidido pelo Joaquim aqui (23/11/2026): o corte da F6d; a prova **encerra sozinha**; o Tutor trava **só na janela**.
 

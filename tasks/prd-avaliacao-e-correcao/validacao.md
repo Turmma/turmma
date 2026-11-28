@@ -1,5 +1,118 @@
 # Validação — avaliacao-e-correcao (F6, prova online)
 
+## Rodada 3 — 28/11/2026
+
+**Escopo:** funcionalidade completa (RF1 a RF10; os RF11 a RF20 são a F6d)
+**Commit validado:** `4537b707`
+**Veredito: APROVADA**
+
+Revalidação depois das duas correções da rodada 2: `263f8718` (`2026-11-28-enviaram-conta-a-vencida`, API e teste) e
+`2d4509ea` (`2026-11-28-roteiro-texto-do-tutor`, só `docs/`). De `da9a83ca` a `4537b707` o código mudou só em
+`apps/api/src/atividade/atividade-aplicada/acompanhamento.repository.ts`, `atividade-aplicada.repository.ts` e
+`apps/api/src/atividade/extensao.int.test.ts` (`git diff --stat da9a83ca..4537b707`). Nenhuma tela, nenhum contrato e
+nada do worker mudou. Os dois maiores da rodada 2 estão resolvidos, e não apareceu achado crítico nem maior.
+
+### 1. RF a RF
+
+Os RF1 a RF4 e RF6 a RF10 não têm código alterado desde a rodada 2. As linhas, os testes e as fotos dela continuam
+valendo, e os testes de evidência foram rodados de novo aqui (seção 3). O RF5 é o que a correção tocou.
+
+| RF | Situação | Código | Teste | Observação |
+|---|---|---|---|---|
+| RF1 | ATENDIDO | como na rodada 2 | `prova-online-aluno.int.test.ts`, `prova-online.int.test.ts` (verdes aqui) | sem mudança |
+| RF2 | ATENDIDO | como na rodada 2 (`atividade-aplicada.service.ts`, `mudarAJanela`, que agora devolve o `porId` com a contagem nova) | `prova-online.int.test.ts` (verde aqui) | sem mudança no comportamento da janela |
+| RF3 | ATENDIDO | como na rodada 2 | `prova-online.int.test.ts`, `prova-online-aluno.int.test.ts` (verdes aqui) | O painel segue com "1 aluno com tempo adicional", sem nome (foto abaixo) |
+| RF4 | ATENDIDO | como na rodada 2; a subconsulta das extensões virou `extensoesDaAplicacao` (`acompanhamento.repository.ts:47`), **com o mesmo texto** no acompanhamento | `extensao.int.test.ts` (23 ✅, duas vezes); e2e `professor-prova.spec.ts:90` (verde aqui) | A extensão da turma numa prova vizinha não anda o limite desta: caso novo, e a mutação 3 abaixo |
+| RF5 | ATENDIDO | `atividade-aplicada.repository.ts:154-194` (`#contandoAsVencidas`: só as aplicações abertas, as tentativas sem `enviada_em`, o limite de `limiteDaTentativa` com as extensões, as quedas e o pulso, vencida se `limite <= now()` do banco, a Tech Spec §5.5); `porId` (`:197`) e `list` (`:203`) passam por ele, e são os dois caminhos de toda leitura da professora (aplicar, listar, mudar a janela, encerrar, segunda chamada) | `extensao.int.test.ts` › "a contagem de quem enviou, na leitura da professora": "a tentativa vencida, com a janela ainda aberta, conta como enviada…" (a vencida conta, quem enviou conta uma vez, a que tem tempo, a estendida e a sem limite não, a vencida de outra prova não passa, o `porId` igual à lista, o encerramento grava o mesmo número e a encerrada não é recontada depois); "a queda fechada da API dentro da prova anda o limite…"; "a aplicação encerrada não custa a segunda ida ao banco…" | O maior 1 da rodada 2 está resolvido. Fotos: `professora--professor-turmas-01a2224c-6faf…--tab-name-Atividades--{computador,celular}.png` (a "(foco)" e a prova de 40 min de 11:31, as duas abertas e com a única tentativa vencida, dizem "Aberta para a turma · avaliativa · 1 de 1 aluno enviou"; na rodada 2, "0 de 1 aluno enviaram"); `…--tab-name-Atividades-Prova-de-estequiometria-foco--{computador,celular}.png` (o painel diz "1 de 1 aluno enviou" e o acompanhamento, "Tempo esgotado": os dois números batem). Resta a frase "Os alunos estão respondendo…" com ninguém mais fazendo: menor, já no `TODO.md:4685` |
+| RF6 | ATENDIDO | como na rodada 2; `indisponibilidadesDesde` e `ultimoPulsoDaApi` (`acompanhamento.repository.ts:51`, `:55`), mesmo texto | `pulso.int.test.ts`, `prova-online-aluno.int.test.ts` (verdes aqui); o caso novo da queda fechada na contagem | A carga (`carga:prova`, `estado.md`, 28/11 ~10:15) não foi refeita: o caminho do aluno não mudou. A leitura da professora ganhou uma consulta por leitura de aplicação aberta (provado pelo caso que conta consultas); o cenário de carga dela está no `TODO.md:4686` |
+| RF7 | ATENDIDO | sem mudança | rodada 2 | fotos da rodada 2 |
+| RF8 | ATENDIDO | sem mudança | rodada 2 | idem |
+| RF9 | ATENDIDO | sem mudança | e2e `professor-prova.spec.ts:138` (verde aqui, duas vezes) | idem |
+| RF10 | ATENDIDO | sem mudança no serviço; `segunda-chamada.service.ts:53` devolve o `porId` com a contagem nova | `segunda-chamada.int.test.ts` (verde aqui); e2e `professor-prova.spec.ts:192` (verde aqui) | idem |
+
+RF: 10 atendidos, 0 parciais, 0 não atendidos, 0 não verificáveis.
+
+Provas de mutação, todas no código novo (cada uma aplicada, só o bloco "a contagem de quem enviou" rodado e o arquivo
+restaurado com `git checkout --`; a árvore terminou limpa):
+
+| RF | Cláusula removida | Teste que ficou vermelho |
+|---|---|---|
+| RF5 (a encerrada fica como o encerramento gravou) | o filtro `lida.estado === 'aberta'` de `#contandoAsVencidas` vira `… \|\| true` | "a tentativa vencida, com a janela ainda aberta…" (a Bia, que tinha tempo, é recontada depois do encerramento) e "a aplicação encerrada não custa a segunda ida ao banco…" (`expected 2 to be 1`) |
+| RF5 (quem enviou conta uma vez) | `isNull(tentativaAtividade.enviadaEm)` da consulta das tentativas | "a tentativa vencida…", `extensao.int.test.ts:586` (o Caio, que enviou e cujo limite passou, contado duas vezes) |
+| RF4 e RF5 (a extensão de outra prova não entra no limite) | em `extensoesDaAplicacao`, `extensao_de_tempo.atividade_aplicada_id = <aplicação>` vira `<aplicação> is not null` | "a tentativa vencida…" (`:586`: a extensão de 120 min da prova vizinha tira a Ana de vencida) e "a queda fechada…" (`:616`). A mesma subconsulta serve o acompanhamento: a mutação pega os dois leitores |
+
+### 2. Regras de negócio, casos de borda e critério de pronto
+
+Sem mudança desde a rodada 2, salvo o que segue.
+
+| Item | Situação | Evidência |
+|---|---|---|
+| Regra: a vencida sem envio conta como enviada em toda leitura (Tech Spec §5.5) | cumprida | RF5 acima. Na fronteira exata, a contagem usa `limite <= now()` (a do encerramento, §5.5) e o acompanhamento `agora > limite`: diferem num instante só, sem efeito em nota nem em correção. Menor, já no `TODO.md:4684` |
+| Regra: tudo por escola e ano letivo, em turma e disciplina de vínculo confirmado | cumprida | `#contandoAsVencidas` só recebe linhas de `#lidas` (o alcance da professora) e repete a escola e o ano do contexto na consulta (`atividade-aplicada.repository.ts:172-178`); a junção com `atividade_aplicada` leva escola, ano e id. O isolamento de `extensao.int.test.ts` (verde) segue valendo |
+| Regra 70 | cumprida | a correção só conta; não cria lote, não aprova, não grava nada (a contagem não escreve no banco) |
+| Pronto: o roteiro da demonstração conferido contra `e2e/roteiro-da-demonstracao.spec.ts` | cumprido | `docs/roteiro-da-demonstracao.md:226-227` diz "Avaliação: o Tutor fica pausado durante a prova, da abertura até ela fechar.", igual a `AVISO_DA_PROVA` (`apps/web/src/areas/aluno/atividades.ts:27`) e ao que o e2e espera (`roteiro-da-demonstracao.spec.ts:482`). O maior 2 da rodada 2 está resolvido. Os e2e que ainda citam "até quem dá a aula encerrar" (`aluno-inicio.spec.ts:18`, `aluno-atividade.spec.ts:19`, `professor-turma-atividades.spec.ts:73`) montam avaliativa **sem** janela, cujo texto de antes da F6 ficou de propósito (rodada 2) |
+| Os demais itens do critério de pronto e o "Pronto quando" do roadmap | cumpridos | como na rodada 2 |
+
+### 3. Portão
+
+| Portão | Resultado |
+|---|---|
+| `npm run typecheck`, `npm run lint`, `npm run test:infra` | não rodados: suíte inteira, na esteira (D79) |
+| `npm run test` | não rodado inteiro. Rodados isolados, como evidência: `apps/api/src/atividade/extensao.int.test.ts` três vezes no mesmo banco, sem `EDUCA_BANCO_NOVO` (23 ✅ cada; a terceira depois dos arquivos que também gravam em `indisponibilidade`, para conferir a dependência da tabela global que o `test-engineer` registrou); junto com `prova-online`, `prova-online-aluno`, `segunda-chamada` e `pulso` (5 arquivos, 98 ✅); 3 mutações, todas vermelhas |
+| `npm run test:e2e` | rodado `e2e/professor-prova.spec.ts` (`node tools/ci/e2e.ts --manter-ambiente`), que subiu o ambiente 0 com a árvore de `4537b707`, e de novo com o ambiente de pé: 12 ✅ e 12 ✅ nos dois projetos. Os casos levaram de 9,9 a 23,5 s, com a máquina carregada (`uptime`: carga média de 29 a 37). Na rodada 2, com a máquina calma, foram de 7,4 a 12,3 s. O arquivo não mudou desde então (menor, seção 4) |
+| Esteira do GitHub | conferida no fechamento, pelo Orquestrador: não entra no veredito |
+| Revisões com veto registradas e aprovadas | ✅ `2026-11-28-enviaram-conta-a-vencida`: os seis obrigatórios do documento (`test-engineer`, `revisor-geral`, `tenancy-guardian`, `privacy-guardian`, `conformidade-reviewer`, `infra-guardian`), com o `test-engineer` reprovando na 1ª e aprovando na 2ª, e o `revisor-geral` reprovando na 2ª e aprovando na 3ª; a última rodada de cada um é APROVADO. `2026-11-28-roteiro-texto-do-tutor`: `test-engineer` e `revisor-geral`, APROVADO na 1ª. As 12 tarefas como na rodada 1 |
+
+Dependências: o `node_modules` estava em dia com o `package-lock.json`, e não precisou de `npm ci`.
+
+### 4. Achados
+
+**Críticos**
+- Nenhum.
+
+**Maiores**
+- Nenhum. Os dois da rodada 2 estão resolvidos (seções 1 e 2).
+
+**Menores**
+- `e2e/professor-prova.spec.ts` (`:138` levou 21,6 e 23,5 s no chromebook; `:90`, 16,7 e 19,1 s): o prazo é de 30 s e os
+  casos passaram, mas com a máquina a carga média de 29 a 37. Na rodada 2, com a máquina calma, foram de 7,4 a 12,3 s.
+  Não mudou nada no arquivo nem na tela que ele percorre. Ainda assim, se a esteira mostrar o caso perto do prazo, ele vai
+  ao lote de e2e perto do prazo. Dono: o Orquestrador, ao ler a esteira no fechamento.
+- As recomendações das duas correções têm destino gravado no `TODO.md` (`:4683` a `:4688`): o arquivo próprio do limite
+  da tentativa, a fronteira `limite === agora`, a frase `oQueFazer` com ninguém mais fazendo, a leitura da professora no
+  cenário de carga, a coluna qualificada em `extensoesDaAplicacao` e a guarda que confere as frases do roteiro com o e2e.
+  Nada a fazer aqui, salvo conferir que ficam no `TODO.md`.
+- Seguem sem destino, e o `estado.md` os leva ao `TODO.md` no fechamento: os menores da rodada 2, seção 4. São os textos
+  "para a turma" de `aprovar.ts:141` e `:151`, o título do caso em `atividades.test.ts:42`, o "Enviar a prova" cortado no
+  celular (`ProvaEmFoco.tsx`), o título com reticências a 360 px (`ListItem.tsx:64`) e o `Status: em revisão` de
+  `techspec.md:4`, que é do Arquiteto. Também seguem os menores da rodada 1, que a rodada 2 repetiu na sua última linha
+  de menores.
+
+**Positivos**
+- A correção pegou um defeito dela mesma que só o teste com os casos vizinhos revelava: a subconsulta das extensões numa
+  consulta de uma tabela só, em que o drizzle não qualifica a coluna e a igualdade vale para toda linha. Ela tornou isso
+  determinístico com a prova vizinha estendida em 120 min. A mutação 3 mostra que o caso pega o vazamento entre provas da
+  mesma escola nos dois leitores.
+- O custo da leitura ficou medido no teste: a encerrada continua com uma consulta e a aberta passa a duas, contadas no
+  pool. É regra 80 provada, e não só declarada.
+
+### 5. Conclusão
+
+APROVADA. Os dez RF estão atendidos. O RF5 agora vale também na leitura da professora: a tentativa vencida conta como
+enviada com a janela aberta, como a Tech Spec §5.5 pede, e a foto mostra a contagem e o acompanhamento dizendo o mesmo.
+O roteiro da demonstração diz o texto da tela. Os testes de evidência rodados estão verdes, inclusive no banco acumulado,
+e as três mutações no código novo ficaram vermelhas. Não há crítico nem maior, e os menores vão ao `TODO.md` no
+fechamento.
+
+### 6. Pendências herdadas
+
+| Pendência | Destino |
+|---|---|
+| Os menores da seção 4 e os das rodadas 1 e 2 sem destino | `TODO.md`, no fechamento, pelo Orquestrador |
+| A premissa do `blur` no ChromeOS com leitor de tela (Tech Spec §12) | etapa 5 da AIA, na F6d |
+| Commits `Fora do processo:` com código da spec | nenhum (`git log origin/develop..HEAD -i --grep='^Fora do processo:'` sem resultado). De `da9a83ca` a `4537b707`, o único commit com código é `263f8718` (`(correção 2026-11-28-enviaram-conta-a-vencida)`); os outros são a correção só de `docs/`, os encontros de linha e os registros de estado |
+| O ambiente de teste 0 deste andar | subido de novo pelo e2e, com a árvore de `4537b707` (web, API e workers de pé); a vitrine cheia continua com as provas sintéticas das rodadas 1 e 2 |
+
 ## Rodada 2 — 28/11/2026
 
 **Escopo:** funcionalidade completa (RF1 a RF10; os RF11 a RF20 são a F6d)
