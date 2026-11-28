@@ -699,6 +699,7 @@ determinístico, **sem IA**; a conferência humana dos casos duvidosos; o **lan�
 entrando no lote com validação registrada (D56); e a AIA da correção de objetiva reaberta antes do PRD. Em discursiva no
 papel a IA não lê nem corrige (D55). **Em aberto** (`docs/decisoes-em-aberto.md`): retenção da imagem de conferência,
 leitura no navegador ou no servidor, e se a fase vem antes ou depois da F9 no piloto.
+**Referência da folha:** `docs/referencias/f6b/` (modelo de folha óptica e os ajustes conversados em 28/11/2026).
 
 **Pronto quando:** o professor imprime a prova com N versões e uma folha por aluno; a foto das folhas corrige pelo gabarito
 da versão certa; a marcação duvidosa cai na conferência ou no lançamento manual; teste prova que o QR não carrega gabarito e
