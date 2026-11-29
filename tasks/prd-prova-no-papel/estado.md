@@ -1,9 +1,9 @@
 # Estado da execução — prova-no-papel
 
 ## Agora
-- **Espero:** linha 1 (`Implementador`): 4.0 (grande), 1ª tentativa, partida às 13:53 de 29/11; 1ª rodada reprovada (revisor-geral, test-engineer; ordem em `<l1>/.processo/ordens/4_task-r1.md`); o envio da Mesa falhou no socket do Maestri às 15:43 e a vigia repassou a ordem às 16:17; 2ª rodada: ESCALADA (test-engineer reprovou 2 seguidas; ordem `4_task-r2.md`, só teste e bloco de mutação); diagnóstico do `Arquiteto` às 16:47 (`<l1>/.processo/ordens/diagnostico-4.md`: a correção da r1 gerou os dois itens da r2; não é desenho; só teste e 4_task.md); `PEDIDO de retomada` às 16:5x para a 3ª rodada (reabre test-engineer e revisor-geral); linha 2 (`Implementador 2`): ociosa, nada parte até a 4.0; linha 3 (`Implementador 3`): ociosa desde o encontro da correção `encerrar-provas-com-modo-imutavel`; nada parte até a 4.0. A 19.0 para no Joaquim (imprimir e fotografar 24 folhas). Vigia ligada.
-- **Devo ainda:** M1 e M2 da retro da F6 ficam no `TODO.md`, por correção (fora desta spec). A referência da folha de resposta está em `docs/referencias/f6b/` (`3d951159`). Esteira: VERMELHA em `4c678644` (3.0), corrigida por `encerrar-provas-com-modo-imutavel` (`941e79b6`); ler a de `0be0b19b` no próximo encontro. **Antes da partida da 9.0:** pedir ao `Arquiteto` uma linha no contexto do `9_task.md` (a Mesa da 8.0 pediu: o Tutor da turma já pausa na janela da prova, para ninguém ler isso como falha do convocado).
-- **Base:** `spec/prova-no-papel` em `0be0b19b`
+- **Espero:** linha 1 (`Implementador`): 5.0, 1ª tentativa, partida às 17:2x de 29/11, com `DIVERGÊNCIA` de desenho (auditoria por alvo, D85, contra os arquivos previstos): triada pelo `Arquiteto` (opção A ampliada: as duas ações na lista por alvo, 0072 como a 0048; techspec §7 e 6_task.md editados sem commit no L1, vão no commit da 5.0); `PEDIDO de retomada` enviado e conferido, espero o `RELATÓRIO`; linha 2 (`Implementador 2`): 12.0, 1ª tentativa, partida às 17:2x; linha 3 (`Implementador 3`): 19.0, 1ª tentativa, partida às 17:2x: na 19.1 gera o PDF em `~/Documents/turmma-19-folhas/` e mandou `BLOQUEIO` às ~17:30: parada do Joaquim aberta (ver "Esperando o Joaquim"); o `Implementador 3` espera as fotos, sem mais nada a fazer. Linhas 1 e 2 seguem. Vigia ligada.
+- **Devo ainda:** M1 e M2 da retro da F6 ficam no `TODO.md`, por correção (fora desta spec). A referência da folha de resposta está em `docs/referencias/f6b/` (`3d951159`). Esteira: verde em `0be0b19b`; ler a de `b3b1dede` (4.0) no próximo encontro. **Antes da partida da 9.0:** pedir ao `Arquiteto` uma linha no contexto do `9_task.md` (a Mesa da 8.0 pediu: o Tutor da turma já pausa na janela da prova, para ninguém ler isso como falha do convocado).
+- **Base:** `spec/prova-no-papel` em `b3b1dede`
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -17,8 +17,15 @@
 | 3.0 | `073f7fc3` | Sonnet 5.5 | 2 | 1ª: revisor-geral reprovou (ordem de 14 itens; o 1 pela opção a: `FOLHA_NAO_E_DESTA_PROVA`, 404, em shared e core); 2ª: todos aprovaram. Sem tela. Corredor de mutações preso por laço infinito às 11:15, refeito com teto por corrida. Itens no TODO.md: §4 do id malformado (Arquiteto), código de folha na 5.0, lista sem paginação, CREATE OR REPLACE TRIGGER, aceito do cenarios.md, predicado de vínculo |
 | correção `versoes-acima-das-ordens-na-tela` | `5970b672` | Sonnet 5.5 | 3 | da 11.0. Divergência da Mesa 3 (duas `ordensPossiveis`) triada: casa única no shared, depois da 3.0. Todos aprovaram (test-engineer e revisor-geral na 3ª). Telas não vistas: fica para o Validador, a 360 px. TODO.md: caso de integração com questoes no corpo do aplicar; nota na 3_task.md (mutações citam o código antigo) |
 | correção `encerrar-provas-com-modo-imutavel` | `941e79b6` | Sonnet 5.5 | 1 | da 3.0 (esteira 46286494509). O teste da 1.0 convertia a online em papel por UPDATE, que o gatilho da 0071 recusa; o EXPLAIN caía por provas deixadas abertas. Só teste, trigger intacto. Todos aprovaram na 1ª. TODO.md: afterEach no lugar de apagar no fim do it |
+| 4.0 | `0e042e89` | Sonnet 5.5 | 3 | 1ª: revisor-geral e test-engineer reprovaram (12 itens: medida [C] com 20 questões, vaga vencida sem 300 ms, `maiorTrechoMs`); 2ª: ESCALADA do test-engineer, diagnóstico do Arquiteto (a correção da r1 gerou os itens da r2); 3ª: todos aprovaram. Sem tela. Perdeu ~1 h: laço de pgrep preso e envio da Mesa falho no socket |
 
 ## Esperando o Joaquim
+
+## 29/11 ~17:30 — 19.1 fotos das folhas (linha 3)
+Decisão: imprimir, preencher e fotografar as 24 folhas da turma sintética, e avisar quando as fotos caírem.
+Contexto: PDF em `~/Documents/turmma-19-folhas/turma-19.pdf` (só as páginas 3, 6 … 72, A4, 100%); o que marcar e como fotografar em `roteiro.md` na mesma pasta; fotos `folha-01.jpg` … `folha-24.jpg` em `~/Documents/turmma-19-folhas/fotos/` (pasta ainda não existe).
+Opções: fotografar agora | adiar (a linha 3 fica parada; 5.0 e 12.0 não dependem e seguem)
+Recomendo: fotografar quando der; só a 19.0 depende disso, as linhas 1 e 2 correm.
 ## O que falhou
 - 29/11: esteira vermelha em `841cfde` (1.0): `prova-online.int.test.ts` exige que todo check do schema esteja na 0068, e o `tentativa_atividade_envio_valido` da 1.0 não está. Correção `check-envio-na-0068` na linha 1.
 - 29/11: esteira vermelha em `4c678644` (3.0): 5 casos de `apps/worker/test/encerrar-provas.int.test.ts` (da 1.0) recusados pelo trigger `exigir_modo_e_versoes_imutaveis` da 3.0, e o EXPLAIN dos índices. Correção `encerrar-provas-com-modo-imutavel` na linha 3.
