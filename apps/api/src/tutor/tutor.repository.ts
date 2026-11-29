@@ -238,6 +238,7 @@ export class TutorDoAlunoRepository {
    * segunda chamada). É a consulta do caminho quente do Tutor (roda a cada turno): desce pela turma, no índice `(escola_id, turma_id, id)`, e a tentativa e o
    * convocado entram pela chave única de cada um. A prova que ainda não abriu (`abre_em` no futuro, pelo `now()` do banco) não entra; a sem janela entra sempre; a
    * segunda chamada só entra para o convocado. Separada para o `EXPLAIN` do teste ler o `.toSQL()` desta mesma consulta.
+   * `iniciadaEm` e `limiteBaseEm` servem só à prova online: a prova no papel não os lê (`#quemTrava` a decide pela janela), e ninguém os reaproveita fora da trava (D66).
    */
   consultaDasAvaliativasAbertas(turmaId: string) {
     const { escolaId, anoLetivoId, alunoId } = this.#aluno()
@@ -245,6 +246,7 @@ export class TutorDoAlunoRepository {
       .select({
         id: atividadeAplicada.id,
         titulo: artefato.titulo,
+        modo: atividadeAplicada.modo,
         fechaEm: atividadeAplicada.fechaEm,
         iniciadaEm: tentativaAtividade.iniciadaEm,
         limiteBaseEm: tentativaAtividade.limiteBaseEm,
@@ -276,6 +278,7 @@ export class TutorDoAlunoRepository {
    * (com as extensões da turma) **ou o limite dele, o que vier depois**. O aluno estendido segue travado depois do `fecha_em`, e o colega sem extensão destrava;
    * a segunda chamada trava só o convocado. A avaliativa sem janela (a de antes da F6) trava enquanto está aberta. O limite é o `limiteDaTentativa`, com as
    * indisponibilidades e a lacuna aberta, a mesma função do PUT: a queda da API não destrava o Tutor no meio da prova. Só o título sai, para a tela dizer qual.
+   * **A prova no papel** (`modo = 'papel_foto'`) trava a turma pela janela da aplicação e nada mais: do `abre_em` ao `fecha_em`, sem ler a tentativa (a lida não tem `limite_base_em`), as extensões nem as quedas.
    *
    * **O limite, a extensão e o tempo adicional servem só a esta conferência e nunca entram no contexto do modelo** (D66; regra 70, item 4d): a memória do Tutor é o trabalho do
    * aluno, e o tempo que ele teve é adaptação (regra 20, item 3). Quem reaproveitar esta consulta para outra coisa não leva estes campos para a memória nem para o pedido ao provedor.
@@ -290,7 +293,13 @@ export class TutorDoAlunoRepository {
     const { escolaId, anoLetivoId, alunoId } = this.#aluno()
     const quedas = new QuedasDaApiRepository(this.banco)
     for (const candidata of await this.consultaDasAvaliativasAbertas(turmaId)) {
+      // Sem janela trava enquanto aberta (a avaliativa de antes da F6). O papel nunca chega a esta linha: os checks `atividade_aplicada_papel_avaliativa_com_janela` e `atividade_aplicada_janela_inteira` lhe dão `abre_em` e `fecha_em`.
       if (candidata.fechaEm === null) return { titulo: candidata.titulo }
+      // No papel só a janela decide, e não o `estado`: a aplicação segue `aberta` depois do `fecha_em` até a rotina que a encerra rodar.
+      if (candidata.modo === 'papel_foto') {
+        if (candidata.agora.getTime() < candidata.fechaEm.getTime()) return { titulo: candidata.titulo }
+        continue
+      }
       // Só as extensões que alcançam este aluno: a da turma e as dele, desta prova. A função do limite e a soma abaixo repetem o filtro; o do banco poupa ler a dos colegas.
       const extensoes = await this.banco
         .select({ alunoId: extensaoDeTempo.alunoId, minutos: extensaoDeTempo.minutos })

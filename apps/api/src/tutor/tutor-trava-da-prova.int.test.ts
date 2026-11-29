@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
 import { chamar, type RespostaHttp, type TestApi } from '../../test/test-api.js'
 import { FilaDeIa } from '../../test/fila-de-ia.fixture.js'
+import { conteudoDeTeste, criarAtividade, rotasDaAtividade } from '../../test/atividade.fixture.js'
 import { comoPessoa, dispararExecucao, execucaoTerminada, montarEscolaComAssistente, zerarLimiteDePedidosDeIa, type EscolaComAssistente } from '../../test/escola-assistente.fixture.js'
 import { aplicarAtividade, citacaoDoPrimeiroTrecho, encerrarAtividade, fakeModelEnv, HABILIDADE_LIMITANTE, lancarLote, startFakeModel, type FakeModel } from '../../test/escola-tutor.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../test/sessao.fixture.js'
@@ -31,6 +32,8 @@ describe('o Tutor travado por aluno durante a prova', () => {
   let quedasAntes: Array<{ id: string; inicio: Date; fim: Date }> = []
   /** As provas que o caso semeou: a `afterEach` as encerra, passe ou falhe o caso, e o Tutor da turma volta a ficar livre para o seguinte. */
   const abertas: Array<{ escola: EscolaComAssistente; id: string }> = []
+  /** As provas no papel que o caso aplicou: a rotina de encerrar é da 6.0, e o banco só deixa encerrar a do papel com a marca `educa.encerra_papel` na transação. */
+  const abertasNoPapel: Array<{ escola: EscolaComAssistente; id: string }> = []
 
   const sql = <Row extends Record<string, unknown> = Record<string, unknown>>(texto: string, valores: unknown[] = []) => bancada.pool.query<Row>(texto, valores)
   const enviar = async (sessao: TestSessao, corpo: Record<string, unknown>): Promise<RespostaHttp> => chamar(api.url, 'POST', '/v1/tutor/mensagens', await sessao.tokenNovo(), { chaveEnvio: randomUUID(), ...corpo })
@@ -93,6 +96,52 @@ describe('o Tutor travado por aluno durante a prova', () => {
     abertas.push({ escola, id })
     return id
   }
+  /**
+   * Uma prova no papel aberta na turma da escola, aplicada pela rota da 2.0 (`modo: 'papel_foto'`, uma versão, sem embaralhar), com a janela `abre` e `fecha` em minutos a partir de agora, pelo relógio do banco. A rota só
+   * aceita o dia que vem, por isso a aplicação nasce amanhã e o caso a move por SQL, como o `semear` faz com a online.
+   */
+  const semearNoPapel = async (escola: EscolaComAssistente, opcoes: { titulo: string; abre: number; fecha: number }): Promise<string> => {
+    const artefatoId = await criarAtividade(bancada, escola, { conteudo: conteudoDeTeste(escola.materialId, opcoes.titulo) })
+    const amanha = Date.now() + 24 * 60 * 60_000
+    const resposta = await rotasDaAtividade(api).aplicar(escola.professora, {
+      artefatoId,
+      turmaId: escola.turma,
+      avaliativa: true,
+      modo: 'papel_foto',
+      versoes: 1,
+      janela: { abreEm: new Date(amanha).toISOString(), fechaEm: new Date(amanha + 90 * 60_000).toISOString() },
+      embaralhar: { questoes: false, alternativas: false },
+    })
+    const id = resposta.corpo['id']
+    if (resposta.status !== 201 || typeof id !== 'string') throw new Error(`prova no papel de teste não aplicada: ${String(resposta.status)} ${resposta.corpo.erro?.codigo ?? ''}`)
+    abertasNoPapel.push({ escola, id })
+    await moverJanela(escola, id, opcoes.abre, opcoes.fecha)
+    return id
+  }
+  const moverJanela = (escola: EscolaComAssistente, id: string, abre: number, fecha: number) =>
+    sql(`update atividade_aplicada set abre_em = now() + $3 * interval '1 minute', fecha_em = now() + $4 * interval '1 minute' where escola_id = $1 and id = $2`, [escola.escolaId, id, abre, fecha])
+  const encerrarNoPapel = async (escola: EscolaComAssistente, id: string): Promise<void> => {
+    const cliente = await bancada.pool.connect()
+    try {
+      await cliente.query('begin')
+      await cliente.query(`select set_config('educa.encerra_papel', 'sim', true)`)
+      await cliente.query(`update atividade_aplicada set estado = 'encerrada', encerrada_em = now() where escola_id = $1 and id = $2`, [escola.escolaId, id])
+      await cliente.query('commit')
+    } catch (erro) {
+      await cliente.query('rollback')
+      throw erro
+    } finally {
+      cliente.release()
+    }
+  }
+  /** A tentativa que a leitura da folha cria (5.0), por SQL: já iniciada e enviada, com o envio `papel` e sem `limite_base_em`, como os checks da 1.0 exigem. */
+  const lida = (escola: EscolaComAssistente, aluno: TestSessao, aplicacao: string) =>
+    sql(`insert into tentativa_atividade (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, iniciada_em, enviada_em, envio) values ($1, $2, $3, $4, now() - interval '40 minutes', now() - interval '30 minutes', 'papel')`, [
+      escola.escolaId,
+      escola.anoLetivoId,
+      aplicacao,
+      aluno.usuarioId,
+    ])
   const pulsouHa = (segundos: number) => sql('update pulso_da_api set ultimo_em = now() - make_interval(secs => $1::double precision)', [segundos])
   /** Uma queda da API já fechada, de `de` a `ate` minutos a partir de agora (negativos). */
   const caiu = (de: number, ate: number) => sql(`insert into indisponibilidade (inicio, fim) values (now() + $1 * interval '1 minute', now() + $2 * interval '1 minute')`, [de, ate])
@@ -116,6 +165,7 @@ describe('o Tutor travado por aluno durante a prova', () => {
 
   afterEach(async () => {
     for (const { escola, id } of abertas.splice(0)) await encerrarAtividade(bancada, escola, id)
+    for (const { escola, id } of abertasNoPapel.splice(0)) await encerrarNoPapel(escola, id)
     await sql('delete from indisponibilidade')
   })
 
@@ -304,6 +354,70 @@ describe('o Tutor travado por aluno durante a prova', () => {
     })
   })
 
+  describe('a prova no papel (prova-no-papel, 8.0)', () => {
+    it('dentro da janela trava a turma da prova, e só ela: o aluno da outra turma da escola segue livre, e o da turma da prova é travado pela rota', async () => {
+      const daTurma = await novoAluno(a)
+      const daOutra = await novoAluno(a, a.outraTurma)
+      await semearNoPapel(a, { titulo: 'Prova no papel do 2ºB', abre: -10, fecha: 30 })
+      expect(await titulosDaTrava(a, daTurma)).toBe('Prova no papel do 2ºB')
+      expect(await titulosDaTrava(a, daOutra, a.outraTurma)).toBeUndefined()
+      expect(await enviar(daTurma, { texto: 'o que é mol?' })).toMatchObject({ status: 409, corpo: { erro: { codigo: 'TUTOR_PAUSADO_EM_AVALIACAO' } } })
+      expect((await enviar(daOutra, { texto: 'o que é mol?' })).status).toBe(202)
+    })
+
+    it('a prova no papel de amanhã não trava; aberta há um minuto, trava', async () => {
+      const aluno = await novoAluno(a)
+      const prova = await semearNoPapel(a, { titulo: 'Prova no papel de amanhã', abre: 24 * 60, fecha: 25 * 60 })
+      expect(await titulosDaTrava(a, aluno)).toBeUndefined()
+      await moverJanela(a, prova, -1, 60)
+      expect(await titulosDaTrava(a, aluno)).toBe('Prova no papel de amanhã')
+    })
+
+    it('depois do `fecha_em` o Tutor responde, mesmo com a aplicação ainda aberta e a tentativa lida (sem `limite_base_em`); com o fim adiante, a mesma prova trava', async () => {
+      const aluno = await novoAluno(a)
+      const prova = await semearNoPapel(a, { titulo: 'Prova no papel que acabou', abre: -60, fecha: 10 })
+      await lida(a, aluno, prova)
+      expect(await titulosDaTrava(a, aluno)).toBe('Prova no papel que acabou')
+      await moverJanela(a, prova, -60, -1)
+      expect(await sql<{ estado: string }>('select estado from atividade_aplicada where escola_id = $1 and id = $2', [a.escolaId, prova])).toMatchObject({ rows: [{ estado: 'aberta' }] })
+      expect(await titulosDaTrava(a, aluno)).toBeUndefined()
+      expect((await enviar(aluno, { texto: 'o que é mol?' })).status).toBe(202)
+    })
+
+    it('a extensão de tempo não existe no papel: a que sobrou na aplicação não estica a janela, e a mesma extensão numa prova online da outra turma segura o aluno dela', async () => {
+      const doPapel = await novoAluno(a)
+      const daOnline = await novoAluno(a, a.outraTurma)
+      const papel = await semearNoPapel(a, { titulo: 'Prova no papel com sobra', abre: -60, fecha: -5 })
+      await lida(a, doPapel, papel)
+      await estendeu(a, papel, null, 30)
+      const online = await semear(a, { titulo: 'Prova online estendida', turmaId: a.outraTurma, abre: -60, fecha: -5 })
+      await estendeu(a, online, null, 30)
+      expect(await titulosDaTrava(a, daOnline, a.outraTurma)).toBe('Prova online estendida')
+      expect(await titulosDaTrava(a, doPapel)).toBeUndefined()
+    })
+
+    it('duas provas no papel abertas na turma: a primeira por id já fechou e a aplicação segue aberta, a segunda está na janela, e o Tutor trava pela segunda', async () => {
+      const aluno = await novoAluno(a)
+      const tituloDe = new Map<string, string>()
+      for (const titulo of ['Prova no papel de Matemática', 'Prova no papel de História']) tituloDe.set(await semearNoPapel(a, { titulo, abre: 24 * 60, fecha: 25 * 60 }), titulo)
+      // A ordenação de texto do JS bate com a ordem do uuid do Postgres porque o uuid sai em hexadecimal minúsculo, e a consulta lê por `id` crescente.
+      const [primeira, segunda] = [...tituloDe.keys()].sort()
+      if (primeira === undefined || segunda === undefined) throw new Error('as duas provas no papel não foram semeadas')
+      await moverJanela(a, primeira, -120, -60)
+      await moverJanela(a, segunda, -10, 30)
+      expect(await titulosDaTrava(a, aluno)).toBe(tituloDe.get(segunda))
+    })
+
+    it('a prova no papel já fechada, ainda aberta e de menor id não esconde a prova online da mesma turma que está na janela', async () => {
+      const aluno = await novoAluno(a)
+      const papel = await semearNoPapel(a, { titulo: 'Prova no papel que fechou', abre: -120, fecha: -60 })
+      const online = await semear(a, { titulo: 'Prova online na janela', abre: -10, fecha: 30 })
+      // A consulta lê por `id` crescente e o papel é criado primeiro, com a rota e o artefato no meio: o `continue` só é exercido se o papel vier antes.
+      expect(papel < online).toBe(true)
+      expect(await titulosDaTrava(a, aluno)).toBe('Prova online na janela')
+    })
+  })
+
   describe('o escopo (regra 10)', () => {
     it('o repository no contexto da A, com a turma, o aluno e o ano da B, não alcança a prova da B na janela; a B, no contexto dela, sim', async () => {
       const alunoDaB = await novoAluno(b)
@@ -314,6 +428,16 @@ describe('o Tutor travado por aluno durante a prova', () => {
       expect(await ler(a.escolaId, b.anoLetivoId)).toBeUndefined()
       expect(await ler(b.escolaId, a.anoLetivoId)).toBeUndefined()
       expect((await ler(b.escolaId, b.anoLetivoId))?.titulo).toBe('Prova da escola B')
+    })
+
+    it('a prova no papel da B, na janela, lida no contexto da A com a turma, o aluno e o ano da B, não é alcançada; a B, no contexto dela, a alcança', async () => {
+      const alunoDaB = await novoAluno(b)
+      await semearNoPapel(b, { titulo: 'Prova no papel da escola B', abre: -10, fecha: 30 })
+      const contexto = (escolaId: string, anoLetivoId: string): RequestContext => ({ requisicaoId: randomUUID(), escolaId, usuarioId: alunoDaB.usuarioId, papel: 'aluno', sessaoId: alunoDaB.sessaoId, anoLetivoId })
+      const ler = (escolaId: string, anoLetivoId: string) => runInContext(contexto(escolaId, anoLetivoId), () => new TutorDoAlunoRepository(bancada.banco).avaliativaAberta(b.turma))
+      expect(await ler(a.escolaId, b.anoLetivoId)).toBeUndefined()
+      expect(await ler(b.escolaId, a.anoLetivoId)).toBeUndefined()
+      expect((await ler(b.escolaId, b.anoLetivoId))?.titulo).toBe('Prova no papel da escola B')
     })
 
     it('a extensão e a tentativa da B não esticam a trava da A: o aluno da A sem a extensão dele destrava', async () => {

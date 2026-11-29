@@ -50,9 +50,9 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
   - [ ] 7.3 A origem no `GET /correcao` e as contagens no registro da validação
   - [ ] 7.4 Testes: RF15, RF16, função suspensa, corridas com o encerrar
 
-- [ ] **8.0 — O Tutor da turma trava só no dia e no horário da prova no papel**
-  - [ ] 8.1 `#quemTrava` com a prova no papel, sem `limite_base_em`
-  - [ ] 8.2 Testes
+- [x] **8.0 — O Tutor da turma trava só no dia e no horário da prova no papel**
+  - [x] 8.1 `#quemTrava` com a prova no papel, sem `limite_base_em`
+  - [x] 8.2 Testes
 
 - [ ] **9.0 — Segunda chamada no papel: só quem ficou sem folha, com versões novas e folhas só dos convocados**
   - [ ] 9.1 `segunda-chamada` no papel; o alcance pelo convocado
