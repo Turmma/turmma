@@ -17,10 +17,11 @@ interface Resposta {
   readonly corpo?: unknown
 }
 
-type Rota = 'atividades' | 'prova' | 'responder' | 'enviar' | 'diagnostico' | 'conversa' | 'mensagens' | 'memoria' | 'execucao'
+type Rota = 'atividades' | 'comecar' | 'prova' | 'responder' | 'enviar' | 'diagnostico' | 'conversa' | 'mensagens' | 'memoria' | 'execucao'
 
 const ROTAS: readonly { readonly rota: Rota; readonly metodo: string; readonly caminho: RegExp }[] = [
   { rota: 'atividades', metodo: 'GET', caminho: /^\/v1\/minhas-atividades$/ },
+  { rota: 'comecar', metodo: 'POST', caminho: /^\/v1\/atividades-aplicadas\/([^/]+)\/comecar$/ },
   { rota: 'prova', metodo: 'GET', caminho: /^\/v1\/atividades-aplicadas\/([^/]+)\/prova$/ },
   { rota: 'responder', metodo: 'PUT', caminho: /^\/v1\/atividades-aplicadas\/([^/]+)\/respostas\/([^/]+)$/ },
   { rota: 'enviar', metodo: 'POST', caminho: /^\/v1\/atividades-aplicadas\/([^/]+)\/enviar$/ },
@@ -137,7 +138,8 @@ export class AlunoApiMock {
     }
     const prova = this.provas.get(id)
     if (prova === undefined) return apiError(404, 'NAO_ENCONTRADO')
-    if (rota === 'prova') return { status: 200, corpo: prova }
+    // A tela de hoje começa a prova antes de lê-la; a atividade encerrada ou enviada volta a ser lida como antes (a tentativa já existe).
+    if (rota === 'prova' || rota === 'comecar') return { status: 200, corpo: { ...prova, comecou: true, tempo: { limiteEm: null, agora: new Date().toISOString(), envio: null } } }
     if (prova.enviadaEm !== null || prova.estado === 'encerrada') return apiError(409, 'ATIVIDADE_ENCERRADA')
     if (rota === 'enviar') {
       const enviadaEm = new Date().toISOString()
@@ -201,14 +203,16 @@ export function minhaAtividade(campos: Partial<MinhaAtividade> = {}): MinhaAtivi
     respondidas: 0,
     aplicadaEm: '2026-10-05T13:00:00.000Z',
     enviadaEm: null,
+    janela: null,
+    duracaoMin: null,
     ...campos,
   }
 }
 
 export const QUESTOES_SINTETICAS: ProvaResponse['questoes'] = [
-  { numero: 1, enunciado: 'Qual é a massa molar da água, H₂O?', alternativas: ['16 g/mol', '18 g/mol', '20 g/mol', '34 g/mol'] },
-  { numero: 2, enunciado: 'Na reação N₂ + 3 H₂ → 2 NH₃, quantos mols de amônia se formam a partir de 6 mol de H₂?', alternativas: ['2 mol', '3 mol', '4 mol', '6 mol'] },
-  { numero: 3, enunciado: 'Em uma reação química, o que é o reagente limitante?', alternativas: ['O que acaba primeiro', 'O que sobra no fim', 'O produto em maior quantidade', 'O de maior massa molar'] },
+  { numero: 1, enunciado: 'Qual é a massa molar da água, H₂O?', alternativas: ['16 g/mol', '18 g/mol', '20 g/mol', '34 g/mol'], ordemDasAlternativas: [0, 1, 2, 3] },
+  { numero: 2, enunciado: 'Na reação N₂ + 3 H₂ → 2 NH₃, quantos mols de amônia se formam a partir de 6 mol de H₂?', alternativas: ['2 mol', '3 mol', '4 mol', '6 mol'], ordemDasAlternativas: [0, 1, 2, 3] },
+  { numero: 3, enunciado: 'Em uma reação química, o que é o reagente limitante?', alternativas: ['O que acaba primeiro', 'O que sobra no fim', 'O produto em maior quantidade', 'O de maior massa molar'], ordemDasAlternativas: [0, 1, 2, 3] },
 ]
 
 /** A prova de uma atividade da lista, como o aluno a recebe: sem gabarito. */

@@ -781,7 +781,51 @@ export const ACOES_DE_AUDITORIA = {
   'atividade.aplicada': {
     entidade: 'atividade_aplicada',
     antes: null,
-    depois: z.strictObject({ artefatoId: z.uuid(), turmaId: z.uuid(), avaliativa: z.boolean(), versaoAdaptada: z.boolean() }),
+    depois: z.strictObject({ artefatoId: z.uuid(), turmaId: z.uuid(), avaliativa: z.boolean(), versaoAdaptada: z.boolean(), comTempoAdicional: z.number().int().nonnegative() }),
+    finalidade: null,
+  },
+  /**
+   * O professor mudou a janela, a duração ou o tempo adicional de uma prova, antes de alguém começar (avaliacao-e-correcao, 1.0; RF2; Tech Spec, seção 7). `entidadeId` é a atividade aplicada;
+   * `antes` e `depois` levam a janela e a duração e **só a contagem** dos alunos com tempo adicional: nunca o `alunoId` com o percentual nem os minutos por aluno, porque tempo adicional é adaptação,
+   * dado sensível (regra 20, item 3; D35), e a auditoria da escola não pode virar a lista de quem a tem.
+   */
+  'atividade.janela_alterada': {
+    entidade: 'atividade_aplicada',
+    antes: z.strictObject({ janela: z.strictObject({ abreEm: z.iso.datetime(), fechaEm: z.iso.datetime() }).nullable(), duracaoMin: z.number().int().nullable(), comTempoAdicional: z.number().int().nonnegative() }),
+    depois: z.strictObject({ janela: z.strictObject({ abreEm: z.iso.datetime(), fechaEm: z.iso.datetime() }).nullable(), duracaoMin: z.number().int().nullable(), comTempoAdicional: z.number().int().nonnegative() }),
+    finalidade: null,
+  },
+  /**
+   * O professor deu minutos a mais a um aluno ou à turma durante a prova (avaliacao-e-correcao, 5.0; RF4; Tech Spec, seção 7). `entidadeId` é a atividade aplicada; `depois` leva só o **escopo** (`aluno` ou
+   * `turma`): nunca os minutos nem o `alunoId`, porque tempo a mais é adaptação, dado sensível (regra 20, item 3; D35), e a auditoria da escola não pode virar a lista de quem o recebeu. Quem deu e quando está na
+   * linha da extensão. O pedido repetido (a mesma `chave`) não grava outra.
+   */
+  'atividade.tempo_estendido': {
+    entidade: 'atividade_aplicada',
+    antes: null,
+    depois: z.strictObject({ escopo: z.enum(['aluno', 'turma']) }),
+    finalidade: null,
+  },
+  /**
+   * O professor reabriu a prova em segunda chamada para quem não a enviou (avaliacao-e-correcao, 9.0; RF10; Tech Spec §5.9). `entidadeId` é a aplicação **nova**; `depois` diz de qual original ela é,
+   * a turma e só as **contagens** (quantos convocados, quantos com tempo adicional): nunca o `alunoId` nem o percentual, porque quem faltou e quem tem tempo a mais é dado do aluno, e tempo adicional é
+   * adaptação, dado sensível (regra 20, item 3; D35). Quem foi convocado está na linha de `convocado_da_segunda_chamada`.
+   */
+  'atividade.segunda_chamada_aplicada': {
+    entidade: 'atividade_aplicada',
+    antes: null,
+    depois: z.strictObject({ segundaChamadaDe: z.uuid(), turmaId: z.uuid(), convocados: z.number().int().min(1), comTempoAdicional: z.number().int().nonnegative() }),
+    finalidade: null,
+  },
+  /**
+   * A rotina do sistema encerrou uma prova vencida (avaliacao-e-correcao, 6.0; RF5 e RF6; Tech Spec §5.6 e §7). `entidadeId` é a atividade aplicada, e o autor é o operador `rotina`: nenhuma pessoa a encerrou.
+   * **Uma por aplicação, nunca por tentativa nem por aluno**: `depois` leva a turma e só a **contagem** de tentativas que o limite tinha vencido, porque quem teve tempo a mais, quem faltou e quem saiu da aba
+   * não é assunto da auditoria da escola (D35, D70). O lote que nasce da correção é o `entrega` pendente, que a professora aprova (regra 70, item 1): a rotina nunca decide nota.
+   */
+  'atividade.encerrada_pelo_limite': {
+    entidade: 'atividade_aplicada',
+    antes: null,
+    depois: z.strictObject({ turmaId: z.uuid(), vencidas: z.number().int().nonnegative() }),
     finalidade: null,
   },
   /**

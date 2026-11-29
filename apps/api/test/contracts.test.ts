@@ -316,6 +316,58 @@ describe('contratos de saída: nenhuma resposta traz credencial, segredo ou iden
     expect(shared.usoDoAlunoSchema.safeParse({ ...aluno, erro: 'IA_INDISPONIVEL' }).success).toBe(false)
   })
 
+  it('avaliacao-e-correcao 5.0: `GET …/acompanhamento` entra na varredura e traz, por aluno, só o id, o nome, a situação e o `limiteEm`: nunca saída da aba, tempo adicional, percentual nem quem deu a extensão (D70, D88)', () => {
+    expect(esquemasDeResposta.map(([nome]) => nome)).toContain('acompanhamentoResponseSchema')
+    const campos = camposDoEsquema(shared.acompanhamentoResponseSchema)
+    expect(campos).toEqual(['atividadeAplicadaId', 'agora', 'alunos', 'alunos[].alunoId', 'alunos[].nome', 'alunos[].situacao', 'alunos[].limiteEm'])
+    expect(campos.filter((campo) => /saida|tempoAdicional|percentual|concedid|adicional/i.test(campo))).toEqual([])
+    expect(problemasDoContrato('acompanhamentoResponseSchema', shared.acompanhamentoResponseSchema)).toEqual([])
+    // O aluno é estrito: a contagem de saídas, posta no acompanhamento, é recusada.
+    const aluno = { alunoId: randomUUID(), nome: 'Aluno Sintético', situacao: 'fazendo', limiteEm: new Date().toISOString() }
+    expect(shared.acompanhamentoDoAlunoSchema.safeParse(aluno).success).toBe(true)
+    expect(shared.acompanhamentoDoAlunoSchema.safeParse({ ...aluno, saidas: 2 }).success).toBe(false)
+    expect(shared.acompanhamentoDoAlunoSchema.safeParse({ ...aluno, saidasDaAba: 2 }).success).toBe(false)
+  })
+
+  it('avaliacao-e-correcao 8.0: só a `correcao` do professor (o lote e a abertura do destaque) traz `saidasDaAba`, e opcional; nenhum outro contrato, do aluno, da coordenação nem da rede, tem campo de saída da aba (D70, D88)', () => {
+    const comSaida = esquemasDeResposta.filter(([, esquema]) => camposDoEsquema(esquema).some((campo) => /saidas?(daaba)?$/i.test(campo))).map(([nome]) => nome)
+    expect(comSaida.sort()).toEqual(['correcaoDoLoteResponseSchema', 'destaqueAbertoResponseSchema'])
+    // No lote, a contagem é por aluno (`destaques[]` e `outras[]`); no registro da validação, só a marca de que a coluna foi mostrada, sem número.
+    expect(camposDoEsquema(shared.correcaoDoLoteResponseSchema).filter((campo) => /saida/i.test(campo)).sort()).toEqual(['destaques[].saidasDaAba', 'outras[].saidasDaAba', 'validacao.apresentado.saidaDaAbaMostrada'])
+    expect(shared.loteApresentadoSchema.shape.saidaDaAbaMostrada.safeParse(true).success).toBe(true)
+    expect(shared.loteApresentadoSchema.shape.saidaDaAbaMostrada.safeParse(3).success).toBe(false)
+    // É opcional: a atividade sem prova nem tem o campo.
+    const aluno = { alunoId: randomUUID(), nome: 'Aluno Sintético', acertos: 1, total: 2, emBranco: 0 }
+    expect(shared.correcaoDoAlunoSchema.safeParse(aluno).success).toBe(true)
+    expect(shared.correcaoDoAlunoSchema.safeParse({ ...aluno, saidasDaAba: 3 }).success).toBe(true)
+    // A saída é contagem inteira, nunca um horário nem uma lista de instantes.
+    expect(shared.correcaoDoAlunoSchema.safeParse({ ...aluno, saidasDaAba: -1 }).success).toBe(false)
+    expect(shared.correcaoDoAlunoSchema.safeParse({ ...aluno, saidasDaAba: '3' }).success).toBe(false)
+    expect(shared.correcaoDoAlunoSchema.safeParse({ ...aluno, saidas: [new Date().toISOString()] }).success).toBe(false)
+  })
+
+  it('avaliacao-e-correcao 3.0: o que o aluno lê da prova (`comecar`, `prova`, `tempo`, `minhas-atividades`) leva só o `limiteEm` dele, e nunca a saída da aba, o tempo adicional nem o percentual', () => {
+    const doAluno = {
+      provaOnlineResponseSchema: shared.provaOnlineResponseSchema,
+      provaAntesDeComecarResponseSchema: shared.provaAntesDeComecarResponseSchema,
+      provaEmAndamentoResponseSchema: shared.provaEmAndamentoResponseSchema,
+      tempoResponseSchema: shared.tempoResponseSchema,
+      minhasAtividadesResponseSchema: shared.minhasAtividadesResponseSchema,
+    }
+    for (const [nome, esquema] of Object.entries(doAluno)) {
+      const campos = camposDoEsquema(esquema)
+      for (const proibido of ['saida', 'saidas', 'tempoAdicional', 'adicional', 'percentual', 'extensao', 'concedidoPor', 'concedida']) {
+        // A exceção é uma só, e antiga: `adaptacao.tempoExtraPercentual` é o da **versão adaptada**, que vale para a turma inteira que a recebeu (MVP, A2), e não o de um aluno (D35).
+        expect(campos.filter((campo) => campo !== 'adaptacao.tempoExtraPercentual' && campo.toLowerCase().includes(proibido.toLowerCase())), `${nome}: ${proibido}`).toEqual([])
+      }
+    }
+    expect(camposDoEsquema(shared.tempoResponseSchema).sort()).toEqual(['agora', 'envio', 'limiteEm'])
+    // O contrato é estrito: o campo a mais (o percentual do aluno) é recusado, e não repassado.
+    const tempo = { limiteEm: new Date().toISOString(), agora: new Date().toISOString(), envio: null }
+    expect(shared.tempoResponseSchema.safeParse(tempo).success).toBe(true)
+    expect(shared.tempoResponseSchema.safeParse({ ...tempo, percentual: 50 }).success).toBe(false)
+  })
+
   it('e-mail é recusado em contrato que pode chegar ao aluno, e só passa em contrato declarado da equipe', () => {
     const comEmail = z.object({ itens: z.array(z.object({ usuarioId: z.uuid(), email: z.email() })) })
     expect(problemasDoContrato('alunosDaTurmaResponseSchema', comEmail)).toEqual(['alunosDaTurmaResponseSchema: itens[].email (email)'])

@@ -259,6 +259,10 @@ professor, sem valor nem texto sugerido pela IA (D55).
 - A tela **grava o registro da validação**: o que foi apresentado, quais destaques foram
   abertos, quem confirmou e quando (D56). É esse registro que prova, para a escola e para a
   fiscalização, que houve validação qualificada — e não um clique
+- **No lote de uma prova avaliativa, a coluna "Saiu da aba"** (D70, D88; seção 1.6) vem ao lado de cada
+  aluno, sempre com o aviso fixo acima da lista e da tabela. Não é destaque, não trava o botão de aprovar e
+  não muda a ordem. O registro da validação guarda **só que a coluna foi mostrada**, sem a contagem de
+  ninguém
 
 O desenho da tela, com a cor própria da ação oficial, está na seção 11.5.
 
@@ -275,9 +279,15 @@ O desenho da tela, com a cor própria da ação oficial, está na seção 11.5.
 ### 1.6 Prova online: saída da aba (D70)
 
 - Antes de começar, o aluno lê que sair da aba da prova é mostrado ao professor
-- O professor vê o fato ("saiu da aba 3 vezes"), junto dos outros destaques do lote. Nada
-  acontece sozinho com a prova nem com a nota
-- Não existe fora de avaliação, não vira histórico do aluno e não aparece para a coordenação
+- O professor vê o fato **só no lote**, na coluna "Saiu da aba" (o número de vezes naquela prova), para
+  todo aluno, sempre com o aviso fixo acima: "Conta as vezes em que a aba da prova perdeu o foco. Leitor
+  de tela, teclado virtual e avisos do sistema também contam. Sozinho, não indica cola." Em tela
+  estreita (360 px), a contagem vai dentro do cartão do aluno, com o mesmo rótulo
+- **A saída da aba não é destaque**: não entra na lista "Abra estes N antes de aprovar", não trava a
+  aprovação, não muda a ordem nem a correção, e nada acontece sozinho com a prova nem com a nota
+- Cada saída conta uma vez na tentativa, e o reenvio da mesma saída não soma. Não existe fora de avaliação
+  (a atividade sem prova nem tem a coluna), não é somada entre provas, não vira histórico do aluno, não
+  aparece para a coordenação, nem em Hoje e Turmas, e o registro da validação não guarda a contagem
 
 ### 1.7 Turmas e a turma aberta (X3, tarefas 9.0 a 13.0)
 
@@ -366,6 +376,41 @@ atividade", leva a Criados já filtrado pela turma e pelo tipo; sem atividade, o
   correção" (ou "Ver a correção", se já decidida), "Corrigir de novo" (só quando a atividade encerrou sem
   correção que valha) e "Encerrar a atividade" (só na aberta, com a confirmação que diz o que acontece). O id
   de outra turma ou inexistente não abre painel, e a lista segue (regra 10, item 6)
+- **A prova** (avaliacao-e-correcao, 10.0; RF1 a RF3). "Aplicar à turma", com "É avaliativa", pede a **janela**
+  ("Abre em", "Fecha em", no horário da escola; o navegador não decide o fuso), a "Duração (minutos)" (de 5 a 300,
+  opcional), "Embaralhar questões", "Embaralhar alternativas" e o **"Tempo adicional"** por aluno: uma lista de uma
+  coluna em qualquer largura, um seletor por aluno ("Sem tempo adicional", "+25%", "+50%", "+100%"), sem campo de
+  motivo (é adaptação, dado sensível). Cada campo tem rótulo e o erro dele (`FormField`); o tempo que não cabe é erro
+  do "Fecha em": "O tempo adicional não cabe na janela: com 40 min e +50%, a janela precisa de 60 min." A confirmação
+  traz o resumo da prova ("7ºA · abre 24/11 às 10:00 · fecha às 11:40 · 40 min · 2 alunos com tempo adicional": o
+  fim leva o dia só quando não é o da abertura, e nunca diz quais alunos). A prática não tem nenhum desses campos, e
+  a avaliativa **não aplica sem janela** (a API recusa). No painel, a prova aparece em uma frase, e **"Mudar janela"**
+  (horário e duração, com o resumo da janela nova e "Ninguém começou ainda") só existe na aberta que ninguém
+  começou; com alguém começado, o botão some e a API responde `PROVA_JA_COMECOU`
+- **Acompanhar a prova** (avaliacao-e-correcao, 11.0; RF4, RF5, RF10). O painel de uma avaliativa com janela traz a
+  seção **"Acompanhar"**: um cartão por aluno da turma, em ordem de nome, com a situação **em texto** ("Não começou",
+  "Fazendo · termina às 10:42", "Enviou", "Tempo esgotado"; o horário é o da escola, nunca o do navegador). A leitura
+  é uma só (`acompanhamento`), **relida a cada 15 s enquanto a prova está aberta e a janela está à vista**, e mora
+  no painel de Atividades: **nunca na aba Hoje**, que a professora projeta em sala. Só situação: nada de saída da
+  aba (é do lote, D70 e D88), de percentual de tempo adicional nem de "parado há X min" (regra 70, item 7), e
+  "Tempo esgotado" não diz falta nem consequência. Dois alunos com o mesmo nome são dois cartões, "(1 de 2)" e
+  "(2 de 2)": o contrato traz o nome, sem matrícula. Com falha e sem leitura, a mensagem com "Tentar de novo"; a
+  releitura que falha deixa o último acompanhamento
+- **Estender** (RF4). Cada cartão de quem ainda não enviou tem **"Estender"**, e a seção, **"Estender a turma
+  toda"**. O diálogo pergunta **"Mais quantos minutos?"** (de 1 a 120), deixa escolher entre o aluno e a turma toda
+  e **diz o efeito antes de confirmar**: "Ana Souza termina às 10:52 em vez de 10:42." (no fuso da escola); para
+  quem ainda não começou, os minutos a mais; para a turma, o que anda junto, inclusive o fim da janela. A extensão
+  fica registrada com o nome da professora, sem motivo. O pedido sai uma vez só (duplo clique) e leva uma `chave`
+  por pedido: o reenvio depois da falha repete a chave, e outros minutos ou outro alvo levam outra. A resposta
+  troca o limite no cartão sem esperar a releitura, e a leitura que estava no ar é descartada. Alvos de 44 px
+- **Segunda chamada** (RF10). Na prova **já encerrada** que não é ela mesma uma segunda chamada, **"Segunda
+  chamada"** abre o diálogo: os convocados **por nome**, em lista de **uma coluna** (só quem não começou a prova),
+  a janela nova, a duração (a da prova, já preenchida) e o tempo adicional por convocado. A confirmação diz os
+  convocados, a janela, a duração e **quantos** têm tempo adicional (nunca quais). Nasce uma aplicação própria, com
+  correção em lote próprio; o embaralhamento é o da original
+- **Encerrar a prova** diz quantos ainda fazem: "3 alunos ainda estão fazendo. As respostas salvas deles vão para
+  a correção." (a contagem é a do acompanhamento, relida na abertura do diálogo; com ninguém fazendo, a frase não
+  aparece, e sem a leitura a confirmação segue sem ela)
 - **Aprovar não é daqui**: é a tela de revisar, onde cada destaque se abre (seção 11.5). A aba não diz nota,
   média, conceito nem pontuação, e nada ordena por acerto
 
@@ -515,6 +560,21 @@ uma linha de Eu, e o "Sair" fica à vista na casca em todo lugar e também é um
   fixa chega, com o caminho para um adulto (D36; D80, item 7)
 - **Tarefas** são as atividades e as provas atribuídas pelo professor, em Para fazer, Entregues e
   Corrigidas, e a tarefa aberta, no endereço de Atividades (X4). O desenho das duas está na 11.5
+- **A prova online, do lado do aluno** (avaliacao-e-correcao, tarefa 12.0; RF5 a RF8). Na lista, a prova com janela diz **"Abre em
+  24/11 às 10:00"** antes de abrir e **"Fechou"** depois (a hora é a da escola; o servidor tem a palavra final), e a linha da prova diz
+  **"N respostas ainda não chegaram"** enquanto a fila do app ainda tem escolha a enviar. Abrir a prova que não começou leva a
+  **"Antes de começar"**: a duração (**a do aluno, sem a palavra "adicional"**), a hora em que a janela fecha, o aviso de que **sair da aba
+  aparece para o professor e que nada acontece com a prova**, e como sair (D70). **Nenhuma questão aparece antes do "Começar"**, e o endereço
+  da prova digitado antes de começar leva de volta a "Antes de começar": o aviso não se pula. "Começar" cria a tentativa e abre
+  **`/aluno/prova/:id`**, uma **tela de foco, fora da casca** (sem lateral, sem barra de baixo, sem o Tutor, que fica pausado na avaliação). No alto, uma **faixa de uma linha**
+  também a 360 px: o relógio ("Faltam 38 min", em minutos inteiros, **contado pelo relógio do servidor**, e não pelo do computador), o
+  "Salvando…" ou "Salvo" e o **"Sair da prova", de um clique e sem confirmação** (D59: sair nunca é mais difícil que entrar; o relógio segue, e voltar
+  mostra o mesmo). Sem rede, a tela diz **"Sem conexão. Suas respostas ficam guardadas e seguem quando a rede voltar. O tempo continua."**: a resposta
+  nunca se perde na queda (regra 80, item 6), a fila segue depois do "Sair", e na volta da rede cada computador espera de 0 a 5 s antes de reenviar, para a
+  sala inteira não bater na API no mesmo segundo. O fim (o tempo acabou, a professora encerrou, o aluno enviou) tira a questão da tela e leva o foco
+  a um aviso que se lê na hora, com o número das respostas que ainda não chegaram. **A prova embaralhada** (a ordem das questões e das alternativas é a do aluno) mostra as
+  letras na ordem que ele vê, e o que a tela manda e o diagnóstico mostram é pelo índice original da alternativa. Acessibilidade: o relógio **não** fica em região viva
+  (leria sozinho a cada minuto); o leitor de tela recebe um aviso educado a 10, 5 e 1 min, e o fim é o único aviso imediato
 - **Eu** é **"Como estou indo"**, só do próprio aluno: uma linha por tarefa de correção aprovada,
   com "N de M certas" e as habilidades a rever (a questão sem habilidade da BNCC conta no "N de M", e **não ganha linha** em
   "Para rever": a API só manda habilidade com código, D66; classificacao-bncc, 12.0); as linhas **Privacidade** ("Meus dados", do F3),

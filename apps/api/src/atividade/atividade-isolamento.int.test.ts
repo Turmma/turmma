@@ -1,5 +1,5 @@
-import { runInContext, type RequestContext } from '@educa/core'
-import { desempenhoDaTurmaResponseSchema, minhasAtividadesResponseSchema, provaResponseSchema, type PapelDeUsuario } from '@educa/shared'
+import { CorrecaoDeObjetivaRepository, EncerramentoDaProvaRepository, runInContext, type RequestContext } from '@educa/core'
+import { desempenhoDaTurmaResponseSchema, minhasAtividadesResponseSchema, provaEmAndamentoResponseSchema, type PapelDeUsuario } from '@educa/shared'
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
@@ -208,7 +208,7 @@ describe('isolamento da atividade e da correção', () => {
     it('professora e coordenação não têm as rotas do aluno, e o aluno não tem as da professora', async () => {
       const antes = await retrato()
       for (const sessao of [a.professora, a.coordenacao]) {
-        for (const resposta of [await rotas.minhas(sessao), await rotas.prova(sessao, aberta), await rotas.responder(sessao, aberta, 1, 0), await rotas.enviar(sessao, aberta), await rotas.diagnostico(sessao, aprovada.id)]) {
+        for (const resposta of [await rotas.minhas(sessao), await rotas.comecar(sessao, aberta), await rotas.prova(sessao, aberta), await rotas.tempo(sessao, aberta), await rotas.responder(sessao, aberta, 1, 0), await rotas.enviar(sessao, aberta), await rotas.diagnostico(sessao, aprovada.id)]) {
           expect(erro(resposta)).toEqual(NAO_ENCONTRADO)
         }
       }
@@ -220,11 +220,11 @@ describe('isolamento da atividade e da correção', () => {
 
     it('cada aluno só lê e grava o que é dele: a colega da mesma turma não vê a resposta do Caio, e a dela não troca a dele', async () => {
       // Caio marcou a alternativa 0 na questão 1 da atividade aberta. A Bia abre a mesma prova e marca outra.
-      const daBia = provaResponseSchema.parse((await rotas.prova(bia, aberta)).corpo)
+      const daBia = provaEmAndamentoResponseSchema.parse((await rotas.comecar(bia, aberta)).corpo)
       expect(daBia.respostas).toEqual([])
       expect((await rotas.responder(bia, aberta, 1, 3)).status).toBe(200)
-      expect(provaResponseSchema.parse((await rotas.prova(a.aluno, aberta)).corpo).respostas).toEqual([{ questao: 1, alternativa: 0, sequencia: 1 }])
-      expect(provaResponseSchema.parse((await rotas.prova(bia, aberta)).corpo).respostas).toEqual([{ questao: 1, alternativa: 3, sequencia: 1 }])
+      expect(provaEmAndamentoResponseSchema.parse((await rotas.prova(a.aluno, aberta)).corpo).respostas).toEqual([{ questao: 1, alternativa: 0, sequencia: 1 }])
+      expect(provaEmAndamentoResponseSchema.parse((await rotas.prova(bia, aberta)).corpo).respostas).toEqual([{ questao: 1, alternativa: 3, sequencia: 1 }])
       expect(await sql('select aluno_id, alternativa from resposta_atividade where atividade_aplicada_id = $1 order by alternativa', [aberta])).toEqual([
         { aluno_id: a.aluno.usuarioId, alternativa: 0 },
         { aluno_id: bia.usuarioId, alternativa: 3 },
@@ -265,10 +265,10 @@ describe('isolamento da atividade e da correção', () => {
         'lote da aplicação': () => new CorrecaoRepository(banco).loteDaAplicacao(corrigida.id),
         'lote por id': () => new CorrecaoRepository(banco).lote(corrigida.entregaId),
         'lote travado': () => new CorrecaoRepository(banco).lockLote(corrigida.entregaId),
-        'lote vigente': () => new CorrecaoRepository(banco).hasLoteVigente(corrigida.id),
-        'respostas da aplicação': () => new CorrecaoRepository(banco).respostasPorAluno(corrigida.id),
+        'lote vigente': () => new CorrecaoDeObjetivaRepository(banco).hasLoteVigente(corrigida.id),
+        'respostas da aplicação': () => new CorrecaoDeObjetivaRepository(banco).respostasPorAluno(corrigida.id),
         'correções do lote': () => new CorrecaoRepository(banco).correcoesDoLote(corrigida.entregaId),
-        'histórico aprovado': () => new CorrecaoRepository(banco).historicoAprovado([a.aluno.usuarioId], a.quimica),
+        'histórico aprovado': () => new CorrecaoDeObjetivaRepository(banco).historicoAprovado([a.aluno.usuarioId], a.quimica),
         'validação do lote': () => new CorrecaoRepository(banco).validacao(aprovada.entregaId),
         'turma da escola': () => new DesempenhoRepository(banco).turmaDaEscola(a.turma),
         'disciplinas da professora': () => new DesempenhoRepository(banco).disciplinasDaProfessora(a.turma),
@@ -312,10 +312,10 @@ describe('isolamento da atividade e da correção', () => {
         'aplicação travada': () => new AtividadeAplicadaRepository(banco).lock(aplicacaoId),
         'lote da aplicação': () => new CorrecaoRepository(banco).loteDaAplicacao(aplicacaoId),
         'lote por id': () => new CorrecaoRepository(banco).lote(entregaId),
-        'lote vigente': () => new CorrecaoRepository(banco).hasLoteVigente(aplicacaoId),
-        'respostas da aplicação': () => new CorrecaoRepository(banco).respostasPorAluno(aplicacaoId),
+        'lote vigente': () => new CorrecaoDeObjetivaRepository(banco).hasLoteVigente(aplicacaoId),
+        'respostas da aplicação': () => new CorrecaoDeObjetivaRepository(banco).respostasPorAluno(aplicacaoId),
         'correções do lote': () => new CorrecaoRepository(banco).correcoesDoLote(entregaId),
-        'histórico aprovado': () => new CorrecaoRepository(banco).historicoAprovado([antigo.usuarioId], a.quimica),
+        'histórico aprovado': () => new CorrecaoDeObjetivaRepository(banco).historicoAprovado([antigo.usuarioId], a.quimica),
         'validação do lote': () => new CorrecaoRepository(banco).validacao(entregaId),
         'turma da escola': () => new DesempenhoRepository(banco).turmaDaEscola(anterior.turmaId),
         'disciplinas da professora': () => new DesempenhoRepository(banco).disciplinasDaProfessora(anterior.turmaId),
@@ -347,7 +347,7 @@ describe('isolamento da atividade e da correção', () => {
       for (const [escolaId, anoLetivoId] of [[b.escolaId, a.anoLetivoId], [a.escolaId, outroAno]] as const) {
         const comoProfessora = <T>(funcao: () => Promise<T>) => runInContext(contexto(escolaId, anoLetivoId, a.professora, 'professor'), funcao)
         const comoAluno = <T>(funcao: () => Promise<T>) => runInContext(contexto(escolaId, anoLetivoId, a.aluno, 'aluno'), funcao)
-        await comoProfessora(() => new AtividadeAplicadaRepository(banco).encerrar(aberta))
+        await comoProfessora(() => new EncerramentoDaProvaRepository(banco).encerrar(aberta))
         expect(await comoProfessora(() => new CorrecaoRepository(banco).openDestaque(corrigida.entregaId, bia.usuarioId))).toBe(false)
         expect(await comoProfessora(() => new CorrecaoRepository(banco).aprovar(corrigida.entregaId))).toBe(false)
         await comoAluno(() => new MinhaAtividadeRepository(banco).send(aberta))

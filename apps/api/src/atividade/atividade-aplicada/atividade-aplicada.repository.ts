@@ -1,8 +1,9 @@
-import { artefato, atividadeAplicada, entrega, requireAnoEmCurso, requireEscolaId, requestSessao, tentativaAtividade, turma, usuario, vinculo, type Database, type DatabaseTransaction } from '@educa/core'
-import type { AtividadesAplicadasQuery, EstadoDeAtividadeAplicada, EstadoDeEntrega, TipoDeArtefato } from '@educa/shared'
-import { and, desc, eq, lt, sql, type AnyColumn, type SQL } from 'drizzle-orm'
-import { InvariantException } from '@educa/shared'
+import { artefato, atividadeAplicada, convocadoDaSegundaChamada, entrega, requireAnoEmCurso, requireEscolaId, requestSessao, tempoAdicional, tentativaAtividade, turma, usuario, vinculo, type AplicacaoTravada, type Database, type DatabaseTransaction } from '@educa/core'
+import type { AtividadesAplicadasQuery, Embaralhar, EstadoDeAtividadeAplicada, EstadoDeEntrega, JanelaDaProva, PercentualDeTempoAdicional, TempoAdicionalDoAluno, TipoDeArtefato } from '@educa/shared'
+import { and, desc, eq, inArray, isNotNull, isNull, lt, notInArray, or, sql, type AnyColumn, type SQL } from 'drizzle-orm'
+import { InvariantException, limiteDaTentativa } from '@educa/shared'
 import { comVinculoConfirmadoDoProfessor, disciplinaDoArtefato } from '../../assistente/turma-do-professor.repository.js'
+import { extensoesDaAplicacao, indisponibilidadesDesde, ultimoPulsoDaApi } from './acompanhamento.repository.js'
 
 /** Uma atividade aplicada como a professora da turma a lê: só contagem de participação, sem aluno. */
 export interface AplicacaoLida {
@@ -15,6 +16,14 @@ export interface AplicacaoLida {
   readonly questoes: number
   readonly aplicadaEm: Date
   readonly encerradaEm: Date | null
+  readonly abreEm: Date | null
+  readonly fechaEm: Date | null
+  readonly duracaoMin: number | null
+  readonly embaralharQuestoes: boolean
+  readonly embaralharAlternativas: boolean
+  readonly segundaChamadaDe: string | null
+  /** Quantos alunos têm tempo adicional nesta prova: só a contagem, nunca quais nem o percentual. */
+  readonly comTempoAdicional: number
   readonly alunos: number
   readonly iniciaram: number
   readonly enviaram: number
@@ -30,19 +39,41 @@ export interface ArtefatoParaAplicar {
   readonly entregaEstado: EstadoDeEntrega | null
 }
 
-/** A atividade aplicada travada para o encerramento, com o conteúdo do artefato, que tem o gabarito. */
-export interface AplicacaoTravada {
-  readonly id: string
-  readonly turmaId: string
-  readonly estado: EstadoDeAtividadeAplicada
-  readonly disciplinaId: string
-  readonly conteudo: unknown
-}
-
 export interface NovaAplicacao {
   readonly turmaId: string
   readonly artefatoId: string
   readonly avaliativa: boolean
+  readonly janela?: JanelaDaProva | undefined
+  readonly duracaoMin?: number | undefined
+  readonly embaralhar: Embaralhar
+  /** A original de que esta é a segunda chamada (RF10); ausente na prova de primeira chamada. */
+  readonly segundaChamadaDe?: string | undefined
+}
+
+/**
+ * A aplicação travada para mudar a janela (`for update`), com o que decide se pode e o que a mudança parcial completa: o estado,
+ * se é avaliativa, a turma (de onde vêm os alunos do tempo adicional) e a janela e a duração de **agora**, lidas depois da trava.
+ */
+export interface AplicacaoParaMudarAJanela {
+  readonly id: string
+  readonly turmaId: string
+  readonly estado: EstadoDeAtividadeAplicada
+  readonly avaliativa: boolean
+  readonly janela: JanelaDaProva | undefined
+  readonly duracaoMin: number | undefined
+  readonly embaralhar: Embaralhar
+}
+
+/** A original da segunda chamada, como a professora a alcança: o que decide se ela pode ser reaberta, e o que a segunda chamada herda dela. */
+export interface OriginalDaSegundaChamada {
+  readonly id: string
+  readonly turmaId: string
+  readonly artefatoId: string
+  readonly estado: EstadoDeAtividadeAplicada
+  readonly avaliativa: boolean
+  /** Nulo na original; a segunda chamada de uma segunda chamada não existe (RF10). */
+  readonly segundaChamadaDe: string | null
+  readonly embaralhar: Embaralhar
 }
 
 /** Quantos alunos a turma tem agora: vínculo de aluno `confirmado`, de usuário ativo. Só a contagem. */
@@ -59,6 +90,9 @@ const tentativasDaAplicacao = (condicao: SQL = sql`true`): SQL<number> =>
  */
 const loteMaisNovo = sql<{ id: string; estado: EstadoDeEntrega } | null>`(select jsonb_build_object('id', ${entrega.id}, 'estado', ${entrega.estado}) from ${entrega} where ${entrega.escolaId} = ${atividadeAplicada.escolaId} and ${entrega.anoLetivoId} = ${atividadeAplicada.anoLetivoId} and ${entrega.turmaId} = ${atividadeAplicada.turmaId} and ${entrega.atividadeAplicadaId} = ${atividadeAplicada.id} order by ${entrega.id} desc limit 1)`
 
+/** Quantos alunos da aplicação têm tempo adicional: a contagem, nunca quais. */
+const comTempoAdicionalDaAplicacao = sql<number>`(select count(*)::int from ${tempoAdicional} where ${tempoAdicional.escolaId} = ${atividadeAplicada.escolaId} and ${tempoAdicional.atividadeAplicadaId} = ${atividadeAplicada.id})`
+
 const colunas = {
   id: atividadeAplicada.id,
   artefatoId: atividadeAplicada.artefatoId,
@@ -69,6 +103,13 @@ const colunas = {
   questoes: sql<number>`jsonb_array_length(${artefato.conteudo} -> 'questoes')`,
   aplicadaEm: atividadeAplicada.aplicadaEm,
   encerradaEm: atividadeAplicada.encerradaEm,
+  abreEm: atividadeAplicada.abreEm,
+  fechaEm: atividadeAplicada.fechaEm,
+  duracaoMin: atividadeAplicada.duracaoMin,
+  embaralharQuestoes: atividadeAplicada.embaralharQuestoes,
+  embaralharAlternativas: atividadeAplicada.embaralharAlternativas,
+  segundaChamadaDe: atividadeAplicada.segundaChamadaDe,
+  comTempoAdicional: comTempoAdicionalDaAplicacao,
   alunos: alunosDaTurma(atividadeAplicada),
   iniciaram: tentativasDaAplicacao(),
   enviaram: tentativasDaAplicacao(sql`${tentativaAtividade.enviadaEm} is not null`),
@@ -102,17 +143,68 @@ export class AtividadeAplicadaRepository {
       .where(and(this.#noAlcance(), condicao))
   }
 
+  /**
+   * Soma ao `enviaram` as tentativas **vencidas e ainda sem envio** das aplicações abertas: "vencida sem envio conta como enviada em toda leitura" (avaliacao-e-correcao, Tech Spec §5.5, RF5).
+   * A rotina e o encerramento é que gravam o fato (`enviada_em = limite`), e a rotina só age quando o `fecha_em` passa: numa janela de um dia, a tentativa de 40 min vence na primeira hora e a
+   * professora leria "0 enviaram" o dia inteiro. O limite não se calcula em SQL (extensões, quedas fechadas e lacuna aberta, em ponto fixo): vem da mesma `limiteDaTentativa` do acompanhamento,
+   * sobre uma leitura só das tentativas em andamento de todas as aplicações lidas. A encerrada fica como o encerramento a gravou: a que ainda tinha tempo segue sem envio (§5.5).
+   *
+   * **Só recebe linhas que vieram de `#lidas`**: é lá que estão a escola, o ano e o vínculo da professora (regra 10, item 3). A consulta daqui repete a escola e o ano, mas os ids que a limitam são os das linhas lidas.
+   */
+  async #contandoAsVencidas(lidas: AplicacaoLida[]): Promise<AplicacaoLida[]> {
+    const abertas = lidas.filter((lida) => lida.estado === 'aberta')
+    // A encerrada não tem o que somar (o encerramento já gravou o fato): sem aberta, nenhuma ida ao banco.
+    if (abertas.length === 0) return lidas
+    const emAndamento = await this.banco
+      .select({
+        atividadeAplicadaId: tentativaAtividade.atividadeAplicadaId,
+        alunoId: tentativaAtividade.alunoId,
+        iniciadaEm: tentativaAtividade.iniciadaEm,
+        limiteBase: tentativaAtividade.limiteBaseEm,
+        agora: sql`now()`.mapWith(tentativaAtividade.iniciadaEm),
+        ultimoPulso: ultimoPulsoDaApi,
+        extensoes: extensoesDaAplicacao(atividadeAplicada.escolaId, atividadeAplicada.id),
+        indisponibilidades: indisponibilidadesDesde(tentativaAtividade.iniciadaEm),
+      })
+      .from(tentativaAtividade)
+      // A junção não é só filtro: sem ela as extensões de todas as provas da escola entram no limite (ver `extensoesDaAplicacao`).
+      .innerJoin(atividadeAplicada, and(eq(atividadeAplicada.escolaId, tentativaAtividade.escolaId), eq(atividadeAplicada.anoLetivoId, tentativaAtividade.anoLetivoId), eq(atividadeAplicada.id, tentativaAtividade.atividadeAplicadaId)))
+      .where(
+        and(
+          eq(tentativaAtividade.escolaId, requireEscolaId()),
+          eq(tentativaAtividade.anoLetivoId, requireAnoEmCurso()),
+          inArray(tentativaAtividade.atividadeAplicadaId, abertas.map((lida) => lida.id)),
+          isNull(tentativaAtividade.enviadaEm),
+        ),
+      )
+    const vencidas = new Map<string, number>()
+    for (const tentativa of emAndamento) {
+      const limite = limiteDaTentativa({
+        alunoId: tentativa.alunoId,
+        iniciadaEm: tentativa.iniciadaEm,
+        limiteBase: tentativa.limiteBase,
+        extensoes: tentativa.extensoes.map((extensao) => ({ alunoId: extensao.alunoId, minutos: extensao.minutos })),
+        indisponibilidades: tentativa.indisponibilidades.map((queda) => ({ inicio: new Date(queda.inicio), fim: new Date(queda.fim) })),
+        pulso: tentativa.ultimoPulso === null ? null : { ultimoEm: tentativa.ultimoPulso, agora: tentativa.agora },
+      })
+      const venceu = limite !== null && limite.getTime() <= tentativa.agora.getTime()
+      if (venceu) vencidas.set(tentativa.atividadeAplicadaId, (vencidas.get(tentativa.atividadeAplicadaId) ?? 0) + 1)
+    }
+    return lidas.map((lida) => ({ ...lida, enviaram: lida.enviaram + (vencidas.get(lida.id) ?? 0) }))
+  }
+
   /** A aplicação com esse id, se está no alcance. A de outra escola, de outro ano, de outra turma, de outra disciplina ou inexistente não é achada. */
   async porId(id: string): Promise<AplicacaoLida | undefined> {
-    const [linha] = await this.#lidas(eq(atividadeAplicada.id, id))
+    const [linha] = await this.#contandoAsVencidas(await this.#lidas(eq(atividadeAplicada.id, id)))
     return linha
   }
 
   /** Uma página das aplicações da turma no alcance, da mais nova para a mais antiga, com uma linha a mais que diz se há próxima. */
-  list({ turmaId, pagina, limite }: AtividadesAplicadasQuery): Promise<AplicacaoLida[]> {
-    return this.#lidas(and(eq(atividadeAplicada.turmaId, turmaId), pagina === undefined ? undefined : lt(atividadeAplicada.id, pagina)))
+  async list({ turmaId, pagina, limite }: AtividadesAplicadasQuery): Promise<AplicacaoLida[]> {
+    const lidas = await this.#lidas(and(eq(atividadeAplicada.turmaId, turmaId), pagina === undefined ? undefined : lt(atividadeAplicada.id, pagina)))
       .orderBy(desc(atividadeAplicada.id))
       .limit(limite + 1)
+    return this.#contandoAsVencidas(lidas)
   }
 
   /**
@@ -163,7 +255,20 @@ export class AtividadeAplicadaRepository {
   async create(nova: NovaAplicacao): Promise<string> {
     const [criada] = await this.banco
       .insert(atividadeAplicada)
-      .values({ escolaId: requireEscolaId(), anoLetivoId: requireAnoEmCurso(), turmaId: nova.turmaId, artefatoId: nova.artefatoId, avaliativa: nova.avaliativa, aplicadaPor: requestSessao().usuarioId })
+      .values({
+        escolaId: requireEscolaId(),
+        anoLetivoId: requireAnoEmCurso(),
+        turmaId: nova.turmaId,
+        artefatoId: nova.artefatoId,
+        avaliativa: nova.avaliativa,
+        aplicadaPor: requestSessao().usuarioId,
+        abreEm: nova.janela === undefined ? null : new Date(nova.janela.abreEm),
+        fechaEm: nova.janela === undefined ? null : new Date(nova.janela.fechaEm),
+        duracaoMin: nova.duracaoMin ?? null,
+        embaralharQuestoes: nova.embaralhar.questoes,
+        embaralharAlternativas: nova.embaralhar.alternativas,
+        segundaChamadaDe: nova.segundaChamadaDe ?? null,
+      })
       .returning({ id: atividadeAplicada.id })
     if (criada === undefined) throw new InvariantException('atividade aplicada não criada')
     return criada.id
@@ -184,11 +289,183 @@ export class AtividadeAplicadaRepository {
     return linha
   }
 
-  /** `aberta` → `encerrada`, com a hora do banco. A já encerrada não muda: a data do primeiro encerramento fica. */
-  async encerrar(id: string): Promise<void> {
+  /**
+   * Dos ids dados, quais são aluno **desta turma** do ano em curso, com vínculo `confirmado` e a conta ativa: é o conjunto a que o tempo adicional, a extensão e a
+   * segunda chamada se aplicam. O aluno de outra turma, de outra escola, o inexistente e o desativado não voltam, e quem chama responde o mesmo `ENTRADA_INVALIDA` para todos
+   * (nenhum confirma o outro). A turma é a da aplicação, lida do banco, nunca a do corpo.
+   */
+  async alunosDaTurmaEntre(turmaId: string, alunoIds: readonly string[]): Promise<ReadonlySet<string>> {
+    if (alunoIds.length === 0) return new Set()
+    const linhas = await this.banco
+      .selectDistinct({ id: vinculo.usuarioId })
+      .from(vinculo)
+      .innerJoin(usuario, and(eq(usuario.escolaId, vinculo.escolaId), eq(usuario.id, vinculo.usuarioId)))
+      .where(
+        and(
+          eq(vinculo.escolaId, requireEscolaId()),
+          eq(vinculo.anoLetivoId, requireAnoEmCurso()),
+          eq(vinculo.turmaId, turmaId),
+          eq(vinculo.papel, 'aluno'),
+          eq(vinculo.estado, 'confirmado'),
+          sql`${usuario.desativadoEm} is null`,
+          inArray(vinculo.usuarioId, [...alunoIds]),
+        ),
+      )
+    return new Set(linhas.map((linha) => linha.id))
+  }
+
+  /**
+   * Grava o tempo adicional da aplicação: uma linha por aluno, com quem concedeu (a pessoa da sessão). Sem motivo: a tabela não tem onde guardá-lo. **Que o aluno é da turma da
+   * aplicação o banco não garante** (só que é da escola): quem chama confere antes, com `alunosDaTurmaEntre`.
+   */
+  async saveTempoAdicional(atividadeAplicadaId: string, concedidos: readonly TempoAdicionalDoAluno[]): Promise<void> {
+    if (concedidos.length === 0) return
+    await this.banco
+      .insert(tempoAdicional)
+      .values(
+        concedidos.map((item) => ({
+          escolaId: requireEscolaId(),
+          anoLetivoId: requireAnoEmCurso(),
+          atividadeAplicadaId,
+          alunoId: item.alunoId.toLowerCase(),
+          percentual: item.percentual,
+          concedidoPor: requestSessao().usuarioId,
+        })),
+      )
+  }
+
+  /** O tempo adicional que a aplicação tem agora, por aluno: lido só para conferir a janela e para trocar a lista. Nenhuma rota o devolve. */
+  async tempoAdicionalDaAplicacao(atividadeAplicadaId: string): Promise<TempoAdicionalDoAluno[]> {
+    const linhas = await this.banco
+      .select({ alunoId: tempoAdicional.alunoId, percentual: tempoAdicional.percentual })
+      .from(tempoAdicional)
+      .where(and(eq(tempoAdicional.escolaId, requireEscolaId()), eq(tempoAdicional.anoLetivoId, requireAnoEmCurso()), eq(tempoAdicional.atividadeAplicadaId, atividadeAplicadaId)))
+    return linhas.map((linha) => ({ alunoId: linha.alunoId, percentual: linha.percentual as PercentualDeTempoAdicional }))
+  }
+
+  /**
+   * Troca a lista do tempo adicional pela dada, na mesma transação da aplicação travada: quem não está nela sai, quem está entra ou muda o percentual. A concessão nova leva
+   * a pessoa da sessão e a hora do banco; a que não mudou fica como estava. **Que cada aluno é da turma da aplicação
+   * é conferência de quem chama** (`alunosDaTurmaEntre`): o banco só garante a escola.
+   */
+  async trocarTempoAdicional(atividadeAplicadaId: string, lista: readonly TempoAdicionalDoAluno[]): Promise<void> {
+    const escolaId = requireEscolaId()
+    const anoLetivoId = requireAnoEmCurso()
+    const alunos = lista.map((item) => item.alunoId.toLowerCase())
+    await this.banco
+      .delete(tempoAdicional)
+      .where(
+        and(
+          eq(tempoAdicional.escolaId, escolaId),
+          eq(tempoAdicional.anoLetivoId, anoLetivoId),
+          eq(tempoAdicional.atividadeAplicadaId, atividadeAplicadaId),
+          alunos.length === 0 ? undefined : notInArray(tempoAdicional.alunoId, alunos),
+        ),
+      )
+    if (lista.length === 0) return
+    await this.banco
+      .insert(tempoAdicional)
+      .values(lista.map((item) => ({ escolaId, anoLetivoId, atividadeAplicadaId, alunoId: item.alunoId.toLowerCase(), percentual: item.percentual, concedidoPor: requestSessao().usuarioId })))
+      .onConflictDoUpdate({
+        target: [tempoAdicional.escolaId, tempoAdicional.atividadeAplicadaId, tempoAdicional.alunoId],
+        set: { percentual: sql`excluded.percentual`, concedidoPor: sql`excluded.concedido_por`, concedidoEm: sql`now()` },
+        setWhere: sql`${tempoAdicional.percentual} <> excluded.percentual`,
+      })
+  }
+
+  /**
+   * A aplicação no alcance do professor, **travada até o fim da transação** (`for update`), com a janela e a duração **de agora**: quem espera a trava lê o que o outro gravou
+   * (a corrida de duas mudanças de janela: a segunda relê e confere o conjunto de novo). Quem começa a prova toma a mesma linha em `for share`, então o `PATCH` espera o começo
+   * terminar e só então olha `existeTentativa`. A de outra escola, de outra turma, de outra disciplina e a inexistente não são achadas.
+   */
+  async lockParaMudarAJanela(id: string): Promise<AplicacaoParaMudarAJanela | undefined> {
+    const [linha] = await this.banco
+      .select({ id: atividadeAplicada.id, turmaId: atividadeAplicada.turmaId, estado: atividadeAplicada.estado, avaliativa: atividadeAplicada.avaliativa, abreEm: atividadeAplicada.abreEm, fechaEm: atividadeAplicada.fechaEm, duracaoMin: atividadeAplicada.duracaoMin, embaralharQuestoes: atividadeAplicada.embaralharQuestoes, embaralharAlternativas: atividadeAplicada.embaralharAlternativas })
+      .from(atividadeAplicada)
+      .where(and(this.#noAlcance(), eq(atividadeAplicada.id, id)))
+      .for('update', { of: atividadeAplicada })
+    if (linha === undefined) return undefined
+    return {
+      id: linha.id,
+      turmaId: linha.turmaId,
+      estado: linha.estado,
+      avaliativa: linha.avaliativa,
+      janela: linha.abreEm === null || linha.fechaEm === null ? undefined : { abreEm: linha.abreEm.toISOString(), fechaEm: linha.fechaEm.toISOString() },
+      duracaoMin: linha.duracaoMin ?? undefined,
+      embaralhar: { questoes: linha.embaralharQuestoes, alternativas: linha.embaralharAlternativas },
+    }
+  }
+
+  /** Alguém já começou? Lido **depois** da trava da aplicação: o começo em andamento já confirmou ou nunca vai conseguir inserir antes de a trava ser solta. */
+  async existeTentativa(atividadeAplicadaId: string): Promise<boolean> {
+    const [linha] = await this.banco
+      .select({ id: tentativaAtividade.id })
+      .from(tentativaAtividade)
+      .where(and(eq(tentativaAtividade.escolaId, requireEscolaId()), eq(tentativaAtividade.anoLetivoId, requireAnoEmCurso()), eq(tentativaAtividade.atividadeAplicadaId, atividadeAplicadaId)))
+      .limit(1)
+    return linha !== undefined
+  }
+
+  /** Grava a janela, a duração e o que a mudança parcial completou. Só a aplicação aberta e do ano em curso. */
+  async saveJanela(id: string, nova: { readonly janela: JanelaDaProva | undefined; readonly duracaoMin: number | undefined }): Promise<void> {
     await this.banco
       .update(atividadeAplicada)
-      .set({ estado: 'encerrada', encerradaEm: sql`now()` })
+      .set({
+        abreEm: nova.janela === undefined ? null : new Date(nova.janela.abreEm),
+        fechaEm: nova.janela === undefined ? null : new Date(nova.janela.fechaEm),
+        duracaoMin: nova.duracaoMin ?? null,
+      })
       .where(and(eq(atividadeAplicada.escolaId, requireEscolaId()), eq(atividadeAplicada.anoLetivoId, requireAnoEmCurso()), eq(atividadeAplicada.id, id), eq(atividadeAplicada.estado, 'aberta')))
+  }
+
+  /**
+   * A aplicação que se quer reabrir em segunda chamada, **no alcance da professora** (turma e disciplina dela; a de outra escola, outra turma, outra disciplina, outro ano e a inexistente não são achadas),
+   * sem trava: só a original **encerrada** é aceita, e `encerrada` não volta a `aberta`, então o estado lido aqui já é o definitivo.
+   */
+  async originalDaSegundaChamada(id: string): Promise<OriginalDaSegundaChamada | undefined> {
+    const [linha] = await this.banco
+      .select({
+        id: atividadeAplicada.id,
+        turmaId: atividadeAplicada.turmaId,
+        artefatoId: atividadeAplicada.artefatoId,
+        estado: atividadeAplicada.estado,
+        avaliativa: atividadeAplicada.avaliativa,
+        segundaChamadaDe: atividadeAplicada.segundaChamadaDe,
+        embaralharQuestoes: atividadeAplicada.embaralharQuestoes,
+        embaralharAlternativas: atividadeAplicada.embaralharAlternativas,
+      })
+      .from(atividadeAplicada)
+      .where(and(this.#noAlcance(), eq(atividadeAplicada.id, id)))
+    if (linha === undefined) return undefined
+    const { embaralharQuestoes, embaralharAlternativas, ...resto } = linha
+    return { ...resto, embaralhar: { questoes: embaralharQuestoes, alternativas: embaralharAlternativas } }
+  }
+
+  /**
+   * Dos alunos dados, quais já **enviaram** a prova: a tentativa com `enviada_em` da original **ou de qualquer segunda chamada dela**, seja o envio do aluno ou o do limite (a vencida conta como enviada, e o encerramento a grava com
+   * `enviada_em` = limite). Quem enviou uma segunda chamada já encerrada não é convocado de novo: a prova foi feita, e uma terceira daria duas correções da mesma prova. Quem nunca começou e quem a professora cortou antes do limite,
+   * levado com o salvo e sem `enviada_em`, não voltam: continuam convocáveis (Tech Spec §5.5 e §5.9).
+   */
+  async quemEnviou(originalId: string, alunoIds: readonly string[]): Promise<ReadonlySet<string>> {
+    const linhas = await this.banco
+      .select({ alunoId: tentativaAtividade.alunoId })
+      .from(tentativaAtividade)
+      .innerJoin(atividadeAplicada, and(eq(atividadeAplicada.escolaId, tentativaAtividade.escolaId), eq(atividadeAplicada.id, tentativaAtividade.atividadeAplicadaId)))
+      .where(
+        and(
+          eq(tentativaAtividade.escolaId, requireEscolaId()),
+          eq(tentativaAtividade.anoLetivoId, requireAnoEmCurso()),
+          or(eq(atividadeAplicada.id, originalId), eq(atividadeAplicada.segundaChamadaDe, originalId)),
+          inArray(tentativaAtividade.alunoId, [...alunoIds]),
+          isNotNull(tentativaAtividade.enviadaEm),
+        ),
+      )
+    return new Set(linhas.map((linha) => linha.alunoId))
+  }
+
+  /** Grava os convocados da segunda chamada, na mesma transação da aplicação. Que cada um é da turma e não enviou a original é conferência de quem chama. */
+  async saveConvocados(atividadeAplicadaId: string, alunoIds: readonly string[]): Promise<void> {
+    if (alunoIds.length === 0) return
+    await this.banco.insert(convocadoDaSegundaChamada).values(alunoIds.map((alunoId) => ({ escolaId: requireEscolaId(), anoLetivoId: requireAnoEmCurso(), atividadeAplicadaId, alunoId })))
   }
 }

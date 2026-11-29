@@ -138,11 +138,27 @@ export function situacaoDaAplicacao(aplicada: Pick<AtividadeAplicada, 'estado' |
 /** O que a professora escolhe ao aplicar, e o que cada escolha faz com o Tutor (D36, regra 70, item 4c). */
 export const ESCOLHA_DE_AVALIATIVA = [
   { valor: 'pratica', avaliativa: false, rotulo: 'É prática', descricao: 'O Tutor continua disponível para a turma, conduzindo por perguntas.' },
-  { valor: 'avaliativa', avaliativa: true, rotulo: 'É avaliativa', descricao: 'O Tutor fica pausado para a turma até você encerrar a atividade.' },
+  { valor: 'avaliativa', avaliativa: true, rotulo: 'É avaliativa', descricao: 'O Tutor fica pausado para a turma durante a prova, da abertura até a prova fechar (ou até o fim do tempo de quem recebeu mais).' },
 ] as const
 
-/** A atividade avaliativa que está aberta: o Tutor da turma fica pausado até a professora encerrar (regra 70, item 4c). */
+/**
+ * A avaliativa **sem janela** (a de antes da F6) que está aberta: o Tutor da turma fica pausado até a professora encerrar (regra 70, item 4c).
+ * A avaliativa com janela é a de `AVISO_DA_PROVA_ABERTA`: o Tutor trava só dentro dela (Tech Spec §5.10).
+ */
 export const AVISO_DA_AVALIATIVA_ABERTA = 'É avaliativa: o Tutor está pausado para a turma até você encerrar.'
+
+/** A prova com janela que está aberta: o Tutor pausa da abertura até a prova fechar (ou até o fim do tempo de quem recebeu mais), e não até a professora encerrar (Tech Spec §5.10, item 10). */
+export const AVISO_DA_PROVA_ABERTA = 'É avaliativa: o Tutor fica pausado para a turma durante a prova, da abertura até a prova fechar (ou até o fim do tempo de quem recebeu mais).'
+
+/** A aplicação é uma prova com janela? `janela` é opcional no contrato (a resposta de antes da F6 não a trazia) e nula na atividade sem prova online. */
+export function hasJanela(aplicada: Pick<AtividadeAplicada, 'janela'>): boolean {
+  return aplicada.janela !== null && aplicada.janela !== undefined
+}
+
+/** O aviso da avaliativa aberta: o da prova quando ela tem janela, o de antes da F6 quando não tem. */
+export function avisoDaAvaliativaAberta(aplicada: Pick<AtividadeAplicada, 'janela'>): string {
+  return hasJanela(aplicada) ? AVISO_DA_PROVA_ABERTA : AVISO_DA_AVALIATIVA_ABERTA
+}
 
 /**
  * A atividade encerrada que não tem correção para revisar, e por quê. A API encerra sem corrigir em dois casos: ninguém
@@ -260,3 +276,25 @@ export function outrasEmOrdemDeNome<C extends { readonly alunoId: string; readon
 }
 
 export const AVISO_DO_GABARITO = 'Uma questão em que quase todos erram a mesma alternativa pode ter o gabarito errado. Se for o caso, rejeite a correção e diga qual questão.'
+
+/** Uma linha das outras correções, como a tabela a recebe: a coluna "Saiu da aba" lê dela a contagem. */
+export type CorrecaoDeAluno = CorrecaoDoLoteResponse['outras'][number]
+
+/** A coluna que só a prova avaliativa tem (D70): quantas vezes a aba da prova perdeu o foco **naquela prova**. */
+export const ROTULO_DA_SAIDA_DA_ABA = 'Saiu da aba'
+
+/**
+ * O aviso fixo da coluna (D88; `cenarios.md` §4), **sempre** acima da lista e da tabela que a mostram: a contagem não prova nada sozinha, e a tecnologia assistiva também conta. A coluna sem ele
+ * não aparece. A saída da aba não é destaque, não trava a aprovação e não muda a ordem de ninguém.
+ */
+export const AVISO_DA_SAIDA_DA_ABA = 'Conta as vezes em que a aba da prova perdeu o foco. Leitor de tela, teclado virtual e avisos do sistema também contam. Sozinho, não indica cola.'
+
+/** O lote é de uma avaliativa? Só nela a API devolve `saidasDaAba`, e então todas as correções a trazem. */
+export function hasSaidaDaAba(correcao: Pick<CorrecaoDoLoteResponse, 'destaques' | 'outras'>): boolean {
+  return [...correcao.destaques, ...correcao.outras].some((aluno) => aluno.saidasDaAba !== undefined)
+}
+
+/** A contagem como a tela a diz, em número (a coluna e o cartão a 360 px já levam o rótulo). */
+export function textoDasSaidas(aluno: { readonly saidasDaAba?: number | undefined }): string {
+  return String(aluno.saidasDaAba ?? 0)
+}

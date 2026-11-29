@@ -2,9 +2,16 @@ import { IdPipe, RequirePermissao, ZodValidationPipe } from '@educa/core'
 import {
   atividadesAplicadasQuerySchema,
   aplicarAtividadeRequestSchema,
+  mudarJanelaRequestSchema,
+  estenderTempoRequestSchema,
+  segundaChamadaRequestSchema,
   emptyOrMissingBodyRequestSchema,
   type AtividadesAplicadasQuery,
-  type AplicarAtividadeRequest,
+  type AplicarAtividadeLido,
+  type MudarJanelaRequest,
+  type EstenderTempoRequest,
+  type SegundaChamadaRequest,
+  type AcompanhamentoResponse,
   type EmptyBodyRequest,
   type AtividadeAplicadaResponse,
   type AtividadeEncerradaResponse,
@@ -12,12 +19,14 @@ import {
   type DestaqueAbertoResponse,
   type ListaDeAtividadesAplicadasResponse,
 } from '@educa/shared'
-import { Body, Controller, Get, Header, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common'
+import { Body, Controller, Get, Header, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common'
 import { AtividadeAplicadaService } from './atividade-aplicada.service.js'
 import { CorrecaoService } from '../correcao/correcao.service.js'
+import { ExtensaoService } from './extensao.service.js'
+import { SegundaChamadaService } from './segunda-chamada.service.js'
 
 /**
- * `/v1/atividades-aplicadas`, o lado da professora (MVP, A3): aplicar, listar, encerrar, ler a correção do lote e abrir
+ * `/v1/atividades-aplicadas`, o lado da professora (MVP, A3): aplicar, listar, encerrar, mudar a janela da prova (antes de alguém começar), estender o tempo, acompanhar quem faz a prova, reabri-la em segunda chamada, ler a correção do lote e abrir
  * destaque. Todas as células são `turma_vinculada`, só do professor: coordenação e aluno são recusados pela guarda. O
  * corpo e a consulta passam pelo contrato estrito (escola, ano ou pessoa no corpo é `ENTRADA_INVALIDA`), e o id fora do
  * formato responde como o inexistente. A correção nomeia alunos e tem o gabarito: toda leitura sai com `no-store`. A
@@ -28,11 +37,13 @@ export class AtividadeAplicadaController {
   constructor(
     private readonly atividades: AtividadeAplicadaService,
     private readonly correcoes: CorrecaoService,
+    private readonly extensoes: ExtensaoService,
+    private readonly segundasChamadas: SegundaChamadaService,
   ) {}
 
   @Post()
   @RequirePermissao('atividade_aplicada', 'aplicar')
-  aplicar(@Body(new ZodValidationPipe(aplicarAtividadeRequestSchema)) pedido: AplicarAtividadeRequest): Promise<AtividadeAplicadaResponse> {
+  aplicar(@Body(new ZodValidationPipe(aplicarAtividadeRequestSchema)) pedido: AplicarAtividadeLido): Promise<AtividadeAplicadaResponse> {
     return this.atividades.aplicar(pedido)
   }
 
@@ -48,6 +59,34 @@ export class AtividadeAplicadaController {
   @HttpCode(HttpStatus.OK)
   encerrar(@Param('id', IdPipe) atividadeAplicadaId: string, @Body(new ZodValidationPipe(emptyOrMissingBodyRequestSchema)) _corpo: EmptyBodyRequest): Promise<AtividadeEncerradaResponse> {
     return this.atividades.encerrar(atividadeAplicadaId)
+  }
+
+  @Patch(':id/janela')
+  @RequirePermissao('atividade_aplicada', 'janela')
+  @Header('Cache-Control', 'no-store')
+  mudarAJanela(@Param('id', IdPipe) atividadeAplicadaId: string, @Body(new ZodValidationPipe(mudarJanelaRequestSchema)) pedido: MudarJanelaRequest): Promise<AtividadeAplicadaResponse> {
+    return this.atividades.mudarAJanela(atividadeAplicadaId, pedido)
+  }
+
+  @Post(':id/extensoes')
+  @RequirePermissao('atividade_aplicada', 'estender')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  estender(@Param('id', IdPipe) atividadeAplicadaId: string, @Body(new ZodValidationPipe(estenderTempoRequestSchema)) pedido: EstenderTempoRequest): Promise<AcompanhamentoResponse> {
+    return this.extensoes.estender(atividadeAplicadaId, pedido)
+  }
+
+  @Post(':id/segunda-chamada')
+  @RequirePermissao('atividade_aplicada', 'segunda_chamada')
+  segundaChamada(@Param('id', IdPipe) atividadeAplicadaId: string, @Body(new ZodValidationPipe(segundaChamadaRequestSchema)) pedido: SegundaChamadaRequest): Promise<AtividadeAplicadaResponse> {
+    return this.segundasChamadas.aplicar(atividadeAplicadaId, pedido)
+  }
+
+  @Get(':id/acompanhamento')
+  @RequirePermissao('atividade_aplicada', 'acompanhar')
+  @Header('Cache-Control', 'no-store')
+  acompanhar(@Param('id', IdPipe) atividadeAplicadaId: string): Promise<AcompanhamentoResponse> {
+    return this.extensoes.acompanhar(atividadeAplicadaId)
   }
 
   @Get(':id/correcao')

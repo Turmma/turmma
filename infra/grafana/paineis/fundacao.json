@@ -2886,6 +2886,153 @@
           "range": true
         }
       ]
+    },
+    {
+      "id": 61,
+      "type": "timeseries",
+      "title": "Pulso da API: segundos desde o último, por instância",
+      "description": "Tempo desde o último pulso bem-sucedido de cada instância HTTP da API (avaliacao-e-correcao). Acima de 30 s a instância recusa as rotas de prova com 503; o alerta \"Pulso da API parado\" dispara com 120 s.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 195
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (instance) (api_pulso_idade_s)",
+          "legendFormat": "{{instance}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 62,
+      "type": "timeseries",
+      "title": "Trava do Tutor por prova: p95 da conferência",
+      "description": "Duração da conferência que diz se o Tutor está travado para o aluno (a consulta das provas abertas da turma, e as das extensões e das quedas quando há prova com janela). Roda três vezes por turno do Tutor. Sem alerta (decisão da 7.0): o painel mostra o p95 por escola.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 195
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, escola_id) (rate(tutor_trava_duracao_seconds_bucket[1m])))",
+          "legendFormat": "{{escola_id}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 63,
+      "type": "timeseries",
+      "title": "Prova aberta além do fim efetivo, por escola",
+      "description": "Quantas provas abertas da escola passaram do fim efetivo (o `fecha_em` com as extensões da turma e o limite de cada aluno em andamento, com as quedas da API) há 5 min ou mais (avaliacao-e-correcao, tarefa 6.0): a rotina por minuto devia tê-las encerrado. Medido pelo worker-lote a cada 5 min; só a escola tem série, e ela some quando a rotina encerra a prova. O alerta \"Prova vencida ainda aberta\" dispara acima de 0. Só a escola no rótulo: nunca a prova, a turma nem o aluno. O que fazer está no runbook.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 195
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (escola_id) (prova_aberta_alem_do_fim)",
+          "legendFormat": "{{escola_id}}",
+          "range": true
+        }
+      ]
     }
   ]
 }

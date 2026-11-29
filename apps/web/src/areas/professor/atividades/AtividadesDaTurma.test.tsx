@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { AtividadeAplicada } from '@educa/shared'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Router } from 'wouter'
@@ -11,7 +11,7 @@ import { createQueryClient } from '../../../api/query-client'
 import { caminhoDaCorrecaoDoProfessor, caminhoDoArtefatoDoProfessor } from '../../../paths'
 import { setupScreen, fakeNetwork, type FakeNetwork, type FakeResponse } from '../../../__fixtures__/render-screen'
 import * as textosDaTela from './aprovar'
-import { AVISO_DA_AVALIATIVA_ABERTA, TEXTO_SEM_CORRECAO } from './aprovar'
+import { AVISO_DA_AVALIATIVA_ABERTA, AVISO_DA_PROVA_ABERTA, avisoDaAvaliativaAberta, ESCOLHA_DE_AVALIATIVA, hasJanela, TEXTO_SEM_CORRECAO } from './aprovar'
 import AtividadesDaTurma, {
   atividadeDoEndereco,
   enderecoComAAtividade,
@@ -144,11 +144,41 @@ describe('o estado de cada linha (D46, D55)', () => {
 
   it('cada situação diz o que fazer com as palavras dela, e as que encerraram sem correção dizem por quê', () => {
     expect(oQueFazer(ABERTA)).toContain('encerre a atividade')
+    expect(oQueFazer(AVALIATIVA)).toContain('encerre a atividade')
     expect(oQueFazer(PARA_REVISAR)).toContain('Revise os destaques e aprove')
     expect(oQueFazer(CORRIGIDA)).toContain('Você aprovou a correção')
     expect(oQueFazer(LOTE_REJEITADO)).toBe(TEXTO_SEM_CORRECAO.lote_rejeitado)
     expect(oQueFazer(NINGUEM_RESPONDEU)).toBe(TEXTO_SEM_CORRECAO.ninguem_respondeu)
     expect(oQueFazer(FUNCAO_SUSPENSA)).toBe(TEXTO_SEM_CORRECAO.correcao_suspensa)
+  })
+
+  it('a prova com janela encerra sozinha no fim, e diz isso em vez de mandar esperar a turma terminar; a avaliativa sem janela e a prática mantêm o texto de hoje (validação da F6, §4)', () => {
+    const janela = { abreEm: '2026-11-24T13:00:00.000Z', fechaEm: '2026-11-24T14:40:00.000Z' }
+    const prova = { ...AVALIATIVA, janela, duracaoMin: 40 }
+    expect(oQueFazer(prova)).toContain('encerra sozinha quando a janela fecha')
+    expect(oQueFazer(prova)).not.toContain('Quando a turma terminar')
+    expect(oQueFazer({ ...AVALIATIVA, janela: null })).toBe(oQueFazer(ABERTA))
+    expect(oQueFazer(ABERTA)).not.toContain('encerra sozinha')
+    // A prova encerrada não promete mais encerramento nenhum: o texto é o da correção.
+    expect(oQueFazer({ ...prova, estado: 'encerrada', entrega: PENDENTE })).toContain('Revise os destaques')
+  })
+
+  it('o Tutor da prova com janela fica pausado da abertura até a prova fechar, e nada diz "até você encerrar"; sem janela, o texto de antes da F6 (Tech Spec §5.10)', () => {
+    const janela = { abreEm: '2026-11-24T13:00:00.000Z', fechaEm: '2026-11-24T14:40:00.000Z' }
+    expect(hasJanela({ ...AVALIATIVA, janela })).toBe(true)
+    expect(hasJanela({ ...AVALIATIVA, janela: null })).toBe(false)
+    expect(hasJanela(AVALIATIVA)).toBe(false)
+    expect(avisoDaAvaliativaAberta({ ...AVALIATIVA, janela })).toBe(AVISO_DA_PROVA_ABERTA)
+    expect(AVISO_DA_PROVA_ABERTA).toContain('da abertura até a prova fechar')
+    expect(AVISO_DA_PROVA_ABERTA).not.toContain('até você encerrar')
+    expect(avisoDaAvaliativaAberta({ ...AVALIATIVA, janela: null })).toBe(AVISO_DA_AVALIATIVA_ABERTA)
+    expect(avisoDaAvaliativaAberta(AVALIATIVA)).toBe(AVISO_DA_AVALIATIVA_ABERTA)
+    expect(AVISO_DA_AVALIATIVA_ABERTA).toContain('até você encerrar')
+    // Quem aplica uma avaliativa hoje sempre dá janela (RF1): a descrição da escolha é a da prova.
+    const avaliativa = ESCOLHA_DE_AVALIATIVA.find((opcao) => opcao.avaliativa)
+    expect(avaliativa?.descricao).toContain('da abertura até a prova fechar')
+    expect(avaliativa?.descricao).not.toContain('até você encerrar')
+    expect(ESCOLHA_DE_AVALIATIVA.find((opcao) => !opcao.avaliativa)?.descricao).toContain('continua disponível')
   })
 
   it('na lista, cada linha mostra o título, a situação de hoje com quantos enviaram e o selo, sem número de acerto', async () => {
@@ -425,6 +455,55 @@ describe('as ações do painel', () => {
     expect(within(avaliativa).getByText(AVISO_DA_AVALIATIVA_ABERTA)).toBeTruthy()
   })
 
+  it('a prova aparece no painel em uma frase, no horário da escola, sem dizer quais alunos têm tempo adicional; sem janela (a de antes da F6), nada; "Mudar janela" só na que ninguém começou', async () => {
+    const janela = { abreEm: '2026-11-24T13:00:00.000Z', fechaEm: '2026-11-24T14:40:00.000Z' }
+    const frase = (painel: HTMLElement) => painel.querySelector('[data-prova-da-atividade]')?.textContent ?? null
+    const completa = aplicada(9, { avaliativa: true, estado: 'aberta', encerradaEm: null, entrega: null, janela, duracaoMin: 40, comTempoAdicional: 2, participacao: { alunos: 30, iniciaram: 0, enviaram: 0 } })
+    const { aberto, unmount } = await abrirPainelDe(completa)
+    expect(frase(aberto)).toBe('7º A · abre 24/11 às 10:00 · fecha às 11:40 · 40 min · 2 alunos com tempo adicional')
+    // O painel da prova diz o que o Tutor faz de verdade (pausado só na janela) e que ela encerra sozinha, e não manda esperar a turma.
+    expect(within(aberto).getByText(AVISO_DA_PROVA_ABERTA)).toBeTruthy()
+    expect(within(aberto).queryByText(AVISO_DA_AVALIATIVA_ABERTA)).toBeNull()
+    expect(aberto.textContent).not.toContain('até você encerrar')
+    expect(aberto.textContent).toContain('encerra sozinha')
+    expect(within(aberto).getByRole('button', { name: 'Mudar janela' })).toBeTruthy()
+    unmount()
+
+    const { aberto: simples, unmount: desmontar } = await abrirPainelDe({ ...completa, duracaoMin: null, comTempoAdicional: 0, participacao: { alunos: 30, iniciaram: 3, enviaram: 0 } })
+    expect(frase(simples)).toBe('7º A · abre 24/11 às 10:00 · fecha às 11:40')
+    expect(within(simples).queryByRole('button', { name: 'Mudar janela' })).toBeNull()
+    desmontar()
+
+    const { aberto: antiga } = await abrirPainelDe(ABERTA)
+    expect(frase(antiga)).toBeNull()
+  })
+
+  it('se alguém começou entre abrir o painel e confirmar, a resposta é PROVA_JA_COMECOU: o diálogo diz em português, a lista é lida de novo e, fechado o diálogo, o "Mudar janela" não existe mais', async () => {
+    const usuario = userEvent.setup()
+    const janela = { abreEm: '2026-11-24T13:00:00.000Z', fechaEm: '2026-11-24T14:40:00.000Z' }
+    const livre = aplicada(9, { avaliativa: true, estado: 'aberta', encerradaEm: null, entrega: null, janela, duracaoMin: 40, comTempoAdicional: 0, participacao: { alunos: 30, iniciaram: 0, enviaram: 0 } })
+    let itens: AtividadeAplicada[] = [livre]
+    const montada = montar({ lista: () => ok({ itens }) }, `aba=atividades&atividade=${livre.id}`)
+    const aberto = await screen.findByRole('dialog', { name: livre.titulo })
+    // Alguém começa depois de a lista ser lida: a API recusa e, daqui em diante, devolve a prova já começada.
+    montada.rede.responderPor(`/v1/atividades-aplicadas/${livre.id}/janela`, () => {
+      itens = [{ ...livre, participacao: { alunos: 30, iniciaram: 1, enviaram: 0 } }]
+      return { status: 409, corpo: { erro: { codigo: 'PROVA_JA_COMECOU', mensagem: 'x', requisicaoId: '0190f5a0-0000-7000-8000-000000000001' } } }
+    })
+    const leiturasAntes = chamadasA(montada.rede, '/v1/atividades-aplicadas').filter((chamada) => chamada.metodo === 'GET').length
+    await usuario.click(within(aberto).getByRole('button', { name: 'Mudar janela' }))
+    const confirmacao = await screen.findByRole('alertdialog', { name: 'Mudar a janela da prova' })
+    await usuario.click(within(confirmacao).getByRole('button', { name: 'Mudar a janela' }))
+    expect(await within(confirmacao).findByText(/Alguém já começou esta prova/)).toBeTruthy()
+    // A lista foi lida de novo, e foi essa leitura que tirou o botão do painel.
+    await waitFor(() => expect(chamadasA(montada.rede, '/v1/atividades-aplicadas').filter((chamada) => chamada.metodo === 'GET').length).toBeGreaterThan(leiturasAntes))
+    await waitFor(() => expect(within(aberto).queryByRole('button', { name: 'Mudar janela' })).toBeNull())
+    await usuario.click(within(confirmacao).getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(within(aberto).queryByRole('button', { name: 'Mudar janela' })).toBeNull()
+    expect(chamadasA(montada.rede, `/v1/atividades-aplicadas/${livre.id}/janela`)).toHaveLength(1)
+  })
+
   it('a encerrada não se encerra de novo, e a avaliativa já encerrada não fala mais do Tutor pausado', async () => {
     const { aberto } = await abrirPainelDe(aplicada(8, { avaliativa: true, entrega: PENDENTE }))
     expect(within(aberto).queryByRole('button', { name: 'Encerrar a atividade' })).toBeNull()
@@ -560,6 +639,64 @@ describe('as ações do painel', () => {
   })
 })
 
+describe('o painel da prova: Acompanhar e Segunda chamada (11.0; RF4, RF10)', () => {
+  const janela = { abreEm: '2026-11-24T13:00:00.000Z', fechaEm: '2026-11-24T14:40:00.000Z' }
+  const PROVA_ABERTA = aplicada(9, { avaliativa: true, estado: 'aberta', encerradaEm: null, entrega: null, janela, duracaoMin: 40, comTempoAdicional: 0, participacao: { alunos: 2, iniciaram: 1, enviaram: 0 } })
+  const PROVA_ENCERRADA = aplicada(8, { avaliativa: true, entrega: PENDENTE, janela, duracaoMin: 40, comTempoAdicional: 0, participacao: { alunos: 2, iniciaram: 1, enviaram: 1 } })
+  const acompanhamentoDe = (atividade: AtividadeAplicada) =>
+    ok({
+      atividadeAplicadaId: atividade.id,
+      agora: '2026-11-24T13:10:00.000Z',
+      alunos: [
+        { alunoId: id(401), nome: 'Ana Souza', situacao: 'fazendo', limiteEm: '2026-11-24T13:42:00.000Z' },
+        { alunoId: id(402), nome: 'Bia Lima', situacao: 'nao_comecou', limiteEm: null },
+      ],
+    })
+
+  async function abrir(atividade: AtividadeAplicada) {
+    const rede = fakeNetwork()
+    instalar(rede, TURMA, { lista: [atividade] })
+    rede.responderPor(`/v1/atividades-aplicadas/${atividade.id}/acompanhamento`, acompanhamentoDe(atividade))
+    const localizacao = memoryLocation({ path: `/turmas/${TURMA}`, searchPath: `aba=atividades&atividade=${atividade.id}`, record: true })
+    const cliente = createQueryClient()
+    render(
+      <QueryClientProvider client={cliente}>
+        <Router hook={localizacao.hook} searchHook={localizacao.searchHook}>
+          <AtividadesDaTurma turmaId={TURMA} />
+        </Router>
+      </QueryClientProvider>,
+    )
+    return { rede, painel: await screen.findByRole('dialog', { name: atividade.titulo }) }
+  }
+
+  it('a prova aberta mostra "Acompanhar" com um cartão por aluno, e "Estender"; a segunda chamada ainda não existe', async () => {
+    const { painel } = await abrir(PROVA_ABERTA)
+    const acompanhar = await within(painel).findByRole('region', { name: 'Acompanhar' })
+    expect(await within(acompanhar).findByText('Fazendo · termina às 10:42')).toBeTruthy()
+    expect(within(acompanhar).getByText('Não começou')).toBeTruthy()
+    expect(within(acompanhar).getByRole('button', { name: 'Estender a turma toda' })).toBeTruthy()
+    expect(within(painel).queryByRole('button', { name: 'Segunda chamada' })).toBeNull()
+  })
+
+  it('a prova encerrada tem "Segunda chamada", e o acompanhamento sem "Estender"', async () => {
+    const { painel } = await abrir(PROVA_ENCERRADA)
+    const acompanhar = await within(painel).findByRole('region', { name: 'Acompanhar' })
+    await within(acompanhar).findByText('Ana Souza')
+    expect(within(acompanhar).queryByRole('button', { name: /Estender/ })).toBeNull()
+    expect(within(painel).getByRole('button', { name: 'Segunda chamada' })).toBeTruthy()
+  })
+
+  it('a atividade prática e a avaliativa sem janela (a de antes da F6) não têm "Acompanhar" nem leem o acompanhamento', async () => {
+    const { rede, painel } = await abrir(ABERTA)
+    expect(within(painel).queryByRole('region', { name: 'Acompanhar' })).toBeNull()
+    expect(rede.chamadas.some((chamada) => chamada.caminho.includes('/acompanhamento'))).toBe(false)
+    cleanup()
+    const { rede: outra, painel: semJanela } = await abrir(AVALIATIVA)
+    expect(within(semJanela).queryByRole('region', { name: 'Acompanhar' })).toBeNull()
+    expect(outra.chamadas.some((chamada) => chamada.caminho.includes('/acompanhamento'))).toBe(false)
+  })
+})
+
 describe('trocar de turma recomeça a aba', () => {
   it('o filtro e o painel da turma anterior não passam para a seguinte, e a seguinte lê a lista dela', async () => {
     const usuario = userEvent.setup()
@@ -589,8 +726,9 @@ describe('trocar de turma recomeça a aba', () => {
 
 describe('é diagnóstico, não nota: nenhum texto da aba fala em nota, média, conceito nem pontuação, e nada ordena por acerto (D46, D55, D69)', () => {
   it('os textos fixos e os que cada situação gera', () => {
-    const gerados = DAS_SITUACOES.flatMap((atividade) => [oQueFazer(atividade), SELO_DA_ATIVIDADE[estadoDaAtividade(atividade)].texto, textosDaTela.situacaoDaAplicacao(atividade)])
-    const fixos = [...FILTROS_DAS_ATIVIDADES.map((opcao) => opcao.rotulo), AVISO_DA_AVALIATIVA_ABERTA, ...Object.values(TEXTO_SEM_CORRECAO)]
+    const prova = { ...AVALIATIVA, janela: { abreEm: '2026-11-24T13:00:00.000Z', fechaEm: '2026-11-24T14:40:00.000Z' }, duracaoMin: 40 }
+    const gerados = [...DAS_SITUACOES, prova].flatMap((atividade) => [oQueFazer(atividade), SELO_DA_ATIVIDADE[estadoDaAtividade(atividade)].texto, textosDaTela.situacaoDaAplicacao(atividade)])
+    const fixos = [...FILTROS_DAS_ATIVIDADES.map((opcao) => opcao.rotulo), AVISO_DA_AVALIATIVA_ABERTA, AVISO_DA_PROVA_ABERTA, ...Object.values(TEXTO_SEM_CORRECAO)]
     expect(gerados.length).toBeGreaterThan(15)
     for (const texto of [...gerados, ...fixos]) expect(texto).not.toMatch(VOCABULARIO_PROIBIDO)
   })

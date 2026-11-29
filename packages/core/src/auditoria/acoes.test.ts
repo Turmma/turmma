@@ -141,6 +141,35 @@ describe('mapa de ações da auditoria', () => {
     }
   })
 
+  it('avaliacao-e-correcao 5.0: `atividade.tempo_estendido` leva só o escopo (aluno ou turma): nunca os minutos nem o aluno, que é adaptação, dado sensível', () => {
+    const estendido = ACOES_DE_AUDITORIA['atividade.tempo_estendido']
+    expect([estendido.entidade, estendido.antes, estendido.finalidade]).toEqual(['atividade_aplicada', null, null])
+    for (const escopo of ['aluno', 'turma']) expect(estendido.depois.safeParse({ escopo }).success, escopo).toBe(true)
+    expect(estendido.depois.safeParse({ escopo: 'escola' }).success, 'escopo fora da lista').toBe(false)
+    expect(estendido.depois.safeParse({ escopo: 'aluno', minutos: 17 }).success, 'os minutos não entram').toBe(false)
+    expect(estendido.depois.safeParse({ escopo: 'aluno', alunoId: UM_ID }).success, 'o aluno não entra').toBe(false)
+  })
+
+  it('avaliacao-e-correcao 9.0: `atividade.segunda_chamada_aplicada` leva a original, a turma e só as contagens: nunca os convocados, o percentual nem os minutos', () => {
+    const segunda = ACOES_DE_AUDITORIA['atividade.segunda_chamada_aplicada']
+    expect([segunda.entidade, segunda.antes, segunda.finalidade]).toEqual(['atividade_aplicada', null, null])
+    const valido = { segundaChamadaDe: UM_ID, turmaId: UM_ID, convocados: 2, comTempoAdicional: 0 }
+    expect(segunda.depois.safeParse(valido).success).toBe(true)
+    expect(segunda.depois.safeParse({ ...valido, convocados: 0 }).success, 'sem convocado não há segunda chamada').toBe(false)
+    expect(segunda.depois.safeParse({ ...valido, comTempoAdicional: -1 }).success, 'contagem negativa').toBe(false)
+    expect(segunda.depois.safeParse({ ...valido, alunoIds: [UM_ID] }).success, 'os convocados não entram').toBe(false)
+    expect(segunda.depois.safeParse({ ...valido, percentual: 50 }).success, 'o percentual não entra').toBe(false)
+  })
+
+  it('avaliacao-e-correcao 6.0: `atividade.encerrada_pelo_limite` leva a turma e a contagem de vencidas, uma por aplicação: nunca o aluno, o percentual nem os minutos', () => {
+    const encerrada = ACOES_DE_AUDITORIA['atividade.encerrada_pelo_limite']
+    expect([encerrada.entidade, encerrada.antes, encerrada.finalidade]).toEqual(['atividade_aplicada', null, null])
+    expect(encerrada.depois.safeParse({ turmaId: UM_ID, vencidas: 3 }).success).toBe(true)
+    expect(encerrada.depois.safeParse({ turmaId: UM_ID, vencidas: -1 }).success, 'contagem negativa').toBe(false)
+    expect(encerrada.depois.safeParse({ turmaId: UM_ID, vencidas: 3, alunoId: UM_ID }).success, 'o aluno não entra').toBe(false)
+    expect(encerrada.depois.safeParse({ turmaId: UM_ID, vencidas: 3, percentual: 50 }).success, 'o percentual não entra').toBe(false)
+  })
+
   it('`material.atualizado` leva as séries antes e depois e só se o título mudou: nunca o título, que é texto livre (ingestao-do-material, 12.0)', () => {
     const { antes, depois, finalidade, entidade } = ACOES_DE_AUDITORIA['material.atualizado']
     expect([entidade, finalidade]).toEqual(['material', null])

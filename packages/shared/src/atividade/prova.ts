@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { ALTERNATIVAS_POR_QUESTAO, adaptacaoAplicadaSchema, citacaoSchema, habilidadeSchema, type ConteudoDeAtividade } from '../assistente/conteudo.js'
 import { MAXIMO_DE_QUESTOES_POR_ATIVIDADE } from '../assistente/conversa.js'
 import { paginationQuerySchema, pageSchema } from '../estrutura/pagination.js'
-import { ESTADOS_DE_ATIVIDADE_APLICADA } from './atividade-aplicada.js'
+import { DURACAO_MAXIMA_DA_PROVA_MIN, DURACAO_MINIMA_DA_PROVA_MIN, ENVIOS_DA_TENTATIVA, ESTADOS_DE_ATIVIDADE_APLICADA, janelaDaProvaSchema } from './atividade-aplicada.js'
 
 /**
  * O lado do aluno na atividade (MVP, A3): `GET /v1/minhas-atividades`, a prova, as respostas, o envio e o diagnóstico.
@@ -12,6 +12,12 @@ import { ESTADOS_DE_ATIVIDADE_APLICADA } from './atividade-aplicada.js'
  * **Duas contagens, para ninguém errar por um:** `questao` é o **número** da questão, a partir de 1, como a turma a vê
  * (a posição em `questoes` mais um); `alternativa` é o **índice** da alternativa, de 0 a 3, o mesmo do `gabarito`.
  */
+
+/** Quantas vezes por minuto o mesmo aluno pode chamar `comecar` (`rl:comecar-prova`, 429 acima): o clique repetido e o laço de reenvio não esgotam a cota dele nem a da escola. */
+export const LIMITE_DO_COMECAR_POR_MINUTO = 30
+
+/** Quantas vezes por minuto o mesmo aluno pode mandar `saidas-da-aba` (`rl:saida-da-aba`, 429 acima): a fila de saídas da tela reenvia em série, e o laço de reenvio não esgota a cota dele nem a da escola. */
+export const LIMITE_DA_SAIDA_DA_ABA_POR_MINUTO = 30
 
 /** O número da questão, de 1 a 20, no caminho (`/respostas/:questao`) e nos corpos. */
 export const numeroDaQuestaoSchema = z.coerce.number().int().min(1).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE)
@@ -38,7 +44,13 @@ export const alternativaSchema = z.number().int().min(0).max(ALTERNATIVAS_POR_QU
 export const SITUACOES_DA_MINHA_ATIVIDADE = ['para_fazer', 'em_andamento', 'enviada', 'encerrada', 'com_diagnostico'] as const
 export type SituacaoDaMinhaAtividade = (typeof SITUACOES_DA_MINHA_ATIVIDADE)[number]
 
-/** Uma atividade da turma do aluno, na lista dele. Sem acertos: o resultado só existe no diagnóstico, depois da aprovação. */
+/**
+ * A duração que o **aluno** lê (`prova` antes de começar e a lista): a da prova com o tempo adicional dele já somado, sem dizer que há tempo adicional nem
+ * o percentual (D35). O teto é o dobro do da prova, porque +100% sobre 300 min passa dele; arredondada para cima, em minutos inteiros.
+ */
+export const duracaoDoAlunoSchema = z.number().int().min(DURACAO_MINIMA_DA_PROVA_MIN).max(DURACAO_MAXIMA_DA_PROVA_MIN * 2)
+
+/** Uma atividade da turma do aluno, na lista dele. Sem acertos: o resultado só existe no diagnóstico, depois da aprovação. A janela e a duração são nulas na atividade sem prova online. */
 export const minhaAtividadeSchema = z.strictObject({
   id: z.uuid(),
   titulo: z.string().min(1),
@@ -49,6 +61,8 @@ export const minhaAtividadeSchema = z.strictObject({
   respondidas: z.number().int().nonnegative(),
   aplicadaEm: z.iso.datetime(),
   enviadaEm: z.iso.datetime().nullable(),
+  janela: janelaDaProvaSchema.nullable(),
+  duracaoMin: duracaoDoAlunoSchema.nullable(),
 })
 export type MinhaAtividade = z.infer<typeof minhaAtividadeSchema>
 
@@ -60,11 +74,19 @@ export type MinhasAtividadesResponse = z.infer<typeof minhasAtividadesResponseSc
 /**
  * Uma questão como o aluno a recebe: o número, o enunciado e as alternativas. **Sem `gabarito`, sem `explicacao`, sem
  * habilidade e sem citação**: o objeto é estrito, e a questão do artefato inteira não passa por ele.
+ *
+ * **O embaralhamento é só de apresentação** (RF8): `numero` é sempre o da questão original, e as questões vêm na ordem do aluno. `alternativas` vem na ordem em que o aluno as
+ * vê, e `ordemDasAlternativas[i]` é o **índice original** da alternativa que está na posição `i` (a identidade quando não se embaralha): é esse índice que o `PUT` da resposta
+ * carrega e que a correção compara com o gabarito.
  */
 export const questaoDaProvaSchema = z.strictObject({
   numero: numeroDaQuestaoSchema,
   enunciado: z.string().min(1),
   alternativas: z.array(z.string().min(1)).length(ALTERNATIVAS_POR_QUESTAO),
+  ordemDasAlternativas: z
+    .array(alternativaSchema)
+    .length(ALTERNATIVAS_POR_QUESTAO)
+    .refine((indices) => new Set(indices).size === ALTERNATIVAS_POR_QUESTAO, { message: 'a ordem das alternativas é uma permutação dos índices originais' }),
 })
 export type QuestaoDaProva = z.infer<typeof questaoDaProvaSchema>
 
@@ -103,7 +125,7 @@ export type EspelhoDaFila = z.infer<typeof espelhoDaFilaSchema>
 /**
  * Resposta de `GET /v1/atividades-aplicadas/:id/prova`: a atividade como o aluno a faz. `adaptacao` traz só os **tipos**
  * da versão (para a tela ampliar a fonte ou mostrar o tempo extra), e vale para a turma inteira que recebeu a versão.
- * Abrir a prova cria a tentativa do aluno, uma só.
+ * Quem cria a tentativa do aluno, uma só, é `comecar`; ler a prova não grava (avaliacao-e-correcao, 3.0).
  */
 export const provaResponseSchema = z.strictObject({
   atividadeAplicadaId: z.uuid(),
@@ -122,7 +144,12 @@ export type ProvaResponse = z.infer<typeof provaResponseSchema>
  * gabarito, explicação, habilidade e citação não têm como ir junto, mesmo que o artefato ganhe campo novo.
  */
 export function questoesDaProva(conteudo: ConteudoDeAtividade): QuestaoDaProva[] {
-  return conteudo.questoes.map((questao, indice) => ({ numero: indice + 1, enunciado: questao.enunciado, alternativas: [...questao.alternativas] }))
+  return conteudo.questoes.map((questao, indice) => ({
+    numero: indice + 1,
+    enunciado: questao.enunciado,
+    alternativas: [...questao.alternativas],
+    ordemDasAlternativas: questao.alternativas.map((_, original) => original),
+  }))
 }
 
 /**
@@ -191,3 +218,53 @@ export const meuDiagnosticoResponseSchema = z.strictObject({
   aprovadoEm: z.iso.datetime(),
 })
 export type MeuDiagnosticoResponse = z.infer<typeof meuDiagnosticoResponseSchema>
+
+/**
+ * O tempo da prova, como o aluno o lê (`GET …/tempo` e dentro de `comecar` e `prova`): o `limiteEm` **dele** (com o tempo adicional, as
+ * extensões e a queda do sistema já somados, sem dizer que há tempo adicional), o `agora` do servidor, que a tela usa para corrigir o desvio do
+ * relógio do computador, e `envio`, que diz como a tentativa foi enviada (`aluno`, `limite` ou `encerramento`) ou nulo se ainda está em
+ * andamento. `limiteEm` é nulo na prova sem duração nem janela. A tela relê a cada 30 s.
+ */
+export const tempoDaProvaSchema = z.strictObject({
+  limiteEm: z.iso.datetime().nullable(),
+  agora: z.iso.datetime(),
+  envio: z.enum(ENVIOS_DA_TENTATIVA).nullable(),
+})
+export type TempoDaProva = z.infer<typeof tempoDaProvaSchema>
+
+/**
+ * `GET …/prova` antes de começar: **só a janela e a duração**, nenhuma questão, e nada se grava (U05-15). A duração é a do aluno: quem tem tempo
+ * adicional lê a maior, sem saber que é adicional.
+ */
+export const provaAntesDeComecarResponseSchema = z.strictObject({
+  comecou: z.literal(false),
+  atividadeAplicadaId: z.uuid(),
+  titulo: z.string().min(1),
+  janela: janelaDaProvaSchema.nullable(),
+  duracaoMin: duracaoDoAlunoSchema.nullable(),
+})
+export type ProvaAntesDeComecarResponse = z.infer<typeof provaAntesDeComecarResponseSchema>
+
+/**
+ * `POST …/comecar` e `GET …/prova` depois de começar: a prova na ordem do aluno (cada questão leva o **número original**; o embaralhamento
+ * é só de apresentação) e o tempo. `comecar` é o que cria a tentativa; repetido, devolve a mesma.
+ */
+export const provaEmAndamentoResponseSchema = provaResponseSchema.extend({ comecou: z.literal(true), tempo: tempoDaProvaSchema }).strict()
+export type ProvaEmAndamentoResponse = z.infer<typeof provaEmAndamentoResponseSchema>
+export const comecarResponseSchema = provaEmAndamentoResponseSchema
+export type ComecarResponse = ProvaEmAndamentoResponse
+
+/** `GET …/prova` da prova online: antes de começar, só a janela e a duração; depois, as questões e o tempo. */
+export const provaOnlineResponseSchema = z.discriminatedUnion('comecou', [provaAntesDeComecarResponseSchema, provaEmAndamentoResponseSchema])
+export type ProvaOnlineResponse = z.infer<typeof provaOnlineResponseSchema>
+
+/** Resposta de `GET …/tempo`. */
+export const tempoResponseSchema = tempoDaProvaSchema
+export type TempoResponse = TempoDaProva
+
+/**
+ * Corpo de `POST …/saidas-da-aba` (D70): a `chave` é um **uuid v4** gerado pela tela, só para a mesma saída reenviada não contar duas vezes. O v7
+ * é recusado: ele carrega o instante da saída, e a saída não tem horário. A resposta é 204.
+ */
+export const registrarSaidaDaAbaRequestSchema = z.strictObject({ chave: z.uuid({ version: 'v4' }) })
+export type RegistrarSaidaDaAbaRequest = z.infer<typeof registrarSaidaDaAbaRequestSchema>

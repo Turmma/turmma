@@ -1,6 +1,6 @@
 import { loteApresentadoSchema, type QuestaoObjetiva } from '@educa/shared'
 import { describe, expect, it } from 'vitest'
-import { corrigirTentativa, type RespostasDaTentativa } from './correcao-de-objetiva.js'
+import { corrigirTentativa, type RespostasDaTentativa } from '@educa/core'
 import { loteApresentado, marcaDoApresentado, resumoDoLote, type CorrecaoDoLote, type DadosDoLote } from './lote.js'
 
 const MATERIAL = '018f4e2a-7b1c-7d3e-9a4b-0123456789ab'
@@ -111,5 +111,20 @@ describe('o que a validação guarda como apresentado', () => {
   it('abrir um destaque não muda a marca: o que foi apresentado é o mesmo', () => {
     const aberto: DadosDoLote = { ...lote, correcoes: lote.correcoes.map((correcao) => ({ ...correcao, destaqueAbertoEm: new Date('2026-10-04T10:00:00Z') })) }
     expect(marcaDoApresentado(loteApresentado(aberto))).toBe(marcaDoApresentado(loteApresentado(lote)))
+  })
+})
+
+describe('a marca de que a coluna "Saiu da aba" foi mostrada (D70, D88)', () => {
+  const lote = dados({ [ANA]: [0, 1, 2], [BIA]: [3, 3, 3] })
+
+  it('no lote da avaliativa o apresentado leva `saidaDaAbaMostrada: true`, e nenhuma contagem; sem ela, o campo não existe', () => {
+    const comColuna = loteApresentado({ ...lote, saidaDaAbaMostrada: true })
+    expect(loteApresentadoSchema.parse(comColuna).saidaDaAbaMostrada).toBe(true)
+    expect(JSON.stringify(comColuna)).not.toMatch(/saidas/i)
+    for (const semColuna of [loteApresentado(lote), loteApresentado({ ...lote, saidaDaAbaMostrada: false })]) {
+      expect(Object.keys(semColuna).sort()).toEqual(['destaques', 'resumo'])
+    }
+    // A marca entra na do que foi apresentado: a leitura de quem não viu a coluna não vale para a aprovação de quem a viu.
+    expect(marcaDoApresentado(comColuna)).not.toBe(marcaDoApresentado(loteApresentado(lote)))
   })
 })

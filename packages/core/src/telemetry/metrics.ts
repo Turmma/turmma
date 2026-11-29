@@ -33,6 +33,11 @@ export const METRICS = {
   jobsStalled: 'fila.jobs_stalled',
   /** Conexões abertas nesta instância do realtime. */
   conexoesRealtime: 'realtime.conexoes',
+  /**
+   * Há quantos segundos esta instância da API pulsou com sucesso (avaliacao-e-correcao, 2.0; Tech Spec §5.7 e §7c). Sem rótulo: a série é por instância (`instance`), e o alerta
+   * "Pulso da API parado" olha cada uma sozinha, para a que ficou sem pulsar não se esconder atrás da que pulsa. Sem unidade declarada: o nome já a traz.
+   */
+  idadeDoPulso: 'api.pulso.idade_s',
   /** Conexões do pool emprestadas agora. */
   poolEmUso: 'db.pool.em_uso',
   /** Conexões que o pool jogou fora: erro de conexão, sessão suja, conexão ociosa derrubada. */
@@ -195,6 +200,12 @@ export const METRICS = {
    */
   tutorRecusadoSemMaterial: 'tutor.recusa_sem_material',
   /**
+   * Histograma, em segundos, de cada conferência da trava do Tutor por prova (avaliacao-e-correcao, 7.0; Tech Spec §5.10), por `escola_id`: a consulta das avaliativas abertas da turma
+   * e, quando há prova com janela, a das extensões e a das quedas. Roda três vezes por turno (o `POST`, o `preparar` e o `concluir`, os dois últimos no worker), e é gravada também
+   * quando a conferência lança. O único rótulo é a escola: nunca o aluno, a turma nem a prova. Sem alerta (decisão da 7.0): quem a lê é o painel, com o p95 por escola.
+   */
+  duracaoDaTravaDoTutor: 'tutor.trava.duracao',
+  /**
    * Pedidos de IA que o gateway recusou com `PEDIDO_ACIMA_DO_TETO` (reengenharia-continuacao, tarefa 4.0), por `tarefa`: o pedido passou pelo
    * esquema da entrada e estourou o `maximoDeTokensDeEntrada` da tarefa. Só guarda de defeito, e o alerta dispara com qualquer valor acima de zero.
    * O único rótulo é a tarefa do catálogo (nunca a escola, a execução, o usuário nem o conteúdo).
@@ -246,6 +257,11 @@ export const METRICS = {
    */
   execucoesAtrasadasDaClassificacao: 'classificacao.execucoes_atrasadas',
   /**
+   * Quantas provas abertas do ano em curso passaram do **fim efetivo** há 5 min ou mais, por `escola_id` (avaliacao-e-correcao, tarefa 6.0; Tech Spec §7c): o `fecha_em` com as extensões da turma e o limite de cada aluno em andamento, com as quedas
+   * da API. É a prova que a rotina por minuto deveria ter encerrado; a do aluno estendido não conta até o limite dele. Só a escola com alguma tem série, medida pelo worker-lote. O alerta "Prova vencida ainda aberta" dispara acima de 0.
+   */
+  provasAbertasAlemDoFim: 'prova.aberta_alem_do_fim',
+  /**
    * Quantas habilidades da BNCC o `concluir` da geração anulou por não serem da seção da página citada (classificacao-bncc, tarefa 10.0; Tech Spec §5, "Geração", e §7c, "Métrica"), por `escola_id`: a questão
    * sai sem habilidade (`null`) e o plano sem aquele código. É o que diz se o modelo está escolhendo habilidade fora do trecho que cita. Só a escola no rótulo: nunca o código, a questão, o artefato nem o professor.
    */
@@ -296,9 +312,11 @@ export const METRICS_WITH_ESCOLA: readonly string[] = [
   METRICS.execucaoInterrompida,
   METRICS.esperaDaClassificacao,
   METRICS.execucoesAtrasadasDaClassificacao,
+  METRICS.provasAbertasAlemDoFim,
   METRICS.habilidadeAnulada,
   METRICS.usoDoOrcamentoDoMes,
   METRICS.usoDoTetoDoOrcamento,
+  METRICS.duracaoDaTravaDoTutor,
 ]
 
 /** O rótulo da escola nas métricas de job. Rotina do sistema, sem escola, aparece como `sistema`, como na chave da vaga. */
@@ -372,6 +390,17 @@ export function observeDatabasePool(medidor: Meter, pool: DatabasePool): void {
   })
   // Conexão ociosa que o Postgres derrubou: o pool a remove.
   pool.on('error', () => descartadas.add(1))
+}
+
+/**
+ * `api.pulso.idade_s`: os segundos desde o último pulso bem-sucedido desta instância, lidos no momento da coleta. Sem pulso ainda (a instância não chegou ao primeiro),
+ * a série não existe: o alerta não dispara por quem acabou de subir, e a instância só abre a porta depois do primeiro pulso.
+ */
+export function observePulsoDaApi(medidor: Meter, idadeEmSegundos: () => number | undefined): void {
+  medidor.createObservableGauge(METRICS.idadeDoPulso, { description: 'Segundos desde o último pulso bem-sucedido desta instância da API' }).addCallback((observador) => {
+    const idade = idadeEmSegundos()
+    if (idade !== undefined) observador.observe(idade)
+  })
 }
 
 /** Instância de Redis que o processo usa: o de fila (BullMQ, vagas, uso, realtime) ou o de cache (rate limit). */

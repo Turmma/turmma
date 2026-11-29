@@ -76,6 +76,11 @@ export const MAXIMO_DE_ALUNOS_NO_LOTE = 200
 export const loteApresentadoSchema = z.strictObject({
   resumo: resumoDoLoteSchema,
   destaques: z.array(z.strictObject({ alunoId: z.uuid(), motivos: z.array(z.enum(MOTIVOS_DE_DESTAQUE)).min(1).max(MOTIVOS_DE_DESTAQUE.length) })).max(MAXIMO_DE_ALUNOS_NO_LOTE),
+  /**
+   * Presente, e verdadeira, só no lote de avaliativa: a coluna "Saiu da aba" foi mostrada à professora (D70, D88). **Não leva a contagem**: o registro da validação não vira linha do tempo
+   * nem perfil do aluno. A validação anterior à F6 não a tem.
+   */
+  saidaDaAbaMostrada: z.literal(true).optional(),
 })
 export type LoteApresentado = z.infer<typeof loteApresentadoSchema>
 
@@ -104,6 +109,12 @@ export const correcaoDoAlunoSchema = z.strictObject({
   acertos: z.number().int().nonnegative(),
   total: z.number().int().min(1),
   emBranco: z.number().int().nonnegative(),
+  /**
+   * Quantas vezes a aba da prova perdeu o foco **nesta prova** (D70; avaliacao-e-correcao). **Só em avaliativa**: na atividade sem prova o campo não vem.
+   * É fato mostrado ao professor da turma, no lote, com o aviso fixo da D88: não é destaque, não trava a aprovação, e nunca é somado por aluno entre provas.
+   * Não entra no registro da validação, que guarda só que a coluna foi mostrada.
+   */
+  saidasDaAba: z.number().int().nonnegative().optional(),
 })
 
 /** Um destaque na lista: a correção do aluno, os motivos e, se já foi aberto, quando. */
