@@ -4768,3 +4768,14 @@ Recomendações dos revisores da 2.0 (`tasks/prd-prova-no-papel/2_task.md`, 1ª 
 - [ ] (prova-no-papel, 2.0, infra-guardian, revisor-geral e test-engineer, 2ª) **Devolver o `.max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE)` às listas de marcas** de `lerFolhaRequestSchema` e `lancarRespostasRequestSchema` (`prova-no-papel.ts`), como corte barato antes do `refine`, ou deixar escrito no comentário o motivo de ele não existir. Hoje a posição de 1 a 20 e o `semPosicaoRepetida` já limitam a lista. Dono: Implementador da 5.0.
 - [ ] (prova-no-papel, 2.0, test-engineer, 2ª) **Pôr o `200` do roteiro numa constante com nome** em `aplicar-no-papel.int.test.ts` (a conta `200 - (ativos - 1)` do caso da versão única). Só legibilidade.
 - [ ] (prova-no-papel, 2.0, revisor-geral, 2ª) **O Arquiteto decide a ordem das recusas em `extensao.service.ts` antes da 3.0** (item já registrado acima). Dono: Arquiteto, levado pelo Orquestrador.
+
+## Da prova no papel (F6b), tarefa 11.0, fora dela
+
+Recomendações dos revisores da 11.0 (`tasks/prd-prova-no-papel/11_task.md`, 1ª rodada) que não entraram na tarefa.
+
+- [ ] (prova-no-papel, 11.0, privacy-guardian, 1ª) **No papel, o tempo adicional que o professor marcou antes de trocar de modo é descartado sem aviso.** Aviso curto sem citar aluno, ou uma linha
+      na Tech Spec dizendo que foi decidido assim. É decisão de produto sobre a D35 e muda texto de tela (dono: Arquiteto)
+- [ ] (prova-no-papel, 11.0, frontend-reviewer, 1ª) **A 1366 × 768, com os erros dos dois horários, o rodapé do diálogo "Aplicar à turma" fica parcialmente fora da janela.** O diálogo rola por
+      dentro e a ação continua alcançável (o revisor disse que não bloqueia); conferir se o rodapé pode ficar fixo (dono: Implementador, quando a tela for tocada de novo)
+- [ ] (prova-no-papel, 11.0, revisor-geral, 1ª) **Três textos novos só estão no código e no `docs/interface.md`**: `EFEITO_DE_APLICAR_NO_PAPEL`, "A prova é no dia e no horário que você disser, e o
+      tempo é o da sala." e o trecho "no papel · N versões" do resumo. Entram na linha "Aplicar" do `cenarios.md` §5, documento da spec que o Validador confere (dono: Arquiteto)

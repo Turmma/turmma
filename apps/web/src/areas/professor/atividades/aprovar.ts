@@ -179,6 +179,9 @@ export const TEXTO_SEM_CORRECAO: Readonly<Record<SemCorrecao, string>> = {
 }
 
 export const EFEITO_DE_APLICAR = 'Os alunos da turma passam a ver a atividade e podem responder. Fica registrado que você aplicou, com a data e a hora.'
+/** O que aplicar **no papel** faz (prova-no-papel, 11.0; regra 50, item 8): os alunos não respondem pelo sistema, e cada um recebe a folha de uma versão. */
+export const EFEITO_DE_APLICAR_NO_PAPEL =
+  'A turma faz a prova no papel: cada aluno ativo da turma recebe uma folha de resposta e uma versão do caderno, e os alunos não respondem pelo sistema. Fica registrado que você aplicou, com a data e a hora.'
 export const EFEITO_DE_ENCERRAR =
   'As respostas param agora: quem não enviou fica com o que respondeu até aqui. O Assistente corrige as objetivas, e a correção fica esperando você revisar e aprovar. Os alunos só veem o resultado depois disso.'
 
