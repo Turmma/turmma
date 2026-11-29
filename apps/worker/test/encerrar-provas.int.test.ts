@@ -701,11 +701,19 @@ describe('a rotina que encerra a prova vencida', () => {
     const noContexto = <Resultado>(escolaId: string, anoLetivoId: string, trabalho: () => Promise<Resultado>): Promise<Resultado> =>
       runInContext({ requisicaoId: randomUUID(), escolaId, anoLetivoId }, trabalho)
 
-    /** Uma prova vencida da escola, no papel: a vencida de sempre, convertida por SQL (o papel não tem duração e tem uma versão). */
+    /**
+     * Uma prova vencida da escola, no papel (o papel não tem duração e tem uma versão), semeada já com o modo no INSERT: o modo e as versões não
+     * mudam depois de gravados (0071, `atividade_aplicada_modo_imutavel`), e converter por UPDATE uma online vencida é o que o gatilho recusa.
+     */
     async function papelVencido(escola: EscolaComAssistente, fechouHaMin = 10): Promise<string> {
-      const id = await provaVencida(escola, [], fechouHaMin)
-      await sql("update atividade_aplicada set modo = 'papel_foto', versoes = 1, duracao_min = null where id = $1", [id])
-      return id
+      const artefatoId = await criarAtividade(sessoes, escola)
+      const [papel] = await sql<{ id: string }>(
+        `insert into atividade_aplicada (escola_id, ano_letivo_id, turma_id, artefato_id, avaliativa, estado, aplicada_por, abre_em, fecha_em, duracao_min, modo, versoes)
+         values ($1, $2, $3, $4, true, 'aberta', $5, $6, $7, null, 'papel_foto', 1) returning id`,
+        [escola.escolaId, escola.anoLetivoId, escola.turma, artefatoId, escola.professora.usuarioId, em(-fechouHaMin - 60), em(-fechouHaMin)],
+      )
+      if (papel === undefined) throw new Error('a prova do papel de teste não foi gravada')
+      return papel.id
     }
     const apagar = (...ids: string[]) => sql('delete from atividade_aplicada where id = any($1::uuid[])', [ids])
 
@@ -1043,6 +1051,9 @@ describe('a rotina que encerra a prova vencida', () => {
       await sql('delete from ano_letivo where escola_id = $1 and id = any($2::uuid[])', [a.escolaId, ids.anos])
     })
 
+    // Atenção ao próximo vermelho aqui: o limite de 1 linha removida no filtro depende de os outros blocos do arquivo apagarem o que criam (cada `it` do bloco do papel
+    // termina em `apagar(...)`). Um caso anterior que falha no meio deixa a prova aberta e vencida na tabela, ela entra na contagem do filtro e este caso cai com
+    // `expected N to be less than or equal to 1`, sem o índice ter mudado: procure primeiro o caso que caiu antes, e só depois o plano.
     it('a escolha das escolas com prova vencida e a lista de uma escola descem pelo índice da prova aberta, sem varrer as encerradas', async () => {
       await pulsar()
       const global = await capturar((banco) => runInContext({ requisicaoId: randomUUID(), rotinaDoSistema: true }, () => new ProvasVencidasRepository(banco).escolasComProvaVencida()))
