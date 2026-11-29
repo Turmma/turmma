@@ -27,6 +27,7 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
   - [ ] 3.1 Módulo `prova-no-papel`, o alcance da §6 e `GET /papel/folhas` com as contagens
   - [ ] 3.2 `POST …/reimpressao`, com a primeira folha por `ON CONFLICT`
   - [ ] 3.3 Testes: RF4, RF14, isolamento (§2), corridas de reimpressão
+  - [ ] 3.4 (a 3.5 do `3_task.md`) Decisões do Arquiteto de 29/11: a `0071`, versões distintas, a extensão do papel encerrada, `versoes` em `acoes.ts`
 
 - [ ] **4.0 — O PDF dos cadernos e das folhas, sem gabarito, com o QR opaco e o limite por instância, usuário e escola**
   - [ ] 4.1 `cadernos-em-pdf.ts`, cedendo o event loop entre alunos
@@ -50,9 +51,9 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
   - [ ] 7.3 A origem no `GET /correcao` e as contagens no registro da validação
   - [ ] 7.4 Testes: RF15, RF16, função suspensa, corridas com o encerrar
 
-- [ ] **8.0 — O Tutor da turma trava só no dia e no horário da prova no papel**
-  - [ ] 8.1 `#quemTrava` com a prova no papel, sem `limite_base_em`
-  - [ ] 8.2 Testes
+- [x] **8.0 — O Tutor da turma trava só no dia e no horário da prova no papel**
+  - [x] 8.1 `#quemTrava` com a prova no papel, sem `limite_base_em`
+  - [x] 8.2 Testes
 
 - [ ] **9.0 — Segunda chamada no papel: só quem ficou sem folha, com versões novas e folhas só dos convocados**
   - [ ] 9.1 `segunda-chamada` no papel; o alcance pelo convocado
