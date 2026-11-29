@@ -256,7 +256,8 @@ export function AplicacaoDoArtefato({ artefato, nomeDaTurma }: PropsDaAplicacao)
 
   const aplicadas = (atividades.data?.itens ?? []).filter((aplicada) => aplicada.artefatoId === artefato.id)
   const ehAvaliativa = escolha === 'avaliativa'
-  const conferida = conferirAProva(formulario)
+  // As versões do papel têm ordens distintas entre si, e quantas o embaralhar dá depende das questões da atividade (Tech Spec §5, passo 1).
+  const conferida = conferirAProva(formulario, artefato.conteudo.tipo === 'atividade_objetiva' ? artefato.conteudo.questoes.length : undefined)
   const close = () => definirAplicando(false)
   const aplicar = useMutation({
     mutationFn: (prova: Pick<AplicarAtividadeRequest, 'avaliativa' | 'modo' | 'versoes' | 'janela' | 'duracaoMin' | 'embaralhar' | 'tempoAdicional'>) => aplicarAtividade({ artefatoId: artefato.id, turmaId: artefato.turmaId, ...prova }),

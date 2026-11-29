@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ALTERNATIVAS_POR_QUESTAO, InvariantException } from '@educa/shared'
 import { ordemDaProvaSchema, type Sorteador } from '../minha-atividade/ordem-da-prova.js'
-import { TENTATIVAS_DE_ORDEM_DISTINTA, distribuirEmRodizio, embaralharLista, ordemOriginal, ordensDasVersoes, ordensPossiveis, versoesDoPapel } from './distribuicao.js'
+import { TENTATIVAS_DE_ORDEM_DISTINTA, distribuirEmRodizio, embaralharLista, ordemOriginal, ordensDasVersoes, versoesDoPapel } from './distribuicao.js'
 
 /** Um sorteador de sequência fixa (LCG): as sementes variam, e o resultado de cada uma é sempre o mesmo. */
 function comSemente(semente: number): Sorteador {
@@ -155,17 +155,5 @@ describe('as ordens das versões são distintas', () => {
     const ordens = ordensDasVersoes(2, 1, { questoes: true, alternativas: true }, comSemente(7))
     expect(ordens[0]?.ordem.questoes).toEqual(ordens[1]?.ordem.questoes)
     expect(ordens[0]?.ordem.alternativas).not.toEqual(ordens[1]?.ordem.alternativas)
-  })
-})
-
-describe('ordensPossiveis', () => {
-  it('sem embaralhar é 1; só as questões é n! (1 questão: 1, 2: 2, 3: 6); com as alternativas, ao menos 24 já com uma questão', () => {
-    expect(ordensPossiveis(5, { questoes: false, alternativas: false })).toBe(1)
-    expect(ordensPossiveis(1, { questoes: true, alternativas: false })).toBe(1)
-    expect(ordensPossiveis(2, { questoes: true, alternativas: false })).toBe(2)
-    expect(ordensPossiveis(3, { questoes: true, alternativas: false })).toBe(6)
-    expect(ordensPossiveis(1, { questoes: false, alternativas: true })).toBe(24)
-    expect(ordensPossiveis(1, { questoes: true, alternativas: true })).toBe(24)
-    expect(ordensPossiveis(2, { questoes: true, alternativas: true })).toBe(2 * 24 * 24)
   })
 })

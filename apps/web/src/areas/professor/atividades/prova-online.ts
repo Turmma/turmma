@@ -133,6 +133,8 @@ export const OPCOES_DE_VERSOES = Array.from({ length: VERSOES_MAXIMAS_DA_PROVA_N
 
 export const TEXTO_DAS_VERSOES = 'Cada aluno recebe uma versão. Nada no papel diz qual.'
 export const TEXTO_DO_EMBARALHAR_DAS_VERSOES = 'Com mais de uma versão, embaralhe as questões ou as alternativas: é o que faz as versões diferirem.'
+/** As versões pedidas passam das ordens distintas que o embaralhar escolhido dá à atividade (Tech Spec §5, passo 1); só marcar as alternativas, ou pedir menos versões, resolve. */
+export const TEXTO_DAS_VERSOES_ACIMA_DAS_ORDENS = 'Esta prova tem poucas questões para tantas versões. Embaralhe também as alternativas ou escolha menos versões.'
 export const TEXTO_DA_VERSAO_FORA = `Escolha de ${String(VERSOES_MINIMAS_DA_PROVA_NO_PAPEL)} a ${String(VERSOES_MAXIMAS_DA_PROVA_NO_PAPEL)} versões.`
 
 /** Os campos de horário e duração, como o professor os escreveu: texto, porque é o que o campo guarda. */
@@ -236,12 +238,14 @@ export function conferirAMudancaDeJanela(campos: CamposDaJanela, tinhaDuracao: b
  * guarda **não entram**: nem como erro, nem no pedido. A conferência de versões e de embaralhar é a da API (`camposInvalidosDaProva`, `modo` `papel_foto`), e cada
  * campo recusado vira o erro do campo dele; o `janela` dela já é dito, campo a campo, pelos horários.
  */
-function conferirAProvaNoPapel(formulario: FormularioDaAplicacao): { readonly erros: ErrosDaProva; readonly pedido?: PedidoDaProva } {
+function conferirAProvaNoPapel(formulario: FormularioDaAplicacao, questoes: number | undefined): { readonly erros: ErrosDaProva; readonly pedido?: PedidoDaProva } {
   const horarios = conferirOsHorarios(formulario)
   const versoes = Number(formulario.versoes)
-  const recusados = camposInvalidosDaProva({ avaliativa: true, modo: 'papel_foto', janela: horarios.janela, embaralhar: formulario.embaralhar, tempoAdicional: [], versoes })
+  const prova = { avaliativa: true, modo: 'papel_foto', janela: horarios.janela, embaralhar: formulario.embaralhar, tempoAdicional: [], versoes } as const
+  const recusados = camposInvalidosDaProva({ ...prova, questoes })
   const erros: { abre?: string; fecha?: string; versoes?: string; embaralhar?: string } = { ...horarios.erros }
-  if (recusados.includes('versoes')) erros.versoes = TEXTO_DA_VERSAO_FORA
+  // As versões de fora de 1 a 4 têm o seu texto; as que só passam das ordens que o embaralhar dá à atividade (a conferência com `questoes`), o delas, que diz o que fazer.
+  if (recusados.includes('versoes')) erros.versoes = camposInvalidosDaProva(prova).includes('versoes') ? TEXTO_DA_VERSAO_FORA : TEXTO_DAS_VERSOES_ACIMA_DAS_ORDENS
   if (recusados.includes('embaralhar')) erros.embaralhar = TEXTO_DO_EMBARALHAR_DAS_VERSOES
   if (Object.keys(erros).length > 0 || horarios.janela === undefined) return { erros }
   return { erros, pedido: { modo: 'papel_foto', versoes, janela: horarios.janela, embaralhar: formulario.embaralhar, tempoAdicional: [] } }
@@ -251,8 +255,8 @@ function conferirAProvaNoPapel(formulario: FormularioDaAplicacao): { readonly er
  * O formulário da prova conferido antes de enviar (RF1 a RF3): o erro de cada campo, e, sem erro nenhum, o pedido pronto. É a mesma conferência da
  * API (`camposInvalidosDaProva`, do contrato compartilhado): a tela só diz o campo e o que fazer, e a API continua recusando o que passar.
  */
-export function conferirAProva(formulario: FormularioDaProva | FormularioDaAplicacao): { readonly erros: ErrosDaProva; readonly pedido?: PedidoDaProva } {
-  if ('modo' in formulario && formulario.modo === 'papel_foto') return conferirAProvaNoPapel(formulario)
+export function conferirAProva(formulario: FormularioDaProva | FormularioDaAplicacao, questoes?: number): { readonly erros: ErrosDaProva; readonly pedido?: PedidoDaProva } {
+  if ('modo' in formulario && formulario.modo === 'papel_foto') return conferirAProvaNoPapel(formulario, questoes)
   const { erros: errosDaJanela, janela, duracaoMin } = conferirAJanela(formulario)
   const tempoAdicional: TempoAdicionalDoAluno[] = Object.entries(formulario.tempoAdicional).map(([alunoId, percentual]) => ({ alunoId, percentual }))
   const erros: { abre?: string; fecha?: string; duracao?: string; tempoAdicional?: string } = { ...errosDaJanela }

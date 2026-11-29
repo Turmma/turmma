@@ -59,11 +59,13 @@ test.describe('aplicar no papel (prova-no-papel, 11.0)', () => {
     await dialogo.getByLabel('Fecha em').fill(DIA_DA_PROVA.fecha)
     await dialogo.getByLabel('Versões', { exact: true }).selectOption('3')
     await activate(opcao(dialogo, 'Embaralhar questões'), hasTouch)
+    // A atividade tem duas questões: só embaralhá-las dá duas ordens, e três versões pedem também as alternativas (Tech Spec §5, passo 1).
+    await activate(opcao(dialogo, 'Embaralhar alternativas'), hasTouch)
 
     await activate(dialogo.getByRole('button', { name: 'Aplicar à turma' }), hasTouch)
     await expect(dialogo).toBeHidden({ timeout: SCREEN_TIMEOUT_MS })
     expect(api.pedidosEm(/atividades-aplicadas$/).map((pedido) => pedido.corpo)).toEqual([
-      { artefatoId: atividade.id, turmaId, avaliativa: true, modo: 'papel_foto', versoes: 3, janela: JANELA_DA_PROVA, embaralhar: { questoes: true, alternativas: false }, tempoAdicional: [] },
+      { artefatoId: atividade.id, turmaId, avaliativa: true, modo: 'papel_foto', versoes: 3, janela: JANELA_DA_PROVA, embaralhar: { questoes: true, alternativas: true }, tempoAdicional: [] },
     ])
   })
 

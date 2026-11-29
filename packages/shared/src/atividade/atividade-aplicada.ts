@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ALTERNATIVAS_POR_QUESTAO } from '../assistente/conteudo.js'
 import { ESTADOS_DE_ENTREGA } from '../assistente/entrega.js'
 import { paginationQuerySchema, pageSchema } from '../estrutura/pagination.js'
 
@@ -82,6 +83,26 @@ interface ProvaParaConferir {
   /** Ausente é `online_objetiva`: quem não conhece o papel (a segunda chamada de hoje) continua valendo como estava. */
   readonly modo?: ModoDaAplicacao | undefined
   readonly versoes?: number | undefined
+  /**
+   * Quantas questões a atividade tem, quando quem confere a sabe (a tela de aplicar). No papel, as versões têm de ter ordens distintas entre si, e o embaralhar só dá `ordensPossiveis`: com `questoes`, o pedido com mais
+   * versões que isso recusa `versoes`. Sem ele, a conferência é a de sempre (o aplicar da API o passa com as questões do artefato lido com escopo, nunca com as do corpo).
+   */
+  readonly questoes?: number | undefined
+}
+
+/**
+ * Quantas ordens distintas o embaralhar permite para `questoes` questões (prova-no-papel, Tech Spec §5, passo 1): **1** sem embaralhar nada; só as questões, `questoes!` (1 questão tem uma ordem, 2 têm duas); com as alternativas,
+ * `24 ** questoes` vezes isso, e nunca menos de 24 (4 alternativas, 4! permutações por questão). É o teto de versões que o aplicar aceita: versões iguais são a mesma prova, e a prova no papel quer o colega do lado com outro caderno.
+ * A tela e a API a conferem pela mesma função (`camposInvalidosDaProva` com `questoes`), e `distribuicao.ts` a usa para sortear.
+ */
+export function ordensPossiveis(questoes: number, embaralhar: Embaralhar): number {
+  return (embaralhar.questoes ? fatorial(questoes) : 1) * (embaralhar.alternativas ? fatorial(ALTERNATIVAS_POR_QUESTAO) ** questoes : 1)
+}
+
+function fatorial(n: number): number {
+  let produto = 1
+  for (let fator = 2; fator <= n; fator += 1) produto *= fator
+  return produto
 }
 
 /**
@@ -109,9 +130,19 @@ function camposInvalidosDaProvaNoPapel(prova: ProvaParaConferir): CampoDaProva[]
   if (prova.janela === undefined) campos.push('janela')
   if (prova.duracaoMin !== undefined) campos.push('duracaoMin')
   if (prova.tempoAdicional.length > 0) campos.push('tempoAdicional')
-  if (!versoesValidas(prova.versoes)) campos.push('versoes')
-  else if (prova.versoes > 1 && !prova.embaralhar.questoes && !prova.embaralhar.alternativas) campos.push('embaralhar')
+  campos.push(...camposInvalidosDasVersoes(prova))
   return campos
+}
+
+/**
+ * As versões do papel, uma recusa só: fora de 1 a 4 é `versoes`; com mais de uma e sem embaralhar nada, `embaralhar`; e, quando se sabe quantas questões a prova tem, acima das ordens distintas que o
+ * embaralhar dá (`ordensPossiveis`, Tech Spec §5, passo 1), `versoes`. O erro de "sem embaralhar" vem antes, para não parecer excesso de versões.
+ */
+function camposInvalidosDasVersoes(prova: ProvaParaConferir): CampoDaProva[] {
+  if (!versoesValidas(prova.versoes)) return ['versoes']
+  if (prova.versoes > 1 && !prova.embaralhar.questoes && !prova.embaralhar.alternativas) return ['embaralhar']
+  if (prova.questoes !== undefined && prova.versoes > ordensPossiveis(prova.questoes, prova.embaralhar)) return ['versoes']
+  return []
 }
 
 /** De 1 a 4, inteiro: o check `atividade_aplicada_versoes_do_modo`. */

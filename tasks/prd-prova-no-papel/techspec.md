@@ -95,7 +95,9 @@ A saída de `POST /v1/atividades-aplicadas`, do `PATCH /janela` e da listagem tr
 modo vem antes do estado, porque no papel não há relógio de aluno, aberto ou não. A extensão de uma prova no papel encerrada é
 `ENTRADA_INVALIDA`, não `ATIVIDADE_ENCERRADA` (a ordem de `extensao.service.ts`). O `PATCH /janela` mantém a ordem de hoje
 (estado, tentativa, campos), porque mudar o dia vale no papel. No aplicar, `versoes` acima das ordens distintas que o
-embaralhar permite (§5, passo 1) é `ENTRADA_INVALIDA`.
+embaralhar permite (§5, passo 1) é `ENTRADA_INVALIDA`. A recusa é da **conferência compartilhada** (Arquiteto, 29/11):
+`camposInvalidosDaProva` recebe `questoes`, opcional, e com ele devolve `versoes`; a tela passa as questões da atividade,
+e o service do aplicar a chama de novo com `alvo.questoes` (o artefato lido com escopo, nunca o corpo), sem conta própria.
 
 ## 5. Fluxo
 
@@ -103,7 +105,9 @@ embaralhar permite (§5, passo 1) é `ENTRADA_INVALIDA`.
    são distintas entre si** (Arquiteto, 29/11): a sorteada igual a uma anterior (questões e alternativas) é sorteada de novo, até
    64 vezes, depois `InvariantException`. Sem "embaralhar alternativas", o número de ordens possíveis é n! (n questões): 1 com uma
    questão, 2 com duas. O pedido com mais versões que isso é `ENTRADA_INVALIDA`, como `versoes > 1` sem embaralhar. Com as
-   alternativas, há ao menos 24, e nunca recusa. A segunda chamada (9.0) usa o mesmo sorteio.
+   alternativas, há ao menos 24, e nunca recusa. A segunda chamada (9.0) usa o mesmo sorteio. A conta mora num lugar só,
+   `ordensPossiveis(questoes, embaralhar)` em `packages/shared/src/atividade/atividade-aplicada.ts` (Arquiteto, 29/11; regra
+   00, item 6): a tela, a conferência e `distribuicao.ts` (`ordensDasVersoes`) a importam, e nenhuma outra existe.
 2. **Aluno sem folha** (entrou depois): a reimpressão cria a folha na versão com menos folhas ativas (empate: a de
    menor número), com `INSERT … ON CONFLICT (escola_id, atividade_aplicada_id, aluno_id) WHERE substituida_em IS NULL DO
    NOTHING`, relendo a ativa.

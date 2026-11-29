@@ -1,4 +1,4 @@
-import { ALTERNATIVAS_POR_QUESTAO, InvariantException, type Embaralhar } from '@educa/shared'
+import { ALTERNATIVAS_POR_QUESTAO, InvariantException, ordensPossiveis, type Embaralhar } from '@educa/shared'
 import { sortearOrdem, type OrdemDaProva, type Sorteador } from '../minha-atividade/ordem-da-prova.js'
 
 /**
@@ -40,23 +40,12 @@ export function ordemOriginal(total: number): OrdemDaProva {
 /** Quantas vezes se sorteia de novo a ordem que saiu igual a uma versão anterior, antes de desistir (Tech Spec §5, passo 1). */
 export const TENTATIVAS_DE_ORDEM_DISTINTA = 64
 
-const fatorial = (n: number): number => (n <= 1 ? 1 : n * fatorial(n - 1))
-
-/**
- * Quantas ordens distintas o embaralhar permite para `total` questões: **1** sem embaralhar nada; só as questões, `total!` (1 questão tem uma ordem, 2 têm duas); com as alternativas, `24 ** total` vezes isso, e nunca menos de 24 (4 alternativas,
- * 4! = 24 permutações por questão). É o teto de versões que a aplicação aceita: versões iguais são a mesma prova, e a prova no papel quer o colega do lado com outro caderno.
- */
-export function ordensPossiveis(total: number, embaralhar: Embaralhar): number {
-  if (!embaralhar.questoes && !embaralhar.alternativas) return 1
-  return (embaralhar.questoes ? fatorial(total) : 1) * (embaralhar.alternativas ? fatorial(ALTERNATIVAS_POR_QUESTAO) ** total : 1)
-}
-
 const mesmaOrdem = (a: OrdemDaProva, b: OrdemDaProva): boolean => JSON.stringify(a) === JSON.stringify(b)
 
 /**
  * A ordem de cada versão, de 1 a `versoes`, no formato de `tentativa_atividade.ordem`. **Sempre uma ordem**, também sem embaralhar (`versao_da_prova.ordem` não é nulo): a versão que não embaralha é a original,
  * e o sorteador nem é chamado. **As ordens são distintas entre si** (questões e alternativas): a sorteada igual a uma anterior é sorteada de novo, até `TENTATIVAS_DE_ORDEM_DISTINTA` vezes, e depois disso (ou com mais versões que
- * `ordensPossiveis`, que o aplicar já recusou) é `InvariantException`: nunca se grava um caderno repetido.
+ * `ordensPossiveis` do `@educa/shared`, que o aplicar já recusou) é `InvariantException`: nunca se grava um caderno repetido.
  */
 export function ordensDasVersoes(versoes: number, total: number, embaralhar: Embaralhar, sortear: Sorteador): { readonly numero: number; readonly ordem: OrdemDaProva }[] {
   if (versoes > ordensPossiveis(total, embaralhar)) throw new InvariantException('mais versões que ordens possíveis')
