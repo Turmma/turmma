@@ -292,7 +292,8 @@ quatro versões, e lida por foto no navegador do professor. A leitura é **entra
 online: ela transforma as bolinhas marcadas em letras e as envia ao servidor, que confere o código e corrige pela conta
 do gabarito da versão do aluno. Daí em diante o caminho é o de 1.4, itens 2 a 7: lote, destaques, aprovação e registro
 da validação, que passa a guardar quantas folhas entraram lidas, conferidas e lançadas à mão. A saída da aba (1.4, item 9)
-não existe no papel.
+não existe no papel. A marca "conferida" vem da tela do professor: o registro prova quem registrou e quando, não o
+recorte que ele viu; por isso o leitor nunca envia dúvida, e a anulada só existe conferida ou lançada à mão.
 
 **Não há modelo de IA no papel.** A leitura é algoritmo determinístico (D83): a alternativa menos invasiva de 1.2 vale
 também aqui. O risco da função continua onde 1.2 o pôs, no gabarito e na habilidade escritos pelo modelo, e o papel
@@ -306,10 +307,11 @@ Fundamento: D56 (a validação é efetiva); regra 40 (o que depende de foto tem 
 Como se confere: conjunto fixo de fotos com a taxa do PRD, RF8: nenhuma letra errada aceita sem conferência.
 
 **N20. A imagem da folha não sai do aparelho do professor**, não é gravada no servidor nem no aparelho, e não vai a
-provedor nenhum. Ao servidor sobem o código e as letras.
+provedor nenhum. Ao servidor sobem o código e as letras. A exceção é a foto que o professor escolhe da galeria: ela nasce
+fora do produto, e a tela avisa para apagá-la do aparelho e da nuvem depois da leitura.
 Fundamento: D89; D62; regra 20, itens 7 e 12.
 Como se confere: nenhuma rota da API aceita imagem; e2e que confere o corpo enviado; nada da prova no armazenamento do
-navegador.
+navegador; teste de tela que acha o aviso junto do seletor de fotos.
 
 **N21. O QR e o papel não carregam gabarito nem versão.** O código é opaco e único por folha; o servidor busca a versão
 e o gabarito por ele.

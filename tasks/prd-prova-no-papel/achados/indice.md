@@ -1,0 +1,39 @@
+# Índice dos achados das revisões
+
+Uma linha por rodada que exigiu alguma coisa. O texto inteiro está no arquivo do documento, nesta
+pasta (`<documento>.md`), no bloco com o mesmo fim. Escrito pelo hook `tools/processo/revisoes.ts`.
+Não edite à mão.
+
+Leia este índice antes de codar, e abra só os blocos que interessam à tarefa de agora.
+
+| Fim | Revisor | Rodada | Veredito | Documento | O que exigiu |
+|---|---|---|---|---|---|
+| 2026-11-29 02:12:10 | `frontend-reviewer` | 1ª | AJUSTES NECESSÁRIOS | `revisao-spec` | RF14 sem fonte de dado (§4 e §9). |
+| 2026-11-29 02:12:42 | `tenancy-guardian` | 1ª | REPROVADO | `revisao-spec` | O `alunoId` na URL não tem autorização por objeto. Onde: Tech Spec §4 (rotas `GET /papel/cadernos.pdf?alunoId=`, `POST /papel/folhas/:alunoId/reimpressao`,… |
+| 2026-11-29 02:13:50 | `conformidade-reviewer` | 1ª | REPROVADO | `revisao-spec` | Tech Spec §3 (`resposta_atividade + origem text?, registrada_por uuid?`) e `cenarios.md` §1. |
+| 2026-11-29 02:13:54 | `privacy-guardian` | 1ª | REPROVADO | `revisao-spec` | Techspec §4 e §6, e cenarios.md §2: o `alunoId` da rota não é conferido contra a turma da aplicação. |
+| 2026-11-29 02:14:51 | `test-engineer` | 1ª | REPROVADO | `revisao-spec` | Escola sem ano letivo em curso (Tech Spec §4, §6; cenarios §2). Nenhuma das seis rotas novas tem esse cenário: GET `folhas`, GET `cadernos.pdf`, POST… |
+| 2026-11-29 02:15:30 | `infra-guardian` | 1ª | REPROVADO | `revisao-spec` | Tech Spec §7c, "Limite por escola", com §5 passo 2 e §11 (regra 00, item 4). |
+| 2026-11-29 02:17:17 | `revisor-geral` | 1ª | REPROVADO | `revisao-spec` | §3, §4 e §7b: o aluno vê a leitura da folha antes da aprovação. |
+| 2026-11-29 02:22:56 | `frontend-reviewer` | 2ª | APROVADO | `revisao-spec` | `cenarios.md` §5, "Duas leituras (`409`)": diz "as duas lado a lado", e o §6 só prevê coluna única para a conferência. A 360 px isso gera rolagem horizontal.… |
+| 2026-11-29 02:23:15 | `tenancy-guardian` | 2ª | APROVADO | `revisao-spec` | `tasks/prd-prova-no-papel/techspec.md:103`: o texto diz "Toda rota com `:alunoId`", mas o PDF recebe o aluno por `?alunoId=`, na query string. Escrever… |
+| 2026-11-29 02:23:31 | `conformidade-reviewer` | 2ª | APROVADO | `revisao-spec` | techspec.md §3 (linhas 40–44): gatilho em resposta_atividade que exija origem não nula quando a tentativa tem envio = 'papel', com caso "banco" em cenarios.md.… |
+| 2026-11-29 02:24:18 | `privacy-guardian` | 2ª | REPROVADO | `revisao-spec` | `techspec.md:103-104` (§6), `techspec.md:79-81` (§5.1 e 5.2) e `cenarios.md:45` e `:67`: na segunda chamada, o aluno é conferido contra a turma, quando devia… |
+| 2026-11-29 02:25:04 | `infra-guardian` | 2ª | REPROVADO | `revisao-spec` | `tasks/prd-prova-no-papel/techspec.md` §7c "Limite", com §5 passo 3 e `cenarios.md` §4 última linha. |
+| 2026-11-29 02:25:09 | `revisor-geral` | 2ª | REPROVADO | `revisao-spec` | `techspec.md:120-122` (§7b) e `cenarios.md:43`: o campo `situacao` da lista continua contando que a folha foi lida. |
+| 2026-11-29 02:26:26 | `test-engineer` | 2ª | REPROVADO | `revisao-spec` | da rodada 1, um a um |
+| 2026-11-29 02:29:37 | `privacy-guardian` | 3ª | APROVADO | `revisao-spec` | cenarios §1: um caso para o aluno que saiu da turma antes do dia da prova, com folha criada no aplicar. Pela §6 ele continua lido e lançado; deixar dito se é o… |
+| 2026-11-29 02:31:11 | `revisor-geral` | 3ª | REPROVADO | `revisao-spec` | `techspec.md` §7b (linha 122) e `cenarios.md` §1, RF17 (linha 48): a correção da rodada 2 calou o `GET prova` "também depois" da aprovação, e com isso o aluno… |
+| 2026-11-29 02:31:55 | `infra-guardian` | 3ª | REPROVADO | `revisao-spec` | `tasks/prd-prova-no-papel/techspec.md:132` e `tasks/prd-prova-no-papel/cenarios.md:125`. A spec promete "três por escola", mas o mecanismo é um `SET NX PX` na… |
+| 2026-11-29 02:31:59 | `test-engineer` | 3ª | REPROVADO | `revisao-spec` | O teto da escola não tem teste possível, por causa do teto por instância (`techspec.md:132`, `cenarios.md:125-126`). A correção da rodada 2 abriu esta lacuna. |
+| 2026-11-29 02:34:45 | `infra-guardian` | 4ª | REPROVADO | `revisao-spec` | techspec.md:133 e cenarios.md:137-140. O PDF agora passa por três limites: a vaga do usuário, a vaga da escola e o teto da instância. A spec não diz em que… |
+| 2026-11-29 02:35:39 | `revisor-geral` | 4ª | REPROVADO | `revisao-spec` | techspec.md:124-125 (§7b) e cenarios.md:51. O texto diz que o `prova` aprovado traz "as respostas" como a online. O contrato dessas respostas não aceita… |
+| 2026-11-29 02:36:03 | `test-engineer` | 4ª | REPROVADO | `revisao-spec` | A correção da rodada 3 abriu uma lacuna: a vaga ocupada não é devolvida quando um limite seguinte recusa (`techspec.md:133`; `cenarios.md:137-140`). Concordo… |
+| 2026-11-29 02:37:50 | `infra-guardian` | 5ª | REPROVADO | `revisao-spec` | O bloqueante da rodada 4 foi resolvido no texto da spec, mas metade da regra ficou sem teste. O `techspec.md` §7c, linha "Limite"… |
+| 2026-11-29 02:38:01 | `test-engineer` | 5ª | REPROVADO | `revisao-spec` | A vaga da instância nunca é provada devolvida. Esse é o vazamento mais grave da §7c. O semáforo da instância fica na memória do processo e não vence, ao… |
+| 2026-11-29 02:38:56 | `revisor-geral` | 5ª | REPROVADO | `revisao-spec` | A correção deixou uma lacuna nova: o aluno não recebe nada que diga que a prova é no papel, nem o dia dela. |
+| 2026-11-29 02:40:34 | `infra-guardian` | 6ª | APROVADO | `revisao-spec` | `cenarios.md:144`: falta provar que a vaga da escola sai no `finally` quando o gerador lança erro. Cada semáforo devolve a própria vaga separadamente… |
+| 2026-11-29 02:41:00 | `test-engineer` | 6ª | REPROVADO | `revisao-spec` | `cenarios.md:144`: a coluna de mutação diz que a linha derruba "não soltar no `finally` a vaga do Redis". Para `rl:pdf:u` isso vale. Para `rl:pdf:e`, não: |
+| 2026-11-29 02:41:43 | `revisor-geral` | 6ª | REPROVADO | `revisao-spec` | O aluno nunca vê o resultado da prova no papel. A falha está em `techspec.md` §7b (linha 120) e §9 (linhas 155 e 156), e em `cenarios.md` §1, linha 55. |
+| 2026-11-29 02:43:49 | `revisor-geral` | 7ª | APROVADO | `revisao-spec` | Rota de foco depois da aprovação. Se o aluno do papel digitar a rota de foco (`/prova`), `provaEmFocoQueryOptions` recebe `comecou: true` e monta… |
+| 2026-11-29 02:44:10 | `test-engineer` | 7ª | APROVADO | `revisao-spec` | `cenarios.md:77`: incluir no caso do banco "tentativa com `envio = 'papel'` sem `enviada_em` (ou sem `iniciada_em`): recusada". Se o check trocado for escrito… |

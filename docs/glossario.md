@@ -175,7 +175,19 @@ precisa rever. Não é nota.
 escreve aqui.**
 
 **Folha de resposta** — A folha impressa, com código que identifica aluno e avaliação sem
-depender de reconhecimento de nome.
+depender de reconhecimento de nome. Na prova no papel (F6b) é uma por aluno, com marcas nos cantos e um QR com código
+opaco; lida por foto no navegador do professor, sem IA (D83, D89).
+
+**Caderno** — As questões impressas da prova no papel, uma por aluno, na versão dele, com o nome no cabeçalho.
+
+**Versão da prova** — Uma ordem de questões e de alternativas da prova no papel, de 1 a 4, sorteada para cada aluno.
+Nada no papel diz qual é. Não confundir com a **versão adaptada** (D35).
+
+**Conferência** — O professor decide, na hora da leitura, a marcação que o leitor não leu com segurança: duas marcas,
+marca fraca, rasura. Nada duvidoso entra sem essa escolha.
+
+**Anulada** — A questão da prova no papel com duas marcas ou rasura que o professor anula na conferência. Conta como erro,
+não como em branco.
 
 ---
 
