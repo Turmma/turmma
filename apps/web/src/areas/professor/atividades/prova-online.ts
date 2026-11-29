@@ -4,10 +4,13 @@ import {
   DURACAO_MINIMA_DA_PROVA_MIN,
   EXTENSAO_MAXIMA_MIN,
   EXTENSAO_MINIMA_MIN,
+  VERSOES_MAXIMAS_DA_PROVA_NO_PAPEL,
+  VERSOES_MINIMAS_DA_PROVA_NO_PAPEL,
   type AcompanhamentoResponse,
   type AtividadeAplicada,
   type Embaralhar,
   type JanelaDaProva,
+  type ModoDaAplicacao,
   type PercentualDeTempoAdicional,
   type TempoAdicionalDoAluno,
 } from '@educa/shared'
@@ -84,18 +87,22 @@ interface DadosDoResumo {
   readonly duracaoMin?: number | undefined
   /** Quantos alunos têm tempo adicional: nunca quais, nem quanto (é adaptação, dado sensível). */
   readonly comTempoAdicional: number
+  /** As versões do caderno, só na prova no papel (prova-no-papel, 11.0): com elas o resumo diz "no papel". */
+  readonly versoes?: number | undefined
 }
 
 /**
  * O resumo antes de confirmar, numa frase, no fuso da escola: "7ºA · abre 24/11 às 10:00 · fecha às 11:40 · 40 min · 2 alunos com tempo
- * adicional". O fim leva o dia só quando não é o mesmo dia da abertura; a duração e o tempo adicional só aparecem quando existem.
+ * adicional". O fim leva o dia só quando não é o mesmo dia da abertura; a duração e o tempo adicional só aparecem quando existem. No papel
+ * não há duração nem tempo adicional, e a frase diz "no papel · 2 versões".
  */
-export function resumoDaProva({ turma, janela, duracaoMin, comTempoAdicional }: DadosDoResumo, fuso: string = FUSO_DA_PROVA): string {
+export function resumoDaProva({ turma, janela, duracaoMin, comTempoAdicional, versoes }: DadosDoResumo, fuso: string = FUSO_DA_PROVA): string {
   const abre = diaEHora(janela.abreEm, fuso)
   const fecha = diaEHora(janela.fechaEm, fuso)
   const partes = [turma, `abre ${abre.dia} às ${abre.hora}`, `fecha ${fecha.dia === abre.dia ? '' : `${fecha.dia} `}às ${fecha.hora}`]
   if (duracaoMin !== undefined) partes.push(`${String(duracaoMin)} min`)
   if (comTempoAdicional > 0) partes.push(`${formatQuantity(comTempoAdicional, 'aluno', 'alunos')} com tempo adicional`)
+  if (versoes !== undefined) partes.push('no papel', formatQuantity(versoes, 'versão', 'versões'))
   return partes.join(' · ')
 }
 
@@ -112,6 +119,22 @@ export const TEXTO_DA_DURACAO_FORA = `A duração vai de ${String(DURACAO_MINIMA
 export const TEXTO_DA_DURACAO_OBRIGATORIA = 'A prova já tem duração: diga a nova. Não dá para tirá-la por aqui.'
 export const TEXTO_DO_TEMPO_ADICIONAL_SEM_DURACAO = 'Para dar tempo adicional, diga a duração da prova.'
 
+/** "Onde a turma faz a prova" (prova-no-papel, 11.0): as duas opções, na ordem da tela. O padrão é a primeira. */
+export const OPCOES_DO_MODO_DA_PROVA = [
+  { valor: 'online_objetiva', rotulo: 'No computador' },
+  { valor: 'papel_foto', rotulo: 'No papel' },
+] as const satisfies readonly { readonly valor: ModoDaAplicacao; readonly rotulo: string }[]
+
+/** As versões que o professor escolhe, de 1 a 4 (os mesmos números do check da 0070), como o seletor as guarda: texto. */
+export const OPCOES_DE_VERSOES = Array.from({ length: VERSOES_MAXIMAS_DA_PROVA_NO_PAPEL - VERSOES_MINIMAS_DA_PROVA_NO_PAPEL + 1 }, (_vazio, indice) => {
+  const versoes = String(VERSOES_MINIMAS_DA_PROVA_NO_PAPEL + indice)
+  return { valor: versoes, rotulo: versoes }
+})
+
+export const TEXTO_DAS_VERSOES = 'Cada aluno recebe uma versão. Nada no papel diz qual.'
+export const TEXTO_DO_EMBARALHAR_DAS_VERSOES = 'Com mais de uma versão, embaralhe as questões ou as alternativas: é o que faz as versões diferirem.'
+export const TEXTO_DA_VERSAO_FORA = `Escolha de ${String(VERSOES_MINIMAS_DA_PROVA_NO_PAPEL)} a ${String(VERSOES_MAXIMAS_DA_PROVA_NO_PAPEL)} versões.`
+
 /** Os campos de horário e duração, como o professor os escreveu: texto, porque é o que o campo guarda. */
 export interface CamposDaJanela {
   readonly abre: string
@@ -119,7 +142,7 @@ export interface CamposDaJanela {
   readonly duracao: string
 }
 
-/** O formulário da prova inteiro: a janela, o embaralhamento e o tempo adicional escolhido por aluno (só quem tem). */
+/** O formulário da prova online inteiro: a janela, o embaralhamento e o tempo adicional escolhido por aluno (só quem tem). A segunda chamada só tem este. */
 export interface FormularioDaProva extends CamposDaJanela {
   readonly embaralhar: Embaralhar
   readonly tempoAdicional: Readonly<Record<string, PercentualDeTempoAdicional>>
@@ -133,16 +156,35 @@ export const FORMULARIO_VAZIO_DA_PROVA: FormularioDaProva = {
   tempoAdicional: {},
 }
 
+/**
+ * O formulário do **aplicar** (prova-no-papel, 11.0): o da prova online mais onde a turma faz a prova e as versões do papel. A duração e o tempo adicional
+ * **ficam guardados** quando o professor passa para "No papel", e voltam ao voltar para "No computador": só `conferirAProva` os ignora no papel.
+ */
+export interface FormularioDaAplicacao extends FormularioDaProva {
+  readonly modo: ModoDaAplicacao
+  readonly versoes: string
+}
+
+export const FORMULARIO_VAZIO_DA_APLICACAO: FormularioDaAplicacao = {
+  ...FORMULARIO_VAZIO_DA_PROVA,
+  modo: 'online_objetiva',
+  versoes: String(VERSOES_MINIMAS_DA_PROVA_NO_PAPEL),
+}
+
 /** O erro de cada campo, ligado a ele na tela. O que não tem erro não aparece. */
 export interface ErrosDaProva {
   readonly abre?: string
   readonly fecha?: string
   readonly duracao?: string
   readonly tempoAdicional?: string
+  readonly versoes?: string
+  readonly embaralhar?: string
 }
 
-/** O que a API recebe da prova, já no formato do contrato. */
+/** O que a API recebe da prova, já no formato do contrato. `modo` e `versoes` só vão na prova no papel: a online sai como sempre saiu. */
 export interface PedidoDaProva {
+  readonly modo?: ModoDaAplicacao
+  readonly versoes?: number
   readonly janela: JanelaDaProva
   readonly duracaoMin?: number
   readonly embaralhar: Embaralhar
@@ -190,10 +232,27 @@ export function conferirAMudancaDeJanela(campos: CamposDaJanela, tinhaDuracao: b
 }
 
 /**
+ * A prova no papel conferida (prova-no-papel, 11.0; RF1): o dia e o horário (a janela), as versões e o embaralhar. A duração e o tempo adicional que o formulário
+ * guarda **não entram**: nem como erro, nem no pedido. A conferência de versões e de embaralhar é a da API (`camposInvalidosDaProva`, `modo` `papel_foto`), e cada
+ * campo recusado vira o erro do campo dele; o `janela` dela já é dito, campo a campo, pelos horários.
+ */
+function conferirAProvaNoPapel(formulario: FormularioDaAplicacao): { readonly erros: ErrosDaProva; readonly pedido?: PedidoDaProva } {
+  const horarios = conferirOsHorarios(formulario)
+  const versoes = Number(formulario.versoes)
+  const recusados = camposInvalidosDaProva({ avaliativa: true, modo: 'papel_foto', janela: horarios.janela, embaralhar: formulario.embaralhar, tempoAdicional: [], versoes })
+  const erros: { abre?: string; fecha?: string; versoes?: string; embaralhar?: string } = { ...horarios.erros }
+  if (recusados.includes('versoes')) erros.versoes = TEXTO_DA_VERSAO_FORA
+  if (recusados.includes('embaralhar')) erros.embaralhar = TEXTO_DO_EMBARALHAR_DAS_VERSOES
+  if (Object.keys(erros).length > 0 || horarios.janela === undefined) return { erros }
+  return { erros, pedido: { modo: 'papel_foto', versoes, janela: horarios.janela, embaralhar: formulario.embaralhar, tempoAdicional: [] } }
+}
+
+/**
  * O formulário da prova conferido antes de enviar (RF1 a RF3): o erro de cada campo, e, sem erro nenhum, o pedido pronto. É a mesma conferência da
  * API (`camposInvalidosDaProva`, do contrato compartilhado): a tela só diz o campo e o que fazer, e a API continua recusando o que passar.
  */
-export function conferirAProva(formulario: FormularioDaProva): { readonly erros: ErrosDaProva; readonly pedido?: PedidoDaProva } {
+export function conferirAProva(formulario: FormularioDaProva | FormularioDaAplicacao): { readonly erros: ErrosDaProva; readonly pedido?: PedidoDaProva } {
+  if ('modo' in formulario && formulario.modo === 'papel_foto') return conferirAProvaNoPapel(formulario)
   const { erros: errosDaJanela, janela, duracaoMin } = conferirAJanela(formulario)
   const tempoAdicional: TempoAdicionalDoAluno[] = Object.entries(formulario.tempoAdicional).map(([alunoId, percentual]) => ({ alunoId, percentual }))
   const erros: { abre?: string; fecha?: string; duracao?: string; tempoAdicional?: string } = { ...errosDaJanela }

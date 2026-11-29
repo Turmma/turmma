@@ -6,6 +6,7 @@ import {
   conferirAMudancaDeJanela,
   conferirAProva,
   efeitoDeEstender,
+  FORMULARIO_VAZIO_DA_APLICACAO,
   FORMULARIO_VAZIO_DA_PROVA,
   horaNaEscola,
   instanteDaParedeDaEscola,
@@ -15,13 +16,16 @@ import {
   resumoDaProva,
   TEXTO_DA_DURACAO_FORA,
   TEXTO_DA_DURACAO_OBRIGATORIA,
+  TEXTO_DA_VERSAO_FORA,
   TEXTO_DO_ABRE_VAZIO,
+  TEXTO_DO_EMBARALHAR_DAS_VERSOES,
   TEXTO_DO_FECHA_ANTES_DE_ABRIR,
   TEXTO_DO_FECHA_VAZIO,
   TEXTO_DO_TEMPO_ADICIONAL_SEM_DURACAO,
   textoDaSituacao,
   textoDoTempoQueNaoCabe,
   type AlunoNoAcompanhamento,
+  type FormularioDaAplicacao,
   type FormularioDaProva,
 } from './prova-online'
 
@@ -139,6 +143,46 @@ describe('o formulário da prova conferido antes de enviar', () => {
 
   it('a prova sem embaralhar nem tempo adicional manda as duas coisas vazias, e não omite o campo', () => {
     expect(conferirAProva(PROVA).pedido).toMatchObject({ embaralhar: { questoes: false, alternativas: false }, tempoAdicional: [] })
+  })
+})
+
+describe('a prova no papel conferida antes de enviar (prova-no-papel, 11.0; RF1)', () => {
+  const NO_PAPEL: FormularioDaAplicacao = { ...FORMULARIO_VAZIO_DA_APLICACAO, ...PROVA, modo: 'papel_foto' }
+
+  it('o papel pede o dia e o horário: sem eles, o erro é de cada horário; com eles, o pedido leva o modo, as versões e a janela em UTC, e nenhuma duração', () => {
+    expect(conferirAProva({ ...NO_PAPEL, abre: '', fecha: '' }).erros).toEqual({ abre: TEXTO_DO_ABRE_VAZIO, fecha: TEXTO_DO_FECHA_VAZIO })
+    expect(conferirAProva(NO_PAPEL)).toEqual({
+      erros: {},
+      pedido: { modo: 'papel_foto', versoes: 1, janela: { abreEm: '2026-11-24T13:00:00.000Z', fechaEm: '2026-11-24T14:40:00.000Z' }, embaralhar: { questoes: false, alternativas: false }, tempoAdicional: [] },
+    })
+  })
+
+  it('a duração e o tempo adicional que o formulário guarda não entram: nem como erro (duração inválida), nem no pedido', () => {
+    const guardados: FormularioDaAplicacao = { ...NO_PAPEL, duracao: '4', tempoAdicional: { [ANA]: 25 } }
+    expect(conferirAProva({ ...guardados, modo: 'online_objetiva' }).erros).toMatchObject({ duracao: TEXTO_DA_DURACAO_FORA })
+    const conferida = conferirAProva(guardados)
+    expect(conferida.erros).toEqual({})
+    expect(conferida.pedido).not.toHaveProperty('duracaoMin')
+    expect(conferida.pedido?.tempoAdicional).toEqual([])
+  })
+
+  it('mais de uma versão pede embaralhar, e o erro é do embaralhar; com uma versão, não; o fecha antes do abre segue sendo erro do fecha', () => {
+    expect(conferirAProva({ ...NO_PAPEL, versoes: '2' })).toEqual({ erros: { embaralhar: TEXTO_DO_EMBARALHAR_DAS_VERSOES } })
+    for (const embaralhar of [{ questoes: true, alternativas: false }, { questoes: false, alternativas: true }]) expect(conferirAProva({ ...NO_PAPEL, versoes: '4', embaralhar }).pedido).toMatchObject({ versoes: 4, embaralhar })
+    expect(conferirAProva({ ...NO_PAPEL, versoes: '1' }).erros).toEqual({})
+    expect(conferirAProva({ ...NO_PAPEL, versoes: '2', fecha: '2026-11-24T09:00' }).erros).toEqual({ fecha: TEXTO_DO_FECHA_ANTES_DE_ABRIR, embaralhar: TEXTO_DO_EMBARALHAR_DAS_VERSOES })
+  })
+
+  it('as versões fora de 1 a 4 (e o que não é número inteiro) são erro do campo das versões', () => {
+    for (const ruim of ['0', '5', '2,5', '', 'muitas']) expect(conferirAProva({ ...NO_PAPEL, versoes: ruim }).erros, ruim).toEqual({ versoes: TEXTO_DA_VERSAO_FORA })
+    for (const boa of ['1', '4']) expect(conferirAProva({ ...NO_PAPEL, versoes: boa, embaralhar: { questoes: true, alternativas: false } }).erros, boa).toEqual({})
+  })
+
+  it('o resumo do papel diz "no papel" e as versões, sem duração; o da prova online não os tem', () => {
+    const janela = { abreEm: '2026-11-24T13:00:00.000Z', fechaEm: '2026-11-24T14:40:00.000Z' }
+    expect(resumoDaProva({ turma: '7ºA', janela, comTempoAdicional: 0, versoes: 1 })).toBe('7ºA · abre 24/11 às 10:00 · fecha às 11:40 · no papel · 1 versão')
+    expect(resumoDaProva({ turma: '7ºA', janela, comTempoAdicional: 0, versoes: 4 })).toBe('7ºA · abre 24/11 às 10:00 · fecha às 11:40 · no papel · 4 versões')
+    expect(resumoDaProva({ turma: '7ºA', janela, duracaoMin: 40, comTempoAdicional: 0 })).toBe('7ºA · abre 24/11 às 10:00 · fecha às 11:40 · 40 min')
   })
 })
 

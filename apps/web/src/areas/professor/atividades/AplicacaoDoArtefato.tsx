@@ -8,17 +8,28 @@ import { errorText } from '../../../components/error-text'
 import { caminhoDaCorrecaoDoProfessor } from '../../../paths'
 import { Button } from '../../../components/ui/Button'
 import { ConfirmDialog, type ConfirmDialogRow } from '../../../components/ui/overlays/ConfirmDialog'
-import { FormField } from '../../../components/ui/fields/FormField'
+import { FieldError, FormField } from '../../../components/ui/fields/FormField'
 import { OptionCard } from '../../../components/ui/fields/OptionCard'
 import { Select } from '../../../components/ui/fields/Select'
 import { LoadingState } from '../../../components/states/index'
 import { SectionHeader } from '../../../components/ui/Page'
 import { formatDateTime } from '../../../format'
 import { ordemDeNome } from '../turmas/alunos-da-turma'
-import { avisoDaAvaliativaAberta, EFEITO_DE_APLICAR, ESCOLHA_DE_AVALIATIVA, semCorrecao, situacaoDaAplicacao, TEXTO_SEM_CORRECAO } from './aprovar'
+import { avisoDaAvaliativaAberta, EFEITO_DE_APLICAR, EFEITO_DE_APLICAR_NO_PAPEL, ESCOLHA_DE_AVALIATIVA, semCorrecao, situacaoDaAplicacao, TEXTO_SEM_CORRECAO } from './aprovar'
 import { useCorrigirDeNovo } from './corrigir-de-novo'
 import { EncerramentoDaAtividade } from './EncerramentoDaAtividade'
-import { conferirAProva, FORMULARIO_VAZIO_DA_PROVA, resumoDaProva, type CamposDaJanela, type ErrosDaProva, type FormularioDaProva, type PedidoDaProva } from './prova-online'
+import {
+  conferirAProva,
+  FORMULARIO_VAZIO_DA_APLICACAO,
+  OPCOES_DE_VERSOES,
+  OPCOES_DO_MODO_DA_PROVA,
+  resumoDaProva,
+  TEXTO_DAS_VERSOES,
+  type CamposDaJanela,
+  type ErrosDaProva,
+  type FormularioDaAplicacao,
+  type PedidoDaProva,
+} from './prova-online'
 
 /** O que a tela diz quando a API recusa aplicar: a que já está aberta, e a versão adaptada que ainda não foi aprovada. */
 const TEXTOS_DA_APLICACAO: Partial<Record<ErrorCode, string>> = {
@@ -53,38 +64,28 @@ interface PropsDosCamposDaJanela {
   readonly aoMudar: (campos: CamposDaJanela) => void
   readonly erros: ErrosDaProva
   readonly desligados?: boolean
+  /** Na prova no papel não há duração: o campo não existe, e o valor que o formulário guarda não é lido (prova-no-papel, 11.0). */
+  readonly semDuracao?: boolean
 }
 
 /**
  * O horário em que a prova abre e fecha e a duração (RF1): cada campo com rótulo e erro (`FormField`). O horário é o da escola. Serve ao aplicar e à
- * mudança de janela (`MudarJanela`), que escrevem os mesmos três campos.
+ * mudança de janela (`MudarJanela`), que escrevem os mesmos três campos; no papel, o aplicar escreve só os dois horários (`semDuracao`).
  */
-export function CamposDaJanela({ valor, aoMudar, erros, desligados = false }: PropsDosCamposDaJanela) {
+export function CamposDaJanela({ valor, aoMudar, erros, desligados = false, semDuracao = false }: PropsDosCamposDaJanela) {
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <FormField rotulo="Abre em" type="datetime-local" value={valor.abre} onChange={(evento) => aoMudar({ ...valor, abre: evento.target.value })} erro={erros.abre} dica="No horário da escola." disabled={desligados} />
       <FormField rotulo="Fecha em" type="datetime-local" value={valor.fecha} onChange={(evento) => aoMudar({ ...valor, fecha: evento.target.value })} erro={erros.fecha} disabled={desligados} />
-      <FormField
-        rotulo="Duração (minutos)"
-        type="number"
-        inputMode="numeric"
-        min={5}
-        max={300}
-        step={1}
-        value={valor.duracao}
-        onChange={(evento) => aoMudar({ ...valor, duracao: evento.target.value })}
-        erro={erros.duracao}
-        dica="Conta do começo de cada aluno. Sem duração, vale a janela."
-        disabled={desligados}
-      />
+      {!semDuracao && <FormField rotulo="Duração (minutos)" type="number" inputMode="numeric" min={5} max={300} step={1} value={valor.duracao} onChange={(evento) => aoMudar({ ...valor, duracao: evento.target.value })} erro={erros.duracao} dica="Conta do começo de cada aluno. Sem duração, vale a janela." disabled={desligados} />}
     </div>
   )
 }
 
 interface PropsDoTempoAdicional {
   readonly turmaId: string
-  readonly valor: FormularioDaProva['tempoAdicional']
-  readonly aoMudar: (valor: FormularioDaProva['tempoAdicional']) => void
+  readonly valor: FormularioDaAplicacao['tempoAdicional']
+  readonly aoMudar: (valor: FormularioDaAplicacao['tempoAdicional']) => void
   readonly erro: string | undefined
   readonly desligado: boolean
 }
@@ -158,51 +159,73 @@ function ListaDoTempoAdicional({ turmaId, valor, aoMudar, desligado }: Omit<Prop
 
 interface PropsDosCamposDaProva {
   readonly turmaId: string
-  readonly formulario: FormularioDaProva
-  readonly aoMudar: (formulario: FormularioDaProva) => void
+  readonly formulario: FormularioDaAplicacao
+  readonly aoMudar: (formulario: FormularioDaAplicacao) => void
   readonly erros: ErrosDaProva
   readonly desligados: boolean
 }
 
-/** Os campos que só a atividade **avaliativa** tem (RF1 a RF3, RF8): a janela, a duração, o embaralhamento e o tempo adicional por aluno. */
+/**
+ * Os campos que só a atividade **avaliativa** tem (RF1 a RF3, RF8): onde a turma faz a prova e, por modo, o que a prova pede. No computador: a janela, a duração, o
+ * embaralhamento e o tempo adicional por aluno. No papel (prova-no-papel, 11.0; RF1): o dia e o horário, as versões de 1 a 4 e o embaralhar, **sem duração nem tempo
+ * adicional** (o tempo é o da sala). O que o professor escreveu no outro modo continua no formulário: voltar a "No computador" devolve a duração.
+ */
 function CamposDaProva({ turmaId, formulario, aoMudar, erros, desligados }: PropsDosCamposDaProva) {
+  const noPapel = formulario.modo === 'papel_foto'
+  const idDoErroDoEmbaralhar = useId()
   return (
     <div data-campos-da-prova="" className="flex min-w-0 flex-col gap-4">
-      <p className="text-sm break-words text-apoio">Os alunos começam a prova dentro da janela, e a duração conta do começo de cada um.</p>
-      <CamposDaJanela valor={formulario} aoMudar={(campos) => aoMudar({ ...formulario, ...campos })} erros={erros} desligados={desligados} />
-      <div className="grid min-w-0 grid-cols-1 gap-2">
-        <OptionCard
-          tipo="checkbox"
-          nome="embaralhar-questoes"
-          valor="questoes"
-          rotulo="Embaralhar questões"
-          marcada={formulario.embaralhar.questoes}
-          desligada={desligados}
-          aoMudar={(marcada) => aoMudar({ ...formulario, embaralhar: { ...formulario.embaralhar, questoes: marcada } })}
-        />
-        <OptionCard
-          tipo="checkbox"
-          nome="embaralhar-alternativas"
-          valor="alternativas"
-          rotulo="Embaralhar alternativas"
-          marcada={formulario.embaralhar.alternativas}
-          desligada={desligados}
-          aoMudar={(marcada) => aoMudar({ ...formulario, embaralhar: { ...formulario.embaralhar, alternativas: marcada } })}
-        />
+      <fieldset className="flex min-w-0 flex-col gap-2">
+        <legend className="font-medium">Onde a turma faz a prova</legend>
+        <div className="grid min-w-0 grid-cols-1 gap-2">
+          {OPCOES_DO_MODO_DA_PROVA.map((opcao) => (
+            <OptionCard key={opcao.valor} tipo="radio" nome="modo-da-prova" valor={opcao.valor} rotulo={opcao.rotulo} marcada={formulario.modo === opcao.valor} desligada={desligados} aoMudar={(marcada) => {
+                if (marcada) aoMudar({ ...formulario, modo: opcao.valor })
+              }} />
+          ))}
+        </div>
+      </fieldset>
+      <p className="text-sm break-words text-apoio">
+        {noPapel ? 'A prova é no dia e no horário que você disser, e o tempo é o da sala.' : 'Os alunos começam a prova dentro da janela, e a duração conta do começo de cada um.'}
+      </p>
+      <CamposDaJanela valor={formulario} aoMudar={(campos) => aoMudar({ ...formulario, ...campos })} erros={erros} desligados={desligados} semDuracao={noPapel} />
+      {noPapel && <Select rotulo="Versões" opcoes={OPCOES_DE_VERSOES} valor={formulario.versoes} aoMudar={(versoes) => aoMudar({ ...formulario, versoes })} dica={TEXTO_DAS_VERSOES} erro={erros.versoes} desligada={desligados} />}
+      <div role="group" aria-label="Embaralhar a prova" {...(erros.embaralhar === undefined ? {} : { 'aria-describedby': idDoErroDoEmbaralhar })} className="flex min-w-0 flex-col gap-2">
+        <div className="grid min-w-0 grid-cols-1 gap-2">
+          <OptionCard
+            tipo="checkbox"
+            nome="embaralhar-questoes"
+            valor="questoes"
+            rotulo="Embaralhar questões"
+            marcada={formulario.embaralhar.questoes}
+            desligada={desligados}
+            aoMudar={(marcada) => aoMudar({ ...formulario, embaralhar: { ...formulario.embaralhar, questoes: marcada } })}
+          />
+          <OptionCard
+            tipo="checkbox"
+            nome="embaralhar-alternativas"
+            valor="alternativas"
+            rotulo="Embaralhar alternativas"
+            marcada={formulario.embaralhar.alternativas}
+            desligada={desligados}
+            aoMudar={(marcada) => aoMudar({ ...formulario, embaralhar: { ...formulario.embaralhar, alternativas: marcada } })}
+          />
+        </div>
+        {erros.embaralhar !== undefined && <FieldError id={idDoErroDoEmbaralhar}>{erros.embaralhar}</FieldError>}
       </div>
-      <TempoAdicionalPorAluno turmaId={turmaId} valor={formulario.tempoAdicional} aoMudar={(tempoAdicional) => aoMudar({ ...formulario, tempoAdicional })} erro={erros.tempoAdicional} desligado={desligados} />
+      {!noPapel && <TempoAdicionalPorAluno turmaId={turmaId} valor={formulario.tempoAdicional} aoMudar={(tempoAdicional) => aoMudar({ ...formulario, tempoAdicional })} erro={erros.tempoAdicional} desligado={desligados} />}
     </div>
   )
 }
 
-/** O resumo do diálogo: a atividade, a turma, as questões e, na avaliativa com a prova conferida, a frase da prova (janela no fuso da escola, duração e tempo adicional). */
+/** O resumo do diálogo: a atividade, a turma, as questões e, na avaliativa com a prova conferida, a frase da prova (janela no fuso da escola, duração e tempo adicional, ou, no papel, as versões). */
 function resumoDaAplicacao(artefato: ArtefatoResponse, turma: string, prova: PedidoDaProva | undefined): [ConfirmDialogRow, ...ConfirmDialogRow[]] {
   const resumo: [ConfirmDialogRow, ...ConfirmDialogRow[]] = [
     { rotulo: 'Atividade', valor: artefato.titulo },
     { rotulo: 'Turma', valor: turma },
     { rotulo: 'Questões', valor: artefato.conteudo.tipo === 'atividade_objetiva' ? String(artefato.conteudo.questoes.length) : '—' },
   ]
-  if (prova !== undefined) resumo.push({ rotulo: 'Prova', valor: resumoDaProva({ turma, janela: prova.janela, duracaoMin: prova.duracaoMin, comTempoAdicional: prova.tempoAdicional.length }) })
+  if (prova !== undefined) resumo.push({ rotulo: 'Prova', valor: resumoDaProva({ turma, janela: prova.janela, duracaoMin: prova.duracaoMin, comTempoAdicional: prova.tempoAdicional.length, versoes: prova.versoes }) })
   return resumo
 }
 
@@ -225,7 +248,7 @@ export function AplicacaoDoArtefato({ artefato, nomeDaTurma }: PropsDaAplicacao)
   const [aplicando, definirAplicando] = useState(false)
   const [escolha, definirEscolha] = useState<Escolha | undefined>(undefined)
   const [tentou, definirTentou] = useState(false)
-  const [formulario, definirFormulario] = useState<FormularioDaProva>(FORMULARIO_VAZIO_DA_PROVA)
+  const [formulario, definirFormulario] = useState<FormularioDaAplicacao>(FORMULARIO_VAZIO_DA_APLICACAO)
   const decidindo = useRef(false)
   const secao = useRef<HTMLElement>(null)
   const idDoTitulo = useId()
@@ -236,7 +259,7 @@ export function AplicacaoDoArtefato({ artefato, nomeDaTurma }: PropsDaAplicacao)
   const conferida = conferirAProva(formulario)
   const close = () => definirAplicando(false)
   const aplicar = useMutation({
-    mutationFn: (prova: Pick<AplicarAtividadeRequest, 'avaliativa' | 'janela' | 'duracaoMin' | 'embaralhar' | 'tempoAdicional'>) => aplicarAtividade({ artefatoId: artefato.id, turmaId: artefato.turmaId, ...prova }),
+    mutationFn: (prova: Pick<AplicarAtividadeRequest, 'avaliativa' | 'modo' | 'versoes' | 'janela' | 'duracaoMin' | 'embaralhar' | 'tempoAdicional'>) => aplicarAtividade({ artefatoId: artefato.id, turmaId: artefato.turmaId, ...prova }),
     onSuccess: async () => {
       recarregarAtividades(cliente)
       await cliente.invalidateQueries({ queryKey: atividadesAplicadasQueryOptions(artefato.turmaId).queryKey })
@@ -251,7 +274,7 @@ export function AplicacaoDoArtefato({ artefato, nomeDaTurma }: PropsDaAplicacao)
     aplicar.reset()
     definirEscolha(undefined)
     definirTentou(false)
-    definirFormulario(FORMULARIO_VAZIO_DA_PROVA)
+    definirFormulario(FORMULARIO_VAZIO_DA_APLICACAO)
     definirAplicando(true)
   }
 
@@ -350,7 +373,7 @@ export function AplicacaoDoArtefato({ artefato, nomeDaTurma }: PropsDaAplicacao)
           titulo="Aplicar à turma"
           familia="oficial"
           resumo={resumoDaAplicacao(artefato, turma, ehAvaliativa ? conferida.pedido : undefined)}
-          efeito={EFEITO_DE_APLICAR}
+          efeito={ehAvaliativa && formulario.modo === 'papel_foto' ? EFEITO_DE_APLICAR_NO_PAPEL : EFEITO_DE_APLICAR}
           rotuloDeConfirmar="Aplicar à turma"
           rotuloConfirmando="Aplicando…"
           aoConfirmar={confirmarAplicar}
