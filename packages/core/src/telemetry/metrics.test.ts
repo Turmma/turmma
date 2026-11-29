@@ -189,6 +189,7 @@ describe('métricas com escola', () => {
         METRICS.duracaoDoPdfDoPapel,
         METRICS.atrasoDoPdfDoPapel,
         METRICS.recusaDoPdfDoPapel,
+        METRICS.leituraDaFolhaDoPapel,
       ].sort(),
     )
     expect(METRICS_WITH_ESCOLA).not.toContain(METRICS.limiteEmailIp)

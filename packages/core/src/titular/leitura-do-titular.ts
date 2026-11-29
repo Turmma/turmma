@@ -1,6 +1,6 @@
 import { InvariantException, type PapelDoTitular, type VersaoDoArquivo } from '@educa/shared'
 import { sql, type SQL } from 'drizzle-orm'
-import { ACOES_DA_LISTA_POR_ALVO, ACOES_DO_USUARIO_POR_ALVO, PAPEL_NO_ARQUIVO_DA_GERACAO, literaisDeSql } from '../auditoria/acoes-por-alvo.js'
+import { ACOES_DA_LISTA_POR_ALVO, ACOES_DA_PROVA_NO_PAPEL_POR_ALVO, ACOES_DO_USUARIO_POR_ALVO, PAPEL_NO_ARQUIVO_DA_GERACAO, literaisDeSql } from '../auditoria/acoes-por-alvo.js'
 import { requireEscolaId } from '../context/context-escola.js'
 import type { Database, DatabaseTransaction } from '../db/database.js'
 import { CompartilhamentoRepository } from './compartilhamento.repository.js'
@@ -87,6 +87,9 @@ const ESCOPO = 'a escola do contexto: o arquivo é todo dela'
 /** As listas da leitura por alvo da auditoria (D85) e o papel de quem gerou a provisória, como literais de SQL: a fonte é `auditoria/acoes-por-alvo.ts`, a mesma do índice. */
 const AS_DO_USUARIO = sql.raw(literaisDeSql(ACOES_DO_USUARIO_POR_ALVO))
 const AS_DA_LISTA = sql.raw(literaisDeSql(ACOES_DA_LISTA_POR_ALVO))
+/** As duas da prova no papel, que o professor assina com o aluno como alvo: fora do arquivo do professor (a lista de literais do `not in`), e com o papel fixo "professor" no do aluno (um `when` por ação, sem vírgula dentro do `select`; 5.0). */
+const AS_DA_PROVA_NO_PAPEL = sql.raw(literaisDeSql(ACOES_DA_PROVA_NO_PAPEL_POR_ALVO))
+const PAPEL_DA_PROVA_NO_PAPEL = sql.raw(ACOES_DA_PROVA_NO_PAPEL_POR_ALVO.map((acao) => `when t.acao = '${acao}' then 'professor'`).join(' '))
 const PAPEL_DA_GERACAO = sql.raw(
   Object.entries(PAPEL_NO_ARQUIVO_DA_GERACAO)
     .map(([papel, texto]) => `when '${papel}' then '${texto}'`)
@@ -514,19 +517,20 @@ export const LEITURAS_DO_ARQUIVO: Readonly<Record<string, LeituraDaTabela>> = {
     },
     derivadas: ['papel'],
     consultas: ({ escolaId, titularId }) => [
-      // Só o ato: a ação, a entidade, a finalidade e o instante (critério 2). `senha_provisoria.gerada` e `.alvo_lido` ficam de fora: quem as assina é o professor ou a coordenação, e o `entidade_id` delas é o do aluno (outra
-      // pessoa; a segunda é leitura, não ato sobre o titular, e não está na lista por alvo). Só a `.gerada` chega ao aluno, sem o autor, pela leitura por alvo abaixo (D85, tarefa 11.0); a `.alvo_lido` não chega ao arquivo de ninguém, nem ao de quem a fez: fica só na auditoria da escola. A `senha_provisoria.usada` o aluno assina e é o alvo: as duas leituras a trazem, e
+      // Só o ato: a ação, a entidade, a finalidade e o instante (critério 2). `senha_provisoria.gerada`, `.alvo_lido` e as duas `prova_papel.*` (`leitura_substituida` e `respostas_desfeitas`, 5.0) ficam de fora: quem as assina é o professor ou a coordenação, e o `entidade_id` delas é o do aluno (outra
+      // pessoa; a segunda é leitura, não ato sobre o titular, e não está na lista por alvo). Só a `.gerada` e as duas da prova no papel chegam ao aluno, sem o autor, pela leitura por alvo abaixo (D85, tarefa 11.0); a `.alvo_lido` não chega ao arquivo de ninguém, nem ao de quem a fez: fica só na auditoria da escola. A `senha_provisoria.usada` o aluno assina e é o alvo: as duas leituras a trazem, e
       // a segunda (a por alvo, com o `papel`) vence na junção por `id`, então ela sai uma vez.
       sql`select ${selectColumns('id', 'acao', 'entidade', 'entidade_id', 'finalidade', 'em')} from auditoria t
-          where t.escola_id = ${escolaId} and t.autor_usuario_id = ${titularId} and t.acao not in ('senha_provisoria.gerada', 'senha_provisoria.alvo_lido')`,
-      // Por alvo (D85): o ato de **outra pessoa** sobre o titular, numa lista fechada de sete ações (o índice parcial `auditoria_por_alvo_idx` tem a mesma lista). Sai a ação, a
+          where t.escola_id = ${escolaId} and t.autor_usuario_id = ${titularId} and t.acao not in ('senha_provisoria.gerada', 'senha_provisoria.alvo_lido', ${AS_DA_PROVA_NO_PAPEL})`,
+      // Por alvo (D85): o ato de **outra pessoa** sobre o titular, numa lista fechada de nove ações (o índice parcial `auditoria_por_alvo_idx` tem a mesma lista). Sai a ação, a
       // entidade, a finalidade, a data e o **papel** de quem fez, nunca o id nem o nome dele (`autor_usuario_id`, `autor_operador`), nem o `antes` e o `depois`. O papel é fixo nas
-      // ações da coordenação (a planilha de alunos e o `usuario.email_corrigido`, que caem no `else`), vem do `depois` na `.gerada` e é o próprio aluno na `.usada`. Leitura auditada (quem abriu o dado dele) não está
+      // ações da coordenação (a planilha de alunos e o `usuario.email_corrigido`, que caem no `else`) e nas duas da prova no papel, que são do professor; vem do `depois` na `.gerada` e é o próprio aluno na `.usada`. Leitura auditada (quem abriu o dado dele) não está
       // na lista. Escopo: a escola e o `entidade_id` do titular; a linha de outra escola com o mesmo `entidade_id` não casa.
       sql`select ${selectColumns('id', 'acao', 'entidade', 'entidade_id', 'finalidade', 'em')},
-            case t.acao
-              when 'senha_provisoria.gerada' then case t.depois->>'papel' ${PAPEL_DA_GERACAO} end
-              when 'senha_provisoria.usada' then 'aluno'
+            case
+              when t.acao = 'senha_provisoria.gerada' then case t.depois->>'papel' ${PAPEL_DA_GERACAO} end
+              when t.acao = 'senha_provisoria.usada' then 'aluno'
+              ${PAPEL_DA_PROVA_NO_PAPEL}
               else 'coordenação'
             end as papel
           from auditoria t

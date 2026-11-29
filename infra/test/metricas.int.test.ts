@@ -273,6 +273,8 @@ describe('métricas na observabilidade local, por rota, fila e escola', () => {
         ...NOMES_NO_PROMETHEUS.duracaoDoPdfDoPapel,
         ...NOMES_NO_PROMETHEUS.atrasoDoPdfDoPapel,
         ...NOMES_NO_PROMETHEUS.recusaDoPdfDoPapel,
+        // As leituras de folha da prova no papel, por escola e resultado (prova-no-papel, tarefa 5.0; Tech Spec §7c).
+        ...NOMES_NO_PROMETHEUS.leituraDaFolhaDoPapel,
       ].sort(),
     )
     expect(comEscola.filter((nome) => !admitidas.has(nome ?? ''))).toEqual([])

@@ -1443,11 +1443,11 @@ describe('arquitetura: o que a auditoria diz de outra pessoa não entra no arqui
   const COORDENACAO_OPERACAO_E_ROTINA = ['aluno.transferido', 'professor.cadastrado', 'usuario.desativado', 'usuario.eliminado', 'usuario.mfa_redefinicao_recusada', 'usuario.mfa_redefinido', 'usuario.nome_corrigido', 'usuario.email_corrigido']
   const A_PROPRIA_PESSOA = ['usuario.ativado_por_convite', 'senha.redefinida', 'conta.email_verificado', 'senha_provisoria.usada']
   /**
-   * `senha_provisoria.gerada` (acesso-e-convites, 9.0) é assinada pela coordenação **e pelo professor da turma** e tem o aluno como alvo. É a única exceção à
-   * regra acima, e só porque a leitura do arquivo do autor a deixa de fora (`LEITURAS_DO_ARQUIVO.auditoria`, `t.acao not in ('senha_provisoria.gerada', 'senha_provisoria.alvo_lido')`, com o caso em
+   * `senha_provisoria.gerada` (acesso-e-convites, 9.0) é assinada pela coordenação **e pelo professor da turma** e tem o aluno como alvo. As duas da prova no papel (`prova_papel.leitura_substituida` e `prova_papel.respostas_desfeitas`, prova-no-papel, 5.0)
+   * são assinadas só pelo professor, e também têm o aluno como alvo. São as exceções à regra acima, e só porque a leitura do arquivo do autor as deixa de fora (`LEITURAS_DO_ARQUIVO.auditoria`, `t.acao not in (…)`, que lista `senha_provisoria.gerada`, `senha_provisoria.alvo_lido` e as duas `prova_papel.*`, com o caso em
    * `arquivo-do-titular.int.test.ts`): o id do aluno nunca chega ao arquivo do professor. Ao aluno ela chega sem o autor, pela leitura por alvo (D85, tarefa 11.0).
    */
-  const ASSINADA_TAMBEM_PELO_PROFESSOR_FORA_DO_ARQUIVO_DELE = ['senha_provisoria.gerada']
+  const ASSINADA_TAMBEM_PELO_PROFESSOR_FORA_DO_ARQUIVO_DELE = ['senha_provisoria.gerada', 'prova_papel.leitura_substituida', 'prova_papel.respostas_desfeitas']
   /**
    * `senha_provisoria.alvo_lido` (acesso-e-convites, 17.0) é a leitura da confirmação pela coordenação: o aluno é o alvo, e a mesma cláusula da leitura do arquivo do autor a deixa de fora.
    * Leitura, não ato sobre o titular: também não está na lista por alvo.

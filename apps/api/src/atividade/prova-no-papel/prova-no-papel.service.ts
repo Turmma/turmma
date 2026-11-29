@@ -1,12 +1,15 @@
-import { DomainException, METRICS, ROTULO_ESCOLA, requestSessao, requireEscolaId, summarizeError, LIMITES_DO_HISTOGRAMA_HTTP_S, type Database, type LoggerBase, type Meter } from '@educa/core'
+import { AuditoriaRecorder, DomainException, METRICS, ROTULO_ESCOLA, requestSessao, requireEscolaId, summarizeError, LIMITES_DO_HISTOGRAMA_HTTP_S, type Database, type LoggerBase, type Meter } from '@educa/core'
 import {
   ErrorCode,
   InvariantException,
   conteudoDeAtividadeSchema,
   folhasResponseSchema,
+  leituraResponseSchema,
   questoesDaProva,
   reimpressaoResponseSchema,
   type FolhasResponse,
+  type LeituraResponse,
+  type LerFolhaLido,
   type MotivoDoPdfOcupado,
   type ReimpressaoResponse,
   type SituacaoDaFolha,
@@ -18,6 +21,13 @@ import { cederOEventLoop, generateCadernosEmPdf, type AlunoDoCaderno, type Ceder
 import { novoCodigoDaFolha } from './codigo-da-folha.js'
 import { FolhasRepository } from './folhas.repository.js'
 import type { LimiteDoPdf } from './limite-do-pdf.js'
+import { mesmasMarcas, paraAPosicaoDoCaderno, paraANumeracaoOriginal } from './marcas.js'
+import { RespostasDoPapelRepository, type RespostaParaGravar } from './respostas-do-papel.repository.js'
+
+const registro = new AuditoriaRecorder()
+
+/** O que a leitura de uma folha fez (a métrica `prova_papel.leitura` e o log): conjunto fechado, nunca o aluno, a prova nem o código. */
+export type ResultadoDaLeitura = 'gravada' | 'repetida' | 'substituida' | 'diferente' | 'recusada'
 
 /** O gerador do PDF: o de produção é `generateCadernosEmPdf`, e o teste injeta o que espera uma promessa, o que lança e o que espia o que recebe. */
 export type GeradorDeCadernos = (prova: ProvaDosCadernos, alunos: readonly AlunoDoCaderno[], ceder: Ceder) => Promise<CadernosGerados>
@@ -48,6 +58,7 @@ export class ProvaNoPapelService {
   readonly #duracao: ReturnType<Meter['createHistogram']>
   readonly #atraso: ReturnType<Meter['createHistogram']>
   readonly #recusas: ReturnType<Meter['createCounter']>
+  readonly #leituras: ReturnType<Meter['createCounter']>
 
   constructor(
     private readonly banco: Database,
@@ -60,6 +71,7 @@ export class ProvaNoPapelService {
     this.#duracao = opcoes.medidor.createHistogram(METRICS.duracaoDoPdfDoPapel, { unit: 's', description: 'Duração do PDF dos cadernos da prova no papel, por escola', advice: { explicitBucketBoundaries: LIMITES_DO_HISTOGRAMA_HTTP_S } })
     this.#atraso = opcoes.medidor.createHistogram(METRICS.atrasoDoPdfDoPapel, { unit: 's', description: 'Maior trecho do PDF dos cadernos sem ceder o event loop, por escola', advice: { explicitBucketBoundaries: LIMITES_DO_HISTOGRAMA_HTTP_S } })
     this.#recusas = opcoes.medidor.createCounter(METRICS.recusaDoPdfDoPapel, { description: 'PDFs dos cadernos recusados pelo limite, por escola e motivo' })
+    this.#leituras = opcoes.medidor.createCounter(METRICS.leituraDaFolhaDoPapel, { description: 'Leituras de folha da prova no papel, por escola e resultado' })
   }
 
   /** `GET …/papel/folhas`: um aluno por linha, com a situação e as contagens (RF14). Serve a prova aberta e a encerrada. */
@@ -102,6 +114,54 @@ export class ProvaNoPapelService {
       return dele.codigo
     })
     return reimpressaoResponseSchema.parse({ codigo })
+  }
+
+  /**
+   * `PUT …/papel/leituras/:codigo` (RF6, RF7 e RF11; Tech Spec §4, §5 passo 5 e §7c): grava as marcas de uma folha lida, levadas da posição do caderno à numeração original, com a origem (`conferida` ou `leitura`) e o professor da sessão como autor.
+   * A ordem de travas é a da §7c: `for share` na aplicação, depois `for update` na folha ativa do código; a tentativa e as respostas só depois.
+   * - **As cinco recusas respondem o mesmo `404`** (`FOLHA_NAO_E_DESTA_PROVA`): o código de outra prova, de outra turma, da escola B, o substituído e o da prova encerrada, o inexistente também. A aplicação que o professor não alcança segue `NAO_ENCONTRADO`.
+   * - **Folha sem tentativa**: cria a tentativa (`envio = 'papel'`, iniciada e enviada) e as respostas. **Mesmas marcas por posição** (a `conferida` não conta): `200`, nada muda, nem a origem. **Outras marcas**: `409 LEITURA_DIFERENTE` com as gravadas, na
+   *   posição do caderno; com `substituir`, troca as respostas e audita `prova_papel.leitura_substituida`, com o aluno como alvo e sem letras.
+   * - Posição que a prova não tem é `ENTRADA_INVALIDA`, e nada é gravado.
+   * Cada leitura entra na métrica `prova_papel.leitura` por resultado, e o log leva só os ids.
+   */
+  async readFolha(aplicacaoId: string, codigo: string, pedido: LerFolhaLido): Promise<LeituraResponse> {
+    const escolaId = requireEscolaId()
+    const countLeitura = (resultado: ResultadoDaLeitura): void => this.#leituras.add(1, { [ROTULO_ESCOLA]: escolaId, resultado })
+    try {
+      const { alunoId, resultado: tipo } = await this.banco.transaction(async (tx) => {
+        const folhas = new FolhasRepository(tx)
+        const aplicacao = await folhas.aplicacaoTravada(aplicacaoId)
+        if (aplicacao === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+        // A prova encerrada responde como o código que não é dela: a leitura acabou, e o lote já foi corrigido.
+        if (aplicacao.estado !== 'aberta') throw new DomainException(ErrorCode.FOLHA_NAO_E_DESTA_PROVA)
+        const folha = await folhas.folhaDoCodigoTravada(aplicacaoId, codigo)
+        if (folha === undefined) throw new DomainException(ErrorCode.FOLHA_NAO_E_DESTA_PROVA)
+        const ordem = readOrdem(await folhas.ordemDaVersao(aplicacaoId, folha.versao))
+        if (ordem === null) throw new InvariantException('versão da prova sem ordem')
+        const respostas = new RespostasDoPapelRepository(tx)
+        // A conferência vira a origem (`conferida`, ou `leitura` sem dúvida); a posição que a prova não tem é `ENTRADA_INVALIDA` aqui, antes de qualquer escrita.
+        const paraGravar = paraANumeracaoOriginal(pedido.marcas, ordem).map(({ conferida, ...resposta }): RespostaParaGravar => ({ ...resposta, origem: conferida ? 'conferida' : 'leitura' }))
+        if (!(await respostas.hasTentativa(aplicacaoId, folha.alunoId))) {
+          await respostas.createTentativa(aplicacaoId, folha.alunoId)
+          await respostas.saveRespostas(aplicacaoId, folha.alunoId, paraGravar)
+          return { alunoId: folha.alunoId, resultado: 'gravada' as const }
+        }
+        const anteriores = paraAPosicaoDoCaderno(await respostas.respostas(aplicacaoId, folha.alunoId), ordem)
+        if (mesmasMarcas(anteriores, pedido.marcas)) return { alunoId: folha.alunoId, resultado: 'repetida' as const }
+        if (!pedido.substituir) throw new DomainException(ErrorCode.LEITURA_DIFERENTE, undefined, undefined, undefined, anteriores)
+        await respostas.substituir(aplicacaoId, folha.alunoId, paraGravar)
+        await registro.save(tx, 'prova_papel.leitura_substituida', { entidadeId: folha.alunoId, depois: { atividadeAplicadaId: aplicacaoId } })
+        return { alunoId: folha.alunoId, resultado: 'substituida' as const }
+      })
+      countLeitura(tipo)
+      this.#logger.info({ evento: 'prova_papel.leitura', escolaId, aplicacaoId, alunoId, tipo })
+      return leituraResponseSchema.parse({ alunoId })
+    } catch (erro) {
+      // Só o erro esperado do domínio entra na métrica: o `409` é "diferente", e o resto (a folha que não é desta prova, a posição que a prova não tem) é "recusada". O que quebrou por defeito sobe sem contar.
+      if (erro instanceof DomainException) countLeitura(erro.codigo === ErrorCode.LEITURA_DIFERENTE ? 'diferente' : 'recusada')
+      throw erro
+    }
   }
 
   /**

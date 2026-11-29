@@ -50,6 +50,7 @@ export const MENSAGENS_DE_ERRO: Readonly<Record<ErrorCode, string>> = {
   ENTRA_PELA_CONTA_DA_ESCOLA: 'Este aluno entra pela conta da escola. Não precisa de senha.',
   FOLHA_NAO_E_DESTA_PROVA: 'Não encontramos esta folha nesta prova. Confira o aluno ou o código e tente de novo.',
   PDF_OCUPADO: 'Muitos PDFs sendo gerados agora. Tente de novo em um minuto.',
+  LEITURA_DIFERENTE: 'Esta folha já foi lida com outras marcas. Escolha qual leitura vale.',
 }
 
 /**

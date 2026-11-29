@@ -209,6 +209,7 @@ O que mantém a regra 80 enquanto o PDF é síncrono:
   no Redis de cache, com token e validade de 60 s: o processo que morre no meio do PDF não prende a escola. A recusa devolve na hora as vagas já tomadas, e o `finally` de quem as tomou solta as três (a segunda soltura não faz nada). Recusado, o professor recebe `429 PDF_OCUPADO`
   com o `Retry-After` e o motivo (`instancia`, `usuario` ou `escola`), e nada foi lido do banco.
 - **Medida, não palpite**: `prova_papel.pdf.duracao`, `prova_papel.pdf.atraso_event_loop` e `prova_papel.pdf.recusa` (por motivo) têm painel (`infra/grafana/paineis/fundacao.json`), todas só com `escola_id`.
+- **A leitura da folha** (`PUT …/papel/leituras/:codigo`, prova-no-papel 5.0) conta `prova_papel.leitura` por resultado (`gravada`, `repetida`, `substituida`, `diferente`, `recusada`), com `escola_id` e `resultado` e mais nada: nunca o código, a aplicação, o aluno nem o professor. Tem painel na linha "Leitura da folha da prova no papel" e nenhum alerta. A leitura é uma transação curta: trava a aplicação em `for share` e a folha em `for update`, nessa ordem, e grava no máximo uma tentativa e as respostas de uma prova.
 
 ## Tempo real (modo sala)
 

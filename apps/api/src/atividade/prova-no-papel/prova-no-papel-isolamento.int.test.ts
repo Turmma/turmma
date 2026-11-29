@@ -9,6 +9,7 @@ import { SessaoFixtures, type TestSessao } from '../../../test/sessao.fixture.js
 import { TEST_APP_OPTIONS } from '../../../test/test-config.js'
 import { novoCodigoDaFolha } from './codigo-da-folha.js'
 import { FolhasRepository } from './folhas.repository.js'
+import { RespostasDoPapelRepository } from './respostas-do-papel.repository.js'
 
 /**
  * O isolamento das rotas da lista e da reimpressão (prova-no-papel, 3.0; regra 10; Tech Spec §6 e `cenarios.md` §2): tudo o que a professora de A não alcança responde o mesmo `404` do inexistente, nas duas rotas, e nada é gravado.
@@ -233,6 +234,175 @@ describe('o isolamento das folhas da prova no papel', () => {
         })
       }
       expect((await sql<{ substituida_em: Date | null }>('select substituida_em from folha_resposta where id = $1', [ativa?.id]))[0]?.substituida_em).toBeNull()
+    })
+  })
+
+  describe('a leitura da folha (prova-no-papel, 5.0; Tech Spec §6)', () => {
+    const MARCAS = [{ posicao: 1, marca: 'A', conferida: false }]
+    const ler = (sessao: TestSessao, id: string, codigo: string, substituir = false) => rotas.pedir(sessao, 'PUT', `/v1/atividades-aplicadas/${id}/papel/leituras/${codigo}`, { marcas: MARCAS, substituir })
+    const codigoAtivo = async (id: string, alunoId: string) => (await sql<{ codigo: string }>('select codigo from folha_resposta where atividade_aplicada_id = $1 and aluno_id = $2 and substituida_em is null', [id, alunoId]))[0]?.codigo as string
+    const gravado = async (escolaId: string) => ({
+      tentativas: await contar('tentativa_atividade', 'escola_id = $1', [escolaId]),
+      respostas: await contar('resposta_atividade', 'escola_id = $1', [escolaId]),
+    })
+    /** O `404` do inexistente: o corpo que toda recusa tem de repetir, menos o id da requisição. */
+    const corpoDoInexistente = async () => {
+      const resposta = await ler(a.professora, idA, '0123456789AB')
+      return { status: resposta.status, erro: { ...resposta.corpo.erro, requisicaoId: undefined } }
+    }
+    const semRequisicao = (resposta: RespostaHttp) => ({ status: resposta.status, erro: { ...resposta.corpo.erro, requisicaoId: undefined } })
+
+    it('o código da escola A lido por quem não alcança a aplicação (a professora da B, sem vínculo, vínculo encerrado, outra disciplina, outra turma): `404` igual, e nada é gravado', async () => {
+      const codigo = await codigoAtivo(idA, ana.usuarioId)
+      const semVinculo = await bancada.sessao(a.escolaId, 'professor')
+      const encerradoNela = await bancada.sessao(a.escolaId, 'professor')
+      await vincularProfessor(bancada, a, encerradoNela.usuarioId, a.turma, a.quimica)
+      await sql(`update vinculo set estado = 'encerrado', motivo_encerramento = 'desligamento', encerrado_em = now() where escola_id = $1 and usuario_id = $2 and turma_id = $3`, [a.escolaId, encerradoNela.usuarioId, a.turma])
+      await vincularProfessor(bancada, a, encerradoNela.usuarioId, a.outraTurma, a.quimica)
+      const antes = [await gravado(a.escolaId), await gravado(b.escolaId)]
+      const inexistente = await rotas.pedir(a.professora, 'PUT', `/v1/atividades-aplicadas/${randomUUID()}/papel/leituras/${codigo}`, { marcas: MARCAS })
+      expect(erro(inexistente)).toEqual(NAO_ENCONTRADO)
+      for (const [nome, sessao] of [
+        ['a professora da escola B', b.professora],
+        ['sem vínculo', semVinculo],
+        ['vínculo encerrado nela e aberto noutra', encerradoNela],
+        ['noutra disciplina (Física no 2ºB)', a.deFisica],
+        ['a professora de Química da outra turma', a.colega],
+      ] as const) {
+        const resposta = await ler(sessao, idA, codigo)
+        expect([nome, semRequisicao(resposta)]).toEqual([nome, semRequisicao(inexistente)])
+      }
+      expect([await gravado(a.escolaId), await gravado(b.escolaId)]).toEqual(antes)
+      // A aplicação da B, com a folha da B, na mão da professora da A: o mesmo `404` do código que não é da prova.
+      const codigoDaB = await codigoAtivo(idB, daB.usuarioId)
+      expect(semRequisicao(await ler(a.professora, idB, codigoDaB))).toEqual(semRequisicao(inexistente))
+      expect([await gravado(a.escolaId), await gravado(b.escolaId)]).toEqual(antes)
+      // O controle: a dona da aplicação grava.
+      expect((await ler(a.professora, idA, codigo)).status).toBe(200)
+    })
+
+    it('o código da B na aplicação da A, e o da A na da B, com a professora de cada uma: `404` do código que não é da prova, e nada é gravado', async () => {
+      const antes = [await gravado(a.escolaId), await gravado(b.escolaId)]
+      const doInexistente = await corpoDoInexistente()
+      const codigoDaA = await codigoAtivo(idA, ana.usuarioId)
+      const codigoDaB = await codigoAtivo(idB, daB.usuarioId)
+      // O código da B na aplicação da A, e o da A na da B, cada um com a professora da própria escola: o corpo é o do código que não existe.
+      for (const resposta of [await ler(a.professora, idA, codigoDaB), await ler(b.professora, idB, codigoDaA)]) expect(semRequisicao(resposta)).toEqual(doInexistente)
+      // A professora da B com o código dela na aplicação da A não alcança a aplicação: é o `404` da aplicação que não existe, o mesmo de uma aplicação inventada.
+      const daAplicacaoInventada = await rotas.pedir(b.professora, 'PUT', `/v1/atividades-aplicadas/${randomUUID()}/papel/leituras/${codigoDaB}`, { marcas: MARCAS })
+      expect(semRequisicao(await ler(b.professora, idA, codigoDaB))).toEqual(semRequisicao(daAplicacaoInventada))
+      expect([await gravado(a.escolaId), await gravado(b.escolaId)]).toEqual(antes)
+    })
+
+    it('a coordenação e o aluno não leem folha: `404`, o do inexistente (a guarda da matriz), e nada é gravado', async () => {
+      const codigo = await codigoAtivo(idA, ana.usuarioId)
+      const antes = await gravado(a.escolaId)
+      for (const sessao of [a.coordenacao, ana]) {
+        const resposta = await ler(sessao, idA, codigo)
+        expect(erro(resposta)).toEqual(NAO_ENCONTRADO)
+      }
+      expect(await gravado(a.escolaId)).toEqual(antes)
+    })
+
+    it('escola sem ano letivo em curso (a virada do ano com a prova aberta): `404` e nada gravado', async () => {
+      const codigo = await codigoAtivo(idA, ana.usuarioId)
+      const antes = await gravado(a.escolaId)
+      const situacao = (await sql<{ situacao: string }>('select situacao from ano_letivo where id = $1', [a.anoLetivoId]))[0]?.situacao
+      await sql("update ano_letivo set situacao = 'encerrado' where id = $1", [a.anoLetivoId])
+      try {
+        expect(erro(await ler(a.professora, idA, codigo)).status).toBe(404)
+      } finally {
+        await sql('update ano_letivo set situacao = $2 where id = $1', [a.anoLetivoId, situacao])
+      }
+      expect(await gravado(a.escolaId)).toEqual(antes)
+    })
+
+    it('os repositories, sozinhos, sem os outros termos: o código é da aplicação e do aluno dela, a ordem é da aplicação e da versão, e a tentativa e as respostas são do aluno desta aplicação', async () => {
+      const outra = await aplicarNoPapel(a)
+      const codigoDeAna = await codigoAtivo(idA, ana.usuarioId)
+      const codigoDaOutra = await codigoAtivo(outra, ana.usuarioId)
+      // A aluna lê as duas provas, e só a da `idA` tem a leitura que o resto do caso procura.
+      expect((await ler(a.professora, idA, codigoDeAna)).status).toBe(200)
+      const ordemDe = async (id: string, numero: number) => (await sql<{ ordem: unknown }>('select ordem from versao_da_prova where atividade_aplicada_id = $1 and numero = $2', [id, numero]))[0]?.ordem
+      await sql('update versao_da_prova set ordem = $2 where atividade_aplicada_id = $1 and numero = 1', [outra, JSON.stringify({ questoes: [5, 4, 3, 2, 1], alternativas: Array.from({ length: 5 }, () => [3, 2, 1, 0]) })])
+      expect(await ordemDe(idA, 1)).not.toEqual(await ordemDe(outra, 1))
+      expect(await ordemDe(idA, 1)).not.toEqual(await ordemDe(idA, 2))
+      const resposta = new RespostasDoPapelRepository(bancada.banco)
+      await runInContext(contexto(a, a.professora), async () => {
+        // O código de uma prova não é o da outra, nem o substituído; a ordem é a da aplicação e da versão que se pede.
+        expect((await repositorio().folhaDoCodigoTravada(idA, codigoDeAna))?.alunoId).toBe(ana.usuarioId)
+        expect(await repositorio().folhaDoCodigoTravada(idA, codigoDaOutra)).toBeUndefined()
+        expect(await repositorio().folhaDoCodigoTravada(outra, codigoDeAna)).toBeUndefined()
+        expect(await repositorio().folhaDoCodigoTravada(idA, '0123456789AB')).toBeUndefined()
+        expect(await repositorio().ordemDaVersao(idA, 1)).toEqual(await ordemDe(idA, 1))
+        expect(await repositorio().ordemDaVersao(outra, 1)).toEqual(await ordemDe(outra, 1))
+        expect(await repositorio().ordemDaVersao(idA, 2)).toEqual(await ordemDe(idA, 2))
+        // A tentativa e as respostas são da aluna e da prova: a outra prova, e a colega que não leu, não as têm.
+        expect(await resposta.hasTentativa(idA, ana.usuarioId)).toBe(true)
+        expect(await resposta.hasTentativa(outra, ana.usuarioId)).toBe(false)
+        expect(await resposta.hasTentativa(idA, doC.usuarioId)).toBe(false)
+        expect(await resposta.respostas(idA, ana.usuarioId)).toHaveLength(1)
+        expect(await resposta.respostas(outra, ana.usuarioId)).toEqual([])
+        expect(await resposta.respostas(idA, doC.usuarioId)).toEqual([])
+      })
+    })
+
+    it('a troca das respostas, sozinha, com o contexto de outra escola e de outro ano: não apaga nada e não grava; no contexto da A troca só a aluna e a prova dadas', async () => {
+      const outra = await aplicarNoPapel(a)
+      const [colega] = (await alunosComSessao(bancada, a, a.turma, ['Aluna Sintética Colega Da Troca'])) as [TestSessao]
+      // A colega entrou depois de `idA` ser aplicada: a primeira folha dela é a da reimpressão.
+      expect((await reimprimir(a.professora, idA, colega.usuarioId)).status).toBe(201)
+      for (const [aplicacao, aluna] of [[idA, ana], [idA, colega], [outra, ana]] as const) expect((await ler(a.professora, aplicacao, await codigoAtivo(aplicacao, aluna.usuarioId))).status).toBe(200)
+      const respostasDe = (id: string, aluna: TestSessao) => sql('select questao, alternativa, anulada, origem, registrada_por from resposta_atividade where atividade_aplicada_id = $1 and aluno_id = $2 order by questao', [id, aluna.usuarioId])
+      const antes = { daAluna: await respostasDe(idA, ana), daColega: await respostasDe(idA, colega), daOutraProva: await respostasDe(outra, ana) }
+      const troca = [{ questao: 3, alternativa: 2, anulada: false, origem: 'leitura' as const }]
+      const emOutroContexto = [
+        ['a escola B com o ano dela', () => contexto(b, b.professora)],
+        ['o ano da B com a escola A', () => ({ ...contexto(a, a.professora), anoLetivoId: b.anoLetivoId })],
+        ['a escola B com o ano da A', () => ({ ...contexto(b, b.professora), anoLetivoId: a.anoLetivoId })],
+      ] as const
+      for (const [nome, fazer] of emOutroContexto) {
+        // O `delete` casa com nada, e a gravação seguinte falha pela chave estrangeira: com um termo de escopo a menos, o `delete` apagava a aluna antes de o erro vir.
+        await expect(runInContext(fazer(), () => new RespostasDoPapelRepository(bancada.banco).substituir(idA, ana.usuarioId, troca)), nome).rejects.toThrow()
+        expect([nome, await respostasDe(idA, ana)]).toEqual([nome, antes.daAluna])
+      }
+      // Sem respostas não se grava: o `values([])` do drizzle diria outra coisa, e a troca vazia apagaria a aluna sem nada no lugar.
+      await expect(runInContext(contexto(a, a.professora), () => new RespostasDoPapelRepository(bancada.banco).saveRespostas(idA, ana.usuarioId, []))).rejects.toThrow('gravação sem respostas')
+      expect(await respostasDe(idA, ana)).toEqual(antes.daAluna)
+      await runInContext(contexto(a, a.professora), () => new RespostasDoPapelRepository(bancada.banco).substituir(idA, ana.usuarioId, troca))
+      expect((await respostasDe(idA, ana)).map((linha) => linha['questao'])).toEqual([3])
+      expect(await respostasDe(idA, colega)).toEqual(antes.daColega)
+      expect(await respostasDe(outra, ana)).toEqual(antes.daOutraProva)
+    })
+
+    it('os repositories, sozinhos, com o contexto de outra escola e de outro ano: o código da A, a ordem da versão e a tentativa voltam vazios; no contexto da A voltam inteiros', async () => {
+      const aluno = ana.usuarioId
+      const codigo = await codigoAtivo(idA, aluno)
+      const emOutroContexto = [
+        ['a escola B com o ano dela', () => contexto(b, b.professora)],
+        ['o ano da B com a escola A', () => ({ ...contexto(a, a.professora), anoLetivoId: b.anoLetivoId })],
+        ['a escola B com o ano da A', () => ({ ...contexto(b, b.professora), anoLetivoId: a.anoLetivoId })],
+      ] as const
+      // A aluna já leu a folha: sem a tentativa e a resposta gravadas, "voltam vazios" fora do contexto não provaria nada.
+      expect((await ler(a.professora, idA, codigo, true)).status).toBe(200)
+      const dentro = await runInContext(contexto(a, a.professora), async () => ({
+        folha: (await repositorio().folhaDoCodigoTravada(idA, codigo))?.alunoId,
+        ordem: await repositorio().ordemDaVersao(idA, 1),
+        tentativa: await new RespostasDoPapelRepository(bancada.banco).hasTentativa(idA, aluno),
+        respostas: (await new RespostasDoPapelRepository(bancada.banco).respostas(idA, aluno)).length,
+      }))
+      expect(dentro.folha).toBe(aluno)
+      expect(dentro.ordem).toBeDefined()
+      expect([dentro.tentativa, dentro.respostas]).toEqual([true, 1])
+      for (const [nome, fazer] of emOutroContexto) {
+        const fora = await runInContext(fazer(), async () => ({
+          folha: await repositorio().folhaDoCodigoTravada(idA, codigo),
+          ordem: await repositorio().ordemDaVersao(idA, 1),
+          tentativa: await new RespostasDoPapelRepository(bancada.banco).hasTentativa(idA, aluno),
+          respostas: await new RespostasDoPapelRepository(bancada.banco).respostas(idA, aluno),
+        }))
+        expect([nome, fora]).toEqual([nome, { folha: undefined, ordem: undefined, tentativa: false, respostas: [] }])
+      }
     })
   })
 

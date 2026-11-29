@@ -35,7 +35,7 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
   - [x] 4.3 Métricas; medida de dois PDFs de 45 alunos
   - [x] 4.4 Testes: RF2, RF3, corridas do PDF
 
-- [ ] **5.0 — A leitura grava pelo código, com origem e autor; ler de novo não duplica, e a troca é auditada**
+- [x] **5.0 — A leitura grava pelo código, com origem e autor; ler de novo não duplica, e a troca é auditada**
   - [ ] 5.1 `PUT …/papel/leituras/:codigo`: da posição do caderno à numeração original, na ordem de travas da §7c
   - [ ] 5.2 Mesmas marcas, nada muda; outras, `409` com as marcas gravadas; `substituir` audita
   - [ ] 5.3 Testes: RF6, RF7, RF8, RF11 na API; corridas de leitura

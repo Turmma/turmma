@@ -840,6 +840,27 @@ export const ACOES_DE_AUDITORIA = {
     finalidade: null,
   },
   /**
+   * O professor trocou as respostas de um aluno na prova no papel por outras: a leitura de uma folha já lida com letras diferentes, ou (6.0) o lançamento à mão por cima de uma tentativa com outras marcas, os dois com `substituir`
+   * (prova-no-papel, tarefa 5.0; RF11 e RF12; Tech Spec §7, "Auditoria"). `entidadeId` é o **aluno** (o alvo, como `senha_provisoria.gerada`: o arquivo do titular a mostra a ele, sem o autor, pela lista por alvo, D85); o autor é o professor da
+   * sessão. `depois` leva só a aplicação. **Nunca as letras**, nem as anteriores nem as novas, nem a origem: o que o aluno marcou e como entrou fica na resposta, e a auditoria da escola não vira cópia da prova.
+   */
+  'prova_papel.leitura_substituida': {
+    entidade: 'usuario',
+    antes: null,
+    depois: z.strictObject({ atividadeAplicadaId: z.uuid() }),
+    finalidade: null,
+  },
+  /**
+   * O professor desfez as respostas de um aluno na prova no papel, para a folha poder ser lida de novo (folhas trocadas entre colegas; prova-no-papel, tarefa 6.0, que a grava; RF12; Tech Spec §7): `entidadeId` é o **aluno**, como na
+   * `leitura_substituida`, na mesma lista por alvo. Sem letras. Está aqui, e não na 6.0, porque o índice da lista por alvo se recria uma vez só (a `0072`, da 5.0).
+   */
+  'prova_papel.respostas_desfeitas': {
+    entidade: 'usuario',
+    antes: null,
+    depois: z.strictObject({ atividadeAplicadaId: z.uuid() }),
+    finalidade: null,
+  },
+  /**
    * O professor da turma aprovou ou rejeitou uma entrega da IA (MVP; regra 70, itens 3 e 6; regra 20, item 10).
    * `entidadeId` é a entrega; o autor do registro é quem decidiu. A aprovação do lote de correção não vem por aqui: é
    * `lote.aprovado`, com a validação. **Nunca a justificativa da rejeição**, que é texto do professor e fica só na entrega.

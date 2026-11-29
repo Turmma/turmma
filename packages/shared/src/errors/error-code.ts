@@ -1,3 +1,5 @@
+import type { MarcaGravada } from '../atividade/prova-no-papel.js'
+
 /**
  * Código tipado de toda resposta de erro da API. O frontend decide o que mostrar pelo código,
  * nunca lendo a mensagem (regra 00, item 9).
@@ -162,6 +164,11 @@ export const ErrorCode = {
    * (três ao mesmo tempo). **O envelope leva o `motivo`**, o único código que o faz: a tela diz "Seu PDF ainda está sendo gerado" ao do usuário e "Muitos PDFs sendo gerados agora" aos outros dois, e o `Retry-After` diz quando voltar.
    */
   PDF_OCUPADO: 'PDF_OCUPADO',
+  /**
+   * A folha, ou as respostas do aluno, já tem outras marcas (prova-no-papel, tarefa 5.0; Tech Spec §4 e §5, passo 5; 409): a leitura de uma folha que já foi lida com letras diferentes, e (6.0) o lançamento à mão por cima de respostas
+   * diferentes, sem `substituir`. **O envelope leva as `marcas` gravadas, na posição do caderno** (nunca na numeração original): é o que a tela mostra ao lado da leitura nova para o professor escolher. Só este código as leva, e só o professor da turma o recebe.
+   */
+  LEITURA_DIFERENTE: 'LEITURA_DIFERENTE',
 } as const
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode]
@@ -181,5 +188,7 @@ export interface ErrorResponse {
     requisicaoId: string
     /** Só no `PDF_OCUPADO`: qual dos três limites recusou. Um conjunto fechado de três palavras, nunca texto livre. */
     motivo?: MotivoDoPdfOcupado
+    /** Só no `LEITURA_DIFERENTE`: as marcas que já estão gravadas, na posição do caderno do aluno (`MarcaGravada`). Nunca a versão, a ordem nem o gabarito. */
+    marcas?: readonly MarcaGravada[]
   }
 }

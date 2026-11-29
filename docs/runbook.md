@@ -1822,6 +1822,8 @@ as outras rotas da mesma instância: é o que o limite da instância evita.
 
 **Depois:** registre no `TODO.md` a hora, o motivo e a duração, sem nome de escola nem de aluno (o repositório é público). O log da recusa (`prova_papel.pdf_recusado`) e o da falha (`prova_papel.pdf_falhou`) levam só os ids da escola e da aplicação.
 
+**A leitura da folha** (tarefa 5.0) tem a linha "Leitura da folha da prova no papel" no mesmo painel, por resultado, e **nenhum alerta**: `diferente` é a folha lida duas vezes com marcas diferentes (o professor escolhe na tela qual vale) e `recusada` é toda leitura que o servidor recusa: o código que não é da prova (folha reimpressa, outra turma ou prova encerrada), a aplicação que a professora não alcança e a posição que a prova não tem. Os dois altos e constantes numa escola pedem conversa com o professor, não correção no servidor. O log (`prova_papel.leitura`) leva só `escolaId`, `aplicacaoId`, `alunoId` e o resultado.
+
 ## Backup do dia não concluído
 
 *A preencher antes da primeira escola real.*

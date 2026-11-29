@@ -26,6 +26,13 @@ export interface FolhaAtiva {
   readonly codigo: string
 }
 
+/** A folha ativa que o código da leitura achou: de quem é e em que versão. O código em si não volta, e a versão só serve à conta da ordem: nenhuma resposta ao professor a leva. */
+export interface FolhaDoCodigo {
+  readonly id: string
+  readonly alunoId: string
+  readonly versao: number
+}
+
 /**
  * A prova como o PDF a imprime: o título e o conteúdo do artefato (com o gabarito, que o chamador reduz às questões do aluno), o nome da turma e o dia da prova. O `conteudo` vem cru (`jsonb`): quem o usa o lê por
  * `conteudoDeAtividadeSchema` e copia só o que vai ao papel.
@@ -199,6 +206,29 @@ export class FolhasRepository {
       .where(and(eq(folhaResposta.escolaId, requireEscolaId()), eq(folhaResposta.anoLetivoId, requireAnoEmCurso()), eq(folhaResposta.atividadeAplicadaId, aplicacaoId), eq(folhaResposta.alunoId, alunoId), isNull(folhaResposta.substituidaEm)))
       .for('update')
     return linha
+  }
+
+  /**
+   * A folha **ativa** desta aplicação com este código, **travada em `for update`** (a segunda trava da ordem da §7c, depois da aplicação; a leitura da 5.0 e o lançamento à mão da 6.0). Escola e ano são os do contexto, a aplicação é a da rota e a folha
+   * ativa é a que não foi substituída: o código de outra prova, de outra turma, de outra escola, o substituído e o inexistente não casam, e o chamador responde o mesmo `404` a todos. **A aplicação já deve estar no alcance** (`aplicacaoTravada`).
+   * A folha que uma reimpressão acabou de substituir deixa de casar quando a trava vem, e a leitura do código antigo não grava.
+   */
+  async folhaDoCodigoTravada(aplicacaoId: string, codigo: string): Promise<FolhaDoCodigo | undefined> {
+    const [linha] = await this.banco
+      .select({ id: folhaResposta.id, alunoId: folhaResposta.alunoId, versao: folhaResposta.versao })
+      .from(folhaResposta)
+      .where(and(eq(folhaResposta.escolaId, requireEscolaId()), eq(folhaResposta.anoLetivoId, requireAnoEmCurso()), eq(folhaResposta.atividadeAplicadaId, aplicacaoId), eq(folhaResposta.codigo, codigo), isNull(folhaResposta.substituidaEm)))
+      .for('update')
+    return linha
+  }
+
+  /** A ordem do caderno de uma versão da aplicação (`jsonb`, no formato de `tentativa.ordem`): quem a lê é `readOrdem`. Só vai à conta da posição; nunca sai na resposta. */
+  async ordemDaVersao(aplicacaoId: string, versao: number): Promise<unknown> {
+    const [linha] = await this.banco
+      .select({ ordem: versaoDaProva.ordem })
+      .from(versaoDaProva)
+      .where(and(eq(versaoDaProva.escolaId, requireEscolaId()), eq(versaoDaProva.anoLetivoId, requireAnoEmCurso()), eq(versaoDaProva.atividadeAplicadaId, aplicacaoId), eq(versaoDaProva.numero, versao)))
+    return linha?.ordem
   }
 
   /** A folha ativa do aluno, sem trava: o que a escrita concorrente já confirmou. Como a travada, só prende escola e ano: o alcance da aplicação é de quem chama. */

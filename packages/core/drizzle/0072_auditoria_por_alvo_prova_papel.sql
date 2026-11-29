@@ -1,0 +1,7 @@
+-- O índice da leitura "por alvo" do arquivo do titular com as duas ações da prova no papel (prova-no-papel, tarefa 5.0; Tech Spec §7, "Como entra"; D85; regra 80, item 9). Só recria um índice parcial: nenhuma coluna, nenhum dado, e o código anterior
+-- continua funcionando com ele: a leitura por alvo do código anterior filtra pela lista de sete ações que ele tem, e o índice de nove serve a essa consulta também (as sete estão entre as nove); só não lê as duas novas, que esse código nem conhece. Como a 0048: cria o novo, apaga o velho e troca o nome, numa transação só; o arquivo do titular nunca fica sem índice. Sem `concurrently`, como a 0046 e a 0048
+-- (a `auditoria` ainda é pequena e o deploy roda fora do horário letivo): o `CREATE INDEX` segura a escrita da tabela enquanto lê as linhas das nove ações, e o `lock_timeout` de 5 s desfaz a transação se a trava não vier.
+SET LOCAL lock_timeout = '5s';--> statement-breakpoint
+CREATE INDEX "auditoria_por_alvo_nova_idx" ON "auditoria" USING btree ("escola_id","entidade_id","em") WHERE "auditoria"."acao" in ('aluno.transferido', 'usuario.nome_corrigido', 'senha_provisoria.gerada', 'senha_provisoria.usada', 'usuario.email_corrigido', 'prova_papel.leitura_substituida', 'prova_papel.respostas_desfeitas', 'lista.transferida', 'lista.nome_corrigido');--> statement-breakpoint
+DROP INDEX "auditoria_por_alvo_idx";--> statement-breakpoint
+ALTER INDEX "auditoria_por_alvo_nova_idx" RENAME TO "auditoria_por_alvo_idx";

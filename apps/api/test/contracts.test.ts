@@ -395,6 +395,23 @@ describe('contratos de saída: nenhuma resposta traz credencial, segredo ou iden
     expect(shared.reimpressaoResponseSchema.safeParse({ codigo: '0123456789AB', versao: 2 }).success).toBe(false)
   })
 
+  it('prova-no-papel 5.0: a leitura devolve só o `alunoId`, e o `409` leva as marcas na posição do caderno, sem versão, ordem, gabarito, explicação, origem nem numeração original (D83)', () => {
+    expect(esquemasDeResposta.map(([nome]) => nome)).toEqual(expect.arrayContaining(['leituraResponseSchema', 'leituraDiferenteResponseSchema']))
+    expect(camposDoEsquema(shared.leituraResponseSchema)).toEqual(['alunoId'])
+    expect(camposDoEsquema(shared.leituraDiferenteResponseSchema)).toEqual(['erro', 'erro.codigo', 'erro.mensagem', 'erro.requisicaoId', 'erro.marcas', 'erro.marcas[].posicao', 'erro.marcas[].marca'])
+    for (const esquema of [shared.leituraResponseSchema, shared.leituraDiferenteResponseSchema]) {
+      expect(camposDoEsquema(esquema).filter((campo) => /versa?o|versoes|ordem|gabarito|explica|origem|questao|alternativa|conferida|registrada/i.test(campo))).toEqual([])
+    }
+    expect(problemasDoContrato('leituraResponseSchema', shared.leituraResponseSchema)).toEqual([])
+    expect(problemasDoContrato('leituraDiferenteResponseSchema', shared.leituraDiferenteResponseSchema)).toEqual([])
+    // O contrato é estrito: a versão ou a origem posta na resposta é recusada, e não repassada.
+    expect(shared.leituraResponseSchema.safeParse({ alunoId: randomUUID() }).success).toBe(true)
+    expect(shared.leituraResponseSchema.safeParse({ alunoId: randomUUID(), versao: 2 }).success).toBe(false)
+    expect(shared.marcaGravadaSchema.safeParse({ posicao: 1, marca: 'A' }).success).toBe(true)
+    expect(shared.marcaGravadaSchema.safeParse({ posicao: 1, marca: 'A', origem: 'leitura' }).success).toBe(false)
+    expect(shared.marcaGravadaSchema.safeParse({ posicao: 1, marca: 'A', conferida: true }).success).toBe(false)
+  })
+
   it('e-mail é recusado em contrato que pode chegar ao aluno, e só passa em contrato declarado da equipe', () => {
     const comEmail = z.object({ itens: z.array(z.object({ usuarioId: z.uuid(), email: z.email() })) })
     expect(problemasDoContrato('alunosDaTurmaResponseSchema', comEmail)).toEqual(['alunosDaTurmaResponseSchema: itens[].email (email)'])

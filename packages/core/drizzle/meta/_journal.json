@@ -505,6 +505,13 @@
       "when": 1796023233987,
       "tag": "0071_modo_da_prova_no_papel_imutavel",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796109633987,
+      "tag": "0072_auditoria_por_alvo_prova_papel",
+      "breakpoints": true
     }
   ]
 }

@@ -16,6 +16,8 @@ tentativa; os dois exigem folha ativa, vão pela ordem de travas e auditam o que
 - `cenarios.md` §1 RF12, c:36, c:37 (gravação), c:41, c:49, c:75, c:85; §2; §4 "manual × leitura", "manual × manual",
   "desfazer × leitura"
 - 5.0: `respostas-do-papel.repository.ts` e `marcas.ts`, a gravação e a comparação reaproveitadas
+- 5.0: `prova_papel.respostas_desfeitas` já está em `acoes.ts`, na lista por alvo e no índice (`0072`); aqui só se grava
+  (`techspec.md` §7, "Como entra"). Sem migration nesta tarefa
 
 ## Subtarefas
 

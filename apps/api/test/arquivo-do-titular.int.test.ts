@@ -454,8 +454,10 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
       `insert into auditoria (escola_id, autor_usuario_id, acao, entidade, entidade_id, requisicao_id, depois) values
          ($1, $2, 'correcao.destaque_aberto', 'entrega', $3, $5, jsonb_build_object('atividadeAplicadaId', $4::text, 'alunoId', $6::text, 'motivos', jsonb_build_array('em_branco'))),
          ($1, $2, 'reivindicacao.decidida', 'reivindicacao', $7, $8, jsonb_build_object('turmaId', $9::text, 'estado', 'aprovada', 'decididaComo', 'professor', 'alunoId', $6::text)),
-         ($1, $2, 'senha_provisoria.gerada', 'usuario', $6::text::uuid, $10, jsonb_build_object('papel', 'professor'))`,
-      [escolaId, professor.id, loteAprovado, aplicadaDoLoteAprovado, randomUUID(), aluno.id, ids['reivindicacao'], randomUUID(), turma, randomUUID()],
+         ($1, $2, 'senha_provisoria.gerada', 'usuario', $6::text::uuid, $10, jsonb_build_object('papel', 'professor')),
+         ($1, $2, 'prova_papel.leitura_substituida', 'usuario', $6::text::uuid, $11, jsonb_build_object('atividadeAplicadaId', $4::text)),
+         ($1, $2, 'prova_papel.respostas_desfeitas', 'usuario', $6::text::uuid, $12, jsonb_build_object('atividadeAplicadaId', $4::text))`,
+      [escolaId, professor.id, loteAprovado, aplicadaDoLoteAprovado, randomUUID(), aluno.id, ids['reivindicacao'], randomUUID(), turma, randomUUID(), randomUUID(), randomUUID()],
     )
     return { ids, textos }
   }
@@ -929,6 +931,9 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
       { acao: 'lista.nome_corrigido', entidade: 'lista_nome', autor: 'coordenacao', papel: 'coordenação', depois: null },
       { acao: 'senha_provisoria.gerada', entidade: 'usuario', autor: 'professor', papel: 'professor', depois: { papel: 'professor' } },
       { acao: 'senha_provisoria.usada', entidade: 'usuario', autor: 'aluno', papel: 'aluno', depois: null },
+      // As duas da prova no papel (5.0): o professor da turma assina, o aluno é o alvo, e o `depois` leva só a aplicação.
+      { acao: 'prova_papel.leitura_substituida', entidade: 'usuario', autor: 'professor', papel: 'professor', depois: { atividadeAplicadaId: randomUUID() } },
+      { acao: 'prova_papel.respostas_desfeitas', entidade: 'usuario', autor: 'professor', papel: 'professor', depois: { atividadeAplicadaId: randomUUID() } },
     ]
 
     interface Alvo {
@@ -949,7 +954,7 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
       return { aluno, listaId }
     }
 
-    /** O `antes` que as seis ações de verdade nunca gravam (`antes: null`): plantado, prova que o arquivo não leva a coluna, e não só que o `toEqual` das chaves a esconde. */
+    /** O `antes` que as ações de verdade nunca gravam (`antes: null`): plantado, prova que o arquivo não leva a coluna, e não só que o `toEqual` das chaves a esconde. */
     const ANTES_PLANTADO = `antes-plantado-${MARCA}`
 
     /** Uma linha da auditoria como a porta única a grava, direto no banco, com o autor que o caso quer e um `antes` marcado. */
@@ -960,7 +965,7 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
       )
     }
 
-    /** As seis ações sobre um aluno, cada uma com o autor do caso; devolve o id da linha por ação. */
+    /** As oito ações sobre um aluno, cada uma com o autor do caso; devolve o id da linha por ação. */
     async function plantar(cenario: Cenario, alvo: Alvo, autores: Record<Autor, string>, atos: readonly Ato[] = ATOS()): Promise<Record<string, string>> {
       const ids: Record<string, string> = {}
       for (const { acao, entidade, autor, depois } of atos) {
@@ -977,9 +982,9 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
       return [...(documentoLido.tabelas['auditoria'] ?? [])]
     }
 
-    const AS_SEIS = ATOS().map(({ acao }) => acao)
-    /** As seis do aluno mais a do professor (18.0): a lista fechada inteira, como o índice a leva. */
-    const AS_SETE = [...AS_SEIS, 'usuario.email_corrigido']
+    const AS_OITO = ATOS().map(({ acao }) => acao)
+    /** As oito do aluno mais a do professor (18.0): a lista fechada inteira (nove), como o índice a leva. */
+    const AS_NOVE = [...AS_OITO, 'usuario.email_corrigido']
 
     /** A eliminação da pessoa como o banco a vê para quem tem sessão e vínculo: some o usuário, e a auditoria que ele assinou fica pela retenção legal, com o id dele. */
     async function eliminar(usuarioId: string): Promise<void> {
@@ -1020,10 +1025,10 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
       // Nem o id nem o nome de quem fez, nem o `depois` (as duas turmas), nem o ato sobre o outro aluno.
       for (const proibido of [cenario.coordenacao.usuarioId, nomeDaCoordenacao, professor.id, professor.nome, ANTES_PLANTADO, ...Object.values(doOutro)]) expect(texto, proibido).not.toContain(proibido)
       // O `depois` das duas turmas não chega (o da geração só tem o papel, que a leitura devolve como `papel`, e não como `depois`: o `toEqual` acima prova as chaves).
-      for (const turma of [esperado.depois?.['turmaOrigemId'], esperado.depois?.['turmaDestinoId']]) if (typeof turma === 'string') expect(texto, turma).not.toContain(turma)
+      for (const turma of [esperado.depois?.['turmaOrigemId'], esperado.depois?.['turmaDestinoId'], esperado.depois?.['atividadeAplicadaId']]) if (typeof turma === 'string') expect(texto, turma).not.toContain(turma)
     })
 
-    it('D85: a lista fechada tem as seis ações, e o arquivo traz as seis do aluno de uma vez, sem nenhuma outra ação sobre ele', async () => {
+    it('D85: a lista fechada tem as nove ações, e o arquivo traz as oito do aluno de uma vez, sem nenhuma outra ação sobre ele', async () => {
       const cenario = await novaEscola()
       const alvo = await alunoComLista(cenario, 'Alvo')
       const professor = await pessoa(cenario, 'professor', 'Professora')
@@ -1032,7 +1037,7 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
       await ato(cenario.escolaId, cenario.coordenacao.usuarioId, 'titular.previa_lida', 'titular', alvo.aluno.id)
       await ato(cenario.escolaId, cenario.coordenacao.usuarioId, 'lista.nome_retirado', 'lista_nome', alvo.listaId)
       const doAluno = await auditoriaDoArquivo(cenario, alvo.aluno.id)
-      const dosAtos = doAluno.filter((linha) => AS_SEIS.includes(String(linha['acao'])))
+      const dosAtos = doAluno.filter((linha) => AS_OITO.includes(String(linha['acao'])))
       expect(dosAtos.map((linha) => linha['id']).sort()).toEqual(Object.values(ids).sort())
       expect(doAluno.map((linha) => linha['acao'])).not.toContain('titular.previa_lida')
       expect(doAluno.map((linha) => linha['acao'])).not.toContain('lista.nome_retirado')
@@ -1101,7 +1106,7 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
         cenario,
         alvo,
         { coordenacao: autora, professor: autora, aluno: alvo.aluno.id },
-        ATOS().filter(({ acao }) => acao !== 'senha_provisoria.gerada' && acao !== 'senha_provisoria.usada'),
+        ATOS().filter(({ autor }) => autor === 'coordenacao'),
       )
       // A eliminação apaga a pessoa e deixa a auditoria pela retenção legal, com o id dela.
       await eliminar(autora)
@@ -1202,18 +1207,18 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
       for (const proibido of [cenario.coordenacao.usuarioId, nomeDaCoordenacao, ANTES_PLANTADO, doOutro]) expect(texto, proibido).not.toContain(proibido)
     })
 
-    it('D85: o índice parcial por alvo tem as sete ações e as duas leituras por alvo descem por ele (regra 80, item 8)', async () => {
+    it('D85: o índice parcial por alvo tem as nove ações e as duas leituras por alvo descem por ele (regra 80, item 8)', async () => {
       const { rows: indices } = await bancada.pool.query<{ definicao: string }>(`select pg_get_indexdef(indexrelid) as definicao from pg_index where indexrelid = 'auditoria_por_alvo_idx'::regclass`)
       const definicao = indices[0]?.definicao ?? ''
       expect(definicao).toMatch(/\(escola_id, entidade_id, em\)/)
-      for (const acao of AS_SETE) expect(definicao, acao).toContain(`'${acao}'`)
+      for (const acao of AS_NOVE) expect(definicao, acao).toContain(`'${acao}'`)
 
       const cenario = await novaEscola()
       const alvo = await alunoComLista(cenario, 'Alvo')
       const cliente = await bancada.pool.connect()
       try {
         await cliente.query('begin')
-        // Volume de auditoria da escola, nas sete ações, sobre 30 alunos; o alvo tem 5 linhas entre elas.
+        // Volume de auditoria da escola, nas nove ações, sobre 30 alunos.
         const alunos = (
           await cliente.query<{ id: string }>("insert into usuario (escola_id, papel, nome) select $1, 'aluno', 'Aluno sintético ' || n from generate_series(1, 30) as n returning id", [cenario.escolaId])
         ).rows.map(({ id }) => id)
@@ -1221,7 +1226,7 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
           `insert into auditoria (escola_id, autor_usuario_id, acao, entidade, entidade_id, requisicao_id, em)
            select $1, $2, acao, 'usuario', alvo, gen_random_uuid(), now() - n * interval '1 minute'
            from unnest($3::uuid[]) as alvo cross join unnest($4::text[]) as acao cross join generate_series(1, 20) as n`,
-          [cenario.escolaId, cenario.coordenacao.usuarioId, [...alunos, alvo.aluno.id], AS_SETE],
+          [cenario.escolaId, cenario.coordenacao.usuarioId, [...alunos, alvo.aluno.id], AS_NOVE],
         )
         await cliente.query('analyze auditoria')
         await cliente.query('set local enable_seqscan = off')

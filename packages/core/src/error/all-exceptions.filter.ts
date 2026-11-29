@@ -75,7 +75,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return
     }
     const corpo: ErrorResponse = {
-      erro: { codigo: erro.codigo, mensagem: MENSAGENS_DE_ERRO[erro.codigo], requisicaoId, ...(erro.motivoDoPdf === undefined ? {} : { motivo: erro.motivoDoPdf }) },
+      erro: { codigo: erro.codigo, mensagem: MENSAGENS_DE_ERRO[erro.codigo], requisicaoId, ...(erro.motivoDoPdf === undefined ? {} : { motivo: erro.motivoDoPdf }), ...(erro.marcasGravadas === undefined ? {} : { marcas: erro.marcasGravadas }) },
     }
     resposta.statusCode = erro.status
     resposta.setHeader('Content-Type', 'application/json; charset=utf-8')

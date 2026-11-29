@@ -144,18 +144,28 @@ describe('LEITURAS_DO_ARQUIVO: a forma das leituras', () => {
   })
 
   describe('a leitura por alvo da auditoria (D85, acesso-e-convites 11.0)', () => {
-    const AS_SETE = ['aluno.transferido', 'lista.transferida', 'usuario.nome_corrigido', 'lista.nome_corrigido', 'senha_provisoria.gerada', 'senha_provisoria.usada', 'usuario.email_corrigido']
+    const AS_NOVE = [
+      'aluno.transferido',
+      'lista.transferida',
+      'usuario.nome_corrigido',
+      'lista.nome_corrigido',
+      'senha_provisoria.gerada',
+      'senha_provisoria.usada',
+      'usuario.email_corrigido',
+      'prova_papel.leitura_substituida',
+      'prova_papel.respostas_desfeitas',
+    ]
     const dialeto = new PgDialect()
     const [, ...porAlvo] = (LEITURAS_DO_ARQUIVO['auditoria']?.consultas({ ...alvo, versao: 'completa' }) ?? []).map((consulta) => dialeto.sqlToQuery(consulta).sql)
 
-    it('são duas leituras por alvo, além da dos atos do titular, e juntas citam exatamente as sete ações da lista fechada', () => {
+    it('são duas leituras por alvo, além da dos atos do titular, e juntas citam exatamente as nove ações da lista fechada', () => {
       expect(porAlvo).toHaveLength(2)
       const citadas = porAlvo.flatMap((instrucao) => [...(instrucao.match(/\bt\.acao in \(([^)]+)\)/)?.[1] ?? '').matchAll(/'([^']+)'/g)].map(([, acao]) => acao))
-      expect([...citadas].sort()).toEqual([...AS_SETE].sort())
+      expect([...citadas].sort()).toEqual([...AS_NOVE].sort())
     })
 
-    it('a lista fechada é a da D85, escrita uma vez no código: a constante que o índice e as leituras usam tem as sete ações, e só como literal de SQL', () => {
-      expect([...ACOES_DO_ARQUIVO_POR_ALVO].sort()).toEqual([...AS_SETE].sort())
+    it('a lista fechada é a da D85, escrita uma vez no código: a constante que o índice e as leituras usam tem as nove ações, e só como literal de SQL', () => {
+      expect([...ACOES_DO_ARQUIVO_POR_ALVO].sort()).toEqual([...AS_NOVE].sort())
       // Os valores vão ao SQL entre aspas: nada de aspas, espaço ou ponto e vírgula entre eles.
       for (const acao of ACOES_DO_ARQUIVO_POR_ALVO) expect(acao).toMatch(/^[a-z_]+\.[a-z_]+$/)
     })
@@ -181,8 +191,11 @@ describe('LEITURAS_DO_ARQUIVO: a forma das leituras', () => {
     it('o papel é fixo nas ações da lista e da planilha, vem do `depois` só na geração e é o aluno na troca', () => {
       const [dosUsuarios = '', dasListas = ''] = porAlvo
       expect(dasListas).toMatch(/'coordenação' as papel/)
-      expect(dosUsuarios).toMatch(/when 'senha_provisoria\.gerada' then case t\.depois->>'papel' when 'coordenador' then 'coordenação' when 'professor' then 'professor' end/)
-      expect(dosUsuarios).toMatch(/when 'senha_provisoria\.usada' then 'aluno'/)
+      expect(dosUsuarios).toMatch(/when t\.acao = 'senha_provisoria\.gerada' then case t\.depois->>'papel' when 'coordenador' then 'coordenação' when 'professor' then 'professor' end/)
+      expect(dosUsuarios).toMatch(/when t\.acao = 'senha_provisoria\.usada' then 'aluno'/)
+      // As duas da prova no papel são do professor, fixo (5.0), e a coordenação continua sendo o `else`.
+      expect(dosUsuarios).toMatch(/when t\.acao = 'prova_papel\.leitura_substituida' then 'professor'/)
+      expect(dosUsuarios).toMatch(/when t\.acao = 'prova_papel\.respostas_desfeitas' then 'professor'/)
       expect(dosUsuarios).toMatch(/else 'coordenação'/)
     })
 

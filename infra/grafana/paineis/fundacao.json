@@ -3193,6 +3193,68 @@
           "range": true
         }
       ]
+    },
+    {
+      "id": 68,
+      "type": "row",
+      "title": "Leitura da folha da prova no papel",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 212
+      },
+      "panels": []
+    },
+    {
+      "id": 69,
+      "type": "timeseries",
+      "title": "Leituras da folha, por resultado",
+      "description": "Leituras da folha da prova no papel por minuto, por resultado: gravada (a primeira leitura), repetida (a mesma folha lida de novo, sem mudar nada), substituida (o professor escolheu a leitura nova), diferente (409: a folha já tinha outras marcas) e recusada (o código não é desta prova, ou a posição não existe). Diferente alto e constante é a câmera lendo mal ou duas pessoas lendo a mesma folha; recusada alto, código velho depois de reimpressão. Sem alerta: é o professor conferindo.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 213
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (resultado) (increase(prova_papel_leitura_total[1m]))",
+          "legendFormat": "{{resultado}}",
+          "range": true
+        }
+      ]
     }
   ]
 }

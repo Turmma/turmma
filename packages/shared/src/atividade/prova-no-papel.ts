@@ -34,6 +34,19 @@ export const marcaLidaSchema = z
   .refine((lida) => lida.marca !== 'anulada' || lida.conferida)
 export type MarcaLida = z.infer<typeof marcaLidaSchema>
 
+/**
+ * Uma marca já gravada, **na posição do caderno** do aluno: é o que o `409 LEITURA_DIFERENTE` leva (prova-no-papel, 5.0) para a tela pôr a leitura anterior ao lado da nova. Letra, "branco" ou "anulada"; nenhuma origem, nenhuma numeração original, nenhuma versão.
+ * `conferida` não entra: a comparação das leituras não a conta (Tech Spec §5, passo 5).
+ */
+export const marcaGravadaSchema = z.strictObject({ posicao: posicaoNoCadernoSchema, marca: marcaDaFolhaSchema })
+export type MarcaGravada = z.infer<typeof marcaGravadaSchema>
+
+/** O corpo do envelope do `409 LEITURA_DIFERENTE`: o envelope de sempre, mais as `marcas` gravadas (as da primeira leitura). */
+export const leituraDiferenteResponseSchema = z.strictObject({
+  erro: z.strictObject({ codigo: z.literal('LEITURA_DIFERENTE'), mensagem: z.string(), requisicaoId: z.string(), marcas: z.array(marcaGravadaSchema).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE) }),
+})
+export type LeituraDiferenteResponse = z.infer<typeof leituraDiferenteResponseSchema>
+
 /** `PUT …/papel/leituras/:codigo`: as marcas por posição e, para trocar uma leitura que já existe com outras marcas, `substituir` (auditado). */
 export const lerFolhaRequestSchema = z.strictObject({
   marcas: z.array(marcaLidaSchema).min(1).refine(semPosicaoRepetida),

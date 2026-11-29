@@ -300,6 +300,11 @@ export const METRICS = {
    * PDFs dos cadernos recusados com `PDF_OCUPADO` (4.0), por `escola_id` e `motivo` (`instancia`, `usuario` ou `escola`: qual limite recusou). Nunca o usuário. O motivo é o que separa "a escola está imprimindo demais" de "falta capacidade na instância".
    */
   recusaDoPdfDoPapel: 'prova_papel.pdf.recusa',
+  /**
+   * Leituras de folha da prova no papel (`PUT …/papel/leituras/:codigo`, prova-no-papel, tarefa 5.0; Tech Spec §7c, "Métrica"), por `escola_id` e `resultado`: `gravada` (a folha lida pela primeira vez), `repetida` (as mesmas marcas: nada muda), `substituida`
+   * (outras marcas, com `substituir`), `diferente` (outras marcas, sem `substituir`: o `409`) e `recusada` (toda leitura que o servidor recusa: folha que não é desta prova, aplicação fora do alcance de quem lê, ou posição que a prova não tem). Conjunto fechado de cinco palavras; nunca o professor, o aluno, a prova nem o código.
+   */
+  leituraDaFolhaDoPapel: 'prova_papel.leitura',
 } as const
 
 /**
@@ -334,6 +339,7 @@ export const METRICS_WITH_ESCOLA: readonly string[] = [
   METRICS.duracaoDoPdfDoPapel,
   METRICS.atrasoDoPdfDoPapel,
   METRICS.recusaDoPdfDoPapel,
+  METRICS.leituraDaFolhaDoPapel,
 ]
 
 /** O rótulo da escola nas métricas de job. Rotina do sistema, sem escola, aparece como `sistema`, como na chave da vaga. */

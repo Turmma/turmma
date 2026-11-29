@@ -1,4 +1,4 @@
-import type { ErrorCode, MotivoDoPdfOcupado } from '@educa/shared'
+import type { ErrorCode, MarcaGravada, MotivoDoPdfOcupado } from '@educa/shared'
 
 /** Status HTTP padrão de cada código. Quem lança só muda quando o caso pede outro. */
 export const HTTP_STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
@@ -63,6 +63,8 @@ export const HTTP_STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   FOLHA_NAO_E_DESTA_PROVA: 404,
   // Prova-no-papel, 4.0: um dos três limites do PDF dos cadernos recusou; o `motivo` diz qual.
   PDF_OCUPADO: 429,
+  // Prova-no-papel, 5.0: a folha já foi lida com outras marcas; o envelope leva as gravadas, na posição do caderno.
+  LEITURA_DIFERENTE: 409,
 }
 
 /**
@@ -85,6 +87,8 @@ export class DomainException extends Error {
     readonly tenteDeNovoEmSegundos?: number,
     /** Só o `PDF_OCUPADO` o leva: qual dos três limites recusou. Conjunto fechado, nunca texto livre. */
     readonly motivoDoPdf?: MotivoDoPdfOcupado,
+    /** Só o `LEITURA_DIFERENTE` o leva: as marcas que já estão gravadas, na posição do caderno. Letras, nunca texto livre. */
+    readonly marcasGravadas?: readonly MarcaGravada[],
   ) {
     super(codigo)
     this.name = 'DomainException'
