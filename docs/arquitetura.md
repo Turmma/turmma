@@ -248,6 +248,14 @@ Lista longa é paginada na API, por cursor. A virtualização ainda não existe 
 virtualiza) e entra quando uma tela precisar mostrar centenas de linhas. O bundle tem teto no `.size-limit.json`, e
 nada assume máquina boa.
 
+**O leitor da folha de prova no papel é o desvio declarado do teto** (prova-no-papel, 14.0; Tech Spec §11, regra 50 item 1).
+Ele roda num Web Worker (`leitor-folha-*.js`), carregado só por `import()` quando o professor abre a tela de leitura, e nunca
+entra no primeiro carregamento (o teto de 150 kB do teste do build continua valendo para a entrada). O arquivo tem teto
+próprio de 40 kB em brotli, e não o das outras áreas, porque o `jsqr` 1.4.0 sozinho pesa 26,6 kB e o leitor (cinza, limiar
+local, marcas de canto, homografia e bolinhas) fecha em uns 30 kB. O worker não importa valor de `@educa/shared` (o `zod` o
+levaria a 51 kB): a geometria da folha vai na mensagem. `apps/web/chunk-names.ts` dá o nome (`nomeDoWorker`), e o teste do build
+(`apps/web/chunk-names.test.ts`) confere que o arquivo existe, cabe nos 40 kB e fica fora da entrada.
+
 ## Observabilidade sem exposição
 
 Log estruturado com `escolaId` e `usuarioId`. **Nunca nome, resposta, nota ou conversa.**

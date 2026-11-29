@@ -16,6 +16,13 @@ das 14 boas sem conferência, e o tempo por folha do RF10 medido no celular e no
 - `cenarios.md` §3 "Real"
 - `.claude/rules/40-testes.md`, "Testar coisa que é probabilística"; `.claude/rules/20` (o repositório é público)
 - `apps/web/src/areas/professor/prova-no-papel/leitor/` (14.0)
+- **O que a 14.0 deixa para esta calibração** (recomendações da rodada 2 dela): (1) o `createImageBitmap` do worker usa só `resizeWidth: 1280`: confira com foto pequena
+  real (a de menos de 1280 px de largura é ampliada) e com foto em pé de verdade, no Chrome do ChromeOS e do Android, a ordem entre a orientação do EXIF e a redução; a foto em pé
+  abre com 1280 × 1707 (uns 8,7 MB), e a saída, se prejudicar, é escolher `resizeWidth` ou `resizeHeight` pelas dimensões, ou só reduzir quando a origem for maior;
+  (2) a guarda de EXIF (`sem-exif-nas-fotos.test.ts`) acusa só o APP1 `Exif`: o XMP com `GPS` e o segmento COM também podem trazer localização e texto livre, e antes das 24 fotos
+  entrarem no repositório público (19.2) a guarda passa a acusá-los, ou toda foto entra reescrita só com JFIF; (3) a tinta acima de 0,88 do papel vira branco sem conferência:
+  confira que a resposta perdida assim aparece ao professor no lote como "em branco"; (4) o comentário de `TINTA_PLENA_EM_RAZAO_DO_PAPEL` em `tinta.ts` diz de 0,35 a 0,88, e o
+  limite real da conferência fica perto de 0,49; a calibração o reescreve, e os casos de lápis fraco de `leitor.test.ts` (0,35 e 0,5 colados no limiar de 0,65) mudam junto com ela
 
 ## Subtarefas
 

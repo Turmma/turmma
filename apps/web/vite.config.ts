@@ -1,7 +1,7 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defaultClientConditions, defineConfig } from 'vite'
-import { nomeDoChunk } from './chunk-names'
+import { nomeDoChunk, nomeDoWorker } from './chunk-names'
 import { pluginRebaixarCor } from './downlevel-color'
 
 // Dentro do compose a API fica atrás da borda, `http://borda:8080`. A web chama caminho relativo e o proxy
@@ -25,6 +25,8 @@ export default defineConfig({
     // A0, seção 9, "Orçamento"). O porquê de ser pelo nome, e não por `manualChunks`, está em `chunk-names.ts`.
     rolldownOptions: { output: { chunkFileNames: nomeDoChunk } },
   },
+  // O Web Worker do leitor da folha sai num arquivo próprio, `leitor-folha-*.js` (14.0; o porquê está em `chunk-names.ts`).
+  worker: { rolldownOptions: { output: { entryFileNames: nomeDoWorker } } },
   server: { proxy },
   preview: { proxy },
 })

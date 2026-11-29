@@ -18,13 +18,27 @@ e marcas sobem, com até 4 envios e recuo com variação, e nada da prova fica n
 - `docs/interface.md` 1.8 (12.0): conferir contra a tela; diferença vira divergência
 - `apps/web/src/paths.ts` (`isTelaDeFoco`, o endereço da 12.0); `apps/web/src/areas/aluno/fila-de-respostas.ts`, o molde
   da fila
+- **O leitor da 14.0** (`apps/web/src/areas/professor/prova-no-papel/leitor/abrir-leitor.ts`): `openLeitorDeFolha()` abre o worker
+  e `read(fonte, geometria, origem)` lê uma foto (`'foto'`) ou um quadro da câmera (`'camera'`, que só responde com leitura
+  depois de dois quadros iguais). **A tela passa `geometriaDaFolha(linhas)`** (do `@educa/shared`: o worker não o importa) e, na
+  resposta `lida`, **confere o formato do código** (`codigoDaFolhaSchema`) e o procura na lista de folhas; o leitor só devolve o
+  texto do QR. A resposta `ilegivel` é arquivo que o navegador não abriu, e `nao_lida` traz o aviso (`TEXTO_DO_AVISO`). A foto de
+  teste do e2e: `generateFotoDeTeste` (`gerar-foto.fixture.ts`) e o conjunto de `conjuntoGerado()`
+- **O que a 14.0 deixa para a tela cumprir** (recomendações da rodada 1 dela): (1) o código lido do QR é texto vindo do cliente: a procura vale só dentro da lista
+  que `GET /papel/folhas` devolveu, e no `PUT` o repository busca a folha por `escolaId` do contexto mais o código (e o `anoLetivoId` tirado do token, se a folha estiver ligada a uma avaliação que varia por ano letivo); folha de outra escola e código inexistente
+  recebem a mesma resposta (404 com o mesmo texto), e o teste de isolamento usa o código de uma folha da escola B com o token da escola A (tenancy-guardian);
+  (2) a letra lida sem conferência nunca aparece ao aluno nem entra em resposta corrigida antes do lote aprovado, como a §7b exige (conformidade-reviewer);
+  (3) no modo câmera, a tela só manda o próximo quadro depois da resposta do anterior, para os `ImageBitmap` não se acumularem na fila do worker, e o `read` ganha
+  um prazo do lado da tela que cai em `ilegivel`, para o botão não ficar preso (infra-guardian)
 
 ## Subtarefas
 
 - [ ] 15.1 — A tela de foco, na escola ativa; câmera traseira por `getUserMedia`, parada no `visibilitychange`; "Escolher
   fotos" (`multiple`) com o aviso fixo da galeria; câmera negada leva ao seletor
 - [ ] 15.2 — O leitor da 14.0 por `import()`; fotos uma por vez, bitmap fechado, URL revogada; nome pela lista
-  (`GET /papel/folhas`); código fora dela, "Esta folha não é desta prova." sem chamar a API
+  (`GET /papel/folhas`); código fora dela, "Esta folha não é desta prova." sem chamar a API; com o `import()`, o
+  build real passa a emitir `leitor-folha-*.js`, e a entrada de 40 kB em brotli dele entra no `.size-limit.json` (§11; veio
+  da 14.5, que só o provou num build de entrada virtual)
 - [ ] 15.3 — A fila só em memória: até 4 `PUT`, recuo de 10 s dobrando até 60 s, ±20%, no `503` e no `429`; contagens locais;
   sair com conferência pendente confirma
 - [ ] 15.4 — A rota em `routes.tsx`
@@ -38,6 +52,7 @@ e marcas sobem, com até 4 envios e recuo com variação, e nada da prova fica n
 | `apps/web/src/areas/professor/prova-no-papel/fila-de-envio.ts`, `apps/web/src/areas/professor/prova-no-papel/fila-de-envio.test.ts` | novos |
 | `apps/web/src/areas/professor/routes.tsx` | alterado |
 | `e2e/professor-leitura-de-folhas.spec.ts`, `e2e/support/professor/folhas.ts` | novos |
+| `.size-limit.json`, `tools/ci/tamanho-web.test.ts` | alterados: a entrada `apps/web/dist/assets/leitor-folha-*.js`, 40 kB, brotli |
 
 ## Testes que provam a regra
 
@@ -73,13 +88,15 @@ e marcas sobem, com até 4 envios e recuo com variação, e nada da prova fica n
 | recomeço: a mesma folha de novo | e2e | uma linha, não duas | — | |
 | recomeço: resposta atrasada | e2e | o `PUT` segurado marca a linha dele, não a última | duas folhas no ar | |
 | recomeço: lista recarregada depois de reimprimir | e2e | o código novo lê; o antigo, "Esta folha não é desta prova." | — | |
+| o teto do leitor no `.size-limit.json` | unidade | §11 | 41 kB em brotli reprova, 40 kB passa; sem `leitor-folha-*.js` no build, "Can't find files" | |
 
 ## Como testar
 
 - Fila: `apps/web/src/areas/aluno/respostas.test.ts › a gravação que falha NÃO tira a escolha da fila…`
 - Armazenamento: `e2e/professor-turmas.spec.ts › o complemento da contestação nunca vai ao endereço, a um registro do navegador…`
-- Fotos do e2e: geradas pelo `gerarFotoDeTeste` da 14.0, gravadas pelo helper novo `e2e/support/professor/folhas.ts`
+- Fotos do e2e: geradas pelo `generateFotoDeTeste` da 14.0, gravadas pelo helper novo `e2e/support/professor/folhas.ts`
 - `node tools/ci/e2e.ts --manter-ambiente e2e/professor-leitura-de-folhas.spec.ts`
+- Teto do leitor: `tools/ci/tamanho-web.test.ts › declara 150 kB em brotli sobre a entrada sozinha…` (a lista ganha a entrada) e `› sem o chunk ${area}-*.js no build, reprova…` (o molde do "sem o arquivo")
 - Telas: `professora`, o painel no papel (12.0), "Ler folhas"; com fotos escolhidas; com a câmera negada
 
 ## Autoconferência

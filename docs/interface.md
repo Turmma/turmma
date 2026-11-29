@@ -387,6 +387,20 @@ atividade", leva a Criados já filtrado pela turma e pelo tipo; sem atividade, o
   a avaliativa **não aplica sem janela** (a API recusa). No painel, a prova aparece em uma frase, e **"Mudar janela"**
   (horário e duração, com o resumo da janela nova e "Ninguém começou ainda") só existe na aberta que ninguém
   começou; com alguém começado, o botão some e a API responde `PROVA_JA_COMECOU`
+- **A prova no papel** (prova-no-papel, 11.0; RF1). Com "É avaliativa", o diálogo pergunta primeiro **"Onde a turma
+  faz a prova"**: "No computador" (marcado ao abrir, e é a prova de cima) ou "No papel". A prática não pergunta,
+  porque o papel é sempre avaliativa. **No papel** o diálogo pede o dia e o horário ("Abre em", "Fecha em", os mesmos
+  campos, no horário da escola), **"Versões"** (de 1 a 4, com o texto "Cada aluno recebe uma versão. Nada no papel diz
+  qual.") e "Embaralhar questões" e "Embaralhar alternativas"; **não tem "Duração (minutos)" nem "Tempo adicional"**:
+  o tempo é o da sala. Com mais de uma versão, algum embaralhar é obrigatório, porque é ele que faz as versões
+  diferirem. O erro de cada campo aparece ao lado dele ("Diga quando a prova abre.", e, no embaralhar, "Com mais de
+  uma versão, embaralhe as questões ou as alternativas: é o que faz as versões diferirem."), conferido com a mesma
+  regra da API (`camposInvalidosDaProva`). O que o professor escreveu em um modo **fica** ao trocar: voltar a "No
+  computador" devolve a duração e o tempo adicional, e o pedido do papel nunca os leva. A confirmação diz "no papel"
+  e as versões no resumo ("7ºA · abre 24/11 às 10:00 · fecha às 11:40 · no papel · 3 versões") e o efeito próprio:
+  cada aluno ativo da turma recebe uma folha e uma versão do caderno, e ninguém responde pelo sistema. Aplicar de
+  novo começa outra vez em "No computador", sem as versões nem o dia de antes. As opções de "Onde a turma faz a
+  prova" são `OptionCard` de rádio, em uma coluna em qualquer largura
 - **Acompanhar a prova** (avaliacao-e-correcao, 11.0; RF4, RF5, RF10). O painel de uma avaliativa com janela traz a
   seção **"Acompanhar"**: um cartão por aluno da turma, em ordem de nome, com a situação **em texto** ("Não começou",
   "Fazendo · termina às 10:42", "Enviou", "Tempo esgotado"; o horário é o da escola, nunca o do navegador). A leitura

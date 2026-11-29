@@ -4769,6 +4769,16 @@ Recomendações dos revisores da 2.0 (`tasks/prd-prova-no-papel/2_task.md`, 1ª 
 - [ ] (prova-no-papel, 2.0, test-engineer, 2ª) **Pôr o `200` do roteiro numa constante com nome** em `aplicar-no-papel.int.test.ts` (a conta `200 - (ativos - 1)` do caso da versão única). Só legibilidade.
 - [ ] (prova-no-papel, 2.0, revisor-geral, 2ª) **O Arquiteto decide a ordem das recusas em `extensao.service.ts` antes da 3.0** (item já registrado acima). Dono: Arquiteto, levado pelo Orquestrador.
 
+## Da prova no papel (F6b), tarefa 11.0, fora dela
+
+Recomendações dos revisores da 11.0 (`tasks/prd-prova-no-papel/11_task.md`, 1ª rodada) que não entraram na tarefa.
+
+- [ ] (prova-no-papel, 11.0, privacy-guardian, 1ª) **No papel, o tempo adicional que o professor marcou antes de trocar de modo é descartado sem aviso.** Aviso curto sem citar aluno, ou uma linha
+      na Tech Spec dizendo que foi decidido assim. É decisão de produto sobre a D35 e muda texto de tela (dono: Arquiteto)
+- [ ] (prova-no-papel, 11.0, frontend-reviewer, 1ª) **A 1366 × 768, com os erros dos dois horários, o rodapé do diálogo "Aplicar à turma" fica parcialmente fora da janela.** O diálogo rola por
+      dentro e a ação continua alcançável (o revisor disse que não bloqueia); conferir se o rodapé pode ficar fixo (dono: Implementador, quando a tela for tocada de novo)
+- [ ] (prova-no-papel, 11.0, revisor-geral, 1ª) **Três textos novos só estão no código e no `docs/interface.md`**: `EFEITO_DE_APLICAR_NO_PAPEL`, "A prova é no dia e no horário que você disser, e o
+      tempo é o da sala." e o trecho "no papel · N versões" do resumo. Entram na linha "Aplicar" do `cenarios.md` §5, documento da spec que o Validador confere (dono: Arquiteto)
 ## Da correção 2026-11-29-check-envio-na-0068 (o check do envio recriado pela 0070), fora dela
 
 Recomendações dos revisores da correção (`tasks/correcoes/2026-11-29-check-envio-na-0068.md`, 1ª e 2ª rodada) que não entraram nela.
@@ -4781,3 +4791,10 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-11-29-check-e
 - [ ] (prova-no-papel, 3.0, infra-guardian, 1ª) **Registrar no `cenarios.md` que dois alunos que entram depois, reimpressos ao mesmo tempo, podem cair na mesma versão de menos folhas** (comportamento aceito: a diferença é de uma folha). O `cenarios.md` é documento da spec. Dono: Arquiteto, levado pelo Orquestrador.
 - [ ] (prova-no-papel, 3.0, revisor-geral, 1ª) **Extrair o predicado do vínculo de aluno ativo** e usá-lo em `FolhasRepository.lista` e em `AtividadeAplicadaRepository.alunosDaTurmaEntre` e `alunosAtivosDaTurma` (hoje são três cópias do mesmo `where`, com os mesmos critérios e testes das duas rotas que provam a mesma turma). Mexe em `atividade-aplicada.repository.ts`, que a 3.0 só importa. Dono: Implementador da 4.0 ou da 9.0, a primeira que mexer nesse arquivo.
 - [ ] (prova-no-papel, 3.0, revisor-geral, test-engineer, tenancy-guardian, privacy-guardian e infra-guardian, 2ª) **O `404` do `alunoId` e do código de folha é um só: `FOLHA_NAO_E_DESTA_PROVA`.** O id fora do formato de UUID responde `NAO_ENCONTRADO` (o `IdPipe`, da validação da rota) e o válido que não é desta prova responde `FOLHA_NAO_E_DESTA_PROVA`. (1) O Arquiteto escreve na `techspec.md` §4 que o id malformado é da validação da rota. (2) A 5.0 usa o mesmo `FOLHA_NAO_E_DESTA_PROVA` para o código de folha antigo, de outra aplicação, de outra escola e inexistente, com corpo inteiro igual, e o teste de isolamento dela inclui o código da escola B. Dono: Arquiteto (a §4) e Implementador da 5.0.
+
+## Da prova no papel (F6b), tarefa 14.0, fora dela
+
+Recomendações dos revisores da 14.0 (`tasks/prd-prova-no-papel/14_task.md`, 1ª e 2ª rodadas) que não entraram na tarefa.
+
+- [ ] (prova-no-papel, 14.0, conformidade-reviewer, 1ª) **`docs/regulacao.md`: dizer que a leitura óptica da prova no papel é determinística, sem IA (D83), e que a nota passa pela conferência e pelo lote (D33, D56).** Dono: dossiê de conformidade (D61)
+- [ ] (prova-no-papel, 14.0, infra-guardian, 2ª) **O `.then` do listener de `message` em `leitor-folha.worker.ts` continua sem `.catch`.** Hoje nada fora do `try` do processador lança; entra se alguém puser código novo fora dele

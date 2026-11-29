@@ -113,6 +113,14 @@ embaralhar permite (§5, passo 1) é `ENTRADA_INVALIDA`.
    bolinha, a fração escura do círculo interno: ≤ 0,15 vazia, ≥ 0,65 preenchida (calibrada, nunca abaixo de 0,60),
    entre elas dúvida. Uma preenchida: a letra; nenhuma: branco; dúvida ou duas: conferência. Câmera: dois quadros iguais.
    Fotos uma por vez, bitmap fechado e URL revogada. Nome pela lista; código fora dela, o aviso do RF7 sem API.
+   Como o leitor da 14.0 faz isto: o limiar local dá a **cobertura de tinta** de cada pixel (de 0, papel, a 1, tinta
+   plena, linear), e a "fração escura" é a cobertura média no círculo de 0,6 do raio da bolinha; um limiar duro de 0 ou 1
+   por pixel inflava a meia-lua em 0,12 a 0,19 (medido no conjunto gerado) e a deixaria passar por letra. O QR é lido
+   no recorte endireitado em até quatro escalas (o `jsqr` é sensível à grade de módulos). **O worker não importa valor do
+   `@educa/shared`** (o `zod` o levaria de 29,6 a 51 kB em brotli): a tela manda a geometria da folha
+   (`geometriaDaFolha(linhas)`) na mensagem, e é ela que confere o formato do código do QR e o procura na lista. A
+   questão em conferência volta com o recorte da linha (5 px por mm), que a tela da conferência (16.0) mostra; a imagem
+   inteira nunca sai do worker.
 5. **Gravar**: toda escrita na ordem de travas da §7c. Leitura ou manual com as **mesmas marcas** por posição
    (`conferida` não conta): nada muda, nem a origem; outras, `409` sem `substituir`. Manual e desfazer exigem folha ativa.
 6. **Encerrar**: `encerrarProva`, sem quem não tem tentativa; `loteApresentado` + `{ lidas, conferidas, manuais }`.
@@ -196,7 +204,7 @@ Unidade (sorteio, conversão, faixas, leitor), integração, e2e por fotos fixas
 |---|---|---|
 | 00.4; 80.3 | PDF com limites, cedendo o event loop | síncrono enquanto couber (§7c) |
 | 10, 20, 40, 70 | §6, §7, `cenarios.md`, §7b | — |
-| 50, item 1 | leitor em worker, fora da entrada | teto próprio de 40 kB para `leitor-folha-*`: o `jsqr` 1.4.0 minificado tem 26,6 kB em brotli (medido em 29/11) |
+| 50, item 1 | leitor em worker, fora da entrada | teto próprio de 40 kB para `leitor-folha-*`: o `jsqr` 1.4.0 minificado tem 26,6 kB em brotli (medido em 29/11); a 14.0 prova o teto no build de entrada virtual (`apps/web/chunk-names.test.ts`), e a entrada do `.size-limit.json` chega com o primeiro `import()` do leitor, na tela da 15.0: antes dele o build real não emite o arquivo, e o size-limit reprovaria por "Can't find files" |
 | D81 | `pdfkit`, `qrcode-generator`, `jsqr` | leitor próprio (OpenCV.js: 8 a 10 MB) |
 
 As dependências novas (`qrcode-generator`, `jsqr`, `pdf-parse`, `jpeg-js`, de versão fixa) entram na tarefa que as importa pela primeira vez, a 4.0 (api) e a 14.0 (web), e não antes: o knip (`tools/guardas/knip.test.ts`) recusa dependência declarada sem uso, e `ignoreDependencies` só é permitido na raiz, para o que vem de fora do npm.

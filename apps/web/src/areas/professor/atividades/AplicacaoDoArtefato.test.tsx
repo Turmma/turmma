@@ -5,9 +5,9 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { setupScreen, fakeNetwork, renderScreen, type FakeNetwork, type FakeResponse } from '../../../__fixtures__/render-screen'
 import { AplicacaoDoArtefato } from './AplicacaoDoArtefato'
-import { AVISO_DA_AVALIATIVA_ABERTA, AVISO_DA_PROVA_ABERTA } from './aprovar'
+import { AVISO_DA_AVALIATIVA_ABERTA, AVISO_DA_PROVA_ABERTA, EFEITO_DE_APLICAR, EFEITO_DE_APLICAR_NO_PAPEL } from './aprovar'
 import { MudarJanela, TEXTO_DE_NINGUEM_COMECOU, TEXTO_DO_TEMPO_ADICIONAL_JA_MARCADO } from './MudarJanela'
-import { TEXTO_DO_ABRE_VAZIO, TEXTO_DO_FECHA_VAZIO, TEXTO_DO_TEMPO_ADICIONAL_SEM_DURACAO } from './prova-online'
+import { TEXTO_DA_VERSAO_FORA, TEXTO_DAS_VERSOES, TEXTO_DO_ABRE_VAZIO, TEXTO_DO_EMBARALHAR_DAS_VERSOES, TEXTO_DO_FECHA_VAZIO, TEXTO_DO_TEMPO_ADICIONAL_SEM_DURACAO } from './prova-online'
 
 /**
  * A tela de aplicar a prova e a mudança de janela (avaliacao-e-correcao, 10.0; RF1 a RF3): os campos da avaliativa, cada um com rótulo e erro, o tempo
@@ -610,5 +610,216 @@ describe('o aviso do Tutor nas aplicações abertas da lista (validação da F6,
       expect(within(linha).queryByText(AVISO_DA_AVALIATIVA_ABERTA)).toBeNull()
       expect(within(linha).queryByText(AVISO_DA_PROVA_ABERTA)).toBeNull()
     }
+  })
+})
+
+/** A janela de 24/11, das 10:00 às `fecha`: o que a prova no papel escreve (sem duração). */
+function escreverODia(fecha: string) {
+  escrever('Abre em', '2026-11-24T10:00')
+  escrever('Fecha em', `2026-11-24T${fecha}`)
+}
+
+const TEXTO_DA_JANELA_ONLINE = 'Os alunos começam a prova dentro da janela, e a duração conta do começo de cada um.'
+const TEXTO_DA_JANELA_NO_PAPEL = 'A prova é no dia e no horário que você disser, e o tempo é o da sala.'
+
+/** O texto que descreve o campo: o que o leitor de tela lê junto com o rótulo. */
+const descritoPor = (campo: HTMLElement) => (campo.getAttribute('aria-describedby') ?? '').split(' ').map((idDoTexto) => document.getElementById(idDoTexto)?.textContent ?? '')
+
+describe('onde a turma faz a prova (prova-no-papel, 11.0; RF1)', () => {
+  it('a avaliativa pergunta "Onde a turma faz a prova" com "No computador" e "No papel", e abre em "No computador"; a prática não pergunta', async () => {
+    redeDeAplicar()
+    const usuario = userEvent.setup()
+    const dialogo = await abrirOAplicar(usuario)
+    await usuario.click(within(dialogo).getByRole('radio', { name: /^É prática/ }))
+    expect(within(dialogo).queryByRole('group', { name: 'Onde a turma faz a prova' })).toBeNull()
+    expect(within(dialogo).queryByRole('radio', { name: 'No papel' })).toBeNull()
+
+    await usuario.click(within(dialogo).getByRole('radio', { name: /^É avaliativa/ }))
+    const onde = within(dialogo).getByRole('group', { name: 'Onde a turma faz a prova' })
+    expect(within(onde).getAllByRole('radio').map((opcao) => (opcao as HTMLInputElement).labels?.[0]?.textContent)).toEqual(['No computador', 'No papel'])
+    expect((within(onde).getByRole('radio', { name: 'No computador' }) as HTMLInputElement).checked).toBe(true)
+    expect((within(onde).getByRole('radio', { name: 'No papel' }) as HTMLInputElement).checked).toBe(false)
+    // Abre em "No computador": os campos de hoje, e o efeito de hoje.
+    expect(screen.getByLabelText('Duração (minutos)')).toBeTruthy()
+    expect(within(dialogo).getByText(EFEITO_DE_APLICAR)).toBeTruthy()
+    expect(within(dialogo).getByText(TEXTO_DA_JANELA_ONLINE)).toBeTruthy()
+    expect(within(dialogo).queryByLabelText('Versões')).toBeNull()
+  })
+
+  it('"No papel" pede o dia, o horário, as versões de 1 a 4 e o embaralhar, sem duração nem tempo adicional; voltar a "No computador" devolve a duração e o tempo adicional escritos', async () => {
+    const rede = redeDeAplicar()
+    const usuario = userEvent.setup()
+    const dialogo = await abrirOAplicar(usuario)
+    await usuario.click(within(dialogo).getByRole('radio', { name: /^É avaliativa/ }))
+    escreverAJanela('11:40', '40')
+    await usuario.selectOptions(await screen.findByRole('combobox', { name: 'Ana Souza' }), '25')
+
+    await usuario.click(within(dialogo).getByRole('radio', { name: 'No papel' }))
+    expect((screen.getByLabelText('Abre em') as HTMLInputElement).value).toBe('2026-11-24T10:00')
+    expect((screen.getByLabelText('Fecha em') as HTMLInputElement).value).toBe('2026-11-24T11:40')
+    const versoes = screen.getByRole('combobox', { name: 'Versões' }) as HTMLSelectElement
+    expect(within(versoes).getAllByRole('option').map((opcao) => opcao.textContent)).toEqual(['1', '2', '3', '4'])
+    expect(versoes.value).toBe('1')
+    expect(screen.getByLabelText('Embaralhar questões')).toHaveProperty('type', 'checkbox')
+    expect(screen.getByLabelText('Embaralhar alternativas')).toHaveProperty('type', 'checkbox')
+    for (const rotulo of ['Duração (minutos)', 'Tempo adicional']) expect(screen.queryByLabelText(rotulo), rotulo).toBeNull()
+    expect(within(dialogo).queryByRole('combobox', { name: 'Ana Souza' })).toBeNull()
+    expect(within(dialogo).getByText(EFEITO_DE_APLICAR_NO_PAPEL)).toBeTruthy()
+    expect(within(dialogo).queryByText(EFEITO_DE_APLICAR)).toBeNull()
+    expect(within(dialogo).getByText(TEXTO_DA_JANELA_NO_PAPEL)).toBeTruthy()
+    expect(within(dialogo).queryByText(TEXTO_DA_JANELA_ONLINE)).toBeNull()
+    // Sem erro, o grupo do embaralhar não tem texto de erro, e não aponta para ele.
+    const embaralhar = within(dialogo).getByRole('group', { name: 'Embaralhar a prova' })
+    expect(embaralhar.querySelector('p')).toBeNull()
+    expect(embaralhar.getAttribute('aria-describedby')).toBeNull()
+
+    await usuario.click(within(dialogo).getByRole('radio', { name: 'No computador' }))
+    expect((screen.getByLabelText('Duração (minutos)') as HTMLInputElement).value).toBe('40')
+    expect((await screen.findByRole('combobox', { name: 'Ana Souza' }) as HTMLSelectElement).value).toBe('25')
+    expect(within(dialogo).queryByLabelText('Versões')).toBeNull()
+    expect(within(dialogo).getByText(EFEITO_DE_APLICAR)).toBeTruthy()
+    expect(rede.chamadas.filter((chamada) => chamada.metodo === 'POST')).toHaveLength(0)
+  })
+
+  it('o texto das versões está junto do campo, e o leitor de tela o lê com ele', async () => {
+    redeDeAplicar()
+    const usuario = userEvent.setup()
+    const dialogo = await abrirOAplicar(usuario)
+    await usuario.click(within(dialogo).getByRole('radio', { name: /^É avaliativa/ }))
+    await usuario.click(within(dialogo).getByRole('radio', { name: 'No papel' }))
+    expect(TEXTO_DAS_VERSOES).toBe('Cada aluno recebe uma versão. Nada no papel diz qual.')
+    expect(descritoPor(screen.getByRole('combobox', { name: 'Versões' }))).toContain('Cada aluno recebe uma versão. Nada no papel diz qual.')
+  })
+
+  it('sem escrever nada, o erro de cada campo aparece ao lado dele: dois campos de uma vez (os horários e o embaralhar com duas versões), e nenhum pedido sai', async () => {
+    const rede = redeDeAplicar()
+    const usuario = userEvent.setup()
+    const dialogo = await abrirOAplicar(usuario)
+    await usuario.click(within(dialogo).getByRole('radio', { name: /^É avaliativa/ }))
+    await usuario.click(within(dialogo).getByRole('radio', { name: 'No papel' }))
+    await usuario.selectOptions(screen.getByRole('combobox', { name: 'Versões' }), '2')
+    // Antes de tentar, nenhum erro.
+    expect(within(dialogo).queryByText(TEXTO_DO_ABRE_VAZIO)).toBeNull()
+    expect(within(dialogo).queryByText(TEXTO_DO_EMBARALHAR_DAS_VERSOES)).toBeNull()
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Aplicar à turma' }))
+
+    expect(screen.getByLabelText('Abre em').getAttribute('aria-invalid')).toBe('true')
+    expect(descritoPor(screen.getByLabelText('Abre em'))).toContain(TEXTO_DO_ABRE_VAZIO)
+    expect(descritoPor(screen.getByLabelText('Fecha em'))).toContain(TEXTO_DO_FECHA_VAZIO)
+    const embaralhar = within(dialogo).getByRole('group', { name: 'Embaralhar a prova' })
+    expect(within(embaralhar).getByText(TEXTO_DO_EMBARALHAR_DAS_VERSOES)).toBeTruthy()
+    expect(descritoPor(embaralhar)).toContain(TEXTO_DO_EMBARALHAR_DAS_VERSOES)
+    // As versões estão certas (2): o erro é só do embaralhar, e a duração, que o papel não tem, não reclama.
+    expect(screen.getByRole('combobox', { name: 'Versões' }).getAttribute('aria-invalid')).toBeNull()
+    expect(rede.chamadas.filter((chamada) => chamada.metodo === 'POST')).toHaveLength(0)
+
+    // Embaralhar resolve o dele e deixa só os horários; com os horários, a prova sai.
+    await usuario.click(screen.getByLabelText('Embaralhar alternativas'))
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Aplicar à turma' }))
+    expect(within(dialogo).queryByText(TEXTO_DO_EMBARALHAR_DAS_VERSOES)).toBeNull()
+    expect(within(dialogo).getByText(TEXTO_DO_ABRE_VAZIO)).toBeTruthy()
+    expect(rede.chamadas.filter((chamada) => chamada.metodo === 'POST')).toHaveLength(0)
+  })
+
+  it('aplicar no papel manda o modo e as versões, sem duração nem tempo adicional, mesmo com os que o professor escreveu antes de trocar; o resumo diz "no papel"', async () => {
+    const rede = redeDeAplicar({ status: 201, corpo: { ...APLICADA, modo: 'papel_foto', versoes: 3, duracaoMin: null } })
+    const usuario = userEvent.setup()
+    const dialogo = await abrirOAplicar(usuario)
+    await usuario.click(within(dialogo).getByRole('radio', { name: /^É avaliativa/ }))
+    // O que ficou escrito no outro modo não vai: duração de 40 min e tempo adicional da Ana.
+    escreverAJanela('11:40', '40')
+    await usuario.selectOptions(await screen.findByRole('combobox', { name: 'Ana Souza' }), '25')
+    await usuario.click(within(dialogo).getByRole('radio', { name: 'No papel' }))
+    await usuario.selectOptions(screen.getByRole('combobox', { name: 'Versões' }), '3')
+    await usuario.click(screen.getByLabelText('Embaralhar questões'))
+
+    expect(within(dialogo).getByText('7ºA · abre 24/11 às 10:00 · fecha às 11:40 · no papel · 3 versões')).toBeTruthy()
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Aplicar à turma' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(rede.chamadas.filter((chamada) => chamada.metodo === 'POST')).toHaveLength(1)
+    expect(corposEnviados('POST')).toEqual([
+      {
+        artefatoId: ARTEFATO.id,
+        turmaId: TURMA,
+        avaliativa: true,
+        modo: 'papel_foto',
+        versoes: 3,
+        janela: { abreEm: '2026-11-24T13:00:00.000Z', fechaEm: '2026-11-24T14:40:00.000Z' },
+        embaralhar: { questoes: true, alternativas: false },
+        tempoAdicional: [],
+      },
+    ])
+  })
+
+  it('quem escolheu "No papel" e voltou a "É prática" aplica como prática: o efeito e o pedido são os da prática', async () => {
+    redeDeAplicar({ status: 201, corpo: { ...APLICADA, avaliativa: false, janela: null, duracaoMin: null } })
+    const usuario = userEvent.setup()
+    const dialogo = await abrirOAplicar(usuario)
+    await usuario.click(within(dialogo).getByRole('radio', { name: /^É avaliativa/ }))
+    await usuario.click(within(dialogo).getByRole('radio', { name: 'No papel' }))
+    expect(within(dialogo).getByText(EFEITO_DE_APLICAR_NO_PAPEL)).toBeTruthy()
+    await usuario.click(within(dialogo).getByRole('radio', { name: /^É prática/ }))
+    expect(within(dialogo).getByText(EFEITO_DE_APLICAR)).toBeTruthy()
+    expect(within(dialogo).queryByText(EFEITO_DE_APLICAR_NO_PAPEL)).toBeNull()
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Aplicar à turma' }))
+    await waitFor(() => expect(corposEnviados('POST')).toHaveLength(1))
+    expect(corposEnviados('POST')[0]).toEqual({ artefatoId: ARTEFATO.id, turmaId: TURMA, avaliativa: false })
+  })
+
+  it('a versão que não é de 1 a 4 é erro do campo "Versões", e nenhum pedido sai', async () => {
+    const rede = redeDeAplicar()
+    const usuario = userEvent.setup()
+    const dialogo = await abrirOAplicar(usuario)
+    await usuario.click(within(dialogo).getByRole('radio', { name: /^É avaliativa/ }))
+    await usuario.click(within(dialogo).getByRole('radio', { name: 'No papel' }))
+    escreverODia('11:40')
+    // O seletor só oferece de 1 a 4; o valor de fora (a opção que não existe) chega como texto vazio, e a conferência da API o recusa.
+    fireEvent.change(screen.getByRole('combobox', { name: 'Versões' }), { target: { value: '' } })
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Aplicar à turma' }))
+    const versoes = screen.getByRole('combobox', { name: 'Versões' })
+    expect(versoes.getAttribute('aria-invalid')).toBe('true')
+    expect(descritoPor(versoes)).toContain(TEXTO_DA_VERSAO_FORA)
+    expect(rede.chamadas.filter((chamada) => chamada.metodo === 'POST')).toHaveLength(0)
+  })
+
+  it('dois cliques no mesmo instante em "Aplicar à turma" com "No papel" marcado mandam um pedido só, com o modo e as versões (regra 80, item 7)', async () => {
+    redeDeAplicar({ status: 201, corpo: { ...APLICADA, modo: 'papel_foto', versoes: 2, duracaoMin: null } })
+    const usuario = userEvent.setup()
+    const dialogo = await abrirOAplicar(usuario)
+    await usuario.click(within(dialogo).getByRole('radio', { name: /^É avaliativa/ }))
+    await usuario.click(within(dialogo).getByRole('radio', { name: 'No papel' }))
+    escreverODia('11:40')
+    await usuario.selectOptions(screen.getByRole('combobox', { name: 'Versões' }), '2')
+    await usuario.click(screen.getByLabelText('Embaralhar questões'))
+    // O aplicar no papel gera uma folha por aluno: um segundo pedido custaria mais que no online. Os dois cliques caem antes de a tela desligar o botão, e quem segura o segundo é a trava.
+    const confirmar = within(dialogo).getByRole('button', { name: 'Aplicar à turma' })
+    act(() => {
+      confirmar.click()
+      confirmar.click()
+    })
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(corposEnviados('POST')).toHaveLength(1)
+    expect(corposEnviados('POST')[0]).toMatchObject({ avaliativa: true, modo: 'papel_foto', versoes: 2 })
+  })
+
+  it('aplicar de novo abre em "No computador", sem as versões nem o dia de antes', async () => {
+    redeDeAplicar()
+    const usuario = userEvent.setup()
+    const dialogo = await abrirOAplicar(usuario)
+    await usuario.click(within(dialogo).getByRole('radio', { name: /^É avaliativa/ }))
+    await usuario.click(within(dialogo).getByRole('radio', { name: 'No papel' }))
+    await usuario.selectOptions(screen.getByRole('combobox', { name: 'Versões' }), '4')
+    escreverODia('11:40')
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+
+    await usuario.click(screen.getByRole('button', { name: 'Aplicar à turma' }))
+    const reaberto = screen.getByRole('alertdialog', { name: 'Aplicar à turma' })
+    await usuario.click(within(reaberto).getByRole('radio', { name: /^É avaliativa/ }))
+    expect((within(reaberto).getByRole('radio', { name: 'No computador' }) as HTMLInputElement).checked).toBe(true)
+    expect(within(reaberto).queryByLabelText('Versões')).toBeNull()
+    expect((screen.getByLabelText('Abre em') as HTMLInputElement).value).toBe('')
+    await usuario.click(within(reaberto).getByRole('radio', { name: 'No papel' }))
+    expect((screen.getByRole('combobox', { name: 'Versões' }) as HTMLSelectElement).value).toBe('1')
   })
 })

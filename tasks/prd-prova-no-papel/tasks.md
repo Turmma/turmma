@@ -64,10 +64,10 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
   - [ ] 10.2 `prova` e `meu-diagnostico` depois da aprovação; a lista do aluno
   - [ ] 10.3 Testes: RF17 na API
 
-- [ ] **11.0 — Tela de aplicar: "No papel", o dia, o horário e as versões**
-  - [ ] 11.1 `AplicacaoDoArtefato.tsx`
-  - [ ] 11.2 `docs/interface.md` e o roteiro da demonstração conferido
-  - [ ] 11.3 Testes
+- [x] **11.0 — Tela de aplicar: "No papel", o dia, o horário e as versões**
+  - [x] 11.1 `AplicacaoDoArtefato.tsx`
+  - [x] 11.2 `docs/interface.md` e o roteiro da demonstração conferido
+  - [x] 11.3 Testes
 
 - [ ] **12.0 — Painel no papel: contagens, lista, imprimir e reimprimir**
   - [ ] 12.1 O painel ao lado de "Na turma"; estados e textos do `cenarios.md` §5
@@ -80,9 +80,9 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
   - [ ] 13.2 Desfazer com confirmação
   - [ ] 13.3 Testes
 
-- [ ] **14.0 — O leitor da folha num Web Worker, provado no conjunto gerado**
+- [x] **14.0 — O leitor da folha num Web Worker, provado no conjunto gerado**
   - [ ] 14.1 Leitor: homografia, faixas, QR pelo `jsqr`, as mensagens do RF9
-  - [ ] 14.2 `gerarFotoDeTeste` e o conjunto de 200 folhas; a guarda de EXIF
+  - [ ] 14.2 `generateFotoDeTeste` e o conjunto de 200 folhas; a guarda de EXIF
   - [ ] 14.3 O chunk `leitor-folha-*` e o teto de 40 kB
   - [ ] 14.4 Testes: RF8, RF9 na unidade
 
