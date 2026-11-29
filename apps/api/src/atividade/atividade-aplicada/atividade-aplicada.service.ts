@@ -9,12 +9,16 @@ import {
   type AplicarAtividadeLido,
   type AtividadeAplicadaResponse,
   type AtividadeEncerradaResponse,
+  type Embaralhar,
   type ListaDeAtividadesAplicadasResponse,
   type MudarJanelaRequest,
   type TempoAdicionalDoAluno,
 } from '@educa/shared'
 import { paginar } from '../../http/pagination.js'
 import type { FuncaoSuspensionCheck } from '../../ia/funcao-suspension-check.js'
+import { sorteadorDeProducao, type Sorteador } from '../minha-atividade/ordem-da-prova.js'
+import { novoCodigoDaFolha } from '../prova-no-papel/codigo-da-folha.js'
+import { distribuirEmRodizio, ordensDasVersoes, versoesDoPapel } from '../prova-no-papel/distribuicao.js'
 import { AtividadeAplicadaRepository, type AplicacaoLida, type AplicacaoParaMudarAJanela, type ArtefatoParaAplicar } from './atividade-aplicada.repository.js'
 
 const registro = new AuditoriaRecorder()
@@ -44,6 +48,8 @@ export function paraATela(lida: AplicacaoLida): unknown {
     duracaoMin: lida.duracaoMin,
     embaralhar: { questoes: lida.embaralharQuestoes, alternativas: lida.embaralharAlternativas },
     segundaChamadaDe: lida.segundaChamadaDe,
+    modo: lida.modo,
+    versoes: lida.versoes,
     comTempoAdicional: lida.comTempoAdicional,
     participacao: { alunos: lida.alunos, iniciaram: lida.iniciaram, enviaram: lida.enviaram },
     entrega: lida.entrega,
@@ -69,11 +75,16 @@ export function paraATela(lida: AplicacaoLida): unknown {
  *   grava a aplicação, o `tempo_adicional` e a auditoria numa transação. O aluno do tempo adicional é da turma (aluno de outra turma, de
  *   outra escola ou inexistente respondem o mesmo `ENTRADA_INVALIDA`, sem gravar nada), e o tempo adicional cabe na janela. Mudar a janela
  *   (`mudarAJanela`) é parcial, com a aplicação travada e o estado relido, e só antes de alguém começar.
+ * - **A prova no papel** (prova-no-papel, 2.0; RF1): com `modo = 'papel_foto'`, aplicar grava, **na mesma transação** da aplicação, as versões do caderno (1 a 4, cada uma com a ordem das questões e das alternativas, também sem embaralhar: a
+ *   versão original) e **uma folha por aluno ativo da turma**, com a versão do rodízio e um código opaco novo. Nada fica gravado se qualquer folha falha. O dia e o horário mudam só enquanto ninguém tem tentativa (o feriado), e o tempo
+ *   adicional e a duração não existem no papel (o tempo é o da sala).
  */
 export class AtividadeAplicadaService {
   constructor(
     private readonly banco: Database,
     private readonly conferencia: FuncaoSuspensionCheck,
+    /** O sorteio das versões e de quem recebe qual: o teste injeta a sequência que quer; em produção, `crypto.randomInt`. */
+    private readonly sortear: Sorteador = sorteadorDeProducao,
   ) {}
 
   async aplicar(pedido: AplicarAtividadeLido): Promise<AtividadeAplicadaResponse> {
@@ -87,18 +98,30 @@ export class AtividadeAplicadaService {
       conferirArtefatoParaAplicar(alvo)
       // O aluno do tempo adicional é da turma: o de outra turma, de outra escola e o inexistente respondem igual, e nada se grava.
       await this.#conferirAlunosDaTurma(aplicacoes, turmaId, pedido.tempoAdicional)
-      const id = await aplicacoes.create({ turmaId, artefatoId, avaliativa: pedido.avaliativa, janela: pedido.janela, duracaoMin: pedido.duracaoMin, embaralhar: pedido.embaralhar })
+      const id = await aplicacoes.create({ turmaId, artefatoId, avaliativa: pedido.avaliativa, janela: pedido.janela, duracaoMin: pedido.duracaoMin, embaralhar: pedido.embaralhar, modo: pedido.modo, versoes: pedido.versoes })
       await aplicacoes.saveTempoAdicional(id, pedido.tempoAdicional)
+      if (pedido.modo === 'papel_foto') await this.#prepararOPapel(aplicacoes, { id, turmaId, questoes: alvo.questoes, versoes: versoesDoPapel(pedido.versoes), embaralhar: pedido.embaralhar })
       // Só a contagem de quem tem tempo adicional: o percentual por aluno é adaptação, dado sensível, e não vai para a auditoria.
       await registro.save(tx, 'atividade.aplicada', {
         entidadeId: id,
-        depois: { artefatoId, turmaId, avaliativa: pedido.avaliativa, versaoAdaptada: alvo.versaoAdaptada, comTempoAdicional: pedido.tempoAdicional.length },
+        depois: { artefatoId, turmaId, avaliativa: pedido.avaliativa, versaoAdaptada: alvo.versaoAdaptada, comTempoAdicional: pedido.tempoAdicional.length, modo: pedido.modo, versoes: pedido.versoes ?? null },
       })
       const lida = await aplicacoes.porId(id)
       if (lida === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
       return lida
     })
     return atividadeAplicadaResponseSchema.parse(paraATela(criada))
+  }
+
+  /**
+   * As versões do caderno e a folha de cada aluno ativo da turma (RF1), na transação do aplicar. As versões nascem antes das folhas: a folha aponta a versão por chave composta. A distribuição é em rodízio sobre os alunos
+   * embaralhados (`distribuirEmRodizio`), e cada folha leva um código novo (`novoCodigoDaFolha`).
+   */
+  async #prepararOPapel(aplicacoes: AtividadeAplicadaRepository, aplicacao: { readonly id: string; readonly turmaId: string; readonly questoes: number; readonly versoes: number; readonly embaralhar: Embaralhar }): Promise<void> {
+    const alunos = await aplicacoes.alunosAtivosDaTurma(aplicacao.turmaId)
+    await aplicacoes.saveVersoes(aplicacao.id, ordensDasVersoes(aplicacao.versoes, aplicacao.questoes, aplicacao.embaralhar, this.sortear))
+    const folhas = distribuirEmRodizio(alunos, aplicacao.versoes, this.sortear).map((distribuido) => ({ ...distribuido, codigo: novoCodigoDaFolha() }))
+    await aplicacoes.saveFolhas(aplicacao.id, folhas)
   }
 
   /**
@@ -138,7 +161,8 @@ export class AtividadeAplicadaService {
     const janela = pedido.janela ?? travada.janela
     const duracaoMin = pedido.duracaoMin ?? travada.duracaoMin
     const tempoAdicional = pedido.tempoAdicional ?? tempoAdicionalAtual
-    if (camposInvalidosDaProva({ avaliativa: travada.avaliativa, janela, duracaoMin, embaralhar: travada.embaralhar, tempoAdicional }).length > 0) throw new DomainException(ErrorCode.ENTRADA_INVALIDA)
+    // No papel a duração e o tempo adicional não existem: o pedido que os traz fecha em `ENTRADA_INVALIDA`, como o aplicar.
+    if (camposInvalidosDaProva({ avaliativa: travada.avaliativa, janela, duracaoMin, embaralhar: travada.embaralhar, tempoAdicional, modo: travada.modo, versoes: travada.versoes }).length > 0) throw new DomainException(ErrorCode.ENTRADA_INVALIDA)
     return { janela, duracaoMin, tempoAdicional }
   }
 

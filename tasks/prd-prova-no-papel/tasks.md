@@ -16,12 +16,12 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
   - [ ] 1.5 k6 da prova online com a 0070
   - [ ] 1.6 Testes: os checks e os gatilhos, a rotina, o titular e a carga
 
-- [ ] **2.0 — O professor aplica no papel com 1 a 4 versões, e cada aluno ativo recebe a folha**
-  - [ ] 2.1 Contratos da §4, `folha.ts`, `ENVIOS_DA_TENTATIVA` com `papel`, `anuladas` opcional e a matriz de permissão
-  - [ ] 2.2 Dependências novas, com versão fixa
-  - [ ] 2.3 `aplicar` no papel: validações, versões, distribuição e folhas na mesma transação; o código de 60 bits
-  - [ ] 2.4 `PATCH /janela` só sem tentativa; tempo adicional e extensão recusados no papel
-  - [ ] 2.5 Testes: RF1, feriado, corridas "janela × leitura" e "aplicar duas vezes", schemas e matriz
+- [x] **2.0 — O professor aplica no papel com 1 a 4 versões, e cada aluno ativo recebe a folha**
+  - [x] 2.1 Contratos da §4, `folha.ts`, `ENVIOS_DA_TENTATIVA` com `papel`, `anuladas` opcional e a matriz de permissão
+  - [x] 2.2 Dependências novas, com versão fixa
+  - [x] 2.3 `aplicar` no papel: validações, versões, distribuição e folhas na mesma transação; o código de 60 bits
+  - [x] 2.4 `PATCH /janela` só sem tentativa; tempo adicional e extensão recusados no papel
+  - [x] 2.5 Testes: RF1, feriado, corridas "janela × leitura" e "aplicar duas vezes", schemas e matriz
 
 - [ ] **3.0 — Lista das folhas e reimpressão: o código antigo deixa de valer, e quem entrou depois ganha a primeira folha**
   - [ ] 3.1 Módulo `prova-no-papel`, o alcance da §6 e `GET /papel/folhas` com as contagens

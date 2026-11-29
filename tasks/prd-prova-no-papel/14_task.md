@@ -15,6 +15,7 @@ endireita a folha pelas marcas e diz o que fazer quando não lê. Provado em 200
 - `prd.md` RF8, RF9; §6 ("Sem IA na leitura")
 - `cenarios.md` §1 RF8 e RF9 (leitor), c:29 (leitor), c:89; §3 "Gerado"
 - `packages/shared/src/atividade/folha.ts` (2.0): a geometria que o PDF (4.0) também usa
+- **Dependências do `apps/web`, que a 2.0 não instalou** (o knip, em `tools/guardas/knip.test.ts`, recusa dependência declarada sem uso, e nada na 2.0 as importa): `npm install -w apps/web --save-exact jsqr@1.4.0`, e `npm install -w apps/web --save-exact --save-dev jpeg-js@0.4.4`. O `qrcode-generator` já está na web. `apps/web/package.json` e `package-lock.json` entram nos "Arquivos previstos" desta tarefa
 - `.claude/rules/40-testes.md`, "Testar coisa que é probabilística"
 - `docs/referencias/f6b/`: o modelo da folha
 
@@ -34,6 +35,7 @@ endireita a folha pelas marcas e diz o que fazer quando não lê. Provado em 200
 
 | Arquivo | Novo ou alterado |
 |---|---|
+| `apps/web/package.json`, `package-lock.json` | alterados: `jsqr` 1.4.0 e `jpeg-js` 0.4.4 como dev (vieram da 2.2, que não os instalou: ver "Contexto necessário") |
 | `apps/web/src/areas/professor/prova-no-papel/leitor/` | novo |
 | `apps/web/chunk-names.ts`, `apps/web/chunk-names.test.ts` | alterados |
 | `.size-limit.json`, `tools/ci/tamanho-web.test.ts` | alterados |

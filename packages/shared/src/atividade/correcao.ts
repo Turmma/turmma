@@ -49,6 +49,11 @@ export const questaoDoLoteSchema = z.strictObject({
   acertos: z.number().int().nonnegative(),
   porAlternativa: z.array(z.number().int().nonnegative()).length(ALTERNATIVAS_POR_QUESTAO),
   emBranco: z.number().int().nonnegative(),
+  /**
+   * Quantos tiveram esta questão **anulada** na prova no papel (prova-no-papel; conta como erro, fora do `emBranco`). **Opcional no contrato**: o lote gravado antes da F6b não o tem e continua válido; a 7.0
+   * é quem o preenche.
+   */
+  anuladas: z.number().int().nonnegative().optional(),
 })
 
 /**

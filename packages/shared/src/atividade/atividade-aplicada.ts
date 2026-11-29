@@ -10,8 +10,17 @@ import { paginationQuerySchema, pageSchema } from '../estrutura/pagination.js'
 export const ESTADOS_DE_ATIVIDADE_APLICADA = ['aberta', 'encerrada'] as const
 export type EstadoDeAtividadeAplicada = (typeof ESTADOS_DE_ATIVIDADE_APLICADA)[number]
 
-/** Como a tentativa foi enviada (prova online): pelo aluno, pelo limite dele, ou pelo encerramento da aplicação. */
-export const ENVIOS_DA_TENTATIVA = ['aluno', 'limite', 'encerramento'] as const
+/**
+ * O modo da aplicação (regra 60, item 3; prova-no-papel, 2.0): a prova online de hoje, ou a prova no papel lida por foto (F6b). Os mesmos valores do check `atividade_aplicada_modo_valido`.
+ * No papel há de 1 a 4 versões do caderno (`versoes`); na online, `versoes` não existe.
+ */
+export const MODOS_DA_APLICACAO = ['online_objetiva', 'papel_foto'] as const
+export type ModoDaAplicacao = (typeof MODOS_DA_APLICACAO)[number]
+export const VERSOES_MINIMAS_DA_PROVA_NO_PAPEL = 1
+export const VERSOES_MAXIMAS_DA_PROVA_NO_PAPEL = 4
+
+/** Como a tentativa foi enviada: pelo aluno, pelo limite dele, pelo encerramento da aplicação, ou, na prova no papel, pela leitura da folha ou pelo lançamento do professor (`papel`). */
+export const ENVIOS_DA_TENTATIVA = ['aluno', 'limite', 'encerramento', 'papel'] as const
 export type EnvioDaTentativa = (typeof ENVIOS_DA_TENTATIVA)[number]
 
 /** Os percentuais de tempo adicional que o professor escolhe (RF3). É adaptação, dado sensível (art. 11; D35): só o percentual, sem motivo. */
@@ -62,7 +71,7 @@ export function tempoAdicionalCabeNaJanela(janela: JanelaDaProva, duracaoMin: nu
 }
 
 /** O campo da prova que a conferência recusa. A API responde só `ENTRADA_INVALIDA`; o nome do campo serve à tela, que confere antes de enviar. */
-export type CampoDaProva = 'janela' | 'duracaoMin' | 'embaralhar' | 'tempoAdicional'
+export type CampoDaProva = 'janela' | 'duracaoMin' | 'embaralhar' | 'tempoAdicional' | 'modo' | 'versoes'
 
 interface ProvaParaConferir {
   readonly avaliativa: boolean
@@ -70,6 +79,9 @@ interface ProvaParaConferir {
   readonly duracaoMin?: number | undefined
   readonly embaralhar: Embaralhar
   readonly tempoAdicional: readonly TempoAdicionalDoAluno[]
+  /** Ausente é `online_objetiva`: quem não conhece o papel (a segunda chamada de hoje) continua valendo como estava. */
+  readonly modo?: ModoDaAplicacao | undefined
+  readonly versoes?: number | undefined
 }
 
 /**
@@ -80,7 +92,31 @@ interface ProvaParaConferir {
  * - o tempo adicional tem de caber na janela (`tempoAdicionalCabeNaJanela`), e o erro é do campo da janela.
  */
 export function camposInvalidosDaProva(prova: ProvaParaConferir): CampoDaProva[] {
-  return prova.avaliativa ? camposInvalidosDaAvaliativa(prova) : camposDaProvaForaDeAvaliativa(prova)
+  if (prova.modo === 'papel_foto') return camposInvalidosDaProvaNoPapel(prova)
+  const campos = prova.avaliativa ? camposInvalidosDaAvaliativa(prova) : camposDaProvaForaDeAvaliativa(prova)
+  // As versões são do caderno: a prova online não as tem.
+  if (prova.versoes !== undefined) campos.push('versoes')
+  return campos
+}
+
+/**
+ * A prova no papel (prova-no-papel, 2.0; RF1): é sempre avaliativa, tem o dia e o horário (a janela), e não tem duração nem tempo adicional (o tempo é o da sala). Tem de 1 a 4 versões, e com mais
+ * de uma, algum embaralhamento: as versões diferem pela ordem. Os mesmos números dos checks da 0070.
+ */
+function camposInvalidosDaProvaNoPapel(prova: ProvaParaConferir): CampoDaProva[] {
+  const campos: CampoDaProva[] = []
+  if (!prova.avaliativa) campos.push('modo')
+  if (prova.janela === undefined) campos.push('janela')
+  if (prova.duracaoMin !== undefined) campos.push('duracaoMin')
+  if (prova.tempoAdicional.length > 0) campos.push('tempoAdicional')
+  if (!versoesValidas(prova.versoes)) campos.push('versoes')
+  else if (prova.versoes > 1 && !prova.embaralhar.questoes && !prova.embaralhar.alternativas) campos.push('embaralhar')
+  return campos
+}
+
+/** De 1 a 4, inteiro: o check `atividade_aplicada_versoes_do_modo`. */
+function versoesValidas(versoes: number | undefined): versoes is number {
+  return versoes !== undefined && Number.isInteger(versoes) && versoes >= VERSOES_MINIMAS_DA_PROVA_NO_PAPEL && versoes <= VERSOES_MAXIMAS_DA_PROVA_NO_PAPEL
 }
 
 /** O que a prova online carrega e a atividade que não é avaliativa não pode ter. */
@@ -121,6 +157,9 @@ export const aplicarAtividadeRequestSchema = z
     artefatoId: z.uuid(),
     turmaId: z.uuid(),
     avaliativa: z.boolean(),
+    /** `online_objetiva` por padrão: a tela que não conhece o papel continua válida. `papel_foto` leva as `versoes` (1 a 4) e não leva duração nem tempo adicional. */
+    modo: z.enum(MODOS_DA_APLICACAO).default('online_objetiva'),
+    versoes: z.number().int().optional(),
     janela: janelaDaProvaSchema.optional(),
     duracaoMin: duracaoDaProvaSchema.optional(),
     embaralhar: embaralharSchema.default(SEM_EMBARALHAR),
@@ -231,6 +270,9 @@ export const atividadeAplicadaSchema = z.strictObject({
   embaralhar: embaralharSchema.optional(),
   segundaChamadaDe: z.uuid().nullable().optional(),
   comTempoAdicional: z.number().int().nonnegative().optional(),
+  /** A prova no papel (prova-no-papel, 2.0): o modo e quantas versões do caderno há (1 a 4; nulo na online). Nunca qual aluno tem qual versão. */
+  modo: z.enum(MODOS_DA_APLICACAO).optional(),
+  versoes: z.number().int().min(VERSOES_MINIMAS_DA_PROVA_NO_PAPEL).max(VERSOES_MAXIMAS_DA_PROVA_NO_PAPEL).nullable().optional(),
   participacao: z.strictObject({
     alunos: z.number().int().nonnegative(),
     iniciaram: z.number().int().nonnegative(),

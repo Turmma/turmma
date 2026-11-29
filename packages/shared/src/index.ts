@@ -793,6 +793,9 @@ export {
   listaDeAtividadesAplicadasResponseSchema,
   ESTADOS_DE_ATIVIDADE_APLICADA,
   ENVIOS_DA_TENTATIVA,
+  MODOS_DA_APLICACAO,
+  VERSOES_MINIMAS_DA_PROVA_NO_PAPEL,
+  VERSOES_MAXIMAS_DA_PROVA_NO_PAPEL,
   PERCENTUAIS_DE_TEMPO_ADICIONAL,
   percentualDeTempoAdicionalSchema,
   DURACAO_MINIMA_DA_PROVA_MIN,
@@ -826,6 +829,7 @@ export type {
   AtividadeEncerradaResponse,
   ListaDeAtividadesAplicadasResponse,
   EnvioDaTentativa,
+  ModoDaAplicacao,
   PercentualDeTempoAdicional,
   JanelaDaProva,
   TempoAdicionalDoAluno,
@@ -837,6 +841,51 @@ export type {
   SituacaoNoAcompanhamento,
   AcompanhamentoResponse,
 } from './atividade/atividade-aplicada.js'
+export {
+  ALFABETO_DO_CODIGO_DA_FOLHA,
+  TAMANHO_DO_CODIGO_DA_FOLHA,
+  codigoDaFolhaSchema,
+  MARCAS_DA_FOLHA,
+  marcaDaFolhaSchema,
+  marcaLidaSchema,
+  lerFolhaRequestSchema,
+  leituraResponseSchema,
+  lancarRespostasRequestSchema,
+  SITUACOES_DA_FOLHA,
+  folhaNaListaSchema,
+  contagensDasFolhasSchema,
+  folhasResponseSchema,
+  cadernosQuerySchema,
+  reimpressaoResponseSchema,
+} from './atividade/prova-no-papel.js'
+export type {
+  CodigoDaFolha,
+  MarcaDaFolha,
+  MarcaLida,
+  LerFolhaRequest,
+  LerFolhaLido,
+  LeituraResponse,
+  LancarRespostasRequest,
+  LancarRespostasLido,
+  SituacaoDaFolha,
+  FolhasResponse,
+  CadernosQuery,
+  ReimpressaoResponse,
+} from './atividade/prova-no-papel.js'
+export {
+  LARGURA_DA_FOLHA_MM,
+  ALTURA_DA_FOLHA_MM,
+  MARCA_DE_CANTO_MM,
+  MARGEM_DA_MARCA_MM,
+  QR_DA_FOLHA_MM,
+  DIAMETRO_DA_BOLINHA_MM,
+  ESPACO_ENTRE_LINHAS_MM,
+  MAXIMO_DE_LINHAS_DA_FOLHA,
+  fimDaFolhaEmMm,
+  cabeNaFolha,
+  geometriaDaFolha,
+} from './atividade/folha.js'
+export type { RetanguloEmMm, BolinhaDaFolha, GeometriaDaFolha } from './atividade/folha.js'
 export { LIMIAR_DA_LACUNA_MS, duracaoDoAlunoEmMinutos, limiteBaseDaTentativa, limiteDaTentativa } from './atividade/limite-da-tentativa.js'
 export type { EntradaDoLimite, EntradaDoLimiteBase, ExtensaoDoLimite, IntervaloDeIndisponibilidade, PulsoDoLimite } from './atividade/limite-da-tentativa.js'
 export {

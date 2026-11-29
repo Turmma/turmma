@@ -156,8 +156,10 @@ export const RECURSOS = {
    * A atividade aplicada (MVP, A3), do professor da turma: `aplicar`, `listar` e `encerrar` são as três rotas de `/v1/atividades-aplicadas`.
    * Na prova online (avaliacao-e-correcao): `janela` é `PATCH …/:id/janela`; `estender`, `POST …/:id/extensoes`; `acompanhar`, `GET …/:id/acompanhamento`;
    * `segunda_chamada`, `POST …/:id/segunda-chamada`. Coordenação, rede e aluno nunca as alcançam: tempo adicional é adaptação, dado sensível (D35).
+   * Na prova no papel (prova-no-papel, 2.0; D83): `imprimir` é `GET …/papel/cadernos.pdf` e `POST …/papel/folhas/:alunoId/reimpressao`; `ler_folha`, `PUT …/papel/leituras/:codigo`; `lancar`, `PUT …/papel/alunos/:alunoId/respostas`;
+   * `desfazer`, `DELETE` da mesma rota; `ver_folhas`, `GET …/papel/folhas`. Só o professor da turma e da disciplina: a coordenação e a rede nunca leem folha nem leitura de aluno (PRD §4).
    */
-  atividade_aplicada: ['aplicar', 'listar', 'encerrar', 'janela', 'estender', 'acompanhar', 'segunda_chamada'],
+  atividade_aplicada: ['aplicar', 'listar', 'encerrar', 'janela', 'estender', 'acompanhar', 'segunda_chamada', 'imprimir', 'ler_folha', 'lancar', 'desfazer', 'ver_folhas'],
   /**
    * O lado do aluno na atividade (MVP, A3), só dele: `listar` é `GET /v1/minhas-atividades`; `ler_prova`, `responder`,
    * `enviar` e `ler_diagnostico` são `GET …/prova`, `PUT …/respostas/:questao`, `POST …/enviar` e `GET …/meu-diagnostico`. Na prova online
@@ -272,7 +274,7 @@ export const MATRIZ: { readonly [P in Papel]: CelulasDoPapel } = {
     ferramenta: { gerar: 'nunca' },
     artefato: { listar: 'nunca', ler: 'nunca', renomear: 'nunca', exportar: 'nunca', adaptar: 'nunca', trocar_habilidade: 'nunca' },
     entrega: { listar: 'nunca', decidir: 'nunca', aprovar_lote: 'nunca' },
-    atividade_aplicada: { aplicar: 'nunca', listar: 'nunca', encerrar: 'nunca', janela: 'nunca', estender: 'nunca', acompanhar: 'nunca', segunda_chamada: 'nunca' },
+    atividade_aplicada: { aplicar: 'nunca', listar: 'nunca', encerrar: 'nunca', janela: 'nunca', estender: 'nunca', acompanhar: 'nunca', segunda_chamada: 'nunca', imprimir: 'nunca', ler_folha: 'nunca', lancar: 'nunca', desfazer: 'nunca', ver_folhas: 'nunca' },
     minha_atividade: { listar: 'nunca', ler_prova: 'nunca', responder: 'nunca', enviar: 'nunca', ler_diagnostico: 'nunca', comecar: 'nunca', ler_tempo: 'nunca', registrar_saida: 'nunca' },
     correcao: { ler: 'nunca', abrir_destaque: 'nunca' },
     desempenho_da_turma: { ler: 'nunca' },
@@ -321,7 +323,7 @@ export const MATRIZ: { readonly [P in Papel]: CelulasDoPapel } = {
     ferramenta: { gerar: 'nunca' },
     artefato: { listar: 'nunca', ler: 'nunca', renomear: 'nunca', exportar: 'nunca', adaptar: 'nunca', trocar_habilidade: 'nunca' },
     entrega: { listar: 'nunca', decidir: 'nunca', aprovar_lote: 'nunca' },
-    atividade_aplicada: { aplicar: 'nunca', listar: 'nunca', encerrar: 'nunca', janela: 'nunca', estender: 'nunca', acompanhar: 'nunca', segunda_chamada: 'nunca' },
+    atividade_aplicada: { aplicar: 'nunca', listar: 'nunca', encerrar: 'nunca', janela: 'nunca', estender: 'nunca', acompanhar: 'nunca', segunda_chamada: 'nunca', imprimir: 'nunca', ler_folha: 'nunca', lancar: 'nunca', desfazer: 'nunca', ver_folhas: 'nunca' },
     minha_atividade: { listar: 'nunca', ler_prova: 'nunca', responder: 'nunca', enviar: 'nunca', ler_diagnostico: 'nunca', comecar: 'nunca', ler_tempo: 'nunca', registrar_saida: 'nunca' },
     correcao: { ler: 'nunca', abrir_destaque: 'nunca' },
     desempenho_da_turma: { ler: 'nominal_auditado' },
@@ -370,7 +372,7 @@ export const MATRIZ: { readonly [P in Papel]: CelulasDoPapel } = {
     ferramenta: { gerar: 'turma_vinculada' },
     artefato: { listar: 'turma_vinculada', ler: 'turma_vinculada', renomear: 'turma_vinculada', exportar: 'turma_vinculada', adaptar: 'turma_vinculada', trocar_habilidade: 'turma_vinculada' },
     entrega: { listar: 'turma_vinculada', decidir: 'turma_vinculada', aprovar_lote: 'turma_vinculada' },
-    atividade_aplicada: { aplicar: 'turma_vinculada', listar: 'turma_vinculada', encerrar: 'turma_vinculada', janela: 'turma_vinculada', estender: 'turma_vinculada', acompanhar: 'turma_vinculada', segunda_chamada: 'turma_vinculada' },
+    atividade_aplicada: { aplicar: 'turma_vinculada', listar: 'turma_vinculada', encerrar: 'turma_vinculada', janela: 'turma_vinculada', estender: 'turma_vinculada', acompanhar: 'turma_vinculada', segunda_chamada: 'turma_vinculada', imprimir: 'turma_vinculada', ler_folha: 'turma_vinculada', lancar: 'turma_vinculada', desfazer: 'turma_vinculada', ver_folhas: 'turma_vinculada' },
     minha_atividade: { listar: 'nunca', ler_prova: 'nunca', responder: 'nunca', enviar: 'nunca', ler_diagnostico: 'nunca', comecar: 'nunca', ler_tempo: 'nunca', registrar_saida: 'nunca' },
     correcao: { ler: 'turma_vinculada', abrir_destaque: 'turma_vinculada' },
     desempenho_da_turma: { ler: 'turma_vinculada' },
@@ -419,7 +421,7 @@ export const MATRIZ: { readonly [P in Papel]: CelulasDoPapel } = {
     ferramenta: { gerar: 'nunca' },
     artefato: { listar: 'nunca', ler: 'nunca', renomear: 'nunca', exportar: 'nunca', adaptar: 'nunca', trocar_habilidade: 'nunca' },
     entrega: { listar: 'nunca', decidir: 'nunca', aprovar_lote: 'nunca' },
-    atividade_aplicada: { aplicar: 'nunca', listar: 'nunca', encerrar: 'nunca', janela: 'nunca', estender: 'nunca', acompanhar: 'nunca', segunda_chamada: 'nunca' },
+    atividade_aplicada: { aplicar: 'nunca', listar: 'nunca', encerrar: 'nunca', janela: 'nunca', estender: 'nunca', acompanhar: 'nunca', segunda_chamada: 'nunca', imprimir: 'nunca', ler_folha: 'nunca', lancar: 'nunca', desfazer: 'nunca', ver_folhas: 'nunca' },
     minha_atividade: { listar: 'proprio', ler_prova: 'proprio', responder: 'proprio', enviar: 'proprio', ler_diagnostico: 'proprio', comecar: 'proprio', ler_tempo: 'proprio', registrar_saida: 'proprio' },
     correcao: { ler: 'nunca', abrir_destaque: 'nunca' },
     desempenho_da_turma: { ler: 'nunca' },

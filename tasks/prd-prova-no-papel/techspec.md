@@ -80,6 +80,8 @@ Prefixo `/v1/atividades-aplicadas/:id`. Um só `404 FOLHA_NAO_E_DESTA_PROVA`, pa
 
 Nenhuma resposta ao professor traz `versao`, `ordem` ou gabarito; ao aluno, nunca `versao` nem origem (§7b).
 
+A saída de `POST /v1/atividades-aplicadas`, do `PATCH /janela` e da listagem traz também `modo` e `versoes` (quantas versões o caderno tem, nulo na online): é a aplicação, nunca a versão de um aluno, e é por ela que a tela sabe que a aplicação é no papel. Coordenação, rede e aluno nas rotas do papel recebem o `404` do inexistente, como em toda rota de `atividade_aplicada` (a guarda da matriz; regra 10, item 6), e não `403`. No papel, a extensão de tempo e o tempo adicional respondem `ENTRADA_INVALIDA`.
+
 ## 5. Fluxo
 
 1. **Aplicar**: numa transação, ordens, distribuição (alunos ativos embaralhados, em rodízio) e folhas.
@@ -176,6 +178,8 @@ Unidade (sorteio, conversão, faixas, leitor), integração, e2e por fotos fixas
 | 10, 20, 40, 70 | §6, §7, `cenarios.md`, §7b | — |
 | 50, item 1 | leitor em worker, fora da entrada | teto próprio de 40 kB para `leitor-folha-*`: o `jsqr` 1.4.0 minificado tem 26,6 kB em brotli (medido em 29/11) |
 | D81 | `pdfkit`, `qrcode-generator`, `jsqr` | leitor próprio (OpenCV.js: 8 a 10 MB) |
+
+As dependências novas (`qrcode-generator`, `jsqr`, `pdf-parse`, `jpeg-js`, de versão fixa) entram na tarefa que as importa pela primeira vez, a 4.0 (api) e a 14.0 (web), e não antes: o knip (`tools/guardas/knip.test.ts`) recusa dependência declarada sem uso, e `ignoreDependencies` só é permitido na raiz, para o que vem de fora do npm.
 
 ## 12. Premissas não verificadas
 

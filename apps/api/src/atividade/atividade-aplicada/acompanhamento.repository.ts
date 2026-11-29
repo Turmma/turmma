@@ -1,5 +1,5 @@
 import { atividadeAplicada, extensaoDeTempo, pulsoDaApi, requireAnoEmCurso, requireEscolaId, requestSessao, tentativaAtividade, usuario, vinculo, type Database, type DatabaseTransaction } from '@educa/core'
-import type { EnvioDaTentativa, EstadoDeAtividadeAplicada, ExtensaoDoLimite, IntervaloDeIndisponibilidade, PulsoDoLimite } from '@educa/shared'
+import type { EnvioDaTentativa, EstadoDeAtividadeAplicada, ExtensaoDoLimite, IntervaloDeIndisponibilidade, ModoDaAplicacao, PulsoDoLimite } from '@educa/shared'
 import { and, asc, eq, isNull, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { comVinculoConfirmadoDoProfessor, disciplinaDoArtefato } from '../../assistente/turma-do-professor.repository.js'
 
@@ -145,6 +145,8 @@ export interface AplicacaoParaEstender {
   readonly id: string
   readonly turmaId: string
   readonly estado: EstadoDeAtividadeAplicada
+  /** No papel não há extensão: o tempo é o da sala. */
+  readonly modo: ModoDaAplicacao
 }
 
 /**
@@ -162,7 +164,7 @@ export class ExtensaoRepository {
    */
   async lockParaEstender(atividadeAplicadaId: string): Promise<AplicacaoParaEstender | undefined> {
     const [linha] = await this.banco
-      .select({ id: atividadeAplicada.id, turmaId: atividadeAplicada.turmaId, estado: atividadeAplicada.estado })
+      .select({ id: atividadeAplicada.id, turmaId: atividadeAplicada.turmaId, estado: atividadeAplicada.estado, modo: atividadeAplicada.modo })
       .from(atividadeAplicada)
       .where(and(noAlcanceDoProfessor(this.banco), eq(atividadeAplicada.id, atividadeAplicadaId)))
       .for('share', { of: atividadeAplicada })

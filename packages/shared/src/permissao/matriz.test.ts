@@ -157,10 +157,17 @@ describe('MATRIZ de permissão', () => {
   // célula trocada; estes testes dizem a regra de cada grupo.
   const RECURSOS_DO_MVP = ['material', 'time', 'assistente', 'execucao', 'ferramenta', 'artefato', 'entrega', 'atividade_aplicada', 'minha_atividade', 'correcao', 'desempenho_da_turma', 'tutor', 'sinal', 'uso_do_tutor', 'governanca', 'analista'] as const
 
-  it('MVP: as cinquenta e três rotas têm célula, e a rede não chama nenhuma', () => {
+  it('MVP: as cinquenta e oito rotas têm célula, e a rede não chama nenhuma', () => {
     const acoes = RECURSOS_DO_MVP.flatMap((recurso) => RECURSOS[recurso].map((acao) => [recurso, acao] as const))
-    expect(acoes).toHaveLength(53)
+    expect(acoes).toHaveLength(58)
     for (const [recurso, acao] of acoes) expect(alcanceDe('rede', recurso, acao), `${recurso}.${acao}`).toBe('nunca')
+  })
+
+  it('prova no papel (D83): imprimir, ler a folha, lançar, desfazer e ver as folhas são só do professor da turma, com `turma_vinculada`; coordenação, aluno e rede, `nunca`', () => {
+    for (const acao of ['imprimir', 'ler_folha', 'lancar', 'desfazer', 'ver_folhas'] as const) {
+      expect(alcanceDe('professor', 'atividade_aplicada', acao), `professor ${acao}`).toBe('turma_vinculada')
+      for (const papel of ['coordenador', 'aluno', 'rede'] as const) expect(alcanceDe(papel, 'atividade_aplicada', acao), `${papel} ${acao}`).toBe('nunca')
+    }
   })
 
   it('MVP: só a coordenação envia e exclui material (D75); o professor lê e busca o das disciplinas dele; o aluno, nada', () => {

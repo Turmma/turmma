@@ -106,7 +106,7 @@ Cada linha vale para as rotas novas: `folhas`, `cadernos.pdf`, `reimpressao`, `l
 | segunda chamada no papel, `alunoId` da turma não convocado, em `reimpressao`, `respostas` (PUT e DELETE) e `cadernos.pdf?alunoId=` | `404`, nada gravado | conferir só pela turma (derruba a `reimpressao` e o PDF; no PUT e no DELETE, a falta de folha já dá `404`) |
 | código de outra aplicação do mesmo professor | `404` | procurar o código só pela escola |
 | escola sem ano letivo em curso | `404`, nada gravado | trocar `requireAnoEmCurso()` pelo ano da aplicação |
-| aluno, coordenação e rede | `403` pela matriz | abrir a ação |
+| aluno, coordenação e rede | `404` pela matriz, o do inexistente (regra 10, item 6) | abrir a ação |
 
 ## 3. O conjunto de fotos
 

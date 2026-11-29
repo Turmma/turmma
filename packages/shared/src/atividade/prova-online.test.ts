@@ -62,7 +62,7 @@ describe('aplicar com prova: o corpo é estrito e sem motivo', () => {
     const completo = { ...corpo, janela: janelaDe(90), duracaoMin: 40, embaralhar: { questoes: true, alternativas: true }, tempoAdicional }
     expect(aplicarAtividadeRequestSchema.safeParse(completo).success).toBe(true)
     const pratica = { ...corpo, avaliativa: false }
-    expect(aplicarAtividadeRequestSchema.parse(pratica)).toEqual({ ...pratica, embaralhar: SEM_EMBARALHAR, tempoAdicional: [] })
+    expect(aplicarAtividadeRequestSchema.parse(pratica)).toEqual({ ...pratica, modo: 'online_objetiva', embaralhar: SEM_EMBARALHAR, tempoAdicional: [] })
     // Só a avaliativa pede a janela: sem ela, `ENTRADA_INVALIDA` no campo `janela`; com ela, o corpo vale.
     const semJanela = aplicarAtividadeRequestSchema.safeParse(corpo)
     expect(semJanela.success).toBe(false)

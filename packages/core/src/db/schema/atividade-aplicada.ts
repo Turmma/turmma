@@ -1,12 +1,12 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, foreignKey, index, pgTable, smallint, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
-import type { EstadoDeAtividadeAplicada } from '@educa/shared'
+import type { EstadoDeAtividadeAplicada, ModoDaAplicacao } from '@educa/shared'
 import { artefato } from './artefato.js'
 import { escola } from './escola.js'
 import { turma } from './turma.js'
 
-/** O modo da aplicação (regra 60, item 3): a prova online de hoje, ou a prova no papel lida por foto (F6b). O tipo compartilhado entra com a 2.0. */
-export type ModoDaAplicacao = 'online_objetiva' | 'papel_foto'
+/** O modo da aplicação (regra 60, item 3): a prova online de hoje, ou a prova no papel lida por foto (F6b). O tipo é o do `shared` (`MODOS_DA_APLICACAO`). */
+export type { ModoDaAplicacao }
 
 /**
  * A atividade que o professor aplicou a uma turma (MVP, A3). É a "Avaliação" do modelo definitivo, fina: só o modo online

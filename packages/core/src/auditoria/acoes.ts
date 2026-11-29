@@ -30,6 +30,7 @@ import {
   MAXIMO_DE_SERIES_DO_MATERIAL,
   MOTIVOS_DA_RECUSA_DO_MATERIAL,
   MOTIVOS_DA_RECUSA_PELA_LICENCA_REGISTRADA,
+  MODOS_DA_APLICACAO,
   MOTIVOS_DE_DESTAQUE,
   MOTIVOS_DE_ENCERRAMENTO_PELA_COORDENACAO,
   MOTIVOS_DE_SUSPENSAO,
@@ -776,12 +777,20 @@ export const ACOES_DE_AUDITORIA = {
   /**
    * O professor aplicou uma atividade à turma (MVP, A3; regra 70, item 3; regra 20, item 10): é o ato humano que leva a
    * saída da IA ao aluno. `entidadeId` é a atividade aplicada; `versaoAdaptada` diz se o artefato era versão adaptada, que
-   * só se aplica com a entrega aprovada.
+   * só se aplica com a entrega aprovada. `modo` e `versoes` (nula na online; de 1 a 4 no papel) dizem como a prova foi aplicada, sem consultar a linha da aplicação (prova-no-papel, 2.0; D61): só números, sem aluno.
    */
   'atividade.aplicada': {
     entidade: 'atividade_aplicada',
     antes: null,
-    depois: z.strictObject({ artefatoId: z.uuid(), turmaId: z.uuid(), avaliativa: z.boolean(), versaoAdaptada: z.boolean(), comTempoAdicional: z.number().int().nonnegative() }),
+    depois: z.strictObject({
+      artefatoId: z.uuid(),
+      turmaId: z.uuid(),
+      avaliativa: z.boolean(),
+      versaoAdaptada: z.boolean(),
+      comTempoAdicional: z.number().int().nonnegative(),
+      modo: z.enum(MODOS_DA_APLICACAO),
+      versoes: z.number().nullable(),
+    }),
     finalidade: null,
   },
   /**

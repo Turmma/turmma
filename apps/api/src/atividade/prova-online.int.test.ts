@@ -109,7 +109,7 @@ describe('prova online: aplicar e mudar a janela', () => {
 
       // A tela diz que o tempo adicional "fica registrado com o seu nome": o autor da auditoria do aplicar é a professora, e só a contagem vai nela.
       const auditorias = await sql<{ autor_usuario_id: string; depois: Record<string, unknown> }>(`select autor_usuario_id, depois from auditoria where acao = 'atividade.aplicada' and entidade_id = $1`, [criada.id])
-      expect(auditorias).toEqual([{ autor_usuario_id: a.professora.usuarioId, depois: { artefatoId, turmaId: a.turma, avaliativa: true, versaoAdaptada: false, comTempoAdicional: 3 } }])
+      expect(auditorias).toEqual([{ autor_usuario_id: a.professora.usuarioId, depois: { artefatoId, turmaId: a.turma, avaliativa: true, versaoAdaptada: false, comTempoAdicional: 3, modo: 'online_objetiva', versoes: null } }])
       const texto = JSON.stringify(auditorias.map((linha) => linha.depois))
       for (const aluno of [ana, bia, caio]) expect(texto).not.toContain(aluno.usuarioId)
       expect(texto).not.toMatch(/percentual/)

@@ -36,6 +36,7 @@ import { MedidorDeTeste } from '../../../tools/testes/metricas.ts'
 import { esperarNaTrava, WriteBlockTrigger } from '../../api/test/write-block-trigger.js'
 import type { StorageConfig } from '../src/config.js'
 import { ExpurgoGauge } from '../src/expurgo-gauge.js'
+import { novoCodigoDaFolha } from '../../api/src/atividade/prova-no-papel/codigo-da-folha.js'
 import { GovernancaRepository } from '../../api/src/governanca/governanca.repository.js'
 import { createWorker } from '../src/composition.js'
 import { chaveDaNoite, createRotinaDeExpurgo } from '../src/processors/expurgar-dado-pessoal.js'
@@ -673,7 +674,7 @@ describe('retencao.expurgar-escola e sistema.expurgar-dado-pessoal', () => {
       await bancada.pool.query('insert into versao_da_prova (escola_id, ano_letivo_id, atividade_aplicada_id, numero, ordem) values ($1, $2, $3, 1, $4::jsonb)', [...base, JSON.stringify({ questoes: [0], alternativas: [[0, 1, 2, 3]] })])
       const folha = (alunoId: string, codigo: string, substituida: boolean) =>
         bancada.pool.query(`insert into folha_resposta (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, versao, codigo, substituida_em) values ($1, $2, $3, $4, 1, $5, ${substituida ? 'now()' : 'null'})`, [...base, alunoId, codigo])
-      const codigo = () => randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase()
+      const codigo = novoCodigoDaFolha
       await folha(escola.alunoId, codigo(), true)
       await folha(escola.alunoId, codigo(), false)
       // O aluno que faltou tem folha e não tem tentativa: a folha não sai em cascata com a tentativa, e só o passo próprio a apaga.

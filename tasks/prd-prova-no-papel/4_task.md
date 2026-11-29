@@ -17,6 +17,7 @@ código, sem gabarito, explicação nem versão, cedendo o event loop e dentro d
 - `apps/api/src/artefato/pdf-do-artefato.ts`: `pdfkit`, rodapé de IA
 - `packages/core/src/rate-limit/school-semaphore.ts`: token, validade e o seguro em memória
 - `packages/shared/src/atividade/folha.ts` (2.0), a geometria do leitor também
+- **Dependências do `apps/api`, que a 2.0 não instalou** (o knip, em `tools/guardas/knip.test.ts`, recusa dependência declarada sem uso, e nada na 2.0 as importa): `npm install -w apps/api --save-exact qrcode-generator@2.0.4`, e `npm install -w apps/api --save-exact --save-dev jsqr@1.4.0 pdf-parse@2.4.5`. Entram com o primeiro arquivo que as importa, e `apps/api/package.json` e `package-lock.json` entram nos "Arquivos previstos" desta tarefa
 
 ## Subtarefas
 
@@ -33,6 +34,7 @@ código, sem gabarito, explicação nem versão, cedendo o event loop e dentro d
 
 | Arquivo | Novo ou alterado |
 |---|---|
+| `apps/api/package.json`, `package-lock.json` | alterados: `qrcode-generator` 2.0.4, e `jsqr` 1.4.0 e `pdf-parse` 2.4.5 como dev (vieram da 2.2, que não os instalou: ver "Contexto necessário") |
 | `apps/api/src/atividade/prova-no-papel/cadernos-em-pdf.ts`, `apps/api/src/atividade/prova-no-papel/cadernos-em-pdf.test.ts` | novos |
 | `apps/api/src/atividade/prova-no-papel/limite-do-pdf.ts`, `apps/api/src/atividade/prova-no-papel/cadernos.int.test.ts` | novos |
 | `apps/api/src/atividade/prova-no-papel/prova-no-papel.controller.ts`, `apps/api/src/atividade/prova-no-papel/prova-no-papel.service.ts`, `apps/api/src/atividade/prova-no-papel/prova-no-papel.module.ts` | alterados |

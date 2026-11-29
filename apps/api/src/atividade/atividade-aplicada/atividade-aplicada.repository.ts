@@ -1,8 +1,9 @@
-import { artefato, atividadeAplicada, convocadoDaSegundaChamada, entrega, requireAnoEmCurso, requireEscolaId, requestSessao, tempoAdicional, tentativaAtividade, turma, usuario, vinculo, type AplicacaoTravada, type Database, type DatabaseTransaction } from '@educa/core'
-import type { AtividadesAplicadasQuery, Embaralhar, EstadoDeAtividadeAplicada, EstadoDeEntrega, JanelaDaProva, PercentualDeTempoAdicional, TempoAdicionalDoAluno, TipoDeArtefato } from '@educa/shared'
+import { artefato, atividadeAplicada, convocadoDaSegundaChamada, entrega, folhaResposta, requireAnoEmCurso, requireEscolaId, requestSessao, tempoAdicional, tentativaAtividade, turma, usuario, versaoDaProva, vinculo, type AplicacaoTravada, type Database, type DatabaseTransaction } from '@educa/core'
+import type { AtividadesAplicadasQuery, Embaralhar, EstadoDeAtividadeAplicada, EstadoDeEntrega, JanelaDaProva, ModoDaAplicacao, PercentualDeTempoAdicional, TempoAdicionalDoAluno, TipoDeArtefato } from '@educa/shared'
 import { and, desc, eq, inArray, isNotNull, isNull, lt, notInArray, or, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { InvariantException, limiteDaTentativa } from '@educa/shared'
 import { comVinculoConfirmadoDoProfessor, disciplinaDoArtefato } from '../../assistente/turma-do-professor.repository.js'
+import type { OrdemDaProva } from '../minha-atividade/ordem-da-prova.js'
 import { extensoesDaAplicacao, indisponibilidadesDesde, ultimoPulsoDaApi } from './acompanhamento.repository.js'
 
 /** Uma atividade aplicada como a professora da turma a lê: só contagem de participação, sem aluno. */
@@ -22,6 +23,9 @@ export interface AplicacaoLida {
   readonly embaralharQuestoes: boolean
   readonly embaralharAlternativas: boolean
   readonly segundaChamadaDe: string | null
+  /** O modo (online ou no papel) e, no papel, quantas versões do caderno há (1 a 4): só o número, nunca qual aluno tem qual. */
+  readonly modo: ModoDaAplicacao
+  readonly versoes: number | null
   /** Quantos alunos têm tempo adicional nesta prova: só a contagem, nunca quais nem o percentual. */
   readonly comTempoAdicional: number
   readonly alunos: number
@@ -37,6 +41,8 @@ export interface ArtefatoParaAplicar {
   readonly disciplinaId: string
   readonly versaoAdaptada: boolean
   readonly entregaEstado: EstadoDeEntrega | null
+  /** Quantas questões o artefato tem: as versões do caderno da prova no papel têm uma ordem de cada. */
+  readonly questoes: number
 }
 
 export interface NovaAplicacao {
@@ -48,6 +54,9 @@ export interface NovaAplicacao {
   readonly embaralhar: Embaralhar
   /** A original de que esta é a segunda chamada (RF10); ausente na prova de primeira chamada. */
   readonly segundaChamadaDe?: string | undefined
+  /** `online_objetiva` quando não vem; no papel, as `versoes` (1 a 4) vêm junto. */
+  readonly modo?: ModoDaAplicacao | undefined
+  readonly versoes?: number | undefined
 }
 
 /**
@@ -62,6 +71,8 @@ export interface AplicacaoParaMudarAJanela {
   readonly janela: JanelaDaProva | undefined
   readonly duracaoMin: number | undefined
   readonly embaralhar: Embaralhar
+  readonly modo: ModoDaAplicacao
+  readonly versoes: number | undefined
 }
 
 /** A original da segunda chamada, como a professora a alcança: o que decide se ela pode ser reaberta, e o que a segunda chamada herda dela. */
@@ -109,6 +120,8 @@ const colunas = {
   embaralharQuestoes: atividadeAplicada.embaralharQuestoes,
   embaralharAlternativas: atividadeAplicada.embaralharAlternativas,
   segundaChamadaDe: atividadeAplicada.segundaChamadaDe,
+  modo: atividadeAplicada.modo,
+  versoes: atividadeAplicada.versoes,
   comTempoAdicional: comTempoAdicionalDaAplicacao,
   alunos: alunosDaTurma(atividadeAplicada),
   iniciaram: tentativasDaAplicacao(),
@@ -217,7 +230,7 @@ export class AtividadeAplicadaRepository {
    */
   async artefatoParaAplicar(artefatoId: string): Promise<ArtefatoParaAplicar | undefined> {
     const [linha] = await this.banco
-      .select({ id: artefato.id, tipo: artefato.tipo, disciplinaId: artefato.disciplinaId, origemId: artefato.origemId, entregaEstado: entrega.estado })
+      .select({ id: artefato.id, tipo: artefato.tipo, disciplinaId: artefato.disciplinaId, origemId: artefato.origemId, entregaEstado: entrega.estado, questoes: sql<number | null>`jsonb_array_length(${artefato.conteudo} -> 'questoes')` })
       .from(artefato)
       .leftJoin(entrega, and(eq(entrega.escolaId, artefato.escolaId), eq(entrega.anoLetivoId, artefato.anoLetivoId), eq(entrega.artefatoId, artefato.id)))
       .where(
@@ -229,7 +242,7 @@ export class AtividadeAplicadaRepository {
         ),
       )
       .for('update', { of: artefato })
-    return linha === undefined ? undefined : { id: linha.id, tipo: linha.tipo, disciplinaId: linha.disciplinaId, versaoAdaptada: linha.origemId !== null, entregaEstado: linha.entregaEstado }
+    return linha === undefined ? undefined : { id: linha.id, tipo: linha.tipo, disciplinaId: linha.disciplinaId, versaoAdaptada: linha.origemId !== null, entregaEstado: linha.entregaEstado, questoes: linha.questoes ?? 0 }
   }
 
   /** A turma do ano em curso em que a professora do contexto tem vínculo confirmado naquela disciplina: é onde ela pode aplicar. */
@@ -268,6 +281,8 @@ export class AtividadeAplicadaRepository {
         embaralharQuestoes: nova.embaralhar.questoes,
         embaralharAlternativas: nova.embaralhar.alternativas,
         segundaChamadaDe: nova.segundaChamadaDe ?? null,
+        modo: nova.modo ?? 'online_objetiva',
+        versoes: nova.versoes ?? null,
       })
       .returning({ id: atividadeAplicada.id })
     if (criada === undefined) throw new InvariantException('atividade aplicada não criada')
@@ -380,7 +395,7 @@ export class AtividadeAplicadaRepository {
    */
   async lockParaMudarAJanela(id: string): Promise<AplicacaoParaMudarAJanela | undefined> {
     const [linha] = await this.banco
-      .select({ id: atividadeAplicada.id, turmaId: atividadeAplicada.turmaId, estado: atividadeAplicada.estado, avaliativa: atividadeAplicada.avaliativa, abreEm: atividadeAplicada.abreEm, fechaEm: atividadeAplicada.fechaEm, duracaoMin: atividadeAplicada.duracaoMin, embaralharQuestoes: atividadeAplicada.embaralharQuestoes, embaralharAlternativas: atividadeAplicada.embaralharAlternativas })
+      .select({ id: atividadeAplicada.id, turmaId: atividadeAplicada.turmaId, estado: atividadeAplicada.estado, avaliativa: atividadeAplicada.avaliativa, abreEm: atividadeAplicada.abreEm, fechaEm: atividadeAplicada.fechaEm, duracaoMin: atividadeAplicada.duracaoMin, embaralharQuestoes: atividadeAplicada.embaralharQuestoes, embaralharAlternativas: atividadeAplicada.embaralharAlternativas, modo: atividadeAplicada.modo, versoes: atividadeAplicada.versoes })
       .from(atividadeAplicada)
       .where(and(this.#noAlcance(), eq(atividadeAplicada.id, id)))
       .for('update', { of: atividadeAplicada })
@@ -393,6 +408,8 @@ export class AtividadeAplicadaRepository {
       janela: linha.abreEm === null || linha.fechaEm === null ? undefined : { abreEm: linha.abreEm.toISOString(), fechaEm: linha.fechaEm.toISOString() },
       duracaoMin: linha.duracaoMin ?? undefined,
       embaralhar: { questoes: linha.embaralharQuestoes, alternativas: linha.embaralharAlternativas },
+      modo: linha.modo,
+      versoes: linha.versoes ?? undefined,
     }
   }
 
@@ -461,6 +478,39 @@ export class AtividadeAplicadaRepository {
         ),
       )
     return new Set(linhas.map((linha) => linha.alunoId))
+  }
+
+  /**
+   * Os alunos da turma de agora, os que recebem folha: vínculo `confirmado` na turma do ano em curso e conta ativa (o mesmo conjunto de `alunosDaTurmaEntre` e da contagem da tela). O aluno com vínculo encerrado na turma não volta,
+   * mesmo que esteja ativo em outra da escola. A turma é a da aplicação, lida do banco.
+   */
+  async alunosAtivosDaTurma(turmaId: string): Promise<string[]> {
+    const linhas = await this.banco
+      .selectDistinct({ id: vinculo.usuarioId })
+      .from(vinculo)
+      .innerJoin(usuario, and(eq(usuario.escolaId, vinculo.escolaId), eq(usuario.id, vinculo.usuarioId)))
+      .where(
+        and(
+          eq(vinculo.escolaId, requireEscolaId()),
+          eq(vinculo.anoLetivoId, requireAnoEmCurso()),
+          eq(vinculo.turmaId, turmaId),
+          eq(vinculo.papel, 'aluno'),
+          eq(vinculo.estado, 'confirmado'),
+          sql`${usuario.desativadoEm} is null`,
+        ),
+      )
+    return linhas.map((linha) => linha.id)
+  }
+
+  /** Grava as versões do caderno da aplicação no papel, uma linha por versão, com a ordem das questões e das alternativas. Sem pessoa: a versão é do caderno. */
+  async saveVersoes(atividadeAplicadaId: string, versoes: readonly { readonly numero: number; readonly ordem: OrdemDaProva }[]): Promise<void> {
+    await this.banco.insert(versaoDaProva).values(versoes.map((versao) => ({ escolaId: requireEscolaId(), anoLetivoId: requireAnoEmCurso(), atividadeAplicadaId, numero: versao.numero, ordem: versao.ordem })))
+  }
+
+  /** Grava a folha de cada aluno, num único `INSERT`: o código é novo a cada uma, e a versão é a que o rodízio deu. Que cada aluno é da turma é conferência de quem chama (`alunosAtivosDaTurma`). */
+  async saveFolhas(atividadeAplicadaId: string, folhas: readonly { readonly alunoId: string; readonly versao: number; readonly codigo: string }[]): Promise<void> {
+    if (folhas.length === 0) return
+    await this.banco.insert(folhaResposta).values(folhas.map((folha) => ({ escolaId: requireEscolaId(), anoLetivoId: requireAnoEmCurso(), atividadeAplicadaId, alunoId: folha.alunoId, versao: folha.versao, codigo: folha.codigo })))
   }
 
   /** Grava os convocados da segunda chamada, na mesma transação da aplicação. Que cada um é da turma e não enviou a original é conferência de quem chama. */

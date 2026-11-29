@@ -16,6 +16,7 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { MedidorDeTeste } from '../../../tools/testes/metricas.ts'
 import { createMontagemDoArquivo } from '../../worker/src/processors/montar-arquivo.js'
+import { novoCodigoDaFolha } from '../src/atividade/prova-no-papel/codigo-da-folha.js'
 import { PrivacidadeService } from '../src/privacidade/privacidade.service.js'
 import { instrucaoDoTextoDoModelo } from '../src/privacidade/titulares.repository.js'
 import { subirApi, type TestApi } from './test-api.js'
@@ -1334,7 +1335,8 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
   })
 
   describe('a prova no papel (prova-no-papel, 1.0)', () => {
-    const CODIGO_BASE32 = (): string => randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase()
+    /** O código que o aplicar grava: o gerador de produção (12 caracteres de Crockford, de `crypto.randomBytes`). */
+    const CODIGO_BASE32 = novoCodigoDaFolha
 
     /** As duas versões da prova, que a folha referencia: a versão é do caderno, e não entra no arquivo de ninguém. */
     async function comVersoes(cenario: Cenario, aplicada: string): Promise<void> {

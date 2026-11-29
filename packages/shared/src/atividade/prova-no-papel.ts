@@ -1,0 +1,90 @@
+import { z } from 'zod'
+import { MAXIMO_DE_QUESTOES_POR_ATIVIDADE } from '../assistente/conversa.js'
+import { MAXIMO_DE_ALUNOS_NA_LISTA_DA_PROVA } from './atividade-aplicada.js'
+
+/**
+ * Os contratos da prova no papel (prova-no-papel, 2.0; Tech Spec §4; D83, D89): as rotas de `/v1/atividades-aplicadas/:id/papel/*`, todas do professor da turma e da disciplina. **Todos estritos**: campo a mais é
+ * `ENTRADA_INVALIDA`, e nenhum aceita imagem (RF6): sobem só o código da folha e, por questão, a letra, "em branco" ou "anulada". Nenhuma saída traz `versao`, `ordem`, gabarito nem explicação: a versão é do caderno, e o
+ * professor nunca a vê nem a escolhe (PRD §4).
+ */
+
+/** O alfabeto do código da folha: base32 de Crockford, sem `I`, `L`, `O` nem `U` (a letra que se confunde com número, e a que forma palavra). */
+export const ALFABETO_DO_CODIGO_DA_FOLHA = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
+/** 12 caracteres de 5 bits: 60 bits de `crypto.randomBytes`. O código é opaco: não leva versão, aluno nem gabarito. */
+export const TAMANHO_DO_CODIGO_DA_FOLHA = 12
+export const codigoDaFolhaSchema = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{12}$/)
+export type CodigoDaFolha = z.infer<typeof codigoDaFolhaSchema>
+
+/** O que uma posição da folha pode ter: uma das letras, nada marcado (`branco`), ou `anulada` (conta como erro, e só com a conferência do professor). */
+export const MARCAS_DA_FOLHA = ['A', 'B', 'C', 'D', 'branco', 'anulada'] as const
+export type MarcaDaFolha = (typeof MARCAS_DA_FOLHA)[number]
+export const marcaDaFolhaSchema = z.enum(MARCAS_DA_FOLHA)
+
+/** A posição da questão **no caderno do aluno**, de 1 a 20 (e sem repetição, `semPosicaoRepetida`: as listas de marcas têm de 1 a 20 itens sem um teto próprio): o servidor a leva à numeração original (§3). */
+const posicaoNoCadernoSchema = z.number().int().min(1).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE)
+
+const semPosicaoRepetida = (marcas: readonly { readonly posicao: number }[]): boolean => new Set(marcas.map((marca) => marca.posicao)).size === marcas.length
+
+/**
+ * Uma marca lida da folha. `conferida` diz que o professor resolveu a dúvida na tela. **`anulada` só com `conferida`**: a leitora nunca decide sozinha que uma questão está anulada, e o banco recusa a
+ * anulada com origem `leitura`.
+ */
+export const marcaLidaSchema = z
+  .strictObject({ posicao: posicaoNoCadernoSchema, marca: marcaDaFolhaSchema, conferida: z.boolean() })
+  .refine((lida) => lida.marca !== 'anulada' || lida.conferida)
+export type MarcaLida = z.infer<typeof marcaLidaSchema>
+
+/** `PUT …/papel/leituras/:codigo`: as marcas por posição e, para trocar uma leitura que já existe com outras marcas, `substituir` (auditado). */
+export const lerFolhaRequestSchema = z.strictObject({
+  marcas: z.array(marcaLidaSchema).min(1).refine(semPosicaoRepetida),
+  substituir: z.boolean().default(false),
+})
+export type LerFolhaRequest = z.input<typeof lerFolhaRequestSchema>
+export type LerFolhaLido = z.output<typeof lerFolhaRequestSchema>
+
+/** `200` da leitura: de quem é a folha, para a tela mostrar "Lida: <nome>". */
+export const leituraResponseSchema = z.strictObject({ alunoId: z.uuid() })
+export type LeituraResponse = z.infer<typeof leituraResponseSchema>
+
+/** `PUT …/papel/alunos/:alunoId/respostas`: o lançamento à mão, na numeração do caderno do aluno. A origem é sempre `manual`, e o autor é a sessão, nunca o corpo. */
+export const lancarRespostasRequestSchema = z.strictObject({
+  marcas: z
+    .array(z.strictObject({ posicao: posicaoNoCadernoSchema, marca: marcaDaFolhaSchema }))
+    .min(1)
+    .refine(semPosicaoRepetida),
+  substituir: z.boolean().default(false),
+})
+export type LancarRespostasRequest = z.input<typeof lancarRespostasRequestSchema>
+export type LancarRespostasLido = z.output<typeof lancarRespostasRequestSchema>
+
+/** Onde cada aluno está na prova no papel (RF14): sem folha (entrou depois), com folha e sem leitura (`falta`), lida, ou lançada à mão. */
+export const SITUACOES_DA_FOLHA = ['sem_folha', 'falta', 'lida', 'manual'] as const
+export type SituacaoDaFolha = (typeof SITUACOES_DA_FOLHA)[number]
+
+/** `GET …/papel/folhas`: um aluno por linha, com o código da folha ativa quando tem. **Sem versão**. */
+export const folhaNaListaSchema = z.strictObject({
+  alunoId: z.uuid(),
+  nome: z.string().min(1),
+  codigo: codigoDaFolhaSchema.optional(),
+  situacao: z.enum(SITUACOES_DA_FOLHA),
+})
+export const contagensDasFolhasSchema = z.strictObject({
+  alunos: z.number().int().nonnegative(),
+  lidas: z.number().int().nonnegative(),
+  manuais: z.number().int().nonnegative(),
+  faltam: z.number().int().nonnegative(),
+  semFolha: z.number().int().nonnegative(),
+})
+export const folhasResponseSchema = z.strictObject({
+  alunos: z.array(folhaNaListaSchema).max(MAXIMO_DE_ALUNOS_NA_LISTA_DA_PROVA),
+  contagens: contagensDasFolhasSchema,
+})
+export type FolhasResponse = z.infer<typeof folhasResponseSchema>
+
+/** `GET …/papel/cadernos.pdf?alunoId=`: um aluno, ou, sem o parâmetro, todos os que têm folha ativa. */
+export const cadernosQuerySchema = z.strictObject({ alunoId: z.uuid().optional() })
+export type CadernosQuery = z.infer<typeof cadernosQuerySchema>
+
+/** `POST …/papel/folhas/:alunoId/reimpressao`: o código novo da folha. O anterior deixa de valer. */
+export const reimpressaoResponseSchema = z.strictObject({ codigo: codigoDaFolhaSchema })
+export type ReimpressaoResponse = z.infer<typeof reimpressaoResponseSchema>

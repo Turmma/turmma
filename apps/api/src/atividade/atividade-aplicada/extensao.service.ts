@@ -36,6 +36,8 @@ export class ExtensaoService {
       const extensoes = new ExtensaoRepository(tx)
       const travada = await extensoes.lockParaEstender(atividadeAplicadaId)
       if (travada === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+      // No papel o tempo é o da sala (PRD §3): não há relógio de aluno a estender.
+      if (travada.modo === 'papel_foto') throw new DomainException(ErrorCode.ENTRADA_INVALIDA)
       if (travada.estado !== 'aberta') throw new DomainException(ErrorCode.ATIVIDADE_ENCERRADA)
       if (pedido.alunoId !== undefined) {
         const daTurma = await new AtividadeAplicadaRepository(tx).alunosDaTurmaEntre(travada.turmaId, [pedido.alunoId.toLowerCase()])
