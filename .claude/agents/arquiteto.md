@@ -78,7 +78,10 @@ terceira):
   linha; o andar recebe pelo encontro), e diga o que mudou e em qual seção. O Implementador, na
   retomada, escreve a linha em "Divergências resolvidas nesta tarefa" do documento da tarefa e leva
   os arquivos no commit dela. Na F2b, a 1.8 da interface ficou para trás na 8.0 (a M1 da validação), e
-  a edição deixada no andar recusou o encontro da 5.0
+  a edição deixada no andar recusou o encontro da 5.0. Com o registro, procure com `grep` quem já lê o que a
+  decisão muda: a tarefa pendente ganha a linha no "Contexto necessário" do `N_task.md` dela, e o código de tarefa
+  já feita vira correção, dita no relatório. Na F6, a §5.5 entrou em 24/11 e o "enviaram" da 1.0 nunca a leu (maior
+  da validação)
 - **Muda o desenho ou um critério de aceite:** não decida. Devolva as alternativas e a sua
   recomendação. É parada do Joaquim
 

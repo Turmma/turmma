@@ -51,7 +51,7 @@ isolamento serão escritos. Referência: `.claude/rules/10-multitenancy.md`.
 | O que entra em auditoria | |
 | O que é enviado a provedor externo | |
 | Retenção e expurgo | |
-| Arquivo do titular | a tabela nova com dado de pessoa entra em qual versão (`packages/core/src/titular/leitura-do-titular.ts`, critério do cabeçalho), e quem mais a lê por ele (a coordenação que pede o arquivo). Na F2b, três guardiões reprovaram a 1ª rodada da revisão da spec por isso |
+| Arquivo do titular | a tabela nova com dado de pessoa entra em qual versão (`packages/core/src/titular/leitura-do-titular.ts`, critério do cabeçalho), e quem mais a lê por ele (a coordenação que pede o arquivo). Na F2b, três guardiões reprovaram a 1ª rodada da revisão da spec por isso. Se o PRD diz que a coordenação não vê o dado, diga se a versão `coordenacao` o leva, por exceção declarada do art. 18 (a conversa do Tutor na F3; o tempo adicional e a saída da aba na F6), ou não. Na F6, a 1.0 parou por isso |
 | Autorização por objeto | como é feita |
 | DTO de saída | campos expostos |
 
@@ -78,7 +78,7 @@ o nível de autonomia do agente. Referência: `.claude/rules/70-conformidade-cne
 | Quando cada dependência cai | banco, Redis, provedor de IA, storage: o que o usuário vê |
 | O erro que não diz se gravou | para cada código de erro novo, ou de sentido mudado, no caminho: de onde ele vem (o servidor, que recusou antes de gravar; o prazo do navegador; a conexão que caiu), se o servidor pode ter gravado, o que a tela afirma e se o cliente repete, com recuo. O prazo do navegador e a conexão que caiu são sempre "pode ter gravado". Na X6, a 12.0 e a 14.0 (seis reprovações e uma escalada) |
 | Métrica e alerta | o que mede, o que alerta, parágrafo do runbook |
-| Cenário de teste de carga | novo ou alterado |
+| Cenário de teste de carga | novo ou alterado; com dependência que cai no meio, dois critérios desde o começo: o fluxo normal, medido fora da janela da volta, e a volta, com nenhuma perda e a fila vazia em N s; e o cliente reenvia com espera sorteada (jitter). Na F6, a 6.0 descobriu os dois em cinco divergências |
 
 Referência: `.claude/rules/80-infra-e-carga.md` e `docs/infra.md`.
 
@@ -100,6 +100,12 @@ e o campo do esquema; a borda do PRD que pede uma ação ("a coordenação corri
 vira item da §4 ou sai da tela, antes da revisão da spec. Na F2c, a confirmação da senha provisória mostrava a matrícula que
 nenhuma leitura entregava (12.0: parada do Joaquim e a 17.0 nova), e a borda "E-mail que volta" prometia corrigir um e-mail sem
 caminho (maior 1 da validação: as 18.0 e 19.0 novas).
+
+**O texto que a mudança desmente.** Se a Tech Spec muda quando uma coisa acontece (quando o Tutor trava, quando a prova
+encerra, quando nasce a tentativa), procure com `grep` as palavras da regra antiga em `apps/web/src`,
+`packages/shared/src/errors/messages.ts`, `docs/roteiro-da-demonstracao.md` e `docs/fluxos.md`, e liste aqui cada texto, com a
+tarefa que o troca. Na F6, os textos do Tutor pausado "até você encerrar" não tinham tarefa e viraram o maior da validação, e
+o roteiro ficou falso duas vezes.
 
 **Altura.** Se a tela tem limite de altura ("a 1366 × 768 a página não rola, só o miolo"), diga qual peça
 é dona dela, de preferência a casca (coluna flexível, e a região que rola com `min-h-0`), e que nenhuma
