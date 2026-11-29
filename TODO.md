@@ -4776,3 +4776,10 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-11-29-check-e
 - [ ] (correção `2026-11-29-check-envio-na-0068`, revisor-geral e test-engineer, 1ª) **O teste da 0068 passa se uma migration posterior só apagar um check (`DROP CONSTRAINT`) sem recriar:** ele ainda acha o texto antigo numa migration mais velha (`prova-online.int.test.ts`, o caso "cada check que a migration cria está no schema com a mesma expressão…"). Acrescentar a asserção de que o último comando sobre o check não é um `DROP`. Nenhuma migration faz isso hoje. Dono: Implementador da primeira migration que apagar um check da 0068 sem recriar.
 - [ ] (correção `2026-11-29-check-envio-na-0068`, test-engineer, 1ª) **`prova-no-papel.int.test.ts:142` e `:159` têm o mesmo defeito:** a 0070 só é conferida pelo texto do próprio arquivo, e o check que uma migration posterior recriar deixa o teste vermelho como deixou o da 0068. Ler a migration mais nova que escreve o check, como a correção faz em `prova-online.int.test.ts`. Dono: Implementador da tarefa de prova-no-papel que alterar esse arquivo, ou da primeira migration que recriar um check da 0070.
 - [x] (prova-no-papel, 2.0, revisor-geral, 2ª) **O Arquiteto decide a ordem das recusas em `extensao.service.ts` antes da 3.0** (item já registrado acima). Dono: Arquiteto, levado pelo Orquestrador. Decidido (Arquiteto, 29/11), no item acima.
+
+## Da prova no papel (F6b), tarefa 14.0, fora dela
+
+Recomendações dos revisores da 14.0 (`tasks/prd-prova-no-papel/14_task.md`, 1ª e 2ª rodadas) que não entraram na tarefa.
+
+- [ ] (prova-no-papel, 14.0, conformidade-reviewer, 1ª) **`docs/regulacao.md`: dizer que a leitura óptica da prova no papel é determinística, sem IA (D83), e que a nota passa pela conferência e pelo lote (D33, D56).** Dono: dossiê de conformidade (D61)
+- [ ] (prova-no-papel, 14.0, infra-guardian, 2ª) **O `.then` do listener de `message` em `leitor-folha.worker.ts` continua sem `.catch`.** Hoje nada fora do `try` do processador lança; entra se alguém puser código novo fora dele

@@ -1,0 +1,77 @@
+{
+  "comoFoiFeita": "generateFotoDeTeste (gerar-foto.fixture.ts) com o pedido abaixo, semente fixa, codificada em JPEG com o jpeg-js (qualidade 80, sem EXIF). Para refazer o folha-gerada.jpg: REFAZER_FIXTURE=1 npx vitest run --project unidade apps/web/src/areas/professor/prova-no-papel/leitor/foto-em-jpeg.test.ts",
+  "pedido": {
+    "codigo": "JPEG7K2M9QX4",
+    "marcas": [
+      [
+        {
+          "alternativa": 0,
+          "fracao": 1
+        }
+      ],
+      [
+        {
+          "alternativa": 2,
+          "fracao": 1
+        }
+      ],
+      [],
+      [
+        {
+          "alternativa": 1,
+          "fracao": 0.45
+        }
+      ],
+      [
+        {
+          "alternativa": 3,
+          "fracao": 1
+        }
+      ],
+      [
+        {
+          "alternativa": 0,
+          "fracao": 1
+        },
+        {
+          "alternativa": 1,
+          "fracao": 1
+        }
+      ],
+      [
+        {
+          "alternativa": 1,
+          "fracao": 1
+        }
+      ],
+      [
+        {
+          "alternativa": 2,
+          "fracao": 0.4,
+          "forma": "rasura"
+        }
+      ],
+      [
+        {
+          "alternativa": 3,
+          "fracao": 1
+        }
+      ],
+      [
+        {
+          "alternativa": 0,
+          "fracao": 1
+        }
+      ]
+    ],
+    "deformacao": {
+      "rotacaoGraus": 7,
+      "perspectiva": 0.12,
+      "sombra": 0.3,
+      "ruido": 5,
+      "desfoque": 1
+    },
+    "seed": 20261129
+  },
+  "esperado": "AC-?D?B?DA"
+}

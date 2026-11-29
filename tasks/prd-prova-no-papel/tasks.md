@@ -80,9 +80,9 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
   - [ ] 13.2 Desfazer com confirmação
   - [ ] 13.3 Testes
 
-- [ ] **14.0 — O leitor da folha num Web Worker, provado no conjunto gerado**
+- [x] **14.0 — O leitor da folha num Web Worker, provado no conjunto gerado**
   - [ ] 14.1 Leitor: homografia, faixas, QR pelo `jsqr`, as mensagens do RF9
-  - [ ] 14.2 `gerarFotoDeTeste` e o conjunto de 200 folhas; a guarda de EXIF
+  - [ ] 14.2 `generateFotoDeTeste` e o conjunto de 200 folhas; a guarda de EXIF
   - [ ] 14.3 O chunk `leitor-folha-*` e o teto de 40 kB
   - [ ] 14.4 Testes: RF8, RF9 na unidade
 

@@ -115,10 +115,11 @@ Cada linha vale para as rotas novas: `folhas`, `cadernos.pdf`, `reimpressao`, `l
 
 ## 3. O conjunto de fotos
 
-- **Gerado** (unidade, em Node): `gerarFotoDeTeste({ marcas, deformacao, seed })` rasteriza a folha de `folha.ts` em
+- **Gerado** (unidade, em Node): `generateFotoDeTeste({ marcas, deformacao, seed })` rasteriza a folha de `folha.ts` em
   cinza (marcas, matriz do `qrcode-generator`, bolinhas na fração pedida, meia-lua) e aplica perspectiva, rotação,
   sombra em gradiente, desfoque e ruído, com semente fixa, sem dependência nova. 200 folhas: 120 boas, 80 com dúvida
-  (duas marcas; fração 0,2 a 0,55; meia-lua; rasura em X). O esperado vem do gerador.
+  (duas marcas; fração 0,2 a 0,55; meia-lua; rasura em X, de 0,35 a 0,55: o X de menos de meio milímetro é risco, e não
+  rasura). O esperado vem do gerador, que recusa a fração que não sabe desenhar (0 a 0,2 e 0,55 a 0,9).
 - **Real**: o Joaquim imprime o PDF de uma turma sintética, preenche e fotografa **24 folhas**. São 14 boas e 10 com
   dúvida; o JSON marca as questões de dúvida, e o teste exige conferência nelas nas 10.
   - **Boas:** 6 retas no celular, 3 tortas, 2 com sombra, 1 amassada e 2 na webcam.

@@ -29,6 +29,10 @@
  * - o pedaço **com fachada** que é peça e só tem peças — a `OncaDaMarca` e a `CenaDaOnca`, que a casca pública busca por `import()` — também é
  *   `pecas-*.js`, com o nome da peça (`pecas-OncaDaMarca-*`, `pecas-CenaDaOnca-*`): a onça e o cenário caem em Peças, e não nasce pedaço `parte-*` para eles;
  *
+ * - o **Web Worker do leitor da folha** (prova-no-papel, 14.0) é `leitor-folha-*.js`, com o `jsqr` dentro: a tela o busca por `import()` e ele nunca
+ *   entra no primeiro carregamento. O worker é um bundle à parte do Vite (`worker.rolldownOptions`), e não passa por `nomeDoChunk`: o nome sai de
+ *   `nomeDoWorker`. Tem teto próprio de 40 kB, provado no teste do build de entrada virtual (`chunk-names.test.ts`); a entrada no `.size-limit.json` chega com a 15.0, que cria o primeiro `import()` (Tech Spec da prova-no-papel, §11: o `jsqr` 1.4.0 tem 26,6 kB em brotli);
+ *
  * Por nome, e não por `manualChunks`: no Rolldown do Vite 8 ele vira um grupo que, por padrão, puxa junto as
  * dependências dos módulos capturados (React, os componentes da entrada), e a entrada passaria a importar o chunk da
  * operação — o contrário do que se quer.
@@ -186,4 +190,16 @@ export function nomeDoChunk(chunk: ChunkParaNomear): string {
   if (fachada.includes(PASTA_DA_OPERACAO)) return 'assets/operacao-[hash].js'
   if (fachada.includes(PASTA_DA_GALERIA)) return 'assets/galeria-[hash].js'
   return nomeDoPedacoComFachada(fachada, chunk.moduleIds)
+}
+
+/** O arquivo do Web Worker do leitor da folha: o teste do build o mede por este nome, e o `.size-limit.json` o medirá quando a 15.0 o importar. */
+const LEITOR_DA_FOLHA = '/apps/web/src/areas/professor/prova-no-papel/leitor/leitor-folha.worker'
+
+/**
+ * O nome do bundle de um Web Worker (`worker.rolldownOptions.output.entryFileNames`): o do leitor da folha é `leitor-folha-*.js`, fora de `index-*`, de
+ * `parte-*` e de `pecas-*`; qualquer outro worker leva o prefixo `worker-`, para nenhum cair no glob da entrada.
+ */
+export function nomeDoWorker(chunk: { readonly facadeModuleId: string | null }): string {
+  const fachada = (chunk.facadeModuleId ?? '').replaceAll('\\', '/').replace(/[?#].*$/, '')
+  return fachada.includes(LEITOR_DA_FOLHA) ? 'assets/leitor-folha-[hash].js' : 'assets/worker-[name]-[hash].js'
 }

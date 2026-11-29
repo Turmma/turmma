@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { build, type Rolldown } from 'vite'
 import { brotliCompressSync } from 'node:zlib'
 import { afterEach, describe, expect, it } from 'vitest'
-import { AREAS_DA_ESCOLA, areaDoModulo, isPecaForaDaEntrada, nomeDoChunk, PECAS_FORA_DA_ENTRADA, TETO_DE_UMA_TELA_EM_BYTES, TETO_DO_PRIMEIRO_CARREGAMENTO_EM_BYTES, type AreaDaEscola } from './chunk-names'
+import { AREAS_DA_ESCOLA, areaDoModulo, isPecaForaDaEntrada, nomeDoChunk, nomeDoWorker, PECAS_FORA_DA_ENTRADA, TETO_DE_UMA_TELA_EM_BYTES, TETO_DO_PRIMEIRO_CARREGAMENTO_EM_BYTES, type AreaDaEscola } from './chunk-names'
 
 // B1 (o nome que o teto de 60 kB mede) e B2 (a entrada da escola não leva nada de `src/operacao/`), e o mesmo para a área
 // de cada papel da escola (A1, tarefa 11.0), sobre o build de verdade do Vite, e não sobre o fonte: é o bundler que decide
@@ -81,6 +81,15 @@ function projetoDeMentira(arquivos: Record<string, string>): string {
 }
 
 describe('nome dos chunks', () => {
+  it('o Web Worker do leitor da folha é leitor-folha-*, fora do glob da entrada; qualquer outro worker leva o prefixo worker-', () => {
+    const leitor = '/repo/apps/web/src/areas/professor/prova-no-papel/leitor/leitor-folha.worker.ts'
+    expect(nomeDoWorker({ facadeModuleId: leitor })).toBe('assets/leitor-folha-[hash].js')
+    expect(nomeDoWorker({ facadeModuleId: `${leitor}?worker_file&type=classic` })).toBe('assets/leitor-folha-[hash].js')
+    expect(nomeDoWorker({ facadeModuleId: 'C:\\repo\\apps\\web\\src\\areas\\professor\\prova-no-papel\\leitor\\leitor-folha.worker.ts' })).toBe('assets/leitor-folha-[hash].js')
+    expect(nomeDoWorker({ facadeModuleId: '/repo/apps/web/src/outro/relogio.worker.ts' })).toBe('assets/worker-[name]-[hash].js')
+    expect(nomeDoWorker({ facadeModuleId: null })).toBe('assets/worker-[name]-[hash].js')
+  })
+
   it('o chunk que sai de src/operacao/ é operacao-*; o resto que não é entrada leva o prefixo parte-', () => {
     expect(nomeDoChunk({ facadeModuleId: '/repo/apps/web/src/operacao/routes.tsx' })).toBe('assets/operacao-[hash].js')
     expect(nomeDoChunk({ facadeModuleId: 'C:\\repo\\apps\\web\\src\\operacao\\routes.tsx' })).toBe('assets/operacao-[hash].js')
@@ -697,5 +706,65 @@ describe('o build de verdade da web', { timeout: 60_000 }, () => {
     const noGlobDaEntrada = chunks.filter((chunk) => /^assets\/index-/.test(chunk.fileName))
     expect(noGlobDaEntrada.map((chunk) => chunk.isEntry)).toEqual([true])
     expect(chunks.map((chunk) => chunk.fileName)).toContainEqual(expect.stringMatching(/^assets\/parte-index-lento-[^/]+\.js$/))
+  })
+})
+
+/** O teto do leitor da folha em brotli (Tech Spec da prova-no-papel, §11; o `jsqr` 1.4.0 sozinho tem 26,6 kB); a entrada de mesmo teto no `.size-limit.json` chega com a 15.0. */
+const TETO_DO_LEITOR_EM_BYTES = 40_000
+
+/**
+ * O build de verdade, com a configuração real do Vite, e uma entrada de mentira que chega ao leitor por `import()`, como a tela da 15.0
+ * vai chegar: a entrada real da web ainda não o importa. O Web Worker sai como arquivo (`asset`), e não como `chunk`.
+ */
+async function saidaDoBuildComEntradaVirtual(importaOLeitor: boolean): Promise<{ chunks: Chunk[]; arquivos: string[]; tamanhos: Map<string, number> }> {
+  const abrirLeitor = join(raizDaWeb, 'src/areas/professor/prova-no-papel/leitor/abrir-leitor.ts')
+  const codigo = importaOLeitor ? `globalThis.abrir = () => import(${JSON.stringify(abrirLeitor)})` : 'globalThis.nada = 1'
+  const ambienteAnterior = process.env['NODE_ENV']
+  process.env['NODE_ENV'] = 'production'
+  try {
+    const saida = await build({
+      root: raizDaWeb,
+      configFile: join(raizDaWeb, 'vite.config.ts'),
+      logLevel: 'silent',
+      plugins: [{ name: 'entrada-virtual', resolveId: (id) => (id === 'virtual:entrada' ? '\0virtual:entrada' : undefined), load: (id) => (id === '\0virtual:entrada' ? codigo : undefined) }],
+      build: { write: false, rolldownOptions: { input: 'virtual:entrada' } },
+    })
+    const itens = (Array.isArray(saida) ? saida : [saida]).flatMap((resultado) => ('output' in resultado ? resultado.output : []))
+    const tamanhos = new Map(itens.map((item) => [item.fileName, brotliCompressSync(item.type === 'chunk' ? item.code : (item.source as Uint8Array)).length]))
+    return { chunks: itens.filter((item): item is Chunk => item.type === 'chunk'), arquivos: itens.map((item) => item.fileName), tamanhos }
+  } finally {
+    if (ambienteAnterior === undefined) delete process.env['NODE_ENV']
+    else process.env['NODE_ENV'] = ambienteAnterior
+  }
+}
+
+const ehDoLeitor = (arquivo: string): boolean => /^assets\/leitor-folha-[^/]+\.js$/.test(arquivo)
+
+describe('o chunk do leitor da folha (prova-no-papel, 14.0; Tech Spec §9 e §11)', { timeout: 60_000 }, () => {
+  it('quem o importa por import() ganha um arquivo leitor-folha-*.js de até 40 kB em brotli, fora da entrada e do primeiro carregamento', async () => {
+    const { chunks, arquivos, tamanhos } = await saidaDoBuildComEntradaVirtual(true)
+    const doLeitor = arquivos.filter(ehDoLeitor)
+    expect(doLeitor).toHaveLength(1)
+    const bytes = tamanhos.get(doLeitor[0] ?? '') ?? Infinity
+    // O `jsqr` sozinho tem 26,6 kB: um leitor menor que 20 kB é um build que perdeu o `jsqr`, e a cerca passaria com ele vazio.
+    expect(bytes).toBeGreaterThan(20_000)
+    expect(bytes).toBeLessThanOrEqual(TETO_DO_LEITOR_EM_BYTES)
+    const entrada = chunks.find((chunk) => chunk.isEntry)
+    if (entrada === undefined) throw new Error('build sem chunk de entrada')
+    expect([...entrada.imports, ...importadosJunto(chunks, entrada).map((chunk) => chunk.fileName)].filter(ehDoLeitor)).toEqual([])
+    expect(primeiroCarregamento(chunks).pedacos.map((pedaco) => pedaco.nome)).toEqual(['_virtual_entrada'])
+    // Nenhum chunk de JS leva o código do leitor: ele só existe no arquivo do worker.
+    expect(chunks.filter((chunk) => chunk.moduleIds.some((id) => id.includes('/jsqr/')))).toEqual([])
+  })
+
+  it('o leitor não leva zod nem o que o `@educa/shared` puxa: o worker recebe a geometria na mensagem (um import de valor o levaria a 51 kB)', async () => {
+    const { arquivos, tamanhos } = await saidaDoBuildComEntradaVirtual(true)
+    const doLeitor = arquivos.find(ehDoLeitor) ?? ''
+    expect(tamanhos.get(doLeitor)).toBeLessThan(35_000)
+  })
+
+  it('o par da cerca: sem ninguém que o importe, o arquivo leitor-folha-*.js não sai (é o `toHaveLength(1)` do primeiro caso que reprova se ele sumir)', async () => {
+    const { arquivos } = await saidaDoBuildComEntradaVirtual(false)
+    expect(arquivos.filter(ehDoLeitor)).toEqual([])
   })
 })
