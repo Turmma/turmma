@@ -3024,6 +3024,29 @@ repetem aqui.
       retro pendente na árvore, o próximo passo diz "trazer a develop com a retro antes do criar-tasks". Casos novos em
       `tools/processo/estado.test.ts`. Não trava nada: o texto do `/seguir` já cobre. Guardiões: `revisor-geral`, `test-engineer`
 
+## Da retrospectiva da F6 (avaliacao-e-correcao, 29/11/2026)
+
+`tasks/prd-avaliacao-e-correcao/retro.md`. Aceitas pelo Joaquim em 29/11/2026 ("aprovo"). Os sete avisos já aplicados; M1 e M2 mudam
+código de processo: entram por correção (a M1 junto da M1 da F5b, no mesmo arquivo); a M3 foi recusada pela recomendação.
+
+- [ ] (F6, retro, M1) **O `--faltando` vê o ternário dentro de template e a trava de linha.** `tools/processo/mutacoes.ts`: (a)
+      `semTextoLiteral` mantém o código de `${…}` dos templates e só apaga o texto fixo; (b) `OPERADORES_DE_CONDICAO` ganha o `.for(`.
+      Casos em `mutacoes.test.ts`: o ternário da 8.0 da F6 e o `.for('update', { of })` da 1.0 aparecem no `--faltando`. Eram duas das
+      sete linhas sem prova da F6 que a ferramenta podia ver. Guardiões: `revisor-geral`, `test-engineer` e os que o
+      `portao-local.ts revisores` pedir
+- [ ] (F6, retro, M2) **Migration de índice puxa os testes de `EXPLAIN` da tabela.** `tools/processo/portao-local.ts`: quando a árvore
+      traz migration que cria ou apaga índice, o portão soma aos alvos os testes de integração que fazem `EXPLAIN` sobre a tabela do
+      índice. Caso em `portao-local.test.ts`. Na F6, o índice da 1.0 quebrou o `EXPLAIN` de `semana-itens.int.test.ts` e só a esteira
+      viu, duas vezes (`8778bddb`, `5e4d7867`). Guardiões: `revisor-geral`, `test-engineer`, `infra-guardian`
+- [ ] (F6, retro, item do `estado.md`) **Auxiliar de `/assets/**` no e2e.** A interceptação está repetida em `e2e/aluno-prova.spec.ts` e
+      `e2e/professor-prova.spec.ts` (correção `e2e-professor-prova-no-prazo`). Gatilho: o terceiro spec que precisar dela vira o
+      auxiliar em `e2e/support/`, e os dois passam a usá-lo
+- [ ] (F6, retro, item do `estado.md`; `privacy-guardian`, 2ª de `textos-do-tutor-na-prova`) **Nenhum texto do aluno fala do tempo de
+      outro aluno.** Caso de unidade barato: nenhum texto de `apps/web/src/areas/aluno/` nem de
+      `packages/shared/src/errors/messages.ts` contém "quem recebeu mais" nem outra forma de dizer que algum colega tem tempo
+      adicional. Hoje a frase só existe na área da professora (`apps/web/src/areas/professor/atividades/aprovar.ts`,
+      `AtividadesDaTurma.tsx`), que concedeu o tempo. Guardiões: `privacy-guardian`, `test-engineer`
+
 ## Da retrospectiva da F5b (reserva-e-avaliacao, 23/11/2026)
 
 `tasks/prd-reserva-e-avaliacao/retro.md`. Aceitas pelo Joaquim em 23/11/2026 ("aprovo"). Os quatro avisos já aplicados; M1 e M2 mudam

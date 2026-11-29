@@ -144,6 +144,10 @@ rodada nova; o caso que originou cada pergunta está em `docs/processo-licoes.md
    compartilhado filtra pelo id do outro lado, e não conta com o banco vazio (5.0); o repository que soma ou junta não é
    espiado (regra 40; 12.0); e o `EXPLAIN` roda o `.toSQL()` da consulta do repository, uma por consulta nova no caminho
    quente, como `apps/api/test/semana-itens.int.test.ts` (`consultasDosItens`), nunca um SQL escrito no teste (5.0, 10.0).
+   E o `EXPLAIN` passa no banco novo, no acumulado e na esteira: o volume da escola entra na transação desfeita, com
+   `analyze` (como `apps/api/test/arquivo-do-titular.int.test.ts`), a conta de linhas descartadas soma só os nós da tabela
+   medida (`'Relation Name'`), e a sobra que outra suíte deixaria (o ano `planejado`, o `encerrado`) é plantada no próprio
+   arquivo. Na F6, duas correções e o crítico da 1ª validação.
    E o toque e o salto do relógio (`page.clock.fastForward`) esperam a tela parar: toda leitura que a tela disparou
    respondeu e o texto que ela traz está na tela. No celular a folha de baixo cresce com o conteúdo e o botão sobe (o W4),
    e o salto com uma leitura no ar estoura o prazo dela, que repete e conta como uso (o E3): duas correções na F5a.
@@ -156,6 +160,8 @@ rodada nova; o caso que originou cada pergunta está em `docs/processo-licoes.md
    Vale também para o texto novo em `docs/` (a AIA, o runbook, `lgpd.md`, `infra.md`): cada frase que diz o que o sistema faz
    tem o arquivo ou o caso que a prova, e o nome de variável, comando ou métrica vem da árvore (`grep`), nunca de memória. Na
    X6, a AIA prometia uma supervisão que não existia (7.0) e o runbook mandava corrigir `LLM_API_KEY` (10.0).
+   Se a tarefa muda uma regra que a tela ou o roteiro descrevem, procure com `grep` o texto da regra antiga em
+   `apps/web/src`, `packages/shared/src/errors/` e `docs/roteiro-da-demonstracao.md` (11.0 e 12.0 da F6).
 8. **A divergência que você vai registrar cria ou muda uma regra, e a coluna "Onde está na spec" diz a verdade?** Uma trava
    nova, um subcomando a mais sob a mesma conferência, uma gravação nova numa rota sem sessão: antes do código, a
    divergência ganha a sua linha na tabela de testes e a resposta do guardião que ela toca (quem chama sem autenticação,
@@ -174,7 +180,9 @@ rodada nova; o caso que originou cada pergunta está em `docs/processo-licoes.md
     `Promise.all` solto prova a ordem que sair, e vira intermitente no banco carregado da esteira. Contra o job que grava
     em passos: (a) a direção é a que o cenário nomeia (quem vai primeiro), e cada direção é um caso; (b) `esperarNaTrava`
     conta também quem segura a trava: espere o número de processos certo, ou um padrão que só o lado esperado casa; (c) com
-    o job parado dentro de um passo de `lock_timeout` curto, o outro lado vai por SQL, ou para antes de o job entrar no passo.
+    o job parado dentro de um passo de `lock_timeout` curto, o outro lado vai por SQL, ou para antes de o job entrar no passo; (d) o padrão de `esperarNaTrava` não contém o texto que o
+    bloco de mutação tira (`for update`, `on conflict`): com a mutação nada casa, a espera estoura e o vermelho é do
+    `aguardar`, não da asserção (2.0 da F6).
     Caso de e2e que olha "hoje", a semana ou o mês correntes: a cena tem dado no dia da semana de hoje (como o T9 da F2b,
     `grade: () => [{ dia: diaDeHoje, … }]`), ou o relógio parado com `page.clock`; o caso passa num sábado, num domingo e às
     23h59 de domingo. Na F2b, a 6.0 reprovou com três casos que caíam todo fim de semana, e a 8.0 criava o item antes da
@@ -193,6 +201,9 @@ rodada nova; o caso que originou cada pergunta está em `docs/processo-licoes.md
     `apps/api/test/calendario.int.test.ts:152`.
     "Fecha e volta", "em endereço, cabeçalho ou corpo" são dois ou três casos, ou asserções que o nome do caso diz: na X4, a
     1.0, a 2.0, a 5.0, a 8.0, a 9.0 e a 10.0 reprovaram por linha sem caso ou com metade.
+    E cada citação se confere abrindo o caso: o caso da coluna "Caso" faz o que a linha diz (o `seriousViolations`, a
+    medida do botão que a linha nomeia), o teste do bloco olha o que a mutação muda, e o motivo de "Sem bloco" nomeia o
+    bloco que fica vermelho sem aquele termo. Na F6, a 5.0, a 10.0 e a 11.0 reprovaram por citação que não provava.
 12. **Onde o plano atende cada item de "O que verificar" dos guardiões marcados (`.claude/agents/<nome>.md`), e o que o
     `achados/indice.md` já diz?** Se `tasks/prd-<funcionalidade>/achados/indice.md` existe, leia: é uma linha por rodada com
     o que os revisores já exigiram. Abra o bloco inteiro (`achados/<N>_task.md`) só das linhas que tocam o que você vai
@@ -200,7 +211,9 @@ rodada nova; o caso que originou cada pergunta está em `docs/processo-licoes.md
 
 ## Fora do escopo desta tarefa
 
-O que pertence a outra tarefa e não deve ser implementado aqui.
+O que pertence a outra tarefa e não deve ser implementado aqui. Se a sua mudança obriga outra tarefa a fazer algo, a linha
+vai também no "Contexto necessário" do `N_task.md` dela, como a 5.0 da F6 fez para a 6.0 e a 11.0; só aqui, quem implementa
+a outra não fica sabendo (a 4.0 da F6, e o embaralhamento que a 12.0 não leu).
 
 ## Divergências resolvidas nesta tarefa
 
