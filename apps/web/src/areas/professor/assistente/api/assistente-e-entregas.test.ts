@@ -138,6 +138,15 @@ describe('o PDF do artefato', () => {
     await expect(m.artefatos.baixarPdfDoArtefato(ARTEFATO, 'x')).rejects.toMatchObject({ codigo: 'INDISPONIVEL_TENTE_DE_NOVO' })
   })
 
+  it('o envelope com um código que o catálogo não conhece cai no que o status diz, e o `PDF_OCUPADO` leva o motivo dele, só se for um dos três', async () => {
+    fila.push(erro(500, 'CODIGO_QUE_NAO_EXISTE'))
+    await expect(m.artefatos.baixarPdfDoArtefato(ARTEFATO, 'x')).rejects.toMatchObject({ codigo: 'ERRO_INTERNO' })
+    const ocupado = (motivo: string) => ({ status: 429, corpo: { erro: { codigo: 'PDF_OCUPADO', mensagem: 'x', requisicaoId: id('99'), motivo } } })
+    fila.push(ocupado('escola'), ocupado('de outro mundo'))
+    await expect(m.artefatos.baixarPdfDoArtefato(ARTEFATO, 'x')).rejects.toMatchObject({ codigo: 'PDF_OCUPADO', motivo: 'escola' })
+    await expect(m.artefatos.baixarPdfDoArtefato(ARTEFATO, 'x')).rejects.toMatchObject({ codigo: 'PDF_OCUPADO', motivo: undefined })
+  })
+
   it('o nome do arquivo vem do cabeçalho quando ele diz, e do título quando não diz', () => {
     expect(m.artefatos.nomeNoCabecalho('attachment; filename="plano.pdf"')).toBe('plano.pdf')
     expect(m.artefatos.nomeNoCabecalho('attachment')).toBeUndefined()

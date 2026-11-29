@@ -588,6 +588,27 @@ export async function colocarAlunoNaTurma(aluno: Pick<AlunoDeTeste, 'escolaId' |
 }
 
 /**
+ * Alunos a mais na turma, direto no banco e de uma vez só: o usuário e o vínculo confirmado de cada nome, sem credencial (quem os alcança pela API é a professora). É o que faz uma turma de 45 sem pagar 45
+ * hashes de senha. O vínculo é assinado por uma coordenadora sintética da mesma escola, como em `colocarAlunoNaTurma`.
+ */
+export async function colocarAlunosNaTurmaNoBanco(escolaId: string, turmaId: string, nomes: readonly string[]): Promise<void> {
+  await comBanco(async (banco) => {
+    const { rows } = await banco.query<{ ano_letivo_id: string }>('select ano_letivo_id from turma where escola_id = $1 and id = $2', [escolaId, turmaId])
+    const anoLetivoId = rows[0]?.ano_letivo_id
+    if (anoLetivoId === undefined) throw new Error('turma do e2e não encontrada')
+    const contaDaCoordenacao = await id(banco, 'insert into conta (email) values ($1) returning id', [`coordenacao-${randomUUID()}@educa.invalid`])
+    const coordenacaoId = await id(banco, "insert into usuario (escola_id, conta_id, papel, nome, introducao_vista_em) values ($1, $2, 'coordenador', 'Coordenação sintética', now()) returning id", [escolaId, contaDaCoordenacao])
+    for (const nome of nomes) {
+      const usuarioId = await id(banco, "insert into usuario (escola_id, papel, nome, introducao_vista_em) values ($1, 'aluno', $2, now()) returning id", [escolaId, nome])
+      await banco.query(
+        "insert into vinculo (escola_id, ano_letivo_id, usuario_id, turma_id, papel, estado, decidido_em, criado_por) values ($1, $2, $3, $4, 'aluno', 'confirmado', now(), $5)",
+        [escolaId, anoLetivoId, usuarioId, turmaId, coordenacaoId],
+      )
+    }
+  })
+}
+
+/**
  * Encerra as sessões abertas de uma pessoa, como a coordenação faz ao desativar alguém ou como o expurgo faz com a
  * sessão vencida: a requisição seguinte da aba já não vale (RF5, Tech Spec, seção 5, "Requisição").
  */

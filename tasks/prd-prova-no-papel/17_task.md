@@ -14,14 +14,14 @@
 - `techspec.md` §9 "Painel no papel" (encerrar), "Lote"
 - `prd.md` RF15 (a confirmação), RF16
 - `cenarios.md` §5 "Painel" (a confirmação), "Lote"; §6
-- `docs/interface.md` 1.6 (o lote) e 1.8 (12.0)
+- `docs/interface.md` 1.6 (o lote) e 1.9 (12.0)
 - `apps/web/src/areas/professor/atividades/EncerramentoDaAtividade.tsx`, `Aprovar.tsx`, `aprovar.ts`
 
 ## Subtarefas
 
 - [ ] 17.1 — "Encerrar e corrigir" no painel, com "<n> alunos ficam sem folha. Eles entram na segunda chamada, se você abrir."
 - [ ] 17.2 — `Aprovar.tsx`: "lida", "conferida nas questões 3 e 7", "lançada à mão"; "<n> anuladas" por questão
-- [ ] 17.3 — `docs/interface.md` 1.6 e 1.8
+- [ ] 17.3 — `docs/interface.md` 1.6 e 1.9
 - [ ] 17.4 — Testes
 
 ## Arquivos previstos

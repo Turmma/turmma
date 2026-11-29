@@ -657,6 +657,7 @@ describe('o painel da prova: Acompanhar e Segunda chamada (11.0; RF4, RF10)', ()
     const rede = fakeNetwork()
     instalar(rede, TURMA, { lista: [atividade] })
     rede.responderPor(`/v1/atividades-aplicadas/${atividade.id}/acompanhamento`, acompanhamentoDe(atividade))
+    rede.responderPor(`/v1/atividades-aplicadas/${atividade.id}/papel/folhas`, ok({ alunos: [{ alunoId: id(401), nome: 'Ana Souza', situacao: 'falta', codigo: 'ABCDEFGHJK11' }], contagens: { alunos: 1, lidas: 0, manuais: 0, faltam: 1, semFolha: 0 } }))
     const localizacao = memoryLocation({ path: `/turmas/${TURMA}`, searchPath: `aba=atividades&atividade=${atividade.id}`, record: true })
     const cliente = createQueryClient()
     render(
@@ -684,6 +685,16 @@ describe('o painel da prova: Acompanhar e Segunda chamada (11.0; RF4, RF10)', ()
     await within(acompanhar).findByText('Ana Souza')
     expect(within(acompanhar).queryByRole('button', { name: /Estender/ })).toBeNull()
     expect(within(painel).getByRole('button', { name: 'Segunda chamada' })).toBeTruthy()
+  })
+
+  it('a prova no papel tem o painel "Prova no papel" no lugar de "Acompanhar", lê as folhas e não lê o acompanhamento (12.0)', async () => {
+    const PAPEL = aplicada(7, { avaliativa: true, estado: 'aberta', encerradaEm: null, entrega: null, janela, duracaoMin: null, modo: 'papel_foto', versoes: 2, participacao: { alunos: 1, iniciaram: 0, enviaram: 0 } })
+    const { rede, painel } = await abrir(PAPEL)
+    const papel = await within(painel).findByRole('region', { name: 'Prova no papel' })
+    expect(await within(papel).findByText('Falta ler')).toBeTruthy()
+    expect(within(painel).queryByRole('region', { name: 'Acompanhar' })).toBeNull()
+    expect(rede.chamadas.some((chamada) => chamada.caminho.includes('/acompanhamento'))).toBe(false)
+    expect(rede.chamadas.some((chamada) => chamada.caminho.endsWith('/papel/folhas'))).toBe(true)
   })
 
   it('a atividade prática e a avaliativa sem janela (a de antes da F6) não têm "Acompanhar" nem leem o acompanhamento', async () => {

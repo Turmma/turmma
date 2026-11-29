@@ -1,4 +1,4 @@
-import { ErrorCode, MENSAGENS_DE_ERRO } from '@educa/shared'
+import { ErrorCode, MENSAGENS_DE_ERRO, type MotivoDoPdfOcupado } from '@educa/shared'
 
 /**
  * Erro de chamada à API, só com o código tipado. A tela decide o que mostrar pelo código e nunca
@@ -16,6 +16,8 @@ export class ApiError extends Error {
     readonly codigo: ErrorCode,
     readonly esperaSegundos?: number,
     readonly origem?: 'cliente',
+    /** Só no `PDF_OCUPADO`: qual dos três limites recusou o PDF da prova no papel (a tela diz uma frase para o do usuário e outra para os outros dois). */
+    readonly motivo?: MotivoDoPdfOcupado,
   ) {
     super(codigo)
     this.name = 'ApiError'

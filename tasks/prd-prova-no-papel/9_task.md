@@ -18,6 +18,9 @@ só para os convocados, e as rotas do papel recusam o não convocado; o lote apr
 - 2.0 (`distribuicao.ts`) e 3.0 (`folhas.repository.ts`, o alcance)
 - `techspec.md` §5 passo 1 (Arquiteto, 29/11): as versões novas saem distintas entre si e com o mesmo teto de ordens
   possíveis (`ordensPossiveis`, em `packages/shared/src/atividade/atividade-aplicada.ts`, §5 passo 1); a segunda chamada é outra aplicação, e o gatilho `atividade_aplicada_modo_imutavel` não a toca
+- 8.0 (`tutor.repository.ts`, `#quemTrava`): o Tutor da turma já pausa entre `abre_em` e `fecha_em` da prova original, também
+  para o aluno que ficou sem folha e espera a segunda chamada. É o esperado, não falha do convocado; na segunda chamada a trava
+  pega só o convocado (`convocadoDaSegundaChamada`), e esta tarefa não mexe na consulta
 
 ## Subtarefas
 

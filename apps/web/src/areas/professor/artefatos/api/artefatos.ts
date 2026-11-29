@@ -1,5 +1,6 @@
 import {
   ErrorCode,
+  MOTIVOS_DO_PDF_OCUPADO,
   artefatoResponseSchema,
   execucaoAceitaResponseSchema,
   habilidadesBnccResponseSchema,
@@ -116,7 +117,11 @@ async function erroDoPdf(resposta: Response, sinal: AbortSignal): Promise<ApiErr
     const corpo: unknown = await resposta.json()
     if (typeof corpo === 'object' && corpo !== null && 'erro' in corpo) {
       const { erro } = corpo
-      if (typeof erro === 'object' && erro !== null && 'codigo' in erro && isCodigoDeErro(erro.codigo)) return new ApiError(erro.codigo)
+      if (typeof erro === 'object' && erro !== null && 'codigo' in erro && isCodigoDeErro(erro.codigo)) {
+        // O `PDF_OCUPADO` é o único código com `motivo` no envelope (prova-no-papel, 4.0): a tela diz uma frase ao do usuário e outra aos outros dois.
+        const motivo = 'motivo' in erro ? MOTIVOS_DO_PDF_OCUPADO.find((candidato) => candidato === erro.motivo) : undefined
+        return new ApiError(erro.codigo, undefined, undefined, motivo)
+      }
     }
   } catch (erro) {
     // A leitura abortada (o prazo) não é "sem envelope": o erro sobe, e vira `TEMPO_ESGOTADO`.
@@ -163,15 +168,22 @@ export interface PdfDoArtefato {
  * JSON; a sessão é a mesma: o token vai no cabeçalho (nunca na URL, regra 50, item 7) e, recusado, é renovado uma vez.
  * Toda falha sai como `ApiError`, com código do catálogo.
  */
-export async function baixarPdfDoArtefato(id: string, titulo: string): Promise<PdfDoArtefato> {
-  const caminho = `${CAMINHO_DOS_ARTEFATOS}/${encodeURIComponent(id)}/pdf`
+export function baixarPdfDoArtefato(id: string, titulo: string): Promise<PdfDoArtefato> {
+  return baixarPdf(`${CAMINHO_DOS_ARTEFATOS}/${encodeURIComponent(id)}/pdf`, nomeDoArquivoPdf(titulo))
+}
+
+/**
+ * Um PDF da API, pela sessão: o mesmo pedido do artefato e dos cadernos da prova no papel (`GET …/papel/cadernos.pdf`). O `nomePadrao` vale quando o
+ * cabeçalho não diz um. Toda falha sai como `ApiError`, e o `PDF_OCUPADO` leva o `motivo`.
+ */
+export async function baixarPdf(caminho: string, nomePadrao: string): Promise<PdfDoArtefato> {
   let pedido = await pedirPdf(caminho)
   if (pedido.status === 401) {
     await renovarSessao()
     pedido = await pedirPdf(caminho)
   }
   if (pedido.resultado instanceof ApiError) throw pedido.resultado
-  return { arquivo: pedido.resultado, nome: pedido.nome ?? nomeDoArquivoPdf(titulo) }
+  return { arquivo: pedido.resultado, nome: pedido.nome ?? nomePadrao }
 }
 
 /** Entrega o arquivo à pessoa pelo navegador, como um download comum. O endereço temporário é solto em seguida. */

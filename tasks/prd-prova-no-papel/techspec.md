@@ -198,6 +198,13 @@ Nenhum.
 - **Acessibilidade, celular e Chromebook**: `cenarios.md` §6. Listas sem virtualizar (até 45). No Chromebook, a
   câmera do computador ou as fotos.
 
+**O painel no papel, como construído na 12.0** (Implementador, 29/11): mora no painel ao lado da atividade (o `Sheet` de `AtividadesDaTurma.tsx`, folha de baixo a 360 px), no lugar do "Acompanhar" da prova online, e
+não inline na aba: a página não rola e rola o painel ao lado, por dentro, e é isso que o e2e de 1366 × 768 mede (`soOPainelDaAbaRola` mede o `tabpanel` da aba, que fica parado com o painel aberto). A seção nova de
+`docs/interface.md` é a **1.9**, porque a 1.8 é "A Semana" e o código a cita; as tarefas 13.0, 15.0, 16.0 e 17.0 conferem a 1.9. A lista (`GET /papel/folhas`) é relida a cada 15 s com a prova aberta e a janela à vista, como o
+acompanhamento da online, porque a leitura das folhas acontece em outra tela ou em outro aparelho (RF14); a chave leva a aplicação e a pessoa da sessão, e `gcTime: 0` a tira da memória com o painel. O convite "Imprima os
+cadernos e, depois da prova, leia as folhas." aparece com a leitura terminada, com alunos e nada lido. "Imprimir caderno" (sem folha) e "Reimprimir" só existem com a prova aberta: gravam o código novo, relêem a lista e só
+então baixam o PDF do aluno (`?alunoId=`). O `PDF_OCUPADO` chega à tela com o `motivo` do envelope (`ApiError.motivo`), pelo mesmo pedido de PDF do artefato (`baixarPdf`). O link "Ler folhas" usa `caminhoDaLeituraDoProfessor` de `paths.ts` (`/ler-folhas/:atividadeAplicadaId`); a rota ainda não tem tela registrada em `routes.tsx`, e isso é da 15.0.
+
 ## 10. Testes
 
 Unidade (sorteio, conversão, faixas, leitor), integração, e2e por fotos fixas e isolamento: `cenarios.md`.

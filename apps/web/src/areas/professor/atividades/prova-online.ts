@@ -282,18 +282,19 @@ export function textoDaSituacao(aluno: Pick<AlunoNoAcompanhamento, 'situacao' | 
 }
 
 /** O aluno com o nome como a tela o escreve: dois com o mesmo nome (a contagem é do nome sem caixa nem espaço de sobra) ganham "(1 de 2)", na ordem do id. */
-export interface AlunoComNomeNaTela {
-  readonly aluno: AlunoNoAcompanhamento
+export interface ComNomeNaTela<A> {
+  readonly aluno: A
   readonly nomeNaTela: string
 }
+export type AlunoComNomeNaTela = ComNomeNaTela<AlunoNoAcompanhamento>
 
 const chaveDoNome = (nome: string): string => nome.trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR')
 
 /**
  * Os alunos em ordem de nome (o id desempata, e a ordem não depende de quem a API entregou primeiro), **nunca por situação nem por tempo**: a lista não é
- * ranking de quem acabou antes. O contrato do acompanhamento traz só o nome, sem matrícula: o homônimo se distingue por "(1 de 2)".
+ * ranking de quem acabou antes. Os contratos do acompanhamento e da lista das folhas trazem só o nome, sem matrícula: o homônimo se distingue por "(1 de 2)".
  */
-export function alunosDoAcompanhamento(alunos: readonly AlunoNoAcompanhamento[]): AlunoComNomeNaTela[] {
+export function alunosDoAcompanhamento<A extends { readonly alunoId: string; readonly nome: string }>(alunos: readonly A[]): ComNomeNaTela<A>[] {
   const ordenados = [...alunos].sort((a, b) => chaveDoNome(a.nome).localeCompare(chaveDoNome(b.nome), 'pt-BR') || (a.alunoId < b.alunoId ? -1 : a.alunoId > b.alunoId ? 1 : 0))
   const totais = new Map<string, number>()
   for (const aluno of ordenados) totais.set(chaveDoNome(aluno.nome), (totais.get(chaveDoNome(aluno.nome)) ?? 0) + 1)
