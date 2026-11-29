@@ -34,7 +34,7 @@ Decisão: pousar a `spec/avaliacao-e-correcao` na `develop`, com o push?
 Contexto: validação rodada 3 APROVADA (10 de 10 RF, sem críticos nem maiores), esteira verde, nenhum commit `Fora do processo:`. Os menores foram ao `TODO.md`.
 Opções: pousar | esperar
 Recomendo: pousar. Depois, a retro da F6 (Arquiteto 2, no térreo) ao lado do PRD da F6b `prova-no-papel` (Arquiteto).
-Segura o pouso, a retro e a F6b. Vigia ligada.
+Segura o pouso, a retro e a F6b. Vigia desligada (nada segue sem o pouso).
 ## 28/11 ~12:40 — F6 validação (rodada 2), APROVADA COM RESSALVAS: dois maiores — RESPONDIDA (28/11, nesta conversa): A, corrigir os dois agora
 Decisão: corrigir agora os dois maiores e revalidar, ou aceitar algum como ressalva?
 Contexto: 10 de 10 RF atendidos, nenhum crítico. (1) O "enviaram" da professora (`atividade-aplicada.repository.ts:114`) não conta a tentativa vencida até o `fecha_em`: em janela de um dia, ela lê "0 de 1 enviaram" e "Os alunos estão respondendo" com o aluno já em "Entregues"; contradiz a Tech Spec §5.5. Não muda nota. (2) `docs/roteiro-da-demonstracao.md:226-227` manda ler o texto antigo do Tutor. Arquivo: `validacao.md` §4, rodada 2.
