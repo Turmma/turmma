@@ -14,7 +14,7 @@ a folha já lida com outras marcas mostra as duas leituras, e "Usar a nova" mand
 - `techspec.md` §5.4, §7b (a conferência é a validação humana), §9 "Leitura"
 - `prd.md` RF8, RF11
 - `cenarios.md` §1 RF11 (e2e); §5 "Conferência", "Duas leituras"; §6
-- `docs/interface.md` 1.8 (12.0): conferir contra a tela; diferença vira divergência
+- `docs/interface.md` 1.9 (12.0): conferir contra a tela; diferença vira divergência
 - `apps/web/src/areas/professor/prova-no-papel/LeituraDeFolhas.tsx` e `fila-de-envio.ts` (15.0)
 - **O recorte da 14.0** (`QuestaoLida.recorte`, RGBA, chega à thread principal por `postMessage`): é descartado ao sair da conferência e nunca vira `toDataURL` em
   atributo, URL ou armazenamento do navegador (privacy-guardian); e a letra que o professor confirma é a única que vira resposta corrigida (conformidade-reviewer)

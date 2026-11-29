@@ -14,7 +14,7 @@ com confirmação; por cima de leitura, a tela pergunta antes de trocar.
 - `techspec.md` §9 "Painel no papel" (lançar à mão, desfazer)
 - `prd.md` RF12; caso de borda "Colegas trocaram de folha"
 - `cenarios.md` §5 "Por aluno", "Lançar à mão"; §6
-- `docs/interface.md` 1.8 (12.0): conferir contra a tela; diferença vira divergência
+- `docs/interface.md` 1.9 (12.0): conferir contra a tela; diferença vira divergência
 - `apps/web/src/areas/professor/prova-no-papel/PainelNoPapel.tsx` (12.0)
 
 ## Subtarefas

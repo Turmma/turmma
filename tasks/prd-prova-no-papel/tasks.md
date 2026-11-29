@@ -72,7 +72,7 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
 - [x] **12.0 — Painel no papel: contagens, lista, imprimir e reimprimir**
   - [x] 12.1 O painel ao lado de "Na turma"; estados e textos do `cenarios.md` §5
   - [x] 12.2 Imprimir os cadernos e reimprimir um aluno, com os estados do PDF
-  - [x] 12.3 `docs/interface.md` 1.8 (nova): as telas do professor na prova no papel
+  - [x] 12.3 `docs/interface.md` 1.9 (nova): as telas do professor na prova no papel
   - [x] 12.4 Testes
 
 - [ ] **13.0 — Lançar à mão e desfazer, por aluno, no painel**
@@ -138,7 +138,7 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
 
 A 4.0 e a 14.0 não correm juntas: as duas registram um desvio da §11 em `docs/arquitetura.md`. As tarefas de API (2.0 a
 7.0) correm em série: mexem no mesmo módulo `apps/api/src/atividade/prova-no-papel/`. O
-`docs/interface.md` é editado só pela 11.0, 12.0, 17.0 e 18.0; a 13.0, a 15.0 e a 16.0 conferem a seção 1.8 que a
+`docs/interface.md` é editado só pela 11.0, 12.0, 17.0 e 18.0; a 13.0, a 15.0 e a 16.0 conferem a seção 1.9 que a
 12.0 escreve, e a diferença vira divergência.
 
 ## Subagentes por tarefa

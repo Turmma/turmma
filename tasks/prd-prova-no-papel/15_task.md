@@ -15,7 +15,7 @@ e marcas sobem, com até 4 envios e recuo com variação, e nada da prova fica n
 - `prd.md` RF5, RF6, RF7, RF13, RF14; casos de borda "Câmera negada", "Transferido", "Mesmo nome"
 - `cenarios.md` §1 RF5, RF6 (e2e e aviso), RF7 (e2e), RF8 (a folha com dúvida não sai), RF13, c:45 (contagens locais), c:76,
   c:77; §5 "Leitura"; §6
-- `docs/interface.md` 1.8 (12.0): conferir contra a tela; diferença vira divergência
+- `docs/interface.md` 1.9 (12.0): conferir contra a tela; diferença vira divergência
 - `apps/web/src/paths.ts` (`isTelaDeFoco`, o endereço da 12.0); `apps/web/src/areas/aluno/fila-de-respostas.ts`, o molde
   da fila
 - **O leitor da 14.0** (`apps/web/src/areas/professor/prova-no-papel/leitor/abrir-leitor.ts`): `openLeitorDeFolha()` abre o worker
