@@ -7,7 +7,8 @@
 ## Objetivo
 
 `GET /papel/folhas` traz quem tem folha, a situação e as contagens; a reimpressão troca o código na mesma versão, e o
-aluno sem folha ganha a primeira na versão com menos folhas.
+aluno sem folha ganha a primeira na versão com menos folhas. Leva também as decisões do Arquiteto de 29/11 sobre o que a
+1.0 e a 2.0 deixaram: a 0071, as versões distintas e a ordem das recusas da extensão.
 
 ## Contexto necessário
 
@@ -16,6 +17,7 @@ aluno sem folha ganha a primeira na versão com menos folhas.
 - `cenarios.md` §1 RF4, c:17 (reimpressão), c:21, c:24, c:45, c:75 e c:85 (lista); §2; §4 "reimpressão × reimpressão",
   "primeira folha × primeira folha"
 - `apps/api/src/atividade/atividade-aplicada/atividade-aplicada.repository.ts`: a conferência do vínculo de hoje
+- 3.5: `techspec.md` §3 ("A 0071"), §4 (extensão), §5 passo 1; `TODO.md`, tarefa 2.0, o item de `acoes.ts`
 
 ## Subtarefas
 
@@ -24,7 +26,10 @@ aluno sem folha ganha a primeira na versão com menos folhas.
 - [ ] 3.3 — `GET /papel/folhas` com `situacao` e `contagens`
 - [ ] 3.4 — `POST …/reimpressao`: `FOR SHARE` na aplicação, `FOR UPDATE` na folha, código novo; sem folha, `ON CONFLICT …
   DO NOTHING` e relê a ativa
-- [ ] 3.5 — Testes
+- [ ] 3.5 — Decisões de 29/11: a `0071` (envio do modo nos dois sentidos; `modo` e `versoes` imutáveis), com os comentários do
+  schema, `docs/modelo-de-dados.md` e uma linha no runbook; versões distintas e `ordensPossiveis` (`distribuicao.ts`), o
+  aplicar recusando acima delas; `versoes` em `acoes.ts`
+- [ ] 3.6 — Testes
 
 ## Arquivos previstos
 
@@ -35,6 +40,9 @@ aluno sem folha ganha a primeira na versão com menos folhas.
 | `apps/api/src/atividade/atividade.module.ts` | alterado |
 | `apps/api/src/atividade/prova-no-papel/folhas.int.test.ts`, `apps/api/src/atividade/prova-no-papel/prova-no-papel-isolamento.int.test.ts` | novos |
 | `apps/api/test/contracts.test.ts` | alterado |
+| `packages/core/drizzle/0071_*.sql` e `meta/` (à mão, como a 0070); `packages/core/src/db/schema/prova-no-papel.int.test.ts`, `mvp/mvp-tables.int.test.ts`, `tentativa-atividade.ts`, `atividade-aplicada.ts` | novo; alterados |
+| `apps/api/src/atividade/prova-no-papel/distribuicao.ts` e `.test.ts`, `aplicar-no-papel.int.test.ts`; `atividade-aplicada/atividade-aplicada.service.ts`; `apps/api/src/atividade/extensao.int.test.ts` | alterados |
+| `packages/core/src/auditoria/acoes.ts`; `docs/modelo-de-dados.md`, `docs/runbook.md` | alterados |
 
 ## Testes que provam a regra
 
@@ -60,6 +68,7 @@ aluno sem folha ganha a primeira na versão com menos folhas.
 | `alunoId` da B | integração | `404`, não `23503` | — | |
 | escola sem ano em curso | integração | `404` | a aplicação é do ano anterior | |
 | coordenação nas duas rotas | integração | `403` | — | |
+| 3.5: as cinco linhas do `cenarios.md` §1 (0071, extensão encerrada, versões distintas) | banco; unidade; integração | as decisões de 29/11 | as mutações da tabela de lá | |
 
 ## Como testar
 
@@ -70,6 +79,9 @@ aluno sem folha ganha a primeira na versão com menos folhas.
 - Turma longa e alunos: `alunosComSessao` (`apps/api/test/atividade.fixture.ts`)
 - `npx vitest run --project integracao apps/api/src/atividade/prova-no-papel/folhas.int.test.ts`
 - Armadilha (item 10(b)): `esperarNaTrava` conta também quem segura a trava
+- 3.5: `prova-no-papel.int.test.ts › a tentativa no papel › na aplicação do papel só nasce…` (`recusa()`, `tentativa(c, …)`),
+  com aplicação online e `envio: 'papel'`; `extensao.int.test.ts › 0 e 121 minutos…`, com o papel encerrado por SQL e
+  `set_config`. Armadilha: o sorteio que repete consome outros números; confira os casos de sequência fixa
 
 ## Autoconferência
 

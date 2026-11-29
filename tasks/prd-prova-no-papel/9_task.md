@@ -16,6 +16,8 @@ só para os convocados, e as rotas do papel recusam o não convocado; o lote apr
 - `cenarios.md` §1 RF18; §2, a linha da segunda chamada
 - `apps/api/src/atividade/atividade-aplicada/segunda-chamada.service.ts`: `quemEnviou`
 - 2.0 (`distribuicao.ts`) e 3.0 (`folhas.repository.ts`, o alcance)
+- `techspec.md` §5 passo 1 (Arquiteto, 29/11): as versões novas saem distintas entre si e com o mesmo teto de ordens
+  possíveis (`ordensPossiveis`, da 3.0); a segunda chamada é outra aplicação, e o gatilho `atividade_aplicada_modo_imutavel` não a toca
 
 ## Subtarefas
 
