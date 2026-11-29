@@ -395,8 +395,12 @@ atividade", leva a Criados já filtrado pela turma e pelo tipo; sem atividade, o
   o tempo é o da sala. Com mais de uma versão, algum embaralhar é obrigatório, porque é ele que faz as versões
   diferirem. O erro de cada campo aparece ao lado dele ("Diga quando a prova abre.", e, no embaralhar, "Com mais de
   uma versão, embaralhe as questões ou as alternativas: é o que faz as versões diferirem."), conferido com a mesma
-  regra da API (`camposInvalidosDaProva`). O que o professor escreveu em um modo **fica** ao trocar: voltar a "No
-  computador" devolve a duração e o tempo adicional, e o pedido do papel nunca os leva. A confirmação diz "no papel"
+  regra da API (`camposInvalidosDaProva`). Versões acima das ordens distintas que o embaralhar escolhido dá à
+  atividade (só as questões: 1 questão aceita 1 versão, 2 questões aceitam até 2; com as alternativas, sempre cabem
+  as 4) são erro do campo "Versões" ("Esta prova tem poucas questões para tantas versões. Embaralhe também as
+  alternativas ou escolha menos versões."), antes de o pedido sair (`ordensPossiveis`, Tech Spec §5, passo 1).
+  O que o professor escreveu em um modo **fica** ao trocar: voltar a "No computador" devolve a duração e o tempo
+  adicional, e o pedido do papel nunca os leva. A confirmação diz "no papel"
   e as versões no resumo ("7ºA · abre 24/11 às 10:00 · fecha às 11:40 · no papel · 3 versões") e o efeito próprio:
   cada aluno ativo da turma recebe uma folha e uma versão do caderno, e ninguém responde pelo sistema. Aplicar de
   novo começa outra vez em "No computador", sem as versões nem o dia de antes. As opções de "Onde a turma faz a

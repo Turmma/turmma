@@ -17,6 +17,7 @@ import {
   TEXTO_DA_DURACAO_FORA,
   TEXTO_DA_DURACAO_OBRIGATORIA,
   TEXTO_DA_VERSAO_FORA,
+  TEXTO_DAS_VERSOES_ACIMA_DAS_ORDENS,
   TEXTO_DO_ABRE_VAZIO,
   TEXTO_DO_EMBARALHAR_DAS_VERSOES,
   TEXTO_DO_FECHA_ANTES_DE_ABRIR,
@@ -171,6 +172,19 @@ describe('a prova no papel conferida antes de enviar (prova-no-papel, 11.0; RF1)
     for (const embaralhar of [{ questoes: true, alternativas: false }, { questoes: false, alternativas: true }]) expect(conferirAProva({ ...NO_PAPEL, versoes: '4', embaralhar }).pedido).toMatchObject({ versoes: 4, embaralhar })
     expect(conferirAProva({ ...NO_PAPEL, versoes: '1' }).erros).toEqual({})
     expect(conferirAProva({ ...NO_PAPEL, versoes: '2', fecha: '2026-11-24T09:00' }).erros).toEqual({ fecha: TEXTO_DO_FECHA_ANTES_DE_ABRIR, embaralhar: TEXTO_DO_EMBARALHAR_DAS_VERSOES })
+  })
+
+  it('com o número de questões da atividade, as versões acima das ordens que o embaralhar permite são erro do campo das versões, e nenhum pedido sai (techspec §5, passo 1)', () => {
+    const soQuestoes = { questoes: true, alternativas: false }
+    expect(conferirAProva({ ...NO_PAPEL, versoes: '2', embaralhar: soQuestoes }, 1)).toEqual({ erros: { versoes: TEXTO_DAS_VERSOES_ACIMA_DAS_ORDENS } })
+    expect(conferirAProva({ ...NO_PAPEL, versoes: '3', embaralhar: soQuestoes }, 2)).toEqual({ erros: { versoes: TEXTO_DAS_VERSOES_ACIMA_DAS_ORDENS } })
+    expect(conferirAProva({ ...NO_PAPEL, versoes: '2', embaralhar: soQuestoes }, 2).pedido).toMatchObject({ versoes: 2, embaralhar: soQuestoes })
+    expect(conferirAProva({ ...NO_PAPEL, versoes: '4', embaralhar: { questoes: false, alternativas: true } }, 1).pedido).toMatchObject({ versoes: 4 })
+    // Sem embaralhar nenhum, o erro é do embaralhar, não das versões; sem o número de questões, vale só a conferência de sempre.
+    expect(conferirAProva({ ...NO_PAPEL, versoes: '2' }, 1)).toEqual({ erros: { embaralhar: TEXTO_DO_EMBARALHAR_DAS_VERSOES } })
+    expect(conferirAProva({ ...NO_PAPEL, versoes: '2', embaralhar: soQuestoes }).pedido).toMatchObject({ versoes: 2 })
+    // O texto diz o que fazer: o erro das versões some quando o professor marca as alternativas.
+    expect(TEXTO_DAS_VERSOES_ACIMA_DAS_ORDENS).toBe('Esta prova tem poucas questões para tantas versões. Embaralhe também as alternativas ou escolha menos versões.')
   })
 
   it('as versões fora de 1 a 4 (e o que não é número inteiro) são erro do campo das versões', () => {

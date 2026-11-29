@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aplicarAtividadeRequestSchema, atividadeAplicadaSchema, camposInvalidosDaProva, ENVIOS_DA_TENTATIVA, MAXIMO_DE_ALUNOS_NA_LISTA_DA_PROVA, SEM_EMBARALHAR } from './atividade-aplicada.js'
+import { aplicarAtividadeRequestSchema, atividadeAplicadaSchema, camposInvalidosDaProva, ENVIOS_DA_TENTATIVA, MAXIMO_DE_ALUNOS_NA_LISTA_DA_PROVA, ordensPossiveis, SEM_EMBARALHAR } from './atividade-aplicada.js'
 import { questaoDoLoteSchema } from './correcao.js'
 import { cabeNaFolha, DIAMETRO_DA_BOLINHA_MM, fimDaFolhaEmMm, geometriaDaFolha, MARCA_DE_CANTO_MM, MAXIMO_DE_LINHAS_DA_FOLHA, QR_DA_FOLHA_MM } from './folha.js'
 import { cadernosQuerySchema, codigoDaFolhaSchema, folhasResponseSchema, lancarRespostasRequestSchema, leituraResponseSchema, lerFolhaRequestSchema, marcaLidaSchema, reimpressaoResponseSchema } from './prova-no-papel.js'
@@ -122,6 +122,38 @@ describe('aplicar no papel: o contrato', () => {
     expect(camposInvalidosDaProva({ ...base, versoes: 3, embaralhar: { questoes: true, alternativas: false } })).toEqual([])
     expect(camposInvalidosDaProva({ ...base, versoes: 3, embaralhar: { questoes: false, alternativas: true } })).toEqual([])
     expect(camposInvalidosDaProva({ ...base, versoes: 3, embaralhar: SEM_EMBARALHAR })).toEqual(['embaralhar'])
+  })
+
+  it('com o número de questões, as versões acima das ordens distintas que o embaralhar permite são do campo `versoes`: n! só com as questões, 1 questão com 2 versões e 2 questões com 3 recusam, e as alternativas sempre dão ordens de sobra (techspec §5, passo 1)', () => {
+    const base = { avaliativa: true, janela, tempoAdicional: [], modo: 'papel_foto' } as const
+    const SO_QUESTOES = { questoes: true, alternativas: false }
+    const SO_ALTERNATIVAS = { questoes: false, alternativas: true }
+    expect(ordensPossiveis(5, SEM_EMBARALHAR)).toBe(1)
+    expect(ordensPossiveis(1, SO_QUESTOES)).toBe(1)
+    expect(ordensPossiveis(2, SO_QUESTOES)).toBe(2)
+    expect(ordensPossiveis(3, SO_QUESTOES)).toBe(6)
+    expect(ordensPossiveis(1, SO_ALTERNATIVAS)).toBe(24)
+    expect(ordensPossiveis(1, TUDO)).toBe(24)
+    expect(ordensPossiveis(2, TUDO)).toBe(2 * 24 * 24)
+    // Uma prova longa passa das 4 versões; e, a partir de 171 questões, o fatorial passa do que o número guarda e vira `Infinity` (nunca `NaN`): a recusa continua sendo só das versões a mais.
+    expect(ordensPossiveis(45, SO_QUESTOES)).toBeGreaterThan(4)
+    expect(ordensPossiveis(171, SO_QUESTOES)).toBe(Infinity)
+    expect(camposInvalidosDaProva({ ...base, embaralhar: SO_QUESTOES, versoes: 4, questoes: 171 })).toEqual([])
+    expect(camposInvalidosDaProva({ ...base, embaralhar: TUDO, versoes: 4, questoes: 400 })).toEqual([])
+    expect(camposInvalidosDaProva({ ...base, embaralhar: SO_QUESTOES, versoes: 2, questoes: 1 })).toEqual(['versoes'])
+    expect(camposInvalidosDaProva({ ...base, embaralhar: SO_QUESTOES, versoes: 3, questoes: 2 })).toEqual(['versoes'])
+    expect(camposInvalidosDaProva({ ...base, embaralhar: SO_QUESTOES, versoes: 2, questoes: 2 })).toEqual([])
+    expect(camposInvalidosDaProva({ ...base, embaralhar: SO_QUESTOES, versoes: 4, questoes: 3 })).toEqual([])
+    expect(camposInvalidosDaProva({ ...base, embaralhar: SO_QUESTOES, versoes: 4, questoes: 2 })).toEqual(['versoes'])
+    expect(camposInvalidosDaProva({ ...base, embaralhar: SO_ALTERNATIVAS, versoes: 4, questoes: 1 })).toEqual([])
+    expect(camposInvalidosDaProva({ ...base, embaralhar: TUDO, versoes: 4, questoes: 1 })).toEqual([])
+    // Sem embaralhar nenhum, o erro continua sendo do embaralhar (a conferência das versões vem antes); e sem o número de questões, a conferência é a de sempre.
+    expect(camposInvalidosDaProva({ ...base, embaralhar: SEM_EMBARALHAR, versoes: 2, questoes: 1 })).toEqual(['embaralhar'])
+    expect(camposInvalidosDaProva({ ...base, embaralhar: SO_QUESTOES, versoes: 4 })).toEqual([])
+    // Versão fora de 1 a 4 é uma recusa só.
+    expect(camposInvalidosDaProva({ ...base, embaralhar: SO_QUESTOES, versoes: 5, questoes: 1 })).toEqual(['versoes'])
+    // A prova online não tem conta de ordens: o aplicar da API confere o corpo inteiro com `questoes`, e aqui ele não recusa nada (1 questão, só as questões embaralhadas, como no papel que recusaria 2 versões).
+    expect(camposInvalidosDaProva({ avaliativa: true, janela, tempoAdicional: [], modo: 'online_objetiva', embaralhar: SO_QUESTOES, questoes: 1 })).toEqual([])
   })
 
   it('a saída da aplicação diz o modo e as versões: de 1 a 4 no papel, nulas na online, e nunca qual aluno tem qual', () => {

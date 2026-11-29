@@ -7,7 +7,7 @@ import { setupScreen, fakeNetwork, renderScreen, type FakeNetwork, type FakeResp
 import { AplicacaoDoArtefato } from './AplicacaoDoArtefato'
 import { AVISO_DA_AVALIATIVA_ABERTA, AVISO_DA_PROVA_ABERTA, EFEITO_DE_APLICAR, EFEITO_DE_APLICAR_NO_PAPEL } from './aprovar'
 import { MudarJanela, TEXTO_DE_NINGUEM_COMECOU, TEXTO_DO_TEMPO_ADICIONAL_JA_MARCADO } from './MudarJanela'
-import { TEXTO_DA_VERSAO_FORA, TEXTO_DAS_VERSOES, TEXTO_DO_ABRE_VAZIO, TEXTO_DO_EMBARALHAR_DAS_VERSOES, TEXTO_DO_FECHA_VAZIO, TEXTO_DO_TEMPO_ADICIONAL_SEM_DURACAO } from './prova-online'
+import { TEXTO_DA_VERSAO_FORA, TEXTO_DAS_VERSOES, TEXTO_DAS_VERSOES_ACIMA_DAS_ORDENS, TEXTO_DO_ABRE_VAZIO, TEXTO_DO_EMBARALHAR_DAS_VERSOES, TEXTO_DO_FECHA_VAZIO, TEXTO_DO_TEMPO_ADICIONAL_SEM_DURACAO } from './prova-online'
 
 /**
  * A tela de aplicar a prova e a mudança de janela (avaliacao-e-correcao, 10.0; RF1 a RF3): os campos da avaliativa, cada um com rótulo e erro, o tempo
@@ -732,6 +732,8 @@ describe('onde a turma faz a prova (prova-no-papel, 11.0; RF1)', () => {
     await usuario.click(within(dialogo).getByRole('radio', { name: 'No papel' }))
     await usuario.selectOptions(screen.getByRole('combobox', { name: 'Versões' }), '3')
     await usuario.click(screen.getByLabelText('Embaralhar questões'))
+    // A atividade da fixture tem uma questão: com 3 versões, as ordens distintas pedem também as alternativas.
+    await usuario.click(screen.getByLabelText('Embaralhar alternativas'))
 
     expect(within(dialogo).getByText('7ºA · abre 24/11 às 10:00 · fecha às 11:40 · no papel · 3 versões')).toBeTruthy()
     await usuario.click(within(dialogo).getByRole('button', { name: 'Aplicar à turma' }))
@@ -745,7 +747,7 @@ describe('onde a turma faz a prova (prova-no-papel, 11.0; RF1)', () => {
         modo: 'papel_foto',
         versoes: 3,
         janela: { abreEm: '2026-11-24T13:00:00.000Z', fechaEm: '2026-11-24T14:40:00.000Z' },
-        embaralhar: { questoes: true, alternativas: false },
+        embaralhar: { questoes: true, alternativas: true },
         tempoAdicional: [],
       },
     ])
@@ -782,6 +784,49 @@ describe('onde a turma faz a prova (prova-no-papel, 11.0; RF1)', () => {
     expect(rede.chamadas.filter((chamada) => chamada.metodo === 'POST')).toHaveLength(0)
   })
 
+  it('versões acima das ordens que o embaralhar permite (1 questão, 2 versões, só as questões embaralhadas) são erro do campo "Versões" antes do pedido; marcar as alternativas resolve e o pedido sai', async () => {
+    const rede = redeDeAplicar({ status: 201, corpo: { ...APLICADA, modo: 'papel_foto', versoes: 2, duracaoMin: null } })
+    const usuario = userEvent.setup()
+    const dialogo = await abrirOAplicar(usuario)
+    await usuario.click(within(dialogo).getByRole('radio', { name: /^É avaliativa/ }))
+    await usuario.click(within(dialogo).getByRole('radio', { name: 'No papel' }))
+    escreverODia('11:40')
+    await usuario.selectOptions(screen.getByRole('combobox', { name: 'Versões' }), '2')
+    await usuario.click(screen.getByLabelText('Embaralhar questões'))
+    // Antes de tentar, nenhum erro; a atividade da fixture tem uma questão só, e só as questões embaralhadas dão uma ordem.
+    expect(screen.getByRole('combobox', { name: 'Versões' }).getAttribute('aria-invalid')).toBeNull()
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Aplicar à turma' }))
+
+    const versoes = screen.getByRole('combobox', { name: 'Versões' })
+    expect(versoes.getAttribute('aria-invalid')).toBe('true')
+    expect(descritoPor(versoes)).toContain(TEXTO_DAS_VERSOES_ACIMA_DAS_ORDENS)
+    expect(rede.chamadas.filter((chamada) => chamada.metodo === 'POST')).toHaveLength(0)
+
+    await usuario.click(screen.getByLabelText('Embaralhar alternativas'))
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Aplicar à turma' }))
+    await waitFor(() => expect(corposEnviados('POST')).toHaveLength(1))
+    expect(corposEnviados('POST')[0]).toMatchObject({ modo: 'papel_foto', versoes: 2, embaralhar: { questoes: true, alternativas: true } })
+  })
+
+  it('versões acima das ordens que o embaralhar permite: escolher menos versões também resolve, o erro sai e o pedido leva a versão nova', async () => {
+    const rede = redeDeAplicar({ status: 201, corpo: { ...APLICADA, modo: 'papel_foto', versoes: 1, duracaoMin: null } })
+    const usuario = userEvent.setup()
+    const dialogo = await abrirOAplicar(usuario)
+    await usuario.click(within(dialogo).getByRole('radio', { name: /^É avaliativa/ }))
+    await usuario.click(within(dialogo).getByRole('radio', { name: 'No papel' }))
+    escreverODia('11:40')
+    await usuario.selectOptions(screen.getByRole('combobox', { name: 'Versões' }), '2')
+    await usuario.click(screen.getByLabelText('Embaralhar questões'))
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Aplicar à turma' }))
+    expect(screen.getByRole('combobox', { name: 'Versões' }).getAttribute('aria-invalid')).toBe('true')
+    expect(rede.chamadas.filter((chamada) => chamada.metodo === 'POST')).toHaveLength(0)
+
+    await usuario.selectOptions(screen.getByRole('combobox', { name: 'Versões' }), '1')
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Aplicar à turma' }))
+    await waitFor(() => expect(corposEnviados('POST')).toHaveLength(1))
+    expect(corposEnviados('POST')[0]).toMatchObject({ modo: 'papel_foto', versoes: 1, embaralhar: { questoes: true, alternativas: false } })
+  })
+
   it('dois cliques no mesmo instante em "Aplicar à turma" com "No papel" marcado mandam um pedido só, com o modo e as versões (regra 80, item 7)', async () => {
     redeDeAplicar({ status: 201, corpo: { ...APLICADA, modo: 'papel_foto', versoes: 2, duracaoMin: null } })
     const usuario = userEvent.setup()
@@ -791,6 +836,7 @@ describe('onde a turma faz a prova (prova-no-papel, 11.0; RF1)', () => {
     escreverODia('11:40')
     await usuario.selectOptions(screen.getByRole('combobox', { name: 'Versões' }), '2')
     await usuario.click(screen.getByLabelText('Embaralhar questões'))
+    await usuario.click(screen.getByLabelText('Embaralhar alternativas'))
     // O aplicar no papel gera uma folha por aluno: um segundo pedido custaria mais que no online. Os dois cliques caem antes de a tela desligar o botão, e quem segura o segundo é a trava.
     const confirmar = within(dialogo).getByRole('button', { name: 'Aplicar à turma' })
     act(() => {

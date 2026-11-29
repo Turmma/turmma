@@ -811,6 +811,7 @@ export {
   SEM_EMBARALHAR,
   tempoAdicionalCabeNaJanela,
   camposInvalidosDaProva,
+  ordensPossiveis,
   mudarJanelaRequestSchema,
   segundaChamadaRequestSchema,
   estenderTempoRequestSchema,
