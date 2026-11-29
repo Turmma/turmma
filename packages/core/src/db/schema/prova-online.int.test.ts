@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { getTableConfig, PgDialect, type PgTable } from 'drizzle-orm/pg-core'
 import pg from 'pg'
@@ -102,9 +102,15 @@ describe('a prova online no banco: o que a migration 0068 recusa', () => {
     await administrador.end()
   })
 
-  describe('o schema do Drizzle e a migration 0068 dizem o mesmo', () => {
-    /** O banco de teste sai das migrations, não do schema: o que esta migration cria é provado nos casos abaixo, e aqui o espelho em TypeScript tem de ser o mesmo texto que o `drizzle-kit` levou ao SQL. */
+  describe('o schema do Drizzle e a migration 0068 (ou a posterior que recriou o check) dizem o mesmo', () => {
+    /** O banco de teste sai das migrations, não do schema: o que a 0068 cria é provado nos casos abaixo, e aqui o espelho em TypeScript tem de ser o mesmo texto que o `drizzle-kit` levou ao SQL: o dos índices, o da 0068; o dos checks, o da 0068 ou o da migration posterior que o recriou. */
     const migration = readFileSync(join(PASTA_MIGRACOES, '0068_prova_online.sql'), 'utf8')
+    /** As migrations da 0068 em diante, da mais nova para a mais velha: um check que uma migration posterior recria (o do envio, com `papel`, na 0070) vale na que o escreveu por último. */
+    const daMaisNova = readdirSync(PASTA_MIGRACOES)
+      .filter((arquivo) => /^\d{4}_.+\.sql$/.test(arquivo) && arquivo >= '0068')
+      .sort()
+      .reverse()
+      .map((arquivo) => readFileSync(join(PASTA_MIGRACOES, arquivo), 'utf8'))
     const dialeto = new PgDialect({ casing: 'snake_case' })
     const texto = (valor: unknown): string => dialeto.sqlToQuery(valor as never).sql
     const tabelas: Array<[string, PgTable]> = [
@@ -124,7 +130,12 @@ describe('a prova online no banco: o que a migration 0068 recusa', () => {
       // O check que já existia antes da 0068 (o estado e as datas) fica de fora: só os que ela cria.
       const novosNoSchema = doSchema.filter((check) => criados.includes(check.name))
       expect(novosNoSchema.map((check) => check.name).sort()).toEqual(criados)
-      for (const check of novosNoSchema) expect(migration, check.name).toContain(`CONSTRAINT "${check.name}" CHECK (${texto(check.value)})`)
+      for (const check of novosNoSchema) {
+        const clausula = `CONSTRAINT "${check.name}" CHECK (`
+        const vigente = daMaisNova.find((sql) => sql.includes(clausula))
+        expect(vigente, `${check.name}: nenhuma migration da 0068 em diante escreve o check`).toBeDefined()
+        expect(vigente, check.name).toContain(`${clausula}${texto(check.value)})`)
+      }
     })
 
     it('cada índice com condição ou expressão que a migration cria está no schema, com as mesmas colunas e a mesma condição', () => {

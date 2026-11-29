@@ -81,6 +81,11 @@ Acompanha a `techspec.md`. Cada caso diz a camada, o que prova e a mutação que
 | — | banco: `registrada_por` com o uuid de um aluno e com o de uma pessoa da escola B: recusados | banco | tirar o gatilho de `registrada_por` |
 | — | banco: `UPDATE` de `estado` para `encerrada` em `papel_foto` sem o `set_config`: recusado; `encerrarProva` do código novo encerra; `encerrarPeloLimite` com prova no papel dá `nao_aplicavel` | banco; integração | tirar o gatilho; tirar o `set_config` do encerrar |
 | — | tempo adicional na aplicação no papel e extensão de tempo: recusados | integração | aceitar |
+| — | extensão numa prova no papel **encerrada** (por SQL, com `set_config`): `ENTRADA_INVALIDA`, não `ATIVIDADE_ENCERRADA` | integração (`extensao.int.test.ts`) | conferir o estado antes do modo |
+| RF1 | versões distintas: com o sorteador injetado devolvendo, na 2ª versão, a ordem da 1ª, ela é sorteada de novo e sai diferente; 4 versões com 3 questões e só "embaralhar questões": quatro ordens diferentes | unidade (`distribuicao.test.ts`) | aceitar a ordem repetida |
+| RF1 | só "embaralhar questões": 1 questão com 2 versões e 2 questões com 3 versões, `ENTRADA_INVALIDA` e nada gravado; 2 questões com 2 versões, aceita; 1 questão com 4 versões e "alternativas", aceita | integração | tirar a conta de ordens possíveis; contar sem as alternativas |
+| — | banco (0071): tentativa com `envio = 'papel'` em aplicação online, no INSERT e no `UPDATE OF envio`: recusada; a mesma com `atividade_aplicada_id` do papel da escola B: o erro da FK, não `23514` | banco | manter o `WHEN` |
+| — | banco (0071): `UPDATE` de `modo` (nos dois sentidos) e de `versoes` numa aplicação existente: recusado; `UPDATE` que repete o mesmo valor e o de `abre_em` passam | banco | tirar o gatilho; comparar sem `IS DISTINCT FROM` |
 | — | métricas do PDF e da leitura só com `escola_id` | unidade | rótulo com `professorId` |
 | §6 | aluno que saiu da turma antes do dia da prova, com folha do aplicar: a folha continua lida e lançada (esperado, pela folha ativa); a lista o traz | integração | exigir vínculo ativo para quem tem folha ativa |
 | — | arquivo do titular: `folha_resposta` com versão e datas, sem `codigo`; `origem` e `anulada` nas duas versões; sem `registrada_por` | integração (`arquivo-do-titular.int.test.ts`) | incluir o `codigo` |
