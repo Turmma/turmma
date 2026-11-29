@@ -1,9 +1,9 @@
 # Estado da execução — prova-no-papel
 
 ## Agora
-- **Espero:** a resposta do Joaquim no terminal do `Arquiteto 2` (retro de avaliacao-e-correcao, propostas M1 a M3 e duas linhas ao `TODO.md`, perguntadas 29/11 ~00:48; o `retro.md` existe no térreo, sem commit). PRD aprovado (`d9e2a889`, D89), Tech Spec e revisão da spec aprovadas em 7 rodadas (`839a1aa8`); o `Arquiteto` parou antes do `criar-tasks`, que espera o `retro.md` na branch. Vigia desligada: tudo espera o Joaquim.
-- **Devo ainda:** com o `RELATÓRIO` da retro e o commit dela na `develop`, `git -C <andar> merge develop` e o push (passo 8, "A retro"). A referência da folha de resposta está em `docs/referencias/f6b/` (`3d951159`).
-- **Base:** `spec/prova-no-papel` em `d23ecaaf` (a develop depois do pouso da F6, esteira 46217157089 verde)
+- **Espero:** a hora: a construção começa às 04:07 de 29/11 (tarefas avisadas às 03:37, `a29e5ea3`, 19 tarefas). Na primeira vigia depois dela, sem palavra do Joaquim no meu terminal nem no do `Arquiteto`, parte a 1.0 (tronco, porte grande) na linha 1. A 19.0 para no Joaquim (imprimir e fotografar 24 folhas). Vigia ligada.
+- **Devo ainda:** M1 e M2 da retro da F6 ficam no `TODO.md`, por correção (fora desta spec). A referência da folha de resposta está em `docs/referencias/f6b/` (`3d951159`).
+- **Base:** `spec/prova-no-papel` em `a29e5ea3`
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
