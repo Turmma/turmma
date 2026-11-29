@@ -53,6 +53,9 @@ export const TABELAS_DO_MVP_NA_ORDEM_DE_LIMPEZA = [
   'tempo_adicional',
   'extensao_de_tempo',
   'convocado_da_segunda_chamada',
+  // A prova no papel (prova-no-papel): a folha aponta para a versão da prova, e as duas, para a atividade aplicada.
+  'folha_resposta',
+  'versao_da_prova',
   'tentativa_atividade',
   'sinal_tutor',
   'mensagem_tutor',

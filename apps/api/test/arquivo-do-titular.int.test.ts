@@ -1333,6 +1333,105 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
     })
   })
 
+  describe('a prova no papel (prova-no-papel, 1.0)', () => {
+    const CODIGO_BASE32 = (): string => randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase()
+
+    /** As duas versões da prova, que a folha referencia: a versão é do caderno, e não entra no arquivo de ninguém. */
+    async function comVersoes(cenario: Cenario, aplicada: string): Promise<void> {
+      const { anoLetivoId } = cenario.escola
+      for (const numero of [1, 2]) {
+        await bancada.pool.query('insert into versao_da_prova (escola_id, ano_letivo_id, atividade_aplicada_id, numero, ordem) values ($1, $2, $3, $4, $5::jsonb)', [cenario.escolaId, anoLetivoId, aplicada, numero, JSON.stringify({ questoes: [0], alternativas: [[0, 1, 2, 3]] })])
+      }
+    }
+    const folha = (cenario: Cenario, aplicada: string, alunoId: string, codigo: string, versao: number, substituida = false) =>
+      inserir(
+        `insert into folha_resposta (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, versao, codigo, substituida_em) values ($1, $2, $3, $4, $5, $6, ${substituida ? 'now()' : 'null'}) returning id`,
+        [cenario.escolaId, cenario.escola.anoLetivoId, aplicada, alunoId, versao, codigo],
+      )
+    const linhasDe = (escolaId: string, pedido: string, versao: 'completa' | 'coordenacao', tabela: string) => ((documento(escolaId, pedido, versao)['tabelas'] as Record<string, Array<Record<string, unknown>>>)[tabela] ?? [])
+
+    it('as folhas do aluno vão com a versão e as datas, a substituída também, e o código do QR não vai em nenhuma das duas versões; a do colega não', async () => {
+      const cenario = await novaEscola()
+      const aluno = await pessoa(cenario, 'aluno', 'Aluno')
+      const colega = await pessoa(cenario, 'aluno', 'Colega')
+      const professor = await pessoa(cenario, 'professor', 'Professor')
+      const { aplicada } = await atividadeAplicada(cenario, professor.id)
+      await comVersoes(cenario, aplicada)
+      const codigos = { primeira: CODIGO_BASE32(), segunda: CODIGO_BASE32(), colega: CODIGO_BASE32() }
+      const primeira = await folha(cenario, aplicada, aluno.id, codigos.primeira, 1, true)
+      const segunda = await folha(cenario, aplicada, aluno.id, codigos.segunda, 2)
+      const doColega = await folha(cenario, aplicada, colega.id, codigos.colega, 1)
+      await bancada.pool.query('update usuario set desativado_em = now() where id = $1', [aluno.id])
+      const pedido = await pedidoPronto(cenario, aluno)
+      for (const versao of ['completa', 'coordenacao'] as const) {
+        const linhas = linhasDe(cenario.escolaId, pedido, versao, 'folha_resposta')
+        expect(linhas.map((linha) => linha['id']).sort(), versao).toEqual([primeira, segunda].sort())
+        expect(Object.keys(linhas[0] ?? {}).sort(), versao).toEqual(['anoLetivoId', 'atividadeAplicadaId', 'criadaEm', 'id', 'substituidaEm', 'versao'].map((nome) => nome.replace(/[A-Z]/g, (letra) => `_${letra.toLowerCase()}`)).sort())
+        const dasLinhas = Object.fromEntries(linhas.map((linha) => [linha['id'], linha]))
+        expect(dasLinhas[primeira]?.['versao']).toBe(1)
+        expect(dasLinhas[primeira]?.['substituida_em']).not.toBeNull()
+        expect(dasLinhas[segunda]?.['versao']).toBe(2)
+        expect(dasLinhas[segunda]?.['substituida_em']).toBeNull()
+        // O valor do código procurado no arquivo inteiro: em coluna nenhuma, em nenhuma tabela.
+        const texto = textoDoObjeto(cenario.escolaId, pedido, versao)
+        for (const codigo of Object.values(codigos)) expect(texto, `${versao} ${codigo}`).not.toContain(codigo)
+        expect(texto, versao).not.toContain(doColega)
+      }
+    })
+
+    it('a origem e a anulada da resposta vão nas duas versões, a questão em branco com alternativa nula também, e quem registrou, o professor, não vai', async () => {
+      const cenario = await novaEscola()
+      const aluno = await pessoa(cenario, 'aluno', 'Aluno')
+      const professor = await pessoa(cenario, 'professor', 'Professor')
+      const { aplicada } = await atividadeAplicada(cenario, professor.id)
+      const { anoLetivoId } = cenario.escola
+      await bancada.pool.query('insert into tentativa_atividade (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id) values ($1, $2, $3, $4)', [cenario.escolaId, anoLetivoId, aplicada, aluno.id])
+      const resposta = (questao: number, alternativa: number | null, origem: string, anulada: boolean) =>
+        inserir(
+          'insert into resposta_atividade (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, questao, alternativa, origem, registrada_por, anulada) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id',
+          [cenario.escolaId, anoLetivoId, aplicada, aluno.id, questao, alternativa, origem, professor.id, anulada],
+        )
+      const lida = await resposta(1, 2, 'leitura', false)
+      const anulada = await resposta(2, null, 'manual', true)
+      await bancada.pool.query('update usuario set desativado_em = now() where id = $1', [aluno.id])
+      const pedido = await pedidoPronto(cenario, aluno)
+      for (const versao of ['completa', 'coordenacao'] as const) {
+        const linhas = Object.fromEntries(linhasDe(cenario.escolaId, pedido, versao, 'resposta_atividade').map((linha) => [linha['id'], linha]))
+        expect(linhas[lida], versao).toMatchObject({ alternativa: 2, origem: 'leitura', anulada: false })
+        expect(linhas[anulada], versao).toMatchObject({ alternativa: null, origem: 'manual', anulada: true })
+        expect(textoDoObjeto(cenario.escolaId, pedido, versao), versao).not.toContain(professor.id)
+        expect(Object.keys(linhas[lida] ?? {}), versao).not.toContain('registrada_por')
+      }
+    })
+
+    it('regressão: a folha de outra escola não entra no arquivo, mesmo com o mesmo código e a mesma matrícula (o isolamento em si é da FK `(escola_id, aluno_id)`, provada em `prova-no-papel.int.test.ts`)', async () => {
+      const a = await novaEscola()
+      const b = await novaEscola()
+      const alunoA = await pessoa(a, 'aluno', 'Aluno')
+      const alunoB = await pessoa(b, 'aluno', 'Aluno')
+      const professorA = await pessoa(a, 'professor', 'Professor')
+      const professorB = await pessoa(b, 'professor', 'Professor')
+      const { aplicada: aplicadaA } = await atividadeAplicada(a, professorA.id)
+      const { aplicada: aplicadaB } = await atividadeAplicada(b, professorB.id)
+      await comVersoes(a, aplicadaA)
+      await comVersoes(b, aplicadaB)
+      // A mesma matrícula nas duas escolas (ela é única por escola, nunca globalmente), como a escola real tem.
+      const matricula = `mat-${MARCA}-${randomUUID().slice(0, 6)}`
+      for (const [escolaId, aluno] of [[a.escolaId, alunoA], [b.escolaId, alunoB]] as const) {
+        await inserir('insert into credencial_matricula (escola_id, usuario_id, matricula, senha_hash) values ($1, $2, $3, $4) returning id', [escolaId, aluno.id, matricula, sentinela('senha-hash-da-matricula')])
+      }
+      const codigo = CODIGO_BASE32()
+      const daA = await folha(a, aplicadaA, alunoA.id, codigo, 1)
+      const daB = await folha(b, aplicadaB, alunoB.id, codigo, 1)
+      await bancada.pool.query('update usuario set desativado_em = now() where id = $1', [alunoA.id])
+      const pedido = await pedidoPronto(a, alunoA)
+      for (const versao of ['completa', 'coordenacao'] as const) {
+        expect(linhasDe(a.escolaId, pedido, versao, 'folha_resposta').map((linha) => linha['id']), versao).toEqual([daA])
+        expect(textoDoObjeto(a.escolaId, pedido, versao), versao).not.toContain(daB)
+      }
+    })
+  })
+
   describe('versão da escola (RF12)', () => {
     it('o tempo adicional vai na versão da escola (a exceção declarada, art. 18), com o percentual e sem quem concedeu, e a extensão da turma não', async () => {
       const cenario = await novaEscola()

@@ -5,6 +5,9 @@ import { artefato } from './artefato.js'
 import { escola } from './escola.js'
 import { turma } from './turma.js'
 
+/** O modo da aplicação (regra 60, item 3): a prova online de hoje, ou a prova no papel lida por foto (F6b). O tipo compartilhado entra com a 2.0. */
+export type ModoDaAplicacao = 'online_objetiva' | 'papel_foto'
+
 /**
  * A atividade que o professor aplicou a uma turma (MVP, A3). É a "Avaliação" do modelo definitivo, fina: só o modo online
  * objetiva, sem item nem peso próprios, porque as questões são as do artefato, que não muda depois de gravado.
@@ -35,6 +38,10 @@ import { turma } from './turma.js'
  * turma e artefato: o índice das abertas deixa a segunda chamada de fora (a original e ela convivem), e outro índice garante
  * uma segunda chamada aberta por original. O índice `(fecha_em)` das provas abertas é o da rotina que encerra a vencida
  * (não começa por escola: a rotina varre todas, só ids).
+ *
+ * **A prova no papel** (prova-no-papel, 1.0; Tech Spec, seção 3): `modo` (`online_objetiva` por padrão, ou `papel_foto`) e `versoes` (1 a 4, só no papel). No papel a aplicação é avaliativa, tem janela, não tem duração, e
+ * `versoes > 1` só com algum embaralhamento (as versões diferem pela ordem). O gatilho `atividade_aplicada_encerrar_papel` (escrito à mão na 0070) só deixa a `aberta` do papel passar a `encerrada` com
+ * `set_config('educa.encerra_papel', 'sim', true)` na transação: o código anterior, que não conhece o papel, não encerra a prova nem pela rotina nem pela professora.
  */
 export const atividadeAplicada = pgTable(
   'atividade_aplicada',
@@ -57,6 +64,8 @@ export const atividadeAplicada = pgTable(
     embaralharQuestoes: boolean().notNull().default(false),
     embaralharAlternativas: boolean().notNull().default(false),
     segundaChamadaDe: uuid(),
+    modo: text().$type<ModoDaAplicacao>().notNull().default('online_objetiva'),
+    versoes: smallint(),
   },
   (tabela) => [
     unique('atividade_aplicada_escola_id_unico').on(tabela.escolaId, tabela.id),
@@ -87,6 +96,12 @@ export const atividadeAplicada = pgTable(
     check('atividade_aplicada_janela_ordenada', sql`${tabela.abreEm} is null or ${tabela.abreEm} < ${tabela.fechaEm}`),
     check('atividade_aplicada_duracao_valida', sql`${tabela.duracaoMin} is null or (${tabela.duracaoMin} between 5 and 300 and ${tabela.abreEm} is not null)`),
     check('atividade_aplicada_prova_so_na_avaliativa', sql`${tabela.avaliativa} or (${tabela.abreEm} is null and ${tabela.duracaoMin} is null and not ${tabela.embaralharQuestoes} and not ${tabela.embaralharAlternativas} and ${tabela.segundaChamadaDe} is null)`),
+    // A prova no papel (prova-no-papel, 1.0; Tech Spec, seção 3): o modo, e o que a prova no papel exige da aplicação.
+    check('atividade_aplicada_modo_valido', sql`${tabela.modo} in ('online_objetiva', 'papel_foto')`),
+    check('atividade_aplicada_papel_avaliativa_com_janela', sql`${tabela.modo} = 'online_objetiva' or (${tabela.avaliativa} and ${tabela.abreEm} is not null)`),
+    check('atividade_aplicada_papel_sem_duracao', sql`${tabela.modo} = 'online_objetiva' or ${tabela.duracaoMin} is null`),
+    check('atividade_aplicada_versoes_do_modo', sql`(${tabela.modo} = 'papel_foto') = (${tabela.versoes} is not null) and (${tabela.versoes} is null or ${tabela.versoes} between 1 and 4)`),
+    check('atividade_aplicada_versoes_embaralham', sql`${tabela.versoes} is null or ${tabela.versoes} = 1 or ${tabela.embaralharQuestoes} or ${tabela.embaralharAlternativas}`),
     check('atividade_aplicada_encerrada_tem_data', sql`(${tabela.estado} = 'encerrada') = (${tabela.encerradaEm} is not null)`),
   ],
 )

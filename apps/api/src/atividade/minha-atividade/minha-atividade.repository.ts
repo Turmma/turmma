@@ -347,12 +347,14 @@ export class MinhaAtividadeRepository {
   }
 
   /** As respostas do aluno da sessão na atividade, em ordem de questão. */
-  respostas(atividadeAplicadaId: string): Promise<RespostaLida[]> {
-    return this.banco
+  async respostas(atividadeAplicadaId: string): Promise<RespostaLida[]> {
+    const linhas = await this.banco
       .select(COLUNAS_DA_RESPOSTA)
       .from(respostaAtividade)
       .where(this.#minha(respostaAtividade, atividadeAplicadaId))
       .orderBy(asc(respostaAtividade.questao))
+    // Só as linhas com letra (prova-no-papel, 1.0; Tech Spec §7b): a sem alternativa é o branco lido ou lançado da prova no papel, que o aluno não lê como resposta. A 10.0 dá a ela e à anulada o diagnóstico.
+    return linhas.flatMap(({ alternativa, ...resto }) => (alternativa === null ? [] : [{ ...resto, alternativa }]))
   }
 
   /**
@@ -383,8 +385,9 @@ export class MinhaAtividadeRepository {
             .select(COLUNAS_DA_RESPOSTA)
             .from(respostaAtividade)
             .where(and(this.#minha(respostaAtividade, atividadeAplicadaId), eq(respostaAtividade.questao, questao)))
-    if (lida === undefined) throw new InvariantException('resposta não gravada')
-    return lida
+    // O `insert` desta rota grava sempre uma letra, e o gatilho da 0070 recusa o que a tentativa do papel receberia sem origem: a linha sem alternativa não chega aqui, e a checagem só estreita o tipo.
+    if (lida === undefined || lida.alternativa === null) throw new InvariantException('resposta não gravada')
+    return { ...lida, alternativa: lida.alternativa }
   }
 
   /** Marca o envio da tentativa do aluno da sessão, com a hora do banco e `envio = 'aluno'`, uma vez só: a já enviada fica com a primeira hora. */

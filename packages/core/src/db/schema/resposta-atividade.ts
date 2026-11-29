@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { bigint, check, foreignKey, index, pgTable, smallint, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { bigint, boolean, check, foreignKey, index, pgTable, smallint, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { escola } from './escola.js'
 import { tentativaAtividade } from './tentativa-atividade.js'
 
@@ -20,6 +20,10 @@ import { tentativaAtividade } from './tentativa-atividade.js'
  * - A tentativa por FK composta `(escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id)`, `on delete cascade`: não
  *   existe resposta sem tentativa, nem de aluno ou atividade de outra escola, e ela some com a tentativa (que some com
  *   o aluno eliminado).
+ * - **A prova no papel** (prova-no-papel, 1.0; Tech Spec, seção 3): `origem` diz como a resposta entrou (`leitura`: a folha lida sem dúvida; `conferida`: a dúvida que o professor resolveu na tela; `manual`: lançada à mão) e
+ *   `registrada_por` é quem a registrou (o professor da sessão, nunca o corpo; sem FK, como `aplicada_por`: o gatilho `resposta_atividade_registrada_por_da_equipe` o confere, e a eliminação da pessoa não apaga a resposta). As
+ *   duas nascem juntas, ou nenhuma (a online não tem). `alternativa` nula é a questão **em branco** lida ou lançada (só com origem, que diz quem viu o branco); `anulada` conta como erro e só com origem `conferida` ou `manual`:
+ *   a IA não decide anulação, e a leitura sozinha não a produz. O gatilho `resposta_atividade_origem_no_papel` (0070) exige `origem` na resposta cuja tentativa tem `envio = 'papel'` (lê a tentativa pela chave única; a tentativa da aplicação `papel_foto` só nasce com esse envio, pelo gatilho `tentativa_atividade_envio_do_modo`).
  * - **Não guarda se está certa.** O certo e o errado saem da comparação com o gabarito, na correção, e só chegam ao
  *   aluno depois da aprovação do lote. Só objetiva: não existe coluna de texto, e nada aqui é discursiva (D55).
  */
@@ -34,9 +38,12 @@ export const respostaAtividade = pgTable(
     atividadeAplicadaId: uuid().notNull(),
     alunoId: uuid().notNull(),
     questao: smallint().notNull(),
-    alternativa: smallint().notNull(),
+    alternativa: smallint(),
     sequencia: bigint({ mode: 'number' }).notNull().default(0),
     respondidaEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    origem: text().$type<'leitura' | 'conferida' | 'manual'>(),
+    registradaPor: uuid(),
+    anulada: boolean().notNull().default(false),
   },
   (tabela) => [
     foreignKey({
@@ -50,5 +57,10 @@ export const respostaAtividade = pgTable(
     // 20 é `MAXIMO_DE_QUESTOES_POR_ATIVIDADE`, e 0 a 3, as `ALTERNATIVAS_POR_QUESTAO` do contrato (`packages/shared`).
     check('resposta_atividade_questao_valida', sql`${tabela.questao} between 1 and 20`),
     check('resposta_atividade_alternativa_valida', sql`${tabela.alternativa} between 0 and 3`),
+    // A prova no papel (prova-no-papel, 1.0): como a resposta entrou e quem a registrou.
+    check('resposta_atividade_origem_valida', sql`${tabela.origem} is null or ${tabela.origem} in ('leitura', 'conferida', 'manual')`),
+    check('resposta_atividade_origem_e_autor_juntos', sql`(${tabela.origem} is null) = (${tabela.registradaPor} is null)`),
+    check('resposta_atividade_alternativa_nula_so_com_origem', sql`${tabela.alternativa} is not null or ${tabela.origem} is not null`),
+    check('resposta_atividade_anulada_valida', sql`not ${tabela.anulada} or (${tabela.alternativa} is null and ${tabela.origem} in ('conferida', 'manual'))`),
   ],
 )

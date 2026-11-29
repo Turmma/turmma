@@ -665,6 +665,46 @@ describe('retencao.expurgar-escola e sistema.expurgar-dado-pessoal', () => {
     })
   })
 
+  describe('a prova no papel (prova-no-papel, 1.0)', () => {
+    /** A folha ativa e a substituída do aluno, e a tentativa dele, no ano e na atividade dados; a versão da prova que a folha referencia fica com a aplicação. */
+    async function folhaDe(escola: Escola, ano: { anoId: string; turmaId: string; disciplinaId: string }): Promise<{ contagens: () => Promise<Record<string, number>> }> {
+      const trabalho = await trabalhoDoAluno(escola, ano, escola.alunoId)
+      const base = [escola.escolaId, ano.anoId, trabalho.atividadeAplicadaId]
+      await bancada.pool.query('insert into versao_da_prova (escola_id, ano_letivo_id, atividade_aplicada_id, numero, ordem) values ($1, $2, $3, 1, $4::jsonb)', [...base, JSON.stringify({ questoes: [0], alternativas: [[0, 1, 2, 3]] })])
+      const folha = (alunoId: string, codigo: string, substituida: boolean) =>
+        bancada.pool.query(`insert into folha_resposta (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, versao, codigo, substituida_em) values ($1, $2, $3, $4, 1, $5, ${substituida ? 'now()' : 'null'})`, [...base, alunoId, codigo])
+      const codigo = () => randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase()
+      await folha(escola.alunoId, codigo(), true)
+      await folha(escola.alunoId, codigo(), false)
+      // O aluno que faltou tem folha e não tem tentativa: a folha não sai em cascata com a tentativa, e só o passo próprio a apaga.
+      await folha(await alunoNovo(escola.escolaId), codigo(), false)
+      const contagens = async (): Promise<Record<string, number>> => {
+        const resultado: Record<string, number> = {}
+        for (const tabela of ['folha_resposta', 'versao_da_prova', 'tentativa_atividade']) {
+          resultado[tabela] = Number((await bancada.pool.query<{ total: string }>(`select count(*) as total from ${tabela} where atividade_aplicada_id = $1`, [trabalho.atividadeAplicadaId])).rows[0]?.total)
+        }
+        return resultado
+      }
+      return { contagens }
+    }
+
+    it('o ano vencido apaga as folhas do aluno (a ativa e a substituída) com a tentativa, e a do aluno que faltou, que não tem tentativa, e deixa a versão da prova; o ano dentro do prazo e a outra escola não perdem nada', async () => {
+      const a = await escolaNova()
+      const b = await escolaNova()
+      const meses = CATEGORIAS_DE_RETENCAO.trabalho_do_aluno.padrao
+      const vencido = await folhaDe(a, await anoQueTerminou(a, QUARTA_1H, `${String(meses)} months 1 day`))
+      const dentro = await folhaDe(a, await anoQueTerminou(a, QUARTA_1H, `${String(meses)} months - 1 day`))
+      const deB = await folhaDe(b, await anoQueTerminou(b, QUARTA_1H, `${String(meses)} months 1 day`))
+      const cheio = { folha_resposta: 3, versao_da_prova: 1, tentativa_atividade: 1 }
+      expect(await vencido.contagens()).toEqual(cheio)
+
+      await rodar(a.escolaId, expurgo(relogioEm(QUARTA_1H)))
+      expect(await vencido.contagens()).toEqual({ folha_resposta: 0, versao_da_prova: 1, tentativa_atividade: 0 })
+      expect(await dentro.contagens()).toEqual(cheio)
+      expect(await deB.contagens()).toEqual(cheio)
+    })
+  })
+
   describe('ajuste da escola', () => {
     it('encurtar o prazo em A tira a linha de A e mantém a de B, com a mesma idade; aumentar depois não devolve nada', async () => {
       const a = await escolaNova()

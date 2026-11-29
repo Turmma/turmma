@@ -20,6 +20,8 @@ export interface ProvaVencida {
  *
  * - `escolasComProvaVencida` é a **única consulta sem escopo** da rotina: devolve só os ids das escolas, com o pulso fresco numa visão só do banco (com o pulso parado há mais de 30 s, ou sem linha de pulso, devolve vazio: nada encerra durante uma queda).
  * - `vencidasDaEscola` e `abertasComJanelaVencidaHa` são do job de uma escola e da medição dela: escola e ano são os do contexto, nunca de um argumento (regra 10, item 3).
+ * - **As três só olham a prova online** (`modo = 'online_objetiva'`; prova-no-papel, 1.0; Tech Spec §7c): a prova no papel não tem relógio de aluno, e quem a encerra é a professora, depois de ler as folhas. O filtro vem na consulta, antes do
+ *   `limit` do lote: o papel vencido e esquecido não ocupa as vagas das provas online, não acende o alerta "Prova vencida ainda aberta" nem faz a escola entrar na rotina.
  */
 export class ProvasVencidasRepository {
   constructor(private readonly banco: Database | DatabaseTransaction) {}
@@ -36,6 +38,7 @@ export class ProvasVencidasRepository {
       .where(
         and(
           eq(atividadeAplicada.avaliativa, true),
+          eq(atividadeAplicada.modo, 'online_objetiva'),
           eq(atividadeAplicada.estado, 'aberta'),
           isNotNull(atividadeAplicada.fechaEm),
           lt(atividadeAplicada.fechaEm, sql`now()`),
@@ -74,6 +77,7 @@ export class ProvasVencidasRepository {
           eq(atividadeAplicada.escolaId, requireEscolaId()),
           eq(atividadeAplicada.anoLetivoId, requireAnoEmCurso()),
           eq(atividadeAplicada.avaliativa, true),
+          eq(atividadeAplicada.modo, 'online_objetiva'),
           eq(atividadeAplicada.estado, 'aberta'),
           isNotNull(atividadeAplicada.fechaEm),
           lt(atividadeAplicada.fechaEm, corte),

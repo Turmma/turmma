@@ -321,6 +321,8 @@ export type { AlvoDoExpurgoDaEscola, CategoriaDoExpurgo, EliminacoesEnfileiradas
 export { CronEscolasRepository } from './cron/cron-escolas.repository.js'
 export * from './db/schema/mvp/tables.js'
 export { convocadoDaSegundaChamada, extensaoDeTempo, indisponibilidade, pulsoDaApi, saidaDaAba, tempoAdicional } from './db/schema/prova-online.js'
+export { folhaResposta, versaoDaProva } from './db/schema/prova-no-papel.js'
+export type { ModoDaAplicacao } from './db/schema/atividade-aplicada.js'
 export { contaExterna, PROVEDORES_EXTERNOS } from './db/schema/conta-externa.js'
 export type { ProvedorExterno } from './db/schema/conta-externa.js'
 export { provedorEscola } from './db/schema/provedor-escola.js'

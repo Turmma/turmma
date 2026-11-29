@@ -61,6 +61,10 @@ export const CLASSIFICACAO_DAS_TABELAS: Readonly<Record<string, ClassificacaoDaT
   tempo_adicional: categoria(['trabalho_do_aluno'], 'aluno_id'),
   extensao_de_tempo: categoria(['trabalho_do_aluno'], 'aluno_id'),
   convocado_da_segunda_chamada: categoria(['trabalho_do_aluno'], 'aluno_id'),
+  // A prova no papel (prova-no-papel, 1.0): a folha do aluno sai com o ano encerrado além do prazo e com o aluno eliminado (`on delete cascade`), como a tentativa, e entra no arquivo pelo `aluno_id`, sem o `codigo` do QR (identificador técnico,
+  // D85) e com a versão e as datas. A versão da prova (`versao_da_prova`) é só a ordem das questões e das alternativas do caderno: não tem pessoa, e fica enquanto a aplicação existir.
+  folha_resposta: categoria(['trabalho_do_aluno'], 'aluno_id'),
+  versao_da_prova: SEM_PESSOA,
   // Fato global do nosso sistema, sem escola e sem pessoa: a queda da API e o pulso que a mede. A indisponibilidade sai aos 13 meses (2.0).
   pulso_da_api: SEM_PESSOA,
   indisponibilidade: SEM_PESSOA,

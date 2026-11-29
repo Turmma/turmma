@@ -521,6 +521,30 @@ ao servidor nem é gravada** (D89). A dúvida é conferida na hora, pelo recorte
 no lançamento manual. Cada resposta guarda como entrou (lida, conferida ou lançada à mão), com quem e quando (D83, F6b;
 o desenho das colunas é da Tech Spec da F6b).
 
+**O que a migration 0070 cria (prova-no-papel, 1.0).** O desenho é o da Tech Spec, seção 3; as colunas, tabelas e checks estão
+em `packages/core/src/db/schema/` e a migration em `packages/core/drizzle/0070_prova_no_papel.sql`.
+
+```
+atividade_aplicada  + modo ('online_objetiva' padrão | 'papel_foto'), versoes? (1 a 4, só no papel)
+tentativa_atividade   envio aceita também 'papel' (a tentativa nasce já enviada, sem limite)
+resposta_atividade  + alternativa?, origem? (leitura | conferida | manual), registrada_por?, anulada (padrão false)
+versao_da_prova     → escola*, anoLetivo*, atividadeAplicada*, numero* (1 a 4), ordem*      — sem pessoa
+folha_resposta      → escola*, anoLetivo*, atividadeAplicada*, aluno*, versao*, codigo*, criadaEm*, substituidaEm?
+```
+
+- **Aplicação.** O papel é sempre avaliativo, tem janela e não tem duração; `versoes` existe só nele, vai de 1 a 4 e, acima de 1,
+  exige embaralhar questões ou alternativas (senão as versões seriam a mesma prova). A aplicação de antes da 0070 é `online_objetiva`.
+- **Resposta.** `alternativa` nula é a questão em branco **lida ou lançada**; a linha só existe com `origem` e `registrada_por`
+  (as duas juntas ou nenhuma). `anulada` conta como erro e só com `origem` conferida ou manual, sem alternativa. A resposta da online
+  não muda: letra de 0 a 3, sem origem e sem autor.
+- **Gatilhos.** Na aplicação do papel só nasce tentativa com `envio = 'papel'` e só nasce resposta com `origem`; `registrada_por` é
+  professor ou coordenação da escola (`exigir_equipe_da_escola`); e o papel só passa de `aberta` a `encerrada` dentro de uma
+  transação que pôs a marca `educa.encerra_papel` (o `encerrarProva` da 7.0), de modo que a rotina das vencidas e o código anterior
+  não o encerram. A rotina das vencidas só alcança `online_objetiva`.
+- **Folha.** `codigo` é único na escola (inclusive o da folha substituída) e há **uma folha ativa por aluno e aplicação**: a
+  reimpressão marca a anterior com `substituida_em` e cria a nova. A folha é **trabalho do aluno**: sai com a tentativa no expurgo
+  do ano e com o aluno na eliminação, e entra no arquivo do titular com a versão e as datas, **sem o `codigo`**. Nada aqui guarda imagem (D89).
+
 ## Agentes
 
 ```

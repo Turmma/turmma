@@ -17,7 +17,7 @@ export type FuncaoSuspensa = () => Promise<boolean>
 
 /**
  * O que a rotina fez com uma aplicação: `encerrada`; `nao_vencida` (o fim efetivo ainda não chegou: a extensão, a queda ou o limite de alguém o empurraram); `pulso_velho` (a API ficou
- * mais de 30 s sem pulsar, e nada encerra durante uma queda); `nao_aplicavel` (já encerrada, não avaliativa ou sem janela).
+ * mais de 30 s sem pulsar, e nada encerra durante uma queda); `nao_aplicavel` (já encerrada, não avaliativa, sem janela, ou prova no papel: ela não tem relógio de aluno, e quem a encerra é a professora).
  */
 export type DesfechoDaRotina = 'encerrada' | 'nao_vencida' | 'pulso_velho' | 'nao_aplicavel'
 
@@ -89,7 +89,7 @@ export function fimEfetivo(fechaEm: Date, extensoes: readonly ExtensaoDoLimite[]
  * `atividade.encerrada_pelo_limite`, **uma por aplicação e sem aluno**: a contagem de tentativas vencidas, nunca quais.
  */
 export async function encerrarPeloLimite(tx: DatabaseTransaction, aplicacao: AplicacaoDaRotina, suspensa: FuncaoSuspensa): Promise<DesfechoDaRotina> {
-  if (aplicacao.estado !== 'aberta' || !aplicacao.avaliativa || aplicacao.fechaEm === null) return 'nao_aplicavel'
+  if (aplicacao.estado !== 'aberta' || !aplicacao.avaliativa || aplicacao.modo !== 'online_objetiva' || aplicacao.fechaEm === null) return 'nao_aplicavel'
   const { agora, pulsoVelho, extensoes, vencidas, ultimoLimite } = await limitesLidos(tx, aplicacao.id, aplicacao.fechaEm)
   if (pulsoVelho) return 'pulso_velho'
   if (agora.getTime() < fimEfetivo(aplicacao.fechaEm, extensoes, ultimoLimite).getTime()) return 'nao_vencida'

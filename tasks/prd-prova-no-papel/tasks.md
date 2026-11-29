@@ -8,7 +8,7 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
 
 ## Lista
 
-- [ ] **1.0 — O banco aceita a prova no papel e recusa o inválido, e a rotina das vencidas não a toca**
+- [x] **1.0 — O banco aceita a prova no papel e recusa o inválido, e a rotina das vencidas não a toca**
   - [ ] 1.1 Migration `0070_prova_no_papel` e o schema Drizzle (techspec §3)
   - [ ] 1.2 Classificação, expurgo, arquivo do titular e as exceções do `architecture.test.ts`; `docs/modelo-de-dados.md`
   - [ ] 1.3 As consultas das vencidas filtram `online_objetiva`; `encerrarPeloLimite` dá `nao_aplicavel`

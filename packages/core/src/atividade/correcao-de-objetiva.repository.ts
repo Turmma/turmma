@@ -68,7 +68,8 @@ export class CorrecaoDeObjetivaRepository {
       .from(respostaAtividade)
       .where(and(eq(respostaAtividade.escolaId, escolaId), eq(respostaAtividade.anoLetivoId, anoLetivoId), eq(respostaAtividade.atividadeAplicadaId, atividadeAplicadaId), alunoId === undefined ? undefined : eq(respostaAtividade.alunoId, alunoId)))
     const porAluno = new Map<string, Map<number, number>>(tentativas.map((tentativa) => [tentativa.alunoId, new Map<number, number>()]))
-    for (const resposta of respostas) porAluno.get(resposta.alunoId)?.set(resposta.questao, resposta.alternativa)
+    // A linha sem alternativa é o branco lido ou lançado da prova no papel (prova-no-papel, 1.0): não marca nada, como a questão sem linha. A 7.0 dá a ela, e à anulada, o tratamento da correção.
+    for (const resposta of respostas) if (resposta.alternativa !== null) porAluno.get(resposta.alunoId)?.set(resposta.questao, resposta.alternativa)
     return porAluno
   }
 

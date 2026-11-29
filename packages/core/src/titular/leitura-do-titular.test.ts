@@ -120,6 +120,29 @@ describe('LEITURAS_DO_ARQUIVO: a forma das leituras', () => {
     expect(instrucoes[0]).toMatch(/^select (.+) from resposta_atividade t /)
     expect((instrucoes[0]?.match(/^select (.+) from resposta_atividade t /)?.[1] ?? '').split(', ')).toEqual((leitura?.colunas ?? []).map((coluna) => `t.${coluna}`))
   })
+  /** As colunas que o `select` da leitura da tabela lê, na ordem em que as lê. */
+  const colunasLidas = (tabela: string): string[] => {
+    const leitura = LEITURAS_DO_ARQUIVO[tabela]
+    const consultas = leitura === undefined ? [] : leitura.consultas({ ...alvo, versao: 'completa' })
+    expect(consultas, tabela).toHaveLength(1)
+    const instrucao = new PgDialect().sqlToQuery(consultas[0] as never).sql
+    return (new RegExp(`^select (.+) from ${tabela} t `).exec(instrucao)?.[1] ?? '').split(', ')
+  }
+
+  it('a prova no papel no arquivo (prova-no-papel, 1.0): o `select` da folha, da resposta e da aplicação lê exatamente as colunas que a lista declara, e o código do QR e o autor do registro ficam em `fora`', () => {
+    for (const tabela of ['folha_resposta', 'resposta_atividade', 'atividade_aplicada']) {
+      expect(colunasLidas(tabela), tabela).toEqual((LEITURAS_DO_ARQUIVO[tabela]?.colunas ?? []).map((coluna) => `t.${coluna}`))
+    }
+  })
+
+  it('a folha da prova no papel sai com a versão e as datas, sem o código do QR, e a resposta sai sem quem a registrou (D85)', () => {
+    expect(LEITURAS_DO_ARQUIVO.folha_resposta?.colunas).toEqual(['id', 'ano_letivo_id', 'atividade_aplicada_id', 'versao', 'criada_em', 'substituida_em'])
+    expect(Object.keys(LEITURAS_DO_ARQUIVO.folha_resposta?.fora ?? {})).toContain('codigo')
+    expect(Object.keys(LEITURAS_DO_ARQUIVO.resposta_atividade?.fora ?? {})).toContain('registrada_por')
+    expect(LEITURAS_DO_ARQUIVO.resposta_atividade?.colunas).not.toContain('registrada_por')
+    expect(LEITURAS_DO_ARQUIVO.atividade_aplicada?.colunas).toEqual(expect.arrayContaining(['modo', 'versoes']))
+  })
+
   describe('a leitura por alvo da auditoria (D85, acesso-e-convites 11.0)', () => {
     const AS_SETE = ['aluno.transferido', 'lista.transferida', 'usuario.nome_corrigido', 'lista.nome_corrigido', 'senha_provisoria.gerada', 'senha_provisoria.usada', 'usuario.email_corrigido']
     const dialeto = new PgDialect()

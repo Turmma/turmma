@@ -36,6 +36,7 @@ export const TABELAS_DO_NUCLEO = [
   'execucaoAgente',
   'expurgoExecucao',
   'extensaoDeTempo',
+  'folhaResposta',
   'habilidadeBncc',
   'habilidadeDaSecao',
   'importacaoPlanilha',
@@ -77,5 +78,6 @@ export const TABELAS_DO_NUCLEO = [
   'usoInfraDiario',
   'usuario',
   'validacaoDoLote',
+  'versaoDaProva',
   'vinculo',
 ]

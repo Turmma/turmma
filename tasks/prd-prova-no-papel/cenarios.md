@@ -90,6 +90,8 @@ Acompanha a `techspec.md`. Cada caso diz a camada, o que prova e a mutação que
 | — | medida: dois PDFs de 45 alunos na instância, duração e atraso do event loop no documento da tarefa | medida | — |
 | — | k6 `infra/k6/prova-online.js` com a 0070: p95 de `put_fluxo_normal_ms` abaixo de `LIMITE_P95_DO_PUT_MS` e comparado à base; `put_falhas_fora_da_queda` zero; resultado no documento da tarefa | carga | — |
 
+Com a 1.0, a leitura das respostas ignora a linha sem `alternativa` (o branco lido e a anulada): a correção de objetiva (`respostasPorAluno`) não a conta como resposta, e `respostas` e `responder` do aluno não a devolvem. O caso é `prova-no-papel.int.test.ts › a correção não conta o branco lido…` e `prova-online-aluno.int.test.ts › a linha sem letra…`; o diagnóstico da linha é da 7.0 e da 10.0.
+
 ## 2. Isolamento
 
 Cada linha vale para as rotas novas: `folhas`, `cadernos.pdf`, `reimpressao`, `leituras/:codigo`, `respostas` (PUT e DELETE).

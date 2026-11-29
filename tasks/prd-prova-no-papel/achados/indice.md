@@ -37,3 +37,14 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2026-11-29 02:41:43 | `revisor-geral` | 6ª | REPROVADO | `revisao-spec` | O aluno nunca vê o resultado da prova no papel. A falha está em `techspec.md` §7b (linha 120) e §9 (linhas 155 e 156), e em `cenarios.md` §1, linha 55. |
 | 2026-11-29 02:43:49 | `revisor-geral` | 7ª | APROVADO | `revisao-spec` | Rota de foco depois da aprovação. Se o aluno do papel digitar a rota de foco (`/prova`), `provaEmFocoQueryOptions` recebe `comecou: true` e monta… |
 | 2026-11-29 02:44:10 | `test-engineer` | 7ª | APROVADO | `revisao-spec` | `cenarios.md:77`: incluir no caso do banco "tentativa com `envio = 'papel'` sem `enviada_em` (ou sem `iniciada_em`): recusada". Se o check trocado for escrito… |
+| 2026-11-29 06:07:49 | `conformidade-reviewer` | 1ª | APROVADO | `1_task` | `packages/core/src/db/schema/mvp/mvp-tables.int.test.ts:1222`: hoje o teste confere a definição do check de `origem` com `toContain`. Hoje isso já trava um… |
+| 2026-11-29 06:07:53 | `tenancy-guardian` | 1ª | APROVADO | `1_task` | `packages/core/drizzle/0070_prova_no_papel.sql:90`: a consulta do gatilho `exigir_envio_papel_na_prova_no_papel` lê a aplicação só pelo `id`: |
+| 2026-11-29 06:08:26 | `privacy-guardian` | 1ª | APROVADO | `1_task` | O professor não acha no próprio arquivo as respostas que ele lançou. `resposta_atividade.registrada_por` não entra no arquivo de quem registrou. O item 2 do… |
+| 2026-11-29 06:08:31 | `infra-guardian` | 1ª | REPROVADO | `1_task` | `packages/core/drizzle/0070_prova_no_papel.sql:4` |
+| 2026-11-29 06:08:38 | `revisor-geral` | 1ª | APROVADO | `1_task` | "Arquivos previstos" diz uma coisa e o diff faz outra. |
+| 2026-11-29 06:11:06 | `test-engineer` | 1ª | REPROVADO | `1_task` | `packages/core/drizzle/0070_prova_no_papel.sql:112`: o gatilho `resposta_atividade_registrada_por_da_equipe` dispara em `AFTER INSERT OR UPDATE OF "escola_id",… |
+| 2026-11-29 06:39:11 | `privacy-guardian` | 2ª | APROVADO | `1_task` | Seguem valendo as da rodada 1 que estão no `TODO.md`. A do gerador base32 de Crockford nos testes também vale para a fábrica `codigo()` nova em… |
+| 2026-11-29 06:39:12 | `infra-guardian` | 2ª | APROVADO | `1_task` | nenhuma nova. As da 1ª rodada estão registradas no `TODO.md`, na seção "Da prova no papel (F6b), tarefa 1.0, fora dela", com dono. |
+| 2026-11-29 06:39:43 | `conformidade-reviewer` | 2ª | APROVADO | `1_task` | as da 1ª rodada estão no TODO.md com dono; nenhuma nova |
+| 2026-11-29 06:39:43 | `revisor-geral` | 2ª | APROVADO | `1_task` | O `encerrar-provas.int.test.ts` não foi mexido nesta rodada. Na rodada anterior, `infra-guardian` e `test-engineer` reprovaram, e o diff mostra o que mudou… |
+| 2026-11-29 06:39:48 | `test-engineer` | 2ª | APROVADO | `1_task` | `apps/api/test/arquivo-do-titular.int.test.ts:1418-1422`: a matrícula repetida é só montagem, porque o arquivo não lê `credencial_matricula` para escolher as… |

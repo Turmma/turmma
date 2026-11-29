@@ -55,6 +55,10 @@ resposta_atividade  + origem text? (leitura | conferida | manual), registrada_po
 - Migration `0070_prova_no_papel`, à mão, com `lock_timeout` de 5 s; checks em tabela existente `NOT VALID` e
   `VALIDATE`, como a 0068. O encerrar do papel põe o `set_config`.
 
+Com a 1.0, a leitura das respostas ignora a linha sem `alternativa` (o branco lido e a anulada): `respostasPorAluno` da correção de objetiva (`correcao-de-objetiva.repository.ts`) e `respostas` e `responder` de `MinhaAtividadeRepository` (`minha-atividade.repository.ts`) só estreitam o tipo, porque `alternativa` passou a aceitar nulo. A 7.0 e a 10.0 dão a essa linha o diagnóstico e o que o aluno vê.
+
+`folhaResposta` e `versaoDaProva` entram em `tools/guardas/tabelas-do-nucleo.mjs`, que a guarda `tabelas-do-nucleo.test.ts` exige para toda tabela nova.
+
 ## 4. API
 
 Prefixo `/v1/atividades-aplicadas/:id`. Um só `404 FOLHA_NAO_E_DESTA_PROVA`, para código e `alunoId`.
@@ -137,6 +141,8 @@ anulada conta como respondida e errada, fora de "mesma alternativa em todas". O 
 | Tutor | `#quemTrava`; sem `limite_base_em`, solta no `fecha_em` |
 | Volta do código | o código anterior: encerramento automático e `comecar`, os gatilhos barram (o job falha e repete; o alerta da vencida conta o papel); a correção contaria o branco como erro; o aluno veria a leitura. Runbook, "Voltar o código da prova no papel": não encerrar nem aprovar prova no papel |
 | Métrica | `prova_papel.pdf.duracao`, `.pdf.atraso_event_loop`, `.pdf.recusa` por motivo, `.leitura` por resultado |
+
+O gatilho `resposta_atividade_origem_no_papel` lê a **tentativa** pela chave única `(escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id)`, e não a aplicação pela chave primária: o `envio = 'papel'` está na tentativa. É uma leitura de índice por `PUT` online, só quando a resposta chega sem `origem` (o `WHEN` deixa de fora a que chega com ela), e a carga da 1.5 a mede.
 
 ## 8. Uso de IA
 

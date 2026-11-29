@@ -1439,6 +1439,38 @@ A 4.0 **não tem migration**: usa as colunas e a tabela `orcamento_ia_do_mes` qu
 
 **Depois:** nada a registrar.
 
+## Voltar o código da prova no papel (rollback)
+
+*Procedimento, não alerta: não há regra própria em `infra/grafana/alertas/`; o sinal de que algo foi feito errado é o alerta "Prova vencida ainda aberta" (seção própria, acima) e o log `prova.nao_encerrada` do `worker-lote`.
+Vale para a volta da versão que conhece a prova no papel (prova-no-papel, tarefa 1.0 em diante: `atividade_aplicada.modo`, `versoes`, `versao_da_prova`, `folha_resposta`, `resposta_atividade.origem`, `registrada_por` e `anulada`)
+para o código anterior, com a migration `0070` já aplicada. A `0070` só expande e o código anterior a ignora: **não há nada a reverter no banco**, e por isso não há bloco de SQL.*
+
+**Deploy e volta fora do horário letivo** (regra 80, item 9).
+
+**O que o código anterior faz com a prova no papel que a 0070 deixou.** Cada frase tem o caso que a prova, em `packages/core/src/db/schema/prova-no-papel.int.test.ts` e `apps/worker/test/encerrar-provas.int.test.ts`:
+
+- **O encerramento automático.** O código anterior lista a prova no papel vencida como a online e tenta encerrá-la. O gatilho `atividade_aplicada_encerrar_papel` recusa a passagem de `aberta` a `encerrada` sem a marca `educa.encerra_papel` na transação
+  (`o encerramento da prova no papel › a aplicação do papel só passa de aberta a encerrada…`): a prova **segue aberta**, com a professora podendo ler as folhas. O job que tem uma prova que não encerra encerra as outras, conta a falha pelo id da prova, falha no fim e a fila repete (`apps/worker/test/encerrar-provas.int.test.ts` › `a prova que falha ao encerrar não segura as outras…`, com um gatilho de teste que lança no lugar do da 0070). A prova online encerra sem a marca, como sempre.
+- **O alerta da prova vencida.** O medidor anterior conta a prova no papel vencida (a versão nova só conta a online: `a prova no papel não é da rotina › o medidor prova.aberta_alem_do_fim conta a online vencida e não o papel vencido`). Com o código
+  anterior, "Prova vencida ainda aberta" dispara por escola enquanto houver papel vencido aberto. É falso positivo esperado: **não o silencie nem encerre a prova para apagá-lo**; a professora encerra ao fim da leitura, e a versão nova volta a não contar o papel.
+- **O `comecar` do aluno.** O código anterior cria a tentativa sem `envio`, e o gatilho `tentativa_atividade_envio_do_modo` recusa na aplicação do papel (`a tentativa no papel › na aplicação do papel só nasce tentativa…`). O aluno não
+  consegue começar a prova no papel pelo caminho online, que é o certo.
+- **A resposta.** A resposta que o código anterior grava na tentativa do papel, inclusive o `upsert` do `PUT`, é recusada pelo gatilho `resposta_atividade_origem_no_papel` antes do `on conflict`, e **não sobrescreve** a leitura
+  (`a resposta no papel › a resposta de tentativa exige origem, inclusive o upsert do código anterior…`).
+- **A correção do lote.** O código anterior conta a linha sem letra (o branco lido, ou a anulada) como resposta errada, e não a distingue. A versão nova ignora a linha sem letra (`quem lê a resposta sem letra › a correção não conta o branco lido…`).
+  **Não aprove o lote de correção de uma prova no papel com o código anterior no ar.**
+- **O que o aluno vê.** O código anterior não conhece a prova no papel: se o aluno abrir `prova`, a leitura aparece como resposta dele. A versão nova a omite (`prova-online-aluno.int.test.ts › a linha sem letra… não sai em prova`).
+
+**Na volta para a versão nova (roll-forward):** não há bloco a rodar. A rotina volta a filtrar `online_objetiva`, o medidor volta a não contar o papel, e as folhas, as versões e as respostas lidas continuam como estavam.
+
+**Não faça:**
+- **encerrar** nem **aprovar o lote** de prova no papel enquanto o código anterior estiver no ar: o encerramento falha pelo gatilho, e a aprovação sairia de uma correção que contaria o branco como erro;
+- apagar ou editar à mão linha de `versao_da_prova`, `folha_resposta` ou `resposta_atividade` "para a prova voltar a ser online": a folha é trabalho do aluno e a leitura, o registro de quem a conferiu (D56);
+- `DROP` de coluna, tabela, check ou gatilho da `0070` "para voltar ao estado de antes": a contração é de uma tarefa própria, depois de o código novo estar em produção;
+- desligar o gatilho `atividade_aplicada_encerrar_papel` para a rotina anterior "funcionar": ele é o que impede o encerramento automático de uma prova cuja leitura ainda não terminou.
+
+**Depois:** registre no `TODO.md` a janela da volta e as provas no papel que estavam abertas (só contagem por escola), e confira que cada uma foi encerrada pela professora, e não pela rotina.
+
 ## A D62 na subida: o `worker-ia` parado (procedimento)
 
 *Procedimento, não alerta: não há regra própria em `infra/grafana/alertas/`; o sinal é o healthcheck do `worker-ia` (o batimento não bate) e, com a fila esperando, o alerta "Job

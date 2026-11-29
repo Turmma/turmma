@@ -23,6 +23,8 @@ import { usuario } from './usuario.js'
  *   retomada; `saidas_da_aba` é a contagem **por tentativa** da saída da aba, só em prova (D70; as chaves já contadas estão em
  *   `saida_da_aba`); `envio` diz como foi enviada (`aluno`, `limite` ou `encerramento`). A tentativa anterior à coluna fica
  *   sem `limite_base_em` e sem `envio`.
+ * - **A prova no papel** (prova-no-papel, 1.0; Tech Spec, seção 3): `envio = 'papel'` é a tentativa que a leitura da folha ou o lançamento à mão criou, já com `iniciada_em` e `enviada_em` (o check do envio os exige) e sem
+ *   `limite_base_em`. O gatilho `tentativa_atividade_envio_do_modo` (escrito à mão na 0070, `BEFORE INSERT OR UPDATE OF envio`) só deixa a aplicação `papel_foto` ter tentativa com `envio = 'papel'`: é o que fecha o `comecar` do código anterior.
  */
 export const tentativaAtividade = pgTable(
   'tentativa_atividade',
@@ -53,7 +55,9 @@ export const tentativaAtividade = pgTable(
     // chave única começa pelo ano e pela aplicação, e não serve a quem só tem o aluno (F3, tarefa 5.0).
     index('tentativa_atividade_aluno_idx').on(tabela.escolaId, tabela.alunoId),
     check('tentativa_atividade_envio_depois_do_inicio', sql`${tabela.enviadaEm} is null or ${tabela.enviadaEm} >= ${tabela.iniciadaEm}`),
-    check('tentativa_atividade_envio_valido', sql`${tabela.envio} is null or (${tabela.envio} in ('aluno', 'limite', 'encerramento') and ${tabela.enviadaEm} is not null)`),
+    check('tentativa_atividade_envio_valido', sql`${tabela.envio} is null or (${tabela.envio} in ('aluno', 'limite', 'encerramento', 'papel') and ${tabela.enviadaEm} is not null)`),
+    // A prova no papel não tem relógio de aluno: a tentativa nasce enviada, na leitura, e sem limite.
+    check('tentativa_atividade_papel_sem_limite', sql`${tabela.envio} is distinct from 'papel' or ${tabela.limiteBaseEm} is null`),
     check('tentativa_atividade_saidas_nao_negativas', sql`${tabela.saidasDaAba} >= 0`),
   ],
 )

@@ -220,6 +220,23 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
       expect(depois.comecou && depois.tempo.envio).toBeNull()
     })
 
+    it('a linha sem letra (o branco lido da prova no papel, prova-no-papel 1.0) não sai em `prova`, e a resposta do aluno na outra questão segue como antes', async () => {
+      await pulsar()
+      const id = await aplicarProva()
+      await rotas.comecar(ana, id)
+      expect((await rotas.responder(ana, id, 1, 2)).status).toBe(200)
+      // O branco lido (origem e autor, sem alternativa) e a letra lida, postos por SQL: o aluno online nunca os grava.
+      for (const [questao, alternativa] of [[2, null], [3, 1]] as const) {
+        await sql(
+          "insert into resposta_atividade (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, questao, alternativa, origem, registrada_por) values ($1, $2, $3, $4, $5, $6, 'leitura', $7)",
+          [a.escolaId, a.anoLetivoId, id, ana.usuarioId, questao, alternativa, a.professora.usuarioId],
+        )
+      }
+      const lida = provaOnlineResponseSchema.parse((await rotas.prova(ana, id)).corpo)
+      expect(lida.comecou && lida.respostas.map(({ questao }) => questao)).toEqual([1, 3])
+      expect(await contarRespostas(id)).toBe(3)
+    })
+
     it('o tempo adicional do aluno vira só a duração dele: 60 em `prova` e `minhas-atividades` para +50%, sem "adicional" nem percentual, e o colega lê 40', async () => {
       await pulsar()
       const id = await aplicarProva({ janela: janelaEm(-5, 200), duracaoMin: 40, tempoAdicional: [adicional(ana.usuarioId, 50)] })

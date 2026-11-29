@@ -506,12 +506,16 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
       )
       expect(gatilhos).toEqual([
         { tabela: 'atividade_aplicada', nome: 'atividade_aplicada_aplicada_por_da_equipe', funcao: 'exigir_equipe_da_escola', coluna: 'aplicada_por', adiado: false },
+        { tabela: 'atividade_aplicada', nome: 'atividade_aplicada_encerrar_papel', funcao: 'exigir_marca_para_encerrar_papel', coluna: '', adiado: false },
         { tabela: 'atividade_aplicada', nome: 'atividade_aplicada_so_do_que_pode_ir_ao_aluno', funcao: 'exigir_artefato_que_pode_ir_ao_aluno', coluna: '', adiado: false },
         { tabela: 'correcao', nome: 'correcao_destaque_aberto_por_da_equipe', funcao: 'exigir_equipe_da_escola', coluna: 'destaque_aberto_por', adiado: false },
         { tabela: 'entrega', nome: 'entrega_decidida_por_da_equipe', funcao: 'exigir_equipe_da_escola', coluna: 'decidida_por', adiado: false },
         { tabela: 'entrega', nome: 'entrega_lote_aprovado_com_validacao', funcao: 'exigir_validacao_do_lote_aprovado', coluna: '', adiado: true },
+        { tabela: 'resposta_atividade', nome: 'resposta_atividade_origem_no_papel', funcao: 'exigir_origem_na_resposta_do_papel', coluna: '', adiado: false },
+        { tabela: 'resposta_atividade', nome: 'resposta_atividade_registrada_por_da_equipe', funcao: 'exigir_equipe_da_escola', coluna: 'registrada_por', adiado: false },
         { tabela: 'suspensao_de_funcao', nome: 'suspensao_de_funcao_retomada_por_da_escola', funcao: 'exigir_usuario_da_escola', coluna: 'retomada_por', adiado: false },
         { tabela: 'suspensao_de_funcao', nome: 'suspensao_de_funcao_suspensa_por_da_escola', funcao: 'exigir_usuario_da_escola', coluna: 'suspensa_por', adiado: false },
+        { tabela: 'tentativa_atividade', nome: 'tentativa_atividade_envio_do_modo', funcao: 'exigir_envio_papel_na_prova_no_papel', coluna: '', adiado: false },
         { tabela: 'validacao_do_lote', nome: 'validacao_do_lote_confirmada_por_da_equipe', funcao: 'exigir_equipe_da_escola', coluna: 'confirmada_por', adiado: false },
         { tabela: 'validacao_do_lote', nome: 'validacao_do_lote_destaques_do_lote', funcao: 'exigir_destaques_do_lote_abertos', coluna: '', adiado: false },
       ])
@@ -544,6 +548,7 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
         'material.excluido_por',
         'mensagem_tutor.aluno_id',
         'resposta_atividade.aluno_id',
+        'resposta_atividade.registrada_por',
         'sinal_tutor.aluno_id',
         'suspensao_de_funcao.retomada_por',
         'suspensao_de_funcao.suspensa_por',
@@ -1208,11 +1213,13 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
         [[...TABELAS_DO_MVP]],
       )
       expect(rows).toEqual([])
-      // A resposta do aluno é só a alternativa marcada: não há coluna de texto onde uma discursiva caberia.
+      // A resposta do aluno é só a alternativa marcada: não há coluna de texto onde uma discursiva caberia. A única de texto é `origem` (prova-no-papel, 1.0: como a resposta entrou), presa por check a três valores fixos.
       const { rows: colunas } = await cliente.query<{ column_name: string }>(
-        "select column_name from information_schema.columns where table_schema = 'public' and table_name in ('resposta_atividade', 'correcao') and data_type in ('text', 'character varying')",
+        "select column_name from information_schema.columns where table_schema = 'public' and table_name in ('resposta_atividade', 'correcao') and data_type in ('text', 'character varying') and column_name <> 'origem'",
       )
       expect(colunas).toEqual([])
+      const { rows: origem } = await cliente.query<{ definicao: string }>("select pg_get_constraintdef(oid) as definicao from pg_constraint where conname = 'resposta_atividade_origem_valida'")
+      expect(origem.map((linha) => linha.definicao)).toEqual(["CHECK (((origem IS NULL) OR (origem = ANY (ARRAY['leitura'::text, 'conferida'::text, 'manual'::text]))))"])
     })
   })
 

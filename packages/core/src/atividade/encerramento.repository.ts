@@ -4,7 +4,7 @@ import { requireAnoEmCurso } from '../context/ano-em-curso.js'
 import { requireEscolaId } from '../context/context-escola.js'
 import type { Database, DatabaseTransaction } from '../db/database.js'
 import { artefato } from '../db/schema/artefato.js'
-import { atividadeAplicada } from '../db/schema/atividade-aplicada.js'
+import { atividadeAplicada, type ModoDaAplicacao } from '../db/schema/atividade-aplicada.js'
 import { extensaoDeTempo } from '../db/schema/prova-online.js'
 import { tentativaAtividade } from '../db/schema/tentativa-atividade.js'
 
@@ -20,6 +20,8 @@ export interface AplicacaoTravada {
 /** A aplicação que a rotina trava: a travada de sempre, e o que decide se está vencida. */
 export interface AplicacaoDaRotina extends AplicacaoTravada {
   readonly avaliativa: boolean
+  /** A prova no papel não é da rotina: ela não tem relógio de aluno, e a professora a encerra (prova-no-papel, 1.0). */
+  readonly modo: ModoDaAplicacao
   /** Nulo na avaliativa de antes da F6, sem janela: a rotina não a encerra. */
   readonly fechaEm: Date | null
 }
@@ -63,6 +65,7 @@ export class EncerramentoDaProvaRepository {
         disciplinaId: artefato.disciplinaId,
         conteudo: artefato.conteudo,
         avaliativa: atividadeAplicada.avaliativa,
+        modo: atividadeAplicada.modo,
         fechaEm: atividadeAplicada.fechaEm,
       })
       .from(atividadeAplicada)

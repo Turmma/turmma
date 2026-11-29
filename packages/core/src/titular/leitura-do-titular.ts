@@ -353,12 +353,22 @@ export const LEITURAS_DO_ARQUIVO: Readonly<Record<string, LeituraDaTabela>> = {
       sql`select ${selectColumns('id', 'ano_letivo_id', 'atividade_aplicada_id')} from convocado_da_segunda_chamada t where t.escola_id = ${escolaId} and t.aluno_id = ${titularId}`,
     ],
   },
+  // A folha da prova no papel (prova-no-papel, 1.0): a versão sorteada e as datas, pelo `aluno_id`. O `codigo` do QR não entra (identificador técnico, como uma chave: quem o tem lê a folha), e nenhuma versão da prova (`versao_da_prova`) é do aluno.
+  folha_resposta: {
+    descricao: 'As folhas de resposta das provas no papel que foram impressas para você',
+    colunas: ['id', 'ano_letivo_id', 'atividade_aplicada_id', 'versao', 'criada_em', 'substituida_em'],
+    fora: { escola_id: ESCOPO, aluno_id: 'o próprio titular', codigo: 'o código do QR da folha: identificador técnico, que dá a leitura da folha a quem o tem; nunca entra' },
+    consultas: ({ escolaId, titularId }) => [
+      sql`select ${selectColumns('id', 'ano_letivo_id', 'atividade_aplicada_id', 'versao', 'criada_em', 'substituida_em')} from folha_resposta t where t.escola_id = ${escolaId} and t.aluno_id = ${titularId}`,
+    ],
+  },
+  // `origem` (como a resposta entrou: lida, conferida ou lançada à mão) e `anulada` vão **nas duas versões**; `registrada_por`, o professor que a registrou, é o id de outra pessoa e não entra (D85). `alternativa` nula é a questão em branco.
   resposta_atividade: {
     descricao: 'As suas respostas nas atividades',
-    colunas: ['id', 'ano_letivo_id', 'atividade_aplicada_id', 'questao', 'alternativa', 'sequencia', 'respondida_em'],
-    fora: { escola_id: ESCOPO, aluno_id: 'o próprio titular' },
+    colunas: ['id', 'ano_letivo_id', 'atividade_aplicada_id', 'questao', 'alternativa', 'sequencia', 'respondida_em', 'origem', 'anulada'],
+    fora: { escola_id: ESCOPO, aluno_id: 'o próprio titular', registrada_por: OUTRA_PESSOA },
     consultas: ({ escolaId, titularId }) => [
-      sql`select ${selectColumns('id', 'ano_letivo_id', 'atividade_aplicada_id', 'questao', 'alternativa', 'sequencia', 'respondida_em')} from resposta_atividade t where t.escola_id = ${escolaId} and t.aluno_id = ${titularId}`,
+      sql`select ${selectColumns('id', 'ano_letivo_id', 'atividade_aplicada_id', 'questao', 'alternativa', 'sequencia', 'respondida_em', 'origem', 'anulada')} from resposta_atividade t where t.escola_id = ${escolaId} and t.aluno_id = ${titularId}`,
     ],
   },
   correcao: {
@@ -412,10 +422,10 @@ export const LEITURAS_DO_ARQUIVO: Readonly<Record<string, LeituraDaTabela>> = {
   },
   atividade_aplicada: {
     descricao: 'As atividades que você aplicou à turma',
-    colunas: ['id', 'ano_letivo_id', 'turma_id', 'artefato_id', 'avaliativa', 'estado', 'aplicada_em', 'encerrada_em', 'abre_em', 'fecha_em', 'duracao_min', 'embaralhar_questoes', 'embaralhar_alternativas', 'segunda_chamada_de'],
+    colunas: ['id', 'ano_letivo_id', 'turma_id', 'artefato_id', 'avaliativa', 'estado', 'aplicada_em', 'encerrada_em', 'abre_em', 'fecha_em', 'duracao_min', 'embaralhar_questoes', 'embaralhar_alternativas', 'segunda_chamada_de', 'modo', 'versoes'],
     fora: { escola_id: ESCOPO, aplicada_por: 'o próprio titular' },
     consultas: ({ escolaId, titularId }) => [
-      sql`select ${selectColumns('id', 'ano_letivo_id', 'turma_id', 'artefato_id', 'avaliativa', 'estado', 'aplicada_em', 'encerrada_em', 'abre_em', 'fecha_em', 'duracao_min', 'embaralhar_questoes', 'embaralhar_alternativas', 'segunda_chamada_de')} from atividade_aplicada t where t.escola_id = ${escolaId} and t.aplicada_por = ${titularId}`,
+      sql`select ${selectColumns('id', 'ano_letivo_id', 'turma_id', 'artefato_id', 'avaliativa', 'estado', 'aplicada_em', 'encerrada_em', 'abre_em', 'fecha_em', 'duracao_min', 'embaralhar_questoes', 'embaralhar_alternativas', 'segunda_chamada_de', 'modo', 'versoes')} from atividade_aplicada t where t.escola_id = ${escolaId} and t.aplicada_por = ${titularId}`,
     ],
   },
   validacao_do_lote: {

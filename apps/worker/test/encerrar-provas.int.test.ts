@@ -344,7 +344,7 @@ describe('a rotina que encerra a prova vencida', () => {
 
     it('o que não é da rotina volta como não aplicável, sem ler nada: a já encerrada, a que não é avaliativa e a sem janela', async () => {
       await pulsar()
-      const base: Parameters<typeof encerrarPeloLimite>[1] = { id: randomUUID(), turmaId: a.turma, estado: 'aberta', disciplinaId: a.quimica, conteudo: {}, avaliativa: true, fechaEm: em(60) }
+      const base: Parameters<typeof encerrarPeloLimite>[1] = { id: randomUUID(), turmaId: a.turma, estado: 'aberta', disciplinaId: a.quimica, conteudo: {}, avaliativa: true, modo: 'online_objetiva', fechaEm: em(60) }
       const desfecho = (mudanca: Partial<typeof base>) =>
         runInContext({ requisicaoId: randomUUID(), escolaId: a.escolaId, anoLetivoId: a.anoLetivoId }, () =>
           filas.banco.transaction((tx) => encerrarPeloLimite(tx, { ...base, ...mudanca }, () => Promise.resolve(false))),
@@ -697,6 +697,81 @@ describe('a rotina que encerra a prova vencida', () => {
       await rodarJob(a.escolaId)
     })
   })
+  describe('a prova no papel não é da rotina (prova-no-papel, 1.0; Tech Spec §7c)', () => {
+    const noContexto = <Resultado>(escolaId: string, anoLetivoId: string, trabalho: () => Promise<Resultado>): Promise<Resultado> =>
+      runInContext({ requisicaoId: randomUUID(), escolaId, anoLetivoId }, trabalho)
+
+    /** Uma prova vencida da escola, no papel: a vencida de sempre, convertida por SQL (o papel não tem duração e tem uma versão). */
+    async function papelVencido(escola: EscolaComAssistente, fechouHaMin = 10): Promise<string> {
+      const id = await provaVencida(escola, [], fechouHaMin)
+      await sql("update atividade_aplicada set modo = 'papel_foto', versoes = 1, duracao_min = null where id = $1", [id])
+      return id
+    }
+    const apagar = (...ids: string[]) => sql('delete from atividade_aplicada where id = any($1::uuid[])', [ids])
+
+    it('`escolasComProvaVencida` não lista a escola cuja única prova vencida é a do papel, e a lista quando ela tem também uma online vencida', async () => {
+      const provas = new ProvasVencidasRepository(filas.banco)
+      const c = await montarEscolaComAssistente(api, sessoes)
+      const papel = await papelVencido(c)
+      await pulsar()
+      expect(await provas.escolasComProvaVencida()).not.toContain(c.escolaId)
+      const online = await provaVencida(c, [])
+      await pulsar()
+      expect(await provas.escolasComProvaVencida()).toContain(c.escolaId)
+      await rodarJob(c.escolaId)
+      expect([await estadoDe(online), await estadoDe(papel)]).toEqual(['encerrada', 'aberta'])
+      await apagar(online, papel)
+    })
+
+    it('`vencidasDaEscola` e o job: com mais papéis vencidos que o lote, semeados antes, a online volta e é encerrada, e o papel segue aberto sem falha', async () => {
+      const provas = new ProvasVencidasRepository(filas.banco)
+      const c = await montarEscolaComAssistente(api, sessoes)
+      // Os três papéis têm a janela mais antiga: sem o filtro, ocupariam as duas vagas do lote antes da online.
+      const papeis = [await papelVencido(c, 60), await papelVencido(c, 50), await papelVencido(c, 40)]
+      const online = await provaVencida(c, [], 10)
+      const doLote = await noContexto(c.escolaId, c.anoLetivoId, () => provas.vencidasDaEscola(2))
+      expect(doLote.map(({ id }) => id)).toEqual([online])
+      await pulsar()
+      await rodarJob(c.escolaId)
+      expect(await estadoDe(online)).toBe('encerrada')
+      for (const papel of papeis) expect(await estadoDe(papel), papel).toBe('aberta')
+      expect(log.doEvento('prova.nao_encerrada').filter((evento) => papeis.includes(String(evento['atividadeAplicadaId'])))).toEqual([])
+      await apagar(online, ...papeis)
+    })
+
+    it('o medidor `prova.aberta_alem_do_fim` conta a online vencida e não o papel vencido: com as duas, 1; só com o papel, a escola não tem série', async () => {
+      // Uma escola só deste caso: a contagem exata não depende do que os outros casos deixaram na `a`.
+      const c = await montarEscolaComAssistente(api, sessoes)
+      const online = await provaVencida(c, [], 10)
+      const papel = await papelVencido(c, 10)
+      await pulsar()
+      expect(await medida().medirDaEscola(c.escolaId)).toBe(1)
+      await rodarJob(c.escolaId)
+      expect(await estadoDe(online)).toBe('encerrada')
+      expect(await medida().medirDaEscola(c.escolaId)).toBeUndefined()
+      await apagar(online, papel)
+    })
+
+    it('`encerrarPeloLimite` na prova do papel dá `nao_aplicavel` e a deixa aberta; a online, nas mesmas condições, encerra', async () => {
+      const desfecho = (id: string) =>
+        noContexto(a.escolaId, a.anoLetivoId, () =>
+          filas.banco.transaction(async (tx) => {
+            const travada = await new EncerramentoDaProvaRepository(tx).lockDaRotina(id)
+            if (travada === undefined) throw new Error('a prova de teste sumiu')
+            return encerrarPeloLimite(tx, travada, () => Promise.resolve(false))
+          }),
+        )
+      const papel = await papelVencido(a, 10)
+      const online = await provaVencida(a, [], 10)
+      await pulsar()
+      expect(await desfecho(papel)).toBe('nao_aplicavel')
+      expect(await estadoDe(papel)).toBe('aberta')
+      expect(await desfecho(online)).toBe('encerrada')
+      expect(await estadoDe(online)).toBe('encerrada')
+      await apagar(online, papel)
+    })
+  })
+
   describe('os repositórios da rotina só alcançam a escola e o ano do contexto', () => {
     const noContexto = <Resultado>(escolaId: string, anoLetivoId: string, trabalho: () => Promise<Resultado>): Promise<Resultado> =>
       runInContext({ requisicaoId: randomUUID(), escolaId, anoLetivoId }, trabalho)
