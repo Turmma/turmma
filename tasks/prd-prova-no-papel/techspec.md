@@ -32,6 +32,7 @@ atividade_aplicada  + modo text not null default 'online_objetiva' (online_objet
                       checks: papel_foto ⇒ avaliativa, janela, duracao_min nulo, versoes não nulo;
                       online_objetiva ⇒ versoes nulo; versoes > 1 ⇒ algum embaralhar
                       gatilho: aberta → encerrada em papel_foto só com `set_config('educa.encerra_papel', 'sim', true)`
+                      gatilho (0071): `modo` e `versoes` não mudam depois do INSERT
 versao_da_prova     id, escola*, ano_letivo*, atividade_aplicada*, numero* (1–4), ordem* jsonb (formato de tentativa.ordem)
                       unique (escola, atividade_aplicada, numero)
 folha_resposta      id, escola*, ano_letivo*, atividade_aplicada*, aluno*, versao* smallint, codigo* text, criada_em*,
@@ -39,7 +40,8 @@ folha_resposta      id, escola*, ano_letivo*, atividade_aplicada*, aluno*, versa
                       unique (escola, codigo); unique parcial (escola, atividade_aplicada, aluno) where substituida_em is null
                       FK composta (escola, aluno) on delete cascade; FK composta → versao_da_prova
 tentativa_atividade   envio + 'papel' (check do envio trocado); iniciada e enviada na leitura; ordem da versão; check envio = 'papel' ⇒ limite_base_em nulo
-                      gatilho BEFORE INSERT OR UPDATE OF envio: em papel_foto, só envio = 'papel' (fecha o `comecar`)
+                      gatilho BEFORE INSERT OR UPDATE OF envio: envio = 'papel' se e só se papel_foto (fecha o `comecar`; o
+                      sentido inverso, papel em online, é da 0071)
 resposta_atividade  + origem text? (leitura | conferida | manual), registrada_por uuid?, anulada bool not null default false
                       alternativa perde o not null; checks: (origem is null) = (registrada_por is null); alternativa
                       nula só com origem; anulada ⇒ alternativa nula e origem conferida ou manual
@@ -56,6 +58,15 @@ resposta_atividade  + origem text? (leitura | conferida | manual), registrada_po
   `VALIDATE`, como a 0068. O encerrar do papel põe o `set_config`.
 
 Com a 1.0, a leitura das respostas ignora a linha sem `alternativa` (o branco lido e a anulada): `respostasPorAluno` da correção de objetiva (`correcao-de-objetiva.repository.ts`) e `respostas` e `responder` de `MinhaAtividadeRepository` (`minha-atividade.repository.ts`) só estreitam o tipo, porque `alternativa` passou a aceitar nulo. A 7.0 e a 10.0 dão a essa linha o diagnóstico e o que o aluno vê.
+
+**A 0071 (Arquiteto, 29/11, antes da 3.0; migration da 3.0, escrita à mão como a 0070).** (a) `tentativa_atividade_envio_do_modo`
+nos dois sentidos: o gatilho perde o `WHEN` e a função recusa quando `(modo = 'papel_foto') <> (NEW.envio IS NOT DISTINCT FROM 'papel')` (o `envio` nulo do
+`comecar` conta como não papel); aplicação não
+achada na escola da tentativa passa, para a FK responder (achado da 1.0). Sem isso, uma tentativa online com `envio = 'papel'`
+faria `resposta_atividade_origem_no_papel` recusar o `PUT` do aluno. (b) `atividade_aplicada_modo_imutavel`, `BEFORE UPDATE OF
+modo, versoes … WHEN (OLD.modo IS DISTINCT FROM NEW.modo OR OLD.versoes IS DISTINCT FROM NEW.versoes)`: as versões e as folhas
+gravadas valem pelo modo e pelas versões do aplicar. A segunda chamada é outra aplicação e não esbarra. As duas expandem: o
+código anterior nunca grava `papel` nem muda o modo.
 
 `folhaResposta` e `versaoDaProva` entram em `tools/guardas/tabelas-do-nucleo.mjs`, que a guarda `tabelas-do-nucleo.test.ts` exige para toda tabela nova.
 
@@ -80,11 +91,19 @@ Prefixo `/v1/atividades-aplicadas/:id`. Um só `404 FOLHA_NAO_E_DESTA_PROVA`, pa
 
 Nenhuma resposta ao professor traz `versao`, `ordem` ou gabarito; ao aluno, nunca `versao` nem origem (§7b).
 
-A saída de `POST /v1/atividades-aplicadas`, do `PATCH /janela` e da listagem traz também `modo` e `versoes` (quantas versões o caderno tem, nulo na online): é a aplicação, nunca a versão de um aluno, e é por ela que a tela sabe que a aplicação é no papel. Coordenação, rede e aluno nas rotas do papel recebem o `404` do inexistente, como em toda rota de `atividade_aplicada` (a guarda da matriz; regra 10, item 6), e não `403`. No papel, a extensão de tempo e o tempo adicional respondem `ENTRADA_INVALIDA`.
+A saída de `POST /v1/atividades-aplicadas`, do `PATCH /janela` e da listagem traz também `modo` e `versoes` (quantas versões o caderno tem, nulo na online): é a aplicação, nunca a versão de um aluno, e é por ela que a tela sabe que a aplicação é no papel. Coordenação, rede e aluno nas rotas do papel recebem o `404` do inexistente, como em toda rota de `atividade_aplicada` (a guarda da matriz; regra 10, item 6), e não `403`. No papel, a extensão de tempo e o tempo adicional respondem `ENTRADA_INVALIDA` **em qualquer estado** (Arquiteto, 29/11): o
+modo vem antes do estado, porque no papel não há relógio de aluno, aberto ou não. A extensão de uma prova no papel encerrada é
+`ENTRADA_INVALIDA`, não `ATIVIDADE_ENCERRADA` (a ordem de `extensao.service.ts`). O `PATCH /janela` mantém a ordem de hoje
+(estado, tentativa, campos), porque mudar o dia vale no papel. No aplicar, `versoes` acima das ordens distintas que o
+embaralhar permite (§5, passo 1) é `ENTRADA_INVALIDA`.
 
 ## 5. Fluxo
 
-1. **Aplicar**: numa transação, ordens, distribuição (alunos ativos embaralhados, em rodízio) e folhas.
+1. **Aplicar**: numa transação, ordens, distribuição (alunos ativos embaralhados, em rodízio) e folhas. **As ordens das versões
+   são distintas entre si** (Arquiteto, 29/11): a sorteada igual a uma anterior (questões e alternativas) é sorteada de novo, até
+   64 vezes, depois `InvariantException`. Sem "embaralhar alternativas", o número de ordens possíveis é n! (n questões): 1 com uma
+   questão, 2 com duas. O pedido com mais versões que isso é `ENTRADA_INVALIDA`, como `versoes > 1` sem embaralhar. Com as
+   alternativas, há ao menos 24, e nunca recusa. A segunda chamada (9.0) usa o mesmo sorteio.
 2. **Aluno sem folha** (entrou depois): a reimpressão cria a folha na versão com menos folhas ativas (empate: a de
    menor número), com `INSERT … ON CONFLICT (escola_id, atividade_aplicada_id, aluno_id) WHERE substituida_em IS NULL DO
    NOTHING`, relendo a ativa.
@@ -138,6 +157,7 @@ anulada conta como respondida e errada, fora de "mesma alternativa em todas". O 
 | Limite | PDF, nesta ordem: 2 por instância (semáforo do processo, teto configurável), `rl:pdf:u:{usuarioId}` 1, `rl:pdf:e` 3 por escola (`SchoolSemaphore`, token, seguro em memória, 60 s); recusa devolve na hora as já tomadas, e o mesmo `finally` solta as três; `429 PDF_OCUPADO` com o motivo. Medido com dois de 45 alunos; acima de 2 s ou 100 ms de atraso, vira job (triagem; reabre a §7) |
 | Prova online | os gatilhos novos rodam no `comecar` e em cada resposta, lendo só pela chave primária: `infra/k6/prova-online.js` com a 0070, p95 do PUT abaixo do limite e comparado à rodada da `develop` sem a 0070, zero falhas |
 | Ordem das travas | toda escrita: `FOR SHARE` na aplicação (aberta, papel, do professor), depois `FOR UPDATE` na folha ativa; aplicar, encerrar e `PATCH /janela`, `FOR UPDATE` na aplicação. Nunca a folha antes |
+| Teto das folhas | `saveFolhas` sem teto próprio (Arquiteto, 29/11): a turma limita, e o teto da prova inteira é o do lote (`MAXIMO_DE_ALUNOS_NO_LOTE`, 200), como na online. Teto só do papel seria regra que o PRD não tem |
 | Corridas; índices | PUT e DELETE idempotentes; `cenarios.md` §4; `folha_resposta (escola, codigo)` e o parcial por aluno; o limite global cobre 45 leituras |
 | Rotina das vencidas | `escolasComProvaVencida`, `vencidasDaEscola` e `abertasComJanelaVencidaHa` (a do medidor) filtram `online_objetiva`; `encerrarPeloLimite`: `nao_aplicavel` |
 | Tutor | `#quemTrava`; sem `limite_base_em`, solta no `fecha_em` |
