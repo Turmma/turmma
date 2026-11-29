@@ -147,6 +147,7 @@ algo que dependa dela.** Nova decisão ou revisão entra lá e aqui, pela skill 
 | D86 | Retro em paralelo e curta |
 | D87 | A Semana do professor mostra só a escola ativa |
 | D88 | "Precisa de atenção" por habilidade e entrega; destaques sem comparar colegas |
+| D89 | A folha da prova no papel é lida no navegador, sem guardar imagem |
 
 ## Conflitos já resolvidos e decisões em aberto
 

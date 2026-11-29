@@ -511,14 +511,15 @@ preenche `Correcao`, nunca `Nota` diretamente.</critical>
 ## Correção por foto
 
 ```
-FolhaResposta    → avaliacao*, aluno*, codigo*, versao
-Captura          → folhaResposta*, imagemUrl*, status, confianca, revisadoPor?
+FolhaResposta    → avaliacao*, aluno*, codigo*, versao*
 ```
 
 `codigo` é impresso na folha e identifica aluno e avaliação sem depender de OCR de nome. É **opaco**: o QR nunca carrega o
 gabarito, que o servidor busca pelo código. A quantidade de `versao` é escolhida pelo professor. A folha tem marcas de
-registro nos cantos, e a leitura é determinística, **sem IA**; a imagem serve à conferência dos casos duvidosos, com
-retenção curta, e o que a leitura não resolver cai no lançamento manual (D83, F6b).
+registro nos cantos, e a leitura é determinística, **sem IA**, e roda no navegador do professor: **nenhuma imagem chega
+ao servidor nem é gravada** (D89). A dúvida é conferida na hora, pelo recorte na tela, e o que a leitura não resolver cai
+no lançamento manual. Cada resposta guarda como entrou (lida, conferida ou lançada à mão), com quem e quando (D83, F6b;
+o desenho das colunas é da Tech Spec da F6b).
 
 ## Agentes
 

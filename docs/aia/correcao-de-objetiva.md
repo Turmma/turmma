@@ -15,7 +15,7 @@
 > (`docs/regulacao.md`). O que esta AIA atribui a ele vale até a leitura do texto oficial.
 > **Alcance deste rascunho:** a avaliação **online objetiva**. O modo papel com foto traz leitura
 > de imagem, que não é determinística (regra 40), e reabre esta AIA antes do PRD do F6. Desde a D83 (03/11/2026) o modo
-> papel é a F6b, com leitura determinística e sem IA: esta AIA é reaberta antes do PRD dela.
+> papel é a F6b, com leitura determinística e sem IA: reaberta em 29/11/2026, seção 1.10.
 
 ---
 
@@ -281,6 +281,61 @@ Os itens restantes não bloqueiam o MVP de apresentação (dado sintético, D71)
 
 1. **Suspensão (1.7).** Aceita a proposta de 1.7 tal como escrita: com a função suspensa, encerrar a atividade não dispara a correção e o professor corrige do jeito dele; lote pendente fica pendente e não pode ser aprovado durante a suspensão, só rejeitado; lote já aprovado continua valendo; o registro da validação nunca é apagado. Foi o que o MVP implementou, e a revisão da fase 4 aprovou.
 2. **Chaves (1.7 e 1.8, item 7), para o MVP:** (a) o diagnóstico por habilidade não tem chave própria e é suspenso junto de `correcao_de_objetiva`; (b) a saída da aba (D70) não tem chave em `FUNCOES` e a escola não a desliga por configuração. Os dois pontos ficam **a rever antes do primeiro aluno real**.
+
+### 1.10 O modo papel (F6b, reaberta em 29/11/2026)
+
+Reaberta antes do PRD da F6b (D83), com as decisões do Joaquim de 29/11/2026 (D89). PRD: `tasks/prd-prova-no-papel/prd.md`.
+O que vale de 1.1 a 1.9 continua valendo; esta seção diz só o que o papel muda. O texto é do Claude.
+
+**O que muda no escopo positivo (1.4).** A prova é impressa com um caderno e uma folha de resposta por aluno, em até
+quatro versões, e lida por foto no navegador do professor. A leitura é **entrada de dado**, como o aluno respondendo
+online: ela transforma as bolinhas marcadas em letras e as envia ao servidor, que confere o código e corrige pela conta
+do gabarito da versão do aluno. Daí em diante o caminho é o de 1.4, itens 2 a 7: lote, destaques, aprovação e registro
+da validação, que passa a guardar quantas folhas entraram lidas, conferidas e lançadas à mão. A saída da aba (1.4, item 9)
+não existe no papel.
+
+**Não há modelo de IA no papel.** A leitura é algoritmo determinístico (D83): a alternativa menos invasiva de 1.2 vale
+também aqui. O risco da função continua onde 1.2 o pôs, no gabarito e na habilidade escritos pelo modelo, e o papel
+traz um risco novo, sem modelo: **a letra mal lida**, que corrige o aluno errado com toda a aparência de exatidão.
+
+**Escopo negativo do papel**, somado ao de 1.5:
+
+**N19. A leitura não adivinha.** Marcação dupla, fraca, rasurada ou meio preenchida vai à conferência do professor na
+hora, e nada duvidoso entra como lido sem a escolha dele.
+Fundamento: D56 (a validação é efetiva); regra 40 (o que depende de foto tem amostra fixa e taxa declarada).
+Como se confere: conjunto fixo de fotos com a taxa do PRD, RF8: nenhuma letra errada aceita sem conferência.
+
+**N20. A imagem da folha não sai do aparelho do professor**, não é gravada no servidor nem no aparelho, e não vai a
+provedor nenhum. Ao servidor sobem o código e as letras.
+Fundamento: D89; D62; regra 20, itens 7 e 12.
+Como se confere: nenhuma rota da API aceita imagem; e2e que confere o corpo enviado; nada da prova no armazenamento do
+navegador.
+
+**N21. O QR e o papel não carregam gabarito nem versão.** O código é opaco e único por folha; o servidor busca a versão
+e o gabarito por ele.
+Fundamento: D83.
+Como se confere: teste do conteúdo do QR e do texto do PDF.
+
+**N22. A leitura não lê texto escrito à mão**: nem o nome, nem discursiva. A folha identifica o aluno pelo código.
+Fundamento: D55; D57 (sem análise de caligrafia, que é traço da pessoa).
+Como se confere: a folha não tem área de texto livre; a leitura só olha a grade e o QR.
+
+**N23. A origem da resposta não vira medida.** "Lida", "conferida" e "à mão" existem para o professor ver como a resposta
+entrou e para o registro da validação; não há contagem por aluno entre provas, nem por professor.
+Fundamento: D45; D64; regra 70, itens 7 e 9.
+Como se confere: leitura das consultas; nenhuma agrega a origem por aluno ou por professor.
+
+**O dado que entra (1.6), no papel.** Entram a imagem, que fica no aparelho, e o código e as letras que sobem. Fica
+guardado: o código da folha ligado ao aluno e à versão, e a origem de cada resposta, com quem conferiu ou lançou e
+quando. Sai para terceiro: nada; a leitura não chama modelo, e o texto do relatório segue 1.6. As linhas novas do mapa de
+`docs/lgpd.md` estão no PRD, seção 8, e entram na tarefa da migration (regra 20, item 1).
+
+**Equidade (para a etapa 5).** Quem marca de leve, por dificuldade motora ou visual, cai mais na conferência, e nunca no
+erro, porque a leitura não adivinha. O caderno com letra ampliada por aluno fica para quando houver o registro da
+adaptação (F9).
+
+**Suspensão (1.7), no papel.** Com `correcao_de_objetiva` suspensa, ler, conferir e lançar à mão continuam, porque são
+entrada de dado; encerrar não corrige, como na prova online, e o professor corrige do jeito dele com as letras já lidas.
 
 ---
 

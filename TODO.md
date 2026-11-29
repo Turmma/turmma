@@ -594,8 +594,9 @@ para o staging".
       Os itens ligados (arts. 17 e 18 e a busca para até 16 anos) vão no mesmo pedido (`docs/decisoes-em-aberto.md`)
 - [ ] **Chave por escola do Tutor, no painel da Operação** (D84, D76): desligada por padrão, ligada só depois do contrato de IA no Brasil, da AIA e
       do parecer. Soma-se à suspensão por função (D9) e à política por turma (F9). Entra na F9 ou antes, junto do painel
-- [ ] **Imagem da folha de resposta na tabela de dados de `docs/lgpd.md`** (D83, F6b), com finalidade e retenção curta, antes
-      da migration da F6b (regra 20, item 1). A retenção está em aberto em `docs/decisoes-em-aberto.md`
+- [ ] **Imagem da folha de resposta na tabela de dados de `docs/lgpd.md`** (D83, D89, F6b): a linha diz que ela fica só na
+      memória da página, no aparelho do professor, sem envio nem gravação; entra com as outras linhas do PRD da F6b (seção 8),
+      antes da migration dela (regra 20, item 1)
 - [ ] **Escolher o provedor da VPS de produção** (D82, 03/11/2026): região Brasil (D28), processamento no Brasil
       para conversa de aluno (D62), snapshot e backup fora da VPS, e a borda (o túnel da Cloudflare era o desenho
       da VM de casa). Antes de o F18 começar

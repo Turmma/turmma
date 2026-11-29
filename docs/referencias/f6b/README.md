@@ -15,5 +15,5 @@ O que muda para cumprir a D83 (conversa de 28/11/2026, a levar ao PRD):
 4. **A grade cobre as objetivas da prova.** Acima de ~20 questões, duas colunas ou segunda página, cada uma com as
    próprias marcas. Discursiva fica fora da folha de bolhas, e a IA não a lê (D55).
 
-Para a decisão em aberto "leitura no navegador ou no servidor": folha desse tipo lê bem no navegador (OpenCV.js e um
+Decidido na D89 (29/11/2026): a leitura roda no navegador e nenhuma imagem é guardada. Folha desse tipo lê bem no navegador (OpenCV.js e um
 leitor de QR), e aí a imagem nem sobe ao servidor.
