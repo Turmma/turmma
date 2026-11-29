@@ -1,0 +1,249 @@
+import type { AtividadeAplicada, FolhasResponse } from '@educa/shared'
+import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { useId } from 'react'
+import { Link } from 'wouter'
+import { folhasQueryOptions } from './api'
+import { useImpressaoNoPapel, type Impressao } from './impressao-no-papel'
+import {
+  haFolhaParaImprimir,
+  nadaFoiLido,
+  SELO_DA_FOLHA,
+  TEXTO_DA_TURMA_SEM_ALUNOS,
+  TEXTO_DO_ERRO_AO_SALVAR,
+  TEXTO_DO_ERRO_DAS_FOLHAS,
+  TEXTO_DO_VAZIO_DO_PAPEL,
+  textoDasContagens,
+  textoDoErroDoPdf,
+} from './painel-no-papel'
+import { INTERVALO_DO_ACOMPANHAMENTO_MS } from '../atividades/api/acompanhamento'
+import { alunosDoAcompanhamento, type ComNomeNaTela } from '../atividades/prova-online'
+import { caminhoDaLeituraDoProfessor } from '../../../paths'
+import { LoadingState } from '../../../components/states/index'
+import { Button } from '../../../components/ui/Button'
+import { SECONDARY_LINK_CLASSES } from '../../../components/ui/button-variants'
+import { SectionHeader } from '../../../components/ui/Page'
+import { StatusBadge } from '../../../components/ui/StatusBadge'
+import { ConfirmDialog } from '../../../components/ui/overlays/ConfirmDialog'
+
+interface PainelNoPapelProps {
+  readonly aplicada: AtividadeAplicada
+  /** Onde o foco vai quando a confirmação fecha e quem a abriu saiu da tela. */
+  readonly focoDeReserva: () => void
+}
+
+type FolhaNaLista = FolhasResponse['alunos'][number]
+
+/** A falha da primeira leitura: a mensagem em português e "Tentar de novo", que lê de novo (sem lista na tela, ler de novo volta ao carregando). */
+function ErroDasFolhas({ folhas }: { readonly folhas: UseQueryResult<FolhasResponse> }) {
+  return (
+    <div className="rounded-cartao border-2 border-erro bg-erro-cx p-4">
+      <p role="alert" className="t-apoio text-erro">
+        {TEXTO_DO_ERRO_DAS_FOLHAS}
+      </p>
+      <div className="mt-3">
+        <Button onClick={() => void folhas.refetch({ cancelRefetch: false })}>Tentar de novo</Button>
+      </div>
+    </div>
+  )
+}
+
+/** Os estados de antes do dado (regra 50, item 5): carregando, e erro só sem leitura nenhuma (a releitura que falha deixa a última lista). */
+function EstadosDasFolhas({ folhas }: { readonly folhas: UseQueryResult<FolhasResponse> }) {
+  return (
+    <>
+      {folhas.isPending && <LoadingState rotulo="Carregando as folhas da prova…" />}
+      {folhas.isError && folhas.data === undefined && <ErroDasFolhas folhas={folhas} />}
+    </>
+  )
+}
+
+interface ContagensEAcoesProps {
+  readonly aplicada: AtividadeAplicada
+  readonly contagens: FolhasResponse['contagens']
+  readonly impressao: Impressao
+}
+
+/** O caminho da leitura: a tela é da 15.0, e o endereço, de `paths.ts`. */
+function LerFolhas({ atividadeAplicadaId }: { readonly atividadeAplicadaId: string }) {
+  return (
+    <Link to={caminhoDaLeituraDoProfessor(atividadeAplicadaId)} className={SECONDARY_LINK_CLASSES}>
+      Ler folhas
+    </Link>
+  )
+}
+
+/** "<n> lidas · <n> faltam", "Imprimir cadernos" (o de 44 px da seção) e "Ler folhas", que só existe com a prova aberta: depois de encerrada a API recusa a leitura (RF12). */
+function ContagensEAcoes({ aplicada, contagens, impressao }: ContagensEAcoesProps) {
+  return (
+    <>
+      <p role="status" data-contagens="" className="min-w-0 font-medium break-words text-tinta">
+        {textoDasContagens(contagens)}
+      </p>
+      <div className="flex min-w-0 flex-wrap gap-2">
+        <Button disabled={impressao.ocupado || !haFolhaParaImprimir(contagens)} onClick={impressao.imprimirTodos}>
+          Imprimir cadernos
+        </Button>
+        {aplicada.estado === 'aberta' && <LerFolhas atividadeAplicadaId={aplicada.id} />}
+      </div>
+    </>
+  )
+}
+
+function AvisoDeErro({ texto }: { readonly texto: string }) {
+  return (
+    <p role="alert" className="min-w-0 rounded-controle bg-erro-cx p-3 break-words text-erro">
+      {texto}
+    </p>
+  )
+}
+
+/** O que o PDF e a reimpressão dizem fora da lista: "Gerando o PDF…" e os erros. O erro de reimprimir com a confirmação aberta é do diálogo, e não daqui. */
+function AvisosDoPapel({ impressao }: { readonly impressao: Impressao }) {
+  return (
+    <>
+      <p role="status" className="min-w-0 text-sm break-words text-sutil empty:hidden">
+        {impressao.pdf.isPending ? 'Gerando o PDF…' : ''}
+      </p>
+      {impressao.pdf.isError && <AvisoDeErro texto={textoDoErroDoPdf(impressao.pdf.error)} />}
+      {impressao.reimprimir.isError && impressao.reimprimindo === undefined && <AvisoDeErro texto={TEXTO_DO_ERRO_AO_SALVAR} />}
+    </>
+  )
+}
+
+/**
+ * "Imprima os cadernos…" só com a leitura terminada, com alunos e nada lido; a turma sem alunos diz isso. Os dois saem de um dado que já chegou: carregando e erro não os mostram.
+ * O convite não esconde a lista: os alunos com folha ficam abaixo dele.
+ */
+function ConviteDoPapel({ dados }: { readonly dados: FolhasResponse }) {
+  if (dados.alunos.length === 0) return <p className="min-w-0 text-sm break-words text-sutil">{TEXTO_DA_TURMA_SEM_ALUNOS}</p>
+  if (!nadaFoiLido(dados.contagens)) return null
+  return <p className="min-w-0 text-sm break-words text-sutil">{TEXTO_DO_VAZIO_DO_PAPEL}</p>
+}
+
+interface FolhaRowProps {
+  readonly folha: ComNomeNaTela<FolhaNaLista>
+  readonly aberta: boolean
+  readonly impressao: Impressao
+}
+
+/** O botão da linha: quem ainda não tem folha imprime o caderno (a folha nasce), quem tem reimprime (a atual deixa de valer, e a confirmação diz isso antes). Só com a prova aberta. */
+function AcaoDaLinha({ folha: { aluno, nomeNaTela }, aberta, impressao }: FolhaRowProps) {
+  if (!aberta) return null
+  if (aluno.situacao === 'sem_folha') {
+    return (
+      <Button variante="secundario" tamanho="compacto" aria-label={`Imprimir caderno de ${nomeNaTela}`} disabled={impressao.ocupado} onClick={() => impressao.refazerAFolha(aluno.alunoId, true)}>
+        Imprimir caderno
+      </Button>
+    )
+  }
+  return (
+    <Button variante="secundario" tamanho="compacto" aria-label={`Reimprimir a folha de ${nomeNaTela}`} disabled={impressao.ocupado} onClick={() => impressao.openReimpressao({ alunoId: aluno.alunoId, nomeNaTela })}>
+      Reimprimir
+    </Button>
+  )
+}
+
+/** Um cartão por aluno: o nome, a situação da folha em texto e a ação. A linha aceita o foco por código, para ele não se perder quando o botão sai dela. */
+function LinhaDaFolha({ folha, aberta, impressao }: FolhaRowProps) {
+  const selo = SELO_DA_FOLHA[folha.aluno.situacao]
+  return (
+    <li
+      ref={(elemento) => {
+        if (elemento !== null) impressao.linhas.current.set(folha.aluno.alunoId, elemento)
+      }}
+      tabIndex={-1}
+      data-folha-do-aluno={folha.aluno.situacao}
+      className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-cartao border-2 border-borda bg-superficie p-3 outline-offset-4"
+    >
+      <div className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
+        <p className="min-w-0 font-medium break-words text-tinta">{folha.nomeNaTela}</p>
+        <div>
+          <StatusBadge familia={selo.familia}>{selo.texto}</StatusBadge>
+        </div>
+      </div>
+      <AcaoDaLinha folha={folha} aberta={aberta} impressao={impressao} />
+    </li>
+  )
+}
+
+/** A confirmação do "Reimprimir": o efeito vem antes, com o nome do aluno clicado, e o erro de gravar fica nela (regra 50, item 8). */
+function ConfirmarReimpressao({ aplicada, impressao, focoDeReserva }: { readonly aplicada: AtividadeAplicada; readonly impressao: Impressao; readonly focoDeReserva: () => void }) {
+  const aluno = impressao.reimprimindo
+  if (aluno === undefined) return null
+  return (
+    <ConfirmDialog
+      titulo="Reimprimir a folha"
+      familia="perigo"
+      resumo={[
+        { rotulo: 'Aluno', valor: aluno.nomeNaTela },
+        { rotulo: 'Prova', valor: aplicada.titulo },
+      ]}
+      efeito={`A folha atual de ${aluno.nomeNaTela} deixa de valer.`}
+      rotuloDeConfirmar="Reimprimir"
+      rotuloConfirmando="Reimprimindo…"
+      aoConfirmar={() => impressao.refazerAFolha(aluno.alunoId, false)}
+      aoFechar={() => impressao.definirReimprimindo(undefined)}
+      confirmando={impressao.reimprimir.isPending}
+      focoDeReserva={focoDeReserva}
+      {...(impressao.reimprimir.isError ? { falha: TEXTO_DO_ERRO_AO_SALVAR } : {})}
+    />
+  )
+}
+
+/** Um cartão por aluno, em ordem de nome (nunca de situação; dois com o mesmo nome ganham "(1 de 2)" e "(2 de 2)"). */
+function ListaDeFolhas({ alunos, aberta, impressao }: { readonly alunos: FolhasResponse['alunos']; readonly aberta: boolean; readonly impressao: Impressao }) {
+  return (
+    <ul className="flex min-w-0 flex-col gap-2">
+      {alunosDoAcompanhamento(alunos).map((folha) => (
+        <LinhaDaFolha key={folha.aluno.alunoId} folha={folha} aberta={aberta} impressao={impressao} />
+      ))}
+    </ul>
+  )
+}
+
+interface DadosDoPapelProps {
+  readonly aplicada: AtividadeAplicada
+  readonly dados: FolhasResponse
+  readonly impressao: Impressao
+}
+
+/** O que só existe com a leitura terminada: as contagens e as ações, os avisos do PDF, o convite e um cartão por aluno, em ordem de nome (nunca de situação). */
+function DadosDoPapel({ aplicada, dados, impressao }: DadosDoPapelProps) {
+  return (
+    <>
+      <ContagensEAcoes aplicada={aplicada} contagens={dados.contagens} impressao={impressao} />
+      <AvisosDoPapel impressao={impressao} />
+      <ConviteDoPapel dados={dados} />
+      {dados.alunos.length > 0 && <ListaDeFolhas alunos={dados.alunos} aberta={aplicada.estado === 'aberta'} impressao={impressao} />}
+    </>
+  )
+}
+
+/**
+ * **O painel no papel** (prova-no-papel, 12.0; RF2, RF4, RF14; `docs/interface.md` 1.9), no painel ao lado da atividade, no lugar de "Acompanhar": a prova no papel não tem
+ * relógio de aluno para acompanhar. Mostra "<n> lidas · <n> faltam", um cartão por aluno com a situação da folha **em texto**, "Imprimir cadernos", "Ler folhas" e, por aluno, imprimir o
+ * caderno (quem entrou depois e ainda não tem folha) ou reimprimir (a folha atual deixa de valer, e a confirmação diz isso antes).
+ *
+ * - **Uma leitura só** (`GET …/papel/folhas`), **relida a cada 15 s enquanto a prova está aberta e a janela está à vista** (a leitura das folhas acontece em outra tela, ou em outro aparelho), com
+ *   os quatro estados: carregando, erro (só sem leitura nenhuma), "Imprima os cadernos…" (só com a leitura terminada e nada lido) e com dado. A lista sai da memória com o painel (`gcTime: 0`), e voltar
+ *   da leitura relê as contagens.
+ * - **O PDF** é um por vez (`useImpressaoNoPapel`). O `429` diz de quem é o limite: o do próprio usuário pede para esperar o PDF que baixa; o da escola e o da instância pedem um minuto.
+ * - **Reimprimir cria o código novo e só depois baixa o PDF**; a lista é relida antes de o diálogo fechar, e o código nunca aparece na tela.
+ * - **Só a prova aberta** reimprime e lê: depois de encerrada, a API recusa as duas coisas (RF12), e a tela não as oferece.
+ * - **Não diz versão nem ordem** (PRD §4), e não fala em nota: ela só existe depois da validação humana no lote (D7, D56), que é da 17.0.
+ */
+export function PainelNoPapel({ aplicada, focoDeReserva }: PainelNoPapelProps) {
+  const idDoTitulo = useId()
+  const aberta = aplicada.estado === 'aberta'
+  const folhas = useQuery({ ...folhasQueryOptions(aplicada.id), ...(aberta ? { refetchInterval: INTERVALO_DO_ACOMPANHAMENTO_MS, refetchIntervalInBackground: false } : {}) })
+  const impressao = useImpressaoNoPapel(aplicada)
+  const dados = folhas.data
+  return (
+    <section data-painel-no-papel="" aria-labelledby={idDoTitulo} className="flex min-w-0 flex-col gap-3">
+      <SectionHeader id={idDoTitulo} titulo="Prova no papel" nivel={3} />
+      <EstadosDasFolhas folhas={folhas} />
+      {dados !== undefined && <DadosDoPapel aplicada={aplicada} dados={dados} impressao={impressao} />}
+      <ConfirmarReimpressao aplicada={aplicada} impressao={impressao} focoDeReserva={focoDeReserva} />
+    </section>
+  )
+}

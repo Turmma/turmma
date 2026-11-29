@@ -4819,3 +4819,22 @@ Recomendações dos revisores da 4.0 (`tasks/prd-prova-no-papel/4_task.md`, 1ª 
 - [ ] (prova-no-papel, 4.0, revisor-geral, 2ª) **O caso "a vaga vence e outra a ocupa" escreve na chave do Redis com o formato interno do `SchoolSemaphore`.** Um ajudante de teste em `packages/core` (ou um comentário apontando o `school-semaphore.ts`) evita que o teste quebre calado se o formato mudar
 - [ ] (prova-no-papel, 4.0, revisor-geral, 3ª) **O comentário do `insert` da matrícula em `cadernos.int.test.ts` (caso do log) é longo e explica uma razão que só valia na rodada anterior.** Encurtar para "a credencial entra antes das requisições, para o log ter como levá-la" quando alguém mexer no arquivo de novo (sem efeito em comportamento)
 - [ ] (prova-no-papel, 4.0, test-engineer, 3ª) **As mutações da validade da vaga (`validadeMs: 1`, em `porUsuario` e `porEscola`) ficam vermelhas por tempo esgotado do caso, e não na asserção.** O pedido que devia levar `429` entra no gerador e para atrás da porta; correr esse pedido contra `porta.esperarEntradas(2)` ou checar `porta.entradas` faz o vermelho cair na asserção, com mensagem melhor. Reescreve dois casos de integração que já provam a regra
+
+## Da prova no papel (F6b), tarefa 12.0, fora dela
+
+Recomendações dos revisores da 12.0 (`tasks/prd-prova-no-papel/12_task.md`, 1ª e 2ª rodadas) que não entraram na tarefa.
+
+- [ ] (prova-no-papel, 12.0, tenancy-guardian, 1ª) **`colocarAlunosNaTurmaNoBanco` (`e2e/support/seed.ts`) cria uma conta e uma "Coordenação sintética" nova a cada chamada.** Reaproveitar uma
+      coordenadora por escola; muda o fixture que outros e2e usam (dono: Implementador, quando o fixture for tocado de novo)
+- [ ] (prova-no-papel, 12.0, frontend-reviewer, 1ª) **"Imprimir cadernos" desligado não diz por quê** (`PainelNoPapel.tsx`, `ContagensEAcoes`). Texto novo fora do `cenarios.md` §5: o Validador vê a
+      tela e o Arquiteto decide o texto
+- [ ] (prova-no-papel, 12.0, frontend-reviewer, 1ª) **Reimpressão grava e o PDF falha: a tela diz "Não foi possível gerar o PDF" e não que a folha nova já existe; não há "Baixar de novo" por
+      aluno.** Muda comportamento e texto de tela (`cenarios.md` §5 "PDF"); o Validador confere a tela (dono: Arquiteto)
+- [ ] (prova-no-papel, 12.0, privacy-guardian, 1ª) **Tirar o `codigo` de `folhaNaListaSchema`**: o painel não o usa. É contrato da 4.0 (`packages/shared/src/atividade/prova-no-papel.ts`); decidir
+      junto com a 15.0, que também lê a lista (dono: Implementador da 15.0)
+- [ ] (prova-no-papel, 12.0, revisor-geral e test-engineer, 2ª) **`docs/interface.md` 1.9 diz "nenhum botão de imprimir aceita outro clique", e o docblock de `impressao-no-papel.ts` admite o clique
+      duplo em "Imprimir cadernos".** Alinhar o documento ao comentário, ou pôr a trava em `imprimirTodos` com bloco em "Mutações" e o caso de dois cliques no mesmo `act` (dono: Implementador)
+- [ ] (prova-no-papel, 12.0, test-engineer, 2ª) **O `catch` do e2e da resposta atrasada não roda no Chromium** (o Playwright engole o erro do pedido cancelado, e `desfecho` fica `'entregue'`): tirar
+      o try/catch ou observar `page.on('requestfailed')`. O caso continua correto, e a regra tem prova em `api.test.ts` › "a chave leva a aplicação" (dono: Implementador)
+- [ ] (prova-no-papel, 12.0, test-engineer, 2ª) **As asserções negativas do mesmo caso (`not.toContainText('Fantasma Antigo')`) passam antes de a página processar a resposta**: esperar um sinal da
+      página. Já era assim antes da 2ª rodada, e o `api.test.ts` prova a chave (dono: Implementador)

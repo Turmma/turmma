@@ -1,0 +1,46 @@
+import { folhasResponseSchema, reimpressaoResponseSchema, type FolhasResponse, type ReimpressaoResponse } from '@educa/shared'
+import { queryOptions } from '@tanstack/react-query'
+import { ATIVIDADES_QUERY_KEY } from '../../../api/chaves-do-professor'
+import { quemEstaNaSessao, authedGet, authedRequest } from '../../../api/sessao'
+import { baixarPdf, saveArquivo } from '../artefatos/api/artefatos'
+
+/**
+ * A prova no papel vista pelo professor da turma (prova-no-papel, 12.0; Tech Spec §4): a lista das folhas com as contagens, o PDF dos cadernos e a
+ * reimpressão. A escola, o ano e a pessoa vêm do token, e o `alunoId` que vai na rota é conferido pela API contra a turma da aplicação (regra 10, item 4).
+ * **Nenhuma saída traz versão, ordem, gabarito nem imagem**: o professor nunca vê qual aluno tem qual versão (PRD §4).
+ */
+const CAMINHO = '/v1/atividades-aplicadas'
+
+const doPapel = (atividadeAplicadaId: string): string => `${CAMINHO}/${encodeURIComponent(atividadeAplicadaId)}/papel`
+
+/**
+ * `GET …/papel/folhas`: um aluno por linha, com a situação da folha (`sem_folha`, `falta`, `lida`, `manual`) e as contagens (RF14).
+ *
+ * - **A chave leva a aplicação e a pessoa da sessão**: a segunda pessoa na mesma aba, sem recarregar, nunca lê a lista da anterior, e a resposta atrasada de
+ *   outra prova cai na chave dela, e não na desta.
+ * - **`gcTime: 0`**: o nome do aluno sai da memória quando o painel sai da tela (regra 20), e voltar ao painel, vindo da leitura, relê as contagens.
+ */
+export function folhasQueryOptions(atividadeAplicadaId: string) {
+  return queryOptions({
+    queryKey: [...ATIVIDADES_QUERY_KEY, 'papel-folhas', quemEstaNaSessao()?.usuarioId ?? null, atividadeAplicadaId],
+    queryFn: ({ signal }): Promise<FolhasResponse> => authedGet(`${doPapel(atividadeAplicadaId)}/folhas`, folhasResponseSchema, signal),
+    gcTime: 0,
+  })
+}
+
+/**
+ * `POST …/papel/folhas/:alunoId/reimpressao`: o código novo da folha do aluno, e o antigo deixa de valer; o aluno sem folha (entrou depois) ganha a
+ * primeira. O código não vai à tela: ele só sobe, no QR do PDF que se imprime em seguida.
+ */
+export function reimprimirFolha(atividadeAplicadaId: string, alunoId: string): Promise<ReimpressaoResponse> {
+  return authedRequest(`${doPapel(atividadeAplicadaId)}/folhas/${encodeURIComponent(alunoId)}/reimpressao`, reimpressaoResponseSchema, { metodo: 'POST', corpo: {} })
+}
+
+/**
+ * `GET …/papel/cadernos.pdf`: o caderno e a folha de cada aluno com folha ativa, em ordem alfabética, ou só os de um (`alunoId`). É binário, e por isso passa
+ * pelo mesmo pedido do PDF do artefato (a sessão no cabeçalho, nunca na URL); o arquivo vai ao navegador como download. O `PDF_OCUPADO` sai com o `motivo`.
+ */
+export async function baixarOsCadernos(atividadeAplicadaId: string, alunoId?: string): Promise<void> {
+  const consulta = alunoId === undefined ? '' : `?alunoId=${encodeURIComponent(alunoId)}`
+  saveArquivo(await baixarPdf(`${doPapel(atividadeAplicadaId)}/cadernos.pdf${consulta}`, 'cadernos.pdf'))
+}

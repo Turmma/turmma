@@ -101,6 +101,20 @@ export function respostasNoBanco(escolaId: string, atividadeAplicadaId: string, 
   })
 }
 
+/**
+ * Encerra a atividade direto no banco, sem lote nem correção: o fim da prova no papel é da tarefa 17.0 ("Encerrar e corrigir"), e o que interessa aqui é só o estado `encerrada`, que a API do papel recusa (RF12).
+ */
+export function encerrarNoBanco(escolaId: string, atividadeAplicadaId: string): Promise<void> {
+  return comBanco(async (banco) => {
+    // O gatilho da 3.0 só deixa a prova no papel encerrar com a marca que o código do encerramento (17.0) põe; o fixture a põe como ele.
+    // A marca vale só para esta transação (`true`): nada sobra ligado para o teste seguinte, mesmo que o helper passe a usar um pool.
+    await banco.query('begin')
+    await banco.query("select set_config('educa.encerra_papel', 'sim', true)")
+    await banco.query("update atividade_aplicada set estado = 'encerrada', encerrada_em = now() where escola_id = $1 and id = $2", [escolaId, atividadeAplicadaId])
+    await banco.query('commit')
+  })
+}
+
 /** A professora pela API, com a sessão dela: o que a tela dela faria, sem passar pela tela. */
 export class ProfessoraApiClient {
   private readonly pedidos: APIRequestContext
@@ -133,6 +147,16 @@ export class ProfessoraApiClient {
     const agora = Date.now()
     const janela = { abreEm: new Date(agora - 60 * 60_000).toISOString(), fechaEm: new Date(agora + 24 * 60 * 60_000).toISOString() }
     return (await this.chamar<{ id: string }>('POST', '/v1/atividades-aplicadas', { artefatoId, turmaId, avaliativa, ...(avaliativa ? { janela, ...prova } : {}) })).id
+  }
+
+  /**
+   * Aplica a atividade **no papel** (prova-no-papel, 2.0): o dia (a janela de hoje, aberta desde uma hora atrás), as `versoes` do caderno e o embaralhar das questões e das alternativas, sem duração nem tempo adicional.
+   * Cada aluno ativo da turma ganha uma folha na hora, e é a lista delas que o painel no papel mostra.
+   */
+  async aplicarNoPapel(artefatoId: string, turmaId: string, versoes = 2): Promise<string> {
+    const agora = Date.now()
+    const janela = { abreEm: new Date(agora - 60 * 60_000).toISOString(), fechaEm: new Date(agora + 24 * 60 * 60_000).toISOString() }
+    return (await this.chamar<{ id: string }>('POST', '/v1/atividades-aplicadas', { artefatoId, turmaId, avaliativa: true, modo: 'papel_foto', versoes, janela, embaralhar: { questoes: true, alternativas: true } })).id
   }
 
   /** Encerra a atividade e não espera correção nenhuma: a prova que ninguém fez não tem lote (a segunda chamada parte daí). */

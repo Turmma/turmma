@@ -27,6 +27,11 @@ export const PROFESSOR_ROUTES = {
   timeDoTutor: '/time/tutor',
   /** Aprovar a correção de objetiva de uma atividade aplicada: os destaques e o registro da validação (A3; 11.5). */
   aprovar: '/aprovar/:atividadeAplicadaId',
+  /**
+   * A leitura das folhas de uma prova no papel (prova-no-papel, 12.0; a tela é da 15.0): em tela de foco, na escola ativa. O endereço leva só o id da aplicação, nunca nome de aluno nem código de folha (regra 20, item 9);
+   * o botão "Ler folhas" do painel no papel já aponta para ele.
+   */
+  lerFolhas: '/ler-folhas/:atividadeAplicadaId',
   /** As turmas e disciplinas que a coordenação alocou: confirmar ou contestar cada uma (F1, RF4 e D73). */
   turmas: '/turmas',
   /** Uma turma aberta dentro de Turmas, com o acesso dos alunos (A1, 15.0; RF9) e, na 16.0, os pedidos. */
@@ -63,6 +68,11 @@ export function caminhoDoArtefatoDoProfessor(artefatoId: string): string {
 /** O endereço da correção de uma atividade aplicada, **relativo à área**: é o "Revisar" de "O que o Assistente fez". */
 export function caminhoDaCorrecaoDoProfessor(atividadeAplicadaId: string): string {
   return PROFESSOR_ROUTES.aprovar.replace(':atividadeAplicadaId', encodeURIComponent(atividadeAplicadaId))
+}
+
+/** O endereço da leitura das folhas de uma prova no papel, **relativo à área**: é o "Ler folhas" do painel no papel. */
+export function caminhoDaLeituraDoProfessor(atividadeAplicadaId: string): string {
+  return PROFESSOR_ROUTES.lerFolhas.replace(':atividadeAplicadaId', encodeURIComponent(atividadeAplicadaId))
 }
 
 /** As rotas da área da coordenação, relativas à base dela. */

@@ -541,6 +541,49 @@ importado". Feriado ou evento sem aula não é vazio: a tela mostra os dias com 
 **Recomeço.** A chave é `['semana', segunda]`: cada semana é uma consulta, e a resposta lenta de uma não ocupa o lugar da outra. A
 troca de escola e a pessoa seguinte na mesma aba esvaziam o cache; nada da escola anterior fica na tela da outra.
 
+
+### 1.9 Prova no papel (F6b, tarefas 11.0 a 17.0)
+
+A seção 1.8 é da Semana; esta é a das telas da prova no papel (D83, D89), escritas pelo `cenarios.md` §5 e §6. Cada bloco diz a tarefa que o constrói: **o painel é da 12.0**, e o lançamento à mão, a leitura, a
+conferência e as duas leituras são das tarefas 13.0, 15.0 e 16.0, que conferem esta seção contra a tela que fizeram e levam a diferença como divergência. Em nenhuma tela a IA lê, corrige ou propõe nota: a leitura da folha é
+de visão computacional no navegador, sem IA, e o professor confere (D55, D83).
+
+**O painel no papel** (12.0; RF2, RF4, RF14). Mora no painel ao lado da atividade (Sheet; folha de baixo a 360 px), em Atividades, **no lugar de "Acompanhar"**: a prova no papel não tem relógio de aluno. A seção
+**"Prova no papel"** traz, de cima para baixo:
+
+- **A contagem**, "2 lidas · 5 faltam", os números de `contagens` da API (a leitura que a API conta por situação; a folha substituída conta uma vez). Sob ela, **"Imprimir cadernos"** (44 px, `primario`) e **"Ler folhas"**
+  (link de 44 px, `secundario`, só com a prova aberta; leva à tela de leitura, 15.0). "Imprimir cadernos" fica desligado quando nenhum aluno tem folha ativa, e o PDF baixa pela sessão, nunca por link.
+- **"Imprima os cadernos e, depois da prova, leia as folhas."**, o convite, só com a leitura terminada, com alunos e nada lido ainda. **"Esta turma ainda não tem alunos."** quando a lista vem vazia. Carregando
+  ("Carregando as folhas da prova…") e erro ("Não foi possível carregar as folhas. Tente de novo." com "Tentar de novo", só quando não há leitura nenhuma: a releitura que falha deixa a última lista) nunca mostram o convite.
+- **Um cartão por aluno**, em ordem de nome (nunca de situação), com a situação da folha **em texto**: "Sem folha" (entrou depois da aplicação), "Falta ler", "Lida" e "Lançada à mão". Dois com o mesmo nome ganham
+  "(1 de 2)" e "(2 de 2)". Com a prova aberta, quem não tem folha tem **"Imprimir caderno"** (a folha nasce e o PDF dele baixa, e o foco vai ao cartão), e os outros, **"Reimprimir"**, que abre a confirmação
+  "A folha atual de <nome> deixa de valer." (`perigo`, o aluno e a prova no resumo) e só então grava o código novo, relê a lista e baixa o PDF daquele aluno. Encerrada a prova, o cartão perde as duas ações e
+  o painel perde "Ler folhas": a API as recusa (RF12). O botão de cada cartão é o `compacto` (nunca abaixo de 24 px, que o e2e mede), e o nome acessível diz o aluno ("Reimprimir a folha de Ana Souza").
+- **O PDF** é um por vez (o limite do usuário): enquanto baixa, "Gerando o PDF…" e nenhum botão de imprimir aceita outro clique. O `429` diz de quem é o limite: "Seu PDF ainda está sendo gerado. Espere ele baixar."
+  (o do próprio usuário) ou "Muitos PDFs sendo gerados agora. Tente de novo em um minuto." (a escola, ou a instância); qualquer outra falha, "Não foi possível gerar o PDF. Tente de novo."
+- **O erro de gravar** (reimprimir; e, nas outras tarefas, desfazer, lançar à mão e confirmar a conferência) diz **"Não foi possível salvar. Tente de novo em instantes."**: no diálogo, quando ele está aberto, e ao
+  lado da lista quando não há diálogo. Ao reabrir a confirmação, a falha anterior sai.
+- A lista é relida a cada 15 s com a prova aberta e a janela à vista, e sai da memória com o painel (`gcTime: 0`): voltar da leitura relê as contagens, e a segunda pessoa na mesma aba não lê a lista da anterior (a
+  chave leva a pessoa da sessão e a aplicação). O código da folha **nunca aparece na tela**. A tela não diz versão, ordem, nota, conceito nem pontuação.
+- **A 1366 × 768** a página não rola: rola o painel ao lado (a turma de 45 alunos cabe por dentro). **A 360 px** não há rolagem horizontal.
+
+**Lançar à mão** (13.0; RF12). Na folha de baixo, por aluno com folha ativa: uma linha por posição **do caderno do aluno**, com A, B, C, D, "Em branco" e "Anulada (conta como erro)". Por cima de uma leitura:
+"<nome> já tem respostas (lida). Trocar pelas suas?". **"Desfazer leitura"** confirma "As respostas de <nome> saem. A folha pode ser lida de novo." Carregando, erro e com dado; a folha rola por dentro a 360 px.
+
+**A leitura** (15.0; RF5 a RF8, RF14). Tela de foco (`isTelaDeFoco`), na escola ativa: a câmera traseira (parada quando a aba sai da frente) ou "Escolher fotos", com o aviso fixo "Essas fotos têm o nome dos
+alunos. Apague-as do aparelho e da nuvem depois da leitura." Pedindo a câmera; "Sem câmera. Escolha as fotos das folhas."; lista não carregada ("Não foi possível carregar a turma. Tente de novo."); lendo; com linhas
+(`aria-live="polite"`): "Lida: <nome>", "Confira <n> questões", "Não enviada, tentando de novo", "Esta folha não é desta prova.", e as dicas "A folha inteira na foto" e "Mais luz". As contagens locais (lidas, em
+conferência, não enviadas) e o painel atendem o RF14. Sair com conferência pendente confirma. Alvos de 44 px em "Ler folhas".
+
+**A conferência** (16.0; RF8). O recorte da linha em foco (nome acessível "Questão 7 da folha de <nome>"), com A, B, C, D, "Em branco", "Anulada (conta como erro)" e **"Confirmar"** (44 px); foco preso nela e
+devolvido ao fechar; em uma coluna a 360 px.
+
+**As duas leituras** (16.0; RF11, `409`). "Esta folha já foi lida com outras marcas." com a anterior e a nova, **empilhadas a 360 px** (lado a lado só no computador), e "Ficar com a anterior" e "Usar a nova".
+Trocar é auditado.
+
+**O lote e o aluno** (17.0 e 10.0) estão nas seções 1.4 e 2: o lote diz "lida", "conferida nas questões 3 e 7", "lançada à mão" e "<n> anuladas" por questão, e o aluno vê "Prova no papel · <dia>" no lugar de
+"Você respondeu" e "Enviada em".
+
 ---
 
 ## 2. Área do aluno (F9)

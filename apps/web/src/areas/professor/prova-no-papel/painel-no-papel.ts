@@ -1,0 +1,45 @@
+import type { FolhasResponse, SituacaoDaFolha } from '@educa/shared'
+import { ApiError } from '../../../api/client'
+import type { StatusFamily } from '../../../components/ui/StatusBadge'
+
+/** Os textos do painel no papel (`cenarios.md` §5 e §6): o que a professora lê, e nunca nota, conceito nem pontuação: a nota só existe depois da validação humana no lote (D7, D56). */
+export const TEXTO_DO_VAZIO_DO_PAPEL = 'Imprima os cadernos e, depois da prova, leia as folhas.'
+export const TEXTO_DO_ERRO_DAS_FOLHAS = 'Não foi possível carregar as folhas. Tente de novo.'
+export const TEXTO_DA_TURMA_SEM_ALUNOS = 'Esta turma ainda não tem alunos.'
+export const TEXTO_DO_ERRO_DO_PDF = 'Não foi possível gerar o PDF. Tente de novo.'
+export const TEXTO_DO_PDF_DO_USUARIO = 'Seu PDF ainda está sendo gerado. Espere ele baixar.'
+export const TEXTO_DO_PDF_DA_ESCOLA = 'Muitos PDFs sendo gerados agora. Tente de novo em um minuto.'
+/** O erro de uma ação que grava (reimprimir; depois, desfazer, lançar à mão e confirmar a conferência): o mesmo texto em todas. */
+export const TEXTO_DO_ERRO_AO_SALVAR = 'Não foi possível salvar. Tente de novo em instantes.'
+
+/** A situação de cada aluno em texto, e a família do selo só repete (estado nunca é só cor; regra 50, item 11). */
+export const SELO_DA_FOLHA: Readonly<Record<SituacaoDaFolha, { readonly familia: StatusFamily; readonly texto: string }>> = {
+  sem_folha: { familia: 'pendente', texto: 'Sem folha' },
+  falta: { familia: 'info', texto: 'Falta ler' },
+  lida: { familia: 'ok', texto: 'Lida' },
+  manual: { familia: 'ok', texto: 'Lançada à mão' },
+}
+
+/** "<n> lidas · <n> faltam": os números são os de `contagens`, e a API é quem conta (a folha substituída conta uma vez). */
+export function textoDasContagens({ lidas, faltam }: Pick<FolhasResponse['contagens'], 'lidas' | 'faltam'>): string {
+  return `${String(lidas)} lidas · ${String(faltam)} faltam`
+}
+
+/**
+ * Por que o PDF não veio, em palavras: o limite do **próprio usuário** (um PDF por vez) pede para esperar o que já está baixando; o da escola e o da instância pedem um minuto; o resto é a
+ * falha comum. O `motivo` vem do envelope do `PDF_OCUPADO`, e só ele distingue os dois primeiros (prova-no-papel, 4.0).
+ */
+export function textoDoErroDoPdf(erro: unknown): string {
+  if (!(erro instanceof ApiError) || erro.codigo !== 'PDF_OCUPADO') return TEXTO_DO_ERRO_DO_PDF
+  return erro.motivo === 'usuario' ? TEXTO_DO_PDF_DO_USUARIO : TEXTO_DO_PDF_DA_ESCOLA
+}
+
+/** "Imprimir cadernos" só tem o que imprimir quando algum aluno tem folha ativa: sem nenhuma, a API responde `404` e o PDF não existe. */
+export function haFolhaParaImprimir(contagens: Pick<FolhasResponse['contagens'], 'alunos' | 'semFolha'>): boolean {
+  return contagens.alunos - contagens.semFolha > 0
+}
+
+/** Ainda ninguém leu nem lançou nada: é quando o convite "Imprima os cadernos…" cabe. */
+export function nadaFoiLido(contagens: Pick<FolhasResponse['contagens'], 'lidas' | 'manuais'>): boolean {
+  return contagens.lidas === 0 && contagens.manuais === 0
+}

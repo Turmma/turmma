@@ -69,11 +69,11 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
   - [x] 11.2 `docs/interface.md` e o roteiro da demonstração conferido
   - [x] 11.3 Testes
 
-- [ ] **12.0 — Painel no papel: contagens, lista, imprimir e reimprimir**
-  - [ ] 12.1 O painel ao lado de "Na turma"; estados e textos do `cenarios.md` §5
-  - [ ] 12.2 Imprimir os cadernos e reimprimir um aluno, com os estados do PDF
-  - [ ] 12.3 `docs/interface.md` 1.8 (nova): as telas do professor na prova no papel
-  - [ ] 12.4 Testes
+- [x] **12.0 — Painel no papel: contagens, lista, imprimir e reimprimir**
+  - [x] 12.1 O painel ao lado de "Na turma"; estados e textos do `cenarios.md` §5
+  - [x] 12.2 Imprimir os cadernos e reimprimir um aluno, com os estados do PDF
+  - [x] 12.3 `docs/interface.md` 1.8 (nova): as telas do professor na prova no papel
+  - [x] 12.4 Testes
 
 - [ ] **13.0 — Lançar à mão e desfazer, por aluno, no painel**
   - [ ] 13.1 Lançamento à mão na folha de baixo, na numeração do caderno

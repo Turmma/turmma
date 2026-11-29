@@ -179,6 +179,7 @@ Ordem forçada com `WriteBlockTrigger` (escrita segura) ou `esperarNaTrava` (tra
 - Linhas da leitura em `aria-live="polite"`; recorte com nome acessível ("Questão 7 da folha de <nome>"); foco preso na
   conferência e no lançamento à mão e devolvido ao fechar; estado sempre em texto, nunca só cor; foco visível.
 - Alvos de 44 px em "Ler folhas", "Encerrar e corrigir" e nos botões da conferência; 24 px no resto.
+- O painel no papel mora no painel ao lado da atividade (12.0): a 1366 × 768 a página não rola e o painel rola por dentro (turma de 45); a lista é relida a cada 15 s com a prova aberta.
 - A 360 px: conferência em uma coluna; lançamento à mão rolando dentro da folha de baixo; nada de rolagem horizontal.
 - O leitor fora da thread principal (Web Worker); as fotos uma por vez. e2e `chromebook` com CPU 4× mais lenta e rede
   reduzida, sem medir tempo e com prazo calculado; `celular` a 360 px.

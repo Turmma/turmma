@@ -24,6 +24,7 @@ import { MudarJanela } from './MudarJanela'
 import { SegundaChamada } from './SegundaChamada'
 import { resumoDaProva } from './prova-online'
 import { IconeDeFerramenta } from '../ferramentas/icones-de-ferramenta'
+import { PainelNoPapel } from '../prova-no-papel/PainelNoPapel'
 
 /**
  * O estado de uma atividade aplicada, como a professora o lê: aberta, ou encerrada com a correção por revisar, aprovada,
@@ -243,6 +244,15 @@ function ProvaDaAtividade({ aplicada, nomeDaTurma }: { readonly aplicada: Ativid
   )
 }
 
+/**
+ * O que acompanha a prova no painel da atividade: "Acompanhar" na prova online, e o painel das folhas na prova no papel (prova-no-papel, 12.0), que não tem relógio de aluno para acompanhar.
+ * Cada uma só aparece onde faz sentido: a atividade prática não tem nenhuma das duas.
+ */
+function AcompanhamentoDaProva({ aplicada, nomeDaTurma, focoDeReserva }: { readonly aplicada: AtividadeAplicada; readonly nomeDaTurma: string; readonly focoDeReserva: () => void }) {
+  if (aplicada.modo === 'papel_foto') return <PainelNoPapel aplicada={aplicada} focoDeReserva={focoDeReserva} />
+  return <Acompanhamento aplicada={aplicada} nomeDaTurma={nomeDaTurma} focoDeReserva={focoDeReserva} />
+}
+
 interface PropsDoPainel {
   readonly aplicada: AtividadeAplicada
   readonly nomeDaTurma: string
@@ -333,7 +343,7 @@ function PainelDaAtividade({ aplicada, nomeDaTurma, turmaId, aoFechar }: PropsDo
             </p>
           )}
         </section>
-        <Acompanhamento aplicada={aplicada} nomeDaTurma={nomeDaTurma} focoDeReserva={() => reserva.current?.focus()} />
+        <AcompanhamentoDaProva aplicada={aplicada} nomeDaTurma={nomeDaTurma} focoDeReserva={() => reserva.current?.focus()} />
       </div>
     </Sheet>
   )
