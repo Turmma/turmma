@@ -81,6 +81,15 @@ export const folhasResponseSchema = z.strictObject({
 })
 export type FolhasResponse = z.infer<typeof folhasResponseSchema>
 
+/**
+ * Os três limites do PDF dos cadernos (prova-no-papel, 4.0; Tech Spec §7c, "Limite"), na ordem em que são tomados: quantos o processo da API gera ao mesmo tempo (o teto padrão, que a montagem pode trocar), quantos o mesmo usuário (`rl:pdf:u`) e
+ * quantos a mesma escola (`rl:pdf:e`). A vaga de usuário e a de escola valem 60 s se ninguém as devolver: o processo que morre no meio não prende a escola.
+ */
+export const PDFS_POR_INSTANCIA = 2
+export const PDFS_POR_USUARIO = 1
+export const PDFS_POR_ESCOLA = 3
+export const VALIDADE_DA_VAGA_DO_PDF_MS = 60_000
+
 /** `GET …/papel/cadernos.pdf?alunoId=`: um aluno, ou, sem o parâmetro, todos os que têm folha ativa. */
 export const cadernosQuerySchema = z.strictObject({ alunoId: z.uuid().optional() })
 export type CadernosQuery = z.infer<typeof cadernosQuerySchema>

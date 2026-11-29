@@ -35,10 +35,11 @@ export interface PdfOptions {
   readonly rascunho?: boolean
 }
 
-const MARGEM = 56
-const COR_DO_TEXTO = '#0D0D0D'
+export const MARGEM = 56
+export const COR_DO_TEXTO = '#0D0D0D'
 const COR_DA_NOTA = '#5D5D5D'
-const LETRAS = ['A', 'B', 'C', 'D'] as const
+/** As letras das alternativas, na ordem em que aparecem (a ordem do papel). O caderno da prova no papel usa as mesmas. */
+export const LETRAS = ['A', 'B', 'C', 'D'] as const
 
 /** O que a fonte padrão escreve: ASCII imprimível, o Latin-1, os dois travessões, as aspas curvas, a reticência e o marcador. */
 const ESCREVIVEL = /^[\n -~\u00A1-\u00FF–—‘’“”…•]*$/u
@@ -120,10 +121,10 @@ export function nomeDoArquivoDoPdf(titulo: string): string {
   return `${base === '' ? 'artefato' : base}.pdf`
 }
 
-type Documento = InstanceType<typeof PDFDocument>
+export type Documento = InstanceType<typeof PDFDocument>
 type Fonte = 'Helvetica' | 'Helvetica-Bold' | 'Helvetica-Oblique'
 
-interface Estilo {
+export interface Estilo {
   readonly fonte: Fonte
   readonly tamanho: number
   readonly cor?: string
@@ -133,8 +134,8 @@ interface Estilo {
   readonly recuo?: number
 }
 
-/** A folha em que os blocos descem, um abaixo do outro, com quebra de página automática. */
-class Folha {
+/** A folha em que os blocos descem, um abaixo do outro, com quebra de página automática. O caderno da prova no papel (prova-no-papel, 4.0) a reaproveita. */
+export class Folha {
   readonly #largura: number
 
   constructor(private readonly documento: Documento) {
@@ -170,7 +171,7 @@ class Folha {
   }
 }
 
-interface Estilos {
+export interface Estilos {
   readonly titulo: Estilo
   readonly aviso: Estilo
   readonly secao: Estilo
@@ -179,7 +180,7 @@ interface Estilos {
   readonly fonteCitada: Estilo
 }
 
-function estilosDoPdf(ampliada: boolean): Estilos {
+export function estilosDoPdf(ampliada: boolean): Estilos {
   const corpo = ampliada ? 16 : 11
   return {
     titulo: { fonte: 'Helvetica-Bold', tamanho: ampliada ? 22 : 18, depois: 8 },

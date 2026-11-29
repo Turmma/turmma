@@ -1,4 +1,4 @@
-import { atividadeAplicada, folhaResposta, requireAnoEmCurso, requireEscolaId, respostaAtividade, tentativaAtividade, usuario, versaoDaProva, vinculo, type Database, type DatabaseTransaction } from '@educa/core'
+import { artefato, atividadeAplicada, folhaResposta, requireAnoEmCurso, requireEscolaId, respostaAtividade, tentativaAtividade, turma, usuario, versaoDaProva, vinculo, type Database, type DatabaseTransaction } from '@educa/core'
 import type { EstadoDeAtividadeAplicada, SituacaoDaFolha } from '@educa/shared'
 import { InvariantException } from '@educa/shared'
 import { and, asc, eq, isNull, sql, type SQL } from 'drizzle-orm'
@@ -24,6 +24,25 @@ export interface FolhaAtiva {
   readonly id: string
   readonly versao: number
   readonly codigo: string
+}
+
+/**
+ * A prova como o PDF a imprime: o título e o conteúdo do artefato (com o gabarito, que o chamador reduz às questões do aluno), o nome da turma e o dia da prova. O `conteudo` vem cru (`jsonb`): quem o usa o lê por
+ * `conteudoDeAtividadeSchema` e copia só o que vai ao papel.
+ */
+export interface ProvaParaImprimir {
+  readonly titulo: string
+  readonly conteudo: unknown
+  readonly turma: string
+  readonly abreEm: Date | null
+}
+
+/** Um aluno com folha ativa, como o PDF o recebe: o nome, o código e a ordem do caderno da versão dele. A versão em si não sai da consulta. */
+export interface AlunoParaImprimir {
+  readonly alunoId: string
+  readonly nome: string
+  readonly codigo: string
+  readonly ordem: unknown
 }
 
 /** As colunas da aplicação que as duas leituras trazem: uma fonte só, a mesma com e sem a trava. */
@@ -73,6 +92,50 @@ export class FolhasRepository {
       .where(this.#aplicacaoNoAlcance(id))
       .for('share', { of: atividadeAplicada })
     return linha
+  }
+
+  /**
+   * O que o PDF imprime da aplicação: o título e o conteúdo do artefato, a turma e o dia. **O chamador já conferiu o alcance** (`aplicacao`), mas a consulta o repete, com a escola e o ano do contexto: a aplicação de outra escola não devolve nada.
+   * Sem trava: o PDF só lê, e o artefato não muda depois de aplicado.
+   */
+  async prova(id: string): Promise<ProvaParaImprimir | undefined> {
+    const [linha] = await this.banco
+      .select({ titulo: artefato.titulo, conteudo: artefato.conteudo, turma: turma.nome, abreEm: atividadeAplicada.abreEm })
+      .from(atividadeAplicada)
+      .innerJoin(artefato, and(eq(artefato.escolaId, atividadeAplicada.escolaId), eq(artefato.anoLetivoId, atividadeAplicada.anoLetivoId), eq(artefato.id, atividadeAplicada.artefatoId)))
+      .innerJoin(turma, and(eq(turma.escolaId, atividadeAplicada.escolaId), eq(turma.anoLetivoId, atividadeAplicada.anoLetivoId), eq(turma.id, atividadeAplicada.turmaId)))
+      .where(this.#aplicacaoNoAlcance(id))
+    return linha
+  }
+
+  /**
+   * Os alunos com **folha ativa** na aplicação, em ordem alfabética (o desempate é o `alunoId`, como na lista), cada um com o código e a ordem do caderno da versão dele; com `alunoId`, só aquele. Quem tem folha ativa vale pela folha, e não pelo vínculo (o
+   * transferido depois da prova ainda tem o caderno dele); quem não tem folha, de outra turma, de outra escola ou inexistente não aparece, e é o chamador que responde o mesmo `404` a todos. **A aplicação já deve estar no alcance**: aqui só entram escola e ano.
+   */
+  async alunosParaImprimir(aplicacaoId: string, alunoId?: string): Promise<AlunoParaImprimir[]> {
+    const linhas = await this.banco
+      .select({ alunoId: folhaResposta.alunoId, nome: usuario.nome, codigo: folhaResposta.codigo, ordem: versaoDaProva.ordem })
+      .from(folhaResposta)
+      .innerJoin(usuario, and(eq(usuario.escolaId, folhaResposta.escolaId), eq(usuario.id, folhaResposta.alunoId)))
+      .innerJoin(
+        versaoDaProva,
+        and(
+          eq(versaoDaProva.escolaId, folhaResposta.escolaId),
+          eq(versaoDaProva.anoLetivoId, folhaResposta.anoLetivoId),
+          eq(versaoDaProva.atividadeAplicadaId, folhaResposta.atividadeAplicadaId),
+          eq(versaoDaProva.numero, folhaResposta.versao),
+        ),
+      )
+      .where(
+        and(
+          eq(folhaResposta.escolaId, requireEscolaId()),
+          eq(folhaResposta.anoLetivoId, requireAnoEmCurso()),
+          eq(folhaResposta.atividadeAplicadaId, aplicacaoId),
+          isNull(folhaResposta.substituidaEm),
+          alunoId === undefined ? undefined : eq(folhaResposta.alunoId, alunoId),
+        ),
+      )
+    return linhas.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR') || a.alunoId.localeCompare(b.alunoId))
   }
 
   /**

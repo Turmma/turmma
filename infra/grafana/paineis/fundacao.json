@@ -3033,6 +3033,166 @@
           "range": true
         }
       ]
+    },
+    {
+      "id": 64,
+      "type": "row",
+      "title": "PDF dos cadernos da prova no papel",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 203
+      },
+      "panels": []
+    },
+    {
+      "id": 65,
+      "type": "timeseries",
+      "title": "PDF dos cadernos: p95 da duração",
+      "description": "Do pedido ao último byte do PDF dos cadernos e das folhas da prova no papel, por escola, com qualquer desfecho. Acima de 2 s com uma turma de 45 alunos, o PDF deixa de caber na requisição e vira job (triagem da Tech Spec §7c). Sem nome de aluno nem de professor: só a escola.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 204
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, escola_id) (rate(prova_papel_pdf_duracao_seconds_bucket[1m])))",
+          "legendFormat": "{{escola_id}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 66,
+      "type": "timeseries",
+      "title": "PDF dos cadernos: p95 do atraso do event loop",
+      "description": "O maior trecho em que o gerador do PDF segurou o event loop sem ceder, por escola: o PDF é um trecho por aluno, e o gerador cede com setImmediate entre eles. Acima de 100 ms o PDF vira job (triagem da Tech Spec §7c), porque a manhã de segunda (7h20, a turma inteira imprime) atrasaria o login e a prova de todas as escolas da instância.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 204
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, escola_id) (rate(prova_papel_pdf_atraso_event_loop_seconds_bucket[1m])))",
+          "legendFormat": "{{escola_id}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 67,
+      "type": "timeseries",
+      "title": "PDF dos cadernos recusados, por motivo",
+      "description": "PDFs recusados com 429 PDF_OCUPADO por minuto, por motivo: instancia (a API já gera o teto de PDFs ao mesmo tempo), usuario (o mesmo professor pediu o segundo antes de o primeiro acabar) e escola (a escola já tem três ao mesmo tempo). Só usuario costuma ser clique duplo. Instancia constante pede mais uma réplica da API ou o PDF em job; escola constante, a conversa com a coordenação. Sem alerta: é o limite funcionando.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 204
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (motivo) (increase(prova_papel_pdf_recusa_total[1m]))",
+          "legendFormat": "{{motivo}}",
+          "range": true
+        }
+      ]
     }
   ]
 }

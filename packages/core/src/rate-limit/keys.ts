@@ -59,6 +59,13 @@ export const PREFIXO_LIMITE_SAIDA_DA_ABA = 'rl:saida-da-aba'
 /** O semáforo das prévias e gravares simultâneos de uma escola (`sem:importacao:{escolaId}`, F2, tarefa 5.0). */
 export const PREFIXO_VAGAS_DA_IMPORTACAO = 'sem:importacao'
 
+/**
+ * Os semáforos do PDF dos cadernos da prova no papel (prova-no-papel, tarefa 4.0; Tech Spec §7c, "Limite"): `rl:pdf:u:{usuarioId}`, um por usuário, e `rl:pdf:e:{escolaId}`, três por escola. A chave é do usuário ou da escola da sessão,
+ * nunca o IP (regra 80, item 1): a escola inteira sai por um IP só.
+ */
+export const PREFIXO_VAGAS_DO_PDF_POR_USUARIO = 'rl:pdf:u'
+export const PREFIXO_VAGAS_DO_PDF_POR_ESCOLA = 'rl:pdf:e'
+
 /** Janela de todo limite. Os limites da configuração são "por minuto". */
 export const JANELA_LIMITE_SEGUNDOS = 60
 

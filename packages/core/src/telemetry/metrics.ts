@@ -286,6 +286,20 @@ export const METRICS = {
    * `IA_RESERVA_PROVEDOR_ID`). **Só existe com reserva configurada**: sem ela a série não é publicada, e o alerta (`noDataState = OK`, sem `absent()`) não dispara. Em memória, por réplica.
    */
   provedorDeReservaConferido: 'ia.provedor_de_reserva.conferido',
+  /**
+   * Histograma, em segundos, de cada PDF dos cadernos e das folhas da prova no papel (prova-no-papel, tarefa 4.0; Tech Spec §7c, "Métrica"), do pedido ao último byte, por `escola_id`: com qualquer desfecho, inclusive a falha. Acima de 2 s com 45 alunos o PDF vira job
+   * (a triagem da §7c). Só a escola no rótulo: nunca o professor, o aluno nem a prova.
+   */
+  duracaoDoPdfDoPapel: 'prova_papel.pdf.duracao',
+  /**
+   * Histograma, em segundos, do maior trecho em que o gerador do PDF dos cadernos segurou o event loop sem ceder, por `escola_id` (4.0): um PDF é um trecho por aluno, e o gerador cede com `setImmediate` entre eles. Acima de 100 ms o PDF vira job
+   * (a triagem da §7c). Só a escola no rótulo.
+   */
+  atrasoDoPdfDoPapel: 'prova_papel.pdf.atraso_event_loop',
+  /**
+   * PDFs dos cadernos recusados com `PDF_OCUPADO` (4.0), por `escola_id` e `motivo` (`instancia`, `usuario` ou `escola`: qual limite recusou). Nunca o usuário. O motivo é o que separa "a escola está imprimindo demais" de "falta capacidade na instância".
+   */
+  recusaDoPdfDoPapel: 'prova_papel.pdf.recusa',
 } as const
 
 /**
@@ -317,6 +331,9 @@ export const METRICS_WITH_ESCOLA: readonly string[] = [
   METRICS.usoDoOrcamentoDoMes,
   METRICS.usoDoTetoDoOrcamento,
   METRICS.duracaoDaTravaDoTutor,
+  METRICS.duracaoDoPdfDoPapel,
+  METRICS.atrasoDoPdfDoPapel,
+  METRICS.recusaDoPdfDoPapel,
 ]
 
 /** O rótulo da escola nas métricas de job. Rotina do sistema, sem escola, aparece como `sistema`, como na chave da vaga. */

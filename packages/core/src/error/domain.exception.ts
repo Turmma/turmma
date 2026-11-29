@@ -1,4 +1,4 @@
-import type { ErrorCode } from '@educa/shared'
+import type { ErrorCode, MotivoDoPdfOcupado } from '@educa/shared'
 
 /** Status HTTP padrão de cada código. Quem lança só muda quando o caso pede outro. */
 export const HTTP_STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
@@ -61,6 +61,8 @@ export const HTTP_STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   ENTRA_PELA_CONTA_DA_ESCOLA: 409,
   // Prova-no-papel, 3.0: o `alunoId` (e, na 5.0, o código) que não é desta prova responde um só `404`, igual para todos os casos.
   FOLHA_NAO_E_DESTA_PROVA: 404,
+  // Prova-no-papel, 4.0: um dos três limites do PDF dos cadernos recusou; o `motivo` diz qual.
+  PDF_OCUPADO: 429,
 }
 
 /**
@@ -81,6 +83,8 @@ export class DomainException extends Error {
     readonly codigo: ErrorCode,
     status?: number,
     readonly tenteDeNovoEmSegundos?: number,
+    /** Só o `PDF_OCUPADO` o leva: qual dos três limites recusou. Conjunto fechado, nunca texto livre. */
+    readonly motivoDoPdf?: MotivoDoPdfOcupado,
   ) {
     super(codigo)
     this.name = 'DomainException'

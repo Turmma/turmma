@@ -57,6 +57,17 @@ describe('o isolamento das folhas da prova no papel', () => {
 
   const repositorio = () => new FolhasRepository(bancada.banco)
 
+  /** O PDF dos cadernos (4.0): o `404` é JSON, e nunca um PDF. */
+  const pdf = async (sessao: TestSessao, id: string, consulta = ''): Promise<{ status: number; codigo: string | undefined; tipo: string | null }> => {
+    const resposta = await fetch(`${api.url}/v1/atividades-aplicadas/${id}/papel/cadernos.pdf${consulta}`, { headers: { Authorization: `Bearer ${await sessao.tokenNovo()}` } })
+    const tipo = resposta.headers.get('content-type')
+    const codigo = (tipo ?? '').includes('json') ? ((await resposta.json()) as { erro?: { codigo?: string } }).erro?.codigo : undefined
+    if (codigo === undefined) await resposta.arrayBuffer()
+    return { status: resposta.status, codigo, tipo }
+  }
+  const NAO_ENCONTRADO_NO_PDF = { status: 404, codigo: 'NAO_ENCONTRADO', tipo: expect.stringContaining('json') as unknown }
+  const NAO_E_DESTA_PROVA_NO_PDF = { status: 404, codigo: 'FOLHA_NAO_E_DESTA_PROVA', tipo: expect.stringContaining('json') as unknown }
+
   beforeAll(async () => {
     api = await subirApi(medidor.medidor, { ambiente: { LIMITE_REQ_USUARIO_MIN: '2000', LIMITE_REQ_ESCOLA_MIN: '2000' } }, undefined, TEST_APP_OPTIONS)
     rotas = rotasDaAtividade(api)
@@ -222,6 +233,65 @@ describe('o isolamento das folhas da prova no papel', () => {
         })
       }
       expect((await sql<{ substituida_em: Date | null }>('select substituida_em from folha_resposta where id = $1', [ativa?.id]))[0]?.substituida_em).toBeNull()
+    })
+  })
+
+  describe('o PDF dos cadernos (prova-no-papel, 4.0; Tech Spec §6)', () => {
+    it('a aplicação da escola B no contexto da A: `404` igual ao do inexistente, sem PDF', async () => {
+      expect(await pdf(a.professora, idB)).toEqual(NAO_ENCONTRADO_NO_PDF)
+      expect(await pdf(a.professora, randomUUID())).toEqual(NAO_ENCONTRADO_NO_PDF)
+      expect(await pdf(a.professora, 'nao-e-um-uuid')).toEqual(NAO_ENCONTRADO_NO_PDF)
+    })
+
+    it('sem vínculo; com vínculo encerrado na turma e aberto noutra; noutra disciplina; a colega de outra turma: `404`, um caso cada, embora o vínculo aberto exista', async () => {
+      const semVinculo = await bancada.sessao(a.escolaId, 'professor')
+      const encerradoNela = await bancada.sessao(a.escolaId, 'professor')
+      await vincularProfessor(bancada, a, encerradoNela.usuarioId, a.turma, a.quimica)
+      await sql(`update vinculo set estado = 'encerrado', motivo_encerramento = 'desligamento', encerrado_em = now() where escola_id = $1 and usuario_id = $2 and turma_id = $3`, [a.escolaId, encerradoNela.usuarioId, a.turma])
+      await vincularProfessor(bancada, a, encerradoNela.usuarioId, a.outraTurma, a.quimica)
+      for (const [nome, sessao] of [
+        ['sem vínculo', semVinculo],
+        ['vínculo encerrado nela e aberto noutra', encerradoNela],
+        ['noutra disciplina (Física no 2ºB)', a.deFisica],
+        ['a colega de Química da outra turma', a.colega],
+      ] as const) expect([nome, await pdf(sessao, idA)]).toEqual([nome, NAO_ENCONTRADO_NO_PDF])
+      // O controle: a dona da aplicação recebe o PDF.
+      expect(await pdf(a.professora, idA)).toMatchObject({ status: 200, tipo: 'application/pdf' })
+    })
+
+    it('a coordenação, o aluno e a professora de outra escola: `404`, o do inexistente (a guarda da matriz), e não `403`', async () => {
+      for (const sessao of [a.coordenacao, ana, b.professora]) expect(await pdf(sessao, idA)).toEqual(NAO_ENCONTRADO_NO_PDF)
+    })
+
+    it('o `alunoId` de outra turma da A, o da escola B, o professor, a coordenação e o inexistente: o mesmo `404` de "não é desta prova"', async () => {
+      for (const alunoId of [doC.usuarioId, daB.usuarioId, a.professora.usuarioId, a.coordenacao.usuarioId, randomUUID()]) expect([alunoId, await pdf(a.professora, idA, `?alunoId=${alunoId}`)]).toEqual([alunoId, NAO_E_DESTA_PROVA_NO_PDF])
+      // O `alunoId` fora do formato de UUID é o mesmo erro (o schema da consulta), e a do aluno da turma que tem folha passa.
+      expect(await pdf(a.professora, idA, '?alunoId=nao-e-um-uuid')).toEqual(NAO_E_DESTA_PROVA_NO_PDF)
+      expect(await pdf(a.professora, idA, `?alunoId=${ana.usuarioId}`)).toMatchObject({ status: 200, tipo: 'application/pdf' })
+    })
+
+    it('escola sem ano letivo em curso (a virada do ano com a prova aberta): `404`', async () => {
+      const situacao = (await sql<{ situacao: string }>('select situacao from ano_letivo where id = $1', [a.anoLetivoId]))[0]?.situacao
+      await sql("update ano_letivo set situacao = 'encerrado' where id = $1", [a.anoLetivoId])
+      try {
+        expect(await pdf(a.professora, idA)).toEqual(NAO_ENCONTRADO_NO_PDF)
+      } finally {
+        await sql('update ano_letivo set situacao = $2 where id = $1', [a.anoLetivoId, situacao])
+      }
+    })
+
+    it('o repository, sozinho, com o contexto de outra escola e de outro ano: a prova e os alunos com folha da A voltam vazios; no da A voltam inteiros', async () => {
+      const dentro = await runInContext(contexto(a, a.professora), async () => ({ prova: await repositorio().prova(idA), alunos: await repositorio().alunosParaImprimir(idA) }))
+      expect(dentro.prova?.turma).toBeDefined()
+      expect(dentro.alunos.map((aluno) => aluno.alunoId)).toContain(ana.usuarioId)
+      for (const [nome, fazer] of [
+        ['a escola B com o ano dela', () => contexto(b, b.professora)],
+        ['o ano da B com a escola A', () => ({ ...contexto(a, a.professora), anoLetivoId: b.anoLetivoId })],
+        ['a escola B com o ano da A', () => ({ ...contexto(b, b.professora), anoLetivoId: a.anoLetivoId })],
+      ] as const) {
+        const fora = await runInContext(fazer(), async () => ({ prova: await repositorio().prova(idA), alunos: await repositorio().alunosParaImprimir(idA), um: await repositorio().alunosParaImprimir(idA, ana.usuarioId) }))
+        expect([nome, fora]).toEqual([nome, { prova: undefined, alunos: [], um: [] }])
+      }
     })
   })
 })

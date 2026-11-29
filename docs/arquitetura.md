@@ -196,6 +196,20 @@ sem o pulso gravado a queda dela não entraria na conta, e cobrar a prova de que
 "Pulso da API parado" avisa quando uma instância está de pé e não pulsa (`api.pulso.idade_s`, por instância). As duas tabelas são fatos globais, sem escola e sem pessoa
 (`docs/modelo-de-dados.md`, item 1); a `indisponibilidade` sai aos 13 meses, pelo `sistema.expurgar-acesso`.
 
+### O PDF dos cadernos da prova no papel: síncrono enquanto couber
+
+**É o desvio declarado das regras 00 (item 4) e 80 (item 3)** (prova-no-papel, 4.0; Tech Spec §7c e §11): `GET /v1/atividades-aplicadas/:id/papel/cadernos.pdf` gera o PDF **dentro da requisição**, e não num job da fila. A regra manda para a fila o que passa de dois segundos
+com dado real de uma escola grande, e a medida diz que este não passa: dois PDFs de 45 alunos ao mesmo tempo, de uma prova de 20 questões (o máximo, `MAXIMO_DE_QUESTOES_POR_ATIVIDADE`) com duas versões e embaralhamento, levaram 548 e 562 ms cada um, e o maior atraso do event loop foi de 16 ms (WSL2, 29/11/2026; na segunda rodada, 564 e 586 ms e 13 ms). Um PDF em job seria a fila, o armazenamento do arquivo (que tem nome de aluno e o
+código da folha) e a retirada dele, três peças a mais para um download que a professora quer na hora, e na manhã de segunda (7h20, a turma inteira imprime). Por isso o PDF fica na requisição **enquanto couber**: acima de 2 s por PDF ou de 100 ms de atraso do event loop na medida, ele vira job, e a Tech Spec §7 reabre.
+
+O que mantém a regra 80 enquanto o PDF é síncrono:
+
+- **O gerador cede o event loop** com `setImmediate` entre um aluno e o seguinte (`cadernos-em-pdf.ts`); o pior trecho sem ceder entra na métrica `prova_papel.pdf.atraso_event_loop`.
+- **Três limites, nesta ordem** (`limite-do-pdf.ts`): a instância (um contador do processo, porque protege a CPU dele, e a outra instância tem a sua; 2, configurável na montagem), o usuário (`rl:pdf:u:{usuarioId}`, 1) e a escola (`rl:pdf:e:{escolaId}`, 3). Usuário e escola são `SchoolSemaphore`
+  no Redis de cache, com token e validade de 60 s: o processo que morre no meio do PDF não prende a escola. A recusa devolve na hora as vagas já tomadas, e o `finally` de quem as tomou solta as três (a segunda soltura não faz nada). Recusado, o professor recebe `429 PDF_OCUPADO`
+  com o `Retry-After` e o motivo (`instancia`, `usuario` ou `escola`), e nada foi lido do banco.
+- **Medida, não palpite**: `prova_papel.pdf.duracao`, `prova_papel.pdf.atraso_event_loop` e `prova_papel.pdf.recusa` (por motivo) têm painel (`infra/grafana/paineis/fundacao.json`), todas só com `escola_id`.
+
 ## Tempo real (modo sala)
 
 O professor vê a turma usando o tutor ao vivo: quem está travado, quem pediu resposta

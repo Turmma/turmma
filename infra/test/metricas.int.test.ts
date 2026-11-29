@@ -269,6 +269,10 @@ describe('métricas na observabilidade local, por rota, fila e escola', () => {
         ...NOMES_NO_PROMETHEUS.usoDoTetoDoOrcamento,
         // A duração da conferência da trava do Tutor por prova, por escola: o p95 que o painel mostra, sem alerta (avaliacao-e-correcao, tarefa 7.0; Tech Spec §5.10 e §7c).
         ...NOMES_NO_PROMETHEUS.duracaoDaTravaDoTutor,
+        // A duração, o atraso do event loop e a recusa do PDF dos cadernos da prova no papel, por escola (prova-no-papel, tarefa 4.0; Tech Spec §7c).
+        ...NOMES_NO_PROMETHEUS.duracaoDoPdfDoPapel,
+        ...NOMES_NO_PROMETHEUS.atrasoDoPdfDoPapel,
+        ...NOMES_NO_PROMETHEUS.recusaDoPdfDoPapel,
       ].sort(),
     )
     expect(comEscola.filter((nome) => !admitidas.has(nome ?? ''))).toEqual([])

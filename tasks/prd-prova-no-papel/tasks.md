@@ -29,11 +29,11 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
   - [x] 3.3 Testes: RF4, RF14, isolamento (§2), corridas de reimpressão
   - [x] 3.4 (a 3.5 do `3_task.md`) Decisões do Arquiteto de 29/11: a `0071`, versões distintas, a extensão do papel encerrada, `versoes` em `acoes.ts`
 
-- [ ] **4.0 — O PDF dos cadernos e das folhas, sem gabarito, com o QR opaco e o limite por instância, usuário e escola**
-  - [ ] 4.1 `cadernos-em-pdf.ts`, cedendo o event loop entre alunos
-  - [ ] 4.2 `GET …/papel/cadernos.pdf` com os três limites e a devolução das vagas
-  - [ ] 4.3 Métricas; medida de dois PDFs de 45 alunos
-  - [ ] 4.4 Testes: RF2, RF3, corridas do PDF
+- [x] **4.0 — O PDF dos cadernos e das folhas, sem gabarito, com o QR opaco e o limite por instância, usuário e escola**
+  - [x] 4.1 `cadernos-em-pdf.ts`, cedendo o event loop entre alunos
+  - [x] 4.2 `GET …/papel/cadernos.pdf` com os três limites e a devolução das vagas
+  - [x] 4.3 Métricas; medida de dois PDFs de 45 alunos
+  - [x] 4.4 Testes: RF2, RF3, corridas do PDF
 
 - [ ] **5.0 — A leitura grava pelo código, com origem e autor; ler de novo não duplica, e a troca é auditada**
   - [ ] 5.1 `PUT …/papel/leituras/:codigo`: da posição do caderno à numeração original, na ordem de travas da §7c

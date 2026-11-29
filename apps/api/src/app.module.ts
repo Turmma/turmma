@@ -25,6 +25,7 @@ import { APP_GUARD, APP_INTERCEPTOR, DiscoveryModule, DiscoveryService, Reflecto
 import { ArtefatoModule } from './artefato/artefato.module.js'
 import { AssistenteModule } from './assistente/assistente.module.js'
 import { AtividadeModule } from './atividade/atividade.module.js'
+import type { PdfDoPapelOptions } from './atividade/prova-no-papel/prova-no-papel.module.js'
 import type { Sorteador } from './atividade/minha-atividade/ordem-da-prova.js'
 import type { Tique } from './atividade/pulso/pulso.service.js'
 import { DB, DatabaseModule } from './database.module.js'
@@ -79,6 +80,8 @@ export interface AppModuleOptions {
   readonly tiqueDoPulso?: Tique
   /** O sorteio da ordem de cada aluno numa prova embaralhada (avaliacao-e-correcao, 4.0), que o teste injeta. Nunca vem do ambiente. */
   readonly sorteadorDaProva?: Sorteador
+  /** O teto da instância e o gerador do PDF dos cadernos da prova no papel (prova-no-papel, 4.0), que o teste injeta. Nunca vêm do ambiente: o padrão é o da Tech Spec §7c. */
+  readonly pdfDoPapel?: PdfDoPapelOptions
 }
 
 @Module({})
@@ -130,6 +133,9 @@ export class AppModule {
           ...(opcoes.relogioDoPulso === undefined ? {} : { relogioDoPulso: opcoes.relogioDoPulso }),
           ...(opcoes.tiqueDoPulso === undefined ? {} : { tiqueDoPulso: opcoes.tiqueDoPulso }),
           ...(opcoes.sorteadorDaProva === undefined ? {} : { sorteadorDaProva: opcoes.sorteadorDaProva }),
+          instancias: config.limite.instancias,
+          medidor: opcoes.medidor,
+          pdfDoPapel: opcoes.pdfDoPapel,
         }),
         TutorModule.forRoot(),
         GovernancaModule,

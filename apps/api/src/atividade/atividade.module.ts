@@ -1,4 +1,4 @@
-import { createLogger, type Clock, type Database, type DatabasePool, type LoggerBase } from '@educa/core'
+import { createLogger, type Clock, type Database, type DatabasePool, type LoggerBase, type Meter } from '@educa/core'
 import { Module, type DynamicModule } from '@nestjs/common'
 import type { Redis } from 'ioredis'
 import { DB, DB_POOL } from '../database.module.js'
@@ -16,7 +16,7 @@ import { LoteController } from './correcao/lote.controller.js'
 import { MinhaAtividadeController } from './minha-atividade/minha-atividade.controller.js'
 import { MinhaAtividadeService } from './minha-atividade/minha-atividade.service.js'
 import { sorteadorDeProducao, type Sorteador } from './minha-atividade/ordem-da-prova.js'
-import { ProvaNoPapelModule } from './prova-no-papel/prova-no-papel.module.js'
+import { ProvaNoPapelModule, type PdfDoPapelOptions } from './prova-no-papel/prova-no-papel.module.js'
 import { PulsoRepository } from './pulso/pulso.repository.js'
 import { PulsoService, type Tique } from './pulso/pulso.service.js'
 import { RotasDeProvaGuard } from './pulso/rotas-de-prova.guard.js'
@@ -30,6 +30,12 @@ export interface AtividadeModuleOpcoes {
   readonly tiqueDoPulso?: Tique
   /** O sorteio da ordem de cada aluno que começa uma prova embaralhada (RF8): o teste injeta a sequência que quer; sem ele, `crypto.randomInt`. */
   readonly sorteadorDaProva?: Sorteador
+  /** Quantas instâncias da API dividem os limites de vaga do PDF dos cadernos (`config.limite.instancias`). */
+  readonly instancias: number
+  /** O medidor do PDF dos cadernos (prova-no-papel, 4.0); sem ele, o global. O teste injeta o dele para ler a duração, o atraso e a recusa. */
+  readonly medidor?: Meter | undefined
+  /** O teto da instância e o gerador do PDF dos cadernos (prova-no-papel, 4.0): o teste os injeta; nenhum vem do ambiente. */
+  readonly pdfDoPapel?: PdfDoPapelOptions | undefined
 }
 
 /** O sorteio da ordem da prova, que `forRoot` fornece (o do teste, ou o de produção). */
@@ -46,7 +52,6 @@ const SORTEADOR_DA_PROVA = Symbol('SORTEADOR_DA_PROVA')
  * (`ouvirDepoisDoPrimeiroPulso`), e a `RotasDeProvaGuard` recusa com 503 as rotas de prova da instância que não pulsa.
  */
 @Module({
-  imports: [ProvaNoPapelModule],
   controllers: [AtividadeAplicadaController, MinhaAtividadeController, LoteController, DesempenhoController],
   providers: [
     { provide: LoteReadMarker, useFactory: (cliente: Redis) => new LoteReadMarker(cliente), inject: [REDIS_LOGIN_CLIENT] },
@@ -60,9 +65,17 @@ const SORTEADOR_DA_PROVA = Symbol('SORTEADOR_DA_PROVA')
   ],
 })
 export class AtividadeModule {
-  static forRoot(opcoes: AtividadeModuleOpcoes = {}): DynamicModule {
+  static forRoot(opcoes: AtividadeModuleOpcoes): DynamicModule {
     return {
       module: AtividadeModule,
+      imports: [
+        ProvaNoPapelModule.forRoot({
+          instancias: opcoes.instancias,
+          logger: opcoes.logger,
+          medidor: opcoes.medidor,
+          pdf: opcoes.pdfDoPapel,
+        }),
+      ],
       providers: [
         { provide: SORTEADOR_DA_PROVA, useValue: opcoes.sorteadorDaProva ?? sorteadorDeProducao },
         { provide: PulsoRepository, useFactory: (pool: DatabasePool) => new PulsoRepository(pool), inject: [DB_POOL] },

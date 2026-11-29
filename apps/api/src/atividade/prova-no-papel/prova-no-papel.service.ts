@@ -1,17 +1,66 @@
-import { DomainException, type Database } from '@educa/core'
-import { ErrorCode, InvariantException, folhasResponseSchema, reimpressaoResponseSchema, type FolhasResponse, type ReimpressaoResponse, type SituacaoDaFolha } from '@educa/shared'
+import { DomainException, METRICS, ROTULO_ESCOLA, requestSessao, requireEscolaId, summarizeError, LIMITES_DO_HISTOGRAMA_HTTP_S, type Database, type LoggerBase, type Meter } from '@educa/core'
+import {
+  ErrorCode,
+  InvariantException,
+  conteudoDeAtividadeSchema,
+  folhasResponseSchema,
+  questoesDaProva,
+  reimpressaoResponseSchema,
+  type FolhasResponse,
+  type MotivoDoPdfOcupado,
+  type ReimpressaoResponse,
+  type SituacaoDaFolha,
+} from '@educa/shared'
+import { nomeDoArquivoDoPdf } from '../../artefato/pdf-do-artefato.js'
 import { AtividadeAplicadaRepository } from '../atividade-aplicada/atividade-aplicada.repository.js'
+import { readOrdem } from '../minha-atividade/ordem-da-prova.js'
+import { cederOEventLoop, generateCadernosEmPdf, type AlunoDoCaderno, type Ceder, type CadernosGerados, type ProvaDosCadernos } from './cadernos-em-pdf.js'
 import { novoCodigoDaFolha } from './codigo-da-folha.js'
 import { FolhasRepository } from './folhas.repository.js'
+import type { LimiteDoPdf } from './limite-do-pdf.js'
+
+/** O gerador do PDF: o de produção é `generateCadernosEmPdf`, e o teste injeta o que espera uma promessa, o que lança e o que espia o que recebe. */
+export type GeradorDeCadernos = (prova: ProvaDosCadernos, alunos: readonly AlunoDoCaderno[], ceder: Ceder) => Promise<CadernosGerados>
+
+/** Em quantos segundos o cliente tenta de novo, por motivo: o PDF do próprio usuário termina logo; o da escola e o da instância dependem dos outros. */
+const ESPERA_DO_PDF_OCUPADO_SEGUNDOS: Readonly<Record<MotivoDoPdfOcupado, number>> = { usuario: 5, escola: 15, instancia: 10 }
+
+export interface ProvaNoPapelServiceOptions {
+  readonly limite: LimiteDoPdf
+  readonly medidor: Meter
+  readonly logger: LoggerBase
+  readonly gerador?: GeradorDeCadernos | undefined
+}
+
+/** O dia da prova, como a coordenação e a professora o leem: dia, mês e ano, no fuso de São Paulo (o da escola, D28). */
+const DIA_DA_PROVA = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' })
 
 /**
- * A prova no papel, do lado das folhas (prova-no-papel, 3.0; RF4 e RF14; Tech Spec §4, §5 passo 2, §6 e §7c): a lista de quem tem folha e a reimpressão. Só o professor da turma e da disciplina. Duas recusas, cada uma com um corpo só (regra 10, item 6):
+ * A prova no papel, do lado das folhas (prova-no-papel, 3.0 e 4.0; RF2, RF3, RF4 e RF14; Tech Spec §4, §5 passos 2 e 3, §6 e §7c): a lista de quem tem folha, a reimpressão e o PDF dos cadernos e das folhas (`cadernos`, com os três limites e as três métricas). Só o professor da turma e da disciplina. Duas recusas, cada uma com um corpo só (regra 10, item 6):
  * a **aplicação** que ele não alcança (de outra escola, de outra turma, de outra disciplina, a online, a encerrada na reimpressão, a inexistente) responde `NAO_ENCONTRADO`; o **`alunoId`** que não é desta prova (de outra turma, de outra escola, quem não é
  * aluno, o inexistente) responde `FOLHA_NAO_E_DESTA_PROVA`, o código que a 5.0 usa também para o código de folha antigo. O id fora do formato é `NAO_ENCONTRADO`, da validação da rota. Nada que sai daqui leva versão, ordem, gabarito nem explicação, e nada vem de IA:
  * a situação `manual` é a da resposta lançada por professor ou coordenação (`registrada_por`), nunca a de um modelo.
  */
 export class ProvaNoPapelService {
-  constructor(private readonly banco: Database) {}
+  readonly #limite: LimiteDoPdf
+  readonly #logger: LoggerBase
+  readonly #gerador: GeradorDeCadernos
+  readonly #duracao: ReturnType<Meter['createHistogram']>
+  readonly #atraso: ReturnType<Meter['createHistogram']>
+  readonly #recusas: ReturnType<Meter['createCounter']>
+
+  constructor(
+    private readonly banco: Database,
+    opcoes: ProvaNoPapelServiceOptions,
+  ) {
+    this.#limite = opcoes.limite
+    this.#logger = opcoes.logger
+    this.#gerador = opcoes.gerador ?? generateCadernosEmPdf
+    // Os três instrumentos nascem uma vez: o SDK devolve o mesmo armazenamento para o mesmo nome, e o único rótulo de duração e de atraso é a escola.
+    this.#duracao = opcoes.medidor.createHistogram(METRICS.duracaoDoPdfDoPapel, { unit: 's', description: 'Duração do PDF dos cadernos da prova no papel, por escola', advice: { explicitBucketBoundaries: LIMITES_DO_HISTOGRAMA_HTTP_S } })
+    this.#atraso = opcoes.medidor.createHistogram(METRICS.atrasoDoPdfDoPapel, { unit: 's', description: 'Maior trecho do PDF dos cadernos sem ceder o event loop, por escola', advice: { explicitBucketBoundaries: LIMITES_DO_HISTOGRAMA_HTTP_S } })
+    this.#recusas = opcoes.medidor.createCounter(METRICS.recusaDoPdfDoPapel, { description: 'PDFs dos cadernos recusados pelo limite, por escola e motivo' })
+  }
 
   /** `GET …/papel/folhas`: um aluno por linha, com a situação e as contagens (RF14). Serve a prova aberta e a encerrada. */
   async folhas(aplicacaoId: string): Promise<FolhasResponse> {
@@ -53,5 +102,51 @@ export class ProvaNoPapelService {
       return dele.codigo
     })
     return reimpressaoResponseSchema.parse({ codigo })
+  }
+
+  /**
+   * `GET …/papel/cadernos.pdf?alunoId=` (RF2 e RF3; Tech Spec §4, §5 passo 3 e §7c): o caderno e a folha de cada aluno **com folha ativa**, em ordem alfabética, ou só os do `alunoId`. A ordem das coisas:
+   * 1. o **alcance** da aplicação (`NAO_ENCONTRADO`), com uma consulta pequena: quem não a alcança nunca toma vaga;
+   * 2. os **três limites**, nesta ordem (instância, usuário, escola): recusado, `PDF_OCUPADO` com o motivo e o `Retry-After`, e nada é lido;
+   * 3. sob as vagas, e **soltas no mesmo `finally`**: a prova e os alunos com folha (o `alunoId` sem folha ativa nesta aplicação, de outra turma, da escola B ou inexistente responde um só `FOLHA_NAO_E_DESTA_PROVA`; sem nenhum aluno com folha, `NAO_ENCONTRADO`)
+   *    e o gerador, que cede o event loop entre os alunos.
+   * O gerador recebe as questões **sem gabarito nem explicação** (`questoesDaProva` copia campo a campo) e nada diz a versão. A duração entra na métrica com qualquer desfecho, e o atraso do event loop, quando o PDF sai.
+   */
+  async cadernos(aplicacaoId: string, alunoId?: string): Promise<{ readonly nome: string; readonly bytes: Buffer }> {
+    const folhas = new FolhasRepository(this.banco)
+    if ((await folhas.aplicacao(aplicacaoId)) === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+    const escolaId = requireEscolaId()
+    const tentativa = await this.#limite.ocupar(requestSessao().usuarioId, escolaId)
+    if ('motivo' in tentativa) {
+      const tipo = tentativa.motivo
+      this.#recusas.add(1, { [ROTULO_ESCOLA]: escolaId, motivo: tipo })
+      this.#logger.warn({ evento: 'prova_papel.pdf_recusado', escolaId, aplicacaoId, tipo })
+      throw new DomainException(ErrorCode.PDF_OCUPADO, undefined, ESPERA_DO_PDF_OCUPADO_SEGUNDOS[tentativa.motivo], tentativa.motivo)
+    }
+    const inicio = performance.now()
+    try {
+      const prova = await folhas.prova(aplicacaoId)
+      if (prova === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+      const doPapel = await folhas.alunosParaImprimir(aplicacaoId, alunoId)
+      if (doPapel.length === 0) throw new DomainException(alunoId === undefined ? ErrorCode.NAO_ENCONTRADO : ErrorCode.FOLHA_NAO_E_DESTA_PROVA)
+      if (prova.abreEm === null) throw new InvariantException('prova no papel sem janela')
+      const conteudo = conteudoDeAtividadeSchema.parse(prova.conteudo)
+      const alunos = doPapel.map((aluno): AlunoDoCaderno => {
+        const ordem = readOrdem(aluno.ordem)
+        if (ordem === null) throw new InvariantException('versão da prova sem ordem')
+        return { nome: aluno.nome, codigo: aluno.codigo, ordem }
+      })
+      const gerado = await this.#gerador({ titulo: prova.titulo, turma: prova.turma, dia: DIA_DA_PROVA.format(prova.abreEm), questoes: questoesDaProva(conteudo) }, alunos, cederOEventLoop)
+      this.#atraso.record(gerado.maiorTrechoMs / 1_000, { [ROTULO_ESCOLA]: escolaId })
+      return { nome: nomeDoArquivoDoPdf(`cadernos ${prova.titulo}`), bytes: gerado.pdf }
+    } catch (erro) {
+      // O erro esperado do domínio (o `404`) segue sem log próprio; o que quebrou o gerador ou a leitura vira uma linha só com os ids, sem nome, código nem professor.
+      if (!(erro instanceof DomainException)) this.#logger.error({ evento: 'prova_papel.pdf_falhou', escolaId, aplicacaoId, erro: summarizeError(erro) })
+      throw erro
+    } finally {
+      // A duração primeiro: se a devolução lançar, o erro dela sobe, mas a medida do PDF (inclusive o que falhou) já está registrada.
+      this.#duracao.record((performance.now() - inicio) / 1_000, { [ROTULO_ESCOLA]: escolaId })
+      await tentativa.vagas.release()
+    }
   }
 }

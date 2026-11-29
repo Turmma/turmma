@@ -157,9 +157,18 @@ export const ErrorCode = {
    * A aplicação que o professor não alcança segue sendo `NAO_ENCONTRADO`.
    */
   FOLHA_NAO_E_DESTA_PROVA: 'FOLHA_NAO_E_DESTA_PROVA',
+  /**
+   * O PDF dos cadernos e das folhas não pode ser gerado agora (prova-no-papel, tarefa 4.0; Tech Spec §7c, "Limite"; 429): os três limites, nesta ordem, são o da instância, o do usuário (um PDF por vez) e o da escola
+   * (três ao mesmo tempo). **O envelope leva o `motivo`**, o único código que o faz: a tela diz "Seu PDF ainda está sendo gerado" ao do usuário e "Muitos PDFs sendo gerados agora" aos outros dois, e o `Retry-After` diz quando voltar.
+   */
+  PDF_OCUPADO: 'PDF_OCUPADO',
 } as const
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode]
+
+/** Qual limite recusou o PDF da prova no papel (`PDF_OCUPADO`): a instância da API, o usuário (um por vez) ou a escola (três ao mesmo tempo). */
+export const MOTIVOS_DO_PDF_OCUPADO = ['instancia', 'usuario', 'escola'] as const
+export type MotivoDoPdfOcupado = (typeof MOTIVOS_DO_PDF_OCUPADO)[number]
 
 /**
  * Envelope de toda resposta de erro. Não há campo livre: nem stack, nem consulta, nem valor
@@ -170,5 +179,7 @@ export interface ErrorResponse {
     codigo: ErrorCode
     mensagem: string
     requisicaoId: string
+    /** Só no `PDF_OCUPADO`: qual dos três limites recusou. Um conjunto fechado de três palavras, nunca texto livre. */
+    motivo?: MotivoDoPdfOcupado
   }
 }

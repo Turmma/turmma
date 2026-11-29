@@ -74,7 +74,7 @@ export class RateLimitModule implements OnApplicationShutdown {
         },
         { provide: TrustedProxies, useValue: new TrustedProxies(config.proxiesConfiaveis) },
       ],
-      exports: [RateLimiter, TrustedProxies, ESCOLA_RATE_LIMITS, VAGAS_DA_PLANILHA],
+      exports: [RateLimiter, TrustedProxies, ESCOLA_RATE_LIMITS, VAGAS_DA_PLANILHA, REDIS_CACHE_CLIENT],
     }
   }
 

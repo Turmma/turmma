@@ -1,5 +1,5 @@
-export { ErrorCode } from './errors/error-code.js'
-export type { ErrorResponse } from './errors/error-code.js'
+export { ErrorCode, MOTIVOS_DO_PDF_OCUPADO } from './errors/error-code.js'
+export type { ErrorResponse, MotivoDoPdfOcupado } from './errors/error-code.js'
 export { InvariantException } from './errors/invariant.exception.js'
 export {
   avisoDoSegundoFatorConsumido,
@@ -857,6 +857,10 @@ export {
   folhasResponseSchema,
   cadernosQuerySchema,
   reimpressaoResponseSchema,
+  PDFS_POR_INSTANCIA,
+  PDFS_POR_USUARIO,
+  PDFS_POR_ESCOLA,
+  VALIDADE_DA_VAGA_DO_PDF_MS,
 } from './atividade/prova-no-papel.js'
 export type {
   CodigoDaFolha,
