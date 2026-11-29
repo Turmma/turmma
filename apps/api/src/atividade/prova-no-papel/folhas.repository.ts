@@ -1,0 +1,194 @@
+import { atividadeAplicada, folhaResposta, requireAnoEmCurso, requireEscolaId, respostaAtividade, tentativaAtividade, usuario, versaoDaProva, vinculo, type Database, type DatabaseTransaction } from '@educa/core'
+import type { EstadoDeAtividadeAplicada, SituacaoDaFolha } from '@educa/shared'
+import { InvariantException } from '@educa/shared'
+import { and, asc, eq, isNull, sql, type SQL } from 'drizzle-orm'
+import { comVinculoConfirmadoDoProfessor, disciplinaDoArtefato } from '../../assistente/turma-do-professor.repository.js'
+
+/** A aplicação do papel como as rotas de folha a leem: só o que decide o alcance e o estado. Nenhuma ordem, nenhuma versão de aluno. */
+export interface AplicacaoDoPapel {
+  readonly id: string
+  readonly turmaId: string
+  readonly estado: EstadoDeAtividadeAplicada
+}
+
+/** Um aluno da lista das folhas: com a folha ativa (e o código dela), ou sem folha. A versão nunca sai daqui. */
+export interface AlunoDaLista {
+  readonly alunoId: string
+  readonly nome: string
+  readonly codigo?: string
+  readonly situacao: SituacaoDaFolha
+}
+
+/** A folha ativa de um aluno: a linha que a reimpressão troca. */
+export interface FolhaAtiva {
+  readonly id: string
+  readonly versao: number
+  readonly codigo: string
+}
+
+/** As colunas da aplicação que as duas leituras trazem: uma fonte só, a mesma com e sem a trava. */
+const COLUNAS_DA_APLICACAO = { id: atividadeAplicada.id, turmaId: atividadeAplicada.turmaId, estado: atividadeAplicada.estado }
+
+const porNome = (a: AlunoDaLista, b: AlunoDaLista): number => a.nome.localeCompare(b.nome, 'pt-BR') || a.alunoId.localeCompare(b.alunoId)
+
+/**
+ * As folhas da prova no papel (prova-no-papel, 3.0; Tech Spec §4, §6 e §7c): a lista, a primeira folha e a reimpressão. **É aqui que nasce o alcance da §6**, que a 4.0, a 5.0 e a 6.0 reaproveitam:
+ *
+ * - a **aplicação** é a do ano em curso da escola do contexto, `papel_foto`, em que o professor do contexto tem vínculo confirmado na turma **e na disciplina do artefato** (`turma_vinculada`; regra 10, itens 3 e 4);
+ * - o **aluno** (`alunoId` da rota) vale por uma de duas portas: tem **folha ativa** nesta aplicação (o transferido depois da prova continua lido, lançado e desfeito) ou, para ganhar a primeira, está na turma de agora
+ *   (`AtividadeAplicadaRepository.alunosDaTurmaEntre`, a conferência que a extensão e a segunda chamada já usam). Fora disso, o mesmo `404` do inexistente: nenhuma resposta confirma que o id existe.
+ *
+ * A aplicação de outra escola, de outro ano, de outra turma, de outra disciplina, a online e a inexistente não são achadas. Escola e ano vêm do contexto, nunca do argumento.
+ */
+export class FolhasRepository {
+  constructor(private readonly banco: Database | DatabaseTransaction) {}
+
+  #aplicacaoNoAlcance(id: string): SQL | undefined {
+    return and(
+      eq(atividadeAplicada.escolaId, requireEscolaId()),
+      eq(atividadeAplicada.anoLetivoId, requireAnoEmCurso()),
+      eq(atividadeAplicada.id, id),
+      eq(atividadeAplicada.modo, 'papel_foto'),
+      comVinculoConfirmadoDoProfessor(this.banco, atividadeAplicada, disciplinaDoArtefato(this.banco, atividadeAplicada)),
+    )
+  }
+
+  /** A aplicação do papel no alcance, sem trava: é a leitura da lista, que serve a prova aberta e a encerrada. */
+  async aplicacao(id: string): Promise<AplicacaoDoPapel | undefined> {
+    const [linha] = await this.banco
+      .select(COLUNAS_DA_APLICACAO)
+      .from(atividadeAplicada)
+      .where(this.#aplicacaoNoAlcance(id))
+    return linha
+  }
+
+  /**
+   * A aplicação do papel no alcance, **travada em `for share` até o fim da transação** (a primeira trava da ordem da §7c, antes da folha): o encerrar a toma em `for update`, então uma escrita em curso e o encerrar esperam
+   * um ao outro, e quem lê o estado depois da trava lê o definitivo.
+   */
+  async aplicacaoTravada(id: string): Promise<AplicacaoDoPapel | undefined> {
+    const [linha] = await this.banco
+      .select(COLUNAS_DA_APLICACAO)
+      .from(atividadeAplicada)
+      .where(this.#aplicacaoNoAlcance(id))
+      .for('share', { of: atividadeAplicada })
+    return linha
+  }
+
+  /**
+   * Quem tem folha ativa na aplicação e, sem folha, os alunos da turma de agora, em ordem alfabética (o desempate é o `alunoId`).
+   * - **A turma vem de quem chama, e a aplicação já deve estar no alcance** (`aplicacao`): esta leitura prende escola e ano, mas não confere que a turma é a da aplicação nem que o professor é o dela; quem chama passa a turma lida da própria aplicação.
+   * - **Quem tem folha aparece pela folha, e não pelo vínculo**: o transferido depois da prova e a conta desativada com folha ativa continuam na lista, com o código (não é falha do fim de vínculo, regra 20, item 18: a folha é da prova). Só o aluno sem folha
+   *   precisa do vínculo `confirmado` na turma de agora e da conta ativa.
+   * - A situação vem da tentativa: sem tentativa é `falta`; com resposta de `origem` `manual`, `manual`; senão `lida`. A resposta `manual` nasce com `registrada_por` (professor ou coordenação, a 0070): nada da lista vem de modelo de IA.
+   *
+   * Os dois lados são lidos em duas consultas, **os sem folha primeiro**: quem ganha a primeira folha entre elas aparece nas duas e fica com a folha, e ninguém some da lista.
+   */
+  async lista(aplicacaoId: string, turmaId: string): Promise<AlunoDaLista[]> {
+    const semFolha = await this.banco
+      .selectDistinct({ alunoId: vinculo.usuarioId, nome: usuario.nome })
+      .from(vinculo)
+      .innerJoin(usuario, and(eq(usuario.escolaId, vinculo.escolaId), eq(usuario.id, vinculo.usuarioId)))
+      .where(
+        and(
+          eq(vinculo.escolaId, requireEscolaId()),
+          eq(vinculo.anoLetivoId, requireAnoEmCurso()),
+          eq(vinculo.turmaId, turmaId),
+          eq(vinculo.papel, 'aluno'),
+          eq(vinculo.estado, 'confirmado'),
+          isNull(usuario.desativadoEm),
+        ),
+      )
+    const manual = sql<boolean>`exists (select 1 from ${respostaAtividade} where ${respostaAtividade.escolaId} = ${folhaResposta.escolaId} and ${respostaAtividade.anoLetivoId} = ${folhaResposta.anoLetivoId} and ${respostaAtividade.atividadeAplicadaId} = ${folhaResposta.atividadeAplicadaId} and ${respostaAtividade.alunoId} = ${folhaResposta.alunoId} and ${respostaAtividade.origem} = 'manual')`
+    const comFolha = await this.banco
+      .select({ alunoId: folhaResposta.alunoId, nome: usuario.nome, codigo: folhaResposta.codigo, tentativaId: tentativaAtividade.id, manual })
+      .from(folhaResposta)
+      .innerJoin(usuario, and(eq(usuario.escolaId, folhaResposta.escolaId), eq(usuario.id, folhaResposta.alunoId)))
+      .leftJoin(
+        tentativaAtividade,
+        and(
+          eq(tentativaAtividade.escolaId, folhaResposta.escolaId),
+          eq(tentativaAtividade.anoLetivoId, folhaResposta.anoLetivoId),
+          eq(tentativaAtividade.atividadeAplicadaId, folhaResposta.atividadeAplicadaId),
+          eq(tentativaAtividade.alunoId, folhaResposta.alunoId),
+        ),
+      )
+      .where(and(eq(folhaResposta.escolaId, requireEscolaId()), eq(folhaResposta.anoLetivoId, requireAnoEmCurso()), eq(folhaResposta.atividadeAplicadaId, aplicacaoId), isNull(folhaResposta.substituidaEm)))
+    const alunos = new Map<string, AlunoDaLista>(semFolha.map((aluno) => [aluno.alunoId, { alunoId: aluno.alunoId, nome: aluno.nome, situacao: 'sem_folha' }]))
+    const comFolhaAtiva = new Set<string>()
+    for (const aluno of comFolha) {
+      // O índice parcial deixa uma folha ativa por aluno: duas é defeito, e a substituída que entrasse aqui trocaria o código dele pelo que não vale mais.
+      if (comFolhaAtiva.has(aluno.alunoId)) throw new InvariantException('duas folhas ativas do mesmo aluno')
+      comFolhaAtiva.add(aluno.alunoId)
+      const situacao: SituacaoDaFolha = aluno.tentativaId === null ? 'falta' : aluno.manual ? 'manual' : 'lida'
+      alunos.set(aluno.alunoId, { alunoId: aluno.alunoId, nome: aluno.nome, codigo: aluno.codigo, situacao })
+    }
+    return [...alunos.values()].sort(porNome)
+  }
+
+  /**
+   * **O chamador já conferiu o alcance** (`aplicacaoTravada`): aqui só entram escola e ano. Que o professor é o da turma e da disciplina, e que o aluno é da aplicação, é do service; quem reaproveitar este método (4.0, 5.0, 6.0) chama a aplicação primeiro.
+   * A folha ativa do aluno, **travada em `for update`** (a segunda trava da ordem da §7c, depois da aplicação). A que uma escrita concorrente acabou de substituir deixa de casar e não volta: quem espera relê o resultado dela. */
+  async folhaAtivaTravada(aplicacaoId: string, alunoId: string): Promise<FolhaAtiva | undefined> {
+    const [linha] = await this.banco
+      .select({ id: folhaResposta.id, versao: folhaResposta.versao, codigo: folhaResposta.codigo })
+      .from(folhaResposta)
+      .where(and(eq(folhaResposta.escolaId, requireEscolaId()), eq(folhaResposta.anoLetivoId, requireAnoEmCurso()), eq(folhaResposta.atividadeAplicadaId, aplicacaoId), eq(folhaResposta.alunoId, alunoId), isNull(folhaResposta.substituidaEm)))
+      .for('update')
+    return linha
+  }
+
+  /** A folha ativa do aluno, sem trava: o que a escrita concorrente já confirmou. Como a travada, só prende escola e ano: o alcance da aplicação é de quem chama. */
+  async folhaAtiva(aplicacaoId: string, alunoId: string): Promise<FolhaAtiva | undefined> {
+    const [linha] = await this.banco
+      .select({ id: folhaResposta.id, versao: folhaResposta.versao, codigo: folhaResposta.codigo })
+      .from(folhaResposta)
+      .where(and(eq(folhaResposta.escolaId, requireEscolaId()), eq(folhaResposta.anoLetivoId, requireAnoEmCurso()), eq(folhaResposta.atividadeAplicadaId, aplicacaoId), eq(folhaResposta.alunoId, alunoId), isNull(folhaResposta.substituidaEm)))
+    return linha
+  }
+
+  /** Marca a folha como substituída: o código dela deixa de valer. Só a ativa, e só desta escola e deste ano. */
+  async substituir(folhaId: string): Promise<void> {
+    await this.banco
+      .update(folhaResposta)
+      .set({ substituidaEm: sql`now()` })
+      .where(and(eq(folhaResposta.escolaId, requireEscolaId()), eq(folhaResposta.anoLetivoId, requireAnoEmCurso()), eq(folhaResposta.id, folhaId), isNull(folhaResposta.substituidaEm)))
+  }
+
+  /**
+   * A versão de menos folhas ativas (a substituída não conta), e a de menor número no empate: a do aluno que entrou depois. Com as versões em 8, 8, 7, 7, é a 3. A versão fixa ou o sorteio puro desequilibrariam a turma que o rodízio do
+   * aplicar equilibrou.
+   */
+  async versaoComMenosFolhas(aplicacaoId: string): Promise<number> {
+    const total = sql<number>`count(${folhaResposta.id})::int`
+    const [linha] = await this.banco
+      .select({ numero: versaoDaProva.numero })
+      .from(versaoDaProva)
+      .leftJoin(
+        folhaResposta,
+        and(
+          eq(folhaResposta.escolaId, versaoDaProva.escolaId),
+          eq(folhaResposta.anoLetivoId, versaoDaProva.anoLetivoId),
+          eq(folhaResposta.atividadeAplicadaId, versaoDaProva.atividadeAplicadaId),
+          eq(folhaResposta.versao, versaoDaProva.numero),
+          isNull(folhaResposta.substituidaEm),
+        ),
+      )
+      .where(and(eq(versaoDaProva.escolaId, requireEscolaId()), eq(versaoDaProva.anoLetivoId, requireAnoEmCurso()), eq(versaoDaProva.atividadeAplicadaId, aplicacaoId)))
+      .groupBy(versaoDaProva.numero)
+      .orderBy(asc(total), asc(versaoDaProva.numero))
+      .limit(1)
+    if (linha === undefined) throw new InvariantException('prova no papel sem versões')
+    return linha.numero
+  }
+
+  /** Grava a folha nova do aluno, na versão dada, com o código dado (o aplicar e a reimpressão geram um novo a cada folha). **Só quando o aluno não tem folha ativa**: o índice parcial a recusa, e o `ON CONFLICT DO NOTHING` devolve `undefined` em vez de `23505`. */
+  async saveSeNaoTemAtiva(aplicacaoId: string, alunoId: string, folha: { readonly versao: number; readonly codigo: string }): Promise<FolhaAtiva | undefined> {
+    const [linha] = await this.banco
+      .insert(folhaResposta)
+      .values({ escolaId: requireEscolaId(), anoLetivoId: requireAnoEmCurso(), atividadeAplicadaId: aplicacaoId, alunoId, versao: folha.versao, codigo: folha.codigo })
+      .onConflictDoNothing({ target: [folhaResposta.escolaId, folhaResposta.atividadeAplicadaId, folhaResposta.alunoId], where: sql`substituida_em is null` })
+      .returning({ id: folhaResposta.id, versao: folhaResposta.versao, codigo: folhaResposta.codigo })
+    return linha
+  }
+}

@@ -41,7 +41,7 @@ export type { ModoDaAplicacao }
  *
  * **A prova no papel** (prova-no-papel, 1.0; Tech Spec, seção 3): `modo` (`online_objetiva` por padrão, ou `papel_foto`) e `versoes` (1 a 4, só no papel). No papel a aplicação é avaliativa, tem janela, não tem duração, e
  * `versoes > 1` só com algum embaralhamento (as versões diferem pela ordem). O gatilho `atividade_aplicada_encerrar_papel` (escrito à mão na 0070) só deixa a `aberta` do papel passar a `encerrada` com
- * `set_config('educa.encerra_papel', 'sim', true)` na transação: o código anterior, que não conhece o papel, não encerra a prova nem pela rotina nem pela professora.
+ * `set_config('educa.encerra_papel', 'sim', true)` na transação: o código anterior, que não conhece o papel, não encerra a prova nem pela rotina nem pela professora. O gatilho `atividade_aplicada_modo_imutavel` (0071, `BEFORE UPDATE OF modo, versoes`) recusa a mudança de `modo` e de `versoes` depois do INSERT: as versões e as folhas gravadas valem pelo modo e pelas versões do aplicar.
  */
 export const atividadeAplicada = pgTable(
   'atividade_aplicada',

@@ -192,6 +192,25 @@ describe('a extensão de tempo e o acompanhamento da prova', () => {
       expect(await contar('extensao_de_tempo', 'atividade_aplicada_id = $1', [id])).toBe(2)
     })
 
+    it('a prova no papel, aberta ou encerrada: ENTRADA_INVALIDA, nunca ATIVIDADE_ENCERRADA, e nenhuma linha (o modo vem antes do estado; prova-no-papel, 3.0)', async () => {
+      const id = await aplicarProva({ modo: 'papel_foto', versoes: 2, embaralhar: { questoes: true, alternativas: false } })
+      expect(erro(await estender(a.professora, id, { minutos: 10, chave: randomUUID() }))).toEqual(ENTRADA_INVALIDA)
+      // O encerrar do papel é da 7.0: aqui a prova se encerra por SQL, com a marca que o gatilho da 0070 exige na transação.
+      const conexao = await bancada.pool.connect()
+      try {
+        await conexao.query('begin')
+        await conexao.query("select set_config('educa.encerra_papel', 'sim', true)")
+        await conexao.query("update atividade_aplicada set estado = 'encerrada', encerrada_em = now() where id = $1", [id])
+        await conexao.query('commit')
+      } finally {
+        conexao.release()
+      }
+      expect((await sql<{ estado: string }>('select estado from atividade_aplicada where id = $1', [id]))[0]?.estado).toBe('encerrada')
+      expect(erro(await estender(a.professora, id, { minutos: 10, chave: randomUUID() }))).toEqual(ENTRADA_INVALIDA)
+      expect(erro(await estender(a.professora, id, { alunoId: ana.usuarioId, minutos: 10, chave: randomUUID() }))).toEqual(ENTRADA_INVALIDA)
+      expect(await contar('extensao_de_tempo', 'atividade_aplicada_id = $1', [id])).toBe(0)
+    })
+
     it('o aluno de outra turma, de outra escola, o inexistente, o pendente, o desativado e o transferido: a mesma ENTRADA_INVALIDA, e nada gravado', async () => {
       const id = await aplicarProva()
       const daB = await bancada.sessao(b.escolaId, 'aluno')
@@ -502,7 +521,7 @@ describe('a extensão de tempo e o acompanhamento da prova', () => {
            select aplicacao.escola_id, aplicacao.ano_letivo_id, aplicacao.id, aluno.usuario_id, now() - interval '1 hour', now() - interval '30 minutes', 'aluno'
            from atividade_aplicada aplicacao
            join vinculo aluno on aluno.escola_id = aplicacao.escola_id and aluno.ano_letivo_id = aplicacao.ano_letivo_id and aluno.turma_id = aplicacao.turma_id and aluno.papel = 'aluno' and aluno.estado = 'confirmado'
-           where aplicacao.escola_id = $1 and aplicacao.estado = 'encerrada' and aplicacao.id <> $2
+           where aplicacao.escola_id = $1 and aplicacao.estado = 'encerrada' and aplicacao.modo = 'online_objetiva' and aplicacao.id <> $2
            on conflict on constraint tentativa_atividade_uma_por_aluno do nothing`,
           [a.escolaId, id],
         )
@@ -514,6 +533,7 @@ describe('a extensão de tempo e o acompanhamento da prova', () => {
            where aplicacao.escola_id = $1 and aplicacao.estado = 'encerrada' and aplicacao.id <> $2`,
           [a.escolaId, id],
         )
+        // (Só as online: a prova no papel encerrada por SQL, de outro caso deste arquivo, só tem tentativa com `envio = 'papel'`, e o gatilho da 0071 recusa a do aluno.)
         // O volume só prova se existe: sem aluno confirmado na turma, os dois últimos `insert` gravariam zero e o empate voltaria calado.
         expect([aplicacoesNovas.rowCount, (tentativasNovas.rowCount ?? 0) >= 200, (extensoesNovas.rowCount ?? 0) >= 200]).toEqual([200, true, true])
         // As estatísticas de hoje, com o volume: sem elas o planejador escolhe o índice da tentativa pelo que o banco acumulado tinha.

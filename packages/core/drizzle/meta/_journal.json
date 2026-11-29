@@ -498,6 +498,13 @@
       "when": 1795936833987,
       "tag": "0070_prova_no_papel",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1796023233987,
+      "tag": "0071_modo_da_prova_no_papel_imutavel",
+      "breakpoints": true
     }
   ]
 }

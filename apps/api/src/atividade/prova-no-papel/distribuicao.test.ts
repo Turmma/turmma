@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ALTERNATIVAS_POR_QUESTAO, InvariantException } from '@educa/shared'
 import { ordemDaProvaSchema, type Sorteador } from '../minha-atividade/ordem-da-prova.js'
-import { distribuirEmRodizio, embaralharLista, ordemOriginal, ordensDasVersoes, versoesDoPapel } from './distribuicao.js'
+import { TENTATIVAS_DE_ORDEM_DISTINTA, distribuirEmRodizio, embaralharLista, ordemOriginal, ordensDasVersoes, ordensPossiveis, versoesDoPapel } from './distribuicao.js'
 
 /** Um sorteador de sequência fixa (LCG): as sementes variam, e o resultado de cada uma é sempre o mesmo. */
 function comSemente(semente: number): Sorteador {
@@ -86,13 +86,10 @@ describe('embaralharLista', () => {
 })
 
 describe('ordensDasVersoes', () => {
-  it('sem embaralhar, toda versão é a ordem original e o sorteador não é chamado', () => {
+  it('sem embaralhar, a versão única é a ordem original e o sorteador não é chamado; duas versões seriam o mesmo caderno, e não se gravam', () => {
     const sortear = vi.fn(() => 1)
-    const ordens = ordensDasVersoes(2, 5, { questoes: false, alternativas: false }, sortear)
-    expect(ordens).toEqual([
-      { numero: 1, ordem: ordemOriginal(5) },
-      { numero: 2, ordem: ordemOriginal(5) },
-    ])
+    expect(ordensDasVersoes(1, 5, { questoes: false, alternativas: false }, sortear)).toEqual([{ numero: 1, ordem: ordemOriginal(5) }])
+    expect(() => ordensDasVersoes(2, 5, { questoes: false, alternativas: false }, sortear)).toThrow(InvariantException)
     expect(sortear).not.toHaveBeenCalled()
     expect(ordemOriginal(5)).toEqual({ questoes: [1, 2, 3, 4, 5], alternativas: Array.from({ length: 5 }, () => [0, 1, 2, 3]) })
   })
@@ -114,5 +111,61 @@ describe('ordensDasVersoes', () => {
     const [soAlternativas] = ordensDasVersoes(1, 4, { questoes: false, alternativas: true }, () => 0)
     expect(soAlternativas?.ordem.questoes).toEqual([1, 2, 3, 4])
     expect(soAlternativas?.ordem.alternativas).not.toEqual(ordemOriginal(4).alternativas)
+  })
+})
+
+describe('as ordens das versões são distintas', () => {
+  const SO_QUESTOES = { questoes: true, alternativas: false }
+  const chave = (ordem: unknown): string => JSON.stringify(ordem)
+
+  it('a ordem sorteada igual à da versão anterior é sorteada de novo e sai diferente', () => {
+    // Três questões: duas voltas por versão (`sortear(3)` e `sortear(2)`). A 2ª versão repete a sequência da 1ª e só então recebe outra.
+    const roteiro = [0, 0, 0, 0, 1, 0]
+    const ordens = ordensDasVersoes(2, 3, SO_QUESTOES, () => roteiro.shift() ?? 0)
+    expect(ordens[0]?.ordem.questoes).toEqual([2, 3, 1])
+    expect(ordens[1]?.ordem.questoes).not.toEqual(ordens[0]?.ordem.questoes)
+    expect(roteiro).toEqual([])
+  })
+
+  it('4 versões com 3 questões e só as questões embaralhadas: quatro ordens diferentes, em 20 sementes', () => {
+    for (let semente = 1; semente <= 20; semente += 1) {
+      const ordens = ordensDasVersoes(4, 3, SO_QUESTOES, comSemente(semente))
+      expect(new Set(ordens.map((versao) => chave(versao.ordem))).size, `semente ${String(semente)}`).toBe(4)
+    }
+  })
+
+  it('a ordem que não sai diferente em 64 sorteios é defeito: InvariantException, com 65 sorteios feitos na versão repetida', () => {
+    let chamadas = 0
+    const sempreZero: Sorteador = () => {
+      chamadas += 1
+      return 0
+    }
+    expect(() => ordensDasVersoes(2, 3, SO_QUESTOES, sempreZero)).toThrow(InvariantException)
+    // 2 voltas por sorteio de 3 questões: o 1º sorteio da versão 1, o da versão 2 e os 64 de novo.
+    expect(chamadas).toBe(2 * (1 + 1 + TENTATIVAS_DE_ORDEM_DISTINTA))
+  })
+
+  it('mais versões que ordens possíveis nem sorteia: é InvariantException (o aplicar recusa antes)', () => {
+    const sortear = vi.fn(() => 0)
+    expect(() => ordensDasVersoes(2, 1, SO_QUESTOES, sortear)).toThrow('mais versões que ordens possíveis')
+    expect(sortear).not.toHaveBeenCalled()
+  })
+
+  it('a mesma ordem de questões com alternativas diferentes são versões distintas: nenhuma é sorteada de novo', () => {
+    const ordens = ordensDasVersoes(2, 1, { questoes: true, alternativas: true }, comSemente(7))
+    expect(ordens[0]?.ordem.questoes).toEqual(ordens[1]?.ordem.questoes)
+    expect(ordens[0]?.ordem.alternativas).not.toEqual(ordens[1]?.ordem.alternativas)
+  })
+})
+
+describe('ordensPossiveis', () => {
+  it('sem embaralhar é 1; só as questões é n! (1 questão: 1, 2: 2, 3: 6); com as alternativas, ao menos 24 já com uma questão', () => {
+    expect(ordensPossiveis(5, { questoes: false, alternativas: false })).toBe(1)
+    expect(ordensPossiveis(1, { questoes: true, alternativas: false })).toBe(1)
+    expect(ordensPossiveis(2, { questoes: true, alternativas: false })).toBe(2)
+    expect(ordensPossiveis(3, { questoes: true, alternativas: false })).toBe(6)
+    expect(ordensPossiveis(1, { questoes: false, alternativas: true })).toBe(24)
+    expect(ordensPossiveis(1, { questoes: true, alternativas: true })).toBe(24)
+    expect(ordensPossiveis(2, { questoes: true, alternativas: true })).toBe(2 * 24 * 24)
   })
 })

@@ -286,6 +286,53 @@ describe('a prova no papel no banco: o que a migration 0070 recusa', () => {
     })
   })
 
+  describe('o envio do modo nos dois sentidos e o modo que não muda (migration 0071)', () => {
+    const ENVIO_DO_MODO = { codigo: '23514', restricao: 'tentativa_atividade_envio_do_modo' }
+    const MODO_IMUTAVEL = { codigo: '23514', restricao: 'atividade_aplicada_modo_imutavel' }
+
+    it('na aplicação online não nasce tentativa com `envio` papel, no INSERT e no UPDATE do envio; a de outra escola dá o erro da FK, o mesmo do id que não existe', async () => {
+      const c = await novoCenario()
+      const online = await aplicar(c, await novoArtefato(c), JANELA)
+      expect(await recusa(tentativa(c, online, c.alunoId, DO_PAPEL))).toEqual(ENVIO_DO_MODO)
+      await tentativa(c, online, c.alunoId)
+      expect(await recusa(cliente.query("update tentativa_atividade set envio = 'papel', enviada_em = now() where atividade_aplicada_id = $1 and aluno_id = $2", [online, c.alunoId]))).toEqual(ENVIO_DO_MODO)
+      const { rows } = await cliente.query<{ envio: string | null }>('select envio from tentativa_atividade where atividade_aplicada_id = $1 and aluno_id = $2', [online, c.alunoId])
+      expect(rows).toEqual([{ envio: null }])
+      // A aplicação do papel de outra escola não se confirma por este gatilho: o erro é o da FK composta, o mesmo de um id que não existe (regra 10, item 6).
+      const outra = await novoCenario()
+      const daOutra = await aplicarNoPapel(outra)
+      const inexistente = await recusa(tentativa(c, randomUUID(), c.alunoId, DO_PAPEL))
+      expect(inexistente.codigo).toBe('23503')
+      expect(await recusa(tentativa(c, daOutra, c.alunoId, DO_PAPEL))).toEqual(inexistente)
+      // Os dois sentidos da recusa também não alcançam a aplicação de outra escola: a online dela com `envio` papel e a do papel dela sem ele dão o erro da FK, não o do gatilho.
+      const onlineDaOutra = await aplicar(outra, await novoArtefato(outra), JANELA)
+      expect(await recusa(tentativa(c, onlineDaOutra, c.alunoId, DO_PAPEL))).toEqual(inexistente)
+      expect(await recusa(tentativa(c, daOutra, c.alunoId))).toEqual(inexistente)
+    })
+
+    it('o `modo` não muda depois do INSERT, nos dois sentidos, e as `versoes` também não; o UPDATE que repete o valor e o que muda o dia passam', async () => {
+      const c = await novoCenario()
+      const papel = await aplicarNoPapel(c)
+      const online = await aplicar(c, await novoArtefato(c), JANELA)
+      expect(await recusa(cliente.query("update atividade_aplicada set modo = 'online_objetiva', versoes = null where id = $1", [papel]))).toEqual(MODO_IMUTAVEL)
+      expect(await recusa(cliente.query("update atividade_aplicada set modo = 'papel_foto', versoes = 1 where id = $1", [online]))).toEqual(MODO_IMUTAVEL)
+      // Só as versões, com o embaralhar que o check exige: o erro é do gatilho, que roda antes dos checks.
+      expect(await recusa(cliente.query('update atividade_aplicada set versoes = 2, embaralhar_questoes = true where id = $1', [papel]))).toEqual(MODO_IMUTAVEL)
+      // Só o `modo`, com as versões iguais: o gatilho dispara pela mudança do modo, antes do check que pede as versões no papel.
+      expect(await recusa(cliente.query("update atividade_aplicada set modo = 'papel_foto' where id = $1", [online]))).toEqual(MODO_IMUTAVEL)
+      // De nulo para um número é mudança, mesmo sem o `modo` mudar (o `<>` do SQL daria nulo e deixaria passar).
+      expect(await recusa(cliente.query('update atividade_aplicada set versoes = 1 where id = $1', [online]))).toEqual(MODO_IMUTAVEL)
+      await cliente.query("update atividade_aplicada set modo = 'papel_foto', versoes = 1 where id = $1", [papel])
+      await cliente.query("update atividade_aplicada set modo = 'online_objetiva', versoes = null where id = $1", [online])
+      await cliente.query("update atividade_aplicada set abre_em = '2026-12-02T10:00:00Z', fecha_em = '2026-12-02T12:00:00Z' where id = $1", [papel])
+      const { rows } = await cliente.query('select modo, versoes, abre_em from atividade_aplicada where id = any($1::uuid[]) order by modo', [[papel, online]])
+      expect(rows).toEqual([
+        { modo: 'online_objetiva', versoes: null, abre_em: new Date(JANELA.abre_em) },
+        { modo: 'papel_foto', versoes: 1, abre_em: new Date('2026-12-02T10:00:00Z') },
+      ])
+    })
+  })
+
   describe('a resposta no papel', () => {
     // Os checks valem em qualquer modo, e o gatilho da origem (BEFORE) roda antes deles no papel: os casos de check usam a tentativa online, onde ele não interfere.
     it('a origem é leitura, conferida ou manual, e nasce com quem a registrou: as duas juntas ou nenhuma', async () => {

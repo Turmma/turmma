@@ -18,7 +18,7 @@ import { paginar } from '../../http/pagination.js'
 import type { FuncaoSuspensionCheck } from '../../ia/funcao-suspension-check.js'
 import { sorteadorDeProducao, type Sorteador } from '../minha-atividade/ordem-da-prova.js'
 import { novoCodigoDaFolha } from '../prova-no-papel/codigo-da-folha.js'
-import { distribuirEmRodizio, ordensDasVersoes, versoesDoPapel } from '../prova-no-papel/distribuicao.js'
+import { distribuirEmRodizio, ordensDasVersoes, ordensPossiveis, versoesDoPapel } from '../prova-no-papel/distribuicao.js'
 import { AtividadeAplicadaRepository, type AplicacaoLida, type AplicacaoParaMudarAJanela, type ArtefatoParaAplicar } from './atividade-aplicada.repository.js'
 
 const registro = new AuditoriaRecorder()
@@ -76,7 +76,7 @@ export function paraATela(lida: AplicacaoLida): unknown {
  *   outra escola ou inexistente respondem o mesmo `ENTRADA_INVALIDA`, sem gravar nada), e o tempo adicional cabe na janela. Mudar a janela
  *   (`mudarAJanela`) é parcial, com a aplicação travada e o estado relido, e só antes de alguém começar.
  * - **A prova no papel** (prova-no-papel, 2.0; RF1): com `modo = 'papel_foto'`, aplicar grava, **na mesma transação** da aplicação, as versões do caderno (1 a 4, cada uma com a ordem das questões e das alternativas, também sem embaralhar: a
- *   versão original) e **uma folha por aluno ativo da turma**, com a versão do rodízio e um código opaco novo. Nada fica gravado se qualquer folha falha. O dia e o horário mudam só enquanto ninguém tem tentativa (o feriado), e o tempo
+ *   versão original) e **uma folha por aluno ativo da turma**, com a versão do rodízio e um código opaco novo. As ordens das versões são distintas entre si, e o pedido com mais versões que ordens possíveis é `ENTRADA_INVALIDA`. Nada fica gravado se qualquer folha falha. O dia e o horário mudam só enquanto ninguém tem tentativa (o feriado), e o tempo
  *   adicional e a duração não existem no papel (o tempo é o da sala).
  */
 export class AtividadeAplicadaService {
@@ -96,6 +96,8 @@ export class AtividadeAplicadaService {
       // O artefato fora do alcance e a turma sem vínculo na disciplina dele respondem igual: nenhum confirma o outro.
       if (alvo === undefined || !(await aplicacoes.canAplicarNaTurma(turmaId, alvo.disciplinaId))) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
       conferirArtefatoParaAplicar(alvo)
+      // No papel, versões são cadernos diferentes: mais versões que ordens distintas (n! só com as questões embaralhadas) é a mesma prova repetida, e o pedido não passa (Tech Spec §5, passo 1). Sem campo: a conta depende das questões do artefato.
+      if (pedido.modo === 'papel_foto' && versoesDoPapel(pedido.versoes) > ordensPossiveis(alvo.questoes, pedido.embaralhar)) throw new DomainException(ErrorCode.ENTRADA_INVALIDA)
       // O aluno do tempo adicional é da turma: o de outra turma, de outra escola e o inexistente respondem igual, e nada se grava.
       await this.#conferirAlunosDaTurma(aplicacoes, turmaId, pedido.tempoAdicional)
       const id = await aplicacoes.create({ turmaId, artefatoId, avaliativa: pedido.avaliativa, janela: pedido.janela, duracaoMin: pedido.duracaoMin, embaralhar: pedido.embaralhar, modo: pedido.modo, versoes: pedido.versoes })

@@ -108,6 +108,15 @@ describe('mapa de ações da auditoria', () => {
     for (const validadeDias of [0, 2, 31]) expect(depois.safeParse({ ...base, validadeDias }).success, String(validadeDias)).toBe(false)
   })
 
+  it('atividade.aplicada: as versões vão de 1 a 4 e só no papel, inteiras; na online são nulas (prova-no-papel, 3.0)', () => {
+    const depois = ACOES_DE_AUDITORIA['atividade.aplicada'].depois
+    const base = { artefatoId: '0190c7e2-0000-7000-8000-000000000000', turmaId: '0190c7e2-0000-7000-8000-000000000001', avaliativa: true, versaoAdaptada: false, comTempoAdicional: 0 }
+    for (const versoes of [1, 4]) expect(depois.safeParse({ ...base, modo: 'papel_foto', versoes }).success, `papel ${String(versoes)}`).toBe(true)
+    expect(depois.safeParse({ ...base, modo: 'online_objetiva', versoes: null }).success, 'online').toBe(true)
+    for (const versoes of [0, 5, 1.5, null]) expect(depois.safeParse({ ...base, modo: 'papel_foto', versoes }).success, `papel ${String(versoes)}`).toBe(false)
+    expect(depois.safeParse({ ...base, modo: 'online_objetiva', versoes: 2 }).success, 'online com versões').toBe(false)
+  })
+
   it.each(['job.reprocessado', 'job.descartado'] as const)('%s leva o tipo de lista fechada e o chamado inteiro positivo, e nada mais (ingestao-do-material, 3.0)', (acao) => {
     const depois = ACOES_DE_AUDITORIA[acao].depois
     expect(depois.safeParse({ tipo: 'estrutura.gravar-planilha', chamado: 4711 }).success).toBe(true)

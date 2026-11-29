@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { MedidorDeTeste } from '../../../../../tools/testes/metricas.ts'
 import { subirApi, type TestApi, type RespostaHttp } from '../../../test/test-api.js'
-import { alunosComSessao, aplicarAtividade, criarAtividade, criarPlanoDeAula, rotasDaAtividade, type RotasDaAtividade } from '../../../test/atividade.fixture.js'
+import { alunosComSessao, aplicarAtividade, conteudoDeTeste, criarAtividade, criarPlanoDeAula, rotasDaAtividade, type RotasDaAtividade } from '../../../test/atividade.fixture.js'
 import { montarEscolaComAssistente, vincularProfessor, type EscolaComAssistente } from '../../../test/escola-assistente.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../../test/sessao.fixture.js'
 import { TEST_APP_OPTIONS } from '../../../test/test-config.js'
@@ -33,9 +33,13 @@ describe('aplicar a prova no papel', () => {
   let pendente: TestSessao
   let desativado: TestSessao
 
-  /** O sorteio da API: o teste põe a sequência que quer, e o que sobra devolve 0 (a lista gira uma casa). */
+  /**
+   * O sorteio da API: o teste põe a sequência que quer; o que sobra anda de um em um (0, 1, 2…), e não fica em 0. Um sorteador parado em 0 sortearia a mesma ordem para toda versão, e as ordens das versões são distintas (Tech Spec §5, passo 1):
+   * a aplicação com 2 ou mais versões, sem roteiro, sorteia de novo até achar outra.
+   */
   const roteiro: number[] = []
-  const sorteador: Sorteador = (limite) => (roteiro.shift() ?? 0) % limite
+  let passo = 0
+  const sorteador: Sorteador = (limite) => (roteiro.shift() ?? passo++) % limite
 
   const sql = async <Registro extends Record<string, unknown>>(texto: string, valores: unknown[] = []): Promise<Registro[]> => (await bancada.pool.query(texto, valores)).rows as Registro[]
   const erro = (resposta: RespostaHttp) => ({ status: resposta.status, codigo: resposta.corpo.erro?.codigo })
@@ -198,6 +202,17 @@ describe('aplicar a prova no papel', () => {
       expect(ORDEM_DA_ANA.alternativas).not.toEqual(ORDEM_DA_BIA.alternativas)
     })
 
+    it('a versão sorteada igual à anterior é sorteada de novo: a 2ª repete a sequência da 1ª, recebe outra e grava ordens diferentes', async () => {
+      // 4 voltas por ordem só com as questões: a 1ª e a 2ª com zeros (a mesma ordem), a terceira volta de sorteio com uns; depois, o rodízio dos alunos.
+      roteiro.push(0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, ...Array<number>((await ativosDaTurma(a.turma)).length - 1).fill(0))
+      const id = await aplicarNoPapel({ versoes: 2, embaralhar: { questoes: true, alternativas: false } })
+      expect(roteiro, 'a aplicação consumiu o roteiro inteiro, e só ele').toEqual([])
+      expect(await versoesDa(id)).toEqual([
+        { numero: 1, ordem: { ...ORIGINAL, questoes: [2, 3, 4, 5, 1] } },
+        { numero: 2, ordem: { ...ORIGINAL, questoes: [1, 3, 4, 5, 2] } },
+      ])
+    })
+
     it('só as questões, ou só as alternativas: a outra fica na ordem original em todas as versões', async () => {
       const soQuestoes = await versoesDa(await aplicarNoPapel({ versoes: 2, embaralhar: { questoes: true, alternativas: false } }))
       for (const versao of soQuestoes) expect((versao.ordem as typeof ORIGINAL).alternativas).toEqual(ORIGINAL.alternativas)
@@ -260,6 +275,22 @@ describe('aplicar a prova no papel', () => {
       const quatro = await rotas.aplicar(a.professora, corpoDoPapel(artefatoId, { versoes: 4, embaralhar: TUDO }))
       expect(quatro.status).toBe(201)
       expect(await versoesDa(quatro.corpo['id'] as string)).toHaveLength(4)
+    })
+
+    it('mais versões que ordens distintas: 1 questão com 2 versões e 2 questões com 3, só embaralhando as questões, são `ENTRADA_INVALIDA` e não gravam nada; 2 questões com 2 versões e 1 questão com 4 versões e alternativas passam, com ordens diferentes', async () => {
+      const umaQuestao = await criarAtividade(bancada, a, { conteudo: conteudoDeTeste(a.materialId, 'Uma questão', [0]) })
+      const duasQuestoes = await criarAtividade(bancada, a, { conteudo: conteudoDeTeste(a.materialId, 'Duas questões', [0, 1]) })
+      const SO_QUESTOES = { questoes: true, alternativas: false }
+      expect(erro(await rotas.aplicar(a.professora, corpoDoPapel(umaQuestao, { versoes: 2, embaralhar: SO_QUESTOES })))).toEqual(ENTRADA_INVALIDA)
+      expect(erro(await rotas.aplicar(a.professora, corpoDoPapel(duasQuestoes, { versoes: 3, embaralhar: SO_QUESTOES })))).toEqual(ENTRADA_INVALIDA)
+      expect(await contar('atividade_aplicada', 'artefato_id = any($1::uuid[])', [[umaQuestao, duasQuestoes]])).toBe(0)
+      expect(await contar('versao_da_prova', 'escola_id = $1 and atividade_aplicada_id in (select id from atividade_aplicada where artefato_id = any($2::uuid[]))', [a.escolaId, [umaQuestao, duasQuestoes]])).toBe(0)
+      const duas = await rotas.aplicar(a.professora, corpoDoPapel(duasQuestoes, { versoes: 2, embaralhar: SO_QUESTOES }))
+      expect(duas.status).toBe(201)
+      expect(new Set((await versoesDa(duas.corpo['id'] as string)).map((versao) => JSON.stringify(versao.ordem))).size).toBe(2)
+      const quatro = await rotas.aplicar(a.professora, corpoDoPapel(await criarAtividade(bancada, a, { conteudo: conteudoDeTeste(a.materialId, 'Uma questão', [0]) }), { versoes: 4, embaralhar: { questoes: false, alternativas: true } }))
+      expect(quatro.status).toBe(201)
+      expect(new Set((await versoesDa(quatro.corpo['id'] as string)).map((versao) => JSON.stringify(versao.ordem))).size).toBe(4)
     })
 
     it('artefato que não é atividade objetiva: `ENTRADA_INVALIDA`, e nada é gravado', async () => {

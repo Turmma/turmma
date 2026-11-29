@@ -507,6 +507,7 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
       expect(gatilhos).toEqual([
         { tabela: 'atividade_aplicada', nome: 'atividade_aplicada_aplicada_por_da_equipe', funcao: 'exigir_equipe_da_escola', coluna: 'aplicada_por', adiado: false },
         { tabela: 'atividade_aplicada', nome: 'atividade_aplicada_encerrar_papel', funcao: 'exigir_marca_para_encerrar_papel', coluna: '', adiado: false },
+        { tabela: 'atividade_aplicada', nome: 'atividade_aplicada_modo_imutavel', funcao: 'exigir_modo_e_versoes_imutaveis', coluna: '', adiado: false },
         { tabela: 'atividade_aplicada', nome: 'atividade_aplicada_so_do_que_pode_ir_ao_aluno', funcao: 'exigir_artefato_que_pode_ir_ao_aluno', coluna: '', adiado: false },
         { tabela: 'correcao', nome: 'correcao_destaque_aberto_por_da_equipe', funcao: 'exigir_equipe_da_escola', coluna: 'destaque_aberto_por', adiado: false },
         { tabela: 'entrega', nome: 'entrega_decidida_por_da_equipe', funcao: 'exigir_equipe_da_escola', coluna: 'decidida_por', adiado: false },

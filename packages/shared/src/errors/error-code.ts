@@ -151,6 +151,12 @@ export const ErrorCode = {
    * de senha. A senha dele não muda. Só sai a quem alcança o aluno: o professor de outra turma recebe o `NAO_ENCONTRADO` de quem não existe.
    */
   ENTRA_PELA_CONTA_DA_ESCOLA: 'ENTRA_PELA_CONTA_DA_ESCOLA',
+  /**
+   * A folha, ou o aluno dela, não é desta prova (prova-no-papel, tarefa 3.0; Tech Spec §4, "um só `404` para código e `alunoId`"; 404): o `alunoId` da reimpressão de outra turma, de outra escola, de quem
+   * não é aluno e do inexistente, e, quando a 5.0 o usar, o código de folha antigo, de outra aplicação ou inexistente. O corpo é um só, para nenhuma resposta confirmar que o id existe (regra 10, item 6).
+   * A aplicação que o professor não alcança segue sendo `NAO_ENCONTRADO`.
+   */
+  FOLHA_NAO_E_DESTA_PROVA: 'FOLHA_NAO_E_DESTA_PROVA',
 } as const
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode]

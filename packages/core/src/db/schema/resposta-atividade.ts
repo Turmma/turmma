@@ -23,7 +23,7 @@ import { tentativaAtividade } from './tentativa-atividade.js'
  * - **A prova no papel** (prova-no-papel, 1.0; Tech Spec, seção 3): `origem` diz como a resposta entrou (`leitura`: a folha lida sem dúvida; `conferida`: a dúvida que o professor resolveu na tela; `manual`: lançada à mão) e
  *   `registrada_por` é quem a registrou (o professor da sessão, nunca o corpo; sem FK, como `aplicada_por`: o gatilho `resposta_atividade_registrada_por_da_equipe` o confere, e a eliminação da pessoa não apaga a resposta). As
  *   duas nascem juntas, ou nenhuma (a online não tem). `alternativa` nula é a questão **em branco** lida ou lançada (só com origem, que diz quem viu o branco); `anulada` conta como erro e só com origem `conferida` ou `manual`:
- *   a IA não decide anulação, e a leitura sozinha não a produz. O gatilho `resposta_atividade_origem_no_papel` (0070) exige `origem` na resposta cuja tentativa tem `envio = 'papel'` (lê a tentativa pela chave única; a tentativa da aplicação `papel_foto` só nasce com esse envio, pelo gatilho `tentativa_atividade_envio_do_modo`).
+ *   a IA não decide anulação, e a leitura sozinha não a produz. O gatilho `resposta_atividade_origem_no_papel` (0070) exige `origem` na resposta cuja tentativa tem `envio = 'papel'` (lê a tentativa pela chave única; e só a tentativa da aplicação `papel_foto` tem esse envio, nos dois sentidos, pelo gatilho `tentativa_atividade_envio_do_modo` da 0071).
  * - **Não guarda se está certa.** O certo e o errado saem da comparação com o gabarito, na correção, e só chegam ao
  *   aluno depois da aprovação do lote. Só objetiva: não existe coluna de texto, e nada aqui é discursiva (D55).
  */

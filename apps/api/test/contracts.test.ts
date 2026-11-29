@@ -368,6 +368,33 @@ describe('contratos de saída: nenhuma resposta traz credencial, segredo ou iden
     expect(shared.tempoResponseSchema.safeParse({ ...tempo, percentual: 50 }).success).toBe(false)
   })
 
+  it('prova-no-papel 3.0: `GET …/papel/folhas` e a reimpressão entram na varredura e não trazem versão, ordem, gabarito nem explicação, em nenhum fundo; a lista leva o nome e o código da folha, e nada a mais (D83)', () => {
+    expect(esquemasDeResposta.map(([nome]) => nome)).toEqual(expect.arrayContaining(['folhasResponseSchema', 'reimpressaoResponseSchema']))
+    expect(camposDoEsquema(shared.folhasResponseSchema)).toEqual([
+      'alunos',
+      'alunos[].alunoId',
+      'alunos[].nome',
+      'alunos[].codigo',
+      'alunos[].situacao',
+      'contagens',
+      'contagens.alunos',
+      'contagens.lidas',
+      'contagens.manuais',
+      'contagens.faltam',
+      'contagens.semFolha',
+    ])
+    expect(camposDoEsquema(shared.reimpressaoResponseSchema)).toEqual(['codigo'])
+    for (const esquema of [shared.folhasResponseSchema, shared.reimpressaoResponseSchema]) {
+      expect(camposDoEsquema(esquema).filter((campo) => /versa?o|versoes|ordem|gabarito|explica/i.test(campo))).toEqual([])
+    }
+    expect(problemasDoContrato('folhasResponseSchema', shared.folhasResponseSchema)).toEqual([])
+    // O contrato é estrito: a versão posta no item da lista, ou na reimpressão, é recusada.
+    const item = { alunoId: randomUUID(), nome: 'Aluno Sintético', codigo: '0123456789AB', situacao: 'lida' }
+    expect(shared.folhaNaListaSchema.safeParse(item).success).toBe(true)
+    expect(shared.folhaNaListaSchema.safeParse({ ...item, versao: 2 }).success).toBe(false)
+    expect(shared.reimpressaoResponseSchema.safeParse({ codigo: '0123456789AB', versao: 2 }).success).toBe(false)
+  })
+
   it('e-mail é recusado em contrato que pode chegar ao aluno, e só passa em contrato declarado da equipe', () => {
     const comEmail = z.object({ itens: z.array(z.object({ usuarioId: z.uuid(), email: z.email() })) })
     expect(problemasDoContrato('alunosDaTurmaResponseSchema', comEmail)).toEqual(['alunosDaTurmaResponseSchema: itens[].email (email)'])

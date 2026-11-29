@@ -16,6 +16,7 @@ import { LoteController } from './correcao/lote.controller.js'
 import { MinhaAtividadeController } from './minha-atividade/minha-atividade.controller.js'
 import { MinhaAtividadeService } from './minha-atividade/minha-atividade.service.js'
 import { sorteadorDeProducao, type Sorteador } from './minha-atividade/ordem-da-prova.js'
+import { ProvaNoPapelModule } from './prova-no-papel/prova-no-papel.module.js'
 import { PulsoRepository } from './pulso/pulso.repository.js'
 import { PulsoService, type Tique } from './pulso/pulso.service.js'
 import { RotasDeProvaGuard } from './pulso/rotas-de-prova.guard.js'
@@ -45,6 +46,7 @@ const SORTEADOR_DA_PROVA = Symbol('SORTEADOR_DA_PROVA')
  * (`ouvirDepoisDoPrimeiroPulso`), e a `RotasDeProvaGuard` recusa com 503 as rotas de prova da instância que não pulsa.
  */
 @Module({
+  imports: [ProvaNoPapelModule],
   controllers: [AtividadeAplicadaController, MinhaAtividadeController, LoteController, DesempenhoController],
   providers: [
     { provide: LoteReadMarker, useFactory: (cliente: Redis) => new LoteReadMarker(cliente), inject: [REDIS_LOGIN_CLIENT] },

@@ -59,6 +59,8 @@ export const HTTP_STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   VERIFICACAO_PENDENTE: 409,
   // Acesso-e-convites, 9.0: o aluno entra pela conta da escola; a senha provisória não tem o que fazer e a dele não muda.
   ENTRA_PELA_CONTA_DA_ESCOLA: 409,
+  // Prova-no-papel, 3.0: o `alunoId` (e, na 5.0, o código) que não é desta prova responde um só `404`, igual para todos os casos.
+  FOLHA_NAO_E_DESTA_PROVA: 404,
 }
 
 /**

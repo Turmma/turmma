@@ -545,6 +545,12 @@ folha_resposta      → escola*, anoLetivo*, atividadeAplicada*, aluno*, versao*
   reimpressão marca a anterior com `substituida_em` e cria a nova. A folha é **trabalho do aluno**: sai com a tentativa no expurgo
   do ano e com o aluno na eliminação, e entra no arquivo do titular com a versão e as datas, **sem o `codigo`**. Nada aqui guarda imagem (D89).
 
+**A migration 0071 (prova-no-papel, 3.0; decisão do Arquiteto de 29/11).** Só troca um gatilho e cria outro, sem coluna nova. O
+`tentativa_atividade_envio_do_modo` passa a valer **nos dois sentidos**: a tentativa tem `envio = 'papel'` se e só se a aplicação
+é `papel_foto` (a aplicação que não se acha na escola da tentativa passa, e a FK responde). E o `atividade_aplicada_modo_imutavel`
+recusa a mudança de `modo` e de `versoes` depois do INSERT: as versões e as folhas gravadas valem pelo modo e pelas versões do
+aplicar. A segunda chamada é outra aplicação.
+
 ## Agentes
 
 ```

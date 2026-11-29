@@ -24,7 +24,7 @@ import { usuario } from './usuario.js'
  *   `saida_da_aba`); `envio` diz como foi enviada (`aluno`, `limite` ou `encerramento`). A tentativa anterior à coluna fica
  *   sem `limite_base_em` e sem `envio`.
  * - **A prova no papel** (prova-no-papel, 1.0; Tech Spec, seção 3): `envio = 'papel'` é a tentativa que a leitura da folha ou o lançamento à mão criou, já com `iniciada_em` e `enviada_em` (o check do envio os exige) e sem
- *   `limite_base_em`. O gatilho `tentativa_atividade_envio_do_modo` (escrito à mão na 0070, `BEFORE INSERT OR UPDATE OF envio`) só deixa a aplicação `papel_foto` ter tentativa com `envio = 'papel'`: é o que fecha o `comecar` do código anterior.
+ *   `limite_base_em`. O gatilho `tentativa_atividade_envio_do_modo` (escrito à mão na 0070 e trocado na 0071, `BEFORE INSERT OR UPDATE OF envio`) vale **nos dois sentidos**: a tentativa tem `envio = 'papel'` se e só se a aplicação é `papel_foto`. É o que fecha o `comecar` do código anterior (envio nulo no papel) e a tentativa online com `envio = 'papel'`, que faria o gatilho da origem recusar o `PUT` do aluno.
  */
 export const tentativaAtividade = pgTable(
   'tentativa_atividade',
