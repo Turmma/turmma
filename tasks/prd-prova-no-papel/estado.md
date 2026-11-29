@@ -1,15 +1,17 @@
 # Estado da execução — prova-no-papel
 
 ## Agora
-- **Espero:** linha 1 (`Implementador`): correção `check-envio-na-0068` (esteira vermelha da 1.0, execução 46248775068), partida às 06:41 de 29/11; linha 2 (`Implementador 2`): 8.0 (pequeno), 1ª tentativa, partida às 06:41; linha 3 (`Implementador 3`): 11.0 (pequeno), 1ª tentativa, partida às 06:41. O `Arquiteto` decidiu o que vinha antes da 3.0 (`691ba720`: envio nos dois sentidos, `modo`/`versoes` imutáveis, 3.0 ganhou a 3.5, 9.0 ganhou a linha do sorteio). **A 3.0 parte na primeira linha que ficar livre**, antes da 14.0. A 14.0 também está liberada, e espera linha. A 19.0 para no Joaquim (imprimir e fotografar 24 folhas). Vigia ligada.
-- **Devo ainda:** M1 e M2 da retro da F6 ficam no `TODO.md`, por correção (fora desta spec). A referência da folha de resposta está em `docs/referencias/f6b/` (`3d951159`). Esteira da 2.0 rodando em `c6625e9`: veredito no próximo encontro. **No encontro da 11.0:** o Arquiteto avisou que embaralhar questões com 1 questão de 2+ versões, ou 2 de 3+, recebe `ENTRADA_INVALIDA` sem campo; se a tela da 11.0 mostrar só o erro genérico, abrir uma correção pequena (decidido por mim, abaixo).
-- **Base:** `spec/prova-no-papel` em `691ba720`
+- **Espero:** linha 1 (`Implementador`): 3.0 (grande), 1ª tentativa, partida às 09:22 de 29/11, com as decisões do Arquiteto (`691ba720`, item 3.5); linha 2 (`Implementador 2`): 14.0 (grande), 1ª tentativa, partida às 09:22; linha 3 (`Implementador 3`): 11.0 (pequeno), 1ª tentativa, partida às 08:42. A 19.0 para no Joaquim (imprimir e fotografar 24 folhas). Vigia ligada.
+- **Devo ainda:** M1 e M2 da retro da F6 ficam no `TODO.md`, por correção (fora desta spec). A referência da folha de resposta está em `docs/referencias/f6b/` (`3d951159`). Esteira: vermelha em `841cfde` (1.0), já corrigida por `check-envio-na-0068`; ler o veredito de `f28f763` e `5eb12dec` no próximo encontro. **No encontro da 11.0:** o Arquiteto avisou que embaralhar questões com 1 questão de 2+ versões, ou 2 de 3+, recebe `ENTRADA_INVALIDA` sem campo; se a tela da 11.0 mostrar só o erro genérico, abrir uma correção pequena (decidido por mim, abaixo). **Antes da partida da 9.0:** pedir ao `Arquiteto` uma linha no contexto do `9_task.md` (a Mesa da 8.0 pediu: o Tutor da turma já pausa na janela da prova, para ninguém ler isso como falha do convocado).
+- **Base:** `spec/prova-no-papel` em `5eb12dec`
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
 |---|---|---|---|---|
 | 1.0 | `32169e49` | Sonnet 5.5 | 2 | 1ª: infra-guardian e test-engineer reprovaram; 2ª: todos aprovaram. Portão 91/91. Teste de `revisoes-nao-se-perdem` falhou uma vez por carga, passa na repetição. Recomendações sem aplicar no TODO.md (seção da 1.0); 7.0 e 2.0 com item no TODO.md |
 | 2.0 | `0c6240e6` | Sonnet 5.5 | 2 | 2ª: todos aprovaram. Portão verde, 115 mutações. Divergências: 404 no lugar de 403; `modo` e `versoes` na saída; dependências da 2.2 adiadas para a 4.0 e a 14.0 (knip). Itens para o Arquiteto no TODO.md (seção da 2.0) |
+| correção `check-envio-na-0068` | `ecb31c3e` | Sonnet 5.5 | 2 | da 1.0: o teste da 0068 comparava o check do envio com a 0068, e a 0070 o recriou. Só teste. Todos aprovaram |
+| 8.0 | `734cde21` | Sonnet 5.5 | 2 | 2ª: todos aprovaram. Sem tela. A Mesa pediu uma linha no `9_task.md` (Devo ainda) |
 
 ## Esperando o Joaquim
 ## O que falhou
