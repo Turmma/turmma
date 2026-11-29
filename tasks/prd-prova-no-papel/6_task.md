@@ -18,6 +18,10 @@ tentativa; os dois exigem folha ativa, vão pela ordem de travas e auditam o que
 - 5.0: `respostas-do-papel.repository.ts` e `marcas.ts`, a gravação e a comparação reaproveitadas
 - 5.0: `prova_papel.respostas_desfeitas` já está em `acoes.ts`, na lista por alvo e no índice (`0072`); aqui só se grava
   (`techspec.md` §7, "Como entra"). Sem migration nesta tarefa
+- **Finalidade das duas ações: fica `null`** (Arquiteto, 29/11; `techspec.md` §7), como as outras sete da lista por alvo
+- Do `TODO.md` (5.0, 2ª rodada): no caso do transferido de `leituras.int.test.ts`, o `404` da lista também sem o `codigo`;
+  no comentário do `catch` da leitura (`prova-no-papel.service.ts:161`), `recusada` inclui a aplicação fora do alcance.
+  Os dois saem do `TODO.md` com `[x]` no commit da tarefa
 
 ## Subtarefas
 
@@ -27,6 +31,8 @@ tentativa; os dois exigem folha ativa, vão pela ordem de travas e auditam o que
   sem respostas, `204`
 - [ ] 6.3 — Folha ativa exigida nos dois, sob a trava
 - [ ] 6.4 — Testes
+- [ ] 6.5 — As duas do `TODO.md`: o `codigo` fora do `404` no caso do transferido (`leituras.int.test.ts`) e o comentário do
+  `catch` da leitura com a aplicação fora do alcance
 
 ## Arquivos previstos
 
@@ -34,6 +40,7 @@ tentativa; os dois exigem folha ativa, vão pela ordem de travas e auditam o que
 |---|---|
 | `apps/api/src/atividade/prova-no-papel/prova-no-papel.controller.ts`, `apps/api/src/atividade/prova-no-papel/prova-no-papel.service.ts`, `apps/api/src/atividade/prova-no-papel/respostas-do-papel.repository.ts` | alterados |
 | `apps/api/src/atividade/prova-no-papel/lancamento.int.test.ts` | novo |
+| `apps/api/src/atividade/prova-no-papel/leituras.int.test.ts` (6.5), `TODO.md` | alterados |
 | `apps/api/src/atividade/prova-no-papel/prova-no-papel-isolamento.int.test.ts`, `apps/api/test/contracts.test.ts` | alterados |
 | `packages/core/src/auditoria/acoes.ts` | alterado |
 
