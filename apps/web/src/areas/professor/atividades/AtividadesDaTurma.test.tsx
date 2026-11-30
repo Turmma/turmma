@@ -700,16 +700,23 @@ describe('o painel da prova: Acompanhar e Segunda chamada (11.0; RF4, RF10)', ()
   it('a prova no papel aberta não diz "Os alunos estão respondendo" nem "encerra sozinha": diz o que fazer no papel, e o botão é "Encerrar e corrigir" (17.0)', async () => {
     const PAPEL = aplicada(7, { avaliativa: true, estado: 'aberta', encerradaEm: null, entrega: null, janela, duracaoMin: null, modo: 'papel_foto', versoes: 2, participacao: { alunos: 1, iniciaram: 0, enviaram: 0 } })
     const texto = oQueFazer(PAPEL)
-    expect(texto).toContain('A prova é no papel.')
-    expect(texto).toContain('leia as folhas')
+    expect(texto).toBe('A prova é no papel. Depois dela, leia as folhas e encerre: a correção sai pelo gabarito e espera você aprovar.')
     expect(texto).not.toMatch(/estão respondendo|encerra sozinha|Assistente/)
     // A online com a mesma janela continua com o texto dela: é o modo, e não a janela, que troca a frase.
     expect(oQueFazer({ ...PAPEL, modo: 'online_objetiva' })).toContain('encerra sozinha quando a janela fecha')
-    // A prova no papel encerrada volta ao texto da correção.
-    expect(oQueFazer({ ...PAPEL, estado: 'encerrada', entrega: PENDENTE })).toContain('Revise os destaques e aprove')
+    // A prova no papel encerrada, com a correção esperando, não diz "o Assistente corrigiu" (D83: no papel a correção sai pelo gabarito, sem IA); a online diz.
+    const esperando = oQueFazer({ ...PAPEL, estado: 'encerrada', entrega: PENDENTE })
+    expect(esperando).toBe('A correção pelo gabarito espera você. Revise os destaques e aprove antes de os alunos verem o diagnóstico.')
+    expect(esperando).not.toMatch(/Assistente/)
+    expect(oQueFazer({ ...PAPEL, modo: 'online_objetiva', estado: 'encerrada', entrega: PENDENTE })).toBe('O Assistente corrigiu, e a correção espera você. Revise os destaques e aprove antes de os alunos verem o diagnóstico.')
     const { painel } = await abrir(PAPEL)
     expect(within(painel).getByText(texto)).toBeTruthy()
     expect(painel.textContent).not.toContain('Os alunos estão respondendo')
+    // O cartão da lista e o painel dizem a situação do papel, e nunca "enviaram" (ninguém envia pelo sistema).
+    const situacao = 'Aberta · no papel · 0 de 1 aluno com respostas'
+    expect(within(painel).getAllByText(situacao).map((no) => no.tagName)).toContain('P')
+    expect(within(lista()).getAllByText(situacao).map((no) => no.tagName)).toContain('SPAN')
+    expect(document.body.textContent).not.toMatch(/enviaram|enviou/)
     expect(within(painel).getByRole('button', { name: 'Encerrar e corrigir' })).toBeTruthy()
     expect(within(painel).queryByRole('button', { name: 'Encerrar a atividade' })).toBeNull()
   })

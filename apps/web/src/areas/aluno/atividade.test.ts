@@ -25,6 +25,8 @@ import {
   ROTULO_DE_VOLTAR_AS_TAREFAS,
   rotuloDaProvaNoPapel,
   rotuloNoMapa,
+  TEXTO_DA_ESPERA_DO_PAPEL,
+  TEXTO_DA_PROVA_NO_PAPEL,
   textoDasEmBranco,
   textoDasRespondidas,
   textoDasQueAindaNaoChegaram,
@@ -355,5 +357,11 @@ describe('a prova no papel na tela do aluno (prova-no-papel, 18.0; RF17)', () =>
 
   it('a anulada diz que conta como erro', () => {
     expect(ROTULO_DA_ANULADA).toBe('Anulada (conta como erro)')
+  })
+
+  it('as duas frases fixas da prova no papel: sem "na sala" (a prova pode ser aplicada fora dela) e a segunda começa por "Se você fez a prova" (textos-do-papel; a tela é a mesma para os três casos, o que a 18.0 prova)', () => {
+    expect(TEXTO_DA_PROVA_NO_PAPEL).toBe('Esta prova é feita no papel. Não há o que responder aqui.')
+    expect(TEXTO_DA_ESPERA_DO_PAPEL).toBe('Se você fez a prova, o resultado aparece aqui depois que quem dá a aula aprovar a correção.')
+    expect(`${TEXTO_DA_PROVA_NO_PAPEL} ${TEXTO_DA_ESPERA_DO_PAPEL}`).not.toMatch(/na sala/)
   })
 })
