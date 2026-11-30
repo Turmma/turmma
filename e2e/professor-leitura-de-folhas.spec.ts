@@ -1,4 +1,5 @@
 import type { Locator, Page, Request } from '@playwright/test'
+import { servirOsAssetsDireto } from './support/assets-diretos.ts'
 import { criarAtividadeNoBanco, ProfessoraApiClient } from './support/atividade-db.ts'
 import { SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
 import { ALVO_DE_TOQUE_PRINCIPAL_PX, isFocusVisible, seriousViolations } from './support/checks.ts'
@@ -42,7 +43,7 @@ async function montarEscola(page: Page, nomes: readonly string[] = ['Ana Souza',
   if (resto.length > 0) await colocarAlunosNaTurmaNoBanco(professora.escolaId, alocacao.turmaId, resto)
   const { artefatoId } = await criarAtividadeNoBanco(professora.escolaId, professora.usuarioId, alocacao.turmaId, DISCIPLINA, TITULO)
   // Os pedaços do aplicativo vêm direto, sem a rede do perfil, como em `professor-painel-no-papel.spec.ts`: o que o caso mede é a leitura, e não o download do bundle.
-  await page.route('**/assets/**', async (rota) => rota.fulfill({ response: await rota.fetch() }))
+  await servirOsAssetsDireto(page)
   const dela = await ProfessoraApiClient.entrar(page.request, professora)
   const atividadeId = await dela.aplicarNoPapel(artefatoId, alocacao.turmaId, 2)
   return { professora, dela, turmaId: alocacao.turmaId, atividadeId, alunosIds }

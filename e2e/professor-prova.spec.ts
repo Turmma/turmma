@@ -1,5 +1,6 @@
 import type { Locator, Page, Request } from '@playwright/test'
 import { entrarComoAlunoPelaApi, responderPelaApi, sairDaAbaPelaApi } from './support/aluno-api.ts'
+import { servirOsAssetsDireto } from './support/assets-diretos.ts'
 import { criarAtividadeNoBanco, ProfessoraApiClient } from './support/atividade-db.ts'
 import { SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
 import { paginaNaoRola } from './support/coordenacao.ts'
@@ -41,7 +42,7 @@ async function montarEscola(page: Page): Promise<Escola> {
   const { artefatoId } = await criarAtividadeNoBanco(professora.escolaId, professora.usuarioId, alocacao.turmaId, DISCIPLINA, TITULO)
   // Os pedaços do aplicativo (`/assets/…`) são uns 40, e na rede lenta do perfil eles chegam em ondas de 0,5 s: a carga sozinha leva uns 10 s de um caso de 15 s. Eles vêm
   // direto, como em `aluno-prova.spec.ts` (a carga do aplicativo na rede lenta é de `casca.spec.ts`); a CPU ×4 e a rede do perfil seguem para tudo o que estes casos provam: as chamadas à API e a tela.
-  await page.route('**/assets/**', async (rota) => rota.fulfill({ response: await rota.fetch() }))
+  await servirOsAssetsDireto(page)
   // A sessão abre pela API, no contexto da página: o cookie vai junto, e a tela já abre dentro dela (a entrada pelo formulário é de `casca.spec.ts`).
   const dela = await ProfessoraApiClient.entrar(page.request, professora)
   return { professora, dela, turmaId: alocacao.turmaId, artefatoId, ana, bia }

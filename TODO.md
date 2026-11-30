@@ -4902,3 +4902,9 @@ Recomendações dos revisores da 15.0 (`tasks/prd-prova-no-papel/15_task.md`, 1�
 - [ ] (prova-no-papel, 15.0, frontend-reviewer, 3ª) **O painel mostra "0 lidas · 1 faltam":** o singular concorda mal, vale "1 falta" (`PainelNoPapel`, texto da 12.0) (dono: Implementador)
 - [ ] (prova-no-papel, 15.0, test-engineer, 3ª) **Caso de unidade do "Voltar" sem histórico que confira também que o Worker fecha** (desmontar a tela e conferir `leitor.encerrar`), ou um comentário que diga que o caso prova a loja; o Worker fechar ao sair já é provado no caso da linha 249 de `LeituraDeFolhas.test.tsx` (dono: Implementador)
 - [ ] (prova-no-papel, 15.0, test-engineer, 3ª) **Caso de tela ou de e2e que mostre a linha recusada com o texto novo e o reenvio pela foto escolhida;** hoje só está provado na loja (dono: Implementador)
+
+## Da correção 2026-11-30-e2e-painel-no-papel-segunda-pessoa (o handler de `/assets/` sem repetição), fora dela
+
+Recomendação dos revisores da correção (`tasks/correcoes/2026-11-30-e2e-painel-no-papel-segunda-pessoa.md`, 1ª rodada) que não entrou nela.
+
+- [ ] (correção `2026-11-30-e2e-painel-no-papel-segunda-pessoa`, frontend-reviewer e test-engineer, 1ª) **Uma guarda em `tools/ci/` que recuse `page.route('**/assets/**'` em `e2e/*.spec.ts` fora de `e2e/support/assets-diretos.ts`**, para um spec novo não voltar ao handler sem `maxRetries`. Arquivo e teste novos, e muda o que o portão cobra (dono: Implementador)
