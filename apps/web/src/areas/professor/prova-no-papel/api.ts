@@ -1,6 +1,7 @@
-import { folhasResponseSchema, leituraResponseSchema, reimpressaoResponseSchema, type FolhasResponse, type LerFolhaRequest, type LeituraResponse, type ReimpressaoResponse } from '@educa/shared'
+import { folhasResponseSchema, leituraResponseSchema, reimpressaoResponseSchema, type FolhasResponse, type LancarRespostasRequest, type LerFolhaRequest, type LeituraResponse, type MarcaGravada, type ReimpressaoResponse } from '@educa/shared'
 import { queryOptions } from '@tanstack/react-query'
 import { ATIVIDADES_QUERY_KEY } from '../../../api/chaves-do-professor'
+import { EMPTY_BODY } from '../../../api/client'
 import { quemEstaNaSessao, authedGet, authedRequest } from '../../../api/sessao'
 import { baixarPdf, saveArquivo } from '../artefatos/api/artefatos'
 
@@ -34,6 +35,20 @@ export function folhasQueryOptions(atividadeAplicadaId: string) {
  */
 export function reimprimirFolha(atividadeAplicadaId: string, alunoId: string): Promise<ReimpressaoResponse> {
   return authedRequest(`${doPapel(atividadeAplicadaId)}/folhas/${encodeURIComponent(alunoId)}/reimpressao`, reimpressaoResponseSchema, { metodo: 'POST', corpo: {} })
+}
+
+/**
+ * `PUT …/papel/alunos/:alunoId/respostas`: o lançamento à mão, as letras de cada posição **do caderno do aluno** (a tela nunca sabe a versão). `204`. Por cima de respostas com outras marcas a API
+ * responde `409 LEITURA_DIFERENTE`, e só com `substituir` ela troca (e audita). O corpo é estrito: sem origem, sem autor e sem `conferida`.
+ */
+export function lancarRespostas(atividadeAplicadaId: string, alunoId: string, marcas: readonly MarcaGravada[], substituir: boolean): Promise<void> {
+  const corpo: LancarRespostasRequest = { marcas: [...marcas], substituir }
+  return authedRequest(`${doPapel(atividadeAplicadaId)}/alunos/${encodeURIComponent(alunoId)}/respostas`, EMPTY_BODY, { metodo: 'PUT', corpo })
+}
+
+/** `DELETE …/papel/alunos/:alunoId/respostas`: desfaz a leitura do aluno (a tentativa sai) e a folha pode ser lida de novo. `204`, também sem respostas. */
+export function desfazerRespostas(atividadeAplicadaId: string, alunoId: string): Promise<void> {
+  return authedRequest(`${doPapel(atividadeAplicadaId)}/alunos/${encodeURIComponent(alunoId)}/respostas`, EMPTY_BODY, { metodo: 'DELETE' })
 }
 
 /**

@@ -43,8 +43,18 @@ export interface AtividadeNoBanco {
   readonly materialId: string
 }
 
-/** O material `pronto`, com uma página por trecho, e a atividade objetiva de três questões que cita as páginas dele. */
-export function criarAtividadeNoBanco(escolaId: string, professoraId: string, turmaId: string, disciplina: string, titulo: string): Promise<AtividadeNoBanco> {
+/** Repete a última questão, com outro enunciado, até a atividade ter `total` questões. */
+function completarAsQuestoes<Q extends { readonly enunciado: string }>(lista: Q[], total: number): void {
+  const ultima = lista.at(-1)
+  if (ultima === undefined) throw new Error('o seed do e2e perdeu as questões')
+  for (let numero = lista.length + 1; numero <= total; numero += 1) lista.push({ ...ultima, enunciado: `${ultima.enunciado} (${String(numero)})` })
+}
+
+/**
+ * O material `pronto`, com uma página por trecho, e a atividade objetiva de três questões que cita as páginas dele. `questoes` acima de três repete a última com outro enunciado (a prova de 20 questões
+ * da folha de lançar à mão a 360 px, prova-no-papel 13.0).
+ */
+export function criarAtividadeNoBanco(escolaId: string, professoraId: string, turmaId: string, disciplina: string, titulo: string, questoes = 3): Promise<AtividadeNoBanco> {
   return comBanco(async (banco) => {
     const { rows: turmas } = await banco.query<{ anoLetivoId: string }>('select ano_letivo_id as "anoLetivoId" from turma where escola_id = $1 and id = $2', [escolaId, turmaId])
     const { rows: disciplinas } = await banco.query<{ id: string }>('select id from disciplina where escola_id = $1 and nome = $2', [escolaId, disciplina])
@@ -80,6 +90,7 @@ export function criarAtividadeNoBanco(escolaId: string, professoraId: string, tu
         },
       ],
     }
+    completarAsQuestoes(conteudo.questoes, questoes)
     const { rows: artefatos } = await banco.query<{ id: string }>(
       `insert into artefato (escola_id, ano_letivo_id, turma_id, disciplina_id, tipo, titulo, conteudo, criado_por) values ($1, $2, $3, $4, 'atividade_objetiva', $5, $6, $7) returning id`,
       [escolaId, anoLetivoId, turmaId, disciplinaId, titulo, JSON.stringify(conteudo), professoraId],
@@ -132,11 +143,22 @@ export class ProfessoraApiClient {
     return new ProfessoraApiClient(pedidos, corpo.token)
   }
 
-  private async chamar<T>(metodo: 'GET' | 'POST', caminho: string, corpo?: unknown): Promise<T> {
+  private async chamar<T>(metodo: 'GET' | 'POST' | 'PUT', caminho: string, corpo?: unknown): Promise<T> {
     const opcoes = { headers: { Authorization: `Bearer ${this.token}` }, ...(corpo === undefined ? {} : { data: corpo }) }
-    const resposta = await (metodo === 'GET' ? this.pedidos.get(caminho, opcoes) : this.pedidos.post(caminho, opcoes))
+    const resposta = await (metodo === 'GET' ? this.pedidos.get(caminho, opcoes) : metodo === 'PUT' ? this.pedidos.put(caminho, opcoes) : this.pedidos.post(caminho, opcoes))
     if (!resposta.ok()) throw new Error(`${metodo} ${caminho} respondeu ${String(resposta.status())}: ${await resposta.text()}`)
-    return (await resposta.json()) as T
+    return resposta.status() === 204 ? (undefined as T) : ((await resposta.json()) as T)
+  }
+
+  /**
+   * Lê a folha do aluno pelo código (prova-no-papel, 13.0): o que o leitor da 15.0 faria, para o caso que precisa de um aluno **lido** antes de a tela abrir. O código vem da lista das folhas (`GET …/papel/folhas`), que é
+   * a mesma que o painel mostra; as marcas são as da posição do caderno.
+   */
+  async lerFolhaDe(atividadeAplicadaId: string, nome: string, marcas: readonly { readonly posicao: number; readonly marca: string }[]): Promise<void> {
+    const { alunos } = await this.chamar<{ alunos: { nome: string; codigo?: string }[] }>('GET', `/v1/atividades-aplicadas/${atividadeAplicadaId}/papel/folhas`)
+    const codigo = alunos.find((aluno) => aluno.nome === nome)?.codigo
+    if (codigo === undefined) throw new Error(`o aluno ${nome} não tem folha`)
+    await this.chamar('PUT', `/v1/atividades-aplicadas/${atividadeAplicadaId}/papel/leituras/${codigo}`, { marcas: marcas.map(({ posicao, marca }) => ({ posicao, marca, conferida: false })), substituir: false })
   }
 
   /**

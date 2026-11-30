@@ -75,10 +75,10 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
   - [x] 12.3 `docs/interface.md` 1.9 (nova): as telas do professor na prova no papel
   - [x] 12.4 Testes
 
-- [ ] **13.0 — Lançar à mão e desfazer, por aluno, no painel**
-  - [ ] 13.1 Lançamento à mão na folha de baixo, na numeração do caderno
-  - [ ] 13.2 Desfazer com confirmação
-  - [ ] 13.3 Testes
+- [x] **13.0 — Lançar à mão e desfazer, por aluno, no painel**
+  - [x] 13.1 Lançamento à mão na folha de baixo, na numeração do caderno
+  - [x] 13.2 Desfazer com confirmação
+  - [x] 13.3 Testes
 
 - [x] **14.0 — O leitor da folha num Web Worker, provado no conjunto gerado**
   - [ ] 14.1 Leitor: homografia, faixas, QR pelo `jsqr`, as mensagens do RF9
