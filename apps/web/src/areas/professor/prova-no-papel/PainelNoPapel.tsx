@@ -4,6 +4,8 @@ import { useId } from 'react'
 import { Link } from 'wouter'
 import { folhasQueryOptions } from './api'
 import { useImpressaoNoPapel, type Impressao } from './impressao-no-papel'
+import { LancarAMao } from './LancarAMao'
+import { useLancamentoNoPapel, type Lancamento } from './lancamento-no-papel'
 import {
   haFolhaParaImprimir,
   nadaFoiLido,
@@ -13,6 +15,8 @@ import {
   TEXTO_DO_ERRO_DAS_FOLHAS,
   TEXTO_DO_VAZIO_DO_PAPEL,
   textoDasContagens,
+  textoDaTrocaDeRespostas,
+  textoDeDesfazerLeitura,
   textoDoErroDoPdf,
 } from './painel-no-papel'
 import { INTERVALO_DO_ACOMPANHAMENTO_MS } from '../atividades/api/acompanhamento'
@@ -124,10 +128,14 @@ interface FolhaRowProps {
   readonly folha: ComNomeNaTela<FolhaNaLista>
   readonly aberta: boolean
   readonly impressao: Impressao
+  readonly lancamento: Lancamento
 }
 
-/** O botão da linha: quem ainda não tem folha imprime o caderno (a folha nasce), quem tem reimprime (a atual deixa de valer, e a confirmação diz isso antes). Só com a prova aberta. */
-function AcaoDaLinha({ folha: { aluno, nomeNaTela }, aberta, impressao }: FolhaRowProps) {
+/**
+ * Os botões da linha, só com a prova aberta. Quem ainda não tem folha imprime o caderno (a folha nasce). Quem tem reimprime (a atual deixa de valer, e a confirmação diz isso antes) e **lança à mão** (RF12; na folha de
+ * baixo), e quem já tem respostas, lidas ou lançadas, **desfaz a leitura** (confirma antes). O lançamento e o desfazer pedem folha ativa: a API responde `404` ao `sem_folha`.
+ */
+function AcoesDaLinha({ folha: { aluno, nomeNaTela }, aberta, impressao, lancamento }: FolhaRowProps) {
   if (!aberta) return null
   if (aluno.situacao === 'sem_folha') {
     return (
@@ -136,15 +144,27 @@ function AcaoDaLinha({ folha: { aluno, nomeNaTela }, aberta, impressao }: FolhaR
       </Button>
     )
   }
-  return (
-    <Button variante="secundario" tamanho="compacto" aria-label={`Reimprimir a folha de ${nomeNaTela}`} disabled={impressao.ocupado} onClick={() => impressao.openReimpressao({ alunoId: aluno.alunoId, nomeNaTela })}>
-      Reimprimir
+  const comRespostas = aluno.situacao === 'lida' || aluno.situacao === 'manual'
+  const desfazer = comRespostas ? (
+    <Button variante="secundario" tamanho="compacto" aria-label={`Desfazer leitura de ${nomeNaTela}`} onClick={() => lancamento.openDesfazer({ alunoId: aluno.alunoId, nomeNaTela })}>
+      Desfazer leitura
     </Button>
+  ) : null
+  return (
+    <div className="flex min-w-0 flex-wrap gap-2">
+      <Button variante="secundario" tamanho="compacto" aria-label={`Lançar à mão as respostas de ${nomeNaTela}`} onClick={() => lancamento.openLancamento({ alunoId: aluno.alunoId, nomeNaTela })}>
+        Lançar à mão
+      </Button>
+      {desfazer}
+      <Button variante="secundario" tamanho="compacto" aria-label={`Reimprimir a folha de ${nomeNaTela}`} disabled={impressao.ocupado} onClick={() => impressao.openReimpressao({ alunoId: aluno.alunoId, nomeNaTela })}>
+        Reimprimir
+      </Button>
+    </div>
   )
 }
 
 /** Um cartão por aluno: o nome, a situação da folha em texto e a ação. A linha aceita o foco por código, para ele não se perder quando o botão sai dela. */
-function LinhaDaFolha({ folha, aberta, impressao }: FolhaRowProps) {
+function LinhaDaFolha({ folha, aberta, impressao, lancamento }: FolhaRowProps) {
   const selo = SELO_DA_FOLHA[folha.aluno.situacao]
   return (
     <li
@@ -161,7 +181,7 @@ function LinhaDaFolha({ folha, aberta, impressao }: FolhaRowProps) {
           <StatusBadge familia={selo.familia}>{selo.texto}</StatusBadge>
         </div>
       </div>
-      <AcaoDaLinha folha={folha} aberta={aberta} impressao={impressao} />
+      <AcoesDaLinha folha={folha} aberta={aberta} impressao={impressao} lancamento={lancamento} />
     </li>
   )
 }
@@ -191,11 +211,11 @@ function ConfirmarReimpressao({ aplicada, impressao, focoDeReserva }: { readonly
 }
 
 /** Um cartão por aluno, em ordem de nome (nunca de situação; dois com o mesmo nome ganham "(1 de 2)" e "(2 de 2)"). */
-function ListaDeFolhas({ alunos, aberta, impressao }: { readonly alunos: FolhasResponse['alunos']; readonly aberta: boolean; readonly impressao: Impressao }) {
+function ListaDeFolhas({ alunos, aberta, impressao, lancamento }: { readonly alunos: FolhasResponse['alunos']; readonly aberta: boolean; readonly impressao: Impressao; readonly lancamento: Lancamento }) {
   return (
     <ul className="flex min-w-0 flex-col gap-2">
       {alunosDoAcompanhamento(alunos).map((folha) => (
-        <LinhaDaFolha key={folha.aluno.alunoId} folha={folha} aberta={aberta} impressao={impressao} />
+        <LinhaDaFolha key={folha.aluno.alunoId} folha={folha} aberta={aberta} impressao={impressao} lancamento={lancamento} />
       ))}
     </ul>
   )
@@ -205,17 +225,91 @@ interface DadosDoPapelProps {
   readonly aplicada: AtividadeAplicada
   readonly dados: FolhasResponse
   readonly impressao: Impressao
+  readonly lancamento: Lancamento
 }
 
 /** O que só existe com a leitura terminada: as contagens e as ações, os avisos do PDF, o convite e um cartão por aluno, em ordem de nome (nunca de situação). */
-function DadosDoPapel({ aplicada, dados, impressao }: DadosDoPapelProps) {
+function DadosDoPapel({ aplicada, dados, impressao, lancamento }: DadosDoPapelProps) {
   return (
     <>
       <ContagensEAcoes aplicada={aplicada} contagens={dados.contagens} impressao={impressao} />
       <AvisosDoPapel impressao={impressao} />
       <ConviteDoPapel dados={dados} />
-      {dados.alunos.length > 0 && <ListaDeFolhas alunos={dados.alunos} aberta={aplicada.estado === 'aberta'} impressao={impressao} />}
+      {dados.alunos.length > 0 && <ListaDeFolhas alunos={dados.alunos} aberta={aplicada.estado === 'aberta'} impressao={impressao} lancamento={lancamento} />}
     </>
+  )
+}
+
+interface LancamentoNaTelaProps {
+  readonly aplicada: AtividadeAplicada
+  readonly dados: FolhasResponse | undefined
+  readonly lancamento: Lancamento
+  readonly focoDeReserva: () => void
+}
+
+/** A folha de lançar à mão e a pergunta de trocar, quando há um lançamento aberto. A folha é montada a cada abertura e desmontada ao fechar (nada do aluno anterior sobra), e a pergunta sai com a folha. */
+function LancamentoNaTela({ aplicada, dados, lancamento, focoDeReserva }: LancamentoNaTelaProps) {
+  const aluno = lancamento.lancando
+  if (aluno === undefined) return null
+  const situacao = dados?.alunos.find((folha) => folha.alunoId === aluno.alunoId)?.situacao
+  const marcasDaTroca = lancamento.trocando
+  const pergunta =
+    marcasDaTroca === undefined ? null : (
+      <ConfirmDialog
+        titulo="Trocar as respostas"
+        familia="perigo"
+        resumo={[
+          { rotulo: 'Aluno', valor: aluno.nomeNaTela },
+          { rotulo: 'Prova', valor: aplicada.titulo },
+        ]}
+        efeito={textoDaTrocaDeRespostas(aluno.nomeNaTela, situacao)}
+        rotuloDeConfirmar="Trocar pelas minhas"
+        rotuloConfirmando="Trocando…"
+        aoConfirmar={() => lancamento.save(aluno, marcasDaTroca, true)}
+        aoFechar={lancamento.closeTroca}
+        confirmando={lancamento.lancar.isPending}
+        focoDeReserva={lancamento.focarNoCartao(aluno.alunoId, focoDeReserva)}
+        {...(lancamento.falhaDaTroca ? { falha: TEXTO_DO_ERRO_AO_SALVAR } : {})}
+      />
+    )
+  return (
+    <>
+      <LancarAMao
+        nomeNaTela={aluno.nomeNaTela}
+        questoes={aplicada.questoes}
+        gravadas={lancamento.gravadas.get(aluno.alunoId) ?? []}
+        salvando={lancamento.lancar.isPending && lancamento.trocando === undefined}
+        falhou={lancamento.falhaDaFolha}
+        aoSalvar={(marcas) => lancamento.save(aluno, marcas, false)}
+        aoFechar={lancamento.closeLancamento}
+        focoDeReserva={lancamento.focarNoCartao(aluno.alunoId, focoDeReserva)}
+      />
+      {pergunta}
+    </>
+  )
+}
+
+/** A confirmação do "Desfazer leitura": o efeito vem antes, com o nome do aluno clicado, e o erro de gravar fica nela (regra 50, item 8). */
+function ConfirmarDesfazer({ aplicada, lancamento, focoDeReserva }: { readonly aplicada: AtividadeAplicada; readonly lancamento: Lancamento; readonly focoDeReserva: () => void }) {
+  const aluno = lancamento.desfazendo
+  if (aluno === undefined) return null
+  return (
+    <ConfirmDialog
+      titulo="Desfazer a leitura"
+      familia="perigo"
+      resumo={[
+        { rotulo: 'Aluno', valor: aluno.nomeNaTela },
+        { rotulo: 'Prova', valor: aplicada.titulo },
+      ]}
+      efeito={textoDeDesfazerLeitura(aluno.nomeNaTela)}
+      rotuloDeConfirmar="Desfazer leitura"
+      rotuloConfirmando="Desfazendo…"
+      aoConfirmar={() => lancamento.confirmarDesfazer(aluno)}
+      aoFechar={lancamento.closeDesfazer}
+      confirmando={lancamento.desfazer.isPending}
+      focoDeReserva={lancamento.focarNoCartao(aluno.alunoId, focoDeReserva)}
+      {...(lancamento.desfazer.isError ? { falha: TEXTO_DO_ERRO_AO_SALVAR } : {})}
+    />
   )
 }
 
@@ -237,13 +331,16 @@ export function PainelNoPapel({ aplicada, focoDeReserva }: PainelNoPapelProps) {
   const aberta = aplicada.estado === 'aberta'
   const folhas = useQuery({ ...folhasQueryOptions(aplicada.id), ...(aberta ? { refetchInterval: INTERVALO_DO_ACOMPANHAMENTO_MS, refetchIntervalInBackground: false } : {}) })
   const impressao = useImpressaoNoPapel(aplicada)
+  const lancamento = useLancamentoNoPapel(aplicada, impressao.linhas)
   const dados = folhas.data
   return (
     <section data-painel-no-papel="" aria-labelledby={idDoTitulo} className="flex min-w-0 flex-col gap-3">
       <SectionHeader id={idDoTitulo} titulo="Prova no papel" nivel={3} />
       <EstadosDasFolhas folhas={folhas} />
-      {dados !== undefined && <DadosDoPapel aplicada={aplicada} dados={dados} impressao={impressao} />}
+      {dados !== undefined && <DadosDoPapel aplicada={aplicada} dados={dados} impressao={impressao} lancamento={lancamento} />}
       <ConfirmarReimpressao aplicada={aplicada} impressao={impressao} focoDeReserva={focoDeReserva} />
+      <LancamentoNaTela aplicada={aplicada} dados={dados} lancamento={lancamento} focoDeReserva={focoDeReserva} />
+      <ConfirmarDesfazer aplicada={aplicada} lancamento={lancamento} focoDeReserva={focoDeReserva} />
     </section>
   )
 }

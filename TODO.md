@@ -4854,3 +4854,19 @@ Recomendações dos revisores da 12.0 (`tasks/prd-prova-no-papel/12_task.md`, 1�
       o try/catch ou observar `page.on('requestfailed')`. O caso continua correto, e a regra tem prova em `api.test.ts` › "a chave leva a aplicação" (dono: Implementador)
 - [ ] (prova-no-papel, 12.0, test-engineer, 2ª) **As asserções negativas do mesmo caso (`not.toContainText('Fantasma Antigo')`) passam antes de a página processar a resposta**: esperar um sinal da
       página. Já era assim antes da 2ª rodada, e o `api.test.ts` prova a chave (dono: Implementador)
+
+## Da prova no papel (F6b), tarefa 13.0, fora dela
+
+- [ ] (prova-no-papel, 13.0, implementador) **O Esc, no Chromium, fecha o `Sheet`/`Dialog` de cima e também o painel por baixo.** Medido no e2e da 13.0 (os eventos do Esc: `cancel` só no filho, `close` no pai e no filho): o `onCancel` do `Sheet` e do
+      `Dialog` faz `preventDefault()` e chama `aoFechar()` na hora, o React tira o `<dialog>` filho da página **dentro** do `cancel`, e o Chromium leva o pai junto, sem `cancel`. Vale para a folha de lançar à mão (13.0), para a confirmação de
+      reimpressão (12.0) e para o `Sheet` da correção do `Aprovar`. O "Cancelar" e o "Fechar" não têm o problema, e o e2e da 13.0 fecha por eles. Conserto provável: adiar o `aoFechar` do `onCancel` para depois do evento
+      (`setTimeout`), com o caso de Esc no e2e dos três e a revisão dos 13 testes de unidade que contam com o fechamento síncrono (dono: Arquiteto, por mexer em peça compartilhada)
+- [ ] (prova-no-papel, 13.0, frontend-reviewer (1ª)) Erro de salvar fora da vista: com 20 questões a 360 px o alerta fica no fim do miolo que rola, e o "Salvar" no rodapé fixo; levar o alerta ao rodapé ou rolá-lo para a vista. Destino: muda o desenho da folha, e o revisor aprovou; o leitor de tela a lê na hora.
+- [ ] (prova-no-papel, 13.0, frontend-reviewer (1ª)) "1 lidas · 3 faltam": concordância em `textoDasContagens`, `painel-no-papel.ts:52` (12.0). Destino: muda o texto e os testes da 12.0, fora do que esta tarefa prova.
+- [ ] (prova-no-papel, 13.0, frontend-reviewer (1ª)) Botões compactos da linha ("Lançar à mão", "Desfazer leitura", "Reimprimir") com 36 px; 44 px no celular. Destino: decisão de desenho do cartão (12.0); o piso de 24 px está medido e passa.
+- [ ] (prova-no-papel, 13.0, tenancy-guardian (1ª)) O mapa `gravadas` guardar as marcas só por `alunoId`; pôr o `usuarioId` na chave ou limpar quando a pessoa muda. Destino: muda o hook; hoje é provado pelo e2e da segunda pessoa.
+- [ ] (prova-no-papel, 13.0, infra-guardian (1ª)) Fechar a folha e o diálogo ao receber o `204`, relendo a lista por trás. Destino: muda o comportamento (hoje espera a releitura).
+- [ ] (prova-no-papel, 13.0, revisor-geral (1ª)) `trocando` só é limpo na próxima abertura (`recomecar`); limpar no `aoConcluir`. Destino: não tem efeito na tela hoje; muda o hook.
+- [ ] (prova-no-papel, 13.0, revisor-geral (1ª)) Cancelar a pergunta com a troca no ar deixa a folha aberta, com o servidor já gravado. Destino: `TODO.md`, para o Arquiteto: dizer se é esperado (uma linha na techspec) ou defeito é decisão de desenho, não minha.
+- [ ] (prova-no-papel, 13.0, test-engineer (1ª)) O e2e da segunda pessoa usa outra escola, turma e aplicação; um caso com outra pessoa na mesma aplicação provaria o "esquece ao sair". Destino: exige montar uma segunda sessão na mesma escola, mais que poucas linhas.
+- [ ] (prova-no-papel, 13.0, test-engineer (2ª), infra-guardian (2ª)) O prazo de 4 s do e2e do salvar atrasado (`PRAZO_DA_RELEITURA_MS`, `professor-lancar-a-mao.spec.ts`) é justo e fraco: pode ficar instável com a máquina cheia, e a atualização automática de 15 s pode cair na janela por acaso; parar o relógio com `page.clock` ou esperar a resposta do PUT antes do GET (subir para 6 a 8 s se a esteira oscilar). Só vale mexer se a esteira oscilar.

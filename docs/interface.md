@@ -567,8 +567,14 @@ de visão computacional no navegador, sem IA, e o professor confere (D55, D83).
   chave leva a pessoa da sessão e a aplicação). O código da folha **nunca aparece na tela**. A tela não diz versão, ordem, nota, conceito nem pontuação.
 - **A 1366 × 768** a página não rola: rola o painel ao lado (a turma de 45 alunos cabe por dentro). **A 360 px** não há rolagem horizontal.
 
-**Lançar à mão** (13.0; RF12). Na folha de baixo, por aluno com folha ativa: uma linha por posição **do caderno do aluno**, com A, B, C, D, "Em branco" e "Anulada (conta como erro)". Por cima de uma leitura:
-"<nome> já tem respostas (lida). Trocar pelas suas?". **"Desfazer leitura"** confirma "As respostas de <nome> saem. A folha pode ser lida de novo." Carregando, erro e com dado; a folha rola por dentro a 360 px.
+**Lançar à mão** (13.0; RF12). Na folha de baixo (painel ao lado no computador), por aluno com folha ativa (`falta`, `lida` ou `manual`), com a prova aberta: **"Lançar à mão"** no cartão, ao lado de "Reimprimir" (o nome acessível diz o
+aluno: "Lançar à mão as respostas de Ana Souza"). A folha tem o nome do aluno, a frase "Marque o que o aluno respondeu em cada questão, na ordem do caderno dele." e **uma linha por posição do caderno** ("Questão 1" a "Questão n", com
+n as questões da prova), cada uma com A, B, C, D, "Em branco" e "Anulada (conta como erro)" em alvos de 44 px de altura (o círculo tem 24 px). **Nenhuma linha começa marcada** (a não ser o que este painel já gravou para o aluno):
+"Em branco" é uma escolha. "Salvar" com linha sem marca não manda nada: diz "Marque uma opção em cada questão.", escreve "falta marcar" na linha e leva o foco à primeira. "Salvar" desliga os botões e as opções ("Salvando…"); "Cancelar", "Fechar" e
+Esc continuam livres. Por cima de respostas que já existem, a API recusa (`409`) e a tela pergunta, num diálogo de confirmação: **"<nome> já tem respostas (lida). Trocar pelas suas?"** (ou "(lançada à mão)"; sem a situação na
+lista, sem o parêntese), com "Trocar pelas minhas" e "Cancelar" (que deixa a folha aberta, com as marcas). **"Desfazer leitura"**, no cartão de quem tem respostas (lida ou lançada à mão), confirma antes: "As respostas de
+<nome> saem. A folha pode ser lida de novo." O erro de salvar e o de desfazer dizem "Não foi possível salvar. Tente de novo em instantes.", na folha ou no diálogo, onde a pessoa está. A folha não lê nada do servidor (a API
+não tem leitura das marcas): o "carregando" dela é o salvar. A 360 px a folha rola por dentro, o "Salvar" fica à vista no rodapé, e a página não rola nem de lado.
 
 **A leitura** (15.0; RF5 a RF8, RF14). Tela de foco (`isTelaDeFoco`), na escola ativa: a câmera traseira (parada quando a aba sai da frente) ou "Escolher fotos", com o aviso fixo "Essas fotos têm o nome dos
 alunos. Apague-as do aparelho e da nuvem depois da leitura." Pedindo a câmera; "Sem câmera. Escolha as fotos das folhas."; lista não carregada ("Não foi possível carregar a turma. Tente de novo."); lendo; com linhas

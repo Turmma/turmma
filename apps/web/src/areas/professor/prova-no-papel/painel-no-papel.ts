@@ -1,4 +1,4 @@
-import type { FolhasResponse, SituacaoDaFolha } from '@educa/shared'
+import type { FolhasResponse, MarcaDaFolha, SituacaoDaFolha } from '@educa/shared'
 import { ApiError } from '../../../api/client'
 import type { StatusFamily } from '../../../components/ui/StatusBadge'
 
@@ -9,8 +9,35 @@ export const TEXTO_DA_TURMA_SEM_ALUNOS = 'Esta turma ainda não tem alunos.'
 export const TEXTO_DO_ERRO_DO_PDF = 'Não foi possível gerar o PDF. Tente de novo.'
 export const TEXTO_DO_PDF_DO_USUARIO = 'Seu PDF ainda está sendo gerado. Espere ele baixar.'
 export const TEXTO_DO_PDF_DA_ESCOLA = 'Muitos PDFs sendo gerados agora. Tente de novo em um minuto.'
-/** O erro de uma ação que grava (reimprimir; depois, desfazer, lançar à mão e confirmar a conferência): o mesmo texto em todas. */
+/** O erro de uma ação que grava (reimprimir, desfazer, lançar à mão; depois, confirmar a conferência): o mesmo texto em todas. */
 export const TEXTO_DO_ERRO_AO_SALVAR = 'Não foi possível salvar. Tente de novo em instantes.'
+
+/** O que a folha de lançar à mão diz quando falta marcar uma questão: a folha não manda posição em branco por conta própria, "Em branco" é uma escolha. */
+export const TEXTO_DE_MARCAR_CADA_QUESTAO = 'Marque uma opção em cada questão.'
+
+/** As opções de cada linha da folha de lançar à mão (`cenarios.md` §5): a letra, ou "Em branco", ou "Anulada (conta como erro)". O valor é a marca que a API aceita. */
+export const OPCOES_DO_LANCAMENTO: readonly { readonly marca: MarcaDaFolha; readonly rotulo: string }[] = [
+  { marca: 'A', rotulo: 'A' },
+  { marca: 'B', rotulo: 'B' },
+  { marca: 'C', rotulo: 'C' },
+  { marca: 'D', rotulo: 'D' },
+  { marca: 'branco', rotulo: 'Em branco' },
+  { marca: 'anulada', rotulo: 'Anulada (conta como erro)' },
+]
+
+/**
+ * A pergunta de quem lança por cima de respostas que já existem: "<nome> já tem respostas (lida). Trocar pelas suas?". O que está entre parênteses é a situação da lista (a leitura ou o lançamento à mão); se a
+ * lista não diz (a folha foi desfeita, ou a lista ainda não chegou), a frase fica sem ele, e nunca afirma o que não sabe.
+ */
+export function textoDaTrocaDeRespostas(nome: string, situacao: SituacaoDaFolha | undefined): string {
+  const como = situacao === 'lida' ? ' (lida)' : situacao === 'manual' ? ' (lançada à mão)' : ''
+  return `${nome} já tem respostas${como}. Trocar pelas suas?`
+}
+
+/** O efeito do "Desfazer leitura", dito antes de confirmar (regra 50, item 8). */
+export function textoDeDesfazerLeitura(nome: string): string {
+  return `As respostas de ${nome} saem. A folha pode ser lida de novo.`
+}
 
 /** A situação de cada aluno em texto, e a família do selo só repete (estado nunca é só cor; regra 50, item 11). */
 export const SELO_DA_FOLHA: Readonly<Record<SituacaoDaFolha, { readonly familia: StatusFamily; readonly texto: string }>> = {
