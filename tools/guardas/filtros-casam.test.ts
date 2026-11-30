@@ -50,6 +50,7 @@ const EXCECOES_NOMINAIS: ReadonlyMap<string, string> = new Map([
   ['playwright-report/**', 'relatório do Playwright, gerado e não versionado'],
   ['test-results/**', 'resultado do Playwright, gerado e não versionado'],
   ['.claude/worktrees/**', 'checkouts de subagente, criados em execução e não versionados'],
+  ['.processo/**', 'pasta de trabalho do time (ordens, fotos, rascunhos), ignorada pelo git e criada em execução'],
   ['node_modules', 'camadas.cjs: a dependência de fora não é seguida; instalada pelo npm'],
   [String.raw`(?:^|/)node_modules/drizzle-orm(?:/|$)`, 'camadas.cjs: o drizzle-orm instalado pelo npm, não versionado'],
 ])
@@ -223,7 +224,7 @@ function fontesDaArvore(): Fonte[] {
     carregarFonte('camadas.cjs', 39, () => pathsDoCamadas(requerer(join(RAIZ, 'tools/guardas/camadas.cjs')) as Camadas)),
     carregarFonte('guardioes-por-caminho.ts', 45, () => prefixos([...EXCECOES_DO_CODIGO.map((e) => e.prefixo), ...REGRAS_DO_RF16.map((r) => r.prefixo), ...RESTO_DO_PROCESSO])),
     carregarFonte('eslint.config.mjs, files', 30, () => filesDoEslint(configuracaoDoEslint)),
-    carregarFonte('eslint.config.mjs, ignores', 8, () => ignoresDoEslint(configuracaoDoEslint)),
+    carregarFonte('eslint.config.mjs, ignores', 9, () => ignoresDoEslint(configuracaoDoEslint)),
     carregarFonte('package.json, workspaces', 2, () => unicos(lerJson<{ workspaces: string[] }>('package.json').workspaces.map((valor) => ({ valor, tipo: 'pasta' as const })))),
     carregarFonte('knip.json, workspaces', 8, () => workspacesDoKnip(lerJson<Knip>('knip.json'))),
     carregarFonte('knip.json, entries', 17, () => entriesDoKnip(lerJson<Knip>('knip.json'))),

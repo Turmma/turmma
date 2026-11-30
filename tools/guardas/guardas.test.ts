@@ -1124,6 +1124,17 @@ describe('configuração das guardas', { timeout: 60_000 }, () => {
     expect(ignorados).toEqual([])
   })
 
+  // O motivo está no ignore, em `eslint.config.mjs`. Aqui fica o sintoma: em 30/11/2026 um script temporário em
+  // `.processo/ordens/` derrubou duas vezes o portão da linha 3.
+  it('o lint ignora .processo/, e o que está ao lado dele continua varrido', async () => {
+    const ignorado = async (caminho: string) => eslint.isPathIgnored(join(raizRepositorio, caminho))
+    expect(await ignorado('.processo/ordens/conferir-rodada.ts')).toBe(true)
+    expect(await ignorado('.processo/vitrine/foto.mjs')).toBe(true)
+    for (const vizinho of ['tools/processo/hook-revisoes.ts', 'tools/processo.ts', 'apps/api/src/main.ts', 'tasks/processo/script.ts', 'processo/ordens/conferir-rodada.ts']) {
+      expect(await ignorado(vizinho), vizinho).toBe(false)
+    }
+  })
+
   it('o protótipo de mockups/ não é workspace do monorepo', () => {
     const { workspaces } = JSON.parse(readFileSync(join(raizRepositorio, 'package.json'), 'utf8')) as { workspaces: string[] }
     expect(workspaces.length).toBeGreaterThan(0)
