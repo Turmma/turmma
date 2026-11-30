@@ -451,8 +451,18 @@ describe('escola montada (A1): as varreduras transversais sobre as rotas novas',
   let b: EscolaMontada
 
   async function criado(resposta: Promise<RespostaHttp>, status = 201): Promise<string> {
+    const antes = linhasDeLog.length
     const lida = await resposta
-    expect(lida.status).toBe(status)
+    // Com o status errado, a mensagem traz o erro que a API registrou para este pedido: o 500 sem causa não se diagnostica.
+    // O corpo só entra quando é de erro (o envelope tipado); o de sucesso é DTO e fica de fora.
+    const diagnostico =
+      lida.status === status
+        ? undefined
+        : `${lida.status >= 400 ? JSON.stringify(lida.corpo) : ''} ${linhasDeLog
+            .slice(antes)
+            .filter((linha) => linha.includes('http.erro'))
+            .join(' | ')}`
+    expect(lida.status, diagnostico).toBe(status)
     return lida.corpo['id'] as string
   }
 
