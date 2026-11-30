@@ -70,7 +70,8 @@ Acompanha a `techspec.md`. Cada caso diz a camada, o que prova e a mutação que
 | RF17 | depois da aprovação, `meu-diagnostico`: o resultado sem `versao` nem `origem`; a questão anulada com `anulada: true`, errada, não "em branco" | integração | tratar anulada como branco no resultado |
 | RF17 | destaques: só anuladas não é `em_branco`; a anulada fica fora de "mesma alternativa em todas" | unidade (`correcao-de-objetiva`) | contar anulada como branco |
 | RF17 | banco: tentativa em aplicação `papel_foto` com `envio` diferente de `papel` é recusada | banco | tirar o gatilho |
-| RF18 | segunda chamada no papel: só quem não tem tentativa é convocado (`envio = 'papel'` conta como enviou); versões sorteadas de novo; com o lote aprovado, ele não muda | integração | `quemEnviou` sem `papel` |
+| RF18 | segunda chamada no papel: só quem não tem tentativa é convocado (`envio = 'papel'` conta como enviou); versões sorteadas de novo; com o lote aprovado, ele não muda | integração | contar fora a tentativa do papel em `quemEnviou` (o lido e o lançado voltam a ser convocáveis) |
+| RF18 | segunda chamada no papel: com `duracaoMin` ou `tempoAdicional` é `ENTRADA_INVALIDA`; as versões saem do mesmo sorteio do aplicar (`prepararOPapel`), uma ordem por posição da prova | integração | aceitar a duração no papel; sortear com outro sorteador ou com menos questões |
 | RF18 | segunda chamada: só os convocados têm folha; o PDF sem `alunoId` e `GET /papel/folhas` trazem só eles | integração | criar folha para a turma inteira |
 | RF1 | versão única, sem embaralhar: o caderno na ordem original | integração | sortear mesmo sem embaralhar |
 | §7 | feriado: `PATCH /janela` antes da primeira leitura muda; depois, recusado | integração | tirar "sem tentativa" |

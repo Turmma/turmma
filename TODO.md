@@ -4769,6 +4769,21 @@ Recomendações dos revisores da 2.0 (`tasks/prd-prova-no-papel/2_task.md`, 1ª 
 - [ ] (prova-no-papel, 2.0, test-engineer, 2ª) **Pôr o `200` do roteiro numa constante com nome** em `aplicar-no-papel.int.test.ts` (a conta `200 - (ativos - 1)` do caso da versão única). Só legibilidade.
 - [ ] (prova-no-papel, 2.0, revisor-geral, 2ª) **O Arquiteto decide a ordem das recusas em `extensao.service.ts` antes da 3.0** (item já registrado acima). Dono: Arquiteto, levado pelo Orquestrador.
 
+## Da prova no papel (F6b), tarefa 9.0, fora dela
+
+Recomendações dos revisores da 9.0 (`tasks/prd-prova-no-papel/9_task.md`, 1ª rodada) que não entraram na tarefa.
+
+- [ ] (prova-no-papel, 9.0, infra-guardian, 1ª) **Teste com `EXPLAIN` do `GET /papel/folhas` na segunda chamada**, para fixar o uso do índice `convocado_da_segunda_chamada_um_por_aluno` (`folhas.repository.ts`, `canTerAPrimeiraFolha`).
+      Teste de plano é frágil à versão do Postgres e ao tamanho da massa; o tamanho da turma limita a lista e, por leitura, está certo. A tarefa que mexer na lista de novo o revê (dono: Implementador)
+- [ ] (prova-no-papel, 9.0, test-engineer, 1ª) **Convocado transferido depois da convocação: sai da lista, e a reimpressão dá `404`.** As cláusulas são as da primeira chamada, já testadas lá; o caso fecha a borda "aluno
+      transferido" do lado do convocado e pode vir com o painel (12.0) (dono: Implementador)
+
+- [ ] (prova-no-papel, 9.0, tenancy-guardian, infra-guardian, revisor-geral e test-engineer, 2ª) **Acabamento do teste de concorrência e dos comentários da segunda chamada no papel.** (a) `segunda-chamada-no-papel.int.test.ts`: passar o id da original
+      ao `quando` do `WriteBlockTrigger` como parâmetro, se o helper aceitar, e usar a constante `dela` nas asserções do caso dos dois `POST /segunda-chamada`, que repetem o filtro por extenso; (b) no caso do código da segunda chamada lido na
+      original encerrada, um comentário dizendo que o `404` vem da recusa da prova encerrada (`prova-no-papel.service.ts`, `FOLHA_NAO_E_DESTA_PROVA` por `estado !== 'aberta'`) e que o escopo do código por aplicação é provado pelo caso anterior; (c) `folhas.repository.ts`:
+      `canTerAPrimeiraFolha` (trecho de SQL) e `canGanharAPrimeiraFolha` (método) têm nomes quase iguais, e vale escolher outro para o trecho; (d) `segunda-chamada.service.ts`: o comentário que diz que o banco recusa com `500` poderia citar o teste
+      `no papel não há duração nem tempo adicional` (dono: Implementador da próxima tarefa que tocar esses arquivos)
+
 ## Da prova no papel (F6b), tarefa 11.0, fora dela
 
 Recomendações dos revisores da 11.0 (`tasks/prd-prova-no-papel/11_task.md`, 1ª rodada) que não entraram na tarefa.
