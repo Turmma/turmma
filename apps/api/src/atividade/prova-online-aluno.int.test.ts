@@ -205,7 +205,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
       expect(antes.status).toBe(200)
       const lida = provaOnlineResponseSchema.parse(antes.corpo)
       expect(lida).toMatchObject({ comecou: false, atividadeAplicadaId: id, duracaoMin: 40 })
-      expect(Object.keys(antes.corpo).sort()).toEqual(['atividadeAplicadaId', 'comecou', 'duracaoMin', 'janela', 'titulo'])
+      expect(Object.keys(antes.corpo).sort()).toEqual(['atividadeAplicadaId', 'comecou', 'duracaoMin', 'janela', 'modo', 'titulo'])
       expect(JSON.stringify(antes.corpo)).not.toMatch(/questoes|enunciado|gabarito/)
       expect(await contarTentativas(id)).toBe(0)
       expect(await janelaDoBanco(id)).toEqual((lida.comecou ? undefined : lida.janela) ?? {})

@@ -4887,3 +4887,11 @@ Recomendações dos revisores da 15.0 (`tasks/prd-prova-no-papel/15_task.md`, 1�
 - [ ] (prova-no-papel, 15.0, frontend-reviewer, 3ª) **O painel mostra "0 lidas · 1 faltam":** o singular concorda mal, vale "1 falta" (`PainelNoPapel`, texto da 12.0) (dono: Implementador)
 - [ ] (prova-no-papel, 15.0, test-engineer, 3ª) **Caso de unidade do "Voltar" sem histórico que confira também que o Worker fecha** (desmontar a tela e conferir `leitor.encerrar`), ou um comentário que diga que o caso prova a loja; o Worker fechar ao sair já é provado no caso da linha 249 de `LeituraDeFolhas.test.tsx` (dono: Implementador)
 - [ ] (prova-no-papel, 15.0, test-engineer, 3ª) **Caso de tela ou de e2e que mostre a linha recusada com o texto novo e o reenvio pela foto escolhida;** hoje só está provado na loja (dono: Implementador)
+
+## Da prova no papel (F6b), tarefa 10.0, fora dela
+
+Recomendações dos revisores da 10.0 (`tasks/prd-prova-no-papel/10_task.md`, 1ª rodada) que não entraram na tarefa.
+
+- [ ] (prova-no-papel, 10.0, conformidade-reviewer, 1ª) **O critério "lote do aluno aprovado" está escrito duas vezes:** `comDiagnostico` (SQL cru, na lista) e `hasDiagnostico` (builder, em `MinhaAtividadeRepository`). Juntar as duas cópias, ou um teste que as compare nos três estados do lote (`pendente`, `aprovada`, `rejeitada`); toca o `diagnostico` e a lista da online (dono: Implementador)
+- [ ] (prova-no-papel, 10.0, infra-guardian, 1ª) **Rollback separado da web e da API:** a web nova exige `modo` e `janela` na prova (`provaSemOTempo`, divergência 1 da 10.0), e a API anterior com a web nova recusa a prova online. Registrar em `docs/runbook.md` que as duas voltam juntas, ou ler os campos como opcionais (dono: Arquiteto)
+- [ ] (prova-no-papel, 10.0, infra-guardian, 1ª) **Índice `(escola_id, atividade_aplicada_id, aluno_id)` para `hasDiagnostico`,** se o `EXPLAIN` sob carga mostrar varredura em `correcao`; é o mesmo padrão de `diagnostico` e `comDiagnostico`, e o volume é de dezenas de linhas por aluno (dono: Implementador)

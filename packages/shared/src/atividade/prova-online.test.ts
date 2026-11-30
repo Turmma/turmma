@@ -164,7 +164,7 @@ describe('a saída da aba e as respostas de tempo: sem hora, sem percentual, sem
       expect(acompanhamentoResponseSchema.safeParse(resposta([{ ...linha, ...campo }])).success, JSON.stringify(campo)).toBe(false)
     }
     // As três respostas do aluno (antes de começar, a prova em andamento e o tempo) são estritas: um campo de tempo adicional não passa.
-    const antes = { comecou: false, atividadeAplicadaId: ARTEFATO, titulo: 'Prova', janela: janelaDe(60), duracaoMin: 60 }
+    const antes = { comecou: false, modo: 'online_objetiva', atividadeAplicadaId: ARTEFATO, titulo: 'Prova', janela: janelaDe(60), duracaoMin: 60 }
     expect(provaAntesDeComecarResponseSchema.safeParse(antes).success).toBe(true)
     expect(provaOnlineResponseSchema.safeParse(antes).success).toBe(true)
     for (const campo of [{ tempoAdicional: 50 }, { percentual: 50 }, { saidasDaAba: 1 }]) {

@@ -139,7 +139,7 @@ export class AlunoApiMock {
     const prova = this.provas.get(id)
     if (prova === undefined) return apiError(404, 'NAO_ENCONTRADO')
     // A tela de hoje começa a prova antes de lê-la; a atividade encerrada ou enviada volta a ser lida como antes (a tentativa já existe).
-    if (rota === 'prova' || rota === 'comecar') return { status: 200, corpo: { ...prova, comecou: true, tempo: { limiteEm: null, agora: new Date().toISOString(), envio: null } } }
+    if (rota === 'prova' || rota === 'comecar') return { status: 200, corpo: { ...prova, comecou: true, modo: 'online_objetiva', janela: null, tempo: { limiteEm: null, agora: new Date().toISOString(), envio: null } } }
     if (prova.enviadaEm !== null || prova.estado === 'encerrada') return apiError(409, 'ATIVIDADE_ENCERRADA')
     if (rota === 'enviar') {
       const enviadaEm = new Date().toISOString()

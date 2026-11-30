@@ -67,7 +67,7 @@ function prova(atividadeAplicadaId: string, respostas: readonly { questao: numbe
   return {
     status: 200,
     corpo: {
-      comecou: true,
+      comecou: true, modo: 'online_objetiva', janela: null,
       atividadeAplicadaId,
       titulo: 'Lista sintética',
       avaliativa: false,
@@ -126,7 +126,7 @@ describe('a atividade na tela: a prova começa antes de ser lida (avaliacao-e-co
   it('a leitura que ainda diz que a prova não começou não vira prova: a tela diz que a atividade não está disponível, sem questão', async () => {
     const id = idDaAtividade(92)
     const rede = redeDaProva()
-    rede.responderPor(`/v1/atividades-aplicadas/${id}/prova`, { status: 200, corpo: { comecou: false, atividadeAplicadaId: id, titulo: 'Lista sintética', janela: null, duracaoMin: null } })
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/prova`, { status: 200, corpo: { comecou: false, modo: 'online_objetiva', atividadeAplicadaId: id, titulo: 'Lista sintética', janela: null, duracaoMin: null } })
     montar(id)
 
     expect(await screen.findByText('Esta atividade não está disponível')).toBeTruthy()
