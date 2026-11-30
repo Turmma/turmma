@@ -84,9 +84,9 @@ export function comecarProva(atividadeAplicadaId: string): Promise<ProvaOnlineRe
   return authedRequest(`${caminhoDaAtividade(atividadeAplicadaId)}/comecar`, provaOnlineTolerante, { metodo: 'POST', corpo: {} })
 }
 
-/** A prova sem o `comecou` e o `tempo`: o que a tela de hoje e a fila de respostas guardam no cache. O contrato da prova é estrito, e a leitura é conferida de novo. */
+/** A prova sem o `comecou`, o `tempo`, o `modo` e a `janela` (a porta de entrada os lê antes): o que a tela de hoje e a fila de respostas guardam no cache. O contrato da prova é estrito, e a leitura é conferida de novo. */
 export function provaSemOTempo(lida: ProvaEmAndamentoResponse): ProvaResponse {
-  const { comecou: _comecou, tempo: _tempo, ...prova } = lida
+  const { comecou: _comecou, tempo: _tempo, modo: _modo, janela: _janela, ...prova } = lida
   return provaResponseSchema.parse(prova)
 }
 

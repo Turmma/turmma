@@ -461,6 +461,42 @@ describe('contratos de saída: nenhuma resposta traz credencial, segredo ou iden
     expect(shared.corrigidaResponseSchema.safeParse({ ...questao, anulada: false }).success).toBe(false)
   })
 
+  it('prova-no-papel 10.0: o que o aluno lê do papel (`prova` e `meu-diagnostico`) leva `modo`, `janela` e a `anulada`, e nenhuma versão, origem nem folha; a `anulada` só existe como `true` (D83)', () => {
+    const doAluno = { provaOnlineResponseSchema: shared.provaOnlineResponseSchema, provaAntesDeComecarResponseSchema: shared.provaAntesDeComecarResponseSchema, provaEmAndamentoResponseSchema: shared.provaEmAndamentoResponseSchema, meuDiagnosticoResponseSchema: shared.meuDiagnosticoResponseSchema }
+    for (const [nome, esquema] of Object.entries(doAluno)) {
+      // `ordemDasAlternativas` é o índice original de cada alternativa na prova que o aluno vê, e já existia: só `versao`, a origem e a folha estão proibidas.
+      expect(camposDoEsquema(esquema).filter((campo) => /versa?o|versoes|origem|registrada|folha|conferida/i.test(campo)), nome).toEqual([])
+    }
+    expect(camposDoEsquema(shared.provaAntesDeComecarResponseSchema)).toContain('modo')
+    expect(camposDoEsquema(shared.provaEmAndamentoResponseSchema)).toEqual(expect.arrayContaining(['modo', 'janela']))
+    expect(camposDoEsquema(shared.meuDiagnosticoResponseSchema)).toContain('questoes[].anulada')
+    // O modo é um dos dois conhecidos, e a janela, as duas pontas juntas ou nada: o contrato é estrito.
+    const tempo = { limiteEm: null, agora: new Date().toISOString(), envio: 'papel' }
+    const prova = {
+      comecou: true,
+      atividadeAplicadaId: randomUUID(),
+      titulo: 'Prova sintética',
+      avaliativa: true,
+      estado: 'encerrada',
+      adaptacao: null,
+      questoes: [{ numero: 1, enunciado: 'Enunciado', alternativas: ['a', 'b', 'c', 'd'], ordemDasAlternativas: [0, 1, 2, 3] }],
+      respostas: [],
+      enviadaEm: null,
+      modo: 'papel_foto',
+      janela: { abreEm: new Date().toISOString(), fechaEm: new Date(Date.now() + 60_000).toISOString() },
+      tempo,
+    }
+    expect(shared.provaOnlineResponseSchema.safeParse(prova).success).toBe(true)
+    expect(shared.provaOnlineResponseSchema.safeParse({ ...prova, modo: 'foto' }).success).toBe(false)
+    expect(shared.provaOnlineResponseSchema.safeParse({ ...prova, versao: 2 }).success).toBe(false)
+    const { modo: _modo, ...semModo } = prova
+    expect(shared.provaOnlineResponseSchema.safeParse(semModo).success).toBe(false)
+    const questao = { numero: 1, alternativa: null, gabarito: 0, correta: false, explicacao: 'Explicação', citacao: { materialId: randomUUID(), pagina: 1, trecho: 'Trecho sintético' } }
+    expect(shared.questaoDoDiagnosticoSchema.safeParse({ ...questao, anulada: true }).success).toBe(true)
+    expect(shared.questaoDoDiagnosticoSchema.safeParse({ ...questao, anulada: false }).success).toBe(false)
+    expect(shared.questaoDoDiagnosticoSchema.safeParse({ ...questao, origem: 'leitura' }).success).toBe(false)
+  })
+
   it('e-mail é recusado em contrato que pode chegar ao aluno, e só passa em contrato declarado da equipe', () => {
     const comEmail = z.object({ itens: z.array(z.object({ usuarioId: z.uuid(), email: z.email() })) })
     expect(problemasDoContrato('alunosDaTurmaResponseSchema', comEmail)).toEqual(['alunosDaTurmaResponseSchema: itens[].email (email)'])

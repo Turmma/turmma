@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { ALTERNATIVAS_POR_QUESTAO, adaptacaoAplicadaSchema, citacaoSchema, habilidadeSchema, type ConteudoDeAtividade } from '../assistente/conteudo.js'
 import { MAXIMO_DE_QUESTOES_POR_ATIVIDADE } from '../assistente/conversa.js'
 import { paginationQuerySchema, pageSchema } from '../estrutura/pagination.js'
-import { DURACAO_MAXIMA_DA_PROVA_MIN, DURACAO_MINIMA_DA_PROVA_MIN, ENVIOS_DA_TENTATIVA, ESTADOS_DE_ATIVIDADE_APLICADA, janelaDaProvaSchema } from './atividade-aplicada.js'
+import { DURACAO_MAXIMA_DA_PROVA_MIN, DURACAO_MINIMA_DA_PROVA_MIN, ENVIOS_DA_TENTATIVA, ESTADOS_DE_ATIVIDADE_APLICADA, MODOS_DA_APLICACAO, janelaDaProvaSchema } from './atividade-aplicada.js'
 
 /**
  * O lado do aluno na atividade (MVP, A3): `GET /v1/minhas-atividades`, a prova, as respostas, o envio e o diagnóstico.
@@ -190,10 +190,14 @@ export const acertoPorHabilidadeSchema = z.strictObject({
 })
 export type AcertoPorHabilidade = z.infer<typeof acertoPorHabilidadeSchema>
 
-/** Uma questão no diagnóstico: o que o aluno marcou, o gabarito, a explicação e a página. Só existe depois da aprovação. */
+/**
+ * Uma questão no diagnóstico: o que o aluno marcou, o gabarito, a explicação e a página. Só existe depois da aprovação. Na prova no papel (prova-no-papel, 10.0), `alternativa` nula é o branco **ou** a
+ * anulada, e `anulada: true` as separa: a anulada conta como errada ("Anulada (conta como erro)") e o branco não. A chave só existe na anulada; a prova online e o branco não a têm.
+ */
 export const questaoDoDiagnosticoSchema = z.strictObject({
   numero: numeroDaQuestaoSchema,
   alternativa: alternativaSchema.nullable(),
+  anulada: z.literal(true).optional(),
   gabarito: alternativaSchema,
   correta: z.boolean(),
   explicacao: z.string().min(1),
@@ -240,6 +244,8 @@ export const provaAntesDeComecarResponseSchema = z.strictObject({
   comecou: z.literal(false),
   atividadeAplicadaId: z.uuid(),
   titulo: z.string().min(1),
+  /** `papel_foto` é a prova no papel (prova-no-papel, 10.0): a tela não oferece "Começar", e a leitura da folha, antes da aprovação do lote, responde igual a quem não começou. */
+  modo: z.enum(MODOS_DA_APLICACAO),
   janela: janelaDaProvaSchema.nullable(),
   duracaoMin: duracaoDoAlunoSchema.nullable(),
 })
@@ -249,7 +255,15 @@ export type ProvaAntesDeComecarResponse = z.infer<typeof provaAntesDeComecarResp
  * `POST …/comecar` e `GET …/prova` depois de começar: a prova na ordem do aluno (cada questão leva o **número original**; o embaralhamento
  * é só de apresentação) e o tempo. `comecar` é o que cria a tentativa; repetido, devolve a mesma.
  */
-export const provaEmAndamentoResponseSchema = provaResponseSchema.extend({ comecou: z.literal(true), tempo: tempoDaProvaSchema }).strict()
+export const provaEmAndamentoResponseSchema = provaResponseSchema
+  .extend({
+    comecou: z.literal(true),
+    /** O modo e a janela da aplicação, como no ramo de antes de começar: a tela do papel mostra "Prova no papel · dia" pela janela (prova-no-papel, 10.0). */
+    modo: z.enum(MODOS_DA_APLICACAO),
+    janela: janelaDaProvaSchema.nullable(),
+    tempo: tempoDaProvaSchema,
+  })
+  .strict()
 export type ProvaEmAndamentoResponse = z.infer<typeof provaEmAndamentoResponseSchema>
 export const comecarResponseSchema = provaEmAndamentoResponseSchema
 export type ComecarResponse = ProvaEmAndamentoResponse

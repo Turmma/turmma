@@ -13,7 +13,7 @@ let modulos: Awaited<ReturnType<typeof importar>>
 
 const questao = (numero: number) => ({ numero, enunciado: `Enunciado ${String(numero)}`, alternativas: ['Quatro', 'Cinco', 'Seis', 'Sete'], ordemDasAlternativas: [0, 1, 2, 3] })
 const emAndamento = (extra: Record<string, unknown> = {}) => ({
-  comecou: true,
+  comecou: true, modo: 'online_objetiva', janela: null,
   atividadeAplicadaId: ID,
   titulo: 'Prova sintética',
   avaliativa: true,
@@ -101,7 +101,7 @@ describe('a prova da tela de foco só lê, e tolera o campo a mais', () => {
   })
 
   it('a prova que ainda não começou é ProvaNaoComecou: a tela de foco não a começa, e a leitura não se repete', async () => {
-    fila.push({ status: 200, corpo: { comecou: false, atividadeAplicadaId: ID, titulo: 'Prova sintética', janela: { abreEm: '2026-11-28T12:00:00.000Z', fechaEm: '2026-11-28T15:00:00.000Z' }, duracaoMin: 60 } })
+    fila.push({ status: 200, corpo: { comecou: false, modo: 'online_objetiva', atividadeAplicadaId: ID, titulo: 'Prova sintética', janela: { abreEm: '2026-11-28T12:00:00.000Z', fechaEm: '2026-11-28T15:00:00.000Z' }, duracaoMin: 60 } })
 
     const erro = await ler().catch((falha: unknown) => falha)
     const opcoes = modulos.api.provaEmFocoQueryOptions(ID)

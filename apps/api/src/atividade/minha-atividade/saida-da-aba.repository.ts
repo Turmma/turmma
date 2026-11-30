@@ -1,5 +1,5 @@
-import { requireAnoEmCurso, requireEscolaId, requestSessao, saidaDaAba, tentativaAtividade, type Database, type DatabaseTransaction } from '@educa/core'
-import { and, eq, sql } from 'drizzle-orm'
+import { atividadeAplicada, requireAnoEmCurso, requireEscolaId, requestSessao, saidaDaAba, tentativaAtividade, type Database, type DatabaseTransaction } from '@educa/core'
+import { and, eq, exists, sql } from 'drizzle-orm'
 
 /**
  * A saída da aba do aluno da sessão (avaliacao-e-correcao, 8.0; D70; regra 10, itens 3 e 5; regra 20). **O aluno é o da sessão**, a escola e o ano são os do contexto: nenhum deles chega por
@@ -8,6 +8,9 @@ import { and, eq, sql } from 'drizzle-orm'
  *
  * Quem chama (`MinhaAtividadeService.registrarSaida`) já achou a atividade na turma do aluno e viu que a prova está em andamento; este repository ainda assim só grava para a tentativa que o
  * aluno da sessão tem **neste escopo**: com o id de uma aplicação de outra escola ou de outro ano, não há tentativa, e nada é gravado.
+ *
+ * **A prova no papel não conta saída** (prova-no-papel, 10.0; D70: a contagem é de prova online em andamento): a tentativa do papel nasce enviada, e o service já responde `NAO_ENCONTRADO` por isso, mas é este `insert … select` que
+ * garante que nenhuma chave nem soma nasce de uma aplicação que não é `online_objetiva`, qualquer que seja quem o chame.
  */
 export class SaidaDaAbaRepository {
   constructor(private readonly banco: Database | DatabaseTransaction) {}
@@ -41,7 +44,17 @@ export class SaidaDaAbaRepository {
             chave: sql<string>`${chave}::uuid`.as('chave'),
           })
           .from(tentativaAtividade)
-          .where(daTentativa),
+          .where(
+            and(
+              daTentativa,
+              exists(
+                this.banco
+                  .select({ um: atividadeAplicada.id })
+                  .from(atividadeAplicada)
+                  .where(and(eq(atividadeAplicada.escolaId, tentativaAtividade.escolaId), eq(atividadeAplicada.id, tentativaAtividade.atividadeAplicadaId), eq(atividadeAplicada.modo, 'online_objetiva'))),
+              ),
+            ),
+          ),
       )
       .onConflictDoNothing()
       .returning({ chave: saidaDaAba.chave })

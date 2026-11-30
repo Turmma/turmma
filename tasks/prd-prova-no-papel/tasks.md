@@ -59,10 +59,10 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
   - [x] 9.1 `segunda-chamada` no papel; o alcance pelo convocado
   - [x] 9.2 Testes: RF18, isolamento do não convocado
 
-- [ ] **10.0 — As rotas do aluno ficam mudas até a aprovação, e depois mostram o resultado sem versão nem origem**
-  - [ ] 10.1 `comecar`, `tempo`, `respostas`, `enviar`, `saidas-da-aba` e `prova` no papel
-  - [ ] 10.2 `prova` e `meu-diagnostico` depois da aprovação; a lista do aluno
-  - [ ] 10.3 Testes: RF17 na API
+- [x] **10.0 — As rotas do aluno ficam mudas até a aprovação, e depois mostram o resultado sem versão nem origem**
+  - [x] 10.1 `comecar`, `tempo`, `respostas`, `enviar`, `saidas-da-aba` e `prova` no papel
+  - [x] 10.2 `prova` e `meu-diagnostico` depois da aprovação; a lista do aluno
+  - [x] 10.3 Testes: RF17 na API
 
 - [x] **11.0 — Tela de aplicar: "No papel", o dia, o horário e as versões**
   - [x] 11.1 `AplicacaoDoArtefato.tsx`
