@@ -4937,3 +4937,18 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-11-30-encontr
 
 - [ ] (correção `2026-11-30-encontro-13`, frontend-reviewer, 1ª) **`LeituraDeFolhas.tsx`: "Sair" e "Voltar" na mesma tela têm o mesmo efeito aparente.** Um rótulo mais explícito, como "Sair da leitura", resolve. É texto de tela da 15.0, já pousada na spec; mudar o rótulo caducaria os sete aprovados deste encontro, e o assunto é da tela, não do merge (dono: Implementador)
 - [ ] (correção `2026-11-30-encontro-13`, revisor-geral, 1ª) **Duas fontes para o número de questões:** `aplicada.questoes` em `PainelNoPapel.tsx` (passado ao `LancarAMao`) e o `questoes` de `GET …/papel/folhas`. Escolher uma, na tarefa futura que tocar o `PainelNoPapel`; hoje os dois valores coincidem, e a troca muda contrato (dono: Arquiteto)
+
+## Da prova no papel (F6b), tarefa 16.0, fora dela
+
+Recomendações dos revisores da 16.0 (`tasks/prd-prova-no-papel/16_task.md`, 1ª e 2ª rodadas) que não entraram na tarefa.
+
+- [ ] (prova-no-papel, 16.0, frontend-reviewer, 1ª) **"1 lidas" fica errado no singular** (`leitura-de-folhas.ts:55`). O texto é da 15.0 e está citado em `docs/interface.md`, no `cenarios.md` §5 e em e2e da 15.0 e da 16.0 (`1 lidas · 0 em conferência · 0 não enviadas`); mexer é mudar texto de tela em vários specs
+- [ ] (prova-no-papel, 16.0, frontend-reviewer, 1ª) **Mostrar o nome da prova em "Duas leituras".** A tela de leitura não carrega o título da prova hoje; ler o RF11 do PRD antes de decidir (se pedir, vira tarefa)
+- [ ] (prova-no-papel, 16.0, conformidade-reviewer, 1ª) **Marcar na "Leitura nova" a questão "conferida por você".** É texto de tela novo; o requisito de produto (RF11 e `cenarios.md` §5) não pede
+- [ ] (prova-no-papel, 16.0, infra-guardian, 1ª) **`ApiError.espera` desabilita "Confirmar" e "Usar a nova" no `429`/`503`.** Muda comportamento da tela; a 17.0 e a 18.0 (carga da manhã de segunda) são o lugar de decidir
+- [ ] (prova-no-papel, 16.0, infra-guardian, 1ª) **"Ficar com a anterior": a ausência de `PUT` provada com `waitForTimeout(500)`.** Trocar por uma ação que gere requisição exige redesenhar o caso; a ausência tem o positivo antes dela
+- [ ] (prova-no-papel, 16.0, tenancy-guardian, 1ª) **`ApiError` com objeto de opções no lugar de cinco argumentos.** Refatoração do construtor usado em todo o `apps/web`, fora da 16.0
+- [ ] (prova-no-papel, 16.0, test-engineer, 1ª) **Caso com dois alunos homônimos: cada botão abre o recorte da folha certa.** A escolha é pelo código; o PRD (`prd.md:94`) diz "O código distingue; a tela mostra o nome como a lista da turma", e o nome acessível igual entre homônimos fica para o Arquiteto decidir
+- [ ] (prova-no-papel, 16.0, revisor-geral, 1ª) **A linha da folha com duas dúvidas mostra "Confira 2 questões" depois da primeira confirmada.** Muda comportamento (ou escreve em `docs/interface.md` 1.9 que `<n>` é o total); decisão de produto
+- [ ] (prova-no-papel, 16.0, revisor-geral, 2ª) **`cenarios.md` §1 RF11, linha nova:** dizer na própria linha que "integração (5.0)" é só referência e não pede teste novo na 16.0. Redação de uma linha de documento; o caso da 5.0 existe e está citado
+- [ ] (prova-no-papel, 16.0, test-engineer, 2ª) **`16_task.md`, citação do caso `a validação do cliente e o \`marcaGravadaSchema\` concordam`:** as crases dentro do trecho de código quebram o Markdown em três. O texto bate com o nome do caso; é só formatação

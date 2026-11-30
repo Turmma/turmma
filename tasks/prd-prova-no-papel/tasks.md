@@ -91,7 +91,7 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
   - [x] 15.2 Fila de envio só em memória: até 4, recuo com variação
   - [x] 15.3 Testes: RF5, RF6, RF7, RF13, câmera negada, transferido
 
-- [ ] **16.0 — Conferência da dúvida e as duas leituras do `409`**
+- [x] **16.0 — Conferência da dúvida e as duas leituras do `409`**
   - [ ] 16.1 Conferência com o recorte; a folha não sai com dúvida
   - [ ] 16.2 As duas leituras lado a lado
   - [ ] 16.3 Testes: RF8 e RF11 na tela

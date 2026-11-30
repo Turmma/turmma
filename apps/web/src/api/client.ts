@@ -1,4 +1,4 @@
-import { ErrorCode, MENSAGENS_DE_ERRO, type MotivoDoPdfOcupado } from '@educa/shared'
+import { ErrorCode, MARCAS_DA_FOLHA, MAXIMO_DE_QUESTOES_POR_ATIVIDADE, MENSAGENS_DE_ERRO, type MarcaGravada, type MotivoDoPdfOcupado } from '@educa/shared'
 
 /**
  * Erro de chamada à API, só com o código tipado. A tela decide o que mostrar pelo código e nunca
@@ -10,6 +10,9 @@ import { ErrorCode, MENSAGENS_DE_ERRO, type MotivoDoPdfOcupado } from '@educa/sh
  * `origem` é `'cliente'` só no estouro do prazo da chamada (`comPrazo`, 52.0): o `TEMPO_ESGOTADO` que a **API** devolve (o 503 do
  * `statement_timeout`, o 408 e o 504) é uma recusa, e este é a resposta que não chegou, com a gravação em dúvida. O código é o
  * mesmo, e a tela decide pelo código; quem precisa distinguir os dois usa `estourouNoCliente`.
+ *
+ * `marcas` é **dado de aluno** (as respostas gravadas de uma folha, no `LEITURA_DIFERENTE`; regra 20, itens 9 e 12). O `ApiError` é um objeto de tela: hoje nada no front o serializa para fora, e quem
+ * puser um coletor de erros (tipo Sentry) ou um handler global tem de **tirar `marcas`** antes de enviar, ou as respostas do aluno saem junto. Log nunca leva o erro inteiro, só o `codigo`.
  */
 export class ApiError extends Error {
   constructor(
@@ -18,6 +21,8 @@ export class ApiError extends Error {
     readonly origem?: 'cliente',
     /** Só no `PDF_OCUPADO`: qual dos três limites recusou o PDF da prova no papel (a tela diz uma frase para o do usuário e outra para os outros dois). */
     readonly motivo?: MotivoDoPdfOcupado,
+    /** Só no `LEITURA_DIFERENTE` (prova-no-papel, 16.0): as marcas que já estão gravadas, na posição do caderno, para a tela pôr a leitura anterior ao lado da nova. */
+    readonly marcas?: readonly MarcaGravada[],
   ) {
     super(codigo)
     this.name = 'ApiError'
@@ -102,6 +107,22 @@ function codigoDaResposta(corpo: unknown, status: number): ErrorCode {
   return ErrorCode.ERRO_INTERNO
 }
 
+const marcaDaFolhaConhecida = (valor: unknown): valor is MarcaGravada['marca'] => MARCAS_DA_FOLHA.some((marca) => marca === valor)
+const posicaoDoCaderno = (valor: unknown): valor is number => typeof valor === 'number' && Number.isInteger(valor) && valor >= 1 && valor <= MAXIMO_DE_QUESTOES_POR_ATIVIDADE
+const marcaGravada = (item: unknown): item is MarcaGravada => typeof item === 'object' && item !== null && 'posicao' in item && 'marca' in item && posicaoDoCaderno(item.posicao) && marcaDaFolhaConhecida(item.marca)
+
+const objetoErro = (corpo: unknown): object | undefined => (typeof corpo === 'object' && corpo !== null && 'erro' in corpo && typeof corpo.erro === 'object' && corpo.erro !== null ? corpo.erro : undefined)
+
+/**
+ * As `marcas` do envelope do `LEITURA_DIFERENTE` (prova-no-papel, 16.0), conferidas à mão para o `zod` não entrar no primeiro carregamento: lista de objetos `{ posicao, marca }` com a posição de 1 ao teto de
+ * questões e a marca das seis que a folha conhece. Qualquer coisa fora disso é "sem marcas", e a tela não mostra o que não sabe.
+ */
+function marcasDoEnvelope(corpo: unknown): readonly MarcaGravada[] | undefined {
+  const erro = objetoErro(corpo)
+  if (erro === undefined || !('codigo' in erro) || erro.codigo !== ErrorCode.LEITURA_DIFERENTE || !('marcas' in erro)) return undefined
+  return Array.isArray(erro.marcas) && erro.marcas.every(marcaGravada) ? erro.marcas : undefined
+}
+
 /** Os segundos do `Retry-After`, quando a API mandou um número. Data HTTP e valor inválido ficam de fora. */
 function esperaDaResposta(resposta: Response): number | undefined {
   const cabecalho = resposta.headers.get('Retry-After')
@@ -154,7 +175,7 @@ async function chamar<T>(pedir: Pedir, sinal: AbortSignal, caminho: string, esqu
     throw new ApiError(ErrorCode.INDISPONIVEL_TENTE_DE_NOVO)
   }
   const corpoDaResposta = await readJson(resposta, sinal)
-  if (!resposta.ok) throw new ApiError(codigoDaResposta(corpoDaResposta, resposta.status), esperaDaResposta(resposta))
+  if (!resposta.ok) throw new ApiError(codigoDaResposta(corpoDaResposta, resposta.status), esperaDaResposta(resposta), undefined, undefined, marcasDoEnvelope(corpoDaResposta))
   const lido = esquema.safeParse(corpoDaResposta)
   if (!lido.success) throw new ApiError(ErrorCode.ERRO_INTERNO)
   return lido.data

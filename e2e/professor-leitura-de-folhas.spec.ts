@@ -1,13 +1,11 @@
-import type { Locator, Page, Request } from '@playwright/test'
-import { servirOsAssetsDireto } from './support/assets-diretos.ts'
-import { criarAtividadeNoBanco, ProfessoraApiClient } from './support/atividade-db.ts'
-import { SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
 import { ALVO_DE_TOQUE_PRINCIPAL_PX, isFocusVisible, seriousViolations } from './support/checks.ts'
 import { paginaNaoRola } from './support/coordenacao.ts'
-import { fotoDaFolha, letrasIguais, type FotoDeFolha, type LetraDaFolha } from './support/professor/folhas.ts'
+import { fotoDaFolha, letrasIguais } from './support/professor/folhas.ts'
+import { abrirALeitura, escolher, folhaDe, folhasDe, foto, leiturasEnviadas, LEITURA, linhas, montarEscola, QUESTOES, registrosDoNavegador } from './support/professor/leitura.ts'
 import { activate } from './support/professor/scenario.ts'
 import { expect, test } from './support/profiles.ts'
-import { colocarAlunoNaTurma, colocarAlunosNaTurmaNoBanco, confirmarVinculosNoBanco, criarAlocacaoDoProfessor, criarAlunoComMatricula, criarEquipeComSenha, encerrarVinculoDoAlunoNoBanco, type EquipeDeTeste } from './support/seed.ts'
+import { encerrarVinculoDoAlunoNoBanco } from './support/seed.ts'
+import { SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
 
 /**
  * **A leitura das folhas da prova no papel, contra a API real** (prova-no-papel, 15.0; RF5 a RF7, RF13 e RF14): as fotos geradas pelo `generateFotoDeTeste` da 14.0 entram pelo seletor, o leitor roda no Web Worker do
@@ -15,108 +13,6 @@ import { colocarAlunoNaTurma, colocarAlunosNaTurmaNoBanco, confirmarVinculosNoBa
  * teto de uma leitura sob a CPU lenta (o prazo do caso é o comum, de 30 s, e nenhum passa de 10 s). A câmera não existe no navegador de teste, e por isso toda tela aqui abre em "Sem câmera. Escolha as
  * fotos das folhas.": o caminho do seletor é o do e2e, e o da câmera (quadro a quadro, trilhas paradas) é da unidade (`LeituraDeFolhas.test.tsx`).
  */
-const DISCIPLINA = 'Química'
-const TITULO = 'Prova de estequiometria'
-const QUESTOES = 3
-const LEITURA = '/papel/leituras/'
-
-interface Escola {
-  readonly professora: EquipeDeTeste
-  readonly dela: ProfessoraApiClient
-  readonly turmaId: string
-  readonly atividadeId: string
-}
-
-/** A escola com a professora, a turma de Química com os alunos dados e a prova **aplicada no papel** (cada aluno ativo já tem a folha). A professora tem a sessão aberta. */
-async function montarEscola(page: Page, nomes: readonly string[] = ['Ana Souza', 'Bia Lima', 'Caio Rocha']): Promise<Escola & { readonly alunosIds: readonly string[] }> {
-  const professora = await criarEquipeComSenha()
-  const alocacao = await criarAlocacaoDoProfessor(professora.escolaId, professora.usuarioId, [DISCIPLINA])
-  await confirmarVinculosNoBanco(professora.escolaId, alocacao.vinculoIds)
-  const turma = { turmaId: alocacao.turmaId, turmaNome: alocacao.turmaNome, serieNome: '' }
-  const [primeiro, ...resto] = nomes
-  const alunosIds: string[] = []
-  if (primeiro !== undefined) {
-    const aluno = await criarAlunoComMatricula({ escola: professora, nome: primeiro })
-    await colocarAlunoNaTurma(aluno, turma)
-    alunosIds.push(aluno.usuarioId)
-  }
-  if (resto.length > 0) await colocarAlunosNaTurmaNoBanco(professora.escolaId, alocacao.turmaId, resto)
-  const { artefatoId } = await criarAtividadeNoBanco(professora.escolaId, professora.usuarioId, alocacao.turmaId, DISCIPLINA, TITULO)
-  // Os pedaços do aplicativo vêm direto, sem a rede do perfil, como em `professor-painel-no-papel.spec.ts`: o que o caso mede é a leitura, e não o download do bundle.
-  await servirOsAssetsDireto(page)
-  const dela = await ProfessoraApiClient.entrar(page.request, professora)
-  const atividadeId = await dela.aplicarNoPapel(artefatoId, alocacao.turmaId, 2)
-  return { professora, dela, turmaId: alocacao.turmaId, atividadeId, alunosIds }
-}
-
-interface FolhaDoAluno {
-  readonly alunoId: string
-  readonly nome: string
-  readonly codigo: string
-}
-
-/** As folhas da prova pela API, com o código de cada uma (é o que o QR da folha impressa carrega). */
-async function folhasDe(escola: Escola): Promise<FolhaDoAluno[]> {
-  const lista = await escola.dela.folhasDoPapel(escola.atividadeId)
-  expect(lista.questoes).toBe(QUESTOES)
-  return lista.alunos.flatMap((aluno) => (aluno.codigo === undefined ? [] : [{ alunoId: aluno.alunoId, nome: aluno.nome, codigo: aluno.codigo }]))
-}
-const folhaDe = (folhas: readonly FolhaDoAluno[], nome: string): FolhaDoAluno => {
-  const achada = folhas.find((folha) => folha.nome === nome)
-  if (achada === undefined) throw new Error(`a folha de ${nome} não veio na lista`)
-  return achada
-}
-
-/** As leituras que subiram à API: cada `PUT …/papel/leituras/<código>`, na ordem em que saíram. */
-function leiturasEnviadas(page: Page): Request[] {
-  const enviadas: Request[] = []
-  page.on('request', (pedido) => {
-    if (pedido.method() === 'PUT' && pedido.url().includes(LEITURA)) enviadas.push(pedido)
-  })
-  return enviadas
-}
-
-const seletor = (page: Page): Locator => page.locator('input[type="file"]')
-const linhas = (page: Page): Locator => page.getByRole('list', { name: 'Folhas lidas' })
-
-/** A tela de leitura aberta, com o leitor pronto: "Escolher fotos" só liga quando o worker abriu e a lista chegou. */
-async function abrirALeitura(page: Page, escola: Escola): Promise<void> {
-  await page.goto(`/professor/ler-folhas/${escola.atividadeId}`)
-  await expect(page.getByRole('button', { name: 'Escolher fotos' })).toBeEnabled({ timeout: SIGN_IN_TIMEOUT_MS })
-}
-
-async function escolher(page: Page, fotos: readonly FotoDeFolha[]): Promise<void> {
-  await seletor(page).setInputFiles([...fotos])
-}
-
-const foto = (folha: FolhaDoAluno, letras: readonly LetraDaFolha[], seed: number): FotoDeFolha => fotoDaFolha({ codigo: folha.codigo, letras, seed })
-
-/** Os registros do navegador que poderiam guardar a prova: `localStorage`, `sessionStorage` e o conteúdo de todo banco do IndexedDB (cada registro de cada loja), num texto só. */
-async function registrosDoNavegador(page: Page): Promise<string> {
-  return page.evaluate(async () => {
-    const guardados: string[] = []
-    for (const armazenamento of [localStorage, sessionStorage]) for (let i = 0; i < armazenamento.length; i += 1) guardados.push(`${armazenamento.key(i) ?? ''}=${armazenamento.getItem(armazenamento.key(i) ?? '') ?? ''}`)
-    for (const banco of await indexedDB.databases()) {
-      guardados.push(`indexedDB:${banco.name ?? ''}`)
-      const aberto = await new Promise<IDBDatabase>((resolver, recusar) => {
-        const pedido = indexedDB.open(banco.name ?? '')
-        pedido.onsuccess = () => resolver(pedido.result)
-        pedido.onerror = () => recusar(pedido.error)
-      })
-      for (const loja of Array.from(aberto.objectStoreNames)) {
-        const registros = await new Promise<unknown[]>((resolver, recusar) => {
-          const pedido = aberto.transaction(loja, 'readonly').objectStore(loja).getAll()
-          pedido.onsuccess = () => resolver(pedido.result)
-          pedido.onerror = () => recusar(pedido.error)
-        })
-        guardados.push(`indexedDB:${banco.name ?? ''}/${loja}=${JSON.stringify(registros)}`)
-      }
-      aberto.close()
-    }
-    return guardados.join('\n')
-  })
-}
-
 const envelope503 = { erro: { codigo: 'INDISPONIVEL_TENTE_DE_NOVO', mensagem: 'x', requisicaoId: '0190f5a0-0000-7000-8000-000000000001' } }
 
 test.describe('a leitura das folhas, contra a API real (15.0)', () => {

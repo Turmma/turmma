@@ -1,6 +1,6 @@
-import { geometriaDaFolha, type FolhasResponse, type GeometriaDaFolha } from '@educa/shared'
+import { geometriaDaFolha, type FolhasResponse, type GeometriaDaFolha, type MarcaDaFolha } from '@educa/shared'
 import { useQuery } from '@tanstack/react-query'
-import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
+import { useCallback, useContext, useEffect, useId, useMemo, useReducer, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 import { Link, useLocation } from 'wouter'
 import { aoTrocarDeSessao } from '../../../api/sessao'
 import { LoadingState } from '../../../components/states/index'
@@ -9,6 +9,8 @@ import { Button } from '../../../components/ui/Button'
 import { Page } from '../../../components/ui/Page'
 import { ConfirmDialog } from '../../../components/ui/overlays/ConfirmDialog'
 import { usePageTitle } from '../../../document-title'
+import { Conferencia } from './Conferencia'
+import { DuasLeituras } from './DuasLeituras'
 import { folhasQueryOptions, readFolha } from './api'
 import {
   AVISO_DA_GALERIA,
@@ -206,7 +208,33 @@ function useAvisoAoFechar(ligado: boolean): void {
   }, [ligado])
 }
 
-function LinhasDaLeitura({ linhas }: { readonly linhas: readonly LeituraRow[] }) {
+interface AcoesDaLinha {
+  readonly aoConferir: (codigo: string) => void
+  readonly aoVerAsDuas: (codigo: string) => void
+}
+
+/** A linha da folha com dúvida oferece "Conferir"; a que a API recusou com outras marcas, "Ver as duas leituras". Os dois de 44 px, com o nome do aluno no nome acessível. */
+function AcaoDaLinha({ linha, aoConferir, aoVerAsDuas }: AcoesDaLinha & { readonly linha: LeituraRow }) {
+  if (linha.codigo === undefined) return null
+  const { codigo } = linha
+  if (linha.estado === 'conferir') {
+    return (
+      <Button variante="secundario" className="mt-2 min-h-11" aria-label={`Conferir a folha de ${linha.nome ?? ''}`} onClick={() => aoConferir(codigo)}>
+        Conferir
+      </Button>
+    )
+  }
+  if (linha.estado === 'diferente') {
+    return (
+      <Button variante="secundario" className="mt-2 min-h-11" aria-label={`Ver as duas leituras de ${linha.nome ?? ''}`} onClick={() => aoVerAsDuas(codigo)}>
+        Ver as duas leituras
+      </Button>
+    )
+  }
+  return null
+}
+
+function LinhasDaLeitura({ linhas, aoConferir, aoVerAsDuas }: AcoesDaLinha & { readonly linhas: readonly LeituraRow[] }) {
   return (
     <ul aria-live="polite" aria-label="Folhas lidas" className="m-0 flex min-w-0 list-none flex-col gap-2 p-0">
       {linhas.map((linha) => {
@@ -215,6 +243,7 @@ function LinhasDaLeitura({ linhas }: { readonly linhas: readonly LeituraRow[] })
           <li key={linha.id} data-estado={linha.estado} className="min-w-0 rounded-controle border border-borda bg-superficie p-3 break-words">
             <span className="font-medium text-tinta">{principal}</span>
             {detalhe !== undefined && <span className="mt-1 block text-sm text-sutil">{detalhe}</span>}
+            <AcaoDaLinha linha={linha} aoConferir={aoConferir} aoVerAsDuas={aoVerAsDuas} />
           </li>
         )
       })}
@@ -310,6 +339,116 @@ function ConfirmarOFim({ contagens, aoConfirmar, aoFechar }: { readonly contagen
   )
 }
 
+/** O que está aberto sobre a leitura: a conferência de uma folha, ou as duas leituras de uma. Cada abertura é nova (`abertura`): a que o `409` atrasado trouxe de uma abertura já fechada não acha o que mostrar. */
+interface Aberta {
+  readonly tipo: 'conferencia' | 'duas'
+  readonly codigo: string
+  readonly abertura: number
+}
+
+/** A tela relê a leitura a cada mudança dela, inclusive a que não mexe nas linhas (a questão seguinte da conferência). */
+function useAssinatura(leitura: Leitura): void {
+  const [, forcar] = useReducer((n: number) => n + 1, 0)
+  useEffect(() => leitura.assinar(forcar), [leitura])
+}
+
+/** A resposta de uma gravação só mexe na tela se a janela que a pediu ainda está aberta: a que fechou, ou foi trocada, não reabre nada sobre outra folha. */
+function useAindaAberta(): RefObject<boolean> {
+  const viva = useRef(true)
+  useEffect(() => {
+    viva.current = true
+    return () => {
+      viva.current = false
+    }
+  }, [])
+  return viva
+}
+
+interface JanelaProps {
+  readonly leitura: Leitura
+  readonly aberta: Aberta
+  readonly aoFechar: () => void
+  readonly aoAbrir: (tipo: Aberta['tipo']) => void
+  readonly focoDeReserva: () => void
+}
+
+/** A conferência da folha com dúvida: uma questão por vez, e só a última sobe a folha. O erro de gravar fica na janela, onde o professor está. */
+function ConferenciaDaTela({ leitura, aberta, aoFechar, aoAbrir, focoDeReserva }: JanelaProps) {
+  useAssinatura(leitura)
+  const viva = useAindaAberta()
+  const [salvando, setSalvando] = useState(false)
+  const [falhou, setFalhou] = useState(false)
+  const atual = leitura.conferencia(aberta.codigo)
+  const semConferencia = atual === undefined
+  // A folha que deixou de esperar a escolha (a leitura acabou, a folha subiu) leva a janela com ela.
+  useEffect(() => {
+    if (semConferencia) aoFechar()
+  }, [semConferencia, aoFechar])
+  if (atual === undefined) return null
+  const confirmar = async (marca: MarcaDaFolha): Promise<void> => {
+    setFalhou(false)
+    setSalvando(true)
+    const desfecho = await leitura.confirmar(atual.codigo, atual.posicao, marca)
+    if (!viva.current) return
+    setSalvando(false)
+    if (desfecho === 'erro') setFalhou(true)
+    else if (desfecho === 'diferente') aoAbrir('duas')
+    // Os outros desfechos (a folha subiu, saiu da prova, a leitura acabou) tiram a folha da conferência, e é o efeito acima que fecha a janela.
+  }
+  return (
+    <Conferencia
+      nome={atual.nome}
+      posicao={atual.posicao}
+      ordem={atual.ordem}
+      total={atual.total}
+      recorte={atual.recorte}
+      salvando={salvando}
+      falhou={falhou}
+      aoConfirmar={(marca) => void confirmar(marca)}
+      aoFechar={aoFechar}
+      focoDeReserva={focoDeReserva}
+    />
+  )
+}
+
+/** As duas leituras da folha que a API recusou: "Ficar com a anterior" não manda nada, "Usar a nova" manda a nova com `substituir`. */
+function DuasLeiturasDaTela({ leitura, aberta, aoFechar, focoDeReserva }: JanelaProps) {
+  useAssinatura(leitura)
+  const [salvando, setSalvando] = useState(false)
+  const [falhou, setFalhou] = useState(false)
+  const atual = leitura.duasLeituras(aberta.codigo)
+  const semLeituras = atual === undefined
+  useEffect(() => {
+    if (semLeituras) aoFechar()
+  }, [semLeituras, aoFechar])
+  if (atual === undefined) return null
+  const usarANova = async (): Promise<void> => {
+    setFalhou(false)
+    setSalvando(true)
+    const desfecho = await leitura.usarANova(atual.codigo)
+    // Sem `viva`: o `aoFechar` desta janela só fecha a própria abertura, e o `setState` de uma tela que já saiu não faz nada.
+    setSalvando(false)
+    if (desfecho === 'erro') setFalhou(true)
+    else aoFechar()
+  }
+  return (
+    <DuasLeituras
+      nome={atual.nome}
+      anterior={atual.anterior}
+      nova={atual.nova}
+      salvando={salvando}
+      falhou={falhou}
+      aoFicarComAAnterior={() => {
+        leitura.ficarComAAnterior(atual.codigo)
+        aoFechar()
+      }}
+      aoUsarANova={() => void usarANova()}
+      aoFechar={aoFechar}
+      focoDeReserva={focoDeReserva}
+    />
+  )
+}
+
 function CorpoDaLeitura({ leitura, questoes, aoTerminar }: { readonly leitura: Leitura; readonly questoes: number; readonly aoTerminar: () => void }) {
   const geometria = useMemo(() => geometriaDaFolha(questoes), [questoes])
   const { situacao, video } = useCamera()
@@ -318,17 +457,35 @@ function CorpoDaLeitura({ leitura, questoes, aoTerminar }: { readonly leitura: L
   const { lendo, readFotos } = useFotos(emUso)
   useQuadrosDaCamera(emUso, situacao, video)
   const linhas = useSyncExternalStore(leitura.assinar, leitura.linhas)
+  const contagens = useRef<HTMLParagraphElement>(null)
+  const [aberta, definirAberta] = useState<Aberta | undefined>(undefined)
+  const abertura = useRef(0)
+  const abrir = useCallback((tipo: Aberta['tipo'], codigo: string): void => {
+    abertura.current += 1
+    definirAberta({ tipo, codigo, abertura: abertura.current })
+  }, [])
+  // Fecha só a janela que pediu: a resposta que chega depois de outra abrir não a derruba.
+  const fechar = useCallback((numero: number): void => definirAberta((atual) => (atual?.abertura === numero ? undefined : atual)), [])
+  // Quando quem abriu a janela saiu da lista (a folha ficou "Lida"), o foco volta ao que a pessoa lê: as contagens.
+  const focoDeReserva = useCallback((): void => contagens.current?.focus(), [])
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <p role="status" data-contagens-locais="" className="min-w-0 font-medium break-words text-tinta">
+      <p ref={contagens} tabIndex={-1} role="status" data-contagens-locais="" className="min-w-0 font-medium break-words text-tinta">
         {textoDasContagensLocais(leitura.contagens())}
       </p>
       <AvisoDoLeitor pronto={pronto} falhou={falhou} aoTentarDeNovo={retry} />
       <CameraDaLeitura situacao={situacao} video={video} />
       <AcoesDaLeitura pronto={pronto} lendo={lendo} aoEscolher={(arquivos) => void readFotos(arquivos)} aoTerminar={aoTerminar} />
-      <LinhasDaLeitura linhas={linhas} />
+      <LinhasDaLeitura linhas={linhas} aoConferir={(codigo) => abrir('conferencia', codigo)} aoVerAsDuas={(codigo) => abrir('duas', codigo)} />
+      {aberta !== undefined && (
+        <JanelaDaLeitura key={aberta.abertura} leitura={leitura} aberta={aberta} aoFechar={() => fechar(aberta.abertura)} aoAbrir={(tipo) => abrir(tipo, aberta.codigo)} focoDeReserva={focoDeReserva} />
+      )}
     </div>
   )
+}
+
+function JanelaDaLeitura(props: JanelaProps) {
+  return props.aberta.tipo === 'conferencia' ? <ConferenciaDaTela {...props} /> : <DuasLeiturasDaTela {...props} />
 }
 
 /** Enquanto o leitor baixa, diz que prepara; se o chunk não veio (a rede da escola), diz o que fazer e oferece tentar de novo. */
