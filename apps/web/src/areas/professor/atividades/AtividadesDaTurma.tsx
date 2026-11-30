@@ -58,13 +58,25 @@ export function oQueFazer(aplicada: Pick<AtividadeAplicada, 'estado' | 'entrega'
   if (estado === 'aberta' && hasJanela(aplicada)) return 'Os alunos estão respondendo. A prova encerra sozinha quando a janela fecha (ou quando acaba o tempo de quem recebeu mais), e o Assistente corrige. Se a turma terminar antes, você pode encerrar agora: as respostas param.'
   // A atividade sem janela (a avaliativa de antes da F6, e a prática) só termina quando a professora encerra.
   if (estado === 'aberta') return 'Os alunos estão respondendo. Quando a turma terminar, encerre a atividade: as respostas param e o Assistente corrige.'
-  if (estado === 'para_revisar') return 'O Assistente corrigiu, e a correção espera você. Revise os destaques e aprove antes de os alunos verem o diagnóstico.'
+  if (estado === 'para_revisar') return textoDaCorrecaoEsperando(aplicada.modo)
   if (estado === 'aprovada') return 'Você aprovou a correção. O diagnóstico por habilidade já chegou aos alunos da turma.'
   return TEXTO_SEM_CORRECAO[semCorrecao(aplicada) ?? 'correcao_suspensa']
 }
 
-/** O que fazer com a prova no papel aberta: imprimir, depois da prova ler as folhas e só então encerrar, o que fecha a leitura e corrige pelo gabarito, sem dizer "o Assistente corrige" (D83). */
-const TEXTO_DA_PROVA_NO_PAPEL_ABERTA = 'A prova é no papel. Imprima os cadernos e, depois da prova, leia as folhas. Quando terminar, encerre: a leitura fecha, a correção sai pelo gabarito e fica esperando você revisar e aprovar.'
+/** O que fazer com a prova no papel aberta: depois da prova, ler as folhas e encerrar, e a correção sai pelo gabarito e espera a professora, sem dizer "o Assistente corrige" (D83). Os cadernos se imprimem pelo painel ao lado. */
+const TEXTO_DA_PROVA_NO_PAPEL_ABERTA = 'A prova é no papel. Depois dela, leia as folhas e encerre: a correção sai pelo gabarito e espera você aprovar.'
+
+/**
+ * A correção esperando a professora, e o diagnóstico só chega ao aluno depois da aprovação (regra 70, item 3). No papel ela sai pelo gabarito, sem IA na leitura nem na conta (D83; PRD §6):
+ * "o Assistente corrigiu" é só da prova online.
+ */
+function textoDaCorrecaoEsperando(modo: AtividadeAplicada['modo']): string {
+  const abertura = modo === 'papel_foto' ? 'A correção pelo gabarito espera você.' : 'O Assistente corrigiu, e a correção espera você.'
+  return `${abertura} ${TEXTO_DA_APROVACAO_ANTES_DO_ALUNO}`
+}
+
+/** A segunda frase da correção esperando, igual no papel e na online: a aprovação humana vem antes de o aluno ver o diagnóstico (regra 70, item 3). */
+const TEXTO_DA_APROVACAO_ANTES_DO_ALUNO = 'Revise os destaques e aprove antes de os alunos verem o diagnóstico.'
 
 /** Os jeitos de ver a lista, quando ela é longa. "Para revisar" é a que tem correção esperando a professora. */
 export const FILTROS_DAS_ATIVIDADES = [

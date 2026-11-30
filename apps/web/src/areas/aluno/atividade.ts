@@ -113,8 +113,8 @@ export function rotuloDaProvaNoPapel(janela: Pick<NonNullable<ProvaAntesDeComeca
 /** O que a tela diz do resultado de uma questão que a professora anulou na conferência: conta como erro, e não é "em branco" (RF8 define a anulada; RF17 a mostra ao aluno, depois da aprovação; D83). */
 export const ROTULO_DA_ANULADA = 'Anulada (conta como erro)'
 
-export const TEXTO_DA_PROVA_NO_PAPEL = 'Esta prova é feita no papel, na sala. Não há o que responder aqui.'
-export const TEXTO_DA_ESPERA_DO_PAPEL = 'O resultado aparece aqui depois que quem dá a aula aprovar a correção.'
+export const TEXTO_DA_PROVA_NO_PAPEL = 'Esta prova é feita no papel. Não há o que responder aqui.'
+export const TEXTO_DA_ESPERA_DO_PAPEL = 'Se você fez a prova, o resultado aparece aqui depois que quem dá a aula aprovar a correção.'
 export const TEXTO_DO_PAPEL_JA_CORRIGIDO = 'Você fez esta prova no papel. Não dá mais para mudar as respostas.'
 
 /** As letras das alternativas, na ordem do índice do contrato (0 a 3). */

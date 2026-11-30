@@ -98,6 +98,16 @@ describe('aprovar a correção: os textos', () => {
     expect(situacaoDaAplicacao({ estado: 'aberta', avaliativa: false, participacao: { alunos: 30, iniciaram: 0, enviaram: 0 } })).toBe('Aberta para a turma · prática · 0 de 30 alunos enviaram')
   })
 
+  it('a atividade aplicada no papel diz "no papel" e quantos alunos têm respostas: nunca "enviaram", nunca "avaliativa" (prova-no-papel, textos-do-papel)', () => {
+    // No papel, o `enviaram` da participação conta quem tem respostas lidas ou lançadas (a tentativa nasce enviada): o texto diz isso.
+    expect(situacaoDaAplicacao({ estado: 'aberta', avaliativa: true, modo: 'papel_foto', participacao: { alunos: 30, iniciaram: 0, enviaram: 12 } })).toBe('Aberta · no papel · 12 de 30 alunos com respostas')
+    expect(situacaoDaAplicacao({ estado: 'encerrada', avaliativa: true, modo: 'papel_foto', participacao: { alunos: 1, iniciaram: 0, enviaram: 1 } })).toBe('Encerrada · no papel · 1 de 1 aluno com respostas')
+    expect(situacaoDaAplicacao({ estado: 'aberta', avaliativa: true, modo: 'papel_foto', participacao: { alunos: 30, iniciaram: 0, enviaram: 0 } })).toBe('Aberta · no papel · 0 de 30 alunos com respostas')
+    // A online, com o `modo` e sem ele (o campo é opcional: a resposta de antes da F6 não o trazia), continua como era.
+    expect(situacaoDaAplicacao({ estado: 'aberta', avaliativa: true, modo: 'online_objetiva', participacao: { alunos: 30, iniciaram: 20, enviaram: 12 } })).toBe('Aberta para a turma · avaliativa · 12 de 30 alunos enviaram')
+    expect(situacaoDaAplicacao({ estado: 'aberta', avaliativa: true, participacao: { alunos: 30, iniciaram: 20, enviaram: 12 } })).toBe('Aberta para a turma · avaliativa · 12 de 30 alunos enviaram')
+  })
+
   it('o motivo do destaque é dito como fato do trabalho, e não como juízo sobre o aluno', () => {
     expect(explicacoesDoDestaque({ motivos: ['em_branco'] })).toBe('Nenhuma questão foi respondida.')
     expect(explicacoesDoDestaque({ motivos: ['fora_do_historico', 'padrao_de_erro'] })).toBe(

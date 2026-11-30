@@ -75,6 +75,9 @@ test.describe('o painel no papel, contra a API real (12.0)', () => {
     const papel = secaoDoPapel(painel)
     await expect(papel.getByText('0 lidas · 2 faltam')).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
     await expect(papel.getByText('Imprima os cadernos e, depois da prova, leia as folhas.')).toBeVisible()
+    // A situação da atividade diz o papel e "com respostas", nunca "enviaram" (textos-do-papel).
+    await expect(painel).toContainText(/Aberta · no papel · 0 de \d+ alunos? com respostas/)
+    await expect(painel).not.toContainText('enviaram')
     await expect(cartaoDe(papel, 'Ana Souza')).toContainText('Falta ler')
     await expect(cartaoDe(papel, 'Bia Lima')).toContainText('Falta ler')
     await expect(cartaoDe(papel, 'Caio Rocha')).toContainText('Sem folha')
@@ -412,7 +415,7 @@ test.describe('o lote da prova no papel: como a resposta entrou e as anuladas, c
     expect(alunos.match(/conferida nas questões 1 e 3/g)).toHaveLength(1)
     expect(alunos.match(/conferida na questão 1\b/g)).toHaveLength(1)
     expect(alunos).not.toMatch(VOCABULARIO_DE_NOTA)
-    // Não há aba de prova no papel: nem a coluna nem o aviso da saída da aba, que a API ainda manda em todo lote avaliativo.
+    // Não há aba de prova no papel: nem a coluna nem o aviso da saída da aba (a API não manda o aviso no lote do papel).
     expect(alunos).not.toContain('Saiu da aba')
     expect(alunos).not.toContain('perdeu o foco')
     expect(await horizontalOverflow(page)).toBe(0)

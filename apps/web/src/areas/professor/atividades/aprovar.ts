@@ -199,9 +199,14 @@ export function letraDaAlternativa(alternativa: number | null): string {
 /**
  * A atividade aplicada, numa linha: se está aberta ou encerrada, se é avaliativa, e quantos já enviaram. Sem nome de
  * aluno e sem lista de quem não entregou: só a contagem.
+ *
+ * **No papel** ninguém envia pelo sistema: o `enviaram` da participação conta quem tem respostas, lidas ou lançadas (a tentativa nasce enviada), e a linha diz isso, "Aberta · no papel · 12 de 30 alunos com respostas", como a "Com respostas"
+ * da confirmação de encerrar (prova-no-papel, `textos-do-papel`). A prova no papel é sempre avaliativa, e a linha não repete.
  */
-export function situacaoDaAplicacao(aplicada: Pick<AtividadeAplicada, 'estado' | 'avaliativa' | 'participacao'>): string {
-  const partes = [aplicada.estado === 'aberta' ? 'Aberta para a turma' : 'Encerrada', aplicada.avaliativa ? 'avaliativa' : 'prática', `${String(aplicada.participacao.enviaram)} de ${textoDeAlunos(aplicada.participacao.alunos)} ${aplicada.participacao.enviaram === 1 ? 'enviou' : 'enviaram'}`]
+export function situacaoDaAplicacao(aplicada: Pick<AtividadeAplicada, 'estado' | 'avaliativa' | 'participacao' | 'modo'>): string {
+  const { enviaram, alunos } = aplicada.participacao
+  if (aplicada.modo === 'papel_foto') return [aplicada.estado === 'aberta' ? 'Aberta' : 'Encerrada', 'no papel', `${String(enviaram)} de ${textoDeAlunos(alunos)} com respostas`].join(' · ')
+  const partes = [aplicada.estado === 'aberta' ? 'Aberta para a turma' : 'Encerrada', aplicada.avaliativa ? 'avaliativa' : 'prática', `${String(enviaram)} de ${textoDeAlunos(alunos)} ${enviaram === 1 ? 'enviou' : 'enviaram'}`]
   return partes.join(' · ')
 }
 
