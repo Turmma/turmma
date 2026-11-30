@@ -1,9 +1,9 @@
 # Estado da execução — prova-no-papel
 
 ## Agora
-- **Espero:** linha 1 (`Implementador`): 5.0, 1ª tentativa, partida às 17:2x de 29/11, com `DIVERGÊNCIA` de desenho (auditoria por alvo, D85, contra os arquivos previstos): triada pelo `Arquiteto` (opção A ampliada: as duas ações na lista por alvo, 0072 como a 0048; techspec §7 e 6_task.md editados sem commit no L1, vão no commit da 5.0); `PEDIDO de retomada` enviado e conferido, espero o `RELATÓRIO`; linha 2: ociosa desde ~19:15 (nada parte: 6.0, 13.0 e 15.0 esperam a 5.0); linha 3 (`Implementador 3`): 19.0, 1ª tentativa, partida às 17:2x: na 19.1 gera o PDF em `~/Documents/turmma-19-folhas/` e mandou `BLOQUEIO` às ~17:30: parada do Joaquim aberta (ver "Esperando o Joaquim"); o `Implementador 3` espera as fotos, sem mais nada a fazer. Linha 1 segue. Vigia ligada. `Arquiteto`: 1.8→1.9 nas tarefas e a linha do `9_task.md` feitos em `58c12dba`.
-- **Devo ainda:** M1 e M2 da retro da F6 ficam no `TODO.md`, por correção (fora desta spec). A referência da folha de resposta está em `docs/referencias/f6b/` (`3d951159`). Esteira: verde em `b3b1dede`; ler a de `dd3dfe13` (12.0) no próximo encontro. **Na partida da 17.0:** lembrar que o texto 'Os alunos estão respondendo…' e o botão 'Encerrar a atividade' do painel da atividade no papel ainda são os da online (aviso 2 da 12.0).
-- **Base:** `spec/prova-no-papel` em `dd3dfe13`
+- **Espero:** linha 1 (`Implementador`): 6.0, 1ª tentativa, partida às ~20:20 de 29/11, porte grande (finalidade das duas ações fica `null`, decisão do `Arquiteto` em `1569e1d1`); linha 2 (`Implementador 2`): 15.0, 1ª tentativa, partida às ~20:00 de 29/11, porte grande, com `DIVERGÊNCIA` de desenho (a tela de leitura não recebe o número de questões para a geometria): triada pelo `Arquiteto 2` (opção a: `GET /papel/folhas` ganha `questoes`; techspec §4 e §9 e `9_task.md` sem commit no L2, vão no commit da 15.0); `PEDIDO de retomada` enviado, espero o `RELATÓRIO`; linha 3 (`Implementador 3`): 19.0, 1ª tentativa, partida às 17:13: parada do Joaquim aberta na 19.1 (ver "Esperando o Joaquim"); o `Implementador 3` espera as fotos. Vigia ligada.
+- **Devo ainda:** M1 e M2 da retro da F6 ficam no `TODO.md`, por correção (fora desta spec). A referência da folha de resposta está em `docs/referencias/f6b/` (`3d951159`). Esteira: rodando em `b19a7397` (5.0, execução 46320605425); ler no próximo encontro. **Na partida da 17.0:** lembrar que o texto 'Os alunos estão respondendo…' e o botão 'Encerrar a atividade' do painel da atividade no papel ainda são os da online (aviso 2 da 12.0).
+- **Base:** `spec/prova-no-papel` em `1569e1d1`
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -19,6 +19,7 @@
 | correção `encerrar-provas-com-modo-imutavel` | `941e79b6` | Sonnet 5.5 | 1 | da 3.0 (esteira 46286494509). O teste da 1.0 convertia a online em papel por UPDATE, que o gatilho da 0071 recusa; o EXPLAIN caía por provas deixadas abertas. Só teste, trigger intacto. Todos aprovaram na 1ª. TODO.md: afterEach no lugar de apagar no fim do it |
 | 4.0 | `0e042e89` | Sonnet 5.5 | 3 | 1ª: revisor-geral e test-engineer reprovaram (12 itens: medida [C] com 20 questões, vaga vencida sem 300 ms, `maiorTrechoMs`); 2ª: ESCALADA do test-engineer, diagnóstico do Arquiteto (a correção da r1 gerou os itens da r2); 3ª: todos aprovaram. Sem tela. Perdeu ~1 h: laço de pgrep preso e envio da Mesa falho no socket |
 | 12.0 | `7235d758` | Sonnet 5.5 | 2 | 2ª: todos aprovaram (test-engineer e revisor-geral na 2ª). Telas a 1366 e 360 px por spec temporário (a vitrine não tem prova no papel aplicada). A seção nova do `docs/interface.md` é a 1.9, não a 1.8: pedido ao `Arquiteto` corrigir 13, 15, 16, 17 e `tasks.md`. Texto da online no painel da atividade fica para a 17.0. TODO.md: 7 linhas (seção da 12.0) |
+| 5.0 | `19a68b1d` | Sonnet 5.5 | 2 | `DIVERGÊNCIA` de desenho triada pelo `Arquiteto` (opção A ampliada: as duas ações na lista por alvo, 7→9, migration 0072). 1ª: todos aprovaram, com recomendações; 2ª: todos aprovaram. Sem tela. TODO.md: 6 linhas, entre elas a `finalidade: null` das duas ações (decidir antes da 6.0) |
 
 ## Esperando o Joaquim
 
