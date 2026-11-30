@@ -4989,3 +4989,11 @@ Recomendações dos revisores da 18.0 (`tasks/prd-prova-no-papel/18_task.md`, 1�
 Recomendações dos revisores da correção (`tasks/correcoes/2026-11-30-leitura-com-folha-enviando.md`, 1ª rodada) que não entraram.
 
 - [ ] (correção leitura-com-folha-enviando, test-engineer, 1ª) **O caso do chunk que rejeita não clica em "Tentar de novo" nem prova a segunda tentativa passando** (`LeituraDeFolhas.test.tsx`). O clique e a nova tentativa já estão provados no caso do Worker que não abre; o que a correção muda no `import()` é o aviso e o "Recarregar a página" (dono: Implementador)
+
+## Da prova no papel (F6b), tarefa 19.0, fora dela
+
+- [ ] (prova-no-papel, 19.0, decisão do Joaquim, 30/11) **Fotografar as 6 folhas reais que faltaram na calibração do leitor, antes do piloto.** A 19.0
+      calibrou com 18 das 24 fotos (`tasks/prd-prova-no-papel/cenarios.md` §3 "Real"): faltam as folhas 19 a 24 do `roteiro.md` (em
+      `~/Documents/turmma-19-folhas/`), 2 com lápis fraco, 2 com meia bolinha e 2 com rasura. Meia bolinha e rasura só estão provadas pelo conjunto gerado
+      (14.0). Com as fotos: JPEG sem EXIF e recortado em `leitor/__fixtures__/`, a letra do papel no JSON, o teste exigindo conferência na questão de dúvida
+      de cada uma, e as constantes conferidas de novo, nunca abaixo de 0,60 (dono: Joaquim, as fotos; Arquiteto, a tarefa)

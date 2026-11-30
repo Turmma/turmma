@@ -272,6 +272,10 @@ O `jpeg-js` também consta no `package.json` da raiz (mesma versão, sem pacote 
 
 ⚠️ NÃO VERIFICADO: câmera traseira no Chrome do Android e do ChromeOS (as fotos cobrem); `jsqr` no QR de 25 mm a 1280 px.
 
+⚠️ NÃO VERIFICADO em foto real: meia bolinha e rasura, e o lápis fraco em mais de uma folha. A 19.0 calibra com 18 das 24 fotos
+(decisão do Joaquim, 30/11; `cenarios.md` §3 "Real"): essas marcas ficam provadas pelo conjunto gerado, e a foto real delas está no
+`TODO.md`, antes do piloto.
+
 ## 13. Riscos técnicos
 
 PDF lento (job, §7c); faixas mal calibradas (a taxa de 90%); escala na impressão (homografia).

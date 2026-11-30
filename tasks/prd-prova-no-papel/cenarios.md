@@ -129,11 +129,18 @@ O `409` com as marcas do RF11 (`leituras/:codigo`) só chega a quem passou por t
   sombra em gradiente, desfoque e ruído, com semente fixa, sem dependência nova. 200 folhas: 120 boas, 80 com dúvida
   (duas marcas; fração 0,2 a 0,55; meia-lua; rasura em X, de 0,35 a 0,55: o X de menos de meio milímetro é risco, e não
   rasura). O esperado vem do gerador, que recusa a fração que não sabe desenhar (0 a 0,2 e 0,55 a 0,9).
-- **Real**: o Joaquim imprime o PDF de uma turma sintética, preenche e fotografa **24 folhas**. São 14 boas e 10 com
-  dúvida; o JSON marca as questões de dúvida, e o teste exige conferência nelas nas 10.
+- **Real**: o Joaquim imprime o PDF de uma turma sintética, preenche e fotografa as folhas. O roteiro pedia 24 (14 boas
+  e 10 com dúvida); vieram **18** (decisão do Joaquim, 30/11): as 14 boas e 4 com dúvida. O JSON marca as questões de
+  dúvida, e o teste exige conferência nelas nas 4.
   - **Boas:** 6 retas no celular, 3 tortas, 2 com sombra, 1 amassada e 2 na webcam.
-  - **Com dúvida:** 3 com duas marcas, 3 com lápis fraco, 2 com meia bolinha e 2 com rasura.
-  - **Taxa:** 0 letras erradas sem conferência, e ao menos 13 das 14 boas sem conferência.
+  - **Com dúvida:** 3 com duas marcas e 1 com lápis fraco. Faltam 2 com lápis fraco, 2 com meia bolinha e 2 com rasura:
+    nesta spec, meia bolinha e rasura ficam provadas só pelo conjunto gerado; a foto real delas está no `TODO.md`, antes
+    do piloto.
+  - **A verdade é o papel:** a letra de cada questão no JSON é a que se vê na foto, e não a do `roteiro.md` (o Joaquim
+    marcou algumas diferentes de propósito); onde divergem, a do roteiro fica como anotação, nunca como erro do leitor.
+    Questão de folha boa com marca de dúvida no papel entra como dúvida, e a folha sai da conta das boas.
+  - **Taxa:** 0 letras erradas sem conferência, e ao menos 13 das 14 boas sem conferência (ao menos 90% das boas no
+    papel, RF8).
   - **Formato:** JPEG decodificado com `jpeg-js` (dev), com o EXIF tirado e recortado na folha antes do commit, em
     `apps/web/src/areas/professor/prova-no-papel/leitor/__fixtures__/`, com um JSON das letras. Roda na unidade e
     falha como qualquer teste. Uma guarda falha se algum JPEG da pasta tiver EXIF (o repositório é público).

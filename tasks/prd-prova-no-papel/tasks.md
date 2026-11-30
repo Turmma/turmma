@@ -106,9 +106,9 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
   - [x] 18.2 `docs/interface.md` §2 e o roteiro da demonstração conferido
   - [x] 18.3 Testes: RF17 na tela; o e2e `chromebook` do `cenarios.md` §7
 
-- [ ] **19.0 — O leitor calibrado nas 24 folhas reais, com a taxa declarada e o tempo do RF10**
-  - [ ] 19.1 O Joaquim imprime, preenche e fotografa as 24 folhas (`cenarios.md` §3)
-  - [ ] 19.2 JPEG sem EXIF, recortado, e o JSON das letras
+- [ ] **19.0 — O leitor calibrado nas 18 folhas reais, com a taxa declarada e o tempo do RF10**
+  - [x] 19.1 O Joaquim imprime, preenche e fotografa as folhas (`cenarios.md` §3): 18 das 24, decisão de 30/11
+  - [ ] 19.2 JPEG sem EXIF, recortado, e o JSON das letras do papel
   - [ ] 19.3 Calibração das constantes, nunca abaixo de 0,60
   - [ ] 19.4 Testes: a taxa nas reais; a medida do RF10
 
