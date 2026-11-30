@@ -294,17 +294,21 @@ export const ROUTES = {
 
 /**
  * Os endereços de tela de foco: a casca some a lateral e as barras, e fica só o conteúdo, o "Sair" e o relógio de
- * inatividade (telas do aluno e primeiro acesso, Tech Spec seção 5). São as três introduções, uma por papel, e a prova em
- * andamento do aluno (`/aluno/prova/<id>`, avaliacao-e-correcao, 12.0), cujo endereço leva o id da prova.
+ * inatividade (telas do aluno e primeiro acesso, Tech Spec seção 5). São as três introduções, uma por papel, a prova em
+ * andamento do aluno (`/aluno/prova/<id>`, avaliacao-e-correcao, 12.0), cujo endereço leva o id da prova, e a leitura das
+ * folhas da prova no papel (`/professor/ler-folhas/<id>`, prova-no-papel, 15.0).
  */
 const TELAS_DE_FOCO: readonly string[] = [ROUTES.bemVindoDoAluno, ROUTES.bemVindoDoProfessor, ROUTES.bemVindoDaCoordenacao]
 
 /** A prova em andamento: `/aluno/prova/<um trecho só>`. Um trecho a mais ou a menos é outra coisa. */
 const PROVA_EM_FOCO = new RegExp(`^${AREA_BASE_PATH.aluno}${ALUNO_ROUTES.prova.replace(':atividadeAplicadaId', '[^/]+')}$`)
 
+/** A leitura das folhas da prova no papel (prova-no-papel, 15.0): `/professor/ler-folhas/<um trecho só>`. */
+const LEITURA_EM_FOCO = new RegExp(`^${AREA_BASE_PATH.professor}${PROFESSOR_ROUTES.lerFolhas.replace(':atividadeAplicadaId', '[^/]+')}$`)
+
 /** O caminho é o de uma tela de foco? Só o endereço exato: `/aluno/bem-vindo-velho` e `/aluno/bem-vindo/x` são outra coisa. */
 export function isTelaDeFoco(caminho: string): boolean {
-  return TELAS_DE_FOCO.includes(caminho) || PROVA_EM_FOCO.test(caminho)
+  return TELAS_DE_FOCO.includes(caminho) || PROVA_EM_FOCO.test(caminho) || LEITURA_EM_FOCO.test(caminho)
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AREA_BASE_PATH, caminhoDaEtapaDaEntrada, caminhoDaProvaDoAluno, caminhoDaTrocaDaProvisoria, caminhoDoPedidoDoTitular, isTelaDeFoco, ROUTES, COORDENACAO_ROUTES, ALUNO_ROUTES } from './paths'
+import { AREA_BASE_PATH, caminhoDaEtapaDaEntrada, caminhoDaLeituraDoProfessor, caminhoDaProvaDoAluno, caminhoDaTrocaDaProvisoria, caminhoDoPedidoDoTitular, isTelaDeFoco, ROUTES, COORDENACAO_ROUTES, ALUNO_ROUTES } from './paths'
 
 describe('o endereço do pedido de titular (F3, 17.0)', () => {
   it('leva só o id do pedido, na aba Pedidos da Privacidade, e nada além dele vira trecho do endereço', () => {
@@ -56,6 +56,13 @@ describe('isTelaDeFoco', () => {
     expect(caminhoDaProvaDoAluno(id)).toBe(`/prova/${id}`)
     expect(isTelaDeFoco(`${AREA_BASE_PATH.aluno}${caminhoDaProvaDoAluno(id)}`)).toBe(true)
     for (const caminho of ['/aluno/prova', '/aluno/prova/', `/aluno/prova/${id}/x`, `/aluno/atividades/${id}`, `/professor/prova/${id}`, `/aluno/provas/${id}`, `/x/aluno/prova/${id}`]) expect(isTelaDeFoco(caminho), caminho).toBe(false)
+  })
+
+  it('a leitura das folhas da prova no papel é tela de foco, e só em `/professor/ler-folhas/<id>`: sem o id, com um trecho a mais ou em outra área, segue dentro da casca', () => {
+    const id = '0197a1c0-0000-7000-8000-000000000001'
+    expect(caminhoDaLeituraDoProfessor(id)).toBe(`/ler-folhas/${id}`)
+    expect(isTelaDeFoco(`${AREA_BASE_PATH.professor}${caminhoDaLeituraDoProfessor(id)}`)).toBe(true)
+    for (const caminho of ['/professor/ler-folhas', '/professor/ler-folhas/', `/professor/ler-folhas/${id}/x`, `/aluno/ler-folhas/${id}`, `/coordenacao/ler-folhas/${id}`, `/x/professor/ler-folhas/${id}`, `/professor/aprovar/${id}`]) expect(isTelaDeFoco(caminho), caminho).toBe(false)
   })
 
   it('é falsa em toda tela de dentro da casca, as do aluno inclusive', () => {

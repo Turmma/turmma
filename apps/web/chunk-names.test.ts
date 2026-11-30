@@ -709,7 +709,7 @@ describe('o build de verdade da web', { timeout: 60_000 }, () => {
   })
 })
 
-/** O teto do leitor da folha em brotli (Tech Spec da prova-no-papel, §11; o `jsqr` 1.4.0 sozinho tem 26,6 kB); a entrada de mesmo teto no `.size-limit.json` chega com a 15.0. */
+/** O teto do leitor da folha em brotli (Tech Spec da prova-no-papel, §11; o `jsqr` 1.4.0 sozinho tem 26,6 kB); a entrada de mesmo teto está no `.size-limit.json` desde a 15.0. */
 const TETO_DO_LEITOR_EM_BYTES = 40_000
 
 /**

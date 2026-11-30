@@ -59,6 +59,7 @@ async function abrirOPainel(page: Page, escola: Escola, atividadeId = escola.ati
 }
 
 interface FolhasDaApi {
+  readonly questoes: number
   readonly alunos: readonly { readonly alunoId: string; readonly nome: string; readonly codigo?: string; readonly situacao: string }[]
   readonly contagens: { readonly alunos: number; readonly lidas: number; readonly faltam: number; readonly semFolha: number }
 }
@@ -115,6 +116,8 @@ test.describe('o painel no papel, contra a API real (12.0)', () => {
     // do clicado entre duas que poderiam ser clicadas é do caso de unidade (`PainelNoPapel.test.tsx` › dois alunos com o mesmo nome).
     const painel = await abrirOPainel(page, escola)
     const antes = (await (await primeira).json()) as FolhasDaApi
+    // As linhas da folha vêm da API, do artefato da prova (a atividade de três questões): é com elas que a tela de leitura monta a geometria.
+    expect(antes.questoes).toBe(3)
     const ana = antes.alunos.find((aluno) => aluno.nome === 'Ana Souza' && aluno.codigo !== undefined)
     if (ana?.codigo === undefined) throw new Error('a Ana com folha não veio na lista')
     const nomeNaTela = antes.alunos.filter((aluno) => aluno.nome === 'Ana Souza').sort((a, b) => (a.alunoId < b.alunoId ? -1 : 1))[0]?.alunoId === ana.alunoId ? 'Ana Souza (1 de 2)' : 'Ana Souza (2 de 2)'
@@ -180,7 +183,7 @@ test.describe('o recomeço do painel no papel', () => {
         await rota.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ alunos: [{ alunoId: randomUUID(), nome: 'Fantasma Antigo', situacao: 'falta', codigo: 'ABCDEFGHJKMN' }], contagens: { alunos: 1, lidas: 0, manuais: 0, faltam: 1, semFolha: 0 } }),
+          body: JSON.stringify({ questoes: 5, alunos: [{ alunoId: randomUUID(), nome: 'Fantasma Antigo', situacao: 'falta', codigo: 'ABCDEFGHJKMN' }], contagens: { alunos: 1, lidas: 0, manuais: 0, faltam: 1, semFolha: 0 } }),
         })
         desfecho = 'entregue'
       } catch {

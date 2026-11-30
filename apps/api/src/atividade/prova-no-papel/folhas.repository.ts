@@ -11,6 +11,12 @@ export interface AplicacaoDoPapel {
   readonly estado: EstadoDeAtividadeAplicada
 }
 
+/** A aplicação da lista das folhas: o que decide o alcance e o estado, mais as linhas da folha, que a tela de leitura precisa para montar a geometria. */
+export interface AplicacaoDaLista extends AplicacaoDoPapel {
+  /** O número de questões do artefato: o mesmo em todas as versões, porque a versão só reordena. */
+  readonly questoes: number
+}
+
 /** Um aluno da lista das folhas: com a folha ativa (e o código dela), ou sem folha. A versão nunca sai daqui. */
 export interface AlunoDaLista {
   readonly alunoId: string
@@ -79,11 +85,15 @@ export class FolhasRepository {
     )
   }
 
-  /** A aplicação do papel no alcance, sem trava: é a leitura da lista, que serve a prova aberta e a encerrada. */
-  async aplicacao(id: string): Promise<AplicacaoDoPapel | undefined> {
+  /**
+   * A aplicação do papel no alcance, sem trava: é a leitura da lista, que serve a prova aberta e a encerrada. Traz as `questoes` do artefato (as linhas da folha: `jsonb_array_length`, como `minha-atividade.repository.ts`), lido com a escola e o ano da
+   * aplicação, para a tela de leitura montar a geometria sem confiar no endereço.
+   */
+  async aplicacao(id: string): Promise<AplicacaoDaLista | undefined> {
     const [linha] = await this.banco
-      .select(COLUNAS_DA_APLICACAO)
+      .select({ ...COLUNAS_DA_APLICACAO, questoes: sql<number>`jsonb_array_length(${artefato.conteudo} -> 'questoes')` })
       .from(atividadeAplicada)
+      .innerJoin(artefato, and(eq(artefato.escolaId, atividadeAplicada.escolaId), eq(artefato.anoLetivoId, atividadeAplicada.anoLetivoId), eq(artefato.id, atividadeAplicada.artefatoId)))
       .where(this.#aplicacaoNoAlcance(id))
     return linha
   }

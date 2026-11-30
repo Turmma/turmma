@@ -81,7 +81,7 @@ export class ProvaNoPapelService {
     if (aplicacao === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
     const alunos = await folhas.lista(aplicacaoId, aplicacao.turmaId)
     const quantos = (situacao: SituacaoDaFolha): number => alunos.filter((aluno) => aluno.situacao === situacao).length
-    return folhasResponseSchema.parse({ alunos, contagens: { alunos: alunos.length, lidas: quantos('lida'), manuais: quantos('manual'), faltam: quantos('falta'), semFolha: quantos('sem_folha') } })
+    return folhasResponseSchema.parse({ questoes: aplicacao.questoes, alunos, contagens: { alunos: alunos.length, lidas: quantos('lida'), manuais: quantos('manual'), faltam: quantos('falta'), semFolha: quantos('sem_folha') } })
   }
 
   /**

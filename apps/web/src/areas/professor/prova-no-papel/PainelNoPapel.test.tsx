@@ -45,7 +45,7 @@ const pdfDe = (n: number) => `${CADERNOS}?alunoId=${id(100 + n)}`
 /** As contagens como a API as faz: uma por situação, e `alunos` é a lista inteira. */
 function lista(alunos: readonly Aluno[]): FakeResponse {
   const quantos = (situacao: Aluno['situacao']) => alunos.filter((item) => item.situacao === situacao).length
-  return { status: 200, corpo: { alunos, contagens: { alunos: alunos.length, lidas: quantos('lida'), manuais: quantos('manual'), faltam: quantos('falta'), semFolha: quantos('sem_folha') } } }
+  return { status: 200, corpo: { questoes: 5, alunos, contagens: { alunos: alunos.length, lidas: quantos('lida'), manuais: quantos('manual'), faltam: quantos('falta'), semFolha: quantos('sem_folha') } } }
 }
 const TURMA: Aluno[] = [aluno(1, 'Ana Souza', 'lida'), aluno(2, 'Bia Lima', 'falta'), aluno(3, 'Caio Rocha', 'manual'), aluno(4, 'Dora Alves', 'sem_folha'), aluno(5, 'Eva Dias', 'falta')]
 const NINGUEM_LIDO: Aluno[] = [aluno(1, 'Ana Souza', 'falta'), aluno(2, 'Bia Lima', 'falta')]

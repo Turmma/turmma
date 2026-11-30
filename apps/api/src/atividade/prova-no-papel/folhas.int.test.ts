@@ -2,7 +2,7 @@ import { folhasResponseSchema, MAXIMO_DE_ALUNOS_NA_LISTA_DA_PROVA, reimpressaoRe
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { MedidorDeTeste } from '../../../../../tools/testes/metricas.ts'
 import { subirApi, type TestApi, type RespostaHttp } from '../../../test/test-api.js'
-import { alunosComSessao, criarAtividade, rotasDaAtividade, type RotasDaAtividade } from '../../../test/atividade.fixture.js'
+import { alunosComSessao, conteudoDeTeste, criarAtividade, rotasDaAtividade, type RotasDaAtividade } from '../../../test/atividade.fixture.js'
 import { montarEscolaComAssistente, type EscolaComAssistente } from '../../../test/escola-assistente.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../../test/sessao.fixture.js'
 import { TEST_APP_OPTIONS } from '../../../test/test-config.js'
@@ -112,6 +112,23 @@ describe('as folhas da prova no papel', () => {
       // "Aba" entrou depois de "Ana" e vem antes dela: a ordem é a do nome, e não a da criação nem a do id.
       const posicao = (aluno: TestSessao) => lido.alunos.findIndex((item) => item.alunoId === aluno.usuarioId)
       expect(posicao(primeiroDaLista as TestSessao)).toBeLessThan(posicao(ana))
+    })
+
+    it('`questoes` é o número de questões do artefato de cada aplicação (as linhas da folha), lido por SQL, e não o de outra aplicação da turma nem o teto', async () => {
+      const completo = conteudoDeTeste(a.materialId, 'Atividade curta sintética')
+      const curto = { ...completo, questoes: completo.questoes.slice(0, 3) }
+      const comTodas = await aplicarNoPapel()
+      const aplicada = await rotas.aplicar(a.professora, { artefatoId: await criarAtividade(bancada, a, { conteudo: curto }), turmaId: a.turma, avaliativa: true, modo: 'papel_foto', versoes: 1, janela: janelaDe() })
+      expect(aplicada.status).toBe(201)
+      const comTres = aplicada.corpo['id'] as string
+      const noBanco = async (id: string): Promise<number> =>
+        Number((await sql<{ total: number }>('select jsonb_array_length(r.conteudo -> \'questoes\') as total from atividade_aplicada x join artefato r on r.escola_id = x.escola_id and r.id = x.artefato_id where x.id = $1', [id]))[0]?.total)
+      expect([await noBanco(comTodas), await noBanco(comTres)]).toEqual([completo.questoes.length, 3])
+      expect((await lista(comTodas)).corpo['questoes']).toBe(completo.questoes.length)
+      expect((await lista(comTres)).corpo['questoes']).toBe(3)
+      // A prova encerrada também diz as linhas da folha: a tela de leitura não olha o estado da prova e abre, e a leitura que ela manda volta "Esta folha não é desta prova."; o painel relê a mesma lista.
+      await encerrarPorSql(comTres)
+      expect((await lista(comTres)).corpo['questoes']).toBe(3)
     })
 
     it('as contagens batem com as tentativas e as folhas ativas lidas por SQL: lidas, lançadas à mão, que faltam e sem folha', async () => {

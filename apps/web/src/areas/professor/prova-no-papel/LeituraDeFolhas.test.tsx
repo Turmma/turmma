@@ -1,0 +1,650 @@
+// @vitest-environment jsdom
+import type { FolhasResponse } from '@educa/shared'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type * as Sessao from '../../../api/sessao'
+import { createQueryClient } from '../../../api/query-client'
+import { SignOutContext } from '../../../components/sign-out-context'
+import { setupScreen, fakeNetwork, renderScreen, type FakeResponse } from '../../../__fixtures__/render-screen'
+import type { RespostaDeLeitura } from './leitor/protocolo'
+import { folhasQueryOptions } from './api'
+import LeituraDeFolhas from './LeituraDeFolhas'
+
+/**
+ * A tela de leitura das folhas (prova-no-papel, 15.0; RF5 a RF7 e RF14): o aviso da galeria, a lista que não carregou, a câmera pedida, negada e parada quando a aba sai, as fotos uma por vez, o bitmap fechado quando a leitura estoura o
+ * prazo, a lista em `aria-live` e o "sair" que confirma com conferência pendente. A rede e o leitor são falsos (o leitor é um Web Worker, que o jsdom não tem); a fila, a lista e a tela são as de verdade.
+ */
+setupScreen()
+
+// Os ouvintes de troca de sessão que a tela registra, para o teste disparar a troca sem passar pelo login.
+const ouvintesDeTroca = vi.hoisted(() => new Set<() => void>())
+vi.mock('../../../api/sessao', async (importar) => {
+  const real = await importar<typeof Sessao>()
+  return {
+    ...real,
+    aoTrocarDeSessao: (ouvinte: () => void) => {
+      ouvintesDeTroca.add(ouvinte)
+      const cancelar = real.aoTrocarDeSessao(ouvinte)
+      return () => {
+        ouvintesDeTroca.delete(ouvinte)
+        cancelar()
+      }
+    },
+  }
+})
+
+const leitor = vi.hoisted(() => ({
+  read: vi.fn<(fonte: Blob | ImageBitmap, geometria: { bolinhas: readonly unknown[] }, origem: 'foto' | 'camera') => Promise<RespostaDeLeitura>>(),
+  encerrar: vi.fn(),
+  abriu: vi.fn(),
+}))
+vi.mock('./leitor/abrir-leitor', () => ({
+  openLeitorDeFolha: () => {
+    leitor.abriu()
+    return { read: leitor.read, encerrar: leitor.encerrar }
+  },
+}))
+
+const id = (n: number) => `0197a1c0-0000-7000-8000-${String(n).padStart(12, '0')}`
+const APLICADA = id(1)
+const BASE = `/v1/atividades-aplicadas/${APLICADA}/papel`
+const codigo = (n: number) => `ABCDEFGHJK${String(10 + n)}`
+type Aluno = FolhasResponse['alunos'][number]
+const aluno = (n: number, nome: string): Aluno => ({ alunoId: id(100 + n), nome, situacao: 'falta', codigo: codigo(n) })
+const TURMA = [aluno(1, 'Ana Souza'), aluno(2, 'Bia Lima')]
+const LINHAS_DA_FOLHA = 5
+
+function lista(alunos: readonly Aluno[] = TURMA): FakeResponse {
+  return { status: 200, corpo: { questoes: LINHAS_DA_FOLHA, alunos, contagens: { alunos: alunos.length, lidas: 0, manuais: 0, faltam: alunos.length, semFolha: 0 } } }
+}
+const lidaDe = (n: number, questoes: Extract<RespostaDeLeitura, { tipo: 'lida' }>['questoes'] = [{ posicao: 1, leitura: { resultado: 'letra', letra: 'A' }, fracoes: [] }]): RespostaDeLeitura => ({ tipo: 'lida', id: n, codigo: codigo(n), questoes })
+const foto = (nome = 'folha.jpg') => new File(['x'], nome, { type: 'image/jpeg' })
+
+interface Track {
+  readonly stop: ReturnType<typeof vi.fn>
+}
+let faixas: Track[]
+let pedirCamera: ReturnType<typeof vi.fn>
+let desmontar: () => void
+
+const TAMANHOS_DO_JSDOM = (['videoWidth', 'videoHeight'] as const).map((nome) => [nome, Object.getOwnPropertyDescriptor(HTMLVideoElement.prototype, nome)] as const)
+
+beforeEach(() => {
+  leitor.read.mockReset()
+  leitor.encerrar.mockReset()
+  leitor.abriu.mockReset()
+  faixas = []
+  pedirCamera = vi.fn(async () => {
+    const faixa: Track = { stop: vi.fn() }
+    faixas.push(faixa)
+    return { getTracks: () => [faixa] } as unknown as MediaStream
+  })
+  vi.stubGlobal('navigator', { ...navigator, mediaDevices: { getUserMedia: pedirCamera } })
+  HTMLMediaElement.prototype.play = vi.fn(async () => undefined)
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '')
+  }
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    if (!this.hasAttribute('open')) return
+    this.removeAttribute('open')
+    this.dispatchEvent(new Event('close'))
+  }
+  vi.stubGlobal('matchMedia', (consulta: string) => ({ matches: consulta === '(min-width: 768px)', media: consulta, addEventListener: () => undefined, removeEventListener: () => undefined }))
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    },
+  )
+  URL.createObjectURL = vi.fn(() => 'blob:nao-deveria')
+  URL.revokeObjectURL = vi.fn()
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  // O `/turmas` de um caso (o "Voltar" sem histórico) não passa ao seguinte.
+  window.history.replaceState(null, '', '/')
+  vi.useRealTimers()
+  // O tamanho do quadro que um caso pôs no protótipo não passa ao seguinte: volta o do jsdom (zero).
+  for (const [nome, original] of TAMANHOS_DO_JSDOM) {
+    if (original === undefined) Reflect.deleteProperty(HTMLVideoElement.prototype, nome)
+    else Object.defineProperty(HTMLVideoElement.prototype, nome, original)
+  }
+})
+
+const SEM_SAIR = { sair: () => undefined, saindo: false }
+const ENVELOPE_503: FakeResponse = { status: 503, corpo: { erro: { codigo: 'INDISPONIVEL_TENTE_DE_NOVO', mensagem: 'x', requisicaoId: '0190f5a0-0000-7000-8000-000000000001' } } }
+
+/** `put` troca a resposta de toda leitura (o 503 que segura a folha em "Não enviada"); `casca` é o "Sair" da casca. */
+function montar(resposta: FakeResponse = lista(), { put, casca = SEM_SAIR }: { put?: FakeResponse; casca?: typeof SEM_SAIR } = {}) {
+  const rede = fakeNetwork()
+  rede.responderPor(`${BASE}/folhas`, resposta)
+  for (const { alunoId, codigo: cod } of TURMA.flatMap((a) => (a.codigo === undefined ? [] : [{ alunoId: a.alunoId, codigo: a.codigo }]))) rede.responderPor(`${BASE}/leituras/${cod}`, put ?? { status: 200, corpo: { alunoId } })
+  desmontar = renderScreen(
+    <SignOutContext.Provider value={casca}>
+      <LeituraDeFolhas atividadeAplicadaId={APLICADA} />
+    </SignOutContext.Provider>,
+  ).unmount
+  return rede
+}
+const entradaDeFotos = (): HTMLInputElement => document.querySelector('input[type="file"]') as HTMLInputElement
+const pronto = () => waitFor(() => expect(screen.getByRole('button', { name: 'Escolher fotos' }).hasAttribute('disabled')).toBe(false))
+
+describe('LeituraDeFolhas: antes da lista', () => {
+  it('carregando, diz que carrega, e nem a câmera nem o leitor abrem', async () => {
+    const rede = fakeNetwork()
+    rede.responderPor(`${BASE}/folhas`, () => new Promise<FakeResponse>(() => undefined))
+    renderScreen(<LeituraDeFolhas atividadeAplicadaId={APLICADA} />)
+    expect(await screen.findByText('Carregando a turma…')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(pedirCamera).not.toHaveBeenCalled()
+    expect(leitor.abriu).not.toHaveBeenCalled()
+    const evento = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(evento)
+    expect(evento.defaultPrevented).toBe(false)
+  })
+
+  it('a lista que não carregou diz "Não foi possível carregar a turma. Tente de novo.", oferece "Tentar de novo", e o leitor não abre: sem a lista nada é lido', async () => {
+    montar({ status: 429, corpo: { erro: { codigo: 'LIMITE_EXCEDIDO', mensagem: 'x', requisicaoId: '0190f5a0-0000-7000-8000-000000000001' } } })
+    expect((await screen.findByRole('alert')).textContent).toBe('Não foi possível carregar a turma. Tente de novo.')
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy()
+    expect(screen.queryByText('Carregando a turma…')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Escolher fotos' })).toBeNull()
+    expect(leitor.abriu).not.toHaveBeenCalled()
+    expect(pedirCamera).not.toHaveBeenCalled()
+  })
+})
+
+describe('LeituraDeFolhas: a câmera e o seletor', () => {
+  it('pedindo a câmera, diz "Pedindo a câmera…"; com ela ligada, o vídeo está na tela', async () => {
+    let liberar: (fluxo: MediaStream) => void = () => undefined
+    pedirCamera.mockImplementationOnce(() => new Promise<MediaStream>((resolver) => (liberar = resolver)))
+    montar()
+    expect(await screen.findByText('Pedindo a câmera…')).toBeTruthy()
+    const fluxo = { getTracks: () => [] } as unknown as MediaStream
+    await act(async () => {
+      liberar(fluxo)
+    })
+    await waitFor(() => expect(screen.queryByText('Pedindo a câmera…')).toBeNull())
+    expect((document.querySelector('video') as HTMLVideoElement).srcObject).toBe(fluxo)
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalled()
+    expect(pedirCamera).toHaveBeenCalledWith({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+  })
+
+  it('a câmera negada diz "Sem câmera. Escolha as fotos das folhas." e o seletor segue à mão', async () => {
+    pedirCamera.mockRejectedValueOnce(new DOMException('negada', 'NotAllowedError'))
+    montar()
+    expect((await screen.findByText('Sem câmera. Escolha as fotos das folhas.')).textContent).toBe('Sem câmera. Escolha as fotos das folhas.')
+    await pronto()
+    expect(entradaDeFotos().multiple).toBe(true)
+  })
+
+  it('o aparelho sem câmera cai no mesmo lugar', async () => {
+    vi.stubGlobal('navigator', { ...navigator, mediaDevices: undefined })
+    montar()
+    expect(await screen.findByText('Sem câmera. Escolha as fotos das folhas.')).toBeTruthy()
+  })
+
+  it('o aviso fixo da galeria está junto do seletor, com o texto exato, e descreve o campo', async () => {
+    montar()
+    await pronto()
+    expect(screen.queryByText('Carregando a turma…')).toBeNull()
+    const aviso = screen.getByText('Essas fotos têm o nome dos alunos. Apague-as do aparelho e da nuvem depois da leitura.')
+    expect(entradaDeFotos().getAttribute('aria-describedby')).toBe(aviso.id)
+  })
+
+  it('quando a aba sai da frente as trilhas da câmera param, e quando volta a câmera é pedida de novo', async () => {
+    montar()
+    await waitFor(() => expect(faixas).toHaveLength(1))
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    expect(faixas[0]?.stop).toHaveBeenCalled()
+    expect((document.querySelector('video') as HTMLVideoElement).srcObject).toBeNull()
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    await waitFor(() => expect(faixas).toHaveLength(2))
+    // A aba que já tem a câmera ligada e é mostrada de novo não pede outra.
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    await act(async () => void (await new Promise((resolver) => setTimeout(resolver, 20))))
+    expect(faixas).toHaveLength(2)
+  })
+
+  it('a câmera que chega depois de a tela sair é solta na hora: nenhuma trilha fica ligada', async () => {
+    let liberar: (fluxo: MediaStream) => void = () => undefined
+    pedirCamera.mockImplementationOnce(() => new Promise<MediaStream>((resolver) => (liberar = resolver)))
+    montar()
+    await screen.findByText('Pedindo a câmera…')
+    desmontar()
+    const faixa: Track = { stop: vi.fn() }
+    await act(async () => {
+      liberar({ getTracks: () => [faixa] } as unknown as MediaStream)
+    })
+    expect(faixa.stop).toHaveBeenCalled()
+  })
+
+  it('a câmera que chega com a aba escondida é solta na hora, e a tela segue pedindo até a aba voltar', async () => {
+    let liberar: (fluxo: MediaStream) => void = () => undefined
+    pedirCamera.mockImplementationOnce(() => new Promise<MediaStream>((resolver) => (liberar = resolver)))
+    montar()
+    await screen.findByText('Pedindo a câmera…')
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    const faixa: Track = { stop: vi.fn() }
+    await act(async () => {
+      liberar({ getTracks: () => [faixa] } as unknown as MediaStream)
+    })
+    expect(faixa.stop).toHaveBeenCalled()
+    expect(screen.getByText('Pedindo a câmera…')).toBeTruthy()
+  })
+
+  it('ao sair da tela a câmera para e o leitor encerra', async () => {
+    montar()
+    await waitFor(() => expect(faixas).toHaveLength(1))
+    await pronto()
+    desmontar()
+    expect(faixas[0]?.stop).toHaveBeenCalled()
+    expect(leitor.encerrar).toHaveBeenCalled()
+  })
+})
+
+describe('LeituraDeFolhas: as fotos, uma por vez', () => {
+  it('três fotos: a segunda só abre depois da resposta da primeira, e cada uma passa com a geometria da folha da lista e a origem "foto"', async () => {
+    const respostas: ((r: RespostaDeLeitura) => void)[] = []
+    leitor.read.mockImplementation(() => new Promise<RespostaDeLeitura>((resolver) => respostas.push(resolver)))
+    montar()
+    await pronto()
+    await userEvent.upload(entradaDeFotos(), [foto('a.jpg'), foto('b.jpg'), foto('c.jpg')])
+    await waitFor(() => expect(leitor.read).toHaveBeenCalledTimes(1))
+    expect(leitor.read.mock.calls[0]?.[2]).toBe('foto')
+    expect(leitor.read.mock.calls[0]?.[0]).toBeInstanceOf(Blob)
+    expect((leitor.read.mock.calls[0]?.[1] as { bolinhas: readonly unknown[] }).bolinhas).toHaveLength(LINHAS_DA_FOLHA * 4)
+    await act(async () => respostas[0]?.(lidaDe(1)))
+    await waitFor(() => expect(leitor.read).toHaveBeenCalledTimes(2))
+    await act(async () => respostas[1]?.(lidaDe(2)))
+    await waitFor(() => expect(leitor.read).toHaveBeenCalledTimes(3))
+  })
+
+  it('"Lida: <nome>" nas folhas da lista, em `aria-live="polite"`, e uma foto que não abriu diz qual foi', async () => {
+    const rede = montar()
+    leitor.read.mockResolvedValueOnce(lidaDe(1)).mockResolvedValueOnce({ tipo: 'ilegivel', id: 2 }).mockResolvedValueOnce(lidaDe(2))
+    await pronto()
+    await userEvent.upload(entradaDeFotos(), [foto('a.jpg'), foto('b.jpg'), foto('c.jpg')])
+    expect(await screen.findByText('Lida: Ana Souza')).toBeTruthy()
+    expect(await screen.findByText('Lida: Bia Lima')).toBeTruthy()
+    expect(screen.getByText('Foto 2: Não foi possível ler esta foto. Escolha outra.')).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Folhas lidas' }).getAttribute('aria-live')).toBe('polite')
+    expect(rede.chamadas.filter((chamada) => chamada.metodo === 'PUT').map((chamada) => chamada.caminho).sort()).toEqual([`${BASE}/leituras/${codigo(1)}`, `${BASE}/leituras/${codigo(2)}`])
+  })
+
+  it('a foto de outra prova diz "Esta folha não é desta prova." e nenhum PUT sai', async () => {
+    const rede = montar()
+    leitor.read.mockResolvedValueOnce({ tipo: 'lida', id: 1, codigo: 'ZZZZZZZZZZZZ', questoes: [] })
+    await pronto()
+    await userEvent.upload(entradaDeFotos(), [foto()])
+    expect(await screen.findByText('Foto 1: Esta folha não é desta prova.')).toBeTruthy()
+    expect(rede.chamadas.filter((chamada) => chamada.metodo === 'PUT')).toHaveLength(0)
+  })
+
+  it('a imagem nunca vira URL de objeto: nada a revogar, e nada da foto fica na tela', async () => {
+    montar()
+    leitor.read.mockResolvedValueOnce(lidaDe(1))
+    await pronto()
+    await userEvent.upload(entradaDeFotos(), [foto()])
+    await screen.findByText('Lida: Ana Souza')
+    expect(URL.createObjectURL).not.toHaveBeenCalled()
+    expect(document.querySelector('img')).toBeNull()
+  })
+
+  it('as contagens locais aparecem, e a folha com dúvida não manda PUT e diz "Confira <n> questões"', async () => {
+    const rede = montar()
+    leitor.read.mockResolvedValueOnce(lidaDe(1, [{ posicao: 1, leitura: { resultado: 'conferencia' }, fracoes: [] }, { posicao: 2, leitura: { resultado: 'conferencia' }, fracoes: [] }]))
+    await pronto()
+    await userEvent.upload(entradaDeFotos(), [foto()])
+    expect(await screen.findByText('Confira 2 questões')).toBeTruthy()
+    expect(screen.getByText('0 lidas · 1 em conferência · 0 não enviadas')).toBeTruthy()
+    expect(rede.chamadas.filter((chamada) => chamada.metodo === 'PUT')).toHaveLength(0)
+  })
+
+  it('o leitor que não responde estoura o prazo: a foto vira "não abriu" e o botão volta', async () => {
+    montar()
+    leitor.read.mockImplementation(() => new Promise<RespostaDeLeitura>(() => undefined))
+    await pronto()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    fireEvent.change(entradaDeFotos(), { target: { files: [foto()] } })
+    await waitFor(() => expect(leitor.read).toHaveBeenCalled())
+    expect(screen.getByRole('button', { name: 'Lendo…' }).hasAttribute('disabled')).toBe(true)
+    await act(async () => void (await vi.advanceTimersByTimeAsync(15_001)))
+    expect(await screen.findByText('Foto 1: Não foi possível ler esta foto. Escolha outra.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Escolher fotos' }).hasAttribute('disabled')).toBe(false)
+  })
+})
+
+describe('LeituraDeFolhas: o quadro da câmera', () => {
+  it('um quadro por vez: o seguinte só vai depois da resposta do anterior, e o bitmap que ficou sem resposta é fechado', async () => {
+    const fechar = vi.fn()
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ close: fechar, width: 640, height: 480 })))
+    leitor.read.mockImplementation(() => new Promise<RespostaDeLeitura>(() => undefined))
+    // O jsdom não decodifica vídeo: o tamanho do quadro vem do protótipo, antes de a tela montar.
+    Object.defineProperty(HTMLVideoElement.prototype, 'videoWidth', { configurable: true, get: () => 640 })
+    Object.defineProperty(HTMLVideoElement.prototype, 'videoHeight', { configurable: true, get: () => 480 })
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    montar()
+    await waitFor(() => expect(faixas).toHaveLength(1))
+    await pronto()
+    await act(async () => void (await vi.advanceTimersByTimeAsync(300)))
+    expect(leitor.read).toHaveBeenCalledTimes(1)
+    expect(leitor.read.mock.calls[0]?.[2]).toBe('camera')
+    await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)))
+    expect(leitor.read).toHaveBeenCalledTimes(1)
+    await act(async () => void (await vi.advanceTimersByTimeAsync(11_000)))
+    expect(fechar).toHaveBeenCalled()
+    await act(async () => void (await vi.advanceTimersByTimeAsync(500)))
+    expect(leitor.read).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('LeituraDeFolhas: o quadro que não vai ao leitor', () => {
+  async function esperarOsQuadros(): Promise<void> {
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1_500)))
+  }
+
+  it('o vídeo ainda sem imagem (largura ou altura zero) não manda quadro nenhum', async () => {
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ close: vi.fn(), width: 1, height: 1 })))
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    montar()
+    await waitFor(() => expect(faixas).toHaveLength(1))
+    await pronto()
+    await esperarOsQuadros()
+    expect(leitor.read).not.toHaveBeenCalled()
+    Object.defineProperty(HTMLVideoElement.prototype, 'videoWidth', { configurable: true, get: () => 640 })
+    await esperarOsQuadros()
+    expect(leitor.read).not.toHaveBeenCalled()
+    Object.defineProperty(HTMLVideoElement.prototype, 'videoHeight', { configurable: true, get: () => 480 })
+    Object.defineProperty(HTMLVideoElement.prototype, 'videoWidth', { configurable: true, get: () => 0 })
+    await esperarOsQuadros()
+    expect(leitor.read).not.toHaveBeenCalled()
+  })
+
+  it('com a câmera ainda sendo pedida, mesmo com imagem no vídeo, nenhum quadro vai ao leitor', async () => {
+    const criar = vi.fn(async () => ({ close: vi.fn(), width: 640, height: 480 }))
+    vi.stubGlobal('createImageBitmap', criar)
+    Object.defineProperty(HTMLVideoElement.prototype, 'videoWidth', { configurable: true, get: () => 640 })
+    Object.defineProperty(HTMLVideoElement.prototype, 'videoHeight', { configurable: true, get: () => 480 })
+    pedirCamera.mockImplementationOnce(() => new Promise<MediaStream>(() => undefined))
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    montar()
+    await pronto()
+    await esperarOsQuadros()
+    expect(criar).not.toHaveBeenCalled()
+    expect(leitor.read).not.toHaveBeenCalled()
+  })
+
+  it('o quadro que o navegador não abre não derruba a leitura: o seguinte vem', async () => {
+    const criar = vi.fn(async () => {
+      throw new Error('sem bitmap')
+    })
+    vi.stubGlobal('createImageBitmap', criar)
+    Object.defineProperty(HTMLVideoElement.prototype, 'videoWidth', { configurable: true, get: () => 640 })
+    Object.defineProperty(HTMLVideoElement.prototype, 'videoHeight', { configurable: true, get: () => 480 })
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    montar()
+    await waitFor(() => expect(faixas).toHaveLength(1))
+    await pronto()
+    await esperarOsQuadros()
+    expect(criar.mock.calls.length).toBeGreaterThan(1)
+    expect(leitor.read).not.toHaveBeenCalled()
+  })
+})
+
+describe('LeituraDeFolhas: sair', () => {
+  it('sem pendência, "Terminar a leitura" sai sem perguntar e encerra o leitor', async () => {
+    montar()
+    await pronto()
+    const voltar = vi.spyOn(window.history, 'back').mockImplementation(() => undefined)
+    vi.spyOn(window.history, 'length', 'get').mockReturnValue(3)
+    await userEvent.click(screen.getByRole('button', { name: 'Terminar a leitura' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(document.querySelector('dialog[open]')).toBeNull()
+    expect(voltar).toHaveBeenCalled()
+  })
+
+  it('com uma folha em conferência, confirma antes: "Continuar lendo" fica, e só a confirmação sai', async () => {
+    montar()
+    leitor.read.mockResolvedValueOnce(lidaDe(1, [{ posicao: 1, leitura: { resultado: 'conferencia' }, fracoes: [] }]))
+    await pronto()
+    await userEvent.upload(entradaDeFotos(), [foto()])
+    await screen.findByText('Confira 1 questão')
+    const voltar = vi.spyOn(window.history, 'back').mockImplementation(() => undefined)
+    vi.spyOn(window.history, 'length', 'get').mockReturnValue(3)
+    await userEvent.click(screen.getByRole('button', { name: 'Terminar a leitura' }))
+    const dialogo = await screen.findByRole('alertdialog')
+    expect(dialogo).toBeTruthy()
+    expect(voltar).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar lendo' }))
+    expect(voltar).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Terminar a leitura' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Terminar a leitura' }))
+    expect(voltar).toHaveBeenCalled()
+  })
+})
+
+describe('LeituraDeFolhas: o aviso do navegador ao fechar a aba', () => {
+  const fechar = (): Event => {
+    const evento = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(evento)
+    return evento
+  }
+
+  it('sem nada por conferir ou por enviar, fechar a aba não pergunta; com uma folha em conferência, pergunta; e a pergunta some quando a tela sai', async () => {
+    montar()
+    leitor.read.mockResolvedValueOnce(lidaDe(1, [{ posicao: 1, leitura: { resultado: 'conferencia' }, fracoes: [] }]))
+    await pronto()
+    expect(fechar().defaultPrevented).toBe(false)
+    await userEvent.upload(entradaDeFotos(), [foto()])
+    await screen.findByText('Confira 1 questão')
+    expect(fechar().defaultPrevented).toBe(true)
+    desmontar()
+    expect(fechar().defaultPrevented).toBe(false)
+  })
+})
+
+describe('LeituraDeFolhas: a linha e o que a segura', () => {
+  it('a folha lida é uma frase só; a que pede conferência traz a frase e o que fazer', async () => {
+    montar()
+    leitor.read.mockResolvedValueOnce(lidaDe(1)).mockResolvedValueOnce(lidaDe(2, [{ posicao: 1, leitura: { resultado: 'conferencia' }, fracoes: [] }]))
+    await pronto()
+    await userEvent.upload(entradaDeFotos(), [foto('a.jpg'), foto('b.jpg')])
+    const lidaNaTela = (await screen.findByText('Lida: Ana Souza')).closest('li') as HTMLElement
+    expect(lidaNaTela.querySelectorAll('span')).toHaveLength(1)
+    const emConferencia = (await screen.findByText('Confira 1 questão')).closest('li') as HTMLElement
+    expect(emConferencia.querySelectorAll('span')).toHaveLength(2)
+  })
+
+  it('a lista que já chegou e falha na releitura em segundo plano deixa a leitura na tela: o erro da lista é só da primeira leitura', async () => {
+    const rede = fakeNetwork()
+    let falhando = false
+    const erro429: FakeResponse = { status: 429, corpo: { erro: { codigo: 'LIMITE_EXCEDIDO', mensagem: 'x', requisicaoId: '0190f5a0-0000-7000-8000-000000000001' } } }
+    rede.responderPor(`${BASE}/folhas`, () => (falhando ? erro429 : lista()))
+    const cliente = createQueryClient()
+    desmontar = render(
+      <QueryClientProvider client={cliente}>
+        <LeituraDeFolhas atividadeAplicadaId={APLICADA} />
+      </QueryClientProvider>,
+    ).unmount
+    await pronto()
+    falhando = true
+    await act(async () => void (await cliente.refetchQueries({ queryKey: folhasQueryOptions(APLICADA).queryKey })))
+    // O aviso de mudança da consulta chega ao componente num tique seguinte: sem esperar por ele, a asserção de baixo passaria sem ver nada.
+    await act(async () => void (await new Promise((resolver) => setTimeout(resolver, 30))))
+    expect(cliente.getQueryCache().getAll().map((consulta) => consulta.state.status)).toEqual(['error'])
+    expect(rede.chamadas.filter((chamada) => chamada.caminho === `${BASE}/folhas`)).toHaveLength(2)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Escolher fotos' })).toBeTruthy()
+  })
+})
+
+describe('LeituraDeFolhas: o que mais leva a confirmar, o "Sair" e o "Voltar"', () => {
+  it('a folha "Não enviada" (a API em 503) também faz "Terminar a leitura" confirmar: ela precisa ser lida de novo', async () => {
+    montar(lista(), { put: ENVELOPE_503 })
+    leitor.read.mockResolvedValueOnce(lidaDe(1))
+    await pronto()
+    await userEvent.upload(entradaDeFotos(), [foto()])
+    expect(await screen.findByText('Não enviada, tentando de novo')).toBeTruthy()
+    const voltar = vi.spyOn(window.history, 'back').mockImplementation(() => undefined)
+    vi.spyOn(window.history, 'length', 'get').mockReturnValue(3)
+    await userEvent.click(screen.getByRole('button', { name: 'Terminar a leitura' }))
+    expect(await screen.findByRole('alertdialog')).toBeTruthy()
+    expect(voltar).not.toHaveBeenCalled()
+  })
+
+  it('o "Sair" da casca está à vista, é o mesmo da casca, e diz "Saindo…" enquanto sai', async () => {
+    const sair = vi.fn()
+    montar(lista(), { casca: { sair, saindo: false } })
+    await pronto()
+    await userEvent.click(screen.getByRole('button', { name: 'Sair' }))
+    expect(sair).toHaveBeenCalledTimes(1)
+  })
+
+  it('com a saída em curso o botão diz "Saindo…" e fica desligado', async () => {
+    montar(lista(), { casca: { sair: () => undefined, saindo: true } })
+    await pronto()
+    expect(screen.getByRole('button', { name: 'Saindo…' }).hasAttribute('disabled')).toBe(true)
+  })
+
+  it('"Voltar" volta pelo histórico quando há para onde', async () => {
+    montar()
+    await pronto()
+    const voltar = vi.spyOn(window.history, 'back').mockImplementation(() => undefined)
+    vi.spyOn(window.history, 'length', 'get').mockReturnValue(3)
+    await userEvent.click(screen.getByRole('link', { name: 'Voltar' }))
+    expect(voltar).toHaveBeenCalledTimes(1)
+  })
+
+  it('"Voltar" sem histórico vai às turmas e encerra a leitura', async () => {
+    montar()
+    leitor.read.mockResolvedValueOnce(lidaDe(1))
+    await pronto()
+    await userEvent.upload(entradaDeFotos(), [foto()])
+    expect(await screen.findByText('Lida: Ana Souza')).toBeTruthy()
+    const voltar = vi.spyOn(window.history, 'back').mockImplementation(() => undefined)
+    vi.spyOn(window.history, 'length', 'get').mockReturnValue(1)
+    await userEvent.click(screen.getByRole('link', { name: 'Voltar' }))
+    expect(voltar).not.toHaveBeenCalled()
+    expect(window.location.pathname).toBe('/turmas')
+    expect(screen.queryByText('Lida: Ana Souza')).toBeNull()
+  })
+})
+
+describe('LeituraDeFolhas: o leitor que não abre', () => {
+  it('o leitor que falha ao abrir diz o que fazer, e "Tentar de novo" volta a preparar e abre: o botão nunca fica mudo', async () => {
+    leitor.abriu.mockImplementationOnce(() => {
+      throw new Error('o Worker não abriu')
+    })
+    montar()
+    const aviso = await screen.findByRole('alert')
+    expect(aviso.textContent).toBe('Não foi possível preparar a leitura. Tente de novo.')
+    expect(screen.queryByText('Preparando a leitura…')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Escolher fotos' }).hasAttribute('disabled')).toBe(true)
+    act(() => void fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' })))
+    expect(screen.getByText('Preparando a leitura…')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+    await pronto()
+    expect(screen.queryByText('Preparando a leitura…')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(leitor.abriu).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('LeituraDeFolhas: a câmera pedida mais de uma vez', () => {
+  it('a aba que esconde e volta enquanto a câmera ainda é pedida não pede outra', async () => {
+    pedirCamera.mockImplementation(() => new Promise<MediaStream>(() => undefined))
+    montar()
+    await waitFor(() => expect(pedirCamera).toHaveBeenCalledTimes(1))
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    expect(pedirCamera).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('LeituraDeFolhas: o "Voltar" confirma como o "Terminar a leitura"', () => {
+  it('com a lista ainda carregando, "Voltar" volta direto pelo histórico, e sem histórico vai às turmas', async () => {
+    const rede = fakeNetwork()
+    rede.responderPor(`${BASE}/folhas`, () => new Promise<FakeResponse>(() => undefined))
+    renderScreen(<LeituraDeFolhas atividadeAplicadaId={APLICADA} />)
+    const voltar = vi.spyOn(window.history, 'back').mockImplementation(() => undefined)
+    const tamanho = vi.spyOn(window.history, 'length', 'get')
+    tamanho.mockReturnValue(3)
+    await userEvent.click(await screen.findByRole('link', { name: 'Voltar' }))
+    expect(voltar).toHaveBeenCalledTimes(1)
+    tamanho.mockReturnValue(1)
+    await userEvent.click(screen.getByRole('link', { name: 'Voltar' }))
+    expect(voltar).toHaveBeenCalledTimes(1)
+    expect(window.location.pathname).toBe('/turmas')
+  })
+
+  it('com uma folha em conferência, "Voltar" pergunta antes: "Continuar lendo" fica, e só a confirmação sai', async () => {
+    montar()
+    leitor.read.mockResolvedValueOnce(lidaDe(1, [{ posicao: 1, leitura: { resultado: 'conferencia' }, fracoes: [] }]))
+    await pronto()
+    await userEvent.upload(entradaDeFotos(), [foto()])
+    await screen.findByText('Confira 1 questão')
+    const voltar = vi.spyOn(window.history, 'back').mockImplementation(() => undefined)
+    vi.spyOn(window.history, 'length', 'get').mockReturnValue(3)
+    window.history.replaceState(null, '', '/professor/ler-folhas/x')
+    await userEvent.click(screen.getByRole('link', { name: 'Voltar' }))
+    expect(await screen.findByRole('alertdialog')).toBeTruthy()
+    expect(window.location.pathname).not.toBe('/turmas')
+    expect(voltar).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar lendo' }))
+    expect(voltar).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('link', { name: 'Voltar' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Terminar a leitura' }))
+    expect(voltar).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('LeituraDeFolhas: o recomeço (a pessoa seguinte na mesma aba não herda nada)', () => {
+  const puts = (rede: ReturnType<typeof fakeNetwork>) => rede.chamadas.filter((chamada) => chamada.metodo === 'PUT').length
+
+  async function comUmaFolhaNaoEnviada(cliente = createQueryClient()) {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const rede = fakeNetwork()
+    rede.responderPor(`${BASE}/folhas`, lista())
+    rede.responderPor(`${BASE}/leituras/${codigo(1)}`, ENVELOPE_503)
+    leitor.read.mockResolvedValueOnce(lidaDe(1))
+    desmontar = render(
+      <QueryClientProvider client={cliente}>
+        <LeituraDeFolhas atividadeAplicadaId={APLICADA} />
+      </QueryClientProvider>,
+    ).unmount
+    await pronto()
+    await userEvent.upload(entradaDeFotos(), [foto()])
+    expect(await screen.findByText('Não enviada, tentando de novo')).toBeTruthy()
+    expect(puts(rede)).toBe(1)
+    return { rede, cliente }
+  }
+
+  it('a sessão que troca apaga as linhas e a fila: nenhum PUT da pessoa anterior sai depois, mesmo passado o intervalo', async () => {
+    const { rede } = await comUmaFolhaNaoEnviada()
+    act(() => ouvintesDeTroca.forEach((ouvinte) => ouvinte()))
+    expect(screen.queryByText('Não enviada, tentando de novo')).toBeNull()
+    expect(screen.getByRole('list', { name: 'Folhas lidas' }).children).toHaveLength(0)
+    expect(document.querySelector('[data-contagens-locais]')?.textContent).toBe('0 lidas · 0 em conferência · 0 não enviadas')
+    await act(async () => void (await vi.advanceTimersByTimeAsync(120_000)))
+    expect(puts(rede)).toBe(1)
+  })
+
+  it('a tela que sai com a folha "Não enviada" não manda nada depois, e a lista de folhas (nomes e códigos) sai da memória', async () => {
+    const { rede, cliente } = await comUmaFolhaNaoEnviada()
+    expect(cliente.getQueryCache().getAll()).toHaveLength(1)
+    desmontar()
+    await act(async () => void (await vi.advanceTimersByTimeAsync(120_000)))
+    expect(puts(rede)).toBe(1)
+    expect(cliente.getQueryCache().getAll()).toHaveLength(0)
+  })
+})
