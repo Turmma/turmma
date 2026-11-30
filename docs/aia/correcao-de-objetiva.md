@@ -332,6 +332,13 @@ guardado: o código da folha ligado ao aluno e à versão, e a origem de cada re
 quando. Sai para terceiro: nada; a leitura não chama modelo, e o texto do relatório segue 1.6. As linhas novas do mapa de
 `docs/lgpd.md` estão no PRD, seção 8, e entram na tarefa da migration (regra 20, item 1).
 
+**Exposição na sala.** A tela de leitura mostra o nome dos alunos e a situação de cada folha, e a conferência e as duas
+leituras mostram as marcas de um aluno; nenhuma delas mostra acerto, nota ou diagnóstico. Projetada à turma, ela expõe a
+um colega a resposta de outro. Mitigação: a tela é de foco, no aparelho do professor, e `docs/interface.md` 1.9 diz que
+ela não é para projetar e que a professora confere o que está na tela antes de projetar qualquer coisa. Não há dado novo
+no mapa de `docs/lgpd.md`: é exibição do que as linhas 60 e 63 já cobrem (Arquiteto, 30/11, pedido do `privacy-guardian`
+na 15.0).
+
 **Equidade (para a etapa 5).** Quem marca de leve, por dificuldade motora ou visual, cai mais na conferência, e nunca no
 erro, porque a leitura não adivinha. O caderno com letra ampliada por aluno fica para quando houver o registro da
 adaptação (F9).
