@@ -56,6 +56,9 @@ export default tseslint.config(
       'mockups/**',
       // Checkouts inteiros do repositório, os de subagente: cada um tem o seu lint, na árvore dele.
       '.claude/worktrees/**',
+      // Pasta de trabalho do time, ignorada pelo git: ordens da Mesa, fotos da vitrine, scripts temporários de uma rodada.
+      // Sem isto o lint varre o que uma linha deixou ali e derruba o portão de outra.
+      '.processo/**',
     ],
   },
   js.configs.recommended,

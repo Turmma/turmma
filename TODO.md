@@ -4915,3 +4915,10 @@ Recomendações dos revisores da 10.0 (`tasks/prd-prova-no-papel/10_task.md`, 1�
 Recomendação dos revisores da correção (`tasks/correcoes/2026-11-30-e2e-painel-no-papel-segunda-pessoa.md`, 1ª rodada) que não entrou nela.
 
 - [ ] (correção `2026-11-30-e2e-painel-no-papel-segunda-pessoa`, frontend-reviewer e test-engineer, 1ª) **Uma guarda em `tools/ci/` que recuse `page.route('**/assets/**'` em `e2e/*.spec.ts` fora de `e2e/support/assets-diretos.ts`**, para um spec novo não voltar ao handler sem `maxRetries`. Arquivo e teste novos, e muda o que o portão cobra (dono: Implementador)
+
+## Da correção 2026-11-30-eslint-ignora-processo (o ESLint fora de `.processo/`), fora dela
+
+Recomendações dos revisores da correção (`tasks/correcoes/2026-11-30-eslint-ignora-processo.md`, 1ª rodada) que não entraram nela.
+
+- [ ] (correção `2026-11-30-eslint-ignora-processo`, test-engineer, 1ª) **O Vitest tem o mesmo buraco do ESLint:** `ignorados` em `vitest.config.ts:13` não inclui `.processo/**`, e os projetos `unidade` e `integracao` coletam `**/*.test.{ts,tsx}`, então um `*.test.ts` deixado em `.processo/` entra no `npm run test` de outra linha. Muda comportamento em `vitest.config.ts`, que a correção não tocou. Dono: Orquestrador decide sobre uma correção própria; Implementador executa.
+- [ ] (correção `2026-11-30-eslint-ignora-processo`, conformidade-reviewer, 1ª) **O comentário de `.gitignore:24` descreve `.processo/` só como "carimbo do portão local":** alinhar com o comentário novo do `eslint.config.mjs` (ordens da Mesa, fotos da vitrine, scripts temporários de uma rodada). Só comentário, mas mexer no `.gitignore` caduca todos os revisores da correção que o fizer. Dono: Implementador da próxima correção que tocar o `.gitignore`.
