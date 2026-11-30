@@ -91,7 +91,7 @@ describe('a conferência de uma questão', () => {
     expect(await desfecho).toBe('enviada')
     await vazio()
     expect(textos(leitura)).toEqual([{ principal: 'Lida: Ana Souza' }])
-    expect(leitura.contagens()).toEqual({ lidas: 1, emConferencia: 0, naoEnviadas: 0 })
+    expect(leitura.contagens()).toEqual({ lidas: 1, emConferencia: 0, naoEnviadas: 0, enviando: 0 })
   })
 
   it('"Anulada" é uma escolha do professor: sobe `anulada` com `conferida: true`, e "Em branco" também', async () => {
@@ -162,7 +162,7 @@ describe('a conferência de uma questão', () => {
     const desfecho = leitura.confirmar(codigo(1), 2, 'B')
     envios[0]?.recusar(new ApiError(ErrorCode.ERRO_INTERNO))
     expect(await desfecho).toBe('erro')
-    expect(leitura.contagens()).toEqual({ lidas: 0, emConferencia: 1, naoEnviadas: 0 })
+    expect(leitura.contagens()).toEqual({ lidas: 0, emConferencia: 1, naoEnviadas: 0, enviando: 0 })
   })
 
   it('a folha que deixou de ser desta prova (a lista estava velha) diz isso, sai da conferência e não recua', async () => {
@@ -346,7 +346,7 @@ describe('as duas leituras do 409', () => {
     leitura.ficarComAAnterior(codigo(1))
     expect(envios).toHaveLength(1)
     expect(textos(leitura)).toEqual([{ principal: 'Leitura anterior mantida: Ana Souza' }])
-    expect(leitura.contagens()).toEqual({ lidas: 1, emConferencia: 0, naoEnviadas: 0 })
+    expect(leitura.contagens()).toEqual({ lidas: 1, emConferencia: 0, naoEnviadas: 0, enviando: 0 })
     expect(leitura.duasLeituras(codigo(1))).toBeUndefined()
     leitura.receber(lida(codigo(1), [letra(1, 'A'), letra(2, 'B')]))
     await vazio()

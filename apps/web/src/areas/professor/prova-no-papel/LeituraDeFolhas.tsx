@@ -17,6 +17,7 @@ import {
   createLeituraDeFolhas,
   textoDaLinha,
   textoDasContagensLocais,
+  TEXTO_CAMERA_SEM_FOLHA,
   TEXTO_DA_LISTA_NAO_CARREGADA,
   TEXTO_DO_LEITOR_QUE_NAO_ABRIU,
   TEXTO_PREPARANDO_A_LEITURA,
@@ -259,7 +260,7 @@ function PedindoACamera() {
   )
 }
 
-function CameraDaLeitura({ situacao, video }: { readonly situacao: SituacaoDaCamera; readonly video: RefObject<HTMLVideoElement | null> }) {
+function CameraDaLeitura({ situacao, video, semLinhas }: { readonly situacao: SituacaoDaCamera; readonly video: RefObject<HTMLVideoElement | null>; readonly semLinhas: boolean }) {
   if (situacao === 'sem_camera') {
     return (
       <p role="status" className="min-w-0 text-sm break-words text-sutil">
@@ -271,6 +272,7 @@ function CameraDaLeitura({ situacao, video }: { readonly situacao: SituacaoDaCam
     <div className="min-w-0 overflow-hidden rounded-cartao border border-borda bg-superficie">
       <video ref={video} muted playsInline aria-label="Câmera da leitura" className="block max-h-[40vh] w-full object-cover" />
       {situacao === 'pedindo' && <PedindoACamera />}
+      {situacao === 'ligada' && semLinhas && <p role="status" className="p-3 text-sm text-sutil">{TEXTO_CAMERA_SEM_FOLHA}</p>}
     </div>
   )
 }
@@ -320,7 +322,7 @@ function AcoesDaLeitura({ pronto, lendo, aoEscolher, aoTerminar }: AcoesProps) {
   )
 }
 
-/** "Terminar a leitura?" com folha por conferir ou por enviar: o que se perde vem no resumo, e cancelar é o botão que vem antes. */
+/** "Terminar a leitura?" com folha por conferir, por enviar ou enviando: o que se perde vem no resumo, e cancelar é o botão que vem antes. */
 function ConfirmarOFim({ contagens, aoConfirmar, aoFechar }: { readonly contagens: ContagensLocais; readonly aoConfirmar: () => void; readonly aoFechar: () => void }) {
   return (
     <ConfirmDialog
@@ -329,6 +331,7 @@ function ConfirmarOFim({ contagens, aoConfirmar, aoFechar }: { readonly contagen
       resumo={[
         { rotulo: 'Em conferência', valor: String(contagens.emConferencia) },
         { rotulo: 'Não enviadas', valor: String(contagens.naoEnviadas) },
+        { rotulo: 'Enviando', valor: String(contagens.enviando) },
       ]}
       efeito="As folhas que ainda não foram enviadas ou conferidas precisam ser lidas de novo."
       rotuloDeConfirmar="Terminar a leitura"
@@ -474,7 +477,7 @@ function CorpoDaLeitura({ leitura, questoes, aoTerminar }: { readonly leitura: L
         {textoDasContagensLocais(leitura.contagens())}
       </p>
       <AvisoDoLeitor pronto={pronto} falhou={falhou} aoTentarDeNovo={retry} />
-      <CameraDaLeitura situacao={situacao} video={video} />
+      <CameraDaLeitura situacao={situacao} video={video} semLinhas={linhas.length === 0} />
       <AcoesDaLeitura pronto={pronto} lendo={lendo} aoEscolher={(arquivos) => void readFotos(arquivos)} aoTerminar={aoTerminar} />
       <LinhasDaLeitura linhas={linhas} aoConferir={(codigo) => abrir('conferencia', codigo)} aoVerAsDuas={(codigo) => abrir('duas', codigo)} />
       {aberta !== undefined && (
@@ -496,9 +499,13 @@ function AvisoDoLeitor({ pronto, falhou, aoTentarDeNovo }: { readonly pronto: bo
         <p role="alert" className="t-apoio text-erro">
           {TEXTO_DO_LEITOR_QUE_NAO_ABRIU}
         </p>
-        <div className="mt-3">
+        <div className="mt-3 flex flex-wrap gap-2">
           <Button className="min-h-11" onClick={aoTentarDeNovo}>
             Tentar de novo
+          </Button>
+          {/* O `import()` que falhou pode ficar guardado pelo navegador: só recarregar a página o refaz de verdade. */}
+          <Button variante="secundario" className="min-h-11" onClick={() => window.location.reload()}>
+            Recarregar a página
           </Button>
         </div>
       </div>
@@ -553,7 +560,8 @@ function useSaidaDaLeitura(leitura: Leitura) {
   useSyncExternalStore(leitura.assinar, leitura.linhas)
   const [confirmando, setConfirmando] = useState(false)
   const contagens = leitura.contagens()
-  const pendencias = contagens.emConferencia > 0 || contagens.naoEnviadas > 0
+  // A folha "Enviando" também se perderia: `fila.stop()` descarta a que espera vaga e o resultado da que está no ar (regra 80, item 6).
+  const pendencias = contagens.emConferencia > 0 || contagens.naoEnviadas > 0 || contagens.enviando > 0
   useAvisoAoFechar(pendencias)
   const terminar = (): void => {
     leitura.encerrar()

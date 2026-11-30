@@ -177,8 +177,22 @@ describe('as contagens locais', () => {
     leitura.receber(lida(codigo(4)))
     envios[1]?.recusar(new ApiError(ErrorCode.INDISPONIVEL_TENTE_DE_NOVO))
     await vazio()
-    expect(leitura.contagens()).toEqual({ lidas: 1, emConferencia: 1, naoEnviadas: 1 })
+    expect(leitura.contagens()).toEqual({ lidas: 1, emConferencia: 1, naoEnviadas: 1, enviando: 0 })
     expect(textoDasContagensLocais(leitura.contagens())).toBe('1 lidas · 1 em conferência · 1 não enviadas')
+  })
+
+  it('a contagem `enviando` conta a folha que espera vaga e a que está no ar, e sai com a resposta; o texto das contagens não a mostra', async () => {
+    const { leitura, envios, vazio } = montar()
+    leitura.receber(lida(codigo(1)))
+    leitura.receber(lida(codigo(2)))
+    expect(leitura.contagens()).toEqual({ lidas: 0, emConferencia: 0, naoEnviadas: 0, enviando: 2 })
+    expect(textoDasContagensLocais(leitura.contagens())).toBe('0 lidas · 0 em conferência · 0 não enviadas')
+    envios[0]?.resolver()
+    await vazio()
+    expect(leitura.contagens().enviando).toBe(1)
+    envios[1]?.resolver()
+    await vazio()
+    expect(leitura.contagens()).toEqual({ lidas: 2, emConferencia: 0, naoEnviadas: 0, enviando: 0 })
   })
 })
 
@@ -265,7 +279,7 @@ describe('a folha recusada', () => {
     leitura.receber(lida(codigo(1), [letra(1, 'B')]))
     expect(envios).toHaveLength(1)
     expect(textos(leitura)).toEqual([{ principal: 'Ana Souza', detalhe: 'Não foi possível salvar. Escolha a foto desta folha de novo.' }])
-    expect(leitura.contagens()).toEqual({ lidas: 0, emConferencia: 0, naoEnviadas: 1 })
+    expect(leitura.contagens()).toEqual({ lidas: 0, emConferencia: 0, naoEnviadas: 1, enviando: 0 })
   })
 
   it('a foto escolhida de novo, com as mesmas marcas, manda um novo PUT', async () => {

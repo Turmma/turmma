@@ -4982,3 +4982,9 @@ Recomendações dos revisores da 18.0 (`tasks/prd-prova-no-papel/18_task.md`, 1�
 - [ ] (prova-no-papel, 18.0, privacy-guardian, 1ª) **Levar o texto "Anulada (conta como erro)" para `@educa/shared`.** Ele está em `aprovar.ts`, em `painel-no-papel.ts` e em `atividade.ts` (`ROTULO_DA_ANULADA`); as áreas do professor e do aluno não se importam. Entra numa tarefa que toque as duas áreas, porque mudar o pacote compartilhado não cabe em poucas linhas
 - [ ] (prova-no-papel, 18.0, frontend-reviewer, 1ª) **Quando a vitrine ganhar a prova no papel, fotografar a tela do aluno (antes e depois da aprovação) na próxima revisão visual.** A semente da vitrine (`tools/vitrine/escola.ts`) não tem prova no papel; a 18.0 fotografou com um spec descartável. Dono: Validador
 - [ ] (prova-no-papel, 18.0, test-engineer, 2ª) **Olhar a anotação "leitura da Ana" do caso `a leitura da prova da Ana, no ar quando ela sai…` (`e2e/aluno-prova-no-papel.spec.ts`) em algumas execuções da esteira.** Ela diz se a resposta atrasada foi entregue à página ou abortada por ela; nas execuções locais foi entregue, nos dois projetos. Se na esteira for sempre "abortada", o título do caso deve prometer só isso. Dono: Validador
+
+## Da correção 2026-11-30-leitura-com-folha-enviando (a folha "Enviando" na saída da leitura), fora dela
+
+Recomendações dos revisores da correção (`tasks/correcoes/2026-11-30-leitura-com-folha-enviando.md`, 1ª rodada) que não entraram.
+
+- [ ] (correção leitura-com-folha-enviando, test-engineer, 1ª) **O caso do chunk que rejeita não clica em "Tentar de novo" nem prova a segunda tentativa passando** (`LeituraDeFolhas.test.tsx`). O clique e a nova tentativa já estão provados no caso do Worker que não abre; o que a correção muda no `import()` é o aviso e o "Recarregar a página" (dono: Implementador)

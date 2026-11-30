@@ -21,6 +21,7 @@ export const TEXTO_DA_LISTA_NAO_CARREGADA = 'Não foi possível carregar a turma
 export const TEXTO_PREPARANDO_A_LEITURA = 'Preparando a leitura…'
 export const TEXTO_DO_LEITOR_QUE_NAO_ABRIU = 'Não foi possível preparar a leitura. Tente de novo.'
 export const TEXTO_DA_FOLHA_RECUSADA = 'Não foi possível salvar. Escolha a foto desta folha de novo.'
+export const TEXTO_CAMERA_SEM_FOLHA = 'Aponte a câmera para uma folha inteira, com o código à vista.'
 export const TEXTO_SEM_CAMERA = 'Sem câmera. Escolha as fotos das folhas.'
 /** O aviso fixo junto do seletor de fotos: a foto da galeria nasce fora do produto, e ela leva o nome do aluno (AIA, N20). */
 export const AVISO_DA_GALERIA = 'Essas fotos têm o nome dos alunos. Apague-as do aparelho e da nuvem depois da leitura.'
@@ -48,6 +49,8 @@ export interface ContagensLocais {
   readonly lidas: number
   readonly emConferencia: number
   readonly naoEnviadas: number
+  /** A folha que espera vaga na fila ou está no ar: não entra no texto das contagens (RF14), mas sair da leitura a perderia (`fila.stop()`), e por isso conta como pendente na saída (regra 80, item 6). */
+  readonly enviando: number
 }
 
 /** As contagens de quem está lendo, em texto (RF14): "2 lidas · 1 em conferência · 0 não enviadas". Quem lê vê o que é dele agora; o painel soma o que a API já tem. */
@@ -211,6 +214,7 @@ const contagensDasLinhas = (linhas: readonly LeituraRow[]): ContagensLocais => (
   lidas: linhas.filter((linha) => linha.estado === 'lida' || linha.estado === 'mantida').length,
   emConferencia: linhas.filter((linha) => linha.estado === 'conferir' || linha.estado === 'diferente').length,
   naoEnviadas: linhas.filter((linha) => linha.estado === 'nao_enviada' || linha.estado === 'recusada').length,
+  enviando: linhas.filter((linha) => linha.estado === 'enviando').length,
 })
 
 /** O que não é folha da lista (a que não é desta prova, a dica, a foto que o navegador não abriu) entra no topo. O quadro seguinte da câmera, com o mesmo problema à frente dela, não acrescenta outra linha igual: `undefined`. */

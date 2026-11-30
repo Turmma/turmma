@@ -40,12 +40,13 @@ const leitor = vi.hoisted(() => ({
   encerrar: vi.fn(),
   abriu: vi.fn(),
 }))
-vi.mock('./leitor/abrir-leitor', () => ({
+const LEITOR_FALSO = {
   openLeitorDeFolha: () => {
     leitor.abriu()
     return { read: leitor.read, encerrar: leitor.encerrar }
   },
-}))
+}
+vi.mock('./leitor/abrir-leitor', () => LEITOR_FALSO)
 
 const id = (n: number) => `0197a1c0-0000-7000-8000-${String(n).padStart(12, '0')}`
 const APLICADA = id(1)
@@ -173,6 +174,24 @@ describe('LeituraDeFolhas: a câmera e o seletor', () => {
     expect((document.querySelector('video') as HTMLVideoElement).srcObject).toBe(fluxo)
     expect(HTMLMediaElement.prototype.play).toHaveBeenCalled()
     expect(pedirCamera).toHaveBeenCalledWith({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+  })
+
+  it('com a câmera ligada e nenhuma linha, diz "Aponte a câmera para uma folha inteira, com o código à vista.", e a primeira linha da lista o tira', async () => {
+    let liberar: (fluxo: MediaStream) => void = () => undefined
+    pedirCamera.mockImplementationOnce(() => new Promise<MediaStream>((resolver) => (liberar = resolver)))
+    montar()
+    // Pedindo a câmera (a tela já com a lista e sem nenhuma linha), a dica ainda não vale.
+    await screen.findByText('Pedindo a câmera…')
+    expect(screen.queryByText('Aponte a câmera para uma folha inteira, com o código à vista.')).toBeNull()
+    await act(async () => {
+      liberar({ getTracks: () => [] } as unknown as MediaStream)
+    })
+    expect(await screen.findByText('Aponte a câmera para uma folha inteira, com o código à vista.')).toBeTruthy()
+    leitor.read.mockResolvedValueOnce(lidaDe(1))
+    await pronto()
+    await userEvent.upload(entradaDeFotos(), [foto()])
+    expect(await screen.findByText('Lida: Ana Souza')).toBeTruthy()
+    expect(screen.queryByText('Aponte a câmera para uma folha inteira, com o código à vista.')).toBeNull()
   })
 
   it('a câmera negada diz "Sem câmera. Escolha as fotos das folhas." e o seletor segue à mão', async () => {
@@ -500,6 +519,46 @@ describe('LeituraDeFolhas: o que mais leva a confirmar, o "Sair" e o "Voltar"', 
     expect(voltar).not.toHaveBeenCalled()
   })
 
+  it('a folha "Enviando" que a API não responde faz "Terminar a leitura" e o "Voltar" confirmar, e fechar a aba avisar', async () => {
+    montar(lista(), { put: () => new Promise<FakeResponse>(() => undefined) })
+    leitor.read.mockResolvedValueOnce(lidaDe(1))
+    await pronto()
+    await userEvent.upload(entradaDeFotos(), [foto()])
+    expect(await screen.findByText('Enviando: Ana Souza')).toBeTruthy()
+    const evento = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(evento)
+    expect(evento.defaultPrevented).toBe(true)
+    const voltar = vi.spyOn(window.history, 'back').mockImplementation(() => undefined)
+    vi.spyOn(window.history, 'length', 'get').mockReturnValue(3)
+    await userEvent.click(screen.getByRole('button', { name: 'Terminar a leitura' }))
+    const dialogo = await screen.findByRole('alertdialog')
+    expect(within(dialogo).getByText('As folhas que ainda não foram enviadas ou conferidas precisam ser lidas de novo.')).toBeTruthy()
+    expect(within(dialogo).getByText('Enviando').nextElementSibling?.textContent).toBe('1')
+    expect(voltar).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar lendo' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Voltar' }))
+    expect(await screen.findByRole('alertdialog')).toBeTruthy()
+    expect(voltar).not.toHaveBeenCalled()
+  })
+
+  it('as folhas "Enviando", a que espera vaga e as que estão no ar, contam todas ao sair', async () => {
+    const CINCO = [...TURMA, aluno(3, 'Caio Rocha'), aluno(4, 'Dora Alves'), aluno(5, 'Eva Costa')]
+    const rede = montar(lista(CINCO), { put: () => new Promise<FakeResponse>(() => undefined) })
+    for (const n of [3, 4, 5]) rede.responderPor(`${BASE}/leituras/${codigo(n)}`, () => new Promise<FakeResponse>(() => undefined))
+    for (const n of [1, 2, 3, 4, 5]) leitor.read.mockResolvedValueOnce(lidaDe(n))
+    await pronto()
+    await userEvent.upload(entradaDeFotos(), [1, 2, 3, 4, 5].map((n) => foto(`${String(n)}.jpg`)))
+    expect(await screen.findByText('Enviando: Eva Costa')).toBeTruthy()
+    // Quatro no ar, e a quinta espera vaga: nenhuma das cinco pode sair sem perguntar.
+    await waitFor(() => expect(rede.chamadas.filter((chamada) => chamada.metodo === 'PUT')).toHaveLength(4))
+    const voltar = vi.spyOn(window.history, 'back').mockImplementation(() => undefined)
+    vi.spyOn(window.history, 'length', 'get').mockReturnValue(3)
+    await userEvent.click(screen.getByRole('button', { name: 'Terminar a leitura' }))
+    const dialogo = await screen.findByRole('alertdialog')
+    expect(within(dialogo).getByText('Enviando').nextElementSibling?.textContent).toBe('5')
+    expect(voltar).not.toHaveBeenCalled()
+  })
+
   it('o "Sair" da casca está à vista, é o mesmo da casca, e diz "Saindo…" enquanto sai', async () => {
     const sair = vi.fn()
     montar(lista(), { casca: { sair, saindo: false } })
@@ -548,6 +607,8 @@ describe('LeituraDeFolhas: o leitor que não abre', () => {
     expect(aviso.textContent).toBe('Não foi possível preparar a leitura. Tente de novo.')
     expect(screen.queryByText('Preparando a leitura…')).toBeNull()
     expect(screen.getByRole('button', { name: 'Escolher fotos' }).hasAttribute('disabled')).toBe(true)
+    // O Worker que não abriu tem as mesmas duas saídas do chunk que não baixou.
+    expect(screen.getByRole('button', { name: 'Recarregar a página' })).toBeTruthy()
     act(() => void fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' })))
     expect(screen.getByText('Preparando a leitura…')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
@@ -555,6 +616,32 @@ describe('LeituraDeFolhas: o leitor que não abre', () => {
     expect(screen.queryByText('Preparando a leitura…')).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(leitor.abriu).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('LeituraDeFolhas: o chunk do leitor que não baixa', () => {
+  it('o chunk que rejeita diz o que fazer, com "Tentar de novo" e "Recarregar a página", que recarrega de verdade', async () => {
+    // O chunk que não baixou: a fábrica lança, e o `import()` da tela rejeita. Volta ao leitor falso no fim.
+    vi.doMock('./leitor/abrir-leitor', () => {
+      throw new Error('o chunk não baixou')
+    })
+    const recarregar = vi.fn()
+    const original = window.location
+    vi.stubGlobal('location', { ...window.location, reload: recarregar })
+    try {
+      montar()
+      const aviso = await screen.findByRole('alert')
+      expect(aviso.textContent).toBe('Não foi possível preparar a leitura. Tente de novo.')
+      expect(leitor.abriu).not.toHaveBeenCalled()
+      expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Escolher fotos' }).hasAttribute('disabled')).toBe(true)
+      expect(recarregar).not.toHaveBeenCalled()
+      await userEvent.click(screen.getByRole('button', { name: 'Recarregar a página' }))
+      expect(recarregar).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.stubGlobal('location', original)
+      vi.doMock('./leitor/abrir-leitor', () => LEITOR_FALSO)
+    }
   })
 })
 
