@@ -1,0 +1,414 @@
+{
+  "comoFoiFeita": "As 18 fotos de celular e webcam da parada 19.1 (turma sintética, folhas impressas e preenchidas à caneta, 30/11/2026), fora do repositório. Cada JPEG é a foto reduzida a 960 × 1280 (o que o worker entrega ao leitor, foto em pé) e recortada na folha com ~11 mm além das marcas de canto, sem nenhum metadado: ffmpeg -i folha-NN.jpg -map_metadata -1 -vf scale=960:1280:flags=area,crop=<w>:<h>:<x>:<y> -q:v 4 folha-real-NN.jpg, com [x, y, w, h] em \"recorte\". A foto sai recortada na folha, com bordas do fundo da casa onde a folha está torta (a estampa da colcha nas 01 e 04, a caneta nas 06 e 17); a foto inteira, sem recorte, não entra no repositório público.",
+  "verdade": "letras: a letra do papel, tirada da foto, uma por questão (- é o branco, ? a questão sem resposta única, que o leitor leva à conferência). \"roteiro\" é o que o roteiro.md pedia, e diverge de propósito: é anotação, nunca o erro do leitor. \"duvidas\": conferência obrigatória; \"conferenciaAceita\": letra do papel ou conferência.",
+  "folhas": [
+    {
+      "arquivo": "folha-real-01.jpg",
+      "codigo": "GWRHCV0NY6X2",
+      "grupo": "boa",
+      "como": "reta, no celular",
+      "letras": "ABBCDCBABC",
+      "duvidas": [],
+      "conferenciaAceita": [],
+      "roteiro": "DBDBABDACD",
+      "recorte": [
+        234,
+        356,
+        527,
+        699
+      ],
+      "recorteN": [
+        562,
+        854,
+        1265,
+        1678
+      ]
+    },
+    {
+      "arquivo": "folha-real-02.jpg",
+      "codigo": "NMJ3N0M1E1GK",
+      "grupo": "boa",
+      "como": "reta, no celular",
+      "letras": "AABCBADCAB",
+      "duvidas": [],
+      "conferenciaAceita": [],
+      "roteiro": "ACBBDBBCDC",
+      "recorte": [
+        263,
+        347,
+        543,
+        756
+      ],
+      "recorteN": [
+        631,
+        833,
+        1303,
+        1814
+      ]
+    },
+    {
+      "arquivo": "folha-real-03.jpg",
+      "codigo": "QNY7VJT0NXH5",
+      "grupo": "boa",
+      "como": "reta, no celular",
+      "letras": "BCBABDCABD",
+      "duvidas": [],
+      "conferenciaAceita": [],
+      "roteiro": "DAADCBBAAD",
+      "recorte": [
+        245,
+        278,
+        563,
+        781
+      ],
+      "recorteN": [
+        588,
+        667,
+        1351,
+        1874
+      ]
+    },
+    {
+      "arquivo": "folha-real-04.jpg",
+      "codigo": "WJ7CZ1JPV90R",
+      "grupo": "boa",
+      "como": "reta, no celular",
+      "letras": "CDBABCDCBA",
+      "duvidas": [],
+      "conferenciaAceita": [],
+      "roteiro": "AAABBBCAAD",
+      "recorte": [
+        255,
+        242,
+        572,
+        766
+      ],
+      "recorteN": [
+        612,
+        581,
+        1373,
+        1838
+      ]
+    },
+    {
+      "arquivo": "folha-real-05.jpg",
+      "codigo": "MKTARHEGCSG8",
+      "grupo": "boa",
+      "como": "reta, no celular",
+      "letras": "BACDCBABCD",
+      "duvidas": [],
+      "conferenciaAceita": [],
+      "roteiro": "BBBDBDCAAD",
+      "recorte": [
+        229,
+        178,
+        650,
+        929
+      ],
+      "recorteN": [
+        550,
+        427,
+        1560,
+        2230
+      ]
+    },
+    {
+      "arquivo": "folha-real-06.jpg",
+      "codigo": "JB99AX0ZRW63",
+      "grupo": "boa",
+      "como": "reta, no celular",
+      "letras": "ABCADCBADC",
+      "duvidas": [],
+      "conferenciaAceita": [],
+      "roteiro": "BADACBDDDB",
+      "recorte": [
+        113,
+        172,
+        726,
+        997
+      ],
+      "recorteN": [
+        271,
+        413,
+        1742,
+        2393
+      ]
+    },
+    {
+      "arquivo": "folha-real-07.jpg",
+      "codigo": "03YTKH83W895",
+      "grupo": "boa",
+      "como": "torta (a folha girada uns 10 a 15°), no celular",
+      "letras": "DCCABCDCBA",
+      "duvidas": [],
+      "conferenciaAceita": [],
+      "roteiro": "DACCBACAAC",
+      "recorte": [
+        175,
+        194,
+        668,
+        915
+      ],
+      "recorteN": [
+        420,
+        466,
+        1603,
+        2196
+      ]
+    },
+    {
+      "arquivo": "folha-real-08.jpg",
+      "codigo": "C4K9241P6E1T",
+      "grupo": "boa",
+      "como": "torta (a folha girada uns 10 a 15°), no celular",
+      "letras": "BBCCAABDDC",
+      "duvidas": [],
+      "conferenciaAceita": [],
+      "roteiro": "BCADDDDDBA",
+      "recorte": [
+        151,
+        218,
+        668,
+        899
+      ],
+      "recorteN": [
+        362,
+        523,
+        1603,
+        2158
+      ]
+    },
+    {
+      "arquivo": "folha-real-09.jpg",
+      "codigo": "P89W9PM80FM2",
+      "grupo": "boa",
+      "como": "torta (a folha girada uns 10 a 15°), no celular",
+      "letras": "ACADACBACD",
+      "duvidas": [],
+      "conferenciaAceita": [],
+      "roteiro": "AABBCBDBAD",
+      "recorte": [
+        168,
+        204,
+        683,
+        916
+      ],
+      "recorteN": [
+        403,
+        490,
+        1639,
+        2198
+      ]
+    },
+    {
+      "arquivo": "folha-real-10.jpg",
+      "codigo": "3GCJXHEH1FYB",
+      "grupo": "boa",
+      "como": "com sombra (a mão ou o celular sombreando parte da folha), no celular",
+      "letras": "DCBABCDCBA",
+      "duvidas": [],
+      "conferenciaAceita": [],
+      "roteiro": "CBCADCDADC",
+      "recorte": [
+        205,
+        194,
+        646,
+        867
+      ],
+      "recorteN": [
+        492,
+        466,
+        1550,
+        2081
+      ]
+    },
+    {
+      "arquivo": "folha-real-11.jpg",
+      "codigo": "E7QZYHF6TJYH",
+      "grupo": "boa",
+      "como": "com sombra (a mão ou o celular sombreando parte da folha), no celular",
+      "letras": "DABACCDBAD",
+      "duvidas": [],
+      "conferenciaAceita": [],
+      "roteiro": "DABBDDAAAC",
+      "recorte": [
+        81,
+        113,
+        775,
+        1031
+      ],
+      "recorteN": [
+        194,
+        271,
+        1860,
+        2474
+      ]
+    },
+    {
+      "arquivo": "folha-real-12.jpg",
+      "codigo": "000V23R4SRJS",
+      "grupo": "boa",
+      "como": "amassada (amasse a folha e alise antes de fotografar), no celular",
+      "letras": "DACCDCDDBA",
+      "duvidas": [],
+      "conferenciaAceita": [],
+      "roteiro": "CAABBBBDBA",
+      "recorte": [
+        157,
+        198,
+        682,
+        907
+      ],
+      "recorteN": [
+        377,
+        475,
+        1637,
+        2177
+      ]
+    },
+    {
+      "arquivo": "folha-real-13.jpg",
+      "codigo": "MRATKVW4GXYY",
+      "grupo": "boa",
+      "como": "na webcam do notebook ou do Chromebook",
+      "letras": "DACAC-BDBD",
+      "duvidas": [],
+      "conferenciaAceita": [],
+      "roteiro": "CDADCACCDC",
+      "recorte": [
+        154,
+        177,
+        637,
+        868
+      ],
+      "recorteN": [
+        370,
+        425,
+        1529,
+        2083
+      ]
+    },
+    {
+      "arquivo": "folha-real-14.jpg",
+      "codigo": "C894HXHN2ET2",
+      "grupo": "boa",
+      "como": "na webcam do notebook ou do Chromebook",
+      "letras": "BDCBCDACDC",
+      "duvidas": [],
+      "conferenciaAceita": [],
+      "roteiro": "DCBDBDABCA",
+      "recorte": [
+        172,
+        208,
+        629,
+        852
+      ],
+      "recorteN": [
+        413,
+        499,
+        1510,
+        2045
+      ]
+    },
+    {
+      "arquivo": "folha-real-15.jpg",
+      "codigo": "RA60FF6JGHAB",
+      "grupo": "duvida",
+      "como": "reta, no celular",
+      "letras": "DC-BDCCDDA",
+      "duvidas": [],
+      "conferenciaAceita": [],
+      "roteiro": "DBBBDBCAAA",
+      "recorte": [
+        146,
+        180,
+        660,
+        912
+      ],
+      "nota": "o roteiro pedia duas marcas na questão 7; no papel há só a letra C",
+      "recorteN": [
+        350,
+        432,
+        1584,
+        2189
+      ]
+    },
+    {
+      "arquivo": "folha-real-16.jpg",
+      "codigo": "9N0SR2Z2BT16",
+      "grupo": "duvida",
+      "como": "reta, no celular",
+      "letras": "DCB?-BABCD",
+      "duvidas": [
+        4
+      ],
+      "conferenciaAceita": [
+        3
+      ],
+      "roteiro": "BADADCDCAB",
+      "recorte": [
+        146,
+        192,
+        660,
+        904
+      ],
+      "nota": "questão 4: duas bolinhas cheias (A e D); questão 3: B em círculo rabiscado, de interior claro (letra ou conferência)",
+      "recorteN": [
+        350,
+        461,
+        1584,
+        2170
+      ]
+    },
+    {
+      "arquivo": "folha-real-17.jpg",
+      "codigo": "365444NM60VB",
+      "grupo": "duvida",
+      "como": "reta, no celular",
+      "letras": "ABBCDCABCD",
+      "duvidas": [],
+      "conferenciaAceita": [
+        6,
+        7
+      ],
+      "roteiro": "CCCDBACCDA",
+      "recorte": [
+        217,
+        312,
+        606,
+        831
+      ],
+      "nota": "borrões fracos de caneta perto de B na questão 6 e um anel claro em D na questão 7: o papel diz C e A, e a conferência também serve",
+      "recorteN": [
+        521,
+        749,
+        1454,
+        1994
+      ]
+    },
+    {
+      "arquivo": "folha-real-18.jpg",
+      "codigo": "J1S0MRJXQQNE",
+      "grupo": "duvida",
+      "como": "reta, no celular",
+      "letras": "DDCDBCDCAA",
+      "duvidas": [],
+      "conferenciaAceita": [],
+      "roteiro": "ABCBCBDBBC",
+      "recorte": [
+        254,
+        323,
+        583,
+        795
+      ],
+      "nota": "o roteiro pedia lápis fraco na questão 8; no papel há a letra C, a caneta, e borrões de tinta fora das bolinhas",
+      "recorteN": [
+        610,
+        775,
+        1399,
+        1908
+      ]
+    }
+  ],
+  "comoFoiFeitaAN": "As mesmas 18 fotos, reduzidas a 3072 px no lado maior (a escala em que o produto abre a foto, LADO_MAIOR_DO_BITMAP_PX) em vez de 1280, em a-3072/: ffmpeg -i folha-NN.jpg -map_metadata -1 -vf scale=2304:3072:flags=area,crop=<w>:<h>:<x>:<y> -q:v 4, com [x, y, w, h] em \"recorteN\" (o recorte de 1280 vezes 2,4), e o comentário (COM) do codificador tirado depois. Nenhum metadado."
+}

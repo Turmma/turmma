@@ -106,11 +106,11 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
   - [x] 18.2 `docs/interface.md` §2 e o roteiro da demonstração conferido
   - [x] 18.3 Testes: RF17 na tela; o e2e `chromebook` do `cenarios.md` §7
 
-- [ ] **19.0 — O leitor calibrado nas 18 folhas reais, com a taxa declarada e o tempo do RF10**
+- [x] **19.0 — O leitor calibrado nas 18 folhas reais, com a taxa declarada e o tempo do RF10**
   - [x] 19.1 O Joaquim imprime, preenche e fotografa as folhas (`cenarios.md` §3): 18 das 24, decisão de 30/11
-  - [ ] 19.2 JPEG sem EXIF, recortado, e o JSON das letras do papel
-  - [ ] 19.3 Calibração das constantes, nunca abaixo de 0,60
-  - [ ] 19.4 Testes: a taxa nas reais; a medida do RF10
+  - [x] 19.2 JPEG sem EXIF, recortado, e o JSON das letras do papel
+  - [x] 19.3 Calibração das constantes, nunca abaixo de 0,60
+  - [x] 19.4 Testes: a taxa nas reais; a medida do RF10
 
 ## Dependências e paralelismo
 
@@ -184,8 +184,8 @@ Do `ROADMAP.md` (F6b), detalhado:
 - A reimpressão troca o código e o antigo deixa de valer (RF4; 3.0, 12.0)
 - A leitura roda no navegador e a imagem não sai do aparelho: nenhuma rota aceita imagem, nada no armazenamento do
   navegador (RF6, D89; 5.0, 15.0)
-- Nenhuma letra duvidosa entra sem conferência; ao menos 90% das folhas boas saem sem ela, no conjunto gerado e no
-  real (RF8; 14.0, 16.0, 19.0); uma folha em até 2 s no celular e 4 s no Chromebook (RF10; 19.0)
+- Nenhuma letra duvidosa entra sem conferência; ao menos 90% das folhas boas saem sem ela no conjunto gerado, e no
+  real, a 3072 px, a taxa medida e declarada, 7 das 14 (RF8, decisões de 30/11; 14.0, 16.0, 19.0); uma folha em até 2 s no celular e 4 s no Chromebook (RF10; 19.0)
 - A folha que não é desta prova tem uma resposta só (RF7; 5.0, 15.0); ler de novo não duplica (RF11; 5.0, 16.0)
 - Lançar à mão corrige igual a ler; desfazer é auditado (RF12; 6.0, 13.0)
 - Encerrar corrige pela versão de cada aluno, no lote da prova online, com destaques e o registro da validação com as

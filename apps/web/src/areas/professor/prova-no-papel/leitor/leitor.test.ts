@@ -126,6 +126,29 @@ describe('o leitor da folha, sobre fotos geradas (RF8 e RF9)', () => {
     expect(Math.max(...(segunda?.fracoes ?? [1]))).toBeLessThan(0.1)
   })
 
+  /** A foto de `MARCAS` (8 linhas) lida com a geometria de `linhas` linhas: as de baixo não têm contorno impresso na foto, e por isso não registram. */
+  function lerComALinhasDeGeometria(linhas: number): ResultadoDaLeitura {
+    const foto = generateFotoDeTeste({ codigo: CODIGO, marcas: MARCAS, deformacao: { rotacaoGraus: 3 }, seed: 7 })
+    return readFolha(foto, geometriaDaFolha(linhas))
+  }
+
+  it('folha com menos da metade das linhas registradas, marcas e QR lidos: lida, com todas as questões à conferência, as registradas também (Tech Spec §5.4)', () => {
+    // 8 linhas com contorno de 17: 8 × 2 < 17.
+    const leitura = lerComALinhasDeGeometria(17)
+    if (leitura.tipo !== 'lida') throw new Error('a folha sem registro não pode voltar a "não lida"')
+    expect(leitura.codigo).toBe(CODIGO)
+    expect(leitura.questoes).toHaveLength(17)
+    expect(leitura.questoes.every((q) => q.leitura.resultado === 'conferencia' && q.recorte !== undefined)).toBe(true)
+  })
+
+  it('com a metade das linhas registrada (8 de 16), as registradas leem como o desenho e só as sem contorno vão à conferência', () => {
+    const leitura = lerComALinhasDeGeometria(16)
+    if (leitura.tipo !== 'lida') throw new Error('não leu')
+    const lido = leitura.questoes.map((q) => (q.leitura.resultado === 'letra' ? q.leitura.letra : q.leitura.resultado === 'branco' ? '-' : '?'))
+    expect(lido.slice(0, 8).join('')).toBe('AB-DC-BA')
+    expect(lido.slice(8).every((r) => r === '?')).toBe(true)
+  })
+
   /** A mesma foto com a marca em tinta clara: onde a foto difere da folha sem as marcas, o cinza passa a ser, no mínimo, `razao` do papel. */
   function fotoComLapisFraco(razao: number): ImagemCinza {
     const marcas: readonly QuestaoDesenhada[] = [[{ alternativa: 0, fracao: 1 }], [{ alternativa: 1, fracao: 1 }], [], [{ alternativa: 3, fracao: 1 }]]
@@ -142,11 +165,18 @@ describe('o leitor da folha, sobre fotos geradas (RF8 e RF9)', () => {
     return leitura.questoes.map((q) => (q.leitura.resultado === 'letra' ? `letra ${q.leitura.letra}` : q.leitura.resultado))
   }
 
-  it('lápis fraco: a bolinha cheia em tinta a 0,5 ou a 0,75 do papel vai à conferência; a 0,35 ainda é letra; a 0,9 é branco (o limite de baixo, a calibrar na 19.0)', () => {
+  it('lápis fraco, com a tinta plena a 0,22 do papel: a bolinha cheia em tinta até 0,45 do papel é letra, a 0,55 e além vai à conferência, e a clara de 0,88 em diante é branco', () => {
+    // Os dois lados do limite de 0,60 da fração escura: a tinta a 0,45 mede 0,69, e a 0,55, 0,57 (a 0,50 mede 0,63, rente demais ao limite para um caso).
     expect(resultados(fotoComLapisFraco(0.2))).toEqual(['letra A', 'letra B', 'branco', 'letra D'])
     expect(resultados(fotoComLapisFraco(0.35))).toEqual(['letra A', 'letra B', 'branco', 'letra D'])
-    expect(resultados(fotoComLapisFraco(0.5))).toEqual(['conferencia', 'conferencia', 'branco', 'conferencia'])
-    expect(resultados(fotoComLapisFraco(0.75))).toEqual(['conferencia', 'conferencia', 'branco', 'conferencia'])
+    expect(resultados(fotoComLapisFraco(0.45))).toEqual(['letra A', 'letra B', 'branco', 'letra D'])
+    expect(resultados(fotoComLapisFraco(0.55))).toEqual(['conferencia', 'conferencia', 'branco', 'conferencia'])
     expect(resultados(fotoComLapisFraco(0.9))).toEqual(['branco', 'branco', 'branco', 'branco'])
+  })
+
+  it('a tinta clara nunca vira letra: de 0,55 a 0,85 do papel, toda bolinha cheia vai à conferência, sem letra no meio do caminho', () => {
+    for (const razao of [0.55, 0.65, 0.75, 0.85]) {
+      expect(resultados(fotoComLapisFraco(razao)), `tinta a ${String(razao)} do papel`).toEqual(['conferencia', 'conferencia', 'branco', 'conferencia'])
+    }
   })
 })

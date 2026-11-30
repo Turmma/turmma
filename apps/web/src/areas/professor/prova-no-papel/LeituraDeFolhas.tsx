@@ -27,6 +27,7 @@ import {
   type LeituraRow,
 } from './leitura-de-folhas'
 import type { LeitorDeFolha } from './leitor/abrir-leitor'
+import { LADO_MAIOR_DO_BITMAP_PX } from './leitor/constantes'
 import type { RespostaDeLeitura } from './leitor/protocolo'
 
 /**
@@ -38,8 +39,8 @@ import type { RespostaDeLeitura } from './leitor/protocolo'
  */
 const PRAZO_DA_LEITURA_MS = 15_000
 const ESPERA_ENTRE_QUADROS_MS = 250
-/** O lado maior do quadro da câmera que vai ao worker: ele reduz de novo, mas o bitmap que cruza a fronteira já nasce no tamanho de leitura. */
-const LADO_DO_QUADRO_PX = 1280
+/** O lado maior do quadro da câmera que vai ao worker: ele reduz de novo, mas o bitmap que cruza a fronteira já nasce no tamanho de leitura (3072 px, Tech Spec §5.4, "A resolução"). */
+const LADO_DO_QUADRO_PX = LADO_MAIOR_DO_BITMAP_PX
 
 type SituacaoDaCamera = 'pedindo' | 'ligada' | 'sem_camera'
 
@@ -83,7 +84,7 @@ function useCamera(): { readonly situacao: SituacaoDaCamera; readonly video: Ref
       abrindo = true
       try {
         // O aparelho sem câmera (ou a página sem contexto seguro) lança aqui, e cai no mesmo lugar da câmera negada.
-        const fluxo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+        const fluxo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: LADO_DO_QUADRO_PX } }, audio: false })
         if (!vivo || document.visibilityState === 'hidden') {
           for (const trilha of fluxo.getTracks()) trilha.stop()
           return

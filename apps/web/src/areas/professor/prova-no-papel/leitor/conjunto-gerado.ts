@@ -57,7 +57,10 @@ function codigoSorteado(sorteador: Sorteador): string {
   return codigo
 }
 
-function folhaDoConjunto(indice: number): FolhaDoConjunto {
+/** A foto do conjunto na altura pedida, com a proporção de 3 por 4 da padrão (960 × 1280): `undefined` deixa o tamanho padrão do gerador. */
+const tamanhoDaFoto = (altura: number | undefined): { larguraPx?: number; alturaPx?: number } => (altura === undefined ? {} : { larguraPx: Math.round((altura * 3) / 4), alturaPx: altura })
+
+function folhaDoConjunto(indice: number, alturaDaFoto: number | undefined): FolhaDoConjunto {
   const sorteador = createSorteador(SEMENTE_DO_CONJUNTO + indice)
   const grupo = indice < FOLHAS_BOAS_DO_CONJUNTO ? 'boa' : 'duvida'
   const linhas = sorteador.inteiroEntre(8, 20)
@@ -71,11 +74,14 @@ function folhaDoConjunto(indice: number): FolhaDoConjunto {
       if (!questoesDeDuvida.includes(posicao + 1)) questoesDeDuvida.push(posicao + 1)
     }
   }
-  const pedido: PedidoDeFoto = { codigo: codigoSorteado(sorteador), marcas, deformacao: deformacaoSorteada(sorteador), seed: SEMENTE_DO_CONJUNTO + indice }
+  const pedido: PedidoDeFoto = { codigo: codigoSorteado(sorteador), marcas, deformacao: deformacaoSorteada(sorteador), seed: SEMENTE_DO_CONJUNTO + indice, ...tamanhoDaFoto(alturaDaFoto) }
   return { grupo, pedido, esperado: marcas.map(esperadoDaQuestao), questoesDeDuvida: questoesDeDuvida.sort((a, b) => a - b) }
 }
 
-/** As 200 folhas do conjunto, sempre as mesmas: 120 boas (uma letra por questão, ou branco) e 80 com ao menos uma questão em dúvida. */
-export function conjuntoGerado(): FolhaDoConjunto[] {
-  return Array.from({ length: FOLHAS_BOAS_DO_CONJUNTO + FOLHAS_COM_DUVIDA_DO_CONJUNTO }, (_, indice) => folhaDoConjunto(indice))
+/**
+ * As 200 folhas do conjunto, sempre as mesmas: 120 boas (uma letra por questão, ou branco) e 80 com ao menos uma questão em dúvida. `alturaDaFoto` muda só o tamanho da
+ * foto (a 19.0 as lê também a 3072, o `LADO_MAIOR_DO_BITMAP_PX` do produto): o desenho, as marcas e o esperado são os mesmos, e por isso o que uma folha pede não muda com a escala.
+ */
+export function conjuntoGerado(alturaDaFoto?: number): FolhaDoConjunto[] {
+  return Array.from({ length: FOLHAS_BOAS_DO_CONJUNTO + FOLHAS_COM_DUVIDA_DO_CONJUNTO }, (_, indice) => folhaDoConjunto(indice, alturaDaFoto))
 }

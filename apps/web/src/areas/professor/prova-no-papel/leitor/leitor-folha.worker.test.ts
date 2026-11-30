@@ -1,10 +1,11 @@
 import { geometriaDaFolha } from '@educa/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cabecalhoDeJpeg } from './cabecalho-de-jpeg.fixture'
 import { generateFotoDeTeste } from './gerar-foto.fixture'
 import type { PedidoDeLeitura, RespostaDeLeitura } from './protocolo'
 
 // O Web Worker de verdade, com os dublês do navegador (`createImageBitmap`, `OffscreenCanvas`) no lugar dos reais: o que se prova aqui é o que o
-// worker faz em volta do leitor, a 1280 px, fechando os bitmaps e respondendo sempre. O leitor em si é provado nas fotos geradas.
+// worker faz em volta do leitor, a 3072 px, fechando os bitmaps e respondendo sempre. O leitor em si é provado nas fotos geradas.
 
 const MARCAS = [[{ alternativa: 1, fracao: 1 }], [], [{ alternativa: 3, fracao: 1 }]]
 const GEOMETRIA = geometriaDaFolha(MARCAS.length)
@@ -87,20 +88,37 @@ afterEach(() => {
 })
 
 describe('o Web Worker do leitor da folha', () => {
-  it('a foto grande é aberta já reduzida a 1280 px de largura (e não no tamanho original), vai ao canvas com a proporção, e o bitmap é fechado', async () => {
+  it('a foto grande é aberta já reduzida a 3072 px no lado maior (e não no tamanho original), em pé como o EXIF a vê, vai ao canvas com a proporção, e o bitmap é fechado', async () => {
     instalarCanvas('existe')
-    const reduzida = bitmap(1280, 960)
+    const reduzida = bitmap(2304, 3072)
     const abrir = vi.fn().mockResolvedValue(reduzida)
     vi.stubGlobal('createImageBitmap', abrir)
     await abrirOWorker()
-    const fonte = new Blob(['x'])
+    // 5712 × 4284 no sensor, girada pelo EXIF: em pé, 4284 × 5712.
+    const fonte = new Blob([cabecalhoDeJpeg({ largura: 5712, altura: 4284, orientacao: 6 })])
     const resposta = await pedir({ id: 5, fonte, geometria: GEOMETRIA, origem: 'foto' })
     expect(abrir).toHaveBeenCalledTimes(1)
-    expect(abrir).toHaveBeenCalledWith(fonte, { resizeWidth: 1280, resizeQuality: 'medium' })
-    expect(canvases).toEqual([{ largura: 1280, altura: 960 }])
+    expect(abrir).toHaveBeenCalledWith(fonte, { resizeWidth: 2304, resizeHeight: 3072, resizeQuality: 'medium' })
+    expect(canvases).toEqual([{ largura: 2304, altura: 3072 }])
     expect(reduzida.close).toHaveBeenCalledTimes(1)
     // O papel em branco que o dublê devolve não tem marca: a resposta é o aviso, no id do pedido.
     expect(resposta).toEqual({ tipo: 'nao_lida', id: 5, aviso: 'folha_inteira' })
+  })
+
+  it('a foto de 800 px fica em 800 (sem resizeWidth, que a ampliaria), e a de 5712 vai a 3072 pelo lado maior, deitada ou em pé', async () => {
+    instalarCanvas('existe')
+    const abrir = vi.fn().mockResolvedValueOnce(bitmap(800, 600)).mockResolvedValueOnce(bitmap(3072, 2304))
+    vi.stubGlobal('createImageBitmap', abrir)
+    await abrirOWorker()
+    const pequena = new Blob([cabecalhoDeJpeg({ largura: 800, altura: 600 })])
+    const deitada = new Blob([cabecalhoDeJpeg({ largura: 5712, altura: 4284 })])
+    await pedir({ id: 1, fonte: pequena, geometria: GEOMETRIA, origem: 'foto' })
+    await pedir({ id: 2, fonte: deitada, geometria: GEOMETRIA, origem: 'foto' })
+    expect(abrir.mock.calls).toEqual([[pequena], [deitada, { resizeWidth: 3072, resizeHeight: 2304, resizeQuality: 'medium' }]])
+    expect(canvases).toEqual([
+      { largura: 800, altura: 600 },
+      { largura: 3072, altura: 2304 },
+    ])
   })
 
   it('a foto do tamanho do leitor é lida: o worker entrega o cinza ao leitor e responde o código e as questões', async () => {
@@ -112,15 +130,15 @@ describe('o Web Worker do leitor da folha', () => {
     expect(canvases).toEqual([{ largura: FOTO.largura, altura: FOTO.altura }])
   })
 
-  it('a foto que já cabe não é ampliada, e a retrato é escalada pelo lado maior', async () => {
+  it('o bitmap que já veio com o tamanho que não cabe (um blob que não é JPEG) vai ao canvas pelo lado maior, e o que cabe não é ampliado', async () => {
     instalarCanvas('existe')
-    vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValueOnce(bitmap(800, 600)).mockResolvedValueOnce(bitmap(2000, 4000)))
+    vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValueOnce(bitmap(800, 600)).mockResolvedValueOnce(bitmap(4000, 8000)))
     await abrirOWorker()
     await pedir({ id: 1, fonte: new Blob(['x']), geometria: GEOMETRIA, origem: 'foto' })
     await pedir({ id: 2, fonte: new Blob(['y']), geometria: GEOMETRIA, origem: 'foto' })
     expect(canvases).toEqual([
       { largura: 800, altura: 600 },
-      { largura: 640, altura: 1280 },
+      { largura: 1536, altura: 3072 },
     ])
   })
 

@@ -2,7 +2,8 @@ import { geometriaDaFolha } from '@educa/shared'
 import { describe, expect, it } from 'vitest'
 import { CONTORNO, GRAFITE, MESA, PAPEL, TINTA_IMPRESSA, esperadoDaQuestao } from './folha-desenhada'
 import { generateFotoDeTeste } from './gerar-foto.fixture'
-import { readFolha } from './leitor'
+import { fracaoEscura } from './bolinhas'
+import { homografiaDeQuatroPontos } from './homografia'
 import { acharMarcasDeCanto } from './marcas-de-canto'
 import { medirTinta } from './tinta'
 import { luzDoPapel } from './imagem'
@@ -28,15 +29,25 @@ describe('o gerador de fotos de teste', () => {
     expect([pequena.largura, pequena.altura, pequena.pixels.length]).toEqual([300, 400, 120_000])
   })
 
-  it('a fração pedida é a fração que o leitor mede no círculo interno, a menos de 0,06 na meia-lua e de 0,08 na rasura (de 0,35 a 0,55)', () => {
+  it('a fração pedida é a fração que o gerador desenha no círculo interno, sem o fechamento da tinta, a menos de 0,06 na meia-lua e de 0,08 na rasura (de 0,35 a 0,55)', () => {
+    // Sem o fechamento: ele engorda a rasura de propósito (a rasura com o fechamento é provada pelas 80 com dúvida a 3072, `conjunto-gerado-a-n.test.ts`); aqui se mede só o que o gerador pinta.
     const fracoes = [0.35, 0.4, 0.45, 0.5, 0.55]
     const marcas = fracoes.flatMap((fracao) => [[{ alternativa: 1, fracao }], [{ alternativa: 3, fracao, forma: 'rasura' as const }]])
-    const leitura = readFolha(generateFotoDeTeste({ codigo: CODIGO, marcas, seed: 3 }), geometriaDaFolha(marcas.length))
-    if (leitura.tipo !== 'lida') throw new Error('não leu')
-    leitura.questoes.forEach((questao, i) => {
-      const pedida = fracoes[Math.floor(i / 2)] as number
-      const alternativa = i % 2 === 0 ? 1 : 3
-      expect(Math.abs((questao.fracoes[alternativa] as number) - pedida), `questão ${String(i + 1)}`).toBeLessThan(i % 2 === 0 ? 0.06 : 0.08)
+    const foto = generateFotoDeTeste({ codigo: CODIGO, marcas, seed: 3 })
+    const tinta = medirTinta(foto)
+    const [cantoDeCima, cantoDeCimaALado, cantoDeBaixoALado, cantoDeBaixo] = acharMarcasDeCanto(tinta, foto.largura, foto.altura) ?? []
+    if (cantoDeCima === undefined || cantoDeCimaALado === undefined || cantoDeBaixoALado === undefined || cantoDeBaixo === undefined) throw new Error('sem as quatro marcas')
+    const geometria = geometriaDaFolha(marcas.length)
+    const [cimaEsquerda, cimaDireita, baixoEsquerda, baixoDireita] = geometria.marcasDeCanto
+    const centro = (m: typeof cimaEsquerda): { x: number; y: number } => ({ x: m.x + m.largura / 2, y: m.y + m.altura / 2 })
+    const h = homografiaDeQuatroPontos([centro(cimaEsquerda), centro(cimaDireita), centro(baixoDireita), centro(baixoEsquerda)], [cantoDeCima, cantoDeCimaALado, cantoDeBaixoALado, cantoDeBaixo])
+    if (h === undefined) throw new Error('sem homografia')
+    fracoes.forEach((pedida, k) => {
+      for (const [i, alternativa] of [[2 * k, 1], [2 * k + 1, 3]] as const) {
+        const bolinha = geometria.bolinhas.find((b) => b.linha === i + 1 && b.alternativa === alternativa)
+        if (bolinha === undefined) throw new Error('sem bolinha')
+        expect(Math.abs(fracaoEscura(tinta, foto.largura, foto.altura, h, bolinha, { x: 0, y: 0 }, 0) - pedida), `questão ${String(i + 1)}`).toBeLessThan(i % 2 === 0 ? 0.06 : 0.08)
+      }
     })
   })
 

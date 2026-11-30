@@ -139,11 +139,34 @@ O `409` com as marcas do RF11 (`leituras/:codigo`) só chega a quem passou por t
   - **A verdade é o papel:** a letra de cada questão no JSON é a que se vê na foto, e não a do `roteiro.md` (o Joaquim
     marcou algumas diferentes de propósito); onde divergem, a do roteiro fica como anotação, nunca como erro do leitor.
     Questão de folha boa com marca de dúvida no papel entra como dúvida, e a folha sai da conta das boas.
-  - **Taxa:** 0 letras erradas sem conferência, e ao menos 13 das 14 boas sem conferência (ao menos 90% das boas no
-    papel, RF8).
+  - **Taxa:** 0 letras erradas sem conferência, e as boas sem conferência a 3072 px são **a medida**, sem mínimo: o número
+    que der a combinação de limite e fechamento escolhida (techspec §5.4, "A resolução"), escrito aqui e no RF8 pela 19.0: **7 das 14** (limite de 0,60, fechamento de 0,25 mm)
+    (decisões de 30/11, nas paradas da 19.6 e da retomada: o rabisco a caneta com vãos mede como a rasura em X, e fechar mais
+    os vãos faz a rasura virar letra a 3072). O conjunto gerado segue com os 90% das boas (§1, RF8).
   - **Formato:** JPEG decodificado com `jpeg-js` (dev), com o EXIF tirado e recortado na folha antes do commit, em
     `apps/web/src/areas/professor/prova-no-papel/leitor/__fixtures__/`, com um JSON das letras. Roda na unidade e
     falha como qualquer teste. Uma guarda falha se algum JPEG da pasta tiver EXIF (o repositório é público).
+  - **O fundo** (Arquiteto, 30/11; techspec §5.4, "Nas fotos reais"): o recorte na folha tira o fundo que enganou o leitor
+    (colcha nas 02, 03 e 05, toalha na 18), e a foto inteira não entra no repositório público (fundo da casa, mão sob o vidro
+    na 18). A 19.0 lê também as 18 **sem recorte**, fora do repositório, e escreve o resultado folha a folha no documento da
+    tarefa; e o conjunto gerado ganha folhas com **fundo de blocos escuros** do tamanho da marca, perto dos cantos, em que o
+    leitor acha as quatro marcas certas, não lê ou manda a folha inteira à conferência, nunca uma letra errada sem conferência.
+  - **Os três passos** da §5.4 têm cada um o seu caso, vermelho no leitor da 14.0: a marca rodeada de papel (o quarteto da
+    folha 18), o rabisco a caneta fechado (bolinha cheia da folha 07 abaixo de 0,65 antes, letra depois), e o registro local
+    (a linha sem contorno na janela vai à conferência; a folha com menos da metade das linhas registradas vai **inteira à
+    conferência**, as registradas também, e não é não lida: decisão do Joaquim, 30/11).
+  - **A resolução** (decisão do Joaquim, 30/11; techspec §5.4, "A resolução"): as 18 entram **duas vezes**. A 1280 px (as
+    fixtures de hoje, 960 × 1280) provam o **piso**: 0 letra errada sem conferência, sem exigir a taxa. A N px
+    (`LADO_MAIOR_DO_BITMAP_PX` = **3072**, decisão de 30/11; o mesmo `ffmpeg` com `scale` ao lado maior N, `flags=area`,
+    e o recorte em `[x, y, w, h]` na escala de N, no JSON) provam a **taxa**: 0 errada e as boas sem conferência que a combinação
+    escolhida der (techspec §5.4, "A resolução": limite e fechamento varridos a 3072, tinta plena 0,22): **7 das 14**, com limite de 0,60 e
+    fechamento de 0,25 mm. Com 0,62 e 0,4 mm, a medida de 30/11 dava 9 das 14, mas 4 rasuras em X do gerado viravam letra a 3072; essa combinação sai
+    (a tabela da varredura está em "Divergências resolvidas" de `19_task.md`).
+    O conjunto gerado (14.0) segue verde a 1280, e as **80 com dúvida também a N** (`conjunto-gerado-a-n.test.ts`): nenhuma
+    dúvida desenhada sai como letra na escala que o produto usa. **É este caso que prova a rasura em X** com o fechamento; o
+    `gerar-foto.fixture.test.ts` › "a fração pedida…" mede a fidelidade do gerador **sem fechamento** (`fracaoEscura` com
+    `raioDoFechamento = 0`), com as tolerâncias de hoje (0,06 na meia-lua, 0,08 na rasura). A foto menor que N não é ampliada: a escala da abertura é função pura do
+    worker, com caso de unidade (800 px fica 800; 5712 vai a N). Medidas no documento da tarefa: tempo (RF10) e pico de memória a N, declarado (a linha de 128 MB era de triagem; a 19.0 mediu 154 a 328 MB no Chromium e a medida foi aceita, `techspec.md` §5.4).
 - O gerador desenha a dúvida até 0,55, longe do piso de 0,60.
 
 ## 4. Corridas

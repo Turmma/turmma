@@ -57,7 +57,7 @@ aluno sair do aparelho do professor.
 | RF5 | "Ler folhas" abre a câmera do celular ou do computador, ou recebe várias fotos de uma vez. Cada folha mostra na hora "Lida: <nome>", para conferir com o cabeçalho, ou "Confira" | e2e com fotos fixas |
 | RF6 | **A imagem não sai do aparelho.** Ao servidor sobem só o código e, por questão, a letra, "em branco" ou "anulada". Nada da prova fica gravado no aparelho | nenhuma rota aceita imagem; o e2e confere o corpo enviado; nada em `localStorage` nem IndexedDB |
 | RF7 | Folha de outra prova, turma ou escola, de código substituído ou de prova encerrada: "Esta folha não é desta prova." | as cinco recusas têm a mesma resposta da API |
-| RF8 | **Marcação duvidosa vai à conferência na hora**: duas bolinhas, marca fraca, rasura, bolinha meio preenchida. O professor vê o recorte da linha e escolhe a letra, "em branco" ou "anulada" (conta como erro). Nada duvidoso entra sem essa escolha | no conjunto fixo de fotos, **nenhuma** letra errada entra sem conferência, e ao menos 90% das folhas boas saem sem conferência |
+| RF8 | **Marcação duvidosa vai à conferência na hora**: duas bolinhas, marca fraca, rasura, bolinha meio preenchida. O professor vê o recorte da linha e escolhe a letra, "em branco" ou "anulada" (conta como erro). Nada duvidoso entra sem essa escolha | no conjunto fixo de fotos, **nenhuma** letra errada entra sem conferência (inegociável, no gerado e no real); no conjunto gerado, ao menos 90% das folhas boas saem sem conferência; nas 18 fotos reais, abertas a 3072 px, a taxa é **a medida**, sem mínimo: as boas sem conferência que der a combinação de limite e fechamento escolhida na techspec §5.4 ("A resolução"): **7 das 14**, medida em Chromium headless sobre o JPEG reduzido, e **não em aparelho**: não é garantia de taxa para a escola nem promessa comercial (D61), e o aparelho de sala pode dar outra (limite de 0,60, fechamento de 0,25 mm; varredura da 19.0; decisões de 30/11: a bolinha cheia a caneta, rabiscada com vãos, mede como a rasura em X, e fechar mais os vãos faz a rasura virar letra) |
 | RF9 | A leitura endireita a folha pelas marcas (até 15° de inclinação, sombra, folha amassada). A que não lê diz o que fazer ("a folha inteira na foto", "mais luz") e oferece o lançamento à mão | fotos tortas, com sombra e cortadas no conjunto fixo |
 | RF10 | Uma folha é lida em até 2 s num celular intermediário e 4 s no Chromebook de referência | medida com o conjunto fixo |
 | RF11 | Ler de novo a mesma folha não duplica; com letras diferentes, o professor escolhe a leitura que vale | duas leituras, uma tentativa |
@@ -95,6 +95,7 @@ aluno sair do aparelho do professor.
 | Marcou no caderno e não na folha | Sai em branco, vira o destaque "em branco", e o professor lança à mão |
 | Colegas trocaram de folha | Desfaz as duas e lança à mão pelo caderno de cada um (RF12) |
 | Lápis fraco ou caneta clara | Conferência, nunca letra adivinhada |
+| Bolinha cheia a caneta, rabiscada com vãos | Pode ir à conferência, e o professor escolhe a letra: o rabisco que mede como uma rasura em X não vira letra sozinho (RF8, decisão de 30/11) |
 | Feriado no dia | Muda o dia enquanto nenhuma folha foi lida |
 | Câmera negada | Fotos escolhidas, ou à mão |
 | Função de correção suspensa | Ler e lançar continuam; encerrar não corrige, como online |
@@ -119,7 +120,7 @@ letra mal lida, é tratado pela regra de nunca adivinhar (RF8) e por conjunto fi
 ## 9. Métricas
 
 - Provas no papel por mês, por escola, nunca por professor (D64)
-- Folhas sem conferência: ao menos 90%; uma turma de 35 lida em até 5 minutos
+- Folhas sem conferência: ao menos 90% no conjunto gerado e, nas fotos reais, a taxa medida pela 19.0, escrita no RF8 (7 das 14 boas a 3072 px, sem mínimo); uma turma de 35 lida em até 5 minutos
 - Letra lida errada sem conferência, achada depois (lançamento à mão, contestação da F6d): zero
 
 ## 10. Perguntas em aberto

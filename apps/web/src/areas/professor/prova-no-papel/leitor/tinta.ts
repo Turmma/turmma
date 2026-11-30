@@ -6,7 +6,7 @@ const JANELA_EM_RAZAO_DO_LADO = 1 / 8
  * O cinza da tinta, em razão do cinza do papel ao redor, que conta como tinta plena: o grafite e a caneta ficam perto de 0,2. A cobertura de um pixel é
  * linear entre o papel (0) e este nível (1), e por isso a borda da marca vale a parte do pixel que ela cobre: a fração de uma bolinha sai sem o viés que
  * o limiar duro tinha (a meia-lua de 0,40 media 0,52 com o corte em 0,85 do papel) e sem o degrau de um pixel inteiro por pixel de borda, que a 3 px/mm
- * é ±0,07 numa bolinha. Lápis mais claro que isto mede abaixo de 1: de 0,35 a 0,88 do papel, a bolinha cheia mede de 0,15 a 0,65 e vai à conferência (`leitor.test.ts › lápis fraco`); mais claro que 0,88 do papel mede 0,15 ou menos e vira branco, sem conferência. É o limite de baixo que a 19.0 confere com as folhas reais de lápis fraco.
+ * é ±0,07 numa bolinha. Lápis mais claro que isto mede abaixo de 1: com o limite de 0,60 da fração escura, a bolinha cheia em tinta até 0,50 do papel mede 0,63 ou mais e é letra; de 0,55 a 0,85 do papel mede de 0,57 a 0,18 e vai à conferência (`leitor.test.ts › lápis fraco`); mais claro que 0,88 do papel mede 0,15 ou menos e vira branco, sem conferência. Foi calibrado nas 18 folhas reais (19.0), e a tinta clara nunca vira letra.
  */
 const TINTA_PLENA_EM_RAZAO_DO_PAPEL = 0.22
 /** A cobertura de meia tinta: o pixel é "de tinta" para achar as marcas de canto quando cobre ao menos metade. */
@@ -77,4 +77,36 @@ export function medirTinta(imagem: ImagemCinza): Uint8Array {
     }
   }
   return saida
+}
+
+/** O máximo (`maximo`) ou o mínimo da vizinhança quadrada de raio `raio`, em duas passadas, uma por eixo. */
+function filterVizinhanca(valores: Uint8Array, largura: number, altura: number, raio: number, maximo: boolean): Uint8Array {
+  const escolher = maximo ? Math.max : Math.min
+  const inicio = maximo ? 0 : 255
+  const horizontal = new Uint8Array(valores.length)
+  for (let y = 0; y < altura; y += 1) {
+    for (let x = 0; x < largura; x += 1) {
+      let escolhido = inicio
+      for (let k = Math.max(0, x - raio); k <= Math.min(largura - 1, x + raio); k += 1) escolhido = escolher(escolhido, valores[y * largura + k] as number)
+      horizontal[y * largura + x] = escolhido
+    }
+  }
+  const saida = new Uint8Array(valores.length)
+  for (let y = 0; y < altura; y += 1) {
+    for (let x = 0; x < largura; x += 1) {
+      let escolhido = inicio
+      for (let k = Math.max(0, y - raio); k <= Math.min(altura - 1, y + raio); k += 1) escolhido = escolher(escolhido, horizontal[k * largura + x] as number)
+      saida[y * largura + x] = escolhido
+    }
+  }
+  return saida
+}
+
+/**
+ * O fechamento da cobertura de tinta (prova-no-papel, 19.0; Tech Spec §5.4): o máximo e depois o mínimo na vizinhança de raio `raio` (em pixels, de um raio em mm
+ * fixo). Fecha os vãos do rabisco a caneta, que a foto deixa com menos de um pixel de papel entre os traços, e não muda a mancha cheia nem a tinta clara: o
+ * lápis fraco, de cobertura baixa e pareja, continua baixo e vai à conferência.
+ */
+export function closeTinta(tinta: Uint8Array, largura: number, altura: number, raio: number): Uint8Array {
+  return filterVizinhanca(filterVizinhanca(tinta, largura, altura, raio, true), largura, altura, raio, false)
 }

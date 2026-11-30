@@ -1,4 +1,4 @@
-import { LADO_MAIOR_DO_BITMAP_PX } from './constantes'
+import { BYTES_DO_CABECALHO_DO_JPEG, dimensoesDoJpeg, escalaDaAbertura } from './dimensoes-da-foto'
 import { cinzaDeRgba, type ImagemCinza } from './imagem'
 import type { PedidoDeLeitura, RespostaDeLeitura } from './protocolo'
 import { createProcessador } from './processar-pedido'
@@ -18,16 +18,22 @@ class SemCanvasNoWorker extends Error {
 }
 
 /**
- * Abre a foto na resolução do leitor (Tech Spec §5, passo 4): o `createImageBitmap` já a entrega reduzida a `LADO_MAIOR_DO_BITMAP_PX` (1280 px) de
- * largura, e a foto de 12 megapixels do celular não vira 48 MB de RGBA na memória do Chromebook. O navegador só aceita reduzir pela largura ou
- * pela altura sem deformar, e a orientação do EXIF só vale depois da abertura; por isso a foto em pé sai com mais de 1280 px de altura, e o
- * canvas a leva ao maior lado de 1280. O `createImageBitmap` já respeita a orientação do EXIF. O bitmap aberto é fechado aqui: a imagem não fica
- * em lugar nenhum depois da leitura (N20 da AIA).
+ * Abre a foto na resolução do leitor (Tech Spec §5.4, "A resolução"): o `createImageBitmap` já a entrega reduzida de modo que o maior lado seja `LADO_MAIOR_DO_BITMAP_PX`
+ * (3072 px), e a foto de 12 megapixels do celular não vira 48 MB de RGBA na memória do Chromebook. **A foto menor que isso não é ampliada**: o `resizeWidth` fixo a
+ * ampliaria, e por isso o tamanho vem do cabeçalho do JPEG (com o giro do EXIF) e a escala é `min(1, lado / maior lado)`. O que não é JPEG abre inteiro, e o canvas o leva ao
+ * lado maior. O bitmap aberto é fechado aqui: a imagem não fica em lugar nenhum depois da leitura (N20 da AIA).
  */
+async function openBitmap(fonte: Blob): Promise<ImageBitmap> {
+  const medidas = dimensoesDoJpeg(new Uint8Array(await fonte.slice(0, BYTES_DO_CABECALHO_DO_JPEG).arrayBuffer()))
+  const escala = medidas === undefined ? 1 : escalaDaAbertura(medidas.largura, medidas.altura)
+  if (medidas === undefined || escala >= 1) return createImageBitmap(fonte)
+  return createImageBitmap(fonte, { resizeWidth: Math.round(medidas.largura * escala), resizeHeight: Math.round(medidas.altura * escala), resizeQuality: 'medium' })
+}
+
 async function decodificarNoWorker(fonte: Blob | ImageBitmap): Promise<ImagemCinza> {
-  const original = fonte instanceof Blob ? await createImageBitmap(fonte, { resizeWidth: LADO_MAIOR_DO_BITMAP_PX, resizeQuality: 'medium' }) : fonte
+  const original = fonte instanceof Blob ? await openBitmap(fonte) : fonte
   try {
-    const escala = Math.min(1, LADO_MAIOR_DO_BITMAP_PX / Math.max(original.width, original.height))
+    const escala = escalaDaAbertura(original.width, original.height)
     const largura = Math.max(1, Math.round(original.width * escala))
     const altura = Math.max(1, Math.round(original.height * escala))
     const contexto = new OffscreenCanvas(largura, altura).getContext('2d', { willReadFrequently: true })

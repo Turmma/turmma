@@ -4,12 +4,15 @@ import { classificarBolinha, decidirQuestao, fracaoEscura } from './bolinhas'
 import { BOLINHA_PREENCHIDA_DESDE, BOLINHA_VAZIA_ATE, PISO_DA_PREENCHIDA } from './constantes'
 
 describe('as faixas da bolinha (RF8)', () => {
-  it('fronteiras: 0,15 é vazia e 0,16 é dúvida; 0,64 é dúvida e 0,65 é preenchida', () => {
+  it('fronteiras: 0,15 é vazia e 0,16 é dúvida; 0,59 é dúvida e 0,60 é preenchida (a calibrada na 19.0, lida da constante)', () => {
     // Os dois lados de cada número: a fronteira que escorrega para um lado reprova um destes quatro.
     expect(classificarBolinha(0.15)).toBe('vazia')
     expect(classificarBolinha(0.16)).toBe('duvida')
-    expect(classificarBolinha(0.64)).toBe('duvida')
-    expect(classificarBolinha(0.65)).toBe('preenchida')
+    expect(BOLINHA_PREENCHIDA_DESDE).toBe(0.6)
+    expect(classificarBolinha(BOLINHA_PREENCHIDA_DESDE - 0.01)).toBe('duvida')
+    expect(classificarBolinha(BOLINHA_PREENCHIDA_DESDE)).toBe('preenchida')
+    expect(classificarBolinha(0.59)).toBe('duvida')
+    expect(classificarBolinha(0.6)).toBe('preenchida')
   })
 
   it('os extremos: 0 é vazia e 1 é preenchida', () => {
@@ -91,5 +94,32 @@ describe('a fração escura do círculo interno da bolinha (RF8)', () => {
 
   it('a bolinha toda fora da imagem mede 0', () => {
     expect(fracaoEscura(new Uint8Array(LADO * LADO).fill(255), LADO, LADO, DEZ_PX_POR_MM(-200, -200), BOLINHA)).toBe(0)
+  })
+})
+
+describe('o fechamento da tinta no disco da bolinha (Tech Spec §5.4)', () => {
+  it('o vão de 2 px na mancha é fechado: com o fechamento a medida enche, sem ele fica abaixo', () => {
+    // O disco de tinta de 17 px cobre o círculo de medida (15 px); a faixa de 2 px de largura pelo meio é o traço de lápis que não pegou.
+    const tinta = tintaComDisco(17, 50, 50)
+    for (let y = 0; y < LADO; y += 1) for (const x of [50, 51]) tinta[y * LADO + x] = 0
+    expect(fracaoEscura(tinta, LADO, LADO, DEZ_PX_POR_MM(50, 50), BOLINHA, { x: 0, y: 0 }, 0)).toBeLessThan(0.95)
+    expect(fracaoEscura(tinta, LADO, LADO, DEZ_PX_POR_MM(50, 50), BOLINHA, { x: 0, y: 0 }, 2)).toBeGreaterThan(0.99)
+  })
+
+  it('o fechamento só vale dentro do disco da bolinha: a tinta de fora dele (o contorno impresso, o vizinho) não fecha o vão', () => {
+    // O disco do fechamento tem 0,85 do raio (21,25 px). A mancha à esquerda (x até 59) e a tinta à direita (x de 72, a 22 px do centro, fora do disco) têm um vão de
+    // 12 px entre si; o fechamento de 6 px o fecharia se a tinta de fora entrasse, e a medida iria a 1. Fora do disco ela não conta, e o vão que cai no círculo de medida (x de 60 a 65) fica.
+    const tinta = new Uint8Array(LADO * LADO)
+    for (let y = 0; y < LADO; y += 1) for (let x = 0; x < LADO; x += 1) if (x <= 59 || x >= 72) tinta[y * LADO + x] = 255
+    const fracao = fracaoEscura(tinta, LADO, LADO, DEZ_PX_POR_MM(50, 50), BOLINHA, { x: 0, y: 0 }, 6)
+    expect(fracao).toBeGreaterThan(0.85)
+    expect(fracao).toBeLessThan(0.93)
+  })
+
+  it('na borda da foto o fechamento conta só o que cai na imagem, nos quatro lados, sem pegar o pixel do outro lado da linha', () => {
+    const cheia = new Uint8Array(LADO * LADO).fill(255)
+    for (const [ox, oy] of [[0, 50], [LADO, 50], [50, 0], [50, LADO]] as const) {
+      expect(fracaoEscura(cheia, LADO, LADO, DEZ_PX_POR_MM(ox, oy), BOLINHA, { x: 0, y: 0 }, 2), `centro em (${String(ox)}, ${String(oy)})`).toBeCloseTo(0.5, 1)
+    }
   })
 })

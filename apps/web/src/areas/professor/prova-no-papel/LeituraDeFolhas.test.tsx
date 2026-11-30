@@ -8,6 +8,7 @@ import type * as Sessao from '../../../api/sessao'
 import { createQueryClient } from '../../../api/query-client'
 import { SignOutContext } from '../../../components/sign-out-context'
 import { setupScreen, fakeNetwork, renderScreen, type FakeResponse } from '../../../__fixtures__/render-screen'
+import { LADO_MAIOR_DO_BITMAP_PX } from './leitor/constantes'
 import type { RespostaDeLeitura } from './leitor/protocolo'
 import { folhasQueryOptions } from './api'
 import LeituraDeFolhas from './LeituraDeFolhas'
@@ -173,7 +174,7 @@ describe('LeituraDeFolhas: a câmera e o seletor', () => {
     await waitFor(() => expect(screen.queryByText('Pedindo a câmera…')).toBeNull())
     expect((document.querySelector('video') as HTMLVideoElement).srcObject).toBe(fluxo)
     expect(HTMLMediaElement.prototype.play).toHaveBeenCalled()
-    expect(pedirCamera).toHaveBeenCalledWith({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+    expect(pedirCamera).toHaveBeenCalledWith({ video: { facingMode: { ideal: 'environment' }, width: { ideal: LADO_MAIOR_DO_BITMAP_PX } }, audio: false })
   })
 
   it('com a câmera ligada e nenhuma linha, diz "Aponte a câmera para uma folha inteira, com o código à vista.", e a primeira linha da lista o tira', async () => {

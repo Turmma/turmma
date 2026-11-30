@@ -114,8 +114,9 @@ e o service do aplicar a chama de novo com `alvo.questoes` (o artefato lido com 
    NOTHING`, relendo a ativa.
 3. **Imprimir**: em ordem alfabética, caderno e folha (`folha.ts`: marcas de 8 mm, QR de 25 mm, até 20 linhas); o
    gerador recebe as questões sem `gabarito` nem `explicacao`; aluno a aluno, com `setImmediate` entre eles, medindo.
-4. **Ler** (Web Worker): `createImageBitmap` a 1280 px, cinza, limiar local, quadrados, homografia, QR no recorte; por
-   bolinha, a fração escura do círculo interno: ≤ 0,15 vazia, ≥ 0,65 preenchida (calibrada, nunca abaixo de 0,60),
+4. **Ler** (Web Worker): `createImageBitmap` a `LADO_MAIOR_DO_BITMAP_PX` (1280 px na 14.0; 3072 desde a 19.0, "A
+   resolução" abaixo), cinza, limiar local, quadrados, homografia, QR no recorte; por
+   bolinha, a fração escura do círculo interno: ≤ 0,15 vazia, ≥ 0,60 preenchida (calibrada pela varredura da 19.0, nunca abaixo de 0,60),
    entre elas dúvida. Uma preenchida: a letra; nenhuma: branco; dúvida ou duas: conferência. Câmera: dois quadros iguais.
    Fotos uma por vez, bitmap fechado (o do quadro da câmera, que a tela fecha quando o worker não o fez) e **sem URL de objeto**:
    a foto vai ao worker como `Blob`, e não há URL a revogar nem imagem na tela. Cada leitura tem prazo na tela (15 s), e o estouro
@@ -128,6 +129,76 @@ e o service do aplicar a chama de novo com `alvo.questoes` (o artefato lido com 
    (`geometriaDaFolha(linhas)`) na mensagem, e é ela que confere o formato do código do QR e o procura na lista. A
    questão em conferência volta com o recorte da linha (5 px por mm), que a tela da conferência (16.0) mostra; a imagem
    inteira nunca sai do worker.
+   **Nas fotos reais** (19.0; Arquiteto, 30/11, triagem de `.processo/divergencias/19-leitor-nas-fotos-reais.md`): o leitor da
+   14.0 leu 0 das 14 boas sem conferência e perdeu letras da folha 18 sem conferência. Três passos mudam, sem mudar o desenho
+   (mesmos resultados por questão, mesmas faixas, mesmo piso, nada sai do worker; a escala do bitmap muda na triagem seguinte,
+   "A resolução"):
+   - **Marcas de canto.** Entre os quartetos, deixa de valer só a maior área: a marca é quadrado cheio **rodeado de papel** (o
+     anel em volta, na cobertura de tinta, quase sem tinta), e o quadrilátero tem a razão das marcas da folha (182 × 269 mm
+     entre os centros) dentro do que a perspectiva de até 15° (RF9) deforma; entre os que passam, o de maior área. O bloco do
+     fundo (colcha, toalha) que passar nos dois não deixa ler o QR no recorte endireitado (não lida) ou não registra (a folha
+     inteira à conferência, abaixo).
+   - **Medida da tinta.** A fração escura continua a cobertura média no círculo de 0,6 do raio, com ≤ 0,15 vazia e ≥ 0,60
+     preenchida (calibrada pela varredura da 19.0, nunca abaixo de 0,60). Antes de medir, a cobertura passa por um **fechamento** (máximo e depois
+     mínimo na vizinhança, de raio em mm fixo): fecha os vãos do rabisco a caneta e não escurece a tinta clara por igual,
+     que continua em conferência (PRD §7, "lápis fraco ou caneta clara"). O conjunto gerado da 14.0 segue verde **sem mudar
+     como o gerador desenha as bolinhas nem o esperado das 200**: é ele que prova que a meia-lua (até 0,55) não vira letra.
+     A escala em que se mede é a de "A resolução", abaixo.
+   - **Registro local.** Depois da homografia, cada linha da grade é registrada de novo pelo **contorno impresso** das bolinhas
+     dela, numa janela de até ±3 mm em torno de onde a homografia as põe (o passo entre linhas é de 10 mm: a linha vizinha
+     nunca entra na janela). O contorno escondido por bolinha cheia usa o deslocamento das outras da linha. Linha sem nenhum
+     contorno achado na janela vai inteira à conferência; folha em que menos da metade das linhas registra vai **inteira à
+     conferência** (todas as questões, as registradas também), e não é mais não lida (decisão do Joaquim, 30/11, abaixo). O
+     quarteto falso da folha 18 fica com o passo das marcas e com o QR, que só se lê no recorte endireitado por marcas certas. O PDF já desenha as bolinhas na própria
+     `geometriaDaFolha` (`cadernos-em-pdf.ts`): o desvio de 1,4 a 2,4 mm é do papel, da impressão e da foto, não do gerador.
+   **A resolução** (decisão do Joaquim, 30/11, delegada ao Orquestrador; triagem de `.processo/divergencias/19-registro-nao-chega.md`):
+   com os três passos a 1280 px, as folhas 01 a 04 não registram. São fotos de 4284 × 5712 em que a folha ocupa 55 a 60% da
+   largura: a 1280 px ficam com ≈ 2,3 px/mm e o contorno impresso de 0,3 mm (≈ 0,7 px) some na redução; o pico do contorno
+   (0,03 a 0,06) é da ordem do ruído da janela. Centrar a bolinha na mancha de tinta chegou a 13 de 14, e **fica fora**: leva o
+   círculo ao centro da meia-lua, e no conjunto gerado 23 dúvidas desenhadas saíram como letra. Valem duas coisas:
+   - **(b) O leitor abre a foto a 3072 px.** `LADO_MAIOR_DO_BITMAP_PX = 3072` (decisão do Joaquim, 30/11, delegada ao Orquestrador,
+     na parada da 19.6; `.processo/divergencias/19-resolucao.md`). Nenhum N leva as 18 a 13 das 14 com o conjunto gerado verde:
+     a bolinha cheia a caneta, rabiscada, mede de 0,55 a 0,65, e tudo que sobe a medida dela (fechamento maior, limite menor, tinta
+     plena mais clara) sobe a da rasura em X do gerador, que vira letra. A taxa do RF8 nas reais é **a medida, sem mínimo**,
+     com **0 letra errada** sem conferência a todo N, recortada e inteira. Com preenchida desde 0,62 e fechamento de 0,4 mm, as
+     reais davam 9 das 14 a 3072, mas 4 rasuras em X do gerado viravam letra a 3072 (o fechamento de 4 px engorda o X de 0,55 a
+     0,62–0,65; `.processo/divergencias/19-resolucao-2.md`). **As constantes** (decisão do Orquestrador na delegação do Joaquim,
+     30/11) saem de uma varredura a 3072, com a tinta plena fixa em **0,22** do papel: preenchida desde 0,60 a 0,66, a cada 0,01, e
+     fechamento de 0 a 0,6 mm, a cada 0,05 mm. Vale a combinação que, ao mesmo tempo, dá (1) 0 letra errada sem conferência nas 18
+     reais a 3072 e a 1280, (2) 0 letra no lugar de dúvida nas 80 com dúvida do gerado a N, (3) o conjunto gerado a 1280 verde, e,
+     entre as que passam nas três, (4) o **maior número de boas sem conferência** nas reais a 3072; no empate, a de mais folga (o
+     limite menos a maior fração medida numa dúvida das 80 a N). A tabela da varredura fica no documento da tarefa, e o número
+     de boas, no RF8 e no §9 do PRD, no `cenarios.md` §3 e aqui. **Resultado (19.0, 30/11): preenchida desde 0,60 e fechamento de 0,25 mm; 7 das 14 boas sem conferência a 3072 px** (4 a 1280), com 0 letra errada a 3072 e a 1280, 0 letra no lugar de dúvida nas 80 a N e o gerado a 1280 verde. Das 91 combinações, 21 passam nas três condições de zero; o máximo de boas é 7 (0,25 e 0,30 mm com 0,60), e a de mais folga é a de 0,25 mm (o limite menos a maior fração medida numa dúvida das 80 a N: 0,024; a de 0,30 mm, 0,008).  O limite escolhido é o próprio piso de 0,60 (a meia-lua desenhada vai a 0,55). O gerador, a rasura em X (0,35 a 0,55) e o piso de 0,60 não
+     mudam; outro sinal entre rasura e rabisco (a forma: o X deixa cunhas abertas até a borda) fica no `TODO.md`. **A rasura em X
+     fica provada pelo caso das 80 a N**; o `gerar-foto.fixture.test.ts` › "a fração pedida…" mede a **fidelidade do gerador**,
+     sem fechamento (`fracaoEscura` com `raioDoFechamento = 0`), com as tolerâncias de hoje (0,06 na meia-lua, 0,08 na rasura). A foto menor que ele **não é ampliada** (o
+     `resizeWidth` de hoje amplia; a escala é `min(1, lado / maior lado)` também no `createImageBitmap`). O que é em mm (o
+     fechamento, a janela do registro, o recorte de 5 px/mm, as amostragens do QR) acompanha a escala da folha pela homografia;
+     o que é em px no registro (os passos da busca) cresce com o quadrado dela e pode passar a mm, se o tempo pedir. Tempo: a
+     19.4 mede no celular intermediário (até 2 s) e no Chromebook de referência (até 4 s), com a foto de 4284 × 5712.
+     **Memória:** o pico do worker a N (o intermediário do `createImageBitmap`, o RGBA do canvas, o `getImageData` e os planos do
+     leitor, hoje de 25 a 30 bytes por pixel) é medido no Node (`process.memoryUsage().arrayBuffers` em volta da leitura da foto
+     de 4284 × 5712 reduzida) e no Chromebook (gerenciador de tarefas do Chrome, a linha do worker); a linha de triagem era
+     **128 MB**, só de triagem, e **não para mais a tarefa** (4ª divergência da 19.0, `19-memoria.md`, 30/11: aceita a medida).
+     **A medida (19.4, 30/11, Chromium headless desta máquina, sem aparelho):** pico de RSS do renderer menos a base, um renderer
+     por foto, **154 a 180 MB com a foto já a 3072** e **303 a 328 MB com a de 12 Mpx** (os ~150 MB de diferença são do
+     decodificador do navegador, que abre os 4284 × 5712 antes do `resizeWidth`/`resizeHeight`, fora do código do leitor); no
+     Node, o `readFolha` sobre 2304 × 3072 em cinza, 69 a 95 MB, e 104 a 130 MB com a foto decodificada. O RSS é teto (conta o
+     que o alocador ainda não devolveu), não a linha do worker no gerenciador de tarefas. N = 3072 e a taxa (7 das 14, 0 errada)
+     ficam. Baixar a memória (tabela integral e plano suavizado em tipos menores, ou janela por faixas) muda a medida da tinta e
+     refaz a varredura, e a medida no aparelho real fica para depois: as duas vão ao `TODO.md`, não a esta spec. Antes da
+     medida, o que se previa: `resizeWidth` ou `resizeHeight` pela orientação (recomendação
+     1 da 14.0), `Float32Array` no lugar de `Float64Array`, soltar o plano que não se usa mais. Medido no Node, a 3072 na foto
+     inteira: 0,40 s de mediana e 0,53 s no máximo, e 79 MB de pico de leitura, mais 28 MB da foto decodificada. N menor que 3072
+     baixa a taxa (acima) e é decisão do Joaquim, não ajuste: se a 19.4 achar 3072 acima de 4 s no Chromebook ou de 2 s no
+     celular intermediário, é parada (§13); a memória, não (acima). A câmera pede ao `getUserMedia` a largura ideal de N (`width: { ideal: N }`, na
+     `LeituraDeFolhas.tsx`, sem mudar o que a tela mostra), e os dois quadros iguais seguem; o quadro que vier menor é lido no
+     tamanho dele, e o piso abaixo o cobre.
+   - **(a) O piso.** A folha que ainda não registra vai **inteira à conferência**, e a linha sem contorno, à conferência dela
+     (acima). Nenhuma letra entra sem conferência em nenhuma resolução: as 18 também são lidas a 1280 px (as fixtures de hoje,
+     960 × 1280), com 0 errada sem conferência e sem exigir a taxa. O recorte da conferência continua o da linha (800 × 50);
+     se numa linha sem registro ele cortar as bolinhas, é divergência da tela da 16.0, não ajuste da 19.0.
+   **0 letra errada sem conferência não se negocia**, em nenhuma escala nem folha.
 5. **Gravar**: toda escrita na ordem de travas da §7c. Leitura ou manual com as **mesmas marcas** por posição
    (`conferida` não conta): nada muda, nem a origem; outras, `409` sem `substituir`. Manual e desfazer exigem folha ativa **e a prova aberta**: encerrada, `NAO_ENCONTRADO`, como a reimpressão (o `alunoId` sem folha ativa é `FOLHA_NAO_E_DESTA_PROVA`). O manual por cima de tentativa com outras marcas e `substituir` audita `prova_papel.leitura_substituida`; o desfazer audita `prova_papel.respostas_desfeitas` **só quando havia tentativa** (sem respostas, `204` sem registro). O `409` do manual é o `LEITURA_DIFERENTE` da leitura, com as marcas gravadas na posição do caderno.
 6. **Encerrar**: `encerrarProva`, sem quem não tem tentativa, com `FOR UPDATE` na aplicação (§7c) e o `set_config('educa.encerra_papel', 'sim', true)` na transação, antes do `UPDATE` (a rotina das provas vencidas nunca o põe); `loteApresentado` + `{ lidas, conferidas, manuais }`. As três contagens **não se sobrepõem** e somam os alunos corrigidos: o aluno com resposta lançada à mão conta em `manuais`; o lido com ao menos uma questão conferida, em `conferidas`; o lido sem nenhuma, em `lidas`. `conferidas` diz que o professor escolheu a letra na tela, **não** que abriu o recorte da foto (D56; AIA 1.10). A anulada é resposta e errada: conta em `anuladas` na questão dela, fora do `emBranco` e de `porAlternativa`, e fica fora de "mesma alternativa em todas".
@@ -272,10 +343,21 @@ O `jpeg-js` também consta no `package.json` da raiz (mesma versão, sem pacote 
 
 ⚠️ NÃO VERIFICADO: câmera traseira no Chrome do Android e do ChromeOS (as fotos cobrem); `jsqr` no QR de 25 mm a 1280 px.
 
+⚠️ NÃO VERIFICADO: tempo e memória do leitor acima de 1280 px **no aparelho** (a 19.4 mediu no Chromium, com CPU limitada e RSS como teto, e a medida foi aceita em 30/11; a do aparelho fica no `TODO.md`; §5.4, "A resolução"); a
+webcam de verdade: as folhas 13 e 14 ("na webcam") vieram com 4284 × 5712, e o quadro de uma webcam de 720p não está na amostra
+(o piso o cobre: conferência, nunca letra errada).
+
 ⚠️ NÃO VERIFICADO em foto real: meia bolinha e rasura, e o lápis fraco em mais de uma folha. A 19.0 calibra com 18 das 24 fotos
 (decisão do Joaquim, 30/11; `cenarios.md` §3 "Real"): essas marcas ficam provadas pelo conjunto gerado, e a foto real delas está no
 `TODO.md`, antes do piloto.
 
 ## 13. Riscos técnicos
 
-PDF lento (job, §7c); faixas mal calibradas (a taxa de 90%); escala na impressão (homografia).
+PDF lento (job, §7c); faixas mal calibradas (a taxa de 90% no gerado; nas reais, a medida); escala na impressão (homografia, e o registro local da §5.4,
+nas fotos reais); memória do worker acima de 1280 px (§5.4, "A resolução": 154 a 328 MB medidos no Chromium a 3072, aceitos em 30/11; a redução e a medida no aparelho, no `TODO.md`). **Ponto de parada da 19.0** (decidido em 30/11, nas paradas da 19.6 e da retomada: §5.4, "A resolução"): a taxa nas reais é
+**a medida a 3072 px**, sem mínimo, com as constantes da varredura e 0 letra errada sem conferência. Para de novo, com a medida
+no documento da tarefa, se (1) a 3072 o RF10 não couber no Chromebook de referência (4 s) ou no celular intermediário (2 s): um N menor baixa a taxa e é decisão do Joaquim (o pico de memória
+não é mais parada: a 4ª divergência da 19.0, 30/11, aceitou a medida, §5.4); (2) nenhuma
+combinação da varredura passar nas três condições de zero (as reais a 3072 e a 1280, as 80 a N, o gerado a 1280).
+Centrar na mancha, mexer no piso de 0,60 e mudar o gerador continuam fora. Uma letra errada sem conferência, em qualquer
+resolução, nunca fecha a tarefa: ou o leitor a leva à conferência, ou é a parada.

@@ -2,10 +2,11 @@ import type { GeometriaDaFolha } from '@educa/shared'
 import jsQR from 'jsqr'
 import { decidirQuestao, fracaoEscura, type ResultadoDaQuestao } from './bolinhas'
 import { recortarDaFolha, faixaDaLinha } from './cinza-da-folha'
-import { LUZ_MINIMA_DA_FOLHA, type AvisoDeLeitura } from './constantes'
-import { homografiaDeQuatroPontos, type Homografia, type Ponto } from './homografia'
+import { LUZ_MINIMA_DA_FOLHA, RAIO_DO_FECHAMENTO_MM, type AvisoDeLeitura } from './constantes'
+import { aplicarHomografia, homografiaDeQuatroPontos, type Homografia, type Ponto } from './homografia'
 import { luzDoPapel, type ImagemCinza, type ImagemRgba } from './imagem'
 import { acharMarcasDeCanto } from './marcas-de-canto'
+import { registrarLinhas } from './registro-da-linha'
 import { medirTinta } from './tinta'
 
 /**
@@ -75,14 +76,31 @@ function readCodigo(imagem: ImagemCinza, h: Homografia, geometria: GeometriaDaFo
   return undefined
 }
 
-function readQuestoes(imagem: ImagemCinza, tinta: Uint8Array, h: Homografia, geometria: GeometriaDaFolha): QuestaoLida[] {
+/** Os pixels por mm da folha na foto, no meio da grade das bolinhas. */
+function escalaDaFolha(h: Homografia): number {
+  const a = aplicarHomografia(h, 100, 100)
+  const b = aplicarHomografia(h, 101, 100)
+  const c = aplicarHomografia(h, 100, 101)
+  return (Math.hypot(b.x - a.x, b.y - a.y) + Math.hypot(c.x - a.x, c.y - a.y)) / 2
+}
+
+/**
+ * A leitura de cada questão. A linha sem registro (nenhum contorno achado onde o campo da folha diz) vai à conferência, e a folha com menos da metade das linhas
+ * registradas vai **inteira** à conferência, as registradas também (Tech Spec §5.4): o registro que não chegou não prova onde estão as bolinhas.
+ */
+function readQuestoes(imagem: ImagemCinza, tintaBruta: Uint8Array, h: Homografia, geometria: GeometriaDaFolha): QuestaoLida[] {
+  const fechamento = Math.max(1, Math.round(RAIO_DO_FECHAMENTO_MM * escalaDaFolha(h)))
+  const deslocamentos = registrarLinhas(imagem, h, geometria)
+  const registradas = deslocamentos.filter((d) => d !== undefined).length
+  const semRegistro = registradas * 2 < geometria.linhas
   const questoes: QuestaoLida[] = []
   for (let posicao = 1; posicao <= geometria.linhas; posicao += 1) {
+    const deslocamento = deslocamentos[posicao - 1]
     const fracoes = geometria.bolinhas
       .filter((bolinha) => bolinha.linha === posicao)
       .sort((a, b) => a.alternativa - b.alternativa)
-      .map((bolinha) => fracaoEscura(tinta, imagem.largura, imagem.altura, h, bolinha))
-    const leitura = decidirQuestao(fracoes)
+      .map((bolinha, i) => fracaoEscura(tintaBruta, imagem.largura, imagem.altura, h, bolinha, deslocamento?.[i], fechamento))
+    const leitura: ResultadoDaQuestao = semRegistro || deslocamento === undefined ? { resultado: 'conferencia' } : decidirQuestao(fracoes)
     const recorte = leitura.resultado === 'conferencia' ? { recorte: recortarDaFolha(imagem, h, faixaDaLinha(geometria, posicao), PX_POR_MM_DO_RECORTE) } : {}
     questoes.push({ posicao, leitura, fracoes, ...recorte })
   }
@@ -102,7 +120,8 @@ export function readFolha(imagem: ImagemCinza, geometria: GeometriaDaFolha): Res
   for (const quatro of orientacoesPossiveis(marcas)) {
     const h = homografiaDeQuatroPontos(centrosNaFolha(geometria), quatro)
     const codigo = h === undefined ? undefined : readCodigo(imagem, h, geometria)
-    if (h !== undefined && codigo !== undefined) return { tipo: 'lida', codigo, questoes: readQuestoes(imagem, tinta, h, geometria) }
+    if (h === undefined || codigo === undefined) continue
+    return { tipo: 'lida', codigo, questoes: readQuestoes(imagem, tinta, h, geometria) }
   }
   return naoLida('folha_inteira')
 }

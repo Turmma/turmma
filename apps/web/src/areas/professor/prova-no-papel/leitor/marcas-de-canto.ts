@@ -1,3 +1,4 @@
+import { RAZAO_MAXIMA_ENTRE_OS_LADOS, RAZAO_MINIMA_ENTRE_OS_LADOS } from './constantes'
 import type { Ponto } from './homografia'
 import { COBERTURA_DE_TINTA } from './tinta'
 
@@ -17,13 +18,22 @@ const LADO_MAXIMO_EM_RAZAO = 0.12
 /** Quadrado cheio tem `12·variância/área` perto de 1; um anel (o QR) passa de 1,4 e um disco fica em 0,95. */
 const SOLIDEZ_MINIMA = 0.8
 const SOLIDEZ_MAXIMA = 1.2
-/** A razão entre o maior e o menor autovalor: um quadrado, mesmo em perspectiva, fica abaixo disto; um traço, não. */
-const ANISOTROPIA_MAXIMA = 1.6
+/** A razão entre o maior e o menor autovalor: um quadrado, mesmo em perspectiva e esticado no canto da foto (1,7 na folha 02, 19.0), fica abaixo disto; o retângulo de 3 por 2 (2,25) e o traço, não. */
+const ANISOTROPIA_MAXIMA = 2
 /** A maior marca pode ter até isto vezes a área da menor: a perspectiva de 20% fica abaixo; a marca de canto tem uns 3,3× a área de uma bolinha cheia, e a bolinha não completa o quarteto. */
 const RAZAO_MAXIMA_ENTRE_AREAS = 2.5
-/** Quantos blocos, os maiores, entram na procura do quadrilátero. */
-const BLOCOS_NA_PROCURA = 8
-
+/** Quantos blocos, os maiores entre os rodeados de papel, entram na procura do quadrilátero. */
+const BLOCOS_NA_PROCURA = 10
+/**
+ * O anel em volta do bloco, em lados do bloco a partir do centro (o bloco ocupa até 0,5, ou 0,71 se está de quina): a marca de canto tem papel em
+ * volta, e o bloco da colcha, da toalha ou do desenho da mesa tem tinta encostada. A faixa fica a 2 mm da borda da marca e a 4 mm, aquém do texto do cabeçalho.
+ */
+const ANEL_DE_EM_LADOS = 0.75
+const ANEL_ATE_EM_LADOS = 1
+/** A fração do anel que pode ser tinta: o serrilhado da borda e o ruído passam, o desenho da mesa não. */
+const TINTA_MAXIMA_NO_ANEL = 0.1
+/** Do anel precisa estar dentro da foto ao menos esta fração: a marca encostada na borda da foto não prova que tem papel em volta. */
+const ANEL_MINIMO_DENTRO_DA_FOTO = 0.5
 const isTinta = (tinta: Uint8Array, indice: number): boolean => (tinta[indice] as number) >= COBERTURA_DE_TINTA
 
 /** Os quatro vizinhos de um pixel dentro da imagem, ou -1 onde sairia dela. */
@@ -87,6 +97,38 @@ function pareceMarcaDeCanto(bloco: Bloco, ladoMaiorDaFoto: number): boolean {
   return meio + desvio <= ANISOTROPIA_MAXIMA * (meio - desvio)
 }
 
+/** O bloco tem papel em volta (o anel quase sem tinta), como a marca de canto de uma folha, e não tinta encostada, como o bloco escuro de um fundo estampado? */
+function rodeadoDePapel(tinta: Uint8Array, largura: number, altura: number, bloco: Bloco): boolean {
+  const lado = Math.sqrt(bloco.area)
+  const de = Math.ceil(ANEL_DE_EM_LADOS * lado)
+  const ate = Math.max(de, Math.floor(ANEL_ATE_EM_LADOS * lado))
+  const cx = Math.floor(bloco.centro.x)
+  const cy = Math.floor(bloco.centro.y)
+  let dentro = 0
+  let escuros = 0
+  for (let dy = -ate; dy <= ate; dy += 1) {
+    for (let dx = -ate; dx <= ate; dx += 1) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < de) continue
+      const x = cx + dx
+      const y = cy + dy
+      if (x < 0 || y < 0 || x >= largura || y >= altura) continue
+      dentro += 1
+      if (isTinta(tinta, y * largura + x)) escuros += 1
+    }
+  }
+  const total = (2 * ate + 1) ** 2 - (2 * de - 1) ** 2
+  return dentro >= ANEL_MINIMO_DENTRO_DA_FOTO * total && escuros <= TINTA_MAXIMA_NO_ANEL * dentro
+}
+
+/** O quadrilátero tem a razão entre os lados da folha, em pé ou deitada? */
+function hasAProporcaoDaFolha(p: readonly Ponto[]): boolean {
+  const lado = (i: number): number => Math.hypot((p[i] as Ponto).x - (p[(i + 1) % 4] as Ponto).x, (p[i] as Ponto).y - (p[(i + 1) % 4] as Ponto).y)
+  const a = (lado(0) + lado(2)) / 2
+  const b = (lado(1) + lado(3)) / 2
+  const razao = Math.min(a, b) / Math.max(a, b)
+  return razao >= RAZAO_MINIMA_ENTRE_OS_LADOS && razao <= RAZAO_MAXIMA_ENTRE_OS_LADOS
+}
+
 /** Os quatro pontos em volta do centro deles, no sentido horário da imagem (y para baixo), a partir do mais perto do canto de cima à esquerda. */
 function emSentidoHorario(pontos: readonly Ponto[]): Ponto[] {
   const cx = pontos.reduce((soma, p) => soma + p.x, 0) / pontos.length
@@ -128,12 +170,13 @@ function quartetos<T>(itens: readonly T[]): T[][] {
 /**
  * Os centros das quatro marcas de canto, no sentido horário a partir do mais perto do canto de cima à esquerda da **foto**: nem o de cima
  * da folha, que só o QR diz (a folha pode estar de cabeça para baixo). `undefined` quando a foto não tem as quatro: é o "A folha inteira na foto".
- * Entre os quadrados cheios de tamanho parecido, vale o quadrilátero convexo de maior área.
+ * Marca é quadrado cheio **rodeado de papel**, e o quadrilátero tem a proporção da folha; entre os quartetos de tamanho parecido que passam nos dois,
+ * vale o convexo de maior área. O bloco escuro de um fundo estampado que passar nos dois quem o recusa é o registro local (`registro-da-linha.ts`).
  */
 export function acharMarcasDeCanto(tinta: Uint8Array, largura: number, altura: number): Ponto[] | undefined {
   const ladoMaior = Math.max(largura, altura)
   const candidatos = blocosDeTinta(tinta, largura, altura)
-    .filter((bloco) => pareceMarcaDeCanto(bloco, ladoMaior))
+    .filter((bloco) => pareceMarcaDeCanto(bloco, ladoMaior) && rodeadoDePapel(tinta, largura, altura, bloco))
     .sort((a, b) => b.area - a.area)
     .slice(0, BLOCOS_NA_PROCURA)
   let melhor: Ponto[] | undefined
@@ -143,7 +186,7 @@ export function acharMarcasDeCanto(tinta: Uint8Array, largura: number, altura: n
     if (Math.max(...areas) > RAZAO_MAXIMA_ENTRE_AREAS * Math.min(...areas)) continue
     const ordem = emSentidoHorario(quarteto.map((bloco) => bloco.centro))
     const area = areaConvexa(ordem)
-    if (area > areaDoMelhor) {
+    if (area > areaDoMelhor && hasAProporcaoDaFolha(ordem)) {
       areaDoMelhor = area
       melhor = ordem
     }
