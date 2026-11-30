@@ -233,6 +233,22 @@ describe('a segunda chamada da prova no papel', () => {
       expect(alunos.map((aluno) => aluno.codigo).sort()).toEqual(folhas.map((folha) => folha.codigo).sort())
     })
 
+    it('`GET /papel/folhas` da segunda chamada traz `questoes`, o número de questões do artefato da aplicação dos convocados', async () => {
+      const original = await montarOriginal()
+      const segunda = await abrirSegundaChamada(original, [dani, edu])
+      const questoesNoBanco = async (id: string): Promise<number> =>
+        Number((await sql<{ total: number }>("select jsonb_array_length(r.conteudo -> 'questoes') as total from atividade_aplicada x join artefato r on r.escola_id = x.escola_id and r.ano_letivo_id = x.ano_letivo_id and r.id = x.artefato_id where x.id = $1", [id]))[0]?.total)
+      const daSegunda = await lista(segunda)
+      expect(daSegunda.status).toBe(200)
+      const total = await questoesNoBanco(segunda)
+      expect(total).toBeGreaterThan(1)
+      expect(total).toBe(5)
+      expect(daSegunda.corpo['questoes']).toBe(total)
+      const daOriginal = await lista(original)
+      expect(daOriginal.status).toBe(200)
+      expect(daOriginal.corpo['questoes']).toBe(total)
+    })
+
     it('o convocado que ficou sem folha ganha a primeira na reimpressão: a convocação vale como a turma na primeira chamada', async () => {
       const original = await montarOriginal()
       const segunda = await abrirSegundaChamada(original, [dani, edu])
