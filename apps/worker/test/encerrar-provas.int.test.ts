@@ -976,7 +976,8 @@ describe('a rotina que encerra a prova vencida', () => {
 
   describe('os índices da rotina (EXPLAIN, §7c)', () => {
     const SEMEADAS = 5_000
-    const ids: { aplicacoes: string[]; quedas: string[]; anos: string[] } = { aplicacoes: [], quedas: [], anos: [] }
+    const PROVAS_DE_OUTRA_ESCOLA = 4
+    const ids: { aplicacoes: string[]; deOutraEscola: string[]; artefatosDeOutraEscola: string[]; quedas: string[]; anos: string[] } = { aplicacoes: [], deOutraEscola: [], artefatosDeOutraEscola: [], quedas: [], anos: [] }
     let encerradas: string[] = []
 
     /** As instruções que o repository manda ao banco, capturadas do pool com os valores à parte: o EXPLAIN é da consulta de verdade, e não de uma cópia dela. */
@@ -1020,6 +1021,21 @@ describe('a rotina que encerra a prova vencida', () => {
           [a.escolaId, a.anoLetivoId, a.turma, aberta, a.professora.usuarioId],
         )
       ).map(({ id }) => id)
+      // O que o banco acumulado traz de outras suítes, posto aqui de propósito: provas abertas e vencidas de **outra escola** (a B). O índice da prova aberta não começa pela escola, então elas passam pelo índice
+      // e o filtro da escola A as descarta; no banco novo elas não existiriam, e o caso passaria sem provar nada sobre elas.
+      for (let i = 0; i < PROVAS_DE_OUTRA_ESCOLA; i += 1) {
+        const deB = await criarAtividade(sessoes, b)
+        ids.artefatosDeOutraEscola.push(deB)
+        ids.deOutraEscola.push(
+          ...(
+            await filas.semear<{ id: string }>(
+              `insert into atividade_aplicada (escola_id, ano_letivo_id, turma_id, artefato_id, avaliativa, estado, aplicada_por, abre_em, fecha_em, duracao_min)
+               values ($1, $2, $3, $4, true, 'aberta', $5, now() - interval '2 hours', now() - interval '1 hour', 40) returning id`,
+              [b.escolaId, b.anoLetivoId, b.turma, deB, b.professora.usuarioId],
+            )
+          ).map(({ id }) => id),
+        )
+      }
       await filas.semear(
         `insert into extensao_de_tempo (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, minutos, concedida_por, chave)
          select escola_id, ano_letivo_id, id, null, 10, aplicada_por, gen_random_uuid() from atividade_aplicada where escola_id = $1 and id = any($2::uuid[])`,
@@ -1047,24 +1063,32 @@ describe('a rotina que encerra a prova vencida', () => {
     afterAll(async () => {
       await sql('delete from extensao_de_tempo where escola_id = $1 and atividade_aplicada_id = any($2::uuid[])', [a.escolaId, encerradas])
       await sql('delete from atividade_aplicada where escola_id = $1 and id = any($2::uuid[])', [a.escolaId, [...encerradas, ...ids.aplicacoes]])
+      await sql('delete from atividade_aplicada where escola_id = $1 and id = any($2::uuid[])', [b.escolaId, ids.deOutraEscola])
+      await sql('delete from artefato where escola_id = $1 and id = any($2::uuid[])', [b.escolaId, ids.artefatosDeOutraEscola])
       await sql('delete from indisponibilidade where id = any($1::uuid[])', [ids.quedas])
       await sql('delete from ano_letivo where escola_id = $1 and id = any($2::uuid[])', [a.escolaId, ids.anos])
     })
 
-    // Atenção ao próximo vermelho aqui: o limite de 1 linha removida no filtro depende de os outros blocos do arquivo apagarem o que criam (cada `it` do bloco do papel
-    // termina em `apagar(...)`). Um caso anterior que falha no meio deixa a prova aberta e vencida na tabela, ela entra na contagem do filtro e este caso cai com
-    // `expected N to be less than or equal to 1`, sem o índice ter mudado: procure primeiro o caso que caiu antes, e só depois o plano.
+    // O que o índice da prova aberta entrega ao filtro é o que ele alcança: a prova avaliativa aberta e vencida, de qualquer escola. As 5.000 encerradas ficam fora dele, e é isso que o caso prova. Por isso o limite do
+    // filtro é a contagem dessas provas **no banco naquele instante**, e não um número fixo: o banco acumulado traz as de outras suítes (54, no dia em que o `<= 1` caiu), o novo só as que o bloco plantou (a aberta da escola A
+    // e as da B). Contada depois do EXPLAIN, a conta só pode ter crescido (a janela de mais uma prova passou), e isso só vale porque o `beforeAll` do arquivo para o worker do compose e a integração roda um arquivo por vez sobre o banco (dois processos do Vitest no mesmo banco, ou um worker de pé, apagariam ou encerrariam provas entre o plano e a conta, e o limite passaria a correr risco), então nunca fica abaixo do que o plano viu. Se o banco chegar a ter tantas quanto as encerradas semeadas, o limite não
+    // distingue mais o índice da varredura: o caso cai pedindo para olhar o que sobrou no banco, em vez de passar sem provar.
     it('a escolha das escolas com prova vencida e a lista de uma escola descem pelo índice da prova aberta, sem varrer as encerradas', async () => {
       await pulsar()
       const global = await capturar((banco) => runInContext({ requisicaoId: randomUUID(), rotinaDoSistema: true }, () => new ProvasVencidasRepository(banco).escolasComProvaVencida()))
       const planoGlobal = await planoDe(global.find(({ text }) => text.includes('"atividade_aplicada"')))
-      expect(indicesDoPlano(planoGlobal)).toContain('atividade_aplicada_prova_aberta_idx')
-      expect(removidasNoFiltro(planoGlobal, 'atividade_aplicada')).toBeLessThanOrEqual(1)
-
       const daEscola = await capturar((banco) => runInContext({ requisicaoId: randomUUID(), escolaId: a.escolaId, anoLetivoId: a.anoLetivoId }, () => new ProvasVencidasRepository(banco).vencidasDaEscola(200)))
       const planoDaEscola = await planoDe(daEscola.find(({ text }) => text.includes('"atividade_aplicada"')))
+      const [alcancaveis] = await sql<{ n: number }>(`select count(*)::int as n from atividade_aplicada where avaliativa and estado = 'aberta' and fecha_em is not null and fecha_em < now()`)
+      const limite = alcancaveis?.n ?? Number.POSITIVE_INFINITY
+      // O que o bloco plantou está dentro da conta: sem isso a asserção abaixo não saberia o que ela mede.
+      expect(limite).toBeGreaterThanOrEqual(1 + PROVAS_DE_OUTRA_ESCOLA)
+      expect(limite).toBeLessThan(SEMEADAS)
+
+      expect(indicesDoPlano(planoGlobal)).toContain('atividade_aplicada_prova_aberta_idx')
+      expect(removidasNoFiltro(planoGlobal, 'atividade_aplicada')).toBeLessThanOrEqual(limite)
       expect(indicesDoPlano(planoDaEscola)).toContain('atividade_aplicada_prova_aberta_idx')
-      expect(removidasNoFiltro(planoDaEscola, 'atividade_aplicada')).toBeLessThanOrEqual(1)
+      expect(removidasNoFiltro(planoDaEscola, 'atividade_aplicada')).toBeLessThanOrEqual(limite)
     }, 60_000)
 
     it('as extensões de uma aplicação saem pelo índice da chave (escola, aplicação), e a leitura das quedas, pelo índice do fim', async () => {
