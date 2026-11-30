@@ -1,4 +1,4 @@
-import { ErrorCode, avisosResponseSchema, MENSAGENS_DE_ERRO } from '@educa/shared'
+import { ErrorCode, avisosResponseSchema, MAXIMO_DE_QUESTOES_POR_ATIVIDADE, MENSAGENS_DE_ERRO, marcaGravadaSchema } from '@educa/shared'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { shouldRetry } from './query-client'
 import { RespostaForaDoContrato } from './contrato/resposta-fora-do-contrato'
@@ -130,6 +130,87 @@ describe('chamarApi', () => {
     expect((await erroDe(apiRequest('/x', avisosResponseSchema))).esperaSegundos).toBeUndefined()
     responder(503, envelope('INDISPONIVEL_TENTE_DE_NOVO'), { 'Retry-After': 'Wed, 21 Oct 2026 07:28:00 GMT' })
     expect((await erroDe(apiRequest('/x', avisosResponseSchema))).esperaSegundos).toBeUndefined()
+  })
+
+  describe('as marcas do LEITURA_DIFERENTE (prova-no-papel, 16.0)', () => {
+    const envelopeComMarcas = (codigo: string, marcas: unknown) => ({ erro: { ...envelope(codigo).erro, marcas } })
+    const GRAVADAS = [
+      { posicao: 1, marca: 'A' },
+      { posicao: 2, marca: 'anulada' },
+    ]
+
+    it('o 409 leva as marcas gravadas ao erro, como a API as mandou', async () => {
+      responder(409, envelopeComMarcas('LEITURA_DIFERENTE', GRAVADAS))
+      const erro = await erroDe(apiRequest('/x', avisosResponseSchema, { metodo: 'PUT' }))
+      expect(erro.codigo).toBe(ErrorCode.LEITURA_DIFERENTE)
+      expect(erro.marcas).toEqual(GRAVADAS)
+    })
+
+    it('marcas no envelope de outro código não viram marcas do erro', async () => {
+      responder(409, envelopeComMarcas('ERRO_INTERNO', GRAVADAS))
+      expect((await erroDe(apiRequest('/x', avisosResponseSchema))).marcas).toBeUndefined()
+    })
+
+    it.each([
+      ['uma marca que a folha não conhece', [{ posicao: 1, marca: 'E' }]],
+      ['uma posição fora do caderno', [{ posicao: 0, marca: 'A' }]],
+      ['uma posição que não é inteira', [{ posicao: 1.5, marca: 'A' }]],
+      ['uma posição acima do teto de questões', [{ posicao: 21, marca: 'A' }]],
+      ['uma posição escrita como texto', [{ posicao: '1', marca: 'A' }]],
+      ['um item que não é objeto', ['A']],
+      ['um item nulo', [null]],
+      ['um item sem a posição', [{ marca: 'A' }]],
+      ['um item sem a marca', [{ posicao: 1 }]],
+      ['marcas que não são lista', { posicao: 1, marca: 'A' }],
+    ])('%s: a tela não mostra o que não sabe, e o erro vem sem marcas', async (_nome, marcas) => {
+      responder(409, envelopeComMarcas('LEITURA_DIFERENTE', marcas))
+      const erro = await erroDe(apiRequest('/x', avisosResponseSchema, { metodo: 'PUT' }))
+      expect(erro.codigo).toBe(ErrorCode.LEITURA_DIFERENTE)
+      expect(erro.marcas).toBeUndefined()
+    })
+
+    it.each([
+      ['o corpo é um texto', '"texto"'],
+      ['o corpo é nulo', 'null'],
+      ['o `erro` é um texto', '{"erro":"texto"}'],
+      ['o `erro` é nulo', '{"erro":null}'],
+      ['o corpo não tem `erro`', '{}'],
+    ])('%s: o 409 sai como erro interno, sem marcas e sem quebrar', async (_nome, corpo) => {
+      responder(409, corpo)
+      const erro = await erroDe(apiRequest('/x', avisosResponseSchema, { metodo: 'PUT' }))
+      expect(erro.codigo).toBe(ErrorCode.ERRO_INTERNO)
+      expect(erro.marcas).toBeUndefined()
+    })
+
+    // A validação à mão do `client.ts` (sem `zod`, para o primeiro carregamento não crescer) e o `marcaGravadaSchema` do `shared` dizem o mesmo
+    // sobre a mesma marca: se o schema mudar (uma marca nova, outro teto), este caso quebra e avisa que a mão ficou para trás.
+    it.each([
+      ['a letra A na posição 1', { posicao: 1, marca: 'A' }, true],
+      ['"Em branco" na posição 2', { posicao: 2, marca: 'branco' }, true],
+      ['"Anulada" na última posição', { posicao: MAXIMO_DE_QUESTOES_POR_ATIVIDADE, marca: 'anulada' }, true],
+      ['uma marca que a folha não conhece', { posicao: 1, marca: 'E' }, false],
+      ['a letra em minúscula', { posicao: 1, marca: 'a' }, false],
+      ['a posição zero', { posicao: 0, marca: 'A' }, false],
+      ['uma posição que não é inteira', { posicao: 1.5, marca: 'A' }, false],
+      ['uma posição acima do teto', { posicao: MAXIMO_DE_QUESTOES_POR_ATIVIDADE + 1, marca: 'A' }, false],
+      ['a posição escrita como texto', { posicao: '1', marca: 'A' }, false],
+      ['um item sem a marca', { posicao: 1 }, false],
+      ['um item sem a posição', { marca: 'A' }, false],
+      ['um item que não é objeto', 'A', false],
+      ['um item nulo', null, false],
+    ])('%s: a validação do cliente e o `marcaGravadaSchema` concordam', async (_nome, item, valida) => {
+      responder(409, envelopeComMarcas('LEITURA_DIFERENTE', [item]))
+      const erro = await erroDe(apiRequest('/x', avisosResponseSchema, { metodo: 'PUT' }))
+      expect(marcaGravadaSchema.safeParse(item).success).toBe(valida)
+      expect(erro.marcas !== undefined).toBe(valida)
+    })
+
+    it('sem marcas no envelope, o erro continua sendo o LEITURA_DIFERENTE', async () => {
+      responder(409, envelope('LEITURA_DIFERENTE'))
+      const erro = await erroDe(apiRequest('/x', avisosResponseSchema, { metodo: 'PUT' }))
+      expect(erro.codigo).toBe(ErrorCode.LEITURA_DIFERENTE)
+      expect(erro.marcas).toBeUndefined()
+    })
   })
 
   it('resposta sem corpo (204 de DELETE /v1/sessao) não é erro de contrato', async () => {

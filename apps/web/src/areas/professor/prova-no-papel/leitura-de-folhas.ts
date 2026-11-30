@@ -1,5 +1,6 @@
-import { InvariantException, codigoDaFolhaSchema, type FolhasResponse, type LerFolhaRequest, type MarcaLida } from '@educa/shared'
+import { InvariantException, codigoDaFolhaSchema, type FolhasResponse, type LerFolhaRequest, type MarcaDaFolha, type MarcaLida } from '@educa/shared'
 import { alunosDoAcompanhamento } from '../atividades/prova-online'
+import { createConferencias, createTrocas, marcasConferidas, type ConferenciaDaFolha, type ContextoDaConferencia, type DesfechoDaConfirmacao, type DesfechoDaTroca, type DuasLeiturasDaFolha } from './conferencia-de-folhas'
 import { createFilaDeEnvio, type EstadoDoEnvio, type FilaDeEnvio } from './fila-de-envio'
 import { TEXTO_DO_AVISO, type AvisoDeLeitura } from './leitor/constantes'
 import type { QuestaoLida } from './leitor/leitor'
@@ -26,7 +27,7 @@ export const AVISO_DA_GALERIA = 'Essas fotos têm o nome dos alunos. Apague-as d
 
 export type FolhaDaLista = FolhasResponse['alunos'][number]
 
-export type EstadoDaLinha = 'enviando' | 'lida' | 'nao_enviada' | 'conferir' | 'diferente' | 'fora_da_prova' | 'recusada' | 'dica' | 'ilegivel'
+export type EstadoDaLinha = 'enviando' | 'lida' | 'mantida' | 'nao_enviada' | 'conferir' | 'diferente' | 'fora_da_prova' | 'recusada' | 'dica' | 'ilegivel'
 
 export interface LeituraRow {
   readonly id: number
@@ -65,6 +66,7 @@ interface TextoDaLinha {
 /** O que cada estado diz: a frase principal e, quando o nome vem sozinho, o que fazer. A foto, quando a linha é de uma, abre a frase ("Foto 3: …"). */
 const TEXTO_POR_ESTADO: Readonly<Record<EstadoDaLinha, (linha: LeituraRow, daFoto: string) => TextoDaLinha>> = {
   lida: (linha) => ({ principal: `Lida: ${linha.nome ?? ''}` }),
+  mantida: (linha) => ({ principal: `Leitura anterior mantida: ${linha.nome ?? ''}` }),
   enviando: (linha) => ({ principal: `Enviando: ${linha.nome ?? ''}` }),
   nao_enviada: (linha) => ({ principal: linha.nome ?? '', detalhe: TEXTO_DA_FOLHA_NAO_ENVIADA }),
   conferir: (linha) => ({ principal: linha.nome ?? '', detalhe: textoDaConferencia(linha.duvidas ?? 0) }),
@@ -79,18 +81,8 @@ export function textoDaLinha(linha: LeituraRow): TextoDaLinha {
   return TEXTO_POR_ESTADO[linha.estado](linha, linha.foto === undefined ? '' : `Foto ${String(linha.foto)}: `)
 }
 
-/**
- * As marcas de uma folha lida, na posição do caderno: a letra, ou "em branco". **Folha com uma questão em conferência não vira corpo**: `undefined`, e a tela mostra "Confira <n> questões" (a conferência é da 16.0). Nenhuma marca sai
- * `conferida` daqui, e `anulada` nunca: a leitora não decide que uma questão está anulada (RF8).
- */
-export function marcasDaLeitura(questoes: readonly QuestaoLida[]): MarcaLida[] | undefined {
-  const marcas: MarcaLida[] = []
-  for (const questao of questoes) {
-    if (questao.leitura.resultado === 'conferencia') return undefined
-    marcas.push({ posicao: questao.posicao, marca: questao.leitura.resultado === 'letra' ? questao.leitura.letra : 'branco', conferida: false })
-  }
-  return marcas
-}
+/** As marcas de uma folha lida sem nenhuma escolha do professor. **Folha com uma questão em conferência não vira corpo**: `undefined`, e a tela mostra "Confira <n> questões" e abre a conferência (16.0). */
+export const marcasDaLeitura = (questoes: readonly QuestaoLida[]): MarcaLida[] | undefined => marcasConferidas(questoes, new Map())
 
 /** A foto lida de novo com as mesmas marcas não manda nada de novo: é o que o quadro seguinte da câmera, com a folha parada na frente dela, produz. */
 const assinaturaDasMarcas = (questoes: readonly QuestaoLida[]): string => questoes.map((questao) => `${String(questao.posicao)}${questao.leitura.resultado === 'letra' ? questao.leitura.letra : questao.leitura.resultado}`).join('|')
@@ -99,6 +91,16 @@ export interface LeituraDeFolhas {
   /** As linhas, a mais nova primeiro. A mesma lista até a próxima mudança. */
   readonly linhas: () => readonly LeituraRow[]
   readonly contagens: () => ContagensLocais
+  /** A conferência da folha com dúvida (16.0), ou `undefined` se ela não espera nenhuma escolha. */
+  readonly conferencia: (codigo: string) => ConferenciaDaFolha | undefined
+  /** O professor escolheu a marca da questão em dúvida (`conferida: true` só nela). A última da folha sobe a folha inteira, na hora, e **não passa pela fila**: o erro volta ao diálogo. */
+  readonly confirmar: (codigo: string, posicao: number, marca: MarcaDaFolha) => Promise<DesfechoDaConfirmacao>
+  /** As duas leituras da folha que a API recusou com `LEITURA_DIFERENTE`, ou `undefined` sem elas. */
+  readonly duasLeituras: (codigo: string) => DuasLeiturasDaFolha | undefined
+  /** "Usar a nova": o mesmo corpo da leitura, agora com `substituir`. */
+  readonly usarANova: (codigo: string) => Promise<DesfechoDaTroca>
+  /** "Ficar com a anterior": nada sobe, e a folha deixa de esperar. */
+  readonly ficarComAAnterior: (codigo: string) => void
   /** O que o leitor respondeu para uma foto (`foto` é o número dela na escolha) ou para um quadro da câmera (`foto` ausente). `aguardando` não muda nada. */
   readonly receber: (resposta: RespostaDeLeitura, foto?: number) => void
   readonly assinar: (ouvinte: () => void) => () => void
@@ -152,6 +154,72 @@ function comOEstadoDosEnvios(linhas: readonly LeituraRow[], estadoDe: (codigo: s
   return mudou ? novas : undefined
 }
 
+interface PartesDaFila {
+  readonly save: PartesDaLeitura['save']
+  readonly marcas: ReadonlyMap<string, MarcaLida[]>
+  readonly guardarAnterior: (codigo: string, erro: unknown) => void
+  readonly linhas: () => readonly LeituraRow[]
+  /** A fila mudou de estado: a linha de cada folha dela diz o estado novo. */
+  readonly publish: (novas: readonly LeituraRow[]) => void
+  readonly agendar?: PartesDaLeitura['agendar']
+  readonly sortear?: PartesDaLeitura['sortear']
+}
+
+/** A fila de envio das folhas sem dúvida: cada envio lê as marcas da folha **na hora de mandar**, e o `LEITURA_DIFERENTE` guarda as marcas que a API já tinha antes de a linha dizer "outras marcas". */
+function filaDasFolhas({ save, marcas, guardarAnterior, linhas, publish, agendar, sortear }: PartesDaFila): FilaDeEnvio {
+  const fila = createFilaDeEnvio({
+    send: async (codigo) => {
+      const doEnvio = marcas.get(codigo)
+      if (doEnvio === undefined) throw new InvariantException('folha na fila sem marcas')
+      try {
+        await save(codigo, { marcas: doEnvio, substituir: false })
+      } catch (erro) {
+        guardarAnterior(codigo, erro)
+        throw erro
+      }
+    },
+    ...(agendar === undefined ? {} : { agendar }),
+    ...(sortear === undefined ? {} : { sortear }),
+  })
+  fila.assinar(() => {
+    const novas = comOEstadoDosEnvios(linhas(), fila.estadoDe)
+    if (novas !== undefined) publish(novas)
+  })
+  return fila
+}
+
+/** Quem ouve a leitura: a tela assina, e cada mudança (nas linhas ou só na conferência) avisa a todos. */
+function createAvisos(): { readonly assinar: LeituraDeFolhas['assinar']; readonly notificar: () => void } {
+  const ouvintes = new Set<() => void>()
+  return {
+    assinar: (ouvinte) => {
+      ouvintes.add(ouvinte)
+      return () => void ouvintes.delete(ouvinte)
+    },
+    notificar: () => ouvintes.forEach((ouvinte) => ouvinte()),
+  }
+}
+
+/** A foto que não deve mexer na folha: a recusada que a câmera não reenvia, a que espera ou está no ar, e a que repete as marcas da última leitura. */
+function deveEsperar(doEnvio: EstadoDoEnvio | undefined, repetida: boolean, daCamera: boolean): boolean {
+  if (doEnvio === 'recusada') return daCamera
+  return doEnvio === 'esperando' || doEnvio === 'enviando' || repetida
+}
+
+/** As contagens de quem está lendo, das linhas de agora: a folha cuja leitura anterior ficou conta como lida. */
+const contagensDasLinhas = (linhas: readonly LeituraRow[]): ContagensLocais => ({
+  lidas: linhas.filter((linha) => linha.estado === 'lida' || linha.estado === 'mantida').length,
+  emConferencia: linhas.filter((linha) => linha.estado === 'conferir' || linha.estado === 'diferente').length,
+  naoEnviadas: linhas.filter((linha) => linha.estado === 'nao_enviada' || linha.estado === 'recusada').length,
+})
+
+/** O que não é folha da lista (a que não é desta prova, a dica, a foto que o navegador não abriu) entra no topo. O quadro seguinte da câmera, com o mesmo problema à frente dela, não acrescenta outra linha igual: `undefined`. */
+function comOAviso(linhas: readonly LeituraRow[], id: number, estado: 'fora_da_prova' | 'dica' | 'ilegivel', foto: number | undefined, aviso?: AvisoDeLeitura): readonly LeituraRow[] | undefined {
+  if (foto === undefined && linhas[0]?.estado === estado && linhas[0].aviso === aviso) return undefined
+  const mantidas = foto === undefined ? linhas.filter((linha) => linha.estado !== 'dica') : linhas
+  return [{ id, estado, ...(aviso === undefined ? {} : { aviso }), ...(foto === undefined ? {} : { foto }) }, ...mantidas]
+}
+
 export function createLeituraDeFolhas({ lista, save, agendar, sortear }: PartesDaLeitura): LeituraDeFolhas {
   let linhas: readonly LeituraRow[] = []
   let proximoId = 1
@@ -160,53 +228,55 @@ export function createLeituraDeFolhas({ lista, save, agendar, sortear }: PartesD
   const marcasPorCodigo = new Map<string, MarcaLida[]>()
   /** A última leitura de cada folha, pelas marcas: a mesma de novo (o quadro seguinte da câmera) não muda nada. */
   const assinaturas = new Map<string, string>()
-  const ouvintes = new Set<() => void>()
-
-  const fila: FilaDeEnvio = createFilaDeEnvio({
-    send: async (codigo) => {
-      const marcas = marcasPorCodigo.get(codigo)
-      if (marcas === undefined) throw new InvariantException('folha na fila sem marcas')
-      await save(codigo, { marcas, substituir: false })
-    },
+  const { assinar, notificar } = createAvisos()
+  const publish = (novas: readonly LeituraRow[]): void => {
+    linhas = novas
+    notificar()
+  }
+  const contexto: ContextoDaConferencia = {
+    nomeDaFolha: (codigo) => nomeDaFolha(lista(), codigo),
+    save,
+    marcas: marcasPorCodigo,
+    gravando: new Set(),
+    estaDiferente: (codigo) => linhas.some((linha) => linha.codigo === codigo && linha.estado === 'diferente'),
+    pousar: (codigo, nome, estado) => publish(comAFolha(linhas, proximoId++, { estado, codigo, nome })),
+    esquecerNaFila: (codigo) => fila.descartar(codigo),
+    encerrada: () => encerrada,
+    notificar,
+  }
+  const trocas = createTrocas(contexto)
+  const conferencias = createConferencias(contexto, trocas.guardarAnterior)
+  const fila = filaDasFolhas({
+    save,
+    marcas: marcasPorCodigo,
+    guardarAnterior: trocas.guardarAnterior,
+    linhas: () => linhas,
+    publish,
     ...(agendar === undefined ? {} : { agendar }),
     ...(sortear === undefined ? {} : { sortear }),
   })
 
-  function publish(novas: readonly LeituraRow[]): void {
-    linhas = novas
-    for (const ouvinte of ouvintes) ouvinte()
-  }
-
-  fila.assinar(() => {
-    const novas = comOEstadoDosEnvios(linhas, fila.estadoDe)
-    if (novas !== undefined) publish(novas)
-  })
-
-  /** O que não é folha da lista: a que não é desta prova, a dica e a foto que o navegador não abriu. O quadro seguinte da câmera, com o mesmo problema à frente dela, não acrescenta outra linha igual. */
   function avisar(estado: 'fora_da_prova' | 'dica' | 'ilegivel', foto: number | undefined, aviso?: AvisoDeLeitura): void {
-    if (foto === undefined && linhas[0]?.estado === estado && linhas[0].aviso === aviso) return
-    const anteriores = foto === undefined ? linhas.filter((linha) => linha.estado !== 'dica') : linhas
-    publish([{ id: proximoId++, estado, ...(aviso === undefined ? {} : { aviso }), ...(foto === undefined ? {} : { foto }) }, ...anteriores])
+    const novas = comOAviso(linhas, proximoId++, estado, foto, aviso)
+    if (novas !== undefined) publish(novas)
   }
 
   function receberLida(codigo: string, questoes: readonly QuestaoLida[], foto: number | undefined): void {
     const nome = nomeDaFolha(lista(), codigo)
     if (nome === undefined) return avisar('fora_da_prova', foto)
+    // A folha que está sendo gravada pela conferência ou pela troca não muda de marcas debaixo do `PUT`.
+    if (contexto.gravando.has(codigo)) return
     // A folha que espera ou está no ar sai com as marcas que já tem: a leitura nova dela, igual ou não, espera o fim do envio.
-    const doEnvio = fila.estadoDe(codigo)
     const assinatura = assinaturaDasMarcas(questoes)
     // A folha recusada (o erro que o recuo não resolve) só volta à fila pela foto escolhida de novo: o quadro da câmera não a reenvia, nem com outras marcas, para a câmera parada diante dela não virar um PUT a cada quadro (regra 80; Tech Spec §9).
-    if (doEnvio === 'recusada' && foto === undefined) return
-    const repetida = assinaturas.get(codigo) === assinatura && doEnvio !== 'recusada'
-    if (doEnvio === 'esperando' || doEnvio === 'enviando' || repetida) return
+    if (deveEsperar(fila.estadoDe(codigo), assinaturas.get(codigo) === assinatura, foto === undefined)) return
     assinaturas.set(codigo, assinatura)
     const marcas = marcasDaLeitura(questoes)
     if (marcas === undefined) {
-      marcasPorCodigo.delete(codigo)
       fila.descartar(codigo)
-      const duvidas = questoes.filter((questao) => questao.leitura.resultado === 'conferencia').length
-      return publish(comAFolha(linhas, proximoId++, { estado: 'conferir', codigo, nome, duvidas }))
+      return publish(comAFolha(linhas, proximoId++, { estado: 'conferir', codigo, nome, duvidas: conferencias.guardar(codigo, questoes) }))
     }
+    conferencias.largar(codigo)
     marcasPorCodigo.set(codigo, marcas)
     publish(comAFolha(linhas, proximoId++, { estado: 'enviando', codigo, nome }))
     fila.enfileirar(codigo)
@@ -214,11 +284,12 @@ export function createLeituraDeFolhas({ lista, save, agendar, sortear }: PartesD
 
   return {
     linhas: () => linhas,
-    contagens: () => ({
-      lidas: linhas.filter((linha) => linha.estado === 'lida').length,
-      emConferencia: linhas.filter((linha) => linha.estado === 'conferir' || linha.estado === 'diferente').length,
-      naoEnviadas: linhas.filter((linha) => linha.estado === 'nao_enviada' || linha.estado === 'recusada').length,
-    }),
+    contagens: () => contagensDasLinhas(linhas),
+    conferencia: conferencias.conferencia,
+    confirmar: conferencias.confirmar,
+    duasLeituras: trocas.duasLeituras,
+    usarANova: trocas.usarANova,
+    ficarComAAnterior: trocas.ficarComAAnterior,
     receber: (resposta, foto) => {
       if (encerrada || resposta.tipo === 'aguardando') return
       if (resposta.tipo === 'lida') return receberLida(resposta.codigo, resposta.questoes, foto)
@@ -226,17 +297,14 @@ export function createLeituraDeFolhas({ lista, save, agendar, sortear }: PartesD
       if (resposta.tipo === 'ilegivel') return foto === undefined ? undefined : avisar('ilegivel', foto)
       avisar('dica', foto, resposta.aviso)
     },
-    assinar: (ouvinte) => {
-      ouvintes.add(ouvinte)
-      return () => {
-        ouvintes.delete(ouvinte)
-      }
-    },
+    assinar,
     encerrar: () => {
       encerrada = true
       fila.stop()
       marcasPorCodigo.clear()
       assinaturas.clear()
+      conferencias.clear()
+      trocas.clear()
       publish([])
     },
   }

@@ -120,7 +120,7 @@ const SEM_SAIR = { sair: () => undefined, saindo: false }
 const ENVELOPE_503: FakeResponse = { status: 503, corpo: { erro: { codigo: 'INDISPONIVEL_TENTE_DE_NOVO', mensagem: 'x', requisicaoId: '0190f5a0-0000-7000-8000-000000000001' } } }
 
 /** `put` troca a resposta de toda leitura (o 503 que segura a folha em "Não enviada"); `casca` é o "Sair" da casca. */
-function montar(resposta: FakeResponse = lista(), { put, casca = SEM_SAIR }: { put?: FakeResponse; casca?: typeof SEM_SAIR } = {}) {
+function montar(resposta: FakeResponse = lista(), { put, casca = SEM_SAIR }: { put?: FakeResponse | ((caminho: string) => FakeResponse | Promise<FakeResponse>); casca?: typeof SEM_SAIR } = {}) {
   const rede = fakeNetwork()
   rede.responderPor(`${BASE}/folhas`, resposta)
   for (const { alunoId, codigo: cod } of TURMA.flatMap((a) => (a.codigo === undefined ? [] : [{ alunoId: a.alunoId, codigo: a.codigo }]))) rede.responderPor(`${BASE}/leituras/${cod}`, put ?? { status: 200, corpo: { alunoId } })
@@ -646,5 +646,267 @@ describe('LeituraDeFolhas: o recomeço (a pessoa seguinte na mesma aba não herd
     await act(async () => void (await vi.advanceTimersByTimeAsync(120_000)))
     expect(puts(rede)).toBe(1)
     expect(cliente.getQueryCache().getAll()).toHaveLength(0)
+  })
+})
+
+describe('LeituraDeFolhas: a conferência da dúvida e as duas leituras do 409 (16.0)', () => {
+  const recorte = (marca: number) => ({ largura: 2, altura: 1, pixels: new Uint8ClampedArray([marca, marca, marca, 255, marca, marca, marca, 255]) })
+  const duvida = (posicao: number) => ({ posicao, leitura: { resultado: 'conferencia' as const }, fracoes: [], recorte: recorte(posicao) })
+  const letraA = (posicao: number) => ({ posicao, leitura: { resultado: 'letra' as const, letra: 'A' as const }, fracoes: [] })
+  const COM_UMA_DUVIDA = [letraA(1), duvida(2), letraA(3)]
+  const COM_DUAS_DUVIDAS = [duvida(1), letraA(2), duvida(3)]
+  const ENVELOPE_409 = (marcas: readonly { posicao: number; marca: string }[]): FakeResponse => ({
+    status: 409,
+    corpo: { erro: { codigo: 'LEITURA_DIFERENTE', mensagem: 'x', requisicaoId: '0190f5a0-0000-7000-8000-000000000002', marcas } },
+  })
+  const ANTERIOR = [
+    { posicao: 1, marca: 'D' },
+    { posicao: 2, marca: 'D' },
+    { posicao: 3, marca: 'D' },
+  ]
+  const ENVELOPE_500: FakeResponse = { status: 500, corpo: { erro: { codigo: 'ERRO_INTERNO', mensagem: 'x', requisicaoId: '0190f5a0-0000-7000-8000-000000000003' } } }
+  let pintadas: number
+
+  beforeEach(() => {
+    pintadas = 0
+    vi.stubGlobal(
+      'ImageData',
+      class {
+        constructor(
+          readonly data: Uint8ClampedArray,
+          readonly width: number,
+          readonly height: number,
+        ) {}
+      },
+    )
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => ({ putImageData: () => (pintadas += 1) }) as unknown as CanvasRenderingContext2D)
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  const puts = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.filter(([, opcoes]) => (opcoes as RequestInit | undefined)?.method === 'PUT')
+      .map(([caminho, opcoes]) => ({ caminho: String(caminho), corpo: JSON.parse(String((opcoes as RequestInit).body)) as { marcas: { posicao: number; marca: string; conferida: boolean }[]; substituir: boolean } }))
+  const dialogo = (nome: string) => screen.getByRole('dialog', { name: nome })
+
+  /** A tela com a leitura de uma foto da Ana e a conferência dela aberta. */
+  async function comAConferenciaAberta(put?: FakeResponse | ((caminho: string) => FakeResponse | Promise<FakeResponse>), questoes: readonly object[] = COM_UMA_DUVIDA) {
+    const rede = montar(lista(), put === undefined ? {} : { put })
+    leitor.read.mockResolvedValueOnce(lidaDe(1, questoes as Parameters<typeof lidaDe>[1]))
+    await pronto()
+    await userEvent.upload(entradaDeFotos(), [foto()])
+    await userEvent.click(await screen.findByRole('button', { name: 'Conferir a folha de Ana Souza' }))
+    return rede
+  }
+
+  it('a folha com dúvida oferece "Conferir"; aberta, mostra o recorte da linha em dúvida com o nome da questão, e nenhum PUT sai antes da escolha', async () => {
+    await comAConferenciaAberta()
+    const janela = dialogo('Conferir a folha')
+    expect(within(janela).getByRole('img', { name: 'Questão 2 da folha de Ana Souza' })).toBeTruthy()
+    expect(within(janela).getAllByRole('radio')).toHaveLength(6)
+    expect(pintadas).toBe(1)
+    expect(puts()).toHaveLength(0)
+  })
+
+  it('confirmar a única dúvida sobe a folha com `conferida: true` só nela, fecha a conferência, diz "Lida: <nome>" e leva o foco às contagens', async () => {
+    await comAConferenciaAberta()
+    await userEvent.click(within(dialogo('Conferir a folha')).getByRole('radio', { name: 'C' }))
+    await userEvent.click(within(dialogo('Conferir a folha')).getByRole('button', { name: 'Confirmar' }))
+    expect(await screen.findByText('Lida: Ana Souza')).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(puts()).toHaveLength(1)
+    expect(puts()[0]?.caminho.endsWith(`/leituras/${codigo(1)}`)).toBe(true)
+    expect(puts()[0]?.corpo).toEqual({
+      substituir: false,
+      marcas: [
+        { posicao: 1, marca: 'A', conferida: false },
+        { posicao: 2, marca: 'C', conferida: true },
+        { posicao: 3, marca: 'A', conferida: false },
+      ],
+    })
+    expect(screen.getByText('1 lidas · 0 em conferência · 0 não enviadas')).toBeTruthy()
+    expect(document.activeElement).toBe(document.querySelector('[data-contagens-locais]'))
+    expect(window.localStorage.length + window.sessionStorage.length).toBe(0)
+  })
+
+  it('duas dúvidas: "Confirmar" a primeira abre a segunda sem mandar nada, com outra imagem e sem a escolha da anterior; a segunda sobe a folha', async () => {
+    await comAConferenciaAberta(undefined, COM_DUAS_DUVIDAS)
+    await userEvent.click(within(dialogo('Conferir a folha')).getByRole('radio', { name: 'B' }))
+    await userEvent.click(within(dialogo('Conferir a folha')).getByRole('button', { name: 'Confirmar' }))
+    expect(await within(dialogo('Conferir a folha')).findByRole('img', { name: 'Questão 3 da folha de Ana Souza' })).toBeTruthy()
+    expect(within(dialogo('Conferir a folha')).getByText('Ana Souza · 2 de 2')).toBeTruthy()
+    expect(within(dialogo('Conferir a folha')).getAllByRole('radio').filter((opcao) => (opcao as HTMLInputElement).checked)).toHaveLength(0)
+    expect(puts()).toHaveLength(0)
+    await userEvent.click(within(dialogo('Conferir a folha')).getByRole('radio', { name: 'Anulada (conta como erro)' }))
+    await userEvent.click(within(dialogo('Conferir a folha')).getByRole('button', { name: 'Confirmar' }))
+    await screen.findByText('Lida: Ana Souza')
+    expect(puts()[0]?.corpo.marcas).toEqual([
+      { posicao: 1, marca: 'B', conferida: true },
+      { posicao: 2, marca: 'A', conferida: false },
+      { posicao: 3, marca: 'anulada', conferida: true },
+    ])
+  })
+
+  it('"Fechar" deixa a folha em conferência e devolve o foco ao "Conferir"; reabrir mostra a mesma questão', async () => {
+    await comAConferenciaAberta()
+    await userEvent.click(within(dialogo('Conferir a folha')).getByRole('button', { name: 'Fechar' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const abridor = screen.getByRole('button', { name: 'Conferir a folha de Ana Souza' })
+    expect(document.activeElement).toBe(abridor)
+    expect(screen.getByText('Confira 1 questão')).toBeTruthy()
+    await userEvent.click(abridor)
+    expect(within(dialogo('Conferir a folha')).getByRole('img', { name: 'Questão 2 da folha de Ana Souza' })).toBeTruthy()
+  })
+
+  it('a API que não grava diz "Não foi possível salvar. Tente de novo em instantes." dentro da conferência, que continua aberta com a escolha; a próxima conferência abre sem o erro', async () => {
+    const rede = await comAConferenciaAberta(ENVELOPE_500)
+    await userEvent.click(within(dialogo('Conferir a folha')).getByRole('radio', { name: 'B' }))
+    await userEvent.click(within(dialogo('Conferir a folha')).getByRole('button', { name: 'Confirmar' }))
+    expect((await within(dialogo('Conferir a folha')).findByRole('alert')).textContent).toBe('Não foi possível salvar. Tente de novo em instantes.')
+    expect((within(dialogo('Conferir a folha')).getByRole('radio', { name: 'B' }) as HTMLInputElement).checked).toBe(true)
+    expect(screen.getByText('Confira 1 questão')).toBeTruthy()
+    // A outra folha, com dúvida também: abre a conferência dela sem o erro da primeira e sem a escolha dela.
+    await userEvent.click(within(dialogo('Conferir a folha')).getByRole('button', { name: 'Fechar' }))
+    leitor.read.mockResolvedValueOnce(lidaDe(2, COM_UMA_DUVIDA as Parameters<typeof lidaDe>[1]))
+    await userEvent.upload(entradaDeFotos(), [foto('outra.jpg')])
+    await userEvent.click(await screen.findByRole('button', { name: 'Conferir a folha de Bia Lima' }))
+    expect(within(dialogo('Conferir a folha')).queryByRole('alert')).toBeNull()
+    expect(within(dialogo('Conferir a folha')).getAllByRole('radio').filter((opcao) => (opcao as HTMLInputElement).checked)).toHaveLength(0)
+    expect(within(dialogo('Conferir a folha')).getByRole('img', { name: 'Questão 2 da folha de Bia Lima' })).toBeTruthy()
+    expect(rede.chamadas.filter((chamada) => chamada.metodo === 'PUT')).toHaveLength(1)
+  })
+
+  it('o 409 depois da conferência abre as duas leituras, a anterior da API e a nova com a escolha; "Usar a nova" manda `substituir` com as mesmas marcas e a linha diz "Lida"', async () => {
+    let chamadas = 0
+    await comAConferenciaAberta(() => (++chamadas === 1 ? ENVELOPE_409(ANTERIOR) : { status: 200, corpo: { alunoId: id(101) } }))
+    await userEvent.click(within(dialogo('Conferir a folha')).getByRole('radio', { name: 'B' }))
+    await userEvent.click(within(dialogo('Conferir a folha')).getByRole('button', { name: 'Confirmar' }))
+    const duas = await screen.findByRole('dialog', { name: 'Duas leituras' })
+    expect(within(duas).getByText('Esta folha já foi lida com outras marcas.')).toBeTruthy()
+    expect(within(within(duas).getByRole('region', { name: 'Leitura anterior' })).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Questão 1: D · diferente', 'Questão 2: D · diferente', 'Questão 3: D · diferente'])
+    expect(within(within(duas).getByRole('region', { name: 'Leitura nova' })).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Questão 1: A · diferente', 'Questão 2: B · diferente', 'Questão 3: A · diferente'])
+    expect(screen.queryByRole('dialog', { name: 'Conferir a folha' })).toBeNull()
+    await userEvent.click(within(duas).getByRole('button', { name: 'Usar a nova' }))
+    expect(await screen.findByText('Lida: Ana Souza')).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(puts()).toHaveLength(2)
+    expect(puts()[1]?.corpo).toEqual({ substituir: true, marcas: puts()[0]?.corpo.marcas })
+    expect(puts()[0]?.corpo.substituir).toBe(false)
+  })
+
+  it('"Ficar com a anterior" não manda nenhum PUT a mais: a linha diz que a anterior ficou, e a janela fecha', async () => {
+    await comAConferenciaAberta(ENVELOPE_409(ANTERIOR))
+    await userEvent.click(within(dialogo('Conferir a folha')).getByRole('radio', { name: 'B' }))
+    await userEvent.click(within(dialogo('Conferir a folha')).getByRole('button', { name: 'Confirmar' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Duas leituras' })).getByRole('button', { name: 'Ficar com a anterior' }))
+    expect(await screen.findByText('Leitura anterior mantida: Ana Souza')).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(puts()).toHaveLength(1)
+    expect(screen.getByText('1 lidas · 0 em conferência · 0 não enviadas')).toBeTruthy()
+  })
+
+  it('a folha sem dúvida que a fila mandou e a API recusou oferece "Ver as duas leituras", e só abre quando a pessoa pede', async () => {
+    montar(lista(), { put: ENVELOPE_409(ANTERIOR) })
+    leitor.read.mockResolvedValueOnce(lidaDe(1, [letraA(1), letraA(2), letraA(3)]))
+    await pronto()
+    await userEvent.upload(entradaDeFotos(), [foto()])
+    const abrir = await screen.findByRole('button', { name: 'Ver as duas leituras de Ana Souza' })
+    expect(screen.getByText('Esta folha já foi lida com outras marcas.')).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await userEvent.click(abrir)
+    expect(within(dialogo('Duas leituras')).getByRole('region', { name: 'Leitura nova' })).toBeTruthy()
+    expect(screen.getByText('0 lidas · 1 em conferência · 0 não enviadas')).toBeTruthy()
+  })
+
+  it('o 409 que chega depois de a conferência fechar não abre as duas leituras sobre a conferência de outra folha', async () => {
+    let liberar: (resposta: FakeResponse) => void = () => undefined
+    const segurada = new Promise<FakeResponse>((resolver) => (liberar = resolver))
+    await comAConferenciaAberta(() => segurada)
+    await userEvent.click(within(dialogo('Conferir a folha')).getByRole('radio', { name: 'B' }))
+    await userEvent.click(within(dialogo('Conferir a folha')).getByRole('button', { name: 'Confirmar' }))
+    await userEvent.click(within(dialogo('Conferir a folha')).getByRole('button', { name: 'Fechar' }))
+    leitor.read.mockResolvedValueOnce(lidaDe(2, COM_UMA_DUVIDA as Parameters<typeof lidaDe>[1]))
+    await userEvent.upload(entradaDeFotos(), [foto('outra.jpg')])
+    await userEvent.click(await screen.findByRole('button', { name: 'Conferir a folha de Bia Lima' }))
+    await act(async () => liberar(ENVELOPE_409(ANTERIOR)))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Ver as duas leituras de Ana Souza' })).toBeTruthy())
+    expect(screen.queryByRole('dialog', { name: 'Duas leituras' })).toBeNull()
+    expect(within(dialogo('Conferir a folha')).getByRole('img', { name: 'Questão 2 da folha de Bia Lima' })).toBeTruthy()
+  })
+
+  it('a sessão que troca com a conferência aberta fecha a janela e leva o recorte: nada da pessoa anterior fica na tela', async () => {
+    await comAConferenciaAberta()
+    expect(dialogo('Conferir a folha')).toBeTruthy()
+    act(() => ouvintesDeTroca.forEach((ouvinte) => ouvinte()))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.queryByRole('img')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Conferir a folha de/ })).toBeNull()
+  })
+
+  const letrasDe = (letra: 'A' | 'B' | 'C') => [1, 2, 3].map((posicao) => ({ posicao, leitura: { resultado: 'letra' as const, letra }, fracoes: [] }))
+  const OK: FakeResponse = { status: 200, corpo: { alunoId: id(101) } }
+
+  it('a folha lida de novo sem dúvida com a conferência aberta fecha a janela, e ela não reabre sozinha na próxima dúvida', async () => {
+    await comAConferenciaAberta()
+    expect(dialogo('Conferir a folha')).toBeTruthy()
+    leitor.read.mockResolvedValueOnce(lidaDe(1, letrasDe('A')))
+    await userEvent.upload(entradaDeFotos(), [foto('sem-duvida.jpg')])
+    await screen.findByText('Lida: Ana Souza')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    leitor.read.mockResolvedValueOnce(lidaDe(1, COM_UMA_DUVIDA as Parameters<typeof lidaDe>[1]))
+    await userEvent.upload(entradaDeFotos(), [foto('com-duvida.jpg')])
+    await screen.findByRole('button', { name: 'Conferir a folha de Ana Souza' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  /** A Ana "diferente" (o 409 da leitura dela), com as duas leituras abertas pelo botão da linha. */
+  async function comAsDuasLeiturasAbertas(put: (n: number) => FakeResponse | Promise<FakeResponse>) {
+    let chamadas = 0
+    const rede = montar(lista(), { put: () => put((chamadas += 1)) })
+    leitor.read.mockResolvedValueOnce(lidaDe(1, letrasDe('A')))
+    await pronto()
+    await userEvent.upload(entradaDeFotos(), [foto()])
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver as duas leituras de Ana Souza' }))
+    return rede
+  }
+
+  it('"Usar a nova" que falha diz o erro nas duas leituras, que continuam abertas; a segunda tentativa grava', async () => {
+    await comAsDuasLeiturasAbertas((n) => (n === 1 ? ENVELOPE_409(ANTERIOR) : n === 2 ? ENVELOPE_500 : OK))
+    const duas = dialogo('Duas leituras')
+    await userEvent.click(within(duas).getByRole('button', { name: 'Usar a nova' }))
+    expect((await within(duas).findByRole('alert')).textContent).toBe('Não foi possível salvar. Tente de novo em instantes.')
+    expect(dialogo('Duas leituras')).toBeTruthy()
+    await userEvent.click(within(duas).getByRole('button', { name: 'Usar a nova' }))
+    expect(await screen.findByText('Lida: Ana Souza')).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(puts().map((envio) => envio.corpo.substituir)).toEqual([false, true, true])
+  })
+
+  it('a troca que termina depois de a janela fechar não fecha a conferência de outra folha que abriu no lugar', async () => {
+    let liberar: (resposta: FakeResponse) => void = () => undefined
+    const segurada = new Promise<FakeResponse>((resolver) => (liberar = resolver))
+    await comAsDuasLeiturasAbertas((n) => (n === 1 ? ENVELOPE_409(ANTERIOR) : segurada))
+    await userEvent.click(within(dialogo('Duas leituras')).getByRole('button', { name: 'Usar a nova' }))
+    await userEvent.click(within(dialogo('Duas leituras')).getByRole('button', { name: 'Fechar' }))
+    leitor.read.mockResolvedValueOnce(lidaDe(2, COM_UMA_DUVIDA as Parameters<typeof lidaDe>[1]))
+    await userEvent.upload(entradaDeFotos(), [foto('outra.jpg')])
+    await userEvent.click(await screen.findByRole('button', { name: 'Conferir a folha de Bia Lima' }))
+    await act(async () => liberar(OK))
+    await screen.findByText('Lida: Ana Souza')
+    expect(within(dialogo('Conferir a folha')).getByRole('img', { name: 'Questão 2 da folha de Bia Lima' })).toBeTruthy()
+  })
+
+  it('as duas leituras fecham quando a folha deixa de estar "diferente" e não reabrem sozinhas no próximo 409', async () => {
+    await comAsDuasLeiturasAbertas((n) => (n === 2 ? OK : ENVELOPE_409(ANTERIOR)))
+    expect(dialogo('Duas leituras')).toBeTruthy()
+    leitor.read.mockResolvedValueOnce(lidaDe(1, letrasDe('B')))
+    await userEvent.upload(entradaDeFotos(), [foto('b.jpg')])
+    await screen.findByText('Lida: Ana Souza')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    leitor.read.mockResolvedValueOnce(lidaDe(1, letrasDe('C')))
+    await userEvent.upload(entradaDeFotos(), [foto('c.jpg')])
+    await screen.findByRole('button', { name: 'Ver as duas leituras de Ana Souza' })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

@@ -585,11 +585,17 @@ conferência ou não enviada, confirma antes: "As folhas que ainda não foram en
 folha "Não enviada" ou recusada conta como pendente. A "Não enviada" sai de novo sozinha ou lida de novo; a recusada diz "Não foi possível salvar. Escolha a foto desta folha de novo." e só volta pela foto: a câmera não a reenvia. Enquanto o leitor baixa, a tela diz "Preparando a leitura…"; se ele não abrir: "Não foi possível preparar a leitura. Tente de novo.", com "Tentar de novo". A lista mostra o nome dos
 alunos: em projeção de sala, a professora confere o que está na tela antes de projetar. A foto escolhida nunca aparece na tela, e a que não é de uma folha da lista diz "Foto <n>: Esta folha não é desta prova." Alvos de 44 px em "Ler folhas".
 
-**A conferência** (16.0; RF8). O recorte da linha em foco (nome acessível "Questão 7 da folha de <nome>"), com A, B, C, D, "Em branco", "Anulada (conta como erro)" e **"Confirmar"** (44 px); foco preso nela e
-devolvido ao fechar; em uma coluna a 360 px.
+**A conferência** (16.0; RF8). Na linha da folha com dúvida, o botão **"Conferir"** (nome acessível "Conferir a folha de <nome>", 44 px) abre o painel **"Conferir a folha"**: a primeira linha é o nome ("<nome> · 1 de 2" quando a
+folha tem mais de uma dúvida), depois "Veja a linha da folha e escolha o que o aluno marcou nesta questão.", o recorte da linha (nome acessível "Questão 7 da folha de <nome>"; pintado na tela, nunca imagem) e, num grupo "Questão 7", as seis
+escolhas, A, B, C, D, "Em branco" e "Anulada (conta como erro)", **nenhuma marcada de saída**, de 44 px, em uma coluna a 360 px e em duas no computador. **"Confirmar"** (44 px, no rodapé) sem escolha diz "Escolha uma opção." e leva o foco à primeira; com a escolha, a
+questão confirmada vai com `conferida: true` e as outras com `false`. A folha com duas dúvidas abre a segunda ao confirmar a primeira, sem a escolha nem a imagem da anterior; só a última confirmada manda a folha, e a linha vira "Lida: <nome>". Sem o
+recorte (o leitor não o mandou) a tela diz "Não foi possível mostrar a linha desta questão. Escolha a foto desta folha de novo." e não deixa escolher. O erro de gravar diz "Não foi possível salvar. Tente de novo em instantes." no painel, que continua aberto com
+a escolha. Foco preso nele e devolvido ao fechar; "Fechar" e o Esc ficam livres, também gravando (D59), e fechar deixa a folha em "Confira <n> questões".
 
-**As duas leituras** (16.0; RF11, `409`). "Esta folha já foi lida com outras marcas." com a anterior e a nova, **empilhadas a 360 px** (lado a lado só no computador), e "Ficar com a anterior" e "Usar a nova".
-Trocar é auditado.
+**As duas leituras** (16.0; RF11, `409`). O painel **"Duas leituras"**, que abre sozinho quando a confirmação da conferência recebe o `409` e, na folha que a fila mandou e a API recusou ("Esta folha já foi lida com outras marcas."), só quando a pessoa
+toca **"Ver as duas leituras"** (nome acessível "Ver as duas leituras de <nome>", 44 px). Diz "Esta folha já foi lida com outras marcas." e mostra a "Leitura anterior" (as marcas que a API já tem) e a "Leitura nova", cada uma com "Questão <n>: <rótulo>" na posição do
+caderno e " · diferente" em texto nas que diferem; **empilhadas a 360 px** e lado a lado no computador. **"Ficar com a anterior"** não manda nada e a linha diz "Leitura anterior mantida: <nome>" (conta como lida); **"Usar a nova"** manda a mesma leitura com
+`substituir: true` e a linha vira "Lida: <nome>". Os dois são de 44 px, ficam desligados enquanto salva, e o erro diz "Não foi possível salvar. Tente de novo em instantes.". Sem as marcas da API no `409`, a linha só diz "Esta folha já foi lida com outras marcas." e não abre o painel. Trocar é auditado.
 
 **O lote e o aluno** (17.0 e 10.0) estão nas seções 1.4 e 2: o lote diz "lida", "conferida nas questões 3 e 7", "lançada à mão" e "<n> anuladas" por questão, e o aluno vê "Prova no papel · <dia>" no lugar de
 "Você respondeu" e "Enviada em".
