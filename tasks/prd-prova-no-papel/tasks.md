@@ -40,7 +40,7 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
   - [ ] 5.2 Mesmas marcas, nada muda; outras, `409` com as marcas gravadas; `substituir` audita
   - [ ] 5.3 Testes: RF6, RF7, RF8, RF11 na API; corridas de leitura
 
-- [ ] **6.0 — O professor lança à mão e desfaz as respostas de um aluno**
+- [x] **6.0 — O professor lança à mão e desfaz as respostas de um aluno**
   - [ ] 6.1 `PUT` e `DELETE …/papel/alunos/:alunoId/respostas`, com a folha ativa exigida
   - [ ] 6.2 A auditoria de `respostas_desfeitas` e do manual por cima
   - [ ] 6.3 Testes: RF12 na API; corridas do manual e do desfazer

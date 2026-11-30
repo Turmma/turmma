@@ -36,7 +36,7 @@ Acompanha a `techspec.md`. Cada caso diz a camada, o que prova e a mutação que
 | RF11 | e2e: depois do `409`, as duas leituras lado a lado; escolher a nova grava | e2e | "Usar a nova" sem mandar `substituir` |
 | RF11 | mesmas marcas com `substituir: true` (leitura e manual): nada muda, nenhuma `leitura_substituida` | integração | auditar sempre que `substituir` vem |
 | RF12 | dois alunos da mesma versão, um lido e outro lançado à mão com as mesmas letras: correção idêntica; manual com outras marcas por cima de tentativa: `409` sem `substituir`, auditado com ele | integração | trocar sem auditar |
-| RF12 | desfazer: a tentativa some; a folha pode ser lida de novo; auditoria `respostas_desfeitas` com o aluno como alvo e sem letras; sem respostas: `204` | integração | apagar sem auditar |
+| RF12 | desfazer: a tentativa some; a folha pode ser lida de novo; auditoria `respostas_desfeitas` com o aluno como alvo e sem letras; sem respostas (sem tentativa): `204`, e nenhuma auditoria nasce; o `409` do lançamento à mão é o `LEITURA_DIFERENTE`, com as marcas gravadas; o `alunoId` fora do formato de UUID é `NAO_ENCONTRADO` | integração | apagar sem auditar |
 | RF12 | colegas trocaram de folha, em versões diferentes da original: desfazer as duas, lançar pelo caderno de cada um, correção certa | integração | lançar à mão na numeração original |
 | RF12 | manual e desfazer para aluno `sem_folha`: `404`, nada gravado | integração | não exigir folha ativa |
 | RF12 | manual, desfazer e reimpressão depois de encerrar: `404`, respostas intactas | integração | tirar a conferência do estado sob a trava |
@@ -112,7 +112,7 @@ Cada linha vale para as rotas novas: `folhas`, `cadernos.pdf`, `reimpressao`, `l
 | segunda chamada no papel, `alunoId` da turma não convocado, em `reimpressao`, `respostas` (PUT e DELETE) e `cadernos.pdf?alunoId=` | `404`, nada gravado | conferir só pela turma (derruba a `reimpressao` e o PDF; no PUT e no DELETE, a falta de folha já dá `404`) |
 | código de outra aplicação do mesmo professor | `404` | procurar o código só pela escola |
 | escola sem ano letivo em curso | `404`, nada gravado | trocar `requireAnoEmCurso()` pelo ano da aplicação |
-| aluno, coordenação e rede | `404` pela matriz, o do inexistente (regra 10, item 6) | abrir a ação |
+| aluno, coordenação e rede, também em `respostas` (PUT e DELETE, 6.0) | `404` pela matriz, o do inexistente (regra 10, item 6), e nunca `403`: o `403` confirmaria que a aplicação existe | abrir a ação |
 
 ## 3. O conjunto de fotos
 

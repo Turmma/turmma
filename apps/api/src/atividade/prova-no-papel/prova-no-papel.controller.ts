@@ -1,10 +1,10 @@
 import { IdPipe, RequirePermissao, ZodValidationPipe } from '@educa/core'
-import { ErrorCode, cadernosQuerySchema, codigoDaFolhaSchema, emptyOrMissingBodyRequestSchema, lerFolhaRequestSchema, type CadernosQuery, type CodigoDaFolha, type EmptyBodyRequest, type FolhasResponse, type LerFolhaLido, type LeituraResponse, type ReimpressaoResponse } from '@educa/shared'
-import { Body, Controller, Get, Header, Param, Post, Put, Query, StreamableFile } from '@nestjs/common'
+import { ErrorCode, cadernosQuerySchema, codigoDaFolhaSchema, emptyOrMissingBodyRequestSchema, lancarRespostasRequestSchema, lerFolhaRequestSchema, type CadernosQuery, type CodigoDaFolha, type EmptyBodyRequest, type FolhasResponse, type LancarRespostasLido, type LerFolhaLido, type LeituraResponse, type ReimpressaoResponse } from '@educa/shared'
+import { Body, Controller, Delete, Get, Header, HttpCode, HttpStatus, Param, Post, Put, Query, StreamableFile } from '@nestjs/common'
 import { ProvaNoPapelService } from './prova-no-papel.service.js'
 
 /**
- * `/v1/atividades-aplicadas/:id/papel/*`, o lado da professora na prova no papel (prova-no-papel, 3.0; Tech Spec §4): a lista das folhas, a reimpressão e o PDF dos cadernos (4.0) e a leitura da folha (5.0). O lançamento à mão (6.0) entra aqui. Todas as
+ * `/v1/atividades-aplicadas/:id/papel/*`, o lado da professora na prova no papel (prova-no-papel, 3.0; Tech Spec §4): a lista das folhas, a reimpressão e o PDF dos cadernos (4.0), a leitura da folha (5.0) e o lançamento à mão e o desfazer (6.0). Todas as
  * células são `turma_vinculada`, só do professor; coordenação, rede e aluno recebem o `404` do inexistente. Toda saída leva nome ou código de folha e sai com `no-store`. O id fora do formato responde como o inexistente (`IdPipe`).
  */
 @Controller('v1/atividades-aplicadas/:id/papel')
@@ -57,5 +57,30 @@ export class ProvaNoPapelController {
     @Body(new ZodValidationPipe(lerFolhaRequestSchema)) corpo: LerFolhaLido,
   ): Promise<LeituraResponse> {
     return this.provas.readFolha(atividadeAplicadaId, codigo, corpo)
+  }
+
+  /**
+   * `PUT …/papel/alunos/:alunoId/respostas` (RF12; 6.0): o professor lança à mão as letras de um aluno, na posição do caderno dele, com a origem `manual`. O corpo é estrito (sem origem, sem autor, sem `conferida`: o autor é a sessão), e o `204` não tem corpo. O `409
+   * LEITURA_DIFERENTE` leva as marcas já gravadas. O `alunoId` que não é desta prova responde o `404` de `FOLHA_NAO_E_DESTA_PROVA`, como a reimpressão.
+   */
+  @Put('alunos/:alunoId/respostas')
+  @RequirePermissao('atividade_aplicada', 'lancar')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Header('Cache-Control', 'no-store')
+  async lancar(
+    @Param('id', IdPipe) atividadeAplicadaId: string,
+    @Param('alunoId', IdPipe) alunoId: string,
+    @Body(new ZodValidationPipe(lancarRespostasRequestSchema)) corpo: LancarRespostasLido,
+  ): Promise<void> {
+    await this.provas.lancar(atividadeAplicadaId, alunoId, corpo)
+  }
+
+  /** `DELETE …/papel/alunos/:alunoId/respostas` (RF12; 6.0): desfaz a tentativa do aluno, e a folha pode ser lida de novo. `204`, também sem respostas. */
+  @Delete('alunos/:alunoId/respostas')
+  @RequirePermissao('atividade_aplicada', 'desfazer')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Header('Cache-Control', 'no-store')
+  async desfazer(@Param('id', IdPipe) atividadeAplicadaId: string, @Param('alunoId', IdPipe) alunoId: string): Promise<void> {
+    await this.provas.desfazer(atividadeAplicadaId, alunoId)
   }
 }

@@ -412,6 +412,17 @@ describe('contratos de saída: nenhuma resposta traz credencial, segredo ou iden
     expect(shared.marcaGravadaSchema.safeParse({ posicao: 1, marca: 'A', conferida: true }).success).toBe(false)
   })
 
+  it('prova-no-papel 6.0: o lançamento à mão responde `204` sem corpo, o corpo que ele recebe só tem as marcas (posição e letra) e `substituir`, e o `409` é o da leitura (D83)', () => {
+    // Nenhum contrato de resposta para o lançamento nem para o desfazer: o `204` não tem corpo, e o `409` é o `leituraDiferenteResponseSchema` já varrido.
+    expect(esquemasDeResposta.map(([nome]) => nome).filter((nome) => /lancar|desfazer/i.test(nome))).toEqual([])
+    expect(camposDoEsquema(shared.lancarRespostasRequestSchema)).toEqual(['marcas', 'marcas[].posicao', 'marcas[].marca', 'substituir'])
+    // O autor, a origem, a conferência e a versão não entram pelo corpo: o contrato é estrito.
+    const marca = { posicao: 1, marca: 'A' }
+    expect(shared.lancarRespostasRequestSchema.safeParse({ marcas: [marca] }).success).toBe(true)
+    for (const intruso of [{ registradaPor: randomUUID() }, { origem: 'leitura' }, { versao: 2 }]) expect(shared.lancarRespostasRequestSchema.safeParse({ marcas: [marca], ...intruso }).success).toBe(false)
+    expect(shared.lancarRespostasRequestSchema.safeParse({ marcas: [{ ...marca, conferida: true }] }).success).toBe(false)
+  })
+
   it('e-mail é recusado em contrato que pode chegar ao aluno, e só passa em contrato declarado da equipe', () => {
     const comEmail = z.object({ itens: z.array(z.object({ usuarioId: z.uuid(), email: z.email() })) })
     expect(problemasDoContrato('alunosDaTurmaResponseSchema', comEmail)).toEqual(['alunosDaTurmaResponseSchema: itens[].email (email)'])

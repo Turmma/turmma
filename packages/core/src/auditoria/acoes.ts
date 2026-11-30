@@ -852,7 +852,7 @@ export const ACOES_DE_AUDITORIA = {
   },
   /**
    * O professor desfez as respostas de um aluno na prova no papel, para a folha poder ser lida de novo (folhas trocadas entre colegas; prova-no-papel, tarefa 6.0, que a grava; RF12; Tech Spec §7): `entidadeId` é o **aluno**, como na
-   * `leitura_substituida`, na mesma lista por alvo. Sem letras. Está aqui, e não na 6.0, porque o índice da lista por alvo se recria uma vez só (a `0072`, da 5.0).
+   * `leitura_substituida`, na mesma lista por alvo. Sem letras. **Só quando havia tentativa a desfazer**: o desfazer de quem não tem nada é `204` sem registro. Está aqui, e não na 6.0, porque o índice da lista por alvo se recria uma vez só (a `0072`, da 5.0).
    */
   'prova_papel.respostas_desfeitas': {
     entidade: 'usuario',

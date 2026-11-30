@@ -406,6 +406,147 @@ describe('o isolamento das folhas da prova no papel', () => {
     })
   })
 
+  describe('o lançamento à mão e o desfazer (prova-no-papel, 6.0; Tech Spec §6)', () => {
+    const MARCAS = [{ posicao: 1, marca: 'A' }]
+    const lancar = (sessao: TestSessao, id: string, alunoId: string) => rotas.pedir(sessao, 'PUT', `/v1/atividades-aplicadas/${id}/papel/alunos/${alunoId}/respostas`, { marcas: MARCAS })
+    const desfazer = (sessao: TestSessao, id: string, alunoId: string) => rotas.pedir(sessao, 'DELETE', `/v1/atividades-aplicadas/${id}/papel/alunos/${alunoId}/respostas`)
+    /** As duas rotas, um caso cada uma: o nome vai na asserção para dizer qual delas falhou. Cada uma só dispara quando o caso a chama (`await resposta()`), uma depois da outra: o motivo da falha não depende de qual chegou primeiro. */
+    const nasDuasRotasDoLancamento = (sessao: TestSessao, id: string, alunoId: string) => [['PUT', () => lancar(sessao, id, alunoId)], ['DELETE', () => desfazer(sessao, id, alunoId)]] as const
+    const gravado = async (escolaId: string) => ({
+      tentativas: await contar('tentativa_atividade', 'escola_id = $1', [escolaId]),
+      respostas: await contar('resposta_atividade', 'escola_id = $1', [escolaId]),
+      auditorias: await contar('auditoria', "escola_id = $1 and acao like 'prova_papel.%'", [escolaId]),
+    })
+    const semRequisicao = (resposta: RespostaHttp) => ({ status: resposta.status, erro: { ...resposta.corpo.erro, requisicaoId: undefined } })
+
+    it('a aplicação da escola B, com o aluno dela, no contexto da A: `404` do inexistente nas duas rotas, e a B não muda', async () => {
+      const antes = [await gravado(a.escolaId), await gravado(b.escolaId)]
+      // A aluna da B já tem o que desfazer: sem o escopo, o desfazer a apagaria.
+      expect((await lancar(b.professora, idB, daB.usuarioId)).status).toBe(204)
+      const daBantes = await gravado(b.escolaId)
+      const inexistente = randomUUID()
+      for (const [rota, resposta] of nasDuasRotasDoLancamento(a.professora, idB, daB.usuarioId)) {
+        const [comAplicacaoDaB, comAplicacaoInventada] = [await resposta(), await (rota === 'PUT' ? lancar(a.professora, inexistente, daB.usuarioId) : desfazer(a.professora, inexistente, daB.usuarioId))]
+        expect([rota, erro(comAplicacaoDaB)]).toEqual([rota, NAO_ENCONTRADO])
+        expect([rota, semRequisicao(comAplicacaoDaB)]).toEqual([rota, semRequisicao(comAplicacaoInventada)])
+      }
+      expect(await gravado(b.escolaId)).toEqual(daBantes)
+      expect(await gravado(a.escolaId)).toEqual(antes[0])
+      // A aluna da B segue com a tentativa dela.
+      expect(await contar('tentativa_atividade', 'atividade_aplicada_id = $1', [idB])).toBe(1)
+    })
+
+    it('sem vínculo na turma; com vínculo encerrado nela e aberto noutra; com vínculo na turma, mas noutra disciplina; a colega de outra turma: `404` em cada rota, e a tentativa da aluna fica', async () => {
+      const semVinculo = await bancada.sessao(a.escolaId, 'professor')
+      const encerradoNela = await bancada.sessao(a.escolaId, 'professor')
+      await vincularProfessor(bancada, a, encerradoNela.usuarioId, a.turma, a.quimica)
+      await sql(`update vinculo set estado = 'encerrado', motivo_encerramento = 'desligamento', encerrado_em = now() where escola_id = $1 and usuario_id = $2 and turma_id = $3`, [a.escolaId, encerradoNela.usuarioId, a.turma])
+      await vincularProfessor(bancada, a, encerradoNela.usuarioId, a.outraTurma, a.quimica)
+      // A aluna já tem respostas: o desfazer de quem não alcança a aplicação apagaria algo se a conferência faltasse.
+      expect((await lancar(a.professora, idA, ana.usuarioId)).status).toBe(204)
+      const antes = await gravado(a.escolaId)
+      for (const [nome, sessao] of [
+        ['sem vínculo', semVinculo],
+        ['vínculo encerrado nela e aberto noutra', encerradoNela],
+        ['noutra disciplina (Física no 2ºB)', a.deFisica],
+        ['a professora de Química da outra turma', a.colega],
+      ] as const) {
+        for (const [rota, resposta] of nasDuasRotasDoLancamento(sessao, idA, ana.usuarioId)) expect([nome, rota, erro(await resposta())]).toEqual([nome, rota, NAO_ENCONTRADO])
+      }
+      expect(await gravado(a.escolaId)).toEqual(antes)
+      // O controle: a dona da aplicação alcança as duas rotas.
+      expect((await desfazer(a.professora, idA, ana.usuarioId)).status).toBe(204)
+      expect((await gravado(a.escolaId)).tentativas).toBe(antes.tentativas - 1)
+    })
+
+    it('escola sem ano letivo em curso (a virada do ano com a prova aberta): `404` nas duas rotas, e nada é gravado nem apagado', async () => {
+      expect((await lancar(a.professora, idA, ana.usuarioId)).status).toBe(204)
+      const antes = await gravado(a.escolaId)
+      const situacao = (await sql<{ situacao: string }>('select situacao from ano_letivo where id = $1', [a.anoLetivoId]))[0]?.situacao
+      await sql("update ano_letivo set situacao = 'encerrado' where id = $1", [a.anoLetivoId])
+      try {
+        for (const [rota, resposta] of nasDuasRotasDoLancamento(a.professora, idA, ana.usuarioId)) expect([rota, erro(await resposta())]).toEqual([rota, NAO_ENCONTRADO])
+      } finally {
+        await sql('update ano_letivo set situacao = $2 where id = $1', [a.anoLetivoId, situacao])
+      }
+      expect(await gravado(a.escolaId)).toEqual(antes)
+      expect((await desfazer(a.professora, idA, ana.usuarioId)).status).toBe(204)
+    })
+
+    it('o `alunoId` de outra turma da A: `404` de "não é desta prova" nas duas rotas, nada gravado, e a tentativa dele noutra prova fica', async () => {
+      // O aluno do 2ºC já tem tentativa na prova do 2ºC (aplicada pela professora de lá): o desfazer e o lançamento de `idA` não podem tocar nela.
+      const abre = new Date(Date.now() + 24 * 60 * MIN)
+      const noC = await rotas.aplicar(a.colega, {
+        artefatoId: await criarAtividade(bancada, a, { turmaId: a.outraTurma }),
+        turmaId: a.outraTurma,
+        avaliativa: true,
+        modo: 'papel_foto',
+        versoes: 2,
+        janela: { abreEm: abre.toISOString(), fechaEm: new Date(abre.getTime() + 90 * MIN).toISOString() },
+        embaralhar: { questoes: true, alternativas: false },
+      })
+      expect(noC.status).toBe(201)
+      const idC = noC.corpo['id'] as string
+      expect((await rotas.pedir(a.colega, 'PUT', `/v1/atividades-aplicadas/${idC}/papel/alunos/${doC.usuarioId}/respostas`, { marcas: MARCAS })).status).toBe(204)
+      const dele = () => sql('select r.questao, r.alternativa, r.anulada, r.origem, r.registrada_por, t.id as tentativa from resposta_atividade r join tentativa_atividade t on t.escola_id = r.escola_id and t.atividade_aplicada_id = r.atividade_aplicada_id and t.aluno_id = r.aluno_id where r.atividade_aplicada_id = $1 and r.aluno_id = $2 order by r.questao', [idC, doC.usuarioId])
+      const dDoC = await dele()
+      expect(dDoC.length).toBeGreaterThan(0)
+      const antes = await gravado(a.escolaId)
+      for (const [rota, resposta] of nasDuasRotasDoLancamento(a.professora, idA, doC.usuarioId)) expect([rota, erro(await resposta())]).toEqual([rota, NAO_E_DESTA_PROVA])
+      expect(await gravado(a.escolaId)).toEqual(antes)
+      expect(await dele()).toEqual(dDoC)
+    })
+
+    it('o `alunoId` da escola B, o professor, a coordenação e o inexistente: `404` igual ao do aluno de outra turma (não `23503`) nas duas rotas, e nada é gravado', async () => {
+      const antes = [await gravado(a.escolaId), await gravado(b.escolaId)]
+      for (const alunoId of [daB.usuarioId, a.professora.usuarioId, a.coordenacao.usuarioId, randomUUID()]) {
+        for (const [rota, resposta] of nasDuasRotasDoLancamento(a.professora, idA, alunoId)) expect([alunoId, rota, erro(await resposta())]).toEqual([alunoId, rota, NAO_E_DESTA_PROVA])
+      }
+      expect([await gravado(a.escolaId), await gravado(b.escolaId)]).toEqual(antes)
+    })
+
+    it('o `alunoId` ou a aplicação fora do formato de UUID: `404` do inexistente, como a reimpressão', async () => {
+      for (const [rota, resposta] of nasDuasRotasDoLancamento(a.professora, idA, 'nao-e-um-uuid')) expect([rota, erro(await resposta())]).toEqual([rota, NAO_ENCONTRADO])
+      for (const [rota, resposta] of nasDuasRotasDoLancamento(a.professora, 'nao-e-um-uuid', ana.usuarioId)) expect([rota, erro(await resposta())]).toEqual([rota, NAO_ENCONTRADO])
+    })
+
+    it('a coordenação, o aluno e a professora de outra escola: `404`, o do inexistente (a guarda da matriz), e não `403`, nas duas rotas; nada é gravado nem apagado', async () => {
+      expect((await lancar(a.professora, idA, ana.usuarioId)).status).toBe(204)
+      const antes = await gravado(a.escolaId)
+      for (const [nome, sessao] of [['a coordenação', a.coordenacao], ['a aluna', ana], ['a professora da B', b.professora]] as const) {
+        for (const [rota, resposta] of nasDuasRotasDoLancamento(sessao, idA, ana.usuarioId)) expect([nome, rota, erro(await resposta())]).toEqual([nome, rota, NAO_ENCONTRADO])
+      }
+      expect(await gravado(a.escolaId)).toEqual(antes)
+      expect((await desfazer(a.professora, idA, ana.usuarioId)).status).toBe(204)
+    })
+
+    it('o repository, sozinho, com o contexto de outra escola e de outro ano: o desfazer não apaga a tentativa nem as respostas da A; no contexto da A apaga só as do aluno e da prova dados', async () => {
+      const outra = await aplicarNoPapel(a)
+      const [colega] = (await alunosComSessao(bancada, a, a.turma, ['Aluna Sintética Colega Do Desfazer'])) as [TestSessao]
+      // A colega entrou depois de `idA` ser aplicada: a primeira folha dela é a da reimpressão.
+      expect((await reimprimir(a.professora, idA, colega.usuarioId)).status).toBe(201)
+      for (const [aplicacao, aluna] of [[idA, ana], [idA, colega], [outra, ana]] as const) expect((await lancar(a.professora, aplicacao, aluna.usuarioId)).status).toBe(204)
+      const respostasDe = (id: string, aluna: TestSessao) => sql('select questao, alternativa, anulada, origem, registrada_por from resposta_atividade where atividade_aplicada_id = $1 and aluno_id = $2 order by questao', [id, aluna.usuarioId])
+      const tentativasDe = (id: string, aluna: TestSessao) => contar('tentativa_atividade', 'atividade_aplicada_id = $1 and aluno_id = $2', [id, aluna.usuarioId])
+      const antes = { daAluna: await respostasDe(idA, ana), daColega: await respostasDe(idA, colega), daOutraProva: await respostasDe(outra, ana) }
+      expect(antes.daAluna.length).toBeGreaterThan(0)
+      for (const [nome, fazer] of [
+        ['a escola B com o ano dela', () => contexto(b, b.professora)],
+        ['o ano da B com a escola A', () => ({ ...contexto(a, a.professora), anoLetivoId: b.anoLetivoId })],
+        ['a escola B com o ano da A', () => ({ ...contexto(b, b.professora), anoLetivoId: a.anoLetivoId })],
+      ] as const) {
+        expect([nome, await runInContext(fazer(), () => new RespostasDoPapelRepository(bancada.banco).desfazer(idA, ana.usuarioId))]).toEqual([nome, false])
+        expect([nome, await respostasDe(idA, ana), await tentativasDe(idA, ana)]).toEqual([nome, antes.daAluna, 1])
+      }
+      expect(await runInContext(contexto(a, a.professora), () => new RespostasDoPapelRepository(bancada.banco).desfazer(idA, ana.usuarioId))).toBe(true)
+      expect([await respostasDe(idA, ana), await tentativasDe(idA, ana)]).toEqual([[], 0])
+      expect(await respostasDe(idA, colega)).toEqual(antes.daColega)
+      expect(await respostasDe(outra, ana)).toEqual(antes.daOutraProva)
+      expect(await tentativasDe(idA, colega)).toBe(1)
+      expect(await tentativasDe(outra, ana)).toBe(1)
+    })
+  })
+
   describe('o PDF dos cadernos (prova-no-papel, 4.0; Tech Spec §6)', () => {
     it('a aplicação da escola B no contexto da A: `404` igual ao do inexistente, sem PDF', async () => {
       expect(await pdf(a.professora, idB)).toEqual(NAO_ENCONTRADO_NO_PDF)

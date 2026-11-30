@@ -72,7 +72,7 @@ código anterior nunca grava `papel` nem muda o modo.
 
 ## 4. API
 
-Prefixo `/v1/atividades-aplicadas/:id`. Um só `404 FOLHA_NAO_E_DESTA_PROVA`, para código e `alunoId`.
+Prefixo `/v1/atividades-aplicadas/:id`. Um só `404 FOLHA_NAO_E_DESTA_PROVA`, para código e `alunoId` (o `alunoId` fora do formato de UUID é `NAO_ENCONTRADO`, do `IdPipe`, como na reimpressão e no lançamento à mão e no desfazer da 6.0).
 
 | Método | Rota | Entrada | Saída |
 |---|---|---|---|
@@ -126,7 +126,7 @@ e o service do aplicar a chama de novo com `alvo.questoes` (o artefato lido com 
    questão em conferência volta com o recorte da linha (5 px por mm), que a tela da conferência (16.0) mostra; a imagem
    inteira nunca sai do worker.
 5. **Gravar**: toda escrita na ordem de travas da §7c. Leitura ou manual com as **mesmas marcas** por posição
-   (`conferida` não conta): nada muda, nem a origem; outras, `409` sem `substituir`. Manual e desfazer exigem folha ativa.
+   (`conferida` não conta): nada muda, nem a origem; outras, `409` sem `substituir`. Manual e desfazer exigem folha ativa **e a prova aberta**: encerrada, `NAO_ENCONTRADO`, como a reimpressão (o `alunoId` sem folha ativa é `FOLHA_NAO_E_DESTA_PROVA`). O manual por cima de tentativa com outras marcas e `substituir` audita `prova_papel.leitura_substituida`; o desfazer audita `prova_papel.respostas_desfeitas` **só quando havia tentativa** (sem respostas, `204` sem registro). O `409` do manual é o `LEITURA_DIFERENTE` da leitura, com as marcas gravadas na posição do caderno.
 6. **Encerrar**: `encerrarProva`, sem quem não tem tentativa; `loteApresentado` + `{ lidas, conferidas, manuais }`.
 
 **Quando falha:** câmera negada, fotos; API fora ou `429`, "não enviada" e reenvio com recuo (10 s dobrando até 60 s,

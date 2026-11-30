@@ -421,6 +421,8 @@ describe('a leitura da folha da prova no papel', () => {
       const lista = await rotas.pedir(a.colega, 'GET', `/v1/atividades-aplicadas/${id}/papel/folhas`)
       expect(erro(lista)).toEqual(NAO_ENCONTRADO)
       expect(JSON.stringify(lista.corpo)).not.toContain(transferido.usuarioId)
+      // O código também não: é de 12 caracteres e não cabe num UUID, então a ausência é dele.
+      expect(JSON.stringify(lista.corpo)).not.toContain(codigo)
     })
 
     it('o aluno que saiu antes do dia, com folha do aplicar, tem a leitura gravada', async () => {
