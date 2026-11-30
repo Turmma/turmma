@@ -15,13 +15,13 @@ export interface AplicacaoTravada {
   readonly estado: EstadoDeAtividadeAplicada
   readonly disciplinaId: string
   readonly conteudo: unknown
+  /** A prova no papel se encerra com a marca do gatilho (`autorizarEncerramentoDoPapel`) e não é da rotina: ela não tem relógio de aluno, e a professora a encerra (prova-no-papel, 1.0 e 7.0). */
+  readonly modo: ModoDaAplicacao
 }
 
 /** A aplicação que a rotina trava: a travada de sempre, e o que decide se está vencida. */
 export interface AplicacaoDaRotina extends AplicacaoTravada {
   readonly avaliativa: boolean
-  /** A prova no papel não é da rotina: ela não tem relógio de aluno, e a professora a encerra (prova-no-papel, 1.0). */
-  readonly modo: ModoDaAplicacao
   /** Nulo na avaliativa de antes da F6, sem janela: a rotina não a encerra. */
   readonly fechaEm: Date | null
 }
@@ -73,6 +73,17 @@ export class EncerramentoDaProvaRepository {
       .where(and(eq(atividadeAplicada.escolaId, requireEscolaId()), eq(atividadeAplicada.anoLetivoId, requireAnoEmCurso()), eq(atividadeAplicada.id, id)))
       .for('update', { of: atividadeAplicada })
     return linha
+  }
+
+  /**
+   * A marca que o gatilho `atividade_aplicada_encerrar_papel` (0070) exige para a prova no papel passar de `aberta` a `encerrada`: `educa.encerra_papel` na **transação** de quem encerra (`set_config(..., true)`, local). O código anterior, que não
+   * conhece o papel, nunca a põe, e por isso não encerra a prova no papel (nem pela rotina, nem pela professora) e não corrige um lote em que o branco contaria como erro. Quem encerra o papel (`encerrarProva`) a põe antes do `encerrar`;
+   * a rotina das vencidas nunca (prova-no-papel, 7.0).
+   */
+  async autorizarEncerramentoDoPapel(): Promise<void> {
+    // A marca é da transação, não de uma escola; ainda assim só se põe no contexto de uma (sem escola no contexto, lança antes de tocar o banco).
+    requireEscolaId()
+    await this.tx.execute(sql`select set_config('educa.encerra_papel', 'sim', true)`)
   }
 
   /** `aberta` → `encerrada`, com a hora do banco. A já encerrada não muda: a data do primeiro encerramento fica. */

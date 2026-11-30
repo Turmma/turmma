@@ -8,8 +8,17 @@ import { MOTIVOS_DE_DESTAQUE, type DiagnosticoGravado, type MotivoDeDestaque, ty
  * `questao` é o número da questão, a partir de 1; `alternativa` e `gabarito`, o índice, de 0 a 3.
  */
 
-/** As respostas de uma tentativa: número da questão → índice da alternativa marcada. Questão em branco não tem entrada. */
-export type RespostasDaTentativa = ReadonlyMap<number, number>
+/** A marca que o professor pôs na questão anulada da prova no papel: conta como respondida e errada, nunca como em branco (prova-no-papel, 7.0; Tech Spec §3). */
+export const ANULADA = 'anulada'
+
+/** O que uma questão respondida tem: o índice da alternativa marcada, ou `ANULADA`. */
+export type RespostaDaQuestao = number | typeof ANULADA
+
+/**
+ * As respostas de uma tentativa: número da questão → índice da alternativa marcada, ou `ANULADA`. Questão em branco não tem entrada. A anulada tem, e por isso não é em branco, e como nunca é igual ao gabarito (um índice) é erro:
+ * a conta do acerto e a do branco não precisam saber dela.
+ */
+export type RespostasDaTentativa = ReadonlyMap<number, RespostaDaQuestao>
 
 export interface CorrecaoCalculada {
   readonly acertos: number
@@ -97,7 +106,11 @@ function foraDoHistorico(correcao: CorrecaoCalculada, historico: HistoricoAprova
 }
 
 function mesmaAlternativaEmTodas(questoes: readonly QuestaoObjetiva[], respostas: RespostasDaTentativa, correcao: CorrecaoCalculada): boolean {
-  const marcadas = questoes.flatMap((_, indice) => respostas.get(indice + 1) ?? [])
+  // A anulada fica fora: não é uma alternativa que o aluno escolheu, e uma só no meio não desfaz o padrão das outras (prova-no-papel, 7.0).
+  const marcadas = questoes.flatMap((_, indice) => {
+    const resposta = respostas.get(indice + 1)
+    return typeof resposta === 'number' ? [resposta] : []
+  })
   if (marcadas.length < MINIMO_DE_RESPOSTAS_PARA_MESMA_ALTERNATIVA) return false
   // Se o gabarito é mesmo a mesma letra em todas, quem acertou tudo não tem padrão nenhum a conferir.
   return new Set(marcadas).size === 1 && correcao.acertos < marcadas.length

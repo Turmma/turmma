@@ -423,6 +423,43 @@ describe('contratos de saída: nenhuma resposta traz credencial, segredo ou iden
     expect(shared.lancarRespostasRequestSchema.safeParse({ marcas: [{ ...marca, conferida: true }] }).success).toBe(false)
   })
 
+  it('prova-no-papel 7.0: a origem de cada resposta é só do professor (`correcao` e destaque) e do registro da validação, em contagens sem id; a anulada vem como `anulada: true`, e nenhuma saída traz versão, ordem, explicação nem autor (D56, D83)', () => {
+    const comOrigem = esquemasDeResposta.filter(([, esquema]) => camposDoEsquema(esquema).some((campo) => /origemDasRespostas|origem\.conferidas/.test(campo))).map(([nome]) => nome)
+    // O lote aprovado devolve o registro da validação com as três contagens; a origem por aluno só vem na leitura do lote e na abertura do destaque.
+    expect(comOrigem.sort()).toEqual(['correcaoDoLoteResponseSchema', 'destaqueAbertoResponseSchema', 'loteAprovadoResponseSchema'])
+    // `outras[]` usa o mesmo esquema de `destaques[]`, e a varredura não repete esquema já visto: os campos da origem aparecem uma vez, sob `destaques[]`, e `outras[].origem` só como campo.
+    expect(camposDoEsquema(shared.correcaoDoLoteResponseSchema).filter((campo) => /origem/i.test(campo)).sort()).toEqual([
+      'destaques[].origem',
+      'destaques[].origem.conferidas',
+      'destaques[].origem.leitura',
+      'destaques[].origem.manual',
+      'outras[].origem',
+      'validacao.apresentado.origemDasRespostas',
+      'validacao.apresentado.origemDasRespostas.conferidas',
+      'validacao.apresentado.origemDasRespostas.lidas',
+      'validacao.apresentado.origemDasRespostas.manuais',
+    ])
+    // Nenhum contrato da correção traz versão, ordem, explicação nem quem registrou; o `gabarito` é o da questão, nunca o do aluno.
+    for (const esquema of [shared.correcaoDoLoteResponseSchema, shared.destaqueAbertoResponseSchema]) {
+      expect(camposDoEsquema(esquema).filter((campo) => /versa?o|versoes|ordem|explica|registrada|autor/i.test(campo))).toEqual([])
+    }
+    expect(camposDoEsquema(shared.correcaoDoLoteResponseSchema).filter((campo) => /gabarito/i.test(campo))).toEqual(['resumo.porQuestao[].gabarito'])
+    // O contrato é estrito: a origem só tem os três campos, a contagem só tem os três números, e a lista de conferidas é de questões.
+    const origem = { leitura: true, conferidas: [1, 3], manual: false }
+    const aluno = { alunoId: randomUUID(), nome: 'Aluno Sintético', acertos: 1, total: 2, emBranco: 0 }
+    expect(shared.correcaoDoAlunoSchema.safeParse({ ...aluno, origem }).success).toBe(true)
+    expect(shared.correcaoDoAlunoSchema.safeParse({ ...aluno }).success).toBe(true)
+    for (const intruso of [{ registradaPor: randomUUID() }, { versao: 2 }, { posicoes: [1] }]) expect(shared.correcaoDoAlunoSchema.safeParse({ ...aluno, origem: { ...origem, ...intruso } }).success).toBe(false)
+    expect(shared.correcaoDoAlunoSchema.safeParse({ ...aluno, origem: { ...origem, conferidas: [0] } }).success).toBe(false)
+    expect(shared.loteApresentadoSchema.shape.origemDasRespostas.safeParse({ lidas: 3, conferidas: 2, manuais: 1 }).success).toBe(true)
+    expect(shared.loteApresentadoSchema.shape.origemDasRespostas.safeParse({ lidas: 3, conferidas: 2, manuais: 1, alunos: [randomUUID()] }).success).toBe(false)
+    expect(shared.loteApresentadoSchema.shape.origemDasRespostas.safeParse({ lidas: 3, conferidas: 2 }).success).toBe(false)
+    // A questão anulada só diz `anulada: true`: sem alternativa, e nunca `false`.
+    const questao = { questao: 1, alternativa: null, gabarito: 0, correta: false }
+    expect(shared.corrigidaResponseSchema.safeParse({ ...questao, anulada: true }).success).toBe(true)
+    expect(shared.corrigidaResponseSchema.safeParse({ ...questao, anulada: false }).success).toBe(false)
+  })
+
   it('e-mail é recusado em contrato que pode chegar ao aluno, e só passa em contrato declarado da equipe', () => {
     const comEmail = z.object({ itens: z.array(z.object({ usuarioId: z.uuid(), email: z.email() })) })
     expect(problemasDoContrato('alunosDaTurmaResponseSchema', comEmail)).toEqual(['alunosDaTurmaResponseSchema: itens[].email (email)'])

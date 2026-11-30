@@ -11,6 +11,7 @@ import {
   validacaoDoLote,
   type Database,
   type DatabaseTransaction,
+  type ModoDaAplicacao,
 } from '@educa/core'
 import type { DestaquesAbertos, DiagnosticoGravado, EstadoDeEntrega, LoteApresentado, MotivoDeDestaque } from '@educa/shared'
 import { and, asc, desc, eq, isNull, sql, type SQL } from 'drizzle-orm'
@@ -34,6 +35,8 @@ export interface LoteLido {
   readonly conteudo: unknown
   /** Só a avaliativa tem prova online, e só nela o lote traz a coluna "Saiu da aba" (D70). */
   readonly avaliativa: boolean
+  /** Só o lote da prova no papel traz a origem das respostas (prova-no-papel, 7.0; RF16). */
+  readonly modo: ModoDaAplicacao
   readonly alunosDaTurma: number
 }
 
@@ -80,6 +83,7 @@ const colunasDoLote = {
   titulo: artefato.titulo,
   conteudo: artefato.conteudo,
   avaliativa: atividadeAplicada.avaliativa,
+  modo: atividadeAplicada.modo,
   alunosDaTurma: alunosDaTurma(entrega),
 }
 

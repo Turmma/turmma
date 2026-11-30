@@ -85,11 +85,12 @@ Prefixo `/v1/atividades-aplicadas/:id`. Um só `404 FOLHA_NAO_E_DESTA_PROVA`, pa
 | DELETE | `/papel/alunos/:alunoId/respostas` | — | `204`, mesmo sem respostas |
 | PATCH | `/janela` | como hoje | só sem tentativa (o feriado) |
 | POST | `/encerrar`, `/segunda-chamada` | como hoje | |
-| GET | `/correcao` | — | + por aluno `origem: { leitura, conferidas: questoes[], manual }`, na numeração original; + `anuladas` por questão |
+| GET | `/correcao` | — | + por aluno `origem: { leitura, conferidas: questoes[], manual }`, na numeração original (`leitura`: tem resposta lida, `manual`: tem resposta lançada à mão; `conferidas`: as questões que o professor resolveu na tela); + `anuladas` por questão, **só na questão que tem anulada** (sem anulada a chave não existe, e o lote online e o gravado antes da F6b ficam como eram); + `origemDasRespostas: { lidas, conferidas, manuais }` no registro da validação |
+| POST | `/correcao/destaques/:alunoId/abrir` | — | + a `origem` do aluno; a questão anulada vem `anulada: true`, `alternativa` nula e `correta: false` (a anulada é resposta, e errada: não é o branco) |
 | GET | `/prova` (aluno) | | + `modo` nos dois ramos; + `janela` no `comecou: true`; `tempo.envio` `papel` (entra em `ENVIOS_DA_TENTATIVA`) |
 | GET | `/meu-diagnostico` (aluno) | | + `anulada: true` na questão, sem origem |
 
-Nenhuma resposta ao professor traz `versao`, `ordem` ou gabarito; ao aluno, nunca `versao` nem origem (§7b).
+Nenhuma resposta ao professor traz `versao`, `ordem`, `explicacao` nem o gabarito **do aluno**; o gabarito de cada questão continua só onde a prova online já o mostra ao professor (o resumo por questão e a abertura do destaque). Ao aluno, nunca `versao` nem origem (§7b).
 
 A saída de `POST /v1/atividades-aplicadas`, do `PATCH /janela` e da listagem traz também `modo` e `versoes` (quantas versões o caderno tem, nulo na online): é a aplicação, nunca a versão de um aluno, e é por ela que a tela sabe que a aplicação é no papel. Coordenação, rede e aluno nas rotas do papel recebem o `404` do inexistente, como em toda rota de `atividade_aplicada` (a guarda da matriz; regra 10, item 6), e não `403`. No papel, a extensão de tempo e o tempo adicional respondem `ENTRADA_INVALIDA` **em qualquer estado** (Arquiteto, 29/11): o
 modo vem antes do estado, porque no papel não há relógio de aluno, aberto ou não. A extensão de uma prova no papel encerrada é
@@ -127,7 +128,7 @@ e o service do aplicar a chama de novo com `alvo.questoes` (o artefato lido com 
    inteira nunca sai do worker.
 5. **Gravar**: toda escrita na ordem de travas da §7c. Leitura ou manual com as **mesmas marcas** por posição
    (`conferida` não conta): nada muda, nem a origem; outras, `409` sem `substituir`. Manual e desfazer exigem folha ativa **e a prova aberta**: encerrada, `NAO_ENCONTRADO`, como a reimpressão (o `alunoId` sem folha ativa é `FOLHA_NAO_E_DESTA_PROVA`). O manual por cima de tentativa com outras marcas e `substituir` audita `prova_papel.leitura_substituida`; o desfazer audita `prova_papel.respostas_desfeitas` **só quando havia tentativa** (sem respostas, `204` sem registro). O `409` do manual é o `LEITURA_DIFERENTE` da leitura, com as marcas gravadas na posição do caderno.
-6. **Encerrar**: `encerrarProva`, sem quem não tem tentativa; `loteApresentado` + `{ lidas, conferidas, manuais }`.
+6. **Encerrar**: `encerrarProva`, sem quem não tem tentativa, com `FOR UPDATE` na aplicação (§7c) e o `set_config('educa.encerra_papel', 'sim', true)` na transação, antes do `UPDATE` (a rotina das provas vencidas nunca o põe); `loteApresentado` + `{ lidas, conferidas, manuais }`. As três contagens **não se sobrepõem** e somam os alunos corrigidos: o aluno com resposta lançada à mão conta em `manuais`; o lido com ao menos uma questão conferida, em `conferidas`; o lido sem nenhuma, em `lidas`. `conferidas` diz que o professor escolheu a letra na tela, **não** que abriu o recorte da foto (D56; AIA 1.10). A anulada é resposta e errada: conta em `anuladas` na questão dela, fora do `emBranco` e de `porAlternativa`, e fica fora de "mesma alternativa em todas".
 
 **Quando falha:** câmera negada, fotos; API fora ou `429`, "não enviada" e reenvio com recuo (10 s dobrando até 60 s,
 ±20%), até 4 envios simultâneos, só na memória.
