@@ -39,6 +39,7 @@ const BUILD_PEQUENO: Record<string, string> = {
   'professor-pequeno.js': jsIncompressivel(1_000),
   'aluno-pequeno.js': jsIncompressivel(1_000),
   'pecas-pequeno.js': jsIncompressivel(1_000),
+  'leitor-folha-pequeno.js': jsIncompressivel(1_000),
 }
 
 const diretorios: string[] = []
@@ -94,7 +95,7 @@ function jsComBrotliDe(bytesEmBrotli: number): string {
 // (correção 2026-11-07-testes-sob-carga). O prazo é o dos outros testes que sobem processo (`revisoes.test.ts`).
 // O prazo próprio é o de um travamento, não o da velocidade.
 describe('teto do bundle da web (.size-limit.json)', { timeout: 60_000 }, () => {
-  it('declara 150 kB em brotli sobre a entrada sozinha, 60 kB sobre a operação, um teto por área da escola e 40 kB sobre as peças', () => {
+  it('declara 150 kB em brotli sobre a entrada sozinha, 60 kB sobre a operação, um teto por área da escola, 40 kB sobre as peças e 40 kB sobre o leitor da folha', () => {
     const verificacoes = JSON.parse(readFileSync(join(raizRepositorio, '.size-limit.json'), 'utf8')) as Verificacao[]
     expect(verificacoes.map(({ path, limit, brotli }) => ({ path, limit, brotli }))).toEqual([
       { path: 'apps/web/dist/assets/index-*.js', limit: '150 kB', brotli: true },
@@ -103,6 +104,7 @@ describe('teto do bundle da web (.size-limit.json)', { timeout: 60_000 }, () => 
       { path: 'apps/web/dist/assets/professor-*.js', limit: '8 kB', brotli: true },
       { path: 'apps/web/dist/assets/aluno-*.js', limit: '5 kB', brotli: true },
       { path: 'apps/web/dist/assets/pecas-*.js', limit: '40 kB', brotli: true },
+      { path: 'apps/web/dist/assets/leitor-folha-*.js', limit: '40 kB', brotli: true },
     ])
   })
 
@@ -217,6 +219,22 @@ describe('teto do bundle da web (.size-limit.json)', { timeout: 60_000 }, () => 
     // operação não é somada na entrada, e não porque o teto deixou de medir alguma coisa.
     const { codigo, saida } = sizeLimit(buildDeMentira({ ...BUILD_PEQUENO, 'index-pequeno.js': jsIncompressivel(200_000), 'operacao-pequeno.js': jsIncompressivel(50_000) }))
     expect(saida).toMatch(/exceeded/i)
+    expect(codigo).not.toBe(0)
+  })
+
+  it('o leitor da folha acima de 40 kB em brotli reprova e o de 40 kB passa: o teto é do arquivo leitor-folha-*.js, e os outros grupos nem o enxergam', () => {
+    const acima = sizeLimit(buildDeMentira({ ...BUILD_PEQUENO, 'leitor-folha-pequeno.js': jsComBrotliDe(41_000) }))
+    expect(acima.saida).toMatch(/exceeded/i)
+    expect(acima.codigo).not.toBe(0)
+    const noTeto = sizeLimit(buildDeMentira({ ...BUILD_PEQUENO, 'leitor-folha-pequeno.js': jsComBrotliDe(39_000) }))
+    expect(noTeto.saida).not.toMatch(/exceeded/i)
+    expect(noTeto.codigo).toBe(0)
+  })
+
+  it('sem o arquivo leitor-folha-*.js no build, reprova: o worker que perdeu o nome (ou que a tela deixou de importar) não escapa do teto', () => {
+    const { 'leitor-folha-pequeno.js': _semLeitor, ...resto } = BUILD_PEQUENO
+    const { codigo, saida } = sizeLimit(buildDeMentira({ ...resto, 'worker-leitor.js': jsIncompressivel(1_000) }))
+    expect(saida).toMatch(/can.t find files/i)
     expect(codigo).not.toBe(0)
   })
 

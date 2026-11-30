@@ -34,7 +34,7 @@ interface Opcoes {
 }
 const emAndamento = (id: string, { respostas = [], estado = 'aberta', enviadaEm = null }: Opcoes = {}): FakeResponse => ({
   status: 200,
-  corpo: { comecou: true, atividadeAplicadaId: id, titulo: 'Prova sintética', avaliativa: true, estado, adaptacao: null, questoes: [questao(1), questao(2), questao(3)], respostas, enviadaEm, tempo: tempoDo(30 * MIN).corpo },
+  corpo: { comecou: true, modo: 'online_objetiva', janela: null, atividadeAplicadaId: id, titulo: 'Prova sintética', avaliativa: true, estado, adaptacao: null, questoes: [questao(1), questao(2), questao(3)], respostas, enviadaEm, tempo: tempoDo(30 * MIN).corpo },
 })
 
 /**
@@ -371,7 +371,7 @@ describe('a prova em foco: a porta e o erro', () => {
   it('o endereço digitado sem a prova ter começado leva à atividade: o aviso do "Antes de começar" não se pula', async () => {
     const id = idDaProva(10)
     const rede = fakeNetwork()
-    rede.responderPor(`/v1/atividades-aplicadas/${id}/prova`, { status: 200, corpo: { comecou: false, atividadeAplicadaId: id, titulo: 'Prova sintética', janela: null, duracaoMin: 60 } })
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/prova`, { status: 200, corpo: { comecou: false, modo: 'online_objetiva', atividadeAplicadaId: id, titulo: 'Prova sintética', janela: null, duracaoMin: 60 } })
     const localizacao = montar(id)
 
     await waitFor(() => expect(localizacao.history?.at(-1)).toBe(`/atividades/${id}`))
@@ -398,7 +398,7 @@ describe('a prova em foco: a porta e o erro', () => {
 
 describe('"Antes de começar" (RF7)', () => {
   const janela = (abreMin: number, fechaMin: number) => ({ abreEm: new Date(Date.now() + abreMin * MIN).toISOString(), fechaEm: new Date(Date.now() + fechaMin * MIN).toISOString() })
-  const antes = (id: string, janelaDaProva: ReturnType<typeof janela> | null, duracaoMin: number | null = 60): FakeResponse => ({ status: 200, corpo: { comecou: false, atividadeAplicadaId: id, titulo: 'Prova sintética', janela: janelaDaProva, duracaoMin } })
+  const antes = (id: string, janelaDaProva: ReturnType<typeof janela> | null, duracaoMin: number | null = 60): FakeResponse => ({ status: 200, corpo: { comecou: false, modo: 'online_objetiva', atividadeAplicadaId: id, titulo: 'Prova sintética', janela: janelaDaProva, duracaoMin } })
 
   function montarAntes(id: string, resposta: FakeResponse) {
     const rede = fakeNetwork()
@@ -497,7 +497,7 @@ describe('a porta da atividade e o "Começar" (RF7)', () => {
   const janela = (abreMin: number, fechaMin: number) => ({ abreEm: new Date(Date.now() + abreMin * MIN).toISOString(), fechaEm: new Date(Date.now() + fechaMin * MIN).toISOString() })
   const antes = (id: string, duracaoMin: number | null = 60, janelaDaProva: ReturnType<typeof janela> | null = janela(-5, 55)): FakeResponse => ({
     status: 200,
-    corpo: { comecou: false, atividadeAplicadaId: id, titulo: 'Prova sintética', janela: janelaDaProva, duracaoMin },
+    corpo: { comecou: false, modo: 'online_objetiva', atividadeAplicadaId: id, titulo: 'Prova sintética', janela: janelaDaProva, duracaoMin },
   })
   const comTempo = (id: string, extra: Record<string, unknown>, tempo: Record<string, unknown> = {}): FakeResponse => {
     const base = emAndamento(id).corpo as { tempo: Record<string, unknown> }

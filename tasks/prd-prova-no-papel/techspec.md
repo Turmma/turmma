@@ -19,7 +19,7 @@ Encerramento da F6.
 | `packages/shared/src/atividade` | `modo`, `versoes`; contratos da §4; `folha.ts` (geometria do PDF e do leitor); `anuladas` opcional no lote gravado |
 | `packages/shared/src/permissao` | `imprimir`, `ler_folha`, `lancar`, `desfazer`, `ver_folhas`: professor `turma_vinculada`, o resto `nunca` |
 | `apps/api/src/atividade/prova-no-papel` (novo) | rotas da §4; `cadernos-em-pdf.ts` (precedente `artefato/pdf-do-artefato.ts`, rodapé de IA incluído); `qrcode-generator` no `apps/api` |
-| `apps/api/src/atividade` | aplicar; segunda chamada (`quemEnviou` com `papel`, versões novas); `minha-atividade` (§7b); `correcao/lote.ts` |
+| `apps/api/src/atividade` | aplicar; segunda chamada (`quemEnviou` já conta o `papel`, versões novas); `minha-atividade` (§7b); `correcao/lote.ts` |
 | `packages/core/src/atividade`, `auditoria` | anulada é erro; as vencidas (§7c); as duas ações (§7) |
 | `apps/web/src/areas/professor/prova-no-papel` (novo), `atividades`, `areas/aluno` | §9 |
 
@@ -77,7 +77,7 @@ Prefixo `/v1/atividades-aplicadas/:id`. Um só `404 FOLHA_NAO_E_DESTA_PROVA`, pa
 | Método | Rota | Entrada | Saída |
 |---|---|---|---|
 | POST | `/v1/atividades-aplicadas` | + `modo`, `versoes` | |
-| GET | `/papel/folhas` | — | `{ alunos: [{ alunoId, nome, codigo?, situacao: sem_folha\|falta\|lida\|manual }], contagens }`: quem tem folha ativa (o transferido também) e, sem folha, os alunos da §6 |
+| GET | `/papel/folhas` | — | `{ questoes, alunos: [{ alunoId, nome, codigo?, situacao: sem_folha\|falta\|lida\|manual }], contagens }`: quem tem folha ativa (o transferido também) e, sem folha, os alunos da §6; `questoes`, as linhas da folha (Arquiteto, 29/11) |
 | GET | `/papel/cadernos.pdf?alunoId=` | um ou todos | folhas ativas, em ordem alfabética; `attachment`, `no-store`; `429 PDF_OCUPADO` com `Retry-After` e, no envelope, o `motivo` (`instancia`, `usuario` ou `escola`); aplicação sem nenhuma folha ativa: `404 NAO_ENCONTRADO` |
 | POST | `/papel/folhas/:alunoId/reimpressao` | — | `{ codigo }`; aluno sem folha ganha a primeira; em paralelo, o código da folha ativa |
 | PUT | `/papel/leituras/:codigo` | `{ marcas: [{ posicao, marca: A–D\|branco\|anulada, conferida }], substituir }` | `{ alunoId }`; `anulada` só com `conferida`; `409 LEITURA_DIFERENTE` com as marcas gravadas **na posição do caderno** |
@@ -85,11 +85,12 @@ Prefixo `/v1/atividades-aplicadas/:id`. Um só `404 FOLHA_NAO_E_DESTA_PROVA`, pa
 | DELETE | `/papel/alunos/:alunoId/respostas` | — | `204`, mesmo sem respostas |
 | PATCH | `/janela` | como hoje | só sem tentativa (o feriado) |
 | POST | `/encerrar`, `/segunda-chamada` | como hoje | |
-| GET | `/correcao` | — | + por aluno `origem: { leitura, conferidas: questoes[], manual }`, na numeração original; + `anuladas` por questão |
+| GET | `/correcao` | — | + por aluno `origem: { leitura, conferidas: questoes[], manual }`, na numeração original (`leitura`: tem resposta lida, `manual`: tem resposta lançada à mão; `conferidas`: as questões que o professor resolveu na tela); + `anuladas` por questão, **só na questão que tem anulada** (sem anulada a chave não existe, e o lote online e o gravado antes da F6b ficam como eram); + `origemDasRespostas: { lidas, conferidas, manuais }` no registro da validação |
+| POST | `/correcao/destaques/:alunoId/abrir` | — | + a `origem` do aluno; a questão anulada vem `anulada: true`, `alternativa` nula e `correta: false` (a anulada é resposta, e errada: não é o branco) |
 | GET | `/prova` (aluno) | | + `modo` nos dois ramos; + `janela` no `comecou: true`; `tempo.envio` `papel` (entra em `ENVIOS_DA_TENTATIVA`) |
 | GET | `/meu-diagnostico` (aluno) | | + `anulada: true` na questão, sem origem |
 
-Nenhuma resposta ao professor traz `versao`, `ordem` ou gabarito; ao aluno, nunca `versao` nem origem (§7b).
+Nenhuma resposta ao professor traz `versao`, `ordem`, `explicacao` nem o gabarito **do aluno**; o gabarito de cada questão continua só onde a prova online já o mostra ao professor (o resumo por questão e a abertura do destaque). Ao aluno, nunca `versao` nem origem (§7b).
 
 A saída de `POST /v1/atividades-aplicadas`, do `PATCH /janela` e da listagem traz também `modo` e `versoes` (quantas versões o caderno tem, nulo na online): é a aplicação, nunca a versão de um aluno, e é por ela que a tela sabe que a aplicação é no papel. Coordenação, rede e aluno nas rotas do papel recebem o `404` do inexistente, como em toda rota de `atividade_aplicada` (a guarda da matriz; regra 10, item 6), e não `403`. No papel, a extensão de tempo e o tempo adicional respondem `ENTRADA_INVALIDA` **em qualquer estado** (Arquiteto, 29/11): o
 modo vem antes do estado, porque no papel não há relógio de aluno, aberto ou não. A extensão de uma prova no papel encerrada é
@@ -116,7 +117,9 @@ e o service do aplicar a chama de novo com `alvo.questoes` (o artefato lido com 
 4. **Ler** (Web Worker): `createImageBitmap` a 1280 px, cinza, limiar local, quadrados, homografia, QR no recorte; por
    bolinha, a fração escura do círculo interno: ≤ 0,15 vazia, ≥ 0,65 preenchida (calibrada, nunca abaixo de 0,60),
    entre elas dúvida. Uma preenchida: a letra; nenhuma: branco; dúvida ou duas: conferência. Câmera: dois quadros iguais.
-   Fotos uma por vez, bitmap fechado e URL revogada. Nome pela lista; código fora dela, o aviso do RF7 sem API.
+   Fotos uma por vez, bitmap fechado (o do quadro da câmera, que a tela fecha quando o worker não o fez) e **sem URL de objeto**:
+   a foto vai ao worker como `Blob`, e não há URL a revogar nem imagem na tela. Cada leitura tem prazo na tela (15 s), e o estouro
+   vira "não abriu". Nome pela lista; código fora dela, o aviso do RF7 sem API.
    Como o leitor da 14.0 faz isto: o limiar local dá a **cobertura de tinta** de cada pixel (de 0, papel, a 1, tinta
    plena, linear), e a "fração escura" é a cobertura média no círculo de 0,6 do raio da bolinha; um limiar duro de 0 ou 1
    por pixel inflava a meia-lua em 0,12 a 0,19 (medido no conjunto gerado) e a deixaria passar por letra. O QR é lido
@@ -127,7 +130,8 @@ e o service do aplicar a chama de novo com `alvo.questoes` (o artefato lido com 
    inteira nunca sai do worker.
 5. **Gravar**: toda escrita na ordem de travas da §7c. Leitura ou manual com as **mesmas marcas** por posição
    (`conferida` não conta): nada muda, nem a origem; outras, `409` sem `substituir`. Manual e desfazer exigem folha ativa **e a prova aberta**: encerrada, `NAO_ENCONTRADO`, como a reimpressão (o `alunoId` sem folha ativa é `FOLHA_NAO_E_DESTA_PROVA`). O manual por cima de tentativa com outras marcas e `substituir` audita `prova_papel.leitura_substituida`; o desfazer audita `prova_papel.respostas_desfeitas` **só quando havia tentativa** (sem respostas, `204` sem registro). O `409` do manual é o `LEITURA_DIFERENTE` da leitura, com as marcas gravadas na posição do caderno.
-6. **Encerrar**: `encerrarProva`, sem quem não tem tentativa; `loteApresentado` + `{ lidas, conferidas, manuais }`.
+6. **Encerrar**: `encerrarProva`, sem quem não tem tentativa, com `FOR UPDATE` na aplicação (§7c) e o `set_config('educa.encerra_papel', 'sim', true)` na transação, antes do `UPDATE` (a rotina das provas vencidas nunca o põe); `loteApresentado` + `{ lidas, conferidas, manuais }`. As três contagens **não se sobrepõem** e somam os alunos corrigidos: o aluno com resposta lançada à mão conta em `manuais`; o lido com ao menos uma questão conferida, em `conferidas`; o lido sem nenhuma, em `lidas`. `conferidas` diz que o professor escolheu a letra na tela, **não** que abriu o recorte da foto (D56; AIA 1.10). A anulada é resposta e errada: conta em `anuladas` na questão dela, fora do `emBranco` e de `porAlternativa`, e fica fora de "mesma alternativa em todas".
+7. **Segunda chamada no papel** (9.0; RF18): a original no papel encerrada dá uma segunda chamada no papel, com o `modo`, as `versoes` e o embaralhamento da original, **versões sorteadas de novo** (o mesmo sorteio do passo 1) e folha só para os convocados, na mesma transação (`prepararOPapel`, que o aplicar também usa). Convocado é quem não tem tentativa: a tentativa do papel (`envio = 'papel'`) nasce com `enviada_em`, que o check `tentativa_atividade_envio_valido` exige, então `quemEnviou` já a conta, sem cláusula própria. No papel, o pedido com `duracaoMin` ou `tempoAdicional` é `ENTRADA_INVALIDA`, como no aplicar. A primeira folha, na lista e na reimpressão, só vale para o convocado (§6).
 
 **Quando falha:** câmera negada, fotos; API fora ou `429`, "não enviada" e reenvio com recuo (10 s dobrando até 60 s,
 ±20%), até 4 envios simultâneos, só na memória.
@@ -161,6 +165,8 @@ as linhas com letra; sem `versao` nem origem), e a tela mostra o diagnóstico de
 `meu-diagnostico`), com "Anulada (conta como erro)"; no lugar de "Você respondeu" e "Enviada em", "Prova no papel · dia". A
 anulada conta como respondida e errada, fora de "mesma alternativa em todas". O caderno leva o rodapé de IA do artefato.
 
+**Como construído na 10.0 (Implementador, 30/11).** (a) `comecar`, `tempo`, `respostas/:questao` e `enviar` respondem `NAO_ENCONTRADO` no papel, antes de qualquer outra conferência (a encerrada não vira `ATIVIDADE_ENCERRADA`, a janela de amanhã não vira `PROVA_FORA_DA_JANELA`); `saidas-da-aba` já cai no `tentativa.enviadaEm !== null` (a tentativa do papel nasce enviada), e `SaidaDaAbaRepository.registrar` só grava para a aplicação `online_objetiva`. (b) `prova` no papel responde como a não começada, com `modo`, para quem não tem correção em lote **aprovado** (`MinhaAtividadeRepository.hasDiagnostico`, o critério de `comDiagnostico` da lista): a lida antes da aprovação, o ausente depois dela, e quem tem tentativa sem correção. (c) Aprovado, a ordem do caderno vem da **versão da folha ativa** do aluno (`FolhasRepository.folhaAtiva` e `ordemDaVersao`), porque a tentativa do papel não guarda `ordem`; `enviadaEm` é `null` e `tempo.envio` é `papel`, sem hora (a hora da leitura é do professor, e a lista também não a diz). (d) O contrato ganha `modo` nos dois ramos de `prova`, `janela` no `comecou: true` (`provaEmAndamentoResponseSchema`) e `anulada: true`, opcional, na questão do `meu-diagnostico`, que continua com `gabarito` e `explicacao` da questão como o diagnóstico online (só existe com o lote aprovado); não tem `versao`, origem nem a ordem do caderno. A tela do aluno (18.0) lê o `modo`.
+
 ## 7c. Carga e falha
 
 | Item | Resposta |
@@ -192,6 +198,19 @@ Nenhum.
   `visibilitychange`) ou "Escolher fotos" (`multiple`, aviso fixo da galeria). Contagens locais (lidas, em conferência,
   não enviadas) e o painel atendem o RF14; sair com conferência pendente confirma; o `409` mostra as duas leituras.
   Leitor e `jsqr` num Web Worker por `import()`, chunk `leitor-folha-*` (§11), fora do primeiro carregamento.
+  **As linhas da folha vêm da API, no `GET /papel/folhas`** (Arquiteto, 29/11, na 15.0): a tela abre só com o id da aplicação
+  (`/ler-folhas/:atividadeAplicadaId`), e é com `questoes` dessa resposta que ela monta `geometriaDaFolha(questoes)`. É o
+  número de questões do artefato (`jsonb_array_length(conteudo -> 'questoes')`, como em `minha-atividade.repository.ts`), o
+  mesmo em todas as versões, porque a versão só reordena; inteiro de 1 a `MAXIMO_DE_LINHAS_DA_FOLHA` no schema. Não vai no
+  endereço: um `?questoes=` editado montaria a folha com menos linhas, e o `PUT`, que aceita menos marcas, gravaria só parte
+  das respostas sem erro. Até a lista chegar não há leitor; sem ela, o "Não foi possível carregar a turma…".
+  A folha que recuava ("Não enviada") e é lida de novo com uma questão em dúvida sai da fila (`descartar`): o recuo dela cai, e a
+  linha fica em conferência, porque a fila só reenvia marcas que não têm dúvida (Implementador, 29/11, na 15.0).
+  A folha **recusada** (o erro que o recuo não resolve: `ERRO_INTERNO`, `NAO_ENCONTRADO`, `400`) só volta à fila pela
+  **foto escolhida de novo**; o quadro da câmera não a reenvia, nem com outras marcas, porque a câmera parada diante dela
+  mandaria um `PUT` a cada 250 ms, sem recuo (regra 80). A linha diz "Não foi possível salvar. Escolha a foto desta folha
+  de novo.", e a folha conta como não enviada. Na leitura seguinte (outra visita à tela), a câmera lê a folha como nova
+  (Arquiteto, 30/11, no diagnóstico da 15.0).
 - **Lote** (`Aprovar.tsx`): origem e anuladas. **Aluno**: com `modo` `papel_foto`, `ProvaNoPapel` (novo, "Prova no
   papel · dia", sem "Começar") no lugar de `AntesDeComecar`; depois, o resultado (§7b), recebendo a prova que a porta
   já leu: `provaQueryOptions` só chama `comecar` na online com `comecou: false`.
@@ -221,6 +240,8 @@ Unidade (sorteio, conversão, faixas, leitor), integração, e2e por fotos fixas
 | D81 | `pdfkit`, `qrcode-generator`, `jsqr` | leitor próprio (OpenCV.js: 8 a 10 MB) |
 
 As dependências novas (`qrcode-generator`, `jsqr`, `pdf-parse`, `jpeg-js`, de versão fixa) entram na tarefa que as importa pela primeira vez, a 4.0 (api) e a 14.0 (web), e não antes: o knip (`tools/guardas/knip.test.ts`) recusa dependência declarada sem uso, e `ignoreDependencies` só é permitido na raiz, para o que vem de fora do npm.
+
+O `jpeg-js` também consta no `package.json` da raiz (mesma versão, sem pacote novo no lock), porque o e2e da leitura (15.0) o usa para gravar a foto de teste e o knip exige a dependência declarada onde é usada.
 
 ## 12. Premissas não verificadas
 

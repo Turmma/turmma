@@ -65,8 +65,9 @@ describe('os schemas da prova no papel', () => {
     expect(reimpressaoResponseSchema.safeParse({ codigo: '0123456789AB', versao: 2 }).success).toBe(false)
     expect(reimpressaoResponseSchema.safeParse({ codigo: 'curto' }).success).toBe(false)
     const contagens = { alunos: 3, lidas: 1, manuais: 1, faltam: 0, semFolha: 1 }
-    const lista = { alunos: [{ alunoId: ALUNO, nome: 'Aluna Sintética Ana', codigo: '0123456789AB', situacao: 'lida' }, { alunoId: ALUNO, nome: 'Aluno Sintético Beto', situacao: 'sem_folha' }], contagens }
+    const lista = { questoes: 20, alunos: [{ alunoId: ALUNO, nome: 'Aluna Sintética Ana', codigo: '0123456789AB', situacao: 'lida' }, { alunoId: ALUNO, nome: 'Aluno Sintético Beto', situacao: 'sem_folha' }], contagens }
     expect(folhasResponseSchema.safeParse(lista).success).toBe(true)
+    expect(folhasResponseSchema.safeParse({ ...lista, questoes: 1 }).success).toBe(true)
     for (const [nome, ruim] of Object.entries({
       versao: { ...lista, alunos: [{ ...lista.alunos[0], versao: 1 }] },
       situacao: { ...lista, alunos: [{ ...lista.alunos[0], situacao: 'perdida' }] },
@@ -74,6 +75,10 @@ describe('os schemas da prova no papel', () => {
       nome: { ...lista, alunos: [{ ...lista.alunos[0], nome: '' }] },
       contagens: { ...lista, contagens: { ...contagens, versao: 1 } },
       lista: { ...lista, extra: true },
+      semQuestoes: { alunos: lista.alunos, contagens },
+      questoesZero: { ...lista, questoes: 0 },
+      questoesAcimaDoTeto: { ...lista, questoes: MAXIMO_DE_LINHAS_DA_FOLHA + 1 },
+      questoesFracionada: { ...lista, questoes: 2.5 },
       alunoDaLista: { ...lista, alunos: [{ ...lista.alunos[0], alunoId: 'não é uuid' }] },
       alunosEmexcesso: { ...lista, alunos: Array.from({ length: MAXIMO_DE_ALUNOS_NA_LISTA_DA_PROVA + 1 }, () => lista.alunos[0]) },
       ...Object.fromEntries(['alunos', 'lidas', 'manuais', 'faltam', 'semFolha'].map((campo) => [`${campo} negativo`, { ...lista, contagens: { ...contagens, [campo]: -1 } }])),

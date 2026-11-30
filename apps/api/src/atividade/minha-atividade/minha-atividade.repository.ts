@@ -17,7 +17,7 @@ import {
   type Database,
   type DatabaseTransaction,
 } from '@educa/core'
-import { InvariantException, type Embaralhar, type PaginationQuery, type DiagnosticoGravado, type EnvioDaTentativa, type EstadoDeAtividadeAplicada, type ExtensaoDoLimite, type PercentualDeTempoAdicional } from '@educa/shared'
+import { InvariantException, type Embaralhar, type ModoDaAplicacao, type PaginationQuery, type DiagnosticoGravado, type EnvioDaTentativa, type EstadoDeAtividadeAplicada, type ExtensaoDoLimite, type PercentualDeTempoAdicional } from '@educa/shared'
 import { and, asc, desc, eq, exists, inArray, isNull, lt, or, sql, type SQL } from 'drizzle-orm'
 import type { OrdemDaProva } from './ordem-da-prova.js'
 
@@ -28,6 +28,8 @@ export interface MinhaAtividadeLida {
   readonly disciplinaId: string
   readonly disciplinaNome: string
   readonly avaliativa: boolean
+  /** `papel_foto` é a prova no papel: a lista do aluno não lê dela tentativa nem resposta (prova-no-papel, 10.0; Tech Spec §7b). */
+  readonly modo: ModoDaAplicacao
   readonly estado: EstadoDeAtividadeAplicada
   readonly questoes: number
   readonly respondidas: number
@@ -53,6 +55,7 @@ export interface ProvaLida {
   readonly id: string
   readonly titulo: string
   readonly avaliativa: boolean
+  readonly modo: ModoDaAplicacao
   readonly estado: EstadoDeAtividadeAplicada
   readonly conteudo: unknown
   /** A janela e a duração da aplicação (nulas fora da prova online) e o `now()` do banco, que decide se o aluno pode começar. */
@@ -78,6 +81,7 @@ export interface TentativaLida {
 export interface AtividadeParaGravar {
   readonly estado: EstadoDeAtividadeAplicada
   readonly avaliativa: boolean
+  readonly modo: ModoDaAplicacao
   readonly questoes: number
 }
 
@@ -190,6 +194,7 @@ export class MinhaAtividadeRepository {
         disciplinaId: disciplina.id,
         disciplinaNome: disciplina.nome,
         avaliativa: atividadeAplicada.avaliativa,
+        modo: atividadeAplicada.modo,
         estado: atividadeAplicada.estado,
         questoes: sql<number>`jsonb_array_length(${artefato.conteudo} -> 'questoes')`,
         respondidas: sql<number>`(select count(*)::int from ${respostaAtividade} where ${respostaAtividade.escolaId} = ${atividadeAplicada.escolaId} and ${respostaAtividade.anoLetivoId} = ${atividadeAplicada.anoLetivoId} and ${respostaAtividade.atividadeAplicadaId} = ${atividadeAplicada.id} and ${respostaAtividade.alunoId} = ${usuarioId})`,
@@ -234,6 +239,7 @@ export class MinhaAtividadeRepository {
         id: atividadeAplicada.id,
         titulo: artefato.titulo,
         avaliativa: atividadeAplicada.avaliativa,
+        modo: atividadeAplicada.modo,
         estado: atividadeAplicada.estado,
         conteudo: artefato.conteudo,
         abreEm: atividadeAplicada.abreEm,
@@ -274,7 +280,7 @@ export class MinhaAtividadeRepository {
 
   #paraGravar(id: string) {
     return this.banco
-      .select({ estado: atividadeAplicada.estado, avaliativa: atividadeAplicada.avaliativa, questoes: sql<number>`jsonb_array_length(${artefato.conteudo} -> 'questoes')` })
+      .select({ estado: atividadeAplicada.estado, avaliativa: atividadeAplicada.avaliativa, modo: atividadeAplicada.modo, questoes: sql<number>`jsonb_array_length(${artefato.conteudo} -> 'questoes')` })
       .from(atividadeAplicada)
       .innerJoin(artefato, artefatoDaAplicacao)
       .where(and(this.#daMinhaTurma(), eq(atividadeAplicada.id, id)))
@@ -353,8 +359,31 @@ export class MinhaAtividadeRepository {
       .from(respostaAtividade)
       .where(this.#minha(respostaAtividade, atividadeAplicadaId))
       .orderBy(asc(respostaAtividade.questao))
-    // Só as linhas com letra (prova-no-papel, 1.0; Tech Spec §7b): a sem alternativa é o branco lido ou lançado da prova no papel, que o aluno não lê como resposta. A 10.0 dá a ela e à anulada o diagnóstico.
+    // Só as linhas com letra (prova-no-papel, 1.0; Tech Spec §7b): a sem alternativa é o branco lido ou lançado da prova no papel, que o aluno não lê como resposta. O diagnóstico dá à anulada a marca própria (`anuladas`, abaixo); o branco continua sem resposta.
     return linhas.flatMap(({ alternativa, ...resto }) => (alternativa === null ? [] : [{ ...resto, alternativa }]))
+  }
+
+  /** Os números (originais) das questões que a prova no papel deu como **anuladas** ao aluno da sessão: o diagnóstico as separa do branco (prova-no-papel, 10.0). A prova online não tem nenhuma. */
+  async anuladas(atividadeAplicadaId: string): Promise<number[]> {
+    const linhas = await this.banco
+      .select({ questao: respostaAtividade.questao })
+      .from(respostaAtividade)
+      .where(and(this.#minha(respostaAtividade, atividadeAplicadaId), eq(respostaAtividade.anulada, true)))
+    return linhas.map(({ questao }) => questao)
+  }
+
+  /**
+   * O aluno da sessão tem correção **em lote aprovado** nesta atividade: o mesmo critério de `comDiagnostico` da lista e de `diagnostico`, sem ler o conteúdo. É o que abre a `prova` da prova no papel (Tech Spec §7b):
+   * antes disso, ou sem correção dele, a leitura responde como a prova não começada. A atividade precisa ser da turma dele (`prova` já conferiu).
+   */
+  async hasDiagnostico(atividadeAplicadaId: string): Promise<boolean> {
+    const [linha] = await this.banco
+      .select({ um: correcao.id })
+      .from(correcao)
+      .innerJoin(entrega, and(eq(entrega.escolaId, correcao.escolaId), eq(entrega.id, correcao.entregaId), eq(entrega.estado, 'aprovada')))
+      .where(this.#minha(correcao, atividadeAplicadaId))
+      .limit(1)
+    return linha !== undefined
   }
 
   /**

@@ -371,6 +371,7 @@ describe('contratos de saída: nenhuma resposta traz credencial, segredo ou iden
   it('prova-no-papel 3.0: `GET …/papel/folhas` e a reimpressão entram na varredura e não trazem versão, ordem, gabarito nem explicação, em nenhum fundo; a lista leva o nome e o código da folha, e nada a mais (D83)', () => {
     expect(esquemasDeResposta.map(([nome]) => nome)).toEqual(expect.arrayContaining(['folhasResponseSchema', 'reimpressaoResponseSchema']))
     expect(camposDoEsquema(shared.folhasResponseSchema)).toEqual([
+      'questoes',
       'alunos',
       'alunos[].alunoId',
       'alunos[].nome',
@@ -421,6 +422,79 @@ describe('contratos de saída: nenhuma resposta traz credencial, segredo ou iden
     expect(shared.lancarRespostasRequestSchema.safeParse({ marcas: [marca] }).success).toBe(true)
     for (const intruso of [{ registradaPor: randomUUID() }, { origem: 'leitura' }, { versao: 2 }]) expect(shared.lancarRespostasRequestSchema.safeParse({ marcas: [marca], ...intruso }).success).toBe(false)
     expect(shared.lancarRespostasRequestSchema.safeParse({ marcas: [{ ...marca, conferida: true }] }).success).toBe(false)
+  })
+
+  it('prova-no-papel 7.0: a origem de cada resposta é só do professor (`correcao` e destaque) e do registro da validação, em contagens sem id; a anulada vem como `anulada: true`, e nenhuma saída traz versão, ordem, explicação nem autor (D56, D83)', () => {
+    const comOrigem = esquemasDeResposta.filter(([, esquema]) => camposDoEsquema(esquema).some((campo) => /origemDasRespostas|origem\.conferidas/.test(campo))).map(([nome]) => nome)
+    // O lote aprovado devolve o registro da validação com as três contagens; a origem por aluno só vem na leitura do lote e na abertura do destaque.
+    expect(comOrigem.sort()).toEqual(['correcaoDoLoteResponseSchema', 'destaqueAbertoResponseSchema', 'loteAprovadoResponseSchema'])
+    // `outras[]` usa o mesmo esquema de `destaques[]`, e a varredura não repete esquema já visto: os campos da origem aparecem uma vez, sob `destaques[]`, e `outras[].origem` só como campo.
+    expect(camposDoEsquema(shared.correcaoDoLoteResponseSchema).filter((campo) => /origem/i.test(campo)).sort()).toEqual([
+      'destaques[].origem',
+      'destaques[].origem.conferidas',
+      'destaques[].origem.leitura',
+      'destaques[].origem.manual',
+      'outras[].origem',
+      'validacao.apresentado.origemDasRespostas',
+      'validacao.apresentado.origemDasRespostas.conferidas',
+      'validacao.apresentado.origemDasRespostas.lidas',
+      'validacao.apresentado.origemDasRespostas.manuais',
+    ])
+    // Nenhum contrato da correção traz versão, ordem, explicação nem quem registrou; o `gabarito` é o da questão, nunca o do aluno.
+    for (const esquema of [shared.correcaoDoLoteResponseSchema, shared.destaqueAbertoResponseSchema]) {
+      expect(camposDoEsquema(esquema).filter((campo) => /versa?o|versoes|ordem|explica|registrada|autor/i.test(campo))).toEqual([])
+    }
+    expect(camposDoEsquema(shared.correcaoDoLoteResponseSchema).filter((campo) => /gabarito/i.test(campo))).toEqual(['resumo.porQuestao[].gabarito'])
+    // O contrato é estrito: a origem só tem os três campos, a contagem só tem os três números, e a lista de conferidas é de questões.
+    const origem = { leitura: true, conferidas: [1, 3], manual: false }
+    const aluno = { alunoId: randomUUID(), nome: 'Aluno Sintético', acertos: 1, total: 2, emBranco: 0 }
+    expect(shared.correcaoDoAlunoSchema.safeParse({ ...aluno, origem }).success).toBe(true)
+    expect(shared.correcaoDoAlunoSchema.safeParse({ ...aluno }).success).toBe(true)
+    for (const intruso of [{ registradaPor: randomUUID() }, { versao: 2 }, { posicoes: [1] }]) expect(shared.correcaoDoAlunoSchema.safeParse({ ...aluno, origem: { ...origem, ...intruso } }).success).toBe(false)
+    expect(shared.correcaoDoAlunoSchema.safeParse({ ...aluno, origem: { ...origem, conferidas: [0] } }).success).toBe(false)
+    expect(shared.loteApresentadoSchema.shape.origemDasRespostas.safeParse({ lidas: 3, conferidas: 2, manuais: 1 }).success).toBe(true)
+    expect(shared.loteApresentadoSchema.shape.origemDasRespostas.safeParse({ lidas: 3, conferidas: 2, manuais: 1, alunos: [randomUUID()] }).success).toBe(false)
+    expect(shared.loteApresentadoSchema.shape.origemDasRespostas.safeParse({ lidas: 3, conferidas: 2 }).success).toBe(false)
+    // A questão anulada só diz `anulada: true`: sem alternativa, e nunca `false`.
+    const questao = { questao: 1, alternativa: null, gabarito: 0, correta: false }
+    expect(shared.corrigidaResponseSchema.safeParse({ ...questao, anulada: true }).success).toBe(true)
+    expect(shared.corrigidaResponseSchema.safeParse({ ...questao, anulada: false }).success).toBe(false)
+  })
+
+  it('prova-no-papel 10.0: o que o aluno lê do papel (`prova` e `meu-diagnostico`) leva `modo`, `janela` e a `anulada`, e nenhuma versão, origem nem folha; a `anulada` só existe como `true` (D83)', () => {
+    const doAluno = { provaOnlineResponseSchema: shared.provaOnlineResponseSchema, provaAntesDeComecarResponseSchema: shared.provaAntesDeComecarResponseSchema, provaEmAndamentoResponseSchema: shared.provaEmAndamentoResponseSchema, meuDiagnosticoResponseSchema: shared.meuDiagnosticoResponseSchema }
+    for (const [nome, esquema] of Object.entries(doAluno)) {
+      // `ordemDasAlternativas` é o índice original de cada alternativa na prova que o aluno vê, e já existia: só `versao`, a origem e a folha estão proibidas.
+      expect(camposDoEsquema(esquema).filter((campo) => /versa?o|versoes|origem|registrada|folha|conferida/i.test(campo)), nome).toEqual([])
+    }
+    expect(camposDoEsquema(shared.provaAntesDeComecarResponseSchema)).toContain('modo')
+    expect(camposDoEsquema(shared.provaEmAndamentoResponseSchema)).toEqual(expect.arrayContaining(['modo', 'janela']))
+    expect(camposDoEsquema(shared.meuDiagnosticoResponseSchema)).toContain('questoes[].anulada')
+    // O modo é um dos dois conhecidos, e a janela, as duas pontas juntas ou nada: o contrato é estrito.
+    const tempo = { limiteEm: null, agora: new Date().toISOString(), envio: 'papel' }
+    const prova = {
+      comecou: true,
+      atividadeAplicadaId: randomUUID(),
+      titulo: 'Prova sintética',
+      avaliativa: true,
+      estado: 'encerrada',
+      adaptacao: null,
+      questoes: [{ numero: 1, enunciado: 'Enunciado', alternativas: ['a', 'b', 'c', 'd'], ordemDasAlternativas: [0, 1, 2, 3] }],
+      respostas: [],
+      enviadaEm: null,
+      modo: 'papel_foto',
+      janela: { abreEm: new Date().toISOString(), fechaEm: new Date(Date.now() + 60_000).toISOString() },
+      tempo,
+    }
+    expect(shared.provaOnlineResponseSchema.safeParse(prova).success).toBe(true)
+    expect(shared.provaOnlineResponseSchema.safeParse({ ...prova, modo: 'foto' }).success).toBe(false)
+    expect(shared.provaOnlineResponseSchema.safeParse({ ...prova, versao: 2 }).success).toBe(false)
+    const { modo: _modo, ...semModo } = prova
+    expect(shared.provaOnlineResponseSchema.safeParse(semModo).success).toBe(false)
+    const questao = { numero: 1, alternativa: null, gabarito: 0, correta: false, explicacao: 'Explicação', citacao: { materialId: randomUUID(), pagina: 1, trecho: 'Trecho sintético' } }
+    expect(shared.questaoDoDiagnosticoSchema.safeParse({ ...questao, anulada: true }).success).toBe(true)
+    expect(shared.questaoDoDiagnosticoSchema.safeParse({ ...questao, anulada: false }).success).toBe(false)
+    expect(shared.questaoDoDiagnosticoSchema.safeParse({ ...questao, origem: 'leitura' }).success).toBe(false)
   })
 
   it('e-mail é recusado em contrato que pode chegar ao aluno, e só passa em contrato declarado da equipe', () => {

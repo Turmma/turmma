@@ -57,6 +57,20 @@ export function paraATela(lida: AplicacaoLida): unknown {
 }
 
 /**
+ * As versões do caderno e a folha de cada aluno dado (RF1 e RF18), na transação de quem aplica: o aplicar passa os alunos ativos da turma, e a segunda chamada no papel, só os convocados. As versões nascem antes das folhas: a folha aponta a versão por
+ * chave composta. A distribuição é em rodízio sobre os alunos embaralhados (`distribuirEmRodizio`), e cada folha leva um código novo (`novoCodigoDaFolha`). **Que cada aluno é da turma é conferência de quem chama.**
+ */
+export async function prepararOPapel(
+  aplicacoes: AtividadeAplicadaRepository,
+  aplicacao: { readonly id: string; readonly alunoIds: readonly string[]; readonly questoes: number; readonly versoes: number; readonly embaralhar: Embaralhar },
+  sortear: Sorteador,
+): Promise<void> {
+  await aplicacoes.saveVersoes(aplicacao.id, ordensDasVersoes(aplicacao.versoes, aplicacao.questoes, aplicacao.embaralhar, sortear))
+  const folhas = distribuirEmRodizio(aplicacao.alunoIds, aplicacao.versoes, sortear).map((distribuido) => ({ ...distribuido, codigo: novoCodigoDaFolha() }))
+  await aplicacoes.saveFolhas(aplicacao.id, folhas)
+}
+
+/**
  * A atividade aplicada (MVP, A3; regra 70, item 3): aplicar, listar e encerrar, da professora com vínculo confirmado
  * na turma e na disciplina do artefato. A de outra turma, de outra disciplina, de outra escola e a inexistente
  * respondem o mesmo `NAO_ENCONTRADO` (regra 10, item 6).
@@ -102,7 +116,7 @@ export class AtividadeAplicadaService {
       await this.#conferirAlunosDaTurma(aplicacoes, turmaId, pedido.tempoAdicional)
       const id = await aplicacoes.create({ turmaId, artefatoId, avaliativa: pedido.avaliativa, janela: pedido.janela, duracaoMin: pedido.duracaoMin, embaralhar: pedido.embaralhar, modo: pedido.modo, versoes: pedido.versoes })
       await aplicacoes.saveTempoAdicional(id, pedido.tempoAdicional)
-      if (pedido.modo === 'papel_foto') await this.#prepararOPapel(aplicacoes, { id, turmaId, questoes: alvo.questoes, versoes: versoesDoPapel(pedido.versoes), embaralhar: pedido.embaralhar })
+      if (pedido.modo === 'papel_foto') await prepararOPapel(aplicacoes, { id, alunoIds: await aplicacoes.alunosAtivosDaTurma(turmaId), questoes: alvo.questoes, versoes: versoesDoPapel(pedido.versoes), embaralhar: pedido.embaralhar }, this.sortear)
       // Só a contagem de quem tem tempo adicional: o percentual por aluno é adaptação, dado sensível, e não vai para a auditoria.
       await registro.save(tx, 'atividade.aplicada', {
         entidadeId: id,
@@ -113,17 +127,6 @@ export class AtividadeAplicadaService {
       return lida
     })
     return atividadeAplicadaResponseSchema.parse(paraATela(criada))
-  }
-
-  /**
-   * As versões do caderno e a folha de cada aluno ativo da turma (RF1), na transação do aplicar. As versões nascem antes das folhas: a folha aponta a versão por chave composta. A distribuição é em rodízio sobre os alunos
-   * embaralhados (`distribuirEmRodizio`), e cada folha leva um código novo (`novoCodigoDaFolha`).
-   */
-  async #prepararOPapel(aplicacoes: AtividadeAplicadaRepository, aplicacao: { readonly id: string; readonly turmaId: string; readonly questoes: number; readonly versoes: number; readonly embaralhar: Embaralhar }): Promise<void> {
-    const alunos = await aplicacoes.alunosAtivosDaTurma(aplicacao.turmaId)
-    await aplicacoes.saveVersoes(aplicacao.id, ordensDasVersoes(aplicacao.versoes, aplicacao.questoes, aplicacao.embaralhar, this.sortear))
-    const folhas = distribuirEmRodizio(alunos, aplicacao.versoes, this.sortear).map((distribuido) => ({ ...distribuido, codigo: novoCodigoDaFolha() }))
-    await aplicacoes.saveFolhas(aplicacao.id, folhas)
   }
 
   /**

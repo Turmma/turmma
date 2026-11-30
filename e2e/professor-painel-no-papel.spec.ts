@@ -1,5 +1,6 @@
 import type { Locator, Page, Request, Route } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
+import { servirOsAssetsDireto } from './support/assets-diretos.ts'
 import { criarAtividadeNoBanco, encerrarNoBanco, ProfessoraApiClient } from './support/atividade-db.ts'
 import { abrirNavegacao, entrarPorEmail, esperarNovaConversa, lateral, SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
 import { ALVO_DE_TOQUE_PRINCIPAL_PX, horizontalOverflow, isFocusVisible, seriousViolations } from './support/checks.ts'
@@ -39,7 +40,7 @@ async function montarEscola(page: Page, { alunosAMais = [] }: { alunosAMais?: re
   await colocarAlunoNaTurma(await criarAlunoComMatricula({ escola: professora, nome: 'Bia Lima' }), turma)
   if (alunosAMais.length > 0) await colocarAlunosNaTurmaNoBanco(professora.escolaId, alocacao.turmaId, alunosAMais)
   const { artefatoId } = await criarAtividadeNoBanco(professora.escolaId, professora.usuarioId, alocacao.turmaId, DISCIPLINA, TITULO)
-  await page.route('**/assets/**', async (rota) => rota.fulfill({ response: await rota.fetch() }))
+  await servirOsAssetsDireto(page)
   const dela = await ProfessoraApiClient.entrar(page.request, professora)
   const atividadeId = await dela.aplicarNoPapel(artefatoId, alocacao.turmaId, 2)
   return { professora, dela, turmaId: alocacao.turmaId, artefatoId, atividadeId }
@@ -59,6 +60,7 @@ async function abrirOPainel(page: Page, escola: Escola, atividadeId = escola.ati
 }
 
 interface FolhasDaApi {
+  readonly questoes: number
   readonly alunos: readonly { readonly alunoId: string; readonly nome: string; readonly codigo?: string; readonly situacao: string }[]
   readonly contagens: { readonly alunos: number; readonly lidas: number; readonly faltam: number; readonly semFolha: number }
 }
@@ -115,6 +117,8 @@ test.describe('o painel no papel, contra a API real (12.0)', () => {
     // do clicado entre duas que poderiam ser clicadas é do caso de unidade (`PainelNoPapel.test.tsx` › dois alunos com o mesmo nome).
     const painel = await abrirOPainel(page, escola)
     const antes = (await (await primeira).json()) as FolhasDaApi
+    // As linhas da folha vêm da API, do artefato da prova (a atividade de três questões): é com elas que a tela de leitura monta a geometria.
+    expect(antes.questoes).toBe(3)
     const ana = antes.alunos.find((aluno) => aluno.nome === 'Ana Souza' && aluno.codigo !== undefined)
     if (ana?.codigo === undefined) throw new Error('a Ana com folha não veio na lista')
     const nomeNaTela = antes.alunos.filter((aluno) => aluno.nome === 'Ana Souza').sort((a, b) => (a.alunoId < b.alunoId ? -1 : 1))[0]?.alunoId === ana.alunoId ? 'Ana Souza (1 de 2)' : 'Ana Souza (2 de 2)'
@@ -180,7 +184,7 @@ test.describe('o recomeço do painel no papel', () => {
         await rota.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ alunos: [{ alunoId: randomUUID(), nome: 'Fantasma Antigo', situacao: 'falta', codigo: 'ABCDEFGHJKMN' }], contagens: { alunos: 1, lidas: 0, manuais: 0, faltam: 1, semFolha: 0 } }),
+          body: JSON.stringify({ questoes: 5, alunos: [{ alunoId: randomUUID(), nome: 'Fantasma Antigo', situacao: 'falta', codigo: 'ABCDEFGHJKMN' }], contagens: { alunos: 1, lidas: 0, manuais: 0, faltam: 1, semFolha: 0 } }),
         })
         desfecho = 'entregue'
       } catch {

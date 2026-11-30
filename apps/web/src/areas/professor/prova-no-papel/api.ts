@@ -1,4 +1,4 @@
-import { folhasResponseSchema, reimpressaoResponseSchema, type FolhasResponse, type LancarRespostasRequest, type MarcaGravada, type ReimpressaoResponse } from '@educa/shared'
+import { folhasResponseSchema, leituraResponseSchema, reimpressaoResponseSchema, type FolhasResponse, type LancarRespostasRequest, type LerFolhaRequest, type LeituraResponse, type MarcaGravada, type ReimpressaoResponse } from '@educa/shared'
 import { queryOptions } from '@tanstack/react-query'
 import { ATIVIDADES_QUERY_KEY } from '../../../api/chaves-do-professor'
 import { EMPTY_BODY } from '../../../api/client'
@@ -58,4 +58,12 @@ export function desfazerRespostas(atividadeAplicadaId: string, alunoId: string):
 export async function baixarOsCadernos(atividadeAplicadaId: string, alunoId?: string): Promise<void> {
   const consulta = alunoId === undefined ? '' : `?alunoId=${encodeURIComponent(alunoId)}`
   saveArquivo(await baixarPdf(`${doPapel(atividadeAplicadaId)}/cadernos.pdf${consulta}`, 'cadernos.pdf'))
+}
+
+/**
+ * `PUT …/papel/leituras/:codigo`: as marcas de uma folha lida, na posição do caderno, e `substituir`. **O corpo só tem isso** (RF6): a imagem nunca sobe, e o schema da API é estrito. O código vai na rota porque a folha é
+ * dele; quem o procura é o servidor, com a escola e a aplicação do token. A resposta diz de quem é a folha.
+ */
+export function readFolha(atividadeAplicadaId: string, codigo: string, corpo: LerFolhaRequest): Promise<LeituraResponse> {
+  return authedRequest(`${doPapel(atividadeAplicadaId)}/leituras/${encodeURIComponent(codigo)}`, leituraResponseSchema, { metodo: 'PUT', corpo })
 }

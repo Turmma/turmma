@@ -45,7 +45,7 @@ const DORA = aluno(4, 'Dora Alves', 'sem_folha')
 const TURMA: Aluno[] = [ANA, BIA, CAIO, DORA]
 function lista(alunos: readonly Aluno[]): FakeResponse {
   const quantos = (situacao: Aluno['situacao']) => alunos.filter((item) => item.situacao === situacao).length
-  return { status: 200, corpo: { alunos, contagens: { alunos: alunos.length, lidas: quantos('lida'), manuais: quantos('manual'), faltam: quantos('falta'), semFolha: quantos('sem_folha') } } }
+  return { status: 200, corpo: { questoes: APLICADA.questoes, alunos, contagens: { alunos: alunos.length, lidas: quantos('lida'), manuais: quantos('manual'), faltam: quantos('falta'), semFolha: quantos('sem_folha') } } }
 }
 const erro = (status: number, codigo: string): FakeResponse => ({ status, corpo: { erro: { codigo, mensagem: 'x', requisicaoId: '0190f5a0-0000-7000-8000-000000000001' } } })
 const SEM_CONTEUDO: FakeResponse = { status: 204 }

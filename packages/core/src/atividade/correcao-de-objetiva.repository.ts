@@ -1,5 +1,5 @@
-import { and, asc, desc, eq, inArray, lt, lte, ne, sql } from 'drizzle-orm'
-import { InvariantException, type DiagnosticoGravado, type MotivoDeDestaque } from '@educa/shared'
+import { and, asc, desc, eq, inArray, isNotNull, lt, lte, ne, sql } from 'drizzle-orm'
+import { InvariantException, type DiagnosticoGravado, type MotivoDeDestaque, type OrigemDaCorrecao } from '@educa/shared'
 import { requireEscolaId } from '../context/context-escola.js'
 import { requireAnoEmCurso } from '../context/ano-em-curso.js'
 import type { Database, DatabaseTransaction } from '../db/database.js'
@@ -9,7 +9,7 @@ import { correcao } from '../db/schema/correcao.js'
 import { entrega } from '../db/schema/entrega.js'
 import { respostaAtividade } from '../db/schema/resposta-atividade.js'
 import { tentativaAtividade } from '../db/schema/tentativa-atividade.js'
-import { MAXIMO_DE_LOTES_NO_HISTORICO, type RespostasDaTentativa } from './correcao-de-objetiva.js'
+import { ANULADA, MAXIMO_DE_LOTES_NO_HISTORICO, type RespostaDaQuestao, type RespostasDaTentativa } from './correcao-de-objetiva.js'
 
 export interface NovaCorrecao {
   readonly alunoId: string
@@ -64,12 +64,45 @@ export class CorrecaoDeObjetivaRepository {
       .where(and(eq(tentativaAtividade.escolaId, escolaId), eq(tentativaAtividade.anoLetivoId, anoLetivoId), eq(tentativaAtividade.atividadeAplicadaId, atividadeAplicadaId), alunoId === undefined ? undefined : eq(tentativaAtividade.alunoId, alunoId)))
       .orderBy(asc(tentativaAtividade.alunoId))
     const respostas = await this.banco
-      .select({ alunoId: respostaAtividade.alunoId, questao: respostaAtividade.questao, alternativa: respostaAtividade.alternativa })
+      .select({ alunoId: respostaAtividade.alunoId, questao: respostaAtividade.questao, alternativa: respostaAtividade.alternativa, anulada: respostaAtividade.anulada })
       .from(respostaAtividade)
       .where(and(eq(respostaAtividade.escolaId, escolaId), eq(respostaAtividade.anoLetivoId, anoLetivoId), eq(respostaAtividade.atividadeAplicadaId, atividadeAplicadaId), alunoId === undefined ? undefined : eq(respostaAtividade.alunoId, alunoId)))
-    const porAluno = new Map<string, Map<number, number>>(tentativas.map((tentativa) => [tentativa.alunoId, new Map<number, number>()]))
-    // A linha sem alternativa é o branco lido ou lançado da prova no papel (prova-no-papel, 1.0): não marca nada, como a questão sem linha. A 7.0 dá a ela, e à anulada, o tratamento da correção.
-    for (const resposta of respostas) if (resposta.alternativa !== null) porAluno.get(resposta.alunoId)?.set(resposta.questao, resposta.alternativa)
+    const porAluno = new Map<string, Map<number, RespostaDaQuestao>>(tentativas.map((tentativa) => [tentativa.alunoId, new Map<number, RespostaDaQuestao>()]))
+    for (const resposta of respostas) {
+      // A linha anulada da prova no papel (prova-no-papel, 7.0) é resposta, e errada: não é a questão sem linha.
+      if (resposta.anulada) porAluno.get(resposta.alunoId)?.set(resposta.questao, ANULADA)
+      // A linha sem alternativa e sem anulada é o branco lido ou lançado (prova-no-papel, 1.0): não marca nada, como a questão sem linha.
+      else if (resposta.alternativa !== null) porAluno.get(resposta.alunoId)?.set(resposta.questao, resposta.alternativa)
+    }
+    return porAluno
+  }
+
+  /**
+   * Como as respostas de cada aluno da aplicação **entraram** na prova no papel (RF16): a folha lida (`leitura`, com as questões que o professor conferiu na tela, na numeração original) ou o lançamento à mão (`manual`). Só os alunos com resposta de
+   * origem (a online não tem) aparecem. Uma consulta, no escopo do contexto; só lê, e nada daqui soma por aluno entre provas nem por professor (AIA, N23): é a origem de **uma** aplicação, para o lote dela. O escopo de escola e de ano é o do contexto; **a aplicação ser da turma e da disciplina de quem pede não é daqui**: quem chama já a achou no alcance (o `lote` e o `lockLote` da correção), como as duas chamadas de hoje.
+   */
+  async origemPorAluno(atividadeAplicadaId: string, alunoId?: string): Promise<Map<string, OrigemDaCorrecao>> {
+    const linhas = await this.banco
+      .select({ alunoId: respostaAtividade.alunoId, questao: respostaAtividade.questao, origem: respostaAtividade.origem })
+      .from(respostaAtividade)
+      .where(
+        and(
+          eq(respostaAtividade.escolaId, requireEscolaId()),
+          eq(respostaAtividade.anoLetivoId, requireAnoEmCurso()),
+          eq(respostaAtividade.atividadeAplicadaId, atividadeAplicadaId),
+          isNotNull(respostaAtividade.origem),
+          alunoId === undefined ? undefined : eq(respostaAtividade.alunoId, alunoId),
+        ),
+      )
+      .orderBy(asc(respostaAtividade.alunoId), asc(respostaAtividade.questao))
+    const porAluno = new Map<string, { leitura: boolean; conferidas: number[]; manual: boolean }>()
+    for (const { alunoId: aluno, questao, origem } of linhas) {
+      const origemDoAluno = porAluno.get(aluno) ?? { leitura: false, conferidas: [], manual: false }
+      if (origem === 'manual') origemDoAluno.manual = true
+      else origemDoAluno.leitura = true
+      if (origem === 'conferida') origemDoAluno.conferidas.push(questao)
+      porAluno.set(aluno, origemDoAluno)
+    }
     return porAluno
   }
 

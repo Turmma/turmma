@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { MAXIMO_DE_QUESTOES_POR_ATIVIDADE } from '../assistente/conversa.js'
 import { MAXIMO_DE_ALUNOS_NA_LISTA_DA_PROVA } from './atividade-aplicada.js'
+import { MAXIMO_DE_LINHAS_DA_FOLHA } from './folha.js'
 
 /**
  * Os contratos da prova no papel (prova-no-papel, 2.0; Tech Spec §4; D83, D89): as rotas de `/v1/atividades-aplicadas/:id/papel/*`, todas do professor da turma e da disciplina. **Todos estritos**: campo a mais é
@@ -74,7 +75,10 @@ export type LancarRespostasLido = z.output<typeof lancarRespostasRequestSchema>
 export const SITUACOES_DA_FOLHA = ['sem_folha', 'falta', 'lida', 'manual'] as const
 export type SituacaoDaFolha = (typeof SITUACOES_DA_FOLHA)[number]
 
-/** `GET …/papel/folhas`: um aluno por linha, com o código da folha ativa quando tem. **Sem versão**. */
+/**
+ * `GET …/papel/folhas`: as `questoes` da prova (as linhas da folha, de 1 a `MAXIMO_DE_LINHAS_DA_FOLHA`: a tela de leitura monta `geometriaDaFolha(questoes)` com elas, e nunca com o endereço), e um aluno por linha, com o código da folha ativa quando tem.
+ * **Sem versão**: o número de questões é o mesmo em todas as versões.
+ */
 export const folhaNaListaSchema = z.strictObject({
   alunoId: z.uuid(),
   nome: z.string().min(1),
@@ -89,6 +93,7 @@ export const contagensDasFolhasSchema = z.strictObject({
   semFolha: z.number().int().nonnegative(),
 })
 export const folhasResponseSchema = z.strictObject({
+  questoes: z.number().int().min(1).max(MAXIMO_DE_LINHAS_DA_FOLHA),
   alunos: z.array(folhaNaListaSchema).max(MAXIMO_DE_ALUNOS_NA_LISTA_DA_PROVA),
   contagens: contagensDasFolhasSchema,
 })

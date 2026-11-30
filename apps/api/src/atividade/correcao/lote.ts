@@ -1,6 +1,6 @@
-import { ALTERNATIVAS_POR_QUESTAO, type DiagnosticoGravado, type Habilidade, type LoteApresentado, type MotivoDeDestaque, type QuestaoObjetiva, type ResumoDoLote } from '@educa/shared'
+import { ALTERNATIVAS_POR_QUESTAO, type DiagnosticoGravado, type Habilidade, type LoteApresentado, type MotivoDeDestaque, type OrigemDaCorrecao, type QuestaoObjetiva, type ResumoDoLote } from '@educa/shared'
 import { createHash } from 'node:crypto'
-import type { RespostasDaTentativa } from '@educa/core'
+import { ANULADA, type RespostasDaTentativa } from '@educa/core'
 
 /** Uma linha de `correcao`, com o que o lote soma e mostra. */
 export interface CorrecaoDoLote {
@@ -21,6 +21,11 @@ export interface DadosDoLote {
   readonly respostas: ReadonlyMap<string, RespostasDaTentativa>
   /** O lote é de uma avaliativa, cuja coluna "Saiu da aba" a professora vê: o registro guarda **só que ela foi mostrada**, nunca a contagem por aluno (D56, D70). */
   readonly saidaDaAbaMostrada?: boolean
+  /**
+   * Só o lote da prova no papel: como as respostas de cada aluno corrigido entraram, pelo id dele (`CorrecaoDeObjetivaRepository.origemPorAluno`). É de onde saem as três contagens do registro da validação (RF16). Ausente no lote
+   * online: o registro dele não as tem.
+   */
+  readonly origens?: ReadonlyMap<string, OrigemDaCorrecao>
 }
 
 const SEM_RESPOSTAS: RespostasDaTentativa = new Map()
@@ -77,14 +82,33 @@ export function resumoDoLote({ questoes, alunosDaTurma, correcoes, respostas }: 
     porQuestao: questoes.map((questao, indice) => {
       const porAlternativa = Array.from({ length: ALTERNATIVAS_POR_QUESTAO }, () => 0)
       let emBranco = 0
+      let anuladas = 0
       for (const correcao of correcoes) {
         const marcada = (respostas.get(correcao.alunoId) ?? SEM_RESPOSTAS).get(indice + 1)
         if (marcada === undefined) emBranco += 1
+        // A anulada da prova no papel conta como erro e fora do branco (prova-no-papel, 7.0): não tem alternativa, e tem a coluna dela.
+        else if (marcada === ANULADA) anuladas += 1
         else porAlternativa[marcada] = (porAlternativa[marcada] ?? 0) + 1
       }
-      return { numero: indice + 1, habilidade: questao.habilidade, gabarito: questao.gabarito, acertos: porAlternativa[questao.gabarito] ?? 0, porAlternativa, emBranco }
+      return { numero: indice + 1, habilidade: questao.habilidade, gabarito: questao.gabarito, acertos: porAlternativa[questao.gabarito] ?? 0, porAlternativa, emBranco, ...(anuladas > 0 ? { anuladas } : {}) }
     }),
   }
+}
+
+/**
+ * As três contagens da origem das respostas do lote da prova no papel (RF16; D56), uma por aluno corrigido, **sem se sobrepor**: lançado à mão (`manuais`), lido com ao menos uma questão que o professor conferiu na tela (`conferidas`) e lido sem
+ * nenhuma dúvida (`lidas`). Soma os corrigidos. O aluno corrigido sem origem (não acontece no papel, onde toda resposta tem) não entra em nenhuma.
+ */
+function origemDasRespostas(correcoes: readonly CorrecaoDoLote[], origens: ReadonlyMap<string, OrigemDaCorrecao>): NonNullable<LoteApresentado['origemDasRespostas']> {
+  const contagens = { lidas: 0, conferidas: 0, manuais: 0 }
+  for (const correcao of correcoes) {
+    const origem = origens.get(correcao.alunoId)
+    if (origem === undefined) continue
+    if (origem.manual) contagens.manuais += 1
+    else if (origem.conferidas.length > 0) contagens.conferidas += 1
+    else contagens.lidas += 1
+  }
+  return contagens
 }
 
 /**
@@ -99,6 +123,7 @@ export function loteApresentado(dados: DadosDoLote): LoteApresentado {
       .map((correcao) => ({ alunoId: correcao.alunoId, motivos: [...correcao.destaques] }))
       .sort((a, b) => (a.alunoId < b.alunoId ? -1 : a.alunoId > b.alunoId ? 1 : 0)),
     ...(dados.saidaDaAbaMostrada === true ? { saidaDaAbaMostrada: true as const } : {}),
+    ...(dados.origens === undefined ? {} : { origemDasRespostas: origemDasRespostas(dados.correcoes, dados.origens) }),
   }
 }
 

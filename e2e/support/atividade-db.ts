@@ -181,6 +181,16 @@ export class ProfessoraApiClient {
     return (await this.chamar<{ id: string }>('POST', '/v1/atividades-aplicadas', { artefatoId, turmaId, avaliativa: true, modo: 'papel_foto', versoes, janela, embaralhar: { questoes: true, alternativas: true } })).id
   }
 
+  /** As folhas da prova no papel, como a API as lista: o nome, a situação e o código de cada aluno (é com ele que o e2e fotografa a folha). */
+  async folhasDoPapel(atividadeAplicadaId: string): Promise<{ readonly questoes: number; readonly alunos: readonly { readonly alunoId: string; readonly nome: string; readonly codigo?: string; readonly situacao: string }[] }> {
+    return await this.chamar('GET', `/v1/atividades-aplicadas/${atividadeAplicadaId}/papel/folhas`)
+  }
+
+  /** Reimprime a folha do aluno: o código novo vale, e o antigo deixa de valer. */
+  async reimprimirFolha(atividadeAplicadaId: string, alunoId: string): Promise<{ readonly codigo: string }> {
+    return await this.chamar('POST', `/v1/atividades-aplicadas/${atividadeAplicadaId}/papel/folhas/${alunoId}/reimpressao`, {})
+  }
+
   /** Encerra a atividade e não espera correção nenhuma: a prova que ninguém fez não tem lote (a segunda chamada parte daí). */
   async encerrarSemLote(atividadeAplicadaId: string): Promise<void> {
     await this.chamar('POST', `/v1/atividades-aplicadas/${atividadeAplicadaId}/encerrar`, {})

@@ -579,7 +579,11 @@ não tem leitura das marcas): o "carregando" dela é o salvar. A 360 px a folha 
 **A leitura** (15.0; RF5 a RF8, RF14). Tela de foco (`isTelaDeFoco`), na escola ativa: a câmera traseira (parada quando a aba sai da frente) ou "Escolher fotos", com o aviso fixo "Essas fotos têm o nome dos
 alunos. Apague-as do aparelho e da nuvem depois da leitura." Pedindo a câmera; "Sem câmera. Escolha as fotos das folhas."; lista não carregada ("Não foi possível carregar a turma. Tente de novo."); lendo; com linhas
 (`aria-live="polite"`): "Lida: <nome>", "Confira <n> questões", "Não enviada, tentando de novo", "Esta folha não é desta prova.", e as dicas "A folha inteira na foto" e "Mais luz". As contagens locais (lidas, em
-conferência, não enviadas) e o painel atendem o RF14. Sair com conferência pendente confirma. Alvos de 44 px em "Ler folhas".
+conferência, não enviadas) e o painel atendem o RF14, escritas "<n> lidas · <n> em conferência · <n> não enviadas". Os três botões são de 44 px: **"Escolher fotos"**, **"Terminar a leitura"** (com folha em
+conferência ou não enviada, confirma antes: "As folhas que ainda não foram enviadas ou conferidas precisam ser lidas de novo.", com "Continuar lendo" antes de "Terminar a leitura") e **"Sair"**, sempre à vista (D59); e um
+"Voltar" no alto, que passa pela mesma regra do "Terminar a leitura" (com folha pendente, pergunta antes). **"Sair" não pergunta**, de propósito: sair da sessão nunca é mais difícil que entrar (D59), e o aviso do navegador cobre o fechar da aba. A
+folha "Não enviada" ou recusada conta como pendente. A "Não enviada" sai de novo sozinha ou lida de novo; a recusada diz "Não foi possível salvar. Escolha a foto desta folha de novo." e só volta pela foto: a câmera não a reenvia. Enquanto o leitor baixa, a tela diz "Preparando a leitura…"; se ele não abrir: "Não foi possível preparar a leitura. Tente de novo.", com "Tentar de novo". A lista mostra o nome dos
+alunos: em projeção de sala, a professora confere o que está na tela antes de projetar. A foto escolhida nunca aparece na tela, e a que não é de uma folha da lista diz "Foto <n>: Esta folha não é desta prova." Alvos de 44 px em "Ler folhas".
 
 **A conferência** (16.0; RF8). O recorte da linha em foco (nome acessível "Questão 7 da folha de <nome>"), com A, B, C, D, "Em branco", "Anulada (conta como erro)" e **"Confirmar"** (44 px); foco preso nela e
 devolvido ao fechar; em uma coluna a 360 px.

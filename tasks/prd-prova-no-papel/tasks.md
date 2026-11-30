@@ -45,24 +45,24 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
   - [ ] 6.2 A auditoria de `respostas_desfeitas` e do manual por cima
   - [ ] 6.3 Testes: RF12 na API; corridas do manual e do desfazer
 
-- [ ] **7.0 — Encerrar corrige cada aluno pelo gabarito da versão dele, e o lote diz como cada resposta entrou**
-  - [ ] 7.1 O encerrar do papel, com o `set_config` e a ordem de travas
-  - [ ] 7.2 Anulada é erro; `anuladas` por questão; destaques
-  - [ ] 7.3 A origem no `GET /correcao` e as contagens no registro da validação
-  - [ ] 7.4 Testes: RF15, RF16, função suspensa, corridas com o encerrar
+- [x] **7.0 — Encerrar corrige cada aluno pelo gabarito da versão dele, e o lote diz como cada resposta entrou**
+  - [x] 7.1 O encerrar do papel, com o `set_config` e a ordem de travas
+  - [x] 7.2 Anulada é erro; `anuladas` por questão; destaques
+  - [x] 7.3 A origem no `GET /correcao` e as contagens no registro da validação
+  - [x] 7.4 Testes: RF15, RF16, função suspensa, corridas com o encerrar
 
 - [x] **8.0 — O Tutor da turma trava só no dia e no horário da prova no papel**
   - [x] 8.1 `#quemTrava` com a prova no papel, sem `limite_base_em`
   - [x] 8.2 Testes
 
-- [ ] **9.0 — Segunda chamada no papel: só quem ficou sem folha, com versões novas e folhas só dos convocados**
-  - [ ] 9.1 `segunda-chamada` no papel; o alcance pelo convocado
-  - [ ] 9.2 Testes: RF18, isolamento do não convocado
+- [x] **9.0 — Segunda chamada no papel: só quem ficou sem folha, com versões novas e folhas só dos convocados**
+  - [x] 9.1 `segunda-chamada` no papel; o alcance pelo convocado
+  - [x] 9.2 Testes: RF18, isolamento do não convocado
 
-- [ ] **10.0 — As rotas do aluno ficam mudas até a aprovação, e depois mostram o resultado sem versão nem origem**
-  - [ ] 10.1 `comecar`, `tempo`, `respostas`, `enviar`, `saidas-da-aba` e `prova` no papel
-  - [ ] 10.2 `prova` e `meu-diagnostico` depois da aprovação; a lista do aluno
-  - [ ] 10.3 Testes: RF17 na API
+- [x] **10.0 — As rotas do aluno ficam mudas até a aprovação, e depois mostram o resultado sem versão nem origem**
+  - [x] 10.1 `comecar`, `tempo`, `respostas`, `enviar`, `saidas-da-aba` e `prova` no papel
+  - [x] 10.2 `prova` e `meu-diagnostico` depois da aprovação; a lista do aluno
+  - [x] 10.3 Testes: RF17 na API
 
 - [x] **11.0 — Tela de aplicar: "No papel", o dia, o horário e as versões**
   - [x] 11.1 `AplicacaoDoArtefato.tsx`
@@ -86,10 +86,10 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
   - [ ] 14.3 O chunk `leitor-folha-*` e o teto de 40 kB
   - [ ] 14.4 Testes: RF8, RF9 na unidade
 
-- [ ] **15.0 — Tela de leitura: câmera ou fotos, "Lida: <nome>", e a fila de envio com recuo**
-  - [ ] 15.1 Tela de foco, câmera e "Escolher fotos", com o aviso da galeria
-  - [ ] 15.2 Fila de envio só em memória: até 4, recuo com variação
-  - [ ] 15.3 Testes: RF5, RF6, RF7, RF13, câmera negada, transferido
+- [x] **15.0 — Tela de leitura: câmera ou fotos, "Lida: <nome>", e a fila de envio com recuo**
+  - [x] 15.1 Tela de foco, câmera e "Escolher fotos", com o aviso da galeria
+  - [x] 15.2 Fila de envio só em memória: até 4, recuo com variação
+  - [x] 15.3 Testes: RF5, RF6, RF7, RF13, câmera negada, transferido
 
 - [ ] **16.0 — Conferência da dúvida e as duas leituras do `409`**
   - [ ] 16.1 Conferência com o recorte; a folha não sai com dúvida

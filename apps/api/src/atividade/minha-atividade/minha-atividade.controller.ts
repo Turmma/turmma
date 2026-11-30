@@ -33,6 +33,9 @@ import { MinhaAtividadeService } from './minha-atividade.service.js'
  *
  * O limite é o geral de requisições, por usuário e por escola, nunca por IP (regra 80, item 1): trinta e cinco alunos
  * respondem do mesmo IP.
+ *
+ * **Na prova no papel (`papel_foto`) as rotas de prova do aluno ficam mudas** (prova-no-papel, 10.0; Tech Spec §7b): `comecar`, `tempo`, `respostas/:questao`, `enviar` e `saidas-da-aba` respondem `NAO_ENCONTRADO` antes e depois da
+ * aprovação, e `prova` responde como a não começada até o lote do aluno ser aprovado. A decisão é do service.
  */
 @Controller('v1')
 export class MinhaAtividadeController {

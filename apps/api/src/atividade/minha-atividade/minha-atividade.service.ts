@@ -1,4 +1,4 @@
-import { QuedasDaApiRepository, DomainException, type Database, type DatabaseTransaction } from '@educa/core'
+import { QuedasDaApiRepository, DomainException, requestSessao, type Database, type DatabaseTransaction } from '@educa/core'
 import {
   ErrorCode,
   InvariantException,
@@ -19,6 +19,7 @@ import {
   type AtividadeEnviadaResponse,
   type ConteudoDeAtividade,
   type MeuDiagnosticoResponse,
+  type ModoDaAplicacao,
   type MinhasAtividadesResponse,
   type ProvaOnlineResponse,
   type QuestaoSalvaResponse,
@@ -27,6 +28,7 @@ import {
 } from '@educa/shared'
 import { paginar } from '../../http/pagination.js'
 import { habilidadesDaAtividade } from '../correcao/lote.js'
+import { FolhasRepository } from '../prova-no-papel/folhas.repository.js'
 import { MinhaAtividadeRepository, type MinhaAtividadeLida, type TentativaLida } from './minha-atividade.repository.js'
 import { SaidaDaAbaRepository } from './saida-da-aba.repository.js'
 import { readOrdem, naOrdemDoAluno, sortearOrdem, type OrdemDaProva, type Sorteador } from './ordem-da-prova.js'
@@ -50,9 +52,10 @@ function venceu(limite: Date | null, agora: Date): boolean {
 /**
  * O que a tentativa é para quem lê (Tech Spec §5.5): **vencida sem envio conta como enviada em toda leitura**, com o limite como hora, e `envio = 'limite'`; a rotina que a
  * grava de verdade é a 6.0. A enviada diz como (`aluno` quando a linha não tem outro); a atividade que o professor encerrou antes de ela enviar diz `encerramento`, sem
- * `enviadaEm`. A em andamento não diz nada.
+ * `enviadaEm`. A em andamento não diz nada. **A da prova no papel** (`envio = 'papel'`) diz `papel` e **não diz a hora**: ela nasce enviada, na hora em que o professor leu a folha, e essa hora não é do aluno (Tech Spec §7b: sem `enviadaEm`).
  */
 function envioDaTentativa(tentativa: Pick<TentativaLida, 'enviadaEm' | 'envio' | 'agora'>, estado: EstadoDaAplicacao, limite: Date | null): { enviadaEm: Date | null; envio: EnvioDaTentativa | null } {
+  if (tentativa.envio === 'papel') return { enviadaEm: null, envio: 'papel' }
   if (tentativa.enviadaEm !== null) return { enviadaEm: tentativa.enviadaEm, envio: tentativa.envio ?? 'aluno' }
   if (estado === 'encerrada') return { enviadaEm: null, envio: 'encerramento' }
   if (limite !== null && venceu(limite, tentativa.agora)) return { enviadaEm: limite, envio: 'limite' }
@@ -67,6 +70,19 @@ function situacao(lida: MinhaAtividadeLida, venceu: boolean): SituacaoDaMinhaAti
   if (lida.enviadaEm !== null || venceu) return 'enviada'
   if (lida.estado === 'encerrada') return 'encerrada'
   return lida.iniciadaEm === null ? 'para_fazer' : 'em_andamento'
+}
+
+/**
+ * A atividade como a lista a lê. **Na prova no papel o aluno não começou nem respondeu nada que ele veja** (Tech Spec §7b): a lista não leva as respostas lidas (`respondidas` 0), nem o instante em que a folha foi lida
+ * (`iniciadaEm`, `enviadaEm`), e a `situacao` sai só do estado da aplicação e do diagnóstico (`para_fazer` na aberta, `encerrada` na encerrada sem lote aprovado dele, `com_diagnostico` com ele). O lido e o ausente são iguais até a aprovação.
+ */
+function naVistaDoAluno(lida: MinhaAtividadeLida): MinhaAtividadeLida {
+  return lida.modo === 'papel_foto' ? { ...lida, respondidas: 0, iniciadaEm: null, enviadaEm: null } : lida
+}
+
+/** As rotas do aluno que a prova no papel mantém mudas (`comecar`, `tempo`, `respostas/:questao`, `enviar`) respondem como a prova que ele não alcança: `NAO_ENCONTRADO`, antes da janela e do estado. */
+function recusarNoPapel(modo: ModoDaAplicacao): void {
+  if (modo === 'papel_foto') throw new DomainException(ErrorCode.NAO_ENCONTRADO)
 }
 
 /** A janela da aplicação como o contrato a diz: as duas pontas juntas, ou nada. */
@@ -121,7 +137,8 @@ export class MinhaAtividadeService {
 
   async list(consulta: PaginationQuery): Promise<MinhasAtividadesResponse> {
     const linhas = await new MinhaAtividadeRepository(this.banco).list(consulta)
-    const { itens, proxima } = paginar(linhas, consulta.limite)
+    const { itens: lidas, proxima } = paginar(linhas, consulta.limite)
+    const itens = lidas.map(naVistaDoAluno)
     const vencidas = await this.#vencidasSemEnvio(itens)
     return minhasAtividadesResponseSchema.parse({
       itens: itens.map((lida) => {
@@ -165,6 +182,8 @@ export class MinhaAtividadeService {
       titulo: prova.titulo,
       avaliativa: prova.avaliativa,
       estado: prova.estado,
+      modo: prova.modo,
+      janela: janelaDaProva(prova.abreEm, prova.fechaEm),
       // Só os tipos da adaptação, que valem para a turma inteira: nada sobre aluno (D35).
       adaptacao: conteudo.adaptacao ?? null,
       // Na ordem do aluno, gravada no começo e a mesma em toda leitura; cada questão e cada alternativa leva o número e o índice originais.
@@ -185,19 +204,37 @@ export class MinhaAtividadeService {
       const prova = await atividades.prova(id)
       if (prova === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
       const tentativa = await atividades.tentativa(id)
-      if (tentativa === undefined) {
+      // Na prova no papel a leitura da folha cria a tentativa, mas o aluno só a lê com o lote dele aprovado: antes disso, e para quem não tem correção, responde como a prova não começada (Tech Spec §7b).
+      if (tentativa === undefined || (prova.modo === 'papel_foto' && !(await atividades.hasDiagnostico(id)))) {
         const percentual = prova.duracaoMin === null ? null : await atividades.percentualDoAluno(id)
         return provaOnlineResponseSchema.parse({
           comecou: false,
           atividadeAplicadaId: prova.id,
           titulo: prova.titulo,
+          modo: prova.modo,
           janela: janelaDaProva(prova.abreEm, prova.fechaEm),
           duracaoMin: prova.duracaoMin === null ? null : duracaoDoAlunoEmMinutos(prova.duracaoMin, percentual),
         })
       }
       const respostas = await atividades.respostas(id)
-      return this.#emAndamento(prova, conteudoDeAtividadeSchema.parse(prova.conteudo), tentativa, respostas, await limiteDaTentativaDoAluno(tx, id, tentativa))
+      // A tentativa do papel não guarda a ordem: o caderno dele é o da versão da folha ativa.
+      const doAluno = prova.modo === 'papel_foto' ? { ...tentativa, ordem: await this.#ordemDoCaderno(tx, id) } : tentativa
+      return this.#emAndamento(prova, conteudoDeAtividadeSchema.parse(prova.conteudo), doAluno, respostas, await limiteDaTentativaDoAluno(tx, id, tentativa))
     })
+  }
+
+  /**
+   * A ordem do caderno do aluno da sessão na prova no papel: a da versão da folha **ativa** dele (a tentativa do papel nasce na leitura e não guarda ordem). Peça de `FolhasRepository`, a mesma que a leitura e o lançamento usam para ir da posição do
+   * caderno à numeração original, aqui no sentido contrário. Aluno sem folha ativa ou versão sem ordem é defeito dos dados, e a prova não sai.
+   * **Só roda depois do alcance:** `FolhasRepository.folhaAtiva` e `ordemDaVersao` não conferem o modo nem a turma da aplicação, então o chamador já tem de ter lido `prova(id)` (que prende a atividade à turma e ao ano do aluno) e conferido `hasDiagnostico` (o lote dele aprovado); o único chamador é `prova`, nessa ordem.
+   */
+  async #ordemDoCaderno(tx: DatabaseTransaction, id: string): Promise<OrdemDaProva> {
+    const folhas = new FolhasRepository(tx)
+    const folha = await folhas.folhaAtiva(id, requestSessao().usuarioId)
+    if (folha === undefined) throw new InvariantException('aluno da prova no papel sem folha ativa')
+    const ordem = readOrdem(await folhas.ordemDaVersao(id, folha.versao))
+    if (ordem === null) throw new InvariantException('versão da prova sem ordem')
+    return ordem
   }
 
   /**
@@ -222,6 +259,8 @@ export class MinhaAtividadeService {
       const atividades = new MinhaAtividadeRepository(tx)
       const prova = await atividades.prova(id, true)
       if (prova === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+      // A prova no papel não se começa: a tentativa nasce na leitura da folha, pelo professor (o gatilho do banco também a barra, mas o erro que o aluno lê é o do serviço).
+      recusarNoPapel(prova.modo)
       // O conteúdo é lido uma vez: conta as questões do sorteio e vira a prova em andamento.
       const conteudo = conteudoDeAtividadeSchema.parse(prova.conteudo)
       let tentativa = await atividades.tentativa(id)
@@ -250,6 +289,8 @@ export class MinhaAtividadeService {
       const atividades = new MinhaAtividadeRepository(tx)
       const atividade = await atividades.leitura(id)
       if (atividade === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+      // No papel não há relógio de aluno: a rota responde como a prova não começada, antes e depois da aprovação.
+      recusarNoPapel(atividade.modo)
       const tentativa = await atividades.tentativa(id)
       if (tentativa === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
       const limite = await limiteDaTentativaDoAluno(tx, id, tentativa)
@@ -266,6 +307,8 @@ export class MinhaAtividadeService {
       const atividades = new MinhaAtividadeRepository(tx)
       const atividade = await atividades.lockParaGravar(id)
       if (atividade === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+      // No papel quem escreve a resposta é o professor, pela folha: a rota do aluno responde como a prova não começada, **antes** do estado (a encerrada não vira `ATIVIDADE_ENCERRADA`).
+      recusarNoPapel(atividade.modo)
       if (atividade.estado !== 'aberta') throw new DomainException(ErrorCode.ATIVIDADE_ENCERRADA)
       // A questão que a atividade não tem não existe.
       if (questao > atividade.questoes) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
@@ -284,6 +327,8 @@ export class MinhaAtividadeService {
       const atividades = new MinhaAtividadeRepository(tx)
       const atividade = await atividades.lockParaGravar(id)
       if (atividade === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+      // O papel nasce enviado, na leitura: o aluno não envia, e a rota responde como a prova não começada.
+      recusarNoPapel(atividade.modo)
       let tentativa = await atividades.tentativaTravada(id)
       if (tentativa === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
       if (tentativa.enviadaEm === null) {
@@ -305,6 +350,8 @@ export class MinhaAtividadeService {
    * está. A aplicação **não é travada**: a saída não disputa nada com a resposta, e a soma é do banco (`SaidaDaAbaRepository.registrar`). **Por isso há uma janela**: o `enviadaEm` e o limite são
    * lidos sem trava, e a saída que passou da leitura pode somar 1 depois de o `enviar` gravar. O efeito é de uma contagem a mais, de uma saída que aconteceu durante a prova, e nada mais muda (a
    * correção, os destaques e a aprovação não leem a contagem); a validação decide se isso se fecha.
+   *
+   * **A prova no papel responde o mesmo, sempre** (prova-no-papel, 10.0): a tentativa dela nasce enviada, na leitura da folha, e cai no `tentativa.enviadaEm !== null` abaixo; e `SaidaDaAbaRepository.registrar` só grava para a aplicação online.
    */
   async registrarSaida(id: string, chave: string): Promise<void> {
     await this.banco.transaction(async (tx) => {
@@ -325,6 +372,8 @@ export class MinhaAtividadeService {
     if (diagnostico === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
     const { questoes } = conteudoDeAtividadeSchema.parse(diagnostico.conteudo)
     const marcadas = new Map((await atividades.respostas(id)).map((resposta) => [resposta.questao, resposta.alternativa]))
+    // A anulada da prova no papel não tem letra, como o branco: o que a separa dele é a linha (`anulada: true`), e ela conta como errada.
+    const anuladas = new Set(await atividades.anuladas(id))
     const habilidades = habilidadesDaAtividade(questoes)
     return meuDiagnosticoResponseSchema.parse({
       atividadeAplicadaId: id,
@@ -339,7 +388,15 @@ export class MinhaAtividadeService {
       }),
       questoes: questoes.map((questao, indice) => {
         const alternativa = marcadas.get(indice + 1) ?? null
-        return { numero: indice + 1, alternativa, gabarito: questao.gabarito, correta: alternativa === questao.gabarito, explicacao: questao.explicacao, citacao: questao.citacao }
+        return {
+          numero: indice + 1,
+          alternativa,
+          ...(anuladas.has(indice + 1) ? { anulada: true } : {}),
+          gabarito: questao.gabarito,
+          correta: alternativa === questao.gabarito,
+          explicacao: questao.explicacao,
+          citacao: questao.citacao,
+        }
       }),
       aprovadoPor: diagnostico.nomeDeQuemAprovou === null ? null : { nome: diagnostico.nomeDeQuemAprovou },
       aprovadoEm: diagnostico.aprovadoEm.toISOString(),

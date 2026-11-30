@@ -4744,8 +4744,8 @@ Pendências herdadas e menores das três rodadas de `tasks/prd-avaliacao-e-corre
 
 Recomendações dos revisores da 1.0 (`tasks/prd-prova-no-papel/1_task.md`, 1ª rodada) que não entraram na tarefa.
 
-- [ ] (prova-no-papel, 1.0, conformidade-reviewer, 1ª) **Nenhuma consulta agrega por `registrada_por` (D45, D64).** Quando a F12 trouxer os indicadores de professor, um caso que prove que nenhum indicador conta o que o professor registrou na prova no papel (`resposta_atividade.registrada_por`): quem lança é professor, e a soma por professor seria indicador de professor. Não há indicador de professor na tarefa. Dono: F12.
-- [ ] (prova-no-papel, 1.0, conformidade-reviewer, 1ª) **A 7.0 confere que `conferida` não prova o que o professor viu (D56, AIA §1.10).** No registro da validação, deixar visível à coordenação que a origem `conferida` diz que o professor resolveu a dúvida na tela, não que ele abriu o que foi mostrado. Dono: Implementador da tarefa 7.0 de prova-no-papel.
+- [ ] (prova-no-papel, 1.0, conformidade-reviewer, 1ª) **Nenhuma consulta agrega por `registrada_por` (D45, D64).** Quando a F12 trouxer os indicadores de professor, um caso que prove que nenhum indicador conta o que o professor registrou na prova no papel (`resposta_atividade.registrada_por`): quem lança é professor, e a soma por professor seria indicador de professor. Não há indicador de professor na tarefa. **A 7.0 acrescenta as contagens `origemDasRespostas` (`lidas`, `conferidas`, `manuais`) do registro da validação: o mesmo caso da F12 prova que nenhuma consulta as soma entre lotes por professor, em especial `manuais` e `conferidas`**, porque a soma ao longo do tempo seria um indicador de quanto o professor lança à mão ou confere (D45, D64). Dono: F12.
+- [x] (prova-no-papel, 1.0, conformidade-reviewer, 1ª) **A 7.0 confere que `conferida` não prova o que o professor viu (D56, AIA §1.10).** No registro da validação, deixar visível à coordenação que a origem `conferida` diz que o professor resolveu a dúvida na tela, não que ele abriu o que foi mostrado. Dono: Implementador da tarefa 7.0 de prova-no-papel. Feito na 7.0: o docblock de `loteApresentadoSchema.origemDasRespostas` e a `techspec.md` §5 (passo 6) dizem que `conferidas` é a letra escolhida na tela, e não a abertura do recorte; a tela do lote (17.0) deve repetir isso no texto.
 - [ ] (prova-no-papel, 1.0, privacy-guardian, 1ª) **Decidir se o arquivo do professor ganha uma leitura `where registrada_por = titular`** (só id, aplicação, questão e data), e registrar a decisão na linha 63 do `docs/lgpd.md`. Muda o que o arquivo do titular entrega (§7 da Tech Spec). Dono: Arquiteto.
 - [ ] (prova-no-papel, 1.0, privacy-guardian, 1ª) **Dizer na linha 63 do `docs/lgpd.md` que o id do professor eliminado fica órfão em `registrada_por`** (sem FK, como `aplicada_por`: a resposta não some com ele). Entra junto da decisão acima. Dono: Arquiteto.
 - [x] (prova-no-papel, 1.0, privacy-guardian, 1ª) **Usar o gerador do código da folha nos testes do arquivo e do expurgo** (`arquivo-do-titular.int.test.ts` e `expurgo-da-escola.int.test.ts`, inclusive a fábrica `codigo()` do caso da folha sem tentativa, montam o código com `randomUUID` cortado, não com o base32 de Crockford do schema). Quando a 2.0 trouxer o gerador. Dono: Implementador da tarefa 2.0 de prova-no-papel.
@@ -4768,6 +4768,21 @@ Recomendações dos revisores da 2.0 (`tasks/prd-prova-no-papel/2_task.md`, 1ª 
 - [ ] (prova-no-papel, 2.0, infra-guardian, revisor-geral e test-engineer, 2ª) **Devolver o `.max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE)` às listas de marcas** de `lerFolhaRequestSchema` e `lancarRespostasRequestSchema` (`prova-no-papel.ts`), como corte barato antes do `refine`, ou deixar escrito no comentário o motivo de ele não existir. Hoje a posição de 1 a 20 e o `semPosicaoRepetida` já limitam a lista. Dono: Implementador da 5.0.
 - [ ] (prova-no-papel, 2.0, test-engineer, 2ª) **Pôr o `200` do roteiro numa constante com nome** em `aplicar-no-papel.int.test.ts` (a conta `200 - (ativos - 1)` do caso da versão única). Só legibilidade.
 - [ ] (prova-no-papel, 2.0, revisor-geral, 2ª) **O Arquiteto decide a ordem das recusas em `extensao.service.ts` antes da 3.0** (item já registrado acima). Dono: Arquiteto, levado pelo Orquestrador.
+
+## Da prova no papel (F6b), tarefa 9.0, fora dela
+
+Recomendações dos revisores da 9.0 (`tasks/prd-prova-no-papel/9_task.md`, 1ª rodada) que não entraram na tarefa.
+
+- [ ] (prova-no-papel, 9.0, infra-guardian, 1ª) **Teste com `EXPLAIN` do `GET /papel/folhas` na segunda chamada**, para fixar o uso do índice `convocado_da_segunda_chamada_um_por_aluno` (`folhas.repository.ts`, `canTerAPrimeiraFolha`).
+      Teste de plano é frágil à versão do Postgres e ao tamanho da massa; o tamanho da turma limita a lista e, por leitura, está certo. A tarefa que mexer na lista de novo o revê (dono: Implementador)
+- [ ] (prova-no-papel, 9.0, test-engineer, 1ª) **Convocado transferido depois da convocação: sai da lista, e a reimpressão dá `404`.** As cláusulas são as da primeira chamada, já testadas lá; o caso fecha a borda "aluno
+      transferido" do lado do convocado e pode vir com o painel (12.0) (dono: Implementador)
+
+- [ ] (prova-no-papel, 9.0, tenancy-guardian, infra-guardian, revisor-geral e test-engineer, 2ª) **Acabamento do teste de concorrência e dos comentários da segunda chamada no papel.** (a) `segunda-chamada-no-papel.int.test.ts`: passar o id da original
+      ao `quando` do `WriteBlockTrigger` como parâmetro, se o helper aceitar, e usar a constante `dela` nas asserções do caso dos dois `POST /segunda-chamada`, que repetem o filtro por extenso; (b) no caso do código da segunda chamada lido na
+      original encerrada, um comentário dizendo que o `404` vem da recusa da prova encerrada (`prova-no-papel.service.ts`, `FOLHA_NAO_E_DESTA_PROVA` por `estado !== 'aberta'`) e que o escopo do código por aplicação é provado pelo caso anterior; (c) `folhas.repository.ts`:
+      `canTerAPrimeiraFolha` (trecho de SQL) e `canGanharAPrimeiraFolha` (método) têm nomes quase iguais, e vale escolher outro para o trecho; (d) `segunda-chamada.service.ts`: o comentário que diz que o banco recusa com `500` poderia citar o teste
+      `no papel não há duração nem tempo adicional` (dono: Implementador da próxima tarefa que tocar esses arquivos)
 
 ## Da prova no papel (F6b), tarefa 11.0, fora dela
 
@@ -4836,6 +4851,16 @@ Recomendações dos revisores da 6.0 (`tasks/prd-prova-no-papel/6_task.md`, 1ª 
 - [ ] (prova-no-papel, 6.0, revisor-geral, 2ª) **`auditoriasDe` (`lancamento.int.test.ts`) não filtra pela aplicação**: num caso que aplique duas provas, chamado com o id da primeira ele também conta as auditorias da segunda. Hoje nenhum caso depende disso; quem aplicar duas provas num caso e contar auditorias filtra também pelo `atividadeAplicadaId` ou pelo `entidade_id`. Dono: quem tocar o `lancamento.int.test.ts` de novo.
 - [ ] (prova-no-papel, 6.0, test-engineer, 2ª) **O caso do isolamento que cria a prova do 2ºC deixa uma prova a mais na escola A** (`prova-no-papel-isolamento.int.test.ts`, o do `alunoId` de outra turma). Hoje cada caso mede a diferença entre antes e depois; um caso futuro que conte registros absolutos da escola precisa levar isso em conta. Dono: quem tocar o `prova-no-papel-isolamento.int.test.ts` de novo.
 
+## Da prova no papel (F6b), tarefa 7.0, fora dela
+
+- [ ] (prova-no-papel, 7.0, tenancy-guardian, 1ª) **Gravar o id da aplicação na marca `educa.encerra_papel` e fazer o gatilho conferir esse id.** Muda o gatilho da migration 0070 e o contrato da marca. Hoje só uma aplicação é encerrada por transação e a rotina das vencidas não pega prova no papel. Dono: a tarefa que um dia encerrar mais de uma prova na mesma transação.
+- [ ] (prova-no-papel, 7.0, privacy-guardian, 1ª) **`origemPorAluno` filtra pelo ano em curso: lote do ano anterior aberto depois da virada sairia sem origem.** Falha fechada, nada vaza. Dono: a tarefa da virada do ano letivo.
+- [ ] (prova-no-papel, 7.0, infra-guardian, 1ª) **Uma leitura só: `origem` no `select` de `respostasPorAluno`, em vez de duas consultas sobre as mesmas linhas.** Muda o formato de retorno de `respostasPorAluno` (contrato do `core` usado também pela prova online); uma consulta por lote, no mesmo índice, não pesa. Dono: quem tocar o `respostasPorAluno` de novo.
+- [ ] (prova-no-papel, 7.0, test-engineer, 1ª) **O aluno que saiu da turma depois de ter a folha lida e antes do encerrar: entra no lote?** Decisão de spec, fora do PRD e da Tech Spec desta tarefa. Dono: Arquiteto.
+- [ ] (prova-no-papel, 7.0, conformidade-reviewer e infra-guardian, 1ª) **Na 17.0:** o destaque `padrao_de_erro` dispara também com a prova toda anulada e a turma acertando; o texto do motivo deve deixar claro que aponta uma decisão da própria professora. E, com "Encerrar e corrigir" na tela, incluir o encerrar do papel no cenário de carga (turma de 40 alunos, 20 questões) e conferir o p95 em `duracaoHttp`. Está no `17_task.md`. Dono: Implementador da 17.0.
+- [ ] (prova-no-papel, 7.0, revisor-geral, 2ª) **`correcao-de-objetiva.repository.ts`: o docblock de `origemPorAluno` tem um período longo demais**; a parte "a aplicação ser da turma de quem pede é conferida por quem chama" leria melhor numa linha própria. Só a forma de um comentário. Dono: quem tocar o `correcao-de-objetiva.repository.ts` de novo.
+- [ ] (prova-no-papel, 7.0, test-engineer, 2ª) **`encerrar-no-papel.int.test.ts`, caso "`GET /correcao` e a abertura do destaque…":** o comentário diz que na abertura "a anulada não é em branco", mas o destaque aberto é o do Davi, sem anulada (a anulada aberta está no caso do padrão de erro). E o `toEqual` exato dos destaques depende de nenhum caso anterior aprovar um lote em que Ana ou Bia acertem muito (`fora_do_historico`, distância 0,4): um comentário de uma linha avisaria. Só comentários. Dono: quem tocar o `encerrar-no-papel.int.test.ts` de novo.
+
 ## Da prova no papel (F6b), tarefa 12.0, fora dela
 
 Recomendações dos revisores da 12.0 (`tasks/prd-prova-no-papel/12_task.md`, 1ª e 2ª rodadas) que não entraram na tarefa.
@@ -4870,3 +4895,45 @@ Recomendações dos revisores da 12.0 (`tasks/prd-prova-no-papel/12_task.md`, 1�
 - [ ] (prova-no-papel, 13.0, revisor-geral (1ª)) Cancelar a pergunta com a troca no ar deixa a folha aberta, com o servidor já gravado. Destino: `TODO.md`, para o Arquiteto: dizer se é esperado (uma linha na techspec) ou defeito é decisão de desenho, não minha.
 - [ ] (prova-no-papel, 13.0, test-engineer (1ª)) O e2e da segunda pessoa usa outra escola, turma e aplicação; um caso com outra pessoa na mesma aplicação provaria o "esquece ao sair". Destino: exige montar uma segunda sessão na mesma escola, mais que poucas linhas.
 - [ ] (prova-no-papel, 13.0, test-engineer (2ª), infra-guardian (2ª)) O prazo de 4 s do e2e do salvar atrasado (`PRAZO_DA_RELEITURA_MS`, `professor-lancar-a-mao.spec.ts`) é justo e fraco: pode ficar instável com a máquina cheia, e a atualização automática de 15 s pode cair na janela por acaso; parar o relógio com `page.clock` ou esperar a resposta do PUT antes do GET (subir para 6 a 8 s se a esteira oscilar). Só vale mexer se a esteira oscilar.
+## Da prova no papel (F6b), tarefa 15.0, fora dela
+
+Recomendações dos revisores da 15.0 (`tasks/prd-prova-no-papel/15_task.md`, 1ª rodada) que não entraram na tarefa.
+
+- [ ] (prova-no-papel, 15.0, tenancy-guardian, 1ª) **`jsonb_array_length` devolve `null` se o `conteudo` do artefato vier sem `questoes`** (`folhas.repository.ts`): `coalesce` ou guarda no service. Robustez, não vaza entre escolas, e mexe no contrato de erro da rota (dono: Implementador)
+- [ ] (prova-no-papel, 15.0, tenancy-guardian, 1ª) **Caso, por SQL, com o artefato da escola B apontado por uma aplicação da A** em `folhas.int.test.ts`. Cobertura extra; o revisor aceitou a justificativa da seção "Mutações" (dono: Implementador)
+- [ ] (prova-no-papel, 15.0, infra-guardian, 1ª) **O recuo da fila ignora o `Retry-After` do `429`.** Muda o comportamento da fila; o recuo é o da `techspec.md` §5.4 (dono: Arquiteto)
+- [ ] (prova-no-papel, 15.0, infra-guardian, 1ª) **Folha relida com outras marcas enquanto espera o recuo sai na hora e zera a contagem de falhas.** Muda o comportamento da fila (dono: Arquiteto)
+- [ ] (prova-no-papel, 15.0, infra-guardian, 1ª) **Recriar o worker depois de um estouro do prazo de 15 s** da leitura. Muda o comportamento da leitura (dono: Arquiteto)
+- [ ] (prova-no-papel, 15.0, conformidade-reviewer, 1ª) **`AtividadesDaTurma.tsx:56` e `:58`: na `papel_foto` o painel diz "Os alunos estão respondendo… e o Assistente corrige".** O texto é da 12.0 e está fora do diff da 15.0; a prova no papel é lida sem IA (D83). Aviso ao Arquiteto (dono: Arquiteto)
+- [ ] (prova-no-papel, 15.0, frontend-reviewer, 1ª) **"Terminar a leitura" só confirma com conferência ou "não enviada":** contar `enviando` e `lendo` como pendência, ou desligar o botão até a fila esvaziar. Muda o fim da leitura (dono: Arquiteto)
+- [ ] (prova-no-papel, 15.0, frontend-reviewer, 1ª) **Com a câmera ligada e nenhuma folha lida, a tela não diz o que fazer** ("Aponte a câmera para o código da folha"). Texto de tela novo, de `docs/interface.md` 1.9 (dono: Arquiteto)
+- [ ] (prova-no-papel, 15.0, test-engineer, 1ª) **E2e de lista recarregada com a tela aberta:** a atualização de `alunosAgora` numa releitura com a tela aberta (`LeituraDeFolhas.tsx`, `useLeituraDaTela`) fica sem teste; o "recomeço: lista recarregada" reimprime antes de abrir a tela (dono: Implementador)
+- [ ] (prova-no-papel, 15.0, privacy-guardian, 2ª) **E2e com troca de conta de verdade** (sair e entrar com outra pessoa na mesma aba) afirmando que a lista da anterior não aparece. Cobertura extra; o recomeço tem prova de unidade (dono: Implementador)
+- [ ] (prova-no-papel, 15.0, conformidade-reviewer, 2ª) **Teste de unidade de que o "Sair" não abre a confirmação mesmo com folha pendente (D59)**, hoje só escrito em `docs/interface.md` 1.9 (dono: Implementador)
+- [ ] (prova-no-papel, 15.0, frontend-reviewer e infra-guardian, 2ª) **O `import()` do leitor que falha pode ficar guardado por endereço no navegador:** "Tentar de novo" pode não recuperar a rede ruim sem recarregar; oferecer "Recarregar a página" como segunda saída, e conferir com a rede limitada na validação. Inclui o caso de unidade com `import('./leitor/abrir-leitor')` rejeitando (dono: Arquiteto)
+- [ ] (prova-no-papel, 15.0, revisor-geral, 2ª) **Folhas "Enviando" saem sem confirmar pelo "Voltar" e pelo "Terminar":** a que espera vaga é descartada por `fila.stop()` sem pergunta (regra 80, item 6). O Orquestrador decide se vira tarefa antes do pouso (dono: Arquiteto)
+- [ ] (prova-no-papel, 15.0, revisor-geral, 2ª) **`ComALeitura` devolve `null` enquanto a leitura nasce no efeito:** um `LoadingState` na mesma moldura evitaria o salto, imperceptível na prática (dono: Implementador)
+- [ ] (prova-no-papel, 15.0, infra-guardian, 3ª) **A câmera pode pular o recuo de uma folha "Não enviada" (`recuando`):** se o leitor alternar entre duas leituras limpas e diferentes da mesma folha, `fila.enfileirar` manda o `PUT` na hora; aplicar ao `recuando` a regra da recusada (a câmera não reenvia, só a foto). Pouco provável: a marca duvidosa cai em conferência e o limite de 120 por minuto por usuário segura (dono: Arquiteto)
+- [ ] (prova-no-papel, 15.0, frontend-reviewer, 3ª) **O painel mostra "0 lidas · 1 faltam":** o singular concorda mal, vale "1 falta" (`PainelNoPapel`, texto da 12.0) (dono: Implementador)
+- [ ] (prova-no-papel, 15.0, test-engineer, 3ª) **Caso de unidade do "Voltar" sem histórico que confira também que o Worker fecha** (desmontar a tela e conferir `leitor.encerrar`), ou um comentário que diga que o caso prova a loja; o Worker fechar ao sair já é provado no caso da linha 249 de `LeituraDeFolhas.test.tsx` (dono: Implementador)
+- [ ] (prova-no-papel, 15.0, test-engineer, 3ª) **Caso de tela ou de e2e que mostre a linha recusada com o texto novo e o reenvio pela foto escolhida;** hoje só está provado na loja (dono: Implementador)
+
+## Da prova no papel (F6b), tarefa 10.0, fora dela
+
+Recomendações dos revisores da 10.0 (`tasks/prd-prova-no-papel/10_task.md`, 1ª rodada) que não entraram na tarefa.
+
+- [ ] (prova-no-papel, 10.0, conformidade-reviewer, 1ª) **O critério "lote do aluno aprovado" está escrito duas vezes:** `comDiagnostico` (SQL cru, na lista) e `hasDiagnostico` (builder, em `MinhaAtividadeRepository`). Juntar as duas cópias, ou um teste que as compare nos três estados do lote (`pendente`, `aprovada`, `rejeitada`); toca o `diagnostico` e a lista da online (dono: Implementador)
+- [ ] (prova-no-papel, 10.0, infra-guardian, 1ª) **Rollback separado da web e da API:** a web nova exige `modo` e `janela` na prova (`provaSemOTempo`, divergência 1 da 10.0), e a API anterior com a web nova recusa a prova online. Registrar em `docs/runbook.md` que as duas voltam juntas, ou ler os campos como opcionais (dono: Arquiteto)
+- [ ] (prova-no-papel, 10.0, infra-guardian, 1ª) **Índice `(escola_id, atividade_aplicada_id, aluno_id)` para `hasDiagnostico`,** se o `EXPLAIN` sob carga mostrar varredura em `correcao`; é o mesmo padrão de `diagnostico` e `comDiagnostico`, e o volume é de dezenas de linhas por aluno (dono: Implementador)
+## Da correção 2026-11-30-e2e-painel-no-papel-segunda-pessoa (o handler de `/assets/` sem repetição), fora dela
+
+Recomendação dos revisores da correção (`tasks/correcoes/2026-11-30-e2e-painel-no-papel-segunda-pessoa.md`, 1ª rodada) que não entrou nela.
+
+- [ ] (correção `2026-11-30-e2e-painel-no-papel-segunda-pessoa`, frontend-reviewer e test-engineer, 1ª) **Uma guarda em `tools/ci/` que recuse `page.route('**/assets/**'` em `e2e/*.spec.ts` fora de `e2e/support/assets-diretos.ts`**, para um spec novo não voltar ao handler sem `maxRetries`. Arquivo e teste novos, e muda o que o portão cobra (dono: Implementador)
+
+## Da correção 2026-11-30-encontro-13 (o encontro da 13.0 com a spec), fora dela
+
+Recomendações dos revisores da correção (`tasks/correcoes/2026-11-30-encontro-13.md`, 1ª rodada) que não entraram nela.
+
+- [ ] (correção `2026-11-30-encontro-13`, frontend-reviewer, 1ª) **`LeituraDeFolhas.tsx`: "Sair" e "Voltar" na mesma tela têm o mesmo efeito aparente.** Um rótulo mais explícito, como "Sair da leitura", resolve. É texto de tela da 15.0, já pousada na spec; mudar o rótulo caducaria os sete aprovados deste encontro, e o assunto é da tela, não do merge (dono: Implementador)
+- [ ] (correção `2026-11-30-encontro-13`, revisor-geral, 1ª) **Duas fontes para o número de questões:** `aplicada.questoes` em `PainelNoPapel.tsx` (passado ao `LancarAMao`) e o `questoes` de `GET …/papel/folhas`. Escolher uma, na tarefa futura que tocar o `PainelNoPapel`; hoje os dois valores coincidem, e a troca muda contrato (dono: Arquiteto)

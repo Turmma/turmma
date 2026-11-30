@@ -86,6 +86,12 @@ export const loteApresentadoSchema = z.strictObject({
    * nem perfil do aluno. A validação anterior à F6 não a tem.
    */
   saidaDaAbaMostrada: z.literal(true).optional(),
+  /**
+   * Só no lote da **prova no papel** (prova-no-papel, 7.0; RF16, D56): quantos alunos do lote entraram lidos sem dúvida, lidos com ao menos uma dúvida que o professor resolveu na tela (`conferidas`) e lançados à mão.
+   * As três contagens somam os corrigidos e não se sobrepõem. **`conferidas` diz que o professor escolheu a letra na tela, não que abriu o recorte que a tela mostrou**: o registro prova quem registrou e quando, nunca o que ele viu
+   * (AIA da correção, 1.10). Só número somado: nenhum aluno, nenhum professor. O lote online e o gravado antes da F6b não o têm.
+   */
+  origemDasRespostas: z.strictObject({ lidas: z.number().int().nonnegative(), conferidas: z.number().int().nonnegative(), manuais: z.number().int().nonnegative() }).optional(),
 })
 export type LoteApresentado = z.infer<typeof loteApresentadoSchema>
 
@@ -107,6 +113,17 @@ export const validacaoDoLoteSchema = z.strictObject({
 })
 export type ValidacaoDoLote = z.infer<typeof validacaoDoLoteSchema>
 
+/**
+ * Como as respostas de um aluno entraram na **prova no papel** (prova-no-papel, 7.0; RF16): `leitura` é a folha lida, `manual` é o lançamento à mão, e `conferidas` são as questões em que o professor resolveu a dúvida na tela, **na numeração original**
+ * (a do artefato, a que o lote mostra, e não a do caderno do aluno, que a versão embaralha). Fato sobre a entrada do dado, para o professor ver antes de aprovar: nunca é somado por aluno entre provas nem por professor (AIA, N23).
+ */
+export const origemDaCorrecaoSchema = z.strictObject({
+  leitura: z.boolean(),
+  conferidas: z.array(numeroDaQuestaoSchema).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE),
+  manual: z.boolean(),
+})
+export type OrigemDaCorrecao = z.infer<typeof origemDaCorrecaoSchema>
+
 /** A correção de um aluno na lista do lote: o nome (só o professor da turma o recebe, D34) e os acertos. */
 export const correcaoDoAlunoSchema = z.strictObject({
   alunoId: z.uuid(),
@@ -120,6 +137,8 @@ export const correcaoDoAlunoSchema = z.strictObject({
    * Não entra no registro da validação, que guarda só que a coluna foi mostrada.
    */
   saidasDaAba: z.number().int().nonnegative().optional(),
+  /** Só no lote da prova no papel: como as respostas do aluno entraram. Ausente na prova online. */
+  origem: origemDaCorrecaoSchema.optional(),
 })
 
 /** Um destaque na lista: a correção do aluno, os motivos e, se já foi aberto, quando. */
@@ -155,6 +174,8 @@ export const corrigidaResponseSchema = z.strictObject({
   alternativa: alternativaSchema.nullable(),
   gabarito: alternativaSchema,
   correta: z.boolean(),
+  /** A questão que o professor **anulou** na prova no papel: `alternativa` é nula, e ela conta como respondida e errada, não como em branco. Ausente nas outras. */
+  anulada: z.literal(true).optional(),
 })
 
 /**

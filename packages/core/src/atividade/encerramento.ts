@@ -68,6 +68,8 @@ export async function encerrarProva(tx: DatabaseTransaction, aplicacao: Aplicaca
   const encerramentos = new EncerramentoDaProvaRepository(tx)
   if (aplicacao.estado === 'aberta') {
     const { vencidas } = await limitesLidos(tx, aplicacao.id)
+    // O gatilho da 0070 só deixa a prova no papel encerrar com a marca na transação: o código anterior não a põe e não encerra.
+    if (aplicacao.modo === 'papel_foto') await encerramentos.autorizarEncerramentoDoPapel()
     await encerramentos.encerrar(aplicacao.id)
     await encerramentos.registrarVencidas(aplicacao.id, vencidas)
   }

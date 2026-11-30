@@ -85,6 +85,9 @@ export interface OriginalDaSegundaChamada {
   /** Nulo na original; a segunda chamada de uma segunda chamada não existe (RF10). */
   readonly segundaChamadaDe: string | null
   readonly embaralhar: Embaralhar
+  /** O modo e as versões da original: a segunda chamada no papel herda os dois (prova-no-papel, 9.0), e é a original que diz se ela é no papel. */
+  readonly modo: ModoDaAplicacao
+  readonly versoes: number | undefined
 }
 
 /** Quantos alunos a turma tem agora: vínculo de aluno `confirmado`, de usuário ativo. Só a contagem. */
@@ -296,7 +299,7 @@ export class AtividadeAplicadaRepository {
    */
   async lock(id: string): Promise<AplicacaoTravada | undefined> {
     const [linha] = await this.banco
-      .select({ id: atividadeAplicada.id, turmaId: atividadeAplicada.turmaId, estado: atividadeAplicada.estado, disciplinaId: artefato.disciplinaId, conteudo: artefato.conteudo })
+      .select({ id: atividadeAplicada.id, turmaId: atividadeAplicada.turmaId, estado: atividadeAplicada.estado, disciplinaId: artefato.disciplinaId, conteudo: artefato.conteudo, modo: atividadeAplicada.modo })
       .from(atividadeAplicada)
       .innerJoin(artefato, and(eq(artefato.escolaId, atividadeAplicada.escolaId), eq(artefato.anoLetivoId, atividadeAplicada.anoLetivoId), eq(artefato.id, atividadeAplicada.artefatoId)))
       .where(and(this.#noAlcance(), eq(atividadeAplicada.id, id)))
@@ -450,18 +453,21 @@ export class AtividadeAplicadaRepository {
         segundaChamadaDe: atividadeAplicada.segundaChamadaDe,
         embaralharQuestoes: atividadeAplicada.embaralharQuestoes,
         embaralharAlternativas: atividadeAplicada.embaralharAlternativas,
+        modo: atividadeAplicada.modo,
+        versoes: atividadeAplicada.versoes,
       })
       .from(atividadeAplicada)
       .where(and(this.#noAlcance(), eq(atividadeAplicada.id, id)))
     if (linha === undefined) return undefined
-    const { embaralharQuestoes, embaralharAlternativas, ...resto } = linha
-    return { ...resto, embaralhar: { questoes: embaralharQuestoes, alternativas: embaralharAlternativas } }
+    const { embaralharQuestoes, embaralharAlternativas, versoes, ...resto } = linha
+    return { ...resto, versoes: versoes ?? undefined, embaralhar: { questoes: embaralharQuestoes, alternativas: embaralharAlternativas } }
   }
 
   /**
    * Dos alunos dados, quais já **enviaram** a prova: a tentativa com `enviada_em` da original **ou de qualquer segunda chamada dela**, seja o envio do aluno ou o do limite (a vencida conta como enviada, e o encerramento a grava com
    * `enviada_em` = limite). Quem enviou uma segunda chamada já encerrada não é convocado de novo: a prova foi feita, e uma terceira daria duas correções da mesma prova. Quem nunca começou e quem a professora cortou antes do limite,
-   * levado com o salvo e sem `enviada_em`, não voltam: continuam convocáveis (Tech Spec §5.5 e §5.9).
+   * levado com o salvo e sem `enviada_em`, não voltam: continuam convocáveis (Tech Spec §5.5 e §5.9). **No papel**, a tentativa (`envio = 'papel'`, criada pela leitura ou pelo lançamento à mão) nasce com `enviada_em`, que o check `tentativa_atividade_envio_valido` exige: ela já conta
+   * como enviada, sem cláusula própria, e quem tem folha lida ou lançada não é convocado (prova-no-papel, 9.0; RF18).
    */
   async quemEnviou(originalId: string, alunoIds: readonly string[]): Promise<ReadonlySet<string>> {
     const linhas = await this.banco

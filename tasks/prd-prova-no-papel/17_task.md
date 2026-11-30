@@ -14,6 +14,16 @@
 - `techspec.md` §9 "Painel no papel" (encerrar), "Lote"
 - `prd.md` RF15 (a confirmação), RF16
 - `cenarios.md` §5 "Painel" (a confirmação), "Lote"; §6
+- O que a 7.0 deixou no contrato (`packages/shared/src/atividade/correcao.ts`): por aluno, `origem: { leitura, conferidas, manual }`
+  (`conferidas` são as questões, na numeração original, que o professor resolveu **na tela**: o texto não pode dizer que ele
+  abriu a foto, D56 e AIA 1.10); `anuladas` na linha da questão só quando há uma (a chave não existe sem anulada);
+  `origemDasRespostas: { lidas, conferidas, manuais }` no registro; na abertura do destaque a questão anulada vem `anulada: true`,
+  com `alternativa` nula, e não é "em branco"
+- O destaque `padrao_de_erro` dispara também quando a prova é toda anulada e a turma acertou: nesse caso ele aponta uma decisão da
+  própria professora, e o texto do motivo (`NOME_DO_MOTIVO_DE_DESTAQUE`, em `packages/shared/src/atividade/correcao.ts`, e o que a tela mostra dele) deve deixar isso claro, sem tom de suspeita
+  sobre o aluno (regra 70, item 7)
+- Carga (regra 80): com "Encerrar e corrigir" na tela, o encerrar do papel entra no cenário de carga, com uma turma de 40 alunos e
+  20 questões, e o p95 de `duracaoHttp` se confere
 - `docs/interface.md` 1.6 (o lote) e 1.9 (12.0)
 - `apps/web/src/areas/professor/atividades/EncerramentoDaAtividade.tsx`, `Aprovar.tsx`, `aprovar.ts`
 

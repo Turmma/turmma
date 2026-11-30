@@ -82,7 +82,7 @@ export class ProvaNoPapelService {
     if (aplicacao === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
     const alunos = await folhas.lista(aplicacaoId, aplicacao.turmaId)
     const quantos = (situacao: SituacaoDaFolha): number => alunos.filter((aluno) => aluno.situacao === situacao).length
-    return folhasResponseSchema.parse({ alunos, contagens: { alunos: alunos.length, lidas: quantos('lida'), manuais: quantos('manual'), faltam: quantos('falta'), semFolha: quantos('sem_folha') } })
+    return folhasResponseSchema.parse({ questoes: aplicacao.questoes, alunos, contagens: { alunos: alunos.length, lidas: quantos('lida'), manuais: quantos('manual'), faltam: quantos('falta'), semFolha: quantos('sem_folha') } })
   }
 
   /**
@@ -106,7 +106,10 @@ export class ProvaNoPapelService {
       const daVez = await folhas.folhaAtiva(aplicacaoId, alunoId)
       if (daVez !== undefined) return daVez.codigo
       // Sem folha ativa: a primeira só para quem está na turma de agora. O de outra turma, o de outra escola e o inexistente respondem igual.
-      if (!(await new AtividadeAplicadaRepository(tx).alunosDaTurmaEntre(aplicacao.turmaId, [alunoId])).has(alunoId)) throw new DomainException(ErrorCode.FOLHA_NAO_E_DESTA_PROVA)
+      // Na segunda chamada, só o convocado (§6): o aluno da turma que tem folha na original ou ficou de fora do convite responde o mesmo `404`.
+      const daTurma = (await new AtividadeAplicadaRepository(tx).alunosDaTurmaEntre(aplicacao.turmaId, [alunoId])).has(alunoId)
+      const convocado = await folhas.canGanharAPrimeiraFolha(aplicacaoId, alunoId)
+      if (!daTurma || !convocado) throw new DomainException(ErrorCode.FOLHA_NAO_E_DESTA_PROVA)
       const criada = await folhas.saveSeNaoTemAtiva(aplicacaoId, alunoId, { versao: await folhas.versaoComMenosFolhas(aplicacaoId), codigo: novoCodigoDaFolha() })
       if (criada !== undefined) return criada.codigo
       // O outro pedido do mesmo aluno gravou a folha primeiro: vale a dele.

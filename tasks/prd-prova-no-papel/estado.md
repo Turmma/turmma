@@ -1,11 +1,17 @@
 # Estado da execução — prova-no-papel
 
 ## Agora
-- **Espero:** linha 1 (`Implementador`): 6.0, 1ª tentativa, partida às ~20:20 de 29/11, porte grande (finalidade das duas ações fica `null`, decisão do `Arquiteto` em `1569e1d1`); linha 2 (`Implementador 2`): 15.0, 1ª tentativa, partida às ~20:00 de 29/11, porte grande, com `DIVERGÊNCIA` de desenho (a tela de leitura não recebe o número de questões para a geometria): triada pelo `Arquiteto 2` (opção a: `GET /papel/folhas` ganha `questoes`; techspec §4 e §9 e `9_task.md` sem commit no L2, vão no commit da 15.0); `PEDIDO de retomada` enviado, espero o `RELATÓRIO`; linha 3 (`Implementador 3`): 19.0, 1ª tentativa, partida às 17:13: parada do Joaquim aberta na 19.1 (ver "Esperando o Joaquim"); o `Implementador 3` espera as fotos. Vigia ligada.
-- **Devo ainda:** M1 e M2 da retro da F6 ficam no `TODO.md`, por correção (fora desta spec). A referência da folha de resposta está em `docs/referencias/f6b/` (`3d951159`). Esteira: rodando em `b19a7397` (5.0, execução 46320605425); ler no próximo encontro. **Na partida da 17.0:** lembrar que o texto 'Os alunos estão respondendo…' e o botão 'Encerrar a atividade' do painel da atividade no papel ainda são os da online (aviso 2 da 12.0).
-- **Base:** `spec/prova-no-papel` em `1569e1d1`
+- **Espero:** linha 3 (`Implementador 3`): 13.0, 1ª tentativa, partida às ~22:20 de 29/11, porte pequeno; o portão dela morreu na fila de carga às 23:39 sem aviso (o waiter esperou até 03:15), relançado em segundo plano às 03:16 de 30/11. Linhas 1 e 2 ociosas: o quadro dá a 19.0, que espera as fotos da 19.1 (pasta `fotos/` vazia às 04:05); 16.0 e 17.0 esperam a 13.0. Vigia ligada.
+- **Devo ainda:** **Levar ao `Arquiteto` (da 10.0):** a conferência da 18.0 ('Prova no papel · dia' vem da `janela`, sem hora da leitura nem versão do caderno, do privacy-guardian) ainda não está no `18_task.md`. M1 e M2 da retro da F6 ficam no `TODO.md`, por correção (fora desta spec). A referência da folha de resposta está em `docs/referencias/f6b/` (`3d951159`). Esteira: verde em `d7f50735` (46363952693); rodando em `bb55171c` (46369159605) e `b1ff1354` (46370631191), ler no próximo encontro. **Na partida da 17.0:** lembrar que o texto 'Os alunos estão respondendo…' e o botão 'Encerrar a atividade' do painel da atividade no papel ainda são os da online (aviso 2 da 12.0). **Levar ao `Arquiteto` (pendências da 15.0, numa hora sem encontro à frente, porque edição sem commit no andar recusa encontro):** `cenarios.md` §5, linha Leitura (textos novos, a câmera não reenvia a folha recusada, 'Preparando a leitura…', o Sair que não pergunta); `lgpd.md`/AIA (projeção de sala); texto da prova encerrada; techspec §9 (sair da leitura x sair da sessão). Detalhes em 'Recomendações sem aplicar' do `15_task.md` e no `TODO.md`. **Para o Validador (15.0):** fotografar a folha recusada, a conferência, o diálogo de fim e a falha do leitor, que a vitrine não alcança, e conferir que o 'Voltar' sem histórico leva à área do professor.
+- **Base:** `spec/prova-no-papel` em `b1ff1354`
 
 ## Concluídas
+- correção `questoes-dos-convocados` (linha 1): `4d6bb740`, encontro em 30/11 ~04:05, spec em `b1ff1354`; seis revisores aprovaram (test-engineer e revisor-geral na 2ª). Só teste: o `questoes` já vinha da 15.0, faltava o caso da segunda chamada
+- 10.0 (linha 2): `7ec33201`, encontro em 30/11 ~04:00, spec em `bb55171c`; seis revisores aprovaram na 1ª, ordem de 6 recomendações, todos de novo na 2ª. Sem tela. Divergências no documento e na spec (contrato e leitor da web, ordem do caderno pela folha ativa, prova aprovada com `enviadaEm` nulo, saídas da aba barradas). TODO.md: 3 linhas
+- correção `e2e-painel-no-papel-segunda-pessoa` (linha 1): `29c92093`, encontro em 30/11 ~05:25, spec em `d7f50735`; sete revisores aprovaram (test-engineer e revisor-geral na 2ª). Repetição do ECONNRESET no handler de `/assets/**`. Os outros `rota.fetch()` sem `maxRetries` ficaram no TODO.md
+- 9.0 (linha 1): `f318cdb6`, encontro em 30/11 ~01:35, spec em `4adf4125`; seis revisores aprovaram na 2ª rodada. Sem tela. Três divergências registradas (9_task, techspec §2 e §5 passo 7, cenarios RF18); 8 recomendações no TODO.md (seção da 9.0). `questoes` do GET /papel/folhas não feito (fica para correção)
+- 15.0 (linha 2): `16ce53c3`, encontro em 30/11 ~00:50, spec em `185b47d0`; sete revisores aprovaram na 3ª rodada, depois da ESCALADA da Mesa 2 e do diagnóstico do Arquiteto. Leva techspec §4 e §9, `9_task.md`, `docs/interface.md` 1.9, `TODO.md`. Telas: 6 fotos; o resto fica para o Validador
+- 7.0 (linha 1): `ae84d77d`, encontro em 30/11 ~00:30, spec em `bdaeefe2`; seis revisores aprovaram na 2ª rodada
 | Tarefa | Commit | Modelo | Rodadas | Observação |
 |---|---|---|---|---|
 | 1.0 | `32169e49` | Sonnet 5.5 | 2 | 1ª: infra-guardian e test-engineer reprovaram; 2ª: todos aprovaram. Portão 91/91. Teste de `revisoes-nao-se-perdem` falhou uma vez por carga, passa na repetição. Recomendações sem aplicar no TODO.md (seção da 1.0); 7.0 e 2.0 com item no TODO.md |
@@ -22,6 +28,7 @@
 | 5.0 | `19a68b1d` | Sonnet 5.5 | 2 | `DIVERGÊNCIA` de desenho triada pelo `Arquiteto` (opção A ampliada: as duas ações na lista por alvo, 7→9, migration 0072). 1ª: todos aprovaram, com recomendações; 2ª: todos aprovaram. Sem tela. TODO.md: 6 linhas, entre elas a `finalidade: null` das duas ações (decidir antes da 6.0) |
 
 ## Esperando o Joaquim
+- 19.1 (desde 29/11 ~17:30): imprimir, preencher e fotografar as 24 folhas; fotos em `~/Documents/turmma-19-folhas/fotos/`. Só a 19.0 depende.
 
 ## 29/11 ~17:30 — 19.1 fotos das folhas (linha 3)
 Decisão: imprimir, preencher e fotografar as 24 folhas da turma sintética, e avisar quando as fotos caírem.
@@ -29,12 +36,16 @@ Contexto: PDF em `~/Documents/turmma-19-folhas/turma-19.pdf` (só as páginas 3,
 Opções: fotografar agora | adiar (a linha 3 fica parada; 5.0 e 12.0 não dependem e seguem)
 Recomendo: fotografar quando der; só a 19.0 depende disso, as linhas 1 e 2 correm.
 ## O que falhou
+- 30/11: o portão da 13.0 morreu na fila de carga às 23:39 sem aviso, e o waiter do Implementador 3 esperou um `fim` que não veio até 03:15 (achado pela vigia). Para a retro: o waiter conferir que o processo do portão ainda vive.
+- 30/11 ~01:35: esteira VERMELHA em `185b47d0` (15.0), execução 46349831906, e2e 11/12: `professor-painel-no-papel.spec.ts:254` (segunda pessoa na mesma aba). Correção `e2e-painel-no-papel-segunda-pessoa` na linha 1.
 - 29/11: esteira vermelha em `841cfde` (1.0): `prova-online.int.test.ts` exige que todo check do schema esteja na 0068, e o `tentativa_atividade_envio_valido` da 1.0 não está. Correção `check-envio-na-0068` na linha 1.
 - 29/11: esteira vermelha em `4c678644` (3.0): 5 casos de `apps/worker/test/encerrar-provas.int.test.ts` (da 1.0) recusados pelo trigger `exigir_modo_e_versoes_imutaveis` da 3.0, e o EXPLAIN dos índices. Correção `encerrar-provas-com-modo-imutavel` na linha 3.
 - 29/11: o corredor de mutações da 3.0 prendeu 83 min num laço infinito (mutação tirou a saída de um laço); refeito com teto de 60 s por corrida.
 - 29/11 15:15: a 4.0 ficou ~30 min parada num laço `until ! pgrep -f "scratchpad/rodar.ts"`, que casa com a própria linha e não sai (o corredor já tinha acabado). Matei o laço e avisei o Implementador.
 - 29/11 15:43: o `maestri ask` da `Mesa` (linha 1) falhou no socket, e a ordem de correção da 4.0 ficou 30 min sem chegar; repassada pela vigia às 16:17.
 ## O que decidi sem perguntar
+- 30/11 ~04:45: `DIVERGÊNCIA` de portão da 13.0: o lint varria `.processo/ordens/montar-papel.ts`, script temporário da Mesa 3 (ignorado pelo git, não ignorado pelo eslint). Movi o arquivo para o meu scratchpad em vez de abrir correção, e o Implementador 3 roda o portão de novo. Para a retro: o eslint ignorar `.processo/`, ou a Mesa guardar script fora do checkout.
+- 30/11 ~00:35: a 9.0 partiu com a nota da 15.0 sobre `questoes` ainda sem commit no L2; pedi ao Implementador que não a implemente e só confira `questoes` se a 15.0 já estiver na spec. O diagnóstico da 15.0 foi feito com o `Arquiteto` apontado para o checkout do L2, como manda o passo 3.
 - 29/11: o caso de versões acima de n! sem alternativas (`ENTRADA_INVALIDA` sem campo), que o Arquiteto deixou comigo: se a tela da 11.0 só mostrar o erro genérico, vira correção pequena depois do encontro da 11.0, sem interromper a tarefa em curso. No encontro, a 11.0 confirmou (Autoconferência 4: o 400 da API cai na falha geral): correção na linha 3, com frontend-reviewer, test-engineer, revisor-geral e conformidade-reviewer.
 - 29/11: linhas 2 e 3 abertas; o `recruit --replace` dos pares recusava pelo checkout antigo (F6, apagado), e uma pasta vazia temporária no caminho velho resolveu. A 8.0 e a 11.0 partiram antes da 3.0, que espera a decisão do Arquiteto.
 - 29/11 04:20: o `recruit --replace` do par recusava porque o checkout antigo (`educaia--specavaliacao-e-correcao--l1`, já apagado) não existia; criei a pasta vazia só para o reinício e a removi em seguida.

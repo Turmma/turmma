@@ -1,7 +1,7 @@
-import { artefato, atividadeAplicada, folhaResposta, requireAnoEmCurso, requireEscolaId, respostaAtividade, tentativaAtividade, turma, usuario, versaoDaProva, vinculo, type Database, type DatabaseTransaction } from '@educa/core'
+import { artefato, atividadeAplicada, convocadoDaSegundaChamada, folhaResposta, requireAnoEmCurso, requireEscolaId, respostaAtividade, tentativaAtividade, turma, usuario, versaoDaProva, vinculo, type Database, type DatabaseTransaction } from '@educa/core'
 import type { EstadoDeAtividadeAplicada, SituacaoDaFolha } from '@educa/shared'
 import { InvariantException } from '@educa/shared'
-import { and, asc, eq, isNull, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, isNull, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { comVinculoConfirmadoDoProfessor, disciplinaDoArtefato } from '../../assistente/turma-do-professor.repository.js'
 
 /** A aplicação do papel como as rotas de folha a leem: só o que decide o alcance e o estado. Nenhuma ordem, nenhuma versão de aluno. */
@@ -9,6 +9,12 @@ export interface AplicacaoDoPapel {
   readonly id: string
   readonly turmaId: string
   readonly estado: EstadoDeAtividadeAplicada
+}
+
+/** A aplicação da lista das folhas: o que decide o alcance e o estado, mais as linhas da folha, que a tela de leitura precisa para montar a geometria. */
+export interface AplicacaoDaLista extends AplicacaoDoPapel {
+  /** O número de questões do artefato: o mesmo em todas as versões, porque a versão só reordena. */
+  readonly questoes: number
 }
 
 /** Um aluno da lista das folhas: com a folha ativa (e o código dela), ou sem folha. A versão nunca sai daqui. */
@@ -58,11 +64,22 @@ const COLUNAS_DA_APLICACAO = { id: atividadeAplicada.id, turmaId: atividadeAplic
 const porNome = (a: AlunoDaLista, b: AlunoDaLista): number => a.nome.localeCompare(b.nome, 'pt-BR') || a.alunoId.localeCompare(b.alunoId)
 
 /**
+ * O aluno que a aplicação pode convocar para a primeira folha (Tech Spec §6; prova-no-papel, 9.0; RF18): na prova de primeira chamada (`segunda_chamada_de` nulo), qualquer aluno da turma; na **segunda chamada**, só quem a professora convocou
+ * (`convocado_da_segunda_chamada`). Escola e ano vêm do contexto, nas duas metades: a aplicação de outra escola ou de outro ano não é achada, e a resposta é `false` nos dois ramos. `aluno` é a coluna (ou o valor) do aluno que a consulta de fora olha.
+ */
+function canTerAPrimeiraFolha(aplicacaoId: string, aluno: AnyColumn | string): SQL<boolean> {
+  const escolaId = requireEscolaId()
+  const anoLetivoId = requireAnoEmCurso()
+  return sql<boolean>`(exists (select 1 from ${atividadeAplicada} where ${atividadeAplicada.escolaId} = ${escolaId} and ${atividadeAplicada.anoLetivoId} = ${anoLetivoId} and ${atividadeAplicada.id} = ${aplicacaoId} and ${atividadeAplicada.segundaChamadaDe} is null)
+    or exists (select 1 from ${convocadoDaSegundaChamada} where ${convocadoDaSegundaChamada.escolaId} = ${escolaId} and ${convocadoDaSegundaChamada.anoLetivoId} = ${anoLetivoId} and ${convocadoDaSegundaChamada.atividadeAplicadaId} = ${aplicacaoId} and ${convocadoDaSegundaChamada.alunoId} = ${aluno}))`
+}
+
+/**
  * As folhas da prova no papel (prova-no-papel, 3.0; Tech Spec §4, §6 e §7c): a lista, a primeira folha e a reimpressão. **É aqui que nasce o alcance da §6**, que a 4.0, a 5.0 e a 6.0 reaproveitam:
  *
  * - a **aplicação** é a do ano em curso da escola do contexto, `papel_foto`, em que o professor do contexto tem vínculo confirmado na turma **e na disciplina do artefato** (`turma_vinculada`; regra 10, itens 3 e 4);
  * - o **aluno** (`alunoId` da rota) vale por uma de duas portas: tem **folha ativa** nesta aplicação (o transferido depois da prova continua lido, lançado e desfeito) ou, para ganhar a primeira, está na turma de agora
- *   (`AtividadeAplicadaRepository.alunosDaTurmaEntre`, a conferência que a extensão e a segunda chamada já usam). Fora disso, o mesmo `404` do inexistente: nenhuma resposta confirma que o id existe.
+ *   (`AtividadeAplicadaRepository.alunosDaTurmaEntre`, a conferência que a extensão e a segunda chamada já usam) e, **na segunda chamada, foi convocado** (`convocado_da_segunda_chamada`, a §6). Fora disso, o mesmo `404` do inexistente: nenhuma resposta confirma que o id existe.
  *
  * A aplicação de outra escola, de outro ano, de outra turma, de outra disciplina, a online e a inexistente não são achadas. Escola e ano vêm do contexto, nunca do argumento.
  */
@@ -79,11 +96,15 @@ export class FolhasRepository {
     )
   }
 
-  /** A aplicação do papel no alcance, sem trava: é a leitura da lista, que serve a prova aberta e a encerrada. */
-  async aplicacao(id: string): Promise<AplicacaoDoPapel | undefined> {
+  /**
+   * A aplicação do papel no alcance, sem trava: é a leitura da lista, que serve a prova aberta e a encerrada. Traz as `questoes` do artefato (as linhas da folha: `jsonb_array_length`, como `minha-atividade.repository.ts`), lido com a escola e o ano da
+   * aplicação, para a tela de leitura montar a geometria sem confiar no endereço.
+   */
+  async aplicacao(id: string): Promise<AplicacaoDaLista | undefined> {
     const [linha] = await this.banco
-      .select(COLUNAS_DA_APLICACAO)
+      .select({ ...COLUNAS_DA_APLICACAO, questoes: sql<number>`jsonb_array_length(${artefato.conteudo} -> 'questoes')` })
       .from(atividadeAplicada)
+      .innerJoin(artefato, and(eq(artefato.escolaId, atividadeAplicada.escolaId), eq(artefato.anoLetivoId, atividadeAplicada.anoLetivoId), eq(artefato.id, atividadeAplicada.artefatoId)))
       .where(this.#aplicacaoNoAlcance(id))
     return linha
   }
@@ -146,7 +167,7 @@ export class FolhasRepository {
   }
 
   /**
-   * Quem tem folha ativa na aplicação e, sem folha, os alunos da turma de agora, em ordem alfabética (o desempate é o `alunoId`).
+   * Quem tem folha ativa na aplicação e, sem folha, os alunos da turma de agora, em ordem alfabética (o desempate é o `alunoId`). **Na segunda chamada, os sem folha são só os convocados** (`canTerAPrimeiraFolha`), e não a turma toda.
    * - **A turma vem de quem chama, e a aplicação já deve estar no alcance** (`aplicacao`): esta leitura prende escola e ano, mas não confere que a turma é a da aplicação nem que o professor é o dela; quem chama passa a turma lida da própria aplicação.
    * - **Quem tem folha aparece pela folha, e não pelo vínculo**: o transferido depois da prova e a conta desativada com folha ativa continuam na lista, com o código (não é falha do fim de vínculo, regra 20, item 18: a folha é da prova). Só o aluno sem folha
    *   precisa do vínculo `confirmado` na turma de agora e da conta ativa.
@@ -167,6 +188,7 @@ export class FolhasRepository {
           eq(vinculo.papel, 'aluno'),
           eq(vinculo.estado, 'confirmado'),
           isNull(usuario.desativadoEm),
+          canTerAPrimeiraFolha(aplicacaoId, vinculo.usuarioId),
         ),
       )
     const manual = sql<boolean>`exists (select 1 from ${respostaAtividade} where ${respostaAtividade.escolaId} = ${folhaResposta.escolaId} and ${respostaAtividade.anoLetivoId} = ${folhaResposta.anoLetivoId} and ${respostaAtividade.atividadeAplicadaId} = ${folhaResposta.atividadeAplicadaId} and ${respostaAtividade.alunoId} = ${folhaResposta.alunoId} and ${respostaAtividade.origem} = 'manual')`
@@ -194,6 +216,14 @@ export class FolhasRepository {
       alunos.set(aluno.alunoId, { alunoId: aluno.alunoId, nome: aluno.nome, codigo: aluno.codigo, situacao })
     }
     return [...alunos.values()].sort(porNome)
+  }
+
+  /**
+   * Se o aluno pode ganhar a **primeira** folha desta aplicação quanto à convocação: na primeira chamada, sempre, **se a aplicação está no contexto** (a turma é conferida à parte; fora do contexto da dona, escola ou ano trocados, a resposta é `false` nas duas chamadas); na segunda chamada, só se foi convocado. O chamador confere a turma de agora (`alunosDaTurmaEntre`) e chama esta com a aplicação já no alcance.
+   */
+  async canGanharAPrimeiraFolha(aplicacaoId: string, alunoId: string): Promise<boolean> {
+    const { rows } = await this.banco.execute<{ pode: boolean }>(sql`select ${canTerAPrimeiraFolha(aplicacaoId, alunoId)} as pode`)
+    return rows[0]?.pode === true
   }
 
   /**
