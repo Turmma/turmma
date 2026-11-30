@@ -657,7 +657,7 @@ describe('o painel da prova: Acompanhar e Segunda chamada (11.0; RF4, RF10)', ()
     const rede = fakeNetwork()
     instalar(rede, TURMA, { lista: [atividade] })
     rede.responderPor(`/v1/atividades-aplicadas/${atividade.id}/acompanhamento`, acompanhamentoDe(atividade))
-    rede.responderPor(`/v1/atividades-aplicadas/${atividade.id}/papel/folhas`, ok({ alunos: [{ alunoId: id(401), nome: 'Ana Souza', situacao: 'falta', codigo: 'ABCDEFGHJK11' }], contagens: { alunos: 1, lidas: 0, manuais: 0, faltam: 1, semFolha: 0 } }))
+    rede.responderPor(`/v1/atividades-aplicadas/${atividade.id}/papel/folhas`, ok({ questoes: 5, alunos: [{ alunoId: id(401), nome: 'Ana Souza', situacao: 'falta', codigo: 'ABCDEFGHJK11' }], contagens: { alunos: 1, lidas: 0, manuais: 0, faltam: 1, semFolha: 0 } }))
     const localizacao = memoryLocation({ path: `/turmas/${TURMA}`, searchPath: `aba=atividades&atividade=${atividade.id}`, record: true })
     const cliente = createQueryClient()
     render(

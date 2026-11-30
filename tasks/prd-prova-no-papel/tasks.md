@@ -86,10 +86,10 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
   - [ ] 14.3 O chunk `leitor-folha-*` e o teto de 40 kB
   - [ ] 14.4 Testes: RF8, RF9 na unidade
 
-- [ ] **15.0 — Tela de leitura: câmera ou fotos, "Lida: <nome>", e a fila de envio com recuo**
-  - [ ] 15.1 Tela de foco, câmera e "Escolher fotos", com o aviso da galeria
-  - [ ] 15.2 Fila de envio só em memória: até 4, recuo com variação
-  - [ ] 15.3 Testes: RF5, RF6, RF7, RF13, câmera negada, transferido
+- [x] **15.0 — Tela de leitura: câmera ou fotos, "Lida: <nome>", e a fila de envio com recuo**
+  - [x] 15.1 Tela de foco, câmera e "Escolher fotos", com o aviso da galeria
+  - [x] 15.2 Fila de envio só em memória: até 4, recuo com variação
+  - [x] 15.3 Testes: RF5, RF6, RF7, RF13, câmera negada, transferido
 
 - [ ] **16.0 — Conferência da dúvida e as duas leituras do `409`**
   - [ ] 16.1 Conferência com o recorte; a folha não sai com dúvida

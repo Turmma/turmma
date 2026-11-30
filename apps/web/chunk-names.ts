@@ -192,7 +192,7 @@ export function nomeDoChunk(chunk: ChunkParaNomear): string {
   return nomeDoPedacoComFachada(fachada, chunk.moduleIds)
 }
 
-/** O arquivo do Web Worker do leitor da folha: o teste do build o mede por este nome, e o `.size-limit.json` o medirá quando a 15.0 o importar. */
+/** O arquivo do Web Worker do leitor da folha: o teste do build e o `.size-limit.json` (40 kB em brotli) o medem por este nome, desde que a tela de leitura (15.0) o importa. */
 const LEITOR_DA_FOLHA = '/apps/web/src/areas/professor/prova-no-papel/leitor/leitor-folha.worker'
 
 /**

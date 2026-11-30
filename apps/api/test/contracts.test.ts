@@ -371,6 +371,7 @@ describe('contratos de saída: nenhuma resposta traz credencial, segredo ou iden
   it('prova-no-papel 3.0: `GET …/papel/folhas` e a reimpressão entram na varredura e não trazem versão, ordem, gabarito nem explicação, em nenhum fundo; a lista leva o nome e o código da folha, e nada a mais (D83)', () => {
     expect(esquemasDeResposta.map(([nome]) => nome)).toEqual(expect.arrayContaining(['folhasResponseSchema', 'reimpressaoResponseSchema']))
     expect(camposDoEsquema(shared.folhasResponseSchema)).toEqual([
+      'questoes',
       'alunos',
       'alunos[].alunoId',
       'alunos[].nome',

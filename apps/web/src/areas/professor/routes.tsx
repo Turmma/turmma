@@ -18,6 +18,7 @@ const Artefato = lazy(() => import('./artefatos/Artefato'))
 const Time = lazy(() => import('./assistente/Time'))
 const Tutor = lazy(() => import('./turmas/Tutor'))
 const Aprovar = lazy(() => import('./atividades/Aprovar'))
+const LeituraDeFolhas = lazy(() => import('./prova-no-papel/LeituraDeFolhas'))
 /** Turmas (telas do professor, 9.0): os cartões, a faixa e o painel de contestação tiraram a fachada do teto de 8 kB; sai em `tela-professor-Turmas-*.js`. */
 const Turmas = lazy(() => import('./turmas/Turmas'))
 /** A turma aberta (telas do professor, 10.0): a tela e as três abas dela, cada uma num pedaço próprio. */
@@ -64,6 +65,8 @@ export default function RotasDoProfessor() {
         <Route path={PROFESSOR_ROUTES.timeDoTutor} component={Tutor} />
         {/* A `key` pela atividade: outra correção é outra tela, sem os destaques abertos nem o diálogo da anterior. */}
         <Route path={PROFESSOR_ROUTES.aprovar}>{(parametros) => <Aprovar key={parametros.atividadeAplicadaId} atividadeAplicadaId={parametros.atividadeAplicadaId} />}</Route>
+        {/* A leitura das folhas da prova no papel (15.0), em tela de foco. A `key` pela aplicação: outra prova é outra leitura, e as linhas e a fila da anterior não passam para ela. */}
+        <Route path={PROFESSOR_ROUTES.lerFolhas}>{(parametros) => <LeituraDeFolhas key={parametros.atividadeAplicadaId} atividadeAplicadaId={parametros.atividadeAplicadaId} />}</Route>
         <Route path={PROFESSOR_ROUTES.turmas} component={Turmas} />
         <Route path={PROFESSOR_ROUTES.bemVindo} component={BemVindo} />
         {/* No menu da pessoa, e não na lista de seções: o link dele é o que fica selecionado, e nenhuma seção. */}

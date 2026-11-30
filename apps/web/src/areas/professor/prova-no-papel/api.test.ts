@@ -7,7 +7,8 @@ vi.mock('../../../api/sessao', () => ({
   authedRequest: vi.fn(),
 }))
 
-const { folhasQueryOptions } = await import('./api')
+const { authedRequest } = await import('../../../api/sessao')
+const { folhasQueryOptions, readFolha } = await import('./api')
 
 /**
  * A chave das folhas (prova-no-papel, 12.0): a lista é de uma aplicação e de uma pessoa, e sai da memória com o painel. Quem troca a chave por uma sem a pessoa ou sem a aplicação
@@ -33,5 +34,14 @@ describe('folhasQueryOptions', () => {
     sessao.usuarioId = 'u1'
     expect(opcoes.queryKey).toContain(null)
     expect(opcoes.gcTime).toBe(0)
+  })
+})
+
+/** O `PUT` da leitura (prova-no-papel, 15.0): o código vai na rota, codificado, e o corpo é o que a tela montou, sem nada a mais. */
+describe('readFolha', () => {
+  it('manda um PUT à rota da folha, com o código codificado e o corpo como veio', async () => {
+    const corpo = { marcas: [{ posicao: 1, marca: 'A' as const, conferida: false }], substituir: false }
+    await readFolha('a1', 'AB/CD?', corpo)
+    expect(vi.mocked(authedRequest)).toHaveBeenCalledWith('/v1/atividades-aplicadas/a1/papel/leituras/AB%2FCD%3F', expect.anything(), { metodo: 'PUT', corpo })
   })
 })

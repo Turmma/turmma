@@ -918,6 +918,18 @@ export async function encerrarVinculosNoBanco(escolaId: string, turmaId: string,
   })
 }
 
+/**
+ * O aluno sai da turma depois da prova aplicada (o transferido): o vínculo dele nela encerra, e a folha que a aplicação lhe deu continua ativa. Ele segue na lista das folhas, com o código, e a foto dela ainda lê (prova-no-papel, 15.0).
+ */
+export async function encerrarVinculoDoAlunoNoBanco(escolaId: string, turmaId: string, usuarioId: string): Promise<void> {
+  await comBanco(async (banco) => {
+    await banco.query(
+      "update vinculo set estado = 'encerrado', motivo_encerramento = 'desligamento', encerrado_em = now() where escola_id = $1 and turma_id = $2 and usuario_id = $3 and estado <> 'encerrado'",
+      [escolaId, turmaId, usuarioId],
+    )
+  })
+}
+
 /** Quantos acessos vigentes (nem revogados, nem vencidos) a turma tem: é o que o clique duplo em "Gerar" não pode dobrar. */
 export async function acessosVigentesDaTurma(escolaId: string, turmaId: string): Promise<number> {
   return comBanco(async (banco) => {

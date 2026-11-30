@@ -1,8 +1,9 @@
-import { ALTURA_DA_FOLHA_MM, LARGURA_DA_FOLHA_MM } from '@educa/shared'
-import { cinzaDaFolha, dentro, modeloDaFolha, type QuestaoDesenhada } from './folha-desenhada'
-import { aplicarHomografia, homografiaDeQuatroPontos, type Homografia, type Ponto } from './homografia'
-import type { ImagemCinza } from './imagem'
-import { createSorteador, type Sorteador } from './sorteador'
+// O shared pelo caminho do `src`, e não pelo nome: o e2e carrega este arquivo (`e2e/support/professor/folhas.ts`), e o Playwright resolveria o pacote para o `dist`, que a esteira não constrói (`tools/ci/playwright.test.ts`).
+import { ALTURA_DA_FOLHA_MM, LARGURA_DA_FOLHA_MM } from '../../../../../../../packages/shared/src/atividade/folha.js'
+import { cinzaDaFolha, dentro, modeloDaFolha, type QuestaoDesenhada } from './folha-desenhada.js'
+import { aplicarHomografia, homografiaDeQuatroPontos, type Homografia, type Ponto } from './homografia.js'
+import type { ImagemCinza } from './imagem.js'
+import { createSorteador, type Sorteador } from './sorteador.js'
 
 /** Como a foto deforma a folha. Tudo é opcional: sem nada, a folha vem reta e limpa. */
 export interface Deformacao {

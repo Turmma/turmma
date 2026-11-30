@@ -1,7 +1,8 @@
-import { ALTURA_DA_FOLHA_MM, LARGURA_DA_FOLHA_MM, geometriaDaFolha, type BolinhaDaFolha, type GeometriaDaFolha, type RetanguloEmMm } from '@educa/shared'
+// O shared pelo caminho do `src`, e não pelo nome: o e2e carrega este arquivo pelo gerador de fotos, e o Playwright resolveria o pacote para o `dist` (`tools/ci/playwright.test.ts`).
+import { ALTURA_DA_FOLHA_MM, LARGURA_DA_FOLHA_MM, geometriaDaFolha, type BolinhaDaFolha, type GeometriaDaFolha, type RetanguloEmMm } from '../../../../../../../packages/shared/src/atividade/folha.js'
 import qrcode from 'qrcode-generator'
-import { RAIO_DA_MEDIDA_EM_RAZAO_DO_RAIO } from './constantes'
-import type { Sorteador } from './sorteador'
+import { RAIO_DA_MEDIDA_EM_RAZAO_DO_RAIO } from './constantes.js'
+import type { Sorteador } from './sorteador.js'
 
 /** A marca que o aluno fez numa bolinha: `fracao` é a parte do círculo interno que ficou coberta (1 = bolinha cheia). */
 export interface MarcaDesenhada {

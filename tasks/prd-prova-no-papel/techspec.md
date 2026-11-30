@@ -77,7 +77,7 @@ Prefixo `/v1/atividades-aplicadas/:id`. Um só `404 FOLHA_NAO_E_DESTA_PROVA`, pa
 | Método | Rota | Entrada | Saída |
 |---|---|---|---|
 | POST | `/v1/atividades-aplicadas` | + `modo`, `versoes` | |
-| GET | `/papel/folhas` | — | `{ alunos: [{ alunoId, nome, codigo?, situacao: sem_folha\|falta\|lida\|manual }], contagens }`: quem tem folha ativa (o transferido também) e, sem folha, os alunos da §6 |
+| GET | `/papel/folhas` | — | `{ questoes, alunos: [{ alunoId, nome, codigo?, situacao: sem_folha\|falta\|lida\|manual }], contagens }`: quem tem folha ativa (o transferido também) e, sem folha, os alunos da §6; `questoes`, as linhas da folha (Arquiteto, 29/11) |
 | GET | `/papel/cadernos.pdf?alunoId=` | um ou todos | folhas ativas, em ordem alfabética; `attachment`, `no-store`; `429 PDF_OCUPADO` com `Retry-After` e, no envelope, o `motivo` (`instancia`, `usuario` ou `escola`); aplicação sem nenhuma folha ativa: `404 NAO_ENCONTRADO` |
 | POST | `/papel/folhas/:alunoId/reimpressao` | — | `{ codigo }`; aluno sem folha ganha a primeira; em paralelo, o código da folha ativa |
 | PUT | `/papel/leituras/:codigo` | `{ marcas: [{ posicao, marca: A–D\|branco\|anulada, conferida }], substituir }` | `{ alunoId }`; `anulada` só com `conferida`; `409 LEITURA_DIFERENTE` com as marcas gravadas **na posição do caderno** |
@@ -117,7 +117,9 @@ e o service do aplicar a chama de novo com `alvo.questoes` (o artefato lido com 
 4. **Ler** (Web Worker): `createImageBitmap` a 1280 px, cinza, limiar local, quadrados, homografia, QR no recorte; por
    bolinha, a fração escura do círculo interno: ≤ 0,15 vazia, ≥ 0,65 preenchida (calibrada, nunca abaixo de 0,60),
    entre elas dúvida. Uma preenchida: a letra; nenhuma: branco; dúvida ou duas: conferência. Câmera: dois quadros iguais.
-   Fotos uma por vez, bitmap fechado e URL revogada. Nome pela lista; código fora dela, o aviso do RF7 sem API.
+   Fotos uma por vez, bitmap fechado (o do quadro da câmera, que a tela fecha quando o worker não o fez) e **sem URL de objeto**:
+   a foto vai ao worker como `Blob`, e não há URL a revogar nem imagem na tela. Cada leitura tem prazo na tela (15 s), e o estouro
+   vira "não abriu". Nome pela lista; código fora dela, o aviso do RF7 sem API.
    Como o leitor da 14.0 faz isto: o limiar local dá a **cobertura de tinta** de cada pixel (de 0, papel, a 1, tinta
    plena, linear), e a "fração escura" é a cobertura média no círculo de 0,6 do raio da bolinha; um limiar duro de 0 ou 1
    por pixel inflava a meia-lua em 0,12 a 0,19 (medido no conjunto gerado) e a deixaria passar por letra. O QR é lido
@@ -194,6 +196,19 @@ Nenhum.
   `visibilitychange`) ou "Escolher fotos" (`multiple`, aviso fixo da galeria). Contagens locais (lidas, em conferência,
   não enviadas) e o painel atendem o RF14; sair com conferência pendente confirma; o `409` mostra as duas leituras.
   Leitor e `jsqr` num Web Worker por `import()`, chunk `leitor-folha-*` (§11), fora do primeiro carregamento.
+  **As linhas da folha vêm da API, no `GET /papel/folhas`** (Arquiteto, 29/11, na 15.0): a tela abre só com o id da aplicação
+  (`/ler-folhas/:atividadeAplicadaId`), e é com `questoes` dessa resposta que ela monta `geometriaDaFolha(questoes)`. É o
+  número de questões do artefato (`jsonb_array_length(conteudo -> 'questoes')`, como em `minha-atividade.repository.ts`), o
+  mesmo em todas as versões, porque a versão só reordena; inteiro de 1 a `MAXIMO_DE_LINHAS_DA_FOLHA` no schema. Não vai no
+  endereço: um `?questoes=` editado montaria a folha com menos linhas, e o `PUT`, que aceita menos marcas, gravaria só parte
+  das respostas sem erro. Até a lista chegar não há leitor; sem ela, o "Não foi possível carregar a turma…".
+  A folha que recuava ("Não enviada") e é lida de novo com uma questão em dúvida sai da fila (`descartar`): o recuo dela cai, e a
+  linha fica em conferência, porque a fila só reenvia marcas que não têm dúvida (Implementador, 29/11, na 15.0).
+  A folha **recusada** (o erro que o recuo não resolve: `ERRO_INTERNO`, `NAO_ENCONTRADO`, `400`) só volta à fila pela
+  **foto escolhida de novo**; o quadro da câmera não a reenvia, nem com outras marcas, porque a câmera parada diante dela
+  mandaria um `PUT` a cada 250 ms, sem recuo (regra 80). A linha diz "Não foi possível salvar. Escolha a foto desta folha
+  de novo.", e a folha conta como não enviada. Na leitura seguinte (outra visita à tela), a câmera lê a folha como nova
+  (Arquiteto, 30/11, no diagnóstico da 15.0).
 - **Lote** (`Aprovar.tsx`): origem e anuladas. **Aluno**: com `modo` `papel_foto`, `ProvaNoPapel` (novo, "Prova no
   papel · dia", sem "Começar") no lugar de `AntesDeComecar`; depois, o resultado (§7b), recebendo a prova que a porta
   já leu: `provaQueryOptions` só chama `comecar` na online com `comecou: false`.
@@ -221,6 +236,8 @@ Unidade (sorteio, conversão, faixas, leitor), integração, e2e por fotos fixas
 | D81 | `pdfkit`, `qrcode-generator`, `jsqr` | leitor próprio (OpenCV.js: 8 a 10 MB) |
 
 As dependências novas (`qrcode-generator`, `jsqr`, `pdf-parse`, `jpeg-js`, de versão fixa) entram na tarefa que as importa pela primeira vez, a 4.0 (api) e a 14.0 (web), e não antes: o knip (`tools/guardas/knip.test.ts`) recusa dependência declarada sem uso, e `ignoreDependencies` só é permitido na raiz, para o que vem de fora do npm.
+
+O `jpeg-js` também consta no `package.json` da raiz (mesma versão, sem pacote novo no lock), porque o e2e da leitura (15.0) o usa para gravar a foto de teste e o knip exige a dependência declarada onde é usada.
 
 ## 12. Premissas não verificadas
 

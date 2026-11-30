@@ -21,6 +21,8 @@ só para os convocados, e as rotas do papel recusam o não convocado; o lote apr
 - 8.0 (`tutor.repository.ts`, `#quemTrava`): o Tutor da turma já pausa entre `abre_em` e `fecha_em` da prova original, também
   para o aluno que ficou sem folha e espera a segunda chamada. É o esperado, não falha do convocado; na segunda chamada a trava
   pega só o convocado (`convocadoDaSegundaChamada`), e esta tarefa não mexe na consulta
+- `techspec.md` §4 e §9 "Leitura" (Arquiteto, 29/11, na 15.0): `GET /papel/folhas` traz `questoes`, as linhas da folha, que a
+  15.0 acrescenta em `folhas.repository.ts` e no service; o teste da lista dos convocados confere também `questoes` da aplicação da segunda chamada
 
 ## Subtarefas
 

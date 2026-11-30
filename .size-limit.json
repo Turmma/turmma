@@ -34,5 +34,11 @@
     "path": "apps/web/dist/assets/pecas-*.js",
     "limit": "40 kB",
     "brotli": true
+  },
+  {
+    "name": "JS do leitor da folha da prova no papel (o Web Worker leitor-folha-*.js, com o jsqr: só por import() na tela de leitura, 15.0; fora da entrada e do primeiro carregamento; o jsqr sozinho tem 26,6 kB; Tech Spec da prova-no-papel, seção 11)",
+    "path": "apps/web/dist/assets/leitor-folha-*.js",
+    "limit": "40 kB",
+    "brotli": true
   }
 ]
