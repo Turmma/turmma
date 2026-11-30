@@ -442,6 +442,7 @@ export type { ClassificacaoDoTurno, TutorInput, TutorOutput } from './ia/tasks/t
 export { AulaRepository, CHAVE_DA_TRAVA_DO_VINCULO_DA_AULA, SemanaRepository } from './semana/index.js'
 export type { AlocacaoDaSemana, AnoDaSemana, EventoDaSemana, ItemDaSemana, RegistroDaSemana, VinculoDaSemana } from './semana/index.js'
 export {
+  ANULADA,
   acertosDoLote,
   corrigirTentativa,
   destaquesDaTentativa,
@@ -455,7 +456,7 @@ export {
   MINIMO_DE_QUESTOES_QUE_A_TURMA_ACERTOU,
   MINIMO_DE_RESPOSTAS_PARA_MESMA_ALTERNATIVA,
 } from './atividade/correcao-de-objetiva.js'
-export type { AcertosDoLote, CorrecaoCalculada, HistoricoAprovado, RespostasDaTentativa, TentativaParaDestacar } from './atividade/correcao-de-objetiva.js'
+export type { AcertosDoLote, CorrecaoCalculada, HistoricoAprovado, RespostaDaQuestao, RespostasDaTentativa, TentativaParaDestacar } from './atividade/correcao-de-objetiva.js'
 export { CorrecaoDeObjetivaRepository } from './atividade/correcao-de-objetiva.repository.js'
 export type { CorrecaoDoHistorico, NovaCorrecao } from './atividade/correcao-de-objetiva.repository.js'
 export { encerrarPeloLimite, encerrarProva, estaAbertaAlemDoFimEfetivo, fimEfetivo, PRAZO_DO_ALERTA_DA_PROVA_ABERTA_MS, provaAbertaAlemDoFim } from './atividade/encerramento.js'

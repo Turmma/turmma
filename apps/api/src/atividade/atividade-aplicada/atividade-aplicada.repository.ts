@@ -296,7 +296,7 @@ export class AtividadeAplicadaRepository {
    */
   async lock(id: string): Promise<AplicacaoTravada | undefined> {
     const [linha] = await this.banco
-      .select({ id: atividadeAplicada.id, turmaId: atividadeAplicada.turmaId, estado: atividadeAplicada.estado, disciplinaId: artefato.disciplinaId, conteudo: artefato.conteudo })
+      .select({ id: atividadeAplicada.id, turmaId: atividadeAplicada.turmaId, estado: atividadeAplicada.estado, disciplinaId: artefato.disciplinaId, conteudo: artefato.conteudo, modo: atividadeAplicada.modo })
       .from(atividadeAplicada)
       .innerJoin(artefato, and(eq(artefato.escolaId, atividadeAplicada.escolaId), eq(artefato.anoLetivoId, atividadeAplicada.anoLetivoId), eq(artefato.id, atividadeAplicada.artefatoId)))
       .where(and(this.#noAlcance(), eq(atividadeAplicada.id, id)))

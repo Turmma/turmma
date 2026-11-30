@@ -1,4 +1,4 @@
-import { CorrecaoDeObjetivaRepository, DomainException, AuditoriaRecorder, type Database, type DatabaseTransaction, type RespostasDaTentativa } from '@educa/core'
+import { ANULADA, CorrecaoDeObjetivaRepository, DomainException, AuditoriaRecorder, type Database, type DatabaseTransaction, type RespostaDaQuestao, type RespostasDaTentativa } from '@educa/core'
 import {
   ErrorCode,
   conteudoDeAtividadeSchema,
@@ -9,6 +9,7 @@ import {
   loteAprovadoResponseSchema,
   type DestaquesAbertos,
   type LoteApresentado,
+  type OrigemDaCorrecao,
   type QuestaoObjetiva,
   type CorrecaoDoLoteResponse,
   type DestaqueAbertoResponse,
@@ -25,22 +26,32 @@ interface LoteMontado {
   readonly questoes: readonly QuestaoObjetiva[]
   readonly correcoes: readonly CorrecaoLida[]
   readonly apresentado: LoteApresentado
+  /** Como as respostas de cada aluno entraram: só no lote da prova no papel. */
+  readonly origens: ReadonlyMap<string, OrigemDaCorrecao> | undefined
 }
 
 /**
  * A correção de um aluno como a professora da turma a vê (D34): o nome e as contagens. Nenhuma nota (D46). **As saídas da aba vão só no lote da avaliativa** (`comSaidas`; D70, D88): na atividade
  * sem prova o campo nem existe. É a contagem da tentativa daquele aluno **naquela prova**, nunca somada entre provas, e não entra em destaque, em ordem nem em decisão.
  */
-const correcaoDoAluno = (lida: CorrecaoLida, comSaidas: boolean) => ({
-  alunoId: lida.alunoId,
-  nome: lida.nome,
-  acertos: lida.acertos,
-  total: lida.total,
-  emBranco: lida.emBranco,
-  ...(comSaidas ? { saidasDaAba: lida.saidasDaAba } : {}),
-})
+const correcaoDoAluno = (lida: CorrecaoLida, comSaidas: boolean, origens: ReadonlyMap<string, OrigemDaCorrecao> | undefined) => {
+  const origem = origens?.get(lida.alunoId)
+  return {
+    alunoId: lida.alunoId,
+    nome: lida.nome,
+    acertos: lida.acertos,
+    total: lida.total,
+    emBranco: lida.emBranco,
+    ...(comSaidas ? { saidasDaAba: lida.saidasDaAba } : {}),
+    ...(origem === undefined ? {} : { origem }),
+  }
+}
 
-const destaqueParaATela = (lida: CorrecaoLida, comSaidas: boolean) => ({ ...correcaoDoAluno(lida, comSaidas), motivos: lida.destaques, abertoEm: lida.destaqueAbertoEm?.toISOString() ?? null })
+const destaqueParaATela = (lida: CorrecaoLida, comSaidas: boolean, origens: ReadonlyMap<string, OrigemDaCorrecao> | undefined) => ({
+  ...correcaoDoAluno(lida, comSaidas, origens),
+  motivos: lida.destaques,
+  abertoEm: lida.destaqueAbertoEm?.toISOString() ?? null,
+})
 
 /** O registro da validação como a tela o recebe: a cópia do que foi apresentado e aberto. Quem confirmou e já foi eliminado sai sem nome. */
 function validacaoParaATela(lida: ValidacaoLida): unknown {
@@ -73,7 +84,10 @@ function entregaParaATela(lote: LoteLido): unknown {
 
 const respostasCorrigidas = (questoes: readonly QuestaoObjetiva[], respostas: RespostasDaTentativa) =>
   questoes.map((questao, indice) => {
-    const alternativa = respostas.get(indice + 1) ?? null
+    const marcada = respostas.get(indice + 1)
+    // A anulada da prova no papel não tem alternativa e não é "em branco": diz que foi anulada e conta como errada (prova-no-papel, 7.0).
+    if (marcada === ANULADA) return { questao: indice + 1, alternativa: null, gabarito: questao.gabarito, correta: false, anulada: true as const }
+    const alternativa = marcada ?? null
     return { questao: indice + 1, alternativa, gabarito: questao.gabarito, correta: alternativa === questao.gabarito }
   })
 
@@ -103,8 +117,16 @@ export class CorrecaoService {
   async #build(banco: Database | DatabaseTransaction, correcoes: CorrecaoRepository, lote: LoteLido): Promise<LoteMontado> {
     const { questoes } = conteudoDeAtividadeSchema.parse(lote.conteudo)
     const doLote = await correcoes.correcoesDoLote(lote.entregaId)
-    const respostas = await new CorrecaoDeObjetivaRepository(banco).respostasPorAluno(lote.atividadeAplicadaId)
-    return { questoes, correcoes: doLote, apresentado: loteApresentado({ questoes, alunosDaTurma: lote.alunosDaTurma, correcoes: doLote, respostas, saidaDaAbaMostrada: lote.avaliativa }) }
+    const objetivas = new CorrecaoDeObjetivaRepository(banco)
+    const respostas = await objetivas.respostasPorAluno(lote.atividadeAplicadaId)
+    // A origem das respostas só existe na prova no papel (RF16): a online não tem, e o registro dela fica como era.
+    const origens = lote.modo === 'papel_foto' ? await objetivas.origemPorAluno(lote.atividadeAplicadaId) : undefined
+    return {
+      questoes,
+      correcoes: doLote,
+      apresentado: loteApresentado({ questoes, alunosDaTurma: lote.alunosDaTurma, correcoes: doLote, respostas, saidaDaAbaMostrada: lote.avaliativa, ...(origens === undefined ? {} : { origens }) }),
+      origens,
+    }
   }
 
   async read(atividadeAplicadaId: string): Promise<CorrecaoDoLoteResponse> {
@@ -120,8 +142,8 @@ export class CorrecaoService {
       titulo: lote.titulo,
       entrega: { id: lote.entregaId, estado: lote.estado },
       resumo: montado.apresentado.resumo,
-      destaques: destaques.map((destaque) => destaqueParaATela(destaque, lote.avaliativa)),
-      outras: montado.correcoes.filter((correcao) => correcao.destaques.length === 0).map((correcao) => correcaoDoAluno(correcao, lote.avaliativa)),
+      destaques: destaques.map((destaque) => destaqueParaATela(destaque, lote.avaliativa, montado.origens)),
+      outras: montado.correcoes.filter((correcao) => correcao.destaques.length === 0).map((correcao) => correcaoDoAluno(correcao, lote.avaliativa, montado.origens)),
       destaquesAbertos,
       podeAprovar: lote.estado === 'pendente' && destaquesAbertos === destaques.length,
       validacao: validacao === undefined ? null : validacaoParaATela(validacao),
@@ -150,11 +172,12 @@ export class CorrecaoService {
       }
       const { questoes } = conteudoDeAtividadeSchema.parse(lote.conteudo)
       const objetivas = new CorrecaoDeObjetivaRepository(tx)
-      const respostas = (await objetivas.respostasPorAluno(lote.atividadeAplicadaId, alunoId)).get(alunoId) ?? new Map<number, number>()
+      const respostas = (await objetivas.respostasPorAluno(lote.atividadeAplicadaId, alunoId)).get(alunoId) ?? new Map<number, RespostaDaQuestao>()
       const historico = await objetivas.historicoAprovado([alunoId], lote.disciplinaId, lote.criadaEm)
-      return { destaque, avaliativa: lote.avaliativa, respostas: respostasCorrigidas(questoes, respostas), historico: historico.map(({ titulo, acertos, total }) => ({ titulo, acertos, total })) }
+      const origens = lote.modo === 'papel_foto' ? await objetivas.origemPorAluno(lote.atividadeAplicadaId, alunoId) : undefined
+      return { destaque, avaliativa: lote.avaliativa, origens, respostas: respostasCorrigidas(questoes, respostas), historico: historico.map(({ titulo, acertos, total }) => ({ titulo, acertos, total })) }
     })
-    return destaqueAbertoResponseSchema.parse({ respostas: aberto.respostas, historico: aberto.historico, destaque: destaqueParaATela(aberto.destaque, aberto.avaliativa) })
+    return destaqueAbertoResponseSchema.parse({ respostas: aberto.respostas, historico: aberto.historico, destaque: destaqueParaATela(aberto.destaque, aberto.avaliativa, aberto.origens) })
   }
 
   async aprovarLote(entregaId: string): Promise<LoteAprovadoResponse> {

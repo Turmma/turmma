@@ -40,16 +40,16 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
   - [ ] 5.2 Mesmas marcas, nada muda; outras, `409` com as marcas gravadas; `substituir` audita
   - [ ] 5.3 Testes: RF6, RF7, RF8, RF11 na API; corridas de leitura
 
-- [ ] **6.0 — O professor lança à mão e desfaz as respostas de um aluno**
+- [x] **6.0 — O professor lança à mão e desfaz as respostas de um aluno**
   - [ ] 6.1 `PUT` e `DELETE …/papel/alunos/:alunoId/respostas`, com a folha ativa exigida
   - [ ] 6.2 A auditoria de `respostas_desfeitas` e do manual por cima
   - [ ] 6.3 Testes: RF12 na API; corridas do manual e do desfazer
 
-- [ ] **7.0 — Encerrar corrige cada aluno pelo gabarito da versão dele, e o lote diz como cada resposta entrou**
-  - [ ] 7.1 O encerrar do papel, com o `set_config` e a ordem de travas
-  - [ ] 7.2 Anulada é erro; `anuladas` por questão; destaques
-  - [ ] 7.3 A origem no `GET /correcao` e as contagens no registro da validação
-  - [ ] 7.4 Testes: RF15, RF16, função suspensa, corridas com o encerrar
+- [x] **7.0 — Encerrar corrige cada aluno pelo gabarito da versão dele, e o lote diz como cada resposta entrou**
+  - [x] 7.1 O encerrar do papel, com o `set_config` e a ordem de travas
+  - [x] 7.2 Anulada é erro; `anuladas` por questão; destaques
+  - [x] 7.3 A origem no `GET /correcao` e as contagens no registro da validação
+  - [x] 7.4 Testes: RF15, RF16, função suspensa, corridas com o encerrar
 
 - [x] **8.0 — O Tutor da turma trava só no dia e no horário da prova no papel**
   - [x] 8.1 `#quemTrava` com a prova no papel, sem `limite_base_em`

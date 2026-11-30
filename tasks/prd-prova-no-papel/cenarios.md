@@ -22,7 +22,7 @@ Acompanha a `techspec.md`. Cada caso diz a camada, o que prova e a mutação que
 | RF5 | duas "Ana Souza" na turma: cada código resolve o `alunoId` certo; a tela mostra o nome como a lista da turma | integração | resolver o aluno pelo nome |
 | RF6 | e2e: cada `PUT /papel/leituras` só tem `marcas` e `substituir`; `localStorage`, `sessionStorage` e IndexedDB sem chave da prova **enquanto** uma linha está "Não enviada" e depois | e2e; schema `strict` | aceitar `imagem` no schema |
 | RF6 | o aviso "Essas fotos têm o nome dos alunos. Apague-as do aparelho e da nuvem depois da leitura." está junto do seletor "Escolher fotos" (citado no "Como se confere" do N20 da AIA) | unidade (tela) | tirar o aviso |
-| §4 | contrato: as saídas de `GET /papel/folhas`, `PUT /papel/leituras` (e o `409`), `reimpressao`, `GET /correcao` e `meu-diagnostico` não têm `versao`, `ordem`, `gabarito` nem `explicacao` | integração | incluir `versao` no item de `GET /papel/folhas` |
+| §4 | contrato: as saídas de `GET /papel/folhas`, `PUT /papel/leituras` (e o `409`), `reimpressao` e `meu-diagnostico` não têm `versao`, `ordem`, `gabarito` nem `explicacao`; `GET /correcao` e a abertura do destaque não têm `versao`, `ordem`, `explicacao`, autor nem o gabarito do aluno (o gabarito da questão continua só no resumo por questão e na abertura do destaque, como na prova online) | integração | incluir `versao` no item de `GET /papel/folhas` |
 | RF7 | o mesmo `404`, corpo idêntico: código de outra prova, de outra turma do mesmo professor, da escola B, substituído, de prova encerrada | integração | `409` para a encerrada |
 | RF7 | e2e: foto de folha de outra prova: "Esta folha não é desta prova." e nenhum `PUT` | e2e | consultar a API para código fora da lista |
 | RF8 | leitor, conjunto gerado (§3): zero letras diferentes da desenhada sem conferência; ≥ 90% das boas sem conferência; toda bolinha entre 0,2 e 0,55 (inclusive a meia-lua) em conferência | unidade | limiar de preenchida em 0,45 |
@@ -36,7 +36,7 @@ Acompanha a `techspec.md`. Cada caso diz a camada, o que prova e a mutação que
 | RF11 | e2e: depois do `409`, as duas leituras lado a lado; escolher a nova grava | e2e | "Usar a nova" sem mandar `substituir` |
 | RF11 | mesmas marcas com `substituir: true` (leitura e manual): nada muda, nenhuma `leitura_substituida` | integração | auditar sempre que `substituir` vem |
 | RF12 | dois alunos da mesma versão, um lido e outro lançado à mão com as mesmas letras: correção idêntica; manual com outras marcas por cima de tentativa: `409` sem `substituir`, auditado com ele | integração | trocar sem auditar |
-| RF12 | desfazer: a tentativa some; a folha pode ser lida de novo; auditoria `respostas_desfeitas` com o aluno como alvo e sem letras; sem respostas: `204` | integração | apagar sem auditar |
+| RF12 | desfazer: a tentativa some; a folha pode ser lida de novo; auditoria `respostas_desfeitas` com o aluno como alvo e sem letras; sem respostas (sem tentativa): `204`, e nenhuma auditoria nasce; o `409` do lançamento à mão é o `LEITURA_DIFERENTE`, com as marcas gravadas; o `alunoId` fora do formato de UUID é `NAO_ENCONTRADO` | integração | apagar sem auditar |
 | RF12 | colegas trocaram de folha, em versões diferentes da original: desfazer as duas, lançar pelo caderno de cada um, correção certa | integração | lançar à mão na numeração original |
 | RF12 | manual e desfazer para aluno `sem_folha`: `404`, nada gravado | integração | não exigir folha ativa |
 | RF12 | manual, desfazer e reimpressão depois de encerrar: `404`, respostas intactas | integração | tirar a conferência do estado sob a trava |
@@ -47,6 +47,8 @@ Acompanha a `techspec.md`. Cada caso diz a camada, o que prova e a mutação que
 | RF15 | mesma resposta lógica em versões 1 e 2, posições de questão **e** de alternativa diferentes: mesmos `acertos` e `por_habilidade` | integração | converter a questão e não a alternativa |
 | RF15 | 20 questões, 1 anulada, 1 branco conferido, 18 certas: 18 acertos, 1 em branco; o relatório por questão conta a anulada em `anuladas` | integração | gravar anulada como branco |
 | RF16 | `apresentado` traz `{ lidas, conferidas, manuais }`; `GET /correcao` traz a origem com `conferidas` na numeração original; nenhuma consulta soma origem por professor ou aluno entre provas | integração | tirar as contagens |
+| RF16 | a questão anulada traz `anuladas` no resumo só quando há uma (o lote online e o registro gravado antes da F6b não ganham a chave); `origemDasRespostas` só no papel, com as três contagens sem se sobrepor (manual, depois conferida, depois lida) | unidade; integração | `anuladas: 0` sempre; contar o aluno em duas |
+| RF16 | abrir o destaque devolve a questão anulada com `anulada: true`, `alternativa` nula e errada, e a origem do aluno; o padrão de erro dispara com a anulada no meio | integração | devolver a anulada como branco |
 | RF16 | `registrada_por` é o professor da sessão em leitura, conferida e manual: um segundo professor vinculado à turma e à disciplina lê, e o autor é ele; o corpo não o define | integração | `registrada_por` = `aplicada_por` |
 | RF12 | o mesmo `PUT /papel/alunos/:alunoId/respostas` duas vezes, sem `substituir`: `204` nas duas, uma tentativa, nenhuma auditoria; manual com as mesmas marcas de uma leitura: `204`, a origem fica `leitura` | integração | comparar só pela existência da tentativa |
 | RF17 | prova lida e não aprovada (aberta, e encerrada com lote pendente): `GET prova` como não começada, sem questão nem resposta | integração | deixar `prova` seguir para `#emAndamento` |
@@ -112,7 +114,7 @@ Cada linha vale para as rotas novas: `folhas`, `cadernos.pdf`, `reimpressao`, `l
 | segunda chamada no papel, `alunoId` da turma não convocado, em `reimpressao`, `respostas` (PUT e DELETE) e `cadernos.pdf?alunoId=` | `404`, nada gravado | conferir só pela turma (derruba a `reimpressao` e o PDF; no PUT e no DELETE, a falta de folha já dá `404`) |
 | código de outra aplicação do mesmo professor | `404` | procurar o código só pela escola |
 | escola sem ano letivo em curso | `404`, nada gravado | trocar `requireAnoEmCurso()` pelo ano da aplicação |
-| aluno, coordenação e rede | `404` pela matriz, o do inexistente (regra 10, item 6) | abrir a ação |
+| aluno, coordenação e rede, também em `respostas` (PUT e DELETE, 6.0) | `404` pela matriz, o do inexistente (regra 10, item 6), e nunca `403`: o `403` confirmaria que a aplicação existe | abrir a ação |
 
 ## 3. O conjunto de fotos
 

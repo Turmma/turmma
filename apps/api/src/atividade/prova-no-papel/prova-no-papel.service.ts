@@ -1,4 +1,4 @@
-import { AuditoriaRecorder, DomainException, METRICS, ROTULO_ESCOLA, requestSessao, requireEscolaId, summarizeError, LIMITES_DO_HISTOGRAMA_HTTP_S, type Database, type LoggerBase, type Meter } from '@educa/core'
+import { AuditoriaRecorder, DomainException, METRICS, ROTULO_ESCOLA, requestSessao, requireEscolaId, summarizeError, LIMITES_DO_HISTOGRAMA_HTTP_S, type Database, type DatabaseTransaction, type LoggerBase, type Meter } from '@educa/core'
 import {
   ErrorCode,
   InvariantException,
@@ -8,6 +8,7 @@ import {
   questoesDaProva,
   reimpressaoResponseSchema,
   type FolhasResponse,
+  type LancarRespostasLido,
   type LeituraResponse,
   type LerFolhaLido,
   type MotivoDoPdfOcupado,
@@ -16,12 +17,12 @@ import {
 } from '@educa/shared'
 import { nomeDoArquivoDoPdf } from '../../artefato/pdf-do-artefato.js'
 import { AtividadeAplicadaRepository } from '../atividade-aplicada/atividade-aplicada.repository.js'
-import { readOrdem } from '../minha-atividade/ordem-da-prova.js'
+import { readOrdem, type OrdemDaProva } from '../minha-atividade/ordem-da-prova.js'
 import { cederOEventLoop, generateCadernosEmPdf, type AlunoDoCaderno, type Ceder, type CadernosGerados, type ProvaDosCadernos } from './cadernos-em-pdf.js'
 import { novoCodigoDaFolha } from './codigo-da-folha.js'
 import { FolhasRepository } from './folhas.repository.js'
 import type { LimiteDoPdf } from './limite-do-pdf.js'
-import { mesmasMarcas, paraAPosicaoDoCaderno, paraANumeracaoOriginal } from './marcas.js'
+import { mesmasMarcas, paraAPosicaoDoCaderno, paraANumeracaoOriginal, type MarcaNaPosicao } from './marcas.js'
 import { RespostasDoPapelRepository, type RespostaParaGravar } from './respostas-do-papel.repository.js'
 
 const registro = new AuditoriaRecorder()
@@ -137,31 +138,86 @@ export class ProvaNoPapelService {
         if (aplicacao.estado !== 'aberta') throw new DomainException(ErrorCode.FOLHA_NAO_E_DESTA_PROVA)
         const folha = await folhas.folhaDoCodigoTravada(aplicacaoId, codigo)
         if (folha === undefined) throw new DomainException(ErrorCode.FOLHA_NAO_E_DESTA_PROVA)
-        const ordem = readOrdem(await folhas.ordemDaVersao(aplicacaoId, folha.versao))
-        if (ordem === null) throw new InvariantException('versão da prova sem ordem')
-        const respostas = new RespostasDoPapelRepository(tx)
+        const ordem = await this.#ordemDaVersao(folhas, aplicacaoId, folha.versao)
         // A conferência vira a origem (`conferida`, ou `leitura` sem dúvida); a posição que a prova não tem é `ENTRADA_INVALIDA` aqui, antes de qualquer escrita.
         const paraGravar = paraANumeracaoOriginal(pedido.marcas, ordem).map(({ conferida, ...resposta }): RespostaParaGravar => ({ ...resposta, origem: conferida ? 'conferida' : 'leitura' }))
-        if (!(await respostas.hasTentativa(aplicacaoId, folha.alunoId))) {
-          await respostas.createTentativa(aplicacaoId, folha.alunoId)
-          await respostas.saveRespostas(aplicacaoId, folha.alunoId, paraGravar)
-          return { alunoId: folha.alunoId, resultado: 'gravada' as const }
-        }
-        const anteriores = paraAPosicaoDoCaderno(await respostas.respostas(aplicacaoId, folha.alunoId), ordem)
-        if (mesmasMarcas(anteriores, pedido.marcas)) return { alunoId: folha.alunoId, resultado: 'repetida' as const }
-        if (!pedido.substituir) throw new DomainException(ErrorCode.LEITURA_DIFERENTE, undefined, undefined, undefined, anteriores)
-        await respostas.substituir(aplicacaoId, folha.alunoId, paraGravar)
-        await registro.save(tx, 'prova_papel.leitura_substituida', { entidadeId: folha.alunoId, depois: { atividadeAplicadaId: aplicacaoId } })
-        return { alunoId: folha.alunoId, resultado: 'substituida' as const }
+        const resultado = await this.#save(tx, aplicacaoId, folha.alunoId, ordem, pedido, paraGravar)
+        return { alunoId: folha.alunoId, resultado }
       })
       countLeitura(tipo)
       this.#logger.info({ evento: 'prova_papel.leitura', escolaId, aplicacaoId, alunoId, tipo })
       return leituraResponseSchema.parse({ alunoId })
     } catch (erro) {
-      // Só o erro esperado do domínio entra na métrica: o `409` é "diferente", e o resto (a folha que não é desta prova, a posição que a prova não tem) é "recusada". O que quebrou por defeito sobe sem contar.
+      // Só o erro esperado do domínio entra na métrica: o `409` é "diferente", e o resto (a folha que não é desta prova, a posição que a prova não tem, a aplicação que o professor não alcança) é "recusada". O que quebrou por defeito sobe sem contar.
       if (erro instanceof DomainException) countLeitura(erro.codigo === ErrorCode.LEITURA_DIFERENTE ? 'diferente' : 'recusada')
       throw erro
     }
+  }
+
+  /**
+   * `PUT …/papel/alunos/:alunoId/respostas` (RF12; Tech Spec §4, §5 passo 5, §6 e §7c): o professor lança à mão as letras de um aluno, **na posição do caderno dele**, com a origem `manual` e a sessão como autora. A ordem de travas é a da leitura: `for share` na aplicação,
+   * depois `for update` na **folha ativa do aluno**; a tentativa e as respostas só depois. Tudo o que a leitura faz com as marcas vale aqui (`#save`): sem tentativa, cria a tentativa `papel` e grava; **as mesmas marcas** (a origem não conta), `204` sem mudar nada, nem a origem
+   * que já estava (uma folha lida e lançada com as mesmas letras continua `leitura`); **outras marcas**, `409 LEITURA_DIFERENTE` com as gravadas na posição do caderno, ou, com `substituir`, a troca, auditada em `prova_papel.leitura_substituida` (o aluno como alvo, sem letras).
+   * - **Só quem tem folha ativa nesta aplicação**: o aluno sem folha, o de outra turma, o da escola B, o que não é aluno e o inexistente respondem o mesmo `404 FOLHA_NAO_E_DESTA_PROVA`, e nada é gravado. O transferido depois da prova vale pela folha dele (Tech Spec §6).
+   * - **Prova encerrada** responde `NAO_ENCONTRADO`, como a reimpressão: o lote já foi corrigido e as respostas não mudam mais. A aplicação que o professor não alcança responde o mesmo.
+   * - Posição que a prova não tem é `ENTRADA_INVALIDA`, e nada é gravado.
+   */
+  async lancar(aplicacaoId: string, alunoId: string, pedido: LancarRespostasLido): Promise<void> {
+    await this.banco.transaction(async (tx) => {
+      const { ordem } = await this.#folhaDoAlunoTravada(tx, aplicacaoId, alunoId)
+      // A origem é sempre `manual`: o corpo não tem `conferida` (o contrato é estrito), e a posição que a prova não tem é `ENTRADA_INVALIDA` aqui, antes de qualquer escrita.
+      const paraGravar = paraANumeracaoOriginal(pedido.marcas, ordem).map(({ questao, alternativa, anulada }): RespostaParaGravar => ({ questao, alternativa, anulada, origem: 'manual' }))
+      await this.#save(tx, aplicacaoId, alunoId, ordem, pedido, paraGravar)
+    })
+  }
+
+  /**
+   * `DELETE …/papel/alunos/:alunoId/respostas` (RF12; Tech Spec §4 e §7c): desfaz a tentativa do aluno e as respostas dela (folhas trocadas entre colegas: desfazem-se as duas e lança-se à mão pelo caderno de cada um). Mesmas travas e mesmas recusas do `lancar`: exige a folha
+   * ativa do aluno e a prova aberta. **A folha fica**: o código dela segue valendo e a leitura grava de novo. Sem tentativa, `204` sem mudar nada **e sem auditoria**; com ela, audita `prova_papel.respostas_desfeitas` (o aluno como alvo, sem letras), uma vez por tentativa desfeita.
+   */
+  async desfazer(aplicacaoId: string, alunoId: string): Promise<void> {
+    await this.banco.transaction(async (tx) => {
+      await this.#folhaDoAlunoTravada(tx, aplicacaoId, alunoId)
+      if (await new RespostasDoPapelRepository(tx).desfazer(aplicacaoId, alunoId)) await registro.save(tx, 'prova_papel.respostas_desfeitas', { entidadeId: alunoId, depois: { atividadeAplicadaId: aplicacaoId } })
+    })
+  }
+
+  /**
+   * As duas primeiras travas da §7c para as rotas de `alunoId` (o lançamento à mão e o desfazer): a aplicação em `for share`, **aberta**, e a folha ativa do aluno em `for update`. Devolve a ordem do caderno dele, que o lançamento usa e o desfazer ignora. Nada é escrito antes.
+   */
+  async #folhaDoAlunoTravada(tx: DatabaseTransaction, aplicacaoId: string, alunoId: string): Promise<{ readonly ordem: OrdemDaProva }> {
+    const folhas = new FolhasRepository(tx)
+    const aplicacao = await folhas.aplicacaoTravada(aplicacaoId)
+    // Depois de encerrar não se lança nem se desfaz: o lote já foi corrigido.
+    if (aplicacao === undefined || aplicacao.estado !== 'aberta') throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+    const folha = await folhas.folhaAtivaTravada(aplicacaoId, alunoId)
+    if (folha === undefined) throw new DomainException(ErrorCode.FOLHA_NAO_E_DESTA_PROVA)
+    return { ordem: await this.#ordemDaVersao(folhas, aplicacaoId, folha.versao) }
+  }
+
+  async #ordemDaVersao(folhas: FolhasRepository, aplicacaoId: string, versao: number): Promise<OrdemDaProva> {
+    const ordem = readOrdem(await folhas.ordemDaVersao(aplicacaoId, versao))
+    if (ordem === null) throw new InvariantException('versão da prova sem ordem')
+    return ordem
+  }
+
+  /**
+   * A gravação que a leitura e o lançamento à mão repartem (Tech Spec §5, passo 5), **sob as travas de quem chama**: sem tentativa, cria e grava; com as **mesmas marcas por posição** (a origem não conta), não muda nada; com outras, `409` sem `substituir`, e com ele troca
+   * as respostas e audita `prova_papel.leitura_substituida` (o aluno como alvo, sem letras).
+   */
+  async #save(tx: DatabaseTransaction, aplicacaoId: string, alunoId: string, ordem: OrdemDaProva, pedido: { readonly marcas: readonly MarcaNaPosicao[]; readonly substituir: boolean }, paraGravar: readonly RespostaParaGravar[]): Promise<'gravada' | 'repetida' | 'substituida'> {
+    const respostas = new RespostasDoPapelRepository(tx)
+    if (!(await respostas.hasTentativa(aplicacaoId, alunoId))) {
+      await respostas.createTentativa(aplicacaoId, alunoId)
+      await respostas.saveRespostas(aplicacaoId, alunoId, paraGravar)
+      return 'gravada'
+    }
+    const anteriores = paraAPosicaoDoCaderno(await respostas.respostas(aplicacaoId, alunoId), ordem)
+    if (mesmasMarcas(anteriores, pedido.marcas)) return 'repetida'
+    if (!pedido.substituir) throw new DomainException(ErrorCode.LEITURA_DIFERENTE, undefined, undefined, undefined, anteriores)
+    await respostas.substituir(aplicacaoId, alunoId, paraGravar)
+    await registro.save(tx, 'prova_papel.leitura_substituida', { entidadeId: alunoId, depois: { atividadeAplicadaId: aplicacaoId } })
+    return 'substituida'
   }
 
   /**

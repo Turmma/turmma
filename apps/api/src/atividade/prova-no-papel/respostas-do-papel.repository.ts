@@ -71,9 +71,25 @@ export class RespostasDoPapelRepository {
 
   /** Troca as respostas do aluno por outras: apaga todas e grava as novas, na mesma transação de quem chama. A questão que a leitura nova não traz não fica com a letra antiga. */
   async substituir(aplicacaoId: string, alunoId: string, respostas: readonly RespostaParaGravar[]): Promise<void> {
+    await this.#deleteRespostas(aplicacaoId, alunoId)
+    await this.saveRespostas(aplicacaoId, alunoId, respostas)
+  }
+
+  /**
+   * Desfaz o que o aluno tem nesta aplicação (6.0): apaga a tentativa, e as respostas vão com ela, na mesma instrução, pela FK `resposta_atividade_tentativa_fk` (`on delete cascade`): ninguém vê uma tentativa sem respostas nem respostas sem tentativa.
+   * Devolve se havia tentativa: o desfazer de quem não tem nada é `204` sem auditoria, e o chamador só audita o que de fato desfez. A folha em si não muda: o código dela segue valendo e a leitura grava de novo. Roda sob a trava da folha de quem chama.
+   */
+  async desfazer(aplicacaoId: string, alunoId: string): Promise<boolean> {
+    const apagadas = await this.banco
+      .delete(tentativaAtividade)
+      .where(and(eq(tentativaAtividade.escolaId, requireEscolaId()), eq(tentativaAtividade.anoLetivoId, requireAnoEmCurso()), eq(tentativaAtividade.atividadeAplicadaId, aplicacaoId), eq(tentativaAtividade.alunoId, alunoId)))
+      .returning({ id: tentativaAtividade.id })
+    return apagadas.length > 0
+  }
+
+  async #deleteRespostas(aplicacaoId: string, alunoId: string): Promise<void> {
     await this.banco
       .delete(respostaAtividade)
       .where(and(eq(respostaAtividade.escolaId, requireEscolaId()), eq(respostaAtividade.anoLetivoId, requireAnoEmCurso()), eq(respostaAtividade.atividadeAplicadaId, aplicacaoId), eq(respostaAtividade.alunoId, alunoId)))
-    await this.saveRespostas(aplicacaoId, alunoId, respostas)
   }
 }

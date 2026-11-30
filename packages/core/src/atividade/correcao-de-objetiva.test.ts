@@ -1,6 +1,7 @@
 import type { QuestaoObjetiva } from '@educa/shared'
 import { describe, expect, it } from 'vitest'
 import {
+  ANULADA,
   acertosDoLote,
   corrigirTentativa,
   destaquesDaTentativa,
@@ -30,8 +31,8 @@ function questao(gabarito: number, codigo: string | null = 'QUI.EM.05'): Questao
   }
 }
 
-/** As respostas na ordem das questões; `null` é a questão em branco. */
-function respostas(...marcadas: (number | null)[]): RespostasDaTentativa {
+/** As respostas na ordem das questões; `null` é a questão em branco e `ANULADA`, a questão que o professor anulou na prova no papel. */
+function respostas(...marcadas: (number | typeof ANULADA | null)[]): RespostasDaTentativa {
   return new Map(marcadas.flatMap((alternativa, indice) => (alternativa === null ? [] : [[indice + 1, alternativa] as const])))
 }
 
@@ -228,5 +229,52 @@ describe('destaques: o que sai', () => {
 
   it('quem foi bem, dentro do histórico e sem padrão, não é destacado', () => {
     expect(destaques(respostas(0, 1, 2, 3, 1), { historico: { acertos: 8, total: 10 }, colegas: 6 })).toEqual([])
+  })
+})
+
+describe('a questão anulada da prova no papel (prova-no-papel, 7.0; RF15, RF17; Tech Spec §3 e §7b)', () => {
+  it('conta como respondida e errada: 18 certas e uma anulada têm 18 acertos e nenhuma em branco; o branco, no mesmo lugar, é em branco', () => {
+    const vinte = Array.from({ length: 20 }, (_, indice) => questao(indice % 4))
+    const certas = vinte.map((q) => q.gabarito)
+    const comAnulada = new Map<number, number | typeof ANULADA>(certas.map((gabarito, indice) => [indice + 1, gabarito] as const))
+    comAnulada.set(7, ANULADA)
+    comAnulada.delete(12)
+    expect(corrigirTentativa(vinte, comAnulada)).toMatchObject({ acertos: 18, total: 20, emBranco: 1 })
+    // A mesma prova, com a anulada trocada por branco: o branco é a única diferença, e o acerto não muda.
+    const comBranco = new Map(comAnulada)
+    comBranco.delete(7)
+    expect(corrigirTentativa(vinte, comBranco)).toMatchObject({ acertos: 18, emBranco: 2 })
+  })
+
+  it('a anulada soma ao total da habilidade dela e não ao acerto', () => {
+    expect(corrigirTentativa(QUESTOES, respostas(0, 1, 2, 3, ANULADA)).porHabilidade).toEqual([
+      { codigo: 'QUI.EM.05', acertos: 3, total: 3 },
+      { codigo: 'QUI.EM.06', acertos: 1, total: 2 },
+    ])
+  })
+
+  it('só anuladas não é em branco: a prova sem uma letra marcada, mas toda anulada, não ganha o destaque "em branco"', () => {
+    const soAnuladas = respostas(ANULADA, ANULADA, ANULADA, ANULADA, ANULADA)
+    expect(corrigirTentativa(QUESTOES, soAnuladas)).toMatchObject({ acertos: 0, total: 5, emBranco: 0 })
+    expect(destaques(soAnuladas)).toEqual([])
+    // Uma em branco e as outras anuladas também não: só a prova em que nenhuma questão tem resposta é em branco.
+    expect(destaques(respostas(null, ANULADA, ANULADA, ANULADA, ANULADA))).toEqual([])
+    expect(destaques(respostas())).toEqual(['em_branco'])
+  })
+
+  it('a anulada fica fora de "mesma alternativa em todas": quatro letras iguais e uma anulada ainda são o padrão, e a anulada não faz de si o padrão', () => {
+    const gabaritoNaC = [2, 2, 2, 2, 2].map((gabarito) => questao(gabarito))
+    expect(destaques(respostas(1, 1, 1, 1, ANULADA), { questoes: gabaritoNaC })).toEqual(['padrao_de_erro'])
+    // Três letras iguais e duas anuladas: só há três respostas com letra, abaixo do mínimo, e as anuladas não completam o número.
+    expect(destaques(respostas(1, 1, 1, ANULADA, ANULADA), { questoes: gabaritoNaC })).toEqual([])
+  })
+
+  it('a anulada é erro onde a turma acertou, e o branco não é', () => {
+    expect(destaques(respostas(ANULADA, ANULADA, ANULADA, ANULADA, ANULADA), { colegas: MINIMO_DE_COLEGAS_PARA_COMPARAR })).toEqual(['padrao_de_erro'])
+    expect(destaques(respostas(null, null, null, null, null), { colegas: MINIMO_DE_COLEGAS_PARA_COMPARAR })).toEqual(['em_branco'])
+  })
+
+  it('a anulada não é acerto de ninguém no lote', () => {
+    expect(acertosDoLote(QUESTOES, [respostas(ANULADA, 1, 2, 3, 0), respostas(0, 1, 2, 3, ANULADA)]).acertosPorQuestao).toEqual([1, 2, 2, 2, 1])
   })
 })

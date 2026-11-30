@@ -72,7 +72,7 @@ código anterior nunca grava `papel` nem muda o modo.
 
 ## 4. API
 
-Prefixo `/v1/atividades-aplicadas/:id`. Um só `404 FOLHA_NAO_E_DESTA_PROVA`, para código e `alunoId`.
+Prefixo `/v1/atividades-aplicadas/:id`. Um só `404 FOLHA_NAO_E_DESTA_PROVA`, para código e `alunoId` (o `alunoId` fora do formato de UUID é `NAO_ENCONTRADO`, do `IdPipe`, como na reimpressão e no lançamento à mão e no desfazer da 6.0).
 
 | Método | Rota | Entrada | Saída |
 |---|---|---|---|
@@ -85,11 +85,12 @@ Prefixo `/v1/atividades-aplicadas/:id`. Um só `404 FOLHA_NAO_E_DESTA_PROVA`, pa
 | DELETE | `/papel/alunos/:alunoId/respostas` | — | `204`, mesmo sem respostas |
 | PATCH | `/janela` | como hoje | só sem tentativa (o feriado) |
 | POST | `/encerrar`, `/segunda-chamada` | como hoje | |
-| GET | `/correcao` | — | + por aluno `origem: { leitura, conferidas: questoes[], manual }`, na numeração original; + `anuladas` por questão |
+| GET | `/correcao` | — | + por aluno `origem: { leitura, conferidas: questoes[], manual }`, na numeração original (`leitura`: tem resposta lida, `manual`: tem resposta lançada à mão; `conferidas`: as questões que o professor resolveu na tela); + `anuladas` por questão, **só na questão que tem anulada** (sem anulada a chave não existe, e o lote online e o gravado antes da F6b ficam como eram); + `origemDasRespostas: { lidas, conferidas, manuais }` no registro da validação |
+| POST | `/correcao/destaques/:alunoId/abrir` | — | + a `origem` do aluno; a questão anulada vem `anulada: true`, `alternativa` nula e `correta: false` (a anulada é resposta, e errada: não é o branco) |
 | GET | `/prova` (aluno) | | + `modo` nos dois ramos; + `janela` no `comecou: true`; `tempo.envio` `papel` (entra em `ENVIOS_DA_TENTATIVA`) |
 | GET | `/meu-diagnostico` (aluno) | | + `anulada: true` na questão, sem origem |
 
-Nenhuma resposta ao professor traz `versao`, `ordem` ou gabarito; ao aluno, nunca `versao` nem origem (§7b).
+Nenhuma resposta ao professor traz `versao`, `ordem`, `explicacao` nem o gabarito **do aluno**; o gabarito de cada questão continua só onde a prova online já o mostra ao professor (o resumo por questão e a abertura do destaque). Ao aluno, nunca `versao` nem origem (§7b).
 
 A saída de `POST /v1/atividades-aplicadas`, do `PATCH /janela` e da listagem traz também `modo` e `versoes` (quantas versões o caderno tem, nulo na online): é a aplicação, nunca a versão de um aluno, e é por ela que a tela sabe que a aplicação é no papel. Coordenação, rede e aluno nas rotas do papel recebem o `404` do inexistente, como em toda rota de `atividade_aplicada` (a guarda da matriz; regra 10, item 6), e não `403`. No papel, a extensão de tempo e o tempo adicional respondem `ENTRADA_INVALIDA` **em qualquer estado** (Arquiteto, 29/11): o
 modo vem antes do estado, porque no papel não há relógio de aluno, aberto ou não. A extensão de uma prova no papel encerrada é
@@ -128,8 +129,8 @@ e o service do aplicar a chama de novo com `alvo.questoes` (o artefato lido com 
    questão em conferência volta com o recorte da linha (5 px por mm), que a tela da conferência (16.0) mostra; a imagem
    inteira nunca sai do worker.
 5. **Gravar**: toda escrita na ordem de travas da §7c. Leitura ou manual com as **mesmas marcas** por posição
-   (`conferida` não conta): nada muda, nem a origem; outras, `409` sem `substituir`. Manual e desfazer exigem folha ativa.
-6. **Encerrar**: `encerrarProva`, sem quem não tem tentativa; `loteApresentado` + `{ lidas, conferidas, manuais }`.
+   (`conferida` não conta): nada muda, nem a origem; outras, `409` sem `substituir`. Manual e desfazer exigem folha ativa **e a prova aberta**: encerrada, `NAO_ENCONTRADO`, como a reimpressão (o `alunoId` sem folha ativa é `FOLHA_NAO_E_DESTA_PROVA`). O manual por cima de tentativa com outras marcas e `substituir` audita `prova_papel.leitura_substituida`; o desfazer audita `prova_papel.respostas_desfeitas` **só quando havia tentativa** (sem respostas, `204` sem registro). O `409` do manual é o `LEITURA_DIFERENTE` da leitura, com as marcas gravadas na posição do caderno.
+6. **Encerrar**: `encerrarProva`, sem quem não tem tentativa, com `FOR UPDATE` na aplicação (§7c) e o `set_config('educa.encerra_papel', 'sim', true)` na transação, antes do `UPDATE` (a rotina das provas vencidas nunca o põe); `loteApresentado` + `{ lidas, conferidas, manuais }`. As três contagens **não se sobrepõem** e somam os alunos corrigidos: o aluno com resposta lançada à mão conta em `manuais`; o lido com ao menos uma questão conferida, em `conferidas`; o lido sem nenhuma, em `lidas`. `conferidas` diz que o professor escolheu a letra na tela, **não** que abriu o recorte da foto (D56; AIA 1.10). A anulada é resposta e errada: conta em `anuladas` na questão dela, fora do `emBranco` e de `porAlternativa`, e fica fora de "mesma alternativa em todas".
 
 **Quando falha:** câmera negada, fotos; API fora ou `429`, "não enviada" e reenvio com recuo (10 s dobrando até 60 s,
 ±20%), até 4 envios simultâneos, só na memória.
@@ -148,7 +149,7 @@ e folha ativa. **`alunoId` na rota ou na query**, na mesma transação: quem tem
 |---|---|
 | Campos; objeto; DTO | nome no PDF e na lista; respostas; os novos (§3) no `docs/lgpd.md`; §6; §4 |
 | Log e métricas | ids e contagens; rótulo só `escola_id` |
-| Auditoria | `prova_papel.respostas_desfeitas` e `prova_papel.leitura_substituida` (a leitura com `substituir` e o manual por cima de tentativa), alvo o aluno, sem letras, na lista por alvo (D85). **Como entra (triagem da 5.0, 29/11):** as duas ações de uma vez, na 5.0, pelo caminho da `senha_provisoria.gerada` (F2c): entidade `usuario`, `entidade_id` o aluno, assinadas pelo professor; em `ACOES_DO_USUARIO_POR_ALVO` (`acoes-por-alvo.ts`), de sete para nove; uma migration só (`0072`), que recria `auditoria_por_alvo_idx` com as nove como a `0048` (cria o novo, `drop` do velho, `rename`; sem `concurrently`, numa transação, deploy fora do horário letivo); na leitura por alvo de `leitura-do-titular.ts` o papel fixo "professor"; no `not in` da leitura do autor, as duas, para o id do aluno não chegar ao arquivo do professor; em `architecture.test.ts`, as duas na lista das assinadas também pelo professor e fora do arquivo dele; `docs/lgpd.md` (a lista por alvo) com as duas. A 6.0 só grava a `respostas_desfeitas` e a `leitura_substituida` do manual; não mexe no índice |
+| Auditoria | `prova_papel.respostas_desfeitas` e `prova_papel.leitura_substituida` (a leitura com `substituir` e o manual por cima de tentativa), alvo o aluno, sem letras, na lista por alvo (D85). **Como entra (triagem da 5.0, 29/11):** as duas ações de uma vez, na 5.0, pelo caminho da `senha_provisoria.gerada` (F2c): entidade `usuario`, `entidade_id` o aluno, assinadas pelo professor; em `ACOES_DO_USUARIO_POR_ALVO` (`acoes-por-alvo.ts`), de sete para nove; uma migration só (`0072`), que recria `auditoria_por_alvo_idx` com as nove como a `0048` (cria o novo, `drop` do velho, `rename`; sem `concurrently`, numa transação, deploy fora do horário letivo); na leitura por alvo de `leitura-do-titular.ts` o papel fixo "professor"; no `not in` da leitura do autor, as duas, para o id do aluno não chegar ao arquivo do professor; em `architecture.test.ts`, as duas na lista das assinadas também pelo professor e fora do arquivo dele; `docs/lgpd.md` (a lista por alvo) com as duas. A 6.0 só grava a `respostas_desfeitas` e a `leitura_substituida` do manual; não mexe no índice. **Finalidade (Arquiteto, 29/11, antes da 6.0):** `null` nas duas, como as sete que já estavam na lista por alvo (`aluno.transferido`, `usuario.nome_corrigido`, `senha_provisoria.gerada`…): no repositório, código de finalidade só existe em leitura (`turma.alunos_lidos`, `senha_provisoria.alvo_lido`), onde o ato não diz por que se leu; no ato que muda dado do aluno, a ação já diz o que se fez e para quê, e a finalidade do tratamento é a da linha da auditoria no `docs/lgpd.md` (prestação de contas à escola e ao titular). O arquivo do aluno fica como a 5.0 o deixou (D85) |
 | Provedor; retenção | nenhum; a da tentativa (imagem e PDF: nenhuma conosco). Foto escolhida da galeria nasce fora do produto: a tela avisa para apagá-la (`cenarios.md` §5), e o mapa diz isso |
 | Arquivo do titular | `folha_resposta` (versão, datas; sem `codigo`), `origem`, `anulada`; sem `registrada_por` |
 

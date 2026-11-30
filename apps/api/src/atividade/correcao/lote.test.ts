@@ -1,6 +1,6 @@
-import { loteApresentadoSchema, type QuestaoObjetiva } from '@educa/shared'
+import { loteApresentadoSchema, type OrigemDaCorrecao, type QuestaoObjetiva } from '@educa/shared'
 import { describe, expect, it } from 'vitest'
-import { corrigirTentativa, type RespostasDaTentativa } from '@educa/core'
+import { ANULADA, corrigirTentativa, type RespostasDaTentativa } from '@educa/core'
 import { loteApresentado, marcaDoApresentado, resumoDoLote, type CorrecaoDoLote, type DadosDoLote } from './lote.js'
 
 const MATERIAL = '018f4e2a-7b1c-7d3e-9a4b-0123456789ab'
@@ -14,7 +14,7 @@ function questao(gabarito: number, codigo: string | null): QuestaoObjetiva {
 
 const QUESTOES = [questao(0, 'QUI.EM.05'), questao(1, 'QUI.EM.05'), questao(2, 'QUI.EM.06')]
 
-function dados(tentativas: Record<string, (number | null)[]>, destaques: Record<string, CorrecaoDoLote['destaques']> = {}, alunosDaTurma = 5): DadosDoLote {
+function dados(tentativas: Record<string, (number | typeof ANULADA | null)[]>, destaques: Record<string, CorrecaoDoLote['destaques']> = {}, alunosDaTurma = 5): DadosDoLote {
   const respostas = new Map<string, RespostasDaTentativa>(
     Object.entries(tentativas).map(([alunoId, marcadas]) => [alunoId, new Map(marcadas.flatMap((alternativa, indice) => (alternativa === null ? [] : [[indice + 1, alternativa] as const])))]),
   )
@@ -126,5 +126,65 @@ describe('a marca de que a coluna "Saiu da aba" foi mostrada (D70, D88)', () => 
     }
     // A marca entra na do que foi apresentado: a leitura de quem não viu a coluna não vale para a aprovação de quem a viu.
     expect(marcaDoApresentado(comColuna)).not.toBe(marcaDoApresentado(loteApresentado(lote)))
+  })
+})
+
+describe('a prova no papel no lote (prova-no-papel, 7.0; RF15, RF16)', () => {
+  const lida: OrigemDaCorrecao = { leitura: true, conferidas: [], manual: false }
+  const conferida: OrigemDaCorrecao = { leitura: true, conferidas: [2], manual: false }
+  const manual: OrigemDaCorrecao = { leitura: false, conferidas: [], manual: true }
+
+  it('a anulada conta em `anuladas` na questão dela, fora do `emBranco` e da alternativa; o branco, ao lado, continua branco', () => {
+    // Ana anula a questão 2; Bia a deixa em branco; Caio marca a alternativa 3.
+    const lote = dados({ [ANA]: [0, ANULADA, 2], [BIA]: [0, null, 2], [CAIO]: [0, 3, 2] })
+    expect(resumoDoLote(lote).porQuestao[1]).toEqual({ numero: 2, habilidade: QUESTOES[1]?.habilidade, gabarito: 1, acertos: 0, porAlternativa: [0, 0, 0, 1], emBranco: 1, anuladas: 1 })
+    // A questão sem nenhuma anulada não leva o campo: o lote online e o gravado antes da F6b ficam como eram.
+    expect(resumoDoLote(lote).porQuestao[0]).toEqual({ numero: 1, habilidade: QUESTOES[0]?.habilidade, gabarito: 0, acertos: 3, porAlternativa: [3, 0, 0, 0], emBranco: 0 })
+  })
+
+  it('a anulada vale erro na correção: o acerto da turma e a distribuição não a contam', () => {
+    const resumo = resumoDoLote(dados({ [ANA]: [0, ANULADA, 2], [BIA]: [0, 1, 2] }))
+    expect(resumo.distribuicao).toEqual([
+      { de: 0, ate: 0, alunos: 0 },
+      { de: 1, ate: 1, alunos: 0 },
+      { de: 2, ate: 2, alunos: 1 },
+      { de: 3, ate: 3, alunos: 1 },
+    ])
+    expect(resumo.porQuestao.map((linha) => linha.acertos)).toEqual([2, 1, 2])
+  })
+
+  it('as três contagens da origem não se sobrepõem, valem para cada aluno corrigido, saem com valores diferentes entre si e passam no schema estrito do contrato', () => {
+    // Três lidas, duas conferidas e uma lançada à mão: trocar uma contagem pela outra não passa despercebido.
+    const ids = [ANA, BIA, CAIO, '018f4e2a-7b1c-7d3e-9a4b-00000000000d', '018f4e2a-7b1c-7d3e-9a4b-00000000000e', '018f4e2a-7b1c-7d3e-9a4b-00000000000f']
+    const lote = dados(Object.fromEntries(ids.map((id) => [id, [0, 1, 2]])))
+    const origens = new Map<string, OrigemDaCorrecao>(ids.map((id, indice) => [id, [lida, lida, lida, conferida, conferida, manual][indice] ?? lida]))
+    const apresentado = loteApresentado({ ...lote, origens })
+    expect(apresentado.origemDasRespostas).toEqual({ lidas: 3, conferidas: 2, manuais: 1 })
+    expect(loteApresentadoSchema.safeParse(apresentado).success).toBe(true)
+  })
+
+  it('a conferida na questão que o aluno também lançou à mão conta uma vez só, como lançada à mão', () => {
+    const origens = new Map<string, OrigemDaCorrecao>([[ANA, { leitura: true, conferidas: [1], manual: true }]])
+    expect(loteApresentado({ ...dados({ [ANA]: [0, 1, 2] }), origens }).origemDasRespostas).toEqual({ lidas: 0, conferidas: 0, manuais: 1 })
+  })
+
+  it('o aluno corrigido sem origem não entra em contagem nenhuma', () => {
+    expect(loteApresentado({ ...dados({ [ANA]: [0, 1, 2], [BIA]: [0, 1, 2] }), origens: new Map([[ANA, lida]]) }).origemDasRespostas).toEqual({ lidas: 1, conferidas: 0, manuais: 0 })
+  })
+
+  it('o lote online não leva a origem, e o que a validação anterior à F6b gravou, sem ela, continua válido; a marca muda quando a contagem muda', () => {
+    const online = loteApresentado(dados({ [ANA]: [0, 1, 2] }))
+    expect(Object.keys(online)).not.toContain('origemDasRespostas')
+    expect(loteApresentadoSchema.safeParse(online).success).toBe(true)
+    const lote = dados({ [ANA]: [0, 1, 2], [BIA]: [0, 1, 2] })
+    const comLida = marcaDoApresentado(loteApresentado({ ...lote, origens: new Map([[ANA, lida], [BIA, lida]]) }))
+    expect(marcaDoApresentado(loteApresentado({ ...lote, origens: new Map([[ANA, lida], [BIA, manual]]) }))).not.toBe(comLida)
+    expect(comLida).not.toBe(marcaDoApresentado(online))
+  })
+
+  it('o registro não leva aluno nem professor na origem: só três números', () => {
+    const apresentado = loteApresentado({ ...dados({ [ANA]: [0, 1, 2] }), origens: new Map([[ANA, conferida]]) })
+    expect(Object.keys(apresentado.origemDasRespostas ?? {}).sort()).toEqual(['conferidas', 'lidas', 'manuais'])
+    expect(JSON.stringify(apresentado.origemDasRespostas)).not.toContain(ANA)
   })
 })
