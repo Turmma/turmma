@@ -55,9 +55,9 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
   - [x] 8.1 `#quemTrava` com a prova no papel, sem `limite_base_em`
   - [x] 8.2 Testes
 
-- [ ] **9.0 — Segunda chamada no papel: só quem ficou sem folha, com versões novas e folhas só dos convocados**
-  - [ ] 9.1 `segunda-chamada` no papel; o alcance pelo convocado
-  - [ ] 9.2 Testes: RF18, isolamento do não convocado
+- [x] **9.0 — Segunda chamada no papel: só quem ficou sem folha, com versões novas e folhas só dos convocados**
+  - [x] 9.1 `segunda-chamada` no papel; o alcance pelo convocado
+  - [x] 9.2 Testes: RF18, isolamento do não convocado
 
 - [x] **10.0 — As rotas do aluno ficam mudas até a aprovação, e depois mostram o resultado sem versão nem origem**
   - [x] 10.1 `comecar`, `tempo`, `respostas`, `enviar`, `saidas-da-aba` e `prova` no papel

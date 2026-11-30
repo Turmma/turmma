@@ -4769,6 +4769,21 @@ Recomendações dos revisores da 2.0 (`tasks/prd-prova-no-papel/2_task.md`, 1ª 
 - [ ] (prova-no-papel, 2.0, test-engineer, 2ª) **Pôr o `200` do roteiro numa constante com nome** em `aplicar-no-papel.int.test.ts` (a conta `200 - (ativos - 1)` do caso da versão única). Só legibilidade.
 - [ ] (prova-no-papel, 2.0, revisor-geral, 2ª) **O Arquiteto decide a ordem das recusas em `extensao.service.ts` antes da 3.0** (item já registrado acima). Dono: Arquiteto, levado pelo Orquestrador.
 
+## Da prova no papel (F6b), tarefa 9.0, fora dela
+
+Recomendações dos revisores da 9.0 (`tasks/prd-prova-no-papel/9_task.md`, 1ª rodada) que não entraram na tarefa.
+
+- [ ] (prova-no-papel, 9.0, infra-guardian, 1ª) **Teste com `EXPLAIN` do `GET /papel/folhas` na segunda chamada**, para fixar o uso do índice `convocado_da_segunda_chamada_um_por_aluno` (`folhas.repository.ts`, `canTerAPrimeiraFolha`).
+      Teste de plano é frágil à versão do Postgres e ao tamanho da massa; o tamanho da turma limita a lista e, por leitura, está certo. A tarefa que mexer na lista de novo o revê (dono: Implementador)
+- [ ] (prova-no-papel, 9.0, test-engineer, 1ª) **Convocado transferido depois da convocação: sai da lista, e a reimpressão dá `404`.** As cláusulas são as da primeira chamada, já testadas lá; o caso fecha a borda "aluno
+      transferido" do lado do convocado e pode vir com o painel (12.0) (dono: Implementador)
+
+- [ ] (prova-no-papel, 9.0, tenancy-guardian, infra-guardian, revisor-geral e test-engineer, 2ª) **Acabamento do teste de concorrência e dos comentários da segunda chamada no papel.** (a) `segunda-chamada-no-papel.int.test.ts`: passar o id da original
+      ao `quando` do `WriteBlockTrigger` como parâmetro, se o helper aceitar, e usar a constante `dela` nas asserções do caso dos dois `POST /segunda-chamada`, que repetem o filtro por extenso; (b) no caso do código da segunda chamada lido na
+      original encerrada, um comentário dizendo que o `404` vem da recusa da prova encerrada (`prova-no-papel.service.ts`, `FOLHA_NAO_E_DESTA_PROVA` por `estado !== 'aberta'`) e que o escopo do código por aplicação é provado pelo caso anterior; (c) `folhas.repository.ts`:
+      `canTerAPrimeiraFolha` (trecho de SQL) e `canGanharAPrimeiraFolha` (método) têm nomes quase iguais, e vale escolher outro para o trecho; (d) `segunda-chamada.service.ts`: o comentário que diz que o banco recusa com `500` poderia citar o teste
+      `no papel não há duração nem tempo adicional` (dono: Implementador da próxima tarefa que tocar esses arquivos)
+
 ## Da prova no papel (F6b), tarefa 11.0, fora dela
 
 Recomendações dos revisores da 11.0 (`tasks/prd-prova-no-papel/11_task.md`, 1ª rodada) que não entraram na tarefa.
@@ -4895,3 +4910,8 @@ Recomendações dos revisores da 10.0 (`tasks/prd-prova-no-papel/10_task.md`, 1�
 - [ ] (prova-no-papel, 10.0, conformidade-reviewer, 1ª) **O critério "lote do aluno aprovado" está escrito duas vezes:** `comDiagnostico` (SQL cru, na lista) e `hasDiagnostico` (builder, em `MinhaAtividadeRepository`). Juntar as duas cópias, ou um teste que as compare nos três estados do lote (`pendente`, `aprovada`, `rejeitada`); toca o `diagnostico` e a lista da online (dono: Implementador)
 - [ ] (prova-no-papel, 10.0, infra-guardian, 1ª) **Rollback separado da web e da API:** a web nova exige `modo` e `janela` na prova (`provaSemOTempo`, divergência 1 da 10.0), e a API anterior com a web nova recusa a prova online. Registrar em `docs/runbook.md` que as duas voltam juntas, ou ler os campos como opcionais (dono: Arquiteto)
 - [ ] (prova-no-papel, 10.0, infra-guardian, 1ª) **Índice `(escola_id, atividade_aplicada_id, aluno_id)` para `hasDiagnostico`,** se o `EXPLAIN` sob carga mostrar varredura em `correcao`; é o mesmo padrão de `diagnostico` e `comDiagnostico`, e o volume é de dezenas de linhas por aluno (dono: Implementador)
+## Da correção 2026-11-30-e2e-painel-no-papel-segunda-pessoa (o handler de `/assets/` sem repetição), fora dela
+
+Recomendação dos revisores da correção (`tasks/correcoes/2026-11-30-e2e-painel-no-papel-segunda-pessoa.md`, 1ª rodada) que não entrou nela.
+
+- [ ] (correção `2026-11-30-e2e-painel-no-papel-segunda-pessoa`, frontend-reviewer e test-engineer, 1ª) **Uma guarda em `tools/ci/` que recuse `page.route('**/assets/**'` em `e2e/*.spec.ts` fora de `e2e/support/assets-diretos.ts`**, para um spec novo não voltar ao handler sem `maxRetries`. Arquivo e teste novos, e muda o que o portão cobra (dono: Implementador)

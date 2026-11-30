@@ -1,5 +1,6 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { comecarPelaApi, enviarPelaApi, entrarComoAlunoPelaApi, lerAProvaPelaApi, responderPelaApiOriginal } from './support/aluno-api.ts'
+import { servirOsAssetsDireto } from './support/assets-diretos.ts'
 import { ALTERNATIVA_CERTA_DA_QUESTAO_3, criarAtividadeNoBanco, GABARITO_DO_FLUXO, ProfessoraApiClient, respostasNoBanco } from './support/atividade-db.ts'
 import { SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
 import { ALVO_DE_TOQUE_PRINCIPAL_PX, rawCodePattern, seriousViolations } from './support/checks.ts'
@@ -48,7 +49,7 @@ async function montarCena(page: Page, request: APIRequestContext, { prova = { du
   const atividadeId = await dela.aplicar(artefatoId, alocacao.turmaId, true, prova)
   // Os pedaços do aplicativo (`/assets/…`) são uns 40, e na rede lenta do perfil eles chegam em ondas de 0,5 s: a carga sozinha leva uns 10 s de um caso de 15 s. Eles vêm
   // direto (a carga do aplicativo na rede lenta é de `casca.spec.ts`); a CPU ×4 e a rede do perfil seguem para tudo o que estes casos provam: as chamadas à API, a fila e o relógio.
-  await page.route('**/assets/**', async (rota) => rota.fulfill({ response: await rota.fetch() }))
+  await servirOsAssetsDireto(page)
   // A sessão da aluna abre pela API, no contexto da página: o cookie vai junto, e a tela já abre dentro dela.
   const token = await entrarComoAlunoPelaApi(page.request, aluno)
   if (jaComecou) await comecarPelaApi(request, token, atividadeId)

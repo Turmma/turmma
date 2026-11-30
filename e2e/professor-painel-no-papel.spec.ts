@@ -1,5 +1,6 @@
 import type { Locator, Page, Request, Route } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
+import { servirOsAssetsDireto } from './support/assets-diretos.ts'
 import { criarAtividadeNoBanco, encerrarNoBanco, ProfessoraApiClient } from './support/atividade-db.ts'
 import { abrirNavegacao, entrarPorEmail, esperarNovaConversa, lateral, SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
 import { ALVO_DE_TOQUE_PRINCIPAL_PX, horizontalOverflow, isFocusVisible, seriousViolations } from './support/checks.ts'
@@ -39,7 +40,7 @@ async function montarEscola(page: Page, { alunosAMais = [] }: { alunosAMais?: re
   await colocarAlunoNaTurma(await criarAlunoComMatricula({ escola: professora, nome: 'Bia Lima' }), turma)
   if (alunosAMais.length > 0) await colocarAlunosNaTurmaNoBanco(professora.escolaId, alocacao.turmaId, alunosAMais)
   const { artefatoId } = await criarAtividadeNoBanco(professora.escolaId, professora.usuarioId, alocacao.turmaId, DISCIPLINA, TITULO)
-  await page.route('**/assets/**', async (rota) => rota.fulfill({ response: await rota.fetch() }))
+  await servirOsAssetsDireto(page)
   const dela = await ProfessoraApiClient.entrar(page.request, professora)
   const atividadeId = await dela.aplicarNoPapel(artefatoId, alocacao.turmaId, 2)
   return { professora, dela, turmaId: alocacao.turmaId, artefatoId, atividadeId }
