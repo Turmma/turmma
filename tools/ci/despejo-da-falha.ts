@@ -18,7 +18,9 @@ export interface LinhaDoDespejo {
 // O serviço começa por letra, para um carimbo solto não passar por nome de serviço. É restrição do projeto, escolhida de
 // propósito: o compose aceita nome que começa por dígito, mas nenhum serviço nosso começa (`compose.int.test.ts`, lista de
 // serviços). Se um dia houver um, o vermelho "linha sem carimbo do Docker" vem daqui.
-const PARTIDA = /^([A-Za-z][\w.-]*)\s+(?:\|\s+)?(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z)\s/
+// Bytes NUL entre o prefixo e o carimbo são tolerados, e só eles: a esteira 46470828140 recebeu `postgres-1  | \u0000\u0000<carimbo>`,
+// com o carimbo do Docker intacto logo depois. O NUL não é o carimbo nem o sinal dele; qualquer outro caractere ali segue recusado.
+const PARTIDA = /^([A-Za-z][\w.-]*)\s+(?:\|\s+)?\0*(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z)\s/
 
 /** `undefined` quando a linha não traz o carimbo do Docker logo depois do prefixo do serviço. */
 export function lerLinhaDoDespejo(linha: string): LinhaDoDespejo | undefined {
