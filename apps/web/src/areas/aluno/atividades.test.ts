@@ -1,6 +1,6 @@
 import { SITUACOES_DA_MINHA_ATIVIDADE, type MinhaAtividade } from '@educa/shared'
 import { describe, expect, it } from 'vitest'
-import { AVISO_DA_AVALIACAO, AVISO_DA_PROVA, avisoDaAvaliacao, detalheDaSituacao, diaEHoraNaEscola, estaParaResponder, horaNaEscola, resumoDaAtividade, separarAtividades, situacaoDaJanela, TEXTO_DA_ESPERA_PELA_CORRECAO, TEXTO_DA_SITUACAO, textoDaJanelaNaLista, VAZIO_DE_CADA_GRUPO } from './atividades'
+import { AVISO_DA_AVALIACAO, AVISO_DA_PROVA, avisoDaAvaliacao, detalheDaSituacao, diaEHoraNaEscola, diaNaEscola, estaParaResponder, horaNaEscola, resumoDaAtividade, separarAtividades, situacaoDaJanela, TEXTO_DA_ESPERA_PELA_CORRECAO, TEXTO_DA_SITUACAO, textoDaJanelaNaLista, VAZIO_DE_CADA_GRUPO } from './atividades'
 
 const atividade = (final: string, campos: Partial<MinhaAtividade> = {}): MinhaAtividade => ({
   id: `0190f5a0-0000-7000-8000-0000000000${final}`,
@@ -118,5 +118,13 @@ describe('a janela da prova na lista do aluno (avaliacao-e-correcao, 12.1)', () 
     expect(situacaoDaJanela(janela, Date.parse(janela.abreEm))).toBe('aberta')
     expect(situacaoDaJanela(janela, Date.parse(janela.fechaEm))).toBe('depois')
     expect(situacaoDaJanela(null, 0)).toBe('aberta')
+  })
+})
+
+describe('o dia da escola (prova-no-papel, 18.0)', () => {
+  it('é o dia da parede de São Paulo, e não o do instante em UTC: 02:30 UTC de 25/11 ainda é 24/11 às 23:30', () => {
+    expect(diaNaEscola('2026-11-25T02:30:00.000Z')).toBe('24/11')
+    expect(diaNaEscola('2026-11-24T13:00:00.000Z')).toBe('24/11')
+    expect(diaNaEscola('2026-11-25T03:00:00.000Z')).toBe('25/11')
   })
 })

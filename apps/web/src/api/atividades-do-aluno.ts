@@ -11,6 +11,8 @@ import {
   respostaSalvaSchema,
   tempoDaProvaSchema,
   tempoResponseSchema,
+  type JanelaDaProva,
+  type ModoDaAplicacao,
   type ProvaEmAndamentoResponse,
   type ProvaOnlineResponse,
   type ProvaResponse,
@@ -118,15 +120,24 @@ export function provaLidaQueryOptions(atividadeAplicadaId: string) {
 }
 
 /**
+ * A chave da prova de uma atividade, que `provaQueryOptions` e `provaEmFocoQueryOptions` compartilham. **Quem só quer a chave** (gravar uma resposta no cache, invalidar a leitura) a lê daqui, e não de
+ * `provaQueryOptions`: esta exige a `porta`, que decide se a leitura chama `comecar`, e a chave é só da atividade (o cache é da pessoa da sessão; `porta` não entra nela, porque muda o que a `queryFn` faz e não o dado).
+ */
+export function provaQueryKey(atividadeAplicadaId: string) {
+  return [...PROVA_QUERY_KEY, atividadeAplicadaId] as const
+}
+
+/**
  * A prova em andamento da tela de foco: a mesma chave de `provaQueryOptions` (é nela que a fila de respostas acerta o "Resposta salva"), mas **só lê**: sem `comecar`. A que ainda não
  * começou é `ProvaNaoComecou`. Não envelhece sozinha, pelo mesmo motivo da outra: quem muda as respostas é o aluno.
  */
 export function provaEmFocoQueryOptions(atividadeAplicadaId: string) {
   return queryOptions({
-    queryKey: [...PROVA_QUERY_KEY, atividadeAplicadaId],
+    queryKey: provaQueryKey(atividadeAplicadaId),
     queryFn: async ({ signal }): Promise<ProvaResponse> => {
       const lida = await authedGet(`${caminhoDaAtividade(atividadeAplicadaId)}/prova`, provaOnlineTolerante, signal)
-      if (!lida.comecou) throw new ProvaNaoComecou()
+      // A prova no papel não tem tela de foco (prova-no-papel, 18.0): o endereço dela digitado volta para a porta, mesmo depois da aprovação do lote, que responde como a prova online corrigida.
+      if (!lida.comecou || lida.modo === 'papel_foto') throw new ProvaNaoComecou()
       return provaSemOTempo(lida)
     },
     staleTime: Number.POSITIVE_INFINITY,
@@ -176,18 +187,33 @@ export function registrarSaidaDaAba(atividadeAplicadaId: string, chave: string):
 }
 
 /**
- * `GET /v1/atividades-aplicadas/:id/prova`, **depois de `comecar`**: a atividade como o aluno a faz, com o que ele já respondeu. Sem gabarito nem
+ * O que a porta de entrada já leu da prova (`GET …/prova`, sem gravar nada) e passa à tela da atividade: se a prova já começou, o modo e a janela da aplicação. É com ele que a tela decide se chama `comecar`, e o que o
+ * resultado diz do dia (prova-no-papel, 18.0).
+ */
+export interface PortaDaProva {
+  readonly comecou: boolean
+  readonly modo: ModoDaAplicacao
+  readonly janela: JanelaDaProva | null
+}
+
+/** Só a prova **online que ainda não começou** chama `comecar`: é o que cria a tentativa. A que já começou tem a dela, e a do papel recusa `comecar` (a tentativa dela nasce enviada, ao ler a folha). */
+export function precisaComecar(porta: Pick<PortaDaProva, 'comecou' | 'modo'>): boolean {
+  return !porta.comecou && porta.modo === 'online_objetiva'
+}
+
+/**
+ * `GET /v1/atividades-aplicadas/:id/prova`, **depois de `comecar`, quando a prova online ainda não tinha começado** (`precisaComecar`): a atividade como o aluno a faz, com o que ele já respondeu. Sem gabarito nem
  * explicação: o contrato é estrito. **Não envelhece sozinha**: enquanto o aluno responde, quem muda as respostas é ele,
  * e a tela as acerta no cache a cada "Resposta salva"; reler no meio (ao voltar para a aba) trocaria a escolha que ainda
- * está sendo salva pela anterior.
+ * está sendo salva pela anterior. Na prova no papel (lote aprovado) e na que já começou, a leitura é a única chamada.
  */
-export function provaQueryOptions(atividadeAplicadaId: string) {
+export function provaQueryOptions(atividadeAplicadaId: string, porta: Pick<PortaDaProva, 'comecou' | 'modo'>) {
   return queryOptions({
-    queryKey: [...PROVA_QUERY_KEY, atividadeAplicadaId],
+    queryKey: provaQueryKey(atividadeAplicadaId),
     queryFn: async ({ signal }): Promise<ProvaResponse> => {
-      await comecarProva(atividadeAplicadaId)
+      if (precisaComecar(porta)) await comecarProva(atividadeAplicadaId)
       const lida = await authedGet(`${caminhoDaAtividade(atividadeAplicadaId)}/prova`, provaOnlineTolerante, signal)
-      // Depois do `comecar` a leitura traz a prova. A que ainda não começou (ramo `comecou: false`) é a que `AntesDeComecar` mostra antes do aviso, e não chega a esta tela (a porta de entrada decide antes).
+      // A leitura que ainda diz que a prova não começou (ramo `comecou: false`) é a que `AntesDeComecar` e `ProvaNoPapel` mostram, e não chega a esta tela (a porta de entrada decide antes).
       if (!lida.comecou) throw new ApiError(ErrorCode.NAO_ENCONTRADO)
       // O tempo (`tempo`) é da tela de foco: a tela de uma atividade sem prova online lê a prova como sempre leu.
       return provaSemOTempo(lida)

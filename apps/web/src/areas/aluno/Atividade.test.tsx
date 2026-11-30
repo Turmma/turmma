@@ -13,6 +13,9 @@ import { euQueryOptions } from '../../api/eu'
 import { AVISO_DE_OUTRA_JANELA, FALA_DA_ENTREGA, ROTULO_DE_VOLTAR_AS_TAREFAS } from './atividade'
 import { AVISO_DA_AVALIACAO } from './atividades'
 import Atividade from './Atividade'
+import AbrirAtividade from './AntesDeComecar'
+import ProvaEmFoco from './ProvaEmFoco'
+import type { PortaDaProva } from '../../api/atividades-do-aluno'
 
 /**
  * A atividade do aluno na tela (51.0, RF21): a escolha que perdeu para uma mais nova de outra janela não é reenviada, a
@@ -91,11 +94,14 @@ function redeDaProva(): FakeNetwork {
 
 const gravada = (alternativa: number, sequencia: number): FakeResponse => ({ status: 200, corpo: { questao: 1, alternativa, sequencia, respondidaEm: '2026-10-22T13:10:00.000Z' } })
 
-function montar(atividadeAplicadaId: string) {
+/** O que a porta de entrada leu da atividade que estes casos abrem: online, sem janela, e a prova ainda não começada (o `comecar` vem antes da leitura). */
+const PORTA_ONLINE_NAO_COMECADA: PortaDaProva = { comecou: false, modo: 'online_objetiva', janela: null }
+
+function montar(atividadeAplicadaId: string, porta: PortaDaProva = PORTA_ONLINE_NAO_COMECADA) {
   const localizacao = memoryLocation({ path: `/aluno/atividades/${atividadeAplicadaId}` })
   return renderScreen(
     <Router hook={localizacao.hook}>
-      <Atividade atividadeAplicadaId={atividadeAplicadaId} />
+      <Atividade atividadeAplicadaId={atividadeAplicadaId} porta={porta} />
     </Router>,
   )
 }
@@ -244,7 +250,7 @@ describe('a atividade na tela: a escolha pendente sobrevive ao F5 (53.0, RF21)',
     render(
       <QueryClientProvider client={cliente}>
         <Router hook={localizacao.hook}>
-          <Atividade atividadeAplicadaId={atividadeAplicadaId} />
+          <Atividade atividadeAplicadaId={atividadeAplicadaId} porta={PORTA_ONLINE_NAO_COMECADA} />
         </Router>
       </QueryClientProvider>,
     )
@@ -515,6 +521,33 @@ describe('a comemoração do envio (X4, 6.0; RF8; D59)', () => {
     expect(screen.queryByRole('heading', { name: 'Atividade enviada' })).toBeNull()
   })
 
+  it('a professora encerra com uma escolha ainda no ar (ATIVIDADE_ENCERRADA no PUT): o cartão do fim diz que a resposta não foi salva, e uma atividade sem escolha perdida não traz o aviso', async () => {
+    const usuario = userEvent.setup()
+    const id = idDaAtividade(140)
+    const rede = redeDaProva()
+    let encerrou = false
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/prova`, () => prova(id, [], encerrou ? { estado: 'encerrada' } : {}))
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/respostas/1`, () => {
+      encerrou = true
+      return erroDaApi(409, ErrorCode.ATIVIDADE_ENCERRADA)
+    })
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/meu-diagnostico`, NAO_ACHADA)
+    montar(id)
+    await usuario.click(await screen.findByRole('radio', { name: /^B\./ }))
+
+    const cartao = await screen.findByRole('region', { name: 'Quem dá a aula encerrou esta atividade' })
+    expect(within(cartao).getByRole('alert').textContent).toContain('A atividade foi encerrada antes de a resposta da questão 1 ser salva.')
+    cleanup()
+
+    const limpa = idDaAtividade(141)
+    const redeLimpa = redeDaProva()
+    redeLimpa.responderPor(`/v1/atividades-aplicadas/${limpa}/prova`, prova(limpa, DUAS_RESPONDIDAS, { estado: 'encerrada' }))
+    redeLimpa.responderPor(`/v1/atividades-aplicadas/${limpa}/meu-diagnostico`, NAO_ACHADA)
+    montar(limpa)
+    const cartaoLimpo = await screen.findByRole('region', { name: 'Quem dá a aula encerrou esta atividade' })
+    expect(within(cartaoLimpo).queryByRole('alert')).toBeNull()
+  })
+
   it('a queda de rede no envio deixa o diálogo aberto e sem comemoração; ela só vem quando o envio, de fato, passa', async () => {
     const usuario = userEvent.setup()
     const id = idDaAtividade(17)
@@ -741,6 +774,29 @@ describe('a tarefa aberta: os quatro estados (X4, 6.1; RF20)', () => {
   })
 })
 
+describe('o cartão do fim da atividade online (regressão da 18.0)', () => {
+  it('a enviada diz quando enviou e quantas respondeu; a que a professora encerrou sem envio não diz "Enviada em"', async () => {
+    const enviada = idDaAtividade(130)
+    const redeEnviada = redeDaProva()
+    redeEnviada.responderPor(`/v1/atividades-aplicadas/${enviada}/prova`, prova(enviada, DUAS_RESPONDIDAS, { enviadaEm: ENVIADA_EM }))
+    redeEnviada.responderPor(`/v1/atividades-aplicadas/${enviada}/meu-diagnostico`, NAO_ACHADA)
+    montar(enviada)
+    const cartao = await screen.findByRole('region', { name: 'Atividade enviada' })
+    expect(cartao.textContent).toMatch(/Enviada em \d{2}\/\d{2}/)
+    expect(cartao.textContent).toContain('Você respondeu 2 de 3 questões. Não dá mais para mudar as respostas.')
+    cleanup()
+
+    const encerrada = idDaAtividade(131)
+    const redeEncerrada = redeDaProva()
+    redeEncerrada.responderPor(`/v1/atividades-aplicadas/${encerrada}/prova`, prova(encerrada, DUAS_RESPONDIDAS, { estado: 'encerrada' }))
+    redeEncerrada.responderPor(`/v1/atividades-aplicadas/${encerrada}/meu-diagnostico`, NAO_ACHADA)
+    montar(encerrada)
+    const fechado = await screen.findByRole('region', { name: 'Quem dá a aula encerrou esta atividade' })
+    expect(fechado.textContent).not.toContain('Enviada em')
+    expect(fechado.textContent).toContain('Você respondeu 2 de 3 questões.')
+  })
+})
+
 describe('a prova embaralhada na tela (avaliacao-e-correcao, 12.7; RF8)', () => {
   const REPETIDA = [0, 1, 2, 3]
   /**
@@ -832,5 +888,280 @@ describe('a prova embaralhada na tela (avaliacao-e-correcao, 12.7; RF8)', () => 
     montar(id)
 
     expect(await screen.findByRole('radio', { name: /^B\./ })).toBeTruthy()
+  })
+})
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Tarefa 18.0 da prova no papel: a tela do aluno (RF17; `cenarios.md` §1 e §5).
+// ---------------------------------------------------------------------------------------------------------------------
+
+describe('a prova no papel na tela do aluno (prova-no-papel, 18.0; RF17)', () => {
+  /** 10:00 a 11:40 do dia 24/11 em São Paulo (UTC-3): é daqui, e só daqui, que sai o "<dia>". */
+  const JANELA_DO_PAPEL = { abreEm: '2026-11-24T13:00:00.000Z', fechaEm: '2026-11-24T14:40:00.000Z' }
+  const TITULO_DO_PAPEL = 'Prova de estequiometria'
+  const emDois = (n: number) => idDaAtividade(300 + n)
+
+  /** `GET prova` antes da aprovação: responde como a que não começou, com o modo e a janela (a leitura da folha não aparece em lugar nenhum). */
+  const papelAntesDaAprovacao = (id: string, campos: Record<string, unknown> = {}): FakeResponse => ({
+    status: 200,
+    corpo: { comecou: false, modo: 'papel_foto', atividadeAplicadaId: id, titulo: TITULO_DO_PAPEL, janela: JANELA_DO_PAPEL, duracaoMin: null, ...campos },
+  })
+
+  /** `GET prova` depois da aprovação do lote: como a online corrigida, na ordem do caderno do aluno, só com as linhas que têm letra, sem `enviadaEm` e com o envio `papel`. */
+  const papelAprovado = (id: string, respostas: readonly { questao: number; alternativa: number; sequencia: number }[], campos: Record<string, unknown> = {}): FakeResponse =>
+    prova(id, respostas, { modo: 'papel_foto', janela: JANELA_DO_PAPEL, avaliativa: true, estado: 'encerrada', titulo: TITULO_DO_PAPEL, enviadaEm: null, tempo: { limiteEm: null, agora: '2026-11-24T15:00:00.000Z', envio: 'papel' }, ...campos })
+
+  /** O caderno da versão 2: a questão 3 primeiro, depois a 1 e a 2. A posição do aluno não é a numeração original. */
+  const CADERNO = [
+    { numero: 3, enunciado: 'Enunciado da questão original 3', alternativas: ALTERNATIVAS, ordemDasAlternativas: [0, 1, 2, 3] },
+    { numero: 1, enunciado: 'Enunciado da questão original 1', alternativas: ALTERNATIVAS, ordemDasAlternativas: [0, 1, 2, 3] },
+    { numero: 2, enunciado: 'Enunciado da questão original 2', alternativas: ALTERNATIVAS, ordemDasAlternativas: [0, 1, 2, 3] },
+  ]
+  const citacao = { materialId: '0190f5a0-0000-7000-8000-0000000000b1', pagina: 3, trecho: 'Trecho sintético.' }
+
+  /** O diagnóstico de hoje no papel: a 1 anulada, a 2 em branco e a 3 com a letra B. */
+  function diagnosticoDoPapel(id: string, aprovadoEm = '2026-11-24T16:00:00.000Z'): FakeResponse {
+    const corpo: MeuDiagnosticoResponse = {
+      atividadeAplicadaId: id,
+      titulo: TITULO_DO_PAPEL,
+      acertos: 0,
+      total: 3,
+      porHabilidade: [],
+      questoes: [
+        { numero: 1, alternativa: null, anulada: true, gabarito: 1, correta: false, explicacao: 'A certa é a segunda.', citacao },
+        { numero: 2, alternativa: null, gabarito: 0, correta: false, explicacao: 'A certa é a primeira.', citacao },
+        { numero: 3, alternativa: 1, gabarito: 2, correta: false, explicacao: 'A certa é a terceira.', citacao },
+      ],
+      aprovadoPor: { nome: 'Professora Sintética' },
+      aprovadoEm,
+    }
+    return { status: 200, corpo }
+  }
+
+  /** A porta de verdade, na rota do aluno: lê a prova uma vez, sem gravar, e decide a tela. */
+  function montarAPorta(id: string) {
+    const localizacao = memoryLocation({ path: `/aluno/atividades/${id}`, record: true })
+    renderScreen(
+      <Router hook={localizacao.hook}>
+        <AbrirAtividade atividadeAplicadaId={id} />
+      </Router>,
+    )
+    return localizacao
+  }
+  const posts = (rede: FakeNetwork) => rede.chamadas.filter(({ metodo }) => metodo === 'POST').map(({ caminho }) => caminho.replace(/^.*\/v1/, '/v1'))
+  const itensCorrigidos = async () => (await screen.findAllByRole('listitem')).filter((item) => item.hasAttribute('data-questao-corrigida'))
+
+  it('antes da aprovação: a porta mostra "Prova no papel · 24/11", sem "Começar", sem o aviso da aba, sem questão, e nenhuma chamada de escrita sai', async () => {
+    const id = emDois(1)
+    const rede = fakeNetwork()
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/prova`, papelAntesDaAprovacao(id))
+    montarAPorta(id)
+
+    expect(await screen.findByRole('heading', { name: 'Prova no papel · 24/11' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: TITULO_DO_PAPEL, level: 1 })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Começar' })).toBeNull()
+    expect(screen.queryByText(/sair desta aba/i)).toBeNull()
+    expect(screen.queryByText('Antes de começar')).toBeNull()
+    expect(screen.queryAllByRole('radio')).toHaveLength(0)
+    expect(posts(rede)).toEqual([])
+  })
+
+  it('o dia é o da janela da aplicação: nem a hora da leitura da folha, nem a versão do caderno, nem o relógio do computador chegam à tela do aluno, antes e depois da aprovação', async () => {
+    // O computador está em 10/11 (antes de hoje, para a sessão de teste não vencer), a leitura da folha foi em 12/11 às 20:00 (`tempo.agora`) e o caderno é a versão 2: nada disso pode virar o "<dia>" nem aparecer.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-10T15:00:00.000Z') })
+    try {
+      const antes = emDois(2)
+      const redeAntes = fakeNetwork()
+      redeAntes.responderPor(`/v1/atividades-aplicadas/${antes}/prova`, papelAntesDaAprovacao(antes, { versao: 2, lidaEm: '2026-11-12T20:00:00.000Z' }))
+      montarAPorta(antes)
+      await screen.findByRole('heading', { name: 'Prova no papel · 24/11' })
+      const textoAntes = document.body.textContent ?? ''
+      expect(textoAntes).not.toMatch(/\bvers[ãa]o\b|\bcaderno\b|\bfolha\b|\blida\b/i)
+      expect(textoAntes).not.toContain('12/11')
+      expect(textoAntes).not.toContain('10/11')
+      expect(textoAntes).not.toMatch(/20:00|15:00/)
+      cleanup()
+
+      const depois = emDois(3)
+      const redeDepois = fakeNetwork()
+      redeDepois.responderPor(`/v1/atividades-aplicadas/${depois}/prova`, papelAprovado(depois, [{ questao: 3, alternativa: 1, sequencia: 1 }], { questoes: CADERNO, versao: 2, tempo: { limiteEm: null, agora: '2026-11-12T20:00:00.000Z', envio: 'papel' } }))
+      // A aprovação é em 28/11, e a janela, em 24/11: o rótulo que diz 24/11 não pode ter saído do diagnóstico.
+      redeDepois.responderPor(`/v1/atividades-aplicadas/${depois}/meu-diagnostico`, diagnosticoDoPapel(depois, '2026-11-28T12:00:00.000Z'))
+      montarAPorta(depois)
+      await screen.findByRole('heading', { name: 'Prova no papel · 24/11' })
+      await screen.findByRole('region', { name: 'Seu resultado' })
+      const textoDepois = document.body.textContent ?? ''
+      expect(textoDepois).toContain('28/11')
+      expect(textoDepois).not.toMatch(/\bvers[ãa]o\b|\bcaderno\b|\blida\b/i)
+      expect(textoDepois).not.toContain('12/11')
+      expect(textoDepois).not.toContain('10/11')
+      expect(textoDepois).not.toMatch(/20:00|15:00/)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('outra janela, outro dia: o rótulo acompanha `abreEm` (26/11, e não o 24/11 das outras fixtures), e no horário da escola (23:30 de 27/11 em São Paulo é 02:30 UTC de 28/11)', async () => {
+    const janelas = [
+      { id: emDois(16), abreEm: '2026-11-26T13:00:00.000Z', fechaEm: '2026-11-26T14:40:00.000Z', dia: '26/11' },
+      { id: emDois(17), abreEm: '2026-11-28T02:30:00.000Z', fechaEm: '2026-11-28T04:00:00.000Z', dia: '27/11' },
+    ]
+    for (const { id, abreEm, fechaEm, dia } of janelas) {
+      const rede = fakeNetwork()
+      rede.responderPor(`/v1/atividades-aplicadas/${id}/prova`, papelAntesDaAprovacao(id, { janela: { abreEm, fechaEm } }))
+      montarAPorta(id)
+
+      expect(await screen.findByRole('heading', { name: `Prova no papel · ${dia}` })).toBeTruthy()
+      expect(screen.queryByRole('heading', { name: 'Prova no papel · 24/11' })).toBeNull()
+      cleanup()
+    }
+  })
+
+  it('lote aprovado: nenhum `POST comecar` sai, a prova é lida (porta e tela) e o diagnóstico aparece', async () => {
+    const id = emDois(5)
+    const rede = fakeNetwork()
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/prova`, papelAprovado(id, [{ questao: 3, alternativa: 1, sequencia: 1 }], { questoes: CADERNO }))
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/meu-diagnostico`, diagnosticoDoPapel(id))
+    montarAPorta(id)
+
+    expect(await screen.findByRole('region', { name: 'Seu resultado' })).toBeTruthy()
+    expect(posts(rede)).toEqual([])
+    expect(rede.chamadas.map(({ metodo, caminho }) => `${metodo} ${caminho.replace(/^.*\/v1/, '/v1')}`)).toEqual([`GET /v1/atividades-aplicadas/${id}/prova`, `GET /v1/atividades-aplicadas/${id}/prova`, `GET /v1/atividades-aplicadas/${id}/meu-diagnostico`])
+    expect(screen.queryByRole('button', { name: /enviar/i })).toBeNull()
+    expect(screen.queryAllByRole('radio')).toHaveLength(0)
+  })
+
+  it('a tela da atividade, com a porta dizendo papel, não chama `comecar` antes de ler a prova (o contrário do caso online)', async () => {
+    const id = emDois(6)
+    const rede = fakeNetwork()
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/prova`, papelAprovado(id, [], { questoes: CADERNO }))
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/meu-diagnostico`, diagnosticoDoPapel(id))
+    montar(id, { comecou: true, modo: 'papel_foto', janela: JANELA_DO_PAPEL })
+
+    await screen.findByRole('region', { name: 'Seu resultado' })
+    expect(rede.chamadas.map(({ metodo, caminho }) => `${metodo} ${caminho.replace(/^.*\/v1/, '/v1')}`)).toEqual([`GET /v1/atividades-aplicadas/${id}/prova`, `GET /v1/atividades-aplicadas/${id}/meu-diagnostico`])
+  })
+
+  it('a online que ainda não começou, sem janela, continua chamando `comecar` antes de ler, pela porta', async () => {
+    const id = emDois(7)
+    const rede = redeDaProva()
+    let leituras = 0
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/prova`, () => {
+      leituras += 1
+      // A primeira leitura é a da porta (ainda não começou); a segunda é a da tela, depois do `comecar`.
+      return leituras === 1 ? { status: 200, corpo: { comecou: false, modo: 'online_objetiva', atividadeAplicadaId: id, titulo: 'Lista sintética', janela: null, duracaoMin: null } } : prova(id)
+    })
+    montarAPorta(id)
+
+    expect(await screen.findByRole('radio', { name: /^B\./ })).toBeTruthy()
+    expect(posts(rede)).toEqual([`/v1/atividades-aplicadas/${id}/comecar`])
+  })
+
+  it('a prova online que já começou não chama `comecar` de novo: só lê a prova; e a do papel que ainda não começou também não o chama', async () => {
+    const online = emDois(13)
+    const redeOnline = fakeNetwork()
+    redeOnline.responderPor(`/v1/atividades-aplicadas/${online}/prova`, prova(online))
+    montar(online, { comecou: true, modo: 'online_objetiva', janela: null })
+    expect(await screen.findByRole('radio', { name: /^B\./ })).toBeTruthy()
+    expect(posts(redeOnline)).toEqual([])
+    cleanup()
+
+    const papel = emDois(14)
+    const redeDoPapel = fakeNetwork()
+    redeDoPapel.responderPor(`/v1/atividades-aplicadas/${papel}/prova`, papelAntesDaAprovacao(papel))
+    montar(papel, { comecou: false, modo: 'papel_foto', janela: JANELA_DO_PAPEL })
+    expect(await screen.findByText('Esta atividade não está disponível')).toBeTruthy()
+    expect(posts(redeDoPapel)).toEqual([])
+  })
+
+  it('a prova no papel nunca vai para a tela de foco nem para as questões, mesmo que a leitura venha aberta, com limite e sem envio: só o resultado', async () => {
+    const id = emDois(15)
+    const rede = fakeNetwork()
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/prova`, papelAprovado(id, [{ questao: 3, alternativa: 1, sequencia: 1 }], { questoes: CADERNO, estado: 'aberta', tempo: { limiteEm: '2099-01-01T00:00:00.000Z', agora: '2026-11-24T15:00:00.000Z', envio: 'papel' } }))
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/meu-diagnostico`, diagnosticoDoPapel(id))
+    const localizacao = montarAPorta(id)
+
+    expect(await screen.findByRole('region', { name: 'Seu resultado' })).toBeTruthy()
+    expect(localizacao.history?.at(-1)).toBe(`/aluno/atividades/${id}`)
+    expect(screen.queryAllByRole('radio')).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: /enviar/i })).toBeNull()
+  })
+
+  it('a rota de foco (`/prova`) digitada no papel volta para a porta, sem `ProvaAberta`, antes e depois da aprovação', async () => {
+    const casos = [
+      { id: emDois(8), lida: (id: string) => papelAntesDaAprovacao(id) },
+      { id: emDois(9), lida: (id: string) => papelAprovado(id, [{ questao: 3, alternativa: 1, sequencia: 1 }], { questoes: CADERNO }) },
+    ]
+    for (const { id, lida } of casos) {
+      const rede = fakeNetwork()
+      rede.responderPor(`/v1/atividades-aplicadas/${id}/prova`, lida(id))
+      const localizacao = memoryLocation({ path: `/aluno/prova/${id}`, record: true })
+      renderScreen(
+        <Router hook={localizacao.hook}>
+          <ProvaEmFoco atividadeAplicadaId={id} />
+        </Router>,
+      )
+
+      await waitFor(() => expect(localizacao.history?.at(-1)).toBe(`/atividades/${id}`))
+      expect(document.querySelector('[data-prova-em-foco]')).toBeNull()
+      expect(screen.queryAllByRole('radio')).toHaveLength(0)
+      // Nem o tempo foi pedido: a tela de foco nunca abriu.
+      expect(rede.chamadas.some(({ caminho }) => caminho.endsWith('/tempo'))).toBe(false)
+      expect(posts(rede)).toEqual([])
+      cleanup()
+    }
+  })
+
+  it('a anulada diz "Anulada (conta como erro)" e não "Ficou em branco"; o branco do mesmo aluno continua em branco, e nenhum dos dois diz "Você marcou"', async () => {
+    const id = emDois(10)
+    const rede = fakeNetwork()
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/prova`, papelAprovado(id, [{ questao: 3, alternativa: 1, sequencia: 1 }], { questoes: CADERNO }))
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/meu-diagnostico`, diagnosticoDoPapel(id))
+    montarAPorta(id)
+
+    const itens = await itensCorrigidos()
+    expect(itens).toHaveLength(3)
+    // Na ordem do caderno: a original 3, a 1 (anulada) e a 2 (em branco).
+    const [letra, anulada, branco] = itens
+    expect(anulada?.textContent).toContain('Anulada (conta como erro)')
+    expect(anulada?.textContent).not.toContain('Ficou em branco')
+    expect(anulada?.textContent).not.toContain('Você marcou')
+    expect(anulada?.textContent).toContain('A resposta é: B. Cinco')
+    expect(branco?.textContent).toContain('Ficou em branco')
+    expect(branco?.textContent).not.toContain('Anulada')
+    expect(branco?.textContent).not.toContain('Você marcou')
+    expect(letra?.textContent).toContain('Você marcou: B. Cinco')
+    expect(letra?.textContent).toContain('Para rever')
+  })
+
+  it('a posição é a do caderno do aluno (a original 3 é a "Questão 1"), e a numeração original não aparece', async () => {
+    const id = emDois(11)
+    const rede = fakeNetwork()
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/prova`, papelAprovado(id, [{ questao: 3, alternativa: 1, sequencia: 1 }], { questoes: CADERNO }))
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/meu-diagnostico`, diagnosticoDoPapel(id))
+    montarAPorta(id)
+
+    const itens = await itensCorrigidos()
+    // O diagnóstico traz a 1, a 2 e a 3 (a ordem original); a tela os põe na ordem do caderno: 3, 1, 2.
+    expect(itens.map((item) => item.textContent?.match(/^Questão (\d)/)?.[1])).toEqual(['1', '2', '3'])
+    expect(itens[0]?.textContent).toContain('A certa é a terceira.')
+    expect(itens[1]?.textContent).toContain('A certa é a segunda.')
+    expect(itens[2]?.textContent).toContain('A certa é a primeira.')
+  })
+
+  it('o resultado diz "Prova no papel · 24/11" e não "Você respondeu", "Enviada em" nem "Atividade enviada"', async () => {
+    const id = emDois(12)
+    const rede = fakeNetwork()
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/prova`, papelAprovado(id, [{ questao: 3, alternativa: 1, sequencia: 1 }], { questoes: CADERNO }))
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/meu-diagnostico`, diagnosticoDoPapel(id))
+    montarAPorta(id)
+
+    await screen.findByRole('region', { name: 'Seu resultado' })
+    expect(screen.getByRole('heading', { name: 'Prova no papel · 24/11' })).toBeTruthy()
+    expect(screen.queryByText(/Você respondeu/)).toBeNull()
+    expect(screen.queryByText(/Enviada em/)).toBeNull()
+    expect(screen.queryByText('Atividade enviada')).toBeNull()
+    expect(screen.queryByText('Quem dá a aula encerrou esta atividade')).toBeNull()
+    expect(comemoracoes()).toHaveLength(0)
   })
 })

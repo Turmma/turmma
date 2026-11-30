@@ -1,6 +1,6 @@
 import { type ProvaResponse, type QuestaoSalvaResponse, type RespostaSalva } from '@educa/shared'
 import type { QueryClient } from '@tanstack/react-query'
-import { responderQuestao, provaQueryOptions } from '../../api/atividades-do-aluno'
+import { responderQuestao, provaQueryKey } from '../../api/atividades-do-aluno'
 import { MINHAS_ATIVIDADES_QUERY_KEY } from '../../api/chaves-do-aluno'
 import { estourouNoCliente } from '../../api/client'
 import { codigoDoErro } from '../../api/ciclo-de-execucao'
@@ -215,7 +215,7 @@ export function filaDaAtividade(cliente: QueryClient, atividadeAplicadaId: strin
     // Quem é o aluno vem do `/v1/eu` desta sessão, no cache: ele sai com a troca de sessão, ao contrário do que a aba lembra.
     espelho: { atividade: atividadeAplicadaId, dono: () => cliente.getQueryData(euQueryOptions.queryKey)?.usuarioId },
     aoSalvar: (salva) => {
-      cliente.setQueryData(provaQueryOptions(atividadeAplicadaId).queryKey, (prova) => (prova === undefined ? prova : provaComRespostaSalva(prova, salva)))
+      cliente.setQueryData<ProvaResponse>(provaQueryKey(atividadeAplicadaId), (prova) => (prova === undefined ? prova : provaComRespostaSalva(prova, salva)))
       // A lista de atividades conta as respondidas: ela é lida de novo quando o aluno voltar a ela.
       void cliente.invalidateQueries({ queryKey: MINHAS_ATIVIDADES_QUERY_KEY, refetchType: 'none' })
     },

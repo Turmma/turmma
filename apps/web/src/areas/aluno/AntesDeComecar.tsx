@@ -1,7 +1,6 @@
 import { ErrorCode, type ProvaAntesDeComecarResponse, type ProvaEmAndamentoResponse, type ProvaOnlineResponse } from '@educa/shared'
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
-import { ArrowLeft } from 'lucide-react'
-import { Link, Redirect, useLocation } from 'wouter'
+import { Redirect, useLocation } from 'wouter'
 import { comecarProva, provaEmFocoQueryOptions, provaLidaQueryOptions, provaSemOTempo, tempoDaProvaQueryOptions, tempoLido } from '../../api/atividades-do-aluno'
 import { MINHAS_ATIVIDADES_QUERY_KEY } from '../../api/chaves-do-aluno'
 import { ApiError, errorMessage } from '../../api/client'
@@ -10,10 +9,12 @@ import { Card } from '../../components/ui/Card'
 import { Page } from '../../components/ui/Page'
 import { EmptyState, LoadingState } from '../../components/states'
 import { usePageTitle } from '../../document-title'
-import { ALUNO_ROUTES, caminhoDaProvaDoAluno } from '../../paths'
+import { caminhoDaProvaDoAluno } from '../../paths'
 import { textoDoErroDaProva } from './atividade'
 import { diaEHoraNaEscola, horaNaEscola, situacaoDaJanela } from './atividades'
 import Atividade from './Atividade'
+import { ProvaNoPapel } from './prova-no-papel/ProvaNoPapel'
+import { VoltarParaTarefas } from './VoltarParaTarefas'
 import { useAgora } from './use-agora'
 
 /**
@@ -22,15 +23,9 @@ import { useAgora } from './use-agora'
  * - **A prova que ainda não começou, com janela** (`comecou: false`): "Antes de começar", com a duração, o aviso de que sair da aba aparece para o professor (D70) e como sair. Só o "Começar" cria a
  *   tentativa; nenhuma questão aparece antes dele.
  * - **A prova em andamento**: a tela de foco. Voltar à atividade depois do "Sair da prova" leva de volta a ela, com o mesmo relógio.
- * - **Tudo o mais** (a atividade sem prova online, e a prova que já foi enviada ou encerrada) é a tela de hoje, `Atividade`.
+ * - **A prova no papel que ainda não tem o lote aprovado**: `ProvaNoPapel`, "Prova no papel · dia", sem "Começar" (prova-no-papel, 18.0).
+ * - **Tudo o mais** (a atividade sem prova online, a prova que já foi enviada ou encerrada, e a do papel depois da aprovação) é a tela de hoje, `Atividade`, que recebe o que a porta leu.
  */
-
-const VOLTAR = (
-  <Link to={ALUNO_ROUTES.atividades} className="inline-flex min-h-11 items-center gap-2 self-start text-caramelo-texto underline">
-    <ArrowLeft aria-hidden="true" size={18} />
-    Voltar para Tarefas
-  </Link>
-)
 
 /** O que a tela diz da janela, **pelo relógio deste computador** (o servidor tem a palavra final: `PROVA_FORA_DA_JANELA` diz o mesmo): "Esta prova abre em 24/11 às 10:00" ou "Esta prova fechou às 11:40". */
 function textoDaJanela(janela: ProvaAntesDeComecarResponse['janela'], agora: number): string | undefined {
@@ -77,7 +72,7 @@ export function AntesDeComecar({ antes }: { antes: ProvaAntesDeComecarResponse }
   const aberta = janela === undefined
 
   return (
-    <Page titulo={antes.titulo} objeto antes={VOLTAR} largura="leitura">
+    <Page titulo={antes.titulo} objeto antes={<VoltarParaTarefas />} largura="leitura">
       <Card titulo="Antes de começar" className="flex flex-col gap-3">
         {antes.duracaoMin !== null && <p className="text-base text-tinta">{`Esta prova tem ${String(antes.duracaoMin)} minutos, contados a partir de Começar.`}</p>}
         {antes.janela !== null && aberta && <p className="text-base text-tinta">{`Ela fecha às ${horaNaEscola(antes.janela.fechaEm)}.`}</p>}
@@ -107,7 +102,7 @@ export function AntesDeComecar({ antes }: { antes: ProvaAntesDeComecarResponse }
 function PortaSemDados({ lida }: { lida: UseQueryResult<ProvaOnlineResponse, unknown> }) {
   const naoEncontrada = lida.error instanceof ApiError && lida.error.codigo === ErrorCode.NAO_ENCONTRADO
   return (
-    <Page titulo="Atividade" antes={VOLTAR} largura="leitura">
+    <Page titulo="Atividade" antes={<VoltarParaTarefas />} largura="leitura">
       {lida.isPending && <LoadingState rotulo="Carregando a atividade…" />}
       {naoEncontrada && <EmptyState titulo="Esta atividade não está disponível" descricao="Ela pode ser de outra turma, ou o endereço está errado. As tarefas da sua turma estão em Tarefas." />}
       {lida.isError && !naoEncontrada && (
@@ -124,9 +119,9 @@ function PortaSemDados({ lida }: { lida: UseQueryResult<ProvaOnlineResponse, unk
   )
 }
 
-/** Em andamento e com tempo (a prova online) e ainda aberta: a tela de foco. Sem limite (a atividade de antes da prova online), enviada ou encerrada, a tela de hoje. */
+/** Em andamento e com tempo (a prova online) e ainda aberta: a tela de foco. Sem limite (a atividade de antes da prova online), enviada ou encerrada, a tela de hoje. A prova no papel nunca tem tela de foco (prova-no-papel, 18.0). */
 function estaEmProva(dados: ProvaEmAndamentoResponse): boolean {
-  return dados.tempo.limiteEm !== null && dados.enviadaEm === null && dados.estado === 'aberta'
+  return dados.modo === 'online_objetiva' && dados.tempo.limiteEm !== null && dados.enviadaEm === null && dados.estado === 'aberta'
 }
 
 /** A porta de entrada de `/aluno/atividades/:id` (a rota usa esta). */
@@ -134,6 +129,8 @@ export default function AbrirAtividade({ atividadeAplicadaId }: { atividadeAplic
   const lida = useQuery(provaLidaQueryOptions(atividadeAplicadaId))
   const dados = lida.data
   if (dados === undefined) return <PortaSemDados lida={lida} />
-  if (!dados.comecou) return dados.janela === null ? <Atividade atividadeAplicadaId={atividadeAplicadaId} /> : <AntesDeComecar antes={dados} />
-  return estaEmProva(dados) ? <Redirect to={caminhoDaProvaDoAluno(atividadeAplicadaId)} replace /> : <Atividade atividadeAplicadaId={atividadeAplicadaId} />
+  // A prova no papel, antes da aprovação do lote: "Prova no papel · dia", sem "Começar" (RF17). O modo vem antes da janela: o papel sempre a tem, e não é "Antes de começar".
+  if (!dados.comecou && dados.modo === 'papel_foto') return <ProvaNoPapel antes={dados} />
+  if (!dados.comecou) return dados.janela === null ? <Atividade atividadeAplicadaId={atividadeAplicadaId} porta={dados} /> : <AntesDeComecar antes={dados} />
+  return estaEmProva(dados) ? <Redirect to={caminhoDaProvaDoAluno(atividadeAplicadaId)} replace /> : <Atividade atividadeAplicadaId={atividadeAplicadaId} porta={dados} />
 }

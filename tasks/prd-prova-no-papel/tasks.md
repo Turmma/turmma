@@ -101,10 +101,10 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
   - [x] 17.2 `Aprovar.tsx`: lida, conferida, à mão; anuladas por questão; `docs/interface.md`
   - [x] 17.3 Testes
 
-- [ ] **18.0 — A tela do aluno na prova no papel, e o caminho feliz de ponta a ponta**
-  - [ ] 18.1 `ProvaNoPapel` antes da aprovação; o resultado depois, sem `comecar`
-  - [ ] 18.2 `docs/interface.md` §2 e o roteiro da demonstração conferido
-  - [ ] 18.3 Testes: RF17 na tela; o e2e `chromebook` do `cenarios.md` §7
+- [x] **18.0 — A tela do aluno na prova no papel, e o caminho feliz de ponta a ponta**
+  - [x] 18.1 `ProvaNoPapel` antes da aprovação; o resultado depois, sem `comecar`
+  - [x] 18.2 `docs/interface.md` §2 e o roteiro da demonstração conferido
+  - [x] 18.3 Testes: RF17 na tela; o e2e `chromebook` do `cenarios.md` §7
 
 - [ ] **19.0 — O leitor calibrado nas 24 folhas reais, com a taxa declarada e o tempo do RF10**
   - [ ] 19.1 O Joaquim imprime, preenche e fotografa as 24 folhas (`cenarios.md` §3)

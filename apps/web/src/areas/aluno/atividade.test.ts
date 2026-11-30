@@ -21,7 +21,9 @@ import {
   questaoValida,
   respostasSalvas,
   resultadoNaTela,
+  ROTULO_DA_ANULADA,
   ROTULO_DE_VOLTAR_AS_TAREFAS,
+  rotuloDaProvaNoPapel,
   rotuloNoMapa,
   textoDasEmBranco,
   textoDasRespondidas,
@@ -340,5 +342,18 @@ describe('os textos da prova em tela de foco (cenarios.md, seção 4)', () => {
     expect(textoDoEnvioQueFalhou(new ApiError(ErrorCode.INDISPONIVEL_TENTE_DE_NOVO))).toBe(TEXTO_DO_ENVIO_QUE_NAO_SAIU)
     expect(TEXTO_DO_ENVIO_QUE_NAO_SAIU).toBe('Não deu para enviar agora. Suas respostas estão guardadas; tente de novo em instantes. O tempo da queda volta para você.')
     expect(textoDoEnvioQueFalhou(new ApiError(ErrorCode.LIMITE_EXCEDIDO))).toBe(TEXTO_DE_AGUARDE)
+  })
+})
+
+describe('a prova no papel na tela do aluno (prova-no-papel, 18.0; RF17)', () => {
+  it('o rótulo diz o dia da janela da aplicação, no fuso da escola, e de mais nada; sem janela, só "Prova no papel"', () => {
+    expect(rotuloDaProvaNoPapel({ abreEm: '2026-11-24T13:00:00.000Z' })).toBe('Prova no papel · 24/11')
+    // A janela que abre às 23:30 de São Paulo (02:30 UTC do dia seguinte) é do dia de São Paulo.
+    expect(rotuloDaProvaNoPapel({ abreEm: '2026-11-25T02:30:00.000Z' })).toBe('Prova no papel · 24/11')
+    expect(rotuloDaProvaNoPapel(null)).toBe('Prova no papel')
+  })
+
+  it('a anulada diz que conta como erro', () => {
+    expect(ROTULO_DA_ANULADA).toBe('Anulada (conta como erro)')
   })
 })

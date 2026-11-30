@@ -668,6 +668,13 @@ uma linha de Eu, e o "Sair" fica à vista na casca em todo lugar e também é um
   a um aviso que se lê na hora, com o número das respostas que ainda não chegaram. **A prova embaralhada** (a ordem das questões e das alternativas é a do aluno) mostra as
   letras na ordem que ele vê, e o que a tela manda e o diagnóstico mostram é pelo índice original da alternativa. Acessibilidade: o relógio **não** fica em região viva
   (leria sozinho a cada minuto); o leitor de tela recebe um aviso educado a 10, 5 e 1 min, e o fim é o único aviso imediato
+- **A prova no papel, do lado do aluno** (prova-no-papel, tarefa 18.0; RF17; D83). **Antes de a professora aprovar o lote**, a atividade abre em **"Prova no papel · 24/11"**, sem "Começar", sem o aviso
+  da aba, sem relógio e sem questão: "Esta prova é feita no papel, na sala. Não há o que responder aqui." e "O resultado aparece aqui depois que quem dá a aula aprovar a correção." Aluno com a folha lida, aluno
+  ausente e prova encerrada com o lote pendente veem **a mesma tela**: a leitura da folha é ato da professora, e o aluno não a vê. **O dia é o da janela da aplicação** (`abreEm`, no fuso da escola) e de mais nada: nem a hora
+  em que a folha foi lida, nem a versão do caderno, nem o relógio do computador chegam à tela. O endereço da tela de foco (`/aluno/prova/:id`) digitado no papel volta para esta tela, antes e depois da aprovação. **Depois da aprovação**,
+  o aluno que teve a folha lida vê **"Seu resultado"** como o da prova online corrigida: o diagnóstico de hoje, por habilidade e questão por questão, **na posição do caderno dele** (a numeração original não aparece); o cartão
+  do alto diz **"Prova no papel · 24/11"** no lugar de "Você respondeu" e "Enviada em", e a questão que a professora anulou diz **"Anulada (conta como erro)"**, nunca "Ficou em branco" (o branco continua dizendo isso). O aluno
+  que ficou sem folha lida segue em "Prova no papel · 24/11", sem resultado. A tela não fala em nota nem em versão, e nenhum `comecar` sai: a rota recusa no papel, e só a prova online que ainda não começou o chama
 - **Eu** é **"Como estou indo"**, só do próprio aluno: uma linha por tarefa de correção aprovada,
   com "N de M certas" e as habilidades a rever (a questão sem habilidade da BNCC conta no "N de M", e **não ganha linha** em
   "Para rever": a API só manda habilidade com código, D66; classificacao-bncc, 12.0); as linhas **Privacidade** ("Meus dados", do F3),

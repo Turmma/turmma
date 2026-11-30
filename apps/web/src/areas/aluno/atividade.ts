@@ -1,7 +1,8 @@
-import { ErrorCode, type MeuDiagnosticoResponse, type ProvaResponse, type QuestaoDaProva } from '@educa/shared'
+import { ErrorCode, type MeuDiagnosticoResponse, type ProvaAntesDeComecarResponse, type ProvaResponse, type QuestaoDaProva } from '@educa/shared'
 import type { TempoLido } from '../../api/atividades-do-aluno'
 import { ApiError } from '../../api/client'
 import { formatQuantity } from '../../format'
+import { diaNaEscola } from './atividades'
 import { pendenteDaQuestao, type EstadoDaFila } from './respostas'
 
 /**
@@ -100,6 +101,21 @@ export const ROTULO_DE_VOLTAR_AS_TAREFAS = 'Voltar às tarefas'
 export function comemoracaoNaTela(entregueAgora: boolean, prova: Pick<ProvaResponse, 'enviadaEm'>, resultado: ResultadoNaTela): boolean {
   return entregueAgora && prova.enviadaEm !== null && resultado.tipo !== 'pronto'
 }
+
+/**
+ * A prova no papel na tela do aluno (prova-no-papel, 18.0; RF17): o rótulo "Prova no papel · 24/11". **O dia é o da janela da aplicação** (`abreEm`, no fuso da escola), e de mais nada: nem a hora em que a folha foi lida, nem a versão do
+ * caderno, nem o relógio do computador. O aluno não vê nenhum dos dois (a leitura é ato da professora, e a versão é do caderno). Sem janela, só "Prova no papel".
+ */
+export function rotuloDaProvaNoPapel(janela: Pick<NonNullable<ProvaAntesDeComecarResponse['janela']>, 'abreEm'> | null): string {
+  return janela === null ? 'Prova no papel' : `Prova no papel · ${diaNaEscola(janela.abreEm)}`
+}
+
+/** O que a tela diz do resultado de uma questão que a professora anulou na conferência: conta como erro, e não é "em branco" (RF8 define a anulada; RF17 a mostra ao aluno, depois da aprovação; D83). */
+export const ROTULO_DA_ANULADA = 'Anulada (conta como erro)'
+
+export const TEXTO_DA_PROVA_NO_PAPEL = 'Esta prova é feita no papel, na sala. Não há o que responder aqui.'
+export const TEXTO_DA_ESPERA_DO_PAPEL = 'O resultado aparece aqui depois que quem dá a aula aprovar a correção.'
+export const TEXTO_DO_PAPEL_JA_CORRIGIDO = 'Você fez esta prova no papel. Não dá mais para mudar as respostas.'
 
 /** As letras das alternativas, na ordem do índice do contrato (0 a 3). */
 export const LETRAS_DAS_ALTERNATIVAS = ['A', 'B', 'C', 'D'] as const

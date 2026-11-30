@@ -54,6 +54,12 @@ export function diaEHoraNaEscola(iso: string): string {
   return `${day}/${month} às ${hour}:${minute}`
 }
 
+/** "24/11": o dia da escola. */
+export function diaNaEscola(iso: string): string {
+  const { day, month } = partesNaEscola(iso)
+  return `${day}/${month}`
+}
+
 /** "11:40": a hora da escola. */
 export function horaNaEscola(iso: string): string {
   const { hour, minute } = partesNaEscola(iso)

@@ -1,9 +1,9 @@
 import { ErrorCode, ROTULO_SEM_HABILIDADE, type MeuDiagnosticoResponse, type ProvaResponse } from '@educa/shared'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, Check, CircleAlert, MessageCircleQuestion } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'wouter'
-import { meuDiagnosticoQueryOptions, provaQueryOptions, sendAtividade } from '../../api/atividades-do-aluno'
+import { meuDiagnosticoQueryOptions, provaQueryKey, provaQueryOptions, sendAtividade, type PortaDaProva } from '../../api/atividades-do-aluno'
 import { MINHAS_ATIVIDADES_QUERY_KEY } from '../../api/chaves-do-aluno'
 import { ApiError, errorMessage } from '../../api/client'
 import { euQueryOptions } from '../../api/eu'
@@ -44,30 +44,26 @@ import {
   questaoValida,
   respostasSalvas,
   resultadoNaTela,
+  ROTULO_DA_ANULADA,
   ROTULO_DE_VOLTAR_AS_TAREFAS,
+  rotuloDaProvaNoPapel,
   rotuloNoMapa,
   textoDasEmBranco,
   textoDasRespondidas,
   textoDoAcerto,
   textoDoEnvioQueFalhou,
   TEXTO_DA_MARCA,
+  TEXTO_DO_PAPEL_JA_CORRIGIDO,
   TEXTO_DE_SAIR_DA_PROVA,
   type MarcaDaQuestao,
 } from './atividade'
 import { AVISO_DA_AVALIACAO, TEXTO_DA_ESPERA_PELA_CORRECAO } from './atividades'
 import { filaDaAtividade, type FilaDeRespostas } from './fila-de-respostas'
 import { alteradaEmOutraJanela, type EstadoDaFila } from './respostas'
+import { VoltarParaTarefas } from './VoltarParaTarefas'
 
 /** O aluno não alcança o título do material (`GET /v1/materiais` é do professor e da coordenação): o chip diz a página. */
 const SEM_TITULOS = {}
-
-const VOLTAR = (
-  // Relativo à área: o `Route` aninhado em `/aluno` resolve o `to` a partir da base dela.
-  <Link to={ALUNO_ROUTES.atividades} className="inline-flex min-h-11 items-center gap-2 self-start text-caramelo-texto underline">
-    <ArrowLeft aria-hidden="true" size={18} />
-    Voltar para Tarefas
-  </Link>
-)
 
 /**
  * Quanto cabe da lista "Questão por questão" antes de ela rolar por dentro, a partir de 1024 px: o resto do resultado fica à vista na janela.
@@ -143,7 +139,7 @@ export function Respondendo({ emProva = false, prova, fila, estadoDaFila, focoDe
     onSuccess: (enviada) => {
       // Antes de a leitura da prova ganhar `enviadaEm` e esta fase sair do ar: a tela nunca passa pelo "enviada" sem saber que foi agora.
       aoEntregar()
-      cliente.setQueryData(provaQueryOptions(provaId).queryKey, (lida) => (lida === undefined ? lida : { ...lida, enviadaEm: enviada.enviadaEm }))
+      cliente.setQueryData<ProvaResponse>(provaQueryKey(provaId), (lida) => (lida === undefined ? lida : { ...lida, enviadaEm: enviada.enviadaEm }))
       void cliente.invalidateQueries({ queryKey: MINHAS_ATIVIDADES_QUERY_KEY })
       definirConfirmando(false)
     },
@@ -151,7 +147,7 @@ export function Respondendo({ emProva = false, prova, fila, estadoDaFila, focoDe
       // A professora encerrou enquanto o diálogo estava aberto: a tela relê a atividade e mostra o que ficou.
       if (!(erro instanceof ApiError) || erro.codigo !== ErrorCode.ATIVIDADE_ENCERRADA) return
       definirConfirmando(false)
-      void cliente.invalidateQueries({ queryKey: provaQueryOptions(provaId).queryKey })
+      void cliente.invalidateQueries({ queryKey: provaQueryKey(provaId) })
     },
   })
 
@@ -313,6 +309,12 @@ export function Respondendo({ emProva = false, prova, fila, estadoDaFila, focoDe
   )
 }
 
+/** O que a questão que não foi acertada diz de si: a que a professora anulou no papel conta como erro e não é "em branco" (RF17); o branco e a errada são os de sempre. */
+function rotuloDaQuestaoErrada(questao: Pick<MeuDiagnosticoResponse['questoes'][number], 'alternativa' | 'anulada'>): string {
+  if (questao.anulada === true) return ROTULO_DA_ANULADA
+  return questao.alternativa === null ? 'Ficou em branco' : 'Para rever'
+}
+
 /**
  * O diagnóstico do próprio aluno, **que só existe depois de a professora aprovar a correção** (regra 70, item 3): os
  * acertos por habilidade e questão por questão, em contagem. **Sem nota, sem conceito, sem percentual e sem comparação
@@ -361,7 +363,7 @@ function Diagnostico({ diagnostico, prova }: { diagnostico: MeuDiagnosticoRespon
                   <li key={questao.numero} data-questao-corrigida={questao.correta ? 'certa' : 'outra'} className="flex min-w-0 flex-col items-start gap-1.5 rounded-controle border border-linha p-3">
                     <p className="flex min-w-0 flex-wrap items-center gap-2">
                       <span className="font-semibold text-tinta">Questão {posicaoDaQuestao(prova, questao.numero)}</span>
-                      {questao.correta ? <StatusBadge familia="ok">Você acertou</StatusBadge> : <StatusBadge familia="info">{questao.alternativa === null ? 'Ficou em branco' : 'Para rever'}</StatusBadge>}
+                      {questao.correta ? <StatusBadge familia="ok">Você acertou</StatusBadge> : <StatusBadge familia="info">{rotuloDaQuestaoErrada(questao)}</StatusBadge>}
                     </p>
                     {questao.alternativa !== null && <p className="min-w-0 break-words text-apoio">Você marcou: {comTexto(questao.alternativa)}</p>}
                     {!questao.correta && <p className="min-w-0 break-words text-apoio">A resposta é: {comTexto(questao.gabarito)}</p>}
@@ -381,21 +383,49 @@ function Diagnostico({ diagnostico, prova }: { diagnostico: MeuDiagnosticoRespon
 
 interface PropsDoFim {
   readonly prova: ProvaResponse
+  /** O que a porta leu: o modo e a janela. No papel, o cartão do fim diz "Prova no papel · <dia>" no lugar de "Você respondeu" e "Enviada em". */
+  readonly porta: PortaDaProva
   readonly estadoDaFila: EstadoDaFila
   /** O envio foi confirmado nesta tela, nesta abertura (estado de tela, `comemoracaoNaTela`). */
   readonly entregueAgora: boolean
 }
 
 /**
+ * O cartão do fim da atividade: no papel, "Prova no papel · <dia>" e que não dá mais para mudar; na online, quando foi enviada e quantas o aluno respondeu.
+ * As escolhas que o servidor não confirmou, e que o aluno precisa saber que se perderam, entram aqui também.
+ */
+function CartaoDoFim({ prova, porta, estadoDaFila }: Omit<PropsDoFim, 'entregueAgora'>) {
+  const noPapel = porta.modo === 'papel_foto'
+  const contagem = countRespostas(prova, { ...estadoDaFila, pendentes: [] })
+  const perdidas = avisoDeEscolhasPerdidas(estadoDaFila, (numero) => posicaoDaQuestao(prova, numero))
+  return (
+    <Card titulo={noPapel ? rotuloDaProvaNoPapel(porta.janela) : prova.enviadaEm === null ? 'Quem dá a aula encerrou esta atividade' : 'Atividade enviada'} className="flex flex-col gap-2">
+      {noPapel ? (
+        <p className="break-words text-apoio">{TEXTO_DO_PAPEL_JA_CORRIGIDO}</p>
+      ) : (
+        <p className="break-words text-apoio">
+          {prova.enviadaEm === null ? '' : `Enviada em ${formatDayAndTime(prova.enviadaEm)}. `}
+          Você respondeu {textoDasRespondidas(contagem)}. Não dá mais para mudar as respostas.
+        </p>
+      )}
+      {perdidas !== undefined && (
+        <p role="alert" className="rounded-controle bg-erro-cx p-3 break-words text-erro">
+          {perdidas}
+        </p>
+      )}
+    </Card>
+  )
+}
+
+/**
  * A atividade que não recebe mais resposta: enviada pelo aluno, ou encerrada pela professora. A tela **não deixa mudar
  * nada**, e do resultado diz só o que já pode ser dito: enquanto a correção não foi aprovada, que ela vai ser revista.
  */
-function SemMaisRespostas({ prova, estadoDaFila, entregueAgora }: PropsDoFim) {
-  const fase = faseDaAtividade(prova)
+function SemMaisRespostas({ prova, porta, estadoDaFila, entregueAgora }: PropsDoFim) {
+  const noPapel = porta.modo === 'papel_foto'
+  const fase = noPapel ? 'encerrada' : faseDaAtividade(prova)
   const diagnostico = useQuery(meuDiagnosticoQueryOptions(prova.atividadeAplicadaId))
   const resultado = resultadoNaTela(fase, diagnostico)
-  const contagem = countRespostas(prova, { ...estadoDaFila, pendentes: [] })
-  const perdidas = avisoDeEscolhasPerdidas(estadoDaFila, (numero) => posicaoDaQuestao(prova, numero))
 
   return (
     <>
@@ -407,17 +437,7 @@ function SemMaisRespostas({ prova, estadoDaFila, entregueAgora }: PropsDoFim) {
           </Link>
         </Card>
       )}
-      <Card titulo={prova.enviadaEm === null ? 'Quem dá a aula encerrou esta atividade' : 'Atividade enviada'} className="flex flex-col gap-2">
-        <p className="break-words text-apoio">
-          {prova.enviadaEm === null ? '' : `Enviada em ${formatDayAndTime(prova.enviadaEm)}. `}
-          Você respondeu {textoDasRespondidas(contagem)}. Não dá mais para mudar as respostas.
-        </p>
-        {perdidas !== undefined && (
-          <p role="alert" className="rounded-controle bg-erro-cx p-3 break-words text-erro">
-            {perdidas}
-          </p>
-        )}
-      </Card>
+      <CartaoDoFim prova={prova} porta={porta} estadoDaFila={estadoDaFila} />
 
       {resultado.tipo === 'carregando' && <LoadingState rotulo="Procurando o resultado…" />}
       {resultado.tipo === 'aguardando' && (
@@ -431,6 +451,22 @@ function SemMaisRespostas({ prova, estadoDaFila, entregueAgora }: PropsDoFim) {
   )
 }
 
+/** Os três estados de antes de haver atividade na tela: carregando, a que não existe para este aluno e o erro com "Tentar de novo". */
+function SemAtividade({ prova }: { prova: UseQueryResult<ProvaResponse, Error> }) {
+  const naoEncontrada = prova.error instanceof ApiError && prova.error.codigo === ErrorCode.NAO_ENCONTRADO
+  return (
+    <Page titulo="Atividade" antes={<VoltarParaTarefas />} largura="leitura">
+      {prova.isPending ? (
+        <LoadingState rotulo="Carregando a atividade…" />
+      ) : naoEncontrada ? (
+        <EmptyState titulo="Esta atividade não está disponível" descricao="Ela pode ser de outra turma, ou o endereço está errado. As tarefas da sua turma estão em Tarefas." />
+      ) : (
+        <ErrorState erro={prova.error} tentando={prova.isFetching} aoTentarDeNovo={() => void prova.refetch({ cancelRefetch: false })} />
+      )}
+    </Page>
+  )
+}
+
 /**
  * Uma atividade aberta pelo aluno (MVP, A3): respondendo, uma questão por vez; depois de enviada ou encerrada, o que
  * ficou e, **só depois de a professora aprovar a correção**, o diagnóstico por habilidade. Os quatro estados: carregando,
@@ -439,9 +475,9 @@ function SemMaisRespostas({ prova, estadoDaFila, entregueAgora }: PropsDoFim) {
  *
  * É tela de objeto: o título é o nome da atividade, e aparece.
  */
-export default function Atividade({ atividadeAplicadaId }: { atividadeAplicadaId: string }) {
+export default function Atividade({ atividadeAplicadaId, porta }: { atividadeAplicadaId: string; porta: PortaDaProva }) {
   const cliente = useQueryClient()
-  const prova = useQuery(provaQueryOptions(atividadeAplicadaId))
+  const prova = useQuery(provaQueryOptions(atividadeAplicadaId, porta))
   const fila = filaDaAtividade(cliente, atividadeAplicadaId)
   const estadoDaFila = useSyncExternalStore(fila.assinar, fila.read)
   // Quem é o aluno da sessão, lido do cache (a casca é quem busca o `/v1/eu`): `enabled: false` assina sem buscar de novo.
@@ -464,33 +500,21 @@ export default function Atividade({ atividadeAplicadaId }: { atividadeAplicadaId
   // O servidor recusou uma resposta porque a atividade foi encerrada: a tela relê a atividade, que agora diz isso.
   const encerradaNoServidor = estadoDaFila.falha === 'encerrada'
   useEffect(() => {
-    if (encerradaNoServidor) void cliente.invalidateQueries({ queryKey: provaQueryOptions(atividadeAplicadaId).queryKey })
+    if (encerradaNoServidor) void cliente.invalidateQueries({ queryKey: provaQueryKey(atividadeAplicadaId) })
   }, [encerradaNoServidor, cliente, atividadeAplicadaId])
 
-  if (prova.data === undefined) {
-    const naoEncontrada = prova.error instanceof ApiError && prova.error.codigo === ErrorCode.NAO_ENCONTRADO
-    return (
-      <Page titulo="Atividade" antes={VOLTAR} largura="leitura">
-        {prova.isPending ? (
-          <LoadingState rotulo="Carregando a atividade…" />
-        ) : naoEncontrada ? (
-          <EmptyState titulo="Esta atividade não está disponível" descricao="Ela pode ser de outra turma, ou o endereço está errado. As tarefas da sua turma estão em Tarefas." />
-        ) : (
-          <ErrorState erro={prova.error} tentando={prova.isFetching} aoTentarDeNovo={() => void prova.refetch({ cancelRefetch: false })} />
-        )}
-      </Page>
-    )
-  }
+  if (prova.data === undefined) return <SemAtividade prova={prova} />
 
   const dados = prova.data
   return (
-    <Page titulo={dados.titulo} objeto antes={VOLTAR} largura="leitura">
+    <Page titulo={dados.titulo} objeto antes={<VoltarParaTarefas />} largura="leitura">
       {/* Quem recebe o foco quando o botão de enviar some: sem isto ele cairia no `body` (regra 50, item 11). */}
       <div ref={topo} tabIndex={-1} className="flex min-w-0 flex-col gap-4">
-        {faseDaAtividade(dados) === 'respondendo' ? (
+        {/* No papel nada se responde na tela, nem com a atividade ainda "aberta" na leitura: só o resultado. */}
+        {porta.modo !== 'papel_foto' && faseDaAtividade(dados) === 'respondendo' ? (
           <Respondendo prova={dados} fila={fila} estadoDaFila={estadoDaFila} focoDepoisDeEnviar={() => topo.current?.focus()} aoEntregar={() => definirEntregueAgora(true)} />
         ) : (
-          <SemMaisRespostas prova={dados} estadoDaFila={estadoDaFila} entregueAgora={entregueAgora} />
+          <SemMaisRespostas prova={dados} porta={porta} estadoDaFila={estadoDaFila} entregueAgora={entregueAgora} />
         )}
       </div>
     </Page>
