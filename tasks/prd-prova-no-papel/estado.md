@@ -36,6 +36,7 @@ Contexto: PDF em `~/Documents/turmma-19-folhas/turma-19.pdf` (só as páginas 3,
 Opções: fotografar agora | adiar (a linha 3 fica parada; 5.0 e 12.0 não dependem e seguem)
 Recomendo: fotografar quando der; só a 19.0 depende disso, as linhas 1 e 2 correm.
 ## O que falhou
+- 30/11: o portão da 13.0 morreu na fila de carga às 23:39 sem aviso, e o waiter do Implementador 3 esperou um `fim` que não veio até 03:15 (achado pela vigia). Para a retro: o waiter conferir que o processo do portão ainda vive.
 - 30/11 ~01:35: esteira VERMELHA em `185b47d0` (15.0), execução 46349831906, e2e 11/12: `professor-painel-no-papel.spec.ts:254` (segunda pessoa na mesma aba). Correção `e2e-painel-no-papel-segunda-pessoa` na linha 1.
 - 29/11: esteira vermelha em `841cfde` (1.0): `prova-online.int.test.ts` exige que todo check do schema esteja na 0068, e o `tentativa_atividade_envio_valido` da 1.0 não está. Correção `check-envio-na-0068` na linha 1.
 - 29/11: esteira vermelha em `4c678644` (3.0): 5 casos de `apps/worker/test/encerrar-provas.int.test.ts` (da 1.0) recusados pelo trigger `exigir_modo_e_versoes_imutaveis` da 3.0, e o EXPLAIN dos índices. Correção `encerrar-provas-com-modo-imutavel` na linha 3.
@@ -43,6 +44,7 @@ Recomendo: fotografar quando der; só a 19.0 depende disso, as linhas 1 e 2 corr
 - 29/11 15:15: a 4.0 ficou ~30 min parada num laço `until ! pgrep -f "scratchpad/rodar.ts"`, que casa com a própria linha e não sai (o corredor já tinha acabado). Matei o laço e avisei o Implementador.
 - 29/11 15:43: o `maestri ask` da `Mesa` (linha 1) falhou no socket, e a ordem de correção da 4.0 ficou 30 min sem chegar; repassada pela vigia às 16:17.
 ## O que decidi sem perguntar
+- 30/11 ~04:45: `DIVERGÊNCIA` de portão da 13.0: o lint varria `.processo/ordens/montar-papel.ts`, script temporário da Mesa 3 (ignorado pelo git, não ignorado pelo eslint). Movi o arquivo para o meu scratchpad em vez de abrir correção, e o Implementador 3 roda o portão de novo. Para a retro: o eslint ignorar `.processo/`, ou a Mesa guardar script fora do checkout.
 - 30/11 ~00:35: a 9.0 partiu com a nota da 15.0 sobre `questoes` ainda sem commit no L2; pedi ao Implementador que não a implemente e só confira `questoes` se a 15.0 já estiver na spec. O diagnóstico da 15.0 foi feito com o `Arquiteto` apontado para o checkout do L2, como manda o passo 3.
 - 29/11: o caso de versões acima de n! sem alternativas (`ENTRADA_INVALIDA` sem campo), que o Arquiteto deixou comigo: se a tela da 11.0 só mostrar o erro genérico, vira correção pequena depois do encontro da 11.0, sem interromper a tarefa em curso. No encontro, a 11.0 confirmou (Autoconferência 4: o 400 da API cai na falha geral): correção na linha 3, com frontend-reviewer, test-engineer, revisor-geral e conformidade-reviewer.
 - 29/11: linhas 2 e 3 abertas; o `recruit --replace` dos pares recusava pelo checkout antigo (F6, apagado), e uma pasta vazia temporária no caminho velho resolveu. A 8.0 e a 11.0 partiram antes da 3.0, que espera a decisão do Arquiteto.
