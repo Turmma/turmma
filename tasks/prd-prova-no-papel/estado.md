@@ -1,9 +1,9 @@
 # Estado da execução — prova-no-papel
 
 ## Agora
-- **Espero:** linha 1 (`Implementador`): 6.0, 1ª tentativa, partida às ~20:20 de 29/11, porte grande (finalidade das duas ações fica `null`, decisão do `Arquiteto` em `1569e1d1`); linha 2 (`Implementador 2`): 15.0, 1ª tentativa, partida às ~20:00 de 29/11, porte grande, com `DIVERGÊNCIA` de desenho (a tela de leitura não recebe o número de questões para a geometria): triada pelo `Arquiteto 2` (opção a: `GET /papel/folhas` ganha `questoes`; techspec §4 e §9 e `9_task.md` sem commit no L2, vão no commit da 15.0); `PEDIDO de retomada` enviado, espero o `RELATÓRIO`; linha 3 (`Implementador 3`): 19.0, 1ª tentativa, partida às 17:13: parada do Joaquim aberta na 19.1 (ver "Esperando o Joaquim"); o `Implementador 3` espera as fotos. Vigia ligada.
-- **Devo ainda:** M1 e M2 da retro da F6 ficam no `TODO.md`, por correção (fora desta spec). A referência da folha de resposta está em `docs/referencias/f6b/` (`3d951159`). Esteira: rodando em `b19a7397` (5.0, execução 46320605425); ler no próximo encontro. **Na partida da 17.0:** lembrar que o texto 'Os alunos estão respondendo…' e o botão 'Encerrar a atividade' do painel da atividade no papel ainda são os da online (aviso 2 da 12.0).
-- **Base:** `spec/prova-no-papel` em `1569e1d1`
+- **Espero:** linha 1 (`Implementador`): 7.0, 1ª tentativa, partida às ~21:55 de 29/11, porte grande; linha 2 (`Implementador 2`): 15.0, 1ª tentativa, partida às ~20:00 de 29/11, porte grande, retomada com a opção (a) da `DIVERGÊNCIA` (techspec §4 e §9 e `9_task.md` sem commit no L2, vão no commit da 15.0); **ESCALADA da Mesa 2** em 30/11 (test-engineer reprovou na r1 e na r2, infra-guardian na r2; ordem `.processo/ordens/15_task-r2.md` do L2): diagnóstico do `Arquiteto` em `.processo/ordens/diagnostico-15.md` do L2 (~00:14 de 30/11; desenho certo, não é bloqueio; substitui o item 1 da r2; regra na techspec §9 do L2, sem commit, vai no commit da 15.0); `PEDIDO de retomada` enviado ao `Implementador 2` (~00:20), mesma sessão, rodada 3 com revisor-geral, infra-guardian e test-engineer; linha 3 (`Implementador 3`): 13.0, 1ª tentativa, partida às ~22:20 de 29/11, porte pequeno. A 19.0 foi solta da linha 3 às ~22:18 (`linhas.ts abandonar 3`, árvore limpa, sem trabalho feito): parada na 19.1, volta à fila e parte quando as fotos chegarem; a 13.0 não depende dela (depende de 6.0 e 12.0). O Joaquim pediu às ~22:00 o PDF só com as 24 folhas: `~/Documents/turmma-19-folhas/turma-19-so-as-folhas.pdf`. Vigia ligada.
+- **Devo ainda:** M1 e M2 da retro da F6 ficam no `TODO.md`, por correção (fora desta spec). A referência da folha de resposta está em `docs/referencias/f6b/` (`3d951159`). Esteira: rodando em `078a82ec` (6.0, execução 46332020957); ler no próximo encontro. **Na partida da 17.0:** lembrar que o texto 'Os alunos estão respondendo…' e o botão 'Encerrar a atividade' do painel da atividade no papel ainda são os da online (aviso 2 da 12.0).
+- **Base:** `spec/prova-no-papel` em `078a82ec`
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -22,6 +22,7 @@
 | 5.0 | `19a68b1d` | Sonnet 5.5 | 2 | `DIVERGÊNCIA` de desenho triada pelo `Arquiteto` (opção A ampliada: as duas ações na lista por alvo, 7→9, migration 0072). 1ª: todos aprovaram, com recomendações; 2ª: todos aprovaram. Sem tela. TODO.md: 6 linhas, entre elas a `finalidade: null` das duas ações (decidir antes da 6.0) |
 
 ## Esperando o Joaquim
+- 19.1 (desde 29/11 ~17:30): imprimir, preencher e fotografar as 24 folhas; fotos em `~/Documents/turmma-19-folhas/fotos/`. Só a 19.0 depende.
 
 ## 29/11 ~17:30 — 19.1 fotos das folhas (linha 3)
 Decisão: imprimir, preencher e fotografar as 24 folhas da turma sintética, e avisar quando as fotos caírem.
