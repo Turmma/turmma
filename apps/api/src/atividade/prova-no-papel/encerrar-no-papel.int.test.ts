@@ -470,6 +470,26 @@ describe('encerrar a prova no papel: a correção pela numeração original e a 
       expect(respostas.filter((resposta) => 'anulada' in resposta)).toHaveLength(1)
       expect((aberta.corpo['destaque'] as { origem?: unknown }).origem).toEqual({ leitura: false, conferidas: [], manual: true })
     })
+
+    it('o lote do papel não traz "Saiu da aba": nem a contagem por aluno, nem na abertura do destaque, e o registro da validação não afirma que a coluna foi mostrada (D56, D70)', async () => {
+      const id = await aplicar({ gabarito: GABARITO_DE_20 })
+      // Ana é o destaque (a mesma letra em todas); Bia, de outra letra, é das outras. A prova é avaliativa, e a do papel não tem aba.
+      await lancarDoAluno(id, ana.usuarioId, GABARITO_DE_20.map((_, indice) => ({ posicao: indice + 1, marca: 'A' })))
+      await lancarDoAluno(id, bia.usuarioId, GABARITO_DE_20.map((_, indice) => ({ posicao: indice + 1, marca: indice % 2 === 0 ? 'A' : 'B' })))
+      await rotas.encerrar(a.professora, id)
+      const lote = await lerCorrecao(a.professora, id)
+      // Quem cai em "outras" depende do histórico de cada aluno: o que vale aqui são os dois da lista, e Ana, destaque pela mesma letra em todas.
+      expect([...lote.destaques, ...lote.outras]).toHaveLength(2)
+      expect(lote.destaques.map((destaque) => destaque.alunoId)).toContain(ana.usuarioId)
+      for (const correcao of [...lote.destaques, ...lote.outras]) expect(correcao).not.toHaveProperty('saidasDaAba')
+      const aberta = await rotas.abrirDestaque(a.professora, id, ana.usuarioId)
+      expect(aberta.status).toBe(200)
+      expect(aberta.corpo['destaque']).not.toHaveProperty('saidasDaAba')
+      const aprovado = loteAprovadoResponseSchema.parse((await aprovarOLote(rotas, a.professora, id)).corpo)
+      expect(aprovado.validacao.apresentado.saidaDaAbaMostrada).toBeUndefined()
+      const [gravada] = await sql<{ apresentado: Record<string, unknown> }>(`select v.apresentado from validacao_do_lote v where v.atividade_aplicada_id = $1`, [id])
+      expect(gravada?.apresentado).not.toHaveProperty('saidaDaAbaMostrada')
+    })
   })
 
   describe('a função de correção suspensa (RF15; `docs/aia/correcao-de-objetiva.md` 1.7, no papel)', () => {

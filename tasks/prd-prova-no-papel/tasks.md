@@ -96,10 +96,10 @@ recomendação foi manter uma spec só, com as telas e o leitor em linhas ao lad
   - [ ] 16.2 As duas leituras lado a lado
   - [ ] 16.3 Testes: RF8 e RF11 na tela
 
-- [ ] **17.0 — Encerrar no painel, e o lote com a origem e as anuladas**
-  - [ ] 17.1 "Encerrar e corrigir" com quantos ficam sem folha
-  - [ ] 17.2 `Aprovar.tsx`: lida, conferida, à mão; anuladas por questão; `docs/interface.md`
-  - [ ] 17.3 Testes
+- [x] **17.0 — Encerrar no painel, e o lote com a origem e as anuladas**
+  - [x] 17.1 "Encerrar e corrigir" com quantos ficam sem folha
+  - [x] 17.2 `Aprovar.tsx`: lida, conferida, à mão; anuladas por questão; `docs/interface.md`
+  - [x] 17.3 Testes
 
 - [ ] **18.0 — A tela do aluno na prova no papel, e o caminho feliz de ponta a ponta**
   - [ ] 18.1 `ProvaNoPapel` antes da aprovação; o resultado depois, sem `comecar`

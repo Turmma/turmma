@@ -50,8 +50,10 @@ export const SELO_DA_ATIVIDADE: Readonly<Record<EstadoDaAtividade, { readonly fa
 }
 
 /** O que a professora faz com a atividade nesse estado, em texto: é a frase do painel, logo abaixo da situação. */
-export function oQueFazer(aplicada: Pick<AtividadeAplicada, 'estado' | 'entrega' | 'participacao' | 'janela'>): string {
+export function oQueFazer(aplicada: Pick<AtividadeAplicada, 'estado' | 'entrega' | 'participacao' | 'janela' | 'modo'>): string {
   const estado = estadoDaAtividade(aplicada)
+  // A prova no papel tem janela (o dia), mas ninguém responde pelo sistema e nada a encerra sozinha (a rotina das vencidas a deixa de fora): "Os alunos estão respondendo" e "encerra sozinha" não são verdade nela (prova-no-papel, 17.0).
+  if (estado === 'aberta' && aplicada.modo === 'papel_foto') return TEXTO_DA_PROVA_NO_PAPEL_ABERTA
   // A prova com janela encerra sozinha quando a janela fecha, ou quando acaba o tempo de quem recebeu mais (Tech Spec §5.10, item 6); encerrar antes continua possível.
   if (estado === 'aberta' && hasJanela(aplicada)) return 'Os alunos estão respondendo. A prova encerra sozinha quando a janela fecha (ou quando acaba o tempo de quem recebeu mais), e o Assistente corrige. Se a turma terminar antes, você pode encerrar agora: as respostas param.'
   // A atividade sem janela (a avaliativa de antes da F6, e a prática) só termina quando a professora encerra.
@@ -60,6 +62,9 @@ export function oQueFazer(aplicada: Pick<AtividadeAplicada, 'estado' | 'entrega'
   if (estado === 'aprovada') return 'Você aprovou a correção. O diagnóstico por habilidade já chegou aos alunos da turma.'
   return TEXTO_SEM_CORRECAO[semCorrecao(aplicada) ?? 'correcao_suspensa']
 }
+
+/** O que fazer com a prova no papel aberta: imprimir, depois da prova ler as folhas e só então encerrar, o que fecha a leitura e corrige pelo gabarito, sem dizer "o Assistente corrige" (D83). */
+const TEXTO_DA_PROVA_NO_PAPEL_ABERTA = 'A prova é no papel. Imprima os cadernos e, depois da prova, leia as folhas. Quando terminar, encerre: a leitura fecha, a correção sai pelo gabarito e fica esperando você revisar e aprovar.'
 
 /** Os jeitos de ver a lista, quando ela é longa. "Para revisar" é a que tem correção esperando a professora. */
 export const FILTROS_DAS_ATIVIDADES = [

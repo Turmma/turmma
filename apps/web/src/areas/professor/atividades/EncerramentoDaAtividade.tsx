@@ -7,7 +7,9 @@ import { avisoDeQuemAindaFaz, hasAcompanhamento } from './prova-online'
 import { Button } from '../../../components/ui/Button'
 import { ConfirmDialog } from '../../../components/ui/overlays/ConfirmDialog'
 import { errorText } from '../../../components/error-text'
-import { EFEITO_DE_ENCERRAR, textoDeAlunos } from './aprovar'
+import { folhasQueryOptions } from '../prova-no-papel/api'
+import { textoDosSemFolha } from '../prova-no-papel/painel-no-papel'
+import { EFEITO_DE_ENCERRAR, EFEITO_DE_ENCERRAR_NO_PAPEL, ROTULO_DE_ENCERRAR_E_CORRIGIR, textoDeAlunos } from './aprovar'
 
 interface PropsDoEncerramento {
   readonly aplicada: AtividadeAplicada
@@ -20,11 +22,25 @@ interface PropsDoEncerramento {
   readonly focoDeReserva: () => void
 }
 
-/** O aviso de "N alunos ainda estão fazendo": a leitura só sai com a confirmação aberta e na prova com relógio, e vale a relida de agora (`staleTime: 0`). */
+/** O aviso de "N alunos ainda estão fazendo": a leitura só sai com a confirmação aberta e na prova com relógio, e vale a relida de agora (`staleTime: 0`). A prova no papel não tem relógio de aluno: o aviso dela é o das folhas. */
 function useAvisoDeQuemAindaFaz(aplicada: AtividadeAplicada, aberto: boolean): string | undefined {
-  const acompanhamento = useQuery({ ...acompanhamentoQueryOptions(aplicada.id), staleTime: 0, enabled: aberto && aplicada.estado === 'aberta' && hasAcompanhamento(aplicada) })
+  const noPapel = aplicada.modo === 'papel_foto'
+  const acompanhamento = useQuery({ ...acompanhamentoQueryOptions(aplicada.id), staleTime: 0, enabled: aberto && aplicada.estado === 'aberta' && !noPapel && hasAcompanhamento(aplicada) })
   const fazendo = (acompanhamento.data?.alunos ?? []).filter((aluno) => aluno.situacao === 'fazendo').length
   return avisoDeQuemAindaFaz(fazendo)
+}
+
+/** O que muda do texto entre a prova com relógio e a no papel: o botão e o diálogo, a linha da participação e o que acontece ao encerrar. */
+const TEXTOS_DA_ONLINE = { rotulo: 'Encerrar a atividade', participacao: 'Já enviaram', efeito: EFEITO_DE_ENCERRAR } as const
+const TEXTOS_DO_PAPEL = { rotulo: ROTULO_DE_ENCERRAR_E_CORRIGIR, participacao: 'Com respostas', efeito: EFEITO_DE_ENCERRAR_NO_PAPEL } as const
+
+/**
+ * O aviso de "N alunos ficam sem folha" (RF15): as contagens de `GET …/papel/folhas`, **relidas quando a confirmação abre** (`staleTime: 0`) e acompanhadas enquanto ela está aberta (a lista do painel se relê a cada 15 s,
+ * e é a mesma chave): o número que a professora lê é o de agora, e não o de quando abriu o painel. Sem leitura (a rede falhou), a confirmação segue sem a frase, e sem ninguém sem folha ela não diz zero.
+ */
+function useAvisoDeQuemFicaSemFolha(aplicada: AtividadeAplicada, aberto: boolean): string | undefined {
+  const folhas = useQuery({ ...folhasQueryOptions(aplicada.id), staleTime: 0, enabled: aberto && aplicada.modo === 'papel_foto' })
+  return folhas.data === undefined ? undefined : textoDosSemFolha(folhas.data.contagens)
 }
 
 /**
@@ -46,7 +62,11 @@ export function EncerramentoDaAtividade({ aplicada, nomeDaTurma, focoDeReserva }
   // A atividade como estava quando a confirmação abriu: a releitura troca o `aplicada` por baixo dela, e o resumo não pisca.
   const [aberto, definirAberto] = useState<AtividadeAplicada | undefined>(undefined)
   const decidindo = useRef(false)
-  const aviso = useAvisoDeQuemAindaFaz(aplicada, aberto !== undefined)
+  const noPapel = aplicada.modo === 'papel_foto'
+  const textos = noPapel ? TEXTOS_DO_PAPEL : TEXTOS_DA_ONLINE
+  const avisoDaOnline = useAvisoDeQuemAindaFaz(aplicada, aberto !== undefined)
+  const avisoDoPapel = useAvisoDeQuemFicaSemFolha(aplicada, aberto !== undefined)
+  const aviso = noPapel ? avisoDoPapel : avisoDaOnline
   const encerrar = useMutation({
     mutationFn: () => encerrarAtividade(aplicada.id),
     onSuccess: async () => {
@@ -73,7 +93,7 @@ export function EncerramentoDaAtividade({ aplicada, nomeDaTurma, focoDeReserva }
             definirAberto(aplicada)
           }}
         >
-          Encerrar a atividade
+          {textos.rotulo}
         </Button>
       )}
       {encerrar.isError && aberto === undefined && (
@@ -83,16 +103,16 @@ export function EncerramentoDaAtividade({ aplicada, nomeDaTurma, focoDeReserva }
       )}
       {aberto !== undefined && (
         <ConfirmDialog
-          titulo="Encerrar a atividade"
+          titulo={textos.rotulo}
           familia="oficial"
           resumo={[
             { rotulo: 'Atividade', valor: aberto.titulo },
             { rotulo: 'Turma', valor: nomeDaTurma },
-            { rotulo: 'Já enviaram', valor: `${String(aberto.participacao.enviaram)} de ${textoDeAlunos(aberto.participacao.alunos)}` },
+            { rotulo: textos.participacao, valor: `${String(aberto.participacao.enviaram)} de ${textoDeAlunos(aberto.participacao.alunos)}` },
           ]}
-          efeito={EFEITO_DE_ENCERRAR}
+          efeito={textos.efeito}
           {...(aviso === undefined ? {} : { aviso })}
-          rotuloDeConfirmar="Encerrar a atividade"
+          rotuloDeConfirmar={textos.rotulo}
           rotuloConfirmando="Encerrando…"
           aoConfirmar={confirmar}
           aoFechar={() => definirAberto(undefined)}

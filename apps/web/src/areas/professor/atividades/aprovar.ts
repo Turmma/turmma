@@ -1,4 +1,4 @@
-import { NOME_DO_MOTIVO_DE_DESTAQUE, type AtividadeAplicada, type Destaque, type MotivoDeDestaque, type CorrecaoDoLoteResponse, type ResumoDoLote } from '@educa/shared'
+import { NOME_DO_MOTIVO_DE_DESTAQUE, type AtividadeAplicada, type Destaque, type DestaqueAbertoResponse, type MotivoDeDestaque, type CorrecaoDoLoteResponse, type OrigemDaCorrecao, type ResumoDoLote } from '@educa/shared'
 import { caminhoDaTurmaDoProfessor, PROFESSOR_ROUTES } from '../../../paths'
 import type { ConfirmDialogRow } from '../../../components/ui/overlays/ConfirmDialog'
 import { formatDayAndTime } from '../../../format'
@@ -59,9 +59,79 @@ export function motivosDoDestaque(destaque: Pick<Destaque, 'motivos'>): string {
   return destaque.motivos.map((motivo) => NOME_DO_MOTIVO_DE_DESTAQUE[motivo]).join(' · ')
 }
 
+/**
+ * O que se acrescenta ao "padrão de erro" quando a professora anulou alguma questão (prova no papel, 17.0): a anulada conta como erro, e com a prova toda anulada e a turma acertando, o destaque
+ * aponta a decisão **dela**, não o aluno (regra 70, item 7; D57).
+ */
+export const EXPLICACAO_DO_PADRAO_COM_ANULADA = 'Questão anulada conta como erro: se este destaque vem dela, ele aponta a sua decisão de anular, e não o aluno.'
+
 /** A explicação de cada motivo do destaque, uma frase por motivo. */
 export function explicacoesDoDestaque(destaque: Pick<Destaque, 'motivos'>): string {
   return destaque.motivos.map((motivo) => EXPLICACAO_DO_MOTIVO[motivo]).join(' ')
+}
+
+/** A mesma, num lote com questão anulada: o padrão de erro diz que ela pode ser a causa. */
+export function explicacoesDoDestaqueComAnulada(destaque: Pick<Destaque, 'motivos'>): string {
+  const frases = [explicacoesDoDestaque(destaque)]
+  if (destaque.motivos.includes('padrao_de_erro')) frases.push(EXPLICACAO_DO_PADRAO_COM_ANULADA)
+  return frases.join(' ')
+}
+
+/** A pista curta, na linha fechada do destaque de padrão de erro, num lote com questão anulada: a frase inteira só vem com o destaque aberto (regra 70, item 7). */
+export const PISTA_DO_PADRAO_COM_ANULADA = 'Há questão anulada: pode ser a sua decisão'
+
+/**
+ * A linha do destaque na lista: o motivo, os acertos e, quando o lote os traz, como a resposta entrou (só o papel), a pista da questão anulada (só o padrão de erro, só com anulada no lote) e as saídas da aba (só a
+ * avaliativa online). Cada parte é um `if`, e a ordem é a de leitura.
+ */
+export function detalheDoDestaque(destaque: Destaque, lote: { readonly comAnulada: boolean; readonly comSaidas: boolean }): string {
+  const partes = [motivosDoDestaque(destaque), acertosDoAluno(destaque)]
+  if (destaque.origem !== undefined) partes.push(textoDaOrigem(destaque.origem))
+  if (lote.comAnulada && destaque.motivos.includes('padrao_de_erro')) partes.push(PISTA_DO_PADRAO_COM_ANULADA)
+  if (lote.comSaidas) partes.push(`${ROTULO_DA_SAIDA_DA_ABA}: ${textoDasSaidas(destaque)}`)
+  return partes.join(' · ')
+}
+
+/** O lote tem questão anulada? A chave `anuladas` só existe na questão que tem uma (o lote online e o gravado antes da F6b não a trazem). */
+export function hasAnulada(resumo: Pick<ResumoDoLote, 'porQuestao'>): boolean {
+  return resumo.porQuestao.some((questao) => questao.anuladas !== undefined)
+}
+
+/** "1 anulada", "2 anuladas": a coluna "Anuladas" do resumo por questão. A questão sem anulada não traz a chave, e a célula diz "Nenhuma". */
+export function textoDasAnuladas(anuladas: number | undefined): string {
+  if (anuladas === undefined || anuladas === 0) return 'Nenhuma'
+  return `${String(anuladas)} ${anuladas === 1 ? 'anulada' : 'anuladas'}`
+}
+
+/** O que o aluno marcou numa questão, na abertura do destaque: a anulada diz isso, e não "Em branco" (ela conta como erro; `cenarios.md` RF16). */
+export function marcouNaQuestao(resposta: Pick<DestaqueAbertoResponse['respostas'][number], 'alternativa' | 'anulada'>): string {
+  if (resposta.anulada === true) return 'Anulada (conta como erro)'
+  return resposta.alternativa === null ? 'Em branco' : letraDaAlternativa(resposta.alternativa)
+}
+
+/** O resultado de uma questão na abertura do destaque: a anulada é resposta, e errada, e nunca "Não respondeu". */
+export function resultadoDaQuestao(resposta: Pick<DestaqueAbertoResponse['respostas'][number], 'alternativa' | 'anulada' | 'correta'>): string {
+  if (resposta.correta) return 'Acertou'
+  return resposta.alternativa === null && resposta.anulada !== true ? 'Não respondeu' : 'Errou'
+}
+
+/** O lote é da prova no papel? Só nele a API devolve a `origem` de cada aluno. */
+export function hasOrigem(correcao: Pick<CorrecaoDoLoteResponse, 'destaques' | 'outras'>): boolean {
+  return [...correcao.destaques, ...correcao.outras].some((aluno) => aluno.origem !== undefined)
+}
+
+const listaDeQuestoes = new Intl.ListFormat('pt-BR', { style: 'long', type: 'conjunction' })
+
+/**
+ * Como as respostas do aluno entraram, em texto (prova no papel, 17.0; RF16): "lançada à mão", "conferida nas questões 3 e 7" (na numeração original, a do lote) ou "lida". A ordem é a das contagens do registro:
+ * a mão primeiro, depois a conferida, depois a lida, e um aluno só conta como uma. **"Conferida" diz que a professora resolveu a dúvida na tela, nunca que abriu a foto** (D56; AIA da correção, 1.10), e esta frase
+ * não é somada por aluno entre provas nem por professor.
+ */
+export function textoDaOrigem(origem: OrigemDaCorrecao): string {
+  if (origem.manual) return 'lançada à mão'
+  if (origem.conferidas.length === 0) return 'lida'
+  const questoes = [...origem.conferidas].sort((a, b) => a - b).map(String)
+  return `conferida ${questoes.length === 1 ? 'na questão' : 'nas questões'} ${listaDeQuestoes.format(questoes)}`
 }
 
 /** "2 de 5 acertos", e quantas ficaram em branco quando ficou alguma. */
@@ -184,6 +254,14 @@ export const EFEITO_DE_APLICAR_NO_PAPEL =
   'A turma faz a prova no papel: cada aluno ativo da turma recebe uma folha de resposta e uma versão do caderno, e os alunos não respondem pelo sistema. Fica registrado que você aplicou, com a data e a hora.'
 export const EFEITO_DE_ENCERRAR =
   'As respostas param agora: quem não enviou fica com o que respondeu até aqui. O Assistente corrige as objetivas, e a correção fica esperando você revisar e aprovar. Os alunos só veem o resultado depois disso.'
+/**
+ * O que encerrar **a prova no papel** faz (prova-no-papel, 17.0; regra 50, item 8): a leitura fecha (depois, a API recusa ler, lançar à mão e desfazer, RF12) e a correção pelo gabarito vira o lote que espera a professora.
+ * Não diz "o Assistente corrige": a leitura da folha é de visão computacional no navegador, sem IA (D83), e a pessoa que valida é a professora.
+ */
+export const EFEITO_DE_ENCERRAR_NO_PAPEL =
+  'A leitura das folhas fecha agora: depois disto não dá para ler, lançar à mão nem desfazer a leitura de ninguém. A correção sai pelo gabarito, e fica esperando você revisar e aprovar. Os alunos só veem o resultado depois disso.'
+/** O botão e o diálogo que encerram a prova no papel: o nome diz as duas coisas que acontecem. */
+export const ROTULO_DE_ENCERRAR_E_CORRIGIR = 'Encerrar e corrigir'
 
 /** O nome do grupo de abas, para o leitor de tela. */
 export const ROTULO_DAS_ABAS_DA_CORRECAO = 'Seções da correção'
@@ -244,9 +322,18 @@ export interface NumeroDoLote {
  * Quem respondeu e a turma de hoje ficam em números separados (docblock de `textoDosCorrigidos`).
  */
 export function numerosDoLote(correcao: Pick<CorrecaoDoLoteResponse, 'resumo' | 'destaques' | 'destaquesAbertos'>): readonly [NumeroDoLote, NumeroDoLote, NumeroDoLote] {
+  return faixaDoLote(correcao, 'Quem não abriu a atividade não tem correção.')
+}
+
+/** A faixa de números do lote da prova no papel: a mesma, e quem não tem correção é quem ficou sem folha lida ou lançada (17.0). */
+export function numerosDoLoteNoPapel(correcao: Pick<CorrecaoDoLoteResponse, 'resumo' | 'destaques' | 'destaquesAbertos'>): readonly [NumeroDoLote, NumeroDoLote, NumeroDoLote] {
+  return faixaDoLote(correcao, 'Quem ficou sem folha lida ou lançada não tem correção.')
+}
+
+function faixaDoLote(correcao: Pick<CorrecaoDoLoteResponse, 'resumo' | 'destaques' | 'destaquesAbertos'>, semCorrecao: string): readonly [NumeroDoLote, NumeroDoLote, NumeroDoLote] {
   const total = correcao.destaques.length
   return [
-    { rotulo: 'Corrigidas', valor: String(correcao.resumo.corrigidos), apoio: `Na turma hoje: ${String(correcao.resumo.alunosDaTurma)}. Quem não abriu a atividade não tem correção.` },
+    { rotulo: 'Corrigidas', valor: String(correcao.resumo.corrigidos), apoio: `Na turma hoje: ${String(correcao.resumo.alunosDaTurma)}. ${semCorrecao}` },
     {
       rotulo: 'Destaques abertos',
       valor: total === 0 ? '0' : `${String(correcao.destaquesAbertos)} de ${String(total)}`,

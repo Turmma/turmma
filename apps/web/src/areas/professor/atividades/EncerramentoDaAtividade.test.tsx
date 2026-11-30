@@ -6,8 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useQuery } from '@tanstack/react-query'
 import { acompanhamentoQueryOptions } from './api/acompanhamento'
 import { atividadesAplicadasQueryOptions } from './api/atividades'
+import { folhasQueryOptions } from '../prova-no-papel/api'
 import { setupScreen, fakeNetwork, renderScreen, type FakeResponse } from '../../../__fixtures__/render-screen'
-import { EFEITO_DE_ENCERRAR } from './aprovar'
+import { EFEITO_DE_ENCERRAR, EFEITO_DE_ENCERRAR_NO_PAPEL } from './aprovar'
 import { EncerramentoDaAtividade } from './EncerramentoDaAtividade'
 
 /**
@@ -251,5 +252,129 @@ describe('EncerramentoDaAtividade: a prova com relógio diz quantos ainda fazem 
 /** Quem já lê o acompanhamento, como o painel faz: o diálogo encontra a leitura em memória e manda relê-la. */
 function LeitorDoAcompanhamento() {
   useQuery(acompanhamentoQueryOptions(APLICADA.id))
+  return null
+}
+
+const PAPEL: AtividadeAplicada = { ...PROVA, modo: 'papel_foto', versoes: 2, duracaoMin: undefined, participacao: { alunos: 5, iniciaram: 2, enviaram: 2 } }
+const FOLHAS = `/v1/atividades-aplicadas/${APLICADA.id}/papel/folhas`
+/** As folhas como a API as lista: `faltam` tem folha por ler, `semFolha` entrou depois e nunca teve folha. A turma é de 5, com 2 lidas ou lançadas. */
+const dasFolhas = (contagens: { lidas?: number; manuais?: number; faltam: number; semFolha: number }): FakeResponse =>
+  ok({ questoes: 3, alunos: [{ alunoId: id(201), nome: 'Aluno 1', situacao: 'falta' }], contagens: { alunos: 5, lidas: 1, manuais: 1, ...contagens } })
+
+describe('EncerramentoDaAtividade: a prova no papel é "Encerrar e corrigir" e diz quantos ficam sem folha (prova-no-papel, 17.0; RF15)', () => {
+  it('o botão e o diálogo se chamam "Encerrar e corrigir", nunca "Encerrar a atividade"; a encerrada não tem o botão', () => {
+    fakeNetwork()
+    const { unmount } = montar(PAPEL)
+    expect(screen.getByRole('button', { name: 'Encerrar e corrigir' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Encerrar a atividade' })).toBeNull()
+    unmount()
+    montar({ ...PAPEL, estado: 'encerrada', encerradaEm: '2026-10-05T13:50:00.000Z' })
+    expect(screen.queryByRole('button', { name: 'Encerrar e corrigir' })).toBeNull()
+  })
+
+  it('a confirmação diz a atividade, a turma, quantos têm respostas, o que acontece e "<n> alunos ficam sem folha", com o n de quem falta ler mais quem nunca teve folha, antes de qualquer pedido', async () => {
+    const rede = fakeNetwork()
+    rede.responderPor(FOLHAS, dasFolhas({ faltam: 2, semFolha: 1 }))
+    const usuario = userEvent.setup()
+    montar(PAPEL)
+    // As folhas só são lidas quando a confirmação abre, e a prova no papel não lê o acompanhamento da online.
+    expect(rede.chamadas.some((chamada) => chamada.caminho === FOLHAS)).toBe(false)
+    await usuario.click(screen.getByRole('button', { name: 'Encerrar e corrigir' }))
+    const dialogo = screen.getByRole('alertdialog', { name: 'Encerrar e corrigir' })
+    expect(await within(dialogo).findByText('3 alunos ficam sem folha. Eles entram na segunda chamada, se você abrir.')).toBeTruthy()
+    expect(within(dialogo).getByText('Atividade de estequiometria')).toBeTruthy()
+    expect(within(dialogo).getByText('7ºA')).toBeTruthy()
+    expect(within(dialogo).getByText('2 de 5 alunos')).toBeTruthy()
+    expect(within(dialogo).getByText('Com respostas')).toBeTruthy()
+    expect(within(dialogo).getByText(EFEITO_DE_ENCERRAR_NO_PAPEL)).toBeTruthy()
+    expect(dialogo.textContent).not.toMatch(/ainda (está|estão) fazendo|Assistente/)
+    expect(rede.chamadas.some((chamada) => chamada.caminho === LEITURA)).toBe(false)
+    expect(encerramentos(rede)).toHaveLength(0)
+  })
+
+  it('só quem falta ler conta, e só quem nunca teve folha conta: cada um sozinho já diz a frase', async () => {
+    const rede = fakeNetwork()
+    let contagens = { faltam: 1, semFolha: 0 }
+    rede.responderPor(FOLHAS, () => dasFolhas(contagens))
+    const usuario = userEvent.setup()
+    montar(PAPEL)
+    await usuario.click(screen.getByRole('button', { name: 'Encerrar e corrigir' }))
+    expect(await within(screen.getByRole('alertdialog')).findByText('1 aluno fica sem folha. Ele entra na segunda chamada, se você abrir.')).toBeTruthy()
+    await usuario.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancelar' }))
+
+    contagens = { faltam: 0, semFolha: 4 }
+    await usuario.click(screen.getByRole('button', { name: 'Encerrar e corrigir' }))
+    expect(await within(screen.getByRole('alertdialog')).findByText('4 alunos ficam sem folha. Eles entram na segunda chamada, se você abrir.')).toBeTruthy()
+  })
+
+  it('com todos lidos ou lançados não há frase nem "0 alunos"', async () => {
+    const rede = fakeNetwork()
+    rede.responderPor(FOLHAS, dasFolhas({ lidas: 3, manuais: 2, faltam: 0, semFolha: 0 }))
+    const usuario = userEvent.setup()
+    montar(PAPEL)
+    await usuario.click(screen.getByRole('button', { name: 'Encerrar e corrigir' }))
+    await waitFor(() => expect(rede.chamadas.some((chamada) => chamada.caminho === FOLHAS)).toBe(true))
+    await waitFor(() => expect(screen.getByRole('alertdialog').textContent).toContain(EFEITO_DE_ENCERRAR_NO_PAPEL))
+    expect(screen.getByRole('alertdialog').textContent).not.toMatch(/ficam? sem folha|\b0 alunos|zero alunos/i)
+  })
+
+  it('a lista relida quando a confirmação abre vale mais que a do painel: o n é o de agora, e a releitura com a confirmação aberta o troca', async () => {
+    const rede = fakeNetwork()
+    let leituras = 0
+    rede.responderPor(FOLHAS, () => dasFolhas({ faltam: (leituras += 1) === 1 ? 4 : 2, semFolha: 0 }))
+    const usuario = userEvent.setup()
+    renderScreen(
+      <>
+        <LeitorDasFolhas />
+        <EncerramentoDaAtividade aplicada={PAPEL} nomeDaTurma="7ºA" focoDeReserva={() => undefined} />
+      </>,
+    )
+    await waitFor(() => expect(leituras).toBe(1))
+    await usuario.click(screen.getByRole('button', { name: 'Encerrar e corrigir' }))
+    await waitFor(() => expect(leituras).toBeGreaterThanOrEqual(2))
+    const dialogo = screen.getByRole('alertdialog')
+    expect(await within(dialogo).findByText('2 alunos ficam sem folha. Eles entram na segunda chamada, se você abrir.')).toBeTruthy()
+    expect(dialogo.textContent).not.toContain('4 alunos ficam sem folha')
+  })
+
+  it('sem a leitura das folhas (a rede falhou) a confirmação segue sem a frase, e encerrar continua possível; a leitura vem só da prova no papel aberta', async () => {
+    const rede = fakeNetwork()
+    rede.responderPor(FOLHAS, { status: 429, corpo: { erro: { codigo: 'LIMITE_EXCEDIDO', mensagem: 'x', requisicaoId: '0190f5a0-0000-7000-8000-000000000001' } } })
+    rede.responderPor(`/v1/atividades-aplicadas/${APLICADA.id}/encerrar`, ok({ atividade: { ...PAPEL, estado: 'encerrada' }, execucaoId: null }))
+    const usuario = userEvent.setup()
+    montar(PAPEL)
+    await usuario.click(screen.getByRole('button', { name: 'Encerrar e corrigir' }))
+    const dialogo = screen.getByRole('alertdialog')
+    await waitFor(() => expect(rede.chamadas.some((chamada) => chamada.caminho === FOLHAS)).toBe(true))
+    expect(dialogo.textContent).not.toMatch(/ficam? sem folha/)
+    await usuario.click(within(dialogo).getAllByRole('button', { name: 'Encerrar e corrigir' }).at(-1) as HTMLElement)
+    await waitFor(() => expect(encerramentos(rede)).toHaveLength(1))
+  })
+
+  it('a prova online com relógio não lê as folhas', async () => {
+    const rede = fakeNetwork()
+    rede.responderPor(LEITURA, doAcompanhamento(['fazendo']))
+    const usuario = userEvent.setup()
+    montar(PROVA)
+    await usuario.click(screen.getByRole('button', { name: 'Encerrar a atividade' }))
+    await waitFor(() => expect(rede.chamadas.some((chamada) => chamada.caminho === LEITURA)).toBe(true))
+    expect(rede.chamadas.some((chamada) => chamada.caminho === FOLHAS)).toBe(false)
+  })
+
+  it('a prova no papel lê as folhas e não lê o acompanhamento', async () => {
+    const rede = fakeNetwork()
+    rede.responderPor(LEITURA, doAcompanhamento(['fazendo']))
+    rede.responderPor(FOLHAS, dasFolhas({ faltam: 2, semFolha: 0 }))
+    const usuario = userEvent.setup()
+    montar(PAPEL)
+    await usuario.click(screen.getByRole('button', { name: 'Encerrar e corrigir' }))
+    expect(await within(screen.getByRole('alertdialog')).findByText('2 alunos ficam sem folha. Eles entram na segunda chamada, se você abrir.')).toBeTruthy()
+    expect(rede.chamadas.some((chamada) => chamada.caminho === LEITURA)).toBe(false)
+  })
+})
+
+/** Quem já lê as folhas, como o painel no papel faz (a mesma chave): o diálogo encontra a lista em memória e manda relê-la. */
+function LeitorDasFolhas() {
+  useQuery(folhasQueryOptions(APLICADA.id))
   return null
 }

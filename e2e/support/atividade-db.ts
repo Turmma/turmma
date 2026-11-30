@@ -154,11 +154,22 @@ export class ProfessoraApiClient {
    * Lê a folha do aluno pelo código (prova-no-papel, 13.0): o que o leitor da 15.0 faria, para o caso que precisa de um aluno **lido** antes de a tela abrir. O código vem da lista das folhas (`GET …/papel/folhas`), que é
    * a mesma que o painel mostra; as marcas são as da posição do caderno.
    */
-  async lerFolhaDe(atividadeAplicadaId: string, nome: string, marcas: readonly { readonly posicao: number; readonly marca: string }[]): Promise<void> {
+  async lerFolhaDe(atividadeAplicadaId: string, nome: string, marcas: readonly { readonly posicao: number; readonly marca: string; readonly conferida?: boolean }[]): Promise<void> {
     const { alunos } = await this.chamar<{ alunos: { nome: string; codigo?: string }[] }>('GET', `/v1/atividades-aplicadas/${atividadeAplicadaId}/papel/folhas`)
     const codigo = alunos.find((aluno) => aluno.nome === nome)?.codigo
     if (codigo === undefined) throw new Error(`o aluno ${nome} não tem folha`)
-    await this.chamar('PUT', `/v1/atividades-aplicadas/${atividadeAplicadaId}/papel/leituras/${codigo}`, { marcas: marcas.map(({ posicao, marca }) => ({ posicao, marca, conferida: false })), substituir: false })
+    // `conferida: true` é a questão que a professora resolveu na tela (a anulada só existe assim); sem ela, a folha foi lida sem dúvida.
+    await this.chamar('PUT', `/v1/atividades-aplicadas/${atividadeAplicadaId}/papel/leituras/${codigo}`, { marcas: marcas.map(({ posicao, marca, conferida = false }) => ({ posicao, marca, conferida })), substituir: false })
+  }
+
+  /**
+   * Lança à mão as respostas do aluno, como "Lançar à mão" do painel (prova-no-papel, 17.0): o que o lote mostra como "lançada à mão". O aluno é achado pelo nome na lista das folhas, e as marcas são as da posição do caderno.
+   */
+  async lancarAMaoDe(atividadeAplicadaId: string, nome: string, marcas: readonly { readonly posicao: number; readonly marca: string }[]): Promise<void> {
+    const { alunos } = await this.folhasDoPapel(atividadeAplicadaId)
+    const alunoId = alunos.find((aluno) => aluno.nome === nome)?.alunoId
+    if (alunoId === undefined) throw new Error(`o aluno ${nome} não está na lista das folhas`)
+    await this.chamar('PUT', `/v1/atividades-aplicadas/${atividadeAplicadaId}/papel/alunos/${alunoId}/respostas`, { marcas: [...marcas], substituir: false })
   }
 
   /**
@@ -175,10 +186,10 @@ export class ProfessoraApiClient {
    * Aplica a atividade **no papel** (prova-no-papel, 2.0): o dia (a janela de hoje, aberta desde uma hora atrás), as `versoes` do caderno e o embaralhar das questões e das alternativas, sem duração nem tempo adicional.
    * Cada aluno ativo da turma ganha uma folha na hora, e é a lista delas que o painel no papel mostra.
    */
-  async aplicarNoPapel(artefatoId: string, turmaId: string, versoes = 2): Promise<string> {
+  async aplicarNoPapel(artefatoId: string, turmaId: string, versoes = 2, embaralhar = true): Promise<string> {
     const agora = Date.now()
     const janela = { abreEm: new Date(agora - 60 * 60_000).toISOString(), fechaEm: new Date(agora + 24 * 60 * 60_000).toISOString() }
-    return (await this.chamar<{ id: string }>('POST', '/v1/atividades-aplicadas', { artefatoId, turmaId, avaliativa: true, modo: 'papel_foto', versoes, janela, embaralhar: { questoes: true, alternativas: true } })).id
+    return (await this.chamar<{ id: string }>('POST', '/v1/atividades-aplicadas', { artefatoId, turmaId, avaliativa: true, modo: 'papel_foto', versoes, janela, embaralhar: { questoes: embaralhar, alternativas: embaralhar } })).id
   }
 
   /** As folhas da prova no papel, como a API as lista: o nome, a situação e o código de cada aluno (é com ele que o e2e fotografa a folha). */

@@ -697,6 +697,23 @@ describe('o painel da prova: Acompanhar e Segunda chamada (11.0; RF4, RF10)', ()
     expect(rede.chamadas.some((chamada) => chamada.caminho.endsWith('/papel/folhas'))).toBe(true)
   })
 
+  it('a prova no papel aberta não diz "Os alunos estão respondendo" nem "encerra sozinha": diz o que fazer no papel, e o botão é "Encerrar e corrigir" (17.0)', async () => {
+    const PAPEL = aplicada(7, { avaliativa: true, estado: 'aberta', encerradaEm: null, entrega: null, janela, duracaoMin: null, modo: 'papel_foto', versoes: 2, participacao: { alunos: 1, iniciaram: 0, enviaram: 0 } })
+    const texto = oQueFazer(PAPEL)
+    expect(texto).toContain('A prova é no papel.')
+    expect(texto).toContain('leia as folhas')
+    expect(texto).not.toMatch(/estão respondendo|encerra sozinha|Assistente/)
+    // A online com a mesma janela continua com o texto dela: é o modo, e não a janela, que troca a frase.
+    expect(oQueFazer({ ...PAPEL, modo: 'online_objetiva' })).toContain('encerra sozinha quando a janela fecha')
+    // A prova no papel encerrada volta ao texto da correção.
+    expect(oQueFazer({ ...PAPEL, estado: 'encerrada', entrega: PENDENTE })).toContain('Revise os destaques e aprove')
+    const { painel } = await abrir(PAPEL)
+    expect(within(painel).getByText(texto)).toBeTruthy()
+    expect(painel.textContent).not.toContain('Os alunos estão respondendo')
+    expect(within(painel).getByRole('button', { name: 'Encerrar e corrigir' })).toBeTruthy()
+    expect(within(painel).queryByRole('button', { name: 'Encerrar a atividade' })).toBeNull()
+  })
+
   it('a atividade prática e a avaliativa sem janela (a de antes da F6) não têm "Acompanhar" nem leem o acompanhamento', async () => {
     const { rede, painel } = await abrir(ABERTA)
     expect(within(painel).queryByRole('region', { name: 'Acompanhar' })).toBeNull()

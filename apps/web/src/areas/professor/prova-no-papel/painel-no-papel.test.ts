@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../../api/client'
-import { haFolhaParaImprimir, nadaFoiLido, TEXTO_DO_ERRO_DO_PDF, TEXTO_DO_PDF_DA_ESCOLA, TEXTO_DO_PDF_DO_USUARIO, textoDasContagens, textoDoErroDoPdf } from './painel-no-papel'
+import { haFolhaParaImprimir, nadaFoiLido, TEXTO_DO_ERRO_DO_PDF, TEXTO_DO_PDF_DA_ESCOLA, TEXTO_DO_PDF_DO_USUARIO, textoDasContagens, textoDoErroDoPdf, textoDosSemFolha } from './painel-no-papel'
 
 describe('textoDoErroDoPdf', () => {
   it('o limite do próprio usuário diz para esperar o PDF que baixa', () => {
@@ -22,6 +22,14 @@ describe('textoDoErroDoPdf', () => {
 })
 
 describe('as contagens do painel', () => {
+  it('"<n> alunos ficam sem folha" soma quem tem folha por ler e quem nunca teve folha, e sem ninguém não diz zero (RF15, RF18)', () => {
+    expect(textoDosSemFolha({ faltam: 3, semFolha: 0 })).toBe('3 alunos ficam sem folha. Eles entram na segunda chamada, se você abrir.')
+    expect(textoDosSemFolha({ faltam: 0, semFolha: 2 })).toBe('2 alunos ficam sem folha. Eles entram na segunda chamada, se você abrir.')
+    expect(textoDosSemFolha({ faltam: 3, semFolha: 2 })).toBe('5 alunos ficam sem folha. Eles entram na segunda chamada, se você abrir.')
+    expect(textoDosSemFolha({ faltam: 1, semFolha: 0 })).toBe('1 aluno fica sem folha. Ele entra na segunda chamada, se você abrir.')
+    expect(textoDosSemFolha({ faltam: 0, semFolha: 0 })).toBeUndefined()
+  })
+
   it('"<n> lidas · <n> faltam" usa os dois números, cada um no seu lugar', () => {
     expect(textoDasContagens({ lidas: 3, faltam: 7 })).toBe('3 lidas · 7 faltam')
   })

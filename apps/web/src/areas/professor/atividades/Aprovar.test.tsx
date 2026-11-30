@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import { Router } from 'wouter'
@@ -587,5 +587,185 @@ describe('Revisar a correção: a coluna "Saiu da aba" (D70, D88; RF9)', () => {
     expect((doCaio as HTMLElement).textContent).toContain('9')
     const aviso = screen.getByText(AVISO_DA_SAIDA)
     expect(aviso.compareDocumentPosition(lista) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
+/**
+ * O lote da **prova no papel** (prova-no-papel, 17.0; RF16): cada aluno com a `origem` (a Ana, em destaque, lida; o Bruno, em destaque, conferido nas questões 7 e 3; a Clara lida; o Caio lançado à mão; a Dora
+ * conferida na 2) e a questão 1 com 2 anuladas, a 2 sem a chave. O lote online, o de cima, não traz nenhum dos dois campos.
+ */
+const ORIGEM_LIDA = { leitura: true, conferidas: [], manual: false }
+const ORIGENS: Readonly<Record<string, { leitura: boolean; conferidas: number[]; manual: boolean }>> = {
+  [ANA]: ORIGEM_LIDA,
+  [BRUNO]: { leitura: true, conferidas: [7, 3], manual: false },
+  [id(21)]: ORIGEM_LIDA,
+  [id(22)]: { leitura: true, conferidas: [2], manual: false },
+  [id(23)]: { leitura: false, conferidas: [], manual: true },
+}
+function lotePapel(mudanca: Partial<{ abertos: readonly string[]; padrao: boolean }> = {}) {
+  const { abertos, padrao = false } = mudanca
+  const base = lote(abertos === undefined ? {} : { abertos })
+  const comOrigem = <A extends { readonly alunoId: string }>(aluno: A) => ({ ...aluno, origem: ORIGENS[aluno.alunoId] })
+  const questao = base.resumo.porQuestao[0]
+  if (questao === undefined) throw new Error('o lote sem questão')
+  return {
+    ...base,
+    resumo: { ...base.resumo, questoes: 2, porQuestao: [{ ...questao, anuladas: 2 }, { ...questao, numero: 2 }] },
+    destaques: base.destaques.map((aluno) => comOrigem(aluno.alunoId === BRUNO && padrao ? { ...aluno, motivos: ['padrao_de_erro'] } : aluno)),
+    outras: base.outras.map(comOrigem),
+  }
+}
+const celulas = (tabela: HTMLElement) =>
+  Object.fromEntries(
+    within(tabela)
+      .getAllByRole('row')
+      .slice(1)
+      .map((linha) => [within(linha).getByRole('rowheader').textContent, within(linha).getAllByRole('cell').map((celula) => celula.textContent)]),
+  )
+
+describe('Revisar a correção: como a resposta entrou e as anuladas, no lote da prova no papel (17.0; RF16)', () => {
+  it('na aba Outras, a coluna "Como entrou" diz "lida", "conferida nas questões 2" e "lançada à mão", a de cada aluno, e a ordem segue a de nome', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, () => ok(lotePapel()))
+    montar('aba=outras')
+    const tabela = await screen.findByRole('table', { name: 'As outras correções' })
+    expect(within(tabela).getByRole('columnheader', { name: 'Como entrou' })).toBeTruthy()
+    const porAluno = celulas(tabela)
+    expect(Object.keys(porAluno)).toEqual(['Caio Sintético', 'Clara Sintética', 'Dora Sintética'])
+    expect(porAluno['Caio Sintético']?.at(-1)).toBe('lançada à mão')
+    expect(porAluno['Clara Sintética']?.at(-1)).toBe('lida')
+    expect(porAluno['Dora Sintética']?.at(-1)).toBe('conferida na questão 2')
+  })
+
+  it('o aluno do lote do papel que veio sem origem fica com a célula vazia, sem inventar uma frase', async () => {
+    const rede = fakeNetwork()
+    const base = lotePapel()
+    instalar(rede, () => ok({ ...base, outras: base.outras.map(({ origem: _origem, ...aluno }) => (aluno.nome === 'Caio Sintético' ? aluno : { ...aluno, origem: ORIGENS[aluno.alunoId] })) }))
+    montar('aba=outras')
+    const porAluno = celulas(await screen.findByRole('table', { name: 'As outras correções' }))
+    expect(porAluno['Caio Sintético']?.at(-1)).toBe('')
+    expect(porAluno['Clara Sintética']?.at(-1)).toBe('lida')
+  })
+
+  it('na aba Destaques, a origem vem na linha de cada destaque: "conferida nas questões 3 e 7" na numeração original e em ordem', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, () => ok(lotePapel()))
+    montar()
+    const regiao = await screen.findByRole('region', { name: 'Abra estes 2 antes de aprovar' })
+    const linhas = within(regiao).getAllByRole('listitem')
+    expect(linhas[0]?.textContent).toContain('Ana Sintética')
+    expect(linhas[0]?.textContent).toContain('lida')
+    expect(linhas[0]?.textContent).not.toContain('conferida')
+    expect(linhas[1]?.textContent).toContain('Bruno Sintético')
+    expect(linhas[1]?.textContent).toContain('conferida nas questões 3 e 7')
+  })
+
+  it('o resumo por questão ganha a coluna "Anuladas": "2 anuladas" na questão que tem, "Nenhuma" na que não traz a chave', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, () => ok(lotePapel()))
+    montar('aba=resumo')
+    const tabela = await screen.findByRole('table', { name: 'Acertos por questão' })
+    expect(within(tabela).getByRole('columnheader', { name: 'Anuladas' })).toBeTruthy()
+    const linhas = within(tabela).getAllByRole('row').slice(1)
+    expect(linhas.map((linha) => within(linha).getAllByRole('cell').at(-1)?.textContent)).toEqual(['2 anuladas', 'Nenhuma'])
+  })
+
+  it('a prova online não mostra origem nem anuladas: nenhuma das duas colunas, e nenhuma das frases na linha do destaque', async () => {
+    const rede = fakeNetwork()
+    instalar(rede)
+    montar('aba=outras')
+    const tabela = await screen.findByRole('table', { name: 'As outras correções' })
+    expect(within(tabela).queryByRole('columnheader', { name: 'Como entrou' })).toBeNull()
+    expect(tabela.textContent).not.toMatch(/lida|lançada à mão|conferida/)
+    await userEvent.setup().click(screen.getByRole('tab', { name: 'Resumo' }))
+    expect(within(await screen.findByRole('table', { name: 'Acertos por questão' })).queryByRole('columnheader', { name: 'Anuladas' })).toBeNull()
+    await userEvent.setup().click(screen.getByRole('tab', { name: 'Destaques' }))
+    const regiao = await screen.findByRole('region', { name: 'Abra estes 2 antes de aprovar' })
+    expect(regiao.textContent).not.toMatch(/lida|lançada à mão|conferida/)
+  })
+
+  it('o destaque aberto diz como as respostas entraram, e a questão anulada é "Anulada (conta como erro)" e "Errou", nunca "Em branco" nem "Não respondeu"', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, () => ok(lotePapel({ abertos: [ANA] })), {
+      [ANA]: () =>
+        ok({
+          ...abertura(ANA, 'Ana Sintética'),
+          destaque: { ...abertura(ANA, 'Ana Sintética').destaque, origem: ORIGEM_LIDA },
+          respostas: [
+            { questao: 1, alternativa: null, gabarito: 1, correta: false, anulada: true },
+            { questao: 2, alternativa: null, gabarito: 2, correta: false },
+          ],
+        }),
+    })
+    montar(`ver=${ANA}`)
+    const dialogo = await screen.findByRole('dialog', { name: 'Correção de Ana Sintética' })
+    const tabela = await within(dialogo).findByRole('table', { name: 'Respostas de Ana Sintética' })
+    expect(celulas(tabela)).toEqual({ '1': ['Anulada (conta como erro)', 'b', 'Errou'], '2': ['Em branco', 'c', 'Não respondeu'] })
+    expect(dialogo.textContent).toContain('Como entrou: lida.')
+  })
+
+  it('o padrão de erro de um lote com questão anulada diz que pode ser a decisão da professora; sem anulada no lote, a frase não vem', async () => {
+    const rede = fakeNetwork()
+    const doBruno = (anulada: boolean) => () => ok({ ...abertura(BRUNO, 'Bruno Sintético'), destaque: { ...abertura(BRUNO, 'Bruno Sintético').destaque, motivos: ['padrao_de_erro'], origem: ORIGENS[BRUNO] }, respostas: [{ questao: 1, alternativa: null, gabarito: 1, correta: false, ...(anulada ? { anulada: true } : {}) }] })
+    instalar(rede, () => ok(lotePapel({ abertos: [BRUNO], padrao: true })), { [BRUNO]: doBruno(true) })
+    montar(`ver=${BRUNO}`)
+    const dialogo = await screen.findByRole('dialog', { name: 'Correção de Bruno Sintético' })
+    expect(await within(dialogo).findByText(/Questão anulada conta como erro: se este destaque vem dela, ele aponta a sua decisão de anular, e não o aluno\./)).toBeTruthy()
+    expect(dialogo.textContent).toContain('conferida nas questões 3 e 7')
+  })
+
+  it('na lista, só o padrão de erro de um lote com questão anulada leva a pista curta "pode ser a sua decisão"; os outros motivos e o lote sem anulada, não', async () => {
+    const PISTA = 'Há questão anulada: pode ser a sua decisão'
+    const vezes = () => document.body.textContent.split(PISTA).length - 1
+    const rede = fakeNetwork()
+    instalar(rede, () => ok(lotePapel({ padrao: true })))
+    montar()
+    await screen.findByRole('group', { name: 'Números da correção' })
+    expect(vezes()).toBe(1)
+    cleanup()
+    const sem = lotePapel({ padrao: true })
+    const outra = fakeNetwork()
+    instalar(outra, () => ok({ ...sem, resumo: { ...sem.resumo, porQuestao: sem.resumo.porQuestao.map((questao) => Object.fromEntries(Object.entries(questao).filter(([chave]) => chave !== 'anuladas')) as typeof questao) } }))
+    montar()
+    await screen.findByRole('group', { name: 'Números da correção' })
+    expect(vezes()).toBe(0)
+  })
+
+  it('sem questão anulada no lote, o padrão de erro não leva a frase da decisão', async () => {
+    const rede = fakeNetwork()
+    const sem = lotePapel({ abertos: [BRUNO], padrao: true })
+    instalar(rede, () => ok({ ...sem, resumo: { ...sem.resumo, porQuestao: sem.resumo.porQuestao.map((questao) => Object.fromEntries(Object.entries(questao).filter(([chave]) => chave !== 'anuladas')) as typeof questao) } }), {
+      [BRUNO]: () => ok({ ...abertura(BRUNO, 'Bruno Sintético'), destaque: { ...abertura(BRUNO, 'Bruno Sintético').destaque, motivos: ['padrao_de_erro'], origem: ORIGENS[BRUNO] } }),
+    })
+    montar(`ver=${BRUNO}`)
+    const dialogo = await screen.findByRole('dialog', { name: 'Correção de Bruno Sintético' })
+    await within(dialogo).findByRole('table', { name: 'Respostas de Bruno Sintético' })
+    expect(dialogo.textContent).toContain('A mesma alternativa em todas as questões')
+    expect(dialogo.textContent).not.toContain('Questão anulada conta como erro')
+  })
+
+  it('a prova no papel não mostra "Saiu da aba" nem o aviso dele: o lote dela não traz a contagem (D70, 17.0); a online avaliativa continua mostrando', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, () => ok(lotePapel()))
+    montar('aba=outras')
+    const tabela = await screen.findByRole('table', { name: 'As outras correções' })
+    expect(within(tabela).getByRole('columnheader', { name: 'Como entrou' })).toBeTruthy()
+    expect(within(tabela).queryByRole('columnheader', { name: 'Saiu da aba' })).toBeNull()
+    expect(screen.queryByText(AVISO_DA_SAIDA)).toBeNull()
+    expect(document.body.textContent).not.toContain('Saiu da aba')
+    cleanup()
+    const outra = fakeNetwork()
+    instalar(outra, () => ok(lote({ saidas: SAIDAS })))
+    montar('aba=outras')
+    expect(within(await screen.findByRole('table', { name: 'As outras correções' })).getByRole('columnheader', { name: 'Saiu da aba' })).toBeTruthy()
+  })
+
+  it('a faixa de números do papel diz que quem ficou sem folha lida ou lançada não tem correção', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, () => ok(lotePapel()))
+    montar()
+    const faixa = await screen.findByRole('group', { name: 'Números da correção' })
+    expect(faixa.textContent).toContain('Quem ficou sem folha lida ou lançada não tem correção.')
+    expect(faixa.textContent).not.toContain('Quem não abriu a atividade')
   })
 })

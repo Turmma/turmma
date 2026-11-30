@@ -53,6 +53,17 @@ export function textoDasContagens({ lidas, faltam }: Pick<FolhasResponse['contag
 }
 
 /**
+ * O que a confirmação de "Encerrar e corrigir" diz de quem não tem folha lida nem lançada (RF15; `cenarios.md` §5): "<n> alunos ficam sem folha. Eles entram na segunda chamada, se você abrir."
+ * É quem tem a folha ainda por ler (`faltam`) e quem entrou depois e nunca teve folha (`semFolha`): os dois não têm tentativa, que é o que a segunda chamada convoca (RF18). Sem ninguém nessa situação a
+ * confirmação não diz zero: não diz nada.
+ */
+export function textoDosSemFolha({ faltam, semFolha }: Pick<FolhasResponse['contagens'], 'faltam' | 'semFolha'>): string | undefined {
+  const quantos = faltam + semFolha
+  if (quantos === 0) return undefined
+  return quantos === 1 ? '1 aluno fica sem folha. Ele entra na segunda chamada, se você abrir.' : `${String(quantos)} alunos ficam sem folha. Eles entram na segunda chamada, se você abrir.`
+}
+
+/**
  * Por que o PDF não veio, em palavras: o limite do **próprio usuário** (um PDF por vez) pede para esperar o que já está baixando; o da escola e o da instância pedem um minuto; o resto é a
  * falha comum. O `motivo` vem do envelope do `PDF_OCUPADO`, e só ele distingue os dois primeiros (prova-no-papel, 4.0).
  */

@@ -9,11 +9,14 @@ import {
   destaqueDoEndereco,
   enderecoDaCorrecao,
   estadoDoDestaque,
+  detalheDoDestaque,
   explicacoesDoDestaque,
+  explicacoesDoDestaqueComAnulada,
   semCorrecao,
   letraDaAlternativa,
   motivosDoDestaque,
   numerosDoLote,
+  numerosDoLoteNoPapel,
   outrasEmOrdemDeNome,
   resumoDoLote,
   rotuloDaFaixa,
@@ -264,5 +267,83 @@ describe('a coluna "Saiu da aba" (D70, D88)', () => {
     // Sem o campo (a API não o mandou), a contagem é 0: nunca "undefined" na célula.
     expect(textoDasSaidas({})).toBe('0')
     expect(AVISO_DA_SAIDA_DA_ABA).toBe('Conta as vezes em que a aba da prova perdeu o foco. Leitor de tela, teclado virtual e avisos do sistema também contam. Sozinho, não indica cola.')
+  })
+})
+
+describe('aprovar a correção da prova no papel: a origem, as anuladas e a decisão da professora (prova-no-papel, 17.0; RF16)', () => {
+  it('a origem diz "lida", "conferida nas questões 3 e 7" (na numeração original, em ordem) ou "lançada à mão", e a mão vem antes', () => {
+    expect(textos.textoDaOrigem({ leitura: true, conferidas: [], manual: false })).toBe('lida')
+    expect(textos.textoDaOrigem({ leitura: true, conferidas: [7, 3], manual: false })).toBe('conferida nas questões 3 e 7')
+    expect(textos.textoDaOrigem({ leitura: true, conferidas: [5], manual: false })).toBe('conferida na questão 5')
+    expect(textos.textoDaOrigem({ leitura: true, conferidas: [9, 2, 4], manual: false })).toBe('conferida nas questões 2, 4 e 9')
+    expect(textos.textoDaOrigem({ leitura: false, conferidas: [], manual: true })).toBe('lançada à mão')
+    // As contagens do registro não se sobrepõem: a mão ganha da conferida, e um aluno é uma origem só.
+    expect(textos.textoDaOrigem({ leitura: true, conferidas: [3], manual: true })).toBe('lançada à mão')
+  })
+
+  it('só o lote do papel tem origem, e só o que tem questão anulada tem a coluna "Anuladas"', () => {
+    const origem = { leitura: true, conferidas: [], manual: false }
+    expect(textos.hasOrigem({ destaques: [], outras: [] })).toBe(false)
+    expect(textos.hasOrigem({ destaques: [destaque('01')], outras: [{ alunoId: id('02'), nome: 'Aluno sintético 02', acertos: 1, total: 5, emBranco: 0 }] })).toBe(false)
+    expect(textos.hasOrigem({ destaques: [destaque('01')], outras: [{ alunoId: id('02'), nome: 'Aluno sintético 02', acertos: 1, total: 5, emBranco: 0, origem }] })).toBe(true)
+    expect(textos.hasOrigem({ destaques: [{ ...destaque('01'), origem }], outras: [] })).toBe(true)
+    const questao = { numero: 1, habilidade: null, gabarito: 0, acertos: 1, porAlternativa: [1, 0, 0, 0], emBranco: 0 }
+    expect(textos.hasAnulada({ porQuestao: [questao, { ...questao, numero: 2 }] })).toBe(false)
+    expect(textos.hasAnulada({ porQuestao: [questao, { ...questao, numero: 2, anuladas: 2 }] })).toBe(true)
+  })
+
+  it('"<n> anuladas" por questão: 1 no singular, e a questão sem a chave diz "Nenhuma"', () => {
+    expect(textos.textoDasAnuladas(1)).toBe('1 anulada')
+    expect(textos.textoDasAnuladas(12)).toBe('12 anuladas')
+    expect(textos.textoDasAnuladas(undefined)).toBe('Nenhuma')
+    expect(textos.textoDasAnuladas(0)).toBe('Nenhuma')
+  })
+
+  it('a questão anulada, aberta no destaque, é "Anulada (conta como erro)" e "Errou": não é "Em branco" nem "Não respondeu"', () => {
+    expect(textos.marcouNaQuestao({ alternativa: null, anulada: true })).toBe('Anulada (conta como erro)')
+    expect(textos.marcouNaQuestao({ alternativa: null })).toBe('Em branco')
+    expect(textos.marcouNaQuestao({ alternativa: 2 })).toBe('c')
+    expect(textos.resultadoDaQuestao({ alternativa: null, anulada: true, correta: false })).toBe('Errou')
+    expect(textos.resultadoDaQuestao({ alternativa: null, correta: false })).toBe('Não respondeu')
+    expect(textos.resultadoDaQuestao({ alternativa: 1, correta: false })).toBe('Errou')
+    expect(textos.resultadoDaQuestao({ alternativa: 1, correta: true })).toBe('Acertou')
+  })
+
+  it('o padrão de erro, com questão anulada no lote, diz que pode ser a decisão dela, e só ele: nem o outro motivo nem o lote sem anulada', () => {
+    const padrao = { motivos: ['padrao_de_erro' as const] }
+    const base = explicacoesDoDestaque(padrao)
+    expect(explicacoesDoDestaqueComAnulada(padrao)).toBe(`${base} ${textos.EXPLICACAO_DO_PADRAO_COM_ANULADA}`)
+    expect(explicacoesDoDestaqueComAnulada({ motivos: ['em_branco' as const] })).toBe(textos.EXPLICACAO_DO_MOTIVO.em_branco)
+    expect(textos.EXPLICACAO_DO_PADRAO_COM_ANULADA).toContain('a sua decisão')
+    expect(textos.EXPLICACAO_DO_PADRAO_COM_ANULADA).not.toMatch(VOCABULARIO_PROIBIDO)
+    expect(textos.EXPLICACAO_DO_PADRAO_COM_ANULADA).not.toMatch(/suspeit|cola|fraude/i)
+  })
+
+  it('o detalhe do destaque na lista junta, em ordem, o motivo, os acertos, como entrou, a pista da anulada (só o padrão de erro, só com anulada no lote) e as saídas da aba (só com a coluna)', () => {
+    const base = { ...destaque('01'), motivos: ['padrao_de_erro' as const], origem: { leitura: true, conferidas: [3, 7], manual: false } }
+    const sem = { comAnulada: false, comSaidas: false }
+    const antes = detalheDoDestaque({ ...base, origem: undefined }, sem)
+    expect(detalheDoDestaque(base, sem)).toBe(`${antes} · conferida nas questões 3 e 7`)
+    // A pista só vem com anulada no lote e padrão de erro, e fica depois de "como entrou".
+    expect(detalheDoDestaque(base, { ...sem, comAnulada: true })).toBe(`${antes} · conferida nas questões 3 e 7 · ${textos.PISTA_DO_PADRAO_COM_ANULADA}`)
+    expect(detalheDoDestaque({ ...base, motivos: ['em_branco' as const] }, { ...sem, comAnulada: true })).not.toContain(textos.PISTA_DO_PADRAO_COM_ANULADA)
+    // As saídas da aba são da online: a coluna e o detalhe vêm juntos, depois de tudo.
+    expect(detalheDoDestaque({ ...base, origem: undefined, saidasDaAba: 3 }, { ...sem, comSaidas: true })).toBe(`${antes} · Saiu da aba: 3`)
+    expect(textos.PISTA_DO_PADRAO_COM_ANULADA).toContain('a sua decisão')
+    expect(textos.PISTA_DO_PADRAO_COM_ANULADA).not.toMatch(VOCABULARIO_PROIBIDO)
+  })
+
+  it('a faixa de números do papel diz de quem não tem correção sem falar em "abrir a atividade"', () => {
+    const duas = [destaque('01', '2026-10-05T13:38:00.000Z')]
+    expect(numerosDoLoteNoPapel({ resumo: RESUMO, destaques: duas, destaquesAbertos: 1 })[0]).toEqual({ rotulo: 'Corrigidas', valor: '28', apoio: 'Na turma hoje: 32. Quem ficou sem folha lida ou lançada não tem correção.' })
+    expect(numerosDoLote({ resumo: RESUMO, destaques: duas, destaquesAbertos: 1 })[0]?.apoio).toContain('Quem não abriu a atividade')
+  })
+
+  it('o encerrar do papel diz o que acontece e nunca "o Assistente corrige" nem nota; o rótulo é "Encerrar e corrigir"', () => {
+    expect(textos.ROTULO_DE_ENCERRAR_E_CORRIGIR).toBe('Encerrar e corrigir')
+    expect(textos.EFEITO_DE_ENCERRAR_NO_PAPEL).toContain('A leitura das folhas fecha agora')
+    expect(textos.EFEITO_DE_ENCERRAR_NO_PAPEL).toContain('não dá para ler, lançar à mão nem desfazer')
+    expect(textos.EFEITO_DE_ENCERRAR_NO_PAPEL).not.toMatch(/Assistente/)
+    for (const texto of [textos.EFEITO_DE_ENCERRAR_NO_PAPEL, textos.ROTULO_DE_ENCERRAR_E_CORRIGIR]) expect(texto).not.toMatch(VOCABULARIO_PROIBIDO)
   })
 })

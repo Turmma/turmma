@@ -288,6 +288,8 @@ O desenho da tela, com a cor própria da ação oficial, está na seção 11.5.
 - Cada saída conta uma vez na tentativa, e o reenvio da mesma saída não soma. Não existe fora de avaliação
   (a atividade sem prova nem tem a coluna), não é somada entre provas, não vira histórico do aluno, não
   aparece para a coordenação, nem em Hoje e Turmas, e o registro da validação não guarda a contagem
+- **A prova no papel não tem a coluna** (prova-no-papel, 17.0): não há aba de prova, e a saída da aba é recusada no papel. O lote dela não traz a contagem (a API só a manda na prova online avaliativa), não mostra "Saiu da aba" nem o aviso fixo,
+  e o registro da validação não afirma que a coluna foi mostrada (D56); o que o lote do papel mostra a mais é a origem de cada aluno e as questões anuladas (seção 1.9)
 
 ### 1.7 Turmas e a turma aberta (X3, tarefas 9.0 a 13.0)
 
@@ -553,12 +555,19 @@ de visão computacional no navegador, sem IA, e o professor confere (D55, D83).
 
 - **A contagem**, "2 lidas · 5 faltam", os números de `contagens` da API (a leitura que a API conta por situação; a folha substituída conta uma vez). Sob ela, **"Imprimir cadernos"** (44 px, `primario`) e **"Ler folhas"**
   (link de 44 px, `secundario`, só com a prova aberta; leva à tela de leitura, 15.0). "Imprimir cadernos" fica desligado quando nenhum aluno tem folha ativa, e o PDF baixa pela sessão, nunca por link.
+- **"Encerrar e corrigir"** (17.0; RF15; botão `oficial` de 44 px, no rodapé do painel ao lado, no lugar do "Encerrar a atividade" da prova online). Só com a prova aberta. Abre a confirmação "Encerrar e corrigir", com a
+  atividade, a turma, "Com respostas: <n> de <total> alunos", o que acontece ("A leitura das folhas fecha agora: depois disto não dá para ler, lançar à mão nem desfazer a leitura de ninguém. A correção sai pelo gabarito, e fica esperando
+  você revisar e aprovar. Os alunos só veem o resultado depois disso.") e, na faixa de aviso, **"<n> alunos ficam sem folha. Eles entram na segunda chamada, se você abrir."** (**"1 aluno fica sem folha. Ele entra…"** no
+  singular). O n é **quem tem a folha ainda por ler mais quem entrou depois e nunca teve folha** (`faltam` + `semFolha` de `GET …/papel/folhas`), relido quando a confirmação abre e a cada releitura de 15 s enquanto ela está
+  aberta; com ninguém nessa situação, e sem a leitura (a rede falhou), a confirmação não diz a frase, e nunca diz zero. Um pedido só, mesmo com dois cliques; a falha fica na confirmação, em português, e sai ao reabrir. O painel da
+  atividade no papel aberta não diz "Os alunos estão respondendo" nem "encerra sozinha" (nada encerra a prova no papel sozinho): diz "A prova é no papel. Imprima os cadernos e, depois da prova, leia as folhas. Quando terminar, encerre: a
+  leitura fecha, a correção sai pelo gabarito e fica esperando você revisar e aprovar."
 - **"Imprima os cadernos e, depois da prova, leia as folhas."**, o convite, só com a leitura terminada, com alunos e nada lido ainda. **"Esta turma ainda não tem alunos."** quando a lista vem vazia. Carregando
   ("Carregando as folhas da prova…") e erro ("Não foi possível carregar as folhas. Tente de novo." com "Tentar de novo", só quando não há leitura nenhuma: a releitura que falha deixa a última lista) nunca mostram o convite.
 - **Um cartão por aluno**, em ordem de nome (nunca de situação), com a situação da folha **em texto**: "Sem folha" (entrou depois da aplicação), "Falta ler", "Lida" e "Lançada à mão". Dois com o mesmo nome ganham
   "(1 de 2)" e "(2 de 2)". Com a prova aberta, quem não tem folha tem **"Imprimir caderno"** (a folha nasce e o PDF dele baixa, e o foco vai ao cartão), e os outros, **"Reimprimir"**, que abre a confirmação
   "A folha atual de <nome> deixa de valer." (`perigo`, o aluno e a prova no resumo) e só então grava o código novo, relê a lista e baixa o PDF daquele aluno. Encerrada a prova, o cartão perde as duas ações e
-  o painel perde "Ler folhas": a API as recusa (RF12). O botão de cada cartão é o `compacto` (nunca abaixo de 24 px, que o e2e mede), e o nome acessível diz o aluno ("Reimprimir a folha de Ana Souza").
+  o painel perde "Ler folhas" e "Encerrar e corrigir": a API as recusa (RF12). O botão de cada cartão é o `compacto` (nunca abaixo de 24 px, que o e2e mede), e o nome acessível diz o aluno ("Reimprimir a folha de Ana Souza").
 - **O PDF** é um por vez (o limite do usuário): enquanto baixa, "Gerando o PDF…" e nenhum botão de imprimir aceita outro clique. O `429` diz de quem é o limite: "Seu PDF ainda está sendo gerado. Espere ele baixar."
   (o do próprio usuário) ou "Muitos PDFs sendo gerados agora. Tente de novo em um minuto." (a escola, ou a instância); qualquer outra falha, "Não foi possível gerar o PDF. Tente de novo."
 - **O erro de gravar** (reimprimir; e, nas outras tarefas, desfazer, lançar à mão e confirmar a conferência) diz **"Não foi possível salvar. Tente de novo em instantes."**: no diálogo, quando ele está aberto, e ao
@@ -597,8 +606,15 @@ toca **"Ver as duas leituras"** (nome acessível "Ver as duas leituras de <nome>
 caderno e " · diferente" em texto nas que diferem; **empilhadas a 360 px** e lado a lado no computador. **"Ficar com a anterior"** não manda nada e a linha diz "Leitura anterior mantida: <nome>" (conta como lida); **"Usar a nova"** manda a mesma leitura com
 `substituir: true` e a linha vira "Lida: <nome>". Os dois são de 44 px, ficam desligados enquanto salva, e o erro diz "Não foi possível salvar. Tente de novo em instantes.". Sem as marcas da API no `409`, a linha só diz "Esta folha já foi lida com outras marcas." e não abre o painel. Trocar é auditado.
 
-**O lote e o aluno** (17.0 e 10.0) estão nas seções 1.4 e 2: o lote diz "lida", "conferida nas questões 3 e 7", "lançada à mão" e "<n> anuladas" por questão, e o aluno vê "Prova no papel · <dia>" no lugar de
-"Você respondeu" e "Enviada em".
+**O lote da prova no papel** (17.0; RF16; é a tela "Revisar a correção" da seção 1.4, com o que o papel acrescenta). Cada aluno diz **como a resposta entrou**, em texto: "lida", **"conferida nas questões 3 e 7"**
+(na numeração original, a do lote, e não a do caderno do aluno, em ordem; "conferida na questão 3" quando é uma) ou "lançada à mão". Um aluno é uma origem só (a mão primeiro, depois a conferida, depois a lida, como as contagens do
+registro da validação). **"Conferida" diz que a professora resolveu a dúvida na tela, nunca que abriu a foto** (D56; AIA da correção, 1.10), e a frase não é somada por aluno entre provas nem por professor. Na aba Destaques, vem na linha de
+cada destaque; na aba Outras, na coluna **"Como entrou"** (na prova online a coluna não existe, e nenhuma dessas frases); no painel do destaque aberto, "Como entrou: lida." (ou a frase do aluno). **Anuladas:** o resumo por
+questão ganha a coluna **"Anuladas"**, só quando o lote tem questão anulada, com "2 anuladas" (1 no singular) na questão que tem e "Nenhuma" na que não traz a chave; e a questão anulada, aberta no destaque, diz **"Anulada (conta como
+erro)"** e "Errou", nunca "Em branco" nem "Não respondeu". **O padrão de erro** de um lote com questão anulada ganha a frase "Questão anulada conta como erro: se este destaque vem dela, ele aponta a sua decisão de anular, e não o aluno." no painel
+aberto e, já na linha fechada da aba Destaques, a pista curta **"Há questão anulada: pode ser a sua decisão"** (só no padrão de erro, só com anulada no lote): com a prova toda anulada e a turma acertando, o destaque aponta a decisão da professora, sem tom de suspeita sobre o aluno (regra 70, item 7; D57). A faixa de números diz "Quem ficou sem folha lida ou lançada não tem correção."
+no lugar de "Quem não abriu a atividade não tem correção.". O lote não fala em nota, conceito nem pontuação, e a 360 px a tabela vira lista, com os mesmos rótulos. **O aluno** (10.0 e 18.0) está na seção 2: vê "Prova no papel · <dia>"
+no lugar de "Você respondeu" e "Enviada em".
 
 ---
 

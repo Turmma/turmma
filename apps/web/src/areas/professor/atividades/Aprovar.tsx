@@ -42,10 +42,17 @@ import {
   enderecoDaCorrecao,
   estadoDoDestaque,
   explicacoesDoDestaque,
+  explicacoesDoDestaqueComAnulada,
+  hasAnulada,
+  hasOrigem,
   letraDaAlternativa,
+  marcouNaQuestao,
   motivosDoDestaque,
+  detalheDoDestaque,
   numerosDoLote,
+  numerosDoLoteNoPapel,
   outrasEmOrdemDeNome,
+  resultadoDaQuestao,
   resumoDoLote,
   rotuloDaFaixa,
   ROTULO_DAS_ABAS_DA_CORRECAO,
@@ -53,6 +60,8 @@ import {
   ROTULO_DA_SAIDA_DA_ABA,
   rotuloDeAprovar,
   hasSaidaDaAba,
+  textoDaOrigem,
+  textoDasAnuladas,
   textoDasSaidas,
   textoDeAlunos,
   tituloDasOutras,
@@ -81,21 +90,23 @@ const AVISO_DA_DECISAO: Partial<Record<ErrorCode, string>> = {
  * O que o painel ao lado mostra de um destaque aberto: por que ele foi destacado (em texto, como fato do trabalho), as
  * respostas do aluno questão a questão e o acerto dele nos lotes aprovados antes.
  */
-function DestaqueAberto({ aberto }: { aberto: DestaqueAbertoResponse }) {
+function DestaqueAberto({ aberto, comAnulada }: { aberto: DestaqueAbertoResponse; comAnulada: boolean }) {
+  const origem = aberto.destaque.origem
   return (
     <div data-destaque-aberto="" className="flex min-w-0 flex-col gap-4">
       <div className="flex min-w-0 flex-col gap-1">
         <p className="text-sm font-medium break-words text-apoio">{motivosDoDestaque(aberto.destaque)}</p>
-        <p className="text-sm break-words text-apoio">{explicacoesDoDestaque(aberto.destaque)}</p>
+        <p className="text-sm break-words text-apoio">{comAnulada ? explicacoesDoDestaqueComAnulada(aberto.destaque) : explicacoesDoDestaque(aberto.destaque)}</p>
         <p className="text-sm break-words text-sutil">{acertosDoAluno(aberto.destaque)}</p>
+        {origem !== undefined && <p className="text-sm break-words text-sutil">Como entrou: {textoDaOrigem(origem)}.</p>}
       </div>
       <Table
         rotulo={`Respostas de ${aberto.destaque.nome}`}
         colunas={[
           { chave: 'questao', titulo: 'Questão', celula: (resposta) => String(resposta.questao) },
-          { chave: 'marcou', titulo: 'Marcou', celula: (resposta) => (resposta.alternativa === null ? 'Em branco' : letraDaAlternativa(resposta.alternativa)) },
+          { chave: 'marcou', titulo: 'Marcou', celula: marcouNaQuestao },
           { chave: 'gabarito', titulo: 'Gabarito', celula: (resposta) => letraDaAlternativa(resposta.gabarito) },
-          { chave: 'resultado', titulo: 'Resultado', celula: (resposta) => (resposta.correta ? 'Acertou' : resposta.alternativa === null ? 'Não respondeu' : 'Errou') },
+          { chave: 'resultado', titulo: 'Resultado', celula: resultadoDaQuestao },
         ]}
         linhas={aberto.respostas}
         chaveDaLinha={(resposta) => String(resposta.questao)}
@@ -256,8 +267,11 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
   }
 
   const { resumo, destaques, outras } = dados
-  // Só o lote de avaliativa traz as saídas da aba (D70): a coluna, o aviso fixo e a contagem no cartão vêm juntos, ou nenhum deles.
+  // Só o lote da prova no papel traz a origem de cada aluno e, na questão que tem uma, as anuladas (prova-no-papel, 17.0): a coluna e a frase vêm juntas, ou nenhuma delas.
+  const comOrigem = hasOrigem(dados)
+  // Só o lote de avaliativa **online** traz as saídas da aba (D70): a coluna, o aviso fixo e a contagem no cartão vêm juntos, ou nenhum deles. O lote da prova no papel não as traz: não há aba de prova (17.0).
   const comSaidas = hasSaidaDaAba(dados)
+  const comAnulada = hasAnulada(resumo)
   const pendente = dados.entrega.estado === 'pendente'
   const contador = contadorDosDestaques(dados)
   const turma = entregaInteira === undefined ? undefined : nomesDasTurmas(vinculos.data?.pages.flatMap((pagina) => pagina.itens) ?? [])[entregaInteira.turmaId]
@@ -292,7 +306,7 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
       <li key={destaque.alunoId} id={idDoDestaque(destaque.alunoId)} data-destaque={estado.aberto ? 'aberto' : 'fechado'} className="flex min-w-0 flex-col">
         <ListItem
           titulo={destaque.nome}
-          abaixo={`${motivosDoDestaque(destaque)} · ${acertosDoAluno(destaque)}${comSaidas ? ` · ${ROTULO_DA_SAIDA_DA_ABA}: ${textoDasSaidas(destaque)}` : ''}`}
+          abaixo={detalheDoDestaque(destaque, { comAnulada, comSaidas })}
           fim={abrindo ? <StatusBadge familia="pendente">Abrindo…</StatusBadge> : estado.aberto ? <StatusBadge familia="ok">{estado.texto}</StatusBadge> : <StatusBadge familia="pendente">{estado.texto}</StatusBadge>}
           {...(acionavel ? { aoAcionar: () => openOuMostrar(destaque.alunoId) } : {})}
         />
@@ -334,7 +348,7 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
       </p>
 
       <div role="group" aria-label="Números da correção" className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
-        {numerosDoLote(dados).map((numero) => (
+        {(comOrigem ? numerosDoLoteNoPapel(dados) : numerosDoLote(dados)).map((numero) => (
           <StatCard key={numero.rotulo} rotulo={numero.rotulo} valor={numero.valor} apoio={numero.apoio} />
         ))}
       </div>
@@ -362,6 +376,7 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
                 colunas={[
                   { chave: 'nome', titulo: 'Aluno', celula: (aluno) => aluno.nome },
                   { chave: 'acertos', titulo: 'Acertos', celula: (aluno) => acertosDoAluno(aluno) },
+                  ...(comOrigem ? [{ chave: 'origem', titulo: 'Como entrou', celula: (aluno: CorrecaoDeAluno) => (aluno.origem === undefined ? '' : textoDaOrigem(aluno.origem)) }] : []),
                   ...(comSaidas ? [{ chave: 'saidas', titulo: ROTULO_DA_SAIDA_DA_ABA, celula: (aluno: CorrecaoDeAluno) => textoDasSaidas(aluno), alinhamento: 'fim' as const }] : []),
                 ]}
                 linhas={outrasEmOrdem}
@@ -403,6 +418,7 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
                   { chave: 'acertos', titulo: 'Acertaram', celula: (questao) => `${String(questao.acertos)} de ${String(resumo.corrigidos)}` },
                   { chave: 'marcacoes', titulo: 'Marcaram', celula: (questao) => questao.porAlternativa.map((quantos, alternativa) => `${letraDaAlternativa(alternativa)}: ${String(quantos)}`).join(' · ') },
                   { chave: 'branco', titulo: 'Em branco', celula: (questao) => String(questao.emBranco) },
+                  ...(comAnulada ? [{ chave: 'anuladas', titulo: 'Anuladas', celula: (questao: (typeof resumo.porQuestao)[number]) => textoDasAnuladas(questao.anuladas) }] : []),
                 ]}
                 linhas={resumo.porQuestao}
                 chaveDaLinha={(questao) => String(questao.numero)}
@@ -434,7 +450,7 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
       {doPainel !== undefined && (
         <Sheet key={doPainel.alunoId} titulo={`Correção de ${doPainel.nome}`} aoFechar={closePainel} focoDeReserva={() => situacao.current?.focus()}>
           {doAberto !== undefined ? (
-            <DestaqueAberto aberto={doAberto} />
+            <DestaqueAberto aberto={doAberto} comAnulada={comAnulada} />
           ) : abrir.isError && abrir.variables === doPainel.alunoId ? (
             <div className="flex min-w-0 flex-col items-start gap-3">
               <p role="alert" className="rounded-controle bg-erro-cx p-3 break-words text-erro">

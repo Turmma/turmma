@@ -31,7 +31,13 @@ interface LoteMontado {
 }
 
 /**
- * A correção de um aluno como a professora da turma a vê (D34): o nome e as contagens. Nenhuma nota (D46). **As saídas da aba vão só no lote da avaliativa** (`comSaidas`; D70, D88): na atividade
+ * A coluna "Saiu da aba" só existe na prova **online** avaliativa (D70): a prova no papel é sempre avaliativa, mas não tem aba de prova, e a tela não a mostra. O que o registro da validação guarda é o que foi
+ * mostrado (D56), e por isso o lote do papel nem manda a contagem nem grava `saidaDaAbaMostrada` (prova-no-papel, 17.0).
+ */
+const mostraASaidaDaAba = (lote: Pick<LoteLido, 'avaliativa' | 'modo'>): boolean => lote.avaliativa && lote.modo !== 'papel_foto'
+
+/**
+ * A correção de um aluno como a professora da turma a vê (D34): o nome e as contagens. Nenhuma nota (D46). **As saídas da aba vão só no lote da avaliativa online** (`comSaidas`; D70, D88): na atividade
  * sem prova o campo nem existe. É a contagem da tentativa daquele aluno **naquela prova**, nunca somada entre provas, e não entra em destaque, em ordem nem em decisão.
  */
 const correcaoDoAluno = (lida: CorrecaoLida, comSaidas: boolean, origens: ReadonlyMap<string, OrigemDaCorrecao> | undefined) => {
@@ -124,7 +130,7 @@ export class CorrecaoService {
     return {
       questoes,
       correcoes: doLote,
-      apresentado: loteApresentado({ questoes, alunosDaTurma: lote.alunosDaTurma, correcoes: doLote, respostas, saidaDaAbaMostrada: lote.avaliativa, ...(origens === undefined ? {} : { origens }) }),
+      apresentado: loteApresentado({ questoes, alunosDaTurma: lote.alunosDaTurma, correcoes: doLote, respostas, saidaDaAbaMostrada: mostraASaidaDaAba(lote), ...(origens === undefined ? {} : { origens }) }),
       origens,
     }
   }
@@ -142,8 +148,8 @@ export class CorrecaoService {
       titulo: lote.titulo,
       entrega: { id: lote.entregaId, estado: lote.estado },
       resumo: montado.apresentado.resumo,
-      destaques: destaques.map((destaque) => destaqueParaATela(destaque, lote.avaliativa, montado.origens)),
-      outras: montado.correcoes.filter((correcao) => correcao.destaques.length === 0).map((correcao) => correcaoDoAluno(correcao, lote.avaliativa, montado.origens)),
+      destaques: destaques.map((destaque) => destaqueParaATela(destaque, mostraASaidaDaAba(lote), montado.origens)),
+      outras: montado.correcoes.filter((correcao) => correcao.destaques.length === 0).map((correcao) => correcaoDoAluno(correcao, mostraASaidaDaAba(lote), montado.origens)),
       destaquesAbertos,
       podeAprovar: lote.estado === 'pendente' && destaquesAbertos === destaques.length,
       validacao: validacao === undefined ? null : validacaoParaATela(validacao),
@@ -175,9 +181,9 @@ export class CorrecaoService {
       const respostas = (await objetivas.respostasPorAluno(lote.atividadeAplicadaId, alunoId)).get(alunoId) ?? new Map<number, RespostaDaQuestao>()
       const historico = await objetivas.historicoAprovado([alunoId], lote.disciplinaId, lote.criadaEm)
       const origens = lote.modo === 'papel_foto' ? await objetivas.origemPorAluno(lote.atividadeAplicadaId, alunoId) : undefined
-      return { destaque, avaliativa: lote.avaliativa, origens, respostas: respostasCorrigidas(questoes, respostas), historico: historico.map(({ titulo, acertos, total }) => ({ titulo, acertos, total })) }
+      return { destaque, comSaidas: mostraASaidaDaAba(lote), origens, respostas: respostasCorrigidas(questoes, respostas), historico: historico.map(({ titulo, acertos, total }) => ({ titulo, acertos, total })) }
     })
-    return destaqueAbertoResponseSchema.parse({ respostas: aberto.respostas, historico: aberto.historico, destaque: destaqueParaATela(aberto.destaque, aberto.avaliativa, aberto.origens) })
+    return destaqueAbertoResponseSchema.parse({ respostas: aberto.respostas, historico: aberto.historico, destaque: destaqueParaATela(aberto.destaque, aberto.comSaidas, aberto.origens) })
   }
 
   async aprovarLote(entregaId: string): Promise<LoteAprovadoResponse> {

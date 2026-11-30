@@ -13,7 +13,7 @@ import { colocarAlunoNaTurma, colocarAlunosNaTurmaNoBanco, confirmarVinculosNoBa
  * **O painel no papel, do lado do professor, contra a API real** (prova-no-papel, 12.0; RF2, RF4, RF14): a prova aplicada no papel (pela API: a tela de aplicar é de `professor-prova-no-papel.spec.ts`), as
  * contagens e a situação de cada aluno em texto, o PDF dos cadernos, o reimprimir com a confirmação antes e o recomeço da tela. Nos projetos `chromebook` e `celular` (360 px), com axe. Cada caso monta a escola no
  * banco e abre a sessão pela API (o cookie vai no contexto da página), e os pedaços do aplicativo (`/assets/`) vêm direto, sem a rede do perfil, como em `professor-prova.spec.ts`: nenhum caso passa de 15 s
- * (metade do prazo da esteira). Ler e lançar à mão (5.0 e 6.0) ainda não existem na API: as situações "lida" e "à mão" estão na unidade (`PainelNoPapel.test.tsx`).
+ * (metade do prazo da esteira). As situações "lida" e "à mão" também estão na unidade (`PainelNoPapel.test.tsx`); o "Encerrar e corrigir" e o lote com a origem e as anuladas (17.0) estão no fim deste arquivo.
  */
 const DISCIPLINA = 'Química'
 const TITULO = 'Prova de estequiometria'
@@ -31,7 +31,7 @@ interface Escola {
  * A escola com a professora, a turma de Química, Ana Souza e Bia Lima, a atividade de três questões e a prova **aplicada no papel** com duas versões (cada aluno já tem a folha). `alunosAMais` põe mais
  * alunos na turma **antes** de aplicar, e é com eles que a turma chega a 45. A professora tem a sessão aberta, e cada caso abre a tela que quer.
  */
-async function montarEscola(page: Page, { alunosAMais = [] }: { alunosAMais?: readonly string[] } = {}): Promise<Escola> {
+async function montarEscola(page: Page, { alunosAMais = [], semEmbaralhar = false }: { alunosAMais?: readonly string[]; semEmbaralhar?: boolean } = {}): Promise<Escola> {
   const professora = await criarEquipeComSenha()
   const alocacao = await criarAlocacaoDoProfessor(professora.escolaId, professora.usuarioId, [DISCIPLINA])
   await confirmarVinculosNoBanco(professora.escolaId, alocacao.vinculoIds)
@@ -42,7 +42,8 @@ async function montarEscola(page: Page, { alunosAMais = [] }: { alunosAMais?: re
   const { artefatoId } = await criarAtividadeNoBanco(professora.escolaId, professora.usuarioId, alocacao.turmaId, DISCIPLINA, TITULO)
   await servirOsAssetsDireto(page)
   const dela = await ProfessoraApiClient.entrar(page.request, professora)
-  const atividadeId = await dela.aplicarNoPapel(artefatoId, alocacao.turmaId, 2)
+  // `semEmbaralhar`: um caderno só, na ordem do artefato, e a posição da folha é a questão do lote (a origem "conferida" diz a questão pela numeração original).
+  const atividadeId = semEmbaralhar ? await dela.aplicarNoPapel(artefatoId, alocacao.turmaId, 1, false) : await dela.aplicarNoPapel(artefatoId, alocacao.turmaId, 2)
   return { professora, dela, turmaId: alocacao.turmaId, artefatoId, atividadeId }
 }
 
@@ -154,6 +155,7 @@ test.describe('o painel no papel, contra a API real (12.0)', () => {
     const imprimir = secaoDoPapel(painel).getByRole('button', { name: 'Imprimir cadernos' })
     expect((await imprimir.boundingBox())?.height).toBeGreaterThanOrEqual(ALVO_DE_TOQUE_PRINCIPAL_PX)
     expect((await secaoDoPapel(painel).getByRole('link', { name: 'Ler folhas' }).boundingBox())?.height).toBeGreaterThanOrEqual(ALVO_DE_TOQUE_PRINCIPAL_PX)
+    expect((await painel.getByRole('button', { name: 'Encerrar e corrigir' }).boundingBox())?.height).toBeGreaterThanOrEqual(ALVO_DE_TOQUE_PRINCIPAL_PX)
     const reimprimir = cartaoDe(painel, 'Aluno sintético 01').getByRole('button', { name: /^Reimprimir/ })
     await reimprimir.scrollIntoViewIfNeeded()
     const caixa = await reimprimir.boundingBox()
@@ -286,5 +288,185 @@ test.describe('o recomeço do painel no papel', () => {
     liberar()
     await expect(cartaoDe(novo, 'Eva Dias')).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
     await expect(page.locator('body')).not.toContainText('Ana Souza')
+  })
+})
+
+/** As marcas de uma folha de três questões: a letra de cada posição do caderno, e a que a professora resolveu na tela (`conferida`). */
+const marcasDe = (...letras: readonly (string | { readonly marca: string; readonly conferida: true })[]) =>
+  letras.map((letra, indice) => (typeof letra === 'string' ? { posicao: indice + 1, marca: letra } : { posicao: indice + 1, ...letra }))
+const ehOEncerrar = (atividadeId: string) => (pedido: Request) => new URL(pedido.url()).pathname === `/v1/atividades-aplicadas/${atividadeId}/encerrar` && pedido.method() === 'POST'
+
+test.describe('"Encerrar e corrigir" no painel no papel, contra a API real (prova-no-papel, 17.0; RF15)', () => {
+  test('o botão tem 44 px e a confirmação diz quantos ficam sem folha (quem falta ler mais quem entrou depois: nem zero, nem a turma toda); dois cliques mandam um pedido só; nenhuma palavra de nota', async ({ page, hasTouch }) => {
+    const escola = await montarEscola(page, { alunosAMais: ['Caio Rocha'] })
+    // Ana lida e Bia lançada à mão têm respostas; Caio tem folha e falta ler (1); Dora entra depois e não tem folha (1): são 2 sem folha, de 4 na turma.
+    await escola.dela.lerFolhaDe(escola.atividadeId, 'Ana Souza', marcasDe('A', 'B', 'C'))
+    await escola.dela.lancarAMaoDe(escola.atividadeId, 'Bia Lima', marcasDe('B', 'B', 'A'))
+    await colocarAlunosNaTurmaNoBanco(escola.professora.escolaId, escola.turmaId, ['Dora Alves'])
+    const painel = await abrirOPainel(page, escola)
+    await expect(cartaoDe(painel, 'Dora Alves')).toContainText('Sem folha', { timeout: SIGN_IN_TIMEOUT_MS })
+    // O texto da prova online não está no painel da prova no papel: nem a frase, nem o botão.
+    await expect(painel).not.toContainText('Os alunos estão respondendo')
+    await expect(painel.getByRole('button', { name: 'Encerrar a atividade' })).toHaveCount(0)
+    const encerrar = painel.getByRole('button', { name: 'Encerrar e corrigir' })
+    expect((await encerrar.boundingBox())?.height).toBeGreaterThanOrEqual(ALVO_DE_TOQUE_PRINCIPAL_PX)
+    await encerrar.focus()
+    if (!hasTouch) expect(await isFocusVisible(page)).toBe(true)
+    await activate(encerrar, hasTouch)
+    const dialogo = page.getByRole('alertdialog', { name: 'Encerrar e corrigir' })
+    await expect(dialogo).toContainText('2 alunos ficam sem folha. Eles entram na segunda chamada, se você abrir.')
+    await expect(dialogo).toContainText('A leitura das folhas fecha agora')
+    expect(await dialogo.innerText()).not.toMatch(VOCABULARIO_DE_NOTA)
+    expect(await dialogo.innerText()).not.toMatch(/Assistente/)
+    expect(await horizontalOverflow(page)).toBe(0)
+    expect(await seriousViolations(page)).toEqual([])
+
+    const pedidos: string[] = []
+    page.on('request', (pedido) => {
+      if (ehOEncerrar(escola.atividadeId)(pedido)) pedidos.push(pedido.url())
+    })
+    await dialogo.getByRole('button', { name: 'Encerrar e corrigir' }).dblclick()
+    await expect(dialogo).toBeHidden({ timeout: SIGN_IN_TIMEOUT_MS })
+    expect(pedidos).toHaveLength(1)
+    // Encerrada: o botão sai, e a correção espera a professora.
+    await expect(painel.getByRole('button', { name: 'Encerrar e corrigir' })).toHaveCount(0)
+    await expect(painel.getByRole('link', { name: 'Revisar a correção' })).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+  })
+
+  test('a lista relida com a confirmação aberta troca o n: ele é o de agora, e a confirmação continua a mesma', async ({ page, hasTouch }) => {
+    // O relógio é da página: a releitura aos 15 s vem por um salto, e não por 15 s de espera.
+    await page.clock.install()
+    const escola = await montarEscola(page)
+    const painel = await abrirOPainel(page, escola)
+    await expect(cartaoDe(painel, 'Bia Lima')).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    const aoAbrir = page.waitForResponse((r) => ehAsFolhas(escola.atividadeId)(r.request()))
+    await activate(painel.getByRole('button', { name: 'Encerrar e corrigir' }), hasTouch)
+    const dialogo = page.getByRole('alertdialog', { name: 'Encerrar e corrigir' })
+    await expect(dialogo).toContainText('2 alunos ficam sem folha. Eles entram na segunda chamada, se você abrir.')
+    // A releitura da abertura termina antes de a Ana ser lida: a próxima é a do intervalo.
+    await aoAbrir
+    // A Ana é lida por outra tela (ou outro aparelho) enquanto a confirmação está aberta.
+    await escola.dela.lerFolhaDe(escola.atividadeId, 'Ana Souza', marcasDe('A', 'B', 'C'))
+    const relida = page.waitForResponse((r) => ehAsFolhas(escola.atividadeId)(r.request()))
+    await page.clock.fastForward(16_000)
+    await relida
+    await expect(dialogo).toContainText('1 aluno fica sem folha. Ele entra na segunda chamada, se você abrir.')
+    await expect(dialogo).not.toContainText('2 alunos ficam sem folha')
+  })
+
+  test('a falha de encerrar com o diálogo aberto fica nele, em português, e sai ao reabrir', async ({ page, hasTouch }) => {
+    const escola = await montarEscola(page)
+    const painel = await abrirOPainel(page, escola)
+    await expect(cartaoDe(painel, 'Ana Souza')).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    await activate(painel.getByRole('button', { name: 'Encerrar e corrigir' }), hasTouch)
+    const dialogo = page.getByRole('alertdialog', { name: 'Encerrar e corrigir' })
+    // O servidor falha uma vez (encerrar de novo é idempotente na API, `200`; o que sobra a recusar é a falha de rede ou do servidor).
+    let falhou = false
+    await page.route(`**/v1/atividades-aplicadas/${escola.atividadeId}/encerrar`, async (rota) => {
+      if (falhou) return rota.continue()
+      falhou = true
+      return rota.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'indisponível' }) })
+    })
+    await activate(dialogo.getByRole('button', { name: 'Encerrar e corrigir' }), hasTouch)
+    await expect(dialogo.getByRole('alert')).toHaveText(/\S/, { timeout: SIGN_IN_TIMEOUT_MS })
+    expect(await dialogo.getByRole('alert').innerText()).not.toMatch(/\b4\d\d\b|ATIVIDADE_|LIMITE_/)
+    await activate(dialogo.getByRole('button', { name: 'Cancelar' }), hasTouch)
+    await expect(dialogo).toBeHidden()
+    // Fechada a confirmação, a mensagem fica ao lado do botão.
+    await expect(painel.getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(1)
+    await activate(painel.getByRole('button', { name: 'Encerrar e corrigir' }), hasTouch)
+    const reaberto = page.getByRole('alertdialog', { name: 'Encerrar e corrigir' })
+    await expect(reaberto).toBeVisible()
+    await expect(reaberto.getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(0)
+    await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(0)
+  })
+})
+
+/** O lote de uma prova no papel já encerrada: o texto das duas abas da lista, que repartem os alunos entre "destaque" e "outras" por uma regra que o caso não precisa conhecer. */
+async function textoDosAlunosDoLote(page: Page): Promise<string> {
+  const principal = page.getByRole('main')
+  const destaques = await principal.innerText()
+  await activateTab(page, 'Outras')
+  return `${destaques}\n${await principal.innerText()}`
+}
+async function activateTab(page: Page, nome: string): Promise<void> {
+  await page.getByRole('tab', { name: nome }).click()
+  await expect(page.getByRole('tab', { name: nome })).toHaveAttribute('aria-selected', 'true')
+}
+
+test.describe('o lote da prova no papel: como a resposta entrou e as anuladas, contra a API real (prova-no-papel, 17.0; RF16)', () => {
+  test('cada aluno diz "lida", "conferida na questão n" ou "lançada à mão", a questão anulada diz "1 anulada", e a prova no papel não fala em nota', async ({ page }) => {
+    const escola = await montarEscola(page, { alunosAMais: ['Caio Rocha', 'Dora Alves'], semEmbaralhar: true })
+    await escola.dela.lerFolhaDe(escola.atividadeId, 'Ana Souza', marcasDe('A', 'B', 'C'))
+    await escola.dela.lancarAMaoDe(escola.atividadeId, 'Bia Lima', marcasDe('B', 'B', 'A'))
+    await escola.dela.lerFolhaDe(escola.atividadeId, 'Caio Rocha', marcasDe({ marca: 'A', conferida: true }, 'B', { marca: 'C', conferida: true }))
+    await escola.dela.lerFolhaDe(escola.atividadeId, 'Dora Alves', marcasDe({ marca: 'anulada', conferida: true }, 'A', 'D'))
+    await escola.dela.encerrar(escola.atividadeId)
+    await page.goto(`/professor/aprovar/${escola.atividadeId}`)
+    await expect(page.getByRole('group', { name: 'Números da correção' })).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    await expect(page.getByRole('group', { name: 'Números da correção' })).toContainText('Quem ficou sem folha lida ou lançada não tem correção.')
+    const alunos = await textoDosAlunosDoLote(page)
+    expect(alunos).toContain('lançada à mão')
+    expect(alunos.match(/\blida\b/g)?.length ?? 0).toBeGreaterThanOrEqual(1)
+    // Sem embaralhar, a posição da folha é a questão do lote: Caio resolveu a 1 e a 3 (no plural, em ordem), e Dora, a 1 (a anulada).
+    expect(alunos.match(/conferida nas questões 1 e 3/g)).toHaveLength(1)
+    expect(alunos.match(/conferida na questão 1\b/g)).toHaveLength(1)
+    expect(alunos).not.toMatch(VOCABULARIO_DE_NOTA)
+    // Não há aba de prova no papel: nem a coluna nem o aviso da saída da aba, que a API ainda manda em todo lote avaliativo.
+    expect(alunos).not.toContain('Saiu da aba')
+    expect(alunos).not.toContain('perdeu o foco')
+    expect(await horizontalOverflow(page)).toBe(0)
+
+    await activateTab(page, 'Resumo')
+    await expect(page.getByRole('main')).toContainText('Anuladas')
+    await expect(page.getByRole('main')).toContainText('1 anulada')
+    await expect(page.getByRole('main')).toContainText('Nenhuma')
+    expect(await page.getByRole('main').innerText()).not.toMatch(VOCABULARIO_DE_NOTA)
+    expect(await seriousViolations(page)).toEqual([])
+  })
+
+  test('com 45 alunos o lote não rola de lado, e a barra de aprovar fica na janela (1366 × 768 e 360 px)', async ({ page }) => {
+    const nomes = Array.from({ length: 43 }, (_, n) => `Aluno sintético ${String(n + 1).padStart(2, '0')}`)
+    const escola = await montarEscola(page, { alunosAMais: nomes })
+    const todos = ['Ana Souza', 'Bia Lima', ...nomes]
+    for (let inicio = 0; inicio < todos.length; inicio += 5) {
+      await Promise.all(todos.slice(inicio, inicio + 5).map((nome, indice) => escola.dela.lerFolhaDe(escola.atividadeId, nome, marcasDe(['A', 'B', 'C', 'D'][(inicio + indice) % 4] ?? 'A', 'B', 'C'))))
+    }
+    await escola.dela.encerrar(escola.atividadeId)
+    await page.goto(`/professor/aprovar/${escola.atividadeId}?aba=outras`)
+    await expect(page.getByRole('group', { name: 'Aprovação do lote' })).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    // O lote é uma página que rola (como em `professor-aprovar.spec.ts`): o que não pode é rolar de lado, nem a barra de aprovar sair da janela, no topo e no fim da rolagem.
+    expect(await horizontalOverflow(page)).toBe(0)
+    for (const rolar of [false, true]) {
+      if (rolar) await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+      const barra = await page.getByRole('group', { name: 'Aprovação do lote' }).boundingBox()
+      expect((barra?.y ?? 0) + (barra?.height ?? 0), `a barra de aprovar na janela (rolou: ${String(rolar)})`).toBeLessThanOrEqual(page.viewportSize()?.height ?? 0)
+    }
+    expect(await page.getByRole('main').innerText()).toMatch(/\blida\b/)
+    expect(await seriousViolations(page)).toEqual([])
+  })
+
+  test('a segunda pessoa na mesma aba, com o mesmo endereço do lote da primeira: não vê a prova dela', async ({ page, hasTouch }) => {
+    const escola = await montarEscola(page)
+    await escola.dela.lerFolhaDe(escola.atividadeId, 'Ana Souza', marcasDe('A', 'B', 'C'))
+    await escola.dela.encerrar(escola.atividadeId)
+    await page.goto(`/professor/aprovar/${escola.atividadeId}`)
+    await expect(page.getByRole('group', { name: 'Números da correção' })).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    expect(await textoDosAlunosDoLote(page)).toContain('Ana Souza')
+    await abrirNavegacao(page, hasTouch)
+    await activate(lateral(page).getByRole('button', { name: 'Sair' }), hasTouch)
+    await expect(page).toHaveURL(/\/entrar$/, { timeout: SIGN_IN_TIMEOUT_MS })
+    const outro = await criarEquipeComSenha()
+    const alocacao = await criarAlocacaoDoProfessor(outro.escolaId, outro.usuarioId, [DISCIPLINA])
+    await confirmarVinculosNoBanco(outro.escolaId, alocacao.vinculoIds)
+    await entrarPorEmail(page, outro, hasTouch)
+    await esperarNovaConversa(page, outro.nome)
+    await page.evaluate((caminho) => {
+      window.history.pushState(null, '', caminho)
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    }, `/professor/aprovar/${escola.atividadeId}`)
+    await expect(page.getByText('Esta correção não está disponível')).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    await expect(page.locator('body')).not.toContainText('Ana Souza')
+    await expect(page.getByRole('group', { name: 'Aprovação do lote' })).toHaveCount(0)
   })
 })
