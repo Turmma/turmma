@@ -31,7 +31,7 @@ Acompanha a `techspec.md`. Cada caso diz a camada, o que prova e a mutação que
 | RF8 | a tela não envia folha com questão em dúvida | unidade (tela) | enviar com dúvida |
 | RF9 | leitor: 15° de inclinação, 20% de perspectiva, sombra, ruído: lidas; sem um canto: "A folha inteira na foto"; escura: "Mais luz". Amassada só no conjunto real | unidade | amostrar sem a homografia |
 | RF9 | câmera: dois quadros diferentes não emitem leitura | unidade | aceitar o primeiro quadro |
-| RF10 | tempo por folha medido com o conjunto real no celular e no Chromebook de referência, registrado no documento da tarefa | medida | — |
+| RF10 | tempo por folha medido com o conjunto real em emulação (CPU do Chromium a ×4 e a ×2, `techspec.md` §5, "A resolução"), registrado no documento da tarefa; no aparelho, no piloto (`TODO.md`; Joaquim, 01/12) | medida | — |
 | RF11 | mesmo `PUT` duas vezes: uma tentativa, `200` nas duas; outra letra sem `substituir`: `409` com as marcas **na posição do caderno**, iguais às do primeiro envio; com `substituir`: troca e audita `leitura_substituida`. Mesmas marcas com `conferida` diferente: `200`, nada muda, nem a origem | integração | gravar por cima sem `substituir`; comparar `conferida` |
 | RF11 | e2e: depois do `409`, as duas leituras lado a lado; escolher a nova grava | e2e | "Usar a nova" sem mandar `substituir` |
 | RF11 | o `409` só leva as marcas gravadas a quem o servidor já autorizou para aquela folha: a professora que não alcança a aplicação recebe `404` antes dele (o isolamento mora na 5.0, `prova-no-papel-isolamento.int.test.ts` › "o código da escola A lido por quem não alcança a aplicação…"; a 16.0 só mostra o que o `409` traz e não o repete) | integração (5.0) | procurar o código só por `codigo` |

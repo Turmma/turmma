@@ -1,7 +1,7 @@
 # Tech Spec — Prova no papel
 
 **PRD:** `tasks/prd-prova-no-papel/prd.md`
-**Status:** rascunho (rodada 7 da revisão)
+**Status:** implementada em 01/12/2026 (aprovada na revisão da spec, rodada 7, `revisao-spec.md`; o RF10 emendado em 01/12, C1 da validação: medido em emulação até o piloto)
 
 Joaquim, 29/11/2026: leitor próprio, QR pelo `jsqr`; ele fotografa as folhas reais. Testes e telas: `cenarios.md`.
 
@@ -174,8 +174,11 @@ e o service do aplicar a chama de novo com `alvo.questoes` (o artefato lido com 
      sem fechamento (`fracaoEscura` com `raioDoFechamento = 0`), com as tolerâncias de hoje (0,06 na meia-lua, 0,08 na rasura). A foto menor que ele **não é ampliada** (o
      `resizeWidth` de hoje amplia; a escala é `min(1, lado / maior lado)` também no `createImageBitmap`). O que é em mm (o
      fechamento, a janela do registro, o recorte de 5 px/mm, as amostragens do QR) acompanha a escala da folha pela homografia;
-     o que é em px no registro (os passos da busca) cresce com o quadrado dela e pode passar a mm, se o tempo pedir. Tempo: a
-     19.4 mede no celular intermediário (até 2 s) e no Chromebook de referência (até 4 s), com a foto de 4284 × 5712.
+     o que é em px no registro (os passos da busca) cresce com o quadrado dela e pode passar a mm, se o tempo pedir. Tempo (RF10): a
+     19.4 mede com a foto de 4284 × 5712 **em emulação, e não em aparelho**: Chromium headless com a CPU a ×4 (Chromebook de
+     referência, até 4 s) e a ×2 (celular intermediário, aproximado, até 2 s), o worker rodado na thread da página porque o Chrome
+     não limita a CPU de um worker; pior leitura 2,2 s a ×4 e 1,12 s a ×2 (`19_task.md`, "Medidas da 19.4"). Vale assim até o
+     piloto (Joaquim, 01/12, C1 da validação); a medida no aparelho vai ao `TODO.md`.
      **Memória:** o pico do worker a N (o intermediário do `createImageBitmap`, o RGBA do canvas, o `getImageData` e os planos do
      leitor, hoje de 25 a 30 bytes por pixel) é medido no Node (`process.memoryUsage().arrayBuffers` em volta da leitura da foto
      de 4284 × 5712 reduzida) e no Chromebook (gerenciador de tarefas do Chrome, a linha do worker); a linha de triagem era
