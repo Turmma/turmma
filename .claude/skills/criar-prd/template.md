@@ -42,6 +42,13 @@ Numerados, verificáveis, sem descrever implementação.
 | RF1 | | |
 | RF2 | | |
 
+**Número sobre o mundo real.** RF com número que depende de amostra real (foto, áudio, texto de aluno) ou de aparelho
+(celular, Chromebook) diz em "Como se prova" a amostra ou o aparelho, e se o projeto já os tem. Sem medida real anterior,
+o número nasce em duas partes: o piso que protege a regra (nenhuma letra errada sem conferência), inegociável, e a taxa
+ou o tempo como "a medida", escrita pela tarefa que mede. Sem o aparelho: "medido em emulação, fator ×N, até o piloto".
+Na F6b, o RF8 (13 de 14 fotos reais) custou quatro divergências da 19.0 e o RF10 foi o crítico da validação; os dois
+foram emendados para esta forma.
+
 ## 6. Regras de negócio
 
 Regras do domínio escolar que a funcionalidade precisa respeitar. Nota com autor humano,

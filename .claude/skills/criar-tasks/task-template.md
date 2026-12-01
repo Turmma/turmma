@@ -140,7 +140,11 @@ rodada nova; o caso que originou cada pergunta está em `docs/processo-licoes.md
    leia o "antes" com a tela parada, logo antes do clique; `waitFor(() => expect(…).not…)` passa na primeira volta. Na F2c,
    a 6.0, a 12.0, a 16.0 e a 19.0 reprovaram por asserção que passava antes de a resposta chegar. E a entrada do teste
    distingue o caso: o estado esperado no fim é diferente do que já valia antes (um job que não faz nada não pode passar; 6.0
-   da F4b); o pior caso usa valores distintos, que a deduplicação não junta (10.0); a leitura com `LIMIT` no banco
+   da F4b); o dado que a asserção de ausência nega existe antes da ação (a matrícula inserida antes do pedido, 4.0 da
+   F6b), e a restrição do banco não o torna impossível de antemão (a versão órfã que a FK já recusa, 2.0); `expect` dentro
+   de `if` não prova: o `if` vira `expect(x).toBeDefined()` e o cenário garante o ramo (7.0); e a sessão, o estado ou o
+   dado que a regra protege existe no caso, senão nada sai com ou sem ela (a segunda pessoa que nunca entrou, 15.0); o
+   pior caso usa valores distintos, que a deduplicação não junta (10.0); a leitura com `LIMIT` no banco
    compartilhado filtra pelo id do outro lado, e não conta com o banco vazio (5.0); o repository que soma ou junta não é
    espiado (regra 40; 12.0); e o `EXPLAIN` roda o `.toSQL()` da consulta do repository, uma por consulta nova no caminho
    quente, como `apps/api/test/semana-itens.int.test.ts` (`consultasDosItens`), nunca um SQL escrito no teste (5.0, 10.0).
@@ -170,6 +174,10 @@ rodada nova; o caso que originou cada pergunta está em `docs/processo-licoes.md
    todos de uma vez, com `grep`. Subtarefa de busca ou de commit à parte só fica `[x]` com a prova no documento: a saída do
    `grep` (vazia, ou cada linha justificada) e o hash do commit de caracterização. E o `prd.md` não diz o contrário
    (procure o termo nos RF e nos casos de borda): se diz, é DIVERGÊNCIA de desenho, não linha da tabela (a 9.0 da F4).
+   Antes da primeira rodada, releia a seção da Tech Spec que cada subtarefa cita e compare número, código de erro e nome
+   com o código (o 1280 px da 14.0 e o `FOLHA_NAO_E_DESTA_PROVA` da 3.0 da F6b mudaram em silêncio). E "fica no
+   `TODO.md`", no comentário ou na divergência, só entra com a linha no diff (`git diff --stat` mostra o `TODO.md`): a 1.0
+   e a 17.0 da F6b citavam um registro que não existia.
 9. **Qual peça que já existe faz isto?** Procure em `apps/api/src/sessao/` e em `packages/core/` antes de escrever.
    Reaproveite importando; se a peça está no lugar errado para dois módulos, mova-a para arquivo próprio ou para o
    `core`, nesta tarefa, e não copie.
@@ -208,6 +216,12 @@ rodada nova; o caso que originou cada pergunta está em `docs/processo-licoes.md
     `achados/indice.md` já diz?** Se `tasks/prd-<funcionalidade>/achados/indice.md` existe, leia: é uma linha por rodada com
     o que os revisores já exigiram. Abra o bloco inteiro (`achados/<N>_task.md`) só das linhas que tocam o que você vai
     mexer; o corpo todo passa de 600 KB por funcionalidade e não cabe na janela.
+13. **A medida que sustenta um número da spec roda no pior caso, fica no repositório e não se troca sem dono?** O número
+    que justifica um desvio (o PDF na requisição), uma taxa ou um tempo de RF se mede com o pior caso que o produto aceita
+    (20 questões, a turma de 45, a foto inteira de 12 Mpx), com as constantes finais, por um caso, um script em `tools/` ou
+    um teste que outra pessoa repete; o que fica em `.processo/` ou no scratchpad não é medida. A medida que o "Contexto
+    necessário" pede não vira outra medida por divergência de quem implementa: é `DIVERGÊNCIA`, e o Arquiteto move a
+    obrigação com dono. Na F6b, a 4.0, a 17.0, a 19.0 e o M7 da validação.
 
 ## Fora do escopo desta tarefa
 

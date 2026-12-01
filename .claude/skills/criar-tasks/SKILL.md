@@ -66,7 +66,8 @@ Cada uma dessas pode ser demonstrada, testada e auditada sozinha.
    da tabela.
 
 3. **Montar a estrutura**: sequenciamento, dependências, os subagentes obrigatórios marcados em
-   cada tarefa, e o porte de cada uma.
+   cada tarefa, e o porte de cada uma. Os subagentes ficam só no cabeçalho do `N_task.md`, que o hook lê; o `tasks.md`
+   não os repete (na F6b, a cópia saiu errada em quatro linhas sem ninguém ver).
 
 4. **Mostrar a lista de alto nível**, com a hora. É o momento mais barato para o Joaquim corrigir o
    desenho, e ele tem até 30 minutos depois de os arquivos existirem: o Orquestrador só começa a
