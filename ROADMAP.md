@@ -6,7 +6,7 @@ O alvo é o sistema inteiro, não um MVP fatiado, porque a venda acontece em reu
 coordenação e em assembleia de pais, e o que convence é o fluxo completo. Um pedaço não
 vende.
 
-**A fatia do piloto (D84, 03/11/2026).** F2, F4 (com a F4b), F5 (F5a e F5b) com a X6 parcial, F18, F6, F6d e F6c (divididas da F6 em 23/11/2026), F6b, F7 mínima (rubrica), F11 mínima, trio da F12
+**A fatia do piloto (D84, 03/11/2026).** F2, F4 (com a F4b), F5 (F5a e F5b) com a X6 parcial, F18, F6, F6d e F6c (divididas da F6 em 23/11/2026), F6e (cortada da F6d em 01/12/2026), F6b, F7 mínima (rubrica), F11 mínima, trio da F12
 (Auditoria, Conformidade, Denúncias), portal da família (F19) e F9, nesta ordem de construção. O Tutor fica pronto e
 alinhado antes da entrada da escola, mas desligado na escola até a Turmma liberá-lo, por chave no painel da Operação (D84). Ficam fora: o resto de F7, F11 e F12,
 F17, F14, F15 e F16. A avaliação dos modelos com provedor real (F5c) vem por último, antes do portão da primeira escola real (D37
@@ -689,15 +689,25 @@ leitura por foto), a F6b (D83).
 **Depende de:** F6
 
 Cortada da F6 em 23/11/2026, pelo Joaquim, na Tech Spec dela: a F6 inteira dava 22 a 24 tarefas. O PRD já nasce
-aprovado (`tasks/prd-correcao-e-atencao/prd.md`, os RF11 a RF20 da F6). **Falta:** os destaques do lote pela D88, com a
-"questão que quase todos acertaram" no relatório; o gabarito corrigido depois da aprovação, com recorreção e nova
-validação; a contestação da questão pelo aluno; em Turmas, "Precisam de atenção", a ficha do aluno com a evolução por
-habilidade, a evolução da turma em Hoje sem nome e o piso de 3 na tela projetada (D88); e as etapas 2 a 6 das AIAs da
-correção e do diagnóstico (D60), num rascunho para o Joaquim ler antes do piloto.
+aprovado (`tasks/prd-correcao-e-atencao/prd.md`, os RF11 a RF20 da F6). Cortada de novo em 01/12/2026, pelo Joaquim, na
+Tech Spec: dava 14 ou 15 tarefas, e Turmas foi para a F6e. **Falta:** os destaques do lote pela D88, com a "questão que
+quase todos acertaram" no relatório; o gabarito corrigido depois da aprovação, em toda turma em que a atividade foi
+aplicada, com recorreção e nova validação; a contestação da questão pelo aluno; e as etapas 2 a 6 da AIA da correção
+(D60), num rascunho para o Joaquim ler antes do piloto.
+
+**Pronto quando:** o gabarito corrigido nunca muda o lote aprovado sem nova validação registrada, e o aluno contesta a
+questão e lê a resposta do professor.
+
+## F6e — `atencao-na-turma` [ ]
+**Depende de:** F6d
+
+Cortada da F6d em 01/12/2026, pelo Joaquim, na Tech Spec dela. O PRD já nasce aprovado
+(`tasks/prd-atencao-na-turma/prd.md`). **Falta:** em Turmas, "Precisam de atenção", a ficha do aluno com a evolução por
+habilidade, a evolução da turma em Hoje sem nome e o piso de 3 na tela projetada (D88); e as etapas 2 a 6 da AIA do
+diagnóstico (D60).
 
 **Pronto quando:** o professor vê em Turmas quem precisa de atenção, pelo indicador da D88, com o motivo e o caminho de
-contestação; o gabarito corrigido nunca muda o lote aprovado sem nova validação registrada; e a API de Hoje não devolve
-nome de aluno.
+contestação, e a API de Hoje não devolve nome de aluno.
 
 ## F6c — `discursiva-e-redacao` [ ]
 **Depende de:** F6 · constrói-se antes da F6b
