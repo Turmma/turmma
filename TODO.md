@@ -1352,6 +1352,10 @@ código"), com o destino de cada uma. As pequenas foram fechadas na correção `
 
 ## Produto
 
+- [ ] **Anular uma questão, ou aceitar duas alternativas** (fora da F6d, `tasks/prd-correcao-e-atencao/prd.md` §3 e
+      §10.2). A questão sem resposta certa, ou com duas, não tem conserto: o gabarito corrigido é sempre uma
+      alternativa, e a contestação só aponta "a resposta certa é outra". Anular tira a questão da conta de toda a turma,
+      do diagnóstico e do total, com nova validação (D56). Dono: Joaquim, numa spec própria ou na F6e
 - [x] ~~Fechar o que da revisão dos mockups trava o PRD da A1~~ — em 23/09/2026: um agente por
       pessoa (D32, D9 e D60 revistas), a pele e o padrão de espaço (D72), a navegação do professor
       (D73). Continuam em `docs/pendencias-dos-mockups.md` os que pedem `/descobrir` antes de

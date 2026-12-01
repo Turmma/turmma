@@ -40,7 +40,7 @@ Em Turmas, o professor vê quem precisa de atenção, com o motivo e com caminho
 | RF3 | Hoje ganha a evolução da turma por habilidade, atividade a atividade | a API de Hoje não devolve nome de aluno |
 | RF4 | Em Hoje, contagem de 1 ou 2 alunos aparece como "menos de 3" (sinais, acerto, atenção humana); o número exato fica no "Ver quem" e em Alunos | 2 alunos que travaram: "menos de 3" |
 | RF5 | Turmas considera só as disciplinas do professor na turma e só correção aprovada | atividade de outra disciplina não entra |
-| RF6 | Rascunho das etapas 2 a 6 da AIA do diagnóstico por habilidade, com o que a F6, a F6d e esta fase construíram, e a etapa 1 da AIA de sinais e alertas com o "Precisa de atenção" como construído; o que depende de advogado fica marcado | etapas preenchidas ou marcadas; `conformidade-reviewer` |
+| RF6 | Rascunho das etapas 2 a 6 da AIA do diagnóstico por habilidade, com o que a F6, a F6d e esta fase construíram; o que depende de advogado fica marcado | etapas preenchidas ou marcadas; `conformidade-reviewer` |
 
 ## 6. Regras de negócio
 
@@ -76,4 +76,5 @@ contestável (D57, D60, D88). AIAs: RF6.
 
 ## 10. Perguntas em aberto
 
-Nenhuma herdada.
+1. A etapa 1 da AIA de sinais e alertas (`docs/aia/sinais-e-alertas.md`), que já cobre o "aluno que precisa de atenção",
+   ganha o que esta fase construir? Fica para a Tech Spec, que diz se é revisão da AIA ou requisito novo.

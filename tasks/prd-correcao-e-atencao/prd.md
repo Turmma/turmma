@@ -43,8 +43,8 @@ O gabarito errado tem conserto, com nova validação registrada. O aluno contest
 |---|---|---|
 | RF1 | Destaques do lote pela D88: em branco, fora do histórico (40 pontos), mesma alternativa repetida. Errar o que quase todos acertaram vira "questão que quase todos acertaram" no relatório por questão | aluno que erra só essas não é destacado |
 | RF2 | O professor corrige o gabarito de uma questão já corrigida; a turma é recorrigida e o lote volta a "para revisar", com a mudança destacada; o diagnóstico anterior vale até a reaprovação, e o registro anterior fica | nada novo ao aluno antes da reaprovação; dois registros de validação; auditoria |
-| RF3 | No resultado aprovado, o aluno contesta uma questão, com motivo de lista fechada e sem texto livre, uma vez por questão, no ano letivo da turma | a segunda é recusada; não há campo de texto do aluno |
-| RF4 | O professor vê as contestações na atividade e no lote: aceita (leva ao RF2) ou recusa com justificativa, que o aluno lê. Corrigir o gabarito aceita as abertas da questão | o aluno vê a decisão e a justificativa |
+| RF3 | No resultado aprovado, o aluno contesta uma questão marcando a alternativa que acha certa, sem texto livre, uma vez por questão, no ano letivo da turma | a segunda é recusada; não há campo de texto do aluno |
+| RF4 | O professor vê as contestações na atividade e no lote: aceita (leva ao RF2) ou recusa com justificativa, que o aluno lê. Corrigir o gabarito aceita as abertas da questão que marcaram a alternativa nova; as que marcaram outra seguem abertas, para a recusa | o aluno vê a decisão e a justificativa |
 | RF5 | Rascunho das etapas 2 a 6 da AIA da correção de objetiva, com o que a F6, a F6b e esta fase construíram; o que depende de advogado fica marcado | etapas preenchidas ou marcadas; `conformidade-reviewer` |
 
 ## 6. Regras de negócio
@@ -59,7 +59,7 @@ O gabarito errado tem conserto, com nova validação registrada. O aluno contest
 
 | Caso | Comportamento esperado |
 |---|---|
-| Gabarito corrigido com contestações abertas na questão | Viram aceitas; o lote volta a "para revisar" |
+| Gabarito corrigido com contestações abertas na questão | As que marcaram a alternativa nova viram aceitas; as de outra alternativa seguem abertas, e o professor as responde; o lote volta a "para revisar" |
 | Função de correção suspensa | Corrigir o gabarito não recorrige até a função voltar, como o encerrar de hoje |
 | A atividade foi aplicada em outra turma, de outro professor | A tela lista as turmas antes de confirmar; cada uma ganha o seu lote para revisar |
 | O professor rejeita o lote recorrigido | O aprovado anterior continua valendo, e a atividade oferece corrigir de novo |
@@ -69,19 +69,20 @@ O gabarito errado tem conserto, com nova validação registrada. O aluno contest
 | Dado | Titular | Finalidade | Retenção | Já está em `docs/lgpd.md`? |
 |---|---|---|---|---|
 | Resposta, tentativa e diagnóstico | aluno | correção e diagnóstico | a do mapa | sim |
-| Contestação: questão, motivo de lista fechada, decisão e justificativa do professor | aluno; professor como autor | revisão do resultado (LGPD, art. 20) | a do diagnóstico | **não**: entra |
-| Gabarito corrigido: questão, alternativa, quem e quando | professor como autor | correção do que a IA escreveu | a do artefato | **não**: entra |
+| Contestação: questão, a alternativa que o aluno acha certa, decisão e justificativa do professor | aluno; professor como autor | revisão do resultado (LGPD, art. 20) | a do diagnóstico | **não**: entra |
+| Gabarito corrigido: questão, alternativa, quem e quando | professor como autor | correção do que a IA escreveu | registro de decisão (vigência + 5 anos), como o lote | **não**: entra |
 
 A justificativa é texto do professor ao aluno, sobre a questão; a tela avisa para não escrever sobre a pessoa.
 
 **A contestação vai nas duas versões do arquivo do titular**, também na da coordenação (titular sem conta ativa), por
-exceção declarada, a mesma razão do tempo adicional da F6 (LGPD, art. 18): a questão, o motivo, a decisão, as datas e a
+exceção declarada, a mesma razão do tempo adicional da F6 (LGPD, art. 18): a questão, a alternativa, a decisão, as datas e a
 justificativa, sem quem decidiu (D85). Fora do arquivo, a coordenação não vê contestação (Joaquim, 01/12/2026).
 
 ## 8b. Risco regulatório
 
-**Alto** (correção de objetiva). O gabarito escrito pela IA é corrigível depois e contestável pelo aluno, com nova
-validação registrada (D33, D56). AIA: RF5.
+**Alto** (correção de objetiva). O gabarito e a habilidade escritos pela IA são corrigíveis depois (a habilidade, pela
+classificação, desde a `classificacao-bncc`), e o gabarito é contestável pelo aluno, com nova validação registrada (D33,
+D56). AIA: RF5.
 
 ## 9. Métricas
 
@@ -90,6 +91,10 @@ validação registrada (D33, D56). AIA: RF5.
 ## 10. Perguntas respondidas (Joaquim, 01/12/2026, na Tech Spec)
 
 1. Gabarito corrigido numa turma vale para a atividade em toda turma em que ela foi aplicada (§6)
-2. Os motivos da contestação: "A resposta certa é outra alternativa", "Mais de uma alternativa está certa", "Nenhuma
-   alternativa está certa". "A leitura da minha folha errou" fica de fora: o professor não muda a resposta do aluno (§4)
+2. A contestação tem um motivo só: "A resposta certa é outra", com a alternativa que o aluno acha certa (de A a D). A
+   questão sem resposta certa, ou com duas, espera a anulação de questão, fora desta fase (`TODO.md`); "a leitura da minha
+   folha errou" fica de fora, porque o professor não muda a resposta do aluno (§4). Na revisão da spec, o Joaquim trocou os
+   três motivos da primeira resposta por este: dois deles não tinham desfecho
 3. O limiar da "questão que quase todos acertaram": 90% dos corrigidos, com pelo menos 5 corrigidos (o do código da F6)
+4. Corrigir o gabarito aceita só as contestações que marcaram a alternativa nova; as outras seguem abertas, para o
+   professor responder (na revisão da spec)
