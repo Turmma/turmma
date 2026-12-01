@@ -1,8 +1,8 @@
 # Estado da execução — correcao-e-atencao
 
 ## Agora
-- **Espero:** o `RELATÓRIO` do `Arquiteto` com as tarefas (13, uma spec só; decisão minha na delegação do Joaquim, 01/12), e então o aviso de 30 min (passo 7).
-- **Devo ainda:** conferir a esteira da `develop` 46707033038 (`d9bb90cf`, pouso da correção `processo-da-retro-f6b`); a correção já está na spec (`689c036a`).
+- **Espero:** a construção começa às 15:35 de 01/12 (aviso das tarefas às 15:05, `7f34b145`, 13 tarefas), sem objeção do Joaquim no meu terminal nem no do `Arquiteto`; primeira tarefa 1.0 (grande), linha 1. Esteira da `develop` 46707033038 em curso.
+- **Devo ainda:** no `PEDIDO` da 1.0, dizer na observação que `achados/1_task.md` já tem uma 1ª rodada do `test-engineer` SEM VEREDITO, que foi a conferência dos cenários pelo `Arquiteto` na criação das tarefas, e não da Mesa: a 1ª rodada real sai como 2ª e não conta para o limite das três reprovações. Conferir a esteira da `develop` 46707033038.
 - **Base:** `spec/correcao-e-atencao` em `689c036a` (merge da `develop` com a correção de processo)
 
 ## Concluídas
