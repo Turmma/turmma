@@ -1,9 +1,9 @@
 # Estado da execução — correcao-e-atencao
 
 ## Agora
-- **Espero:** o `Arquiteto`, com a Tech Spec (perguntas ao Joaquim no terminal dele: corte em F6d e F6e, gabarito, motivos, titular). A retro da F6b está na branch (`02c83319`, merge `2b756f5a`): depois das respostas ele pode seguir até as tarefas. Em paralelo, a correção `2026-12-01-processo-da-retro-f6b` (Implementador/Mesa, andar próprio) com as sete linhas de processo das retros (passo 8, item 5): parte antes da primeira tarefa desta spec.
-- **Devo ainda:** pousar a correção `processo-da-retro-f6b` (palavra do Joaquim) antes da primeira tarefa da F6d, e trazê-la à spec.
-- **Base:** `spec/correcao-e-atencao` em `6ba3d593` (a `develop` depois do pouso da F6b e da correção `engine-io-audit`)
+- **Espero:** a resposta do Joaquim no terminal do `Arquiteto` (13 tarefas numa spec, ou o corte em correção e contestação; o Arquiteto recomenda uma spec); depois, o `RELATÓRIO` com as tarefas e o aviso de 30 min (passo 7). Vigia desligada.
+- **Devo ainda:** conferir a esteira da `develop` 46707033038 (`d9bb90cf`, pouso da correção `processo-da-retro-f6b`); a correção já está na spec (`689c036a`).
+- **Base:** `spec/correcao-e-atencao` em `689c036a` (merge da `develop` com a correção de processo)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -12,3 +12,4 @@
 ## Esperando o Joaquim
 ## O que falhou
 ## O que decidi sem perguntar
+- 01/12: o merge da `develop` (`689c036a`) trouxe código de `tools/processo/` da correção `processo-da-retro-f6b`; com `tools/renomear/mapas/` ainda no repositório, rodei o `reaplicar` no andar: não mudou nenhum arquivo, e a correção do merge ficou dispensada.
