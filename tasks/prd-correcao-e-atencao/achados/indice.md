@@ -31,3 +31,4 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2026-12-01 12:41:17 | `revisor-geral` | 3ª | REPROVADO | `revisao-spec` | `techspec.md:84` (§5.2) e `cenarios.md:35`: o "mesmo número" não vale quando outro lote é substituído no meio. |
 | 2026-12-01 12:44:01 | `revisor-geral` | 4ª | REPROVADO | `revisao-spec` | O `vigente` sozinho não separa os textos que o aluno deve ler, e os próprios documentos se contradizem sobre ele. Locais: `techspec.md:60`, `cenarios.md:26`,… |
 | 2026-12-01 12:46:04 | `revisor-geral` | 5ª | APROVADO | `revisao-spec` | `techspec.md:59`: a contestação devolve "data", no singular. A frase de `aceita_corrigida_de_novo` ("Aceita em <data>", `cenarios.md:135`) precisa do… |
+| 2026-12-01 15:02:00 | `test-engineer` | 1ª | SEM VEREDITO | `1_task` | Veredito: AJUSTES. Há três problemas de ordem entre tarefas, um caso que só passa se a regra estiver errada, cinco cenários do `cenarios.md` sem tarefa e… |
