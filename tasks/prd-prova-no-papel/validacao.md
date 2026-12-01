@@ -1,5 +1,116 @@
 # Validação — prova-no-papel (F6b)
 
+## Rodada 2 — 01/12/2026
+
+**Escopo:** funcionalidade completa
+**Commit validado:** `c39aee17`
+**Veredito: APROVADA**
+
+Revalidação dos dois críticos da rodada 1. Os dois estão resolvidos: o C2 por correção marcada (`74d236d8`, só teste), e o C1 por
+emenda do RF10 (`aa0e588b`, decisão do Joaquim em 01/12, opção b), com a `techspec.md` §5 e o `cenarios.md:34` acompanhando. Sobram
+menores, que não mudam o veredito (seção 4).
+
+**O que mudou desde `53f0c68f`** (`git diff --stat 53f0c68f..c39aee17 -- apps packages infra e2e tools`): só
+`apps/worker/test/encerrar-provas.int.test.ts` (+32 −8). Nenhum arquivo de produção, de e2e nem de tela mudou. Por isso a evidência de
+código, de teste, de mutação e de foto dos RF1–RF9 e RF11–RF18 da rodada 1 continua valendo sem mudança. Conferi de novo três telas
+(`.processo/vitrine/validador-f6b/`, 118 fotos ainda presentes): `professor-conferencia-as-d--44-px-e-a-página-sem-rolar-chromebook.png`
+(RF11, "Duas leituras", anterior × nova), `professor-painel-no-papel---só-nenhuma-palavra-de-nota-celular.png` (RF14 a RF16 e RF18,
+"Correção para revisar", "Segunda chamada", e o "1 lidas · 1 faltam" do M3) e
+`aluno-prova-no-papel-a-pro--já-lida-nenhum-comecar-sai-celular.png` (RF17 antes da aprovação, sem "Começar" nem nota). Batem com a
+rodada 1.
+
+### 1. RF a RF
+
+| RF | Situação | Código | Teste | Observação |
+|---|---|---|---|---|
+| RF1–RF9 | ATENDIDO | sem mudança desde a rodada 1 (tabela abaixo) | idem | código de produção idêntico a `53f0c68f` |
+| RF10 | ATENDIDO | `apps/web/src/areas/professor/prova-no-papel/leitor/leitor-folha.worker.ts`, `leitor/constantes.ts` (3072 px), `leitor/dimensoes-da-foto.ts` (escala sem ampliar) | Medida, não teste (o critério emendado pede medida): `19_task.md`, "Medidas da 19.4" (×4: pior 2,08 s foto, 2,2 s câmera; ×2: 1,12 s), e **reproduzida aqui** | Critério emendado (`prd.md:62`): "em emulação até o piloto, e não em aparelho". Reproduzi com as 18 fotos inteiras de 4284 × 5712 (`~/Documents/turmma-19-folhas/fotos/`), o decodificar do worker copiado sem mudança e o `createProcessador` real, na thread da página do Chromium headless com `Emulation.setCPUThrottlingRate`: ×1 mediana 0,55 s, pior 0,83 s; **×2 mediana 0,98 s, pior 1,38 s (limite 2 s)**; **×4 mediana 1,92 s, pior 2,68 s (limite 4 s)**. Mais lento que o registrado (máquina e carga diferentes), dentro do limite nos dois. A medida em aparelho está em `TODO.md:5005`. Ver M7 e M8 |
+| RF11–RF18 | ATENDIDO | sem mudança desde a rodada 1 | idem | idem |
+
+Provas de mutação desta rodada (feitas no cenário do C2; árvore e banco restaurados, `git status` limpo ao fim):
+
+| Item | O que foi removido | Teste que ficou vermelho |
+|---|---|---|
+| C2 (regra 80, índice da rotina) | `packages/core/src/atividade/provas-vencidas.repository.ts:81`, `eq(atividadeAplicada.estado, 'aberta')` da lista da escola | `encerrar-provas.int.test.ts` › "…descem pelo índice da prova aberta, sem varrer as encerradas": `expected [ undefined, undefined, undefined ] to include 'atividade_aplicada_prova_aberta_idx'`. Restaurado com `git checkout --` |
+| C2 (o índice parcial) | no banco de teste, `atividade_aplicada_prova_aberta_idx` recriado sem o `WHERE` parcial (sobre todas as linhas) | o mesmo caso, pela mesma asserção do índice (o planejador deixou o índice de lado). Recriado com a definição original, conferida em `pg_indexes` |
+
+As duas foram pegas pela asserção do índice, e não pelo `<= limite` novo. O limite cobre o caso em que um índice com esse nome passasse a
+alcançar as encerradas e o planejador o escolhesse. Não consegui forçar esse plano, mas ele não volta a depender do banco (abaixo).
+
+### 2. Regras de negócio, casos de borda e critério de pronto
+
+Sem mudança desde a rodada 1, com duas linhas que mudam:
+
+| Item | Situação | Evidência |
+|---|---|---|
+| Pronto: uma folha em até 2 s no celular e 4 s no Chromebook | cumprido (critério emendado) | RF10 acima: medida registrada na 19.4 e reproduzida aqui (×2: 1,38 s; ×4: 2,68 s), em emulação, como diz o `prd.md:62` emendado; aparelho no `TODO.md:5005` |
+| Pronto: a rotina das vencidas não toca o papel | cumprido | `apps/worker/test/encerrar-provas.int.test.ts`, o arquivo inteiro isolado: **42/42** verdes |
+| Regra 40: verde no banco novo e no acumulado (C2) | cumprida | O caso do C2, isolado, verde três vezes: (1) no banco de teste com 0 provas vencidas; (2) com **54 provas abertas e vencidas de 21 escolas** plantadas antes (o cenário da rodada 1), e não só com as 4 da escola B que o bloco planta; (3) de novo depois de apagar as 54 e recriar o índice. O limite (`:1083`, usado em `:1089` e `:1091`) é a contagem, depois dos dois `EXPLAIN`, do que o índice parcial alcança, e as guardas `>= 1 + 4` e `< 5000` dizem o que a conta mede |
+
+### 3. Portão
+
+| Portão | Resultado |
+|---|---|
+| `npm ci` | não precisou: `node_modules` mais novo que o `package-lock.json` |
+| Suítes inteiras | não rodadas (escopo de funcionalidade completa): esteira conferida no fechamento |
+| `apps/worker/test/encerrar-provas.int.test.ts` | ✅ 42/42, isolado; o caso do C2 ✅ três vezes (limpo, com 54 de outras escolas, de novo depois de restaurar) |
+| Medida do RF10 (reproduzida) | ✅ ×2 pior 1,38 s ≤ 2 s; ×4 pior 2,68 s ≤ 4 s |
+| Esteira do GitHub | esteira: conferida no fechamento (D79): não entra no veredito |
+| Revisões com veto registradas e aprovadas | ✅ a correção `2026-11-30-encerrar-provas-banco-acumulado` tem rodada aprovada de todos os obrigatórios (`tenancy-guardian`, `privacy-guardian`, `conformidade-reviewer` e `infra-guardian` na 1ª, `test-engineer` na 2ª); as 19 tarefas, como na rodada 1 |
+
+### 4. Achados
+
+**Críticos**
+
+- Nenhum. C1 e C2 da rodada 1 fechados (seções 1 e 2).
+
+**Maiores**
+
+- Nenhum.
+
+**Menores** (dono: Orquestrador, ao `TODO.md` no fechamento)
+
+- **M1, M3, M4** da rodada 1 continuam abertos (tabela "Subagentes por tarefa" do `tasks.md:149-151,161`; "1 lidas · 1 faltam" em
+  `painel-no-papel.ts:52` e `leitura-de-folhas.ts:58`, ainda na foto; o rótulo "Anulada (conta como erro)", já em `TODO.md`). **M2
+  feito** (`techspec.md:4`). M5 e M6 sem ação.
+- **M7.** A medida do RF10 não se refaz a partir do repositório: o script da 19.4 não foi guardado, e o `prd.md:62` cita números
+  (2,2 s a ×4, 1,12 s a ×2) que a reprodução desta rodada não repetiu (2,68 s e 1,38 s, ainda dentro do limite). Correção: guardar o
+  medidor (bundle do decodificar do worker na thread da página, CPU emulada, as 18 fotos) em `tools/` ou junto da linha `TODO.md:5005`,
+  para a medida no aparelho e as próximas usarem o mesmo instrumento, e registrar a faixa medida, não um número só.
+- **M8.** As 18 fotos inteiras abertas pelo decodificador do Chromium (`createImageBitmap` com `resizeQuality: 'medium'`, o
+  caminho real do worker) deixam **duas** sem ler, `folha-03` e `folha-05`. A tabela "As 18 fotos inteiras" do `19_task.md`, medida
+  com `jpeg-js`, dá só a 05 sem ler a 3072. Não há letra errada: as duas vão a "A folha inteira na foto" e ao lançamento à mão (RF9).
+  Mas o número de fotos inteiras lidas no navegador é um a menos que o registrado. Correção: levar à mesma linha `TODO.md:5005`, para
+  a medida no aparelho contar as lidas pelo decodificador do navegador.
+- **M9.** `apps/worker/test/encerrar-provas.int.test.ts:1008,1016`: os dois artefatos da escola A do bloco dos índices não são
+  apagados no `afterAll`. Já está no `TODO.md` (linha da correção `encerrar-provas-banco-acumulado`). Fica registrado aqui para não se
+  perder.
+
+**Positivos**
+
+- A correção do C2 passou a **plantar no banco novo o que o acumulado traz** (as 4 provas abertas da escola B). Com isso o teste fica
+  vermelho no banco limpo antes da correção, em vez de depender do lixo de outra suíte para mostrar o defeito. Vale repetir em todo
+  teste de `EXPLAIN` sobre índice sem escola na frente.
+- A emenda do RF10 seguiu a forma da do RF8: onde foi medido, o fator usado e onde mora a medida que falta.
+
+### 5. Conclusão
+
+APROVADA. Os 18 RF estão atendidos. O RF10 cumpre o critério emendado, com a medida registrada e reproduzida dentro do limite nos dois
+perfis. O teste do C2 passa no banco limpo e no acumulado, e a remoção da regra que ele guarda o deixa vermelho. Não há crítico, maior
+nem teste vermelho entre os rodados. Os menores M1, M3, M4, M7, M8 e M9 vão ao `TODO.md` no fechamento.
+
+### 6. Pendências herdadas
+
+- Medida do RF10 e da memória do worker no Chromebook de referência e num celular intermediário, no piloto: `TODO.md:5005`, com M7 e
+  M8 juntos.
+- Rasura em X × rabisco cheio pela forma (RF8 de volta a 13/14 no real): `TODO.md`, no fechamento, como na rodada 1.
+- Limpeza do banco acumulado de integração (qual suíte deixa prova aberta): `TODO.md` (linha da correção `encerrar-provas-banco-acumulado`).
+- M1, M3, M4, M7, M8: `TODO.md`, pelo Orquestrador.
+
+**Commits fora do processo:** nenhum. Em `53f0c68f..c39aee17`, o único commit com código é `74d236d8`, marcado
+`(correção 2026-11-30-encerrar-provas-banco-acumulado)`. Os outros são merge do encontro e registros de estado, PRD e Tech Spec.
+Nenhum `Fora do processo:` toca `apps`, `packages`, `infra`, `e2e` ou `tools`.
+
 ## Rodada 1 — 30/11/2026
 
 **Escopo:** funcionalidade completa

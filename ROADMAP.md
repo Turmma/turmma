@@ -712,7 +712,8 @@ professor** (D55); e a devolutiva escrita pelo professor.
 **Pronto quando:** a discursiva tem rubrica, lote e correção cega, e **nenhum campo do sistema guarda nota, conceito
 ou devolutiva de discursiva gerada por IA**.
 
-## F6b — `prova-no-papel` [~]
+## F6b — `prova-no-papel` [x]
+Concluída em 01/12/2026, validada em tasks/prd-prova-no-papel/validacao.md.
 **Depende de:** F6
 
 Decisão de 03/11/2026 (D83). O modo `papel_foto` e a `FolhaResposta` já estão desenhados em `docs/modelo-de-dados.md`;
