@@ -52,3 +52,39 @@ describe('dependências declaradas onde são usadas', () => {
     expect(LOCK.packages[caminho.replace('/package.json', '')]?.dependencies?.['pino']).toBeUndefined()
   })
 })
+
+// O alerta high GHSA-v775-f652-7rv6 (DoS por erro de upgrade não tratado) está em `engine.io` < 6.6.12, que o `socket.io` do modo
+// sala traz sem declarar: só o lock o fixa. A guarda da esteira é o `npm audit` (etapa-de-guarda), que precisa da rede; este caso
+// prova no lock, sem rede, que a versão corrigida não volta para a vulnerável (esteira 46624655195).
+const VERSAO_CORRIGIDA_DO_ENGINE_IO = '6.6.12'
+
+/** Compara `maior.menor.correcao`, número a número; vale para versão exata, sem sufixo de pré-lançamento. */
+function versaoNoMinimo(versao: string, minimo: string): boolean {
+  const [a = 0, b = 0, c = 0] = versao.split('.').map(Number)
+  const [x = 0, y = 0, z = 0] = minimo.split('.').map(Number)
+  if (a !== x) return a > x
+  if (b !== y) return b > y
+  return c >= z
+}
+
+describe('engine.io do modo sala, fora do alerta GHSA-v775-f652-7rv6', () => {
+  it.each([
+    ['6.6.11', false],
+    ['6.6.12', true],
+    ['6.5.99', false],
+    ['6.7.0', true],
+    ['7.0.0', true],
+  ])('a comparação de versão: %s no mínimo de 6.6.12 é %s', (versao, esperado) => {
+    expect(versaoNoMinimo(versao, VERSAO_CORRIGIDA_DO_ENGINE_IO)).toBe(esperado)
+  })
+
+  it('o lock fixa todo engine.io, o do topo e cópia aninhada, em 6.6.12 ou mais', () => {
+    const copias = Object.entries(LOCK.packages).filter(([chave]) => chave === 'node_modules/engine.io' || chave.endsWith('/node_modules/engine.io'))
+    expect(copias.length, 'o lock não traz o engine.io').toBeGreaterThan(0)
+    for (const [chave, pacote] of copias) {
+      const versao = pacote.version ?? ''
+      expect(versao, `${chave} sem versão exata no lock`).toMatch(EXATA)
+      expect(versaoNoMinimo(versao, VERSAO_CORRIGIDA_DO_ENGINE_IO), `${chave} ${versao} no lock: o alerta vale até 6.6.11`).toBe(true)
+    }
+  })
+})
