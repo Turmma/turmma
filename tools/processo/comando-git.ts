@@ -503,6 +503,55 @@ export function desvioDoHook(comando: string): string | null {
   return null
 }
 
+/** As palavras de bloco que o shell deixa na frente do comando simples: a negação, o `do`, o `then` e o que abre o bloco. */
+const PALAVRAS_DE_BLOCO = new Set(['!', 'do', 'then', 'if', 'elif', 'else', '{', 'time'])
+/** As palavras que ficam entre o começo do comando simples e o programa: as de bloco e o `until` ou `while` da condição. */
+const ANTES_DO_PROGRAMA_NO_LACO = new Set([...PALAVRAS_DE_BLOCO, 'until', 'while'])
+/** `pgrep -f`, com a letra sozinha ou junto de outras (`-fa`, `-af`), e a forma longa. */
+const PGREP_COM_O_PADRAO_NA_LINHA_DE_COMANDO = /^(?:-[A-Za-z]*f[A-Za-z]*|--full)$/
+
+/** O que o shell executa dentro de `$( )` e de crases numa palavra, em palavras. */
+function comandosDeSubstituicao(palavra: string): string[][] {
+  return [...palavra.matchAll(/\$\(([^)]*)\)|`([^`]*)`/g)].flatMap((achado) => comandosDoShell(achado[1] ?? achado[2] ?? ''))
+}
+
+function ehPgrepComOPadraoNaLinhaDeComando(palavras: string[]): boolean {
+  let i = 0
+  // Sem o limite do vetor: depois da última palavra, `palavras[i] ?? ''` é o texto vazio, que não está no conjunto.
+  while (ANTES_DO_PROGRAMA_NO_LACO.has(palavras[i] ?? '')) i++
+  return programaDe(palavras[i] ?? '') === 'pgrep' && palavras.slice(i + 1).some((palavra) => PGREP_COM_O_PADRAO_NA_LINHA_DE_COMANDO.test(palavra))
+}
+
+/**
+ * O que o comando abre, depois das palavras de bloco (`do for i in 1 2` abre um `for`): `true` para o laço de espera (`until`, `while`),
+ * `false` para `for` e `select`, que só fecham no `done`, e `null` para o resto.
+ */
+function lacoAbertoPor(palavras: string[]): boolean | null {
+  const palavra = palavras.find((candidata) => !PALAVRAS_DE_BLOCO.has(candidata))
+  if (palavra === 'until' || palavra === 'while') return true
+  return palavra === 'for' || palavra === 'select' ? false : null
+}
+
+/**
+ * O laço (`until` ou `while`) que espera com `pgrep -f` (M5 da retro da F6b): o padrão casa com a linha de comando do próprio laço, e
+ * o `pgrep` o acha para sempre (106 min na 9.0 da F6 e 30 min na 4.0 da F6b). Vale o `pgrep -f` em qualquer ponto do laço, da condição ao
+ * `done`, também o do corpo (`pgrep -f x || break`, `if ! pgrep -f x; then break; fi`) e o de `$( )` ou de crases numa palavra; o `for` e o
+ * `select` de dentro contam só para achar o `done` que fecha cada um. O `pgrep -f` fora de um `until` ou `while` não é espera. O texto entre
+ * aspas (um `grep`, um `echo` que cita o laço) é uma palavra e não conta. **Limites:** o laço escrito dentro de `sh -c '…'` é uma palavra só
+ * para quem lê o comando, e não é visto; e o `$( )` entre aspas simples, que o shell não executa, é lido como se executasse.
+ */
+export function esperaComPgrepNoLaco(comando: string): boolean {
+  const abertos: boolean[] = []
+  for (const palavras of comandosDoShell(comando)) {
+    const aberto = lacoAbertoPor(palavras)
+    if (aberto !== null) abertos.push(aberto)
+    else if (palavras[0] === 'done') abertos.pop()
+    if (!abertos.includes(true)) continue
+    if ([palavras, ...palavras.flatMap(comandosDeSubstituicao)].some(ehPgrepComOPadraoNaLinhaDeComando)) return true
+  }
+  return false
+}
+
 /** `-F x` e `--file x`, com a letra sozinha ou depois de opções sem argumento (`-aF x`). */
 const ARQUIVO_NA_PALAVRA_SEGUINTE = /^(?:-[aeinopqsvzN]*F|--file)$/
 /** `-Fx`, `-aFx` e `--file=x`. */

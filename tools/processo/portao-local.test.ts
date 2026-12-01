@@ -1,7 +1,14 @@
-import { describe, expect, it } from 'vitest'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { afterAll, describe, expect, it } from 'vitest'
 import { ARGUMENTOS_COMPOSE, servicosDeJob } from '../ci/compose.ts'
 import { GUARDAS_DA_ESTEIRA } from '../ci/etapas-de-guarda.ts'
 import { etapasDoE2e, tetoDoE2e } from '../ci/prazo-do-e2e.ts'
+import { divergenciasSemCenarios, motivoDaDivergenciaSemCenarios } from './divergencias.ts'
+import { oQueAMigrationMexe, testesDasMigrations, testesQueAMigrationPuxa, type MigrationLida, type TesteLido } from './migrations-puxam-testes.ts'
 import { SUITES_DO_PORTAO_COMPLETO, SUITES_DO_PORTAO_DA_TAREFA, type AlvosDoPortao } from './revisoes.ts'
 import { mutacaoDeIntegracao, passosDaSuite, sequenciaDoPortao, SUITES_DE_GUARDA, suitesDoPortao, type EntradaDaSequencia } from './sequencia-do-portao.ts'
 
@@ -204,5 +211,410 @@ describe('as suítes do portão', () => {
     ['infra', 'npm run test:infra'],
   ])('a suíte %s roda `%s`', (suite, comando) => {
     expect(passosDaSuite(suite, entrada({})).map((passo) => passo.comando)).toEqual([comando])
+  })
+})
+
+// M3 da retro da F6b: a divergência que não chega ao `cenarios.md` reprovou o `revisor-geral` quatro vezes (5.0 da F6; 7.0, 16.0 e 19.0 da F6b).
+// Com `cenarios.md` na pasta da spec, o portão fica vermelho, com a linha, se a coluna "Onde está na spec" não o cita nem diz que ele não descreve.
+describe('a divergência cita o cenarios.md da spec (M3 da retro da F6b)', () => {
+  const CABECALHO = '| Divergência | Motivo | Onde está na spec |\n|---|---|---|\n'
+  const documento = (...linhas: string[]) => `# Tarefa\n\n## Divergências resolvidas nesta tarefa\n\n${CABECALHO}${linhas.join('\n')}\n\n## Mutações\n\n| a | b | c |\n`
+
+  it('a linha que cita o cenarios.md, com ou sem linha, caminho ou a frase "não descreve", está quite', () => {
+    expect(
+      divergenciasSemCenarios(
+        documento(
+          '| A | porque | `techspec.md` §4 e `cenarios.md` C3 |',
+          '| B | porque | cenarios.md:12-14 |',
+          '| C | porque | `tasks/prd-x/cenarios.md` |',
+          '| D | porque | `techspec.md` §5; cenarios.md: não descreve |',
+        ),
+      ),
+    ).toEqual([])
+  })
+
+  it('a linha que só cita a techspec.md volta, com o texto dela', () => {
+    expect(divergenciasSemCenarios(documento('| Sem cenário | porque | `techspec.md` §4 |', '| Com cenário | porque | `cenarios.md` C1 |'))).toEqual([
+      '| Sem cenário | porque | `techspec.md` §4 |',
+    ])
+  })
+
+  it('o cenarios.md citado fora da coluna "Onde está na spec" não vale', () => {
+    expect(divergenciasSemCenarios(documento('| Muda o cenarios.md | o cenarios.md C3 diz outra coisa | `techspec.md` §4 |'))).toHaveLength(1)
+  })
+
+  it('nome parecido não vale: cenarios.mdx, outro-cenarios.md e meus-cenarios.md', () => {
+    const linhas = ['| A | m | cenarios.mdx |', '| B | m | outro-cenarios.md |', '| C | m | docs/meus-cenarios.md |']
+    expect(divergenciasSemCenarios(documento(...linhas))).toEqual(linhas)
+  })
+
+  it('a tabela de duas colunas vale pela linha inteira: a última coluna só é "Onde está na spec" com três', () => {
+    expect(divergenciasSemCenarios(documento('| Muda o contrato | cita o cenarios.md C1 |'))).toEqual([])
+    expect(divergenciasSemCenarios(documento('| Muda o contrato | só a techspec.md §4 |'))).toEqual(['| Muda o contrato | só a techspec.md §4 |'])
+    // O `cenarios.md` na primeira coluna de uma tabela de duas: a linha inteira vale, e a última coluna sozinha não o cita.
+    expect(divergenciasSemCenarios(documento('| cenarios.md C1 | só a techspec.md §4 |'))).toEqual([])
+  })
+
+  it('divergência em texto corrido, fora de tabela, vale pela linha inteira', () => {
+    const texto = '## Divergências resolvidas nesta tarefa\n\n- **A**: muda o prazo; está na `techspec.md` §4.\n- **B**: muda o corte; está no `cenarios.md` C2.\n\n## Outra\n'
+    expect(divergenciasSemCenarios(texto)).toEqual(['- **A**: muda o prazo; está na `techspec.md` §4.'])
+  })
+
+  it('"nenhuma", o cabeçalho, o separador, o comentário e a linha em branco não são divergência', () => {
+    expect(divergenciasSemCenarios('## Divergências resolvidas nesta tarefa\n\n<!-- nota -->\nnenhuma\n')).toEqual([])
+    expect(divergenciasSemCenarios(documento())).toEqual([])
+    expect(divergenciasSemCenarios('# sem a seção\n')).toEqual([])
+  })
+
+  describe('o motivo do portão, lido da pasta da spec', () => {
+    const raizes: string[] = []
+    afterAll(() => {
+      for (const raiz of raizes) rmSync(raiz, { recursive: true, force: true })
+    })
+    function spec(comCenarios: boolean): string {
+      const raiz = mkdtempSync(join(tmpdir(), 'divergencia-cenarios-'))
+      raizes.push(raiz)
+      mkdirSync(join(raiz, 'tasks/prd-x'), { recursive: true })
+      if (comCenarios) writeFileSync(join(raiz, 'tasks/prd-x/cenarios.md'), '# Cenários\n')
+      return raiz
+    }
+    const doc = documento('| Sem cenário | porque | `techspec.md` §4 |', '| Outra sem cenário | porque | `docs/runbook.md` |')
+
+    it('com cenarios.md na pasta, o motivo diz o documento, as linhas, a conta no plural e o que escrever', () => {
+      const motivo = motivoDaDivergenciaSemCenarios(spec(true), 'tasks/prd-x/3_task.md', doc)
+      expect(motivo).toContain('tasks/prd-x/3_task.md')
+      expect(motivo).toContain('"Sem cenário"')
+      expect(motivo).toContain('"Outra sem cenário"')
+      expect(motivo).toContain('cenarios.md: não descreve')
+      expect(motivo).toContain('e 2 linhas de "Divergências resolvidas nesta tarefa" de tasks/prd-x/3_task.md não o citam na coluna')
+    })
+
+    it('com uma linha só, o motivo fala no singular', () => {
+      const motivo = motivoDaDivergenciaSemCenarios(spec(true), 'tasks/prd-x/3_task.md', documento('| Sem cenário | porque | `techspec.md` §4 |'))
+      expect(motivo).toContain('e 1 linha de "Divergências resolvidas nesta tarefa" de tasks/prd-x/3_task.md não o cita na coluna')
+    })
+
+    it('sem cenarios.md na pasta (a correção, a spec antiga), não cobra nada', () => {
+      expect(motivoDaDivergenciaSemCenarios(spec(false), 'tasks/prd-x/3_task.md', doc)).toBeNull()
+      expect(motivoDaDivergenciaSemCenarios(spec(false), 'tasks/correcoes/x.md', doc)).toBeNull()
+    })
+
+    it('com cenarios.md e todas as linhas quites, não há motivo', () => {
+      expect(motivoDaDivergenciaSemCenarios(spec(true), 'tasks/prd-x/3_task.md', documento('| A | m | `cenarios.md` C1 |'))).toBeNull()
+    })
+  })
+
+  // O `portao-local.ts` executa ao ser importado: a ligação com o motivo se prova rodando-o, num repositório de teste, nos dois caminhos.
+  describe('o portão local como processo, num repositório de teste', () => {
+    const script = join(dirname(fileURLToPath(import.meta.url)), 'portao-local.ts')
+    const raizes: string[] = []
+    afterAll(() => {
+      for (const raiz of raizes) rmSync(raiz, { recursive: true, force: true })
+    })
+
+    const CABECALHO_REAL = '| Divergência | Motivo | Onde está na spec |\n|---|---|---|\n'
+
+    function repositorio(linha: string, comCenarios = true): string {
+      const raiz = mkdtempSync(join(tmpdir(), 'portao-cenarios-'))
+      raizes.push(raiz)
+      mkdirSync(join(raiz, 'tasks/prd-x'), { recursive: true })
+      writeFileSync(
+        join(raiz, 'tasks/prd-x/3_task.md'),
+        `# Tarefa\n\n**Subagentes obrigatórios:** \`test-engineer\`\n\n## Divergências resolvidas nesta tarefa\n\n${CABECALHO_REAL}${linha}\n`,
+      )
+      if (comCenarios) writeFileSync(join(raiz, 'tasks/prd-x/cenarios.md'), '# Cenários\n')
+      const git = (...argumentos: string[]) => execFileSync('git', argumentos, { cwd: raiz, stdio: 'pipe' })
+      git('init', '-q')
+      git('add', '-A')
+      git('-c', 'user.email=t@exemplo.com', '-c', 'user.name=Teste', '-c', 'core.hooksPath=/dev/null', 'commit', '-q', '-m', 'base')
+      return raiz
+    }
+
+    const rodar = (raiz: string, ...argumentos: string[]) =>
+      spawnSync(process.execPath, [...process.execArgv, script, ...argumentos], {
+        cwd: raiz,
+        encoding: 'utf8',
+        timeout: 60_000,
+        // A fila de carga de teste: a de verdade é a que o portão que roda os testes segura.
+        env: { ...process.env, CLAUDE_PROJECT_DIR: raiz, EDUCA_FILA_DE_CARGA: join(raiz, 'fila.lock') },
+      })
+
+    it('`revisores` lista a divergência sem cenarios.md entre os bloqueios e sai 1', () => {
+      const saida = rodar(repositorio('| Sem cenário | porque | `techspec.md` §4 |'), 'revisores', 'tasks/prd-x/3_task.md')
+      expect(saida.stdout).toContain('- a pasta da spec tem cenarios.md e 1 linha')
+      expect(saida.stdout).toContain('"Sem cenário"')
+      expect(saida.status).toBe(1)
+    })
+
+    it('`revisores` com a linha quite não fala de cenarios.md', () => {
+      const saida = rodar(repositorio('| Com cenário | porque | `techspec.md` §4 e `cenarios.md` C1 |'), 'revisores', 'tasks/prd-x/3_task.md')
+      expect(saida.stdout).not.toContain('cenarios.md')
+    })
+
+    it('`revisores` numa pasta sem cenarios.md não cobra a divergência', () => {
+      const saida = rodar(repositorio('| Sem cenário | porque | `techspec.md` §4 |', false), 'revisores', 'tasks/prd-x/3_task.md')
+      expect(saida.stdout).not.toContain('cenarios.md')
+    })
+
+    it('`--tarefa` com migration nova diz quais testes entram nos alvos por causa dela, e só os de integração', () => {
+      const raiz = repositorio('nenhuma', false)
+      const escrever = (arquivo: string, texto: string) => {
+        mkdirSync(dirname(join(raiz, arquivo)), { recursive: true })
+        writeFileSync(join(raiz, arquivo), texto)
+      }
+      escrever('apps/api/test/escreve.int.test.ts', "await pool.query('update entrega set nota = 1')\n")
+      escrever('apps/api/test/outro.int.test.ts', "await pool.query('select 1 from aula')\n")
+      escrever('apps/api/test/escreve.test.ts', "await pool.query('update entrega set nota = 1')\n")
+      escrever('packages/core/drizzle/0001_base.sql', 'CREATE TABLE "entrega" ("id" uuid);\n')
+      const git = (...argumentos: string[]) => execFileSync('git', argumentos, { cwd: raiz, stdio: 'pipe' })
+      git('add', '-A')
+      git('-c', 'user.email=t@exemplo.com', '-c', 'user.name=Teste', '-c', 'core.hooksPath=/dev/null', 'commit', '-q', '-m', 'mais')
+      escrever('packages/core/drizzle/0002_nota.sql', 'ALTER TABLE "entrega" ADD CONSTRAINT "entrega_nota_valida" CHECK ("nota" >= 0);\n')
+      const saida = rodar(raiz, '--tarefa', 'tasks/prd-x/3_task.md')
+      expect(saida.stdout).toContain('▶ apps/api/test/escreve.int.test.ts entra nos alvos: a migration 0002 mexe em índice, gatilho ou check de "entrega", e ele escreve nela por SQL direto\n')
+      expect(saida.stdout).not.toContain('outro.int.test.ts')
+      expect(saida.stdout).not.toContain('escreve.test.ts')
+    })
+
+    it('sem `--tarefa`, o portão completo não diz o que a migration puxou: ele roda todos os testes de qualquer jeito', () => {
+      const raiz = repositorio('nenhuma', false)
+      mkdirSync(join(raiz, 'apps/api/test'), { recursive: true })
+      mkdirSync(join(raiz, 'packages/core/drizzle'), { recursive: true })
+      writeFileSync(join(raiz, 'apps/api/test/escreve.int.test.ts'), "await pool.query('update entrega set nota = 1')\n")
+      writeFileSync(join(raiz, 'packages/core/drizzle/0002_nota.sql'), 'ALTER TABLE "entrega" ADD CONSTRAINT "entrega_nota_valida" CHECK ("nota" >= 0);\n')
+      expect(rodar(raiz).stdout).not.toContain('entra nos alvos')
+    })
+
+    it('`--tarefa` sem migration alterada não diz nada de migration, mesmo com a pasta do Drizzle e os testes no repositório', () => {
+      const raiz = repositorio('nenhuma', false)
+      mkdirSync(join(raiz, 'packages/core/drizzle'), { recursive: true })
+      writeFileSync(join(raiz, 'packages/core/drizzle/0001_base.sql'), 'CREATE INDEX "i" ON "entrega" ("a");\n')
+      expect(rodar(raiz, '--tarefa', 'tasks/prd-x/3_task.md').stdout).not.toContain('mexe em índice')
+    })
+
+    it('`--tarefa` fica vermelho antes de qualquer suíte, com a linha, e não grava carimbo', () => {
+      const raiz = repositorio('| Sem cenário | porque | `techspec.md` §4 |')
+      const saida = rodar(raiz, '--tarefa', 'tasks/prd-x/3_task.md')
+      expect(saida.stdout).toContain('✗ portão local vermelho: a pasta da spec tem cenarios.md e 1 linha')
+      expect(saida.stdout).toContain('"Sem cenário"')
+      expect(saida.stdout).toContain('Nenhum carimbo gravado.')
+      // Antes das suítes: nem o `npm ci` nem o typecheck chegaram a rodar.
+      expect(saida.stdout).not.toContain('▶ npm')
+      expect(saida.status).toBe(1)
+    })
+  })
+})
+
+// M2 da retro da F6 e M4 da retro da F6b: a migration que cria ou muda índice, gatilho ou check puxa os `*.int.test.ts` que escrevem na tabela por SQL
+// direto, os que fazem `EXPLAIN` sobre ela e os que citam o número da migration que a nova substitui. Na F6, o índice da 1.0 quebrou o `EXPLAIN` de
+// `semana-itens.int.test.ts`; na F6b, o check da 0068 (1.0) e o gatilho da 0071 (3.0) quebraram testes que escrevem na tabela. Só a esteira viu.
+describe('a migration puxa os testes da tabela para os alvos (M2 da retro da F6, M4 da retro da F6b)', () => {
+  const m0070: MigrationLida = {
+    arquivo: '0070_prova_no_papel.sql',
+    numero: '0070',
+    sql: [
+      '-- `UPDATE OF envio` e `INSERT INTO tentativa_atividade` num comentário não são migration.',
+      'CREATE TRIGGER "tentativa_atividade_envio_do_modo" BEFORE INSERT OR UPDATE OF "envio" ON "tentativa_atividade"',
+      '  FOR EACH ROW WHEN (NEW."envio" IS NOT NULL) EXECUTE FUNCTION "exigir_envio_papel"();',
+    ].join('\n'),
+  }
+  const m0071: MigrationLida = {
+    arquivo: '0071_modo_imutavel.sql',
+    numero: '0071',
+    sql: [
+      'SET LOCAL lock_timeout = \'5s\';--> statement-breakpoint',
+      'CREATE OR REPLACE FUNCTION "exigir_envio_papel"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;--> statement-breakpoint',
+      'DROP TRIGGER "tentativa_atividade_envio_do_modo" ON "tentativa_atividade";--> statement-breakpoint',
+      'CREATE TRIGGER "tentativa_atividade_envio_do_modo" BEFORE INSERT OR UPDATE OF "envio" ON "tentativa_atividade"',
+      '  FOR EACH ROW EXECUTE FUNCTION "exigir_envio_papel"();--> statement-breakpoint',
+      'CREATE TRIGGER "atividade_aplicada_modo_imutavel" BEFORE UPDATE OF "modo", "versoes" ON "atividade_aplicada"',
+      '  FOR EACH ROW WHEN (OLD."modo" IS DISTINCT FROM NEW."modo") EXECUTE FUNCTION "exigir_modo_imutavel"();',
+    ].join('\n'),
+  }
+  const m0068: MigrationLida = {
+    arquivo: '0068_prova_online.sql',
+    numero: '0068',
+    sql: 'CREATE TABLE "tempo_adicional" ("id" uuid, CONSTRAINT "tempo_adicional_percentual_valido" CHECK ("percentual" in (25, 50, 100)));',
+  }
+  // Uma migration mais antiga com nome de objeto que só PARECE o da 0071: o número dela não é o de uma migration que a 0071 substitui.
+  const m0069: MigrationLida = {
+    arquivo: '0069_parecida.sql',
+    numero: '0069',
+    sql: 'CREATE TRIGGER "atividade_aplicada_modo_imutavel_v0" BEFORE UPDATE ON "outra_tabela" FOR EACH ROW EXECUTE FUNCTION "exigir_modo_imutavel_v0"();',
+  }
+  const todas = [m0068, m0069, m0070, m0071]
+
+  const teste = (arquivo: string, texto: string): TesteLido => ({ arquivo, texto })
+  const arquivosPuxados = (migration: MigrationLida, testes: TesteLido[]) => testesQueAMigrationPuxa(migration, todas, testes).map((puxado) => puxado.arquivo)
+
+  describe('o que a migration mexe', () => {
+    it('gatilho, função e a tabela do gatilho, sem contar o que está só em comentário', () => {
+      const mexido = oQueAMigrationMexe(m0071, todas)
+      expect([...mexido.tabelas].sort()).toEqual(['atividade_aplicada', 'tentativa_atividade'])
+      expect([...mexido.objetos].sort()).toEqual(['atividade_aplicada_modo_imutavel', 'exigir_envio_papel', 'exigir_modo_imutavel', 'tentativa_atividade_envio_do_modo'])
+      expect([...oQueAMigrationMexe({ ...m0070, sql: '-- CREATE TRIGGER "x" BEFORE INSERT ON "t" FOR EACH ROW EXECUTE FUNCTION "f"();' }, todas).tabelas]).toEqual([])
+    })
+
+    it('o gatilho de restrição, com esquema e sem aspas, é gatilho', () => {
+      const restricao: MigrationLida = {
+        arquivo: '0078_r.sql',
+        numero: '0078',
+        sql: 'CREATE CONSTRAINT TRIGGER registrada_por_da_equipe AFTER INSERT OR UPDATE OF escola_id ON public.resposta_atividade DEFERRABLE FOR EACH ROW EXECUTE PROCEDURE public.exigir_equipe();',
+      }
+      const mexido = oQueAMigrationMexe(restricao, [restricao])
+      expect([...mexido.tabelas]).toEqual(['resposta_atividade'])
+      expect([...mexido.objetos].sort()).toEqual(['exigir_equipe', 'registrada_por_da_equipe'])
+    })
+
+    it('o gatilho sem EXECUTE no texto e a função que nenhum gatilho executa não ligam tabela nenhuma à função', () => {
+      const semFuncao: MigrationLida = { arquivo: '0079_s.sql', numero: '0079', sql: 'CREATE TRIGGER "t1" BEFORE INSERT ON "tabela_a" FOR EACH ROW;\nCREATE FUNCTION "solta"() RETURNS trigger AS $$ BEGIN RETURN NEW; END $$;' }
+      const mexido = oQueAMigrationMexe(semFuncao, [semFuncao])
+      expect([...mexido.tabelas]).toEqual(['tabela_a'])
+      expect([...mexido.objetos].sort()).toEqual(['solta', 't1'])
+    })
+
+    it('índice criado: a tabela dele; índice apagado: a tabela que a migration que o criou diz', () => {
+      const cria: MigrationLida = { arquivo: '0072_x.sql', numero: '0072', sql: 'CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "aula_semana_idx" ON "public"."aula" USING btree ("escola_id");' }
+      expect([...oQueAMigrationMexe(cria, [cria]).tabelas]).toEqual(['aula'])
+      const apaga: MigrationLida = { arquivo: '0073_y.sql', numero: '0073', sql: 'DROP INDEX IF EXISTS "aula_semana_idx";' }
+      // Um segundo índice, de outra tabela, que o DROP INDEX não apaga: só a tabela do índice apagado sai.
+      const outro: MigrationLida = { arquivo: '0074_o.sql', numero: '0074', sql: 'CREATE INDEX "entrega_turma_idx" ON "entrega" USING btree ("escola_id");' }
+      expect([...oQueAMigrationMexe(apaga, [cria, outro, apaga]).tabelas]).toEqual(['aula'])
+      expect([...oQueAMigrationMexe(apaga, [apaga]).tabelas]).toEqual([])
+    })
+
+    it('check que entra ou constraint que sai num ALTER TABLE; coluna comum e chave estrangeira que entra, não', () => {
+      const confere = (sql: string) => [...oQueAMigrationMexe({ arquivo: '0074_z.sql', numero: '0074', sql }, []).tabelas]
+      expect(confere('ALTER TABLE "entrega" ADD CONSTRAINT "entrega_nota_valida" CHECK ("nota" >= 0);')).toEqual(['entrega'])
+      expect(confere('ALTER TABLE "entrega" DROP CONSTRAINT "entrega_nota_valida";')).toEqual(['entrega'])
+      expect(confere('ALTER TABLE "entrega" ADD COLUMN "x" integer;')).toEqual([])
+      expect(confere('ALTER TABLE "entrega" ADD CONSTRAINT "entrega_fk" FOREIGN KEY ("a") REFERENCES "b" ("id");')).toEqual([])
+    })
+
+    it('o nome da constraint que o ALTER TABLE adiciona ou apaga é objeto da migration, e o da coluna não', () => {
+      const objetos = (sql: string) => [...oQueAMigrationMexe({ arquivo: '0074_z.sql', numero: '0074', sql }, []).objetos].sort()
+      expect(objetos('ALTER TABLE "entrega" DROP CONSTRAINT IF EXISTS "entrega_nota_antiga", ADD CONSTRAINT "entrega_nota_valida" CHECK ("nota" >= 0);')).toEqual(['entrega_nota_antiga', 'entrega_nota_valida'])
+      expect(objetos('ALTER TABLE "entrega" DROP CONSTRAINT "so_apaga";')).toEqual(['so_apaga'])
+    })
+
+    it('o gatilho que a migration só apaga leva a tabela dele, sem criar outro', () => {
+      const apaga: MigrationLida = { arquivo: '0081_a.sql', numero: '0081', sql: 'DROP TRIGGER IF EXISTS "gatilho_velho" ON "public"."tabela_do_gatilho";' }
+      const mexido = oQueAMigrationMexe(apaga, [apaga])
+      expect([...mexido.tabelas]).toEqual(['tabela_do_gatilho'])
+      expect([...mexido.objetos]).toEqual(['gatilho_velho'])
+    })
+
+    it('o CREATE TABLE com CHECK embutido não puxa nada: a tabela é nova', () => {
+      expect([...oQueAMigrationMexe(m0068, todas).tabelas]).toEqual([])
+    })
+
+    it('a função refeita sozinha leva a tabela do gatilho que a executa, onde ele estiver', () => {
+      const soAFuncao: MigrationLida = { arquivo: '0075_w.sql', numero: '0075', sql: 'CREATE OR REPLACE FUNCTION "exigir_envio_papel"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;' }
+      expect([...oQueAMigrationMexe(soAFuncao, [m0070, soAFuncao]).tabelas]).toEqual(['tentativa_atividade'])
+    })
+  })
+
+  describe('os testes que ela puxa', () => {
+    it('o que escreve na tabela por SQL direto, com update ou insert into, com ou sem aspas e esquema', () => {
+      const testes = [
+        teste('a.int.test.ts', "await pool.query('update tentativa_atividade set envio = $1')"),
+        teste('b.int.test.ts', 'await pool.query(`INSERT INTO "public"."tentativa_atividade" (id) values ($1)`)'),
+        teste('c.int.test.ts', 'await pool.query(`update only atividade_aplicada set estado = $1`)'),
+        teste('d.int.test.ts', "await db.update(tentativaAtividade).set({ envio: 'papel' })"),
+        teste('e.int.test.ts', "await pool.query('select * from tentativa_atividade')"),
+        teste('f.int.test.ts', "await pool.query('update tentativa_atividade_arquivada set x = 1')"),
+        teste('g.int.test.ts', "await pool.query('update outra_tentativa_atividade set x = 1')"),
+      ]
+      expect(arquivosPuxados(m0071, testes)).toEqual(['a.int.test.ts', 'b.int.test.ts', 'c.int.test.ts'])
+    })
+
+    it('o que faz EXPLAIN sobre a tabela, e só quando cita a tabela', () => {
+      const testes = [
+        teste('plano.int.test.ts', "const r = await cliente.query(`explain (format json) select 1 from atividade_aplicada`)"),
+        teste('sem-tabela.int.test.ts', "const r = await cliente.query('explain select 1 from entrega')"),
+        teste('sem-explain.int.test.ts', "const r = await cliente.query('select 1 from atividade_aplicada')"),
+      ]
+      expect(arquivosPuxados(m0071, testes)).toEqual(['plano.int.test.ts'])
+    })
+
+    it('o índice sozinho puxa o EXPLAIN da tabela dele (M2 da F6)', () => {
+      const indice: MigrationLida = { arquivo: '0076_i.sql', numero: '0076', sql: 'CREATE INDEX "entrega_turma_idx" ON "entrega" USING btree ("escola_id","turma_id");' }
+      const testes = [teste('semana.int.test.ts', "await c.query('explain (format json) select 1 from entrega')"), teste('outra.int.test.ts', "await c.query('explain select 1 from aula')")]
+      expect(testesQueAMigrationPuxa(indice, [indice], testes).map((puxado) => puxado.arquivo)).toEqual(['semana.int.test.ts'])
+    })
+
+    it('o que cita o número da migration que a nova substitui, e só ele', () => {
+      const testes = [
+        teste('cita.int.test.ts', "expect(sql).toContain('0070_prova_no_papel')"),
+        teste('cita-a-nova.int.test.ts', "expect(sql).toContain('0071_modo_imutavel')"),
+        teste('numero-maior.int.test.ts', 'const n = 100700'),
+        teste('cita-a-0068.int.test.ts', 'const antiga = "0068"'),
+        teste('cita-a-0069.int.test.ts', 'const parecida = "0069"'),
+      ]
+      // A 0071 refaz o gatilho e a função da 0070; a 0068 não tem nenhum dos dois nomes, e a 0069 só tem nomes que os contêm (`…_v0`).
+      expect(arquivosPuxados(m0071, testes)).toEqual(['cita.int.test.ts'])
+    })
+
+    it('o motivo diz a migration, a tabela e o que o teste faz', () => {
+      const [puxado] = testesQueAMigrationPuxa(m0071, todas, [teste('a.int.test.ts', "q('update atividade_aplicada set x = 1')")])
+      expect(puxado?.motivo).toBe('a migration 0071 mexe em índice, gatilho ou check de "atividade_aplicada", e ele escreve nela por SQL direto')
+      const [cita] = testesQueAMigrationPuxa(m0071, todas, [teste('b.int.test.ts', "q('0070')")])
+      expect(cita?.motivo).toBe('a migration 0071 substitui a 0070, e ele a cita')
+    })
+
+    it('migration sem índice, gatilho nem check não puxa nada', () => {
+      const coluna: MigrationLida = { arquivo: '0077_c.sql', numero: '0077', sql: 'ALTER TABLE "entrega" ADD COLUMN "x" integer;' }
+      expect(testesQueAMigrationPuxa(coluna, [coluna], [teste('a.int.test.ts', "q('update entrega set x = 1')")])).toEqual([])
+    })
+  })
+
+  describe('sobre um repositório de teste, com duas migrations que puxam o mesmo teste', () => {
+    it('o teste puxado por mais de uma migration entra uma vez, e o resultado vem em ordem de nome', () => {
+      const raiz = mkdtempSync(join(tmpdir(), 'migrations-puxam-'))
+      try {
+        const escrever = (arquivo: string, texto: string) => {
+          mkdirSync(dirname(join(raiz, arquivo)), { recursive: true })
+          writeFileSync(join(raiz, arquivo), texto)
+        }
+        execFileSync('git', ['init', '-q'], { cwd: raiz })
+        // O `b` escreve em `tabela_x` e o `a` em `tabela_y`: a 0002 puxa o `b`, a 0003 o `a`, e a 0004 o `b` de novo.
+        escrever('apps/api/test/b.int.test.ts', "await pool.query('update tabela_x set n = 1')\n")
+        escrever('apps/api/test/a.int.test.ts', "await pool.query('update tabela_y set n = 1')\n")
+        escrever('packages/core/drizzle/0002_x.sql', 'ALTER TABLE "tabela_x" ADD CONSTRAINT "x_valido" CHECK ("n" >= 0);\n')
+        escrever('packages/core/drizzle/0003_y.sql', 'ALTER TABLE "tabela_y" ADD CONSTRAINT "y_valido" CHECK ("n" >= 0);\n')
+        escrever('packages/core/drizzle/0004_x.sql', 'ALTER TABLE "tabela_x" ADD CONSTRAINT "x_maior" CHECK ("n" < 100);\n')
+        const alterados = ['0002_x', '0003_y', '0004_x'].map((nome) => `packages/core/drizzle/${nome}.sql`)
+        expect(testesDasMigrations(raiz, alterados).map((puxado) => puxado.arquivo)).toEqual(['apps/api/test/a.int.test.ts', 'apps/api/test/b.int.test.ts'])
+      } finally {
+        rmSync(raiz, { recursive: true, force: true })
+      }
+    })
+  })
+
+  describe('sobre a árvore de verdade', () => {
+    const REPOSITORIO = join(dirname(fileURLToPath(import.meta.url)), '../..')
+
+    it('sem migration alterada, nada é puxado nem lido', () => {
+      expect(testesDasMigrations(REPOSITORIO, ['apps/api/src/main.ts', 'packages/core/drizzle/meta/_journal.json'])).toEqual([])
+      // Nada é lido: uma raiz que não existe não falha, porque nem a pasta das migrations é aberta.
+      expect(testesDasMigrations('/nao/existe/em/lugar/nenhum', ['apps/api/src/main.ts'])).toEqual([])
+    })
+
+    it('a 0071 da F6b puxa o teste do worker que escreve em atividade_aplicada, e a 0068, o EXPLAIN da Semana', () => {
+      const da0071 = testesDasMigrations(REPOSITORIO, ['packages/core/drizzle/0071_modo_da_prova_no_papel_imutavel.sql']).map((puxado) => puxado.arquivo)
+      expect(da0071).toContain('apps/worker/test/encerrar-provas.int.test.ts')
+      const da0068 = testesDasMigrations(REPOSITORIO, ['packages/core/drizzle/0068_prova_online.sql']).map((puxado) => puxado.arquivo)
+      expect(da0068).toContain('apps/api/test/semana-itens.int.test.ts')
+    })
+
+    it('só testes de integração de apps, packages e infra, e nunca um teste de unidade', () => {
+      const todos = testesDasMigrations(REPOSITORIO, ['packages/core/drizzle/0068_prova_online.sql', 'packages/core/drizzle/0070_prova_no_papel.sql', 'packages/core/drizzle/0071_modo_da_prova_no_papel_imutavel.sql'])
+      expect(todos.length).toBeGreaterThan(0)
+      expect(todos.filter((puxado) => !/^(?:apps|packages|infra)\/.+\.int\.test\.ts$/.test(puxado.arquivo))).toEqual([])
+    })
+
+    it('migration que não existe no disco não puxa nada', () => {
+      expect(testesDasMigrations(REPOSITORIO, ['packages/core/drizzle/9999_nao_existe.sql'])).toEqual([])
+    })
   })
 })

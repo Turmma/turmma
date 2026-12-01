@@ -53,7 +53,7 @@ documento que a seção 11 aponta, com o texto do código. Editar `.md` não cad
 ### Autoconferência antes de codar
 
 O `test-engineer` é quem mais reprova, e cada reprovação custa uma rodada nova. Responda no plano, por escrito, as
-doze perguntas da seção "Autoconferência" do `N_task.md`. Documento criado antes de 24/10/2026 pode não a ter: use a
+treze perguntas da seção "Autoconferência" do `N_task.md`. Documento criado antes de 24/10/2026 pode não a ter: use a
 do modelo, `.claude/skills/criar-tasks/task-template.md`. O caso que originou cada pergunta está em
 `docs/processo-licoes.md`.
 
@@ -89,7 +89,8 @@ caso ou uma ferramenta, tem de ler os arquivos da linha: abra o que ela lê ante
 Antes de pedir a rodada, rode `node tools/processo/mutacoes.ts --faltando <documento>`: cada linha que ele lista ganha bloco
 em "Mutações", ou a meia linha do motivo, e o começo de "Mutações" leva a linha `--faltando: <n> linhas (<n> blocos, <n>
 motivos)`. Vale para o código de `tools/` também. Na X4, a 4.0 e a 6.0 reprovaram por linha que ele já apontava. **O
-`--faltando` é o piso, não a lista**: a linha com vários termos (`and(eq(a), eq(b))`, `a && b`, `a || b`) sai **um item por termo**, e
+`--faltando` é o piso, não a lista**: ele lê também `infra/scripts/` e a migration `.sql` (`CHECK (`, `TRIGGER`, `WHEN (`), o `.for(` e o ternário de
+dentro de `${…}`, o `return` com comparação e o limite do zod em `packages/shared/src`; a linha com vários termos (`and(eq(a), eq(b))`, `a && b`, `a || b`) sai **um item por termo**, e
 o termo só deixa a lista com um bloco que o **tire e deixe os outros** (trocar a linha inteira, ou citá-la como contexto, não o alcança) ou
 com um motivo na seção "Mutações" cuja crase seja **igual** ao termo (de três caracteres ou mais); a linha de SQL ou de Lua em template string (`sql`, `execute(`, `query(`,
 `eval(`, `defineCommand`, `redis.call`) também é listada, sem condição de TypeScript. O `and(` ou o `or(` que abre e fecha em linhas diferentes
@@ -139,7 +140,9 @@ linhas ao mesmo tempo estoura os 30 s. O `portao-local.ts` e o `tools/ci/e2e.ts`
 tomam o `flock /tmp/educa-carga.lock` sozinhos (`tools/ci/fila-de-carga.ts`): quem chega espera a vez e
 avisa que está esperando, e você não digita `flock` neles. Só o `npx playwright test` direto, que não
 passa por eles, continua com `flock /tmp/educa-carga.lock` na frente. **Nunca escreva laço de espera
-com `pgrep`**: o padrão casa com a linha de comando do próprio laço, e o laço não sai.
+com `pgrep`**: o padrão casa com a linha de comando do próprio laço, e o laço não sai. O hook recusa o `until` ou o `while` com `pgrep -f`, em
+qualquer ponto, da condição ao `done` (o `|| break` do corpo e o `$( )` também), e diz o que fazer: esperar a notificação do segundo plano ou
+usar `kill -0 <pid>` (`until grep -q fim log || ! kill -0 <pid>; do sleep 5; done`). O laço escrito dentro de `sh -c '…'` o hook não vê.
 
 **O portão mede os casos de e2e que a tarefa alterou.** Caso de e2e cujas linhas o diff tocou e que passa de **metade do prazo** dele na máquina
 deixa o portão vermelho, antes das mutações e sem carimbo: o runner da esteira leva perto do dobro e o prazo é 30 s, o que dá **15 s**.
@@ -150,6 +153,12 @@ de corpo de caso são lidos. O caso lento que você não tocou não conta, e a m
 pela API em vez de pela tela, tire a espera que não prova nada) ou divida o caso. Dois avisos: o relatório só é lido quando a corrida passa,
 então e2e vermelho reprova o portão pela falha e não diz quais casos estavam lentos; e um caso perto do limite oscila de uma corrida para
 outra, por isso confira o isolado com folga (uns 12 s para o de 15 s), e não no limite.
+
+**O portão puxa os testes de integração da migration.** Migration alterada que cria, apaga ou refaz índice, gatilho ou check soma aos alvos
+os `*.int.test.ts` de `apps/`, `packages/` e `infra/` que escrevem na tabela por SQL direto (`update`, `insert into`), os que fazem `EXPLAIN`
+sobre ela e os que citam o número da migration que a nova substitui, e escreve `▶ <arquivo> entra nos alvos: <motivo>`. Rode esses testes
+isolados antes do portão: o gatilho novo recusa a linha que um teste que você não alterou grava. O `CREATE TABLE` com `CHECK` embutido não
+puxa nada, e a leitura do SQL tem limites escritos no cabeçalho de `tools/processo/migrations-puxam-testes.ts`.
 
 **O portão roda também o e2e que cita um texto que a sua tarefa tirou da web.** Texto removido de `apps/web/src` (um título, um
 rótulo, um aviso, um `data-testid`) que algum `e2e/*.spec.ts` ainda cita, sem diferenciar maiúscula, põe esse spec nos alvos, mesmo
@@ -305,7 +314,8 @@ ficou no `achados/`.
 
 Antes de pedir, para cada linha de "Divergências resolvidas", procure a palavra do código no `techspec.md` e no
 `cenarios.md` (`grep -n`). Não achou: a decisão entra lá agora, na seção que a coluna "Onde está na spec" cita (o aviso
-crítico do passo 2). Na F2, a 3.0, a 5.0, a 8.0 (quatro linhas) e a 10.0 reprovaram no `revisor-geral` por divergência que só
+crítico do passo 2). Com `cenarios.md` na pasta da spec, a linha que não o cita nessa coluna, nem diz `cenarios.md: não descreve`, deixa o portão
+vermelho, com a linha, antes de qualquer suíte. Na F2, a 3.0, a 5.0, a 8.0 (quatro linhas) e a 10.0 reprovaram no `revisor-geral` por divergência que só
 existia no documento da tarefa. A linha nova da `techspec.md` entra fora de qualquer tabela, com linha em branco antes e
 depois (a 3.0 da F5a tirou uma rota da tabela da §4).
 

@@ -369,3 +369,72 @@ describe('o Write não reescreve documento que já tem a seção "Revisões"', (
     expect(recusa.stderr).not.toContain('não carregou')
   })
 })
+
+// M5 da retro da F6b: o laço de espera com `pgrep -f` não sai nunca, porque o padrão casa com a linha de comando do próprio laço. A proibição
+// escrita no `executar-task` desde 18/10 não segurou a 9.0 da F6 (106 min) nem a 4.0 da F6b (30 min): o hook a recusa.
+describe('o hook recusa o laço de espera com pgrep -f', () => {
+  const portao = () => comandoDe('PreToolUse', 'portao')
+  const MOTIVO = 'o padrão casa com o próprio laço; espere a notificação do segundo plano ou use `kill -0 <pid>`'
+
+  function decisao(saida: { stdout: string }) {
+    if (saida.stdout === '') return null
+    return (JSON.parse(saida.stdout) as { hookSpecificOutput: { permissionDecision: string; permissionDecisionReason: string } }).hookSpecificOutput
+  }
+
+  const recusados = [
+    { etiqueta: 'until com o pgrep negado', comando: 'until ! pgrep -f "vitest run"; do sleep 5; done' },
+    { etiqueta: 'while com o pgrep', comando: 'while pgrep -f vitest > /dev/null; do sleep 5; done' },
+    { etiqueta: 'a letra f junto de outras', comando: 'while pgrep -fa vitest; do sleep 5; done' },
+    { etiqueta: 'a letra f depois de outra', comando: 'until ! pgrep -af vitest; do sleep 5; done' },
+    { etiqueta: 'a forma longa', comando: 'while pgrep --full vitest; do sleep 5; done' },
+    { etiqueta: 'em uma linha só, com o laço na frente de outro comando', comando: 'cd /tmp && until ! pgrep -f x; do sleep 1; done; echo fim' },
+    { etiqueta: 'em várias linhas', comando: 'until ! pgrep -f x\ndo\n  sleep 1\ndone' },
+    { etiqueta: 'o pgrep dentro de $( )', comando: 'while [ -n "$(pgrep -f vitest)" ]; do sleep 5; done' },
+    { etiqueta: 'o pgrep dentro de crases', comando: 'until [ -z "`pgrep -f vitest`" ]; do sleep 5; done' },
+    { etiqueta: 'o pgrep com caminho', comando: 'while /usr/bin/pgrep -f vitest; do sleep 5; done' },
+    { etiqueta: 'o pgrep -f no corpo do laço', comando: 'while true; do pgrep -f vitest; sleep 5; done' },
+    { etiqueta: 'o pgrep -f no corpo, com o break', comando: 'while true; do pgrep -f vitest >/dev/null || break; sleep 5; done' },
+    { etiqueta: 'o pgrep -f negado num if do corpo', comando: 'while true; do if ! pgrep -f x; then break; fi; sleep 5; done' },
+    { etiqueta: 'o pgrep -f no corpo de um laço de condição qualquer', comando: 'while sleep 5; do pgrep -f vitest || break; done' },
+    { etiqueta: 'o pgrep -f no corpo, dentro de $( )', comando: 'until grep -q fim log; do [ -z "$(pgrep -f vitest)" ] && break; sleep 5; done' },
+    { etiqueta: 'o pgrep -f depois de um for aninhado, ainda dentro do while', comando: 'while true; do for i in 1 2; do sleep 1; done; pgrep -f vitest || break; done' },
+    { etiqueta: 'o pgrep -f depois de um select aninhado, ainda dentro do while', comando: 'while true; do select x in a b; do break; done; pgrep -f vitest || break; done' },
+  ]
+
+  it.each(recusados)('com papel, nega e diz o que fazer: $etiqueta', ({ comando }) => {
+    const saida = rodar(portao(), copia(), comando, 'implementador')
+    expect(saida.status).toBe(0)
+    expect(decisao(saida)?.permissionDecision).toBe('deny')
+    const razao = decisao(saida)?.permissionDecisionReason ?? ''
+    expect(razao).toContain('Comando bloqueado')
+    expect(razao).toContain(MOTIVO)
+    // O deny é o da regra, não o do `catch` do hook.
+    expect(razao).not.toContain('o portão de revisões falhou')
+  })
+
+  it('sem papel e com outro papel, nega igual: o laço não sai em sessão nenhuma', () => {
+    const comando = 'until ! pgrep -f vitest; do sleep 5; done'
+    for (const papel of [undefined, 'general-purpose', 'mesa-de-revisao']) {
+      expect(decisao(rodar(portao(), copia(), comando, papel))?.permissionDecisionReason).toContain(MOTIVO)
+    }
+  })
+
+  it.each([
+    { etiqueta: 'o pgrep -f fora de laço', comando: 'pgrep -f vitest' },
+    { etiqueta: 'o laço com pgrep sem -f', comando: 'while pgrep -x vitest; do sleep 5; done' },
+    { etiqueta: 'o laço com pgrep -l', comando: 'until ! pgrep -l vitest; do sleep 5; done' },
+    { etiqueta: 'o laço que espera por kill -0, como a skill manda', comando: 'until grep -q fim log || ! kill -0 1234; do sleep 5; done' },
+    { etiqueta: 'o texto entre aspas que cita o laço', comando: 'grep -n "until ! pgrep -f x; do" .claude/skills/executar-task/SKILL.md' },
+    { etiqueta: 'o texto de um echo que cita o laço', comando: "echo 'while pgrep -f x; do sleep 1; done'" },
+    { etiqueta: 'o laço sem pgrep, e um pgrep -f em outra linha', comando: 'while true; do sleep 1; done\npgrep -f vitest' },
+    { etiqueta: 'o laço cuja condição usa outro programa com -f', comando: 'until grep -qf padroes.txt saida.log; do sleep 5; done' },
+    { etiqueta: 'o pgrep -f num for, que não espera nada', comando: 'for i in 1 2 3; do pgrep -f vitest; done' },
+    { etiqueta: 'o pgrep -f depois do laço, quando o for de dentro já fechou', comando: 'while true; do for i in 1; do sleep 1; done; sleep 5; done; pgrep -f vitest' },
+    { etiqueta: 'o laço dentro de sh -c, que o hook não vê (o limite escrito em comando-git.ts)', comando: "sh -c 'until ! pgrep -f vitest; do sleep 5; done'" },
+    { etiqueta: 'o pgrep -f depois do laço, na mesma linha', comando: 'until grep -q fim log; do sleep 5; done; pgrep -f vitest' },
+  ])('passa calado: $etiqueta', ({ comando }) => {
+    const saida = rodar(portao(), copia(), comando, 'implementador')
+    expect(saida.status).toBe(0)
+    expect(saida.stdout).toBe('')
+  })
+})

@@ -35,7 +35,7 @@ const TITULO_DAS_FOTOS = '## Quando o prompt traz fotos da tela'
 const TITULO_DA_AUTOCONFERENCIA = '## Autoconferência'
 
 const LIMITE_DE_LINHAS = 500
-const MAXIMO_DE_PERGUNTAS = 12
+const MAXIMO_DE_PERGUNTAS = 13
 /** O que a conferência acha hoje; lista encurtada para calar o teste deixa de somar isto. */
 const MINIMO_DE_PERGUNTAS = 10
 const MINIMO_DE_LICOES = 20
@@ -250,7 +250,7 @@ function conferirLicoes(documento: string): { falhas: string[]; licoes: number }
   return { falhas, licoes: linhas.length }
 }
 
-/** A autoconferência do modelo da tarefa tem de dez a doze perguntas numeradas. */
+/** A autoconferência do modelo da tarefa tem de dez a treze perguntas numeradas. */
 function conferirPerguntas(modelo: string): { falhas: string[]; perguntas: number } {
   const falhas: string[] = []
   const corpo = secao(modelo, TITULO_DA_AUTOCONFERENCIA)
@@ -539,7 +539,7 @@ describe('RF22: o executar-task sem diário de incidentes', () => {
     expect(conferirExecutarTask(semASecao1).falhas.some((falha) => falha.includes('0 lições'))).toBe(true)
   })
 
-  it('treze perguntas na autoconferência: vermelho; doze: verde', () => {
+  it('catorze perguntas na autoconferência: vermelho; treze: verde', () => {
     const com = (n: number): Arquivos =>
       estragar(hoje, MODELO_DA_TAREFA, (texto) => {
         const corpo = secao(texto, TITULO_DA_AUTOCONFERENCIA) ?? ''
@@ -547,7 +547,7 @@ describe('RF22: o executar-task sem diário de incidentes', () => {
         const extras = Array.from({ length: Math.max(0, n - atuais) }, (_, i) => `${atuais + i + 1}. **Pergunta a mais ${i + 1}.** Texto.`).join('\n')
         return texto.replace(corpo.trimEnd(), `${corpo.trimEnd()}\n${extras}`)
       })
-    expect(conferirExecutarTask(com(MAXIMO_DE_PERGUNTAS + 1)).falhas.some((falha) => falha.includes('a autoconferência tem 13 perguntas'))).toBe(true)
+    expect(conferirExecutarTask(com(MAXIMO_DE_PERGUNTAS + 1)).falhas.some((falha) => falha.includes(`a autoconferência tem ${String(MAXIMO_DE_PERGUNTAS + 1)} perguntas`))).toBe(true)
     expect(conferirExecutarTask(com(MAXIMO_DE_PERGUNTAS)).falhas).toEqual([])
   })
 
@@ -556,7 +556,7 @@ describe('RF22: o executar-task sem diário de incidentes', () => {
       const corpo = secao(texto, TITULO_DA_AUTOCONFERENCIA) ?? ''
       const sem = corpo
         .split('\n')
-        .filter((linha) => !/^(?:10|11|12)\. \*\*/.test(linha))
+        .filter((linha) => !/^(?:10|11|12|13)\. \*\*/.test(linha))
         .join('\n')
       return texto.replace(corpo.trimEnd(), sem.trimEnd())
     })
