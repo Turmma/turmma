@@ -18,7 +18,8 @@ import { ARGUMENTOS_COMPOSE, servicosDeJob } from '../ci/compose.ts'
 import { arquivoDoRelatorioDoE2e, casosIsentosPorSoRename, motivoDaDuracaoDoE2e, VARIAVEL_DO_RELATORIO_DO_E2E } from '../ci/duracao-do-e2e.ts'
 import { e2eDosLiteraisRemovidos } from '../ci/e2e-que-cita-literal.ts'
 import { garantirFilaDeCarga } from '../ci/fila-de-carga.ts'
-import { avisoDaDivergenciaSoNoDocumento } from './divergencias.ts'
+import { avisoDaDivergenciaSoNoDocumento, motivoDaDivergenciaSemCenarios } from './divergencias.ts'
+import { testesDasMigrations } from './migrations-puxam-testes.ts'
 import {
   avaliarMutacoes,
   conferirMutacoesDoDocumento,
@@ -97,6 +98,9 @@ if (argumentos[0] === 'revisores') {
   })
   const mutacoes = avaliarMutacoes(lerCarimbo(raiz), documento, conteudo, alterados)
   if (mutacoes !== null) bloqueios.push(mutacoes)
+  // M3 da retro da F6b: a divergência sem o cenarios.md reprova o `revisor-geral`, e a Mesa não deve chamar ninguém antes.
+  const semCenarios = motivoDaDivergenciaSemCenarios(raiz, documento, conteudo)
+  if (semCenarios !== null) bloqueios.push(semCenarios)
   process.stdout.write(`${linhaDosObrigatorios(obrigatorios)}\n`)
   process.stdout.write(bloqueios.length > 0 ? `${bloqueios.map((bloqueio) => `- ${bloqueio}`).join('\n')}\n` : `nada pendente: ${linhaResumo}\n`)
   // M1 da retro da F4b: o aviso da divergência que não chegou à spec sai também aqui, antes de a Mesa chamar revisor. Só informa
@@ -133,7 +137,14 @@ function documentoDasMutacoes(): string | null {
 // spec que não foi alterado quebrava na esteira (`tools/ci/e2e-que-cita-literal.ts`). Só no portão da tarefa: o completo roda todos.
 const citados = daTarefa ? e2eDosLiteraisRemovidos(raiz) : []
 for (const citado of citados) process.stdout.write(`▶ ${citado.arquivo} entra nos alvos: cita ${citado.literais.map((literal) => `"${literal}"`).join(', ')}, que o diff tirou de apps/web/src\n`)
-const alvos = alvosDoPortao([...arquivosAlterados(raiz), ...extras, ...citados.map((citado) => citado.arquivo)])
+// A migration que cria ou muda índice, gatilho ou check puxa os testes de integração que escrevem na tabela por SQL direto, os que fazem `EXPLAIN` sobre ela e os
+// que citam a migration que a nova substitui (M2 da retro da F6 e M4 da da F6b): o gatilho novo recusa a linha que um teste não alterado grava, e só a esteira via.
+const alteradosDaArvore = arquivosAlterados(raiz)
+const daMigration = daTarefa ? testesDasMigrations(raiz, alteradosDaArvore) : []
+const alvos = alvosDoPortao([...alteradosDaArvore, ...extras, ...citados.map((citado) => citado.arquivo), ...daMigration.map((puxado) => puxado.arquivo)])
+// A linha diz o que entrou nos alvos de verdade (e não o que a migration pediu): é dela que o teste do portão como processo lê a ligação.
+const nosAlvos = new Set([...alvos.integracao, ...alvos.infra])
+for (const puxado of daMigration.filter((outro) => nosAlvos.has(outro.arquivo))) process.stdout.write(`▶ ${puxado.arquivo} entra nos alvos: ${puxado.motivo}\n`)
 const suites = suitesDoPortao({ daTarefa, e2e: argumentos.includes('--e2e'), infra: argumentos.includes('--infra') })
 
 // A duração dos casos de e2e que o portão da tarefa roda: o Playwright deixa o relatório neste arquivo, e o portão o lê
@@ -169,6 +180,13 @@ if (semMutacao !== null) {
 }
 // RF5: as linhas novas com condição que nenhum bloco alcança. Só informa; quem decide é o `test-engineer`.
 if (documento && textoDoDocumento !== null) {
+  // M3 da retro da F6b: com `cenarios.md` na pasta da spec, cada divergência o cita. Vermelho antes de qualquer suíte, como o de cima: a falta está
+  // no documento, e as suítes não a consertam.
+  const semCenarios = motivoDaDivergenciaSemCenarios(raiz, documento, textoDoDocumento)
+  if (semCenarios !== null) {
+    process.stdout.write(`\n✗ portão local vermelho: ${semCenarios}\nNenhum carimbo gravado.\n`)
+    process.exit(1)
+  }
   process.stdout.write(`\n${faltandoDoDocumento(raiz, textoDoDocumento, documento)}`)
   // M3 da retro da X7: a divergência que ficou só no documento da tarefa. Só informa, como o `--faltando`.
   const aviso = avisoDaDivergenciaSoNoDocumento(raiz, documento, arquivosAlterados(raiz))

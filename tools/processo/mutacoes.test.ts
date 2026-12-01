@@ -2451,3 +2451,313 @@ describe('o relatório da corrida: só o caso que rodou e falhou prova a cláusu
     }, 120_000)
   })
 })
+
+// M1 da retro da F5b, M1 da retro da F6 e M2 da retro da F6b: o `--faltando` lê `infra/scripts/`, o ternário e o `&&` de dentro de `${…}`, o `.for(`,
+// o `return` com comparação, o limite do zod de `packages/shared/src` e o `CHECK (`, o `TRIGGER` e o `WHEN (` da migration `.sql`.
+describe('o --faltando e o que a F5b, a F6 e a F6b deixaram escapar', () => {
+  describe('infra/scripts (M1 da F5b)', () => {
+    it.each([
+      { arquivo: 'infra/scripts/carga.ts', lido: true },
+      { arquivo: 'infra/scripts/k6/montar.ts', lido: true },
+      { arquivo: 'infra/scripts/ajuda.mjs', lido: true },
+      { arquivo: 'infra/scripts/carga.test.ts', lido: false },
+      { arquivo: 'infra/scripts/carga.d.ts', lido: false },
+      { arquivo: 'infra/scripts/__fixtures__/dado.ts', lido: false },
+      { arquivo: 'infra/scripts/test/ajuda.ts', lido: false },
+      { arquivo: 'infra/scripts/LEIAME.md', lido: false },
+      { arquivo: 'infra/scripts/restaurar.sh', lido: false },
+      { arquivo: 'infra/compose.yml', lido: false },
+      { arquivo: 'infra/test/metricas.int.test.ts', lido: false },
+      { arquivo: 'infra/k6/prova-online.js', lido: false },
+      { arquivo: 'infra/scripts-velhos/x.ts', lido: false },
+    ])('o --faltando lê $arquivo: $lido', ({ arquivo, lido }) => {
+      expect(ehArquivoDoFaltando(arquivo)).toBe(lido)
+    })
+
+    it('o RF17 continua só com apps/*/src e packages/*/src: o script de infra alterado não exige bloco', () => {
+      expect(ehArquivoDeProducao('infra/scripts/carga.ts')).toBe(false)
+      expect(exigenciaDeMutacao(['infra/scripts/carga.ts'], '# Tarefa\n')).toBeNull()
+      expect(exigenciaDeMutacao(['tools/processo/mutacoes.ts'], '# Tarefa\n')).toBeNull()
+    })
+
+    it('a condição nova em infra/scripts/carga.ts é listada, e o bloco do mesmo arquivo a tira (o .some → .every da 9.0 da F5b)', () => {
+      const nova: LinhaAcrescentada = { arquivo: 'infra/scripts/carga.ts', linha: 12, texto: '  if (resultados.every((r) => r.indisponivel)) return true' }
+      expect(linhasSemBloco([nova], []).map((linha) => `${linha.arquivo}:${String(linha.linha)}`)).toEqual(['infra/scripts/carga.ts:12'])
+      const doArquivo: Mutacao = { arquivo: 'infra/scripts/carga.ts', teste: 'infra/test/metricas.int.test.ts', caso: null, antes: ['if (resultados.every((r) => r.indisponivel)) return true'], depois: [] }
+      expect(linhasSemBloco([nova], [doArquivo])).toEqual([])
+    })
+  })
+
+  describe('o ternário dentro de ${…} e o .for( (M1 da F6)', () => {
+    it.each([
+      { nome: 'o ternário da 8.0 da F6', linha: "  const rotulo = `${comSaidas ? ' (com saídas)' : ''} ${nome}`", operador: '?:' },
+      { nome: 'o e lógico dentro do modelo', linha: '  const ok = `${a && b}`', operador: '&&' },
+      { nome: 'o ou lógico dentro do modelo', linha: '  const ok = `x ${a || b} y`', operador: '||' },
+      { nome: 'a coalescência dentro do modelo', linha: '  const nome = `${dado ?? padrao}`', operador: '??' },
+      { nome: 'o ternário com texto entre aspas dentro do ${}', linha: "  const t = `${ativo ? 'sim, e a b' : \"não\"} fim`", operador: '?:' },
+      { nome: 'o ternário num segundo ${} do mesmo modelo', linha: '  const t = `${a} e ${b ? c : d}`', operador: '?:' },
+      { nome: 'o ${} com chaves dentro', linha: '  const t = `${f({ a: 1 }) ?? 2} x`', operador: '??' },
+      { nome: 'o .for(\'update\') da 1.0 da F6', linha: "      .for('update')", operador: '.for(' },
+      { nome: 'o .for com a tabela, como o repository escreve', linha: "    const [linha] = await this.#lidos(eq(artefato.id, id)).for('update', { of: artefato })", operador: '.for(' },
+    ])('$nome é achado', ({ linha, operador }) => {
+      expect(condicoesDaLinha(linha)).toContain(operador)
+    })
+
+    it.each([
+      { nome: 'o texto fixo do modelo com ?, && e ??', linha: '  const t = `quer? a && b ?? c`' },
+      { nome: 'o modelo só com ${} simples', linha: '  const t = `${a} e ${b.c}`' },
+      { nome: 'o caminho do modelo, com a barra entre dois ${}', linha: '  const caminho = `${base}/${nome}`' },
+      { nome: 'o ternário que só aparece no texto fixo do modelo, depois de um ${}', linha: '  const t = `${a} (se b ? c : d)`' },
+      { nome: 'o ${ escapado, que é texto', linha: '  const t = `\\${a ? b : c}`' },
+      { nome: 'o cifrão que não abre ${}', linha: '  const t = `custa US$ 5 e quer? a && b`' },
+      { nome: 'a chave de texto fixo sem cifrão', linha: '  const t = `chave {a && b} fixa`' },
+      { nome: 'o ${ que não fecha: a leitura acaba no fim do modelo', linha: '  const t = `${a`' },
+      { nome: 'o Symbol.for, que não é trava de linha', linha: "  const chave = Symbol.for('x')" },
+      { nome: 'o .for dentro de aspas', linha: "  const aviso = '.for(1)'" },
+      { nome: 'o forEach', linha: '  lista.forEach((x) => x)' },
+    ])('$nome não é condição', ({ linha }) => {
+      expect(condicoesDaLinha(linha)).toEqual([])
+    })
+
+    it('a linha com o ternário em ${} aparece no --faltando, e o bloco que a cita a tira', () => {
+      const nova: LinhaAcrescentada = { arquivo: 'apps/web/src/Rotulo.tsx', linha: 4, texto: "  const rotulo = `${comSaidas ? ' (com saídas)' : ''} ${nome}`" }
+      expect(linhasSemBloco([nova], []).map((linha) => linha.condicoes)).toEqual([['?:']])
+      const doArquivo: Mutacao = { arquivo: 'apps/web/src/Rotulo.tsx', teste: 'apps/web/src/Rotulo.test.tsx', caso: null, antes: [nova.texto.trim()], depois: [] }
+      expect(linhasSemBloco([nova], [doArquivo])).toEqual([])
+    })
+  })
+
+  describe('o return com comparação (M2 da F6b, c)', () => {
+    it.each([
+      { nome: 'a anisotropia da 14.0', linha: '  return meio + desvio <= ANISOTROPIA_MAXIMA * (meio - desvio)' },
+      { nome: 'a razão mínima entre os lados da 14.0', linha: '  return razao >= RAZAO_MINIMA_ENTRE_OS_LADOS && razao <= RAZAO_MAXIMA_ENTRE_OS_LADOS' },
+      { nome: 'menor', linha: '  return a < b' },
+      { nome: 'maior', linha: '  return a > b' },
+      { nome: 'igual estrito', linha: '  return estado === ESTADO_FINAL' },
+      { nome: 'diferente estrito', linha: '  return estado !== ESTADO_FINAL' },
+      { nome: 'com o return no meio da linha', linha: '  if (pronto) return a.valor >= minimo' },
+    ])('$nome é achada', ({ linha }) => {
+      expect(condicoesDaLinha(linha)).toContain('return-cmp')
+    })
+
+    it.each([
+      { nome: 'return de valor', linha: '  return resultado' },
+      { nome: 'return de chamada', linha: '  return somar(a, b)' },
+      { nome: 'return de função de seta', linha: '  return (x) => x + 1' },
+      { nome: 'return de genérico', linha: '  return lista as Array<string>' },
+      { nome: 'return de JSX', linha: '  return <Linha valor={1} />' },
+      { nome: 'comparação sem return', linha: '  const ok = a <= b' },
+      { nome: 'comparação antes do return, na mesma linha', linha: '  if (a < b) return c' },
+      { nome: 'comparação só dentro do texto', linha: "  return 'a < b'" },
+      { nome: 'comparação só em modelo de texto fixo', linha: '  return `a >= b`' },
+      { nome: 'comparação sem espaço', linha: '  return a<b' },
+    ])('$nome não é', ({ linha }) => {
+      expect(condicoesDaLinha(linha)).not.toContain('return-cmp')
+    })
+
+    it('a linha com return e comparação sem bloco é listada', () => {
+      const nova: LinhaAcrescentada = { arquivo: 'apps/web/src/areas/professor/prova-no-papel/leitor/marcas-de-canto.ts', linha: 97, texto: '  return meio + desvio <= ANISOTROPIA_MAXIMA * (meio - desvio)' }
+      expect(linhasSemBloco([nova], []).map((linha) => linha.condicoes)).toEqual([['return-cmp']])
+    })
+  })
+
+  describe('o limite do zod em packages/shared/src (M2 da F6b, d)', () => {
+    const SHARED = 'packages/shared/src/atividade/prova-no-papel.ts'
+
+    it.each([
+      { limite: '.min(', linha: '  nome: z.string().min(1),' },
+      { limite: '.max(', linha: '  codigo: z.string().max(40),' },
+      { limite: '.length(', linha: '  ra: z.string().length(8),' },
+      { limite: '.nonnegative(', linha: '  tentativas: z.number().nonnegative(),' },
+      { limite: '.positive(', linha: '  minutos: z.number().positive(),' },
+      { limite: '.int(', linha: '  posicao: z.number().int(),' },
+      { limite: '.regex(', linha: '  chave: z.string().regex(/^[a-z]+$/),' },
+      { limite: 'z.uuid(', linha: '  alunoId: z.uuid(),' },
+      { limite: 'o esquema da 2.0', linha: '  questoes: z.number().int().min(1).max(MAXIMO_DE_LINHAS_DA_FOLHA),' },
+    ])('$limite é achado em packages/shared/src', ({ linha }) => {
+      expect(condicoesDaLinha(linha, SHARED)).toContain('limite')
+    })
+
+    it('só em packages/shared/src: o mesmo esquema em outro pacote, ou sem o arquivo, não é limite', () => {
+      const linha = '  questoes: z.number().int().min(1).max(10),'
+      expect(condicoesDaLinha(linha, 'apps/api/src/atividade/atividade.dto.ts')).not.toContain('limite')
+      expect(condicoesDaLinha(linha, 'packages/core/src/x.ts')).not.toContain('limite')
+      expect(condicoesDaLinha(linha, 'tools/ci/x.ts')).not.toContain('limite')
+      expect(condicoesDaLinha(linha)).not.toContain('limite')
+    })
+
+    it('Math.max e Math.min não são limite do zod, e o .max( do esquema ao lado continua sendo', () => {
+      expect(condicoesDaLinha('  const mais = Math.max(1, total)', SHARED)).toEqual([])
+      expect(condicoesDaLinha('  const menos = Math.min(limite, total)', SHARED)).toEqual([])
+      expect(condicoesDaLinha('  codigo: z.string().max(Math.max(1, 40)),', SHARED)).toContain('limite')
+    })
+
+    it('o esquema sem limite, e o limite escrito só em texto, não são', () => {
+      expect(condicoesDaLinha('  nome: z.string(),', SHARED)).toEqual([])
+      expect(condicoesDaLinha("  mensagem: z.string().describe('o .min(1) do campo'),", SHARED)).toEqual([])
+      expect(condicoesDaLinha('  lista: z.array(z.string()),', SHARED)).toEqual([])
+    })
+
+    it('a linha de esquema sem bloco é listada, e o bloco do mesmo arquivo a tira', () => {
+      const nova: LinhaAcrescentada = { arquivo: SHARED, linha: 96, texto: '  questoes: z.number().int().min(1).max(MAXIMO_DE_LINHAS_DA_FOLHA),' }
+      expect(linhasSemBloco([nova], []).map((linha) => linha.condicoes)).toEqual([['limite']])
+      const doArquivo: Mutacao = { arquivo: SHARED, teste: 'packages/shared/src/atividade/prova-no-papel.test.ts', caso: null, antes: [nova.texto.trim()], depois: [] }
+      expect(linhasSemBloco([nova], [doArquivo])).toEqual([])
+    })
+  })
+
+  describe('o CHECK (, o TRIGGER e o WHEN ( da migration .sql (M2 da F6b, e)', () => {
+    const MIGRATION = 'packages/core/drizzle/0070_prova_no_papel.sql'
+
+    it.each([
+      { arquivo: MIGRATION, lido: true },
+      { arquivo: 'packages/core/drizzle/0071_modo_da_prova_no_papel_imutavel.sql', lido: true },
+      { arquivo: 'packages/core/drizzle/meta/0070_snapshot.json', lido: false },
+      { arquivo: 'packages/core/drizzle/meta/_journal.json', lido: false },
+      { arquivo: 'packages/core/drizzle/meta/0071_snapshot.json', lido: false },
+      { arquivo: 'apps/api/drizzle/0001_x.sql', lido: false },
+      { arquivo: 'tools/ci/x.sql', lido: false },
+    ])('o --faltando lê $arquivo: $lido', ({ arquivo, lido }) => {
+      expect(ehArquivoDoFaltando(arquivo)).toBe(lido)
+    })
+
+    it.each([
+      { nome: 'o gatilho UPDATE OF da 1.0', linha: 'CREATE TRIGGER "atividade_aplicada_encerrar_papel" BEFORE UPDATE OF "estado" ON "atividade_aplicada"', condicao: 'TRIGGER' },
+      { nome: 'o gatilho de restrição', linha: 'CREATE CONSTRAINT TRIGGER "resposta_registrada_por_da_equipe" AFTER INSERT OR UPDATE OF "escola_id" ON "resposta_atividade"', condicao: 'TRIGGER' },
+      { nome: 'o gatilho apagado', linha: 'DROP TRIGGER "tentativa_atividade_envio_do_modo" ON "tentativa_atividade";--> statement-breakpoint', condicao: 'TRIGGER' },
+      { nome: 'o check do ALTER TABLE', linha: 'ALTER TABLE "entrega" ADD CONSTRAINT "entrega_nota_valida" CHECK ("nota" >= 0);', condicao: 'CHECK' },
+      { nome: 'o check embutido na tabela', linha: '\tCONSTRAINT "extensao_de_tempo_minutos_validos" CHECK ("extensao_de_tempo"."minutos" between 1 and 120)', condicao: 'CHECK' },
+      { nome: 'o check em minúsculas', linha: '  constraint c check (a > 0)', condicao: 'CHECK' },
+      { nome: 'o WHEN do gatilho', linha: '  FOR EACH ROW WHEN (OLD."modo" IS DISTINCT FROM NEW."modo" OR OLD."versoes" IS DISTINCT FROM NEW."versoes")', condicao: 'WHEN' },
+    ])('$nome é achado', ({ linha, condicao }) => {
+      expect(condicoesDaLinha(linha, MIGRATION)).toContain(condicao)
+    })
+
+    it.each([
+      { nome: 'o comentário de linha inteira', linha: '-- CREATE TRIGGER "x" BEFORE UPDATE OF "y" ON "z" WHEN (a) CHECK (b)' },
+      { nome: 'o comentário no fim', linha: 'SET LOCAL lock_timeout = \'5s\';-- o CHECK ( e o TRIGGER ficam para depois' },
+      { nome: 'o texto com aspa simples dobrada', linha: "RAISE EXCEPTION 'o aluno d''água não tem CHECK (x)' USING ERRCODE = 'check_violation';" },
+      { nome: 'o texto entre aspas simples', linha: "RAISE EXCEPTION 'o gatilho TRIGGER recusa o CHECK (x) e o WHEN (y)' USING ERRCODE = 'check_violation';" },
+      { nome: 'o identificador entre aspas duplas', linha: 'ALTER TABLE "trigger" ADD COLUMN "check" integer;' },
+      { nome: 'o índice, que a lista não tem', linha: 'CREATE INDEX "aula_semana_idx" ON "aula" USING btree ("escola_id");' },
+      { nome: 'o SQL com || e ?, que não são operadores de TypeScript aqui', linha: "SELECT a || b, c FROM t WHERE x = ANY(ARRAY[1,2]) AND d ? 'k';" },
+      { nome: 'o if do plpgsql', linha: '  IF NOT FOUND THEN' },
+      { nome: 'a palavra dentro de outra', linha: 'ALTER TABLE x ADD COLUMN untriggered integer;' },
+      { nome: 'o WHEN sem parêntese', linha: '  WHEN others THEN' },
+    ])('$nome não é', ({ linha }) => {
+      expect(condicoesDaLinha(linha, MIGRATION)).toEqual([])
+    })
+
+    it('o mesmo texto fora de .sql não ganha a condição da migration', () => {
+      expect(condicoesDaLinha('CREATE TRIGGER "x" ON "y"', 'apps/api/src/x.ts')).toEqual([])
+      expect(condicoesDaLinha('CREATE TRIGGER "x" ON "y"')).toEqual([])
+    })
+
+    it('a linha da migration sem operador de SQL não é listada, e a que tem e o bloco alcança também não', () => {
+      const nova: LinhaAcrescentada = { arquivo: MIGRATION, linha: 2, texto: "SET LOCAL lock_timeout = '5s';--> statement-breakpoint" }
+      expect(linhasSemBloco([nova], [])).toEqual([])
+    })
+
+    it('a linha da migration sem bloco é listada, com o operador dela, sem ler como TypeScript', () => {
+      const nova: LinhaAcrescentada = { arquivo: MIGRATION, linha: 85, texto: 'CREATE TRIGGER "atividade_aplicada_encerrar_papel" BEFORE UPDATE OF "estado" ON "atividade_aplicada"' }
+      expect(linhasSemBloco([nova], []).map((linha) => `${linha.condicoes.join('+')} ${String(linha.termo)}`)).toEqual(['TRIGGER undefined'])
+      // O `||` do SQL é concatenação, e não parte a linha em termos.
+      const concatena: LinhaAcrescentada = { arquivo: MIGRATION, linha: 3, texto: "  CHECK (a || b <> '' AND c > 0)" }
+      expect(linhasSemBloco([concatena], [])).toEqual([{ ...concatena, condicoes: ['CHECK'] }])
+    })
+
+    it('o bloco que cita a linha da migration a tira da lista', () => {
+      const nova: LinhaAcrescentada = { arquivo: MIGRATION, linha: 85, texto: 'CREATE TRIGGER "atividade_aplicada_encerrar_papel" BEFORE UPDATE OF "estado" ON "atividade_aplicada"' }
+      const doArquivo: Mutacao = { arquivo: MIGRATION, teste: 'packages/core/src/db/schema/prova-no-papel.int.test.ts', caso: null, antes: [nova.texto], depois: [] }
+      expect(linhasSemBloco([nova], [doArquivo])).toEqual([])
+    })
+  })
+
+  describe('sobre uma árvore de verdade', () => {
+    const script = join(dirname(fileURLToPath(import.meta.url)), 'mutacoes.ts')
+    const raizes: string[] = []
+    afterEach(() => {
+      for (const raiz of raizes.splice(0)) rmSync(raiz, { recursive: true, force: true })
+    })
+
+    /** Um repositório com os arquivos de `base` commitados e os de `depois` escritos por cima, sem preparar: o que o portão lê é a árvore. */
+    function arvore(base: Record<string, string>, depois: Record<string, string>): string {
+      const raiz = mkdtempSync(join(tmpdir(), 'faltando-f6b-'))
+      raizes.push(raiz)
+      const git = (...argumentos: string[]) => execFileSync('git', argumentos, { cwd: raiz, stdio: 'pipe' })
+      git('init', '-q')
+      git('config', 'user.email', 'teste@exemplo.com')
+      git('config', 'user.name', 'Teste')
+      const escrever = (arquivos: Record<string, string>) => {
+        for (const [arquivo, conteudo] of Object.entries(arquivos)) {
+          mkdirSync(dirname(join(raiz, arquivo)), { recursive: true })
+          writeFileSync(join(raiz, arquivo), conteudo)
+        }
+      }
+      escrever({ 'tasks/prd-x/3_task.md': '# Tarefa\n', ...base })
+      git('add', '-A')
+      git('commit', '-q', '-m', 'base')
+      escrever(depois)
+      return raiz
+    }
+
+    const linhas = (raiz: string) => linhasNovasDaArvore(raiz).map((linha) => `${linha.arquivo}:${String(linha.linha)}`)
+    const rodar = (raiz: string) =>
+      spawnSync(process.execPath, [...process.execArgv, script, '--faltando', 'tasks/prd-x/3_task.md'], { cwd: raiz, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: raiz } })
+
+    it('lê as linhas novas de infra/scripts, versionado e novo, e não as de teste, de documento nem de outro diretório de infra', () => {
+      const raiz = arvore(
+        { 'infra/scripts/velho.ts': 'export const a = 1\n', 'infra/scripts/velho.test.ts': 'export const a = 1\n', 'infra/k6/prova.js': 'a\n' },
+        {
+          'infra/scripts/velho.ts': 'export const a = 1\nexport const b = a || 2\n',
+          'infra/scripts/velho.test.ts': 'export const a = 1\nif (x) y\n',
+          'infra/scripts/novo.ts': 'export function f(x: number) {\n  if (x > 1) return 1\n  return 0\n}\n',
+          'infra/scripts/LEIAME.md': 'se a && b\n',
+          'infra/k6/prova.js': 'a\nif (x) y\n',
+        },
+      )
+      expect(linhas(raiz)).toEqual(['infra/scripts/velho.ts:2', 'infra/scripts/novo.ts:1', 'infra/scripts/novo.ts:2', 'infra/scripts/novo.ts:3', 'infra/scripts/novo.ts:4'])
+    })
+
+    it('o --faltando lista a condição nova de infra/scripts e sai 0', () => {
+      const raiz = arvore({ 'infra/scripts/carga.ts': 'export const a = 1\n' }, { 'infra/scripts/carga.ts': 'export const a = 1\nexport const b = (r: boolean[]) => r.every(Boolean) && a\n' })
+      const saida = rodar(raiz)
+      expect(saida.status).toBe(0)
+      expect(saida.stdout).toContain('  infra/scripts/carga.ts:2  [&&]  export const b = (r: boolean[]) => r.every(Boolean) && a')
+    })
+
+    it('a migration nova com gatilho e check é listada pela linha, com crase de comentário no meio sem virar template', () => {
+      const raiz = arvore(
+        {},
+        {
+          'packages/core/drizzle/0080_x.sql': [
+            '-- O `UPDATE OF envio` entra aqui, e a crase não fecha',
+            'SET LOCAL lock_timeout = \'5s\';--> statement-breakpoint',
+            'ALTER TABLE "entrega" ADD CONSTRAINT "entrega_nota_valida" CHECK ("nota" >= 0);--> statement-breakpoint',
+            'CREATE TRIGGER "entrega_nota" BEFORE UPDATE OF "nota" ON "entrega"',
+            '  FOR EACH ROW WHEN (OLD."nota" IS DISTINCT FROM NEW."nota") EXECUTE FUNCTION "f"();',
+          ].join('\n') + '\n',
+          'packages/core/drizzle/meta/0080_snapshot.json': '{ "a": "CHECK (x)" }\n',
+        },
+      )
+      const lista = rodar(raiz).stdout
+      expect(lista).toContain('  packages/core/drizzle/0080_x.sql:3  [CHECK]  ALTER TABLE "entrega" ADD CONSTRAINT "entrega_nota_valida" CHECK ("nota" >= 0);--> statement-breakpoint\n')
+      expect(lista).toContain('  packages/core/drizzle/0080_x.sql:4  [TRIGGER]  CREATE TRIGGER "entrega_nota" BEFORE UPDATE OF "nota" ON "entrega"\n')
+      expect(lista).toContain('  packages/core/drizzle/0080_x.sql:5  [WHEN]  FOR EACH ROW WHEN (OLD."nota" IS DISTINCT FROM NEW."nota") EXECUTE FUNCTION "f"();\n')
+      expect(lista).not.toContain('0080_x.sql:1 ')
+      expect(lista).not.toContain('0080_x.sql:2 ')
+      expect(lista).not.toContain('snapshot')
+      expect(lista).toContain('(3):')
+    })
+
+    it('o esquema novo de packages/shared/src e o return com comparação são listados pela linha', () => {
+      const raiz = arvore(
+        { 'packages/shared/src/x.ts': 'export const a = 1\n' },
+        { 'packages/shared/src/x.ts': 'export const a = 1\nexport const q = z.number().int().min(1)\nexport const m = (a: number, b: number) => {\n  return a <= b\n}\n' },
+      )
+      const lista = rodar(raiz).stdout
+      expect(lista).toContain('  packages/shared/src/x.ts:2  [limite]  export const q = z.number().int().min(1)\n')
+      expect(lista).toContain('  packages/shared/src/x.ts:4  [return-cmp]  return a <= b\n')
+    })
+  })
+})

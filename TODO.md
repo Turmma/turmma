@@ -3035,38 +3035,68 @@ repetem aqui.
 mudam código de processo e entram por correção, antes da primeira tarefa da F6d (`/seguir`, passo 8, "A retro, ao lado da próxima
 spec", item 5), junto das M1 e M2 da F6 e da M1 da F5b.
 
-- [ ] (F6b, retro, M2) **O `--faltando` vê o `return` com comparação, o limite do zod e o check da migration.**
+- [x] *(feito em 01/12/2026, correção `2026-12-01-processo-da-retro-f6b`)* (F6b, retro, M2) **O `--faltando` vê o `return` com comparação, o limite do zod e o check da migration.**
       `tools/processo/mutacoes.ts`, na mesma correção da M1 da F6 e da M1 da F5b: lista também (c) o `return` com `<`, `<=`, `>`,
       `>=`, `===` ou `!==` entre espaços; (d) em `packages/shared/src`, a linha nova com `.min(`, `.max(`, `.length(`,
       `.nonnegative(`, `.positive(`, `.int(`, `.regex(` ou `z.uuid(`; (e) na migration `.sql`, a linha nova com `CHECK (`, `TRIGGER`
       ou `WHEN (`. Casos em `mutacoes.test.ts` com a anisotropia da 14.0, um esquema da 2.0 e o gatilho `UPDATE OF` da 1.0 da F6b.
       Guardiões: `revisor-geral`, `test-engineer` e os que o `portao-local.ts revisores` pedir
-- [ ] (F6b, retro, M3) **Divergência sem o `cenarios.md` deixa o portão vermelho.** `tools/processo/portao-local.ts`: quando a pasta
+- [x] *(feito em 01/12/2026, correção `2026-12-01-processo-da-retro-f6b`)* (F6b, retro, M3) **Divergência sem o `cenarios.md` deixa o portão vermelho.** `tools/processo/portao-local.ts`: quando a pasta
       da spec tem `cenarios.md`, cada linha de "Divergências resolvidas nesta tarefa" cita na coluna "Onde está na spec" o
       `cenarios.md` ou diz `cenarios.md: não descreve`; sem isso, vermelho com a linha. Caso em `portao-local.test.ts`. Na F6 (5.0)
       e na F6b (7.0, 16.0, 19.0), quatro reprovações do `revisor-geral`. Guardiões: `revisor-geral`, `test-engineer`
-- [ ] (F6b, retro, M4) **Migration de gatilho, check ou índice puxa os testes que escrevem na tabela.** `tools/processo/portao-local.ts`,
+- [x] *(feito em 01/12/2026, correção `2026-12-01-processo-da-retro-f6b`)* (F6b, retro, M4) **Migration de gatilho, check ou índice puxa os testes que escrevem na tabela.** `tools/processo/portao-local.ts`,
       na mesma correção da M2 da F6: com migration que cria ou muda gatilho, check ou índice, o portão soma aos alvos os
       `.int.test.ts` que escrevem na tabela por SQL direto (`update <tabela>`, `insert into <tabela>`), os que fazem `EXPLAIN` sobre
       ela e os que citam o número da migration que a nova substitui. Na F6b, `check-envio-na-0068` (1.0) e
       `encerrar-provas-com-modo-imutavel` (3.0), duas esteiras vermelhas. Caso em `portao-local.test.ts`. Guardiões: `revisor-geral`,
       `test-engineer`, `infra-guardian`
-- [ ] (F6b, retro, M5) **O hook recusa laço de espera com `pgrep -f`.** `tools/processo/hook-revisoes.ts`, modo `portao`: recusar o
+- [x] *(feito em 01/12/2026, correção `2026-12-01-processo-da-retro-f6b`)* (F6b, retro, M5) **O hook recusa laço de espera com `pgrep -f`.** `tools/processo/hook-revisoes.ts`, modo `portao`: recusar o
       Bash com `until` ou `while` e `pgrep -f`, com a mensagem "o padrão casa com o próprio laço; espere a notificação do segundo
       plano ou use `kill -0 <pid>`". Caso em `hook-portao.test.ts`. A proibição escrita no `executar-task` desde 18/10 não segurou a
       9.0 da F6 (106 min) nem a 4.0 da F6b (30 min). Guardiões: `revisor-geral`, `test-engineer`
+
+Da correção `2026-12-01-processo-da-retro-f6b` (1ª rodada, recomendações sem aplicar; o documento está em `tasks/correcoes/2026-12-01-processo-da-retro-f6b.md`):
+
+- [ ] (correção `processo-da-retro-f6b`, tenancy-guardian, 1ª) **O `portao-local.ts revisores` não pede o `tenancy-guardian` quando o diff fica em `tools/processo/`
+      e só lê `.sql` como texto.** Hoje a palavra "migration" no código de processo convoca o guardião de isolamento, e o `privacy-guardian` e o
+      `conformidade-reviewer` entram do mesmo jeito. Muda quem o portão convoca: uma correção própria, com caso em `portao-local.test.ts`
+- [ ] (correção `processo-da-retro-f6b`, infra-guardian, 1ª) **`migrations-puxam-testes.ts` puxa todo `*.int.test.ts` com `explain` e o nome da tabela em
+      qualquer ponto.** Numa tabela de nome comum (`aula`, `entrega`) o portão da tarefa fica mais pesado. Gatilho: na retro da spec que traz a
+      primeira migration depois desta, se o tempo do portão subir, exigir que o nome da tabela esteja numa linha com `from`, `join`, `update` ou `into`
+- [ ] (correção `processo-da-retro-f6b`, conformidade-reviewer, 1ª) **Confirmar, com uma migration real em tabela de nota, que `mvp-tables.int.test.ts` é puxado.**
+      A conferência é da validação da primeira spec que mexer na constraint ou no gatilho de autor da nota (regra 70, item 1): a linha `▶ … entra nos alvos`
+      tem de citá-lo. Esta correção não tem migration
+- [ ] (correção `processo-da-retro-f6b`, revisor-geral, 1ª) **Descrever o portão novo em `.claude/rules/40-testes.md`, seção "O portão".** A skill
+      `executar-task` já conta (o laço com `pgrep -f` recusado, os testes que a migration puxa, a divergência sem `cenarios.md`, o que o `--faltando` lê);
+      a regra ainda não: o parágrafo do portão da tarefa cita só os e2e que citam texto removido. Edição de regra, uma correção própria
+- [ ] (correção `processo-da-retro-f6b`, test-engineer, 1ª) **O `EXPRESSAO_REGULAR` de `tools/processo/mutacoes.ts` não aceita `=>` antes de `/…/`.** Foi
+      por isso que o `.for(` e o `return-cmp` passaram calados no `--faltando` desta correção (os dois operadores novos, que a ferramenta ainda não via).
+      Mexe na leitura de toda linha do `--faltando`: correção própria, com caso para `=> /…/.test(x)` e para a divisão `a / b / c`
+- [ ] (correção `processo-da-retro-f6b`, test-engineer, 1ª) **Os testes de `testesDasMigrations` sobre a árvore real quebram se alguém editar os arquivos que citam.**
+      "a 0071 da F6b puxa o teste do worker" (`encerrar-provas.int.test.ts`), "a 0068, o `EXPLAIN` da Semana" e o de "só testes de integração" leem a árvore
+      de verdade: trocar por fixture em repositório temporário, como o caso das duas migrations que puxam o mesmo teste
+- [ ] (correção `processo-da-retro-f6b`, revisor-geral, 2ª) **O hook lê a crase com espaço dentro e o `done>log` sem espaço.** Em
+      `tools/processo/comando-git.ts`, `comandosDoShell` parte a crase nas palavras, e `comandosDeSubstituicao` só a acha quando cabe numa
+      palavra: `until [ -z \`pgrep -f vitest\` ]; do sleep 5; done` ainda passa. E o `done>log`, sem espaço, não fecha o laço, e o `pgrep -f` de
+      depois é recusado como se estivesse dentro dele (recusa demais, não deixa passar nada). Conserto: reconhecer a crase antes de partir o
+      comando e ler o `done` colado em redirecionamento; ou escrever o limite no docstring de `esperaComPgrepNoLaco` e pôr as duas formas entre os
+      casos de `hook-portao.test.ts`. A skill manda esperar por `kill -0`, então não é urgente. Guardiões: `revisor-geral`, `test-engineer`
+- [ ] (correção `processo-da-retro-f6b`, test-engineer, 2ª) **Uma segunda mutação do `includes(true)` de `esperaComPgrepNoLaco`.** Trocar
+      `abertos.includes(true)` por `abertos.length > 0` fica vermelho em "o pgrep -f num for, que não espera nada" e fixa a diferença entre o `for`
+      e o laço de espera, que hoje só o bloco que tira a linha inteira prova. Entra na próxima tarefa ou correção que tocar `comando-git.ts`
 
 ## Da retrospectiva da F6 (avaliacao-e-correcao, 29/11/2026)
 
 `tasks/prd-avaliacao-e-correcao/retro.md`. Aceitas pelo Joaquim em 29/11/2026 ("aprovo"). Os sete avisos já aplicados; M1 e M2 mudam
 código de processo: entram por correção (a M1 junto da M1 da F5b, no mesmo arquivo); a M3 foi recusada pela recomendação.
 
-- [ ] (F6, retro, M1) **O `--faltando` vê o ternário dentro de template e a trava de linha.** `tools/processo/mutacoes.ts`: (a)
+- [x] *(feito em 01/12/2026, correção `2026-12-01-processo-da-retro-f6b`)* (F6, retro, M1) **O `--faltando` vê o ternário dentro de template e a trava de linha.** `tools/processo/mutacoes.ts`: (a)
       `semTextoLiteral` mantém o código de `${…}` dos templates e só apaga o texto fixo; (b) `OPERADORES_DE_CONDICAO` ganha o `.for(`.
       Casos em `mutacoes.test.ts`: o ternário da 8.0 da F6 e o `.for('update', { of })` da 1.0 aparecem no `--faltando`. Eram duas das
       sete linhas sem prova da F6 que a ferramenta podia ver. Guardiões: `revisor-geral`, `test-engineer` e os que o
       `portao-local.ts revisores` pedir
-- [ ] (F6, retro, M2) **Migration de índice puxa os testes de `EXPLAIN` da tabela.** `tools/processo/portao-local.ts`: quando a árvore
+- [x] *(feito em 01/12/2026, correção `2026-12-01-processo-da-retro-f6b`)* (F6, retro, M2) **Migration de índice puxa os testes de `EXPLAIN` da tabela.** `tools/processo/portao-local.ts`: quando a árvore
       traz migration que cria ou apaga índice, o portão soma aos alvos os testes de integração que fazem `EXPLAIN` sobre a tabela do
       índice. Caso em `portao-local.test.ts`. Na F6, o índice da 1.0 quebrou o `EXPLAIN` de `semana-itens.int.test.ts` e só a esteira
       viu, duas vezes (`8778bddb`, `5e4d7867`). Guardiões: `revisor-geral`, `test-engineer`, `infra-guardian`
@@ -3084,7 +3114,7 @@ código de processo: entram por correção (a M1 junto da M1 da F5b, no mesmo ar
 `tasks/prd-reserva-e-avaliacao/retro.md`. Aceitas pelo Joaquim em 23/11/2026 ("aprovo"). Os quatro avisos já aplicados; M1 e M2 mudam
 código de processo: entram por correção.
 
-- [ ] (F5b, retro, M1) **O `--faltando` lê `infra/scripts/`.** `tools/processo/mutacoes.ts`, `ehArquivoDoFaltando`: aceitar também
+- [x] *(feito em 01/12/2026, correção `2026-12-01-processo-da-retro-f6b`)* (F5b, retro, M1) **O `--faltando` lê `infra/scripts/`.** `tools/processo/mutacoes.ts`, `ehArquivoDoFaltando`: aceitar também
       `infra/scripts/**/*.ts` (fora teste e `.d.ts`), como já aceita `tools/`; o RF17 (`exigenciaDeMutacao`) continua só com
       `apps/*/src` e `packages/*/src`. Caso em `mutacoes.test.ts`: um diff com condição nova em `infra/scripts/carga.ts` aparece no
       `--faltando`. Na F5b, o `.some` → `.every` de `reprovadoPeloIndisponivel` (9.0) escapou da ferramenta e virou escalada.

@@ -249,6 +249,6 @@ describe('a ligação que nenhuma função sozinha prova', () => {
 
   it('o portão da tarefa soma os specs achados aos alvos, e só ele', () => {
     expect(portao).toMatch(/const citados = daTarefa \? e2eDosLiteraisRemovidos\(raiz\) : \[\]/)
-    expect(portao).toMatch(/alvosDoPortao\(\[\.\.\.arquivosAlterados\(raiz\), \.\.\.extras, \.\.\.citados\.map\(\(citado\) => citado\.arquivo\)\]\)/)
+    expect(portao).toMatch(/alvosDoPortao\(\[\.\.\.alteradosDaArvore, \.\.\.extras, \.\.\.citados\.map\(\(citado\) => citado\.arquivo\), \.\.\.daMigration\.map\(\(puxado\) => puxado\.arquivo\)\]\)/)
   })
 })

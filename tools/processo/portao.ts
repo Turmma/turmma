@@ -33,6 +33,7 @@ import {
   arvoreDoCommit,
   conteudoDoHead,
   desvioDoHook,
+  esperaComPgrepNoLaco,
   documentoDaMensagem,
   ehCommit,
   ehPapelDoTime,
@@ -487,6 +488,18 @@ function bloqueioDoDesvio(comando: string, papel: string | undefined): string | 
 }
 
 /**
+ * O laço de espera com `pgrep -f` (M5 da retro da F6b), em toda sessão: não há uso legítimo, o laço não sai. A proibição escrita no
+ * `executar-task` desde 18/10 não segurou a 9.0 da F6 nem a 4.0 da F6b, e o texto de uma skill não impede o comando de rodar.
+ */
+function bloqueioDoLacoComPgrep(comando: string): string | null {
+  if (!esperaComPgrepNoLaco(comando)) return null
+  return (
+    'Comando bloqueado: o laço de espera com `pgrep -f` não sai nunca, o padrão casa com o próprio laço; espere a notificação do segundo ' +
+    'plano ou use `kill -0 <pid>` (`until grep -q fim log || ! kill -0 <pid>; do sleep 5; done`).'
+  )
+}
+
+/**
  * A tabela "Revisões" do documento que o commit cita perdeu linha para um script (X6 retro M2): o hook as devolve ao disco e recusa
  * esta vez, porque o `git add` que o comando faz (ou fez) levou o documento sem elas. Só o `PreToolUse` a tem: o git hook nativo lê o
  * índice e não escreve na árvore. A segunda tentativa, com o documento preparado de novo, segue para o resto do portão.
@@ -534,6 +547,8 @@ export function portao(
   const comando = entrada.tool_input?.command ?? ''
   const desvio = bloqueioDoDesvio(comando, papel)
   if (desvio !== null) return desvio
+  const laco = bloqueioDoLacoComPgrep(comando)
+  if (laco !== null) return laco
   const push = pushDoTime(comando, raizDaSessao, entrada.cwd, papel)
   if (push !== null) return push
   if (!ehCommit(comando)) return null

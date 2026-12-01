@@ -7,7 +7,7 @@
 // com `arquivo:linha` (ou `arquivo:de-ate`) citado, cobra que o diff toque aquele trecho. A linha sem coluna (texto corrido) ou
 // que não cita nenhum `.md` cai no critério antigo: um dos dois arquivos da spec mudou.
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 
 const TITULO_DA_SECAO = '## Divergências resolvidas nesta tarefa'
@@ -137,6 +137,39 @@ export function avisoDeDivergencia(novas: readonly string[], documento: string, 
   return (
     `Atenção: a seção "Divergências resolvidas nesta tarefa" de ${documento} ganhou ${quantas} que a spec ainda não recebeu:\n${linhas.join('\n')}\n` +
     'A divergência que fica só no documento da tarefa o revisor-geral reprova: ela entra também na techspec.md, no cenarios.md e no documento que a seção 11 aponta, antes dos revisores (o portão só informa; a Mesa devolve a rodada com a linha e o arquivo).\n'
+  )
+}
+
+/** O `cenarios.md` na coluna, com caminho ou sem, com linha ou sem: `cenarios.mdx`, `outro-cenarios.md` e `meus-cenarios.md` não são ele. */
+const CITA_O_CENARIOS = /(?<![\w.-])(?:[\w.-]+\/)*cenarios\.md(?!\w)/
+
+/**
+ * As linhas da seção "Divergências resolvidas nesta tarefa" cuja coluna "Onde está na spec" (a última) não cita o `cenarios.md` (M3 da retro da
+ * F6b): nem o cenário que a divergência muda, nem a frase `cenarios.md: não descreve`. A linha em texto corrido, fora de tabela, vale pela
+ * linha inteira. O `revisor-geral` reprovou quatro vezes a divergência que ficou só na `techspec.md` (5.0 da F6; 7.0, 16.0 e 19.0 da F6b). Ao
+ * contrário de `avisoDeDivergencia`, olha a seção inteira e não só as linhas novas contra o HEAD: a regra é de cada linha, e a de uma rodada
+ * anterior continua valendo.
+ */
+export function divergenciasSemCenarios(texto: string): string[] {
+  return linhasDaSecao(texto).filter((linha) => {
+    const partes = celulas(linha)
+    const coluna = partes !== null && partes.length >= 3 ? (partes[partes.length - 1] ?? '') : linha
+    return !CITA_O_CENARIOS.test(coluna)
+  })
+}
+
+/**
+ * O motivo do vermelho do portão, ou `null`: a pasta da spec do documento tem `cenarios.md` e alguma linha da seção não o cita. Sem `cenarios.md`
+ * (a correção, a spec anterior a ele) não se cobra nada: não há onde a divergência chegar.
+ */
+export function motivoDaDivergenciaSemCenarios(raiz: string, documento: string, texto: string): string | null {
+  if (!existsSync(join(raiz, posix.dirname(documento), 'cenarios.md'))) return null
+  const sem = divergenciasSemCenarios(texto)
+  if (sem.length === 0) return null
+  const quais = sem.map((linha) => `"${rotulo(linha)}"`).join(', ')
+  return (
+    `a pasta da spec tem cenarios.md e ${String(sem.length)} ${sem.length === 1 ? 'linha' : 'linhas'} de "Divergências resolvidas nesta tarefa" de ${documento} não o cita${sem.length === 1 ? '' : 'm'} ` +
+    `na coluna "Onde está na spec": ${quais}. Cite o cenarios.md (o cenário que a divergência muda, depois de escrevê-lo lá) ou diga \`cenarios.md: não descreve\`.`
   )
 }
 

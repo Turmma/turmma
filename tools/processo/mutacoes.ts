@@ -827,15 +827,17 @@ export function ehArquivoDeProducao(arquivo: string): boolean {
 }
 
 /**
- * O que o `--faltando` lê: a produção (`ehArquivoDeProducao`) e o código de `tools/` (script, guarda, ferramenta do
- * processo), que a produção não cobre. Fora, em `tools/`: o que não é código (documento, dado, gancho sem extensão, em que
- * `?` e `&&` de texto corrido passariam por condição), teste, `.d.ts` e as pastas `test/`, `tests/`, `__tests__/`,
- * `__fixtures__/` e `fixtures/`. Só o `--faltando` e o relatório do portão usam: o RF17 (`exigenciaDeMutacao`) segue só com
+ * O que o `--faltando` lê: a produção (`ehArquivoDeProducao`), o código de `tools/` (script, guarda, ferramenta do processo), o dos scripts de
+ * `infra/scripts/` (M1 da retro da F5b: o `.some` → `.every` de `reprovadoPeloIndisponivel`, da 9.0, escapou e virou escalada) e a migration `.sql` do
+ * Drizzle (`packages/core/drizzle/`, M2 da retro da F6b), que a produção não cobre. Fora, em `tools/` e em `infra/scripts/`: o que não é código
+ * (documento, dado, gancho sem extensão, em que `?` e `&&` de texto corrido passariam por condição), teste, `.d.ts` e as pastas `test/`,
+ * `tests/`, `__tests__/`, `__fixtures__/` e `fixtures/`. Só o `--faltando` e o relatório do portão usam: o RF17 (`exigenciaDeMutacao`) segue só com
  * a produção.
  */
 export function ehArquivoDoFaltando(arquivo: string): boolean {
   if (ehArquivoDeProducao(arquivo)) return true
-  if (!/^tools\/.+\.[cm]?[jt]sx?$/.test(arquivo)) return false
+  if (/^packages\/core\/drizzle\/[^/]+\.sql$/.test(arquivo)) return true
+  if (!/^(?:tools|infra\/scripts)\/.+\.[cm]?[jt]sx?$/.test(arquivo)) return false
   if (/\.d\.ts$/.test(arquivo)) return false
   if (/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(arquivo)) return false
   return !/(?:^|\/)(?:test|tests|__tests__|__fixtures__|fixtures)\//.test(arquivo)
@@ -927,18 +929,53 @@ export function linhasAcrescentadas(diff: string): LinhaAcrescentada[] {
   return linhas
 }
 
-/** O texto da linha sem o que está entre aspas e sem o comentário do fim: `'a && b'` e `// se x ? y` não são condição. */
+/**
+ * O texto da linha sem o que está entre aspas e sem o comentário do fim: `'a && b'` e `// se x ? y` não são condição. Do modelo de texto
+ * (crase) sai só o texto fixo: o código de cada `${…}` fica, também sem o texto entre aspas dele, porque o ternário e o `&&` de dentro dele são
+ * condição (M1 da retro da F6: três das sete linhas sem prova da F6 eram o ternário de um `${…}`).
+ */
 function semTextoLiteral(linha: string): string {
   return linha
-    .replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`/g, "''")
+    .replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`/g, (texto) => (texto.startsWith('`') ? codigoDoModelo(texto) : "''"))
     .replace(/\s\/\/.*$/, '')
+}
+
+/** De um modelo de texto, as aspas vazias no lugar do texto fixo e, depois delas, o código de cada `${…}` (as chaves de dentro contadas). */
+function codigoDoModelo(modelo: string): string {
+  let codigo = "''"
+  for (let i = 1; i < modelo.length - 1; i += 1) {
+    if (modelo[i] === '\\') i += 1
+    else if (modelo[i] === '$' && modelo[i + 1] === '{') {
+      let aberta = 1
+      let fim = i + 2
+      while (fim < modelo.length && aberta > 0) {
+        if (modelo[fim] === '{') aberta += 1
+        else if (modelo[fim] === '}') aberta -= 1
+        fim += 1
+      }
+      // Sem o `}` que fechou o `${` ou, se ele não fechou, sem a crase do fim do modelo.
+      codigo += ` ${semTextoLiteral(modelo.slice(i + 2, fim - 1))}`
+      i = fim - 1
+    }
+  }
+  return codigo
 }
 
 /** A expressão regular escrita no código: depois de `(`, `,`, `=`, `:`, `[`, `!`, `&`, `|`, `?`, `{`, `}`, `;` ou `return`, ou `new RegExp(`. */
 const EXPRESSAO_REGULAR = /(?:^|[(,=:[!&|?{};]|\breturn\b)\s*\/(?![/*])(?:[^/\\\n[]|\\.|\[(?:[^\]\\\n]|\\.)*\])+\/[dgimsuvy]*|\bnew RegExp\(/
 
+interface OperadorDeCondicao {
+  nome: string
+  acha: (codigo: string, inteiro: string) => boolean
+  /** Só vale em alguns arquivos: sem o nome do arquivo (o texto vazio), ele não vale. */
+  doArquivo?: (arquivo: string) => boolean
+}
+
+/** O limite de um esquema do zod: o que o servidor recusa e o teste tem de provar. Em `packages/shared/src`, onde moram os esquemas (M2 da retro da F6b, d). */
+const LIMITE_DO_ZOD = /(?<!Math)\.(?:min|max|length|nonnegative|positive|int|regex)\(|\bz\.uuid\(/
+
 /** Os operadores de condição, com o jeito de achar cada um: no texto sem aspas nem comentário do fim, ou no texto inteiro (a expressão regular). */
-const OPERADORES_DE_CONDICAO: readonly { nome: string; acha: (codigo: string, inteiro: string) => boolean }[] = [
+const OPERADORES_DE_CONDICAO: readonly OperadorDeCondicao[] = [
   { nome: 'if', acha: (codigo) => /\bif\s*\(/.test(codigo) },
   { nome: '&&', acha: (codigo) => codigo.includes('&&') },
   { nome: '||', acha: (codigo) => codigo.includes('||') },
@@ -946,15 +983,53 @@ const OPERADORES_DE_CONDICAO: readonly { nome: string; acha: (codigo: string, in
   { nome: '?:', acha: (codigo) => /(?:^|\s)\?(?=\s|$)/.test(codigo) },
   { nome: 'case', acha: (codigo) => /^case\b/.test(codigo) },
   { nome: '.where(', acha: (codigo) => codigo.includes('.where(') },
+  // A trava de linha do Drizzle (`.for('update', { of })`): quem a tira reabre a corrida que ela fechava. O `Symbol.for(` não é ela (M1 da retro da F6).
+  { nome: '.for(', acha: (codigo) => /(?<!Symbol)\.for\(/.test(codigo) },
   { nome: 'regex', acha: (_codigo, inteiro) => EXPRESSAO_REGULAR.test(inteiro) },
+  // O `return` que devolve uma comparação entre espaços: a anisotropia da 14.0 da F6b era uma só (M2 da retro da F6b, c).
+  { nome: 'return-cmp', acha: (codigo) => /\breturn\b[^;]*\s(?:<=?|>=?|===|!==)\s/.test(codigo) },
+  { nome: 'limite', acha: (codigo) => LIMITE_DO_ZOD.test(codigo), doArquivo: (arquivo) => arquivo.startsWith('packages/shared/src/') },
 ]
 
-/** Os operadores de condição que a linha tem: `if`, `&&`, `||`, `??`, ternário de valor, `case`, `.where(` e expressão regular. */
-export function condicoesDaLinha(texto: string): string[] {
+/** O que a migration `.sql` tem de condição: o `CHECK (`, o `TRIGGER` e o `WHEN (`, em qualquer caixa (M2 da retro da F6b, e). */
+const OPERADORES_DE_SQL: readonly { nome: string; acha: RegExp }[] = [
+  { nome: 'CHECK', acha: /\bCHECK\s*\(/i },
+  { nome: 'TRIGGER', acha: /\bTRIGGER\b/i },
+  { nome: 'WHEN', acha: /\bWHEN\s*\(/i },
+]
+
+/** Diz se o arquivo é migration `.sql`: lida só pelos operadores de SQL, e nunca como TypeScript. */
+export function ehMigrationSql(arquivo: string): boolean {
+  return arquivo.endsWith('.sql')
+}
+
+/** O SQL da linha sem o texto entre aspas simples, o identificador entre aspas duplas e o comentário `--`. */
+function sqlSemTexto(linha: string): string {
+  return linha
+    .replace(/'[^']*'/g, "''")
+    .replace(/"[^"]*"/g, '""')
+    .replace(/--.*$/, '')
+}
+
+/** O operador vale neste arquivo: o que não escolhe arquivo vale em todos, e o do zod só em `packages/shared/src`. */
+function valeNoArquivo(operador: OperadorDeCondicao, arquivo: string): boolean {
+  return operador.doArquivo === undefined || operador.doArquivo(arquivo)
+}
+
+/**
+ * Os operadores de condição que a linha tem: `if`, `&&`, `||`, `??`, ternário de valor, `case`, `.where(`, `.for(`, expressão regular e o `return`
+ * com comparação. Com o arquivo da linha, também o limite do zod (em `packages/shared/src`) e, na migration `.sql`, só o `CHECK`, o `TRIGGER` e o
+ * `WHEN`. Sem o arquivo, só os de TypeScript que valem em qualquer lugar.
+ */
+export function condicoesDaLinha(texto: string, arquivo = ''): string[] {
   const aparada = texto.trim()
   if (/^(?:\/\/|\/\*|\*)/.test(aparada)) return []
+  if (ehMigrationSql(arquivo)) {
+    const sql = sqlSemTexto(aparada)
+    return OPERADORES_DE_SQL.filter((operador) => operador.acha.test(sql)).map((operador) => operador.nome)
+  }
   const codigo = semTextoLiteral(aparada)
-  return OPERADORES_DE_CONDICAO.filter((operador) => operador.acha(codigo, aparada)).map((operador) => operador.nome)
+  return OPERADORES_DE_CONDICAO.filter((operador) => valeNoArquivo(operador, arquivo) && operador.acha(codigo, aparada)).map((operador) => operador.nome)
 }
 
 // ─── Termo a termo (M1 da retro da F2c) ───
@@ -1629,7 +1704,17 @@ function itensDaLinhaDeArgumento(nova: LinhaAcrescentada, argumentos: readonly A
 
 /** As condições da linha nova: as de TypeScript, e o modelo quando ela traz um template de SQL ou de Lua junto. */
 function condicoesDaLinhaNova(nova: LinhaAcrescentada): string[] {
-  return [...condicoesDaLinha(nova.texto), ...(nova.modelo === undefined ? [] : [nova.modelo])]
+  return [...condicoesDaLinha(nova.texto, nova.arquivo), ...(nova.modelo === undefined ? [] : [nova.modelo])]
+}
+
+/**
+ * A linha de migration `.sql` com `CHECK (`, `TRIGGER` ou `WHEN (`: um item, ou nenhum se um bloco a alcança. Não é TypeScript: o `||` dela é
+ * concatenação e não parte a linha em termos, e o modelo de texto não existe.
+ */
+function itensDaMigration(nova: LinhaAcrescentada, contexto: ContextoDoFaltando): LinhaSemBloco[] {
+  const alcancada = contexto.citadas.get(nova.arquivo)?.has(nova.texto.trim()) === true
+  const condicoes = condicoesDaLinha(nova.texto, nova.arquivo)
+  return condicoes.length > 0 && !alcancada ? [{ ...nova, condicoes }] : []
 }
 
 /** Os itens de uma linha nova: um, um por termo, ou nenhum se um bloco a alcança. */
@@ -1676,7 +1761,7 @@ export function linhasSemBloco(novas: readonly LinhaAcrescentada[], mutacoes: re
   }
   return novas
     .filter((nova) => ehArquivoDoFaltando(nova.arquivo))
-    .flatMap((nova) => itensDaLinha(nova, contexto))
+    .flatMap((nova) => (ehMigrationSql(nova.arquivo) ? itensDaMigration(nova, contexto) : itensDaLinha(nova, contexto)))
     .sort((a, b) => (a.arquivo === b.arquivo ? a.linha - b.linha : a.arquivo < b.arquivo ? -1 : 1))
 }
 
@@ -1686,8 +1771,8 @@ export function linhasSemBloco(novas: readonly LinhaAcrescentada[], mutacoes: re
  */
 export function linhasNovasDaArvore(raiz: string): LinhaAcrescentada[] {
   const git = (...argumentos: string[]) => execFileSync('git', argumentos, { cwd: raiz, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-  const novas = linhasAcrescentadas(git('diff', '-U0', '--no-color', '--no-ext-diff', '--no-renames', 'HEAD', '--', 'apps', 'packages', 'tools'))
-  for (const arquivo of git('ls-files', '--others', '--exclude-standard', '-z', '--', 'apps', 'packages', 'tools').split('\0')) {
+  const novas = linhasAcrescentadas(git('diff', '-U0', '--no-color', '--no-ext-diff', '--no-renames', 'HEAD', '--', 'apps', 'packages', 'tools', 'infra/scripts'))
+  for (const arquivo of git('ls-files', '--others', '--exclude-standard', '-z', '--', 'apps', 'packages', 'tools', 'infra/scripts').split('\0')) {
     if (arquivo === '') continue
     const linhas = readFileSync(join(raiz, arquivo), 'utf8').split('\n')
     if (linhas.at(-1) === '') linhas.pop()
@@ -1695,7 +1780,7 @@ export function linhasNovasDaArvore(raiz: string): LinhaAcrescentada[] {
   }
   const doFaltando = novas.filter((nova) => ehArquivoDoFaltando(nova.arquivo))
   const lidos = new Map(
-    [...new Set(doFaltando.map((nova) => nova.arquivo))].map((arquivo) => {
+    [...new Set(doFaltando.map((nova) => nova.arquivo))].filter((arquivo) => !ehMigrationSql(arquivo)).map((arquivo) => {
       const fonte = readFileSync(join(raiz, arquivo), 'utf8')
       return [arquivo, { templates: linhasDeTemplateComScript(fonte), argumentos: argumentosDeVariasLinhas(fonte) }] as const
     }),
