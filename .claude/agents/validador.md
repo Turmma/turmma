@@ -30,7 +30,7 @@ Leia, nesta ordem:
    pessoal e o risco regulatório
 3. `techspec.md` inteira, em especial isolamento, dado pessoal, carga e falha, testes e
    premissas não verificadas
-4. `tasks.md`: a lista, os subagentes por tarefa e o **critério de pronto da funcionalidade**
+4. `tasks.md`: a lista e o **critério de pronto da funcionalidade**; os subagentes de cada tarefa, no cabeçalho do `N_task.md`
 5. O bloco da funcionalidade em `ROADMAP.md`, com o "Pronto quando"
 6. As regras de `.claude/rules/` que o PRD e a Tech Spec citam, e as decisões D do
    `docs/decisoes.md` citadas neles

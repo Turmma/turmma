@@ -7,7 +7,9 @@ Não há portão completo no fim: a esteira rodou as suítes inteiras a cada pus
 documento "antes da validação" (passo 4). Com `git -C <andar> status --short` vazio, reinicie o `Validador` apontado para o andar e envie o prompt
 do passo 2 de `.claude/skills/validar/SKILL.md`. Enquanto ele roda, ninguém usa o ambiente de teste
 0, o do andar da spec e do térreo. Ao receber o `RELATÓRIO`, confira que o `validacao.md` existe e que `git status` do andar
-mostra só ele.
+mostra só ele. Reprovada ou com ressalvas: o commit do passo 4 leva os dois, `git -C <andar> add
+tasks/prd-<func>/validacao.md tasks/prd-<func>/estado.md`, e `git -C <andar> status --short` vazio antes do `PEDIDO` da
+correção. Na F6b, a rodada 1 ficou 11 h fora do git (`f808e32c` levou só o `estado.md`).
 
 **Fechar** (`validada`). Siga o passo 3 de `validar/SKILL.md`. O fechamento exige as duas coisas no
 mesmo ponto: a validação aprovada sobre o último commit que alterou código, e a esteira verde nele.
@@ -53,10 +55,14 @@ linha por achado, com dono e data (D79 revista); eles não seguram o pouso. Depo
 ```bash
 git fetch origin develop && git status -sb               # a develop local diverge da do GitHub?
 git -C <andar> status --short && git status --short      # os dois limpos
+(cd <andar> && npm audit --audit-level=high --omit=dev)  # o alerta novo não espera código novo
 maestri floor land "<andar>" --into develop
 git push origin develop
 gh run watch <id da esteira da develop> --exit-status    # em segundo plano
 ```
+
+O `npm audit` muda com a base de alertas, não com o código: verde na última esteira não garante verde no pouso.
+Vermelho: correção antes do pouso. Na F6b, o `engine.io` derrubou a `develop` de 07:14 a 10:39.
 
 A palavra dele para pousar inclui o push da `develop`. A `develop` local só à frente da do GitHub é
 normal: são os commits de decisão e de retrospectiva do Arquiteto, e o push os leva. Se a do GitHub
@@ -93,3 +99,6 @@ Verde: notifique o fim e siga para a retrospectiva e a próxima spec, juntas (ab
    lista `.md` fora de `docs/runbook.md`, o merge não leva código e dispensa a correção do `reaplicar` (acima).
 4. O `Arquiteto` da spec para antes do `criar-tasks` enquanto o `retro.md` não está na branch, e diz isso no `RELATÓRIO`.
    Feito o merge, peça a ele a fase `sem-tarefas`.
+5. As propostas de código de processo que a retro aceitou e mandou ao `TODO.md` partem como correção (`corrigir`, passo
+   10) enquanto o `Arquiteto` escreve o PRD e a Tech Spec, com as linhas paradas, antes da primeira tarefa da spec. Na
+   F6b, a M1 da F6 ainda estava no `TODO.md` e a 17.0 reprovou pelos três ternários que ela ensinaria o `--faltando` a ver.

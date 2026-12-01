@@ -3029,6 +3029,33 @@ repetem aqui.
       retro pendente na árvore, o próximo passo diz "trazer a develop com a retro antes do criar-tasks". Casos novos em
       `tools/processo/estado.test.ts`. Não trava nada: o texto do `/seguir` já cobre. Guardiões: `revisor-geral`, `test-engineer`
 
+## Da retrospectiva da F6b (prova-no-papel, 01/12/2026)
+
+`tasks/prd-prova-no-papel/retro.md`. Aceitas pelo Joaquim em 01/12/2026 ("aprovo"). Os avisos A1 a A9 e a M1 já aplicados; M2 a M5
+mudam código de processo e entram por correção, antes da primeira tarefa da F6d (`/seguir`, passo 8, "A retro, ao lado da próxima
+spec", item 5), junto das M1 e M2 da F6 e da M1 da F5b.
+
+- [ ] (F6b, retro, M2) **O `--faltando` vê o `return` com comparação, o limite do zod e o check da migration.**
+      `tools/processo/mutacoes.ts`, na mesma correção da M1 da F6 e da M1 da F5b: lista também (c) o `return` com `<`, `<=`, `>`,
+      `>=`, `===` ou `!==` entre espaços; (d) em `packages/shared/src`, a linha nova com `.min(`, `.max(`, `.length(`,
+      `.nonnegative(`, `.positive(`, `.int(`, `.regex(` ou `z.uuid(`; (e) na migration `.sql`, a linha nova com `CHECK (`, `TRIGGER`
+      ou `WHEN (`. Casos em `mutacoes.test.ts` com a anisotropia da 14.0, um esquema da 2.0 e o gatilho `UPDATE OF` da 1.0 da F6b.
+      Guardiões: `revisor-geral`, `test-engineer` e os que o `portao-local.ts revisores` pedir
+- [ ] (F6b, retro, M3) **Divergência sem o `cenarios.md` deixa o portão vermelho.** `tools/processo/portao-local.ts`: quando a pasta
+      da spec tem `cenarios.md`, cada linha de "Divergências resolvidas nesta tarefa" cita na coluna "Onde está na spec" o
+      `cenarios.md` ou diz `cenarios.md: não descreve`; sem isso, vermelho com a linha. Caso em `portao-local.test.ts`. Na F6 (5.0)
+      e na F6b (7.0, 16.0, 19.0), quatro reprovações do `revisor-geral`. Guardiões: `revisor-geral`, `test-engineer`
+- [ ] (F6b, retro, M4) **Migration de gatilho, check ou índice puxa os testes que escrevem na tabela.** `tools/processo/portao-local.ts`,
+      na mesma correção da M2 da F6: com migration que cria ou muda gatilho, check ou índice, o portão soma aos alvos os
+      `.int.test.ts` que escrevem na tabela por SQL direto (`update <tabela>`, `insert into <tabela>`), os que fazem `EXPLAIN` sobre
+      ela e os que citam o número da migration que a nova substitui. Na F6b, `check-envio-na-0068` (1.0) e
+      `encerrar-provas-com-modo-imutavel` (3.0), duas esteiras vermelhas. Caso em `portao-local.test.ts`. Guardiões: `revisor-geral`,
+      `test-engineer`, `infra-guardian`
+- [ ] (F6b, retro, M5) **O hook recusa laço de espera com `pgrep -f`.** `tools/processo/hook-revisoes.ts`, modo `portao`: recusar o
+      Bash com `until` ou `while` e `pgrep -f`, com a mensagem "o padrão casa com o próprio laço; espere a notificação do segundo
+      plano ou use `kill -0 <pid>`". Caso em `hook-portao.test.ts`. A proibição escrita no `executar-task` desde 18/10 não segurou a
+      9.0 da F6 (106 min) nem a 4.0 da F6b (30 min). Guardiões: `revisor-geral`, `test-engineer`
+
 ## Da retrospectiva da F6 (avaliacao-e-correcao, 29/11/2026)
 
 `tasks/prd-avaliacao-e-correcao/retro.md`. Aceitas pelo Joaquim em 29/11/2026 ("aprovo"). Os sete avisos já aplicados; M1 e M2 mudam
@@ -3043,7 +3070,7 @@ código de processo: entram por correção (a M1 junto da M1 da F5b, no mesmo ar
       traz migration que cria ou apaga índice, o portão soma aos alvos os testes de integração que fazem `EXPLAIN` sobre a tabela do
       índice. Caso em `portao-local.test.ts`. Na F6, o índice da 1.0 quebrou o `EXPLAIN` de `semana-itens.int.test.ts` e só a esteira
       viu, duas vezes (`8778bddb`, `5e4d7867`). Guardiões: `revisor-geral`, `test-engineer`, `infra-guardian`
-- [ ] (F6, retro, item do `estado.md`) **Auxiliar de `/assets/**` no e2e.** A interceptação está repetida em `e2e/aluno-prova.spec.ts` e
+- [x] (F6, retro, item do `estado.md`; feito: `e2e/support/assets-diretos.ts`, conferido na retro da F6b) **Auxiliar de `/assets/**` no e2e.** A interceptação está repetida em `e2e/aluno-prova.spec.ts` e
       `e2e/professor-prova.spec.ts` (correção `e2e-professor-prova-no-prazo`). Gatilho: o terceiro spec que precisar dela vira o
       auxiliar em `e2e/support/`, e os dois passam a usá-lo
 - [ ] (F6, retro, item do `estado.md`; `privacy-guardian`, 2ª de `textos-do-tutor-na-prova`) **Nenhum texto do aluno fala do tempo de

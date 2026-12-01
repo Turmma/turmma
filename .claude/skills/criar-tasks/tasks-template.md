@@ -21,12 +21,8 @@
 | 1.0 | — | — |
 | 2.0 | 1.0 | 3.0 |
 
-## Subagentes por tarefa
-
-| Tarefa | Subagentes obrigatórios |
-|---|---|
-| 1.0 | `tenancy-guardian`, `test-engineer` |
-| 2.0 | `privacy-guardian`, `test-engineer` |
+<!-- Os subagentes obrigatórios ficam só no cabeçalho de cada `N_task.md` (`**Subagentes obrigatórios:**`), que é o que o
+     hook e a Mesa leem. Na F6b, a cópia aqui saiu errada em quatro linhas e ninguém viu em 19 tarefas (M1 da validação). -->
 
 ## Critério de pronto da funcionalidade
 

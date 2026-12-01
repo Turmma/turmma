@@ -170,7 +170,10 @@ caíram só na esteira (o W12 pela 2.0, o Tutor pausado pela 3.0, o W1 pela corr
 
 Mudou código da web ou da API depois de subir o ambiente do e2e: repita o comando do
 `tools/ci/e2e.ts`, que reconstrói. Comando que passa de dois minutos roda em segundo plano
-(`run_in_background`), e você espera a notificação do fim; não use `sleep`.
+(`run_in_background`), e você espera a notificação do fim; não use `sleep`. Espere a notificação do próprio comando em
+segundo plano, não um `fim` escrito no log: se o processo morre, o `echo` depois dele não roda e ninguém avisa (na F6b, o
+portão da 13.0 morreu às 23:39 e a espera durou até 03:15). Se precisar esperar por arquivo, a condição de saída inclui o
+processo: `until grep -q fim log || ! kill -0 <pid>`.
 
 ### Tarefa com tela: olhe a tela antes do portão
 
@@ -344,7 +347,11 @@ Orquestrador: <o nome que veio no pedido dele>
   ela aponta (`.processo/ordens/…`) e atenda **item por item**. Cada item traz o arquivo, o trecho como
   está hoje e o que o revisor exigiu, com as palavras dele; o código e o teste da correção são seus.
   Não amplie e não refatore o que a ordem não cita. Cláusula que entra por causa da ordem ganha o seu
-  bloco em "Mutações", como qualquer outra. Depois rode o portão local e peça rodada nova.
+  bloco em "Mutações", como qualquer outra. Antes de pedir a rodada, rode o `--faltando` de novo e, para cada mudança de
+  comportamento da correção, procure com `grep` quem mais chama a função que mudou: na F6b, a 15.0 corrigiu o reenvio
+  para a foto escolhida e a câmera, que chama o mesmo `receber` a cada 250 ms, virou rajada; a 4.0 trocou a espera por
+  uma constante sem bloco. As duas escaladas da spec nasceram da correção da 1ª rodada. Depois rode o portão local e
+  peça rodada nova.
 - **`DEVOLUÇÃO`:** a rodada não começou. Faça o que a mensagem pede (quase sempre, rodar o portão com
   as suítes que ela cita) e peça a rodada de novo.
 - **Item que não dá para aplicar** (não se aplica ao código, contradiz outro item, ou só se atende
