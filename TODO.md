@@ -793,6 +793,12 @@ para o staging".
       `apps/web/src/paths.ts:80` descrevem um grupo que a lateral não tem (a decisão dos grupos está em "Marca e
       interface", abaixo, até o PRD do F12). Acertar o comentário na próxima tarefa ou correção que abrir esses arquivos
       (dono: Joaquim)
+- [ ] (correção `2026-12-01-ws-audit`, revisor-geral e infra-guardian, 1ª, 01/12/2026) **Duas versões do `ws` no lock, e a cópia `dev` (8.21.3) segue vulnerável.** Quando o
+      `socket.io-client`/`engine.io-client` aceitar `ws ^8.23.0`, subir também essa cópia (`npm update`, só o lock) para o lock voltar a ter um `ws` só e o caso de
+      `tools/ci/dependencias.test.ts` deixar de filtrar a cópia `dev`. Depende de versão que ainda não existe (dono: Implementador, na próxima subida do `socket.io`)
+- [ ] (correção `2026-12-01-ws-audit`, infra-guardian, 1ª, 01/12/2026) **A imagem `web` leva o `ws` 8.21.3 e o `npm audit --omit=dev` não a cobre.** O
+      `infra/docker/servico.Dockerfile` (linha 104, `vite preview`) roda `npm ci` sem `--omit=dev`; o `ws` ali é só cliente, então não há mudança de comportamento agora, mas a
+      guarda de dependências não vê essa imagem (dono: Implementador, infra)
 
 ## Processo e dívida do F0
 
