@@ -65,6 +65,9 @@ export const CLASSIFICACAO_DAS_TABELAS: Readonly<Record<string, ClassificacaoDaT
   // D85) e com a versão e as datas. A versão da prova (`versao_da_prova`) é só a ordem das questões e das alternativas do caderno: não tem pessoa, e fica enquanto a aplicação existir.
   folha_resposta: categoria(['trabalho_do_aluno'], 'aluno_id'),
   versao_da_prova: SEM_PESSOA,
+  // A contestação de questão (correcao-e-atencao, 1.0): trabalho do aluno, que sai com a tentativa (`on delete cascade`: o expurgo do ano encerrado e a eliminação do aluno) e entra no arquivo do titular pelo `aluno_id`, nas duas versões e sem
+  // quem decidiu (`decidida_por`, D85) nem a ligação com a correção do gabarito. A justificativa é texto do professor sobre a questão, e vai ao aluno que a recebeu.
+  contestacao_de_questao: categoria(['trabalho_do_aluno'], 'aluno_id'),
   // Fato global do nosso sistema, sem escola e sem pessoa: a queda da API e o pulso que a mede. A indisponibilidade sai aos 13 meses (2.0).
   pulso_da_api: SEM_PESSOA,
   indisponibilidade: SEM_PESSOA,
@@ -117,6 +120,9 @@ export const CLASSIFICACAO_DAS_TABELAS: Readonly<Record<string, ClassificacaoDaT
   auditoria: fixo('registro_de_decisao', FIM_DE_CONTRATO, 'autor_usuario_id'),
   entrega: fixo('registro_de_decisao', FIM_DE_CONTRATO, 'decidida_por'),
   validacao_do_lote: fixo('registro_de_decisao', FIM_DE_CONTRATO, 'confirmada_por'),
+  // O gabarito corrigido (correcao-e-atencao, 1.0): registro de decisão, como a entrega (vigência + 5 anos). Fica depois da eliminação do professor, só com o id dele (sem FK): o último registro é o gabarito que vale, e a contestação aceita
+  // aponta para ele. Entra no arquivo de quem corrigiu (`corrigido_por`), como ato dele, sem dado de aluno; nunca no do aluno.
+  gabarito_corrigido: fixo('registro_de_decisao', FIM_DE_CONTRATO, 'corrigido_por'),
   suspensao_de_funcao: fixo('registro_de_decisao', FIM_DE_CONTRATO, 'suspensa_por', 'retomada_por'),
   atividade_aplicada: fixo('registro_de_decisao', FIM_DE_CONTRATO, 'aplicada_por'),
   // O registro do que o expurgo da escola apagou, só com a categoria e a contagem: 5 anos, pelo próprio expurgo (tarefa

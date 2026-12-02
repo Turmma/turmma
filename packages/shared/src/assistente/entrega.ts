@@ -6,8 +6,11 @@ import { CHAVES_DE_FUNCAO } from '../time/funcoes.js'
  * A entrega (glossário, "Entrega"; regra 70, item 3): o que a IA produziu e que espera a decisão de uma pessoa. Nasce
  * `pendente`, e só a aprovação registrada, com autor e data, a faz valer. No MVP há dois tipos: a versão adaptada de uma
  * atividade (função `adaptacao`) e o lote de correção de objetiva (função `correcao_de_objetiva`).
+ *
+ * **`substituida`** (correcao-e-atencao, 1.0): o lote que foi aprovado e depois substituído por um recorrigido, também aprovado, depois de o gabarito ser corrigido. Foi aprovado por uma pessoa e
+ * continua contando como aprovado na governança; nunca é o lote da tela nem o que o aluno lê. Só a aprovação do recorrigido (5.0) a grava.
  */
-export const ESTADOS_DE_ENTREGA = ['pendente', 'aprovada', 'rejeitada'] as const
+export const ESTADOS_DE_ENTREGA = ['pendente', 'aprovada', 'rejeitada', 'substituida'] as const
 export type EstadoDeEntrega = (typeof ESTADOS_DE_ENTREGA)[number]
 
 export const TIPOS_DE_ENTREGA = ['versao_adaptada', 'lote_de_correcao'] as const

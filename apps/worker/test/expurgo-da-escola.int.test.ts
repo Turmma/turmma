@@ -666,6 +666,42 @@ describe('retencao.expurgar-escola e sistema.expurgar-dado-pessoal', () => {
     })
   })
 
+  describe('a contestação de questão (correcao-e-atencao, 1.0)', () => {
+    /** A tentativa do aluno no ano dado, com a contestação aceita dele e o gabarito corrigido que a atendeu; o gabarito e o artefato não são do aluno e ficam. */
+    async function contestacaoDe(escola: Escola, ano: { anoId: string; turmaId: string; disciplinaId: string }, alunoId: string): Promise<{ contagem: () => Promise<{ contestacoes: number; gabaritos: number }> }> {
+      const trabalho = await trabalhoDoAluno(escola, ano, alunoId)
+      const professorId = await professorNovo(escola)
+      const { rows: artefatos } = await bancada.pool.query<{ artefato_id: string }>('select artefato_id from atividade_aplicada where id = $1', [trabalho.atividadeAplicadaId])
+      const gabarito = await bancada.pool.query<{ id: string }>(
+        'insert into gabarito_corrigido (escola_id, ano_letivo_id, artefato_id, questao, alternativa, anterior, corrigido_por) values ($1, $2, $3, 2, 2, 1, $4) returning id',
+        [escola.escolaId, ano.anoId, artefatos[0]?.artefato_id, professorId],
+      )
+      await bancada.pool.query(
+        `insert into contestacao_de_questao (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, questao, alternativa, estado, decidida_por, decidida_em, gabarito_corrigido_id)
+         values ($1, $2, $3, $4, 2, 2, 'aceita', $5, now(), $6)`,
+        [escola.escolaId, ano.anoId, trabalho.atividadeAplicadaId, alunoId, professorId, gabarito.rows[0]?.id],
+      )
+      const total = async (tabela: string): Promise<number> =>
+        Number((await bancada.pool.query<{ total: string }>(`select count(*) as total from ${tabela} where escola_id = $1 and ano_letivo_id = $2`, [escola.escolaId, ano.anoId])).rows[0]?.total)
+      return { contagem: async () => ({ contestacoes: await total('contestacao_de_questao'), gabaritos: await total('gabarito_corrigido') }) }
+    }
+
+    it('o ano vencido apaga a contestação com a tentativa do aluno; o gabarito corrigido (que não é do aluno) fica; o ano dentro do prazo e a escola B não perdem nada', async () => {
+      const a = await escolaNova()
+      const b = await escolaNova()
+      const meses = CATEGORIAS_DE_RETENCAO.trabalho_do_aluno.padrao
+      const vencido = await contestacaoDe(a, await anoQueTerminou(a, QUARTA_1H, `${String(meses)} months 1 day`), a.alunoId)
+      const dentro = await contestacaoDe(a, await anoQueTerminou(a, QUARTA_1H, `${String(meses)} months - 1 day`), a.alunoId)
+      const deB = await contestacaoDe(b, await anoQueTerminou(b, QUARTA_1H, `${String(meses)} months 1 day`), b.alunoId)
+      expect(await vencido.contagem()).toEqual({ contestacoes: 1, gabaritos: 1 })
+
+      await rodar(a.escolaId, expurgo(relogioEm(QUARTA_1H)))
+      expect(await vencido.contagem()).toEqual({ contestacoes: 0, gabaritos: 1 })
+      expect(await dentro.contagem()).toEqual({ contestacoes: 1, gabaritos: 1 })
+      expect(await deB.contagem()).toEqual({ contestacoes: 1, gabaritos: 1 })
+    })
+  })
+
   describe('a prova no papel (prova-no-papel, 1.0)', () => {
     /** A folha ativa e a substituída do aluno, e a tentativa dele, no ano e na atividade dados; a versão da prova que a folha referencia fica com a aplicação. */
     async function folhaDe(escola: Escola, ano: { anoId: string; turmaId: string; disciplinaId: string }): Promise<{ contagens: () => Promise<Record<string, number>> }> {

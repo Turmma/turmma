@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { ALTERNATIVAS_POR_QUESTAO, habilidadeSchema } from '../assistente/conteudo.js'
 import { MAXIMO_DE_QUESTOES_POR_ATIVIDADE } from '../assistente/conversa.js'
 import { autorDaDecisaoSchema, entregaSchema, ESTADOS_DE_ENTREGA } from '../assistente/entrega.js'
+import { abertasDaQuestaoSchema } from './contestacao.js'
 import { acertoPorHabilidadeSchema, alternativaSchema, numeroDaQuestaoSchema } from './prova.js'
 
 /**
@@ -54,6 +55,11 @@ export const questaoDoLoteSchema = z.strictObject({
    * é quem o preenche.
    */
   anuladas: z.number().int().nonnegative().optional(),
+  /**
+   * `true` quando 90% ou mais dos corrigidos acertaram a questão, com ao menos 5 corrigidos (correcao-e-atencao, 3.0; D88): é fato sobre a **questão**, mostrado como texto no relatório por questão, e nenhuma linha de aluno ganha marca por
+   * ele. **Opcional no contrato**: o lote gravado antes da F6d não o tem e continua válido; a 3.0 é quem o preenche, igual no `GET …/correcao` e no `apresentado`.
+   */
+  quaseTodosAcertaram: z.boolean().optional(),
 })
 
 /**
@@ -72,6 +78,21 @@ export const resumoDoLoteSchema = z.strictObject({
 export type ResumoDoLote = z.infer<typeof resumoDoLoteSchema>
 
 export const MAXIMO_DE_ALUNOS_NO_LOTE = 200
+
+/** Uma questão cujo gabarito foi corrigido: de qual alternativa (`de`) para qual (`para`). */
+export const questaoRecorrigidaSchema = z.strictObject({ numero: numeroDaQuestaoSchema, de: alternativaSchema, para: alternativaSchema })
+
+/**
+ * A recorreção **como o registro da validação a guarda** (correcao-e-atencao, 1.0; Tech Spec, seção 4; D56): as questões que mudaram (antes e depois), o lote aprovado que o recorrigido substitui e
+ * **quantos** alunos mudaram de acerto. **Nem quem, nem os acertos**: o registro da validação não guarda número por aluno (regra 20, item 2), e o schema estrito recusa a lista por aluno. `substitui` e
+ * `mudaram` só existem quando há lote aprovado a substituir: o pendente recalculado sem aprovado antes não os tem.
+ */
+export const recorrecaoApresentadaSchema = z.strictObject({
+  questoes: z.array(questaoRecorrigidaSchema).min(1).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE),
+  substitui: z.uuid().optional(),
+  mudaram: z.number().int().nonnegative().optional(),
+})
+export type RecorrecaoApresentada = z.infer<typeof recorrecaoApresentadaSchema>
 
 /**
  * O que se guarda em `validacao_do_lote.apresentado` (D56): o resumo que o professor viu e os destaques que a tela
@@ -92,6 +113,8 @@ export const loteApresentadoSchema = z.strictObject({
    * (AIA da correção, 1.10). Só número somado: nenhum aluno, nenhum professor. O lote online e o gravado antes da F6b não o têm.
    */
   origemDasRespostas: z.strictObject({ lidas: z.number().int().nonnegative(), conferidas: z.number().int().nonnegative(), manuais: z.number().int().nonnegative() }).optional(),
+  /** Só no lote **recorrigido** pela correção do gabarito (correcao-e-atencao, 5.0): o que mudou, e só em contagem. O lote de antes da F6d e o que não é recorreção não o têm. */
+  recorrecao: recorrecaoApresentadaSchema.optional(),
 })
 export type LoteApresentado = z.infer<typeof loteApresentadoSchema>
 
@@ -151,6 +174,30 @@ export const destaqueSchema = correcaoDoAlunoSchema
 export type Destaque = z.infer<typeof destaqueSchema>
 
 /**
+ * A recorreção **como a tela do professor a lê** em `GET …/correcao` (correcao-e-atencao, 5.0; Tech Spec, seção 4): as questões, com quem corrigiu e quando, e, com `substitui`, **cada aluno que mudou**, antes e
+ * agora (é a mesma lista do lote, que já tem o nome do aluno para o professor da turma, D34). A lista por aluno **não** vai para o `apresentado`.
+ */
+export const recorrecaoDaTelaSchema = z.strictObject({
+  questoes: z
+    .array(questaoRecorrigidaSchema.extend({ corrigidoPor: z.strictObject({ nome: z.string().min(1) }).nullable(), corrigidoEm: z.iso.datetime() }))
+    .min(1)
+    .max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE),
+  substitui: z.uuid().optional(),
+  alunosQueMudaram: z
+    .array(
+      z.strictObject({
+        alunoId: z.uuid(),
+        nome: z.string().min(1),
+        antes: z.strictObject({ acertos: z.number().int().nonnegative(), total: z.number().int().min(1) }),
+        agora: z.strictObject({ acertos: z.number().int().nonnegative(), total: z.number().int().min(1) }),
+      }),
+    )
+    .max(MAXIMO_DE_ALUNOS_NO_LOTE)
+    .optional(),
+})
+export type RecorrecaoDaTela = z.infer<typeof recorrecaoDaTelaSchema>
+
+/**
  * Resposta de `GET /v1/atividades-aplicadas/:id/correcao`, para o professor da turma: a entrega do lote, o resumo, os
  * destaques (abertos ou não), as outras correções e, depois de aprovado, o registro da validação. `podeAprovar` só é
  * verdadeiro com a entrega pendente e todos os destaques abertos: é o que libera o botão, e o contador diz por quê.
@@ -165,6 +212,13 @@ export const correcaoDoLoteResponseSchema = z.strictObject({
   destaquesAbertos: z.number().int().nonnegative(),
   podeAprovar: z.boolean(),
   validacao: validacaoDoLoteSchema.nullable(),
+  /**
+   * Correcao-e-atencao (Tech Spec, seção 4). **Opcionais no contrato**, para a resposta de antes da F6d continuar lendo-se; quem os preenche são a 4.0 (`gabaritoDesatualizado`: o lote vigente não está no gabarito efetivo),
+   * a 5.0 (`recorrecao`) e a 8.0 (`contestacoesAbertas`: só as da aplicação do `:id`, em estado `aberta`, por questão).
+   */
+  gabaritoDesatualizado: z.boolean().optional(),
+  recorrecao: recorrecaoDaTelaSchema.optional(),
+  contestacoesAbertas: z.array(abertasDaQuestaoSchema).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE).optional(),
 })
 export type CorrecaoDoLoteResponse = z.infer<typeof correcaoDoLoteResponseSchema>
 

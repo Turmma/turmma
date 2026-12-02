@@ -512,6 +512,13 @@
       "when": 1796109633987,
       "tag": "0072_auditoria_por_alvo_prova_papel",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1796153534362,
+      "tag": "0073_gabarito_corrigido",
+      "breakpoints": true
     }
   ]
 }

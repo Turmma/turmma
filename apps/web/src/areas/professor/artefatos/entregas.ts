@@ -18,8 +18,14 @@ export const AUTOR_QUE_SAIU = 'pessoa que não está mais na escola'
 export function aprovacaoDaEntrega(entrega: Pick<Entrega, 'estado' | 'decididaEm' | 'decididaPor' | 'justificativa'>): Aprovacao {
   if (entrega.estado === 'pendente' || entrega.decididaEm === null) return { estado: 'pendente' }
   const por = entrega.decididaPor?.nome ?? AUTOR_QUE_SAIU
-  if (entrega.estado === 'aprovada') return { estado: 'aprovada', por, quando: entrega.decididaEm }
-  return { estado: 'rejeitada', por, quando: entrega.decididaEm, motivo: entrega.justificativa ?? '' }
+  switch (entrega.estado) {
+    case 'aprovada':
+      return { estado: 'aprovada', por, quando: entrega.decididaEm }
+    case 'substituida':
+      return { estado: 'substituida', por, quando: entrega.decididaEm }
+    case 'rejeitada':
+      return { estado: 'rejeitada', por, quando: entrega.decididaEm, motivo: entrega.justificativa ?? '' }
+  }
 }
 
 /** O verbo da linha, com o gênero do que foi aprovado: a versão adaptada é "Aprovada por"; a correção, também. */

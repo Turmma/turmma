@@ -675,8 +675,13 @@ MensagemAgente*    → escola*, anoLetivo*, thread*, execucao*, autor* (usuario 
 Artefato*          → escola*, anoLetivo*, turma*, disciplina*, tipo*, titulo*, conteudo*, origem? (versão adaptada),
                      execucao?, criadoPor?
 Entrega*           → escola*, anoLetivo*, turma*, funcao*, tipo* (versao_adaptada | lote_de_correcao), artefato?,
-                     atividadeAplicada?, execucao?, estado* (pendente | aprovada | rejeitada), decididaPor?,
-                     decididaEm?, justificativa?
+                     atividadeAplicada?, execucao?, estado* (pendente | aprovada | rejeitada | substituida), decididaPor?,
+                     decididaEm?, justificativa?, gabarito? (só no lote: o gabarito com que foi corrigido),
+                     substituiId? (só no lote: o aprovado que este substitui)   — a correção do gabarito (F6d)
+GabaritoCorrigido* → escola*, anoLetivo*, artefato* (o original), questao* (1..20), alternativa* (0..3), anterior* (0..3),
+                     corrigidoPor*, corrigidoEm*   — o efetivo é o último da questão
+ContestacaoDeQuestao* → escola*, anoLetivo*, atividadeAplicada*, aluno*, questao* (1..20), alternativa* (0..3), criadaEm*,
+                     estado* (aberta | aceita | recusada), decididaPor?, decididaEm?, justificativa?, gabaritoCorrigido?
 AtividadeAplicada* → escola*, anoLetivo*, turma*, artefato*, avaliativa*, estado* (aberta | encerrada),
                      aplicadaPor*, aplicadaEm*, encerradaEm?, abreEm?, fechaEm?, duracaoMin? (5..300),
                      embaralharQuestoes*, embaralharAlternativas*, segundaChamadaDe? (a original)   — a prova online (F6)
@@ -726,6 +731,18 @@ O que a fatia tem de diferente do desenho definitivo, e por quê:
   chamada é uma aplicação nova (`segunda_chamada_de`, FK composta que a prende à mesma turma e ao mesmo artefato da original), com índice
   único próprio para a aberta; a original aberta continua única por turma e artefato. O `PulsoDaApi` e a `Indisponibilidade` são globais
   (ver o item 1 das regras transversais).
+- **A correção do gabarito (F6d, `correcao-e-atencao`, migration 0073)** não muda o artefato: o gabarito que a IA escreveu fica, e cada correção
+  é uma linha de **`GabaritoCorrigido`**, por questão do artefato **original**; o gabarito **efetivo** é o último registro da questão (maior `id`, v7)
+  e vale para o original e para as adaptadas. O lote guarda o gabarito com que foi corrigido (`entrega.gabarito`, nulo é o do artefato: o lote de antes
+  da F6d). Corrigir o gabarito de um lote já aprovado cria um lote **recorrigido**, pendente, com `substitui_id` apontando o aprovado (mesma escola e
+  mesma aplicação, FK composta); aprovado, o anterior passa a **`substituida`** (5.0). Os índices únicos parciais da entrega são **um pendente e um
+  aprovado por aplicação**: o aprovado e o recorrigido pendente convivem. `substituida` guarda `decidida_por` e `decidida_em` da aprovação, só existe com o registro da validação (o gatilho adiado
+  `entrega_lote_aprovado_com_validacao` vale para `aprovada` e `substituida`) e conta como
+  aprovada por pessoa na governança; nunca é o lote da tela. `corrigido_por` não tem FK (a eliminação do professor não apaga o gabarito que vale; o gatilho
+  `exigir_equipe_da_escola` confere o autor) e o registro é `registro_de_decisao`. **`ContestacaoDeQuestao`** é `trabalho_do_aluno`: o aluno diz qual
+  alternativa acha certa (lista fechada, sem texto), uma por aluno, aplicação e questão; sai com a tentativa (`on delete cascade`) e entra no arquivo do
+  titular nas duas versões, sem quem decidiu. A aceita é ligada à correção que a atendeu (`aceita` se e só se há `gabarito_corrigido_id`), e a recusada leva
+  a justificativa do professor, de 8 a 500 caracteres.
 - **Não existe `Nota`** (D46). `Correcao` é o diagnóstico formativo de objetiva, por aluno e por lote; `AtividadeAplicada`,
   `TentativaAtividade` e `RespostaAtividade` são a `Avaliacao`, a `Aplicacao` e a `Resposta`, finas, só para objetiva online.
 - **A função não é tabela**: é o catálogo `FUNCOES`, em código (`packages/shared/src/time/funcoes.ts`). `Entrega`,

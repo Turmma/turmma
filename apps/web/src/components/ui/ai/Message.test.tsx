@@ -86,6 +86,37 @@ describe('MensagemIA', () => {
     }
   })
 
+  it('a aprovação do lote substituído diz que foi substituída, em família `info`, e nunca em `erro`', () => {
+    render(
+      <AIMessage agente="assistente_de_ensino" variante="balao" aprovacao={{ aprovacao: { estado: 'substituida', por: 'Camila Souza', quando: '2026-10-05T13:42:00.000Z' }, verbo: 'Aprovada por' }}>
+        O conteúdo.
+      </AIMessage>,
+    )
+    const linha = screen.getByText(/substituída por nova correção/).closest('[data-aprovacao]') as HTMLElement
+    expect(linha.textContent).not.toMatch(/rejeitou/)
+    expect(linha.textContent).toContain('Aprovada por Camila Souza')
+    expect(linha.getAttribute('data-aprovacao')).toBe('substituida')
+    expect(linha.querySelector('[data-estado]')?.getAttribute('data-estado')).toBe('info')
+  })
+
+  it('cada situação da aprovação tem a sua família: pendente, aprovada em `ok`, rejeitada em `erro`', () => {
+    const QUANDO = '2026-10-05T13:42:00.000Z'
+    const casos = [
+      { aprovacao: { estado: 'pendente' }, familia: 'pendente' },
+      { aprovacao: { estado: 'aprovada', por: 'Camila Souza', quando: QUANDO }, familia: 'ok' },
+      { aprovacao: { estado: 'rejeitada', por: 'Camila Souza', quando: QUANDO, motivo: '' }, familia: 'erro' },
+    ] as const
+    for (const { aprovacao, familia } of casos) {
+      const { container, unmount } = render(
+        <AIMessage agente="assistente_de_ensino" variante="balao" aprovacao={{ aprovacao }}>
+          O conteúdo.
+        </AIMessage>,
+      )
+      expect(container.querySelector(`[data-aprovacao="${aprovacao.estado}"] [data-estado]`)?.getAttribute('data-estado'), aprovacao.estado).toBe(familia)
+      unmount()
+    }
+  })
+
   it('a mensagem não importa o avatar: ele chega só pela assinatura, e o desenho do balão não o põe ao lado', () => {
     expect(FONTE).not.toMatch(/from '\.\/AgentAvatar'/)
     expect(FONTE).not.toMatch(/from '\.\.\/onca/)

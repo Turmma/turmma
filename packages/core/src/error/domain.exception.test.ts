@@ -8,6 +8,12 @@ describe('ErroDeDominio', () => {
     expect(new DomainException(ErrorCode.CONFLITO, 422).status).toBe(422)
   })
 
+  it('correcao-e-atencao 1.0: a contestação repetida, a decisão repetida e o gabarito que já é o efetivo são conflito (409), e nenhum deles é 403 nem 404, que confirmariam ou negariam o objeto', () => {
+    expect(new DomainException(ErrorCode.JA_CONTESTADA).status).toBe(409)
+    expect(new DomainException(ErrorCode.CONTESTACAO_JA_DECIDIDA).status).toBe(409)
+    expect(new DomainException(ErrorCode.GABARITO_JA_E_ESTE).status).toBe(409)
+  })
+
   it('NAO_ENCONTRADO sai sempre com 404: um 403 confirmaria que o objeto existe', () => {
     expect(new DomainException(ErrorCode.NAO_ENCONTRADO, 403).status).toBe(404)
   })

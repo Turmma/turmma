@@ -9,12 +9,12 @@ F6d-b (a contestação) foi oferecido; o Joaquim manteve uma spec só (pelo Orqu
 
 ## Lista
 
-- [ ] **1.0 — O banco aceita o gabarito corrigido, a contestação e o lote substituído; os contratos e a matriz existem**
-  - [ ] 1.1 Migration e schema Drizzle (techspec §3)
-  - [ ] 1.2 Contratos da §4, `substituida`, códigos novos, matriz
-  - [ ] 1.3 Classificação, cascata, arquivo do titular; `docs/modelo-de-dados.md`
-  - [ ] 1.4 O rótulo "Substituída" em todo `Record<EstadoDeEntrega, …>` da web
-  - [ ] 1.5 Testes
+- [x] **1.0 — O banco aceita o gabarito corrigido, a contestação e o lote substituído; os contratos e a matriz existem**
+  - [x] 1.1 Migration e schema Drizzle (techspec §3)
+  - [x] 1.2 Contratos da §4, `substituida`, códigos novos, matriz
+  - [x] 1.3 Classificação, cascata, arquivo do titular; `docs/modelo-de-dados.md`
+  - [x] 1.4 O rótulo "Substituída" em todo `Record<EstadoDeEntrega, …>` da web
+  - [x] 1.5 Testes
 
 - [ ] **2.0 — Toda leitura do lote mostra um por aplicação, e a governança conta o substituído**
   - [ ] 2.1 `loteDaTela` em `loteMaisNovo`, `loteDaAplicacao` e na Semana

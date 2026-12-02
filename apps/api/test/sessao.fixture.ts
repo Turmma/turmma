@@ -47,6 +47,9 @@ export interface SessaoFixtureOptions {
 export const TABELAS_DO_MVP_NA_ORDEM_DE_LIMPEZA = [
   'validacao_do_lote',
   'correcao',
+  // A correção do gabarito (correcao-e-atencao): a contestação aponta para a tentativa e para o gabarito corrigido, e este, para o artefato.
+  'contestacao_de_questao',
+  'gabarito_corrigido',
   'resposta_atividade',
   // A prova online (avaliacao-e-correcao): a saída da aba aponta para a tentativa, e as outras três, para a atividade aplicada.
   'saida_da_aba',

@@ -39,10 +39,23 @@ describe('o texto de cada estado da entrega (regra 70, itens 3 e 6)', () => {
     expect(texto(aprovada)).toBe('Aprovada por Camila Souza · 05/10, 10h42')
   })
 
+  it('o lote substituído por uma correção nova diz quem aprovou, quando, e que foi substituído, e nunca vira "rejeitou"', () => {
+    const substituida = entrega('06', { estado: 'substituida', decididaEm: '2026-10-05T13:42:00.000Z', decididaPor: CAMILA, justificativa: null })
+    expect(texto(substituida)).not.toMatch(/rejeitou/)
+    expect(aprovacaoDaEntrega(substituida)).toEqual({ estado: 'substituida', por: 'Camila Souza', quando: '2026-10-05T13:42:00.000Z' })
+    expect(texto(substituida)).toBe('Aprovada por Camila Souza · 05/10, 10h42 · substituída por nova correção')
+  })
+
   it('rejeitada diz quem rejeitou, quando e o motivo', () => {
     const rejeitada = entrega('03', { estado: 'rejeitada', decididaEm: '2026-10-05T13:50:00.000Z', decididaPor: CAMILA, justificativa: 'A questão 3 ficou sem o enunciado.' })
     expect(texto(rejeitada)).toBe('Camila Souza rejeitou · 05/10, 10h50')
     expect(motivoDaRejeicao(aprovacaoDaEntrega(rejeitada))).toBe('Motivo: A questão 3 ficou sem o enunciado.')
+  })
+
+  it('a rejeitada sem justificativa não inventa motivo', () => {
+    const semMotivo = entrega('07', { estado: 'rejeitada', decididaEm: '2026-10-05T13:50:00.000Z', decididaPor: CAMILA, justificativa: null })
+    expect(texto(semMotivo)).toBe('Camila Souza rejeitou · 05/10, 10h50')
+    expect(motivoDaRejeicao(aprovacaoDaEntrega(semMotivo))).toBeUndefined()
   })
 
   it('quem decidiu e saiu da escola deixa o registro, sem o nome', () => {

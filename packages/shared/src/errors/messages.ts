@@ -51,6 +51,9 @@ export const MENSAGENS_DE_ERRO: Readonly<Record<ErrorCode, string>> = {
   FOLHA_NAO_E_DESTA_PROVA: 'Não encontramos esta folha nesta prova. Confira o aluno ou o código e tente de novo.',
   PDF_OCUPADO: 'Muitos PDFs sendo gerados agora. Tente de novo em um minuto.',
   LEITURA_DIFERENTE: 'Esta folha já foi lida com outras marcas. Escolha qual leitura vale.',
+  JA_CONTESTADA: 'Você já contestou esta questão. A resposta aparece aqui.',
+  CONTESTACAO_JA_DECIDIDA: 'Esta contestação já foi respondida.',
+  GABARITO_JA_E_ESTE: 'Esta já é a resposta certa da questão.',
 }
 
 /**

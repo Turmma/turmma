@@ -478,6 +478,45 @@ describe('ciclo de vida da conta: desativação, limpeza da conta global e elimi
     expect(Number((await bancada.pool.query<{ total: string }>('select count(*) as total from extensao_de_tempo where escola_id = $1 and aluno_id is null', [escolaId])).rows[0]?.total)).toBe(1)
   })
 
+  it('a correção do gabarito (correcao-e-atencao, 1.0): eliminar o aluno apaga as contestações dele (a do colega fica); eliminar quem corrigiu o gabarito mantém o gabarito corrigido, só com o id dele, e a contestação aceita continua ligada', async () => {
+    const a = await montarEscolaComTurma(api, bancada)
+    const escolaId = a.coordenacao.escolaId
+    const equipe = a.coordenacao.usuarioId
+    const artefato = (await bancada.pool.query<{ id: string }>(
+      `insert into artefato (escola_id, ano_letivo_id, turma_id, disciplina_id, tipo, titulo, conteudo, criado_por) values ($1, $2, $3, $4, 'atividade_objetiva', 'Prova sintética', '{"tipo":"atividade_objetiva","questoes":[]}'::jsonb, $5) returning id`,
+      [escolaId, a.anoLetivoId, a.turma, a.quimica, equipe],
+    )).rows[0]?.id
+    const aplicada = (await bancada.pool.query<{ id: string }>('insert into atividade_aplicada (escola_id, ano_letivo_id, turma_id, artefato_id, avaliativa, aplicada_por) values ($1, $2, $3, $4, true, $5) returning id', [escolaId, a.anoLetivoId, a.turma, artefato, equipe])).rows[0]?.id
+    const professora = await pessoa(escolaId)
+    const alunos = [await alunoComMatricula(escolaId, `RA${randomBytes(4).toString('hex')}`), await alunoComMatricula(escolaId, `RA${randomBytes(4).toString('hex')}`)] as const
+    const corrigido = (await bancada.pool.query<{ id: string }>(
+      'insert into gabarito_corrigido (escola_id, ano_letivo_id, artefato_id, questao, alternativa, anterior, corrigido_por) values ($1, $2, $3, 2, 2, 1, $4) returning id',
+      [escolaId, a.anoLetivoId, artefato, professora.usuarioId],
+    )).rows[0]?.id
+    for (const alunoId of alunos) {
+      await bancada.pool.query("insert into vinculo (escola_id, ano_letivo_id, usuario_id, turma_id, papel, estado, criado_por, decidido_em) values ($1, $2, $3, $4, 'aluno', 'confirmado', $5, now())", [escolaId, a.anoLetivoId, alunoId, a.turma, equipe])
+      await bancada.pool.query('insert into tentativa_atividade (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id) values ($1, $2, $3, $4)', [escolaId, a.anoLetivoId, aplicada, alunoId])
+      await bancada.pool.query(
+        `insert into contestacao_de_questao (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, questao, alternativa, estado, decidida_por, decidida_em, gabarito_corrigido_id)
+         values ($1, $2, $3, $4, 2, 2, 'aceita', $5, now(), $6)`,
+        [escolaId, a.anoLetivoId, aplicada, alunoId, professora.usuarioId, corrigido],
+      )
+    }
+    const contestacoesDe = async (alunoId: string): Promise<number> =>
+      Number((await bancada.pool.query<{ total: string }>('select count(*) as total from contestacao_de_questao where escola_id = $1 and aluno_id = $2', [escolaId, alunoId])).rows[0]?.total)
+    expect([await contestacoesDe(alunos[0]), await contestacoesDe(alunos[1])]).toEqual([1, 1])
+
+    await pela(a.coordenacao, () => servico.eliminar(alunos[0]))
+    expect([await contestacoesDe(alunos[0]), await contestacoesDe(alunos[1])]).toEqual([0, 1])
+
+    // Quem corrigiu o gabarito sai: a linha fica (o último registro é o gabarito que vale), com o id e sem outro dado dele; a contestação aceita não perde a ligação.
+    await pela(a.coordenacao, () => servico.eliminar(professora.usuarioId))
+    expect(await contar('usuario', escolaId, professora.usuarioId)).toBe(0)
+    const { rows } = await bancada.pool.query('select id, artefato_id, questao, alternativa, anterior, corrigido_por from gabarito_corrigido where escola_id = $1', [escolaId])
+    expect(rows).toEqual([{ id: corrigido, artefato_id: artefato, questao: 2, alternativa: 2, anterior: 1, corrigido_por: professora.usuarioId }])
+    expect((await bancada.pool.query('select gabarito_corrigido_id from contestacao_de_questao where escola_id = $1 and aluno_id = $2', [escolaId, alunos[1]])).rows).toEqual([{ gabarito_corrigido_id: corrigido }])
+  })
+
   it('na transação de quem chama (F3, tarefa 1.0): eliminar e desativar entram nela; a falha de quem chama depois desfaz as duas, com a conta e a auditoria; sem falha, saem no commit dela', async () => {
     const escolaId = await bancada.escola()
     const paula = await pessoa(escolaId)

@@ -1,4 +1,4 @@
-import { CHAVES_DE_FUNCAO, ErrorCode, buildTime, TIPOS_DE_ALERTA_DO_ANALISTA, type AlertaDoAnalista, type FuncaoDaGovernanca, type FuncoesDaGovernancaResponse } from '@educa/shared'
+import { CHAVES_DE_FUNCAO, ErrorCode, ESTADOS_DE_ENTREGA, buildTime, TIPOS_DE_ALERTA_DO_ANALISTA, type AlertaDoAnalista, type EstadoDeEntrega, type FuncaoDaGovernanca, type FuncoesDaGovernancaResponse } from '@educa/shared'
 import { describe, expect, it } from 'vitest'
 import { trocarFuncao } from './api/governanca'
 import { textoDaAprovacao } from '../../../components/ui/ai/approval'
@@ -46,6 +46,14 @@ describe('a linha da governança diz que uma pessoa decidiu, nunca quem (D45, D6
     const rejeitada = textoDaAprovacao(aprovacaoDoItem({ estado: 'rejeitada', decididaEm: QUANDO }), { fuso: 'America/Sao_Paulo', agora })
     expect(aprovada).toBe('Aprovado por um professor · 04/10, 10h00')
     expect(rejeitada).toBe('Um professor rejeitou · 04/10, 10h00')
+  })
+
+  it('o lote substituído por uma correção nova é aprovado por um professor e marcado como substituído, nunca "rejeitou"; cada um dos quatro estados tem o seu texto', () => {
+    const agora = new Date('2026-10-04T15:00:00.000Z')
+    const texto = (estado: EstadoDeEntrega) => textoDaAprovacao(aprovacaoDoItem({ estado, decididaEm: QUANDO }), { espera: ESPERANDO_O_PROFESSOR, fuso: 'America/Sao_Paulo', agora })
+    expect(texto('substituida')).not.toMatch(/rejeitou/)
+    expect(texto('substituida')).toBe('Aprovado por um professor · 04/10, 10h00 · substituída por nova correção')
+    expect(ESTADOS_DE_ENTREGA.map(texto)).toEqual(['Esperando o professor', 'Aprovado por um professor · 04/10, 10h00', 'Um professor rejeitou · 04/10, 10h00', 'Aprovado por um professor · 04/10, 10h00 · substituída por nova correção'])
   })
 
   it('a entrega decidida sem data é tratada como pendente: a tela não inventa a decisão', () => {
@@ -225,10 +233,11 @@ describe('o filtro "Estado" da lista da governança (telas da coordenação, 10.
     ])
   })
 
-  it('o estado do endereço vale só se for um dos três da entrega; qualquer outro valor, inclusive "todos", é ignorado', () => {
+  it('o estado do endereço vale só se for um dos da entrega (inclusive o `substituida`, que o filtro da tela não oferece); qualquer outro valor, inclusive "todos", é ignorado', () => {
     expect(estadoDoEndereco('estado=pendente')).toBe('pendente')
     expect(estadoDoEndereco('painel=ano&estado=aprovada')).toBe('aprovada')
     expect(estadoDoEndereco('estado=rejeitada')).toBe('rejeitada')
+    expect(estadoDoEndereco('estado=substituida')).toBe('substituida')
     for (const busca of ['', 'estado=', 'estado=todos', 'estado=APROVADA', 'estado=aprovada,pendente', 'estado=qualquer-coisa', 'professor=0197a1c0-0000-7000-8000-000000000301']) {
       expect(estadoDoEndereco(busca), busca).toBeUndefined()
     }
@@ -244,10 +253,11 @@ describe('o filtro "Estado" da lista da governança (telas da coordenação, 10.
   })
 
   it('o vazio de cada estado diz o que vai aparecer ali, e nenhum diz quem decidiu nem de que turma é a entrega', () => {
-    expect(Object.keys(VAZIO_DO_FILTRO).sort()).toEqual(['aprovada', 'pendente', 'rejeitada'])
+    expect(Object.keys(VAZIO_DO_FILTRO).sort()).toEqual(['aprovada', 'pendente', 'rejeitada', 'substituida'])
     expect(VAZIO_DO_FILTRO.pendente.titulo).toBe('Nenhuma entrega esperando o professor')
     expect(VAZIO_DO_FILTRO.aprovada.titulo).toBe('Nenhuma entrega aprovada ainda')
     expect(VAZIO_DO_FILTRO.rejeitada.titulo).toBe('Nenhuma entrega rejeitada')
+    expect(VAZIO_DO_FILTRO.substituida.titulo).toBe('Nenhuma correção substituída')
     for (const { titulo, descricao } of Object.values(VAZIO_DO_FILTRO)) expect(`${titulo} ${descricao}`).not.toMatch(/turma|quem (decidiu|aprovou)|por [A-Z]/)
   })
 })

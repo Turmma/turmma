@@ -46,10 +46,17 @@ export function nomeDaFuncao(chave: ChaveDeFuncao): string {
  */
 export function aprovacaoDoItem(item: Pick<ItemDaGovernanca, 'estado' | 'decididaEm'>): Aprovacao {
   if (item.estado === 'pendente' || item.decididaEm === null) return { estado: 'pendente' }
-  return item.estado === 'aprovada' ? { estado: 'aprovada', por: 'um professor', quando: item.decididaEm } : { estado: 'rejeitada', por: 'Um professor', quando: item.decididaEm, motivo: '' }
+  switch (item.estado) {
+    case 'aprovada':
+      return { estado: 'aprovada', por: 'um professor', quando: item.decididaEm }
+    case 'substituida':
+      return { estado: 'substituida', por: 'um professor', quando: item.decididaEm }
+    case 'rejeitada':
+      return { estado: 'rejeitada', por: 'Um professor', quando: item.decididaEm, motivo: '' }
+  }
 }
 
-/** O filtro "Estado" da lista: "todos" não vai ao endereço nem à API, os outros três são os estados da entrega. */
+/** O filtro "Estado" da lista: "todos" não vai ao endereço nem à API, os outros são os estados da entrega. */
 export type FiltroDeEstado = 'todos' | EstadoDeEntrega
 
 /** As quatro opções do filtro, como a coordenação as lê. O valor é o que a API entende e o que o endereço leva (`?estado=aprovada`). */
@@ -83,6 +90,7 @@ export const VAZIO_DO_FILTRO: Readonly<Record<EstadoDeEntrega, { readonly titulo
   pendente: { titulo: 'Nenhuma entrega esperando o professor', descricao: 'Quando a IA gerar uma versão adaptada ou uma correção de objetiva, ela aparece aqui até um professor decidir.' },
   aprovada: { titulo: 'Nenhuma entrega aprovada ainda', descricao: 'Quando um professor aprovar uma versão adaptada ou uma correção de objetiva, ela aparece aqui, com a data da decisão.' },
   rejeitada: { titulo: 'Nenhuma entrega rejeitada', descricao: 'Quando um professor rejeitar uma entrega, ela aparece aqui, com a data da decisão.' },
+  substituida: { titulo: 'Nenhuma correção substituída', descricao: 'Quando um professor corrigir o gabarito e aprovar a nova correção, a anterior aparece aqui como substituída, com a data da decisão.' },
 }
 
 /** O que o selo pendente diz à coordenação, que não é quem aprova. */

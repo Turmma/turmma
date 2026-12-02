@@ -65,6 +65,10 @@ export const HTTP_STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   PDF_OCUPADO: 429,
   // Prova-no-papel, 5.0: a folha já foi lida com outras marcas; o envelope leva as gravadas, na posição do caderno.
   LEITURA_DIFERENTE: 409,
+  // Correcao-e-atencao, 1.0: a contestação repetida, a decisão repetida e o gabarito que já é o efetivo. Todos depois do alcance (regra 10, item 6).
+  JA_CONTESTADA: 409,
+  CONTESTACAO_JA_DECIDIDA: 409,
+  GABARITO_JA_E_ESTE: 409,
 }
 
 /**

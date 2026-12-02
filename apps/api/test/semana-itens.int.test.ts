@@ -202,6 +202,23 @@ describe('os itens do dia na Semana (F2b, tarefa 3.0)', () => {
     expect(itensDo(lida, '2026-03-11').filter((item) => item.tipo !== 'correcao').every((item) => !('estado' in item))).toBe(true)
   })
 
+  it('correcao-e-atencao 1.0: o lote `substituida` (a correção que uma nova substituiu) não vira item do dia, e a atividade aplicada e a encerrada continuam; o lote aprovado do dia ao lado continua', async () => {
+    const segunda = '2026-09-07'
+    const quarta = brasilia('2026-09-09', '10:00')
+    const substituida = await atividade(a, 'Lista substituída', { aplicadaEm: quarta, encerradaEm: brasilia('2026-09-09', '11:00'), loteCriadoEm: brasilia('2026-09-09', '11:00') })
+    const aprovada = await atividade(a, 'Lista aprovada ao lado', { aplicadaEm: quarta, encerradaEm: brasilia('2026-09-09', '11:00'), loteCriadoEm: brasilia('2026-09-09', '11:00') })
+    await aprovarOLote(rotas, a.professora, aprovada.id)
+    // O lote substituído já foi aprovado, com o registro da validação (o gatilho adiado o exige nos dois estados).
+    await aprovarOLote(rotas, a.professora, substituida.id)
+    // O estado que só a aprovação de um lote recorrigido grava (tarefa 5.0): aqui, por SQL.
+    await sql("update entrega set estado = 'substituida' where id = $1", [substituida.entregaId])
+
+    const lida = await lerSemana(a.professora, segunda)
+    const doDia = itensDo(lida, '2026-09-09')
+    expect(doDia.filter((item) => item.tipo === 'correcao').map((item) => [item.titulo, item.estado])).toEqual([['Lista aprovada ao lado', 'aprovada']])
+    expect(doDia.filter((item) => item.titulo === 'Lista substituída').map((item) => item.tipo)).toEqual(['aplicada', 'encerrada'])
+  })
+
   it('a correção aprovada depois da semana mostra o estado de hoje: a mesma semana lida antes e depois da aprovação', async () => {
     const segunda = '2026-04-06'
     const lote = await atividade(a, 'Lista aprovada depois', { aplicadaEm: brasilia('2026-04-07', '10:00'), encerradaEm: brasilia('2026-04-07', '11:00'), loteCriadoEm: brasilia('2026-04-07', '11:00') })

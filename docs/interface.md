@@ -2440,6 +2440,9 @@ professora não está no Início: está no sino.** O menu **Ferramenta** fica na
   agente; o **chip de fonte** "p. 142" dentro do texto, que abre material, página e trecho; e,
   depois da aprovação, a linha **"Aprovado por Camila Souza · 19/09, 10h42"**. Fonte de fora leva o
   chip **"da web"** com o link, de desenho diferente do chip de página (D68)
+- **O lote substituído** (correcao-e-atencao, §5.8) mantém quem aprovou e quando, e a linha diz a troca:
+  **"Aprovada por Camila Souza · 05/10, 10h42 · substituída por nova correção"**, em família `info`, nunca
+  `erro` nem "rejeitou". É a mesma frase do arquivo do titular
 - **O chip do artefato diz de que edição a citação veio** (ingestao-do-material, 10.0; RF11). No
   artefato aberto e no resultado da ferramenta, o nome do chip e a linha do material no cartão são
   o título e, entre parênteses, a edição que a coordenação deu: "Química 2 (2025)". O material que a
@@ -2573,7 +2576,8 @@ seção 1.3, a fila.
 **Coordenação: Governança** (era 11.7; X2, no Painel e em Registros).
 
 - Os números em `t-numero`, com rótulo em cima. Sem gráfico onde um número basta
-- A tabela é a consulta da regra 70, item 6. "Aprovado por" em `ok`, "Esperando" em `pendente`
+- A tabela é a consulta da regra 70, item 6. "Aprovado por" em `ok`, "Esperando" em `pendente`, o lote
+  substituído com "· substituída por nova correção" em `info`
 - **Nenhuma coluna, filtro ou ordenação por professor** (D45, D64). Abrir o nominal é botão
   `oficial` à parte, com diálogo dizendo que fica em auditoria
 - **Agentes** (a página "Como cada IA trabalha", X2, 11.0) mostra **uma IA por vez**, escolhida no

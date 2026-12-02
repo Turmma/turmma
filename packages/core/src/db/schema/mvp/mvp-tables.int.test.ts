@@ -85,6 +85,7 @@ const FKS_COMPOSTAS_DO_MVP = [
   'entrega_artefato_da_turma_fk',
   'entrega_atividade_aplicada_da_turma_fk',
   'entrega_execucao_do_ano_da_escola_fk',
+  'entrega_substitui_da_aplicacao_fk',
   'entrega_turma_do_ano_da_escola_fk',
   'execucao_agente_ano_letivo_da_escola_fk',
   'execucao_agente_solicitada_por_da_escola_fk',
@@ -490,9 +491,10 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
       const { rows: comAno } = await cliente.query<{ tabela: string }>("select table_name as tabela from information_schema.columns where table_schema = 'public' and column_name = 'ano_letivo_id'")
       const temAno = new Set(comAno.map((linha) => linha.tabela))
       const semAno = compostas.filter((fk) => temAno.has(fk.tabela) && temAno.has(fk.alvo) && !(fk.colunas.includes('ano_letivo_id') && fk.colunas_do_alvo.includes('ano_letivo_id')))
-      // As duas exceções vão à entrega pelo par (entrega, atividade aplicada): o ano delas é preso pela FK da tentativa e
-      // pela FK da aplicação, que levam o ano, e a entrega do lote é presa à aplicação com o ano.
-      expect(semAno.map((fk) => fk.nome)).toEqual(['correcao_lote_da_aplicacao_da_escola_fk', 'validacao_do_lote_lote_da_aplicacao_da_escola_fk'])
+      // As três exceções vão à entrega pelo par (entrega, atividade aplicada): o ano delas é preso pela FK da tentativa e
+      // pela FK da aplicação, que levam o ano, e a entrega do lote é presa à aplicação com o ano. A terceira (correcao-e-atencao, 1.0) é
+      // o lote que o recorrigido substitui: o par é (escola, lote, aplicação), e a aplicação do próprio recorrigido já prende o ano dos dois.
+      expect(semAno.map((fk) => fk.nome)).toEqual(['correcao_lote_da_aplicacao_da_escola_fk', 'entrega_substitui_da_aplicacao_fk', 'validacao_do_lote_lote_da_aplicacao_da_escola_fk'])
       // O alvo que é o próprio ano letivo: a tabela leva `(escola_id, ano_letivo_id)`.
       for (const fk of compostas.filter((item) => item.alvo === 'ano_letivo')) expect([fk.colunas, fk.colunas_do_alvo], fk.nome).toEqual([['escola_id', 'ano_letivo_id'], ['escola_id', 'id']])
     })
@@ -1184,11 +1186,11 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
       })
     })
 
-    it('um lote não rejeitado por atividade aplicada; uma correção por aluno no lote; destaque de lista fechada, e só destaque se abre', async () => {
+    it('um lote pendente por atividade aplicada (os índices do pendente e do aprovado: `correcao-e-atencao.int.test.ts`); uma correção por aluno no lote; destaque de lista fechada, e só destaque se abre', async () => {
       const c = await novoCenario()
       const { aplicada, entregaId } = await lote(c)
       // Encerrar duas vezes, ou o job de correção rodar duas vezes, não cria dois lotes.
-      expect(await recusa(entregaDeLote(c, aplicada))).toEqual({ codigo: '23505', restricao: 'entrega_um_lote_por_aplicacao' })
+      expect(await recusa(entregaDeLote(c, aplicada))).toEqual({ codigo: '23505', restricao: 'entrega_um_pendente_por_aplicacao' })
       const correcaoId = await novaCorrecao(c, entregaId, aplicada, ['em_branco'])
       expect(await recusa(novaCorrecao(c, entregaId, aplicada))).toEqual({ codigo: '23505', restricao: 'correcao_uma_por_aluno_no_lote' })
       expect(await recusa(cliente.query("update correcao set destaques = array['suspeita de cola'] where id = $1", [correcaoId]))).toEqual({ codigo: '23514', restricao: 'correcao_destaques_validos' })

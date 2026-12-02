@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { check, foreignKey, index, pgTable, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { check, foreignKey, index, pgTable, smallint, text, timestamp, unique, uniqueIndex, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
 import type { ChaveDeFuncao, EstadoDeEntrega, TipoDeEntrega } from '@educa/shared'
 import { artefato } from './artefato.js'
 import { atividadeAplicada } from './atividade-aplicada.js'
@@ -26,12 +26,19 @@ import { turma } from './turma.js'
  * - Check `entrega_alvo_do_tipo`: a `versao_adaptada` aponta para o artefato adaptado, e o `lote_de_correcao`, para a
  *   atividade aplicada; nunca os dois. `funcao` é a do catálogo (`adaptacao` ou `correcao_de_objetiva`), e o check
  *   `entrega_funcao_do_tipo` prende um ao outro.
- * - **O lote só fica `aprovada` com o registro da validação** (D56): gatilho de restrição adiado
+ * - **O lote só fica `aprovada` ou `substituida` com o registro da validação** (D56; o `substituida` desde a 0073): gatilho de restrição adiado
  *   `entrega_lote_aprovado_com_validacao` (escrito à mão na 0022; desde a 0023 relê a entrega pela escola e pelo id), conferido no commit, quando a `validacao_do_lote` da
  *   mesma transação já existe. Aprovar o lote sem ela falha com 23514, mesmo por fora da API.
- * - Índices únicos parciais: uma entrega por versão adaptada, e um lote não rejeitado por atividade aplicada. Encerrar
- *   duas vezes, ou o job de correção rodar duas vezes, não cria dois lotes (regra 80, item 7); o rejeitado deixa corrigir
- *   de novo.
+ * - Índices únicos parciais: uma entrega por versão adaptada, e **um lote pendente e um aprovado por atividade aplicada**
+ *   (`entrega_um_pendente_por_aplicacao`, `entrega_um_aprovado_por_aplicacao`; correcao-e-atencao, 1.0, migration 0073). Encerrar
+ *   duas vezes, ou o job de correção rodar duas vezes, não cria dois lotes (regra 80, item 7); o rejeitado e o substituído
+ *   ficam fora dos dois e deixam corrigir de novo. O pendente e o aprovado convivem: é o lote recorrigido esperando a aprovação
+ *   do novo gabarito.
+ * - **`substituida`** (correcao-e-atencao, 1.0): o lote aprovado que um recorrigido, depois de aprovado, substituiu. Guarda
+ *   `decidida_por` e `decidida_em` da aprovação (o check `entrega_decisao_registrada` vale para todo estado que não é `pendente`), e
+ *   nunca chega ao aluno nem à lista da tela: quem a grava é a aprovação do recorrigido (5.0). **`gabarito`** (`smallint[]`, só no lote)
+ *   é o gabarito com que o lote foi corrigido, gravado em todo lote novo; nulo é o do artefato (lote de antes da F6d).
+ *   **`substitui_id`** (só no lote) aponta o lote aprovado que este substitui, da mesma escola e da mesma aplicação (FK composta).
  * - **Suspender a função não mexe na entrega**: a suspensão recusa execução nova e não apaga o que foi produzido. A
  *   entrega pendente de função suspensa continua podendo ser aprovada ou rejeitada pelo professor.
  * - `justificativa` é texto do professor sobre a saída da IA (`docs/lgpd.md`): nunca em log nem em auditoria.
@@ -57,6 +64,8 @@ export const entrega = pgTable(
     decididaPor: uuid(),
     decididaEm: timestamp({ withTimezone: true }),
     justificativa: text(),
+    gabarito: smallint().array(),
+    substituiId: uuid(),
     criadaEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (tabela) => [
@@ -83,14 +92,24 @@ export const entrega = pgTable(
       foreignColumns: [execucaoAgente.escolaId, execucaoAgente.anoLetivoId, execucaoAgente.id],
     }),
     uniqueIndex('entrega_uma_por_versao_adaptada').on(tabela.escolaId, tabela.artefatoId).where(sql`${tabela.artefatoId} is not null`),
-    uniqueIndex('entrega_um_lote_por_aplicacao')
+    foreignKey({
+      name: 'entrega_substitui_da_aplicacao_fk',
+      columns: [tabela.escolaId, tabela.substituiId, tabela.atividadeAplicadaId],
+      foreignColumns: [tabela.escolaId as AnyPgColumn, tabela.id as AnyPgColumn, tabela.atividadeAplicadaId as AnyPgColumn],
+    }),
+    uniqueIndex('entrega_um_pendente_por_aplicacao')
       .on(tabela.escolaId, tabela.atividadeAplicadaId)
-      .where(sql`${tabela.atividadeAplicadaId} is not null and ${tabela.estado} <> 'rejeitada'`),
+      .where(sql`${tabela.atividadeAplicadaId} is not null and ${tabela.estado} = 'pendente'`),
+    uniqueIndex('entrega_um_aprovado_por_aplicacao')
+      .on(tabela.escolaId, tabela.atividadeAplicadaId)
+      .where(sql`${tabela.atividadeAplicadaId} is not null and ${tabela.estado} = 'aprovada'`),
     index('entrega_turma_idx').on(tabela.escolaId, tabela.turmaId, tabela.estado, tabela.id),
     index('entrega_ano_idx').on(tabela.escolaId, tabela.anoLetivoId, tabela.id),
     // A faixa da troca de nome (F3, tarefa 15.0) lê só as entregas rejeitadas, que são as que têm justificativa.
     index('entrega_justificativa_idx').on(tabela.escolaId, tabela.id).where(sql`${tabela.justificativa} is not null`),
-    check('entrega_estado_valido', sql`${tabela.estado} in ('pendente', 'aprovada', 'rejeitada')`),
+    check('entrega_estado_valido', sql`${tabela.estado} in ('pendente', 'aprovada', 'rejeitada', 'substituida')`),
+    check('entrega_substitui_so_no_lote', sql`${tabela.substituiId} is null or ${tabela.tipo} = 'lote_de_correcao'`),
+    check('entrega_gabarito_so_no_lote', sql`${tabela.gabarito} is null or ${tabela.tipo} = 'lote_de_correcao'`),
     check('entrega_tipo_valido', sql`${tabela.tipo} in ('versao_adaptada', 'lote_de_correcao')`),
     check('entrega_funcao_do_tipo', sql`(${tabela.tipo}, ${tabela.funcao}) in (('versao_adaptada', 'adaptacao'), ('lote_de_correcao', 'correcao_de_objetiva'))`),
     check(

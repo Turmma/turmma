@@ -155,11 +155,11 @@ describe('MATRIZ de permissão', () => {
 
   // MVP de apresentação (D77; `docs/mvp-rapido.md`, seção 7): uma célula por rota. A comparação com a expectativa pega a
   // célula trocada; estes testes dizem a regra de cada grupo.
-  const RECURSOS_DO_MVP = ['material', 'time', 'assistente', 'execucao', 'ferramenta', 'artefato', 'entrega', 'atividade_aplicada', 'minha_atividade', 'correcao', 'desempenho_da_turma', 'tutor', 'sinal', 'uso_do_tutor', 'governanca', 'analista'] as const
+  const RECURSOS_DO_MVP = ['material', 'time', 'assistente', 'execucao', 'ferramenta', 'artefato', 'entrega', 'atividade_aplicada', 'minha_atividade', 'correcao', 'gabarito', 'contestacao', 'desempenho_da_turma', 'tutor', 'sinal', 'uso_do_tutor', 'governanca', 'analista'] as const
 
-  it('MVP: as cinquenta e oito rotas têm célula, e a rede não chama nenhuma', () => {
+  it('MVP: as sessenta e três rotas têm célula, e a rede não chama nenhuma', () => {
     const acoes = RECURSOS_DO_MVP.flatMap((recurso) => RECURSOS[recurso].map((acao) => [recurso, acao] as const))
-    expect(acoes).toHaveLength(58)
+    expect(acoes).toHaveLength(63)
     for (const [recurso, acao] of acoes) expect(alcanceDe('rede', recurso, acao), `${recurso}.${acao}`).toBe('nunca')
   })
 
@@ -200,7 +200,7 @@ describe('MATRIZ de permissão', () => {
   })
 
   it('MVP: ferramenta, artefato, entrega, atividade aplicada, correção e sinais são do professor da turma, e de mais ninguém', () => {
-    for (const recurso of ['ferramenta', 'artefato', 'entrega', 'atividade_aplicada', 'correcao', 'sinal', 'uso_do_tutor'] as const) {
+    for (const recurso of ['ferramenta', 'artefato', 'entrega', 'atividade_aplicada', 'correcao', 'gabarito', 'contestacao', 'sinal', 'uso_do_tutor'] as const) {
       for (const acao of RECURSOS[recurso]) {
         expect(alcanceDe('professor', recurso, acao), `${recurso}.${acao}`).toBe('turma_vinculada')
         for (const papel of ['coordenador', 'aluno', 'rede'] as const) expect(alcanceDe(papel, recurso, acao), `${papel} ${recurso}.${acao}`).toBe('nunca')
@@ -232,10 +232,24 @@ describe('MATRIZ de permissão', () => {
       'minha_atividade.comecar',
       'minha_atividade.ler_tempo',
       'minha_atividade.registrar_saida',
+      'minha_atividade.contestar',
       'tutor.enviar_mensagem',
       'tutor.ler_conversa',
       'tutor.ler_memoria',
     ])
+  })
+
+  it('correcao-e-atencao 1.0: corrigir o gabarito e decidir a contestação são do professor da turma (`turma_vinculada`); o aluno só contesta, e `proprio`; coordenação e rede, `nunca` em tudo', () => {
+    expect(RECURSOS.gabarito).toEqual(['ler', 'corrigir'])
+    expect(RECURSOS.contestacao).toEqual(['ler', 'recusar'])
+    for (const recurso of ['gabarito', 'contestacao'] as const) {
+      for (const acao of RECURSOS[recurso]) {
+        expect(alcanceDe('professor', recurso, acao), `professor ${recurso}.${acao}`).toBe('turma_vinculada')
+        for (const papel of ['coordenador', 'aluno', 'rede'] as const) expect(alcanceDe(papel, recurso, acao), `${papel} ${recurso}.${acao}`).toBe('nunca')
+      }
+    }
+    expect(alcanceDe('aluno', 'minha_atividade', 'contestar')).toBe('proprio')
+    for (const papel of ['coordenador', 'professor', 'rede'] as const) expect(alcanceDe(papel, 'minha_atividade', 'contestar'), papel).toBe('nunca')
   })
 
   it('MVP: o desempenho da turma é do professor dela; a coordenação só lê com finalidade e auditoria (D34, D45)', () => {

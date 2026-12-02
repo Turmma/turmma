@@ -1,4 +1,4 @@
-import type { ItemDoDia } from '@educa/shared'
+import type { EstadoDeEntrega, EstadoDeItemDoDia, ItemDoDia } from '@educa/shared'
 import { and, asc, eq, exists, gte, inArray, lte, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { currentContext } from '../context/context.js'
 import { requireEscolaId } from '../context/context-escola.js'
@@ -68,6 +68,11 @@ const diaNoFuso = (instante: AnyColumn): SQL<string> => sql<string>`to_char(${in
 
 /** O dia do instante cai entre a segunda e o domingo da semana (inclusive). Instante nulo (atividade ainda aberta) não cai. */
 const naSemana = (instante: AnyColumn, segunda: string, domingo: string): SQL | undefined => and(gte(diaNoFuso(instante), segunda), lte(diaNoFuso(instante), domingo))
+
+/** Só o lote que o contrato do item do dia aceita: o `substituida` (a correção que uma nova substituiu) fica de fora. */
+function comEstadoDoItem<Lote extends { estado: EstadoDeEntrega }>(linha: Lote): linha is Lote & { estado: EstadoDeItemDoDia } {
+  return linha.estado !== 'substituida'
+}
 
 /**
  * A leitura da Semana do professor (F2b, tarefa 2.0; Tech Spec da semana-do-professor, seção 5, "Ler"). Escola e ano vêm do contexto, e a
@@ -264,7 +269,8 @@ export class SemanaRepository {
     return [
       ...aplicadas.map((linha): ItemDaSemana => ({ tipo: 'aplicada', data: linha.dia, turmaId: linha.turmaId, disciplinaId: linha.disciplinaId, atividadeAplicadaId: linha.id, titulo: linha.titulo })),
       ...encerradas.map((linha): ItemDaSemana => ({ tipo: 'encerrada', data: linha.dia, turmaId: linha.turmaId, disciplinaId: linha.disciplinaId, atividadeAplicadaId: linha.id, titulo: linha.titulo })),
-      ...lotes.map((linha): ItemDaSemana => ({ tipo: 'correcao', data: linha.dia, turmaId: linha.turmaId, disciplinaId: linha.disciplinaId, atividadeAplicadaId: linha.atividadeAplicadaId, titulo: linha.titulo, estado: linha.estado })),
+      // O lote substituído por uma correção nova (correcao-e-atencao, 1.0) não é o da tela, e o contrato do item não o aceita: sai aqui. A tarefa 2.0 troca este filtro pelo `loteDaTela`.
+      ...lotes.filter(comEstadoDoItem).map((linha): ItemDaSemana => ({ tipo: 'correcao', data: linha.dia, turmaId: linha.turmaId, disciplinaId: linha.disciplinaId, atividadeAplicadaId: linha.atividadeAplicadaId, titulo: linha.titulo, estado: linha.estado })),
     ]
   }
 }

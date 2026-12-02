@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { ALTERNATIVAS_POR_QUESTAO, adaptacaoAplicadaSchema, citacaoSchema, habilidadeSchema, type ConteudoDeAtividade } from '../assistente/conteudo.js'
 import { MAXIMO_DE_QUESTOES_POR_ATIVIDADE } from '../assistente/conversa.js'
 import { paginationQuerySchema, pageSchema } from '../estrutura/pagination.js'
+import { contestacaoDoAlunoSchema } from './contestacao.js'
 import { DURACAO_MAXIMA_DA_PROVA_MIN, DURACAO_MINIMA_DA_PROVA_MIN, ENVIOS_DA_TENTATIVA, ESTADOS_DE_ATIVIDADE_APLICADA, MODOS_DA_APLICACAO, janelaDaProvaSchema } from './atividade-aplicada.js'
 
 /**
@@ -200,8 +201,16 @@ export const questaoDoDiagnosticoSchema = z.strictObject({
   anulada: z.literal(true).optional(),
   gabarito: alternativaSchema,
   correta: z.boolean(),
-  explicacao: z.string().min(1),
+  /**
+   * A explicação que a IA escreveu para o gabarito do artefato. **Opcional** (correcao-e-atencao, 9.0; Tech Spec, seção 5.7): onde o gabarito do lote difere do artefato ela está escrita para o gabarito anterior, e não vem. A citação
+   * (D6) fica.
+   */
+  explicacao: z.string().min(1).optional(),
   citacao: citacaoSchema,
+  /** Quando um professor corrigiu o gabarito desta questão, **no lote vigente** (o recorrigido ainda pendente não o traz). Ausente na questão que nunca foi corrigida. */
+  gabaritoCorrigidoEm: z.iso.datetime().optional(),
+  /** A contestação do aluno nesta questão, se houver (correcao-e-atencao, 7.0): sem quem decidiu. */
+  contestacao: contestacaoDoAlunoSchema.optional(),
 })
 
 /**

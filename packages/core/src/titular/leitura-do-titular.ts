@@ -365,6 +365,32 @@ export const LEITURAS_DO_ARQUIVO: Readonly<Record<string, LeituraDaTabela>> = {
       sql`select ${selectColumns('id', 'ano_letivo_id', 'atividade_aplicada_id', 'versao', 'criada_em', 'substituida_em')} from folha_resposta t where t.escola_id = ${escolaId} and t.aluno_id = ${titularId}`,
     ],
   },
+  // A contestação de questão (correcao-e-atencao, 1.0; PRD, seção 8; D85): **nas duas versões**, por exceção declarada (o titular sem conta ativa só recebe o arquivo pela versão da coordenação, e o direito de acesso, LGPD art. 18, pede o
+  // arquivo completo; a mesma razão do tempo adicional). Leva a questão, a alternativa que o aluno marcou, o estado, as datas e a **justificativa**, que é texto do professor ao aluno sobre a questão. Fica de fora quem decidiu (o id de outra pessoa) e a
+  // ligação com a correção do gabarito, que é ato de professor. Fora do arquivo, a coordenação não vê contestação.
+  contestacao_de_questao: {
+    descricao: 'As suas contestações de questão e o que o professor respondeu',
+    colunas: ['id', 'ano_letivo_id', 'atividade_aplicada_id', 'questao', 'alternativa', 'criada_em', 'estado', 'decidida_em', 'justificativa'],
+    fora: {
+      escola_id: ESCOPO,
+      aluno_id: 'o próprio titular',
+      decidida_por: OUTRA_PESSOA,
+      gabarito_corrigido_id: 'ligação interna com a correção do gabarito, que é ato do professor: a correção não entra no arquivo do aluno',
+    },
+    consultas: ({ escolaId, titularId }) => [
+      sql`select ${selectColumns('id', 'ano_letivo_id', 'atividade_aplicada_id', 'questao', 'alternativa', 'criada_em', 'estado', 'decidida_em', 'justificativa')} from contestacao_de_questao t where t.escola_id = ${escolaId} and t.aluno_id = ${titularId}`,
+    ],
+  },
+  // O gabarito que o professor corrigiu depois da aprovação (correcao-e-atencao, 1.0): ato dele, só no arquivo de quem corrigiu. A linha leva o artefato, a questão, as duas alternativas e a data: nenhum dado de aluno. A lista permitida não
+  // tem `corrigido_por` (o próprio titular, e é por ele que a linha entra).
+  gabarito_corrigido: {
+    descricao: 'Os gabaritos que você corrigiu depois de a correção ser aprovada',
+    colunas: ['id', 'ano_letivo_id', 'artefato_id', 'questao', 'alternativa', 'anterior', 'corrigido_em'],
+    fora: { escola_id: ESCOPO, corrigido_por: 'o próprio titular' },
+    consultas: ({ escolaId, titularId }) => [
+      sql`select ${selectColumns('id', 'ano_letivo_id', 'artefato_id', 'questao', 'alternativa', 'anterior', 'corrigido_em')} from gabarito_corrigido t where t.escola_id = ${escolaId} and t.corrigido_por = ${titularId}`,
+    ],
+  },
   // `origem` (como a resposta entrou: lida, conferida ou lançada à mão) e `anulada` vão **nas duas versões**; `registrada_por`, o professor que a registrou, é o id de outra pessoa e não entra (D85). `alternativa` nula é a questão em branco.
   resposta_atividade: {
     descricao: 'As suas respostas nas atividades',
@@ -385,16 +411,17 @@ export const LEITURAS_DO_ARQUIVO: Readonly<Record<string, LeituraDaTabela>> = {
       destaque_aberto_por: OUTRA_PESSOA,
     },
     consultas: ({ escolaId, titularId }) => [
-      // O aluno: o resultado só com o lote aprovado. Lote pendente ou rejeitado sai só como o estado dele (regra 70, item 3): os
-      // números e o diagnóstico nem chegam ao `select`, para não haver caminho que os devolva.
+      // O aluno: o resultado só com o lote aprovado, ou o que foi aprovado e depois substituído por nova correção (o aluno o leu: sai "substituída por nova correção", com os números). Lote pendente ou rejeitado sai só
+      // como o estado dele (regra 70, item 3): os números e o diagnóstico nem chegam ao `select`, para não haver caminho que os devolva. Cada estado é nomeado, sem `else`: o estado que o `select` não conhece sai sem
+      // `situacao` e sem número, e não como "em validação".
       sql`select t.id, t.ano_letivo_id, t.entrega_id, t.atividade_aplicada_id,
-            case e.estado when 'aprovada' then 'aprovada_pelo_professor' when 'rejeitada' then 'rejeitada_pelo_professor' else 'em_validacao_pelo_professor' end as situacao,
-            case when e.estado = 'aprovada' then t.acertos end as acertos,
-            case when e.estado = 'aprovada' then t.total end as total,
-            case when e.estado = 'aprovada' then t.em_branco end as em_branco,
-            case when e.estado = 'aprovada' then t.por_habilidade end as por_habilidade,
-            case when e.estado = 'aprovada' then t.destaques end as destaques,
-            case when e.estado = 'aprovada' then t.corrigida_em end as corrigida_em
+            case e.estado when 'aprovada' then 'aprovada_pelo_professor' when 'substituida' then 'substituida_por_nova_correcao' when 'rejeitada' then 'rejeitada_pelo_professor' when 'pendente' then 'em_validacao_pelo_professor' end as situacao,
+            case when e.estado in ('aprovada', 'substituida') then t.acertos end as acertos,
+            case when e.estado in ('aprovada', 'substituida') then t.total end as total,
+            case when e.estado in ('aprovada', 'substituida') then t.em_branco end as em_branco,
+            case when e.estado in ('aprovada', 'substituida') then t.por_habilidade end as por_habilidade,
+            case when e.estado in ('aprovada', 'substituida') then t.destaques end as destaques,
+            case when e.estado in ('aprovada', 'substituida') then t.corrigida_em end as corrigida_em
           from correcao t join entrega e on e.escola_id = t.escola_id and e.id = t.entrega_id
           where t.escola_id = ${escolaId} and t.aluno_id = ${titularId}`,
       // Quem abriu o destaque (o professor): só o ato, sobre qual lote e quando (critério 2).
@@ -416,7 +443,12 @@ export const LEITURAS_DO_ARQUIVO: Readonly<Record<string, LeituraDaTabela>> = {
   entrega: {
     descricao: 'As entregas da IA que você aprovou ou rejeitou',
     colunas: ['id', 'ano_letivo_id', 'turma_id', 'funcao', 'tipo', 'artefato_id', 'atividade_aplicada_id', 'execucao_id', 'estado', 'decidida_em', 'justificativa', 'criada_em'],
-    fora: { escola_id: ESCOPO, decidida_por: 'o próprio titular' },
+    fora: {
+      escola_id: ESCOPO,
+      decidida_por: 'o próprio titular',
+      gabarito: 'o gabarito do lote (as respostas certas da prova, sem dado de pessoa): é do material, não do ato do professor',
+      substitui_id: 'ligação interna com o lote que este substituiu: o arquivo mostra a entrega, não a cadeia de correções',
+    },
     consultas: ({ escolaId, titularId, versao }) => [
       // A `justificativa` é texto do professor: só na versão completa (critério 5).
       sql`select ${selectColumns(...porVersao(versao, ['id', 'ano_letivo_id', 'turma_id', 'funcao', 'tipo', 'artefato_id', 'atividade_aplicada_id', 'execucao_id', 'estado', 'decidida_em', 'criada_em'], ['justificativa']))} from entrega t
@@ -639,12 +671,12 @@ export class LeituraDoTitular {
 }
 
 /**
- * A correção de lote que o professor não aprovou sai só com o estado dele: as colunas dos números e do diagnóstico saem do
+ * A correção de lote que o professor não aprovou (nem aprovou e depois substituiu: essa leva os números) sai só com o estado dele: as colunas dos números e do diagnóstico saem do
  * JSON, e não como `null`, para o arquivo não dizer nem "tem diagnóstico, escondido".
  */
 function semNulosDaCorrecao(tabela: string, linha: Record<string, unknown>): Record<string, unknown> {
   // Só a linha do aluno (a que tem `situacao`) passa por aqui: a do professor que abriu o destaque não leva nenhum dos números.
-  if (tabela !== 'correcao' || !('situacao' in linha) || linha['situacao'] === 'aprovada_pelo_professor') return linha
+  if (tabela !== 'correcao' || !('situacao' in linha) || linha['situacao'] === 'aprovada_pelo_professor' || linha['situacao'] === 'substituida_por_nova_correcao') return linha
   const { acertos: _a, total: _t, em_branco: _e, por_habilidade: _p, destaques: _d, corrigida_em: _c, ...resto } = linha
   return resto
 }

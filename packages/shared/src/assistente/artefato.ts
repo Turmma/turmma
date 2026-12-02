@@ -7,6 +7,8 @@ import { adaptacaoAplicadaSchema, conteudoDoArtefatoSchema, TIPOS_DE_ADAPTACAO, 
 import { parametrosDeFerramentaSchema, FERRAMENTAS_GERADORAS, MAXIMO_DE_QUESTOES_POR_ATIVIDADE } from './conversa.js'
 import { ESTADOS_DE_ENTREGA } from './entrega.js'
 import { ESTADOS_DE_ATIVIDADE_APLICADA } from '../atividade/atividade-aplicada.js'
+import { alternativaContestadaSchema, questaoContestadaSchema } from '../atividade/contestacao.js'
+import { correcaoDoGabaritoSchema } from '../atividade/gabarito.js'
 
 /**
  * As ferramentas e o artefato (MVP, A2; D18, D67, D74): `POST /v1/ferramentas/:ferramenta/gerar`, as rotas de
@@ -119,6 +121,15 @@ export const artefatoResponseSchema = artefatoResumidoSchema
     fontes: z.array(fonteDoArtefatoSchema).max(MAXIMO_DE_FONTES_NO_ARTEFATO),
     secoesDasQuestoes: z.array(secaoDaQuestaoSchema.nullable()).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE),
     classificacaoSuspensa: z.boolean(),
+    /**
+     * O gabarito **efetivo** de cada questão (o último registro de `gabarito_corrigido`, senão o do conteúdo) e as correções com quem e quando, da mais antiga para a mais nova (correcao-e-atencao, 9.0; Tech Spec, seção 5.7). **Opcionais no
+     * contrato**, para a resposta de antes da F6d continuar lendo-se; a 9.0 os preenche. O `conteudo.questoes[].gabarito` continua sendo o que o modelo escreveu.
+     */
+    gabaritoEfetivo: z.array(alternativaContestadaSchema).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE).optional(),
+    correcoesDoGabarito: z
+      .array(correcaoDoGabaritoSchema.extend({ questao: questaoContestadaSchema }))
+      .max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE * MAXIMO_DE_VERSOES_NO_ARTEFATO)
+      .optional(),
   })
   .strict()
 export type ArtefatoResponse = z.infer<typeof artefatoResponseSchema>

@@ -19,6 +19,7 @@
 | RF1 | O `apresentado` gravado traz `quaseTodosAcertaram` igual ao de `GET …/correcao` | integração, `correcao.int.test.ts` | montar o `apresentado` por outra função |
 | RF2 | Lote **aprovado**, questão 2 corrigida de B para C: nasce um pendente com `substitui_id`; o aluno continua lendo o diagnóstico e o gabarito anteriores (`meu-diagnostico`, desempenho, memória do Tutor) até a aprovação | integração, `gabarito.int.test.ts` | o aluno ler o efetivo em vez do `gabaritoDoLote` |
 | RF2 | Aprovar o recorrigido: o anterior `substituida`, o novo `aprovada`, **duas** validações, `lote.aprovado` com `substituiu`; o aluno lê o novo; desempenho e histórico contam a aplicação uma vez | integração | não mudar o anterior; ou o desempenho filtrar `aprovada` e `substituida` |
+| RF2 | O lote `substituida` só existe com o registro da validação: o banco recusa (23514, `entrega_lote_aprovado_com_validacao`) o `substituida` sem `validacao_do_lote`, no insert e no update a partir de `pendente`, como o `aprovada` (D56); com a validação, passa | integração, `correcao-e-atencao.int.test.ts` | tirar o `substituida` do `WHEN` do gatilho ou da função `exigir_validacao_do_lote_aprovado` |
 | RF2 | Aprovar o recorrigido sem reabrir os destaques: `DESTAQUES_NAO_ABERTOS`; o `apresentado` não traz abertura herdada (no recalculado no lugar e no que substitui) | integração | copiar as aberturas |
 | RF2 | Lote **pendente** corrigido: o mesmo lote, recalculado (`gabarito` novo); a leitura anterior não aprova (`CONFLITO`) | integração | recalcular sem trocar o `gabarito` |
 | RF2 | Duas correções antes de reaprovar (Q2, depois Q5): um pendente só, que ainda substitui o mesmo aprovado; `recorrecao` lista Q2 e Q5; quem mudou é contado contra o **aprovado** | integração | comparar com a versão anterior do pendente |
@@ -140,7 +141,8 @@ gabarito fica corrigido, e a correção espera a função voltar.").
 - "Como estou indo": "Achou uma questão corrigida errado? Conteste no resultado da atividade."
 - Textos desmentidos, cada um trocado na tarefa da tela, com teste: `como-estou-indo.ts:15`; `aprovar.ts:54` e as frases
   da anulada (`aprovar.ts:63-90`, que falam da turma acertando); `shared/atividade/correcao.ts:19`; `docs/interface.md` 1.4
-  e 1.9; `gallery/sections/surfaces.tsx:32`. "Substituída" em toda tela que mostra o estado da entrega.
+  e 1.9; `gallery/sections/surfaces.tsx:32`. "Substituída" em toda tela que mostra o estado da entrega. Na linha de aprovação (`ApprovalLine`), a
+  variante `substituida` diz "Aprovado por … · substituída por nova correção", em `info`, e nunca "rejeitou".
 
 **Acessibilidade e aparelho.** Teclado em todo diálogo; foco devolvido a quem abriu; `aria-live="polite"` no resultado de
 enviar; marcas em texto, nunca só cor. 360 px com a folha de baixo; alvo de toque pela peça (`docs/interface.md` 10.2).

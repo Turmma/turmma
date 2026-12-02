@@ -5099,3 +5099,10 @@ Menores da validação (`tasks/prd-prova-no-papel/validacao.md`, rodadas 1 e 2) 
 
 - [ ] (engine-io-audit, infra-guardian, rodada 1, 01/12) **Duas versões do `ws` no lock:** 8.23.1 dentro do `engine.io` 6.6.13 e 8.21.3 na raiz, para o `socket.io-client`
       e o `socket.io-adapter`. Não é defeito; juntar na próxima subida do `socket.io`, quando o `socket.io-adapter` aceitar `^8.23` (dono: quem subir o `socket.io`).
+
+## Da correcao-e-atencao, tarefa 1.0, fora dela
+
+- [ ] (correcao-e-atencao, 1.0, infra-guardian, rodada 1, 01/12) **Índice `(escola_id, substitui_id) where substitui_id is not null` em `entrega`,** só se o expurgo um dia passar a apagar `entrega`: a FK composta `entrega_substitui_da_aplicacao_fk` (`no action`) varre a tabela por `substitui_id` a cada `delete` do lote que é substituído. Nada apaga `entrega` hoje, então o índice não paga a escrita (dono: quem fizer o expurgo apagar `entrega`).
+- [ ] (correcao-e-atencao, 1.0, test-engineer, rodada 3, 01/12) **`arquivo-do-titular.int.test.ts`, `a contestação vai nas duas versões`: o `not.toContain` da escola B sem controle positivo.** O caso não deixa passar vazamento, só não prova que a semente da escola B existe; um `toContain` do que a escola B tem, lido pelo titular dela, fecha (dono: a tarefa que tocar esse caso).
+- [ ] (correcao-e-atencao, 1.0, test-engineer, rodada 3, 01/12) **A 0073 repete o corpo de `exigir_validacao_do_lote_aprovado` da 0023, sem teste que acuse a divergência.** Se a 0023 mudar, a cópia diverge calada; a spec não toca a 0023 (dono: quem alterar a função da validação).
+- [ ] (correcao-e-atencao, 1.0, conformidade-reviewer e revisor-geral, rodada 3, 01/12) **Concordância da linha do lote substituído:** na Governança sai "Aprovado por um professor · … · substituída por nova correção" (masculino e feminino na mesma linha), e o verbo muda de gênero entre as duas telas (`VERBO_DA_APROVACAO` e `VERBO_DA_ENTREGA`). Pede um acerto de texto que o Arquiteto decide junto de `docs/interface.md` (dono: Arquiteto).

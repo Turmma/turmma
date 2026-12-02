@@ -1619,6 +1619,119 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
     })
   })
 
+  describe('a correção do gabarito e a contestação (correcao-e-atencao, 1.0; D85)', () => {
+    /** O que o `inserir` do arquivo devolve nas duas versões: as linhas de uma tabela do arquivo, e o texto inteiro do objeto. */
+    const linhasDeVersao = (cenario: Cenario, pedido: string, versao: 'completa' | 'coordenacao', tabela: string): Array<Record<string, unknown>> =>
+      ((documento(cenario.escolaId, pedido, versao)['tabelas'] as Record<string, Array<Record<string, unknown>>>)[tabela] ?? [])
+
+    /** Uma aplicação com a correção do gabarito já feita (questão 2, de B para C) e as contestações dos dois alunos, mais um lote antigo `substituida` com a correção do aluno. */
+    async function semearACorrecao(cenario: Cenario, aluno: Pessoa, colega: Pessoa, professor: Pessoa) {
+      const { escolaId, escola } = cenario
+      const { anoLetivoId, turma } = escola
+      const { artefato, aplicada } = await atividadeAplicada(cenario, professor.id)
+      for (const alunoId of [aluno.id, colega.id]) {
+        await bancada.pool.query('insert into tentativa_atividade (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id) values ($1, $2, $3, $4)', [escolaId, anoLetivoId, aplicada, alunoId])
+      }
+      const corrigido = await inserir('insert into gabarito_corrigido (escola_id, ano_letivo_id, artefato_id, questao, alternativa, anterior, corrigido_por) values ($1, $2, $3, 2, 2, 1, $4) returning id', [escolaId, anoLetivoId, artefato, professor.id])
+      const justificativa = sentinela('justificativa-da-recusa')
+      const aceita = await inserir(
+        `insert into contestacao_de_questao (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, questao, alternativa, estado, decidida_por, decidida_em, gabarito_corrigido_id)
+         values ($1, $2, $3, $4, 2, 2, 'aceita', $5, now(), $6) returning id`,
+        [escolaId, anoLetivoId, aplicada, aluno.id, professor.id, corrigido],
+      )
+      const recusada = await inserir(
+        `insert into contestacao_de_questao (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, questao, alternativa, estado, decidida_por, decidida_em, justificativa)
+         values ($1, $2, $3, $4, 3, 1, 'recusada', $5, now(), $6) returning id`,
+        [escolaId, anoLetivoId, aplicada, aluno.id, professor.id, justificativa],
+      )
+      const doColega = await inserir('insert into contestacao_de_questao (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, questao, alternativa) values ($1, $2, $3, $4, 2, 2) returning id', [escolaId, anoLetivoId, aplicada, colega.id])
+      // O lote `substituida` já foi aprovado com o registro da validação (o gatilho adiado o exige para os dois estados): é aprovado como o produto aprova, e depois a correção nova o substitui, por SQL.
+      const lote = await inserir(
+        `insert into entrega (escola_id, ano_letivo_id, turma_id, funcao, tipo, atividade_aplicada_id)
+         values ($1, $2, $3, 'correcao_de_objetiva', 'lote_de_correcao', $4) returning id`,
+        [escolaId, anoLetivoId, turma, aplicada],
+      )
+      await aprovarLote(cenario, lote, aplicada, professor.id, sentinela('lote-substituido'))
+      await bancada.pool.query("update entrega set estado = 'substituida' where id = $1", [lote])
+      const habilidade = sentinela('habilidade-da-correcao')
+      const correcaoSubstituida = await inserir(
+        `insert into correcao (escola_id, ano_letivo_id, entrega_id, atividade_aplicada_id, aluno_id, acertos, total, em_branco, por_habilidade)
+         values ($1, $2, $3, $4, $5, 7, 10, 1, jsonb_build_array(jsonb_build_object('habilidade', $6::text, 'acertos', 7, 'total', 10))) returning id`,
+        [escolaId, anoLetivoId, lote, aplicada, aluno.id, habilidade],
+      )
+      await bancada.pool.query("update correcao set destaques = array['em_branco'] where id = $1", [correcaoSubstituida])
+      return { corrigido, aceita, recusada, doColega, justificativa, correcaoSubstituida, lote, habilidade }
+    }
+
+    it('a contestação vai nas duas versões, com a questão, a alternativa, o estado e a justificativa, e sem quem decidiu, sem o gabarito corrigido que a atendeu e sem a do colega', async () => {
+      const cenario = await novaEscola()
+      const aluno = await pessoa(cenario, 'aluno', 'Aluno')
+      const colega = await pessoa(cenario, 'aluno', 'Colega')
+      const professor = await pessoa(cenario, 'professor', 'Professor')
+      const semeado = await semearACorrecao(cenario, aluno, colega, professor)
+      // A escola B tem a sua correção do gabarito e as suas contestações, de outro aluno: nada delas entra no arquivo da escola A (regra 10, itens 3 e 5).
+      const escolaB = await novaEscola()
+      const deB = await semearACorrecao(escolaB, await pessoa(escolaB, 'aluno', 'AlunoDeB'), await pessoa(escolaB, 'aluno', 'ColegaDeB'), await pessoa(escolaB, 'professor', 'ProfessorDeB'))
+      await bancada.pool.query('update usuario set desativado_em = now() where id = $1', [aluno.id])
+      const pedido = await pedidoPronto(cenario, aluno)
+
+      for (const versao of ['completa', 'coordenacao'] as const) {
+        const textoDaA = textoDoObjeto(cenario.escolaId, pedido, versao)
+        for (const deOutraEscola of [deB.aceita, deB.recusada, deB.doColega, deB.corrigido, deB.justificativa]) expect(textoDaA, `${versao}: ${deOutraEscola}`).not.toContain(deOutraEscola)
+        const linhas = linhasDeVersao(cenario, pedido, versao, 'contestacao_de_questao')
+        expect(linhas.map((linha) => linha['id']).sort(), versao).toEqual([semeado.aceita, semeado.recusada].sort())
+        for (const linha of linhas) expect(Object.keys(linha).sort(), versao).toEqual(['alternativa', 'ano_letivo_id', 'atividade_aplicada_id', 'criada_em', 'decidida_em', 'estado', 'id', 'justificativa', 'questao'])
+        expect(linhas.find((linha) => linha['id'] === semeado.recusada), versao).toMatchObject({ questao: 3, alternativa: 1, estado: 'recusada', justificativa: semeado.justificativa })
+        expect(linhas.find((linha) => linha['id'] === semeado.aceita), versao).toMatchObject({ questao: 2, alternativa: 2, estado: 'aceita', justificativa: null })
+        const texto = textoDoObjeto(cenario.escolaId, pedido, versao)
+        // Quem decidiu é outra pessoa; o gabarito corrigido é ato do professor; a contestação do colega é dele.
+        for (const fora of [professor.id, semeado.corrigido, semeado.doColega, colega.nome]) expect(texto, `${versao}: ${fora}`).not.toContain(fora)
+        expect(Object.keys(documento(cenario.escolaId, pedido, versao)['tabelas'] as object), versao).not.toContain('gabarito_corrigido')
+      }
+    })
+
+    it('o lote `substituida` sai como "substituída por nova correção", com os números que o aluno já leu, nas duas versões', async () => {
+      const cenario = await novaEscola()
+      const aluno = await pessoa(cenario, 'aluno', 'Aluno')
+      const colega = await pessoa(cenario, 'aluno', 'Colega')
+      const professor = await pessoa(cenario, 'professor', 'Professor')
+      const semeado = await semearACorrecao(cenario, aluno, colega, professor)
+      await bancada.pool.query('update usuario set desativado_em = now() where id = $1', [aluno.id])
+      const pedido = await pedidoPronto(cenario, aluno)
+      for (const versao of ['completa', 'coordenacao'] as const) {
+        const linha = linhasDeVersao(cenario, pedido, versao, 'correcao').find((correcao) => correcao['id'] === semeado.correcaoSubstituida)
+        expect(linha, versao).toMatchObject({ situacao: 'substituida_por_nova_correcao', acertos: 7, total: 10, em_branco: 1, destaques: ['em_branco'] })
+        // O diagnóstico por habilidade e a data da correção também vão: o aluno os leu quando o lote valia.
+        expect(JSON.stringify(linha?.['por_habilidade']), versao).toContain(semeado.habilidade)
+        expect(linha?.['corrigida_em'], versao).toEqual(expect.any(String))
+      }
+    })
+
+    it('o gabarito corrigido vai só no arquivo de quem corrigiu, com a questão, as duas alternativas e a data, sem o id do autor nem dado de aluno; o do colega professor não o traz', async () => {
+      const cenario = await novaEscola()
+      const aluno = await pessoa(cenario, 'aluno', 'Aluno')
+      const colega = await pessoa(cenario, 'aluno', 'Colega')
+      const professor = await pessoa(cenario, 'professor', 'Professor')
+      const outroProfessor = await pessoa(cenario, 'professor', 'OutroProfessor')
+      const semeado = await semearACorrecao(cenario, aluno, colega, professor)
+      await bancada.pool.query('update usuario set desativado_em = now() where id = $1', [professor.id])
+      const pedido = await pedidoPronto(cenario, professor)
+      for (const versao of ['completa', 'coordenacao'] as const) {
+        const linhas = linhasDeVersao(cenario, pedido, versao, 'gabarito_corrigido')
+        expect(linhas.map((linha) => linha['id']), versao).toEqual([semeado.corrigido])
+        expect(Object.keys(linhas[0] ?? {}).sort(), versao).toEqual(['alternativa', 'ano_letivo_id', 'anterior', 'artefato_id', 'corrigido_em', 'id', 'questao'])
+        expect(linhas[0], versao).toMatchObject({ questao: 2, alternativa: 2, anterior: 1 })
+        // Nem a contestação do aluno nem o nome dele vão no arquivo do professor.
+        const texto = textoDoObjeto(cenario.escolaId, pedido, versao)
+        for (const fora of [semeado.aceita, semeado.recusada, semeado.doColega, semeado.justificativa, aluno.nome, colega.nome]) expect(texto, `${versao}: ${fora}`).not.toContain(fora)
+      }
+      // Outro professor da escola, que não corrigiu nada: arquivo sem a tabela.
+      const doOutro = await pedidoPronto(cenario, outroProfessor)
+      expect(Object.keys(documento(cenario.escolaId, doOutro, 'completa')['tabelas'] as object)).not.toContain('gabarito_corrigido')
+      expect(textoDoObjeto(cenario.escolaId, doOutro, 'completa')).not.toContain(semeado.corrigido)
+    })
+  })
+
   describe('quem baixa (RF12)', () => {
     it('o aluno baixa a própria versão completa; o colega, a coordenação e a escola B respondem como o id inexistente', async () => {
       const cenario = await novaEscola()

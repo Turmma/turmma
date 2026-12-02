@@ -169,6 +169,12 @@ export const ErrorCode = {
    * diferentes, sem `substituir`. **O envelope leva as `marcas` gravadas, na posição do caderno** (nunca na numeração original): é o que a tela mostra ao lado da leitura nova para o professor escolher. Só este código as leva, e só o professor da turma o recebe.
    */
   LEITURA_DIFERENTE: 'LEITURA_DIFERENTE',
+  /** O aluno já contestou esta questão (correcao-e-atencao, 1.0; Tech Spec, seção 5.5; 409): a segunda não grava nada, e a tela relê o resultado, onde a contestação aparece. Só depois do alcance. */
+  JA_CONTESTADA: 'JA_CONTESTADA',
+  /** A contestação já foi aceita ou recusada (correcao-e-atencao, 1.0; Tech Spec, seção 5.6; 409): recusar de novo não grava nada nem troca a decisão. Só depois do alcance. */
+  CONTESTACAO_JA_DECIDIDA: 'CONTESTACAO_JA_DECIDIDA',
+  /** A alternativa que o professor marcou já é a resposta certa da questão (correcao-e-atencao, 1.0; Tech Spec, seção 5.1; 409): nada se grava. Só depois do alcance. */
+  GABARITO_JA_E_ESTE: 'GABARITO_JA_E_ESTE',
 } as const
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode]

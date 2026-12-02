@@ -444,7 +444,7 @@ describe('contratos de saída: nenhuma resposta traz credencial, segredo ou iden
     for (const esquema of [shared.correcaoDoLoteResponseSchema, shared.destaqueAbertoResponseSchema]) {
       expect(camposDoEsquema(esquema).filter((campo) => /versa?o|versoes|ordem|explica|registrada|autor/i.test(campo))).toEqual([])
     }
-    expect(camposDoEsquema(shared.correcaoDoLoteResponseSchema).filter((campo) => /gabarito/i.test(campo))).toEqual(['resumo.porQuestao[].gabarito'])
+    expect(camposDoEsquema(shared.correcaoDoLoteResponseSchema).filter((campo) => /gabarito/i.test(campo))).toEqual(['resumo.porQuestao[].gabarito', 'gabaritoDesatualizado'])
     // O contrato é estrito: a origem só tem os três campos, a contagem só tem os três números, e a lista de conferidas é de questões.
     const origem = { leitura: true, conferidas: [1, 3], manual: false }
     const aluno = { alunoId: randomUUID(), nome: 'Aluno Sintético', acertos: 1, total: 2, emBranco: 0 }

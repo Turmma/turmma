@@ -310,6 +310,12 @@ export const atividadeAplicadaSchema = z.strictObject({
     enviaram: z.number().int().nonnegative(),
   }),
   entrega: z.strictObject({ id: z.uuid(), estado: z.enum(ESTADOS_DE_ENTREGA) }).nullable(),
+  /**
+   * Correcao-e-atencao (Tech Spec, seção 4): `gabaritoDesatualizado` é verdadeiro quando o lote vigente não está no gabarito efetivo (a lista oferece "Corrigir de novo"), e `contestacoesAbertas` é a contagem das abertas **desta**
+   * aplicação. **Opcionais no contrato**, para a resposta de antes da F6d continuar lendo-se; a 4.0 e a 8.0 os preenchem.
+   */
+  gabaritoDesatualizado: z.boolean().optional(),
+  contestacoesAbertas: z.number().int().nonnegative().optional(),
 })
 export type AtividadeAplicada = z.infer<typeof atividadeAplicadaSchema>
 

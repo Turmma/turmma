@@ -959,6 +959,9 @@ export {
   loteApresentadoSchema,
   origemDaCorrecaoSchema,
   questaoDoLoteSchema,
+  questaoRecorrigidaSchema,
+  recorrecaoApresentadaSchema,
+  recorrecaoDaTelaSchema,
   correcaoDoLoteResponseSchema,
   corrigidaResponseSchema,
   destaqueAbertoResponseSchema,
@@ -976,12 +979,48 @@ export type {
   LoteApresentado,
   MotivoDeDestaque,
   OrigemDaCorrecao,
+  RecorrecaoApresentada,
+  RecorrecaoDaTela,
   CorrecaoDoLoteResponse,
   DestaqueAbertoResponse,
   LoteAprovadoResponse,
   ResumoDoLote,
   ValidacaoDoLote,
 } from './atividade/correcao.js'
+export {
+  abertasDaQuestaoSchema,
+  alternativaContestadaSchema,
+  contestacaoDoAlunoSchema,
+  contestacaoDoProfessorSchema,
+  contestacaoRecusadaResponseSchema,
+  contestarQuestaoRequestSchema,
+  listaDeContestacoesResponseSchema,
+  questaoContestadaSchema,
+  recusarContestacaoRequestSchema,
+  ESTADOS_DE_CONTESTACAO,
+  LIMITE_DA_CONTESTACAO_POR_MINUTO,
+  MAXIMO_DE_CONTESTACOES_POR_APLICACAO,
+  SITUACOES_DA_CONTESTACAO,
+} from './atividade/contestacao.js'
+export type {
+  AbertasDaQuestao,
+  ContestacaoDoAluno,
+  ContestacaoDoProfessor,
+  ContestacaoRecusadaResponse,
+  ContestarQuestaoRequest,
+  EstadoDeContestacao,
+  ListaDeContestacoesResponse,
+  RecusarContestacaoRequest,
+  SituacaoDaContestacao,
+} from './atividade/contestacao.js'
+export {
+  corrigirGabaritoRequestSchema,
+  correcaoDoGabaritoSchema,
+  gabaritoCorrigidoResponseSchema,
+  gabaritoLidoResponseSchema,
+  RESULTADOS_DA_RECORRECAO,
+} from './atividade/gabarito.js'
+export type { CorrecaoDoGabarito, CorrigirGabaritoRequest, GabaritoCorrigidoResponse, GabaritoLidoResponse, ResultadoDaRecorrecao } from './atividade/gabarito.js'
 export {
   desempenhoDaTurmaQuerySchema,
   desempenhoDoAlunoSchema,

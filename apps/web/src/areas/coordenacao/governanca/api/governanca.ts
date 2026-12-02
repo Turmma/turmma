@@ -64,6 +64,7 @@ const CONSULTAS_POR_ESTADO = {
   pendente: resumoDoEstadoQueryOptions('pendente'),
   aprovada: resumoDoEstadoQueryOptions('aprovada'),
   rejeitada: resumoDoEstadoQueryOptions('rejeitada'),
+  substituida: resumoDoEstadoQueryOptions('substituida'),
 } as const satisfies Record<EstadoDeEntrega, unknown>
 
 /**

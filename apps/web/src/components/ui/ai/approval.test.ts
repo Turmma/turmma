@@ -29,6 +29,13 @@ describe('linha de aprovação', () => {
     expect(motivoDaRejeicao(rejeitada)).toBe('Motivo: A questão 3 não é do capítulo.')
   })
 
+  it('a substituída diz quem aprovou, quando, e que foi substituída: nunca "rejeitou"', () => {
+    const substituida = { estado: 'substituida', por: 'Camila Souza', quando: QUANDO } as const
+    expect(textoDaAprovacao(substituida, OPCOES)).not.toMatch(/rejeitou/)
+    expect(textoDaAprovacao(substituida, OPCOES)).toBe('Aprovado por Camila Souza · 19/09, 10h42 · substituída por nova correção')
+    expect(motivoDaRejeicao(substituida)).toBeUndefined()
+  })
+
   it('só a rejeitada tem motivo, e motivo em branco não vira linha vazia', () => {
     expect(motivoDaRejeicao({ estado: 'pendente' })).toBeUndefined()
     expect(motivoDaRejeicao({ estado: 'aprovada', por: 'Camila Souza', quando: QUANDO })).toBeUndefined()

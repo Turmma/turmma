@@ -45,6 +45,10 @@ atividade_aplicada   + índice (escola_id, artefato_id)
   antes de o antigo sair. Sem `CONCURRENTLY`: `entrega` e `atividade_aplicada` têm centenas de linhas por escola (a
   tarefa registra a contagem). `validacao_do_lote` não muda; o `apresentado` (`jsonb`) ganha campos opcionais (§4).
 
+- O gatilho adiado `entrega_lote_aprovado_com_validacao` (D56) vale também para o lote `substituida`: a migration refaz o gatilho e a função
+  `exigir_validacao_do_lote_aprovado` com `estado in ('aprovada', 'substituida')`. O lote que uma pessoa aprovou e que uma correção nova trocou
+  não existe sem o registro da validação, nem por SQL direto (regra 70, itens 1, 3 e 6).
+
 ## 4. API
 
 | Método | Rota | Papel | Entrada | Saída |
@@ -103,7 +107,9 @@ recebe `NAO_ENCONTRADO`.
    que filtram `aprovada` (desempenho, Tutor, `minha-atividade`, Analista) não mudam; o histórico com corte muda (§5.2). A governança conta
    `aprovada` e `substituida` como aprovadas por pessoa; o `geradoPorIa` não conta o recorrigido. O arquivo do titular
    mostra o substituído como "substituída por nova correção", com os números (foi aprovada). O rótulo "Substituída" entra
-   em toda tela que mostra o estado.
+   em toda tela que mostra o estado: onde o estado sai na `ApprovalLine` (a Governança e "O que o Assistente fez"), pela
+   variante `substituida` do tipo `Aprovacao` (`approval.ts`), com quem aprovou, a data e "substituída por nova correção",
+   em família `info`, nunca `erro` nem o texto da aprovada.
 
 ## 6. Isolamento
 

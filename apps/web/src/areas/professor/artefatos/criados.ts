@@ -28,8 +28,8 @@ export const SEM_FILTROS: FiltrosDeCriados = { tipo: 'todos', turma: undefined, 
  * O que a versão adaptada diz da decisão sobre ela. O original não passa por aprovação (só a versão adaptada e "Aplicar à
  * turma" são atos), e por isso não tem selo. O detalhe — quem decidiu e quando — está no artefato aberto.
  */
-export const SELO_DA_ENTREGA: Readonly<Record<EstadoDeEntrega, string>> = { pendente: 'Esperando você', aprovada: 'Aprovada', rejeitada: 'Rejeitada' }
-export const FAMILIA_DA_ENTREGA: Readonly<Record<EstadoDeEntrega, StatusFamily>> = { pendente: 'pendente', aprovada: 'ok', rejeitada: 'erro' }
+export const SELO_DA_ENTREGA: Readonly<Record<EstadoDeEntrega, string>> = { pendente: 'Esperando você', aprovada: 'Aprovada', rejeitada: 'Rejeitada', substituida: 'Substituída' }
+export const FAMILIA_DA_ENTREGA: Readonly<Record<EstadoDeEntrega, StatusFamily>> = { pendente: 'pendente', aprovada: 'ok', rejeitada: 'erro', substituida: 'info' }
 
 export interface OpcaoDeFiltro<Valor extends string> {
   readonly id: Valor
@@ -41,7 +41,11 @@ export const OPCOES_DE_TIPO: readonly OpcaoDeFiltro<TipoFiltrado>[] = [
   ...TIPOS_DE_ARTEFATO.map((tipo) => ({ id: tipo, rotulo: NOME_DA_FERRAMENTA[tipo] })),
 ]
 
-export const OPCOES_DE_ESTADO: readonly OpcaoDeFiltro<EstadoFiltrado>[] = [{ id: 'todos', rotulo: 'Todos os estados' }, ...ESTADOS_DE_ENTREGA.map((estado) => ({ id: estado, rotulo: SELO_DA_ENTREGA[estado] }))]
+/** O filtro de estado dos criados: a versão adaptada nunca é `substituida` (só o lote de correção é), então essa opção não existe aqui, mesmo com o selo no `Record`. */
+export const OPCOES_DE_ESTADO: readonly OpcaoDeFiltro<EstadoFiltrado>[] = [
+  { id: 'todos', rotulo: 'Todos os estados' },
+  ...ESTADOS_DE_ENTREGA.filter((estado) => estado !== 'substituida').map((estado) => ({ id: estado, rotulo: SELO_DA_ENTREGA[estado] })),
+]
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 

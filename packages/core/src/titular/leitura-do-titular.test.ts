@@ -54,13 +54,16 @@ describe('LEITURAS_DO_ARQUIVO: a forma das leituras', () => {
     expect(daCompleta('entrega')).toMatch(/\bt\.justificativa\b/)
   })
 
-  it('a correção do aluno só sai do banco com o lote aprovado: cada número e o diagnóstico passam pelo `case` da entrega', () => {
+  it('a correção do aluno só sai do banco com o lote aprovado, ou aprovado e depois substituído (o aluno o leu): cada número e o diagnóstico passam pelo `case` da entrega, e cada estado é nomeado, sem `else`', () => {
     const dialeto = new PgDialect()
     const [doAluno] = LEITURAS_DO_ARQUIVO['correcao']?.consultas({ ...alvo, versao: 'completa' }) ?? []
     const instrucao = dialeto.sqlToQuery(doAluno ?? ({} as never)).sql
     for (const coluna of ['acertos', 'total', 'em_branco', 'por_habilidade', 'destaques', 'corrigida_em']) {
-      expect(instrucao, coluna).toMatch(new RegExp(`case when e\\.estado = 'aprovada' then t\\.${coluna} end as ${coluna}`))
+      expect(instrucao, coluna).toMatch(new RegExp(`case when e\\.estado in \\('aprovada', 'substituida'\\) then t\\.${coluna} end as ${coluna}`))
     }
+    // Os quatro estados têm a situação nomeada, e o que o `select` não conhece não vira "em validação": sem `else`.
+    expect(instrucao).toContain("case e.estado when 'aprovada' then 'aprovada_pelo_professor' when 'substituida' then 'substituida_por_nova_correcao' when 'rejeitada' then 'rejeitada_pelo_professor' when 'pendente' then 'em_validacao_pelo_professor' end as situacao")
+    expect(instrucao).not.toMatch(/\belse\b/)
     expect(instrucao).toMatch(/join entrega e on e\.escola_id = t\.escola_id and e\.id = t\.entrega_id/)
   })
 
@@ -141,6 +144,23 @@ describe('LEITURAS_DO_ARQUIVO: a forma das leituras', () => {
     expect(Object.keys(LEITURAS_DO_ARQUIVO.resposta_atividade?.fora ?? {})).toContain('registrada_por')
     expect(LEITURAS_DO_ARQUIVO.resposta_atividade?.colunas).not.toContain('registrada_por')
     expect(LEITURAS_DO_ARQUIVO.atividade_aplicada?.colunas).toEqual(expect.arrayContaining(['modo', 'versoes']))
+  })
+
+  it('correcao-e-atencao 1.0: a contestação é do aluno (`trabalho_do_aluno`, pelo `aluno_id`) e o gabarito corrigido é registro de decisão do professor (pelo `corrigido_por`); o `select` de cada um lê exatamente as colunas que a lista declara', () => {
+    expect(CLASSIFICACAO_DAS_TABELAS.contestacao_de_questao).toEqual({ classe: 'categoria', categorias: ['trabalho_do_aluno'], arquivo: { entra: true, ligacao: ['aluno_id'] } })
+    expect(CLASSIFICACAO_DAS_TABELAS.gabarito_corrigido).toMatchObject({ classe: 'prazo_fixo', prazo: 'registro_de_decisao', arquivo: { entra: true, ligacao: ['corrigido_por'] } })
+    for (const tabela of ['contestacao_de_questao', 'gabarito_corrigido']) {
+      expect(colunasLidas(tabela), tabela).toEqual((LEITURAS_DO_ARQUIVO[tabela]?.colunas ?? []).map((coluna) => `t.${coluna}`))
+      // As duas versões leem a tabela: a da coordenação é a única que o titular sem conta ativa recebe (a exceção declarada, art. 18).
+      expect(LEITURAS_DO_ARQUIVO[tabela]?.naVersao, tabela).toBeUndefined()
+    }
+  })
+
+  it('correcao-e-atencao 1.0: a contestação sai sem quem decidiu e sem a ligação com o gabarito corrigido, e o gabarito corrigido sai sem quem corrigiu: as duas colunas de pessoa estão em `fora` e fora de `colunas`', () => {
+    expect(Object.keys(LEITURAS_DO_ARQUIVO.contestacao_de_questao?.fora ?? {}).sort()).toEqual(['aluno_id', 'decidida_por', 'escola_id', 'gabarito_corrigido_id'])
+    expect(LEITURAS_DO_ARQUIVO.contestacao_de_questao?.colunas).toEqual(['id', 'ano_letivo_id', 'atividade_aplicada_id', 'questao', 'alternativa', 'criada_em', 'estado', 'decidida_em', 'justificativa'])
+    expect(Object.keys(LEITURAS_DO_ARQUIVO.gabarito_corrigido?.fora ?? {}).sort()).toEqual(['corrigido_por', 'escola_id'])
+    expect(LEITURAS_DO_ARQUIVO.gabarito_corrigido?.colunas).toEqual(['id', 'ano_letivo_id', 'artefato_id', 'questao', 'alternativa', 'anterior', 'corrigido_em'])
   })
 
   describe('a leitura por alvo da auditoria (D85, acesso-e-convites 11.0)', () => {

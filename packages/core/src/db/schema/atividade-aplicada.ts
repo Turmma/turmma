@@ -91,6 +91,8 @@ export const atividadeAplicada = pgTable(
     uniqueIndex('atividade_aplicada_segunda_chamada_aberta_unica').on(tabela.escolaId, tabela.segundaChamadaDe).where(sql`${tabela.estado} = 'aberta' and ${tabela.segundaChamadaDe} is not null`),
     index('atividade_aplicada_prova_aberta_idx').on(tabela.fechaEm).where(sql`${tabela.avaliativa} and ${tabela.estado} = 'aberta' and ${tabela.fechaEm} is not null`),
     index('atividade_aplicada_turma_idx').on(tabela.escolaId, tabela.turmaId, tabela.id),
+    // As aplicações de um artefato (correcao-e-atencao, 1.0): a correção do gabarito acha todas, a original e as adaptadas, pelo artefato.
+    index('atividade_aplicada_artefato_idx').on(tabela.escolaId, tabela.artefatoId),
     check('atividade_aplicada_estado_valido', sql`${tabela.estado} in ('aberta', 'encerrada')`),
     check('atividade_aplicada_janela_inteira', sql`(${tabela.abreEm} is null) = (${tabela.fechaEm} is null)`),
     check('atividade_aplicada_janela_ordenada', sql`${tabela.abreEm} is null or ${tabela.abreEm} < ${tabela.fechaEm}`),

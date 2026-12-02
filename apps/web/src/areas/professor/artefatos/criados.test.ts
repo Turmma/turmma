@@ -1,6 +1,6 @@
 import type { ArtefatoResumido, EstadoDeEntrega } from '@educa/shared'
 import { describe, expect, it } from 'vitest'
-import { agruparPorTurma, enderecoComFiltros, filter, filtrosLigados, readFiltros, rotuloDeVerDocumentos, SEM_FILTROS, TITULO_DA_TURMA_SEM_NOME } from './criados'
+import { agruparPorTurma, enderecoComFiltros, FAMILIA_DA_ENTREGA, filter, filtrosLigados, OPCOES_DE_ESTADO, readFiltros, rotuloDeVerDocumentos, SELO_DA_ENTREGA, SEM_FILTROS, TITULO_DA_TURMA_SEM_NOME } from './criados'
 
 /**
  * O que a tela de Criados decide sem rede (telas do professor, 5.0; RF12): os filtros do endereço, o que cada um deixa passar, o
@@ -140,5 +140,16 @@ describe('rotuloDeVerDocumentos', () => {
     expect(rotuloDeVerDocumentos(12, true)).toBe('Ver 12 ou mais documentos')
     expect(rotuloDeVerDocumentos(0, false)).toBe('Ver a lista')
     expect(rotuloDeVerDocumentos(0, true)).toBe('Ver a lista')
+  })
+})
+
+describe('o selo da entrega (correcao-e-atencao, 1.0)', () => {
+  it('"Substituída" é o selo do lote que uma correção nova substituiu, em cinza (`info`); os outros três não mudam', () => {
+    expect(SELO_DA_ENTREGA).toEqual({ pendente: 'Esperando você', aprovada: 'Aprovada', rejeitada: 'Rejeitada', substituida: 'Substituída' })
+    expect(FAMILIA_DA_ENTREGA).toEqual({ pendente: 'pendente', aprovada: 'ok', rejeitada: 'erro', substituida: 'info' })
+  })
+
+  it('o filtro de estado dos criados não oferece "Substituída": só o lote de correção é substituído, e ele não está nesta lista', () => {
+    expect(OPCOES_DE_ESTADO.map((opcao) => opcao.rotulo)).toEqual(['Todos os estados', 'Esperando você', 'Aprovada', 'Rejeitada'])
   })
 })

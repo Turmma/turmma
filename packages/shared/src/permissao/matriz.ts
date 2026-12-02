@@ -163,11 +163,21 @@ export const RECURSOS = {
   /**
    * O lado do aluno na atividade (MVP, A3), só dele: `listar` é `GET /v1/minhas-atividades`; `ler_prova`, `responder`,
    * `enviar` e `ler_diagnostico` são `GET …/prova`, `PUT …/respostas/:questao`, `POST …/enviar` e `GET …/meu-diagnostico`. Na prova online
-   * (avaliacao-e-correcao): `comecar` é `POST …/comecar`; `ler_tempo`, `GET …/tempo`; `registrar_saida`, `POST …/saidas-da-aba`.
+   * (avaliacao-e-correcao): `comecar` é `POST …/comecar`; `ler_tempo`, `GET …/tempo`; `registrar_saida`, `POST …/saidas-da-aba`. Na correção do gabarito (correcao-e-atencao): `contestar` é `POST …/contestacoes`, a contestação de uma questão pelo próprio aluno.
    */
-  minha_atividade: ['listar', 'ler_prova', 'responder', 'enviar', 'ler_diagnostico', 'comecar', 'ler_tempo', 'registrar_saida'],
+  minha_atividade: ['listar', 'ler_prova', 'responder', 'enviar', 'ler_diagnostico', 'comecar', 'ler_tempo', 'registrar_saida', 'contestar'],
   /** A correção do lote (MVP, A3; D33, D56), do professor da turma: `ler` é `GET …/correcao`; `abrir_destaque`, o `POST …/destaques/:alunoId/abrir`. */
   correcao: ['ler', 'abrir_destaque'],
+  /**
+   * O gabarito depois da aprovação (correcao-e-atencao, 1.0; D56): `ler` é `GET /v1/atividades-aplicadas/:id/gabarito`; `corrigir`, `POST …/:id/gabarito`. Só o professor da turma e da disciplina. A coordenação e a rede
+   * nunca corrigem nem leem: corrigir o gabarito muda o resultado do aluno, e quem o aprova é o professor (regra 70, item 1).
+   */
+  gabarito: ['ler', 'corrigir'],
+  /**
+   * A contestação de questão (correcao-e-atencao, 1.0; D88), do lado do professor da turma: `ler` é `GET /v1/atividades-aplicadas/:id/contestacoes`; `recusar`, `POST /v1/contestacoes/:id/recusar`. O aluno contesta pela
+   * `minha_atividade`. A coordenação e a rede nunca a leem: só o arquivo do titular a leva à coordenação, na versão sem conta ativa.
+   */
+  contestacao: ['ler', 'recusar'],
   /**
    * `GET /v1/turmas/:id/desempenho` (MVP, A3): o professor lê a turma dele. A coordenação lê com finalidade e auditoria,
    * porque a resposta nomeia alunos (D34) e a turma numa disciplina é de um professor só (D45).
@@ -275,8 +285,10 @@ export const MATRIZ: { readonly [P in Papel]: CelulasDoPapel } = {
     artefato: { listar: 'nunca', ler: 'nunca', renomear: 'nunca', exportar: 'nunca', adaptar: 'nunca', trocar_habilidade: 'nunca' },
     entrega: { listar: 'nunca', decidir: 'nunca', aprovar_lote: 'nunca' },
     atividade_aplicada: { aplicar: 'nunca', listar: 'nunca', encerrar: 'nunca', janela: 'nunca', estender: 'nunca', acompanhar: 'nunca', segunda_chamada: 'nunca', imprimir: 'nunca', ler_folha: 'nunca', lancar: 'nunca', desfazer: 'nunca', ver_folhas: 'nunca' },
-    minha_atividade: { listar: 'nunca', ler_prova: 'nunca', responder: 'nunca', enviar: 'nunca', ler_diagnostico: 'nunca', comecar: 'nunca', ler_tempo: 'nunca', registrar_saida: 'nunca' },
+    minha_atividade: { listar: 'nunca', ler_prova: 'nunca', responder: 'nunca', enviar: 'nunca', ler_diagnostico: 'nunca', comecar: 'nunca', ler_tempo: 'nunca', registrar_saida: 'nunca', contestar: 'nunca' },
     correcao: { ler: 'nunca', abrir_destaque: 'nunca' },
+    gabarito: { ler: 'nunca', corrigir: 'nunca' },
+    contestacao: { ler: 'nunca', recusar: 'nunca' },
     desempenho_da_turma: { ler: 'nunca' },
     tutor: { enviar_mensagem: 'nunca', ler_conversa: 'nunca', ler_memoria: 'nunca' },
     sinal: { ler: 'nunca' },
@@ -324,8 +336,10 @@ export const MATRIZ: { readonly [P in Papel]: CelulasDoPapel } = {
     artefato: { listar: 'nunca', ler: 'nunca', renomear: 'nunca', exportar: 'nunca', adaptar: 'nunca', trocar_habilidade: 'nunca' },
     entrega: { listar: 'nunca', decidir: 'nunca', aprovar_lote: 'nunca' },
     atividade_aplicada: { aplicar: 'nunca', listar: 'nunca', encerrar: 'nunca', janela: 'nunca', estender: 'nunca', acompanhar: 'nunca', segunda_chamada: 'nunca', imprimir: 'nunca', ler_folha: 'nunca', lancar: 'nunca', desfazer: 'nunca', ver_folhas: 'nunca' },
-    minha_atividade: { listar: 'nunca', ler_prova: 'nunca', responder: 'nunca', enviar: 'nunca', ler_diagnostico: 'nunca', comecar: 'nunca', ler_tempo: 'nunca', registrar_saida: 'nunca' },
+    minha_atividade: { listar: 'nunca', ler_prova: 'nunca', responder: 'nunca', enviar: 'nunca', ler_diagnostico: 'nunca', comecar: 'nunca', ler_tempo: 'nunca', registrar_saida: 'nunca', contestar: 'nunca' },
     correcao: { ler: 'nunca', abrir_destaque: 'nunca' },
+    gabarito: { ler: 'nunca', corrigir: 'nunca' },
+    contestacao: { ler: 'nunca', recusar: 'nunca' },
     desempenho_da_turma: { ler: 'nominal_auditado' },
     tutor: { enviar_mensagem: 'nunca', ler_conversa: 'nunca', ler_memoria: 'nunca' },
     sinal: { ler: 'nunca' },
@@ -373,8 +387,10 @@ export const MATRIZ: { readonly [P in Papel]: CelulasDoPapel } = {
     artefato: { listar: 'turma_vinculada', ler: 'turma_vinculada', renomear: 'turma_vinculada', exportar: 'turma_vinculada', adaptar: 'turma_vinculada', trocar_habilidade: 'turma_vinculada' },
     entrega: { listar: 'turma_vinculada', decidir: 'turma_vinculada', aprovar_lote: 'turma_vinculada' },
     atividade_aplicada: { aplicar: 'turma_vinculada', listar: 'turma_vinculada', encerrar: 'turma_vinculada', janela: 'turma_vinculada', estender: 'turma_vinculada', acompanhar: 'turma_vinculada', segunda_chamada: 'turma_vinculada', imprimir: 'turma_vinculada', ler_folha: 'turma_vinculada', lancar: 'turma_vinculada', desfazer: 'turma_vinculada', ver_folhas: 'turma_vinculada' },
-    minha_atividade: { listar: 'nunca', ler_prova: 'nunca', responder: 'nunca', enviar: 'nunca', ler_diagnostico: 'nunca', comecar: 'nunca', ler_tempo: 'nunca', registrar_saida: 'nunca' },
+    minha_atividade: { listar: 'nunca', ler_prova: 'nunca', responder: 'nunca', enviar: 'nunca', ler_diagnostico: 'nunca', comecar: 'nunca', ler_tempo: 'nunca', registrar_saida: 'nunca', contestar: 'nunca' },
     correcao: { ler: 'turma_vinculada', abrir_destaque: 'turma_vinculada' },
+    gabarito: { ler: 'turma_vinculada', corrigir: 'turma_vinculada' },
+    contestacao: { ler: 'turma_vinculada', recusar: 'turma_vinculada' },
     desempenho_da_turma: { ler: 'turma_vinculada' },
     tutor: { enviar_mensagem: 'nunca', ler_conversa: 'nunca', ler_memoria: 'nunca' },
     sinal: { ler: 'turma_vinculada' },
@@ -422,8 +438,10 @@ export const MATRIZ: { readonly [P in Papel]: CelulasDoPapel } = {
     artefato: { listar: 'nunca', ler: 'nunca', renomear: 'nunca', exportar: 'nunca', adaptar: 'nunca', trocar_habilidade: 'nunca' },
     entrega: { listar: 'nunca', decidir: 'nunca', aprovar_lote: 'nunca' },
     atividade_aplicada: { aplicar: 'nunca', listar: 'nunca', encerrar: 'nunca', janela: 'nunca', estender: 'nunca', acompanhar: 'nunca', segunda_chamada: 'nunca', imprimir: 'nunca', ler_folha: 'nunca', lancar: 'nunca', desfazer: 'nunca', ver_folhas: 'nunca' },
-    minha_atividade: { listar: 'proprio', ler_prova: 'proprio', responder: 'proprio', enviar: 'proprio', ler_diagnostico: 'proprio', comecar: 'proprio', ler_tempo: 'proprio', registrar_saida: 'proprio' },
+    minha_atividade: { listar: 'proprio', ler_prova: 'proprio', responder: 'proprio', enviar: 'proprio', ler_diagnostico: 'proprio', comecar: 'proprio', ler_tempo: 'proprio', registrar_saida: 'proprio', contestar: 'proprio' },
     correcao: { ler: 'nunca', abrir_destaque: 'nunca' },
+    gabarito: { ler: 'nunca', corrigir: 'nunca' },
+    contestacao: { ler: 'nunca', recusar: 'nunca' },
     desempenho_da_turma: { ler: 'nunca' },
     tutor: { enviar_mensagem: 'proprio', ler_conversa: 'proprio', ler_memoria: 'proprio' },
     sinal: { ler: 'nunca' },
