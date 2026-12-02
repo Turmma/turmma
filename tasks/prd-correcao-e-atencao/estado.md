@@ -1,9 +1,9 @@
 # Estado da execução — correcao-e-atencao
 
 ## Agora
-- **Espero:** o `RELATÓRIO` da linha 1 (`Implementador`/`Mesa`, checkout `educaia--speccorrecao-e-atencao--l1`, ambiente 1): tarefa 1.0 (grande), retomada às ~21:05 com o diagnóstico do `Arquiteto` (`.processo/ordens/diagnostico-1.md` do checkout: a variante `substituida` em `approval.ts`; não é desenho) e a ordem `1_task-r2.md`; é a 3ª tentativa do `revisor-geral`. As outras 12 esperam a 1.0.
+- **Espero:** o `RELATÓRIO` da linha 1 (`Implementador`/`Mesa`, checkout `…--l1`, ambiente 1): tarefa 2.0 (pequena), 1ª tentativa, desde 01/12 21:03; e o da linha 2 (`Implementador 2`/`Mesa 2`, checkout `…--l2`, andar do Maestri, ambiente 2): tarefa 3.0 (grande), 1ª tentativa, desde 01/12 21:03. A 4.0 espera as duas.
 - **Devo ainda:** a linha 1 não é andar do Maestri (o `floor create` falhou, abaixo): no fim, sai com `git worktree remove` e `git branch -d`, não com `maestri floor delete`. Abrir outra linha do mesmo jeito se o Maestri continuar falhando.
-- **Base:** `spec/correcao-e-atencao` em `689c036a` (merge da `develop` com a correção de processo)
+- **Base:** `spec/correcao-e-atencao` em `1f303d1b` (depois da 1.0)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |

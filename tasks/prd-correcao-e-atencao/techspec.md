@@ -68,6 +68,12 @@ A lista das atividades da turma ganha `gabaritoDesatualizado` e a contagem de ab
 `contestacao.recusar` (professor `turma_vinculada`), `minha_atividade.contestar` (aluno); coordenação e rede `nunca`.
 Códigos novos: `JA_CONTESTADA`, `CONTESTACAO_JA_DECIDIDA`, `GABARITO_JA_E_ESTE`.
 
+**`quaseTodosAcertaram` e o destaque (3.0; D88).** `porQuestao[].quaseTodosAcertaram` é booleano e vem em toda questão do lote novo (o gravado antes da F6d não o tem: o campo é opcional no contrato). É `true` com
+`FRACAO_QUE_E_QUASE_TODOS` (0,9) dos corrigidos acertando e ao menos `MINIMO_DE_CORRIGIDOS_PARA_QUASE_TODOS` (5) corrigidos; o corrigido é o denominador, não a turma. A função `quaseTodosAcertaram` (`packages/core`) é a única que o calcula, e
+o `GET …/correcao` e o `apresentado` o recebem de `resumoDoLote`. `destaquesDaTentativa` não recebe mais o lote nem compara o aluno com os colegas: `acertosDoLote`, `errouOndeATurmaAcertou` e as constantes
+`MINIMO_DE_QUESTOES_QUE_A_TURMA_ACERTOU` e `FRACAO_DE_ERROS_ONDE_A_TURMA_ACERTOU` saem. Como a questão anulada só causava o `padrao_de_erro` por esse caminho, saem também a frase "Questão anulada conta como erro: se este
+destaque vem dela…" e a pista "Há questão anulada: pode ser a sua decisão" (`EXPLICACAO_DO_PADRAO_COM_ANULADA`, `PISTA_DO_PADRAO_COM_ANULADA`); a coluna "Anuladas" fica. O padrão de erro diz "A mesma alternativa em todas as questões respondidas."
+
 ## 5. Fluxo
 
 **Alcance antes de tudo** (regra 10, item 6): em toda rota, o alcance (escola, ano em curso, vínculo confirmado aberto na

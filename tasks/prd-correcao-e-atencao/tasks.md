@@ -21,12 +21,12 @@ F6d-b (a contestação) foi oferecido; o Joaquim manteve uma spec só (pelo Orqu
   - [x] 2.2 Governança: `aprovada` e `substituida`; o `geradoPorIa` sem o recorrigido
   - [x] 2.3 Testes, com os lotes semeados por SQL
 
-- [ ] **3.0 — Os destaques do lote seguem a D88, e o relatório por questão diz "Quase todos acertaram"**
-  - [ ] 3.1 Sai `errouOndeATurmaAcertou` do destaque
-  - [ ] 3.2 `quaseTodosAcertaram` no relatório por questão e no `apresentado`
-  - [ ] 3.3 "Quase todos acertaram" em `Aprovar`
-  - [ ] 3.4 Os textos que falam da turma acertando
-  - [ ] 3.5 Testes
+- [x] **3.0 — Os destaques do lote seguem a D88, e o relatório por questão diz "Quase todos acertaram"**
+  - [x] 3.1 Sai `errouOndeATurmaAcertou` do destaque
+  - [x] 3.2 `quaseTodosAcertaram` no relatório por questão e no `apresentado`
+  - [x] 3.3 "Quase todos acertaram" em `Aprovar`
+  - [x] 3.4 Os textos que falam da turma acertando
+  - [x] 3.5 Testes
 
 - [ ] **4.0 — "Corrigir de novo" recorrige o lote pelo gabarito efetivo**
   - [ ] 4.1 `gabaritoEfetivo` e `gabaritoDoLote`

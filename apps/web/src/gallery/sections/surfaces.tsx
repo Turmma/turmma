@@ -29,7 +29,7 @@ const REGISTROS: readonly Registro[] = [
   { id: 'r3', oQue: 'Atividade de estequiometria', funcao: 'conversa_e_ferramentas', turma: '1ºA', aprovacao: { estado: 'rejeitada', por: 'Camila Souza', quando: QUANDO, motivo: 'A questão 3 não é do capítulo 7.' } },
 ]
 
-const DESTAQUES = ['Ana B. · em branco', 'Caio M. · muito abaixo do histórico', 'Questão 7 · erro em 28 de 32', 'Davi R. · em branco', 'Elis T. · padrão de erro', 'Fábio L. · em branco']
+const DESTAQUES = ['Ana B. · em branco', 'Caio M. · muito abaixo do histórico', 'Gil P. · a mesma alternativa em todas', 'Davi R. · em branco', 'Elis T. · padrão de erro', 'Fábio L. · em branco']
 
 const COLUNAS_SEM_MENU: readonly [TableColumn<Registro>, ...TableColumn<Registro>[]] = [
   { chave: 'oQue', titulo: 'O quê', celula: (registro) => registro.oQue },

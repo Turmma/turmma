@@ -97,7 +97,8 @@ para rodadas de correção.
 | `frontend-reviewer` | APROVADO na 2ª passada | A ordem e a rolagem do Tutor do aluno, os estados do "Na turma" do Artefato: corrigidos (W) |
 
 O destaque `padrao_de_erro`, que compara o aluno com a turma, foi julgado pelo `conformidade-reviewer`: é fato daquela
-tentativa, mostrado só ao professor para obrigá-lo a abrir antes de aprovar, e não perfilização.
+tentativa, mostrado só ao professor para obrigá-lo a abrir antes de aprovar, e não perfilização. *(Superado pela D88: a
+comparação com a turma saiu do destaque; ver a lista de limiares abaixo.)*
 
 **Revisão da fase 4** (governança, agentes e Analista)
 
@@ -147,9 +148,10 @@ Limiares que os pacotes escolheram e que são **decisão de produto em aberto** 
   volta a uma questão ou página em que já pediu ajuda.
 - Destaques da correção: `em_branco`, nenhuma questão respondida; `fora_do_historico`, taxa de acertos 40 pontos ou mais
   acima ou abaixo do histórico aprovado do aluno na disciplina (até 10 lotes, somando ao menos 5 questões, atividade
-  com ao menos 3); `padrao_de_erro`, quatro ou mais respostas todas na mesma alternativa com algum erro, ou erro em
-  metade ou mais das questões que 90% dos colegas acertaram (com 5 ou mais colegas corrigidos e 2 ou mais questões
-  assim). Este último compara o aluno com a turma para destacá-lo ao professor: vale o Joaquim olhar.
+  com ao menos 3); `padrao_de_erro`, quatro ou mais respostas todas na mesma alternativa com algum erro. *Superado pela
+  D88 (correcao-e-atencao, 3.0):* o segundo critério do MVP, erro em metade ou mais das questões que 90% dos colegas
+  acertaram, comparava o aluno com a turma e **saiu**; a questão que 90% dos corrigidos acertaram (com 5 ou mais) virou o
+  fato "Quase todos acertaram" no relatório por questão, sem marcar aluno.
 
 Para os pacotes das fases 3 e 4, o que os revisores já pediram:
 - **A (atividade e correção):** `aprovar-lote` monta `apresentado` e `aberto` das linhas de `correcao` no servidor;

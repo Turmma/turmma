@@ -125,8 +125,8 @@ describe('correção de objetiva e validação do lote', () => {
         { habilidade: HABILIDADE_DAS_TRES_PRIMEIRAS, acertos: 8, total: 12 },
         { habilidade: HABILIDADE_DAS_DUAS_ULTIMAS, acertos: 3, total: 8 },
       ])
-      expect(lote.resumo.porQuestao[2]).toEqual({ numero: 3, habilidade: HABILIDADE_DAS_TRES_PRIMEIRAS, gabarito: 2, acertos: 2, porAlternativa: [0, 0, 2, 1], emBranco: 1 })
-      expect(lote.resumo.porQuestao[4]).toEqual({ numero: 5, habilidade: HABILIDADE_DAS_DUAS_ULTIMAS, gabarito: 0, acertos: 1, porAlternativa: [1, 2, 0, 0], emBranco: 1 })
+      expect(lote.resumo.porQuestao[2]).toEqual({ numero: 3, habilidade: HABILIDADE_DAS_TRES_PRIMEIRAS, gabarito: 2, acertos: 2, porAlternativa: [0, 0, 2, 1], emBranco: 1, quaseTodosAcertaram: false })
+      expect(lote.resumo.porQuestao[4]).toEqual({ numero: 5, habilidade: HABILIDADE_DAS_DUAS_ULTIMAS, gabarito: 0, acertos: 1, porAlternativa: [1, 2, 0, 0], emBranco: 1, quaseTodosAcertaram: false })
 
       expect(lote.destaques).toEqual([{ alunoId: turma.bia.usuarioId, nome: 'Aluna Sintética Bia Souza', acertos: 0, total: 5, emBranco: 5, motivos: ['em_branco'], abertoEm: null }])
       // As duas alunas com o mesmo nome aparecem, cada uma com o id e o resultado dela, em ordem de nome.
@@ -143,6 +143,27 @@ describe('correção de objetiva e validação do lote', () => {
       expect(erro(await rotas.correcao(escola.professora, aberta))).toEqual({ status: 404, codigo: 'NAO_ENCONTRADO' })
       await rotas.encerrar(escola.professora, aberta)
       expect(erro(await rotas.correcao(escola.professora, aberta))).toEqual(erro(await rotas.correcao(escola.professora, randomUUID())))
+    })
+  })
+
+  describe('o destaque não compara o aluno com a turma (D88)', () => {
+    it('com 9 de 10 corrigidos acertando tudo, quem erra as cinco questões com alternativas variadas não é destacado, e a lista das outras o traz sem motivo nenhum', async () => {
+      const turma = await turmaNova()
+      const { professora } = turma.escola
+      // Mais cinco alunos na turma: são dez corrigidos, nove acertam as cinco questões e Davi erra as cinco, cada uma com uma alternativa (nenhuma "mesma alternativa em todas").
+      const outros = await alunosComSessao(bancada, turma.escola, turma.escola.turma, ['Aluna Sintética Eva', 'Aluno Sintético Gil', 'Aluna Sintética Ila', 'Aluno Sintético Leo', 'Aluna Sintética Mia'])
+      const quemAcerta = [turma.caio, turma.ana1, turma.ana2, turma.bia, ...outros]
+      const { id } = await atividadeRespondida(turma, [...quemAcerta.map((aluno) => [aluno, [...GABARITO_DE_TESTE]] as const), [turma.davi, [1, 2, 3, 0, 1]] as const])
+
+      const lote = await lerCorrecao(professora, id)
+      expect(lote.resumo.corrigidos).toBe(10)
+      // Na regra antiga, Davi sairia com `padrao_de_erro`: são nove colegas, cinco questões que a turma acertou e cinco erros.
+      expect(lote.destaques).toEqual([])
+      const davi = lote.outras.find((correcao) => correcao.alunoId === turma.davi.usuarioId)
+      expect(davi).toMatchObject({ acertos: 0, total: 5, emBranco: 0 })
+      expect(davi).not.toHaveProperty('motivos')
+      // O fato continua sendo da questão: as cinco têm 9 de 10, e a lista dos destacados segue vazia.
+      expect(lote.resumo.porQuestao.map((questao) => [questao.acertos, questao.quaseTodosAcertaram])).toEqual([[9, true], [9, true], [9, true], [9, true], [9, true]])
     })
   })
 
@@ -247,6 +268,37 @@ describe('correção de objetiva e validação do lote', () => {
       expect(await lerCorrecao(professora, id)).toMatchObject({ entrega: { estado: 'aprovada' }, podeAprovar: false, validacao: { id: validacao?.id } })
       // Aprovar não cria nota: a tabela não existe, e a aprovação não a faria existir (D46).
       expect(await sql(`select table_name from information_schema.tables where table_name in ('nota', 'boletim')`)).toEqual([])
+    })
+
+    it('o `apresentado` gravado traz o mesmo `quaseTodosAcertaram` que `GET …/correcao`: uma questão com o fato (5 de 5), outra sem (4 de 5), e nenhum aluno destacado por ele (D88; RF1)', async () => {
+      const turma = await turmaNova()
+      const { professora } = turma.escola
+      // Cinco corrigidos (o mínimo): todos acertam as quatro primeiras; na quinta (gabarito 0), quatro acertam e a Davi marca a 1. Ninguém tem a mesma alternativa em todas, nem prova em branco: nada é destacado.
+      const [caio, ana1, ana2, bia, davi] = [turma.caio, turma.ana1, turma.ana2, turma.bia, turma.davi]
+      const { id, entregaId } = await atividadeRespondida(turma, [
+        [caio, [...GABARITO_DE_TESTE]],
+        [ana1, [...GABARITO_DE_TESTE]],
+        [ana2, [...GABARITO_DE_TESTE]],
+        [bia, [...GABARITO_DE_TESTE]],
+        [davi, [0, 1, 2, 3, 1]],
+      ])
+      const mostrado = await lerCorrecao(professora, id)
+      expect(mostrado.destaques).toEqual([])
+      expect(mostrado.resumo.porQuestao.map((questao) => [questao.numero, questao.acertos, questao.quaseTodosAcertaram])).toEqual([
+        [1, 5, true],
+        [2, 5, true],
+        [3, 5, true],
+        [4, 5, true],
+        [5, 4, false],
+      ])
+
+      expect((await aprovarOLote(rotas, professora, id)).status).toBe(200)
+      const [validacao] = await sql<{ apresentado: { resumo: { porQuestao: { numero: number; quaseTodosAcertaram?: boolean }[] }; destaques: unknown[] } }>('select apresentado from validacao_do_lote where entrega_id = $1', [entregaId])
+      expect(validacao?.apresentado.resumo).toEqual(mostrado.resumo)
+      expect(validacao?.apresentado.resumo.porQuestao.map((questao) => questao.quaseTodosAcertaram)).toEqual([true, true, true, true, false])
+      expect(validacao?.apresentado.destaques).toEqual([])
+      // A correção do aluno que errou a quinta não carrega marca: o fato é da questão, e a linha do aluno só tem os acertos e as contagens (D88).
+      expect(JSON.stringify(mostrado.outras.find((correcao) => correcao.alunoId === davi.usuarioId))).not.toMatch(/quase|turma|colega/i)
     })
 
     it('o cliente que manda apresentado, aberto ou qualquer campo no corpo é recusado, e nada é gravado', async () => {

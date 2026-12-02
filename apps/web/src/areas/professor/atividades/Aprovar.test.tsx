@@ -704,44 +704,52 @@ describe('Revisar a correção: como a resposta entrou e as anuladas, no lote da
     expect(dialogo.textContent).toContain('Como entrou: lida.')
   })
 
-  it('o padrão de erro de um lote com questão anulada diz que pode ser a decisão da professora; sem anulada no lote, a frase não vem', async () => {
+  it('o padrão de erro de um lote com questão anulada diz só o que ele é, na lista e no painel: nem a pista da anulada, nem a frase da decisão, nem a turma (D88)', async () => {
     const rede = fakeNetwork()
-    const doBruno = (anulada: boolean) => () => ok({ ...abertura(BRUNO, 'Bruno Sintético'), destaque: { ...abertura(BRUNO, 'Bruno Sintético').destaque, motivos: ['padrao_de_erro'], origem: ORIGENS[BRUNO] }, respostas: [{ questao: 1, alternativa: null, gabarito: 1, correta: false, ...(anulada ? { anulada: true } : {}) }] })
-    instalar(rede, () => ok(lotePapel({ abertos: [BRUNO], padrao: true })), { [BRUNO]: doBruno(true) })
-    montar(`ver=${BRUNO}`)
-    const dialogo = await screen.findByRole('dialog', { name: 'Correção de Bruno Sintético' })
-    expect(await within(dialogo).findByText(/Questão anulada conta como erro: se este destaque vem dela, ele aponta a sua decisão de anular, e não o aluno\./)).toBeTruthy()
-    expect(dialogo.textContent).toContain('conferida nas questões 3 e 7')
-  })
-
-  it('na lista, só o padrão de erro de um lote com questão anulada leva a pista curta "pode ser a sua decisão"; os outros motivos e o lote sem anulada, não', async () => {
-    const PISTA = 'Há questão anulada: pode ser a sua decisão'
-    const vezes = () => document.body.textContent.split(PISTA).length - 1
-    const rede = fakeNetwork()
-    instalar(rede, () => ok(lotePapel({ padrao: true })))
-    montar()
-    await screen.findByRole('group', { name: 'Números da correção' })
-    expect(vezes()).toBe(1)
-    cleanup()
-    const sem = lotePapel({ padrao: true })
-    const outra = fakeNetwork()
-    instalar(outra, () => ok({ ...sem, resumo: { ...sem.resumo, porQuestao: sem.resumo.porQuestao.map((questao) => Object.fromEntries(Object.entries(questao).filter(([chave]) => chave !== 'anuladas')) as typeof questao) } }))
-    montar()
-    await screen.findByRole('group', { name: 'Números da correção' })
-    expect(vezes()).toBe(0)
-  })
-
-  it('sem questão anulada no lote, o padrão de erro não leva a frase da decisão', async () => {
-    const rede = fakeNetwork()
-    const sem = lotePapel({ abertos: [BRUNO], padrao: true })
-    instalar(rede, () => ok({ ...sem, resumo: { ...sem.resumo, porQuestao: sem.resumo.porQuestao.map((questao) => Object.fromEntries(Object.entries(questao).filter(([chave]) => chave !== 'anuladas')) as typeof questao) } }), {
+    instalar(rede, () => ok(lotePapel({ abertos: [BRUNO], padrao: true })), {
       [BRUNO]: () => ok({ ...abertura(BRUNO, 'Bruno Sintético'), destaque: { ...abertura(BRUNO, 'Bruno Sintético').destaque, motivos: ['padrao_de_erro'], origem: ORIGENS[BRUNO] } }),
     })
     montar(`ver=${BRUNO}`)
     const dialogo = await screen.findByRole('dialog', { name: 'Correção de Bruno Sintético' })
     await within(dialogo).findByRole('table', { name: 'Respostas de Bruno Sintético' })
-    expect(dialogo.textContent).toContain('A mesma alternativa em todas as questões')
-    expect(dialogo.textContent).not.toContain('Questão anulada conta como erro')
+    expect(dialogo.textContent).toContain('A mesma alternativa em todas as questões respondidas.')
+    expect(dialogo.textContent).toContain('conferida nas questões 3 e 7')
+    // A lista de trás, com o lote que tem anulada e o destaque de padrão de erro, também não leva a pista.
+    expect(document.body.textContent).toContain('Padrão de erro para conferir')
+    expect(document.body.textContent).not.toMatch(/anulada conta como erro|Há questão anulada|pode ser a sua decisão|turma acertou|quase toda a turma/i)
+  })
+
+  it('o resumo por questão diz "Quase todos acertaram" em texto na linha da questão que tem o fato, e nenhuma linha de aluno ganha marca por ele', async () => {
+    const rede = fakeNetwork()
+    const base = lote()
+    const questao = base.resumo.porQuestao[0]
+    if (questao === undefined) throw new Error('o lote sem questão')
+    // A questão 1: 27 de 28 acertaram. A 2: 20 de 28. Clara (1 de 2) errou justamente a 1, a que quase todos acertaram.
+    const comFato = { ...base, resumo: { ...base.resumo, porQuestao: [{ ...questao, acertos: 27, quaseTodosAcertaram: true }, { ...questao, numero: 2, quaseTodosAcertaram: false }] } }
+    instalar(rede, () => ok(comFato))
+    const usuario = userEvent.setup()
+    montar('aba=resumo')
+    const tabela = await screen.findByRole('table', { name: 'Acertos por questão' })
+    expect(celulas(tabela)).toMatchObject({ '1': expect.arrayContaining(['27 de 28 · Quase todos acertaram']), '2': expect.arrayContaining(['20 de 28']) })
+    expect(within(tabela).getAllByText(/Quase todos acertaram/)).toHaveLength(1)
+
+    // Nenhum aluno leva a marca: nem na lista dos destaques, nem na tabela das outras, onde está Clara.
+    await usuario.click(screen.getByRole('tab', { name: 'Outras' }))
+    const outras = await screen.findByRole('table', { name: 'As outras correções' })
+    expect(outras.textContent).toContain('Clara Sintética')
+    expect(outras.textContent).not.toMatch(/Quase todos|turma|colegas/i)
+    await usuario.click(screen.getByRole('tab', { name: 'Destaques' }))
+    const regiao = await screen.findByRole('region', { name: 'Abra estes 2 antes de aprovar' })
+    expect(regiao.textContent).not.toMatch(/Quase todos|turma|colegas/i)
+  })
+
+  it('o lote de antes da F6d, sem `quaseTodosAcertaram`, mostra só os acertos da questão', async () => {
+    const rede = fakeNetwork()
+    instalar(rede)
+    montar('aba=resumo')
+    const tabela = await screen.findByRole('table', { name: 'Acertos por questão' })
+    expect(celulas(tabela)['1']).toContain('20 de 28')
+    expect(tabela.textContent).not.toContain('Quase todos acertaram')
   })
 
   it('a prova no papel não mostra "Saiu da aba" nem o aviso dele: o lote dela não traz a contagem (D70, 17.0); a online avaliativa continua mostrando', async () => {

@@ -28,6 +28,7 @@ import { usePageTitle } from '../../../document-title'
 import {
   ABAS_DA_CORRECAO,
   abaDoEndereco,
+  acertaramNaQuestao,
   acertosDoAluno,
   APOIO_DAS_OUTRAS,
   AVISO_DA_REJEICAO_DO_LOTE,
@@ -42,7 +43,6 @@ import {
   enderecoDaCorrecao,
   estadoDoDestaque,
   explicacoesDoDestaque,
-  explicacoesDoDestaqueComAnulada,
   hasAnulada,
   hasOrigem,
   letraDaAlternativa,
@@ -90,13 +90,13 @@ const AVISO_DA_DECISAO: Partial<Record<ErrorCode, string>> = {
  * O que o painel ao lado mostra de um destaque aberto: por que ele foi destacado (em texto, como fato do trabalho), as
  * respostas do aluno questão a questão e o acerto dele nos lotes aprovados antes.
  */
-function DestaqueAberto({ aberto, comAnulada }: { aberto: DestaqueAbertoResponse; comAnulada: boolean }) {
+function DestaqueAberto({ aberto }: { aberto: DestaqueAbertoResponse }) {
   const origem = aberto.destaque.origem
   return (
     <div data-destaque-aberto="" className="flex min-w-0 flex-col gap-4">
       <div className="flex min-w-0 flex-col gap-1">
         <p className="text-sm font-medium break-words text-apoio">{motivosDoDestaque(aberto.destaque)}</p>
-        <p className="text-sm break-words text-apoio">{comAnulada ? explicacoesDoDestaqueComAnulada(aberto.destaque) : explicacoesDoDestaque(aberto.destaque)}</p>
+        <p className="text-sm break-words text-apoio">{explicacoesDoDestaque(aberto.destaque)}</p>
         <p className="text-sm break-words text-sutil">{acertosDoAluno(aberto.destaque)}</p>
         {origem !== undefined && <p className="text-sm break-words text-sutil">Como entrou: {textoDaOrigem(origem)}.</p>}
       </div>
@@ -267,7 +267,7 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
   }
 
   const { resumo, destaques, outras } = dados
-  // Só o lote da prova no papel traz a origem de cada aluno e, na questão que tem uma, as anuladas (prova-no-papel, 17.0): a coluna e a frase vêm juntas, ou nenhuma delas.
+  // Só o lote da prova no papel traz a origem de cada aluno e, na questão que tem uma, as anuladas (prova-no-papel, 17.0): a coluna "Anuladas" só existe com elas.
   const comOrigem = hasOrigem(dados)
   // Só o lote de avaliativa **online** traz as saídas da aba (D70): a coluna, o aviso fixo e a contagem no cartão vêm juntos, ou nenhum deles. O lote da prova no papel não as traz: não há aba de prova (17.0).
   const comSaidas = hasSaidaDaAba(dados)
@@ -306,7 +306,7 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
       <li key={destaque.alunoId} id={idDoDestaque(destaque.alunoId)} data-destaque={estado.aberto ? 'aberto' : 'fechado'} className="flex min-w-0 flex-col">
         <ListItem
           titulo={destaque.nome}
-          abaixo={detalheDoDestaque(destaque, { comAnulada, comSaidas })}
+          abaixo={detalheDoDestaque(destaque, { comSaidas })}
           fim={abrindo ? <StatusBadge familia="pendente">Abrindo…</StatusBadge> : estado.aberto ? <StatusBadge familia="ok">{estado.texto}</StatusBadge> : <StatusBadge familia="pendente">{estado.texto}</StatusBadge>}
           {...(acionavel ? { aoAcionar: () => openOuMostrar(destaque.alunoId) } : {})}
         />
@@ -415,7 +415,7 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
                   { chave: 'numero', titulo: 'Questão', celula: (questao) => String(questao.numero) },
                   { chave: 'habilidade', titulo: 'Habilidade', celula: (questao) => questao.habilidade?.codigo ?? ROTULO_SEM_HABILIDADE },
                   { chave: 'gabarito', titulo: 'Gabarito', celula: (questao) => letraDaAlternativa(questao.gabarito) },
-                  { chave: 'acertos', titulo: 'Acertaram', celula: (questao) => `${String(questao.acertos)} de ${String(resumo.corrigidos)}` },
+                  { chave: 'acertos', titulo: 'Acertaram', celula: (questao) => acertaramNaQuestao(questao, resumo.corrigidos) },
                   { chave: 'marcacoes', titulo: 'Marcaram', celula: (questao) => questao.porAlternativa.map((quantos, alternativa) => `${letraDaAlternativa(alternativa)}: ${String(quantos)}`).join(' · ') },
                   { chave: 'branco', titulo: 'Em branco', celula: (questao) => String(questao.emBranco) },
                   ...(comAnulada ? [{ chave: 'anuladas', titulo: 'Anuladas', celula: (questao: (typeof resumo.porQuestao)[number]) => textoDasAnuladas(questao.anuladas) }] : []),
@@ -450,7 +450,7 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
       {doPainel !== undefined && (
         <Sheet key={doPainel.alunoId} titulo={`Correção de ${doPainel.nome}`} aoFechar={closePainel} focoDeReserva={() => situacao.current?.focus()}>
           {doAberto !== undefined ? (
-            <DestaqueAberto aberto={doAberto} comAnulada={comAnulada} />
+            <DestaqueAberto aberto={doAberto} />
           ) : abrir.isError && abrir.variables === doPainel.alunoId ? (
             <div className="flex min-w-0 flex-col items-start gap-3">
               <p role="alert" className="rounded-controle bg-erro-cx p-3 break-words text-erro">

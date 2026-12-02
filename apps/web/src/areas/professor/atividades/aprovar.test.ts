@@ -11,7 +11,6 @@ import {
   estadoDoDestaque,
   detalheDoDestaque,
   explicacoesDoDestaque,
-  explicacoesDoDestaqueComAnulada,
   semCorrecao,
   letraDaAlternativa,
   motivosDoDestaque,
@@ -111,7 +110,7 @@ describe('aprovar a correção: os textos', () => {
   it('o motivo do destaque é dito como fato do trabalho, e não como juízo sobre o aluno', () => {
     expect(explicacoesDoDestaque({ motivos: ['em_branco'] })).toBe('Nenhuma questão foi respondida.')
     expect(explicacoesDoDestaque({ motivos: ['fora_do_historico', 'padrao_de_erro'] })).toBe(
-      'Os acertos ficaram bem acima ou bem abaixo dos que ele teve nas correções aprovadas desta disciplina. A mesma alternativa em todas as questões, ou erro em questões que quase toda a turma acertou.',
+      'Os acertos ficaram bem acima ou bem abaixo dos que ele teve nas correções aprovadas desta disciplina. A mesma alternativa em todas as questões respondidas.',
     )
     for (const texto of Object.values(textos.EXPLICACAO_DO_MOTIVO)) expect(texto).not.toMatch(/desatent|chut|preguiç|desinteress|colou|cola\b|dificuldade de aprend/i)
   })
@@ -319,28 +318,27 @@ describe('aprovar a correção da prova no papel: a origem, as anuladas e a deci
     expect(textos.resultadoDaQuestao({ alternativa: 1, correta: true })).toBe('Acertou')
   })
 
-  it('o padrão de erro, com questão anulada no lote, diz que pode ser a decisão dela, e só ele: nem o outro motivo nem o lote sem anulada', () => {
-    const padrao = { motivos: ['padrao_de_erro' as const] }
-    const base = explicacoesDoDestaque(padrao)
-    expect(explicacoesDoDestaqueComAnulada(padrao)).toBe(`${base} ${textos.EXPLICACAO_DO_PADRAO_COM_ANULADA}`)
-    expect(explicacoesDoDestaqueComAnulada({ motivos: ['em_branco' as const] })).toBe(textos.EXPLICACAO_DO_MOTIVO.em_branco)
-    expect(textos.EXPLICACAO_DO_PADRAO_COM_ANULADA).toContain('a sua decisão')
-    expect(textos.EXPLICACAO_DO_PADRAO_COM_ANULADA).not.toMatch(VOCABULARIO_PROIBIDO)
-    expect(textos.EXPLICACAO_DO_PADRAO_COM_ANULADA).not.toMatch(/suspeit|cola|fraude/i)
+  it('nenhum motivo de destaque compara o aluno com a turma, e o padrão de erro não fala da questão anulada (D88)', () => {
+    for (const texto of Object.values(textos.EXPLICACAO_DO_MOTIVO)) expect(texto).not.toMatch(/turma|colega|anulad|decisão/i)
+    expect(explicacoesDoDestaque({ motivos: ['padrao_de_erro'] })).toBe('A mesma alternativa em todas as questões respondidas.')
   })
 
-  it('o detalhe do destaque na lista junta, em ordem, o motivo, os acertos, como entrou, a pista da anulada (só o padrão de erro, só com anulada no lote) e as saídas da aba (só com a coluna)', () => {
+  it('o detalhe do destaque na lista junta, em ordem, o motivo, os acertos, como entrou e as saídas da aba (só com a coluna)', () => {
     const base = { ...destaque('01'), motivos: ['padrao_de_erro' as const], origem: { leitura: true, conferidas: [3, 7], manual: false } }
-    const sem = { comAnulada: false, comSaidas: false }
+    const sem = { comSaidas: false }
     const antes = detalheDoDestaque({ ...base, origem: undefined }, sem)
     expect(detalheDoDestaque(base, sem)).toBe(`${antes} · conferida nas questões 3 e 7`)
-    // A pista só vem com anulada no lote e padrão de erro, e fica depois de "como entrou".
-    expect(detalheDoDestaque(base, { ...sem, comAnulada: true })).toBe(`${antes} · conferida nas questões 3 e 7 · ${textos.PISTA_DO_PADRAO_COM_ANULADA}`)
-    expect(detalheDoDestaque({ ...base, motivos: ['em_branco' as const] }, { ...sem, comAnulada: true })).not.toContain(textos.PISTA_DO_PADRAO_COM_ANULADA)
     // As saídas da aba são da online: a coluna e o detalhe vêm juntos, depois de tudo.
-    expect(detalheDoDestaque({ ...base, origem: undefined, saidasDaAba: 3 }, { ...sem, comSaidas: true })).toBe(`${antes} · Saiu da aba: 3`)
-    expect(textos.PISTA_DO_PADRAO_COM_ANULADA).toContain('a sua decisão')
-    expect(textos.PISTA_DO_PADRAO_COM_ANULADA).not.toMatch(VOCABULARIO_PROIBIDO)
+    expect(detalheDoDestaque({ ...base, origem: undefined, saidasDaAba: 3 }, { comSaidas: true })).toBe(`${antes} · Saiu da aba: 3`)
+  })
+
+  it('"Quase todos acertaram" vai em texto na linha da questão, depois dos acertos, e a questão sem o fato diz só os acertos', () => {
+    expect(textos.QUASE_TODOS_ACERTARAM).toBe('Quase todos acertaram')
+    expect(textos.acertaramNaQuestao({ acertos: 9, quaseTodosAcertaram: true }, 10)).toBe('9 de 10 · Quase todos acertaram')
+    expect(textos.acertaramNaQuestao({ acertos: 8, quaseTodosAcertaram: false }, 10)).toBe('8 de 10')
+    // O lote de antes da F6d não traz o campo: continua como era.
+    expect(textos.acertaramNaQuestao({ acertos: 9 }, 10)).toBe('9 de 10')
+    expect(textos.QUASE_TODOS_ACERTARAM).not.toMatch(VOCABULARIO_PROIBIDO)
   })
 
   it('a faixa de números do papel diz de quem não tem correção sem falar em "abrir a atividade"', () => {

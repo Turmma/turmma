@@ -445,20 +445,18 @@ export { AulaRepository, CHAVE_DA_TRAVA_DO_VINCULO_DA_AULA, SemanaRepository } f
 export type { AlocacaoDaSemana, AnoDaSemana, EventoDaSemana, ItemDaSemana, RegistroDaSemana, VinculoDaSemana } from './semana/index.js'
 export {
   ANULADA,
-  acertosDoLote,
   corrigirTentativa,
   destaquesDaTentativa,
   DISTANCIA_DO_HISTORICO,
-  FRACAO_DA_TURMA_QUE_ACERTOU,
-  FRACAO_DE_ERROS_ONDE_A_TURMA_ACERTOU,
+  FRACAO_QUE_E_QUASE_TODOS,
   MAXIMO_DE_LOTES_NO_HISTORICO,
-  MINIMO_DE_COLEGAS_PARA_COMPARAR,
+  MINIMO_DE_CORRIGIDOS_PARA_QUASE_TODOS,
   MINIMO_DE_QUESTOES_NO_HISTORICO,
   MINIMO_DE_QUESTOES_PARA_COMPARAR_COM_O_HISTORICO,
-  MINIMO_DE_QUESTOES_QUE_A_TURMA_ACERTOU,
   MINIMO_DE_RESPOSTAS_PARA_MESMA_ALTERNATIVA,
+  quaseTodosAcertaram,
 } from './atividade/correcao-de-objetiva.js'
-export type { AcertosDoLote, CorrecaoCalculada, HistoricoAprovado, RespostaDaQuestao, RespostasDaTentativa, TentativaParaDestacar } from './atividade/correcao-de-objetiva.js'
+export type { CorrecaoCalculada, HistoricoAprovado, RespostaDaQuestao, RespostasDaTentativa, TentativaParaDestacar } from './atividade/correcao-de-objetiva.js'
 export { CorrecaoDeObjetivaRepository } from './atividade/correcao-de-objetiva.repository.js'
 export type { CorrecaoDoHistorico, NovaCorrecao } from './atividade/correcao-de-objetiva.repository.js'
 export { idDoLoteDaTela, loteCandidato, loteDaTela } from './atividade/lote-da-tela.js'
