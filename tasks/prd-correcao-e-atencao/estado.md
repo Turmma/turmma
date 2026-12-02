@@ -1,9 +1,9 @@
 # Estado da execução — correcao-e-atencao
 
 ## Agora
-- **Espero:** o `RELATÓRIO` da linha 1 (`Implementador`/`Mesa`, checkout `…--l1`, ambiente 1): tarefa 4.0 (grande), 1ª tentativa, desde 01/12 ~22:50; e o da linha 2 (`Implementador 2`/`Mesa 2`, checkout `…--l2`, ambiente 2): correção `2026-12-01-plano-da-trava-da-prova` (esteira vermelha em `9fe88d7`, execução 46789490901: o EXPLAIN de `apps/api/src/tutor/tutor-trava-da-prova.int.test.ts` não achou o índice da atividade aplicada pela turma), 1ª tentativa, desde ~23:05. A 5.0 e a 9.0 esperam a 4.0.
+- **Espero:** o `RELATÓRIO` da linha 1 (`Implementador`/`Mesa`, checkout `…--l1`, ambiente 1): tarefa 4.0 (grande), 1ª tentativa, desde 01/12 ~22:50. A linha 2 está ociosa: a 5.0 e a 9.0 esperam a 4.0.
 - **Devo ainda:** a linha 1 não é andar do Maestri (o `floor create` falhou, abaixo): no fim, sai com `git worktree remove` e `git branch -d`, não com `maestri floor delete`. Abrir outra linha do mesmo jeito se o Maestri continuar falhando. Ao `TODO.md`, no fechamento (do relatório da correção da vitrine): fixtures da API com o mesmo `apresentado` inválido; resumo da vitrine que não bate com o ao vivo (a foto da validação mostra); `afterEach` do relógio falso.
-- **Base:** `spec/correcao-e-atencao` em `421659dc` (depois da correção da vitrine); esteira rodando sobre ela, veredito no próximo encontro
+- **Base:** `spec/correcao-e-atencao` em `6a4dbf5a` (depois da correção do plano da trava da prova); a esteira sobre `421659d` é anterior a ela e deve vir vermelha pelo mesmo EXPLAIN; o veredito que vale é o desta base, no próximo encontro
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -12,6 +12,7 @@
 | 3.0 | `6b138294` | Sonnet 5.5 | test-engineer 2, demais 2 | linha 2; vitrine não abriu o lote (defeito anterior, vira a correção `2026-12-01-vitrine-apresentado-semeado`); divergência: frase e pista da anulada saem em vez de trocadas (techspec §4, cenarios §4), no TODO.md |
 | 2.0 | `f44418da` | Sonnet 5.5 | todos 2 | linha 1; sem tela |
 | correção `vitrine-apresentado-semeado` | `c6bc9b74` | Sonnet 5.5 | privacy, conformidade, frontend, tenancy, infra 1; test-engineer e revisor-geral 3 | linha 2; a semente da vitrine (`e2e/support/governanca.ts`) gravava `apresentado` antigo; não era dado real |
+| correção `plano-da-trava-da-prova` | `7ac3f1a6` | Sonnet 5.5 | test-engineer e revisor-geral 2; infra, tenancy, privacy, conformidade 1 | linha 2; esteira vermelha em `9fe88d7` (execução 46789490901): o EXPLAIN semeava aplicações sem artefato e o planejador entrava por `atividade_aplicada_artefato_idx`; só teste |
 
 ## Esperando o Joaquim
 ## O que falhou
