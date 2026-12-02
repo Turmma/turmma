@@ -265,10 +265,13 @@ describe('isolamento da atividade e da correção', () => {
         'lote da aplicação': () => new CorrecaoRepository(banco).loteDaAplicacao(corrigida.id),
         'lote por id': () => new CorrecaoRepository(banco).lote(corrigida.entregaId),
         'lote travado': () => new CorrecaoRepository(banco).lockLote(corrigida.entregaId),
-        'lote vigente': () => new CorrecaoDeObjetivaRepository(banco).hasLoteVigente(corrigida.id),
+        'lote vigente': async () => {
+          const { pendente, aprovado } = await new CorrecaoDeObjetivaRepository(banco).lotesVigentes(corrigida.id)
+          return pendente ?? aprovado
+        },
         'respostas da aplicação': () => new CorrecaoDeObjetivaRepository(banco).respostasPorAluno(corrigida.id),
         'correções do lote': () => new CorrecaoRepository(banco).correcoesDoLote(corrigida.entregaId),
-        'histórico aprovado': () => new CorrecaoDeObjetivaRepository(banco).historicoAprovado([a.aluno.usuarioId], a.quimica),
+        'histórico aprovado': () => new CorrecaoDeObjetivaRepository(banco).historicoAprovado([a.aluno.usuarioId], a.quimica, { antes: new Date(Date.now() + 3_600_000), excetoAplicacaoId: randomUUID() }),
         'validação do lote': () => new CorrecaoRepository(banco).validacao(aprovada.entregaId),
         'turma da escola': () => new DesempenhoRepository(banco).turmaDaEscola(a.turma),
         'disciplinas da professora': () => new DesempenhoRepository(banco).disciplinasDaProfessora(a.turma),
@@ -312,10 +315,13 @@ describe('isolamento da atividade e da correção', () => {
         'aplicação travada': () => new AtividadeAplicadaRepository(banco).lock(aplicacaoId),
         'lote da aplicação': () => new CorrecaoRepository(banco).loteDaAplicacao(aplicacaoId),
         'lote por id': () => new CorrecaoRepository(banco).lote(entregaId),
-        'lote vigente': () => new CorrecaoDeObjetivaRepository(banco).hasLoteVigente(aplicacaoId),
+        'lote vigente': async () => {
+          const { pendente, aprovado } = await new CorrecaoDeObjetivaRepository(banco).lotesVigentes(aplicacaoId)
+          return pendente ?? aprovado
+        },
         'respostas da aplicação': () => new CorrecaoDeObjetivaRepository(banco).respostasPorAluno(aplicacaoId),
         'correções do lote': () => new CorrecaoRepository(banco).correcoesDoLote(entregaId),
-        'histórico aprovado': () => new CorrecaoDeObjetivaRepository(banco).historicoAprovado([antigo.usuarioId], a.quimica),
+        'histórico aprovado': () => new CorrecaoDeObjetivaRepository(banco).historicoAprovado([antigo.usuarioId], a.quimica, { antes: new Date(Date.now() + 3_600_000), excetoAplicacaoId: randomUUID() }),
         'validação do lote': () => new CorrecaoRepository(banco).validacao(entregaId),
         'turma da escola': () => new DesempenhoRepository(banco).turmaDaEscola(anterior.turmaId),
         'disciplinas da professora': () => new DesempenhoRepository(banco).disciplinasDaProfessora(anterior.turmaId),

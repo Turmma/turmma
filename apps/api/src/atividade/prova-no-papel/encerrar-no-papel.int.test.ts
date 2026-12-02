@@ -440,8 +440,9 @@ describe('encerrar a prova no papel: a correção pela numeração original e a 
       expect(resposta.status).toBe(200)
       const chaves = caminhos(resposta.corpo)
       expect(chaves.filter((chave) => /versa?o|versoes|ordem|explica|registrada|codigo$/i.test(chave) && !/porHabilidade|habilidade\.codigo/.test(chave))).toEqual([])
-      // O gabarito é o da questão (o resumo por questão, como na prova online), nunca o de um aluno.
-      expect([...new Set(chaves.filter((chave) => /gabarito/i.test(chave)))]).toEqual(['resumo.porQuestao[].gabarito'])
+      // O gabarito é o da questão (o resumo por questão, como na prova online), nunca o de um aluno; `gabaritoDesatualizado` é o aviso de "Corrigir de novo" (um booleano da aplicação, correcao-e-atencao 4.0), não um gabarito.
+      expect([...new Set(chaves.filter((chave) => /gabarito/i.test(chave)))].sort()).toEqual(['gabaritoDesatualizado', 'resumo.porQuestao[].gabarito'])
+      expect(resposta.corpo['gabaritoDesatualizado']).toBe(false)
       expect(JSON.stringify(resposta.corpo)).not.toMatch(/Explicação sintética|"origem":"|registradaPor/)
       // A abertura do destaque também: a conta do papel é a original, e a anulada não é "em branco".
       expect((resposta.corpo['destaques'] as Array<{ alunoId: string; motivos: string[] }>).map((destaque) => [destaque.alunoId, destaque.motivos])).toEqual([[davi.usuarioId, ['em_branco']]])

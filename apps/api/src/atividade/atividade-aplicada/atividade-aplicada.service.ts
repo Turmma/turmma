@@ -53,6 +53,7 @@ export function paraATela(lida: AplicacaoLida): unknown {
     comTempoAdicional: lida.comTempoAdicional,
     participacao: { alunos: lida.alunos, iniciaram: lida.iniciaram, enviaram: lida.enviaram },
     entrega: lida.entrega,
+    gabaritoDesatualizado: lida.gabaritoDesatualizado,
   }
 }
 

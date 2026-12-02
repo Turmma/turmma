@@ -1,4 +1,4 @@
-import { ANULADA, CorrecaoDeObjetivaRepository, DomainException, AuditoriaRecorder, type Database, type DatabaseTransaction, type RespostaDaQuestao, type RespostasDaTentativa } from '@educa/core'
+import { ANULADA, CorrecaoDeObjetivaRepository, DomainException, AuditoriaRecorder, GabaritoRepository, comOGabarito, gabaritoDesatualizado, gabaritoDoArtefato, gabaritoDoLote, type Database, type DatabaseTransaction, type RespostaDaQuestao, type RespostasDaTentativa } from '@educa/core'
 import {
   ErrorCode,
   conteudoDeAtividadeSchema,
@@ -24,6 +24,8 @@ const registro = new AuditoriaRecorder()
 /** O lote como o servidor o monta, das linhas de `correcao`: as correções, com o nome, e o que a validação guarda. */
 interface LoteMontado {
   readonly questoes: readonly QuestaoObjetiva[]
+  /** O lote vigente não está no gabarito efetivo: o que a tela chama de "Corrigir de novo". */
+  readonly gabaritoDesatualizado: boolean
   readonly correcoes: readonly CorrecaoLida[]
   readonly apresentado: LoteApresentado
   /** Como as respostas de cada aluno entraram: só no lote da prova no papel. */
@@ -88,6 +90,13 @@ function entregaParaATela(lote: LoteLido): unknown {
   }
 }
 
+/** As questões do lote **no gabarito com que ele foi corrigido** (`gabaritoDoLote`): o que o relatório, a abertura do destaque e o registro da validação mostram, e nunca o do artefato quando um professor o corrigiu depois. */
+const questoesDoLote = (lote: Pick<LoteLido, 'conteudo' | 'gabarito'>): { questoes: QuestaoObjetiva[]; doArtefato: number[] } => {
+  const { questoes } = conteudoDeAtividadeSchema.parse(lote.conteudo)
+  const doArtefato = gabaritoDoArtefato(questoes)
+  return { questoes: comOGabarito(questoes, gabaritoDoLote(lote.gabarito, doArtefato)), doArtefato }
+}
+
 const respostasCorrigidas = (questoes: readonly QuestaoObjetiva[], respostas: RespostasDaTentativa) =>
   questoes.map((questao, indice) => {
     const marcada = respostas.get(indice + 1)
@@ -121,14 +130,16 @@ export class CorrecaoService {
   ) {}
 
   async #build(banco: Database | DatabaseTransaction, correcoes: CorrecaoRepository, lote: LoteLido): Promise<LoteMontado> {
-    const { questoes } = conteudoDeAtividadeSchema.parse(lote.conteudo)
+    const { questoes, doArtefato } = questoesDoLote(lote)
     const doLote = await correcoes.correcoesDoLote(lote.entregaId)
+    const registros = await new GabaritoRepository(banco).registrosDaAplicacao(lote.atividadeAplicadaId)
     const objetivas = new CorrecaoDeObjetivaRepository(banco)
     const respostas = await objetivas.respostasPorAluno(lote.atividadeAplicadaId)
     // A origem das respostas só existe na prova no papel (RF16): a online não tem, e o registro dela fica como era.
     const origens = lote.modo === 'papel_foto' ? await objetivas.origemPorAluno(lote.atividadeAplicadaId) : undefined
     return {
       questoes,
+      gabaritoDesatualizado: gabaritoDesatualizado(lote.estado, lote.gabarito, doArtefato, registros),
       correcoes: doLote,
       apresentado: loteApresentado({ questoes, alunosDaTurma: lote.alunosDaTurma, correcoes: doLote, respostas, saidaDaAbaMostrada: mostraASaidaDaAba(lote), ...(origens === undefined ? {} : { origens }) }),
       origens,
@@ -153,6 +164,7 @@ export class CorrecaoService {
       destaquesAbertos,
       podeAprovar: lote.estado === 'pendente' && destaquesAbertos === destaques.length,
       validacao: validacao === undefined ? null : validacaoParaATela(validacao),
+      gabaritoDesatualizado: montado.gabaritoDesatualizado,
     })
     // Só o lote pendente tem aprovação pela frente; e só depois de a resposta estar montada e válida a leitura conta.
     if (lote.estado === 'pendente') await this.leitura.registrar(lote.entregaId, marcaDoApresentado(montado.apresentado))
@@ -176,10 +188,11 @@ export class CorrecaoService {
         ;[destaque] = await correcoes.correcoesDoLote(lote.entregaId, alunoId)
         if (destaque === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
       }
-      const { questoes } = conteudoDeAtividadeSchema.parse(lote.conteudo)
+      const { questoes } = questoesDoLote(lote)
       const objetivas = new CorrecaoDeObjetivaRepository(tx)
       const respostas = (await objetivas.respostasPorAluno(lote.atividadeAplicadaId, alunoId)).get(alunoId) ?? new Map<number, RespostaDaQuestao>()
-      const historico = await objetivas.historicoAprovado([alunoId], lote.disciplinaId, lote.criadaEm)
+      // O mesmo corte do cálculo: o instante em que o lote nasceu, sem a aplicação dele.
+      const historico = await objetivas.historicoAprovado([alunoId], lote.disciplinaId, { antes: lote.criadaEm, excetoAplicacaoId: lote.atividadeAplicadaId })
       const origens = lote.modo === 'papel_foto' ? await objetivas.origemPorAluno(lote.atividadeAplicadaId, alunoId) : undefined
       return { destaque, comSaidas: mostraASaidaDaAba(lote), origens, respostas: respostasCorrigidas(questoes, respostas), historico: historico.map(({ titulo, acertos, total }) => ({ titulo, acertos, total })) }
     })

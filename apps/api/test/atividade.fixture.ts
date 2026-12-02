@@ -216,7 +216,7 @@ export async function semearLote(
   escola: EscolaComAssistente,
   aplicacaoId: string,
   estado: EstadoSemeado,
-  opcoes: { readonly posicao: number; readonly substituiId?: string; readonly turmaId?: string },
+  opcoes: { readonly posicao: number; readonly substituiId?: string; readonly turmaId?: string; readonly decididaEm?: Date },
 ): Promise<string> {
   const id = idDeLoteNaPosicao(opcoes.posicao)
   const turmaId = opcoes.turmaId ?? escola.turma
@@ -227,7 +227,7 @@ export async function semearLote(
     await cliente.query(
       `insert into entrega (id, escola_id, ano_letivo_id, turma_id, funcao, tipo, atividade_aplicada_id, estado, decidida_por, decidida_em, justificativa, substitui_id)
        values ($1, $2, $3, $4, 'correcao_de_objetiva', 'lote_de_correcao', $5, $6, $7, $8, $9, $10)`,
-      [id, escola.escolaId, escola.anoLetivoId, turmaId, aplicacaoId, estado, pendente ? null : escola.professora.usuarioId, pendente ? null : new Date(), estado === 'rejeitada' ? 'Gabarito errado na questão 2.' : null, opcoes.substituiId ?? null],
+      [id, escola.escolaId, escola.anoLetivoId, turmaId, aplicacaoId, estado, pendente ? null : escola.professora.usuarioId, pendente ? null : (opcoes.decididaEm ?? new Date()), estado === 'rejeitada' ? 'Gabarito errado na questão 2.' : null, opcoes.substituiId ?? null],
     )
     if (estado === 'aprovada' || estado === 'substituida') {
       await cliente.query('insert into validacao_do_lote (escola_id, ano_letivo_id, entrega_id, atividade_aplicada_id, apresentado, aberto, confirmada_por) values ($1, $2, $3, $4, $5, $6, $7)', [
@@ -248,4 +248,24 @@ export async function semearLote(
     cliente.release()
   }
   return id
+}
+
+/**
+ * O gabarito corrigido de uma questão do artefato **original**, gravado por SQL (a rota é a 6.0): a alternativa nova vira o último registro da questão (o `id` é `uuidv7`) e a `anterior` é a que valia até então, o último registro dela ou o do conteúdo.
+ * Devolve o id da linha. O autor é a professora da escola, que o gatilho `exigir_equipe_da_escola` aceita.
+ */
+export async function corrigirGabaritoNoBanco(bancada: SessaoFixtures, escola: EscolaComAssistente, artefatoId: string, questao: number, alternativa: number): Promise<string> {
+  const { rows } = await bancada.pool.query<{ id: string }>(
+    `insert into gabarito_corrigido (escola_id, ano_letivo_id, artefato_id, questao, alternativa, anterior, corrigido_por)
+     select $1, $2, a.id, $4, $5,
+            coalesce((select g.alternativa from gabarito_corrigido g where g.escola_id = a.escola_id and g.artefato_id = a.id and g.questao = $4 order by g.id desc limit 1),
+                     (a.conteudo -> 'questoes' -> ($4::int - 1) ->> 'gabarito')::smallint),
+            $6
+       from artefato a where a.escola_id = $1 and a.id = $3
+     returning id`,
+    [escola.escolaId, escola.anoLetivoId, artefatoId, questao, alternativa, escola.professora.usuarioId],
+  )
+  const [corrigido] = rows
+  if (corrigido === undefined) throw new Error('gabarito corrigido de teste não gravado')
+  return corrigido.id
 }

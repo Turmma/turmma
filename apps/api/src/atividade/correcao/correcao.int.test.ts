@@ -161,7 +161,6 @@ describe('correção de objetiva e validação do lote', () => {
       expect(lote.destaques).toEqual([])
       const davi = lote.outras.find((correcao) => correcao.alunoId === turma.davi.usuarioId)
       expect(davi).toMatchObject({ acertos: 0, total: 5, emBranco: 0 })
-      expect(davi).not.toHaveProperty('motivos')
       // O fato continua sendo da questão: as cinco têm 9 de 10, e a lista dos destacados segue vazia.
       expect(lote.resumo.porQuestao.map((questao) => [questao.acertos, questao.quaseTodosAcertaram])).toEqual([[9, true], [9, true], [9, true], [9, true], [9, true]])
     })

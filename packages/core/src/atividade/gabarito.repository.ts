@@ -1,0 +1,48 @@
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import { requireAnoEmCurso } from '../context/ano-em-curso.js'
+import { requireEscolaId } from '../context/context-escola.js'
+import type { Database, DatabaseTransaction } from '../db/database.js'
+import { artefato } from '../db/schema/artefato.js'
+import { atividadeAplicada } from '../db/schema/atividade-aplicada.js'
+import { gabaritoCorrigido } from '../db/schema/gabarito-corrigido.js'
+import type { RegistroDoGabarito } from './gabarito.js'
+
+/**
+ * As correções do gabarito que o encerramento e a lista da turma leem (correcao-e-atencao, 4.0; Tech Spec, seções 3 e 5.2). **Escola e ano são os do contexto, em toda consulta** (regra 10, item 3);
+ * nenhuma confere a professora: quem chama já achou a aplicação no alcance dela (o `encerrar`, a lista) ou é a rotina do sistema, que corre sem pessoa. O gabarito efetivo é **por questão do artefato
+ * original**: a versão adaptada lê o do `origem_id` dela. Só lê: quem grava `gabarito_corrigido` é a correção do gabarito (6.0). Nenhuma coluna daqui guarda dado de aluno.
+ */
+export class GabaritoRepository {
+  constructor(private readonly banco: Database | DatabaseTransaction) {}
+
+  /**
+   * As correções do gabarito do artefato da aplicação (o original, ou o da adaptada), da mais antiga para a mais nova. Aplicação de outra escola ou de outro ano não é achada: a lista vem vazia, e o
+   * efetivo cai no gabarito do artefato. A tabela guarda uma linha por correção de questão, e o índice `gabarito_corrigido_questao_idx` (`escola_id, artefato_id, questao, id`) atende o filtro; o `EXPLAIN`
+   * do teste de integração mede só o histórico, que é a leitura do caminho quente.
+   */
+  async registrosDaAplicacao(atividadeAplicadaId: string): Promise<RegistroDoGabarito[]> {
+    return this.banco
+      .select({ questao: gabaritoCorrigido.questao, alternativa: gabaritoCorrigido.alternativa })
+      .from(atividadeAplicada)
+      .innerJoin(artefato, and(eq(artefato.escolaId, atividadeAplicada.escolaId), eq(artefato.anoLetivoId, atividadeAplicada.anoLetivoId), eq(artefato.id, atividadeAplicada.artefatoId)))
+      .innerJoin(gabaritoCorrigido, and(eq(gabaritoCorrigido.escolaId, artefato.escolaId), eq(gabaritoCorrigido.anoLetivoId, artefato.anoLetivoId), eq(gabaritoCorrigido.artefatoId, sql`coalesce(${artefato.origemId}, ${artefato.id})`)))
+      .where(and(eq(atividadeAplicada.escolaId, requireEscolaId()), eq(atividadeAplicada.anoLetivoId, requireAnoEmCurso()), eq(atividadeAplicada.id, atividadeAplicadaId)))
+      .orderBy(asc(gabaritoCorrigido.id))
+  }
+
+  /**
+   * As correções do gabarito de vários artefatos **originais** de uma vez, agrupadas pelo id do original, da mais antiga para a mais nova (a lista da turma, uma consulta por página). Id de outra
+   * escola ou de outro ano não é achado.
+   */
+  async registrosDosOriginais(originalIds: readonly string[]): Promise<Map<string, RegistroDoGabarito[]>> {
+    const porOriginal = new Map<string, RegistroDoGabarito[]>()
+    if (originalIds.length === 0) return porOriginal
+    const linhas = await this.banco
+      .select({ artefatoId: gabaritoCorrigido.artefatoId, questao: gabaritoCorrigido.questao, alternativa: gabaritoCorrigido.alternativa })
+      .from(gabaritoCorrigido)
+      .where(and(eq(gabaritoCorrigido.escolaId, requireEscolaId()), eq(gabaritoCorrigido.anoLetivoId, requireAnoEmCurso()), inArray(gabaritoCorrigido.artefatoId, [...originalIds])))
+      .orderBy(asc(gabaritoCorrigido.id))
+    for (const { artefatoId, ...registro } of linhas) porOriginal.set(artefatoId, [...(porOriginal.get(artefatoId) ?? []), registro])
+    return porOriginal
+  }
+}

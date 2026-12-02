@@ -28,12 +28,12 @@ F6d-b (a contestação) foi oferecido; o Joaquim manteve uma spec só (pelo Orqu
   - [x] 3.4 Os textos que falam da turma acertando
   - [x] 3.5 Testes
 
-- [ ] **4.0 — "Corrigir de novo" recorrige o lote pelo gabarito efetivo**
-  - [ ] 4.1 `gabaritoEfetivo` e `gabaritoDoLote`
-  - [ ] 4.2 `corrigirLote` recorrige o pendente no lugar e cria o substituto do aprovado
-  - [ ] 4.3 `historicoAprovado` com `excetoAplicacao` e o corte do instante
-  - [ ] 4.4 `gabaritoDesatualizado` na correção e na lista; `meu-diagnostico` pelo gabarito do lote
-  - [ ] 4.5 Testes, com as corridas com o aprovar e o rejeitar
+- [x] **4.0 — "Corrigir de novo" recorrige o lote pelo gabarito efetivo**
+  - [x] 4.1 `gabaritoEfetivo` e `gabaritoDoLote`
+  - [x] 4.2 `corrigirLote` recorrige o pendente no lugar e cria o substituto do aprovado
+  - [x] 4.3 `historicoAprovado` com `excetoAplicacao` e o corte do instante
+  - [x] 4.4 `gabaritoDesatualizado` na correção e na lista; `meu-diagnostico` pelo gabarito do lote
+  - [x] 4.5 Testes, com as corridas com o aprovar e o rejeitar
 
 - [ ] **5.0 — Aprovar o recorrigido substitui o anterior com nova validação; rejeitar mantém o aprovado**
   - [ ] 5.1 `aprovarLote` com a substituição; auditoria com `substituiu`

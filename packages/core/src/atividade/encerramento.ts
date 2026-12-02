@@ -1,8 +1,10 @@
-import { conteudoDeAtividadeSchema, limiteDaTentativa, type ExtensaoDoLimite } from '@educa/shared'
+import { conteudoDeAtividadeSchema, limiteDaTentativa, type ExtensaoDoLimite, type QuestaoObjetiva } from '@educa/shared'
 import { AuditoriaRecorder } from '../auditoria/auditoria-recorder.js'
 import type { Database, DatabaseTransaction } from '../db/database.js'
-import { corrigirTentativa, destaquesDaTentativa, type HistoricoAprovado } from './correcao-de-objetiva.js'
+import { corrigirTentativa, destaquesDaTentativa, type HistoricoAprovado, type RespostasDaTentativa } from './correcao-de-objetiva.js'
 import { CorrecaoDeObjetivaRepository, type NovaCorrecao } from './correcao-de-objetiva.repository.js'
+import { comOGabarito, gabaritoDoArtefato, gabaritoDoLote, gabaritoEfetivo, mesmoGabarito } from './gabarito.js'
+import { GabaritoRepository } from './gabarito.repository.js'
 import { EncerramentoDaProvaRepository, type AplicacaoDaRotina, type AplicacaoTravada, type AttemptInProgress, type TentativaVencida } from './encerramento.repository.js'
 import { pulsoEstaVelho, QuedasDaApiRepository, type LeituraDasQuedas } from './quedas-da-api.repository.js'
 
@@ -104,27 +106,53 @@ export async function encerrarPeloLimite(tx: DatabaseTransaction, aplicacao: Apl
 }
 
 /**
- * A correção do lote, com a aplicação já travada. Não corrige se a aplicação já tem lote pendente ou aprovado (é o que faz a reexecução não inserir nem alterar correção), se a função está
- * suspensa, ou se ninguém abriu a atividade. **Quem nunca abriu não tem correção**: faltar não é ficar em branco.
+ * A correção do lote, com a aplicação já travada: **corrige, ou recorrige o lote que ficou fora do gabarito efetivo** (correcao-e-atencao, 4.0; Tech Spec, seção 5.2).
+ *
+ * - **O lote vigente** (o pendente, senão o aprovado) **já no efetivo: nada se escreve**, e é o que faz a reexecução não inserir nem alterar correção. Lote de antes da F6d (`gabarito` nulo) lê o do artefato.
+ * - **Função suspensa: nada**, como hoje; retomada a função, encerrar de novo recorrige. Ninguém abriu a atividade: nada. **Quem nunca abriu não tem correção**: faltar não é ficar em branco.
+ * - **O pendente desatualizado** é travado, relido e recalculado **no lugar** (correções e gabarito trocados, aberturas de destaque perdidas, `substitui_id` mantido): a leitura anterior não o aprova mais.
+ * - **O aprovado desatualizado, sem pendente,** ganha um lote pendente que o substitui. O aprovado segue valendo para o aluno até a aprovação do novo.
+ * - Sem lote vigente (ou só o rejeitado), nasce o lote, como sempre, já com o gabarito efetivo.
+ *
+ * A conta usa o gabarito efetivo da questão pelo número **original**: a prova no papel guarda a resposta pela numeração original, e a versão embaralhada do caderno já foi desfeita na leitura da folha.
  */
 async function corrigirLote(tx: DatabaseTransaction, aplicacao: AplicacaoTravada, suspensa: FuncaoSuspensa): Promise<void> {
   const correcoes = new CorrecaoDeObjetivaRepository(tx)
-  if (await correcoes.hasLoteVigente(aplicacao.id)) return
+  const { questoes } = conteudoDeAtividadeSchema.parse(aplicacao.conteudo)
+  const doArtefato = gabaritoDoArtefato(questoes)
+  const efetivo = gabaritoEfetivo(doArtefato, await new GabaritoRepository(tx).registrosDaAplicacao(aplicacao.id))
+  const { pendente, aprovado } = await correcoes.lotesVigentes(aplicacao.id)
+  const vigente = pendente ?? aprovado
+  if (vigente !== undefined && mesmoGabarito(gabaritoDoLote(vigente.gabarito, doArtefato), efetivo)) return
   if (await suspensa()) return
   const respostas = await correcoes.respostasPorAluno(aplicacao.id)
   if (respostas.size === 0) return
 
-  const { questoes } = conteudoDeAtividadeSchema.parse(aplicacao.conteudo)
+  // O histórico se lê no instante em que o lote nasceu: o do pendente recalculado é o dele, e o do lote novo é o desta transação, o mesmo da `criada_em` que ele vai ter.
+  const antes = pendente?.criadaEm ?? (await correcoes.agora())
+  const historico = await historicoDosAlunos(correcoes, respostas, aplicacao, antes)
+  const questoesNoEfetivo = comOGabarito(questoes, efetivo)
+  const novas = novasCorrecoes(questoesNoEfetivo, respostas, historico)
+  if (pendente !== undefined) await correcoes.recalcularLote(pendente.id, aplicacao.id, efetivo, novas)
+  else await correcoes.createLote(aplicacao, novas, { gabarito: efetivo, ...(aprovado === undefined ? {} : { substituiId: aprovado.id }) })
+}
+
+/** O histórico aprovado de cada aluno que respondeu, somado, no corte `antes` e sem a própria aplicação (o mesmo corte do cálculo e da abertura do destaque). */
+async function historicoDosAlunos(correcoes: CorrecaoDeObjetivaRepository, respostas: ReadonlyMap<string, RespostasDaTentativa>, aplicacao: AplicacaoTravada, antes: Date): Promise<Map<string, HistoricoAprovado>> {
   const historico = new Map<string, HistoricoAprovado>()
-  for (const anterior of await correcoes.historicoAprovado([...respostas.keys()], aplicacao.disciplinaId)) {
+  for (const anterior of await correcoes.historicoAprovado([...respostas.keys()], aplicacao.disciplinaId, { antes, excetoAplicacaoId: aplicacao.id })) {
     const soma = historico.get(anterior.alunoId) ?? { acertos: 0, total: 0 }
     historico.set(anterior.alunoId, { acertos: soma.acertos + anterior.acertos, total: soma.total + anterior.total })
   }
-  const novas: NovaCorrecao[] = [...respostas].map(([alunoId, marcadas]) => {
-    const correcao = corrigirTentativa(questoes, marcadas)
-    return { alunoId, ...correcao, destaques: destaquesDaTentativa({ questoes, respostas: marcadas, correcao, historico: historico.get(alunoId) }) }
+  return historico
+}
+
+/** A conta e os destaques de cada aluno, no gabarito em que o lote vai ser (ou foi) corrigido. */
+function novasCorrecoes(questoesNoEfetivo: readonly QuestaoObjetiva[], respostas: ReadonlyMap<string, RespostasDaTentativa>, historico: ReadonlyMap<string, HistoricoAprovado>): NovaCorrecao[] {
+  return [...respostas].map(([alunoId, marcadas]) => {
+    const correcao = corrigirTentativa(questoesNoEfetivo, marcadas)
+    return { alunoId, ...correcao, destaques: destaquesDaTentativa({ questoes: questoesNoEfetivo, respostas: marcadas, correcao, historico: historico.get(alunoId) }) }
   })
-  await correcoes.createLote(aplicacao, novas)
 }
 
 /** Há quanto tempo a prova aberta passou do fim efetivo para o alerta disparar (Tech Spec §7c): a rotina por minuto a teria encerrado, e o professor está com a prova pendurada. */

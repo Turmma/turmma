@@ -34,6 +34,8 @@ export interface LoteLido {
   readonly disciplinaId: string
   readonly titulo: string
   readonly conteudo: unknown
+  /** O gabarito com que o lote foi corrigido; nulo no lote de antes da F6d, que leu o do artefato (`gabaritoDoLote`, do `core`). */
+  readonly gabarito: number[] | null
   /** Só a avaliativa tem prova online, e só nela o lote traz a coluna "Saiu da aba" (D70). */
   readonly avaliativa: boolean
   /** Só o lote da prova no papel traz a origem das respostas (prova-no-papel, 7.0; RF16). */
@@ -83,6 +85,7 @@ const colunasDoLote = {
   disciplinaId: artefato.disciplinaId,
   titulo: artefato.titulo,
   conteudo: artefato.conteudo,
+  gabarito: entrega.gabarito,
   avaliativa: atividadeAplicada.avaliativa,
   modo: atividadeAplicada.modo,
   alunosDaTurma: alunosDaTurma(entrega),
@@ -129,8 +132,21 @@ export class CorrecaoRepository {
   /**
    * O lote com esse id de entrega, no alcance, **travado para a decisão** (`for update`): o segundo clique em aprovar
    * espera o primeiro e relê a entrega já decidida (regra 80, item 7). A versão adaptada não é lote: não é achada.
+   *
+   * **A aplicação é travada antes do lote** (`for key share`, o que a FK da validação tomaria de qualquer jeito), que é a ordem do "Corrigir de novo" (aplicação, depois lote; correcao-e-atencao,
+   * 4.0): quem trava o lote e só depois chega à aplicação fica preso entre o `encerrar`, que já tem a aplicação em `for update` e espera o lote, e a FK da validação, que espera a aplicação (`40P01`).
+   * Agora a aprovação espera o `encerrar` terminar, e o `encerrar` espera a aprovação, nunca os dois um no outro.
+   *
+   * A leitura prévia, sem trava, existe só para achar a aplicação: quem decide é a releitura em `for update`, depois da trava da aplicação, e é ela que o chamador usa (a prévia nunca é devolvida).
    */
   async lockLote(entregaId: string): Promise<LoteLido | undefined> {
+    const [previa] = await this.#lotes(eq(entrega.id, entregaId))
+    if (previa === undefined) return undefined
+    await this.banco
+      .select({ id: atividadeAplicada.id })
+      .from(atividadeAplicada)
+      .where(and(eq(atividadeAplicada.escolaId, requireEscolaId()), eq(atividadeAplicada.anoLetivoId, requireAnoEmCurso()), eq(atividadeAplicada.id, previa.atividadeAplicadaId)))
+      .for('key share')
     const [linha] = await this.#lotes(eq(entrega.id, entregaId)).for('update', { of: entrega })
     return linha
   }

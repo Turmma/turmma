@@ -1,4 +1,4 @@
-import { artefato, atividadeAplicada, convocadoDaSegundaChamada, entrega, loteCandidato, loteDaTela, folhaResposta, requireAnoEmCurso, requireEscolaId, requestSessao, tempoAdicional, tentativaAtividade, turma, usuario, versaoDaProva, vinculo, type AplicacaoTravada, type Database, type DatabaseTransaction } from '@educa/core'
+import { artefato, atividadeAplicada, convocadoDaSegundaChamada, entrega, gabaritoDesatualizado, GabaritoRepository, loteCandidato, loteDaTela, folhaResposta, requireAnoEmCurso, requireEscolaId, requestSessao, tempoAdicional, tentativaAtividade, turma, usuario, versaoDaProva, vinculo, type AplicacaoTravada, type Database, type DatabaseTransaction } from '@educa/core'
 import type { AtividadesAplicadasQuery, Embaralhar, EstadoDeAtividadeAplicada, EstadoDeEntrega, EstadoDoLoteDaTela, JanelaDaProva, ModoDaAplicacao, PercentualDeTempoAdicional, TempoAdicionalDoAluno, TipoDeArtefato } from '@educa/shared'
 import { and, desc, eq, inArray, isNotNull, isNull, lt, notInArray, or, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { InvariantException, limiteDaTentativa } from '@educa/shared'
@@ -32,6 +32,18 @@ export interface AplicacaoLida {
   readonly iniciaram: number
   readonly enviaram: number
   readonly entrega: { readonly id: string; readonly estado: EstadoDoLoteDaTela } | null
+  /** O lote vigente (o pendente, senão o aprovado) não está no gabarito efetivo: a lista oferece "Corrigir de novo" (correcao-e-atencao, 4.0; Tech Spec, seção 4). */
+  readonly gabaritoDesatualizado: boolean
+}
+
+/**
+ * A linha como a consulta a lê, antes de `gabaritoDesatualizado`: o lote da tela leva o gabarito com que foi corrigido, e a linha leva o gabarito do artefato e o id do original (o da versão adaptada é o
+ * `origem_id`), que é o que o efetivo precisa. Nada disso sai para a tela: `#comOGabarito` os tira e deixa só o booleano.
+ */
+type AplicacaoBruta = Omit<AplicacaoLida, 'entrega' | 'gabaritoDesatualizado'> & {
+  readonly entrega: { readonly id: string; readonly estado: EstadoDoLoteDaTela; readonly gabarito: number[] | null } | null
+  readonly origemId: string | null
+  readonly gabaritoDoArtefato: number[]
 }
 
 /** O artefato que a professora quer aplicar, com o que decide se pode: o tipo, se é versão adaptada, e a entrega dela. */
@@ -102,7 +114,10 @@ const tentativasDaAplicacao = (condicao: SQL = sql`true`): SQL<number> =>
  * O lote de correção da tela (`loteDaTela`, do `core`): o pendente, senão o aprovado, senão o rejeitado mais novo, nunca o substituído. A turma
  * entra no filtro porque é a da aplicação (FK) e é por ela que o índice da entrega começa.
  */
-const loteDaTelaDaAplicacao = loteDaTela<{ id: string; estado: EstadoDoLoteDaTela }>(atividadeAplicada, sql`jsonb_build_object('id', ${loteCandidato.id}, 'estado', ${loteCandidato.estado})`)
+const loteDaTelaDaAplicacao = loteDaTela<{ id: string; estado: EstadoDoLoteDaTela; gabarito: number[] | null }>(
+  atividadeAplicada,
+  sql`jsonb_build_object('id', ${loteCandidato.id}, 'estado', ${loteCandidato.estado}, 'gabarito', ${loteCandidato.gabarito})`,
+)
 
 /** Quantos alunos da aplicação têm tempo adicional: a contagem, nunca quais. */
 const comTempoAdicionalDaAplicacao = sql<number>`(select count(*)::int from ${tempoAdicional} where ${tempoAdicional.escolaId} = ${atividadeAplicada.escolaId} and ${tempoAdicional.atividadeAplicadaId} = ${atividadeAplicada.id})`
@@ -130,6 +145,8 @@ const colunas = {
   iniciaram: tentativasDaAplicacao(),
   enviaram: tentativasDaAplicacao(sql`${tentativaAtividade.enviadaEm} is not null`),
   entrega: loteDaTelaDaAplicacao,
+  origemId: artefato.origemId,
+  gabaritoDoArtefato: sql<number[]>`jsonb_path_query_array(${artefato.conteudo}, '$.questoes[*].gabarito')`,
 }
 
 /**
@@ -209,9 +226,23 @@ export class AtividadeAplicadaRepository {
     return lidas.map((lida) => ({ ...lida, enviaram: lida.enviaram + (vencidas.get(lida.id) ?? 0) }))
   }
 
+  /**
+   * Põe em cada linha o `gabaritoDesatualizado` e tira o que só serve para calculá-lo. As correções do gabarito vêm numa consulta só, dos artefatos **originais** das linhas com lote vigente (a
+   * versão adaptada lê as do `origem_id`); **só recebe linhas que vieram de `#lidas`**, que já estão no alcance da professora.
+   */
+  async #comOGabarito(brutas: AplicacaoBruta[]): Promise<AplicacaoLida[]> {
+    const originaisDosVigentes = brutas.filter((bruta) => bruta.entrega?.estado === 'pendente' || bruta.entrega?.estado === 'aprovada').map((bruta) => bruta.origemId ?? bruta.artefatoId)
+    const registros = await new GabaritoRepository(this.banco).registrosDosOriginais([...new Set(originaisDosVigentes)])
+    return brutas.map(({ origemId, gabaritoDoArtefato, entrega: lote, ...resto }) => ({
+      ...resto,
+      entrega: lote === null ? null : { id: lote.id, estado: lote.estado },
+      gabaritoDesatualizado: gabaritoDesatualizado(lote?.estado ?? null, lote?.gabarito ?? null, gabaritoDoArtefato, registros.get(origemId ?? resto.artefatoId) ?? []),
+    }))
+  }
+
   /** A aplicação com esse id, se está no alcance. A de outra escola, de outro ano, de outra turma, de outra disciplina ou inexistente não é achada. */
   async porId(id: string): Promise<AplicacaoLida | undefined> {
-    const [linha] = await this.#contandoAsVencidas(await this.#lidas(eq(atividadeAplicada.id, id)))
+    const [linha] = await this.#contandoAsVencidas(await this.#comOGabarito(await this.#lidas(eq(atividadeAplicada.id, id))))
     return linha
   }
 
@@ -224,7 +255,7 @@ export class AtividadeAplicadaRepository {
 
   /** Uma página das aplicações da turma no alcance, da mais nova para a mais antiga, com uma linha a mais que diz se há próxima. */
   async list(consulta: AtividadesAplicadasQuery): Promise<AplicacaoLida[]> {
-    return this.#contandoAsVencidas(await this.consultaDaLista(consulta))
+    return this.#contandoAsVencidas(await this.#comOGabarito(await this.consultaDaLista(consulta)))
   }
 
   /**

@@ -1,4 +1,4 @@
-import { QuedasDaApiRepository, DomainException, requestSessao, type Database, type DatabaseTransaction } from '@educa/core'
+import { QuedasDaApiRepository, DomainException, gabaritoDoArtefato, gabaritoDoLote, requestSessao, type Database, type DatabaseTransaction } from '@educa/core'
 import {
   ErrorCode,
   InvariantException,
@@ -371,6 +371,8 @@ export class MinhaAtividadeService {
     // Sem lote aprovado, a resposta é a do inexistente: nada confirma que há correção esperando.
     if (diagnostico === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
     const { questoes } = conteudoDeAtividadeSchema.parse(diagnostico.conteudo)
+    // O gabarito do aluno é o do lote que ele lê (`gabaritoDoLote`), nunca o efetivo: um recorrigido pendente não muda nada para ele até a aprovação.
+    const gabaritos = gabaritoDoLote(diagnostico.gabarito, gabaritoDoArtefato(questoes))
     const marcadas = new Map((await atividades.respostas(id)).map((resposta) => [resposta.questao, resposta.alternativa]))
     // A anulada da prova no papel não tem letra, como o branco: o que a separa dele é a linha (`anulada: true`), e ela conta como errada.
     const anuladas = new Set(await atividades.anuladas(id))
@@ -388,12 +390,13 @@ export class MinhaAtividadeService {
       }),
       questoes: questoes.map((questao, indice) => {
         const alternativa = marcadas.get(indice + 1) ?? null
+        const gabarito = gabaritos[indice] ?? questao.gabarito
         return {
           numero: indice + 1,
           alternativa,
           ...(anuladas.has(indice + 1) ? { anulada: true } : {}),
-          gabarito: questao.gabarito,
-          correta: alternativa === questao.gabarito,
+          gabarito,
+          correta: alternativa === gabarito,
           explicacao: questao.explicacao,
           citacao: questao.citacao,
         }
