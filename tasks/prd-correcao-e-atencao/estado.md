@@ -1,9 +1,9 @@
 # Estado da execução — correcao-e-atencao
 
 ## Agora
-- **Espero:** o `RELATÓRIO` da linha 1 (`Implementador`/`Mesa`, checkout `…--l1`, ambiente 1): tarefa 6.0 (grande), 1ª tentativa, desde 02/12 (a correção `2026-12-02-entrega-escrita-na-recorrecao` entrou em `10139f62`); e o da linha 2 (`Implementador 2`/`Mesa 2`, checkout `…--l2`, ambiente 2): a 9.0 terminou (`07bb4882`), mas o encontro deu CONFLITO (`docs/lgpd.md`, `gabarito.repository.ts`); correção `encontro-9` na linha, 1ª tentativa, desde 02/12 (guardiões ditados: tenancy, privacy, conformidade); depois, o encontro 2 de novo.
+- **Espero:** o `RELATÓRIO` da linha 1 (`Implementador`/`Mesa`, checkout `…--l1`, ambiente 1): tarefa 6.0 (grande), 1ª tentativa, desde 02/12 03:42. A linha 2 (`Implementador 2`/`Mesa 2`, checkout `…--l2`) está ociosa: a 9.0 se encontrou em `ff0c349d`, e o resto está preso à 6.0 (7.0 e 10.0 esperam a 6.0; 8.0, 12.0, 11.0 e 13.0 vêm depois).
 - **Devo ainda:** a linha 1 não é andar do Maestri (o `floor create` falhou, abaixo): no fim, sai com `git worktree remove` e `git branch -d`, não com `maestri floor delete`. Abrir outra linha do mesmo jeito se o Maestri continuar falhando. Ao `TODO.md`, no fechamento (do relatório da correção da vitrine): fixtures da API com o mesmo `apresentado` inválido; resumo da vitrine que não bate com o ao vivo (a foto da validação mostra); `afterEach` do relógio falso. Do relatório da 9.0, para o Arquiteto antes do piloto: a versão adaptada pedida depois da correção herda a explicação antiga, sem marca. A foto do gabarito corrigido fica com o Validador (só há teste de componente).
-- **Base:** `spec/correcao-e-atencao` em `c7df3e82` (depois da correção da esteira); esteira VERMELHA em `ae16971` (execução 46821835386), o mesmo teste da guarda de entrega que a `10139f62` conserta; o veredito de `c7df3e82` sai no próximo encontro
+- **Base:** `spec/correcao-e-atencao` em `ff0c349d` (depois da 9.0); esteira VERMELHA em `ae16971` (execução 46821835386), o teste da guarda de entrega que a `10139f62` conserta; a de `c7df3e82` (46826632774) ainda roda, veredito no próximo encontro
 
 ## Concluídas
 - correção `2026-12-02-entrega-escrita-na-recorrecao` (linha 1, `10139f62`): só o teste da guarda de entrega mudou; encontro em `c7df3e82`.
@@ -16,6 +16,8 @@
 | correção `plano-da-trava-da-prova` | `7ac3f1a6` | Sonnet 5.5 | test-engineer e revisor-geral 2; infra, tenancy, privacy, conformidade 1 | linha 2; esteira vermelha em `9fe88d7` (execução 46789490901): o EXPLAIN semeava aplicações sem artefato e o planejador entrava por `atividade_aplicada_artefato_idx`; só teste |
 | 4.0 | `4c9111a2` | Sonnet 5.5 | test-engineer e revisor-geral 3, demais 2 | linha 1; `ESCALADA` do test-engineer (sorteio das versões na prova no papel), resolvida pelo `diagnostico-4.md`; fora do plano: o `lockLote` da aprovação trava a aplicação antes do lote (techspec 5.2), senão 40P01; corrida de dois "Corrigir de novo" e `lote.recorrigido` ficam para a 6.0 (TODO.md) |
 | 5.0 | `9ce53a70` | Sonnet 5.5 | todos 2 | linha 1; sem tela; divergências (techspec §4 e §7c, cenarios.md): a recorreção sem aprovado a substituir compara com o artefato; o bloco do runbook não rejeita o recorrigido pendente; TODO.md (seção da 5.0) e dois itens para a 10.0 |
+| correção `encontro-9` | `523b61a7` | Sonnet 5.5 | tenancy, privacy, conformidade, test-engineer, infra 1; revisor-geral 2 | linha 2; conflito do encontro da 9.0 (`docs/lgpd.md`, `gabarito.repository.ts`): a 5.0 e a 9.0 mudaram `registrosDaAplicacao`; o merge automático deixou um teste contraditório em `recorrecao.int.test.ts` |
+| 9.0 | `07bb4882` | Sonnet 5.5 | — | linha 2; encontro em `ff0c349d` depois da correção `encontro-9` |
 
 ## Esperando o Joaquim
 ## O que falhou
