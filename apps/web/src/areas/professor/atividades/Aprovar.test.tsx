@@ -5,6 +5,7 @@ import { StrictMode } from 'react'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { RETRY_DELAY_MS } from '../../../api/query-client'
 import { buttonVariants } from '../../../components/ui/button-variants'
 import { setupScreen, fakeNetwork, renderScreen, type FakeNetwork, type FakeResponse } from '../../../__fixtures__/render-screen'
 import Aprovar from './Aprovar'
@@ -150,6 +151,34 @@ describe('Revisar a correção: os estados', () => {
     await usuario.click(screen.getByRole('button', { name: 'Tentar de novo' }))
     expect(await screen.findByRole('region', { name: 'Abra estes 2 antes de aprovar' })).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('erro 500: depois da nova tentativa automática, a mensagem e "Tentar de novo", e não fica em "Carregando…"', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const usuario = userEvent.setup({ advanceTimers: (ms) => void vi.advanceTimersByTime(ms) })
+      const rede = fakeNetwork()
+      let falha = true
+      // `ERRO_INTERNO` é repetido uma vez, um segundo depois (`shouldRetry`): só então a tela mostra o erro.
+      instalar(rede, () => (falha ? erro(500, 'ERRO_INTERNO') : ok(lote())))
+      const leituras = () => rede.chamadas.filter((chamada) => chamada.metodo === 'GET' && chamada.caminho === `/v1/atividades-aplicadas/${ATIVIDADE}/correcao`).length
+      montar()
+      expect(await screen.findByText('Carregando a correção…')).toBeTruthy()
+      await waitFor(() => expect(leituras()).toBe(1))
+      // Na metade do prazo da nova tentativa a tela continua carregando, sem erro; a folga de meio prazo não depende do tempo real que o relógio falso acompanha.
+      await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS / 2)
+      expect(leituras()).toBe(1)
+      expect(screen.queryByRole('alert')).toBeNull()
+      await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS / 2)
+      expect(await screen.findByRole('alert')).toBeTruthy()
+      expect(leituras()).toBe(2)
+      expect(screen.queryByText('Carregando a correção…')).toBeNull()
+      falha = false
+      await usuario.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+      expect(await screen.findByRole('region', { name: 'Abra estes 2 antes de aprovar' })).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('a correção que não existe diz "não está disponível", e é a mesma frase para a de outra turma e a de outra escola', async () => {
