@@ -1,4 +1,4 @@
-import { ANULADA, CorrecaoDeObjetivaRepository, DomainException, AuditoriaRecorder, GabaritoRepository, comOGabarito, gabaritoDesatualizado, gabaritoDoArtefato, gabaritoDoLote, type Database, type DatabaseTransaction, type RespostaDaQuestao, type RespostasDaTentativa } from '@educa/core'
+import { ANULADA, CorrecaoDeObjetivaRepository, DomainException, AuditoriaRecorder, GabaritoRepository, comOGabarito, gabaritoDesatualizado, gabaritoDoArtefato, gabaritoDoLote, type CorrecaoDoGabaritoComAutor, type Database, type DatabaseTransaction, type RespostaDaQuestao, type RespostasDaTentativa } from '@educa/core'
 import {
   ErrorCode,
   conteudoDeAtividadeSchema,
@@ -7,6 +7,7 @@ import {
   correcaoDoLoteResponseSchema,
   destaqueAbertoResponseSchema,
   loteAprovadoResponseSchema,
+  InvariantException,
   type DestaquesAbertos,
   type LoteApresentado,
   type OrigemDaCorrecao,
@@ -14,10 +15,11 @@ import {
   type CorrecaoDoLoteResponse,
   type DestaqueAbertoResponse,
   type LoteAprovadoResponse,
+  type RecorrecaoDaTela,
 } from '@educa/shared'
 import { CorrecaoRepository, type CorrecaoLida, type LoteLido, type ValidacaoLida } from './correcao.repository.js'
 import type { LoteReadMarker } from './lote-read-marker.js'
-import { loteApresentado, marcaDoApresentado } from './lote.js'
+import { alunosQueMudaram, loteApresentado, marcaDoApresentado, recorrecaoApresentada, questoesRecorrigidas, ultimaCorrecaoDaQuestao, type Recorrecao } from './lote.js'
 
 const registro = new AuditoriaRecorder()
 
@@ -30,6 +32,10 @@ interface LoteMontado {
   readonly apresentado: LoteApresentado
   /** Como as respostas de cada aluno entraram: só no lote da prova no papel. */
   readonly origens: ReadonlyMap<string, OrigemDaCorrecao> | undefined
+  /** Só o lote **recorrigido** (o gabarito dele difere do que ele toma por base): as questões que mudaram e, com lote aprovado a substituir, quem mudou de acerto contra ele. */
+  readonly recorrecao: Recorrecao | undefined
+  /** As correções do gabarito da aplicação, com quem as fez e quando: de onde a tela tira o autor da recorreção. */
+  readonly correcoesDoGabarito: readonly CorrecaoDoGabaritoComAutor[]
 }
 
 /**
@@ -137,12 +143,54 @@ export class CorrecaoService {
     const respostas = await objetivas.respostasPorAluno(lote.atividadeAplicadaId)
     // A origem das respostas só existe na prova no papel (RF16): a online não tem, e o registro dela fica como era.
     const origens = lote.modo === 'papel_foto' ? await objetivas.origemPorAluno(lote.atividadeAplicadaId) : undefined
+    const recorrecao = await this.#recorrecao(correcoes, lote, doArtefato, doLote)
     return {
       questoes,
       gabaritoDesatualizado: gabaritoDesatualizado(lote.estado, lote.gabarito, doArtefato, registros),
       correcoes: doLote,
-      apresentado: loteApresentado({ questoes, alunosDaTurma: lote.alunosDaTurma, correcoes: doLote, respostas, saidaDaAbaMostrada: mostraASaidaDaAba(lote), ...(origens === undefined ? {} : { origens }) }),
+      apresentado: loteApresentado({
+        questoes,
+        alunosDaTurma: lote.alunosDaTurma,
+        correcoes: doLote,
+        respostas,
+        saidaDaAbaMostrada: mostraASaidaDaAba(lote),
+        ...(origens === undefined ? {} : { origens }),
+        ...(recorrecao === undefined ? {} : { recorrecao: recorrecaoApresentada(recorrecao) }),
+      }),
       origens,
+      recorrecao,
+      correcoesDoGabarito: registros,
+    }
+  }
+
+  /**
+   * A recorreção do lote (correcao-e-atencao, 5.0; Tech Spec, seção 4): as questões em que o gabarito dele difere do que ele **toma por base**, que é o do lote aprovado que ele substitui, ou, sem esse, o do artefato. Com o aprovado, quem mudou de
+   * acerto é contado **contra o aprovado**, e não contra a versão anterior do pendente. Sem diferença, não há recorreção (o lote de antes da F6d e o que nasceu no gabarito do artefato não a têm).
+   */
+  async #recorrecao(correcoes: CorrecaoRepository, lote: LoteLido, doArtefato: readonly number[], doLote: readonly CorrecaoLida[]): Promise<LoteMontado['recorrecao']> {
+    const gabaritoAgora = gabaritoDoLote(lote.gabarito, doArtefato)
+    if (lote.substituiId === null) {
+      const questoes = questoesRecorrigidas(doArtefato, gabaritoAgora)
+      return questoes.length === 0 ? undefined : { questoes }
+    }
+    const substituido = await correcoes.loteSubstituido(lote.substituiId, lote.atividadeAplicadaId)
+    // A FK composta de `substitui_id` (escola e aplicação) garante que o lote existe no escopo; sem ele, o dado está corrompido e a tela cai, não só a recorreção.
+    if (substituido === undefined) throw new InvariantException('lote substituído não achado')
+    const questoes = questoesRecorrigidas(gabaritoDoLote(substituido.gabarito, doArtefato), gabaritoAgora)
+    if (questoes.length === 0) return undefined
+    return { questoes, substituicao: { substitui: lote.substituiId, alunosQueMudaram: alunosQueMudaram(await correcoes.correcoesDoLote(substituido.entregaId), doLote) } }
+  }
+
+  /** A recorreção como a tela a lê: cada questão com quem a corrigiu e quando, e a lista de quem mudou. A lista por aluno **não** vai para o `apresentado` (regra 20, item 2): o registro da validação guarda só quantos. */
+  #recorrecaoDaTela(montado: LoteMontado, recorrecao: Recorrecao): RecorrecaoDaTela {
+    return {
+      questoes: recorrecao.questoes.map(({ numero, de, para }) => {
+        const corrigida = ultimaCorrecaoDaQuestao(montado.correcoesDoGabarito, numero, para)
+        // `gabarito_corrigido` só recebe linhas novas (a última da questão vale), inclusive a que devolve a alternativa de antes: a alternativa de agora de uma questão que difere da base sempre tem uma linha, com autor e hora (`recorrecao.int.test.ts` cobre a leitura do efetivo).
+        if (corrigida === undefined) throw new InvariantException('correção do gabarito do lote não achada')
+        return { numero, de, para, corrigidoPor: corrigida.nome === null ? null : { nome: corrigida.nome }, corrigidoEm: corrigida.corrigidoEm.toISOString() }
+      }),
+      ...(recorrecao.substituicao === undefined ? {} : { substitui: recorrecao.substituicao.substitui, alunosQueMudaram: [...recorrecao.substituicao.alunosQueMudaram] }),
     }
   }
 
@@ -165,6 +213,7 @@ export class CorrecaoService {
       podeAprovar: lote.estado === 'pendente' && destaquesAbertos === destaques.length,
       validacao: validacao === undefined ? null : validacaoParaATela(validacao),
       gabaritoDesatualizado: montado.gabaritoDesatualizado,
+      ...(montado.recorrecao === undefined ? {} : { recorrecao: this.#recorrecaoDaTela(montado, montado.recorrecao) }),
     })
     // Só o lote pendente tem aprovação pela frente; e só depois de a resposta estar montada e válida a leitura conta.
     if (lote.estado === 'pendente') await this.leitura.registrar(lote.entregaId, marcaDoApresentado(montado.apresentado))
@@ -199,6 +248,13 @@ export class CorrecaoService {
     return destaqueAbertoResponseSchema.parse({ respostas: aberto.respostas, historico: aberto.historico, destaque: destaqueParaATela(aberto.destaque, aberto.comSaidas, aberto.origens) })
   }
 
+  /**
+   * O recorrigido substitui o aprovado: o anterior passa a `substituida` **antes** de este virar `aprovada` (o índice único recusa os dois aprovados juntos), na mesma transação. Sem o aprovado no estado, a leitura da tela mudou: `CONFLITO`.
+   */
+  async #substituirOAprovado(correcoes: CorrecaoRepository, lote: LoteLido): Promise<void> {
+    if (lote.substituiId !== null && !(await correcoes.substituir(lote.substituiId, lote.atividadeAplicadaId))) throw new DomainException(ErrorCode.CONFLITO)
+  }
+
   async aprovarLote(entregaId: string): Promise<LoteAprovadoResponse> {
     // Lida antes da transação: a entrega não fica travada à espera do Redis.
     const marcaLida = await this.leitura.marcaLida(entregaId)
@@ -219,6 +275,7 @@ export class CorrecaoService {
       if (aberto.length < destaques.length) throw new DomainException(ErrorCode.DESTAQUES_NAO_ABERTOS)
 
       const validacaoId = await correcoes.saveValidacao(lote, loteApresentadoSchema.parse(montado.apresentado), destaquesAbertosSchema.parse(aberto))
+      await this.#substituirOAprovado(correcoes, lote)
       if (!(await correcoes.aprovar(entregaId))) throw new DomainException(ErrorCode.ENTREGA_JA_DECIDIDA)
       await registro.save(tx, 'lote.aprovado', {
         entidadeId: entregaId,
@@ -231,6 +288,7 @@ export class CorrecaoService {
           corrigidos: montado.correcoes.length,
           destaques: destaques.length,
           destaquesAbertos: aberto.length,
+          ...(lote.substituiId === null ? {} : { substituiu: lote.substituiId }),
         },
       })
       const [aprovada, validacao] = [await correcoes.lote(entregaId), await correcoes.validacao(entregaId)]

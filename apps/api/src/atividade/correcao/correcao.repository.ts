@@ -36,6 +36,8 @@ export interface LoteLido {
   readonly conteudo: unknown
   /** O gabarito com que o lote foi corrigido; nulo no lote de antes da F6d, que leu o do artefato (`gabaritoDoLote`, do `core`). */
   readonly gabarito: number[] | null
+  /** O lote aprovado que este substitui (`substitui_id`): só o recorrigido o tem. Nulo no lote que nasceu sem aprovado antes. */
+  readonly substituiId: string | null
   /** Só a avaliativa tem prova online, e só nela o lote traz a coluna "Saiu da aba" (D70). */
   readonly avaliativa: boolean
   /** Só o lote da prova no papel traz a origem das respostas (prova-no-papel, 7.0; RF16). */
@@ -58,6 +60,13 @@ export interface CorrecaoLida {
    * registro da validação nem para o resumo: é fato do professor da turma, sem consequência (D88).
    */
   readonly saidasDaAba: number
+}
+
+/** O lote que o recorrigido substitui, no que a comparação precisa: o estado (aprovado até a decisão, substituído depois dela) e o gabarito com que foi corrigido. */
+export interface LoteSubstituido {
+  readonly entregaId: string
+  readonly estado: EstadoDeEntrega
+  readonly gabarito: number[] | null
 }
 
 export interface ValidacaoLida {
@@ -86,6 +95,7 @@ const colunasDoLote = {
   titulo: artefato.titulo,
   conteudo: artefato.conteudo,
   gabarito: entrega.gabarito,
+  substituiId: entrega.substituiId,
   avaliativa: atividadeAplicada.avaliativa,
   modo: atividadeAplicada.modo,
   alunosDaTurma: alunosDaTurma(entrega),
@@ -233,6 +243,32 @@ export class CorrecaoRepository {
       .where(and(this.#escopo(), comVinculoConfirmadoDoProfessor(this.banco, entrega, disciplinaDaEntrega(this.banco, entrega)), eq(entrega.id, entregaId), eq(entrega.estado, 'pendente')))
       .returning({ id: entrega.id })
     return aprovadas.length > 0
+  }
+
+  /**
+   * O lote que o recorrigido substitui (`substitui_id`), da mesma aplicação, no que a comparação lê. Não confere a professora: o service chama com o `substituiId` do lote que já achou no alcance dela (mesma turma, mesma aplicação). Id de
+   * outra escola, de outro ano ou de outra aplicação não é achado.
+   * **Não filtra por estado, de propósito:** o `GET` do lote já aprovado lê o substituído, que agora está `substituida` (a recorreção continua na tela depois da aprovação, Tech Spec, seção 4). Quem precisa do `aprovada` é o `substituir`.
+   */
+  async loteSubstituido(substituiId: string, atividadeAplicadaId: string): Promise<LoteSubstituido | undefined> {
+    const [linha] = await this.banco
+      .select({ entregaId: entrega.id, estado: entrega.estado, gabarito: entrega.gabarito })
+      .from(entrega)
+      .where(and(this.#escopo(), eq(entrega.id, substituiId), eq(entrega.atividadeAplicadaId, atividadeAplicadaId)))
+    return linha
+  }
+
+  /**
+   * `aprovada` → `substituida`, e diz se trocou: o lote aprovado que o recorrigido substitui, **antes** de o recorrigido virar `aprovada` (o índice único `entrega_um_aprovado_por_aplicacao` recusa os dois aprovados juntos). `decidida_por` e `decidida_em` ficam:
+   * são os da aprovação que valeu até aqui, e o registro da validação dele não sai (D56). O `where` repete o estado: um lote que não está aprovado não é mexido.
+   */
+  async substituir(substituiId: string, atividadeAplicadaId: string): Promise<boolean> {
+    const substituidas = await this.banco
+      .update(entrega)
+      .set({ estado: 'substituida' })
+      .where(and(this.#escopo(), eq(entrega.id, substituiId), eq(entrega.atividadeAplicadaId, atividadeAplicadaId), eq(entrega.estado, 'aprovada')))
+      .returning({ id: entrega.id })
+    return substituidas.length > 0
   }
 
   /** A validação do lote, com o nome de quem confirmou (nulo se a pessoa foi eliminada: o id fica). */

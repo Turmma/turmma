@@ -1365,6 +1365,61 @@ Redis cai numa execução já encerrada, a transição `pendente → rodando` n�
 
 **Depois:** registre no `TODO.md` a janela (de quando a quando) e quantas execuções e quantos jobs o bloco fechou, só contagens.
 
+## Voltar o código depois da correcao-e-atencao 5.0 (rollback)
+
+*Procedimento, não alerta: não há regra em `infra/grafana/alertas/`. Vale para a volta da versão em que aprovar o lote recorrigido passa o anterior a `substituida` (correcao-e-atencao, tarefa 5.0; Tech Spec, seção 7c, linha
+"Migration e volta") para a de antes dela. A 5.0 não tem migration: o estado `substituida` e o `substitui_id` já existem desde a 1.0, e o que a 5.0 muda é quem os grava. O que o procedimento prova está em
+`apps/api/src/atividade/correcao/substituicao.int.test.ts` (o caso "voltar o código depois da 5.0"), que roda o bloco de SQL desta seção.*
+
+**Deploy e volta fora do horário letivo** (regra 80, item 9).
+
+**O que o código anterior faz com o que a 5.0 deixou.** Ele não conhece a troca: o desempenho, o Tutor, o diagnóstico do aluno e o Analista leem só o lote `aprovada`, e uma aplicação cujo único lote é `substituida` sai de todos eles (o aluno perde
+o resultado, e a turma perde a atividade). O recorrigido ainda `pendente` não se aprova: com o anterior `aprovada`, o índice `entrega_um_aprovado_por_aplicacao` recusa (23505), e a professora vê erro.
+
+**Antes de voltar:** pare a API (nada novo grava aprovação durante o passo) e rode o bloco, numa transação, na entrada do `psql`: `docker compose exec -T postgres psql -U educa -1 -v ON_ERROR_STOP=1`.
+
+```sql
+-- volta-da-correcao-e-atencao-5.0: bloco, antes de subir o código anterior
+update entrega novo set estado = 'rejeitada', justificativa = 'Recorreção desfeita na volta do código: vale o lote anterior.'
+  from entrega anterior
+ where novo.tipo = 'lote_de_correcao' and novo.estado = 'aprovada'
+   and anterior.escola_id = novo.escola_id and anterior.id = novo.substitui_id and anterior.estado = 'substituida';
+update entrega anterior set estado = 'aprovada'
+ where anterior.tipo = 'lote_de_correcao' and anterior.estado = 'substituida'
+   and exists (select 1 from entrega novo
+                where novo.escola_id = anterior.escola_id and novo.substitui_id = anterior.id and novo.estado = 'rejeitada'
+                  and novo.justificativa = 'Recorreção desfeita na volta do código: vale o lote anterior.');
+```
+
+O que o bloco faz, nesta ordem: **(1)** rejeita o recorrigido já aprovado (o novo sai de `aprovada` **antes** de o anterior entrar, por causa do índice único). **(2)** devolve a `aprovada` o anterior cujo substituto o passo 1 acabou de
+rejeitar, e só ele: a mesma frase fixa na justificativa é a marca. O aluno volta a ler o resultado que lia antes da recorreção. O recorrigido rejeitado **guarda** a decisão que o aprovou (`decidida_por`, `decidida_em`: o banco exige autor em lote
+rejeitado, e o bloco não é uma pessoa) e o registro da validação dele (`validacao_do_lote`), e a auditoria `lote.aprovado` com `substituiu` continua: a trilha de "o que a IA gerou, quem aprovou e quando" não perde o que aconteceu, e a justificativa
+diz que foi desfeito na volta. **O recorrigido ainda `pendente` o bloco não toca** (rejeitá-lo sem pessoa não passa no banco): o aprovado dele continua valendo, o código anterior não o aprova (23505) e a professora o rejeita na tela, ou ele fica à espera do
+roll-forward.
+
+
+Antes de rodar o bloco, anote os ids (só ids, para o "Depois"): `select novo.id as rejeitado, anterior.id as devolvido from entrega novo join entrega anterior on anterior.escola_id = novo.escola_id and anterior.id = novo.substitui_id where novo.tipo = 'lote_de_correcao' and novo.estado = 'aprovada' and anterior.estado = 'substituida'`.
+
+Confira depois, só com contagem. O recorrigido aprovado que o bloco não rejeitou é o que tem o anterior `substituida` e **nenhum** substituto rejeitado com a frase fixa (o lote do meio de uma cadeia A→B→C volta a `aprovada` e continua com `substitui_id` apontando para A, mas tem o C rejeitado com a frase); a contagem deve dar 0:
+
+```sql
+-- confere-a-volta-da-correcao-e-atencao-5.0: contagem, depois do bloco
+select count(*) from entrega novo
+  join entrega anterior on anterior.escola_id = novo.escola_id and anterior.id = novo.substitui_id
+ where novo.tipo = 'lote_de_correcao' and novo.estado = 'aprovada' and anterior.estado = 'substituida'
+   and not exists (select 1 from entrega c
+                    where c.escola_id = novo.escola_id and c.substitui_id = novo.id and c.estado = 'rejeitada'
+                      and c.justificativa = 'Recorreção desfeita na volta do código: vale o lote anterior.');
+```
+
+**Na subida da versão nova**, quem leu a correção de um lote pendente antes do deploy e o aprova depois recebe `CONFLITO` e relê: o `apresentado` ganhou campos (`quaseTodosAcertaram`, na 3.0, e `recorrecao`, na 5.0), e a marca da leitura é o hash dele. Não é falha.
+
+**Na volta para a versão nova (roll-forward):** o aprovado voltou a ser o lote da tela, e o gabarito corrigido (`gabarito_corrigido`) continua gravado: o `encerrar` da professora vê o aprovado desatualizado e cria outro recorrigido, que ela revisa e aprova de novo, com validação nova. Nenhum passo no banco.
+
+**Não faça:** voltar o estado do anterior à mão sem o passo 1 (o índice único recusa os dois aprovados); apagar o recorrigido ou a validação dele, que são o registro (D56); rodar o bloco com a API de pé.
+
+**Depois:** registre no `TODO.md` a janela (de quando a quando) e os ids dos lotes que o bloco rejeitou e devolveu (os que você anotou antes), só ids e datas: o bloco não grava auditoria, e o `TODO.md` é onde fica a resposta de "quem desfez o quê".
+
 ## Voltar o código depois da camada-ia 1.0 (rollback)
 
 *Procedimento, não alerta: não há regra em `infra/grafana/alertas/`. Vale para a volta da versão em que o gateway grava uma linha de `consumo_ia` por chamada enviada, com o custo pelo

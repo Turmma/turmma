@@ -74,6 +74,8 @@ o `GET …/correcao` e o `apresentado` o recebem de `resumoDoLote`. `destaquesDa
 `MINIMO_DE_QUESTOES_QUE_A_TURMA_ACERTOU` e `FRACAO_DE_ERROS_ONDE_A_TURMA_ACERTOU` saem. Como a questão anulada só causava o `padrao_de_erro` por esse caminho, saem também a frase "Questão anulada conta como erro: se este
 destaque vem dela…" e a pista "Há questão anulada: pode ser a sua decisão" (`EXPLICACAO_DO_PADRAO_COM_ANULADA`, `PISTA_DO_PADRAO_COM_ANULADA`); a coluna "Anuladas" fica. O padrão de erro diz "A mesma alternativa em todas as questões respondidas."
 
+**A `recorrecao` (5.0).** É a diferença entre o gabarito do lote e o de **base**: o do lote aprovado que ele substitui (`substitui_id`) ou, sem aprovado a substituir (o pendente recalculado antes da primeira aprovação, ou o lote que nasceu no gabarito já corrigido), o do artefato. As questões são as que diferem, em ordem de número, cada uma com o autor e a hora da última correção que a deixou na alternativa de agora (`registrosDaAplicacao`, que passou a trazer o nome e a hora); a questão corrigida e devolvida à alternativa da base não aparece, e **sem diferença não há `recorrecao`** (nem no `GET` nem no `apresentado`). Quem mudou de acerto só existe com `substitui`, é contado **contra o aprovado** (acertos diferentes nos dois lotes) e vai só no `GET`; o `apresentado` leva as questões, `substitui` e `mudaram`. A `recorrecao` do lote já aprovado continua no `GET`, lendo o lote `substituida`.
+
 ## 5. Fluxo
 
 **Alcance antes de tudo** (regra 10, item 6): em toda rota, o alcance (escola, ano em curso, vínculo confirmado aberto na
@@ -159,7 +161,7 @@ aprovação humana da versão (regra 70, item 3). A contestação é o caminho d
 | Carga | rara; o encerramento automático da mesma atividade espera a correção. Mede a duração e as aplicações recorrigidas, por escola (`correcao.gabarito.duracao`); acima de 2 s na tarefa, vai para fila (§10) |
 | Rate limit | `POST …/contestacoes`, 30/min **por aluno** (`rl:contestacao`, 429); o resto, o por usuário |
 | Corridas e índices | `cenarios.md` §3; `EXPLAIN` na tarefa |
-| Migration e volta | o `substituida` é dado que o código de antes não lê. A expansão (esquema, enum, rótulo, `loteDaTela`) vem antes; só a tarefa da aprovação o grava. "Voltar o código depois da N.0" no runbook: devolver o anterior a `aprovada` e rejeitar o novo, à mão |
+| Migration e volta | o `substituida` é dado que o código de antes não lê. A expansão (esquema, enum, rótulo, `loteDaTela`) vem antes; só a tarefa da aprovação o grava. "Voltar o código depois da N.0" no runbook: devolver o anterior a `aprovada` e rejeitar o novo, à mão; o recorrigido ainda `pendente` fica fora do bloco (o banco exige autor para a rejeição, e o bloco não é uma pessoa) |
 | Dependência cai | banco: nada grava; Redis: a aprovação responde `CONFLITO`, como hoje. Prazo ou conexão: a tela relê. Sem alerta novo |
 
 ## 8. Frontend

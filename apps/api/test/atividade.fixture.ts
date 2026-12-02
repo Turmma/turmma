@@ -208,7 +208,7 @@ export function idDeLoteNaPosicao(posicao: number): string {
 }
 
 /**
- * Um lote de correção da aplicação, gravado por SQL no estado pedido (ninguém grava `substituida` pela rota até a 5.0). O aprovado e o substituído levam o registro da validação (D56) na mesma transação, que o gatilho
+ * Um lote de correção da aplicação, gravado por SQL no estado pedido (a rota só grava `substituida` ao aprovar o recorrigido, 5.0; aqui ele nasce por SQL, na ordem que o caso pede). O aprovado e o substituído levam o registro da validação (D56) na mesma transação, que o gatilho
  * adiado confere no commit; o rejeitado leva a justificativa. `substituiId` marca o recorrigido, e `posicao` decide a ordem do id (`idDeLoteNaPosicao`).
  */
 export async function semearLote(

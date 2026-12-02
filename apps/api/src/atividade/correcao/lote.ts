@@ -1,4 +1,4 @@
-import { ALTERNATIVAS_POR_QUESTAO, type DiagnosticoGravado, type Habilidade, type LoteApresentado, type MotivoDeDestaque, type OrigemDaCorrecao, type QuestaoObjetiva, type ResumoDoLote } from '@educa/shared'
+import { ALTERNATIVAS_POR_QUESTAO, type DiagnosticoGravado, type Habilidade, type LoteApresentado, type MotivoDeDestaque, type OrigemDaCorrecao, type QuestaoObjetiva, type RecorrecaoApresentada, type ResumoDoLote } from '@educa/shared'
 import { createHash } from 'node:crypto'
 import { ANULADA, quaseTodosAcertaram, type RespostasDaTentativa } from '@educa/core'
 
@@ -26,6 +26,8 @@ export interface DadosDoLote {
    * online: o registro dele não as tem.
    */
   readonly origens?: ReadonlyMap<string, OrigemDaCorrecao>
+  /** Só no lote **recorrigido** (o gabarito dele não é o do que ele toma por base): o que o registro da validação guarda dessa recorreção, só em contagem (`recorrecaoApresentada`). */
+  readonly recorrecao?: RecorrecaoApresentada
 }
 
 const SEM_RESPOSTAS: RespostasDaTentativa = new Map()
@@ -126,10 +128,76 @@ export function loteApresentado(dados: DadosDoLote): LoteApresentado {
       .sort((a, b) => (a.alunoId < b.alunoId ? -1 : a.alunoId > b.alunoId ? 1 : 0)),
     ...(dados.saidaDaAbaMostrada === true ? { saidaDaAbaMostrada: true as const } : {}),
     ...(dados.origens === undefined ? {} : { origemDasRespostas: origemDasRespostas(dados.correcoes, dados.origens) }),
+    ...(dados.recorrecao === undefined ? {} : { recorrecao: dados.recorrecao }),
+  }
+}
+
+/** Uma questão cujo gabarito mudou entre o que o lote toma por base e o gabarito dele: de qual alternativa (`de`) para qual (`para`). */
+export interface QuestaoRecorrigida {
+  readonly numero: number
+  readonly de: number
+  readonly para: number
+}
+
+/**
+ * As questões em que o gabarito **do lote** (`agora`) difere do gabarito de **base** (`antes`): o do lote aprovado que ele substitui, ou, sem lote aprovado antes, o do artefato (correcao-e-atencao, 5.0; Tech Spec, seção 4). Em ordem de
+ * número. A questão corrigida e depois devolvida à alternativa de antes não aparece: o que a professora revisa é a diferença, e não o caminho.
+ */
+export function questoesRecorrigidas(antes: readonly number[], agora: readonly number[]): QuestaoRecorrigida[] {
+  return agora.flatMap((para, indice) => {
+    const de = antes[indice]
+    return de === undefined || de === para ? [] : [{ numero: indice + 1, de, para }]
+  })
+}
+
+/** O acerto de um aluno no lote, como a comparação o lê. */
+export interface AcertoDoAluno {
+  readonly alunoId: string
+  readonly acertos: number
+  readonly total: number
+}
+
+/** Um aluno cujo número de acertos mudou entre o lote aprovado que o recorrigido substitui (`antes`) e o recorrigido (`agora`). */
+export interface AlunoQueMudou {
+  readonly alunoId: string
+  readonly nome: string
+  readonly antes: { readonly acertos: number; readonly total: number }
+  readonly agora: { readonly acertos: number; readonly total: number }
+}
+
+/**
+ * Quem mudou de acerto, **contra o lote aprovado** e não contra a versão anterior do pendente (cenarios.md, RF2: o aluno que mudou na 1ª correção e voltou na 2ª não conta). Só entra quem tem correção nos dois lotes e acertos
+ * diferentes; a ordem é a de `agora` (nome e id). É a lista que a professora lê em `GET …/correcao`: o registro da validação guarda só quantos.
+ */
+export function alunosQueMudaram(antes: readonly AcertoDoAluno[], agora: readonly (AcertoDoAluno & { readonly nome: string })[]): AlunoQueMudou[] {
+  const doAprovado = new Map(antes.map((correcao) => [correcao.alunoId, correcao]))
+  return agora.flatMap(({ alunoId, nome, acertos, total }) => {
+    const anterior = doAprovado.get(alunoId)
+    return anterior === undefined || anterior.acertos === acertos ? [] : [{ alunoId, nome, antes: { acertos: anterior.acertos, total: anterior.total }, agora: { acertos, total } }]
+  })
+}
+
+/** O que o lote recorrigido mudou: as questões e, **só com lote aprovado a substituir**, o id dele e quem mudou de acerto contra ele. */
+export interface Recorrecao {
+  readonly questoes: readonly QuestaoRecorrigida[]
+  readonly substituicao?: { readonly substitui: string; readonly alunosQueMudaram: readonly AlunoQueMudou[] }
+}
+
+/** O que o registro da validação guarda da recorreção: as questões, o lote que substitui e **quantos** mudaram. Nunca quem nem quantos acertos (regra 20, item 2): a lista por aluno vai só para a tela da professora. */
+export function recorrecaoApresentada(recorrecao: Recorrecao): RecorrecaoApresentada {
+  const { substituicao } = recorrecao
+  return {
+    questoes: [...recorrecao.questoes],
+    ...(substituicao === undefined ? {} : { substitui: substituicao.substitui, mudaram: substituicao.alunosQueMudaram.length }),
   }
 }
 
 /** A marca do que foi apresentado: muda se qualquer número ou destaque mudar. É o que liga a leitura da professora à aprovação dela. */
 export function marcaDoApresentado(apresentado: LoteApresentado): string {
   return createHash('sha256').update(JSON.stringify(apresentado)).digest('hex')
+}
+
+/** A correção mais recente do gabarito da questão `numero` que a deixou na alternativa `para`: quem a fez e quando. Nenhuma, se a alternativa nunca foi gravada (o gabarito de antes de qualquer correção). */
+export function ultimaCorrecaoDaQuestao<Correcao extends { readonly questao: number; readonly alternativa: number }>(correcoes: readonly Correcao[], numero: number, para: number): Correcao | undefined {
+  return correcoes.filter((correcao) => correcao.questao === numero && correcao.alternativa === para).at(-1)
 }

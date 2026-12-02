@@ -426,6 +426,10 @@ describe('correção de objetiva e validação do lote', () => {
       const quemUsa = (padrao: RegExp) => fontes.filter((fonte) => padrao.test(fonte.texto)).map((fonte) => fonte.arquivo).sort()
       expect(quemUsa(/\.update\(entrega\)/u)).toEqual(['correcao/correcao.repository.ts'])
       expect(quemUsa(/\.aprovar\(/u)).toEqual(['correcao/correcao.service.ts'])
+      // A troca do aprovado que o recorrigido substitui (5.0) é parte da aprovação: só o service a chama, de dentro de `aprovarLote`.
+      expect(quemUsa(/correcoes\.substituir\(/u)).toEqual(['correcao/correcao.service.ts'])
+    // A leitura do lote substituído também não confere o vínculo da professora: só o service chama, depois de `lote()`, que o confere.
+    expect(quemUsa(/correcoes\.loteSubstituido\(/u)).toEqual(['correcao/correcao.service.ts'])
       expect(quemUsa(/\.aprovarLote\(/u)).toEqual(['correcao/lote.controller.ts'])
     })
   })
