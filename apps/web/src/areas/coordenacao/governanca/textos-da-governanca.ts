@@ -2,7 +2,6 @@ import {
   AGENTES,
   type Agente,
   type ErrorCode,
-  ESTADOS_DE_ENTREGA,
   FUNCOES,
   MENSAGENS_DE_ERRO,
   nomeDaSerie,
@@ -56,8 +55,14 @@ export function aprovacaoDoItem(item: Pick<ItemDaGovernanca, 'estado' | 'decidid
   }
 }
 
-/** O filtro "Estado" da lista: "todos" não vai ao endereço nem à API, os outros são os estados da entrega. */
-export type FiltroDeEstado = 'todos' | EstadoDeEntrega
+/**
+ * Os estados que o filtro "Estado" oferece. O `substituida` fica de fora de propósito (correcao-e-atencao, 2.0): o `SegmentedControl` vai até quatro opções (`docs/interface.md` 10.2), e a linha da
+ * correção substituída continua na lista "Todos", com o selo e o texto dela (`aprovacaoDoItem`).
+ */
+export type EstadoDoFiltro = Exclude<EstadoDeEntrega, 'substituida'>
+
+/** O filtro "Estado" da lista: "todos" não vai ao endereço nem à API, os outros são os estados que ele oferece. */
+export type FiltroDeEstado = 'todos' | EstadoDoFiltro
 
 /** As quatro opções do filtro, como a coordenação as lê. O valor é o que a API entende e o que o endereço leva (`?estado=aprovada`). */
 export const OPCOES_DO_ESTADO = [
@@ -67,10 +72,13 @@ export const OPCOES_DO_ESTADO = [
   { valor: 'rejeitada', rotulo: 'Rejeitados' },
 ] as const satisfies SegmentedOptions<FiltroDeEstado>
 
-/** O estado que o endereço pede (`?estado=aprovada`). Valor desconhecido é ignorado: a lista abre sem filtro, e a API nunca recebe o que não é estado. */
-export function estadoDoEndereco(busca: string): EstadoDeEntrega | undefined {
+/**
+ * O estado que o endereço pede (`?estado=aprovada`). Vale só o que o filtro oferece, para a opção marcada ser sempre a da lista: valor desconhecido, e o `substituida`
+ * (que nenhuma opção marca), é ignorado, e a lista abre sem filtro.
+ */
+export function estadoDoEndereco(busca: string): EstadoDoFiltro | undefined {
   const valor = new URLSearchParams(busca).get('estado')
-  return ESTADOS_DE_ENTREGA.find((estado) => estado === valor)
+  return OPCOES_DO_ESTADO.map((opcao) => opcao.valor).find((estado): estado is EstadoDoFiltro => estado !== 'todos' && estado === valor)
 }
 
 /**
@@ -86,11 +94,10 @@ export function agenteDoEndereco(busca: string): Agente {
  * O que a lista diz quando o filtro não acha nada, por estado. Nenhum texto diz quem decidiu nem de que turma é a entrega, e a
  * frase fixa da tela continua explicando por que a série de um professor só não entra na lista (D45, D64).
  */
-export const VAZIO_DO_FILTRO: Readonly<Record<EstadoDeEntrega, { readonly titulo: string; readonly descricao: string }>> = {
+export const VAZIO_DO_FILTRO: Readonly<Record<EstadoDoFiltro, { readonly titulo: string; readonly descricao: string }>> = {
   pendente: { titulo: 'Nenhuma entrega esperando o professor', descricao: 'Quando a IA gerar uma versão adaptada ou uma correção de objetiva, ela aparece aqui até um professor decidir.' },
   aprovada: { titulo: 'Nenhuma entrega aprovada ainda', descricao: 'Quando um professor aprovar uma versão adaptada ou uma correção de objetiva, ela aparece aqui, com a data da decisão.' },
   rejeitada: { titulo: 'Nenhuma entrega rejeitada', descricao: 'Quando um professor rejeitar uma entrega, ela aparece aqui, com a data da decisão.' },
-  substituida: { titulo: 'Nenhuma correção substituída', descricao: 'Quando um professor corrigir o gabarito e aprovar a nova correção, a anterior aparece aqui como substituída, com a data da decisão.' },
 }
 
 /** O que o selo pendente diz à coordenação, que não é quem aprova. */

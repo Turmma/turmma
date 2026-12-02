@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
 import { chamar, type TestApi, type RespostaHttp } from '../../test/test-api.js'
 import { FilaDeIa } from '../../test/fila-de-ia.fixture.js'
-import { aplicarAtividade, aprovarOLote, criarAtividade, criarVersaoAdaptada, encerrarAtividade, responderProva, rotasDaAtividade, type RotasDaAtividade } from '../../test/atividade.fixture.js'
+import { aplicarAtividade, aprovarOLote, criarAtividade, criarVersaoAdaptada, encerrarAtividade, responderProva, rotasDaAtividade, semearLote, type RotasDaAtividade } from '../../test/atividade.fixture.js'
 import {
   contarNaEscola,
   copiarArtefatoParaOAnoAnterior,
@@ -157,6 +157,25 @@ describe('governança de IA da coordenação', () => {
       // Oito artefatos (a lista, três versões adaptadas, a lista e a versão adaptada do 3º ano, a lista e a versão adaptada
       // da colega) e um lote de correção.
       expect(lido.numeros).toEqual({ geradoPorIa: 9, aprovadoPorPessoa: 2, rejeitado: 1, esperando: 3 })
+    })
+
+    it('correcao-e-atencao 2.0: o lote substituído conta como aprovado por pessoa junto do que o substituiu, o rejeitado e o pendente não, e o recorrigido com substitui_id não conta como gerado pela IA', async () => {
+      const c = await montarEscolaComAssistente(api, bancada)
+      const artefato = await criarAtividade(bancada, c)
+      const aplicada = await aplicarAtividade(rotas, c.professora, artefato, c.turma)
+      const outraAplicada = await aplicarAtividade(rotas, c.professora, await criarAtividade(bancada, c), c.turma)
+      // O lote que uma pessoa aprovou e o recorrigido que o substituiu, também aprovado (duas validações), e na outra aplicação um pendente e um rejeitado.
+      const original = await semearLote(bancada, c, aplicada, 'substituida', { posicao: 1 })
+      const recorrigido = await semearLote(bancada, c, aplicada, 'aprovada', { posicao: 2, substituiId: original })
+      await semearLote(bancada, c, outraAplicada, 'pendente', { posicao: 3 })
+      await semearLote(bancada, c, outraAplicada, 'rejeitada', { posicao: 4 })
+
+      // Dois artefatos e três lotes de origem (o original, o pendente e o rejeitado): o recorrigido não é saída nova da IA.
+      expect((await resumoDe(c)).lido.numeros).toEqual({ geradoPorIa: 5, aprovadoPorPessoa: 2, rejeitado: 1, esperando: 1 })
+
+      // O mesmo recorrigido, sem `substitui_id`, é um lote como os outros e conta.
+      await sql('update entrega set substitui_id = null where escola_id = $1 and id = $2', [c.escolaId, recorrigido])
+      expect((await resumoDe(c)).lido.numeros).toEqual({ geradoPorIa: 6, aprovadoPorPessoa: 2, rejeitado: 1, esperando: 1 })
     })
 
     it('os números de A não somam nada de B, e os de B não somam nada de A', async () => {

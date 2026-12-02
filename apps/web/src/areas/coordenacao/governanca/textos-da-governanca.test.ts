@@ -233,12 +233,11 @@ describe('o filtro "Estado" da lista da governança (telas da coordenação, 10.
     ])
   })
 
-  it('o estado do endereço vale só se for um dos da entrega (inclusive o `substituida`, que o filtro da tela não oferece); qualquer outro valor, inclusive "todos", é ignorado', () => {
+  it('o estado do endereço vale só se for uma das opções do filtro: o `substituida`, que nenhuma opção marca, qualquer outro valor e "todos" são ignorados', () => {
     expect(estadoDoEndereco('estado=pendente')).toBe('pendente')
     expect(estadoDoEndereco('painel=ano&estado=aprovada')).toBe('aprovada')
     expect(estadoDoEndereco('estado=rejeitada')).toBe('rejeitada')
-    expect(estadoDoEndereco('estado=substituida')).toBe('substituida')
-    for (const busca of ['', 'estado=', 'estado=todos', 'estado=APROVADA', 'estado=aprovada,pendente', 'estado=qualquer-coisa', 'professor=0197a1c0-0000-7000-8000-000000000301']) {
+    for (const busca of ['', 'estado=substituida', 'estado=', 'estado=todos', 'estado=APROVADA', 'estado=aprovada,pendente', 'estado=qualquer-coisa', 'professor=0197a1c0-0000-7000-8000-000000000301']) {
       expect(estadoDoEndereco(busca), busca).toBeUndefined()
     }
   })
@@ -253,11 +252,10 @@ describe('o filtro "Estado" da lista da governança (telas da coordenação, 10.
   })
 
   it('o vazio de cada estado diz o que vai aparecer ali, e nenhum diz quem decidiu nem de que turma é a entrega', () => {
-    expect(Object.keys(VAZIO_DO_FILTRO).sort()).toEqual(['aprovada', 'pendente', 'rejeitada', 'substituida'])
+    expect(Object.keys(VAZIO_DO_FILTRO).sort()).toEqual(['aprovada', 'pendente', 'rejeitada'])
     expect(VAZIO_DO_FILTRO.pendente.titulo).toBe('Nenhuma entrega esperando o professor')
     expect(VAZIO_DO_FILTRO.aprovada.titulo).toBe('Nenhuma entrega aprovada ainda')
     expect(VAZIO_DO_FILTRO.rejeitada.titulo).toBe('Nenhuma entrega rejeitada')
-    expect(VAZIO_DO_FILTRO.substituida.titulo).toBe('Nenhuma correção substituída')
     for (const { titulo, descricao } of Object.values(VAZIO_DO_FILTRO)) expect(`${titulo} ${descricao}`).not.toMatch(/turma|quem (decidiu|aprovou)|por [A-Z]/)
   })
 })

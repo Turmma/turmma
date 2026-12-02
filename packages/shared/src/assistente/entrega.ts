@@ -13,6 +13,13 @@ import { CHAVES_DE_FUNCAO } from '../time/funcoes.js'
 export const ESTADOS_DE_ENTREGA = ['pendente', 'aprovada', 'rejeitada', 'substituida'] as const
 export type EstadoDeEntrega = (typeof ESTADOS_DE_ENTREGA)[number]
 
+/**
+ * Os estados que o **lote da tela** pode ter (correcao-e-atencao, Tech Spec 5.8): o pendente, senão o aprovado, senão o rejeitado. Nunca `substituida`: a correção, a lista da turma e a Semana leem um lote por aplicação, e
+ * o contrato dessas respostas recusa o substituído. A tela que mostra o estado do lote não precisa de ramo para ele.
+ */
+export const ESTADOS_DO_LOTE_DA_TELA = ['pendente', 'aprovada', 'rejeitada'] as const
+export type EstadoDoLoteDaTela = (typeof ESTADOS_DO_LOTE_DA_TELA)[number]
+
 export const TIPOS_DE_ENTREGA = ['versao_adaptada', 'lote_de_correcao'] as const
 export type TipoDeEntrega = (typeof TIPOS_DE_ENTREGA)[number]
 

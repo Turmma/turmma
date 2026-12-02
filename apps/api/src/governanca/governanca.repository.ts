@@ -88,8 +88,10 @@ export class GovernancaRepository {
     const escolaId = requireEscolaId()
     const [entregas] = await this.banco
       .select({
-        lotes: sql<number>`count(*) filter (where ${entrega.tipo} = 'lote_de_correcao')::int`,
-        aprovadas: sql<number>`count(*) filter (where ${entrega.estado} = 'aprovada')::int`,
+        // O lote recorrigido (`substitui_id`) é a recontagem do mesmo gabarito corrigido, sem IA: não é saída nova da IA.
+        lotes: sql<number>`count(*) filter (where ${entrega.tipo} = 'lote_de_correcao' and ${entrega.substituiId} is null)::int`,
+        // O lote `substituida` foi aprovado por uma pessoa: conta como aprovado, e o recorrigido que o substituiu também (duas validações).
+        aprovadas: sql<number>`count(*) filter (where ${entrega.estado} in ('aprovada', 'substituida'))::int`,
         rejeitadas: sql<number>`count(*) filter (where ${entrega.estado} = 'rejeitada')::int`,
         pendentes: sql<number>`count(*) filter (where ${entrega.estado} = 'pendente')::int`,
       })

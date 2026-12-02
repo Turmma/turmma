@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { ALTERNATIVAS_POR_QUESTAO, habilidadeSchema } from '../assistente/conteudo.js'
 import { MAXIMO_DE_QUESTOES_POR_ATIVIDADE } from '../assistente/conversa.js'
-import { autorDaDecisaoSchema, entregaSchema, ESTADOS_DE_ENTREGA } from '../assistente/entrega.js'
+import { autorDaDecisaoSchema, entregaSchema, ESTADOS_DO_LOTE_DA_TELA } from '../assistente/entrega.js'
 import { abertasDaQuestaoSchema } from './contestacao.js'
 import { acertoPorHabilidadeSchema, alternativaSchema, numeroDaQuestaoSchema } from './prova.js'
 
@@ -206,7 +206,7 @@ export type RecorrecaoDaTela = z.infer<typeof recorrecaoDaTelaSchema>
 export const correcaoDoLoteResponseSchema = z.strictObject({
   atividadeAplicadaId: z.uuid(),
   titulo: z.string().min(1),
-  entrega: z.strictObject({ id: z.uuid(), estado: z.enum(ESTADOS_DE_ENTREGA) }),
+  entrega: z.strictObject({ id: z.uuid(), estado: z.enum(ESTADOS_DO_LOTE_DA_TELA) }),
   resumo: resumoDoLoteSchema,
   destaques: z.array(destaqueSchema).max(MAXIMO_DE_ALUNOS_NO_LOTE),
   outras: z.array(correcaoDoAlunoSchema).max(MAXIMO_DE_ALUNOS_NO_LOTE),

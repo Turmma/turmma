@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { urlDoBancoDeTeste } from '../../../tools/testes/integracao.setup.ts'
 import { MedidorDeTeste } from '../../../tools/testes/metricas.ts'
-import { aplicarAtividade, aprovarOLote, conteudoDeTeste, criarAtividade, criarVersaoAdaptada, encerrarAtividade, GABARITO_DE_TESTE, responderProva, rotasDaAtividade, type RotasDaAtividade } from './atividade.fixture.js'
+import { aplicarAtividade, aprovarOLote, conteudoDeTeste, criarAtividade, criarVersaoAdaptada, encerrarAtividade, GABARITO_DE_TESTE, responderProva, rotasDaAtividade, semearLote, type RotasDaAtividade } from './atividade.fixture.js'
 import { montarEscolaComAssistente, NOME_DA_PROFESSORA_DE_TESTE, NOME_DO_ALUNO_DE_TESTE, vincularProfessor, type EscolaComAssistente } from './escola-assistente.fixture.js'
 import { SessaoFixtures, type TestSessao } from './sessao.fixture.js'
 import { chamar, subirApi, type TestApi } from './test-api.js'
@@ -219,6 +219,44 @@ describe('os itens do dia na Semana (F2b, tarefa 3.0)', () => {
     expect(doDia.filter((item) => item.titulo === 'Lista substituída').map((item) => item.tipo)).toEqual(['aplicada', 'encerrada'])
   })
 
+  /** Os itens de correção de uma aplicação na semana: o estado e o dia de cada um. */
+  const correcoesDaAplicacao = (lida: SemanaResponse, aplicacaoId: string): Array<[string | undefined, string]> =>
+    lida.dias.flatMap((dia) => dia.itens.filter((item) => item.tipo === 'correcao' && item.atividadeAplicadaId === aplicacaoId).map((item): [string | undefined, string] => [item.estado, dia.data]))
+
+  it('correcao-e-atencao 2.0: com o aprovado e o recorrigido pendente na mesma semana, a Semana tem um item de correção por aplicação, o pendente, mesmo com um rejeitado mais novo; sem a regra seriam três', async () => {
+    const segunda = '2026-10-05'
+    const quarta = brasilia('2026-10-07', '10:00')
+    const lista = await atividade(a, 'Lista recorrigida pendente', { aplicadaEm: quarta, encerradaEm: brasilia('2026-10-07', '11:00'), loteCriadoEm: brasilia('2026-10-07', '11:00') })
+    await aprovarOLote(rotas, a.professora, lista.id)
+    const pendente = await semearLote(bancada, a, lista.id, 'pendente', { posicao: 1, ...(lista.entregaId === null ? {} : { substituiId: lista.entregaId }) })
+    const rejeitado = await semearLote(bancada, a, lista.id, 'rejeitada', { posicao: 2 })
+    await sql('update entrega set criada_em = $2 where id = $1', [pendente, brasilia('2026-10-07', '12:00')])
+    await sql('update entrega set criada_em = $2 where id = $1', [rejeitado, brasilia('2026-10-07', '13:00')])
+
+    expect(correcoesDaAplicacao(await lerSemana(a.professora, segunda), lista.id)).toEqual([['pendente', '2026-10-07']])
+  })
+
+  it('correcao-e-atencao 2.0: com o aprovado e o recorrigido rejeitado, a Semana mostra o aprovado, no dia dele', async () => {
+    const segunda = '2026-10-12'
+    const lista = await atividade(a, 'Lista recorrigida rejeitada', { aplicadaEm: brasilia('2026-10-14', '10:00'), encerradaEm: brasilia('2026-10-14', '11:00'), loteCriadoEm: brasilia('2026-10-14', '11:00') })
+    await aprovarOLote(rotas, a.professora, lista.id)
+    const rejeitado = await semearLote(bancada, a, lista.id, 'rejeitada', { posicao: 1 })
+    await sql('update entrega set criada_em = $2 where id = $1', [rejeitado, brasilia('2026-10-15', '09:00')])
+
+    expect(correcoesDaAplicacao(await lerSemana(a.professora, segunda), lista.id)).toEqual([['aprovada', '2026-10-14']])
+  })
+
+  it('correcao-e-atencao 2.0: com o lote substituído e o novo aprovado, a Semana mostra só o novo, no dia dele, e não o dia do substituído', async () => {
+    const segunda = '2026-10-19'
+    const lista = await atividade(a, 'Lista substituída e nova', { aplicadaEm: brasilia('2026-10-21', '10:00'), encerradaEm: brasilia('2026-10-21', '11:00'), loteCriadoEm: brasilia('2026-10-21', '11:00') })
+    await aprovarOLote(rotas, a.professora, lista.id)
+    await sql("update entrega set estado = 'substituida' where id = $1", [lista.entregaId])
+    const novo = await semearLote(bancada, a, lista.id, 'aprovada', { posicao: 1, ...(lista.entregaId === null ? {} : { substituiId: lista.entregaId }) })
+    await sql('update entrega set criada_em = $2 where id = $1', [novo, brasilia('2026-10-22', '09:00')])
+
+    expect(correcoesDaAplicacao(await lerSemana(a.professora, segunda), lista.id)).toEqual([['aprovada', '2026-10-22']])
+  })
+
   it('a correção aprovada depois da semana mostra o estado de hoje: a mesma semana lida antes e depois da aprovação', async () => {
     const segunda = '2026-04-06'
     const lote = await atividade(a, 'Lista aprovada depois', { aplicadaEm: brasilia('2026-04-07', '10:00'), encerradaEm: brasilia('2026-04-07', '11:00'), loteCriadoEm: brasilia('2026-04-07', '11:00') })
@@ -415,10 +453,21 @@ describe('os itens do dia na Semana (F2b, tarefa 3.0)', () => {
         }
         andar(rows[0]?.['QUERY PLAN'][0]?.Plan)
         const resumo = `${nome}: ${nos.map((no) => `${String(no['Node Type'])} ${String(no['Relation Name'] ?? '-')} ${String(no['Index Name'] ?? '-')} ${String(no['Index Cond'] ?? '')}`).join(' > ')}`
-        const doIndice = nos.find((no) => no['Relation Name'] === tabela && (indices as readonly string[]).includes(String(no['Index Name'])))
-        expect(doIndice, resumo).toBeDefined()
-        // O índice entra pela escola e pela turma, e não só pela escola: a condição dele cita as duas colunas.
-        expect(String(doIndice?.['Index Cond']), resumo).toMatch(/escola_id.*turma_id/)
+        // Todo nó da tabela entra por um índice, e não só o primeiro: na consulta dos lotes há o da própria consulta e o da subconsulta do lote da tela.
+        const daTabela = nos.filter((no) => no['Relation Name'] === tabela)
+        expect(daTabela.length, resumo).toBeGreaterThan(0)
+        for (const no of daTabela) {
+          // O lote que a consulta lê é o escolhido pela subconsulta (`id = (SubPlan)`), e o planejador o busca pela chave primária: o escopo está na subconsulta, que é a que desce pelo índice da turma.
+          if (no['Index Name'] === 'entrega_pkey') {
+            expect(String(no['Index Cond']), resumo).toMatch(/^\(id = \(SubPlan \d+\)\)$/)
+            continue
+          }
+          expect(indices as readonly string[], resumo).toContain(String(no['Index Name']))
+          // O índice entra pela escola e pela turma, e não só pela escola: a condição dele cita as duas colunas.
+          expect(String(no['Index Cond']), resumo).toMatch(/escola_id.*turma_id/)
+        }
+        // E o lote da tela, quando a consulta o lê, desce pelo índice da turma: a subconsulta tem de estar no plano.
+        if (tabela === 'entrega') expect(daTabela.some((no) => no['Index Name'] === 'entrega_turma_idx'), resumo).toBe(true)
         expect(nos.filter((no) => no['Node Type'] === 'Seq Scan' && no['Relation Name'] === tabela), resumo).toEqual([])
       }
     } finally {

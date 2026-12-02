@@ -459,6 +459,8 @@ export {
 export type { CorrecaoCalculada, HistoricoAprovado, RespostaDaQuestao, RespostasDaTentativa, TentativaParaDestacar } from './atividade/correcao-de-objetiva.js'
 export { CorrecaoDeObjetivaRepository } from './atividade/correcao-de-objetiva.repository.js'
 export type { CorrecaoDoHistorico, NovaCorrecao } from './atividade/correcao-de-objetiva.repository.js'
+export { idDoLoteDaTela, loteCandidato, loteDaTela } from './atividade/lote-da-tela.js'
+export type { AplicacaoDoLote } from './atividade/lote-da-tela.js'
 export { encerrarPeloLimite, encerrarProva, estaAbertaAlemDoFimEfetivo, fimEfetivo, PRAZO_DO_ALERTA_DA_PROVA_ABERTA_MS, provaAbertaAlemDoFim } from './atividade/encerramento.js'
 export type { DesfechoDaRotina, FuncaoSuspensa } from './atividade/encerramento.js'
 export { EncerramentoDaProvaRepository } from './atividade/encerramento.repository.js'

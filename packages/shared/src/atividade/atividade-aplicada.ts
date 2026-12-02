@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { ALTERNATIVAS_POR_QUESTAO } from '../assistente/conteudo.js'
-import { ESTADOS_DE_ENTREGA } from '../assistente/entrega.js'
+import { ESTADOS_DO_LOTE_DA_TELA } from '../assistente/entrega.js'
 import { paginationQuerySchema, pageSchema } from '../estrutura/pagination.js'
 
 /**
@@ -309,7 +309,7 @@ export const atividadeAplicadaSchema = z.strictObject({
     iniciaram: z.number().int().nonnegative(),
     enviaram: z.number().int().nonnegative(),
   }),
-  entrega: z.strictObject({ id: z.uuid(), estado: z.enum(ESTADOS_DE_ENTREGA) }).nullable(),
+  entrega: z.strictObject({ id: z.uuid(), estado: z.enum(ESTADOS_DO_LOTE_DA_TELA) }).nullable(),
   /**
    * Correcao-e-atencao (Tech Spec, seção 4): `gabaritoDesatualizado` é verdadeiro quando o lote vigente não está no gabarito efetivo (a lista oferece "Corrigir de novo"), e `contestacoesAbertas` é a contagem das abertas **desta**
    * aplicação. **Opcionais no contrato**, para a resposta de antes da F6d continuar lendo-se; a 4.0 e a 8.0 os preenchem.
