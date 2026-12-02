@@ -1,9 +1,9 @@
 # Estado da execução — correcao-e-atencao
 
 ## Agora
-- **Espero:** o `RELATÓRIO` da linha 1 (`Implementador`/`Mesa`, checkout `…--l1`): tarefa 4.0 (grande), retomada em 02/12 ~00:58 depois da `ESCALADA` do test-engineer, aplicando `.processo/ordens/diagnostico-4.md` (só `recorrecao.int.test.ts`, caso do papel rodado 15 vezes) com a ordem `4_task-r2.md`; rodada 3 na Mesa. A linha 2 está ociosa: a 5.0 e a 9.0 esperam a 4.0.
+- **Espero:** o `RELATÓRIO` da linha 1 (`Implementador`/`Mesa`, checkout `…--l1`, ambiente 1): tarefa 5.0 (grande), 1ª tentativa, desde 02/12 ~01:50; e o da linha 2 (`Implementador 2`/`Mesa 2`, checkout `…--l2`, ambiente 2): tarefa 9.0 (grande), 1ª tentativa, desde 02/12 ~01:50.
 - **Devo ainda:** a linha 1 não é andar do Maestri (o `floor create` falhou, abaixo): no fim, sai com `git worktree remove` e `git branch -d`, não com `maestri floor delete`. Abrir outra linha do mesmo jeito se o Maestri continuar falhando. Ao `TODO.md`, no fechamento (do relatório da correção da vitrine): fixtures da API com o mesmo `apresentado` inválido; resumo da vitrine que não bate com o ao vivo (a foto da validação mostra); `afterEach` do relógio falso.
-- **Base:** `spec/correcao-e-atencao` em `6a4dbf5a` (depois da correção do plano da trava da prova); a esteira sobre `421659d` é anterior a ela e deve vir vermelha pelo mesmo EXPLAIN; o veredito que vale é o desta base, no próximo encontro
+- **Base:** `spec/correcao-e-atencao` em `6503a4a7` (depois da 4.0); esteira verde em `96014ba` (execução 46798177023); a da 4.0 roda, veredito no próximo encontro
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -13,6 +13,7 @@
 | 2.0 | `f44418da` | Sonnet 5.5 | todos 2 | linha 1; sem tela |
 | correção `vitrine-apresentado-semeado` | `c6bc9b74` | Sonnet 5.5 | privacy, conformidade, frontend, tenancy, infra 1; test-engineer e revisor-geral 3 | linha 2; a semente da vitrine (`e2e/support/governanca.ts`) gravava `apresentado` antigo; não era dado real |
 | correção `plano-da-trava-da-prova` | `7ac3f1a6` | Sonnet 5.5 | test-engineer e revisor-geral 2; infra, tenancy, privacy, conformidade 1 | linha 2; esteira vermelha em `9fe88d7` (execução 46789490901): o EXPLAIN semeava aplicações sem artefato e o planejador entrava por `atividade_aplicada_artefato_idx`; só teste |
+| 4.0 | `4c9111a2` | Sonnet 5.5 | test-engineer e revisor-geral 3, demais 2 | linha 1; `ESCALADA` do test-engineer (sorteio das versões na prova no papel), resolvida pelo `diagnostico-4.md`; fora do plano: o `lockLote` da aprovação trava a aplicação antes do lote (techspec 5.2), senão 40P01; corrida de dois "Corrigir de novo" e `lote.recorrigido` ficam para a 6.0 (TODO.md) |
 
 ## Esperando o Joaquim
 ## O que falhou
