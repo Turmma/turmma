@@ -1,7 +1,7 @@
 import { loteApresentadoSchema, type OrigemDaCorrecao, type QuestaoObjetiva } from '@educa/shared'
 import { describe, expect, it } from 'vitest'
 import { ANULADA, corrigirTentativa, type RespostasDaTentativa } from '@educa/core'
-import { loteApresentado, marcaDoApresentado, resumoDoLote, type CorrecaoDoLote, type DadosDoLote } from './lote.js'
+import { alunosQueMudaram, loteApresentado, marcaDoApresentado, questoesRecorrigidas, recorrecaoApresentada, resumoDoLote, ultimaCorrecaoDaQuestao, type CorrecaoDoLote, type DadosDoLote } from './lote.js'
 
 const MATERIAL = '018f4e2a-7b1c-7d3e-9a4b-0123456789ab'
 const ANA = '018f4e2a-7b1c-7d3e-9a4b-00000000000a'
@@ -223,5 +223,65 @@ describe('a prova no papel no lote (prova-no-papel, 7.0; RF15, RF16)', () => {
     const apresentado = loteApresentado({ ...dados({ [ANA]: [0, 1, 2] }), origens: new Map([[ANA, conferida]]) })
     expect(Object.keys(apresentado.origemDasRespostas ?? {}).sort()).toEqual(['conferidas', 'lidas', 'manuais'])
     expect(JSON.stringify(apresentado.origemDasRespostas)).not.toContain(ANA)
+  })
+})
+
+describe('a recorreção do lote (correcao-e-atencao, 5.0)', () => {
+  const TRANSFERIDO = '018f4e2a-7b1c-7d3e-9a4b-00000000000e'
+
+  it('as questões recorrigidas são as que o gabarito do lote muda contra o de base, em ordem de número, com a alternativa de antes e a de agora', () => {
+    expect(questoesRecorrigidas([0, 1, 2, 3, 0], [0, 2, 2, 3, 1])).toEqual([{ numero: 2, de: 1, para: 2 }, { numero: 5, de: 0, para: 1 }])
+    // A questão corrigida e devolvida à alternativa de base não aparece, e o lote no gabarito de base não tem recorreção nenhuma.
+    expect(questoesRecorrigidas([0, 1, 2], [0, 1, 2])).toEqual([])
+    // A questão que a base não tem (gabarito de tamanhos diferentes) não entra: não há "de".
+    expect(questoesRecorrigidas([0, 1], [0, 1, 3])).toEqual([])
+  })
+
+  it('quem mudou é quem tem correção nos dois lotes e acertos diferentes; só os acertos contam, na ordem do lote novo', () => {
+    // O aluno transferido depois da aprovação está só no aprovado: não tem correção no recorrigido, e não entra na lista.
+    const aprovado = [{ alunoId: ANA, acertos: 4, total: 5 }, { alunoId: BIA, acertos: 5, total: 5 }, { alunoId: CAIO, acertos: 3, total: 5 }, { alunoId: TRANSFERIDO, acertos: 2, total: 5 }]
+    const recorrigido = [
+      { alunoId: ANA, nome: 'Ana', acertos: 5, total: 5 },
+      { alunoId: BIA, nome: 'Bia', acertos: 5, total: 5 },
+      { alunoId: CAIO, nome: 'Caio', acertos: 2, total: 5 },
+      { alunoId: '018f4e2a-7b1c-7d3e-9a4b-00000000000d', nome: 'Davi', acertos: 1, total: 5 },
+    ]
+    expect(alunosQueMudaram(aprovado, recorrigido)).toEqual([
+      { alunoId: ANA, nome: 'Ana', antes: { acertos: 4, total: 5 }, agora: { acertos: 5, total: 5 } },
+      { alunoId: CAIO, nome: 'Caio', antes: { acertos: 3, total: 5 }, agora: { acertos: 2, total: 5 } },
+    ])
+  })
+
+  it('o que o registro guarda da recorreção são as questões, o lote que substitui e a contagem de quem mudou: nunca quem nem os acertos', () => {
+    const questoes = [{ numero: 2, de: 1, para: 2 }]
+    const mudou = { alunoId: ANA, nome: 'Ana', antes: { acertos: 4, total: 5 }, agora: { acertos: 5, total: 5 } }
+    expect(recorrecaoApresentada({ questoes, substituicao: { substitui: BIA, alunosQueMudaram: [mudou, { ...mudou, alunoId: CAIO }] } })).toEqual({ questoes, substitui: BIA, mudaram: 2 })
+    // Sem aprovado a substituir, só as questões.
+    expect(recorrecaoApresentada({ questoes })).toEqual({ questoes })
+  })
+
+  it('a última correção da questão para a alternativa é a mais nova que a deixou lá, e a alternativa nunca gravada não tem autor', () => {
+    const correcoes = [
+      { questao: 2, alternativa: 2, nome: 'Primeira' },
+      { questao: 3, alternativa: 2, nome: 'Outra questão' },
+      { questao: 2, alternativa: 3, nome: 'Outra alternativa' },
+      { questao: 2, alternativa: 2, nome: 'Última' },
+    ]
+    expect(ultimaCorrecaoDaQuestao(correcoes, 2, 2)?.nome).toBe('Última')
+    expect(ultimaCorrecaoDaQuestao(correcoes, 3, 2)?.nome).toBe('Outra questão')
+    expect(ultimaCorrecaoDaQuestao(correcoes, 2, 3)?.nome).toBe('Outra alternativa')
+    expect(ultimaCorrecaoDaQuestao(correcoes, 2, 0)).toBeUndefined()
+  })
+
+  it('o apresentado leva a recorreção só quando ela existe, em contagem, e a marca muda com ela; o lote sem recorreção continua como era', () => {
+    const lote = dados({ [ANA]: [0, 1, 2] })
+    const semRecorrecao = loteApresentado(lote)
+    expect(Object.keys(semRecorrecao)).not.toContain('recorrecao')
+    const recorrecao = { questoes: [{ numero: 2, de: 0, para: 1 }], substitui: '018f4e2a-7b1c-7d3e-9a4b-0000000000aa', mudaram: 1 }
+    const comRecorrecao = loteApresentado({ ...lote, recorrecao })
+    expect(comRecorrecao.recorrecao).toEqual(recorrecao)
+    expect(loteApresentadoSchema.safeParse(comRecorrecao).success).toBe(true)
+    expect(marcaDoApresentado(comRecorrecao)).not.toBe(marcaDoApresentado(semRecorrecao))
+    expect(JSON.stringify(comRecorrecao.recorrecao)).not.toContain(ANA)
   })
 })

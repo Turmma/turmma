@@ -35,11 +35,11 @@ F6d-b (a contestação) foi oferecido; o Joaquim manteve uma spec só (pelo Orqu
   - [x] 4.4 `gabaritoDesatualizado` na correção e na lista; `meu-diagnostico` pelo gabarito do lote
   - [x] 4.5 Testes, com as corridas com o aprovar e o rejeitar
 
-- [ ] **5.0 — Aprovar o recorrigido substitui o anterior com nova validação; rejeitar mantém o aprovado**
-  - [ ] 5.1 `aprovarLote` com a substituição; auditoria com `substituiu`
-  - [ ] 5.2 `recorrecao` no `GET …/correcao` e no `apresentado`
-  - [ ] 5.3 Runbook "Voltar o código depois da 5.0"
-  - [ ] 5.4 Testes
+- [x] **5.0 — Aprovar o recorrigido substitui o anterior com nova validação; rejeitar mantém o aprovado**
+  - [x] 5.1 `aprovarLote` com a substituição; auditoria com `substituiu`
+  - [x] 5.2 `recorrecao` no `GET …/correcao` e no `apresentado`
+  - [x] 5.3 Runbook "Voltar o código depois da 5.0"
+  - [x] 5.4 Testes
 
 - [ ] **6.0 — O professor corrige o gabarito de uma questão, e toda turma onde a atividade foi aplicada é recorrigida**
   - [ ] 6.1 A rota, com o alcance antes de tudo

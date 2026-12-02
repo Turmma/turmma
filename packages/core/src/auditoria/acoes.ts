@@ -891,7 +891,8 @@ export const ACOES_DE_AUDITORIA = {
   /**
    * O professor aprovou o lote de correção, com todos os destaques abertos (MVP, A3; D33, D56; regra 70, item 6).
    * `entidadeId` é a entrega; `validacaoId`, o registro do que foi apresentado e aberto; as contagens dizem o tamanho do
-   * que ele validou. É a partir daqui que cada aluno alcança o próprio diagnóstico. Não há nota (D46).
+   * que ele validou. É a partir daqui que cada aluno alcança o próprio diagnóstico. Não há nota (D46). `substituiu` é o id do lote aprovado que esta aprovação substituiu (o recorrigido, correcao-e-atencao 5.0): a cadeia "o que a
+   * IA gerou, quem aprovou e quando" segue do aprovado antigo ao novo, só por ids.
    */
   'lote.aprovado': {
     entidade: 'entrega',
@@ -904,6 +905,7 @@ export const ACOES_DE_AUDITORIA = {
       corrigidos: z.number().int().nonnegative(),
       destaques: z.number().int().nonnegative(),
       destaquesAbertos: z.number().int().nonnegative(),
+      substituiu: z.uuid().optional(),
     }),
     finalidade: null,
   },

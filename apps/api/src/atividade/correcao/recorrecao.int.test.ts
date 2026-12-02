@@ -677,7 +677,9 @@ describe('recorrigir o lote pelo gabarito efetivo', () => {
       const outraDaA = await atividadeRespondida(a, respostasDoCaso(a))
       await corrigirGabaritoNoBanco(bancada, a.escola, outraDaA.artefatoId, 1, 3)
       const { banco } = bancada
-      const daAplicacao = (aplicacaoId: string, contextoDe: RequestContext) => runInContext(contextoDe, () => new GabaritoRepository(banco).registrosDaAplicacao(aplicacaoId))
+      // A questão e a alternativa, que é o que o efetivo lê; o autor e a hora (a 5.0, para a tela da recorreção) têm o caso deles em `substituicao.int.test.ts`.
+      const daAplicacao = async (aplicacaoId: string, contextoDe: RequestContext) =>
+        (await runInContext(contextoDe, () => new GabaritoRepository(banco).registrosDaAplicacao(aplicacaoId))).map(({ questao, alternativa }) => ({ questao, alternativa }))
       const dosOriginais = (ids: string[], contextoDe: RequestContext) => runInContext(contextoDe, () => new GabaritoRepository(banco).registrosDosOriginais(ids))
 
       // No contexto da dona acha, e só o dela, da mais antiga para a mais nova (a última da questão vale).

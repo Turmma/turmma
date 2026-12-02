@@ -5,7 +5,14 @@ import type { Database, DatabaseTransaction } from '../db/database.js'
 import { artefato } from '../db/schema/artefato.js'
 import { atividadeAplicada } from '../db/schema/atividade-aplicada.js'
 import { gabaritoCorrigido } from '../db/schema/gabarito-corrigido.js'
+import { usuario } from '../db/schema/usuario.js'
 import type { RegistroDoGabarito } from './gabarito.js'
+
+/** Uma correção do gabarito com quem a fez e quando: o que a professora lê em "Gabarito corrigido: questão 2, de B para C (Ana, 01/12, 10h40)". `nome` é nulo se a pessoa foi eliminada: o registro fica, sem nome. */
+export interface CorrecaoDoGabaritoComAutor extends RegistroDoGabarito {
+  readonly corrigidoEm: Date
+  readonly nome: string | null
+}
 
 /**
  * As correções do gabarito que o encerramento e a lista da turma leem (correcao-e-atencao, 4.0; Tech Spec, seções 3 e 5.2). **Escola e ano são os do contexto, em toda consulta** (regra 10, item 3);
@@ -17,15 +24,16 @@ export class GabaritoRepository {
 
   /**
    * As correções do gabarito do artefato da aplicação (o original, ou o da adaptada), da mais antiga para a mais nova. Aplicação de outra escola ou de outro ano não é achada: a lista vem vazia, e o
-   * efetivo cai no gabarito do artefato. A tabela guarda uma linha por correção de questão, e o índice `gabarito_corrigido_questao_idx` (`escola_id, artefato_id, questao, id`) atende o filtro; o `EXPLAIN`
+   * efetivo cai no gabarito do artefato. **Cada correção leva quem a fez e quando** (`nome` e `corrigidoEm`), que só a tela da correção lê: o encerramento e a aprovação usam a questão e a alternativa. A tabela guarda uma linha por correção de questão, e o índice `gabarito_corrigido_questao_idx` (`escola_id, artefato_id, questao, id`) atende o filtro; o `EXPLAIN`
    * do teste de integração mede só o histórico, que é a leitura do caminho quente.
    */
-  async registrosDaAplicacao(atividadeAplicadaId: string): Promise<RegistroDoGabarito[]> {
+  async registrosDaAplicacao(atividadeAplicadaId: string): Promise<CorrecaoDoGabaritoComAutor[]> {
     return this.banco
-      .select({ questao: gabaritoCorrigido.questao, alternativa: gabaritoCorrigido.alternativa })
+      .select({ questao: gabaritoCorrigido.questao, alternativa: gabaritoCorrigido.alternativa, corrigidoEm: gabaritoCorrigido.corrigidoEm, nome: usuario.nome })
       .from(atividadeAplicada)
       .innerJoin(artefato, and(eq(artefato.escolaId, atividadeAplicada.escolaId), eq(artefato.anoLetivoId, atividadeAplicada.anoLetivoId), eq(artefato.id, atividadeAplicada.artefatoId)))
       .innerJoin(gabaritoCorrigido, and(eq(gabaritoCorrigido.escolaId, artefato.escolaId), eq(gabaritoCorrigido.anoLetivoId, artefato.anoLetivoId), eq(gabaritoCorrigido.artefatoId, sql`coalesce(${artefato.origemId}, ${artefato.id})`)))
+      .leftJoin(usuario, and(eq(usuario.escolaId, gabaritoCorrigido.escolaId), eq(usuario.id, gabaritoCorrigido.corrigidoPor)))
       .where(and(eq(atividadeAplicada.escolaId, requireEscolaId()), eq(atividadeAplicada.anoLetivoId, requireAnoEmCurso()), eq(atividadeAplicada.id, atividadeAplicadaId)))
       .orderBy(asc(gabaritoCorrigido.id))
   }
