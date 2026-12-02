@@ -364,10 +364,15 @@ describe('entregas', () => {
       // Quem chama `decidir` do repository de entregas, e quem chama o service.
       expect(quemUsa(/\bEntregaRepository\b[\s\S]*\.decidir\(/u)).toEqual(['apps/api/src/entrega/entrega.service.ts'])
       expect(quemUsa(/\bEntregaService\b/u)).toEqual(['apps/api/src/entrega/entrega.controller.ts', 'apps/api/src/entrega/entrega.module.ts', 'apps/api/src/entrega/entrega.service.ts'])
-      // E ninguém escreve `aprovada` na entrega por SQL ou pelo drizzle fora do repository dela e do lote, que tem rota própria.
+      // Quem faz `.update(entrega)` fora do repository dela e do lote, que tem rota própria. A guarda só procura esse texto: SQL cru, a tabela com outro nome e `insert` ela não vê.
+      // Fora das pastas deles, só o repository do `core` que `packages/core/src/atividade/encerramento.ts` chama (no encerrar da API e na rotina do worker): ele recalcula o lote pendente que saiu do gabarito efetivo.
+      const doNucleo = 'packages/core/src/atividade/correcao-de-objetiva.repository.ts'
       const escrevem = quemUsa(/\.update\(entrega\)/u)
       expect(escrevem).toContain('apps/api/src/entrega/entrega.repository.ts')
-      expect(escrevem.filter((caminho) => !caminho.startsWith('apps/api/src/entrega/') && !caminho.startsWith('apps/api/src/atividade/'))).toEqual([])
+      expect(escrevem.filter((caminho) => !caminho.startsWith('apps/api/src/entrega/') && !caminho.startsWith('apps/api/src/atividade/'))).toEqual([doNucleo])
+      // E o do `core` escreve na entrega uma vez só, e só o gabarito: nunca o estado nem a decisão.
+      const escritasDoNucleo = arquivos.filter((arquivo) => arquivo.caminho === doNucleo).flatMap((arquivo) => arquivo.texto.split('.update(entrega)').slice(1))
+      expect(escritasDoNucleo.map((trecho) => /^\s*\.set\(\{([^{}]*)\}\)/u.exec(trecho)?.[1]?.trim()), 'o repository do core só pode gravar o gabarito na entrega, uma vez: aprovar ou decidir é só pela rota').toEqual(['gabarito: [...gabarito]'])
     })
   })
 
