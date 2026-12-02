@@ -1,4 +1,4 @@
-import { conteudoDeAtividadeSchema, limiteDaTentativa, type ExtensaoDoLimite, type QuestaoObjetiva } from '@educa/shared'
+import { conteudoDeAtividadeSchema, limiteDaTentativa, type ExtensaoDoLimite, type QuestaoObjetiva, type ResultadoDaRecorrecao } from '@educa/shared'
 import { AuditoriaRecorder } from '../auditoria/auditoria-recorder.js'
 import type { Database, DatabaseTransaction } from '../db/database.js'
 import { corrigirTentativa, destaquesDaTentativa, type HistoricoAprovado, type RespostasDaTentativa } from './correcao-de-objetiva.js'
@@ -105,28 +105,33 @@ export async function encerrarPeloLimite(tx: DatabaseTransaction, aplicacao: Apl
   return 'encerrada'
 }
 
+/** O que a correção fez no lote da aplicação: os três desfechos da correção do gabarito e `ja_no_gabarito`, o lote vigente que já estava no efetivo e não foi escrito. */
+export type DesfechoDaCorrecaoDoLote = ResultadoDaRecorrecao | 'ja_no_gabarito'
+
 /**
- * A correção do lote, com a aplicação já travada: **corrige, ou recorrige o lote que ficou fora do gabarito efetivo** (correcao-e-atencao, 4.0; Tech Spec, seção 5.2).
+ * A correção do lote, com a aplicação já travada: **corrige, ou recorrige o lote que ficou fora do gabarito efetivo** (correcao-e-atencao, 4.0; Tech Spec, seção 5.2). É o mesmo miolo do encerrar, da
+ * rotina da prova vencida e da correção do gabarito (6.0), e diz o que fez.
  *
- * - **O lote vigente** (o pendente, senão o aprovado) **já no efetivo: nada se escreve**, e é o que faz a reexecução não inserir nem alterar correção. Lote de antes da F6d (`gabarito` nulo) lê o do artefato.
- * - **Função suspensa: nada**, como hoje; retomada a função, encerrar de novo recorrige. Ninguém abriu a atividade: nada. **Quem nunca abriu não tem correção**: faltar não é ficar em branco.
+ * - **O lote vigente** (o pendente, senão o aprovado) **já no efetivo: nada se escreve** (`ja_no_gabarito`), e é o que faz a reexecução não inserir nem alterar correção. Lote de antes da F6d (`gabarito` nulo) lê o do artefato.
+ * - Ninguém abriu a atividade: nada (`sem_lote`). **Quem nunca abriu não tem correção**: faltar não é ficar em branco.
+ * - **Função suspensa: nada** (`esperando_a_funcao`); retomada a função, encerrar de novo recorrige. Só é perguntada quando há o que corrigir.
  * - **O pendente desatualizado** é travado, relido e recalculado **no lugar** (correções e gabarito trocados, aberturas de destaque perdidas, `substitui_id` mantido): a leitura anterior não o aprova mais.
  * - **O aprovado desatualizado, sem pendente,** ganha um lote pendente que o substitui. O aprovado segue valendo para o aluno até a aprovação do novo.
  * - Sem lote vigente (ou só o rejeitado), nasce o lote, como sempre, já com o gabarito efetivo.
  *
  * A conta usa o gabarito efetivo da questão pelo número **original**: a prova no papel guarda a resposta pela numeração original, e a versão embaralhada do caderno já foi desfeita na leitura da folha.
  */
-async function corrigirLote(tx: DatabaseTransaction, aplicacao: AplicacaoTravada, suspensa: FuncaoSuspensa): Promise<void> {
+export async function corrigirLote(tx: DatabaseTransaction, aplicacao: AplicacaoTravada, suspensa: FuncaoSuspensa): Promise<DesfechoDaCorrecaoDoLote> {
   const correcoes = new CorrecaoDeObjetivaRepository(tx)
   const { questoes } = conteudoDeAtividadeSchema.parse(aplicacao.conteudo)
   const doArtefato = gabaritoDoArtefato(questoes)
   const efetivo = gabaritoEfetivo(doArtefato, await new GabaritoRepository(tx).registrosDaAplicacao(aplicacao.id))
   const { pendente, aprovado } = await correcoes.lotesVigentes(aplicacao.id)
   const vigente = pendente ?? aprovado
-  if (vigente !== undefined && mesmoGabarito(gabaritoDoLote(vigente.gabarito, doArtefato), efetivo)) return
-  if (await suspensa()) return
+  if (vigente !== undefined && mesmoGabarito(gabaritoDoLote(vigente.gabarito, doArtefato), efetivo)) return 'ja_no_gabarito'
   const respostas = await correcoes.respostasPorAluno(aplicacao.id)
-  if (respostas.size === 0) return
+  if (respostas.size === 0) return 'sem_lote'
+  if (await suspensa()) return 'esperando_a_funcao'
 
   // O histórico se lê no instante em que o lote nasceu: o do pendente recalculado é o dele, e o do lote novo é o desta transação, o mesmo da `criada_em` que ele vai ter.
   const antes = pendente?.criadaEm ?? (await correcoes.agora())
@@ -135,6 +140,7 @@ async function corrigirLote(tx: DatabaseTransaction, aplicacao: AplicacaoTravada
   const novas = novasCorrecoes(questoesNoEfetivo, respostas, historico)
   if (pendente !== undefined) await correcoes.recalcularLote(pendente.id, aplicacao.id, efetivo, novas)
   else await correcoes.createLote(aplicacao, novas, { gabarito: efetivo, ...(aprovado === undefined ? {} : { substituiId: aprovado.id }) })
+  return 'recorrigida'
 }
 
 /** O histórico aprovado de cada aluno que respondeu, somado, no corte `antes` e sem a própria aplicação (o mesmo corte do cálculo e da abertura do destaque). */

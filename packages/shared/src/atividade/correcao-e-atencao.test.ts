@@ -149,7 +149,7 @@ describe('os limites de cada campo novo (correcao-e-atencao, 1.0): os dois lados
   const recorrecaoDaTela = { questoes: [questaoDaTela], substitui: UM_ID, alunosQueMudaram: [alunoQueMudou] }
   const correcaoDoGabarito = { anterior: 1, alternativa: 2, corrigidoPor: { nome: 'Camila Duarte' }, corrigidoEm: AGORA }
   const questaoDoGabarito = { numero: 2, gabaritoDoArtefato: 1, gabaritoEfetivo: 2, correcoes: [correcaoDoGabarito], abertas: [{ alternativa: 2, quantidade: 3 }] }
-  const aplicacaoLida = { atividadeAplicadaId: UM_ID, turmaId: OUTRO_ID, estadoDoLote: 'aprovada' }
+  const aplicacaoLida = { atividadeAplicadaId: UM_ID, turmaId: OUTRO_ID, turmaNome: '2ºB', estadoDoLote: 'aprovada' }
   const gabaritoLido = { atividadeAplicadaId: UM_ID, questoes: [questaoDoGabarito], aplicacoes: [aplicacaoLida], abertasDeOutrasTurmas: [{ turmaId: OUTRO_ID, abertas: 2 }] }
   const vezes = <T>(quantas: number, valor: T): T[] => Array.from({ length: quantas }, () => valor)
 
@@ -224,6 +224,7 @@ describe('os limites de cada campo novo (correcao-e-atencao, 1.0): os dois lados
     expect(passa(gabaritoLidoResponseSchema, { ...gabaritoLido, aplicacoes: [] }), 'sem aplicação').toBe(false)
     expect(passa(gabaritoLidoResponseSchema, { ...gabaritoLido, aplicacoes: [{ ...aplicacaoLida, atividadeAplicadaId: 'nao-e-uuid' }] })).toBe(false)
     expect(passa(gabaritoLidoResponseSchema, { ...gabaritoLido, aplicacoes: [{ ...aplicacaoLida, turmaId: 'nao-e-uuid' }] })).toBe(false)
+    expect(passa(gabaritoLidoResponseSchema, { ...gabaritoLido, aplicacoes: [{ ...aplicacaoLida, turmaNome: '' }] }), 'turma sem nome').toBe(false)
     expect(passa(gabaritoLidoResponseSchema, { ...gabaritoLido, aplicacoes: [{ ...aplicacaoLida, estadoDoLote: null }] }), 'aplicação sem lote').toBe(true)
     expect(passa(gabaritoLidoResponseSchema, { ...gabaritoLido, aplicacoes: [{ ...aplicacaoLida, estadoDoLote: 'anulada' }] })).toBe(false)
     expect(passa(gabaritoLidoResponseSchema, { ...gabaritoLido, abertasDeOutrasTurmas: [{ turmaId: OUTRO_ID, abertas: 0 }] }), 'zero abertas na outra turma').toBe(false)

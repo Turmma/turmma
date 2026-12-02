@@ -44,7 +44,7 @@ export type CorrecaoDoGabarito = z.infer<typeof correcaoDoGabaritoSchema>
 
 /**
  * Resposta de `GET …/gabarito`, só para o professor da turma, **por questão**: o gabarito do artefato, o efetivo, as correções (quem e quando) e as contestações abertas, em contagem por
- * alternativa que o aluno marcou (a tela do diálogo diz quantas serão aceitas e quantas ficam abertas). **Por aplicação** do artefato, **só** a turma e o estado do lote. As abertas das turmas
+ * alternativa que o aluno marcou (a tela do diálogo diz quantas serão aceitas e quantas ficam abertas). **Por aplicação** do artefato, **só** a turma (id e nome, para a tela listá-las antes de confirmar) e o estado do lote. As abertas das turmas
  * **sem vínculo dele** vêm só como contagem por turma: sem aluno, sem questão e sem alternativa.
  */
 export const gabaritoLidoResponseSchema = z.strictObject({
@@ -61,7 +61,7 @@ export const gabaritoLidoResponseSchema = z.strictObject({
     )
     .min(1)
     .max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE),
-  aplicacoes: z.array(z.strictObject({ atividadeAplicadaId: z.uuid(), turmaId: z.uuid(), estadoDoLote: z.enum(ESTADOS_DE_ENTREGA).nullable() })).min(1),
+  aplicacoes: z.array(z.strictObject({ atividadeAplicadaId: z.uuid(), turmaId: z.uuid(), turmaNome: z.string().min(1), estadoDoLote: z.enum(ESTADOS_DE_ENTREGA).nullable() })).min(1),
   abertasDeOutrasTurmas: z.array(z.strictObject({ turmaId: z.uuid(), abertas: z.number().int().positive() })),
 })
 export type GabaritoLidoResponse = z.infer<typeof gabaritoLidoResponseSchema>

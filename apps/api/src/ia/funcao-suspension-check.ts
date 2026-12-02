@@ -1,5 +1,5 @@
-import { exigirFuncaoAtiva, type SuspensaoDeFuncao } from '@educa/core'
-import type { ChaveDeFuncao } from '@educa/shared'
+import { DomainException, exigirFuncaoAtiva, type SuspensaoDeFuncao } from '@educa/core'
+import { ErrorCode, type ChaveDeFuncao } from '@educa/shared'
 
 /**
  * A conferência da suspensão para quem roda uma função **sem modelo** (a correção de objetiva é uma conta, e é função
@@ -13,5 +13,16 @@ export class FuncaoSuspensionCheck {
 
   exigirAtiva(funcao: ChaveDeFuncao): Promise<void> {
     return exigirFuncaoAtiva(this.suspensao, funcao)
+  }
+
+  /** Para quem segue sem a função em vez de recusar o pedido (o encerrar e a correção do gabarito, que gravam o resto): suspensa, `true`. Falha da consulta não vira "ativa": sobe como erro. */
+  async estaSuspensa(funcao: ChaveDeFuncao): Promise<boolean> {
+    try {
+      await this.exigirAtiva(funcao)
+      return false
+    } catch (erro) {
+      if (erro instanceof DomainException && erro.codigo === ErrorCode.FUNCAO_SUSPENSA) return true
+      throw erro
+    }
   }
 }

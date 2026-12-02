@@ -126,4 +126,6 @@ export const NOMES_NO_PROMETHEUS = {
   atrasoDoPdfDoPapel: ['prova_papel_pdf_atraso_event_loop_seconds_bucket', 'prova_papel_pdf_atraso_event_loop_seconds_count', 'prova_papel_pdf_atraso_event_loop_seconds_sum'],
   recusaDoPdfDoPapel: ['prova_papel_pdf_recusa_total'],
   leituraDaFolhaDoPapel: ['prova_papel_leitura_total'],
+  duracaoDaCorrecaoDoGabarito: ['correcao_gabarito_duracao_seconds_bucket', 'correcao_gabarito_duracao_seconds_count', 'correcao_gabarito_duracao_seconds_sum'],
+  aplicacoesRecorrigidas: ['correcao_gabarito_recorrigidas_total'],
 } as const satisfies Record<keyof typeof METRICS, readonly string[]>

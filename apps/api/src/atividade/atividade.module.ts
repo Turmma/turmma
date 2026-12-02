@@ -1,4 +1,4 @@
-import { createLogger, type Clock, type Database, type DatabasePool, type LoggerBase, type Meter } from '@educa/core'
+import { createLogger, globalMeter, type Clock, type Database, type DatabasePool, type LoggerBase, type Meter } from '@educa/core'
 import { Module, type DynamicModule } from '@nestjs/common'
 import type { Redis } from 'ioredis'
 import { DB, DB_POOL } from '../database.module.js'
@@ -11,6 +11,8 @@ import { SegundaChamadaService } from './atividade-aplicada/segunda-chamada.serv
 import { CorrecaoService } from './correcao/correcao.service.js'
 import { DesempenhoController } from './desempenho/desempenho.controller.js'
 import { DesempenhoService } from './desempenho/desempenho.service.js'
+import { CorrecaoDoGabaritoController } from './gabarito/gabarito.controller.js'
+import { CorrecaoDoGabaritoService } from './gabarito/gabarito.service.js'
 import { LoteReadMarker } from './correcao/lote-read-marker.js'
 import { LoteController } from './correcao/lote.controller.js'
 import { MinhaAtividadeController } from './minha-atividade/minha-atividade.controller.js'
@@ -32,7 +34,7 @@ export interface AtividadeModuleOpcoes {
   readonly sorteadorDaProva?: Sorteador
   /** Quantas instâncias da API dividem os limites de vaga do PDF dos cadernos (`config.limite.instancias`). */
   readonly instancias: number
-  /** O medidor do PDF dos cadernos (prova-no-papel, 4.0); sem ele, o global. O teste injeta o dele para ler a duração, o atraso e a recusa. */
+  /** O medidor do PDF dos cadernos (prova-no-papel, 4.0) e da correção do gabarito (correcao-e-atencao, 6.0); sem ele, o global. O teste injeta o dele para ler a duração, o atraso, a recusa e as recorrigidas. */
   readonly medidor?: Meter | undefined
   /** O teto da instância e o gerador do PDF dos cadernos (prova-no-papel, 4.0): o teste os injeta; nenhum vem do ambiente. */
   readonly pdfDoPapel?: PdfDoPapelOptions | undefined
@@ -52,7 +54,7 @@ const SORTEADOR_DA_PROVA = Symbol('SORTEADOR_DA_PROVA')
  * (`ouvirDepoisDoPrimeiroPulso`), e a `RotasDeProvaGuard` recusa com 503 as rotas de prova da instância que não pulsa.
  */
 @Module({
-  controllers: [AtividadeAplicadaController, MinhaAtividadeController, LoteController, DesempenhoController],
+  controllers: [AtividadeAplicadaController, MinhaAtividadeController, LoteController, DesempenhoController, CorrecaoDoGabaritoController],
   providers: [
     { provide: LoteReadMarker, useFactory: (cliente: Redis) => new LoteReadMarker(cliente), inject: [REDIS_LOGIN_CLIENT] },
     { provide: AtividadeAplicadaService, useFactory: (banco: Database, conferencia: FuncaoSuspensionCheck, sorteador: Sorteador) => new AtividadeAplicadaService(banco, conferencia, sorteador), inject: [DB, FuncaoSuspensionCheck, SORTEADOR_DA_PROVA] },
@@ -78,6 +80,7 @@ export class AtividadeModule {
       ],
       providers: [
         { provide: SORTEADOR_DA_PROVA, useValue: opcoes.sorteadorDaProva ?? sorteadorDeProducao },
+        { provide: CorrecaoDoGabaritoService, useFactory: (banco: Database, conferencia: FuncaoSuspensionCheck) => new CorrecaoDoGabaritoService(banco, conferencia, opcoes.medidor ?? globalMeter()), inject: [DB, FuncaoSuspensionCheck] },
         { provide: PulsoRepository, useFactory: (pool: DatabasePool) => new PulsoRepository(pool), inject: [DB_POOL] },
         {
           provide: PulsoService,

@@ -275,6 +275,9 @@ describe('métricas na observabilidade local, por rota, fila e escola', () => {
         ...NOMES_NO_PROMETHEUS.recusaDoPdfDoPapel,
         // As leituras de folha da prova no papel, por escola e resultado (prova-no-papel, tarefa 5.0; Tech Spec §7c).
         ...NOMES_NO_PROMETHEUS.leituraDaFolhaDoPapel,
+        // A duração da correção do gabarito e as aplicações que ela recorrigiu, por escola: o que diz se a correção síncrona ainda cabe no pedido (correcao-e-atencao, tarefa 6.0; Tech Spec §7c).
+        ...NOMES_NO_PROMETHEUS.duracaoDaCorrecaoDoGabarito,
+        ...NOMES_NO_PROMETHEUS.aplicacoesRecorrigidas,
       ].sort(),
     )
     expect(comEscola.filter((nome) => !admitidas.has(nome ?? ''))).toEqual([])

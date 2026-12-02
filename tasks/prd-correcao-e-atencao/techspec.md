@@ -68,6 +68,8 @@ A lista das atividades da turma ganha `gabaritoDesatualizado` e a contagem de ab
 `contestacao.recusar` (professor `turma_vinculada`), `minha_atividade.contestar` (aluno); coordenação e rede `nunca`.
 Códigos novos: `JA_CONTESTADA`, `CONTESTACAO_JA_DECIDIDA`, `GABARITO_JA_E_ESTE`.
 
+**O gabarito pela rota (6.0).** No `GET …/gabarito`, a turma de cada aplicação vem em `turmaId` e `turmaNome`, para a tela listar as turmas pelo nome antes de confirmar. No `POST`, a aplicação cujo lote vigente **já está** no gabarito que passou a valer (o aprovado de antes de um recorrigido rejeitado, ou o pendente que a suspensão deixou para trás e a correção alcançou de volta) responde `recorrigida`: nada é escrito nela, e ela fica fora de `aplicacoesRecorrigidas` na auditoria e da contagem da métrica.
+
 **`quaseTodosAcertaram` e o destaque (3.0; D88).** `porQuestao[].quaseTodosAcertaram` é booleano e vem em toda questão do lote novo (o gravado antes da F6d não o tem: o campo é opcional no contrato). É `true` com
 `FRACAO_QUE_E_QUASE_TODOS` (0,9) dos corrigidos acertando e ao menos `MINIMO_DE_CORRIGIDOS_PARA_QUASE_TODOS` (5) corrigidos; o corrigido é o denominador, não a turma. A função `quaseTodosAcertaram` (`packages/core`) é a única que o calcula, e
 o `GET …/correcao` e o `apresentado` o recebem de `resumoDoLote`. `destaquesDaTentativa` não recebe mais o lote nem compara o aluno com os colegas: `acertosDoLote`, `errouOndeATurmaAcertou` e as constantes
@@ -82,11 +84,17 @@ destaque vem dela…" e a pista "Há questão anulada: pode ser a sua decisão" 
 turma e na disciplina; para o aluno, o da F6, §5.2) vem antes de qualquer conferência de valor ou de estado, e o de fora
 recebe `NAO_ENCONTRADO`.
 
+**Exceção declarada à regra 10, item 4, na correção do gabarito (6.0).** O alcance é conferido na aplicação do `:id`. Dela, o `POST` segue para **todas as aplicações do mesmo artefato na escola**, também nas turmas em
+que quem corrige não tem vínculo: recorrige o lote delas e aceita as contestações abertas da alternativa nova. É o que o PRD, seção 6, pede (o gabarito é da atividade, e não da turma). Dessas turmas, o `GET` devolve só o id
+da aplicação, a turma, o estado do lote e a contagem de contestações, sem aluno; o lote que nasce ali fica pendente até a aprovação de quem dá a aula. Escola e ano continuam os do contexto em toda consulta.
+
 1. **Corrigir o gabarito** (síncrono, uma transação). O `:id` precisa ter lote, senão `NAO_ENCONTRADO`; questão fora da atividade, `ENTRADA_INVALIDA`. Trava o artefato
    original (`for update`); relê o efetivo (igual, `GABARITO_JA_E_ESTE`); trava as aplicações do original e das adaptadas,
    por id: **as encerradas em `for update`, as abertas em `for share`**, que convive com a resposta e o começar da prova e
    ordena com o encerrar. Grava `gabarito_corrigido`; as abertas da questão **com a alternativa nova**, em todas essas aplicações, viram
-   `aceita` (as de outra alternativa seguem abertas, para a recusa); auditoria `gabarito.corrigido`; `corrigirLote` em cada encerrada, pelo estado relido depois da trava.
+   `aceita` (as de outra alternativa seguem abertas, para a recusa); `corrigirLote` em cada encerrada, pelo estado relido depois da trava; e, na mesma transação, a auditoria `gabarito.corrigido`, depois da recorreção porque
+   leva a lista das aplicações em que um lote foi escrito. A suspensão da função é consultada antes de a transação abrir, para não pedir outra conexão com as travas na mão; a aplicação sem lote a escrever responde
+   `sem_lote` também com a função suspensa.
 2. **`corrigirLote`**, com a aplicação travada. Lê o pendente, o aprovado e o efetivo. Vigente no efetivo: nada. Função suspensa: nada, como hoje. O pendente
    desatualizado é travado, o estado relido, e recalculado no lugar (correções e `gabarito` trocados; aberturas perdidas;
    `substitui_id` mantido). O aprovado desatualizado, sem pendente, ganha um pendente com `substitui_id`. Sem lote,
@@ -151,7 +159,7 @@ gabarito que ela contradiz (§5.7). A contestação é o caminho do art. 20. A A
 | Item | Resposta |
 |---|---|
 | Caminho quente | **a prova**: a correção trava a aplicação aberta de outra turma, em `for share`, que não para a resposta nem o começar (§5.1); o encerramento lê o efetivo, pelo índice |
-| Carga | rara; o encerramento automático da mesma atividade espera a correção. Mede a duração e as aplicações recorrigidas, por escola (`correcao.gabarito.duracao`); acima de 2 s na tarefa, vai para fila (§10) |
+| Carga | rara; o encerramento automático da mesma atividade espera a correção. Mede a duração (`correcao.gabarito.duracao`) e as aplicações recorrigidas (`correcao.gabarito.recorrigidas`, contador à parte porque não cabe no mesmo instrumento), por escola; acima de 2 s na tarefa, vai para fila (§10). Medido na 6.0, no caso `a medida` de `gabarito.int.test.ts` (30 aplicações aprovadas de 45 alunos e 20 questões): entre 370 e 550 ms na máquina de desenvolvimento |
 | Rate limit | `POST …/contestacoes`, 30/min **por aluno** (`rl:contestacao`, 429); o resto, o por usuário |
 | Corridas e índices | `cenarios.md` §3; `EXPLAIN` na tarefa |
 | Migration e volta | o `substituida` é dado que o código de antes não lê. A expansão (esquema, enum, rótulo, `loteDaTela`) vem antes; só a tarefa da aprovação o grava. "Voltar o código depois da N.0" no runbook: devolver o anterior a `aprovada` e rejeitar o novo, à mão; o recorrigido ainda `pendente` fica fora do bloco (o banco exige autor para a rejeição, e o bloco não é uma pessoa) |

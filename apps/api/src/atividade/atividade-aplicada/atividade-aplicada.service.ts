@@ -204,7 +204,7 @@ export class AtividadeAplicadaService {
       const aplicacoes = new AtividadeAplicadaRepository(tx)
       const travada = await aplicacoes.lock(id)
       if (travada === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
-      await encerrarProva(tx, travada, () => this.#suspensa())
+      await encerrarProva(tx, travada, () => this.conferencia.estaSuspensa('correcao_de_objetiva'))
       const lida = await aplicacoes.porId(id)
       if (lida === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
       return lida
@@ -213,14 +213,4 @@ export class AtividadeAplicadaService {
     return atividadeEncerradaResponseSchema.parse({ atividade: paraATela(encerrada), execucaoId: null })
   }
 
-  /** A função `correcao_de_objetiva` está suspensa na escola? Falha da consulta não vira "ativa": sobe como erro. */
-  async #suspensa(): Promise<boolean> {
-    try {
-      await this.conferencia.exigirAtiva('correcao_de_objetiva')
-      return false
-    } catch (erro) {
-      if (erro instanceof DomainException && erro.codigo === ErrorCode.FUNCAO_SUSPENSA) return true
-      throw erro
-    }
-  }
 }

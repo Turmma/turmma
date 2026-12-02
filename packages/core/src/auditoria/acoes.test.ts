@@ -141,6 +141,7 @@ describe('mapa de ações da auditoria', () => {
       'entrega.decidida',
       'correcao.destaque_aberto',
       'lote.aprovado',
+      'gabarito.corrigido',
       'funcao.suspensa',
       'funcao.retomada',
       'turma.desempenho_lido',
@@ -265,6 +266,18 @@ describe('mapa de ações da auditoria', () => {
     expect(enviado.safeParse({ disciplinaId: UM_ID, titularidade: 'escola', licenca: 'autoria_da_escola', declaracao: true }).success).toBe(true)
     expect(enviado.safeParse({ disciplinaId: UM_ID, titularidade: 'escola', licenca: 'sem_licenca', declaracao: true }).success).toBe(false)
     expect(enviado.safeParse({ disciplinaId: UM_ID, titularidade: 'escola', licenca: 'autoria_da_escola', declaracao: false }).success).toBe(false)
+  })
+
+  it('correcao-e-atencao 6.0: `gabarito.corrigido` é do artefato, leva a alternativa de antes e a nova, a questão e só os ids das recorrigidas e das aceitas, sem aluno nem texto', () => {
+    const corrigido = ACOES_DE_AUDITORIA['gabarito.corrigido']
+    expect([corrigido.entidade, corrigido.finalidade]).toEqual(['artefato', null])
+    expect(corrigido.antes.safeParse({ alternativa: 3 }).success).toBe(true)
+    for (const invalido of [{ alternativa: 4 }, { alternativa: -1 }, { alternativa: 1.5 }, { alternativa: 1, questao: 2 }]) expect(corrigido.antes.safeParse(invalido).success, JSON.stringify(invalido)).toBe(false)
+    const valido = { questao: 2, alternativa: 0, aplicacoesRecorrigidas: [UM_ID], contestacoesAceitas: [] }
+    expect(corrigido.depois.safeParse(valido).success).toBe(true)
+    for (const invalido of [{ questao: 0 }, { questao: 1.5 }, { alternativa: 4 }, { alternativa: -1 }, { aplicacoesRecorrigidas: ['7ºA'] }, { contestacoesAceitas: ['Aluna Sintética'] }, { alunoId: UM_ID }, { justificativa: 'texto' }]) {
+      expect(corrigido.depois.safeParse({ ...valido, ...invalido }).success, JSON.stringify(invalido)).toBe(false)
+    }
   })
 
   it('o lote aprovado leva a validação e as contagens, e a suspensão, a função e o motivo de lista fechada', () => {

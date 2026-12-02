@@ -910,6 +910,22 @@ export const ACOES_DE_AUDITORIA = {
     finalidade: null,
   },
   /**
+   * Um professor corrigiu o gabarito de uma questão (correcao-e-atencao, 6.0; PRD, RF2; D56; regra 70, item 6). `entidadeId` é o artefato **original**; `antes` e `depois`, o índice (0 a 3) da alternativa
+   * que valia e da que passa a valer; `aplicacoesRecorrigidas`, os ids das aplicações em que esta correção **escreveu** um lote pendente; `contestacoesAceitas`, os ids das que ela aceitou. É o primeiro
+   * elo da cadeia até o `lote.aprovado` que substitui o anterior. Só ids e números: nenhum aluno, nenhum texto.
+   */
+  'gabarito.corrigido': {
+    entidade: 'artefato',
+    antes: z.strictObject({ alternativa: z.number().int().min(0).max(3) }),
+    depois: z.strictObject({
+      questao: z.number().int().positive(),
+      alternativa: z.number().int().min(0).max(3),
+      aplicacoesRecorrigidas: z.array(z.uuid()),
+      contestacoesAceitas: z.array(z.uuid()),
+    }),
+    finalidade: null,
+  },
+  /**
    * A coordenação suspendeu uma função da IA na escola (MVP, A5; D60): a função recusa executar a partir daqui, e as
    * outras do mesmo agente continuam. `entidadeId` é a suspensão; o motivo é código de lista fechada, ou nulo.
    */

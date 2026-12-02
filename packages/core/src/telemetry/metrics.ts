@@ -305,6 +305,15 @@ export const METRICS = {
    * (outras marcas, com `substituir`), `diferente` (outras marcas, sem `substituir`: o `409`) e `recusada` (toda leitura que o servidor recusa: folha que não é desta prova, aplicação fora do alcance de quem lê, ou posição que a prova não tem). Conjunto fechado de cinco palavras; nunca o professor, o aluno, a prova nem o código.
    */
   leituraDaFolhaDoPapel: 'prova_papel.leitura',
+  /**
+   * Histograma, em segundos, do `POST …/atividades-aplicadas/:id/gabarito` inteiro (correcao-e-atencao, 6.0; Tech Spec §7c), com a recorreção de todas as aplicações da atividade, com qualquer desfecho, por `escola_id`. A correção é síncrona: acima de 2 s ela vira job
+   * (§10). Só a escola no rótulo: nunca o professor, a atividade nem a turma (D45, D64).
+   */
+  duracaoDaCorrecaoDoGabarito: 'correcao.gabarito.duracao',
+  /**
+   * Aplicações em que a correção do gabarito escreveu um lote para revisar (correcao-e-atencao, 6.0; §7c, "as aplicações recorrigidas"), por `escola_id`. É o que explica a duração: a de 30 aplicações não é a de uma. Só a escola no rótulo.
+   */
+  aplicacoesRecorrigidas: 'correcao.gabarito.recorrigidas',
 } as const
 
 /**
@@ -340,6 +349,8 @@ export const METRICS_WITH_ESCOLA: readonly string[] = [
   METRICS.atrasoDoPdfDoPapel,
   METRICS.recusaDoPdfDoPapel,
   METRICS.leituraDaFolhaDoPapel,
+  METRICS.duracaoDaCorrecaoDoGabarito,
+  METRICS.aplicacoesRecorrigidas,
 ]
 
 /** O rótulo da escola nas métricas de job. Rotina do sistema, sem escola, aparece como `sistema`, como na chave da vaga. */

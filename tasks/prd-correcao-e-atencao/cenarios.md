@@ -92,7 +92,7 @@ pendente, lote aprovado.
 |---|---|---|---|
 | Correção × encerrar | o encerrar segura a aplicação aberta depois de ler o efetivo (`esperarNaTrava` no `for update`); a correção espera | o lote sai recorrigido, ou nasce no efetivo: **nunca** um lote no gabarito antigo sem pendente que o substitua | a correção não travar as abertas |
 | Correção × resposta da prova aberta | a correção segura as aplicações; um aluno da 7C salva uma resposta | a resposta grava sem esperar a correção terminar: com a correção ainda presa, `pg_locks` não mostra a resposta esperando (sem prazo de relógio) | travar a aberta em `for update` |
-| Correção × correção, questões diferentes | a primeira segura o artefato | o lote final tem as duas no `gabarito`; duas linhas | tirar a trava do artefato |
+| Correção × correção, questões diferentes | a primeira segura o artefato | o lote final tem as duas no `gabarito`; duas linhas | nenhuma sozinha: sem a trava do artefato, a trava `for update` das aplicações encerradas ainda as põe em fila (a trava do artefato se prova no clique duplo) |
 | Correção × correção, mesma questão e alternativa (clique duplo) | a primeira segura o artefato | uma linha; a segunda, `GABARITO_JA_E_ESTE` | ler o efetivo antes de travar |
 | Correção × aprovar | a aprovação segura o pendente (`lockLote`) | depois, a correção acha o aprovado desatualizado e cria o recorrigido; na ordem inversa, a aprovação responde `CONFLITO` | recalcular o pendente sem travá-lo nem reler o estado |
 | Aprovar o recorrigido | — | o anterior passa a `substituida` antes de o novo virar `aprovada`; na ordem inversa, 23505 | inverter os dois `update` |

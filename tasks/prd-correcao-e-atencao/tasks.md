@@ -41,12 +41,12 @@ F6d-b (a contestação) foi oferecido; o Joaquim manteve uma spec só (pelo Orqu
   - [x] 5.3 Runbook "Voltar o código depois da 5.0"
   - [x] 5.4 Testes
 
-- [ ] **6.0 — O professor corrige o gabarito de uma questão, e toda turma onde a atividade foi aplicada é recorrigida**
-  - [ ] 6.1 A rota, com o alcance antes de tudo
-  - [ ] 6.2 A transação da §5.1: as travas, as abertas da alternativa nova aceitas, a auditoria
-  - [ ] 6.3 `GET …/gabarito`
-  - [ ] 6.4 A métrica e a medida dos 2 s (techspec §10)
-  - [ ] 6.5 Testes
+- [x] **6.0 — O professor corrige o gabarito de uma questão, e toda turma onde a atividade foi aplicada é recorrigida**
+  - [x] 6.1 A rota, com o alcance antes de tudo
+  - [x] 6.2 A transação da §5.1: as travas, as abertas da alternativa nova aceitas, a auditoria
+  - [x] 6.3 `GET …/gabarito`
+  - [x] 6.4 A métrica e a medida dos 2 s (techspec §10)
+  - [x] 6.5 Testes
 
 - [ ] **7.0 — O aluno contesta uma questão marcando a alternativa que acha certa**
   - [ ] 7.1 `POST …/contestacoes`, com a trava
