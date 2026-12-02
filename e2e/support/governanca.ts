@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Client } from 'pg'
 import { urlDoBancoDeTeste } from '../../tools/ci/compose.ts'
+import type { LoteApresentado } from '../../packages/shared/src/atividade/correcao.ts'
 
 /**
  * O que os specs da governança e do Analista (MVP, A5) precisam no banco antes de a coordenação entrar: a escola já com
@@ -36,6 +37,43 @@ function habilidadeOficial(codigo: string): { readonly codigo: string; readonly 
 const HABILIDADE_MASSA = habilidadeOficial('EM13CNT105')
 /** A habilidade com 50% de acerto na semente: é a do alerta do Analista. */
 export const HABILIDADE_LIMITANTE = habilidadeOficial('EM13CNT103')
+
+/**
+ * O `apresentado` do registro da validação de um lote de **um corrigido** na lista de quatro questões (duas por habilidade): o resumo que a professora viu, completo como o contrato o lê
+ * (`loteApresentadoSchema`; a leitura do lote aprovado o passa por ele e responde 500 se não passar). Só número e código da BNCC, nenhum aluno. Em cada habilidade, o aluno acertou as primeiras
+ * `acertos` questões dela; errou as outras marcando a alternativa seguinte à do gabarito.
+ *
+ * O retorno é tipado pelo contrato (`LoteApresentado`, só tipo: a semente roda no `node` da vitrine, que não carrega o `packages/shared` como valor, por causa dos imports `.js`), então o `typecheck` pega o campo que
+ * o contrato passar a exigir; quem confere o valor, com o `parse`, é `tools/vitrine/escola.int.test.ts`.
+ */
+function apresentadoDoLote(porHabilidade: readonly { codigo: string; acertos: number; total: number }[]): LoteApresentado {
+  const habilidades = [HABILIDADE_MASSA, HABILIDADE_LIMITANTE]
+  const porQuestao = [0, 1, 2, 3].map((indice) => {
+    const habilidade = habilidades[indice < 2 ? 0 : 1]
+    const medida = porHabilidade.find((parte) => parte.codigo === habilidade?.codigo)
+    if (habilidade === undefined || medida === undefined) throw new Error('a semente do lote não tem a habilidade da questão')
+    const acertou = indice % 2 < medida.acertos
+    const porAlternativa = [0, 0, 0, 0]
+    porAlternativa[acertou ? indice : (indice + 1) % 4] = 1
+    return { numero: indice + 1, habilidade, gabarito: indice, acertos: acertou ? 1 : 0, porAlternativa, emBranco: 0, quaseTodosAcertaram: false }
+  })
+  const acertos = porQuestao.reduce((soma, questao) => soma + questao.acertos, 0)
+  return {
+    resumo: {
+      alunosDaTurma: 1,
+      corrigidos: 1,
+      questoes: 4,
+      mediaDeAcertos: acertos,
+      distribuicao: [0, 1, 2, 3, 4].map((faixa) => ({ de: faixa, ate: faixa, alunos: faixa === acertos ? 1 : 0 })),
+      porHabilidade: habilidades.map((habilidade) => {
+        const medida = porHabilidade.find((parte) => parte.codigo === habilidade.codigo)
+        return { habilidade, acertos: medida?.acertos ?? 0, total: medida?.total ?? 0 }
+      }),
+      porQuestao,
+    },
+    destaques: [],
+  }
+}
 
 async function comBanco<T>(tarefa: (banco: Client) => Promise<T>): Promise<T> {
   const banco = new Client({ connectionString: urlDoBancoDeTeste() })
@@ -160,7 +198,7 @@ export async function montarEscolaComEntregas(escolaId: string, coordenadoraId: 
           anoLetivoId,
           entregaId,
           aplicadaId,
-          JSON.stringify({ resumo: { alunos: 1, enviadas: 1 }, destaques: [] }),
+          JSON.stringify(apresentadoDoLote(porHabilidade)),
           '[]',
           professora,
         ])

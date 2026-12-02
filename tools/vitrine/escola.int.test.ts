@@ -1,3 +1,4 @@
+import { loteApresentadoSchema } from '@educa/shared'
 import { verify } from '@node-rs/argon2'
 import { randomUUID } from 'node:crypto'
 import { Client } from 'pg'
@@ -148,6 +149,18 @@ describe('a escola da vitrine', () => {
     expect(vitrine.vazia.sala).toBeUndefined()
     const naVazia = await consultar<{ total: number }>('select count(*)::int as total from acesso_turma where escola_id = $1', [vitrine.vazia.escola.id])
     expect(naVazia[0]?.total).toBe(0)
+  })
+
+  it('o lote aprovado da escola cheia tem o apresentado que o contrato lê: a tela Aprovar não responde 500 na vitrine', async () => {
+    const linhas = await consultar<{ apresentado: unknown }>('select apresentado from validacao_do_lote where escola_id = $1', [vitrine.escola.id])
+    // Química do 2ºB, Química do 2ºC e Física do 2ºB.
+    expect(linhas).toHaveLength(3)
+    for (const { apresentado } of linhas) {
+      // `validacaoParaATela` faz este mesmo `parse`: o que ele recusa, o `GET …/correcao` do lote aprovado devolve como 500.
+      const lido = loteApresentadoSchema.parse(apresentado)
+      expect(lido.resumo.corrigidos).toBe(1)
+      expect(lido.resumo.porQuestao).toHaveLength(lido.resumo.questoes)
+    }
   })
 
   it('sabe dizer quando a escola do arquivo já não existe no banco, que o portão recria', async () => {
