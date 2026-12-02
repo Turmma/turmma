@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { conteudoDeAtividadeSchema, descricaoParaOModelo, type ConteudoDeAtividade } from '@educa/shared'
@@ -188,4 +189,63 @@ export async function aprovarOLote(rotas: RotasDaAtividade, sessao: TestSessao, 
   const aprovado = await rotas.aprovarLote(sessao, entrega.id)
   if (aprovado.status !== 200) throw new Error(`lote não aprovado: ${String(aprovado.status)} ${aprovado.corpo.erro?.codigo ?? ''}`)
   return aprovado
+}
+
+/** O estado de um lote semeado por SQL, na ordem em que a tela o prefere (o pendente, o aprovado, o rejeitado); `substituida` nunca é o da tela. */
+export type EstadoSemeado = 'pendente' | 'aprovada' | 'rejeitada' | 'substituida'
+
+/**
+ * O id de um lote semeado, **na ordem que o caso pede**: o `uuidv7` carrega o instante nos 48 primeiros bits, e `posicao` o põe `posicao` segundos depois de uma hora à frente de agora, para vir depois de qualquer lote que a rota
+ * tenha criado no mesmo teste. A parte do fim é sorteada: duas chamadas na mesma posição não colidem. O teste que confia na ordem de criação passa sem a regra; este põe a ordem na mão do caso.
+ */
+/** O instante-base dos ids semeados, tomado uma vez: a ordem entre duas posições não depende de quanto tempo o `insert` de uma delas levou. */
+const INSTANTE_BASE_DOS_LOTES = Date.now() + 3_600_000
+
+export function idDeLoteNaPosicao(posicao: number): string {
+  const instante = (INSTANTE_BASE_DOS_LOTES + posicao * 1_000).toString(16).padStart(12, '0')
+  const sorteio = randomUUID().replaceAll('-', '')
+  return `${instante.slice(0, 8)}-${instante.slice(8)}-7${sorteio.slice(0, 3)}-8${sorteio.slice(3, 6)}-${sorteio.slice(6, 18)}`
+}
+
+/**
+ * Um lote de correção da aplicação, gravado por SQL no estado pedido (ninguém grava `substituida` pela rota até a 5.0). O aprovado e o substituído levam o registro da validação (D56) na mesma transação, que o gatilho
+ * adiado confere no commit; o rejeitado leva a justificativa. `substituiId` marca o recorrigido, e `posicao` decide a ordem do id (`idDeLoteNaPosicao`).
+ */
+export async function semearLote(
+  bancada: SessaoFixtures,
+  escola: EscolaComAssistente,
+  aplicacaoId: string,
+  estado: EstadoSemeado,
+  opcoes: { readonly posicao: number; readonly substituiId?: string; readonly turmaId?: string },
+): Promise<string> {
+  const id = idDeLoteNaPosicao(opcoes.posicao)
+  const turmaId = opcoes.turmaId ?? escola.turma
+  const pendente = estado === 'pendente'
+  const cliente = await bancada.pool.connect()
+  try {
+    await cliente.query('begin')
+    await cliente.query(
+      `insert into entrega (id, escola_id, ano_letivo_id, turma_id, funcao, tipo, atividade_aplicada_id, estado, decidida_por, decidida_em, justificativa, substitui_id)
+       values ($1, $2, $3, $4, 'correcao_de_objetiva', 'lote_de_correcao', $5, $6, $7, $8, $9, $10)`,
+      [id, escola.escolaId, escola.anoLetivoId, turmaId, aplicacaoId, estado, pendente ? null : escola.professora.usuarioId, pendente ? null : new Date(), estado === 'rejeitada' ? 'Gabarito errado na questão 2.' : null, opcoes.substituiId ?? null],
+    )
+    if (estado === 'aprovada' || estado === 'substituida') {
+      await cliente.query('insert into validacao_do_lote (escola_id, ano_letivo_id, entrega_id, atividade_aplicada_id, apresentado, aberto, confirmada_por) values ($1, $2, $3, $4, $5, $6, $7)', [
+        escola.escolaId,
+        escola.anoLetivoId,
+        id,
+        aplicacaoId,
+        JSON.stringify({ resumo: { alunosDaTurma: 1, corrigidos: 1, questoes: 1, mediaDeAcertos: 1, distribuicao: [{ de: 1, ate: 1, alunos: 1 }], porHabilidade: [], porQuestao: [{ numero: 1, habilidade: null, gabarito: 0, acertos: 1, porAlternativa: [1, 0, 0, 0], emBranco: 0 }] }, destaques: [] }),
+        '[]',
+        escola.professora.usuarioId,
+      ])
+    }
+    await cliente.query('commit')
+  } catch (erro) {
+    await cliente.query('rollback')
+    throw erro
+  } finally {
+    cliente.release()
+  }
+  return id
 }

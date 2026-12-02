@@ -3,6 +3,7 @@ import {
   atividadeAplicada,
   correcao,
   entrega,
+  idDoLoteDaTela,
   requireAnoEmCurso,
   requireEscolaId,
   requestSessao,
@@ -14,7 +15,7 @@ import {
   type ModoDaAplicacao,
 } from '@educa/core'
 import type { DestaquesAbertos, DiagnosticoGravado, EstadoDeEntrega, LoteApresentado, MotivoDeDestaque } from '@educa/shared'
-import { and, asc, desc, eq, isNull, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, isNull, sql, type SQL } from 'drizzle-orm'
 import { InvariantException } from '@educa/shared'
 import { comVinculoConfirmadoDoProfessor, disciplinaDaEntrega } from '../../assistente/turma-do-professor.repository.js'
 import { alunosDaTurma } from '../atividade-aplicada/atividade-aplicada.repository.js'
@@ -115,12 +116,12 @@ export class CorrecaoRepository {
   }
 
   /**
-   * O lote mais novo da atividade aplicada, no alcance da professora (o id é `uuidv7`): o pendente ou o aprovado, ou o
-   * rejeitado, se foi o último. `travar` segura a linha da entrega em `for share` até o fim da transação: a aprovação,
+   * O lote da tela da atividade aplicada (`loteDaTela`, do `core`), no alcance da professora: o pendente, senão o aprovado,
+   * senão o rejeitado mais novo, nunca o substituído. `travar` segura a linha da entrega em `for share` até o fim da transação: a aprovação,
    * que a trava em `for update`, espera a abertura de destaque em curso, e a abertura que chega depois relê o estado.
    */
   async loteDaAplicacao(atividadeAplicadaId: string, travar = false): Promise<LoteLido | undefined> {
-    const consulta = this.#lotes(eq(entrega.atividadeAplicadaId, atividadeAplicadaId)).orderBy(desc(entrega.id)).limit(1)
+    const consulta = this.#lotes(and(eq(entrega.atividadeAplicadaId, atividadeAplicadaId), eq(entrega.id, idDoLoteDaTela(atividadeAplicada)))).limit(1)
     const [linha] = await (travar ? consulta.for('share', { of: entrega }) : consulta)
     return linha
   }

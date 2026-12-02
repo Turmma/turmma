@@ -49,6 +49,7 @@ export const TABELAS_DO_NUCLEO = [
   'licencaDeMaterial',
   'linkDaConta',
   'listaNome',
+  'loteCandidato',
   'material',
   'materialSerie',
   'mensagemAgente',

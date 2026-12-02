@@ -111,6 +111,9 @@ recebe `NAO_ENCONTRADO`.
    variante `substituida` do tipo `Aprovacao` (`approval.ts`), com quem aprovou, a data e "substituída por nova correção",
    em família `info`, nunca `erro` nem o texto da aprovada.
 
+   **O contrato do lote da tela** (`ESTADOS_DO_LOTE_DA_TELA`: `pendente`, `aprovada`, `rejeitada`) vale para o `entrega` do `GET …/correcao` e o da lista da turma, e a web não tem ramo para `substituida` nessas telas (o `Aprovar.tsx` e o `AtividadesDaTurma.tsx` não a leem). A Semana mostra **um item de correção por aplicação**, o do `loteDaTela`, no dia em que esse lote nasceu. O filtro "Estado" da governança oferece as quatro opções de sempre (o `SegmentedControl` vai até quatro): `?estado=substituida` é ignorado, e a linha substituída aparece em "Todos", com o texto da variante `substituida`.
+
+
 ## 6. Isolamento
 
 Tabela nova com `escola_id` e `ano_letivo_id`, FK composta, só repository com `requireEscolaId()`; nenhuma `@Unscoped`.

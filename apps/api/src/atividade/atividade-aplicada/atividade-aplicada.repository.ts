@@ -1,5 +1,5 @@
-import { artefato, atividadeAplicada, convocadoDaSegundaChamada, entrega, folhaResposta, requireAnoEmCurso, requireEscolaId, requestSessao, tempoAdicional, tentativaAtividade, turma, usuario, versaoDaProva, vinculo, type AplicacaoTravada, type Database, type DatabaseTransaction } from '@educa/core'
-import type { AtividadesAplicadasQuery, Embaralhar, EstadoDeAtividadeAplicada, EstadoDeEntrega, JanelaDaProva, ModoDaAplicacao, PercentualDeTempoAdicional, TempoAdicionalDoAluno, TipoDeArtefato } from '@educa/shared'
+import { artefato, atividadeAplicada, convocadoDaSegundaChamada, entrega, loteCandidato, loteDaTela, folhaResposta, requireAnoEmCurso, requireEscolaId, requestSessao, tempoAdicional, tentativaAtividade, turma, usuario, versaoDaProva, vinculo, type AplicacaoTravada, type Database, type DatabaseTransaction } from '@educa/core'
+import type { AtividadesAplicadasQuery, Embaralhar, EstadoDeAtividadeAplicada, EstadoDeEntrega, EstadoDoLoteDaTela, JanelaDaProva, ModoDaAplicacao, PercentualDeTempoAdicional, TempoAdicionalDoAluno, TipoDeArtefato } from '@educa/shared'
 import { and, desc, eq, inArray, isNotNull, isNull, lt, notInArray, or, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { InvariantException, limiteDaTentativa } from '@educa/shared'
 import { comVinculoConfirmadoDoProfessor, disciplinaDoArtefato } from '../../assistente/turma-do-professor.repository.js'
@@ -31,7 +31,7 @@ export interface AplicacaoLida {
   readonly alunos: number
   readonly iniciaram: number
   readonly enviaram: number
-  readonly entrega: { readonly id: string; readonly estado: EstadoDeEntrega } | null
+  readonly entrega: { readonly id: string; readonly estado: EstadoDoLoteDaTela } | null
 }
 
 /** O artefato que a professora quer aplicar, com o que decide se pode: o tipo, se é versão adaptada, e a entrega dela. */
@@ -99,10 +99,10 @@ const tentativasDaAplicacao = (condicao: SQL = sql`true`): SQL<number> =>
   sql<number>`(select count(*)::int from ${tentativaAtividade} where ${tentativaAtividade.escolaId} = ${atividadeAplicada.escolaId} and ${tentativaAtividade.anoLetivoId} = ${atividadeAplicada.anoLetivoId} and ${tentativaAtividade.atividadeAplicadaId} = ${atividadeAplicada.id} and ${condicao})`
 
 /**
- * O lote de correção mais novo da aplicação (o id é `uuidv7`): o pendente ou aprovado, ou, se o último foi rejeitado, o
- * rejeitado. A turma entra no filtro porque é a da aplicação (FK) e é por ela que o índice da entrega começa.
+ * O lote de correção da tela (`loteDaTela`, do `core`): o pendente, senão o aprovado, senão o rejeitado mais novo, nunca o substituído. A turma
+ * entra no filtro porque é a da aplicação (FK) e é por ela que o índice da entrega começa.
  */
-const loteMaisNovo = sql<{ id: string; estado: EstadoDeEntrega } | null>`(select jsonb_build_object('id', ${entrega.id}, 'estado', ${entrega.estado}) from ${entrega} where ${entrega.escolaId} = ${atividadeAplicada.escolaId} and ${entrega.anoLetivoId} = ${atividadeAplicada.anoLetivoId} and ${entrega.turmaId} = ${atividadeAplicada.turmaId} and ${entrega.atividadeAplicadaId} = ${atividadeAplicada.id} order by ${entrega.id} desc limit 1)`
+const loteDaTelaDaAplicacao = loteDaTela<{ id: string; estado: EstadoDoLoteDaTela }>(atividadeAplicada, sql`jsonb_build_object('id', ${loteCandidato.id}, 'estado', ${loteCandidato.estado})`)
 
 /** Quantos alunos da aplicação têm tempo adicional: a contagem, nunca quais. */
 const comTempoAdicionalDaAplicacao = sql<number>`(select count(*)::int from ${tempoAdicional} where ${tempoAdicional.escolaId} = ${atividadeAplicada.escolaId} and ${tempoAdicional.atividadeAplicadaId} = ${atividadeAplicada.id})`
@@ -129,7 +129,7 @@ const colunas = {
   alunos: alunosDaTurma(atividadeAplicada),
   iniciaram: tentativasDaAplicacao(),
   enviaram: tentativasDaAplicacao(sql`${tentativaAtividade.enviadaEm} is not null`),
-  entrega: loteMaisNovo,
+  entrega: loteDaTelaDaAplicacao,
 }
 
 /**
@@ -215,12 +215,16 @@ export class AtividadeAplicadaRepository {
     return linha
   }
 
-  /** Uma página das aplicações da turma no alcance, da mais nova para a mais antiga, com uma linha a mais que diz se há próxima. */
-  async list({ turmaId, pagina, limite }: AtividadesAplicadasQuery): Promise<AplicacaoLida[]> {
-    const lidas = await this.#lidas(and(eq(atividadeAplicada.turmaId, turmaId), pagina === undefined ? undefined : lt(atividadeAplicada.id, pagina)))
+  /** A consulta da página, ainda sem rodar. Público só para o `EXPLAIN` de `lote-da-tela.int.test.ts`, que lê o SQL montado: nenhum outro código chama. */
+  consultaDaLista({ turmaId, pagina, limite }: AtividadesAplicadasQuery) {
+    return this.#lidas(and(eq(atividadeAplicada.turmaId, turmaId), pagina === undefined ? undefined : lt(atividadeAplicada.id, pagina)))
       .orderBy(desc(atividadeAplicada.id))
       .limit(limite + 1)
-    return this.#contandoAsVencidas(lidas)
+  }
+
+  /** Uma página das aplicações da turma no alcance, da mais nova para a mais antiga, com uma linha a mais que diz se há próxima. */
+  async list(consulta: AtividadesAplicadasQuery): Promise<AplicacaoLida[]> {
+    return this.#contandoAsVencidas(await this.consultaDaLista(consulta))
   }
 
   /**

@@ -16,10 +16,10 @@ F6d-b (a contestação) foi oferecido; o Joaquim manteve uma spec só (pelo Orqu
   - [x] 1.4 O rótulo "Substituída" em todo `Record<EstadoDeEntrega, …>` da web
   - [x] 1.5 Testes
 
-- [ ] **2.0 — Toda leitura do lote mostra um por aplicação, e a governança conta o substituído**
-  - [ ] 2.1 `loteDaTela` em `loteMaisNovo`, `loteDaAplicacao` e na Semana
-  - [ ] 2.2 Governança: `aprovada` e `substituida`; o `geradoPorIa` sem o recorrigido
-  - [ ] 2.3 Testes, com os lotes semeados por SQL
+- [x] **2.0 — Toda leitura do lote mostra um por aplicação, e a governança conta o substituído**
+  - [x] 2.1 `loteDaTela` em `loteMaisNovo`, `loteDaAplicacao` e na Semana
+  - [x] 2.2 Governança: `aprovada` e `substituida`; o `geradoPorIa` sem o recorrigido
+  - [x] 2.3 Testes, com os lotes semeados por SQL
 
 - [ ] **3.0 — Os destaques do lote seguem a D88, e o relatório por questão diz "Quase todos acertaram"**
   - [ ] 3.1 Sai `errouOndeATurmaAcertou` do destaque

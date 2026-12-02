@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ErrorCode } from '../errors/error-code.js'
 import { MENSAGENS_DE_ERRO } from '../errors/messages.js'
-import { ESTADOS_DE_ENTREGA } from '../assistente/entrega.js'
+import { ESTADOS_DE_ENTREGA, ESTADOS_DO_LOTE_DA_TELA } from '../assistente/entrega.js'
 import { artefatoResponseSchema } from '../assistente/artefato.js'
 import type { ZodType } from 'zod'
 import { atividadeAplicadaSchema } from './atividade-aplicada.js'
@@ -252,5 +252,20 @@ describe('os limites de cada campo novo (correcao-e-atencao, 1.0): os dois lados
     expect(passa(correcoes, vezes(20 * 50 + 1, correcao)), '1001 correções').toBe(false)
     expect(passa(correcoes, [{ ...correcao, questao: 21 }]), 'questão 21').toBe(false)
     expect(passa(correcoes, [{ ...correcao, questao: 0 }]), 'questão 0').toBe(false)
+  })
+})
+
+describe('o lote da tela nos contratos (correcao-e-atencao, 2.0)', () => {
+  it('a correção e a lista da turma aceitam o lote pendente, aprovado e rejeitado, e recusam o `substituida`: a tela lê um lote por aplicação', () => {
+    expect(ESTADOS_DO_LOTE_DA_TELA).toEqual(['pendente', 'aprovada', 'rejeitada'])
+    const daCorrecao = correcaoDoLoteResponseSchema.shape.entrega
+    const daLista = atividadeAplicadaSchema.shape.entrega
+    for (const estado of ESTADOS_DE_ENTREGA) {
+      const esperado = estado !== 'substituida'
+      expect(daCorrecao.safeParse({ id: UM_ID, estado }).success, `a correção, ${estado}`).toBe(esperado)
+      expect(daLista.safeParse({ id: UM_ID, estado }).success, `a lista, ${estado}`).toBe(esperado)
+    }
+    // A aplicação sem lote continua válida na lista.
+    expect(daLista.safeParse(null).success).toBe(true)
   })
 })

@@ -358,10 +358,11 @@ export class AssistenteApiMock {
       if (entrega.estado !== 'pendente') return apiError(409, 'ENTREGA_JA_DECIDIDA')
       const rejeitar = typeof corpo === 'object' && corpo !== null && 'decisao' in corpo && corpo.decisao === 'rejeitar'
       const justificativa = rejeitar && typeof corpo === 'object' && corpo !== null && 'justificativa' in corpo && typeof corpo.justificativa === 'string' ? corpo.justificativa : null
-      const decidida: Entrega = { ...entrega, estado: rejeitar ? 'rejeitada' : 'aprovada', decididaEm: new Date().toISOString(), decididaPor: QUEM_DECIDE, justificativa }
+      const estadoDecidido = rejeitar ? ('rejeitada' as const) : ('aprovada' as const)
+      const decidida: Entrega = { ...entrega, estado: estadoDecidido, decididaEm: new Date().toISOString(), decididaPor: QUEM_DECIDE, justificativa }
       this.entregas = this.entregas.map((item) => (item.id === id ? decidida : item))
       // O lote rejeitado continua sendo o que a rota da correção mostra, agora decidido.
-      for (const [atividadeId, lote] of this.correcoes) if (lote.entrega.id === id) this.correcoes.set(atividadeId, { ...lote, entrega: { ...lote.entrega, estado: decidida.estado }, podeAprovar: false })
+      for (const [atividadeId, lote] of this.correcoes) if (lote.entrega.id === id) this.correcoes.set(atividadeId, { ...lote, entrega: { ...lote.entrega, estado: estadoDecidido }, podeAprovar: false })
       return { status: 200, corpo: decidida }
     }
     return {
