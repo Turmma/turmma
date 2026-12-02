@@ -465,6 +465,29 @@ describe('o documento: o interruptor "Gabarito"', () => {
   })
 })
 
+describe('o documento: o gabarito corrigido por um professor (correcao-e-atencao, 9.0)', () => {
+  it('a folha marca o gabarito efetivo que a API devolve, risca o anterior, diz quem corrigiu e marca a explicação escrita para o gabarito anterior', async () => {
+    const correcao = { questao: 1, anterior: 1, alternativa: 3, corrigidoPor: { nome: 'Helena sintética' }, corrigidoEm: '2026-12-01T13:40:00.000Z' }
+    instalar(fakeNetwork(), { artefatos: [atividade(1, { gabaritoEfetivo: [3], correcoesDoGabarito: [correcao] })] })
+    montar(id(1))
+    const folha = await screen.findByRole('article', { name: 'Atividade 1' })
+    // O conteúdo ainda diz B (88 g); o efetivo é D (12 g).
+    expect((within(folha).getByText('12 g').closest('li') as HTMLElement).textContent).toMatch(/Gabarito$/)
+    expect((within(folha).getByText('88 g').closest('li') as HTMLElement).textContent).toContain('Gabarito anterior')
+    expect(within(folha).getByText(/Gabarito corrigido de B para D por Helena sintética em 01\/12\/2026/)).toBeTruthy()
+    expect(within(folha).getByText('Explicação (escrita para o gabarito anterior):')).toBeTruthy()
+  })
+
+  it('o documento sem correção (a resposta de antes da F6d não traz o efetivo) segue com o gabarito do conteúdo e a explicação sem marca', async () => {
+    instalar(fakeNetwork(), { artefatos: [atividade(1)] })
+    montar(id(1))
+    const folha = await screen.findByRole('article', { name: 'Atividade 1' })
+    expect((within(folha).getByText('88 g').closest('li') as HTMLElement).textContent).toMatch(/Gabarito$/)
+    expect(within(folha).queryByText('Gabarito anterior')).toBeNull()
+    expect(within(folha).getByText('Explicação:')).toBeTruthy()
+  })
+})
+
 describe('ConteudoDoArtefato: o gabarito sem a prop', () => {
   it('quem não passa `comGabarito` (a conversa e o formulário) continua vendo a alternativa certa marcada e a explicação', () => {
     render(<ConteudoDoArtefato conteudo={atividade(1).conteudo as Conteudo} materiais={{}} />)

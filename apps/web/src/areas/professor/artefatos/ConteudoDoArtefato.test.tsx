@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { conteudoDeAtividadeSchema } from '@educa/shared'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { setupScreen } from '../../../__fixtures__/render-screen'
 import { ConteudoDoArtefato } from './ConteudoDoArtefato'
@@ -35,5 +35,125 @@ describe('a habilidade da questão no conteúdo sem a troca', () => {
     expect(screen.getByText('Troca da questão 2')).toBeTruthy()
     expect(screen.queryByText(/Habilidade EM13CNT101:/)).toBeNull()
     expect(screen.queryByText('Sem habilidade')).toBeNull()
+  })
+})
+
+/**
+ * O gabarito efetivo na visualização do artefato (correcao-e-atencao, 9.0; Tech Spec, seção 5.7): a questão 1 teve o gabarito corrigido de B para D, e a 2 não. A alternativa certa é a efetiva, a anterior aparece riscada e dita em
+ * texto, e a explicação da questão corrigida diz que foi escrita para o gabarito anterior; a outra questão não ganha marca nenhuma.
+ */
+describe('o gabarito efetivo e a explicação escrita para o gabarito anterior', () => {
+  const correcao = { questao: 1, anterior: 1, alternativa: 3, corrigidoPor: { nome: 'Professora Sintética Helena' }, corrigidoEm: '2026-12-01T13:40:00.000Z' }
+  const questaoDe = (enunciado: RegExp) => screen.getByText(enunciado).closest('li') as HTMLElement
+  const alternativaDe = (questao: HTMLElement, texto: string) => within(questao).getByText(texto).closest('li') as HTMLElement
+
+  it('marca a alternativa efetiva como Gabarito, risca a anterior com o texto "Gabarito anterior", diz quem corrigiu e quando, e marca a explicação da questão corrigida', () => {
+    render(<ConteudoDoArtefato conteudo={conteudo} materiais={{}} gabaritoEfetivo={[3, 2]} correcoesDoGabarito={[correcao]} />)
+    const corrigida = questaoDe(/Qual a massa de CO₂\?/)
+    // D (12 g) é a certa agora; B (88 g) é a que o modelo escreveu, riscada e dita em texto; as outras não levam marca.
+    expect(alternativaDe(corrigida, '12 g').textContent).toMatch(/Gabarito$/)
+    expect(alternativaDe(corrigida, '12 g').textContent).not.toContain('Gabarito anterior')
+    expect(within(corrigida).getByText('12 g').className).not.toContain('line-through')
+    expect(alternativaDe(corrigida, '88 g').textContent).toContain('Gabarito anterior')
+    expect(within(corrigida).getByText('88 g').className).toContain('line-through')
+    for (const outra of ['44 g', '24 g']) {
+      expect(alternativaDe(corrigida, outra).textContent).not.toContain('Gabarito')
+      expect(within(corrigida).getByText(outra).className).not.toContain('line-through')
+    }
+    expect(corrigida.textContent).toMatch(/Gabarito corrigido de B para D por Professora Sintética Helena em 01\/12\/2026/)
+    expect(corrigida.textContent).toContain('Explicação (escrita para o gabarito anterior): Porque sim.')
+  })
+
+  it('a questão que ninguém corrigiu, na mesma atividade, não ganha marca: a certa é a do conteúdo, nada riscado, nenhuma frase de correção e a explicação sem aviso', () => {
+    render(<ConteudoDoArtefato conteudo={conteudo} materiais={{}} gabaritoEfetivo={[3, 2]} correcoesDoGabarito={[correcao]} />)
+    const intacta = questaoDe(/Qual o reagente limitante\?/)
+    expect(alternativaDe(intacta, 'H2').textContent).toMatch(/Gabarito$/)
+    expect(intacta.textContent).not.toContain('Gabarito anterior')
+    expect(intacta.textContent).not.toContain('Gabarito corrigido')
+    expect(intacta.textContent).toContain('Explicação: Porque sim.')
+    expect(intacta.textContent).not.toContain('escrita para o gabarito anterior')
+    expect(within(intacta).getByText('Nenhum').className).not.toContain('line-through')
+  })
+
+  it('com correções em duas questões, cada uma diz a própria frase: as letras, o autor e a data da sua correção, e nada da outra', () => {
+    const daSegunda = { questao: 2, anterior: 2, alternativa: 0, corrigidoPor: { nome: 'Professor Sintético Marcos' }, corrigidoEm: '2026-12-02T03:10:00.000Z' }
+    render(<ConteudoDoArtefato conteudo={conteudo} materiais={{}} gabaritoEfetivo={[3, 0]} correcoesDoGabarito={[correcao, daSegunda]} />)
+    const primeira = questaoDe(/Qual a massa de CO₂\?/)
+    const segunda = questaoDe(/Qual o reagente limitante\?/)
+    expect(primeira.textContent).toMatch(/Gabarito corrigido de B para D por Professora Sintética Helena em 01\/12\/2026/)
+    expect(primeira.textContent).not.toContain('Marcos')
+    expect(segunda.textContent).toMatch(/Gabarito corrigido de C para A por Professor Sintético Marcos em 02\/12\/2026/)
+    expect(segunda.textContent).not.toContain('Helena')
+  })
+
+  it('a questão corrigida duas vezes (B → D → C) diz "de B para C", a letra do gabarito do modelo, que é a da alternativa riscada e a da explicação; o autor e a data são os da última', () => {
+    const paraC = { questao: 1, anterior: 3, alternativa: 2, corrigidoPor: { nome: 'Professor Sintético Marcos' }, corrigidoEm: '2026-12-02T03:10:00.000Z' }
+    render(<ConteudoDoArtefato conteudo={conteudo} materiais={{}} gabaritoEfetivo={[2, 2]} correcoesDoGabarito={[correcao, paraC]} />)
+    const corrigida = questaoDe(/Qual a massa de CO₂\?/)
+    expect(corrigida.textContent).toMatch(/Gabarito corrigido de B para C por Professor Sintético Marcos em 02\/12\/2026/)
+    expect(corrigida.textContent).not.toContain('de D para C')
+    expect(alternativaDe(corrigida, '88 g').textContent).toContain('Gabarito anterior')
+    expect(alternativaDe(corrigida, '24 g').textContent).toMatch(/Gabarito$/)
+    expect(alternativaDe(corrigida, '12 g').textContent).not.toContain('Gabarito')
+  })
+
+  it('o autor eliminado da escola vem sem nome, e a frase continua; o gabarito que voltou ao do conteúdo (B → D → B) não tem marca nem frase', () => {
+    const { rerender } = render(<ConteudoDoArtefato conteudo={conteudo} materiais={{}} gabaritoEfetivo={[3, 2]} correcoesDoGabarito={[{ ...correcao, corrigidoPor: null }]} />)
+    expect(questaoDe(/Qual a massa de CO₂\?/).textContent).toMatch(/Gabarito corrigido de B para D em 01\/12\/2026/)
+    rerender(<ConteudoDoArtefato conteudo={conteudo} materiais={{}} gabaritoEfetivo={[1, 2]} correcoesDoGabarito={[correcao, { ...correcao, anterior: 3, alternativa: 1 }]} />)
+    const voltou = questaoDe(/Qual a massa de CO₂\?/)
+    expect(voltou.textContent).not.toContain('Gabarito anterior')
+    expect(voltou.textContent).not.toContain('Gabarito corrigido')
+    expect(voltou.textContent).toContain('Explicação: Porque sim.')
+  })
+
+  it('com o interruptor do gabarito desligado, a alternativa anterior, a frase e a explicação não aparecem (a atividade sai limpa para projetar)', () => {
+    render(<ConteudoDoArtefato conteudo={conteudo} materiais={{}} comGabarito={false} gabaritoEfetivo={[3, 2]} correcoesDoGabarito={[correcao]} />)
+    expect(screen.queryByText(/Gabarito/)).toBeNull()
+    expect(screen.queryByText(/Explicação/)).toBeNull()
+    expect(within(questaoDe(/Qual a massa de CO₂\?/)).getByText('88 g').className).not.toContain('line-through')
+  })
+  it('sem o gabarito efetivo (a conversa, o conteúdo de antes) vale o do conteúdo: a certa marcada, nada riscado, nenhuma frase, e a explicação sem aviso', () => {
+    render(<ConteudoDoArtefato conteudo={conteudo} materiais={{}} />)
+    const primeira = questaoDe(/Qual a massa de CO₂\?/)
+    expect(alternativaDe(primeira, '88 g').textContent).toMatch(/Gabarito$/)
+    expect(primeira.textContent).not.toContain('Gabarito anterior')
+    expect(primeira.textContent).not.toContain('Gabarito corrigido')
+    expect(primeira.textContent).toContain('Explicação: Porque sim.')
+    expect(within(primeira).getByText('88 g').className).not.toContain('line-through')
+  })
+
+  it('o efetivo que difere do conteúdo sem correção na lista (dado inconsistente) marca o gabarito e não escreve a frase nem quebra', () => {
+    render(<ConteudoDoArtefato conteudo={conteudo} materiais={{}} gabaritoEfetivo={[3, 2]} correcoesDoGabarito={[]} />)
+    const corrigida = questaoDe(/Qual a massa de CO₂\?/)
+    expect(alternativaDe(corrigida, '12 g').textContent).toMatch(/Gabarito$/)
+    expect(corrigida.textContent).not.toContain('Gabarito corrigido')
+  })
+  it('a alternativa certa é a efetiva, em verde e com a letra; a anterior, riscada e sem a cor da certa; a que ninguém marcou, sem nenhuma das duas', () => {
+    render(<ConteudoDoArtefato conteudo={conteudo} materiais={{}} gabaritoEfetivo={[3, 2]} correcoesDoGabarito={[correcao]} />)
+    const corrigida = questaoDe(/Qual a massa de CO₂\?/)
+    expect(alternativaDe(corrigida, '12 g').className).toContain('bg-ok-cx')
+    expect(alternativaDe(corrigida, '12 g').textContent).toMatch(/^d\)/)
+    expect(alternativaDe(corrigida, '88 g').className).not.toContain('bg-ok-cx')
+    expect(alternativaDe(corrigida, '44 g').textContent).toMatch(/^a\)/)
+    expect(alternativaDe(corrigida, '44 g').className).not.toContain('bg-ok-cx')
+  })
+})
+
+describe('o conteúdo resumido (a resposta dentro da conversa)', () => {
+  it('traz o enunciado e a página de cada questão, e nada do que é do documento aberto: alternativas, gabarito, explicação, habilidade e miniatura; aberto, traz tudo e a questão é um cartão', () => {
+    const { container, rerender } = render(<ConteudoDoArtefato conteudo={conteudo} materiais={{}} resumido />)
+    const resumida = screen.getByText(/Qual a massa de CO₂\?/).closest('li') as HTMLElement
+    expect(resumida.className).not.toContain('rounded-cartao')
+    expect(screen.queryByText('88 g')).toBeNull()
+    expect(screen.queryByText('Gabarito', { exact: true })).toBeNull()
+    expect(screen.queryByText(/Explicação/)).toBeNull()
+    expect(screen.queryByText(/Habilidade EM13CNT101:/)).toBeNull()
+    expect(container.querySelector('figure')).toBeNull()
+    rerender(<ConteudoDoArtefato conteudo={conteudo} materiais={{}} />)
+    const aberta = screen.getByText(/Qual a massa de CO₂\?/).closest('li') as HTMLElement
+    expect(aberta.className).toContain('rounded-cartao')
+    expect(screen.getByText('88 g')).toBeTruthy()
+    expect(container.querySelectorAll('figure').length).toBeGreaterThanOrEqual(2)
   })
 })

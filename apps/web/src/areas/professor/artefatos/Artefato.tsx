@@ -276,6 +276,8 @@ export default function Artefato({ artefatoId }: { artefatoId: string }) {
                   conteudo={dados.conteudo}
                   materiais={titulosDasFontes(dados.fontes)}
                   comGabarito={comGabarito}
+                  gabaritoEfetivo={dados.gabaritoEfetivo}
+                  correcoesDoGabarito={dados.correcoesDoGabarito}
                   habilidadeDaQuestao={(questao, indice) => <HabilidadeDaQuestao artefato={dados} indice={indice} questao={questao} secao={dados.secoesDasQuestoes[indice] ?? null} />}
                 />
               </Folha>

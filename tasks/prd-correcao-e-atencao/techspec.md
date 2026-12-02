@@ -108,6 +108,11 @@ recebe `NAO_ENCONTRADO`.
    aluno lê "O gabarito desta questão foi corrigido por um professor da escola"), o PDF a omite e a visualização a marca
    "escrita para o gabarito anterior"; a citação (D6) fica. `ArtefatoResponse` ganha o efetivo e as correções. Conferir com
    `grep -rn '\.gabarito\b\|explicacao'`.
+
+   **O que o PDF e a adaptação fazem (9.0).** O PDF não imprime a explicação de nenhuma questão (só o enunciado, as alternativas, a página citada e, à parte, o gabarito): o que muda nele é a página do gabarito, que passa a dizer o
+   efetivo (`PdfOptions.gabaritoEfetivo`, que o service preenche), e o teste prova que nenhuma explicação sai no arquivo. A explicação de uma versão adaptada **pedida depois** da correção vem do original, escrita para o gabarito
+   anterior, e não leva marca (o gabarito do artefato dela já é o efetivo): a linha está no `TODO.md`. A correção que chega **enquanto o modelo gera** a versão deixa o gabarito dela no de antes, e `exigirAdaptacaoFiel`, relido
+   com o artefato travado, a recusa com `IA_SAIDA_INVALIDA`.
 8. **Leitores do estado.** O **lote da tela** (`loteDaTela`) é o pendente, senão o aprovado, senão o rejeitado mais novo;
    nunca o substituído: `loteMaisNovo` e `loteDaAplicacao` passam a ele, e a Semana (`semana.repository.ts`) também. Os
    que filtram `aprovada` (desempenho, Tutor, `minha-atividade`, Analista) não mudam; o histórico com corte muda (§5.2). A governança conta
@@ -140,7 +145,9 @@ Casos, com a entrada que daria o código específico: `cenarios.md` §2.
 
 Alto risco; sem IA. Corrigir o gabarito é ato humano; o recorrigido **nasce pendente**, com validação própria (regra 70,
 itens 1, 3 e 6; D56). A explicação da IA não fica ao lado de um
-gabarito que ela contradiz (§5.7). A contestação é o caminho do art. 20. A AIA (RF5) escreve as etapas
+gabarito que ela contradiz (§5.7), com **uma exceção conhecida**: a versão adaptada pedida **depois** da correção herda a
+explicação do original, sem marca (§5.7, "O que o PDF e a adaptação fazem"; `TODO.md`, tarefa 9.0), e o que a cobre é a
+aprovação humana da versão (regra 70, item 3). A contestação é o caminho do art. 20. A AIA (RF5) escreve as etapas
 2 a 6, com o escopo de um professor corrigir a atividade aplicada na turma de outro, e resolve na etapa 5 a premissa do
 `blur` no ChromeOS (F6, `validacao.md` §6).
 

@@ -670,20 +670,23 @@ describe('recorrigir o lote pelo gabarito efetivo', () => {
       const b = await turmaNova()
       const daA = await atividadeRespondida(a, respostasDoCaso(a))
       const daB = await atividadeRespondida(b, respostasDoCaso(b))
-      await corrigirGabaritoNoBanco(bancada, a.escola, daA.artefatoId, 2, 2)
-      await corrigirGabaritoNoBanco(bancada, a.escola, daA.artefatoId, 4, 0)
+      const questao2 = await corrigirGabaritoNoBanco(bancada, a.escola, daA.artefatoId, 2, 2)
+      const questao4 = await corrigirGabaritoNoBanco(bancada, a.escola, daA.artefatoId, 4, 0)
       await corrigirGabaritoNoBanco(bancada, b.escola, daB.artefatoId, 3, 3)
       // Outra atividade da mesma escola A, com a correção dela: o gabarito de uma aplicação é o do artefato **dela**, e não o de toda a escola.
       const outraDaA = await atividadeRespondida(a, respostasDoCaso(a))
-      await corrigirGabaritoNoBanco(bancada, a.escola, outraDaA.artefatoId, 1, 3)
+      const daOutra = await corrigirGabaritoNoBanco(bancada, a.escola, outraDaA.artefatoId, 1, 3)
+      const dataDe = async (gabaritoCorrigidoId: string) => (await sql<{ corrigido_em: Date }>('select corrigido_em from gabarito_corrigido where id = $1', [gabaritoCorrigidoId]))[0]?.corrigido_em
       const { banco } = bancada
       const daAplicacao = (aplicacaoId: string, contextoDe: RequestContext) => runInContext(contextoDe, () => new GabaritoRepository(banco).registrosDaAplicacao(aplicacaoId))
       const dosOriginais = (ids: string[], contextoDe: RequestContext) => runInContext(contextoDe, () => new GabaritoRepository(banco).registrosDosOriginais(ids))
 
       // No contexto da dona acha, e só o dela, da mais antiga para a mais nova (a última da questão vale).
       const dela = [{ questao: 2, alternativa: 2 }, { questao: 4, alternativa: 0 }]
-      expect(await daAplicacao(daA.id, doProfessor(a.escola))).toEqual(dela)
-      expect(await daAplicacao(outraDaA.id, doProfessor(a.escola))).toEqual([{ questao: 1, alternativa: 3 }])
+      // A leitura da aplicação traz também a data de cada correção (a 9.0 a mostra ao aluno): os registros dos originais, não.
+      const comData = (registros: readonly { questao: number; alternativa: number }[], datas: readonly (Date | undefined)[]) => registros.map((registro, indice) => ({ ...registro, corrigidoEm: datas[indice] }))
+      expect(await daAplicacao(daA.id, doProfessor(a.escola))).toEqual(comData(dela, [await dataDe(questao2), await dataDe(questao4)]))
+      expect(await daAplicacao(outraDaA.id, doProfessor(a.escola))).toEqual(comData([{ questao: 1, alternativa: 3 }], [await dataDe(daOutra)]))
       expect([...(await dosOriginais([daA.artefatoId], doProfessor(a.escola))).entries()]).toEqual([[daA.artefatoId, dela]])
       // Com os ids da B no contexto da A: nada.
       expect(await daAplicacao(daB.id, doProfessor(a.escola))).toEqual([])

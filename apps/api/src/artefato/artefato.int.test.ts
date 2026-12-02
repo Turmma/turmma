@@ -22,6 +22,7 @@ import {
   zerarLimiteDePedidosDeIa,
   type EscolaComAssistente,
 } from '../../test/escola-assistente.fixture.js'
+import { corrigirGabaritoNoBanco, criarAtividade } from '../../test/atividade.fixture.js'
 import { enviarEdicaoDeMaterial, enviarMaterial, esperarExtracao, registrarLicencaDeTeste, variacaoDoPdf } from '../../test/material.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../test/sessao.fixture.js'
 import { IaRequestRateLimit } from '../assistente/ai-request-rate-limit.js'
@@ -853,6 +854,44 @@ describe('ferramentas e artefato', () => {
       const { execucaoId } = await comoPessoa(a, a.professora, 'professor', () => servicos.artefatos.adaptar(atividadeDeA, { tipos: ['fonte_ampliada'], chaveEnvio: randomUUID() }))
       expect(await execucaoTerminada(api, a.professora, execucaoId)).toMatchObject({ estado: 'falhou', erro: 'IA_SAIDA_INVALIDA', resultado: null })
       expect([await contarNaEscola(bancada, 'artefato', a.escolaId), await contarNaEscola(bancada, 'entrega', a.escolaId)]).toEqual(antes)
+    })
+
+    it('pedida depois de corrigir o gabarito, a adaptação manda ao modelo o gabarito efetivo e a versão nasce com ele (correcao-e-atencao, 9.0)', async () => {
+      // A questão 2 era B (1) e um professor a corrigiu para C (2): o artefato continua em B.
+      const artefatoId = await criarAtividade(bancada, a)
+      await corrigirGabaritoNoBanco(bancada, a, artefatoId, 2, 2)
+      const recebido: number[][] = []
+      const servicos = comProvedor(async ({ entrada }) => {
+        const { conteudo, adaptacao } = entrada as { conteudo: ConteudoDeAtividade; adaptacao: ConteudoDeAtividade['adaptacao'] }
+        recebido.push(conteudo.questoes.map((questao) => questao.gabarito))
+        return { ...conteudo, titulo: 'Versão no gabarito corrigido', adaptacao }
+      })
+      const { execucaoId } = await comoPessoa(a, a.professora, 'professor', () => servicos.artefatos.adaptar(artefatoId, { tipos: ['fonte_ampliada'], chaveEnvio: randomUUID() }))
+      const execucao = await execucaoTerminada(api, a.professora, execucaoId)
+      expect(execucao).toMatchObject({ estado: 'concluida', resultado: { tipo: 'artefato' } })
+      expect(recebido).toEqual([[0, 2, 2, 3, 0]])
+      const adaptada = conteudoDeAtividadeSchema.parse((await artefatoDe(a.professora, execucao.resultado?.artefatoId ?? '')).conteudo)
+      expect(adaptada.questoes.map((questao) => questao.gabarito)).toEqual([0, 2, 2, 3, 0])
+      // O original não muda: o que o modelo escreveu fica.
+      const original = conteudoDeAtividadeSchema.parse((await artefatoDe(a.professora, artefatoId)).conteudo)
+      expect(original.questoes.map((questao) => questao.gabarito)).toEqual([0, 1, 2, 3, 0])
+    })
+
+    it('o gabarito corrigido **enquanto o modelo gera** deixa a versão no gabarito de antes, e a conferência a recusa: nem a versão nem a entrega nascem', async () => {
+      const artefatoId = await criarAtividade(bancada, a)
+      const antes = [await contarNaEscola(bancada, 'artefato', a.escolaId), await contarNaEscola(bancada, 'entrega', a.escolaId)]
+      const servicos = comProvedor(async ({ entrada }) => {
+        const { conteudo, adaptacao } = entrada as { conteudo: ConteudoDeAtividade; adaptacao: ConteudoDeAtividade['adaptacao'] }
+        // Depois do `preparar`, que leu o gabarito em B, e antes do `concluir`: a correção chega.
+        await corrigirGabaritoNoBanco(bancada, a, artefatoId, 2, 2)
+        return { ...conteudo, titulo: 'Versão no gabarito de antes', adaptacao }
+      })
+      const { execucaoId } = await comoPessoa(a, a.professora, 'professor', () => servicos.artefatos.adaptar(artefatoId, { tipos: ['fonte_ampliada'], chaveEnvio: randomUUID() }))
+      expect(await execucaoTerminada(api, a.professora, execucaoId)).toMatchObject({ estado: 'falhou', erro: 'IA_SAIDA_INVALIDA', resultado: null })
+      // O artefato do caso tem versão nenhuma, e nada novo nasceu na escola por causa dele.
+      expect((await artefatoDe(a.professora, artefatoId)).versoesAdaptadas).toEqual([])
+      expect(await contarNaEscola(bancada, 'artefato', a.escolaId)).toBe(antes[0])
+      expect(await contarNaEscola(bancada, 'entrega', a.escolaId)).toBe(antes[1])
     })
 
     it('a versão adaptada e a entrega nascem juntas ou não nascem: se a conclusão da execução não vale, as duas são desfeitas', async () => {

@@ -1,4 +1,4 @@
-import { QuedasDaApiRepository, DomainException, gabaritoDoArtefato, gabaritoDoLote, requestSessao, type Database, type DatabaseTransaction } from '@educa/core'
+import { QuedasDaApiRepository, DomainException, GabaritoRepository, gabaritoCorrigidoEm, gabaritoDoArtefato, gabaritoDoLote, requestSessao, type Database, type DatabaseTransaction } from '@educa/core'
 import {
   ErrorCode,
   InvariantException,
@@ -372,10 +372,13 @@ export class MinhaAtividadeService {
     if (diagnostico === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
     const { questoes } = conteudoDeAtividadeSchema.parse(diagnostico.conteudo)
     // O gabarito do aluno é o do lote que ele lê (`gabaritoDoLote`), nunca o efetivo: um recorrigido pendente não muda nada para ele até a aprovação.
-    const gabaritos = gabaritoDoLote(diagnostico.gabarito, gabaritoDoArtefato(questoes))
-    const marcadas = new Map((await atividades.respostas(id)).map((resposta) => [resposta.questao, resposta.alternativa]))
+    const doArtefato = gabaritoDoArtefato(questoes)
+    const gabaritos = gabaritoDoLote(diagnostico.gabarito, doArtefato)
+    // As três leituras são independentes (a aplicação já foi achada no alcance): uma ida ao banco só de espera no caminho do aluno.
+    const [correcoes, respostas, anuladasDaAplicacao] = await Promise.all([new GabaritoRepository(this.banco).registrosDaAplicacao(id), atividades.respostas(id), atividades.anuladas(id)])
+    const marcadas = new Map(respostas.map((resposta) => [resposta.questao, resposta.alternativa]))
     // A anulada da prova no papel não tem letra, como o branco: o que a separa dele é a linha (`anulada: true`), e ela conta como errada.
-    const anuladas = new Set(await atividades.anuladas(id))
+    const anuladas = new Set(anuladasDaAplicacao)
     const habilidades = habilidadesDaAtividade(questoes)
     return meuDiagnosticoResponseSchema.parse({
       atividadeAplicadaId: id,
@@ -391,14 +394,18 @@ export class MinhaAtividadeService {
       questoes: questoes.map((questao, indice) => {
         const alternativa = marcadas.get(indice + 1) ?? null
         const gabarito = gabaritos[indice] ?? questao.gabarito
+        // A explicação foi escrita pela IA para o gabarito do artefato: onde o lote lê outro (um professor o corrigiu e aprovou), ela contradiria a resposta e não vai ao aluno; a citação (D6) fica.
+        const corrigida = gabarito !== doArtefato[indice]
+        const corrigidoEm = gabaritoCorrigidoEm(indice + 1, gabaritos, doArtefato, correcoes, diagnostico.aprovadoEm)
         return {
           numero: indice + 1,
           alternativa,
           ...(anuladas.has(indice + 1) ? { anulada: true } : {}),
           gabarito,
           correta: alternativa === gabarito,
-          explicacao: questao.explicacao,
+          ...(corrigida ? {} : { explicacao: questao.explicacao }),
           citacao: questao.citacao,
+          ...(corrigidoEm === undefined ? {} : { gabaritoCorrigidoEm: corrigidoEm.toISOString() }),
         }
       }),
       aprovadoPor: diagnostico.nomeDeQuemAprovou === null ? null : { nome: diagnostico.nomeDeQuemAprovou },

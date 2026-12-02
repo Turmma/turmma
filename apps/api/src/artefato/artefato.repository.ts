@@ -1,6 +1,6 @@
-import { artefato, atividadeAplicada, entrega, requireAnoEmCurso, requireEscolaId, material, requestSessao, type Database, type DatabaseTransaction } from '@educa/core'
+import { artefato, atividadeAplicada, entrega, gabaritoCorrigido, requireAnoEmCurso, requireEscolaId, material, requestSessao, usuario, type Database, type DatabaseTransaction } from '@educa/core'
 import { InvariantException, MAXIMO_DE_VERSOES_NO_ARTEFATO, type ArtefatosQuery, type ConteudoDoArtefato, type FonteDoArtefato, type EstadoDeAtividadeAplicada, type EstadoDeEntrega, type TipoDeArtefato } from '@educa/shared'
-import { and, desc, eq, exists, inArray, lt, ne, not, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, exists, inArray, lt, ne, not, sql, type SQL } from 'drizzle-orm'
 import { comVinculoConfirmadoDoProfessor, disciplinaDoArtefato } from '../assistente/turma-do-professor.repository.js'
 import { proprioOuComLicencaVigente } from '../material/material.repository.js'
 
@@ -33,6 +33,15 @@ export interface AplicacaoLida {
   readonly turmaId: string
   readonly estado: EstadoDeAtividadeAplicada
   readonly aplicadaEm: Date
+}
+
+/** Uma correção do gabarito do artefato original, como a visualização a lê: o autor só pelo nome (nulo se foi eliminado da escola) e a data. */
+export interface CorrecaoDoGabaritoLida {
+  readonly questao: number
+  readonly anterior: number
+  readonly alternativa: number
+  readonly corrigidoPorNome: string | null
+  readonly corrigidoEm: Date
 }
 
 export interface NovoArtefato {
@@ -151,6 +160,20 @@ export class ArtefatoRepository {
     return this.#lidos(and(turmaId === undefined ? undefined : eq(artefato.turmaId, turmaId), pagina === undefined ? undefined : lt(artefato.id, pagina)))
       .orderBy(desc(artefato.id))
       .limit(limite + 1)
+  }
+
+  /**
+   * As correções do gabarito do artefato **original** (`originalId`: o id do original, ou o `origemId` da versão adaptada), da mais antiga para a mais nova, com o nome de quem corrigiu (correcao-e-atencao, 9.0; Tech Spec, seção 5.7).
+   * Escola e ano são os do contexto: o id de outra escola não acha nada. **Só se chama depois do `porId`**, como `fontesDosMateriais`: o alcance do professor (turma e disciplina) já foi conferido sobre o artefato, e o nome do autor
+   * só sai para quem alcança o artefato. A tabela cresce por correção de professor, e o índice `gabarito_corrigido_questao_idx` começa por escola e artefato.
+   */
+  correcoesDoGabarito(originalId: string): Promise<CorrecaoDoGabaritoLida[]> {
+    return this.banco
+      .select({ questao: gabaritoCorrigido.questao, anterior: gabaritoCorrigido.anterior, alternativa: gabaritoCorrigido.alternativa, corrigidoPorNome: usuario.nome, corrigidoEm: gabaritoCorrigido.corrigidoEm })
+      .from(gabaritoCorrigido)
+      .leftJoin(usuario, and(eq(usuario.escolaId, gabaritoCorrigido.escolaId), eq(usuario.id, gabaritoCorrigido.corrigidoPor)))
+      .where(and(eq(gabaritoCorrigido.escolaId, requireEscolaId()), eq(gabaritoCorrigido.anoLetivoId, requireAnoEmCurso()), eq(gabaritoCorrigido.artefatoId, originalId)))
+      .orderBy(asc(gabaritoCorrigido.id))
   }
 
   /** As versões adaptadas que saíram do artefato, da mais nova para a mais antiga, até o teto da resposta. */

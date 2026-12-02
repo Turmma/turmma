@@ -14,6 +14,11 @@ export interface RegistroDoGabarito {
   readonly alternativa: number
 }
 
+/** Uma correção do gabarito com a data em que foi feita: o que a explicação do aluno e a visualização do artefato dizem ("corrigido em …"). */
+export interface CorrecaoDatada extends RegistroDoGabarito {
+  readonly corrigidoEm: Date
+}
+
 /**
  * O gabarito **efetivo**: o do artefato, com cada questão trocada pelo último registro dela. Registro de questão que a atividade não tem não muda nada. O artefato adaptado lê os registros do
  * original, que o repository já resolveu: aqui só chega a lista.
@@ -51,4 +56,15 @@ export function comOGabarito(questoes: readonly QuestaoObjetiva[], gabarito: rea
 export function gabaritoDesatualizado(estadoDoLoteDaTela: EstadoDeEntrega | null, gravadoNoLote: readonly number[] | null, doArtefato: readonly number[], registros: readonly RegistroDoGabarito[]): boolean {
   if (estadoDoLoteDaTela !== 'pendente' && estadoDoLoteDaTela !== 'aprovada') return false
   return !mesmoGabarito(gabaritoDoLote(gravadoNoLote, doArtefato), gabaritoEfetivo(doArtefato, registros))
+}
+
+/**
+ * Quando um professor corrigiu o gabarito da questão `numero` **no lote que o aluno lê** (correcao-e-atencao, 9.0; Tech Spec, seção 5.7). Só há data onde o gabarito do lote difere do do artefato (é o que a explicação escrita
+ * para o gabarito anterior não acompanha). A data é a da última correção da questão **para a alternativa que o lote tem**, feita até o instante `ate` (a aprovação do lote): uma correção posterior, que o aluno ainda não lê, não
+ * muda o que ele vê. Sem correção que explique a diferença, `undefined`.
+ */
+export function gabaritoCorrigidoEm(numero: number, doLote: readonly number[], doArtefato: readonly number[], correcoes: readonly CorrecaoDatada[], ate: Date): Date | undefined {
+  const alternativa = doLote[numero - 1]
+  if (alternativa === doArtefato[numero - 1]) return undefined
+  return correcoes.findLast((correcao) => correcao.questao === numero && correcao.alternativa === alternativa && correcao.corrigidoEm <= ate)?.corrigidoEm
 }

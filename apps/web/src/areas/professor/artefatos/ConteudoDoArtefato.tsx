@@ -1,10 +1,11 @@
-import { ROTULO_SEM_HABILIDADE, type Citacao, type ConteudoDoArtefato as Conteudo, type ConteudoDeAtividade, type ConteudoDePlanoDeAula } from '@educa/shared'
+import { ROTULO_SEM_HABILIDADE, type ArtefatoResponse, type Citacao, type ConteudoDoArtefato as Conteudo, type ConteudoDeAtividade, type ConteudoDePlanoDeAula } from '@educa/shared'
 import { Check } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { CitationChip } from '../../../components/ui/ai/CitationChip'
 import { Sources } from '../../../components/ui/ai/Sources'
 import { PageThumbnail } from '../../../components/ui/ai/PageThumbnail'
 import type { TitulosDosMateriais } from '../../../components/ui/ai/source-labels'
+import { formatDateTime } from '../../../format'
 
 /** A letra de cada alternativa, pelo índice que o contrato usa (0 a 3). */
 const LETRAS = ['a', 'b', 'c', 'd'] as const
@@ -32,66 +33,145 @@ interface PropsDoConteudo {
    * Quem desenha a linha da habilidade de cada questão, no artefato aberto (classificacao-bncc, 11.0): a tela do artefato põe ali a habilidade com o capítulo e o botão "Trocar". Sem ele, vale a linha simples (a conversa não troca nada).
    */
   readonly habilidadeDaQuestao?: (questao: ConteudoDeAtividade['questoes'][number], indice: number) => ReactNode
+  /**
+   * O gabarito **efetivo** de cada questão e as correções que o explicam, como a API os devolve (correcao-e-atencao, 9.0; Tech Spec, seção 5.7). Onde o efetivo difere do que o modelo escreveu, a alternativa certa é a efetiva, a anterior
+   * aparece riscada e dita em texto, e a explicação (escrita para o gabarito anterior) diz isso. Sem eles (a conversa, o conteúdo de antes), vale o gabarito do conteúdo.
+   */
+  readonly gabaritoEfetivo?: ArtefatoResponse['gabaritoEfetivo']
+  readonly correcoesDoGabarito?: ArtefatoResponse['correcoesDoGabarito']
 }
 
-function Atividade({ conteudo, materiais, resumido, comGabarito, habilidadeDaQuestao }: { conteudo: ConteudoDeAtividade; materiais: TitulosDosMateriais; resumido: boolean; comGabarito: boolean; habilidadeDaQuestao: PropsDoConteudo['habilidadeDaQuestao'] }) {
+type CorrecaoDoGabarito = NonNullable<ArtefatoResponse['correcoesDoGabarito']>[number]
+
+/** A alternativa como a professora a lê, em maiúscula: 0 é A. */
+const letra = (alternativa: number): string => (LETRAS[alternativa] ?? String(alternativa + 1)).toUpperCase()
+
+/**
+ * Quem corrigiu o gabarito da questão e quando. A frase diz "de <o gabarito que o modelo escreveu> para <o efetivo>": é a letra que a explicação ao lado e a alternativa riscada ("Gabarito anterior") usam, mesmo que a
+ * questão tenha sido corrigida mais de uma vez (B → D → C diz "de B para C"). O autor e a data são os da última correção. O autor eliminado (sem linha em `usuario`) vem sem nome, e a frase continua; o desativado segue com o nome.
+ */
+function FraseDoGabaritoCorrigido({ correcao, doModelo }: { correcao: CorrecaoDoGabarito; doModelo: number }) {
+  return (
+    <p className="min-w-0 text-sm break-words text-apoio">
+      Gabarito corrigido de {letra(doModelo)} para {letra(correcao.alternativa)}
+      {correcao.corrigidoPor === null ? '' : ` por ${correcao.corrigidoPor.nome}`} em {formatDateTime(correcao.corrigidoEm)}.
+    </p>
+  )
+}
+
+type QuestaoLida = ConteudoDeAtividade['questoes'][number]
+
+/** O que a professora lê de uma questão: o gabarito efetivo (`efetivo`), e `corrigida` quando ele difere do que o modelo escreveu (`questao.gabarito`). */
+interface GabaritoDaQuestao {
+  readonly efetivo: number
+  readonly corrigida: boolean
+  readonly comGabarito: boolean
+}
+
+function SeloDoGabarito() {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-medium">
+      <Check aria-hidden="true" size={14} strokeWidth={2.4} />
+      Gabarito
+    </span>
+  )
+}
+
+function Alternativas({ questao, gabarito }: { questao: QuestaoLida; gabarito: GabaritoDaQuestao }) {
+  const { efetivo, corrigida, comGabarito } = gabarito
+  return (
+    <ol className="flex min-w-0 flex-col gap-1.5">
+      {questao.alternativas.map((alternativa, posicao) => {
+        const certa = comGabarito && posicao === efetivo
+        const anterior = comGabarito && corrigida && posicao === questao.gabarito
+        return (
+          <li key={posicao} className={`flex min-w-0 items-start gap-2 rounded-linha px-2.5 py-1.5 ${certa ? 'bg-ok-cx text-ok' : 'text-apoio'}`}>
+            <span className="shrink-0 font-medium">{LETRAS[posicao] ?? String(posicao + 1)})</span>
+            <span className={`min-w-0 flex-1 break-words ${anterior ? 'line-through' : ''}`}>{alternativa}</span>
+            {/* O gabarito é dito em texto e em ícone, e não só pela cor (regra 50, item 11). */}
+            {certa && <SeloDoGabarito />}
+            {/* O gabarito anterior é riscado e dito em texto: a cor e o traço não são o único sinal. */}
+            {anterior && <span className="shrink-0 text-[13px] font-medium">Gabarito anterior</span>}
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+function HabilidadeDaQuestao({ questao, indice, habilidadeDaQuestao }: { questao: QuestaoLida; indice: number; habilidadeDaQuestao: PropsDoConteudo['habilidadeDaQuestao'] }) {
+  if (habilidadeDaQuestao !== undefined) return habilidadeDaQuestao(questao, indice)
+  return (
+    <p className="min-w-0 text-sm break-words text-sutil">
+      {questao.habilidade === null ? (
+        <span className="font-medium">{ROTULO_SEM_HABILIDADE}</span>
+      ) : (
+        <>
+          <span className="font-medium">Habilidade {questao.habilidade.codigo}: </span>
+          {questao.habilidade.descricao}
+        </>
+      )}
+    </p>
+  )
+}
+
+/** A explicação da IA, que só vale ao lado do gabarito para o qual foi escrita: onde um professor o corrigiu, a frase da correção vem antes e a explicação diz isso. */
+function ExplicacaoDaQuestao({ questao, corrigida, ultimaCorrecao }: { questao: QuestaoLida; corrigida: boolean; ultimaCorrecao: CorrecaoDoGabarito | undefined }) {
+  return (
+    <>
+      {ultimaCorrecao !== undefined && corrigida && <FraseDoGabaritoCorrigido correcao={ultimaCorrecao} doModelo={questao.gabarito} />}
+      <p className="min-w-0 text-sm break-words text-apoio">
+        <span className="font-medium text-tinta">Explicação{corrigida ? ' (escrita para o gabarito anterior)' : ''}: </span>
+        {questao.explicacao}
+      </p>
+    </>
+  )
+}
+
+interface PropsDaQuestao {
+  readonly questao: QuestaoLida
+  readonly indice: number
+  readonly materiais: TitulosDosMateriais
+  readonly resumido: boolean
+  readonly comGabarito: boolean
+  readonly habilidadeDaQuestao: PropsDoConteudo['habilidadeDaQuestao']
+  readonly gabaritoEfetivo: PropsDoConteudo['gabaritoEfetivo']
+  readonly correcoesDoGabarito: PropsDoConteudo['correcoesDoGabarito']
+}
+
+function QuestaoDaAtividade({ questao, indice, materiais, resumido, comGabarito, habilidadeDaQuestao, gabaritoEfetivo, correcoesDoGabarito }: PropsDaQuestao) {
+  // O gabarito que vale é o efetivo; o que o modelo escreveu é o "anterior" quando um professor o corrigiu, e a explicação foi escrita para ele.
+  const efetivo = gabaritoEfetivo?.[indice] ?? questao.gabarito
+  const corrigida = efetivo !== questao.gabarito
+  const ultimaCorrecao = correcoesDoGabarito?.findLast((correcao) => correcao.questao === indice + 1)
+  return (
+    <li className={`flex min-w-0 flex-col gap-3 ${resumido ? '' : 'rounded-cartao border border-linha bg-superficie p-4 lg:p-5'}`}>
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-5">
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
+          <p className="min-w-0 break-words whitespace-pre-wrap text-tinta">
+            <span className="font-semibold">{indice + 1}. </span>
+            {questao.enunciado} <CitationChip citacao={questao.citacao} materiais={materiais} />
+          </p>
+          {resumido ? null : (
+            <>
+              <Alternativas questao={questao} gabarito={{ efetivo, corrigida, comGabarito }} />
+              {comGabarito && <ExplicacaoDaQuestao questao={questao} corrigida={corrigida} ultimaCorrecao={ultimaCorrecao} />}
+              <HabilidadeDaQuestao questao={questao} indice={indice} habilidadeDaQuestao={habilidadeDaQuestao} />
+            </>
+          )}
+        </div>
+        {!resumido && <PageThumbnail citacao={questao.citacao} materiais={materiais} />}
+      </div>
+    </li>
+  )
+}
+
+function Atividade({ conteudo, ...resto }: Omit<PropsDaQuestao, 'questao' | 'indice'> & { conteudo: ConteudoDeAtividade }) {
   return (
     <ol className="flex min-w-0 flex-col gap-4">
       {conteudo.questoes.map((questao, indice) => (
         // A posição é a identidade da questão: o contrato a numera pela posição (`docs/mvp-contratos.md`, seção 2).
-        <li key={indice} className={`flex min-w-0 flex-col gap-3 ${resumido ? '' : 'rounded-cartao border border-linha bg-superficie p-4 lg:p-5'}`}>
-          <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-5">
-            <div className="flex min-w-0 flex-1 flex-col gap-3">
-              <p className="min-w-0 break-words whitespace-pre-wrap text-tinta">
-                <span className="font-semibold">{indice + 1}. </span>
-                {questao.enunciado} <CitationChip citacao={questao.citacao} materiais={materiais} />
-              </p>
-              {!resumido && (
-                <>
-                  <ol className="flex min-w-0 flex-col gap-1.5">
-                    {questao.alternativas.map((alternativa, posicao) => {
-                      const certa = comGabarito && posicao === questao.gabarito
-                      return (
-                        <li key={posicao} className={`flex min-w-0 items-start gap-2 rounded-linha px-2.5 py-1.5 ${certa ? 'bg-ok-cx text-ok' : 'text-apoio'}`}>
-                          <span className="shrink-0 font-medium">{LETRAS[posicao] ?? String(posicao + 1)})</span>
-                          <span className="min-w-0 flex-1 break-words">{alternativa}</span>
-                          {/* O gabarito é dito em texto e em ícone, e não só pela cor (regra 50, item 11). */}
-                          {certa && (
-                            <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-medium">
-                              <Check aria-hidden="true" size={14} strokeWidth={2.4} />
-                              Gabarito
-                            </span>
-                          )}
-                        </li>
-                      )
-                    })}
-                  </ol>
-                  {comGabarito && (
-                    <p className="min-w-0 text-sm break-words text-apoio">
-                      <span className="font-medium text-tinta">Explicação: </span>
-                      {questao.explicacao}
-                    </p>
-                  )}
-                  {habilidadeDaQuestao === undefined ? (
-                    <p className="min-w-0 text-sm break-words text-sutil">
-                      {questao.habilidade === null ? (
-                        <span className="font-medium">{ROTULO_SEM_HABILIDADE}</span>
-                      ) : (
-                        <>
-                          <span className="font-medium">Habilidade {questao.habilidade.codigo}: </span>
-                          {questao.habilidade.descricao}
-                        </>
-                      )}
-                    </p>
-                  ) : (
-                    habilidadeDaQuestao(questao, indice)
-                  )}
-                </>
-              )}
-            </div>
-            {!resumido && <PageThumbnail citacao={questao.citacao} materiais={materiais} />}
-          </div>
-        </li>
+        <QuestaoDaAtividade key={indice} questao={questao} indice={indice} {...resto} />
       ))}
     </ol>
   )
@@ -169,10 +249,10 @@ function Plano({ conteudo, materiais, resumido }: { conteudo: ConteudoDePlanoDeA
  * O texto do modelo entra como texto, com as quebras de linha dele, e nunca como HTML. A assinatura da IA é de quem usa
  * a peça: o artefato aberto e a resposta da conversa a põem em cima.
  */
-export function ConteudoDoArtefato({ conteudo, materiais, resumido = false, comGabarito = true, habilidadeDaQuestao }: PropsDoConteudo) {
+export function ConteudoDoArtefato({ conteudo, materiais, resumido = false, comGabarito = true, habilidadeDaQuestao, gabaritoEfetivo, correcoesDoGabarito }: PropsDoConteudo) {
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      {conteudo.tipo === 'atividade_objetiva' ? <Atividade conteudo={conteudo} materiais={materiais} resumido={resumido} comGabarito={comGabarito} habilidadeDaQuestao={habilidadeDaQuestao} /> : <Plano conteudo={conteudo} materiais={materiais} resumido={resumido} />}
+      {conteudo.tipo === 'atividade_objetiva' ? <Atividade conteudo={conteudo} materiais={materiais} resumido={resumido} comGabarito={comGabarito} habilidadeDaQuestao={habilidadeDaQuestao} gabaritoEfetivo={gabaritoEfetivo} correcoesDoGabarito={correcoesDoGabarito} /> : <Plano conteudo={conteudo} materiais={materiais} resumido={resumido} />}
       <Sources citacoes={citacoesDoConteudo(conteudo)} materiais={materiais} />
     </div>
   )

@@ -1,5 +1,5 @@
 import type { MinhaAtividade, SituacaoDaMinhaAtividade } from '@educa/shared'
-import { formatQuantity } from '../../format'
+import { formatDayOfInstant, formatQuantity } from '../../format'
 
 /**
  * O que a lista de atividades do aluno diz (MVP, A3; `docs/interface.md` 2 e 11.6): o estado de cada atividade **em
@@ -33,6 +33,14 @@ export function avisoDaAvaliacao(atividade: Pick<MinhaAtividade, 'janela'>): str
 
 /** O que se diz enquanto a correção espera a professora: é o que separa "entregue" de "corrigida" (regra 70, item 3). */
 export const TEXTO_DA_ESPERA_PELA_CORRECAO = 'Quem dá a aula ainda vai revisar a correção.'
+
+/**
+ * No lugar da explicação da IA, na questão cujo gabarito um professor corrigiu e aprovou (correcao-e-atencao, 9.0; Tech Spec, seção 5.7): a explicação foi escrita para o gabarito anterior e não chega ao aluno. Não diz quem corrigiu.
+ * Sem a data (o contrato a deixa opcional), a frase vem sem ela.
+ */
+export function textoDoGabaritoCorrigido(corrigidoEm: string | undefined): string {
+  return `O gabarito desta questão foi corrigido por um professor da escola${corrigidoEm === undefined ? '' : ` em ${formatDayOfInstant(corrigidoEm)}`}.`
+}
 
 /** A atividade ainda recebe resposta do aluno? */
 export function estaParaResponder(atividade: Pick<MinhaAtividade, 'situacao'>): boolean {

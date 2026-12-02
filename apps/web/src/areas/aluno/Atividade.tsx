@@ -57,7 +57,7 @@ import {
   TEXTO_DE_SAIR_DA_PROVA,
   type MarcaDaQuestao,
 } from './atividade'
-import { AVISO_DA_AVALIACAO, TEXTO_DA_ESPERA_PELA_CORRECAO } from './atividades'
+import { AVISO_DA_AVALIACAO, TEXTO_DA_ESPERA_PELA_CORRECAO, textoDoGabaritoCorrigido } from './atividades'
 import { filaDaAtividade, type FilaDeRespostas } from './fila-de-respostas'
 import { alteradaEmOutraJanela, type EstadoDaFila } from './respostas'
 import { VoltarParaTarefas } from './VoltarParaTarefas'
@@ -368,7 +368,8 @@ function Diagnostico({ diagnostico, prova }: { diagnostico: MeuDiagnosticoRespon
                     {questao.alternativa !== null && <p className="min-w-0 break-words text-apoio">Você marcou: {comTexto(questao.alternativa)}</p>}
                     {!questao.correta && <p className="min-w-0 break-words text-apoio">A resposta é: {comTexto(questao.gabarito)}</p>}
                     <p className="min-w-0 break-words text-tinta">
-                      {questao.explicacao} <CitationChip citacao={questao.citacao} materiais={SEM_TITULOS} />
+                      {/* Onde um professor corrigiu o gabarito, a explicação da IA foi escrita para o anterior e não vem: no lugar dela, o aviso. A citação (D6) fica. */}
+                      {questao.explicacao ?? textoDoGabaritoCorrigido(questao.gabaritoCorrigidoEm)} <CitationChip citacao={questao.citacao} materiais={SEM_TITULOS} />
                     </p>
                   </li>
                 )
