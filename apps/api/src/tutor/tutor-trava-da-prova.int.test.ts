@@ -459,13 +459,31 @@ describe('o Tutor travado por aluno durante a prova', () => {
       try {
         await cliente.query('begin')
         // O volume sem montar as FKs: só dentro desta transação, que termina em `rollback`. Uma turma em quarenta é a do teste.
+        // A escola ganha também os 4000 artefatos que as aplicações citam, cada um na turma da sua aplicação, como numa escola real.
+        // Com o artefato quase vazio (o que o banco novo da esteira tem) o planejador entra pelo artefato e pelo `atividade_aplicada_artefato_idx`, que não leva a turma.
+        // O plano que o caso confere não pode depender do que as outras suítes deixaram.
         await cliente.query('set local session_replication_role = replica')
-        await cliente.query(
-          `insert into atividade_aplicada (escola_id, ano_letivo_id, turma_id, artefato_id, avaliativa, estado, aplicada_por, aplicada_em)
-           select $1, $2, case when n % 40 = 0 then $3::uuid else gen_random_uuid() end, gen_random_uuid(), true, 'aberta', $4, now() - n * interval '1 minute' from generate_series(1, 4000) as n`,
-          [a.escolaId, a.anoLetivoId, a.turma, a.professora.usuarioId],
+        const volume = await cliente.query<{ artefatos: string; aplicacoes: string }>(
+          `with ids as (select n, gen_random_uuid() as id, case when n % 40 = 0 then $3::uuid else gen_random_uuid() end as turma_id from generate_series(1, 4000) as n),
+                novos as (
+                  insert into artefato (id, escola_id, ano_letivo_id, turma_id, disciplina_id, tipo, titulo, conteudo, criado_por)
+                  select id, $1, $2, turma_id, $5, 'atividade_objetiva', 'Artefato de volume ' || n, jsonb_build_object('tipo', 'atividade_objetiva'), $4 from ids
+                  returning id
+                ),
+                aplicacoes as (
+                  insert into atividade_aplicada (escola_id, ano_letivo_id, turma_id, artefato_id, avaliativa, estado, aplicada_por, aplicada_em)
+                  select $1, $2, turma_id, id, true, 'aberta', $4, now() - n * interval '1 minute' from ids
+                  returning id
+                )
+           select (select count(*) from novos) as artefatos, (select count(*) from aplicacoes) as aplicacoes`,
+          [a.escolaId, a.anoLetivoId, a.turma, a.professora.usuarioId, a.quimica],
         )
+        // O volume só prova se existe: sem os dois, o empate volta calado.
+        expect(volume.rows[0]).toEqual({ artefatos: '4000', aplicacoes: '4000' })
+        // O `analyze` dentro da transação desfeita deixa as estimativas das duas tabelas maiores que a real até o próximo autovacuum: o `rollback` não desfaz essa parte.
+        // Quem investigar outro plano instável neste banco começa por aqui.
         await cliente.query('analyze atividade_aplicada')
+        await cliente.query('analyze artefato')
         await cliente.query('set local enable_seqscan = off')
         await cliente.query('set local enable_bitmapscan = off')
         const aluno = await novoAluno(a)
