@@ -40,6 +40,7 @@ import {
   TEXTO_DE_ERRO_AO_ABRIR_A_PROVA,
   TEXTO_DO_ENVIO_QUE_NAO_SAIU,
 } from './atividade'
+import { textoDoGabaritoCorrigido } from './atividades'
 import { FILA_VAZIA, type EstadoDaFila } from './respostas'
 
 const ID = '0190f5a0-0000-7000-8000-0000000000a1'
@@ -363,5 +364,12 @@ describe('a prova no papel na tela do aluno (prova-no-papel, 18.0; RF17)', () =>
     expect(TEXTO_DA_PROVA_NO_PAPEL).toBe('Esta prova é feita no papel. Não há o que responder aqui.')
     expect(TEXTO_DA_ESPERA_DO_PAPEL).toBe('Se você fez a prova, o resultado aparece aqui depois que quem dá a aula aprovar a correção.')
     expect(`${TEXTO_DA_PROVA_NO_PAPEL} ${TEXTO_DA_ESPERA_DO_PAPEL}`).not.toMatch(/na sala/)
+  })
+})
+
+describe('o que a tela diz no lugar da explicação do gabarito corrigido (correcao-e-atencao, 9.0)', () => {
+  it('diz a data da correção quando o contrato a traz, e a frase sem data quando não traz; nunca diz quem corrigiu', () => {
+    expect(textoDoGabaritoCorrigido('2026-12-01T12:00:00.000Z')).toBe('O gabarito desta questão foi corrigido por um professor da escola em 01/12/2026.')
+    expect(textoDoGabaritoCorrigido(undefined)).toBe('O gabarito desta questão foi corrigido por um professor da escola.')
   })
 })

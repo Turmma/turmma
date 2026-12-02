@@ -431,6 +431,40 @@ describe('a comemoração do envio (X4, 6.0; RF8; D59)', () => {
     expect(comemoracoes()).toHaveLength(0)
   })
 
+  it('a questão cujo gabarito um professor corrigiu vem sem `explicacao`: no lugar dela a frase do gabarito corrigido, com a data, e a citação fica; a outra questão traz a explicação e não traz a frase (correcao-e-atencao, 9.0)', async () => {
+    const id = idDaAtividade(16)
+    const rede = redeDaProva()
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/prova`, prova(id, DUAS_RESPONDIDAS, { enviadaEm: ENVIADA_EM }))
+    const citacao = (pagina: number) => ({ materialId: '0190f5a0-0000-7000-8000-0000000000b1', pagina, trecho: 'Trecho sintético.' })
+    const corpo: MeuDiagnosticoResponse = {
+      atividadeAplicadaId: id,
+      titulo: 'Lista sintética',
+      acertos: 2,
+      total: 2,
+      porHabilidade: [],
+      questoes: [
+        { numero: 1, alternativa: 1, gabarito: 1, correta: true, explicacao: 'Esta explicação é da questão que ninguém corrigiu.', citacao: citacao(3) },
+        // O instante é meio-dia em UTC: o dia é o mesmo no fuso do Brasil e no do teste (Tóquio).
+        { numero: 2, alternativa: 0, gabarito: 0, correta: true, citacao: citacao(7), gabaritoCorrigidoEm: '2026-12-01T12:00:00.000Z' },
+      ],
+      aprovadoPor: { nome: 'Professora Sintética' },
+      aprovadoEm: '2026-12-02T15:00:00.000Z',
+    }
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/meu-diagnostico`, { status: 200, corpo })
+    montar(id)
+
+    const itens = await screen.findAllByRole('listitem').then((lista) => lista.filter((item) => item.hasAttribute('data-questao-corrigida')))
+    expect(itens).toHaveLength(2)
+    const [primeira, corrigida] = itens
+    expect(primeira?.textContent).toContain('Esta explicação é da questão que ninguém corrigiu.')
+    expect(primeira?.textContent).not.toContain('foi corrigido por um professor')
+    // A corrigida: a frase com a data, nenhuma palavra de explicação, e a página citada (D6) continua ali. Não diz quem corrigiu.
+    expect(corrigida?.textContent).toContain('O gabarito desta questão foi corrigido por um professor da escola em 01/12/2026.')
+    expect(corrigida?.textContent).not.toContain('explicação')
+    expect(corrigida?.textContent).toContain('p. 7')
+    expect(primeira?.textContent).toContain('p. 3')
+  })
+
   it('a questão sem habilidade (classificacao-bncc, 10.0) entra no resultado da aluna como "Sem habilidade", sem texto de habilidade inventado', async () => {
     const id = idDaAtividade(15)
     const rede = redeDaProva()

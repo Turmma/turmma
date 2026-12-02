@@ -33,6 +33,11 @@ export interface PdfOptions {
    * aprovado.
    */
   readonly rascunho?: boolean
+  /**
+   * O gabarito **efetivo** de cada questão (correcao-e-atencao, 9.0; Tech Spec, seção 5.7): onde um professor corrigiu o gabarito depois da aprovação, a página do gabarito diz a alternativa corrigida, e não a que o modelo escreveu.
+   * Sem ele, vale o do conteúdo. **O PDF não traz a explicação de nenhuma questão** (nem a do gabarito anterior): a explicação escrita para o gabarito que um professor corrigiu não tem por onde sair daqui.
+   */
+  readonly gabaritoEfetivo?: readonly number[]
 }
 
 export const MARGEM = 56
@@ -200,7 +205,7 @@ function fonteDaCitacao(citacao: Pick<Citacao, 'materialId' | 'pagina'>, fontes:
   return `Fonte: ${fonte === undefined ? TITULO_DA_FONTE_SEM_LINHA : rotuloDaFonte(fonte)}, p. ${String(citacao.pagina)}`
 }
 
-function escreverAtividade(folha: Folha, conteudo: ConteudoDeAtividade, fontes: FontesDoPdf, aviso: string): void {
+function escreverAtividade(folha: Folha, conteudo: ConteudoDeAtividade, fontes: FontesDoPdf, aviso: string, gabaritoEfetivo: readonly number[] | undefined): void {
   const estilos = estilosDoPdf(conteudo.adaptacao?.tipos.includes('fonte_ampliada') === true)
   folha.escrever(conteudo.titulo, estilos.titulo)
   folha.escrever(aviso, estilos.aviso)
@@ -223,7 +228,7 @@ function escreverAtividade(folha: Folha, conteudo: ConteudoDeAtividade, fontes: 
     folha.escrever(`Versão adaptada: ${rotulos.join(', ')}.`, { ...doProfessor.corpo, depois: 12 })
   }
   conteudo.questoes.forEach((questao, indice) => {
-    folha.escrever(`${String(indice + 1)}. ${LETRAS[questao.gabarito] ?? '?'} — ${questao.habilidade?.codigo ?? 'sem habilidade da BNCC'}`, doProfessor.corpo)
+    folha.escrever(`${String(indice + 1)}. ${LETRAS[gabaritoEfetivo?.[indice] ?? questao.gabarito] ?? '?'} — ${questao.habilidade?.codigo ?? 'sem habilidade da BNCC'}`, doProfessor.corpo)
   })
 }
 
@@ -259,7 +264,7 @@ function escreverPlano(folha: Folha, conteudo: ConteudoDePlanoDeAula, fontes: Fo
  * diz título, edição e "edição anterior" (`rotuloDaFonte`, o mesmo texto da tela); material que não está no mapa sai como
  * "material da escola".
  */
-export function generatePdfDoArtefato(conteudo: ConteudoDoArtefato, fontes: FontesDoPdf, { rascunho = false }: PdfOptions = {}): Promise<Buffer> {
+export function generatePdfDoArtefato(conteudo: ConteudoDoArtefato, fontes: FontesDoPdf, { rascunho = false, gabaritoEfetivo }: PdfOptions = {}): Promise<Buffer> {
   return new Promise((resolver, rejeitar) => {
     const documento = new PDFDocument({
       size: 'A4',
@@ -274,7 +279,7 @@ export function generatePdfDoArtefato(conteudo: ConteudoDoArtefato, fontes: Font
     documento.on('end', () => resolver(Buffer.concat(pedacos)))
     documento.on('error', rejeitar)
     const folha = new Folha(documento)
-    if (conteudo.tipo === 'atividade_objetiva') escreverAtividade(folha, conteudo, fontes, rascunho ? AVISO_DE_IA_NO_RASCUNHO : AVISO_DE_IA_NO_PDF)
+    if (conteudo.tipo === 'atividade_objetiva') escreverAtividade(folha, conteudo, fontes, rascunho ? AVISO_DE_IA_NO_RASCUNHO : AVISO_DE_IA_NO_PDF, gabaritoEfetivo)
     else escreverPlano(folha, conteudo, fontes)
     if (rascunho) {
       const { start, count } = documento.bufferedPageRange()

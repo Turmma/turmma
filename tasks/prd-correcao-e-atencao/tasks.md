@@ -60,13 +60,13 @@ F6d-b (a contestação) foi oferecido; o Joaquim manteve uma spec só (pelo Orqu
   - [ ] 8.3 A `situacao` no `meu-diagnostico`
   - [ ] 8.4 Testes
 
-- [ ] **9.0 — A explicação escrita pela IA não fica ao lado de um gabarito corrigido**
-  - [ ] 9.1 `meu-diagnostico` sem a explicação da questão corrigida
-  - [ ] 9.2 `ArtefatoResponse` e o PDF
-  - [ ] 9.3 `ConteudoDoArtefato` mostra o efetivo
-  - [ ] 9.4 A adaptação e a conferência usam o efetivo
-  - [ ] 9.5 A tela do aluno sem `explicacao`
-  - [ ] 9.6 Testes
+- [x] **9.0 — A explicação escrita pela IA não fica ao lado de um gabarito corrigido**
+  - [x] 9.1 `meu-diagnostico` sem a explicação da questão corrigida
+  - [x] 9.2 `ArtefatoResponse` e o PDF
+  - [x] 9.3 `ConteudoDoArtefato` mostra o efetivo
+  - [x] 9.4 A adaptação e a conferência usam o efetivo
+  - [x] 9.5 A tela do aluno sem `explicacao`
+  - [x] 9.6 Testes
 
 - [ ] **10.0 — Na tela, o professor corrige o gabarito e revisa o lote recorrigido**
   - [ ] 10.1 "Corrigir o gabarito" e o diálogo em `Aprovar`

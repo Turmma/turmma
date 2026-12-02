@@ -1,4 +1,4 @@
-import { diaDeUso, DomainException, LLMError, systemClock } from '@educa/core'
+import { comOGabarito, diaDeUso, DomainException, gabaritoDoArtefato, gabaritoEfetivo, LLMError, systemClock, type RegistroDoGabarito } from '@educa/core'
 import { ErrorCode, conteudoDeAtividadeSchema, type AdaptacaoAplicada, type Citacao, type ConteudoDeAtividade, type ConteudoDoArtefato, type Habilidade } from '@educa/shared'
 import type { TrechoComHabilidades } from '../material/trecho-search.js'
 import type { ArtefatoLido, ArtefatoRepository } from './artefato.repository.js'
@@ -43,10 +43,18 @@ const mesmaHabilidade = (a: Habilidade | null, b: Habilidade | null): boolean =>
 const mesmosTipos = (a: readonly string[], b: readonly string[]): boolean => [...a].sort().join(',') === [...b].sort().join(',')
 
 /**
+ * A atividade original **no gabarito efetivo** (correcao-e-atencao, 9.0; Tech Spec, seção 5.7): cada questão com o último gabarito que um professor corrigiu, ou o do modelo onde ninguém corrigiu. É o que a adaptação manda ao
+ * modelo e o que `exigirAdaptacaoFiel` confere: a versão adaptada nasce com o gabarito de agora, e a que voltar com o antigo é `IA_SAIDA_INVALIDA`. O resto do conteúdo (a explicação inclusive) é o do original.
+ */
+export function atividadeNoGabaritoEfetivo(original: ConteudoDeAtividade, correcoes: readonly RegistroDoGabarito[]): ConteudoDeAtividade {
+  return { ...original, questoes: comOGabarito(original.questoes, gabaritoEfetivo(gabaritoDoArtefato(original.questoes), correcoes)) }
+}
+
+/**
  * A versão adaptada muda a forma, **nunca o que é cobrado** (D67; `docs/aia/adaptacao.md`): as mesmas questões, na
  * mesma ordem, com as mesmas alternativas em número, o mesmo gabarito, a mesma habilidade e a mesma citação; e a
  * `adaptacao` gravada é exatamente a que o professor pediu. A camada de IA confere isso na saída do modelo; esta é a
- * conferência de quem grava. Fora disso, `IA_SAIDA_INVALIDA`, e nem a versão nem a entrega nascem.
+ * conferência de quem grava. O `original` é o da atividade **no gabarito efetivo** (`atividadeNoGabaritoEfetivo`), e o gabarito que a versão repete é o dele. Fora disso, `IA_SAIDA_INVALIDA`, e nem a versão nem a entrega nascem.
  */
 export function exigirAdaptacaoFiel(original: ConteudoDeAtividade, adaptada: ConteudoDeAtividade, pedida: AdaptacaoAplicada): void {
   const fiel =

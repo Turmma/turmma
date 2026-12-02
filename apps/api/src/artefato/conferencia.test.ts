@@ -3,7 +3,7 @@ import type { AdaptacaoAplicada, ConteudoDeAtividade, ConteudoDePlanoDeAula, Que
 import type { TrechoComHabilidades } from '../material/trecho-search.js'
 import { describe, expect, it } from 'vitest'
 import { exigirCitacoesEntregues } from '../assistente/citacoes.js'
-import { anularHabilidadesForaDaSecao, citacoesDoConteudo, exigirAdaptacaoFiel } from './conferencia.js'
+import { anularHabilidadesForaDaSecao, atividadeNoGabaritoEfetivo, citacoesDoConteudo, exigirAdaptacaoFiel } from './conferencia.js'
 
 const MATERIAL = '0190f5a0-0000-7000-8000-0000000000a1'
 const OUTRO_MATERIAL = '0190f5a0-0000-7000-8000-0000000000a2'
@@ -196,5 +196,33 @@ describe('anularHabilidadesForaDaSecao (classificacao-bncc, 10.0)', () => {
     const { conteudo: gravado, anuladas } = anularHabilidadesForaDaSecao(plano, entregues)
     expect(anuladas).toBe(0)
     expect((gravado as ConteudoDePlanoDeAula).habilidades).toEqual([CAP_7])
+  })
+})
+
+describe('a adaptação pedida depois de corrigir o gabarito (correcao-e-atencao, 9.0; Tech Spec, seção 5.7)', () => {
+  // A questão 2 do original estava em D (3) e um professor a corrigiu para B (1).
+  const corrigidas = [{ questao: 2, alternativa: 1 }]
+
+  it('a atividade vai ao modelo com o gabarito efetivo no lugar do que o modelo escreveu, e o resto é o do original', () => {
+    const noEfetivo = atividadeNoGabaritoEfetivo(original, corrigidas)
+    expect(noEfetivo.questoes.map((item) => item.gabarito)).toEqual([0, 1])
+    expect(noEfetivo.questoes.map((item) => ({ ...item, gabarito: 0 }))).toEqual(original.questoes.map((item) => ({ ...item, gabarito: 0 })))
+    expect(noEfetivo.titulo).toBe(original.titulo)
+    // Sem correção, é o original; o original não é alterado.
+    expect(atividadeNoGabaritoEfetivo(original, [])).toEqual(original)
+    expect(original.questoes[1]?.gabarito).toBe(3)
+  })
+
+  it('a conferência compara com o efetivo: a versão que volta com o gabarito antigo é recusada, e a que o repete é aceita', () => {
+    const noEfetivo = atividadeNoGabaritoEfetivo(original, corrigidas)
+    const comOAntigo = adaptada() // o adaptador falso devolve o gabarito do artefato (D) na questão 2
+    const comOEfetivo = adaptada(trocarQuestao(1, { gabarito: 1 }))
+    const erro = recusa(() => exigirAdaptacaoFiel(noEfetivo, comOAntigo, pedida))
+    expect(erro).toBeInstanceOf(LLMError)
+    expect((erro as LLMError).codigo).toBe('IA_SAIDA_INVALIDA')
+    expect(recusa(() => exigirAdaptacaoFiel(noEfetivo, comOEfetivo, pedida))).toBeUndefined()
+    // Sem a correção, o gabarito antigo é o que vale: o mesmo par se inverte.
+    expect(recusa(() => exigirAdaptacaoFiel(original, comOAntigo, pedida))).toBeUndefined()
+    expect(recusa(() => exigirAdaptacaoFiel(original, comOEfetivo, pedida))).toBeInstanceOf(LLMError)
   })
 })

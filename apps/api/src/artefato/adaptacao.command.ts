@@ -3,7 +3,7 @@ import { ErrorCode, conteudoDeAtividadeSchema, type AdaptacaoAplicada, type Cont
 import { EntregaRepository } from '../entrega/entrega.repository.js'
 import type { EntradaDaTarefa, ExecucaoCommand, ExecucaoLida, Preparado, SaidaDaTarefa } from '../ia/execucao-command.js'
 import { ArtefatoRepository } from './artefato.repository.js'
-import { atividadeOriginal, exigirAdaptacaoFiel, exigirMaterialEmUso } from './conferencia.js'
+import { atividadeNoGabaritoEfetivo, atividadeOriginal, exigirAdaptacaoFiel, exigirMaterialEmUso } from './conferencia.js'
 
 /** O que a execução leu antes de chamar o modelo, e que a conclusão confere: o original, o que a professora pediu e o artefato de que partiu. */
 export interface LidoDaAdaptacao {
@@ -34,8 +34,10 @@ export class AdaptarAtividadeCommand implements ExecucaoCommand<EntradaDaTarefa<
     const origem = await new ArtefatoRepository(this.banco).porId(gravada.artefatoId)
     if (origem === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
     const adaptacao: AdaptacaoAplicada = { tipos: gravada.tipos, ...(gravada.tempoExtraPercentual === undefined ? {} : { tempoExtraPercentual: gravada.tempoExtraPercentual }) }
-    const original = atividadeOriginal(origem)
-    await exigirMaterialEmUso(new ArtefatoRepository(this.banco), original)
+    const artefatos = new ArtefatoRepository(this.banco)
+    // O modelo recebe a atividade no gabarito **efetivo**: se um professor corrigiu o gabarito depois da aprovação, a versão nasce com o de agora (correcao-e-atencao, 9.0; Tech Spec, seção 5.7).
+    const original = atividadeNoGabaritoEfetivo(atividadeOriginal(origem), await artefatos.correcoesDoGabarito(origem.id))
+    await exigirMaterialEmUso(artefatos, original)
     return { entrada: { conteudo: original, adaptacao }, lido: { original, adaptacao, artefatoId: origem.id } }
   }
 
@@ -48,7 +50,9 @@ export class AdaptarAtividadeCommand implements ExecucaoCommand<EntradaDaTarefa<
     // `exigirAdaptacaoFiel` recusa com `IA_SAIDA_INVALIDA`, nenhuma versão nasce, e pedir a adaptação de novo lê o original já trocado. É seguro (nada vai à turma) e está escrito em `cenarios.md`, "Troca pelo professor".
     const origem = await new ArtefatoRepository(tx).porIdTravado(lido.artefatoId)
     if (origem === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
-    exigirAdaptacaoFiel(atividadeOriginal(origem), adaptada.data, lido.adaptacao)
+    // O efetivo é relido aqui, com o artefato travado: a correção do gabarito toma a mesma trava (Tech Spec, seção 5.1). A que chegou **enquanto o modelo gerava** deixa a versão no gabarito de antes, e a conferência a recusa (`IA_SAIDA_INVALIDA`):
+    // nenhuma versão nasce, nada vai à turma, e pedir a adaptação de novo lê o gabarito corrigido.
+    exigirAdaptacaoFiel(atividadeNoGabaritoEfetivo(atividadeOriginal(origem), await new ArtefatoRepository(tx).correcoesDoGabarito(origem.id)), adaptada.data, lido.adaptacao)
     const artefatoId = await new ArtefatoRepository(tx).create({ turmaId: origem.turmaId, disciplinaId: origem.disciplinaId, conteudo: adaptada.data, execucaoId, origemId: origem.id })
     // A entrega nasce pendente, aqui, junto da versão: ou ficam as duas, ou nenhuma.
     const entregaId = await new EntregaRepository(tx).createDaVersaoAdaptada({ turmaId: origem.turmaId, artefatoId, execucaoId })

@@ -1,11 +1,12 @@
 # Estado da execução — correcao-e-atencao
 
 ## Agora
-- **Espero:** o `RELATÓRIO` da linha 1 (`Implementador`/`Mesa`, checkout `…--l1`, ambiente 1): correção `2026-12-02-entrega-escrita-na-recorrecao` (esteira vermelha da 4.0), 1ª tentativa, desde 02/12 ~02:35; depois dela parte a 6.0; e o da linha 2 (`Implementador 2`/`Mesa 2`, checkout `…--l2`, ambiente 2): a 9.0 terminou (`07bb4882`), mas o encontro deu CONFLITO (`docs/lgpd.md`, `gabarito.repository.ts`); correção `encontro-9` na linha, 1ª tentativa, desde 02/12 (guardiões ditados: tenancy, privacy, conformidade); depois, o encontro 2 de novo.
+- **Espero:** o `RELATÓRIO` da linha 1 (`Implementador`/`Mesa`, checkout `…--l1`, ambiente 1): tarefa 6.0 (grande), 1ª tentativa, desde 02/12 (a correção `2026-12-02-entrega-escrita-na-recorrecao` entrou em `10139f62`); e o da linha 2 (`Implementador 2`/`Mesa 2`, checkout `…--l2`, ambiente 2): a 9.0 terminou (`07bb4882`), mas o encontro deu CONFLITO (`docs/lgpd.md`, `gabarito.repository.ts`); correção `encontro-9` na linha, 1ª tentativa, desde 02/12 (guardiões ditados: tenancy, privacy, conformidade); depois, o encontro 2 de novo.
 - **Devo ainda:** a linha 1 não é andar do Maestri (o `floor create` falhou, abaixo): no fim, sai com `git worktree remove` e `git branch -d`, não com `maestri floor delete`. Abrir outra linha do mesmo jeito se o Maestri continuar falhando. Ao `TODO.md`, no fechamento (do relatório da correção da vitrine): fixtures da API com o mesmo `apresentado` inválido; resumo da vitrine que não bate com o ao vivo (a foto da validação mostra); `afterEach` do relógio falso. Do relatório da 9.0, para o Arquiteto antes do piloto: a versão adaptada pedida depois da correção herda a explicação antiga, sem marca. A foto do gabarito corrigido fica com o Validador (só há teste de componente).
-- **Base:** `spec/correcao-e-atencao` em `ae16971f` (depois da 5.0); esteira VERMELHA em `9c7fa62` (execução 46809863442, a 4.0); a da 5.0 roda, veredito no próximo encontro
+- **Base:** `spec/correcao-e-atencao` em `c7df3e82` (depois da correção da esteira); esteira VERMELHA em `ae16971` (execução 46821835386), o mesmo teste da guarda de entrega que a `10139f62` conserta; o veredito de `c7df3e82` sai no próximo encontro
 
 ## Concluídas
+- correção `2026-12-02-entrega-escrita-na-recorrecao` (linha 1, `10139f62`): só o teste da guarda de entrega mudou; encontro em `c7df3e82`.
 | Tarefa | Commit | Modelo | Rodadas | Observação |
 |---|---|---|---|---|
 | 1.0 | `6bf1dc2c` | Sonnet 5.5 | test-engineer 4, demais 3 | duas correções de portão na linha antes (`f16359d8` ws, `c6975b06` EXPLAIN); `ESCALADA` do `revisor-geral` (rótulo "Substituída") resolvida com o diagnóstico do `Arquiteto` |

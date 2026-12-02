@@ -219,4 +219,19 @@ describe('generatePdfDoArtefato', () => {
     const texto = (await extrairTextoPorPagina(await generatePdfDoArtefato(plano, TITULOS))).map(umaLinha).join(' ')
     expect(texto).toContain(`Habilidades • ${ROTULO_SEM_HABILIDADE} Etapas`)
   })
+  it('a página do gabarito diz o gabarito efetivo (correcao-e-atencao, 9.0): a questão corrigida sai com a alternativa nova, as outras com a do conteúdo, e nenhuma explicação sai no arquivo', async () => {
+    const conteudo = atividade(3)
+    // Os gabaritos do conteúdo são B, C e D. A professora corrigiu a 2 para A; a 1 e a 3 ficam.
+    const paginas = (await extrairTextoPorPagina(await generatePdfDoArtefato(conteudo, TITULOS, { gabaritoEfetivo: [1, 0, 3] }))).map(umaLinha)
+    const gabarito = paginas.at(-1) ?? ''
+    expect(gabarito).toContain('1. B — QUI.EM.04')
+    expect(gabarito).toContain('2. A — QUI.EM.04')
+    expect(gabarito).not.toContain('2. C — QUI.EM.04')
+    expect(gabarito).toContain('3. D — QUI.EM.04')
+    // A explicação da IA, escrita para o gabarito do modelo, não vai ao PDF: nem a da questão corrigida nem a das outras.
+    expect(paginas.join(' ')).not.toContain('Na página citada, o material diz isso.')
+    // Sem o efetivo, vale o do conteúdo (B, C, D).
+    const semEfetivo = (await extrairTextoPorPagina(await generatePdfDoArtefato(conteudo, TITULOS))).map(umaLinha).at(-1) ?? ''
+    expect(semEfetivo).toContain('2. C — QUI.EM.04')
+  })
 })

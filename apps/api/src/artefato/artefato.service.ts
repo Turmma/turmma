@@ -1,4 +1,4 @@
-import { SuspensaoRepository, AuditoriaRecorder, AuditoriaRepository, BnccRepository, DomainException, type Database, type DatabaseTransaction } from '@educa/core'
+import { SuspensaoRepository, AuditoriaRecorder, AuditoriaRepository, BnccRepository, DomainException, gabaritoDoArtefato, gabaritoEfetivo, type Database, type DatabaseTransaction } from '@educa/core'
 import {
   CODIGOS_DA_BNCC,
   ErrorCode,
@@ -25,7 +25,7 @@ import { ExecucaoDaSessaoRepository } from '../ia/execucao.repository.js'
 import type { ExecucaoScheduler } from '../ia/execucao.scheduler.js'
 import { descricaoOficialDaHabilidade } from '../material/habilidades-do-recorte.js'
 import { SecoesRepository } from '../material/secoes.repository.js'
-import { ArtefatoRepository, type ArtefatoLido } from './artefato.repository.js'
+import { ArtefatoRepository, type ArtefatoLido, type CorrecaoDoGabaritoLida } from './artefato.repository.js'
 import { atividadeOriginal, citacoesDoConteudo, exigirMaterialEmUso } from './conferencia.js'
 import { generatePdfDoArtefato, nomeDoArquivoDoPdf } from './pdf-do-artefato.js'
 
@@ -61,6 +61,16 @@ function resumido(lido: ArtefatoLido): Record<string, unknown> {
     entrega: lido.entregaId === null || lido.entregaEstado === null ? null : { id: lido.entregaId, estado: lido.entregaEstado, decididaEm: lido.entregaDecididaEm?.toISOString() ?? null },
     criadoEm: lido.criadoEm.toISOString(),
   }
+}
+
+/**
+ * O gabarito **efetivo** da atividade e as correções que o explicam (correcao-e-atencao, 9.0; Tech Spec, seção 5.7): o último registro de cada questão do artefato **original**, que vale também para a versão adaptada (por isso o
+ * `origemId`). O plano de aula não tem gabarito. **Só se chama com o artefato já achado no alcance.**
+ */
+async function gabaritoDoDocumento(artefatos: ArtefatoRepository, lido: ArtefatoLido, conteudo: ConteudoDoArtefato): Promise<{ efetivo: number[]; correcoes: CorrecaoDoGabaritoLida[] } | undefined> {
+  if (conteudo.tipo !== 'atividade_objetiva') return undefined
+  const correcoes = await artefatos.correcoesDoGabarito(lido.origemId ?? lido.id)
+  return { efetivo: gabaritoEfetivo(gabaritoDoArtefato(conteudo.questoes), correcoes), correcoes }
 }
 
 /**
@@ -151,12 +161,13 @@ export class ArtefatoService {
     if (lido === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
     // O conteúdo gravado é validado de novo na leitura (regra 30, item 7).
     const conteudo = conteudoDoArtefatoSchema.parse(lido.conteudo)
-    const [versoes, aplicacoes, fontes, secoesDasQuestoes, classificacaoSuspensa] = await Promise.all([
+    const [versoes, aplicacoes, fontes, secoesDasQuestoes, classificacaoSuspensa, gabarito] = await Promise.all([
       artefatos.versoesAdaptadas(id),
       artefatos.aplicacoes(id),
       fontesDoConteudo(artefatos, conteudo),
       secoesDasQuestoesDoConteudo(this.banco, conteudo),
       new SuspensaoRepository(this.banco).estaSuspensa(FUNCAO_DA_TAREFA_DE_IA.classificar_secoes),
+      gabaritoDoDocumento(artefatos, lido, conteudo),
     ])
     return artefatoResponseSchema.parse({
       ...resumido(lido),
@@ -166,6 +177,18 @@ export class ArtefatoService {
       aplicacoes: aplicacoes.map((aplicacao) => ({ id: aplicacao.id, turmaId: aplicacao.turmaId, estado: aplicacao.estado, aplicadaEm: aplicacao.aplicadaEm.toISOString() })),
       secoesDasQuestoes,
       classificacaoSuspensa,
+      ...(gabarito === undefined
+        ? {}
+        : {
+            gabaritoEfetivo: gabarito.efetivo,
+            correcoesDoGabarito: gabarito.correcoes.map((correcao) => ({
+              questao: correcao.questao,
+              anterior: correcao.anterior,
+              alternativa: correcao.alternativa,
+              corrigidoPor: correcao.corrigidoPorNome === null ? null : { nome: correcao.corrigidoPorNome },
+              corrigidoEm: correcao.corrigidoEm.toISOString(),
+            })),
+          }),
     })
   }
 
@@ -226,8 +249,13 @@ export class ArtefatoService {
     if (lido.origemId !== null && lido.entregaEstado !== 'aprovada' && !rascunho) throw new DomainException(ErrorCode.VERSAO_ADAPTADA_NAO_APROVADA)
     const conteudo = conteudoDoArtefatoSchema.parse(lido.conteudo)
     // O id do material vem do `jsonb`, sem FK: título e edição são relidos pela escola do contexto, e o que não for dela não aparece.
-    const fontes = await fontesDoConteudo(new ArtefatoRepository(this.banco), conteudo)
-    return { nome: nomeDoArquivoDoPdf(rascunho ? `rascunho ${conteudo.titulo}` : conteudo.titulo), bytes: await generatePdfDoArtefato(conteudo, new Map(fontes.map((fonte) => [fonte.materialId, fonte])), { rascunho }) }
+    const artefatos = new ArtefatoRepository(this.banco)
+    const [fontes, gabarito] = await Promise.all([fontesDoConteudo(artefatos, conteudo), gabaritoDoDocumento(artefatos, lido, conteudo)])
+    // A página do gabarito é a do professor: sai com o gabarito efetivo, nunca com o que o modelo escreveu e um professor corrigiu.
+    return {
+      nome: nomeDoArquivoDoPdf(rascunho ? `rascunho ${conteudo.titulo}` : conteudo.titulo),
+      bytes: await generatePdfDoArtefato(conteudo, new Map(fontes.map((fonte) => [fonte.materialId, fonte])), { rascunho, ...(gabarito === undefined ? {} : { gabaritoEfetivo: gabarito.efetivo }) }),
+    }
   }
 
   async adaptar(id: string, pedido: AdaptarArtefatoRequest): Promise<ExecucaoAceitaResponse> {
