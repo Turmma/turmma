@@ -51,7 +51,7 @@ export function textoDeAlunos(quantos: number): string {
 export const EXPLICACAO_DO_MOTIVO: Readonly<Record<MotivoDeDestaque, string>> = {
   em_branco: 'Nenhuma questão foi respondida.',
   fora_do_historico: 'Os acertos ficaram bem acima ou bem abaixo dos que ele teve nas correções aprovadas desta disciplina.',
-  padrao_de_erro: 'A mesma alternativa em todas as questões, ou erro em questões que quase toda a turma acertou.',
+  padrao_de_erro: 'A mesma alternativa em todas as questões respondidas.',
 }
 
 /** Por que a correção do aluno foi destacada, em texto: "Em branco · Padrão de erro para conferir". */
@@ -59,35 +59,18 @@ export function motivosDoDestaque(destaque: Pick<Destaque, 'motivos'>): string {
   return destaque.motivos.map((motivo) => NOME_DO_MOTIVO_DE_DESTAQUE[motivo]).join(' · ')
 }
 
-/**
- * O que se acrescenta ao "padrão de erro" quando a professora anulou alguma questão (prova no papel, 17.0): a anulada conta como erro, e com a prova toda anulada e a turma acertando, o destaque
- * aponta a decisão **dela**, não o aluno (regra 70, item 7; D57).
- */
-export const EXPLICACAO_DO_PADRAO_COM_ANULADA = 'Questão anulada conta como erro: se este destaque vem dela, ele aponta a sua decisão de anular, e não o aluno.'
-
 /** A explicação de cada motivo do destaque, uma frase por motivo. */
 export function explicacoesDoDestaque(destaque: Pick<Destaque, 'motivos'>): string {
   return destaque.motivos.map((motivo) => EXPLICACAO_DO_MOTIVO[motivo]).join(' ')
 }
 
-/** A mesma, num lote com questão anulada: o padrão de erro diz que ela pode ser a causa. */
-export function explicacoesDoDestaqueComAnulada(destaque: Pick<Destaque, 'motivos'>): string {
-  const frases = [explicacoesDoDestaque(destaque)]
-  if (destaque.motivos.includes('padrao_de_erro')) frases.push(EXPLICACAO_DO_PADRAO_COM_ANULADA)
-  return frases.join(' ')
-}
-
-/** A pista curta, na linha fechada do destaque de padrão de erro, num lote com questão anulada: a frase inteira só vem com o destaque aberto (regra 70, item 7). */
-export const PISTA_DO_PADRAO_COM_ANULADA = 'Há questão anulada: pode ser a sua decisão'
-
 /**
- * A linha do destaque na lista: o motivo, os acertos e, quando o lote os traz, como a resposta entrou (só o papel), a pista da questão anulada (só o padrão de erro, só com anulada no lote) e as saídas da aba (só a
- * avaliativa online). Cada parte é um `if`, e a ordem é a de leitura.
+ * A linha do destaque na lista: o motivo, os acertos e, quando o lote os traz, como a resposta entrou (só o papel) e as saídas da aba (só a avaliativa online). Cada parte é um `if`, e a ordem é a de leitura. Nenhuma parte compara o
+ * aluno com os colegas (D88).
  */
-export function detalheDoDestaque(destaque: Destaque, lote: { readonly comAnulada: boolean; readonly comSaidas: boolean }): string {
+export function detalheDoDestaque(destaque: Destaque, lote: { readonly comSaidas: boolean }): string {
   const partes = [motivosDoDestaque(destaque), acertosDoAluno(destaque)]
   if (destaque.origem !== undefined) partes.push(textoDaOrigem(destaque.origem))
-  if (lote.comAnulada && destaque.motivos.includes('padrao_de_erro')) partes.push(PISTA_DO_PADRAO_COM_ANULADA)
   if (lote.comSaidas) partes.push(`${ROTULO_DA_SAIDA_DA_ABA}: ${textoDasSaidas(destaque)}`)
   return partes.join(' · ')
 }
@@ -95,6 +78,15 @@ export function detalheDoDestaque(destaque: Destaque, lote: { readonly comAnulad
 /** O lote tem questão anulada? A chave `anuladas` só existe na questão que tem uma (o lote online e o gravado antes da F6b não a trazem). */
 export function hasAnulada(resumo: Pick<ResumoDoLote, 'porQuestao'>): boolean {
   return resumo.porQuestao.some((questao) => questao.anuladas !== undefined)
+}
+
+/** O fato da questão que 90% dos corrigidos acertou, com ao menos 5 (D88): vem em texto na linha da questão, e nenhum aluno ganha marca por ele. */
+export const QUASE_TODOS_ACERTARAM = 'Quase todos acertaram'
+
+/** "8 de 10", e "8 de 10 · Quase todos acertaram" quando o lote diz que a questão é das que quase todos acertaram. */
+export function acertaramNaQuestao(questao: Pick<ResumoDoLote['porQuestao'][number], 'acertos' | 'quaseTodosAcertaram'>, corrigidos: number): string {
+  const acertaram = `${String(questao.acertos)} de ${String(corrigidos)}`
+  return questao.quaseTodosAcertaram === true ? `${acertaram} · ${QUASE_TODOS_ACERTARAM}` : acertaram
 }
 
 /** "1 anulada", "2 anuladas": a coluna "Anuladas" do resumo por questão. A questão sem anulada não traz a chave, e a célula diz "Nenhuma". */

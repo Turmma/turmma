@@ -120,6 +120,8 @@ gabarito fica corrigido, e a correção espera a função voltar.").
 
 **Textos.**
 - Aprovar, relatório por questão: "Quase todos acertaram", em texto; nenhuma linha de aluno ganha marca por ela.
+  Vem na célula "Acertaram" da questão, depois dos acertos ("9 de 10 · Quase todos acertaram"). O padrão de erro diz só "A mesma alternativa em todas as questões respondidas.": a frase e a pista da anulada
+  (`aprovar.ts:63-90`) saem em vez de trocadas, porque a anulada deixou de poder causar o destaque (3.0).
 - Corrigir o gabarito (ação oficial): a questão, o de agora e o novo; "A atividade foi aplicada em 7A, 7B e 7C. Cada
   turma volta a 'para revisar', e o resultado anterior vale até a nova aprovação."; as contestações que serão aceitas, as
   que marcam outra alternativa e ficam abertas ("Estas continuam abertas: responda cada uma. O aluno lê a sua justificativa."), e, das outras turmas, só

@@ -69,9 +69,9 @@ describe('resumo do lote', () => {
 
   it('por questão: quantos marcaram cada alternativa, quantos acertaram e quantos deixaram em branco', () => {
     expect(resumoDoLote(lote).porQuestao).toEqual([
-      { numero: 1, habilidade: QUESTOES[0]?.habilidade, gabarito: 0, acertos: 2, porAlternativa: [2, 0, 0, 0], emBranco: 1 },
-      { numero: 2, habilidade: QUESTOES[1]?.habilidade, gabarito: 1, acertos: 1, porAlternativa: [0, 1, 0, 1], emBranco: 1 },
-      { numero: 3, habilidade: QUESTOES[2]?.habilidade, gabarito: 2, acertos: 1, porAlternativa: [0, 0, 1, 0], emBranco: 2 },
+      { numero: 1, habilidade: QUESTOES[0]?.habilidade, gabarito: 0, acertos: 2, porAlternativa: [2, 0, 0, 0], emBranco: 1, quaseTodosAcertaram: false },
+      { numero: 2, habilidade: QUESTOES[1]?.habilidade, gabarito: 1, acertos: 1, porAlternativa: [0, 1, 0, 1], emBranco: 1, quaseTodosAcertaram: false },
+      { numero: 3, habilidade: QUESTOES[2]?.habilidade, gabarito: 2, acertos: 1, porAlternativa: [0, 0, 1, 0], emBranco: 2, quaseTodosAcertaram: false },
     ])
   })
 
@@ -84,6 +84,43 @@ describe('resumo do lote', () => {
     const vazio = resumoDoLote(dados({}))
     expect(vazio).toMatchObject({ corrigidos: 0, mediaDeAcertos: 0, porHabilidade: [] })
     expect(vazio.distribuicao.every((faixa) => faixa.alunos === 0)).toBe(true)
+  })
+})
+
+describe('a questão que quase todos acertaram, no relatório por questão (D88; RF1)', () => {
+  const ALUNOS = Array.from({ length: 10 }, (_, indice) => `018f4e2a-7b1c-7d3e-9a4b-0000000001${String(indice).padStart(2, '0')}`)
+  /** Dez corrigidos: todos acertam as questões 1 e 2 (gabaritos 0 e 1); na 3 (gabarito 2), `acertamNa3` acertam e os outros erram. */
+  const lote = (acertamNa3: number, corrigidos = 10) =>
+    dados(Object.fromEntries(ALUNOS.slice(0, corrigidos).map((id, indice) => [id, [0, 1, indice < acertamNa3 ? 2 : 3]])))
+  const quase = (resumo: ReturnType<typeof resumoDoLote>) => resumo.porQuestao.map((questao) => questao.quaseTodosAcertaram)
+
+  it('9 de 10 corrigidos acertaram: a questão ganha o fato; 8 de 10: não; as que todos acertaram, sim', () => {
+    expect(quase(resumoDoLote(lote(9)))).toEqual([true, true, true])
+    expect(quase(resumoDoLote(lote(8)))).toEqual([true, true, false])
+  })
+
+  it('com menos de 5 corrigidos nenhuma questão ganha o fato, ainda que todos tenham acertado (4 de 4)', () => {
+    expect(quase(resumoDoLote(lote(4, 4)))).toEqual([false, false, false])
+    expect(quase(resumoDoLote(lote(5, 5)))).toEqual([true, true, true])
+  })
+
+  it('é o corrigido que conta, e não a turma: 9 acertos em 10 corrigidos de uma turma de 40 são "quase todos"', () => {
+    expect(quase(resumoDoLote({ ...lote(9), alunosDaTurma: 40 }))).toEqual([true, true, true])
+  })
+
+  it('o `apresentado` traz o mesmo valor que o resumo, e a marca muda quando a questão deixa de ser "quase todos"', () => {
+    const [com, sem] = [lote(9), lote(8)]
+    expect(loteApresentado(com).resumo.porQuestao.map((questao) => questao.quaseTodosAcertaram)).toEqual([true, true, true])
+    expect(loteApresentado(sem).resumo).toEqual(resumoDoLote(sem))
+    expect(marcaDoApresentado(loteApresentado(com))).not.toBe(marcaDoApresentado(loteApresentado(sem)))
+    expect(loteApresentadoSchema.safeParse(loteApresentado(com)).success).toBe(true)
+  })
+
+  it('o fato é da questão: nenhum aluno entra nos destaques por ele, e o apresentado não leva id de nenhum dos dez alunos do lote', () => {
+    const apresentado = loteApresentado(lote(9))
+    expect(apresentado.destaques).toEqual([])
+    const texto = JSON.stringify(apresentado)
+    for (const alunoId of ALUNOS) expect(texto).not.toContain(alunoId)
   })
 })
 
@@ -137,9 +174,9 @@ describe('a prova no papel no lote (prova-no-papel, 7.0; RF15, RF16)', () => {
   it('a anulada conta em `anuladas` na questão dela, fora do `emBranco` e da alternativa; o branco, ao lado, continua branco', () => {
     // Ana anula a questão 2; Bia a deixa em branco; Caio marca a alternativa 3.
     const lote = dados({ [ANA]: [0, ANULADA, 2], [BIA]: [0, null, 2], [CAIO]: [0, 3, 2] })
-    expect(resumoDoLote(lote).porQuestao[1]).toEqual({ numero: 2, habilidade: QUESTOES[1]?.habilidade, gabarito: 1, acertos: 0, porAlternativa: [0, 0, 0, 1], emBranco: 1, anuladas: 1 })
+    expect(resumoDoLote(lote).porQuestao[1]).toEqual({ numero: 2, habilidade: QUESTOES[1]?.habilidade, gabarito: 1, acertos: 0, porAlternativa: [0, 0, 0, 1], emBranco: 1, anuladas: 1, quaseTodosAcertaram: false })
     // A questão sem nenhuma anulada não leva o campo: o lote online e o gravado antes da F6b ficam como eram.
-    expect(resumoDoLote(lote).porQuestao[0]).toEqual({ numero: 1, habilidade: QUESTOES[0]?.habilidade, gabarito: 0, acertos: 3, porAlternativa: [3, 0, 0, 0], emBranco: 0 })
+    expect(resumoDoLote(lote).porQuestao[0]).toEqual({ numero: 1, habilidade: QUESTOES[0]?.habilidade, gabarito: 0, acertos: 3, porAlternativa: [3, 0, 0, 0], emBranco: 0, quaseTodosAcertaram: false })
   })
 
   it('a anulada vale erro na correção: o acerto da turma e a distribuição não a contam', () => {

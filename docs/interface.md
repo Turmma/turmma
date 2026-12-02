@@ -252,8 +252,11 @@ regras de mostrar antes de confirmar. Em discursiva, a nota e a devolutiva são 
 professor, sem valor nem texto sugerido pela IA (D55).
 
 - Aprovação individual mostra **aluno, avaliação e valor** antes de confirmar
-- Aprovação em lote mostra o resumo e **destaca os casos fora da curva** no topo: nota muito
-  distante da média do aluno, prova em branco, item com padrão de erro suspeito
+- Aprovação em lote mostra o resumo e **destaca os casos fora da curva** no topo, só pelo que o
+  próprio aluno fez (D88): prova em branco, acerto muito distante do histórico dele, a mesma
+  alternativa em todas as questões. Nenhum destaque compara o aluno com os colegas: a questão que
+  90% dos corrigidos acertaram (com ao menos 5) diz **"Quase todos acertaram"**, em texto, na linha
+  dela no resumo por questão, e nenhum aluno ganha marca por ela
 - Rejeitar pede justificativa
 - O botão de aprovar o lote fica desabilitado enquanto os destacados não forem abertos (D33)
 - A tela **grava o registro da validação**: o que foi apresentado, quais destaques foram
@@ -612,8 +615,7 @@ caderno e " · diferente" em texto nas que diferem; **empilhadas a 360 px** e la
 registro da validação). **"Conferida" diz que a professora resolveu a dúvida na tela, nunca que abriu a foto** (D56; AIA da correção, 1.10), e a frase não é somada por aluno entre provas nem por professor. Na aba Destaques, vem na linha de
 cada destaque; na aba Outras, na coluna **"Como entrou"** (na prova online a coluna não existe, e nenhuma dessas frases); no painel do destaque aberto, "Como entrou: lida." (ou a frase do aluno). **Anuladas:** o resumo por
 questão ganha a coluna **"Anuladas"**, só quando o lote tem questão anulada, com "2 anuladas" (1 no singular) na questão que tem e "Nenhuma" na que não traz a chave; e a questão anulada, aberta no destaque, diz **"Anulada (conta como
-erro)"** e "Errou", nunca "Em branco" nem "Não respondeu". **O padrão de erro** de um lote com questão anulada ganha a frase "Questão anulada conta como erro: se este destaque vem dela, ele aponta a sua decisão de anular, e não o aluno." no painel
-aberto e, já na linha fechada da aba Destaques, a pista curta **"Há questão anulada: pode ser a sua decisão"** (só no padrão de erro, só com anulada no lote): com a prova toda anulada e a turma acertando, o destaque aponta a decisão da professora, sem tom de suspeita sobre o aluno (regra 70, item 7; D57). A faixa de números diz "Quem ficou sem folha lida ou lançada não tem correção."
+erro)"** e "Errou", nunca "Em branco" nem "Não respondeu". **O padrão de erro** diz só "A mesma alternativa em todas as questões respondidas.", com ou sem questão anulada no lote: a anulada não é alternativa escolhida e não o causa, e nenhuma frase fala da turma (D88). A faixa de números diz "Quem ficou sem folha lida ou lançada não tem correção."
 no lugar de "Quem não abriu a atividade não tem correção.". O lote não fala em nota, conceito nem pontuação, e a 360 px a tabela vira lista, com os mesmos rótulos. **O aluno** (10.0 e 18.0) está na seção 2: vê "Prova no papel · <dia>"
 no lugar de "Você respondeu" e "Enviada em".
 

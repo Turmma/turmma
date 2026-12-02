@@ -1,7 +1,7 @@
 import { conteudoDeAtividadeSchema, limiteDaTentativa, type ExtensaoDoLimite } from '@educa/shared'
 import { AuditoriaRecorder } from '../auditoria/auditoria-recorder.js'
 import type { Database, DatabaseTransaction } from '../db/database.js'
-import { acertosDoLote, corrigirTentativa, destaquesDaTentativa, type HistoricoAprovado } from './correcao-de-objetiva.js'
+import { corrigirTentativa, destaquesDaTentativa, type HistoricoAprovado } from './correcao-de-objetiva.js'
 import { CorrecaoDeObjetivaRepository, type NovaCorrecao } from './correcao-de-objetiva.repository.js'
 import { EncerramentoDaProvaRepository, type AplicacaoDaRotina, type AplicacaoTravada, type AttemptInProgress, type TentativaVencida } from './encerramento.repository.js'
 import { pulsoEstaVelho, QuedasDaApiRepository, type LeituraDasQuedas } from './quedas-da-api.repository.js'
@@ -120,10 +120,9 @@ async function corrigirLote(tx: DatabaseTransaction, aplicacao: AplicacaoTravada
     const soma = historico.get(anterior.alunoId) ?? { acertos: 0, total: 0 }
     historico.set(anterior.alunoId, { acertos: soma.acertos + anterior.acertos, total: soma.total + anterior.total })
   }
-  const lote = acertosDoLote(questoes, [...respostas.values()])
   const novas: NovaCorrecao[] = [...respostas].map(([alunoId, marcadas]) => {
     const correcao = corrigirTentativa(questoes, marcadas)
-    return { alunoId, ...correcao, destaques: destaquesDaTentativa({ questoes, respostas: marcadas, correcao, historico: historico.get(alunoId), lote }) }
+    return { alunoId, ...correcao, destaques: destaquesDaTentativa({ questoes, respostas: marcadas, correcao, historico: historico.get(alunoId) }) }
   })
   await correcoes.createLote(aplicacao, novas)
 }

@@ -1,6 +1,6 @@
 import { ALTERNATIVAS_POR_QUESTAO, type DiagnosticoGravado, type Habilidade, type LoteApresentado, type MotivoDeDestaque, type OrigemDaCorrecao, type QuestaoObjetiva, type ResumoDoLote } from '@educa/shared'
 import { createHash } from 'node:crypto'
-import { ANULADA, type RespostasDaTentativa } from '@educa/core'
+import { ANULADA, quaseTodosAcertaram, type RespostasDaTentativa } from '@educa/core'
 
 /** Uma linha de `correcao`, com o que o lote soma e mostra. */
 export interface CorrecaoDoLote {
@@ -90,7 +90,9 @@ export function resumoDoLote({ questoes, alunosDaTurma, correcoes, respostas }: 
         else if (marcada === ANULADA) anuladas += 1
         else porAlternativa[marcada] = (porAlternativa[marcada] ?? 0) + 1
       }
-      return { numero: indice + 1, habilidade: questao.habilidade, gabarito: questao.gabarito, acertos: porAlternativa[questao.gabarito] ?? 0, porAlternativa, emBranco, ...(anuladas > 0 ? { anuladas } : {}) }
+      // `quaseTodosAcertaram` é fato da questão (D88): só o relatório por questão o diz, e nenhum aluno ganha destaque por errá-la. O `GET …/correcao` e o `apresentado` o recebem desta mesma função.
+      const acertos = porAlternativa[questao.gabarito] ?? 0
+      return { numero: indice + 1, habilidade: questao.habilidade, gabarito: questao.gabarito, acertos, porAlternativa, emBranco, ...(anuladas > 0 ? { anuladas } : {}), quaseTodosAcertaram: quaseTodosAcertaram(acertos, correcoes.length) }
     }),
   }
 }

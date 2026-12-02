@@ -17,8 +17,9 @@ import { acertoPorHabilidadeSchema, alternativaSchema, numeroDaQuestaoSchema } f
  * e nenhum conclui sobre a pessoa (D57):
  * - `em_branco`: enviou, ou a atividade encerrou, sem resposta em nenhuma questão;
  * - `fora_do_historico`: o acerto ficou muito longe do que o próprio aluno teve nos lotes aprovados antes;
- * - `padrao_de_erro`: as respostas têm um padrão que pede olhar humano (a mesma alternativa em todas, ou erro justamente
- *   onde a turma quase toda acertou).
+ * - `padrao_de_erro`: as respostas têm um padrão que pede olhar humano (a mesma alternativa em todas as respondidas, com erro).
+ *
+ * Nenhum motivo compara o aluno com os colegas (D88): a questão que quase todos acertaram é fato da questão (`quaseTodosAcertaram`).
  */
 export const MOTIVOS_DE_DESTAQUE = ['em_branco', 'fora_do_historico', 'padrao_de_erro'] as const
 export type MotivoDeDestaque = (typeof MOTIVOS_DE_DESTAQUE)[number]

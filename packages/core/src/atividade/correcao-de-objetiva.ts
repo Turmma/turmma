@@ -67,14 +67,10 @@ export const MAXIMO_DE_LOTES_NO_HISTORICO = 10
 /** `padrao_de_erro`, mesma alternativa em todas: só com pelo menos tantas questões respondidas. */
 export const MINIMO_DE_RESPOSTAS_PARA_MESMA_ALTERNATIVA = 4
 
-/** `padrao_de_erro`, erro onde a turma acertou: só se compara com pelo menos tantos colegas corrigidos no lote. */
-export const MINIMO_DE_COLEGAS_PARA_COMPARAR = 5
-/** Uma questão é das que "a turma quase toda acertou" quando esta fração dos colegas, ou mais, acertou. */
-export const FRACAO_DA_TURMA_QUE_ACERTOU = 0.9
-/** Precisa haver pelo menos tantas questões que a turma quase toda acertou. */
-export const MINIMO_DE_QUESTOES_QUE_A_TURMA_ACERTOU = 2
-/** O destaque dispara quando o aluno marcou errado nesta fração, ou mais, das questões que a turma quase toda acertou. */
-export const FRACAO_DE_ERROS_ONDE_A_TURMA_ACERTOU = 0.5
+/** `quaseTodosAcertaram`: a questão só ganha o fato com pelo menos tantos alunos corrigidos no lote. Menos que isso não é "quase todos" (D88). */
+export const MINIMO_DE_CORRIGIDOS_PARA_QUASE_TODOS = 5
+/** `quaseTodosAcertaram`: esta fração dos corrigidos, ou mais, acertou a questão. */
+export const FRACAO_QUE_E_QUASE_TODOS = 0.9
 
 /** O acerto somado do próprio aluno nos lotes **aprovados** antes deste, na mesma disciplina. */
 export interface HistoricoAprovado {
@@ -82,19 +78,14 @@ export interface HistoricoAprovado {
   readonly total: number
 }
 
-/** O que a turma fez no lote, para comparar um aluno com os colegas: quantos foram corrigidos e quantos acertaram cada questão. */
-export interface AcertosDoLote {
-  readonly corrigidos: number
-  /** Posição `i` é a questão de número `i + 1`. */
-  readonly acertosPorQuestao: readonly number[]
-}
-
-/** Quantos acertaram cada questão, somando as tentativas do lote. */
-export function acertosDoLote(questoes: readonly QuestaoObjetiva[], tentativas: readonly RespostasDaTentativa[]): AcertosDoLote {
-  return {
-    corrigidos: tentativas.length,
-    acertosPorQuestao: questoes.map((questao, indice) => tentativas.filter((respostas) => respostas.get(indice + 1) === questao.gabarito).length),
-  }
+/**
+ * A questão que quase todos os corrigidos acertaram (D88): `FRACAO_QUE_E_QUASE_TODOS` deles ou mais, com pelo menos `MINIMO_DE_CORRIGIDOS_PARA_QUASE_TODOS` corrigidos. É fato sobre a **questão**, mostrado no relatório por
+ * questão: nenhum aluno é destacado por errar justamente ela, e o destaque não compara o aluno com os colegas.
+ */
+export function quaseTodosAcertaram(acertos: number, corrigidos: number): boolean {
+  if (corrigidos < MINIMO_DE_CORRIGIDOS_PARA_QUASE_TODOS) return false
+  // A divisão é a mais próxima da fração: 9 de 10 dá exatamente 0,9, sem a folga que o produto pediria.
+  return acertos / corrigidos >= FRACAO_QUE_E_QUASE_TODOS
 }
 
 function foraDoHistorico(correcao: CorrecaoCalculada, historico: HistoricoAprovado | undefined): boolean {
@@ -116,29 +107,12 @@ function mesmaAlternativaEmTodas(questoes: readonly QuestaoObjetiva[], respostas
   return new Set(marcadas).size === 1 && correcao.acertos < marcadas.length
 }
 
-function errouOndeATurmaAcertou(questoes: readonly QuestaoObjetiva[], respostas: RespostasDaTentativa, lote: AcertosDoLote): boolean {
-  const colegas = lote.corrigidos - 1
-  if (colegas < MINIMO_DE_COLEGAS_PARA_COMPARAR) return false
-  let queATurmaAcertou = 0
-  let erradas = 0
-  questoes.forEach((questao, indice) => {
-    const marcada = respostas.get(indice + 1)
-    const acertosDosColegas = (lote.acertosPorQuestao[indice] ?? 0) - (marcada === questao.gabarito ? 1 : 0)
-    if (acertosDosColegas < colegas * FRACAO_DA_TURMA_QUE_ACERTOU) return
-    queATurmaAcertou += 1
-    // Em branco não é erro: a prova em branco tem o destaque dela.
-    if (marcada !== undefined && marcada !== questao.gabarito) erradas += 1
-  })
-  return queATurmaAcertou >= MINIMO_DE_QUESTOES_QUE_A_TURMA_ACERTOU && erradas >= queATurmaAcertou * FRACAO_DE_ERROS_ONDE_A_TURMA_ACERTOU
-}
-
 export interface TentativaParaDestacar {
   readonly questoes: readonly QuestaoObjetiva[]
   readonly respostas: RespostasDaTentativa
   readonly correcao: CorrecaoCalculada
   /** Ausente, ou curto demais, o destaque de histórico não dispara. */
   readonly historico?: HistoricoAprovado | undefined
-  readonly lote: AcertosDoLote
 }
 
 /**
@@ -149,14 +123,14 @@ export interface TentativaParaDestacar {
  * - `fora_do_historico`: a taxa de acertos ficou a `DISTANCIA_DO_HISTORICO` ou mais da taxa do próprio aluno nos lotes
  *   aprovados, para cima ou para baixo. Sem histórico suficiente não dispara, e não dispara na prova em branco, que já
  *   tem o motivo dela.
- * - `padrao_de_erro`: a mesma alternativa em todas as respondidas (com erro), ou erro na maior parte das questões que a
- *   turma quase toda acertou.
+ * - `padrao_de_erro`: a mesma alternativa em todas as respondidas (com erro). **Nenhum motivo compara o aluno com os colegas**
+ *   (D88): o que a turma quase toda acertou é fato da questão (`quaseTodosAcertaram`), e não destaca ninguém.
  */
-export function destaquesDaTentativa({ questoes, respostas, correcao, historico, lote }: TentativaParaDestacar): MotivoDeDestaque[] {
+export function destaquesDaTentativa({ questoes, respostas, correcao, historico }: TentativaParaDestacar): MotivoDeDestaque[] {
   const emBranco = correcao.emBranco === correcao.total
   const motivos = new Set<MotivoDeDestaque>()
   if (emBranco) motivos.add('em_branco')
   if (!emBranco && foraDoHistorico(correcao, historico)) motivos.add('fora_do_historico')
-  if (mesmaAlternativaEmTodas(questoes, respostas, correcao) || errouOndeATurmaAcertou(questoes, respostas, lote)) motivos.add('padrao_de_erro')
+  if (mesmaAlternativaEmTodas(questoes, respostas, correcao)) motivos.add('padrao_de_erro')
   return MOTIVOS_DE_DESTAQUE.filter((motivo) => motivos.has(motivo))
 }
