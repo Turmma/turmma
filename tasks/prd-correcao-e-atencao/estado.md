@@ -1,7 +1,7 @@
 # Estado da execução — correcao-e-atencao
 
 ## Agora
-- **Espero:** o `RELATÓRIO` da linha 1 (`Implementador`/`Mesa`, checkout `…--l1`, ambiente 1): tarefa 4.0 (grande), 1ª tentativa, desde 01/12 ~22:50. A linha 2 está ociosa: a 5.0 e a 9.0 esperam a 4.0.
+- **Espero:** o `RELATÓRIO` da linha 1 (`Implementador`/`Mesa`, checkout `…--l1`): tarefa 4.0 (grande), retomada em 02/12 ~00:58 depois da `ESCALADA` do test-engineer, aplicando `.processo/ordens/diagnostico-4.md` (só `recorrecao.int.test.ts`, caso do papel rodado 15 vezes) com a ordem `4_task-r2.md`; rodada 3 na Mesa. A linha 2 está ociosa: a 5.0 e a 9.0 esperam a 4.0.
 - **Devo ainda:** a linha 1 não é andar do Maestri (o `floor create` falhou, abaixo): no fim, sai com `git worktree remove` e `git branch -d`, não com `maestri floor delete`. Abrir outra linha do mesmo jeito se o Maestri continuar falhando. Ao `TODO.md`, no fechamento (do relatório da correção da vitrine): fixtures da API com o mesmo `apresentado` inválido; resumo da vitrine que não bate com o ao vivo (a foto da validação mostra); `afterEach` do relógio falso.
 - **Base:** `spec/correcao-e-atencao` em `6a4dbf5a` (depois da correção do plano da trava da prova); a esteira sobre `421659d` é anterior a ela e deve vir vermelha pelo mesmo EXPLAIN; o veredito que vale é o desta base, no próximo encontro
 
@@ -19,6 +19,9 @@
 - 01/12 ~23:00: esteira VERMELHA em `9fe88d7` (execução 46789490901, integração 1/3): o caso do EXPLAIN de `tutor-trava-da-prova.int.test.ts` (regra 80, item 10) saiu por `artefato_escola_ano_id_unico` em vez do índice da atividade aplicada pela turma; mesma família da `explain-extensao`. Virou a correção `2026-12-01-plano-da-trava-da-prova` na linha 2, ociosa, antes de qualquer partida de tarefa.
 - 01/12 ~20:50: `ESCALADA` da Mesa na 1.0, com 2 reprovações seguidas do `revisor-geral` pelo rótulo "Substituída" (techspec §5.8, cenarios §4). Pedi o diagnóstico ao `Arquiteto`: vale a 1ª saída da ordem (a spec já pede o rótulo; a tarefa fez pela metade), e ele registrou texto e cor em `docs/interface.md`, que vai no commit da tarefa.
 - 01/12 16:26: a partida da 1.0 atrasou 46 min. A vigia das 15:21 leu a hora certa, mas a seguinte só veio depois de o Joaquim cobrar; e o `maestri floor create` da linha 1 falhou três vezes (WSL `UtilAcceptVsock: accept4 failed 110`, "This workspace is not a git repository"), com o resto do CLI funcionando. Contornei com `git worktree add` no caminho que o Maestri usaria e `linhas.ts abrir 1`.
+- 02/12 ~00:55: `ESCALADA` da `Mesa` na 4.0 (test-engineer, 2ª reprovação seguida: asserção dependente do sorteio das versões na prova no papel); diagnóstico do `Arquiteto` (`diagnostico-4.md`): a causa é o teste dar nome à Bia, não o desenho; retomada com ele e a ordem.
+
+
 ## O que decidi sem perguntar
 - 01/12: `DIVERGÊNCIA` de portão na 1.0: o `npm audit` acusa 2 altas no `ws` 8.21.3 da raiz (GHSA-37g9-w4hg-h9qr, via `socket.io-adapter` do `apps/realtime`), fora dos arquivos da tarefa, e a `develop` não tem a subida. Virou a correção `2026-12-01-ws-audit` na linha 1 (passo 6), com `test-engineer` e `infra-guardian`, antes de retomar a tarefa.
 - 01/12: a correção pronta não passou no portão porque a 1.0 inacabada estava na árvore (4 falhas de unidade da 1.0), e a 1.0 não passa sem a correção. A saída: a 1.0 sai da árvore numa cópia (`tar`, sem `stash`), a correção passa no portão e é commitada, e a 1.0 volta. O roteiro está em `.processo/ordens/ws-audit-com-a-1.0-fora.md`.
