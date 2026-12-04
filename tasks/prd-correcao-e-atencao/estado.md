@@ -1,9 +1,9 @@
 # Estado da execução — correcao-e-atencao
 
 ## Agora
-- **Espero:** o `RELATÓRIO` da linha 2, correção `2026-12-04-aprovar-com-correcao-suspensa` (M2), 1ª tentativa, partida em 04/12. A linha 1 (M1) já se encontrou. Depois do encontro da linha 2, `linhas.ts fechar` e o `Validador` de novo (rodada 2).
-- **Devo ainda:** o push voltou a funcionar (o encontro da linha 1 fez push em 04/12). A linha 1 não é andar do Maestri (o `floor create` falhou): no fim, sai com `git worktree remove` e `git branch -d`, não com `maestri floor delete`. Ao `TODO.md`, no fechamento (do relatório da correção da vitrine): fixtures da API com o mesmo `apresentado` inválido; resumo da vitrine que não bate com o ao vivo (a foto da validação mostra); `afterEach` do relógio falso. A foto do gabarito corrigido fica com o Validador (só há teste de componente).
-- **Base:** `spec/correcao-e-atencao` em `0181684b` (depois do encontro da M1, com push); esteira verde em `7033816` (execução 47316696440); a de `0181684b` se confere no fechamento
+- **Espero:** o `RELATÓRIO` do `Validador`, rodada 2 (depois das correções M1 e M2), sobre `396ae6a0`, pedida em 04/12.
+- **Devo ainda:** com a validação aprovada, `linhas.ts fechar`, `esteira.ts --fechamento` (sobre o último commit com código, `c795eed8`/`396ae6a0`) e `--censo`, o commit de fechamento e o pedido de pouso. As linhas 1 e 2 já estão ociosas. A linha 1 não é andar do Maestri (o `floor create` falhou): no fim, sai com `git worktree remove` e `git branch -d`, não com `maestri floor delete`. Ao `TODO.md`, no fechamento (do relatório da correção da vitrine): fixtures da API com o mesmo `apresentado` inválido; resumo da vitrine que não bate com o ao vivo (a foto da validação mostra); `afterEach` do relógio falso. A foto do gabarito corrigido fica com o Validador (só há teste de componente). Aviso ao Joaquim (já no `TODO.md`, dono dele, antes do primeiro aluno real): a AIA da adaptação, 1.7 e 1.9, diz que a entrega pendente com a adaptação suspensa só se rejeita, e o sistema aprova.
+- **Base:** `spec/correcao-e-atencao` em `396ae6a0` (depois do encontro da M2, com push); esteira verde em `0181684` (execução 47324376432); a de `396ae6a0` se confere no fechamento
 
 ## Concluídas
 - correção `2026-12-02-entrega-escrita-na-recorrecao` (linha 1, `10139f62`): só o teste da guarda de entrega mudou; encontro em `c7df3e82`.
@@ -26,6 +26,7 @@
 | 11.0 | `49d95fa9` | Sonnet 5.5 | todos 2 (frontend, privacy, conformidade, tenancy, infra, test-engineer, revisor-geral) | linha 1; com tela (19 fotos); encontro em `125b3798`, push falhou (token do gh) |
 | 13.0 | `26375d11` | Sonnet 5.5 | conformidade, test-engineer, revisor-geral 1 | linha 1; sem tela; AIA da correção (etapas 2 a 6); 1ª rodada aprovada com oito recomendações; encontro em `e24b8e0c`, push falhou (token do gh); dois desencontros AIA × código para o Joaquim no TODO.md (lote pendente com a correção suspensa; marca leve abaixo do limiar sai em branco) |
 | correção M1 `2026-12-04-explicacao-na-adaptada` | `0181684b` | Sonnet 5.5 | test-engineer, revisor-geral 2; conformidade, tenancy, pedagogia, privacy, infra, llm-integrator 1 | linha 1; validação rodada 1; encontro em `0181684b`, com push |
+| correção M2 `2026-12-04-aprovar-com-correcao-suspensa` | `c795eed8` | Sonnet 5.5 | todos 2 (test-engineer, conformidade, tenancy, frontend, privacy, infra, revisor-geral) | linha 2; validação rodada 1; com tela (21 fotos); encontro em `396ae6a0`, com push; a AIA da adaptação (1.7, 1.9) contradiz o sistema, para o Joaquim no TODO.md |
 
 ## Esperando o Joaquim
 
