@@ -7,15 +7,16 @@
 > diagnóstico por habilidade, que tem avaliação própria em `docs/aia/diagnostico-por-habilidade.md`.
 > A saída da aba não é função de agente e não tem chave em `FUNCOES` (ver 1.7).
 > **Estado:** etapa 1 fechada para o MVP em 05/10/2026, com as decisões do Joaquim da seção 1.9;
-> revisão do Gabriel pendente; etapas 2 a 6 devidas antes do primeiro aluno real. O texto é do
-> Claude (04/10/2026); o Joaquim decidiu os itens listados em 1.9, não leu o texto inteiro.
-> **Etapas 2 a 6:** devidas antes do primeiro aluno real (D60, D71). Enquanto o dado for 100%
-> sintético, a etapa 1 basta para o MVP de apresentação.
+> revisão do Gabriel pendente. O texto é do Claude (04/10/2026); o Joaquim decidiu os itens
+> listados em 1.9, não leu o texto inteiro.
+> **Etapas 2 a 6:** rascunho do Claude de 04/12/2026 (F6d, tarefa 13.0), com o que a F6, a F6b e a
+> F6d construíram; sem leitura do Joaquim nem do Gabriel. Não estão fechadas: o que falta antes do
+> primeiro aluno real está marcado no texto (**[advogado]**, **[Joaquim]**, **[pendente]**) e
+> reunido na seção 6.8.
 > **Sobre as fontes:** o ato do CNE de 01/09/2026 foi lido só por cobertura de imprensa
 > (`docs/regulacao.md`). O que esta AIA atribui a ele vale até a leitura do texto oficial.
-> **Alcance deste rascunho:** a avaliação **online objetiva**. O modo papel com foto traz leitura
-> de imagem, que não é determinística (regra 40), e reabre esta AIA antes do PRD do F6. Desde a D83 (03/11/2026) o modo
-> papel é a F6b, com leitura determinística e sem IA: reaberta em 29/11/2026, seção 1.10.
+> **Alcance deste rascunho:** a avaliação **online objetiva** e a prova no papel (F6b), que desde a D83 (03/11/2026) tem
+> leitura determinística e sem IA. A AIA foi reaberta para o papel em 29/11/2026, seção 1.10.
 
 ---
 
@@ -350,39 +351,381 @@ entrada de dado; encerrar não corrige, como na prova online, e o professor corr
 
 ## Etapa 2 — Análise dos dados e do modelo
 
-Falta: a origem e a qualidade do gabarito e da habilidade gerados pelo modelo, a taxa de acerto
-mínima do gabarito num conjunto fixo de amostras (regra 40), e a declaração de que não treinamos
-modelo. Antes do primeiro aluno real.
+*Marcas usadas daqui em diante:* **[advogado]** depende de advogado; **[Joaquim]** depende de decisão dele (ou dele com o
+Gabriel); **[pendente]** falta fazer ou medir. A lista junta está em 6.8.
+
+### 2.1 Não treinamos modelo, e a conta não chama modelo
+
+Não treinamos nem ajustamos modelo com dado nenhum. A correção é uma função pura sobre as respostas e o gabarito
+(`corrigirTentativa` e `destaquesDaTentativa`, em `packages/core/src/atividade/correcao-de-objetiva.ts`; casos em
+`correcao-de-objetiva.test.ts`). O texto do relatório por modelo, de que 1.2, 1.4 e 1.6 falam, **não existe hoje**: a
+tarefa `relatorio_da_correcao` está no catálogo e ninguém a chama (`TAREFAS_SEM_CHAMADOR`, em
+`apps/api/src/ia/registro-de-comandos.ts`, conferida em `registro-de-comandos.test.ts`). Por isso nada desta função sai
+para provedor de modelo, e a pergunta de 1.8, item 5, só volta se o relatório passar a ser chamado.
+
+### 2.2 Os dados da conta
+
+| Dado | Origem e quem escreve | Qualidade e limite |
+|---|---|---|
+| Resposta (alternativa, anulada, origem) | o aluno, online; no papel, a leitura da folha, a conferência ou o lançamento do professor (1.10) | online é o que o aluno marcou; no papel há o risco de letra mal lida (2.5) |
+| Gabarito do artefato | o modelo, ao gerar a atividade (2.3) | não é conferido por máquina contra a verdade |
+| Gabarito corrigido | um professor, depois de a atividade ter lote (2.4) | decisão humana; pode estar errada também |
+| Habilidade da questão | o modelo, entre as da página citada, ou a correção humana (`docs/aia/diagnostico-por-habilidade.md`, 1.10) | avaliada naquela AIA |
+| Histórico do aluno | as correções dele em lotes aprovados da mesma disciplina no ano (`historicoAprovado`) | só os 10 lotes mais recentes (`MAXIMO_DE_LOTES_NO_HISTORICO`); com menos de 5 questões não vale |
+| Saída da aba | o navegador do aluno, durante a prova online (D70) | conta perda de foco, não o motivo dela (5.3) |
+| Contestação | o aluno: a questão e a alternativa que acha certa, sem texto (`contestacao_de_questao`) | diz que ele discorda, não por quê |
+
+Nada disso inclui raça, renda, território, diagnóstico ou texto sobre o jeito do aluno. As linhas do mapa de
+`docs/lgpd.md` somam às de 1.6 a "Contestação de questão" e o "Gabarito corrigido pelo professor".
+
+### 2.3 O gabarito escrito pelo modelo
+
+Vem da tarefa `gerar_atividade_objetiva` (`packages/core/src/ia/tasks/gerar-atividade-objetiva.ts`), da função
+`conversa_e_ferramentas`, a partir de trechos do material da escola (`categoriasEnviadas: ['material_da_escola']`, sem
+texto de aluno). O código confere a **forma**: a página citada está entre os trechos, as quatro alternativas são
+diferentes, a habilidade é uma das recebidas ou nenhuma, e não vêm mais questões que o pedido (`problemasDasQuestoes` e
+`conferir`). **Não confere se a alternativa marcada é a certa.**
+
+O professor vê a atividade com o gabarito e a explicação antes de aplicar (`ConteudoDoArtefato.tsx`), mas ali só renomeia
+o artefato e troca a habilidade (`artefato.controller.ts`): não edita questão nem gabarito. A correção do gabarito só
+existe depois de a aplicação ter um lote (`gabarito.int.test.ts`, o caso do `:id` sem lote). A versão adaptada tem de
+manter o gabarito (`exigirAdaptacaoFiel`) e passa por aprovação humana.
+
+### 2.4 O gabarito corrigido e o histórico
+
+- O gabarito do modelo **não muda**. A correção é uma linha em `gabarito_corrigido`: o artefato original, a questão, a
+  alternativa anterior e a nova, quem e quando. O **efetivo** é a última linha de cada questão, e vale para o original e
+  as versões adaptadas (`gabaritoEfetivo`, em `packages/core/src/atividade/gabarito.ts`).
+- Cada lote guarda o gabarito com que foi corrigido (`entrega.gabarito`; nulo, o lote de antes da F6d, é o do artefato).
+- Nada é apagado: o lote aprovado que o recorrigido troca passa a `substituida`, com a validação dele. O banco recusa
+  esse estado sem o registro (migration `0073`; `packages/core/src/db/schema/correcao-e-atencao.int.test.ts`, "o lote
+  substituida só existe com o registro da validação, como o aprovado (D56)…").
+- O histórico do destaque é lido como estava quando o lote nasceu, sem a própria aplicação (`recorrecao.int.test.ts`, "o
+  repository lê o lote aprovado **naquele instante**…").
+
+### 2.5 Qualidade: o que foi medido e o que não foi
+
+**Gabarito do modelo: nenhuma medida com modelo real.** O conjunto fixo existe (regra 40): a linha "Questão com página"
+tem 20 amostras sintéticas, do 6º ano ao 3º do EM, três execuções, e o mínimo é **100% com gabarito único e correto**,
+mais 19 de 20 em página, distratores e nível (`tasks/prd-reserva-e-avaliacao/avaliacao.md`;
+`tools/ia/criterios/questao_com_pagina.md`; a ferramenta reprova a linha com um gabarito errado,
+`tools/ia/avaliar-modelos.test.ts`). Ele **não foi executado com finalista nenhum**: `MODELOS_APROVADOS` só tem a reserva
+falsa, e a avaliação com chaves é a F5c (`docs/avaliacao-de-modelos.md`, seção 5). **[pendente]** Executar antes do
+primeiro aluno real. Mesmo aprovado, 20 amostras não garantem o gabarito de uma atividade específica: a rede é o
+professor, a contestação e a correção do gabarito.
+
+**Leitura da folha no papel** (algoritmo, sem modelo): em 200 folhas geradas, nenhuma letra diferente da desenhada entra
+sem conferência, e ao menos 90% das 120 boas saem sem conferência nenhuma (`leitor/conjunto-gerado.test.ts`); nas 18
+fotos reais, nenhuma errada e 7 das 14 boas sem conferência (`leitor/folhas-reais.test.ts`; a taxa declarada no RF8
+emendado da F6b). **[pendente]** Meia bolinha e rasura não estão provadas em foto real, e faltam 6 folhas da calibração
+(`TODO.md`, "Fotografar as 6 folhas reais").
+
+### 2.6 Representatividade
+
+A conta pelo gabarito não aprende com população nenhuma: aplica a mesma regra a todos. A representatividade pesa em dois
+lugares que ela não resolve: no modelo que escreve o enunciado e o gabarito, treinado por terceiro, e na leitura da folha,
+calibrada com poucas fotos reais. A etapa 5 declara o que se consegue medir.
 
 ## Etapa 3 — Identificação e avaliação de riscos
 
-Falta: a lista com probabilidade e impacto — gabarito errado, validação por clique reflexo,
-destaque lido como acusação, falso positivo da saída da aba, registro da validação usado contra o
-professor. Antes do primeiro aluno real.
+Probabilidade e impacto são **estimativa de projeto**: não houve uso real, e nada aqui foi medido em escola.
+**[Joaquim]** Confirmar a escala com o Gabriel.
+
+| # | Risco | Dimensão | Probabilidade | Impacto |
+|---|---|---|---|---|
+| R1 | O modelo marca o gabarito errado, e a turma inteira é corrigida errado com aparência de exatidão | precisão | média (não medida, 2.5) | alto |
+| R2 | A questão não tem alternativa certa, ou tem duas | precisão | média | alto: sem conserto no sistema |
+| R3 | Um professor corrige o gabarito errado, e a mudança alcança toda turma da atividade, também a de outro professor | precisão e responsabilização | baixa | alto |
+| R4 | A validação vira clique reflexo, e o recorrigido é aprovado sem olhar quem mudou | responsabilização | média | alto |
+| R5 | O destaque é lido como acusação, ou compara o aluno com os colegas | viés | média | médio |
+| R6 | A explicação escrita pela IA contradiz o gabarito corrigido | precisão | baixa | alto para quem lê |
+| R7 | A contestação fica sem resposta | responsabilização | média | médio |
+| R8 | O resultado muda, e o aluno não percebe | transparência | alta | médio |
+| R9 | O recorrigido é rejeitado, ou nunca aprovado, e o aluno segue com o resultado do gabarito antigo | responsabilização | média | médio |
+| R10 | Letra mal lida no papel | precisão | baixa | alto; depois de encerrar, sem conserto no sistema |
+| R11 | Falso positivo da saída da aba em quem usa leitor de tela, teclado virtual ou recebe aviso do sistema, lido como cola | viés | alta para esse aluno | médio |
+| R12 | Dado de aluno a quem não devia: outra turma, outra escola, coordenação, tela projetada, justificativa que fala da pessoa | privacidade | baixa | alto |
+| R13 | O registro da validação ou a contagem de gabaritos corrigidos vira medida do professor | privacidade e viés | baixa | alto |
+| R14 | Corrida entre corrigir, aprovar, encerrar e contestar deixa lote incoerente | segurança e precisão | baixa | alto |
+| R15 | O resultado é usado como nota, aprovação ou encaminhamento | responsabilização | baixa | alto |
 
 ## Etapa 4 — Estratégias de mitigação
 
-Falta: a mitigação por risco, a explicação em linguagem comum para o aluno e para o professor, e
-o caminho de contestação do resultado e da contagem de saídas. Antes do primeiro aluno real.
+Os caminhos dos testes são de `apps/api/src/atividade/`, salvo quando dito.
+
+### 4.1 Por risco
+
+**R1, gabarito errado.** O professor corrige o gabarito, e toda aplicação encerrada da atividade é recorrigida pela conta
+(`gabarito/gabarito.int.test.ts`, "com 7A aprovada, 7B pendente e 7C aberta…"); o recorrigido **nasce pendente**, e o
+aluno continua lendo o aprovado até a nova aprovação (`correcao/recorrecao.int.test.ts`, "o aprovado desatualizado ganha
+um pendente com `substitui_id`…"). O aluno contesta marcando a alternativa que acha certa (4.3). O relatório por questão
+mostra a contagem por alternativa e a questão que quase todos acertaram. **Resto:** o erro só se conserta depois de
+alguém percebê-lo, e nada avisa que um gabarito é suspeito.
+
+**R2, questão sem resposta certa ou com duas.** **Não mitigado no sistema:** o gabarito é sempre uma alternativa, e não há
+anulação de questão nem duas aceitas (PRD da F6d, seções 3 e 10.2; `TODO.md`, "Anular uma questão"). O que resta ao
+professor é rejeitar o lote ainda pendente e tratar fora. **[Joaquim]**
+
+**R3, alcance da correção do gabarito.** É exceção declarada à autorização por objeto (`techspec.md` da F6d, seção 5; PRD,
+seção 6), e funciona assim:
+
+- Só corrige quem tem vínculo confirmado na turma e na disciplina da aplicação por onde entrou. Outra escola, vínculo
+  encerrado, outra disciplina, coordenação e aluno recebem o mesmo `NAO_ENCONTRADO` (`gabarito/gabarito.int.test.ts`).
+- Dali a correção alcança todas as aplicações do original e das adaptadas **na mesma escola e ano**, também as de turmas em
+  que ele não dá aula: recorrige o lote delas e aceita as contestações abertas que marcaram a alternativa nova. A decisão
+  dessas contestações fica assinada por ele.
+- Das turmas alheias ele vê só a turma, o estado do lote e a contagem de contestações abertas, sem aluno
+  (`gabarito.int.test.ts`, "`GET …/gabarito` traz o efetivo…"). Antes de confirmar, a tela lista as turmas
+  (`CorrigirGabarito.test.tsx`, em `apps/web/src/areas/professor/atividades/`).
+- O professor da outra turma recebe o lote pendente e lê o que mudou, quem corrigiu e quando
+  (`correcao/substituicao.int.test.ts`). **Só ele o aprova.** Pode rejeitar, e o aprovado dele continua valendo; mas o
+  gabarito efetivo continua o novo, e "Corrigir de novo" volta a aplicá-lo (`recorrecao.int.test.ts`, "rejeitar o
+  recorrigido…"). Para desfazer, ele corrige o gabarito de novo, o que outra vez alcança todas as turmas.
+- Não há gabarito por turma, nem consulta ao outro professor antes. Fica a auditoria `gabarito.corrigido`, com quem, antes,
+  depois, aplicações recorrigidas e contestações aceitas, e a cadeia até o `lote.aprovado` que substitui o anterior.
+
+**R4, clique reflexo.** Aprovar exige a leitura do lote como o servidor o montou, todos os destaques abertos e o registro
+na mesma transação (`correcao/correcao.int.test.ts`; gatilhos das migrations `0022` e `0023`). No recorrigido os destaques
+se abrem de novo (`substituicao.int.test.ts`, "o recorrigido que substitui o aprovado nasce com os destaques fechados…"),
+a tela diz no alto o que mudou e quem mudou de acerto, e há dois registros de validação. **Resto:** abrir não prova
+que leu; a lista de quem mudou vem recolhida, e não se grava se foi aberta; o aluno que mudou não vira destaque por isso.
+
+**R5, destaque.** Três motivos de lista fechada, descritos como fato (`EXPLICACAO_DO_MOTIVO`, em `aprovar.ts`): em branco;
+fora do histórico do próprio aluno a 40 pontos; e a mesma alternativa em todas as respondidas. **Nenhum compara com os
+colegas** (D88; `packages/core/src/atividade/correcao-de-objetiva.test.ts`, "um aluno sozinho… o destaque não olha o que os
+colegas fizeram"). "Quase todos acertaram" é fato da questão, com 90% de ao menos 5 corrigidos, e não destaca ninguém.
+
+**R6, explicação.** Onde o gabarito lido difere do do modelo, o aluno não recebe a explicação, o PDF não a imprime e a
+visualização a marca como escrita para o gabarito anterior (`correcao/explicacao.int.test.ts`). **Resto conhecido:** a
+versão adaptada pedida **depois** da correção herda a explicação do original sem marca; cobre-a só a aprovação humana da
+versão (`techspec.md`, seção 5.7; `TODO.md`).
+
+**R7, contestação sem resposta.** As abertas aparecem por questão no lote e em contagem na lista de atividades da turma
+(`contestacao/recusa.int.test.ts`, "o lote conta por questão e a lista da turma conta o total…"), e o aluno lê que ainda não
+houve resposta. **Resto:** não há prazo, lembrete, alerta nem escalada, e a coordenação não vê contestação. **[Joaquim]**
+
+**R8, mudança despercebida.** Ver 6.3.
+
+**R9, recorrigido parado.** A lista de atividades da turma oferece "Corrigir de novo" quando o lote ficou no gabarito de
+antes (`AtividadesDaTurma.tsx`); a
+contestação aceita diz ao aluno que o resultado muda quando a nova correção for aprovada (`aceita_esperando`). **Resto:**
+nada obriga a aprovar, nem há prazo.
+
+**R10, papel.** A bolinha em dúvida vai à conferência (N19; mas ver 5.2, a marca muito fraca); o lote diz como cada resposta entrou, e a validação guarda as contagens de
+lidas, conferidas e lançadas à mão (1.10). Antes de encerrar, o professor relê, desfaz ou lança à mão. **Resto:** depois de
+encerrada, a resposta não muda, e a contestação não serve para "a leitura errou" (PRD da F6d, seção 10.2). **[Joaquim]**
+Qual o conserto fora do sistema que a escola orienta.
+
+**R11, saída da aba.** Não é destaque, não trava a aprovação, não entra na conta (`saida-da-aba.int.test.ts`, "a mesma
+tentativa com 0 e com 9 saídas…"), e a tela do professor traz o aviso fixo de que tecnologia assistiva e avisos do sistema
+também contam (`AVISO_DA_SAIDA_DA_ABA`; `Aprovar.test.tsx`). Ver 5.3.
+
+**R12, privacidade.** Escopo de escola e ano no repository, e `NAO_ENCONTRADO` para quem está de fora
+(`contestacao/contestacao.int.test.ts`, `contestacao/recusa.int.test.ts`, `gabarito/gabarito.int.test.ts`); a coordenação
+não lê nem recusa contestação; o aluno não vê quem decidiu; o registro da validação guarda **quantos** mudaram, nunca
+quem. A justificativa é texto livre do professor: o campo avisa "Escreva sobre a questão, não sobre o aluno"
+(`ContestacoesDaQuestao.tsx`), e ela não vai a log, auditoria nem modelo. **Resto:** o aviso não impede o texto; a
+contagem de uma contestação numa turma pequena pode indicar alguém (`TODO.md`); a tela projetada expõe o que estiver nela
+(1.10). No arquivo do titular entram a contestação, o lote substituído e, no do professor, o gabarito que ele corrigiu
+(`apps/api/test/arquivo-do-titular.int.test.ts`).
+
+**R13, medida do professor.** A governança conta o lote aprovado e o substituído como decididos por uma pessoa, sem nome de professor
+(`apps/api/src/governanca/governanca.int.test.ts`); as duas métricas novas só têm a escola como rótulo; nenhum relatório de
+gabarito ou contestação por professor existe, e não pode existir (D45, D64; 6.1).
+
+**R14, concorrência.** Travas no banco, em ordem fixa, e índices que impedem dois pendentes ou dois aprovados por
+aplicação (`gabarito/gabarito-corridas.int.test.ts`; as corridas de `recorrecao.int.test.ts`, `substituicao.int.test.ts`,
+`contestacao.int.test.ts` e `recusa.int.test.ts`). A resposta da prova aberta em outra turma não espera a correção.
+
+**R15, decisão sobre o aluno.** Não há `Nota` (D46; `packages/core/src/db/schema/mvp/mvp-tables.int.test.ts`, "D46 e D55: não
+existe tabela…"), nenhuma saída recomenda aprovação ou encaminhamento (N6), e só uma pessoa aprova
+(`correcao.int.test.ts`, "só uma pessoa aprova…").
+
+### 4.2 Explicação em linguagem comum
+
+- **Para o aluno:** o resultado só depois de aprovado, com o que ele marcou, o gabarito, a explicação e quem aprovou
+  (`correcao/correcao.int.test.ts`, "depois de aprovado, o diagnóstico existe e é só o do próprio aluno: o que ele marcou,
+  o gabarito, a explicação e quem aprovou, sem colega nem turma"); na questão de gabarito corrigido, "O gabarito desta
+  questão foi corrigido por um professor da escola", com a data (`textoDoGabaritoCorrigido`); na contestada, uma frase por
+  situação (`apps/web/src/areas/aluno/contestacao/contestacao.ts`). Antes da prova online: "Se você sair desta aba, isso
+  aparece para o professor. Nada acontece com a sua prova." (`AntesDeComecar.tsx`; `e2e/aluno-prova.spec.ts`).
+- **Para o professor:** o motivo de cada destaque, o aviso da saída da aba, o que a correção do gabarito vai fazer antes de
+  confirmar e o que mudou no recorrigido (`e2e/professor-gabarito.spec.ts`).
+- **Para a escola e a família:** não há texto próprio desta função. **[pendente]** Entra no dossiê
+  (`docs/conformidade-mec.md`, seção 5).
+
+### 4.3 Contestação e revisão (LGPD, art. 20)
+
+No resultado aprovado, o aluno contesta uma questão marcando a alternativa que acha certa, uma vez por questão, sem texto
+(`contestacao.int.test.ts`; limite de 30 por minuto por aluno). Aceitar é corrigir o gabarito; recusar exige justificativa
+de 8 a 500 caracteres, que o aluno lê (`recusa.int.test.ts`). Quem decide é o professor, e o caminho está no próprio
+resultado (`e2e/aluno-contestacao.spec.ts`). Aluno transferido: a contestação segue com o professor da turma em que fez a
+prova (`recusa.int.test.ts`), e ele deixa de ler aquele diagnóstico; o arquivo do titular lê a contestação pelo aluno, sem
+olhar a turma (`packages/core/src/titular/leitura-do-titular.ts`), mas o caso do transferido não tem teste próprio no
+arquivo.
+
+**O que este caminho não cobre:** questão sem resposta certa ou com duas; folha mal lida; segunda contestação depois da
+recusa; destaque; contagem de saídas da aba (não há contestação dela no sistema: o aluno nem vê o número). **[advogado]** Se
+contestação por lista fechada, decidida pelo professor, basta como revisão do art. 20, e que canal a escola dá para o que
+fica de fora. **[Joaquim]** Contestação da contagem de saídas.
 
 ## Etapa 5 — Validação e auditoria da equidade
 
-Falta: o método. Não guardamos raça, renda nem território, então a desagregação possível é por
-turma, série e escola, com escuta de professor (`docs/conformidade-mec.md`, seção 8). Aqui entra
-medir se o destaque e a saída da aba caem mais sobre aluno com adaptação registrada. Antes do
-primeiro aluno real.
+### 5.1 O limite declarado
+
+Não guardamos raça, renda nem território, e não vamos guardar. A desagregação possível é por **turma, série e escola**,
+com escuta de professor (`docs/conformidade-mec.md`, seção 8; `docs/aia/README.md`, item 3). Ela não responde se a função
+trata diferente um grupo que não sabemos identificar.
+
+### 5.2 Onde o viés pode entrar, e o método
+
+| Onde | O que olhar, por turma, série e escola | O que há hoje |
+|---|---|---|
+| Enunciado e gabarito escritos pelo modelo (português, repertório cultural) | gabaritos corrigidos e contestações aceitas (6.1); a escuta do professor sobre enunciado que penaliza um jeito de falar ou um repertório | **nenhuma medida de equidade da geração**: a linha "Equidade" da avaliação de modelos mede o Tutor, não a atividade. **[pendente]** |
+| Destaque "fora do histórico" | a proporção de destaques por motivo | o lote guarda os motivos; não há relatório. **[pendente]** |
+| Folha no papel (marcação fraca por dificuldade motora ou visual, 1.10) | a proporção de respostas conferidas e lançadas à mão por escola | a bolinha em dúvida (entre `BOLINHA_VAZIA_ATE` e `BOLINHA_PREENCHIDA_DESDE`) vai à conferência (`leitor/bolinhas.test.ts`; `leitor/conjunto-gerado.test.ts`); **abaixo do limiar de vazia a marca é lida como em branco, sem conferência** (ver abaixo); o caderno ampliado por aluno espera a F9 |
+| Contestação (quem se sente à vontade de discordar) | contestações por turma e série | sem relatório; a escuta é o que responde. **[pendente]** |
+| Saída da aba | 5.3 | |
+
+**[Joaquim]** Quem faz a escuta, com que frequência e onde se registra; e o que leva à suspensão (6.5). O Referencial permite
+recusar ou descontinuar o sistema com viés significativo.
+
+**Marca muito fraca no papel.** 1.10 diz que quem marca de leve cai na conferência, e nunca no erro. Isso vale para a
+bolinha **em dúvida**. Com as quatro bolinhas da questão até 0,15 de fração escura, a leitura devolve **em branco sem
+conferência** (`decidirQuestao`; `bolinhas.test.ts`, "linha toda vazia: branco, sem conferência"), e a questão em branco só
+destaca o aluno quando a atividade inteira está em branco. A marca real muito fraca pode cair aí. **[pendente]** Medir com
+foto real de marca fraca antes do piloto; até lá, não afirmamos que a marca leve nunca vira erro.
+
+**Adaptação.** Medir se o destaque e a saída da aba caem mais sobre aluno com adaptação (1.8, item 3) **não é feito**. Não há
+registro de adaptação por aluno (F9); o único sinal é o tempo adicional da prova, dado sensível cuja linha de `docs/lgpd.md`
+diz que ele nunca sai daquela prova. Cruzá-lo seria finalidade nova. **[advogado]** Se a medida é viável e juridicamente
+justificada, e em que forma agregada.
+
+### 5.3 A premissa do `blur` no ChromeOS, resolvida
+
+A F6 deixou aberta a premissa de que o `blur` no ChromeOS, com teclado virtual e leitor de tela, se comporta como esperado
+(`tasks/prd-avaliacao-e-correcao/techspec.md`, "NÃO VERIFICADO"; `validacao.md`, seção 6). A tela conta uma saída quando a aba
+fica escondida (`visibilitychange`) ou a janela perde o foco (`blur`), uma vez até o foco voltar (`vigiarASaidaDaAba`;
+`fila-de-saidas.test.ts`).
+
+**Resolução: o desenho não depende da resposta, e não afirmamos o comportamento do aparelho.** Assume-se o pior caso, que
+**conta**: a contagem pode incluir teclado virtual, leitor de tela e aviso do sistema. É o que a D88 decidiu e o código faz:
+aparece para todo aluno, sempre com o aviso fixo ("…Leitor de tela, teclado virtual e avisos do sistema também contam.
+Sozinho, não indica cola."), não é destaque, não trava a aprovação, não altera a correção e fica presa àquela prova
+(`saida-da-aba.int.test.ts`; `Aprovar.test.tsx`). Se o aparelho não disparar o evento, o número sai menor, e nada decide por
+ele. Nenhum teste em Chromebook com leitor de tela foi feito. **[pendente]** Medir no aparelho antes do piloto, para ajustar
+o aviso.
+
+**Resto que a resolução não tira:** o professor pode ler o número como cola apesar do aviso; o aviso ao **aluno** não diz que
+a tecnologia assistiva também conta; e a escola não desliga a contagem (1.9, a rever antes do primeiro aluno real).
+**[Joaquim]** Os três. **[advogado]** Base legal e proporcionalidade (1.8, item 2).
 
 ## Etapa 6 — Monitoramento contínuo e governança
 
-Falta: os indicadores periódicos (quantos lotes rejeitados, quantos gabaritos corrigidos pelo
-professor), a revisão a cada troca de modelo ou de prompt, e o procedimento de suspensão fechado
-(1.7 ainda tem proposta a confirmar). Antes do primeiro aluno real.
+### 6.1 Os indicadores do gabarito (PRD da F6d, seção 9)
+
+Medem o **gabarito do modelo**, e se leem **por escola e por artefato**. Nunca por professor nem por aluno (D45, D64): o
+artefato tem autor, e a leitura não mostra, não agrupa e não ordena por ele.
+
+| Indicador | De onde sai |
+|---|---|
+| Gabaritos corrigidos | `gabarito_corrigido` (artefato, questão); auditoria `gabarito.corrigido`, cuja entidade é o artefato original |
+| Corrigidos **depois da aprovação** | o `lote.aprovado` com `substituiu`, que liga o novo ao aprovado que ele trocou |
+| Contestações aceitas | `contestacao_de_questao` em `aceita`, pela aplicação até o artefato |
+| Lotes de correção rejeitados | `entrega` em `rejeitada`; auditoria `entrega.decidida` |
+
+**Os dados ficam registrados, mas não há tela, relatório nem coleta periódica deles.** **[pendente]** A consulta por escola e
+artefato. Cada artefato tem um autor só, e uma lista por artefato mostrada à coordenação seria, na prática, uma lista
+nominal de professor (regra 70, item 8; D45). Quando for escrita, ela soma por escola para a coordenação e deixa o recorte
+por artefato para a operação da Turmma ou para o próprio autor; se a coordenação puder abrir o nominal, é com auditoria. **[Joaquim]** Quem lê, de quanto em quanto tempo (proposta: ao fim de cada mês do piloto) e que número abre uma
+revisão do prompt ou a suspensão.
+
+Operação, por escola e só por ela: `correcao.gabarito.duracao` e `correcao.gabarito.recorrigidas`
+(`packages/core/src/telemetry/metrics.ts`), sem alerta próprio. A correção é síncrona, medida entre 370 e 550 ms com 30
+aplicações de 45 alunos e 20 questões (F6d, 6.0; `gabarito/gabarito.int.test.ts`, "30 aplicações de 45 alunos e 20
+questões…"); se passar de 2 s, a recorreção passa a ir para fila (`techspec.md`, seção 10), caminho que hoje não existe.
+
+### 6.2 Quando esta AIA é revista
+
+A cada troca de modelo ou mudança relevante do prompt da geração (`packages/core/src/ia/prompts/gerar-atividade-objetiva.ts`;
+D60), com a avaliação de 2.5 refeita; a cada mudança de limiar de destaque (D88); antes de um modo novo de avaliação; e antes
+do primeiro aluno real. Quando houver modelo real aprovado, o `provedorId:modelo` que escreve o gabarito entra aqui; a guarda
+`problemasDaCadeiaDeAprovacao` exige isso da tarefa desta função (`relatorio_da_correcao`), não da geração.
+
+### 6.3 A mudança do resultado não é empurrada ao aluno
+
+Aprovado o recorrigido, o aluno **não recebe aviso, notificação nem marca na lista**. Ele vê o resultado novo quando abre a
+atividade, e a questão de gabarito corrigido diz que um professor o corrigiu e quando, tenha ele contestado ou não
+(`Contestar.test.tsx`). Quem teve o acerto mudado sem contestar não recebe nada além disso; quem sabe quem mudou é o
+professor, pela lista do recorrigido, e avisar a turma é com ele, fora do sistema. **[Joaquim]** Se a lista do aluno passa a
+marcar o resultado que mudou, sem notificação fora de hora (D59).
+
+### 6.4 Canais
+
+O aluno contesta (4.3). O professor rejeita o lote, corrige o gabarito ou recusa a contestação. A escola suspende a função
+(6.5). A família ainda não tem canal no sistema (F19). Contestação sem resposta não tem prazo (R7).
+
+### 6.5 Suspensão numa escola
+
+**Quem decide e como:** a coordenação, na governança, com confirmação (`POST /v1/governanca/funcoes/:chave/suspender`,
+permissão `governanca.suspender_funcao`; auditoria `funcao.suspensa`, e `funcao.retomada` na volta). A chave é
+`correcao_de_objetiva`, que leva junto o diagnóstico (1.7). Não há suspensão desta função para todas as escolas de uma vez.
+
+**O que o sistema faz com a função suspensa:**
+
+| Situação | Comportamento | Prova |
+|---|---|---|
+| Encerrar a atividade, pelo professor ou pela rotina | encerra sem lote nem correção | `atividade.int.test.ts`; `apps/worker/test/encerrar-provas.int.test.ts` |
+| Corrigir o gabarito | grava e aceita as contestações da alternativa nova; nenhum lote muda (`esperando_a_funcao`) | `gabarito/gabarito.int.test.ts` |
+| Contestar e recusar | continuam: o código dos dois não consulta a suspensão; a aceita fica `aceita_esperando` | contestar e recusar, **leitura do código** (`contestacao/contestacao.service.ts`): nenhum caso faz um dos dois com a função já suspensa; `contestacao/recusa.int.test.ts` só prova a `aceita_esperando`, com a suspensão posta depois da contestação |
+| Lote pendente, recorrigido ou não | **pode ser aprovado ou rejeitado** | `correcao/correcao.int.test.ts`, "o lote pendente de uma função suspensa continua podendo ser aprovado…"; o texto que a coordenação lê (`EFEITO_DA_SUSPENSAO`) |
+| Lote já aprovado | continua valendo, e o aluno continua vendo; o registro da validação fica | **leitura do código**: a suspensão só grava `suspensao_de_funcao`; o texto da governança diz que nada é apagado (`EFEITO_DA_SUSPENSAO`) |
+| Papel: ler, conferir, lançar | continua (1.10) | **leitura do código**: as rotas do papel não consultam a suspensão (`prova-no-papel.service.ts`) |
+| Retomada | nada se reprocessa sozinho: o professor encerra de novo ou usa "Corrigir de novo" | `correcao/recorrecao.int.test.ts`, "com a função suspensa…" |
+
+**Contradição a resolver.** 1.7 e 1.9 registram que o lote pendente **não pode** ser aprovado durante a suspensão, e que foi o
+que o MVP implementou. O sistema faz o contrário (linha da tabela; `docs/mvp-rapido.md`, decisão 14 do contrato, "Suspender uma
+função recusa execução nova…"). Esta etapa descreve o código. **[Joaquim]** Qual dos dois vale, antes do primeiro aluno real:
+mudar o código e o texto da governança, ou revisar 1.7 e 1.9.
+
+**Janela conhecida:** na correção do gabarito a suspensão é lida antes de a transação abrir. A suspensão que entra entre essa
+leitura e o fim do pedido não o alcança: **aquele pedido** ainda recorrige, e o lote nasce pendente (`gabarito.service.ts`).
+
+### 6.6 Atualização e volta de versão
+
+- A volta do código depois da aprovação que substitui tem procedimento (`docs/runbook.md`, "Voltar o código depois da
+  correcao-e-atencao 5.0").
+- **Restrição para quem mudar o sistema:** só a correção do gabarito sobe a trava de uma aplicação de `for share` para
+  `for update`, e isso não vira deadlock porque nenhum outro caminho a promove e nada reabre uma aplicação encerrada. Quem
+  criar um "reabrir", ou outra promoção, revê a ordem das travas antes (docblock de `#lock`, em `gabarito.service.ts`).
+
+### 6.7 Descontinuidade e incidente
+
+Gabarito errado se corrige; função que erra de forma repetida se suspende na escola (6.5), e o professor segue corrigindo do
+jeito dele, com as respostas guardadas. Descontinuar a função no produto é decisão nossa, sem apagar o que pessoa validou.
+**[advogado]** O que o contrato diz sobre prazo, aviso e entrega do dado no fim. **[pendente]** Quem comunica a escola quando um
+erro de gabarito alcança resultado já aprovado.
+
+### 6.8 O que falta antes do primeiro aluno real
+
+- **[advogado]** o que é "validação qualificada e documentada" (1.8, item 1); base legal da saída da aba (1.8, item 2; 5.3);
+  se a contestação basta como revisão do art. 20 (4.3); a medida de equidade com adaptação (5.2); o contrato na
+  descontinuidade (6.7).
+- **[Joaquim]** o pendente aprovável durante a suspensão contra 1.7 e 1.9 (6.5); chaves e desligar a saída da aba (1.9); o
+  aviso ao aluno sobre a saída (5.3); contestação da contagem (4.3); questão sem resposta certa (R2) e folha mal lida (R10);
+  prazo da contestação (R7); aviso de resultado mudado (6.3); donos, frequência e limites do monitoramento e da escuta (5.2,
+  6.1); a escala da etapa 3.
+- **[pendente]** avaliar o modelo, com a linha do gabarito (2.5; F5c); fotos reais que faltam (2.5), e a de marca muito fraca (5.2); consulta dos
+  indicadores e dos recortes de equidade (5.2, 6.1); medir a saída da aba em Chromebook com leitor de tela e teclado virtual
+  (5.3); texto para escola e família (4.2); comunicação de incidente de gabarito (6.7).
+- Revisão do Gabriel, de todas as etapas.
 
 ---
 
 ## O que o MVP de apresentação implementa desta funcionalidade
 
-Conforme `docs/mvp-rapido.md`, com dado 100% sintético.
+Conforme `docs/mvp-rapido.md`, com dado 100% sintético. É o retrato do MVP, de 05/10/2026: o que a F6, a F6b e a F6d
+construíram depois está nas etapas 2 a 6.
 
 **Existe agora:**
 

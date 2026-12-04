@@ -87,9 +87,9 @@ F6d-b (a contestação) foi oferecido; o Joaquim manteve uma spec só (pelo Orqu
   - [x] 12.3 "Como estou indo"
   - [x] 12.4 Testes
 
-- [ ] **13.0 — A AIA da correção de objetiva tem as etapas 2 a 6**
-  - [ ] 13.1 a 13.5 Etapas 2 a 6 em `docs/aia/correcao-de-objetiva.md`
-  - [ ] 13.6 Conferência de cada frase contra o código
+- [x] **13.0 — A AIA da correção de objetiva tem as etapas 2 a 6**
+  - [x] 13.1 a 13.5 Etapas 2 a 6 em `docs/aia/correcao-de-objetiva.md`
+  - [x] 13.6 Conferência de cada frase contra o código
 
 ## Dependências e paralelismo
 

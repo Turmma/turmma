@@ -190,3 +190,6 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2026-12-04 06:17:15 | `frontend-reviewer` | 2ª | APROVADO | `11_task` | Corrigir o texto do aluno (`contestacao.ts:47`) antes da validação da spec, como acima. |
 | 2026-12-04 06:17:18 | `test-engineer` | 2ª | APROVADO | `11_task` | `Aprovar.test.tsx:22`: o mock do gabarito descobre se o pedido é um POST olhando a última chamada registrada (`rede.chamadas.at(-1)`). Funciona porque o… |
 | 2026-12-04 06:17:30 | `revisor-geral` | 2ª | APROVADO | `11_task` | `tasks/prd-correcao-e-atencao/11_task.md:311-314`: a seção "Recomendações sem aplicar" está vazia. As 12 linhas da tabela "Sem aplicar" de… |
+| 2026-12-04 06:38:43 | `conformidade-reviewer` | 1ª | APROVADO | `13_task` | Seção 6.2, o modelo que escreve o gabarito não fica preso à AIA. Hoje `problemasDaCadeiaDeAprovacao` só exige que a AIA cite `provedorId:modelo` em tarefas de… |
+| 2026-12-04 06:38:46 | `revisor-geral` | 1ª | APROVADO | `13_task` | `docs/aia/correcao-de-objetiva.md:642-643`: "A correção é síncrona; acima de 2 s vai para fila" se lê como algo que o sistema já faz. Não faz:… |
+| 2026-12-04 06:39:06 | `test-engineer` | 1ª | APROVADO | `13_task` | Em `docs/aia/correcao-de-objetiva.md`, 6.5, a linha "Contestar e recusar" afirma que os dois continuam com a função suspensa, mas a prova é só a leitura de… |
