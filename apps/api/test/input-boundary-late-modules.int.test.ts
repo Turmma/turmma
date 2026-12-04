@@ -93,6 +93,7 @@ const ROTAS: readonly Rota[] = [
     corpo: {},
   },
   { nome: 'GET /v1/turmas/:id/desempenho', papel: 'professor', outro: 'aluno', metodo: 'GET', caminho: (id) => `/v1/turmas/${id}/desempenho`, parametro: true, consulta: '', consultaInvalida: `?${CONSULTA_A_MAIS()}` },
+  { nome: 'GET /v1/turmas/:id/atencao', papel: 'professor', outro: 'aluno', metodo: 'GET', caminho: (id) => `/v1/turmas/${id}/atencao`, parametro: true },
   { nome: 'POST /v1/entregas/:id/aprovar-lote', papel: 'professor', outro: 'aluno', metodo: 'POST', caminho: (id) => `/v1/entregas/${id}/aprovar-lote`, parametro: true, corpo: {}, corpoInvalido: { apresentado: true }, semCorpo: 'aceito' },
   { nome: 'GET /v1/minhas-atividades', papel: 'aluno', outro: 'professor', metodo: 'GET', caminho: () => '/v1/minhas-atividades', consulta: '?limite=10', consultaInvalida: `?${CONSULTA_A_MAIS()}` },
   { nome: 'GET /v1/atividades-aplicadas/:id/prova', papel: 'aluno', outro: 'professor', metodo: 'GET', caminho: (id) => `/v1/atividades-aplicadas/${id}/prova`, parametro: true },

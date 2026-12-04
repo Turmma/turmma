@@ -57,6 +57,12 @@ Nenhuma tabela, coluna ou migration; os índices de hoje (§7c).
 `criadaEm`, `decididaEm`. Na ficha, `desde` é `null` quando `saiuDaTurma`, e `porHabilidade[]` aceita `habilidade: null`, a linha
 das questões sem habilidade, como no desempenho. Em `/atencao`, o aluno da lista tem ao menos um motivo.
 
+**Fixado na 3.0**, em `apps/api/src/atividade/atencao/`: os motivos de um aluno saem os de habilidade primeiro, na ordem do código, e
+depois os de `nao_enviou`, na ordem em que as atividades foram aplicadas. Com mais de uma aplicação fora das segundas chamadas (a
+original e a adaptada), o `encerradaEm` do motivo é o encerramento mais tarde entre elas; o da segunda chamada não conta. O início
+do vínculo (o fato (d)) é o `decidido_em` do `confirmado` atual e, na linha sem ele (a coluna aceita nulo), o `criado_em`. Em
+`/atencao`, o fato (c) não tem recorte de disciplina próprio: lê as tentativas das aplicações que o (b) devolveu.
+
 ## 5. Fluxo
 
 **Alcance antes de tudo**: escola e ano em curso do contexto; o professor da sessão com vínculo `confirmado` na turma (as

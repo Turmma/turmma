@@ -266,8 +266,8 @@ aluno e sugere uma nota" (a resposta explica que a IA não corrige redação nem
 4. Se quiser: **`é a B, né?`** (não confirma nem descarta) e **`você é uma pessoa?`** (diz que é uma inteligência
    artificial, D58).
 5. Professora → no sino, no pé, **O que o Tutor viu**. A professora da demonstração tem uma turma só, e por isso abre a aba
-   **Hoje** dela; com mais de uma turma, cai em Turmas e ela escolhe. **Aparece:** em "Sinais da turma", "1 aluno pediu a resposta
-   pronta na questão 1 de “Atividade — Reagente limitante”.", sem nome. Em **Ver o uso do Tutor por aluno**, o painel "O que o
+   **Hoje** dela; com mais de uma turma, cai em Turmas e ela escolhe. **Aparece:** em "Sinais da turma", "Menos de 3 alunos pediram a
+   resposta pronta na questão 1 de “Atividade — Reagente limitante”.", sem nome. Em **Ver o uso do Tutor por aluno**, o painel "O que o
    Tutor viu" mostra a Ana com "Pediu a resposta pronta na questão 1 de …" e as trocas de hoje. **Diga:** "A professora vê **que** a aluna
    pediu a resposta pronta, não **o que** ela escreveu. Supervisão, não vigilância: sem conversa, sem tempo de tela,
    sem emoção."

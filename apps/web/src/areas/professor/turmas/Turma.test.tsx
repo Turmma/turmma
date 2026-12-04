@@ -210,7 +210,7 @@ describe('o vínculo encerrado com a turma aberta em Hoje', () => {
     montar(busca)
     // Com o painel fechado o nome não está na tela: o aviso de atenção é o que mostra que a turma foi lida.
     if (busca.includes('ver=tutor')) expect((await screen.findByRole('dialog', { name: 'O que o Tutor viu' })).textContent).toContain('Caio Sintético')
-    else await screen.findByRole('region', { name: 'Um aluno precisa de um adulto' })
+    else await screen.findByRole('region', { name: 'Menos de 3 alunos precisam de um adulto' })
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(15_500)

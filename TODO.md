@@ -5333,6 +5333,10 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (atencao-na-turma, 1.0, conformidade-reviewer, 1ª, 04/12/2026) **Teste de integração de que correção esperando o professor não entra em `/evolucao`:** a tabela da 7.0 não lista o caso (o dos motivos é o "um lote aprovado e um pendente", da 3.0) (dono: Implementador da 7.0)
 - [ ] (atencao-na-turma, 1.0, conformidade-reviewer, privacy-guardian e test-engineer, 1ª, 04/12/2026) **`motivos` sem `.max()` em `/atencao` e na ficha** (`packages/shared/src/atividade/atencao.ts`): o teto muda o contrato, e a lista de tetos da Tech Spec §4 não tem um para `motivos` (dono: Arquiteto)
 
+## Da atencao-na-turma, tarefa 8.0, fora dela
+
+- [ ] (atencao-na-turma, 8.0, conformidade-reviewer, privacy-guardian, frontend-reviewer e revisor-geral, 1ª, 04/12/2026) **No painel "Ver quem", com um aluno só, o título está no singular e o texto do que fazer no plural** (`TEXTO_DA_ATENCAO_HUMANA`, em `apps/web/src/areas/professor/turmas/sinais.ts`): o singular poderia voltar só no painel, onde o número já é exato; muda o texto que a tela mostra (dono: Arquiteto, antes de a funcionalidade fechar)
+- [ ] (atencao-na-turma, 8.0, revisor-geral, 2ª, 04/12/2026) **A lista do "Ver quem" mostra uma linha por aviso, e o título conta alunos:** um aluno com dois avisos aparece em duas linhas sob "Um aluno precisa de um adulto"; confirmar se a lista não deveria agrupar por aluno (vem de antes da 8.0; `PainelDoTutor`, em `apps/web/src/areas/professor/turmas/TurmaHoje.tsx`) (dono: Arquiteto)
 ## Da atencao-na-turma, tarefa 2.0, fora dela
 
 - [ ] (atencao-na-turma, 2.0, test-engineer, 1ª, 04/12/2026) **`venceu` é exportado pelo `core`, e uma cópia local dele em `apps/` passaria pela guarda** (`tools/guardas/envio-da-tentativa-unico.ts` só procura o nome `envioDaTentativa`) (dono: Arquiteto)

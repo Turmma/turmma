@@ -1,4 +1,4 @@
-import { NOME_DO_SINAL, type GrupoDeSinais, type Sinal, type UsoDoAluno } from '@educa/shared'
+import { NOME_DO_SINAL, PISO_DA_TELA_PROJETADA, pisoDeTres, type GrupoDeSinais, type Sinal, type UsoDoAluno } from '@educa/shared'
 import { formatDayAndTime } from '../../../format'
 
 /**
@@ -35,17 +35,25 @@ export function ondeFoi(referencia: Referencia, { atividades, materiais }: Refer
 }
 
 const VERBO_DO_GRUPO = {
-  travou: ['travou', 'travaram'],
-  resposta_pronta: ['pediu a resposta pronta', 'pediram a resposta pronta'],
-  duvida_repetida: ['repetiu a mesma dúvida', 'repetiram a mesma dúvida'],
+  travou: 'travaram',
+  resposta_pronta: 'pediram a resposta pronta',
+  duvida_repetida: 'repetiram a mesma dúvida',
 } as const
 
-/** O que o Tutor diz de um grupo de sinais, sem nome de ninguém: "8 alunos travaram na questão 3 de «…»." */
+/**
+ * A contagem de alunos como Hoje, projetada em sala, a diz (atencao-na-turma, RF4; D88): 1 e 2 saem como "Menos de 3", porque
+ * "1 aluno travou" identifica o aluno na frente da turma. O número exato é do painel "Ver quem".
+ */
+function quantosNaTelaProjetada(alunos: number): string {
+  const contagem = pisoDeTres(alunos)
+  return contagem === 'menos_de_3' ? `Menos de ${String(PISO_DA_TELA_PROJETADA)}` : String(contagem)
+}
+
+/** O que o Tutor diz de um grupo de sinais, sem nome de ninguém: "8 alunos travaram na questão 3 de «…».", ou "Menos de 3 alunos travaram…". */
 export function falaDoGrupo(grupo: GrupoDeSinais, referencias: ReferenciasDaTurma): string {
-  const [singular, plural] = VERBO_DO_GRUPO[grupo.tipo]
   // Os sinais de página de material caem num grupo só, sem atividade: a tela diz que foi no material, e não inventa a página.
   const onde = grupo.atividadeAplicadaId === null ? 'no material da turma' : ondeFoi({ atividadeAplicadaId: grupo.atividadeAplicadaId, questao: grupo.questao, materialId: null, pagina: null }, referencias)
-  return `${String(grupo.alunos)} ${grupo.alunos === 1 ? `aluno ${singular}` : `alunos ${plural}`} ${onde}.`
+  return `${quantosNaTelaProjetada(grupo.alunos)} alunos ${VERBO_DO_GRUPO[grupo.tipo]} ${onde}.`
 }
 
 /** O sinal de um aluno, para a professora da turma: o que aconteceu no trabalho, e onde. */
@@ -56,17 +64,20 @@ export function textoDoSinal(sinal: Exclude<Sinal, { tipo: 'atencao_humana' }>, 
 
 /**
  * O sinal de atenção humana (D36): **sem o conteúdo, sem referência e sem caminho para conversa nenhuma**. A tela diz só
- * que um aluno precisa de um adulto, e o que a professora faz com isso.
+ * que há quem precise de um adulto, e o que a professora faz com isso. Este é o título do aviso no alto de Hoje, projetado
+ * em sala, e leva o piso de 3 (RF4).
  */
 export function tituloDaAtencaoHumana(alunos: number): string {
+  return `${quantosNaTelaProjetada(alunos)} alunos precisam de um adulto`
+}
+
+/** O título dentro do painel "Ver quem", onde os nomes estão: o número exato. */
+export function tituloDaAtencaoHumanaNoPainel(alunos: number): string {
   return alunos > 1 ? `${String(alunos)} alunos precisam de um adulto` : 'Um aluno precisa de um adulto'
 }
 
-export function textoDaAtencaoHumana(alunos: number): string {
-  return alunos > 1
-    ? 'O Tutor parou a conversa e mostrou a cada um como falar com um adulto. O que foi dito não aparece aqui: procure cada aluno pessoalmente, ou a coordenação.'
-    : 'O Tutor parou a conversa e mostrou ao aluno como falar com um adulto. O que foi dito não aparece aqui: procure o aluno pessoalmente, ou a coordenação.'
-}
+/** O que fazer, no aviso e no painel. É um texto só, no plural, para qualquer contagem: o singular diria no aviso que é um só (RF4). */
+export const TEXTO_DA_ATENCAO_HUMANA = 'O Tutor parou a conversa e mostrou a cada um como falar com um adulto. O que foi dito não aparece aqui: procure cada aluno pessoalmente, ou a coordenação.'
 
 /**
  * A hora do aviso de atenção humana mais recente, como hora ("05/10, 10h40"), e nunca "há X minutos": seria relógio de tempo

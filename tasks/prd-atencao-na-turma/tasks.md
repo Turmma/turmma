@@ -17,11 +17,11 @@
   - [x] 2.3 Guarda: nenhum arquivo de `apps/` define a sua cópia
   - [x] 2.4 Testes: os casos da função, a tela do aluno igual, a guarda
 
-- [ ] **3.0 — `GET /v1/turmas/:id/atencao`: quem precisa de atenção, com o motivo**
-  - [ ] 3.1 Repository dos fatos (d), (b), (a), (c), com o escopo e a transação `repeatable read, read only`
-  - [ ] 3.2 Service com o alcance, `abaixoDaMetade`, `atividadesDevidas` e a entrega por `envioDaTentativa` (limite `null`)
-  - [ ] 3.3 Rota, `no-store`, teto de 200 e `truncada`
-  - [ ] 3.4 Testes: RF1, RF5, o isolamento
+- [x] **3.0 — `GET /v1/turmas/:id/atencao`: quem precisa de atenção, com o motivo**
+  - [x] 3.1 Repository dos fatos (d), (b), (a), (c), com o escopo e a transação `repeatable read, read only`
+  - [x] 3.2 Service com o alcance, `abaixoDaMetade`, `atividadesDevidas` e a entrega por `envioDaTentativa` (limite `null`)
+  - [x] 3.3 Rota, `no-store`, teto de 200 e `truncada`
+  - [x] 3.4 Testes: RF1, RF5, o isolamento
 
 - [ ] **4.0 — A entrega na segunda chamada aberta pelo limite efetivo**
   - [ ] 4.1 Extensões por aluno, quedas e pulso no fato (c)
@@ -47,13 +47,13 @@
   - [ ] 7.4 Tetos, `truncada`, `no-store`
   - [ ] 7.5 Testes: RF3, RF4, o isolamento
 
-- [ ] **8.0 — Hoje: "menos de 3" nos sinais e na atenção humana**
-  - [ ] 8.1 `tituloDaAtencaoHumana` e `textoDaAtencaoHumana` com o piso
-  - [ ] 8.2 `falaDoGrupo` com o piso
-  - [ ] 8.3 O "Ver quem" segue com os nomes e o número exato
-  - [ ] 8.4 O texto antigo em `e2e/` e `docs/`
-  - [ ] 8.5 `docs/interface.md` 1.7 (Hoje, sinais)
-  - [ ] 8.6 Testes: 1, 2 e 3 alunos
+- [x] **8.0 — Hoje: "menos de 3" nos sinais e na atenção humana**
+  - [x] 8.1 `tituloDaAtencaoHumana` e `textoDaAtencaoHumana` com o piso
+  - [x] 8.2 `falaDoGrupo` com o piso
+  - [x] 8.3 O "Ver quem" segue com os nomes e o número exato
+  - [x] 8.4 O texto antigo em `e2e/` e `docs/`
+  - [x] 8.5 `docs/interface.md` 1.7 (Hoje, sinais)
+  - [x] 8.6 Testes: 1, 2 e 3 alunos
 
 - [ ] **9.0 — Alunos › "Precisam de atenção"**
   - [ ] 9.1 Leitura de `/atencao` na web, sob `DESEMPENHO_QUERY_KEY`
