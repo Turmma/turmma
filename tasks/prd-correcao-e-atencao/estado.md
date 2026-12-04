@@ -1,9 +1,9 @@
 # Estado da execução — correcao-e-atencao
 
 ## Agora
-- **Espero:** o `RELATÓRIO` da linha 1 (`Implementador`/`Mesa`, checkout `…--l1`): tarefa 7.0, retomada em 04/12 ~00:45 do zero, com a alternativa A aplicada pelo `Arquiteto` na árvore sem commit (techspec §3 e §5.5, cenarios RF3, 7_task.md com a migration 0074, 8_task.md, `docs/modelo-de-dados.md`). Linha 2 ociosa: nada parte antes da 7.0 (8.0 espera 7.0; 12.0 espera 8.0; 11.0 e 13.0 depois).
-- **Devo ainda:** a linha 1 não é andar do Maestri (o `floor create` falhou, abaixo): no fim, sai com `git worktree remove` e `git branch -d`, não com `maestri floor delete`. Abrir outra linha do mesmo jeito se o Maestri continuar falhando. Ao `TODO.md`, no fechamento (do relatório da correção da vitrine): fixtures da API com o mesmo `apresentado` inválido; resumo da vitrine que não bate com o ao vivo (a foto da validação mostra); `afterEach` do relógio falso. Do relatório da 9.0, para o Arquiteto antes do piloto: a versão adaptada pedida depois da correção herda a explicação antiga, sem marca. A foto do gabarito corrigido fica com o Validador (só há teste de componente). **Push pendente:** o token do `gh` é inválido (HTTP 401) e não há chave SSH; desde a 10.0 a spec anda só local. Quando o Joaquim rodar `gh auth login -h github.com`: `git -C <andar> push origin spec/correcao-e-atencao` e `node tools/processo/esteira.ts`. Antes do pouso, obrigatório.
-- **Base:** `spec/correcao-e-atencao` em `3dd49407` (depois da 10.0, sem push); esteira verde em `5e3ea4d` (execução 46842906104)
+- **Espero:** o `RELATÓRIO` da linha 1 (`Implementador`/`Mesa`, checkout `…--l1`): tarefa 8.0 (porte grande), 1ª tentativa, partida em 04/12. Linha 2 ociosa: nada mais parte antes da 8.0 (12.0 espera 8.0; 11.0 espera 8.0 e 12.0; 13.0 espera 11.0).
+- **Devo ainda:** a linha 1 não é andar do Maestri (o `floor create` falhou, abaixo): no fim, sai com `git worktree remove` e `git branch -d`, não com `maestri floor delete`. Abrir outra linha do mesmo jeito se o Maestri continuar falhando. Ao `TODO.md`, no fechamento (do relatório da correção da vitrine): fixtures da API com o mesmo `apresentado` inválido; resumo da vitrine que não bate com o ao vivo (a foto da validação mostra); `afterEach` do relógio falso. Do relatório da 9.0, para o Arquiteto antes do piloto: a versão adaptada pedida depois da correção herda a explicação antiga, sem marca. A foto do gabarito corrigido fica com o Validador (só há teste de componente). **Push pendente:** o token do `gh` é inválido (HTTP 401) e não há chave SSH; desde a 10.0 a spec anda só local (a 7.0 também: o Implementador relatou FALHA só pelo push da linha; o commit e as revisões estavam completos). Quando o Joaquim rodar `gh auth login -h github.com`: `git -C <andar> push origin spec/correcao-e-atencao` e `node tools/processo/esteira.ts`. Antes do pouso, obrigatório.
+- **Base:** `spec/correcao-e-atencao` em `40b22b0b` (depois da 7.0, sem push); esteira verde em `5e3ea4d` (execução 46842906104)
 
 ## Concluídas
 - correção `2026-12-02-entrega-escrita-na-recorrecao` (linha 1, `10139f62`): só o teste da guarda de entrega mudou; encontro em `c7df3e82`.
@@ -20,6 +20,7 @@
 | 9.0 | `07bb4882` | Sonnet 5.5 | — | linha 2; encontro em `ff0c349d` depois da correção `encontro-9` |
 | 10.0 | `2c89f69f` | Sonnet 5.5 | todos 2 | linha 2; 1ª rodada só com recomendações; o Maestri reiniciou na 2ª e ela foi refeita; encontro em `3dd49407`, push falhou (token do gh) |
 | 6.0 | `2084628e` | Sonnet 5.5 | test-engineer e revisor-geral 2; tenancy, conformidade, infra, privacy 1 | linha 1; sem tela; encontro em `5e3ea4d2` |
+| 7.0 | `a45aea5e` | Sonnet 5.5 | todos 2 (tenancy, conformidade, infra, privacy, test-engineer, revisor-geral) | linha 1; `BLOQUEIO` do Arquiteto (quem assina a contestação aceita com autor eliminado), respondido A em 04/12; retomada do zero; sem tela; encontro em `40b22b0b`, push falhou (token do gh) |
 
 ## Esperando o Joaquim
 
