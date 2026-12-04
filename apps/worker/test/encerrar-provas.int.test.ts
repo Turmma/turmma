@@ -16,6 +16,7 @@ import { ProvaAbertaGauge } from '../src/prova-aberta-gauge.js'
 import { chaveDoMinuto, createEncerramentoDasProvasVencidas, createRotinaDasProvasVencidas } from '../src/processors/encerrar-provas-vencidas.js'
 import { jobExecution } from './job-execution.fixture.js'
 import { configuracaoDoBanco, InMemoryLog, QueueFixtures } from './queue.fixture.js'
+import { semearAnosDoVolume } from './volume-de-anos.fixture.js'
 
 /**
  * A rotina que encerra a prova vencida (avaliacao-e-correcao, 6.0; Tech Spec §5.5 a §5.7 e §7c) contra o Postgres do compose de teste: a rotina por minuto que grava um job por escola, o job de uma escola
@@ -1000,7 +1001,8 @@ describe('a rotina que encerra a prova vencida', () => {
 
     const planoDe = async (consulta: { text: string; values: unknown[] } | undefined): Promise<NoDoPlano | undefined> => {
       if (consulta === undefined) throw new Error('o repository não consultou o banco')
-      return filas.explicar<NoDoPlano>(consulta.text, consulta.values)
+      // A escolha das escolas junta o `ano_letivo`: o volume dele vai na transação desfeita do `explain`. O `pulso_da_api`, que ela também lê, é de uma linha só por restrição: não tem volume possível.
+      return filas.explicar<NoDoPlano>(consulta.text, consulta.values, semearAnosDoVolume)
     }
 
     beforeAll(async () => {
@@ -1036,9 +1038,9 @@ describe('a rotina que encerra a prova vencida', () => {
           ).map(({ id }) => id),
         )
       }
-      await filas.semear(
+      const extensoesSemeadas = await filas.semear(
         `insert into extensao_de_tempo (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, minutos, concedida_por, chave)
-         select escola_id, ano_letivo_id, id, null, 10, aplicada_por, gen_random_uuid() from atividade_aplicada where escola_id = $1 and id = any($2::uuid[])`,
+         select escola_id, ano_letivo_id, id, null, 10, aplicada_por, gen_random_uuid() from atividade_aplicada where escola_id = $1 and id = any($2::uuid[]) returning id`,
         [a.escolaId, encerradas],
       )
       // As quedas ficam em 2020: nenhuma outra prova, de nenhum arquivo, tem `iniciada_em` antes delas, e `fim > desde` nunca as alcança.
@@ -1054,6 +1056,8 @@ describe('a rotina que encerra a prova vencida', () => {
           [a.escolaId],
         )
       ).map(({ id }) => id)
+      // O volume só prova se existe.
+      expect([encerradas.length, extensoesSemeadas.length, ids.quedas.length, ids.anos.length]).toEqual([SEMEADAS, SEMEADAS, SEMEADAS, 2])
       await filas.semear('analyze ano_letivo')
       await filas.semear('analyze atividade_aplicada')
       await filas.semear('analyze extensao_de_tempo')

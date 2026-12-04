@@ -18,6 +18,7 @@ import { alunosComSessao, aplicarAtividade, aprovarOLote, conteudoDeTeste, criar
 import { montarEscolaComAssistente, NOME_DA_PROFESSORA_DE_TESTE, vincularProfessor, type EscolaComAssistente } from '../../../test/escola-assistente.fixture.js'
 import { atividadeNasTresTurmas, montarTresTurmas, semearContestacao, type TresTurmas } from '../../../test/gabarito.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../../test/sessao.fixture.js'
+import { semearVolumeDoPlano } from '../../../test/volume-do-plano.fixture.js'
 import { subirApi, type RespostaHttp, type TestApi } from '../../../test/test-api.js'
 import { aguardar, esperarNaTrava, WriteBlockTrigger } from '../../../test/write-block-trigger.js'
 import { AtividadeAplicadaRepository } from '../atividade-aplicada/atividade-aplicada.repository.js'
@@ -639,11 +640,14 @@ describe('o professor responde a contestação', () => {
         await cliente.query('begin')
         // O volume sem montar as FKs: só dentro desta transação, que termina em `rollback`.
         await cliente.query('set local session_replication_role = replica')
-        await cliente.query(
+        const contestacoes = await cliente.query(
           `insert into contestacao_de_questao (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, questao, alternativa)
            select $1, $2, case when n % 40 = 0 then $3::uuid else gen_random_uuid() end, gen_random_uuid(), 1 + n % 20, 1 from generate_series(1, 8000) as n`,
           [escola.escolaId, escola.anoLetivoId, aplicacao],
         )
+        expect(contestacoes.rowCount).toBe(8000)
+        // As outras tabelas que as três consultas juntam, na mesma transação.
+        await semearVolumeDoPlano(cliente, { escolaId: escola.escolaId, anoLetivoId: escola.anoLetivoId, turmaId: escola.turma, disciplinaId: escola.quimica, autorId: escola.professora.usuarioId }, ['usuario', 'vinculo', 'artefato', 'atividade_aplicada', 'tentativa_atividade', 'tempo_adicional', 'entrega'])
         await cliente.query('analyze contestacao_de_questao')
         // Com o `seqscan` e o `bitmapscan` desligados o teste prova que há um caminho pelo índice com a escola e a aplicação, e não que o planejador o escolhe com as estatísticas reais.
         await cliente.query('set local enable_seqscan = off')

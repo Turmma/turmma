@@ -180,6 +180,16 @@ describe('F2b: o banco recusa o que o contrato do registro da aula proíbe', () 
       // Sem a varredura sequencial como opção, o plano mostra qual índice atende a leitura: só o da semana começa pela escola.
       await cliente.query('begin')
       try {
+        // O volume, sem montar as FKs e só nesta transação: aulas de outras escolas e da própria, para o plano não ser o de uma tabela com meia dúzia de linhas.
+        await cliente.query('set local session_replication_role = replica')
+        const aulas = await cliente.query(
+          `insert into aula (escola_id, ano_letivo_id, vinculo_id, data, inicio, fim, conteudo)
+           select case when n % 40 = 0 then $1::uuid else gen_random_uuid() end, case when n % 40 = 0 then $2::uuid else gen_random_uuid() end, gen_random_uuid(), date '2026-03-02' + n % 200, '07:30', '08:20', 'Aula sintética de volume' from generate_series(1, 4000) as n`,
+          [c.escolaId, c.anoLetivoId],
+        )
+        // O volume só prova se existe.
+        expect(aulas.rowCount).toBe(4000)
+        await cliente.query('analyze aula')
         await cliente.query('set local enable_seqscan = off')
         const { rows } = await cliente.query<{ 'QUERY PLAN': string }>('explain select id from aula where escola_id = $1 and ano_letivo_id = $2', [c.escolaId, c.anoLetivoId])
         expect(rows.map((linha) => linha['QUERY PLAN']).join('\n')).toContain('aula_semana_idx')

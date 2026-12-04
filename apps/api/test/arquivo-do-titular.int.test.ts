@@ -1222,13 +1222,20 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
         const alunos = (
           await cliente.query<{ id: string }>("insert into usuario (escola_id, papel, nome) select $1, 'aluno', 'Aluno sintético ' || n from generate_series(1, 30) as n returning id", [cenario.escolaId])
         ).rows.map(({ id }) => id)
-        await cliente.query(
+        const atos = await cliente.query(
           `insert into auditoria (escola_id, autor_usuario_id, acao, entidade, entidade_id, requisicao_id, em)
            select $1, $2, acao, 'usuario', alvo, gen_random_uuid(), now() - n * interval '1 minute'
            from unnest($3::uuid[]) as alvo cross join unnest($4::text[]) as acao cross join generate_series(1, 20) as n`,
           [cenario.escolaId, cenario.coordenacao.usuarioId, [...alunos, alvo.aluno.id], AS_NOVE],
         )
-        await cliente.query('analyze auditoria')
+        // A leitura da lista junta a `lista_nome`: os nomes ainda livres da escola.
+        const nomes = await cliente.query(
+          `insert into lista_nome (escola_id, ano_letivo_id, turma_id, nome, matricula) select $1, $2, $3, 'Nome sintético de volume ' || n, 'volume-' || n from generate_series(1, 4000) as n`,
+          [cenario.escolaId, cenario.escola.anoLetivoId, cenario.escola.turma],
+        )
+        // O volume só prova se existe nas duas tabelas.
+        expect([atos.rowCount, nomes.rowCount]).toEqual([31 * AS_NOVE.length * 20, 4000])
+        for (const tabela of ['auditoria', 'lista_nome']) await cliente.query(`analyze ${tabela}`)
         await cliente.query('set local enable_seqscan = off')
         await cliente.query('set local enable_bitmapscan = off')
         const consultas = LEITURAS_DO_ARQUIVO['auditoria']?.consultas({ escolaId: cenario.escolaId, titularId: alvo.aluno.id, versao: 'completa' }) ?? []
@@ -2259,11 +2266,12 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
       const cliente = await bancada.pool.connect()
       try {
         await cliente.query('begin')
-        await cliente.query(
+        const atos = await cliente.query(
           `insert into auditoria (escola_id, autor_usuario_id, acao, entidade, entidade_id, requisicao_id, em)
            select $1, autor, 'teste.volume', 'escola', $1, gen_random_uuid(), now() - n * interval '1 minute' from unnest($2::uuid[]) as autor cross join generate_series(1, 100) as n`,
           [cenario.escolaId, [...outros, professor.id]],
         )
+        expect(atos.rowCount).toBe(3100)
         await cliente.query('analyze auditoria')
         await cliente.query('set local enable_seqscan = off')
         await cliente.query('set local enable_bitmapscan = off')
@@ -2298,17 +2306,17 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
         await cliente.query('begin')
         // O volume sem montar as FKs (tentativa, entrega, atividade): só dentro desta transação, que termina em `rollback`.
         await cliente.query('set local session_replication_role = replica')
-        await cliente.query(
+        const respostas = await cliente.query(
           `insert into resposta_atividade (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, questao, alternativa)
            select $1, $2, atividade, aluno, 1, 1 from unnest($3::uuid[]) as aluno cross join (select gen_random_uuid() as atividade from generate_series(1, 100)) as a`,
           [cenario.escolaId, cenario.escola.anoLetivoId, alunos],
         )
-        await cliente.query(
+        const acessos = await cliente.query(
           `insert into registro_acesso (escola_id, usuario_id, evento, ip)
            select $1, aluno, 'login', '203.0.113.1' from unnest($2::uuid[]) as aluno cross join generate_series(1, 100)`,
           [cenario.escolaId, [...alunos, professor.id]],
         )
-        await cliente.query(
+        const correcoes = await cliente.query(
           `insert into correcao (escola_id, ano_letivo_id, entrega_id, atividade_aplicada_id, aluno_id, acertos, total, em_branco, por_habilidade, destaques, destaque_aberto_em, destaque_aberto_por)
            select $1, $2, gen_random_uuid(), gen_random_uuid(), aluno, 1, 2, 0, '[]'::jsonb,
                   case when n % 10 = 0 then array['em_branco']::text[] else '{}'::text[] end,
@@ -2316,6 +2324,7 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
            from unnest($4::uuid[]) as aluno cross join generate_series(1, 100) as n`,
           [cenario.escolaId, cenario.escola.anoLetivoId, professor.id, alunos],
         )
+        expect([respostas.rowCount, acessos.rowCount, correcoes.rowCount]).toEqual([3000, 3100, 3000])
         for (const tabela of ['resposta_atividade', 'registro_acesso', 'correcao']) await cliente.query(`analyze ${tabela}`)
         await cliente.query('set local enable_seqscan = off')
         await cliente.query('set local enable_bitmapscan = off')
@@ -2362,7 +2371,7 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
         await cliente.query('begin')
         // As chamadas do Tutor, com o `aluno_id` (o ramo do aluno), e as das ferramentas, com texto, que só chegam ao aluno pela
         // execução que ele pediu (o ramo da execução e a contagem do texto do modelo).
-        await cliente.query(
+        const doTutor = await cliente.query(
           `with execucoes as (
              insert into execucao_agente (escola_id, ano_letivo_id, funcao, tarefa, solicitada_por, chave_envio, entrada)
              select $1, $2, 'tutor_com_o_aluno', 'turno_do_tutor', aluno, gen_random_uuid(), '{"tarefa":"turno_do_tutor"}'::jsonb
@@ -2372,7 +2381,7 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
            select $1, solicitada_por, id, 'turno_do_tutor', 'tutor_com_o_aluno', 'padrao', 'openai_compat', 'm', 'v1', 1, 1, 1, true, 1, 'concluida' from execucoes`,
           [cenario.escolaId, cenario.escola.anoLetivoId, alunos],
         )
-        await cliente.query(
+        const dasFerramentas = await cliente.query(
           `with execucoes as (
              insert into execucao_agente (escola_id, ano_letivo_id, funcao, tarefa, solicitada_por, chave_envio, entrada)
              select $1, $2, 'conversa_e_ferramentas', 'gerar_atividade_objetiva', aluno, gen_random_uuid(), '{"tarefa":"gerar_atividade_objetiva"}'::jsonb
@@ -2382,6 +2391,8 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
            select $1, id, 'gerar_atividade_objetiva', 'conversa_e_ferramentas', 'padrao', 'openai_compat', 'm', 'v1', 1, 1, 1, true, 1, 'concluida', '"x"'::jsonb from execucoes`,
           [cenario.escolaId, cenario.escola.anoLetivoId, alunos],
         )
+        // O volume só prova se existe: uma chamada para cada execução, das duas origens.
+        expect([alunos.length, doTutor.rowCount, dasFerramentas.rowCount]).toEqual([40, 3000, 3000])
         for (const tabela of ['usuario', 'execucao_agente', 'consumo_ia']) await cliente.query(`analyze ${tabela}`)
         // O teste afirma que os índices SERVEM à consulta, e não que o planejador os prefere pelo custo (com a escola de teste, o
         // custo do hash sobre o bitmap empata): sem varredura sequencial, bitmap, hash nem merge, o único plano sem nó

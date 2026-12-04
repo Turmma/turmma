@@ -768,7 +768,7 @@ describe('a execução interrompida: a reentrega e a varredura (adaptador falso)
         await cliente.query('begin')
         // O volume, sem montar as FKs: só dentro desta transação, que termina em `rollback`. Um job de cada 200 é da escola da sondagem, e um de cada três já terminou.
         await cliente.query('set local session_replication_role = replica')
-        await cliente.query(
+        const jobs = await cliente.query(
           `insert into job_registro (escola_id, fila, prioridade, tipo, dados, estado, criado_em)
            select case when n % 200 = 0 then $1::uuid else gen_random_uuid() end, (array['interativa', 'ferramenta', 'normal', 'lote', 'pdf'])[1 + n % 5], 2,
                   case when n % 7 = 0 then 'ia.executar' else 'titular.eliminar' end, jsonb_build_object('execucaoId', gen_random_uuid()),
@@ -776,6 +776,7 @@ describe('a execução interrompida: a reentrega e a varredura (adaptador falso)
              from generate_series(1, 30000) as n`,
           [a.escolaId],
         )
+        expect(jobs.rowCount).toBe(30000)
         await cliente.query('analyze job_registro')
         // O que o `not exists` faz por `pendente`: a sondagem em `job_registro` com a escola e o id dela.
         const { rows } = await cliente.query<{ 'QUERY PLAN': Array<{ Plan: Record<string, unknown> }> }>(

@@ -3051,7 +3051,7 @@ item 5).
       `CHECK`, do `TRIGGER` e do `WHEN`. Casos em `mutacoes.test.ts` com o `correcoes.findLast((correcao) => correcao.questao ===
       indice + 1)` da 9.0 e a FK `gabarito_corrigido_artefato_do_ano_da_escola_fk` da 0073 (1.0). Na F6d, as duas linhas do grupo A.
       Guardiões: `revisor-geral`, `test-engineer` e os que o `portao-local.ts revisores` pedir
-- [ ] (F6d, retro, M2) **Os `EXPLAIN` com volume em toda tabela da junção.** Correção que audita os ~27 `*.int.test.ts` com
+- [x] (F6d, retro, M2) *(feito em 04/12/2026, correção `2026-12-04-explain-com-volume-na-juncao`)* **Os `EXPLAIN` com volume em toda tabela da junção.** Correção que audita os ~27 `*.int.test.ts` com
       `EXPLAIN` (`grep -rl -i explain --include='*.int.test.ts' apps packages infra`) e, nos que semeiam volume só na tabela medida
       ou não semeiam, põe na transação desfeita o volume de toda tabela da junção, o `analyze` delas e o `expect` de que o volume
       existe, como `2026-12-01-explain-extensao` e `2026-12-01-plano-da-trava-da-prova`. A prova não afrouxa; nada fica no banco.
@@ -5312,3 +5312,15 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 ## Da correção 2026-12-04-varredura-sobra-na-develop, fora dela
 
 - [ ] (correção `2026-12-04-varredura-sobra-na-develop`, test-engineer, 1ª, 04/12/2026) **"o log", em `execucao-interrompida.int.test.ts`, exige `varrer()` devolvendo 0:** uma `rodando` de outro arquivo pode vencer o limiar no meio. Ver se o caso deveria julgar a execução do próprio caso; exposição anterior à correção, de risco baixo, e mexe no que o caso prova (retro)
+
+## Da correção 2026-12-04-explain-com-volume-na-juncao, fora dela
+
+- [ ] (correção `2026-12-04-explain-com-volume-na-juncao`, infra-guardian e conformidade-reviewer, 1ª, 04/12/2026) **A regra do `analyze` em transação desfeita num documento da casa:** o `analyze` grava `reltuples` e
+      `relpages` no catálogo e o `rollback` não os desfaz; todo `EXPLAIN` novo faz o `analyze` de toda tabela do plano. Hoje só está no comentário de `apps/api/test/volume-do-plano.fixture.ts` e no documento da
+      correção: levar a `docs/guia-do-desenvolvedor.md` ou a `docs/runbook.md`.
+- [ ] (correção `2026-12-04-explain-com-volume-na-juncao`, revisor-geral, 1ª, 04/12/2026) **`tirarAsOutrasEscolas` sem deixar o `reltuples` reduzido no catálogo:** o `analyze` depois do `delete` grava em `entrega`,
+      `tentativa_atividade` e `vinculo` o tamanho de uma escola, e o `rollback` não desfaz. Procurar uma forma de medir os três planos sem gravar o número reduzido; muda como eles são medidos.
+- [ ] (correção `2026-12-04-explain-com-volume-na-juncao`, test-engineer, 2ª, 04/12/2026) **O cliente falso de `volume-do-plano.int.test.ts` devolve `antes: 39` escrito à mão:** exportar `TURMAS_DO_VOLUME` da
+      bancada ou derivar o número dela.
+- [ ] (correção `2026-12-04-explain-com-volume-na-juncao`, test-engineer, 2ª, 04/12/2026, para a retro) **`exigirTransacao` prova que há transação aberta, não que ela termina em `rollback`:** quem reaproveitar a
+      bancada de volume num `beforeAll` com `commit` grava o volume e os `delete` no banco de teste compartilhado.

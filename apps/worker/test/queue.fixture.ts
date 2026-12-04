@@ -46,6 +46,9 @@ interface ConsultaComPrazoDoCliente {
   query_timeout: number
 }
 
+/** O que roda antes do `explain`, na transação desfeita dele. */
+type PreparoNaTransacao = (cliente: { query: (texto: string) => Promise<{ rowCount: number | null }> }) => Promise<void>
+
 /** Prazo da preparação de volume da bancada (`semear`), nos dois lados: servidor e cliente. */
 export const PRAZO_DA_PREPARACAO_MS = 60_000
 
@@ -370,18 +373,20 @@ export class QueueFixtures<Registro extends JobRegistry = typeof JOB_DEFINITIONS
    *
    * Só aceita a instrução que o repository mandou, capturada do pool com os valores à parte: o texto entra na instrução
    * por junção (`explain ... ${texto}`), e por isso nunca recebe texto montado com dado de fora. Valor vai em `valores`.
+   * `preparar` roda antes, na mesma transação desfeita: é onde entra o volume que não pode ficar no banco.
    */
-  async explicar<No extends object>(texto: string, valores: unknown[] = []): Promise<No | undefined> {
-    const [linha] = await this.#comPrazoDaPreparacao<{ 'QUERY PLAN': Array<{ Plan: No }> }>(`explain (analyze, buffers, format json) ${texto}`, valores, 'rollback')
+  async explicar<No extends object>(texto: string, valores: unknown[] = [], preparar?: PreparoNaTransacao): Promise<No | undefined> {
+    const [linha] = await this.#comPrazoDaPreparacao<{ 'QUERY PLAN': Array<{ Plan: No }> }>(`explain (analyze, buffers, format json) ${texto}`, valores, 'rollback', preparar)
     return linha?.['QUERY PLAN'][0]?.Plan
   }
 
-  async #comPrazoDaPreparacao<Row extends object>(texto: string, valores: unknown[], aoFinal: 'commit' | 'rollback'): Promise<Row[]> {
+  async #comPrazoDaPreparacao<Row extends object>(texto: string, valores: unknown[], aoFinal: 'commit' | 'rollback', preparar?: PreparoNaTransacao): Promise<Row[]> {
     const cliente = await this.pool.connect()
     let conexaoPerdida: Error | undefined
     try {
       await cliente.query('begin')
       await cliente.query(`set local statement_timeout = '${PRAZO_DA_PREPARACAO_MS}ms'`)
+      await preparar?.(cliente)
       // O cliente espera um pouco mais que o servidor: quem corta é o Postgres, com o 57014 legível, e a
       // consulta não fica rodando no servidor depois de o cliente desistir.
       const consulta: ConsultaComPrazoDoCliente = { text: texto, values: valores, query_timeout: PRAZO_DA_PREPARACAO_MS + 5_000 }

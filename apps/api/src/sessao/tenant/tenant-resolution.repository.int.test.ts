@@ -211,6 +211,14 @@ describe('ResolucaoDeTenantRepository: a resolução antes de haver escola devol
     const cliente = await bancada.pool.connect()
     try {
       await cliente.query('begin')
+      // O volume, sem montar as FKs e só nesta transação: as sessões abertas de outras contas. Com a tabela quase vazia, o plano dependeria do que as outras suítes deixaram no banco.
+      await cliente.query('set local session_replication_role = replica')
+      const abertas = await cliente.query(
+        `insert into sessao (escola_id, conta_id, usuario_id, metodo, familia, refresh_hash, expira_em)
+         select gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 'email', gen_random_uuid(), 'volume-' || gen_random_uuid(), now() + interval '1 day' from generate_series(1, 4000)`,
+      )
+      // O volume só prova se existe.
+      expect(abertas.rowCount).toBe(4000)
       await cliente.query('analyze sessao')
       await cliente.query('set local enable_seqscan = off')
       const { rows: plano } = await cliente.query<{ 'QUERY PLAN': Array<{ Plan: NoDoPlano }> }>(`explain (format json) ${texto}`, params)

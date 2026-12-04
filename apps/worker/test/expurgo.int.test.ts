@@ -217,6 +217,9 @@ describe('sistema.expurgar-jobs', () => {
     const cliente = await bancada.pool.connect()
     try {
       await cliente.query('begin')
+      // O volume só prova se existe: os vencidos que o `beforeEach` gravou.
+      const { rows: volume } = await cliente.query<{ total: number }>('select count(*)::int as total from job_registro')
+      expect(volume[0]?.total).toBeGreaterThanOrEqual(VENCIDOS)
       await cliente.query('analyze job_registro')
       // Com a varredura sequencial proibida, o plano só usa o índice se o predicado dele casar com o da instrução.
       await cliente.query('set local enable_seqscan = off')
