@@ -51,6 +51,12 @@ Nenhuma tabela, coluna ou migration; os índices de hoje (§7c).
   código) e as 200 atividades mais recentes (em cada habilidade e em `entregas[]`); ficha, 700 contestações (abertas primeiro).
 - `Cache-Control: no-store` nas três. Código de erro novo: nenhum.
 
+**Nomes e nulos que a lista acima não escreve** (fixados na 1.0, em `packages/shared/src/atividade/atencao.ts`): em `entregas[]`,
+`atividadeId`, `titulo`, `data`, `situacao` (`enviou`, `nao_enviou`, `aberta`), `enviadaEm` e `correcao` (`aprovada`,
+`esperando_voce`, ou `null` para nenhuma); em `contestacoes[]`, `atividadeId`, `titulo`, `questao`, `alternativa`, `situacao`,
+`criadaEm`, `decididaEm`. Na ficha, `desde` é `null` quando `saiuDaTurma`, e `porHabilidade[]` aceita `habilidade: null`, a linha
+das questões sem habilidade, como no desempenho. Em `/atencao`, o aluno da lista tem ao menos um motivo.
+
 ## 5. Fluxo
 
 **Alcance antes de tudo**: escola e ano em curso do contexto; o professor da sessão com vínculo `confirmado` na turma (as

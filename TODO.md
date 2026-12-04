@@ -5313,3 +5313,10 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 ## Da correção 2026-12-04-varredura-sobra-na-develop, fora dela
 
 - [ ] (correção `2026-12-04-varredura-sobra-na-develop`, test-engineer, 1ª, 04/12/2026) **"o log", em `execucao-interrompida.int.test.ts`, exige `varrer()` devolvendo 0:** uma `rodando` de outro arquivo pode vencer o limiar no meio. Ver se o caso deveria julgar a execução do próprio caso; exposição anterior à correção, de risco baixo, e mexe no que o caso prova (retro)
+
+## Da atencao-na-turma, tarefa 1.0, fora dela
+
+- [ ] (atencao-na-turma, 1.0, infra-guardian, 1ª, 04/12/2026) **Medir o pior caso que o contrato permite na ficha e em `/evolucao`** (em `/evolucao`, 60 habilidades × 200 pontos; na ficha, 60 × 200 atividades, 200 entregas e 700 contestações), em tamanho de resposta e p95, e rever os tetos se for grande demais: a medida da 4.3 é só a de `/atencao`, 45 × 40 (dono: Arquiteto, antes de as rotas serem liberadas)
+- [ ] (atencao-na-turma, 1.0, infra-guardian, 1ª, 04/12/2026) **Métrica de latência e erro das três rotas (`/atencao`, ficha, `/evolucao`), e cenário de carga se a 7.0 entrar no caminho quente da sala** (o `EXPLAIN` de `/atencao` é da 4.3) (dono: Arquiteto, antes de as rotas serem liberadas)
+- [ ] (atencao-na-turma, 1.0, conformidade-reviewer, 1ª, 04/12/2026) **Teste de integração de que correção esperando o professor não entra em `/evolucao`:** a tabela da 7.0 não lista o caso (o dos motivos é o "um lote aprovado e um pendente", da 3.0) (dono: Implementador da 7.0)
+- [ ] (atencao-na-turma, 1.0, conformidade-reviewer, privacy-guardian e test-engineer, 1ª, 04/12/2026) **`motivos` sem `.max()` em `/atencao` e na ficha** (`packages/shared/src/atividade/atencao.ts`): o teto muda o contrato, e a lista de tetos da Tech Spec §4 não tem um para `motivos` (dono: Arquiteto)

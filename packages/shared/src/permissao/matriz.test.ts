@@ -283,6 +283,22 @@ describe('MATRIZ de permissão', () => {
     expect(alcanceDe('aluno', 'time', 'ler')).toBe('nunca')
   })
 
+  it('F6e, 1.0: `atencao_na_turma` é só do professor, com `turma_vinculada` nas três ações; coordenação, rede e aluno, `nunca`, célula a célula (D88; regra 10, item 8)', () => {
+    expect(RECURSOS.atencao_na_turma).toEqual(['ler', 'ler_ficha', 'ler_evolucao'])
+    expect(MATRIZ.professor.atencao_na_turma.ler).toBe('turma_vinculada')
+    expect(MATRIZ.professor.atencao_na_turma.ler_ficha).toBe('turma_vinculada')
+    expect(MATRIZ.professor.atencao_na_turma.ler_evolucao).toBe('turma_vinculada')
+    expect(MATRIZ.coordenador.atencao_na_turma.ler).toBe('nunca')
+    expect(MATRIZ.coordenador.atencao_na_turma.ler_ficha).toBe('nunca')
+    expect(MATRIZ.coordenador.atencao_na_turma.ler_evolucao).toBe('nunca')
+    expect(MATRIZ.rede.atencao_na_turma.ler).toBe('nunca')
+    expect(MATRIZ.rede.atencao_na_turma.ler_ficha).toBe('nunca')
+    expect(MATRIZ.rede.atencao_na_turma.ler_evolucao).toBe('nunca')
+    expect(MATRIZ.aluno.atencao_na_turma.ler).toBe('nunca')
+    expect(MATRIZ.aluno.atencao_na_turma.ler_ficha).toBe('nunca')
+    expect(MATRIZ.aluno.atencao_na_turma.ler_evolucao).toBe('nunca')
+  })
+
   it('alcanceDe devolve a célula, e nunca para papel, recurso ou ação que a matriz não declara', () => {
     expect(alcanceDe('professor', 'turma', 'ler')).toBe('turma_vinculada')
     expect(alcanceDe('responsavel', 'turma', 'ler')).toBe('nunca')

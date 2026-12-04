@@ -5,11 +5,11 @@
 
 ## Lista
 
-- [ ] **1.0 — A regra da D88, o piso de 3 e a permissão, em código puro**
-  - [ ] 1.1 Contratos das três rotas, constantes, `contagemProjetadaSchema` e `pisoDeTres` em `packages/shared`
-  - [ ] 1.2 Recurso `atencao_na_turma` na matriz: professor `turma_vinculada`, os outros `nunca`
-  - [ ] 1.3 `abaixoDaMetade` e `atividadesDevidas` em `packages/core`
-  - [ ] 1.4 Testes: as fronteiras da D88, a atividade devida, o piso e as nove células `nunca`
+- [x] **1.0 — A regra da D88, o piso de 3 e a permissão, em código puro**
+  - [x] 1.1 Contratos das três rotas, constantes, `contagemProjetadaSchema` e `pisoDeTres` em `packages/shared`
+  - [x] 1.2 Recurso `atencao_na_turma` na matriz: professor `turma_vinculada`, os outros `nunca`
+  - [x] 1.3 `abaixoDaMetade` e `atividadesDevidas` em `packages/core`
+  - [x] 1.4 Testes: as fronteiras da D88, a atividade devida, o piso e as nove células `nunca`
 
 - [ ] **2.0 — A entrega lida por uma função só: `envioDaTentativa` no `packages/core`**
   - [ ] 2.1 `envioDaTentativa` e `venceu` saem de `minha-atividade.service.ts` para o `core`, sem mudar o corpo

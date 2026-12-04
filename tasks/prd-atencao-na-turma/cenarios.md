@@ -68,6 +68,10 @@
 | — | `Cache-Control: no-store` nas três rotas | integração | tirar o cabeçalho |
 | RF6 | AIA do diagnóstico, etapas 2 a 6 preenchidas ou **[advogado]**; `sinais-e-alertas.md` 1.4 item 6, 1.6 e 1.7 ponto 3; `docs/lgpd.md` | leitura (`conformidade-reviewer`) | — |
 
+Os contratos das três rotas, com os nomes e nulos da §4 da Tech Spec ("Nomes e nulos que a lista acima não escreve"), são
+provados na unidade, em `packages/shared/src/atividade/atencao.test.ts` (1.0): a ficha de quem saiu com `desde: null` e sem
+número, a linha `habilidade: null` na ficha, a entrega sem hora e sem correção, e o aluno de `/atencao` sem motivo recusado.
+
 ## 2. Isolamento e alcance
 
 Nas três rotas, cada caso responde `NAO_ENCONTRADO` igual ao id inexistente.
@@ -79,7 +83,7 @@ Nas três rotas, cada caso responde `NAO_ENCONTRADO` igual ao id inexistente.
 | Professora com vínculo encerrado na turma e aberto em outra; vínculo `pendente` ou `contestado` | ler vínculo sem `confirmado` |
 | Escola sem ano em curso | trocar `requireAnoEmCurso()` pelo último ano |
 | Ficha: `alunoId` de outra turma, de outra escola, de professor e inexistente | conferir só o vínculo da professora |
-| Coordenação, aluno e rede nas três rotas; e as nove células `nunca` (três papéis × três ações) em `packages/shared/src/permissao/matriz.test.ts` | dar `nominal_auditado` à coordenação ou `agregado` à rede |
+| Coordenação, aluno e rede nas três rotas; e as nove células `nunca` (três papéis × três ações) em `packages/shared/src/permissao/matriz.test.ts`, com a cópia à mão em `matriz.expectativa.ts` | dar `nominal_auditado` à coordenação ou `agregado` à rede |
 | `:id` e `:alunoId` malformados | `ParseUUIDPipe` cru |
 
 ## 3. Corrida
