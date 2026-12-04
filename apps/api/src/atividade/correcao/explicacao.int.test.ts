@@ -1,5 +1,5 @@
 import { runInContext, type RequestContext } from '@educa/core'
-import { artefatoResponseSchema, meuDiagnosticoResponseSchema, type PapelDeUsuario } from '@educa/shared'
+import { artefatoResponseSchema, conteudoDeAtividadeSchema, meuDiagnosticoResponseSchema, type PapelDeUsuario } from '@educa/shared'
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { normalizarTexto } from '../../../../../tools/demonstracao/conteudo-estequiometria.ts'
@@ -20,9 +20,10 @@ import {
   rotasDaAtividade,
   type RotasDaAtividade,
 } from '../../../test/atividade.fixture.js'
-import { montarEscolaComAssistente, NOME_DA_PROFESSORA_DE_TESTE, type EscolaComAssistente } from '../../../test/escola-assistente.fixture.js'
+import { dispararExecucao, execucaoTerminada, montarEscolaComAssistente, NOME_DA_PROFESSORA_DE_TESTE, type EscolaComAssistente } from '../../../test/escola-assistente.fixture.js'
+import { FilaDeIa } from '../../../test/fila-de-ia.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../../test/sessao.fixture.js'
-import { subirApi, type TestApi } from '../../../test/test-api.js'
+import { type TestApi } from '../../../test/test-api.js'
 import { ArtefatoRepository } from '../../artefato/artefato.repository.js'
 
 /**
@@ -33,6 +34,7 @@ import { ArtefatoRepository } from '../../artefato/artefato.repository.js'
 describe('a explicação da IA e o gabarito corrigido', () => {
   const bancada = new SessaoFixtures()
   const medidor = new MedidorDeTeste()
+  let fila: FilaDeIa
   let api: TestApi
   let rotas: RotasDaAtividade
 
@@ -97,12 +99,14 @@ describe('a explicação da IA e o gabarito corrigido', () => {
   }
 
   beforeAll(async () => {
-    api = await subirApi(medidor.medidor, { ambiente: { LIMITE_REQ_USUARIO_MIN: '2000', LIMITE_REQ_ESCOLA_MIN: '2000' } })
+    fila = await FilaDeIa.subir(medidor.medidor, { ambiente: { LIMITE_REQ_USUARIO_MIN: '2000', LIMITE_REQ_ESCOLA_MIN: '2000' } })
+    api = fila.api
     rotas = rotasDaAtividade(api)
   })
 
   afterAll(async () => {
-    await api.app.close()
+    await fila.ociosa()
+    await fila.fechar()
     await bancada.fechar()
   })
 
@@ -303,6 +307,66 @@ describe('a explicação da IA e o gabarito corrigido', () => {
         expect(gabarito).toContain(normalizarTexto('3. C — EM13CNT102'))
         expect(paginas.join(' ')).not.toContain(normalizarTexto(EXPLICACAO_DE_TESTE))
       }
+    })
+  })
+
+  describe('a versão adaptada pedida depois da correção (correção 2026-12-04-explicacao-na-adaptada)', () => {
+    // A frase é repetida por extenso de propósito, e não importada: o teste prende o texto que se grava e que o aluno lê.
+    const EXPLICACAO_RETIRADA = 'O gabarito desta questão foi corrigido por um professor da escola, e a explicação escrita pela IA para o gabarito anterior foi retirada.'
+    const doOriginal = (numero: number): string => `${EXPLICACAO_DE_TESTE} (questão ${String(numero)})`
+    const questoesDo = async (sessao: TestSessao, artefatoId: string) => conteudoDeAtividadeSchema.parse((await lerArtefato(sessao, artefatoId)).conteudo).questoes
+
+    /** A adaptação pela rota da professora, com o modelo falso: devolve a versão que nasceu e a entrega dela, ainda pendente. */
+    async function pedirAdaptada(escola: EscolaComAssistente, artefatoId: string): Promise<{ adaptadaId: string; entregaId: string }> {
+      const execucao = await execucaoTerminada(api, escola.professora, await dispararExecucao(api, escola.professora, `/v1/artefatos/${artefatoId}/adaptar`, { tipos: ['fonte_ampliada'] }))
+      expect(execucao).toMatchObject({ estado: 'concluida' })
+      return { adaptadaId: execucao.resultado?.artefatoId ?? '', entregaId: execucao.resultado?.entregaId ?? '' }
+    }
+
+    it('pedida depois da correção, a versão adaptada nasce sem a explicação escrita para o gabarito anterior: nem a professora nem o aluno a leem ao lado do novo', async () => {
+      const turma = await turmaNova()
+      const { escola } = turma
+      const artefatoId = await criarAtividade(bancada, escola)
+      await corrigirGabaritoNoBanco(bancada, escola, artefatoId, 2, 2)
+
+      const { adaptadaId, entregaId } = await pedirAdaptada(escola, artefatoId)
+
+      // O que a professora lê ao aprovar a versão: a questão corrigida no gabarito novo (C), com o aviso no lugar da explicação de B; as outras com a delas.
+      const daAdaptada = await questoesDo(escola.professora, adaptadaId)
+      expect(daAdaptada.map((questao) => questao.gabarito)).toEqual([0, 2, 2, 3, 0])
+      expect(daAdaptada.map((questao) => questao.explicacao)).toEqual([doOriginal(1), EXPLICACAO_RETIRADA, doOriginal(3), doOriginal(4), doOriginal(5)])
+      // O original não muda: o que o modelo escreveu fica.
+      expect((await questoesDo(escola.professora, artefatoId)).map((questao) => questao.explicacao)).toEqual([1, 2, 3, 4, 5].map(doOriginal))
+
+      expect((await rotas.pedir(escola.professora, 'POST', `/v1/entregas/${entregaId}/decidir`, { decisao: 'aprovar' })).status).toBe(200)
+      const id = await aprovada(turma, adaptadaId)
+      const lido = await lerDiagnostico(turma.ana, id)
+      expect(lido.questoes[1]).toMatchObject({ numero: 2, gabarito: 2, correta: true, explicacao: EXPLICACAO_RETIRADA, citacao: daAdaptada[1]?.citacao })
+      expect(JSON.stringify(lido.questoes[1])).not.toContain(EXPLICACAO_DE_TESTE)
+      // A questão 2 da versão não leva a marca de "escrita para o gabarito anterior": o efetivo que a tela da professora compara é o dela, e o aluno não recebe data de correção.
+      expect((await lerArtefato(escola.professora, adaptadaId)).gabaritoEfetivo?.[1]).toBe(daAdaptada[1]?.gabarito)
+      expect(lido.questoes[1]).not.toHaveProperty('gabaritoCorrigidoEm')
+      expect(lido.questoes[0]?.explicacao).toBe(doOriginal(1))
+    })
+
+    it('a questão que a professora corrigiu e devolveu ao gabarito do modelo fica com a explicação: ela foi escrita para ele', async () => {
+      const turma = await turmaNova()
+      const { escola } = turma
+      const artefatoId = await criarAtividade(bancada, escola)
+      // B → C → B na 2, e A → B na 5, que continua corrigida.
+      await corrigirGabaritoNoBanco(bancada, escola, artefatoId, 2, 2)
+      await corrigirGabaritoNoBanco(bancada, escola, artefatoId, 2, 1)
+      await corrigirGabaritoNoBanco(bancada, escola, artefatoId, 5, 1)
+
+      const { adaptadaId } = await pedirAdaptada(escola, artefatoId)
+
+      expect((await questoesDo(escola.professora, adaptadaId)).map((questao) => [questao.gabarito, questao.explicacao])).toEqual([
+        [0, doOriginal(1)],
+        [1, doOriginal(2)],
+        [2, doOriginal(3)],
+        [3, doOriginal(4)],
+        [1, EXPLICACAO_RETIRADA],
+      ])
     })
   })
 

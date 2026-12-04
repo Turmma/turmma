@@ -3,7 +3,7 @@ import { ErrorCode, conteudoDeAtividadeSchema, type AdaptacaoAplicada, type Cont
 import { EntregaRepository } from '../entrega/entrega.repository.js'
 import type { EntradaDaTarefa, ExecucaoCommand, ExecucaoLida, Preparado, SaidaDaTarefa } from '../ia/execucao-command.js'
 import { ArtefatoRepository } from './artefato.repository.js'
-import { atividadeNoGabaritoEfetivo, atividadeOriginal, exigirAdaptacaoFiel, exigirMaterialEmUso } from './conferencia.js'
+import { atividadeNoGabaritoEfetivo, atividadeOriginal, exigirAdaptacaoFiel, exigirMaterialEmUso, semAExplicacaoDoGabaritoAnterior } from './conferencia.js'
 
 /** O que a execução leu antes de chamar o modelo, e que a conclusão confere: o original, o que a professora pediu e o artefato de que partiu. */
 export interface LidoDaAdaptacao {
@@ -52,8 +52,11 @@ export class AdaptarAtividadeCommand implements ExecucaoCommand<EntradaDaTarefa<
     if (origem === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
     // O efetivo é relido aqui, com o artefato travado: a correção do gabarito toma a mesma trava (Tech Spec, seção 5.1). A que chegou **enquanto o modelo gerava** deixa a versão no gabarito de antes, e a conferência a recusa (`IA_SAIDA_INVALIDA`):
     // nenhuma versão nasce, nada vai à turma, e pedir a adaptação de novo lê o gabarito corrigido.
-    exigirAdaptacaoFiel(atividadeNoGabaritoEfetivo(atividadeOriginal(origem), await new ArtefatoRepository(tx).correcoesDoGabarito(origem.id)), adaptada.data, lido.adaptacao)
-    const artefatoId = await new ArtefatoRepository(tx).create({ turmaId: origem.turmaId, disciplinaId: origem.disciplinaId, conteudo: adaptada.data, execucaoId, origemId: origem.id })
+    const doModelo = atividadeOriginal(origem)
+    exigirAdaptacaoFiel(atividadeNoGabaritoEfetivo(doModelo, await new ArtefatoRepository(tx).correcoesDoGabarito(origem.id)), adaptada.data, lido.adaptacao)
+    // Na questão que um professor corrigiu, o que o modelo devolver como explicação não é gravado: ele pode repetir a antiga ou escrever outra, e nenhuma foi conferida por ninguém contra o gabarito novo.
+    const conteudo = semAExplicacaoDoGabaritoAnterior(doModelo, adaptada.data)
+    const artefatoId = await new ArtefatoRepository(tx).create({ turmaId: origem.turmaId, disciplinaId: origem.disciplinaId, conteudo, execucaoId, origemId: origem.id })
     // A entrega nasce pendente, aqui, junto da versão: ou ficam as duas, ou nenhuma.
     const entregaId = await new EntregaRepository(tx).createDaVersaoAdaptada({ turmaId: origem.turmaId, artefatoId, execucaoId })
     return { tipo: 'artefato', artefatoId, entregaId }

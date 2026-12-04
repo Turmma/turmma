@@ -877,6 +877,26 @@ describe('ferramentas e artefato', () => {
       expect(original.questoes.map((questao) => questao.gabarito)).toEqual([0, 1, 2, 3, 0])
     })
 
+    it('a explicação da questão corrigida não vai ao modelo, e a que ele escrever no lugar não é gravada; a das outras é a dele', async () => {
+      // A frase é repetida por extenso de propósito, e não importada: o teste prende o texto que se grava e que o aluno lê.
+      const EXPLICACAO_RETIRADA = 'O gabarito desta questão foi corrigido por um professor da escola, e a explicação escrita pela IA para o gabarito anterior foi retirada.'
+      const artefatoId = await criarAtividade(bancada, a)
+      await corrigirGabaritoNoBanco(bancada, a, artefatoId, 2, 2)
+      const doOriginal = conteudoDeAtividadeSchema.parse((await artefatoDe(a.professora, artefatoId)).conteudo).questoes.map((questao) => questao.explicacao)
+      const recebido: string[][] = []
+      const servicos = comProvedor(async ({ entrada }) => {
+        const { conteudo, adaptacao } = entrada as { conteudo: ConteudoDeAtividade; adaptacao: ConteudoDeAtividade['adaptacao'] }
+        recebido.push(conteudo.questoes.map((questao) => questao.explicacao))
+        return { ...conteudo, titulo: 'Versão com explicações do modelo', adaptacao, questoes: conteudo.questoes.map((questao, indice) => ({ ...questao, explicacao: `Explicação nova do modelo ${String(indice + 1)}` })) }
+      })
+      const { execucaoId } = await comoPessoa(a, a.professora, 'professor', () => servicos.artefatos.adaptar(artefatoId, { tipos: ['fonte_ampliada'], chaveEnvio: randomUUID() }))
+      const execucao = await execucaoTerminada(api, a.professora, execucaoId)
+      expect(execucao).toMatchObject({ estado: 'concluida', resultado: { tipo: 'artefato' } })
+      expect(recebido).toEqual([doOriginal.map((explicacao, indice) => (indice === 1 ? EXPLICACAO_RETIRADA : explicacao))])
+      const adaptada = conteudoDeAtividadeSchema.parse((await artefatoDe(a.professora, execucao.resultado?.artefatoId ?? '')).conteudo)
+      expect(adaptada.questoes.map((questao) => questao.explicacao)).toEqual([1, 2, 3, 4, 5].map((numero) => (numero === 2 ? EXPLICACAO_RETIRADA : `Explicação nova do modelo ${String(numero)}`)))
+    })
+
     it('o gabarito corrigido **enquanto o modelo gera** deixa a versão no gabarito de antes, e a conferência a recusa: nem a versão nem a entrega nascem', async () => {
       const artefatoId = await criarAtividade(bancada, a)
       const antes = [await contarNaEscola(bancada, 'artefato', a.escolaId), await contarNaEscola(bancada, 'entrega', a.escolaId)]

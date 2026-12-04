@@ -3,7 +3,7 @@ import type { AdaptacaoAplicada, ConteudoDeAtividade, ConteudoDePlanoDeAula, Que
 import type { TrechoComHabilidades } from '../material/trecho-search.js'
 import { describe, expect, it } from 'vitest'
 import { exigirCitacoesEntregues } from '../assistente/citacoes.js'
-import { anularHabilidadesForaDaSecao, atividadeNoGabaritoEfetivo, citacoesDoConteudo, exigirAdaptacaoFiel } from './conferencia.js'
+import { EXPLICACAO_RETIRADA, anularHabilidadesForaDaSecao, atividadeNoGabaritoEfetivo, citacoesDoConteudo, exigirAdaptacaoFiel, semAExplicacaoDoGabaritoAnterior } from './conferencia.js'
 
 const MATERIAL = '0190f5a0-0000-7000-8000-0000000000a1'
 const OUTRO_MATERIAL = '0190f5a0-0000-7000-8000-0000000000a2'
@@ -203,14 +203,23 @@ describe('a adaptação pedida depois de corrigir o gabarito (correcao-e-atencao
   // A questão 2 do original estava em D (3) e um professor a corrigiu para B (1).
   const corrigidas = [{ questao: 2, alternativa: 1 }]
 
-  it('a atividade vai ao modelo com o gabarito efetivo no lugar do que o modelo escreveu, e o resto é o do original', () => {
+  it('a atividade vai ao modelo com o gabarito efetivo no lugar do que o modelo escreveu, sem a explicação da questão que mudou de gabarito, e o resto é o do original', () => {
     const noEfetivo = atividadeNoGabaritoEfetivo(original, corrigidas)
     expect(noEfetivo.questoes.map((item) => item.gabarito)).toEqual([0, 1])
-    expect(noEfetivo.questoes.map((item) => ({ ...item, gabarito: 0 }))).toEqual(original.questoes.map((item) => ({ ...item, gabarito: 0 })))
+    expect(noEfetivo.questoes.map((item) => item.explicacao)).toEqual(['porque sim', EXPLICACAO_RETIRADA])
+    const semOQueMuda = (item: QuestaoObjetiva) => ({ ...item, gabarito: 0, explicacao: '' })
+    expect(noEfetivo.questoes.map(semOQueMuda)).toEqual(original.questoes.map(semOQueMuda))
     expect(noEfetivo.titulo).toBe(original.titulo)
     // Sem correção, é o original; o original não é alterado.
     expect(atividadeNoGabaritoEfetivo(original, [])).toEqual(original)
     expect(original.questoes[1]?.gabarito).toBe(3)
+  })
+
+  it('o que o modelo devolve como explicação da questão corrigida é trocado pelo aviso, e a das outras fica', () => {
+    const doModelo = adaptada(trocarQuestao(1, { gabarito: 1, explicacao: 'explicação que o modelo escreveu agora' }))
+    const gravada = semAExplicacaoDoGabaritoAnterior(original, doModelo)
+    expect(gravada.questoes.map((item) => item.explicacao)).toEqual(['porque sim', EXPLICACAO_RETIRADA])
+    expect(gravada).toEqual({ ...doModelo, questoes: [doModelo.questoes[0], { ...doModelo.questoes[1], explicacao: EXPLICACAO_RETIRADA }] })
   })
 
   it('a conferência compara com o efetivo: a versão que volta com o gabarito antigo é recusada, e a que o repete é aceita', () => {

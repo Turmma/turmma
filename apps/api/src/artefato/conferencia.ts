@@ -42,12 +42,25 @@ const mesmaHabilidade = (a: Habilidade | null, b: Habilidade | null): boolean =>
 
 const mesmosTipos = (a: readonly string[], b: readonly string[]): boolean => [...a].sort().join(',') === [...b].sort().join(',')
 
+/** O que a versão adaptada guarda no lugar da explicação da questão que não está mais no gabarito do modelo. Não diz quem corrigiu. */
+export const EXPLICACAO_RETIRADA = 'O gabarito desta questão foi corrigido por um professor da escola, e a explicação escrita pela IA para o gabarito anterior foi retirada.'
+
+/**
+ * A explicação foi escrita pela IA para o gabarito do artefato `original`: a questão de `conteudo` que está em **outro** gabarito a perde e leva `EXPLICACAO_RETIRADA`. A versão
+ * adaptada pedida depois da correção nasce no gabarito novo, e os leitores, que comparam o gabarito lido com o do artefato **dela**, não alcançariam a explicação antiga. A questão devolvida ao gabarito do modelo fica com a dele.
+ * As questões são comparadas **pela posição**: um `conteudo` que não saiu do próprio `original` (a saída do modelo) só pode entrar depois de `exigirAdaptacaoFiel`, que garante a mesma quantidade e a mesma ordem.
+ */
+export function semAExplicacaoDoGabaritoAnterior(original: ConteudoDeAtividade, conteudo: ConteudoDeAtividade): ConteudoDeAtividade {
+  return { ...conteudo, questoes: conteudo.questoes.map((questao, indice) => (questao.gabarito === original.questoes[indice]?.gabarito ? questao : { ...questao, explicacao: EXPLICACAO_RETIRADA })) }
+}
+
 /**
  * A atividade original **no gabarito efetivo** (correcao-e-atencao, 9.0; Tech Spec, seção 5.7): cada questão com o último gabarito que um professor corrigiu, ou o do modelo onde ninguém corrigiu. É o que a adaptação manda ao
- * modelo e o que `exigirAdaptacaoFiel` confere: a versão adaptada nasce com o gabarito de agora, e a que voltar com o antigo é `IA_SAIDA_INVALIDA`. O resto do conteúdo (a explicação inclusive) é o do original.
+ * modelo e o que `exigirAdaptacaoFiel` confere: a versão adaptada nasce com o gabarito de agora, e a que voltar com o antigo é `IA_SAIDA_INVALIDA`. Na questão que mudou de gabarito a explicação antiga também não vai ao modelo
+ * (`semAExplicacaoDoGabaritoAnterior`); o resto do conteúdo é o do original.
  */
 export function atividadeNoGabaritoEfetivo(original: ConteudoDeAtividade, correcoes: readonly RegistroDoGabarito[]): ConteudoDeAtividade {
-  return { ...original, questoes: comOGabarito(original.questoes, gabaritoEfetivo(gabaritoDoArtefato(original.questoes), correcoes)) }
+  return semAExplicacaoDoGabaritoAnterior(original, { ...original, questoes: comOGabarito(original.questoes, gabaritoEfetivo(gabaritoDoArtefato(original.questoes), correcoes)) })
 }
 
 /**
