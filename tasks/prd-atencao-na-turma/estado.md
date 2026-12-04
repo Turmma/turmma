@@ -1,8 +1,8 @@
 # Estado da execução — atencao-na-turma
 
 ## Agora
-- **Espero:** o `RELATÓRIO` do `Arquiteto` (andar da F6e), fase de partida `sem-techspec`, pedido em 04/12 13:00; ele para antes do `criar-tasks` enquanto o `retro.md` da F6d não está na branch. Em paralelo, a retro da F6d com o `Arquiteto 2`, no térreo (D86).
-- **Devo ainda:** com o `RELATÓRIO` da retro e o commit dela na `develop`, `git -C <andar> merge develop` e o push, com o andar limpo; depois, pedir ao `Arquiteto` a fase `sem-tarefas`. As propostas de código de processo que a retro mandar ao `TODO.md` partem como correção antes da primeira tarefa (passo 8, item 5).
+- **Espero:** aguardando o Joaquim no terminal do `Arquiteto` (desde 04/12 13:04: quatro perguntas da Tech Spec da F6e — suspensão do "Precisa de atenção", "Não enviou", RF3, piso); depois, o `RELATÓRIO` dele.
+- **Devo ainda:** retro da F6d feita (`ec9a5263`, develop) e trazida para a spec por merge. Antes da 1ª tarefa da F6e: as correções M1 (`--faltando`: arrow e REFERENCES) e M2 (varredura dos EXPLAIN) da retro, no `TODO.md`, numa linha ociosa (passo 8, item 5). Depois do `RELATÓRIO` do `Arquiteto` (Tech Spec), pedir a fase `sem-tarefas`.
 - **Base:** `spec/atencao-na-turma` em `1acc9aa7`
 
 ## Concluídas
