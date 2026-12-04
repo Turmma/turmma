@@ -5345,3 +5345,10 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 
 - [ ] (atencao-na-turma, 4.0, infra-guardian, 1ª, 04/12/2026) **Incluir `/atencao` no cenário de carga quando ele ganhar as telas do professor,** com a turma de 45 alunos: a medida da 4.3 foi no service, sem HTTP, na máquina de desenvolvimento (dono: Arquiteto)
 - [ ] (atencao-na-turma, 4.0, test-engineer, 1ª, 04/12/2026, para a retro da F6e) **O limite de 500 ms da medida de `/atencao` é impresso e não conferido no teste** (como a §7c da Tech Spec manda), e depende de alguém ler o número (`apps/api/src/atividade/atencao/atencao.int.test.ts`, "45 alunos e 40 atividades") (dono: Orquestrador, na retro)
+## Da correção 2026-12-04-pulso-parado-40-min-intermitente, fora dela
+
+- [ ] (correção `2026-12-04-pulso-parado-40-min-intermitente`, 04/12/2026) **A sobra de `test:e2e` ou `test:infra` ainda entra no limite de outros casos de prova:** a API de verdade grava uma queda no banco de teste, e a
+      integração rodada sozinha menos de uma hora depois, no mesmo banco, pode somá-la em casos que não limpam antes (`saida-da-aba`, `extensao`, `segunda-chamada`). Ver se o e2e e o infra devolvem o pulso (`guardarOPulso`) ao terminar, e deixar uma prova de que o
+      limite de prova do aluno nesses casos não depende da ordem dos arquivos: um limite errado ali é tempo de prova errado para o aluno, mesmo que só no teste (dono: Arquiteto)
+- [ ] (correção `2026-12-04-pulso-parado-40-min-intermitente`, test-engineer, 2ª, 04/12/2026) **O recorte da conferência da borda vai até o fim do arquivo:** em `apps/api/test/pulso-global.int.test.ts`, um `describe` posto depois do
+      "pela borda" no `rate-limit.int.test.ts`, com outra chamada a `guardarOPulso` ou a `devolverOPulso`, contaria como dela. Cortar também no `describe(` seguinte, ou conferir que a borda continua sendo o último (dono: Arquiteto)
