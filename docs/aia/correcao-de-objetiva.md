@@ -496,9 +496,12 @@ colegas** (D88; `packages/core/src/atividade/correcao-de-objetiva.test.ts`, "um 
 colegas fizeram"). "Quase todos acertaram" é fato da questão, com 90% de ao menos 5 corrigidos, e não destaca ninguém.
 
 **R6, explicação.** Onde o gabarito lido difere do do modelo, o aluno não recebe a explicação, o PDF não a imprime e a
-visualização a marca como escrita para o gabarito anterior (`correcao/explicacao.int.test.ts`). **Resto conhecido:** a
-versão adaptada pedida **depois** da correção herda a explicação do original sem marca; cobre-a só a aprovação humana da
-versão (`techspec.md`, seção 5.7; `TODO.md`).
+visualização a marca como escrita para o gabarito anterior (`correcao/explicacao.int.test.ts`). A versão adaptada pedida
+**depois** da correção não herda a explicação antiga: na questão em outro gabarito, ela não vai ao modelo, e a versão
+grava no lugar uma frase dizendo que um professor corrigiu o gabarito e que a explicação foi retirada
+(`correcao/explicacao.int.test.ts` e `artefato.int.test.ts`; `techspec.md`, seção 5.7). Essa frase é **texto do sistema**
+gravado no conteúdo de um artefato atribuído à execução de IA: na auditoria e no dossiê, o campo da explicação pode
+trazê-la no lugar do texto do modelo.
 
 **R7, contestação sem resposta.** As abertas aparecem por questão no lote e em contagem na lista de atividades da turma
 (`contestacao/recusa.int.test.ts`, "o lote conta por questão e a lista da turma conta o total…"), e o aluno lê que ainda não
