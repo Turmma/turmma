@@ -47,13 +47,13 @@
   - [ ] 7.4 Tetos, `truncada`, `no-store`
   - [ ] 7.5 Testes: RF3, RF4, o isolamento
 
-- [ ] **8.0 — Hoje: "menos de 3" nos sinais e na atenção humana**
-  - [ ] 8.1 `tituloDaAtencaoHumana` e `textoDaAtencaoHumana` com o piso
-  - [ ] 8.2 `falaDoGrupo` com o piso
-  - [ ] 8.3 O "Ver quem" segue com os nomes e o número exato
-  - [ ] 8.4 O texto antigo em `e2e/` e `docs/`
-  - [ ] 8.5 `docs/interface.md` 1.7 (Hoje, sinais)
-  - [ ] 8.6 Testes: 1, 2 e 3 alunos
+- [x] **8.0 — Hoje: "menos de 3" nos sinais e na atenção humana**
+  - [x] 8.1 `tituloDaAtencaoHumana` e `textoDaAtencaoHumana` com o piso
+  - [x] 8.2 `falaDoGrupo` com o piso
+  - [x] 8.3 O "Ver quem" segue com os nomes e o número exato
+  - [x] 8.4 O texto antigo em `e2e/` e `docs/`
+  - [x] 8.5 `docs/interface.md` 1.7 (Hoje, sinais)
+  - [x] 8.6 Testes: 1, 2 e 3 alunos
 
 - [ ] **9.0 — Alunos › "Precisam de atenção"**
   - [ ] 9.1 Leitura de `/atencao` na web, sob `DESEMPENHO_QUERY_KEY`

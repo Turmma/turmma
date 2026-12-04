@@ -33,10 +33,11 @@ import {
   porNome,
   QUANDO_O_TUTOR_AVISA,
   separarSinais,
-  textoDaAtencaoHumana,
+  TEXTO_DA_ATENCAO_HUMANA,
   textoDaHoraDoAviso,
   textoDoSinal,
   tituloDaAtencaoHumana,
+  tituloDaAtencaoHumanaNoPainel,
   trocasDeHoje,
 } from './sinais'
 
@@ -54,6 +55,7 @@ type SinalDeTrabalho = Exclude<Sinal, { tipo: 'atencao_humana' }>
  * - **A atenção humana** (D36) vem no alto, sem abrir painel: quantos alunos precisam de um adulto, a hora do aviso mais
  *   recente e o que fazer, **sem nome e sem o que foi dito**. O nome só aparece por ação explícita, "Ver quem".
  * - **Os sinais da turma** são a soma ("8 alunos travaram na questão 3"), sem nome de ninguém.
+ * - **O piso de 3** (atencao-na-turma, RF4): no aviso e nos grupos, 1 ou 2 alunos saem como "Menos de 3". O número exato é do painel.
  * - **O painel "O que o Tutor viu"** (`?ver=tutor`) é onde o nome chega: a atenção humana, os sinais por aluno e o uso do Tutor
  *   por aluno, em ordem de nome. Os sinais por aluno saem da mesma leitura que Hoje já fez, e só o uso espera o painel; com o
  *   painel fechado, nenhum nome vai à tela, e o uso sai da memória (`gcTime: 0`). Nada aqui abre a conversa de um aluno, e não
@@ -83,7 +85,7 @@ export default function TurmaHoje({ turmaId, aoPerderATurma }: { turmaId: string
   const botaoDoPainel = useRef<HTMLButtonElement>(null)
 
   const { atencao, trabalho } = separarSinais(sinais.data?.itens ?? [])
-  // O título e o texto no plural quando há mais de um aluno: os sinais repetidos de um aluno contam uma vez.
+  // Conta alunos, e não avisos: os sinais repetidos de um aluno contam uma vez.
   const alunosQuePrecisam = new Set(atencao.map((sinal) => sinal.aluno.id)).size
   const horaDoAviso = horaDoUltimoAviso(atencao)
   const grupos = sinais.data?.grupos ?? []
@@ -124,7 +126,7 @@ export default function TurmaHoje({ turmaId, aoPerderATurma }: { turmaId: string
               {tituloDaAtencaoHumana(alunosQuePrecisam)}
             </h2>
             {horaDoAviso !== undefined && <p className="min-w-0 text-sm break-words text-tinta">{textoDaHoraDoAviso(horaDoAviso)}</p>}
-            <p className="min-w-0 text-sm break-words text-tinta">{textoDaAtencaoHumana(alunosQuePrecisam)}</p>
+            <p className="min-w-0 text-sm break-words text-tinta">{TEXTO_DA_ATENCAO_HUMANA}</p>
             <div>
               <Button variante="secundario" onClick={openOPainel}>
                 Ver quem
@@ -295,7 +297,7 @@ interface PropsDoPainel {
   readonly lendoOsSinais: boolean
   readonly falhouOsSinais: boolean
   readonly atencao: readonly SinalDeAtencao[]
-  /** A contagem que o aviso de Hoje mostra: o painel diz o mesmo número, da mesma conta. */
+  /** A mesma contagem do aviso de Hoje: aqui ela sai exata, e no aviso com o piso de 3. */
   readonly alunosQuePrecisam: number
   readonly trabalho: readonly SinalDeTrabalho[]
   readonly titulosDasAtividades: Readonly<Record<string, string>>
@@ -356,7 +358,7 @@ function PainelDoTutor({ turmaId, lendoOsSinais, falhouOsSinais, atencao, alunos
           <section aria-label="Alunos que precisam de um adulto" className="flex min-w-0 flex-col gap-2 rounded-cartao border border-pendente bg-pendente-cx p-4">
             <h3 className="flex min-w-0 items-center gap-2 text-base font-semibold text-pendente">
               <HeartHandshake aria-hidden="true" size={18} strokeWidth={1.75} className="shrink-0" />
-              {tituloDaAtencaoHumana(alunosQuePrecisam)}
+              {tituloDaAtencaoHumanaNoPainel(alunosQuePrecisam)}
             </h3>
             <ul className="flex min-w-0 flex-col gap-1 text-tinta">
               {porNome(atencao, (sinal) => sinal.aluno.nome).map((sinal) => (
@@ -365,7 +367,7 @@ function PainelDoTutor({ turmaId, lendoOsSinais, falhouOsSinais, atencao, alunos
                 </li>
               ))}
             </ul>
-            <p className="min-w-0 text-sm break-words text-tinta">{textoDaAtencaoHumana(alunosQuePrecisam)}</p>
+            <p className="min-w-0 text-sm break-words text-tinta">{TEXTO_DA_ATENCAO_HUMANA}</p>
           </section>
         )}
 

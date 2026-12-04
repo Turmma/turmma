@@ -375,13 +375,16 @@ aberto, o pedido do diálogo), nunca nome de aluno, token nem código (regra 20,
 **Hoje** é a aba que a professora projeta em sala, e por isso nada nela diz o nome de um aluno: sinal, não
 conversa (regra 50, item 10; D34).
 
-- No alto, quando o Tutor mandou aluno procurar um adulto (D36), o aviso "3 alunos precisam de um adulto" (ou
-  "Um aluno precisa de um adulto"), com "Aviso mais recente: <hora>", o que fazer e o botão "Ver quem".
-  **Sem nome e sem o que foi dito.** O aviso que chega aos 15 s entra sem piscar, sem som e sem mover o foco
-  (`aria-live="polite"`; D59)
-- **"Sinais da turma"**: a soma, em falas do Tutor ("8 alunos travaram na questão 3"), sem nome de ninguém. Sem
-  sinal, o vazio diz o que o Tutor avisa e quando (regra 50, item 6). Os sinais são relidos a cada 15 s, só com
-  a aba à vista (não há WebSocket nesta fatia)
+- No alto, quando o Tutor mandou aluno procurar um adulto (D36), o aviso "3 alunos precisam de um adulto" (com 1
+  ou 2, **"Menos de 3 alunos precisam de um adulto"**), com "Aviso mais recente: <hora>", o que fazer, num texto só
+  e no plural, e o botão "Ver quem". **Sem nome e sem o que foi dito.** O aviso que chega aos 15 s entra sem piscar,
+  sem som e sem mover o foco (`aria-live="polite"`; D59)
+- **"Sinais da turma"**: a soma, em falas do Tutor ("8 alunos travaram na questão 3"; com 1 ou 2, **"Menos de 3
+  alunos travaram na questão 3"**, e o mesmo em quem pediu a resposta pronta e repetiu a dúvida), sem nome de
+  ninguém. Sem sinal, o vazio diz o que o Tutor avisa e quando (regra 50, item 6). Os sinais são relidos a cada
+  15 s, só com a aba à vista (não há WebSocket nesta fatia)
+- **O piso de 3** (atencao-na-turma, RF4; D88): como a aba é projetada, 1 ou 2 alunos nunca saem em número no
+  aviso e nas falas. O número exato fica no painel "Ver quem"
 - **"O que o Tutor faz sozinho, e o que você vê aqui"**, recolhido: as funções do Tutor, cada uma com o que faz
   sozinha e o que fica com a professora, o selo de suspensa pela coordenação, o bloco "Quando o Tutor avisa
   você" (travou, pediu a resposta pronta, repetiu a dúvida) e a frase de que a conversa de um aluno não abre
@@ -394,7 +397,8 @@ conversa (regra 50, item 10; D34).
   linha diz primeiro **"Esta questão não tem habilidade da BNCC associada."** e depois a contagem, falando "dessas questões"
   em vez de "desta habilidade". Ela conta no acerto e nunca se soma a uma habilidade com código
 - **O nome chega por ação explícita**: "Ver quem" e "Ver o uso do Tutor por aluno" abrem o painel "O que o
-  Tutor viu" (`?ver=tutor`), com a atenção humana (nome e hora, sem o que foi dito), os "Sinais por aluno" e o
+  Tutor viu" (`?ver=tutor`), com a atenção humana (o número exato no título, "Um aluno precisa de um adulto" ou
+  "2 alunos precisam de um adulto", e o nome e a hora de cada um, sem o que foi dito), os "Sinais por aluno" e o
   "Uso do Tutor pela turma" (as trocas do mês contra o pacote e, por aluno, as trocas de hoje, a última troca e
   em que ele estava), **em ordem de nome** e nunca por recência. Na célula das trocas de hoje, **à parte do "12 de 60"
   e só quando há**, a linha neutra "N perguntas que o Tutor não respondeu hoje" (RF5: a pergunta que o Tutor

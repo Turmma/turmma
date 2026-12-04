@@ -29,7 +29,7 @@ import {
   tituloDasOutras,
   tituloDosDestaques,
 } from './aprovar'
-import { QUANDO_O_TUTOR_AVISA, falaDoGrupo, horaDoUltimoAviso, textoDaAtencaoHumana, textoDaHoraDoAviso, textoDoSinal, tituloDaAtencaoHumana } from '../turmas/sinais'
+import { QUANDO_O_TUTOR_AVISA, TEXTO_DA_ATENCAO_HUMANA, falaDoGrupo, horaDoUltimoAviso, textoDaHoraDoAviso, textoDoSinal, tituloDaAtencaoHumana, tituloDaAtencaoHumanaNoPainel } from '../turmas/sinais'
 
 const id = (final: string) => `0190f5a0-0000-7000-8000-0000000000${final}`
 const destaque = (final: string, abertoEm: string | null = null) => ({ alunoId: id(final), nome: `Aluno sintético ${final}`, acertos: 1, total: 5, emBranco: 0, motivos: ['fora_do_historico' as const], abertoEm })
@@ -243,7 +243,8 @@ describe('Hoje (X3, 10.0): é diagnóstico, não nota — nenhum texto da aba fa
     const base = { id: id('s1'), aluno, criadoEm: '2026-10-05T13:00:00.000Z' }
     const textosDeHoje = [
       ...QUANDO_O_TUTOR_AVISA,
-      ...[1, 3].flatMap((alunos) => [tituloDaAtencaoHumana(alunos), textoDaAtencaoHumana(alunos)]),
+      ...[1, 3].flatMap((alunos) => [tituloDaAtencaoHumana(alunos), tituloDaAtencaoHumanaNoPainel(alunos)]),
+      TEXTO_DA_ATENCAO_HUMANA,
       textoDaHoraDoAviso(horaDoUltimoAviso([{ criadoEm: '2026-10-05T13:40:00.000Z' }]) ?? ''),
       ...(['travou', 'resposta_pronta', 'duvida_repetida'] as const).flatMap((tipo) => [
         falaDoGrupo({ tipo, atividadeAplicadaId: id('a1'), questao: 3, alunos: 8 }, referencias),
