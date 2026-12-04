@@ -1,11 +1,12 @@
 # Estado da execução — correcao-e-atencao
 
 ## Agora
-- **Espero:** o `RELATÓRIO` da linha 2, correção `2026-12-04-e2e-gabarito-perto-do-prazo`, 1ª tentativa, partida em 04/12: o censo do e2e (execução 47330162268, `78ba347`) achou `e2e/professor-gabarito.spec.ts:154` (22,7 s de 30, celular) e `:219` (20,8 s) acima de dois terços do prazo, num arquivo que a spec criou. Validação rodada 2: APROVADA em 04/12, sobre `78ba347b`; esteira verde em `78ba347`.
-- **Devo ainda:** depois do encontro, a esteira da correção verde e o censo de novo; a correção só muda `e2e/` e não tira asserção, então não pede validação nova (passo 8). Depois, `linhas.ts fechar`, o fechamento (ROADMAP `[x]`, techspec "implementada em 04/12/2026") e o pedido de pouso. A linha 1 não é andar do Maestri (o `floor create` falhou): depois do pouso, sai com `git worktree remove` e `git branch -d`; a linha 2, com `maestri floor delete "F6d correcao-e-atencao L2"`. No pedido de pouso, lembrar ao Joaquim a AIA da adaptação (1.7, 1.9), que diz o contrário do sistema (no `TODO.md`, dono dele). Os menores da validação e os 12 casos do censo fora da spec já estão no `TODO.md`.
-- **Base:** `spec/correcao-e-atencao` no commit do registro da validação (rodada 2)
+- **Espero:** a palavra do Joaquim para pousar a F6d na `develop` (parada do passo 7, item 6), aberta em 04/12. Esteira verde em `f9cf411` (execução 47339385121); validação rodada 2 APROVADA; censo: 7 casos, todos fora da spec, no `TODO.md`.
+- **Devo ainda:** com a palavra, o pouso do passo 8 (fetch e conferência da `develop`, árvores limpas, `npm audit --audit-level=high --omit=dev`, `maestri floor land`, push, `gh run watch` da esteira da `develop`). Depois: a linha 1 sai com `git worktree remove` e `git branch -d` (não é andar do Maestri); a linha 2, com `maestri floor delete "F6d correcao-e-atencao L2"`. Depois, a retro (`Arquiteto 2`) ao lado da próxima spec (D86).
+- **Base:** `spec/correcao-e-atencao` no commit de fechamento, depois de `f9cf411d`
 
 ## Concluídas
+- correção `2026-12-04-e2e-gabarito-perto-do-prazo` (linha 2, `f9cf411d`): só `e2e/professor-gabarito.spec.ts`, os casos :157 e :222 de ~14 s para 3 a 6 s; esteira verde; o censo de novo deu 7 casos, todos fora da spec.
 - correção `2026-12-02-entrega-escrita-na-recorrecao` (linha 1, `10139f62`): só o teste da guarda de entrega mudou; encontro em `c7df3e82`.
 | Tarefa | Commit | Modelo | Rodadas | Observação |
 |---|---|---|---|---|
@@ -29,6 +30,12 @@
 | correção M2 `2026-12-04-aprovar-com-correcao-suspensa` | `c795eed8` | Sonnet 5.5 | todos 2 (test-engineer, conformidade, tenancy, frontend, privacy, infra, revisor-geral) | linha 2; validação rodada 1; com tela (21 fotos); encontro em `396ae6a0`, com push; a AIA da adaptação (1.7, 1.9) contradiz o sistema, para o Joaquim no TODO.md |
 
 ## Esperando o Joaquim
+
+### 04/12 — F6d: pouso na `develop`
+Decisão: pousar a `spec/correcao-e-atencao` na `develop`, com o push.
+Contexto: 13 de 13 tarefas; validação rodada 2 APROVADA (`validacao.md`); esteira verde em `f9cf411` (47339385121); censo do e2e sem caso da spec. Nenhum commit `Fora do processo:`. Lembrete: a AIA da adaptação (1.7, 1.9) diz o contrário do sistema sobre a entrega pendente com a função suspensa (`TODO.md`, dono: Joaquim, antes do primeiro aluno real).
+Opções: A) pousar agora | B) esperar.
+Recomendo: A.
 
 ### 04/12 07:40 — F6d validação, rodada 1 (APROVADA COM RESSALVAS, dois maiores)
 Decisão: corrigir agora ou aceitar, uma a uma, as ressalvas M1 e M2 de `validacao.md` (seção 4).

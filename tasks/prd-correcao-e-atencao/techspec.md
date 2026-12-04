@@ -1,7 +1,7 @@
 # Tech Spec — Correção e atenção (F6d: a correção)
 
 **PRD:** `tasks/prd-correcao-e-atencao/prd.md` (RF1 a RF5; Turmas é a F6e, `tasks/prd-atencao-na-turma/prd.md`)
-**Status:** aprovada (revisão da spec, rodada 5)
+**Status:** implementada em 04/12/2026 (aprovada na revisão da spec, rodada 5, `revisao-spec.md`)
 
 Decidido pelo Joaquim (01/12/2026): o corte, o PRD §8 e §10, e o RF4.
 

@@ -685,7 +685,8 @@ prova que a contagem de saídas da aba não existe fora de avaliação nem somad
 23/11/2026); a discursiva e a redação, a F6c (dividida no PRD); a prova no papel (impressão, folha de resposta e
 leitura por foto), a F6b (D83).
 
-## F6d — `correcao-e-atencao` [~]
+## F6d — `correcao-e-atencao` [x]
+Concluída em 04/12/2026, validada em tasks/prd-correcao-e-atencao/validacao.md.
 **Depende de:** F6
 
 Cortada da F6 em 23/11/2026, pelo Joaquim, na Tech Spec dela: a F6 inteira dava 22 a 24 tarefas. O PRD já nasce
