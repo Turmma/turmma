@@ -13,7 +13,10 @@ Só nestas você para e espera o Joaquim:
    veto (e o resto do arquivo de um revisor com veto, o `mesa-de-revisao.md` e a seção 6 do
    `validador.md`), ou `criar-tasks`, `revisar-tarefa` ou `revisar-spec` (as skills que decidem a marcação de
    guardião), num bloco só, com a recomendação de cada uma (D86). No terminal do Arquiteto que roda a retro;
-5. decisão de produto;
+5. decisão de produto, e a linha `Para o Joaquim:` de um relatório (a contradição com uma decisão dele, a linha do
+   `TODO.md` com dono Joaquim): abra "Esperando o Joaquim" antes da próxima partida, ou, com a decisão delegada,
+   registre em "O que decidi sem perguntar", pela recomendação do Arquiteto; não espere a validação. Na F6d, a
+   contradição da AIA da 13.0 ficou no `TODO.md` e voltou como o M2 da validação;
 6. pouso na `develop`.
 
 E duas que são limite, não decisão: três reprovações seguidas do mesmo revisor na mesma tarefa, e

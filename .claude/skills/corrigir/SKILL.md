@@ -142,4 +142,5 @@ Teste que reproduz: <arquivo › nome> (vermelho antes, verde depois)
 Portão local: carimbo válido (<suítes>)
 Revisões: <linha do commit>
 Commit e push: <hash> em <branch>
+Para o Joaquim: <cada linha nova do TODO.md com dono Joaquim, ou documento que contradiz decisão dele | nenhuma>
 ```

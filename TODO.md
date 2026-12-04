@@ -3039,6 +3039,25 @@ repetem aqui.
       retro pendente na árvore, o próximo passo diz "trazer a develop com a retro antes do criar-tasks". Casos novos em
       `tools/processo/estado.test.ts`. Não trava nada: o texto do `/seguir` já cobre. Guardiões: `revisor-geral`, `test-engineer`
 
+## Da retrospectiva da F6d (correcao-e-atencao, 04/12/2026)
+
+`tasks/prd-correcao-e-atencao/retro.md`. Aceitas pelo Joaquim em 04/12/2026 ("aprovo"). Os avisos A1 a A3 já aplicados; M1 e M2
+entram por correção numa linha ociosa da F6e, antes da primeira tarefa dela (`/seguir`, passo 8, "A retro, ao lado da próxima spec",
+item 5).
+
+- [ ] (F6d, retro, M1) **O `--faltando` vê a comparação no corpo de uma arrow e o `REFERENCES` da migration.**
+      `tools/processo/mutacoes.ts`: lista também (a) a arrow sem chaves cujo corpo é comparação (`=> a === b`, com `<`, `<=`, `>`,
+      `>=`, `===` ou `!==` entre espaços), ao lado do `return-cmp`; (b) na migration `.sql`, a linha com `REFERENCES`, ao lado do
+      `CHECK`, do `TRIGGER` e do `WHEN`. Casos em `mutacoes.test.ts` com o `correcoes.findLast((correcao) => correcao.questao ===
+      indice + 1)` da 9.0 e a FK `gabarito_corrigido_artefato_do_ano_da_escola_fk` da 0073 (1.0). Na F6d, as duas linhas do grupo A.
+      Guardiões: `revisor-geral`, `test-engineer` e os que o `portao-local.ts revisores` pedir
+- [ ] (F6d, retro, M2) **Os `EXPLAIN` com volume em toda tabela da junção.** Correção que audita os ~27 `*.int.test.ts` com
+      `EXPLAIN` (`grep -rl -i explain --include='*.int.test.ts' apps packages infra`) e, nos que semeiam volume só na tabela medida
+      ou não semeiam, põe na transação desfeita o volume de toda tabela da junção, o `analyze` delas e o `expect` de que o volume
+      existe, como `2026-12-01-explain-extensao` e `2026-12-01-plano-da-trava-da-prova`. A prova não afrouxa; nada fica no banco.
+      Cinco correções do mesmo tipo em nove dias (23/11, 28/11 duas, 01/12 duas) e o C2 da F6b. Guardiões: `test-engineer`,
+      `infra-guardian`, `revisor-geral` e os que o `portao-local.ts revisores` pedir
+
 ## Da retrospectiva da F6b (prova-no-papel, 01/12/2026)
 
 `tasks/prd-prova-no-papel/retro.md`. Aceitas pelo Joaquim em 01/12/2026 ("aprovo"). Os avisos A1 a A9 e a M1 já aplicados; M2 a M5
