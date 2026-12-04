@@ -1,0 +1,28 @@
+# Índice dos achados das revisões
+
+Uma linha por rodada que exigiu alguma coisa. O texto inteiro está no arquivo do documento, nesta
+pasta (`<documento>.md`), no bloco com o mesmo fim. Escrito pelo hook `tools/processo/revisoes.ts`.
+Não edite à mão.
+
+Leia este índice antes de codar, e abra só os blocos que interessam à tarefa de agora.
+
+| Fim | Revisor | Rodada | Veredito | Documento | O que exigiu |
+|---|---|---|---|---|---|
+| 2026-12-04 13:12:57 | `frontend-reviewer` | 1ª | APROVADO | `revisao-spec` | Acrescentar em `cenarios.md` §4 os estados carregando, vazio ("Nenhuma correção aprovada ainda: aprove o lote de uma atividade para ver a evolução") e erro de… |
+| 2026-12-04 13:13:20 | `tenancy-guardian` | 1ª | APROVADO | `revisao-spec` | Techspec §5, passo 5: a ficha trata só o vínculo de aluno `confirmado` (ficha inteira), o `encerrado` e o usuário desativado (`saiuDaTurma`), e a ausência de… |
+| 2026-12-04 13:14:13 | `privacy-guardian` | 1ª | REPROVADO | `revisao-spec` | Tech Spec §4, linha de `/evolucao`, e §5 passo 6. O piso de 3 (decisão 4, RF4, D88 item 5) vale para |
+| 2026-12-04 13:15:09 | `conformidade-reviewer` | 1ª | REPROVADO | `revisao-spec` | Tech Spec §5 passo 3 (`atividadesDevidas`), §4 ("Entrega" na ficha) e `cenarios.md` §1 RF1. O "Não enviou" é calculado como "sem tentativa enviada". Mas quando… |
+| 2026-12-04 13:15:17 | `test-engineer` | 1ª | REPROVADO | `revisao-spec` | A corrida da `cenarios.md` §3 não tem ordem que chegue à cláusula, e não fica vermelha na troca. |
+| 2026-12-04 13:18:27 | `privacy-guardian` | 2ª | APROVADO | `revisao-spec` | §4 e §5.6: definir de quais pontos vem o `alunosCorrigidos` da habilidade. O mais coerente é contar só os alunos dos pontos que entram na soma, para que a… |
+| 2026-12-04 13:19:20 | `conformidade-reviewer` | 2ª | REPROVADO | `revisao-spec` | Tech Spec §5 passo 3, §7b e `cenarios.md` §1 RF1 (linha "tentativa começada e não enviada, sem correção"). |
+| 2026-12-04 13:20:01 | `test-engineer` | 2ª | REPROVADO | `revisao-spec` | Tetos pela metade (§4 da Tech Spec e `cenarios.md` §1, linha "Tetos"). |
+| 2026-12-04 13:22:16 | `conformidade-reviewer` | 3ª | APROVADO | `revisao-spec` | cenarios.md, precedentes: citar apps/api/src/atividade/atividade.int.test.ts:531 (encerrar com `correcao_de_objetiva` suspensa, por `suspensao_de_funcao`) como… |
+| 2026-12-04 13:23:32 | `test-engineer` | 3ª | REPROVADO | `revisao-spec` | Tech Spec §5.6, ainda sem resposta: de quais pontos sai `alunosAbaixoDaMetade` da habilidade. A correção da rodada 2 diz que "a habilidade soma só os pontos… |
+| 2026-12-04 13:26:15 | `test-engineer` | 4ª | REPROVADO | `revisao-spec` | O limite vencido é a cláusula nova da §5 passo 3, e o cenário dela não prova o que a cláusula diz (Tech Spec §5 passos 1 e 3, §4 "Entrega"; `cenarios.md` §1,… |
+| 2026-12-04 13:28:35 | `conformidade-reviewer` | 4ª | REPROVADO | `revisao-spec` | Tech Spec §5 passo 3, `tasks/prd-atencao-na-turma/techspec.md:71-72`: a janela declarada "cerca de 1 min" é falsa, e isso gera um fato falso numa marcação de… |
+| 2026-12-04 13:29:40 | `test-engineer` | 5ª | REPROVADO | `revisao-spec` | O `enviada_em` de uma tentativa vencida só é gravado quando a aplicação inteira é encerrada. Quem grava é `registrarVencidas`, chamado só em `encerrarProva` e… |
+| 2026-12-04 13:31:44 | `conformidade-reviewer` | 5ª | APROVADO | `revisao-spec` | techspec.md §7b, "Suspensão": hoje diz que conta como entrega "na encerrada, quem começou a prova". Falta o outro caso da §5.3: na segunda chamada aberta, a… |
+| 2026-12-04 13:32:41 | `test-engineer` | 6ª | REPROVADO | `revisao-spec` | `cenarios.md` §1, RF1, linha do "limite base vencido": a mutação "`enviadaEm` = `limite_base_em`" não morre. |
+| 2026-12-04 13:35:23 | `test-engineer` | 7ª | REPROVADO | `revisao-spec` | `cenarios.md` RF1, linha 29 (pulso parado), e o "Idem" das linhas 28 e 29. A linha fica vermelha pelo motivo errado ou a mutação sobrevive. |
+| 2026-12-04 13:37:44 | `test-engineer` | 8ª | REPROVADO | `revisao-spec` | `cenarios.md:30`, o par oposto do pulso: a mutação declarada não morre com esse cenário. |
+| 2026-12-04 13:39:12 | `test-engineer` | 9ª | APROVADO | `revisao-spec` | `cenarios.md:30`: dizer o que se verifica nas duas pontas. Na lista, sem `nao_enviou`; na ficha, `enviou` com `enviadaEm` igual ao limite base. Hoje a linha… |
