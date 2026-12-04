@@ -5336,3 +5336,11 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 ## Da atencao-na-turma, tarefa 2.0, fora dela
 
 - [ ] (atencao-na-turma, 2.0, test-engineer, 1ª, 04/12/2026) **`venceu` é exportado pelo `core`, e uma cópia local dele em `apps/` passaria pela guarda** (`tools/guardas/envio-da-tentativa-unico.ts` só procura o nome `envioDaTentativa`) (dono: Arquiteto)
+
+## Da correção 2026-12-04-pulso-parado-40-min-intermitente, fora dela
+
+- [ ] (correção `2026-12-04-pulso-parado-40-min-intermitente`, 04/12/2026) **A sobra de `test:e2e` ou `test:infra` ainda entra no limite de outros casos de prova:** a API de verdade grava uma queda no banco de teste, e a
+      integração rodada sozinha menos de uma hora depois, no mesmo banco, pode somá-la em casos que não limpam antes (`saida-da-aba`, `extensao`, `segunda-chamada`). Ver se o e2e e o infra devolvem o pulso (`guardarOPulso`) ao terminar, e deixar uma prova de que o
+      limite de prova do aluno nesses casos não depende da ordem dos arquivos: um limite errado ali é tempo de prova errado para o aluno, mesmo que só no teste (dono: Arquiteto)
+- [ ] (correção `2026-12-04-pulso-parado-40-min-intermitente`, test-engineer, 2ª, 04/12/2026) **O recorte da conferência da borda vai até o fim do arquivo:** em `apps/api/test/pulso-global.int.test.ts`, um `describe` posto depois do
+      "pela borda" no `rate-limit.int.test.ts`, com outra chamada a `guardarOPulso` ou a `devolverOPulso`, contaria como dela. Cortar também no `describe(` seguinte, ou conferir que a borda continua sendo o último (dono: Arquiteto)
