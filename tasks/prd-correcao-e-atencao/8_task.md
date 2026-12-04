@@ -15,7 +15,11 @@ abertas; o aluno lê, no `meu-diagnostico`, a contestação dele com a `situacao
 - `prd.md` RF4, §8 (o aluno não vê quem decidiu)
 - `apps/api/src/atividade/minha-atividade/minha-atividade.service.ts` (o `meu-diagnostico`; a 9.0 já mexeu nele)
 - `apps/api/src/atividade/correcao/correcao.service.ts` (o `GET …/correcao`)
-- 7.0: `apps/api/src/atividade/contestacao/`
+- 7.0: `apps/api/src/atividade/contestacao/`. A resposta do `POST …/contestacoes` monta a `situacao` à mão em
+  `contestacao.service.ts` (`aceita_esperando` na que nasce aceita, `aberta` na outra, os dois únicos valores de quem
+  acabou de nascer): ao criar a função da §5.5, decidir se ele passa a chamá-la
+- `techspec.md` §3 ("A aceita assina com o autor da correção"): a aceita semeada por SQL tem `decidida_por` = o
+  `corrigido_por` do `gabarito_corrigido` ligado, senão o gatilho da `0074` a recusa (23514)
 
 ## Subtarefas
 

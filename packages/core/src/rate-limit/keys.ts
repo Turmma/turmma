@@ -56,6 +56,12 @@ export const PREFIXO_LIMITE_COMECAR_PROVA = 'rl:comecar-prova'
  */
 export const PREFIXO_LIMITE_SAIDA_DA_ABA = 'rl:saida-da-aba'
 
+/**
+ * O limite de contestar uma questão (`rl:contestacao`, correcao-e-atencao, 7.0; Tech Spec §7c): 30 por minuto **por aluno**, num balde próprio, além do limite de usuário e de escola do F0, e a que responde `JA_CONTESTADA` também conta. Por usuário e nunca por
+ * IP (regra 80, item 1): os alunos de um laboratório contestam do mesmo IP.
+ */
+export const PREFIXO_LIMITE_CONTESTACAO = 'rl:contestacao'
+
 /** O semáforo das prévias e gravares simultâneos de uma escola (`sem:importacao:{escolaId}`, F2, tarefa 5.0). */
 export const PREFIXO_VAGAS_DA_IMPORTACAO = 'sem:importacao'
 

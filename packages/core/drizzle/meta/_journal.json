@@ -519,6 +519,13 @@
       "when": 1796153534362,
       "tag": "0073_gabarito_corrigido",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1796354602631,
+      "tag": "0074_contestacao_aceita_pelo_autor_da_correcao",
+      "breakpoints": true
     }
   ]
 }

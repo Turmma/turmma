@@ -48,11 +48,11 @@ F6d-b (a contestação) foi oferecido; o Joaquim manteve uma spec só (pelo Orqu
   - [x] 6.4 A métrica e a medida dos 2 s (techspec §10)
   - [x] 6.5 Testes
 
-- [ ] **7.0 — O aluno contesta uma questão marcando a alternativa que acha certa**
-  - [ ] 7.1 `POST …/contestacoes`, com a trava
-  - [ ] 7.2 O nascimento `aceita` ou `aberta`; `JA_CONTESTADA`
-  - [ ] 7.3 O limite por aluno
-  - [ ] 7.4 Testes
+- [x] **7.0 — O aluno contesta uma questão marcando a alternativa que acha certa**
+  - [x] 7.1 `POST …/contestacoes`, com a trava
+  - [x] 7.2 O nascimento `aceita` ou `aberta`; `JA_CONTESTADA`
+  - [x] 7.3 O limite por aluno
+  - [x] 7.4 Testes
 
 - [ ] **8.0 — O professor lista e recusa com justificativa, e o aluno lê a situação da contestação**
   - [ ] 8.1 `GET …/contestacoes` e `POST /v1/contestacoes/:id/recusar`

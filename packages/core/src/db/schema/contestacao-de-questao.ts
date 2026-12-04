@@ -18,8 +18,9 @@ import { tentativaAtividade } from './tentativa-atividade.js'
  *   `contestacao_de_questao_aceita_com_gabarito`: **aceita se e só se há `gabarito_corrigido_id`** (a aceita é ligada à correção que a atendeu); check
  *   `contestacao_de_questao_recusada_com_justificativa`: recusada se e só se há justificativa, de 8 a 500 caracteres (os mesmos limites da rejeição da
  *   entrega). A justificativa é texto do professor ao aluno sobre a questão: nunca em log nem em auditoria.
- * - `decidida_por` é conferido pelo gatilho `contestacao_de_questao_decidida_por_da_equipe` (`exigir_equipe_da_escola`), sem FK: a eliminação do professor
- *   não apaga a decisão. Na aceita é o professor que corrigiu o gabarito.
+ * - `decidida_por` não tem FK: a eliminação do professor não apaga a decisão. Quem a confere é um de dois gatilhos (migration 0074): na **recusada**,
+ *   `contestacao_de_questao_decidida_por_da_equipe` (`exigir_equipe_da_escola`); na **aceita**, `contestacao_de_questao_aceita_pelo_autor_da_correcao`, que exige o
+ *   `corrigido_por` do `gabarito_corrigido` ligado, também se ele foi eliminado depois (quem decidiu foi quem corrigiu).
  * - Índices pelo escopo (regra 80, item 8): `(escola_id, atividade_aplicada_id, estado)` para as abertas de uma aplicação, e `(escola_id, aluno_id)`
  *   para a eliminação do aluno e o arquivo do titular.
  */

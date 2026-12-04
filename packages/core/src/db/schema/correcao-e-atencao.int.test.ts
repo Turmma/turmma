@@ -476,6 +476,40 @@ describe('a correção do gabarito no banco: o que a migration 0073 recusa', () 
       await expect(contestacao(c, aplicacao, { questao: 2 })).resolves.toMatch(/^[0-9a-f-]{36}$/)
     })
 
+    it('a aceita é assinada por quem fez a correção ligada, desde a 0074: outro professor da escola, o registro de outro autor e a troca só do registro dão 23514; quem corrigiu passa', async () => {
+      const c = await novoCenario()
+      const aplicacao = await novaAplicacao(c)
+      await novaTentativa(c, aplicacao)
+      const artefatoId = await novoArtefato(c)
+      const colega = await novoUsuario(c.escolaId, 'professor')
+      const doProfessor = await gabarito(c, artefatoId)
+      const doColega = await gabarito(c, artefatoId, { questao: 4, corrigido_por: colega })
+      const recusado = { codigo: '23514', restricao: 'contestacao_de_questao_aceita_pelo_autor_da_correcao' }
+      // O colega é da equipe da escola: o que o recusa é não ter sido ele a corrigir.
+      expect(await recusa(contestacao(c, aplicacao, { ...ACEITA(c, doProfessor), decidida_por: colega }))).toEqual(recusado)
+      // O professor corrigiu um registro, mas não o que a linha liga.
+      expect(await recusa(contestacao(c, aplicacao, ACEITA(c, doColega)))).toEqual(recusado)
+      const aceita = await contestacao(c, aplicacao, ACEITA(c, doProfessor))
+      expect(await recusa(cliente.query('update contestacao_de_questao set decidida_por = $2 where id = $1', [aceita, colega]))).toEqual(recusado)
+      expect(await recusa(cliente.query('update contestacao_de_questao set gabarito_corrigido_id = $2 where id = $1', [aceita, doColega]))).toEqual(recusado)
+      // A aberta que passa a aceita (a correção do gabarito) também é conferida, e a assinada por quem corrigiu entra.
+      const aberta = await contestacao(c, aplicacao, { questao: 4 })
+      const aceitar = (decididaPor: string) => cliente.query("update contestacao_de_questao set estado = 'aceita', decidida_por = $2, decidida_em = now(), gabarito_corrigido_id = $3 where id = $1", [aberta, decididaPor, doColega])
+      expect(await recusa(aceitar(c.professorId))).toEqual(recusado)
+      await expect(aceitar(colega)).resolves.toMatchObject({ rowCount: 1 })
+    })
+
+    it('o autor da correção que saiu do cadastro continua assinando a aceita, desde a 0074; a recusada assinada por ele, não', async () => {
+      const c = await novoCenario()
+      const aplicacao = await novaAplicacao(c)
+      await novaTentativa(c, aplicacao)
+      const eliminado = await novoUsuario(c.escolaId, 'professor')
+      const dele = await gabarito(c, await novoArtefato(c), { corrigido_por: eliminado })
+      await cliente.query('delete from usuario where escola_id = $1 and id = $2', [c.escolaId, eliminado])
+      await expect(contestacao(c, aplicacao, { questao: 1, ...ACEITA(c, dele), decidida_por: eliminado })).resolves.toMatch(/^[0-9a-f-]{36}$/)
+      expect(await recusa(contestacao(c, aplicacao, { questao: 2, ...RECUSADA(c, 'A resposta certa é a do gabarito.'), decidida_por: eliminado }))).toEqual({ codigo: '23503', restricao: 'contestacao_de_questao_decidida_por_da_escola_fk' })
+    })
+
     it('apagar a tentativa leva a contestação, e a de outro aluno na mesma aplicação fica', async () => {
       const c = await novoCenario()
       const aplicacao = await novaAplicacao(c)

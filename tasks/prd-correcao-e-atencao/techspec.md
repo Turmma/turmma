@@ -41,6 +41,19 @@ atividade_aplicada   + índice (escola_id, artefato_id)
   contestação decidida tem autor e data; `aceita` ⇔ `gabarito_corrigido_id`; `recusada` ⇔ justificativa.
 - FKs compostas com escola e ano (também `gabarito_corrigido_id`); a contestação para a tentativa, `on delete cascade`. Autor pelo gatilho
   `exigir_equipe_da_escola`, sem FK: a eliminação do professor não apaga o gabarito que vale.
+- **A aceita assina com o autor da correção** (bloqueio da 7.0, alternativa A, decidida pelo Joaquim em 04/12). Na contestação
+  `aceita`, `decidida_por` é o `corrigido_por` do `gabarito_corrigido` ligado, **também se ele foi eliminado depois**; o
+  banco confere a igualdade, e não a equipe de hoje. Migration `0074` (da 7.0), à mão: o gatilho
+  `contestacao_de_questao_decidida_por_da_equipe` passa a valer só sem `gabarito_corrigido_id` (`WHEN (NEW.decidida_por IS
+  NOT NULL AND NEW.gabarito_corrigido_id IS NULL)`, a recusada, como hoje); entra o gatilho de restrição
+  `contestacao_de_questao_aceita_pelo_autor_da_correcao`, `AFTER INSERT OR UPDATE OF escola_id, ano_letivo_id,
+  decidida_por, gabarito_corrigido_id`, `WHEN (NEW.gabarito_corrigido_id IS NOT NULL)`, com uma função que exige o
+  `gabarito_corrigido` da mesma escola e ano, com esse id e `corrigido_por = NEW.decidida_por`; senão, `check_violation`
+  (23514) com essa restrição, sem valor na mensagem. O check `contestacao_de_questao_decisao_registrada` não muda. O
+  `corrigido_por` já foi conferido como equipe quando o registro entrou (`gabarito_corrigido_corrigido_por_da_equipe`), e
+  nenhum caminho o altera depois. A aceita da 6.0 (`gabarito.repository.ts`) já grava `decidida_por` = `corrigido_por` = o
+  usuário da sessão. O id do eliminado fica em mais uma linha, como no `gabarito_corrigido` e na auditoria; o aluno não o
+  vê (§7, D85), e o arquivo do titular já o deixa `fora`.
 - Migration à mão: checks com `NOT VALID` e `VALIDATE`; os dois índices parciais criados
   antes de o antigo sair. Sem `CONCURRENTLY`: `entrega` e `atividade_aplicada` têm centenas de linhas por escola (a
   tarefa registra a contagem). `validacao_do_lote` não muda; o `apresentado` (`jsonb`) ganha campos opcionais (§4).
@@ -106,7 +119,11 @@ da aplicação, a turma, o estado do lote e a contagem de contestações, sem al
 4. **Rejeitar** o recorrigido: o aprovado continua; `gabaritoDesatualizado` fica verdadeiro e oferece "Corrigir de novo".
 5. **Contestar.** Trava a aplicação em `for share`; exige correção do aluno em lote `aprovada`, a questão na atividade e
    a alternativa diferente do gabarito do lote. Se o efetivo já difere do lote e é a alternativa marcada, nasce `aceita`, com o
-   último `gabarito_corrigido`. `insert … on conflict do nothing`; sem linha, `JA_CONTESTADA`. A `situacao`, na leitura, pela alternativa
+   último `gabarito_corrigido`, assinada pelo autor dele (`decidida_por` = `corrigido_por`, `decidida_em` = o `now()` do
+   insert), também se ele foi eliminado ou desativado: quem decidiu foi quem corrigiu (§3). Nunca o professor da turma nem o
+   usuário da sessão. Sem `gabarito_corrigido` na questão nasce `aberta`, mesmo que o gabarito do lote difira do artefato e
+   ela marque o efetivo: a `aceita` exige o registro que a assina (`contestacao_de_questao_aceita_com_gabarito`).
+   `insert … on conflict do nothing`; sem linha, `JA_CONTESTADA`. A `situacao`, na leitura, pela alternativa
    marcada: aceita e no lote vigente, `aceita_valendo`; aceita e só no efetivo, `aceita_esperando`; aceita e em nenhum,
    `aceita_corrigida_de_novo`; recusada e no lote vigente, `recusada_e_corrigida`; senão, o estado.
 6. **Recusar.** `update … where estado = 'aberta'`; sem linha, `CONTESTACAO_JA_DECIDIDA`; auditoria

@@ -11,6 +11,7 @@ import { isRouteWithoutSessao } from '../identidade/route-without-sessao.js'
 import { requestToken } from '../identidade/request-token.js'
 import { extractBearerToken, verifyOperadorToken, type VerifiedOperadorToken } from '../identidade/verify-token.js'
 import { COMECAR_PROVA_RATE_LIMIT_KEY } from './comecar-prova-rate-limit.decorator.js'
+import { CONTESTACAO_RATE_LIMIT_KEY } from './contestacao-rate-limit.decorator.js'
 import { IMPORTACAO_RATE_LIMIT_KEY } from './importacao-rate-limit.decorator.js'
 import { SAIDA_DA_ABA_RATE_LIMIT_KEY } from './saida-da-aba-rate-limit.decorator.js'
 import { clientIp, retryAfterSeconds } from './keys.js'
@@ -122,6 +123,15 @@ export class RateLimitGuard implements CanActivate {
       const daSaida = await this.limitador.consumeDaSaidaDaAba(token.usuarioId)
       if (!daSaida.aceita) {
         throw new DomainException(ErrorCode.LIMITE_EXCEDIDO, undefined, retryAfterSeconds(daSaida.msAteLiberar))
+      }
+    }
+    // Contestar uma questão (`@ContestacaoRateLimit`) conta ainda no balde próprio `rl:contestacao`, por aluno.
+    if (!anonima && this.reflector.getAllAndOverride<boolean | undefined>(CONTESTACAO_RATE_LIMIT_KEY, alvos) === true) {
+      const token = requestToken(requisicao)
+      if (token === undefined) throw new DomainException(ErrorCode.NAO_AUTENTICADO)
+      const daContestacao = await this.limitador.consumeDaContestacao(token.usuarioId)
+      if (!daContestacao.aceita) {
+        throw new DomainException(ErrorCode.LIMITE_EXCEDIDO, undefined, retryAfterSeconds(daContestacao.msAteLiberar))
       }
     }
     return true

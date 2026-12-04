@@ -108,6 +108,7 @@ const ROTAS: readonly Rota[] = [
   },
   { nome: 'POST /v1/atividades-aplicadas/:id/enviar', papel: 'aluno', outro: 'professor', metodo: 'POST', caminho: (id) => `/v1/atividades-aplicadas/${id}/enviar`, parametro: true, corpo: {}, corpoInvalido: { forcar: true }, semCorpo: 'aceito' },
   { nome: 'GET /v1/atividades-aplicadas/:id/meu-diagnostico', papel: 'aluno', outro: 'professor', metodo: 'GET', caminho: (id) => `/v1/atividades-aplicadas/${id}/meu-diagnostico`, parametro: true },
+  { nome: 'POST /v1/atividades-aplicadas/:id/contestacoes', papel: 'aluno', outro: 'professor', metodo: 'POST', caminho: (id) => `/v1/atividades-aplicadas/${id}/contestacoes`, parametro: true, corpo: { questao: 1, alternativa: 0 }, corpoInvalido: { questao: 1, alternativa: 0, ...A_MAIS() }, semCorpo: 'recusado' },
   { nome: 'GET /v1/artefatos', papel: 'professor', outro: 'aluno', metodo: 'GET', caminho: () => '/v1/artefatos', consulta: '?limite=10', consultaInvalida: `?${CONSULTA_A_MAIS()}` },
   { nome: 'GET /v1/artefatos/:id', papel: 'professor', outro: 'aluno', metodo: 'GET', caminho: (id) => `/v1/artefatos/${id}`, parametro: true },
   { nome: 'PATCH /v1/artefatos/:id', papel: 'professor', outro: 'aluno', metodo: 'PATCH', caminho: (id) => `/v1/artefatos/${id}`, parametro: true, corpo: { titulo: 'Outro título' }, corpoInvalido: { titulo: '' } },

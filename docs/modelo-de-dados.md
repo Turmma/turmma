@@ -741,7 +741,8 @@ O que a fatia tem de diferente do desenho definitivo, e por quê:
   aprovada por pessoa na governança; nunca é o lote da tela. `corrigido_por` não tem FK (a eliminação do professor não apaga o gabarito que vale; o gatilho
   `exigir_equipe_da_escola` confere o autor) e o registro é `registro_de_decisao`. **`ContestacaoDeQuestao`** é `trabalho_do_aluno`: o aluno diz qual
   alternativa acha certa (lista fechada, sem texto), uma por aluno, aplicação e questão; sai com a tentativa (`on delete cascade`) e entra no arquivo do
-  titular nas duas versões, sem quem decidiu. A aceita é ligada à correção que a atendeu (`aceita` se e só se há `gabarito_corrigido_id`), e a recusada leva
+  titular nas duas versões, sem quem decidiu. A aceita é ligada à correção que a atendeu (`aceita` se e só se há `gabarito_corrigido_id`) e assinada pelo autor dela
+  (`decidida_por` = `corrigido_por`, conferido por gatilho, também com o autor eliminado), e a recusada leva
   a justificativa do professor, de 8 a 500 caracteres.
 - **Não existe `Nota`** (D46). `Correcao` é o diagnóstico formativo de objetiva, por aluno e por lote; `AtividadeAplicada`,
   `TentativaAtividade` e `RespostaAtividade` são a `Avaliacao`, a `Aplicacao` e a `Resposta`, finas, só para objetiva online.

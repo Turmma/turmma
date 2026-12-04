@@ -5178,6 +5178,13 @@ Menores da validação (`tasks/prd-prova-no-papel/validacao.md`, rodadas 1 e 2) 
 - [ ] (correcao-e-atencao, 6.0, revisor-geral, rodada 2, 02/12) **Dizer no runbook ou na AIA que nenhum outro caminho pode subir a trava da aplicação de `for share` para `for update` nem reabrir uma encerrada** (docblock de `#lock`), junto da linha da janela de suspensão (dono: quem implementar a 13.0, subtarefa 13.5)
 - [ ] (correcao-e-atencao, 6.0, test-engineer, rodada 2, 02/12) **O caso do `EXPLAIN` das aplicações do artefato exige `artefato_pkey`, que depende do planejador:** se oscilar, aceitar no ramo do id a chave primária ou um índice composto que comece pela escola (dono: Implementador)
 
+## Da correcao-e-atencao, tarefa 7.0, fora dela
+
+- [ ] (correcao-e-atencao, 7.0, implementação) **`tools/processo/mutacoes.ts` passa o nome do caso cru ao `-t` do Vitest:** nome com parênteses vira grupo de expressão regular, nenhum caso roda e o bloco sai como "o teste continuou verde" em vez de recusado por nenhum caso ter rodado. Escapar o nome, ou recusar a corrida sem caso (dono: Orquestrador, correção de processo)
+- [ ] (correcao-e-atencao, 7.0, infra-guardian, rodada 1, 04/12) **Responder à `JA_CONTESTADA` repetida antes da trava**, se o reenvio da tela do aluno (12.0) gerar volume de verdade; hoje o balde de 30 por minuto limita o peso (dono: quem implementar a 12.0)
+- [ ] (correcao-e-atencao, 7.0, privacy-guardian, rodada 1, 04/12) **`docs/lgpd.md`, linha da contestação:** dizer que, na aceita, `decidida_por` é o `corrigido_por` do registro ligado, e que o id continua na linha depois de o professor ser eliminado; a regra está na `techspec.md` §3 e no `docs/modelo-de-dados.md` (dono: quem implementar a 13.0)
+- [ ] (correcao-e-atencao, 7.0, revisor-geral, conformidade-reviewer e test-engineer, rodada 2, 04/12) **O ramo "sem `gabarito_corrigido`, nasce `aberta` mesmo marcando o efetivo" (§5.5) não tem cenário nem teste próprio:** escrever na §5.5 que é defensivo ou, se o estado puder acontecer, pôr a linha no `cenarios.md` e o teste; hoje o estado não acontece e `contestacao_de_questao_aceita_com_gabarito` impede o pior caso (dono: quem implementar a 8.0)
+
 ## Da correção 2026-12-02-entrega-escrita-na-recorrecao (a guarda de quem escreve na entrega), fora dela
 
 Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega-escrita-na-recorrecao.md`, 1ª rodada) que não entraram nela. Fica para a retro e a validação.
