@@ -1,9 +1,9 @@
 # Estado da execução — correcao-e-atencao
 
 ## Agora
-- **Espero:** o `RELATÓRIO` da linha 1 (`Implementador`/`Mesa`, checkout `…--l1`): tarefa 13.0 (porte pequeno, a última), 1ª tentativa, partida em 04/12. Linha 2 ociosa: nada mais a partir.
+- **Espero:** o `RELATÓRIO` do `Validador` (andar da spec, funcionalidade completa, rodada 1, commit `e24b8e0c`). As 13 tarefas estão feitas; linhas 1 e 2 ociosas.
 - **Devo ainda:** a linha 1 não é andar do Maestri (o `floor create` falhou, abaixo): no fim, sai com `git worktree remove` e `git branch -d`, não com `maestri floor delete`. Abrir outra linha do mesmo jeito se o Maestri continuar falhando. Ao `TODO.md`, no fechamento (do relatório da correção da vitrine): fixtures da API com o mesmo `apresentado` inválido; resumo da vitrine que não bate com o ao vivo (a foto da validação mostra); `afterEach` do relógio falso. Do relatório da 9.0, para o Arquiteto antes do piloto: a versão adaptada pedida depois da correção herda a explicação antiga, sem marca. A foto do gabarito corrigido fica com o Validador (só há teste de componente). **Push pendente:** o token do `gh` é inválido (HTTP 401) e não há chave SSH; desde a 10.0 a spec anda só local (a 7.0 também: o Implementador relatou FALHA só pelo push da linha; o commit e as revisões estavam completos). Quando o Joaquim rodar `gh auth login -h github.com`: `git -C <andar> push origin spec/correcao-e-atencao` e `node tools/processo/esteira.ts`. Antes do pouso, obrigatório.
-- **Base:** `spec/correcao-e-atencao` em `125b3798` (depois da 11.0, sem push); esteira verde em `5e3ea4d` (execução 46842906104)
+- **Base:** `spec/correcao-e-atencao` em `e24b8e0c` (depois da 13.0, sem push); esteira verde em `5e3ea4d` (execução 46842906104). Sem push, o fechamento depende do push e da esteira, ou do portão local completo (passo 8)
 
 ## Concluídas
 - correção `2026-12-02-entrega-escrita-na-recorrecao` (linha 1, `10139f62`): só o teste da guarda de entrega mudou; encontro em `c7df3e82`.
@@ -24,6 +24,7 @@
 | 8.0 | `5823115a` | Sonnet 5.5 | test-engineer e revisor-geral 2; tenancy, privacy, conformidade, infra 1 | linha 1; sem tela; 42 de 43 mutações vermelhas na 1ª, o bloco da que ficou verde reapontado; encontro em `0b84e6c8`, push falhou (token do gh) |
 | 12.0 | `7f5dd80f` | Sonnet 5.5 | todos 2 | linha 1; com tela (17 fotos); frontend-reviewer reprovou na 1ª (erro do envio da contestação abaixo da dobra a 360 px); encontro em `273dc371`, push falhou (token do gh) |
 | 11.0 | `49d95fa9` | Sonnet 5.5 | todos 2 (frontend, privacy, conformidade, tenancy, infra, test-engineer, revisor-geral) | linha 1; com tela (19 fotos); encontro em `125b3798`, push falhou (token do gh) |
+| 13.0 | `26375d11` | Sonnet 5.5 | conformidade, test-engineer, revisor-geral 1 | linha 1; sem tela; AIA da correção (etapas 2 a 6); 1ª rodada aprovada com oito recomendações; encontro em `e24b8e0c`, push falhou (token do gh); dois desencontros AIA × código para o Joaquim no TODO.md (lote pendente com a correção suspensa; marca leve abaixo do limiar sai em branco) |
 
 ## Esperando o Joaquim
 
