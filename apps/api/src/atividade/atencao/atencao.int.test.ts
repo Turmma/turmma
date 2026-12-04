@@ -1,15 +1,17 @@
 import type { Database } from '@educa/core'
 import { atencaoDaTurmaResponseSchema, descricaoParaOModelo, type ConteudoDeAtividade, type MotivoDeAtencao } from '@educa/shared'
 import { drizzle } from 'drizzle-orm/node-postgres'
+import type { PoolClient } from 'pg'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { MedidorDeTeste } from '../../../../../tools/testes/metricas.ts'
 import { alunosComSessao, aplicarAtividade, aprovarOLote, conteudoDeTeste, criarAtividade, criarVersaoAdaptada, encerrarAtividade, GABARITO_DE_TESTE, HABILIDADE_DAS_DUAS_ULTIMAS, HABILIDADE_DAS_TRES_PRIMEIRAS, responderProva, rotasDaAtividade, type RotasDaAtividade } from '../../../test/atividade.fixture.js'
 import { comoPessoa, montarEscolaComAssistente, vincularProfessor, type EscolaComAssistente } from '../../../test/escola-assistente.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../../test/sessao.fixture.js'
 import { subirApi, type TestApi } from '../../../test/test-api.js'
+import { semearVolumeDoPlano, tirarAsOutrasEscolas } from '../../../test/volume-do-plano.fixture.js'
 import { esperarNaTrava } from '../../../test/write-block-trigger.js'
 import { AtencaoService } from './atencao.service.js'
 
@@ -105,6 +107,14 @@ describe('a atenção na turma', () => {
   const naoEnviou = async (aplicacao: Aplicacao): Promise<MotivoDeAtencao> => ({ tipo: 'nao_enviou', atividadeId: aplicacao.artefatoId, titulo: aplicacao.titulo, encerradaEm: await encerramentoDe(aplicacao.id) })
   const abaixo = (habilidade: { codigo: string; descricao: string }, acertos: number, total: number, atividades: number): MotivoDeAtencao => ({ tipo: 'abaixo_da_metade', habilidade, acertos, total, atividades })
   const enviadaEmDe = async (aplicacao: Aplicacao, aluno: TestSessao) => (await sql<{ enviada_em: Date | null }>('select enviada_em from tentativa_atividade where atividade_aplicada_id = $1 and aluno_id = $2', [aplicacao.id, aluno.usuarioId]))[0]
+
+  /** As consultas que o service manda ao banco ao ler a turma, como a professora. */
+  async function consultasDaLeitura(turma: Turma): Promise<string[]> {
+    const consultas: string[] = []
+    const banco = drizzle({ client: bancada.pool, casing: 'snake_case', logger: { logQuery: (consulta) => consultas.push(consulta) } }) as unknown as Database
+    await comoPessoa(a, a.professora, 'professor', () => new AtencaoService(banco).read(turma.id))
+    return consultas
+  }
 
   describe('o acerto abaixo da metade', () => {
     it('dois lotes aprovados em EF07MA01 com 1 de 4: o motivo traz 1, 4 e 2 atividades, com a descrição oficial, e o colega com 3 de 4 fica fora', async () => {
@@ -258,6 +268,207 @@ describe('a atenção na turma', () => {
       expect(await atencao(turma)).toEqual(lista(await emAtencao(semFolha, [await naoEnviou(aplicacao)])))
     })
 
+    describe('a segunda chamada aberta e o limite efetivo', () => {
+      /**
+       * Nenhuma queda recente sobra de outro arquivo: a indisponibilidade é global, e a de uma hora atrás andaria o limite dos casos daqui. Apagar linhas globais, antes e depois de cada caso, só é seguro
+       * porque os arquivos de integração rodam um de cada vez (`fileParallelism: false`).
+       */
+      const apagarQuedasRecentes = () => sql(`delete from indisponibilidade where fim > now() - interval '3 hours'`)
+      beforeEach(apagarQuedasRecentes)
+      afterEach(async () => {
+        await apagarQuedasRecentes()
+        await pulsar()
+      })
+
+      /** Uma queda fechada da API, de `deMin` a `ateMin` minutos atrás, pelo relógio do banco. */
+      const cairEntre = (deMin: number, ateMin: number) => sql('insert into indisponibilidade (inicio, fim) values (now() - make_interval(mins => $1::int), now() - make_interval(mins => $2::int))', [deMin, ateMin])
+      const pulsouHa = (minutos: number) => sql('update pulso_da_api set ultimo_em = now() - make_interval(mins => $1::int)', [minutos])
+
+      /** O aluno começa a prova sem enviar, e a tentativa é levada para trás pelo banco: começou há `iniciadaHaMin` e o limite base passou há `venceuHaMin`. */
+      async function comecouEVenceu(aplicacao: Aplicacao, aluno: TestSessao, iniciadaHaMin: number, venceuHaMin: number): Promise<void> {
+        await pulsar()
+        await responderProva(rotas, aluno, aplicacao.id, [0], false)
+        await sql('update tentativa_atividade set iniciada_em = now() - make_interval(mins => $3::int), limite_base_em = now() - make_interval(mins => $4::int) where atividade_aplicada_id = $1 and aluno_id = $2', [aplicacao.id, aluno.usuarioId, iniciadaHaMin, venceuHaMin])
+        expect(await enviadaEmDe(aplicacao, aluno)).toEqual({ enviada_em: null })
+      }
+
+      /** A extensão de tempo pela rota da professora: de um aluno, ou da turma inteira. */
+      async function estender(aplicacao: Aplicacao, minutos: number, aluno?: TestSessao): Promise<void> {
+        await pulsar()
+        const resposta = await rotas.pedir(a.professora, 'POST', `/v1/atividades-aplicadas/${aplicacao.id}/extensoes`, { minutos, chave: randomUUID(), ...(aluno === undefined ? {} : { alunoId: aluno.usuarioId }) })
+        expect({ status: resposta.status, codigo: resposta.corpo.erro?.codigo }).toEqual({ status: 200, codigo: undefined })
+      }
+
+      /** A lista lida com o pulso de agora, como a API de pé o deixaria. */
+      const comPulsoFresco = async (turma: Turma) => {
+        await pulsar()
+        return atencao(turma)
+      }
+
+      it('sem extensão, o limite base vencido e o pulso fresco: a tentativa sem envio é entrega, e quem não começou segue com nao_enviou', async () => {
+        const turma = await novaTurma(['Aluna Sintética Venceu', 'Aluno Sintético Não Começou'])
+        const [venceu, naoComecou] = turma.alunos as [TestSessao, TestSessao]
+        const { original, segunda } = await comSegundaChamada(turma, [venceu, naoComecou])
+        await comecouEVenceu(segunda, venceu, 20, 5)
+
+        expect(await comPulsoFresco(turma)).toEqual(lista(await emAtencao(naoComecou, [await naoEnviou(original)])))
+      })
+
+      it('o limite base vencido há 20 min e a extensão do aluno de 10: o limite efetivo também venceu, e a tentativa é entrega', async () => {
+        const turma = await novaTurma(['Aluna Sintética Venceu', 'Aluno Sintético Não Começou'])
+        const [venceu, naoComecou] = turma.alunos as [TestSessao, TestSessao]
+        const { original, segunda } = await comSegundaChamada(turma, [venceu, naoComecou])
+        await comecouEVenceu(segunda, venceu, 40, 20)
+        await estender(segunda, 10, venceu)
+
+        expect(await comPulsoFresco(turma)).toEqual(lista(await emAtencao(naoComecou, [await naoEnviou(original)])))
+      })
+
+      it('o limite base vencido há 5 min e a extensão de 10 de um aluno: ele segue com nao_enviou, e a extensão dele não segura o colega', async () => {
+        const turma = await novaTurma(['Aluna Sintética Com Extensão', 'Aluno Sintético Sem Extensão'])
+        const [comExtensao, semExtensao] = turma.alunos as [TestSessao, TestSessao]
+        const { original, segunda } = await comSegundaChamada(turma, [comExtensao, semExtensao])
+        await comecouEVenceu(segunda, comExtensao, 20, 5)
+        await comecouEVenceu(segunda, semExtensao, 20, 5)
+        await estender(segunda, 10, comExtensao)
+
+        expect(await comPulsoFresco(turma)).toEqual(lista(await emAtencao(comExtensao, [await naoEnviou(original)])))
+      })
+
+      it('o limite base vencido há 5 min e a extensão de 10 da turma, sem a do aluno: segue com nao_enviou', async () => {
+        const turma = await novaTurma(['Aluna Sintética Da Turma'])
+        const [aluna] = turma.alunos as [TestSessao]
+        const { original, segunda } = await comSegundaChamada(turma, [aluna])
+        await comecouEVenceu(segunda, aluna, 20, 5)
+        await estender(segunda, 10)
+
+        expect(await comPulsoFresco(turma)).toEqual(lista(await emAtencao(aluna, [await naoEnviou(original)])))
+      })
+
+      it('a extensão de 10 do aluno e a de 10 da turma somam na mesma tentativa, com o base vencido há 15 min: só com a da turma é entrega, e com as duas segue com nao_enviou', async () => {
+        const turma = await novaTurma(['Aluna Sintética Duas Extensões'])
+        const [aluna] = turma.alunos as [TestSessao]
+        const { original, segunda } = await comSegundaChamada(turma, [aluna])
+        await comecouEVenceu(segunda, aluna, 30, 15)
+        await estender(segunda, 10)
+        expect(await comPulsoFresco(turma)).toEqual(lista())
+
+        await estender(segunda, 10, aluna)
+        expect(await comPulsoFresco(turma)).toEqual(lista(await emAtencao(aluna, [await naoEnviou(original)])))
+      })
+
+      it('a extensão da turma numa aplicação não segura a tentativa vencida noutra', async () => {
+        const turma = await novaTurma(['Aluno Sintético Duas Provas'])
+        const [aluno] = turma.alunos as [TestSessao]
+        const estendida = await comSegundaChamada(turma, [aluno])
+        const semExtensao = await comSegundaChamada(turma, [aluno])
+        await comecouEVenceu(estendida.segunda, aluno, 20, 5)
+        await comecouEVenceu(semExtensao.segunda, aluno, 20, 5)
+        await estender(estendida.segunda, 10)
+
+        expect(await comPulsoFresco(turma)).toEqual(lista(await emAtencao(aluno, [await naoEnviou(estendida.original)])))
+      })
+
+      it('uma queda fechada de 10 min que começa dentro da tentativa e antes do limite devolve o tempo: segue com nao_enviou; sem ela, é entrega', async () => {
+        const turma = await novaTurma(['Aluna Sintética Queda'])
+        const [aluna] = turma.alunos as [TestSessao]
+        const { original, segunda } = await comSegundaChamada(turma, [aluna])
+        await comecouEVenceu(segunda, aluna, 20, 5)
+        await cairEntre(12, 2)
+        expect(await comPulsoFresco(turma)).toEqual(lista(await emAtencao(aluna, [await naoEnviou(original)])))
+
+        await apagarQuedasRecentes()
+        expect(await comPulsoFresco(turma)).toEqual(lista())
+      })
+
+      it('as quedas são lidas desde a tentativa mais antiga ainda aberta, e cada uma conta só as da tentativa dela', async () => {
+        const turma = await novaTurma(['Aluna Sintética Antiga', 'Aluno Sintético Recente'])
+        const [antiga, recente] = turma.alunos as [TestSessao, TestSessao]
+        const { original, segunda } = await comSegundaChamada(turma, [antiga, recente])
+        await comecouEVenceu(segunda, antiga, 60, 5)
+        await comecouEVenceu(segunda, recente, 10, 5)
+        // A queda acaba antes de o aluno recente começar: só o limite da aluna antiga anda 12 min.
+        await cairEntre(30, 18)
+
+        expect(await comPulsoFresco(turma)).toEqual(lista(await emAtencao(antiga, [await naoEnviou(original)])))
+      })
+
+      it('o pulso parado há 10 min, uma lacuna que começa dentro da tentativa e antes do limite: segue com nao_enviou', async () => {
+        const turma = await novaTurma(['Aluno Sintético Pulso Parado'])
+        const [aluno] = turma.alunos as [TestSessao]
+        const { original, segunda } = await comSegundaChamada(turma, [aluno])
+        await comecouEVenceu(segunda, aluno, 20, 5)
+        await pulsouHa(10)
+
+        expect(await atencao(turma)).toEqual(lista(await emAtencao(aluno, [await naoEnviou(original)])))
+      })
+
+      it('o pulso parado há 2 min, uma lacuna que começa depois do limite: não soma, e a tentativa é entrega', async () => {
+        const turma = await novaTurma(['Aluna Sintética Pulso Velho'])
+        const [aluna] = turma.alunos as [TestSessao]
+        const { segunda } = await comSegundaChamada(turma, [aluna])
+        await comecouEVenceu(segunda, aluna, 20, 5)
+        await pulsouHa(2)
+
+        expect(await atencao(turma)).toEqual(lista())
+      })
+
+      it('as extensões, o pulso e as quedas são do mesmo instante da lista: o que é gravado com a leitura no meio só vale na seguinte', async () => {
+        const turma = await novaTurma(['Aluno Sintético No Meio'])
+        const [aluno] = turma.alunos as [TestSessao]
+        const { original, segunda } = await comSegundaChamada(turma, [aluno])
+        await comecouEVenceu(segunda, aluno, 20, 5)
+        await pulsar()
+
+        const apoio = await bancada.pool.connect()
+        let pedido: Promise<unknown>
+        try {
+          await apoio.query('begin')
+          await apoio.query('lock table extensao_de_tempo in access exclusive mode')
+          pedido = atencao(turma)
+          pedido.catch(() => undefined)
+          await esperarNaTrava(bancada.pool, '%extensao_de_tempo%')
+          await apoio.query('insert into extensao_de_tempo (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, minutos, concedida_por, chave) values ($1, $2, $3, null, 10, $4, $5)', [a.escolaId, a.anoLetivoId, segunda.id, a.professora.usuarioId, randomUUID()])
+          await apoio.query(`insert into indisponibilidade (inicio, fim) values (now() - interval '12 minutes', now() - interval '2 minutes')`)
+          await apoio.query('commit')
+        } catch (erro) {
+          await apoio.query('rollback')
+          throw erro
+        } finally {
+          apoio.release()
+        }
+
+        expect(await pedido).toEqual(lista())
+        expect(await comPulsoFresco(turma)).toEqual(lista(await emAtencao(aluno, [await naoEnviou(original)])))
+      })
+
+      it('sem tentativa que o limite decida, só com a enviada, a sem limite base e a de aplicação encerrada, não lê as extensões nem o pulso; com uma, lê cada um uma vez', async () => {
+        const turma = await novaTurma(['Aluna Sintética Enviou', 'Aluno Sintético Sem Limite', 'Aluna Sintética Encerrada'])
+        const [enviou, semLimite, naEncerrada] = turma.alunos as [TestSessao, TestSessao, TestSessao]
+        const comJanela: AplicacaoOptions = { avaliativa: true, prova: { janela: janelaEm(-5, 60), duracaoMin: 40 } }
+        await pulsar()
+        const enviada = await aplicar(turma, comJanela)
+        await responderProva(rotas, enviou, enviada.id, GABARITO_DE_TESTE)
+        const livre = await aplicar(turma)
+        await responderProva(rotas, semLimite, livre.id, [0], false)
+        const encerrada = await aplicar(turma, comJanela)
+        await responderProva(rotas, naEncerrada, encerrada.id, [0], false)
+        await encerrar(encerrada)
+        const comoEsta = async (aplicacao: Aplicacao) => (await sql('select enviada_em is not null as enviada, limite_base_em is not null as com_limite from tentativa_atividade where atividade_aplicada_id = $1', [aplicacao.id]))[0]
+        expect([await comoEsta(enviada), await comoEsta(livre), await comoEsta(encerrada)]).toEqual([
+          { enviada: true, com_limite: true },
+          { enviada: false, com_limite: false },
+          { enviada: false, com_limite: true },
+        ])
+        const doLimite = (consultas: readonly string[]) => ['"extensao_de_tempo"', '"pulso_da_api"'].map((tabela) => consultas.filter((consulta) => consulta.includes(tabela)).length)
+        expect(doLimite(await consultasDaLeitura(turma))).toEqual([0, 0])
+
+        const decidida = await aplicar(turma, comJanela)
+        await responderProva(rotas, semLimite, decidida.id, [0], false)
+        expect(doLimite(await consultasDaLeitura(turma))).toEqual([1, 1])
+      })
+    })
+
     /** A atividade original e a versão adaptada dela aplicadas à turma, nesta ordem. */
     async function originalEAdaptada(turma: Turma): Promise<{ original: Aplicacao; adaptada: Aplicacao }> {
       const original = await aplicar(turma)
@@ -395,8 +606,9 @@ describe('a atenção na turma', () => {
       expect(await atencao(turma)).toEqual(lista(await emAtencao(faltou, [await naoEnviou(respondidas[0] as Aplicacao), await naoEnviou(respondidas[1] as Aplicacao)])))
     })
 
-    it('o repository e o service da atenção não leem o sinal do Tutor, a mensagem do Tutor nem a saída da aba, nem o repository do desempenho que o service usa', () => {
-      for (const arquivo of ['atencao.repository.ts', 'atencao.service.ts', '../desempenho/desempenho.repository.ts']) {
+    it('o repository e o service da atenção não leem o sinal do Tutor, a mensagem do Tutor nem a saída da aba, nem os repositories do desempenho e das quedas que o service usa', () => {
+      // A lista é à mão: repository novo que o service passe a importar entra aqui.
+      for (const arquivo of ['atencao.repository.ts', 'atencao.service.ts', '../desempenho/desempenho.repository.ts', '../../../../../packages/core/src/atividade/quedas-da-api.repository.ts']) {
         expect(readFileSync(join(import.meta.dirname, arquivo), 'utf8')).not.toMatch(/sinalTutor|mensagemTutor|saidaDaAba|sinal_tutor|mensagem_tutor|saida_da_aba/)
       }
     })
@@ -507,20 +719,13 @@ describe('a atenção na turma', () => {
       expect(await atencao(turma)).toEqual(lista())
     })
 
-    /** As consultas que o service manda ao banco ao ler a turma, como a professora. */
-    async function consultasDaLeitura(turma: Turma): Promise<string[]> {
-      const consultas: string[] = []
-      const banco = drizzle({ client: bancada.pool, casing: 'snake_case', logger: { logQuery: (consulta) => consultas.push(consulta) } }) as unknown as Database
-      await comoPessoa(a, a.professora, 'professor', () => new AtencaoService(banco).read(turma.id))
-      return consultas
-    }
-
     it('os fatos são lidos numa transação repeatable read, read only', async () => {
       const consultas = await consultasDaLeitura(await novaTurma([]))
       expect([consultas[0], consultas.at(-1)]).toEqual(['begin isolation level repeatable read read only', 'commit'])
     })
 
     it('a turma sem aplicação não consulta as tentativas', async () => {
+      // Só `tentativas()` lê `tentativa_atividade` na leitura da atenção.
       const deTentativas = (consultas: readonly string[]) => consultas.filter((consulta) => consulta.includes('"tentativa_atividade"'))
       const comAplicacao = await novaTurma([])
       await aplicar(comAplicacao)
@@ -539,5 +744,211 @@ describe('a atenção na turma', () => {
       expect(atencaoDaTurmaResponseSchema.parse(await atencao(turma)).alunos).toHaveLength(1)
       expect(await auditorias()).toBe(antes)
     })
+  })
+
+  describe('a medida', () => {
+    const ALUNOS = 45
+    const ATIVIDADES = 40
+    const QUESTOES = 20
+    const HABILIDADES = 10
+
+    type Conexao = { query: (texto: string, valores?: unknown[]) => Promise<{ rowCount: number | null; rows: unknown[] }> }
+
+    /** Uma consulta como o repository a manda ao banco: o texto e os parâmetros, o mesmo par do `.toSQL()` dela. */
+    interface Consulta {
+      readonly texto: string
+      readonly valores: unknown[]
+    }
+
+    /** O banco do service preso à conexão de apoio: a "transação" dele é a já aberta nela, que o caso desfaz. */
+    function lerNaConexao(conexao: PoolClient, turmaId: string, escola: EscolaComAssistente, consultas: Consulta[]) {
+      const preso = drizzle({ client: conexao, casing: 'snake_case', logger: { logQuery: (texto, valores) => consultas.push({ texto, valores }) } })
+      const banco = { transaction: <Lido>(executar: (tx: unknown) => Promise<Lido>) => executar(preso) } as unknown as Database
+      return comoPessoa(escola, escola.professora, 'professor', () => new AtencaoService(banco).read(turmaId))
+    }
+
+    /**
+     * O pior caso da leitura (Tech Spec §7c e §12): 45 alunos e 40 atividades de 20 questões, em 10 habilidades. Cada atividade tem a original encerrada, com 40 envios e o lote aprovado deles, e a segunda chamada
+     * **aberta** com os 45 começados, sem envio e com o limite base vencido, cada um com uma extensão, mais a da turma: são as 1.800 tentativas que o limite efetivo decide, com 20 quedas dentro delas. Tudo na
+     * transação que o caso desfaz.
+     */
+    async function semearPiorCaso(cliente: Conexao, escola: EscolaComAssistente, turmaId: string): Promise<Record<string, number | null>> {
+      const { escolaId, anoLetivoId, professora } = escola
+      await cliente.query('set local session_replication_role = replica')
+      const codigos = ((await cliente.query('select codigo from habilidade_bncc order by codigo limit $1', [HABILIDADES])).rows as { codigo: string }[]).map((linha) => linha.codigo)
+      const base = conteudoDeTeste(escola.materialId, 'Atividade sintética da medida', Array.from({ length: QUESTOES }, (_, indice) => indice % 4))
+      const conteudo = { ...base, questoes: base.questoes.map((questao, indice) => ({ ...questao, habilidade: { codigo: codigos[indice % HABILIDADES], descricao: 'Descrição sintética gravada' } })) }
+      const alunos = ((await cliente.query(`insert into usuario (escola_id, papel, nome) select $1, 'aluno', 'Aluno sintético da medida ' || lpad(n::text, 2, '0') from generate_series(1, $2::int) as n returning id`, [escolaId, ALUNOS])).rows as { id: string }[]).map((linha) => linha.id)
+      const contagens: Record<string, number | null> = {}
+      const gravar = async (nome: string, texto: string, valores: unknown[]) => {
+        contagens[nome] = (await cliente.query(texto, valores)).rowCount
+      }
+      await gravar('vinculos', `insert into vinculo (escola_id, ano_letivo_id, usuario_id, turma_id, papel, estado, criado_por, decidido_em) select $1, $2, aluno, $3, 'aluno', 'confirmado', $4, now() - interval '200 days' from unnest($5::uuid[]) as aluno`, [escolaId, anoLetivoId, turmaId, professora.usuarioId, alunos])
+      await gravar(
+        'originais',
+        `with artefatos as (insert into artefato (escola_id, ano_letivo_id, turma_id, disciplina_id, tipo, titulo, conteudo, criado_por) select $1, $2, $3, $4, 'atividade_objetiva', 'Atividade sintética da medida ' || n, $6::jsonb, $5 from generate_series(1, $7::int) as n returning id)
+         insert into atividade_aplicada (escola_id, ano_letivo_id, turma_id, artefato_id, avaliativa, estado, aplicada_por, aplicada_em, encerrada_em, abre_em, fecha_em, duracao_min)
+         select $1, $2, $3, id, true, 'encerrada', $5, now() - interval '30 days', now() - interval '29 days', now() - interval '30 days', now() - interval '29 days', 40 from artefatos`,
+        [escolaId, anoLetivoId, turmaId, escola.quimica, professora.usuarioId, JSON.stringify(conteudo), ATIVIDADES],
+      )
+      await gravar(
+        'segundasChamadas',
+        `insert into atividade_aplicada (escola_id, ano_letivo_id, turma_id, artefato_id, avaliativa, estado, aplicada_por, aplicada_em, abre_em, fecha_em, duracao_min, segunda_chamada_de)
+         select escola_id, ano_letivo_id, turma_id, artefato_id, true, 'aberta', aplicada_por, now() - interval '1 hour', now() - interval '1 hour', now() + interval '1 hour', 40, id from atividade_aplicada where escola_id = $1 and turma_id = $2`,
+        [escolaId, turmaId],
+      )
+      await gravar(
+        'enviadas',
+        `insert into tentativa_atividade (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, iniciada_em, enviada_em, envio)
+         select a.escola_id, a.ano_letivo_id, a.id, aluno, now() - interval '30 days', now() - interval '30 days', 'aluno' from atividade_aplicada a, unnest($3::uuid[]) as aluno where a.escola_id = $1 and a.turma_id = $2 and a.segunda_chamada_de is null`,
+        [escolaId, turmaId, alunos.slice(5)],
+      )
+      await gravar(
+        'semEnvio',
+        `insert into tentativa_atividade (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, iniciada_em, limite_base_em)
+         select a.escola_id, a.ano_letivo_id, a.id, aluno, now() - interval '20 minutes', now() - interval '5 minutes' from atividade_aplicada a, unnest($3::uuid[]) as aluno where a.escola_id = $1 and a.turma_id = $2 and a.segunda_chamada_de is not null`,
+        [escolaId, turmaId, alunos],
+      )
+      await gravar(
+        'extensoes',
+        `insert into extensao_de_tempo (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, minutos, concedida_por, chave)
+         select a.escola_id, a.ano_letivo_id, a.id, aluno, 1, $4, gen_random_uuid() from atividade_aplicada a, unnest($3::uuid[] || array[null]::uuid[]) as aluno where a.escola_id = $1 and a.turma_id = $2 and a.segunda_chamada_de is not null`,
+        [escolaId, turmaId, alunos, professora.usuarioId],
+      )
+      await gravar(
+        'lotes',
+        `insert into entrega (escola_id, ano_letivo_id, turma_id, funcao, tipo, atividade_aplicada_id, estado, decidida_por, decidida_em)
+         select escola_id, ano_letivo_id, turma_id, 'correcao_de_objetiva', 'lote_de_correcao', id, 'aprovada', aplicada_por, now() from atividade_aplicada where escola_id = $1 and turma_id = $2 and segunda_chamada_de is null`,
+        [escolaId, turmaId],
+      )
+      // Metade dos alunos acerta 0 de 2 em cada habilidade (abaixo da metade nas dez), e a outra metade, tudo.
+      await gravar(
+        'correcoes',
+        `insert into correcao (escola_id, ano_letivo_id, entrega_id, atividade_aplicada_id, aluno_id, acertos, total, em_branco, por_habilidade)
+         select e.escola_id, e.ano_letivo_id, e.id, e.atividade_aplicada_id, aluno.id, 0, $4::int, 0,
+           (select jsonb_agg(jsonb_build_object('codigo', codigo, 'acertos', case when aluno.posicao % 2 = 0 then 0 else 2 end, 'total', 2)) from unnest($5::text[]) as codigo)
+         from entrega e, unnest($3::uuid[]) with ordinality as aluno(id, posicao) where e.escola_id = $1 and e.turma_id = $2`,
+        [escolaId, turmaId, alunos.slice(5), QUESTOES, codigos],
+      )
+      await gravar('quedas', `insert into indisponibilidade (inicio, fim) select now() - make_interval(secs => n * 40), now() - make_interval(secs => n * 40 - 1) from generate_series(1, 20) as n`, [])
+      await cliente.query('update pulso_da_api set ultimo_em = now()')
+      return contagens
+    }
+
+    /** Quantas linhas de outras aplicações entram nas três tabelas em que a turma medida tem milhares: é o que faz dela uma fração da escola. */
+    const LINHAS_DE_FORA = 40_000
+
+    /**
+     * O volume que o plano pede além do da bancada comum, com ids que não são de ninguém: sem ele, a turma medida é metade da escola nas tentativas, nas extensões e nas correções, e o planejador lê a escola inteira em
+     * vez de entrar pela aplicação ou pelo lote. Os lotes aprovados de outras turmas dão ao índice parcial dos aprovados o que não é da medida, e as quedas antigas, ao das quedas.
+     */
+    async function semearVolumeDaLeitura(cliente: Conexao, escola: EscolaComAssistente): Promise<void> {
+      const { escolaId, anoLetivoId, professora } = escola
+      // O id de ninguém começa por `00` e ordena **antes** dos medidos, que são v7: com ids sorteados, quase todos ordenavam depois, e o `merge join` lia a escola inteira só até passar dos da medida (como na bancada do volume).
+      const deNinguem = `('00' || substr(md5(gen_random_uuid()::text), 3))::uuid`
+      const deFora = `from generate_series(1, ${String(LINHAS_DE_FORA)})`
+      const inseridas = [
+        await cliente.query(`insert into tentativa_atividade (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id) select $1, $2, ${deNinguem}, ${deNinguem} ${deFora}`, [escolaId, anoLetivoId]),
+        await cliente.query(`insert into extensao_de_tempo (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, minutos, concedida_por, chave) select $1, $2, ${deNinguem}, null, 5, $3, gen_random_uuid() ${deFora}`, [escolaId, anoLetivoId, professora.usuarioId]),
+        await cliente.query(`insert into correcao (escola_id, ano_letivo_id, entrega_id, atividade_aplicada_id, aluno_id, acertos, total, em_branco, por_habilidade) select $1, $2, ${deNinguem}, ${deNinguem}, ${deNinguem}, 1, 2, 0, '[]' ${deFora}`, [escolaId, anoLetivoId]),
+        await cliente.query(`insert into entrega (escola_id, ano_letivo_id, turma_id, funcao, tipo, atividade_aplicada_id, estado, decidida_por, decidida_em) select $1, $2, ${deNinguem}, 'correcao_de_objetiva', 'lote_de_correcao', ${deNinguem}, 'aprovada', $3, now() from generate_series(1, 4000)`, [escolaId, anoLetivoId, professora.usuarioId]),
+        await cliente.query(`insert into indisponibilidade (inicio, fim) select timestamptz '2020-01-01' + make_interval(mins => n * 2), timestamptz '2020-01-01' + make_interval(mins => n * 2 + 1) from generate_series(1, 4000) as n`),
+      ]
+      expect(inseridas.map((insercao) => insercao.rowCount)).toEqual([LINHAS_DE_FORA, LINHAS_DE_FORA, LINHAS_DE_FORA, 4000, 4000])
+    }
+
+    interface No {
+      readonly [chave: string]: unknown
+    }
+
+    async function nosDoPlano(cliente: Conexao, texto: string, valores: unknown[]): Promise<No[]> {
+      const { rows } = await cliente.query(`explain (format json) ${texto}`, valores)
+      const nos: No[] = []
+      const andar = (no: No | undefined): void => {
+        if (no === undefined) return
+        nos.push(no)
+        for (const filho of (no['Plans'] as No[] | undefined) ?? []) andar(filho)
+      }
+      andar((rows[0] as { 'QUERY PLAN': { Plan: No }[] })['QUERY PLAN'][0]?.Plan)
+      return nos
+    }
+
+    const TODAS_AS_TABELAS = ['usuario', 'vinculo', 'artefato', 'atividade_aplicada', 'tentativa_atividade', 'extensao_de_tempo', 'entrega', 'correcao', 'indisponibilidade', 'pulso_da_api', 'habilidade_bncc']
+    /** Sem escola: o pulso é uma linha só, e as quedas e a BNCC são globais (regra 10, item 1). */
+    const SEM_ESCOLA = new Set(['indisponibilidade', 'pulso_da_api', 'habilidade_bncc'])
+    /** A junção que desce de uma linha já recortada acha a outra pelo id, e a escola vai no filtro dela. */
+    const PELA_CHAVE_PRIMARIA = new Set(['artefato_pkey', 'usuario_pkey', 'atividade_aplicada_pkey'])
+
+    /** Cada consulta da leitura, na ordem em que sai: as tabelas que ela lê e, nas que a sustentam, o que a condição do índice tem de citar. */
+    const CONSULTAS_DA_LEITURA: readonly { readonly tabelas: readonly string[]; readonly pelo: Readonly<Record<string, RegExp>> }[] = [
+      { tabelas: ['vinculo'], pelo: { vinculo: /escola_id = .*ano_letivo_id = / } },
+      { tabelas: ['usuario', 'vinculo'], pelo: { vinculo: /escola_id = .*turma_id = / } },
+      { tabelas: ['artefato', 'atividade_aplicada'], pelo: { atividade_aplicada: /escola_id = .*turma_id = / } },
+      { tabelas: ['artefato', 'atividade_aplicada', 'correcao', 'entrega'], pelo: { entrega: /escola_id = .*turma_id = /, correcao: /escola_id = .*entrega_id = / } },
+      { tabelas: ['tentativa_atividade'], pelo: { tentativa_atividade: /escola_id = .*atividade_aplicada_id = / } },
+      { tabelas: ['extensao_de_tempo'], pelo: { extensao_de_tempo: /escola_id = .*atividade_aplicada_id = / } },
+      { tabelas: ['indisponibilidade', 'pulso_da_api'], pelo: { indisponibilidade: /fim > / } },
+      { tabelas: ['artefato', 'atividade_aplicada', 'entrega'], pelo: { entrega: /escola_id = .*turma_id = / } },
+      { tabelas: ['habilidade_bncc'], pelo: { habilidade_bncc: /codigo = / } },
+    ]
+
+    /** Toda tabela da escola entra por um índice cuja condição cita a escola (ou pelo id, com a escola no filtro), e as que sustentam a consulta, pelo que a recorta. */
+    function conferirOPlano(nos: readonly No[], esperado: (typeof CONSULTAS_DA_LEITURA)[number], escolaId: string): void {
+      const resumo = nos.map((no) => `${String(no['Node Type'])} ${String(no['Relation Name'] ?? '-')} ${String(no['Index Name'] ?? '-')} ${String(no['Index Cond'] ?? '')}`).join(' > ')
+      const dasTabelas = nos.filter((no) => no['Relation Name'] !== undefined)
+      expect([...new Set(dasTabelas.map((no) => String(no['Relation Name'])))].sort(), resumo).toEqual(esperado.tabelas)
+      for (const no of dasTabelas) {
+        const tabela = String(no['Relation Name'])
+        const condicao = String(no['Index Cond'])
+        const pelo = esperado.pelo[tabela]
+        if (pelo !== undefined) expect(condicao, resumo).toMatch(pelo)
+        if (SEM_ESCOLA.has(tabela)) continue
+        expect(no['Index Name'], resumo).toBeDefined()
+        const comAEscola = PELA_CHAVE_PRIMARIA.has(String(no['Index Name'])) ? String(no['Filter']) : condicao
+        expect(comAEscola, resumo).toContain(`escola_id = '${escolaId}'`)
+      }
+    }
+
+    it('45 alunos e 40 atividades de 20 questões: a duração é impressa, e cada consulta da leitura entra nas tabelas por índice que começa pela escola', async () => {
+      const escola = await montarEscolaComAssistente(api, bancada)
+      const [turma] = await sql<{ id: string }>('insert into turma (escola_id, ano_letivo_id, serie_id, nome) values ($1, $2, $3, $4) returning id', [escola.escolaId, escola.anoLetivoId, escola.serieId, `Turma sintética da medida ${randomUUID().slice(0, 8)}`])
+      const turmaId = turma?.id ?? ''
+      await vincularProfessor(bancada, escola, escola.professora.usuarioId, turmaId, escola.quimica)
+      const cliente = await bancada.pool.connect()
+      try {
+        await cliente.query('begin')
+        expect(await semearPiorCaso(cliente, escola, turmaId)).toEqual({ vinculos: ALUNOS, originais: ATIVIDADES, segundasChamadas: ATIVIDADES, enviadas: ATIVIDADES * 40, semEnvio: ATIVIDADES * ALUNOS, extensoes: ATIVIDADES * (ALUNOS + 1), lotes: ATIVIDADES, correcoes: ATIVIDADES * 40, quedas: 20 })
+        for (const tabela of TODAS_AS_TABELAS) await cliente.query(`analyze ${tabela}`)
+
+        const duracoes: number[] = []
+        let consultas: Consulta[] = []
+        for (let leitura = 0; leitura < 5; leitura += 1) {
+          consultas = []
+          const inicio = performance.now()
+          const lida = await lerNaConexao(cliente, turmaId, escola, consultas)
+          duracoes.push(Math.round(performance.now() - inicio))
+          // Os 40 que têm correção: metade abaixo da metade nas dez habilidades. As 1.800 sem envio venceram o limite efetivo e são entrega.
+          expect([lida.alunos.length, lida.alunos.flatMap((aluno) => aluno.motivos).filter((motivo) => motivo.tipo === 'abaixo_da_metade').length]).toEqual([20, 20 * HABILIDADES])
+        }
+        // **O tempo é impresso, sem asserção**: acima de 500 ms, a leitura pede índice (§7c).
+        process.stdout.write(`[medida atencao 4.0] /atencao com ${String(ALUNOS)} alunos e ${String(ATIVIDADES)} atividades de ${String(QUESTOES)} questões: ${duracoes.join(', ')} ms\n`)
+
+        // O plano: as tentativas, as entregas e os vínculos das outras escolas saem da transação, e o volume entra em toda tabela da junção.
+        await tirarAsOutrasEscolas(cliente, escola.escolaId, ['entrega', 'tentativa_atividade', 'vinculo'])
+        await semearVolumeDoPlano(cliente, { escolaId: escola.escolaId, anoLetivoId: escola.anoLetivoId, turmaId, disciplinaId: escola.quimica, autorId: escola.professora.usuarioId }, ['usuario', 'vinculo', 'artefato', 'atividade_aplicada', 'tentativa_atividade', 'entrega'])
+        await semearVolumeDaLeitura(cliente, escola)
+        for (const tabela of TODAS_AS_TABELAS) await cliente.query(`analyze ${tabela}`)
+        await cliente.query('set local enable_seqscan = off')
+        await cliente.query('set local enable_bitmapscan = off')
+        // Uma consulta nova na leitura entra aqui com o plano dela.
+        expect(consultas).toHaveLength(CONSULTAS_DA_LEITURA.length)
+        for (const [indice, consulta] of consultas.entries()) {
+          conferirOPlano(await nosDoPlano(cliente, consulta.texto, consulta.valores), CONSULTAS_DA_LEITURA[indice] as (typeof CONSULTAS_DA_LEITURA)[number], escola.escolaId)
+        }
+      } finally {
+        await cliente.query('rollback')
+        cliente.release()
+      }
+    }, 120_000)
   })
 })

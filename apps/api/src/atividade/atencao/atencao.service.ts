@@ -1,5 +1,5 @@
-import { abaixoDaMetade, atividadesDevidas, DomainException, envioDaTentativa, requestSessao, type AcertoNaAtividade, type Database } from '@educa/core'
-import { alcanceDe, atencaoDaTurmaResponseSchema, ErrorCode, MAXIMO_DE_ALUNOS_NA_ATENCAO, type AtencaoDaTurmaResponse, type MotivoDeAtencao } from '@educa/shared'
+import { abaixoDaMetade, atividadesDevidas, DomainException, envioDaTentativa, QuedasDaApiRepository, requestSessao, type AcertoNaAtividade, type Database, type DatabaseTransaction } from '@educa/core'
+import { alcanceDe, atencaoDaTurmaResponseSchema, ErrorCode, limiteDaTentativa, MAXIMO_DE_ALUNOS_NA_ATENCAO, type AtencaoDaTurmaResponse, type MotivoDeAtencao } from '@educa/shared'
 import { DesempenhoRepository } from '../desempenho/desempenho.repository.js'
 import { AtencaoRepository, type AlunoDaTurma, type AplicacaoDaTurma, type TentativaDaTurma } from './atencao.repository.js'
 
@@ -10,9 +10,15 @@ export interface FatosDaAtencao {
   readonly aplicacoes: readonly AplicacaoDaTurma[]
   /** Na ordem do código: é a ordem dos motivos de habilidade. */
   readonly acertos: readonly AcertoNaAtividade[]
-  readonly tentativas: readonly TentativaDaTurma[]
+  readonly tentativas: readonly TentativaComLimite[]
   /** A descrição de cada habilidade, pelo código. */
   readonly descricoes: ReadonlyMap<string, string>
+}
+
+/** A tentativa com o limite efetivo dela (`comLimiteEfetivo`). */
+export interface TentativaComLimite extends TentativaDaTurma {
+  /** `null` quando não há limite, e também na tentativa já enviada ou de aplicação encerrada, em que ele não decide a entrega. */
+  readonly limite: Date | null
 }
 
 export interface AlunoComMotivos {
@@ -23,17 +29,41 @@ export interface AlunoComMotivos {
 
 const entregaDe = (alunoId: string, atividadeId: string): string => `${alunoId}:${atividadeId}`
 
-/** As atividades que algum aluno entregou: a tentativa que `envioDaTentativa` dá por enviada, em qualquer aplicação da atividade. O limite efetivo ainda não entra (4.0). */
-function entregas(aplicacoes: readonly AplicacaoDaTurma[], tentativas: readonly TentativaDaTurma[]): ReadonlySet<string> {
-  const daAplicacao = new Map<string, TentativaDaTurma[]>()
-  for (const tentativa of tentativas) {
-    const lidas = daAplicacao.get(tentativa.atividadeAplicadaId)
-    if (lidas === undefined) daAplicacao.set(tentativa.atividadeAplicadaId, [tentativa])
-    else lidas.push(tentativa)
+function porAplicacao<Row extends { readonly atividadeAplicadaId: string }>(linhas: readonly Row[]): ReadonlyMap<string, Row[]> {
+  const daAplicacao = new Map<string, Row[]>()
+  for (const linha of linhas) {
+    const lidas = daAplicacao.get(linha.atividadeAplicadaId)
+    if (lidas === undefined) daAplicacao.set(linha.atividadeAplicadaId, [linha])
+    else lidas.push(linha)
   }
+  return daAplicacao
+}
+
+/**
+ * O resto do fato (c): o limite efetivo (`limiteDaTentativa`) de cada tentativa **sem envio, em aplicação aberta e com limite base**, que é a única em que ele decide a entrega. As extensões das
+ * aplicações abertas e o pulso com as indisponibilidades (desde o começo da mais antiga dessas tentativas) são lidos na transação de quem chama; sem nenhuma delas, nada mais é lido.
+ */
+async function comLimiteEfetivo(tx: DatabaseTransaction, aplicacoes: readonly AplicacaoDaTurma[], tentativas: readonly TentativaDaTurma[]): Promise<TentativaComLimite[]> {
+  const abertas = new Set(aplicacoes.filter((aplicacao) => aplicacao.estado === 'aberta').map((aplicacao) => aplicacao.id))
+  const decididasPeloLimite = new Set(tentativas.filter((tentativa) => tentativa.enviadaEm === null && tentativa.limiteBaseEm !== null && abertas.has(tentativa.atividadeAplicadaId)))
+  const desde = [...decididasPeloLimite].reduce<Date | undefined>((menor, { iniciadaEm }) => (menor === undefined || iniciadaEm < menor ? iniciadaEm : menor), undefined)
+  if (desde === undefined) return tentativas.map((tentativa) => ({ ...tentativa, limite: null }))
+  const extensoes = porAplicacao(await new AtencaoRepository(tx).extensoes([...abertas]))
+  const quedas = await new QuedasDaApiRepository(tx).leituraDesde(desde)
+  return tentativas.map((tentativa) => ({
+    ...tentativa,
+    limite: decididasPeloLimite.has(tentativa)
+      ? limiteDaTentativa({ alunoId: tentativa.alunoId, iniciadaEm: tentativa.iniciadaEm, limiteBase: tentativa.limiteBaseEm, extensoes: extensoes.get(tentativa.atividadeAplicadaId) ?? [], ...quedas })
+      : null,
+  }))
+}
+
+/** As atividades que algum aluno entregou: a tentativa que `envioDaTentativa` dá por enviada, em qualquer aplicação da atividade. */
+function entregas(aplicacoes: readonly AplicacaoDaTurma[], tentativas: readonly TentativaComLimite[]): ReadonlySet<string> {
+  const daAplicacao = porAplicacao(tentativas)
   return new Set(
     aplicacoes.flatMap((aplicacao) =>
-      (daAplicacao.get(aplicacao.id) ?? []).filter((tentativa) => envioDaTentativa(tentativa, aplicacao.estado, null).envio !== null).map((tentativa) => entregaDe(tentativa.alunoId, aplicacao.atividadeId)),
+      (daAplicacao.get(aplicacao.id) ?? []).filter((tentativa) => envioDaTentativa(tentativa, aplicacao.estado, tentativa.limite).envio !== null).map((tentativa) => entregaDe(tentativa.alunoId, aplicacao.atividadeId)),
     ),
   )
 }
@@ -91,11 +121,11 @@ export class AtencaoService {
         const disciplinas = await desempenho.disciplinasDaProfessora(turmaId)
         if (disciplinas.length === 0) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
         const fatos = new AtencaoRepository(tx)
-        // A ordem das leituras é a da Tech Spec (seção 5, passo 1): alunos, aplicações, acertos e tentativas.
+        // A ordem das leituras é a da Tech Spec (seção 5, passo 1): alunos, aplicações, acertos e tentativas (com o que o limite efetivo pede).
         const alunos = await fatos.alunos(turmaId)
         const aplicacoes = await fatos.aplicacoes(turmaId, disciplinas)
         const acertos = await fatos.acertos(turmaId, disciplinas)
-        const tentativas = await fatos.tentativas(aplicacoes.map((aplicacao) => aplicacao.id))
+        const tentativas = await comLimiteEfetivo(tx, aplicacoes, await fatos.tentativas(aplicacoes.map((aplicacao) => aplicacao.id)))
         const descricoes = await desempenho.descricoesDasHabilidades(turmaId, disciplinas)
         return motivosDosAlunos({ alunos, aplicacoes, acertos, tentativas, descricoes }).filter((aluno) => aluno.motivos.length > 0)
       },

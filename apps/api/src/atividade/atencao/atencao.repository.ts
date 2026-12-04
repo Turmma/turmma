@@ -1,4 +1,5 @@
-import { artefato, atividadeAplicada, correcao, entrega, requireAnoEmCurso, requireEscolaId, tentativaAtividade, usuario, vinculo, type AcertoNaAtividade, type AplicacaoDaAtividade, type Database, type DatabaseTransaction, type TentativaDoEnvio } from '@educa/core'
+import { artefato, atividadeAplicada, correcao, entrega, extensaoDeTempo, requireAnoEmCurso, requireEscolaId, tentativaAtividade, usuario, vinculo, type AcertoNaAtividade, type AplicacaoDaAtividade, type Database, type DatabaseTransaction, type TentativaDoEnvio } from '@educa/core'
+import type { ExtensaoDoLimite } from '@educa/shared'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
@@ -16,9 +17,17 @@ export interface AplicacaoDaTurma extends AplicacaoDaAtividade {
   readonly encerradaEm: Date | null
 }
 
-/** A tentativa de um aluno numa aplicação, com o que `envioDaTentativa` pede para dizer se ela é entrega. */
+/** A tentativa de um aluno numa aplicação, com o que `envioDaTentativa` pede para dizer se ela é entrega, e o começo e o limite base, de onde sai o limite efetivo. */
 export interface TentativaDaTurma extends TentativaDoEnvio {
   readonly alunoId: string
+  readonly atividadeAplicadaId: string
+  readonly iniciadaEm: Date
+  /** `limite_base_em`: nulo quando a aplicação não tem janela, e então a tentativa não tem limite. */
+  readonly limiteBaseEm: Date | null
+}
+
+/** Uma extensão de tempo de uma aplicação: de um aluno, ou da turma inteira (`alunoId` nulo). */
+export interface ExtensaoDaAplicacao extends ExtensaoDoLimite {
   readonly atividadeAplicadaId: string
 }
 
@@ -28,7 +37,7 @@ const idDaAtividade = sql<string>`coalesce(${artefato.origemId}, ${artefato.id})
 
 /**
  * Os fatos de "Atenção na turma" (atencao-na-turma, 3.0; Tech Spec, seção 5, passo 1; D88), na escola e no ano letivo do contexto: quem está na turma, o que foi aplicado a ela, o acerto
- * dos lotes **aprovados** e as tentativas. Quem pode ler é decidido antes, por `disciplinasDaProfessora`; as leituras daqui recebem as disciplinas e não conferem quem pede.
+ * dos lotes **aprovados**, as tentativas e as extensões de tempo. Quem pode ler é decidido antes, por `disciplinasDaProfessora`; as leituras daqui recebem as disciplinas, ou os ids das aplicações que `aplicacoes` devolveu, e não conferem quem pede.
  * Nenhuma lê o Tutor nem a saída da aba (D88; regra 70, item 7).
  */
 export class AtencaoRepository {
@@ -118,9 +127,19 @@ export class AtencaoRepository {
         atividadeAplicadaId: tentativaAtividade.atividadeAplicadaId,
         enviadaEm: tentativaAtividade.enviadaEm,
         envio: tentativaAtividade.envio,
+        iniciadaEm: tentativaAtividade.iniciadaEm,
+        limiteBaseEm: tentativaAtividade.limiteBaseEm,
         agora: sql`now()`.mapWith(tentativaAtividade.iniciadaEm),
       })
       .from(tentativaAtividade)
       .where(and(eq(tentativaAtividade.escolaId, requireEscolaId()), eq(tentativaAtividade.anoLetivoId, requireAnoEmCurso()), inArray(tentativaAtividade.atividadeAplicadaId, [...atividadeAplicadaIds])))
+  }
+
+  /** As extensões de tempo das aplicações dadas (as que `aplicacoes` devolveu), as de cada aluno e as da turma: `limiteDaTentativa` escolhe as que valem para cada um. */
+  extensoes(atividadeAplicadaIds: readonly string[]): Promise<ExtensaoDaAplicacao[]> {
+    return this.banco
+      .select({ atividadeAplicadaId: extensaoDeTempo.atividadeAplicadaId, alunoId: extensaoDeTempo.alunoId, minutos: extensaoDeTempo.minutos })
+      .from(extensaoDeTempo)
+      .where(and(eq(extensaoDeTempo.escolaId, requireEscolaId()), eq(extensaoDeTempo.anoLetivoId, requireAnoEmCurso()), inArray(extensaoDeTempo.atividadeAplicadaId, [...atividadeAplicadaIds])))
   }
 }

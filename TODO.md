@@ -5340,3 +5340,8 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 ## Da atencao-na-turma, tarefa 2.0, fora dela
 
 - [ ] (atencao-na-turma, 2.0, test-engineer, 1ª, 04/12/2026) **`venceu` é exportado pelo `core`, e uma cópia local dele em `apps/` passaria pela guarda** (`tools/guardas/envio-da-tentativa-unico.ts` só procura o nome `envioDaTentativa`) (dono: Arquiteto)
+
+## Da atencao-na-turma, tarefa 4.0, fora dela
+
+- [ ] (atencao-na-turma, 4.0, infra-guardian, 1ª, 04/12/2026) **Incluir `/atencao` no cenário de carga quando ele ganhar as telas do professor,** com a turma de 45 alunos: a medida da 4.3 foi no service, sem HTTP, na máquina de desenvolvimento (dono: Arquiteto)
+- [ ] (atencao-na-turma, 4.0, test-engineer, 1ª, 04/12/2026, para a retro da F6e) **O limite de 500 ms da medida de `/atencao` é impresso e não conferido no teste** (como a §7c da Tech Spec manda), e depende de alguém ler o número (`apps/api/src/atividade/atencao/atencao.int.test.ts`, "45 alunos e 40 atividades") (dono: Orquestrador, na retro)

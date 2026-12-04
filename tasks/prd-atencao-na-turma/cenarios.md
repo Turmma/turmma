@@ -86,6 +86,13 @@ only` é provada com uma entrega gravada no meio da leitura (a corrida da §3 é
 `/atencao` não tem filtro de disciplina próprio: as mutações são a do (a) e a do (b), e o caso da tentativa enviada prova que ela
 não aparece para a professora de outra disciplina.
 
+No limite efetivo da lista (4.0, o mesmo arquivo) há casos além das linhas acima: a extensão da turma numa aplicação não segura a
+tentativa vencida noutra; a do aluno e a da turma somam na mesma tentativa; as quedas são lidas desde a tentativa mais antiga ainda aberta, e cada uma conta só as da tentativa dela;
+as extensões, o pulso e as quedas são do mesmo instante da lista (extensão e queda gravadas com a leitura parada); e sem tentativa
+que o limite decida (enviada, sem limite base ou de aplicação encerrada) nem as extensões nem o pulso são lidos. A medida da §7c é
+o caso "45 alunos e 40 atividades de 20 questões", que imprime a duração e confere o plano de cada consulta que a leitura manda ao
+banco, pelo texto e pelos parâmetros tirados do registro de consultas do drizzle.
+
 ## 2. Isolamento e alcance
 
 Nas três rotas, cada caso responde `NAO_ENCONTRADO` igual ao id inexistente.
