@@ -1,9 +1,9 @@
 # Estado da execução — correcao-e-atencao
 
 ## Agora
-- **Espero:** os `RELATÓRIO`s das duas correções da validação (rodada 1): linha 1 `2026-12-04-explicacao-na-adaptada` (M1), linha 2 `2026-12-04-aprovar-com-correcao-suspensa` (M2), 1ª tentativa, partida em 04/12. Depois dos dois encontros, o `Validador` de novo (rodada 2).
-- **Devo ainda:** o push foi feito em 04/12 (`5e3ea4d2..746c8dcf`, depois do `gh auth login`); a esteira de `746c8dcf` é a execução 47312489074, conferir no fechamento. A linha 1 não é andar do Maestri (o `floor create` falhou, abaixo): no fim, sai com `git worktree remove` e `git branch -d`, não com `maestri floor delete`. Abrir outra linha do mesmo jeito se o Maestri continuar falhando. Ao `TODO.md`, no fechamento (do relatório da correção da vitrine): fixtures da API com o mesmo `apresentado` inválido; resumo da vitrine que não bate com o ao vivo (a foto da validação mostra); `afterEach` do relógio falso. Do relatório da 9.0, para o Arquiteto antes do piloto: a versão adaptada pedida depois da correção herda a explicação antiga, sem marca. A foto do gabarito corrigido fica com o Validador (só há teste de componente). **Push pendente:** o token do `gh` é inválido (HTTP 401) e não há chave SSH; desde a 10.0 a spec anda só local (a 7.0 também: o Implementador relatou FALHA só pelo push da linha; o commit e as revisões estavam completos). Quando o Joaquim rodar `gh auth login -h github.com`: `git -C <andar> push origin spec/correcao-e-atencao` e `node tools/processo/esteira.ts`. Antes do pouso, obrigatório.
-- **Base:** `spec/correcao-e-atencao` em `e24b8e0c` (depois da 13.0, sem push); esteira verde em `5e3ea4d` (execução 46842906104). Sem push, o fechamento depende do push e da esteira, ou do portão local completo (passo 8)
+- **Espero:** o `RELATÓRIO` da linha 2, correção `2026-12-04-aprovar-com-correcao-suspensa` (M2), 1ª tentativa, partida em 04/12. A linha 1 (M1) já se encontrou. Depois do encontro da linha 2, `linhas.ts fechar` e o `Validador` de novo (rodada 2).
+- **Devo ainda:** o push voltou a funcionar (o encontro da linha 1 fez push em 04/12). A linha 1 não é andar do Maestri (o `floor create` falhou): no fim, sai com `git worktree remove` e `git branch -d`, não com `maestri floor delete`. Ao `TODO.md`, no fechamento (do relatório da correção da vitrine): fixtures da API com o mesmo `apresentado` inválido; resumo da vitrine que não bate com o ao vivo (a foto da validação mostra); `afterEach` do relógio falso. A foto do gabarito corrigido fica com o Validador (só há teste de componente).
+- **Base:** `spec/correcao-e-atencao` em `0181684b` (depois do encontro da M1, com push); esteira verde em `7033816` (execução 47316696440); a de `0181684b` se confere no fechamento
 
 ## Concluídas
 - correção `2026-12-02-entrega-escrita-na-recorrecao` (linha 1, `10139f62`): só o teste da guarda de entrega mudou; encontro em `c7df3e82`.
@@ -25,6 +25,7 @@
 | 12.0 | `7f5dd80f` | Sonnet 5.5 | todos 2 | linha 1; com tela (17 fotos); frontend-reviewer reprovou na 1ª (erro do envio da contestação abaixo da dobra a 360 px); encontro em `273dc371`, push falhou (token do gh) |
 | 11.0 | `49d95fa9` | Sonnet 5.5 | todos 2 (frontend, privacy, conformidade, tenancy, infra, test-engineer, revisor-geral) | linha 1; com tela (19 fotos); encontro em `125b3798`, push falhou (token do gh) |
 | 13.0 | `26375d11` | Sonnet 5.5 | conformidade, test-engineer, revisor-geral 1 | linha 1; sem tela; AIA da correção (etapas 2 a 6); 1ª rodada aprovada com oito recomendações; encontro em `e24b8e0c`, push falhou (token do gh); dois desencontros AIA × código para o Joaquim no TODO.md (lote pendente com a correção suspensa; marca leve abaixo do limiar sai em branco) |
+| correção M1 `2026-12-04-explicacao-na-adaptada` | `0181684b` | Sonnet 5.5 | test-engineer, revisor-geral 2; conformidade, tenancy, pedagogia, privacy, infra, llm-integrator 1 | linha 1; validação rodada 1; encontro em `0181684b`, com push |
 
 ## Esperando o Joaquim
 
