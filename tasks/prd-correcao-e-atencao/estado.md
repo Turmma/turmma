@@ -1,7 +1,7 @@
 # Estado da execução — correcao-e-atencao
 
 ## Agora
-- **Espero:** a palavra do Joaquim para pousar a F6d na `develop` (parada do passo 7, item 6), aberta em 04/12. Esteira verde em `f9cf411` (execução 47339385121); validação rodada 2 APROVADA; censo: 7 casos, todos fora da spec, no `TODO.md`.
+- **Espero:** o pouso, autorizado pelo Joaquim em 04/12 ("pode pousar"); depois a esteira da `develop`.
 - **Devo ainda:** com a palavra, o pouso do passo 8 (fetch e conferência da `develop`, árvores limpas, `npm audit --audit-level=high --omit=dev`, `maestri floor land`, push, `gh run watch` da esteira da `develop`). Depois: a linha 1 sai com `git worktree remove` e `git branch -d` (não é andar do Maestri); a linha 2, com `maestri floor delete "F6d correcao-e-atencao L2"`. Depois, a retro (`Arquiteto 2`) ao lado da próxima spec (D86).
 - **Base:** `spec/correcao-e-atencao` no commit de fechamento, depois de `f9cf411d`
 
@@ -36,6 +36,7 @@ Decisão: pousar a `spec/correcao-e-atencao` na `develop`, com o push.
 Contexto: 13 de 13 tarefas; validação rodada 2 APROVADA (`validacao.md`); esteira verde em `f9cf411` (47339385121); censo do e2e sem caso da spec. Nenhum commit `Fora do processo:`. Lembrete: a AIA da adaptação (1.7, 1.9) diz o contrário do sistema sobre a entrega pendente com a função suspensa (`TODO.md`, dono: Joaquim, antes do primeiro aluno real).
 Opções: A) pousar agora | B) esperar.
 Recomendo: A.
+**Respondida em 04/12:** A ("pode pousar").
 
 ### 04/12 07:40 — F6d validação, rodada 1 (APROVADA COM RESSALVAS, dois maiores)
 Decisão: corrigir agora ou aceitar, uma a uma, as ressalvas M1 e M2 de `validacao.md` (seção 4).
