@@ -441,7 +441,12 @@ Commit e push: <hash> em spec/<funcionalidade>
 Revisões: <a mesma linha do commit, com todas as rodadas de cada revisor obrigatório>
 Telas vistas: sim, por mim e pela Mesa (<quantas fotos>) | não (<o erro>) | a tarefa não tem tela
 Motivo da falha: <se houver, com o arquivo a abrir>
+Para o Joaquim: <cada linha nova do TODO.md com dono Joaquim, ou documento que contradiz decisão dele | nenhuma>
 ```
+
+Contradição entre o código e um documento que registra decisão do Joaquim (a AIA, `docs/mvp-rapido.md`, `docs/lgpd.md`)
+vai na linha `Para o Joaquim:`, além do `TODO.md`. Na F6d, a 13.0 deixou no `TODO.md` a AIA que dizia o contrário do
+código, e ela só chegou a ele como o M2 da validação.
 
 `STATUS: FALHA` é para quando você não consegue concluir e não é caso de `DIVERGÊNCIA`: diga o que
 ficou feito, o que falta e o arquivo a abrir. O trabalho fica na árvore, sem descartar nada.

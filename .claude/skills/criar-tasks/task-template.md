@@ -117,6 +117,11 @@ rodada nova; o caso que originou cada pergunta está em `docs/processo-licoes.md
    não prova a cláusula (use `?.`; a 8.0 da F4b). Número (piso, teto, taxa) se prova nos dois lados da fronteira, e o bloco
    troca o número, não tira o critério (3.0). Também ficam de fora do `--faltando`: o atributo de JSX com comparação
    (`disabled={motivo !== undefined}`, 8.0 e 11.0), o `.for('update')` e o `update` sem condição (7.0).
+   Valor novo numa união (um estado, um papel, um tipo de entrega) muda o sentido das cláusulas antigas que decidem por
+   exclusão (`else`, `!== 'pendente'`, o ternário, `= 'aprovada'` no gatilho), e elas não aparecem no diff: procure cada
+   valor antigo com `grep`, troque o `if` de exclusão por `switch` sem `default` sobre a união, que o compilador acusa, e,
+   no SQL, cada função e gatilho que compara o estado entra na migration. Na 1.0 da F6d, o `substituida` virou "rejeitou"
+   em duas telas e entrou sem validação pelo gatilho: quatro reprovações e uma escalada.
 2. **O texto que você põe na tela já aparece nela?** Procure o texto novo em `e2e/` (`grep -rln '<texto>' e2e/`) e rode
    isolados os specs que o contam (`toHaveCount`, `nth`): o portão só puxa os specs que citam texto **removido**.
 3. **A coluna "O que distingue" está no teste? O cenário tem o segundo dado que torna a cláusula observável?** Se o repository filtra por turma, aluno em **duas**
@@ -149,7 +154,9 @@ rodada nova; o caso que originou cada pergunta está em `docs/processo-licoes.md
    espiado (regra 40; 12.0); e o `EXPLAIN` roda o `.toSQL()` da consulta do repository, uma por consulta nova no caminho
    quente, como `apps/api/test/semana-itens.int.test.ts` (`consultasDosItens`), nunca um SQL escrito no teste (5.0, 10.0).
    E o `EXPLAIN` passa no banco novo, no acumulado e na esteira: o volume da escola entra na transação desfeita, com
-   `analyze` (como `apps/api/test/arquivo-do-titular.int.test.ts`), a conta de linhas descartadas soma só os nós da tabela
+   `analyze` (como `apps/api/test/arquivo-do-titular.int.test.ts`), em toda tabela da junção e não só na medida (a `turma`
+   e o `vinculo` de `extensao.int.test.ts`, o `artefato` de `tutor-trava-da-prova.int.test.ts`: duas correções na F6d), e
+   o caso confere que o volume existe antes de ler o plano, a conta de linhas descartadas soma só os nós da tabela
    medida (`'Relation Name'`), e a sobra que outra suíte deixaria (o ano `planejado`, o `encerrado`) é plantada no próprio
    arquivo. Na F6, duas correções e o crítico da 1ª validação.
    E o toque e o salto do relógio (`page.clock.fastForward`) esperam a tela parar: toda leitura que a tela disparou
@@ -201,7 +208,10 @@ rodada nova; o caso que originou cada pergunta está em `docs/processo-licoes.md
    com corte curto (os 100 ms do limite, que manda a primeira chamada ao seguro em memória) e o `statement_timeout` de 2 s,
    que a esteira carregada passa: o teste não conta com a chamada caber no corte; duas marcas de `clock_timestamp()` no mesmo
    milissegundo; o dia calculado em três relógios (o banco na semeadura, a tela, o teste) na virada da meia-noite de SP:
-   calcule o esperado a partir do que o banco gravou.
+   calcule o esperado a partir do que o banco gravou. O sorteio de produção (`sorteadorDeProducao`, o rodízio das versões)
+   não decide o caso: injete o sorteio, ou ache o aluno pelo dado (a folha, a versão) e não pelo nome, e rode o caso novo
+   cinco vezes antes da rodada (a 4.0 da F6d caía 1 vez em 3). Duas linhas com `now()` em `insert` seguidos podem ter o
+   mesmo milissegundo: separe as datas por construção (9.0).
 11. **O teste de isolamento quebraria sem a cláusula de escopo do repository, e cada linha da tabela de testes tem o caso na
     coluna "Caso", um para cada coisa que a linha diz?** Remova mentalmente a cláusula e pergunte se algo ficaria vermelho.
     Repository que filtra por escola e por ano: o ano de cada escola já separa, e a escola tirada fica verde se o caso usa

@@ -19,7 +19,7 @@ do Maestri:
    ```bash
    git -C <andar> branch spec/<func>--l<n> spec/<func>
    maestri floor create "<id> <funcionalidade> L<n>" --branch spec/<func>--l<n> --existing-branch
-   maestri floor list                                   # anote o caminho do checkout da linha
+   maestri floor list  # anote o caminho do checkout da linha
    (cd <andar> && node tools/processo/linhas.ts abrir <n> <checkout da linha>)
    # as três linhas abaixo: só nas linhas 2 e 3, e só na primeira vez
    maestri recruit "Implementador <n>" --dir "<checkout da linha>" --command "<comando da tabela>"
@@ -77,8 +77,8 @@ do Maestri:
 
 ### O que pode chegar
 
-- **`RELATÓRIO` com `STATUS: SUCESSO`**, da linha `<n>`. Rode o encontro, que confere e junta:
-  `(cd <andar> && node tools/processo/linhas.ts encontro <n>)`. Ele confere a marca e a linha
+- **`RELATÓRIO` com `STATUS: SUCESSO`**, da linha `<n>`. Com `Para o Joaquim:`, parada (passo 7).
+  Rode o encontro, que confere e junta: `(cd <andar> && node tools/processo/linhas.ts encontro <n>)`. Ele confere a marca e a linha
   `Revisões:` dos commits novos com código e a árvore limpa, traz a spec para a linha, **verifica
   a soma** (tipagem e lint), avança a spec e faz o push. Pela saída:
   - **feito:** rode `(cd <andar> && node tools/processo/esteira.ts)`. O push dispara
