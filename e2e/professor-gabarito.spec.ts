@@ -6,7 +6,7 @@ import { horizontalOverflow, larguraExcedenteDoDialogo, seriousViolations } from
 import { principal } from './support/professor-flow.ts'
 import { abrirODestaque, fecharOPainel } from './support/professor/aprovar.ts'
 import { abrirJaEntrando, activate, comLote, irPara, prepararSemEntrar, SCREEN_TIMEOUT_MS, VOCABULARIO_DE_NOTA } from './support/professor/scenario.ts'
-import { expect, test } from './support/profiles.ts'
+import { expect, loadUnthrottled, test } from './support/profiles.ts'
 
 /**
  * Corrigir o gabarito pela tela (correcao-e-atencao, 10.0; PRD, RF2, §7; `cenarios.md` §4 e §4b). A API das telas é a simulada na página; a sessão e a turma são de verdade. Os textos do diálogo, o resultado por
@@ -43,8 +43,11 @@ async function noResumo(page: Page, antes?: (api: AssistenteApiMock, atividadeId
   const { atividadeId } = comLote(cena.api, cena.turmaId)
   cena.api.nomeDaTurmaNoGabarito = cena.turmaNome
   antes?.(cena.api, atividadeId)
-  await abrirJaEntrando(page, cena.professora, `/professor/aprovar/${atividadeId}?aba=resumo`)
-  await expect(botaoDaQuestao(page, 2)).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+  // Nenhum caso daqui afirma quanto tempo a tela leva para carregar.
+  await loadUnthrottled(page, async () => {
+    await abrirJaEntrando(page, cena.professora, `/professor/aprovar/${atividadeId}?aba=resumo`)
+    await expect(botaoDaQuestao(page, 2)).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+  })
   return { ...cena, atividadeId }
 }
 

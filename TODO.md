@@ -5285,3 +5285,7 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 
 - [ ] (correcao-e-atencao, validação rodada 2, 04/12) **`e2e/professor-gabarito.spec.ts` corre sobre a API simulada:** o "nasce pendente" contra a API real só se prova por integração e pela foto da validação; um caso contra a API real fecharia (dono: quem tocar o spec)
 - [ ] (censo do e2e do fechamento da correcao-e-atencao, execução 47330162268, `78ba347`, 04/12/2026, dívida da develop: arquivos que a spec não alterou) **Doze casos acima de dois terços do prazo, nenhum acima de 90%:** `alocacao.spec.ts:85` (74,1 e 70,8 s de 90, 82%), `escola-e-vinculos.spec.ts:211` (24,0 e 22,6 s de 30, 80%) e `:271` (20,4 s), `operacao-convite.spec.ts:95` (23,5 s), `casca.spec.ts:386` (21,4 e 20,8 s), `pedidos-do-titular.spec.ts:338` (20,8 s), `components-ai.spec.ts:205` (20,8 e 20,6 s) e `titulo-da-tela.spec.ts:138` (20,7 s). Encurtar ou dividir quando o arquivo for tocado (dono: Implementador)
+
+## Da correcao-e-atencao, correção `2026-12-04-e2e-gabarito-perto-do-prazo`, fora dela
+
+- [ ] (correcao-e-atencao, correção `2026-12-04-e2e-gabarito-perto-do-prazo`, infra-guardian, rodada 1, 04/12) **Outros specs da área do professor medem entre 11 e 13 s pela mesma primeira carga** e podem receber o mesmo `loadUnthrottled` antes de chegarem à faixa de dois terços do prazo; hoje só entram quando o censo os aponta, um a um (dono: Implementador)
