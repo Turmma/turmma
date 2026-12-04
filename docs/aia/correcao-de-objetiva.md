@@ -280,7 +280,7 @@ Os itens restantes não bloqueiam o MVP de apresentação (dado sintético, D71)
 
 ### 1.9 Decisões do Joaquim para o MVP (05/10/2026)
 
-1. **Suspensão (1.7).** Aceita a proposta de 1.7 tal como escrita: com a função suspensa, encerrar a atividade não dispara a correção e o professor corrige do jeito dele; lote pendente fica pendente e não pode ser aprovado durante a suspensão, só rejeitado; lote já aprovado continua valendo; o registro da validação nunca é apagado. Foi o que o MVP implementou, e a revisão da fase 4 aprovou.
+1. **Suspensão (1.7).** Aceita a proposta de 1.7 tal como escrita: com a função suspensa, encerrar a atividade não dispara a correção e o professor corrige do jeito dele; lote pendente fica pendente e não pode ser aprovado durante a suspensão, só rejeitado; lote já aprovado continua valendo; o registro da validação nunca é apagado. Foi o que o MVP implementou, e a revisão da fase 4 aprovou. *Nota de 04/12/2026:* a recusa da aprovação do lote pendente só passou a valer no sistema nesta data (6.5).
 2. **Chaves (1.7 e 1.8, item 7), para o MVP:** (a) o diagnóstico por habilidade não tem chave própria e é suspenso junto de `correcao_de_objetiva`; (b) a saída da aba (D70) não tem chave em `FUNCOES` e a escola não a desliga por configuração. Os dois pontos ficam **a rever antes do primeiro aluno real**.
 
 ### 1.10 O modo papel (F6b, reaberta em 29/11/2026)
@@ -678,18 +678,20 @@ permissão `governanca.suspender_funcao`; auditoria `funcao.suspensa`, e `funcao
 | Encerrar a atividade, pelo professor ou pela rotina | encerra sem lote nem correção | `atividade.int.test.ts`; `apps/worker/test/encerrar-provas.int.test.ts` |
 | Corrigir o gabarito | grava e aceita as contestações da alternativa nova; nenhum lote muda (`esperando_a_funcao`) | `gabarito/gabarito.int.test.ts` |
 | Contestar e recusar | continuam: o código dos dois não consulta a suspensão; a aceita fica `aceita_esperando` | contestar e recusar, **leitura do código** (`contestacao/contestacao.service.ts`): nenhum caso faz um dos dois com a função já suspensa; `contestacao/recusa.int.test.ts` só prova a `aceita_esperando`, com a suspensão posta depois da contestação |
-| Lote pendente, recorrigido ou não | **pode ser aprovado ou rejeitado** | `correcao/correcao.int.test.ts`, "o lote pendente de uma função suspensa continua podendo ser aprovado…"; o texto que a coordenação lê (`EFEITO_DA_SUSPENSAO`) |
+| Lote pendente, recorrigido ou não | **não pode ser aprovado** (`FUNCAO_SUSPENSA`) e continua pendente; **pode ser rejeitado**. O aprovado que o recorrigido substituiria segue valendo | `correcao/correcao.int.test.ts`, "com a função suspensa na escola o lote pendente não se aprova…" e "o recorrigido pendente também não se aprova…"; o texto que a coordenação lê (`EFEITO_DA_SUSPENSAO`) e o da tela do lote (`Aprovar.test.tsx`) |
 | Lote já aprovado | continua valendo, e o aluno continua vendo; o registro da validação fica | **leitura do código**: a suspensão só grava `suspensao_de_funcao`; o texto da governança diz que nada é apagado (`EFEITO_DA_SUSPENSAO`) |
-| Papel: ler, conferir, lançar | continua (1.10) | **leitura do código**: as rotas do papel não consultam a suspensão (`prova-no-papel.service.ts`) |
-| Retomada | nada se reprocessa sozinho: o professor encerra de novo ou usa "Corrigir de novo" | `correcao/recorrecao.int.test.ts`, "com a função suspensa…" |
+| Papel: ler, conferir, lançar | continua (1.10). A **aprovação** do lote do papel, como a do online, espera a função voltar: enquanto isso ele só se rejeita | **leitura do código**: as rotas do papel não consultam a suspensão (`prova-no-papel.service.ts`), e o lote do papel se aprova pela mesma `aprovarLote` (`correcao.service.ts`) |
+| Retomada | nada se reprocessa sozinho: o professor encerra de novo ou usa "Corrigir de novo"; o lote que ficou pendente volta a poder ser aprovado | `correcao/recorrecao.int.test.ts`, "com a função suspensa…"; `correcao/correcao.int.test.ts`, "retomada a função, o lote que ficou pendente volta a se aprovar" |
 
-**Contradição a resolver.** 1.7 e 1.9 registram que o lote pendente **não pode** ser aprovado durante a suspensão, e que foi o
-que o MVP implementou. O sistema faz o contrário (linha da tabela; `docs/mvp-rapido.md`, decisão 14 do contrato, "Suspender uma
-função recusa execução nova…"). Esta etapa descreve o código. **[Joaquim]** Qual dos dois vale, antes do primeiro aluno real:
-mudar o código e o texto da governança, ou revisar 1.7 e 1.9.
+**O lote pendente.** Até 04/12/2026 o sistema aprovava o lote pendente com a função suspensa, contra 1.7 e 1.9. O Joaquim
+decidiu em 04/12/2026 que vale o que 1.7 e 1.9 dizem, e o código mudou: o lote pendente só se rejeita (`docs/mvp-rapido.md`,
+decisão 14 do contrato, com essa exceção). A regra é desta função; o que as outras AIAs dizem da entrega pendente delas não
+mudou com ela.
 
 **Janela conhecida:** na correção do gabarito a suspensão é lida antes de a transação abrir. A suspensão que entra entre essa
 leitura e o fim do pedido não o alcança: **aquele pedido** ainda recorrige, e o lote nasce pendente (`gabarito.service.ts`).
+Na aprovação do lote ela é lida dentro da transação, com a entrega travada; a que for confirmada depois dessa leitura não
+alcança aquele pedido (`correcao.service.ts`).
 
 ### 6.6 Atualização e volta de versão
 
@@ -711,7 +713,7 @@ erro de gabarito alcança resultado já aprovado.
 - **[advogado]** o que é "validação qualificada e documentada" (1.8, item 1); base legal da saída da aba (1.8, item 2; 5.3);
   se a contestação basta como revisão do art. 20 (4.3); a medida de equidade com adaptação (5.2); o contrato na
   descontinuidade (6.7).
-- **[Joaquim]** o pendente aprovável durante a suspensão contra 1.7 e 1.9 (6.5); chaves e desligar a saída da aba (1.9); o
+- **[Joaquim]** chaves e desligar a saída da aba (1.9); o
   aviso ao aluno sobre a saída (5.3); contestação da contagem (4.3); questão sem resposta certa (R2) e folha mal lida (R10);
   prazo da contestação (R7); aviso de resultado mudado (6.3); donos, frequência e limites do monitoramento e da escuta (5.2,
   6.1); a escala da etapa 3.

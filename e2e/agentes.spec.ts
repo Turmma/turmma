@@ -211,7 +211,7 @@ test.describe('Como cada IA trabalha', () => {
 
     await activate(correcao.getByRole('button', { name: 'Suspender esta função: Correção de objetiva' }), hasTouch)
     await expect(dialogo(page)).toContainText('fica sem correção até a função voltar')
-    await expect(dialogo(page)).toContainText('continua podendo ser aprovado ou rejeitado')
+    await expect(dialogo(page)).toContainText('não pode ser aprovada enquanto durar a suspensão: só rejeitada')
     await expect(dialogo(page)).toContainText('auditoria')
     await dialogo(page).getByLabel('Motivo').selectOption({ label: 'A escola está revendo o uso pedagógico' })
     expect(await larguraExcedenteDoDialogo(page)).toBe(0)

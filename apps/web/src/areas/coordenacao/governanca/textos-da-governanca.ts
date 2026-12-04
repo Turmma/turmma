@@ -167,8 +167,12 @@ export function fraseDoAlerta(alerta: AlertaDoAnalista): string | null {
 export const AVISO_DE_HIPOTESE = 'É uma hipótese a conferir, não uma conclusão: quem conclui é a escola, com os professores.'
 
 /** O que vale para toda suspensão (decisão 14 do MVP; D60): recusa pedido novo e não apaga nada. */
-const EFEITO_COMUM_DA_SUSPENSAO =
-  'As outras funções continuam. O que ela já produziu não é apagado, e o que está esperando o professor continua podendo ser aprovado ou rejeitado por ele.'
+const O_RESTO_CONTINUA_E_NADA_SE_APAGA = 'As outras funções continuam. O que ela já produziu não é apagado'
+
+const EFEITO_COMUM_DA_SUSPENSAO = `${O_RESTO_CONTINUA_E_NADA_SE_APAGA}, e o que está esperando o professor continua podendo ser aprovado ou rejeitado por ele.`
+
+/** A exceção da decisão 14: a correção que espera o professor não se aprova com a função suspensa (AIA da correção, 1.7 e 6.5). */
+const EFEITO_DA_SUSPENSAO_NO_LOTE = `${O_RESTO_CONTINUA_E_NADA_SE_APAGA}, e o que já foi aprovado continua valendo. A correção que está esperando o professor não pode ser aprovada enquanto durar a suspensão: só rejeitada.`
 
 /**
  * O que a confirmação de suspender diz que acontece, **por função**: cada uma para de um jeito, e duas coisas nunca param
@@ -176,7 +180,7 @@ const EFEITO_COMUM_DA_SUSPENSAO =
  */
 export const EFEITO_DA_SUSPENSAO: Readonly<Record<ChaveDeFuncao, string>> = {
   conversa_e_ferramentas: `O Assistente deixa de responder pedido novo dos professores e as ferramentas deixam de gerar. ${EFEITO_COMUM_DA_SUSPENSAO}`,
-  correcao_de_objetiva: `A atividade objetiva que o professor encerrar fica sem correção até a função voltar; as respostas dos alunos ficam guardadas, e encerrar de novo depois corrige. ${EFEITO_COMUM_DA_SUSPENSAO}`,
+  correcao_de_objetiva: `A atividade objetiva que o professor encerrar fica sem correção até a função voltar; as respostas dos alunos ficam guardadas, e encerrar de novo depois corrige. ${EFEITO_DA_SUSPENSAO_NO_LOTE}`,
   adaptacao: `O professor deixa de conseguir pedir versão adaptada nova. ${EFEITO_COMUM_DA_SUSPENSAO}`,
   classificacao_do_material: `O material novo deixa de ser classificado pela BNCC à noite e o pedido de classificar de novo é recusado. A geração de atividades e a cobertura do currículo passam a valer só pelas habilidades que a coordenação corrigiu. ${EFEITO_COMUM_DA_SUSPENSAO}`,
   tutor_com_o_aluno: `O Tutor deixa de responder dúvida nova dos alunos. Quem escrever sobre um assunto pessoal delicado continua recebendo a mensagem de encaminhamento, e o professor continua sendo avisado. ${EFEITO_COMUM_DA_SUSPENSAO}`,

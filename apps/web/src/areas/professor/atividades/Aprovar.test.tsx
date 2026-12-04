@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { buildTime, type ChaveDeFuncao } from '@educa/shared'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
@@ -75,11 +76,14 @@ const erro = (status: number, codigo: string): FakeResponse => ({ status, corpo:
 const caminhoDaAbertura = (alunoId: string) => `/v1/atividades-aplicadas/${ATIVIDADE}/correcao/destaques/${alunoId}/abrir`
 
 type Resposta = FakeResponse | (() => FakeResponse | Promise<FakeResponse>)
-function instalar(rede: FakeNetwork, doLote: Resposta = () => ok(lote()), aberturas: Partial<Record<string, Resposta>> = {}): void {
+const timeCom = (...suspensas: ChaveDeFuncao[]): FakeResponse => ok(buildTime(new Set(suspensas)))
+
+function instalar(rede: FakeNetwork, doLote: Resposta = () => ok(lote()), aberturas: Partial<Record<string, Resposta>> = {}, doTime: Resposta = () => timeCom()): void {
   rede.responderPor(`/v1/atividades-aplicadas/${ATIVIDADE}/correcao`, doLote)
   rede.responderPor('/v1/entregas', ok({ itens: [] }))
   rede.responderPor(`/v1/atividades-aplicadas/${ATIVIDADE}/contestacoes`, ok({ atividadeAplicadaId: ATIVIDADE, contestacoes: [] }))
   rede.responderPor('/v1/meus-vinculos', ok({ itens: [] }))
+  rede.responderPor('/v1/time', doTime)
   rede.responderPor(caminhoDaAbertura(ANA), aberturas[ANA] ?? (() => ok(abertura(ANA, 'Ana Sintética'))))
   rede.responderPor(caminhoDaAbertura(BRUNO), aberturas[BRUNO] ?? (() => ok(abertura(BRUNO, 'Bruno Sintético'))))
 }
@@ -1166,5 +1170,73 @@ describe('Revisar a correção: aceitar uma contestação (11.0)', () => {
     await userEvent.setup().click(screen.getByRole('tab', { name: 'Resumo' }))
     expect(await screen.findByRole('region', { name: 'Contestações abertas' })).toBeTruthy()
     expect(await screen.findByText('Nenhuma contestação nesta atividade.')).toBeTruthy()
+  })
+})
+
+describe('Revisar a correção: a função suspensa na escola (D60; AIA da correção, 1.7)', () => {
+  const AVISO = 'A coordenação suspendeu a função "Correção de objetiva" nesta escola. Esta correção fica esperando e pode ser aprovada quando a função voltar; por ora, só pode ser rejeitada. Fale com a coordenação para saber quando ela volta.'
+  const PARADA = 'A aprovação está parada: a função está suspensa nesta escola.'
+  const liberado = () => ok(lote({ abertos: [ANA, BRUNO], podeAprovar: true }))
+  const rejeitar = () => within(barra()).getByRole('button', { name: 'Rejeitar a correção' }) as HTMLButtonElement
+
+  it('o lote pendente diz que só se rejeita: o botão oficial fica desligado mesmo com tudo aberto, e o de rejeitar continua', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, liberado, {}, () => timeCom('correcao_de_objetiva'))
+    montar()
+    expect(await screen.findByText(AVISO)).toBeTruthy()
+    expect((botaoDeAprovar() as HTMLButtonElement).disabled).toBe(true)
+    expect(barra().textContent).toContain(PARADA)
+    expect(barra().textContent).not.toContain('a aprovação está liberada')
+    expect(rejeitar().disabled).toBe(false)
+  })
+
+  it('a suspensão de outra função não mexe na tela: sem aviso, e o botão liga', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, liberado, {}, () => timeCom('adaptacao'))
+    montar()
+    await screen.findByRole('group', { name: 'Aprovação do lote' })
+    await waitFor(() => expect(rede.chamadas.some((chamada) => chamada.caminho === '/v1/time')).toBe(true))
+    expect(screen.queryByText(AVISO)).toBeNull()
+    expect((botaoDeAprovar() as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('o lote já aprovado não ganha o aviso: ele continua valendo', async () => {
+    const usuario = userEvent.setup()
+    const rede = fakeNetwork()
+    let decididaPorOutraAba = false
+    instalar(rede, () => (decididaPorOutraAba ? ok(lote({ abertos: [ANA, BRUNO], estado: 'aprovada' })) : liberado()), {}, () => timeCom('correcao_de_objetiva'))
+    rede.responderPor(`/v1/entregas/${ENTREGA}/decidir`, () => {
+      decididaPorOutraAba = true
+      return erro(409, 'ENTREGA_JA_DECIDIDA')
+    })
+    montar()
+    // O aviso no lote ainda pendente prova que o time já foi lido: a ausência de depois não é leitura que não chegou.
+    expect(await screen.findByText(AVISO)).toBeTruthy()
+    await usuario.click(rejeitar())
+    const dialogo = await screen.findByRole('alertdialog')
+    await usuario.type(within(dialogo).getByRole('textbox'), 'Justificativa sintética da rejeição')
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Rejeitar a correção' }))
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Aprovação do lote' })).toBeNull())
+    expect(screen.queryByText(AVISO)).toBeNull()
+  })
+
+  it('a suspensão que chegou depois de a tela abrir: a API recusa, a tela diz que nada foi aprovado, relê o time e desliga o botão', async () => {
+    const usuario = userEvent.setup()
+    const rede = fakeNetwork()
+    let suspensa = false
+    instalar(rede, liberado, {}, () => (suspensa ? timeCom('correcao_de_objetiva') : timeCom()))
+    rede.responderPor(`/v1/entregas/${ENTREGA}/aprovar-lote`, () => {
+      suspensa = true
+      return erro(409, 'FUNCAO_SUSPENSA')
+    })
+    montar()
+    await screen.findByRole('group', { name: 'Aprovação do lote' })
+    await waitFor(() => expect((botaoDeAprovar() as HTMLButtonElement).disabled).toBe(false))
+    await usuario.click(botaoDeAprovar())
+    await usuario.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Aprovar 28 correções' }))
+    await waitFor(() => expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain('Nada foi aprovado. Fale com a coordenação.'))
+    expect(await screen.findByText(AVISO)).toBeTruthy()
+    expect((botaoDeAprovar() as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 })

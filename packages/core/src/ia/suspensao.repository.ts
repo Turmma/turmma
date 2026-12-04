@@ -12,7 +12,8 @@ import { and, eq, isNull } from 'drizzle-orm'
  * sem escola no contexto lança antes de ler.
  *
  * Suspender **recusa execução nova** e não apaga o que a função já produziu: a entrega pendente de uma função suspensa
- * continua podendo ser aprovada ou rejeitada pelo professor, porque quem decide é a pessoa.
+ * continua podendo ser aprovada ou rejeitada pelo professor, porque quem decide é a pessoa. A exceção é o lote de
+ * `correcao_de_objetiva`, que enquanto isso só se rejeita (AIA da correção, 1.7).
  */
 export class SuspensaoRepository implements SuspensaoDeFuncao {
   constructor(private readonly banco: Database | DatabaseTransaction) {}

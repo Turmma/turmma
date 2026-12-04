@@ -94,8 +94,9 @@ describe('a conversa de "O que o Assistente fez" (11.4)', () => {
     expect(decideAqui(entrega('03', { tipo: 'lote_de_correcao' }))).toBe(false)
   })
 
-  it('D60: a entrega pendente de função suspensa diz que a função está suspensa e que a decisão continua dela; a decidida e a de função ativa não dizem nada', () => {
+  it('D60: a entrega pendente de função suspensa diz que a função está suspensa e o que ainda se decide; a decidida e a de função ativa não dizem nada', () => {
     expect(avisoDaFuncaoSuspensa(entrega('01'), true)).toBe('A coordenação suspendeu a função "Adaptação" nesta escola: o Assistente não prepara outra enquanto isso. Esta entrega continua esperando a sua decisão.')
+    expect(avisoDaFuncaoSuspensa(entrega('03', { tipo: 'lote_de_correcao', funcao: 'correcao_de_objetiva' }), true)).toBe('A coordenação suspendeu a função "Correção de objetiva" nesta escola: o Assistente não prepara outra enquanto isso. Esta correção, por ora, só pode ser rejeitada.')
     expect(avisoDaFuncaoSuspensa(entrega('01'), false)).toBeUndefined()
     expect(avisoDaFuncaoSuspensa(entrega('02', { estado: 'aprovada' }), true)).toBeUndefined()
     expect(avisoDaFuncaoSuspensa(entrega('02', { estado: 'rejeitada' }), true)).toBeUndefined()

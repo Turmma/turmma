@@ -294,6 +294,12 @@ professor, sem valor nem texto sugerido pela IA (D55).
   escrever.") e a prévia "O aluno vai ler:". "Esta contestação já foi respondida." fecha o diálogo e relê; na resposta
   que se perde, o diálogo fica com o texto e a lista é relida por baixo. Vazio, diz o que aparece ali. Em Atividades da
   turma, a linha diz "N contestações abertas" só quando há. Sem IA, sem ranking e sem contagem por aluno
+- **Com a correção de objetiva suspensa na escola**, o lote pendente não se aprova, só se rejeita (D60; AIA da
+  correção, 1.7). A tela diz isso no alto, com quem suspendeu (a coordenação), que o lote fica esperando e pode ser
+  aprovado quando a função voltar, e com quem falar; o botão de aprovar fica
+  desligado, com o motivo ao lado; rejeitar continua. A suspensão que chega com a tela aberta é recusada pela API: a
+  tela diz que nada foi aprovado e relê. Em "O que o Assistente fez", a entrega pendente diz que a correção, por ora, só
+  pode ser rejeitada
 
 O desenho da tela, com a cor própria da ação oficial, está na seção 11.5.
 

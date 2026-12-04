@@ -224,9 +224,26 @@ test.describe('aprovar a correção (11.5)', () => {
     await expect(aprovar).toBeEnabled()
     expect(await aprovar.evaluate((botao) => getComputedStyle(botao).backgroundColor)).toBe('rgb(51, 51, 51)')
 
+    // A coordenação suspende a correção de objetiva com a tela aberta: a API recusa a aprovação, e o lote passa a só se rejeitar.
+    api.suspensas.add('correcao_de_objetiva')
+    api.trocar('aprovarLote', () => apiError(409, 'FUNCAO_SUSPENSA'))
+    await activate(aprovar, hasTouch)
+    await activate(page.getByRole('alertdialog').getByRole('button', { name: 'Aprovar 28 correções' }), hasTouch)
+    await expect(page.locator('[data-entrega-de-funcao-suspensa]')).toContainText('por ora, só pode ser rejeitada', { timeout: SCREEN_TIMEOUT_MS })
+    await expect(principal(page).getByRole('status').filter({ hasText: 'Nada foi aprovado. Fale com a coordenação.' })).toBeVisible()
+    await expect(contador).toHaveText('2 de 2 destaques abertos. A aprovação está parada: a função está suspensa nesta escola.')
+    await expect(aprovar).toBeDisabled()
+    await expect(barra.getByRole('button', { name: 'Rejeitar a correção' })).toBeEnabled()
+    expect(await horizontalOverflow(page)).toBe(0)
+    expect(await seriousViolations(page)).toEqual([])
+    // Retomada: a recarga de baixo lê o time de novo, e o botão volta a ligar.
+    api.suspensas.delete('correcao_de_objetiva')
+    api.trocar('aprovarLote')
+
     // Recarregar mantém a aba e os destaques já abertos, e o endereço do painel de um destaque aberto o traz de volta.
     await irPara(page, `/professor/aprovar/${atividadeId}?aba=resumo&ver=${anaDoLote?.alunoId ?? ''}`)
     await recarregar(page)
+    await expect(aprovar, 'retomada a função, o botão volta a ligar').toBeEnabled({ timeout: SCREEN_TIMEOUT_MS })
     await expect(painelDoDestaque(page).locator('[data-destaque-aberto]')).toContainText('Em branco', { timeout: SCREEN_TIMEOUT_MS })
     await expect(page.getByRole('tab', { name: 'Resumo' })).toHaveAttribute('aria-selected', 'true')
     await fecharOPainel(page, hasTouch)
@@ -243,7 +260,8 @@ test.describe('aprovar a correção (11.5)', () => {
     await expect(dialogo).toContainText('28 alunos responderam · 30 na turma hoje')
     await expect(dialogo).toContainText('O diagnóstico por habilidade chega aos alunos da turma.')
     await expect(dialogo).not.toContainText(VOCABULARIO_PROIBIDO)
-    expect(api.pedidosEm(/aprovar-lote$/)).toHaveLength(0)
+    // Até aqui, só o pedido que a suspensão recusou.
+    expect(api.pedidosEm(/aprovar-lote$/)).toHaveLength(1)
     expect(await larguraExcedenteDoDialogo(page)).toBe(0)
     expect(await seriousViolations(page)).toEqual([])
 
@@ -260,7 +278,7 @@ test.describe('aprovar a correção (11.5)', () => {
     await expect(dialogo.getByRole('button', { name: 'Aprovando…' })).toBeDisabled()
     segura.abrir()
     await expect(dialogo).toBeHidden({ timeout: SCREEN_TIMEOUT_MS })
-    expect(api.pedidosEm(/aprovar-lote$/).map(({ caminho, corpo }) => ({ caminho, corpo }))).toEqual([{ caminho: `/v1/entregas/${entregaId}/aprovar-lote`, corpo: {} }])
+    expect(api.pedidosEm(/aprovar-lote$/).slice(1).map(({ caminho, corpo }) => ({ caminho, corpo }))).toEqual([{ caminho: `/v1/entregas/${entregaId}/aprovar-lote`, corpo: {} }])
 
     // Depois: a validação registrada, com quem e quando; a barra de decisão sai; o foco fica na situação.
     const situacao = page.locator('[data-situacao-do-lote="aprovada"]')

@@ -436,12 +436,14 @@ describe('governança de IA da coordenação', () => {
         // A mesma função em outra escola segue.
         expect(await encerrarAtividade(rotas, b.professora, deB)).not.toBeNull()
         expect(await funcaoDe(b, 'correcao_de_objetiva')).toMatchObject({ suspensa: false, suspensao: null })
-        // O que estava esperando a professora continua podendo ser decidido: quem decide é a pessoa.
-        expect((await aprovarOLote(rotas, a.professora, jaCorrigida)).status).toBe(200)
+        // O lote que já esperava a professora não se aprova enquanto durar a suspensão: só se rejeita (AIA da correção, 1.7).
+        expect((await rotas.correcao(a.professora, jaCorrigida)).status).toBe(200)
+        expect(erro(await rotas.aprovarLote(a.professora, String(loteQueJaEsperava)))).toEqual(FUNCAO_SUSPENSA)
       } finally {
         expect((await retomar(a, 'correcao_de_objetiva')).status).toBe(200)
       }
-      // Retomada, encerrar de novo corrige.
+      // Retomada, o lote que esperava volta a se aprovar, e encerrar de novo corrige.
+      expect((await aprovarOLote(rotas, a.professora, jaCorrigida)).status).toBe(200)
       expect(await encerrarAtividade(rotas, a.professora, naoCorrigida)).not.toBeNull()
     })
 

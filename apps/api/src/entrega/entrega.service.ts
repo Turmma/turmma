@@ -33,8 +33,9 @@ function paraATela(lida: EntregaLida): unknown {
  *   `ENTREGA_JA_DECIDIDA`, não troca nada e não grava auditoria.
  * - **O lote de correção não se aprova por aqui** (`ENTRADA_INVALIDA`): a aprovação dele grava o registro da validação
  *   (D56), em `POST /v1/entregas/:id/aprovar-lote`. Rejeitar o lote é por aqui.
- * - **Suspender a função não mexe na entrega** (D60): a pendente de uma função suspensa continua podendo ser decidida,
- *   porque quem decide é a pessoa. Por isso nada aqui consulta a suspensão.
+ * - **Suspender a função não mexe na decisão por aqui** (D60): a versão adaptada pendente continua podendo ser decidida,
+ *   e o lote de correção, rejeitado. Por isso nada aqui consulta a suspensão. Quem não se aprova com a função suspensa é
+ *   o lote (`CorrecaoService.aprovarLote`; AIA da correção, 1.7).
  * - **Só uma pessoa decide.** Não há job, execução nem rotina que chame `decidir`: o autor é o usuário da sessão.
  * - A auditoria `entrega.decidida` vai na mesma transação, sem a justificativa.
  */

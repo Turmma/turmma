@@ -1,4 +1,4 @@
-import { ANULADA, CorrecaoDeObjetivaRepository, DomainException, AuditoriaRecorder, GabaritoRepository, comOGabarito, gabaritoDesatualizado, gabaritoDoArtefato, gabaritoDoLote, type CorrecaoDoGabaritoComAutor, type Database, type DatabaseTransaction, type RespostaDaQuestao, type RespostasDaTentativa } from '@educa/core'
+import { ANULADA, CorrecaoDeObjetivaRepository, DomainException, AuditoriaRecorder, GabaritoRepository, SuspensaoRepository, comOGabarito, exigirFuncaoAtiva, gabaritoDesatualizado, gabaritoDoArtefato, gabaritoDoLote, type CorrecaoDoGabaritoComAutor, type Database, type DatabaseTransaction, type RespostaDaQuestao, type RespostasDaTentativa } from '@educa/core'
 import {
   ErrorCode,
   conteudoDeAtividadeSchema,
@@ -128,7 +128,9 @@ const respostasCorrigidas = (questoes: readonly QuestaoObjetiva[], respostas: Re
  * - **Validação e aprovação na mesma transação**, com a entrega travada: dois cliques gravam uma validação, uma
  *   aprovação e uma auditoria; o segundo responde `ENTREGA_JA_DECIDIDA`.
  * - **Só uma pessoa aprova.** O autor é o usuário da sessão; não há job, execução nem rotina que chame `aprovarLote`.
- * - Suspender a função não mexe no lote pendente: ele continua podendo ser aprovado ou rejeitado (contrato, decisão 22).
+ * - **Com `correcao_de_objetiva` suspensa na escola, o lote pendente não se aprova** (`FUNCAO_SUSPENSA`; AIA da correção,
+ *   1.7 e 6.5): ele continua pendente, e a rejeição, que é pela entrega, continua valendo. Retomada a função, volta a se
+ *   aprovar. Só quem alcança o lote, e com ele ainda pendente, recebe esse código.
  */
 export class CorrecaoService {
   constructor(
@@ -267,6 +269,8 @@ export class CorrecaoService {
       const lote = await correcoes.lockLote(entregaId)
       if (lote === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
       if (lote.estado !== 'pendente') throw new DomainException(ErrorCode.ENTREGA_JA_DECIDIDA)
+      // Lida na própria transação, para não pedir outra conexão com o lote travado. Só vê a suspensão já confirmada quando a consulta roda: gravar a suspensão não disputa a trava do lote, e a que chega depois daqui não segura esta aprovação.
+      await exigirFuncaoAtiva(new SuspensaoRepository(tx), 'correcao_de_objetiva')
 
       const montado = await this.#build(tx, correcoes, lote)
       // Validação efetiva (D56): quem aprova leu a correção deste lote, e leu o que vai ficar registrado como apresentado.

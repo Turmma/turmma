@@ -26,7 +26,8 @@ const { saida, medicao } = await ia.gerar({
   professor com o Assistente e na do aluno com o Tutor, nem para o registro (ela mora em `mensagem_agente` e
   `mensagem_tutor`).
 - **Suspender uma função recusa execução nova e não apaga o que ela já produziu.** A entrega pendente de uma função
-  suspensa continua podendo ser aprovada ou rejeitada pelo professor: quem decide é a pessoa.
+  suspensa continua podendo ser aprovada ou rejeitada pelo professor: quem decide é a pessoa. A exceção é o lote de
+  `correcao_de_objetiva`, que enquanto isso só se rejeita (AIA da correção, 1.7).
 - **Prompt** é arquivo versionado em `prompts/`; a versão determinística de cada tarefa é o `falso` dela.
 
 ## Na API: como um pacote de domínio dispara uma tarefa

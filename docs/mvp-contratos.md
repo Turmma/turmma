@@ -22,7 +22,7 @@
 | Objeto de outra escola, ou fora do alcance | `NAO_ENCONTRADO`, igual ao inexistente |
 | `POST` que dispara IA | Leva `chaveEnvio` (UUID que a tela sorteia a cada envio) e responde **202** `execucaoAceitaResponseSchema`. A mesma chave devolve a mesma execução |
 | Execução | A tela consulta `GET /v1/execucoes/:id` a cada `INTERVALO_DA_CONSULTA_DE_EXECUCAO_MS` até `concluida` ou `falhou` |
-| Função suspensa | Antes de gravar a execução: `FUNCAO_SUSPENSA`. A função de cada tarefa é `FUNCAO_DA_TAREFA_DE_IA`. **Suspender recusa execução nova e não apaga o que foi produzido**: a entrega pendente de função suspensa continua podendo ser aprovada ou rejeitada pelo professor |
+| Função suspensa | Antes de gravar a execução: `FUNCAO_SUSPENSA`. A função de cada tarefa é `FUNCAO_DA_TAREFA_DE_IA`. **Suspender recusa execução nova e não apaga o que foi produzido**: a entrega pendente de função suspensa continua podendo ser aprovada ou rejeitada pelo professor, menos o lote de `correcao_de_objetiva`, que só se rejeita (`aprovar-lote` responde `FUNCAO_SUSPENSA`; AIA da correção, 1.7) |
 | `questao` | O **número** da questão, a partir de 1 (posição em `conteudo.questoes` mais um), na rota, no banco e no sinal |
 | `alternativa`, `gabarito` | O **índice** da alternativa, de 0 a 3 |
 | Custo | `custoMicros`: milionésimos de real, inteiro |

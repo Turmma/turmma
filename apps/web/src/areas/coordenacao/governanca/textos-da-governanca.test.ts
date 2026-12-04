@@ -163,12 +163,15 @@ describe('gerar o resumo: a falha nunca é erro cru', () => {
 })
 
 describe('a suspensão e o dado nominal dizem o que acontece antes de confirmar', () => {
-  it('toda suspensão diz que as outras funções continuam, que nada é apagado e que o professor decide o que espera', () => {
+  it('toda suspensão diz que as outras funções continuam e que nada é apagado; o que espera o professor continua decidível, menos a correção, que só se rejeita', () => {
     for (const chave of CHAVES_DE_FUNCAO) {
       expect(EFEITO_DA_SUSPENSAO[chave], chave).toContain('As outras funções continuam')
       expect(EFEITO_DA_SUSPENSAO[chave], chave).toContain('não é apagado')
-      expect(EFEITO_DA_SUSPENSAO[chave], chave).toContain('continua podendo ser aprovado ou rejeitado')
+      if (chave !== 'correcao_de_objetiva') expect(EFEITO_DA_SUSPENSAO[chave], chave).toContain('continua podendo ser aprovado ou rejeitado')
     }
+    expect(EFEITO_DA_SUSPENSAO.correcao_de_objetiva).toContain('o que já foi aprovado continua valendo')
+    expect(EFEITO_DA_SUSPENSAO.correcao_de_objetiva).toContain('não pode ser aprovada enquanto durar a suspensão: só rejeitada')
+    expect(EFEITO_DA_SUSPENSAO.correcao_de_objetiva).not.toContain('continua podendo ser aprovado')
     expect(AVISO_DA_SUSPENSAO).toContain('auditoria')
   })
 

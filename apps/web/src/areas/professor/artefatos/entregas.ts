@@ -51,13 +51,15 @@ export function falaDaEntrega(entrega: Pick<Entrega, 'tipo' | 'titulo'>, nomeDaT
 }
 
 /**
- * O que a entrega pendente diz quando a escola suspendeu a função que a fez (D60): que a função está suspensa, e que a
- * decisão continua sendo da professora — suspender não decide nada por ela. Sem data: o contrato não diz desde quando.
+ * O que a entrega pendente diz quando a escola suspendeu a função que a fez (D60): que a função está suspensa, e o que a
+ * professora ainda pode decidir — suspender não decide nada por ela. A correção de objetiva só se rejeita enquanto durar a
+ * suspensão (AIA da correção, 1.7); as outras continuam esperando a decisão dela. Sem data: o contrato não diz desde quando.
  * A entrega já decidida não diz nada: ela não espera mais ninguém.
  */
 export function avisoDaFuncaoSuspensa(entrega: Pick<Entrega, 'estado' | 'funcao'>, suspensa: boolean): string | undefined {
   if (!suspensa || entrega.estado !== 'pendente') return undefined
-  return `A coordenação suspendeu a função "${FUNCOES[entrega.funcao].nome}" nesta escola: o Assistente não prepara outra enquanto isso. Esta entrega continua esperando a sua decisão.`
+  const decisao = entrega.funcao === 'correcao_de_objetiva' ? 'Esta correção, por ora, só pode ser rejeitada.' : 'Esta entrega continua esperando a sua decisão.'
+  return `A coordenação suspendeu a função "${FUNCOES[entrega.funcao].nome}" nesta escola: o Assistente não prepara outra enquanto isso. ${decisao}`
 }
 
 /**

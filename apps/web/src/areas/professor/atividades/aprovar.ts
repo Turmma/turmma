@@ -161,6 +161,12 @@ export function contadorDosDestaques(correcao: Pick<CorrecaoDoLoteResponse, 'des
   return { texto, porQue: 'A aprovação ainda não foi liberada. Atualize a tela.' }
 }
 
+/** O que a tela do lote pendente diz com a correção de objetiva suspensa na escola (D60; AIA da correção, 1.7): o que parou, quem parou e o que ainda se pode fazer. */
+export const AVISO_DO_LOTE_SUSPENSO = 'A coordenação suspendeu a função "Correção de objetiva" nesta escola. Esta correção fica esperando e pode ser aprovada quando a função voltar; por ora, só pode ser rejeitada. Fale com a coordenação para saber quando ela volta.'
+
+/** O motivo ao lado do botão de aprovar desligado pela suspensão, no lugar do que fala dos destaques. */
+export const PORQUE_DA_SUSPENSAO = 'A aprovação está parada: a função está suspensa nesta escola.'
+
 /** O nome do botão que recusa o lote. Está na barra presa, com o mesmo tamanho do que aprova (D59), e o diálogo se chama igual. */
 export const ROTULO_DE_REJEITAR_O_LOTE = 'Rejeitar a correção'
 

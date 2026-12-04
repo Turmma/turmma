@@ -215,7 +215,9 @@ descarregado, e quem carrega é o Joaquim).
     Fica assim: a memória do Tutor vem dos lotes **já aprovados** e das sessões anteriores do próprio aluno com o
     Tutor. Na demonstração, o aluno abre o Tutor numa segunda atividade, depois de a primeira ter sido aprovada.
 14. **Suspender uma função recusa execução nova e não apaga o que já foi produzido.** A entrega pendente de uma função
-    suspensa continua podendo ser aprovada ou rejeitada pelo professor: quem decide é a pessoa.
+    suspensa continua podendo ser aprovada ou rejeitada pelo professor: quem decide é a pessoa. **Exceção (Joaquim,
+    04/12/2026):** o lote pendente de `correcao_de_objetiva` suspensa não se aprova, só se rejeita, como diz a AIA da
+    correção (`docs/aia/correcao-de-objetiva.md`, 1.7 e 6.5).
 15. **`consumo_ia` não guarda texto livre de pessoa**, de aluno nem de professor: nessas tarefas, `entrada` e `saida`
     ficam nulas, e o registro do que foi dito é `mensagem_tutor` ou `mensagem_agente`, ligado pela execução.
 16. **A correção da revisão entra por migration 0023, aditiva**, em vez de reescrever a 0022 já integrada.

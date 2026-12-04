@@ -8,6 +8,8 @@ import { Contestacoes } from './ContestacoesDaQuestao'
 import { CorrigirGabarito } from './CorrigirGabarito'
 import { ApiError, errorMessage } from '../../../api/client'
 import { entregasQueryOptions, decidirEntrega } from '../artefatos/api/entregas'
+import { funcaoSuspensa, timeQueryOptions } from '../assistente/api/time'
+import { AvisoNaEntregaDeFuncaoSuspensa } from '../comum/avisos'
 import { meusVinculosQueryOptions } from '../comum/api/vinculos'
 import { Tabs } from '../../../components/ui/Tabs'
 import { Alert } from '../../../components/ui/Alert'
@@ -37,6 +39,7 @@ import {
   AVISO_DA_REJEICAO_DO_LOTE,
   AVISO_DA_SAIDA_DA_ABA,
   AVISO_DO_GABARITO,
+  AVISO_DO_LOTE_SUSPENSO,
   caminhoDeVoltaDaCorrecao,
   type CorrecaoDeAluno,
   contadorDosDestaques,
@@ -57,6 +60,7 @@ import {
   numerosDoLote,
   numerosDoLoteNoPapel,
   outrasEmOrdemDeNome,
+  PORQUE_DA_SUSPENSAO,
   resultadoDaQuestao,
   resumoDoLote,
   rotuloDaFaixa,
@@ -94,6 +98,7 @@ const AVISO_DA_DECISAO: Partial<Record<ErrorCode, string>> = {
   [ErrorCode.ENTREGA_JA_DECIDIDA]: 'Esta correção já tinha sido decidida. A tela foi atualizada com a decisão.',
   [ErrorCode.DESTAQUES_NAO_ABERTOS]: 'Ainda há destaque para abrir. A tela foi atualizada: abra o que falta e aprove de novo.',
   [ErrorCode.CONFLITO]: 'A correção mudou desde que você abriu. Confira de novo antes de aprovar.',
+  [ErrorCode.FUNCAO_SUSPENSA]: 'Nada foi aprovado. Fale com a coordenação.',
   [ErrorCode.INDISPONIVEL_TENTE_DE_NOVO]: 'Não foi possível registrar a decisão agora, e nada foi aprovado. Confira a correção e tente de novo em instantes.',
   [ErrorCode.TEMPO_ESGOTADO]: 'Não foi possível confirmar a decisão. Confira a situação da correção na tela antes de tentar de novo.',
 }
@@ -194,6 +199,8 @@ function Recorrigido({ recorrecao, esperando }: { recorrecao: RecorrecaoDaTela; 
  * - **O gabarito errado se corrige aqui** (correcao-e-atencao, 10.0): no resumo por questão, "Corrigir o gabarito" abre o diálogo (`CorrigirGabarito`). A correção é refeita e o lote novo, pendente,
  *   traz no alto o que mudou. **Os destaques abertos são do lote**: outro lote é outra leitura, e nada do que foi aberto no anterior vale nele.
  * - **As contestações abertas** (11.0) ficam na aba Resumo, por questão (`Contestacoes`): "Aceitar" abre o mesmo diálogo com a alternativa do aluno, e "Recusar" pede a justificativa que ele lê.
+ * - **Com a correção de objetiva suspensa na escola** o lote pendente não se aprova, só se rejeita (D60; AIA da correção, 1.7): a tela diz isso no alto, e o botão oficial fica desligado. Quem recusa é a API. **Enquanto o time carrega, ou se a leitura dele falha, o botão liga, de
+ *   propósito**: a tela não afirma suspensão que não leu, a API diz (`FUNCAO_SUSPENSA`), e a tela relê o time.
  * - **Confirmar diz o que vai acontecer**: a atividade, a turma, quantas correções, e que o diagnóstico chega aos alunos.
  *   Depois, a tela mostra "Validação registrada por … · quando". **Rejeitar** é `perigo` e pede justificativa.
  *
@@ -207,6 +214,7 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
   const correcao = useQuery(correcaoDoLoteQueryOptions(atividadeAplicadaId))
   const entregas = useInfiniteQuery(entregasQueryOptions)
   const vinculos = useInfiniteQuery(meusVinculosQueryOptions)
+  const time = useQuery(timeQueryOptions)
   // O que foi aberto é **do lote em que foi aberto**: recorrigido o gabarito, o lote é outro, e abrir de novo é o que fica registrado nele (D56).
   const [lidos, definirLidos] = useState<{ readonly entregaId: string; readonly porAluno: DestaquesLidos } | undefined>(undefined)
   // A questão cujo gabarito se corrige; quem chega pelo "Aceitar" de uma contestação traz a alternativa do aluno já escolhida.
@@ -289,6 +297,7 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
       const texto = AVISO_DA_DECISAO[erro.codigo]
       if (texto === undefined) return
       definirAviso(texto)
+      if (erro.codigo === ErrorCode.FUNCAO_SUSPENSA) void cliente.invalidateQueries({ queryKey: timeQueryOptions.queryKey })
       await recarregarDepoisDoLote(cliente)
       close()
     },
@@ -330,6 +339,8 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
   const comAnulada = hasAnulada(resumo)
   const pendente = dados.entrega.estado === 'pendente'
   const contador = contadorDosDestaques(dados)
+  const suspensa = pendente && funcaoSuspensa(time.data, 'correcao_de_objetiva')
+  const porQueNaoAprova = suspensa ? PORQUE_DA_SUSPENSAO : contador.porQue
   const turma = entregaInteira === undefined ? undefined : nomesDasTurmas(vinculos.data?.pages.flatMap((pagina) => pagina.itens) ?? [])[entregaInteira.turmaId]
   const problemaDaJustificativa = problemaDoTexto(justificativa, LIMITES_DA_JUSTIFICATIVA)
   const falha = decidir.isError && !(decidir.error instanceof ApiError && AVISO_DA_DECISAO[decidir.error.codigo] !== undefined) ? errorMessage(decidir.error) : undefined
@@ -403,6 +414,8 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
       <p role="status" className="rounded-controle bg-info-cx p-3 break-words text-info empty:hidden">
         {aviso}
       </p>
+
+      {suspensa && <AvisoNaEntregaDeFuncaoSuspensa texto={AVISO_DO_LOTE_SUSPENSO} />}
 
       {dados.recorrecao !== undefined && <Recorrigido key={dados.entrega.id} recorrecao={dados.recorrecao} esperando={pendente} />}
 
@@ -505,7 +518,7 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
           rotulo="Aprovação do lote"
           informacao={
             <span id={idDoContador} data-contador-dos-destaques="">
-              <span className="font-medium text-tinta">{contador.texto}.</span> {contador.porQue ?? 'Tudo aberto: a aprovação está liberada.'}
+              <span className="font-medium text-tinta">{contador.texto}.</span> {porQueNaoAprova ?? 'Tudo aberto: a aprovação está liberada.'}
             </span>
           }
         >
@@ -513,7 +526,7 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
             {ROTULO_DE_REJEITAR_O_LOTE}
           </Button>
           {/* O contador diz por que o botão está desligado: o leitor de tela o lê junto do botão. */}
-          <Button variante="oficial" disabled={!dados.podeAprovar} aria-describedby={idDoContador} onClick={() => openDecisao('aprovar')}>
+          <Button variante="oficial" disabled={!dados.podeAprovar || suspensa} aria-describedby={idDoContador} onClick={() => openDecisao('aprovar')}>
             {rotuloDeAprovar(resumo.corrigidos)}
           </Button>
         </StickyFooter>

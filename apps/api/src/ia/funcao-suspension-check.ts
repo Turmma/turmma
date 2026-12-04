@@ -6,7 +6,8 @@ import { ErrorCode, type ChaveDeFuncao } from '@educa/shared'
  * suspensível como as outras; D60). Com modelo não precisa: o `ExecucaoScheduler` e o `LLMProvider` já conferem.
  *
  * A escola é a do contexto, lida pela porta da suspensão. Suspensa, lança `FUNCAO_SUSPENSA` (409). Suspender recusa
- * execução nova e não desfaz o que a função já produziu: decidir uma entrega pendente não passa por aqui.
+ * execução nova e não desfaz o que a função já produziu: decidir uma entrega pendente não passa por aqui (a aprovação do
+ * lote de correção confere a suspensão na própria transação, em `CorrecaoService.aprovarLote`).
  */
 export class FuncaoSuspensionCheck {
   constructor(private readonly suspensao: SuspensaoDeFuncao) {}
