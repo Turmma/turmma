@@ -17,11 +17,11 @@
   - [x] 2.3 Guarda: nenhum arquivo de `apps/` define a sua cópia
   - [x] 2.4 Testes: os casos da função, a tela do aluno igual, a guarda
 
-- [ ] **3.0 — `GET /v1/turmas/:id/atencao`: quem precisa de atenção, com o motivo**
-  - [ ] 3.1 Repository dos fatos (d), (b), (a), (c), com o escopo e a transação `repeatable read, read only`
-  - [ ] 3.2 Service com o alcance, `abaixoDaMetade`, `atividadesDevidas` e a entrega por `envioDaTentativa` (limite `null`)
-  - [ ] 3.3 Rota, `no-store`, teto de 200 e `truncada`
-  - [ ] 3.4 Testes: RF1, RF5, o isolamento
+- [x] **3.0 — `GET /v1/turmas/:id/atencao`: quem precisa de atenção, com o motivo**
+  - [x] 3.1 Repository dos fatos (d), (b), (a), (c), com o escopo e a transação `repeatable read, read only`
+  - [x] 3.2 Service com o alcance, `abaixoDaMetade`, `atividadesDevidas` e a entrega por `envioDaTentativa` (limite `null`)
+  - [x] 3.3 Rota, `no-store`, teto de 200 e `truncada`
+  - [x] 3.4 Testes: RF1, RF5, o isolamento
 
 - [ ] **4.0 — A entrega na segunda chamada aberta pelo limite efetivo**
   - [ ] 4.1 Extensões por aluno, quedas e pulso no fato (c)

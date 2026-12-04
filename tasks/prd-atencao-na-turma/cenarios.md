@@ -79,6 +79,13 @@ de `atencao.ts`. A guarda da linha "`minha-atividade.service.ts` importa `envioD
 exportada no `core` e a tela do aluno tem de importá-la do `@educa/core`. Está no `docs/guia-do-desenvolvedor.md`, na tabela
 das travas.
 
+Na lista (3.0, `apps/api/src/atividade/atencao/atencao.int.test.ts`) há casos além das linhas acima: o acerto que o aluno teve em
+outra turma não entra; o vínculo sem `decidido_em` vale desde a criação; os motivos saem na ordem (habilidades pelo código, depois
+as atividades na ordem de aplicação), e o `encerradaEm` com original e adaptada é o mais tarde; a transação `repeatable read, read
+only` é provada com uma entrega gravada no meio da leitura (a corrida da §3 é a da ficha). Na linha do RF5, o fato (c) de
+`/atencao` não tem filtro de disciplina próprio: as mutações são a do (a) e a do (b), e o caso da tentativa enviada prova que ela
+não aparece para a professora de outra disciplina.
+
 ## 2. Isolamento e alcance
 
 Nas três rotas, cada caso responde `NAO_ENCONTRADO` igual ao id inexistente.
