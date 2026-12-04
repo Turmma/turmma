@@ -89,8 +89,8 @@ caso ou uma ferramenta, tem de ler os arquivos da linha: abra o que ela lê ante
 Antes de pedir a rodada, rode `node tools/processo/mutacoes.ts --faltando <documento>`: cada linha que ele lista ganha bloco
 em "Mutações", ou a meia linha do motivo, e o começo de "Mutações" leva a linha `--faltando: <n> linhas (<n> blocos, <n>
 motivos)`. Vale para o código de `tools/` também. Na X4, a 4.0 e a 6.0 reprovaram por linha que ele já apontava. **O
-`--faltando` é o piso, não a lista**: ele lê também `infra/scripts/` e a migration `.sql` (`CHECK (`, `TRIGGER`, `WHEN (`), o `.for(` e o ternário de
-dentro de `${…}`, o `return` com comparação e o limite do zod em `packages/shared/src`; a linha com vários termos (`and(eq(a), eq(b))`, `a && b`, `a || b`) sai **um item por termo**, e
+`--faltando` é o piso, não a lista**: ele lê também `infra/scripts/` e a migration `.sql` (`CHECK (`, `TRIGGER`, `WHEN (`, `REFERENCES`), o `.for(` e o ternário de
+dentro de `${…}`, o `return` e a arrow sem chaves com comparação e o limite do zod em `packages/shared/src`; a linha com vários termos (`and(eq(a), eq(b))`, `a && b`, `a || b`) sai **um item por termo**, e
 o termo só deixa a lista com um bloco que o **tire e deixe os outros** (trocar a linha inteira, ou citá-la como contexto, não o alcança) ou
 com um motivo na seção "Mutações" cuja crase seja **igual** ao termo (de três caracteres ou mais); a linha de SQL ou de Lua em template string (`sql`, `execute(`, `query(`,
 `eval(`, `defineCommand`, `redis.call`) também é listada, sem condição de TypeScript. O `and(` ou o `or(` que abre e fecha em linhas diferentes

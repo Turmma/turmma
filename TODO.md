@@ -3045,12 +3045,13 @@ repetem aqui.
 entram por correção numa linha ociosa da F6e, antes da primeira tarefa dela (`/seguir`, passo 8, "A retro, ao lado da próxima spec",
 item 5).
 
-- [ ] (F6d, retro, M1) **O `--faltando` vê a comparação no corpo de uma arrow e o `REFERENCES` da migration.**
+- [x] *(feito em 04/12/2026, correção `2026-12-04-faltando-arrow-e-references`)* (F6d, retro, M1) **O `--faltando` vê a comparação no corpo de uma arrow e o `REFERENCES` da migration.**
       `tools/processo/mutacoes.ts`: lista também (a) a arrow sem chaves cujo corpo é comparação (`=> a === b`, com `<`, `<=`, `>`,
       `>=`, `===` ou `!==` entre espaços), ao lado do `return-cmp`; (b) na migration `.sql`, a linha com `REFERENCES`, ao lado do
       `CHECK`, do `TRIGGER` e do `WHEN`. Casos em `mutacoes.test.ts` com o `correcoes.findLast((correcao) => correcao.questao ===
       indice + 1)` da 9.0 e a FK `gabarito_corrigido_artefato_do_ano_da_escola_fk` da 0073 (1.0). Na F6d, as duas linhas do grupo A.
       Guardiões: `revisor-geral`, `test-engineer` e os que o `portao-local.ts revisores` pedir
+- [ ] (correção faltando-arrow-e-references, revisor-geral, rodada 1, 04/12) **O `arrow-cmp` não vê o corpo que continua na linha de baixo do `=>`:** o `--faltando` lê uma linha por vez; a linha que escapar assim é este limite, escrito no comentário de `arrowComComparacao`. O caso "o corpo que continua na linha de baixo do =>, que é o limite" (`mutacoes.test.ts`) registra o limite e não o prova (revisor-geral e test-engineer, rodada 2): quem atender toca o caso, e se a linha seguinte passar a ser lida ele vira positivo (retro)
 - [ ] (F6d, retro, M2) **Os `EXPLAIN` com volume em toda tabela da junção.** Correção que audita os ~27 `*.int.test.ts` com
       `EXPLAIN` (`grep -rl -i explain --include='*.int.test.ts' apps packages infra`) e, nos que semeiam volume só na tabela medida
       ou não semeiam, põe na transação desfeita o volume de toda tabela da junção, o `analyze` delas e o `expect` de que o volume
