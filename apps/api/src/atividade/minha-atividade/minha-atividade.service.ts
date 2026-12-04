@@ -1,4 +1,4 @@
-import { QuedasDaApiRepository, DomainException, GabaritoRepository, gabaritoCorrigidoEm, gabaritoDoArtefato, gabaritoDoLote, requestSessao, type Database, type DatabaseTransaction } from '@educa/core'
+import { QuedasDaApiRepository, DomainException, GabaritoRepository, gabaritoCorrigidoEm, gabaritoDoArtefato, gabaritoDoLote, gabaritoEfetivo, requestSessao, type Database, type DatabaseTransaction } from '@educa/core'
 import {
   ErrorCode,
   InvariantException,
@@ -27,6 +27,8 @@ import {
   type TempoResponse,
 } from '@educa/shared'
 import { paginar } from '../../http/pagination.js'
+import { contestacaoParaOAluno } from '../contestacao/contestacao-do-aluno.js'
+import { ContestacaoRepository } from '../contestacao/contestacao.repository.js'
 import { habilidadesDaAtividade } from '../correcao/lote.js'
 import { FolhasRepository } from '../prova-no-papel/folhas.repository.js'
 import { MinhaAtividadeRepository, type MinhaAtividadeLida, type TentativaLida } from './minha-atividade.repository.js'
@@ -374,8 +376,11 @@ export class MinhaAtividadeService {
     // O gabarito do aluno é o do lote que ele lê (`gabaritoDoLote`), nunca o efetivo: um recorrigido pendente não muda nada para ele até a aprovação.
     const doArtefato = gabaritoDoArtefato(questoes)
     const gabaritos = gabaritoDoLote(diagnostico.gabarito, doArtefato)
-    // As três leituras são independentes (a aplicação já foi achada no alcance): uma ida ao banco só de espera no caminho do aluno.
-    const [correcoes, respostas, anuladasDaAplicacao] = await Promise.all([new GabaritoRepository(this.banco).registrosDaAplicacao(id), atividades.respostas(id), atividades.anuladas(id)])
+    // As quatro leituras são independentes (a aplicação já foi achada no alcance): uma ida ao banco só de espera no caminho do aluno.
+    const [correcoes, respostas, anuladasDaAplicacao, contestacoes] = await Promise.all([new GabaritoRepository(this.banco).registrosDaAplicacao(id), atividades.respostas(id), atividades.anuladas(id), new ContestacaoRepository(this.banco).doAlunoDaSessao(id)])
+    // O efetivo só serve à `situacao` da contestação: o gabarito que o aluno lê continua o do lote.
+    const efetivo = gabaritoEfetivo(doArtefato, correcoes)
+    const contestadas = new Map(contestacoes.map((contestacao) => [contestacao.questao, contestacao]))
     const marcadas = new Map(respostas.map((resposta) => [resposta.questao, resposta.alternativa]))
     // A anulada da prova no papel não tem letra, como o branco: o que a separa dele é a linha (`anulada: true`), e ela conta como errada.
     const anuladas = new Set(anuladasDaAplicacao)
@@ -397,6 +402,7 @@ export class MinhaAtividadeService {
         // A explicação foi escrita pela IA para o gabarito do artefato: onde o lote lê outro (um professor o corrigiu e aprovou), ela contradiria a resposta e não vai ao aluno; a citação (D6) fica.
         const corrigida = gabarito !== doArtefato[indice]
         const corrigidoEm = gabaritoCorrigidoEm(indice + 1, gabaritos, doArtefato, correcoes, diagnostico.aprovadoEm)
+        const contestacao = contestadas.get(indice + 1)
         return {
           numero: indice + 1,
           alternativa,
@@ -406,6 +412,7 @@ export class MinhaAtividadeService {
           ...(corrigida ? {} : { explicacao: questao.explicacao }),
           citacao: questao.citacao,
           ...(corrigidoEm === undefined ? {} : { gabaritoCorrigidoEm: corrigidoEm.toISOString() }),
+          ...(contestacao === undefined ? {} : { contestacao: contestacaoParaOAluno(contestacao, gabarito, efetivo[indice]) }),
         }
       }),
       aprovadoPor: diagnostico.nomeDeQuemAprovou === null ? null : { nome: diagnostico.nomeDeQuemAprovou },

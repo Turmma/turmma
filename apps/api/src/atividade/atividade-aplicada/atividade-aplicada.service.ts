@@ -54,6 +54,7 @@ export function paraATela(lida: AplicacaoLida): unknown {
     participacao: { alunos: lida.alunos, iniciaram: lida.iniciaram, enviaram: lida.enviaram },
     entrega: lida.entrega,
     gabaritoDesatualizado: lida.gabaritoDesatualizado,
+    contestacoesAbertas: lida.contestacoesAbertas,
   }
 }
 

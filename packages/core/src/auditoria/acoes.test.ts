@@ -142,6 +142,7 @@ describe('mapa de ações da auditoria', () => {
       'correcao.destaque_aberto',
       'lote.aprovado',
       'gabarito.corrigido',
+      'contestacao.recusada',
       'funcao.suspensa',
       'funcao.retomada',
       'turma.desempenho_lido',
@@ -277,6 +278,16 @@ describe('mapa de ações da auditoria', () => {
     expect(corrigido.depois.safeParse(valido).success).toBe(true)
     for (const invalido of [{ questao: 0 }, { questao: 1.5 }, { alternativa: 4 }, { alternativa: -1 }, { aplicacoesRecorrigidas: ['7ºA'] }, { contestacoesAceitas: ['Aluna Sintética'] }, { alunoId: UM_ID }, { justificativa: 'texto' }]) {
       expect(corrigido.depois.safeParse({ ...valido, ...invalido }).success, JSON.stringify(invalido)).toBe(false)
+    }
+  })
+
+  it('correcao-e-atencao 8.0: `contestacao.recusada` é da contestação e leva só os ids da aplicação e do aluno: nem a justificativa, nem o nome, nem a questão', () => {
+    const recusada = ACOES_DE_AUDITORIA['contestacao.recusada']
+    expect([recusada.entidade, recusada.antes, recusada.finalidade]).toEqual(['contestacao_de_questao', null, null])
+    const valido = { atividadeAplicadaId: UM_ID, alunoId: UM_ID }
+    expect(recusada.depois.safeParse(valido).success).toBe(true)
+    for (const invalido of [{ atividadeAplicadaId: '7ºA' }, { alunoId: 'Aluna Sintética' }, { alunoId: undefined }, { atividadeAplicadaId: undefined }, { justificativa: 'texto ao aluno' }, { nome: 'Aluna Sintética' }, { questao: 1 }]) {
+      expect(recusada.depois.safeParse({ ...valido, ...invalido }).success, JSON.stringify(invalido)).toBe(false)
     }
   })
 

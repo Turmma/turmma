@@ -17,6 +17,7 @@ import {
   type LoteAprovadoResponse,
   type RecorrecaoDaTela,
 } from '@educa/shared'
+import { ContestacaoRepository } from '../contestacao/contestacao.repository.js'
 import { CorrecaoRepository, type CorrecaoLida, type LoteLido, type ValidacaoLida } from './correcao.repository.js'
 import type { LoteReadMarker } from './lote-read-marker.js'
 import { alunosQueMudaram, loteApresentado, marcaDoApresentado, recorrecaoApresentada, questoesRecorrigidas, ultimaCorrecaoDaQuestao, type Recorrecao } from './lote.js'
@@ -202,6 +203,8 @@ export class CorrecaoService {
     const validacao = await correcoes.validacao(lote.entregaId)
     const destaques = montado.correcoes.filter((correcao) => correcao.destaques.length > 0)
     const destaquesAbertos = destaques.filter((destaque) => destaque.destaqueAbertoEm !== null).length
+    // Só as desta aplicação, só as abertas, só a contagem por questão: o aluno e a alternativa estão em `GET …/contestacoes`.
+    const contestacoesAbertas = await new ContestacaoRepository(this.banco).abertasPorQuestao(lote.atividadeAplicadaId)
     const resposta = correcaoDoLoteResponseSchema.parse({
       atividadeAplicadaId: lote.atividadeAplicadaId,
       titulo: lote.titulo,
@@ -214,6 +217,7 @@ export class CorrecaoService {
       validacao: validacao === undefined ? null : validacaoParaATela(validacao),
       gabaritoDesatualizado: montado.gabaritoDesatualizado,
       ...(montado.recorrecao === undefined ? {} : { recorrecao: this.#recorrecaoDaTela(montado, montado.recorrecao) }),
+      contestacoesAbertas,
     })
     // Só o lote pendente tem aprovação pela frente; e só depois de a resposta estar montada e válida a leitura conta.
     if (lote.estado === 'pendente') await this.leitura.registrar(lote.entregaId, marcaDoApresentado(montado.apresentado))

@@ -8,7 +8,7 @@ import { AtividadeAplicadaController } from './atividade-aplicada/atividade-apli
 import { AtividadeAplicadaService } from './atividade-aplicada/atividade-aplicada.service.js'
 import { ExtensaoService } from './atividade-aplicada/extensao.service.js'
 import { SegundaChamadaService } from './atividade-aplicada/segunda-chamada.service.js'
-import { ContestacaoController } from './contestacao/contestacao.controller.js'
+import { ContestacaoController, RecusaDaContestacaoController } from './contestacao/contestacao.controller.js'
 import { ContestacaoService } from './contestacao/contestacao.service.js'
 import { CorrecaoService } from './correcao/correcao.service.js'
 import { DesempenhoController } from './desempenho/desempenho.controller.js'
@@ -56,7 +56,7 @@ const SORTEADOR_DA_PROVA = Symbol('SORTEADOR_DA_PROVA')
  * (`ouvirDepoisDoPrimeiroPulso`), e a `RotasDeProvaGuard` recusa com 503 as rotas de prova da instância que não pulsa.
  */
 @Module({
-  controllers: [AtividadeAplicadaController, MinhaAtividadeController, LoteController, DesempenhoController, CorrecaoDoGabaritoController, ContestacaoController],
+  controllers: [AtividadeAplicadaController, MinhaAtividadeController, LoteController, DesempenhoController, CorrecaoDoGabaritoController, ContestacaoController, RecusaDaContestacaoController],
   providers: [
     { provide: LoteReadMarker, useFactory: (cliente: Redis) => new LoteReadMarker(cliente), inject: [REDIS_LOGIN_CLIENT] },
     { provide: AtividadeAplicadaService, useFactory: (banco: Database, conferencia: FuncaoSuspensionCheck, sorteador: Sorteador) => new AtividadeAplicadaService(banco, conferencia, sorteador), inject: [DB, FuncaoSuspensionCheck, SORTEADOR_DA_PROVA] },

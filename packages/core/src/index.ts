@@ -464,6 +464,7 @@ export type { CorrecaoDoHistorico, CorteDoHistorico, ExtrasDoLote, LoteVigente, 
 export { comOGabarito, gabaritoCorrigidoEm, gabaritoDesatualizado, gabaritoDoArtefato, gabaritoDoLote, gabaritoEfetivo, mesmoGabarito } from './atividade/gabarito.js'
 export type { CorrecaoDatada, RegistroDoGabarito } from './atividade/gabarito.js'
 export { GabaritoRepository } from './atividade/gabarito.repository.js'
+export { situacaoDaContestacao } from './atividade/situacao-da-contestacao.js'
 export type { CorrecaoDoGabaritoComAutor } from './atividade/gabarito.repository.js'
 export { idDoLoteDaTela, loteCandidato, loteDaTela } from './atividade/lote-da-tela.js'
 export type { AplicacaoDoLote } from './atividade/lote-da-tela.js'

@@ -54,11 +54,11 @@ F6d-b (a contestação) foi oferecido; o Joaquim manteve uma spec só (pelo Orqu
   - [x] 7.3 O limite por aluno
   - [x] 7.4 Testes
 
-- [ ] **8.0 — O professor lista e recusa com justificativa, e o aluno lê a situação da contestação**
-  - [ ] 8.1 `GET …/contestacoes` e `POST /v1/contestacoes/:id/recusar`
-  - [ ] 8.2 As abertas no lote e a contagem na lista da turma
-  - [ ] 8.3 A `situacao` no `meu-diagnostico`
-  - [ ] 8.4 Testes
+- [x] **8.0 — O professor lista e recusa com justificativa, e o aluno lê a situação da contestação**
+  - [x] 8.1 `GET …/contestacoes` e `POST /v1/contestacoes/:id/recusar`
+  - [x] 8.2 As abertas no lote e a contagem na lista da turma
+  - [x] 8.3 A `situacao` no `meu-diagnostico`
+  - [x] 8.4 Testes
 
 - [x] **9.0 — A explicação escrita pela IA não fica ao lado de um gabarito corrigido**
   - [x] 9.1 `meu-diagnostico` sem a explicação da questão corrigida

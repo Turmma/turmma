@@ -57,11 +57,13 @@
 | RF3 | A tela escolhe a frase só pela `situacao` (um texto por valor, §4) | unidade (componente) | escolher o texto pelo estado |
 | RF3 | Dois alunos do mesmo laboratório (mesmo IP), 30 cada no minuto (as `JA_CONTESTADA` contam): todas passam; a 31ª do mesmo aluno: 429; outra rota não conta | integração | balde por IP |
 | RF4 | O professor lista as da aplicação (nome, questão, alternativa, estado); recusa com 8 a 500 caracteres; o aluno lê estado e justificativa, sem quem decidiu | integração | devolver `decidida_por` ao aluno |
+| RF4 | O aluno é transferido de turma depois de contestar: **é o esperado** que a contestação continue na lista e na contagem do professor da turma em que a prova foi feita (a correção é do trabalho feito), e que ele a recuse; o aluno, pelo alcance de hoje (a turma atual), não lê o diagnóstico da turma antiga, e a recebe pelo arquivo do titular | integração, `recusa.int.test.ts` | juntar a lista ao vínculo atual do aluno na turma |
 | RF4 | Justificativa vazia, com 7 ou com 501: `ENTRADA_INVALIDA` | unidade e integração | aceitar fora do limite |
 | RF4 | Recusar a aceita ou a recusada: `CONTESTACAO_JA_DECIDIDA`, nada muda (estado final conferido) | integração | `update` sem `where estado = 'aberta'` |
 | RF4 | Na Q3, abertas que marcam C e D e uma recusada que marca C, em 7A e 7B; corrigir para C aceita as abertas de C nas duas turmas, com `gabarito_corrigido_id`; a de D segue aberta; a recusada e as de outra questão não mudam; a correção responde com sucesso e grava o `gabarito_corrigido`; a auditoria lista só as aceitas | integração | aceitar só as do `:id`; aceitar sem comparar a alternativa; aceitar em qualquer estado |
 | RF4 | As abertas por questão no lote e a contagem na lista da turma: só as da aplicação do `:id`, só `aberta` | integração | contar todas as aplicações ou todos os estados |
 | RF4 | A auditoria `contestacao.recusada` gravada, só com ids; a justificativa fora de log e de auditoria | integração e `guardas/log-sem-conteudo-montado` | gravar a justificativa no `depois` |
+| RF4 | `GET …/contestacoes` com mais que o teto de 700 (36 alunos e 20 questões, 30 recusadas na questão 1): responde com 700, e as 690 abertas estão todas | integração, `recusa.int.test.ts` | ordenar só por questão e nome, sem as abertas primeiro |
 | RF4 | `GET …/gabarito`: o gabarito do artefato, o efetivo, as correções com quem e quando; de cada turma, só nome e estado do lote; das turmas sem vínculo de quem pede, as abertas só como contagem por turma, sem nome, sem questão nem alternativa | integração | devolver as contestações nominais das outras turmas |
 | RF5 | Etapas 2 a 6 preenchidas ou marcadas "depende de advogado"; a etapa 5 resolve o `blur` | revisão, `conformidade-reviewer` | — |
 | — | A eliminação do aluno leva a contestação (cascata da tentativa); o expurgo do trabalho do aluno também | integração, `ciclo-de-vida.int.test.ts` | FK sem `cascade` |
@@ -73,7 +75,7 @@ Cada linha usa, para quem está de fora, a entrada que daria o código específi
 | Cenário | Camada | Mutação |
 |---|---|---|
 | Professor da escola B com o id da aplicação de A e a **alternativa efetiva** de A: `NAO_ENCONTRADO` (e não `GABARITO_JA_E_ESTE`) em `POST …/gabarito`; o mesmo em `GET …/gabarito`, `GET …/contestacoes`, `GET …/correcao`; nada gravado | integração, `gabarito.int.test.ts` | conferir o efetivo antes do alcance |
-| Professor de B recusa uma contestação de A **já recusada**: `NAO_ENCONTRADO` (e não `CONTESTACAO_JA_DECIDIDA`) | integração, `contestacao.int.test.ts` | conferir o estado antes do alcance |
+| Professor de B recusa uma contestação de A **já recusada**: `NAO_ENCONTRADO` (e não `CONTESTACAO_JA_DECIDIDA`) | integração, `recusa.int.test.ts` | conferir o estado antes do alcance |
 | Aluno de outra turma contesta a **questão 9**, que a atividade de A não tem: `NAO_ENCONTRADO` (e não `ENTRADA_INVALIDA`) | integração | conferir a questão antes do alcance |
 | Aluno da 7C, com a mesma atividade aberta na turma dele, contesta a aplicação aprovada da 7A marcando **a alternativa do gabarito do lote**: `NAO_ENCONTRADO` (e não `ENTRADA_INVALIDA`), nenhuma linha | integração | conferir a alternativa antes do alcance |
 | Professor de B corrige a **questão 9** de uma atividade de 8 de A: `NAO_ENCONTRADO` (e não `ENTRADA_INVALIDA`) | integração | conferir a questão antes do alcance |

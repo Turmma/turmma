@@ -926,6 +926,16 @@ export const ACOES_DE_AUDITORIA = {
     finalidade: null,
   },
   /**
+   * Um professor da turma recusou a contestação de uma questão (correcao-e-atencao, 8.0; PRD, RF4; LGPD, art. 20; regra 20, item 10). `entidadeId` é a contestação; `depois`, a aplicação e o aluno dela, **só ids**:
+   * a justificativa é texto ao aluno sobre a questão e nunca vem para cá. Não há ação para a aceita: aceitar é corrigir o gabarito, e `gabarito.corrigido` já lista as que a correção aceitou.
+   */
+  'contestacao.recusada': {
+    entidade: 'contestacao_de_questao',
+    antes: null,
+    depois: z.strictObject({ atividadeAplicadaId: z.uuid(), alunoId: z.uuid() }),
+    finalidade: null,
+  },
+  /**
    * A coordenação suspendeu uma função da IA na escola (MVP, A5; D60): a função recusa executar a partir daqui, e as
    * outras do mesmo agente continuam. `entidadeId` é a suspensão; o motivo é código de lista fechada, ou nulo.
    */

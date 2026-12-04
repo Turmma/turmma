@@ -81,6 +81,8 @@ A lista das atividades da turma ganha `gabaritoDesatualizado` e a contagem de ab
 `contestacao.recusar` (professor `turma_vinculada`), `minha_atividade.contestar` (aluno); coordenação e rede `nunca`.
 Códigos novos: `JA_CONTESTADA`, `CONTESTACAO_JA_DECIDIDA`, `GABARITO_JA_E_ESTE`.
 
+**A lista de contestações no teto (8.0).** Nada limita a turma a 35 alunos (a medida da §7c usa 45), e o contrato aceita no máximo 700 itens. O `GET …/contestacoes` responde no máximo 700, **as abertas primeiro** e, em cada grupo, por questão, nome e id: o que fica de fora é o já decidido, nenhuma aberta some enquanto houver decidida no lugar dela, e recusar uma traz a próxima. O aluno continua lendo a dele no `meu-diagnostico`.
+
 **O gabarito pela rota (6.0).** No `GET …/gabarito`, a turma de cada aplicação vem em `turmaId` e `turmaNome`, para a tela listar as turmas pelo nome antes de confirmar. No `POST`, a aplicação cujo lote vigente **já está** no gabarito que passou a valer (o aprovado de antes de um recorrigido rejeitado, ou o pendente que a suspensão deixou para trás e a correção alcançou de volta) responde `recorrigida`: nada é escrito nela, e ela fica fora de `aplicacoesRecorrigidas` na auditoria e da contagem da métrica. **Na tela (10.0):** o contrato não muda. O `sem_lote` junta a aplicação aberta e a encerrada sem resposta, e a tela diz uma frase só para as duas (não se expõe, da turma sem vínculo, se a prova dela está aberta: §5, exceção à regra 10, item 4); o `recorrigida` se distingue pelo `estadoDoLote` do `GET` relido depois do `POST` (`pendente`, para revisar; `aprovada`, o lote já estava no gabarito). Textos em `cenarios.md` §4, "Estados".
 
 **`quaseTodosAcertaram` e o destaque (3.0; D88).** `porQuestao[].quaseTodosAcertaram` é booleano e vem em toda questão do lote novo (o gravado antes da F6d não o tem: o campo é opcional no contrato). É `true` com
@@ -122,7 +124,8 @@ da aplicação, a turma, o estado do lote e a contagem de contestações, sem al
    último `gabarito_corrigido`, assinada pelo autor dele (`decidida_por` = `corrigido_por`, `decidida_em` = o `now()` do
    insert), também se ele foi eliminado ou desativado: quem decidiu foi quem corrigiu (§3). Nunca o professor da turma nem o
    usuário da sessão. Sem `gabarito_corrigido` na questão nasce `aberta`, mesmo que o gabarito do lote difira do artefato e
-   ela marque o efetivo: a `aceita` exige o registro que a assina (`contestacao_de_questao_aceita_com_gabarito`).
+   ela marque o efetivo: a `aceita` exige o registro que a assina (`contestacao_de_questao_aceita_com_gabarito`). É ramo defensivo: o modelo de dados
+   de hoje não produz lote com gabarito diferente do artefato sem registro na questão.
    `insert … on conflict do nothing`; sem linha, `JA_CONTESTADA`. A `situacao`, na leitura, pela alternativa
    marcada: aceita e no lote vigente, `aceita_valendo`; aceita e só no efetivo, `aceita_esperando`; aceita e em nenhum,
    `aceita_corrigida_de_novo`; recusada e no lote vigente, `recusada_e_corrigida`; senão, o estado.

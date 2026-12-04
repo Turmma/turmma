@@ -1,4 +1,4 @@
-import { artefato, atividadeAplicada, convocadoDaSegundaChamada, entrega, gabaritoDesatualizado, GabaritoRepository, loteCandidato, loteDaTela, folhaResposta, requireAnoEmCurso, requireEscolaId, requestSessao, tempoAdicional, tentativaAtividade, turma, usuario, versaoDaProva, vinculo, type AplicacaoTravada, type Database, type DatabaseTransaction } from '@educa/core'
+import { artefato, atividadeAplicada, contestacaoDeQuestao, convocadoDaSegundaChamada, entrega, gabaritoDesatualizado, GabaritoRepository, loteCandidato, loteDaTela, folhaResposta, requireAnoEmCurso, requireEscolaId, requestSessao, tempoAdicional, tentativaAtividade, turma, usuario, versaoDaProva, vinculo, type AplicacaoTravada, type Database, type DatabaseTransaction } from '@educa/core'
 import type { AtividadesAplicadasQuery, Embaralhar, EstadoDeAtividadeAplicada, EstadoDeEntrega, EstadoDoLoteDaTela, JanelaDaProva, ModoDaAplicacao, PercentualDeTempoAdicional, TempoAdicionalDoAluno, TipoDeArtefato } from '@educa/shared'
 import { and, desc, eq, inArray, isNotNull, isNull, lt, notInArray, or, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { InvariantException, limiteDaTentativa } from '@educa/shared'
@@ -34,6 +34,8 @@ export interface AplicacaoLida {
   readonly entrega: { readonly id: string; readonly estado: EstadoDoLoteDaTela } | null
   /** O lote vigente (o pendente, senão o aprovado) não está no gabarito efetivo: a lista oferece "Corrigir de novo" (correcao-e-atencao, 4.0; Tech Spec, seção 4). */
   readonly gabaritoDesatualizado: boolean
+  /** Quantas contestações **abertas** esta aplicação tem (correcao-e-atencao, 8.0): só a contagem, sem aluno. */
+  readonly contestacoesAbertas: number
 }
 
 /**
@@ -122,6 +124,9 @@ const loteDaTelaDaAplicacao = loteDaTela<{ id: string; estado: EstadoDoLoteDaTel
 /** Quantos alunos da aplicação têm tempo adicional: a contagem, nunca quais. */
 const comTempoAdicionalDaAplicacao = sql<number>`(select count(*)::int from ${tempoAdicional} where ${tempoAdicional.escolaId} = ${atividadeAplicada.escolaId} and ${tempoAdicional.atividadeAplicadaId} = ${atividadeAplicada.id})`
 
+/** Quantas contestações abertas **desta** aplicação: a das outras turmas do mesmo artefato não entra. O índice começa pela escola, a aplicação e o estado. */
+const contestacoesAbertasDaAplicacao = sql<number>`(select count(*)::int from ${contestacaoDeQuestao} where ${contestacaoDeQuestao.escolaId} = ${atividadeAplicada.escolaId} and ${contestacaoDeQuestao.anoLetivoId} = ${atividadeAplicada.anoLetivoId} and ${contestacaoDeQuestao.atividadeAplicadaId} = ${atividadeAplicada.id} and ${contestacaoDeQuestao.estado} = 'aberta')`
+
 const colunas = {
   id: atividadeAplicada.id,
   artefatoId: atividadeAplicada.artefatoId,
@@ -145,6 +150,7 @@ const colunas = {
   iniciaram: tentativasDaAplicacao(),
   enviaram: tentativasDaAplicacao(sql`${tentativaAtividade.enviadaEm} is not null`),
   entrega: loteDaTelaDaAplicacao,
+  contestacoesAbertas: contestacoesAbertasDaAplicacao,
   origemId: artefato.origemId,
   gabaritoDoArtefato: sql<number[]>`jsonb_path_query_array(${artefato.conteudo}, '$.questoes[*].gabarito')`,
 }
