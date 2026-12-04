@@ -5289,3 +5289,7 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 ## Da correcao-e-atencao, correção `2026-12-04-e2e-gabarito-perto-do-prazo`, fora dela
 
 - [ ] (correcao-e-atencao, correção `2026-12-04-e2e-gabarito-perto-do-prazo`, infra-guardian, rodada 1, 04/12) **Outros specs da área do professor medem entre 11 e 13 s pela mesma primeira carga** e podem receber o mesmo `loadUnthrottled` antes de chegarem à faixa de dois terços do prazo; hoje só entram quando o censo os aponta, um a um (dono: Implementador)
+
+## Da correção 2026-12-04-varredura-sobra-na-develop, fora dela
+
+- [ ] (correção `2026-12-04-varredura-sobra-na-develop`, test-engineer, 1ª, 04/12/2026) **"o log", em `execucao-interrompida.int.test.ts`, exige `varrer()` devolvendo 0:** uma `rodando` de outro arquivo pode vencer o limiar no meio. Ver se o caso deveria julgar a execução do próprio caso; exposição anterior à correção, de risco baixo, e mexe no que o caso prova (retro)

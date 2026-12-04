@@ -1,7 +1,7 @@
 import { alunoTrailStatement, chaveDoPreco, currentContext, runInContext, TASK_CATALOG, type DestinoDoAdaptador, type ModeloAprovado, type proporFerramenta, type TabelaDePrecos, type turnoDoTutor } from '@educa/core'
 import { ErrorCode, type ResultadoGravado, type TarefaDeIa } from '@educa/shared'
 import { randomBytes, randomUUID } from 'node:crypto'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
 import { aguardarSaudavel, compose, composeAssincronoOuFalha, PROCESSOS_DA_FILA } from '../../../../tools/testes/compose.ts'
 import { montarEscolaComTurma, type EscolaComTurma } from '../../test/escola-turma.fixture.js'
@@ -86,7 +86,10 @@ interface Semente {
   readonly haSegundos?: number
 }
 
-/** Uma execução gravada à mão, sem job: o estado e a idade vêm do banco, e nunca do relógio de JS. */
+/**
+ * Uma execução gravada à mão, sem job: o estado e a idade vêm do banco, e nunca do relógio de JS.
+ * A `rodando` semeada perto do limiar que o caso deixa de pé vira sobra no meio de um caso seguinte: apague-a ao terminar (`onTestFinished` com `apagar`).
+ */
 async function semear(escola: Escola, { tarefa = 'propor_ferramenta', por = escola.professor, estado = 'rodando', haSegundos = 301 }: Semente = {}): Promise<string> {
   // A classificação do material roda pela rotina: sem ano letivo e sem pessoa (`execucao_agente_ano_so_nulo_na_classificacao`).
   const quem = tarefa === 'classificar_secoes' ? { anoLetivoId: null, usuarioId: null } : { anoLetivoId: escola.anoLetivoId, usuarioId: por.usuarioId }
@@ -103,6 +106,15 @@ async function semear(escola: Escola, { tarefa = 'propor_ferramenta', por = esco
   const id = rows[0]?.id ?? ''
   await envelhecer(id, estado, haSegundos)
   return id
+}
+
+/**
+ * Apaga a execução que um caso deixaria `rodando` à beira do limiar: de pé, ela vira sobra no meio de um caso seguinte.
+ * Atalho só de teste: não copie para a produção. Lá, a execução é o rastro do que a IA gerou (regra 70, item 6), e o expurgo a anonimiza em vez de apagar. O único delete é o da execução que perdeu a corrida no
+ * agendamento, na mesma transação, antes de existir job.
+ */
+async function apagar(id: string): Promise<void> {
+  await sql('delete from execucao_agente where id = $1', [id])
 }
 
 const funcaoDaTarefa = (tarefa: string): string => (tarefa === 'classificar_secoes' ? 'classificacao_do_material' : tarefa === 'turno_do_tutor' ? 'tutor_com_o_aluno' : 'conversa_e_ferramentas')
@@ -138,12 +150,19 @@ const VOLTAS_PARA_ESVAZIAR = 20
  * não é alcançado: a esteira viu a `pendente` do caso seguir `pendente`. Cada caso começa, por isso, com a varredura passada até não restar nada para ela. Confere pelo banco:
  * `varrer()` devolve 0 também quando falha, e então o laço pararia com a sobra de pé.
  *
+ * **O `expect` julga a mesma leitura que encerrou o laço**, e nunca uma segunda: a conta anda com o relógio do banco (a `rodando` entra nela ao passar do limiar), e a que vence entre duas leituras reprovava quem tinha
+ * esvaziado. O que vence depois da última leitura é igual ao que vence durante o caso.
+ *
  * A premissa: **os arquivos de integração rodam um por vez** (`fileParallelism: false` em `vitest.config.ts`). Ela encerra `pendente` e `rodando` de qualquer escola do banco compartilhado, e com
  * dois arquivos juntos (ou o projeto `infra` no mesmo banco) encerraria a execução de um caso de outro arquivo.
  */
-async function esvaziarAsSobras(fila: FilaDeIa): Promise<void> {
-  for (let volta = 0; volta < VOLTAS_PARA_ESVAZIAR && (await sobrasParaVarrer()) > 0; volta += 1) await fila.varredura().varrer()
-  expect(await sobrasParaVarrer(), `sobra de outros arquivos passou de ${VOLTAS_PARA_ESVAZIAR} voltas da varredura, ou um passo caiu no statement_timeout`).toBe(0)
+async function esvaziarAsSobras(fila: FilaDeIa, contar: () => Promise<number> = sobrasParaVarrer): Promise<void> {
+  let sobras = await contar()
+  for (let volta = 0; volta < VOLTAS_PARA_ESVAZIAR && sobras > 0; volta += 1) {
+    await fila.varredura().varrer()
+    sobras = await contar()
+  }
+  expect(sobras, `sobra de outros arquivos passou de ${VOLTAS_PARA_ESVAZIAR} voltas da varredura, ou um passo caiu no statement_timeout`).toBe(0)
 }
 
 interface Job {
@@ -451,6 +470,7 @@ describe('a execução interrompida: a reentrega e a varredura (adaptador falso)
     it('varredura, limiar: a `rodando` de 301 s é encerrada com a linha estimada, e a de 299 s fica', async () => {
       const velha = await semear(a, { haSegundos: 301 })
       const quase = await semear(a, { haSegundos: 299 })
+      onTestFinished(() => apagar(quase))
       await fila.varredura().varrer()
       expect(await execucaoDe(velha)).toEqual({ estado: 'falhou', erro: 'EXECUCAO_INTERROMPIDA', resultado: null })
       expect(await linhasDe(velha)).toEqual([estimadaDe('propor_ferramenta', a, fila.destino)])
@@ -466,6 +486,7 @@ describe('a execução interrompida: a reentrega e a varredura (adaptador falso)
     it('varredura, execução sem ano nem pessoa (a classificação): a `rodando` de 301 s é encerrada com a linha estimada da função dela, na escola dela, e a de 299 s fica', async () => {
       const velha = await semear(a, { tarefa: 'classificar_secoes', haSegundos: 301 })
       const quase = await semear(a, { tarefa: 'classificar_secoes', haSegundos: 299 })
+      onTestFinished(() => apagar(quase))
       await fila.varredura().varrer()
       expect(await execucaoDe(velha)).toEqual({ estado: 'falhou', erro: 'EXECUCAO_INTERROMPIDA', resultado: null })
       expect(await linhasDe(velha)).toEqual([estimadaDe('classificar_secoes', a, fila.destino)])
@@ -512,6 +533,26 @@ describe('a execução interrompida: a reentrega e a varredura (adaptador falso)
       // O total é o de todas as escolas, e uma `rodando` de outro caso pode vencer o limiar entre as duas linhas: a prova é o estado da execução do caso.
       expect(await fila.varredura().varrer()).toBeGreaterThanOrEqual(1)
       expect(await execucaoDe(doCaso)).toMatchObject({ estado: 'falhou', erro: 'EXECUCAO_INTERROMPIDA' })
+    })
+
+    it('a conta das sobras, a `rodando` que vence o limiar depois da leitura que deu zero não reprova quem esvaziou', async () => {
+      // O que a esteira viu: o relógio do banco anda entre duas leituras, e uma `rodando` vira sobra depois de o laço já ter lido zero. Aqui o vencimento é feito à mão, no mesmo ponto.
+      const vence = await semear(a, { haSegundos: 20 })
+      let venceu = false
+      const contarEVencer = async (): Promise<number> => {
+        const total = await sobrasParaVarrer()
+        if (total === 0 && !venceu) {
+          venceu = true
+          await envelhecer(vence, 'rodando', 301)
+        }
+        return total
+      }
+      await esvaziarAsSobras(fila, contarEVencer)
+      expect(venceu).toBe(true)
+      expect((await execucaoDe(vence)).estado).toBe('rodando')
+      // Ela é sobra de verdade: a passada seguinte a encerra.
+      await esvaziarAsSobras(fila)
+      expect((await execucaoDe(vence)).estado).toBe('falhou')
     })
 
     it('varredura, `pendente`: com job vivo fica; sem job, com job final, de outro tipo, de outra fila ou de outra execução, é encerrada sem linha', async () => {
