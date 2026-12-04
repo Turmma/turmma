@@ -1,9 +1,9 @@
 # Estado da execução — correcao-e-atencao
 
 ## Agora
-- **Espero:** o `RELATÓRIO` da linha 1 (`Implementador`/`Mesa`, checkout `…--l1`, ambiente 1): tarefa 6.0 (grande), 1ª tentativa, desde 02/12 03:42. A linha 2 (`Implementador 2`/`Mesa 2`, checkout `…--l2`) está ociosa: a 9.0 se encontrou em `ff0c349d`, e o resto está preso à 6.0 (7.0 e 10.0 esperam a 6.0; 8.0, 12.0, 11.0 e 13.0 vêm depois).
+- **Espero:** o `RELATÓRIO` da linha 1 (`Implementador`/`Mesa`, checkout `…--l1`): tarefa 7.0, retomada em 04/12 ~00:45 do zero, com a alternativa A aplicada pelo `Arquiteto` na árvore sem commit (techspec §3 e §5.5, cenarios RF3, 7_task.md com a migration 0074, 8_task.md, `docs/modelo-de-dados.md`); e o `RELATÓRIO` da linha 2 (`Implementador 2`/`Mesa 2`, checkout `…--l2`, ambiente 2): tarefa 10.0 (grande), 1ª tentativa, retomada às 05:45 depois da triagem da divergência pelo `Arquiteto 2` (`.processo/ordens/triagem-10.md`, techspec §4 e cenarios §4 editados sem commit na linha 2, vão no commit da tarefa); 2ª divergência de desenho (Aprovar já rola a 1366×768, `paginaNaoRola`) triada pelo `Arquiteto 2` (saída 1: mede o diálogo, ajuste de Aprovar ao `TODO.md`; `.processo/ordens/triagem-10-b.md`), retomada em seguida. 1ª rodada aprovada (8 recomendações); o Maestri reiniciou no meio da 2ª rodada (`ff9a497a`): em 04/12 reiniciei o par da linha 2 e mandei `PEDIDO de retomada` (portão e 2ª rodada de novo). No mesmo reinício, `Validador` (andar), `Implementador 3` e `Mesa 3` (térreo, sem linha 3) voltaram, ociosos. Presas: 8.0 (espera 7.0), 12.0 (espera 8.0), 11.0 e 13.0 depois.
 - **Devo ainda:** a linha 1 não é andar do Maestri (o `floor create` falhou, abaixo): no fim, sai com `git worktree remove` e `git branch -d`, não com `maestri floor delete`. Abrir outra linha do mesmo jeito se o Maestri continuar falhando. Ao `TODO.md`, no fechamento (do relatório da correção da vitrine): fixtures da API com o mesmo `apresentado` inválido; resumo da vitrine que não bate com o ao vivo (a foto da validação mostra); `afterEach` do relógio falso. Do relatório da 9.0, para o Arquiteto antes do piloto: a versão adaptada pedida depois da correção herda a explicação antiga, sem marca. A foto do gabarito corrigido fica com o Validador (só há teste de componente).
-- **Base:** `spec/correcao-e-atencao` em `ff0c349d` (depois da 9.0); esteira VERMELHA em `ae16971` (execução 46821835386), o teste da guarda de entrega que a `10139f62` conserta; a de `c7df3e82` (46826632774) ainda roda, veredito no próximo encontro
+- **Base:** `spec/correcao-e-atencao` em `5e3ea4d2` (depois da 6.0); esteira verde em `ff0c349` (execução 46830594224); a do push da 6.0 sai no próximo encontro
 
 ## Concluídas
 - correção `2026-12-02-entrega-escrita-na-recorrecao` (linha 1, `10139f62`): só o teste da guarda de entrega mudou; encontro em `c7df3e82`.
@@ -18,8 +18,17 @@
 | 5.0 | `9ce53a70` | Sonnet 5.5 | todos 2 | linha 1; sem tela; divergências (techspec §4 e §7c, cenarios.md): a recorreção sem aprovado a substituir compara com o artefato; o bloco do runbook não rejeita o recorrigido pendente; TODO.md (seção da 5.0) e dois itens para a 10.0 |
 | correção `encontro-9` | `523b61a7` | Sonnet 5.5 | tenancy, privacy, conformidade, test-engineer, infra 1; revisor-geral 2 | linha 2; conflito do encontro da 9.0 (`docs/lgpd.md`, `gabarito.repository.ts`): a 5.0 e a 9.0 mudaram `registrosDaAplicacao`; o merge automático deixou um teste contraditório em `recorrecao.int.test.ts` |
 | 9.0 | `07bb4882` | Sonnet 5.5 | — | linha 2; encontro em `ff0c349d` depois da correção `encontro-9` |
+| 6.0 | `2084628e` | Sonnet 5.5 | test-engineer e revisor-geral 2; tenancy, conformidade, infra, privacy 1 | linha 1; sem tela; encontro em `5e3ea4d2` |
 
 ## Esperando o Joaquim
+
+### 02/12 05:45 — F6d tarefa 7.0 (BLOQUEIO do Arquiteto, linha 1)
+Decisão: a contestação que nasce `aceita` quando o autor do último `gabarito_corrigido` foi eliminado — quem assina?
+Contexto: o gatilho `contestacao_de_questao_decidida_por_da_equipe` (0073/0023) exige `decidida_por` da equipe existente; com o autor eliminado o insert cai (500). PRD e Tech Spec calam. Detalhe: `.processo/ordens/bloqueio-7.md` no checkout da linha 1.
+Opções: A) assina com o `corrigido_por` e o gatilho novo confere igualdade com ele | B) `decidida_por` opcional na aceita | C) nasce `aberta` (viola RF3) | D) professor da turma (fabrica autoria)
+Recomendo: A — autoria continua estrutural e fica mais forte; uma migration na 7.0.
+**Respondida em 04/12:** A. Pedido de triagem ao `Arquiteto` (linha 1) para aplicar na techspec §3 e §5.5 e no cenarios.md, sem commit; depois, `PEDIDO de retomada` da 7.0.
+Seguiu: a 10.0 na linha 2, que não toca §3 nem §5.5 (a triagem dela mexeu só na §4 e no cenarios §4). A linha 1 fica parada; 8.0, 12.0, 11.0 e 13.0 esperam a 7.0.
 ## O que falhou
 - 02/12: encontro da 9.0 (linha 2) em CONFLITO com a spec em `docs/lgpd.md` e `packages/core/src/atividade/gabarito.repository.ts` (a 5.0 e a 9.0 mudaram a mesma consulta); correção `encontro-9` na linha.
 - 02/12 ~02:30: esteira VERMELHA em `9c7fa62` (execução 46809863442, integração 1/3): `entrega.int.test.ts:370` acha `.update(entrega)` em `packages/core/src/atividade/correcao-de-objetiva.repository.ts`, posto pela 4.0 (`4c9111a2`). Virou a correção `2026-12-02-entrega-escrita-na-recorrecao` na linha 1, ociosa depois do encontro da 5.0, antes da partida da 6.0.
@@ -30,6 +39,8 @@
 
 
 ## O que decidi sem perguntar
+- 04/12 ~00:30: o Joaquim foi dormir e delegou ("decide a melhor escolha por mim … só para quando for para pousar a spec"). Até o pouso, decisão de produto ou desenho fica comigo, pela recomendação do Arquiteto, registrada aqui; a única parada é o pouso.
+- 02/12 05:43: as duas divergências de desenho (7.0 e 10.0) chegaram juntas; triei em paralelo, o `Arquiteto` no checkout da linha 1 e o `Arquiteto 2` (sem retro em curso) no da linha 2, cada um avisado de mexer só na sua seção da techspec.
 - 01/12: `DIVERGÊNCIA` de portão na 1.0: o `npm audit` acusa 2 altas no `ws` 8.21.3 da raiz (GHSA-37g9-w4hg-h9qr, via `socket.io-adapter` do `apps/realtime`), fora dos arquivos da tarefa, e a `develop` não tem a subida. Virou a correção `2026-12-01-ws-audit` na linha 1 (passo 6), com `test-engineer` e `infra-guardian`, antes de retomar a tarefa.
 - 01/12: a correção pronta não passou no portão porque a 1.0 inacabada estava na árvore (4 falhas de unidade da 1.0), e a 1.0 não passa sem a correção. A saída: a 1.0 sai da árvore numa cópia (`tar`, sem `stash`), a correção passa no portão e é commitada, e a 1.0 volta. O roteiro está em `.processo/ordens/ws-audit-com-a-1.0-fora.md`.
 - 01/12 18:30: segunda `DIVERGÊNCIA` de portão na 1.0: o caso do EXPLAIN de `extensao.int.test.ts` vira com o volume que outros arquivos deixam no banco. O Implementador perguntou se limitava os casos da 1.0; não: é correção `2026-12-01-explain-extensao` na linha (o teste não pode depender do volume), com `test-engineer` e `infra-guardian`, pelo mesmo roteiro do `tar` (`.processo/ordens/explain-extensao-com-a-1.0-fora.md`).
