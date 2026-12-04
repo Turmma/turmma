@@ -1,4 +1,4 @@
-import { QuedasDaApiRepository, DomainException, GabaritoRepository, gabaritoCorrigidoEm, gabaritoDoArtefato, gabaritoDoLote, gabaritoEfetivo, requestSessao, type Database, type DatabaseTransaction } from '@educa/core'
+import { QuedasDaApiRepository, DomainException, envioDaTentativa, GabaritoRepository, gabaritoCorrigidoEm, gabaritoDoArtefato, gabaritoDoLote, gabaritoEfetivo, requestSessao, venceu, type Database, type DatabaseTransaction } from '@educa/core'
 import {
   ErrorCode,
   InvariantException,
@@ -13,7 +13,6 @@ import {
   questaoSalvaResponseSchema,
   questoesDaProva,
   tempoResponseSchema,
-  type EnvioDaTentativa,
   type PaginationQuery,
   type ResponderQuestaoRequest,
   type AtividadeEnviadaResponse,
@@ -46,30 +45,10 @@ async function limiteDaTentativaDoAluno(tx: DatabaseTransaction, atividadeAplica
   return limiteDaTentativa({ alunoId: tentativa.alunoId, iniciadaEm: tentativa.iniciadaEm, limiteBase: tentativa.limiteBaseEm, extensoes, indisponibilidades, pulso })
 }
 
-/** Passou do limite: `agora` é o `now()` do banco na mesma leitura, e o limite em si ainda vale (um minuto antes grava; depois, não). */
-function venceu(limite: Date | null, agora: Date): boolean {
-  return limite !== null && agora.getTime() > limite.getTime()
-}
-
-/**
- * O que a tentativa é para quem lê (Tech Spec §5.5): **vencida sem envio conta como enviada em toda leitura**, com o limite como hora, e `envio = 'limite'`; a rotina que a
- * grava de verdade é a 6.0. A enviada diz como (`aluno` quando a linha não tem outro); a atividade que o professor encerrou antes de ela enviar diz `encerramento`, sem
- * `enviadaEm`. A em andamento não diz nada. **A da prova no papel** (`envio = 'papel'`) diz `papel` e **não diz a hora**: ela nasce enviada, na hora em que o professor leu a folha, e essa hora não é do aluno (Tech Spec §7b: sem `enviadaEm`).
- */
-function envioDaTentativa(tentativa: Pick<TentativaLida, 'enviadaEm' | 'envio' | 'agora'>, estado: EstadoDaAplicacao, limite: Date | null): { enviadaEm: Date | null; envio: EnvioDaTentativa | null } {
-  if (tentativa.envio === 'papel') return { enviadaEm: null, envio: 'papel' }
-  if (tentativa.enviadaEm !== null) return { enviadaEm: tentativa.enviadaEm, envio: tentativa.envio ?? 'aluno' }
-  if (estado === 'encerrada') return { enviadaEm: null, envio: 'encerramento' }
-  if (limite !== null && venceu(limite, tentativa.agora)) return { enviadaEm: limite, envio: 'limite' }
-  return { enviadaEm: null, envio: null }
-}
-
-type EstadoDaAplicacao = MinhaAtividadeLida['estado']
-
 /** A situação da atividade para o aluno. `com_diagnostico` só com correção dele em lote aprovado; antes disso, nada diz como ele foi. */
-function situacao(lida: MinhaAtividadeLida, venceu: boolean): SituacaoDaMinhaAtividade {
+function situacao(lida: MinhaAtividadeLida, vencida: boolean): SituacaoDaMinhaAtividade {
   if (lida.comDiagnostico) return 'com_diagnostico'
-  if (lida.enviadaEm !== null || venceu) return 'enviada'
+  if (lida.enviadaEm !== null || vencida) return 'enviada'
   if (lida.estado === 'encerrada') return 'encerrada'
   return lida.iniciadaEm === null ? 'para_fazer' : 'em_andamento'
 }
@@ -93,13 +72,13 @@ function janelaDaProva(abreEm: Date | null, fechaEm: Date | null): { abreEm: str
 }
 
 /** A atividade na lista do aluno (DTO explícito; regra 20, item 4): sem acerto, sem gabarito, sem turma e sem colega, e a duração é a dele, sem dizer que há tempo adicional. */
-function paraATela(lida: MinhaAtividadeLida, venceu: boolean, enviadaEm: Date | null): unknown {
+function paraATela(lida: MinhaAtividadeLida, vencida: boolean, enviadaEm: Date | null): unknown {
   return {
     id: lida.id,
     titulo: lida.titulo,
     disciplina: { id: lida.disciplinaId, nome: lida.disciplinaNome },
     avaliativa: lida.avaliativa,
-    situacao: situacao(lida, venceu),
+    situacao: situacao(lida, vencida),
     questoes: lida.questoes,
     respondidas: lida.respondidas,
     aplicadaEm: lida.aplicadaEm.toISOString(),

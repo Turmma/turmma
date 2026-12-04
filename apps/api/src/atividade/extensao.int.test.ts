@@ -8,6 +8,7 @@ import { subirApi, type TestApi, type RespostaHttp } from '../../test/test-api.j
 import { alunosComSessao, aplicarAtividade, criarAtividade, rotasDaAtividade, type RotasDaAtividade } from '../../test/atividade.fixture.js'
 import { montarAnoAnterior, montarEscolaComAssistente, vincularProfessor, type EscolaComAssistente } from '../../test/escola-assistente.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../test/sessao.fixture.js'
+import { semearVolumeDoPlano, tirarAsOutrasEscolas } from '../../test/volume-do-plano.fixture.js'
 import { aguardar, esperarNaTrava, WriteBlockTrigger } from '../../test/write-block-trigger.js'
 import { AtividadeAplicadaRepository } from './atividade-aplicada/atividade-aplicada.repository.js'
 import { AcompanhamentoRepository, ExtensaoRepository, type AlunoDoAcompanhamento, type LeituraDoAcompanhamento } from './atividade-aplicada/acompanhamento.repository.js'
@@ -43,31 +44,15 @@ function alunoLido(leitura: LeituraDoAcompanhamento | undefined, alunoId: string
   return achado
 }
 
-/**
- * As outras turmas que a escola de verdade tem, para o `EXPLAIN` do vínculo: a consulta é `aplicação LEFT JOIN vínculo`, e a turma vem da linha da aplicação. Numa escola de poucas turmas,
- * ler os vínculos de `(escola, ano)` pelo `vinculo_ativo_unico` e filtrar a turma depois custa o mesmo que entrar pelo `vinculo_turma_idx`, e o planejador desempata pelo que as outras
- * suítes deixaram no banco. 40 outras turmas, com os mesmos alunos confirmados, deixam a turma da prova com um quarenta e um avos dos vínculos e a escolha de índice deixa de ser empate.
- * Roda na transação que o chamador desfaz. Devolve se as 40 turmas e ao menos 40 vínculos entraram, para o empate não voltar calado. Causa: `tasks/correcoes/2026-12-01-explain-extensao.md`.
- */
-async function semearTurmasDoVolume(cliente: { query: (texto: string, valores: unknown[]) => Promise<{ rowCount: number | null; rows: Array<{ id: string }> }> }, escolaId: string, aplicacaoId: string): Promise<[number | null, boolean]> {
-  const turmas = await cliente.query(
-    `insert into turma (escola_id, ano_letivo_id, serie_id, nome, turno)
-     select turma.escola_id, turma.ano_letivo_id, turma.serie_id, 'Turma de volume ' || n, turma.turno
-     from atividade_aplicada aplicacao join turma on turma.escola_id = aplicacao.escola_id and turma.ano_letivo_id = aplicacao.ano_letivo_id and turma.id = aplicacao.turma_id
-     cross join generate_series(1, 40) n where aplicacao.escola_id = $1 and aplicacao.id = $2
-     returning id`,
-    [escolaId, aplicacaoId],
-  )
-  const vinculos = await cliente.query(
-    `insert into vinculo (escola_id, ano_letivo_id, usuario_id, turma_id, papel, estado, origem, criado_por)
-     select aluno.escola_id, aluno.ano_letivo_id, aluno.usuario_id, outra.id, 'aluno', 'confirmado', aluno.origem, aluno.criado_por
-     from atividade_aplicada aplicacao
-     join vinculo aluno on aluno.escola_id = aplicacao.escola_id and aluno.ano_letivo_id = aplicacao.ano_letivo_id and aluno.turma_id = aplicacao.turma_id and aluno.papel = 'aluno' and aluno.estado = 'confirmado'
-     join turma outra on outra.escola_id = aplicacao.escola_id and outra.ano_letivo_id = aplicacao.ano_letivo_id and outra.id = any($3::uuid[])
-     where aplicacao.escola_id = $1 and aplicacao.id = $2`,
-    [escolaId, aplicacaoId, turmas.rows.map((turma) => turma.id)],
-  )
-  return [turmas.rowCount, (vinculos.rowCount ?? 0) >= 40]
+/** Os índices únicos da `atividade_aplicada` que levam o id: a chave primária e as chaves compostas. */
+const INDICES_QUE_ACHAM_A_APLICACAO_PELO_ID = ['atividade_aplicada_pkey', 'atividade_aplicada_escola_id_unico', 'atividade_aplicada_escola_ano_id_unico', 'atividade_aplicada_escola_ano_turma_id_unico', 'atividade_aplicada_escola_ano_turma_artefato_id_unico'] as const
+
+/** A aplicação entra pelo id dela, e não só pela escola, pelo ano ou pela turma; por índice composto (todo o que não é a chave primária), entra também pela escola. */
+function conferirAAplicacaoPeloId(nos: ReadonlyArray<Record<string, unknown>>, resumo: string, escolaId: string, aplicacaoId: string): void {
+  const daAplicacao = nos.find((no) => no['Relation Name'] === 'atividade_aplicada' && (INDICES_QUE_ACHAM_A_APLICACAO_PELO_ID as readonly string[]).includes(String(no['Index Name'])))
+  const condicao = String(daAplicacao?.['Index Cond'])
+  expect(condicao, resumo).toContain(`(id = '${aplicacaoId}'::uuid)`)
+  if (daAplicacao?.['Index Name'] !== 'atividade_aplicada_pkey') expect(condicao, resumo).toContain(`(escola_id = '${escolaId}'::uuid)`)
 }
 
 /** O vínculo entra pela turma da aplicação (e pela escola e pelo ano), e não pelo `vinculo_ativo_unico`, que leria os vínculos da escola inteira para filtrar a turma depois. */
@@ -534,6 +519,12 @@ describe('a extensão de tempo e o acompanhamento da prova', () => {
       }
     })
 
+    it('a conferência da aplicação recusa o índice composto sem a escola na condição, e aceita a chave primária só com o id', () => {
+      const plano = (indice: string) => [{ 'Relation Name': 'atividade_aplicada', 'Index Name': indice, 'Index Cond': "(id = 'x'::uuid)" }]
+      expect(() => conferirAAplicacaoPeloId(plano('atividade_aplicada_escola_id_unico'), 'plano', 'e', 'x')).toThrow()
+      expect(() => conferirAAplicacaoPeloId(plano('atividade_aplicada_pkey'), 'plano', 'e', 'x')).not.toThrow()
+    })
+
     it('o `EXPLAIN` da consulta do repository entra pelos índices: a aplicação pelo id, o vínculo pela turma, a tentativa pela chave única e as quedas pelo fim', async () => {
       const id = await aplicarProva()
       await iniciarTentativa(id, ana, { haMin: 30, baseEmMin: 10 })
@@ -567,13 +558,17 @@ describe('a extensão de tempo e o acompanhamento da prova', () => {
            where aplicacao.escola_id = $1 and aplicacao.estado = 'encerrada' and aplicacao.id <> $2`,
           [a.escolaId, id],
         )
-        // Outras turmas na escola: o vínculo só entra pela turma quando a turma da prova é uma fração dos vínculos (`semearTurmasDoVolume`).
-        const volumeDeTurmas = await semearTurmasDoVolume(cliente, a.escolaId, id)
         // (Só as online: a prova no papel encerrada por SQL, de outro caso deste arquivo, só tem tentativa com `envio = 'papel'`, e o gatilho da 0071 recusa a do aluno.)
-        // O volume só prova se existe: sem aluno confirmado na turma, os dois últimos `insert` gravariam zero e o empate voltaria calado; e sem as 40 turmas, os vínculos de outras turmas não existem (`volumeDeTurmas`).
-        expect([aplicacoesNovas.rowCount, (tentativasNovas.rowCount ?? 0) >= 200, (extensoesNovas.rowCount ?? 0) >= 200, ...volumeDeTurmas]).toEqual([200, true, true, 40, true])
+        // As quedas ficam em 2020, antes de qualquer tentativa: a leitura delas (`fim > iniciada_em`) nunca as alcança.
+        const quedas = await cliente.query(`insert into indisponibilidade (inicio, fim) select timestamptz '2020-01-01' + make_interval(mins => n * 2), timestamptz '2020-01-01' + make_interval(mins => n * 2 + 1) from generate_series(1, 4000) as n`)
+        // O volume só prova se existe: sem aluno confirmado na turma, os dois `insert` de cima gravariam zero e o empate voltaria calado.
+        expect([aplicacoesNovas.rowCount, (tentativasNovas.rowCount ?? 0) >= 200, (extensoesNovas.rowCount ?? 0) >= 200, quedas.rowCount]).toEqual([200, true, true, 4000])
+        // As tentativas e os vínculos das outras escolas saem da transação: a tentativa tem de entrar pela chave única, e não pelo `tentativa_atividade_aluno_idx`, e o vínculo, pela turma.
+        await tirarAsOutrasEscolas(cliente, a.escolaId, ['tentativa_atividade', 'vinculo'])
+        // Os alunos e os vínculos de outras turmas da escola, e os artefatos: o vínculo só entra pela turma quando a turma da prova é uma fração dos vínculos (`2026-12-01-explain-extensao`).
+        await semearVolumeDoPlano(cliente, { escolaId: a.escolaId, anoLetivoId: a.anoLetivoId, turmaId: a.turma, disciplinaId: a.quimica, autorId: a.professora.usuarioId }, ['usuario', 'vinculo', 'artefato'])
         // As estatísticas de hoje, com o volume: sem elas o planejador escolhe o índice da tentativa pelo que o banco acumulado tinha.
-        for (const tabela of ['atividade_aplicada', 'turma', 'vinculo', 'usuario', 'tentativa_atividade', 'extensao_de_tempo']) await cliente.query(`analyze ${tabela}`)
+        for (const tabela of ['atividade_aplicada', 'tentativa_atividade', 'extensao_de_tempo', 'indisponibilidade']) await cliente.query(`analyze ${tabela}`)
         const consulta = runInContext(contextoDaProfessora(), () => new AcompanhamentoRepository(createDatabase(bancada.pool)).consulta(id))
         const { sql: texto, params } = consulta.toSQL()
         const { rows } = await cliente.query<{ 'QUERY PLAN': Array<{ Plan: Record<string, unknown> }> }>(`explain (format json) ${texto}`, params as unknown[])
@@ -586,7 +581,8 @@ describe('a extensão de tempo e o acompanhamento da prova', () => {
         andar(rows[0]?.['QUERY PLAN'][0]?.Plan)
         const resumo = nos.map((no) => `${String(no['Node Type'])} ${String(no['Relation Name'] ?? '-')} ${String(no['Index Name'] ?? '-')} ${String(no['Index Cond'] ?? '')}`).join(' > ')
         for (const [tabela, indices] of [
-          ['atividade_aplicada', ['atividade_aplicada_pkey', 'atividade_aplicada_escola_ano_turma_id_unico', 'atividade_aplicada_escola_ano_turma_artefato_id_unico', 'atividade_aplicada_escola_ano_id_unico']],
+          // Todo índice único que acha a aplicação pelo id serve (a condição, conferida abaixo, tem de citar o id): para uma linha só eles empatam no custo, e volume nenhum desempata.
+          ['atividade_aplicada', INDICES_QUE_ACHAM_A_APLICACAO_PELO_ID],
           ['vinculo', ['vinculo_turma_idx']],
           ['tentativa_atividade', ['tentativa_atividade_uma_por_aluno']],
           ['extensao_de_tempo', ['extensao_de_tempo_chave_por_aplicacao']],
@@ -596,6 +592,7 @@ describe('a extensão de tempo e o acompanhamento da prova', () => {
           expect(doIndice, `${tabela}: ${resumo}`).toBeDefined()
           expect(nos.filter((no) => no['Node Type'] === 'Seq Scan' && no['Relation Name'] === tabela), `${tabela}: ${resumo}`).toEqual([])
         }
+        conferirAAplicacaoPeloId(nos, resumo, a.escolaId, id)
         conferirOVinculoPelaTurma(nos, resumo)
         // A tentativa e a extensão entram pela escola, e não só pelo aluno ou pela aplicação.
         const daTentativa = nos.find((no) => no['Relation Name'] === 'tentativa_atividade' && no['Index Name'] === 'tentativa_atividade_uma_por_aluno')

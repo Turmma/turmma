@@ -248,10 +248,12 @@ describe('lote não urgente segurado no horário letivo da escola', () => {
   it('com 5.000 não urgentes segurados, a reserva dos urgentes desce pelo índice deles, sem atravessar os segurados', async () => {
     // Preparação e diagnóstico pelo prazo da bancada (`semear`, `explicar`), e não pelos 2 s do pool: o ANALYZE da tabela
     // compartilhada espera o de outro arquivo da suíte, e o teste caía por isso, e não pelo plano que prova.
-    await bancada.semear(`insert into job_registro (escola_id, fila, prioridade, tipo, nao_urgente) select $1, 'lote', $2, 'sintetico', true from generate_series(1, 5000)`, [
+    const segurados = await bancada.semear(`insert into job_registro (escola_id, fila, prioridade, tipo, nao_urgente) select $1, 'lote', $2, 'sintetico', true from generate_series(1, 5000) returning id`, [
       ESCOLA_A,
       QUEUE_PRIORITY.lote,
     ])
+    // O volume só prova se existe.
+    expect(segurados).toHaveLength(5000)
     const urgente = await enfileirar(ESCOLA_A, 'lote', false)
     await bancada.semear('analyze job_registro')
 

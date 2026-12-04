@@ -21,6 +21,7 @@ import {
 } from '../../../test/atividade.fixture.js'
 import { montarEscolaComAssistente, type EscolaComAssistente } from '../../../test/escola-assistente.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../../test/sessao.fixture.js'
+import { semearVolumeDoPlano } from '../../../test/volume-do-plano.fixture.js'
 import { subirApi, type RespostaHttp, type TestApi } from '../../../test/test-api.js'
 import { aguardar, WriteBlockTrigger } from '../../../test/write-block-trigger.js'
 
@@ -617,7 +618,7 @@ describe('recorrigir o lote pelo gabarito efetivo', () => {
         await cliente.query('begin')
         // O volume sem montar as FKs: só dentro desta transação, que termina em `rollback`. 4000 lotes aprovados e uma correção em cada, 1 em 20 do Caio.
         await cliente.query('set local session_replication_role = replica')
-        await cliente.query(
+        const correcoes = await cliente.query(
           `with base as (select n, gen_random_uuid() as aplicacao, case when n % 20 = 0 then $3::uuid else gen_random_uuid() end as aluno from generate_series(1, 4000) as n),
                 lotes as (
                   insert into entrega (escola_id, ano_letivo_id, turma_id, funcao, tipo, atividade_aplicada_id, estado, decidida_por, decidida_em, criada_em)
@@ -628,6 +629,10 @@ describe('recorrigir o lote pelo gabarito efetivo', () => {
            select $1, $2, lotes.id, lotes.atividade_aplicada_id, base.aluno, 3, 5, 0, '[]'::jsonb from lotes join base on base.aplicacao = lotes.atividade_aplicada_id`,
           [escola.escolaId, escola.anoLetivoId, caio.usuarioId, escola.turma, escola.professora.usuarioId],
         )
+        // Um lote por linha da `base`: 4000 correções são também os 4000 lotes.
+        expect(correcoes.rowCount).toBe(4000)
+        // A aplicação e o artefato que o histórico junta, na mesma transação.
+        await semearVolumeDoPlano(cliente, { escolaId: escola.escolaId, anoLetivoId: escola.anoLetivoId, turmaId: escola.turma, disciplinaId: escola.quimica, autorId: escola.professora.usuarioId }, ['artefato', 'atividade_aplicada'])
         for (const tabela of ['entrega', 'correcao']) await cliente.query(`analyze ${tabela}`)
         // Com o `seqscan` e o `bitmapscan` desligados o teste prova que há um caminho pelo índice com a escola, e não que o planejador o escolhe com as estatísticas reais.
         await cliente.query('set local enable_seqscan = off')

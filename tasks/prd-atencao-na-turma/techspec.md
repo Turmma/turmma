@@ -21,7 +21,7 @@ evolução. O título é o do original; a data, a menor `aplicada_em` fora das s
 |---|---|---|
 | `packages/shared/src/atividade/atencao.ts` | novo | os três contratos, `MINIMO_DE_ATIVIDADES_NA_HABILIDADE` (2), `MINIMO_DE_QUESTOES_NA_HABILIDADE` (4), `PISO_DA_TELA_PROJETADA` (3), `contagemProjetadaSchema`, `pisoDeTres` (a tela também usa) |
 | `packages/shared/src/permissao/matriz.ts` | alterado | recurso `atencao_na_turma`, ações `ler`, `ler_ficha`, `ler_evolucao`: professor `turma_vinculada`; coordenação, rede e aluno `nunca` |
-| `packages/core/src/atividade/atencao.ts` | novo | `abaixoDaMetade`, `atividadesDevidas`, `envioDaTentativa` (§5) |
+| `packages/core/src/atividade/atencao.ts` | novo | `abaixoDaMetade`, `atividadesDevidas` (§5); a entrega, `envioDaTentativa`, mora ao lado, em `envio-da-tentativa.ts`, com `venceu`, e `tools/guardas/envio-da-tentativa-unico.test.ts` recusa a cópia em `apps/` |
 | `apps/api/src/atividade/atencao/` | novo | as três rotas; o alcance reaproveita `DesempenhoRepository.disciplinasDaProfessora` |
 | `apps/web/src/areas/professor/turmas/` | alterado | Alunos (lista e ficha), Hoje (evolução e piso), `sinais.ts` (piso) |
 | `docs/aia/` (diagnóstico, sinais), `docs/lgpd.md` | alterado | RF6 e a pergunta 10.1 (§7b); no mapa, "calculado na leitura" e "Saiu da turma" |

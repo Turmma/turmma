@@ -270,14 +270,25 @@ describe('resumo do material da escola', () => {
       const cliente = await bancada.pool.connect()
       try {
         await cliente.query('begin')
+        // O volume, sem montar as FKs e só nesta transação: metade são recusas de outras escolas, metade outros atos desta.
+        await cliente.query('set local session_replication_role = replica')
+        const atos = await cliente.query(
+          `insert into auditoria (escola_id, autor_usuario_id, acao, entidade, entidade_id, requisicao_id, em)
+           select case when n % 2 = 0 then gen_random_uuid() else $1::uuid end, gen_random_uuid(), case when n % 2 = 0 then 'material.recusado' else 'teste.volume' end, 'material', gen_random_uuid(), gen_random_uuid(), now() - n * interval '1 minute'
+           from generate_series(1, 4000) as n`,
+          [escola.coordenacao.escolaId],
+        )
+        // O volume só prova se existe.
+        expect(atos.rowCount).toBe(4000)
+        await cliente.query('analyze auditoria')
         await cliente.query('set local enable_seqscan = off')
         const plano = await cliente.query<{ 'QUERY PLAN': string }>(`explain ${consulta.sql}`, consulta.params)
         expect(plano.rows.map((linha) => linha['QUERY PLAN']).join('\n')).toContain('auditoria_material_recusado_idx')
         // E ele é parcial, na ação que o resumo lê: um índice da escola e do instante de toda a auditoria seria usado do mesmo jeito, e custaria o tamanho da tabela.
         const definicao = await cliente.query<{ indexdef: string }>("select indexdef from pg_indexes where indexname = 'auditoria_material_recusado_idx'")
         expect(definicao.rows[0]?.indexdef).toMatch(/\(escola_id, em\) WHERE .*material\.recusado/)
-        await cliente.query('rollback')
       } finally {
+        await cliente.query('rollback')
         cliente.release()
       }
     })
