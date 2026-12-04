@@ -974,6 +974,35 @@ interface OperadorDeCondicao {
 /** O limite de um esquema do zod: o que o servidor recusa e o teste tem de provar. Em `packages/shared/src`, onde moram os esquemas (M2 da retro da F6b, d). */
 const LIMITE_DO_ZOD = /(?<!Math)\.(?:min|max|length|nonnegative|positive|int|regex)\(|\bz\.uuid\(/
 
+/** A comparação entre espaços, que o genérico (`Array<string>`), o JSX e o `=>` não têm. */
+const COMPARACAO_ENTRE_ESPACOS = /\s(?:<=?|>=?|===|!==)\s/
+/** A comparação depois de um `return`, sem um `;` no meio. */
+const COMPARACAO_NO_RETURN = new RegExp(`\\breturn\\b[^;]*${COMPARACAO_ENTRE_ESPACOS.source}`)
+
+/**
+ * O corpo da arrow que começa em `resto` (o que vem depois do `=>`): acaba na vírgula ou no ponto e vírgula dele e no fecho que não abriu nele, e o
+ * que está entre chaves (o corpo com chaves, que o `return-cmp` lê, o objeto e o atributo de JSX) fica de fora.
+ */
+function corpoDaArrow(resto: string): string {
+  // `abertos` conta parênteses, colchetes e chaves, para achar o fim do corpo; `chaves` conta só as chaves, para deixar o que está nelas fora dele.
+  let abertos = 0
+  let chaves = 0
+  let corpo = ''
+  for (const c of resto) {
+    if (abertos === 0 && ',;)]}'.includes(c)) break
+    if ('([{'.includes(c)) abertos += 1
+    else if (')]}'.includes(c)) abertos -= 1
+    chaves += saldoDeChaves(c)
+    if (chaves === 0) corpo += c
+  }
+  return corpo
+}
+
+/** A linha tem uma arrow sem chaves com comparação no corpo (M1 da retro da F6d, a)? O corpo que continua na linha de baixo não é visto. */
+function arrowComComparacao(codigo: string): boolean {
+  return [...codigo.matchAll(/=>/g)].some((arrow) => COMPARACAO_ENTRE_ESPACOS.test(corpoDaArrow(codigo.slice(arrow.index + 2))))
+}
+
 /** Os operadores de condição, com o jeito de achar cada um: no texto sem aspas nem comentário do fim, ou no texto inteiro (a expressão regular). */
 const OPERADORES_DE_CONDICAO: readonly OperadorDeCondicao[] = [
   { nome: 'if', acha: (codigo) => /\bif\s*\(/.test(codigo) },
@@ -987,15 +1016,18 @@ const OPERADORES_DE_CONDICAO: readonly OperadorDeCondicao[] = [
   { nome: '.for(', acha: (codigo) => /(?<!Symbol)\.for\(/.test(codigo) },
   { nome: 'regex', acha: (_codigo, inteiro) => EXPRESSAO_REGULAR.test(inteiro) },
   // O `return` que devolve uma comparação entre espaços: a anisotropia da 14.0 da F6b era uma só (M2 da retro da F6b, c).
-  { nome: 'return-cmp', acha: (codigo) => /\breturn\b[^;]*\s(?:<=?|>=?|===|!==)\s/.test(codigo) },
+  { nome: 'return-cmp', acha: (codigo) => COMPARACAO_NO_RETURN.test(codigo) },
+  // O mesmo na arrow sem chaves: o `findLast((c) => c.questao === n)` da 9.0 da F6d não tem `return` (M1 da retro da F6d, a).
+  { nome: 'arrow-cmp', acha: arrowComComparacao },
   { nome: 'limite', acha: (codigo) => LIMITE_DO_ZOD.test(codigo), doArquivo: (arquivo) => arquivo.startsWith('packages/shared/src/') },
 ]
 
-/** O que a migration `.sql` tem de condição: o `CHECK (`, o `TRIGGER` e o `WHEN (`, em qualquer caixa (M2 da retro da F6b, e). */
+/** O que a migration `.sql` tem de condição: o `CHECK (`, o `TRIGGER` e o `WHEN (` (M2 da retro da F6b, e) e o `REFERENCES` da FK (M1 da retro da F6d, b), em qualquer caixa. */
 const OPERADORES_DE_SQL: readonly { nome: string; acha: RegExp }[] = [
   { nome: 'CHECK', acha: /\bCHECK\s*\(/i },
   { nome: 'TRIGGER', acha: /\bTRIGGER\b/i },
   { nome: 'WHEN', acha: /\bWHEN\s*\(/i },
+  { nome: 'REFERENCES', acha: /\bREFERENCES\b/i },
 ]
 
 /** Diz se o arquivo é migration `.sql`: lida só pelos operadores de SQL, e nunca como TypeScript. */
@@ -1017,9 +1049,9 @@ function valeNoArquivo(operador: OperadorDeCondicao, arquivo: string): boolean {
 }
 
 /**
- * Os operadores de condição que a linha tem: `if`, `&&`, `||`, `??`, ternário de valor, `case`, `.where(`, `.for(`, expressão regular e o `return`
- * com comparação. Com o arquivo da linha, também o limite do zod (em `packages/shared/src`) e, na migration `.sql`, só o `CHECK`, o `TRIGGER` e o
- * `WHEN`. Sem o arquivo, só os de TypeScript que valem em qualquer lugar.
+ * Os operadores de condição que a linha tem: `if`, `&&`, `||`, `??`, ternário de valor, `case`, `.where(`, `.for(`, expressão regular e a
+ * comparação no `return` ou no corpo da arrow sem chaves. Com o arquivo da linha, também o limite do zod (em `packages/shared/src`) e, na migration
+ * `.sql`, só o `CHECK`, o `TRIGGER`, o `WHEN` e o `REFERENCES`. Sem o arquivo, só os de TypeScript que valem em qualquer lugar.
  */
 export function condicoesDaLinha(texto: string, arquivo = ''): string[] {
   const aparada = texto.trim()
@@ -1708,7 +1740,7 @@ function condicoesDaLinhaNova(nova: LinhaAcrescentada): string[] {
 }
 
 /**
- * A linha de migration `.sql` com `CHECK (`, `TRIGGER` ou `WHEN (`: um item, ou nenhum se um bloco a alcança. Não é TypeScript: o `||` dela é
+ * A linha de migration `.sql` com `CHECK (`, `TRIGGER`, `WHEN (` ou `REFERENCES`: um item, ou nenhum se um bloco a alcança. Não é TypeScript: o `||` dela é
  * concatenação e não parte a linha em termos, e o modelo de texto não existe.
  */
 function itensDaMigration(nova: LinhaAcrescentada, contexto: ContextoDoFaltando): LinhaSemBloco[] {

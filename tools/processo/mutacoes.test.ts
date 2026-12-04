@@ -2606,6 +2606,66 @@ describe('o --faltando e o que a F5b, a F6 e a F6b deixaram escapar', () => {
     })
   })
 
+  describe('a arrow sem chaves cujo corpo é comparação (M1 da retro da F6d, a)', () => {
+    it.each([
+      { nome: 'o findLast da 9.0 da F6d', linha: '  const corrigida = correcoes.findLast((correcao) => correcao.questao === indice + 1)' },
+      { nome: 'menor', linha: '  const menores = lista.filter((x) => x < limite)' },
+      { nome: 'menor ou igual', linha: '  const menores = lista.filter((x) => x <= limite)' },
+      { nome: 'maior', linha: '  const maiores = lista.filter((x) => x > limite)' },
+      { nome: 'maior ou igual', linha: '  const maiores = lista.filter((x) => x >= limite)' },
+      { nome: 'diferente estrito', linha: '  const outros = lista.filter((x) => x !== atual)' },
+      { nome: 'o parâmetro sem parênteses', linha: '  const achado = lista.find(x => x === atual)' },
+      { nome: 'a comparação depois de uma chamada no corpo', linha: '  const cheias = turmas.filter((t) => t.alunos.filter(Boolean).length > 35)' },
+      { nome: 'a comparação entre parênteses', linha: '  const par = (a: number) => (a % 2) === 0' },
+      { nome: 'o corpo inteiro entre parênteses', linha: '  const vale = (a: number) => (a > 0)' },
+      { nome: 'a comparação depois de uma vírgula dentro dos parênteses do corpo', linha: '  const ok = (x: number) => entre(x, 0) === true' },
+      { nome: 'a comparação depois de uma arrow de dentro', linha: '  const ok = (a: Lista) => a.map((c) => c.id).length > 0' },
+      { nome: 'a segunda arrow da linha', linha: '  const r = lista.map((x) => x.id).filter((id) => id !== atual)' },
+      { nome: 'a comparação depois de um objeto no corpo', linha: '  const ok = (x: number) => medir({ x }) >= 1' },
+      { nome: 'o índice no corpo antes de comparar', linha: '  const ok = (m: number[]) => m[0] === 1' },
+    ])('$nome é achada', ({ linha }) => {
+      expect(condicoesDaLinha(linha)).toContain('arrow-cmp')
+    })
+
+    it.each([
+      { nome: 'a arrow que soma', linha: '  const proximo = (x: number) => x + 1' },
+      { nome: 'o tipo de função', linha: '  aoMudar: (valor: number) => void' },
+      { nome: 'o genérico no corpo', linha: '  const l = (a: unknown) => a as Array<string>' },
+      { nome: 'o JSX no corpo', linha: '  const itens = lista.map((x) => <Linha valor={x} />)' },
+      { nome: 'o atributo de JSX do elemento que a arrow devolve', linha: '  const itens = lista.map((x) => <Linha ativo={x === atual} />)' },
+      { nome: 'o corpo com chaves', linha: '  const f = (x: number) => { medir(x > 1) }' },
+      { nome: 'a comparação depois do fecho da chamada que leva a arrow', linha: '  const ha = lista.filter((x) => x.ativo).length > 0' },
+      { nome: 'a comparação depois do fecho do índice que leva a arrow', linha: '  const ha = [() => 1].length > 0' },
+      { nome: 'a comparação no argumento seguinte à arrow', linha: '  agendar(() => abrir(), total > 1)' },
+      { nome: 'o fecho depois de uma chamada no corpo', linha: '  const ha = lista.filter((x) => x.ok()).length > 0' },
+      { nome: 'o fecho depois de um índice no corpo', linha: '  const ha = [(m: number[]) => m[0]].length > 0' },
+      { nome: 'o argumento depois de um objeto no corpo', linha: '  agendar(() => medir({ x }), total > 1)' },
+      { nome: 'o genérico seguido de espaço', linha: '  const l = (a: unknown) => a as Array<string> | null' },
+      { nome: 'a comparação depois do ponto e vírgula', linha: '  const f = (x: number) => x; const g = a > b' },
+      { nome: 'o atributo de JSX depois da arrow de outro atributo', linha: '  <Botao onClick={() => abrir()} desligado={total > 1} />' },
+      { nome: 'a comparação antes da arrow', linha: '  const f = a > b ? (x: number) => x : null' },
+      { nome: 'a comparação só dentro do texto', linha: "  const f = () => 'a > b'" },
+      { nome: 'a comparação sem espaço', linha: '  const f = (a: number) => a>1' },
+      { nome: 'a comparação sem arrow', linha: '  const ok = a >= b' },
+      { nome: 'o comentário no fim', linha: '  const f = (x: number) => x // x > 1' },
+      { nome: 'o corpo que continua na linha de baixo do =>, que é o limite', linha: '    x.questao === n' },
+    ])('$nome não é', ({ linha }) => {
+      expect(condicoesDaLinha(linha)).not.toContain('arrow-cmp')
+    })
+
+    it('a linha da 9.0 sem bloco é listada, e o bloco que a cita a tira', () => {
+      const nova: LinhaAcrescentada = { arquivo: 'apps/web/src/areas/professor/artefatos/ConteudoDoArtefato.tsx', linha: 80, texto: '  const corrigida = correcoes.findLast((correcao) => correcao.questao === indice + 1)' }
+      expect(linhasSemBloco([nova], []).map((linha) => linha.condicoes)).toEqual([['arrow-cmp']])
+      const doArquivo: Mutacao = { arquivo: nova.arquivo, teste: 'apps/web/src/areas/professor/artefatos/ConteudoDoArtefato.test.tsx', caso: null, antes: [nova.texto.trim()], depois: [] }
+      expect(linhasSemBloco([nova], [doArquivo])).toEqual([])
+    })
+
+    it('a linha com return e arrow que comparam sai como um item só, com as duas condições', () => {
+      const nova: LinhaAcrescentada = { arquivo: 'apps/api/src/x.ts', linha: 3, texto: '  return lista.some((x) => x > 1)' }
+      expect(linhasSemBloco([nova], [])).toEqual([{ ...nova, condicoes: ['return-cmp', 'arrow-cmp'] }])
+    })
+  })
+
   describe('o CHECK (, o TRIGGER e o WHEN ( da migration .sql (M2 da F6b, e)', () => {
     const MIGRATION = 'packages/core/drizzle/0070_prova_no_papel.sql'
 
@@ -2629,6 +2689,8 @@ describe('o --faltando e o que a F5b, a F6 e a F6b deixaram escapar', () => {
       { nome: 'o check embutido na tabela', linha: '\tCONSTRAINT "extensao_de_tempo_minutos_validos" CHECK ("extensao_de_tempo"."minutos" between 1 and 120)', condicao: 'CHECK' },
       { nome: 'o check em minúsculas', linha: '  constraint c check (a > 0)', condicao: 'CHECK' },
       { nome: 'o WHEN do gatilho', linha: '  FOR EACH ROW WHEN (OLD."modo" IS DISTINCT FROM NEW."modo" OR OLD."versoes" IS DISTINCT FROM NEW."versoes")', condicao: 'WHEN' },
+      { nome: 'a FK composta com o ano da 0073 (1.0 da F6d)', linha: 'ALTER TABLE "gabarito_corrigido" ADD CONSTRAINT "gabarito_corrigido_artefato_do_ano_da_escola_fk" FOREIGN KEY ("escola_id","ano_letivo_id","artefato_id") REFERENCES "public"."artefato"("escola_id","ano_letivo_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint', condicao: 'REFERENCES' },
+      { nome: 'o references em minúsculas, embutido na coluna', linha: '  escola_id uuid not null references escola(id),', condicao: 'REFERENCES' },
     ])('$nome é achado', ({ linha, condicao }) => {
       expect(condicoesDaLinha(linha, MIGRATION)).toContain(condicao)
     })
@@ -2644,6 +2706,12 @@ describe('o --faltando e o que a F5b, a F6 e a F6b deixaram escapar', () => {
       { nome: 'o if do plpgsql', linha: '  IF NOT FOUND THEN' },
       { nome: 'a palavra dentro de outra', linha: 'ALTER TABLE x ADD COLUMN untriggered integer;' },
       { nome: 'o WHEN sem parêntese', linha: '  WHEN others THEN' },
+      { nome: 'o REFERENCES só no comentário', linha: '-- a FK REFERENCES artefato entra na próxima' },
+      { nome: 'o REFERENCES só no texto', linha: "RAISE EXCEPTION 'a chave REFERENCES outra escola';" },
+      { nome: 'a coluna chamada references', linha: 'ALTER TABLE "x" ADD COLUMN "references" text;' },
+      { nome: 'o REFERENCING do gatilho, que não é FK', linha: '  REFERENCING NEW TABLE AS novas' },
+      { nome: 'a coluna preferences', linha: 'ALTER TABLE x ADD COLUMN preferences text;' },
+      { nome: 'a coluna que só começa por references', linha: 'ALTER TABLE x ADD COLUMN references_antigas integer;' },
     ])('$nome não é', ({ linha }) => {
       expect(condicoesDaLinha(linha, MIGRATION)).toEqual([])
     })
@@ -2664,6 +2732,13 @@ describe('o --faltando e o que a F5b, a F6 e a F6b deixaram escapar', () => {
       // O `||` do SQL é concatenação, e não parte a linha em termos.
       const concatena: LinhaAcrescentada = { arquivo: MIGRATION, linha: 3, texto: "  CHECK (a || b <> '' AND c > 0)" }
       expect(linhasSemBloco([concatena], [])).toEqual([{ ...concatena, condicoes: ['CHECK'] }])
+    })
+
+    it('a FK da 0073 sem bloco é listada pela linha, e o bloco que a cita a tira', () => {
+      const nova: LinhaAcrescentada = { arquivo: 'packages/core/drizzle/0073_gabarito_corrigido.sql', linha: 56, texto: 'ALTER TABLE "gabarito_corrigido" ADD CONSTRAINT "gabarito_corrigido_artefato_do_ano_da_escola_fk" FOREIGN KEY ("escola_id","ano_letivo_id","artefato_id") REFERENCES "public"."artefato"("escola_id","ano_letivo_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint' }
+      expect(linhasSemBloco([nova], []).map((linha) => linha.condicoes)).toEqual([['REFERENCES']])
+      const doArquivo: Mutacao = { arquivo: nova.arquivo, teste: 'packages/core/src/db/schema/gabarito-corrigido.int.test.ts', caso: null, antes: [nova.texto], depois: [] }
+      expect(linhasSemBloco([nova], [doArquivo])).toEqual([])
     })
 
     it('o bloco que cita a linha da migration a tira da lista', () => {

@@ -3045,13 +3045,15 @@ repetem aqui.
 entram por correção numa linha ociosa da F6e, antes da primeira tarefa dela (`/seguir`, passo 8, "A retro, ao lado da próxima spec",
 item 5).
 
-- [ ] (F6d, retro, M1) **O `--faltando` vê a comparação no corpo de uma arrow e o `REFERENCES` da migration.**
+- [x] *(feito em 04/12/2026, correção `2026-12-04-faltando-arrow-e-references`)* (F6d, retro, M1) **O `--faltando` vê a comparação no corpo de uma arrow e o `REFERENCES` da migration.**
       `tools/processo/mutacoes.ts`: lista também (a) a arrow sem chaves cujo corpo é comparação (`=> a === b`, com `<`, `<=`, `>`,
       `>=`, `===` ou `!==` entre espaços), ao lado do `return-cmp`; (b) na migration `.sql`, a linha com `REFERENCES`, ao lado do
       `CHECK`, do `TRIGGER` e do `WHEN`. Casos em `mutacoes.test.ts` com o `correcoes.findLast((correcao) => correcao.questao ===
       indice + 1)` da 9.0 e a FK `gabarito_corrigido_artefato_do_ano_da_escola_fk` da 0073 (1.0). Na F6d, as duas linhas do grupo A.
       Guardiões: `revisor-geral`, `test-engineer` e os que o `portao-local.ts revisores` pedir
 - [x] (F6d, retro, M2) *(feito em 04/12/2026, correção `2026-12-04-explain-com-volume-na-juncao`)* **Os `EXPLAIN` com volume em toda tabela da junção.** Correção que audita os ~27 `*.int.test.ts` com
+- [ ] (correção faltando-arrow-e-references, revisor-geral, rodada 1, 04/12) **O `arrow-cmp` não vê o corpo que continua na linha de baixo do `=>`:** o `--faltando` lê uma linha por vez; a linha que escapar assim é este limite, escrito no comentário de `arrowComComparacao`. O caso "o corpo que continua na linha de baixo do =>, que é o limite" (`mutacoes.test.ts`) registra o limite e não o prova (revisor-geral e test-engineer, rodada 2): quem atender toca o caso, e se a linha seguinte passar a ser lida ele vira positivo (retro)
+- [ ] (F6d, retro, M2) **Os `EXPLAIN` com volume em toda tabela da junção.** Correção que audita os ~27 `*.int.test.ts` com
       `EXPLAIN` (`grep -rl -i explain --include='*.int.test.ts' apps packages infra`) e, nos que semeiam volume só na tabela medida
       ou não semeiam, põe na transação desfeita o volume de toda tabela da junção, o `analyze` delas e o `expect` de que o volume
       existe, como `2026-12-01-explain-extensao` e `2026-12-01-plano-da-trava-da-prova`. A prova não afrouxa; nada fica no banco.
@@ -5324,3 +5326,13 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
       bancada ou derivar o número dela.
 - [ ] (correção `2026-12-04-explain-com-volume-na-juncao`, test-engineer, 2ª, 04/12/2026, para a retro) **`exigirTransacao` prova que há transação aberta, não que ela termina em `rollback`:** quem reaproveitar a
       bancada de volume num `beforeAll` com `commit` grava o volume e os `delete` no banco de teste compartilhado.
+## Da atencao-na-turma, tarefa 1.0, fora dela
+
+- [ ] (atencao-na-turma, 1.0, infra-guardian, 1ª, 04/12/2026) **Medir o pior caso que o contrato permite na ficha e em `/evolucao`** (em `/evolucao`, 60 habilidades × 200 pontos; na ficha, 60 × 200 atividades, 200 entregas e 700 contestações), em tamanho de resposta e p95, e rever os tetos se for grande demais: a medida da 4.3 é só a de `/atencao`, 45 × 40 (dono: Arquiteto, antes de as rotas serem liberadas)
+- [ ] (atencao-na-turma, 1.0, infra-guardian, 1ª, 04/12/2026) **Métrica de latência e erro das três rotas (`/atencao`, ficha, `/evolucao`), e cenário de carga se a 7.0 entrar no caminho quente da sala** (o `EXPLAIN` de `/atencao` é da 4.3) (dono: Arquiteto, antes de as rotas serem liberadas)
+- [ ] (atencao-na-turma, 1.0, conformidade-reviewer, 1ª, 04/12/2026) **Teste de integração de que correção esperando o professor não entra em `/evolucao`:** a tabela da 7.0 não lista o caso (o dos motivos é o "um lote aprovado e um pendente", da 3.0) (dono: Implementador da 7.0)
+- [ ] (atencao-na-turma, 1.0, conformidade-reviewer, privacy-guardian e test-engineer, 1ª, 04/12/2026) **`motivos` sem `.max()` em `/atencao` e na ficha** (`packages/shared/src/atividade/atencao.ts`): o teto muda o contrato, e a lista de tetos da Tech Spec §4 não tem um para `motivos` (dono: Arquiteto)
+
+## Da atencao-na-turma, tarefa 2.0, fora dela
+
+- [ ] (atencao-na-turma, 2.0, test-engineer, 1ª, 04/12/2026) **`venceu` é exportado pelo `core`, e uma cópia local dele em `apps/` passaria pela guarda** (`tools/guardas/envio-da-tentativa-unico.ts` só procura o nome `envioDaTentativa`) (dono: Arquiteto)

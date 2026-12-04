@@ -1,14 +1,17 @@
 # Estado da execução — atencao-na-turma
 
 ## Agora
-- **Espero:** aguardando o Joaquim no terminal do `Arquiteto` (desde 04/12 13:04: quatro perguntas da Tech Spec da F6e — suspensão do "Precisa de atenção", "Não enviou", RF3, piso); depois, o `RELATÓRIO` dele.
-- **Devo ainda:** retro da F6d feita (`ec9a5263`, develop) e trazida para a spec por merge. Antes da 1ª tarefa da F6e: as correções M1 (`--faltando`: arrow e REFERENCES) e M2 (varredura dos EXPLAIN) da retro, no `TODO.md`, numa linha ociosa (passo 8, item 5). Depois do `RELATÓRIO` do `Arquiteto` (Tech Spec), pedir a fase `sem-tarefas`.
-- **Base:** `spec/atencao-na-turma` em `1acc9aa7`
+- **Espero:** o `RELATÓRIO` da linha 1, tarefa 2.0 (pequeno), 1ª tentativa, desde 15:33; o da linha 2, correção `2026-12-04-explain-com-volume-na-juncao` (M2), 1ª tentativa, desde 13:12 (retomada às 15:19, portão rodando); o da linha 3, tarefa 8.0 (pequeno), 1ª tentativa, desde 15:33.
+- **Devo ainda:** o encontro de cada uma; depois, a próxima partida pelo quadro (`linhas.ts`). Cada linha tem o seu ambiente de teste (`.processo/ambiente`), então os portões não precisam de fila.
+- **Base:** `spec/atencao-na-turma` em `8bef9f2b`
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
 |---|---|---|---|---|
+| correção `2026-12-04-faltando-arrow-e-references` (M1 da retro da F6d), linha 1 | `6348977b` | Sonnet 5.5 | 2 | encontro em `585054f6` |
+| tarefa 1.0, linha 1 | `11d80da9` | Sonnet 5.5 | 2 | encontro em `8bef9f2b`; esteira verde em `f4d4b94`. Sessão caiu às 14:30 com o disco USB (`/mnt/turmma`, sda→sdb às 15:12), retomada às 15:19 |
 
 ## Esperando o Joaquim
 ## O que falhou
 ## O que decidi sem perguntar
+- 04/12 14:05: a 1.0 partiu antes das 14:29 e antes do encontro da M2, por palavra do Joaquim no terminal do Orquestrador ("pode começar a 1.0 agora"). A 1.0 é código puro; a M2 mexe só em testes de integração.

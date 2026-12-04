@@ -183,6 +183,11 @@ export const RECURSOS = {
    * porque a resposta nomeia alunos (D34) e a turma numa disciplina é de um professor só (D45).
    */
   desempenho_da_turma: ['ler'],
+  /**
+   * "Atenção na turma" (atencao-na-turma, 1.0; D88), as três leituras do professor da turma, pelas rotas da Tech Spec dela, seção 4: `ler` é a de `GET /v1/turmas/:id/atencao`; `ler_ficha`, a de `GET /v1/turmas/:id/alunos/:alunoId/ficha`;
+   * `ler_evolucao`, a de `GET /v1/turmas/:id/evolucao`. A coordenação, a rede e o aluno nunca as alcançam: a coordenação não vê atenção de um aluno (PRD §4).
+   */
+  atencao_na_turma: ['ler', 'ler_ficha', 'ler_evolucao'],
   /** O Tutor (MVP, A4), só do aluno: `enviar_mensagem`, `ler_conversa` e `ler_memoria` são as três rotas de `/v1/tutor`. */
   tutor: ['enviar_mensagem', 'ler_conversa', 'ler_memoria'],
   /** `GET /v1/sinais` (MVP, A4): os sinais do Tutor, só para o professor da turma (D34). A coordenação vê só a soma, no Analista. */
@@ -290,6 +295,7 @@ export const MATRIZ: { readonly [P in Papel]: CelulasDoPapel } = {
     gabarito: { ler: 'nunca', corrigir: 'nunca' },
     contestacao: { ler: 'nunca', recusar: 'nunca' },
     desempenho_da_turma: { ler: 'nunca' },
+    atencao_na_turma: { ler: 'nunca', ler_ficha: 'nunca', ler_evolucao: 'nunca' },
     tutor: { enviar_mensagem: 'nunca', ler_conversa: 'nunca', ler_memoria: 'nunca' },
     sinal: { ler: 'nunca' },
     uso_do_tutor: { ler: 'nunca' },
@@ -341,6 +347,7 @@ export const MATRIZ: { readonly [P in Papel]: CelulasDoPapel } = {
     gabarito: { ler: 'nunca', corrigir: 'nunca' },
     contestacao: { ler: 'nunca', recusar: 'nunca' },
     desempenho_da_turma: { ler: 'nominal_auditado' },
+    atencao_na_turma: { ler: 'nunca', ler_ficha: 'nunca', ler_evolucao: 'nunca' },
     tutor: { enviar_mensagem: 'nunca', ler_conversa: 'nunca', ler_memoria: 'nunca' },
     sinal: { ler: 'nunca' },
     uso_do_tutor: { ler: 'nunca' },
@@ -392,6 +399,7 @@ export const MATRIZ: { readonly [P in Papel]: CelulasDoPapel } = {
     gabarito: { ler: 'turma_vinculada', corrigir: 'turma_vinculada' },
     contestacao: { ler: 'turma_vinculada', recusar: 'turma_vinculada' },
     desempenho_da_turma: { ler: 'turma_vinculada' },
+    atencao_na_turma: { ler: 'turma_vinculada', ler_ficha: 'turma_vinculada', ler_evolucao: 'turma_vinculada' },
     tutor: { enviar_mensagem: 'nunca', ler_conversa: 'nunca', ler_memoria: 'nunca' },
     sinal: { ler: 'turma_vinculada' },
     uso_do_tutor: { ler: 'turma_vinculada' },
@@ -443,6 +451,7 @@ export const MATRIZ: { readonly [P in Papel]: CelulasDoPapel } = {
     gabarito: { ler: 'nunca', corrigir: 'nunca' },
     contestacao: { ler: 'nunca', recusar: 'nunca' },
     desempenho_da_turma: { ler: 'nunca' },
+    atencao_na_turma: { ler: 'nunca', ler_ficha: 'nunca', ler_evolucao: 'nunca' },
     tutor: { enviar_mensagem: 'proprio', ler_conversa: 'proprio', ler_memoria: 'proprio' },
     sinal: { ler: 'nunca' },
     uso_do_tutor: { ler: 'nunca' },

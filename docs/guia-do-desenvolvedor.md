@@ -427,6 +427,7 @@ falha?**
 | ESLint `complexity`, `max-lines-per-function`, `max-depth` | função acima de 10 de complexidade, 80 linhas de código ou 4 níveis de aninhamento. O que já passava disso em 22/10/2026 está em `eslint-suppressions.json`, que só encolhe: supressão nova reprova | `eslint.config.mjs`, `tools/guardas/catraca.test.ts` |
 | Teste dos repositories | repository sem prova de escopo nem motivo escrito | `tools/guardas/repositories-com-escopo.test.ts`, sobre `escopo-dos-repositories.ts` |
 | Teste do tamanho de pasta | pasta de produção da API ou da web com mais de 25 arquivos direto nela | `tools/guardas/tamanho-das-pastas.test.ts` |
+| Teste da entrega única | cópia de `envioDaTentativa` em `apps/` (função, variável, método ou propriedade-função com o nome): quem diz "enviou" é a do `packages/core` | `tools/guardas/envio-da-tentativa-unico.test.ts` |
 | `architecture.test.ts` | tabela sem `escola_id` fora das exceções, tabela sem classificação de retenção, leitura entre escolas fora do lugar certo, classe cercada (`PainelRepository`, `ContaGlobalRepository`, `TenantResolutionRepository`) citada fora da zona dela | `apps/api/test/architecture.test.ts` |
 | Teste de tokens | cor fora da paleta | `apps/web/src/estilos.test.ts` |
 | `size-limit` | bundle da web acima do teto | `.size-limit.json` |
