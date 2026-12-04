@@ -699,7 +699,7 @@ aplicada, com recorreção e nova validação; a contestação da questão pelo 
 **Pronto quando:** o gabarito corrigido nunca muda o lote aprovado sem nova validação registrada, e o aluno contesta a
 questão e lê a resposta do professor.
 
-## F6e — `atencao-na-turma` [ ]
+## F6e — `atencao-na-turma` [~]
 **Depende de:** F6d
 
 Cortada da F6d em 01/12/2026, pelo Joaquim, na Tech Spec dela. O PRD já nasce aprovado
