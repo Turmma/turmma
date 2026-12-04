@@ -78,6 +78,7 @@ type Resposta = FakeResponse | (() => FakeResponse | Promise<FakeResponse>)
 function instalar(rede: FakeNetwork, doLote: Resposta = () => ok(lote()), aberturas: Partial<Record<string, Resposta>> = {}): void {
   rede.responderPor(`/v1/atividades-aplicadas/${ATIVIDADE}/correcao`, doLote)
   rede.responderPor('/v1/entregas', ok({ itens: [] }))
+  rede.responderPor(`/v1/atividades-aplicadas/${ATIVIDADE}/contestacoes`, ok({ atividadeAplicadaId: ATIVIDADE, contestacoes: [] }))
   rede.responderPor('/v1/meus-vinculos', ok({ itens: [] }))
   rede.responderPor(caminhoDaAbertura(ANA), aberturas[ANA] ?? (() => ok(abertura(ANA, 'Ana Sintética'))))
   rede.responderPor(caminhoDaAbertura(BRUNO), aberturas[BRUNO] ?? (() => ok(abertura(BRUNO, 'Bruno Sintético'))))
@@ -1079,5 +1080,91 @@ describe('Revisar a correção: o gabarito corrigido (10.0)', () => {
     await screen.findByRole('dialog', { name: 'Correção de Ana Sintética' })
     expect(aberturasPedidas(rede)).toHaveLength(2)
     expect(localizacao.history.at(-1)).toContain(`ver=${ANA}`)
+  })
+})
+
+/** O "Aceitar" de uma contestação (correcao-e-atencao, 11.0; PRD, RF4): é o diálogo da correção do gabarito, aberto na questão dela com a alternativa do aluno. A lista e a recusa são do `ContestacoesDaQuestao.test.tsx`. */
+describe('Revisar a correção: aceitar uma contestação (11.0)', () => {
+  const contestada = (n: number, nome: string, questao: number, alternativa: number) => ({ id: id(600 + n), aluno: { id: id(700 + n), nome }, questao, alternativa, estado: 'aberta', justificativa: null, criadaEm: ABERTO_EM, decididaEm: null })
+  const gabaritoDasDuas = {
+    atividadeAplicadaId: ATIVIDADE,
+    questoes: [1, 2].map((numero) => ({ numero, gabaritoDoArtefato: 1, gabaritoEfetivo: 1, correcoes: [], abertas: numero === 2 ? [{ alternativa: 2, quantidade: 1 }, { alternativa: 3, quantidade: 1 }] : [] })),
+    aplicacoes: [{ atividadeAplicadaId: ATIVIDADE, turmaId: id(70), turmaNome: '7A', estadoDoLote: 'pendente' }],
+    abertasDeOutrasTurmas: [],
+  }
+
+  /** A tela com duas contestações da questão 2. Corrigido o gabarito, o servidor aceita a da Ana e troca o lote, como a API faz. */
+  function comContestacoes() {
+    const rede = fakeNetwork()
+    const base = lote()
+    const questao = base.resumo.porQuestao[0]
+    if (questao === undefined) throw new Error('o lote sem questão')
+    let corrigido = false
+    const daAna = () => (corrigido ? { ...contestada(1, 'Ana Sintética', 2, 2), estado: 'aceita', decididaEm: ABERTO_EM } : contestada(1, 'Ana Sintética', 2, 2))
+    rede.responderPor(`/v1/atividades-aplicadas/${ATIVIDADE}/contestacoes`, () => ok({ atividadeAplicadaId: ATIVIDADE, contestacoes: [contestada(2, 'Bruno Sintético', 2, 3), daAna()] }))
+    rede.responderPor(`/v1/atividades-aplicadas/${ATIVIDADE}/gabarito`, () => {
+      if (rede.chamadas.at(-1)?.metodo !== 'POST') return ok(gabaritoDasDuas)
+      corrigido = true
+      return ok({ questao: 2, alternativa: 2, aplicacoes: [{ atividadeAplicadaId: ATIVIDADE, turmaId: id(70), resultado: 'recorrigida' }], contestacoesAceitas: 1 })
+    })
+    instalar(rede, () => ok({ ...base, ...(corrigido ? { entrega: { id: id(3), estado: 'pendente' } } : {}), resumo: { ...base.resumo, questoes: 2, porQuestao: [questao, { ...questao, numero: 2, habilidade: null }] } }))
+    montar('aba=resumo')
+    return rede
+  }
+
+  it.each([
+    ['Ana Sintética', 'C'],
+    ['Bruno Sintético', 'D'],
+  ])('"Aceitar" a de %s abre o diálogo da questão dela com a alternativa %s escolhida, sem corrigir nada; cancelar devolve o foco ao "Aceitar"', async (nome, letra) => {
+    const usuario = userEvent.setup()
+    const rede = comContestacoes()
+    const aceitar = await screen.findByRole('button', { name: `Aceitar a contestação de ${nome}, questão 2` })
+    await usuario.click(aceitar)
+    const caixa = await screen.findByRole('alertdialog', { name: 'Corrigir o gabarito da questão 2' })
+    expect(((await within(caixa).findByRole('radio', { name: letra })) as HTMLInputElement).checked).toBe(true)
+    expect(within(caixa).getByText('Gabarito novo').nextElementSibling?.textContent).toBe(letra)
+    expect(caixa.textContent).toContain('Questão 2 · Sem habilidade')
+    expect((within(caixa).getByRole('button', { name: 'Corrigir o gabarito' }) as HTMLButtonElement).disabled).toBe(false)
+    expect(rede.chamadas.filter((chamada) => chamada.metodo === 'POST')).toEqual([])
+    await usuario.click(within(caixa).getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(document.activeElement).toBe(aceitar)
+  })
+
+  it('aceitar e confirmar relê a lista: a linha da aceita some, e a outra fica', async () => {
+    const usuario = userEvent.setup()
+    comContestacoes()
+    await usuario.click(await screen.findByRole('button', { name: 'Aceitar a contestação de Ana Sintética, questão 2' }))
+    const caixa = await screen.findByRole('alertdialog', { name: 'Corrigir o gabarito da questão 2' })
+    await within(caixa).findByRole('radio', { name: 'C' })
+    await usuario.click(within(caixa).getByRole('button', { name: 'Corrigir o gabarito' }))
+    await within(caixa).findByRole('list', { name: 'Resultado por turma' })
+    await usuario.click(within(caixa).getByRole('button', { name: 'Fechar' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Aceitar a contestação de Ana Sintética, questão 2' })).toBeNull())
+    expect(screen.getByRole('button', { name: 'Aceitar a contestação de Bruno Sintético, questão 2' })).toBeTruthy()
+  })
+
+  it('o diálogo aberto pelo resumo, depois de um "Aceitar" cancelado, vem sem alternativa escolhida', async () => {
+    const usuario = userEvent.setup()
+    comContestacoes()
+    await usuario.click(await screen.findByRole('button', { name: 'Aceitar a contestação de Ana Sintética, questão 2' }))
+    await usuario.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancelar' }))
+    await usuario.click(screen.getByRole('button', { name: 'Corrigir o gabarito da questão 2' }))
+    const caixa = await screen.findByRole('alertdialog', { name: 'Corrigir o gabarito da questão 2' })
+    await within(caixa).findByRole('radio', { name: 'C' })
+    expect(within(caixa).getAllByRole('radio').some((radio) => (radio as HTMLInputElement).checked)).toBe(false)
+    expect(within(caixa).getByText('Gabarito novo').nextElementSibling?.textContent).toBe('a escolher')
+  })
+
+  it('as contestações moram na aba Resumo: nas outras abas a tela nem as pede', async () => {
+    const rede = fakeNetwork()
+    instalar(rede)
+    montar()
+    await screen.findByRole('region', { name: 'Abra estes 2 antes de aprovar' })
+    expect(screen.queryByRole('region', { name: 'Contestações abertas' })).toBeNull()
+    expect(rede.chamadas.some((chamada) => chamada.caminho.endsWith('/contestacoes'))).toBe(false)
+    await userEvent.setup().click(screen.getByRole('tab', { name: 'Resumo' }))
+    expect(await screen.findByRole('region', { name: 'Contestações abertas' })).toBeTruthy()
+    expect(await screen.findByText('Nenhuma contestação nesta atividade.')).toBeTruthy()
   })
 })

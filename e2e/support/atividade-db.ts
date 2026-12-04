@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import type { APIRequestContext } from '@playwright/test'
 import { Client } from 'pg'
+import type { ContestacaoDoProfessor } from '../../packages/shared/src/index.ts'
 import { urlDoBancoDeTeste } from '../../tools/ci/compose.ts'
 
 /**
@@ -219,6 +220,18 @@ export class ProfessoraApiClient {
       await new Promise((resolver) => setTimeout(resolver, 500))
     }
     if (encerrada.execucaoId === null && encerrada.atividade.entrega === null) throw new Error('a correção não rodou: a função está suspensa?')
+  }
+
+  /** As contestações da aplicação, como a API as entrega à professora. */
+  async contestacoes(atividadeAplicadaId: string): Promise<ContestacaoDoProfessor[]> {
+    return (await this.chamar<{ contestacoes: ContestacaoDoProfessor[] }>('GET', `/v1/atividades-aplicadas/${atividadeAplicadaId}/contestacoes`)).contestacoes
+  }
+
+  /** Recusa uma contestação aberta da aplicação, como o diálogo dela faria. */
+  async recusarContestacao(atividadeAplicadaId: string, justificativa: string): Promise<void> {
+    const aberta = (await this.contestacoes(atividadeAplicadaId)).find((contestacao) => contestacao.estado === 'aberta')
+    if (aberta === undefined) throw new Error('a aplicação não tem contestação aberta para recusar')
+    await this.chamar('POST', `/v1/contestacoes/${aberta.id}/recusar`, { justificativa })
   }
 
   /** Encerra, abre os destaques e aprova o lote: é daí que o aluno alcança o diagnóstico. */

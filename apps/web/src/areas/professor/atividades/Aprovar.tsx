@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useSearch } from 'wouter'
 import { openDestaque, aprovarLote, correcaoDoLoteQueryOptions, recarregarDepoisDoLote } from './api/atividades'
+import { Contestacoes } from './ContestacoesDaQuestao'
 import { CorrigirGabarito } from './CorrigirGabarito'
 import { ApiError, errorMessage } from '../../../api/client'
 import { entregasQueryOptions, decidirEntrega } from '../artefatos/api/entregas'
@@ -192,6 +193,7 @@ function Recorrigido({ recorrecao, esperando }: { recorrecao: RecorrecaoDaTela; 
  *   o último destaque ser aberto, com o contador ao lado dizendo por quê. Quem libera é a API (`podeAprovar`).
  * - **O gabarito errado se corrige aqui** (correcao-e-atencao, 10.0): no resumo por questão, "Corrigir o gabarito" abre o diálogo (`CorrigirGabarito`). A correção é refeita e o lote novo, pendente,
  *   traz no alto o que mudou. **Os destaques abertos são do lote**: outro lote é outra leitura, e nada do que foi aberto no anterior vale nele.
+ * - **As contestações abertas** (11.0) ficam na aba Resumo, por questão (`Contestacoes`): "Aceitar" abre o mesmo diálogo com a alternativa do aluno, e "Recusar" pede a justificativa que ele lê.
  * - **Confirmar diz o que vai acontecer**: a atividade, a turma, quantas correções, e que o diagnóstico chega aos alunos.
  *   Depois, a tela mostra "Validação registrada por … · quando". **Rejeitar** é `perigo` e pede justificativa.
  *
@@ -207,7 +209,8 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
   const vinculos = useInfiniteQuery(meusVinculosQueryOptions)
   // O que foi aberto é **do lote em que foi aberto**: recorrigido o gabarito, o lote é outro, e abrir de novo é o que fica registrado nele (D56).
   const [lidos, definirLidos] = useState<{ readonly entregaId: string; readonly porAluno: DestaquesLidos } | undefined>(undefined)
-  const [questaoNoDialogo, definirQuestaoNoDialogo] = useState<number | undefined>(undefined)
+  // A questão cujo gabarito se corrige; quem chega pelo "Aceitar" de uma contestação traz a alternativa do aluno já escolhida.
+  const [noDialogo, definirNoDialogo] = useState<{ readonly questao: number; readonly escolha?: number } | undefined>(undefined)
   const [decisao, definirDecisao] = useState<'aprovar' | 'rejeitar' | undefined>(undefined)
   const [justificativa, definirJustificativa] = useState('')
   const [tentouRejeitar, definirTentouRejeitar] = useState(false)
@@ -373,7 +376,7 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
   }
 
   const outrasEmOrdem = outrasEmOrdemDeNome(outras)
-  const doDialogoDoGabarito = resumo.porQuestao.find((questao) => questao.numero === questaoNoDialogo)
+  const doDialogoDoGabarito = resumo.porQuestao.find((questao) => questao.numero === noDialogo?.questao)
 
   return (
     <Page titulo="Revisar a correção" largura="leitura" objeto descricao={turma === undefined ? dados.titulo : `${dados.titulo} · ${turma}`} antes={voltar}>
@@ -476,7 +479,7 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
                     celula: (questao) => (
                       <div className="flex min-w-0 flex-col items-end gap-1 md:items-start">
                         <span>{letraDaAlternativa(questao.gabarito)}</span>
-                        <Button variante="secundario" tamanho="compacto" aria-label={corrigirOGabaritoDaQuestao(questao.numero)} onClick={() => definirQuestaoNoDialogo(questao.numero)}>
+                        <Button variante="secundario" tamanho="compacto" aria-label={corrigirOGabaritoDaQuestao(questao.numero)} onClick={() => definirNoDialogo({ questao: questao.numero })}>
                           {ROTULO_DE_CORRIGIR_O_GABARITO}
                         </Button>
                       </div>
@@ -491,6 +494,8 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
                 chaveDaLinha={(questao) => String(questao.numero)}
               />
             </section>
+
+            <Contestacoes atividadeAplicadaId={atividadeAplicadaId} aoAceitar={(contestacao) => definirNoDialogo({ questao: contestacao.questao, escolha: contestacao.alternativa })} />
           </div>
         )}
       </Tabs>
@@ -520,7 +525,8 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
           atividadeAplicadaId={atividadeAplicadaId}
           numeroDaQuestao={doDialogoDoGabarito.numero}
           habilidade={doDialogoDoGabarito.habilidade}
-          aoFechar={() => definirQuestaoNoDialogo(undefined)}
+          {...(noDialogo?.escolha === undefined ? {} : { escolhaInicial: noDialogo.escolha })}
+          aoFechar={() => definirNoDialogo(undefined)}
           focoDeReserva={() => situacao.current?.focus()}
         />
       )}

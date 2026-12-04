@@ -204,6 +204,14 @@ export function situacaoDaAplicacao(aplicada: Pick<AtividadeAplicada, 'estado' |
   return partes.join(' · ')
 }
 
+/** A linha da atividade na lista da turma: a situação, e as contestações abertas dela, só quando há alguma (correcao-e-atencao, 11.0). É contagem, sem nome de aluno. */
+export function situacaoNaLista(aplicada: Pick<AtividadeAplicada, 'estado' | 'avaliativa' | 'participacao' | 'modo' | 'contestacoesAbertas'>): string {
+  const situacao = situacaoDaAplicacao(aplicada)
+  const abertas = aplicada.contestacoesAbertas ?? 0
+  if (abertas === 0) return situacao
+  return `${situacao} · ${abertas === 1 ? '1 contestação aberta' : `${String(abertas)} contestações abertas`}`
+}
+
 /** O que a professora escolhe ao aplicar, e o que cada escolha faz com o Tutor (D36, regra 70, item 4c). */
 export const ESCOLHA_DE_AVALIATIVA = [
   { valor: 'pratica', avaliativa: false, rotulo: 'É prática', descricao: 'O Tutor continua disponível para a turma, conduzindo por perguntas.' },

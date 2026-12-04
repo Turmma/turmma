@@ -87,6 +87,12 @@ export async function enviarPelaApi(request: APIRequestContext, token: string, a
   expect(enviada.ok(), 'o aluno envia a prova').toBe(true)
 }
 
+/** O aluno contesta uma questão do resultado aprovado (`POST .../contestacoes`), pelo número e pelo índice original da alternativa que ele acha certa. */
+export async function contestarPelaApi(request: APIRequestContext, token: string, atividadeAplicadaId: string, questao: number, alternativa: number): Promise<void> {
+  const enviada = await request.post(`/v1/atividades-aplicadas/${atividadeAplicadaId}/contestacoes`, { headers: comToken(token), data: { questao, alternativa } })
+  expect(enviada.status(), 'o aluno contesta').toBe(201)
+}
+
 /** A prova como o aluno a recebe (`GET .../prova`, já começada): as questões na ordem dele, com as alternativas na ordem dele. */
 export async function lerAProvaPelaApi(request: APIRequestContext, token: string, atividadeAplicadaId: string): Promise<{ questoes: { numero: number; alternativas: string[]; ordemDasAlternativas: number[] }[] }> {
   const lida = await request.get(`/v1/atividades-aplicadas/${atividadeAplicadaId}/prova`, { headers: comToken(token) })

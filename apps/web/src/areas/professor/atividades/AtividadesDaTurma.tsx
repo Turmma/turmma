@@ -15,7 +15,7 @@ import { StatusBadge, type StatusFamily } from '../../../components/ui/StatusBad
 import { errorText } from '../../../components/error-text'
 import { SectionHeader } from '../../../components/ui/Page'
 import { formatDateTime } from '../../../format'
-import { avisoDaAvaliativaAberta, semCorrecao, situacaoDaAplicacao, hasJanela, TEXTO_SEM_CORRECAO } from './aprovar'
+import { avisoDaAvaliativaAberta, semCorrecao, situacaoDaAplicacao, situacaoNaLista, hasJanela, TEXTO_SEM_CORRECAO } from './aprovar'
 import { useCorrigirDeNovo } from './corrigir-de-novo'
 import { enderecoComFiltros } from '../artefatos/criados'
 import { Acompanhamento } from './Acompanhamento'
@@ -139,7 +139,7 @@ export function enderecoParaAplicar(turmaId: string): string {
 
 /**
  * A aba Atividades da turma aberta (`docs/interface.md` 11.1; telas do professor, 11.0; RF17, RF22; D46, D55, D69): as atividades
- * aplicadas à turma, **uma linha por atividade, a mais nova primeiro**, com o estado em texto e quantos enviaram. A linha inteira
+ * aplicadas à turma, **uma linha por atividade, a mais nova primeiro**, com o estado em texto, quantos enviaram e, quando há, quantas contestações estão abertas. A linha inteira
  * abre o painel ao lado, que fica no endereço (`?atividade=<id>`) e traz o que fazer: abrir a atividade, revisar a correção,
  * corrigir de novo e encerrar.
  *
@@ -251,7 +251,7 @@ function AbaDeAtividades({ turmaId }: { turmaId: string }) {
                   aoAcionar={() => open(aplicada.id)}
                   titulo={aplicada.titulo}
                   inicio={<IconeDeFerramenta ferramenta="atividade_objetiva" tamanho={40} />}
-                  abaixo={situacaoDaAplicacao(aplicada)}
+                  abaixo={situacaoNaLista(aplicada)}
                   fim={<StatusBadge familia={selo.familia}>{selo.texto}</StatusBadge>}
                 />
               </li>

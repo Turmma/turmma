@@ -235,6 +235,8 @@ interface Props {
   readonly atividadeAplicadaId: string
   readonly numeroDaQuestao: number
   readonly habilidade: ResumoDoLote['porQuestao'][number]['habilidade']
+  /** A alternativa com que o diálogo abre já escolhida: a que o aluno marcou, quando se chega pelo "Aceitar" de uma contestação (11.0). Confirmar continua sendo um clique à parte. */
+  readonly escolhaInicial?: number
   readonly aoFechar: () => void
   readonly focoDeReserva?: () => void
 }
@@ -249,9 +251,9 @@ interface Props {
  * - **O pedido sai uma vez só**: o segundo clique no mesmo instante não manda outro (regra 80, item 7).
  * - **O resultado por turma** sai de uma leitura feita depois da correção, em chave própria. A resposta de um diálogo que já saiu da tela não aparece em outro: o estado é de cada diálogo.
  */
-export function CorrigirGabarito({ atividadeAplicadaId, numeroDaQuestao, habilidade, aoFechar, focoDeReserva }: Props) {
+export function CorrigirGabarito({ atividadeAplicadaId, numeroDaQuestao, habilidade, escolhaInicial, aoFechar, focoDeReserva }: Props) {
   const leitura = useQuery(gabaritoQueryOptions(atividadeAplicadaId))
-  const [escolha, definirEscolha] = useState<number | undefined>(undefined)
+  const [escolha, definirEscolha] = useState<number | undefined>(escolhaInicial)
   const [reaberturas, definirReaberturas] = useState(0)
   const { correcao, send } = useCorrecaoDoGabarito(atividadeAplicadaId, numeroDaQuestao, () => definirEscolha(undefined))
   const corrigindo = correcao.isPending

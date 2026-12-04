@@ -151,6 +151,15 @@ alternativas do gabarito de agora e do novo; o enunciado não vem.
   suspensa, o aviso diz que ela continua no gabarito de antes e quando pedir de novo, nunca "Correção feita".
 - Recusar: o aluno e a questão no alto; a justificativa com "Escreva sobre a questão, não sobre o aluno. O aluno lê o que
   você escrever."; a prévia "O aluno vai ler:".
+- Na tela das contestações (11.0): a seção "Contestações abertas", na aba Resumo, com "Aceitar é corrigir o gabarito da
+  questão. Recusar pede uma justificativa, que o aluno lê."; por questão, "<nome> · acha que a certa é C" (a alternativa
+  da contestação, e não a resposta da prova), em ordem de nome; no diálogo de recusar, a linha "Acha que a certa é". "Aceitar"
+  abre o diálogo da correção com a alternativa do aluno já escolhida, e confirmar continua sendo outro clique. Só com
+  contestações já respondidas, o vazio diz "Nenhuma contestação aberta nesta atividade." com a mesma segunda frase. No
+  diálogo de recusar, "Por que você está recusando?" e "O aluno lê a sua justificativa no resultado. O gabarito e o
+  resultado não mudam. Fica registrado que você recusou, com a data e a hora."; recusada, "Contestação recusada. A
+  justificativa fica no resultado do aluno.". O botão que confirma diz "Recusar". O campo corta em 500 caracteres; o 501 é
+  recusado pelo contrato (8.0). Na lista das atividades, "1 contestação aberta" no singular, só na linha.
 - Atividades da turma: "Correção para revisar"; "N contestações abertas"; "Corrigir de novo" com `gabaritoDesatualizado`.
 - Aluno, por questão: "Contestar esta questão" → "Qual você acha que é a resposta certa?", as alternativas, e o efeito
   antes de enviar ("Quem dá a aula vai ver e responder aqui."). Nenhum campo de texto. Depois, pela `situacao`:
@@ -179,6 +188,11 @@ Nos perfis `chromebook` e `celular`, que já limitam CPU e rede (`e2e/support/pr
 |---|---|
 | A professora aprova o lote, corrige o gabarito de uma questão, vê o que mudou e reaprova | `e2e/professor-gabarito.spec.ts` |
 | O aluno contesta uma questão, a professora recusa com justificativa, e o aluno lê | `e2e/aluno-contestacao.spec.ts` |
+
+**O fluxo da contestação** (11.0) são quatro casos contra a API real, um por tela (o aluno contesta, a professora vê a
+contagem na turma, a professora recusa, o aluno lê), com o que vem antes de cada um feito pela API. Neles a primeira carga
+vai sem a rede do perfil (`loadUnthrottled`, com a CPU limitada); as mesmas telas carregam na rede do perfil nos casos
+com a API simulada.
 
 **Cabe na janela, em `Aprovar`** (triagem da 10.0, 02/12). A página de `Aprovar` já rolava a 1366 × 768 antes desta spec, e o
 `paginaNaoRola` não se pede dela aqui (fica no `TODO.md`). Mede-se o que a spec acrescenta: o diálogo aberto inteiro dentro da

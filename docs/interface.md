@@ -286,6 +286,14 @@ professor, sem valor nem texto sugerido pela IA (D55).
 - **Rejeitar não é o caminho do gabarito errado**: o aviso do diálogo de rejeitar e o do resumo mandam corrigir o
   gabarito da questão, na aba Resumo. A aprovação recusada porque o lote mudou diz "A correção mudou desde que você
   abriu. Confira de novo antes de aprovar." e relê o lote
+- **Contestações abertas** (correcao-e-atencao, 11.0; RF4). Na aba Resumo, depois do resumo por questão, uma lista por
+  questão com quem contestou e a alternativa que o aluno acha certa ("Ana · acha que a certa é C"), em ordem de nome, e os botões **"Aceitar"** e
+  **"Recusar"** do mesmo tamanho. "Aceitar" abre o diálogo de corrigir o gabarito com a alternativa do aluno já
+  escolhida; nada é gravado sem o segundo clique. "Recusar" abre o diálogo com o aluno, a questão e a alternativa no
+  alto, a justificativa (8 a 500 caracteres, "Escreva sobre a questão, não sobre o aluno. O aluno lê o que você
+  escrever.") e a prévia "O aluno vai ler:". "Esta contestação já foi respondida." fecha o diálogo e relê; na resposta
+  que se perde, o diálogo fica com o texto e a lista é relida por baixo. Vazio, diz o que aparece ali. Em Atividades da
+  turma, a linha diz "N contestações abertas" só quando há. Sem IA, sem ranking e sem contagem por aluno
 
 O desenho da tela, com a cor própria da ação oficial, está na seção 11.5.
 

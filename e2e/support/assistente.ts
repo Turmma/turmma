@@ -5,6 +5,7 @@ import type {
   Entrega,
   MensagemDaConversa,
   ArtefatoResponse,
+  ContestacaoDoProfessor,
   CorrecaoDoLoteResponse,
   DesempenhoDaTurmaResponse,
   ExecucaoResponse,
@@ -15,6 +16,7 @@ import type {
   ResultadoDaExecucao,
 } from '../../packages/shared/src/index.ts'
 import { camposInvalidosDaProva } from '../../packages/shared/src/atividade/atividade-aplicada.ts'
+import { recusarContestacaoRequestSchema } from '../../packages/shared/src/atividade/contestacao.ts'
 import { corrigirGabaritoRequestSchema } from '../../packages/shared/src/atividade/gabarito.ts'
 import type { ChaveDeFuncao } from '../../packages/shared/src/time/funcoes.ts'
 import { buildTime } from '../../packages/shared/src/time/time.ts'
@@ -66,6 +68,8 @@ type Rota =
   | 'aprovarLote'
   | 'lerGabarito'
   | 'corrigirGabarito'
+  | 'contestacoes'
+  | 'recusar'
   | 'desempenho'
   | 'sinais'
   | 'uso'
@@ -96,10 +100,17 @@ const ROTAS: readonly { readonly rota: Rota; readonly metodo: string; readonly c
   { rota: 'aprovarLote', metodo: 'POST', caminho: /^\/v1\/entregas\/([^/]+)\/aprovar-lote$/ },
   { rota: 'lerGabarito', metodo: 'GET', caminho: /^\/v1\/atividades-aplicadas\/([^/]+)\/gabarito$/ },
   { rota: 'corrigirGabarito', metodo: 'POST', caminho: /^\/v1\/atividades-aplicadas\/([^/]+)\/gabarito$/ },
+  { rota: 'contestacoes', metodo: 'GET', caminho: /^\/v1\/atividades-aplicadas\/([^/]+)\/contestacoes$/ },
+  { rota: 'recusar', metodo: 'POST', caminho: /^\/v1\/contestacoes\/([^/]+)\/recusar$/ },
   { rota: 'desempenho', metodo: 'GET', caminho: /^\/v1\/turmas\/([^/]+)\/desempenho$/ },
   { rota: 'sinais', metodo: 'GET', caminho: /^\/v1\/sinais$/ },
   { rota: 'uso', metodo: 'GET', caminho: /^\/v1\/tutor\/uso$/ },
 ]
+
+/** A contestação guardada no mock leva a aplicação de que é: a lista filtra por ela, como a API, e a resposta sai sem o campo (o contrato é estrito). */
+export type ContestacaoSimulada = ContestacaoDoProfessor & { readonly atividadeAplicadaId: string }
+
+const comoAApiResponde = ({ atividadeAplicadaId: _daAplicacao, ...contestacao }: ContestacaoSimulada): ContestacaoDoProfessor => contestacao
 
 export function apiError(status: number, codigo: string): Resposta {
   return { status, corpo: { erro: { codigo, mensagem: 'x', requisicaoId: randomUUID() } } }
@@ -136,6 +147,8 @@ export class AssistenteApiMock {
   nomeDaTurmaNoGabarito = 'Turma sintética'
   /** As contestações abertas que a leitura do gabarito conta, por questão e alternativa marcada. */
   contestacoesDoGabarito: { questao: number; alternativa: number; quantidade: number }[] = []
+  /** As contestações da aplicação, como o professor da turma as lê. */
+  contestacoes: ContestacaoSimulada[] = []
   /** Quem muda de acerto quando o gabarito é corrigido sobre um lote aprovado. */
   mudamAoCorrigir: NonNullable<RecorrecaoDaTela['alunosQueMudaram']> = []
   sinais: SinaisResponse = { itens: [], grupos: [] }
@@ -416,6 +429,21 @@ export class AssistenteApiMock {
       this.contestacoesDoGabarito = this.contestacoesDoGabarito.filter((item) => item.questao !== questao || item.alternativa !== alternativa)
       return { status: 200, corpo: { questao, alternativa, aplicacoes: [{ atividadeAplicadaId: id, turmaId, resultado: 'recorrigida' }], contestacoesAceitas: aceitas } }
     }
+    if (rota === 'contestacoes') {
+      const daAplicacao = this.contestacoes.filter((item) => item.atividadeAplicadaId === id).map(comoAApiResponde)
+      return this.correcoes.has(id) ? { status: 200, corpo: { atividadeAplicadaId: id, contestacoes: daAplicacao } } : apiError(404, 'NAO_ENCONTRADO')
+    }
+    // A recusa, como a API: só a aberta se recusa, e o corpo é estrito.
+    if (rota === 'recusar') {
+      const contestacao = this.contestacoes.find((item) => item.id === id)
+      if (contestacao === undefined) return apiError(404, 'NAO_ENCONTRADO')
+      const pedido = recusarContestacaoRequestSchema.safeParse(corpo)
+      if (!pedido.success) return apiError(400, 'ENTRADA_INVALIDA')
+      if (contestacao.estado !== 'aberta') return apiError(409, 'CONTESTACAO_JA_DECIDIDA')
+      const recusada: ContestacaoSimulada = { ...contestacao, estado: 'recusada', justificativa: pedido.data.justificativa, decididaEm: new Date().toISOString() }
+      this.contestacoes = this.contestacoes.map((item) => (item.id === id ? recusada : item))
+      return { status: 200, corpo: comoAApiResponde(recusada) }
+    }
     if (rota === 'desempenho') return { status: 200, corpo: this.desempenho ?? { turmaId: id, lotesAprovados: 0, porHabilidade: [], alunos: [] } }
     if (rota === 'sinais') return { status: 200, corpo: this.sinais }
     if (rota === 'uso') return { status: 200, corpo: this.uso ?? { turmaId: url.searchParams.get('turmaId') ?? randomUUID(), limiteDoDia: 60, trocasDaTurmaNoMes: 0, pacoteDaTurmaNoMes: 9000, alunos: [] } }
@@ -469,7 +497,7 @@ export class AssistenteApiMock {
   }
 
   async ligar(page: Page): Promise<void> {
-    await page.route(/\/v1\/(time|assistente|execucoes|ferramentas|artefatos|entregas|materiais|atividades-aplicadas|sinais|tutor\/uso|habilidades-bncc)(\/|\?|$)/, (route) => this.atender(route))
+    await page.route(/\/v1\/(time|assistente|execucoes|ferramentas|artefatos|entregas|materiais|atividades-aplicadas|contestacoes|sinais|tutor\/uso|habilidades-bncc)(\/|\?|$)/, (route) => this.atender(route))
     // Das turmas, só o desempenho é simulado: a turma aberta, o acesso e os pedidos são os da A1, de verdade.
     await page.route(/\/v1\/turmas\/[^/]+\/desempenho(\?|$)/, (route) => this.atender(route))
   }

@@ -5225,7 +5225,7 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 
 - [ ] (correcao-e-atencao, 12.0, conformidade-reviewer e pedagogia-reviewer, rodada 1, 04/12) **A frase de "Como estou indo" deixou de indicar a quem recorrer no que não é contestar uma questão** (habilidade, depois da recusa). Para a retro: o texto é o do `cenarios.md` §4
 - [ ] (correcao-e-atencao, 12.0, revisor-geral, rodada 1, 04/12) **"Contestar esta questão" também na questão que o aluno acertou:** frase própria ou sair. Para a retro: o revisor diz que o RF3 permite, e mudar é decisão de produto
-- [ ] (correcao-e-atencao, 12.0, pedagogia-reviewer, rodada 1, 04/12) **Mostrar a alternativa contestada** ("Você contestou marcando: C. …") e trocar o fim da frase de `recusada_e_corrigida`: texto novo e mudança no `cenarios.md` §4
+- [ ] (correcao-e-atencao, 12.0, pedagogia-reviewer, rodada 1, 04/12) **Mostrar a alternativa contestada** ("Você contestou marcando: C. …") e trocar o fim da frase de `recusada_e_corrigida`: texto novo e mudança no `cenarios.md` §4. (11.0, 04/12: o `frontend-reviewer` pede que o fim "a alternativa que você marcou", ambíguo ao lado de "Você marcou", em `contestacao.ts`, seja corrigido **antes da validação da spec**)
 - [ ] (correcao-e-atencao, 12.0, pedagogia-reviewer e frontend-reviewer, rodada 1, 04/12) **Na folha, dizer a resposta do gabarito** (e o que o aluno marcou) **e avisar que cada questão só se contesta uma vez:** textos novos, que mudam o `cenarios.md` §4
 - [ ] (correcao-e-atencao, 12.0, pedagogia-reviewer, rodada 1, 04/12) **Lote reaprovado com a folha aberta:** marcar o novo gabarito dá `ENTRADA_INVALIDA`, sem reler; frase própria com `releia: true`. Texto e comportamento novos
 - [ ] (correcao-e-atencao, 12.0, frontend-reviewer, rodada 1, 04/12) **"Cancelar" durante o "Enviando…" fecha a folha sem sinal de envio na questão:** texto e comportamento novos
@@ -5235,3 +5235,20 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (correcao-e-atencao, 12.0, pedagogia-reviewer, rodada 2, 04/12) **Marcar a justificativa como fala de quem dá a aula** (recuo, borda ou aspas), para separá-la da frase do sistema que vem depois (`recusada_e_corrigida`)
 - [ ] (correcao-e-atencao, 12.0, frontend-reviewer, rodada 2, 04/12) **Com o erro no rodapé o miolo da folha encolhe:** a 360 × 640 e a 640 × 360 a alternativa marcada fica quase toda escondida depois do 429; trazê-la à vista quando a falha aparece
 - [ ] (correcao-e-atencao, 12.0, revisor-geral, rodada 2, 04/12) **O comentário em `Contestar.tsx:54` e a frase nova do `docs/interface.md` contam o defeito antigo,** e não como a tela funciona hoje
+
+## Da correcao-e-atencao, tarefa 11.0, fora dela
+
+- [ ] (correcao-e-atencao, 11.0, infra-guardian, rodada 1, 04/12) **`staleTime` curto no `GET …/contestacoes`:** só se a medida da rajada da manhã mostrar esse GET entre os mais chamados
+- [ ] (correcao-e-atencao, 11.0, conformidade-reviewer, rodada 1, 04/12) **O rótulo "Aceitar" pode enganar,** porque corrige o gabarito de todos: conferir com a professora no piloto (retro)
+- [ ] (correcao-e-atencao, 11.0, privacy-guardian, rodada 1, 04/12) **O aviso "Escreva sobre a questão…" como candidato a lembrete** também na tela do aluno ou na AIA (retro)
+- [ ] (correcao-e-atencao, 11.0, revisor-geral, rodada 1, 04/12) **`escolhaInicial` igual ao gabarito vigente abre o diálogo com o botão desligado, sem frase:** caso raro, pede frase de tela nova
+- [ ] (correcao-e-atencao, 11.0, revisor-geral, rodada 1, 04/12) **"Recusando…" espera o lote ser relido:** medir no perfil de rede; o comportamento é o desenhado
+- [ ] (correcao-e-atencao, 11.0, test-engineer, rodada 1, 04/12) **Dois alunos com o mesmo nome na mesma questão:** "(1 de 2)" no botão e no diálogo; muda o nome acessível e o diálogo
+- [ ] (correcao-e-atencao, 11.0, frontend-reviewer, rodada 1, 04/12) **Caminho até as contestações a partir do painel da atividade** (link ou contagem na aba): controle e texto novos
+- [ ] (correcao-e-atencao, 11.0, frontend-reviewer, rodada 1, 04/12) **Depois de "Aceitar", o foco voltar à seção das contestações:** muda o comportamento do foco do diálogo da 10.0
+- [ ] (correcao-e-atencao, 11.0, frontend-reviewer, rodada 1, 04/12) **Letras do gabarito em maiúscula na tabela "Por questão":** muda a tabela que é anterior à tarefa
+- [ ] (correcao-e-atencao, 11.0, frontend-reviewer, rodada 1, 04/12) **A semente da vitrine não bate** (acerto médio × "Em branco 1"): conferir antes da validação
+- [ ] (correcao-e-atencao, 11.0, frontend-reviewer e conformidade-reviewer, rodada 2, 04/12) **Alinhar o diálogo do gabarito ao novo termo** ("1 contestação marcou D e será aceita.", o plural, o caso sem nenhuma, "marcaram outra alternativa" e a frase das outras turmas): textos da 10.0, que mudam o `cenarios.md` §4
+- [ ] (correcao-e-atencao, 11.0, frontend-reviewer, rodada 2, 04/12) **O comentário de `escolhaInicial` em `CorrigirGabarito.tsx` ainda diz "a que o aluno marcou":** junto do item acima
+- [ ] (correcao-e-atencao, 11.0, tenancy-guardian, rodada 2, 04/12) **A chave da consulta das contestações não leva a escola ativa:** confirmar que a troca de escola limpa o cache do professor; padrão anterior à tarefa (retro)
+- [ ] (correcao-e-atencao, 11.0, privacy-guardian, rodada 2, 04/12) **Estender o teste de cache (`gcTime: 0`) às outras consultas com nome de aluno** (retro)

@@ -201,6 +201,32 @@ describe('o estado de cada linha (D46, D55)', () => {
   })
 })
 
+/** As contestações abertas na lista (correcao-e-atencao, 11.0; PRD, RF4): a contagem vem na leitura das aplicadas, só quando há. */
+describe('a contagem de contestações na lista', () => {
+  it.each<[number | undefined, string | null]>([
+    [undefined, null],
+    [0, null],
+    [1, '1 contestação aberta'],
+    [2, '2 contestações abertas'],
+    [35, '35 contestações abertas'],
+  ])('com %s contestações abertas, a linha diz %s', (quantas, frase) => {
+    const atividade = { ...CORRIGIDA, ...(quantas === undefined ? {} : { contestacoesAbertas: quantas }) }
+    const situacao = textosDaTela.situacaoDaAplicacao(atividade)
+    expect(textosDaTela.situacaoNaLista(atividade)).toBe(frase === null ? situacao : `${situacao} · ${frase}`)
+  })
+
+  it('na tela, só a linha da atividade com contestação a diz, e o painel dela segue com a situação de sempre', async () => {
+    const comContestacoes = { ...CORRIGIDA, contestacoesAbertas: 2 }
+    const sem = { ...PARA_REVISAR, contestacoesAbertas: 0 }
+    montar({ lista: [comContestacoes, sem] })
+    const linha = await screen.findByRole('button', { name: new RegExp(CORRIGIDA.titulo) })
+    expect(linha.textContent).toContain(`${textosDaTela.situacaoDaAplicacao(CORRIGIDA)} · 2 contestações abertas`)
+    expect(screen.getByRole('button', { name: new RegExp(PARA_REVISAR.titulo) }).textContent).not.toMatch(/contesta/)
+    await userEvent.setup().click(linha)
+    expect((await screen.findByRole('dialog')).textContent).not.toMatch(/contestaç/)
+  })
+})
+
 describe('os estados da aba (regra 50, item 5)', () => {
   it('carregando: diz que está lendo, e não afirma que não há atividade nem oferece aplicar', async () => {
     montar({ lista: () => new Promise(() => undefined) })

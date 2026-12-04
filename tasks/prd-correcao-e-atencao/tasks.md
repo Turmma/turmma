@@ -75,11 +75,11 @@ F6d-b (a contestação) foi oferecido; o Joaquim manteve uma spec só (pelo Orqu
   - [x] 10.4 Estados, erros e `docs/interface.md` 1.4 e 1.9
   - [x] 10.5 e2e `professor-gabarito`; testes de componente
 
-- [ ] **11.0 — Na tela, o professor vê as contestações abertas e as aceita ou recusa**
-  - [ ] 11.1 As abertas por questão, com "Aceitar" e "Recusar"
-  - [ ] 11.2 O diálogo de recusa
-  - [ ] 11.3 "N contestações abertas" na lista da turma
-  - [ ] 11.4 e2e `aluno-contestacao`; testes de componente
+- [x] **11.0 — Na tela, o professor vê as contestações abertas e as aceita ou recusa**
+  - [x] 11.1 As abertas por questão, com "Aceitar" e "Recusar"
+  - [x] 11.2 O diálogo de recusa
+  - [x] 11.3 "N contestações abertas" na lista da turma
+  - [x] 11.4 e2e `aluno-contestacao`; testes de componente
 
 - [x] **12.0 — Na tela, o aluno contesta uma questão e lê a resposta**
   - [x] 12.1 "Contestar esta questão" em `Atividade.tsx`
