@@ -31,7 +31,7 @@
 | RF1 | Segunda chamada aberta com a tentativa começada e no tempo: segue `nao_enviou`; enviada pelo aluno: sai | integração | contar tentativa de aplicação aberta |
 | RF1 | Prova no papel: tentativa `envio = 'papel'` conta como entrega e, na ficha, `enviou` com `enviadaEm: null`; folha não lançada, `nao_enviou` | integração (`aplicar-no-papel.int.test.ts` como precedente) | filtrar o envio online; devolver o `enviada_em` do banco |
 | RF1 | Faltou à original (encerrada), convocado à segunda chamada **aberta**: segue `nao_enviou`, e a entrega na ficha `nao_enviou`; o colega não convocado, também `nao_enviou`; enviou nela: sai (borda 1) | integração | tirar a segunda chamada da atividade; `aberta` na entrega com a segunda chamada aberta |
-| RF1 | `minha-atividade.service.ts` importa `envioDaTentativa` do `packages/core`, sem cópia local | unidade (guarda de import, precedente `tools/guardas/camadas.test.ts`) | manter a função antiga no serviço |
+| RF1 | `minha-atividade.service.ts` importa `envioDaTentativa` do `packages/core`, sem cópia local | unidade (guarda de import, precedente `tools/guardas/executor-so-na-bancada.test.ts`) | manter a função antiga no serviço |
 | RF1 | Original e versão adaptada encerradas; o aluno enviou só a adaptada: sem `nao_enviou` | integração | atividade = aplicação |
 | RF1 | Original encerrada e adaptada aberta: ninguém tem `nao_enviou` dela | integração | ignorar a adaptada aberta |
 | RF1 | Chegou depois: aplicada antes de `decidido_em`, sem motivo; aplicada **no mesmo instante** e depois, `nao_enviou` (borda 4); saiu e voltou à turma: vale o `decidido_em` do vínculo atual | integração | comparar com outra data; `>` no lugar de `>=` |
@@ -71,6 +71,13 @@
 Os contratos das três rotas, com os nomes e nulos da §4 da Tech Spec ("Nomes e nulos que a lista acima não escreve"), são
 provados na unidade, em `packages/shared/src/atividade/atencao.test.ts` (1.0): a ficha de quem saiu com `desde: null` e sem
 número, a linha `habilidade: null` na ficha, a entrega sem hora e sem correção, e o aluno de `/atencao` sem motivo recusado.
+
+A função da entrega (2.0) é provada na unidade em `packages/core/src/atividade/envio-da-tentativa.test.ts`, o arquivo ao lado
+de `atencao.ts`. A guarda da linha "`minha-atividade.service.ts` importa `envioDaTentativa`" é
+`tools/guardas/envio-da-tentativa-unico.test.ts`, com a regra em `envio-da-tentativa-unico.ts` e as fixtures em
+`tools/guardas/__fixtures__/envio-da-tentativa-unico/`: nenhum arquivo de `apps/` declara a sua cópia, a função tem de estar
+exportada no `core` e a tela do aluno tem de importá-la do `@educa/core`. Está no `docs/guia-do-desenvolvedor.md`, na tabela
+das travas.
 
 ## 2. Isolamento e alcance
 

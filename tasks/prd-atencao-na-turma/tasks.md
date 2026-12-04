@@ -11,11 +11,11 @@
   - [x] 1.3 `abaixoDaMetade` e `atividadesDevidas` em `packages/core`
   - [x] 1.4 Testes: as fronteiras da D88, a atividade devida, o piso e as nove células `nunca`
 
-- [ ] **2.0 — A entrega lida por uma função só: `envioDaTentativa` no `packages/core`**
-  - [ ] 2.1 `envioDaTentativa` e `venceu` saem de `minha-atividade.service.ts` para o `core`, sem mudar o corpo
-  - [ ] 2.2 `minha-atividade.service.ts` importa do `core`
-  - [ ] 2.3 Guarda: nenhum arquivo de `apps/` define a sua cópia
-  - [ ] 2.4 Testes: os casos da função, a tela do aluno igual, a guarda
+- [x] **2.0 — A entrega lida por uma função só: `envioDaTentativa` no `packages/core`**
+  - [x] 2.1 `envioDaTentativa` e `venceu` saem de `minha-atividade.service.ts` para o `core`, sem mudar o corpo
+  - [x] 2.2 `minha-atividade.service.ts` importa do `core`
+  - [x] 2.3 Guarda: nenhum arquivo de `apps/` define a sua cópia
+  - [x] 2.4 Testes: os casos da função, a tela do aluno igual, a guarda
 
 - [ ] **3.0 — `GET /v1/turmas/:id/atencao`: quem precisa de atenção, com o motivo**
   - [ ] 3.1 Repository dos fatos (d), (b), (a), (c), com o escopo e a transação `repeatable read, read only`
