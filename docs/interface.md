@@ -2551,6 +2551,11 @@ seção 1.3, a fila.
   que corrigiu e quem aprovou; a questão sem habilidade da BNCC é uma barra de "Acertos por habilidade" com o rótulo
   "Sem habilidade" e, embaixo, "Esta questão não tem habilidade da BNCC associada." (classificacao-bncc, 12.0); a partir de 1024 px em duas colunas, com "Questão por questão" rolando por dentro. A
   comemoração, uma vez, no envio confirmado (9.5, regra 7)
+- **Contestar uma questão** (correcao-e-atencao, 12.0; RF3): no resultado aprovado, cada questão sem contestação oferece **"Contestar esta questão"**, que abre a folha (de baixo a 360 px) com o enunciado, "Quem dá a
+  aula vai ver e responder aqui.", "Qual você acha que é a resposta certa?" e as alternativas menos a do gabarito, na ordem em que o aluno as viu. **Nenhum campo de texto**; sem marca nada é enviado; "Cancelar",
+  "Fechar" e o Esc saem num toque. Depois, no lugar do botão, uma frase por `situacao` (na recusada, com a justificativa), anunciada e com o foco. "Você já contestou esta questão. A resposta aparece aqui." e o prazo
+  estourado ou a conexão que cai ("Não sabemos se foi salvo. Confira abaixo antes de tentar de novo.") fecham a folha e releem o resultado; "Muitas contestações em pouco tempo. Espere um minuto e tente de novo." fica
+  na folha, no rodapé fixo, acima dos botões: no fim do miolo que rola ele nascia abaixo da dobra a 360 px. A situação da contestação vem num bloco da família `info`, separado da explicação. A questão cujo gabarito um professor corrigiu diz quando foi corrigida, contestada ou não. Em "Como estou indo": "Achou uma questão corrigida errado? Conteste no resultado da atividade."
 - **Eu** (X4, 2.0, 7.0 e 8.0): a turma, a série e a escola na linha de apoio do título, sem cartão; os avisos de
   carregando, erro e "sem turma" logo abaixo dele; "Como estou indo" e as quatro linhas da conta (Privacidade, Ajustes,
   Rever a introdução, Sair) em duas colunas e em grade 2 × 2 a partir de 1024 px, numa coluna abaixo. As linhas existem

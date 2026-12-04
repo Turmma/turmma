@@ -5220,3 +5220,18 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (correcao-e-atencao, 10.0, test-engineer, rodada 2, 04/12) **O `[aria-live="polite"]` com `.first()` no `e2e/professor-gabarito.spec.ts` depende da ordem das regiões;** um atributo próprio tiraria a dependência
 - [ ] (correcao-e-atencao, 10.0, revisor-geral, rodada 2, 04/12) **`vi.unstubAllGlobals()` dentro do laço em `CorrigirGabarito.test.tsx`** (o caso do lote decidido entre a correção e a leitura): separar com `it.each`
 - [ ] (correcao-e-atencao, 10.0, frontend-reviewer, rodada 2, 04/12) **O título é cortado a 360 px em Atividades da turma** ("Estequiometria: lista s..."): deixar quebrar em duas linhas. Linha de lista que a 10.0 não altera; entra na recomposição da área
+
+## Da correcao-e-atencao, tarefa 12.0, fora dela
+
+- [ ] (correcao-e-atencao, 12.0, conformidade-reviewer e pedagogia-reviewer, rodada 1, 04/12) **A frase de "Como estou indo" deixou de indicar a quem recorrer no que não é contestar uma questão** (habilidade, depois da recusa). Para a retro: o texto é o do `cenarios.md` §4
+- [ ] (correcao-e-atencao, 12.0, revisor-geral, rodada 1, 04/12) **"Contestar esta questão" também na questão que o aluno acertou:** frase própria ou sair. Para a retro: o revisor diz que o RF3 permite, e mudar é decisão de produto
+- [ ] (correcao-e-atencao, 12.0, pedagogia-reviewer, rodada 1, 04/12) **Mostrar a alternativa contestada** ("Você contestou marcando: C. …") e trocar o fim da frase de `recusada_e_corrigida`: texto novo e mudança no `cenarios.md` §4
+- [ ] (correcao-e-atencao, 12.0, pedagogia-reviewer e frontend-reviewer, rodada 1, 04/12) **Na folha, dizer a resposta do gabarito** (e o que o aluno marcou) **e avisar que cada questão só se contesta uma vez:** textos novos, que mudam o `cenarios.md` §4
+- [ ] (correcao-e-atencao, 12.0, pedagogia-reviewer, rodada 1, 04/12) **Lote reaprovado com a folha aberta:** marcar o novo gabarito dá `ENTRADA_INVALIDA`, sem reler; frase própria com `releia: true`. Texto e comportamento novos
+- [ ] (correcao-e-atencao, 12.0, frontend-reviewer, rodada 1, 04/12) **"Cancelar" durante o "Enviando…" fecha a folha sem sinal de envio na questão:** texto e comportamento novos
+- [ ] (correcao-e-atencao, 12.0, frontend-reviewer, rodada 1, 04/12) **A 1366 × 768 o resultado do aluno mede 830 px e o Eu 848 px;** a lista da questão para antes do fim da coluna e corta o botão da questão 2. Conferir na 11.0 com descrição de habilidade longa (`paginaNaoRola` na tela do aluno, `cenarios.md` §4b)
+- [ ] (correcao-e-atencao, 12.0, frontend-reviewer, rodada 1, 04/12) **"Conteste no resultado da atividade." não leva a lugar nenhum:** link para Tarefas ou no título da atividade. Navegação nova em `ComoEstouIndo.tsx`
+- [ ] (correcao-e-atencao, 12.0, conformidade-reviewer, pedagogia-reviewer e frontend-reviewer, rodada 1, 04/12) **Vitrine incoerente** ("respondeu 0 de 4" e "acertou 3 de 4"), habilidades que não combinam com as listas, e sem contestação recusada nem aceita semeada: `e2e/support/governanca.ts` (`loteAprovado`)
+- [ ] (correcao-e-atencao, 12.0, pedagogia-reviewer, rodada 2, 04/12) **Marcar a justificativa como fala de quem dá a aula** (recuo, borda ou aspas), para separá-la da frase do sistema que vem depois (`recusada_e_corrigida`)
+- [ ] (correcao-e-atencao, 12.0, frontend-reviewer, rodada 2, 04/12) **Com o erro no rodapé o miolo da folha encolhe:** a 360 × 640 e a 640 × 360 a alternativa marcada fica quase toda escondida depois do 429; trazê-la à vista quando a falha aparece
+- [ ] (correcao-e-atencao, 12.0, revisor-geral, rodada 2, 04/12) **O comentário em `Contestar.tsx:54` e a frase nova do `docs/interface.md` contam o defeito antigo,** e não como a tela funciona hoje

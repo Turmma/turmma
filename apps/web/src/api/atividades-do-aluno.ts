@@ -1,6 +1,7 @@
 import {
   ErrorCode,
   atividadeEnviadaResponseSchema,
+  contestacaoDoAlunoSchema,
   meuDiagnosticoResponseSchema,
   minhasAtividadesResponseSchema,
   provaAntesDeComecarResponseSchema,
@@ -18,6 +19,8 @@ import {
   type ProvaResponse,
   questaoSalvaResponseSchema,
   type AtividadeEnviadaResponse,
+  type ContestacaoDoAluno,
+  type ContestarQuestaoRequest,
   type QuestaoSalvaResponse,
   type TempoDaProva,
 } from '@educa/shared'
@@ -233,6 +236,13 @@ export function meuDiagnosticoQueryOptions(atividadeAplicadaId: string) {
     queryFn: ({ signal }) => authedGet(`${caminhoDaAtividade(atividadeAplicadaId)}/meu-diagnostico`, meuDiagnosticoResponseSchema, signal),
     staleTime: 0,
   })
+}
+
+/**
+ * `POST /v1/atividades-aplicadas/:id/contestacoes` (correcao-e-atencao, 12.0; RF3): a questão (o `numero` original) e a alternativa (o índice original) que o aluno acha certa, e nada mais. Responde a contestação como o aluno a lê; a segunda da mesma questão é `JA_CONTESTADA`.
+ */
+export function contestarQuestao(atividadeAplicadaId: string, pedido: ContestarQuestaoRequest): Promise<ContestacaoDoAluno> {
+  return authedRequest(`${caminhoDaAtividade(atividadeAplicadaId)}/contestacoes`, contestacaoDoAlunoSchema, { metodo: 'POST', corpo: pedido })
 }
 
 /**

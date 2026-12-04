@@ -58,6 +58,7 @@ import {
   type MarcaDaQuestao,
 } from './atividade'
 import { AVISO_DA_AVALIACAO, TEXTO_DA_ESPERA_PELA_CORRECAO, textoDoGabaritoCorrigido } from './atividades'
+import { Contestar } from './contestacao/Contestar'
 import { filaDaAtividade, type FilaDeRespostas } from './fila-de-respostas'
 import { alteradaEmOutraJanela, type EstadoDaFila } from './respostas'
 import { VoltarParaTarefas } from './VoltarParaTarefas'
@@ -371,6 +372,7 @@ function Diagnostico({ diagnostico, prova }: { diagnostico: MeuDiagnosticoRespon
                       {/* Onde um professor corrigiu o gabarito, a explicação da IA foi escrita para o anterior e não vem: no lugar dela, o aviso. A citação (D6) fica. */}
                       {questao.explicacao ?? textoDoGabaritoCorrigido(questao.gabaritoCorrigidoEm)} <CitationChip citacao={questao.citacao} materiais={SEM_TITULOS} />
                     </p>
+                    {daProva !== undefined && <Contestar atividadeAplicadaId={prova.atividadeAplicadaId} posicao={posicaoDaQuestao(prova, questao.numero)} questao={questao} daProva={daProva} />}
                   </li>
                 )
               })}

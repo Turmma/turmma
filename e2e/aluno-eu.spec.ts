@@ -50,7 +50,7 @@ test.describe('"Como estou indo": o que a memória do Tutor mostra', () => {
     await expect(secao).toContainText('Lista corrigida de reações', { timeout: SIGN_IN_TIMEOUT_MS })
     await expect(secao).toContainText('7 de 8 certas')
     await expect(secao).toContainText(`${HABILIDADE.codigo} · ${HABILIDADE.descricao}`)
-    await expect(secao).toContainText('Achou algo errado? Fale com quem dá a aula.')
+    await expect(secao).toContainText('Achou uma questão corrigida errado? Conteste no resultado da atividade.')
     await expect(page.locator('body')).not.toContainText('Lista que espera quem dá a aula')
     await expect(page.locator('body')).not.toContainText(/resposta_pronta|resposta pronta|travou/i)
     // A ordem na página: o título com a turma, "Como estou indo", as linhas.

@@ -507,7 +507,8 @@ describe('a comemoração do envio (X4, 6.0; RF8; D59)', () => {
     montar(outra)
     const noCelular = within(await screen.findByRole('region', { name: 'Seu resultado' }))
     expect(noCelular.queryByRole('group', { name: 'Questões corrigidas' })).toBeNull()
-    expect(noCelular.getByRole('region', { name: 'Questão por questão' }).querySelector('[tabindex]')).toBeNull()
+    // O `-1` do resultado de contestar (correcao-e-atencao, 12.0) recebe o foco por código e não é parada do Tab.
+    expect(noCelular.getByRole('region', { name: 'Questão por questão' }).querySelector('[tabindex]:not([tabindex="-1"])')).toBeNull()
   })
 
   it('a tarefa que a professora encerrou abre sem comemoração', async () => {

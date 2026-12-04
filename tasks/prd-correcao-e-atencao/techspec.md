@@ -210,6 +210,10 @@ aprovação humana da versão (regra 70, item 3). A contestação é o caminho d
   `aprovar.ts:54-90`, `shared/atividade/correcao.ts:19`, `docs/interface.md` 1.4 e 1.9, a galeria): `cenarios.md` §4.
   E2e nos perfis `chromebook` e `celular`.
 
+**Onde mora a contestação do aluno (12.0).** A peça, as frases e os testes ficam em `apps/web/src/areas/aluno/contestacao/` (`Contestar.tsx`, `contestacao.ts`), porque `areas/aluno` já tinha os 25 arquivos de produção da trava
+de pasta (`tools/guardas/tamanho-das-pastas.test.ts`). A pergunta "o pedido ficou em dúvida?" e o aviso dela (`isSalvamentoIncerto`, `AVISO_DE_SALVAMENTO_INCERTO`) saíram da área do professor para `apps/web/src/api/client.ts`, e as duas áreas
+a usam.
+
 ## 9. Testes e conformidade
 
 `cenarios.md`. Regras 10, 20, 70, 40 e 80: §5 a §7b. Sem desvio.

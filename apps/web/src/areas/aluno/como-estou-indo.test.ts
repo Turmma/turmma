@@ -26,7 +26,7 @@ describe('os textos de "Como estou indo"', () => {
   it('dizem o vazio e a contestação com as palavras da spec', () => {
     expect(TITULO_DO_VAZIO).toBe('Nada corrigido ainda')
     expect(DESCRICAO_DO_VAZIO).toBe('Depois que quem dá a aula aprovar a primeira correção, ela aparece aqui.')
-    expect(TEXTO_DA_CONTESTACAO).toBe('Achou algo errado? Fale com quem dá a aula.')
+    expect(TEXTO_DA_CONTESTACAO).toBe('Achou uma questão corrigida errado? Conteste no resultado da atividade.')
   })
 
   it('nunca dizem "nota", "vale revisar", nem comparam o aluno com a turma ou cobram uso', () => {

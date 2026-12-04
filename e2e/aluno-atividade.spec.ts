@@ -579,6 +579,40 @@ async function semNadaPorCima(alvo: Locator, nome: string): Promise<void> {
   expect(pontos, `${nome}: algo cobre o centro ou a borda de baixo`).toEqual([true, true])
 }
 
+test.describe('contestar uma questão a 360 px (correcao-e-atencao, 12.0)', () => {
+  test('na folha que rola, o erro do envio aparece inteiro sobre os botões, sem o aluno procurar', async ({ page, hasTouch }) => {
+    await page.setViewportSize({ width: 360, height: 640 })
+    const api = await mockAlunoApi(page)
+    const atividade = minhaAtividade({ situacao: 'com_diagnostico', respondidas: 3, enviadaEm: '2026-10-05T13:30:00.000Z' })
+    api.atividades = [atividade]
+    api.provas.set(atividade.id, provaDa(atividade, { enviadaEm: atividade.enviadaEm }))
+    api.diagnosticos.set(atividade.id, diagnosticoDa(atividade))
+    await page.route('**/v1/atividades-aplicadas/*/contestacoes', (rota) => {
+      const { status, corpo } = apiError(429, 'LIMITE_EXCEDIDO')
+      return rota.fulfill({ status, json: corpo })
+    })
+    const aluno = await criarAlunoComMatricula()
+    await entrarComoAluno(page, aluno, hasTouch)
+    await irPara(page, `/aluno/atividades/${atividade.id}`)
+
+    await activate(principal(page).getByRole('button', { name: 'Contestar esta questão: questão 2' }), hasTouch)
+    const folha = page.getByRole('dialog', { name: 'Contestar a questão 2' })
+    await activate(folha.getByText('D. 6 mol'), hasTouch)
+    // O miolo rola: é a situação em que o fim dele fica fora da vista.
+    expect(await folha.locator('[data-painel-miolo]').evaluate((no) => no.scrollHeight > no.clientHeight), 'a folha não rola').toBe(true)
+    const enviar = folha.getByRole('button', { name: 'Enviar a contestação' })
+    await activate(enviar, hasTouch)
+
+    const erro = folha.getByRole('alert')
+    await expect(erro).toHaveText('Muitas contestações em pouco tempo. Espere um minuto e tente de novo.')
+    await expect(erro).toBeInViewport({ ratio: 1 })
+    await semNadaPorCima(erro, 'o erro do envio')
+    await expect(enviar).toBeInViewport({ ratio: 1 })
+    expect(await horizontalOverflow(page), 'a página rola para o lado').toBe(0)
+    expect(await seriousViolations(page)).toEqual([])
+  })
+})
+
 const ALTURA_DO_CHROMEBOOK = 768
 
 test.describe('a tarefa aberta na janela do aluno (RF20)', () => {

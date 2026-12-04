@@ -81,11 +81,11 @@ F6d-b (a contestação) foi oferecido; o Joaquim manteve uma spec só (pelo Orqu
   - [ ] 11.3 "N contestações abertas" na lista da turma
   - [ ] 11.4 e2e `aluno-contestacao`; testes de componente
 
-- [ ] **12.0 — Na tela, o aluno contesta uma questão e lê a resposta**
-  - [ ] 12.1 "Contestar esta questão" em `Atividade.tsx`
-  - [ ] 12.2 Uma frase por `situacao`
-  - [ ] 12.3 "Como estou indo"
-  - [ ] 12.4 Testes
+- [x] **12.0 — Na tela, o aluno contesta uma questão e lê a resposta**
+  - [x] 12.1 "Contestar esta questão" em `Atividade.tsx`
+  - [x] 12.2 Uma frase por `situacao`
+  - [x] 12.3 "Como estou indo"
+  - [x] 12.4 Testes
 
 - [ ] **13.0 — A AIA da correção de objetiva tem as etapas 2 a 6**
   - [ ] 13.1 a 13.5 Etapas 2 a 6 em `docs/aia/correcao-de-objetiva.md`

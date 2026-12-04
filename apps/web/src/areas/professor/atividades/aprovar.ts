@@ -1,5 +1,5 @@
 import { ErrorCode, NOME_DO_MOTIVO_DE_DESTAQUE, type AtividadeAplicada, type Destaque, type DestaqueAbertoResponse, type GabaritoCorrigidoResponse, type GabaritoLidoResponse, type MotivoDeDestaque, type CorrecaoDoLoteResponse, type OrigemDaCorrecao, type RecorrecaoDaTela, type ResumoDoLote } from '@educa/shared'
-import { ApiError, errorMessage } from '../../../api/client'
+import { ApiError, AVISO_DE_SALVAMENTO_INCERTO, errorMessage, isSalvamentoIncerto } from '../../../api/client'
 import { caminhoDaTurmaDoProfessor, PROFESSOR_ROUTES } from '../../../paths'
 import type { ConfirmDialogRow } from '../../../components/ui/overlays/ConfirmDialog'
 import { formatDayAndTime } from '../../../format'
@@ -483,11 +483,6 @@ export function resultadoPorTurma(aplicacoes: GabaritoCorrigidoResponse['aplicac
     return turmas.size === 0 ? [] : [frase(listaDeNomes.format([...turmas].sort(porNome)))]
   })
 }
-
-export const AVISO_DE_SALVAMENTO_INCERTO = 'Não sabemos se foi salvo. Confira abaixo antes de tentar de novo.'
-
-/** O pedido pode ter sido gravado: passou do prazo do navegador, ou a conexão caiu. */
-const isSalvamentoIncerto = (erro: unknown) => erro instanceof ApiError && (erro.codigo === ErrorCode.TEMPO_ESGOTADO || erro.codigo === ErrorCode.INDISPONIVEL_TENTE_DE_NOVO)
 
 /** Outra correção já deixou a questão com esta resposta: a escolha volta, com o gabarito relido. */
 export const isGabaritoJaEEste = (erro: unknown) => erro instanceof ApiError && erro.codigo === ErrorCode.GABARITO_JA_E_ESTE

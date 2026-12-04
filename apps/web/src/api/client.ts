@@ -34,6 +34,12 @@ export function estourouNoCliente(erro: unknown): boolean {
   return erro instanceof ApiError && erro.origem === 'cliente'
 }
 
+/** O pedido que escreve e fica em dúvida: a tela diz que não sabe se foi salvo, relê e deixa a pessoa conferir. A pergunta vale para qualquer pedido que escreve, de qualquer área. */
+export const AVISO_DE_SALVAMENTO_INCERTO = 'Não sabemos se foi salvo. Confira abaixo antes de tentar de novo.'
+
+/** O pedido pode ter sido gravado: passou do prazo do navegador, ou a conexão caiu. */
+export const isSalvamentoIncerto = (erro: unknown) => erro instanceof ApiError && (erro.codigo === ErrorCode.TEMPO_ESGOTADO || erro.codigo === ErrorCode.INDISPONIVEL_TENTE_DE_NOVO)
+
 /** O mínimo de um esquema zod de `packages/shared` que o cliente usa, sem a web depender do zod. */
 export interface ResponseSchema<T> {
   safeParse(valor: unknown): { success: true; data: T } | { success: false }

@@ -11,8 +11,8 @@ export const TITULO_DO_VAZIO = 'Nada corrigido ainda'
 export const DESCRICAO_DO_VAZIO = 'Depois que quem dá a aula aprovar a primeira correção, ela aparece aqui.'
 export const ROTULO_DAS_HABILIDADES = 'Para rever'
 
-/** A contestação até o F9 (regra 70, item 4d): o aluno sabe a quem recorrer se achar a memória errada. */
-export const TEXTO_DA_CONTESTACAO = 'Achou algo errado? Fale com quem dá a aula.'
+/** O caminho de contestar o que o Tutor sabe do desempenho (regra 70, item 4d; correcao-e-atencao, 12.0): a questão corrigida se contesta no resultado da atividade. */
+export const TEXTO_DA_CONTESTACAO = 'Achou uma questão corrigida errado? Conteste no resultado da atividade.'
 
 /** "7 de 8 certas": o número está escrito, e a barra ao lado é só desenho. */
 export function textoDasCertas(acertos: number, total: number): string {
