@@ -527,6 +527,8 @@ describe('vagas por escola e filas por prioridade', () => {
 
   it('a renovação dos publicados custa as vagas da escola, e não a fila dela: com 5.000 lotes à espera, a busca é pela chave primária', async () => {
     const aguardando = await inserirJobs(ESCOLA_A, 'lote', 5_000, 'A')
+    // O volume só prova se existe.
+    expect(aguardando).toHaveLength(5_000)
     const emExecucao = aguardando.slice(0, 2)
     await bancada.pool.query(`update job_registro set estado = 'ativo' where id = any($1)`, [emExecucao])
     await bancada.vagas.tomar('lote', ESCOLA_A, 2, emExecucao)

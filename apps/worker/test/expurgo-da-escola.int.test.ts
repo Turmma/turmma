@@ -43,6 +43,7 @@ import { chaveDaNoite, createRotinaDeExpurgo } from '../src/processors/expurgar-
 import { createExpurgoDaEscola } from '../src/processors/expurgar-escola.js'
 import { QueueFixtures, configuracaoDoBanco, janelaPadraoDoAmbiente, InMemoryLog, urlRedisDeFila, vagasPadraoDoAmbiente } from './queue.fixture.js'
 import { jobExecution } from './job-execution.fixture.js'
+import { semearAnosDoVolume } from './volume-de-anos.fixture.js'
 
 // O expurgo noturno da escola (F3, tarefas 3.0 a 5.0), contra o Postgres do compose de teste: a conversa do Tutor, os
 // sinais e a conversa do professor, que saem; a execução de agente, o texto do modelo, o consumo por aluno e a autoria
@@ -102,6 +103,54 @@ const CHAVES_DO_LOG = new Set([
   'falhasTotal',
   'erro',
 ])
+
+interface ClienteDaTransacao {
+  query: (texto: string, valores?: unknown[]) => Promise<{ rowCount: number | null }>
+}
+
+/**
+ * O volume das tabelas dos lotes que o caso não enche à mão: com uma tabela do plano quase vazia, o índice do lote empata no custo com outro, e quem desempata é o que o banco acumulou
+ * (`tasks/correcoes/2026-12-04-explain-com-volume-na-juncao.md`). Quatro mil linhas da escola em cada uma, espalhadas por dois anos; os artefatos se dividem entre dez anos encerrados dela.
+ * Mesma transação e mesmas condições de `semearAnosDoVolume`, que roda antes. Devolve quantas linhas entraram em cada tabela.
+ */
+async function volumeDosLotes(cliente: ClienteDaTransacao, escola: { escolaId: string; anoId: string; turmaId: string }, agora: Date): Promise<Record<string, number | null>> {
+  await semearAnosDoVolume(cliente)
+  const inseridas: Record<string, number | null> = {}
+  const anosDaEscola = await cliente.query(`insert into ano_letivo (escola_id, ano, inicio, fim, situacao) select $1, 2000 + n, make_date(2000 + n, 2, 1), make_date(2000 + n, 12, 15), 'encerrado' from generate_series(0, 9) as n`, [escola.escolaId])
+  inseridas['ano_letivo_da_escola'] = anosDaEscola.rowCount
+  const quando = `agora - (n % 730) * interval '1 day'`
+  for (const [tabela, colunas, valores] of [
+    ['mensagem_tutor', 'escola_id, ano_letivo_id, turma_id, aluno_id, execucao_id, autor, texto, criada_em', `escola, ano, turma, gen_random_uuid(), gen_random_uuid(), 'aluno', 'Texto sintético de volume', ${quando}`],
+    ['sinal_tutor', 'escola_id, ano_letivo_id, turma_id, aluno_id, tipo, criado_em', `escola, ano, turma, gen_random_uuid(), 'travou', ${quando}`],
+    ['mensagem_agente', 'escola_id, ano_letivo_id, thread_id, execucao_id, autor, conteudo, criada_em', `escola, ano, gen_random_uuid(), gen_random_uuid(), 'agente', '{"tipo":"texto"}'::jsonb, ${quando}`],
+    ['artefato', 'escola_id, ano_letivo_id, turma_id, disciplina_id, tipo, titulo, conteudo, criado_por', `escola, coalesce((select id from ano_letivo where escola_id = escola and ano_letivo.ano = 2000 + n % 10), p.ano), turma, gen_random_uuid(), 'plano_de_aula', 'Artefato de volume', '{"tipo":"plano_de_aula"}'::jsonb, gen_random_uuid()`],
+    ['reivindicacao', 'escola_id, ano_letivo_id, turma_id, estado, solicitada_em, decidida_em', `escola, ano, turma, 'recusada', ${quando}, ${quando}`],
+    ['material', 'escola_id, disciplina_id, titulo, titularidade, licenca, declaracao, sha256, tamanho_bytes, estado, excluido_em', `escola, gen_random_uuid(), 'Material de volume', 'escola', 'autoria_da_escola', true, md5('volume' || n) || md5('volume' || n), 1, 'processando', case when n % 2 = 0 then ${quando} end`],
+    ['licenca_de_material', 'escola_id, licenciante, cobertura, referencia, vigente_desde, vigente_ate', `escola, 'Editora sintética', 'Cobertura sintética', 'Contrato sintético ' || n, date '2020-01-01', (${quando})::date`],
+    ['vinculo', 'escola_id, ano_letivo_id, usuario_id, turma_id, papel, estado, motivo_encerramento, criado_por, encerrado_em', `escola, ano, gen_random_uuid(), turma, 'aluno', 'encerrado', 'fim_do_ano', gen_random_uuid(), ${quando}`],
+    ['pedido_titular', 'escola_id, titular_id, papel_titular, tipo, solicitante, chegou_em, estado, eliminar_em, compartilhamento, registrado_por, chave_envio', `escola, gen_random_uuid(), 'aluno', 'eliminacao', 'titular', date '2026-01-01', 'agendado', ${quando}, '{}'::jsonb, gen_random_uuid(), gen_random_uuid()`],
+    ['expurgo_execucao', 'escola_id, categoria, linhas, concluida, em', `escola, 'conversa_tutor', 0, true, ${quando}`],
+  ] as const) {
+    const inserir = `with p as (select $1::uuid as escola, $2::uuid as ano, $3::uuid as turma, $4::timestamptz as agora) insert into ${tabela} (${colunas}) select ${valores} from p cross join generate_series(1, 4000) as n`
+    inseridas[tabela] = (await cliente.query(inserir, [escola.escolaId, escola.anoId, escola.turmaId, agora.toISOString()])).rowCount
+  }
+  return inseridas
+}
+
+/** O que `volumeDosLotes` tem de devolver. */
+const VOLUME_DOS_LOTES = {
+  ano_letivo_da_escola: 10,
+  mensagem_tutor: 4000,
+  sinal_tutor: 4000,
+  mensagem_agente: 4000,
+  artefato: 4000,
+  reivindicacao: 4000,
+  material: 4000,
+  licenca_de_material: 4000,
+  vinculo: 4000,
+  pedido_titular: 4000,
+  expurgo_execucao: 4000,
+}
 
 beforeAll(() => {
   // Worker do compose de pé poderia executar o job de expurgo que o teste grava, e apagar no meio da contagem.
@@ -1292,7 +1341,7 @@ describe('retencao.expurgar-escola e sistema.expurgar-dado-pessoal', () => {
           [a.escolaId],
         )
         const idsDosAlunos = `{${alunos.map(({ id }) => id).join(',')}}`
-        await cliente.query(
+        const execucoesDoVolume = await cliente.query(
           `insert into execucao_agente (escola_id, ano_letivo_id, funcao, tarefa, solicitada_por, chave_envio, entrada, criada_em)
            select $1, $2, case when n % 2 = 0 then 'tutor_com_o_aluno' else 'conversa_e_ferramentas' end,
              case when n % 2 = 0 then 'turno_do_tutor' else 'gerar_plano_de_aula' end, case when n % 2 = 0 then $3::uuid end, gen_random_uuid(),
@@ -1300,7 +1349,7 @@ describe('retencao.expurgar-escola e sistema.expurgar-dado-pessoal', () => {
            from generate_series(1, 4000) as n`,
           [a.escolaId, a.anoId, a.alunoId, QUARTA_1H.toISOString()],
         )
-        await cliente.query(
+        const chamadasDoVolume = await cliente.query(
           `insert into consumo_ia (escola_id, aluno_id, tarefa, funcao, perfil, origem, modelo, prompt_versao, tokens_de_entrada, tokens_de_saida, duracao_ms, envio_externo, tentativas, estado, entrada, saida, em)
            select $1, case when n % 2 = 0 then ($2::uuid[])[1 + n % 40] end, case when n % 2 = 0 then 'turno_do_tutor' else 'gerar_plano_de_aula' end,
              case when n % 2 = 0 then 'tutor_com_o_aluno' else 'conversa_e_ferramentas' end, 'padrao', 'falso', 'modelo-falso', 'v1', 1, 1, 1, false, 1, 'concluida',
@@ -1313,12 +1362,16 @@ describe('retencao.expurgar-escola e sistema.expurgar-dado-pessoal', () => {
         // índice parcial `usuario_desativado_idx` e a chave única `(escola_id, conta_id, papel)` empatam no custo, e quem ganha é a
         // estatística que o banco tinha de `usuario`: tabela nunca analisada ou com `reltuples` velho trocava o índice do lote.
         // Com o volume e o `analyze`, ler as ativas pela chave única custa muito mais que ler só as 30 desativadas pelo parcial.
-        await cliente.query("insert into usuario (escola_id, papel, nome) select $1, 'aluno', 'Aluno ativo sintético ' || n from generate_series(1, 2000) as n", [a.escolaId])
-        await cliente.query(
+        const ativos = await cliente.query("insert into usuario (escola_id, papel, nome) select $1, 'aluno', 'Aluno ativo sintético ' || n from generate_series(1, 2000) as n", [a.escolaId])
+        const desativados = await cliente.query(
           "insert into usuario (escola_id, papel, nome, desativado_em) select $1, 'aluno', 'Aluno desativado sintético ' || n, $2::timestamptz - interval '13 months' - n * interval '1 day' from generate_series(1, 30) as n",
           [a.escolaId, QUARTA_1H.toISOString()],
         )
-        for (const tabela of ['usuario', 'mensagem_tutor', 'sinal_tutor', 'mensagem_agente', 'execucao_agente', 'consumo_ia', 'artefato']) await cliente.query(`analyze ${tabela}`)
+        const dosLotes = await volumeDosLotes(cliente, a, QUARTA_1H)
+        // O volume só prova se existe, em toda tabela que algum lote lê.
+        expect([alunos.length, execucoesDoVolume.rowCount, chamadasDoVolume.rowCount, ativos.rowCount, desativados.rowCount]).toEqual([40, 4000, 8000, 2000, 30])
+        expect(dosLotes).toEqual(VOLUME_DOS_LOTES)
+        for (const tabela of ['usuario', 'execucao_agente', 'consumo_ia', 'ano_letivo', ...Object.keys(VOLUME_DOS_LOTES).filter((nome) => nome !== 'ano_letivo_da_escola')]) await cliente.query(`analyze ${tabela}`)
         // O teste afirma que o índice SERVE ao lote (predicado e ordem), e não que o planejador o prefere pelo custo. Com a
         // varredura sequencial, a ordenação e o bitmap desligados, o único plano sem nó desabilitado é o que desce pelo índice
         // cuja chave é `(escola_id, <data>)`: nos alvos com `order by`, só o índice do lote dá essa ordem. Sem isso a escolha
@@ -1384,8 +1437,9 @@ describe('retencao.expurgar-escola e sistema.expurgar-dado-pessoal', () => {
       const cliente = await bancada.pool.connect()
       try {
         await cliente.query('begin')
+        const tentativas: Array<number | null> = []
         for (const ano of anos) {
-          await cliente.query(
+          const inseridas = await cliente.query(
             `with atividade as (
                insert into artefato (escola_id, ano_letivo_id, turma_id, disciplina_id, tipo, titulo, conteudo)
                values ($1, $2, $3, $4, 'atividade_objetiva', 'Atividade sintética', '{"tipo":"atividade_objetiva","titulo":"Atividade sintética"}') returning id
@@ -1397,7 +1451,11 @@ describe('retencao.expurgar-escola e sistema.expurgar-dado-pessoal', () => {
              select $1, $2, aplicadas.id, aluno, now() from aplicadas cross join unnest($6::uuid[]) as aluno`,
             [a.escolaId, ano.anoId, ano.turmaId, ano.disciplinaId, professorId, alunos],
           )
+          tentativas.push(inseridas.rowCount)
         }
+        // O volume só prova se existe: as tentativas dos dois anos, e os anos letivos das outras escolas, que o lote junta.
+        expect(tentativas).toEqual([1200, 1200])
+        await semearAnosDoVolume(cliente)
         for (const tabela of ['tentativa_atividade', 'ano_letivo', 'atividade_aplicada']) await cliente.query(`analyze ${tabela}`)
         await cliente.query('set local enable_seqscan = off')
         const { sql: texto, params } = new PgDialect({ casing: 'snake_case' }).sqlToQuery(
@@ -1437,16 +1495,17 @@ describe('retencao.expurgar-escola e sistema.expurgar-dado-pessoal', () => {
         // tabela vazia não mostraria o caminho de uma escola com dados. O outro professor tem quatro vezes mais: se todas as linhas
         // da escola fossem da pessoa eliminada, o índice por escola e ano (`artefato_autoria_idx`) devolveria as mesmas linhas
         // e, sendo menor, ganharia do índice por pessoa sem que ele fizesse falta.
-        await cliente.query(
+        const artefatos = await cliente.query(
           `insert into artefato (escola_id, ano_letivo_id, turma_id, disciplina_id, tipo, titulo, conteudo, criado_por)
            select $1, $2, $3, $4, 'plano_de_aula', 'Plano sintético', '{"tipo":"plano_de_aula","titulo":"Plano sintético"}', case when n <= 2000 then $5::uuid else $6::uuid end from generate_series(1, 10000) as n`,
           [a.escolaId, anoId, turmaId, disciplinaId, professorId, outroProfessorId],
         )
-        await cliente.query(
+        const execucoesDoVolume = await cliente.query(
           `insert into execucao_agente (escola_id, ano_letivo_id, funcao, tarefa, solicitada_por, chave_envio, entrada)
            select $1, $2, 'tutor_com_o_aluno', 'turno_do_tutor', case when n <= 2000 then $3::uuid else $4::uuid end, gen_random_uuid(), '{"tarefa":"turno_do_tutor"}'::jsonb from generate_series(1, 10000) as n`,
           [a.escolaId, anoId, professorId, outroProfessorId],
         )
+        expect([artefatos.rowCount, execucoesDoVolume.rowCount]).toEqual([10000, 10000])
         for (const tabela of ['artefato', 'execucao_agente']) await cliente.query(`analyze ${tabela}`)
         // O `enable_seqscan = off` é intencional: quem prova a regra é o nome do índice no plano; a ausência de Seq Scan é só reforço. A escolha sem esse empurrão está no EXPLAIN do 5_task.md.
         await cliente.query('set local enable_seqscan = off')

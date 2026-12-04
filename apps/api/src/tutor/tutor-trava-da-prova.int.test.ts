@@ -8,6 +8,7 @@ import { conteudoDeTeste, criarAtividade, rotasDaAtividade } from '../../test/at
 import { comoPessoa, dispararExecucao, execucaoTerminada, montarEscolaComAssistente, zerarLimiteDePedidosDeIa, type EscolaComAssistente } from '../../test/escola-assistente.fixture.js'
 import { aplicarAtividade, citacaoDoPrimeiroTrecho, encerrarAtividade, fakeModelEnv, HABILIDADE_LIMITANTE, lancarLote, startFakeModel, type FakeModel } from '../../test/escola-tutor.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../test/sessao.fixture.js'
+import { semearVolumeDoPlano } from '../../test/volume-do-plano.fixture.js'
 import { TutorDoAlunoRepository } from './tutor.repository.js'
 
 /**
@@ -484,6 +485,8 @@ describe('o Tutor travado por aluno durante a prova', () => {
         // Quem investigar outro plano instável neste banco começa por aqui.
         await cliente.query('analyze atividade_aplicada')
         await cliente.query('analyze artefato')
+        // A tentativa do aluno e a convocação, que a consulta também junta, na mesma transação.
+        await semearVolumeDoPlano(cliente, { escolaId: a.escolaId, anoLetivoId: a.anoLetivoId, turmaId: a.turma, disciplinaId: a.quimica, autorId: a.professora.usuarioId }, ['tentativa_atividade', 'convocado_da_segunda_chamada'])
         await cliente.query('set local enable_seqscan = off')
         await cliente.query('set local enable_bitmapscan = off')
         const aluno = await novoAluno(a)

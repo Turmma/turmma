@@ -36,7 +36,7 @@ describe('OrcamentoDoMesRepository: o plano da soma do mês num ano da maior esc
     }
     escolaGrande = escolas[0] ?? ''
     // Um ano da maior escola (~1,8 milhão de chamadas, uma a cada 17 s) e um pouco das outras: o índice tem de achar o mês dela entre as linhas de todas.
-    const inserir = (escolaId: string, linhas: number, passoEmSegundos: number): Promise<unknown> =>
+    const inserir = (escolaId: string, linhas: number, passoEmSegundos: number): Promise<{ rowCount: number | null }> =>
       pool.query(
         `insert into consumo_ia (escola_id, tarefa, funcao, perfil, origem, modelo, prompt_versao, tokens_de_entrada, tokens_de_saida, duracao_ms, envio_externo, tentativas, estado, custo_micros, em)
          select $1, 'gerar_atividade_objetiva', (array['conversa_e_ferramentas', 'correcao_de_objetiva', 'adaptacao'])[1 + g % 3], 'padrao', 'openai_compat', 'modelo-de-teste', '2026-11-21.1', 100, 50, 10, false, 1, 'concluida', 1500,
@@ -44,9 +44,9 @@ describe('OrcamentoDoMesRepository: o plano da soma do mês num ano da maior esc
          from generate_series(1, $2::int) as g`,
         [escolaId, linhas, passoEmSegundos],
       )
-    await inserir(escolaGrande, 1_800_000, 17)
-    await inserir(escolas[1] ?? '', 150_000, 200)
-    await inserir(escolas[2] ?? '', 20_000, 1_500)
+    const inseridas = [await inserir(escolaGrande, 1_800_000, 17), await inserir(escolas[1] ?? '', 150_000, 200), await inserir(escolas[2] ?? '', 20_000, 1_500)]
+    // O volume só prova se existe. A consulta lê só o `consumo_ia`.
+    expect(inseridas.map((resultado) => resultado.rowCount)).toEqual([1_800_000, 150_000, 20_000])
     // Estatística e mapa de visibilidade como o autovacuum os deixaria: sem isso o plano de um banco recém-carregado não vale nada.
     await pool.query('vacuum (analyze) consumo_ia')
   }, 600_000)

@@ -501,30 +501,45 @@ describe('GET /v1/materiais/cobertura: o plano da consulta no volume do cenário
   it('a consulta das cobertas entra pelos índices de `secao_do_material` e de `habilidade_da_secao`, pela escola, sem varrer a tabela', async () => {
     const escola = await escolaNova()
     const quimica = escola.base.quimica
-    // 300 apostilas de 25 seções (7.500), cada uma com duas habilidades da IA e a execução concluída, na série do 7º: o cenário da carga (§7c).
-    await sql(
-      `with materiais as (
-         insert into material (escola_id, disciplina_id, titulo, titularidade, licenca, declaracao, sha256, tamanho_bytes, estado, paginas, enviado_em)
-         select $1, $2, 'Apostila ' || n, 'escola', 'autoria_da_escola', true, md5(n::text || random()::text) || md5(random()::text), 1000, 'pronto', 250, now() from generate_series(1, 300) n returning id
-       ), serie_do_material as (
-         insert into material_serie (escola_id, material_id, serie_id) select $1, id, $3 from materiais
-       ), exec as (
-         insert into execucao_agente (escola_id, ano_letivo_id, funcao, tarefa, solicitada_por, chave_envio, entrada, estado, resultado, iniciada_em, concluida_em)
-         values ($1, null, 'classificacao_do_material', 'classificar_secoes', null, gen_random_uuid(), '{"tarefa":"classificar_secoes"}'::jsonb, 'concluida', '{"tipo":"classificacao_do_material","secoes":7500}'::jsonb, now(), now()) returning id
-       ), secoes as (
-         insert into secao_do_material (escola_id, material_id, ordem, pagina_inicial, pagina_final, execucao_id)
-         select $1, m.id, s, (s - 1) * 10 + 1, s * 10, (select id from exec) from materiais m cross join generate_series(1, 25) s returning id
-       )
-       insert into habilidade_da_secao (escola_id, secao_id, codigo, origem)
-       select $1, id, c, 'ia' from secoes cross join (values ('EF07CI01'), ('EF07CI02')) v(c)`,
-      [escola.escolaId, quimica, escola.serie7],
-    )
     const cliente = await bancada.pool.connect()
     try {
-      await cliente.query('analyze secao_do_material')
-      await cliente.query('analyze habilidade_da_secao')
-      await cliente.query('analyze material')
       await cliente.query('begin')
+      // Tudo o que o plano lê vai nesta transação, que termina em `rollback`: nada fica no banco.
+      // 300 apostilas de 25 seções (7.500), cada uma com duas habilidades da IA e a execução concluída, na série do 7º: o cenário da carga (§7c).
+      const habilidades = await cliente.query(
+        `with materiais as (
+           insert into material (escola_id, disciplina_id, titulo, titularidade, licenca, declaracao, sha256, tamanho_bytes, estado, paginas, enviado_em)
+           select $1, $2, 'Apostila ' || n, 'escola', 'autoria_da_escola', true, md5(n::text || random()::text) || md5(random()::text), 1000, 'pronto', 250, now() from generate_series(1, 300) n returning id
+         ), serie_do_material as (
+           insert into material_serie (escola_id, material_id, serie_id) select $1, id, $3 from materiais
+         ), exec as (
+           insert into execucao_agente (escola_id, ano_letivo_id, funcao, tarefa, solicitada_por, chave_envio, entrada, estado, resultado, iniciada_em, concluida_em)
+           values ($1, null, 'classificacao_do_material', 'classificar_secoes', null, gen_random_uuid(), '{"tarefa":"classificar_secoes"}'::jsonb, 'concluida', '{"tipo":"classificacao_do_material","secoes":7500}'::jsonb, now(), now()) returning id
+         ), secoes as (
+           insert into secao_do_material (escola_id, material_id, ordem, pagina_inicial, pagina_final, execucao_id)
+           select $1, m.id, s, (s - 1) * 10 + 1, s * 10, (select id from exec) from materiais m cross join generate_series(1, 25) s returning id
+         )
+         insert into habilidade_da_secao (escola_id, secao_id, codigo, origem)
+         select $1, id, c, 'ia' from secoes cross join (values ('EF07CI01'), ('EF07CI02')) v(c)`,
+        [escola.escolaId, quimica, escola.serie7],
+      )
+      // As outras tabelas da junção só com o que o cenário grava empatam no custo: o volume das outras escolas, sem montar as FKs.
+      await cliente.query('set local session_replication_role = replica')
+      const dasOutras: Array<number | null> = []
+      for (const insercao of [
+        `insert into disciplina (escola_id, nome) select gen_random_uuid(), 'Disciplina de volume ' || n from generate_series(1, 4000) as n`,
+        `insert into material (escola_id, disciplina_id, titulo, titularidade, licenca, declaracao, sha256, tamanho_bytes, estado, paginas, enviado_em) select gen_random_uuid(), gen_random_uuid(), 'Apostila de volume ' || n, 'escola', 'autoria_da_escola', true, md5('volume' || n) || md5('volume' || n), 1000, 'pronto', 250, now() from generate_series(1, 4000) as n`,
+        `insert into material_serie (escola_id, material_id, serie_id) select gen_random_uuid(), gen_random_uuid(), gen_random_uuid() from generate_series(1, 4000)`,
+        `insert into execucao_agente (escola_id, ano_letivo_id, funcao, tarefa, solicitada_por, chave_envio, entrada, estado, resultado, iniciada_em, concluida_em) select gen_random_uuid(), null, 'classificacao_do_material', 'classificar_secoes', null, gen_random_uuid(), '{"tarefa":"classificar_secoes"}'::jsonb, 'concluida', '{"tipo":"classificacao_do_material","secoes":1}'::jsonb, now(), now() from generate_series(1, 4000)`,
+        `insert into licenca_de_material (escola_id, licenciante, cobertura, referencia, vigente_desde) select gen_random_uuid(), 'Editora sintética', 'Cobertura sintética', 'Contrato sintético ' || n, date '2026-01-01' from generate_series(1, 4000) as n`,
+      ]) {
+        dasOutras.push((await cliente.query(insercao)).rowCount)
+      }
+      // O volume só prova se existe.
+      expect([habilidades.rowCount, ...dasOutras]).toEqual([15000, 4000, 4000, 4000, 4000, 4000])
+      for (const tabela of ['secao_do_material', 'habilidade_da_secao', 'material', 'material_serie', 'disciplina', 'execucao_agente', 'licenca_de_material']) await cliente.query(`analyze ${tabela}`)
+      // De volta ao normal antes do `explain (analyze)`, que mede o tempo da consulta.
+      await cliente.query('set local session_replication_role = origin')
       const { sql: texto, params } = await runInContext({ requisicaoId: randomUUID(), escolaId: escola.escolaId }, async () => new CoberturaRepository(bancoDaApi()).consultaDasCobertas(escola.serie7, '2026-11-20', false).toSQL())
       const { rows } = await cliente.query<{ 'QUERY PLAN': Array<{ Plan: Record<string, unknown> }> }>(`explain (format json) ${texto}`, params as unknown[])
       const nos: Array<Record<string, unknown>> = []

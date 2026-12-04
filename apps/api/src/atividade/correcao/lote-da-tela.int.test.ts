@@ -8,6 +8,7 @@ import { subirApi, type TestApi } from '../../../test/test-api.js'
 import { aplicarAtividade, criarAtividade, rotasDaAtividade, semearLote, type EstadoSemeado, type RotasDaAtividade } from '../../../test/atividade.fixture.js'
 import { montarEscolaComAssistente, vincularProfessor, type EscolaComAssistente } from '../../../test/escola-assistente.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../../test/sessao.fixture.js'
+import { semearVolumeDoPlano, tirarAsOutrasEscolas } from '../../../test/volume-do-plano.fixture.js'
 import { AtividadeAplicadaRepository } from '../atividade-aplicada/atividade-aplicada.repository.js'
 import { CorrecaoRepository } from './correcao.repository.js'
 
@@ -166,16 +167,21 @@ describe('o lote da tela (correcao-e-atencao, 2.0)', () => {
       await cliente.query('begin')
       // O volume sem montar as FKs: só dentro desta transação, que termina em `rollback`.
       await cliente.query('set local session_replication_role = replica')
-      await cliente.query(
+      const aplicacoes = await cliente.query(
         `insert into atividade_aplicada (escola_id, ano_letivo_id, turma_id, artefato_id, avaliativa, estado, aplicada_por, aplicada_em)
          select $1, $2, case when n % 40 = 0 then $3::uuid else gen_random_uuid() end, gen_random_uuid(), false, 'aberta', $4, now() - n * interval '1 minute' from generate_series(1, 4000) as n`,
         [a.escolaId, a.anoLetivoId, a.turma, a.professora.usuarioId],
       )
-      await cliente.query(
+      const lotes = await cliente.query(
         `insert into entrega (escola_id, ano_letivo_id, turma_id, funcao, tipo, atividade_aplicada_id, estado, criada_em)
          select $1, $2, case when n % 40 = 0 then $3::uuid else gen_random_uuid() end, 'correcao_de_objetiva', 'lote_de_correcao', gen_random_uuid(), 'pendente', now() - n * interval '1 minute' from generate_series(1, 4000) as n`,
         [a.escolaId, a.anoLetivoId, a.turma],
       )
+      expect([aplicacoes.rowCount, lotes.rowCount]).toEqual([4000, 4000])
+      // As entregas das outras escolas saem da transação: o lote da tela tem de descer pela turma, e não pelo `entrega_ano_idx`.
+      await tirarAsOutrasEscolas(cliente, a.escolaId, ['entrega'])
+      // As outras tabelas que a lista da turma junta, na mesma transação.
+      await semearVolumeDoPlano(cliente, { escolaId: a.escolaId, anoLetivoId: a.anoLetivoId, turmaId: a.turma, disciplinaId: a.quimica, autorId: a.professora.usuarioId }, ['usuario', 'vinculo', 'artefato', 'tentativa_atividade', 'tempo_adicional', 'contestacao_de_questao'])
       for (const tabela of ['atividade_aplicada', 'entrega']) await cliente.query(`analyze ${tabela}`)
       // Com o `seqscan` e o `bitmapscan` desligados o teste prova que há um caminho pelo índice com a escola e a turma, e não que o planejador o escolhe com as estatísticas reais.
       await cliente.query('set local enable_seqscan = off')

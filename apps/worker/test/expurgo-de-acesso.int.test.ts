@@ -1004,10 +1004,21 @@ describe('sistema.expurgar-acesso', () => {
     const cliente = await bancada.pool.connect()
     try {
       await cliente.query('begin')
-      await cliente.query('analyze registro_acesso')
-      await cliente.query('analyze sessao')
-      await cliente.query('analyze acesso_operacao')
-      await cliente.query('analyze sessao_operador')
+      // O volume das quatro tabelas, sem montar as FKs e só nesta transação: com elas quase vazias, o plano dependeria do que as outras suítes deixaram no banco. Dois anos de linhas, de escolas e pessoas inventadas.
+      await cliente.query('set local session_replication_role = replica')
+      const quando = `$1::timestamptz - (n % 730) * interval '1 day'`
+      const inseridas: Array<number | null> = []
+      for (const [tabela, colunas, valores] of [
+        ['registro_acesso', 'escola_id, usuario_id, evento, ip, em', `gen_random_uuid(), gen_random_uuid(), 'login', '203.0.113.1', ${quando}`],
+        ['sessao', 'escola_id, usuario_id, metodo, familia, refresh_hash, expira_em', `gen_random_uuid(), gen_random_uuid(), 'email', gen_random_uuid(), 'volume-' || gen_random_uuid(), ${quando}`],
+        ['acesso_operacao', 'operador_id, evento, ip, em', `gen_random_uuid(), 'entrada', '203.0.113.1', ${quando}`],
+        ['sessao_operador', 'operador_id, refresh_hash, expira_em', `gen_random_uuid(), 'volume-' || gen_random_uuid(), ${quando}`],
+      ] as const) {
+        inseridas.push((await cliente.query(`insert into ${tabela} (${colunas}) select ${valores} from generate_series(1, 4000) as n`, [AGORA.toISOString()])).rowCount)
+        await cliente.query(`analyze ${tabela}`)
+      }
+      // O volume só prova se existe.
+      expect(inseridas).toEqual([4000, 4000, 4000, 4000])
       // Com a varredura sequencial proibida, o plano só usa o índice se a expressão dele casar com a da instrução.
       await cliente.query('set local enable_seqscan = off')
       for (const [alvo, indice] of [

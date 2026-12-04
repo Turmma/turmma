@@ -384,17 +384,21 @@ describe('a geração usa a BNCC da seção da página citada', () => {
       const cliente = await bancada.pool.connect()
       try {
         await cliente.query('begin')
-        await cliente.query(
+        const secoes = await cliente.query(
           `insert into secao_do_material (escola_id, material_id, ordem, pagina_inicial, pagina_final)
            select $1, $2, ordem, 100 + ordem * 10, 109 + ordem * 10 from generate_series(10, 5000) as ordem`,
           [a.escolaId, a.materialId],
         )
-        await cliente.query(
+        const habilidades = await cliente.query(
           `insert into habilidade_da_secao (escola_id, secao_id, codigo, origem) select escola_id, id, $3, 'ia' from secao_do_material where escola_id = $1 and material_id = $2 and ordem >= 10`,
           [a.escolaId, a.materialId, CAP_3],
         )
+        // O volume só prova se existe. O da `habilidade_bncc`, que a consulta também junta, é o da própria carga da BNCC, que a migração grava.
+        const { rows: bncc } = await cliente.query<{ total: number }>('select count(*)::int as total from habilidade_bncc')
+        expect([secoes.rowCount, (habilidades.rowCount ?? 0) >= 4991, (bncc[0]?.total ?? 0) >= 900]).toEqual([4991, true, true])
         await cliente.query('analyze secao_do_material')
         await cliente.query('analyze habilidade_da_secao')
+        await cliente.query('analyze habilidade_bncc')
         // A consulta é a que o repository monta (`.toSQL()`), com as 12 páginas da busca da ferramenta (`TRECHOS_NA_FERRAMENTA`): a de baixo, que as sementes do teste têm, e onze das seções semeadas acima.
         const paginas = [{ materialId: a.materialId, pagina: 4 }, ...Array.from({ length: TRECHOS_NA_FERRAMENTA - 1 }, (_, indice) => ({ materialId: a.materialId, pagina: 200 + indice * 10 }))]
         const { sql: texto, params } = await comoPessoa(a, a.professora, 'professor', async () => new SecoesRepository(bancada.banco).consultaDasHabilidadesDasPaginas(paginas, false).toSQL())

@@ -32,13 +32,23 @@ describe('acesso-e-convites: o índice da auditoria por alvo', () => {
   })
 
   /**
-   * Os índices que o plano usa, da consulta com a escola e o alvo, sobre a tabela **vazia** e com a varredura sequencial e a de bitmap desligadas. Isto prova só que o
-   * índice **pode** servir à consulta (o `where` do índice é implicado pela lista de ações da leitura), e não que o planejador o escolheria com volume: essa prova é o caso
-   * "D85: o índice parcial por alvo…" de `apps/api/test/arquivo-do-titular.int.test.ts`, que roda as leituras reais sobre 31 alunos e 3.720 linhas de auditoria.
+   * Os índices que o plano usa, da consulta com a escola e o alvo, com a varredura sequencial e a de bitmap desligadas e o volume na transação desfeita (sem ele, na tabela vazia, os índices que começam pela escola empatam).
+   * Isto prova só que o índice **pode** servir à consulta (o `where` do índice é implicado pela lista de ações da leitura): a prova das leituras reais é o caso
+   * "D85: o índice parcial por alvo…" de `apps/api/test/arquivo-do-titular.int.test.ts`.
    */
   async function indicesDoPlano(acoes: readonly string[]): Promise<string[]> {
     await cliente.query('begin')
     try {
+      // Sem montar as FKs: metade nas ações da leitura, metade em outra, de escolas e alvos inventados.
+      await cliente.query('set local session_replication_role = replica')
+      const atos = await cliente.query(
+        `insert into auditoria (escola_id, autor_usuario_id, acao, entidade, entidade_id, requisicao_id)
+         select gen_random_uuid(), gen_random_uuid(), case when n % 2 = 0 then ($1::text[])[1 + (n / 2) % cardinality($1::text[])] else 'teste.volume' end, 'usuario', gen_random_uuid(), gen_random_uuid() from generate_series(1, 4000) as n`,
+        [[...acoes]],
+      )
+      // O volume só prova se existe.
+      expect(atos.rowCount).toBe(4000)
+      await cliente.query('analyze auditoria')
       await cliente.query('set local enable_seqscan = off')
       await cliente.query('set local enable_bitmapscan = off')
       const lista = acoes.map((acao) => `'${acao}'`).join(', ')

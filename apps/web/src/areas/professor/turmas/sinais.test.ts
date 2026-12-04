@@ -2,18 +2,27 @@ import type { Sinal } from '@educa/shared'
 import { describe, expect, it } from 'vitest'
 import * as textos from './sinais'
 import { formatDayAndTime } from '../../../format'
-import { emQueEstava, falaDoGrupo, horaDoUltimoAviso, ondeFoi, perguntasSemResposta, porNome, separarSinais, textoDaAtencaoHumana, textoDaHoraDoAviso, textoDoSinal, tituloDaAtencaoHumana, trocasDeHoje } from './sinais'
+import { emQueEstava, falaDoGrupo, horaDoUltimoAviso, ondeFoi, perguntasSemResposta, porNome, separarSinais, TEXTO_DA_ATENCAO_HUMANA, textoDaHoraDoAviso, textoDoSinal, tituloDaAtencaoHumana, tituloDaAtencaoHumanaNoPainel, trocasDeHoje } from './sinais'
 
 const id = (final: string) => `0190f5a0-0000-7000-8000-0000000000${final}`
 const REFERENCIAS = { atividades: { [id('a1')]: 'Atividade — Estequiometria' }, materiais: { [id('b1')]: 'Química 2' } }
 const aluno = { id: id('01'), nome: 'Aluno sintético 01' }
 
 describe('os sinais do Tutor: só o trabalho, e onde', () => {
-  it('o grupo é dito sem nome de ninguém, no singular e no plural', () => {
+  it('o grupo é dito sem nome de ninguém, com o número e onde foi', () => {
     expect(falaDoGrupo({ tipo: 'travou', atividadeAplicadaId: id('a1'), questao: 3, alunos: 8 }, REFERENCIAS)).toBe('8 alunos travaram na questão 3 de "Atividade — Estequiometria".')
-    expect(falaDoGrupo({ tipo: 'resposta_pronta', atividadeAplicadaId: id('a1'), questao: 2, alunos: 1 }, REFERENCIAS)).toBe('1 aluno pediu a resposta pronta na questão 2 de "Atividade — Estequiometria".')
     // Os sinais de página de material vêm num grupo só, sem atividade: a tela diz que foi no material.
     expect(falaDoGrupo({ tipo: 'duvida_repetida', atividadeAplicadaId: null, questao: null, alunos: 3 }, REFERENCIAS)).toBe('3 alunos repetiram a mesma dúvida no material da turma.')
+  })
+
+  it.each([
+    ['travou', 'travaram'],
+    ['resposta_pronta', 'pediram a resposta pronta'],
+    ['duvida_repetida', 'repetiram a mesma dúvida'],
+  ] as const)('RF4: o grupo de 1 e de 2 alunos em "%s" sai como "Menos de 3", e o de 3 com o número', (tipo, verbo) => {
+    const fala = (alunos: number) => falaDoGrupo({ tipo, atividadeAplicadaId: id('a1'), questao: 2, alunos }, REFERENCIAS)
+    const onde = 'na questão 2 de "Atividade — Estequiometria".'
+    expect([fala(1), fala(2), fala(3)]).toEqual([`Menos de 3 alunos ${verbo} ${onde}`, `Menos de 3 alunos ${verbo} ${onde}`, `3 alunos ${verbo} ${onde}`])
   })
 
   it('o sinal de um aluno diz o que aconteceu e onde: na questão da atividade, ou na página do material', () => {
@@ -55,19 +64,25 @@ describe('os sinais do Tutor: só o trabalho, e onde', () => {
   })
 
   it('regra 70, item 7: nenhum texto fixo fala em tempo parado, ociosidade, atenção, humor ou emoção do aluno', () => {
-    const fixos = [...Object.values(textos).flatMap((valor) => (typeof valor === 'string' ? [valor] : [])), ...textos.QUANDO_O_TUTOR_AVISA, ...[1, 2].flatMap((quantos) => [tituloDaAtencaoHumana(quantos), textoDaAtencaoHumana(quantos)]), ...[1, 2].map((quantas) => perguntasSemResposta({ semRespostaHoje: quantas }) ?? '')]
+    const fixos = [...Object.values(textos).flatMap((valor) => (typeof valor === 'string' ? [valor] : [])), ...textos.QUANDO_O_TUTOR_AVISA, ...[1, 3].flatMap((quantos) => [tituloDaAtencaoHumana(quantos), tituloDaAtencaoHumanaNoPainel(quantos)]), ...[1, 2].map((quantas) => perguntasSemResposta({ semRespostaHoje: quantas }) ?? '')]
     expect(fixos.length).toBeGreaterThanOrEqual(2)
     for (const texto of fixos) expect(texto).not.toMatch(/ocios|parado|distra|desatent|humor|triste|ansios|emoç/i)
   })
 })
 
 describe('o aviso de atenção humana (D36)', () => {
-  it('fala de um aluno ou de vários, sem dizer o que foi dito', () => {
-    expect(tituloDaAtencaoHumana(1)).toBe('Um aluno precisa de um adulto')
-    expect(tituloDaAtencaoHumana(3)).toBe('3 alunos precisam de um adulto')
-    expect(textoDaAtencaoHumana(1)).toContain('procure o aluno pessoalmente')
-    expect(textoDaAtencaoHumana(2)).toContain('procure cada aluno pessoalmente')
-    for (const quantos of [1, 2]) expect(textoDaAtencaoHumana(quantos)).toContain('O que foi dito não aparece aqui')
+  it('RF4: o título do aviso de 1 e de 2 alunos diz "Menos de 3", e o de 3 diz o número', () => {
+    expect([1, 2, 3].map(tituloDaAtencaoHumana)).toEqual(['Menos de 3 alunos precisam de um adulto', 'Menos de 3 alunos precisam de um adulto', '3 alunos precisam de um adulto'])
+  })
+
+  it('o título do painel "Ver quem" diz o número exato, no singular e no plural', () => {
+    expect([1, 2, 3].map(tituloDaAtencaoHumanaNoPainel)).toEqual(['Um aluno precisa de um adulto', '2 alunos precisam de um adulto', '3 alunos precisam de um adulto'])
+  })
+
+  it('o que fazer fala no plural, sem dizer quantos são nem o que foi dito', () => {
+    expect(TEXTO_DA_ATENCAO_HUMANA).toContain('procure cada aluno pessoalmente')
+    expect(TEXTO_DA_ATENCAO_HUMANA).toContain('O que foi dito não aparece aqui')
+    expect(TEXTO_DA_ATENCAO_HUMANA).not.toMatch(/\b(o|ao|um) aluno\b|\d/i)
   })
 })
 

@@ -486,16 +486,18 @@ describe('a correção do gabarito', () => {
         await cliente.query('begin')
         // O volume sem montar as FKs: só dentro desta transação, que termina em `rollback`.
         await cliente.query('set local session_replication_role = replica')
-        await cliente.query(
+        const artefatos = await cliente.query(
           `insert into artefato (escola_id, ano_letivo_id, turma_id, disciplina_id, tipo, titulo, conteudo, origem_id, criado_por)
            select escola_id, ano_letivo_id, turma_id, disciplina_id, tipo, titulo, conteudo || '{"adaptacao": {"tipos": ["fonte_ampliada"]}}'::jsonb, case when n % 400 = 0 then id else gen_random_uuid() end, criado_por from artefato, generate_series(1, 4000) as n where id = $1`,
           [originalId],
         )
-        await cliente.query(
+        const aplicacoes = await cliente.query(
           `insert into atividade_aplicada (escola_id, ano_letivo_id, turma_id, artefato_id, avaliativa, estado, aplicada_por, encerrada_em)
            select escola_id, ano_letivo_id, turma_id, id, false, 'encerrada', criado_por, now() from artefato where escola_id = $1`,
           [escola.escolaId],
         )
+        // O volume só prova se existe: sem o artefato original, o primeiro `insert` gravaria zero e o empate voltaria calado.
+        expect([artefatos.rowCount, (aplicacoes.rowCount ?? 0) > 4000]).toEqual([4000, true])
         for (const tabela of ['artefato', 'atividade_aplicada']) await cliente.query(`analyze ${tabela}`)
         await cliente.query('set local enable_seqscan = off')
 

@@ -226,13 +226,18 @@ describe('Hoje: os estados', () => {
 })
 
 describe('Hoje: a atenção humana vai sem nome e sem conteúdo (D34, D36; LGPD, art. 14)', () => {
-  it('recém-aberta, com sinal de atenção: o aviso está no alto, sem painel, com a contagem, a hora e o que fazer, e nenhum nome no DOM', async () => {
+  it.each([
+    ['um aluno', [atencao(CAIO, 1)]],
+    ['dois alunos', [atencao(CAIO, 1), atencao(DELA, 3)]],
+  ])('recém-aberta, com sinal de atenção de %s: o aviso está no alto, sem painel, com a contagem, a hora e o que fazer, e nenhum nome no DOM', async (_quantos, deAtencao) => {
     const rede = fakeNetwork()
-    instalar(rede, { sinais: sinais([atencao(CAIO, 1), travou(ANA, 2)]) })
+    instalar(rede, { sinais: sinais([...deAtencao, travou(ANA, 2)]) })
     const { container } = montar()
     await waitFor(() => expect(aviso()).not.toBeNull())
     const avisoAtual = aviso() as HTMLElement
-    expect(within(avisoAtual).getByRole('heading', { name: 'Um aluno precisa de um adulto' })).toBeTruthy()
+    expect(within(avisoAtual).getByRole('heading', { name: 'Menos de 3 alunos precisam de um adulto' })).toBeTruthy()
+    // Com um ou com dois, o aviso não deixa saber quantos são: nada no singular.
+    expect(avisoAtual.textContent).not.toMatch(/\b(o|ao|um) aluno\b/i)
     expect(avisoAtual.textContent).toContain(`Aviso mais recente: ${HORA_DO_AVISO}`)
     expect(avisoAtual.textContent).toContain('O que foi dito não aparece aqui')
     expect(within(avisoAtual).getByRole('button', { name: 'Ver quem' })).toBeTruthy()
@@ -244,14 +249,54 @@ describe('Hoje: a atenção humana vai sem nome e sem conteúdo (D34, D36; LGPD,
     expect(textoDaPagina()).not.toMatch(/Caio|Ana S/)
   })
 
-  it('dois alunos: a contagem diz dois, e o mesmo aluno com dois avisos conta um', async () => {
+  it('três avisos de dois alunos: o mesmo aluno conta um, e o aviso diz "Menos de 3"', async () => {
     const rede = fakeNetwork()
     instalar(rede, { sinais: sinais([atencao(CAIO, 1), atencao(CAIO, 2, '2026-10-05T13:50:00.000Z'), atencao(DELA, 3)]) })
     montar()
-    await waitFor(() => expect(aviso()?.textContent).toContain('2 alunos precisam de um adulto'))
+    await waitFor(() => expect(aviso()?.textContent).toContain('Menos de 3 alunos precisam de um adulto'))
     // A hora é a do aviso mais recente de todos.
     expect(aviso()?.textContent).toContain(`Aviso mais recente: ${HORA_DO_AVISO_MAIS_NOVO}`)
     expect(seNomes(textoDaPagina())).toEqual([])
+  })
+
+  it('três alunos: o aviso diz o número', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { sinais: sinais([atencao(ANA, 1), atencao(CAIO, 2), atencao(DELA, 3)]) })
+    montar()
+    const noAlto = await screen.findByRole('region', { name: /alunos precisam de um adulto/ })
+    expect(within(noAlto).getByRole('heading', { name: '3 alunos precisam de um adulto' })).toBeTruthy()
+    expect(noAlto.textContent).not.toContain('Menos de 3')
+  })
+
+  it('dois alunos com o mesmo nome contam dois: o aviso diz "Menos de 3", e o "Ver quem" diz 2 e mostra as duas linhas', async () => {
+    const usuario = userEvent.setup()
+    const rede = fakeNetwork()
+    const homonimo = { id: id(905), nome: CAIO.nome }
+    instalar(rede, { sinais: sinais([atencao(CAIO, 1), atencao(homonimo, 2)]) })
+    montar()
+    const noAlto = await screen.findByRole('region', { name: 'Menos de 3 alunos precisam de um adulto' })
+    await usuario.click(within(noAlto).getByRole('button', { name: 'Ver quem' }))
+    const lista = within(painel()).getByRole('region', { name: 'Alunos que precisam de um adulto' })
+    expect(within(lista).getByRole('heading', { name: '2 alunos precisam de um adulto' })).toBeTruthy()
+    expect(within(lista).getAllByRole('listitem').map((item) => item.textContent)).toEqual([expect.stringContaining(CAIO.nome), expect.stringContaining(CAIO.nome)])
+  })
+
+  it('RF4: com dois alunos, o aviso e a fala do grupo dizem "Menos de 3", sem nome; o "Ver quem" diz o número exato e mostra os dois nomes', async () => {
+    const usuario = userEvent.setup()
+    const rede = fakeNetwork()
+    instalar(rede, { sinais: sinais([atencao(CAIO, 1), atencao(DELA, 2)], [{ tipo: 'resposta_pronta', atividadeAplicadaId: ATIVIDADE, questao: 3, alunos: 2 }]) })
+    montar()
+    const noAlto = await screen.findByRole('region', { name: 'Menos de 3 alunos precisam de um adulto' })
+    expect(within(noAlto).getByRole('heading', { name: 'Menos de 3 alunos precisam de um adulto' })).toBeTruthy()
+    const log = await within(screen.getByRole('region', { name: 'Sinais da turma' })).findByRole('log')
+    await waitFor(() => expect(log.textContent).toContain('Menos de 3 alunos pediram a resposta pronta na questão 3 de "Atividade de estequiometria".'))
+    expect(textoDaPagina()).not.toContain('2 alunos')
+    expect(seNomes(textoDaPagina())).toEqual([])
+
+    await usuario.click(within(noAlto).getByRole('button', { name: 'Ver quem' }))
+    const lista = within(painel()).getByRole('region', { name: 'Alunos que precisam de um adulto' })
+    expect(within(lista).getByRole('heading', { name: '2 alunos precisam de um adulto' })).toBeTruthy()
+    expect(within(lista).getAllByRole('listitem').map((item) => item.textContent)).toEqual([expect.stringContaining(CAIO.nome), expect.stringContaining(DELA.nome)])
   })
 
   it('o aviso some quando não há sinal de atenção', async () => {

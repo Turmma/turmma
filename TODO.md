@@ -3051,6 +3051,7 @@ item 5).
       `CHECK`, do `TRIGGER` e do `WHEN`. Casos em `mutacoes.test.ts` com o `correcoes.findLast((correcao) => correcao.questao ===
       indice + 1)` da 9.0 e a FK `gabarito_corrigido_artefato_do_ano_da_escola_fk` da 0073 (1.0). Na F6d, as duas linhas do grupo A.
       Guardiões: `revisor-geral`, `test-engineer` e os que o `portao-local.ts revisores` pedir
+- [x] (F6d, retro, M2) *(feito em 04/12/2026, correção `2026-12-04-explain-com-volume-na-juncao`)* **Os `EXPLAIN` com volume em toda tabela da junção.** Correção que audita os ~27 `*.int.test.ts` com
 - [ ] (correção faltando-arrow-e-references, revisor-geral, rodada 1, 04/12) **O `arrow-cmp` não vê o corpo que continua na linha de baixo do `=>`:** o `--faltando` lê uma linha por vez; a linha que escapar assim é este limite, escrito no comentário de `arrowComComparacao`. O caso "o corpo que continua na linha de baixo do =>, que é o limite" (`mutacoes.test.ts`) registra o limite e não o prova (revisor-geral e test-engineer, rodada 2): quem atender toca o caso, e se a linha seguinte passar a ser lida ele vira positivo (retro)
 - [ ] (F6d, retro, M2) **Os `EXPLAIN` com volume em toda tabela da junção.** Correção que audita os ~27 `*.int.test.ts` com
       `EXPLAIN` (`grep -rl -i explain --include='*.int.test.ts' apps packages infra`) e, nos que semeiam volume só na tabela medida
@@ -5314,6 +5315,17 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 
 - [ ] (correção `2026-12-04-varredura-sobra-na-develop`, test-engineer, 1ª, 04/12/2026) **"o log", em `execucao-interrompida.int.test.ts`, exige `varrer()` devolvendo 0:** uma `rodando` de outro arquivo pode vencer o limiar no meio. Ver se o caso deveria julgar a execução do próprio caso; exposição anterior à correção, de risco baixo, e mexe no que o caso prova (retro)
 
+## Da correção 2026-12-04-explain-com-volume-na-juncao, fora dela
+
+- [ ] (correção `2026-12-04-explain-com-volume-na-juncao`, infra-guardian e conformidade-reviewer, 1ª, 04/12/2026) **A regra do `analyze` em transação desfeita num documento da casa:** o `analyze` grava `reltuples` e
+      `relpages` no catálogo e o `rollback` não os desfaz; todo `EXPLAIN` novo faz o `analyze` de toda tabela do plano. Hoje só está no comentário de `apps/api/test/volume-do-plano.fixture.ts` e no documento da
+      correção: levar a `docs/guia-do-desenvolvedor.md` ou a `docs/runbook.md`.
+- [ ] (correção `2026-12-04-explain-com-volume-na-juncao`, revisor-geral, 1ª, 04/12/2026) **`tirarAsOutrasEscolas` sem deixar o `reltuples` reduzido no catálogo:** o `analyze` depois do `delete` grava em `entrega`,
+      `tentativa_atividade` e `vinculo` o tamanho de uma escola, e o `rollback` não desfaz. Procurar uma forma de medir os três planos sem gravar o número reduzido; muda como eles são medidos.
+- [ ] (correção `2026-12-04-explain-com-volume-na-juncao`, test-engineer, 2ª, 04/12/2026) **O cliente falso de `volume-do-plano.int.test.ts` devolve `antes: 39` escrito à mão:** exportar `TURMAS_DO_VOLUME` da
+      bancada ou derivar o número dela.
+- [ ] (correção `2026-12-04-explain-com-volume-na-juncao`, test-engineer, 2ª, 04/12/2026, para a retro) **`exigirTransacao` prova que há transação aberta, não que ela termina em `rollback`:** quem reaproveitar a
+      bancada de volume num `beforeAll` com `commit` grava o volume e os `delete` no banco de teste compartilhado.
 ## Da atencao-na-turma, tarefa 1.0, fora dela
 
 - [ ] (atencao-na-turma, 1.0, infra-guardian, 1ª, 04/12/2026) **Medir o pior caso que o contrato permite na ficha e em `/evolucao`** (em `/evolucao`, 60 habilidades × 200 pontos; na ficha, 60 × 200 atividades, 200 entregas e 700 contestações), em tamanho de resposta e p95, e rever os tetos se for grande demais: a medida da 4.3 é só a de `/atencao`, 45 × 40 (dono: Arquiteto, antes de as rotas serem liberadas)
@@ -5321,6 +5333,10 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (atencao-na-turma, 1.0, conformidade-reviewer, 1ª, 04/12/2026) **Teste de integração de que correção esperando o professor não entra em `/evolucao`:** a tabela da 7.0 não lista o caso (o dos motivos é o "um lote aprovado e um pendente", da 3.0) (dono: Implementador da 7.0)
 - [ ] (atencao-na-turma, 1.0, conformidade-reviewer, privacy-guardian e test-engineer, 1ª, 04/12/2026) **`motivos` sem `.max()` em `/atencao` e na ficha** (`packages/shared/src/atividade/atencao.ts`): o teto muda o contrato, e a lista de tetos da Tech Spec §4 não tem um para `motivos` (dono: Arquiteto)
 
+## Da atencao-na-turma, tarefa 8.0, fora dela
+
+- [ ] (atencao-na-turma, 8.0, conformidade-reviewer, privacy-guardian, frontend-reviewer e revisor-geral, 1ª, 04/12/2026) **No painel "Ver quem", com um aluno só, o título está no singular e o texto do que fazer no plural** (`TEXTO_DA_ATENCAO_HUMANA`, em `apps/web/src/areas/professor/turmas/sinais.ts`): o singular poderia voltar só no painel, onde o número já é exato; muda o texto que a tela mostra (dono: Arquiteto, antes de a funcionalidade fechar)
+- [ ] (atencao-na-turma, 8.0, revisor-geral, 2ª, 04/12/2026) **A lista do "Ver quem" mostra uma linha por aviso, e o título conta alunos:** um aluno com dois avisos aparece em duas linhas sob "Um aluno precisa de um adulto"; confirmar se a lista não deveria agrupar por aluno (vem de antes da 8.0; `PainelDoTutor`, em `apps/web/src/areas/professor/turmas/TurmaHoje.tsx`) (dono: Arquiteto)
 ## Da atencao-na-turma, tarefa 2.0, fora dela
 
 - [ ] (atencao-na-turma, 2.0, test-engineer, 1ª, 04/12/2026) **`venceu` é exportado pelo `core`, e uma cópia local dele em `apps/` passaria pela guarda** (`tools/guardas/envio-da-tentativa-unico.ts` só procura o nome `envioDaTentativa`) (dono: Arquiteto)

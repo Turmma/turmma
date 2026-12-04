@@ -46,9 +46,42 @@ describe('o uso de IA da Operação: o plano da ordem por custo e dos 12 meses n
     await inserir(escolaGrande, 1_800_000, 17)
     await inserir(escolas[1] ?? '', 150_000, 200)
     await inserir(escolas[2] ?? '', 20_000, 1_500)
+    await semearAsOutrasTabelas()
     // Estatística e mapa de visibilidade como o autovacuum os deixaria: sem isso o plano de um banco recém-carregado não vale nada.
-    await pool.query('vacuum (analyze) consumo_ia')
+    for (const tabela of ['consumo_ia', 'rede', 'escola', 'configuracao_operacional_escola', 'uso_infra_diario', 'ano_letivo', 'usuario', 'vinculo']) await pool.query(`vacuum (analyze) ${tabela}`)
   }, 600_000)
+
+  /**
+   * As outras tabelas que o `uso()` junta, para o plano não ser o de tabela vazia: 200 escolas sem consumo, cada uma na rede dela, e, em todas as 203, a configuração, 30 dias de uso de infra, o ano em curso e 20 alunos
+   * com vínculo (sem montar a turma: o banco é só deste arquivo). Exige que o volume tenha entrado.
+   */
+  async function semearAsOutrasTabelas(): Promise<void> {
+    const conexao = await pool.connect()
+    try {
+      await conexao.query('begin')
+      await conexao.query('set local session_replication_role = replica')
+      const inseridas: Array<number | null> = []
+      for (const insercao of [
+        `with redes as (insert into rede (nome, tipo) select 'Rede de volume ' || n, 'independente' from generate_series(1, 200) as n returning id)
+         insert into escola (rede_id, nome, slug) select id, 'Escola de volume', 'volume-' || id from redes`,
+        'insert into configuracao_operacional_escola (escola_id) select id from escola',
+        `insert into uso_infra_diario (escola_id, dia, requisicoes, jobs, bytes_storage) select id, date '2026-06-01' + n, 100, 10, 1000 from escola cross join generate_series(0, 29) as n`,
+        `insert into ano_letivo (escola_id, ano, inicio, fim, situacao) select id, 2026, date '2026-02-01', date '2026-12-15', 'em_curso' from escola`,
+        `insert into usuario (escola_id, papel, nome) select id, 'aluno', 'Aluno sintético ' || n from escola cross join generate_series(1, 20) as n`,
+        `insert into vinculo (escola_id, ano_letivo_id, usuario_id, turma_id, papel, estado, origem, criado_por)
+         select u.escola_id, a.id, u.id, gen_random_uuid(), 'aluno', 'confirmado', 'coordenacao', u.id from usuario u join ano_letivo a on a.escola_id = u.escola_id`,
+      ]) {
+        inseridas.push((await conexao.query(insercao)).rowCount)
+      }
+      expect(inseridas).toEqual([200, 203, 203 * 30, 203, 203 * 20, 203 * 20])
+      await conexao.query('commit')
+    } catch (erro) {
+      await conexao.query('rollback')
+      throw erro
+    } finally {
+      conexao.release()
+    }
+  }
 
   afterAll(async () => {
     await pool.end()

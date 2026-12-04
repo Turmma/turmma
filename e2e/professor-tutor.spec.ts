@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { MENSAGENS_DE_ERRO } from '../packages/shared/src/errors/messages.ts'
 import { ALUNOS_DO_LOTE, apiError, type AssistenteApiMock } from './support/assistente.ts'
 import { SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
+import { horizontalOverflow } from './support/checks.ts'
 import { principal } from './support/professor-flow.ts'
-import { abrirOSino, activate, entrar, irPara, SCREEN_TIMEOUT_MS } from './support/professor/scenario.ts'
+import { abrirJaEntrando, abrirOSino, activate, entrar, irPara, prepararSemEntrar, SCREEN_TIMEOUT_MS, soOPainelDaAbaRola, VOCABULARIO_DE_NOTA } from './support/professor/scenario.ts'
 import { peDoSino } from './support/professor/sino.ts'
 import { abrirOPainelDoTutor, ENDERECO_DE_HOJE, painelDoTutor } from './support/professor/tutor.ts'
 import { expect, test } from './support/profiles.ts'
@@ -26,8 +27,11 @@ const BRUNO = alunoDoLote(1)
 const CAIO = alunoDoLote(2)
 const NOMES = [ANA.nome, BRUNO.nome, CAIO.nome]
 
-/** A turma passa a ter atividade, sinais e uso: a atenção de Caio, o travou de Ana e a resposta pronta de Bruno. */
-function comSinaisEUso(api: AssistenteApiMock, turmaId: string): void {
+/**
+ * A turma passa a ter atividade, sinais e uso: a atenção de Caio, o travou de Ana e a resposta pronta de Bruno. `grupoDeDois`
+ * soma o grupo que o piso de 3 não conta em número (RF4); cada grupo é um aviso a mais do Tutor, e só o caso que o confere o pede.
+ */
+function comSinaisEUso(api: AssistenteApiMock, turmaId: string, { grupoDeDois = false } = {}): void {
   api.aplicadas = [{ id: atividade.id, artefatoId: randomUUID(), turmaId, titulo: atividade.titulo, avaliativa: false, estado: 'aberta', questoes: 5, aplicadaEm: '2026-10-05T13:00:00.000Z', encerradaEm: null, participacao: { alunos: 30, iniciaram: 20, enviaram: 3 }, entrega: null }]
   api.sinais = {
     itens: [
@@ -35,7 +39,10 @@ function comSinaisEUso(api: AssistenteApiMock, turmaId: string): void {
       { id: randomUUID(), tipo: 'travou', aluno: ANA, atividadeAplicadaId: atividade.id, questao: 3, materialId: null, pagina: null, criadoEm: '2026-10-05T13:20:00.000Z' },
       { id: randomUUID(), tipo: 'resposta_pronta', aluno: BRUNO, atividadeAplicadaId: atividade.id, questao: 1, materialId: null, pagina: null, criadoEm: '2026-10-05T13:25:00.000Z' },
     ],
-    grupos: [{ tipo: 'travou', atividadeAplicadaId: atividade.id, questao: 3, alunos: 8 }],
+    grupos: [
+      { tipo: 'travou', atividadeAplicadaId: atividade.id, questao: 3, alunos: 8 },
+      ...(grupoDeDois ? [{ tipo: 'travou' as const, atividadeAplicadaId: atividade.id, questao: 4, alunos: 2 }] : []),
+    ],
   }
   api.uso = {
     turmaId,
@@ -83,20 +90,27 @@ test.describe('o Tutor em Hoje (11.4, X3)', () => {
     await expect(sinais.getByRole('link')).toHaveCount(0)
   })
 
-  test('a atenção humana está no alto de Hoje, sem painel aberto: contagem, hora e o que fazer, sem nome, sem o que foi dito e sem caminho para conversa', async ({ page, hasTouch }) => {
-    const { api, turmaId } = await entrar(page, hasTouch)
-    comSinaisEUso(api, turmaId)
-    await irPara(page, `/professor/turmas/${turmaId}?aba=hoje`)
+  test('a atenção humana está no alto de Hoje, sem painel aberto: contagem, hora e o que fazer, sem nome, sem o que foi dito e sem caminho para conversa', async ({ page }) => {
+    // A professora entra pela API e abre Hoje numa carga só: o caso paga uma entrada a menos (o portão reprova caso acima de 15 s).
+    const { api, professora, turmaId } = await prepararSemEntrar(page)
+    comSinaisEUso(api, turmaId, { grupoDeDois: true })
+    await abrirJaEntrando(page, professora, `/professor/turmas/${turmaId}?aba=hoje`)
     const atencao = page.locator('[data-atencao-humana]')
-    await expect(atencao).toContainText('Um aluno precisa de um adulto', { timeout: SCREEN_TIMEOUT_MS })
+    await expect(atencao).toContainText('Menos de 3 alunos precisam de um adulto', { timeout: SIGN_IN_TIMEOUT_MS })
     await expect(atencao).toContainText(/Aviso mais recente: 05\/10, \d{2}h40/)
     await expect(atencao).toContainText('O que foi dito não aparece aqui')
     await expect(atencao.getByRole('link')).toHaveCount(0)
     await expect(atencao.getByRole('button')).toHaveText('Ver quem')
     await expect(painelDoTutor(page)).toHaveCount(0)
-    // Nenhum nome de aluno em Hoje (a professora projeta esta aba): nem nos sinais, nem em lugar nenhum da página.
-    for (const nome of NOMES) await expect(page.locator('body')).not.toContainText(nome)
+    // O grupo de 2 alunos também leva o piso de 3 (RF4).
+    await expect(page.getByRole('region', { name: 'Sinais da turma' }).getByRole('log')).toContainText('Menos de 3 alunos travaram na questão 4 de "Atividade de estequiometria".', { timeout: SCREEN_TIMEOUT_MS })
+    // Nenhum nome de aluno em Hoje (a professora projeta esta aba): nem nos sinais, nem em lugar nenhum da página. Nem o título do painel, que diz o número exato.
+    for (const texto of [...NOMES, 'Um aluno precisa de um adulto']) await expect(page.locator('body')).not.toContainText(texto)
     await expect(principal(page)).not.toContainText(/há \d+ (min|hora|segundo)|ocios|não usou|não usaram/i)
+    await expect(principal(page)).not.toContainText(VOCABULARIO_DE_NOTA)
+    // Com o aviso no alto: a 360 px nada rola de lado, e a 1366 × 768 a página fica parada, com só o painel da aba rolando.
+    expect(await horizontalOverflow(page)).toBe(0)
+    await soOPainelDaAbaRola(page)
   })
 
   test('sem o painel, só os sinais são lidos: o uso por aluno não é pedido; o painel o pede, e fechá-lo solta os nomes', async ({ page, hasTouch }) => {
