@@ -109,8 +109,12 @@ pendente, lote aprovado.
 contestação) tem carregando (`LoadingState`), erro com "Tentar de novo" (`ErrorState`) e, quando lista, vazio que diz o que
 aparece ali ("Nenhuma contestação nesta atividade. Quando um aluno contestar uma questão, ela aparece aqui."). O diálogo de
 corrigir, durante a recorreção: botão "Corrigindo…" desligado, sem fechar por Esc; depois, o resultado por turma em texto
-("7A e 7B: para revisar"; "7C: a prova ainda está aberta"; "8A: ninguém fez a atividade"; com a função suspensa: "O
-gabarito fica corrigido, e a correção espera a função voltar.").
+("7A e 7B: para revisar"; "7C e 8A: nada a recorrigir: a prova ainda está aberta ou ninguém fez"; com a função suspensa: "O
+gabarito fica corrigido, e a correção espera a função voltar."). O `sem_lote` é uma frase só: a aberta e a encerrada sem
+resposta chegam iguais, e o contrato não as separa (divergência da 10.0). O `recorrigida` se lê com o `estadoDoLote` do
+`GET …/gabarito` relido depois do `POST`: `pendente`, "para revisar"; `aprovada` (o `ja_no_gabarito`, nada escrito),
+"7A: o resultado aprovado já está neste gabarito". O diálogo mostra a questão pelo número e pela habilidade, com as
+alternativas do gabarito de agora e do novo; o enunciado não vem.
 
 **Erros** (código → frase → ação), cada um com teste que lê o texto:
 
@@ -133,6 +137,14 @@ gabarito fica corrigido, e a correção espera a função voltar.").
   as contagens. Com muitas turmas, a lista recolhida com a contagem.
 - Recorrigido, no alto: "Gabarito corrigido: questão 2, de B para C (Ana, 01/12, 10h40)"; "N alunos mudaram", recolhido
   (`details`), abrindo antes e agora, até os alunos do lote; "O resultado anterior vale até você aprovar."
+- Na tela do gabarito (10.0): das outras turmas, "Contestações abertas nesta atividade em outras turmas: 8A (3). As desta
+  questão que marcam a resposta que você escolher também são aceitas." (a contagem que vem é de todas as questões). No
+  resultado, a turma cujo lote não está pendente nem aprovado na releitura diz "a correção mudou de novo; confira em
+  Atividades da turma", e a turma que já está em outra linha não se repete na frase do `sem_lote`. A lista de quem mudou,
+  acima de 60 alunos, fica inteira no documento com `content-visibility: auto`. O aviso de rejeitar e o do resumo mandam
+  corrigir o gabarito da questão em vez de rejeitar. Em Atividades da turma, o painel diz por que oferece "Corrigir de
+  novo" (e, no lote aprovado, que é ele que os alunos veem até a nova aprovação); pedida a correção com a função
+  suspensa, o aviso diz que ela continua no gabarito de antes e quando pedir de novo, nunca "Correção feita".
 - Recusar: o aluno e a questão no alto; a justificativa com "Escreva sobre a questão, não sobre o aluno. O aluno lê o que
   você escrever."; a prévia "O aluno vai ler:".
 - Atividades da turma: "Correção para revisar"; "N contestações abertas"; "Corrigir de novo" com `gabaritoDesatualizado`.
@@ -163,3 +175,9 @@ Nos perfis `chromebook` e `celular`, que já limitam CPU e rede (`e2e/support/pr
 |---|---|
 | A professora aprova o lote, corrige o gabarito de uma questão, vê o que mudou e reaprova | `e2e/professor-gabarito.spec.ts` |
 | O aluno contesta uma questão, a professora recusa com justificativa, e o aluno lê | `e2e/aluno-contestacao.spec.ts` |
+
+**Cabe na janela, em `Aprovar`** (triagem da 10.0, 02/12). A página de `Aprovar` já rolava a 1366 × 768 antes desta spec, e o
+`paginaNaoRola` não se pede dela aqui (fica no `TODO.md`). Mede-se o que a spec acrescenta: o diálogo aberto inteiro dentro da
+janela (a caixa entre 0 e a altura do viewport), rolando por dentro; `larguraExcedenteDoDialogo` e `horizontalOverflow` iguais a
+zero, nos perfis `chromebook` e `celular`, com a lista de quem mudou aberta no `chromebook`. O vocabulário (`VOCABULARIO_DE_NOTA`)
+e a uma ação cheia continuam valendo para a tela inteira. A tela do aluno (`Atividade.tsx`) segue com o `paginaNaoRola`.

@@ -68,12 +68,12 @@ F6d-b (a contestação) foi oferecido; o Joaquim manteve uma spec só (pelo Orqu
   - [x] 9.5 A tela do aluno sem `explicacao`
   - [x] 9.6 Testes
 
-- [ ] **10.0 — Na tela, o professor corrige o gabarito e revisa o lote recorrigido**
-  - [ ] 10.1 "Corrigir o gabarito" e o diálogo em `Aprovar`
-  - [ ] 10.2 O recorrigido no alto, com a lista de quem mudou recolhida
-  - [ ] 10.3 "Corrigir de novo" em Atividades da turma
-  - [ ] 10.4 Estados, erros e `docs/interface.md` 1.4 e 1.9
-  - [ ] 10.5 e2e `professor-gabarito`; testes de componente
+- [x] **10.0 — Na tela, o professor corrige o gabarito e revisa o lote recorrigido**
+  - [x] 10.1 "Corrigir o gabarito" e o diálogo em `Aprovar`
+  - [x] 10.2 O recorrigido no alto, com a lista de quem mudou recolhida
+  - [x] 10.3 "Corrigir de novo" em Atividades da turma
+  - [x] 10.4 Estados, erros e `docs/interface.md` 1.4 e 1.9
+  - [x] 10.5 e2e `professor-gabarito`; testes de componente
 
 - [ ] **11.0 — Na tela, o professor vê as contestações abertas e as aceita ou recusa**
   - [ ] 11.1 As abertas por questão, com "Aceitar" e "Recusar"

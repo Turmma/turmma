@@ -1,7 +1,9 @@
-import { NOME_DO_MOTIVO_DE_DESTAQUE, type AtividadeAplicada, type Destaque, type DestaqueAbertoResponse, type MotivoDeDestaque, type CorrecaoDoLoteResponse, type OrigemDaCorrecao, type ResumoDoLote } from '@educa/shared'
+import { ErrorCode, NOME_DO_MOTIVO_DE_DESTAQUE, type AtividadeAplicada, type Destaque, type DestaqueAbertoResponse, type GabaritoCorrigidoResponse, type GabaritoLidoResponse, type MotivoDeDestaque, type CorrecaoDoLoteResponse, type OrigemDaCorrecao, type RecorrecaoDaTela, type ResumoDoLote } from '@educa/shared'
+import { ApiError, errorMessage } from '../../../api/client'
 import { caminhoDaTurmaDoProfessor, PROFESSOR_ROUTES } from '../../../paths'
 import type { ConfirmDialogRow } from '../../../components/ui/overlays/ConfirmDialog'
 import { formatDayAndTime } from '../../../format'
+import { AUTOR_QUE_SAIU } from '../artefatos/entregas'
 
 /**
  * O que a tela de aprovar a correção diz (`docs/interface.md` 11.5; D33, D46, D56). **É diagnóstico, não nota**: tudo
@@ -180,7 +182,7 @@ export function resumoDoLote(correcao: Pick<CorrecaoDoLoteResponse, 'titulo' | '
 export const EFEITO_DE_APROVAR_O_LOTE =
   'O diagnóstico por habilidade chega aos alunos da turma. Fica registrado o que a tela mostrou, os destaques que você abriu e que você confirmou, com a data e a hora.'
 export const EFEITO_DE_REJEITAR_O_LOTE = 'Nenhum aluno recebe o diagnóstico desta correção. Fica registrado que você rejeitou, com a data, a hora e o motivo.'
-export const AVISO_DA_REJEICAO_DO_LOTE = 'Diga o que está errado na correção (o gabarito de uma questão, por exemplo). Não escreva nome de aluno.'
+export const AVISO_DA_REJEICAO_DO_LOTE = 'Diga o que está errado na correção. Se for o gabarito de uma questão, não rejeite: corrija o gabarito dela, na aba Resumo. Não escreva nome de aluno.'
 
 /** A letra da alternativa, pelo índice do contrato (0 a 3). Em branco, o travessão. */
 export function letraDaAlternativa(alternativa: number | null): string {
@@ -362,7 +364,7 @@ export function outrasEmOrdemDeNome<C extends { readonly alunoId: string; readon
   return [...outras].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR') || a.alunoId.localeCompare(b.alunoId))
 }
 
-export const AVISO_DO_GABARITO = 'Uma questão em que quase todos erram a mesma alternativa pode ter o gabarito errado. Se for o caso, rejeite a correção e diga qual questão.'
+export const AVISO_DO_GABARITO = 'Uma questão em que quase todos erram a mesma alternativa pode ter o gabarito errado. Se for o caso, corrija o gabarito dela: a correção é refeita e espera a sua aprovação.'
 
 /** Uma linha das outras correções, como a tabela a recebe: a coluna "Saiu da aba" lê dela a contagem. */
 export type CorrecaoDeAluno = CorrecaoDoLoteResponse['outras'][number]
@@ -385,3 +387,137 @@ export function hasSaidaDaAba(correcao: Pick<CorrecaoDoLoteResponse, 'destaques'
 export function textoDasSaidas(aluno: { readonly saidasDaAba?: number | undefined }): string {
   return String(aluno.saidasDaAba ?? 0)
 }
+
+/** A letra da alternativa como os textos do gabarito a escrevem ("de B para C"; `cenarios.md` §4). */
+export function letraDoGabarito(alternativa: number): string {
+  return letraDaAlternativa(alternativa).toUpperCase()
+}
+
+export const ROTULO_DE_CORRIGIR_O_GABARITO = 'Corrigir o gabarito'
+export const ROTULO_CORRIGINDO = 'Corrigindo…'
+
+/** O nome do diálogo, e o do botão da questão para o leitor de tela: o visível mais a questão. */
+export function corrigirOGabaritoDaQuestao(numeroDaQuestao: number): string {
+  return `${ROTULO_DE_CORRIGIR_O_GABARITO} da questão ${String(numeroDaQuestao)}`
+}
+
+/** Com mais turmas que isto o diálogo diz quantas e recolhe a lista dos nomes. */
+export const MAXIMO_DE_TURMAS_A_VISTA = 5
+
+const listaDeNomes = new Intl.ListFormat('pt-BR', { style: 'long', type: 'conjunction' })
+const porNome = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { numeric: true })
+
+/** Os nomes das turmas, cada uma uma vez (a original, a adaptada e a segunda chamada são da mesma), em ordem de nome. */
+export function nomesDasTurmasDoGabarito(aplicacoes: GabaritoLidoResponse['aplicacoes']): readonly string[] {
+  return [...new Map(aplicacoes.map((aplicacao) => [aplicacao.turmaId, aplicacao.turmaNome])).values()].sort(porNome)
+}
+
+/** O que a correção faz nas turmas, antes de confirmar (regra 50, item 8). */
+export function textoDeOndeFoiAplicada(nomes: readonly string[]): string {
+  const onde = nomes.length > MAXIMO_DE_TURMAS_A_VISTA ? `${String(nomes.length)} turmas` : listaDeNomes.format(nomes)
+  const quem = nomes.length === 1 ? 'A turma' : 'Cada turma'
+  return `A atividade foi aplicada em ${onde}. ${quem} volta a “para revisar”, e o resultado anterior vale até a nova aprovação.`
+}
+
+/** Das contestações abertas da questão, quantas a alternativa escolhida aceita e quantas ficam abertas. */
+export function contestacoesDaEscolha(abertas: GabaritoLidoResponse['questoes'][number]['abertas'], escolha: number): { readonly aceitas: number; readonly continuam: number } {
+  const soma = (linhas: GabaritoLidoResponse['questoes'][number]['abertas']) => linhas.reduce((total, linha) => total + linha.quantidade, 0)
+  return { aceitas: soma(abertas.filter((linha) => linha.alternativa === escolha)), continuam: soma(abertas.filter((linha) => linha.alternativa !== escolha)) }
+}
+
+export function textoDasQueSeraoAceitas(aceitas: number, escolha: number): string {
+  const letra = letraDoGabarito(escolha)
+  if (aceitas === 0) return `Nenhuma contestação aberta desta questão marcou ${letra}.`
+  return aceitas === 1 ? `1 contestação marcou ${letra} e será aceita.` : `${String(aceitas)} contestações marcaram ${letra} e serão aceitas.`
+}
+
+export function textoDasQueContinuamAbertas(continuam: number): string {
+  const quantas = continuam === 1 ? '1 contestação marcou outra alternativa.' : `${String(continuam)} contestações marcaram outra alternativa.`
+  return `${quantas} Estas continuam abertas: responda cada uma. O aluno lê a sua justificativa.`
+}
+
+/** Das turmas que não são do professor, só a contagem, por turma, das abertas na atividade inteira: sem aluno, questão nem alternativa (Tech Spec, seção 4). */
+export function textoDasOutrasTurmas({ abertasDeOutrasTurmas, aplicacoes }: Pick<GabaritoLidoResponse, 'abertasDeOutrasTurmas' | 'aplicacoes'>): string | undefined {
+  if (abertasDeOutrasTurmas.length === 0) return undefined
+  const nomeDa = new Map(aplicacoes.map((aplicacao) => [aplicacao.turmaId, aplicacao.turmaNome]))
+  const turmas = abertasDeOutrasTurmas.map((linha) => `${nomeDa.get(linha.turmaId) ?? 'outra turma'} (${String(linha.abertas)})`).sort(porNome)
+  return `Contestações abertas nesta atividade em outras turmas: ${listaDeNomes.format(turmas)}. As desta questão que marcam a resposta que você escolher também são aceitas.`
+}
+
+export function textoDasAceitas(quantas: number): string {
+  return quantas === 1 ? '1 contestação aceita.' : `${String(quantas)} contestações aceitas.`
+}
+
+export const TEXTO_ESPERANDO_A_FUNCAO = 'O gabarito fica corrigido, e a correção espera a função voltar.'
+
+type Desfecho = 'para_revisar' | 'ja_no_gabarito' | 'mudou_de_novo' | 'esperando' | 'sem_lote'
+
+/** Na ordem em que as linhas aparecem. */
+const FRASE_DO_DESFECHO: Readonly<Record<Desfecho, (turmas: string) => string>> = {
+  para_revisar: (turmas) => `${turmas}: para revisar`,
+  ja_no_gabarito: (turmas) => `${turmas}: o resultado aprovado já está neste gabarito`,
+  mudou_de_novo: (turmas) => `${turmas}: a correção mudou de novo; confira em Atividades da turma`,
+  esperando: (turmas) => `${TEXTO_ESPERANDO_A_FUNCAO} Turmas: ${turmas}.`,
+  sem_lote: (turmas) => `${turmas}: nada a recorrigir: a prova ainda está aberta ou ninguém fez`,
+}
+
+/** O `recorrigida` se lê com o estado do lote **depois** da correção: pendente, para revisar; aprovada, o lote aprovado já estava neste gabarito e nada foi escrito. */
+function desfechoDaAplicacao(resultado: GabaritoCorrigidoResponse['aplicacoes'][number]['resultado'], estado: GabaritoLidoResponse['aplicacoes'][number]['estadoDoLote'] | undefined): Desfecho {
+  if (resultado === 'sem_lote') return 'sem_lote'
+  if (resultado === 'esperando_a_funcao') return 'esperando'
+  if (estado === 'pendente') return 'para_revisar'
+  return estado === 'aprovada' ? 'ja_no_gabarito' : 'mudou_de_novo'
+}
+
+/**
+ * O resultado da correção, uma linha por desfecho, com as turmas dele em texto (`cenarios.md` §4, "Estados"). O `sem_lote` junta a aplicação aberta e a encerrada sem resposta numa frase só, e a turma
+ * que já aparece em outra linha (a segunda chamada ainda aberta) não é repetida nela.
+ */
+export function resultadoPorTurma(aplicacoes: GabaritoCorrigidoResponse['aplicacoes'], depois: Pick<GabaritoLidoResponse, 'aplicacoes'>): readonly string[] {
+  const nomeDa = new Map(depois.aplicacoes.map((aplicacao) => [aplicacao.turmaId, aplicacao.turmaNome]))
+  const estadoDa = new Map(depois.aplicacoes.map((aplicacao) => [aplicacao.atividadeAplicadaId, aplicacao.estadoDoLote]))
+  const lidas = aplicacoes.map(({ atividadeAplicadaId, turmaId, resultado }) => ({ nome: nomeDa.get(turmaId) ?? 'Turma da atividade', desfecho: desfechoDaAplicacao(resultado, estadoDa.get(atividadeAplicadaId)) }))
+  const comLote = new Set(lidas.filter((lida) => lida.desfecho !== 'sem_lote').map((lida) => lida.nome))
+  return Object.entries(FRASE_DO_DESFECHO).flatMap(([desfecho, frase]) => {
+    const turmas = new Set(lidas.filter((lida) => lida.desfecho === desfecho && (desfecho !== 'sem_lote' || !comLote.has(lida.nome))).map((lida) => lida.nome))
+    return turmas.size === 0 ? [] : [frase(listaDeNomes.format([...turmas].sort(porNome)))]
+  })
+}
+
+export const AVISO_DE_SALVAMENTO_INCERTO = 'Não sabemos se foi salvo. Confira abaixo antes de tentar de novo.'
+
+/** O pedido pode ter sido gravado: passou do prazo do navegador, ou a conexão caiu. */
+const isSalvamentoIncerto = (erro: unknown) => erro instanceof ApiError && (erro.codigo === ErrorCode.TEMPO_ESGOTADO || erro.codigo === ErrorCode.INDISPONIVEL_TENTE_DE_NOVO)
+
+/** Outra correção já deixou a questão com esta resposta: a escolha volta, com o gabarito relido. */
+export const isGabaritoJaEEste = (erro: unknown) => erro instanceof ApiError && erro.codigo === ErrorCode.GABARITO_JA_E_ESTE
+
+/** Depois deste erro o que está na tela pode estar velho, e ela relê (`cenarios.md` §4, "Erros"). */
+export const pedeReleituraDoGabarito = (erro: unknown) => isGabaritoJaEEste(erro) || isSalvamentoIncerto(erro)
+
+export function textoDaFalhaNoGabarito(erro: unknown): string {
+  return isSalvamentoIncerto(erro) ? AVISO_DE_SALVAMENTO_INCERTO : errorMessage(erro)
+}
+
+type QuestaoRecorrigidaDaTela = RecorrecaoDaTela['questoes'][number]
+
+/** "Gabarito corrigido: questão 2, de B para C (Ana, 01/12, 10h40)". */
+export function textoDaQuestaoRecorrigida({ numero: questao, de, para, corrigidoPor, corrigidoEm }: QuestaoRecorrigidaDaTela, agora: Date = new Date()): string {
+  return `Gabarito corrigido: questão ${String(questao)}, de ${letraDoGabarito(de)} para ${letraDoGabarito(para)} (${corrigidoPor?.nome ?? AUTOR_QUE_SAIU}, ${formatDayAndTime(corrigidoEm, { agora })})`
+}
+
+export function textoDeQuemMudou(quantos: number): string {
+  if (quantos === 0) return 'Nenhum aluno mudou de acertos'
+  return quantos === 1 ? '1 aluno mudou' : `${String(quantos)} alunos mudaram`
+}
+
+type AlunoQueMudou = NonNullable<RecorrecaoDaTela['alunosQueMudaram']>[number]
+
+export function antesEAgora({ antes, agora }: AlunoQueMudou): string {
+  return `antes ${String(antes.acertos)} de ${String(antes.total)} · agora ${String(agora.acertos)} de ${String(agora.total)}`
+}
+
+export const TEXTO_DO_RESULTADO_ANTERIOR = 'O resultado anterior vale até você aprovar.'
+
+/** Acima disto a lista de quem mudou deixa o navegador pular o desenho das linhas fora da vista (regra 50, item 1). */
+export const LINHAS_DESENHADAS_DE_UMA_VEZ = 60

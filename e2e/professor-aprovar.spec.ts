@@ -290,7 +290,7 @@ test.describe('aprovar a correção (11.5)', () => {
     await activate(aprovar, hasTouch)
     await activate(page.getByRole('alertdialog').getByRole('button', { name: 'Aprovar 28 correções' }), hasTouch)
     await expect(page.getByRole('alertdialog')).toBeHidden({ timeout: SCREEN_TIMEOUT_MS })
-    await expect(principal(page).getByRole('status').filter({ hasText: 'A correção mudou desde que você abriu esta tela, e nada foi aprovado.' })).toBeVisible()
+    await expect(principal(page).getByRole('status').filter({ hasText: 'A correção mudou desde que você abriu. Confira de novo antes de aprovar.' })).toBeVisible()
     await expect(principal(page).getByRole('alert')).toHaveCount(0)
     await expect(principal(page)).not.toContainText('CONFLITO')
     // O lote continua pendente e liberado: o foco volta ao botão que abriu o diálogo, e não se perde no `body`.

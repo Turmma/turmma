@@ -8,11 +8,14 @@ import type {
   CorrecaoDoLoteResponse,
   DesempenhoDaTurmaResponse,
   ExecucaoResponse,
+  GabaritoLidoResponse,
+  RecorrecaoDaTela,
   SinaisResponse,
   UsoDoTutorResponse,
   ResultadoDaExecucao,
 } from '../../packages/shared/src/index.ts'
 import { camposInvalidosDaProva } from '../../packages/shared/src/atividade/atividade-aplicada.ts'
+import { corrigirGabaritoRequestSchema } from '../../packages/shared/src/atividade/gabarito.ts'
 import type { ChaveDeFuncao } from '../../packages/shared/src/time/funcoes.ts'
 import { buildTime } from '../../packages/shared/src/time/time.ts'
 
@@ -61,6 +64,8 @@ type Rota =
   | 'correcao'
   | 'abrirDestaque'
   | 'aprovarLote'
+  | 'lerGabarito'
+  | 'corrigirGabarito'
   | 'desempenho'
   | 'sinais'
   | 'uso'
@@ -89,6 +94,8 @@ const ROTAS: readonly { readonly rota: Rota; readonly metodo: string; readonly c
   { rota: 'correcao', metodo: 'GET', caminho: /^\/v1\/atividades-aplicadas\/([^/]+)\/correcao$/ },
   { rota: 'abrirDestaque', metodo: 'POST', caminho: /^\/v1\/atividades-aplicadas\/([^/]+)\/correcao\/destaques\/([^/]+)\/abrir$/ },
   { rota: 'aprovarLote', metodo: 'POST', caminho: /^\/v1\/entregas\/([^/]+)\/aprovar-lote$/ },
+  { rota: 'lerGabarito', metodo: 'GET', caminho: /^\/v1\/atividades-aplicadas\/([^/]+)\/gabarito$/ },
+  { rota: 'corrigirGabarito', metodo: 'POST', caminho: /^\/v1\/atividades-aplicadas\/([^/]+)\/gabarito$/ },
   { rota: 'desempenho', metodo: 'GET', caminho: /^\/v1\/turmas\/([^/]+)\/desempenho$/ },
   { rota: 'sinais', metodo: 'GET', caminho: /^\/v1\/sinais$/ },
   { rota: 'uso', metodo: 'GET', caminho: /^\/v1\/tutor\/uso$/ },
@@ -125,6 +132,12 @@ export class AssistenteApiMock {
   /** O lote que nasce quando a atividade encerra. Sem ele, a atividade encerra sem corrigir (função suspensa, ou ninguém respondeu). */
   loteAoEncerrar: ((aplicada: AtividadeAplicada) => CorrecaoDoLoteResponse) | undefined
   desempenho: DesempenhoDaTurmaResponse | undefined
+  /** O nome da turma na leitura do gabarito. */
+  nomeDaTurmaNoGabarito = 'Turma sintética'
+  /** As contestações abertas que a leitura do gabarito conta, por questão e alternativa marcada. */
+  contestacoesDoGabarito: { questao: number; alternativa: number; quantidade: number }[] = []
+  /** Quem muda de acerto quando o gabarito é corrigido sobre um lote aprovado. */
+  mudamAoCorrigir: NonNullable<RecorrecaoDaTela['alunosQueMudaram']> = []
   sinais: SinaisResponse = { itens: [], grupos: [] }
   uso: UsoDoTutorResponse | undefined
   entregas: Entrega[] = []
@@ -174,6 +187,21 @@ export class AssistenteApiMock {
     const atual = this.execucoes.get(execucaoId)
     if (atual === undefined) throw new Error('execução desconhecida')
     this.execucoes.set(execucaoId, { ...atual, estado: 'falhou', resultado: null, erro })
+  }
+
+  private gabaritoDe(atividadeId: string, lote: CorrecaoDoLoteResponse): GabaritoLidoResponse {
+    return {
+      atividadeAplicadaId: atividadeId,
+      questoes: lote.resumo.porQuestao.map((questao) => ({
+        numero: questao.numero,
+        gabaritoDoArtefato: questao.gabarito,
+        gabaritoEfetivo: questao.gabarito,
+        correcoes: [],
+        abertas: this.contestacoesDoGabarito.filter((item) => item.questao === questao.numero).map(({ alternativa, quantidade }) => ({ alternativa, quantidade })),
+      })),
+      aplicacoes: [{ atividadeAplicadaId: atividadeId, turmaId: this.aplicadas.find((item) => item.id === atividadeId)?.turmaId ?? randomUUID(), turmaNome: this.nomeDaTurmaNoGabarito, estadoDoLote: lote.entrega.estado }],
+      abertasDeOutrasTurmas: [],
+    }
   }
 
   /** Uma página da lista, como a API a entrega: `proxima` é o id do último item, e `?pagina=` continua depois dele. */
@@ -348,6 +376,45 @@ export class AssistenteApiMock {
       this.entregas = this.entregas.map((entrega) => (entrega.id === id ? aprovada : entrega))
       this.aplicadas = this.aplicadas.map((aplicada) => (aplicada.id === atividadeId ? { ...aplicada, entrega: { id, estado: 'aprovada' } } : aplicada))
       return { status: 200, corpo: { entrega: aprovada, validacao } }
+    }
+    if (rota === 'lerGabarito') {
+      const lote = this.correcoes.get(id)
+      if (lote === undefined) return apiError(404, 'NAO_ENCONTRADO')
+      return { status: 200, corpo: this.gabaritoDe(id, lote) }
+    }
+    // A correção do gabarito, como a API: o lote vira outro, pendente, com os destaques por abrir; sobre um aprovado, diz quem mudou.
+    if (rota === 'corrigirGabarito') {
+      const lote = this.correcoes.get(id)
+      if (lote === undefined) return apiError(404, 'NAO_ENCONTRADO')
+      // O corpo, como a API o recebe: um campo a mais (a escola, por exemplo) é recusado.
+      const pedido = corrigirGabaritoRequestSchema.safeParse(corpo)
+      if (!pedido.success) return apiError(400, 'ENTRADA_INVALIDA')
+      const { questao, alternativa } = pedido.data
+      const anterior = lote.resumo.porQuestao.find((item) => item.numero === questao)?.gabarito
+      if (anterior === undefined) return apiError(400, 'ENTRADA_INVALIDA')
+      if (anterior === alternativa) return apiError(409, 'GABARITO_JA_E_ESTE')
+      const turmaId = this.aplicadas.find((item) => item.id === id)?.turmaId ?? randomUUID()
+      const entrega = { id: randomUUID(), estado: 'pendente' as const }
+      const recorrecao: RecorrecaoDaTela = {
+        questoes: [{ numero: questao, de: anterior, para: alternativa, corrigidoPor: { nome: QUEM_DECIDE.nome }, corrigidoEm: new Date().toISOString() }],
+        ...(lote.entrega.estado === 'aprovada' ? { substitui: lote.entrega.id, alunosQueMudaram: this.mudamAoCorrigir } : {}),
+      }
+      const novo: CorrecaoDoLoteResponse = {
+        ...lote,
+        entrega,
+        resumo: { ...lote.resumo, porQuestao: lote.resumo.porQuestao.map((item) => (item.numero === questao ? { ...item, gabarito: alternativa } : item)) },
+        destaques: lote.destaques.map((destaque) => ({ ...destaque, abertoEm: null })),
+        destaquesAbertos: 0,
+        podeAprovar: lote.destaques.length === 0,
+        validacao: null,
+        recorrecao,
+      }
+      this.correcoes.set(id, novo)
+      this.entregas = [entregaDoLote(novo, turmaId), ...this.entregas.filter((item) => item.id !== lote.entrega.id)]
+      this.aplicadas = this.aplicadas.map((item) => (item.id === id ? { ...item, entrega } : item))
+      const aceitas = this.contestacoesDoGabarito.filter((item) => item.questao === questao && item.alternativa === alternativa).reduce((soma, item) => soma + item.quantidade, 0)
+      this.contestacoesDoGabarito = this.contestacoesDoGabarito.filter((item) => item.questao !== questao || item.alternativa !== alternativa)
+      return { status: 200, corpo: { questao, alternativa, aplicacoes: [{ atividadeAplicadaId: id, turmaId, resultado: 'recorrigida' }], contestacoesAceitas: aceitas } }
     }
     if (rota === 'desempenho') return { status: 200, corpo: this.desempenho ?? { turmaId: id, lotesAprovados: 0, porHabilidade: [], alunos: [] } }
     if (rota === 'sinais') return { status: 200, corpo: this.sinais }

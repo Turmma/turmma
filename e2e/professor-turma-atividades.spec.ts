@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import type { AtividadeAplicada } from '../packages/shared/src/index.ts'
-import { loteSintetico, gate, mockAssistenteApi } from './support/assistente.ts'
+import { loteSintetico, gate } from './support/assistente.ts'
 import { SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
-import { activate, irPara, SCREEN_TIMEOUT_MS, VOCABULARIO_DE_NOTA } from './support/professor/scenario.ts'
+import { abrirJaEntrando, activate, irPara, prepararSemEntrar as preparar, SCREEN_TIMEOUT_MS, VOCABULARIO_DE_NOTA } from './support/professor/scenario.ts'
 import { principal } from './support/professor-flow.ts'
 import { expect, test } from './support/profiles.ts'
-import { confirmarVinculosNoBanco, criarAlocacaoDoProfessor, criarEquipeComSenha, type EquipeDeTeste } from './support/seed.ts'
+import { confirmarVinculosNoBanco, criarAlocacaoDoProfessor } from './support/seed.ts'
 import { horizontalOverflow, larguraExcedenteDoDialogo, seriousViolations } from './support/checks.ts'
 
 /**
@@ -17,22 +17,6 @@ import { horizontalOverflow, larguraExcedenteDoDialogo, seriousViolations } from
  * `?atividade=<id>` abre o painel): cada carga completa da página custa perto de 10 s, e um caso com duas passa de 15 s. A segunda pessoa na mesma aba está no
  * caso de recomeço de `professor-sino.spec.ts`: um caso com duas entradas passa de 15 s.
  */
-
-/** A professora com a turma confirmada, a API do Assistente simulada, e a sessão ainda por abrir (`abrirJaEntrando`). */
-async function preparar(page: Page) {
-  const api = await mockAssistenteApi(page)
-  const professora = await criarEquipeComSenha()
-  const turma = await criarAlocacaoDoProfessor(professora.escolaId, professora.usuarioId, ['Química'])
-  await confirmarVinculosNoBanco(professora.escolaId, turma.vinculoIds)
-  return { api, professora, turmaId: turma.turmaId, turmaNome: turma.turmaNome }
-}
-
-/** Entra pela API (o cookie fica na aba) e abre o endereço: uma carga de página só, sem passar pela tela de entrada. */
-async function abrirJaEntrando(page: Page, professora: EquipeDeTeste, endereco: string): Promise<void> {
-  const resposta = await page.request.post('/v1/sessao/email', { data: { email: professora.email, senha: professora.senha } })
-  expect(resposta.ok(), 'a entrada pela API').toBe(true)
-  await page.goto(endereco)
-}
 
 const TITULO = 'Atividade de estequiometria'
 const JANELA_DA_PROVA = { abreEm: '2030-03-12T13:00:00.000Z', fechaEm: '2030-03-12T14:40:00.000Z' }
