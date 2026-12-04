@@ -2,86 +2,123 @@
 
 > Acompanha `techspec.md`. Cada linha diz o teste, a camada e a mutação que o derruba. Os nomes de arquivo são os prováveis; a
 > tarefa fixa o caminho. Precedentes: `apps/api/test/atividade.fixture.ts` (`criarAtividade`, `criarVersaoAdaptada`,
-> `aplicarAtividade`, `responderProva`, `encerrarAtividade`, `aprovarOLote`, `semearLote`, `corrigirGabaritoNoBanco`; a segunda
-> chamada pela rota `segundaChamada`), `apps/api/src/atividade/atividade-isolamento.int.test.ts:161` (o desempenho: outra escola,
-> outra turma, outra disciplina), `apps/api/src/atividade/segunda-chamada.int.test.ts:415` e `:425` (a escola sem ano em curso; o
-> repository com a escola ou o ano trocados), `apps/api/test/input-boundary-late-modules.int.test.ts` (o id malformado).
-> Nenhum teste dorme nem mede relógio de parede; datas pelo banco (`aplicada_em`, `decidido_em` gravados na semente).
+> `aplicarAtividade`, `responderProva` — com `enviar = false` para a tentativa começada —, `encerrarAtividade`, `aprovarOLote`, `pulsoFresco` (`apps/api/src/atividade/extensao.int.test.ts:110`, antes de cada leitura com limite),
+> `semearLote`, `corrigirGabaritoNoBanco`; a segunda chamada pela rota `segundaChamada`),
+> `apps/api/src/atividade/atividade-isolamento.int.test.ts:161` (o desempenho: outra escola, turma, disciplina),
+> `apps/api/src/atividade/segunda-chamada.int.test.ts:415` e `:425` (escola sem ano em curso; repository com escola ou ano
+> trocados), `apps/api/src/atividade/prova-online-aluno.int.test.ts:466` (o encerramento corrige quem estava no tempo, sem
+> `enviada_em`), `apps/api/src/atividade/atividade.int.test.ts:531` (encerrar com `correcao_de_objetiva` suspensa), `recusa.int.test.ts:211` (`no-store`) e `:613`, `folhas.int.test.ts:250` (tetos), `apps/api/test/write-block-trigger.ts`
+> (`esperarNaTrava`), `apps/api/test/input-boundary-late-modules.int.test.ts` (id malformado). Nenhum teste dorme nem mede relógio
+> de parede; datas pelo banco. A semente tem nomes inventados (regra 20, item 17). O desempate por id compara com os ids
+> ordenados, nunca com a ordem de criação (regra 40).
 
 ## 1. Por RF
 
 | RF | Cenário | Camada e arquivo | Mutação que o derruba |
 |---|---|---|---|
-| RF1 | `abaixoDaMetade`: 3 de 8 em 2 atividades, sim; 3 de 8 em **1** atividade, não; 1 de 3 em 2 atividades (3 questões), não; 2 de 4 em 2, não (metade não é abaixo); 1 de 4 em 2, sim | unidade, `packages/core/src/atividade/atencao.test.ts` | trocar `atividades ≥ 2` por `≥ 1`; `total ≥ 4` por `≥ 3`; `<` por `<=` |
-| RF1 | A questão sem habilidade (`codigo` nulo) com 0 de 6 em 3 atividades não vira motivo | unidade | tirar o filtro do código nulo |
-| RF1 | Dois lotes aprovados em EF07MA01 (2 questões cada), aluno com 1 de 4: na lista, com o motivo `abaixo_da_metade` (acertos 1, total 4, atividades 2); colega com 3 de 4, fora | integração, `apps/api/src/atividade/atencao/atencao.int.test.ts` | contar por questão e não por atividade; somar a turma em vez do aluno |
-| RF1 | Um lote aprovado e outro **pendente** na mesma habilidade: o aluno com 0 de 4 não aparece (1 atividade aprovada) | integração | filtrar `estado in ('aprovada','pendente')` |
-| RF1 | Atividade encerrada sem tentativa enviada: `nao_enviou`, com título e `encerradaEm`; com tentativa enviada e lote ainda pendente: não é motivo | integração | `nao_enviou` por ausência de correção aprovada |
-| RF1 | Faltou à original (encerrada), convocado à segunda chamada **aberta**: segue `nao_enviou`; enviou na segunda chamada: sai (PRD §7, borda 1) | integração | tirar a segunda chamada da atividade |
-| RF1 | Original encerrada e versão adaptada encerrada na turma; o aluno enviou só a adaptada: sem `nao_enviou` (decisão 2) | integração | atividade = aplicação, e não o original |
-| RF1 | A original encerrada e a adaptada ainda aberta: ninguém tem `nao_enviou` dela | integração | ignorar a adaptada aberta em `atividadesDevidas` |
-| RF1 | Aluno que chegou depois (`decidido_em` posterior à `aplicada_em`): a atividade não vira `nao_enviou`; a aplicada depois dele, sim (PRD §7, borda 4) | integração | comparar com o `criado_em` da turma, ou não comparar |
-| RF1 | Ordem de nome, com dois alunos do mesmo nome (desempate por id); nenhum campo de posição, média ou cor no contrato (schema estrito) | integração e unidade (schema) | ordenar por quantidade de motivos |
-| RF1 | Transferido no meio do ano (vínculo `encerrado`, outro `confirmado` em outra turma): fora da lista da turma antiga (PRD §7, borda 2) | integração | ler vínculo sem filtrar `confirmado` |
-| RF2 | Ficha: por habilidade, cada atividade com acertos e total, em ordem de data; as entregas desde `desde`; os motivos iguais aos da lista para o mesmo aluno | integração, `ficha.int.test.ts` | montar os motivos por outra função que a da lista |
-| RF2 | Ficha sem média, colegas nem Tutor: o schema estrito recusa campo a mais; nenhum dado de `sinal_tutor` nem de `mensagem_tutor` é lido (o repository não os importa) | unidade (schema) e leitura (`revisor-geral`) | somar campo `media` |
-| RF2 | Contestações do aluno nas atividades da professora, com a `situacao` (`aceita_esperando` com recorrigido pendente); sem `justificativa` de outro aluno nem `decidida_por` | integração | ler a contestação de outra turma; expor `decidida_por` |
-| RF2 | Transferido: `saiuDaTurma: true`, listas vazias, sem número | integração | devolver a ficha inteira do vínculo encerrado |
-| RF2 | Aluno de outra turma da mesma professora: `NAO_ENCONTRADO`, igual ao inexistente | integração | conferir só a escola |
-| RF2 | Gabarito corrigido, recorrigido pendente: a ficha e a lista leem o aprovado anterior; aprovado o novo, leem o novo uma vez só (PRD §7, borda 5) | integração (`corrigirGabaritoNoBanco`, `aprovarOLote`) | somar `substituida` |
-| RF3 | `/evolucao`: por habilidade e por atividade, a soma dos alunos na turma agora; a segunda chamada somada à original | integração, `evolucao.int.test.ts` | ponto por aplicação |
-| RF3 | O corpo de `/evolucao` não contém id nem nome de nenhum aluno da semente (busca no JSON pelos ids e nomes); schema estrito | integração e unidade | devolver `alunos` |
-| RF3 | Hoje não pede `/desempenho` (a tela monta só com `/evolucao`, os sinais e as atividades) | unidade, `TurmaHoje.test.tsx` | manter a leitura antiga |
-| RF4 | `pisoDeTres`: 0 → 0; 1 e 2 → `menos_de_3`; 3 → 3 | unidade, `packages/shared` | `< 2` no lugar de `< 3` |
-| RF4 | Ponto com 2 corrigidos: `alunosCorrigidos: 'menos_de_3'` e sem `acertos`/`total`; com 3, os números | integração | aplicar o piso só na tela |
-| RF4 | Hoje: 2 alunos com atenção humana → "Menos de 3 alunos precisam de um adulto"; grupo de 2 que travaram → "Menos de 3 alunos travaram…"; no "Ver quem", os 2 nomes | unidade (`sinais.test.ts`) e `TurmaHoje.test.tsx` | usar o número cru no título |
-| RF5 | Professora de Matemática e de Física na mesma turma: Física não vê a atividade de Matemática na lista, na ficha nem na evolução; a professora das duas vê as duas | integração | `disciplinas = 'todas'` para professor |
-| RF6 | AIA do diagnóstico com as etapas 2 a 6 preenchidas ou marcadas **[advogado]**; `sinais-e-alertas.md` 1.4 item 6, 1.6 e 1.7 ponto 3 revistos | leitura (`conformidade-reviewer`) | — |
+| RF1 | `abaixoDaMetade`: 3 de 8 em 2 atividades, sim; 3 de 8 em **1**, não; 1 de 3 em 2 (3 questões), não; 2 de 4 em 2, não; 1 de 4 em 2, sim | unidade, `packages/core/src/atividade/atencao.test.ts` | `atividades ≥ 1`; `total ≥ 3`; `<=` no lugar de `<` |
+| RF1 | Questão sem habilidade (código nulo) com 0 de 6 em 3 atividades não vira motivo | unidade | tirar o filtro do código nulo |
+| RF1 | Dois lotes aprovados em EF07MA01 (2 questões cada), aluno com 1 de 4: motivo `abaixo_da_metade` (1, 4, 2 atividades); colega com 3 de 4, fora | integração, `apps/api/src/atividade/atencao/atencao.int.test.ts` | contar por questão e não por atividade; somar a turma |
+| RF1 | Um lote aprovado e outro **pendente** na habilidade: o aluno com 0 de 4 não aparece | integração | `estado in ('aprovada','pendente')` |
+| RF1 | Atividade encerrada sem tentativa: `nao_enviou` com título e `encerradaEm` | integração | contar a aplicação aberta |
+| RF1 | Encerrada pela professora com o aluno ainda no tempo (tentativa sem `enviada_em`): **sem** `nao_enviou`, com a correção ativa (lote pendente, aprovado) e com `correcao_de_objetiva` **suspensa** (sem lote); na ficha, `enviou` com `enviadaEm` nula e correção `esperando_voce`, `aprovada` ou nenhuma | integração | contar só `enviada_em`; exigir correção ou lote |
+| RF1 | Segunda chamada **aberta**, pulso fresco (`pulsoFresco`), tentativa sem `enviada_em` com o limite base vencido há 20 min e uma extensão do aluno de 10 min: entrega, sem `nao_enviou`, e na ficha `enviou` com `enviadaEm` = base + 10 min | integração e unidade (`envioDaTentativa` em `packages/core`) | tirar o caso do limite vencido; `enviadaEm` = `limite_base_em` |
+| RF1 | Idem, base vencido há 5 min e extensão do aluno de 10 min: segue `nao_enviou`, e a entrega na ficha `nao_enviou` (não `aberta`: a original já é devida) | integração (extensão pela rota de estender, precedente `apps/api/src/atividade/extensao.int.test.ts`) | comparar com `limite_base_em` sem extensões; `aberta` na entrega com a segunda chamada aberta |
+| RF1 | Idem, base vencido há 5 min e uma extensão **da turma** de 10 min, sem a do aluno: segue `nao_enviou` | integração | ler só a extensão do aluno |
+| RF1 | Idem, **sem extensão** e com o pulso fresco: `iniciada_em` há 20 min (pelo banco), base vencido há 5 min e uma indisponibilidade fechada de 10 min dentro da tentativa, começando antes do limite base: segue `nao_enviou` | integração (precedente `apps/api/src/atividade/pulso/pulso.int.test.ts`; indisponibilidade e pulso são globais, semeados e apagados no próprio teste) | não ler as indisponibilidades |
+| RF1 | Idem, **sem extensão**: a tentativa começada (`responderProva` com `enviar = false`), `iniciada_em` levada a 20 min atrás, depois o `ultimo_em` do pulso a 10 min atrás e o base vencido há 5 min (a lacuna começa dentro da tentativa e antes do limite): segue `nao_enviou`, ficha sem `enviou`; o pulso volta ao fim do teste | integração | passar `pulso: null` |
+| RF1 | Idem, **sem extensão**, `iniciada_em` há 20 min, pulso parado há 2 min e o base vencido há 5 min (a lacuna começa depois do limite e não soma): `enviou` | integração | com o pulso velho, dar a prova como no tempo |
+| RF1 | Segunda chamada aberta com a tentativa começada e no tempo: segue `nao_enviou`; enviada pelo aluno: sai | integração | contar tentativa de aplicação aberta |
+| RF1 | Prova no papel: tentativa `envio = 'papel'` conta como entrega e, na ficha, `enviou` com `enviadaEm: null`; folha não lançada, `nao_enviou` | integração (`aplicar-no-papel.int.test.ts` como precedente) | filtrar o envio online; devolver o `enviada_em` do banco |
+| RF1 | Faltou à original (encerrada), convocado à segunda chamada **aberta**: segue `nao_enviou`, e a entrega na ficha `nao_enviou`; o colega não convocado, também `nao_enviou`; enviou nela: sai (borda 1) | integração | tirar a segunda chamada da atividade; `aberta` na entrega com a segunda chamada aberta |
+| RF1 | `minha-atividade.service.ts` importa `envioDaTentativa` do `packages/core`, sem cópia local | unidade (guarda de import, precedente `tools/guardas/camadas.test.ts`) | manter a função antiga no serviço |
+| RF1 | Original e versão adaptada encerradas; o aluno enviou só a adaptada: sem `nao_enviou` | integração | atividade = aplicação |
+| RF1 | Original encerrada e adaptada aberta: ninguém tem `nao_enviou` dela | integração | ignorar a adaptada aberta |
+| RF1 | Chegou depois: aplicada antes de `decidido_em`, sem motivo; aplicada **no mesmo instante** e depois, `nao_enviou` (borda 4); saiu e voltou à turma: vale o `decidido_em` do vínculo atual | integração | comparar com outra data; `>` no lugar de `>=` |
+| RF1 | Ordem de nome; dois alunos de mesmo nome na ordem dos ids ordenados; schema estrito sem posição, média ou cor | integração e unidade | tirar o `id` do `order by` |
+| RF1 | Transferido (vínculo `encerrado`, outro `confirmado` em outra turma): fora da lista antiga (borda 2); desativado com vínculo confirmado: fora | integração | ler vínculo sem `confirmado`; tirar o filtro de usuário ativo |
+| RF1 | Regra do PRD §6: aluno acima da metade, com sinal `travou` do Tutor e saídas da aba semeados, fora da lista e da ficha | integração | somar o sinal como motivo |
+| RF2 | Ficha: por habilidade, cada atividade com acertos e total, em ordem de data; título do original e data da menor `aplicada_em` fora da segunda chamada (com uma adaptada e uma segunda chamada de outras datas); motivos iguais aos da lista | integração, `ficha.int.test.ts` | título ou data da aplicação; motivos por outra função |
+| RF2 | Entregas só desde `desde`, com `enviou` (também na aplicação aberta já enviada), `nao_enviou`, `aberta` e a correção `aprovada`, `esperando_voce` ou nenhuma | integração | tirar o `desde` das entregas; `aberta` para quem já enviou |
+| RF2 | Sem média, colegas nem Tutor: schema estrito; o repository não importa `sinal_tutor`, `mensagem_tutor` nem `saida_da_aba` | unidade (schema) e leitura (`revisor-geral`) | somar campo `media` |
+| RF2 | Contestações do aluno nas atividades da professora, com a `situacao` (`aceita_esperando` com recorrigido pendente), sem `justificativa` nem `decidida_por` | integração | ler contestação de outra turma; expor `decidida_por` |
+| RF2 | Transferido, desativado, e vínculo `encerrado` com outro `pendente` na turma: `saiuDaTurma: true`, listas vazias | integração | ficha inteira do encerrado; tirar o filtro de usuário ativo |
+| RF2 | Vínculo de aluno `pendente`, `contestado` ou `recusado`, e aluno de outra turma da mesma professora: `NAO_ENCONTRADO` | integração | tratar o não confirmado como "saiu" |
+| RF2 | Gabarito corrigido, recorrigido pendente: a ficha e a lista leem o aprovado anterior; aprovado o novo, o novo, uma vez (borda 5) | integração | somar `substituida` |
+| RF2 | Tetos da ficha: 202 atividades, uma habilidade com 201. A entrega mais antiga é um `nao_enviou` do aluno; o aluno tem correção aprovada nas 201 daquela habilidade, abaixo da metade, e a mais antiga delas também. Ficam as 200 mais recentes em `entregas[]` e na habilidade, `truncada`, e os dois motivos iguais aos de `/atencao` (o `atividades` do motivo é 201, contando a cortada) | integração | tirar o `limit`; ficar com as mais antigas; cortar antes dos motivos |
+| RF2 | 61 habilidades na ficha, semeadas fora da ordem do código: as 60 primeiras por código, `truncada` | integração | habilidades por id ou por inserção |
+| RF2 | 701 contestações: todas as abertas, depois as decididas mais recentes, `truncada` | integração | ordenar sem as abertas primeiro; ficar com as decididas mais antigas |
+| RF1 | Teto de `/atencao`: 201 alunos com motivo, 200 em ordem de nome e `truncada` | integração | tirar o `limit` |
+| RF3 | Tetos de `/evolucao`: 201 atividades numa habilidade; a mais antiga com 3 ou mais corrigidos, e é a segunda atividade de um aluno abaixo da metade. Ficam as 200 mais recentes, `truncada`, e `acertos`, `total`, `alunosCorrigidos` e `alunosAbaixoDaMetade` da habilidade iguais aos de antes do corte | integração | tirar o `limit`; ficar com as mais antigas; cortar antes de somar |
+| RF3 | 61 habilidades em `/evolucao`, semeadas fora da ordem do código: as 60 primeiras por código, `truncada` | integração | habilidades por id ou por inserção |
+| RF3 | `/evolucao`: soma dos alunos na turma agora; segunda chamada somada à original; pontos em ordem de data | integração, `evolucao.int.test.ts` | ponto por aplicação; ordem por id |
+| RF3 | Transferido com acerto aprovado na turma antiga, e desativado com vínculo confirmado, não entram na evolução | integração | somar toda correção aprovada da turma; tirar o filtro de usuário ativo |
+| RF3 | O corpo de `/evolucao` não contém id nem nome de aluno da semente; schema estrito | integração e unidade | devolver `alunos` |
+| RF3 | Hoje não pede `/desempenho` | unidade, `TurmaHoje.test.tsx` | manter a leitura antiga |
+| RF4 | `pisoDeTres`: 0 → 0; 1 e 2 → `menos_de_3`; 3 → 3; `contagemProjetadaSchema` recusa 1 e 2 | unidade, `packages/shared` | `< 2`; `z.number()` sem piso |
+| RF4 | Ponto com 2 corrigidos: `menos_de_3`, sem acertos; com 3, os números | integração | piso só na tela |
+| RF4 | Habilidade com um ponto de 2 corrigidos: sem acertos e `alunosCorrigidos: 0`; dois pontos de 2 alunos diferentes (4 distintos, nenhum ponto com 3): idem; um de 25 e um de 2: acertos, total e `alunosCorrigidos` iguais aos do ponto de 25 | integração | somar todos os pontos; contar os alunos de todos os pontos; tirar o piso da habilidade |
+| RF4 | 2 alunos abaixo da metade: `alunosAbaixoDaMetade: 'menos_de_3'` | integração | número cru no campo |
+| RF4 | Um ponto de 25 e outro de 2 (A e B); A e B abaixo da metade somando os dois: `alunosAbaixoDaMetade: 'menos_de_3'` (conta sobre todos os pontos, como `/atencao`), e a habilidade com os acertos só do ponto de 25 | integração | contar só os pontos que entram na soma |
+| RF4 | 3 alunos que cumprem a regra, um exatamente na metade e um com 1 atividade só: `3` | integração | contar por outra regra que não `abaixoDaMetade` |
+| RF4 | "Triângulo": A, B e C em três atividades de 2 corrigidos (X: A e B; Y: B e C; Z: A e C), cada um abaixo da metade: `alunosCorrigidos: 0`, sem acertos, `alunosAbaixoDaMetade: 3` | integração | contar os abaixo da metade só nos pontos que somam |
+| RF4 | Hoje: 2 alunos com atenção humana → "Menos de 3 alunos precisam de um adulto"; grupo de 2 → "Menos de 3 alunos travaram…"; o "Ver quem" mostra os 2 nomes | unidade (`sinais.test.ts`, `TurmaHoje.test.tsx`) | número cru no título |
+| RF5 | Na Matemática, um lote aprovado abaixo da metade, uma atividade encerrada sem envio, outra com tentativa enviada e uma contestação; a professora só de Física não vê nenhum dos quatro (lista, ficha com `entregas[]`, evolução); a das duas vê | integração | tirar o filtro de disciplina do fato (a); do (b); do (c); das contestações |
+| — | `Cache-Control: no-store` nas três rotas | integração | tirar o cabeçalho |
+| RF6 | AIA do diagnóstico, etapas 2 a 6 preenchidas ou **[advogado]**; `sinais-e-alertas.md` 1.4 item 6, 1.6 e 1.7 ponto 3; `docs/lgpd.md` | leitura (`conformidade-reviewer`) | — |
 
 ## 2. Isolamento e alcance
 
-Para as três rotas, cada caso responde `NAO_ENCONTRADO` igual ao id inexistente, e o teste confere que a mutação indicada o deixa
-vermelho.
+Nas três rotas, cada caso responde `NAO_ENCONTRADO` igual ao id inexistente.
 
 | Caso | Mutação |
 |---|---|
-| Turma da escola B pelo token da A | tirar `requireEscolaId()` do repository |
-| No repository, os ids da B com o contexto da A, e o id certo com o ano trocado: nada (precedente `segunda-chamada.int.test.ts:425`) | tirar o `eq` do ano |
-| Professora com vínculo encerrado na turma e aberto em outra | ler vínculo sem `estado = 'confirmado'` |
-| Vínculo `pendente` ou `contestado` na turma | idem |
-| Escola sem ano em curso | `requireAnoEmCurso()` trocado pelo último ano |
+| Turma da escola B pelo token da A | tirar `requireEscolaId()` |
+| No repository, **cada método novo** (alcance, fatos (a) a (e)) com os ids da B no contexto da A, e com o ano trocado: nada (precedente `segunda-chamada.int.test.ts:425`) | tirar o `eq` da escola ou do ano de um método |
+| Professora com vínculo encerrado na turma e aberto em outra; vínculo `pendente` ou `contestado` | ler vínculo sem `confirmado` |
+| Escola sem ano em curso | trocar `requireAnoEmCurso()` pelo último ano |
 | Ficha: `alunoId` de outra turma, de outra escola, de professor e inexistente | conferir só o vínculo da professora |
-| Coordenação e aluno nas três rotas: a guarda recusa (`nunca` na matriz) | dar `nominal_auditado` à coordenação |
-| `:id` e `:alunoId` malformados: `NAO_ENCONTRADO` pelo `IdPipe` | `ParseUUIDPipe` cru |
+| Coordenação, aluno e rede nas três rotas; e as nove células `nunca` (três papéis × três ações) em `packages/shared/src/permissao/matriz.test.ts` | dar `nominal_auditado` à coordenação ou `agregado` à rede |
+| `:id` e `:alunoId` malformados | `ParseUUIDPipe` cru |
 
-## 3. Corridas
+## 3. Corrida
 
-Nenhuma escrita. Um caso só: os números de `/atencao` e da ficha do mesmo aluno, lidos com uma aprovação entre as consultas
-(`WriteBlockTrigger` segurando a aprovação até a primeira consulta terminar), fecham entre si: a ficha diz a mesma soma que o
-motivo. Mutação: tirar o `repeatable read`.
+Uma requisição só, `GET …/ficha`. O teste segura, numa conexão de apoio, `lock table tentativa_atividade in access exclusive mode`
+(o fato (c), que a §5.1 lê depois do (a)); confirma com `esperarNaTrava(pool, '%tentativa_atividade%')` que a requisição já leu o
+fato (a), quando o snapshot nasceu; faz o commit da aprovação de um lote pendente do aluno por SQL, sem tocar `tentativa_atividade`;
+solta a trava. A resposta tem `entregas[].correcao = 'esperando_voce'` naquela atividade **e** ela fora de `porHabilidade`: os dois
+fatos veem o mesmo instante. Mutação: `read committed` (a entrega diz `aprovada` e o acerto não está lá).
 
 ## 4. Telas: estados, textos e acessibilidade
 
-| Tela | Estado | O que diz |
-|---|---|---|
-| Alunos › Precisam de atenção | carregando | "Carregando quem precisa de atenção…" |
-| | vazio | "Ninguém precisa de atenção agora", com a frase da regra |
-| | erro | a mensagem e "Tentar de novo"; "Por aluno" continua |
-| | com dado | nome (botão, nome acessível "Abrir a ficha de <nome>"), motivos em lista, a frase da regra no apoio |
-| Ficha | carregando, erro | dentro do `Sheet`, com "Tentar de novo" |
-| | saiu da turma | "Saiu da turma", sem número |
-| | sem correção aprovada | "Sem correção aprovada nas suas disciplinas", e as entregas |
-| | com dado | "Por que está em Precisam de atenção", "Por habilidade", "O que enviou", "Contestações" (vazia: "Nenhuma contestação"), a linha de onde vêm os números |
-| Hoje › Acerto por habilidade | ponto pequeno | "Menos de 3 alunos corrigidos" |
-| | contagem 1 ou 2 | "Menos de 3 alunos abaixo da metade nesta habilidade" |
+| Tela e estado | O que diz | Teste | Mutação |
+|---|---|---|---|
+| Atenção, carregando | "Carregando quem precisa de atenção…" | `AlunosDaTurma.test.tsx` | tirar o estado |
+| Atenção, vazio | "Ninguém precisa de atenção agora", com a frase da regra | idem | texto de desculpa |
+| Atenção, erro | "Não foi possível carregar quem precisa de atenção. Tente de novo em instantes." e "Tentar de novo"; "Por aluno" continua | idem | erro que derruba a aba |
+| Atenção, com dado | nome em botão "Abrir a ficha de <nome>", motivos em lista, sem classe de família `erro` | idem | classe de erro no motivo |
+| Ficha aberta por "Por aluno" e pela lista | o mesmo `Sheet`; o endereço não muda | `FichaDoAluno.test.tsx` | abrir por parâmetro de busca |
+| Ficha, carregando | "Carregando a ficha…" dentro do `Sheet` | `FichaDoAluno.test.tsx` | tirar o estado |
+| Ficha fechada | o foco volta ao nome; com ele fora da tela, ao título da seção | idem | foco no `body` |
+| Ficha, saiu da turma | "Saiu da turma", sem número | idem | mostrar os números |
+| Ficha, sem correção | "Sem correção aprovada nas suas disciplinas", e as entregas | idem | "0 de 0" |
+| Ficha, sem contestação | "Nenhuma contestação" | idem | seção em branco |
+| Ficha, com dado | as quatro seções e "Das correções aprovadas nas suas disciplinas, desde que o aluno entrou na turma" | idem | tirar a linha da origem |
+| Ficha, erro | dentro do `Sheet`, com "Tentar de novo"; a lista continua | idem | erro que fecha a aba |
+| Hoje, evolução carregando | "Carregando o desempenho da turma…" (o de hoje) | `TurmaHoje.test.tsx` | tirar o estado |
+| Hoje, `lotesAprovados: 0` | o vazio tracejado de hoje ("Ainda não há correção aprovada nesta turma") | idem | barras vazias |
+| Hoje, barra sem ponto que conte e 3 abaixo da metade | "Nenhuma atividade com 3 ou mais alunos corrigidos" e "3 alunos abaixo da metade nesta habilidade", lado a lado | idem | esconder a contagem sem acertos |
+| Hoje, ponto pequeno | "Menos de 3 alunos corrigidos" | `TurmaHoje.test.tsx` | número cru |
+| Hoje, barra sem ponto que conte | "Nenhuma atividade com 3 ou mais alunos corrigidos" | idem | barra com "0 de 0" |
+| Hoje, contagem 1 ou 2 | "Menos de 3 alunos abaixo da metade nesta habilidade" | idem | número cru |
+| Hoje, a evolução cai e os sinais não | o erro da seção com "Tentar de novo"; os sinais continuam | idem | um erro só para a aba |
+| Escola trocada no seletor com a ficha aberta (D87) | a ficha fecha | `AlunosDaTurma.test.tsx` | manter a ficha aberta |
 
-- Nenhuma cor de família `erro` nem vermelho nos motivos e nas barras; o motivo é texto.
-- O foco volta ao nome que abriu a ficha ao fechar; com o nome fora da tela, ao título da seção.
-- A ficha não muda o endereço: recarregar a página fecha a ficha.
-- 360 × 800 e 1366 × 768: sem rolagem de lado; alvos de 44 px nos nomes.
+A 360 × 800 e a 1366 × 768, sem rolagem de lado e com alvos de 44 px nos nomes e no fechar da ficha: o e2e mede (`scrollWidth` e
+`boundingBox`), e cai com uma largura fixa ou um botão `sm`.
 
 ## 4b. E2E
 
-`e2e/professor-turma-alunos.spec.ts` (lista, ficha, transferido) e `e2e/professor-turma-aberta.spec.ts` (Hoje com a evolução e o
-piso), contra a API real, nos perfis `chromebook` e `celular`. A semente leva duas atividades aprovadas em EF07MA01, uma encerrada
-sem envio de um aluno e um aluno transferido.
+`e2e/professor-turma-alunos.spec.ts` (lista, ficha pelos dois caminhos, transferido) e `e2e/professor-turma-aberta.spec.ts` (Hoje
+com a evolução e o piso), contra a API real, nos perfis `chromebook` e `celular`. Semente sintética: duas atividades aprovadas em
+EF07MA01, uma encerrada sem envio de um aluno e um aluno transferido.
