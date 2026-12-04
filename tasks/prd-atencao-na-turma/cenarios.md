@@ -54,6 +54,7 @@
 | RF3 | `/evolucao`: soma dos alunos na turma agora; segunda chamada somada à original; pontos em ordem de data | integração, `evolucao.int.test.ts` | ponto por aplicação; ordem por id |
 | RF3 | Transferido com acerto aprovado na turma antiga, e desativado com vínculo confirmado, não entram na evolução | integração | somar toda correção aprovada da turma; tirar o filtro de usuário ativo |
 | RF3 | O corpo de `/evolucao` não contém id nem nome de aluno da semente; schema estrito | integração e unidade | devolver `alunos` |
+| RF3 | Questões sem habilidade: a linha `habilidade: null`, com acertos e o piso, sem `alunosAbaixoDaMetade`, nunca somada a uma habilidade | integração | somar a linha `null` a uma habilidade; contar abaixo da metade nela |
 | RF3 | Hoje não pede `/desempenho` | unidade, `TurmaHoje.test.tsx` | manter a leitura antiga |
 | RF4 | `pisoDeTres`: 0 → 0; 1 e 2 → `menos_de_3`; 3 → 3; `contagemProjetadaSchema` recusa 1 e 2 | unidade, `packages/shared` | `< 2`; `z.number()` sem piso |
 | RF4 | Ponto com 2 corrigidos: `menos_de_3`, sem acertos; com 3, os números | integração | piso só na tela |

@@ -196,3 +196,4 @@ atual, com APROVADO quando o revisor tem veto.
 | 2026-12-04 13:33:37 | 2026-12-04 13:35:23 | `test-engineer` | 7 | REPROVADO | a15a5a3118ecfced8 |
 | 2026-12-04 13:35:41 | 2026-12-04 13:37:44 | `test-engineer` | 8 | REPROVADO | a875594098ba7c534 |
 | 2026-12-04 13:38:00 | 2026-12-04 13:39:12 | `test-engineer` | 9 | APROVADO | aed50beb15628c5c4 |
+| 2026-12-04 13:49:12 | 2026-12-04 13:53:24 | `test-engineer` | 10 | REPROVADO | a121b9f93d4173aee |

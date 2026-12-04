@@ -9,7 +9,7 @@ vale também para o acerto de um ponto da evolução, aplicado na API.
 
 ## 1. Resumo da abordagem
 
-Três leituras do professor da turma, sem tabela nem IA: tudo calculado na leitura (PRD §8). A regra da D88 é uma função pura só (`packages/core`), usada pelas três. Hoje deixa o `/desempenho`, que traz nome.
+Três leituras do professor da turma, sem tabela nem IA, calculadas na leitura (PRD §8). A regra da D88 é uma função pura só (`packages/core`), usada pelas três. Hoje deixa o `/desempenho`, que traz nome.
 
 **A atividade** (decisão 2): o artefato original (`coalesce(artefato.origem_id, artefato.id)`) aplicado à turma. Junta a original,
 as versões adaptadas e as segundas chamadas. É a unidade do "Não enviou", da contagem de atividades da D88 e de cada ponto da
@@ -19,24 +19,24 @@ evolução. O título é o do original; a data, a menor `aplicada_em` fora das s
 
 | Módulo | Novo ou alterado | O quê |
 |---|---|---|
-| `packages/shared/src/atividade/atencao.ts` | novo | os três contratos, `MINIMO_DE_ATIVIDADES_NA_HABILIDADE` (2), `MINIMO_DE_QUESTOES_NA_HABILIDADE` (4), `PISO_DA_TELA_PROJETADA` (3), `contagemProjetadaSchema` |
+| `packages/shared/src/atividade/atencao.ts` | novo | os três contratos, `MINIMO_DE_ATIVIDADES_NA_HABILIDADE` (2), `MINIMO_DE_QUESTOES_NA_HABILIDADE` (4), `PISO_DA_TELA_PROJETADA` (3), `contagemProjetadaSchema`, `pisoDeTres` (a tela também usa) |
 | `packages/shared/src/permissao/matriz.ts` | alterado | recurso `atencao_na_turma`, ações `ler`, `ler_ficha`, `ler_evolucao`: professor `turma_vinculada`; coordenação, rede e aluno `nunca` |
-| `packages/core/src/atividade/atencao.ts` | novo | `abaixoDaMetade`, `atividadesDevidas`, `pisoDeTres`, `envioDaTentativa` (§5) |
+| `packages/core/src/atividade/atencao.ts` | novo | `abaixoDaMetade`, `atividadesDevidas`, `envioDaTentativa` (§5) |
 | `apps/api/src/atividade/atencao/` | novo | as três rotas; o alcance reaproveita `DesempenhoRepository.disciplinasDaProfessora` |
 | `apps/web/src/areas/professor/turmas/` | alterado | Alunos (lista e ficha), Hoje (evolução e piso), `sinais.ts` (piso) |
 | `docs/aia/` (diagnóstico, sinais), `docs/lgpd.md` | alterado | RF6 e a pergunta 10.1 (§7b); no mapa, "calculado na leitura" e "Saiu da turma" |
 
 ## 3. Modelo de dados
 
-Nenhuma tabela, coluna ou migration; índices, os de hoje (§7c).
+Nenhuma tabela, coluna ou migration; os índices de hoje (§7c).
 
 ## 4. API
 
 | Método | Rota | Papel | Saída |
 |---|---|---|---|
 | GET | `/v1/turmas/:id/atencao` | professor | `alunos[]` em ordem de nome (e id): `alunoId`, `nome`, `motivos[]` |
-| GET | `/v1/turmas/:id/alunos/:alunoId/ficha` | professor | `aluno` (id, nome), `saiuDaTurma`, `desde` (início do vínculo), `porHabilidade[]` (habilidade, acertos, total, `atividades[]` com id, título, data, acertos, total), `entregas[]`, `motivos[]`, `contestacoes[]` |
-| GET | `/v1/turmas/:id/evolucao` | professor | `lotesAprovados`, `porHabilidade[]`: habilidade, `alunosCorrigidos` e `alunosAbaixoDaMetade` (contagens projetadas), `acertos` e `total` (§5.6), `atividades[]` em ordem de data (id, título, data, `alunosCorrigidos` projetada; `acertos` e `total` só com 3 ou mais corrigidos) |
+| GET | `/v1/turmas/:id/alunos/:alunoId/ficha` | professor | `aluno` (id, nome), `saiuDaTurma`, `desde` (início do vínculo), `porHabilidade[]` (habilidade, acertos, total, `atividades[]`: id, título, data, acertos, total), `entregas[]`, `motivos[]`, `contestacoes[]` |
+| GET | `/v1/turmas/:id/evolucao` | professor | `lotesAprovados`, `porHabilidade[]`: habilidade (`null`, as questões sem habilidade, como hoje, sem `alunosAbaixoDaMetade`), `alunosCorrigidos` e `alunosAbaixoDaMetade` (contagens projetadas), `acertos` e `total` (§5.6), `atividades[]` em ordem de data (id, título, data, `alunosCorrigidos` projetada; `acertos` e `total` só com 3 ou mais corrigidos) |
 
 - **Motivo**: `{ tipo: 'abaixo_da_metade', habilidade, acertos, total, atividades }` ou `{ tipo: 'nao_enviou', atividadeId, titulo,
   encerradaEm }`. A tela escreve a frase (§9).
@@ -123,9 +123,9 @@ marcação gravada.
 |---|---|
 | Caminho quente | nenhum: leitura do professor, fora da sala e da prova |
 | Carga | uma leitura por abertura de aba; `/evolucao` sem releitura sozinha (`staleTime` 60 s) |
-| Corridas | nenhuma trava: só leitura, em `repeatable read` |
+| Corridas | nenhuma trava: leitura em `repeatable read` |
 | Medida | a tarefa da atenção mede 45 alunos, 40 atividades de 20 questões; acima de 500 ms, `EXPLAIN` e índice por `(escola_id, …)` |
-| Falha | banco: erro com "Tentar de novo", sem tirar as outras leituras da aba; prazo: a tela relê; nada gravado, volta segura |
+| Falha | banco: erro com "Tentar de novo", sem tirar as outras leituras da aba; nada gravado, volta segura |
 
 ## 8. Uso de IA
 
@@ -148,13 +148,13 @@ Peças: `docs/interface.md` 1.7, que cada tarefa de tela atualiza; textos e esta
 - **Piso (RF4)**, por `pisoDeTres` (`packages/shared`): o aviso de atenção humana ("Menos de 3 alunos precisam de um adulto"), as
   falas dos grupos e a contagem abaixo da metade. O painel "Ver quem" e Alunos mostram o número exato.
 
-**De onde vem**: as rotas da §4; "Por aluno", de `/alunos` e `/desempenho`; atenção humana e grupos, dos sinais (F3).
+**De onde vem**: rotas da §4; "Por aluno", `/alunos` e `/desempenho`; atenção humana e grupos, sinais (F3).
 
 **O texto que a mudança desmente**: `sinais.ts` (`tituloDaAtencaoHumana`, `textoDaAtencaoHumana`, `falaDoGrupo`, no singular "1 aluno
 travou"), `TurmaHoje.tsx` (`detalheDaHabilidade`), `e2e/professor-tutor.spec.ts:91`, `e2e/professor-turma-aberta.spec.ts:72-73`,
 `docs/interface.md` 1.7 (Hoje e Alunos), `docs/roteiro-da-demonstracao.md:248`, `docs/fluxos.md:151` ("e que dois pediram").
 
-**Altura**: tudo mora no painel da aba, que já rola (RF22 da X3), e a ficha rola no `Sheet`; nenhuma peça calcula altura.
+**Altura**: tudo no painel da aba, que já rola (RF22 da X3), e a ficha no `Sheet`; nenhuma peça calcula altura.
 
 ## 10. Testes
 
@@ -170,5 +170,5 @@ Regras 10 (§5, §6), 20 (§7), 70 (§7b), 40 (`cenarios.md`), 80 (§7c), 50 (§
 
 ## 13. Riscos técnicos
 
-- **A adaptada vai à turma inteira** (AIA da adaptação, 1.8, item 7): com a atividade como unidade, vale se isso mudar.
+- **A adaptada vai à turma inteira** (AIA da adaptação, 1.8, item 7): a atividade como unidade vale se isso mudar.
 - **Vitrine incoerente** (validação da F6d): a semente de `cenarios.md` §4b a corrige.

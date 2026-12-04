@@ -852,3 +852,83 @@ Bloqueantes: nenhum.
 Recomendações:
 - `cenarios.md:30`: dizer o que se verifica nas duas pontas. Na lista, sem `nao_enviou`; na ficha, `enviou` com `enviadaEm` igual ao limite base. Hoje a linha diz só "`enviou`". Com isso, uma mutação que pusesse a hora de agora em `enviadaEm` quando o pulso está velho também seria derrubada.
 - `cenarios.md:30`: acrescentar "o pulso volta ao fim do teste", como na linha 29. Sem isso, a linha única do pulso fica parada há 2 min para o teste seguinte. O próximo `pulsoFresco` cobre hoje, mas a linha 28 promete que os dados globais são "semeados e apagados no próprio teste".
+
+## test-engineer · 10ª rodada · REPROVADO · 2026-12-04 13:53:24 · `tasks/prd-atencao-na-turma/revisao-spec.md`
+
+VEREDITO: REPROVADO
+
+**Cenários exigidos:** todas as linhas de `cenarios.md` §1 (RF1 a RF6 e `no-store`), §2 (sete casos de alcance), §3 (a corrida) e §4/§4b (estados, textos, 360 e 1366, e2e).
+
+**Cobertos:**
+- **§1:** quase todas as linhas têm dono. A 1.0 fica com as linhas de unidade da regra, do piso e da matriz. A 2.0 fica com `envioDaTentativa` e a guarda. A 3.0 fica com RF1 na lista. A 4.0 fica com as linhas da segunda chamada aberta (L25 a L30, na lista). A 5.0 fica com RF2, os tetos da ficha e a corrida. A 6.0 fica com RF3 e RF4. A 7.0 fica com os sinais de Hoje (L66). A 10.0 fica com "Hoje não pede `/desempenho`". A 11.0 fica com RF6.
+- **§3:** a corrida está na 5.0. São duas transações de verdade, com `lock table` e `esperarNaTrava`.
+- **§4 e §4b:** todas as linhas caíram na 8.0, na 9.0 ou na 10.0.
+- **Precedentes:** quase todos existem e fazem o que a linha diz. Conferi `pulsoFresco` (`extensao.int.test.ts:110`), as funções da fixture e `responderProva(…, enviar = true)`, `atividade.int.test.ts:531` (a suspensão), `atividade-isolamento.int.test.ts:161`, `segunda-chamada.int.test.ts:415` e `:425`, e `folhas.int.test.ts:250`. Também `minha-atividade.repository.ts:324/339`, `extensao.service.ts:9-18`, `limite-da-tentativa.ts:65`, `esperarNaTrava(pool, padrao)`, `consultasDosItens` com o `EXPLAIN` e `fileParallelism: false`. Na web e no e2e, conferi `executor-so-na-bancada.test.ts` com as fixtures, a tabela de `situacao-da-contestacao.test.ts`, `matriz.ts:185`, `sinais.ts:44-72`, `TurmaHoje.tsx:121/187/309` e os casos de `TurmaHoje.test.tsx` (89, 146, 177, 187, 229). Mais `AlunosDaTurma.test.tsx:53/136/245`, `atividades.ts:99-107`, `Sheet` (`aoFechar`, `focoDeReserva`), as linhas citadas dos e2e (156, 187, 218, 225, 72-75, `professor-tutor.spec.ts:91`), `docs/fluxos.md:150-151` e `roteiro-da-demonstracao.md:248`. `PALAVRAS_DE_RANKING` existe, mas é uma constante local do spec (linha 33).
+- **Fronteira 3.0/4.0:** limpa na lista. A L31 (no tempo) é da 3.0, e da L25 à L30 é da 4.0.
+
+**Bloqueantes:**
+
+**1.0**
+- `1_task.md:66-67`: a L38 pede o schema estrito de `/atencao` sem posição, média nem cor. Não há linha para isso; só existem as de `/evolucao` e da ficha. Correção: acrescentar a linha "schema de `/atencao` com `posicao`, `media` ou `cor` → recusa".
+
+**3.0**
+- `3_task.md:71`: "§2 fora do alcance" junta casos que contam um a um (a lição da X3). Correção: uma linha para cada caso:
+  - turma da escola B pelo token da A;
+  - professora com vínculo encerrado na turma e aberto em outra;
+  - vínculo `pendente` e `contestado`;
+  - escola sem ano em curso (`segunda-chamada.int.test.ts:415`);
+  - `:id` malformado.
+- `3_task.md:69`: na linha de RF5 falta o controle positivo da L67, "a das duas vê". Sem ele, a professora de Física pode não ver nada só porque a montagem falhou, e o teste passa vazio. Correção: pôr na coluna "O que distingue" que a professora de Matemática e Física vê os quatro fatos.
+- `3_task.md:63`: no caso "voltou", a coluna "O que distingue" está vazia. Correção: uma atividade aplicada entre o primeiro vínculo e a volta, que não pode virar devida.
+- `3_task.md:65`: falta o dado que derruba a mutação de "transferido; desativado". Correção: o transferido tem motivo na turma antiga (abaixo da metade ou `nao_enviou`).
+
+**4.0**
+- `4_task.md:56-58`: nas linhas da indisponibilidade e do pulso falta "limite base vencido há 5 min". Sem o limite base vencido, "segue `nao_enviou`" passa igual com a mutação (`pulso: null`, não ler as indisponibilidades). Correção: escrever nas três linhas "base vencido há 5 min". Na linha do pulso, escrever também que a lacuna começa dentro da tentativa e antes do limite (L28 a L30).
+
+**5.0**
+- As partes de ficha da L29 ("ficha sem `enviou`") e da L30 (`enviou`) ficaram sem dono. A 4.0 (`4_task.md:47`) passa a ficha para a 5.0, que só pegou o caso da extensão (`5_task.md:54`). Correção: duas linhas na 5.0, a da ficha com a lacuna do pulso e a do pulso parado há 2 min.
+- A L40 diz "fora da lista **e da ficha**", e a ficha não tem esse caso. Correção: uma linha com o aluno acima da metade, com sinal `travou` e saídas da aba, e sem motivo na ficha.
+- `5_task.md:66`: faltam na ficha os casos de §2:
+  - turma da escola B;
+  - vínculo da professora encerrado, `pendente` ou `contestado`;
+  - escola sem ano em curso;
+  - coordenação, aluno e rede na rota da ficha.
+- `5_task.md:56`: a L44 pede a mutação "ler contestação de outra turma", e a coluna "O que distingue" está vazia. Correção: uma contestação do mesmo aluno em outra turma, ou em atividade de outra professora, que não aparece.
+- `5_task.md:62`: na linha das 701 contestações falta dizer que as abertas são as **mais antigas**. Sem isso, ordenar só por data já as traz, e a mutação "sem as abertas primeiro" passa.
+- `5_task.md:64`: na linha de RF5 falta o mesmo controle positivo ("a das duas vê").
+
+**6.0**
+- `6_task.md:63`: "§2, todos os casos" junta tudo. Correção: as mesmas cinco linhas nomeadas da 3.0, mais coordenação, aluno e rede.
+- `6_task.md:48`: a linha mata "ordem por id", mas não diz como. O id v7 segue a ordem de criação (regra 40). Correção: semear as atividades fora da ordem de data, criando primeiro a mais nova.
+- `6_task.md:49`: falta "com acerto aprovado na turma antiga", que a L55 exige. Sem esse acerto, a mutação passa.
+- `6_task.md:62`: na linha de RF5 falta "a das duas vê".
+
+**8.0**
+- `8_task.md:65`: o recomeço só tem a resposta atrasada. O modelo (`task-template.md:65`) pede os quatro casos, ou o motivo de cada um que não se aplica. Correção: incluir a segunda pessoa na mesma aba, porque a chave fica sob `DESEMPENHO_QUERY_KEY` e não leva o usuário. Incluir também a mesma entrada de novo e a falha com a lista recarregada. Caso contrário, escrever o motivo de cada um.
+
+**9.0**
+- Não há linha de vocabulário proibido com a ficha aberta (`VOCABULARIO_DE_NOTA`, `PALAVRAS_DE_RANKING`), e o item (5) da conferência a pede.
+- O recomeço tem só a resposta atrasada e a troca de escola. Faltam a segunda pessoa na mesma aba (o cache da ficha sob `DESEMPENHO_QUERY_KEY`) e a ficha aberta quando a aprovação do lote invalida a chave ou a releitura falha. Se algum não se aplicar, escrever o motivo.
+
+**10.0**
+- Não há linha de recomeço. Com `staleTime` de 60 s e a chave por turma, a segunda pessoa na mesma aba e a resposta atrasada de `/evolucao` da turma anterior são casos reais. Correção: a linha com os casos, ou o motivo de cada um.
+
+**Recomendações:**
+- `3_task.md:82`: "volume como `arquivo-do-titular.int.test.ts`" não faz o que diz; aquele teste não mede volume nem plano. O precedente certo é `semana-itens.int.test.ts:418-474` (volume em transação desfeita e `explain (format json)`).
+- `3_task.md:57`: na L31, fixar o limite base ainda adiante. Se o teste da 3.0 deixar o limite vencido (com `null` nada muda), a 4.0 o deixa vermelho.
+- 5.0: na linha "encerrada com o aluno no tempo", pôr também a correção suspensa (sem lote, correção nenhuma), como a L24 pede para a ficha.
+- 5.0: na linha de "saiuDaTurma", o transferido deve ter dado na turma, para matar "ficha inteira do encerrado".
+- A L43 (o repository não importa `sinal_tutor`, `mensagem_tutor` nem `saida_da_aba`) não tem linha. Pôr como leitura na 3.0.
+- 10.0: o e2e do piso precisa de um ponto com 2 corrigidos na semente, e a semente de §4b não o tem. Dizer qual é.
+
+**Teto de 800 palavras** (hoje 1.0 tem 788, 3.0 797, 5.0 796, 6.0 794, 9.0 786, 8.0 767):
+- **1.0:** encurtar a 1.1, porque os detalhes dos schemas já estão na tabela.
+- **3.0:** tirar da 3.1 as colunas do fato (b) (já estão na techspec §5.1) e, de "Como testar", a lista de funções da fixture (já está no cabeçalho de `cenarios.md`).
+- **4.0:** há espaço.
+- **5.0:** juntar as linhas 49 e 50 e cortar "Contexto" (§5 passos e as regras).
+- **6.0:** a 6.2 repete o que a tabela diz; deixar só a regra.
+- **8.0:** cortar a explicação da chave em "Contexto", que repete a 8.1 e a tabela.
+- **9.0:** a enumeração da 9.2 repete a tabela; trocar por "as quatro seções e os textos de §4".
+- **10.0:** há espaço para a linha de recomeço.
+
+Arquivos: `tasks/prd-atencao-na-turma/{1..11}_task.md` e `tasks/prd-atencao-na-turma/cenarios.md`.
