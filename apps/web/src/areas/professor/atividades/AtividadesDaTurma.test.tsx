@@ -538,6 +538,34 @@ describe('as ações do painel', () => {
     }
   })
 
+  it('"Corrigir de novo" também aparece quando o lote vigente ficou no gabarito de antes, e o painel diz por quê; sem a desatualização, nem o lote por revisar nem o aprovado o oferecem', async () => {
+    const pendente = { ...PARA_REVISAR, gabaritoDesatualizado: true }
+    const aprovada = { ...CORRIGIDA, gabaritoDesatualizado: true }
+    for (const [atividade, tem, frase] of [
+      [pendente, true, 'O gabarito foi corrigido, e a correção que espera você ainda é a do gabarito de antes. Peça a correção de novo antes de aprovar.'],
+      [aprovada, true, 'O gabarito foi corrigido, e a correção aprovada ainda é a do gabarito de antes: é ela que os alunos veem. Peça a correção de novo, e o resultado muda quando você aprovar.'],
+      [{ ...PARA_REVISAR, gabaritoDesatualizado: false }, false, 'O Assistente corrigiu, e a correção espera você. Revise os destaques e aprove antes de os alunos verem o diagnóstico.'],
+      [{ ...CORRIGIDA, gabaritoDesatualizado: false }, false, 'Você aprovou a correção. O diagnóstico por habilidade já chegou aos alunos da turma.'],
+    ] as const) {
+      const { aberto, unmount } = await abrirPainelDe(atividade)
+      expect(within(aberto).queryByRole('button', { name: 'Corrigir de novo' }) !== null, frase).toBe(tem)
+      expect(aberto.querySelector('[data-o-que-fazer]')?.textContent).toBe(frase)
+      unmount()
+    }
+  })
+
+  it.each([
+    ['a função segue suspensa: o lote continua no gabarito de antes, e o painel não diz que a correção foi feita', true, 'A correção continua no gabarito de antes: a coordenação suspendeu a correção de objetiva nesta escola. Quando a função voltar, peça a correção de novo.'],
+    ['a função voltou: a correção foi feita e espera a professora', false, 'Correção feita. Ela está esperando você revisar.'],
+  ])('"Corrigir de novo" pelo gabarito desatualizado, quando %s', async (_nome, continua, frase) => {
+    const usuario = userEvent.setup()
+    const atividade = { ...CORRIGIDA, gabaritoDesatualizado: true }
+    const { rede, aberto } = await abrirPainelDe(atividade)
+    rede.responderPor(`/v1/atividades-aplicadas/${atividade.id}/encerrar`, ok({ atividade: { ...atividade, entrega: continua ? APROVADA : PENDENTE, gabaritoDesatualizado: continua }, execucaoId: null }))
+    await usuario.click(within(aberto).getByRole('button', { name: 'Corrigir de novo' }))
+    await waitFor(() => expect(within(aberto).getByRole('status').textContent).toBe(frase))
+  })
+
   it('"Corrigir de novo" pede a correção uma vez, sem confirmação, e a professora lê no painel que ela ficou esperando', async () => {
     const usuario = userEvent.setup()
     let itens: AtividadeAplicada[] = [FUNCAO_SUSPENSA]

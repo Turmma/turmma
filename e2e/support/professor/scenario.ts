@@ -129,3 +129,19 @@ export async function soOPainelDaAbaRola(page: Page): Promise<void> {
   expect((await abas.boundingBox())?.y, 'as abas não saem do lugar com o painel rolando').toBe(antes?.y)
   await paginaNaoRola(page)
 }
+
+/** A professora com a turma confirmada, a API do Assistente simulada, e a sessão ainda por abrir (`abrirJaEntrando`). */
+export async function prepararSemEntrar(page: Page): Promise<{ api: AssistenteApiMock; professora: EquipeDeTeste; turmaId: string; turmaNome: string }> {
+  const api = await mockAssistenteApi(page)
+  const professora = await criarEquipeComSenha()
+  const turma = await criarAlocacaoDoProfessor(professora.escolaId, professora.usuarioId, ['Química'])
+  await confirmarVinculosNoBanco(professora.escolaId, turma.vinculoIds)
+  return { api, professora, turmaId: turma.turmaId, turmaNome: turma.turmaNome }
+}
+
+/** Entra pela API (o cookie fica na aba) e abre o endereço: uma carga de página só, sem passar pela tela de entrada, que custa perto de 10 s. */
+export async function abrirJaEntrando(page: Page, professora: EquipeDeTeste, endereco: string): Promise<void> {
+  const resposta = await page.request.post('/v1/sessao/email', { data: { email: professora.email, senha: professora.senha } })
+  expect(resposta.ok(), 'a entrada pela API').toBe(true)
+  await page.goto(endereco)
+}

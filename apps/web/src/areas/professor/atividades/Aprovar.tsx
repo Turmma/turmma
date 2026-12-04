@@ -1,9 +1,10 @@
-import { ErrorCode, ROTULO_SEM_HABILIDADE, type Destaque, type DestaqueAbertoResponse } from '@educa/shared'
+import { ErrorCode, ROTULO_SEM_HABILIDADE, type Destaque, type DestaqueAbertoResponse, type RecorrecaoDaTela } from '@educa/shared'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useSearch } from 'wouter'
 import { openDestaque, aprovarLote, correcaoDoLoteQueryOptions, recarregarDepoisDoLote } from './api/atividades'
+import { CorrigirGabarito } from './CorrigirGabarito'
 import { ApiError, errorMessage } from '../../../api/client'
 import { entregasQueryOptions, decidirEntrega } from '../artefatos/api/entregas'
 import { meusVinculosQueryOptions } from '../comum/api/vinculos'
@@ -30,6 +31,7 @@ import {
   abaDoEndereco,
   acertaramNaQuestao,
   acertosDoAluno,
+  antesEAgora,
   APOIO_DAS_OUTRAS,
   AVISO_DA_REJEICAO_DO_LOTE,
   AVISO_DA_SAIDA_DA_ABA,
@@ -37,6 +39,7 @@ import {
   caminhoDeVoltaDaCorrecao,
   type CorrecaoDeAluno,
   contadorDosDestaques,
+  corrigirOGabaritoDaQuestao,
   destaqueDoEndereco,
   EFEITO_DE_APROVAR_O_LOTE,
   EFEITO_DE_REJEITAR_O_LOTE,
@@ -46,6 +49,7 @@ import {
   hasAnulada,
   hasOrigem,
   letraDaAlternativa,
+  LINHAS_DESENHADAS_DE_UMA_VEZ,
   marcouNaQuestao,
   motivosDoDestaque,
   detalheDoDestaque,
@@ -56,6 +60,7 @@ import {
   resumoDoLote,
   rotuloDaFaixa,
   ROTULO_DAS_ABAS_DA_CORRECAO,
+  ROTULO_DE_CORRIGIR_O_GABARITO,
   ROTULO_DE_REJEITAR_O_LOTE,
   ROTULO_DA_SAIDA_DA_ABA,
   rotuloDeAprovar,
@@ -63,7 +68,10 @@ import {
   textoDaOrigem,
   textoDasAnuladas,
   textoDasSaidas,
+  textoDaQuestaoRecorrigida,
   textoDeAlunos,
+  textoDeQuemMudou,
+  TEXTO_DO_RESULTADO_ANTERIOR,
   tituloDasOutras,
   tituloDosDestaques,
 } from './aprovar'
@@ -71,6 +79,9 @@ import { aprovacaoDaEntrega, AUTOR_QUE_SAIU, LIMITES_DA_JUSTIFICATIVA, VERBO_DA_
 import { nomesDasTurmas } from '../comum/turmas-da-professora'
 
 const idDoDestaque = (alunoId: string) => `destaque-${alunoId}`
+
+type DestaquesLidos = Readonly<Record<string, DestaqueAbertoResponse>>
+const NENHUM_LIDO: DestaquesLidos = {}
 
 /**
  * O que a tela diz quando a decisão não foi registrada por um motivo que não é erro de ninguém. O `CONFLITO` é o lote que
@@ -81,7 +92,7 @@ const idDoDestaque = (alunoId: string) => `destaque-${alunoId}`
 const AVISO_DA_DECISAO: Partial<Record<ErrorCode, string>> = {
   [ErrorCode.ENTREGA_JA_DECIDIDA]: 'Esta correção já tinha sido decidida. A tela foi atualizada com a decisão.',
   [ErrorCode.DESTAQUES_NAO_ABERTOS]: 'Ainda há destaque para abrir. A tela foi atualizada: abra o que falta e aprove de novo.',
-  [ErrorCode.CONFLITO]: 'A correção mudou desde que você abriu esta tela, e nada foi aprovado. Ela foi atualizada: confira de novo e aprove.',
+  [ErrorCode.CONFLITO]: 'A correção mudou desde que você abriu. Confira de novo antes de aprovar.',
   [ErrorCode.INDISPONIVEL_TENTE_DE_NOVO]: 'Não foi possível registrar a decisão agora, e nada foi aprovado. Confira a correção e tente de novo em instantes.',
   [ErrorCode.TEMPO_ESGOTADO]: 'Não foi possível confirmar a decisão. Confira a situação da correção na tela antes de tentar de novo.',
 }
@@ -130,6 +141,41 @@ function DestaqueAberto({ aberto }: { aberto: DestaqueAbertoResponse }) {
 }
 
 /**
+ * O lote recorrigido, no alto (correcao-e-atencao, 10.0; PRD, RF2, §7): cada questão cujo gabarito mudou, com quem corrigiu e quando, e, quando ele substitui um aprovado, quem mudou de acerto, recolhido,
+ * em ordem de nome (nunca de acerto). Com muitas linhas, o navegador pula o desenho das que estão fora da vista; todas continuam no documento, para o leitor de tela e a busca da página.
+ */
+function Recorrigido({ recorrecao, esperando }: { recorrecao: RecorrecaoDaTela; esperando: boolean }) {
+  const mudaram = recorrecao.alunosQueMudaram
+  const longa = (mudaram?.length ?? 0) > LINHAS_DESENHADAS_DE_UMA_VEZ
+  return (
+    <section aria-label="O que mudou no gabarito" className="flex min-w-0 flex-col gap-2 rounded-cartao border-2 border-azul-borda bg-azul-claro p-4 text-tinta">
+      {recorrecao.questoes.map((questao) => (
+        <p key={questao.numero} className="font-medium break-words">
+          {textoDaQuestaoRecorrigida(questao)}
+        </p>
+      ))}
+      {mudaram !== undefined &&
+        (mudaram.length === 0 ? (
+          <p className="break-words">{textoDeQuemMudou(0)}.</p>
+        ) : (
+          <details className="min-w-0">
+            <summary className="min-h-11 cursor-pointer py-2 underline">{textoDeQuemMudou(mudaram.length)}</summary>
+            <ul aria-label="Alunos que mudaram de acertos" className="m-0 flex min-w-0 list-none flex-col divide-y-2 divide-borda overflow-hidden rounded-controle border-2 border-borda bg-superficie p-0">
+              {outrasEmOrdemDeNome(mudaram).map((aluno) => (
+                <li key={aluno.alunoId} className={`flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 px-3 py-2 ${longa ? '[contain-intrinsic-size:auto_2.75rem] [content-visibility:auto]' : ''}`}>
+                  <span className="min-w-0 break-words">{aluno.nome}</span>
+                  <span className="text-sm text-apoio">{antesEAgora(aluno)}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ))}
+      {mudaram !== undefined && esperando && <p className="break-words">{TEXTO_DO_RESULTADO_ANTERIOR}</p>}
+    </section>
+  )
+}
+
+/**
  * **Aprovar a correção de objetiva** (`docs/interface.md` 11.5; D33, D46, D56; regra 50, item 8; regra 70): a tela em que
  * a supervisão humana não pode virar clique reflexo. O Assistente corrigiu pelo gabarito; quem faz o resultado valer é a
  * professora, depois de olhar o que precisa ser olhado.
@@ -144,6 +190,8 @@ function DestaqueAberto({ aberto }: { aberto: DestaqueAbertoResponse }) {
  *   destaque fechado não abre nada e não registra nada (D56).
  * - **O botão de aprovar é o único `oficial` da tela**, na barra presa, **fora das abas**: está nas três e fica desligado até
  *   o último destaque ser aberto, com o contador ao lado dizendo por quê. Quem libera é a API (`podeAprovar`).
+ * - **O gabarito errado se corrige aqui** (correcao-e-atencao, 10.0): no resumo por questão, "Corrigir o gabarito" abre o diálogo (`CorrigirGabarito`). A correção é refeita e o lote novo, pendente,
+ *   traz no alto o que mudou. **Os destaques abertos são do lote**: outro lote é outra leitura, e nada do que foi aberto no anterior vale nele.
  * - **Confirmar diz o que vai acontecer**: a atividade, a turma, quantas correções, e que o diagnóstico chega aos alunos.
  *   Depois, a tela mostra "Validação registrada por … · quando". **Rejeitar** é `perigo` e pede justificativa.
  *
@@ -157,7 +205,9 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
   const correcao = useQuery(correcaoDoLoteQueryOptions(atividadeAplicadaId))
   const entregas = useInfiniteQuery(entregasQueryOptions)
   const vinculos = useInfiniteQuery(meusVinculosQueryOptions)
-  const [abertos, definirAbertos] = useState<Readonly<Record<string, DestaqueAbertoResponse>>>({})
+  // O que foi aberto é **do lote em que foi aberto**: recorrigido o gabarito, o lote é outro, e abrir de novo é o que fica registrado nele (D56).
+  const [lidos, definirLidos] = useState<{ readonly entregaId: string; readonly porAluno: DestaquesLidos } | undefined>(undefined)
+  const [questaoNoDialogo, definirQuestaoNoDialogo] = useState<number | undefined>(undefined)
   const [decisao, definirDecisao] = useState<'aprovar' | 'rejeitar' | undefined>(undefined)
   const [justificativa, definirJustificativa] = useState('')
   const [tentouRejeitar, definirTentouRejeitar] = useState(false)
@@ -170,6 +220,8 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
   const idDasOutras = useId()
   const idDoContador = useId()
   const dados = correcao.data
+  const entregaId = dados?.entrega.id
+  const abertos = lidos !== undefined && lidos.entregaId === entregaId ? lidos.porAluno : NENHUM_LIDO
   const aba = abaDoEndereco(busca)
   const abertosAgora = useMemo(() => new Set(Object.keys(abertos)), [abertos])
   const doPainel = dados === undefined ? undefined : destaqueDoEndereco(busca, dados.destaques, abertosAgora)
@@ -177,13 +229,14 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
   const doAberto = verId === undefined ? undefined : abertos[verId]
 
   const abrir = useMutation({
-    mutationFn: (alunoId: string) => openDestaque(atividadeAplicadaId, alunoId),
-    onSuccess: (aberto) => {
-      definirAbertos((atuais) => ({ ...atuais, [aberto.destaque.alunoId]: aberto }))
+    mutationFn: ({ alunoId }: { alunoId: string; entregaId: string }) => openDestaque(atividadeAplicadaId, alunoId),
+    // O lote vai no pedido: a resposta que chega depois de o lote mudar fica no lote dela.
+    onSuccess: (aberto, pedido) => {
+      definirLidos((atuais) => ({ entregaId: pedido.entregaId, porAluno: { ...(atuais?.entregaId === pedido.entregaId ? atuais.porAluno : NENHUM_LIDO), [aberto.destaque.alunoId]: aberto } }))
       // A abertura ficou registrada: a tela relê o lote, que traz a hora e libera o botão quando for a última. O painel não espera por isso.
       void cliente.invalidateQueries({ queryKey: correcaoDoLoteQueryOptions(atividadeAplicadaId).queryKey })
     },
-    onSettled: (_resposta, _erro, alunoId) => {
+    onSettled: (_resposta, _erro, { alunoId }) => {
       emAbertura.current.delete(alunoId)
     },
   })
@@ -194,18 +247,18 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
     // O destaque que o endereço já mostra não ganha outro passo no histórico (o "Tentar de novo" do painel cai aqui).
     const mostrar = () => (verId === alunoId ? undefined : navegar(enderecoDaCorrecao(caminho, busca, { ver: alunoId })))
     if (abertos[alunoId] !== undefined) return mostrar()
-    if (emAbertura.current.size > 0) return
+    if (emAbertura.current.size > 0 || entregaId === undefined) return
     emAbertura.current.add(alunoId)
-    abrir.mutate(alunoId, { onSuccess: mostrar })
+    abrir.mutate({ alunoId, entregaId }, { onSuccess: mostrar })
   }
 
   // O endereço de um destaque que a lista já tem aberto, mas que esta tela ainda não leu (recarregar, ou o link): lê as respostas
   // de novo. A API devolve o mesmo e a primeira hora, e não registra outra abertura.
   useEffect(() => {
-    if (verId === undefined || abertos[verId] !== undefined || emAbertura.current.size > 0) return
+    if (verId === undefined || entregaId === undefined || abertos[verId] !== undefined || emAbertura.current.size > 0) return
     emAbertura.current.add(verId)
-    lerAbertura(verId)
-  }, [verId, abertos, lerAbertura])
+    lerAbertura({ alunoId: verId, entregaId })
+  }, [verId, entregaId, abertos, lerAbertura])
 
   const closePainel = (): void => navegar(enderecoDaCorrecao(caminho, busca, { ver: null }), { replace: true })
   const trocarAba = (id: string): void => {
@@ -298,7 +351,7 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
 
   function linhaDoDestaque(destaque: Destaque) {
     const estado = estadoDoDestaque(destaque)
-    const abrindo = abrir.isPending && abrir.variables === destaque.alunoId
+    const abrindo = abrir.isPending && abrir.variables.alunoId === destaque.alunoId
     // Abrir é o que fica registrado (D56). O já aberto pode ser visto de novo: a hora registrada continua a primeira. Lote já
     // decidido não abre o que ficou fechado: não há mais o que registrar.
     const acionavel = estado.aberto || pendente
@@ -310,7 +363,7 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
           fim={abrindo ? <StatusBadge familia="pendente">Abrindo…</StatusBadge> : estado.aberto ? <StatusBadge familia="ok">{estado.texto}</StatusBadge> : <StatusBadge familia="pendente">{estado.texto}</StatusBadge>}
           {...(acionavel ? { aoAcionar: () => openOuMostrar(destaque.alunoId) } : {})}
         />
-        {abrir.isError && abrir.variables === destaque.alunoId && doPainel?.alunoId !== destaque.alunoId && (
+        {abrir.isError && abrir.variables.alunoId === destaque.alunoId && doPainel?.alunoId !== destaque.alunoId && (
           <p role="alert" className="mx-4 mb-3 rounded-controle bg-erro-cx p-3 break-words text-erro">
             {errorMessage(abrir.error)}
           </p>
@@ -320,6 +373,7 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
   }
 
   const outrasEmOrdem = outrasEmOrdemDeNome(outras)
+  const doDialogoDoGabarito = resumo.porQuestao.find((questao) => questao.numero === questaoNoDialogo)
 
   return (
     <Page titulo="Revisar a correção" largura="leitura" objeto descricao={turma === undefined ? dados.titulo : `${dados.titulo} · ${turma}`} antes={voltar}>
@@ -346,6 +400,8 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
       <p role="status" className="rounded-controle bg-info-cx p-3 break-words text-info empty:hidden">
         {aviso}
       </p>
+
+      {dados.recorrecao !== undefined && <Recorrigido key={dados.entrega.id} recorrecao={dados.recorrecao} esperando={pendente} />}
 
       <div role="group" aria-label="Números da correção" className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
         {(comOrigem ? numerosDoLoteNoPapel(dados) : numerosDoLote(dados)).map((numero) => (
@@ -414,7 +470,18 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
                 colunas={[
                   { chave: 'numero', titulo: 'Questão', celula: (questao) => String(questao.numero) },
                   { chave: 'habilidade', titulo: 'Habilidade', celula: (questao) => questao.habilidade?.codigo ?? ROTULO_SEM_HABILIDADE },
-                  { chave: 'gabarito', titulo: 'Gabarito', celula: (questao) => letraDaAlternativa(questao.gabarito) },
+                  {
+                    chave: 'gabarito',
+                    titulo: 'Gabarito',
+                    celula: (questao) => (
+                      <div className="flex min-w-0 flex-col items-end gap-1 md:items-start">
+                        <span>{letraDaAlternativa(questao.gabarito)}</span>
+                        <Button variante="secundario" tamanho="compacto" aria-label={corrigirOGabaritoDaQuestao(questao.numero)} onClick={() => definirQuestaoNoDialogo(questao.numero)}>
+                          {ROTULO_DE_CORRIGIR_O_GABARITO}
+                        </Button>
+                      </div>
+                    ),
+                  },
                   { chave: 'acertos', titulo: 'Acertaram', celula: (questao) => acertaramNaQuestao(questao, resumo.corrigidos) },
                   { chave: 'marcacoes', titulo: 'Marcaram', celula: (questao) => questao.porAlternativa.map((quantos, alternativa) => `${letraDaAlternativa(alternativa)}: ${String(quantos)}`).join(' · ') },
                   { chave: 'branco', titulo: 'Em branco', celula: (questao) => String(questao.emBranco) },
@@ -447,11 +514,22 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
         </StickyFooter>
       )}
 
+      {doDialogoDoGabarito !== undefined && (
+        <CorrigirGabarito
+          key={doDialogoDoGabarito.numero}
+          atividadeAplicadaId={atividadeAplicadaId}
+          numeroDaQuestao={doDialogoDoGabarito.numero}
+          habilidade={doDialogoDoGabarito.habilidade}
+          aoFechar={() => definirQuestaoNoDialogo(undefined)}
+          focoDeReserva={() => situacao.current?.focus()}
+        />
+      )}
+
       {doPainel !== undefined && (
         <Sheet key={doPainel.alunoId} titulo={`Correção de ${doPainel.nome}`} aoFechar={closePainel} focoDeReserva={() => situacao.current?.focus()}>
           {doAberto !== undefined ? (
             <DestaqueAberto aberto={doAberto} />
-          ) : abrir.isError && abrir.variables === doPainel.alunoId ? (
+          ) : abrir.isError && abrir.variables.alunoId === doPainel.alunoId ? (
             <div className="flex min-w-0 flex-col items-start gap-3">
               <p role="alert" className="rounded-controle bg-erro-cx p-3 break-words text-erro">
                 {errorMessage(abrir.error)}

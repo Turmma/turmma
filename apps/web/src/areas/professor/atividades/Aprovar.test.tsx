@@ -400,6 +400,47 @@ describe('Revisar a correção: abrir o destaque registra uma vez', () => {
     await usuario.click(within(screen.getByRole('region', { name: 'Abra estes 2 antes de aprovar' })).getByRole('button', { name: /Ana Sintética/ }))
     expect(await screen.findByRole('dialog', { name: 'Correção de Ana Sintética' })).toBeTruthy()
     expect(aberturasPedidas(rede)).toEqual([caminhoDaAbertura(ANA)])
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    // Abrir um segundo destaque não esquece o primeiro: reabrir o primeiro continua sem pedir de novo.
+    for (const nome of ['Bruno Sintético', 'Ana Sintética']) {
+      await usuario.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Fechar' }))
+      await waitFor(() => expect(painel()).toBeNull())
+      await usuario.click(within(screen.getByRole('region', { name: 'Abra estes 2 antes de aprovar' })).getByRole('button', { name: new RegExp(nome) }))
+      expect(await screen.findByRole('dialog', { name: `Correção de ${nome}` })).toBeTruthy()
+    }
+    expect(aberturasPedidas(rede)).toEqual([caminhoDaAbertura(ANA), caminhoDaAbertura(BRUNO)])
+  })
+
+  it('enquanto a leitura do painel está no ar, o painel diz que está abrindo, sem aviso de erro', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, () => ok(lote({ abertos: [ANA] })), { [ANA]: () => new Promise<FakeResponse>(() => undefined) })
+    montar(`ver=${ANA}`)
+    const dialogo = await screen.findByRole('dialog', { name: 'Correção de Ana Sintética' })
+    await waitFor(() => expect(aberturasPedidas(rede)).toHaveLength(1))
+    expect(within(dialogo).getByText('Abrindo a correção…')).toBeTruthy()
+    expect(within(dialogo).queryByRole('alert')).toBeNull()
+  })
+
+  it('a abertura no ar e a que falha são ditas só na linha do destaque delas, e nunca no painel de outro', async () => {
+    const rede = fakeNetwork()
+    let liberar: (resposta: FakeResponse) => void = () => undefined
+    instalar(rede, () => ok(lote({ abertos: [ANA] })), { [BRUNO]: () => new Promise<FakeResponse>((resolver) => (liberar = resolver)) })
+    const localizacao = montar()
+    await userEvent.setup().click(within(await screen.findByRole('region', { name: 'Abra estes 2 antes de aprovar' })).getByRole('button', { name: /Bruno Sintético/ }))
+    expect((await screen.findByText('Abrindo…')).closest('[data-destaque]')?.textContent).toContain('Bruno Sintético')
+    expect(screen.getAllByText('Abrindo…')).toHaveLength(1)
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    await act(async () => localizacao.navigate(`/aprovar/${ATIVIDADE}?ver=${ANA}`))
+    const daAna = await screen.findByRole('dialog', { name: 'Correção de Ana Sintética' })
+    expect(within(daAna).queryByRole('alert')).toBeNull()
+    await act(async () => liberar(erro(409, 'CONFLITO')))
+    const alertas = await screen.findAllByRole('alert')
+    expect(alertas).toHaveLength(1)
+    expect(alertas[0]?.closest('[data-destaque]')?.textContent).toContain('Bruno Sintético')
+    expect(within(daAna).queryByRole('alert')).toBeNull()
+    expect(within(daAna).getByText('Abrindo a correção…')).toBeTruthy()
   })
 })
 
@@ -804,5 +845,239 @@ describe('Revisar a correção: como a resposta entrou e as anuladas, no lote da
     const faixa = await screen.findByRole('group', { name: 'Números da correção' })
     expect(faixa.textContent).toContain('Quem ficou sem folha lida ou lançada não tem correção.')
     expect(faixa.textContent).not.toContain('Quem não abriu a atividade')
+  })
+})
+
+/** O lote recorrigido (correcao-e-atencao, 10.0; PRD, RF2, §7): o que mudou no alto, o botão do gabarito por questão, o texto do conflito e o que um lote novo apaga. */
+describe('Revisar a correção: o gabarito corrigido (10.0)', () => {
+  const CORRIGIDO_EM = new Date().toISOString()
+  const mudou = (n: number, nome: string, antes: number, agora: number) => ({ alunoId: id(n), nome, antes: { acertos: antes, total: 5 }, agora: { acertos: agora, total: 5 } })
+  const MUDARAM = [mudou(32, 'Zeca Sintético', 4, 3), mudou(31, 'Ana Sintética', 3, 4)]
+  const questaoRecorrigida = { numero: 2, de: 1, para: 2, corrigidoPor: { nome: 'Helena Sintética' } as { nome: string } | null, corrigidoEm: CORRIGIDO_EM }
+  const comRecorrecao = (recorrecao: unknown, mudanca: Parameters<typeof lote>[0] = {}) => ({ ...lote(mudanca), recorrecao })
+  const noAlto = () => screen.queryByRole('region', { name: 'O que mudou no gabarito' })
+
+  async function recorrigido(recorrecao: unknown, mudanca: Parameters<typeof lote>[0] = {}) {
+    const rede = fakeNetwork()
+    instalar(rede, () => ok(comRecorrecao(recorrecao, mudanca)))
+    montar()
+    await screen.findByRole('group', { name: 'Números da correção' })
+    return rede
+  }
+
+  it('diz no alto a questão, de qual para qual, quem corrigiu e quando; quem mudou fica recolhido, em ordem de nome, com antes e agora; e o anterior vale até aprovar', async () => {
+    await recorrigido({ questoes: [questaoRecorrigida, { ...questaoRecorrigida, numero: 4, de: 0, para: 3, corrigidoPor: null }], substitui: id(40), alunosQueMudaram: MUDARAM })
+    const bloco = noAlto() as HTMLElement
+    const frases = [...bloco.querySelectorAll(':scope > p')].map((p) => p.textContent)
+    expect(frases[0]).toMatch(/^Gabarito corrigido: questão 2, de B para C \(Helena Sintética, \d{2}\/\d{2}, \d{2}h\d{2}\)$/)
+    expect(frases[1]).toMatch(/^Gabarito corrigido: questão 4, de A para D \(pessoa que não está mais na escola, \d{2}\/\d{2}, \d{2}h\d{2}\)$/)
+    expect(frases[2]).toBe('O resultado anterior vale até você aprovar.')
+    const recolhido = bloco.querySelector('details')
+    expect(recolhido?.open).toBe(false)
+    expect(recolhido?.querySelector('summary')?.textContent).toBe('2 alunos mudaram')
+    expect(within(bloco).getAllByRole('listitem', { hidden: true }).map((item) => item.textContent)).toEqual(['Ana Sintéticaantes 3 de 5 · agora 4 de 5', 'Zeca Sintéticoantes 4 de 5 · agora 3 de 5'])
+    // Vem antes dos números do lote: é o que a professora precisa ler primeiro.
+    expect(bloco.compareDocumentPosition(screen.getByRole('group', { name: 'Números da correção' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('sem lote aprovado substituído, diz só o que mudou no gabarito: sem a lista e sem a frase do resultado anterior', async () => {
+    await recorrigido({ questoes: [questaoRecorrigida] })
+    const bloco = noAlto() as HTMLElement
+    expect(bloco.textContent).toContain('Gabarito corrigido: questão 2, de B para C')
+    expect(bloco.querySelector('details')).toBeNull()
+    expect(bloco.textContent).not.toMatch(/mudaram|mudou de|resultado anterior/)
+  })
+
+  it('aprovado o recorrigido, o que mudou continua dito, e o resultado anterior não é mais o que vale', async () => {
+    await recorrigido({ questoes: [questaoRecorrigida], substitui: id(40), alunosQueMudaram: [mudou(31, 'Ana Sintética', 3, 4)] }, { estado: 'aprovada' })
+    const bloco = noAlto() as HTMLElement
+    expect(bloco.querySelector('summary')?.textContent).toBe('1 aluno mudou')
+    expect(bloco.textContent).not.toContain('O resultado anterior vale')
+  })
+
+  it('substituindo um aprovado sem ninguém mudar de acertos, diz isso em vez de uma lista vazia', async () => {
+    await recorrigido({ questoes: [questaoRecorrigida], substitui: id(40), alunosQueMudaram: [] })
+    const bloco = noAlto() as HTMLElement
+    expect(bloco.textContent).toContain('Nenhum aluno mudou de acertos.')
+    expect(bloco.querySelector('details')).toBeNull()
+    expect(bloco.textContent).toContain('O resultado anterior vale até você aprovar.')
+  })
+
+  it.each([
+    [60, false],
+    [61, true],
+  ])('com %i alunos que mudaram, o navegador pula o desenho das linhas fora da vista: %s; todas continuam no documento', async (quantos, pula) => {
+    await recorrigido({ questoes: [questaoRecorrigida], substitui: id(40), alunosQueMudaram: Array.from({ length: quantos }, (_, n) => mudou(500 + n, `Aluno ${String(n).padStart(2, '0')}`, 1, 2)) })
+    const linhas = within(noAlto() as HTMLElement).getAllByRole('listitem', { hidden: true })
+    expect(linhas).toHaveLength(quantos)
+    expect(linhas.every((linha) => linha.className.includes('content-visibility'))).toBe(pula)
+    expect(linhas.some((linha) => linha.className.includes('content-visibility'))).toBe(pula)
+  })
+
+  it('dois alunos de mesmo nome na lista de quem mudou vêm os dois, cada um com o antes e o agora dele, desempatados pelo id', async () => {
+    await recorrigido({ questoes: [questaoRecorrigida], substitui: id(40), alunosQueMudaram: [mudou(34, 'João Sintético', 4, 3), mudou(33, 'João Sintético', 1, 2)] })
+    expect(within(noAlto() as HTMLElement).getAllByRole('listitem', { hidden: true }).map((item) => item.textContent)).toEqual(['João Sintéticoantes 1 de 5 · agora 2 de 5', 'João Sintéticoantes 4 de 5 · agora 3 de 5'])
+  })
+
+  it('o lote que não foi recorrigido não tem o bloco', async () => {
+    const rede = fakeNetwork()
+    instalar(rede)
+    montar()
+    await screen.findByRole('group', { name: 'Números da correção' })
+    expect(noAlto()).toBeNull()
+  })
+
+  const gabaritoDoLote = (efetivo: number) => ({
+    atividadeAplicadaId: ATIVIDADE,
+    questoes: [1, 2].map((numero) => ({ numero, gabaritoDoArtefato: 1, gabaritoEfetivo: efetivo, correcoes: [], abertas: [] })),
+    aplicacoes: [{ atividadeAplicadaId: ATIVIDADE, turmaId: id(70), turmaNome: '7A', estadoDoLote: 'pendente' }],
+    abertasDeOutrasTurmas: [],
+  })
+
+  it('cada questão do resumo oferece "Corrigir o gabarito", que abre o diálogo dela; cancelar fecha e devolve o foco ao botão; o aviso do gabarito manda corrigir, e não rejeitar', async () => {
+    const usuario = userEvent.setup()
+    const rede = fakeNetwork()
+    const base = lote()
+    const questao = base.resumo.porQuestao[0]
+    if (questao === undefined) throw new Error('o lote sem questão')
+    instalar(rede, () => ok({ ...base, resumo: { ...base.resumo, questoes: 2, porQuestao: [questao, { ...questao, numero: 2, habilidade: null }] } }))
+    rede.responderPor(`/v1/atividades-aplicadas/${ATIVIDADE}/gabarito`, ok(gabaritoDoLote(1)))
+    montar('aba=resumo')
+    await screen.findByRole('table', { name: 'Acertos por questão' })
+    expect(screen.getByText(/pode ter o gabarito errado/).textContent).toBe('Uma questão em que quase todos erram a mesma alternativa pode ter o gabarito errado. Se for o caso, corrija o gabarito dela: a correção é refeita e espera a sua aprovação.')
+    const daSegunda = screen.getByRole('button', { name: 'Corrigir o gabarito da questão 2' })
+    expect(screen.getByRole('button', { name: 'Corrigir o gabarito da questão 1' }).textContent).toBe('Corrigir o gabarito')
+    expect(daSegunda.className).not.toContain('bg-grafite')
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(rede.chamadas.some((chamada) => chamada.caminho.endsWith('/gabarito'))).toBe(false)
+
+    await usuario.click(daSegunda)
+    const caixa = await screen.findByRole('alertdialog', { name: 'Corrigir o gabarito da questão 2' })
+    expect(caixa.textContent).toContain('Questão 2 · Sem habilidade')
+    await usuario.click(within(caixa).getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(document.activeElement).toBe(daSegunda)
+  })
+
+  it('rejeitar diz que o gabarito errado se corrige, sem rejeitar', async () => {
+    const usuario = userEvent.setup()
+    const rede = fakeNetwork()
+    instalar(rede)
+    montar()
+    await screen.findByRole('group', { name: 'Números da correção' })
+    await usuario.click(within(barra()).getByRole('button', { name: 'Rejeitar a correção' }))
+    expect((await screen.findByRole('alertdialog', { name: 'Rejeitar a correção' })).textContent).toContain('Se for o gabarito de uma questão, não rejeite: corrija o gabarito dela, na aba Resumo.')
+  })
+
+  it('aprovar um lote que mudou diz para conferir de novo, e relê o lote', async () => {
+    const usuario = userEvent.setup()
+    const rede = fakeNetwork()
+    instalar(rede, () => ok(lote({ abertos: [ANA, BRUNO], podeAprovar: true })))
+    rede.responderPor(`/v1/entregas/${ENTREGA}/aprovar-lote`, erro(409, 'CONFLITO'))
+    montar()
+    await screen.findByRole('group', { name: 'Números da correção' })
+    const leituras = () => rede.chamadas.filter((chamada) => chamada.caminho === `/v1/atividades-aplicadas/${ATIVIDADE}/correcao`).length
+    const antes = leituras()
+    await usuario.click(botaoDeAprovar())
+    await usuario.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Aprovar 28 correções' }))
+    await waitFor(() => expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain('A correção mudou desde que você abriu. Confira de novo antes de aprovar.'))
+    expect(leituras()).toBeGreaterThan(antes)
+  })
+
+  /** A tela com um destaque e o gabarito: `entrega` é o lote que a API devolve, e a correção troca por outro. */
+  function comCorrecao(abertaDaAna?: () => Promise<FakeResponse>, recorrecao?: unknown) {
+    const rede = fakeNetwork()
+    let entrega = ENTREGA
+    const base = () => ({ ...lote(), entrega: { id: entrega, estado: 'pendente' }, ...(recorrecao === undefined ? {} : { recorrecao }) })
+    instalar(rede, () => ok(base()), abertaDaAna === undefined ? {} : { [ANA]: abertaDaAna })
+    rede.responderPor(`/v1/atividades-aplicadas/${ATIVIDADE}/gabarito`, () => {
+      if (rede.chamadas.at(-1)?.metodo !== 'POST') return ok(gabaritoDoLote(1))
+      entrega = id(3)
+      return ok({ questao: 1, alternativa: 2, aplicacoes: [{ atividadeAplicadaId: ATIVIDADE, turmaId: id(70), resultado: 'recorrigida' }], contestacoesAceitas: 0 })
+    })
+    return rede
+  }
+
+  async function corrigirAQuestao1(usuario: ReturnType<typeof userEvent.setup>, rede: FakeNetwork) {
+    const leituras = () => rede.chamadas.filter((chamada) => chamada.caminho === `/v1/atividades-aplicadas/${ATIVIDADE}/correcao`).length
+    await usuario.click(screen.getByRole('tab', { name: 'Resumo' }))
+    await usuario.click(await screen.findByRole('button', { name: 'Corrigir o gabarito da questão 1' }))
+    const caixa = await screen.findByRole('alertdialog', { name: 'Corrigir o gabarito da questão 1' })
+    await usuario.click(await within(caixa).findByRole('radio', { name: 'C' }))
+    const antes = leituras()
+    await usuario.click(within(caixa).getByRole('button', { name: 'Corrigir o gabarito' }))
+    await within(caixa).findByRole('list', { name: 'Resultado por turma' })
+    await waitFor(() => expect(leituras()).toBeGreaterThan(antes))
+    await usuario.click(within(caixa).getByRole('button', { name: 'Fechar' }))
+    await usuario.click(screen.getByRole('tab', { name: 'Destaques' }))
+  }
+
+  it('recorrigido de novo, a lista de quem mudou, que estava aberta, volta recolhida: é a de outro lote', async () => {
+    const usuario = userEvent.setup()
+    const rede = comCorrecao(undefined, { questoes: [questaoRecorrigida], substitui: id(40), alunosQueMudaram: MUDARAM })
+    montar()
+    await screen.findByRole('group', { name: 'Números da correção' })
+    const lista = () => noAlto()?.querySelector('details') as HTMLDetailsElement
+    await usuario.click(lista().querySelector('summary') as HTMLElement)
+    expect(lista().open).toBe(true)
+    await corrigirAQuestao1(usuario, rede)
+    await waitFor(() => expect(lista().open).toBe(false))
+  })
+
+  it('o diálogo reaberto lê o gabarito de novo, sem mostrar o que tinha lido antes', async () => {
+    const usuario = userEvent.setup()
+    const rede = fakeNetwork()
+    instalar(rede)
+    let leituras = 0
+    rede.responderPor(`/v1/atividades-aplicadas/${ATIVIDADE}/gabarito`, () => {
+      leituras += 1
+      return leituras === 1 ? ok(gabaritoDoLote(1)) : new Promise<FakeResponse>(() => undefined)
+    })
+    montar('aba=resumo')
+    const abrirODaQuestao = async () => {
+      await usuario.click(await screen.findByRole('button', { name: 'Corrigir o gabarito da questão 1' }))
+      return screen.findByRole('alertdialog', { name: 'Corrigir o gabarito da questão 1' })
+    }
+    const primeiro = await abrirODaQuestao()
+    expect(await within(primeiro).findByRole('radio', { name: 'C' })).toBeTruthy()
+    await usuario.click(within(primeiro).getByRole('button', { name: 'Cancelar' }))
+
+    const segundo = await abrirODaQuestao()
+    expect(within(segundo).getByText('Carregando o gabarito…')).toBeTruthy()
+    expect(within(segundo).queryByRole('radio')).toBeNull()
+  })
+
+  it('recorrigido o gabarito, o destaque aberto no lote de antes volta a fechado, e abri-lo registra de novo no lote novo (D56)', async () => {
+    const usuario = userEvent.setup()
+    const rede = comCorrecao()
+    montar()
+    await usuario.click(await screen.findByRole('button', { name: /Ana Sintética/ }))
+    await usuario.click(within(await screen.findByRole('dialog', { name: 'Correção de Ana Sintética' })).getByRole('button', { name: 'Fechar' }))
+    expect(aberturasPedidas(rede)).toHaveLength(1)
+
+    await corrigirAQuestao1(usuario, rede)
+    await usuario.click(await screen.findByRole('button', { name: /Ana Sintética/ }))
+    await screen.findByRole('dialog', { name: 'Correção de Ana Sintética' })
+    expect(aberturasPedidas(rede)).toHaveLength(2)
+  })
+
+  it('a abertura do lote de antes que responde depois da correção não conta no lote novo: o painel não abre sozinho e abrir pede de novo', async () => {
+    const usuario = userEvent.setup()
+    let liberar: (resposta: FakeResponse) => void = () => undefined
+    let vezes = 0
+    const rede = comCorrecao(() => {
+      vezes += 1
+      return vezes === 1 ? new Promise<FakeResponse>((resolver) => (liberar = resolver)) : Promise.resolve(ok(abertura(ANA, 'Ana Sintética')))
+    })
+    const localizacao = montar()
+    await usuario.click(await screen.findByRole('button', { name: /Ana Sintética/ }))
+    await waitFor(() => expect(aberturasPedidas(rede)).toHaveLength(1))
+    await corrigirAQuestao1(usuario, rede)
+    await act(async () => liberar(ok(abertura(ANA, 'Ana Sintética'))))
+    expect(painel()).toBeNull()
+    await usuario.click(screen.getByRole('button', { name: /Ana Sintética/ }))
+    await screen.findByRole('dialog', { name: 'Correção de Ana Sintética' })
+    expect(aberturasPedidas(rede)).toHaveLength(2)
+    expect(localizacao.history.at(-1)).toContain(`ver=${ANA}`)
   })
 })

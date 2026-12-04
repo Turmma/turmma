@@ -49,9 +49,22 @@ export const SELO_DA_ATIVIDADE: Readonly<Record<EstadoDaAtividade, { readonly fa
   sem_correcao: { familia: 'info', texto: 'Sem correção' },
 }
 
+function textoDoGabaritoDeAntes(estado: EstadoDaAtividade): string {
+  if (estado === 'aprovada') return 'O gabarito foi corrigido, e a correção aprovada ainda é a do gabarito de antes: é ela que os alunos veem. Peça a correção de novo, e o resultado muda quando você aprovar.'
+  return 'O gabarito foi corrigido, e a correção que espera você ainda é a do gabarito de antes. Peça a correção de novo antes de aprovar.'
+}
+
+/** Encerrada sem lote que valha (a função suspensa, ou o lote rejeitado), ou com o lote vigente no gabarito de antes: encerrar de novo corrige de novo. */
+function canCorrigirDeNovo(aplicada: AtividadeAplicada): boolean {
+  const motivo = semCorrecao(aplicada)
+  return motivo === 'correcao_suspensa' || motivo === 'lote_rejeitado' || aplicada.gabaritoDesatualizado === true
+}
+
 /** O que a professora faz com a atividade nesse estado, em texto: é a frase do painel, logo abaixo da situação. */
-export function oQueFazer(aplicada: Pick<AtividadeAplicada, 'estado' | 'entrega' | 'participacao' | 'janela' | 'modo'>): string {
+export function oQueFazer(aplicada: Pick<AtividadeAplicada, 'estado' | 'entrega' | 'participacao' | 'janela' | 'modo' | 'gabaritoDesatualizado'>): string {
   const estado = estadoDaAtividade(aplicada)
+  // O lote vigente ficou no gabarito de antes (a recorreção esperou a função, ou o recorrigido foi rejeitado e o aprovado continua): é o que o "Corrigir de novo" refaz (correcao-e-atencao, 10.0).
+  if (aplicada.gabaritoDesatualizado === true) return textoDoGabaritoDeAntes(estado)
   // A prova no papel tem janela (o dia), mas ninguém responde pelo sistema e nada a encerra sozinha (a rotina das vencidas a deixa de fora): "Os alunos estão respondendo" e "encerra sozinha" não são verdade nela (prova-no-papel, 17.0).
   if (estado === 'aberta' && aplicada.modo === 'papel_foto') return TEXTO_DA_PROVA_NO_PAPEL_ABERTA
   // A prova com janela encerra sozinha quando a janela fecha, ou quando acaba o tempo de quem recebeu mais (Tech Spec §5.10, item 6); encerrar antes continua possível.
@@ -280,7 +293,7 @@ interface PropsDoPainel {
 /**
  * O painel da atividade (`?atividade=<id>`; folha de baixo a 360 px): a situação, o que fazer e as ações. Abrir a atividade, revisar
  * ou ver a correção são links; "Corrigir de novo" só existe quando a atividade encerrou sem correção que valha (a função suspensa, ou
- * o lote rejeitado); "Encerrar a atividade" só existe na aberta, e passa pela confirmação. **Aprovar a correção não é daqui**: a
+ * o lote rejeitado) ou quando o lote vigente ficou no gabarito de antes (`gabaritoDesatualizado`); "Encerrar a atividade" só existe na aberta, e passa pela confirmação. **Aprovar a correção não é daqui**: a
  * aprovação é a tela de revisar (14.0), onde a professora abre cada destaque.
  *
  * Na prova com relógio (avaliativa com janela) o painel ganha **"Acompanhar"** (um cartão por aluno, com "Estender") e, com a prova encerrada, **"Segunda chamada"**
@@ -292,7 +305,6 @@ function PainelDaAtividade({ aplicada, nomeDaTurma, turmaId, aoFechar }: PropsDo
   const { corrigirDeNovo, aviso, falha, corrigindo } = useCorrigirDeNovo(turmaId)
   const estado = estadoDaAtividade(aplicada)
   const selo = SELO_DA_ATIVIDADE[estado]
-  const motivo = semCorrecao(aplicada)
 
   // Encerrar e corrigir de novo mudam o estado e tiram do painel o botão que tinha o foco. O diálogo de encerrar fecha antes ou depois da
   // releitura, conforme a ordem das duas atualizações, e o foco pode voltar ao botão que está saindo: se ele acabou no corpo da página, vai
@@ -321,8 +333,7 @@ function PainelDaAtividade({ aplicada, nomeDaTurma, turmaId, aoFechar }: PropsDo
               {aplicada.entrega.estado === 'pendente' ? 'Revisar a correção' : 'Ver a correção'}
             </Link>
           )}
-          {/* Encerrada sem lote que valha (função suspensa, ou lote rejeitado): encerrar de novo corrige de novo. */}
-          {(motivo === 'correcao_suspensa' || motivo === 'lote_rejeitado') && (
+          {canCorrigirDeNovo(aplicada) && (
             <Button variante="secundario" disabled={corrigindo !== undefined} onClick={() => corrigirDeNovo(aplicada)}>
               {corrigindo === aplicada.id ? 'Corrigindo…' : 'Corrigir de novo'}
             </Button>

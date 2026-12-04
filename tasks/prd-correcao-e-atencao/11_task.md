@@ -18,6 +18,8 @@ do aluno ao professor e de volta.
 - `prd.md` RF4, §8 (a justificativa é sobre a questão)
 - 10.0: `CorrigirGabarito.tsx`; 8.0: `GET …/contestacoes`, `recusar`, as abertas no `GET …/correcao`
 - 12.0: o "Contestar" do aluno, que o e2e usa
+- `cenarios.md` §4b, "Cabe na janela, em `Aprovar`" (triagem da 10.0, 02/12): a página de `Aprovar` já rolava a 1366 × 768;
+  aqui se mede o diálogo de recusar, e o `paginaNaoRola` vale só para a tela do aluno
 
 ## Subtarefas
 
@@ -51,7 +53,7 @@ do aluno ao professor e de volta.
 | recomeço da tela | e2e | a lista recarregada com o diálogo aberto | — | |
 | o fluxo | e2e | o aluno contesta, a professora recusa com justificativa, o aluno lê | nos perfis `chromebook` e `celular`, com axe | |
 | a tela do aluno (da 12.0) | e2e | carregando, erro, com dado; o foco depois de enviar; a 360 px sem rolar de lado | — | |
-| cabe em 1366 × 768, uma ação cheia, vocabulário | e2e | `paginaNaoRola`, `VOCABULARIO_DE_NOTA` | — | |
+| cabe na janela, uma ação cheia, vocabulário | e2e | em `Aprovar`, o diálogo de recusar dentro da janela a 1366 × 768, `larguraExcedenteDoDialogo` e `horizontalOverflow` zero (a página já rolava: `cenarios.md` §4b); na tela do aluno, `paginaNaoRola`; `VOCABULARIO_DE_NOTA` | — | |
 
 ## Como testar
 

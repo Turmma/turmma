@@ -81,7 +81,7 @@ A lista das atividades da turma ganha `gabaritoDesatualizado` e a contagem de ab
 `contestacao.recusar` (professor `turma_vinculada`), `minha_atividade.contestar` (aluno); coordenação e rede `nunca`.
 Códigos novos: `JA_CONTESTADA`, `CONTESTACAO_JA_DECIDIDA`, `GABARITO_JA_E_ESTE`.
 
-**O gabarito pela rota (6.0).** No `GET …/gabarito`, a turma de cada aplicação vem em `turmaId` e `turmaNome`, para a tela listar as turmas pelo nome antes de confirmar. No `POST`, a aplicação cujo lote vigente **já está** no gabarito que passou a valer (o aprovado de antes de um recorrigido rejeitado, ou o pendente que a suspensão deixou para trás e a correção alcançou de volta) responde `recorrigida`: nada é escrito nela, e ela fica fora de `aplicacoesRecorrigidas` na auditoria e da contagem da métrica.
+**O gabarito pela rota (6.0).** No `GET …/gabarito`, a turma de cada aplicação vem em `turmaId` e `turmaNome`, para a tela listar as turmas pelo nome antes de confirmar. No `POST`, a aplicação cujo lote vigente **já está** no gabarito que passou a valer (o aprovado de antes de um recorrigido rejeitado, ou o pendente que a suspensão deixou para trás e a correção alcançou de volta) responde `recorrigida`: nada é escrito nela, e ela fica fora de `aplicacoesRecorrigidas` na auditoria e da contagem da métrica. **Na tela (10.0):** o contrato não muda. O `sem_lote` junta a aplicação aberta e a encerrada sem resposta, e a tela diz uma frase só para as duas (não se expõe, da turma sem vínculo, se a prova dela está aberta: §5, exceção à regra 10, item 4); o `recorrigida` se distingue pelo `estadoDoLote` do `GET` relido depois do `POST` (`pendente`, para revisar; `aprovada`, o lote já estava no gabarito). Textos em `cenarios.md` §4, "Estados".
 
 **`quaseTodosAcertaram` e o destaque (3.0; D88).** `porQuestao[].quaseTodosAcertaram` é booleano e vem em toda questão do lote novo (o gravado antes da F6d não o tem: o campo é opcional no contrato). É `true` com
 `FRACAO_QUE_E_QUASE_TODOS` (0,9) dos corrigidos acertando e ao menos `MINIMO_DE_CORRIGIDOS_PARA_QUASE_TODOS` (5) corrigidos; o corrigido é o denominador, não a turma. A função `quaseTodosAcertaram` (`packages/core`) é a única que o calcula, e
@@ -192,10 +192,15 @@ aprovação humana da versão (regra 70, item 3). A contestação é o caminho d
 ## 8. Frontend
 
 - **Aprovar** (`Aprovar.tsx`): no relatório por questão, "Quase todos acertaram" e "Corrigir o gabarito"; o diálogo
-  (ação oficial) mostra a questão, o gabarito de agora e o novo, as turmas, as contestações que serão aceitas e as que ficam abertas, e fica
+  (ação oficial) mostra a questão (pelo número e pela habilidade: o enunciado não vem, porque o contrato do `GET …/gabarito` não o traz), o gabarito de agora e o novo, as turmas, as contestações que serão aceitas e as que ficam abertas, e fica
   ocupado durante a recorreção. O recorrigido traz no alto o que mudou, com a lista de quem mudou recolhida. Por questão,
   as abertas, com "Aceitar" (o mesmo diálogo) e "Recusar" (aluno, questão e justificativa, com o aviso e a prévia do que o
-  aluno lê).
+  aluno lê). Os destaques abertos na tela valem para o lote em que foram abertos: o recorrigido é outra entrega, e cada um
+  se abre de novo (D56). A lista de quem mudou não usa biblioteca de virtualização: acima de 60 linhas, `content-visibility`
+  do CSS. **A página de `Aprovar` já rolava a 1366 × 768 antes desta spec** (R10 de `docs/interface.md`; o
+  `e2e/professor-aprovar.spec.ts` nunca chamou `paginaNaoRola`): o que esta spec acrescenta é medido por si, e o desenho da
+  tela que cabe na janela fica fora dela, no `TODO.md` (triagem da 10.0, 02/12). O diálogo de corrigir o gabarito e o de
+  recusar cabem na janela a 1366 × 768 e rolam por dentro, sem rolagem de lado nem no diálogo nem na página, a 1366 e a 360 px.
 - **Atividades da turma**: "Correção para revisar"; "Corrigir de novo" pelo `gabaritoDesatualizado`; a contagem de abertas.
 - **Aluno** (`Atividade.tsx`): "Contestar" por questão, marcando a alternativa; o texto pela `situacao`.
 - Os estados, a tabela código → frase → ação, os textos e os textos que a regra nova desmente (`como-estou-indo.ts:15`,

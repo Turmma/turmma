@@ -266,6 +266,26 @@ professor, sem valor nem texto sugerido pela IA (D55).
   aluno, sempre com o aviso fixo acima da lista e da tabela. Não é destaque, não trava o botão de aprovar e
   não muda a ordem. O registro da validação guarda **só que a coluna foi mostrada**, sem a contagem de
   ninguém
+- **Corrigir o gabarito** (correcao-e-atencao, 10.0; RF2). Cada linha do resumo por questão tem, junto da letra do
+  gabarito, o botão **"Corrigir o gabarito"** (nome acessível "Corrigir o gabarito da questão <n>"). É ação oficial,
+  feita por uma pessoa, sem IA. O diálogo mostra a questão **pelo número e pela habilidade** (o enunciado não vem), o
+  "Gabarito de agora" e o "Gabarito novo", as turmas em que a atividade foi aplicada (acima de cinco, a contagem e a
+  lista recolhida), as quatro alternativas com a de agora desligada e, escolhida outra, quantas contestações abertas
+  ela aceita e quantas continuam abertas; das turmas que não são do professor, só a contagem. Enquanto corrige, o botão
+  diz **"Corrigindo…"**, o "Cancelar" e as escolhas desligam, o diálogo não fecha pelo Esc, e um pedido só sai. Depois,
+  **o resultado por turma em texto** ("7A e 7B: para revisar"; "7A: o resultado aprovado já está neste gabarito";
+  "7C e 8A: nada a recorrigir: a prova ainda está aberta ou ninguém fez"; com a função suspensa, "O gabarito fica
+  corrigido, e a correção espera a função voltar."). "Esta já é a resposta certa da questão." volta à escolha; o prazo
+  estourado e a conexão que cai dizem "Não sabemos se foi salvo. Confira abaixo antes de tentar de novo.", e a tela
+  relê. Uma ação cheia por vez, e nenhum texto fala em nota
+- **O lote recorrigido** (10.0; RF2) traz no alto, no quadro "O que mudou no gabarito", uma linha por questão
+  ("Gabarito corrigido: questão 2, de B para C (Ana, 01/12, 10h40)"). Quando substitui um lote aprovado, "N alunos
+  mudaram" vem **recolhido** e abre antes e agora de cada um, em ordem de nome ("antes 3 de 5 · agora 4 de 5"; acima de
+  60 alunos, o navegador só desenha as linhas à vista), e, com o lote esperando, "O resultado anterior vale até você
+  aprovar.". O lote é outro: os destaques voltam fechados e precisam ser abertos de novo
+- **Rejeitar não é o caminho do gabarito errado**: o aviso do diálogo de rejeitar e o do resumo mandam corrigir o
+  gabarito da questão, na aba Resumo. A aprovação recusada porque o lote mudou diz "A correção mudou desde que você
+  abriu. Confira de novo antes de aprovar." e relê o lote
 
 O desenho da tela, com a cor própria da ação oficial, está na seção 11.5.
 
@@ -381,6 +401,10 @@ atividade", leva a Criados já filtrado pela turma e pelo tipo; sem atividade, o
   correção" (ou "Ver a correção", se já decidida), "Corrigir de novo" (só quando a atividade encerrou sem
   correção que valha) e "Encerrar a atividade" (só na aberta, com a confirmação que diz o que acontece). O id
   de outra turma ou inexistente não abre painel, e a lista segue (regra 10, item 6)
+- **O gabarito corrigido depois da correção** (correcao-e-atencao, 10.0): a atividade cujo lote vigente ficou no
+  gabarito de antes também oferece "Corrigir de novo", e a frase do painel diz isso e, se o lote já foi aprovado, que é
+  ele que os alunos veem até a nova aprovação. Com a correção de objetiva suspensa, o pedido responde que a correção
+  continua no gabarito de antes e quando pedir de novo
 - **A prova** (avaliacao-e-correcao, 10.0; RF1 a RF3). "Aplicar à turma", com "É avaliativa", pede a **janela**
   ("Abre em", "Fecha em", no horário da escola; o navegador não decide o fuso), a "Duração (minutos)" (de 5 a 300,
   opcional), "Embaralhar questões", "Embaralhar alternativas" e o **"Tempo adicional"** por aluno: uma lista de uma
@@ -618,6 +642,8 @@ questão ganha a coluna **"Anuladas"**, só quando o lote tem questão anulada, 
 erro)"** e "Errou", nunca "Em branco" nem "Não respondeu". **O padrão de erro** diz só "A mesma alternativa em todas as questões respondidas.", com ou sem questão anulada no lote: a anulada não é alternativa escolhida e não o causa, e nenhuma frase fala da turma (D88). A faixa de números diz "Quem ficou sem folha lida ou lançada não tem correção."
 no lugar de "Quem não abriu a atividade não tem correção.". O lote não fala em nota, conceito nem pontuação, e a 360 px a tabela vira lista, com os mesmos rótulos. **O aluno** (10.0 e 18.0) está na seção 2: vê "Prova no papel · <dia>"
 no lugar de "Você respondeu" e "Enviada em".
+
+**O gabarito corrigido no lote do papel** (correcao-e-atencao, 10.0) é o da seção 1.4: o botão por questão, o diálogo, o resultado por turma e o quadro "O que mudou no gabarito", com a questão na numeração original, a do lote, e não a do caderno do aluno. A resposta anulada na folha continua anulada, e conta como erro com qualquer gabarito.
 
 ---
 
