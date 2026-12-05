@@ -4,15 +4,15 @@ import { DesempenhoRepository } from '../desempenho/desempenho.repository.js'
 import { AtencaoRepository, type AplicacaoDaTurma, type ContestacaoDoAlunoNaAplicacao, type LoteDoAluno } from './atencao.repository.js'
 import { comLimiteEfetivo, entregaDe, entregas, habilidadeDe, motivosDosAlunos, type TentativaComLimite } from './atencao.service.js'
 
-/** Uma atividade na ficha: o artefato original, com o título dele e a data, a menor `aplicada_em` fora das segundas chamadas. */
-interface AtividadeDaFicha {
+/** Uma atividade na ficha e na evolução: o artefato original, com o título dele e a data, a menor `aplicada_em` fora das segundas chamadas. */
+export interface AtividadeDaFicha {
   readonly id: string
   readonly titulo: string
   readonly data: Date
 }
 
 /** As atividades aplicadas à turma, na ordem da data delas. Recebe as aplicações da mais antiga para a mais nova (a ordem de `aplicacoes`). */
-function atividadesPorData(aplicacoes: readonly AplicacaoDaTurma[]): AtividadeDaFicha[] {
+export function atividadesPorData(aplicacoes: readonly AplicacaoDaTurma[]): AtividadeDaFicha[] {
   const datadas = new Map<string, AtividadeDaFicha>()
   for (const { atividadeId, titulo, aplicadaEm, segundaChamadaDe } of aplicacoes) {
     if (segundaChamadaDe !== null || datadas.has(atividadeId)) continue

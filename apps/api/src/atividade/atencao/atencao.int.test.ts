@@ -14,6 +14,7 @@ import { subirApi, type TestApi } from '../../../test/test-api.js'
 import { semearVolumeDoPlano, tirarAsOutrasEscolas } from '../../../test/volume-do-plano.fixture.js'
 import { esperarNaTrava } from '../../../test/write-block-trigger.js'
 import { AtencaoService } from './atencao.service.js'
+import { EvolucaoService } from './evolucao.service.js'
 import { FichaService } from './ficha.service.js'
 
 /**
@@ -990,6 +991,33 @@ describe('a atenção na turma', () => {
         }
         // **O tempo é impresso, sem asserção**, como o da lista.
         process.stdout.write(`[medida ficha 6.0] ficha com ${String(ALUNOS)} alunos, ${String(ATIVIDADES)} atividades de ${String(QUESTOES)} questões e ${String(ATIVIDADES * QUESTOES)} contestações: ${duracoes.join(', ')} ms\n`)
+      } finally {
+        await cliente.query('rollback')
+        cliente.release()
+      }
+    }, 120_000)
+
+    it('a evolução da turma no mesmo pior caso: a duração é impressa, e nenhum teto corta', async () => {
+      const escola = await montarEscolaComAssistente(api, bancada)
+      const [turma] = await sql<{ id: string }>('insert into turma (escola_id, ano_letivo_id, serie_id, nome) values ($1, $2, $3, $4) returning id', [escola.escolaId, escola.anoLetivoId, escola.serieId, `Turma sintética da medida ${randomUUID().slice(0, 8)}`])
+      const turmaId = turma?.id ?? ''
+      await vincularProfessor(bancada, escola, escola.professora.usuarioId, turmaId, escola.quimica)
+      const cliente = await bancada.pool.connect()
+      try {
+        await cliente.query('begin')
+        await semearPiorCaso(cliente, escola, turmaId)
+        for (const tabela of TODAS_AS_TABELAS) await cliente.query(`analyze ${tabela}`)
+
+        const duracoes: number[] = []
+        for (let leitura = 0; leitura < 5; leitura += 1) {
+          const inicio = performance.now()
+          const lida = await comoPessoa(escola, escola.professora, 'professor', () => new EvolucaoService(bancoNaConexao(cliente, [])).read(turmaId))
+          duracoes.push(Math.round(performance.now() - inicio))
+          // Os 40 que têm correção em cada uma das 40 atividades, metade abaixo da metade nas dez habilidades.
+          expect([lida.lotesAprovados, lida.porHabilidade.length, lida.porHabilidade[0]?.atividades.length, lida.porHabilidade[0]?.alunosCorrigidos, lida.porHabilidade[0]?.alunosAbaixoDaMetade, lida.truncada]).toEqual([ATIVIDADES, HABILIDADES, ATIVIDADES, 40, 20, false])
+        }
+        // **O tempo é impresso, sem asserção**, como o da lista.
+        process.stdout.write(`[medida evolucao 7.0] /evolucao com ${String(ALUNOS)} alunos e ${String(ATIVIDADES)} atividades de ${String(QUESTOES)} questões: ${duracoes.join(', ')} ms\n`)
       } finally {
         await cliente.query('rollback')
         cliente.release()

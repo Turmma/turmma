@@ -85,6 +85,8 @@ primeiras habilidades na ordem do código (a linha sem habilidade é a última);
 `entregas[]`, que seguem em ordem de data; os `acertos` e o `total` da habilidade continuam os de todas as atividades; e as 700
 primeiras contestações na ordem acima, de que a consulta lê no máximo 701. `truncada` quando qualquer uma dessas listas foi cortada; `motivos[]` não tem teto.
 
+**Fixado na 7.0**, em `/evolucao`: o ponto de uma habilidade só existe para a atividade com algum aluno da turma agora corrigido nela, em lote `aprovada`. A habilidade sem ponto que conte continua na lista, com os pontos dela. As habilidades saem na ordem do código, com a linha sem habilidade por último, e os pontos em ordem de data. `lotesAprovados` é o do desempenho: os lotes aprovados da turma nas disciplinas, quem quer que esteja corrigido neles, e por isso pode ser maior que zero com `porHabilidade[]` vazio. `truncada` quando há mais de 60 habilidades ou alguma tem mais de 200 pontos; as somas e as contagens da habilidade contam também os pontos cortados.
+
 ## 5. Fluxo
 
 **Alcance antes de tudo**: escola e ano em curso do contexto; o professor da sessão com vínculo `confirmado` na turma (as
@@ -209,7 +211,7 @@ Regras 10 (§5, §6), 20 (§7), 70 (§7b), 40 (`cenarios.md`), 80 (§7c), 50 (§
 
 ## 12. Premissas não verificadas
 
-⚠️ NÃO VERIFICADO: `/evolucao` abaixo de 500 ms (45 alunos, 40 atividades).
+`/evolucao` foi medida na 7.0 (05/12/2026), no mesmo pior caso: 48 a 57 ms, no banco de teste da máquina de desenvolvimento, medindo o service, sem o HTTP. O caso é `atencao.int.test.ts`, "a evolução da turma no mesmo pior caso". Abaixo dos 500 ms, sem índice novo; o plano das consultas dela não é conferido por caso.
 
 A ficha foi medida na 6.0 (05/12/2026), no mesmo pior caso e com 800 contestações do aluno: 20 a 33 ms, no banco de teste da máquina
 de desenvolvimento, medindo o service, sem o HTTP. O caso é `atencao.int.test.ts`, "a ficha de um aluno no mesmo pior caso". Abaixo
