@@ -1,5 +1,5 @@
 import { DomainException, runInContext, type Database, type RequestContext } from '@educa/core'
-import { atencaoDaTurmaResponseSchema, ErrorCode, fichaDoAlunoResponseSchema, type PapelDeUsuario } from '@educa/shared'
+import { atencaoDaTurmaResponseSchema, ErrorCode, evolucaoDaTurmaResponseSchema, fichaDoAlunoResponseSchema, type PapelDeUsuario } from '@educa/shared'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -11,10 +11,11 @@ import { SessaoFixtures, type TestSessao } from '../../../test/sessao.fixture.js
 import { subirApi, type TestApi } from '../../../test/test-api.js'
 import { AtencaoRepository } from './atencao.repository.js'
 import { AtencaoService } from './atencao.service.js'
+import { EvolucaoService } from './evolucao.service.js'
 import { FichaService } from './ficha.service.js'
 
 /**
- * O isolamento de "Atenção na turma" (atencao-na-turma, 3.0, 5.0 e 6.0; regra 10; cenários §2), na lista e na ficha: outra escola, outro ano, professor sem vínculo `confirmado`, outro papel e id malformado respondem como a turma inexistente; na ficha, também a pessoa
+ * O isolamento de "Atenção na turma" (atencao-na-turma, 3.0, 5.0, 6.0 e 7.0; regra 10; cenários §2), na lista, na ficha e na evolução: outra escola, outro ano, professor sem vínculo `confirmado`, outro papel e id malformado respondem como a turma inexistente; na ficha, também a pessoa
  * que não é aluno da turma. Nas duas escolas há dado que a leitura mostraria (um lote aprovado, uma tentativa e um aluno sem envio): o vazio de um caso não é falta de dado.
  */
 describe('o isolamento da atenção na turma', () => {
@@ -32,6 +33,7 @@ describe('o isolamento da atenção na turma', () => {
 
   const daLista = (turmaId: string) => `/v1/turmas/${turmaId}/atencao`
   const daFicha = (turmaId: string, alunoId: string) => `/v1/turmas/${turmaId}/alunos/${alunoId}/ficha`
+  const daEvolucao = (turmaId: string) => `/v1/turmas/${turmaId}/evolucao`
 
   async function pedir(sessao: TestSessao, caminho: string): Promise<{ status: number; codigo: string | undefined; corpo: Record<string, unknown> }> {
     const resposta = await rotas.pedir(sessao, 'GET', caminho)
@@ -52,6 +54,13 @@ describe('o isolamento da atenção na turma', () => {
 
   const recusadaComoInexistente = (sessao: TestSessao, turmaId: string) => respondeComoOInexistente(sessao, daLista(turmaId), daLista(randomUUID()))
   const fichaRecusada = (sessao: TestSessao, turmaId: string, alunoId: string) => respondeComoOInexistente(sessao, daFicha(turmaId, alunoId), daFicha(randomUUID(), randomUUID()))
+  const evolucaoRecusada = (sessao: TestSessao, turmaId: string) => respondeComoOInexistente(sessao, daEvolucao(turmaId), daEvolucao(randomUUID()))
+  /** Os lotes aprovados que a evolução contou, com status 200. */
+  async function lotesNaEvolucao(sessao: TestSessao, turmaId: string): Promise<number> {
+    const resposta = await pedir(sessao, daEvolucao(turmaId))
+    expect({ status: resposta.status, codigo: resposta.codigo }).toEqual({ status: 200, codigo: undefined })
+    return evolucaoDaTurmaResponseSchema.parse(resposta.corpo).lotesAprovados
+  }
   /** O aluno que a ficha devolveu, com status 200. */
   async function fichaLida(sessao: TestSessao, turmaId: string, alunoId: string): Promise<string> {
     const resposta = await pedir(sessao, daFicha(turmaId, alunoId))
@@ -322,6 +331,55 @@ describe('o isolamento da atenção na turma', () => {
       for (const malformado of ['abc', '1', `${a.turma}x`]) {
         await fichaRecusada(a.professora, malformado, a.aluno.usuarioId)
         await respondeComoOInexistente(a.professora, daFicha(a.turma, malformado), daFicha(a.turma, randomUUID()))
+      }
+    })
+  })
+
+  describe('a evolução', () => {
+    it('evolução: a turma da escola B pelo token da A, e a turma onde a professora não leciona, respondem como a inexistente', async () => {
+      expect(await lotesNaEvolucao(a.professora, a.turma)).toBe(1)
+      expect(await lotesNaEvolucao(b.professora, b.turma)).toBe(1)
+      await evolucaoRecusada(a.professora, b.turma)
+      await evolucaoRecusada(b.professora, a.turma)
+      await evolucaoRecusada(a.colega, a.turma)
+    })
+
+    it('evolução: o vínculo da professora encerrado nesta turma, e confirmado em outra, o pendente e o contestado não dão a leitura', async () => {
+      const professora = await bancada.sessao(a.escolaId, 'professor')
+      await vincularProfessor(bancada, a, professora.usuarioId, a.turma, a.quimica)
+      await vincularProfessor(bancada, a, professora.usuarioId, a.outraTurma, a.quimica)
+      expect(await lotesNaEvolucao(professora, a.turma)).toBe(1)
+      await sql(`update vinculo set estado = 'encerrado', motivo_encerramento = 'realocacao', encerrado_em = now() where usuario_id = $1 and turma_id = $2`, [professora.usuarioId, a.turma])
+      await evolucaoRecusada(professora, a.turma)
+      expect(await lotesNaEvolucao(professora, a.outraTurma)).toBe(0)
+      await vincularProfessor(bancada, a, professora.usuarioId, a.turma, a.quimica, 'pendente')
+      await evolucaoRecusada(professora, a.turma)
+      await sql(`update vinculo set estado = 'contestado', contestacao = 'nao_leciono', decidido_em = now() where usuario_id = $1 and turma_id = $2 and estado = 'pendente'`, [professora.usuarioId, a.turma])
+      await evolucaoRecusada(professora, a.turma)
+    })
+
+    it('evolução: a escola sem ano em curso: a turma responde como a inexistente', async () => {
+      const c = await montarEscolaComAssistente(api, bancada)
+      await comDado(c)
+      expect(await lotesNaEvolucao(c.professora, c.turma)).toBe(1)
+      expect((await rotas.pedir(c.coordenacao, 'POST', `/v1/anos-letivos/${c.anoLetivoId}/encerrar`)).status).toBe(200)
+
+      await evolucaoRecusada(c.professora, c.turma)
+    })
+
+    it('evolução: o :id malformado responde como a inexistente', async () => {
+      for (const malformado of ['abc', '1', `${a.turma}x`]) await evolucaoRecusada(a.professora, malformado)
+    })
+
+    it('evolução: a coordenação e o aluno não têm a rota, nem na turma deles', async () => {
+      for (const sessao of [a.coordenacao, a.aluno]) await evolucaoRecusada(sessao, a.turma)
+    })
+
+    it('evolução: chamado direto, o service recusa coordenação, aluno e rede mesmo para quem tem o vínculo de professor na turma', async () => {
+      const lerComo = (papel: PapelDeUsuario) => comoPessoa(a, a.professora, papel, () => new EvolucaoService(bancada.banco).read(a.turma))
+      expect((await lerComo('professor')).lotesAprovados).toBe(1)
+      for (const papel of ['coordenador', 'aluno', PAPEL_DE_REDE] as const) {
+        await expect(lerComo(papel)).rejects.toEqual(new DomainException(ErrorCode.NAO_ENCONTRADO))
       }
     })
   })

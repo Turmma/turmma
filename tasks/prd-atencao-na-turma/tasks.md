@@ -40,12 +40,12 @@
   - [x] 6.2 Tetos, cortados depois dos motivos
   - [x] 6.3 Testes: as contestações, os tetos, o isolamento do fato (e)
 
-- [ ] **7.0 — `GET /v1/turmas/:id/evolucao`: a evolução da turma, sem nome e com o piso de 3**
-  - [ ] 7.1 Soma por habilidade e por atividade dos alunos na turma agora
-  - [ ] 7.2 Piso de 3 no ponto, na soma e nas contagens
-  - [ ] 7.3 A linha sem habilidade
-  - [ ] 7.4 Tetos, `truncada`, `no-store`
-  - [ ] 7.5 Testes: RF3, RF4, o isolamento
+- [x] **7.0 — `GET /v1/turmas/:id/evolucao`: a evolução da turma, sem nome e com o piso de 3**
+  - [x] 7.1 Soma por habilidade e por atividade dos alunos na turma agora
+  - [x] 7.2 Piso de 3 no ponto, na soma e nas contagens
+  - [x] 7.3 A linha sem habilidade
+  - [x] 7.4 Tetos, `truncada`, `no-store`
+  - [x] 7.5 Testes: RF3, RF4, o isolamento
 
 - [x] **8.0 — Hoje: "menos de 3" nos sinais e na atenção humana**
   - [x] 8.1 `tituloDaAtencaoHumana` e `textoDaAtencaoHumana` com o piso
