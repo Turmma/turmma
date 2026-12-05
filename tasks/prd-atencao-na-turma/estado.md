@@ -1,9 +1,9 @@
 # Estado da execução — atencao-na-turma
 
 ## Agora
-- **Espero:** o `RELATÓRIO` do `Validador` (funcionalidade completa, commit `af11089f`, rodada 1, disparada em 05/12 ~08:10); a resposta do Joaquim às perguntas de "Esperando o Joaquim". As três linhas ociosas, 12 de 12.
-- **Devo ainda:** a esteira em `af11089f` (11.0) e o censo do e2e no fechamento; com o item 3 da 12.0 respondido "tarefa nova", validar de novo depois dela.
-- **Base:** `spec/atencao-na-turma` em `af11089f`
+- **Espero:** a resposta do Joaquim às perguntas 2 e 3 de "Esperando o Joaquim", que a validação (rodada 1, `a966d5a4`, APROVADA COM RESSALVAS) tornou os dois achados maiores; 1 e 4 são menores. Vigia desligada: nada segue sem ele.
+- **Devo ainda:** com as respostas, o `registrar-decisao` pelo `Arquiteto` na branch da spec (D69, e a D88 ou o PRD §8b), ou a tarefa nova e outra rodada do Validador; o aceite na linha do veredito; a esteira em `a966d5a4` e o censo; fechar.
+- **Base:** `spec/atencao-na-turma` em `a966d5a4`
 
 ## Concluídas
 - 11.0 (L1), encontro em 05/12 ~08:05, 1ª tentativa, 2 rodadas, commit `57b347a1`; spec em `af11089f`. Esteira verde em `df27453` (12.0). Trouxe três pontos de texto da aba Hoje ao `TODO.md`, dono Joaquim.
@@ -28,6 +28,8 @@
 | tarefa 4.0, linha 1 | `09797f1d` | Sonnet 5.5 | 2 | encontro em `e3646b9d` às 19:53; esteira rodando em `e3646b9` |
 
 ## Esperando o Joaquim
+
+### 05/12 08:55 — F6e, validação rodada 1: APROVADA COM RESSALVAS. Os maiores são as perguntas 2 e 3 abaixo (corrigir agora ou aceitar, uma a uma, parada 3); a 1 e a 4 são menores, já no `TODO.md`.
 
 ### 05/12 07:45 — F6e, relatório da 12.0 (L2, `f85992f1`), linha "Para o Joaquim"
 Nenhuma tarefa espera por isto: a 11.0 (L1) não lê Tutor nem contestação, e a 12.0 era a última a partir. O encontro da L2 segue. A validação vem depois da 11.0, e o item 3 pode voltar nela como ressalva.
