@@ -141,7 +141,7 @@ id inexistente.
 | DTO de saída | os da §4; nunca `semente_da_cega`, nem aluno na correção cega |
 
 **O espelho do navegador passa a guardar texto** (revê a linha "Escolha pendente da prova no navegador" do `docs/lgpd.md`, o
-cabeçalho de `espelho-da-fila.ts` e o `espelhoDaFilaSchema`, na 5.0), pela regra 80, item 6: sem ele, o texto digitado com a
+cabeçalho de `espelho-da-fila.ts` e o `espelhoDaFilaSchema`, na 12.0), pela regra 80, item 6: sem ele, o texto digitado com a
 rede fora some no F5. Só o texto **não confirmado**, até 5.000 caracteres, sob o mesmo `dono`; some como a alternativa (ao
 confirmar, na recusa definitiva, no "Sair", na suspensão, com outra pessoa); fica com a sessão vencida do mesmo aluno. Nunca
 em `localStorage`, URL ou log.
