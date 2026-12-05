@@ -6,7 +6,7 @@ O alvo é o sistema inteiro, não um MVP fatiado, porque a venda acontece em reu
 coordenação e em assembleia de pais, e o que convence é o fluxo completo. Um pedaço não
 vende.
 
-**A fatia do piloto (D84, 03/11/2026).** F2, F4 (com a F4b), F5 (F5a e F5b) com a X6 parcial, F18, F6, F6d e F6c (divididas da F6 em 23/11/2026), F6e (cortada da F6d em 01/12/2026), F6b, F7 mínima (rubrica), F11 mínima, trio da F12
+**A fatia do piloto (D84, 03/11/2026).** F2, F4 (com a F4b), F5 (F5a e F5b) com a X6 parcial, F18, F6, F6d e F6c (divididas da F6 em 23/11/2026), F6e (cortada da F6d em 01/12/2026), F6b, F6f (a F7 mínima, a rubrica, cortada da F6c em 05/12/2026), F11 mínima, trio da F12
 (Auditoria, Conformidade, Denúncias), portal da família (F19) e F9, nesta ordem de construção. O Tutor fica pronto e
 alinhado antes da entrada da escola, mas desligado na escola até a Turmma liberá-lo, por chave no painel da Operação (D84). Ficam fora: o resto de F7, F11 e F12,
 F17, F14, F15 e F16. A avaliação dos modelos com provedor real (F5c) vem por último, antes do portão da primeira escola real (D37
@@ -716,14 +716,27 @@ errada ficam sem contestação no sistema até o piloto (D88, revista em 05/12/2
 **Depende de:** F6 · constrói-se antes da F6b
 
 Dividida da F6 em 23/11/2026, pelo Joaquim, no PRD dela: a resposta em texto é dado novo de menor e traz os testes da
-D55, e a F6 inteira passava do teto do PRD. **Falta:** a questão discursiva e a redação na atividade, com a resposta do
-aluno em texto salva como a objetiva; rubrica e critérios antes da aplicação (inclusive pela conversa, com a recusa da
-D55 sem falso positivo: `tasks/prd-reserva-e-avaliacao/achado-d55-recusa-rubrica.md`); organização do lote e correção
-cega pelo professor, **sem a IA corrigir, avaliar, dar nota, conceito ou devolutiva, nem como rascunho para o
-professor** (D55); e a devolutiva escrita pelo professor.
+D55, e a F6 inteira passava do teto do PRD. Cortada em 05/12/2026, pelo Joaquim, na Tech Spec: dava cerca de 16 tarefas, e o
+Assistente e o papel foram para a F6f. **Falta:** a questão discursiva e a redação na atividade, escritas pelo professor, com a
+resposta do aluno em texto salva como a objetiva; a rubrica à mão antes da aplicação; organização do lote e correção
+cega pelo professor, com nível por critério e devolutiva, **sem a IA corrigir, avaliar, dar nota, conceito ou devolutiva, nem
+como rascunho para o professor** (D55); e o resultado aprovado para o aluno.
 
 **Pronto quando:** a discursiva tem rubrica, lote e correção cega, e **nenhum campo do sistema guarda nota, conceito
-ou devolutiva de discursiva gerada por IA**.
+ou devolutiva de discursiva gerada por IA**, nem texto de aluno vai a modelo.
+
+## F6f — `assistente-e-papel-na-discursiva` [ ]
+**Depende de:** F6c, F6b
+
+Cortada da F6c em 05/12/2026, pelo Joaquim, na Tech Spec dela. O PRD já nasce aprovado
+(`tasks/prd-assistente-e-papel-na-discursiva/prd.md`). Absorve a F7 mínima do piloto (D84). **Falta:** o Assistente
+propondo discursiva com rubrica a partir do material; a rubrica pelo cartão da ferramenta, com o enunciado em campo próprio,
+e o pedido de rubrica na conversa virando a proposta do cartão, sem modelo (alternativa C da correção da D55:
+`tasks/prd-reserva-e-avaliacao/achado-d55-recusa-rubrica.md`); e a discursiva e a redação na prova no papel, com o
+lançamento do professor.
+
+**Pronto quando:** os pedidos de rubrica do achado chegam ao cartão sem recusa, e a discursiva no papel aprova no lote
+sem o texto do aluno no sistema.
 
 ## F6b — `prova-no-papel` [x]
 Concluída em 01/12/2026, validada em tasks/prd-prova-no-papel/validacao.md.
@@ -748,7 +761,7 @@ que a imagem não sai do aparelho do professor (D89); e nenhum campo guarda nota
 
 **Vem da X6 (14/11/2026):** a política da D55 do Assistente em `conformidade/`, com a mutação por padrão e a trava do `ouro`, e a medida abaixo do alvo no lote retido (26.0 a 29.0 da X5; `TODO.md`).
 
-**No piloto (D84):** só a rubrica por competência para redação e discursiva, sem correção por IA (D55). O resto fica depois.
+**No piloto (D84):** só a rubrica por competência para redação e discursiva, sem correção por IA (D55), que é a F6f (cortada da F6c em 05/12/2026). O resto fica depois.
 
 Conferido contra o código em 24/10/2026. **Já existe** (A2, X3): Início em chat com o **Assistente de ensino**, com contexto de turma e
 material; um motor só para chat e formulário, em que o chat propõe a ferramenta e pergunta antes (D18);
@@ -1051,6 +1064,7 @@ staging (D31 revista). O provedor de nuvem é escolhido na migração (D42).
 - F3 corre em paralelo com F4 e F5, e **não pode ser a última**
 - F13 pode correr junto de F12; a fila do F11 e o gateway do F5 chegam pela X6
 - F6d (correção e atenção) e F6c (discursiva e redação) correm depois da F6, nessa ordem, e antes da F6b (divididas da F6 em 23/11/2026)
+- F6f (assistente e papel na discursiva) corre logo depois da F6c (cortada dela em 05/12/2026)
 - F6b (prova no papel) corre depois da F6 e antes da F9 (D83, D89)
 - F17 (nota oficial) corre depois de F6, F11 e F13, em paralelo com F12 e F14, e antes do F15
 - O teste de carga começa no F0 com um cenário mínimo e cresce a cada funcionalidade do
