@@ -1,4 +1,4 @@
-import type { Database } from '@educa/core'
+import { createPool, type Database } from '@educa/core'
 import { descricaoParaOModelo, fichaDoAlunoResponseSchema, atencaoDaTurmaResponseSchema, type ConteudoDeAtividade, type FichaDoAlunoResponse, type MotivoDeAtencao } from '@educa/shared'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { randomUUID } from 'node:crypto'
@@ -9,10 +9,12 @@ import { comoPessoa, montarEscolaComAssistente, vincularProfessor, type EscolaCo
 import { SessaoFixtures, type TestSessao } from '../../../test/sessao.fixture.js'
 import { subirApi, type TestApi } from '../../../test/test-api.js'
 import { esperarNaTrava } from '../../../test/write-block-trigger.js'
+import { urlDoBancoDeTeste } from '../../../../../tools/testes/integracao.setup.ts'
+import { AtencaoRepository } from './atencao.repository.js'
 import { FichaService } from './ficha.service.js'
 
 /**
- * `GET /v1/turmas/:id/alunos/:alunoId/ficha` (atencao-na-turma, 5.0; RF2, RF5; D88): a ficha de um aluno, por habilidade e com as entregas. Cada caso monta a **própria turma**, com a professora do arquivo em Química, e as asserções comparam o corpo
+ * `GET /v1/turmas/:id/alunos/:alunoId/ficha` (atencao-na-turma, 5.0 e 6.0; RF2, RF5; D88): a ficha de um aluno, por habilidade, com as entregas, as contestações e os tetos. Cada caso monta a **própria turma**, com a professora do arquivo em Química, e as asserções comparam o corpo
  * inteiro. O isolamento e o alcance estão em `atencao-isolamento.int.test.ts`; os fatos que a lista também usa (a regra da D88, o limite efetivo), em `atencao.int.test.ts`.
  */
 describe('a ficha do aluno', () => {
@@ -131,9 +133,9 @@ describe('a ficha do aluno', () => {
     porHabilidade: [],
     entregas: [],
     motivos: [],
-    ...partes,
     contestacoes: [],
     truncada: false,
+    ...partes,
   })
   const quemSaiu = async (aluno: TestSessao): Promise<FichaDoAlunoResponse> => ({ aluno: await identidade(aluno), saiuDaTurma: true, desde: null, porHabilidade: [], entregas: [], motivos: [], contestacoes: [], truncada: false })
 
@@ -471,6 +473,329 @@ describe('a ficha do aluno', () => {
     })
   })
 
+  type Contestacao = FichaDoAlunoResponse['contestacoes'][number]
+
+  /** O aluno contesta a questão do resultado aprovado, pela rota, marcando a alternativa que acha certa. */
+  async function contestar(aluno: TestSessao, aplicacao: Aplicacao, questao: number, alternativa: number): Promise<void> {
+    const resposta = await rotas.pedir(aluno, 'POST', `/v1/atividades-aplicadas/${aplicacao.id}/contestacoes`, { questao, alternativa })
+    expect({ status: resposta.status, codigo: resposta.corpo.erro?.codigo }).toEqual({ status: 201, codigo: undefined })
+  }
+  const contestacaoNoBanco = async (aplicacao: Aplicacao, aluno: TestSessao, questao: number) =>
+    (await sql<{ id: string; criada_em: Date; decidida_em: Date | null; decidida_por: string | null; justificativa: string | null }>('select id, criada_em, decidida_em, decidida_por, justificativa from contestacao_de_questao where atividade_aplicada_id = $1 and aluno_id = $2 and questao = $3', [aplicacao.id, aluno.usuarioId, questao]))[0]
+  /** A linha de uma contestação em `contestacoes[]`: a atividade e o título são os da aplicação dada, e as datas, as do banco. */
+  async function contestada(aplicacao: Aplicacao, aluno: TestSessao, questao: number, alternativa: number, situacao: Contestacao['situacao'], atividade: Aplicacao = aplicacao): Promise<Contestacao> {
+    const lida = await contestacaoNoBanco(aplicacao, aluno, questao)
+    return { atividadeId: atividade.artefatoId, titulo: atividade.titulo, questao, alternativa, situacao, criadaEm: lida?.criada_em.toISOString() ?? 'sem linha', decididaEm: lida?.decidida_em?.toISOString() ?? null }
+  }
+  async function corrigirGabarito(aplicacao: Aplicacao, questao: number, alternativa: number): Promise<void> {
+    expect((await rotas.pedir(a.professora, 'POST', `/v1/atividades-aplicadas/${aplicacao.id}/gabarito`, { questao, alternativa })).status).toBe(200)
+  }
+
+  describe('as contestações', () => {
+    it('a aceita pela correção do gabarito: com o recorrigido pendente é aceita_esperando, e aprovado o novo é aceita_valendo; a do colega na mesma aplicação não aparece', async () => {
+      const turma = await novaTurma(['Aluna Sintética Contesta', 'Aluno Sintético Colega'])
+      const [aluna, colega] = turma.alunos as [TestSessao, TestSessao]
+      const aplicacao = await aplicadaEEncerrada(turma, [[aluna, TUDO_ERRADO], [colega, TUDO_ERRADO]])
+      const outra = await aplicadaEEncerrada(turma, [[aluna, TUDO_ERRADO]])
+      for (const aprovada of [aplicacao, outra]) await aprovar(aprovada)
+      expect((await ficha(turma, aluna)).contestacoes).toEqual([])
+
+      // `TUDO_ERRADO` marcou B na questão 1, cujo gabarito é A: a aluna e o colega contestam a mesma questão.
+      await contestar(aluna, aplicacao, 1, 1)
+      await contestar(colega, aplicacao, 1, 1)
+      expect((await ficha(turma, aluna)).contestacoes).toEqual([await contestada(aplicacao, aluna, 1, 1, 'aberta')])
+
+      await corrigirGabarito(aplicacao, 1, 1)
+      expect(await sql('select estado from entrega where atividade_aplicada_id = $1 order by id', [aplicacao.id])).toEqual([{ estado: 'aprovada' }, { estado: 'pendente' }])
+      expect((await ficha(turma, aluna)).contestacoes).toEqual([await contestada(aplicacao, aluna, 1, 1, 'aceita_esperando')])
+
+      await aprovar(aplicacao)
+      expect((await ficha(turma, aluna)).contestacoes).toEqual([await contestada(aplicacao, aluna, 1, 1, 'aceita_valendo')])
+    })
+
+    it('a contestação da versão adaptada leva a atividade e o título do original, e a situação lê as correções do gabarito dele', async () => {
+      const turma = await novaTurma(['Aluna Sintética Adaptada'])
+      const [aluna] = turma.alunos as [TestSessao]
+      const original = await aplicar(turma)
+      const adaptada = await aplicarAdaptada(turma, original)
+      await responderProva(rotas, aluna, adaptada.id, TUDO_ERRADO)
+      await encerrar(original)
+      await encerrar(adaptada)
+      await aprovar(adaptada)
+      await contestar(aluna, adaptada, 1, 1)
+      await corrigirGabarito(adaptada, 1, 1)
+
+      expect((await ficha(turma, aluna)).contestacoes).toEqual([await contestada(adaptada, aluna, 1, 1, 'aceita_esperando', original)])
+    })
+
+    it('contestar não muda os motivos nem põe o aluno em Precisa de atenção: com a contestação aberta, recusada e aceita à espera, a ficha e /atencao dizem o mesmo', async () => {
+      const turma = await novaTurma(['Aluna Sintética Com Motivo', 'Aluno Sintético Sem Motivo'])
+      const [comMotivo, semMotivo] = turma.alunos as [TestSessao, TestSessao]
+      // Quem não tem motivo fica na metade exata de cada habilidade: errou tudo numa atividade e acertou tudo na outra.
+      const primeira = await aplicadaEEncerrada(turma, [[comMotivo, TUDO_ERRADO], [semMotivo, TUDO_ERRADO]])
+      const segunda = await aplicadaEEncerrada(turma, [[comMotivo, TUDO_ERRADO], [semMotivo, GABARITO_DE_TESTE]])
+      for (const aplicacao of [primeira, segunda]) await aprovar(aplicacao)
+      const atencao = async () => atencaoDaTurmaResponseSchema.parse((await rotas.pedir(a.professora, 'GET', `/v1/turmas/${turma.id}/atencao`)).corpo)
+      const lido = async () => ({ lista: await atencao(), doComMotivo: (await ficha(turma, comMotivo)).motivos, doSemMotivo: (await ficha(turma, semMotivo)).motivos })
+      const antes = await lido()
+      expect(antes.lista.alunos.map((emAtencao) => emAtencao.alunoId)).toEqual([comMotivo.usuarioId])
+      expect([antes.doComMotivo.length > 0, antes.doSemMotivo]).toEqual([true, []])
+
+      for (const aluno of [comMotivo, semMotivo]) await contestar(aluno, primeira, 1, 1)
+      await contestar(semMotivo, primeira, 2, 2)
+      expect(await lido()).toEqual(antes)
+
+      const recusada = await contestacaoNoBanco(primeira, semMotivo, 2)
+      expect((await rotas.pedir(a.professora, 'POST', `/v1/contestacoes/${recusada?.id ?? ''}/recusar`, { justificativa: 'Justificativa sintética da recusa' })).status).toBe(200)
+      await corrigirGabarito(primeira, 1, 1)
+      expect((await ficha(turma, semMotivo)).contestacoes.map((contestacao) => contestacao.situacao)).toEqual(['aceita_esperando', 'recusada'])
+      expect(await lido()).toEqual(antes)
+    })
+
+    it('a recusada: a ficha traz a situação e as datas, sem a justificativa nem quem decidiu, que o banco tem', async () => {
+      const turma = await novaTurma(['Aluno Sintético Recusado'])
+      const [aluno] = turma.alunos as [TestSessao]
+      const aplicacao = await aplicadaEEncerrada(turma, [[aluno, TUDO_ERRADO]])
+      await aprovar(aplicacao)
+      await contestar(aluno, aplicacao, 2, 2)
+      const justificativa = `Justificativa sintética ${randomUUID()}`
+      const aberta = await contestacaoNoBanco(aplicacao, aluno, 2)
+      expect((await rotas.pedir(a.professora, 'POST', `/v1/contestacoes/${aberta?.id ?? ''}/recusar`, { justificativa })).status).toBe(200)
+      expect(await contestacaoNoBanco(aplicacao, aluno, 2)).toMatchObject({ justificativa, decidida_por: a.professora.usuarioId })
+
+      const lida = await ficha(turma, aluno)
+      expect(lida.contestacoes).toEqual([await contestada(aplicacao, aluno, 2, 2, 'recusada')])
+      expect(lida.contestacoes[0]?.decididaEm).not.toBeNull()
+      expect(JSON.stringify(lida)).not.toContain(justificativa)
+      expect(JSON.stringify(lida)).not.toContain(a.professora.usuarioId)
+    })
+
+    it('a contestação do mesmo aluno numa atividade de outra turma não aparece: a ficha de cada turma só tem a dela', async () => {
+      const antiga = await novaTurma(['Aluna Sintética Mudou De Turma'])
+      const [aluna] = antiga.alunos as [TestSessao]
+      const naAntiga = await aplicadaEEncerrada(antiga, [[aluna, TUDO_ERRADO]])
+      await aprovar(naAntiga)
+      await contestar(aluna, naAntiga, 1, 1)
+      const nova = await novaTurma([])
+      await encerrarVinculo(antiga, aluna)
+      await novoVinculoDoAluno(nova, aluna, 'confirmado')
+
+      const naNova = await aplicadaEEncerrada(nova, [[aluna, TUDO_ERRADO]])
+      await aprovar(naNova)
+      await contestar(aluna, naNova, 2, 2)
+      expect((await ficha(nova, aluna)).contestacoes).toEqual([await contestada(naNova, aluna, 2, 2, 'aberta')])
+    })
+
+    it('as abertas saem primeiro, a criada por último na frente, e no empate a de maior id; depois as decididas, da decisão mais recente, e no empate a criada por último', async () => {
+      const turma = await novaTurma(['Aluna Sintética Ordem'])
+      const [aluna] = turma.alunos as [TestSessao]
+      const primeira = await aplicadaEEncerrada(turma, [[aluna, TUDO_ERRADO]])
+      const segunda = await aplicadaEEncerrada(turma, [[aluna, TUDO_ERRADO]])
+      for (const aplicacao of [primeira, segunda]) await aprovar(aplicacao)
+      const [menor, doMeio, maior, maiorDeTodos] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()].sort() as [string, string, string, string]
+      const agora = Date.now()
+      const ha = (horas: number) => new Date(agora - horas * 60 * MIN)
+      // As datas são relativas ao mesmo instante: o empate é de milissegundo, por construção.
+      const semear = (aplicacao: Aplicacao, questao: number, id: string, criadaHa: number, decididaHa: number | null) =>
+        sql(
+          `insert into contestacao_de_questao (id, escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, questao, alternativa, criada_em, estado, decidida_por, decidida_em, justificativa)
+           values ($1, $2, $3, $4, $5, $6, 3, $7, case when $8::timestamptz is null then 'aberta' else 'recusada' end, case when $8::timestamptz is null then null else $9::uuid end, $8, case when $8::timestamptz is null then null else 'Justificativa sintética da recusa' end)`,
+          [id, a.escolaId, a.anoLetivoId, aplicacao.id, aluna.usuarioId, questao, ha(criadaHa), decididaHa === null ? null : ha(decididaHa), a.professora.usuarioId],
+        )
+      await semear(primeira, 1, maiorDeTodos, 10, null)
+      await semear(primeira, 2, menor, 5, null)
+      await semear(primeira, 3, doMeio, 7, null)
+      await semear(primeira, 4, maior, 7, null)
+      await semear(primeira, 5, randomUUID(), 20, 1)
+      await semear(segunda, 1, randomUUID(), 9, 3)
+      await semear(segunda, 2, randomUUID(), 4, 3)
+
+      expect((await ficha(turma, aluna)).contestacoes.map((lida) => [lida.atividadeId, lida.questao, lida.situacao])).toEqual([
+        [primeira.artefatoId, 2, 'aberta'],
+        [primeira.artefatoId, 4, 'aberta'],
+        [primeira.artefatoId, 3, 'aberta'],
+        [primeira.artefatoId, 1, 'aberta'],
+        [primeira.artefatoId, 5, 'recusada'],
+        [segunda.artefatoId, 2, 'recusada'],
+        [segunda.artefatoId, 1, 'recusada'],
+      ])
+    })
+  })
+
+  describe('os tetos', () => {
+    interface Semeada {
+      readonly aplicacaoId: string
+      readonly atividadeId: string
+      readonly titulo: string
+    }
+
+    /**
+     * As estatísticas das tabelas que a semeadura por SQL encheu. Sem isso o planejador pode achar que seguem vazias (o `analyze` automático passou por elas assim) e escolher um plano que, com a máquina carregada, estoura o `statement_timeout` de 2 s da API.
+     */
+    async function analisar(...tabelas: readonly string[]): Promise<void> {
+      for (const tabela of tabelas) await sql(`analyze ${tabela}`)
+    }
+
+    /**
+     * `quantas` atividades encerradas da turma, gravadas por SQL numa transação (pelas rotas seriam milhares de pedidos), uma por minuto: a primeira foi aplicada há `primeiraHaMin`, e cada uma, um minuto depois da anterior. Saem da mais antiga para a mais nova.
+     * Com `codigos`, o aluno respondeu cada uma, e o lote aprovado dela, com o registro da validação, dá 0 de 2 em cada código; sem eles, ninguém respondeu.
+     */
+    async function semearAtividades(turma: Turma, aluno: TestSessao, quantas: number, primeiraHaMin: number, codigos: readonly string[] | null): Promise<Semeada[]> {
+      const semeadas = Array.from({ length: quantas }, (_, indice) => ({ aplicacaoId: randomUUID(), atividadeId: randomUUID(), loteId: randomUUID(), titulo: `Atividade sintética do teto ${String(primeiraHaMin - indice)}` }))
+      const aplicacoes = semeadas.map((semeada) => semeada.aplicacaoId)
+      const lotes = semeadas.map((semeada) => semeada.loteId)
+      const cliente = await bancada.pool.connect()
+      try {
+        await cliente.query('begin')
+        await cliente.query(
+          `insert into artefato (id, escola_id, ano_letivo_id, turma_id, disciplina_id, tipo, titulo, conteudo, criado_por) select id, $1, $2, $3, $4, 'atividade_objetiva', titulo, $5::jsonb, $6 from unnest($7::uuid[], $8::text[]) as lista(id, titulo)`,
+          [a.escolaId, a.anoLetivoId, turma.id, a.quimica, JSON.stringify(conteudoNovo()), a.professora.usuarioId, semeadas.map((semeada) => semeada.atividadeId), semeadas.map((semeada) => semeada.titulo)],
+        )
+        await cliente.query(
+          `insert into atividade_aplicada (id, escola_id, ano_letivo_id, turma_id, artefato_id, avaliativa, estado, aplicada_por, aplicada_em, encerrada_em)
+           select id, $1, $2, $3, artefato, false, 'encerrada', $4, now() - make_interval(mins => $5::int - (posicao::int - 1)), now() from unnest($6::uuid[], $7::uuid[]) with ordinality as lista(id, artefato, posicao)`,
+          [a.escolaId, a.anoLetivoId, turma.id, a.professora.usuarioId, primeiraHaMin, aplicacoes, semeadas.map((semeada) => semeada.atividadeId)],
+        )
+        if (codigos !== null) {
+          await cliente.query(
+            `insert into tentativa_atividade (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, iniciada_em, enviada_em, envio) select escola_id, ano_letivo_id, id, $2, aplicada_em, aplicada_em, 'aluno' from atividade_aplicada where id = any($1::uuid[])`,
+            [aplicacoes, aluno.usuarioId],
+          )
+          await cliente.query(
+            `insert into entrega (id, escola_id, ano_letivo_id, turma_id, funcao, tipo, atividade_aplicada_id, estado, decidida_por, decidida_em) select lote, $1, $2, $3, 'correcao_de_objetiva', 'lote_de_correcao', aplicacao, 'aprovada', $4, now() from unnest($5::uuid[], $6::uuid[]) as lista(lote, aplicacao)`,
+            [a.escolaId, a.anoLetivoId, turma.id, a.professora.usuarioId, lotes, aplicacoes],
+          )
+          await cliente.query(
+            `insert into correcao (escola_id, ano_letivo_id, entrega_id, atividade_aplicada_id, aluno_id, acertos, total, em_branco, por_habilidade) select $1, $2, lote, aplicacao, $3, 0, 20, 0, $4::jsonb from unnest($5::uuid[], $6::uuid[]) as lista(lote, aplicacao)`,
+            [a.escolaId, a.anoLetivoId, aluno.usuarioId, JSON.stringify(codigos.map((codigo) => ({ codigo, acertos: 0, total: 2 }))), lotes, aplicacoes],
+          )
+          const apresentado = { resumo: { alunosDaTurma: 1, corrigidos: 1, questoes: 5, mediaDeAcertos: 0, distribuicao: [{ de: 0, ate: 0, alunos: 1 }], porHabilidade: [], porQuestao: [{ numero: 1, habilidade: null, gabarito: 0, acertos: 0, porAlternativa: [0, 1, 0, 0], emBranco: 0 }] }, destaques: [] }
+          await cliente.query(
+            `insert into validacao_do_lote (escola_id, ano_letivo_id, entrega_id, atividade_aplicada_id, apresentado, aberto, confirmada_por) select $1, $2, lote, aplicacao, $3, '[]', $4 from unnest($5::uuid[], $6::uuid[]) as lista(lote, aplicacao)`,
+            [a.escolaId, a.anoLetivoId, JSON.stringify(apresentado), a.professora.usuarioId, lotes, aplicacoes],
+          )
+        }
+        await cliente.query('commit')
+      } catch (erro) {
+        await cliente.query('rollback')
+        throw erro
+      } finally {
+        cliente.release()
+      }
+      await analisar('artefato', 'atividade_aplicada', 'tentativa_atividade', 'entrega', 'correcao', 'validacao_do_lote')
+      return semeadas
+    }
+
+    const ids = (semeadas: readonly Semeada[]) => semeadas.map((semeada) => semeada.atividadeId)
+
+    /** O aluno está na turma há mais tempo que qualquer atividade semeada. */
+    async function turmaAntiga(nome: string): Promise<{ turma: Turma; aluno: TestSessao }> {
+      const turma = await novaTurma([nome])
+      const [aluno] = turma.alunos as [TestSessao]
+      await vinculoDoAluno(turma, aluno, `decidido_em = now() - interval '100 days'`)
+      return { turma, aluno }
+    }
+
+    it('200 atividades cabem; com 202, ficam as 200 mais recentes em entregas e na habilidade, truncada, e os motivos e as somas contam todas', async () => {
+      const { turma, aluno } = await turmaAntiga('Aluna Sintética Teto De Atividades')
+      const recentes = await semearAtividades(turma, aluno, 200, 5000, ['EF07MA01'])
+      const noTeto = await ficha(turma, aluno)
+      expect(noTeto.truncada).toBe(false)
+      expect(noTeto.entregas.map((entrega) => entrega.atividadeId)).toEqual(ids(recentes))
+      expect(noTeto.porHabilidade.map((parte) => [parte.total, parte.atividades.length])).toEqual([[400, 200]])
+
+      // A mais antiga de todas, sem envio: só `entregas[]` passa do teto.
+      const [semEnvio] = await semearAtividades(turma, aluno, 1, 7000, null)
+      const comUmaSemEnvio = await ficha(turma, aluno)
+      expect(comUmaSemEnvio.truncada).toBe(true)
+      expect(comUmaSemEnvio.entregas.map((entrega) => entrega.atividadeId)).toEqual(ids(recentes))
+      expect(comUmaSemEnvio.porHabilidade[0]?.atividades.map((atividade) => atividade.id)).toEqual(ids(recentes))
+
+      // A segunda mais antiga, corrigida: a habilidade passa a ter 201.
+      const antigaCorrigida = await semearAtividades(turma, aluno, 1, 6000, ['EF07MA01'])
+      const cheia = await ficha(turma, aluno)
+      expect(cheia.truncada).toBe(true)
+      expect(cheia.entregas.map((entrega) => entrega.atividadeId)).toEqual(ids(recentes))
+      expect(cheia.porHabilidade.map((parte) => [parte.acertos, parte.total])).toEqual([[0, 402]])
+      expect(cheia.porHabilidade[0]?.atividades.map((atividade) => atividade.id)).toEqual(ids(recentes))
+      expect(cheia.porHabilidade[0]?.atividades.map((atividade) => atividade.id)).not.toContain(antigaCorrigida[0]?.atividadeId)
+      expect(cheia.motivos).toMatchObject([
+        { tipo: 'abaixo_da_metade', acertos: 0, total: 402, atividades: 201 },
+        { tipo: 'nao_enviou', atividadeId: semEnvio?.atividadeId },
+      ])
+      const daLista = await rotas.pedir(a.professora, 'GET', `/v1/turmas/${turma.id}/atencao`)
+      expect({ status: daLista.status, codigo: daLista.corpo.erro?.codigo }).toEqual({ status: 200, codigo: undefined })
+      const lista = atencaoDaTurmaResponseSchema.parse(daLista.corpo)
+      expect(cheia.motivos).toEqual(lista.alunos.find((emAtencao) => emAtencao.alunoId === aluno.usuarioId)?.motivos)
+
+      // Com o aluno entrando agora, `entregas[]` fica vazia: só a habilidade passa do teto.
+      await vinculoDoAluno(turma, aluno, 'decidido_em = now()')
+      const soAHabilidade = await ficha(turma, aluno)
+      expect([soAHabilidade.entregas.length, soAHabilidade.porHabilidade[0]?.atividades.length, soAHabilidade.truncada]).toEqual([0, 200, true])
+    }, 60_000)
+
+    it('60 habilidades cabem; com 61, semeadas fora da ordem do código, ficam as 60 primeiras por código, truncada', async () => {
+      const { turma, aluno } = await turmaAntiga('Aluno Sintético Teto De Habilidades')
+      const codigo = (numero: number) => `TETO-${String(numero).padStart(2, '0')}`
+      const deDoisA = (ultimo: number) => Array.from({ length: ultimo - 1 }, (_, indice) => codigo(indice + 2))
+      await semearAtividades(turma, aluno, 1, 100, deDoisA(61).reverse())
+      const lidos = async () => {
+        const lida = await ficha(turma, aluno)
+        return { codigos: lida.porHabilidade.map((parte) => parte.habilidade?.codigo), truncada: lida.truncada }
+      }
+      expect(await lidos()).toEqual({ codigos: deDoisA(61), truncada: false })
+
+      // A 61ª entra por último, no banco e no tempo, e é a primeira pelo código: quem sai é a última do código.
+      await semearAtividades(turma, aluno, 1, 50, [codigo(1)])
+      expect(await lidos()).toEqual({ codigos: [codigo(1), ...deDoisA(60)], truncada: true })
+    })
+
+    it('700 contestações cabem; com 701, ficam todas as abertas, as mais antigas, e depois as decididas mais recentes, truncada', async () => {
+      const { turma, aluno } = await turmaAntiga('Aluna Sintética Teto De Contestações')
+      const atividades = await semearAtividades(turma, aluno, 36, 500, ['EF07MA01'])
+      // 36 atividades por 20 questões são 720 lugares: as 100 primeiras contestações abertas e antigas, e as outras recusadas, cada uma decidida num segundo diferente, depois delas.
+      const lugares = atividades.flatMap((atividade) => Array.from({ length: 20 }, (_, indice) => ({ ...atividade, questao: indice + 1 })))
+      const abertas = lugares.slice(0, 100)
+      const recusadas = lugares.slice(100, 700)
+      await sql(
+        `insert into contestacao_de_questao (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, questao, alternativa, criada_em)
+         select $1, $2, aplicacao, $3, questao, case when questao = 4 then 1 else 3 end, now() - interval '30 days' - make_interval(secs => posicao::int) from unnest($4::uuid[], $5::int[]) with ordinality as lista(aplicacao, questao, posicao)`,
+        [a.escolaId, a.anoLetivoId, aluno.usuarioId, abertas.map((lugar) => lugar.aplicacaoId), abertas.map((lugar) => lugar.questao)],
+      )
+      // Nenhuma marca o gabarito da questão (o das cinco primeiras é A, B, C, D, A): toda recusada se lê `recusada`.
+      const recusar = (dosLugares: readonly (typeof lugares)[number][], decididaHaS: number) =>
+        sql(
+          `insert into contestacao_de_questao (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, questao, alternativa, criada_em, estado, decidida_por, decidida_em, justificativa)
+           select $1, $2, aplicacao, $3, questao, case when questao = 4 then 1 else 3 end, now() - interval '2 days', 'recusada', $6, now() - make_interval(secs => $7::int + posicao::int), 'Justificativa sintética da recusa' from unnest($4::uuid[], $5::int[]) with ordinality as lista(aplicacao, questao, posicao)`,
+          [a.escolaId, a.anoLetivoId, aluno.usuarioId, dosLugares.map((lugar) => lugar.aplicacaoId), dosLugares.map((lugar) => lugar.questao), a.professora.usuarioId, decididaHaS],
+        )
+      await recusar(recusadas, 0)
+      await analisar('contestacao_de_questao')
+      const chave = (atividadeId: string, questao: number) => `${atividadeId}:${String(questao)}`
+      const esperadas = [...abertas, ...recusadas].map((lugar) => chave(lugar.atividadeId, lugar.questao))
+      const lidas = async () => {
+        const lida = await ficha(turma, aluno)
+        return { chaves: lida.contestacoes.map((contestacao) => chave(contestacao.atividadeId, contestacao.questao)), situacoes: lida.contestacoes.map((contestacao) => contestacao.situacao), truncada: lida.truncada }
+      }
+      const noTeto = await lidas()
+      expect(noTeto.truncada).toBe(false)
+      expect(noTeto.chaves).toEqual(esperadas)
+
+      // A 701ª é a decidida há mais tempo.
+      await recusar([lugares[700] as (typeof lugares)[number]], 86_400)
+      const cheia = await lidas()
+      expect(cheia.truncada).toBe(true)
+      expect(cheia.chaves).toEqual(esperadas)
+      expect(cheia.situacoes).toEqual([...abertas.map(() => 'aberta'), ...recusadas.map(() => 'recusada')])
+
+      // Com 702, a consulta lê só uma a mais que o teto.
+      await recusar([lugares[701] as (typeof lugares)[number]], 90_000)
+      await analisar('contestacao_de_questao')
+      const doRepository = await comoPessoa(a, a.professora, 'professor', () => new AtencaoRepository(bancada.banco).contestacoes(atividades.map((atividade) => atividade.aplicacaoId), aluno.usuarioId))
+      expect(doRepository).toHaveLength(701)
+    }, 60_000)
+  })
+
   describe('quem saiu da turma', () => {
     /** Um aluno com acerto aprovado abaixo da metade e uma atividade sem envio na turma: o que a ficha de quem saiu não pode mostrar. */
     async function comDadoNaTurma(nome: string): Promise<{ turma: Turma; aluno: TestSessao }> {
@@ -541,6 +866,16 @@ describe('a ficha do aluno', () => {
       expect((await ficha(turma, aluno, dasDuas)).entregas).toEqual([await linha(quimica, 'nao_enviou'), await linha(fisica, 'nao_enviou')])
     })
 
+    it('a contestação em atividade de Química não aparece na ficha da professora só de Física; a das duas vê', async () => {
+      const { turma, dasDuas, aluno } = await turmaDeDuasDisciplinas()
+      const quimica = await aplicadaEEncerrada(turma, [[aluno, TUDO_ERRADO]])
+      await aprovar(quimica)
+      await contestar(aluno, quimica, 1, 1)
+
+      expect((await ficha(turma, aluno, a.deFisica)).contestacoes).toEqual([])
+      expect((await ficha(turma, aluno, dasDuas)).contestacoes).toEqual([await contestada(quimica, aluno, 1, 1, 'aberta')])
+    })
+
     it('a entrega enviada e corrigida em Química não aparece na ficha da professora só de Física; a das duas vê', async () => {
       const { turma, dasDuas, aluno } = await turmaDeDuasDisciplinas()
       const quimica = await aplicadaEEncerrada(turma, [[aluno, GABARITO_DE_TESTE]])
@@ -558,13 +893,39 @@ describe('a ficha do aluno', () => {
       expect([resposta.status, resposta.headers.get('cache-control')]).toEqual([200, 'no-store'])
     })
 
+    it('a ficha lê só as tentativas do aluno pedido: a consulta delas leva o id dele', async () => {
+      const turma = await novaTurma(['Aluno Sintético Só Dele', 'Aluna Sintética Colega'])
+      const [aluno, colega] = turma.alunos as [TestSessao, TestSessao]
+      await aplicadaEEncerrada(turma, [[aluno, GABARITO_DE_TESTE], [colega, GABARITO_DE_TESTE]])
+      const consultas: { texto: string; valores: unknown[] }[] = []
+      const banco = drizzle({ client: bancada.pool, casing: 'snake_case', logger: { logQuery: (texto, valores) => consultas.push({ texto, valores }) } }) as unknown as Database
+      await comoPessoa(a, a.professora, 'professor', () => new FichaService(banco).read(turma.id, aluno.usuarioId))
+
+      const dasTentativas = consultas.filter((consulta) => consulta.texto.includes('from "tentativa_atividade"'))
+      expect(dasTentativas).toHaveLength(1)
+      expect(dasTentativas[0]?.valores).toContain(aluno.usuarioId)
+    })
+
     it('os fatos são lidos numa transação repeatable read, read only', async () => {
       const turma = await novaTurma(['Aluno Sintético Transação'])
+      const [aluno] = turma.alunos as [TestSessao]
+      // Com uma contestação, a leitura chega às consultas dela e às das correções do gabarito.
+      const aplicacao = await aplicadaEEncerrada(turma, [[aluno, TUDO_ERRADO]])
+      await aprovar(aplicacao)
+      await contestar(aluno, aplicacao, 1, 1)
       const consultas: string[] = []
-      const banco = drizzle({ client: bancada.pool, casing: 'snake_case', logger: { logQuery: (consulta) => consultas.push(consulta) } }) as unknown as Database
-      await comoPessoa(a, a.professora, 'professor', () => new FichaService(banco).read(turma.id, turma.alunos[0]?.usuarioId ?? ''))
+      // Com uma conexão só, a consulta que saísse da transação esperaria a conexão que a transação segura, e o pedido cairia.
+      const pool = createPool({ url: urlDoBancoDeTeste(), maximoConexoes: 1, timeoutConexaoMs: 1_000, timeoutConsultaMs: 15_000 }, () => undefined)
+      try {
+        const banco = drizzle({ client: pool, casing: 'snake_case', logger: { logQuery: (consulta) => consultas.push(consulta) } }) as unknown as Database
+        await expect(comoPessoa(a, a.professora, 'professor', () => new FichaService(banco).read(turma.id, aluno.usuarioId))).resolves.toMatchObject({ contestacoes: [{ questao: 1, situacao: 'aberta' }] })
+      } finally {
+        await pool.end()
+      }
 
       expect([consultas[0], consultas.at(-1)]).toEqual(['begin isolation level repeatable read read only', 'commit'])
+      const das = (tabela: string) => consultas.filter((consulta) => consulta.includes(`from "${tabela}"`)).length
+      expect([das('contestacao_de_questao'), das('gabarito_corrigido')]).toEqual([1, 1])
     })
 
     it('a aprovação gravada com a leitura no meio não entra pela metade: a entrega diz esperando_voce e o acerto não está na ficha', async () => {

@@ -72,10 +72,18 @@ antiga dessas tentativas) são lidos na mesma transação; sem nenhuma tentativa
 aprovado em qualquer aplicação da atividade (o recorrigido pendente não a tira); sem aprovado, o pendente é `esperando_voce`; o
 rejeitado e o substituído não dizem nada. "Entregas desde `desde`" é a atividade com alguma aplicação fora das segundas chamadas
 aplicada em ou depois dele, a mesma regra de data da devida (`atividadesAplicadasDesde`, `packages/core`). Vínculo de aluno
-"recusado" não existe: a reivindicação recusada não cria vínculo, e a pessoa sem vínculo na turma é `NAO_ENCONTRADO`. O acerto e os
-lotes são lidos só do aluno; as tentativas, as das aplicações do (b), como na lista. `contestacoes` sai vazia e `truncada` falsa até
-a 6.0. O acerto não é cortado pelo `desde`, na lista nem na ficha (passo 1 (a) e passo 2 da §5): quem saiu e voltou à turma no mesmo
-ano tem o acerto aprovado de antes em `porHabilidade[]` e nos motivos; o `desde` corta só `entregas[]` e o `nao_enviou`.
+"recusado" não existe: a reivindicação recusada não cria vínculo, e a pessoa sem vínculo na turma é `NAO_ENCONTRADO`. O acerto, os
+lotes e, desde a 6.0, as tentativas são lidos só do aluno; as extensões continuam as das aplicações abertas. O acerto não é cortado
+pelo `desde`, na lista nem na ficha (passo 1 (a) e passo 2 da §5): quem saiu e voltou à turma no mesmo ano tem o acerto aprovado de
+antes em `porHabilidade[]` e nos motivos; o `desde` corta só `entregas[]` e o `nao_enviou`.
+
+**Fixado na 6.0**, na ficha: `contestacoes[]` são as do aluno nas aplicações do fato (b), sem corte pelo `desde`, cada uma lida com o
+gabarito do lote aprovado em que ele está naquela aplicação (a contestação nasce sobre um resultado aprovado) e com as correções do
+gabarito do artefato original: é o que `situacaoDaContestacao` compara. Saem as abertas primeiro, a criada por último na frente, e
+depois as decididas, da decisão mais recente para a mais antiga; no empate, a criada por último e então o id. Os tetos: as 60
+primeiras habilidades na ordem do código (a linha sem habilidade é a última); as 200 atividades mais recentes em cada habilidade e em
+`entregas[]`, que seguem em ordem de data; os `acertos` e o `total` da habilidade continuam os de todas as atividades; e as 700
+primeiras contestações na ordem acima, de que a consulta lê no máximo 701. `truncada` quando qualquer uma dessas listas foi cortada; `motivos[]` não tem teto.
 
 ## 5. Fluxo
 
@@ -201,7 +209,11 @@ Regras 10 (§5, §6), 20 (§7), 70 (§7b), 40 (`cenarios.md`), 80 (§7c), 50 (§
 
 ## 12. Premissas não verificadas
 
-⚠️ NÃO VERIFICADO: a ficha e `/evolucao` abaixo de 500 ms (45 alunos, 40 atividades).
+⚠️ NÃO VERIFICADO: `/evolucao` abaixo de 500 ms (45 alunos, 40 atividades).
+
+A ficha foi medida na 6.0 (05/12/2026), no mesmo pior caso e com 800 contestações do aluno: 20 a 33 ms, no banco de teste da máquina
+de desenvolvimento, medindo o service, sem o HTTP. O caso é `atencao.int.test.ts`, "a ficha de um aluno no mesmo pior caso". Abaixo
+dos 500 ms, sem índice novo; o plano das consultas dela não é conferido por caso.
 
 `/atencao` foi medida na 4.0 (04/12/2026): 54 a 125 ms no pior caso (45 alunos; 40 atividades de 20 questões, cada uma com a
 original corrigida e a segunda chamada aberta, 1.800 tentativas decididas pelo limite efetivo), no banco de teste da máquina de

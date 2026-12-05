@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { MedidorDeTeste } from '../../../../../tools/testes/metricas.ts'
 import { alunosComSessao, aplicarAtividade, aprovarOLote, criarAtividade, encerrarAtividade, responderProva, rotasDaAtividade, type RotasDaAtividade } from '../../../test/atividade.fixture.js'
 import { comoPessoa, montarEscolaComAssistente, PAPEL_DE_REDE, vincularProfessor, type EscolaComAssistente } from '../../../test/escola-assistente.fixture.js'
+import { semearContestacao } from '../../../test/gabarito.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../../test/sessao.fixture.js'
 import { subirApi, type TestApi } from '../../../test/test-api.js'
 import { AtencaoRepository } from './atencao.repository.js'
@@ -13,7 +14,7 @@ import { AtencaoService } from './atencao.service.js'
 import { FichaService } from './ficha.service.js'
 
 /**
- * O isolamento de "Atenção na turma" (atencao-na-turma, 3.0 e 5.0; regra 10; cenários §2), na lista e na ficha: outra escola, outro ano, professor sem vínculo `confirmado`, outro papel e id malformado respondem como a turma inexistente; na ficha, também a pessoa
+ * O isolamento de "Atenção na turma" (atencao-na-turma, 3.0, 5.0 e 6.0; regra 10; cenários §2), na lista e na ficha: outra escola, outro ano, professor sem vínculo `confirmado`, outro papel e id malformado respondem como a turma inexistente; na ficha, também a pessoa
  * que não é aluno da turma. Nas duas escolas há dado que a leitura mostraria (um lote aprovado, uma tentativa e um aluno sem envio): o vazio de um caso não é falta de dado.
  */
 describe('o isolamento da atenção na turma', () => {
@@ -147,7 +148,10 @@ describe('o isolamento da atenção na turma', () => {
       vinculosDoAluno: (repositorio) => repositorio.vinculosDoAluno(b.turma, b.aluno.usuarioId),
       'acertos de um aluno': (repositorio) => repositorio.acertos(b.turma, [b.quimica], b.aluno.usuarioId),
       lotesDoAluno: (repositorio) => repositorio.lotesDoAluno([daB], b.aluno.usuarioId),
+      'tentativas de um aluno': (repositorio) => repositorio.tentativas([daB], b.aluno.usuarioId),
+      contestacoes: (repositorio) => repositorio.contestacoes([daB], b.aluno.usuarioId),
     }
+    await semearContestacao(bancada, b, daB, b.aluno, 1, 1)
     // Uma extensão na atividade lida e outra noutra aplicação da B: sem a primeira o vazio dos outros contextos seria falta de dado, e a segunda não volta.
     const [outra] = await sql<{ id: string }>('select id from atividade_aplicada where escola_id = $1 and id <> $2', [b.escolaId, daB])
     expect(outra, 'a semente da B precisa de uma segunda aplicação, além da lida').toBeDefined()
@@ -204,6 +208,49 @@ describe('o isolamento da atenção na turma', () => {
       expect(await comRegistro.lotesDoAluno([], c.aluno.usuarioId)).toEqual([])
       expect(consultas).toHaveLength(1)
     })
+  })
+
+  it('no repository, as contestações e as tentativas de um aluno são as dele, só das aplicações pedidas; sem aplicação, as contestações e as extensões não consultam', async () => {
+    const c = await montarEscolaComAssistente(api, bancada)
+    const lida = await comDado(c)
+    const colega = await alunoNovo(c, c.turma, 'Aluno Sintético Colega')
+    const outra = await aplicarAtividade(rotas, c.professora, await criarAtividade(bancada, c), c.turma)
+    for (const aluno of [c.aluno, colega]) await responderProva(rotas, aluno, outra, [1])
+    await encerrarAtividade(rotas, c.professora, outra)
+    await aprovarOLote(rotas, c.professora, outra)
+    await semearContestacao(bancada, c, lida, c.aluno, 1, 1)
+    await semearContestacao(bancada, c, outra, c.aluno, 2, 2)
+    await semearContestacao(bancada, c, outra, colega, 3, 3)
+
+    await comoPessoa(c, c.professora, 'professor', async () => {
+      const consultas: string[] = []
+      const repositorio = new AtencaoRepository(drizzle({ client: bancada.pool, casing: 'snake_case', logger: { logQuery: (consulta) => consultas.push(consulta) } }) as unknown as Database)
+      const contestadas = async (aplicacoes: string[], alunoId: string) => (await repositorio.contestacoes(aplicacoes, alunoId)).map((contestacao) => [contestacao.atividadeAplicadaId, contestacao.questao])
+      expect(await contestadas([lida], c.aluno.usuarioId)).toEqual([[lida, 1]])
+      expect(await contestadas([outra], c.aluno.usuarioId)).toEqual([[outra, 2]])
+      expect(await contestadas([outra], colega.usuarioId)).toEqual([[outra, 3]])
+      const comTentativa = async (alunoId?: string) => new Set((await repositorio.tentativas([outra], alunoId)).map((tentativa) => tentativa.alunoId))
+      expect(await comTentativa()).toEqual(new Set([c.aluno.usuarioId, colega.usuarioId]))
+      expect(await comTentativa(colega.usuarioId)).toEqual(new Set([colega.usuarioId]))
+      // O aluno tem tentativa em três aplicações da turma: só a pedida volta.
+      expect((await repositorio.tentativas([outra], c.aluno.usuarioId)).map((tentativa) => tentativa.atividadeAplicadaId)).toEqual([outra])
+
+      const antes = consultas.length
+      expect(await repositorio.contestacoes([], c.aluno.usuarioId)).toEqual([])
+      expect(await repositorio.extensoes([])).toEqual([])
+      expect(consultas).toHaveLength(antes)
+    })
+  })
+
+  it('no repository, os vínculos do aluno na turma saem do mais antigo para o mais novo, pela criação e não pela ordem em que foram gravados', async () => {
+    const c = await montarEscolaComAssistente(api, bancada)
+    const voltou = await alunoNovo(c, c.turma, 'Aluno Sintético Voltou')
+    await sql(`update vinculo set estado = 'encerrado', motivo_encerramento = 'realocacao', encerrado_em = now(), criado_em = now() - interval '1 day' where usuario_id = $1 and turma_id = $2`, [voltou.usuarioId, c.turma])
+    // Gravado depois e com a criação mais antiga.
+    await sql(`insert into vinculo (escola_id, ano_letivo_id, usuario_id, turma_id, papel, estado, criado_por, decidido_em, criado_em) values ($1, $2, $3, $4, 'aluno', 'confirmado', $5, now(), now() - interval '2 days')`, [c.escolaId, c.anoLetivoId, voltou.usuarioId, c.turma, c.coordenacao.usuarioId])
+
+    const lidos = await comoPessoa(c, c.professora, 'professor', () => new AtencaoRepository(bancada.banco).vinculosDoAluno(c.turma, voltou.usuarioId))
+    expect(lidos.map((vinculo) => vinculo.estado)).toEqual(['confirmado', 'encerrado'])
   })
 
   describe('a ficha', () => {

@@ -16,6 +16,8 @@ O nome do aluno, nas duas seções de Alunos, abre a ficha dele num `Sheet`, com
 - `.claude/rules/50` (item 7), `20` (itens 5, 9), `70` (item 7)
 - `apps/web/src/components/ui/overlays/Sheet.tsx` (`aoFechar`, `focoDeReserva`); uso em `areas/aluno/contestacao/Contestar.tsx:48`
 - `apps/web/src/components/SeletorDeEscola.tsx:70` e D87: a troca da escola ativa
+- Da 6.0 (`conformidade-reviewer`), em `FichaDoAluno`: a contestação aparece como fato, sem texto que sugira consequência e
+  sem parecer motivo de atenção
 
 ## Subtarefas
 

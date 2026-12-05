@@ -35,10 +35,10 @@
   - [x] 5.3 Rota com `no-store`
   - [x] 5.4 Testes: RF2, a corrida de `cenarios.md` §3, o isolamento
 
-- [ ] **6.0 — A ficha do aluno: as contestações e os tetos**
-  - [ ] 6.1 Fato (e), as contestações, sem justificativa nem quem decidiu
-  - [ ] 6.2 Tetos, cortados depois dos motivos
-  - [ ] 6.3 Testes: as contestações, os tetos, o isolamento do fato (e)
+- [x] **6.0 — A ficha do aluno: as contestações e os tetos**
+  - [x] 6.1 Fato (e), as contestações, sem justificativa nem quem decidiu
+  - [x] 6.2 Tetos, cortados depois dos motivos
+  - [x] 6.3 Testes: as contestações, os tetos, o isolamento do fato (e)
 
 - [ ] **7.0 — `GET /v1/turmas/:id/evolucao`: a evolução da turma, sem nome e com o piso de 3**
   - [ ] 7.1 Soma por habilidade e por atividade dos alunos na turma agora
