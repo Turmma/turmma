@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Locator, Page, Request, Route } from '@playwright/test'
 import type { DesempenhoDaTurmaResponse } from '../packages/shared/src/atividade/desempenho.ts'
 import { desempenhoSintetico, mockAssistenteApi, type AssistenteApiMock } from './support/assistente.ts'
+import { semearAtencaoNaTurma, type TurmaComAtencao } from './support/atencao-db.ts'
 import { SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
 import { queryCache } from './support/query-cache.ts'
 import { principal } from './support/professor-flow.ts'
@@ -24,8 +25,9 @@ import { horizontalOverflow, seriousViolations } from './support/checks.ts'
  * de nomes em ordem de nome, com os acertos das correções aprovadas, quem saiu da turma, o que fica na memória da aba, o
  * isolamento e os 360 px. A sessão, a turma e os alunos são os de verdade (a lista vem de `GET /v1/turmas/:id/alunos`); o
  * desempenho aprovado é o da API simulada do Assistente. Os pedidos de nome da aba estão em `pedidos.spec.ts`, e o recomeço da
- * segunda pessoa na mesma aba, no caso de recomeço de `professor-sino.spec.ts`. Cada caso entra pela API e paga uma carga de
- * página só: o portão reprova caso alterado acima de 15 s. Nomes e e-mails inventados pelo teste.
+ * segunda pessoa na mesma aba, no caso de recomeço de `professor-sino.spec.ts`, o de "Precisam de atenção" (atencao-na-turma,
+ * 9.0) junto. A atenção é lida sempre da API de verdade, sobre a semente de `support/atencao-db.ts`. Cada caso entra pela API e paga
+ * uma carga de página só: o portão reprova caso alterado acima de 15 s. Nomes e e-mails inventados pelo teste.
  */
 
 const TURMA_INDISPONIVEL = 'Esta turma não está disponível para você agora'
@@ -88,15 +90,28 @@ function desempenhoDe(turmaId: string, alunos: ReadonlyArray<{ alunoId: string; 
   }
 }
 
-/** Os pedidos da aba à lista de nomes de uma turma, vistos por quem os faz. */
-function vigiarALista(page: Page): { readonly turmas: string[] } {
+/** Os pedidos da aba à lista de nomes (`turmas`) e à de quem precisa de atenção (`daAtencao`), pela turma pedida, vistos por quem os faz. */
+function vigiarALista(page: Page): { readonly turmas: string[]; readonly daAtencao: string[] } {
   const turmas: string[] = []
+  const daAtencao: string[] = []
   page.on('request', (pedido: Request) => {
-    const achado = /^\/v1\/turmas\/([^/]+)\/alunos$/.exec(new URL(pedido.url()).pathname)
-    if (achado?.[1] !== undefined) turmas.push(achado[1])
+    const achado = /^\/v1\/turmas\/([^/]+)\/(alunos|atencao)$/.exec(new URL(pedido.url()).pathname)
+    if (achado?.[1] !== undefined) (achado[2] === 'alunos' ? turmas : daAtencao).push(achado[1])
   })
-  return { turmas }
+  return { turmas, daAtencao }
 }
+
+/**
+ * O fim do pedido a `caminho`: o que a web abortou falha, o que foi solto termina. Peça **antes** de o pedido sair do ar. Sem esperar por ele, a leitura do cache logo depois de soltar o pedido
+ * segurado passaria antes de a resposta chegar ou cair.
+ */
+function fimDoPedido(page: Page, caminho: string): Promise<Request> {
+  const eDele = (pedido: Request): boolean => new URL(pedido.url()).pathname === caminho
+  return Promise.race([page.waitForEvent('requestfinished', eDele), page.waitForEvent('requestfailed', eDele)])
+}
+
+/** As consultas de quem precisa de atenção no cache da aba. */
+const daAtencaoNoCache = async (page: Page) => (await queryCache(page)).filter((consulta) => JSON.stringify(consulta.chave).includes('atencao'))
 
 /**
  * A professora abre a aba Alunos de uma turma com seis alunos e o desempenho aprovado: Ana acertou tudo, Álvaro metade, o primeiro João nada; Bruna está no desempenho sem lote aprovado; Zélia e o outro João nem constam
@@ -205,9 +220,11 @@ test.describe('Alunos na turma aberta: a lista de nomes e os acertos', () => {
 
     await abrirJaEntrando(page, professora, enderecoDaAba(primeira))
     await expect(principal(page).getByRole('status').filter({ hasText: 'Carregando os alunos da turma…' })).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    const fim = fimDoPedido(page, `/v1/turmas/${primeira.turmaId}/alunos`)
     await irPara(page, enderecoDaAba(segunda))
     await expect(linhaDe(page, `Aluno da segunda ${marca}`)).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
     abrir()
+    await fim
     // Ao trocar de turma a web cancela a leitura da primeira (o `signal` da consulta), e o navegador a aborta antes de a resposta chegar: o
     // que o caso prova é que, com a leitura solta, a segunda não mostra nome da primeira, e a primeira, que já saiu da tela, não deixa nome no cache.
     await expect.poll(async () => JSON.stringify(await queryCache(page)), { timeout: 5_000 }).not.toContain(`Aluno da primeira ${marca}`)
@@ -241,6 +258,96 @@ test.describe('Alunos na turma aberta: a lista de nomes e os acertos', () => {
     const umaLinha = await itens.filter({ hasText: 'Bia Sintética' }).locator('> div:first-child').evaluate((elemento) => elemento.getBoundingClientRect().height)
     expect(altura).toBeGreaterThan(umaLinha)
     expect(await seriousViolations(page)).toEqual([])
+  })
+})
+
+const regiaoDaAtencao = (page: Page): Locator => principal(page).getByRole('region', { name: 'Precisam de atenção' })
+const NINGUEM_EM_ATENCAO = 'Ninguém precisa de atenção agora'
+
+/** Os alunos de "Precisam de atenção", na ordem da tela, cada um com os motivos escritos. */
+function quemPrecisa(page: Page): Promise<{ nome: string; motivos: string[] }[]> {
+  return regiaoDaAtencao(page)
+    .locator('ul[aria-label="Alunos que precisam de atenção"] > li')
+    .evaluateAll((itens) => itens.map((item) => ({ nome: item.querySelector(':scope > p')?.textContent ?? '', motivos: [...item.querySelectorAll(':scope > ul > li')].map((motivo) => motivo.textContent ?? '') })))
+}
+
+/**
+ * A professora de Matemática com a turma confirmada e a semente de quem precisa de atenção nela, tudo no banco: a lista que a tela mostra é a que a API calcula. O primeiro caso lê tudo da API de
+ * verdade; os outros simulam o resto da casca e os acertos (`mockAssistenteApi`, que não atende `/atencao`), pelo prazo de 15 s: a leitura simulada não passa pela rede limitada do perfil.
+ */
+async function prepararAtencao(opcoes: { readonly tituloDaProva?: string } = {}): Promise<{ readonly professora: EquipeDeTeste; readonly turma: AlocacaoDeTeste; readonly alunos: TurmaComAtencao; readonly marca: string }> {
+  const marca = randomUUID().slice(0, 8)
+  const professora = await criarEquipeComSenha()
+  const turma = await criarAlocacaoDoProfessor(professora.escolaId, professora.usuarioId, ['Matemática'])
+  await confirmarVinculosNoBanco(professora.escolaId, turma.vinculoIds)
+  const alunos = await semearAtencaoNaTurma(professora.escolaId, turma.turmaId, professora.usuarioId, { marca, ...opcoes })
+  return { professora, turma, alunos, marca }
+}
+
+test.describe('Alunos: "Precisam de atenção", com a API de verdade (atencao-na-turma, 9.0; RF1, RF5; D88)', () => {
+  test('quem precisa aparece em ordem de nome com cada motivo, o transferido e quem está em dia ficam fora, sem nota nem ranking; a 1366 × 768 a página fica parada', async ({ page }) => {
+    const { professora, turma, alunos } = await prepararAtencao()
+    const lista = vigiarALista(page)
+    await abrirJaEntrando(page, professora, enderecoDaAba(turma))
+
+    await expect(regiaoDaAtencao(page)).toContainText(alunos.soAbaixo, { timeout: SIGN_IN_TIMEOUT_MS })
+    // O controle do caso da turma alheia, abaixo: o vigia vê o pedido da atenção, e o cache a guarda com `atencao` na chave.
+    expect(lista.daAtencao).toEqual([turma.turmaId])
+    expect(await daAtencaoNoCache(page)).toHaveLength(1)
+    expect(await quemPrecisa(page)).toEqual([
+      { nome: alunos.comDoisMotivos, motivos: ['Abaixo da metade em EF07MA01: 3 de 8, em 2 atividades', 'Não enviou: Prova de frações'] },
+      { nome: alunos.soNaoEnviou, motivos: ['Não enviou: Prova de frações'] },
+      { nome: alunos.soAbaixo, motivos: ['Abaixo da metade em EF07MA01: 2 de 8, em 2 atividades'] },
+    ])
+    await expect(regiaoDaAtencao(page)).toContainText('Quem acertou menos da metade numa habilidade, em ao menos 2 atividades e 4 questões dela')
+    await expect(regiaoDaAtencao(page)).not.toContainText(alunos.transferido)
+    await expect(regiaoDaAtencao(page)).not.toContainText(alunos.emDia)
+    // O controle do "ficam fora": quem está em dia é aluno da turma, e a tabela o mostra.
+    await expect(linhaDe(page, alunos.emDia)).toBeVisible()
+    await expect(principal(page)).not.toContainText(VOCABULARIO_DE_NOTA)
+    await expect(principal(page)).not.toContainText(PALAVRAS_DE_RANKING)
+    await soOPainelDaAbaRola(page)
+  })
+
+  test('360 × 800: sem rolagem de lado, com o título de uma atividade comprido e sem espaço no motivo, e a aba não tem violação grave', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    await mockAssistenteApi(page)
+    const comprido = `Prova${'defraçõesequivalentes'.repeat(4)}`
+    const { professora, turma, alunos } = await prepararAtencao({ tituloDaProva: comprido })
+    await abrirJaEntrando(page, professora, enderecoDaAba(turma))
+
+    await expect(regiaoDaAtencao(page).getByRole('listitem').filter({ hasText: `Não enviou: ${comprido}` }).first()).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    await expect(regiaoDaAtencao(page)).toContainText(alunos.comDoisMotivos)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+    // O painel da aba também não rola de lado: o motivo comprido quebra dentro do cartão.
+    expect(await page.getByRole('tabpanel').evaluate((painel) => painel.scrollWidth - painel.clientWidth)).toBeLessThanOrEqual(0)
+    expect(await seriousViolations(page)).toEqual([])
+  })
+
+  test('resposta atrasada: a atenção da primeira turma, ainda a caminho quando a professora abre a segunda, não aparece nela nem fica no cache', async ({ page }) => {
+    await mockAssistenteApi(page)
+    const { professora, turma: primeira, marca } = await prepararAtencao()
+    const segunda = await criarAlocacaoDoProfessor(professora.escolaId, professora.usuarioId, ['Física'], `8ºB sintética ${marca}`)
+    await confirmarVinculosNoBanco(professora.escolaId, segunda.vinculoIds)
+    let abrir: () => void = () => undefined
+    const aberta = new Promise<void>((resolver) => {
+      abrir = resolver
+    })
+    await page.route(`**/v1/turmas/${primeira.turmaId}/atencao`, async (rota: Route) => {
+      await aberta
+      await rota.fallback().catch(() => undefined)
+    })
+
+    await abrirJaEntrando(page, professora, enderecoDaAba(primeira))
+    await expect(regiaoDaAtencao(page).getByRole('status').filter({ hasText: 'Carregando quem precisa de atenção…' })).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    const fim = fimDoPedido(page, `/v1/turmas/${primeira.turmaId}/atencao`)
+    await irPara(page, enderecoDaAba(segunda))
+    await expect(regiaoDaAtencao(page)).toContainText(NINGUEM_EM_ATENCAO, { timeout: SIGN_IN_TIMEOUT_MS })
+    abrir()
+    await fim
+    await expect.poll(async () => JSON.stringify(await daAtencaoNoCache(page)), { timeout: 5_000 }).not.toContain(marca)
+    await expect(regiaoDaAtencao(page)).toContainText(NINGUEM_EM_ATENCAO)
+    await expect(regiaoDaAtencao(page)).not.toContainText(/Sintétic/)
   })
 })
 
@@ -286,6 +393,9 @@ test.describe('Alunos: a turma de outra pessoa não lê a lista (regra 10, itens
       await expect(page.locator('body')).not.toContainText(alheia.turmaNome)
       for (const aluno of dela) await expect(page.locator('body')).not.toContainText(aluno.nome)
       expect(lista.turmas).not.toContain(alheia.turmaId)
+      // Nem quem precisa de atenção: nenhum pedido a `/atencao` saiu, e o cache não tem consulta dela.
+      expect(lista.daAtencao).toEqual([])
+      expect(await daAtencaoNoCache(page)).toEqual([])
       // A chave de uma consulta que falhou leva o id que a professora digitou no endereço (a da estrutura da turma, da 9.x): o que não
       // pode existir é dado da turma alheia, nem consulta da lista de nomes dela.
       const cache = await queryCache(page)

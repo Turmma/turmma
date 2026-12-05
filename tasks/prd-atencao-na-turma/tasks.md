@@ -55,13 +55,13 @@
   - [x] 8.5 `docs/interface.md` 1.7 (Hoje, sinais)
   - [x] 8.6 Testes: 1, 2 e 3 alunos
 
-- [ ] **9.0 — Alunos › "Precisam de atenção"**
-  - [ ] 9.1 Leitura de `/atencao` na web, sob `DESEMPENHO_QUERY_KEY`
-  - [ ] 9.2 A seção acima de "Por aluno", com a frase da regra e os motivos em texto
-  - [ ] 9.3 Estados carregando, vazio e erro
-  - [ ] 9.4 Semente coerente na vitrine
-  - [ ] 9.5 `docs/interface.md` 1.7 (Alunos)
-  - [ ] 9.6 Testes: tela, e2e contra a API real
+- [x] **9.0 — Alunos › "Precisam de atenção"**
+  - [x] 9.1 Leitura de `/atencao` na web, sob `DESEMPENHO_QUERY_KEY`
+  - [x] 9.2 A seção acima de "Por aluno", com a frase da regra e os motivos em texto
+  - [x] 9.3 Estados carregando, vazio e erro
+  - [x] 9.4 Semente coerente na vitrine
+  - [x] 9.5 `docs/interface.md` 1.7 (Alunos)
+  - [x] 9.6 Testes: tela, e2e contra a API real
 
 - [ ] **10.0 — A ficha do aluno, em `Sheet`, pelos dois caminhos**
   - [ ] 10.1 Leitura da ficha na web

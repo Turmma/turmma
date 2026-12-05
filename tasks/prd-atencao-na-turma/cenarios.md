@@ -133,6 +133,13 @@ fatos veem o mesmo instante. Mutação: `read committed` (a entrega diz `aprovad
 | Hoje, a evolução cai e os sinais não | o erro da seção com "Tentar de novo"; os sinais continuam | idem | um erro só para a aba |
 | Escola trocada no seletor com a ficha aberta (D87) | a ficha fecha | `AlunosDaTurma.test.tsx` | manter a ficha aberta |
 
+**Na lista (9.0, em `AlunosDaTurma.test.tsx`)**, além das quatro linhas de Atenção: o nome sai em texto (o botão é da 10.0); o
+vazio diz "Quem passar a cumprir a regra acima aparece aqui, com o motivo."; `truncada` diz "A lista mostra os 200 primeiros alunos
+em ordem de nome. Há mais alunos que precisam de atenção."; a ordem é a da API (mutação: a tela reordenar); a aprovação do lote relê,
+porque a chave é `['desempenho', 'atencao', turmaId]` (mutação: chave fora do prefixo, ou sem a turma); os nomes saem do cache com a
+aba (`gcTime: 0`); a releitura que falha deixa a lista; e o aluno que saiu com a senha provisória aberta sai também daqui. O recomeço
+da segunda professora na mesma aba está no caso de `e2e/professor-sino.spec.ts`: como caso próprio passava de metade do prazo.
+
 A 360 × 800 e a 1366 × 768, sem rolagem de lado e com alvos de 44 px nos nomes e no fechar da ficha: o e2e mede (`scrollWidth` e
 `boundingBox`), e cai com uma largura fixa ou um botão `sm`.
 
@@ -140,4 +147,6 @@ A 360 × 800 e a 1366 × 768, sem rolagem de lado e com alvos de 44 px nos nomes
 
 `e2e/professor-turma-alunos.spec.ts` (lista, ficha pelos dois caminhos, transferido) e `e2e/professor-turma-aberta.spec.ts` (Hoje
 com a evolução e o piso), contra a API real, nos perfis `chromebook` e `celular`. Semente sintética: duas atividades aprovadas em
-EF07MA01, uma encerrada sem envio de um aluno e um aluno transferido.
+EF07MA01, uma encerrada sem envio de um aluno e um aluno transferido. A semente é `e2e/support/atencao-db.ts` (9.0), a mesma da
+vitrine, numa turma de Matemática do 7º ano; a encerrada sem envio é uma terceira, a "Prova de frações", em EF07MA08. Na 9.0, o caso da lista lê tudo da API real; o de 360 px e o da resposta atrasada simulam o resto da casca
+e os acertos (`mockAssistenteApi`, que não atende `/atencao`: a atenção continua a real), pelo prazo de cada caso.

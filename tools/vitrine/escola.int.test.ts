@@ -45,13 +45,23 @@ describe('a escola da vitrine', () => {
          from conta c join usuario u on u.conta_id = c.id
          join vinculo v on v.usuario_id = u.id and v.escola_id = u.escola_id and v.papel = 'professor'
          join turma t on t.id = v.turma_id
-        where c.email = $1 and u.escola_id = $2`,
-      [vitrine.professora.email, vitrine.escola.id],
+        where c.email = $1 and u.escola_id = $2 and t.nome = $3`,
+      [vitrine.professora.email, vitrine.escola.id, vitrine.professora.turma],
     )
     expect(linhas).toHaveLength(1)
     expect(linhas[0]?.turma).toBe(vitrine.professora.turma)
     expect(linhas[0]?.estado).toBe('confirmado')
     expect(await verify(linhas[0]?.senhaHash ?? '', vitrine.professora.senha)).toBe(true)
+    // As turmas dela são duas, e só estas: a de Química e a de quem precisa de atenção.
+    const turmas = await consultar<{ turma: string }>(
+      `select distinct t.nome as turma
+         from conta c join usuario u on u.conta_id = c.id
+         join vinculo v on v.usuario_id = u.id and v.escola_id = u.escola_id and v.papel = 'professor'
+         join turma t on t.id = v.turma_id and t.escola_id = v.escola_id
+        where c.email = $1 and u.escola_id = $2`,
+      [vitrine.professora.email, vitrine.escola.id],
+    )
+    expect(turmas.map((linha) => linha.turma).sort()).toEqual([vitrine.professora.turma, vitrine.atencao?.turma].sort())
   })
 
   it('o aluno entra pela matrícula e pela senha entregues, na turma da professora, e não tem conta nem e-mail', async () => {
@@ -152,15 +162,55 @@ describe('a escola da vitrine', () => {
   })
 
   it('o lote aprovado da escola cheia tem o apresentado que o contrato lê: a tela Aprovar não responde 500 na vitrine', async () => {
-    const linhas = await consultar<{ apresentado: unknown }>('select apresentado from validacao_do_lote where escola_id = $1', [vitrine.escola.id])
-    // Química do 2ºB, Química do 2ºC e Física do 2ºB.
-    expect(linhas).toHaveLength(3)
-    for (const { apresentado } of linhas) {
+    const linhas = await consultar<{ apresentado: unknown; corrigidos: number }>(
+      'select v.apresentado, (select count(*)::int from correcao c where c.escola_id = v.escola_id and c.entrega_id = v.entrega_id) as corrigidos from validacao_do_lote v where v.escola_id = $1',
+      [vitrine.escola.id],
+    )
+    // Química do 2ºB, Química do 2ºC e Física do 2ºB, mais as três listas da turma com "Precisam de atenção".
+    expect(linhas).toHaveLength(6)
+    for (const { apresentado, corrigidos } of linhas) {
       // `validacaoParaATela` faz este mesmo `parse`: o que ele recusa, o `GET …/correcao` do lote aprovado devolve como 500.
       const lido = loteApresentadoSchema.parse(apresentado)
-      expect(lido.resumo.corrigidos).toBe(1)
+      expect(lido.resumo.corrigidos).toBe(corrigidos)
       expect(lido.resumo.porQuestao).toHaveLength(lido.resumo.questoes)
     }
+  })
+
+  it('a turma com "Precisam de atenção" é da professora, tem três listas aprovadas com as respostas batendo com cada correção, e o transferido está em outra turma', async () => {
+    const { atencao } = vitrine
+    expect(atencao).toBeDefined()
+    const daProfessora = await consultar<{ disciplina: string }>(
+      `select d.nome as disciplina from conta c join usuario u on u.conta_id = c.id
+         join vinculo v on v.usuario_id = u.id and v.escola_id = u.escola_id and v.papel = 'professor' and v.estado = 'confirmado'
+         join disciplina d on d.id = v.disciplina_id and d.escola_id = v.escola_id
+        where c.email = $1 and u.escola_id = $2 and v.turma_id = $3`,
+      [vitrine.professora.email, vitrine.escola.id, atencao?.turmaId],
+    )
+    expect(daProfessora).toEqual([{ disciplina: 'Matemática' }])
+    const correcoes = await consultar<{ acertos: number; certas: number; estado: string }>(
+      `select c.acertos, e.estado,
+              (select count(*)::int from resposta_atividade r
+                 where r.escola_id = c.escola_id and r.atividade_aplicada_id = c.atividade_aplicada_id and r.aluno_id = c.aluno_id
+                   and r.alternativa = (a.conteudo -> 'questoes' -> (r.questao - 1) ->> 'gabarito')::int) as certas
+         from correcao c
+         join entrega e on e.id = c.entrega_id and e.escola_id = c.escola_id
+         join atividade_aplicada ap on ap.id = c.atividade_aplicada_id and ap.escola_id = c.escola_id
+         join artefato a on a.id = ap.artefato_id and a.escola_id = ap.escola_id
+        where c.escola_id = $1 and e.turma_id = $2`,
+      [vitrine.escola.id, atencao?.turmaId],
+    )
+    // Cinco alunos na primeira e na segunda lista, dois na prova.
+    expect(correcoes).toHaveLength(12)
+    expect(correcoes.filter((correcao) => correcao.certas !== correcao.acertos || correcao.estado !== 'aprovada')).toEqual([])
+    const vinculos = await consultar<{ estado: string; aqui: boolean }>(
+      `select v.estado, v.turma_id = $2 as aqui from vinculo v join usuario u on u.id = v.usuario_id and u.escola_id = v.escola_id
+        where v.escola_id = $1 and u.nome = 'Elisa Sintética' order by v.estado`,
+      [vitrine.escola.id, atencao?.turmaId],
+    )
+    expect(vinculos).toEqual([
+      { estado: 'confirmado', aqui: false },
+      { estado: 'encerrado', aqui: true },
+    ])
   })
 
   it('sabe dizer quando a escola do arquivo já não existe no banco, que o portão recria', async () => {

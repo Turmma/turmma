@@ -168,6 +168,15 @@ travou"), `TurmaHoje.tsx` (`detalheDaHabilidade`), `e2e/professor-tutor.spec.ts:
 
 **Altura**: tudo no painel da aba, que já rola (RF22 da X3), e a ficha no `Sheet`; nenhuma peça calcula altura.
 
+**Fixado na 9.0** (a seção "Precisam de atenção"): a chave da consulta é `['desempenho', 'atencao', turmaId]`, sob
+`DESEMPENHO_QUERY_KEY`, com `gcTime: 0`. A falha usa o `ErrorState` de sempre, com a prop `mensagem` (o texto de `cenarios.md`
+§4 no lugar da mensagem do catálogo), e só aparece sem dado: a releitura que falha deixa a lista. A confirmação da senha
+provisória que acha o aluno fora da turma relê também a atenção. Sem ninguém, a descrição é "Quem passar a cumprir a regra acima
+aparece aqui, com o motivo."; a linha do corte é "A lista mostra os 200 primeiros alunos em ordem de nome. Há mais alunos que
+precisam de atenção.". A semente da vitrine e do e2e é `e2e/support/atencao-db.ts`: como a professora da vitrine dá Química no
+Ensino Médio, ela ganha uma turma de Matemática do 7º ano, com três listas aprovadas (duas em EF07MA01 e a "Prova de frações",
+em EF07MA08, que parte dos alunos não enviou) e um aluno transferido.
+
 ## 10. Testes
 
 `cenarios.md`.

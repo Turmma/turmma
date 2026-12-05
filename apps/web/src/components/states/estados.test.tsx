@@ -53,6 +53,12 @@ describe('EstadoErro', () => {
     expect(document.body.textContent).not.toContain('boom')
   })
 
+  it('com `mensagem`, é ela que o `alert` diz, no lugar da do catálogo, e o "Tentar de novo" continua', () => {
+    render(<ErrorState erro={ERRO} mensagem="Não foi possível carregar a lista. Tente de novo em instantes." aoTentarDeNovo={() => undefined} />)
+    expect(screen.getByRole('alert').textContent).toBe('Não foi possível carregar a lista. Tente de novo em instantes.')
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy()
+  })
+
   it('a caixa é de 2 px, nas famílias `erro` de hoje', () => {
     const { container } = render(<ErrorState erro={ERRO} aoTentarDeNovo={() => undefined} />)
     const classes = classesOf(container.firstElementChild as Element)
