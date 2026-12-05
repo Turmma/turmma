@@ -235,11 +235,33 @@ export async function apagarDadosDasEscolas(banco: Client, escolas: readonly str
   }
 }
 
+/**
+ * Apaga, numa transação só, o que as tabelas com FK para a escola guardam das escolas dadas e, depois, o que `apagarOResto` apagar (as
+ * próprias escolas entre isso). A primeira instrução trava as linhas das escolas (`for update`): o worker do ambiente de teste continua
+ * rodando (a `OrcamentoGauge` regrava o `orcamento_ia_do_mes` de toda escola a cada 5 min), e sem a trava ele grava de novo numa tabela
+ * que a limpeza já esvaziou, e o `delete from escola` cai na FK (esteira 47497247386). Com ela, o `insert` de fora espera o fim da
+ * limpeza (a conferência da FK pede a linha da escola) e falha por a escola não existir mais; o que já estava no meio termina antes, e é
+ * apagado junto. Se algo falhar, a transação é desfeita (`rollback`), nada sai pela metade, e o erro sobe.
+ */
+async function removerComAsEscolasTravadas(escolas: readonly string[], apagarOResto: (banco: Client) => Promise<void>): Promise<void> {
+  await comBanco(async (banco) => {
+    await banco.query('begin')
+    try {
+      await banco.query('select 1 from escola where id = any($1::uuid[]) for update', [escolas])
+      await apagarDadosDasEscolas(banco, escolas)
+      await apagarOResto(banco)
+      await banco.query('commit')
+    } catch (erro) {
+      await banco.query('rollback')
+      throw erro
+    }
+  })
+}
+
 /** Apaga o que `semearPainel` criou: tudo o que as tabelas com FK para a escola guardam dela (uso, convites, usuários, o que o worker gravou), as contas, as escolas e a rede. */
 export async function removerPainel(painel: PainelSemeado): Promise<void> {
   const escolas = painel.escolas.map((escola) => escola.id)
-  await comBanco(async (banco) => {
-    await apagarDadosDasEscolas(banco, escolas)
+  await removerComAsEscolasTravadas(escolas, async (banco) => {
     await banco.query('delete from conta where id = any($1::uuid[])', [painel.contas])
     await banco.query('delete from escola where id = any($1::uuid[])', [escolas])
     await banco.query('delete from rede where id = $1', [painel.redeId])
@@ -306,8 +328,7 @@ export async function semearEscolaDoConvite(estado: 'sem_convite' | 'pendente'):
 
 /** Apaga a escola `sem_convite` que o teste só precisava ter no banco, e a rede dela: sem conta, usuário nem convite. */
 export async function removerEscolaSemConvite(escola: EscolaDoConvite): Promise<void> {
-  await comBanco(async (banco) => {
-    await apagarDadosDasEscolas(banco, [escola.id])
+  await removerComAsEscolasTravadas([escola.id], async (banco) => {
     await banco.query('delete from escola where id = $1', [escola.id])
     await banco.query('delete from rede where id = $1', [escola.redeId])
   })

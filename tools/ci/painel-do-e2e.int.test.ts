@@ -4,6 +4,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { apagarDadosDasEscolas, removerEscolaSemConvite, removerPainel, semearEscolaDoConvite, semearPainel } from '../../e2e/support/painel.ts'
 import { urlDoBancoDeTeste } from './compose.ts'
 
+/** O `SQLSTATE` do `insert` que aponta para uma escola que não existe mais. */
+const VIOLACAO_DE_CHAVE_ESTRANGEIRA = '23503'
+/** O `SQLSTATE` do parâmetro que não vira `uuid`. */
+const TEXTO_QUE_NAO_E_UUID = '22P02'
+/** Quanto se espera uma conexão aparecer parada na trava: a limpeza do painel apaga dezenas de tabelas antes de chegar nela. */
+const PRAZO_DA_TRAVA_MS = 15_000
+
 /**
  * A limpeza do seed do painel do e2e (`e2e/support/painel.ts`) com o que o ambiente deixa nas escolas sintéticas: o
  * `job_registro` (rotina de escola, `escola_id` preenchido), o `expurgo_execucao` (o que o job do expurgo grava ao rodar) e o
@@ -69,6 +76,108 @@ describe('a limpeza do painel do e2e com o que o ambiente grava na escola (job, 
     }
     return comLinha
   }
+
+  /**
+   * A limpeza com a medida do orçamento no meio dela. A `OrcamentoGauge` (worker-lote, a cada 5 min) regrava o retrato do mês de
+   * **toda** escola, e pode chegar a uma escola semeada depois de a limpeza já ter apagado o `orcamento_ia_do_mes` dela e antes do
+   * `delete from escola` (esteira 47497247386). Para a medida cair sempre nessa janela, o teste segura a linha `linhaSegurada`, que a
+   * limpeza só apaga depois do orçamento: ela para ali, a medida grava (ou espera na trava da escola), e o teste solta. Devolve como
+   * cada uma terminou: a limpeza, `limpou` ou a mensagem do erro; a medida, `gravou` ou o código do erro do Postgres.
+   *
+   * A escola medida **não pode ter retrato ainda**: com a linha lá, o `on conflict` esperaria a limpeza pela própria linha que ela
+   * apagou na transação, e o caso passaria sem a trava na escola. O que a trava segura é a primeira gravação (e a de qualquer
+   * tabela filha sem linha a disputar).
+   */
+  async function limparComAMedidaNoMeio(escolaId: string, linhaSegurada: { tabela: 'conta' | 'usuario'; id: string }, limpar: () => Promise<void>): Promise<{ limpeza: string; medida: string }> {
+    const segurador = new Client({ connectionString: urlDoBancoDeTeste() })
+    const medidor = new Client({ connectionString: urlDoBancoDeTeste() })
+    await segurador.connect()
+    await medidor.connect()
+    try {
+      await segurador.query('begin')
+      await segurador.query(`select 1 from ${linhaSegurada.tabela} where id = $1 for update`, [linhaSegurada.id])
+      const { rows: doSegurador } = await segurador.query<{ pid: number }>('select pg_backend_pid() as pid')
+      const { rows: doMedidor } = await medidor.query<{ pid: number }>('select pg_backend_pid() as pid')
+      const limpeza = limpar().then(
+        () => 'limpou',
+        (erro: Error) => erro.message,
+      )
+      await expect.poll(async () => (await banco.query('select 1 from pg_stat_activity where $1 = any(pg_blocking_pids(pid))', [doSegurador[0]?.pid])).rowCount, { timeout: PRAZO_DA_TRAVA_MS }).toBe(1)
+
+      let terminou = false
+      const medida = medidor
+        .query(
+          `insert into orcamento_ia_do_mes (escola_id, mes, alunos_ativos, teto_percentual, origem_do_valor) values ($1, date_trunc('month', now())::date, 0, 200, 'nenhuma')
+           on conflict (escola_id, mes) do update set atualizado_em = now()`,
+          [escolaId],
+        )
+        .then(
+          () => 'gravou',
+          (erro: { code?: string }) => erro.code ?? 'sem código',
+        )
+        .finally(() => {
+          terminou = true
+        })
+      const esperando = async (): Promise<boolean> => (await banco.query('select 1 where cardinality(pg_blocking_pids($1)) > 0', [doMedidor[0]?.pid])).rowCount === 1
+      await expect.poll(async () => terminou || (await esperando()), { timeout: PRAZO_DA_TRAVA_MS }).toBe(true)
+      await segurador.query('commit')
+      return { limpeza: await limpeza, medida: await medida }
+    } finally {
+      // O `end` desfaz a transação que ainda estiver aberta, e solta quem esperava nela.
+      await segurador.end()
+      await medidor.end()
+    }
+  }
+
+  it('removerPainel não cai na FK quando a medida do orçamento grava numa escola semeada no meio da limpeza: ela espera a limpeza e não acha mais a escola', async () => {
+    const painel = await semearPainel('nenhum')
+    const ids = painel.escolas.map((escola) => escola.id)
+    expect(await contar('orcamento_ia_do_mes', ids)).toBe(0)
+
+    const fim = await limparComAMedidaNoMeio(ids[0] as string, { tabela: 'conta', id: painel.contas[0] as string }, () => removerPainel(painel))
+
+    expect(fim).toEqual({ limpeza: 'limpou', medida: VIOLACAO_DE_CHAVE_ESTRANGEIRA })
+    expect(await contar('escola', ids)).toBe(0)
+    expect(await tabelasComLinhaDeEscola(ids)).toEqual([])
+  })
+
+  it('removerEscolaSemConvite não cai na FK quando a medida do orçamento grava na escola no meio da limpeza', async () => {
+    const escola = await semearEscolaDoConvite('sem_convite')
+    expect(await contar('orcamento_ia_do_mes', [escola.id])).toBe(0)
+    // Um usuário na escola só para o teste ter onde parar a limpeza depois do orçamento: o `usuario` sai depois das tabelas que apontam para ele.
+    const { rows: contas } = await banco.query<{ id: string }>('insert into conta (email) values ($1) returning id', [`limpeza-${crypto.randomUUID()}@educa.invalid`])
+    const contaId = contas[0]?.id as string
+    try {
+      const { rows: usuarios } = await banco.query<{ id: string }>("insert into usuario (escola_id, conta_id, papel, nome) values ($1, $2, 'coordenador', 'Coordenadora sintética da limpeza') returning id", [escola.id, contaId])
+
+      const fim = await limparComAMedidaNoMeio(escola.id, { tabela: 'usuario', id: usuarios[0]?.id as string }, () => removerEscolaSemConvite(escola))
+
+      expect(fim).toEqual({ limpeza: 'limpou', medida: VIOLACAO_DE_CHAVE_ESTRANGEIRA })
+      expect(await contar('escola', [escola.id])).toBe(0)
+      expect(await tabelasComLinhaDeEscola([escola.id])).toEqual([])
+    } finally {
+      // A conta é do caso, e a limpeza testada não a apaga. Com ela quebrada, o usuário ainda aponta para a conta e a escola continua lá: saem junto.
+      await apagarDadosDasEscolas(banco, [escola.id])
+      await banco.query('delete from escola where id = $1', [escola.id])
+      await banco.query('delete from rede where id = $1', [escola.redeId])
+      await banco.query('delete from conta where id = $1', [contaId])
+    }
+  })
+
+  it('removerPainel que falha no fim devolve o erro e desfaz tudo: nenhuma escola nem linha dela sai pela metade', async () => {
+    const painel = await semearPainel('nenhum')
+    const ids = painel.escolas.map((escola) => escola.id)
+    await trabalhoDoWorker(ids[0] as string)
+
+    // O `delete from rede` é a última instrução: com um id que o Postgres recusa, tudo antes dele já rodou dentro da transação.
+    await expect(removerPainel({ ...painel, redeId: 'rede-que-nao-e-uuid' })).rejects.toMatchObject({ code: TEXTO_QUE_NAO_E_UUID })
+
+    expect(await contar('escola', ids)).toBe(30)
+    expect(await contar('orcamento_ia_do_mes', ids)).toBe(1)
+
+    await removerPainel(painel)
+    expect(await contar('escola', ids)).toBe(0)
+  })
 
   it('removerPainel apaga as escolas semeadas, com os jobs, as linhas de expurgo, o orçamento do mês e a sessão que o ambiente gravou nelas, e só elas', async () => {
     const painel = await semearPainel('nenhum')
