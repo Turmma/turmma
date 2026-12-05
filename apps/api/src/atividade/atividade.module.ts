@@ -10,6 +10,7 @@ import { ExtensaoService } from './atividade-aplicada/extensao.service.js'
 import { SegundaChamadaService } from './atividade-aplicada/segunda-chamada.service.js'
 import { AtencaoController } from './atencao/atencao.controller.js'
 import { AtencaoService } from './atencao/atencao.service.js'
+import { FichaService } from './atencao/ficha.service.js'
 import { ContestacaoController, RecusaDaContestacaoController } from './contestacao/contestacao.controller.js'
 import { ContestacaoService } from './contestacao/contestacao.service.js'
 import { CorrecaoService } from './correcao/correcao.service.js'
@@ -68,6 +69,7 @@ const SORTEADOR_DA_PROVA = Symbol('SORTEADOR_DA_PROVA')
     { provide: MinhaAtividadeService, useFactory: (banco: Database, sorteador: Sorteador) => new MinhaAtividadeService(banco, sorteador), inject: [DB, SORTEADOR_DA_PROVA] },
     { provide: DesempenhoService, useFactory: (banco: Database) => new DesempenhoService(banco), inject: [DB] },
     { provide: AtencaoService, useFactory: (banco: Database) => new AtencaoService(banco), inject: [DB] },
+    { provide: FichaService, useFactory: (banco: Database) => new FichaService(banco), inject: [DB] },
     { provide: ContestacaoService, useFactory: (banco: Database) => new ContestacaoService(banco), inject: [DB] },
     RotasDeProvaGuard,
   ],

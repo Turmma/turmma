@@ -465,7 +465,7 @@ export { comOGabarito, gabaritoCorrigidoEm, gabaritoDesatualizado, gabaritoDoArt
 export type { CorrecaoDatada, RegistroDoGabarito } from './atividade/gabarito.js'
 export { GabaritoRepository } from './atividade/gabarito.repository.js'
 export { situacaoDaContestacao } from './atividade/situacao-da-contestacao.js'
-export { abaixoDaMetade, atividadesDevidas } from './atividade/atencao.js'
+export { abaixoDaMetade, atividadesAplicadasDesde, atividadesDevidas } from './atividade/atencao.js'
 export type { AcertoNaAtividade, AplicacaoDaAtividade, HabilidadeAbaixoDaMetade } from './atividade/atencao.js'
 export { envioDaTentativa, venceu } from './atividade/envio-da-tentativa.js'
 export type { TentativaDoEnvio } from './atividade/envio-da-tentativa.js'

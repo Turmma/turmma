@@ -123,6 +123,9 @@ export async function copiarArtefatoParaOAnoAnterior(bancada: SessaoFixtures, es
   return { artefatoId: original, adaptadaId, entregaId }
 }
 
+/** `rede` está na matriz de permissão e não é papel de usuário: não há rota nem sessão dela. É para provar que o service chamado direto a recusa pelo alcance. */
+export const PAPEL_DE_REDE = 'rede' as unknown as PapelDeUsuario
+
 /** O contexto que a `SessaoGuard` gravaria para esta pessoa: é nele que um service chamado direto roda, como numa rota. */
 export function comoPessoa<T>(escola: EscolaComAssistente, sessao: TestSessao, papel: PapelDeUsuario, funcao: () => T): T {
   const contexto: RequestContext = { requisicaoId: randomUUID(), escolaId: escola.escolaId, usuarioId: sessao.usuarioId, papel, sessaoId: sessao.sessaoId, anoLetivoId: escola.anoLetivoId }

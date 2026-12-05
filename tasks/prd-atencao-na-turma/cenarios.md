@@ -93,6 +93,13 @@ que o limite decida (enviada, sem limite base ou de aplicação encerrada) nem a
 o caso "45 alunos e 40 atividades de 20 questões", que imprime a duração e confere o plano de cada consulta que a leitura manda ao
 banco, pelo texto e pelos parâmetros tirados do registro de consultas do drizzle.
 
+Na ficha (5.0, `apps/api/src/atividade/atencao/ficha.int.test.ts`, e o alcance em `atencao-isolamento.int.test.ts`) há casos além
+das linhas acima: com a original e a adaptada enviadas, `enviadaEm` é a hora conhecida mais tarde, e a entrega sem hora não a apaga;
+o lote rejeitado dá correção nenhuma; quem saiu e voltou tem a ficha inteira, com o `desde` do vínculo atual nas entregas e o acerto
+aprovado de antes em `porHabilidade[]` e nos motivos; a turma sem aplicação
+dá a ficha vazia; e, no repository, os lotes de um aluno são os dele e só os das aplicações pedidas. O vínculo de aluno "recusado"
+da linha do RF2 não é um estado: a reivindicação recusada não cria vínculo, e o caso é o da pessoa sem vínculo na turma.
+
 ## 2. Isolamento e alcance
 
 Nas três rotas, cada caso responde `NAO_ENCONTRADO` igual ao id inexistente.

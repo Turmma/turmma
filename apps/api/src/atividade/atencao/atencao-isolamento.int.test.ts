@@ -1,18 +1,20 @@
-import { DomainException, runInContext, type RequestContext } from '@educa/core'
-import { atencaoDaTurmaResponseSchema, ErrorCode, type PapelDeUsuario } from '@educa/shared'
+import { DomainException, runInContext, type Database, type RequestContext } from '@educa/core'
+import { atencaoDaTurmaResponseSchema, ErrorCode, fichaDoAlunoResponseSchema, type PapelDeUsuario } from '@educa/shared'
+import { drizzle } from 'drizzle-orm/node-postgres'
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { MedidorDeTeste } from '../../../../../tools/testes/metricas.ts'
-import { aplicarAtividade, aprovarOLote, criarAtividade, encerrarAtividade, responderProva, rotasDaAtividade, type RotasDaAtividade } from '../../../test/atividade.fixture.js'
-import { comoPessoa, montarEscolaComAssistente, vincularProfessor, type EscolaComAssistente } from '../../../test/escola-assistente.fixture.js'
+import { alunosComSessao, aplicarAtividade, aprovarOLote, criarAtividade, encerrarAtividade, responderProva, rotasDaAtividade, type RotasDaAtividade } from '../../../test/atividade.fixture.js'
+import { comoPessoa, montarEscolaComAssistente, PAPEL_DE_REDE, vincularProfessor, type EscolaComAssistente } from '../../../test/escola-assistente.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../../test/sessao.fixture.js'
 import { subirApi, type TestApi } from '../../../test/test-api.js'
 import { AtencaoRepository } from './atencao.repository.js'
 import { AtencaoService } from './atencao.service.js'
+import { FichaService } from './ficha.service.js'
 
 /**
- * O isolamento de "Atenção na turma" (atencao-na-turma, 3.0; regra 10; cenários §2): outra escola, outro ano, professor sem vínculo `confirmado`, outro papel e id malformado respondem como a turma inexistente. Nas duas escolas há dado que a leitura
- * mostraria (um lote aprovado, uma tentativa e um aluno sem envio): o vazio de um caso não é falta de dado.
+ * O isolamento de "Atenção na turma" (atencao-na-turma, 3.0 e 5.0; regra 10; cenários §2), na lista e na ficha: outra escola, outro ano, professor sem vínculo `confirmado`, outro papel e id malformado respondem como a turma inexistente; na ficha, também a pessoa
+ * que não é aluno da turma. Nas duas escolas há dado que a leitura mostraria (um lote aprovado, uma tentativa e um aluno sem envio): o vazio de um caso não é falta de dado.
  */
 describe('o isolamento da atenção na turma', () => {
   const bancada = new SessaoFixtures()
@@ -27,19 +29,33 @@ describe('o isolamento da atenção na turma', () => {
   const sql = async <Registro extends Record<string, unknown>>(texto: string, valores: unknown[] = []): Promise<Registro[]> => (await bancada.pool.query(texto, valores)).rows as Registro[]
   const NAO_ENCONTRADO = { status: 404, codigo: 'NAO_ENCONTRADO' }
 
-  async function ler(sessao: TestSessao, turmaId: string): Promise<{ status: number; codigo: string | undefined; corpo: Record<string, unknown> }> {
-    const resposta = await rotas.pedir(sessao, 'GET', `/v1/turmas/${turmaId}/atencao`)
+  const daLista = (turmaId: string) => `/v1/turmas/${turmaId}/atencao`
+  const daFicha = (turmaId: string, alunoId: string) => `/v1/turmas/${turmaId}/alunos/${alunoId}/ficha`
+
+  async function pedir(sessao: TestSessao, caminho: string): Promise<{ status: number; codigo: string | undefined; corpo: Record<string, unknown> }> {
+    const resposta = await rotas.pedir(sessao, 'GET', caminho)
     return { status: resposta.status, codigo: resposta.corpo.erro?.codigo, corpo: resposta.corpo }
   }
 
-  /** A recusa é a da turma que não existe: mesmo status, mesmo código e mesma mensagem, para a mesma pessoa. */
-  async function recusadaComoInexistente(sessao: TestSessao, turmaId: string): Promise<void> {
+  const ler = (sessao: TestSessao, turmaId: string) => pedir(sessao, daLista(turmaId))
+
+  /** A recusa é a do que não existe: mesmo status, mesmo código e mesma mensagem, para a mesma pessoa. */
+  async function respondeComoOInexistente(sessao: TestSessao, caminho: string, doInexistente: string): Promise<void> {
     const semRequisicao = (corpo: Record<string, unknown>) => ({ ...(corpo['erro'] as Record<string, unknown>), requisicaoId: undefined })
-    const alvo = await ler(sessao, turmaId)
-    const inexistente = await ler(sessao, randomUUID())
+    const alvo = await pedir(sessao, caminho)
+    const inexistente = await pedir(sessao, doInexistente)
     expect({ status: alvo.status, codigo: alvo.codigo }).toEqual(NAO_ENCONTRADO)
     expect(alvo.status).toBe(inexistente.status)
     expect(semRequisicao(alvo.corpo)).toEqual(semRequisicao(inexistente.corpo))
+  }
+
+  const recusadaComoInexistente = (sessao: TestSessao, turmaId: string) => respondeComoOInexistente(sessao, daLista(turmaId), daLista(randomUUID()))
+  const fichaRecusada = (sessao: TestSessao, turmaId: string, alunoId: string) => respondeComoOInexistente(sessao, daFicha(turmaId, alunoId), daFicha(randomUUID(), randomUUID()))
+  /** O aluno que a ficha devolveu, com status 200. */
+  async function fichaLida(sessao: TestSessao, turmaId: string, alunoId: string): Promise<string> {
+    const resposta = await pedir(sessao, daFicha(turmaId, alunoId))
+    expect({ status: resposta.status, codigo: resposta.codigo }).toEqual({ status: 200, codigo: undefined })
+    return fichaDoAlunoResponseSchema.parse(resposta.corpo).aluno.id
   }
 
   /** Uma atividade da turma da escola, respondida toda errada pelo aluno, encerrada e aprovada, e outra encerrada sem envio. */
@@ -115,8 +131,7 @@ describe('o isolamento da atenção na turma', () => {
   it('chamado direto, o service recusa coordenação, aluno e rede mesmo para quem tem o vínculo de professor na turma', async () => {
     const lerComo = (papel: PapelDeUsuario) => comoPessoa(a, a.professora, papel, () => new AtencaoService(bancada.banco).read(a.turma))
     expect((await lerComo('professor')).alunos.map((aluno) => aluno.alunoId)).toEqual([a.aluno.usuarioId])
-    // `rede` está na matriz e não é papel de usuário: não há rota nem sessão dela, e a recusa é a do alcance.
-    for (const papel of ['coordenador', 'aluno', 'rede' as unknown as PapelDeUsuario] as const) {
+    for (const papel of ['coordenador', 'aluno', PAPEL_DE_REDE] as const) {
       await expect(lerComo(papel)).rejects.toEqual(new DomainException(ErrorCode.NAO_ENCONTRADO))
     }
   })
@@ -129,6 +144,9 @@ describe('o isolamento da atenção na turma', () => {
       acertos: (repositorio) => repositorio.acertos(b.turma, [b.quimica]),
       tentativas: (repositorio) => repositorio.tentativas([daB]),
       extensoes: (repositorio) => repositorio.extensoes([daB]),
+      vinculosDoAluno: (repositorio) => repositorio.vinculosDoAluno(b.turma, b.aluno.usuarioId),
+      'acertos de um aluno': (repositorio) => repositorio.acertos(b.turma, [b.quimica], b.aluno.usuarioId),
+      lotesDoAluno: (repositorio) => repositorio.lotesDoAluno([daB], b.aluno.usuarioId),
     }
     // Uma extensão na atividade lida e outra noutra aplicação da B: sem a primeira o vazio dos outros contextos seria falta de dado, e a segunda não volta.
     const [outra] = await sql<{ id: string }>('select id from atividade_aplicada where escola_id = $1 and id <> $2', [b.escolaId, daB])
@@ -148,5 +166,116 @@ describe('o isolamento da atenção na turma', () => {
         expect(await em(escolaId, anoLetivoId), `${nome} ${onde}`).toEqual([])
       }
     }
+  })
+
+  /** Um aluno novo da turma, com sessão: sem ele o caso cai aqui, dizendo por quê, e não numa recusa de id vazio. */
+  async function alunoNovo(escola: EscolaComAssistente, turmaId: string, nome: string): Promise<TestSessao> {
+    const [aluno] = await alunosComSessao(bancada, escola, turmaId, [nome])
+    if (aluno === undefined) throw new Error(`a fixture não devolveu o aluno: ${nome}`)
+    return aluno
+  }
+
+  it('no repository, os lotes de um aluno são os dele e só os das aplicações pedidas; no contexto da escola dele, acha o vínculo; os acertos pedidos de um aluno são só os dele', async () => {
+    const c = await montarEscolaComAssistente(api, bancada)
+    const lida = await comDado(c)
+    const colega = await alunoNovo(c, c.turma, 'Aluno Sintético Colega')
+    const outra = await aplicarAtividade(rotas, c.professora, await criarAtividade(bancada, c), c.turma)
+    const comColega = await aplicarAtividade(rotas, c.professora, await criarAtividade(bancada, c), c.turma)
+    await responderProva(rotas, c.aluno, outra, [0])
+    for (const aplicacao of [comColega, outra]) await responderProva(rotas, colega, aplicacao, [0])
+    await encerrarAtividade(rotas, c.professora, outra)
+    await encerrarAtividade(rotas, c.professora, comColega)
+    await aprovarOLote(rotas, c.professora, comColega)
+
+    await comoPessoa(c, c.professora, 'professor', async () => {
+      const repositorio = new AtencaoRepository(bancada.banco)
+      expect(await repositorio.lotesDoAluno([lida, comColega], c.aluno.usuarioId)).toEqual([{ atividadeAplicadaId: lida, estado: 'aprovada' }])
+      expect(await repositorio.lotesDoAluno([outra], c.aluno.usuarioId)).toEqual([{ atividadeAplicadaId: outra, estado: 'pendente' }])
+      expect((await repositorio.vinculosDoAluno(c.turma, c.aluno.usuarioId)).map((vinculo) => [vinculo.alunoId, vinculo.estado])).toEqual([[c.aluno.usuarioId, 'confirmado']])
+      const alunosDosAcertos = async (alunoId?: string) => new Set((await repositorio.acertos(c.turma, [c.quimica], alunoId)).map((acerto) => acerto.alunoId))
+      // Sem o aluno pedido, os dois têm acerto em lote aprovado: o recorte de um só não é falta de dado do outro.
+      expect(await alunosDosAcertos()).toEqual(new Set([c.aluno.usuarioId, colega.usuarioId]))
+      expect(await alunosDosAcertos(c.aluno.usuarioId)).toEqual(new Set([c.aluno.usuarioId]))
+
+      const consultas: string[] = []
+      const comRegistro = new AtencaoRepository(drizzle({ client: bancada.pool, casing: 'snake_case', logger: { logQuery: (consulta) => consultas.push(consulta) } }) as unknown as Database)
+      expect(await comRegistro.lotesDoAluno([lida], c.aluno.usuarioId)).toHaveLength(1)
+      expect(consultas).toHaveLength(1)
+      expect(await comRegistro.lotesDoAluno([], c.aluno.usuarioId)).toEqual([])
+      expect(consultas).toHaveLength(1)
+    })
+  })
+
+  describe('a ficha', () => {
+    it('ficha: a turma da escola B pelo token da A, e a turma onde a professora não leciona, respondem como a inexistente', async () => {
+      expect(await fichaLida(a.professora, a.turma, a.aluno.usuarioId)).toBe(a.aluno.usuarioId)
+      expect(await fichaLida(b.professora, b.turma, b.aluno.usuarioId)).toBe(b.aluno.usuarioId)
+      await fichaRecusada(a.professora, b.turma, b.aluno.usuarioId)
+      await fichaRecusada(b.professora, a.turma, a.aluno.usuarioId)
+      await fichaRecusada(a.colega, a.turma, a.aluno.usuarioId)
+    })
+
+    it('ficha: o vínculo da professora encerrado nesta turma, e confirmado em outra, o pendente e o contestado não dão a leitura', async () => {
+      const professora = await bancada.sessao(a.escolaId, 'professor')
+      await vincularProfessor(bancada, a, professora.usuarioId, a.turma, a.quimica)
+      await vincularProfessor(bancada, a, professora.usuarioId, a.outraTurma, a.quimica)
+      expect(await fichaLida(professora, a.turma, a.aluno.usuarioId)).toBe(a.aluno.usuarioId)
+      await sql(`update vinculo set estado = 'encerrado', motivo_encerramento = 'realocacao', encerrado_em = now() where usuario_id = $1 and turma_id = $2`, [professora.usuarioId, a.turma])
+      await fichaRecusada(professora, a.turma, a.aluno.usuarioId)
+      await vincularProfessor(bancada, a, professora.usuarioId, a.turma, a.quimica, 'pendente')
+      await fichaRecusada(professora, a.turma, a.aluno.usuarioId)
+      await sql(`update vinculo set estado = 'contestado', contestacao = 'nao_leciono', decidido_em = now() where usuario_id = $1 and turma_id = $2 and estado = 'pendente'`, [professora.usuarioId, a.turma])
+      await fichaRecusada(professora, a.turma, a.aluno.usuarioId)
+    })
+
+    it('ficha: a escola sem ano em curso: a ficha responde como a inexistente', async () => {
+      const c = await montarEscolaComAssistente(api, bancada)
+      expect(await fichaLida(c.professora, c.turma, c.aluno.usuarioId)).toBe(c.aluno.usuarioId)
+      expect((await rotas.pedir(c.coordenacao, 'POST', `/v1/anos-letivos/${c.anoLetivoId}/encerrar`)).status).toBe(200)
+
+      await fichaRecusada(c.professora, c.turma, c.aluno.usuarioId)
+    })
+
+    it('ficha: a coordenação e o aluno não têm a rota, nem na turma deles', async () => {
+      for (const sessao of [a.coordenacao, a.aluno]) await fichaRecusada(sessao, a.turma, a.aluno.usuarioId)
+    })
+
+    it('ficha: chamado direto, o service recusa coordenação, aluno e rede mesmo para quem tem o vínculo de professor na turma', async () => {
+      const lerComo = (papel: PapelDeUsuario) => comoPessoa(a, a.professora, papel, () => new FichaService(bancada.banco).read(a.turma, a.aluno.usuarioId))
+      expect((await lerComo('professor')).aluno.id).toBe(a.aluno.usuarioId)
+      for (const papel of ['coordenador', 'aluno', PAPEL_DE_REDE] as const) {
+        await expect(lerComo(papel)).rejects.toEqual(new DomainException(ErrorCode.NAO_ENCONTRADO))
+      }
+    })
+
+    it('ficha: o alunoId de outra turma da mesma professora, de outra escola, de professor da própria turma e o inexistente respondem o mesmo NAO_ENCONTRADO', async () => {
+      const professora = await bancada.sessao(a.escolaId, 'professor')
+      await vincularProfessor(bancada, a, professora.usuarioId, a.turma, a.quimica)
+      await vincularProfessor(bancada, a, professora.usuarioId, a.outraTurma, a.quimica)
+      const daOutra = await alunoNovo(a, a.outraTurma, 'Aluna Sintética Da Outra Turma')
+      expect(await fichaLida(professora, a.outraTurma, daOutra.usuarioId)).toBe(daOutra.usuarioId)
+
+      for (const alunoId of [daOutra.usuarioId, b.aluno.usuarioId, professora.usuarioId, a.deFisica.usuarioId, randomUUID()]) await respondeComoOInexistente(professora, daFicha(a.turma, alunoId), daFicha(a.turma, randomUUID()))
+    })
+
+    it('ficha: a pessoa com o vínculo de aluno pendente ou contestado na turma responde como a inexistente, e não como quem saiu', async () => {
+      const { usuarioId: alunoId } = await alunoNovo(a, a.turma, 'Aluno Sintético Sem Confirmação')
+      expect(await fichaLida(a.professora, a.turma, alunoId)).toBe(alunoId)
+      const recusado = () => respondeComoOInexistente(a.professora, daFicha(a.turma, alunoId), daFicha(a.turma, randomUUID()))
+
+      await sql(`update vinculo set estado = 'pendente', decidido_em = null where usuario_id = $1 and turma_id = $2`, [alunoId, a.turma])
+      await recusado()
+      await sql(`update vinculo set estado = 'contestado', contestacao = 'turma_errada', decidido_em = now() where usuario_id = $1 and turma_id = $2`, [alunoId, a.turma])
+      await recusado()
+      await sql(`delete from vinculo where usuario_id = $1 and turma_id = $2`, [alunoId, a.turma])
+      await recusado()
+    })
+
+    it('ficha: o :id e o :alunoId malformados respondem como o inexistente', async () => {
+      for (const malformado of ['abc', '1', `${a.turma}x`]) {
+        await fichaRecusada(a.professora, malformado, a.aluno.usuarioId)
+        await respondeComoOInexistente(a.professora, daFicha(a.turma, malformado), daFicha(a.turma, randomUUID()))
+      }
+    })
   })
 })

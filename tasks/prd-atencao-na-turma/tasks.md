@@ -29,11 +29,11 @@
   - [x] 4.3 Medida de 45 alunos × 40 atividades, com `EXPLAIN`
   - [x] 4.4 Testes: as extensões, a indisponibilidade e o pulso, cada um com a sua mutação
 
-- [ ] **5.0 — `GET /v1/turmas/:id/alunos/:alunoId/ficha`: a ficha do aluno, por habilidade e com as entregas**
-  - [ ] 5.1 O estado do lote para a `correcao` da entrega
-  - [ ] 5.2 Ficha inteira, "saiu da turma" e `NAO_ENCONTRADO` (§5.5)
-  - [ ] 5.3 Rota com `no-store`
-  - [ ] 5.4 Testes: RF2, a corrida de `cenarios.md` §3, o isolamento
+- [x] **5.0 — `GET /v1/turmas/:id/alunos/:alunoId/ficha`: a ficha do aluno, por habilidade e com as entregas**
+  - [x] 5.1 O estado do lote para a `correcao` da entrega
+  - [x] 5.2 Ficha inteira, "saiu da turma" e `NAO_ENCONTRADO` (§5.5)
+  - [x] 5.3 Rota com `no-store`
+  - [x] 5.4 Testes: RF2, a corrida de `cenarios.md` §3, o isolamento
 
 - [ ] **6.0 — A ficha do aluno: as contestações e os tetos**
   - [ ] 6.1 Fato (e), as contestações, sem justificativa nem quem decidiu

@@ -27,7 +27,10 @@ export interface AlunoComMotivos {
   readonly motivos: MotivoDeAtencao[]
 }
 
-const entregaDe = (alunoId: string, atividadeId: string): string => `${alunoId}:${atividadeId}`
+export const entregaDe = (alunoId: string, atividadeId: string): string => `${alunoId}:${atividadeId}`
+
+/** A habilidade como sai na resposta. Sem descrição em `descricoes`, o código se repete no lugar dela **de propósito**, a mesma reserva do desempenho: o contrato não aceita descrição vazia. */
+export const habilidadeDe = (codigo: string, descricoes: ReadonlyMap<string, string>): { codigo: string; descricao: string } => ({ codigo, descricao: descricoes.get(codigo) ?? codigo })
 
 function porAplicacao<Row extends { readonly atividadeAplicadaId: string }>(linhas: readonly Row[]): ReadonlyMap<string, Row[]> {
   const daAplicacao = new Map<string, Row[]>()
@@ -43,7 +46,7 @@ function porAplicacao<Row extends { readonly atividadeAplicadaId: string }>(linh
  * O resto do fato (c): o limite efetivo (`limiteDaTentativa`) de cada tentativa **sem envio, em aplicação aberta e com limite base**, que é a única em que ele decide a entrega. As extensões das
  * aplicações abertas e o pulso com as indisponibilidades (desde o começo da mais antiga dessas tentativas) são lidos na transação de quem chama; sem nenhuma delas, nada mais é lido.
  */
-async function comLimiteEfetivo(tx: DatabaseTransaction, aplicacoes: readonly AplicacaoDaTurma[], tentativas: readonly TentativaDaTurma[]): Promise<TentativaComLimite[]> {
+export async function comLimiteEfetivo(tx: DatabaseTransaction, aplicacoes: readonly AplicacaoDaTurma[], tentativas: readonly TentativaDaTurma[]): Promise<TentativaComLimite[]> {
   const abertas = new Set(aplicacoes.filter((aplicacao) => aplicacao.estado === 'aberta').map((aplicacao) => aplicacao.id))
   const decididasPeloLimite = new Set(tentativas.filter((tentativa) => tentativa.enviadaEm === null && tentativa.limiteBaseEm !== null && abertas.has(tentativa.atividadeAplicadaId)))
   const desde = [...decididasPeloLimite].reduce<Date | undefined>((menor, { iniciadaEm }) => (menor === undefined || iniciadaEm < menor ? iniciadaEm : menor), undefined)
@@ -58,14 +61,23 @@ async function comLimiteEfetivo(tx: DatabaseTransaction, aplicacoes: readonly Ap
   }))
 }
 
-/** As atividades que algum aluno entregou: a tentativa que `envioDaTentativa` dá por enviada, em qualquer aplicação da atividade. */
-function entregas(aplicacoes: readonly AplicacaoDaTurma[], tentativas: readonly TentativaComLimite[]): ReadonlySet<string> {
+/**
+ * As entregas, por aluno e atividade (`entregaDe`): a tentativa que `envioDaTentativa` dá por enviada, em qualquer aplicação da atividade. O valor é a hora dela: com mais de uma entrega, a hora conhecida mais
+ * tarde; `null` quando nenhuma tem hora (o encerramento e o papel).
+ */
+export function entregas(aplicacoes: readonly AplicacaoDaTurma[], tentativas: readonly TentativaComLimite[]): ReadonlyMap<string, Date | null> {
   const daAplicacao = porAplicacao(tentativas)
-  return new Set(
-    aplicacoes.flatMap((aplicacao) =>
-      (daAplicacao.get(aplicacao.id) ?? []).filter((tentativa) => envioDaTentativa(tentativa, aplicacao.estado, tentativa.limite).envio !== null).map((tentativa) => entregaDe(tentativa.alunoId, aplicacao.atividadeId)),
-    ),
-  )
+  const horas = new Map<string, Date | null>()
+  for (const aplicacao of aplicacoes) {
+    for (const tentativa of daAplicacao.get(aplicacao.id) ?? []) {
+      const { envio, enviadaEm } = envioDaTentativa(tentativa, aplicacao.estado, tentativa.limite)
+      if (envio === null) continue
+      const chave = entregaDe(tentativa.alunoId, aplicacao.atividadeId)
+      const conhecidas = [horas.get(chave), enviadaEm].flatMap((hora) => hora ?? [])
+      horas.set(chave, conhecidas.length === 0 ? null : new Date(Math.max(...conhecidas.map(Number))))
+    }
+  }
+  return horas
 }
 
 /**
@@ -84,7 +96,7 @@ function atividadesEncerradas(aplicacoes: readonly AplicacaoDaTurma[]): Readonly
 
 /**
  * Cada aluno, na ordem recebida, com os motivos da D88: primeiro os de habilidade, na ordem do código, depois os de `nao_enviou`, na ordem em que as atividades foram aplicadas. Quem não tem motivo
- * volta com a lista vazia. A habilidade sem descrição em `descricoes` repete o código no lugar dela **de propósito**, a mesma reserva do desempenho: o contrato não aceita descrição vazia.
+ * volta com a lista vazia. É a mesma função para a lista e para a ficha.
  */
 export function motivosDosAlunos({ alunos, aplicacoes, acertos, tentativas, descricoes }: FatosDaAtencao): AlunoComMotivos[] {
   const abaixo = abaixoDaMetade(acertos)
@@ -94,7 +106,7 @@ export function motivosDosAlunos({ alunos, aplicacoes, acertos, tentativas, desc
     const devidas = atividadesDevidas(aplicacoes, desde)
     const porHabilidade: MotivoDeAtencao[] = abaixo
       .filter((habilidade) => habilidade.alunoId === alunoId)
-      .map(({ codigo, acertos: certas, total, atividades }) => ({ tipo: 'abaixo_da_metade', habilidade: { codigo, descricao: descricoes.get(codigo) ?? codigo }, acertos: certas, total, atividades }))
+      .map(({ codigo, acertos: certas, total, atividades }) => ({ tipo: 'abaixo_da_metade', habilidade: habilidadeDe(codigo, descricoes), acertos: certas, total, atividades }))
     const naoEnviadas: MotivoDeAtencao[] = encerradas
       .filter(([atividadeId]) => devidas.has(atividadeId) && !entregues.has(entregaDe(alunoId, atividadeId)))
       .map(([atividadeId, { titulo, encerradaEm }]) => ({ tipo: 'nao_enviou', atividadeId, titulo, encerradaEm: encerradaEm.toISOString() }))

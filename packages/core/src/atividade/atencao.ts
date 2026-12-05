@@ -77,17 +77,18 @@ function estaAberta(estado: EstadoDeAtividadeAplicada): boolean {
   }
 }
 
+const foraDasSegundasChamadas = (aplicacoes: readonly AplicacaoDaAtividade[]): AplicacaoDaAtividade[] => aplicacoes.filter((aplicacao) => aplicacao.segundaChamadaDe === null)
+
+/** As atividades aplicadas `desde` um instante: alguma aplicação dela fora das segundas chamadas foi aplicada nesse instante ou depois. Devolve os ids das atividades. */
+export function atividadesAplicadasDesde(aplicacoes: readonly AplicacaoDaAtividade[], desde: Date): ReadonlySet<string> {
+  return new Set(foraDasSegundasChamadas(aplicacoes).filter((aplicacao) => aplicacao.aplicadaEm.getTime() >= desde.getTime()).map((aplicacao) => aplicacao.atividadeId))
+}
+
 /**
- * As atividades **devidas** por um aluno que está na turma `desde` um instante (D88): alguma aplicação dela fora das segundas chamadas foi aplicada nesse instante ou
- * depois, e nenhuma aplicação dela fora das segundas chamadas está aberta. A segunda chamada não conta, nem pela data nem por estar aberta. Devolve os ids das atividades.
+ * As atividades **devidas** por um aluno que está na turma `desde` um instante (D88): aplicada desde então (`atividadesAplicadasDesde`), e nenhuma aplicação dela fora das segundas chamadas está aberta. A segunda
+ * chamada não conta, nem pela data nem por estar aberta. Devolve os ids das atividades.
  */
 export function atividadesDevidas(aplicacoes: readonly AplicacaoDaAtividade[], desde: Date): ReadonlySet<string> {
-  const aplicadasDesde = new Set<string>()
-  const abertas = new Set<string>()
-  for (const aplicacao of aplicacoes) {
-    if (aplicacao.segundaChamadaDe !== null) continue
-    if (aplicacao.aplicadaEm.getTime() >= desde.getTime()) aplicadasDesde.add(aplicacao.atividadeId)
-    if (estaAberta(aplicacao.estado)) abertas.add(aplicacao.atividadeId)
-  }
-  return new Set([...aplicadasDesde].filter((atividadeId) => !abertas.has(atividadeId)))
+  const abertas = new Set(foraDasSegundasChamadas(aplicacoes).filter((aplicacao) => estaAberta(aplicacao.estado)).map((aplicacao) => aplicacao.atividadeId))
+  return new Set([...atividadesAplicadasDesde(aplicacoes, desde)].filter((atividadeId) => !abertas.has(atividadeId)))
 }

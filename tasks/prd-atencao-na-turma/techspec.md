@@ -67,6 +67,16 @@ do vínculo (o fato (d)) é o `decidido_em` do `confirmado` atual e, na linha se
 que ele decide a entrega. As extensões (as das aplicações abertas do (b)), o pulso e as indisponibilidades (desde o começo da mais
 antiga dessas tentativas) são lidos na mesma transação; sem nenhuma tentativa assim, não são lidos.
 
+**Fixado na 5.0**, na ficha: com mais de uma entrega da mesma atividade (a original e a adaptada, ou a segunda chamada),
+`enviadaEm` é a hora conhecida mais tarde, e nula só quando nenhuma tem hora. A `correcao` é `aprovada` quando o aluno está num lote
+aprovado em qualquer aplicação da atividade (o recorrigido pendente não a tira); sem aprovado, o pendente é `esperando_voce`; o
+rejeitado e o substituído não dizem nada. "Entregas desde `desde`" é a atividade com alguma aplicação fora das segundas chamadas
+aplicada em ou depois dele, a mesma regra de data da devida (`atividadesAplicadasDesde`, `packages/core`). Vínculo de aluno
+"recusado" não existe: a reivindicação recusada não cria vínculo, e a pessoa sem vínculo na turma é `NAO_ENCONTRADO`. O acerto e os
+lotes são lidos só do aluno; as tentativas, as das aplicações do (b), como na lista. `contestacoes` sai vazia e `truncada` falsa até
+a 6.0. O acerto não é cortado pelo `desde`, na lista nem na ficha (passo 1 (a) e passo 2 da §5): quem saiu e voltou à turma no mesmo
+ano tem o acerto aprovado de antes em `porHabilidade[]` e nos motivos; o `desde` corta só `entregas[]` e o `nao_enviou`.
+
 ## 5. Fluxo
 
 **Alcance antes de tudo**: escola e ano em curso do contexto; o professor da sessão com vínculo `confirmado` na turma (as

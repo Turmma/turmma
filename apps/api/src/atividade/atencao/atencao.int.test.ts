@@ -608,7 +608,7 @@ describe('a atenção na turma', () => {
 
     it('o repository e o service da atenção não leem o sinal do Tutor, a mensagem do Tutor nem a saída da aba, nem os repositories do desempenho e das quedas que o service usa', () => {
       // A lista é à mão: repository novo que o service passe a importar entra aqui.
-      for (const arquivo of ['atencao.repository.ts', 'atencao.service.ts', '../desempenho/desempenho.repository.ts', '../../../../../packages/core/src/atividade/quedas-da-api.repository.ts']) {
+      for (const arquivo of ['atencao.repository.ts', 'atencao.service.ts', 'ficha.service.ts', '../desempenho/desempenho.repository.ts', '../../../../../packages/core/src/atividade/quedas-da-api.repository.ts']) {
         expect(readFileSync(join(import.meta.dirname, arquivo), 'utf8')).not.toMatch(/sinalTutor|mensagemTutor|saidaDaAba|sinal_tutor|mensagem_tutor|saida_da_aba/)
       }
     })
