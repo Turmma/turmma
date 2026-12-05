@@ -712,7 +712,7 @@ diagnóstico (D60).
 contestação da questão (D88, item 7), e a API de Hoje não devolve nome de aluno. "Não enviou" e a habilidade classificada
 errada ficam sem contestação no sistema até o piloto (D88, revista em 05/12/2026).
 
-## F6c — `discursiva-e-redacao` [ ]
+## F6c — `discursiva-e-redacao` [~]
 **Depende de:** F6 · constrói-se antes da F6b
 
 Dividida da F6 em 23/11/2026, pelo Joaquim, no PRD dela: a resposta em texto é dado novo de menor e traz os testes da
