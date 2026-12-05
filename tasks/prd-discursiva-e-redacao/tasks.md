@@ -5,13 +5,13 @@
 
 ## Lista
 
-- [ ] **1.0 — O banco guarda a resposta e a correção da discursiva, e recusa o que a D55 proíbe**
-  - [ ] 1.1 Schema das duas tabelas e das colunas novas de `atividade_aplicada`
-  - [ ] 1.2 Migration `0075`: tabelas, FK compostas, índices, a semente em passos, o check de `total = 0`
-  - [ ] 1.3 Os três gatilhos: autor da equipe, aprovada imutável (a cascata passa), validação com as discursivas corrigidas
-  - [ ] 1.4 Retenção `trabalho_do_aluno`, em cascata com a tentativa no expurgo e na eliminação
-  - [ ] 1.5 `docs/lgpd.md`, `docs/modelo-de-dados.md` e a linha do `TODO.md` (antes da primeira escola real)
-  - [ ] 1.6 Testes: cada restrição com a mutação, a migration sobre dado antigo, o expurgo e a eliminação
+- [x] **1.0 — O banco guarda a resposta e a correção da discursiva, e recusa o que a D55 proíbe**
+  - [x] 1.1 Schema das duas tabelas e das colunas novas de `atividade_aplicada`
+  - [x] 1.2 Migration `0075`: tabelas, FK compostas, índices, a semente em passos, o check de `total = 0`
+  - [x] 1.3 Os três gatilhos: autor da equipe, aprovada imutável (a cascata passa), validação com as discursivas corrigidas
+  - [x] 1.4 Retenção `trabalho_do_aluno`, em cascata com a tentativa no expurgo e na eliminação
+  - [x] 1.5 `docs/lgpd.md`, `docs/modelo-de-dados.md` e a linha do `TODO.md` (antes da primeira escola real)
+  - [x] 1.6 Testes: cada restrição com a mutação, a migration sobre dado antigo, o expurgo e a eliminação
 
 - [ ] **2.0 — Contratos e matriz; o professor escreve à mão e edita até aplicar ou adaptar**
   - [ ] 2.1 Contratos da §3 e da §4, os erros novos e as ações novas da matriz, em `packages/shared`

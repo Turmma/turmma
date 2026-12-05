@@ -1739,6 +1739,101 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
     })
   })
 
+  describe('a discursiva e a redação (discursiva-e-redacao, 1.0; D85)', () => {
+    const linhasDeVersao = (cenario: Cenario, pedido: string, versao: 'completa' | 'coordenacao', tabela: string): Array<Record<string, unknown>> =>
+      ((documento(cenario.escolaId, pedido, versao)['tabelas'] as Record<string, Array<Record<string, unknown>>>)[tabela] ?? [])
+
+    /** A redação do aluno e a do colega: o texto, e, do aluno, a versão aprovada e depois substituída, a aprovada que vale e a pendente; do colega, uma aprovada. */
+    async function semearARedacao(cenario: Cenario, aluno: Pessoa, colega: Pessoa, professor: Pessoa) {
+      const { escolaId, escola } = cenario
+      const { anoLetivoId, turma } = escola
+      const { aplicada } = await atividadeAplicada(cenario, professor.id)
+      await bancada.pool.query('update atividade_aplicada set mostrar_rubrica = false where id = $1', [aplicada])
+      const semente = (await bancada.pool.query<{ semente: string }>('select semente_da_cega as semente from atividade_aplicada where id = $1', [aplicada])).rows[0]?.semente ?? ''
+      const textos = { aluno: sentinela('texto-do-aluno'), colega: sentinela('texto-do-colega') }
+      for (const [alunoId, texto] of [[aluno.id, textos.aluno], [colega.id, textos.colega]] as const) {
+        await bancada.pool.query('insert into tentativa_atividade (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id) values ($1, $2, $3, $4)', [escolaId, anoLetivoId, aplicada, alunoId])
+        await bancada.pool.query('insert into resposta_discursiva (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, numero, texto, sequencia) values ($1, $2, $3, $4, 1, $5, 4)', [escolaId, anoLetivoId, aplicada, alunoId, texto])
+      }
+      const lote = await inserir("insert into entrega (escola_id, ano_letivo_id, turma_id, funcao, tipo, atividade_aplicada_id) values ($1, $2, $3, 'correcao_de_objetiva', 'lote_de_correcao', $4) returning id", [escolaId, anoLetivoId, turma, aplicada])
+      const validacao = await aprovarLote(cenario, lote, aplicada, professor.id, sentinela('lote-da-redacao'))
+      const corrigir = (alunoId: string, versao: number, devolutiva: string, aprovada: boolean) =>
+        inserir(
+          `insert into correcao_discursiva (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, numero, versao, niveis, devolutiva, cega, corrigida_por, aprovada_em, validacao_id)
+           values ($1, $2, $3, $4, 1, $5, '{2,1}', $6, true, $7, case when $8::boolean then now() end, case when $8::boolean then $9::uuid end) returning id`,
+          [escolaId, anoLetivoId, aplicada, alunoId, versao, devolutiva, professor.id, aprovada, validacao],
+        )
+      const devolutivas = { substituida: sentinela('devolutiva-substituida'), vigente: sentinela('devolutiva-vigente'), pendente: sentinela('devolutiva-pendente'), doColega: sentinela('devolutiva-do-colega') }
+      const substituida = await corrigir(aluno.id, 1, devolutivas.substituida, true)
+      const vigente = await corrigir(aluno.id, 2, devolutivas.vigente, true)
+      const pendente = await corrigir(aluno.id, 3, devolutivas.pendente, false)
+      const doColega = await corrigir(colega.id, 1, devolutivas.doColega, true)
+      return { aplicada, semente, textos, devolutivas, validacao, substituida, vigente, pendente, doColega }
+    }
+
+    it('o aluno: o texto, a correção aprovada e a substituída com nível e devolutiva, e a pendente só como "em validação pelo professor"; nas duas versões, sem quem corrigiu, sem a validação e sem o colega nem a escola B', async () => {
+      const cenario = await novaEscola()
+      const aluno = await pessoa(cenario, 'aluno', 'Aluno')
+      const colega = await pessoa(cenario, 'aluno', 'Colega')
+      const professor = await pessoa(cenario, 'professor', 'Professor')
+      const semeado = await semearARedacao(cenario, aluno, colega, professor)
+      const escolaB = await novaEscola()
+      const deB = await semearARedacao(escolaB, await pessoa(escolaB, 'aluno', 'AlunoDeB'), await pessoa(escolaB, 'aluno', 'ColegaDeB'), await pessoa(escolaB, 'professor', 'ProfessorDeB'))
+      await bancada.pool.query('update usuario set desativado_em = now() where id = $1', [aluno.id])
+      const pedido = await pedidoPronto(cenario, aluno)
+
+      for (const versao of ['completa', 'coordenacao'] as const) {
+        const textos = linhasDeVersao(cenario, pedido, versao, 'resposta_discursiva')
+        expect(textos, versao).toEqual([
+          { id: expect.any(String) as unknown, ano_letivo_id: cenario.escola.anoLetivoId, atividade_aplicada_id: semeado.aplicada, numero: 1, texto: semeado.textos.aluno, sequencia: 4, respondida_em: expect.any(String) as unknown },
+        ])
+        const correcoes = new Map(linhasDeVersao(cenario, pedido, versao, 'correcao_discursiva').map((linha) => [linha['id'], linha]))
+        expect([...correcoes.keys()].sort(), versao).toEqual([semeado.substituida, semeado.vigente, semeado.pendente].sort())
+        for (const [qual, devolutiva] of [[semeado.substituida, semeado.devolutivas.substituida], [semeado.vigente, semeado.devolutivas.vigente]] as const) {
+          expect(correcoes.get(qual), versao).toEqual({
+            id: qual,
+            ano_letivo_id: cenario.escola.anoLetivoId,
+            atividade_aplicada_id: semeado.aplicada,
+            numero: 1,
+            versao: qual === semeado.substituida ? 1 : 2,
+            situacao: 'aprovada_pelo_professor',
+            niveis: [2, 1],
+            devolutiva,
+            cega: true,
+            corrigida_em: expect.any(String) as unknown,
+            aprovada_em: expect.any(String) as unknown,
+          })
+        }
+        expect(correcoes.get(semeado.pendente), versao).toEqual({ id: semeado.pendente, ano_letivo_id: cenario.escola.anoLetivoId, atividade_aplicada_id: semeado.aplicada, numero: 1, versao: 3, situacao: 'em_validacao_pelo_professor' })
+        const texto = textoDoObjeto(cenario.escolaId, pedido, versao)
+        for (const fora of [semeado.devolutivas.pendente, semeado.devolutivas.doColega, semeado.textos.colega, semeado.doColega, professor.id, semeado.validacao, semeado.semente, deB.textos.aluno, deB.devolutivas.vigente, deB.vigente]) expect(texto, `${versao}: ${fora}`).not.toContain(fora)
+      }
+    })
+
+    it('quem corrigiu: só o ato, em qual atividade e quando, sem aluno, nível, devolutiva nem texto; a atividade que ele aplicou vai com as duas escolhas e sem a semente', async () => {
+      const cenario = await novaEscola()
+      const aluno = await pessoa(cenario, 'aluno', 'Aluno')
+      const colega = await pessoa(cenario, 'aluno', 'Colega')
+      const professor = await pessoa(cenario, 'professor', 'Professor')
+      const outroProfessor = await pessoa(cenario, 'professor', 'OutroProfessor')
+      const semeado = await semearARedacao(cenario, aluno, colega, professor)
+      await bancada.pool.query('update usuario set desativado_em = now() where id = $1', [professor.id])
+      const pedido = await pedidoPronto(cenario, professor)
+
+      for (const versao of ['completa', 'coordenacao'] as const) {
+        const atos = linhasDeVersao(cenario, pedido, versao, 'correcao_discursiva')
+        expect(atos.map((linha) => linha['id']).sort(), versao).toEqual([semeado.substituida, semeado.vigente, semeado.pendente, semeado.doColega].sort())
+        for (const ato of atos) expect(ato, versao).toEqual({ id: expect.any(String) as unknown, atividade_aplicada_id: semeado.aplicada, corrigida_em: expect.any(String) as unknown })
+        expect(linhasDeVersao(cenario, pedido, versao, 'atividade_aplicada').find((linha) => linha['id'] === semeado.aplicada), versao).toMatchObject({ mostrar_rubrica: false, correcao_cega: true })
+        const texto = textoDoObjeto(cenario.escolaId, pedido, versao)
+        for (const fora of [...Object.values(semeado.devolutivas), ...Object.values(semeado.textos), semeado.semente, aluno.id, colega.id, aluno.nome, colega.nome]) expect(texto, `${versao}: ${fora}`).not.toContain(fora)
+      }
+      // Outro professor da escola, que não corrigiu nada: arquivo sem a tabela.
+      const doOutro = await pedidoPronto(cenario, outroProfessor)
+      expect(Object.keys(documento(cenario.escolaId, doOutro, 'completa')['tabelas'] as object)).not.toContain('correcao_discursiva')
+    })
+  })
+
   describe('quem baixa (RF12)', () => {
     it('o aluno baixa a própria versão completa; o colega, a coordenação e a escola B respondem como o id inexistente', async () => {
       const cenario = await novaEscola()
@@ -2295,7 +2390,7 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
       }
     })
 
-    it('as leituras do arquivo em tabelas que crescem com o aluno descem pelo índice da pessoa: respostas, acessos e destaques abertos', async () => {
+    it('as leituras do arquivo em tabelas que crescem com o aluno descem pelo índice da pessoa: respostas, acessos, destaques abertos e a discursiva', async () => {
       const cenario = await novaEscola()
       const professor = await pessoa(cenario, 'professor', 'Professor')
       const alunos = (
@@ -2324,8 +2419,19 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
            from unnest($4::uuid[]) as aluno cross join generate_series(1, 100) as n`,
           [cenario.escolaId, cenario.escola.anoLetivoId, professor.id, alunos],
         )
-        expect([respostas.rowCount, acessos.rowCount, correcoes.rowCount]).toEqual([3000, 3100, 3000])
-        for (const tabela of ['resposta_atividade', 'registro_acesso', 'correcao']) await cliente.query(`analyze ${tabela}`)
+        const textos = await cliente.query(
+          `insert into resposta_discursiva (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, numero, texto)
+           select $1, $2, atividade, aluno, 1, 'texto sintético' from unnest($3::uuid[]) as aluno cross join (select gen_random_uuid() as atividade from generate_series(1, 100)) as a`,
+          [cenario.escolaId, cenario.escola.anoLetivoId, alunos],
+        )
+        const discursivas = await cliente.query(
+          `insert into correcao_discursiva (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, numero, versao, cega, corrigida_por)
+           select $1, $2, gen_random_uuid(), aluno, 1, 1, true, case when n % 10 = 0 then $3::uuid else gen_random_uuid() end
+           from unnest($4::uuid[]) as aluno cross join generate_series(1, 100) as n`,
+          [cenario.escolaId, cenario.escola.anoLetivoId, professor.id, alunos],
+        )
+        expect([respostas.rowCount, acessos.rowCount, correcoes.rowCount, textos.rowCount, discursivas.rowCount]).toEqual([3000, 3100, 3000, 3000, 3000])
+        for (const tabela of ['resposta_atividade', 'registro_acesso', 'correcao', 'resposta_discursiva', 'correcao_discursiva']) await cliente.query(`analyze ${tabela}`)
         await cliente.query('set local enable_seqscan = off')
         await cliente.query('set local enable_bitmapscan = off')
         const dialeto = new PgDialect({ casing: 'snake_case' })
@@ -2335,6 +2441,10 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
           ['registro_acesso', 0, 'registro_acesso_usuario_idx'],
           // A segunda consulta da correção é a do professor que abriu o destaque.
           ['correcao', 1, 'correcao_destaque_aberto_por_idx'],
+          ['resposta_discursiva', 0, 'resposta_discursiva_aluno_idx'],
+          ['correcao_discursiva', 0, 'correcao_discursiva_aluno_idx'],
+          // A segunda consulta da correção da discursiva é a de quem corrigiu.
+          ['correcao_discursiva', 1, 'correcao_discursiva_corrigida_por_idx'],
         ] as const) {
           const consulta = LEITURAS_DO_ARQUIVO[tabela]?.consultas(alvo)[posicao]
           if (consulta === undefined) throw new Error(`a leitura de ${tabela} não existe`)

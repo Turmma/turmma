@@ -12,7 +12,8 @@ import { tentativaAtividade } from './tentativa-atividade.js'
  *
  * - **Não é `Nota`, e não existe tabela `nota` nesta fatia** (D46). Nenhuma coluna guarda nota, conceito, pontuação
  *   convertida nem devolutiva em texto, e nada aqui é sobre resposta discursiva (D55). O que a IA escreve entra no
- *   relatório do lote, nunca na conta.
+ *   relatório do lote, nunca na conta. `total` conta só as objetivas, e é 0 na atividade só discursiva (discursiva-e-redacao,
+ *   1.0): o juízo do professor sobre o texto fica em `correcao_discursiva`.
  * - A correção pertence ao lote (`entrega_id`), que nasce pendente. **O aluno só a alcança com o lote `aprovada`**: a
  *   leitura do aluno junta a entrega pelo estado, e a turma e a coordenação só somam lote aprovado.
  * - `destaques` são os motivos, de lista fechada, pelos quais esta correção precisa ser aberta antes da aprovação (D33):
@@ -62,7 +63,7 @@ export const correcao = pgTable(
     index('correcao_aluno_idx').on(tabela.escolaId, tabela.alunoId, tabela.id),
     // O que o arquivo do professor lê: os destaques que ele abriu (F3, 13.0; regra 80, item 8). Parcial: a maioria é nula.
     index('correcao_destaque_aberto_por_idx').on(tabela.escolaId, tabela.destaqueAbertoPor).where(sql`${tabela.destaqueAbertoPor} is not null`),
-    check('correcao_contagem_valida', sql`${tabela.total} between 1 and 20 and ${tabela.acertos} >= 0 and ${tabela.emBranco} >= 0 and ${tabela.acertos} + ${tabela.emBranco} <= ${tabela.total}`),
+    check('correcao_contagem_valida', sql`${tabela.total} between 0 and 20 and ${tabela.acertos} >= 0 and ${tabela.emBranco} >= 0 and ${tabela.acertos} + ${tabela.emBranco} <= ${tabela.total}`),
     check('correcao_por_habilidade_e_lista', sql`jsonb_typeof(${tabela.porHabilidade}) = 'array'`),
     check('correcao_destaques_validos', sql`${tabela.destaques} <@ array['em_branco', 'fora_do_historico', 'padrao_de_erro']::text[]`),
     check(

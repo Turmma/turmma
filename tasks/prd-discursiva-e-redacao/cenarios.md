@@ -65,6 +65,8 @@
 | RF13 | `correcaoCega` falso: `aluno` vem desde o começo, e a correção grava `cega = false` | integração | ignorar a opção |
 | RF14 | Resposta vazia ou só de espaços conta como em branco: `emBranco`, sem pendência; correção com devolutiva e `niveis` nulo é aceita; com `niveis` é `NIVEL_INVALIDO` | integração | `texto is null` sem `btrim` |
 | RF15 | Uma discursiva pendente: `aprovar-lote` responde `DISCURSIVAS_PENDENTES` e nada grava; inserir a validação direto no banco é recusado pelo gatilho | integração | tirar a conferência do service (o gatilho segura); tirar o gatilho (o teste do banco) |
+| RF15 | O gatilho da validação, no banco: pede correção só da resposta de aluno com `correcao` naquela entrega; sem linha, ou só com espaço, tabulação e quebra de linha, é em branco; a correção que o liberou fica travada até o commit | integração, `packages/core/src/db/schema/discursiva.int.test.ts` | tirar o `texto ~ '\S'`; tirar a entrega da leitura da `correcao`; tirar o `for share` |
+| RF15 | A validação apontada por uma versão aprovada não sai antes da tentativa (FK sem cascata, e a aprovada não se apaga direto): a limpeza de teste (`sessao.fixture.ts`) a apaga depois dela | integração, o caso do catálogo das FKs e o `fechar` do arquivo do titular | pôr a validação antes da correção na ordem de limpeza |
 | RF15 | Aprovado: `apresentado.discursivas` com corrigidas, em branco, `cega` e `corrigidasPor` (dois professores no lote, os dois); as versões pendentes ganham `aprovada_em` e `validacao_id` na mesma transação | integração | marcar `aprovada_em` fora da transação |
 | RF15 | O diálogo de confirmar mostra os mesmos números que o service grava em `apresentado.discursivas` (a tela lê o que a rota do lote devolve, e o teste compara os dois) | unidade de tela e integração | o diálogo contar no cliente |
 | RF15 | O diálogo de aprovar mostra turma, avaliação, corrigidas, em branco, se foi às cegas e o nome de cada um de `corrigidasPor` | unidade de tela | tirar um dos seis do diálogo |
@@ -85,7 +87,7 @@
 | RF17 | Na mista, a parte discursiva fica fora do bloco assinado pela IA, com a assinatura do professor; em branco, "Você não respondeu esta questão.", sem rubrica vazia | unidade de tela | renderizar a discursiva dentro do bloco com a `AgentSignature` |
 | RF17, D66 | Com o adaptador falso, a entrada do turno do Tutor (`execucao_agente.entrada`) de um aluno com a redação aprovada não traz esse lote nem o total 0 | integração, `apps/api/src/tutor/tutor.int.test.ts` | a memória ler o lote sem olhar o `total` |
 | §7b(d) | O artefato à mão: sem `AgentSignature` na tela e sem o aviso "gerado por inteligência artificial" no PDF; a governança não conta o lote de `total = 0` como gerado por IA | unidade de tela e integração | selo em todo artefato; contar todo lote |
-| §7b(c) | `mvp-tables.int.test.ts`: `devolutiva` só passa em `correcao_discursiva`; numa outra tabela do MVP, recusada | integração | liberar a palavra em qualquer tabela |
+| §7b(c) | `mvp-tables.int.test.ts`: `devolutiva` só passa em `correcao_discursiva`, e `mostrar_rubrica` só em `atividade_aplicada` e como `boolean`; noutra tabela, com outro nome ou outro tipo, recusadas | integração | liberar a palavra em qualquer tabela; tirar a conferência do tipo |
 | RF17 | E2E de ponta a ponta: o professor escreve a redação à mão, aplica, o aluno escreve, o professor encerra, corrige às cegas, aprova; o aluno lê a devolutiva | e2e, `e2e/professor-discursiva.spec.ts` | — |
 
 ## 2. Isolamento
@@ -125,13 +127,15 @@ cada leitura deixa o teste vermelho, e tirar o `eq(anoLetivoId)` deixa o do ano 
 |---|---|---|
 | Guarda: a função recebe a lista de arquivos; em cada pasta proibida (`packages/core/src/ia/`, `apps/api/src/ia/`, `tutor/`, `assistente/`, `governanca/`, os processadores de IA do worker), um caso com o import da tabela (também pelo barril `@educa/core`), um com o import de `atividade/discursiva/` e um com `resposta_discursiva` em SQL cru falham; nos permitidos, passam | unidade, `tools/guardas/discursiva-fora-da-ia.test.ts` | tirar uma pasta da lista; procurar só o import |
 | Ponta a ponta com o adaptador falso: a sentinela escrita pelo aluno não está em nenhuma `execucao_agente.entrada`, no log capturado, no `apresentado` nem no relatório do lote, depois de encerrar, corrigir, aprovar, rodar o Tutor numa objetiva, o Assistente, o relatório da correção e o Analista na turma | integração | mandar a resposta ao relatório do lote |
+| As duas tabelas estão em `tools/guardas/tabelas-do-nucleo.mjs`: consulta a elas fora de repository falha na guarda | unidade, `tools/guardas/tabelas-do-nucleo.test.ts` | tirar uma das duas linhas |
 | `correcao_discursiva` sem `corrigida_por`, ou com um aluno no lugar, é recusada pelo banco | integração (`mvp-tables.int.test.ts` de precedente) | tirar o gatilho da equipe |
 
 ## 5. Dado pessoal
 
 | Cenário | Camada |
 |---|---|
-| Arquivo do titular, versão do aluno e da coordenação: traz o texto e toda versão aprovada (a substituída também), sem `corrigida_por`; a pendente como "em validação pelo professor", sem conteúdo. O arquivo do professor traz só o ato das correções que fez (sem aluno, nível nem devolutiva) | integração, `apps/api/test/arquivo-do-titular.int.test.ts`; mutações: a pendente com conteúdo; trazer `corrigida_por`; omitir a substituída |
+| Arquivo do titular, versão do aluno e da coordenação: traz o texto e toda versão aprovada (a substituída também), sem `corrigida_por`; a pendente como "em validação pelo professor", sem conteúdo. O arquivo do professor traz só o ato das correções que fez (sem aluno, nível nem devolutiva), e a atividade que ele aplicou, com as duas escolhas e sem `semente_da_cega` | integração, `apps/api/test/arquivo-do-titular.int.test.ts`; mutações: a pendente com conteúdo; trazer `corrigida_por`; omitir a substituída |
+| Plano: as leituras do arquivo em `resposta_discursiva` e `correcao_discursiva` (a do aluno e a de quem corrigiu) descem pelo índice da pessoa, sem varrer a tabela | integração, `apps/api/test/arquivo-do-titular.int.test.ts`; mutação: tirar um dos três índices |
 | Expurgo e eliminação, com uma versão aprovada, uma substituída e uma pendente: as duas tabelas somem com a tentativa | integração, `apps/worker/test/expurgo.int.test.ts`, `apps/api/test/ciclo-de-vida.int.test.ts`; mutações: FK sem `on delete cascade`; o gatilho de imutável recusar também o `delete` da cascata |
 | O insert em `atividade_aplicada` sem `semente_da_cega`, como o do código anterior, passa e recebe semente | integração, a migration | tirar o default |
 | Aplicação gravada antes da `0075`: depois dela tem semente, encerra e muda a janela sem erro | integração, a migration | tirar o preenchimento |

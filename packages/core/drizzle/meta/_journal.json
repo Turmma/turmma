@@ -526,6 +526,13 @@
       "when": 1796354602631,
       "tag": "0074_contestacao_aceita_pelo_autor_da_correcao",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1796507950486,
+      "tag": "0075_discursiva_e_redacao",
+      "breakpoints": true
     }
   ]
 }

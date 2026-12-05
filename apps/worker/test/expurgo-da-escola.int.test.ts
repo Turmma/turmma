@@ -751,6 +751,53 @@ describe('retencao.expurgar-escola e sistema.expurgar-dado-pessoal', () => {
     })
   })
 
+  describe('a discursiva e a redação (discursiva-e-redacao, 1.0)', () => {
+    /** A tentativa do aluno no ano dado, com o texto dele e três versões da correção: a aprovada e depois substituída, a aprovada que vale (as duas ligadas à validação do lote) e a pendente. */
+    async function redacaoDe(escola: Escola, ano: { anoId: string; turmaId: string; disciplinaId: string }): Promise<{ contagens: () => Promise<{ textos: number; aprovadas: number; pendentes: number }> }> {
+      const trabalho = await trabalhoDoAluno(escola, ano, escola.alunoId)
+      const professorId = await professorNovo(escola)
+      const base = [escola.escolaId, ano.anoId, trabalho.atividadeAplicadaId, escola.alunoId]
+      // A validação do lote, como o produto aprova: o registro entra, e a entrega passa a `aprovada`. A versão aprovada aponta para ele.
+      const validacaoId = (
+        await bancada.pool.query<{ id: string }>(
+          `insert into validacao_do_lote (escola_id, ano_letivo_id, entrega_id, atividade_aplicada_id, apresentado, aberto, confirmada_por)
+           values ($1, $2, $3, $4, '{"resumo":{},"destaques":[]}', '[]', $5) returning id`,
+          [escola.escolaId, ano.anoId, trabalho.entregaId, trabalho.atividadeAplicadaId, professorId],
+        )
+      ).rows[0]?.id
+      await bancada.pool.query("update entrega set estado = 'aprovada', decidida_por = $2, decidida_em = now() where id = $1", [trabalho.entregaId, professorId])
+      await bancada.pool.query("insert into resposta_discursiva (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, numero, texto) values ($1, $2, $3, $4, 3, 'Texto sintético do aluno')", base)
+      for (const [versao, aprovada] of [[1, true], [2, true], [3, false]] as const) {
+        await bancada.pool.query(
+          `insert into correcao_discursiva (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, numero, versao, niveis, devolutiva, cega, corrigida_por, aprovada_em, validacao_id)
+           values ($1, $2, $3, $4, 3, $5, '{1}', 'Devolutiva sintética', true, $6, ${aprovada ? 'now()' : 'null'}, $7)`,
+          [...base, versao, professorId, aprovada ? validacaoId : null],
+        )
+      }
+      const total = async (tabela: string, filtro = ''): Promise<number> =>
+        Number((await bancada.pool.query<{ total: string }>(`select count(*) as total from ${tabela} where escola_id = $1 and ano_letivo_id = $2 ${filtro}`, [escola.escolaId, ano.anoId])).rows[0]?.total)
+      return {
+        contagens: async () => ({ textos: await total('resposta_discursiva'), aprovadas: await total('correcao_discursiva', 'and aprovada_em is not null and validacao_id is not null'), pendentes: await total('correcao_discursiva', 'and aprovada_em is null') }),
+      }
+    }
+
+    it('o ano vencido apaga com a tentativa o texto e a correção aprovada, a substituída e a pendente; o mesmo aluno no ano ainda dentro do prazo e a escola B não perdem nada', async () => {
+      const a = await escolaNova()
+      const b = await escolaNova()
+      const meses = CATEGORIAS_DE_RETENCAO.trabalho_do_aluno.padrao
+      const vencido = await redacaoDe(a, await anoQueTerminou(a, QUARTA_1H, `${String(meses)} months 1 day`))
+      const dentro = await redacaoDe(a, await anoQueTerminou(a, QUARTA_1H, `${String(meses)} months - 1 day`))
+      const deB = await redacaoDe(b, await anoQueTerminou(b, QUARTA_1H, `${String(meses)} months 1 day`))
+      const cheio = { textos: 1, aprovadas: 2, pendentes: 1 }
+      expect(await vencido.contagens()).toEqual(cheio)
+
+      await rodar(a.escolaId, expurgo(relogioEm(QUARTA_1H)))
+      expect(await vencido.contagens()).toEqual({ textos: 0, aprovadas: 0, pendentes: 0 })
+      expect(await dentro.contagens()).toEqual(cheio)
+      expect(await deB.contagens()).toEqual(cheio)
+    })
+  })
+
   describe('a prova no papel (prova-no-papel, 1.0)', () => {
     /** A folha ativa e a substituída do aluno, e a tentativa dele, no ano e na atividade dados; a versão da prova que a folha referencia fica com a aplicação. */
     async function folhaDe(escola: Escola, ano: { anoId: string; turmaId: string; disciplinaId: string }): Promise<{ contagens: () => Promise<Record<string, number>> }> {

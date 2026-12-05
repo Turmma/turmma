@@ -13,6 +13,9 @@ conta como gerado por IA; e o arquivo do titular traz o texto e as correções a
 ## Contexto necessário
 
 - `techspec.md` §7 ("Arquivo do titular"), §7b (a) a (e)
+- **A leitura das duas tabelas no arquivo e o caso de `arquivo-do-titular.int.test.ts` entram na 1.0** (`techspec.md` §7,
+  "Arquivo do titular", divergência da 1.0 de 05/12): a 10.4 não as reescreve; confere que o arquivo segue certo com as versões
+  gravadas pelas rotas da 9.0 e completa o que faltar
 - `prd.md` RF10, §6 (as duas primeiras regras), §8, §9
 - `cenarios.md` §1 (RF10 a linha do `turno.command`; RF17/D66; §7b(d) a parte da governança), §4 inteira, §5 (arquivo do titular)
 - `revisao-spec.md`, rodada 5, a primeira recomendação (o nome da ação de auditoria passa; `from correcao_discursiva` falha); rodada

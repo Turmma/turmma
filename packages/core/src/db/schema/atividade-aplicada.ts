@@ -39,6 +39,11 @@ export type { ModoDaAplicacao }
  * uma segunda chamada aberta por original. O índice `(fecha_em)` das provas abertas é o da rotina que encerra a vencida
  * (não começa por escola: a rotina varre todas, só ids).
  *
+ * **A discursiva e a redação** (discursiva-e-redacao, 1.0; Tech Spec, seção 3): `mostrar_rubrica` (o aluno vê a rubrica na
+ * prova) e `correcao_cega` (o professor corrige sem o nome) nascem ligados. `semente_da_cega` ordena a correção cega: nasce
+ * pelo default do banco (o insert que não a manda a herda), a aplicação de antes da 0075 a recebeu na migration, e **nunca
+ * sai da API** (nem no arquivo do titular).
+ *
  * **A prova no papel** (prova-no-papel, 1.0; Tech Spec, seção 3): `modo` (`online_objetiva` por padrão, ou `papel_foto`) e `versoes` (1 a 4, só no papel). No papel a aplicação é avaliativa, tem janela, não tem duração, e
  * `versoes > 1` só com algum embaralhamento (as versões diferem pela ordem). O gatilho `atividade_aplicada_encerrar_papel` (escrito à mão na 0070) só deixa a `aberta` do papel passar a `encerrada` com
  * `set_config('educa.encerra_papel', 'sim', true)` na transação: o código anterior, que não conhece o papel, não encerra a prova nem pela rotina nem pela professora. O gatilho `atividade_aplicada_modo_imutavel` (0071, `BEFORE UPDATE OF modo, versoes`) recusa a mudança de `modo` e de `versoes` depois do INSERT: as versões e as folhas gravadas valem pelo modo e pelas versões do aplicar.
@@ -66,6 +71,10 @@ export const atividadeAplicada = pgTable(
     segundaChamadaDe: uuid(),
     modo: text().$type<ModoDaAplicacao>().notNull().default('online_objetiva'),
     versoes: smallint(),
+    mostrarRubrica: boolean().notNull().default(true),
+    correcaoCega: boolean().notNull().default(true),
+    // Sem `.notNull()`: a obrigatoriedade é o check `atividade_aplicada_semente_presente`, que a 0075 cria `NOT VALID` e valida.
+    sementeDaCega: uuid().default(sql`gen_random_uuid()`),
   },
   (tabela) => [
     unique('atividade_aplicada_escola_id_unico').on(tabela.escolaId, tabela.id),
@@ -104,6 +113,7 @@ export const atividadeAplicada = pgTable(
     check('atividade_aplicada_papel_sem_duracao', sql`${tabela.modo} = 'online_objetiva' or ${tabela.duracaoMin} is null`),
     check('atividade_aplicada_versoes_do_modo', sql`(${tabela.modo} = 'papel_foto') = (${tabela.versoes} is not null) and (${tabela.versoes} is null or ${tabela.versoes} between 1 and 4)`),
     check('atividade_aplicada_versoes_embaralham', sql`${tabela.versoes} is null or ${tabela.versoes} = 1 or ${tabela.embaralharQuestoes} or ${tabela.embaralharAlternativas}`),
+    check('atividade_aplicada_semente_presente', sql`${tabela.sementeDaCega} is not null`),
     check('atividade_aplicada_encerrada_tem_data', sql`(${tabela.estado} = 'encerrada') = (${tabela.encerradaEm} is not null)`),
   ],
 )
