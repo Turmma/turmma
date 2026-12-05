@@ -126,7 +126,7 @@ exige os quatro em todo arquivo de `apps/` e `packages/`. A Tech Spec diz "na 1.
 lista o espelho fica na **12.0**, e a §7 foi corrigida para apontar para ela.
 
 São 15 tarefas, três a mais que a meta. O corte em duas specs seria escrever, aplicar e responder (1.0 a 6.0, 11.0 e 12.0)
-pousando antes de corrigir, aprovar e devolver. **Recomendo não cortar.** A primeira metade sozinha deixaria na `develop` uma
+pousando antes de corrigir, aprovar e devolver. **Não se corta** (Joaquim, 05/12/2026, pela recomendação). A primeira metade sozinha deixaria na `develop` uma
 atividade mista que se aprova sem as discursivas corrigidas e sem as contagens no registro da validação (RF15, D56), e a
 demonstração sobe a partir da `develop`.
 
