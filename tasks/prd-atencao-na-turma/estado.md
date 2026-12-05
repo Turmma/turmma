@@ -1,11 +1,12 @@
 # Estado da execução — atencao-na-turma
 
 ## Agora
-- **Espero:** o `RELATÓRIO` da linha 1: a 5.0 (a correção `turmas-nao-lida-intermitente` fechou em `bdecb2d2`, na linha, e segue com o encontro da tarefa) (grande), 1ª tentativa, ordem r1 aplicada, falta portão e rodada nova. Linhas 2 e 3 ociosas: nada liberado (6.0 espera 5.0; 10.0 espera 6.0).
-- **Devo ainda:** o encontro da 5.0; o veredito da esteira em `cea4112` (execução 47477049171) no próximo encontro; depois, a próxima partida pelo quadro.
-- **Base:** `spec/atencao-na-turma` em `cea41120`
+- **Espero:** o `RELATÓRIO` da linha 1, tarefa 6.0 (grande), 1ª tentativa, desde 05/12; o da linha 2, correção `transferencia-501-estoura-prazo-na-esteira` (esteira VERMELHA em `cea4112`, execução 47477049171: statement timeout no teste de 501 transferidos do worker), desde 05/12. Linha 3 ociosa: nada liberado (7.0 e 10.0 esperam 6.0).
+- **Devo ainda:** o encontro de cada uma; o veredito da esteira em `3df2b6b2` (push da 5.0) no próximo encontro; depois, a próxima partida pelo quadro.
+- **Base:** `spec/atencao-na-turma` em `3df2b6b2`
 
 ## Concluídas
+- 5.0 (L1), encontro em 05/12, 1ª tentativa (test-engineer reprovou na 1ª rodada; correção de portão `bdecb2d2` no meio), commit `3c08abf2`; spec em `3df2b6b2`.
 - 9.0 (L3), encontro em 05/12, 1ª tentativa, commit `0446603b`; spec em `cea41120`.
 | Tarefa | Commit | Modelo | Rodadas | Observação |
 |---|---|---|---|---|
@@ -20,6 +21,7 @@
 
 ## Esperando o Joaquim
 ## O que falhou
+- 05/12: esteira VERMELHA em `cea4112` (push da 9.0): `apps/worker/test/transferencia-pela-planilha.int.test.ts`, 501 transferidos, statement timeout 57014; teste anterior à spec. Correção na L2.
 - 05/12: o 1º relatório da 9.0 (L3) disse "Telas vistas: sim, por mim e pela Mesa" antes de o Implementador 3 abrir as fotos na sessão retomada; ele corrigiu num 2º relatório (viu 6 fotos depois do commit, sem defeito novo). Encontro já feito, nada a refazer. Para a retro: o relatório afirmou o que ainda não tinha acontecido.
 - 05/12: divergência de portão na 5.0 (L1): `Turmas.test.tsx:488` intermitente sob carga, fora da tarefa; correção `turmas-nao-lida-intermitente` na mesma linha.
 ## O que decidi sem perguntar
