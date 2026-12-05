@@ -1,5 +1,5 @@
 import { artefato, atividadeAplicada, contestacaoDeQuestao, correcao, entrega, extensaoDeTempo, requireAnoEmCurso, requireEscolaId, tentativaAtividade, usuario, vinculo, type AcertoNaAtividade, type AplicacaoDaAtividade, type Database, type DatabaseTransaction, type TentativaDoEnvio } from '@educa/core'
-import { MAXIMO_DE_CONTESTACOES_NA_FICHA, type EstadoDeContestacao, type EstadoDeEntrega, type EstadoDeVinculo, type ExtensaoDoLimite } from '@educa/shared'
+import { MAXIMO_DE_CONTESTACOES_NA_FICHA, type DiagnosticoGravado, type EstadoDeContestacao, type EstadoDeEntrega, type EstadoDeVinculo, type ExtensaoDoLimite } from '@educa/shared'
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
@@ -63,6 +63,32 @@ const idDaAtividade = sql<string>`coalesce(${artefato.origemId}, ${artefato.id})
 /** O começo do vínculo: o `decidido_em`; a coluna aceita nulo, e então vale a criação dele. */
 const inicioDoVinculo = sql<Date>`coalesce(${vinculo.decididoEm}, ${vinculo.criadoEm})`.mapWith(vinculo.criadoEm)
 const usuarioDoVinculo = and(eq(usuario.escolaId, vinculo.escolaId), eq(usuario.id, vinculo.usuarioId))
+
+/** O diagnóstico gravado de um aluno num lote, com a atividade dele. */
+interface CorrecaoLida {
+  readonly alunoId: string
+  readonly atividadeId: string
+  readonly porHabilidade: DiagnosticoGravado
+}
+
+/**
+ * Na ordem do código, com a questão sem habilidade (`null`) no fim. A ordem é a do `localeCompare` do Node, e não a do collation do banco: com os códigos da BNCC, em maiúsculas e algarismos, as duas dão o mesmo; código de outra forma
+ * (letra minúscula, acento) pode separá-las.
+ */
+const porCodigo = (um: AcertoNaAtividade, outro: AcertoNaAtividade): number => Number(um.codigo === null) - Number(outro.codigo === null) || (um.codigo ?? '').localeCompare(outro.codigo ?? '')
+
+/** Soma os diagnósticos por aluno, habilidade e atividade (a original, a adaptada e a segunda chamada são a mesma), na ordem de `porCodigo`. */
+function somarAcertos(correcoes: readonly CorrecaoLida[]): AcertoNaAtividade[] {
+  const somas = new Map<string, AcertoNaAtividade>()
+  for (const { alunoId, atividadeId, porHabilidade } of correcoes) {
+    for (const { codigo, acertos, total } of porHabilidade) {
+      const chave = JSON.stringify([alunoId, codigo, atividadeId])
+      const antes = somas.get(chave) ?? { alunoId, codigo, atividadeId, acertos: 0, total: 0 }
+      somas.set(chave, { ...antes, acertos: antes.acertos + acertos, total: antes.total + total })
+    }
+  }
+  return [...somas.values()].sort(porCodigo)
+}
 
 /**
  * Os fatos de "Atenção na turma" (atencao-na-turma, 3.0, 5.0 e 6.0; Tech Spec, seção 5, passo 1; D88), na escola e no ano letivo do contexto: quem está na turma, o vínculo de um aluno nela, o que foi aplicado a ela, o acerto
@@ -141,30 +167,63 @@ export class AtencaoRepository {
   }
 
   /**
-   * O acerto de cada aluno em cada habilidade e atividade, nos lotes **aprovados** da turma nas disciplinas dadas, na ordem do código: o pendente, o rejeitado e o substituído não entram, e o
-   * aprovado anterior vale até a aprovação do recorrigido. Com `alunoId`, só o dele (a ficha).
+   * O acerto de cada aluno em cada habilidade e atividade, nos lotes **aprovados** da turma nas disciplinas dadas, na ordem do código, com a questão sem habilidade no fim: o pendente, o rejeitado e o substituído não entram, e o
+   * aprovado anterior vale até a aprovação do recorrigido. Com `alunoId`, só o dele (a ficha). Turma sem lote aprovado, ou sem nenhum nas disciplinas dadas, não lê mais nada.
+   *
+   * São quatro leituras de uma tabela cada (os lotes, as aplicações deles, os artefatos nas disciplinas e as correções), somadas aqui, e não num `join`. A escola que acabou de aprovar os primeiros lotes ainda não está na estatística do
+   * banco: o planejador estima uma linha em cada tabela e junta em laços aninhados sem o id na condição do índice, e o custo cresce com o produto dos lotes pelas correções, muito além do prazo da consulta
+   * (`tasks/correcoes/2026-12-05-acertos-com-estatistica-velha.md`).
+   *
+   * **A `correcao` só é lida pelos `entrega_id` dos lotes aprovados** das disciplinas dadas: é daí que vem a garantia de que o diagnóstico só sai de lote que a professora aprovou. Quem a ler direto pela turma a perde.
+   * As correções desses lotes vêm todas para a memória do processo, uma por aluno e lote (9.000 com 200 lotes de 45 alunos): o custo é linear nas correções da turma.
+   *
+   * Em READ COMMITTED cada leitura pode ver o banco num momento diferente: quem chama abre a transação `repeatable read`, como os três services.
    */
-  acertos(turmaId: string, disciplinas: readonly string[], alunoId?: string): Promise<AcertoNaAtividade[]> {
-    const habilidade = sql`jsonb_to_recordset(${correcao.porHabilidade}) as habilidade(codigo text, acertos int, total int)`
-    return this.banco
-      .select({ alunoId: correcao.alunoId, codigo: sql<string | null>`habilidade.codigo`, atividadeId: idDaAtividade, acertos: sql<number>`sum(habilidade.acertos)::int`, total: sql<number>`sum(habilidade.total)::int` })
+  async acertos(turmaId: string, disciplinas: readonly string[], alunoId?: string): Promise<AcertoNaAtividade[]> {
+    const escolaId = requireEscolaId()
+    const anoLetivoId = requireAnoEmCurso()
+    const aprovadas = await this.banco
+      .select({ id: entrega.id, atividadeAplicadaId: entrega.atividadeAplicadaId })
       .from(entrega)
-      .innerJoin(atividadeAplicada, and(eq(atividadeAplicada.escolaId, entrega.escolaId), eq(atividadeAplicada.anoLetivoId, entrega.anoLetivoId), eq(atividadeAplicada.id, entrega.atividadeAplicadaId)))
-      .innerJoin(artefato, artefatoDaAplicacao)
-      .innerJoin(correcao, and(eq(correcao.escolaId, entrega.escolaId), eq(correcao.anoLetivoId, entrega.anoLetivoId), eq(correcao.entregaId, entrega.id)))
-      .crossJoinLateral(habilidade)
+      .where(and(eq(entrega.escolaId, escolaId), eq(entrega.anoLetivoId, anoLetivoId), eq(entrega.turmaId, turmaId), eq(entrega.estado, 'aprovada')))
+    // Só o lote de correção tem atividade aplicada (`entrega_alvo_do_tipo`): a versão adaptada aprovada sai aqui.
+    const lotes = aprovadas.flatMap(({ id, atividadeAplicadaId }) => (atividadeAplicadaId === null ? [] : [{ id, atividadeAplicadaId }]))
+    if (lotes.length === 0) return []
+    const aplicadas = await this.banco
+      .select({ id: atividadeAplicada.id, artefatoId: atividadeAplicada.artefatoId })
+      .from(atividadeAplicada)
+      .where(and(eq(atividadeAplicada.escolaId, escolaId), eq(atividadeAplicada.anoLetivoId, anoLetivoId), inArray(atividadeAplicada.id, lotes.map((lote) => lote.atividadeAplicadaId))))
+    const dasDisciplinas = await this.banco
+      .select({ id: artefato.id, atividadeId: idDaAtividade })
+      .from(artefato)
+      .where(and(eq(artefato.escolaId, escolaId), eq(artefato.anoLetivoId, anoLetivoId), inArray(artefato.id, aplicadas.map((aplicada) => aplicada.artefatoId)), inArray(artefato.disciplinaId, [...disciplinas])))
+    const atividadeDoArtefato = new Map(dasDisciplinas.map(({ id, atividadeId }) => [id, atividadeId]))
+    const atividadeDaAplicacao = new Map(aplicadas.map(({ id, artefatoId }) => [id, atividadeDoArtefato.get(artefatoId)]))
+    // Os lotes das disciplinas pedidas, cada um com a atividade dele.
+    const atividadeDoLote = new Map(
+      lotes.flatMap(({ id, atividadeAplicadaId }) => {
+        const atividadeId = atividadeDaAplicacao.get(atividadeAplicadaId)
+        return atividadeId === undefined ? [] : [[id, atividadeId] as const]
+      }),
+    )
+    if (atividadeDoLote.size === 0) return []
+    const correcoes = await this.banco
+      .select({ alunoId: correcao.alunoId, entregaId: correcao.entregaId, porHabilidade: correcao.porHabilidade })
+      .from(correcao)
       .where(
         and(
-          eq(entrega.escolaId, requireEscolaId()),
-          eq(entrega.anoLetivoId, requireAnoEmCurso()),
-          eq(entrega.turmaId, turmaId),
-          eq(entrega.estado, 'aprovada'),
-          inArray(artefato.disciplinaId, [...disciplinas]),
+          eq(correcao.escolaId, escolaId),
+          eq(correcao.anoLetivoId, anoLetivoId),
+          inArray(correcao.entregaId, [...atividadeDoLote.keys()]),
           alunoId === undefined ? undefined : eq(correcao.alunoId, alunoId),
         ),
       )
-      .groupBy(correcao.alunoId, sql`habilidade.codigo`, idDaAtividade)
-      .orderBy(sql`habilidade.codigo`)
+    return somarAcertos(
+      correcoes.flatMap(({ entregaId, ...lida }) => {
+        const atividadeId = atividadeDoLote.get(entregaId)
+        return atividadeId === undefined ? [] : [{ ...lida, atividadeId }]
+      }),
+    )
   }
 
   /** As tentativas das aplicações dadas (as que `aplicacoes` devolveu: a turma e as disciplinas vêm delas), com o `now()` do banco na mesma leitura. Com `alunoId`, só as dele (a ficha). Sem aplicação nenhuma, não há consulta. */
