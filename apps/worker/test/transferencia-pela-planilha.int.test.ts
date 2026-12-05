@@ -3,6 +3,7 @@ import { createDatabase, createPool, DomainException, MotorDePlanilha, runInCont
 import { CicloDeVidaService } from '@educa/core/ciclo-de-vida'
 import { DecisaoRepository, ListaRepository, VinculoRepository } from '@educa/core/estrutura'
 import { ErrorCode } from '@educa/shared'
+import { drizzle } from 'drizzle-orm/node-postgres'
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { compose, PROCESSOS_DA_FILA } from '../../../tools/testes/compose.ts'
@@ -69,6 +70,26 @@ interface Cenario {
   readonly ausente: Nome
 }
 
+/** `$2` alunos aprovados de uma vez na turma `$5`, como a aprovação os deixa, com a matrícula `$3-<n>`. */
+const LOTE_DE_APROVADOS = `with u as (insert into usuario (escola_id, papel, nome) select $1, 'aluno', 'Aluno Do Lote ' || g from generate_series(1, $2::int) g returning id, nome),
+            c as (insert into credencial_matricula (escola_id, usuario_id, matricula) select $1, id, $3 || '-' || substr(nome, 15) from u returning usuario_id),
+            l as (insert into lista_nome (escola_id, ano_letivo_id, turma_id, estado, usuario_id) select $1, $4, $5, 'aprovado', usuario_id from c returning usuario_id)
+       insert into vinculo (escola_id, ano_letivo_id, usuario_id, turma_id, papel, estado, criado_por, decidido_em) select $1, $4, usuario_id, $5, 'aluno', 'confirmado', $6, now() from l`
+
+interface NoDoPlano {
+  readonly 'Actual Rows': number
+  readonly 'Actual Loops': number
+  readonly 'Rows Removed by Filter'?: number
+  readonly 'Rows Removed by Join Filter'?: number
+  readonly Plans?: readonly NoDoPlano[]
+}
+
+/** As linhas que o plano tocou, somados os nós: as que cada um devolveu e as que leu e descartou, vezes quantas vezes rodou. */
+function linhasTocadas(no: NoDoPlano): number {
+  const doNo = (no['Actual Rows'] + (no['Rows Removed by Filter'] ?? 0) + (no['Rows Removed by Join Filter'] ?? 0)) * no['Actual Loops']
+  return (no.Plans ?? []).reduce((soma, filho) => soma + linhasTocadas(filho), doNo)
+}
+
 describe('estrutura.gravar-planilha, transferência de aluno', () => {
   const bancada = new QueueFixtures()
   const log = new InMemoryLog('worker-teste')
@@ -106,8 +127,7 @@ describe('estrutura.gravar-planilha, transferência de aluno', () => {
   }
 
   /** O aluno aprovado de uma turma: usuário, credencial, linha `aprovado` na lista e vínculo confirmado, como a aprovação os deixa. */
-  async function alunoAprovado(escola: Escola, turmaId: string, nome: string): Promise<Aluno> {
-    const m = matricula()
+  async function alunoAprovado(escola: Escola, turmaId: string, nome: string, m: string = matricula()): Promise<Aluno> {
     const [usuario] = await consulta<{ id: string }>("insert into usuario (escola_id, papel, nome) values ($1, 'aluno', $2) returning id", [escola.escolaId, nome])
     const usuarioId = usuario?.id ?? ''
     await consulta('insert into credencial_matricula (escola_id, usuario_id, matricula) values ($1, $2, $3)', [escola.escolaId, usuarioId, m])
@@ -392,17 +412,89 @@ describe('estrutura.gravar-planilha, transferência de aluno', () => {
     expect((await auditoriaDa(c.escola.escolaId, 'turma.criada')).map((registro) => registro.depois)).toEqual([{ serie: { etapa: 'ef_anos_finais', ano: 9 }, origem: 'planilha' }])
   })
 
+  it('os alunos já aprovados da planilha se leem em proporção ao número deles, com a escola ainda fora da estatística do banco, e cada consulta presa à escola', async () => {
+    // Uma escola sem aluno nenhum gravado: com o `cenario()`, os três aprovados dele já a poriam na estatística.
+    const escola = await escolaNova()
+    const [serie] = await consulta<{ id: string }>("insert into serie (escola_id, etapa, ano) values ($1, 'ef_anos_finais', 8) returning id", [escola.escolaId])
+    const t1 = await turmaNova(escola, serie?.id ?? '', '8A', '8a')
+    const t2 = await turmaNova(escola, serie?.id ?? '', '8B', '8b')
+    const quantos = 500
+    const prefixo = `plano-${randomUUID().slice(0, 6)}`
+    const matriculas = Array.from({ length: quantos }, (_, i) => `${prefixo}-${String(i + 1)}`)
+    const conexao = await bancada.pool.connect()
+    try {
+      await conexao.query('begin')
+      // A estatística é tirada antes de o lote entrar, e o que a transação grava o autovacuum não vê: é a escola recém-importada em produção.
+      for (const tabela of ['usuario', 'credencial_matricula', 'lista_nome']) await conexao.query(`analyze ${tabela}`)
+      await conexao.query(LOTE_DE_APROVADOS, [escola.escolaId, quantos, prefixo, escola.anoId, t1, escola.coordenadorId])
+      const consultas: Array<{ texto: string; valores: unknown[] }> = []
+      const preso = drizzle({ client: conexao, casing: 'snake_case', logger: { logQuery: (texto, valores) => consultas.push({ texto, valores }) } }) as unknown as Database
+
+      const lidos = await runInContext(contextoDe(escola), () => new ListaRepository(preso).paraReimportar(escola.anoId, matriculas, [t2]))
+
+      expect(lidos.aprovados).toHaveLength(quantos)
+      let tocadas = 0
+      for (const { texto, valores } of consultas) {
+        expect(texto).toMatch(/"escola_id" = \$\d+/)
+        expect(valores).toContain(escola.escolaId)
+        const { rows } = await conexao.query<{ 'QUERY PLAN': Array<{ Plan: NoDoPlano }> }>(`explain (analyze, format json) ${texto}`, valores)
+        const plano = rows[0]?.['QUERY PLAN'][0]?.Plan
+        if (plano === undefined) throw new Error('o explain não devolveu plano')
+        tocadas += linhasTocadas(plano)
+      }
+      // Em proporção: poucas linhas por aluno, somadas as consultas. A junção em laços aninhados tocava cerca de mil por aluno.
+      expect(tocadas).toBeLessThan(quantos * 20)
+    } finally {
+      await conexao.query('rollback')
+      conexao.release()
+    }
+  })
+
+  it('a leitura dos aprovados traz quem a planilha cita pela matrícula ou pela turma, e deixa de fora o desativado, quem não é aluno, o de outro ano e quem não tem linha na lista', async () => {
+    const c = await cenario()
+    const { escola } = c
+    const [anoAnterior] = await consulta<{ id: string }>("insert into ano_letivo (escola_id, ano, inicio, fim, situacao) values ($1, 2025, '2025-02-01', '2025-12-15', 'encerrado') returning id", [escola.escolaId])
+    const [serie] = await consulta<{ id: string }>('select serie_id as id from turma where id = $1', [c.t1])
+    const antiga = await turmaNova({ ...escola, anoId: anoAnterior?.id ?? '' }, serie?.id ?? '', '7A', '7a')
+    const pelaMatricula = c.aprovado
+    const pelaTurma = c.daT2
+    const desativado = await alunoAprovado(escola, c.t2, 'Aluno Desativado')
+    await consulta('update usuario set desativado_em = now() where id = $1', [desativado.usuarioId])
+    const naoAluno = await alunoAprovado(escola, c.t2, 'Pessoa Que Não É Aluno')
+    const [contaDele] = await consulta<{ id: string }>('insert into conta (email) values ($1) returning id', [`${PREFIXO}-nao-aluno-${randomUUID().slice(0, 6)}@escola.invalid`])
+    await consulta("update usuario set papel = 'professor', conta_id = $2 where id = $1", [naoAluno.usuarioId, contaDele?.id])
+    const deOutroAno = await alunoAprovado({ ...escola, anoId: anoAnterior?.id ?? '' }, antiga, 'Aluno Do Ano Anterior')
+    const semLinha = await alunoAprovado(escola, c.t1, 'Aluno Sem Linha Na Lista')
+    await consulta('delete from lista_nome where usuario_id = $1', [semLinha.usuarioId])
+    // Duas linhas aprovadas no ano, que o banco aceita: só a da turma citada entra, porque a matrícula não está na planilha.
+    const emDuas = await alunoAprovado(escola, c.t1, 'Aluno Em Duas Turmas')
+    await consulta("insert into lista_nome (escola_id, ano_letivo_id, turma_id, estado, usuario_id) values ($1, $2, $3, 'aprovado', $4)", [escola.escolaId, escola.anoId, c.t2, emDuas.usuarioId])
+    // Os nomes ainda não aprovados, pelo mesmo corte: o reivindicado da 8A pela matrícula, o livre da 8B pela turma; os outros da 8A ficam de fora.
+    const livreDaT2 = await nomeNaLista(escola, c.t2, 'Nome Livre Da Oitava B', 'livre')
+    // A mesma matrícula aprovada noutra escola é outro aluno (regra 60, item 6): a leitura da escola do contexto não o traz.
+    const outra = await escolaNova()
+    const [serieDaOutra] = await consulta<{ id: string }>("insert into serie (escola_id, etapa, ano) values ($1, 'ef_anos_finais', 8) returning id", [outra.escolaId])
+    await alunoAprovado(outra, await turmaNova(outra, serieDaOutra?.id ?? '', '8A', '8a'), 'Aluno De Outra Escola', pelaMatricula.matricula)
+    const matriculas = [pelaMatricula, deOutroAno, semLinha, c.pendente].map(({ matricula }) => matricula)
+
+    const lidos = await runInContext(contextoDe(escola), () => new ListaRepository(bancada.banco).paraReimportar(escola.anoId, matriculas, [c.t2]))
+
+    const porId = (a: { usuarioId: string }, b: { usuarioId: string }) => a.usuarioId.localeCompare(b.usuarioId)
+    expect([...lidos.aprovados].sort(porId)).toEqual(
+      [
+        { usuarioId: pelaMatricula.usuarioId, turmaId: c.t1, nome: pelaMatricula.nome, matricula: pelaMatricula.matricula },
+        { usuarioId: pelaTurma.usuarioId, turmaId: c.t2, nome: pelaTurma.nome, matricula: pelaTurma.matricula },
+        { usuarioId: emDuas.usuarioId, turmaId: c.t2, nome: emDuas.nome, matricula: emDuas.matricula },
+      ].sort(porId),
+    )
+    expect(lidos.naoAprovados.map(({ id }) => id).sort()).toEqual([c.pendente.id, livreDaT2.id].sort())
+  })
+
   it('mais transferidos do que cabem num lote (500): 501 alunos aprovados passam da 8A à 8B, e a soma das linhas mudadas por lote fecha a conta sem `desatualizada`', async () => {
     const c = await cenario()
     const quantos = 501
     const prefixo = `lote-${randomUUID().slice(0, 6)}`
-    await consulta(
-      `with u as (insert into usuario (escola_id, papel, nome) select $1, 'aluno', 'Aluno Do Lote ' || g from generate_series(1, $2::int) g returning id, nome),
-            c as (insert into credencial_matricula (escola_id, usuario_id, matricula) select $1, id, $3 || '-' || substr(nome, 15) from u returning usuario_id),
-            l as (insert into lista_nome (escola_id, ano_letivo_id, turma_id, estado, usuario_id) select $1, $4, $5, 'aprovado', usuario_id from c returning usuario_id)
-       insert into vinculo (escola_id, ano_letivo_id, usuario_id, turma_id, papel, estado, criado_por, decidido_em) select $1, $4, usuario_id, $5, 'aluno', 'confirmado', $6, now() from l`,
-      [c.escola.escolaId, quantos, prefixo, c.escola.anoId, c.t1, c.escola.coordenadorId],
-    )
+    await consulta(LOTE_DE_APROVADOS, [c.escola.escolaId, quantos, prefixo, c.escola.anoId, c.t1, c.escola.coordenadorId])
     const linhas = Array.from({ length: quantos }, (_, i) => `8B;Aluno Do Lote ${String(i + 1)};${prefixo}-${String(i + 1)}`)
     const id = await gravar(c.escola, texto(...linhas, `8A;${c.fica.nome};${c.fica.matricula}`), (candidato) => candidato.acao === 'transferir' && candidato.rotulo.startsWith('Aluno Do Lote'))
 

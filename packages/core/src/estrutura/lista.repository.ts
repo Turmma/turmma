@@ -133,7 +133,7 @@ export class ListaRepository {
   }
 
   /**
-   * O que a escola já tem de aluno no ano de destino da planilha (F2, 8.0), em duas consultas, qualquer que seja o número de
+   * O que a escola já tem de aluno no ano de destino da planilha (F2, 8.0), em quatro consultas, qualquer que seja o número de
    * linhas: os nomes ainda não aprovados e os alunos aprovados e ativos com linha na lista do ano, cuja matrícula é a de uma
    * linha da planilha ou cuja turma a planilha cita (os ausentes dessas turmas). O aprovado desativado, ou sem linha na lista deste
    * ano (o que a virada de ano trata), não entra: a reimportação não o corrige nem o muda de turma. Só da escola do contexto.
@@ -142,29 +142,55 @@ export class ListaRepository {
     if (matriculas.length === 0 && turmaIds.length === 0) return { naoAprovados: [], aprovados: [] }
     const escolaId = requireEscolaId()
     const daNaoAprovada: SQL[] = []
-    const daAprovada: SQL[] = []
-    if (matriculas.length > 0) {
-      daNaoAprovada.push(inArray(matriculaDoIndice, [...matriculas]))
-      daAprovada.push(inArray(credencialMatricula.matricula, [...matriculas]))
-    }
-    if (turmaIds.length > 0) {
-      daNaoAprovada.push(inArray(listaNome.turmaId, [...turmaIds]))
-      daAprovada.push(inArray(listaNome.turmaId, [...turmaIds]))
-    }
+    if (matriculas.length > 0) daNaoAprovada.push(inArray(matriculaDoIndice, [...matriculas]))
+    if (turmaIds.length > 0) daNaoAprovada.push(inArray(listaNome.turmaId, [...turmaIds]))
     const naoAprovados = await this.banco
       .select({ id: listaNome.id, turmaId: listaNome.turmaId, nome: listaNome.nome, matricula: listaNome.matricula, estado: listaNome.estado })
       .from(listaNome)
       .where(and(eq(listaNome.escolaId, escolaId), eq(listaNome.anoLetivoId, anoLetivoId), ne(listaNome.estado, 'aprovado'), or(...daNaoAprovada)))
-    const aprovados = await this.banco
-      .select({ usuarioId: usuario.id, turmaId: listaNome.turmaId, nome: usuario.nome, matricula: credencialMatricula.matricula })
-      .from(listaNome)
-      .innerJoin(usuario, and(eq(usuario.escolaId, listaNome.escolaId), eq(usuario.id, listaNome.usuarioId)))
-      .innerJoin(credencialMatricula, and(eq(credencialMatricula.escolaId, usuario.escolaId), eq(credencialMatricula.usuarioId, usuario.id)))
-      .where(and(eq(listaNome.escolaId, escolaId), eq(listaNome.anoLetivoId, anoLetivoId), eq(listaNome.estado, 'aprovado'), eq(usuario.papel, 'aluno'), isNull(usuario.desativadoEm), or(...daAprovada)))
     return {
       naoAprovados: naoAprovados.flatMap(({ nome, matricula, estado, ...resto }) => (nome === null || matricula === null || estado === 'aprovado' ? [] : [{ ...resto, nome, matricula, estado }])),
-      aprovados,
+      aprovados: await this.aprovadosParaReimportar(anoLetivoId, new Set(matriculas), new Set(turmaIds)),
     }
+  }
+
+  /**
+   * Os aprovados de `paraReimportar`, em três leituras de uma tabela cada, juntadas aqui, e não num `join`. A escola recém-importada
+   * ainda não está na estatística do banco: o planejador estima uma linha em cada tabela e junta em laços aninhados sem o id na
+   * condição do índice, e o custo cresce com o quadrado dos alunos, até passar do prazo da consulta
+   * (`tasks/correcoes/2026-12-05-transferencia-501-estoura-prazo-na-esteira.md`).
+   *
+   * A primeira leitura traz os aprovados do ano inteiro da escola, mas só os ids (`usuario_id` e `turma_id`): o nome só se lê de quem
+   * tem a credencial que a planilha cita, pela matrícula ou pela turma (regra 20). Não acrescente o nome a ela.
+   *
+   * Em READ COMMITTED cada leitura pode ver o banco num momento diferente, e a combinação de turma, matrícula e nome que sai delas pode
+   * nunca ter existido junta. Quem grava se cobre porque o `planejar` do motor lê de novo depois das travas: não reaproveite este
+   * método num caminho de escrita sem essa nova conferência.
+   */
+  private async aprovadosParaReimportar(anoLetivoId: string, matriculas: ReadonlySet<string>, turmas: ReadonlySet<string>): Promise<AlunoAprovado[]> {
+    const escolaId = requireEscolaId()
+    const doAno = await this.banco
+      .select({ usuarioId: listaNome.usuarioId, turmaId: listaNome.turmaId })
+      .from(listaNome)
+      .where(and(eq(listaNome.escolaId, escolaId), eq(listaNome.anoLetivoId, anoLetivoId), eq(listaNome.estado, 'aprovado')))
+    const linhas = doAno.flatMap(({ usuarioId, turmaId }) => (usuarioId === null ? [] : [{ usuarioId, turmaId }]))
+    const dasTurmas = linhas.filter(({ turmaId }) => turmas.has(turmaId)).map(({ usuarioId }) => usuarioId)
+    const credenciais = await this.banco
+      .select({ usuarioId: credencialMatricula.usuarioId, matricula: credencialMatricula.matricula })
+      .from(credencialMatricula)
+      .where(and(eq(credencialMatricula.escolaId, escolaId), or(inArray(credencialMatricula.matricula, [...matriculas]), inArray(credencialMatricula.usuarioId, dasTurmas))))
+    const matriculaDe = new Map(credenciais.map(({ usuarioId, matricula }) => [usuarioId, matricula]))
+    const ativos = await this.banco
+      .select({ id: usuario.id, nome: usuario.nome })
+      .from(usuario)
+      .where(and(eq(usuario.escolaId, escolaId), inArray(usuario.id, [...matriculaDe.keys()]), eq(usuario.papel, 'aluno'), isNull(usuario.desativadoEm)))
+    const nomeDe = new Map(ativos.map(({ id, nome }) => [id, nome]))
+    return linhas.flatMap(({ usuarioId, turmaId }) => {
+      const matricula = matriculaDe.get(usuarioId)
+      const nome = nomeDe.get(usuarioId)
+      if (matricula === undefined || nome === undefined) return []
+      return matriculas.has(matricula) || turmas.has(turmaId) ? [{ usuarioId, turmaId, nome, matricula }] : []
+    })
   }
 
   /**

@@ -348,7 +348,7 @@ export function classificar(
 }
 
 /**
- * Lê o que o gravar guardou e o classifica contra o banco de agora: seis consultas no máximo (turmas, as matrículas em uso, os nomes, os
+ * Lê o que o gravar guardou e o classifica contra o banco de agora: oito consultas no máximo (turmas, as matrículas em uso, os nomes, os
  * aprovados e, no ano planejado, os alunos da virada), qualquer que seja o número de linhas. `turmas` já lidas, quando quem chama as tinha.
  */
 async function classificarAgora(repositorio: ImportacaoRepository, ano: AnoDeDestino, lidas: readonly LidaRow[], turmasLidas?: readonly TurmaDoAno[]): Promise<Classificacao> {

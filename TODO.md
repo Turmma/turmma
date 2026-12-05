@@ -5368,3 +5368,21 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (atencao-na-turma, 5.0, revisor-geral e infra-guardian, 1ª, 05/12/2026) **Medir a ficha abaixo de 500 ms** (45 alunos, 40 atividades), que a Tech Spec §12 marca como NÃO VERIFICADO: medir com os tetos e as contestações (dono: Implementador, na 6.0) O `infra-guardian` (2ª): "Não faça os tetos da 6.0 antes delas".
 - [ ] (atencao-na-turma, 5.0, tenancy-guardian, 2ª, 05/12/2026) **`AtencaoRepository.extensoes` sem o retorno antecipado para lista vazia** que `tentativas` e `lotesDoAluno` têm (dono: Implementador, na 6.0, que altera `atencao.repository.ts`)
 - [ ] (atencao-na-turma, 5.0, test-engineer, 4ª, 05/12/2026) **O `orderBy` de `vinculosDoAluno` não tem bloco de mutação nem motivo em "Sem bloco":** provar a ordem no caso do repository, com um aluno que saiu e voltou, ou escrever por que não tem bloco (dono: Implementador, na 6.0, que altera `atencao.repository.ts`)
+
+## Da correção 2026-12-05-transferencia-501-estoura-prazo-na-esteira, fora dela
+
+- [ ] (correção `2026-12-05-transferencia-501-estoura-prazo-na-esteira`, Implementador, 05/12/2026) **`ListaRepository.daVirada` junta `credencial_matricula`, `usuario` e `lista_nome` com o mesmo vício
+      da `paraReimportar`:** com a escola fora da estatística do banco, o `not exists` da lista é reavaliado nos laços aninhados, e a mesma consulta escrita à mão, com 3.000 alunos num banco sintético,
+      não terminou em 60 s (não medida pelo repository, nem com a escola já na estatística, que é o caso normal da virada de ano). Medir pelo repository e, se confirmar, ler em consultas de uma tabela,
+      como a `paraReimportar` (dono: Arquiteto)
+      **Urgente** (`infra-guardian`, 1ª): "a virada de ano acontece entre dezembro e janeiro, ou seja, agora. É preciso medir pelo repository antes que as escolas comecem a importar a planilha do ano
+      planejado. Se o resultado confirmar, ela deve ser reescrita em leituras de uma tabela cada, como a `paraReimportar`". `privacy-guardian`, 1ª: "Quando for reescrita, deve manter o mesmo padrão:
+      `escola_id` do contexto em cada leitura e só ids na leitura larga". `test-engineer`, 1ª: "Quando a correção for feita, ela deve trazer um caso do mesmo tipo" do da leitura em proporção, "com a escola
+      fora da estatística e o ano planejado"
+- [ ] (correção `2026-12-05-transferencia-501-estoura-prazo-na-esteira`, test-engineer, 1ª, 05/12/2026) **O limite `quantos * 20` também conta as linhas que uma leitura da tabela inteira descartaria.** Se o caso
+      ficar vermelho sem regressão, trocar a soma por "nenhum nó com `Actual Loops` maior que 1 e com descarte de junção", que mede o vício direto (dono: Implementador)
+- [ ] (correção `2026-12-05-transferencia-501-estoura-prazo-na-esteira`, infra-guardian, 1ª, 05/12/2026) **O `analyze` do caso novo roda no banco compartilhado dos testes** e pode mudar o plano de consultas de
+      outros testes: observar se aparece teste intermitente nos arquivos vizinhos; nenhuma mudança pedida agora (dono: Orquestrador)
+- [ ] (correção `2026-12-05-transferencia-501-estoura-prazo-na-esteira`, infra-guardian, 1ª, 05/12/2026) **O porquê dos 2 s na esteira não foi provado.** Se o estouro voltar em outra consulta, ligar o
+      `auto_explain` no Postgres da esteira (dono: Implementador)
+
