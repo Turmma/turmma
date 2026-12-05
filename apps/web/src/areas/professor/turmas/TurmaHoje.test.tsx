@@ -7,15 +7,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import { createQueryClient } from '../../../api/query-client'
-import { formatDayAndTime } from '../../../format'
-import { USO_DO_TUTOR_QUERY_KEY } from '../../../api/chaves-do-professor'
+import { formatDayAndMonth, formatDayAndTime } from '../../../format'
+import { DESEMPENHO_QUERY_KEY, USO_DO_TUTOR_QUERY_KEY } from '../../../api/chaves-do-professor'
 import { sinaisQueryOptions } from './api/tutor-da-turma'
 import { setupScreen, fakeNetwork, type FakeNetwork, type FakeResponse } from '../../../__fixtures__/render-screen'
 import TurmaHoje from './TurmaHoje'
 
 /**
  * A aba Hoje da turma aberta (telas do professor, 10.0; RF6, RF15, RF16, RF21): a atenção humana sem nome, os sinais em
- * agregado, o que o Tutor faz sozinho e o acerto por habilidade. A rede é falsa e responde **por caminho**; a aba, o cliente de
+ * agregado, o que o Tutor faz sozinho e o acerto por habilidade, que vem de `/evolucao` (atencao-na-turma, 11.0). A rede é falsa e responde **por caminho**; a aba, o cliente de
  * consultas, o painel e a rota são os de verdade. O `jsdom` não implementa o `dialog` modal: o teste instala o `showModal`.
  */
 setupScreen()
@@ -65,28 +65,43 @@ const USO = {
     { aluno: ANA, trocasHoje: 12, semRespostaHoje: 2, ultimaTrocaEm: '2026-10-05T13:42:00.000Z', ultimaReferencia: { atividadeAplicadaId: ATIVIDADE, questao: 3, materialId: null, pagina: null } },
   ],
 }
-const DESEMPENHO_VAZIO = { turmaId: TURMA, lotesAprovados: 0, porHabilidade: [], alunos: [] }
-const DESEMPENHO = {
-  turmaId: TURMA,
-  lotesAprovados: 1,
-  porHabilidade: [
-    { habilidade: { codigo: 'QUI.EM.04', descricao: 'Usar a proporção da equação balanceada.' }, acertos: 20, total: 28, alunosAbaixoDaMetade: 8 },
-    { habilidade: { codigo: 'QUI.EM.05', descricao: 'Identificar o reagente limitante.' }, acertos: 15, total: 28, alunosAbaixoDaMetade: 0 },
-  ],
-  alunos: [{ alunoId: ANA.id, nome: ANA.nome, acertos: 1, total: 2, porHabilidade: [] }],
+// O dia na zona de quem roda o teste, como a tela o mostra.
+const diaDe = (data: string) => formatDayAndMonth(`${data}T15:00:00.000Z`)
+const EVOLUCAO_VAZIA = { lotesAprovados: 0, porHabilidade: [], truncada: false }
+const atividadeDaEvolucao = (n: number, titulo: string, data: string, numeros?: readonly [acertos: number, total: number]) => ({
+  id: id(700 + n),
+  titulo,
+  data,
+  alunosCorrigidos: numeros === undefined ? 'menos_de_3' : 14,
+  ...(numeros === undefined ? {} : { acertos: numeros[0], total: numeros[1] }),
+})
+const PROPORCAO = { codigo: 'QUI.EM.04', descricao: 'Usar a proporção da equação balanceada.' }
+const REAGENTE = { codigo: 'QUI.EM.05', descricao: 'Identificar o reagente limitante.' }
+const NA_PROPORCAO = {
+  habilidade: PROPORCAO,
+  alunosCorrigidos: 14,
+  alunosAbaixoDaMetade: 8,
+  acertos: 20,
+  total: 28,
+  // Em ordem de data, como a API manda: a ordem dos títulos é a contrária.
+  atividades: [atividadeDaEvolucao(1, 'Zinco e ácido', '2026-10-05T15:00:00.000Z', [9, 14]), atividadeDaEvolucao(2, 'Mol e massa', '2026-11-12T15:00:00.000Z', [11, 14]), atividadeDaEvolucao(3, 'Balanceamento', '2026-11-20T15:00:00.000Z')],
 }
+const NO_REAGENTE = { habilidade: REAGENTE, alunosCorrigidos: 14, alunosAbaixoDaMetade: 0, acertos: 15, total: 28, atividades: [atividadeDaEvolucao(4, 'Reagente em excesso', '2026-11-13T15:00:00.000Z', [15, 28])] }
+const SEM_HABILIDADE = { habilidade: null, alunosCorrigidos: 14, acertos: 3, total: 6, atividades: [atividadeDaEvolucao(5, 'Revisão geral', '2026-11-14T15:00:00.000Z', [3, 6])] }
+const evolucaoCom = (...porHabilidade: readonly unknown[]) => ({ lotesAprovados: 1, porHabilidade, truncada: false })
+const EVOLUCAO = evolucaoCom(NA_PROPORCAO, NO_REAGENTE)
 
 interface Quem {
   sinais?: FakeResponse | (() => FakeResponse | Promise<FakeResponse>)
   uso?: FakeResponse | (() => FakeResponse | Promise<FakeResponse>)
-  desempenho?: FakeResponse | (() => FakeResponse | Promise<FakeResponse>)
+  evolucao?: FakeResponse | (() => FakeResponse | Promise<FakeResponse>)
   vinculos?: FakeResponse
 }
 
 function instalar(rede: FakeNetwork, quem: Quem = {}): void {
   rede.responderPor('/v1/sinais', quem.sinais ?? sinais([]))
   rede.responderPor('/v1/tutor/uso', quem.uso ?? ok(USO))
-  rede.responderPor(`/v1/turmas/${TURMA}/desempenho`, quem.desempenho ?? ok(DESEMPENHO_VAZIO))
+  rede.responderPor(`/v1/turmas/${TURMA}/evolucao`, quem.evolucao ?? ok(EVOLUCAO_VAZIA))
   rede.responderPor('/v1/atividades-aplicadas', ok({ itens: [APLICADA] }))
   rede.responderPor('/v1/time', ok(buildTime(new Set())))
   rede.responderPor('/v1/materiais', ok({ itens: [] }))
@@ -97,8 +112,7 @@ const semConsulta = (caminho: string) => caminho.split('?')[0] ?? caminho
 const caminhosDe = (rede: FakeNetwork) => rede.chamadas.map((chamada) => semConsulta(chamada.caminho))
 const vezesQue = (rede: FakeNetwork, caminho: string) => caminhosDe(rede).filter((chamado) => chamado === caminho).length
 
-function montar(busca = 'aba=hoje', aoPerderATurma: () => void = () => undefined) {
-  const cliente: QueryClient = createQueryClient()
+function montar(busca = 'aba=hoje', aoPerderATurma: () => void = () => undefined, cliente: QueryClient = createQueryClient()) {
   const localizacao = memoryLocation({ path: `/turmas/${TURMA}`, searchPath: busca, record: true })
   const tela = render(
     <QueryClientProvider client={cliente}>
@@ -112,6 +126,9 @@ function montar(busca = 'aba=hoje', aoPerderATurma: () => void = () => undefined
 
 const aviso = () => document.querySelector('[data-atencao-humana]')
 const painel = () => screen.getByRole('dialog', { name: 'O que o Tutor viu' })
+const acerto = () => screen.getByRole('region', { name: 'Acerto por habilidade' })
+const EVOLUCAO_DA_TURMA = `/v1/turmas/${TURMA}/evolucao`
+const linhasDe = (nome: string) => within(screen.getByRole('list', { name: `Atividades de ${nome}`, hidden: true })).getAllByRole('listitem', { hidden: true }).map((linha) => linha.textContent)
 const textoDaPagina = () => document.body.textContent ?? ''
 const seNomes = (texto: string) => NOMES.filter((nome) => texto.includes(nome))
 const tudoDoCache = (cliente: QueryClient) => cliente.getQueryCache().getAll()
@@ -145,12 +162,14 @@ afterEach(() => {
 describe('Hoje: os estados', () => {
   it('carregando: cada bloco diz que está lendo, e nenhum diz que não há nada', async () => {
     const rede = fakeNetwork()
-    instalar(rede, { sinais: () => new Promise(() => undefined), desempenho: () => new Promise(() => undefined) })
+    instalar(rede, { sinais: () => new Promise(() => undefined), evolucao: () => new Promise(() => undefined) })
     montar()
     expect(await screen.findByText('Carregando os sinais…')).toBeTruthy()
     expect(screen.getByText('Carregando o desempenho da turma…')).toBeTruthy()
     expect(screen.queryByText('Nenhum sinal desta turma ainda')).toBeNull()
     expect(screen.queryByText('Ainda não há correção aprovada nesta turma')).toBeNull()
+    expect(screen.queryByText('Nenhum aluno que está na turma agora tem correção aprovada')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
     expect(aviso()).toBeNull()
   })
 
@@ -158,7 +177,7 @@ describe('Hoje: os estados', () => {
     const usuario = userEvent.setup()
     const rede = fakeNetwork()
     let falhando = true
-    instalar(rede, { sinais: () => (falhando ? FALHA : sinais([])), desempenho: () => (falhando ? FALHA : ok(DESEMPENHO_VAZIO)) })
+    instalar(rede, { sinais: () => (falhando ? FALHA : sinais([])), evolucao: () => (falhando ? FALHA : ok(EVOLUCAO_VAZIA)) })
     montar()
     await screen.findByRole('alert')
     expect(screen.getAllByRole('button', { name: 'Tentar de novo' })).toHaveLength(1)
@@ -171,17 +190,126 @@ describe('Hoje: os estados', () => {
     expect(await screen.findByText('Nenhum sinal desta turma ainda')).toBeTruthy()
     expect(await screen.findByText('Ainda não há correção aprovada nesta turma')).toBeTruthy()
     expect(vezesQue(rede, '/v1/sinais')).toBe(2)
-    expect(vezesQue(rede, `/v1/turmas/${TURMA}/desempenho`)).toBe(2)
+    expect(vezesQue(rede, EVOLUCAO_DA_TURMA)).toBe(2)
   })
 
   it('erro de uma leitura só: o bloco dela mostra o erro, e o outro segue com o dado', async () => {
     const rede = fakeNetwork()
-    instalar(rede, { sinais: sinais([]), desempenho: FALHA })
+    instalar(rede, { sinais: sinais([]), evolucao: FALHA })
     montar()
     await screen.findByRole('alert')
     expect(await screen.findByText('Nenhum sinal desta turma ainda')).toBeTruthy()
     expect(screen.queryByText(/Também não foi possível carregar o acerto/)).toBeNull()
-    expect(within(screen.getByRole('region', { name: 'Acerto por habilidade' })).getByRole('button', { name: 'Tentar de novo' })).toBeTruthy()
+    expect(within(acerto()).getByRole('button', { name: 'Tentar de novo' })).toBeTruthy()
+  })
+
+  it('a evolução falha e "Tentar de novo" relê: a releitura é anunciada, o erro sai e os sinais continuam na tela', async () => {
+    const usuario = userEvent.setup()
+    const rede = fakeNetwork()
+    let leituras = 0
+    let liberar: (resposta: FakeResponse) => void = () => undefined
+    instalar(rede, {
+      sinais: sinais([travou(ANA, 1)], [{ tipo: 'travou', atividadeAplicadaId: ATIVIDADE, questao: 3, alunos: 8 }]),
+      evolucao: () => {
+        leituras += 1
+        if (leituras === 1) return FALHA
+        if (leituras === 2) return FALHA
+        return new Promise<FakeResponse>((resolver) => (liberar = resolver))
+      },
+    })
+    montar()
+    await screen.findByRole('log')
+    await usuario.click(await within(acerto()).findByRole('button', { name: 'Tentar de novo' }))
+    await waitFor(() => expect(vezesQue(rede, EVOLUCAO_DA_TURMA)).toBe(2))
+    await usuario.click(await within(acerto()).findByRole('button', { name: 'Tentar de novo' }))
+    expect(await within(acerto()).findByText('Carregando o desempenho da turma…')).toBeTruthy()
+    expect(screen.getByRole('log').textContent).toContain('8 alunos travaram')
+    await act(async () => {
+      liberar(ok(EVOLUCAO))
+    })
+    await waitFor(() => expect(acerto().textContent).toContain('QUI.EM.04'))
+    expect(within(acerto()).queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('log').textContent).toContain('8 alunos travaram')
+  })
+
+  it('as duas leituras caem, e a releitura em que os sinais falham de novo com a evolução ainda no ar diz que está tentando', async () => {
+    const usuario = userEvent.setup()
+    const rede = fakeNetwork()
+    let leituras = 0
+    instalar(rede, { sinais: FALHA, evolucao: () => ((leituras += 1) === 1 ? FALHA : new Promise<FakeResponse>(() => undefined)) })
+    montar()
+    await screen.findByText(/Também não foi possível carregar o acerto por habilidade/)
+    await usuario.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    await waitFor(() => expect(vezesQue(rede, '/v1/sinais')).toBe(2))
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Sinais da turma' }).textContent).toContain('Tentando de novo…'))
+    expect(vezesQue(rede, EVOLUCAO_DA_TURMA)).toBe(2)
+  })
+
+  it('"Tentar de novo" dos sinais não relê a evolução que não falhou', async () => {
+    const usuario = userEvent.setup()
+    const rede = fakeNetwork()
+    let falhando = true
+    instalar(rede, { sinais: () => (falhando ? FALHA : sinais([])), evolucao: ok(EVOLUCAO) })
+    montar()
+    await waitFor(() => expect(acerto().textContent).toContain('QUI.EM.04'))
+    await screen.findByRole('alert')
+    falhando = false
+    await usuario.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    expect(await screen.findByText('Nenhum sinal desta turma ainda')).toBeTruthy()
+    expect(vezesQue(rede, EVOLUCAO_DA_TURMA)).toBe(1)
+  })
+
+  it('os sinais ainda carregando e a evolução em erro: o erro é o da seção, com o botão dela, e a frase de que os dois caíram não aparece', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { sinais: () => new Promise(() => undefined), evolucao: FALHA })
+    montar()
+    expect(await within(await screen.findByRole('region', { name: 'Acerto por habilidade' })).findByRole('button', { name: 'Tentar de novo' })).toBeTruthy()
+    expect(screen.getByText('Carregando os sinais…')).toBeTruthy()
+    expect(screen.queryByText(/Também não foi possível carregar o acerto/)).toBeNull()
+  })
+
+  it('os sinais em erro e a evolução ainda carregando: a seção segue carregando, sem a frase de que os dois caíram', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { sinais: FALHA, evolucao: () => new Promise(() => undefined) })
+    montar()
+    await screen.findByRole('alert')
+    expect(screen.getByText('Carregando o desempenho da turma…')).toBeTruthy()
+    expect(screen.queryByText(/Também não foi possível carregar o acerto/)).toBeNull()
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+  })
+
+  it('a releitura dos sinais que falha com eles na tela, e a evolução em erro: o erro continua na seção, com o botão dela', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let leituras = 0
+    const rede = fakeNetwork()
+    instalar(rede, { sinais: () => ((leituras += 1) === 1 ? sinais([atencao(CAIO, 1)]) : FALHA), evolucao: FALHA })
+    const { cliente } = montar()
+    await waitFor(() => expect(aviso()).not.toBeNull())
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15_500)
+    })
+    await waitFor(() => expect(cliente.getQueryState(sinaisQueryOptions(TURMA).queryKey)?.status).toBe('error'))
+    expect(within(acerto()).getByRole('button', { name: 'Tentar de novo' })).toBeTruthy()
+    expect(screen.queryByText(/Também não foi possível carregar o acerto/)).toBeNull()
+  })
+
+  it('a releitura da evolução que falha com ela na tela, e os sinais em erro: o acerto lido fica, sem erro na seção e sem a frase de que os dois caíram', async () => {
+    const rede = fakeNetwork()
+    let falhando = false
+    instalar(rede, { sinais: FALHA, evolucao: () => (falhando ? FALHA : ok(EVOLUCAO)) })
+    const { cliente } = montar()
+    await waitFor(() => expect(acerto().textContent).toContain('QUI.EM.04'))
+    await screen.findByRole('alert')
+    falhando = true
+    await act(async () => {
+      await cliente.invalidateQueries({ queryKey: DESEMPENHO_QUERY_KEY })
+      // O TanStack avisa a tela num `setTimeout`: sem esta volta, o que se afirma abaixo é a tela de antes da falha.
+      await new Promise((resolver) => setTimeout(resolver, 20))
+    })
+    expect(vezesQue(rede, EVOLUCAO_DA_TURMA)).toBe(2)
+    expect(acerto().textContent).toContain('QUI.EM.04')
+    expect(within(acerto()).queryByRole('alert')).toBeNull()
+    expect(screen.queryByText(/Também não foi possível carregar o acerto/)).toBeNull()
   })
 
   it('sem sinal: o vazio diz o que o Tutor avisa e quando (regra 50, item 6); sem correção aprovada: o vazio tracejado diz o que falta', async () => {
@@ -209,7 +337,7 @@ describe('Hoje: os estados', () => {
   it('com dado: o grupo é dito sem nome, assinado pela função do Tutor, e as funções e o "quando o Tutor avisa" estão na aba', async () => {
     const usuario = userEvent.setup()
     const rede = fakeNetwork()
-    instalar(rede, { sinais: sinais([travou(ANA, 1), pediu(BRUNO, 2)], [{ tipo: 'travou', atividadeAplicadaId: ATIVIDADE, questao: 3, alunos: 8 }]), desempenho: ok(DESEMPENHO) })
+    instalar(rede, { sinais: sinais([travou(ANA, 1), pediu(BRUNO, 2)], [{ tipo: 'travou', atividadeAplicadaId: ATIVIDADE, questao: 3, alunos: 8 }]), evolucao: ok(EVOLUCAO) })
     montar()
     const regiao = await screen.findByRole('region', { name: 'Sinais da turma' })
     const log = await within(regiao).findByRole('log')
@@ -490,7 +618,7 @@ describe('Hoje e a turma que sai do alcance com a aba aberta (PRD §7, "Vínculo
 describe('Hoje: sem painel, sem rota nominal; com painel, só o que o painel pede', () => {
   it('sem `?ver=tutor` só a leitura dos sinais é do Tutor: nada do uso por aluno, nenhum nome na tela e nenhuma consulta de uso no cache', async () => {
     const rede = fakeNetwork()
-    instalar(rede, { sinais: sinais([travou(ANA, 1), atencao(CAIO, 2)]), desempenho: ok(DESEMPENHO) })
+    instalar(rede, { sinais: sinais([travou(ANA, 1), atencao(CAIO, 2)]), evolucao: ok(EVOLUCAO) })
     const { cliente } = montar()
     await waitFor(() => expect(aviso()).not.toBeNull())
     await screen.findByText('QUI.EM.04 · Usar a proporção da equação balanceada.')
@@ -653,7 +781,7 @@ describe('Hoje: nada abre a conversa de um aluno, nem mede tempo ou recência (D
   it('a aba inteira não fala em nota, conceito, média nem pontuação, com dado em todos os blocos', async () => {
     const usuario = userEvent.setup()
     const rede = fakeNetwork()
-    instalar(rede, { sinais: sinais([travou(ANA, 1), atencao(CAIO, 2)], [{ tipo: 'resposta_pronta', atividadeAplicadaId: ATIVIDADE, questao: 1, alunos: 2 }]), desempenho: ok(DESEMPENHO) })
+    instalar(rede, { sinais: sinais([travou(ANA, 1), atencao(CAIO, 2)], [{ tipo: 'resposta_pronta', atividadeAplicadaId: ATIVIDADE, questao: 1, alunos: 2 }]), evolucao: ok(EVOLUCAO) })
     montar('aba=hoje&ver=tutor')
     const aberto = await screen.findByRole('dialog', { name: 'O que o Tutor viu' })
     await within(aberto).findByRole('table', { name: 'Uso do Tutor por aluno' })
@@ -664,63 +792,222 @@ describe('Hoje: nada abre a conversa de um aluno, nem mede tempo ou recência (D
   })
 })
 
-describe('Hoje: o acerto por habilidade é só de correção aprovada, em barra neutra e sem aluno em ordem de acerto', () => {
-  it('com lote aprovado: uma barra por habilidade, com o que cada número quer dizer, e nenhum aluno na aba', async () => {
+describe('Hoje: o acerto por habilidade é só de correção aprovada, em barra neutra e sem aluno (atencao-na-turma, 11.0; RF3, RF4)', () => {
+  async function comEvolucao(evolucao: unknown): Promise<FakeNetwork> {
     const rede = fakeNetwork()
-    instalar(rede, { desempenho: ok(DESEMPENHO) })
+    instalar(rede, { evolucao: ok(evolucao) })
     montar()
-    const regiao = await screen.findByRole('region', { name: 'Acerto por habilidade' })
-    await waitFor(() => expect(regiao.textContent).toContain('QUI.EM.04'))
-    expect(regiao.textContent).toContain('20 de 28')
-    expect(regiao.textContent).toContain('8 alunos acertaram menos da metade das questões desta habilidade nas atividades aprovadas.')
-    expect(regiao.textContent).toContain('Nenhum aluno acertou menos da metade das questões desta habilidade nas atividades aprovadas.')
-    // Neutra: nenhuma cor de alerta, e o número está no texto.
-    expect(regiao.innerHTML).not.toMatch(/vermelh|erro|perigo/)
-    // Os alunos do desempenho são da aba Alunos: Hoje não os lista, em ordem nenhuma.
+    await screen.findByRole('region', { name: 'Acerto por habilidade' })
+    await waitFor(() => expect(screen.queryByText('Carregando o desempenho da turma…')).toBeNull())
+    return rede
+  }
+
+  it('Hoje não pede `/desempenho`, que traz nome: o acerto vem de `/evolucao`, lida uma vez, e nenhum aluno vai à aba', async () => {
+    const rede = await comEvolucao(EVOLUCAO)
+    expect(acerto().textContent).toContain('QUI.EM.04')
+    expect(vezesQue(rede, EVOLUCAO_DA_TURMA)).toBe(1)
+    expect(vezesQue(rede, `/v1/turmas/${TURMA}/desempenho`)).toBe(0)
     expect(screen.queryByRole('table', { name: 'Acertos por aluno' })).toBeNull()
     expect(seNomes(textoDaPagina())).toEqual([])
   })
 
-  it('a questão sem habilidade (classificacao-bncc, 10.0) é uma barra com o rótulo "Sem habilidade", sem código, ao lado das que têm', async () => {
-    const rede = fakeNetwork()
-    instalar(rede, { desempenho: ok({ ...DESEMPENHO, porHabilidade: [...DESEMPENHO.porHabilidade, { habilidade: null, acertos: 3, total: 6, alunosAbaixoDaMetade: 2 }] }) })
-    montar()
-    const regiao = await screen.findByRole('region', { name: 'Acerto por habilidade' })
-    await waitFor(() => expect(regiao.textContent).toContain('QUI.EM.04'))
-    expect(regiao.textContent).toContain('Sem habilidade')
+  it('com lote aprovado: uma barra por habilidade, com o número no texto, a contagem abaixo da metade e de onde ela vem', async () => {
+    await comEvolucao(EVOLUCAO)
+    const regiao = acerto()
+    expect(regiao.textContent).toContain('QUI.EM.04 · Usar a proporção da equação balanceada.')
+    expect(regiao.textContent).toContain('20 de 28')
+    expect(regiao.textContent).toContain('15 de 28')
+    expect(regiao.textContent).toContain('8 alunos abaixo da metade nesta habilidade')
+    expect(regiao.textContent).toContain('Nenhum aluno abaixo da metade nesta habilidade')
+    expect(regiao.textContent).toContain(
+      'Só das correções que você já aprovou, nas suas disciplinas. Abaixo da metade: menos da metade das questões da habilidade, em ao menos 2 atividades e 4 questões dela. Atividade com menos de 3 alunos corrigidos não entra na soma.',
+    )
+    expect(regiao.querySelectorAll('svg rect')).toHaveLength(4)
+    expect(regiao.textContent).not.toMatch(/Nenhuma atividade com|Aparecem até|0 alunos|Ainda não há correção aprovada/)
+    // Neutra: nenhuma cor de alerta.
+    expect(regiao.innerHTML).not.toMatch(/vermelh|erro|perigo/)
+  })
+
+  it('"Atividade a atividade" vem recolhido; aberto, mostra os pontos na ordem de data que a API manda, e o de menos de 3 corrigidos sem número', async () => {
+    const usuario = userEvent.setup()
+    await comEvolucao(EVOLUCAO)
+    const resumo = within(acerto()).getAllByText('Atividade a atividade', { exact: false, selector: 'summary span' })[0] as HTMLElement
+    expect(resumo.textContent).toBe('Atividade a atividade de QUI.EM.04')
+    const recolhido = resumo.closest('details') as HTMLDetailsElement
+    expect(recolhido.open).toBe(false)
+    await usuario.click(resumo)
+    expect(recolhido.open).toBe(true)
+    expect(linhasDe('QUI.EM.04')).toEqual([`Zinco e ácido, ${diaDe('2026-10-05')}: 9\u00A0de\u00A014`, `Mol e massa, ${diaDe('2026-11-12')}: 11\u00A0de\u00A014`, `Balanceamento, ${diaDe('2026-11-20')}: Menos de 3 alunos corrigidos`])
+    expect(linhasDe('QUI.EM.05')).toEqual([`Reagente em excesso, ${diaDe('2026-11-13')}: 15\u00A0de\u00A028`])
+  })
+
+  it.each([
+    ['menos_de_3', 'Menos de 3 alunos abaixo da metade nesta habilidade'],
+    [3, '3 alunos abaixo da metade nesta habilidade'],
+  ] as const)('a contagem abaixo da metade %s é dita como "%s", sem número cru de 1 ou 2', async (contagem, frase) => {
+    await comEvolucao(evolucaoCom({ ...NA_PROPORCAO, alunosAbaixoDaMetade: contagem }))
+    expect(acerto().textContent).toContain(frase)
+    expect(acerto().textContent).not.toMatch(/menos_de_3|\b[12] alunos? abaixo/)
+    if (contagem === 3) expect(acerto().textContent).not.toContain('Menos de 3 alunos abaixo')
+  })
+
+  it('a habilidade sem atividade que entre na soma não desenha barra nem "0 de 0": diz isso e, ao lado, a contagem abaixo da metade', async () => {
+    await comEvolucao(evolucaoCom({ habilidade: PROPORCAO, alunosCorrigidos: 0, alunosAbaixoDaMetade: 3, atividades: [atividadeDaEvolucao(6, 'Lista curta', '2026-11-20T15:00:00.000Z')] }))
+    const regiao = acerto()
+    expect(regiao.textContent).toContain('QUI.EM.04 · Usar a proporção da equação balanceada.')
+    expect(regiao.textContent).toContain('Nenhuma atividade com 3 ou mais alunos corrigidos')
+    expect(regiao.textContent).toContain('3 alunos abaixo da metade nesta habilidade')
+    expect(regiao.querySelector('svg rect')).toBeNull()
+    expect(regiao.textContent).not.toMatch(/0 de 0|undefined|NaN/)
+    expect(linhasDe('QUI.EM.04')).toEqual([`Lista curta, ${diaDe('2026-11-20')}: Menos de 3 alunos corrigidos`])
+  })
+
+  it.each([
+    ['sem os acertos', { total: 28 }],
+    ['sem o total', { acertos: 20 }],
+  ])('um número só (%s), que o contrato aceita, não vira barra nem número pela metade, na habilidade e na atividade', async (_qual, numeros) => {
+    const { acertos: _a, total: _t, ...semNumeros } = NA_PROPORCAO
+    await comEvolucao(evolucaoCom({ ...semNumeros, ...numeros, atividades: [{ ...atividadeDaEvolucao(7, 'Lista curta', '2026-11-20T15:00:00.000Z'), ...numeros }] }))
+    expect(acerto().textContent).toContain('Nenhuma atividade com 3 ou mais alunos corrigidos')
+    expect(acerto().querySelector('svg rect')).toBeNull()
+    expect(linhasDe('QUI.EM.04')).toEqual([`Lista curta, ${diaDe('2026-11-20')}: Menos de 3 alunos corrigidos`])
+    expect(acerto().textContent).not.toContain('undefined')
+  })
+
+  it('a habilidade que chega sem a contagem abaixo da metade não ganha a linha dela', async () => {
+    const { alunosAbaixoDaMetade: _contagem, ...semContagem } = NA_PROPORCAO
+    await comEvolucao(evolucaoCom(semContagem))
+    expect(acerto().textContent).toContain('20 de 28')
+    expect(acerto().textContent).not.toMatch(/alunos? abaixo da metade nesta|undefined/)
+  })
+
+  it('a questão sem habilidade (classificacao-bncc, 12.0) é uma barra com o rótulo "Sem habilidade", sem código, com a explicação uma vez só e sem contagem abaixo da metade', async () => {
+    await comEvolucao(evolucaoCom(NA_PROPORCAO, SEM_HABILIDADE))
+    const regiao = acerto()
     expect(regiao.textContent).toContain('3 de 6')
-  })
-
-  it('a barra sem habilidade (classificacao-bncc, 12.0) diz a explicação e fala "dessas questões"; a que tem código segue com "desta habilidade", e a explicação é uma só', async () => {
-    const rede = fakeNetwork()
-    instalar(rede, { desempenho: ok({ ...DESEMPENHO, porHabilidade: [...DESEMPENHO.porHabilidade, { habilidade: null, acertos: 3, total: 6, alunosAbaixoDaMetade: 2 }] }) })
-    montar()
-    const regiao = await screen.findByRole('region', { name: 'Acerto por habilidade' })
-    await waitFor(() => expect(regiao.textContent).toContain('QUI.EM.04'))
-    expect(regiao.textContent).toContain('Esta questão não tem habilidade da BNCC associada. 2 alunos acertaram menos da metade dessas questões nas atividades aprovadas.')
+    expect(within(regiao).getByText('Sem habilidade', { exact: true })).toBeTruthy()
     expect(regiao.textContent?.match(/Esta questão não tem habilidade da BNCC associada\./gu)).toHaveLength(1)
-    // As barras com código não ganham a explicação e seguem falando da habilidade.
-    expect(regiao.textContent).toContain('menos da metade das questões desta habilidade nas atividades aprovadas.')
+    expect(regiao.textContent?.match(/abaixo da metade nesta habilidade/gu)).toHaveLength(1)
+    expect(linhasDe('Sem habilidade')).toEqual([`Revisão geral, ${diaDe('2026-11-14')}: 3\u00A0de\u00A06`])
   })
 
-  it('a barra sem habilidade (classificacao-bncc, 12.0) em que ninguém acertou menos da metade diz a explicação e "dessas questões" também', async () => {
-    const rede = fakeNetwork()
-    instalar(rede, { desempenho: ok({ ...DESEMPENHO, porHabilidade: [{ habilidade: null, acertos: 6, total: 6, alunosAbaixoDaMetade: 0 }] }) })
-    montar()
-    const regiao = await screen.findByRole('region', { name: 'Acerto por habilidade' })
-    await waitFor(() => expect(regiao.textContent).toContain('Sem habilidade'))
-    expect(regiao.textContent).toContain('Esta questão não tem habilidade da BNCC associada. Nenhum aluno acertou menos da metade dessas questões nas atividades aprovadas.')
-    expect(regiao.textContent).not.toContain('desta habilidade')
+  it('a linha sem habilidade sem atividade que entre na soma diz as duas coisas, sem barra', async () => {
+    const { acertos: _a, total: _t, ...semNumeros } = SEM_HABILIDADE
+    await comEvolucao(evolucaoCom(semNumeros))
+    expect(acerto().textContent).toContain('Nenhuma atividade com 3 ou mais alunos corrigidos')
+    expect(acerto().textContent).toContain('Esta questão não tem habilidade da BNCC associada.')
+    expect(acerto().querySelector('svg rect')).toBeNull()
   })
 
   it('só de correção aprovada: com `lotesAprovados` zero não há barra, e o vazio diz o que falta', async () => {
-    const rede = fakeNetwork()
-    instalar(rede, { desempenho: ok({ ...DESEMPENHO_VAZIO, porHabilidade: [] }) })
-    montar()
-    const regiao = await screen.findByRole('region', { name: 'Acerto por habilidade' })
-    await waitFor(() => expect(regiao.textContent).toContain('Ainda não há correção aprovada nesta turma'))
+    await comEvolucao(EVOLUCAO_VAZIA)
+    const regiao = acerto()
+    expect(regiao.textContent).toContain('Ainda não há correção aprovada nesta turma')
     expect(regiao.textContent).toContain('Correção que ainda espera você não entra na conta.')
+    expect(regiao.textContent).not.toContain('Nenhum aluno que está na turma agora')
     expect(regiao.querySelector('svg rect')).toBeNull()
+    expect(regiao.querySelector('details')).toBeNull()
+    // Nem o cartão das habilidades, vazio.
+    expect([...regiao.children].filter((filho) => filho.tagName === 'DIV' && filho.textContent === '')).toEqual([])
+  })
+
+  it('com lote aprovado só de quem já saiu da turma, a seção diz que ninguém de agora foi corrigido, e não fica em branco', async () => {
+    await comEvolucao({ lotesAprovados: 2, porHabilidade: [], truncada: false })
+    expect(acerto().textContent).toContain('Nenhum aluno que está na turma agora tem correção aprovada')
+    expect(acerto().textContent).toContain('Ele aparece quando você aprovar uma correção com algum desses alunos.')
+    expect(acerto().textContent).not.toContain('Ainda não há correção aprovada')
+  })
+
+  it('com habilidade na resposta, o aviso de que ninguém de agora foi corrigido não aparece', async () => {
+    await comEvolucao(EVOLUCAO)
+    expect(acerto().textContent).toContain('20 de 28')
+    expect(acerto().textContent).not.toContain('Nenhum aluno que está na turma agora')
+  })
+
+  it('a resposta cortada pelo teto diz o que ficou de fora', async () => {
+    await comEvolucao({ ...EVOLUCAO, truncada: true })
+    expect(acerto().textContent).toContain('Aparecem até 60 habilidades e, em cada uma, as 200 atividades mais recentes. Há mais além destas.')
+  })
+})
+
+describe('Hoje: quando a evolução é lida de novo (atencao-na-turma, 11.0)', () => {
+  async function passar(ms: number): Promise<void> {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms)
+    })
+  }
+
+  it('não há releitura sozinha: o tempo passar não relê, voltar à janela aos 45 s usa a leitura, e depois dos 60 s relê', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const rede = fakeNetwork()
+    instalar(rede, { evolucao: ok(EVOLUCAO) })
+    montar()
+    await waitFor(() => expect(acerto().textContent).toContain('QUI.EM.04'))
+    const voltarAJanela = async (): Promise<void> => {
+      focusManager.setFocused(false)
+      focusManager.setFocused(true)
+      await passar(1_000)
+    }
+    await passar(45_000)
+    await voltarAJanela()
+    expect(vezesQue(rede, EVOLUCAO_DA_TURMA)).toBe(1)
+    // Aberta além dos 60 s, ela continua sem reler sozinha.
+    await passar(120_000)
+    expect(vezesQue(rede, EVOLUCAO_DA_TURMA)).toBe(1)
+    await voltarAJanela()
+    await waitFor(() => expect(vezesQue(rede, EVOLUCAO_DA_TURMA)).toBe(2))
+  })
+
+  it('com a aba fora da tela, a evolução e a chave com o id da turma saem da memória, e reaberta ela é lida de novo', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { evolucao: ok(EVOLUCAO) })
+    const primeira = montar()
+    await waitFor(() => expect(acerto().textContent).toContain('QUI.EM.04'))
+    const daEvolucao = () => primeira.cliente.getQueryCache().findAll({ queryKey: [...DESEMPENHO_QUERY_KEY, 'evolucao'] })
+    expect(daEvolucao()).toHaveLength(1)
+    primeira.unmount()
+    await waitFor(() => expect(daEvolucao()).toHaveLength(0))
+
+    montar('aba=hoje', undefined, primeira.cliente)
+    expect(screen.getByText('Carregando o desempenho da turma…')).toBeTruthy()
+    await waitFor(() => expect(vezesQue(rede, EVOLUCAO_DA_TURMA)).toBe(2))
+  })
+
+  it('o que a aprovação de um lote invalida relê a evolução aberta', async () => {
+    const rede = fakeNetwork()
+    let aprovado = false
+    instalar(rede, { evolucao: () => ok(aprovado ? EVOLUCAO : EVOLUCAO_VAZIA) })
+    const { cliente } = montar()
+    expect(await screen.findByText('Ainda não há correção aprovada nesta turma')).toBeTruthy()
+    aprovado = true
+    await act(async () => {
+      await cliente.invalidateQueries({ queryKey: DESEMPENHO_QUERY_KEY })
+    })
+    await waitFor(() => expect(acerto().textContent).toContain('QUI.EM.04'))
+    expect(vezesQue(rede, EVOLUCAO_DA_TURMA)).toBe(2)
+  })
+
+  it('outra turma no mesmo cliente não mostra a evolução da anterior: ela tem a leitura dela', async () => {
+    const outra = id(101)
+    const rede = fakeNetwork()
+    instalar(rede, { evolucao: ok(EVOLUCAO) })
+    rede.responderPor(`/v1/turmas/${outra}/evolucao`, () => new Promise<FakeResponse>(() => undefined))
+    const primeira = montar()
+    await waitFor(() => expect(acerto().textContent).toContain('QUI.EM.04'))
+    primeira.unmount()
+    // A segunda é montada já, sem espera, antes de o `gcTime: 0` limpar o cache: é o que faz a chave sem o `turmaId` aparecer. Um `waitFor` aqui deixaria o caso vazio.
+
+    const localizacao = memoryLocation({ path: `/turmas/${outra}`, searchPath: 'aba=hoje' })
+    render(
+      <QueryClientProvider client={primeira.cliente}>
+        <Router hook={localizacao.hook} searchHook={localizacao.searchHook}>
+          <TurmaHoje turmaId={outra} aoPerderATurma={() => undefined} />
+        </Router>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText('Carregando o desempenho da turma…')).toBeTruthy()
+    expect(textoDaPagina()).not.toContain('QUI.EM.04')
+    await waitFor(() => expect(vezesQue(rede, `/v1/turmas/${outra}/evolucao`)).toBe(1))
   })
 })
 

@@ -389,13 +389,22 @@ conversa (regra 50, item 10; D34).
   sozinha e o que fica com a professora, o selo de suspensa pela coordenação, o bloco "Quando o Tutor avisa
   você" (travou, pediu a resposta pronta, repetiu a dúvida) e a frase de que a conversa de um aluno não abre
   ali
-- **"Acerto por habilidade"**: só de correção aprovada, em barras neutras (nenhuma fica vermelha) com o número
-  em texto ("12 de 20") e quantos alunos acertaram menos da metade da habilidade (limiar provisório: decisão em
-  aberto). Sem correção aprovada, o vazio tracejado diz que o acerto aparece depois de a professora aprovar.
-  Sem média, nota nem ranking (D46, D69). **A questão sem habilidade da BNCC** (classificacao-bncc, 12.0; RF7) é uma barra
-  como as outras, com o rótulo **"Sem habilidade"**, sem código nem descrição inventados e depois das que têm, e a segunda
-  linha diz primeiro **"Esta questão não tem habilidade da BNCC associada."** e depois a contagem, falando "dessas questões"
-  em vez de "desta habilidade". Ela conta no acerto e nunca se soma a uma habilidade com código
+- **"Acerto por habilidade"** (lê `/evolucao`, que não traz nome nem id de aluno; atencao-na-turma, RF3 e RF4): só de
+  correção aprovada, em barras neutras (nenhuma fica vermelha) com o número em texto ("12 de 20") e, embaixo, "N alunos
+  abaixo da metade nesta habilidade" ("Nenhum aluno…" no zero; com 1 ou 2, **"Menos de 3 alunos abaixo da metade nesta
+  habilidade"**). O apoio da seção diz de onde vem: só das correções aprovadas, a regra do "abaixo da metade" (D88: menos
+  da metade das questões da habilidade, em ao menos 2 atividades e 4 questões dela) e que a atividade com menos de 3
+  corrigidos não entra na soma. Cada habilidade tem, **recolhido**, **"Atividade a atividade"** (alvo de 44 px; o leitor
+  de tela ouve também a habilidade), uma linha por atividade em ordem de data: "Prova de frações, 12/11: 9 de 16" ou
+  "…: Menos de 3 alunos corrigidos". A habilidade sem atividade que entre na soma **não desenha barra**: o rótulo,
+  "Nenhuma atividade com 3 ou mais alunos corrigidos" e a contagem. Sem lote aprovado, o vazio tracejado diz que o acerto
+  aparece depois de a professora aprovar; com lote aprovado só de quem já saiu da turma, outro vazio, "Nenhum aluno que
+  está na turma agora tem correção aprovada". A resposta cortada pelo teto diz "Aparecem até 60 habilidades e, em cada
+  uma, as 200 atividades mais recentes. Há mais além destas.". Sem média, nota nem ranking (D46, D69). **A questão sem
+  habilidade da BNCC** (classificacao-bncc, 12.0; RF7) vem depois das que têm, com o rótulo **"Sem habilidade"**, sem
+  código nem descrição inventados, e a segunda linha é **"Esta questão não tem habilidade da BNCC associada."**, sem a
+  contagem abaixo da metade, porque não há habilidade a nomear. Ela conta no acerto e nunca se soma a uma habilidade com
+  código
 - **O nome chega por ação explícita**: "Ver quem" e "Ver o uso do Tutor por aluno" abrem o painel "O que o
   Tutor viu" (`?ver=tutor`), com a atenção humana (o número exato no título, "Um aluno precisa de um adulto" ou
   "2 alunos precisam de um adulto", e o nome e a hora de cada um, sem o que foi dito), os "Sinais por aluno" e o

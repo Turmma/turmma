@@ -177,6 +177,15 @@ tira os números (mutação: deixar o dado velho junto do erro); outra turma na 
 mesma tarefa: a escola trocada, e em "Precisam de atenção" o "Tentar de novo" leva o foco ao título e a releitura pedida pela senha
 provisória aproveita a que está no ar.
 
+**Em Hoje (11.0, em `TurmaHoje.test.tsx`)**, além das linhas dela: a contagem zero diz "Nenhum aluno abaixo da metade nesta
+habilidade"; o apoio da seção diz a regra e que a atividade com menos de 3 corrigidos não entra na soma; a linha sem habilidade diz
+só a explicação, também sem barra; um só dos dois números (`acertos` ou `total`), que o contrato aceita, não vira barra nem número
+pela metade; a habilidade sem `alunosAbaixoDaMetade` não ganha a linha; com lote aprovado e `porHabilidade[]` vazio, "Nenhum aluno
+que está na turma agora tem correção aprovada"; com `truncada`, "Aparecem até 60 habilidades e, em cada uma, as 200 atividades mais
+recentes. Há mais além destas."; "Tentar de novo" dos sinais não relê a evolução que não falhou; a frase de que os dois caíram só
+aparece com os dois em erro e sem dado; não há releitura em intervalo, voltar à janela só relê depois de 60 s, a invalidação de
+`DESEMPENHO_QUERY_KEY` a relê, fora da tela a leitura e a chave saem da memória, e outra turma no mesmo cliente tem a leitura dela.
+
 ## 4b. E2E
 
 `e2e/professor-turma-alunos.spec.ts` (lista, ficha pelos dois caminhos, transferido) e `e2e/professor-turma-aberta.spec.ts` (Hoje
@@ -188,3 +197,8 @@ e os acertos (`mockAssistenteApi`, que não atende `/atencao`: a atenção conti
 armazenamento, o foco e o cache; por "Por aluno", a do transferido, que só os acertos simulados ainda trazem (a lista de nomes da
 API não o traz), com o id que a semente devolve; a 360 × 800 e a 1366 × 768, cada uma um caso; a acessibilidade, outro, pelo prazo.
 A segunda professora na mesma aba é o caso de `e2e/professor-sino.spec.ts`, em que a primeira abre e fecha uma ficha.
+
+Na 11.0, Hoje é sempre da API real (`mockAssistenteApi` não atende `/evolucao`), com a semente em `comListaDeDois`: em EF07MA01, duas
+atividades com 4 corrigidos e uma com 2. Os casos são a barra com o piso e a cor neutra, 1366 × 768 e 360 × 800 com "Atividade a
+atividade" aberto, a acessibilidade e a resposta atrasada da turma anterior; a segunda professora, no mesmo caso do sino, em que a
+primeira também abre Hoje.

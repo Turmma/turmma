@@ -71,13 +71,13 @@
   - [x] 10.5 `docs/interface.md` 1.7 (ficha)
   - [x] 10.6 Testes: estados, e2e pelos dois caminhos e com o transferido
 
-- [ ] **11.0 — Hoje › "Acerto por habilidade" lê `/evolucao`**
-  - [ ] 11.1 Leitura de `/evolucao` na web
-  - [ ] 11.2 A barra e, recolhido, "Atividade a atividade"
-  - [ ] 11.3 Os textos do piso
-  - [ ] 11.4 Hoje deixa de pedir `/desempenho`
-  - [ ] 11.5 Texto antigo; `docs/interface.md` 1.7 (Hoje); o roteiro da demonstração conferido
-  - [ ] 11.6 Testes: estados, piso, e2e
+- [x] **11.0 — Hoje › "Acerto por habilidade" lê `/evolucao`**
+  - [x] 11.1 Leitura de `/evolucao` na web
+  - [x] 11.2 A barra e, recolhido, "Atividade a atividade"
+  - [x] 11.3 Os textos do piso
+  - [x] 11.4 Hoje deixa de pedir `/desempenho`
+  - [x] 11.5 Texto antigo; `docs/interface.md` 1.7 (Hoje); o roteiro da demonstração conferido
+  - [x] 11.6 Testes: estados, piso, e2e
 
 - [ ] **12.0 — As AIAs e o mapa de dados com o que a F6e construiu**
   - [ ] 12.1 `docs/aia/diagnostico-por-habilidade.md`, etapas 2 a 6

@@ -7,7 +7,7 @@ import { respostasNoBanco } from './support/atividade-db.ts'
 import { entrarComoAlunoPelaApi, responderPelaApi } from './support/aluno-api.ts'
 import { abrirAbaAlunos, passarPelaIntroducaoDaCoordenacao, passarPelaIntroducaoDoAluno, passarPelaIntroducaoDoProfessor, irPelaNavegacao, SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
 import { irPelaCoordenacao, linhasDaTabela, painelDoAno } from './support/coordenacao.ts'
-import { caixa, conversa, DISCIPLINA, gerarAtividade, preencherAJanelaDaProva, AI_TIMEOUT_MS, TITULO_DO_MATERIAL } from './support/professor-flow.ts'
+import { activate, caixa, conversa, DISCIPLINA, gerarAtividade, preencherAJanelaDaProva, AI_TIMEOUT_MS, TITULO_DO_MATERIAL } from './support/professor-flow.ts'
 import { auditoriasNoBanco, suspensoesNoBanco } from './support/governanca.ts'
 import { CAMINHO_DO_PDF_DE_DEMONSTRACAO, materiaisNoBanco, recusasNaAuditoria, secoesNoBanco } from './support/material.ts'
 import { criarOperadorComSegundoFator, removerOperador } from './support/operacao.ts'
@@ -566,6 +566,10 @@ test.describe('o roteiro da demonstração, de ponta a ponta', () => {
       await principal(professora).getByRole('link', { name: `Abrir a turma ${turmaA}` }).click()
       const habilidades = professora.getByRole('region', { name: 'Acerto por habilidade' })
       await expect(habilidades).toContainText(/\d+ de \d+/, { timeout: SIGN_IN_TIMEOUT_MS })
+      // Com uma atividade só, ninguém cumpre ainda a regra do "abaixo da metade", que pede duas; e a atividade está em "Atividade a atividade".
+      await expect(habilidades).toContainText('Nenhum aluno abaixo da metade nesta habilidade')
+      await activate(habilidades.locator('summary').first(), hasTouch)
+      await expect(habilidades.getByRole('listitem').first()).toHaveText(new RegExp(`^${PRIMEIRA}, \\d\\d/\\d\\d: \\d+\\sde\\s\\d+$`))
       // Hoje não lista aluno: os alunos estão na aba Alunos.
       await expect(professora.getByRole('region', { name: 'Por aluno' })).toHaveCount(0)
       await professora.getByRole('tab', { name: 'Alunos' }).click()

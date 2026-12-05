@@ -292,6 +292,13 @@ test.describe('do sino à tela', () => {
     ]
     await irPara(page, `/professor/turmas/${cena.turmaA.turmaId}?aba=atividades&atividade=${idDaAtividade}`)
     await expect(page.getByRole('dialog', { name: atividadeDela })).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+    // E a aba Hoje dela, com a evolução da API de verdade (atencao-na-turma, 11.0): os títulos das atividades também não passam para a
+    // segunda. Vem depois de Atividades, porque Hoje também lê as atividades aplicadas, e a lista de antes ficaria na memória.
+    await irPara(page, `/professor/turmas/${cena.turmaA.turmaId}?aba=hoje`)
+    const acertoDaPrimeira = page.getByRole('region', { name: 'Acerto por habilidade' })
+    await expect(acertoDaPrimeira).toContainText('EF07MA01', { timeout: SCREEN_TIMEOUT_MS })
+    // O controle da ausência no cache, abaixo: aberta, a evolução está nele.
+    expect(JSON.stringify(await queryCache(page))).toContain('Múltiplos e divisores: lista 1')
     // A primeira deixa também uma conversa lida e um cartão aberto na conversa (telas do professor, 4.0): a segunda, na mesma
     // aba, não encontra nenhum dos dois. Volta ao Início sem recarregar, porque recarregar esvaziaria a memória da aba.
     cena.api.conversa = [mensagemDela('pedido da primeira professora', cena.turmaA.turmaId, randomUUID())]
@@ -344,7 +351,7 @@ test.describe('do sino à tela', () => {
     const daNavegacao = (chave: unknown): boolean => Array.isArray(chave) && ((chave[0] === 'estrutura' && chave[1] === 'turma') || chave[0] === 'acesso-da-turma' || chave[0] === 'atividades-aplicadas')
     const comOIdDaTurma = semAcessosDaConta(consultas.filter((consulta) => !(daNavegacao(consulta.chave) && consulta.dado === undefined)))
     expect(comOIdDaTurma).not.toContain(cena.turmaA.turmaId)
-    for (const daPrimeira of [cena.professora.usuarioId, cena.turmaA.turmaNome, cena.turmaB.turmaNome, 'pedido da primeira professora', alunoDaPrimeira, marcaDaAtencao, atividadeDela, idDaAtividade, 'Ana Sintética do sino', ...cena.turmaA.vinculoIds, ...cena.turmaB.vinculoIds])
+    for (const daPrimeira of [cena.professora.usuarioId, cena.turmaA.turmaNome, cena.turmaB.turmaNome, 'pedido da primeira professora', alunoDaPrimeira, marcaDaAtencao, atividadeDela, idDaAtividade, 'Ana Sintética do sino', 'EF07MA01', 'Múltiplos e divisores', ...cena.turmaA.vinculoIds, ...cena.turmaB.vinculoIds])
       expect(cache).not.toContain(daPrimeira)
     // A conversa que a primeira leu e o cartão que deixou aberto não estão na conversa da segunda.
     await irPara(page, '/professor/conversa')
@@ -356,6 +363,9 @@ test.describe('do sino à tela', () => {
     await irPara(page, `/professor/turmas/${dela.turmaId}?aba=alunos`)
     await expect(page.getByRole('region', { name: 'Precisam de atenção' })).toContainText('Ninguém precisa de atenção agora', { timeout: SCREEN_TIMEOUT_MS })
     await expect(page.locator('body')).not.toContainText(marcaDaAtencao)
+    await irPara(page, `/professor/turmas/${dela.turmaId}?aba=hoje`)
+    await expect(page.getByRole('region', { name: 'Acerto por habilidade' })).toContainText('Ainda não há correção aprovada nesta turma', { timeout: SCREEN_TIMEOUT_MS })
+    await expect(page.locator('body')).not.toContainText('EF07MA01')
   })
 
   test('360 px: o sino e a lista não rolam de lado e não têm violação grave', async ({ page, hasTouch }) => {

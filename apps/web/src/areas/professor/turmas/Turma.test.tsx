@@ -29,6 +29,7 @@ function instalar(rede: FakeNetwork, sinais?: () => FakeResponse): void {
   rede.responderPor('/v1/sinais', sinais ?? (() => ok({ itens: [{ id: id(300), tipo: 'atencao_humana', aluno: { id: id(901), nome: 'Caio Sintético' }, criadoEm: '2026-10-05T13:40:00.000Z' }], grupos: [] })))
   rede.responderPor('/v1/tutor/uso', ok({ turmaId: TURMA, limiteDoDia: 60, trocasDaTurmaNoMes: 0, pacoteDaTurmaNoMes: 0, alunos: [] }))
   rede.responderPor(`/v1/turmas/${TURMA}/desempenho`, ok({ turmaId: TURMA, lotesAprovados: 0, porHabilidade: [], alunos: [] }))
+  rede.responderPor(`/v1/turmas/${TURMA}/evolucao`, ok({ lotesAprovados: 0, porHabilidade: [], truncada: false }))
   rede.responderPor('/v1/atividades-aplicadas', ok({ itens: [] }))
   rede.responderPor('/v1/time', ok(buildTime(new Set())))
   rede.responderPor('/v1/materiais', ok({ itens: [] }))
@@ -99,6 +100,15 @@ describe('a turma aberta: a aba pelo endereço', () => {
       expect(abaSelecionada(), busca).toBe('Hoje')
       unmount()
     }
+  })
+
+  it('Hoje lê a evolução, sem nome, e não o desempenho, que é de Alunos', async () => {
+    const rede = fakeNetwork()
+    instalar(rede)
+    montar()
+    expect(await screen.findByText('Ainda não há correção aprovada nesta turma')).toBeTruthy()
+    expect(caminhosDe(rede)).toContain(`/v1/turmas/${TURMA}/evolucao`)
+    expect(caminhosDe(rede)).not.toContain(`/v1/turmas/${TURMA}/desempenho`)
   })
 
   it('`?aba=alunos` abre Alunos, e `?aba=atividades`, Atividades: cada uma com o conteúdo dela e só as leituras dela', async () => {

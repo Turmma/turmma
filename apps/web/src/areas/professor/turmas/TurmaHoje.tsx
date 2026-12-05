@@ -1,12 +1,25 @@
-import { ROTULO_SEM_HABILIDADE, type DesempenhoDaTurmaResponse, type Sinal, type UsoDoAluno } from '@educa/shared'
+import {
+  MAXIMO_DE_ATIVIDADES_NA_ATENCAO,
+  MAXIMO_DE_HABILIDADES_NA_ATENCAO,
+  MINIMO_DE_ATIVIDADES_NA_HABILIDADE,
+  MINIMO_DE_QUESTOES_NA_HABILIDADE,
+  PISO_DA_TELA_PROJETADA,
+  ROTULO_SEM_HABILIDADE,
+  type ContagemProjetada,
+  type HabilidadeNaEvolucao,
+  type PontoDaEvolucao,
+  type Sinal,
+  type UsoDoAluno,
+} from '@educa/shared'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { ChartNoAxesColumn, ChevronRight, HeartHandshake } from 'lucide-react'
 import { useEffect, useId, useRef } from 'react'
 import { Link, useLocation, useSearch } from 'wouter'
-import { atividadesAplicadasQueryOptions, desempenhoDaTurmaQueryOptions } from '../atividades/api/atividades'
+import { atividadesAplicadasQueryOptions } from '../atividades/api/atividades'
 import { errorMessage } from '../../../api/client'
 import { agenteDoTime, timeQueryOptions } from '../assistente/api/time'
 import { titulosDosMateriaisQueryOptions } from '../artefatos/api/titulos-dos-materiais'
+import { useEvolucaoDaTurma } from './api/evolucao'
 import { sinaisQueryOptions, usoDoTutorQueryOptions } from './api/tutor-da-turma'
 import { ProgressBar } from '../../../components/ui/ProgressBar'
 import { Button } from '../../../components/ui/Button'
@@ -20,7 +33,6 @@ import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { Table } from '../../../components/ui/Table'
 import { SectionHeader } from '../../../components/ui/Page'
 import { formatDayAndTime } from '../../../format'
-import { textoDeAlunos } from '../atividades/aprovar'
 import { EXPLICACAO_SEM_HABILIDADE } from '../../../components/habilidades/sem-habilidade'
 import { turmaIndisponivel } from './acesso/acesso-da-turma'
 import { enderecoComOPainelDoTutor, painelDoTutorPedido } from './endereco-da-turma'
@@ -40,9 +52,17 @@ import {
   tituloDaAtencaoHumanaNoPainel,
   trocasDeHoje,
 } from './sinais'
+import { textoDaAtividade, textoDoAcertoNaAtividade } from './textos-da-atencao'
 
 /** De quanto em quanto os sinais são relidos, com a aba à vista: não há WebSocket nesta fatia. */
 const INTERVALO_DOS_SINAIS_MS = 15_000
+
+/** De onde vêm os números do acerto por habilidade, a regra do "abaixo da metade" (D88) e o que fica fora da soma. */
+const APOIO_DO_ACERTO = `Só das correções que você já aprovou, nas suas disciplinas. Abaixo da metade: menos da metade das questões da habilidade, em ao menos ${String(MINIMO_DE_ATIVIDADES_NA_HABILIDADE)} atividades e ${String(MINIMO_DE_QUESTOES_NA_HABILIDADE)} questões dela. Atividade com menos de ${String(PISO_DA_TELA_PROJETADA)} alunos corrigidos não entra na soma.`
+const TEXTO_DO_PONTO_PEQUENO = `Menos de ${String(PISO_DA_TELA_PROJETADA)} alunos corrigidos`
+const TEXTO_DA_BARRA_SEM_PONTO = `Nenhuma atividade com ${String(PISO_DA_TELA_PROJETADA)} ou mais alunos corrigidos`
+/** A linha do corte (`truncada`): a API não diz qual das duas listas passou do teto, e a frase diz as duas. */
+const TEXTO_DO_CORTE_DA_EVOLUCAO = `Aparecem até ${String(MAXIMO_DE_HABILIDADES_NA_ATENCAO)} habilidades e, em cada uma, as ${String(MAXIMO_DE_ATIVIDADES_NA_ATENCAO)} atividades mais recentes. Há mais além destas.`
 
 type SinalDeAtencao = Extract<Sinal, { tipo: 'atencao_humana' }>
 type SinalDeTrabalho = Exclude<Sinal, { tipo: 'atencao_humana' }>
@@ -67,15 +87,17 @@ type SinalDeTrabalho = Exclude<Sinal, { tipo: 'atencao_humana' }>
  * - **"Ver a semana desta turma"** (F2b, RF4): um link por turma e disciplina de vínculo confirmado nesta turma, para a Semana já filtrada. A turma
  *   aberta não tem disciplina, e o filtro é `<turmaId>.<disciplinaId>`: com uma disciplina o texto é "Ver a semana desta turma"; com duas ou mais, cada
  *   link diz a sua ("… · Matemática"), porque dois links iguais com destinos diferentes não se distinguem. Sem vínculo lido (carregando ou erro), nenhum link.
- * - **O acerto por habilidade** é só de lotes aprovados. As barras são neutras: nenhuma fica vermelha, e o número está no
- *   texto (D46, D69).
+ * - **O acerto por habilidade** é só de lotes aprovados, e vem de `/evolucao` (atencao-na-turma, RF3, RF4), que não traz id nem nome de
+ *   aluno e já manda as contagens com o piso de 3. Cada habilidade tem a barra e, recolhido, "Atividade a atividade", na ordem da API
+ *   (a de data). A atividade com menos de 3 corrigidos não mostra acerto, e a habilidade só com atividades assim não desenha barra.
+ *   As barras são neutras: nenhuma fica vermelha, e o número está no texto (D46, D69).
  */
 export default function TurmaHoje({ turmaId, aoPerderATurma }: { turmaId: string; aoPerderATurma: () => void }) {
   const [caminho, navegar] = useLocation()
   const busca = useSearch()
   const painelAberto = painelDoTutorPedido(busca)
   const sinais = useQuery({ ...sinaisQueryOptions(turmaId), refetchInterval: INTERVALO_DOS_SINAIS_MS, refetchIntervalInBackground: false })
-  const desempenho = useQuery(desempenhoDaTurmaQueryOptions(turmaId))
+  const evolucao = useEvolucaoDaTurma(turmaId)
   const atividades = useQuery(atividadesAplicadasQueryOptions(turmaId))
   const time = useQuery(timeQueryOptions)
   const vinculos = useInfiniteQuery(meusVinculosQueryOptions)
@@ -91,7 +113,7 @@ export default function TurmaHoje({ turmaId, aoPerderATurma }: { turmaId: string
   const grupos = sinais.data?.grupos ?? []
   const titulosDasAtividades = Object.fromEntries((atividades.data?.itens ?? []).map((atividade) => [atividade.id, atividade.titulo]))
   const tutor = agenteDoTime(time.data, 'tutor')
-  const dados = desempenho.data
+  const dados = evolucao.data
   // A releitura dos sinais deixou de achar a turma (o vínculo encerrado com a tela aberta): vale como a releitura da turma que deixa de
   // achá-la, e a página sai inteira, com os nomes que o painel "Ver quem" tinha aberto (regra 20, item 18). Só o 404 vale: rede e servidor
   // com o dado na tela não desmontam nada.
@@ -100,7 +122,7 @@ export default function TurmaHoje({ turmaId, aoPerderATurma }: { turmaId: string
     if (semATurma) aoPerderATurma()
   }, [semATurma, aoPerderATurma])
   // As duas leituras da aba caíram juntas: um erro só, e "Tentar de novo" lê as duas (um botão principal por tela).
-  const caiuTudo = sinais.isError && sinais.data === undefined && desempenho.isError && dados === undefined
+  const caiuTudo = sinais.isError && sinais.data === undefined && evolucao.isError && dados === undefined
 
   const openOPainel = (): void => navegar(enderecoComOPainelDoTutor(caminho, busca, true))
   const closeOPainel = (): void => navegar(enderecoComOPainelDoTutor(caminho, busca, false), { replace: true })
@@ -161,10 +183,10 @@ export default function TurmaHoje({ turmaId, aoPerderATurma }: { turmaId: string
         {sinais.isError && sinais.data === undefined && (
           <ErrorState
             erro={sinais.error}
-            tentando={sinais.isFetching || desempenho.isFetching}
+            tentando={sinais.isFetching || evolucao.isFetching}
             aoTentarDeNovo={() => {
               void sinais.refetch({ cancelRefetch: false })
-              if (desempenho.isError) void desempenho.refetch({ cancelRefetch: false })
+              if (evolucao.isError) void evolucao.refetch({ cancelRefetch: false })
             }}
           />
         )}
@@ -245,13 +267,13 @@ export default function TurmaHoje({ turmaId, aoPerderATurma }: { turmaId: string
       </section>
 
       <section aria-labelledby={idDasHabilidades} className="flex min-w-0 flex-col gap-3">
-        <SectionHeader id={idDasHabilidades} titulo="Acerto por habilidade" apoio="Só das correções que você já aprovou, na sua disciplina." />
-        {desempenho.isPending && <LoadingState rotulo="Carregando o desempenho da turma…" />}
-        {desempenho.isError && dados === undefined && !caiuTudo && (
-          <ErrorState erro={desempenho.error} tentando={desempenho.isFetching} aoTentarDeNovo={() => void desempenho.refetch({ cancelRefetch: false })} />
+        <SectionHeader id={idDasHabilidades} titulo="Acerto por habilidade" apoio={APOIO_DO_ACERTO} />
+        {evolucao.isPending && <LoadingState rotulo="Carregando o desempenho da turma…" />}
+        {evolucao.isError && dados === undefined && !caiuTudo && (
+          <ErrorState erro={evolucao.error} tentando={evolucao.isFetching} aoTentarDeNovo={() => void evolucao.refetch({ cancelRefetch: false })} />
         )}
         {caiuTudo && <p className="text-sm break-words text-sutil">Também não foi possível carregar o acerto por habilidade. “Tentar de novo”, acima, lê os dois.</p>}
-        {dados !== undefined && dados.lotesAprovados === 0 && (
+        {dados?.lotesAprovados === 0 && (
           <EmptyState
             variante="tracejado"
             icone={ChartNoAxesColumn}
@@ -259,21 +281,23 @@ export default function TurmaHoje({ turmaId, aoPerderATurma }: { turmaId: string
             descricao="O acerto por habilidade aparece aqui depois que você aprovar a correção de uma atividade aplicada à turma. Correção que ainda espera você não entra na conta."
           />
         )}
-        {dados !== undefined && dados.lotesAprovados > 0 && (
-          <div className="flex min-w-0 flex-col gap-3 rounded-cartao border border-linha bg-superficie p-4">
+        {/* Há lote aprovado, e ninguém que está na turma agora foi corrigido nele (quem foi saiu dela): a seção diz isso, e não fica em branco. */}
+        {dados?.porHabilidade.length === 0 && dados.lotesAprovados > 0 && (
+          <EmptyState
+            variante="tracejado"
+            icone={ChartNoAxesColumn}
+            titulo="Nenhum aluno que está na turma agora tem correção aprovada"
+            descricao="O acerto soma só quem está na turma hoje. Ele aparece quando você aprovar uma correção com algum desses alunos."
+          />
+        )}
+        {dados !== undefined && dados.porHabilidade.length > 0 && (
+          <div className="flex min-w-0 flex-col gap-4 rounded-cartao border border-linha bg-superficie p-4">
             {dados.porHabilidade.map((item) => (
-              <ProgressBar
-                key={item.habilidade?.codigo ?? 'sem-habilidade'}
-                rotulo={item.habilidade === null ? ROTULO_SEM_HABILIDADE : `${item.habilidade.codigo} · ${item.habilidade.descricao}`}
-                valor={item.acertos}
-                maximo={item.total}
-                texto={`${String(item.acertos)} de ${String(item.total)}`}
-                // De onde vem o número: a metade é o limiar provisório (os limiares são decisão em aberto), e a tela diz qual é.
-                detalhe={detalheDaHabilidade(item)}
-              />
+              <HabilidadeDaTurma key={item.habilidade?.codigo ?? 'sem-habilidade'} item={item} />
             ))}
           </div>
         )}
+        {dados?.truncada === true && <p className="min-w-0 text-sm break-words text-sutil">{TEXTO_DO_CORTE_DA_EVOLUCAO}</p>}
       </section>
 
       {painelAberto && (
@@ -304,17 +328,64 @@ interface PropsDoPainel {
   readonly aoFechar: () => void
 }
 
+/** "3 alunos abaixo da metade nesta habilidade". A contagem chega da API já com o piso: 1 e 2 são "Menos de 3". */
+function textoAbaixoDaMetade(contagem: ContagemProjetada): string {
+  if (contagem === 0) return 'Nenhum aluno abaixo da metade nesta habilidade'
+  const quantos = contagem === 'menos_de_3' ? `Menos de ${String(PISO_DA_TELA_PROJETADA)}` : String(contagem)
+  return `${quantos} alunos abaixo da metade nesta habilidade`
+}
+
 /**
- * A segunda linha da barra do acerto por habilidade: quantos alunos acertaram menos da metade das questões dela (o limiar é provisório e a tela diz qual é). A questão sem habilidade
- * (classificacao-bncc, 12.0) diz antes a explicação curta, e a contagem fala "dessas questões", porque não há habilidade a nomear.
+ * A segunda linha da habilidade: quantos alunos estão abaixo da metade nela. As questões sem habilidade (classificacao-bncc, 12.0) não
+ * têm essa contagem, porque não há habilidade a nomear, e dizem a explicação curta.
  */
-function detalheDaHabilidade(item: DesempenhoDaTurmaResponse['porHabilidade'][number]): string {
-  const alvo = item.habilidade === null ? 'dessas questões' : 'das questões desta habilidade'
-  const contagem =
-    item.alunosAbaixoDaMetade === 0
-      ? `Nenhum aluno acertou menos da metade ${alvo} nas atividades aprovadas.`
-      : `${textoDeAlunos(item.alunosAbaixoDaMetade)} ${item.alunosAbaixoDaMetade === 1 ? 'acertou' : 'acertaram'} menos da metade ${alvo} nas atividades aprovadas.`
-  return item.habilidade === null ? `${EXPLICACAO_SEM_HABILIDADE} ${contagem}` : contagem
+function detalheDaHabilidade({ habilidade, alunosAbaixoDaMetade }: HabilidadeNaEvolucao): string | undefined {
+  if (habilidade === null) return EXPLICACAO_SEM_HABILIDADE
+  return alunosAbaixoDaMetade === undefined ? undefined : textoAbaixoDaMetade(alunosAbaixoDaMetade)
+}
+
+/** "Prova de frações, 12/11: 9 de 16"; a atividade com menos de 3 corrigidos chega sem acertos, e a linha diz por quê. */
+function textoDoPonto({ titulo, data, acertos, total }: PontoDaEvolucao): string {
+  if (acertos === undefined || total === undefined) return `${textoDaAtividade(titulo, data)}: ${TEXTO_DO_PONTO_PEQUENO}`
+  return textoDoAcertoNaAtividade({ titulo, data, acertos, total })
+}
+
+/** Uma habilidade em Hoje: a barra com a contagem e, recolhido, o acerto atividade a atividade. */
+function HabilidadeDaTurma({ item }: { readonly item: HabilidadeNaEvolucao }) {
+  const { habilidade, acertos, total } = item
+  const rotulo = habilidade === null ? ROTULO_SEM_HABILIDADE : `${habilidade.codigo} · ${habilidade.descricao}`
+  const nomeCurto = habilidade === null ? ROTULO_SEM_HABILIDADE : habilidade.codigo
+  const detalhe = detalheDaHabilidade(item)
+  return (
+    // O filete separa uma habilidade da outra: com a lista aberta, o resumo de uma e o título da seguinte têm o mesmo peso.
+    <div className="flex min-w-0 flex-col gap-1 border-t border-linha pt-4 first:border-t-0 first:pt-0">
+      {acertos === undefined || total === undefined ? (
+        // Sem atividade que entre na soma não há barra: o traço vazio, ou um "0 de 0", diria que a turma não acertou nada.
+        <div className="flex min-w-0 flex-col gap-1.5 text-sm">
+          <p className="min-w-0 font-medium break-words text-tinta">{rotulo}</p>
+          <p className="min-w-0 break-words text-tinta">{TEXTO_DA_BARRA_SEM_PONTO}</p>
+          {detalhe !== undefined && <p className="min-w-0 break-words text-sutil">{detalhe}</p>}
+        </div>
+      ) : (
+        <ProgressBar rotulo={rotulo} valor={acertos} maximo={total} texto={`${String(acertos)} de ${String(total)}`} {...(detalhe === undefined ? {} : { detalhe })} />
+      )}
+      <details className="group min-w-0">
+        <summary className="-mx-2 flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-controle px-2 text-sm font-medium text-tinta hover:bg-realce-suave">
+          <ChevronRight aria-hidden="true" size={16} strokeWidth={1.75} className="shrink-0 group-open:rotate-90" />
+          <span>
+            Atividade a atividade<span className="sr-only"> de {nomeCurto}</span>
+          </span>
+        </summary>
+        <ul aria-label={`Atividades de ${nomeCurto}`} className="flex min-w-0 flex-col gap-1 pl-5 text-sm text-apoio">
+          {item.atividades.map((ponto) => (
+            <li key={ponto.id} className="min-w-0 break-words">
+              {textoDoPonto(ponto)}
+            </li>
+          ))}
+        </ul>
+      </details>
+    </div>
+  )
 }
 
 /**

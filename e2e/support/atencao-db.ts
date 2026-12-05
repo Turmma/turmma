@@ -16,6 +16,9 @@ import { matricularAlunosNaTurmaNoBanco } from './seed.ts'
  * - um só abaixo da metade: 2 de 8;
  * - um **transferido** depois das listas: tem os dois motivos na turma antiga, e por isso a ausência dele na lista é a regra, e não falta de dado.
  *
+ * Com `comListaDeDois` (11.0, a aba Hoje) entra uma quarta lista de EF07MA01 que só dois alunos da turma enviaram: é a atividade abaixo do piso de 3, na mesma habilidade de duas que passam dele. Fica fora do padrão porque ela põe
+ * "Não enviou" nos outros, e a lista de atenção do e2e de Alunos é a das três.
+ *
  * Porque serve aos dois, a semente continua **sintética**: nada de caso "realista" nem de dado copiado de escola de verdade para depurar (regra 20, item 17).
  */
 export interface TurmaComAtencao {
@@ -27,16 +30,17 @@ export interface TurmaComAtencao {
 }
 
 export const TITULO_DA_PROVA_NAO_ENVIADA = 'Prova de frações'
+export const TITULO_DA_LISTA_DE_DOIS = 'Múltiplos e divisores: lista curta'
 const QUESTOES = 4
 const GABARITO = [0, 1, 2, 3] as const
 
-/** Cada papel da turma, com os acertos nas três listas, na ordem; `null` é a lista que o aluno não enviou. */
+/** Cada papel da turma, com os acertos em cada lista, na ordem de `LISTAS`; `null` é a lista que o aluno não enviou. */
 const POR_PAPEL = {
-  emDia: { nome: 'Ana Sintética', acertos: [3, 4, 4] },
-  comDoisMotivos: { nome: 'Bruno Sintético', acertos: [1, 2, null] },
-  soNaoEnviou: { nome: 'Carla Sintética', acertos: [4, 3, null] },
-  soAbaixo: { nome: 'Davi Sintético', acertos: [1, 1, 4] },
-  transferido: { nome: 'Elisa Sintética', acertos: [0, 1, null] },
+  emDia: { nome: 'Ana Sintética', acertos: [3, 4, 4, 2] },
+  comDoisMotivos: { nome: 'Bruno Sintético', acertos: [1, 2, null, null] },
+  soNaoEnviou: { nome: 'Carla Sintética', acertos: [4, 3, null, 3] },
+  soAbaixo: { nome: 'Davi Sintético', acertos: [1, 1, 4, null] },
+  transferido: { nome: 'Elisa Sintética', acertos: [0, 1, null, null] },
 } as const satisfies Record<keyof TurmaComAtencao, { readonly nome: string; readonly acertos: readonly (number | null)[] }>
 const ALUNOS = Object.values(POR_PAPEL)
 
@@ -44,6 +48,7 @@ const LISTAS = [
   { titulo: 'Múltiplos e divisores: lista 1', habilidade: 'EF07MA01' },
   { titulo: 'Múltiplos e divisores: lista 2', habilidade: 'EF07MA01' },
   { titulo: TITULO_DA_PROVA_NAO_ENVIADA, habilidade: 'EF07MA08' },
+  { titulo: TITULO_DA_LISTA_DE_DOIS, habilidade: 'EF07MA01' },
 ] as const
 
 async function comBanco<T>(tarefa: (banco: Client) => Promise<T>): Promise<T> {
@@ -93,7 +98,7 @@ export async function semearAtencaoNaTurma(
   escolaId: string,
   turmaId: string,
   professoraId: string,
-  { marca = '', tituloDaProva = TITULO_DA_PROVA_NAO_ENVIADA }: { readonly marca?: string; readonly tituloDaProva?: string } = {},
+  { marca = '', tituloDaProva = TITULO_DA_PROVA_NAO_ENVIADA, comListaDeDois = false }: { readonly marca?: string; readonly tituloDaProva?: string; readonly comListaDeDois?: boolean } = {},
 ): Promise<TurmaComAtencao & { readonly transferidoId: string }> {
   const comMarca = (nome: string): string => (marca === '' ? nome : `${nome} ${marca}`)
   const alunos = await matricularAlunosNaTurmaNoBanco(
@@ -114,7 +119,8 @@ export async function semearAtencaoNaTurma(
     if (vinculoDela === undefined) throw new Error('a semente da atenção pede a professora com vínculo confirmado na turma')
     const { anoLetivoId, disciplinaId, serieId } = vinculoDela
 
-    for (const [indice, lista] of LISTAS.entries()) {
+    const listas = comListaDeDois ? LISTAS : LISTAS.filter((lista) => lista.titulo !== TITULO_DA_LISTA_DE_DOIS)
+    for (const [indice, lista] of listas.entries()) {
       const titulo = lista.habilidade === 'EF07MA08' ? tituloDaProva : lista.titulo
       const habilidade = habilidadeOficial(lista.habilidade)
       const conteudo = {

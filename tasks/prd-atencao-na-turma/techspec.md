@@ -216,6 +216,23 @@ revisor-geral da 1ª). Os textos de cada seção (vazios, envio,
 correção, situação da contestação e a linha do corte) estão em `docs/interface.md` 1.7 e em `textos-da-atencao.ts`. O e2e chega ao
 transferido em "Por aluno" pelos acertos simulados, com o id dele que a semente passa a devolver: a lista de nomes da API não o traz.
 
+**Fixado na 11.0** (Hoje com a evolução): a chave da consulta é `['desempenho', 'evolucao', turmaId]`, sob `DESEMPENHO_QUERY_KEY`,
+com `staleTime` de 60 s (com a aba aberta, voltar à janela só relê depois dele), sem releitura em intervalo e com `gcTime: 0`: uma
+leitura por abertura da aba (§7c), e fora da tela não fica nem a chave com o id da turma, que a troca de sessão esvaziaria sem tirar
+(o recomeço do sino o prova). "Atividade a atividade" é um `details` por habilidade, recolhido, com o código dela no nome para o leitor
+de tela, e os pontos na ordem da API: "Prova de frações, 12/11: 9 de 16" ou "…: Menos de 3 alunos corrigidos". A habilidade sem
+`acertos` e `total` não desenha barra: rótulo, "Nenhuma atividade com 3 ou mais alunos corrigidos" e a segunda linha. A segunda
+linha é a contagem ("Nenhum aluno abaixo da metade nesta habilidade" no zero; "3 alunos…", "Menos de 3 alunos…") e, na linha sem
+habilidade, só `EXPLICACAO_SEM_HABILIDADE`. O apoio da seção diz a regra, "nas suas disciplinas" porque a evolução soma as da
+professora na turma (RF5), como em Alunos: "Só das correções que você já aprovou, nas suas disciplinas.
+Abaixo da metade: menos da metade das questões da habilidade, em ao menos 2 atividades e 4 questões dela. Atividade com menos de 3
+alunos corrigidos não entra na soma.". Com `lotesAprovados` maior que zero e `porHabilidade[]` vazio, o vazio tracejado "Nenhum
+aluno que está na turma agora tem correção aprovada" ("O acerto soma só quem está na turma hoje. Ele aparece quando você aprovar
+uma correção com algum desses alunos."). Com `truncada`, "Aparecem até 60 habilidades e, em cada uma, as 200 atividades mais
+recentes. Há mais além destas.". A releitura que falha com o dado na tela o mantém, como o desempenho mantinha. A semente
+`atencao-db.ts` ganha `comListaDeDois`: uma quarta lista de EF07MA01 com 2 corrigidos, desligada por padrão porque mudaria a lista
+de atenção dos outros specs e da vitrine.
+
 ## 10. Testes
 
 `cenarios.md`.
