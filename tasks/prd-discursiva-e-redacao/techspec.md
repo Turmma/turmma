@@ -1,32 +1,31 @@
 # Tech Spec — Discursiva e redação (F6c)
 
 **PRD:** `tasks/prd-discursiva-e-redacao/prd.md` (RF1, RF2, RF3a, RF4, RF7 a RF17; o resto é da F6f)
-**Status:** rascunho
+**Status:** revisada (aprovada na rodada 5) · **Teto:** 2.600 palavras (Joaquim, 05/12/2026: as correções da rodada 1 da revisão, exigidas por escrito pelos revisores)
 
-Decidido pelo Joaquim (05/12/2026), nas perguntas desta Tech Spec: (1) o corte em F6c e F6f; (2) a volta do código depois da
-F6c sem pouso separado, com runbook.
+Decidido pelo Joaquim (05/12/2026): o corte em F6c e F6f; a volta do código sem pouso separado, com runbook.
 
 ## 1. Resumo da abordagem
 
-A discursiva entra num campo novo do conteúdo (`discursivas`), **ao lado** de `questoes`: os cerca de vinte leitores do
-gabarito (correção, relatório, contestação, papel, Tutor, F6d) seguem lendo uma lista só objetiva. Resposta e correção da
-discursiva moram em duas tabelas novas; `resposta_atividade` e `correcao` seguem sem coluna de texto (guarda da D55). Nenhum
-código de IA importa as tabelas novas, provado por guarda estática e por teste de ponta a ponta. O sistema só organiza
-(contagem, em branco, ordem cega); o lote é o da objetiva, e aprovar passa a exigir as discursivas corrigidas.
+A discursiva entra num campo novo do conteúdo (`discursivas`), **ao lado** de `questoes`: os leitores do gabarito seguem
+lendo uma lista só objetiva. Resposta e correção da discursiva moram em duas tabelas novas, presas à
+aplicação e não ao lote; `resposta_atividade` e `correcao` seguem sem texto (guarda da D55). Nenhum código de IA alcança as
+tabelas novas (guarda e teste de ponta a ponta). O sistema só organiza; o lote é o da objetiva, e aprovar exige as
+discursivas corrigidas.
 
 ## 2. Módulos afetados
 
-| Módulo | Novo ou alterado | O quê |
-|---|---|---|
-| `packages/shared/src/assistente/conteudo.ts`, `atividade/discursiva.ts` | alterado, novo | contratos da §3 e da §4, numeração, `emBranco` |
-| `packages/core/src/db/schema/`, migration `0075` | novo e alterado | §3 |
-| `packages/core/src/atividade/encerramento.ts`, `correcao-de-objetiva.ts` | alterado | `total = 0`; "em branco" com discursiva |
-| `apps/api/src/artefato/` | alterado | escrever à mão, trava da edição; PDF, conferência e adaptação levam as discursivas |
-| `apps/api/src/atividade/discursiva/` | novo | resposta do aluno, correção, reabertura |
-| `apps/api/src/atividade/minha-atividade/`, `atividade-aplicada/`, `correcao/` | alterado | prova com discursivas, opções de aplicar, trava da aprovação, resultado |
-| `apps/api/src/tutor/turno.command.ts` | alterado | número de discursiva não é questão para o Tutor |
-| `leitura-do-titular.ts`, `classificacao.ts`, `tools/guardas/discursiva-fora-da-ia.test.ts` | alterado, novo | §7 e §7b |
-| `apps/web/src/areas/professor/` (Criados, Artefato, Aplicar, Aprovar, Corrigir) e `areas/aluno/` (Atividade, ProvaEmFoco) | alterado e novo | §9 |
+| Módulo | O quê |
+|---|---|
+| `packages/shared` (`assistente/conteudo.ts`, `atividade/`, `errors/messages.ts`) | contratos da §3 e da §4; `questoes` com `min(0)`; frases dos erros novos |
+| `packages/core` (schema, `0075`, `atividade/encerramento.ts`, `correcao-de-objetiva.ts`) | §3; `total = 0`; em branco com discursiva |
+| `apps/api/src/artefato/` | escrever à mão; trava; adaptação, PDF e conferência com discursivas |
+| `apps/api/src/entrega/entrega.service.ts` | a rejeição do lote trava e apaga as pendentes (§5.6) |
+| `apps/api/src/atividade/discursiva/` (novo), `minha-atividade/`, `atividade-aplicada/`, `correcao/` | resposta, correção, reabertura; prova, aplicar, aprovação, resultado |
+| `apps/api/src/tutor/turno.command.ts` | número de discursiva não é questão para o Tutor |
+| titular, `classificacao.ts`, `tools/guardas/discursiva-fora-da-ia.ts` (novo) | §7 e §7b |
+| `infra/k6/prova-online.js`, `infra/grafana/alertas/prova-put-p95.yaml`, `docs/runbook.md` | §7c |
+| `apps/web` (professor: Criados, Artefato, Aplicar, Aprovar, Corrigir; aluno: Atividade, ProvaEmFoco, ComoEstouIndo; `api/espelho-da-fila.ts`) | §9 |
 
 ## 3. Modelo de dados
 
@@ -39,30 +38,36 @@ discursivas?  [1..20]  { formato 'discursiva' | 'redacao', enunciado ≤1200 (o 
 rubrica       { criterios [1..6] { nome ≤80, niveis [2..6] { nome ≤40, descricao ≤400 } } }
 ```
 
-`questoes` aceita 0 itens; `questoes + discursivas` vai de 1 a 20; a `redacao` vem sozinha. O número visto é
-`questoes.length + índice + 1`: as discursivas vêm depois das objetivas, e "embaralhar questões" embaralha só as objetivas.
+`questoes` aceita 0 itens; o total vai de 1 a 20, conferido também na rota das discursivas; a `redacao` vem sozinha. O
+número é `questoes.length + índice + 1`, e "embaralhar questões" embaralha só as objetivas. Os níveis valem na ordem escrita.
+A habilidade aparece ao lado do enunciado e não entra em conta nenhuma (PRD §6).
 
-**Tabelas novas** (escola e ano em todas; FK composta para `tentativa_atividade`, `on delete cascade`, como
-`resposta_atividade`):
+**Tabelas novas** (`id` `uuidv7()`; FK composta para `tentativa_atividade`, `on delete cascade`, como `resposta_atividade`):
 
 ```
 resposta_discursiva   escolaId*, anoLetivoId*, atividadeAplicadaId*, alunoId*, numero smallint (1..20),
                       texto text (check char_length ≤ 5000), sequencia bigint, respondidaEm
                       unique (escola, ano, aplicação, aluno, numero)
 correcao_discursiva   escolaId*, anoLetivoId*, atividadeAplicadaId*, alunoId*, numero, versao smallint,
-                      niveis smallint[] null (um índice de nível por critério; nulo = em branco),
-                      devolutiva text null (≤ 3000), cega boolean, corrigidaPor uuid NOT NULL, corrigidaEm,
-                      aprovadaEm null, validacaoId null (FK validacao_do_lote)
+                      niveis smallint[] null (um índice por critério; nulo = em branco),
+                      devolutiva text null (≤ 3000), cega boolean, corrigidaPor uuid NOT NULL (sem FK, como
+                      destaque_aberto_por), corrigidaEm, aprovadaEm null, validacaoId null
+                      FK (escola, validacao, aplicação) → validacao_do_lote (escola, id, aplicação), com o
+                      índice único novo nela
                       unique (escola, aplicação, aluno, numero, versao)
                       unique parcial (escola, aplicação, aluno, numero) where aprovada_em is null
-atividade_aplicada    + mostrar_rubrica boolean default true, + correcao_cega boolean default true,
-                      + semente_da_cega uuid default gen_random_uuid() (nunca sai da API)
-correcao              check de contagem aceita total = 0 (atividade só discursiva)
+atividade_aplicada    + mostrar_rubrica, + correcao_cega (boolean not null default true),
+                      + semente_da_cega uuid: `ADD` sem default e, em comando à parte, `SET DEFAULT gen_random_uuid()`
+                      (não reescreve; o insert antigo herda); `UPDATE` preenche as antigas; check not null `NOT VALID`
+                      e `VALIDATE`; nunca sai da API
+correcao              check de contagem aceita total = 0 (NOT VALID e depois VALIDATE)
 ```
 
-Gatilhos: `correcao_discursiva_corrigida_por_da_equipe` (como `correcao_destaque_aberto_por_da_equipe`);
-`correcao_discursiva_aprovada_imutavel` (aprovada não muda nem some, fora a cascata); `validacao_do_lote_discursivas_corrigidas`
-(toda resposta não vazia das tentativas do lote tem correção). Migration `0075`, aditiva.
+`cega` grava `correcao_cega` da aplicação **e** o nome ainda não revelado, no momento de salvar. Gatilhos:
+`correcao_discursiva_corrigida_por_da_equipe` (como `correcao_destaque_aberto_por_da_equipe`);
+`correcao_discursiva_aprovada_imutavel` (`update` e `delete`; o `delete` passa sem a tentativa, a cascata do expurgo e da
+eliminação); `validacao_do_lote_discursivas_corrigidas` (toda resposta não vazia do lote
+corrigida). Leem por `escola_id` e id, como os da `0023`. Migration `0075`, aditiva.
 
 ## 4. API
 
@@ -70,114 +75,147 @@ Gatilhos: `correcao_discursiva_corrigida_por_da_equipe` (como `correcao_destaque
 |---|---|---|---|---|
 | POST | `/v1/artefatos/a-mao` | professor | turma, disciplina, título, `discursivas` | o artefato |
 | PUT | `/v1/artefatos/:id/discursivas` | professor | a lista inteira de `discursivas` | o artefato; `CONFLITO` se aplicado ou adaptado |
-| POST | `/v1/atividades-aplicadas` (existe) | professor | + `mostrarRubrica`, `correcaoCega` | como hoje |
+| POST | `/v1/atividades-aplicadas` (existe) | professor | + `mostrarRubrica`, `correcaoCega` (padrão: os dois ligados) | como hoje |
 | GET | `/v1/atividades-aplicadas/:id/prova` (existe) | aluno | — | + `discursivas` (sem rubrica se `mostrarRubrica` falso) e o texto salvo |
-| PUT | `/v1/atividades-aplicadas/:id/discursivas/:numero` | aluno | `texto`, `sequencia` | `{ sequencia }`; `TEXTO_ACIMA_DO_LIMITE`, `TEMPO_ESGOTADO` |
-| GET | `/v1/atividades-aplicadas/:id/discursivas/:numero/respostas` | professor | — | `{ cega, revelada, respostas[{ posicao, texto, emBranco, correcao?, aluno? }] }` |
-| PUT | `/v1/atividades-aplicadas/:id/discursivas/:numero/respostas/:posicao` | professor | `niveis`, `devolutiva`, `reabrir?` | a correção; `NIVEL_INVALIDO`, `CONFLITO` |
+| PUT | `/v1/atividades-aplicadas/:id/discursivas/:numero` | aluno | `texto`, `sequencia` | `{ sequencia }`; `TEXTO_ACIMA_DO_LIMITE`, `TEMPO_ESGOTADO`, `ATIVIDADE_ENCERRADA` |
+| GET | `/v1/atividades-aplicadas/:id/discursivas/:numero/respostas` | professor | — | `{ cega, revelada, respostas[{ ref, ordem, texto, emBranco, correcao?, aluno? }] }` |
+| PUT | `/v1/atividades-aplicadas/:id/discursivas/:numero/respostas/:ref` | professor | `niveis`, `devolutiva`, `reabrir?` | a correção, sem aluno se cega; `NIVEL_INVALIDO`, `CONFLITO` |
 | POST | `/v1/entregas/:id/aprovar-lote` (existe) | professor | como hoje | + `DISCURSIVAS_PENDENTES` |
 | GET | `/v1/atividades-aplicadas/:id/meu-diagnostico` (existe) | aluno | — | + `discursivas` da última versão aprovada |
 
-`posicao` é o lugar na ordem `md5(semente_da_cega || aluno_id)`; sem a semente, não leva ao aluno. `aluno` (id e nome) só
-vem com `cega` falso ou `revelada` (toda resposta não vazia de todas as discursivas do lote corrigida). `GET :id/correcao`
-ganha `discursivasPendentes` por número.
+`ref` = `md5(semente_da_cega || aluno_id)`: estável e opaco; a ordem é a dele, e `ordem` ("7") é só da tela. O `PUT` acha o aluno recalculando o `ref` sob a trava da aplicação: tentativa apagada no meio dá 404. As rotas do
+professor só respondem com a aplicação **encerrada**; antes, o 404 de id inexistente (regra 70, item 7). `aluno` só vem sem
+cega ou `revelada` (toda resposta não vazia do lote corrigida). `numero` fora das discursivas: 404. O `GET` traz a turma
+inteira. `GET :id/correcao` ganha `discursivasPendentes` por número, numa consulta agregada.
 
 ## 5. Fluxo
 
 1. **Escrever.** À mão (redação ou discursivas), ou acrescentando discursivas a uma atividade gerada, até a primeira aplicação
-   ou adaptação. O `PUT` trava o artefato `for update` e confere as duas na mesma transação.
-2. **Aplicar.** Online. Papel com discursiva: `MODO_INVALIDO` até a F6f. A adaptação copia as discursivas sem o modelo.
-3. **Responder.** O web grava 3 s depois da última tecla, ao sair do item e ao enviar (no máximo a cada 3 s), com a
-   fila e o espelho da objetiva. O `PUT` segue a ordem de `MinhaAtividadeService.responder` e
-   grava com `on conflict … where excluded.sequencia > sequencia`.
-4. **Encerrar.** `corrigirLote` cria o lote como hoje; a atividade só discursiva tem `correcao` com `total = 0` e sem
-   habilidade. `em_branco` (D33) é a prova inteira em branco, objetivas **e** discursivas. A fala da entrega e a fila do
-   início dizem quantas discursivas esperam (`falaDaEntrega`, `fila-do-professor.ts`).
-5. **Corrigir.** Questão por questão. Salvar faz upsert na versão pendente; a versão aprovada só muda com `reabrir`.
-6. **Aprovar.** `aprovarLote` trava a aplicação, confere pendentes (`DISCURSIVAS_PENDENTES`), grava a validação com
-   `apresentado.discursivas = { corrigidas, emBranco, cega, corrigidasPor[] }` e marca `aprovada_em` e `validacao_id` nas
-   versões pendentes, na mesma transação.
-7. **Reabrir (RF16).** `PUT … reabrir: true` numa versão aprovada cria a versão seguinte, pendente, e um lote pendente que
-   substitui o aprovado (`createLote` com `substituiId`, o caminho do gabarito corrigido da F6d), recorrigindo as objetivas
-   (mesmo resultado). O aluno lê a última versão aprovada até a reaprovação. Auditoria `correcao_discursiva.reaberta`.
+   ou adaptação, por quem o `trocarHabilidade` deixa (`lockParaTrocar`). O `PUT`, o `aplicar` e o `concluir` da adaptação travam
+   o artefato `for update`; a adaptação copia as discursivas do artefato relido sob a trava, sem o modelo. A atividade à mão
+   aplica sem entrega; a adaptada segue exigindo a aprovada.
+2. **Aplicar.** Online. Papel com discursiva: `MODO_INVALIDO` até a F6f. A segunda chamada herda `mostrar_rubrica` e
+   `correcao_cega` da original, com semente própria.
+3. **Responder.** O web grava a cada pausa de 3 s e, digitando sem parar, a cada 10 s (até 6 por minuto); no último minuto
+   da janela, pelo relógio do servidor, a cada 5 s; e na hora ao sair do item, ao enviar, no `pagehide` e no
+   `visibilitychange`. Fora do servidor fica no máximo o texto de 10 s (5 s no fim); o espelho (§7) recebe o texto a cada
+   segundo de pausa. O `PUT` segue `MinhaAtividadeService.responder`: aplicação em `for share`, tentativa em `for update`
+   (é ela que ordena duas abas), recusa enviada, encerrada (`ATIVIDADE_ENCERRADA`) e limite vencido sob a trava, e grava com
+   `on conflict … where excluded.sequencia > sequencia`. O encerramento trava a aplicação `for update`: o texto entra antes ou
+   é recusado.
+4. **Encerrar.** `corrigirLote` como hoje; a atividade só discursiva tem `correcao` com `total = 0`. `em_branco` (D33) é a prova
+   inteira em branco, objetivas e discursivas. Com `correcao_de_objetiva` suspensa não nasce lote (como hoje): o professor
+   corrige as discursivas, e aprovar espera o lote.
+5. **Corrigir.** Questão por questão. O `PUT` trava a aplicação `for update` antes de ler a versão; salvar faz upsert na
+   pendente. Depois da primeira aprovação, resposta sem pendente (aprovada, ou em branco sem correção) só muda com `reabrir`;
+   sem ele, `CONFLITO`. Discursiva sem linha ou só com espaços é em branco: sem nível, devolutiva opcional.
+6. **Aprovar.** O diálogo mostra o que vai a `apresentado.discursivas = { corrigidas, emBranco, cega, corrigidasPor[] }`, e o
+   service grava o que montou para o diálogo. `aprovarLote` trava a aplicação `for key share` e o lote `for update`
+   (`lockLote`, sem subir a trava), confere pendentes e marca `aprovada_em` e `validacao_id` nas pendentes, na mesma
+   transação. **Rejeitar** um lote de correção (`EntregaService.decidir`) segue o `lockLote`: aplicação `for key share`, lote
+   `for update`, no substituto as pendentes apagadas (em `packages/core/src/atividade/`), a decisão. O primeiro lote
+   rejeitado deixa as pendentes para o próximo. O substituto rejeitado descarta as versões pendentes
+   (apaga, com auditoria `correcao_discursiva.descartada`): o aluno segue na aprovada, e nada rejeitado lhe chega.
+7. **Reabrir (RF16).** Com a aplicação `for update`, `reabrir: true` cria a versão seguinte (ou a 1, na em branco), pendente. Se já há
+   lote pendente (outra reabertura, ou o gabarito corrigido da F6d), ela só se junta a ele; senão nasce um lote pendente que
+   substitui o aprovado (`createLote` com `substituiId`), com as objetivas recorrigidas iguais. O aluno lê a última aprovada até
+   lá. Auditoria `correcao_discursiva.reaberta`, por alvo, sem texto.
 
 ## 6. Isolamento
 
-Escopo pelo contexto, no repository, como `MinhaAtividadeRepository`: escola e ano do token; turma e disciplina de vínculo
-confirmado (professor); a própria tentativa (aluno). Testes (precedente `atividade-isolamento.int.test.ts`): ids da escola B,
-de turma alheia, de vínculo encerrado e de outro aluno dão 404 igual a id inexistente; repository com escola ou ano trocados
-não acha nada.
+Escopo pelo contexto, no repository, como `MinhaAtividadeRepository`: escola e ano do token; turma **e** disciplina de vínculo
+confirmado (professor); a própria tentativa (aluno). Nenhum `@Unscoped()` novo. Casos e papéis no `cenarios.md` §2: 404 igual a
+id inexistente.
 
 ## 7. Dado pessoal
 
 | Item | Resposta |
 |---|---|
-| Campos novos (`docs/lgpd.md`, na 1.0) | o texto da resposta; nível e devolutiva com autor e hora; a linha "Resposta de avaliação" deixa de dizer "sem texto" |
-| Log | só ids; nunca texto, devolutiva nem nível (`guardas/log-sem-dado-pessoal`) |
-| Auditoria | reabertura (por alvo, sem texto); aprovação já audita |
+| Campos novos (`docs/lgpd.md`, na 1.0) | o texto; nível e devolutiva com autor e hora; "Resposta de avaliação" deixa de dizer "sem texto" |
+| Log | só ids, também nos recusados |
+| Auditoria | reabertura; aprovação já audita |
 | Provedor externo | nenhum (§7b) |
-| Retenção | `trabalho_do_aluno` (`classificacao.ts`), saem em cascata com a tentativa no expurgo e na eliminação |
-| Arquivo do titular | as duas tabelas, nas versões do aluno e da coordenação (sem conta ativa); a correção só aprovada, como `correcao` hoje; sem `corrigida_por` (D85) |
-| Autorização por objeto | aluno: a própria tentativa; professor: vínculo confirmado na turma e disciplina da aplicação |
+| Retenção | `trabalho_do_aluno` (`classificacao.ts`), em cascata com a tentativa no expurgo e na eliminação |
+| Arquivo do titular | as duas tabelas; toda versão aprovada (a substituída também), a pendente como "em validação pelo professor", sem conteúdo; sem `corrigida_por` (D85), que entra no arquivo do professor |
+| Autorização por objeto | §6; as rotas novas na `matriz.test.ts` |
 | DTO de saída | os da §4; nunca `semente_da_cega`, nem aluno na correção cega |
 
-O espelho em `sessionStorage` guarda o texto não confirmado, como a alternativa: some ao fechar a aba e ao confirmar.
+**O espelho do navegador passa a guardar texto** (revê a linha "Escolha pendente da prova no navegador" do `docs/lgpd.md`, o
+cabeçalho de `espelho-da-fila.ts` e o `espelhoDaFilaSchema`, na 5.0), pela regra 80, item 6: sem ele, o texto digitado com a
+rede fora some no F5. Só o texto **não confirmado**, até 5.000 caracteres, sob o mesmo `dono`; some como a alternativa (ao
+confirmar, na recusa definitiva, no "Sair", na suspensão, com outra pessoa); fica com a sessão vencida do mesmo aluno. Nunca
+em `localStorage`, URL ou log.
 
 ## 7b. Conformidade CNE
 
-Proibido à IA (D55). Garantias: (a) a guarda falha se as duas tabelas forem importadas fora de
-`apps/api/src/atividade/discursiva/`, do titular, da retenção e do schema (o que pega `ia/`, `tutor/`, `assistente/` e o worker); (b)
-teste de ponta a ponta com o adaptador falso: o aluno escreve uma frase sentinela, a prova encerra, o professor corrige, o
-Tutor e o Assistente rodam na turma, e nenhuma entrada de `execucao_agente`, nenhum log e nenhum `apresentado` contém a
-sentinela; (c) `correcao_discursiva.corrigida_por NOT NULL` com o gatilho da equipe: não existe linha sem pessoa;
-(d) `mvp-tables.int.test.ts` segue valendo como está. A aprovação humana é a do lote (D56).
+Proibido à IA (D55). Garantias:
+
+- (a) `tools/guardas/discursiva-fora-da-ia.ts` recebe a lista de arquivos e falha se um arquivo fora dos permitidos
+  (`apps/api/src/atividade/discursiva/`, `correcao/`, `minha-atividade/`, `packages/core/src/atividade/`, titular, retenção,
+  ciclo de vida, schema e testes) importar as tabelas ou `atividade/discursiva/`, ou escrever `resposta_discursiva` ou
+  `correcao_discursiva` em SQL (não o nome da ação de auditoria). Nos proibidos (`packages/core/src/ia/`, `apps/api/src/ia/`, `tutor/`, `assistente/`,
+  `governanca/`, os processadores de IA do worker), cada um com um caso.
+- (b) Ponta a ponta com o adaptador falso e uma frase sentinela (casos no `cenarios.md` §4): a sentinela não está em
+  `execucao_agente`, no log, no `apresentado` nem no relatório.
+- (c) `corrigida_por NOT NULL` com o gatilho da equipe: não há linha sem pessoa. O `mvp-tables.int.test.ts` aceita a coluna
+  `devolutiva` só em `correcao_discursiva`, pelo nome; o resto da expressão proibida fica igual.
+- (d) **Nenhuma tela mostra o que a IA não fez:** com `total = 0` não há resumo de acerto, "0 de 0", nem a assinatura ou o texto
+  da correção por IA (resultado do aluno, Aprovar, histórico do destaque, "Como estou indo"), e esse lote sai do histórico e da
+  memória; a parte discursiva leva só a assinatura do professor; o artefato à mão não leva `AgentSignature`.
+- (e) A AIA da correção de objetiva (N5) e o `fazSozinha` de `correcao_de_objetiva` dizem que, na discursiva, a função só conta e
+  confere se ficou vazio, sem julgar o conteúdo. Na governança e no dossiê, o lote de `total = 0` não conta
+  como gerado por IA.
+
+A aprovação humana é a do lote (D56).
 
 ## 7c. Carga e falha
 
 | Item | Resposta |
 |---|---|
-| Caminho quente | prova (`docs/infra.md` §3.3) |
-| Manhã de segunda | 35 alunos em redação: até 20 `PUT`/min cada, corpo ≤ 20 KB; abaixo de `LIMITE_REQ_USUARIO_MIN` (120) e do corpo global (1 MB, sem mudar) |
-| Fila e rate limit | nenhuma fila (gravações curtas); o limite global por usuário e por escola, sem teto próprio |
-| Corridas | Texto em duas abas: vale a maior `sequencia`. Correção × aprovação: as duas travam a aplicação `for update`; a correção depois da aprovação, sem `reabrir`, recebe `CONFLITO`. Duas correções da mesma resposta: índice parcial único e upsert. Edição × aplicar: as duas travam o artefato. Ordem forçada e mutação: `cenarios.md` §3 |
-| Índices | os únicos começam pela escola; `correcao_discursiva (escola, aplicação, numero)` para a tela de correção |
-| Migration e volta | o código de antes da F6c não lê `discursivas` (`strictObject`) nem `total = 0`. Sem pouso separado (Joaquim, 05/12/2026): o runbook ganha "Voltar o código depois da F6c" (apagar antes as atividades com discursiva, que até o piloto são sintéticas) |
-| Erro que não diz se gravou | prazo do navegador, conexão ou API caída nos dois `PUT`: "pode ter gravado", o texto fica no espelho e a tela repete com recuo (a `sequencia` e o upsert tornam a repetição inofensiva). `TEXTO_ACIMA_DO_LIMITE` e `CONFLITO` vêm antes de gravar |
-| Métrica e carga | latência e erro dos dois `PUT` no painel da prova; o cenário da prova ganha a redação (35 alunos a cada 3 s, a API cai 30 s): zero texto perdido, fila vazia em 60 s |
+| Manhã de segunda | pior caso: os 2.100 alunos do `prova-online.js` em redação, até 6 gravações por minuto cada (cerca de 210 req/s; 420 no último minuto), corpo ≤ 20 KB; abaixo de `LIMITE_REQ_USUARIO_MIN`, de `LIMITE_REQ_ESCOLA_MIN` e do corpo global (1 MB, sem mudar) |
+| Fila e rate limit | caminho quente da prova; sem fila; o limite global por usuário e escola; a reabertura recorrige no request |
+| Corridas | `cenarios.md` §3, com ordem forçada e mutação; a trava de cada uma está na §5 |
+| Índices | os únicos começam pela escola; `correcao_discursiva (escola, aplicação, numero)` para a correção |
+| Migration e volta | nada reescreve a tabela; o preenchimento da semente roda no `migrar`, fora do horário, como a `0049`; o insert antigo funciona. O código anterior não lê `discursivas` nem `total = 0`; sem pouso (Joaquim): o runbook ganha "Voltar o código depois da F6c" (apagar antes as atividades com discursiva). **Só com dado sintético:** antes da primeira escola real, tolerância ou pouso (`TODO.md`) |
+| Erro que não diz se gravou | "pode ter gravado"; o texto fica no espelho e a tela repete com recuo (`sequencia` e upsert) |
+| Métrica e alerta | a rota do texto entra no `prova-put-p95.yaml` e no parágrafo "Salvamento de resposta de prova lento" do runbook |
+| Cenário de carga | o grupo em redação no `prova-online.js` (texto crescendo até o limite, o último minuto com todos juntos, a API fora por 90 s): p95 ≤ 500 ms fora da volta, `LIMITE_DA_VOLTA_S`, zero texto perdido contra `resposta_discursiva`, WAL por minuto. Não passando, a cadência muda |
+| PDF | medido com 20 discursivas e rubricas 6 × 6 |
 
 ## 8. Uso de IA
 
-Nenhum caso novo: a F6c não chama modelo. O Assistente na discursiva é da F6f.
+Nenhum: a F6c não chama modelo (o Assistente é da F6f).
 
 ## 9. Frontend
 
-Telas (`docs/interface.md` ganha "Discursiva e redação" na 3.0, que é dono de medida e texto):
+O `docs/interface.md` ganha "Discursiva e redação" (medidas, textos, 44 px, `role="status"`, `fieldset` por critério).
 
-- **Escrever à mão** (em Criados) e o **editor da discursiva** no artefato: enunciado, habilidade (`HabilidadeDaQuestao`),
-  limite e rubrica. Depois de aplicar, só leitura.
-- **Aplicar** (`AplicacaoDoArtefato.tsx`): os dois interruptores só com discursiva; o papel desligado com a frase do porquê.
-- **Aluno** (`Atividade.tsx`, `ProvaEmFoco.tsx`): área de texto com contador ("faltam N caracteres"), "Salvando…" e "Resposta
-  salva" só com a confirmação; a rubrica num bloco recolhível; a redação com tema, gênero e texto motivador; sem "Pedir ajuda
-  ao Tutor" (RF10).
-- **Corrigir** (rota nova, a partir de Aprovar): o texto, e ao lado a rubrica (um grupo de rádio por critério) e a devolutiva,
-  "Salvar e ir para a próxima", "7 de 32"; a 360 px, empilhado. **Aprovar** diz "Faltam N discursivas" junto do botão
-  travado e, aprovado, oferece "Corrigir de novo".
-- **Resultado do aluno**: o texto, a rubrica com o nível marcado e a devolutiva, assinada; sem total.
+- **Escrever à mão** (Criados) e o **editor** no artefato: enunciado, habilidade, limite, rubrica; aplicado, só leitura com o porquê.
+- **Aplicar**: os dois interruptores só com discursiva; papel desligado com o porquê.
+- **Aluno**: contador ("faltam N caracteres"), "Resposta salva" só com a confirmação, rubrica recolhível, redação com tema,
+  gênero e texto motivador, sem "Pedir ajuda ao Tutor" (RF10). O acompanhamento do professor segue só com a situação.
+- **Corrigir** (rota nova, a partir de Aprovar; tela de trabalho, R10): a 1366 × 768 a página não rola, o texto e a rubrica
+  rolam por dentro e "Salvar e ir para a próxima" fica preso embaixo; a 360 px, só rolagem vertical. Abre na primeira
+  pendente; devolutiva vazia com nível avisa, sem travar. Estados e textos no `cenarios.md` §6.
+- **Aprovar**: "Faltam N discursivas" junto do botão travado; o diálogo mostra turma, avaliação, corrigidas, em branco, cega
+  e quem corrigiu. "Rever correção" (não "Corrigir de novo", que é a da objetiva) confirma antes (aluno, questão, a versão
+  anterior segue, o lote volta a esperar).
+- **Resultado do aluno**: o texto, a rubrica com o nível marcado e a devolutiva, assinada pelo professor; sem total. Em branco:
+  "Você não respondeu esta questão.", sem rubrica vazia, com a devolutiva se houver.
 
-Tudo vem das rotas da §4. Textos que a mudança desmente, trocados pela tarefa que toca o arquivo: `AtividadesDaTurma.tsx:146`,
-`aprovar.ts:269`, `falaDaEntrega`; e o Tutor pausado em `aprovar.ts:141,151` (`TODO.md`).
+Textos que a mudança desmente, trocados pela tarefa que toca o arquivo: `AtividadesDaTurma.tsx:146`,
+`aprovar.ts:269`, `falaDaEntrega`, os de §7b(d); e o Tutor pausado em `aprovar.ts:141,151` (`TODO.md`).
 
 ## 10. Testes
 
-Unidade: schemas, numeração, `emBranco`, posição cega. Integração: rotas, gatilhos, aprovação, reabertura, titular,
-expurgo. E2E: o aluno escreve a redação e a rede cai; o professor corrige às cegas e aprova; o aluno lê. Isolamento: §6. Detalhe no `cenarios.md`.
+No `cenarios.md`.
 
 ## 11. Conformidade com as regras
 
 | Regra | Como é atendida | Desvio e justificativa | Onde |
 |---|---|---|---|
-| 60.1 | vocabulário do glossário | o `tipo` segue `atividade_objetiva` com discursivas dentro: renomear muda dois checks e cerca de vinte leitores (trabalho de rename); recusado o `tipo` novo `atividade` | aqui |
-| 60.4 | a discursiva termina no sistema, aprovada; o diagnóstico por habilidade segue só objetivo | — | PRD §6 |
+| 60.1 | vocabulário do glossário | o `tipo` segue `atividade_objetiva` com discursivas: renomear muda dois checks e cerca de vinte leitores; recusado o `tipo` novo | aqui |
+| 20 (espelho) | texto não confirmado no `sessionStorage` | revê a linha do `docs/lgpd.md`, pela regra 80, item 6 | §7 |
 
 ## 12. Premissas não verificadas
 
@@ -185,4 +223,5 @@ Nenhuma.
 
 ## 13. Riscos técnicos
 
-A aba esquecida num Chromebook compartilhado guarda o texto não confirmado (como a alternativa).
+Aba esquecida em Chromebook compartilhado guarda o texto não confirmado. Cega de segunda chamada com poucos alunos é
+quase transparente.
