@@ -79,11 +79,11 @@
   - [ ] 11.5 Texto antigo; `docs/interface.md` 1.7 (Hoje); o roteiro da demonstração conferido
   - [ ] 11.6 Testes: estados, piso, e2e
 
-- [ ] **12.0 — As AIAs e o mapa de dados com o que a F6e construiu**
-  - [ ] 12.1 `docs/aia/diagnostico-por-habilidade.md`, etapas 2 a 6
-  - [ ] 12.2 `docs/aia/sinais-e-alertas.md`, 1.4 item 6, 1.6 e 1.7 ponto 3
-  - [ ] 12.3 `docs/lgpd.md`: calculado na leitura; a lista de nomes com o "Saiu da turma"
-  - [ ] 12.4 Busca do texto antigo em `docs/`
+- [x] **12.0 — As AIAs e o mapa de dados com o que a F6e construiu**
+  - [x] 12.1 `docs/aia/diagnostico-por-habilidade.md`, etapas 2 a 6
+  - [x] 12.2 `docs/aia/sinais-e-alertas.md`, 1.4 item 6, 1.6 e 1.7 ponto 3
+  - [x] 12.3 `docs/lgpd.md`: calculado na leitura; a lista de nomes com o "Saiu da turma"
+  - [x] 12.4 Busca do texto antigo em `docs/`
 
 ## Dependências e paralelismo
 

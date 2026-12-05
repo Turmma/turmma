@@ -1,15 +1,18 @@
 # AIA — Sinais e alertas
 
-> **Funcionalidade:** o que o Tutor avisa ao professor da turma, o "aluno que precisa de atenção"
-> em "Turmas" (D69, D73) e o resumo e os alertas do Analista de desempenho escolar para a
+> **Funcionalidade:** o que o Tutor avisa ao professor da turma, "Precisam de atenção" em
+> "Turmas" (D69, D73, D88) e o resumo e os alertas do Analista de desempenho escolar para a
 > coordenação.
 > **Funções cobertas** (`FUNCOES`, em `packages/shared/src/time/funcoes.ts`):
 > `sinais_para_o_professor` — agente Tutor, autonomia 2 (executa e avisa), alto risco; e
-> `resumo_e_alerta` — agente Analista de desempenho escolar, autonomia 2, alto risco. O "aluno
-> que precisa de atenção" em "Turmas" não tem chave em `FUNCOES` (ver 1.7).
+> `resumo_e_alerta` — agente Analista de desempenho escolar, autonomia 2, alto risco. "Precisam de
+> atenção" em "Turmas" não tem chave em `FUNCOES`, por decisão do Joaquim de 04/12/2026 (1.7, ponto 3):
+> é regra fixa, sem modelo, calculada na leitura, e as etapas 2 a 6 dela estão em
+> `docs/aia/diagnostico-por-habilidade.md`.
 > **Estado:** etapa 1 fechada para o MVP em 05/10/2026, com as decisões do Joaquim da seção 1.9;
-> revisão do Gabriel pendente; etapas 2 a 6 devidas antes do primeiro aluno real. O texto é do
-> Claude (04/10/2026); o Joaquim decidiu os itens listados em 1.9, não leu o texto inteiro.
+> revisão do Gabriel pendente; etapas 2 a 6 devidas antes do primeiro aluno real. Revista pela D88 no
+> que toca "Precisam de atenção" (05/12/2026, atencao-na-turma, 12.0). O texto é do Claude (04/10/2026);
+> o Joaquim decidiu os itens listados em 1.9, não leu o texto inteiro.
 > **Etapas 2 a 6:** devidas antes do primeiro aluno real (D60, D71). Enquanto o dado for 100%
 > sintético, a etapa 1 basta para o MVP de apresentação.
 > **Sobre as fontes:** o ato do CNE de 01/09/2026 foi lido só por cobertura de imprensa
@@ -82,10 +85,13 @@ classificação).
 5. Todo sinal sai de **fato declarado** — entrega, desempenho, o que o aluno escreveu — e diz de
    que fato saiu (D57).
 
-**"Aluno que precisa de atenção", em "Turmas".**
+**"Precisam de atenção", em "Turmas".**
 
-6. Sai de acerto por habilidade, de entrega e de onde o aluno travou, com a explicação na tela e
-   caminho de contestação, e aparece nomeado só para o professor da turma (D69).
+6. Sai de acerto por habilidade, só de correção aprovada, e de entrega (D88), sem o sinal do Tutor, a
+   conversa dele nem a saída da aba. Cada motivo vem em texto, a ficha mostra de onde vem cada número, e o
+   aluno aparece nomeado só para o professor da turma (D69), nas disciplinas dele. O motivo de habilidade
+   se contesta pela questão (F6d); o "Não enviou" não tem contestação no sistema
+   (`docs/aia/diagnostico-por-habilidade.md`, 4.3).
 
 **Resumo e alerta do Analista (`resumo_e_alerta`).**
 
@@ -144,7 +150,8 @@ atividades do aluno funcionam igual com e sem sinais.
 **N7. Não aparece sem dizer de que fato saiu.**
 Fundamento: D57; D60; D69 (explicação na tela e caminho de contestação).
 Como se confere: leitura de tela: cada sinal e cada alerta cita o fato de origem. O caminho de
-contestação ainda não está desenhado (1.8, item 6).
+contestação dos sinais e dos alertas ainda não está desenhado (1.8, item 6); o de "Precisam de
+atenção" está em `docs/aia/diagnostico-por-habilidade.md`, 4.3.
 
 **N8. Não notifica fora do horário útil da escola.**
 Fundamento: D59; Decreto 12.880, art. 9º.
@@ -231,7 +238,9 @@ Como se confere: a rotina de expurgo cobre os sinais, com teste. No MVP a rotina
 ### 1.6 O dado que entra, e o que sai para terceiro
 
 **Entra:** a conversa do aluno com o Tutor; as respostas, a correção e o diagnóstico de lotes
-aprovados; as entregas; o consumo de IA.
+aprovados; as entregas; o consumo de IA. Em "Precisam de atenção" entram só a correção de lote
+aprovado e a entrega, e a ficha mostra ainda as contestações; a conversa e o sinal do Tutor ficam
+fora (`docs/aia/diagnostico-por-habilidade.md`, 2.2).
 
 **Fica guardado:** os sinais, o resumo do Analista e a auditoria das leituras nominais.
 
@@ -249,10 +258,12 @@ aprovados; as entregas; o consumo de IA.
 
 - não há linha para o **resumo e o alerta do Analista**. Se forem sempre agregados, não
   identificam ninguém; mas o alerta de "alunos em risco" numa turma pequena pode identificar, e a
-  linha precisa existir se o resumo guardar qualquer coisa abaixo do agregado;
-- não há linha para o **"aluno que precisa de atenção" em "Turmas"**. Se for só leitura do
-  diagnóstico e dos sinais, não é dado novo; se o sistema guardar a marcação, é dado novo e entra
-  no mapa antes da migration (regra 20, item 1).
+  linha precisa existir se o resumo guardar qualquer coisa abaixo do agregado.
+
+**"Precisam de atenção" não tem linha na tabela, e não precisa:** não há marcação gravada. É calculado
+a cada leitura, da correção aprovada e da entrega, sem campo novo (`docs/lgpd.md`, "Atenção na turma";
+`apps/api/src/atividade/atencao/atencao.int.test.ts`, "a leitura não grava nada…"). Se um dia o sistema
+guardar a marcação, é dado novo e entra no mapa antes da migration (regra 20, item 1).
 
 **Sai para terceiro (provedor de modelo):** na classificação do sinal, o trecho do que o aluno
 escreveu, sem nome, só para provedor com processamento no Brasil (D62). No resumo do Analista,
@@ -265,7 +276,7 @@ decidida pela coordenação, com registro próprio (quem, quando, motivo) e audi
 servidor: função suspensa recusa executar. São duas chaves, suspensas uma sem a outra:
 `sinais_para_o_professor` e `resumo_e_alerta`.
 
-**Três pontos que o desenho atual deixava sem resposta. Só o 2 foi decidido pelo Joaquim em 05/10/2026 (1.9); o 1 e o 3 continuam abertos:**
+**Três pontos que o desenho atual deixava sem resposta. O Joaquim decidiu o 2 em 05/10/2026 (1.9) e o 3 em 04/12/2026; o 1 continua aberto:**
 
 1. **(Aberto.)** **Tutor ligado com os sinais suspensos.** A D47 sustenta o Tutor sem aprovação prévia porque
    ele é supervisionado "com sinais ao vivo para o professor, registro, resumo". Com
@@ -275,8 +286,11 @@ servidor: função suspensa recusa executar. São duas chaves, suspensas uma sem
 2. **(Decidido para o MVP, 1.9; a rever antes do primeiro aluno real.)** **O sinal "precisa de atenção humana".** O texto de `sinais_para_o_professor` em `FUNCOES` não
    o cita, e ele é salvaguarda do aluno (D36), não aviso pedagógico. Falta decidir se a suspensão
    dos sinais o desliga. O Joaquim decidiu que **não desliga**: suspender `sinais_para_o_professor` não desliga o sinal de atenção humana (D36).
-3. **(Aberto.)** **"Aluno que precisa de atenção", em "Turmas".** Não tem chave em `FUNCOES`. Hoje nenhuma
-   suspensão o alcança.
+3. **(Decidido pelo Joaquim em 04/12/2026: sem chave própria.)** **"Precisam de atenção", em "Turmas".**
+   Não tem chave em `FUNCOES`: é regra fixa, sem modelo (D88). O que sai de lote aprovado continua visível;
+   suspender `correcao_de_objetiva` congela o motivo de habilidade, e o "Não enviou" segue.
+   `sinais_para_o_professor` não a alcança, e ela não lê sinal nenhum. O comportamento, com a prova de cada
+   caso, está em `docs/aia/diagnostico-por-habilidade.md`, 6.4. **[advogado]** Se isto basta para a D60.
 
 **O que acontece com o que a função já produziu — decidido pelo Joaquim em 05/10/2026 (1.9):**
 
@@ -295,7 +309,7 @@ servidor: função suspensa recusa executar. São duas chaves, suspensas uma sem
 2. **Quais sinais, com que limiar e com que texto.** É a decisão em aberto dos indicadores
    (`CLAUDE.md`), do Joaquim e do Gabriel: os de turma e aluno antes do PRD do F6, os de professor
    antes do PRD do F12. Ponto de partida: percentual de erro e acerto por habilidade e o sinal
-   "concluiu o que foi atribuído". *Decidido na D88 (23/11/2026)* para "aluno que precisa de atenção" em Turmas e para o
+   "concluiu o que foi atribuído". *Decidido na D88 (23/11/2026)* para "Precisam de atenção" em Turmas e para o
    piso de 3 na tela projetada; os limiares dos sinais do Tutor seguem em aberto (F9).
 3. **A lista de tipos de sinal não é a mesma em todo lugar.** `docs/agentes.md` lista travou,
    errou muito, pediu resposta pronta, principal dificuldade e dúvida repetida; o glossário
@@ -310,13 +324,14 @@ servidor: função suspensa recusa executar. São duas chaves, suspensas uma sem
    nenhuma decisão fixa um mínimo de alunos para o agregado que a coordenação vê. Depende do
    Joaquim.
 6. **Explicação em linguagem comum e caminho de contestação**, para o aluno e para o professor
-   (D60; LGPD, art. 20). Sem desenho ainda; etapas 4 e 6.
+   (D60; LGPD, art. 20). Sem desenho ainda para os sinais e para o resumo; etapas 4 e 6. O de "Precisam
+   de atenção" está em `docs/aia/diagnostico-por-habilidade.md`, 4.2 e 4.3.
 7. **Base legal dos sinais**, na escola particular e na rede pública, e **dos indicadores de
    professor**. Dependem de advogado (`TODO.md`; `docs/regulacao.md`, seção 11, item 8).
 8. **Protocolo de risco à vida:** como o sinal "precisa de atenção humana" chega a quem notifica
    o Conselho Tutelar. Depende da escola, de advogado e de orientação educacional; a detalhar no
    PRD do F9.
-9. **Os três pontos da suspensão** (1.7). **Parcialmente decidido (1.9):** o ponto 2 (atenção humana), para o MVP e a rever antes do primeiro aluno real. Os pontos 1 (Tutor ligado sem os sinais, e se isso ainda é supervisão, D47) e 3 (sem chave para "aluno que precisa de atenção" em "Turmas") continuam abertos, dependem do Joaquim, e valem como pergunta para o primeiro aluno real.
+9. **Os três pontos da suspensão** (1.7). **Parcialmente decidido:** o ponto 2 (atenção humana, 1.9), para o MVP e a rever antes do primeiro aluno real, e o ponto 3 ("Precisam de atenção" sem chave própria, 04/12/2026). O ponto 1 (Tutor ligado sem os sinais, e se isso ainda é supervisão, D47) continua aberto, depende do Joaquim, e vale como pergunta para o primeiro aluno real.
 
 Os itens restantes não bloqueiam o MVP de apresentação (dado sintético, D71); bloqueiam o primeiro aluno real (etapas 2 a 6).
 
@@ -324,11 +339,14 @@ Os itens restantes não bloqueiam o MVP de apresentação (dado sintético, D71)
 
 1. **Suspensão (1.7), o que a função já produziu.** Aceita a proposta de 1.7 tal como escrita: com a função suspensa nenhum sinal novo e nenhum resumo novo são gerados; os já gerados continuam visíveis a quem já os via e seguem a retenção; a auditoria das leituras nominais nunca é apagada. Foi o que o MVP implementou, e a revisão da fase 4 aprovou.
 2. **Atenção humana (1.7, ponto 2).** Suspender `sinais_para_o_professor` **não** desliga o sinal "precisa de atenção humana" (D36). A rever antes do primeiro aluno real.
-3. **Não decidido, com franqueza:** os pontos 1 e 3 de 1.7 (Tutor ligado com os sinais suspensos; "aluno que precisa de atenção" em "Turmas" sem chave) seguem abertos. A decisão do Joaquim sobre chaves tratou do diagnóstico e da saída da aba, não destes.
+3. *(O ponto 3 foi decidido depois, em 04/12/2026: 1.7. O que segue é o registro de 05/10/2026.)* **Não decidido, com franqueza:** os pontos 1 e 3 de 1.7 (Tutor ligado com os sinais suspensos; "aluno que precisa de atenção" em "Turmas" sem chave) seguem abertos. A decisão do Joaquim sobre chaves tratou do diagnóstico e da saída da aba, não destes.
 
 ---
 
 ## Etapa 2 — Análise dos dados e do modelo
+
+*As etapas 2 a 6 abaixo são dos sinais do Tutor e do resumo do Analista. As de "Precisam de atenção"
+estão em `docs/aia/diagnostico-por-habilidade.md`.*
 
 Falta: qual sinal é conta e qual usa modelo, a taxa de acerto mínima da classificação em amostras
 fixas (regra 40), e a declaração de que não treinamos modelo. Antes do primeiro aluno real.
@@ -354,14 +372,15 @@ informal ou sobre quem tem adaptação registrada. Antes do primeiro aluno real.
 ## Etapa 6 — Monitoramento contínuo e governança
 
 Falta: os indicadores periódicos, a revisão a cada troca de modelo ou de prompt, o canal de
-contestação e o procedimento de suspensão fechado (1.7 tem três pontos sem resposta). Antes do
+contestação e o procedimento de suspensão fechado (o ponto 1 de 1.7 segue sem resposta). Antes do
 primeiro aluno real.
 
 ---
 
 ## O que o MVP de apresentação implementa desta funcionalidade
 
-Conforme `docs/mvp-rapido.md`, com dado 100% sintético.
+Conforme `docs/mvp-rapido.md`, com dado 100% sintético. É o retrato do MVP, de 05/10/2026: "Precisam de
+atenção" foi construído depois, na F6e (1.4, item 6).
 
 **Existe agora:**
 

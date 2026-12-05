@@ -111,6 +111,11 @@ semeia uma contestação e roda com uma conexão só. A ficha não escreve log n
 
 **Na evolução (7.0,** `apps/api/src/atividade/atencao/evolucao.int.test.ts`, e o alcance em `atencao-isolamento.int.test.ts`) há casos além das linhas acima: a versão adaptada soma no mesmo ponto que a original e a segunda chamada; o aluno corrigido em três pontos conta uma vez na habilidade; o lote pendente não entra em número nenhum; da nota alterada depois de lançada, o substituído, o rejeitado e o recorrigido que ainda espera ficam fora, e vale o aprovado em vigor; quem saiu e voltou à turma conta com todo acerto aprovado nela, o de antes da saída também; o corpo não leva id nem nome do transferido e do desativado com acerto aprovado; o lote em que só estão o transferido e o desativado conta em `lotesAprovados` e não vira ponto; a atividade corrigida só nas questões sem habilidade vira ponto só na linha delas, que é a última; os 3 abaixo da metade são os mesmos alunos de `/atencao`; cada teto no limite (200 e 60, sem `truncada`) e acima dele; e a transação `repeatable read, read only` é provada com uma conexão só. A medida da evolução é `atencao.int.test.ts`, "a evolução da turma no mesmo pior caso".
 
+**Na leitura do RF6 (12.0)**, além da linha dele: nas duas AIAs, os trechos fora dos pontos que a linha cita que diziam o
+contrário do que o F3, a F6d e a F6e construíram, ou da medida local de 19/11, são lidos junto, e o índice
+`docs/aia/README.md` acompanha o nome "Precisam de atenção" e o estado das duas. Os testes que leem esses documentos são de
+unidade.
+
 ## 2. Isolamento e alcance
 
 Nas três rotas, cada caso responde `NAO_ENCONTRADO` igual ao id inexistente.
