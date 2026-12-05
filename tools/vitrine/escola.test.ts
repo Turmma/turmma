@@ -48,6 +48,7 @@ describe('o resumo da vitrine', () => {
     aluno: { nome: 'Aluno Sintético Caio', matricula: '12345678', senha: 'senha-do-aluno', turma: '2ºB' },
     provedor: { dominio: DOMINIO_DO_PROVEDOR_SINTETICO },
     sala: { turma: '2ºB', codigo: 'K7M2QX', token: 'token-sintetico-da-sala' },
+    atencao: { turma: '7ºA', turmaId: 't7' },
   }
   const vazia: Acessos = {
     escola: { id: 'e2', nome: 'Colégio sintético vazio', slug: 'vitrine-vazia-xyz' },
@@ -84,6 +85,12 @@ describe('o resumo da vitrine', () => {
     expect(daVazia).toContain(`Conta da escola — Google, domínio ${DOMINIO_DO_PROVEDOR_SINTETICO}`)
     expect(daVazia).toContain('botão "Entrar com a conta Google da escola": http://127.0.0.1:28090/e/vitrine-vazia-xyz')
     expect(daVazia).not.toContain('Sala da turma')
+  })
+
+  it('dá o endereço da turma com "Precisam de atenção" só na escola que a tem', () => {
+    const [daCheia = '', daVazia = ''] = resumo(vitrine).split('Escola vazia')
+    expect(daCheia).toContain('"Precisam de atenção" (Matemática, turma 7ºA): http://127.0.0.1:28090/professor/turmas/t7?aba=alunos')
+    expect(daVazia).not.toContain('Precisam de atenção')
   })
 
   it('não escreve o segredo do segundo fator: manda pedir o código ao comando', () => {

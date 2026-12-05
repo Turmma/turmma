@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { BrowserContextOptions, Browser, Locator, Page } from '@playwright/test'
 import { abrirAbaAlunos, abrirNavegacao, entrarComoCoordenacaoNaMesmaAba, entrarPorEmail, escolherNoSeletor, esperarNovaConversa, esperarPainel, lateral, nomeNoSeletor, SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
 import { mensagemDela } from './support/assistente.ts'
+import { semearAtencaoNaTurma } from './support/atencao-db.ts'
 import { queryCache, semAcessosDaConta } from './support/query-cache.ts'
 import { caixa as caixaDoPedido } from './support/professor-flow.ts'
 import { expect, test } from './support/profiles.ts'
@@ -14,7 +15,7 @@ import { ALVO_DE_TOQUE_PRINCIPAL_PX, horizontalOverflow, larguraExcedenteDoDialo
  * O sino "Esperando você" da professora (telas do professor, 1.0; RF3 a RF5), pela tela, nos projetos `chromebook` e
  * `celular`: um item de cada tipo e o destino de cada um, a decisão que tira o item, a entrega decidida em outra aba, a
  * coordenação que entra na mesma aba depois dela, o recomeço na troca de escola e os 360 px. A sessão, os vínculos e os pedidos
- * são os de verdade; as entregas e a correção, as da API simulada do Assistente. Nomes e e-mails inventados pelo teste.
+ * são os de verdade, e "Precisam de atenção" no caso de recomeço (atencao-na-turma, 9.0) também; as entregas e a correção, as da API simulada do Assistente. Nomes e e-mails inventados pelo teste.
  */
 
 const SCREEN_TIMEOUT_MS = 15_000
@@ -257,9 +258,13 @@ test.describe('do sino à tela', () => {
     // aba, não encontra nenhum dos dois, nem na tela nem no cache.
     const alunoDaPrimeira = `Aluno da primeira ${randomUUID().slice(0, 8)}`
     await matricularAlunosNaTurmaNoBanco(cena.professora.escolaId, cena.turmaA.turmaId, [alunoDaPrimeira])
+    const marcaDaAtencao = randomUUID().slice(0, 8)
+    const emAtencao = await semearAtencaoNaTurma(cena.professora.escolaId, cena.turmaA.turmaId, cena.professora.usuarioId, { marca: marcaDaAtencao })
     await irPara(page, `/professor/turmas/${cena.turmaA.turmaId}?aba=alunos`)
     await expect(page.getByRole('region', { name: 'Por aluno' })).toContainText(alunoDaPrimeira, { timeout: SCREEN_TIMEOUT_MS })
     await expect(page.getByRole('region', { name: 'Pedidos de nome' })).toContainText('Ana Sintética do sino', { timeout: SCREEN_TIMEOUT_MS })
+    // "Precisam de atenção" (atencao-na-turma, 9.0) é da API de verdade: a semente põe na turma A alunos com a marca desta execução.
+    await expect(page.getByRole('region', { name: 'Precisam de atenção' })).toContainText(emAtencao.comDoisMotivos, { timeout: SCREEN_TIMEOUT_MS })
     // A primeira abre também a aba Atividades da turma A (telas do professor, 11.0), com o painel de uma atividade: a segunda não encontra a
     // lista nem o painel, na tela ou no cache.
     const atividadeDela = `Atividade da primeira ${randomUUID().slice(0, 8)}`
@@ -324,6 +329,7 @@ test.describe('do sino à tela', () => {
     await expect(page.locator('body')).not.toContainText('rascunho da primeira professora')
     await expect(page.locator('body')).not.toContainText(alunoDaPrimeira)
     await expect(page.locator('body')).not.toContainText(atividadeDela)
+    await expect(page.locator('body')).not.toContainText(marcaDaAtencao)
     const consultas = await queryCache(page)
     const cache = semAcessosDaConta(consultas)
     // A turma que a primeira abriu deixa, na troca de sessão, a chave de três consultas da navegação (`estrutura/turma/<id>`,
@@ -332,7 +338,7 @@ test.describe('do sino à tela', () => {
     const daNavegacao = (chave: unknown): boolean => Array.isArray(chave) && ((chave[0] === 'estrutura' && chave[1] === 'turma') || chave[0] === 'acesso-da-turma' || chave[0] === 'atividades-aplicadas')
     const comOIdDaTurma = semAcessosDaConta(consultas.filter((consulta) => !(daNavegacao(consulta.chave) && consulta.dado === undefined)))
     expect(comOIdDaTurma).not.toContain(cena.turmaA.turmaId)
-    for (const daPrimeira of [cena.professora.usuarioId, cena.turmaA.turmaNome, cena.turmaB.turmaNome, 'pedido da primeira professora', alunoDaPrimeira, atividadeDela, idDaAtividade, 'Ana Sintética do sino', ...cena.turmaA.vinculoIds, ...cena.turmaB.vinculoIds])
+    for (const daPrimeira of [cena.professora.usuarioId, cena.turmaA.turmaNome, cena.turmaB.turmaNome, 'pedido da primeira professora', alunoDaPrimeira, marcaDaAtencao, atividadeDela, idDaAtividade, 'Ana Sintética do sino', ...cena.turmaA.vinculoIds, ...cena.turmaB.vinculoIds])
       expect(cache).not.toContain(daPrimeira)
     // A conversa que a primeira leu e o cartão que deixou aberto não estão na conversa da segunda.
     await irPara(page, '/professor/conversa')
@@ -340,6 +346,10 @@ test.describe('do sino à tela', () => {
     await expect(page.locator('[data-cartao-de-ferramenta]')).toHaveCount(0)
     await expect(page.getByRole('region', { name: 'Ferramenta Adaptação' })).toHaveCount(0)
     await expect(page.locator('body')).not.toContainText('pedido da primeira professora')
+    // Na aba Alunos da turma dela, "Precisam de atenção" é o dela: ninguém, e nada de quem a primeira via.
+    await irPara(page, `/professor/turmas/${dela.turmaId}?aba=alunos`)
+    await expect(page.getByRole('region', { name: 'Precisam de atenção' })).toContainText('Ninguém precisa de atenção agora', { timeout: SCREEN_TIMEOUT_MS })
+    await expect(page.locator('body')).not.toContainText(marcaDaAtencao)
   })
 
   test('360 px: o sino e a lista não rolam de lado e não têm violação grave', async ({ page, hasTouch }) => {

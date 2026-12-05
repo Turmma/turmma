@@ -4,6 +4,8 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createQueryClient } from '../../../api/query-client'
+import { classesOf } from '../../../__fixtures__/class-colors'
+import { recarregarDepoisDoLote } from '../atividades/api/atividades'
 import { TEST_AUTHORIZATION, setupScreen, fakeNetwork, type FakeNetwork, type FakeResponse } from '../../../__fixtures__/render-screen'
 import { buttonVariants } from '../../../components/ui/button-variants'
 import AlunosDaTurma from './AlunosDaTurma'
@@ -41,14 +43,18 @@ const ANA = aluno(3, 'Ana Sintética')
 const SEM_PEDIDOS = ok({ itens: [] })
 const MENSAGEM_DO_FIM = 'Todos os alunos da turma estão na lista.'
 
+const emAtencao = (alunos: readonly unknown[] = [], truncada = false) => ok({ alunos, truncada })
+
 interface Leituras {
+  atencao?: FakeResponse | (() => FakeResponse | Promise<FakeResponse>)
   alunos?: FakeResponse | ((caminho: string) => FakeResponse | Promise<FakeResponse>)
   desempenho?: FakeResponse | (() => FakeResponse | Promise<FakeResponse>)
   /** O acesso da turma. `'na-fila'` não registra caminho: o teste responde na ordem dos pedidos (a leitura e o gerar são o mesmo caminho). */
   acesso?: FakeResponse | (() => FakeResponse | Promise<FakeResponse>) | 'na-fila'
 }
 
-function instalar(rede: FakeNetwork, { alunos = ok({ itens: [BRUNO, CAIO, ANA] }), desempenho: acertos = desempenho([]), acesso = ok({ expiraEm: null }) }: Leituras = {}): void {
+function instalar(rede: FakeNetwork, { alunos = ok({ itens: [BRUNO, CAIO, ANA] }), desempenho: acertos = desempenho([]), acesso = ok({ expiraEm: null }), atencao = emAtencao() }: Leituras = {}): void {
+  rede.responderPor(`/v1/turmas/${TURMA}/atencao`, atencao)
   rede.responderPor(`/v1/turmas/${TURMA}/alunos`, alunos)
   rede.responderPor(`/v1/turmas/${TURMA}/desempenho`, acertos)
   rede.responderPor(`/v1/turmas/${TURMA}/reivindicacoes`, SEM_PEDIDOS)
@@ -133,7 +139,7 @@ describe('Alunos: a lista de nomes da turma', () => {
     expect(within(screen.getByRole('table', { name: 'Acertos por aluno' })).queryByText(NOTA_SEM_HABILIDADE)).toBeNull()
   })
 
-  it('a web lê a lista de cem em cem, sem `?anoLetivoId` e sem finalidade, e os acertos de lote aprovado: nenhuma outra rota de aluno', async () => {
+  it('a web lê a lista de cem em cem, sem `?anoLetivoId` e sem finalidade, os acertos de lote aprovado e quem precisa de atenção: nenhuma outra rota de aluno', async () => {
     const rede = fakeNetwork()
     instalar(rede)
     montar()
@@ -141,10 +147,10 @@ describe('Alunos: a lista de nomes da turma', () => {
 
     expect(chamadasA(rede, 'alunos')).toEqual([{ caminho: `/v1/turmas/${TURMA}/alunos?limite=100`, metodo: 'GET', autorizacao: TEST_AUTHORIZATION }])
     expect(rede.chamadas.filter((chamada) => /anoLetivoId|finalidade/.test(chamada.caminho))).toEqual([])
-    // Só a lista, os acertos aprovados, os pedidos e o acesso: a aba não lê correção, sinal nem conversa. Correção pendente ou
-    // rejeitada nem chega à web, e por isso não entra na conta.
+    // Só a lista, os acertos aprovados, a atenção, os pedidos e o acesso: a aba não lê correção, sinal nem conversa. Correção pendente
+    // ou rejeitada nem chega à web, e por isso não entra na conta.
     expect([...new Set(rede.chamadas.map((chamada) => chamada.caminho.split('?')[0]))].sort()).toEqual(
-      [`/v1/turmas/${TURMA}/acesso`, `/v1/turmas/${TURMA}/alunos`, `/v1/turmas/${TURMA}/desempenho`, `/v1/turmas/${TURMA}/reivindicacoes`].sort(),
+      [`/v1/turmas/${TURMA}/acesso`, `/v1/turmas/${TURMA}/alunos`, `/v1/turmas/${TURMA}/atencao`, `/v1/turmas/${TURMA}/desempenho`, `/v1/turmas/${TURMA}/reivindicacoes`].sort(),
     )
   })
 
@@ -740,5 +746,222 @@ describe('Alunos: o menu da linha e a senha provisória (acesso-e-convites, 12.0
     await usuario.click(screen.getByRole('menuitem', { name: 'Gerar senha provisória' }))
 
     expect(screen.queryByText('Este aluno não está mais na turma. A lista foi atualizada.')).toBeNull()
+  })
+})
+
+describe('Alunos: "Precisam de atenção" (atencao-na-turma, 9.0; RF1; D88)', () => {
+  const REGRA = 'Quem acertou menos da metade numa habilidade, em ao menos 2 atividades e 4 questões dela, ou não enviou uma atividade que já encerrou. Das correções aprovadas nas suas disciplinas.'
+  const CARREGANDO = 'Carregando quem precisa de atenção…'
+  const FALHOU = 'Não foi possível carregar quem precisa de atenção. Tente de novo em instantes.'
+  const NINGUEM = 'Ninguém precisa de atenção agora'
+  const CORTE = 'A lista mostra os 200 primeiros alunos em ordem de nome. Há mais alunos que precisam de atenção.'
+
+  const abaixo = (acertos: number, total: number) => ({ tipo: 'abaixo_da_metade', habilidade: { codigo: 'EF07MA01', descricao: 'Divisores e múltiplos' }, acertos, total, atividades: 2 })
+  const naoEnviou = (titulo: string) => ({ tipo: 'nao_enviou', atividadeId: id(500), titulo, encerradaEm: '2026-11-12T13:50:00.000Z' })
+  const emDificuldade = (n: number, nome: string, motivos: readonly unknown[]) => ({ alunoId: id(n), nome, motivos })
+  // Fora da ordem de nome, de propósito: quem ordena é a API, e a tela mantém o que ela manda.
+  const CAIO_EM_ATENCAO = emDificuldade(2, CAIO.nome, [abaixo(3, 8), naoEnviou('Prova de frações')])
+  const ANA_EM_ATENCAO = emDificuldade(3, ANA.nome, [naoEnviou('Lista de divisores')])
+
+  const secao = () => screen.getByRole('region', { name: 'Precisam de atenção' })
+  const motivosDe = (nome: string) => within(within(secao()).getByRole('list', { name: `Motivos de ${nome}` })).getAllByRole('listitem').map((item) => item.textContent)
+  const alunosNaSecao = () => within(secao()).queryAllByRole('list', { name: /^Motivos de / }).map((lista) => lista.getAttribute('aria-label'))
+
+  it('com dado: a regra, os alunos na ordem da API, cada motivo em lista e em texto, sem cor de erro, sem controle e sem linha de corte; fica acima de "Por aluno"', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { atencao: emAtencao([CAIO_EM_ATENCAO, ANA_EM_ATENCAO]) })
+    montar()
+
+    await waitFor(() => expect(alunosNaSecao()).toEqual([`Motivos de ${CAIO.nome}`, `Motivos de ${ANA.nome}`]))
+    expect(within(secao()).getByText(REGRA)).toBeTruthy()
+    expect(within(secao()).getByText(CAIO.nome)).toBeTruthy()
+    expect(within(secao()).getByText(ANA.nome)).toBeTruthy()
+    expect(motivosDe(CAIO.nome)).toEqual(['Abaixo da metade em EF07MA01: 3 de 8, em 2 atividades', 'Não enviou: Prova de frações'])
+    expect(motivosDe(ANA.nome)).toEqual(['Não enviou: Lista de divisores'])
+    const classes = [secao(), ...secao().querySelectorAll('*')].flatMap((elemento) => [...classesOf(elemento)])
+    expect(classes.filter((classe) => /erro|vermelho/.test(classe))).toEqual([])
+    expect(within(secao()).queryAllByRole('button')).toEqual([])
+    expect(within(secao()).queryByText(CORTE)).toBeNull()
+    expect(within(secao()).queryByText(NINGUEM)).toBeNull()
+    expect(within(secao()).queryByText(CARREGANDO)).toBeNull()
+    expect(within(secao()).queryByRole('alert')).toBeNull()
+    const porAluno = await screen.findByRole('region', { name: 'Por aluno' })
+    expect(secao().compareDocumentPosition(porAluno) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('dois alunos com o mesmo nome na atenção: os dois aparecem, cada um com o motivo dele, sem chave repetida', async () => {
+    const avisos = vi.spyOn(console, 'error')
+    const rede = fakeNetwork()
+    instalar(rede, { atencao: emAtencao([emDificuldade(2, ANA.nome, [abaixo(3, 8)]), emDificuldade(3, ANA.nome, [naoEnviou('Lista de divisores')])]) })
+    montar()
+
+    await waitFor(() => expect(alunosNaSecao()).toEqual([`Motivos de ${ANA.nome}`, `Motivos de ${ANA.nome}`]))
+    expect(within(secao()).getAllByRole('list', { name: `Motivos de ${ANA.nome}` }).map((lista) => lista.textContent)).toEqual(['Abaixo da metade em EF07MA01: 3 de 8, em 2 atividades', 'Não enviou: Lista de divisores'])
+    // O aluno é o id, e não o nome: com a chave pelo nome, o React avisa a repetição e passa a trocar um pelo outro na releitura.
+    expect(avisos.mock.calls.filter((chamada) => String(chamada[0]).includes('same key'))).toEqual([])
+    avisos.mockRestore()
+  })
+
+  it('`truncada`: a linha do corte', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { atencao: emAtencao([ANA_EM_ATENCAO], true) })
+    montar()
+
+    expect(await screen.findByText(CORTE)).toBeTruthy()
+    expect(alunosNaSecao()).toEqual([`Motivos de ${ANA.nome}`])
+  })
+
+  it('carregando: diz que carrega, sem o vazio e sem erro antes de a leitura terminar; "Por aluno" não espera por ela', async () => {
+    const rede = fakeNetwork()
+    const leitura = segurada()
+    instalar(rede, { atencao: () => leitura.resposta })
+    montar()
+
+    await screen.findByRole('region', { name: 'Por aluno' })
+    expect(within(secao()).getByText(CARREGANDO)).toBeTruthy()
+    expect(within(secao()).queryByText(NINGUEM)).toBeNull()
+    expect(within(secao()).queryByRole('list')).toBeNull()
+    expect(within(secao()).queryByRole('alert')).toBeNull()
+    leitura.liberar(emAtencao([ANA_EM_ATENCAO]))
+    await waitFor(() => expect(alunosNaSecao()).toEqual([`Motivos de ${ANA.nome}`]))
+    expect(within(secao()).queryByText(CARREGANDO)).toBeNull()
+  })
+
+  it('vazio, com a leitura terminada: "Ninguém precisa de atenção agora" com a regra, e o convite, sem lista', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { atencao: emAtencao() })
+    montar()
+
+    expect(await screen.findByText(NINGUEM)).toBeTruthy()
+    expect(within(secao()).getByText(REGRA)).toBeTruthy()
+    expect(within(secao()).getByText('Quem passar a cumprir a regra acima aparece aqui, com o motivo.')).toBeTruthy()
+    expect(within(secao()).queryByRole('list')).toBeNull()
+    expect(within(secao()).queryByText(CARREGANDO)).toBeNull()
+  })
+
+  it('erro: o texto da falha e "Tentar de novo", sem o vazio, e "Por aluno" continua com dado; tentar de novo relê, o erro sai e a lista aparece', async () => {
+    const rede = fakeNetwork()
+    let falhar = true
+    const releitura = segurada()
+    instalar(rede, { desempenho: desempenho([desempenhoDe(3, ANA.nome, 1, 2)]), atencao: () => (falhar ? erro(500, 'ERRO_INTERNO') : releitura.resposta) })
+    const usuario = userEvent.setup()
+    montar()
+
+    // O erro de rede tem uma nova tentativa automática, um segundo depois.
+    const alerta = await screen.findByRole('alert', {}, { timeout: 4000 })
+    expect(alerta.textContent).toBe(FALHOU)
+    expect(secao().contains(alerta)).toBe(true)
+    expect(within(secao()).queryByText(NINGUEM)).toBeNull()
+    expect(within(secao()).queryByText(CARREGANDO)).toBeNull()
+    await waitFor(() => expect(doAluno(ANA.nome).getByText('1 de 2')).toBeTruthy())
+    const antes = chamadasA(rede, 'alunos').length
+    falhar = false
+    await usuario.click(within(secao()).getByRole('button', { name: 'Tentar de novo' }))
+
+    // Sem dado, a nova tentativa volta ao carregando: o erro sai antes de a resposta chegar.
+    expect(await within(secao()).findByText(CARREGANDO)).toBeTruthy()
+    expect(within(secao()).queryByRole('alert')).toBeNull()
+    releitura.liberar(emAtencao([ANA_EM_ATENCAO]))
+    await waitFor(() => expect(alunosNaSecao()).toEqual([`Motivos de ${ANA.nome}`]))
+    expect(screen.queryByText(FALHOU)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull()
+    expect(chamadasA(rede, 'alunos')).toHaveLength(antes)
+  }, 10_000)
+
+  it('a aprovação do lote relê a atenção: a chave fica sob a do desempenho', async () => {
+    const rede = fakeNetwork()
+    let aprovado = false
+    instalar(rede, { atencao: () => emAtencao(aprovado ? [ANA_EM_ATENCAO] : []) })
+    const { cliente } = montar()
+    expect(await screen.findByText(NINGUEM)).toBeTruthy()
+    expect(chamadasA(rede, 'atencao')).toHaveLength(1)
+
+    aprovado = true
+    await act(() => recarregarDepoisDoLote(cliente))
+
+    await waitFor(() => expect(alunosNaSecao()).toEqual([`Motivos de ${ANA.nome}`]))
+    expect(chamadasA(rede, 'atencao')).toHaveLength(2)
+  })
+
+  it('a releitura que falha com a lista na tela não tira a lista nem põe o erro no lugar', async () => {
+    const rede = fakeNetwork()
+    let falhar = false
+    instalar(rede, { atencao: () => (falhar ? erro(409, 'CONFLITO') : emAtencao([ANA_EM_ATENCAO])) })
+    const { cliente } = montar()
+    await waitFor(() => expect(alunosNaSecao()).toEqual([`Motivos de ${ANA.nome}`]))
+
+    falhar = true
+    await act(() => cliente.refetchQueries({ queryKey: ['desempenho', 'atencao', TURMA] }))
+    // O TanStack Query avisa a tela num `setTimeout(0)` enfileirado pela releitura: este, enfileirado depois, só acaba com a tela já redesenhada.
+    // Sem ele, a ausência do erro seria lida na tela de antes.
+    await act(() => new Promise<void>((resolver) => setTimeout(resolver, 0)))
+
+    expect(cliente.getQueryState(['desempenho', 'atencao', TURMA])?.status).toBe('error')
+    expect(alunosNaSecao()).toEqual([`Motivos de ${ANA.nome}`])
+    expect(within(secao()).queryByRole('alert')).toBeNull()
+  })
+
+  it('cada turma lê a sua, e os nomes não ficam no cache depois de a aba sair', async () => {
+    const outra = id(101)
+    const rede = fakeNetwork()
+    instalar(rede, { atencao: emAtencao([ANA_EM_ATENCAO]) })
+    rede.responderPor(`/v1/turmas/${outra}/atencao`, emAtencao())
+    rede.responderPor(`/v1/turmas/${outra}/alunos`, ok({ itens: [] }))
+    rede.responderPor(`/v1/turmas/${outra}/desempenho`, ok({ turmaId: outra, lotesAprovados: 0, porHabilidade: [], alunos: [] }))
+    rede.responderPor(`/v1/turmas/${outra}/reivindicacoes`, SEM_PEDIDOS)
+    rede.responderPor(`/v1/turmas/${outra}/acesso`, ok({ expiraEm: null }))
+    const { cliente, rerender, unmount } = montar()
+    await waitFor(() => expect(alunosNaSecao()).toEqual([`Motivos de ${ANA.nome}`]))
+
+    rerender(
+      <QueryClientProvider client={cliente}>
+        <AlunosDaTurma turmaId={outra} turmaNome="7º B" escola={ESCOLA} aoPerderATurma={() => undefined} />
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText(NINGUEM)).toBeTruthy()
+    expect(alunosNaSecao()).toEqual([])
+
+    unmount()
+    await waitFor(() => expect(cliente.getQueryCache().findAll({ queryKey: ['desempenho', 'atencao'] })).toEqual([]))
+  })
+
+  it('a leitura ainda no ar quando a aba sai é abortada: a resposta com nome não chega a lugar nenhum', async () => {
+    const rede = fakeNetwork()
+    const leitura = segurada()
+    instalar(rede, { atencao: () => leitura.resposta })
+    const daRede = globalThis.fetch
+    let sinal: AbortSignal | undefined
+    vi.stubGlobal('fetch', (caminho: string, opcoes?: RequestInit) => {
+      if (caminho.endsWith('/atencao')) sinal = opcoes?.signal ?? undefined
+      return daRede(caminho, opcoes)
+    })
+    const { unmount } = montar()
+    await waitFor(() => expect(chamadasA(rede, 'atencao')).toHaveLength(1))
+    expect(sinal?.aborted).toBe(false)
+
+    unmount()
+
+    expect(sinal?.aborted).toBe(true)
+    leitura.liberar(emAtencao([ANA_EM_ATENCAO]))
+  })
+
+  it('o aluno que saiu com a confirmação da senha aberta sai também de "Precisam de atenção": a atenção é relida', async () => {
+    const rede = fakeNetwork()
+    let saiu = false
+    instalar(rede, { atencao: () => emAtencao(saiu ? [] : [ANA_EM_ATENCAO]) })
+    rede.responderPor(`/v1/usuarios/${ANA.usuarioId}/senha-provisoria`, () => {
+      saiu = true
+      return erro(404, 'NAO_ENCONTRADO')
+    })
+    const usuario = userEvent.setup()
+    montar()
+    await waitFor(() => expect(alunosNaSecao()).toEqual([`Motivos de ${ANA.nome}`]))
+    await screen.findByRole('region', { name: 'Por aluno' })
+
+    await usuario.click(screen.getByRole('button', { name: new RegExp(`^${ANA.nome}:?\\s*Ações$`) }))
+    await usuario.click(screen.getByRole('menuitem', { name: 'Gerar senha provisória' }))
+
+    expect(await screen.findByText(NINGUEM)).toBeTruthy()
+    expect(chamadasA(rede, 'atencao')).toHaveLength(2)
   })
 })

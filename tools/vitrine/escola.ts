@@ -4,8 +4,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { Secret, TOTP } from 'otpauth'
 import { Client } from 'pg'
+import { semearAtencaoNaTurma } from '../../e2e/support/atencao-db.ts'
 import { montarEscolaComEntregas } from '../../e2e/support/governanca.ts'
-import { criarEquipeComSenha, gerarAcessoDaSalaNoBanco, liberarProvedorDaEscola, porNaListaDaTurma, type EquipeDeTeste } from '../../e2e/support/seed.ts'
+import { confirmarVinculosNoBanco, criarAlocacaoDoProfessor, criarEquipeComSenha, gerarAcessoDaSalaNoBanco, liberarProvedorDaEscola, porNaListaDaTurma, type EquipeDeTeste } from '../../e2e/support/seed.ts'
 import { lerAmbienteDeTeste, urlDoBancoDeTeste, valorObrigatorio } from '../ci/compose.ts'
 import { raizRepositorio } from '../ci/executar.ts'
 
@@ -60,6 +61,10 @@ export interface Acessos {
    * na lista: a vazia não tem, e a sala sem nome livre não mostra o botão.
    */
   readonly sala?: { readonly turma: string; readonly codigo: string; readonly token: string }
+  /**
+   * A segunda turma da professora, de Matemática, com alunos em "Precisam de atenção" e um transferido (atencao-na-turma, 9.0). Só na escola cheia.
+   */
+  readonly atencao?: { readonly turma: string; readonly turmaId: string }
 }
 
 /**
@@ -124,6 +129,17 @@ async function criarEscolaComCoordenadora(rotulo: 'cheia' | 'vazia'): Promise<Eq
   const escolaNome = `Colégio sintético da vitrine ${rotulo} ${coordenadora.slug.slice(-8)}`
   await comBanco((banco) => banco.query('update escola set nome = $2 where id = $1', [coordenadora.escolaId, escolaNome]))
   return { ...coordenadora, escolaNome }
+}
+
+/**
+ * A turma de Matemática do 7º ano da professora, com quem precisa de atenção: as habilidades da D88 são dela, e não caberiam na turma de Química do 2º ano. É outra turma dela, confirmada.
+ */
+async function montarTurmaComAtencao(escolaId: string, professora: string): Promise<{ turma: string; turmaId: string }> {
+  const professoraId = await comBanco((banco) => id(banco, "select id from usuario where escola_id = $1 and nome = $2 and papel = 'professor'", [escolaId, professora]))
+  const alocacao = await criarAlocacaoDoProfessor(escolaId, professoraId, ['Matemática'], `7ºA ${randomUUID().slice(0, 8)}`)
+  await confirmarVinculosNoBanco(escolaId, alocacao.vinculoIds)
+  await semearAtencaoNaTurma(escolaId, alocacao.turmaId, professoraId)
+  return { turma: alocacao.turmaNome, turmaId: alocacao.turmaId }
 }
 
 /** A senha da professora que a governança criou sem senha: devolve o e-mail da conta dela, que é com o que ela entra. */
@@ -260,7 +276,7 @@ async function montarEscolaVazia(url: string, ativarMfa: boolean): Promise<Acess
 /**
  * A escola cheia: a coordenadora com senha, a governança inteira (duas turmas do 2º ano, três professoras, alunos,
  * listas corrigidas com o lote aprovado, uma versão adaptada esperando e o consumo de IA do mês), nomes livres na lista
- * da turma, e a senha da professora de Química do 2ºB e do aluno dela.
+ * da turma, a turma de Matemática da professora de Química do 2ºB com quem precisa de atenção, e a senha dela e do aluno.
  */
 async function montarEscolaCheia(url: string, ativarMfa: boolean): Promise<Acessos> {
   const marca = randomUUID()
@@ -277,6 +293,7 @@ async function montarEscolaCheia(url: string, ativarMfa: boolean): Promise<Acess
   const matricula = String(Date.now()).slice(-8)
   const senhaDoAluno = `senha-sintetica-${randomUUID()}`
   await darMatriculaAoAluno(coordenadora.escolaId, escola.aluno, matricula, senhaDoAluno)
+  const atencao = await montarTurmaComAtencao(coordenadora.escolaId, escola.professoras.quimicaDoB)
 
   // O provedor e a sala: é o que põe o botão da conta da escola na entrada e na sala, e a sala aberta onde ele aparece (a 2ºB tem nome livre na lista).
   await liberarProvedorDaEscola(coordenadora.escolaId, 'google', DOMINIO_DO_PROVEDOR_SINTETICO)
@@ -290,6 +307,7 @@ async function montarEscolaCheia(url: string, ativarMfa: boolean): Promise<Acess
     aluno: { nome: escola.aluno, matricula, senha: senhaDoAluno, turma: escola.turmas.doB.nome },
     provedor: { dominio: DOMINIO_DO_PROVEDOR_SINTETICO },
     sala: { turma: escola.turmas.doB.nome, codigo: acesso.codigo, token: acesso.token },
+    atencao,
   }
 }
 
@@ -308,7 +326,7 @@ export async function montarVitrine(opcoes: { readonly ativarMfa?: boolean; read
 }
 
 function bloco(url: string, titulo: string, acessos: Acessos, sufixo: string): string[] {
-  const { escola, coordenacao, professora, aluno, provedor, sala } = acessos
+  const { escola, coordenacao, professora, aluno, provedor, sala, atencao } = acessos
   const segundoFator =
     coordenacao.segredo === null
       ? 'segundo fator: ainda não configurado; a tela pede no primeiro acesso'
@@ -324,6 +342,7 @@ function bloco(url: string, titulo: string, acessos: Acessos, sufixo: string): s
     `    entrada: ${url}/entrar`,
     `    e-mail: ${professora.email}`,
     `    senha: ${professora.senha}`,
+    ...(atencao === undefined ? [] : [`    "Precisam de atenção" (Matemática, turma ${atencao.turma}): ${url}/professor/turmas/${atencao.turmaId}?aba=alunos`]),
     `  Aluno — ${aluno.nome} (turma ${aluno.turma})`,
     `    entrada: ${url}/e/${escola.slug}`,
     `    matrícula: ${aluno.matricula}`,

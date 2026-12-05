@@ -28,7 +28,7 @@ export interface EscolaComEntregas {
  */
 const MAXIMO_DA_DESCRICAO = 300
 const carga = JSON.parse(readFileSync(join(import.meta.dirname, '../../packages/core/src/db/bncc/dados-2026.08.json'), 'utf8')) as { habilidades: Array<{ codigo: string; descricao: string }> }
-function habilidadeOficial(codigo: string): { readonly codigo: string; readonly descricao: string } {
+export function habilidadeOficial(codigo: string): { readonly codigo: string; readonly descricao: string } {
   const lida = carga.habilidades.find((habilidade) => habilidade.codigo === codigo)
   if (lida === undefined) throw new Error(`o código ${codigo} não está na carga da BNCC`)
   if (lida.descricao.length > MAXIMO_DA_DESCRICAO) throw new Error(`a descrição de ${codigo} passa de ${String(MAXIMO_DA_DESCRICAO)} caracteres: escolha outro código, ou corte como o contrato`)

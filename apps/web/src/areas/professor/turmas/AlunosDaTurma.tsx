@@ -1,3 +1,4 @@
+import type { AtencaoDaTurmaResponse } from '@educa/shared'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useLocation, useSearch } from 'wouter'
@@ -17,7 +18,18 @@ import { SectionHeader } from '../../../components/ui/Page'
 import { formatQuantity } from '../../../format'
 import { convitePedido, enderecoSemOConvite, turmaIndisponivel } from './acesso/acesso-da-turma'
 import { AcessoDaTurma } from './acesso/AcessoDaTurma'
+import { useAtencaoDaTurma } from './api/atencao'
 import { buildLinhas, NOTA_DA_QUESTAO_SEM_HABILIDADE, hasQuestaoSemHabilidade, textoDosAcertos, textoPorHabilidade, type LeituraDosAcertos } from './alunos-da-turma'
+import {
+  REGRA_DA_ATENCAO,
+  TEXTO_DA_ATENCAO_QUE_CARREGA,
+  TEXTO_DA_ATENCAO_QUE_FALHOU,
+  TEXTO_DO_CORTE_DA_ATENCAO,
+  TEXTO_SEM_NINGUEM_EM_ATENCAO,
+  textoDoMotivo,
+  TITULO_DA_ATENCAO,
+  TITULO_SEM_NINGUEM_EM_ATENCAO,
+} from './textos-da-atencao'
 
 type EscolaDaSessao = Parameters<typeof AcessoDaTurma>[0]['escola']
 
@@ -32,7 +44,8 @@ interface PropsDosAlunos {
 /**
  * A aba Alunos da turma aberta (`docs/interface.md` 11.1; telas do professor, 12.0 e 13.0; RF18, RF19, RF21; D34, D46, D69): o
  * acesso da sala (um resumo e o botão "Convidar alunos", que abre o diálogo), os pedidos de nome que a professora aprova ou
- * recusa e, abaixo, **os alunos da turma em ordem de nome, com os acertos de cada um nas correções aprovadas**.
+ * recusa, quem precisa de atenção e, abaixo, **os alunos da turma em ordem de nome, com os acertos de cada um nas correções
+ * aprovadas**.
  *
  * - **O endereço pode pedir o diálogo** (`?aba=alunos&convidar=1`, para onde "Gerar o acesso" leva depois de confirmar a turma): ele
  *   abre uma vez, e fechar tira o pedido do endereço (`replace`), sem passo no histórico. Sem o pedido, o botão abre o diálogo e o
@@ -43,8 +56,11 @@ interface PropsDosAlunos {
  * - **Os acertos** são os do desempenho, só de lote aprovado. O aluno sem correção aprovada diz isso ("Sem correção aprovada"), e
  *   não "0 de 0". Quem saiu da turma entre as duas leituras (transferido, ou com o acesso desativado) aparece como "Saiu da turma",
  *   sem número, e só quando a lista foi lida até o fim: antes disso ele pode estar numa página que não chegou.
- * - **Não é ranking, e a tela não ordena por acerto**: não há controle de ordem, nem situação, nem média, nem busca por nome, nem
- *   selo de adaptação por aluno, nem a conversa dele (F6, D35, D64, D70).
+ * - **"Precisam de atenção"** (atencao-na-turma, 9.0; RF1; D88), acima de "Por aluno": a regra escrita e um item por aluno, na ordem de
+ *   nome em que a API manda, com cada motivo em texto, sem cor de erro. A leitura é própria: carrega, falha e fica vazia sem tirar
+ *   "Por aluno" da tela, e a releitura que falha deixa a lista que já estava.
+ * - **Não é ranking, e a tela não ordena por acerto**: não há controle de ordem, nem média, nem busca por nome, nem selo de adaptação
+ *   por aluno, nem a conversa dele (F6, D35, D64, D70). A tabela "Por aluno" não leva situação nem marca de atenção.
  * - **O menu da linha** ("Ações") tem "Gerar senha provisória" para o aluno que está na turma (acesso-e-convites, 12.0; RF13, RF18): ele abre a confirmação, que lê o aluno
  *   (nome, turma, matrícula) fora do cache de consultas e mostra a senha uma vez (`DialogoDaSenhaProvisoria`). O aluno que saiu da turma não tem o menu. A confirmação que
  *   descobre que o aluno não está mais na turma fecha, diz o aviso e lê a lista de novo.
@@ -57,6 +73,7 @@ export default function AlunosDaTurma({ turmaId, turmaNome, escola, aoPerderATur
   const busca = useSearch()
   const alunos = useInfiniteQuery(alunosDaTurmaQueryOptions(turmaId))
   const desempenho = useQuery(desempenhoDaTurmaQueryOptions(turmaId))
+  const atencao = useAtencaoDaTurma(turmaId)
   const idDosAlunos = useId()
   // A senha provisória: o diálogo aberto leva o id do aluno, fotografado na abertura, e o aviso do aluno que saiu da turma enquanto a confirmação estava aberta.
   const dialogo = useDialogState<'provisoria', string>()
@@ -131,6 +148,7 @@ export default function AlunosDaTurma({ turmaId, turmaNome, escola, aoPerderATur
 
       {/* O aviso fica fora da seção da lista: a leitura que o aluno que saiu dispara pode esvaziar a seção, e a região viva precisa existir antes do texto. */}
       <StatusAnnouncement texto={aviso} />
+      <PrecisamDeAtencao leitura={atencao} />
       {alunos.isPending && <LoadingState rotulo="Carregando os alunos da turma…" />}
       {alunos.isError && !listaLida && <ErrorState erro={alunos.error} tentando={alunos.isFetching} aoTentarDeNovo={() => void alunos.refetch({ cancelRefetch: false })} />}
       {vazio && (
@@ -196,10 +214,55 @@ export default function AlunosDaTurma({ turmaId, turmaNome, escola, aoPerderATur
             definirAviso(TEXTO_DO_ALUNO_QUE_SAIU_DA_TURMA)
             dialogo.closeSeAinda(aberta)
             void alunos.refetch({ cancelRefetch: false })
+            // Quem saiu da turma sai também de "Precisam de atenção": o aviso diz que a lista foi atualizada.
+            void atencao.refetch()
           }}
           focoDeReserva={() => (botaoDeVerMais.current ?? fimDaLista.current ?? tituloDoAcesso.current)?.focus()}
         />
       )}
     </div>
+  )
+}
+
+/** Quem precisa de atenção, com a leitura própria: carrega, falha (com a releitura) ou mostra o que veio. A releitura que falha deixa o que já estava. */
+function PrecisamDeAtencao({ leitura }: { readonly leitura: ReturnType<typeof useAtencaoDaTurma> }) {
+  const idDoTitulo = useId()
+  return (
+    <section aria-labelledby={idDoTitulo} className="flex min-w-0 flex-col gap-3">
+      <SectionHeader id={idDoTitulo} titulo={TITULO_DA_ATENCAO} apoio={REGRA_DA_ATENCAO} />
+      {leitura.isPending && <LoadingState rotulo={TEXTO_DA_ATENCAO_QUE_CARREGA} />}
+      {leitura.isError && leitura.data === undefined && <ErrorState erro={leitura.error} mensagem={TEXTO_DA_ATENCAO_QUE_FALHOU} aoTentarDeNovo={() => void leitura.refetch()} />}
+      {leitura.data !== undefined && <QuemPrecisa dados={leitura.data} />}
+    </section>
+  )
+}
+
+/** Na ordem em que a API manda (de nome, e de id no nome repetido): a tela não reordena nem numera. */
+function QuemPrecisa({ dados }: { readonly dados: AtencaoDaTurmaResponse }) {
+  return (
+    <>
+      {dados.alunos.length === 0 && <EmptyState titulo={TITULO_SEM_NINGUEM_EM_ATENCAO} descricao={TEXTO_SEM_NINGUEM_EM_ATENCAO} />}
+      {dados.alunos.length > 0 && <ListaDeQuemPrecisa alunos={dados.alunos} />}
+      {dados.truncada && <p className="t-apoio text-sutil">{TEXTO_DO_CORTE_DA_ATENCAO}</p>}
+    </>
+  )
+}
+
+function ListaDeQuemPrecisa({ alunos }: { readonly alunos: AtencaoDaTurmaResponse['alunos'] }) {
+  return (
+    <ul aria-label="Alunos que precisam de atenção" className="min-w-0 divide-y-2 divide-borda rounded-cartao border-2 border-borda bg-superficie">
+      {alunos.map((aluno) => (
+        <li key={aluno.alunoId} className="flex min-w-0 flex-col gap-1 px-4 py-3">
+          <p className="t-cartao break-words text-tinta">{aluno.nome}</p>
+          <ul aria-label={`Motivos de ${aluno.nome}`} className="flex min-w-0 flex-col gap-0.5">
+            {aluno.motivos.map((motivo, indice) => (
+              <li key={`${motivo.tipo}-${String(indice)}`} className="t-apoio break-words text-apoio">
+                {textoDoMotivo(motivo)}
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ul>
   )
 }

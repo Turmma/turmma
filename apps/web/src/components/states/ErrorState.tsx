@@ -7,6 +7,11 @@ interface Props {
   aoTentarDeNovo: () => void
   /** Uma nova tentativa já está em andamento. */
   tentando?: boolean
+  /**
+   * O texto da falha quando a leitura é uma das várias da tela e a mensagem do catálogo não diria qual caiu ("Não foi possível
+   * carregar quem precisa de atenção…"). Sem ele, a mensagem do catálogo pelo código do erro. Diz o que fazer, como ela.
+   */
+  mensagem?: string
 }
 
 /**
@@ -20,11 +25,11 @@ interface Props {
  * Esta peça mora na entrada (Tech Spec da X1, seção 7c): não importa `Alert`, `CountBadge`, `Toggle` nem outra peça que
  * fique fora dela, e o teste do build prova.
  */
-export function ErrorState({ erro, aoTentarDeNovo, tentando = false }: Props) {
+export function ErrorState({ erro, aoTentarDeNovo, tentando = false, mensagem }: Props) {
   return (
     <div className="rounded-cartao border-2 border-erro bg-erro-cx p-4">
       <p role="alert" className="t-apoio text-erro">
-        {errorMessage(erro)}
+        {mensagem ?? errorMessage(erro)}
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <Button onClick={aoTentarDeNovo}>Tentar de novo</Button>

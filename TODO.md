@@ -5341,6 +5341,14 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 
 - [ ] (atencao-na-turma, 2.0, test-engineer, 1ª, 04/12/2026) **`venceu` é exportado pelo `core`, e uma cópia local dele em `apps/` passaria pela guarda** (`tools/guardas/envio-da-tentativa-unico.ts` só procura o nome `envioDaTentativa`) (dono: Arquiteto)
 
+## Da atencao-na-turma, tarefa 9.0, fora dela
+
+- [ ] (atencao-na-turma, 9.0, infra-guardian, 1ª, 04/12/2026) **Incluir `GET /v1/turmas/:id/atencao` no cenário de carga do professor** na próxima revisão do teste de carga (dono: Arquiteto, antes de as rotas serem liberadas)
+- [ ] (atencao-na-turma, 9.0, frontend-reviewer, 1ª, 04/12/2026) **Teto de motivos por aluno em "Precisam de atenção", com "e mais N" e o resto na ficha:** o RF1 pede o motivo escrito, e por isso é decisão de produto (dono: Arquiteto)
+- [ ] (atencao-na-turma, 9.0, frontend-reviewer, 1ª, 04/12/2026) **Manter a mensagem do catálogo quando a falha da atenção é `RespostaForaDoContrato`:** hoje a seção diz o texto próprio de `cenarios.md` §4 para qualquer erro (dono: Arquiteto)
+- [ ] (atencao-na-turma, 9.0, frontend-reviewer, 1ª, 04/12/2026) **Texto próprio no vazio de "Precisam de atenção" da turma sem nenhuma correção aprovada, com o próximo passo:** muda o texto da tela e `cenarios.md` §4 (dono: Arquiteto)
+- [ ] (atencao-na-turma, 9.0, frontend-reviewer e conformidade-reviewer, 1ª, 04/12/2026) **A 1366 × 768 a primeira dobra da aba Alunos mostra só o título e a regra de "Precisam de atenção":** avaliar caixas vazias mais baixas, ou a seção mais acima quando tiver dado; a posição de hoje é a da `techspec.md` §9 (dono: Arquiteto, antes de a funcionalidade fechar)
+- [ ] (atencao-na-turma, 9.0, revisor-geral, 2ª, 05/12/2026) **Repetir no cabeçalho de `e2e/support/atencao-db.ts` que a semente aprova o lote sem a linha de `auditoria`**, para quem a usar na vitrine e não ler o miolo (dono: Arquiteto)
 ## Da atencao-na-turma, tarefa 4.0, fora dela
 
 - [ ] (atencao-na-turma, 4.0, infra-guardian, 1ª, 04/12/2026) **Incluir `/atencao` no cenário de carga quando ele ganhar as telas do professor,** com a turma de 45 alunos: a medida da 4.3 foi no service, sem HTTP, na máquina de desenvolvimento (dono: Arquiteto)

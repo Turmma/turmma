@@ -487,6 +487,16 @@ atividade", leva a Criados já filtrado pela turma e pelo tipo; sem atividade, o
   a lista se atualiza sozinha a cada 15 s, com a aba à vista; a professora marca até 40 e aprova (`oficial`) ou
   recusa (`perigo`) depois de revisar a turma, os nomes e o efeito, e cada pedido termina com o resultado em
   texto. Não existe "aprovar todos" (D4)
+- **"Precisam de atenção"** (atencao-na-turma, 9.0; RF1; D88): a frase da regra sob o título ("Quem acertou menos da
+  metade numa habilidade, em ao menos 2 atividades e 4 questões dela, ou não enviou uma atividade que já encerrou. Das
+  correções aprovadas nas suas disciplinas.") e uma lista com um item por aluno, na ordem de nome em que a API manda: o
+  nome em texto e, abaixo, cada motivo ("Abaixo da metade em EF07MA01: 3 de 8, em 2 atividades"; "Não enviou: Prova de
+  frações"). Sem cor de erro, sem número de posição, sem média e sem ordem por acerto. Com a lista cortada pelo teto,
+  uma linha abaixo: "A lista mostra os 200 primeiros alunos em ordem de nome. Há mais alunos que precisam de atenção."
+  Os quatro estados são dela e não tiram "Por aluno" da tela: "Carregando quem precisa de atenção…"; "Ninguém precisa
+  de atenção agora", com "Quem passar a cumprir a regra acima aparece aqui, com o motivo."; "Não foi possível carregar
+  quem precisa de atenção. Tente de novo em instantes." com "Tentar de novo" (a releitura que falha deixa a lista que já
+  estava); e com dado. A aprovação de um lote a relê, e os nomes não ficam no cache depois de a aba sair
 - **"Por aluno"**: os nomes da turma em ordem de nome (dois alunos de mesmo nome são duas linhas), lidos de cem
   em cem, com "Ver mais", e as colunas "Acertos" ("12 de 20") e "Por habilidade", só de correção aprovada. O
   aluno sem correção aprovada diz "Sem correção aprovada", e não "0 de 0"; a questão sem habilidade entra na coluna "Por
@@ -495,8 +505,8 @@ atividade", leva a Criados já filtrado pela turma e pelo tipo; sem atividade, o
   quem saiu da turma (transferido, ou com o acesso desativado) diz "Saiu da turma", sem número. A falha dos acertos não tira os nomes. A lista não
   fica no cache nem em armazenamento do navegador. Cada aluno que **está na turma** tem a coluna **"Ações"**, um menu (`Menu`, nome
   acessível "<nome>: Ações") com **"Gerar senha provisória"**; quem saiu da turma mostra "—" (acesso-e-convites, 12.0; RF13)
-- **Não há** ordem por acerto, situação do aluno, média, busca por nome, selo de Adaptação por aluno nem
-  "Abrir a conversa" (D35, D64, D69)
+- **Não há** ordem por acerto, média, busca por nome, selo de Adaptação por aluno nem "Abrir a conversa"
+  (D35, D64, D69); a tabela "Por aluno" não leva situação do aluno nem marca de atenção
 
 **Gerar senha provisória** (acesso-e-convites, 12.0; RF13, RF18) é o mesmo diálogo (520 px) na aba Alunos do professor e na seção "Alunos aprovados" da
 coordenação (turma aberta, em Escola › Turmas). Duas etapas, e a pergunta de fechar:
@@ -2128,7 +2138,7 @@ prova isso (RF6 da X1).
 | `Table` (R) | Moldura de canto 16. Cabeçalho de 44 px em `t-selo`; linha de 64 px, 15 px em 500. Abaixo de 768 px cada linha vira um cartão | Linha ativa em `azul-claro`. Linha que abre: inteira, por Enter e espaço. Não ordena |
 | `Tabs` (R) | Linha de 44 px (produto: as abas de página do mockup, que levam o número; a de 48 px é a do mockup solta) sobre um fio de 2 px. Rótulo em `t-rotulo`, `sutil`; a ativa em `azul-texto`, com sublinhado de 3 px em `azul`. **Até três** | Teclado de `tabs-keyboard.ts`; `aria-selected` e `aria-controls` |
 | `Page` (R) | A moldura de toda tela, com o título e as larguras (11.2) | — |
-| Os três de `states/` (R) | Caixa de 2 px, título em `t-secao` e uma ação. O vazio tracejado (`borda-campo`) centraliza; o vazio de lista continua à esquerda (produto: ele mora dentro de lista e de cartão, e a tela é que recompõe). A onça só entra quando a tela a passa em `ilustracao` (9.7); a peça não a importa | Carregando é texto parado em `status`, sem pulso; o erro tem `alert` só na mensagem, e o botão e o "Tentando de novo…" ficam fora dele |
+| Os três de `states/` (R) | Caixa de 2 px, título em `t-secao` e uma ação. O vazio tracejado (`borda-campo`) centraliza; o vazio de lista continua à esquerda (produto: ele mora dentro de lista e de cartão, e a tela é que recompõe). A onça só entra quando a tela a passa em `ilustracao` (9.7); a peça não a importa | Carregando é texto parado em `status`, sem pulso; o erro tem `alert` só na mensagem, e o botão e o "Tentando de novo…" ficam fora dele. O erro diz a mensagem do catálogo pelo código, ou a que a tela passa em `mensagem` quando a leitura que caiu é uma das várias dela |
 
 **Marcar e informar**
 
@@ -2516,8 +2526,9 @@ professora não está no Início: está no sino.** O menu **Ferramenta** fica na
 - **Atividades** é uma lista de `ListItem`, separadas por borda de 2 px, com o ícone da ferramenta à esquerda e o
   selo do estado à direita; o filtro é o `SegmentedControl`, em duas colunas no celular; o painel da atividade é o
   `Sheet`, com as ações no rodapé
-- **Alunos** empilha o resumo do acesso, a lista de pedidos e a `Table` "Acertos por aluno" (nome, acertos e
-  por habilidade), sem coluna que ordene por acerto
+- **Alunos** empilha o resumo do acesso, a lista de pedidos, a lista "Precisam de atenção" (uma caixa de 2 px,
+  nome em `t-cartao` e motivos em `t-apoio`, que quebram sem rolar de lado) e a `Table` "Acertos por aluno" (nome,
+  acertos e por habilidade), sem coluna que ordene por acerto
 - **"Convidar alunos"** é o `Dialog` de 520 px. O passo "Acesso gerado" usa a variante `inteira` (a janela
   toda, no `fundo` do tema, para que nada da turma fique legível atrás do código projetado)
 - **Em nenhuma aba** há nota, média, ranking, ordem por acerto, tempo parado nem a conversa de um aluno
