@@ -13,6 +13,7 @@ import { SessaoFixtures, type TestSessao } from '../../../test/sessao.fixture.js
 import { subirApi, type TestApi } from '../../../test/test-api.js'
 import { semearVolumeDoPlano, tirarAsOutrasEscolas } from '../../../test/volume-do-plano.fixture.js'
 import { esperarNaTrava } from '../../../test/write-block-trigger.js'
+import { DesempenhoService } from '../desempenho/desempenho.service.js'
 import { AtencaoRepository } from './atencao.repository.js'
 import { AtencaoService } from './atencao.service.js'
 import { EvolucaoService } from './evolucao.service.js'
@@ -1047,7 +1048,23 @@ describe('a atenção na turma', () => {
       expect(correcoes.rowCount).toBe(LINHAS_DE_FORA)
     }
 
-    it('o acerto se lê em proporção ao número de correções, com a escola ainda fora da estatística do banco, e cada consulta presa à escola e ao ano', async () => {
+    /** As linhas que as consultas lidas tocam (`explain analyze` de cada uma), cobrando no texto de cada uma a escola e o ano. */
+    async function tocadasNasConsultas(cliente: PoolClient, escola: EscolaComAssistente, consultas: readonly Consulta[]): Promise<number> {
+      let tocadas = 0
+      for (const { texto, valores } of consultas) {
+        expect(texto).toMatch(/"escola_id" = \$\d+/)
+        expect(texto).toMatch(/"ano_letivo_id" = \$\d+/)
+        expect(valores).toEqual(expect.arrayContaining([escola.escolaId, escola.anoLetivoId]))
+        const { rows } = await cliente.query<{ 'QUERY PLAN': { Plan: No }[] }>(`explain (analyze, format json) ${texto}`, valores)
+        const plano = rows[0]?.['QUERY PLAN'][0]?.Plan
+        if (plano === undefined) throw new Error('o explain não devolveu plano')
+        tocadas += linhasTocadas(plano)
+      }
+      return tocadas
+    }
+
+    /** A turma do pior caso numa escola que o banco ainda não conhece: as outras escolas entram, o `analyze` roda e só então a turma medida é semeada, na transação que o `ler` recebe e que se desfaz depois dele. */
+    async function naEscolaForaDaEstatistica(ler: (conexao: { readonly cliente: PoolClient; readonly escola: EscolaComAssistente; readonly turmaId: string; readonly preso: Database; readonly consultas: Consulta[] }) => Promise<void>): Promise<void> {
       const escola = await montarEscolaComAssistente(api, bancada)
       const [turma] = await sql<{ id: string }>('insert into turma (escola_id, ano_letivo_id, serie_id, nome) values ($1, $2, $3, $4) returning id', [escola.escolaId, escola.anoLetivoId, escola.serieId, `Turma sintética da medida ${randomUUID().slice(0, 8)}`])
       const turmaId = turma?.id ?? ''
@@ -1061,6 +1078,51 @@ describe('a atenção na turma', () => {
         await semearPiorCaso(cliente, escola, turmaId)
         const consultas: Consulta[] = []
         const preso = drizzle({ client: cliente, casing: 'snake_case', logger: { logQuery: (texto, valores) => consultas.push({ texto, valores }) } }) as unknown as Database
+        await ler({ cliente, escola, turmaId, preso, consultas })
+      } finally {
+        await cliente.query('rollback')
+        cliente.release()
+      }
+    }
+
+    it('o desempenho da turma se lê em proporção ao número de correções, com a escola ainda fora da estatística do banco, e cada consulta presa à escola e ao ano', async () => {
+      await naEscolaForaDaEstatistica(async ({ cliente, escola, turmaId, preso, consultas }) => {
+        const ler = (disciplinas: 'todas' | readonly string[]) => comoPessoa(escola, escola.professora, 'professor', () => new AtencaoRepository(preso).acertosPorAlunoEHabilidade(turmaId, disciplinas))
+
+        const daProfessora = await ler([escola.quimica])
+        const daCoordenacao = await ler('todas')
+
+        // Os 40 que têm correção, nas 10 habilidades, nas duas leituras.
+        expect([daProfessora.length, daCoordenacao.length]).toEqual([40 * HABILIDADES, 40 * HABILIDADES])
+        // Em proporção: poucas linhas por correção, somadas as duas leituras. A junção em laços aninhados tocava mais de mil por correção.
+        expect(await tocadasNasConsultas(cliente, escola, consultas)).toBeLessThan(40 * ATIVIDADES * 3)
+      })
+    }, 120_000)
+
+    it('com muitas correções de outras turmas da mesma escola, ainda fora da estatística, o acerto da turma cresce em linha com as correções da escola, e nada das outras entra', async () => {
+      const [outrosLotes, porLote] = [1000, 40]
+      await naEscolaForaDaEstatistica(async ({ cliente, escola, turmaId, preso, consultas }) => {
+        const outras = await cliente.query(
+          `with lotes as (insert into entrega (escola_id, ano_letivo_id, turma_id, funcao, tipo, atividade_aplicada_id, estado, decidida_por, decidida_em)
+             select $1, $2, gen_random_uuid(), 'correcao_de_objetiva', 'lote_de_correcao', gen_random_uuid(), 'aprovada', $3, now() from generate_series(1, $4::int) returning id, atividade_aplicada_id)
+           insert into correcao (escola_id, ano_letivo_id, entrega_id, atividade_aplicada_id, aluno_id, acertos, total, em_branco, por_habilidade)
+           select $1, $2, id, atividade_aplicada_id, gen_random_uuid(), 1, 2, 0, '[{"codigo":"EF07MA01","acertos":1,"total":2}]' from lotes, generate_series(1, $5::int)`,
+          [escola.escolaId, escola.anoLetivoId, escola.professora.usuarioId, outrosLotes, porLote],
+        )
+        expect(outras.rowCount).toBe(outrosLotes * porLote)
+        const ler = (alunoId?: string) => comoPessoa(escola, escola.professora, 'professor', () => new AtencaoRepository(preso).acertos(turmaId, [escola.quimica], alunoId))
+
+        const daTurma = await ler()
+        const doAluno = await ler(daTurma[0]?.alunoId)
+
+        expect([daTurma.length, doAluno.length]).toEqual([40 * HABILIDADES * ATIVIDADES, HABILIDADES * ATIVIDADES])
+        // A leitura da `correcao` pode entrar por um índice que só tem a escola na condição e filtrar os lotes: o custo é o das correções da escola, uma vez, e não o produto delas pelos lotes.
+        expect(await tocadasNasConsultas(cliente, escola, consultas)).toBeLessThan((40 * ATIVIDADES + outrosLotes * porLote) * 2)
+      })
+    }, 120_000)
+
+    it('o acerto se lê em proporção ao número de correções, com a escola ainda fora da estatística do banco, e cada consulta presa à escola e ao ano', async () => {
+      await naEscolaForaDaEstatistica(async ({ cliente, escola, turmaId, preso, consultas }) => {
         const ler = (alunoId?: string) => comoPessoa(escola, escola.professora, 'professor', () => new AtencaoRepository(preso).acertos(turmaId, [escola.quimica], alunoId))
 
         const daTurma = await ler()
@@ -1068,27 +1130,31 @@ describe('a atenção na turma', () => {
 
         // Os 40 que têm correção, nas 10 habilidades de cada uma das 40 atividades; e a leitura da ficha, de um deles.
         expect([daTurma.length, doAluno.length]).toEqual([40 * HABILIDADES * ATIVIDADES, HABILIDADES * ATIVIDADES])
-        let tocadas = 0
-        for (const { texto, valores } of consultas) {
-          expect(texto).toMatch(/"escola_id" = \$\d+/)
-          expect(texto).toMatch(/"ano_letivo_id" = \$\d+/)
-          expect(valores).toEqual(expect.arrayContaining([escola.escolaId, escola.anoLetivoId]))
-          const { rows } = await cliente.query<{ 'QUERY PLAN': { Plan: No }[] }>(`explain (analyze, format json) ${texto}`, valores)
-          const plano = rows[0]?.['QUERY PLAN'][0]?.Plan
-          if (plano === undefined) throw new Error('o explain não devolveu plano')
-          tocadas += linhasTocadas(plano)
-        }
         // Em proporção: poucas linhas por correção, somadas a leitura da turma e a do aluno. A junção em laços aninhados tocava mais de mil por correção.
-        expect(tocadas).toBeLessThan(40 * ATIVIDADES * 3)
-      } finally {
-        await cliente.query('rollback')
-        cliente.release()
-      }
+        expect(await tocadasNasConsultas(cliente, escola, consultas)).toBeLessThan(40 * ATIVIDADES * 3)
+      })
     }, 120_000)
   })
 
   describe('o acerto como o repository o lê', () => {
-    it('soma por aluno, habilidade e atividade só o lote aprovado da turma nas disciplinas dadas, na ordem do código, com a questão sem habilidade no fim', async () => {
+    interface AcertoSemeado {
+      readonly cliente: PoolClient
+      readonly escola: EscolaComAssistente
+      readonly turmaId: string
+      readonly outraTurma: string
+      readonly semLote: string
+      readonly primeira: string
+      readonly segundo: string
+      readonly original: string
+      readonly adaptada: string
+      readonly outra: string
+      readonly deFisica: string
+      readonly loteDeFisica: string
+      readonly autor: string
+    }
+
+    /** Uma turma com lotes aprovados em Química (original, adaptada e outra) e em Física, um pendente, um rejeitado e um substituído, o de outra turma e o de outra escola: tudo numa transação que se desfaz depois do `ler`. */
+    async function comOAcertoSemeado(ler: (semeado: AcertoSemeado) => Promise<void>): Promise<void> {
       const escola = await montarEscolaComAssistente(api, bancada)
       const novaTurmaId = async () => {
         const [turma] = await sql<{ id: string }>('insert into turma (escola_id, ano_letivo_id, serie_id, nome) values ($1, $2, $3, $4) returning id', [escola.escolaId, escola.anoLetivoId, escola.serieId, `Turma sintética do acerto ${randomUUID().slice(0, 8)}`])
@@ -1108,10 +1174,11 @@ describe('a atenção na turma', () => {
           await cliente.query(`insert into artefato (id, escola_id, ano_letivo_id, turma_id, disciplina_id, tipo, titulo, conteudo, origem_id, criado_por) values ($1, $2, $3, $4, $5, 'atividade_objetiva', 'Atividade sintética do acerto', $6, $7, $8)`, [id, escolaId, escola.anoLetivoId, turma, disciplinaId, JSON.stringify({ tipo: 'atividade_objetiva', ...(origemId === null ? {} : { adaptacao: { tipos: ['fonte_ampliada'] } }) }), origemId, autor])
           return id
         }
-        const lote = async (turma: string, artefatoId: string, estado: 'aprovada' | 'pendente', correcoes: readonly (readonly [string, readonly (readonly [string | null, number, number])[]])[], escolaId: string = escola.escolaId): Promise<string> => {
+        const lote = async (turma: string, artefatoId: string, estado: 'aprovada' | 'pendente' | 'rejeitada' | 'substituida', correcoes: readonly (readonly [string, readonly (readonly [string | null, number, number])[]])[], escolaId: string = escola.escolaId): Promise<string> => {
           const [aplicacao, entregaId] = [randomUUID(), randomUUID()]
           await cliente.query(`insert into atividade_aplicada (id, escola_id, ano_letivo_id, turma_id, artefato_id, avaliativa, estado, aplicada_por, encerrada_em) values ($1, $2, $3, $4, $5, false, 'encerrada', $6, now())`, [aplicacao, escolaId, escola.anoLetivoId, turma, artefatoId, autor])
-          await cliente.query(`insert into entrega (id, escola_id, ano_letivo_id, turma_id, funcao, tipo, atividade_aplicada_id, estado, decidida_por, decidida_em) values ($1, $2, $3, $4, 'correcao_de_objetiva', 'lote_de_correcao', $5, $6, $7, $8)`, [entregaId, escolaId, escola.anoLetivoId, turma, aplicacao, estado, estado === 'aprovada' ? autor : null, estado === 'aprovada' ? new Date() : null])
+          const decidido = estado !== 'pendente'
+          await cliente.query(`insert into entrega (id, escola_id, ano_letivo_id, turma_id, funcao, tipo, atividade_aplicada_id, estado, decidida_por, decidida_em, justificativa) values ($1, $2, $3, $4, 'correcao_de_objetiva', 'lote_de_correcao', $5, $6, $7, $8, $9)`, [entregaId, escolaId, escola.anoLetivoId, turma, aplicacao, estado, decidido ? autor : null, decidido ? new Date() : null, estado === 'rejeitada' ? 'Justificativa sintética da rejeição' : null])
           for (const [alunoId, partes] of correcoes) {
             await cliente.query(`insert into correcao (escola_id, ano_letivo_id, entrega_id, atividade_aplicada_id, aluno_id, acertos, total, em_branco, por_habilidade) values ($1, $2, $3, $4, $5, 0, 20, 0, $6)`, [escolaId, escola.anoLetivoId, entregaId, aplicacao, alunoId, JSON.stringify(partes.map(([codigo, acertos, total]) => ({ codigo, acertos, total })))])
           }
@@ -1126,11 +1193,22 @@ describe('a atenção na turma', () => {
         await lote(turmaId, adaptada, 'aprovada', [[primeira, [['EF07MA01', 0, 3]]]])
         await lote(turmaId, outra, 'aprovada', [[primeira, [['EM13CNT101', 1, 1], ['EF07MA01', 4, 4]]]])
         await lote(turmaId, outra, 'pendente', [[primeira, [['EF07MA01', 0, 9]]]])
+        await lote(turmaId, outra, 'rejeitada', [[primeira, [['EF07MA01', 0, 11]]]])
+        await lote(turmaId, outra, 'substituida', [[primeira, [['EF07MA01', 0, 13]]]])
         const loteDeFisica = await lote(turmaId, deFisica, 'aprovada', [[primeira, [['EF07MA01', 0, 7]]]])
         await lote(outraTurma, await atividade(outraTurma, escola.quimica), 'aprovada', [[primeira, [['EF07MA01', 0, 5]]]])
-        // O lote de outra escola com a mesma turma, disciplina, ano e aluno: só a escola o separa, e nada dele entra.
+        // O lote de outra escola com a mesma turma, disciplina, ano e aluno: nada dele entra. Ele prova as quatro leituras juntas, porque a linha dele só apareceria sem o `escola_id` nas quatro; cada uma é cobrada no texto da consulta, nos casos da leitura em proporção.
         const outraEscola = randomUUID()
         await lote(turmaId, await atividade(turmaId, escola.quimica, null, outraEscola), 'aprovada', [[primeira, [['EF07MA01', 0, 8]]]], outraEscola)
+        await ler({ cliente, escola, turmaId, outraTurma, semLote, primeira, segundo, original, adaptada, outra, deFisica, loteDeFisica, autor })
+      } finally {
+        await cliente.query('rollback')
+        cliente.release()
+      }
+    }
+
+    it('soma por aluno, habilidade e atividade só o lote aprovado da turma nas disciplinas dadas, na ordem do código, com a questão sem habilidade no fim', async () => {
+      await comOAcertoSemeado(async ({ cliente, escola, turmaId, outraTurma, semLote, primeira, segundo, original, adaptada, outra, deFisica, loteDeFisica, autor }) => {
         const consultas: { readonly texto: string; readonly valores: unknown[] }[] = []
         const preso = drizzle({ client: cliente, casing: 'snake_case', logger: { logQuery: (texto, valores) => consultas.push({ texto, valores }) } }) as unknown as Database
         const ler = (turma: string, disciplinas: readonly string[], alunoId?: string) => comoPessoa(escola, escola.professora, 'professor', () => new AtencaoRepository(preso).acertos(turma, disciplinas, alunoId))
@@ -1158,10 +1236,39 @@ describe('a atenção na turma', () => {
         // Sem lote aprovado na turma, nada mais é lido.
         expect(await ler(semLote, [escola.quimica])).toEqual([])
         expect(consultas).toHaveLength(1)
-      } finally {
-        await cliente.query('rollback')
-        cliente.release()
-      }
+      })
+    })
+
+    it('o desempenho soma por aluno e habilidade, entre as atividades, só o lote aprovado: o pendente, o rejeitado e o substituído não entram, nem na leitura de uma disciplina, nem na de duas, nem na de todas', async () => {
+      await comOAcertoSemeado(async ({ cliente, escola, turmaId, primeira, segundo }) => {
+        const preso = drizzle({ client: cliente, casing: 'snake_case' }) as unknown as Database
+        const ler = (disciplinas: 'todas' | readonly string[]) => comoPessoa(escola, escola.professora, 'professor', () => new AtencaoRepository(preso).acertosPorAlunoEHabilidade(turmaId, disciplinas))
+        const linha = (alunoId: string, codigo: string | null, acertos: number, total: number) => ({ alunoId, codigo, acertos, total })
+        const semFisica = [linha(segundo, 'EF07MA01', 2, 2), linha(primeira, 'EF07MA02', 1, 2), linha(primeira, 'EM13CNT101', 1, 1), linha(primeira, null, 0, 1)]
+
+        const daProfessora = await ler([escola.quimica])
+        const comAsDuas = await ler([escola.quimica, escola.fisica])
+        const daCoordenacao = await ler('todas')
+
+        // Em Química, a original, a adaptada e a outra aprovada: 5 de 9. O pendente (0 de 9), o rejeitado (0 de 11) e o substituído (0 de 13) não entram, nem o de Física.
+        expect(daProfessora).toHaveLength(semFisica.length + 1)
+        expect(daProfessora).toEqual(expect.arrayContaining([linha(primeira, 'EF07MA01', 5, 9), ...semFisica]))
+        // Com as duas disciplinas na lista (a professora que leciona as duas) e com todas, entra o aprovado de Física (0 de 7), e os outros continuam fora.
+        for (const lidas of [comAsDuas, daCoordenacao]) {
+          expect(lidas).toHaveLength(semFisica.length + 1)
+          expect(lidas).toEqual(expect.arrayContaining([linha(primeira, 'EF07MA01', 5, 16), ...semFisica]))
+        }
+      })
+    })
+
+    it('o desempenho da turma é lido numa transação repeatable read', async () => {
+      const escola = await montarEscolaComAssistente(api, bancada)
+      const consultas: string[] = []
+      const comRegistro = drizzle({ client: bancada.pool, casing: 'snake_case', logger: { logQuery: (consulta) => consultas.push(consulta) } }) as unknown as Database
+
+      await comoPessoa(escola, escola.professora, 'professor', () => new DesempenhoService(comRegistro).read(escola.turma, {}))
+
+      expect([consultas[0], consultas.at(-1)]).toEqual(['begin isolation level repeatable read', 'commit'])
     })
   })
 })

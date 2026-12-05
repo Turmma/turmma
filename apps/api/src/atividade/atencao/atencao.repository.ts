@@ -2,6 +2,7 @@ import { artefato, atividadeAplicada, contestacaoDeQuestao, correcao, entrega, e
 import { MAXIMO_DE_CONTESTACOES_NA_FICHA, type DiagnosticoGravado, type EstadoDeContestacao, type EstadoDeEntrega, type EstadoDeVinculo, type ExtensaoDoLimite } from '@educa/shared'
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
+import type { DisciplinasDaLeitura } from '../desempenho/desempenho.repository.js'
 
 /** Um aluno que está na turma agora, com o instante em que o vínculo atual dele começou. */
 export interface AlunoDaTurma {
@@ -64,6 +65,9 @@ const idDaAtividade = sql<string>`coalesce(${artefato.origemId}, ${artefato.id})
 const inicioDoVinculo = sql<Date>`coalesce(${vinculo.decididoEm}, ${vinculo.criadoEm})`.mapWith(vinculo.criadoEm)
 const usuarioDoVinculo = and(eq(usuario.escolaId, vinculo.escolaId), eq(usuario.id, vinculo.usuarioId))
 
+/** O acerto de um aluno numa habilidade, somado entre as atividades dos lotes aprovados. `codigo` nulo é a questão sem habilidade da BNCC (classificacao-bncc, 10.0): a contagem dela é uma linha à parte. */
+export type AcertoDoAlunoNaHabilidade = Omit<AcertoNaAtividade, 'atividadeId'>
+
 /** O diagnóstico gravado de um aluno num lote, com a atividade dele. */
 interface CorrecaoLida {
   readonly alunoId: string
@@ -92,7 +96,7 @@ function somarAcertos(correcoes: readonly CorrecaoLida[]): AcertoNaAtividade[] {
 
 /**
  * Os fatos de "Atenção na turma" (atencao-na-turma, 3.0, 5.0 e 6.0; Tech Spec, seção 5, passo 1; D88), na escola e no ano letivo do contexto: quem está na turma, o vínculo de um aluno nela, o que foi aplicado a ela, o acerto
- * dos lotes **aprovados**, as tentativas, as extensões de tempo, o estado dos lotes de um aluno e as contestações dele. Quem pode ler é decidido antes, por `disciplinasDaProfessora`; as leituras daqui recebem as disciplinas, ou os ids das aplicações que `aplicacoes` devolveu, e não conferem quem pede.
+ * dos lotes **aprovados**, as tentativas, as extensões de tempo, o estado dos lotes de um aluno e as contestações dele. Quem pode ler é decidido antes, por `disciplinasDaProfessora` (e, no desempenho da turma, que lê `acertosPorAlunoEHabilidade`, por `turmaDaEscola`); as leituras daqui recebem as disciplinas, ou os ids das aplicações que `aplicacoes` devolveu, e não conferem quem pede.
  * Nenhuma lê o Tutor nem a saída da aba (D88; regra 70, item 7).
  */
 export class AtencaoRepository {
@@ -168,7 +172,7 @@ export class AtencaoRepository {
 
   /**
    * O acerto de cada aluno em cada habilidade e atividade, nos lotes **aprovados** da turma nas disciplinas dadas, na ordem do código, com a questão sem habilidade no fim: o pendente, o rejeitado e o substituído não entram, e o
-   * aprovado anterior vale até a aprovação do recorrigido. Com `alunoId`, só o dele (a ficha). Turma sem lote aprovado, ou sem nenhum nas disciplinas dadas, não lê mais nada.
+   * aprovado anterior vale até a aprovação do recorrigido. `todas` é a leitura da coordenação no desempenho da turma. Com `alunoId`, só o dele (a ficha). Turma sem lote aprovado, ou sem nenhum nas disciplinas dadas, não lê mais nada.
    *
    * São quatro leituras de uma tabela cada (os lotes, as aplicações deles, os artefatos nas disciplinas e as correções), somadas aqui, e não num `join`. A escola que acabou de aprovar os primeiros lotes ainda não está na estatística do
    * banco: o planejador estima uma linha em cada tabela e junta em laços aninhados sem o id na condição do índice, e o custo cresce com o produto dos lotes pelas correções, muito além do prazo da consulta
@@ -177,9 +181,9 @@ export class AtencaoRepository {
    * **A `correcao` só é lida pelos `entrega_id` dos lotes aprovados** das disciplinas dadas: é daí que vem a garantia de que o diagnóstico só sai de lote que a professora aprovou. Quem a ler direto pela turma a perde.
    * As correções desses lotes vêm todas para a memória do processo, uma por aluno e lote (9.000 com 200 lotes de 45 alunos): o custo é linear nas correções da turma.
    *
-   * Em READ COMMITTED cada leitura pode ver o banco num momento diferente: quem chama abre a transação `repeatable read`, como os três services.
+   * Em READ COMMITTED cada leitura pode ver o banco num momento diferente: quem chama abre a transação `repeatable read`, como os três services daqui e o do desempenho.
    */
-  async acertos(turmaId: string, disciplinas: readonly string[], alunoId?: string): Promise<AcertoNaAtividade[]> {
+  async acertos(turmaId: string, disciplinas: DisciplinasDaLeitura, alunoId?: string): Promise<AcertoNaAtividade[]> {
     const escolaId = requireEscolaId()
     const anoLetivoId = requireAnoEmCurso()
     const aprovadas = await this.banco
@@ -196,7 +200,7 @@ export class AtencaoRepository {
     const dasDisciplinas = await this.banco
       .select({ id: artefato.id, atividadeId: idDaAtividade })
       .from(artefato)
-      .where(and(eq(artefato.escolaId, escolaId), eq(artefato.anoLetivoId, anoLetivoId), inArray(artefato.id, aplicadas.map((aplicada) => aplicada.artefatoId)), inArray(artefato.disciplinaId, [...disciplinas])))
+      .where(and(eq(artefato.escolaId, escolaId), eq(artefato.anoLetivoId, anoLetivoId), inArray(artefato.id, aplicadas.map((aplicada) => aplicada.artefatoId)), disciplinas === 'todas' ? undefined : inArray(artefato.disciplinaId, [...disciplinas])))
     const atividadeDoArtefato = new Map(dasDisciplinas.map(({ id, atividadeId }) => [id, atividadeId]))
     const atividadeDaAplicacao = new Map(aplicadas.map(({ id, artefatoId }) => [id, atividadeDoArtefato.get(artefatoId)]))
     // Os lotes das disciplinas pedidas, cada um com a atividade dele.
@@ -224,6 +228,17 @@ export class AtencaoRepository {
         return atividadeId === undefined ? [] : [{ ...lida, atividadeId }]
       }),
     )
+  }
+
+  /** `acertos` somado entre as atividades: o acerto por aluno e habilidade que o desempenho da turma mostra. Quem chama abre a transação `repeatable read`. */
+  async acertosPorAlunoEHabilidade(turmaId: string, disciplinas: DisciplinasDaLeitura): Promise<AcertoDoAlunoNaHabilidade[]> {
+    const somas = new Map<string, AcertoDoAlunoNaHabilidade>()
+    for (const { alunoId, codigo, acertos, total } of await this.acertos(turmaId, disciplinas)) {
+      const chave = JSON.stringify([alunoId, codigo])
+      const antes = somas.get(chave) ?? { alunoId, codigo, acertos: 0, total: 0 }
+      somas.set(chave, { ...antes, acertos: antes.acertos + acertos, total: antes.total + total })
+    }
+    return [...somas.values()]
   }
 
   /** As tentativas das aplicações dadas (as que `aplicacoes` devolveu: a turma e as disciplinas vêm delas), com o `now()` do banco na mesma leitura. Com `alunoId`, só as dele (a ficha). Sem aplicação nenhuma, não há consulta. */
