@@ -360,7 +360,7 @@ export class ImportacaoRepository {
 
   /**
    * Os alunos que as matrículas da planilha acham pela credencial e que não têm linha `aprovado` no ano de destino: a virada de ano
-   * (planilha de alunos, 10.0). Uma consulta, qualquer que seja o número de linhas.
+   * (planilha de alunos, 10.0). Quatro consultas no máximo, qualquer que seja o número de linhas.
    */
   alunosDaVirada(anoLetivoId: string, matriculas: readonly string[]): Promise<AlunoDaVirada[]> {
     requireEscolaId()

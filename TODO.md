@@ -5371,20 +5371,34 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 
 ## Da correção 2026-12-05-transferencia-501-estoura-prazo-na-esteira, fora dela
 
-- [ ] (correção `2026-12-05-transferencia-501-estoura-prazo-na-esteira`, Implementador, 05/12/2026) **`ListaRepository.daVirada` junta `credencial_matricula`, `usuario` e `lista_nome` com o mesmo vício
+- [x] (correção `2026-12-05-transferencia-501-estoura-prazo-na-esteira`, Implementador, 05/12/2026) **`ListaRepository.daVirada` junta `credencial_matricula`, `usuario` e `lista_nome` com o mesmo vício
       da `paraReimportar`:** com a escola fora da estatística do banco, o `not exists` da lista é reavaliado nos laços aninhados, e a mesma consulta escrita à mão, com 3.000 alunos num banco sintético,
       não terminou em 60 s (não medida pelo repository, nem com a escola já na estatística, que é o caso normal da virada de ano). Medir pelo repository e, se confirmar, ler em consultas de uma tabela,
       como a `paraReimportar` (dono: Arquiteto)
       **Urgente** (`infra-guardian`, 1ª): "a virada de ano acontece entre dezembro e janeiro, ou seja, agora. É preciso medir pelo repository antes que as escolas comecem a importar a planilha do ano
       planejado. Se o resultado confirmar, ela deve ser reescrita em leituras de uma tabela cada, como a `paraReimportar`". `privacy-guardian`, 1ª: "Quando for reescrita, deve manter o mesmo padrão:
       `escola_id` do contexto em cada leitura e só ids na leitura larga". `test-engineer`, 1ª: "Quando a correção for feita, ela deve trazer um caso do mesmo tipo" do da leitura em proporção, "com a escola
-      fora da estatística e o ano planejado"
+      fora da estatística e o ano planejado" — *feito na correção `2026-12-05-lista-da-virada-em-laco-aninhado`: medida pelo repository (2.098 ms com 6.000 alunos e a escola fora da estatística; 13 ms no caso normal, 3.000 com a estatística em dia) e reescrita em quatro leituras de uma tabela.*
 - [ ] (correção `2026-12-05-transferencia-501-estoura-prazo-na-esteira`, test-engineer, 1ª, 05/12/2026) **O limite `quantos * 20` também conta as linhas que uma leitura da tabela inteira descartaria.** Se o caso
       ficar vermelho sem regressão, trocar a soma por "nenhum nó com `Actual Loops` maior que 1 e com descarte de junção", que mede o vício direto (dono: Implementador)
 - [ ] (correção `2026-12-05-transferencia-501-estoura-prazo-na-esteira`, infra-guardian, 1ª, 05/12/2026) **O `analyze` do caso novo roda no banco compartilhado dos testes** e pode mudar o plano de consultas de
-      outros testes: observar se aparece teste intermitente nos arquivos vizinhos; nenhuma mudança pedida agora (dono: Orquestrador)
+      outros testes: observar se aparece teste intermitente nos arquivos vizinhos; nenhuma mudança pedida agora (dono: Orquestrador). Vale também para o caso `os alunos da virada se leem em proporção ao
+      número deles…`, do mesmo arquivo (correção `2026-12-05-lista-da-virada-em-laco-aninhado`): o `infra-guardian` (1ª) lembra que "o `rollback` não desfaz o `reltuples` que ele grava"
 - [ ] (correção `2026-12-05-transferencia-501-estoura-prazo-na-esteira`, infra-guardian, 1ª, 05/12/2026) **O porquê dos 2 s na esteira não foi provado.** Se o estouro voltar em outra consulta, ligar o
       `auto_explain` no Postgres da esteira (dono: Implementador)
+
+## Da correção 2026-12-05-lista-da-virada-em-laco-aninhado
+
+- [ ] (correção `2026-12-05-lista-da-virada-em-laco-aninhado`, privacy-guardian e infra-guardian, 1ª, 05/12/2026) **Prender a leitura `aprovadosNoAno` da `ListaRepository.daVirada` aos `usuario_id` das credenciais já lidas.** Hoje ela traz o id de
+      todos os aprovados do ano de destino. Só com a condição deles: "Se o ano planejado crescer muito, vale avaliar" (`privacy-guardian`); "Se aparecer escola de rede com dezenas de milhares de alunos, vale prender a leitura"
+      (`infra-guardian`). Os dois dizem que no tamanho de hoje está bem (dono: Implementador)
+- [ ] (correção `2026-12-05-lista-da-virada-em-laco-aninhado`, infra-guardian e test-engineer, 2ª, 05/12/2026) **Três ajustes em `transferencia-pela-planilha.int.test.ts`, na próxima tarefa ou correção que mudar o arquivo.** `infra-guardian`: no caso
+      da proporção, "a escolha do \"último por id\" depende de `APROVADOS_NO_PLANEJADO` (linha 80) gravar os primeiros por `order by id` [...] Vale apontar a dependência no comentário, ou ler direto um aluno sem linha no planejado em vez
+      de usar o último por id". `test-engineer`: "pôr o `expect(ultimo).toHaveLength(1)` antes do `arrayContaining`. Com a lista vazia, o `arrayContaining([])` passa sozinho. A ordem de hoje ainda pega o erro, mas a leitura fica mais clara".
+      `test-engineer`, no caso do recorte: "o comentário diz que \"toda credencial achada já [está] gravada no planejado\", mas o teste não confere que a credencial do `jaTem` foi achada. Se ela sumisse, o mesmo ramo do retorno rodaria
+      por outro motivo. Dá para resolver juntando ao `logQuery` os valores da primeira consulta, ou conferindo antes que a credencial do `jaTem` existe" (dono: Implementador)
+- [ ] (correção `2026-12-05-lista-da-virada-em-laco-aninhado`, privacy-guardian, 2ª, 05/12/2026) **Três itens `[x]` da `atencao-na-turma` (5.0), logo abaixo, estão sob o título desta correção:** a próxima tarefa que escrever no arquivo os põe sob o título certo. "Vale mover o título
+      para depois deles ou levar os itens de volta à seção certa". Antes desta correção eles já estavam sob o título da correção da transferência (dono: Implementador)
 
 - [x] (atencao-na-turma, 5.0, revisor-geral e infra-guardian, 1ª, 05/12/2026) **Medir a ficha abaixo de 500 ms** (45 alunos, 40 atividades), que a Tech Spec §12 marca como NÃO VERIFICADO: medir com os tetos e as contestações (dono: Implementador, na 6.0) O `infra-guardian` (2ª): "Não faça os tetos da 6.0 antes delas". — *feito na 6.0: 20 a 33 ms, `techspec.md` §12.*
 - [x] (atencao-na-turma, 5.0, tenancy-guardian, 2ª, 05/12/2026) **`AtencaoRepository.extensoes` sem o retorno antecipado para lista vazia** que `tentativas` e `lotesDoAluno` têm (dono: Implementador, na 6.0, que altera `atencao.repository.ts`) — *feito na 6.0.*

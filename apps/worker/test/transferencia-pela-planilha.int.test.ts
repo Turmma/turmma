@@ -76,6 +76,10 @@ const LOTE_DE_APROVADOS = `with u as (insert into usuario (escola_id, papel, nom
             l as (insert into lista_nome (escola_id, ano_letivo_id, turma_id, estado, usuario_id) select $1, $4, $5, 'aprovado', usuario_id from c returning usuario_id)
        insert into vinculo (escola_id, ano_letivo_id, usuario_id, turma_id, papel, estado, criado_por, decidido_em) select $1, $4, usuario_id, $5, 'aluno', 'confirmado', $6, now() from l`
 
+/** Os `$5` primeiros alunos da escola `$1` com linha `aprovado` e vínculo confirmado na turma `$3` do ano `$2`. */
+const APROVADOS_NO_PLANEJADO = `with l as (insert into lista_nome (escola_id, ano_letivo_id, turma_id, estado, usuario_id) select $1, $2, $3, 'aprovado', id from usuario where escola_id = $1 and papel = 'aluno' order by id limit $5 returning usuario_id)
+       insert into vinculo (escola_id, ano_letivo_id, usuario_id, turma_id, papel, estado, criado_por, decidido_em) select $1, $2, usuario_id, $3, 'aluno', 'confirmado', $4, now() from l`
+
 interface NoDoPlano {
   readonly 'Actual Rows': number
   readonly 'Actual Loops': number
@@ -124,6 +128,29 @@ describe('estrutura.gravar-planilha, transferência de aluno', () => {
   async function turmaNova(escola: Escola, serieId: string, nome: string, chave: string): Promise<string> {
     const [turma] = await consulta<{ id: string }>('insert into turma (escola_id, ano_letivo_id, serie_id, nome, chave) values ($1, $2, $3, $4, $5) returning id', [escola.escolaId, escola.anoId, serieId, nome, chave])
     return turma?.id ?? ''
+  }
+
+  /** O ano planejado da escola, com a turma 9A dele na série dada. */
+  async function planejadoDe(escola: Escola, serieId: string): Promise<{ planejadoId: string; noPlanejado: string }> {
+    const [ano] = await consulta<{ id: string }>("insert into ano_letivo (escola_id, ano, inicio, fim, situacao) values ($1, 2027, '2027-02-01', '2027-12-15', 'planejado') returning id", [escola.escolaId])
+    const planejadoId = ano?.id ?? ''
+    return { planejadoId, noPlanejado: await turmaNova({ ...escola, anoId: planejadoId }, serieId, '9A', '9a') }
+  }
+
+  /** A mesma matrícula aprovada na 8A de uma escola nova: é outro aluno. */
+  async function alunoDeOutraEscola(m: string): Promise<void> {
+    const outra = await escolaNova()
+    const [serie] = await consulta<{ id: string }>("insert into serie (escola_id, etapa, ano) values ($1, 'ef_anos_finais', 8) returning id", [outra.escolaId])
+    await alunoAprovado(outra, await turmaNova(outra, serie?.id ?? '', '8A', '8a'), 'Aluno De Outra Escola', m)
+  }
+
+  /** Um vínculo solto na turma, no ano da escola dada, confirmado ou já encerrado pelo fim do ano. */
+  async function vinculoNoAno(escola: Escola, turmaId: string, usuarioId: string, papel: 'aluno' | 'professor', estado: 'confirmado' | 'encerrado'): Promise<void> {
+    await consulta(
+      `insert into vinculo (escola_id, ano_letivo_id, usuario_id, turma_id, papel, estado, criado_por, decidido_em, motivo_encerramento, encerrado_em)
+       values ($1, $2, $3, $4, $5, $6::text, $7, now(), case when $6::text = 'encerrado' then 'fim_do_ano' end, case when $6::text = 'encerrado' then now() end)`,
+      [escola.escolaId, escola.anoId, usuarioId, turmaId, papel, estado, escola.coordenadorId],
+    )
   }
 
   /** O aluno aprovado de uma turma: usuário, credencial, linha `aprovado` na lista e vínculo confirmado, como a aprovação os deixa. */
@@ -488,6 +515,93 @@ describe('estrutura.gravar-planilha, transferência de aluno', () => {
       ].sort(porId),
     )
     expect(lidos.naoAprovados.map(({ id }) => id).sort()).toEqual([c.pendente.id, livreDaT2.id].sort())
+  })
+
+  it('os alunos da virada se leem em proporção ao número deles, com a escola ainda fora da estatística do banco, e cada consulta presa à escola', async () => {
+    const escola = await escolaNova()
+    const [serie] = await consulta<{ id: string }>("insert into serie (escola_id, etapa, ano) values ($1, 'ef_anos_finais', 8) returning id", [escola.escolaId])
+    const t1 = await turmaNova(escola, serie?.id ?? '', '8A', '8a')
+    const { planejadoId, noPlanejado } = await planejadoDe(escola, serie?.id ?? '')
+    const quantos = 500
+    const jaNoPlanejado = 250
+    const prefixo = `virada-${randomUUID().slice(0, 6)}`
+    const matriculas = Array.from({ length: quantos }, (_, i) => `${prefixo}-${String(i + 1)}`)
+    const conexao = await bancada.pool.connect()
+    try {
+      await conexao.query('begin')
+      for (const tabela of ['usuario', 'credencial_matricula', 'lista_nome', 'vinculo']) await conexao.query(`analyze ${tabela}`)
+      await conexao.query(LOTE_DE_APROVADOS, [escola.escolaId, quantos, prefixo, escola.anoId, t1, escola.coordenadorId])
+      // Metade já está gravada no planejado: é a planilha do ano que vem enviada de novo, em que a lista do planejado também cresce.
+      await conexao.query(APROVADOS_NO_PLANEJADO, [escola.escolaId, planejadoId, noPlanejado, escola.coordenadorId, jaNoPlanejado])
+      const consultas: Array<{ texto: string; valores: unknown[] }> = []
+      const preso = drizzle({ client: conexao, casing: 'snake_case', logger: { logQuery: (texto, valores) => consultas.push({ texto, valores }) } }) as unknown as Database
+
+      const lidos = await runInContext(contextoDe(escola), () => new ListaRepository(preso).daVirada(planejadoId, matriculas))
+
+      expect(lidos).toHaveLength(quantos - jaNoPlanejado)
+      // O último por id não está entre os gravados no planejado (os primeiros por id): é um dos que a leitura traz.
+      const { rows: ultimo } = await conexao.query<{ id: string }>("select id from usuario where escola_id = $1 and papel = 'aluno' order by id desc limit 1", [escola.escolaId])
+      expect(lidos.map(({ usuarioId }) => usuarioId)).toEqual(expect.arrayContaining(ultimo.map(({ id }) => id)))
+      expect(ultimo).toHaveLength(1)
+      let tocadas = 0
+      for (const { texto, valores } of consultas) {
+        expect(texto).toMatch(/"escola_id" = \$\d+/)
+        expect(valores).toContain(escola.escolaId)
+        const { rows } = await conexao.query<{ 'QUERY PLAN': Array<{ Plan: NoDoPlano }> }>(`explain (analyze, format json) ${texto}`, valores)
+        const plano = rows[0]?.['QUERY PLAN'][0]?.Plan
+        if (plano === undefined) throw new Error('o explain não devolveu plano')
+        tocadas += linhasTocadas(plano)
+      }
+      expect(tocadas).toBeLessThan(quantos * 20)
+    } finally {
+      await conexao.query('rollback')
+      conexao.release()
+    }
+  })
+
+  it('a leitura da virada traz quem a matrícula acha e não tem linha aprovada no ano de destino, com o desativado e o vínculo aberto do ano, e só aluno da escola', async () => {
+    const c = await cenario()
+    const { escola } = c
+    const [serie] = await consulta<{ id: string }>('select serie_id as id from turma where id = $1', [c.t1])
+    const { planejadoId, noPlanejado } = await planejadoDe(escola, serie?.id ?? '')
+    const vinculoNoPlanejado = (usuarioId: string, papel: 'aluno' | 'professor', estado: 'confirmado' | 'encerrado' = 'confirmado') => vinculoNoAno({ ...escola, anoId: planejadoId }, noPlanejado, usuarioId, papel, estado)
+    // Tem linha e vínculo no ano em curso, e nada no planejado: volta.
+    const volta = c.aprovado
+    const desativado = await alunoAprovado(escola, c.t1, 'Aluno Desativado')
+    await consulta('update usuario set desativado_em = now() where id = $1', [desativado.usuarioId])
+    const comVinculo = await alunoAprovado(escola, c.t1, 'Aluno Com Vínculo No Planejado')
+    await vinculoNoPlanejado(comVinculo.usuarioId, 'aluno')
+    const encerrado = await alunoAprovado(escola, c.t1, 'Aluno De Vínculo Encerrado')
+    await vinculoNoPlanejado(encerrado.usuarioId, 'aluno', 'encerrado')
+    // O banco aceita um vínculo de professor num usuário aluno: ele não é vínculo de aluno e não impede a volta.
+    const comOutroPapel = await alunoAprovado(escola, c.t1, 'Aluno Com Vínculo De Outro Papel')
+    await vinculoNoPlanejado(comOutroPapel.usuarioId, 'professor')
+    const jaTem = await alunoAprovado({ ...escola, anoId: planejadoId }, noPlanejado, 'Aluno Que Já Tem Linha')
+    const naoAluno = await alunoAprovado(escola, c.t1, 'Pessoa Que Não É Aluno')
+    const [contaDele] = await consulta<{ id: string }>('insert into conta (email) values ($1) returning id', [`${PREFIXO}-virada-${randomUUID().slice(0, 6)}@escola.invalid`])
+    await consulta("update usuario set papel = 'professor', conta_id = $2 where id = $1", [naoAluno.usuarioId, contaDele?.id])
+    await alunoDeOutraEscola(volta.matricula)
+    // O `c.fica` é aluno da escola e não está na planilha.
+    const matriculas = [volta, desativado, comVinculo, encerrado, comOutroPapel, jaTem, naoAluno].map(({ matricula }) => matricula)
+
+    const lidos = await runInContext(contextoDe(escola), () => new ListaRepository(bancada.banco).daVirada(planejadoId, matriculas))
+
+    const porId = (a: { usuarioId: string }, b: { usuarioId: string }) => a.usuarioId.localeCompare(b.usuarioId)
+    expect([...lidos].sort(porId)).toEqual(
+      [
+        { usuarioId: volta.usuarioId, matricula: volta.matricula, desativado: false, comVinculo: false },
+        { usuarioId: desativado.usuarioId, matricula: desativado.matricula, desativado: true, comVinculo: false },
+        { usuarioId: comVinculo.usuarioId, matricula: comVinculo.matricula, desativado: false, comVinculo: true },
+        { usuarioId: encerrado.usuarioId, matricula: encerrado.matricula, desativado: false, comVinculo: false },
+        { usuarioId: comOutroPapel.usuarioId, matricula: comOutroPapel.matricula, desativado: false, comVinculo: false },
+      ].sort(porId),
+    )
+
+    // Com toda credencial achada já gravada no planejado, não há quem consultar: só a credencial e a lista são lidas.
+    const consultas: string[] = []
+    const espiado = drizzle({ client: bancada.pool, casing: 'snake_case', logger: { logQuery: (texto) => void consultas.push(texto) } }) as unknown as Database
+    expect(await runInContext(contextoDe(escola), () => new ListaRepository(espiado).daVirada(planejadoId, [jaTem.matricula]))).toEqual([])
+    expect(consultas).toHaveLength(2)
   })
 
   it('mais transferidos do que cabem num lote (500): 501 alunos aprovados passam da 8A à 8B, e a soma das linhas mudadas por lote fecha a conta sem `desatualizada`', async () => {
