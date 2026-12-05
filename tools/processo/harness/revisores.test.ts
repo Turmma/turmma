@@ -4,8 +4,13 @@
 // nove arquivos de `.claude/agents/`: quem mexe numa cópia e esquece as outras faz um revisor julgar por regra diferente de outro,
 // e ninguém vê. (2) A lista "O que verificar" e o formato da resposta de um guardião com veto são o contrato dele com a Mesa e com
 // o hook: a deduplicação não pode tocá-los, e a medida de antes (24/10/2026) está em `__fixtures__/revisores-antes/`, gravada antes
-// de qualquer edição e nunca regravada, salvo o literal da marca de rotina sem escopo na linha 13 do `tenancy-guardian`, que a 4.0 de nomes-de-mercado trocou por `@Unscoped()` (nada mais dela muda). (3) O `executar-task` volta a crescer com cada incidente contado nele; os casos moram em
+// de qualquer edição e só regravada nas exceções listadas abaixo. (3) O `executar-task` volta a crescer com cada incidente contado nele; os casos moram em
 // `docs/processo-licoes.md`, com data e origem, e o arquivo fica abaixo de 500 linhas.
+//
+// As regravações da medida de antes, cada uma só com o que está escrito aqui (nada mais da gravação muda):
+// - 4.0 de nomes-de-mercado: na linha 13 do `tenancy-guardian`, o literal da marca de rotina sem escopo virou `@Unscoped()`.
+// - correção `2026-12-05-infra-guardian-escola-fora-da-estatistica` (M1 da retro da F6e): no fim do item 7 da lista do
+//   `infra-guardian`, a frase da medida com a escola fora da estatística.
 //
 // Cada conferência é uma função sobre o texto (`Arquivos`: caminho a partir da raiz → conteúdo) e roda sobre o repositório e sobre
 // uma amostra quebrada. Limite declarado: o teste prova que o texto está nos arquivos, não que o revisor o segue; e a comparação com a
@@ -420,6 +425,13 @@ describe('RF21: a lista e o formato dos guardiões com veto não mudam', () => {
     const { falhas, comparados } = conferirGuardioes(hoje, antes)
     expect(falhas).toEqual([])
     expect(comparados).toBe(GUARDIOES.length * 2)
+  })
+
+  // A comparação acima passa se o agente e a gravação perderem a frase juntos; este caso não lê a gravação.
+  it('a lista do infra-guardian pede a medida com a escola fora da estatística (M1 da retro da F6e)', () => {
+    const lista = (secao(agente(hoje, 'infra-guardian') ?? '', LISTA_DO_GUARDIAO['infra-guardian'].inicio) ?? '').replace(/\s+/g, ' ')
+    expect(lista).toContain('medida com a escola fora da estatística')
+    expect(lista).toContain('Medida só com `analyze` não prova esse caso')
   })
 
   it.each(GUARDIOES.map((nome) => [nome] as const))('a gravação de antes de %s tem a lista e o formato inteiros', (nome) => {
