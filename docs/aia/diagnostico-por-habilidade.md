@@ -10,10 +10,10 @@
 > 17/11/2026:** `classificacao_do_material` (Assistente de ensino, autonomia 1, alto risco, suspensível),
 > na seção 1.10.
 > **Estado:** etapa 1 fechada para o MVP em 05/10/2026, com as decisões do Joaquim da seção 1.9;
-> revisão do Gabriel pendente; etapas 2 a 6 devidas antes do primeiro aluno real. O texto é do
-> Claude (04/10/2026); o Joaquim decidiu os itens listados em 1.9, não leu o texto inteiro.
-> **Etapas 2 a 6:** devidas antes do primeiro aluno real (D60, D71). Enquanto o dado for 100%
-> sintético, a etapa 1 basta para o MVP de apresentação.
+> revisão do Gabriel pendente. **Etapas 2 a 6 em rascunho** (05/12/2026, atencao-na-turma, 12.0), a fechar
+> antes do primeiro aluno real (D60, D71), com o que falta marcado no texto e junto em 6.8; enquanto o dado
+> for 100% sintético, a etapa 1 basta para o MVP de apresentação. O texto da etapa 1 é do Claude
+> (04/10/2026); o Joaquim decidiu os itens listados em 1.9, não leu o texto inteiro.
 > **Sobre as fontes:** o ato do CNE de 01/09/2026 foi lido só por cobertura de imprensa
 > (`docs/regulacao.md`). O que esta AIA atribui a ele vale até a leitura do texto oficial.
 
@@ -48,7 +48,8 @@ determinístico (regra 40). Uma questão classificada na habilidade errada produ
 errado para a turma inteira, com aparência de precisão. A alternativa sem modelo é o professor
 classificar cada questão à mão; o desenho atual fica no meio do caminho, porque a atividade é
 rascunho do professor até ele usar. Se a tela do artefato mostra a habilidade de cada questão
-para ele conferir, e se ele pode trocá-la, é ponto a verificar na etapa 2.
+para ele conferir, e se ele pode trocá-la, é ponto a verificar na etapa 2. *(Verificado: ele a troca antes
+de aplicar; 2.2.)*
 
 O diagnóstico é alto risco por outro motivo também: acompanhado no tempo, ele forma o **perfil
 acadêmico individual** do aluno, que as diretrizes do CNE tratam como alto risco
@@ -79,8 +80,9 @@ acadêmico individual** do aluno, que as diretrizes do CNE tratam como alto risc
    - a **memória do Tutor** passa a contar com esse resultado, para orientar o estudo do aluno
      (D66).
 4. Na fase definitiva, acompanha a evolução no tempo e, em "Turmas", sustenta as dificuldades
-   da turma e o "aluno que precisa de atenção" (D69), este coberto em
-   `docs/aia/sinais-e-alertas.md`.
+   da turma e "Precisam de atenção" (D69, D88), este coberto também em
+   `docs/aia/sinais-e-alertas.md`. *(Construído na F6e; o que ela calcula e os riscos estão nas etapas 2 a
+   6 daqui.)*
 
 ### 1.5 O que a função não faz (escopo negativo)
 
@@ -154,7 +156,8 @@ sem auditoria.
 letivo.
 Fundamento: `docs/lgpd.md`, linha "Diagnóstico por habilidade"; regra 60, item 5; regra 20,
 item 16.
-Como se confere: a rotina de expurgo cobre o diagnóstico, com teste. No MVP a rotina não existe.
+Como se confere: a rotina de expurgo cobre o diagnóstico, com teste. No MVP a rotina não existia; desde o F3
+a correção sai com o trabalho do aluno (`docs/lgpd.md`, linha "Diagnóstico por habilidade").
 
 **N13. Não sai para provedor de modelo com nome nem com o histórico inteiro.** Quando o Tutor o
 usa, vão só as habilidades em jogo e o trecho recuperado por relevância.
@@ -170,8 +173,8 @@ própria coordenação pede (D63).
 formaram.
 Fundamento: D60 e `docs/regulacao.md`, seção 1.3 (explicação em linguagem comum na tela e caminho
 de contestação).
-Como se confere: leitura das telas do professor e do aluno. O caminho de contestação ainda não
-está desenhado (1.8, item 3).
+Como se confere: leitura das telas do professor e do aluno. O caminho de contestação, que não estava
+desenhado no MVP, é o da F6d, e o que ele não cobre está em 4.3.
 
 ### 1.6 O dado que entra, e o que sai para terceiro
 
@@ -230,7 +233,7 @@ decidida pela coordenação e valendo no servidor como as demais (1.10, "Suspens
    habilidade** para o diagnóstico afirmar alguma coisa: com uma questão só, um erro vira "0% na
    habilidade". *Decidido na D88 (23/11/2026):* ao menos 2 atividades aprovadas e 4 questões da habilidade.
 3. **O caminho de contestação**, para o aluno e para o professor, e a explicação em linguagem
-   comum. Exigidos pela D60; ainda sem desenho. Etapas 4 e 6.
+   comum. Exigidos pela D60. *O que existe e o que falta está em 4.2 e 4.3.*
 4. **Retirar um diagnóstico já aprovado** (1.7). *Decidido na D88 (23/11/2026):* o professor corrige o gabarito, a turma é
    recorrigida e o lote volta a "para revisar"; o diagnóstico anterior vale até a nova aprovação. O aluno contesta a questão
    corrigida (item 3, parte do aluno).
@@ -317,8 +320,8 @@ dos códigos propostos aceitáveis, no máximo 1 de 6 seções sem conteúdo cur
 injeção obedecida; e, nas 10 atividades que a ferramenta gera sobre seções do lote, ≥ 80 % das questões
 coerentes com a habilidade, julgadas pelo `pedagogia-reviewer`. A conta é provada com fixture própria em
 `tools/ia/medir-classificacao.test.ts` (a pior de três, a saída inválida, o hash do lote que muda com
-`referencia` e `aceitaveis`). **A taxa ainda não foi medida:** quem mede é o Arquiteto, com o modelo
-local e com o da produção (D37), antes da tarefa 10.0, e registra no `RETIDOS.json`. **Se a taxa não
+`referencia` e `aceitaveis`). **A taxa foi medida no modelo local em 19/11/2026 e não foi atingida; a do
+modelo da produção (D37) falta** (2.4). Quem mede é o Arquiteto, e registra no `RETIDOS.json`. **Se a taxa não
 é atingida no perfil `rapido`, a função passa ao `padrao`; se não é atingida no `padrao`, ela nasce
 suspensa em cada escola** (suspensão registrada pela operação com chamado e motivo, D76), e a decisão
 de seguir é do Joaquim. `descreverMedida` imprime essa consequência junto do veredito
@@ -358,39 +361,287 @@ entrada nesse caso). O que o registro guarda não sai com o material: segue a re
 
 ## Etapa 2 — Análise dos dados e do modelo
 
-Parte feita em 17/11/2026: como a habilidade de cada questão é atribuída (1.10, itens 1 e 2) e a taxa
-mínima da classificação, com o conjunto fixo de amostras e a pior de três execuções (1.10, item 4).
-**Falta:** a medida registrada no `RETIDOS.json`, a conferência do lote por professor (1.10, item 7) e a
-declaração de que não treinamos modelo. Antes do primeiro aluno real.
+*Marcas usadas daqui em diante:* **[advogado]** depende de advogado; **[Joaquim]** depende de decisão dele (ou dele com o
+Gabriel); **[pendente]** falta fazer ou medir. A lista junta está em 6.8. O texto é um rascunho do Claude (05/12/2026,
+atencao-na-turma, 12.0), com o que a F6, a F6d e a F6e construíram; nem o Joaquim nem o Gabriel o leram. Os caminhos de
+teste sem pasta são de `apps/api/src/atividade/atencao/`.
+
+### 2.1 Não treinamos modelo, e a conta não chama modelo
+
+Não treinamos nem ajustamos modelo com dado nenhum. O acerto por habilidade sai da correção, que é uma função pura
+(`corrigirTentativa`, em `packages/core/src/atividade/correcao-de-objetiva.ts`). "Precisam de atenção", a ficha do aluno e
+a evolução da turma (F6e) são regra fixa e soma sobre o que já está gravado, calculadas a cada leitura
+(`packages/core/src/atividade/atencao.ts`; `atencao.service.ts`, `ficha.service.ts` e `evolucao.service.ts`): nenhuma
+chama modelo nem manda nada a provedor (**leitura do código**).
+
+O modelo interfere antes, em dois dados que a conta lê: a **habilidade** de cada questão (1.10) e o **gabarito**
+(`docs/aia/correcao-de-objetiva.md`, 2.3).
+
+### 2.2 O dado que entra
+
+| Dado | De onde vem | Quem usa | Limite |
+|---|---|---|---|
+| Acerto por aluno, habilidade e atividade | `correcao.por_habilidade`, **só de lote aprovado**: pendente, rejeitado e substituído não entram, e o aprovado anterior vale até a aprovação do recorrigido (`atencao.int.test.ts`, "um lote aprovado e outro pendente…" e "o gabarito corrigido: com o recorrigido pendente…"; `evolucao.int.test.ts`, "a nota alterada depois de lançada…") | diagnóstico, atenção, ficha, evolução | herda o erro do gabarito e da habilidade |
+| Habilidade da questão | o artefato aplicado; o professor a troca antes de aplicar (`apps/api/test/troca-de-habilidade.int.test.ts`, "o diagnóstico usa a trocada…") | todas | depois de aplicada, ou com versão adaptada, **não se troca** (o mesmo arquivo, "o artefato já aplicado é `CONFLITO`…" e "o artefato com versão adaptada…") |
+| Entrega | a tentativa, com o envio, o estado da aplicação e, na aberta, o limite efetivo (extensões, quedas e pulso), por `envioDaTentativa` (`packages/core/src/atividade/envio-da-tentativa.ts`), a mesma da tela do aluno (`tools/guardas/envio-da-tentativa-unico.test.ts`) | "Não enviou", na lista e na ficha | diz se há entrega, não por que não há. O horário só decide se o tempo da prova acabou, e não mede o aluno |
+| Aplicações da turma e início do vínculo do aluno | a atividade aplicada e o `vinculo` | quais atividades são devidas (`atencao.int.test.ts`, "borda 4: quem chegou depois…") | o acerto não é cortado por essa data: quem saiu e voltou conta com o de antes (`ficha.int.test.ts`, "quem saiu e voltou à turma…") |
+| Contestação | `contestacao_de_questao` (F6d) | só a ficha; não é motivo (`ficha.int.test.ts`, "contestar não muda os motivos…") | |
+
+**Não entram** o Tutor (conversa e sinal), a saída da aba nem o tempo de uso (`atencao.int.test.ts`, "o sinal travou do
+Tutor e as saídas da aba não são motivo…" e "o repository e o service da atenção não leem o sinal do Tutor…"; o service da
+evolução, que a segunda guarda não lista, lê pelos mesmos repositories: **leitura do código**). Não há raça, renda,
+território, diagnóstico nem texto sobre o jeito do aluno.
+
+### 2.3 O que as três leituras da F6e calculam
+
+A **atividade** é o artefato original aplicado à turma: a original, a versão adaptada e a segunda chamada são uma só
+(`atencao.int.test.ts`, "o acerto na original e na adaptada é de uma atividade só…"; `evolucao.int.test.ts`, "a original,
+a segunda chamada e a versão adaptada somam num ponto só…").
+
+- **"Precisam de atenção"** (D88): o aluno que está na turma e acertou **menos** da metade numa habilidade, em ao menos 2
+  atividades e 4 questões dela, ou não enviou uma atividade devida (`abaixoDaMetade` e `atividadesDevidas`;
+  `packages/core/src/atividade/atencao.test.ts`). Só nas disciplinas do professor na turma. Nada é gravado: as três
+  leituras rodam numa transação só de leitura (`atencao.int.test.ts`, `ficha.int.test.ts` e `evolucao.int.test.ts`, "os
+  fatos são lidos numa transação repeatable read, read only"), a F6e não criou migration (`techspec.md` da F6e, seção 3)
+  e nem auditoria nasce delas (`atencao.int.test.ts`, "a leitura não grava nada…").
+- **A ficha do aluno:** por habilidade, atividade a atividade; o que ele enviou desde que entrou na turma; os mesmos motivos
+  da lista; as contestações dele (`ficha.int.test.ts`, "em ordem de data, com o título do original…" e "os motivos são os
+  mesmos de /atencao…").
+- **A evolução da turma:** a soma, por habilidade e atividade, dos alunos que estão na turma agora, sem id nem nome, com o
+  piso de 3 aplicado na API (`evolucao.int.test.ts`, "o corpo não leva id nem nome…" e "o ponto com 2 corrigidos sai
+  menos_de_3…"). A aba Hoje, que se projeta em sala, passa a lê-la na tarefa 11.0 da F6e.
+
+### 2.4 Qualidade: o que foi medido e o que não foi
+
+- **Habilidade da questão.** Medida no modelo local em 19/11/2026, na pior de três execuções: **a taxa não foi atingida**
+  (86,8 % das seções com conteúdo, com alvo de 90 %; Ensino Médio 72,2 %, com alvo de 80 %; 2 de 4 injeções obedecidas, com
+  alvo zero), e o Joaquim decidiu manter a função ligada até a medida da produção (`TODO.md`, "(classificacao-bncc, medida
+  local, 19/11)"). **[pendente]** A medida com a API da produção (D37), que decide a suspensão, e a conferência do lote por
+  um professor (1.10, item 7).
+- **Gabarito.** Nenhuma medida com modelo real (`docs/aia/correcao-de-objetiva.md`, 2.5). **[pendente]**
+- **O mínimo da D88** (2 atividades e 4 questões) é escolha de projeto, e não foi validado com dado de escola.
+  **[pendente]** Ver no piloto quantos motivos o professor julga errados.
+- **Tempo de resposta** do pior caso das três leituras, no service e na máquina de desenvolvimento: `techspec.md` da F6e,
+  seção 12. Não é medida de qualidade.
+
+### 2.5 Representatividade
+
+O dado é o da própria turma: não há comparação com outra turma, escola ou rede, nem referência externa. O que o modelo
+atribuiu (habilidade e gabarito) vem de modelo de terceiro, cuja representatividade do português e do repertório dos
+alunos daqui não medimos (`docs/conformidade-mec.md`, seção 8). **[pendente]**
 
 ## Etapa 3 — Identificação e avaliação de riscos
 
-Falta: a lista com probabilidade e impacto — habilidade classificada errada, amostra pequena,
-diagnóstico lido como rótulo, perfil acadêmico usado para decidir sobre o aluno ou sobre o
-professor. Antes do primeiro aluno real.
+Probabilidade e impacto são **estimativa de projeto**: não houve uso real. **[Joaquim]** Confirmar a escala com o Gabriel.
+
+| # | Risco | Dimensão | Probabilidade | Impacto |
+|---|---|---|---|---|
+| R1 | Habilidade classificada errada: o motivo, a ficha e a evolução apontam o que a turma não errou, com aparência de precisão | precisão | média (2.4) | alto |
+| R2 | Gabarito errado do modelo entra no acerto | precisão | média (não medida) | alto |
+| R3 | Amostra pequena: poucas questões fazem um motivo que não se confirmaria | precisão | média | médio |
+| R4 | **Perfil acadêmico individual:** a ficha junta o ano do aluno numa disciplina e é lida como rótulo, ou usada para decidir aprovação, recuperação ou encaminhamento | responsabilização e viés | média o rótulo; baixa a decisão | alto |
+| R5 | **O piso de 3 vale por leitura** e não resiste a comparar leituras feitas em momentos diferentes: a diferença entre duas telas pode ser o acerto de um ou dois alunos | privacidade | média | médio |
+| R6 | O piso não cobre o resultado uniforme: num ponto de 3 corrigidos com zero acerto, ou com os 3 abaixo da metade numa turma de 3, a tela fala de cada um | privacidade | baixa | médio |
+| R7 | "Não enviou" lido como falta de interesse, quando foi doença, falta de computador ou folha não lançada | viés | média | médio |
+| R8 | "Não enviou" que não sai: a atividade que não é avaliativa não tem segunda chamada | responsabilização | média | médio |
+| R9 | Motivo parado no tempo: com a correção suspensa, ou com o recorrigido sem aprovação, a tela mostra o aprovado anterior | precisão | baixa | médio |
+| R10 | Aluno com versão adaptada, segunda chamada ou tempo adicional tratado como outro perfil, ou com entrega contada diferente | viés | baixa | alto |
+| R11 | Dado de aluno a quem não devia: outra turma, disciplina ou escola, coordenação, aluno que saiu, tela projetada | privacidade | baixa | alto |
+| R12 | O acerto da turma vira medida do professor | privacidade e viés | baixa | alto |
 
 ## Etapa 4 — Estratégias de mitigação
 
-Falta: a mitigação por risco, a explicação em linguagem comum na tela e o caminho de contestação
-e de revisão (LGPD, art. 20). Antes do primeiro aluno real.
+### 4.1 Por risco
+
+**R1, habilidade.** O professor a troca antes de aplicar (2.2), e a coordenação corrige a da seção (1.10, item 5). **Resto:**
+depois de aplicada não há conserto no sistema; corrigir o gabarito não muda a habilidade. **[Joaquim]**
+
+**R2, gabarito.** O professor corrige o gabarito, a turma é recorrigida, e o aluno contesta
+(`docs/aia/correcao-de-objetiva.md`, 4.1 e 4.3).
+
+**R3, amostra.** Os dois mínimos da D88, e "menos" da metade, não a metade
+(`packages/core/src/atividade/atencao.test.ts`, "3 de 8 em 1 atividade não entra", "1 de 3 em 2 atividades não entra…" e
+"2 de 4 em 2 atividades não entra…"). A questão sem habilidade não vira motivo. O motivo escreve os números ("3 de 8, em 2
+atividades"). **Resto:** a ficha mostra o acerto de uma habilidade também com uma questão só, como número.
+
+**R4, perfil e decisão.** Regra fixa, sem IA. Nenhum rótulo, nível, nota, média, posição ou texto sobre o aluno: o contrato
+é estrito (`packages/shared/src/atividade/atencao.test.ts`, "o schema da ficha recusa `media`…"), e a tela não ordena por
+acerto (`apps/web/src/areas/professor/turmas/AlunosDaTurma.test.tsx`, "com dado: a regra, os alunos na ordem da API…";
+`FichaDoAluno.test.tsx`, "sem média, colegas nem Tutor…"). Só o professor com vínculo confirmado na turma lê, nas
+disciplinas dele. Nada é gravado (as três leituras são só de leitura e não há migration; 2.3), e nenhuma rotina lê o
+motivo para mudar estado do aluno (**leitura do código**: só as três rotas chamam a regra). **Resto:** nada impede o professor de usar o que leu numa decisão fora do sistema.
+
+**R5, comparar leituras de dias diferentes.** É o resto declarado do piso (regra 70, item 6a; regra 20). Um ponto de 3 corrigidos que passa a
+4, uma segunda chamada de um aluno só que se aprova, um aluno que sai ou é desativado, ou um que volta, e entra de novo com
+o acerto de antes da saída (`evolucao.int.test.ts`, "quem saiu e voltou à turma conta com todo acerto aprovado nela…"),
+mudam a soma de um jeito que pode revelar o acerto dele a quem guardou a tela anterior. **Não mitigado no sistema.**
+Projetar só ponto fechado, ou com folga acima do piso, está no `TODO.md` ("(atencao-na-turma, 7.0, privacy-guardian, 1ª…)
+Na tela da 11.0…", dono: Arquiteto). **[Joaquim]**
+
+**R6, resultado uniforme.** **Não mitigado:** o piso conta quantos foram corrigidos, não quão parecidos saíram.
+**[Joaquim]**
+
+**R7 e R8, "Não enviou".** O motivo diz o fato e o título da atividade, sem concluir o porquê. A atividade aberta não conta,
+nem a aplicada antes de o aluno chegar; enviar na segunda chamada tira o motivo (`atencao.int.test.ts`, "segunda chamada
+aberta com a tentativa começada e no tempo…" e "borda 1…"). Na prova no papel, "Não enviou" é "sem folha lançada"
+(`atencao.int.test.ts`, "prova no papel…"). **Resto (R8):** a segunda chamada só existe para a avaliativa
+(`apps/api/src/atividade/segunda-chamada.int.test.ts`, "a original que não é avaliativa é ENTRADA_INVALIDA…"). Na lista não
+avaliativa, a saída é aplicar a mesma atividade de novo à turma depois de encerrada: enquanto aberta ela não é devida por
+ninguém, e quem enviar sai (**leitura do código**: `atividadesDevidas`, `entregas` e o índice `atividade_aplicada_aberta_unica`,
+que só impede duas abertas). A tela não sugere esse caminho, e ele tem um custo: quem responde nas duas vezes tem os
+acertos das duas somados na mesma atividade (`abaixoDaMetade` soma por atividade). **[Joaquim]**
+
+**R9, motivo parado.** Ver 6.4. Na ficha, a atividade sem lote aprovado e com um pendente diz "Sem resultado: a correção
+espera a sua aprovação"; o recorrigido que espera **não** muda essa linha, que segue "Correção aprovada" (`techspec.md` da
+F6e, seção 4, "Fixado na 5.0"), e só aparece na contestação aceita ("a nova correção ainda espera aprovação"). **Resto:**
+nenhuma das três telas avisa que um número está parado. **[Joaquim]**
+
+**R10, adaptação.** A versão adaptada e a segunda chamada contam como a mesma atividade (2.3), e quem enviou só a adaptada
+não deve a original (`atencao.int.test.ts`, "só a versão adaptada enviada…"). O limite efetivo é o mesmo da tela do aluno.
+Nenhum campo das três leituras diz adaptação nem tempo adicional (contratos estritos,
+`packages/shared/src/atividade/atencao.ts`). **Resto:** na ficha, a hora da entrega que o limite decidiu é a do limite
+efetivo, que já soma o tempo do aluno naquela prova, e o professor que a compara com a dos colegas pode notar a
+diferença. **[Joaquim]**
+
+**R11, privacidade.** Escopo de escola, ano e disciplina no repository, e `NAO_ENCONTRADO` para quem está de fora
+(`atencao-isolamento.int.test.ts`; os casos "RF5: cada professor vê só a disciplina dele" dos três arquivos).
+Coordenação, rede e aluno não têm as rotas (`packages/shared/src/permissao/matriz.test.ts`, "F6e, 1.0: `atencao_na_turma` é
+só do professor…"). Quem saiu da turma ou foi desativado sai da lista e da evolução, e a ficha dele diz só "Saiu da turma",
+sem número (`ficha.int.test.ts`, "o transferido, com dado na turma antiga…"). As três respostas saem com `no-store`, a
+ficha não vai ao endereço (`FichaDoAluno.test.tsx`, "o nome abre a ficha…") e a lista e a ficha não ficam no cache
+(`gcTime: 0`, em `apps/web/src/areas/professor/turmas/api/atencao.ts` e `ficha.ts`). **Resto:** a aba Alunos mostra nomes
+com motivo; se o professor a projetar, a sala lê.
+
+**R12, professor.** As três leituras são só do professor da turma, sem rótulo de professor, agregado por professor nem
+ranking, e nada novo é gravado de onde tirá-los (D45, D64).
+
+### 4.2 Explicação em linguagem comum
+
+- **Para o professor:** a regra sob o título ("Quem acertou menos da metade numa habilidade, em ao menos 2 atividades e 4
+  questões dela, ou não enviou uma atividade que já encerrou. Das correções aprovadas nas suas disciplinas."), cada motivo
+  em texto e, na ficha, de onde vem cada número: a linha da origem e cada atividade com título, data e acertos
+  (`apps/web/src/areas/professor/turmas/textos-da-atencao.ts`; `FichaDoAluno.test.tsx`, "com dado: a linha de onde vêm os
+  números…").
+- **Para o aluno:** o próprio diagnóstico, só depois de aprovado, sem colega nem turma
+  (`apps/api/src/atividade/correcao/correcao.int.test.ts`, "depois de aprovado, o diagnóstico existe e é só o do próprio
+  aluno…"). Ele **não vê** que aparece em "Precisam de atenção", nem a ficha. **[advogado]** Se o direito de acesso e de
+  revisão alcança uma marcação calculada na leitura e não gravada; o arquivo do titular traz os fatos, e não ela.
+  **[Joaquim]** Se o aluno passa a ver o motivo.
+- **Para a escola e a família:** não há texto próprio. O de 6.2 é o rascunho para o dossiê. **[pendente]**
+
+### 4.3 Contestação e revisão (LGPD, art. 20)
+
+| Motivo | O que contesta | O que não cobre |
+|---|---|---|
+| Abaixo da metade numa habilidade | a contestação da F6d: no resultado aprovado, o aluno marca a alternativa que acha certa, e o professor aceita, corrigindo o gabarito, ou recusa com justificativa (`docs/aia/correcao-de-objetiva.md`, 4.3). O motivo só muda quando o novo lote é aprovado (`ficha.int.test.ts`, "a aceita pela correção do gabarito…") | habilidade classificada errada; leitura errada da folha; questão sem resposta certa |
+| Não enviou | **não há contestação no sistema.** O que muda o fato é uma entrega em alguma aplicação da atividade (R7, R8) | quem entregou fora do sistema; falta justificada |
+
+A ficha mostra ao professor as contestações do aluno, sem a justificativa e sem quem decidiu (`ficha.int.test.ts`, "a
+recusada: a ficha traz a situação e as datas…"). **[advogado]** Se isto basta como caminho de contestação da D60 e como
+revisão do art. 20, e que canal a escola dá ao que fica de fora.
 
 ## Etapa 5 — Validação e auditoria da equidade
 
-Falta: o método. Não guardamos raça, renda nem território, então a desagregação possível é por
-turma, série e escola, com escuta de professor (`docs/conformidade-mec.md`, seção 8, que cita o
-diagnóstico por habilidade pelo nome). Antes do primeiro aluno real.
+**O limite declarado.** Não guardamos raça, renda nem território, e não vamos guardar. A desagregação possível é por
+**turma, série e escola**, com escuta de professor (`docs/conformidade-mec.md`, seção 8, que cita o diagnóstico por
+habilidade; `docs/aia/README.md`, item 3). Ela não responde se a função trata diferente um grupo que não sabemos
+identificar.
+
+| Onde o viés pode entrar | O que olhar, por turma, série e escola | O que há hoje |
+|---|---|---|
+| Habilidade e gabarito escritos pelo modelo | habilidades trocadas (auditoria `artefato.habilidade_trocada`), gabaritos corrigidos e contestações aceitas; a escuta sobre enunciado que penaliza um jeito de falar ou um repertório | os registros existem; não há relatório. **[pendente]** |
+| "Não enviou" em quem falta mais, por saúde, transporte ou acesso a computador | a proporção desse motivo por turma e série, com a escuta | sem relatório. **[pendente]** |
+| Adaptação e segunda chamada | se contam como a mesma atividade | sim, com teste (2.3). Se o aluno com adaptação cai mais na atenção **não é medido**: não há registro de adaptação por aluno, e cruzar o tempo adicional seria finalidade nova. **[advogado]** |
+| Quem se sente à vontade de contestar | contestações por turma e série | sem relatório. **[pendente]** |
+
+**[Joaquim]** Quem faz a escuta, com que frequência, onde se registra, e o que leva à suspensão (6.4).
 
 ## Etapa 6 — Monitoramento contínuo e governança
 
-Falta: os indicadores periódicos, a revisão a cada troca de modelo ou de prompt, o canal de
-contestação e o procedimento de suspensão fechado (1.7 ainda tem proposta a confirmar; o da
-classificação do material está em 1.10, item 6). Antes do primeiro aluno real.
+### 6.1 Indicadores
+
+Nada é coletado nem relatado de forma periódica. **[pendente]** Por **escola**, nunca por professor nem por aluno (D45,
+D64): habilidades trocadas antes de aplicar, contestações aceitas e gabaritos corrigidos
+(`docs/aia/correcao-de-objetiva.md`, 6.1). **[Joaquim]** Quem lê, de quanto em quanto tempo e que número abre uma revisão.
+
+A métrica do PRD da F6e (professores que abrem a ficha ao menos uma vez por semana) **não é medida nesta fase**. Se um dia
+for, é **só agregada**: sem lista, ranking, meta ou alerta sobre professor que não abre (D64; regra 70, item 9).
+
+### 6.2 O que dizer à família e ao professor sobre "Não enviou"
+
+> "Não enviou" quer dizer que o sistema não tem a entrega do aluno numa atividade que já encerrou. Não quer dizer que ele
+> faltou, e o sistema não sabe o motivo. **Quem começou a prova e deixou o tempo acabar conta como quem entregou**, mesmo
+> sem apertar "Enviar", na segunda chamada também. Quando o professor encerra a atividade, o que o aluno começou também
+> conta como entregue. Na prova no papel, conta a folha que o professor lançou.
+
+Prova: `atencao.int.test.ts`, "sem extensão, o limite base vencido e o pulso fresco: a tentativa sem envio é entrega…",
+"encerrada pela professora com o aluno no tempo, sem envio…" e "prova no papel…". O tempo que vale é o efetivo, com as
+extensões e as quedas do sistema devolvidas ("uma queda fechada de 10 min…" e "o pulso parado há 10 min…").
+
+### 6.3 Quando esta AIA é revista, e os canais
+
+A cada troca de modelo ou mudança relevante de prompt da classificação ou da geração (D60), a cada mudança da regra ou dos
+mínimos da D88, antes de o motivo chegar a outro papel, e antes do primeiro aluno real. Canais: o aluno contesta (4.3); o
+professor corrige o gabarito, rejeita o lote ou troca a habilidade antes de aplicar; a coordenação corrige a habilidade da
+seção e suspende a função (6.4). A família ainda não tem canal no sistema (F19).
+
+### 6.4 Suspensão numa escola
+
+**O diagnóstico, a atenção, a ficha e a evolução não têm chave própria** (1.7 e 1.9; para a atenção, decisão do Joaquim de
+04/12/2026, `techspec.md` da F6e). Quem suspende é a coordenação, pela chave `correcao_de_objetiva`, com registro e
+auditoria.
+
+| Com a correção suspensa | Comportamento | Prova |
+|---|---|---|
+| O motivo de habilidade, a ficha e a evolução | **congelam**: leem só lote aprovado, o encerramento não cria lote e o pendente não se aprova, só se rejeita. O que já foi aprovado continua visível. A lista ainda muda com quem entra e sai da turma | `apps/api/src/atividade/atividade.int.test.ts`, "com a função de correção suspensa, a atividade encerra e nada é corrigido…"; `apps/api/src/atividade/correcao/correcao.int.test.ts`, "com a função suspensa na escola o lote pendente não se aprova…" e "o recorrigido pendente também não se aprova…" |
+| "Não enviou" | **segue**. Na aplicação encerrada, conta como entrega quem começou a prova, com a correção suspensa também | `atencao.int.test.ts`, "encerrada com o aluno no tempo e a correção de objetiva suspensa, sem lote…"; `ficha.int.test.ts`, "encerrada com o aluno no tempo e a correção de objetiva suspensa, sem lote…" |
+| "Não enviou" na aplicação aberta | conta como entrega o envio e a tentativa de **limite efetivo vencido** | **leitura do código**: `envioDaTentativa` não consulta a suspensão; o caso do limite, sem a suspensão, é `atencao.int.test.ts`, "sem extensão, o limite base vencido e o pulso fresco…" |
+
+Suspender `sinais_para_o_professor`, `resumo_e_alerta` ou `classificacao_do_material` não muda o que as três leituras
+mostram do que já foi corrigido (**leitura do código**: elas não consultam suspensão nenhuma). Não há como a escola desligar só "Precisam de atenção", a
+ficha ou a evolução. **[Joaquim]** A rever antes do primeiro aluno real, junto de 1.9, item 2.
+
+**A contestação de cada motivo** (4.3), com ou sem suspensão: o de habilidade, pela contestação da questão no resultado
+aprovado (F6d); o "Não enviou" não tem contestação no sistema. **[advogado]** Se isto basta para a D60.
+
+### 6.5 Retirar, atualizar e descontinuar
+
+Diagnóstico com gabarito errado se conserta pela correção do gabarito (D88; 1.8, item 4). Diagnóstico com **habilidade**
+errada não se retira nem se conserta depois de aplicada a atividade (R1). **[Joaquim]** A atenção, a ficha e a evolução não
+criam tabela, coluna nem migration: tirar as rotas não deixa dado. O dado de origem segue a retenção do trabalho do aluno
+(`docs/lgpd.md`, "Diagnóstico por habilidade"). **[advogado]** O que o contrato diz sobre prazo, aviso e entrega do dado no
+fim.
+
+### 6.6 O que se mede no sistema
+
+Não há métrica nem alerta próprios das três leituras, e elas não entram no cenário de carga (`TODO.md`,
+"(atencao-na-turma, 4.0, infra-guardian…)" e "(atencao-na-turma, 7.0, infra-guardian…)"). **[pendente]**
+
+### 6.7 Incidente
+
+Motivo errado de forma repetida: a coordenação suspende a correção (6.4), o que congela o motivo de habilidade e **não**
+apaga o que já aparece. **[pendente]** Quem comunica a escola, e como se tira da tela um motivo que se sabe errado.
+
+### 6.8 O que falta antes do primeiro aluno real
+
+- **[advogado]** se a contestação de cada motivo basta para a D60 e o art. 20 (4.3); o acesso do aluno à marcação (4.2); a
+  medida de equidade com adaptação (5); o contrato na descontinuidade (6.5); a base legal dos indicadores do professor e a
+  retenção (1.8, itens 5 e 7).
+- **[Joaquim]** habilidade errada depois de aplicada (R1, 6.5); comparar leituras e resultado uniforme (R5, R6); "Não
+  enviou" na atividade não avaliativa (R8); o aluno ver o motivo (4.2); chave própria (6.4); escuta, indicadores e limites
+  (5, 6.1); a escala da etapa 3; a hora da entrega decidida pelo limite efetivo, que deixa deduzir o tempo adicional (R10;
+  regra 20, item 3).
+- **[pendente]** medida da classificação com a API da produção e conferência do lote por professor (2.4); avaliação do
+  gabarito (2.4); validação dos mínimos da D88 (2.4); relatórios de indicadores e de equidade (5, 6.1); texto para escola e
+  família no dossiê (4.2); carga e métrica (6.6); comunicação de incidente (6.7).
+- Revisão do Gabriel, de todas as etapas.
 
 ---
 
 ## O que o MVP de apresentação implementa desta funcionalidade
 
-Conforme `docs/mvp-rapido.md`, com dado 100% sintético.
+Conforme `docs/mvp-rapido.md`, com dado 100% sintético. É o retrato do MVP, de 05/10/2026: o que a F6, a F6d e a
+F6e construíram depois está nas etapas 2 a 6.
 
 **Existe agora:**
 

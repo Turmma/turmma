@@ -1,11 +1,12 @@
 # Estado da execução — atencao-na-turma
 
 ## Agora
-- **Espero:** o `RELATÓRIO` da linha 2, tarefa 10.0 (grande), 1ª tentativa, desde 05/12 03:22. Linhas 1 e 3 ociosas: nada parte antes da 10.0. A Mesa 2 mandou `DIVERGÊNCIA` (desenho, RF2: linha de origem da ficha x techspec §4/§9; `.processo/ordens/10_task-divergencia-origem-da-ficha.md` na L2); o `Arquiteto` deu detalhe (texto da origem sem o 'desde'; techspec §9, cenarios e interface 1.7 registrados sem commit na L2), e a observação foi ao Implementador 2 junto com a r1. A ordem r1 já está com o Implementador 2 e não mexe nesse texto.
-- **Devo ainda:** o encontro da 10.0; o veredito da esteira em `9f5a961b` e `4006f70f` no próximo encontro; depois, 11.0 e 12.0 (esperam só a 10.0).
-- **Base:** `spec/atencao-na-turma` em `4006f70f`
+- **Espero:** o `RELATÓRIO` das três linhas, todas partidas em 05/12 06:19, 1ª tentativa: L1 tarefa 11.0 (grande), L2 tarefa 12.0 (pequeno), L3 correção `2026-12-05-limpeza-do-painel-fk-orcamento` (esteira vermelha em `4006f70`, depois da 7.0).
+- **Devo ainda:** os três encontros; o veredito da esteira em `99fb1349` (10.0) no próximo encontro; depois da última, validar (passo 8).
+- **Base:** `spec/atencao-na-turma` em `99fb1349`
 
 ## Concluídas
+- 10.0 (L2), encontro em 05/12 ~06:18, 1ª tentativa, 2 rodadas, commit `1aae36e6`; spec em `99fb1349`. Divergência de desenho no meio (texto da origem da ficha, RF2), resolvida pelo `Arquiteto` como detalhe e levada no commit da tarefa.
 - 7.0 (L1), encontro em 05/12 ~05:00, 1ª tentativa, 2 rodadas, commit `16ea4c61`; spec em `4006f70f`.
 - correção `lista-da-virada-em-laco-aninhado` (L3), encontro em 05/12 ~04:50, 2 rodadas, commit `e94de774`; causa: `daVirada` em laços aninhados sem a escola na estatística (2.098 ms com 6.000 → 33 ms). Spec em `9f5a961b`. Esteira verde em `1eff62ea` (cobre a 6.0).
 - correção `transferencia-501-estoura-prazo-na-esteira` (L2), encontro em 05/12 03:20, commit `c7b61923`; causa: leitura dos aprovados quadrática com a escola fora da estatística (1,3 s → 1,6 ms com 3.000); não provado por que no runner passou de 2 s. Spec em `1eff62ea`.
@@ -24,7 +25,25 @@
 | tarefa 4.0, linha 1 | `09797f1d` | Sonnet 5.5 | 2 | encontro em `e3646b9d` às 19:53; esteira rodando em `e3646b9` |
 
 ## Esperando o Joaquim
+
+### 05/12 07:45 — F6e, relatório da 12.0 (L2, `f85992f1`), linha "Para o Joaquim"
+Nenhuma tarefa espera por isto: a 11.0 (L1) não lê Tutor nem contestação, e a 12.0 era a última a partir. O encontro da L2 segue. A validação vem depois da 11.0, e o item 3 pode voltar nela como ressalva.
+
+1. Decisão: o que a AIA do diagnóstico deixou aberto antes do primeiro aluno real fica com você no `TODO.md`?
+   Contexto: `docs/aia/diagnostico-por-habilidade.md` 6.8, com os itens [advogado], [Joaquim] e [pendente]. Não trava o MVP, porque o dado é sintético (D71).
+   Opções: fica no TODO, para antes do piloto | ver agora
+   Recomendo: deixar no TODO. Nada do 6.8 vale antes de um aluno real.
+2. Decisão: rever o texto da D69, que diz que a atenção sai de "onde travou" (o Tutor)?
+   Contexto: `docs/decisoes.md:928-929`. A D88 e o código usam só acerto por habilidade e entrega.
+   Opções: rever a D69 com nota que aponta a D88 (`registrar-decisao`, na branch da spec) | deixar como está
+   Recomendo: rever. A D69 fica coerente com a D88, e os sinais do Tutor continuam no F10, como a própria D69 diz.
+3. Decisão: a falta de contestação de "Não enviou" e de habilidade classificada errada em atividade já aplicada basta para a F6e?
+   Contexto: `docs/aia/diagnostico-por-habilidade.md` 4.3. A D69 e o PRD (§2 e §8b) prometem atenção contestável, e a D88 (7) só cobre a questão corrigida errado.
+   Opções: aceitar na F6e e levar ao piloto (D84), com [advogado] antes do primeiro aluno real | tarefa nova na F6e (ex.: o professor marca "entregou fora do sistema" ou "falta justificada")
+   Recomendo: aceitar e levar ao piloto. O MVP roda com dado sintético, e o canal certo depende do parecer do advogado.
+
 ## O que falhou
+- 05/12: esteira VERMELHA em `4006f70` (execução 47497247386, depois da 7.0): e2e `operacao-escolas.spec.ts:595` [celular], a limpeza `removerPainel` caiu na FK `orcamento_ia_do_mes` → escola, mesmo com `apagarDadosDasEscolas` antes. Correção na L3 antes das partidas de tarefa.
 - 05/12: esteira VERMELHA em `cea4112` (push da 9.0): `apps/worker/test/transferencia-pela-planilha.int.test.ts`, 501 transferidos, statement timeout 57014; teste anterior à spec. Correção na L2.
 - 05/12: o 1º relatório da 9.0 (L3) disse "Telas vistas: sim, por mim e pela Mesa" antes de o Implementador 3 abrir as fotos na sessão retomada; ele corrigiu num 2º relatório (viu 6 fotos depois do commit, sem defeito novo). Encontro já feito, nada a refazer. Para a retro: o relatório afirmou o que ainda não tinha acontecido.
 - 05/12: divergência de portão na 5.0 (L1): `Turmas.test.tsx:488` intermitente sob carga, fora da tarefa; correção `turmas-nao-lida-intermitente` na mesma linha.

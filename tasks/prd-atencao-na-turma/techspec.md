@@ -153,6 +153,10 @@ advogado marcado **[advogado]**. Em `sinais-e-alertas.md` (pergunta 10.1 do PRD:
 1.4 deixa de dizer "e de onde o aluno travou" (a D88 tirou o Tutor), o ponto 3 de 1.7 fecha com a decisão 1, e 1.6 diz que não há
 marcação gravada.
 
+**Fixado na 12.0:** nas duas AIAs, os trechos fora dos itens acima que diziam o contrário do que o F3, a F6d e a F6e construíram,
+ou da medida local de 19/11, são alinhados junto, e o índice `docs/aia/README.md` acompanha o nome "Precisam de atenção" e o estado
+das duas.
+
 ## 7c. Carga e falha
 
 | Item | Resposta |
