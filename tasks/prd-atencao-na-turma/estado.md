@@ -1,7 +1,7 @@
 # Estado da execução — atencao-na-turma
 
 ## Agora
-- **Espero:** o `RELATÓRIO` do `Arquiteto` (reiniciado no andar da spec em 05/12 ~09:05): revisão da D69 com nota para a D88, e o registro de que "Não enviou" e habilidade classificada errada não têm contestação no sistema até o piloto (D88 ou PRD §8b).
+- **Espero:** aguardando o Joaquim no terminal do `Arquiteto` (09:16: ele mostrou o texto das revisões e pede confirmação antes de aplicar); depois, o `RELATÓRIO` dele: revisão da D69 com nota para a D88, e o registro de que "Não enviou" e habilidade classificada errada não têm contestação no sistema até o piloto (D88 ou PRD §8b).
 - **Devo ainda:** o aceite na linha do veredito do `validacao.md` e o commit; a esteira (`esteira.ts --fechamento`) e o censo; fechar e pedir o pouso.
 - **Base:** `spec/atencao-na-turma` em `b51fe8c0`
 
