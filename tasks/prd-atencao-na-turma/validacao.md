@@ -4,7 +4,7 @@
 
 **Escopo:** funcionalidade completa
 **Commit validado:** `a966d5a4` (o último commit de código é `57b347a1`, tarefa 11.0; depois dele só estado)
-**Veredito: APROVADA COM RESSALVAS**
+**Veredito: APROVADA COM RESSALVAS** — ressalvas aceitas por Joaquim em 05/12/2026: a contestação de "Não enviou" e da habilidade classificada errada fica para o piloto, com o parecer do advogado antes do primeiro aluno real (D88 revista); a D69 foi revista com nota para a D88 (`ff56ec1c`)
 
 Contexto lido: `docs/visao-produto.md` (o recorte), `prd.md`, `techspec.md` inteira (com os "Fixado na N.0"), `cenarios.md`,
 `tasks.md`, o bloco F6e do `ROADMAP.md`, as regras 00, 10, 20, 40, 50, 60, 70 e 80, a D69 e a D88 em `docs/decisoes.md`,

@@ -1,9 +1,9 @@
 # Estado da execução — atencao-na-turma
 
 ## Agora
-- **Espero:** aguardando o Joaquim no terminal do `Arquiteto` (09:16: ele mostrou o texto das revisões e pede confirmação antes de aplicar); depois, o `RELATÓRIO` dele: revisão da D69 com nota para a D88, e o registro de que "Não enviou" e habilidade classificada errada não têm contestação no sistema até o piloto (D88 ou PRD §8b).
-- **Devo ainda:** o aceite na linha do veredito do `validacao.md` e o commit; a esteira (`esteira.ts --fechamento`) e o censo; fechar e pedir o pouso.
-- **Base:** `spec/atencao-na-turma` em `b51fe8c0`
+- **Espero:** a palavra do Joaquim para o pouso na `develop` (parada 6). Vigia desligada.
+- **Devo ainda:** o pouso (passo 8: `git fetch`, árvores limpas, `npm audit`, `maestri floor land`, push e a esteira da `develop`); desfazer os andares L1, L2 e L3; depois, a próxima spec e a retro da F6e juntas (D86).
+- **Base:** `spec/atencao-na-turma` no commit de fechamento
 
 ## Concluídas
 - 11.0 (L1), encontro em 05/12 ~08:05, 1ª tentativa, 2 rodadas, commit `57b347a1`; spec em `af11089f`. Esteira verde em `df27453` (12.0). Trouxe três pontos de texto da aba Hoje ao `TODO.md`, dono Joaquim.
@@ -29,7 +29,13 @@
 
 ## Esperando o Joaquim
 
-### 05/12 08:55 — F6e, validação rodada 1: APROVADA COM RESSALVAS. Os maiores são as perguntas 2 e 3 abaixo (corrigir agora ou aceitar, uma a uma, parada 3); a 1 e a 4 são menores, já no `TODO.md`.
+### 05/12 ~09:40 — F6e, pouso
+Decisão: pousar a F6e na `develop`?
+Contexto: validada com as ressalvas aceitas por Joaquim em 05/12; esteira verde em `2ccb1ad` (depois só documento); censo sem caso da spec, 8 de fora (o `alocacao:85` a 91%) no `TODO.md`; nenhum commit `Fora do processo:`.
+Opções: pousar | esperar
+Recomendo: pousar.
+
+### 05/12 08:55 — F6e, validação rodada 1: APROVADA COM RESSALVAS (respondida; aceite escrito na linha do veredito). Os maiores são as perguntas 2 e 3 abaixo (corrigir agora ou aceitar, uma a uma, parada 3); a 1 e a 4 são menores, já no `TODO.md`.
 **Respondida em 05/12 ~09:05 pelo Joaquim:** pergunta 3, (a) aceitar e levar ao piloto, com o registro na D88 ou no PRD §8b e o [advogado] antes do primeiro aluno real; pergunta 2, rever a D69 com nota que aponta a D88. Pedido ao `Arquiteto` (`registrar-decisao`, na branch da spec).
 
 ### 05/12 07:45 — F6e, relatório da 12.0 (L2, `f85992f1`), linha "Para o Joaquim"

@@ -2459,6 +2459,10 @@ repetem aqui.
 - [ ] **(X4, retro) O push da branch da spec no pouso roda a esteira no mesmo commit que a da `develop`**: `40365404286` vermelha
       (seis casos do celular a 30–32 s) e `40365440626` verde, as duas em `83f1c6d8`, e ninguém lê a primeira. Se voltar a confundir,
       o pouso não empurra a spec (dono: Orquestrador)
+- [ ] **(F6e, censo do fechamento, 05/12/2026) 8 casos de fora da spec acima de 2/3 do prazo** na execução 47518764227 (`2ccb1ad`), dívida da develop,
+      nenhum em arquivo de e2e da F6e. **Acima de 90%:** `alocacao.spec.ts:85` no celular, 81,5 s de 90 (91%; 71,1 no chromebook), é o primeiro a encurtar
+      ou dividir. Os outros: `escola-e-vinculos.spec.ts:211` (24,9 e 22,7 s de 30) e `:271` (21,2), `titulo-da-tela.spec.ts:138` (22,0 e 21,6) e
+      `tokens.spec.ts:215` (21,1, celular) (dono: Orquestrador)
 - [ ] **(F2, censo do fechamento, 06/11/2026) 9 casos de fora da spec entre 2/3 e 90% do prazo** na execução 42222849837 (`19f8e2c`), dívida da develop,
       já cobertos pelos grupos do item abaixo, nenhum acima de 90%: `alocacao.spec.ts:85` (77,3 e 76,1 s de 90), `mfa.spec.ts:14` (24,8 e 22,6 de 30),
       `escola-e-vinculos.spec.ts:211` (24,4 e 21,6) e `:271` (21,4), `operacao.spec.ts:45` (22,6 e 21,1) e `:125` (64,5 e 63,6 de 90), `convite.spec.ts:154`
@@ -5365,9 +5369,9 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 
 - [x] (atencao-na-turma, 5.0, tenancy-guardian, privacy-guardian e infra-guardian, 1ª, 05/12/2026) **A ficha lê só as tentativas do aluno pedido,** antes de `comLimiteEfetivo`: hoje lê as da turma inteira, com extensões e pulso. A Tech Spec §4, "Fixado na 5.0", fixa "as tentativas, as das aplicações do (b), como na lista", e a mudança leva essa linha junto; nada das tentativas dos colegas sai na resposta (dono: Implementador, na 6.0, que altera `ficha.service.ts` e `atencao.repository.ts`) O `infra-guardian` (2ª): "Não faça os tetos da 6.0 antes delas". — *feito na 6.0: `tentativas` recebe o aluno na ficha.*
 - [ ] (atencao-na-turma, 5.0, revisor-geral, 1ª, 05/12/2026) **Módulo próprio para os fatos e regras da atenção:** `entregas`, `comLimiteEfetivo`, `habilidadeDe` e `entregaDe` saem de `atencao.service.ts`, que a `ficha.service.ts` importa; leva junto os blocos de "Mutações" que apontam para o arquivo (dono: Arquiteto) O `revisor-geral` (2ª): ao mover `comLimiteEfetivo`, juntar o caso de passar `[]` para `tentativas` ao comportamento de `lotesDoAluno` sem aplicação.
-- [ ] (atencao-na-turma, 5.0, revisor-geral e infra-guardian, 1ª, 05/12/2026) **Medir a ficha abaixo de 500 ms** (45 alunos, 40 atividades), que a Tech Spec §12 marca como NÃO VERIFICADO: medir com os tetos e as contestações (dono: Implementador, na 6.0) O `infra-guardian` (2ª): "Não faça os tetos da 6.0 antes delas".
-- [ ] (atencao-na-turma, 5.0, tenancy-guardian, 2ª, 05/12/2026) **`AtencaoRepository.extensoes` sem o retorno antecipado para lista vazia** que `tentativas` e `lotesDoAluno` têm (dono: Implementador, na 6.0, que altera `atencao.repository.ts`)
-- [ ] (atencao-na-turma, 5.0, test-engineer, 4ª, 05/12/2026) **O `orderBy` de `vinculosDoAluno` não tem bloco de mutação nem motivo em "Sem bloco":** provar a ordem no caso do repository, com um aluno que saiu e voltou, ou escrever por que não tem bloco (dono: Implementador, na 6.0, que altera `atencao.repository.ts`)
+- [x] (atencao-na-turma, 5.0, revisor-geral e infra-guardian, 1ª, 05/12/2026) **Medir a ficha abaixo de 500 ms** (45 alunos, 40 atividades), que a Tech Spec §12 marca como NÃO VERIFICADO: medir com os tetos e as contestações (dono: Implementador, na 6.0) O `infra-guardian` (2ª): "Não faça os tetos da 6.0 antes delas". — *feito na 6.0: 20 a 33 ms, `techspec.md` §12.*
+- [x] (atencao-na-turma, 5.0, tenancy-guardian, 2ª, 05/12/2026) **`AtencaoRepository.extensoes` sem o retorno antecipado para lista vazia** que `tentativas` e `lotesDoAluno` têm (dono: Implementador, na 6.0, que altera `atencao.repository.ts`) — *feito na 6.0.*
+- [x] (atencao-na-turma, 5.0, test-engineer, 4ª, 05/12/2026) **O `orderBy` de `vinculosDoAluno` não tem bloco de mutação nem motivo em "Sem bloco":** provar a ordem no caso do repository, com um aluno que saiu e voltou, ou escrever por que não tem bloco (dono: Implementador, na 6.0, que altera `atencao.repository.ts`) — *feito na 6.0: o caso dos vínculos pela ordem da criação, com bloco.*
 
 ## Da correção 2026-12-05-transferencia-501-estoura-prazo-na-esteira, fora dela
 
@@ -5397,12 +5401,8 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
       de usar o último por id". `test-engineer`: "pôr o `expect(ultimo).toHaveLength(1)` antes do `arrayContaining`. Com a lista vazia, o `arrayContaining([])` passa sozinho. A ordem de hoje ainda pega o erro, mas a leitura fica mais clara".
       `test-engineer`, no caso do recorte: "o comentário diz que \"toda credencial achada já [está] gravada no planejado\", mas o teste não confere que a credencial do `jaTem` foi achada. Se ela sumisse, o mesmo ramo do retorno rodaria
       por outro motivo. Dá para resolver juntando ao `logQuery` os valores da primeira consulta, ou conferindo antes que a credencial do `jaTem` existe" (dono: Implementador)
-- [ ] (correção `2026-12-05-lista-da-virada-em-laco-aninhado`, privacy-guardian, 2ª, 05/12/2026) **Três itens `[x]` da `atencao-na-turma` (5.0), logo abaixo, estão sob o título desta correção:** a próxima tarefa que escrever no arquivo os põe sob o título certo. "Vale mover o título
+- [x] (correção `2026-12-05-lista-da-virada-em-laco-aninhado`, privacy-guardian, 2ª, 05/12/2026) **Três itens `[x]` da `atencao-na-turma` (5.0), logo abaixo, estão sob o título desta correção:** a próxima tarefa que escrever no arquivo os põe sob o título certo. "Vale mover o título
       para depois deles ou levar os itens de volta à seção certa". Antes desta correção eles já estavam sob o título da correção da transferência (dono: Implementador)
-
-- [x] (atencao-na-turma, 5.0, revisor-geral e infra-guardian, 1ª, 05/12/2026) **Medir a ficha abaixo de 500 ms** (45 alunos, 40 atividades), que a Tech Spec §12 marca como NÃO VERIFICADO: medir com os tetos e as contestações (dono: Implementador, na 6.0) O `infra-guardian` (2ª): "Não faça os tetos da 6.0 antes delas". — *feito na 6.0: 20 a 33 ms, `techspec.md` §12.*
-- [x] (atencao-na-turma, 5.0, tenancy-guardian, 2ª, 05/12/2026) **`AtencaoRepository.extensoes` sem o retorno antecipado para lista vazia** que `tentativas` e `lotesDoAluno` têm (dono: Implementador, na 6.0, que altera `atencao.repository.ts`) — *feito na 6.0.*
-- [x] (atencao-na-turma, 5.0, test-engineer, 4ª, 05/12/2026) **O `orderBy` de `vinculosDoAluno` não tem bloco de mutação nem motivo em "Sem bloco":** provar a ordem no caso do repository, com um aluno que saiu e voltou, ou escrever por que não tem bloco (dono: Implementador, na 6.0, que altera `atencao.repository.ts`) — *feito na 6.0: o caso dos vínculos pela ordem da criação, com bloco.*
 
 ## Da atencao-na-turma, tarefa 6.0
 
@@ -5453,3 +5453,7 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (atencao-na-turma, 12.0, privacy-guardian, 1ª, 05/12/2026) **"Por aluno" pode mostrar o transferido com "Saiu da turma", sem número e com nome:** "fica registrado para a validação, caso a tela passe a ser projetada" (dono: Arquiteto, na validação da F6e e antes de a tela passar a ser projetada)
 - [ ] (atencao-na-turma, 12.0, test-engineer, 1ª, 05/12/2026) **Um caso em `atencao.int.test.ts` com a segunda chamada aberta, o limite vencido e `correcao_de_objetiva` suspensa,** para provar a linha "aplicação aberta" de `docs/aia/diagnostico-por-habilidade.md`, 6.4 (dono: Implementador, na próxima tarefa que mexer em `atencao.int.test.ts`)
 - [ ] (atencao-na-turma, 12.0, test-engineer, 1ª, 05/12/2026) **A guarda de `atencao.int.test.ts` que prova que a atenção não lê o Tutor nem a saída da aba não lista `evolucao.service.ts`** (dono: Implementador, na próxima tarefa que mexer em `atencao.int.test.ts`)
+
+## Da validação da atencao-na-turma (F6e), menores
+
+- [ ] (atencao-na-turma, validação, rodada 1, 05/12/2026) **`tools/vitrine/vitrine.ts` (`foto`): dois endereços que só diferem na busca** (`?aba=alunos` e `?aba=hoje`) dão o mesmo nome de arquivo, e a segunda foto sobrescreve a primeira sem aviso; pôr a busca no nome do arquivo (dono: Arquiteto)

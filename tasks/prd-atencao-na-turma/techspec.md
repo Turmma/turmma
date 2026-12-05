@@ -1,7 +1,7 @@
 # Tech Spec — Atenção na turma (F6e)
 
 **PRD:** `tasks/prd-atencao-na-turma/prd.md`
-**Status:** rascunho
+**Status:** implementada em 05/12/2026 (aprovada na revisão da spec, rodada 9, `revisao-spec.md`)
 
 Decidido pelo Joaquim (04/12/2026), nas perguntas desta Tech Spec: (1) "Precisa de atenção" **sem chave** em `FUNCOES`; (2) a
 unidade do "Não enviou" é a **atividade**; (3) a leitura dos sinais (F3) continua com o nome, para o "Ver quem"; (4) o piso de 3
