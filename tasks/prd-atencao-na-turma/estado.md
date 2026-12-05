@@ -25,6 +25,23 @@
 | tarefa 4.0, linha 1 | `09797f1d` | Sonnet 5.5 | 2 | encontro em `e3646b9d` às 19:53; esteira rodando em `e3646b9` |
 
 ## Esperando o Joaquim
+
+### 05/12 07:45 — F6e, relatório da 12.0 (L2, `f85992f1`), linha "Para o Joaquim"
+Nenhuma tarefa espera por isto: a 11.0 (L1) não lê Tutor nem contestação, e a 12.0 era a última a partir. O encontro da L2 segue. A validação vem depois da 11.0, e o item 3 pode voltar nela como ressalva.
+
+1. Decisão: o que a AIA do diagnóstico deixou aberto antes do primeiro aluno real fica com você no `TODO.md`?
+   Contexto: `docs/aia/diagnostico-por-habilidade.md` 6.8, com os itens [advogado], [Joaquim] e [pendente]. Não trava o MVP, porque o dado é sintético (D71).
+   Opções: fica no TODO, para antes do piloto | ver agora
+   Recomendo: deixar no TODO. Nada do 6.8 vale antes de um aluno real.
+2. Decisão: rever o texto da D69, que diz que a atenção sai de "onde travou" (o Tutor)?
+   Contexto: `docs/decisoes.md:928-929`. A D88 e o código usam só acerto por habilidade e entrega.
+   Opções: rever a D69 com nota que aponta a D88 (`registrar-decisao`, na branch da spec) | deixar como está
+   Recomendo: rever. A D69 fica coerente com a D88, e os sinais do Tutor continuam no F10, como a própria D69 diz.
+3. Decisão: a falta de contestação de "Não enviou" e de habilidade classificada errada em atividade já aplicada basta para a F6e?
+   Contexto: `docs/aia/diagnostico-por-habilidade.md` 4.3. A D69 e o PRD (§2 e §8b) prometem atenção contestável, e a D88 (7) só cobre a questão corrigida errado.
+   Opções: aceitar na F6e e levar ao piloto (D84), com [advogado] antes do primeiro aluno real | tarefa nova na F6e (ex.: o professor marca "entregou fora do sistema" ou "falta justificada")
+   Recomendo: aceitar e levar ao piloto. O MVP roda com dado sintético, e o canal certo depende do parecer do advogado.
+
 ## O que falhou
 - 05/12: esteira VERMELHA em `4006f70` (execução 47497247386, depois da 7.0): e2e `operacao-escolas.spec.ts:595` [celular], a limpeza `removerPainel` caiu na FK `orcamento_ia_do_mes` → escola, mesmo com `apagarDadosDasEscolas` antes. Correção na L3 antes das partidas de tarefa.
 - 05/12: esteira VERMELHA em `cea4112` (push da 9.0): `apps/worker/test/transferencia-pela-planilha.int.test.ts`, 501 transferidos, statement timeout 57014; teste anterior à spec. Correção na L2.
