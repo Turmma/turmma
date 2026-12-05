@@ -31,7 +31,7 @@ import { urlDoBancoDeTeste } from '../../../../../../tools/testes/integracao.set
 import * as exportadas from './tables.js'
 
 /**
- * As invariantes das dezessete tabelas do MVP de apresentação (migrations 0022 e 0023), provadas no banco, por fora do
+ * As invariantes das dezessete tabelas do MVP de apresentação (migrations 0022 e 0023) e das duas da discursiva (0075), provadas no banco, por fora do
  * código: é o que segura um insert escrito à mão, um job ou um repository de outro pacote que esqueça a regra.
  *
  * O isolamento entre escolas é provado de dois jeitos, e nenhum dos dois cobre sozinho:
@@ -67,8 +67,37 @@ const TABELAS_DO_MVP = [
   'resumo_do_analista',
 ] as const
 
+/**
+ * As duas da discursiva e da redação (discursiva-e-redacao, 1.0; migration 0075). Não entram no `mvpTables`, e passam pelas
+ * mesmas conferências de catálogo das dezessete: FK composta, gatilho de autor, índice pela escola, D35, D55 e D66.
+ */
+const TABELAS_DA_DISCURSIVA = ['resposta_discursiva', 'correcao_discursiva'] as const
+
+const TABELAS_CONFERIDAS = [...TABELAS_DO_MVP, ...TABELAS_DA_DISCURSIVA]
+
+/**
+ * D55: nome de coluna que fala em nota, juízo sobre texto ou rubrica é proibido. As duas exceções são pelo nome **e** pela
+ * tabela (Tech Spec da discursiva-e-redacao, seção 7b(c)): a `devolutiva` que o professor escreve, só em
+ * `correcao_discursiva`, e a escolha de mostrar a rubrica ao aluno, só em `atividade_aplicada` e só como `boolean`.
+ */
+const NOME_PROIBIDO_PELA_D55 = /(nota|conceito|pontu|pontos|devolutiva|feedback|merito|rubrica)/
+
+interface ColunaDoBanco {
+  tabela: string
+  coluna: string
+  tipo: string
+}
+
+const colunasProibidasPelaD55 = (colunas: readonly ColunaDoBanco[]): ColunaDoBanco[] =>
+  colunas.filter(
+    ({ tabela, coluna, tipo }) =>
+      NOME_PROIBIDO_PELA_D55.test(coluna) &&
+      !(tabela === 'correcao_discursiva' && coluna === 'devolutiva') &&
+      !(tabela === 'atividade_aplicada' && coluna === 'mostrar_rubrica' && tipo === 'boolean'),
+  )
+
 /** As que crescem com o aluno (regra 80, item 8). */
-/** Toda FK composta das dezessete tabelas, em ordem de nome: a lista escrita à mão que o catálogo precisa repetir. */
+/** Toda FK composta das tabelas conferidas, em ordem de nome: a lista escrita à mão que o catálogo precisa repetir. */
 const FKS_COMPOSTAS_DO_MVP = [
   'artefato_criado_por_da_escola_fk',
   'artefato_disciplina_da_escola_fk',
@@ -80,6 +109,8 @@ const FKS_COMPOSTAS_DO_MVP = [
   'atividade_aplicada_turma_do_ano_da_escola_fk',
   'consumo_ia_aluno_da_escola_fk',
   'consumo_ia_execucao_da_escola_fk',
+  'correcao_discursiva_tentativa_fk',
+  'correcao_discursiva_validacao_da_aplicacao_fk',
   'correcao_lote_da_aplicacao_da_escola_fk',
   'correcao_tentativa_fk',
   'entrega_artefato_da_turma_fk',
@@ -105,6 +136,7 @@ const FKS_COMPOSTAS_DO_MVP = [
   'mensagem_tutor_material_da_escola_fk',
   'mensagem_tutor_turma_do_ano_da_escola_fk',
   'resposta_atividade_tentativa_fk',
+  'resposta_discursiva_tentativa_fk',
   'resumo_do_analista_ano_letivo_da_escola_fk',
   'resumo_do_analista_execucao_do_ano_da_escola_fk',
   'sinal_tutor_aluno_da_escola_fk',
@@ -121,7 +153,7 @@ const FKS_COMPOSTAS_DO_MVP = [
   'validacao_do_lote_lote_da_aplicacao_da_escola_fk',
 ]
 
-const TABELAS_QUE_CRESCEM = ['trecho', 'resposta_atividade', 'mensagem_tutor', 'sinal_tutor', 'consumo_ia', 'mensagem_agente', 'tentativa_atividade', 'correcao', 'execucao_agente']
+const TABELAS_QUE_CRESCEM = ['trecho', 'resposta_atividade', 'resposta_discursiva', 'correcao_discursiva', 'mensagem_tutor', 'sinal_tutor', 'consumo_ia', 'mensagem_agente', 'tentativa_atividade', 'correcao', 'execucao_agente']
 
 interface Cenario {
   escolaId: string
@@ -370,12 +402,12 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
   })
 
   describe('regra 10: a estrutura impede apontar para objeto de outra escola', () => {
-    it('as dezessete tabelas existem, todas com `escola_id` obrigatório e com FK para a escola', async () => {
+    it('as tabelas conferidas existem, todas com `escola_id` obrigatório e com FK para a escola, e o pacote exporta as dezessete do MVP', async () => {
       const { rows } = await cliente.query<{ table_name: string; is_nullable: string }>(
         "select table_name, is_nullable from information_schema.columns where table_schema = 'public' and column_name = 'escola_id' and table_name = any($1::text[]) order by table_name",
-        [[...TABELAS_DO_MVP]],
+        [TABELAS_CONFERIDAS],
       )
-      expect(rows.map((linha) => linha.table_name)).toEqual([...TABELAS_DO_MVP].sort())
+      expect(rows.map((linha) => linha.table_name)).toEqual([...TABELAS_CONFERIDAS].sort())
       // O que o pacote exporta do schema são estas dezessete, pelo nome exportado e pelo objeto `mvpTables`.
       const { mvpTables, ...porNome } = exportadas
       expect(Object.values(mvpTables).map((tabela) => getTableName(tabela)).sort()).toEqual([...TABELAS_DO_MVP].sort())
@@ -383,9 +415,9 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
       expect(rows.filter((linha) => linha.is_nullable !== 'NO')).toEqual([])
       const { rows: fks } = await cliente.query<{ tabela: string }>(
         "select conrelid::regclass::text as tabela from pg_constraint where contype = 'f' and confrelid = 'escola'::regclass and conrelid::regclass::text = any($1::text[]) order by 1",
-        [[...TABELAS_DO_MVP]],
+        [TABELAS_CONFERIDAS],
       )
-      expect(fks.map((linha) => linha.tabela)).toEqual([...TABELAS_DO_MVP].sort())
+      expect(fks.map((linha) => linha.tabela)).toEqual([...TABELAS_CONFERIDAS].sort())
     })
 
     it('turma, disciplina, usuário, material, artefato, execução e atividade aplicada de outra escola são recusados pela FK composta ou pelo gatilho', async () => {
@@ -466,35 +498,36 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
       expect((await aprovar(a, entregaDeA)).rowCount).toBe(1)
     })
 
-    it('pelo catálogo: toda FK das dezessete tabelas, fora a da própria escola, começa por `escola_id` dos dois lados, e leva o ano letivo quando as duas pontas têm ano', async () => {
+    it('pelo catálogo: toda FK das tabelas conferidas, fora a da própria escola, começa por `escola_id` dos dois lados, e leva o ano letivo quando as duas pontas têm ano', async () => {
       const { rows: fks } = await cliente.query<{ nome: string; tabela: string; alvo: string; colunas: string[]; colunas_do_alvo: string[] }>(
         `select c.conname as nome, c.conrelid::regclass::text as tabela, c.confrelid::regclass::text as alvo,
            (select array_agg(a.attname::text order by k.ordem) from unnest(c.conkey) with ordinality k(numero, ordem) join pg_attribute a on a.attrelid = c.conrelid and a.attnum = k.numero) as colunas,
            (select array_agg(a.attname::text order by k.ordem) from unnest(c.confkey) with ordinality k(numero, ordem) join pg_attribute a on a.attrelid = c.confrelid and a.attnum = k.numero) as colunas_do_alvo
          from pg_constraint c where c.contype = 'f' and c.conrelid::regclass::text = any($1::text[]) order by c.conname`,
-        [[...TABELAS_DO_MVP]],
+        [TABELAS_CONFERIDAS],
       )
       const daEscola = fks.filter((fk) => fk.alvo === 'escola')
       const compostas = fks.filter((fk) => fk.alvo !== 'escola')
       // A FK simples para a escola, uma por tabela, e mais nenhuma FK simples.
-      expect(daEscola.map((fk) => fk.tabela).sort()).toEqual([...TABELAS_DO_MVP].sort())
+      expect(daEscola.map((fk) => fk.tabela).sort()).toEqual([...TABELAS_CONFERIDAS].sort())
       for (const fk of daEscola) expect([fk.colunas, fk.colunas_do_alvo], fk.nome).toEqual([['escola_id'], ['id']])
 
       // Toda outra FK é composta e começa pela escola, na tabela e no alvo: trocar qualquer uma por FK simples cai aqui.
       expect(compostas.filter((fk) => fk.colunas[0] !== 'escola_id' || fk.colunas_do_alvo[0] !== 'escola_id' || fk.colunas.length < 2).map((fk) => fk.nome)).toEqual([])
       // A lista inteira, pelo nome: a FK que some, ou que muda de nome, precisa ser olhada.
       expect(compostas.map((fk) => fk.nome)).toEqual(FKS_COMPOSTAS_DO_MVP)
-      // E cada uma das dezessete tabelas tem pelo menos uma FK composta: nenhuma depende só da FK simples da escola.
-      expect([...new Set(compostas.map((fk) => fk.tabela))].sort()).toEqual([...TABELAS_DO_MVP].filter((tabela) => tabela !== 'suspensao_de_funcao').sort())
+      // E cada uma das tabelas conferidas tem pelo menos uma FK composta: nenhuma depende só da FK simples da escola.
+      expect([...new Set(compostas.map((fk) => fk.tabela))].sort()).toEqual([...TABELAS_CONFERIDAS].filter((tabela) => tabela !== 'suspensao_de_funcao').sort())
 
       // O ano letivo: quando a tabela e o alvo têm `ano_letivo_id`, a FK o leva dos dois lados. Nada cruza de ano na mesma escola.
       const { rows: comAno } = await cliente.query<{ tabela: string }>("select table_name as tabela from information_schema.columns where table_schema = 'public' and column_name = 'ano_letivo_id'")
       const temAno = new Set(comAno.map((linha) => linha.tabela))
       const semAno = compostas.filter((fk) => temAno.has(fk.tabela) && temAno.has(fk.alvo) && !(fk.colunas.includes('ano_letivo_id') && fk.colunas_do_alvo.includes('ano_letivo_id')))
-      // As três exceções vão à entrega pelo par (entrega, atividade aplicada): o ano delas é preso pela FK da tentativa e
+      // A da `correcao_discursiva` vai à validação pelo par (validação, atividade aplicada), e o ano dela é preso pela FK da tentativa.
+      // As outras três vão à entrega pelo par (entrega, atividade aplicada): o ano delas é preso pela FK da tentativa e
       // pela FK da aplicação, que levam o ano, e a entrega do lote é presa à aplicação com o ano. A terceira (correcao-e-atencao, 1.0) é
       // o lote que o recorrigido substitui: o par é (escola, lote, aplicação), e a aplicação do próprio recorrigido já prende o ano dos dois.
-      expect(semAno.map((fk) => fk.nome)).toEqual(['correcao_lote_da_aplicacao_da_escola_fk', 'entrega_substitui_da_aplicacao_fk', 'validacao_do_lote_lote_da_aplicacao_da_escola_fk'])
+      expect(semAno.map((fk) => fk.nome)).toEqual(['correcao_discursiva_validacao_da_aplicacao_fk', 'correcao_lote_da_aplicacao_da_escola_fk', 'entrega_substitui_da_aplicacao_fk', 'validacao_do_lote_lote_da_aplicacao_da_escola_fk'])
       // O alvo que é o próprio ano letivo: a tabela leva `(escola_id, ano_letivo_id)`.
       for (const fk of compostas.filter((item) => item.alvo === 'ano_letivo')) expect([fk.colunas, fk.colunas_do_alvo], fk.nome).toEqual([['escola_id', 'ano_letivo_id'], ['escola_id', 'id']])
     })
@@ -504,7 +537,7 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
         `select t.tgrelid::regclass::text as tabela, t.tgname as nome, p.proname as funcao, split_part(encode(t.tgargs, 'escape'), '\\000', 1) as coluna, t.tginitdeferred as adiado
          from pg_trigger t join pg_proc p on p.oid = t.tgfoid
          where not t.tgisinternal and t.tgrelid::regclass::text = any($1::text[]) order by 1, 2`,
-        [[...TABELAS_DO_MVP]],
+        [TABELAS_CONFERIDAS],
       )
       expect(gatilhos).toEqual([
         { tabela: 'atividade_aplicada', nome: 'atividade_aplicada_aplicada_por_da_equipe', funcao: 'exigir_equipe_da_escola', coluna: 'aplicada_por', adiado: false },
@@ -512,6 +545,8 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
         { tabela: 'atividade_aplicada', nome: 'atividade_aplicada_modo_imutavel', funcao: 'exigir_modo_e_versoes_imutaveis', coluna: '', adiado: false },
         { tabela: 'atividade_aplicada', nome: 'atividade_aplicada_so_do_que_pode_ir_ao_aluno', funcao: 'exigir_artefato_que_pode_ir_ao_aluno', coluna: '', adiado: false },
         { tabela: 'correcao', nome: 'correcao_destaque_aberto_por_da_equipe', funcao: 'exigir_equipe_da_escola', coluna: 'destaque_aberto_por', adiado: false },
+        { tabela: 'correcao_discursiva', nome: 'correcao_discursiva_aprovada_imutavel', funcao: 'recusar_mudanca_na_correcao_aprovada', coluna: '', adiado: false },
+        { tabela: 'correcao_discursiva', nome: 'correcao_discursiva_corrigida_por_da_equipe', funcao: 'exigir_equipe_da_escola', coluna: 'corrigida_por', adiado: false },
         { tabela: 'entrega', nome: 'entrega_decidida_por_da_equipe', funcao: 'exigir_equipe_da_escola', coluna: 'decidida_por', adiado: false },
         { tabela: 'entrega', nome: 'entrega_lote_aprovado_com_validacao', funcao: 'exigir_validacao_do_lote_aprovado', coluna: '', adiado: true },
         { tabela: 'resposta_atividade', nome: 'resposta_atividade_origem_no_papel', funcao: 'exigir_origem_na_resposta_do_papel', coluna: '', adiado: false },
@@ -521,9 +556,10 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
         { tabela: 'tentativa_atividade', nome: 'tentativa_atividade_envio_do_modo', funcao: 'exigir_envio_papel_na_prova_no_papel', coluna: '', adiado: false },
         { tabela: 'validacao_do_lote', nome: 'validacao_do_lote_confirmada_por_da_equipe', funcao: 'exigir_equipe_da_escola', coluna: 'confirmada_por', adiado: false },
         { tabela: 'validacao_do_lote', nome: 'validacao_do_lote_destaques_do_lote', funcao: 'exigir_destaques_do_lote_abertos', coluna: '', adiado: false },
+        { tabela: 'validacao_do_lote', nome: 'validacao_do_lote_discursivas_corrigidas', funcao: 'exigir_discursivas_do_lote_corrigidas', coluna: '', adiado: false },
       ])
 
-      // Toda coluna de pessoa (`*_por`, `aluno_id`, `usuario_id`) das dezessete tabelas: FK composta para `usuario` (ou para a
+      // Toda coluna de pessoa (`*_por`, `aluno_id`, `usuario_id`) das tabelas conferidas: FK composta para `usuario` (ou para a
       // tentativa, que leva o aluno por FK composta), ou gatilho de autor.
       const { rows: dePessoa } = await cliente.query<{ tabela: string; coluna: string; com_fk: boolean }>(
         `select c.table_name as tabela, c.column_name as coluna,
@@ -536,7 +572,7 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
            -- \`material.substituido_por\` é o id da edição que substituiu o material (FK composta para \`material\`, 8.0), não de pessoa: o nome só termina em \`_por\`.
            and not (c.table_name = 'material' and c.column_name = 'substituido_por')
          order by 1, 2`,
-        [[...TABELAS_DO_MVP]],
+        [TABELAS_CONFERIDAS],
       )
       const comGatilho = new Set(gatilhos.filter((gatilho) => gatilho.coluna !== '').map((gatilho) => `${gatilho.tabela}.${gatilho.coluna}`))
       expect(dePessoa.map((linha) => `${linha.tabela}.${linha.coluna}`)).toEqual([
@@ -545,6 +581,8 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
         'consumo_ia.aluno_id',
         'correcao.aluno_id',
         'correcao.destaque_aberto_por',
+        'correcao_discursiva.aluno_id',
+        'correcao_discursiva.corrigida_por',
         'entrega.decidida_por',
         'execucao_agente.solicitada_por',
         'material.enviado_por',
@@ -552,6 +590,7 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
         'mensagem_tutor.aluno_id',
         'resposta_atividade.aluno_id',
         'resposta_atividade.registrada_por',
+        'resposta_discursiva.aluno_id',
         'sinal_tutor.aluno_id',
         'suspensao_de_funcao.retomada_por',
         'suspensao_de_funcao.suspensa_por',
@@ -918,7 +957,7 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
     it('D35: nenhuma tabela do MVP liga aluno a adaptação, e nenhuma coluna tem nome de adaptação, diagnóstico ou laudo', async () => {
       const { rows } = await cliente.query<{ table_name: string; column_name: string }>(
         "select table_name, column_name from information_schema.columns where table_schema = 'public' and table_name = any($1::text[]) and column_name ~ '(adaptac|diagnostic|laudo|(^|_)cid(_|$)|necessidade|deficien)'",
-        [[...TABELAS_DO_MVP]],
+        [TABELAS_CONFERIDAS],
       )
       expect(rows).toEqual([])
       const { rows: tabelas } = await cliente.query<{ tabela: string | null }>("select to_regclass('public.adaptacao_aluno')::text as tabela")
@@ -1208,14 +1247,19 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
       await expect(entregaDeLote(c, aplicada)).resolves.toMatch(/^[0-9a-f-]{36}$/)
     })
 
-    it('D46 e D55: não existe tabela `nota`, nem coluna de nota, conceito, pontuação, devolutiva ou feedback nas tabelas do MVP', async () => {
+    it('D46 e D55: não existe tabela `nota`, nem coluna de nota, conceito, pontuação, devolutiva, feedback ou rubrica nas tabelas conferidas, fora a devolutiva do professor em `correcao_discursiva` e a escolha `mostrar_rubrica` da atividade', async () => {
       const { rows: tabelas } = await cliente.query<{ tabela: string | null }>("select to_regclass('public.nota')::text as tabela")
       expect(tabelas[0]?.tabela).toBeNull()
-      const { rows } = await cliente.query<{ table_name: string; column_name: string }>(
-        "select table_name, column_name from information_schema.columns where table_schema = 'public' and table_name = any($1::text[]) and column_name ~ '(nota|conceito|pontu|pontos|devolutiva|feedback|merito|rubrica)'",
-        [[...TABELAS_DO_MVP]],
+      const { rows } = await cliente.query<ColunaDoBanco>(
+        "select table_name as tabela, column_name as coluna, data_type as tipo from information_schema.columns where table_schema = 'public' and table_name = any($1::text[]) order by 1, 2",
+        [[...TABELAS_CONFERIDAS]],
       )
-      expect(rows).toEqual([])
+      // As duas exceções existem no banco, e são as únicas colunas com uma palavra da lista.
+      expect(rows.filter((linha) => NOME_PROIBIDO_PELA_D55.test(linha.coluna))).toEqual([
+        { tabela: 'atividade_aplicada', coluna: 'mostrar_rubrica', tipo: 'boolean' },
+        { tabela: 'correcao_discursiva', coluna: 'devolutiva', tipo: 'text' },
+      ])
+      expect(colunasProibidasPelaD55(rows)).toEqual([])
       // A resposta do aluno é só a alternativa marcada: não há coluna de texto onde uma discursiva caberia. A única de texto é `origem` (prova-no-papel, 1.0: como a resposta entrou), presa por check a três valores fixos.
       const { rows: colunas } = await cliente.query<{ column_name: string }>(
         "select column_name from information_schema.columns where table_schema = 'public' and table_name in ('resposta_atividade', 'correcao') and data_type in ('text', 'character varying') and column_name <> 'origem'",
@@ -1223,6 +1267,23 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
       expect(colunas).toEqual([])
       const { rows: origem } = await cliente.query<{ definicao: string }>("select pg_get_constraintdef(oid) as definicao from pg_constraint where conname = 'resposta_atividade_origem_valida'")
       expect(origem.map((linha) => linha.definicao)).toEqual(["CHECK (((origem IS NULL) OR (origem = ANY (ARRAY['leitura'::text, 'conferida'::text, 'manual'::text]))))"])
+    })
+
+    it('D55: a palavra proibida é recusada em qualquer outra tabela, com outro nome na mesma tabela, e a escolha da rubrica que não seja `boolean`', () => {
+      const recusadas: ColunaDoBanco[] = [
+        { tabela: 'correcao', coluna: 'devolutiva', tipo: 'text' },
+        { tabela: 'resposta_discursiva', coluna: 'devolutiva', tipo: 'text' },
+        { tabela: 'correcao_discursiva', coluna: 'devolutiva_sugerida', tipo: 'text' },
+        { tabela: 'correcao_discursiva', coluna: 'nota', tipo: 'smallint' },
+        { tabela: 'atividade_aplicada', coluna: 'mostrar_rubrica', tipo: 'text' },
+        { tabela: 'atividade_aplicada', coluna: 'rubrica', tipo: 'boolean' },
+        { tabela: 'tentativa_atividade', coluna: 'mostrar_rubrica', tipo: 'boolean' },
+      ]
+      const permitidas: ColunaDoBanco[] = [
+        { tabela: 'correcao_discursiva', coluna: 'devolutiva', tipo: 'text' },
+        { tabela: 'atividade_aplicada', coluna: 'mostrar_rubrica', tipo: 'boolean' },
+      ]
+      expect(colunasProibidasPelaD55([...recusadas, ...permitidas])).toEqual(recusadas)
     })
   })
 
@@ -1264,7 +1325,7 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
                and pg_get_constraintdef(k.oid) ~ (c.column_name || E' = (ANY \\\\(ARRAY\\\\[|''[a-z_]+''::text\\\\))')
            )
          order by 1, 2`,
-        [[...TABELAS_DO_MVP]],
+        [TABELAS_CONFERIDAS],
       )
       expect(rows).toEqual([
         // O título e os metadados do material e do artefato, sobre conteúdo didático.
@@ -1276,6 +1337,8 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
         { tabela: 'consumo_ia', coluna: 'prompt_versao' },
         { tabela: 'consumo_ia', coluna: 'provedor' },
         { tabela: 'consumo_ia', coluna: 'tarefa' },
+        // O que o professor escreve ao aluno sobre a resposta discursiva dele (`docs/lgpd.md`): texto de pessoa sobre o trabalho, nunca da IA (D55) nem sobre o jeito do aluno.
+        { tabela: 'correcao_discursiva', coluna: 'devolutiva' },
         // A justificativa do professor sobre a saída da IA (`docs/lgpd.md`).
         { tabela: 'entrega', coluna: 'justificativa' },
         // O código do erro da execução, preso por formato.
@@ -1287,12 +1350,14 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
         { tabela: 'material', coluna: 'titulo' },
         // A conversa do aluno com o Tutor (12 meses, `docs/lgpd.md`).
         { tabela: 'mensagem_tutor', coluna: 'texto' },
+        // O texto que o aluno escreveu na discursiva ou na redação (`docs/lgpd.md`, "Resposta de avaliação"): é o trabalho dele.
+        { tabela: 'resposta_discursiva', coluna: 'texto' },
         // O texto da página do material.
         { tabela: 'trecho', coluna: 'texto' },
       ])
       const { rows: jsonbs } = await cliente.query<{ tabela: string; coluna: string }>(
         "select table_name as tabela, column_name as coluna from information_schema.columns where table_schema = 'public' and table_name = any($1::text[]) and data_type = 'jsonb' order by 1, 2",
-        [[...TABELAS_DO_MVP]],
+        [TABELAS_CONFERIDAS],
       )
       expect(jsonbs).toEqual([
         // Questões e plano, com a página citada: `conteudoDoArtefatoSchema`.

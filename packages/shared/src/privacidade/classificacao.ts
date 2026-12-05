@@ -68,6 +68,10 @@ export const CLASSIFICACAO_DAS_TABELAS: Readonly<Record<string, ClassificacaoDaT
   // A contestação de questão (correcao-e-atencao, 1.0): trabalho do aluno, que sai com a tentativa (`on delete cascade`: o expurgo do ano encerrado e a eliminação do aluno) e entra no arquivo do titular pelo `aluno_id`, nas duas versões e sem
   // quem decidiu (`decidida_por`, D85) nem a ligação com a correção do gabarito. A justificativa é texto do professor sobre a questão, e vai ao aluno que a recebeu.
   contestacao_de_questao: categoria(['trabalho_do_aluno'], 'aluno_id'),
+  // A discursiva e a redação (discursiva-e-redacao, 1.0): o texto do aluno e o juízo do professor sobre ele são trabalho do aluno, e saem com a tentativa (`on delete cascade`). A correção entra no arquivo do titular pelo `aluno_id` e, no
+  // de quem corrigiu, pelo `corrigida_por`, só com o ato (D85).
+  resposta_discursiva: categoria(['trabalho_do_aluno'], 'aluno_id'),
+  correcao_discursiva: categoria(['trabalho_do_aluno'], 'aluno_id', 'corrigida_por'),
   // Fato global do nosso sistema, sem escola e sem pessoa: a queda da API e o pulso que a mede. A indisponibilidade sai aos 13 meses (2.0).
   pulso_da_api: SEM_PESSOA,
   indisponibilidade: SEM_PESSOA,

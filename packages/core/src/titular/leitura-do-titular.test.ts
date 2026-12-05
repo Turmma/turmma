@@ -163,6 +163,33 @@ describe('LEITURAS_DO_ARQUIVO: a forma das leituras', () => {
     expect(LEITURAS_DO_ARQUIVO.gabarito_corrigido?.colunas).toEqual(['id', 'ano_letivo_id', 'artefato_id', 'questao', 'alternativa', 'anterior', 'corrigido_em'])
   })
 
+  /** As colunas que a leitura declara, como o `select` as escreve, e as que ela declara fora do arquivo. */
+  const declaradas = (tabela: string): string[] => (LEITURAS_DO_ARQUIVO[tabela]?.colunas ?? []).map((coluna) => `t.${coluna}`)
+  const deFora = (tabela: string): string[] => Object.keys(LEITURAS_DO_ARQUIVO[tabela]?.fora ?? {}).sort()
+
+  it('discursiva-e-redacao 1.0: o texto e a correção da discursiva são trabalho do aluno, a correção também de quem a fez; as duas versões do arquivo as leem, e o `select` do texto e o da atividade leem exatamente as colunas que a lista declara', () => {
+    expect(CLASSIFICACAO_DAS_TABELAS.resposta_discursiva).toEqual({ classe: 'categoria', categorias: ['trabalho_do_aluno'], arquivo: { entra: true, ligacao: ['aluno_id'] } })
+    expect(CLASSIFICACAO_DAS_TABELAS.correcao_discursiva).toEqual({ classe: 'categoria', categorias: ['trabalho_do_aluno'], arquivo: { entra: true, ligacao: ['aluno_id', 'corrigida_por'] } })
+    for (const tabela of ['resposta_discursiva', 'correcao_discursiva']) expect(LEITURAS_DO_ARQUIVO[tabela]?.naVersao, tabela).toBeUndefined()
+    expect(LEITURAS_DO_ARQUIVO.resposta_discursiva?.colunas).toEqual(['id', 'ano_letivo_id', 'atividade_aplicada_id', 'numero', 'texto', 'sequencia', 'respondida_em'])
+    expect(deFora('resposta_discursiva')).toEqual(['aluno_id', 'escola_id'])
+    for (const tabela of ['resposta_discursiva', 'atividade_aplicada']) expect(colunasLidas(tabela), tabela).toEqual(declaradas(tabela))
+    // A atividade vai ao arquivo de quem aplicou com as duas escolhas, e sem a semente que ordena a correção cega.
+    expect(LEITURAS_DO_ARQUIVO.atividade_aplicada?.colunas).toEqual(expect.arrayContaining(['mostrar_rubrica', 'correcao_cega']))
+    expect(deFora('atividade_aplicada')).toContain('semente_da_cega')
+  })
+
+  it('a correção da discursiva pendente nem chega ao `select` com nível ou devolutiva: cada coluna de conteúdo passa pelo `case` da aprovação, cada estado é nomeado, sem `else`, e a de quem corrigiu lê só o ato', () => {
+    const dialeto = new PgDialect()
+    const [doAluno, deQuemCorrigiu] = (LEITURAS_DO_ARQUIVO.correcao_discursiva?.consultas({ ...alvo, versao: 'completa' }) ?? []).map((consulta) => dialeto.sqlToQuery(consulta).sql)
+    for (const coluna of ['niveis', 'devolutiva', 'cega', 'corrigida_em']) expect(doAluno, coluna).toMatch(new RegExp(`case when t\\.aprovada_em is not null then t\\.${coluna} end as ${coluna}`))
+    expect(doAluno).toContain("case when t.aprovada_em is not null then 'aprovada_pelo_professor' when t.aprovada_em is null then 'em_validacao_pelo_professor' end as situacao")
+    expect(doAluno).not.toMatch(/\belse\b/)
+    expect(doAluno).not.toMatch(/corrigida_por/)
+    expect(deQuemCorrigiu).toMatch(/^select t\.id, t\.atividade_aplicada_id, t\.corrigida_em from correcao_discursiva t /)
+    expect(Object.keys(LEITURAS_DO_ARQUIVO.correcao_discursiva?.fora ?? {}).sort()).toEqual(['aluno_id', 'corrigida_por', 'escola_id', 'validacao_id'])
+  })
+
   describe('a leitura por alvo da auditoria (D85, acesso-e-convites 11.0)', () => {
     const AS_NOVE = [
       'aluno.transferido',

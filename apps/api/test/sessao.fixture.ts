@@ -40,12 +40,12 @@ export interface SessaoFixtureOptions {
  */
 /**
  * As tabelas do MVP de apresentação, na ordem em que a limpeza as esvazia: primeiro o que aponta, depois o que é
- * apontado (a validação e a correção antes da entrega; a entrega e a conversa do Tutor antes da atividade aplicada;
- * tudo que guarda `execucao_id` antes da execução; o trecho antes do material). Tabela nova do MVP entra aqui, ou o
- * `fechar` quebra na FK da turma.
+ * apontado (a correção antes da entrega; a validação antes da entrega e **depois** da tentativa, que leva em cascata a
+ * correção da discursiva aprovada, a que aponta para a validação e que o banco não deixa apagar direto; a entrega e a
+ * conversa do Tutor antes da atividade aplicada; tudo que guarda `execucao_id` antes da execução; o trecho antes do
+ * material). Tabela nova do MVP entra aqui, ou o `fechar` quebra na FK da turma.
  */
 export const TABELAS_DO_MVP_NA_ORDEM_DE_LIMPEZA = [
-  'validacao_do_lote',
   'correcao',
   // A correção do gabarito (correcao-e-atencao): a contestação aponta para a tentativa e para o gabarito corrigido, e este, para o artefato.
   'contestacao_de_questao',
@@ -60,6 +60,7 @@ export const TABELAS_DO_MVP_NA_ORDEM_DE_LIMPEZA = [
   'folha_resposta',
   'versao_da_prova',
   'tentativa_atividade',
+  'validacao_do_lote',
   'sinal_tutor',
   'mensagem_tutor',
   'entrega',

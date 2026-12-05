@@ -400,6 +400,41 @@ export const LEITURAS_DO_ARQUIVO: Readonly<Record<string, LeituraDaTabela>> = {
       sql`select ${selectColumns('id', 'ano_letivo_id', 'atividade_aplicada_id', 'questao', 'alternativa', 'sequencia', 'respondida_em', 'origem', 'anulada')} from resposta_atividade t where t.escola_id = ${escolaId} and t.aluno_id = ${titularId}`,
     ],
   },
+  // O texto que o aluno escreveu (discursiva-e-redacao, 1.0): é dele, e vai nas duas versões.
+  resposta_discursiva: {
+    descricao: 'Os textos que você escreveu nas questões discursivas e na redação',
+    colunas: ['id', 'ano_letivo_id', 'atividade_aplicada_id', 'numero', 'texto', 'sequencia', 'respondida_em'],
+    fora: { escola_id: ESCOPO, aluno_id: 'o próprio titular' },
+    consultas: ({ escolaId, titularId }) => [
+      sql`select ${selectColumns('id', 'ano_letivo_id', 'atividade_aplicada_id', 'numero', 'texto', 'sequencia', 'respondida_em')} from resposta_discursiva t where t.escola_id = ${escolaId} and t.aluno_id = ${titularId}`,
+    ],
+  },
+  correcao_discursiva: {
+    descricao: 'As correções do professor em discursivas e redação: as das suas respostas, ou o registro das que você fez',
+    colunas: ['id', 'ano_letivo_id', 'atividade_aplicada_id', 'numero', 'versao', 'niveis', 'devolutiva', 'cega', 'corrigida_em', 'aprovada_em'],
+    derivadas: ['situacao'],
+    fora: {
+      escola_id: ESCOPO,
+      aluno_id: 'o próprio titular',
+      corrigida_por: OUTRA_PESSOA,
+      validacao_id: 'registro interno da validação do professor sobre o lote',
+    },
+    consultas: ({ escolaId, titularId }) => [
+      // O aluno: toda versão aprovada, a substituída também, nas duas versões do arquivo, sem quem corrigiu (D85). A devolutiva é texto do professor ao aluno, exceção declarada como a `justificativa` da contestação. A
+      // pendente sai só como "em validação pelo professor": o nível e a devolutiva nem chegam ao `select` (regra 70, item 3). Cada estado é nomeado, sem `else`.
+      sql`select t.id, t.ano_letivo_id, t.atividade_aplicada_id, t.numero, t.versao,
+            case when t.aprovada_em is not null then 'aprovada_pelo_professor' when t.aprovada_em is null then 'em_validacao_pelo_professor' end as situacao,
+            case when t.aprovada_em is not null then t.niveis end as niveis,
+            case when t.aprovada_em is not null then t.devolutiva end as devolutiva,
+            case when t.aprovada_em is not null then t.cega end as cega,
+            case when t.aprovada_em is not null then t.corrigida_em end as corrigida_em,
+            t.aprovada_em
+          from correcao_discursiva t
+          where t.escola_id = ${escolaId} and t.aluno_id = ${titularId}`,
+      // Quem corrigiu (o professor): só o ato, em qual atividade e quando, sem o aluno, o nível e a devolutiva (D85).
+      sql`select t.id, t.atividade_aplicada_id, t.corrigida_em from correcao_discursiva t where t.escola_id = ${escolaId} and t.corrigida_por = ${titularId}`,
+    ],
+  },
   correcao: {
     descricao: 'A correção e o diagnóstico das suas atividades, depois de aprovados pelo professor',
     colunas: ['id', 'ano_letivo_id', 'entrega_id', 'atividade_aplicada_id', 'acertos', 'total', 'em_branco', 'por_habilidade', 'destaques', 'corrigida_em'],
@@ -457,10 +492,10 @@ export const LEITURAS_DO_ARQUIVO: Readonly<Record<string, LeituraDaTabela>> = {
   },
   atividade_aplicada: {
     descricao: 'As atividades que você aplicou à turma',
-    colunas: ['id', 'ano_letivo_id', 'turma_id', 'artefato_id', 'avaliativa', 'estado', 'aplicada_em', 'encerrada_em', 'abre_em', 'fecha_em', 'duracao_min', 'embaralhar_questoes', 'embaralhar_alternativas', 'segunda_chamada_de', 'modo', 'versoes'],
-    fora: { escola_id: ESCOPO, aplicada_por: 'o próprio titular' },
+    colunas: ['id', 'ano_letivo_id', 'turma_id', 'artefato_id', 'avaliativa', 'estado', 'aplicada_em', 'encerrada_em', 'abre_em', 'fecha_em', 'duracao_min', 'embaralhar_questoes', 'embaralhar_alternativas', 'segunda_chamada_de', 'modo', 'versoes', 'mostrar_rubrica', 'correcao_cega'],
+    fora: { escola_id: ESCOPO, aplicada_por: 'o próprio titular', semente_da_cega: 'a semente que ordena a correção cega: nunca sai da API' },
     consultas: ({ escolaId, titularId }) => [
-      sql`select ${selectColumns('id', 'ano_letivo_id', 'turma_id', 'artefato_id', 'avaliativa', 'estado', 'aplicada_em', 'encerrada_em', 'abre_em', 'fecha_em', 'duracao_min', 'embaralhar_questoes', 'embaralhar_alternativas', 'segunda_chamada_de', 'modo', 'versoes')} from atividade_aplicada t where t.escola_id = ${escolaId} and t.aplicada_por = ${titularId}`,
+      sql`select ${selectColumns('id', 'ano_letivo_id', 'turma_id', 'artefato_id', 'avaliativa', 'estado', 'aplicada_em', 'encerrada_em', 'abre_em', 'fecha_em', 'duracao_min', 'embaralhar_questoes', 'embaralhar_alternativas', 'segunda_chamada_de', 'modo', 'versoes', 'mostrar_rubrica', 'correcao_cega')} from atividade_aplicada t where t.escola_id = ${escolaId} and t.aplicada_por = ${titularId}`,
     ],
   },
   validacao_do_lote: {
@@ -671,12 +706,19 @@ export class LeituraDoTitular {
 }
 
 /**
- * A correção de lote que o professor não aprovou (nem aprovou e depois substituiu: essa leva os números) sai só com o estado dele: as colunas dos números e do diagnóstico saem do
- * JSON, e não como `null`, para o arquivo não dizer nem "tem diagnóstico, escondido".
+ * A correção que o professor não aprovou sai só com o estado dela: na do lote (a que ele aprovou e depois substituiu leva os números), saem os números e o diagnóstico; na da discursiva pendente, o nível, a devolutiva e as marcas
+ * dela. As colunas saem do JSON, e não como `null`, para o arquivo não dizer nem "tem diagnóstico, escondido".
  */
 function semNulosDaCorrecao(tabela: string, linha: Record<string, unknown>): Record<string, unknown> {
-  // Só a linha do aluno (a que tem `situacao`) passa por aqui: a do professor que abriu o destaque não leva nenhum dos números.
-  if (tabela !== 'correcao' || !('situacao' in linha) || linha['situacao'] === 'aprovada_pelo_professor' || linha['situacao'] === 'substituida_por_nova_correcao') return linha
-  const { acertos: _a, total: _t, em_branco: _e, por_habilidade: _p, destaques: _d, corrigida_em: _c, ...resto } = linha
-  return resto
+  // Só a linha do aluno (a que tem `situacao`) passa por aqui: a de quem abriu o destaque ou corrigiu a discursiva é só o ato.
+  if (!('situacao' in linha)) return linha
+  if (tabela === 'correcao' && linha['situacao'] !== 'aprovada_pelo_professor' && linha['situacao'] !== 'substituida_por_nova_correcao') {
+    const { acertos: _a, total: _t, em_branco: _e, por_habilidade: _p, destaques: _d, corrigida_em: _c, ...resto } = linha
+    return resto
+  }
+  if (tabela === 'correcao_discursiva' && linha['situacao'] !== 'aprovada_pelo_professor') {
+    const { niveis: _n, devolutiva: _d, cega: _g, corrigida_em: _c, aprovada_em: _a, ...resto } = linha
+    return resto
+  }
+  return linha
 }

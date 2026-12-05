@@ -551,6 +551,30 @@ folha_resposta      → escola*, anoLetivo*, atividadeAplicada*, aluno*, versao*
 recusa a mudança de `modo` e de `versoes` depois do INSERT: as versões e as folhas gravadas valem pelo modo e pelas versões do
 aplicar. A segunda chamada é outra aplicação.
 
+## Discursiva e redação
+
+**O que a migration 0075 cria (discursiva-e-redacao, 1.0).** O desenho é o da Tech Spec da F6c, seção 3; as colunas, tabelas
+e checks estão em `packages/core/src/db/schema/discursiva.ts` e a migration em `packages/core/drizzle/0075_discursiva_e_redacao.sql`.
+
+```
+atividade_aplicada   + mostrarRubrica (padrão sim), correcaoCega (padrão sim), sementeDaCega (default do banco; nunca sai da API)
+resposta_discursiva  → escola*, anoLetivo*, atividadeAplicada*, aluno*, numero* (1 a 20), texto* (≤ 5.000), sequencia*,
+                       respondidaEm*                                                  — uma por aluno e número
+correcao_discursiva  → escola*, anoLetivo*, atividadeAplicada*, aluno*, numero* (1 a 20), versao*, niveis? (um por
+                       critério), devolutiva? (≤ 3.000), cega*, corrigidaPor*, corrigidaEm*, aprovadaEm?, validacao?
+correcao             total passa a aceitar 0 (a atividade só discursiva)
+```
+
+- **O juízo é de uma pessoa (D55).** `corrigidaPor` é obrigatório e é professor ou coordenação da escola (gatilho, sem FK, para
+  o id ficar depois da eliminação). Não há nota, conceito, total nem texto de IA.
+- **Versões.** Uma pendente por resposta (índice único parcial). A aprovada não muda nem sai enquanto a tentativa existe
+  (gatilho); o que muda é uma versão nova.
+- **Aprovação (D56).** A versão aprovada aponta para a validação da mesma escola e da mesma aplicação (FK composta), e a
+  validação do lote só entra com toda resposta não vazia dos alunos do lote corrigida (gatilho). Sem linha, ou só com espaço,
+  tabulação e quebra de linha, é em branco.
+- **Ciclo de vida.** As duas são trabalho do aluno: saem com a tentativa no expurgo do ano e na eliminação, e entram no arquivo
+  do titular (`docs/lgpd.md`).
+
 ## Agentes
 
 ```
@@ -693,7 +717,7 @@ ExtensaoDeTempo*   → escola*, anoLetivo*, atividadeAplicada*, aluno? (nulo é 
 ConvocadoDaSegundaChamada* → escola*, anoLetivo*, atividadeAplicada*, aluno*
 SaidaDaAba*        → escola*, anoLetivo*, atividadeAplicada*, aluno*, chave* (uuid v4)   — sem id e sem horário (D70)
 RespostaAtividade* → escola*, anoLetivo*, atividadeAplicada*, aluno*, questao* (1..20), alternativa* (0..3)
-Correcao*          → escola*, anoLetivo*, entrega* (lote), atividadeAplicada*, aluno*, acertos*, total*, emBranco*,
+Correcao*          → escola*, anoLetivo*, entrega* (lote), atividadeAplicada*, aluno*, acertos*, total* (0 a 20), emBranco*,
                      porHabilidade*, destaques*, destaqueAbertoEm?, destaqueAbertoPor?
 ValidacaoDoLote*   → escola*, anoLetivo*, entrega*, atividadeAplicada*, apresentado*, aberto*, confirmadaPor*,
                      confirmadaEm*

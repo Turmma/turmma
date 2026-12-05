@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { check, foreignKey, jsonb, pgTable, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { check, foreignKey, jsonb, pgTable, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import type { DestaquesAbertos, LoteApresentado } from '@educa/shared'
 import { atividadeAplicada } from './atividade-aplicada.js'
 import { entrega } from './entrega.js'
@@ -31,6 +31,9 @@ import { escola } from './escola.js'
  * - `confirmada_por` é conferido pelo gatilho `validacao_do_lote_confirmada_por_da_equipe` (a função
  *   `exigir_equipe_da_escola`, da 0023: professor ou coordenação da escola), sem FK: a eliminação do professor não apaga
  *   quem confirmou.
+ * - **Nem com discursiva por corrigir** (discursiva-e-redacao, 1.0): o gatilho `validacao_do_lote_discursivas_corrigidas`
+ *   (0075) recusa a validação enquanto houver resposta discursiva não vazia de aluno do lote sem linha em
+ *   `correcao_discursiva`.
  * - Não se altera nem se apaga: nenhuma rota faz `update` ou `delete` aqui.
  */
 export const validacaoDoLote = pgTable(
@@ -60,6 +63,8 @@ export const validacaoDoLote = pgTable(
       foreignColumns: [atividadeAplicada.escolaId, atividadeAplicada.anoLetivoId, atividadeAplicada.id],
     }),
     uniqueIndex('validacao_do_lote_uma_por_lote').on(tabela.escolaId, tabela.entregaId),
+    // O alvo da FK de `correcao_discursiva` (discursiva-e-redacao, 1.0): a versão aprovada aponta para a validação da própria aplicação.
+    unique('validacao_do_lote_escola_id_aplicacao_unico').on(tabela.escolaId, tabela.id, tabela.atividadeAplicadaId),
     check(
       'validacao_do_lote_formato',
       sql`jsonb_typeof(${tabela.apresentado}) = 'object' and coalesce(jsonb_typeof(${tabela.apresentado} -> 'resumo'), '') = 'object' and coalesce(jsonb_typeof(${tabela.apresentado} -> 'destaques'), '') = 'array' and jsonb_typeof(${tabela.aberto}) = 'array'`,

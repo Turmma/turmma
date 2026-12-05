@@ -328,6 +328,7 @@ export { convocadoDaSegundaChamada, extensaoDeTempo, indisponibilidade, pulsoDaA
 export { folhaResposta, versaoDaProva } from './db/schema/prova-no-papel.js'
 export { gabaritoCorrigido } from './db/schema/gabarito-corrigido.js'
 export { contestacaoDeQuestao } from './db/schema/contestacao-de-questao.js'
+export { correcaoDiscursiva, respostaDiscursiva } from './db/schema/discursiva.js'
 export type { ModoDaAplicacao } from './db/schema/atividade-aplicada.js'
 export { contaExterna, PROVEDORES_EXTERNOS } from './db/schema/conta-externa.js'
 export type { ProvedorExterno } from './db/schema/conta-externa.js'

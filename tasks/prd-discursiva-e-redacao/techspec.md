@@ -67,7 +67,11 @@ correcao              check de contagem aceita total = 0 (NOT VALID e depois VAL
 `correcao_discursiva_corrigida_por_da_equipe` (como `correcao_destaque_aberto_por_da_equipe`);
 `correcao_discursiva_aprovada_imutavel` (`update` e `delete`; o `delete` passa sem a tentativa, a cascata do expurgo e da
 eliminação); `validacao_do_lote_discursivas_corrigidas` (toda resposta não vazia do lote
-corrigida). Leem por `escola_id` e id, como os da `0023`. Migration `0075`, aditiva.
+corrigida). Leem por `escola_id` e id, como os da `0023`. Migration `0075`, aditiva. No gatilho da validação, "do lote" é o
+aluno com `correcao` naquela entrega, e vazia é a resposta sem nenhum caractere além de espaço, tabulação e quebra de linha
+(`texto ~ '\S'`): o que o serviço tratar como em branco (§5.5) não pode ser mais largo que isso (1.0, 05/12). Como a versão aprovada aponta
+para a validação e não se apaga, a validação não sai antes da tentativa: a limpeza de teste (`sessao.fixture.ts`) a apaga depois dela. `respostaDiscursiva` e `correcaoDiscursiva`
+entram em `tools/guardas/tabelas-do-nucleo.mjs`.
 
 ## 4. API
 
@@ -136,7 +140,7 @@ id inexistente.
 | Auditoria | reabertura; aprovação já audita |
 | Provedor externo | nenhum (§7b) |
 | Retenção | `trabalho_do_aluno` (`classificacao.ts`), em cascata com a tentativa no expurgo e na eliminação |
-| Arquivo do titular | as duas tabelas; toda versão aprovada (a substituída também), a pendente como "em validação pelo professor", sem conteúdo; sem `corrigida_por` (D85), que entra no arquivo do professor |
+| Arquivo do titular | as duas tabelas; toda versão aprovada (a substituída também), a pendente como "em validação pelo professor", sem conteúdo; sem `corrigida_por` (D85), que entra no arquivo do professor. **Entra na 1.0, com a migration** (divergência da 1.0, 05/12): `architecture.test.ts` reprova tabela com `entra: true` sem leitura, e a classificação entra na tarefa que cria a tabela, como nas 1.0 da `0068`, `0070` e `0073`. Molde: `correcao` em `leitura-do-titular.ts` (duas ligações, `situacao` derivada, `case` por estado). `resposta_discursiva`: ligação `aluno_id`; nas duas versões; fora `escola_id` e `aluno_id`. `correcao_discursiva`: ligações `aluno_id` e `corrigida_por`; pelo aluno, nas duas versões (a devolutiva é texto do professor ao aluno, exceção declarada como a `justificativa` da contestação), `situacao` derivada (`aprovada_pelo_professor` com `aprovada_em` preenchido, `em_validacao_pelo_professor` sem ele, cada estado nomeado, sem `else`), `id`, `ano_letivo_id`, `atividade_aplicada_id`, `numero` e `versao` sempre, e `niveis`, `devolutiva`, `cega`, `corrigida_em`, `aprovada_em` só na aprovada, nem no `select` da pendente; pelo `corrigida_por`, só o ato (`id`, `atividade_aplicada_id`, `corrigida_em`), sem aluno, nível nem devolutiva; fora `escola_id`, `aluno_id`, `corrigida_por` (`OUTRA_PESSOA`) e `validacao_id` (registro interno da validação do lote). `atividade_aplicada`: `mostrar_rubrica` e `correcao_cega` entram no arquivo de quem aplicou, como `embaralhar_*`; `semente_da_cega` vai em `fora` (nunca sai da API). A 10.4 passa a conferir que o arquivo segue certo com as versões gravadas pelas rotas da 9.0 |
 | Autorização por objeto | §6; as rotas novas na `matriz.test.ts` |
 | DTO de saída | os da §4; nunca `semente_da_cega`, nem aluno na correção cega |
 
@@ -158,7 +162,9 @@ Proibido à IA (D55). Garantias:
 - (b) Ponta a ponta com o adaptador falso e uma frase sentinela (casos no `cenarios.md` §4): a sentinela não está em
   `execucao_agente`, no log, no `apresentado` nem no relatório.
 - (c) `corrigida_por NOT NULL` com o gatilho da equipe: não há linha sem pessoa. O `mvp-tables.int.test.ts` aceita a coluna
-  `devolutiva` só em `correcao_discursiva`, pelo nome; o resto da expressão proibida fica igual.
+  `devolutiva` só em `correcao_discursiva`, pelo nome, e `mostrar_rubrica` só em `atividade_aplicada`, pelo nome e conferindo
+  que é `boolean` (a aplicação mostra ou não a rubrica ao aluno: não é juízo sobre texto; uma coluna com esse nome de outro tipo, ou
+  noutra tabela, reprova); o resto da expressão proibida fica igual (divergência da 1.0, 05/12).
 - (d) **Nenhuma tela mostra o que a IA não fez:** com `total = 0` não há resumo de acerto, "0 de 0", nem a assinatura ou o texto
   da correção por IA (resultado do aluno, Aprovar, histórico do destaque, "Como estou indo"), e esse lote sai do histórico e da
   memória; a parte discursiva leva só a assinatura do professor; o artefato à mão não leva `AgentSignature`.
@@ -175,7 +181,7 @@ A aprovação humana é a do lote (D56).
 | Manhã de segunda | pior caso: os 2.100 alunos do `prova-online.js` em redação, até 6 gravações por minuto cada (cerca de 210 req/s; 420 no último minuto), corpo ≤ 20 KB; abaixo de `LIMITE_REQ_USUARIO_MIN`, de `LIMITE_REQ_ESCOLA_MIN` e do corpo global (1 MB, sem mudar) |
 | Fila e rate limit | caminho quente da prova; sem fila; o limite global por usuário e escola; a reabertura recorrige no request |
 | Corridas | `cenarios.md` §3, com ordem forçada e mutação; a trava de cada uma está na §5 |
-| Índices | os únicos começam pela escola; `correcao_discursiva (escola, aplicação, numero)` para a correção |
+| Índices | os únicos começam pela escola; `correcao_discursiva (escola, aplicação, numero)` para a correção; e, para o arquivo do titular, `resposta_discursiva (escola, aluno)`, `correcao_discursiva (escola, aluno)` e `(escola, corrigida_por)` (regra 80, item 8; 1.0, 05/12) |
 | Migration e volta | nada reescreve a tabela; o preenchimento da semente roda no `migrar`, fora do horário, como a `0049`; o insert antigo funciona. O código anterior não lê `discursivas` nem `total = 0`; sem pouso (Joaquim): o runbook ganha "Voltar o código depois da F6c" (apagar antes as atividades com discursiva). **Só com dado sintético:** antes da primeira escola real, tolerância ou pouso (`TODO.md`) |
 | Erro que não diz se gravou | "pode ter gravado"; o texto fica no espelho e a tela repete com recuo (`sequencia` e upsert) |
 | Métrica e alerta | a rota do texto entra no `prova-put-p95.yaml` e no parágrafo "Salvamento de resposta de prova lento" do runbook |

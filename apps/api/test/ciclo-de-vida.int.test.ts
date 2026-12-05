@@ -517,6 +517,55 @@ describe('ciclo de vida da conta: desativação, limpeza da conta global e elimi
     expect((await bancada.pool.query('select gabarito_corrigido_id from contestacao_de_questao where escola_id = $1 and aluno_id = $2', [escolaId, alunos[1]])).rows).toEqual([{ gabarito_corrigido_id: corrigido }])
   })
 
+  it('a discursiva (discursiva-e-redacao, 1.0): eliminar o aluno apaga o texto e as correções dele, as aprovadas também; as do colega ficam; eliminar quem corrigiu mantém a correção, só com o id', async () => {
+    const a = await montarEscolaComTurma(api, bancada)
+    const escolaId = a.coordenacao.escolaId
+    const equipe = a.coordenacao.usuarioId
+    const artefato = (await bancada.pool.query<{ id: string }>(
+      `insert into artefato (escola_id, ano_letivo_id, turma_id, disciplina_id, tipo, titulo, conteudo, criado_por) values ($1, $2, $3, $4, 'atividade_objetiva', 'Redação sintética', '{"tipo":"atividade_objetiva","questoes":[]}'::jsonb, $5) returning id`,
+      [escolaId, a.anoLetivoId, a.turma, a.quimica, equipe],
+    )).rows[0]?.id
+    const aplicada = (await bancada.pool.query<{ id: string }>('insert into atividade_aplicada (escola_id, ano_letivo_id, turma_id, artefato_id, avaliativa, aplicada_por) values ($1, $2, $3, $4, true, $5) returning id', [escolaId, a.anoLetivoId, a.turma, artefato, equipe])).rows[0]?.id
+    const professora = await pessoa(escolaId)
+    // O lote aprovado, com o registro da validação: as versões aprovadas apontam para ele.
+    const lote = (await bancada.pool.query<{ id: string }>("insert into entrega (escola_id, ano_letivo_id, turma_id, funcao, tipo, atividade_aplicada_id) values ($1, $2, $3, 'correcao_de_objetiva', 'lote_de_correcao', $4) returning id", [escolaId, a.anoLetivoId, a.turma, aplicada])).rows[0]?.id
+    const validacaoId = (await bancada.pool.query<{ id: string }>(
+      `insert into validacao_do_lote (escola_id, ano_letivo_id, entrega_id, atividade_aplicada_id, apresentado, aberto, confirmada_por) values ($1, $2, $3, $4, '{"resumo":{},"destaques":[]}', '[]', $5) returning id`,
+      [escolaId, a.anoLetivoId, lote, aplicada, equipe],
+    )).rows[0]?.id
+    await bancada.pool.query("update entrega set estado = 'aprovada', decidida_por = $2, decidida_em = now() where id = $1", [lote, equipe])
+    const alunos = [await alunoComMatricula(escolaId, `RA${randomBytes(4).toString('hex')}`), await alunoComMatricula(escolaId, `RA${randomBytes(4).toString('hex')}`)] as const
+    for (const alunoId of alunos) {
+      await bancada.pool.query("insert into vinculo (escola_id, ano_letivo_id, usuario_id, turma_id, papel, estado, criado_por, decidido_em) values ($1, $2, $3, $4, 'aluno', 'confirmado', $5, now())", [escolaId, a.anoLetivoId, alunoId, a.turma, equipe])
+      const base = [escolaId, a.anoLetivoId, aplicada, alunoId]
+      await bancada.pool.query('insert into tentativa_atividade (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id) values ($1, $2, $3, $4)', base)
+      await bancada.pool.query("insert into resposta_discursiva (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, numero, texto) values ($1, $2, $3, $4, 1, 'Texto sintético do aluno')", base)
+      for (const [versao, aprovada] of [[1, true], [2, true], [3, false]] as const) {
+        await bancada.pool.query(
+          `insert into correcao_discursiva (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, numero, versao, niveis, devolutiva, cega, corrigida_por, aprovada_em, validacao_id)
+           values ($1, $2, $3, $4, 1, $5, '{1}', 'Devolutiva sintética', true, $6, ${aprovada ? 'now()' : 'null'}, $7)`,
+          [...base, versao, professora.usuarioId, aprovada ? validacaoId : null],
+        )
+      }
+    }
+    const linhasDe = async (alunoId: string): Promise<number[]> => {
+      const total = async (tabela: string): Promise<number> => Number((await bancada.pool.query<{ total: string }>(`select count(*) as total from ${tabela} where escola_id = $1 and aluno_id = $2`, [escolaId, alunoId])).rows[0]?.total)
+      return [await total('resposta_discursiva'), await total('correcao_discursiva')]
+    }
+    expect(await linhasDe(alunos[0])).toEqual([1, 3])
+    expect((await bancada.pool.query('select count(*)::int as total from correcao_discursiva where escola_id = $1 and validacao_id = $2', [escolaId, validacaoId])).rows).toEqual([{ total: 4 }])
+
+    await pela(a.coordenacao, () => servico.eliminar(alunos[0]))
+    expect(await linhasDe(alunos[0])).toEqual([0, 0])
+    expect(await linhasDe(alunos[1])).toEqual([1, 3])
+
+    await pela(a.coordenacao, () => servico.eliminar(professora.usuarioId))
+    expect(await contar('usuario', escolaId, professora.usuarioId)).toBe(0)
+    expect((await bancada.pool.query('select versao, corrigida_por from correcao_discursiva where escola_id = $1 order by versao', [escolaId])).rows).toEqual(
+      [1, 2, 3].map((versao) => ({ versao, corrigida_por: professora.usuarioId })),
+    )
+  })
+
   it('na transação de quem chama (F3, tarefa 1.0): eliminar e desativar entram nela; a falha de quem chama depois desfaz as duas, com a conta e a auditoria; sem falha, saem no commit dela', async () => {
     const escolaId = await bancada.escola()
     const paula = await pessoa(escolaId)
