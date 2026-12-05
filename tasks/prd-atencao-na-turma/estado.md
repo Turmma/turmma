@@ -1,11 +1,13 @@
 # Estado da execução — atencao-na-turma
 
 ## Agora
-- **Espero:** o `RELATÓRIO` da linha 1, tarefa 7.0 (grande), 1ª tentativa, desde 05/12 03:22; o da linha 2, tarefa 10.0 (grande), 1ª tentativa, desde 03:22; o da linha 3, correção `lista-da-virada-em-laco-aninhado` (medir `ListaRepository.daVirada` e reescrever se confirmar; urgente do infra-guardian na correção transferencia-501), desde 03:22.
-- **Devo ainda:** o encontro de cada uma; o veredito da esteira em `e9b3f870` (6.0) e `1eff62ea` (correção transferencia-501) no próximo encontro; depois, 11.0 e 12.0 (esperam 7.0 e 10.0).
-- **Base:** `spec/atencao-na-turma` em `1eff62ea`
+- **Espero:** o `RELATÓRIO` da linha 2, tarefa 10.0 (grande), 1ª tentativa, desde 05/12 03:22. Linhas 1 e 3 ociosas: nada parte antes da 10.0. A Mesa 2 mandou `DIVERGÊNCIA` (desenho, RF2: linha de origem da ficha x techspec §4/§9; `.processo/ordens/10_task-divergencia-origem-da-ficha.md` na L2); o `Arquiteto` deu detalhe (texto da origem sem o 'desde'; techspec §9, cenarios e interface 1.7 registrados sem commit na L2), e a observação foi ao Implementador 2 junto com a r1. A ordem r1 já está com o Implementador 2 e não mexe nesse texto.
+- **Devo ainda:** o encontro da 10.0; o veredito da esteira em `9f5a961b` e `4006f70f` no próximo encontro; depois, 11.0 e 12.0 (esperam só a 10.0).
+- **Base:** `spec/atencao-na-turma` em `4006f70f`
 
 ## Concluídas
+- 7.0 (L1), encontro em 05/12 ~05:00, 1ª tentativa, 2 rodadas, commit `16ea4c61`; spec em `4006f70f`.
+- correção `lista-da-virada-em-laco-aninhado` (L3), encontro em 05/12 ~04:50, 2 rodadas, commit `e94de774`; causa: `daVirada` em laços aninhados sem a escola na estatística (2.098 ms com 6.000 → 33 ms). Spec em `9f5a961b`. Esteira verde em `1eff62ea` (cobre a 6.0).
 - correção `transferencia-501-estoura-prazo-na-esteira` (L2), encontro em 05/12 03:20, commit `c7b61923`; causa: leitura dos aprovados quadrática com a escola fora da estatística (1,3 s → 1,6 ms com 3.000); não provado por que no runner passou de 2 s. Spec em `1eff62ea`.
 - 6.0 (L1), encontro em 05/12 03:15, 1ª tentativa, 2 rodadas, commit `3d86cbe6`; spec em `e9b3f870`. Esteira verde em `3df2b6b` (5.0).
 - 5.0 (L1), encontro em 05/12, 1ª tentativa (test-engineer reprovou na 1ª rodada; correção de portão `bdecb2d2` no meio), commit `3c08abf2`; spec em `3df2b6b2`.
