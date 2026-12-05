@@ -708,7 +708,8 @@ habilidade, a evolução da turma em Hoje sem nome e o piso de 3 na tela projeta
 diagnóstico (D60).
 
 **Pronto quando:** o professor vê em Turmas quem precisa de atenção, pelo indicador da D88, com o motivo e o caminho de
-contestação, e a API de Hoje não devolve nome de aluno.
+contestação da questão (D88, item 7), e a API de Hoje não devolve nome de aluno. "Não enviou" e a habilidade classificada
+errada ficam sem contestação no sistema até o piloto (D88, revista em 05/12/2026).
 
 ## F6c — `discursiva-e-redacao` [ ]
 **Depende de:** F6 · constrói-se antes da F6b
@@ -1020,7 +1021,8 @@ e garanta **processamento no Brasil para conversa de aluno** (D62), a **avaliaç
 do `TODO.md`. Somam-se: **RIPD**, **AIA das funcionalidades de alto risco** que o piloto usar,
 **aviso de privacidade em linguagem de faixa etária**, **canal de notificação** funcionando, e
 o **parecer sobre o art. 24 do ECA Digital** — se a leitura ampla prevalecer, aluno de até 16
-anos só entra com conta de responsável vinculada (`docs/regulacao.md` 2.2). Soma-se também a **prova de posse do
+anos só entra com conta de responsável vinculada (`docs/regulacao.md` 2.2). Soma-se o **parecer sobre a contestação** de
+"Não enviou" e da habilidade classificada errada em "Precisa de atenção" (D88 revista em 05/12/2026). Soma-se também a **prova de posse do
 e-mail** antes de uma conta de professor cruzar escolas (D71 revista em 25/09/2026), com o teste de que
 `convites/consultar` e `/aceitar` respondem igual para e-mail com e sem conta, e de que a senha definida pelo link de
 uma escola não abre a conta no convite de outra. O piloto do 1º semestre de 2027

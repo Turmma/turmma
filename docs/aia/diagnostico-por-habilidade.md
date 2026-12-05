@@ -539,6 +539,8 @@ ranking, e nada novo é gravado de onde tirá-los (D45, D64).
 A ficha mostra ao professor as contestações do aluno, sem a justificativa e sem quem decidiu (`ficha.int.test.ts`, "a
 recusada: a ficha traz a situação e as datas…"). **[advogado]** Se isto basta como caminho de contestação da D60 e como
 revisão do art. 20, e que canal a escola dá ao que fica de fora.
+Decisão do Joaquim em 05/12/2026 (D88, revista): a F6e e o MVP seguem sem contestação no sistema para o que esta tabela
+deixa de fora; o canal sai desse parecer, antes do primeiro aluno real.
 
 ## Etapa 5 — Validação e auditoria da equidade
 
