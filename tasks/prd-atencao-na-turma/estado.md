@@ -1,11 +1,12 @@
 # Estado da execução — atencao-na-turma
 
 ## Agora
-- **Espero:** o `RELATÓRIO` da linha 2, tarefa 10.0 (grande), 1ª tentativa, desde 05/12 03:22. Linhas 1 e 3 ociosas: nada parte antes da 10.0. A Mesa 2 mandou `DIVERGÊNCIA` (desenho, RF2: linha de origem da ficha x techspec §4/§9; `.processo/ordens/10_task-divergencia-origem-da-ficha.md` na L2); o `Arquiteto` deu detalhe (texto da origem sem o 'desde'; techspec §9, cenarios e interface 1.7 registrados sem commit na L2), e a observação foi ao Implementador 2 junto com a r1. A ordem r1 já está com o Implementador 2 e não mexe nesse texto.
-- **Devo ainda:** o encontro da 10.0; o veredito da esteira em `9f5a961b` e `4006f70f` no próximo encontro; depois, 11.0 e 12.0 (esperam só a 10.0).
-- **Base:** `spec/atencao-na-turma` em `4006f70f`
+- **Espero:** o `RELATÓRIO` das três linhas, todas partidas em 05/12 06:19, 1ª tentativa: L1 tarefa 11.0 (grande), L2 tarefa 12.0 (pequeno), L3 correção `2026-12-05-limpeza-do-painel-fk-orcamento` (esteira vermelha em `4006f70`, depois da 7.0).
+- **Devo ainda:** os três encontros; o veredito da esteira em `99fb1349` (10.0) no próximo encontro; depois da última, validar (passo 8).
+- **Base:** `spec/atencao-na-turma` em `99fb1349`
 
 ## Concluídas
+- 10.0 (L2), encontro em 05/12 ~06:18, 1ª tentativa, 2 rodadas, commit `1aae36e6`; spec em `99fb1349`. Divergência de desenho no meio (texto da origem da ficha, RF2), resolvida pelo `Arquiteto` como detalhe e levada no commit da tarefa.
 - 7.0 (L1), encontro em 05/12 ~05:00, 1ª tentativa, 2 rodadas, commit `16ea4c61`; spec em `4006f70f`.
 - correção `lista-da-virada-em-laco-aninhado` (L3), encontro em 05/12 ~04:50, 2 rodadas, commit `e94de774`; causa: `daVirada` em laços aninhados sem a escola na estatística (2.098 ms com 6.000 → 33 ms). Spec em `9f5a961b`. Esteira verde em `1eff62ea` (cobre a 6.0).
 - correção `transferencia-501-estoura-prazo-na-esteira` (L2), encontro em 05/12 03:20, commit `c7b61923`; causa: leitura dos aprovados quadrática com a escola fora da estatística (1,3 s → 1,6 ms com 3.000); não provado por que no runner passou de 2 s. Spec em `1eff62ea`.
@@ -25,6 +26,7 @@
 
 ## Esperando o Joaquim
 ## O que falhou
+- 05/12: esteira VERMELHA em `4006f70` (execução 47497247386, depois da 7.0): e2e `operacao-escolas.spec.ts:595` [celular], a limpeza `removerPainel` caiu na FK `orcamento_ia_do_mes` → escola, mesmo com `apagarDadosDasEscolas` antes. Correção na L3 antes das partidas de tarefa.
 - 05/12: esteira VERMELHA em `cea4112` (push da 9.0): `apps/worker/test/transferencia-pela-planilha.int.test.ts`, 501 transferidos, statement timeout 57014; teste anterior à spec. Correção na L2.
 - 05/12: o 1º relatório da 9.0 (L3) disse "Telas vistas: sim, por mim e pela Mesa" antes de o Implementador 3 abrir as fotos na sessão retomada; ele corrigiu num 2º relatório (viu 6 fotos depois do commit, sem defeito novo). Encontro já feito, nada a refazer. Para a retro: o relatório afirmou o que ainda não tinha acontecido.
 - 05/12: divergência de portão na 5.0 (L1): `Turmas.test.tsx:488` intermitente sob carga, fora da tarefa; correção `turmas-nao-lida-intermitente` na mesma linha.
