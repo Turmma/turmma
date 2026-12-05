@@ -63,13 +63,13 @@
   - [x] 9.5 `docs/interface.md` 1.7 (Alunos)
   - [x] 9.6 Testes: tela, e2e contra a API real
 
-- [ ] **10.0 — A ficha do aluno, em `Sheet`, pelos dois caminhos**
-  - [ ] 10.1 Leitura da ficha na web
-  - [ ] 10.2 `FichaDoAluno` com as quatro seções e a linha da origem
-  - [ ] 10.3 O nome vira botão nas duas seções; a ficha no estado, nunca no endereço
-  - [ ] 10.4 Foco ao fechar; a troca de escola (D87) fecha a ficha
-  - [ ] 10.5 `docs/interface.md` 1.7 (ficha)
-  - [ ] 10.6 Testes: estados, e2e pelos dois caminhos e com o transferido
+- [x] **10.0 — A ficha do aluno, em `Sheet`, pelos dois caminhos**
+  - [x] 10.1 Leitura da ficha na web
+  - [x] 10.2 `FichaDoAluno` com as quatro seções e a linha da origem
+  - [x] 10.3 O nome vira botão nas duas seções; a ficha no estado, nunca no endereço
+  - [x] 10.4 Foco ao fechar; a troca de escola (D87) fecha a ficha
+  - [x] 10.5 `docs/interface.md` 1.7 (ficha)
+  - [x] 10.6 Testes: estados, e2e pelos dois caminhos e com o transferido
 
 - [ ] **11.0 — Hoje › "Acerto por habilidade" lê `/evolucao`**
   - [ ] 11.1 Leitura de `/evolucao` na web

@@ -100,18 +100,20 @@ interface SectionHeaderProps {
   readonly nivel?: HeadingLevel
   /** O id do título, para a `section` de quem usa apontar para ele com `aria-labelledby`. */
   readonly id?: string
+  /** O título em si, para quem precisa levar o foco a ele (quando o botão que o tinha sai da tela). Com ele, o título aceita foco por código, sem virar parada do Tab. */
+  readonly refDoTitulo?: Ref<HTMLHeadingElement>
   readonly apoio?: string
   /** No máximo uma ação à direita, em `discreto` ou `secundario`. */
   readonly acao?: ReactNode
 }
 
 /** O cabeçalho de uma seção dentro da tela: título de cartão (16 px, peso 600), uma linha de apoio e, à direita, uma ação. */
-export function SectionHeader({ titulo, nivel = 2, id, apoio, acao }: SectionHeaderProps) {
+export function SectionHeader({ titulo, nivel = 2, id, refDoTitulo, apoio, acao }: SectionHeaderProps) {
   const Titulo = `h${nivel}` as const
   return (
     <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">
       <div className="min-w-0">
-        <Titulo {...(id === undefined ? {} : { id })} className="text-base leading-snug font-semibold break-words text-tinta">
+        <Titulo {...(id === undefined ? {} : { id })} {...(refDoTitulo === undefined ? {} : { ref: refDoTitulo, tabIndex: -1 })} className="text-base leading-snug font-semibold break-words text-tinta">
           {titulo}
         </Titulo>
         {apoio !== undefined && <p className="mt-0.5 text-sm break-words text-sutil">{apoio}</p>}

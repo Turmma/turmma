@@ -265,6 +265,12 @@ test.describe('do sino à tela', () => {
     await expect(page.getByRole('region', { name: 'Pedidos de nome' })).toContainText('Ana Sintética do sino', { timeout: SCREEN_TIMEOUT_MS })
     // "Precisam de atenção" (atencao-na-turma, 9.0) é da API de verdade: a semente põe na turma A alunos com a marca desta execução.
     await expect(page.getByRole('region', { name: 'Precisam de atenção' })).toContainText(emAtencao.comDoisMotivos, { timeout: SCREEN_TIMEOUT_MS })
+    // E abre e fecha a ficha de um deles (atencao-na-turma, 10.0): a ficha também não passa para a segunda, na tela ou no cache.
+    await activate(page.getByRole('region', { name: 'Precisam de atenção' }).getByRole('button', { name: `Abrir a ficha de ${emAtencao.comDoisMotivos}` }), hasTouch)
+    const fichaDaPrimeira = page.getByRole('dialog', { name: `Ficha de ${emAtencao.comDoisMotivos}` })
+    await expect(fichaDaPrimeira).toContainText('Prova de frações', { timeout: SCREEN_TIMEOUT_MS })
+    await activate(fichaDaPrimeira.getByRole('button', { name: 'Fechar' }), hasTouch)
+    await expect(fichaDaPrimeira).toHaveCount(0)
     // A primeira abre também a aba Atividades da turma A (telas do professor, 11.0), com o painel de uma atividade: a segunda não encontra a
     // lista nem o painel, na tela ou no cache.
     const atividadeDela = `Atividade da primeira ${randomUUID().slice(0, 8)}`

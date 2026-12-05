@@ -176,7 +176,8 @@ Peças: `docs/interface.md` 1.7, que cada tarefa de tela atualiza; textos e esta
 - **Ficha do aluno**: `Sheet` (folha de baixo a 360 px), aberta pelo nome em "Precisam de atenção" e em "Por aluno". **Fica no
   estado da página, nunca no endereço** (regra 50, item 7). Seções: por que está em atenção; por habilidade, com cada atividade
   ("Prova de frações, 12/11: 2 de 4"); o que enviou desde `desde`; contestações. Uma linha diz de onde vêm os números ("Das
-  correções aprovadas nas suas disciplinas, desde que o aluno entrou na turma"). Saiu da turma: só "Saiu da turma".
+  correções aprovadas nas suas disciplinas nesta turma, neste ano letivo"; sem o `desde`, que não corta o acerto: §4, "Fixado na
+  5.0"). O `desde` é dito só sob "O que enviou", a única seção que ele corta. Saiu da turma: só "Saiu da turma".
 - **Hoje › "Acerto por habilidade"** lê `/evolucao`: a barra de hoje e, recolhido, "Atividade a atividade". O ponto sem acerto diz
   "Menos de 3 alunos corrigidos"; a barra sem ponto que conte, "Nenhuma atividade com 3 ou mais alunos corrigidos".
 - **Piso (RF4)**, por `pisoDeTres` (`packages/shared`): o aviso de atenção humana ("Menos de 3 alunos precisam de um adulto"), as
@@ -198,6 +199,20 @@ aparece aqui, com o motivo."; a linha do corte é "A lista mostra os 200 primeir
 precisam de atenção.". A semente da vitrine e do e2e é `e2e/support/atencao-db.ts`: como a professora da vitrine dá Química no
 Ensino Médio, ela ganha uma turma de Matemática do 7º ano, com três listas aprovadas (duas em EF07MA01 e a "Prova de frações",
 em EF07MA08, que parte dos alunos não enviou) e um aluno transferido.
+
+**Fixado na 10.0** (a ficha): a chave da consulta é `['desempenho', 'ficha', turmaId, alunoId]`, com `gcTime: 0`. O nome é um botão
+sublinhado de 44 px, também o de quem saiu da turma em "Por aluno"; o painel se chama "Ficha de <nome>". O aluno aberto mora no
+estado da aba, e a troca de sessão (`aoTrocarDeSessao`, D87) ou de turma o fecha. Ao fechar, o foco volta ao nome; com ele fora da
+tela, ao título da seção de onde veio (`SectionHeader` ganha `refDoTitulo`); sem a seção, ao título "Acesso dos alunos". A falha da
+leitura, também a da releitura com dado na tela, tira os números e mostra o `ErrorState` do catálogo; "Tentar de novo" leva o foco
+ao conteúdo do painel. Em "Precisam de atenção", "Tentar de novo" passa a levar o foco ao título da seção e a aproveitar a leitura
+que está no ar, como a releitura que a senha provisória pede. A ficha mostra o critério da regra (sem a frase da origem, que está no alto) sob "Por que está em atenção" e, sob
+"O que enviou", "Atividades desde que entrou na turma, em 02/03." (`formatDayAndMonth`), e sem entrega "Nenhuma atividade das suas
+disciplinas desde então": a linha da origem, no alto, é "Das correções aprovadas nas suas disciplinas nesta turma, neste ano
+letivo", sem o `desde` (quem saiu e voltou tem o acerto de antes em "Por habilidade"; divergência da 10.0, frontend-reviewer e
+revisor-geral da 1ª). Os textos de cada seção (vazios, envio,
+correção, situação da contestação e a linha do corte) estão em `docs/interface.md` 1.7 e em `textos-da-atencao.ts`. O e2e chega ao
+transferido em "Por aluno" pelos acertos simulados, com o id dele que a semente passa a devolver: a lista de nomes da API não o traz.
 
 ## 10. Testes
 

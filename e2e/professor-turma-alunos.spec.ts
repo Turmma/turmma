@@ -5,7 +5,7 @@ import { desempenhoSintetico, mockAssistenteApi, type AssistenteApiMock } from '
 import { semearAtencaoNaTurma, type TurmaComAtencao } from './support/atencao-db.ts'
 import { SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
 import { queryCache } from './support/query-cache.ts'
-import { principal } from './support/professor-flow.ts'
+import { activate, principal } from './support/professor-flow.ts'
 import { expect, test } from './support/profiles.ts'
 import { irPara, soOPainelDaAbaRola, VOCABULARIO_DE_NOTA } from './support/professor/scenario.ts'
 import {
@@ -18,7 +18,7 @@ import {
   type AlunoNaTurmaDeTeste,
   type EquipeDeTeste,
 } from './support/seed.ts'
-import { horizontalOverflow, seriousViolations } from './support/checks.ts'
+import { ALVO_DE_TOQUE_PRINCIPAL_PX, horizontalOverflow, seriousViolations } from './support/checks.ts'
 
 /**
  * A aba Alunos da turma aberta (telas do professor, 12.0; RF18, RF21), pela tela, nos projetos `chromebook` e `celular`: a lista
@@ -26,7 +26,7 @@ import { horizontalOverflow, seriousViolations } from './support/checks.ts'
  * isolamento e os 360 px. A sessão, a turma e os alunos são os de verdade (a lista vem de `GET /v1/turmas/:id/alunos`); o
  * desempenho aprovado é o da API simulada do Assistente. Os pedidos de nome da aba estão em `pedidos.spec.ts`, e o recomeço da
  * segunda pessoa na mesma aba, no caso de recomeço de `professor-sino.spec.ts`, o de "Precisam de atenção" (atencao-na-turma,
- * 9.0) junto. A atenção é lida sempre da API de verdade, sobre a semente de `support/atencao-db.ts`. Cada caso entra pela API e paga
+ * 9.0) junto. A atenção e a ficha do aluno (atencao-na-turma, 10.0) são lidas sempre da API de verdade, sobre a semente de `support/atencao-db.ts`. Cada caso entra pela API e paga
  * uma carga de página só: o portão reprova caso alterado acima de 15 s. Nomes e e-mails inventados pelo teste.
  */
 
@@ -156,12 +156,13 @@ test.describe('Alunos na turma aberta: a lista de nomes e os acertos', () => {
     await expect(regiaoDosAlunos(page)).toContainText('7 alunos, em ordem de nome')
   })
 
-  test('a lista de alunos não é ranking: o único controle é o menu de cada aluno da turma, sem nota, média, posição nem ordem por acerto, e cabe na tela', async ({ page }) => {
+  test('a lista de alunos não é ranking: os únicos controles são o nome, que abre a ficha, e o menu de cada aluno da turma, sem nota, média, posição nem ordem por acerto, e cabe na tela', async ({ page }) => {
     const { marca } = await abrirAbaComDesempenho(page)
-    // Não é ranking: o único controle da região é o menu "Ações" de cada aluno que está na turma (a senha provisória, 12.0), nenhum de ordem, busca ou filtro, e nenhuma palavra de nota, de média ou de posição na aba.
-    await expect(regiaoDosAlunos(page).getByRole('button')).toHaveCount(6)
+    // Não é ranking: os únicos controles da região são o nome de cada aluno, que abre a ficha (atencao-na-turma, 10.0), e o menu "Ações" de quem está na turma (a senha provisória, 12.0); nenhum de ordem, busca ou filtro, e nenhuma palavra de nota, de média ou de posição na aba.
+    await expect(regiaoDosAlunos(page).getByRole('button')).toHaveCount(13)
+    await expect(regiaoDosAlunos(page).getByRole('button', { name: /^Abrir a ficha de / })).toHaveCount(7)
     await expect(regiaoDosAlunos(page).getByRole('button', { name: /Ações$/ })).toHaveCount(6)
-    await expect(linhaDe(page, `Dora Sintética ${marca}`).getByRole('button')).toHaveCount(0)
+    await expect(linhaDe(page, `Dora Sintética ${marca}`).getByRole('button')).toHaveText([`Dora Sintética ${marca}`])
     await expect(principal(page)).not.toContainText(VOCABULARIO_DE_NOTA)
     await expect(principal(page)).not.toContainText(PALAVRAS_DE_RANKING)
     expect(await horizontalOverflow(page)).toBe(0)
@@ -268,14 +269,16 @@ const NINGUEM_EM_ATENCAO = 'Ninguém precisa de atenção agora'
 function quemPrecisa(page: Page): Promise<{ nome: string; motivos: string[] }[]> {
   return regiaoDaAtencao(page)
     .locator('ul[aria-label="Alunos que precisam de atenção"] > li')
-    .evaluateAll((itens) => itens.map((item) => ({ nome: item.querySelector(':scope > p')?.textContent ?? '', motivos: [...item.querySelectorAll(':scope > ul > li')].map((motivo) => motivo.textContent ?? '') })))
+    .evaluateAll((itens) => itens.map((item) => ({ nome: item.querySelector(':scope > div > button')?.textContent ?? '', motivos: [...item.querySelectorAll(':scope > ul > li')].map((motivo) => motivo.textContent ?? '') })))
 }
 
 /**
  * A professora de Matemática com a turma confirmada e a semente de quem precisa de atenção nela, tudo no banco: a lista que a tela mostra é a que a API calcula. O primeiro caso lê tudo da API de
  * verdade; os outros simulam o resto da casca e os acertos (`mockAssistenteApi`, que não atende `/atencao`), pelo prazo de 15 s: a leitura simulada não passa pela rede limitada do perfil.
  */
-async function prepararAtencao(opcoes: { readonly tituloDaProva?: string } = {}): Promise<{ readonly professora: EquipeDeTeste; readonly turma: AlocacaoDeTeste; readonly alunos: TurmaComAtencao; readonly marca: string }> {
+async function prepararAtencao(
+  opcoes: { readonly tituloDaProva?: string } = {},
+): Promise<{ readonly professora: EquipeDeTeste; readonly turma: AlocacaoDeTeste; readonly alunos: TurmaComAtencao & { readonly transferidoId: string }; readonly marca: string }> {
   const marca = randomUUID().slice(0, 8)
   const professora = await criarEquipeComSenha()
   const turma = await criarAlocacaoDoProfessor(professora.escolaId, professora.usuarioId, ['Matemática'])
@@ -291,8 +294,9 @@ test.describe('Alunos: "Precisam de atenção", com a API de verdade (atencao-na
     await abrirJaEntrando(page, professora, enderecoDaAba(turma))
 
     await expect(regiaoDaAtencao(page)).toContainText(alunos.soAbaixo, { timeout: SIGN_IN_TIMEOUT_MS })
-    // O controle do caso da turma alheia, abaixo: o vigia vê o pedido da atenção, e o cache a guarda com `atencao` na chave.
-    expect(lista.daAtencao).toEqual([turma.turmaId])
+    // O controle do caso da turma alheia, abaixo: o vigia vê o pedido da atenção, e o cache a guarda com `atencao` na chave. Basta que ele conste: a volta do foco à janela ou a
+    // remontagem da aba pedem a atenção outra vez sem defeito nenhum, e exigir um pedido só derrubaria o caso por isso.
+    expect(lista.daAtencao).toContain(turma.turmaId)
     expect(await daAtencaoNoCache(page)).toHaveLength(1)
     expect(await quemPrecisa(page)).toEqual([
       { nome: alunos.comDoisMotivos, motivos: ['Abaixo da metade em EF07MA01: 3 de 8, em 2 atividades', 'Não enviou: Prova de frações'] },
@@ -349,6 +353,118 @@ test.describe('Alunos: "Precisam de atenção", com a API de verdade (atencao-na
     await expect(regiaoDaAtencao(page)).toContainText(NINGUEM_EM_ATENCAO)
     await expect(regiaoDaAtencao(page)).not.toContainText(/Sintétic/)
   })
+})
+
+const nomeQueAbre = (regiao: Locator, nome: string): Locator => regiao.getByRole('button', { name: `Abrir a ficha de ${nome}` })
+const fichaDe = (page: Page, nome: string): Locator => page.getByRole('dialog', { name: `Ficha de ${nome}` })
+const corpoDa = (ficha: Locator): Locator => ficha.locator('[data-painel-miolo]')
+const fichasNoCache = async (page: Page) => (await queryCache(page)).filter((consulta) => Array.isArray(consulta.chave) && consulta.chave[1] === 'ficha')
+
+/** O que a aba tem guardado fora da memória: o endereço e os dois armazenamentos do navegador. */
+const foraDaMemoria = (page: Page): Promise<string> => page.evaluate(() => JSON.stringify({ local: { ...window.localStorage }, sessao: { ...window.sessionStorage }, endereco: window.location.href }))
+
+test.describe('Alunos: a ficha do aluno, com a API de verdade (atencao-na-turma, 10.0; RF2)', () => {
+  test('o nome em "Precisam de atenção" abre a ficha, com as quatro seções e de onde vêm os números; nada dela vai ao endereço nem ao armazenamento, e fechada ela sai do cache', async ({ page, hasTouch }) => {
+    await mockAssistenteApi(page)
+    const { professora, turma, alunos, marca } = await prepararAtencao()
+    await abrirJaEntrando(page, professora, enderecoDaAba(turma))
+    const nome = nomeQueAbre(regiaoDaAtencao(page), alunos.comDoisMotivos)
+    await expect(nome).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    const endereco = page.url()
+
+    await activate(nome, hasTouch)
+    const ficha = fichaDe(page, alunos.comDoisMotivos)
+    await expect(ficha.getByRole('heading', { level: 3 })).toHaveText(['Por que está em atenção', 'Por habilidade', 'O que enviou', 'Contestações'])
+    await expect(ficha).toContainText('Das correções aprovadas nas suas disciplinas nesta turma, neste ano letivo')
+    await expect(ficha.getByRole('list', { name: 'Motivos de atenção' }).getByRole('listitem')).toHaveText(['Abaixo da metade em EF07MA01: 3 de 8, em 2 atividades', 'Não enviou: Prova de frações'])
+    await expect(ficha.getByRole('list', { name: 'Atividades de EF07MA01' }).getByRole('listitem')).toHaveText([/^Múltiplos e divisores: lista 1, \d\d\/\d\d: 1\sde\s4$/, /^Múltiplos e divisores: lista 2, \d\d\/\d\d: 2\sde\s4$/])
+    await expect(ficha.getByRole('list', { name: 'Entregas' }).getByRole('listitem')).toHaveText([/lista 1.*Enviou em .*Correção aprovada$/, /lista 2.*Enviou em .*Correção aprovada$/, /^Prova de frações, \d\d\/\d\dNão enviou$/])
+    await expect(ficha).toContainText('Nenhuma contestação')
+    await expect(ficha).not.toContainText(VOCABULARIO_DE_NOTA)
+    await expect(ficha).not.toContainText(PALAVRAS_DE_RANKING)
+    await expect(ficha).not.toContainText(alunos.emDia)
+    // O controle da saída do cache, abaixo: aberta, a ficha está nele.
+    expect(await fichasNoCache(page)).toHaveLength(1)
+    expect(page.url()).toBe(endereco)
+    const guardado = await foraDaMemoria(page)
+    expect(guardado).not.toContain(marca)
+    expect(guardado).not.toContain('ficha')
+
+    await activate(ficha.getByRole('button', { name: 'Fechar' }), hasTouch)
+    await expect(ficha).toHaveCount(0)
+    await expect(nome).toBeFocused()
+    await expect.poll(async () => fichasNoCache(page), { timeout: 5_000 }).toEqual([])
+  })
+
+  test('o nome em "Por aluno" abre a ficha de quem se transferiu, que diz só "Saiu da turma", e o foco volta ao nome', async ({ page, hasTouch }) => {
+    const api = await mockAssistenteApi(page)
+    const { professora, turma, alunos } = await prepararAtencao()
+    // A lista de nomes da API já não traz o transferido; ele aparece em "Por aluno" enquanto os acertos ainda o trazem.
+    api.desempenho = desempenhoDe(turma.turmaId, [{ alunoId: alunos.transferidoId, nome: alunos.transferido, acertos: 1, total: 2 }])
+    await abrirJaEntrando(page, professora, enderecoDaAba(turma))
+
+    const nome = nomeQueAbre(regiaoDosAlunos(page), alunos.transferido)
+    await expect(nome).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    await activate(nome, hasTouch)
+    await expect(corpoDa(fichaDe(page, alunos.transferido))).toHaveText('Saiu da turma')
+    await page.keyboard.press('Escape')
+    await expect(nome).toBeFocused()
+  })
+
+  test('com a ficha aberta, a tela não tem violação grave de acessibilidade', async ({ page, hasTouch }) => {
+    await mockAssistenteApi(page)
+    const { professora, turma, alunos } = await prepararAtencao()
+    await abrirJaEntrando(page, professora, enderecoDaAba(turma))
+    const nome = nomeQueAbre(regiaoDaAtencao(page), alunos.comDoisMotivos)
+    await expect(nome).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    await activate(nome, hasTouch)
+    await expect(fichaDe(page, alunos.comDoisMotivos)).toContainText('Nenhuma contestação')
+    expect(await seriousViolations(page)).toEqual([])
+  })
+
+  /** A caixa de um controle, para medir o alvo de toque. */
+  async function caixaDe(controle: Locator): Promise<{ width: number; height: number }> {
+    const caixa = await controle.boundingBox()
+    if (caixa === null) throw new Error('o controle não está na tela')
+    return caixa
+  }
+
+  for (const [largura, altura] of [
+    [360, 800],
+    [1366, 768],
+  ] as const) {
+    test(`${String(largura)} × ${String(altura)} com a ficha aberta: sem rolagem de lado, o nome e o "Fechar" com 44 px, e só o painel rola`, async ({ page, hasTouch }) => {
+      await page.setViewportSize({ width: largura, height: altura })
+      await mockAssistenteApi(page)
+      const comprido = `Prova${'defraçõesequivalentes'.repeat(4)}`
+      const { professora, turma, alunos } = await prepararAtencao({ tituloDaProva: comprido })
+      await abrirJaEntrando(page, professora, enderecoDaAba(turma))
+      const nome = nomeQueAbre(regiaoDaAtencao(page), alunos.comDoisMotivos)
+      await expect(nome).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+      for (const regiao of [regiaoDaAtencao(page), regiaoDosAlunos(page)]) {
+        const alvo = await caixaDe(nomeQueAbre(regiao, alunos.comDoisMotivos))
+        expect(Math.min(alvo.width, alvo.height)).toBeGreaterThanOrEqual(ALVO_DE_TOQUE_PRINCIPAL_PX)
+      }
+
+      await activate(nome, hasTouch)
+      const ficha = fichaDe(page, alunos.comDoisMotivos)
+      await expect(ficha).toContainText('Nenhuma contestação')
+      const fechar = await caixaDe(ficha.getByRole('button', { name: 'Fechar' }))
+      expect(Math.min(fechar.width, fechar.height)).toBeGreaterThanOrEqual(ALVO_DE_TOQUE_PRINCIPAL_PX)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(largura)
+      // O título comprido e sem espaço quebra dentro do painel: nem o painel rola de lado.
+      expect(await corpoDa(ficha).evaluate((miolo) => miolo.scrollWidth - miolo.clientWidth)).toBeLessThanOrEqual(0)
+      // O que passa da altura rola no miolo do painel, com o cabeçalho e a página parados.
+      expect(await corpoDa(ficha).evaluate((miolo) => miolo.scrollHeight - miolo.clientHeight)).toBeGreaterThan(0)
+      const antes = await caixaDe(ficha.getByRole('heading', { level: 2 }))
+      const daPagina = await page.evaluate(() => window.scrollY)
+      await corpoDa(ficha).evaluate((miolo) => miolo.scrollTo(0, miolo.scrollHeight))
+      expect(await ficha.getByRole('heading', { level: 2 }).boundingBox()).toEqual(antes)
+      expect(await page.evaluate(() => window.scrollY)).toBe(daPagina)
+      // No computador a aba por trás também continua parada; a 360 px a página rola com o conteúdo da aba, como sem a ficha.
+      if (largura >= 768) expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0)
+    })
+  }
 })
 
 test.describe('Alunos: a turma de outra pessoa não lê a lista (regra 10, itens 4 e 6)', () => {

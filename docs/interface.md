@@ -490,12 +490,12 @@ atividade", leva a Criados já filtrado pela turma e pelo tipo; sem atividade, o
 - **"Precisam de atenção"** (atencao-na-turma, 9.0; RF1; D88): a frase da regra sob o título ("Quem acertou menos da
   metade numa habilidade, em ao menos 2 atividades e 4 questões dela, ou não enviou uma atividade que já encerrou. Das
   correções aprovadas nas suas disciplinas.") e uma lista com um item por aluno, na ordem de nome em que a API manda: o
-  nome em texto e, abaixo, cada motivo ("Abaixo da metade em EF07MA01: 3 de 8, em 2 atividades"; "Não enviou: Prova de
+  nome, que abre a ficha, e, abaixo, cada motivo ("Abaixo da metade em EF07MA01: 3 de 8, em 2 atividades"; "Não enviou: Prova de
   frações"). Sem cor de erro, sem número de posição, sem média e sem ordem por acerto. Com a lista cortada pelo teto,
   uma linha abaixo: "A lista mostra os 200 primeiros alunos em ordem de nome. Há mais alunos que precisam de atenção."
   Os quatro estados são dela e não tiram "Por aluno" da tela: "Carregando quem precisa de atenção…"; "Ninguém precisa
   de atenção agora", com "Quem passar a cumprir a regra acima aparece aqui, com o motivo."; "Não foi possível carregar
-  quem precisa de atenção. Tente de novo em instantes." com "Tentar de novo" (a releitura que falha deixa a lista que já
+  quem precisa de atenção. Tente de novo em instantes." com "Tentar de novo", que leva o foco ao título da seção (a releitura que falha deixa a lista que já
   estava); e com dado. A aprovação de um lote a relê, e os nomes não ficam no cache depois de a aba sair
 - **"Por aluno"**: os nomes da turma em ordem de nome (dois alunos de mesmo nome são duas linhas), lidos de cem
   em cem, com "Ver mais", e as colunas "Acertos" ("12 de 20") e "Por habilidade", só de correção aprovada. O
@@ -507,6 +507,29 @@ atividade", leva a Criados já filtrado pela turma e pelo tipo; sem atividade, o
   acessível "<nome>: Ações") com **"Gerar senha provisória"**; quem saiu da turma mostra "—" (acesso-e-convites, 12.0; RF13)
 - **Não há** ordem por acerto, média, busca por nome, selo de Adaptação por aluno nem "Abrir a conversa"
   (D35, D64, D69); a tabela "Por aluno" não leva situação do aluno nem marca de atenção
+
+**A ficha do aluno** (atencao-na-turma, 10.0; RF2) abre pelo **nome**, em "Precisam de atenção" e em "Por aluno" (também o de quem saiu da turma): um botão
+sublinhado de 44 px, com o nome acessível "Abrir a ficha de <nome>". É o painel ao lado (`Sheet`, folha de baixo abaixo de 768 px), com o título "Ficha de
+<nome>". O aluno aberto mora no estado da aba, **nunca no endereço**, e a ficha não fica no cache depois de fechar. De cima para baixo:
+
+- a linha de onde vêm os números: "Das correções aprovadas nas suas disciplinas nesta turma, neste ano letivo" (sem o "desde que entrou", que não corta o
+  acerto: quem saiu e voltou tem o de antes em "Por habilidade"; o recorte da data é dito só em "O que enviou");
+- **"Por que está em atenção"**, com o critério (a frase da regra sem a origem, que a ficha já diz no alto) e um motivo por linha, escrito como na lista; sem motivo, "Nenhum motivo de atenção agora";
+- **"Por habilidade"**: "EF07MA01: 3 de 8", a descrição da habilidade e cada atividade ("Prova de frações, 12/11: 2 de 4"); a questão sem habilidade é "Sem
+  habilidade", com a explicação; sem correção aprovada, "Sem correção aprovada nas suas disciplinas", sem "0 de 0";
+- **"O que enviou"**, com "Atividades desde que entrou na turma, em 02/03.": uma linha por atividade, com "Enviou em 05/11, 10h05", "Enviou" (sem hora, no
+  papel e na que o encerramento levou: a tela não inventa a hora), "Não enviou" ou "Ainda aberta, sem envio", e a correção ("Correção aprovada" ou "Sem
+  resultado: a correção espera a sua aprovação"); sem nenhuma, "Nenhuma atividade das suas disciplinas desde então";
+- **"Contestações"**, como fato e em texto neutro, sem cor de pendência nem de erro: "Lista 1, questão 2: acha que a certa é B" e, abaixo, a situação
+  ("Aberta, sem resposta"; "Aceita: o gabarito corrigido está valendo"; "Aceita: a nova correção ainda espera aprovação"; "Aceita, e o gabarito foi corrigido
+  de novo depois"; "Recusada"; "Recusada, e depois o gabarito passou a ser a alternativa marcada") com as datas ("· contestada em 13/11, respondida em
+  16/11"); sem nenhuma, "Nenhuma contestação";
+- com alguma lista cortada pelo teto, no fim: "A ficha mostra até 60 habilidades, as 200 atividades mais recentes em cada lista e até 700 contestações. Há mais
+  além destes."
+
+Quem **saiu da turma** mostra só "Saiu da turma". Sem média, colegas, Tutor, nota nem conclusão sobre o aluno. Carregando: "Carregando a ficha…"; a falha,
+inclusive a da releitura depois de aprovar um lote, **tira os números** e mostra o erro com "Tentar de novo", com a lista por trás como estava. Ao fechar, o
+foco volta ao nome; com o nome fora da tela, ao título da seção de onde a ficha veio. Trocar a escola no seletor (D87) ou a turma fecha a ficha.
 
 **Gerar senha provisória** (acesso-e-convites, 12.0; RF13, RF18) é o mesmo diálogo (520 px) na aba Alunos do professor e na seção "Alunos aprovados" da
 coordenação (turma aberta, em Escola › Turmas). Duas etapas, e a pergunta de fechar:
@@ -2137,7 +2160,7 @@ prova isso (RF6 da X1).
 | `ListItem` (N) | A linha inteira clicável: mínimo de 64 px. Título em `t-cartao`, numa linha com reticências (o `title` guarda o texto inteiro; o título fixo e curto, que não pode sair cortado a 360 px, pede `tituloEmDuasLinhas` e quebra em até duas; o fato que se lê inteiro, como o aviso do sino, pede `tituloInteiro` e quebra em quantas linhas precisar); embaixo, `t-apoio`; no fim, chevron de 20 em `apagado`, decoração. O fio de 2 px entre uma linha e a de cima é de quem junta as linhas, com `divide-y-2 divide-borda` na moldura (produto): a linha sozinha não sabe se é a primeira | Link, botão ou só leitura (sem foco e sem chevron). Hover `fundo-suave`; o anel de foco por dentro (−3 px) |
 | `Table` (R) | Moldura de canto 16. Cabeçalho de 44 px em `t-selo`; linha de 64 px, 15 px em 500. Abaixo de 768 px cada linha vira um cartão | Linha ativa em `azul-claro`. Linha que abre: inteira, por Enter e espaço. Não ordena |
 | `Tabs` (R) | Linha de 44 px (produto: as abas de página do mockup, que levam o número; a de 48 px é a do mockup solta) sobre um fio de 2 px. Rótulo em `t-rotulo`, `sutil`; a ativa em `azul-texto`, com sublinhado de 3 px em `azul`. **Até três** | Teclado de `tabs-keyboard.ts`; `aria-selected` e `aria-controls` |
-| `Page` (R) | A moldura de toda tela, com o título e as larguras (11.2) | — |
+| `Page` (R) | A moldura de toda tela, com o título e as larguras (11.2) | O título de seção (`SectionHeader`) que recebe a referência dele (`refDoTitulo`) aceita foco por código, sem virar parada do Tab: é para onde o foco vai quando o controle que o tinha sai da tela |
 | Os três de `states/` (R) | Caixa de 2 px, título em `t-secao` e uma ação. O vazio tracejado (`borda-campo`) centraliza; o vazio de lista continua à esquerda (produto: ele mora dentro de lista e de cartão, e a tela é que recompõe). A onça só entra quando a tela a passa em `ilustracao` (9.7); a peça não a importa | Carregando é texto parado em `status`, sem pulso; o erro tem `alert` só na mensagem, e o botão e o "Tentando de novo…" ficam fora dele. O erro diz a mensagem do catálogo pelo código, ou a que a tela passa em `mensagem` quando a leitura que caiu é uma das várias dela |
 
 **Marcar e informar**
@@ -2528,7 +2551,8 @@ professora não está no Início: está no sino.** O menu **Ferramenta** fica na
   `Sheet`, com as ações no rodapé
 - **Alunos** empilha o resumo do acesso, a lista de pedidos, a lista "Precisam de atenção" (uma caixa de 2 px,
   nome em `t-cartao` e motivos em `t-apoio`, que quebram sem rolar de lado) e a `Table` "Acertos por aluno" (nome,
-  acertos e por habilidade), sem coluna que ordene por acerto
+  acertos e por habilidade), sem coluna que ordene por acerto. O nome, nas duas, é o botão da ficha (sublinhado, em
+  `caramelo-texto`), e a ficha é o `Sheet`: seções com título de nível 3, listas numa caixa de 2 px com uma linha por fato
 - **"Convidar alunos"** é o `Dialog` de 520 px. O passo "Acesso gerado" usa a variante `inteira` (a janela
   toda, no `fundo` do tema, para que nada da turma fique legível atrás do código projetado)
 - **Em nenhuma aba** há nota, média, ranking, ordem por acerto, tempo parado nem a conversa de um aluno

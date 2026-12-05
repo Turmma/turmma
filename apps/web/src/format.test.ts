@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatDateTime, formatDayAtTime, formatDayOfInstant, formatDayAndTime, formatQuantity } from './format'
+import { formatDate, formatDateTime, formatDayAndMonth, formatDayAtTime, formatDayOfInstant, formatDayAndTime, formatQuantity } from './format'
 
 describe('formatação pt-BR', () => {
   it('data sem hora não volta um dia por causa do fuso', () => {
@@ -11,6 +11,11 @@ describe('formatação pt-BR', () => {
     // Meio-dia de UTC cai no mesmo dia em qualquer fuso de -12 a +11, então o dia não depende da máquina do teste.
     expect(formatDayOfInstant('2026-10-09T12:00:00.000Z')).toBe('09/10/2026')
     expect(formatDayOfInstant('2026-01-05T12:00:00.000Z')).toBe('05/01/2026')
+  })
+
+  it('o dia e o mês de um instante, sem ano nem hora', () => {
+    expect(formatDayAndMonth('2026-11-12T12:00:00.000Z')).toBe('12/11')
+    expect(formatDayAndMonth('2026-01-05T12:00:00.000Z')).toBe('05/01')
   })
 
   it('data e hora no formato brasileiro', () => {

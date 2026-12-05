@@ -4,6 +4,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createQueryClient } from '../../../api/query-client'
+import { trocarDeEscola } from '../../../api/sessao'
 import { classesOf } from '../../../__fixtures__/class-colors'
 import { recarregarDepoisDoLote } from '../atividades/api/atividades'
 import { TEST_AUTHORIZATION, setupScreen, fakeNetwork, type FakeNetwork, type FakeResponse } from '../../../__fixtures__/render-screen'
@@ -73,7 +74,9 @@ function montar(aoPerderATurma: () => void = () => undefined) {
 
 /** Os nomes da tabela, na ordem em que a tela os mostra. */
 const nomesNaTela = () => screen.getAllByRole('rowheader').map((celula) => celula.textContent)
-const linhaDe = (nome: string) => screen.getByRole('rowheader', { name: nome }).closest('tr') as HTMLElement
+/** O nome da linha é o botão que abre a ficha (atencao-na-turma, 10.0). */
+const abrirAFichaDe = (nome: string) => `Abrir a ficha de ${nome}`
+const linhaDe = (nome: string) => within(screen.getByRole('region', { name: 'Por aluno' })).getByRole('button', { name: abrirAFichaDe(nome) }).closest('tr') as HTMLElement
 const doAluno = (nome: string) => within(linhaDe(nome))
 
 const chamadasA = (rede: FakeNetwork, caminho: string) => rede.chamadas.filter((chamada) => chamada.caminho.split('?')[0] === `/v1/turmas/${TURMA}/${caminho}`)
@@ -219,8 +222,8 @@ describe('Alunos: a lista de nomes da turma', () => {
 
     expect(nomesNaTela()).toEqual([ANA.nome, BRUNO.nome, CAIO.nome])
     const secao = screen.getByRole('region', { name: 'Por aluno' })
-    // O único controle da seção é o menu "Ações" de cada linha (a senha provisória, 12.0): nada ordena, filtra nem abre a conversa.
-    expect(within(secao).queryAllByRole('button').map((botao) => botao.textContent)).toEqual([`${ANA.nome}: Ações`, `${BRUNO.nome}: Ações`, `${CAIO.nome}: Ações`])
+    // Os controles da seção são, em cada linha, o nome (a ficha, atencao-na-turma, 10.0) e o menu "Ações" (a senha provisória, 12.0): nada ordena, filtra nem abre a conversa.
+    expect(within(secao).queryAllByRole('button').map((botao) => botao.textContent)).toEqual([ANA.nome, `${ANA.nome}: Ações`, BRUNO.nome, `${BRUNO.nome}: Ações`, CAIO.nome, `${CAIO.nome}: Ações`])
     expect(within(secao).queryAllByRole('columnheader').map((cabecalho) => cabecalho.querySelector('button'))).toEqual([null, null, null, null])
     expect(screen.queryByRole('searchbox')).toBeNull()
     expect(screen.queryByRole('combobox')).toBeNull()
@@ -668,8 +671,9 @@ describe('Alunos: o menu da linha e a senha provisória (acesso-e-convites, 12.0
 
     await screen.findByRole('region', { name: 'Por aluno' })
     await waitFor(() => expect(within(linhaDe('Duda Sintética')).getByText('Saiu da turma')).toBeTruthy())
-    expect(within(screen.getByRole('region', { name: 'Por aluno' })).getAllByRole('button').map((botao) => botao.textContent)).toEqual([`${ANA.nome}: Ações`, `${BRUNO.nome}: Ações`, `${CAIO.nome}: Ações`])
-    expect(within(linhaDe('Duda Sintética')).queryByRole('button')).toBeNull()
+    expect(within(screen.getByRole('region', { name: 'Por aluno' })).getAllByRole('button').map((botao) => botao.textContent)).toEqual([ANA.nome, `${ANA.nome}: Ações`, BRUNO.nome, `${BRUNO.nome}: Ações`, CAIO.nome, `${CAIO.nome}: Ações`, 'Duda Sintética'])
+    // De quem saiu sobra só o nome, que abre a ficha.
+    expect(within(linhaDe('Duda Sintética')).getAllByRole('button').map((botao) => botao.textContent)).toEqual(['Duda Sintética'])
     await usuario.click(menuDe(ANA.nome))
     expect(screen.getByRole('menuitem', { name: 'Gerar senha provisória' })).toBeTruthy()
   })
@@ -724,7 +728,7 @@ describe('Alunos: o menu da linha e a senha provisória (acesso-e-convites, 12.0
     await act(async () => {
       await cliente.invalidateQueries()
     })
-    await waitFor(() => expect(screen.queryByRole('rowheader', { name: ANA.nome })).toBeNull())
+    await waitFor(() => expect(nomesNaTela()).not.toContain(ANA.nome))
     await usuario.click(dialogoDaSenha.getByRole('button', { name: 'Cancelar' }))
 
     await waitFor(() => expect(document.activeElement).toBe(screen.getByText(MENSAGEM_DO_FIM)))
@@ -780,7 +784,8 @@ describe('Alunos: "Precisam de atenção" (atencao-na-turma, 9.0; RF1; D88)', ()
     expect(motivosDe(ANA.nome)).toEqual(['Não enviou: Lista de divisores'])
     const classes = [secao(), ...secao().querySelectorAll('*')].flatMap((elemento) => [...classesOf(elemento)])
     expect(classes.filter((classe) => /erro|vermelho/.test(classe))).toEqual([])
-    expect(within(secao()).queryAllByRole('button')).toEqual([])
+    // O único controle de cada item é o nome, que abre a ficha (atencao-na-turma, 10.0).
+    expect(within(secao()).queryAllByRole('button').map((botao) => botao.getAttribute('aria-label'))).toEqual([abrirAFichaDe(CAIO.nome), abrirAFichaDe(ANA.nome)])
     expect(within(secao()).queryByText(CORTE)).toBeNull()
     expect(within(secao()).queryByText(NINGUEM)).toBeNull()
     expect(within(secao()).queryByText(CARREGANDO)).toBeNull()
@@ -789,17 +794,25 @@ describe('Alunos: "Precisam de atenção" (atencao-na-turma, 9.0; RF1; D88)', ()
     expect(secao().compareDocumentPosition(porAluno) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('dois alunos com o mesmo nome na atenção: os dois aparecem, cada um com o motivo dele, sem chave repetida', async () => {
-    const avisos = vi.spyOn(console, 'error')
+  it('dois alunos com o mesmo nome na atenção: os dois aparecem, cada um com o motivo dele, e na releitura em outra ordem cada item segue o seu aluno', async () => {
     const rede = fakeNetwork()
-    instalar(rede, { atencao: emAtencao([emDificuldade(2, ANA.nome, [abaixo(3, 8)]), emDificuldade(3, ANA.nome, [naoEnviou('Lista de divisores')])]) })
-    montar()
+    const primeiro = emDificuldade(2, ANA.nome, [abaixo(3, 8)])
+    const segundo = emDificuldade(3, ANA.nome, [naoEnviou('Lista de divisores')])
+    let trocados = false
+    instalar(rede, { atencao: () => emAtencao(trocados ? [segundo, primeiro] : [primeiro, segundo]) })
+    const { cliente } = montar()
+    const textos = () => within(secao()).getAllByRole('list', { name: `Motivos de ${ANA.nome}` }).map((lista) => lista.textContent)
+    const itens = () => within(secao()).getAllByRole('list', { name: `Motivos de ${ANA.nome}` }).map((lista) => lista.parentElement)
 
     await waitFor(() => expect(alunosNaSecao()).toEqual([`Motivos de ${ANA.nome}`, `Motivos de ${ANA.nome}`]))
-    expect(within(secao()).getAllByRole('list', { name: `Motivos de ${ANA.nome}` }).map((lista) => lista.textContent)).toEqual(['Abaixo da metade em EF07MA01: 3 de 8, em 2 atividades', 'Não enviou: Lista de divisores'])
-    // O aluno é o id, e não o nome: com a chave pelo nome, o React avisa a repetição e passa a trocar um pelo outro na releitura.
-    expect(avisos.mock.calls.filter((chamada) => String(chamada[0]).includes('same key'))).toEqual([])
-    avisos.mockRestore()
+    expect(textos()).toEqual(['Abaixo da metade em EF07MA01: 3 de 8, em 2 atividades', 'Não enviou: Lista de divisores'])
+    const [doPrimeiro, doSegundo] = itens()
+    trocados = true
+    await act(() => cliente.refetchQueries({ queryKey: ['desempenho', 'atencao', TURMA] }))
+    await waitFor(() => expect(textos()).toEqual(['Não enviou: Lista de divisores', 'Abaixo da metade em EF07MA01: 3 de 8, em 2 atividades']))
+    // O aluno é o id, e não o nome: o item de cada um muda de lugar junto com ele. Com a chave pelo nome ou pela posição, o item fica parado e troca de aluno.
+    expect(itens()[0]).toBe(doSegundo)
+    expect(itens()[1]).toBe(doPrimeiro)
   })
 
   it('`truncada`: a linha do corte', async () => {
@@ -943,6 +956,62 @@ describe('Alunos: "Precisam de atenção" (atencao-na-turma, 9.0; RF1; D88)', ()
 
     expect(sinal?.aborted).toBe(true)
     leitura.liberar(emAtencao([ANA_EM_ATENCAO]))
+  })
+
+  it('"Tentar de novo" leva o foco ao título da seção, que fica quando o botão sai da tela', async () => {
+    const rede = fakeNetwork()
+    let falhar = true
+    const releitura = segurada()
+    instalar(rede, { atencao: () => (falhar ? erro(409, 'CONFLITO') : releitura.resposta) })
+    const usuario = userEvent.setup()
+    montar()
+
+    const botao = await within(await screen.findByRole('region', { name: 'Precisam de atenção' })).findByRole('button', { name: 'Tentar de novo' })
+    falhar = false
+    await usuario.click(botao)
+
+    await within(secao()).findByText(CARREGANDO)
+    expect(document.activeElement).toBe(within(secao()).getByRole('heading', { name: 'Precisam de atenção' }))
+    releitura.liberar(emAtencao([ANA_EM_ATENCAO]))
+    await waitFor(() => expect(alunosNaSecao()).toEqual([`Motivos de ${ANA.nome}`]))
+  })
+
+  it('a releitura da atenção que a senha provisória pede aproveita a que já está no ar: um pedido só', async () => {
+    const rede = fakeNetwork()
+    const noAr = segurada()
+    let segurar = false
+    instalar(rede, { atencao: () => (segurar ? noAr.resposta : emAtencao([ANA_EM_ATENCAO])) })
+    rede.responderPor(`/v1/usuarios/${ANA.usuarioId}/senha-provisoria`, erro(404, 'NAO_ENCONTRADO'))
+    const usuario = userEvent.setup()
+    const { cliente } = montar()
+    await waitFor(() => expect(alunosNaSecao()).toEqual([`Motivos de ${ANA.nome}`]))
+    await screen.findByRole('region', { name: 'Por aluno' })
+
+    segurar = true
+    act(() => void cliente.refetchQueries({ queryKey: ['desempenho', 'atencao', TURMA] }))
+    await waitFor(() => expect(chamadasA(rede, 'atencao')).toHaveLength(2))
+    await usuario.click(screen.getByRole('button', { name: new RegExp(`^${ANA.nome}:?\\s*Ações$`) }))
+    await usuario.click(screen.getByRole('menuitem', { name: 'Gerar senha provisória' }))
+    await screen.findByText('Este aluno não está mais na turma. A lista foi atualizada.')
+
+    expect(chamadasA(rede, 'atencao')).toHaveLength(2)
+    noAr.liberar(emAtencao())
+    expect(await screen.findByText(NINGUEM)).toBeTruthy()
+  })
+
+  it('a escola trocada no seletor com a ficha aberta a fecha (D87; atencao-na-turma, 10.0)', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { atencao: emAtencao([ANA_EM_ATENCAO]) })
+    rede.responderPor(`/v1/turmas/${TURMA}/alunos/${ANA.usuarioId}/ficha`, ok({ aluno: { id: ANA.usuarioId, nome: ANA.nome }, saiuDaTurma: true, desde: null, porHabilidade: [], entregas: [], motivos: [], contestacoes: [], truncada: false }))
+    rede.responderPor('/v1/sessao/escola', ok({ etapa: 'pronta', token: 'token-de-teste', expiraEm: '2099-01-01T00:00:00.000Z' }))
+    const usuario = userEvent.setup()
+    montar()
+    await usuario.click(await within(await screen.findByRole('region', { name: 'Precisam de atenção' })).findByRole('button', { name: abrirAFichaDe(ANA.nome) }))
+    expect(await within(screen.getByRole('dialog', { name: `Ficha de ${ANA.nome}` })).findByText('Saiu da turma')).toBeTruthy()
+
+    await act(() => trocarDeEscola('0197a1c0-0000-7000-8000-000000000900'))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('o aluno que saiu com a confirmação da senha aberta sai também de "Precisam de atenção": a atenção é relida', async () => {

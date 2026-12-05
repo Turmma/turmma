@@ -94,13 +94,15 @@ export async function semearAtencaoNaTurma(
   turmaId: string,
   professoraId: string,
   { marca = '', tituloDaProva = TITULO_DA_PROVA_NAO_ENVIADA }: { readonly marca?: string; readonly tituloDaProva?: string } = {},
-): Promise<TurmaComAtencao> {
+): Promise<TurmaComAtencao & { readonly transferidoId: string }> {
   const comMarca = (nome: string): string => (marca === '' ? nome : `${nome} ${marca}`)
   const alunos = await matricularAlunosNaTurmaNoBanco(
     escolaId,
     turmaId,
     ALUNOS.map((aluno) => comMarca(aluno.nome)),
   )
+  const transferidoId = alunos[ALUNOS.indexOf(POR_PAPEL.transferido)]?.usuarioId
+  if (transferidoId === undefined) throw new Error('a semente da atenção não criou o aluno que se transfere')
   await comBanco(async (banco) => {
     const { rows } = await banco.query<{ anoLetivoId: string; disciplinaId: string; serieId: string }>(
       `select v.ano_letivo_id as "anoLetivoId", v.disciplina_id as "disciplinaId", t.serie_id as "serieId"
@@ -199,7 +201,6 @@ export async function semearAtencaoNaTurma(
     }
 
     // A transferência, depois das listas: o vínculo nesta turma encerra e o aluno passa a estar em outra da mesma série.
-    const transferidoId = alunos[ALUNOS.indexOf(POR_PAPEL.transferido)]?.usuarioId
     const destino = await id(banco, 'insert into turma (escola_id, ano_letivo_id, serie_id, nome) values ($1, $2, $3, $4) returning id', [escolaId, anoLetivoId, serieId, `Turma de destino ${randomUUID().slice(0, 8)}`])
     const encerrado = await banco.query<{ criado_por: string }>(
       "update vinculo set estado = 'encerrado', motivo_encerramento = 'realocacao', encerrado_em = now() where escola_id = $1 and turma_id = $2 and usuario_id = $3 and papel = 'aluno' returning criado_por",
@@ -221,5 +222,7 @@ export async function semearAtencaoNaTurma(
     soNaoEnviou: comMarca(POR_PAPEL.soNaoEnviou.nome),
     soAbaixo: comMarca(POR_PAPEL.soAbaixo.nome),
     transferido: comMarca(POR_PAPEL.transferido.nome),
+    // O id do transferido: o e2e da ficha o põe nos acertos, que ainda o trazem quando a lista de nomes já não traz.
+    transferidoId,
   }
 }

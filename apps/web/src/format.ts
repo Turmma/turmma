@@ -5,6 +5,7 @@ const dataHora = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyl
 const dataSemHora = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long', timeZone: 'UTC' })
 const numero = new Intl.NumberFormat('pt-BR')
 const dia = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+const diaEMes = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' })
 
 /** `2026-09-14T13:05:00.000Z` → `14/09/2026, 10:05`, no fuso do navegador. */
 export function formatDateTime(iso: string): string {
@@ -19,6 +20,11 @@ export function formatDate(data: string): string {
 /** `2026-09-14T23:05:00.000Z` → `14/09/2026`, o dia no fuso do navegador, sem a hora: o começo e o fim de uma vigência. */
 export function formatDayOfInstant(iso: string): string {
   return dia.format(new Date(iso))
+}
+
+/** `2026-11-12T13:50:00.000Z` → `12/11`, no fuso do navegador: o dia de um fato dentro do ano letivo, onde o ano é um só. */
+export function formatDayAndMonth(iso: string): string {
+  return diaEMes.format(new Date(iso))
 }
 
 /** `1234` → `1.234`: número inteiro no formato local, sem unidade. */

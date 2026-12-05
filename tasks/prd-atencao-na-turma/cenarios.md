@@ -145,7 +145,7 @@ fatos veem o mesmo instante. Mutação: `read committed` (a entrega diz `aprovad
 | Ficha, saiu da turma | "Saiu da turma", sem número | idem | mostrar os números |
 | Ficha, sem correção | "Sem correção aprovada nas suas disciplinas", e as entregas | idem | "0 de 0" |
 | Ficha, sem contestação | "Nenhuma contestação" | idem | seção em branco |
-| Ficha, com dado | as quatro seções e "Das correções aprovadas nas suas disciplinas, desde que o aluno entrou na turma" | idem | tirar a linha da origem |
+| Ficha, com dado | as quatro seções e "Das correções aprovadas nas suas disciplinas nesta turma, neste ano letivo" (sem "desde que", que só "O que enviou" diz) | idem | tirar a linha da origem |
 | Ficha, erro | dentro do `Sheet`, com "Tentar de novo"; a lista continua | idem | erro que fecha a aba |
 | Hoje, evolução carregando | "Carregando o desempenho da turma…" (o de hoje) | `TurmaHoje.test.tsx` | tirar o estado |
 | Hoje, `lotesAprovados: 0` | o vazio tracejado de hoje ("Ainda não há correção aprovada nesta turma") | idem | barras vazias |
@@ -156,7 +156,7 @@ fatos veem o mesmo instante. Mutação: `read committed` (a entrega diz `aprovad
 | Hoje, a evolução cai e os sinais não | o erro da seção com "Tentar de novo"; os sinais continuam | idem | um erro só para a aba |
 | Escola trocada no seletor com a ficha aberta (D87) | a ficha fecha | `AlunosDaTurma.test.tsx` | manter a ficha aberta |
 
-**Na lista (9.0, em `AlunosDaTurma.test.tsx`)**, além das quatro linhas de Atenção: o nome sai em texto (o botão é da 10.0); o
+**Na lista (9.0, em `AlunosDaTurma.test.tsx`)**, além das quatro linhas de Atenção: o nome saía em texto (na 10.0 vira o botão da ficha); o
 vazio diz "Quem passar a cumprir a regra acima aparece aqui, com o motivo."; `truncada` diz "A lista mostra os 200 primeiros alunos
 em ordem de nome. Há mais alunos que precisam de atenção."; a ordem é a da API (mutação: a tela reordenar); a aprovação do lote relê,
 porque a chave é `['desempenho', 'atencao', turmaId]` (mutação: chave fora do prefixo, ou sem a turma); os nomes saem do cache com a
@@ -166,10 +166,23 @@ da segunda professora na mesma aba está no caso de `e2e/professor-sino.spec.ts`
 A 360 × 800 e a 1366 × 768, sem rolagem de lado e com alvos de 44 px nos nomes e no fechar da ficha: o e2e mede (`scrollWidth` e
 `boundingBox`), e cai com uma largura fixa ou um botão `sm`.
 
+**Na ficha (10.0, em `FichaDoAluno.test.tsx`)**, além das linhas dela: o título é "Ficha de <nome>"; o envio sem hora diz "Enviou",
+sem hora inventada; "Não enviou" e "Ainda aberta, sem envio"; a correção que espera diz "Sem resultado: a correção espera a sua
+aprovação"; as seis situações da contestação como fato, sem cor de pendência nem de erro; sem motivo, "Nenhum motivo de atenção
+agora"; sem entrega, "Nenhuma atividade das suas disciplinas desde então", sob "Atividades desde que entrou na turma, em 02/03."; com `truncada`, "A ficha mostra até
+60 habilidades, as 200 atividades mais recentes em cada lista e até 700 contestações. Há mais além destes."; a releitura que falha
+tira os números (mutação: deixar o dado velho junto do erro); outra turma na aba fecha a ficha. Em `AlunosDaTurma.test.tsx`, na
+mesma tarefa: a escola trocada, e em "Precisam de atenção" o "Tentar de novo" leva o foco ao título e a releitura pedida pela senha
+provisória aproveita a que está no ar.
+
 ## 4b. E2E
 
 `e2e/professor-turma-alunos.spec.ts` (lista, ficha pelos dois caminhos, transferido) e `e2e/professor-turma-aberta.spec.ts` (Hoje
 com a evolução e o piso), contra a API real, nos perfis `chromebook` e `celular`. Semente sintética: duas atividades aprovadas em
 EF07MA01, uma encerrada sem envio de um aluno e um aluno transferido. A semente é `e2e/support/atencao-db.ts` (9.0), a mesma da
 vitrine, numa turma de Matemática do 7º ano; a encerrada sem envio é uma terceira, a "Prova de frações", em EF07MA08. Na 9.0, o caso da lista lê tudo da API real; o de 360 px e o da resposta atrasada simulam o resto da casca
-e os acertos (`mockAssistenteApi`, que não atende `/atencao`: a atenção continua a real), pelo prazo de cada caso.
+e os acertos (`mockAssistenteApi`, que não atende `/atencao`: a atenção continua a real), pelo prazo de cada caso. Na 10.0, a ficha
+é sempre a da API real (o simulado também não atende `/ficha`): pela lista de atenção, com as quatro seções, o endereço, o
+armazenamento, o foco e o cache; por "Por aluno", a do transferido, que só os acertos simulados ainda trazem (a lista de nomes da
+API não o traz), com o id que a semente devolve; a 360 × 800 e a 1366 × 768, cada uma um caso; a acessibilidade, outro, pelo prazo.
+A segunda professora na mesma aba é o caso de `e2e/professor-sino.spec.ts`, em que a primeira abre e fecha uma ficha.

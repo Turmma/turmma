@@ -1,8 +1,9 @@
 import type { AtencaoDaTurmaResponse } from '@educa/shared'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type MouseEvent, type RefObject } from 'react'
 import { useLocation, useSearch } from 'wouter'
 import { alunosDaTurmaQueryOptions } from '../../../api/alunos-da-turma'
+import { aoTrocarDeSessao } from '../../../api/sessao'
 import { TEXTO_DO_ALUNO_QUE_SAIU_DA_TURMA } from '../../../api/senha-provisoria/senha-provisoria'
 import { desempenhoDaTurmaQueryOptions } from '../atividades/api/atividades'
 import { Button } from '../../../components/ui/Button'
@@ -19,6 +20,7 @@ import { formatQuantity } from '../../../format'
 import { convitePedido, enderecoSemOConvite, turmaIndisponivel } from './acesso/acesso-da-turma'
 import { AcessoDaTurma } from './acesso/AcessoDaTurma'
 import { useAtencaoDaTurma } from './api/atencao'
+import FichaDoAluno from './FichaDoAluno'
 import { buildLinhas, NOTA_DA_QUESTAO_SEM_HABILIDADE, hasQuestaoSemHabilidade, textoDosAcertos, textoPorHabilidade, type LeituraDosAcertos } from './alunos-da-turma'
 import {
   REGRA_DA_ATENCAO,
@@ -26,12 +28,21 @@ import {
   TEXTO_DA_ATENCAO_QUE_FALHOU,
   TEXTO_DO_CORTE_DA_ATENCAO,
   TEXTO_SEM_NINGUEM_EM_ATENCAO,
+  textoDeAbrirAFicha,
   textoDoMotivo,
   TITULO_DA_ATENCAO,
   TITULO_SEM_NINGUEM_EM_ATENCAO,
 } from './textos-da-atencao'
 
 type EscolaDaSessao = Parameters<typeof AcessoDaTurma>[0]['escola']
+
+/** O aluno da ficha aberta: a turma em que foi aberta, quem é e de qual seção veio, para onde o foco volta se o nome sair da tela. */
+interface FichaAberta {
+  readonly turmaId: string
+  readonly alunoId: string
+  readonly nome: string
+  readonly secao: 'atencao' | 'alunos'
+}
 
 interface PropsDosAlunos {
   readonly turmaId: string
@@ -59,6 +70,9 @@ interface PropsDosAlunos {
  * - **"Precisam de atenção"** (atencao-na-turma, 9.0; RF1; D88), acima de "Por aluno": a regra escrita e um item por aluno, na ordem de
  *   nome em que a API manda, com cada motivo em texto, sem cor de erro. A leitura é própria: carrega, falha e fica vazia sem tirar
  *   "Por aluno" da tela, e a releitura que falha deixa a lista que já estava.
+ * - **A ficha do aluno** (atencao-na-turma, 10.0; RF2) abre pelo nome, nas duas seções, num painel ao lado (`FichaDoAluno`). O aluno aberto
+ *   mora no estado desta aba, nunca no endereço; trocar de sessão (a escola do seletor, D87) ou de turma fecha a ficha. Ao fechar, o foco volta ao
+ *   nome, e com ele fora da tela, ao título da seção de onde a ficha veio.
  * - **Não é ranking, e a tela não ordena por acerto**: não há controle de ordem, nem média, nem busca por nome, nem selo de adaptação
  *   por aluno, nem a conversa dele (F6, D35, D64, D70). A tabela "Por aluno" não leva situação nem marca de atenção.
  * - **O menu da linha** ("Ações") tem "Gerar senha provisória" para o aluno que está na turma (acesso-e-convites, 12.0; RF13, RF18): ele abre a confirmação, que lê o aluno
@@ -75,6 +89,9 @@ export default function AlunosDaTurma({ turmaId, turmaNome, escola, aoPerderATur
   const desempenho = useQuery(desempenhoDaTurmaQueryOptions(turmaId))
   const atencao = useAtencaoDaTurma(turmaId)
   const idDosAlunos = useId()
+  const [ficha, definirFicha] = useState<FichaAberta | undefined>(undefined)
+  const tituloDaAtencao = useRef<HTMLHeadingElement>(null)
+  const tituloDosAlunos = useRef<HTMLHeadingElement>(null)
   // A senha provisória: o diálogo aberto leva o id do aluno, fotografado na abertura, e o aviso do aluno que saiu da turma enquanto a confirmação estava aberta.
   const dialogo = useDialogState<'provisoria', string>()
   const aberta = dialogo.aberta
@@ -104,6 +121,15 @@ export default function AlunosDaTurma({ turmaId, turmaNome, escola, aoPerderATur
     if (document.activeElement !== null && document.activeElement !== document.body) return
     ;(botaoDeVerMais.current ?? fimDaLista.current)?.focus()
   }, [pedidoDeFoco])
+
+  // A escola trocada no seletor (D87), ou o fim da sessão, fecha a ficha: a pessoa e a escola seguintes não a herdam.
+  useEffect(() => aoTrocarDeSessao(() => definirFicha(undefined)), [])
+  // A ficha é da turma em que foi aberta: com outra turma na aba, ela sai, e não pede o aluno de uma na outra.
+  if (ficha !== undefined && ficha.turmaId !== turmaId) definirFicha(undefined)
+
+  function openFicha(alunoId: string, nome: string, secao: FichaAberta['secao']): void {
+    definirFicha({ turmaId, alunoId, nome, secao })
+  }
 
   function openProvisoria(usuarioId: string): void {
     definirAviso('')
@@ -148,7 +174,7 @@ export default function AlunosDaTurma({ turmaId, turmaNome, escola, aoPerderATur
 
       {/* O aviso fica fora da seção da lista: a leitura que o aluno que saiu dispara pode esvaziar a seção, e a região viva precisa existir antes do texto. */}
       <StatusAnnouncement texto={aviso} />
-      <PrecisamDeAtencao leitura={atencao} />
+      <PrecisamDeAtencao leitura={atencao} titulo={tituloDaAtencao} aoAbrirAFicha={(alunoId, nome) => openFicha(alunoId, nome, 'atencao')} />
       {alunos.isPending && <LoadingState rotulo="Carregando os alunos da turma…" />}
       {alunos.isError && !listaLida && <ErrorState erro={alunos.error} tentando={alunos.isFetching} aoTentarDeNovo={() => void alunos.refetch({ cancelRefetch: false })} />}
       {vazio && (
@@ -162,6 +188,7 @@ export default function AlunosDaTurma({ turmaId, turmaNome, escola, aoPerderATur
         <section aria-labelledby={idDosAlunos} className="flex min-w-0 flex-col gap-3">
           <SectionHeader
             id={idDosAlunos}
+            refDoTitulo={tituloDosAlunos}
             titulo="Por aluno"
             apoio={`${formatQuantity(linhas.length, 'aluno', 'alunos')}${listaCompleta ? '' : ' até aqui'}, em ordem de nome. Os acertos são os das correções aprovadas.`}
           />
@@ -171,7 +198,7 @@ export default function AlunosDaTurma({ turmaId, turmaNome, escola, aoPerderATur
           <Table
             rotulo="Acertos por aluno"
             colunas={[
-              { chave: 'nome', titulo: 'Aluno', celula: (linha) => linha.nome },
+              { chave: 'nome', titulo: 'Aluno', celula: (linha) => <NomeQueAbreAFicha nome={linha.nome} aoAbrir={() => openFicha(linha.usuarioId, linha.nome, 'alunos')} /> },
               // O aluno que ainda não tem correção aprovada vem sem número: a tela diz isso, em vez de "0 de 0".
               { chave: 'acertos', titulo: 'Acertos', celula: (linha) => textoDosAcertos(linha, leituraDosAcertos) },
               { chave: 'habilidades', titulo: 'Por habilidade', celula: (linha) => textoPorHabilidade(linha) },
@@ -215,45 +242,82 @@ export default function AlunosDaTurma({ turmaId, turmaNome, escola, aoPerderATur
             dialogo.closeSeAinda(aberta)
             void alunos.refetch({ cancelRefetch: false })
             // Quem saiu da turma sai também de "Precisam de atenção": o aviso diz que a lista foi atualizada.
-            void atencao.refetch()
+            void atencao.refetch({ cancelRefetch: false })
           }}
           focoDeReserva={() => (botaoDeVerMais.current ?? fimDaLista.current ?? tituloDoAcesso.current)?.focus()}
+        />
+      )}
+
+      {ficha === undefined ? null : (
+        <FichaDoAluno
+          turmaId={turmaId}
+          alunoId={ficha.alunoId}
+          nome={ficha.nome}
+          aoFechar={() => definirFicha(undefined)}
+          focoDeReserva={() => ((ficha.secao === 'atencao' ? tituloDaAtencao : tituloDosAlunos).current ?? tituloDoAcesso.current)?.focus()}
         />
       )}
     </div>
   )
 }
 
+/**
+ * O nome do aluno como o botão que abre a ficha dele: o texto é o nome, e o nome acessível diz o que o toque faz. Alvo de 44 px, e o nome comprido quebra.
+ * O clique foca o botão antes de abrir: o Safari não foca o botão no clique, e o painel não saberia a quem devolver o foco ao fechar.
+ */
+function NomeQueAbreAFicha({ nome, aoAbrir }: { readonly nome: string; readonly aoAbrir: () => void }) {
+  function open(evento: MouseEvent<HTMLButtonElement>): void {
+    evento.currentTarget.focus()
+    aoAbrir()
+  }
+  return (
+    <button type="button" aria-label={textoDeAbrirAFicha(nome)} onClick={open} className="min-h-11 max-w-full min-w-11 self-start rounded-controle text-left break-words text-caramelo-texto underline">
+      {nome}
+    </button>
+  )
+}
+
+interface PropsDeQuemPrecisa {
+  readonly aoAbrirAFicha: (alunoId: string, nome: string) => void
+}
+
 /** Quem precisa de atenção, com a leitura própria: carrega, falha (com a releitura) ou mostra o que veio. A releitura que falha deixa o que já estava. */
-function PrecisamDeAtencao({ leitura }: { readonly leitura: ReturnType<typeof useAtencaoDaTurma> }) {
+function PrecisamDeAtencao({ leitura, titulo, aoAbrirAFicha }: PropsDeQuemPrecisa & { readonly leitura: ReturnType<typeof useAtencaoDaTurma>; readonly titulo: RefObject<HTMLHeadingElement | null> }) {
   const idDoTitulo = useId()
+  function retry(): void {
+    // O botão sai da tela com a nova tentativa: o foco vai para o título da seção, que fica.
+    titulo.current?.focus()
+    void leitura.refetch({ cancelRefetch: false })
+  }
   return (
     <section aria-labelledby={idDoTitulo} className="flex min-w-0 flex-col gap-3">
-      <SectionHeader id={idDoTitulo} titulo={TITULO_DA_ATENCAO} apoio={REGRA_DA_ATENCAO} />
+      <SectionHeader id={idDoTitulo} refDoTitulo={titulo} titulo={TITULO_DA_ATENCAO} apoio={REGRA_DA_ATENCAO} />
       {leitura.isPending && <LoadingState rotulo={TEXTO_DA_ATENCAO_QUE_CARREGA} />}
-      {leitura.isError && leitura.data === undefined && <ErrorState erro={leitura.error} mensagem={TEXTO_DA_ATENCAO_QUE_FALHOU} aoTentarDeNovo={() => void leitura.refetch()} />}
-      {leitura.data !== undefined && <QuemPrecisa dados={leitura.data} />}
+      {leitura.isError && leitura.data === undefined && <ErrorState erro={leitura.error} mensagem={TEXTO_DA_ATENCAO_QUE_FALHOU} tentando={leitura.isFetching} aoTentarDeNovo={retry} />}
+      {leitura.data !== undefined && <QuemPrecisa dados={leitura.data} aoAbrirAFicha={aoAbrirAFicha} />}
     </section>
   )
 }
 
 /** Na ordem em que a API manda (de nome, e de id no nome repetido): a tela não reordena nem numera. */
-function QuemPrecisa({ dados }: { readonly dados: AtencaoDaTurmaResponse }) {
+function QuemPrecisa({ dados, aoAbrirAFicha }: PropsDeQuemPrecisa & { readonly dados: AtencaoDaTurmaResponse }) {
   return (
     <>
       {dados.alunos.length === 0 && <EmptyState titulo={TITULO_SEM_NINGUEM_EM_ATENCAO} descricao={TEXTO_SEM_NINGUEM_EM_ATENCAO} />}
-      {dados.alunos.length > 0 && <ListaDeQuemPrecisa alunos={dados.alunos} />}
+      {dados.alunos.length > 0 && <ListaDeQuemPrecisa alunos={dados.alunos} aoAbrirAFicha={aoAbrirAFicha} />}
       {dados.truncada && <p className="t-apoio text-sutil">{TEXTO_DO_CORTE_DA_ATENCAO}</p>}
     </>
   )
 }
 
-function ListaDeQuemPrecisa({ alunos }: { readonly alunos: AtencaoDaTurmaResponse['alunos'] }) {
+function ListaDeQuemPrecisa({ alunos, aoAbrirAFicha }: PropsDeQuemPrecisa & { readonly alunos: AtencaoDaTurmaResponse['alunos'] }) {
   return (
     <ul aria-label="Alunos que precisam de atenção" className="min-w-0 divide-y-2 divide-borda rounded-cartao border-2 border-borda bg-superficie">
       {alunos.map((aluno) => (
         <li key={aluno.alunoId} className="flex min-w-0 flex-col gap-1 px-4 py-3">
-          <p className="t-cartao break-words text-tinta">{aluno.nome}</p>
+          <div className="t-cartao flex min-w-0 flex-col">
+            <NomeQueAbreAFicha nome={aluno.nome} aoAbrir={() => aoAbrirAFicha(aluno.alunoId, aluno.nome)} />
+          </div>
           <ul aria-label={`Motivos de ${aluno.nome}`} className="flex min-w-0 flex-col gap-0.5">
             {aluno.motivos.map((motivo, indice) => (
               <li key={`${motivo.tipo}-${String(indice)}`} className="t-apoio break-words text-apoio">
