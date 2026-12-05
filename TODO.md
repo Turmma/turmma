@@ -3069,7 +3069,7 @@ item 5).
 entram por correção numa linha ociosa da próxima spec, antes da primeira tarefa dela (`/seguir`, passo 8, "A retro, ao lado da
 próxima spec", item 5). M3 recusada: só volta se a repetição do `merge=union` aparecer num `techspec.md`.
 
-- [ ] (F6e, retro, M1) **O `infra-guardian` pede a medida com a escola fora da estatística.** Em `.claude/agents/infra-guardian.md`,
+- [x] *(feito em 05/12/2026, correção `2026-12-05-infra-guardian-escola-fora-da-estatistica`)* (F6e, retro, M1) **O `infra-guardian` pede a medida com a escola fora da estatística.** Em `.claude/agents/infra-guardian.md`,
       "O que verificar", item 7, acrescentar ao fim: "A consulta com junção que roda logo depois de a escola ou o lote nascer
       (importação, convite, virada, aprovação) tem medida com a escola fora da estatística, ou é escrita em leituras de uma tabela
       só, que não dependem da estimativa do planejador. Medida só com `analyze` não prova esse caso." A lista de guardião com veto

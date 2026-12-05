@@ -14,7 +14,10 @@
    duplo, dois alunos, job repetido) está protegida por restrição, transação ou
    idempotência? Procure o padrão "busca, verifica, grava" sem trava.
 7. **Índice e paginação:** query nova em tabela que cresce com aluno tem índice começando
-   pelo escopo e é paginada. Peça o `EXPLAIN` se houver dúvida.
+   pelo escopo e é paginada. Peça o `EXPLAIN` se houver dúvida. A consulta com junção que roda
+   logo depois de a escola ou o lote nascer (importação, convite, virada, aprovação) tem
+   medida com a escola fora da estatística, ou é escrita em leituras de uma tabela só, que
+   não dependem da estimativa do planejador. Medida só com `analyze` não prova esse caso.
 8. **Prova online:** resposta salva por item, idempotente, relógio no servidor, retomada
    após queda.
 9. **Migration** compatível com o código anterior. `ALTER` que trava tabela grande, coluna
