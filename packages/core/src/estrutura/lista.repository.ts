@@ -7,7 +7,7 @@ import { usuario } from '../db/schema/usuario.js'
 import { vinculo } from '../db/schema/vinculo.js'
 import { requestSessao } from '../identidade/auth.guard.js'
 import type { PaginationQuery, NomeDaLista } from '@educa/shared'
-import { and, asc, eq, gt, inArray, isNull, ne, notExists, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNull, ne, or, sql, type SQL } from 'drizzle-orm'
 import { InvariantException } from '@educa/shared'
 
 /** Um nome a gravar: nome e matrícula já conferidos, sem espaço nas pontas. */
@@ -195,31 +195,50 @@ export class ListaRepository {
 
   /**
    * Os alunos da escola que as matrículas dadas acham pela credencial e que não têm linha `aprovado` no ano de destino, ativos ou
-   * desativados (a virada de ano, F2, 10.0; Tech Spec do onboarding, seção 5, "Gravar"): numa consulta, com o vínculo de aluno
-   * aberto (não `encerrado`) deste ano. Só da escola do contexto: a matrícula de outra escola é outra matrícula (regra 60, item 6).
+   * desativados (a virada de ano, F2, 10.0; Tech Spec do onboarding, seção 5, "Gravar"), com o vínculo de aluno aberto (não
+   * `encerrado`) deste ano. Só da escola do contexto: a matrícula de outra escola é outra matrícula (regra 60, item 6).
    * O `anoLetivoId` só pode ser um ano já conferido na escola (o `anoDeDestino` do motor), nunca um id vindo do cliente.
+   *
+   * Em até quatro leituras de uma tabela cada (duas quando nenhuma credencial achada está sem linha), juntadas aqui, como as dos aprovados da `paraReimportar`, e não num `join` com
+   * `not exists`: com a escola fora da estatística do banco o planejador monta laços aninhados e o custo cresce com o quadrado dos
+   * alunos (`tasks/correcoes/2026-12-05-lista-da-virada-em-laco-aninhado.md`).
+   *
+   * A leitura da lista traz o `usuario_id` de todos os aprovados do ano de destino, e não só os das matrículas citadas: o volume dela
+   * cresce com o tamanho da escola, e não com a planilha, que tem teto de 3.000 linhas (`MAXIMO_DE_LINHAS_DA_PLANILHA`). Só ids saem
+   * dela, e nenhuma das leituras traz nome.
+   *
+   * Em READ COMMITTED cada leitura pode ver o banco num momento diferente. Quem grava se cobre porque o `planejar` do motor lê de
+   * novo depois das travas: não reaproveite este método num caminho de escrita sem essa nova conferência.
    */
   async daVirada(anoLetivoId: string, matriculas: readonly string[]): Promise<AlunoDaVirada[]> {
     if (matriculas.length === 0) return []
     const escolaId = requireEscolaId()
-    const aprovadoNoAno = this.banco
-      .select({ um: listaNome.id })
-      .from(listaNome)
-      .where(and(eq(listaNome.escolaId, escolaId), eq(listaNome.anoLetivoId, anoLetivoId), eq(listaNome.estado, 'aprovado'), eq(listaNome.usuarioId, usuario.id)))
-    const vinculoAberto = this.banco
-      .select({ um: vinculo.id })
-      .from(vinculo)
-      .where(and(eq(vinculo.escolaId, escolaId), eq(vinculo.anoLetivoId, anoLetivoId), eq(vinculo.usuarioId, usuario.id), eq(vinculo.papel, 'aluno'), ne(vinculo.estado, 'encerrado')))
-    return this.banco
-      .select({
-        usuarioId: usuario.id,
-        matricula: credencialMatricula.matricula,
-        desativado: sql<boolean>`${usuario.desativadoEm} is not null`,
-        comVinculo: sql<boolean>`exists ${vinculoAberto}`,
-      })
+    const credenciais = await this.banco
+      .select({ usuarioId: credencialMatricula.usuarioId, matricula: credencialMatricula.matricula })
       .from(credencialMatricula)
-      .innerJoin(usuario, and(eq(usuario.escolaId, credencialMatricula.escolaId), eq(usuario.id, credencialMatricula.usuarioId)))
-      .where(and(eq(credencialMatricula.escolaId, escolaId), inArray(credencialMatricula.matricula, [...matriculas]), eq(usuario.papel, 'aluno'), notExists(aprovadoNoAno)))
+      .where(and(eq(credencialMatricula.escolaId, escolaId), inArray(credencialMatricula.matricula, [...matriculas])))
+    const aprovadosNoAno = await this.banco
+      .select({ usuarioId: listaNome.usuarioId })
+      .from(listaNome)
+      .where(and(eq(listaNome.escolaId, escolaId), eq(listaNome.anoLetivoId, anoLetivoId), eq(listaNome.estado, 'aprovado')))
+    const comLinha = new Set(aprovadosNoAno.map(({ usuarioId }) => usuarioId))
+    const semLinha = credenciais.filter(({ usuarioId }) => !comLinha.has(usuarioId))
+    const ids = semLinha.map(({ usuarioId }) => usuarioId)
+    if (ids.length === 0) return []
+    const alunos = await this.banco
+      .select({ id: usuario.id, desativado: sql<boolean>`${usuario.desativadoEm} is not null` })
+      .from(usuario)
+      .where(and(eq(usuario.escolaId, escolaId), inArray(usuario.id, ids), eq(usuario.papel, 'aluno')))
+    const abertos = await this.banco
+      .select({ usuarioId: vinculo.usuarioId })
+      .from(vinculo)
+      .where(and(eq(vinculo.escolaId, escolaId), eq(vinculo.anoLetivoId, anoLetivoId), inArray(vinculo.usuarioId, ids), eq(vinculo.papel, 'aluno'), ne(vinculo.estado, 'encerrado')))
+    const desativadoDe = new Map(alunos.map(({ id, desativado }) => [id, desativado]))
+    const comVinculo = new Set(abertos.map(({ usuarioId }) => usuarioId))
+    return semLinha.flatMap(({ usuarioId, matricula }) => {
+      const desativado = desativadoDe.get(usuarioId)
+      return desativado === undefined ? [] : [{ usuarioId, matricula, desativado, comVinculo: comVinculo.has(usuarioId) }]
+    })
   }
 
   /**
