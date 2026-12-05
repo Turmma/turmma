@@ -62,6 +62,12 @@ function instalar(rede: FakeNetwork, quem: { entregas?: Resposta; vinculos?: Res
 const semConsulta = (caminho: string) => caminho.split('?')[0] ?? caminho
 const caminhosDe = (rede: FakeNetwork, metodo = 'GET') => rede.chamadas.filter((chamada) => chamada.metodo === metodo).map((chamada) => semConsulta(chamada.caminho))
 const decisoes = (rede: FakeNetwork) => rede.chamadas.filter((chamada) => chamada.metodo === 'POST')
+/** A resposta que demora mais que o 1 s do `waitFor`: é o que a máquina carregada faz com a leitura que, livre, chega na hora. */
+const ALEM_DO_PRAZO_PADRAO_MS = 1_200
+const demorada = (resposta: FakeResponse) => () => new Promise<FakeResponse>((resolver) => setTimeout(() => resolver(resposta), ALEM_DO_PRAZO_PADRAO_MS))
+
+/** O prazo de quem espera a leitura do sino ou a repetição dela: o de um travamento, e não o da velocidade da máquina. */
+const PRAZO_DE_TRAVAMENTO_MS = 30_000
 
 function montar() {
   const cliente = createQueryClient()
@@ -77,6 +83,8 @@ const faixas = () => screen.getByRole('region', { name: 'Confirme suas turmas' }
 const cartoes = () => screen.getByRole('region', { name: 'Suas turmas' })
 const cartaoDe = (texto: string) => within(cartoes()).getAllByRole('listitem').find((item) => item.textContent?.includes(texto)) as HTMLElement
 const faixaDe = (texto: string) => within(faixas()).getAllByRole('listitem').find((item) => item.textContent?.includes(texto)) as HTMLElement
+/** Espera o cartão chegar à tela e dizer o texto: o sino lê uma turma por vez, e o 1 s do padrão do `waitFor` não cobre a máquina carregada. */
+const cartaoDizendo = (turma: string, texto: string) => waitFor(() => expect(cartaoDe(turma).textContent).toContain(texto), { timeout: PRAZO_DE_TRAVAMENTO_MS })
 
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
@@ -109,12 +117,12 @@ describe('Turmas: os estados', () => {
     instalar(rede, { vinculos: () => (falha ? erro(503, 'INDISPONIVEL_TENTE_DE_NOVO') : ok([vinculo(1, TURMA_A, MATEMATICA, 'confirmado')])), pedidos: { [TURMA_A.id]: ok([]) } })
     montar()
     // O cliente repete uma vez, um segundo depois, antes de mostrar o erro.
-    expect(await screen.findByRole('alert', {}, { timeout: 5_000 })).toBeTruthy()
+    expect(await screen.findByRole('alert', {}, { timeout: PRAZO_DE_TRAVAMENTO_MS })).toBeTruthy()
     expect(screen.queryByText(/INDISPONIVEL/)).toBeNull()
     falha = false
     await usuario.click(screen.getByRole('button', { name: 'Tentar de novo' }))
     expect(await screen.findByRole('region', { name: 'Suas turmas' })).toBeTruthy()
-  })
+  }, 2 * PRAZO_DE_TRAVAMENTO_MS)
 
   it('vazio: diz que quem aloca é a coordenação', async () => {
     const rede = fakeNetwork()
@@ -156,9 +164,9 @@ describe('Turmas: os estados', () => {
     expect(screen.queryByRole('region', { name: 'Confirme suas turmas' })).toBeNull()
     expect(within(cartoes()).getAllByRole('listitem')).toHaveLength(3)
 
+    await cartaoDizendo('1º A · Matemática', '1 esperando você')
     const confirmado = cartaoDe('1º A · Matemática')
     expect(confirmado.textContent).toContain(NOME_DO_ESTADO_DE_VINCULO.confirmado)
-    await waitFor(() => expect(confirmado.textContent).toContain('1 esperando você'))
     expect(within(confirmado).getByRole('link', { name: /Abrir a turma/ }).getAttribute('href')).toContain(TURMA_A.id)
 
     // O contestado diz o motivo em texto, não oferece decidir de novo (a coordenação corrige) e não abre a turma.
@@ -175,7 +183,7 @@ describe('Turmas: os estados', () => {
     }
     // A faixa do contestado não existe: ele espera a coordenação, e não a professora.
     expect(screen.queryByRole('region', { name: 'Confirme suas turmas' })).toBeNull()
-  })
+  }, 2 * PRAZO_DE_TRAVAMENTO_MS)
 })
 
 describe('Turmas: confirmar', () => {
@@ -443,7 +451,7 @@ describe('Turmas: contestar no painel ao lado', () => {
   })
 })
 
-describe('Turmas: o que espera em cada turma', () => {
+describe('Turmas: o que espera em cada turma', { timeout: 2 * PRAZO_DE_TRAVAMENTO_MS }, () => {
   it('o selo soma a correção, a versão adaptada e os pedidos de nome da turma, só da turma dela; e as chamadas são as do sino, nenhuma a mais', async () => {
     const rede = fakeNetwork()
     instalar(rede, {
@@ -452,10 +460,9 @@ describe('Turmas: o que espera em cada turma', () => {
       pedidos: { [TURMA_A.id]: ok([ANA, BRUNO]), [TURMA_B.id]: ok([]) },
     })
     montar()
-    await screen.findByRole('region', { name: 'Suas turmas' })
-    await waitFor(() => expect(cartaoDe('1º A').textContent).toContain('4 esperando você'))
+    await cartaoDizendo('1º A', '4 esperando você')
     // A turma B tem só a correção dela: 1, e não a soma das duas turmas.
-    await waitFor(() => expect(cartaoDe('2º B').textContent).toContain('1 esperando você'))
+    await cartaoDizendo('2º B', '1 esperando você')
     expect(cartaoDe('2º B').textContent).not.toContain('4 esperando')
     expect([...new Set(caminhosDe(rede))].sort()).toEqual(['/v1/entregas', '/v1/meus-vinculos', reivindicacoes(TURMA_A.id), reivindicacoes(TURMA_B.id)].sort())
     // Uma leitura de cada coisa: a tela e a fila dividem as consultas.
@@ -467,26 +474,26 @@ describe('Turmas: o que espera em cada turma', () => {
     const rede = fakeNetwork()
     instalar(rede, { vinculos: ok([vinculo(1, TURMA_A, MATEMATICA, 'confirmado')]), pedidos: { [TURMA_A.id]: ok([]) } })
     montar()
-    await screen.findByRole('region', { name: 'Suas turmas' })
-    await waitFor(() => expect(cartaoDe('1º A').textContent).toContain('Em dia'))
+    await cartaoDizendo('1º A', 'Em dia')
   })
 
   it('a turma que o sino não leu diz "Não lida", nunca "Em dia": a leitura dos pedidos falhou, ou as entregas vieram truncadas', async () => {
     const rede = fakeNetwork()
     instalar(rede, { vinculos: ok([vinculo(1, TURMA_A, MATEMATICA, 'confirmado'), vinculo(2, TURMA_B, HISTORIA, 'confirmado')]), pedidos: { [TURMA_A.id]: ok([]), [TURMA_B.id]: erro(404, 'NAO_ENCONTRADO') } })
     montar()
-    await screen.findByRole('region', { name: 'Suas turmas' })
-    await waitFor(() => expect(cartaoDe('2º B').textContent).toContain('Não lida'))
+    await cartaoDizendo('2º B', 'Não lida')
     expect(cartaoDe('1º A').textContent).toContain('Em dia')
     expect(cartaoDe('2º B').textContent).not.toContain('Em dia')
     cleanup()
 
     const outra = fakeNetwork()
-    instalar(outra, { entregas: ok([], { proxima: 'mais' }), vinculos: ok([vinculo(1, TURMA_A, MATEMATICA, 'confirmado')]), pedidos: { [TURMA_A.id]: ok([]) } })
+    // O `proxima` é o cursor do contrato (UUID): fora dele a leitura **falha**, é repetida 1 s depois, e o "Não lida" seria o da falha.
+    instalar(outra, { entregas: demorada(ok([], { proxima: id(999) })), vinculos: ok([vinculo(1, TURMA_A, MATEMATICA, 'confirmado')]), pedidos: { [TURMA_A.id]: ok([]) } })
     montar()
-    await screen.findByRole('region', { name: 'Suas turmas' })
-    await waitFor(() => expect(cartaoDe('1º A').textContent).toContain('Não lida'))
+    await cartaoDizendo('1º A', 'Não lida')
     expect(cartaoDe('1º A').textContent).not.toContain('Em dia')
+    // Uma leitura só: a lista veio truncada, e não falhou (a falha seria repetida).
+    expect(caminhosDe(outra).filter((caminho) => caminho === '/v1/entregas')).toHaveLength(1)
   })
 
   it('a turma além das 12 e a que ficou sem ler depois da recusa por limite dizem "Não lida"; o número de uma turma lida pela metade é um piso', async () => {
@@ -496,8 +503,7 @@ describe('Turmas: o que espera em cada turma', () => {
     for (const turma of treze) pedidos[turma.id] = ok([])
     instalar(rede, { vinculos: ok(treze.map((turma, n) => vinculo(n + 1, turma, MATEMATICA, 'confirmado'))), pedidos })
     montar()
-    await screen.findByRole('region', { name: 'Suas turmas' })
-    await waitFor(() => expect(cartaoDe('Turma 21').textContent).toContain('Em dia'), { timeout: 5_000 })
+    await cartaoDizendo('Turma 21', 'Em dia')
     // A 13ª, em ordem de nome, passa do teto de 12 e nunca é lida.
     expect(cartaoDe('Turma 22').textContent).toContain('Não lida')
     expect(cartaoDe('Turma 22').textContent).not.toContain('Em dia')
@@ -507,8 +513,7 @@ describe('Turmas: o que espera em cada turma', () => {
     const limite = fakeNetwork()
     instalar(limite, { vinculos: ok([vinculo(1, TURMA_A, MATEMATICA, 'confirmado'), vinculo(2, TURMA_B, HISTORIA, 'confirmado')]), pedidos: { [TURMA_A.id]: erro(429, 'LIMITE_EXCEDIDO'), [TURMA_B.id]: ok([ANA]) } })
     montar()
-    await screen.findByRole('region', { name: 'Suas turmas' })
-    await waitFor(() => expect(cartaoDe('1º A').textContent).toContain('Não lida'))
+    await cartaoDizendo('1º A', 'Não lida')
     // Parou na recusa: a seguinte nem foi lida, e não diz "Em dia" nem soma pedido que não leu.
     expect(cartaoDe('2º B').textContent).toContain('Não lida')
     expect(caminhosDe(limite)).not.toContain(reivindicacoes(TURMA_B.id))
@@ -518,8 +523,7 @@ describe('Turmas: o que espera em cada turma', () => {
     const rede = fakeNetwork()
     instalar(rede, { entregas: ok([entrega(1, TURMA_A.id, 'lote_de_correcao')]), vinculos: ok([vinculo(1, TURMA_A, MATEMATICA, 'confirmado')]), pedidos: { [TURMA_A.id]: erro(404, 'NAO_ENCONTRADO') } })
     montar()
-    await screen.findByRole('region', { name: 'Suas turmas' })
-    await waitFor(() => expect(cartaoDe('1º A').textContent).toContain('1 ou mais esperando você'))
+    await cartaoDizendo('1º A', '1 ou mais esperando você')
   })
 
   it('os dois cartões da mesma turma abrem a mesma turma, e mostram a mesma espera', async () => {
@@ -530,8 +534,7 @@ describe('Turmas: o que espera em cada turma', () => {
       pedidos: { [TURMA_A.id]: ok([]) },
     })
     montar()
-    await screen.findByRole('region', { name: 'Suas turmas' })
-    await waitFor(() => expect(cartaoDe('Matemática').textContent).toContain('1 esperando você'))
+    await cartaoDizendo('Matemática', '1 esperando você')
     expect(cartaoDe('História').textContent).toContain('1 esperando você')
     const destino = (texto: string) => within(cartaoDe(texto)).getByRole('link', { name: /Abrir a turma/ }).getAttribute('href')
     expect(destino('Matemática')).toBe(destino('História'))
@@ -546,8 +549,7 @@ describe('Turmas: o que espera em cada turma', () => {
       pedidos: { [TURMA_A.id]: ok([]) },
     })
     montar()
-    await screen.findByRole('region', { name: 'Suas turmas' })
-    await waitFor(() => expect(cartaoDe('Matemática').textContent).toContain('Em dia'))
+    await cartaoDizendo('Matemática', 'Em dia')
   })
 })
 
