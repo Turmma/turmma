@@ -14,6 +14,7 @@ import { subirApi, type TestApi } from '../../../test/test-api.js'
 import { semearVolumeDoPlano, tirarAsOutrasEscolas } from '../../../test/volume-do-plano.fixture.js'
 import { esperarNaTrava } from '../../../test/write-block-trigger.js'
 import { AtencaoService } from './atencao.service.js'
+import { FichaService } from './ficha.service.js'
 
 /**
  * `GET /v1/turmas/:id/atencao` (atencao-na-turma, 3.0; RF1, RF5; D88): quem precisa de atenção na turma, com os motivos. Cada caso monta a **própria turma**, com a professora do arquivo em Química: o que um caso aplica não entra na lista do outro. As
@@ -606,9 +607,9 @@ describe('a atenção na turma', () => {
       expect(await atencao(turma)).toEqual(lista(await emAtencao(faltou, [await naoEnviou(respondidas[0] as Aplicacao), await naoEnviou(respondidas[1] as Aplicacao)])))
     })
 
-    it('o repository e o service da atenção não leem o sinal do Tutor, a mensagem do Tutor nem a saída da aba, nem os repositories do desempenho e das quedas que o service usa', () => {
+    it('o repository e o service da atenção não leem o sinal do Tutor, a mensagem do Tutor nem a saída da aba, nem os repositories do desempenho, das quedas e do gabarito que os services usam', () => {
       // A lista é à mão: repository novo que o service passe a importar entra aqui.
-      for (const arquivo of ['atencao.repository.ts', 'atencao.service.ts', 'ficha.service.ts', '../desempenho/desempenho.repository.ts', '../../../../../packages/core/src/atividade/quedas-da-api.repository.ts']) {
+      for (const arquivo of ['atencao.repository.ts', 'atencao.service.ts', 'ficha.service.ts', '../desempenho/desempenho.repository.ts', '../../../../../packages/core/src/atividade/quedas-da-api.repository.ts', '../../../../../packages/core/src/atividade/gabarito.repository.ts']) {
         expect(readFileSync(join(import.meta.dirname, arquivo), 'utf8')).not.toMatch(/sinalTutor|mensagemTutor|saidaDaAba|sinal_tutor|mensagem_tutor|saida_da_aba/)
       }
     })
@@ -761,11 +762,13 @@ describe('a atenção na turma', () => {
     }
 
     /** O banco do service preso à conexão de apoio: a "transação" dele é a já aberta nela, que o caso desfaz. */
-    function lerNaConexao(conexao: PoolClient, turmaId: string, escola: EscolaComAssistente, consultas: Consulta[]) {
+    function bancoNaConexao(conexao: PoolClient, consultas: Consulta[]): Database {
       const preso = drizzle({ client: conexao, casing: 'snake_case', logger: { logQuery: (texto, valores) => consultas.push({ texto, valores }) } })
-      const banco = { transaction: <Lido>(executar: (tx: unknown) => Promise<Lido>) => executar(preso) } as unknown as Database
-      return comoPessoa(escola, escola.professora, 'professor', () => new AtencaoService(banco).read(turmaId))
+      return { transaction: <Lido>(executar: (tx: unknown) => Promise<Lido>) => executar(preso) } as unknown as Database
     }
+
+    const lerNaConexao = (conexao: PoolClient, turmaId: string, escola: EscolaComAssistente, consultas: Consulta[]) =>
+      comoPessoa(escola, escola.professora, 'professor', () => new AtencaoService(bancoNaConexao(conexao, consultas)).read(turmaId))
 
     /**
      * O pior caso da leitura (Tech Spec §7c e §12): 45 alunos e 40 atividades de 20 questões, em 10 habilidades. Cada atividade tem a original encerrada, com 40 envios e o lote aprovado deles, e a segunda chamada
@@ -945,6 +948,48 @@ describe('a atenção na turma', () => {
         for (const [indice, consulta] of consultas.entries()) {
           conferirOPlano(await nosDoPlano(cliente, consulta.texto, consulta.valores), CONSULTAS_DA_LEITURA[indice] as (typeof CONSULTAS_DA_LEITURA)[number], escola.escolaId)
         }
+      } finally {
+        await cliente.query('rollback')
+        cliente.release()
+      }
+    }, 120_000)
+
+    it('a ficha de um aluno no mesmo pior caso, com 800 contestações dele: a duração é impressa, e os tetos cortam só as contestações', async () => {
+      const escola = await montarEscolaComAssistente(api, bancada)
+      const [turma] = await sql<{ id: string }>('insert into turma (escola_id, ano_letivo_id, serie_id, nome) values ($1, $2, $3, $4) returning id', [escola.escolaId, escola.anoLetivoId, escola.serieId, `Turma sintética da medida ${randomUUID().slice(0, 8)}`])
+      const turmaId = turma?.id ?? ''
+      await vincularProfessor(bancada, escola, escola.professora.usuarioId, turmaId, escola.quimica)
+      const cliente = await bancada.pool.connect()
+      try {
+        await cliente.query('begin')
+        await semearPiorCaso(cliente, escola, turmaId)
+        const { rows } = await cliente.query<{ aluno_id: string }>(`select aluno_id from correcao where escola_id = $1 and por_habilidade -> 0 ->> 'acertos' = '0' limit 1`, [escola.escolaId])
+        const alunoId = rows[0]?.aluno_id ?? ''
+        // O gabarito das cinco primeiras questões de cada atividade corrigido, e o aluno com uma contestação em cada questão das 40: um quarto aceito, um quarto recusado e a metade aberta.
+        const corrigidas = await cliente.query(
+          `insert into gabarito_corrigido (escola_id, ano_letivo_id, artefato_id, questao, alternativa, anterior, corrigido_por) select escola_id, ano_letivo_id, id, questao, 3, 0, criado_por from artefato, generate_series(1, 5) as questao where escola_id = $1 and turma_id = $2`,
+          [escola.escolaId, turmaId],
+        )
+        const contestadas = await cliente.query(
+          `insert into contestacao_de_questao (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, questao, alternativa, estado, decidida_por, decidida_em, justificativa, gabarito_corrigido_id)
+           select a.escola_id, a.ano_letivo_id, a.id, $3, questao, 3,
+             case questao % 4 when 1 then 'aceita' when 3 then 'recusada' else 'aberta' end, case when questao % 2 = 1 then a.aplicada_por end, case when questao % 2 = 1 then now() end,
+             case when questao % 4 = 3 then 'Justificativa sintética da recusa' end, case when questao % 4 = 1 then gen_random_uuid() end
+           from atividade_aplicada a, generate_series(1, $4::int) as questao where a.escola_id = $1 and a.turma_id = $2 and a.segunda_chamada_de is null`,
+          [escola.escolaId, turmaId, alunoId, QUESTOES],
+        )
+        expect([corrigidas.rowCount, contestadas.rowCount]).toEqual([ATIVIDADES * 5, ATIVIDADES * QUESTOES])
+        for (const tabela of [...TODAS_AS_TABELAS, 'contestacao_de_questao', 'gabarito_corrigido']) await cliente.query(`analyze ${tabela}`)
+
+        const duracoes: number[] = []
+        for (let leitura = 0; leitura < 5; leitura += 1) {
+          const inicio = performance.now()
+          const lida = await comoPessoa(escola, escola.professora, 'professor', () => new FichaService(bancoNaConexao(cliente, [])).read(turmaId, alunoId))
+          duracoes.push(Math.round(performance.now() - inicio))
+          expect([lida.porHabilidade.length, lida.porHabilidade[0]?.atividades.length, lida.entregas.length, lida.motivos.length, lida.contestacoes.length, lida.truncada]).toEqual([HABILIDADES, ATIVIDADES, ATIVIDADES, HABILIDADES, 700, true])
+        }
+        // **O tempo é impresso, sem asserção**, como o da lista.
+        process.stdout.write(`[medida ficha 6.0] ficha com ${String(ALUNOS)} alunos, ${String(ATIVIDADES)} atividades de ${String(QUESTOES)} questões e ${String(ATIVIDADES * QUESTOES)} contestações: ${duracoes.join(', ')} ms\n`)
       } finally {
         await cliente.query('rollback')
         cliente.release()

@@ -1,6 +1,6 @@
-import { artefato, atividadeAplicada, correcao, entrega, extensaoDeTempo, requireAnoEmCurso, requireEscolaId, tentativaAtividade, usuario, vinculo, type AcertoNaAtividade, type AplicacaoDaAtividade, type Database, type DatabaseTransaction, type TentativaDoEnvio } from '@educa/core'
-import type { EstadoDeEntrega, EstadoDeVinculo, ExtensaoDoLimite } from '@educa/shared'
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { artefato, atividadeAplicada, contestacaoDeQuestao, correcao, entrega, extensaoDeTempo, requireAnoEmCurso, requireEscolaId, tentativaAtividade, usuario, vinculo, type AcertoNaAtividade, type AplicacaoDaAtividade, type Database, type DatabaseTransaction, type TentativaDoEnvio } from '@educa/core'
+import { MAXIMO_DE_CONTESTACOES_NA_FICHA, type EstadoDeContestacao, type EstadoDeEntrega, type EstadoDeVinculo, type ExtensaoDoLimite } from '@educa/shared'
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
 /** Um aluno que está na turma agora, com o instante em que o vínculo atual dele começou. */
@@ -38,6 +38,20 @@ export interface TentativaDaTurma extends TentativaDoEnvio {
   readonly limiteBaseEm: Date | null
 }
 
+/**
+ * Uma contestação do aluno, com o que a `situacao` dela pede: o gabarito do artefato da aplicação e o gravado no lote aprovado em que ele está (`null` no lote que não o gravou). **Sem a justificativa da recusa e sem quem decidiu** (docs/lgpd.md, a contestação de questão).
+ */
+export interface ContestacaoDoAlunoNaAplicacao {
+  readonly atividadeAplicadaId: string
+  readonly questao: number
+  readonly alternativa: number
+  readonly estado: EstadoDeContestacao
+  readonly criadaEm: Date
+  readonly decididaEm: Date | null
+  readonly gabaritoDoArtefato: number[]
+  readonly gabaritoDoLote: number[] | null
+}
+
 /** Uma extensão de tempo de uma aplicação: de um aluno, ou da turma inteira (`alunoId` nulo). */
 export interface ExtensaoDaAplicacao extends ExtensaoDoLimite {
   readonly atividadeAplicadaId: string
@@ -51,8 +65,8 @@ const inicioDoVinculo = sql<Date>`coalesce(${vinculo.decididoEm}, ${vinculo.cria
 const usuarioDoVinculo = and(eq(usuario.escolaId, vinculo.escolaId), eq(usuario.id, vinculo.usuarioId))
 
 /**
- * Os fatos de "Atenção na turma" (atencao-na-turma, 3.0 e 5.0; Tech Spec, seção 5, passo 1; D88), na escola e no ano letivo do contexto: quem está na turma, o vínculo de um aluno nela, o que foi aplicado a ela, o acerto
- * dos lotes **aprovados**, as tentativas, as extensões de tempo e o estado dos lotes de um aluno. Quem pode ler é decidido antes, por `disciplinasDaProfessora`; as leituras daqui recebem as disciplinas, ou os ids das aplicações que `aplicacoes` devolveu, e não conferem quem pede.
+ * Os fatos de "Atenção na turma" (atencao-na-turma, 3.0, 5.0 e 6.0; Tech Spec, seção 5, passo 1; D88), na escola e no ano letivo do contexto: quem está na turma, o vínculo de um aluno nela, o que foi aplicado a ela, o acerto
+ * dos lotes **aprovados**, as tentativas, as extensões de tempo, o estado dos lotes de um aluno e as contestações dele. Quem pode ler é decidido antes, por `disciplinasDaProfessora`; as leituras daqui recebem as disciplinas, ou os ids das aplicações que `aplicacoes` devolveu, e não conferem quem pede.
  * Nenhuma lê o Tutor nem a saída da aba (D88; regra 70, item 7).
  */
 export class AtencaoRepository {
@@ -153,8 +167,8 @@ export class AtencaoRepository {
       .orderBy(sql`habilidade.codigo`)
   }
 
-  /** As tentativas das aplicações dadas (as que `aplicacoes` devolveu: a turma e as disciplinas vêm delas), com o `now()` do banco na mesma leitura. Sem aplicação nenhuma, não há consulta. */
-  tentativas(atividadeAplicadaIds: readonly string[]): Promise<TentativaDaTurma[]> {
+  /** As tentativas das aplicações dadas (as que `aplicacoes` devolveu: a turma e as disciplinas vêm delas), com o `now()` do banco na mesma leitura. Com `alunoId`, só as dele (a ficha). Sem aplicação nenhuma, não há consulta. */
+  tentativas(atividadeAplicadaIds: readonly string[], alunoId?: string): Promise<TentativaDaTurma[]> {
     if (atividadeAplicadaIds.length === 0) return Promise.resolve([])
     return this.banco
       .select({
@@ -167,7 +181,14 @@ export class AtencaoRepository {
         agora: sql`now()`.mapWith(tentativaAtividade.iniciadaEm),
       })
       .from(tentativaAtividade)
-      .where(and(eq(tentativaAtividade.escolaId, requireEscolaId()), eq(tentativaAtividade.anoLetivoId, requireAnoEmCurso()), inArray(tentativaAtividade.atividadeAplicadaId, [...atividadeAplicadaIds])))
+      .where(
+        and(
+          eq(tentativaAtividade.escolaId, requireEscolaId()),
+          eq(tentativaAtividade.anoLetivoId, requireAnoEmCurso()),
+          inArray(tentativaAtividade.atividadeAplicadaId, [...atividadeAplicadaIds]),
+          alunoId === undefined ? undefined : eq(tentativaAtividade.alunoId, alunoId),
+        ),
+      )
   }
 
   /** O resto do fato (c), só para a `correcao` das entregas da ficha: o estado de cada lote em que o aluno tem correção, nas aplicações dadas (as que `aplicacoes` devolveu). Sem aplicação nenhuma, não há consulta. */
@@ -180,8 +201,39 @@ export class AtencaoRepository {
       .where(and(eq(correcao.escolaId, requireEscolaId()), eq(correcao.anoLetivoId, requireAnoEmCurso()), eq(correcao.alunoId, alunoId), inArray(correcao.atividadeAplicadaId, [...atividadeAplicadaIds])))
   }
 
-  /** As extensões de tempo das aplicações dadas (as que `aplicacoes` devolveu), as de cada aluno e as da turma: `limiteDaTentativa` escolhe as que valem para cada um. */
+  /**
+   * O fato (e), só da ficha: as contestações do aluno nas aplicações dadas (as que `aplicacoes` devolveu), cada uma com o gabarito do lote **aprovado** em que ele está nela. Saem as abertas primeiro (sem data de decisão) e depois as decididas, da decisão mais
+   * recente para a mais antiga; no empate, a criada por último, e então o id. Lê no máximo uma a mais que o teto da ficha, para quem chama saber que cortou. Sem aplicação nenhuma, não há consulta.
+   */
+  contestacoes(atividadeAplicadaIds: readonly string[], alunoId: string): Promise<ContestacaoDoAlunoNaAplicacao[]> {
+    if (atividadeAplicadaIds.length === 0) return Promise.resolve([])
+    return this.banco
+      .select({
+        atividadeAplicadaId: contestacaoDeQuestao.atividadeAplicadaId,
+        questao: contestacaoDeQuestao.questao,
+        alternativa: contestacaoDeQuestao.alternativa,
+        estado: contestacaoDeQuestao.estado,
+        criadaEm: contestacaoDeQuestao.criadaEm,
+        decididaEm: contestacaoDeQuestao.decididaEm,
+        gabaritoDoArtefato: sql<number[]>`jsonb_path_query_array(${artefato.conteudo}, '$.questoes[*].gabarito')`,
+        gabaritoDoLote: entrega.gabarito,
+      })
+      .from(contestacaoDeQuestao)
+      .innerJoin(atividadeAplicada, and(eq(atividadeAplicada.escolaId, contestacaoDeQuestao.escolaId), eq(atividadeAplicada.anoLetivoId, contestacaoDeQuestao.anoLetivoId), eq(atividadeAplicada.id, contestacaoDeQuestao.atividadeAplicadaId)))
+      .innerJoin(artefato, artefatoDaAplicacao)
+      .innerJoin(
+        correcao,
+        and(eq(correcao.escolaId, contestacaoDeQuestao.escolaId), eq(correcao.anoLetivoId, contestacaoDeQuestao.anoLetivoId), eq(correcao.atividadeAplicadaId, contestacaoDeQuestao.atividadeAplicadaId), eq(correcao.alunoId, contestacaoDeQuestao.alunoId)),
+      )
+      .innerJoin(entrega, and(eq(entrega.escolaId, correcao.escolaId), eq(entrega.anoLetivoId, correcao.anoLetivoId), eq(entrega.id, correcao.entregaId), eq(entrega.estado, 'aprovada')))
+      .where(and(eq(contestacaoDeQuestao.escolaId, requireEscolaId()), eq(contestacaoDeQuestao.anoLetivoId, requireAnoEmCurso()), eq(contestacaoDeQuestao.alunoId, alunoId), inArray(contestacaoDeQuestao.atividadeAplicadaId, [...atividadeAplicadaIds])))
+      .orderBy(sql`${contestacaoDeQuestao.decididaEm} desc nulls first`, desc(contestacaoDeQuestao.criadaEm), desc(contestacaoDeQuestao.id))
+      .limit(MAXIMO_DE_CONTESTACOES_NA_FICHA + 1)
+  }
+
+  /** As extensões de tempo das aplicações dadas (as que `aplicacoes` devolveu), as de cada aluno e as da turma: `limiteDaTentativa` escolhe as que valem para cada um. Sem aplicação nenhuma, não há consulta. */
   extensoes(atividadeAplicadaIds: readonly string[]): Promise<ExtensaoDaAplicacao[]> {
+    if (atividadeAplicadaIds.length === 0) return Promise.resolve([])
     return this.banco
       .select({ atividadeAplicadaId: extensaoDeTempo.atividadeAplicadaId, alunoId: extensaoDeTempo.alunoId, minutos: extensaoDeTempo.minutos })
       .from(extensaoDeTempo)

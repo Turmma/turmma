@@ -100,6 +100,15 @@ aprovado de antes em `porHabilidade[]` e nos motivos; a turma sem aplicação
 dá a ficha vazia; e, no repository, os lotes de um aluno são os dele e só os das aplicações pedidas. O vínculo de aluno "recusado"
 da linha do RF2 não é um estado: a reivindicação recusada não cria vínculo, e o caso é o da pessoa sem vínculo na turma.
 
+Nas contestações e nos tetos da ficha (6.0) há casos além das linhas acima: a aceita com o recorrigido pendente e depois aprovado,
+com a do colega na mesma aplicação fora; a da versão adaptada, com a atividade e o título do original; a ordem inteira, com os
+empates; cada teto no limite (200, 200, 60 e 700, sem `truncada`) e acima dele, e a habilidade com 201 atividades com `entregas[]`
+vazia, em que só ela marca o corte; a consulta das tentativas da ficha levando o id do aluno; no repository, as contestações e as
+tentativas de um aluno só das aplicações pedidas, a consulta das contestações lendo no máximo 701, as contestações e as extensões sem consulta quando não há aplicação, e os vínculos
+do aluno na ordem da criação. Contestar não muda os motivos nem põe o aluno em "Precisa de atenção" (aberta, recusada e aceita à espera), e o caso da transação
+semeia uma contestação e roda com uma conexão só. A ficha não escreve log novo, e por isso a contestação no log não tem caso próprio. A medida da ficha é
+`atencao.int.test.ts`, "a ficha de um aluno no mesmo pior caso".
+
 ## 2. Isolamento e alcance
 
 Nas três rotas, cada caso responde `NAO_ENCONTRADO` igual ao id inexistente.
