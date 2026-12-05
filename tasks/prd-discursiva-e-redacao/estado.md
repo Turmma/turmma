@@ -1,17 +1,25 @@
 # Estado da execução — discursiva-e-redacao
 
 ## Agora
-- **Espero:** o `RELATÓRIO` do `Implementador` (L1, tarefa 1.0, grande, retomada às 18:58 depois da triagem da divergência como detalhe: techspec §7 e §7b(c), 10_task.md, sem commit na L1, vão no commit da 1.0); o `RELATÓRIO` do `Implementador 2` (L2, correção `2026-12-05-desempenho-com-estatistica-velha`, 1ª tentativa, partida às 19:12: `DesempenhoRepository.acertosPorAlunoEHabilidade` 58 s, item do TODO aberto pela M2 com dono Orquestrador; guardiões infra, tenancy, privacy, conformidade).
-- **Devo ainda:** o encontro de cada linha quando o relatório chegar; ler o veredito da esteira (rodando em `0669b3e`, execução 47573300743) no próximo encontro.
-- **Base:** `spec/discursiva-e-redacao` em `b12effec` (encontro da M2; antes `0669b3e3`, decisão do Joaquim: sem corte, 15 tarefas; encontro da M1 `21e229d9`; tarefas `c3317b36`; PRD `305e326a`, Tech Spec `1698bdf4`, revisão da spec `363e1251`)
+- **Espero:** o `RELATÓRIO` do `Implementador` (L1, tarefa 2.0, grande, 1ª tentativa, partida às 20:20); o `RELATÓRIO` do `Implementador 2` (L2, correção `2026-12-05-desempenho-com-estatistica-velha`, 1ª tentativa, partida às 19:12: `DesempenhoRepository.acertosPorAlunoEHabilidade` 58 s; guardiões infra, tenancy, privacy, conformidade).
+- **Devo ainda:** o encontro de cada linha quando o relatório chegar; ler a esteira de `99cb183` no próximo encontro.
+- **Base:** `spec/discursiva-e-redacao` em `99cb1832` (encontro da 1.0; antes `b12effec`, encontro da M2; `0669b3e3`, decisão do Joaquim: sem corte, 15 tarefas; encontro da M1 `21e229d9`; tarefas `c3317b36`; PRD `305e326a`, Tech Spec `1698bdf4`, revisão da spec `363e1251`)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
 |---|---|---|---|---|
 | correção M1 `2026-12-05-infra-guardian-escola-fora-da-estatistica` (L1) | `bdf2b037` | Sonnet | 2 (revisor-geral, test-engineer); 1 dos guardiões | da retro da F6e; encontro em `21e229d9` às 18:28; esteira rodando em `c3317b3` |
 | correção M2 `2026-12-05-acertos-com-estatistica-velha` (L2) | `55ecb85b` | Sonnet | 2 (os seis revisores aprovaram na 2ª) | da retro da F6e; 44–55 s → 96–151 ms; encontro em `b12effec`; abriu no TODO o `DesempenhoRepository` (58 s), dono Orquestrador |
+| 1.0 (L1) | `69b69f43` | Sonnet | 2 (test-engineer e revisor-geral aprovaram na 2ª; os quatro guardiões na 1ª) | encontro em `99cb1832` às 20:20; esteira verde em `b12effe`; `Para o Joaquim:` virou a parada de 20:20 |
 
 ## Esperando o Joaquim
+### 05/12 20:20 — F6c, linha `Para o Joaquim:` do relatório da 1.0 — RESPONDIDA (b)
+Decisão: antes da primeira escola real, a volta de código da F6c ganha tolerância (o código anterior lendo `discursivas` e a correção com `total = 0`) ou fica presa ao pouso; e os `VALIDATE` da `0075` vão para uma migration à parte ou para um passo fora da transação no `migrar`?
+Contexto: `TODO.md`, "Da discursiva-e-redacao, tarefa 1.0, fora dela", primeiro item (dono Joaquim); Tech Spec 7c, "Migration e volta". Hoje, só com dado sintético, a volta apaga antes as atividades com discursiva (runbook, 6.0); o preenchimento e os `VALIDATE` seguram `ACCESS EXCLUSIVE` em `atividade_aplicada` e `correcao` até o commit da migration.
+Opções: (a) decidir agora e virar tarefa da F6c | (b) deixar no TODO, com dono Joaquim, para o preparo do piloto
+Recomendo: (b): nada roda com escola real antes do piloto de 2027, e o remédio é de infra do deploy, não do desenho da F6c.
+Seguiu: a 2.0 (L1), contratos e rotas de escrita da discursiva; a 2.0 não toca a migration `0075`, o `migrar` nem a volta de código, e nenhuma das opções muda o que ela entrega.
+Resposta: (b), o Joaquim, às 20:25: fica no `TODO.md`, com dono Joaquim, para o preparo do piloto; nada muda na F6c.
 ## O que falhou
 ## O que decidi sem perguntar
 - 05/12 18:35: a 1.0 partiu antes das 18:53 do aviso, porque o Joaquim já respondeu à lista (sem corte, `0669b3e3`); a janela de objeção era para essa palavra.
