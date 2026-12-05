@@ -1,11 +1,13 @@
 # Estado da execução — atencao-na-turma
 
 ## Agora
-- **Espero:** o `RELATÓRIO` das três linhas, todas partidas em 05/12 06:19, 1ª tentativa: L1 tarefa 11.0 (grande), L2 tarefa 12.0 (pequeno), L3 correção `2026-12-05-limpeza-do-painel-fk-orcamento` (esteira vermelha em `4006f70`, depois da 7.0).
-- **Devo ainda:** os três encontros; o veredito da esteira em `99fb1349` (10.0) no próximo encontro; depois da última, validar (passo 8).
-- **Base:** `spec/atencao-na-turma` em `99fb1349`
+- **Espero:** o `RELATÓRIO` da L1, tarefa 11.0 (grande), partida em 05/12 06:19, 1ª tentativa; a resposta do Joaquim às três perguntas da 12.0 ("Esperando o Joaquim"). L2 e L3 ociosas, sem tarefa a partir.
+- **Devo ainda:** o encontro da 11.0; o veredito da esteira em `df274539` (12.0) no próximo encontro; depois, validar (passo 8).
+- **Base:** `spec/atencao-na-turma` em `df274539`
 
 ## Concluídas
+- 12.0 (L2), encontro em 05/12 ~07:55, 1ª tentativa, 1 rodada, commit `f85992f1`; spec em `df274539`. Trouxe três perguntas para o Joaquim (D69 contra a D88, contestação de "Não enviou", o 6.8 da AIA).
+- correção `2026-12-05-limpeza-do-painel-fk-orcamento` (L3), encontro em 05/12 ~07:50, commit `a4413573`; causa: a `OrcamentoGauge` regravava `orcamento_ia_do_mes` de uma escola semeada no meio da limpeza do e2e (corrida da correção de 21/11). Spec em `65d138b9`. Esteira verde em `522cadf` (cobre a 10.0).
 - 10.0 (L2), encontro em 05/12 ~06:18, 1ª tentativa, 2 rodadas, commit `1aae36e6`; spec em `99fb1349`. Divergência de desenho no meio (texto da origem da ficha, RF2), resolvida pelo `Arquiteto` como detalhe e levada no commit da tarefa.
 - 7.0 (L1), encontro em 05/12 ~05:00, 1ª tentativa, 2 rodadas, commit `16ea4c61`; spec em `4006f70f`.
 - correção `lista-da-virada-em-laco-aninhado` (L3), encontro em 05/12 ~04:50, 2 rodadas, commit `e94de774`; causa: `daVirada` em laços aninhados sem a escola na estatística (2.098 ms com 6.000 → 33 ms). Spec em `9f5a961b`. Esteira verde em `1eff62ea` (cobre a 6.0).
