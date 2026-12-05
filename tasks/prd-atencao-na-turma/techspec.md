@@ -96,7 +96,7 @@ disciplinas dele ali, `disciplinasDaProfessora`); lista vazia é `NAO_ENCONTRADO
 1. **Fatos**, numa transação `repeatable read, read only` (os números de uma resposta fecham entre si), **nesta ordem**: (d) os
    alunos com o início do vínculo de aluno (`decidido_em` do `confirmado` atual na turma); (b) as aplicações da turma nas
    disciplinas, com estado, `aplicada_em`, `segunda_chamada_de` e a atividade; (a) o acerto por aluno, habilidade e atividade,
-   `jsonb_to_recordset(correcao.por_habilidade)` em lote `aprovada`, como o `acertosPorAlunoEHabilidade` de hoje; (c) por aluno e
+   do `correcao.por_habilidade` em lote `aprovada`, em quatro leituras de uma tabela cada (lotes, aplicações, artefatos e correções), somadas no repository, e não num `join`, que a escola fora da estatística do banco levava a dezenas de segundos (correção `2026-12-05-acertos-com-estatistica-velha`); (c) por aluno e
    atividade das aplicações do (b), a entrega (`tentativa_atividade`, com as extensões, as indisponibilidades e o pulso que o limite efetivo pede) e, só para a
    `correcao` da ficha, o estado do lote; (e) na ficha, as contestações. Nenhum lê `sinal_tutor`,
    `mensagem_tutor` nem a saída da aba.
