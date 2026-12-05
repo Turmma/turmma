@@ -49,6 +49,12 @@ Mapeie módulos existentes, entidades já criadas, pontos de integração e padr
 Reaproveitar o que existe vale mais do que criar algo novo e mais bonito. Um segundo jeito
 de fazer a mesma coisa é dívida permanente.
 
+Estado que outra tela já mostra (entregue, aberta, aprovada, no prazo) sai da função que o calcula
+hoje: cite o `arquivo:linha` dela na Tech Spec e use a mesma, movida ao `packages/core` se duas pontas
+precisarem. Escrever a regra de novo põe duas telas para discordar (regra 70, item 7). Na F6e, o "Não
+enviou" foi reescrito cinco vezes na revisão da spec, com dez vereditos não aprovados, até virar o
+`envioDaTentativa` da tela do aluno.
+
 Tabela que reparte o repositório (caminho → guardião, caminho → suíte, pasta → dono) sai de
 `git ls-files | cut -d/ -f1-3 | sort -u`, com cada pasta numa linha ou na lista do que fica fora, e o
 motivo. Na X7, a tabela do RF15 foi escrita de memória, e os quatro guardiões reprovaram três rodadas

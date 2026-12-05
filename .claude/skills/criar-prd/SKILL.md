@@ -79,6 +79,11 @@ bom:   RF7 — Quando o aluno pede a resposta de um exercício da lista ativa, o
               do material onde o conceito está.
 ```
 
+Cada promessa do objetivo (§2), das salvaguardas e do "Pronto quando" do roadmap tem um RF que a
+cumpre, ou sai do texto. Se a decisão cobre só parte dela, o PRD diz qual parte fica de fora. Na F6e,
+o PRD prometia "caminho de contestação" para todo motivo, a D88 só cobria a questão corrigida errado,
+e a diferença só apareceu como maior da validação.
+
 ### 4. Salvar e medir
 
 Crie `tasks/prd-$ARGUMENTS/` e salve `prd.md`. Depois meça: `wc -w tasks/prd-$ARGUMENTS/prd.md`.
