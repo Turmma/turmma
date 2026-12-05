@@ -1,9 +1,9 @@
 # Estado da execução — atencao-na-turma
 
 ## Agora
-- **Espero:** o `RELATÓRIO` da linha 2, correção `2026-12-04-pulso-parado-40-min-intermitente`, 1ª tentativa, desde 17:45 (rodando a suíte de integração inteira para diagnóstico, sob a trava de carga). Linha 1 no encontro da 3.0; linha 3 ociosa.
-- **Devo ainda:** depois do encontro da 3.0, a partida pelo quadro: 4.0 e 9.0 se soltam com ela.
-- **Base:** `spec/atencao-na-turma` em `97a13d20`
+- **Espero:** o `RELATÓRIO` da linha 1, tarefa 4.0 (grande), 1ª tentativa, desde 19:01; o da linha 3, tarefa 9.0 (grande), 1ª tentativa, desde 19:01. Linha 2 ociosa: nada liberado (5.0 espera 4.0; 10.0 espera 6.0 e 9.0).
+- **Devo ainda:** o encontro de cada uma; o veredito da esteira em `8e4fe8a` e em `83d6df9` no próximo encontro; depois, a próxima partida pelo quadro.
+- **Base:** `spec/atencao-na-turma` em `83d6df90`
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -13,7 +13,8 @@
 | tarefa 2.0, linha 1 | `564cb9b6` | Sonnet 5.5 | 2 | encontro em `1661db09`; esteira verde em `8bef9f2` |
 | correção `2026-12-04-explain-com-volume-na-juncao` (M2), linha 2 | `93eb51e4` | Sonnet 5.5 | 2 | encontro em `40d713ba`; esteira verde em `1661db0` |
 | tarefa 8.0, linha 3 | `4ac99a5b` | Sonnet 5.5 | 2 | encontro em `97a13d20` às 18:50, depois de 38 min na fila da trava de carga (a suíte de diagnóstico da L2); esteira rodando em `97a13d2` |
-| tarefa 3.0, linha 1 | `fe2aa5ac` | Sonnet 5.5 | 2 | encontro pedido às 18:52 |
+| tarefa 3.0, linha 1 | `fe2aa5ac` | Sonnet 5.5 | 2 | encontro em `8e4fe8a5` às 18:59; esteira rodando em `8e4fe8a` |
+| correção `2026-12-04-pulso-parado-40-min-intermitente`, linha 2 | `b3ef819a` | Sonnet 5.5 | 2 | encontro em `83d6df90`; causa: a queda gravada pelo `pela borda` do rate-limit.int ficava no banco (só teste corrigido); esteira rodando em `83d6df9` |
 
 ## Esperando o Joaquim
 ## O que falhou

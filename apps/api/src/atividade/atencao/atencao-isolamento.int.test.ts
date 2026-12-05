@@ -128,7 +128,15 @@ describe('o isolamento da atenção na turma', () => {
       aplicacoes: (repositorio) => repositorio.aplicacoes(b.turma, [b.quimica]),
       acertos: (repositorio) => repositorio.acertos(b.turma, [b.quimica]),
       tentativas: (repositorio) => repositorio.tentativas([daB]),
+      extensoes: (repositorio) => repositorio.extensoes([daB]),
     }
+    // Uma extensão na atividade lida e outra noutra aplicação da B: sem a primeira o vazio dos outros contextos seria falta de dado, e a segunda não volta.
+    const [outra] = await sql<{ id: string }>('select id from atividade_aplicada where escola_id = $1 and id <> $2', [b.escolaId, daB])
+    expect(outra, 'a semente da B precisa de uma segunda aplicação, além da lida').toBeDefined()
+    for (const [aplicacao, minutos] of [[daB, 10], [outra?.id, 20]] as const) {
+      await sql('insert into extensao_de_tempo (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, minutos, concedida_por, chave) values ($1, $2, $3, null, $4, $5, $6)', [b.escolaId, b.anoLetivoId, aplicacao, minutos, b.professora.usuarioId, randomUUID()])
+    }
+    expect(await runInContext(contexto(b.escolaId, b.anoLetivoId), () => new AtencaoRepository(bancada.banco).extensoes([daB]))).toEqual([{ atividadeAplicadaId: daB, alunoId: null, minutos: 10 }])
     for (const [nome, leitura] of Object.entries(leituras)) {
       const em = (escolaId: string, anoLetivoId: string) => runInContext(contexto(escolaId, anoLetivoId), () => leitura(new AtencaoRepository(bancada.banco)))
       expect((await em(b.escolaId, b.anoLetivoId)).length, `${nome}, no contexto da B`).toBeGreaterThan(0)

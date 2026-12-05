@@ -23,11 +23,11 @@
   - [x] 3.3 Rota, `no-store`, teto de 200 e `truncada`
   - [x] 3.4 Testes: RF1, RF5, o isolamento
 
-- [ ] **4.0 — A entrega na segunda chamada aberta pelo limite efetivo**
-  - [ ] 4.1 Extensões por aluno, quedas e pulso no fato (c)
-  - [ ] 4.2 O limite de `limiteDaTentativa` passado a `envioDaTentativa`
-  - [ ] 4.3 Medida de 45 alunos × 40 atividades, com `EXPLAIN`
-  - [ ] 4.4 Testes: as extensões, a indisponibilidade e o pulso, cada um com a sua mutação
+- [x] **4.0 — A entrega na segunda chamada aberta pelo limite efetivo**
+  - [x] 4.1 Extensões por aluno, quedas e pulso no fato (c)
+  - [x] 4.2 O limite de `limiteDaTentativa` passado a `envioDaTentativa`
+  - [x] 4.3 Medida de 45 alunos × 40 atividades, com `EXPLAIN`
+  - [x] 4.4 Testes: as extensões, a indisponibilidade e o pulso, cada um com a sua mutação
 
 - [ ] **5.0 — `GET /v1/turmas/:id/alunos/:alunoId/ficha`: a ficha do aluno, por habilidade e com as entregas**
   - [ ] 5.1 O estado do lote para a `correcao` da entrega

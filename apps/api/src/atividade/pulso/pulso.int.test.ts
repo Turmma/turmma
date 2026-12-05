@@ -24,8 +24,8 @@ import { PulsoRepository } from './pulso.repository.js'
  * O pulso da API (avaliacao-e-correcao, 2.0; Tech Spec §5.7; regra 80, item 6): a lacuna entre dois pulsos acima de 30 s vira indisponibilidade, e a instância que não pulsa
  * há mais de 30 s recusa as rotas de prova. O teste não dorme: o instante do último pulso é posto no banco, o tique e o relógio da recusa são injetados.
  *
- * `pulso_da_api` e `indisponibilidade` são globais, sem escola: o teste devolve as duas ao que eram no `afterAll`, e a corrida do banco compartilhado não os lê de outro arquivo (os
- * arquivos de integração rodam um por vez).
+ * `pulso_da_api` e `indisponibilidade` são globais, sem escola: o teste devolve o pulso ao que era e apaga as quedas que gravou, e a corrida do banco compartilhado não os lê de outro
+ * arquivo (os arquivos de integração rodam um por vez). A queda que **outro** processo deixou no banco não volta: o caso que soma o limite apaga as que a leitura dele veria.
  */
 describe('o pulso da API', () => {
   const bancada = new SessaoFixtures()
@@ -117,6 +117,10 @@ describe('o pulso da API', () => {
       const iniciadaEm = new Date(parou.getTime() - 10 * 60_000)
       const leitor = bancada.banco
       const entrada = (leitura: Awaited<ReturnType<QuedasDaApiRepository['leituraDesde']>>) => ({ alunoId: randomUUID(), iniciadaEm, limiteBase: base, extensoes: [], ...leitura })
+      // A indisponibilidade é global, e a API de verdade que outro processo subiu neste banco (o compose do teste da borda, o e2e, o infra) deixa a dela: aqui, uma de 8 min no meio da prova.
+      await sql("insert into indisponibilidade (inicio, fim) values (now() - interval '20 minutes', now() - interval '12 minutes')")
+      // O limite soma toda queda que termina depois do começo da tentativa: as que o banco já tinha saem antes, e na conta fica só a deste caso.
+      await sql('delete from indisponibilidade where fim > $1', [iniciadaEm])
 
       // Antes do pulso de volta, é a lacuna aberta que conta.
       const aberta = limiteDaTentativa(entrada(await new QuedasDaApiRepository(leitor).leituraDesde(iniciadaEm)))

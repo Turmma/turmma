@@ -63,6 +63,10 @@ original e a adaptada), o `encerradaEm` do motivo é o encerramento mais tarde e
 do vínculo (o fato (d)) é o `decidido_em` do `confirmado` atual e, na linha sem ele (a coluna aceita nulo), o `criado_em`. Em
 `/atencao`, o fato (c) não tem recorte de disciplina próprio: lê as tentativas das aplicações que o (b) devolveu.
 
+**Fixado na 4.0**: o limite efetivo só se calcula na tentativa sem `enviada_em`, com limite base, em aplicação aberta, a única em
+que ele decide a entrega. As extensões (as das aplicações abertas do (b)), o pulso e as indisponibilidades (desde o começo da mais
+antiga dessas tentativas) são lidos na mesma transação; sem nenhuma tentativa assim, não são lidos.
+
 ## 5. Fluxo
 
 **Alcance antes de tudo**: escola e ano em curso do contexto; o professor da sessão com vínculo `confirmado` na turma (as
@@ -136,7 +140,7 @@ marcação gravada.
 | Caminho quente | nenhum: leitura do professor, fora da sala e da prova |
 | Carga | uma leitura por abertura de aba; `/evolucao` sem releitura sozinha (`staleTime` 60 s) |
 | Corridas | nenhuma trava: leitura em `repeatable read` |
-| Medida | a tarefa da atenção mede 45 alunos, 40 atividades de 20 questões; acima de 500 ms, `EXPLAIN` e índice por `(escola_id, …)` |
+| Medida | a tarefa da atenção mede 45 alunos, 40 atividades de 20 questões; acima de 500 ms, `EXPLAIN` e índice por `(escola_id, …)`. Medido na 4.0 (§12): abaixo, sem índice novo; o `EXPLAIN` usa o texto e os parâmetros que cada repository manda ao banco, tirados do registro de consultas do drizzle |
 | Falha | banco: erro com "Tentar de novo", sem tirar as outras leituras da aba; nada gravado, volta segura |
 
 ## 8. Uso de IA
@@ -187,7 +191,14 @@ Regras 10 (§5, §6), 20 (§7), 70 (§7b), 40 (`cenarios.md`), 80 (§7c), 50 (§
 
 ## 12. Premissas não verificadas
 
-⚠️ NÃO VERIFICADO: as três leituras abaixo de 500 ms (45 alunos, 40 atividades). A tarefa da atenção mede (§7c).
+⚠️ NÃO VERIFICADO: a ficha e `/evolucao` abaixo de 500 ms (45 alunos, 40 atividades).
+
+`/atencao` foi medida na 4.0 (04/12/2026): 54 a 125 ms no pior caso (45 alunos; 40 atividades de 20 questões, cada uma com a
+original corrigida e a segunda chamada aberta, 1.800 tentativas decididas pelo limite efetivo), no banco de teste da máquina de
+desenvolvimento, medindo o service, sem o HTTP. O caso é `atencao.int.test.ts`, "45 alunos e 40 atividades de 20 questões".
+O plano é conferido com `enable_seqscan` e `enable_bitmapscan` desligados: o caso prova que cada consulta tem um índice que cita
+a escola (ou entra pela chave primária, com a escola no filtro; as tabelas globais ficam fora), não que o planejador o escolhe com
+o volume real.
 
 ## 13. Riscos técnicos
 

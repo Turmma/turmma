@@ -21,6 +21,7 @@ import { aguardarSaudavel, compose, composeAssincronoOuFalha, composeOuFalha } f
 import { AppModule } from '../src/app.module.js'
 import { configureApp } from '../src/configure-app.js'
 import { REDIS_CACHE_CLIENT } from '../src/rate-limit.module.js'
+import { guardarOPulso } from './pulso-global.fixture.js'
 import { testConfig } from './test-config.js'
 import { SessaoFixtures } from './sessao.fixture.js'
 
@@ -550,9 +551,12 @@ describe('pela borda (Caddy) com as duas APIs do compose e os limites do ambient
   const API_1_DIRETA = `http://127.0.0.1:${valorObrigatorio(ambienteDeTeste, 'API_1_PORTA_HOST')}`
   const LIMITE_USUARIO = Number(valorObrigatorio(ambienteDeTeste, 'LIMITE_REQ_USUARIO_MIN'))
   const redis = redisDeCache()
+  let devolverOPulso: (() => Promise<void>) | undefined
 
   beforeAll(async () => {
     await redis.connect()
+    // As duas APIs são o `main.ts` de verdade: pulsam no banco de teste, e o primeiro pulso grava uma queda que os arquivos seguintes somariam ao limite das provas.
+    devolverOPulso = await guardarOPulso(sessoes.pool)
     await composeAssincronoOuFalha('up', '--detach', '--build', '--wait', '--remove-orphans', 'borda')
   }, 900_000)
 
@@ -560,6 +564,7 @@ describe('pela borda (Caddy) com as duas APIs do compose e os limites do ambient
     redis.disconnect()
     // Derruba só o que este arquivo subiu: os outros testes de integração não contam com eles de pé.
     await composeAssincronoOuFalha('stop', 'borda', 'api-1', 'api-2', 'realtime-1', 'realtime-2')
+    await devolverOPulso?.()
   }, 120_000)
 
   it('caminho feliz: 400 usuários da escola C pelo mesmo IP não recebem 429; um acima do próprio limite recebe, com Retry-After, e os outros seguem', async () => {
