@@ -158,7 +158,10 @@ rodada nova; o caso que originou cada pergunta está em `docs/processo-licoes.md
    e o `vinculo` de `extensao.int.test.ts`, o `artefato` de `tutor-trava-da-prova.int.test.ts`: duas correções na F6d), e
    o caso confere que o volume existe antes de ler o plano, a conta de linhas descartadas soma só os nós da tabela
    medida (`'Relation Name'`), e a sobra que outra suíte deixaria (o ano `planejado`, o `encerrado`) é plantada no próprio
-   arquivo. Na F6, duas correções e o crítico da 1ª validação.
+   arquivo. Na F6, duas correções e o crítico da 1ª validação. A consulta que roda logo depois de a escola ou o lote
+   nascer (importação, convite, virada, lote aprovado) também se mede com a escola fora da estatística, sem `analyze`
+   depois de semear, e fica abaixo do `statement_timeout` com folga: com `analyze`, o `EXPLAIN` mostra o caso normal e
+   esconde esse (F6e: `paraReimportar` 1,3 s, `daVirada` 2,1 s, `AtencaoRepository.acertos` ~900 ms, contra 2 s).
    E o toque e o salto do relógio (`page.clock.fastForward`) esperam a tela parar: toda leitura que a tela disparou
    respondeu e o texto que ela traz está na tela. No celular a folha de baixo cresce com o conteúdo e o botão sobe (o W4),
    e o salto com uma leitura no ar estoura o prazo dela, que repete e conta como uso (o E3): duas correções na F5a.

@@ -3064,6 +3064,29 @@ item 5).
       Cinco correções do mesmo tipo em nove dias (23/11, 28/11 duas, 01/12 duas) e o C2 da F6b. Guardiões: `test-engineer`,
       `infra-guardian`, `revisor-geral` e os que o `portao-local.ts revisores` pedir
 
+## Da retrospectiva da F6e (atencao-na-turma, 05/12/2026)
+
+`tasks/prd-atencao-na-turma/retro.md`. Aceitas pelo Joaquim em 05/12/2026 ("aprovo"). Os avisos A1 a A4 já aplicados; M1 e M2
+entram por correção numa linha ociosa da próxima spec, antes da primeira tarefa dela (`/seguir`, passo 8, "A retro, ao lado da
+próxima spec", item 5). M3 recusada: só volta se a repetição do `merge=union` aparecer num `techspec.md`.
+
+- [ ] (F6e, retro, M1) **O `infra-guardian` pede a medida com a escola fora da estatística.** Em `.claude/agents/infra-guardian.md`,
+      "O que verificar", item 7, acrescentar ao fim: "A consulta com junção que roda logo depois de a escola ou o lote nascer
+      (importação, convite, virada, aprovação) tem medida com a escola fora da estatística, ou é escrita em leituras de uma tabela
+      só, que não dependem da estimativa do planejador. Medida só com `analyze` não prova esse caso." A lista de guardião com veto
+      é comparada com `tools/processo/harness/__fixtures__/revisores-antes/infra-guardian.verificar.md` (RF21,
+      `revisores.test.ts`), que só muda por tarefa própria: a correção regrava essa gravação com o item novo e acrescenta a
+      exceção ao comentário do topo do teste, como a da 4.0 de nomes-de-mercado. Na F6e, três consultas: `paraReimportar` 1,3 s,
+      `daVirada` 2,1 s, `AtencaoRepository.acertos` ~900 ms, contra 2 s. Guardiões: `revisor-geral`, `test-engineer`,
+      `infra-guardian` e os que o `portao-local.ts revisores` pedir
+- [ ] (F6e, retro, M2) **A `AtencaoRepository.acertos` com a estatística velha.** Medir a consulta (`/atencao` e a ficha) com a
+      escola fora da estatística e as tabelas dadas como vazias, no volume do teto (200 lotes aprovados, 45 alunos), pelo
+      repository; se passar de 500 ms (a meta da ficha), reescrever em leituras de uma tabela juntadas no service, como
+      `2026-12-05-transferencia-501-estoura-prazo-na-esteira` e `2026-12-05-lista-da-virada-em-laco-aninhado`. Fecha o item da 6.0
+      em "Da atencao-na-turma, tarefa 6.0" (o "Conferir o plano dessa consulta com estatística velha") e a cópia dele em "tarefa
+      10.0, fora dela". Antes do piloto: a primeira escola entra com a estatística vazia. Guardiões: `infra-guardian`,
+      `tenancy-guardian`, `test-engineer`, `revisor-geral` e os que o `portao-local.ts revisores` pedir
+
 ## Da retrospectiva da F6b (prova-no-papel, 01/12/2026)
 
 `tasks/prd-prova-no-papel/retro.md`. Aceitas pelo Joaquim em 01/12/2026 ("aprovo"). Os avisos A1 a A9 e a M1 já aplicados; M2 a M5

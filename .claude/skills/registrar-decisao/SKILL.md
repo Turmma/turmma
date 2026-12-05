@@ -29,6 +29,11 @@ decidiu. Faltou o motivo: pergunte. É a parte que mais importa.
 - Contradiz uma decisão D<n> existente? Então é **revisão** dessa decisão, não decisão nova.
   Reescreva a D<n> original e acrescente, no fim do parágrafo, `Revista em <data>: <o que
   mudou e por quê>`. Não crie uma D nova que contradiz uma antiga
+- Descreve um assunto que outra D<n> também descreve (de onde sai um sinal, quem vê, o que conta)?
+  Procure os termos com `grep` em `docs/decisoes.md`, e cada D que diz outra coisa ganha o
+  `Revista em <data>: ver D<nova>`, mesmo quando a decisão nova não a cita. A D88 (23/11) mudou de
+  onde sai "precisa de atenção", e a D69 seguiu dizendo "onde travou" até a validação da F6e, que a
+  deu como maior
 - Contradiz uma regra de `.claude/rules/`? Pare e mostre o conflito. Regra 10, 20 e 70 não
   são revogadas por decisão de produto
 - Resolve um item de `docs/decisoes-em-aberto.md`? Ele sai de lá
