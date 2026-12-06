@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
 import { chamar, type TestApi, type RespostaHttp } from '../../test/test-api.js'
 import { FilaDeIa } from '../../test/fila-de-ia.fixture.js'
-import { aplicarAtividade, aprovarOLote, criarAtividade, criarVersaoAdaptada, encerrarAtividade, responderProva, rotasDaAtividade, semearLote, type RotasDaAtividade } from '../../test/atividade.fixture.js'
+import { alunosComSessao, aplicarAtividade, aprovarOLote, criarAtividade, criarVersaoAdaptada, encerrarAtividade, responderProva, rotasDaAtividade, semearLote, type RotasDaAtividade } from '../../test/atividade.fixture.js'
 import {
   contarNaEscola,
   copiarArtefatoParaOAnoAnterior,
@@ -18,6 +18,7 @@ import {
   zerarLimiteDePedidosDeIa,
   type EscolaComAssistente,
 } from '../../test/escola-assistente.fixture.js'
+import { mistaAprovada, redacaoAprovada } from '../../test/discursiva.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../test/sessao.fixture.js'
 
 /**
@@ -176,6 +177,41 @@ describe('governança de IA da coordenação', () => {
       // O mesmo recorrigido, sem `substitui_id`, é um lote como os outros e conta.
       await sql('update entrega set substitui_id = null where escola_id = $1 and id = $2', [c.escolaId, recorrigido])
       expect((await resumoDe(c)).lido.numeros).toEqual({ geradoPorIa: 6, aprovadoPorPessoa: 2, rejeitado: 1, esperando: 1 })
+    })
+
+    it('discursiva-e-redacao 10.0: o lote de `total = 0` (a redação) aprovado conta como aprovado por pessoa e não como gerado pela IA; o lote misto, em que a função corrigiu as objetivas, conta', async () => {
+      const c = await montarEscolaComAssistente(api, bancada)
+      const [aluna] = await alunosComSessao(bancada, c, c.turma, ['Aluna Sintética da Redação'])
+      if (aluna === undefined) throw new Error('aluna não criada')
+      const artefatosDe = async (): Promise<number> => Number((await sql<{ total: string }>('select count(*) as total from artefato where escola_id = $1 and ano_letivo_id = $2', [c.escolaId, c.anoLetivoId]))[0]?.total)
+      const antes = { numeros: (await resumoDe(c)).lido.numeros, artefatos: await artefatosDe() }
+
+      await redacaoAprovada(rotas, api, bancada, c, aluna, 'Texto sintético da redação da aluna.')
+      const daRedacao = { numeros: (await resumoDe(c)).lido.numeros, artefatos: await artefatosDe() }
+      // Entrou um artefato (a redação escrita) e um lote aprovado por pessoa, de `total = 0`. O que é regra aqui é o lote: ele não soma em "gerado pela IA" e soma em "aprovado por pessoa" (Tech Spec §7b(e)).
+      // O `+ 1` em "gerado" é o artefato escrito à mão, que a conta ainda trata como saída da IA: comportamento a rever, pedido ao Arquiteto no item de `TODO.md` "(discursiva-e-redacao, 10.0, conformidade: `GovernancaRepository.numeros`, 06/12/2026)".
+      // Quando a decisão vier, esta asserção muda junto: ela não prova uma regra de produto.
+      expect(daRedacao.artefatos).toBe(antes.artefatos + 1)
+      expect(daRedacao.numeros.geradoPorIa - antes.numeros.geradoPorIa).toBe(1)
+      expect(daRedacao.numeros.aprovadoPorPessoa - antes.numeros.aprovadoPorPessoa).toBe(1)
+
+      // Outra escola aprova uma redação ao lado: os números desta não mudam (a subconsulta do `total = 0` é correlacionada por escola, ano e lote), e os da outra contam só o que é dela.
+      const outra = await montarEscolaComAssistente(api, bancada)
+      const [alunaDaOutra] = await alunosComSessao(bancada, outra, outra.turma, ['Aluna Sintética da Outra Escola'])
+      if (alunaDaOutra === undefined) throw new Error('aluna não criada')
+      const antesDaOutra = (await resumoDe(outra)).lido.numeros
+      await redacaoAprovada(rotas, api, bancada, outra, alunaDaOutra, 'Texto sintético da redação da outra escola.')
+      expect((await resumoDe(c)).lido.numeros).toEqual(daRedacao.numeros)
+      const daOutra = (await resumoDe(outra)).lido.numeros
+      expect(daOutra.geradoPorIa - antesDaOutra.geradoPorIa).toBe(1)
+      expect(daOutra.aprovadoPorPessoa - antesDaOutra.aprovadoPorPessoa).toBe(1)
+
+      await mistaAprovada(rotas, bancada, c, aluna, 'Texto sintético da discursiva da mista.')
+      const daMista = { numeros: (await resumoDe(c)).lido.numeros, artefatos: await artefatosDe() }
+      // O artefato da mista e o lote dela (`total = 5`): os dois somam.
+      expect(daMista.artefatos).toBe(daRedacao.artefatos + 1)
+      expect(daMista.numeros.geradoPorIa - daRedacao.numeros.geradoPorIa).toBe(2)
+      expect(daMista.numeros.aprovadoPorPessoa - daRedacao.numeros.aprovadoPorPessoa).toBe(1)
     })
 
     it('os números de A não somam nada de B, e os de B não somam nada de A', async () => {

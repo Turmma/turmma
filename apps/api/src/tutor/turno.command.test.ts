@@ -1,3 +1,4 @@
+import { conteudoDeAtividadeSchema } from '@educa/shared'
 import { describe, expect, it } from 'vitest'
 import { HABILIDADES_NA_MEMORIA_DA_TAREFA, memoriaDoTrabalho, questaoSemGabarito } from './turno.command.js'
 import type { TrabalhoDoAluno } from './tutor.repository.js'
@@ -41,6 +42,25 @@ describe('questaoSemGabarito: o que o Tutor recebe da questão em que o aluno es
     expect(questaoSemGabarito(conteudo(['EM13CNT101']), 0)).toBeUndefined()
     expect(questaoSemGabarito({ tipo: 'plano_de_aula' }, 1)).toBeUndefined()
     expect(questaoSemGabarito(null, 1)).toBeUndefined()
+  })
+})
+
+describe('a discursiva não é questão para o Tutor (discursiva-e-redacao, 10.0; RF10)', () => {
+  const rubrica = { criterios: [{ nome: 'Argumentação', niveis: [{ nome: '0', descricao: 'Fraca.' }, { nome: '1', descricao: 'Boa.' }] }] }
+  const comDiscursiva = { ...conteudo(['EM13CNT101', 'EM13CNT102']), discursivas: [{ formato: 'discursiva', enunciado: 'Enunciado da discursiva', habilidade: null, limiteDeCaracteres: 1500, rubrica }] }
+
+  it('o número da discursiva (a terceira, depois das duas objetivas) não devolve questão, nem o enunciado dela; o da última objetiva devolve', () => {
+    // O conteúdo é lido como atividade: sem isso, o `undefined` abaixo seria o do conteúdo que não lê, e não o do número da discursiva.
+    expect(conteudoDeAtividadeSchema.safeParse(comDiscursiva).success).toBe(true)
+    expect(questaoSemGabarito(comDiscursiva, 3)).toBeUndefined()
+    expect(questaoSemGabarito(comDiscursiva, 4)).toBeUndefined()
+    expect(questaoSemGabarito(comDiscursiva, 2)).toEqual({ numero: 2, enunciado: 'Enunciado 2', alternativas: ['A', 'B', 'C', 'D'], habilidade: habilidade('EM13CNT102') })
+  })
+
+  it('a atividade só de redação não tem questão nenhuma para o Tutor', () => {
+    const soRedacao = { tipo: 'atividade_objetiva', titulo: 'Redação sintética', questoes: [], discursivas: [{ ...comDiscursiva.discursivas[0], formato: 'redacao', genero: 'Artigo de opinião', textoMotivador: 'Texto motivador.' }] }
+    expect(conteudoDeAtividadeSchema.safeParse(soRedacao).success).toBe(true)
+    expect(questaoSemGabarito(soRedacao, 1)).toBeUndefined()
   })
 })
 

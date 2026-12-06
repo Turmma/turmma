@@ -89,7 +89,13 @@ export class GovernancaRepository {
     const [entregas] = await this.banco
       .select({
         // O lote recorrigido (`substitui_id`) é a recontagem do mesmo gabarito corrigido, sem IA: não é saída nova da IA.
-        lotes: sql<number>`count(*) filter (where ${entrega.tipo} = 'lote_de_correcao' and ${entrega.substituiId} is null)::int`,
+        // O lote de `total = 0` (redação, ou só discursivas) também não: a função só contou e conferiu o vazio, sem corrigir nada, e o juízo sobre o texto é do professor (D55; discursiva-e-redacao, 10.0).
+        // O `total` é o mesmo em todas as correções do lote: o lote misto tem objetivas e conta.
+        // Nota técnica do Drizzle: a subconsulta escreve `entrega.` à mão porque, numa consulta de uma tabela só, o Drizzle tira o qualificador da coluna e a condição passaria a comparar a `correcao` consigo mesma.
+        lotes: sql<number>`count(*) filter (where ${entrega.tipo} = 'lote_de_correcao' and ${entrega.substituiId} is null and not exists (
+          select 1 from correcao correcao_do_lote
+           where correcao_do_lote.escola_id = entrega.escola_id and correcao_do_lote.ano_letivo_id = entrega.ano_letivo_id and correcao_do_lote.entrega_id = entrega.id and correcao_do_lote.total = 0
+        ))::int`,
         // O lote `substituida` foi aprovado por uma pessoa: conta como aprovado, e o recorrigido que o substituiu também (duas validações).
         aprovadas: sql<number>`count(*) filter (where ${entrega.estado} in ('aprovada', 'substituida'))::int`,
         rejeitadas: sql<number>`count(*) filter (where ${entrega.estado} = 'rejeitada')::int`,

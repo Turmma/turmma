@@ -3,6 +3,8 @@ import { createHash, randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { MedidorDeTeste } from '../../../../../tools/testes/metricas.ts'
 import { alunosComSessao, aplicarAtividade, aprovarOLote, conteudoDeTeste, corrigirGabaritoNoBanco, criarAtividade, encerrarAtividade, responderProva, rotasDaAtividade, type RotasDaAtividade } from '../../../test/atividade.fixture.js'
+import { redacaoAprovada } from '../../../test/discursiva.fixture.js'
+import { aplicarAtividade as aplicarDireto, lancarLote } from '../../../test/escola-tutor.fixture.js'
 import { montarEscolaComAssistente, vincularProfessor, type EscolaComAssistente } from '../../../test/escola-assistente.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../../test/sessao.fixture.js'
 import { chamar, subirApi, type RespostaHttp, type TestApi } from '../../../test/test-api.js'
@@ -559,6 +561,37 @@ describe('aprovar o lote com as discursivas, e o aluno lê o resultado', () => {
       expect(diagnostico).toMatchObject({ acertos: 0, total: 0, porHabilidade: [], questoes: [] })
       expect(diagnostico.discursivas).toMatchObject([{ numero: 1, formato: 'redacao', genero: 'Artigo de opinião', textoMotivador: 'Texto motivador sintético.', emBranco: false, correcao: { niveis: [4, 1], devolutiva: 'Devolutiva sintética da redação.' } }])
       expect(diagnostico.aprovadoPor).toEqual({ nome: 'Professora Sintética Helena Prado' })
+    })
+  })
+
+  describe('o lote de `total = 0` fora do histórico do destaque (discursiva-e-redacao, 10.0; Tech Spec §7b(d))', () => {
+    it('o destaque aberto depois de uma redação aprovada traz o lote da objetiva no histórico, e o da redação não: nem como "0 de 0", nem gastando uma das vagas', async () => {
+      const [dario] = await alunosComSessao(bancada, a, a.turma, ['Aluno Sintético Dario'])
+      if (dario === undefined) throw new Error('aluno não criado')
+      const titulo = `Lista objetiva sintética ${randomUUID().slice(0, 8)}`
+      const objetiva = await aplicarAtividade(rotas, a.professora, await criarAtividade(bancada, a, { conteudo: conteudoDeTeste(a.materialId, titulo) }), a.turma)
+      await responderProva(rotas, dario, objetiva, [1, 1, 0, 0, 1])
+      await encerrarAtividade(rotas, a.professora, objetiva)
+      await aprovarOLote(rotas, a.professora, objetiva)
+      // Mais nove lotes de objetiva aprovados (gravados direto): com o da rota são as dez vagas do histórico (`MAXIMO_DE_LOTES_NO_HISTORICO`), e a redação, a mais nova, ocuparia a primeira se contasse.
+      for (let indice = 0; indice < 9; indice += 1) {
+        const outra = await aplicarDireto(bancada, a, { titulo: `Lista objetiva de enchimento ${String(indice)} ${randomUUID().slice(0, 8)}` })
+        await lancarLote(bancada, a, outra, 'aprovada', { alunoId: dario.usuarioId, acertos: 2, total: 5, porHabilidade: [] })
+      }
+      await redacaoAprovada(rotas, api, bancada, a, dario, 'Texto sintético da redação do Dario.')
+
+      // A prova de agora fica em branco: é destaque, e o histórico dela é o dos lotes aprovados antes na disciplina.
+      const agora = await aplicarAtividade(rotas, a.professora, await criarAtividade(bancada, a, { conteudo: conteudoDeTeste(a.materialId, `Lista em branco ${randomUUID().slice(0, 8)}`) }), a.turma)
+      await comecar(dario, agora)
+      await encerrarAtividade(rotas, a.professora, agora)
+      const aberto = await rotas.abrirDestaque(a.professora, agora, dario.usuarioId)
+      expect(aberto.status).toBe(200)
+      const historico = aberto.corpo['historico'] as Array<{ titulo: string; acertos: number; total: number }>
+      // As dez vagas são das dez objetivas, inclusive a mais velha (a da rota): sem o filtro de `total = 0`, a redação tomaria uma e a mais velha sairia.
+      expect(historico).toHaveLength(10)
+      expect(historico.map((lote) => lote.total)).toEqual(Array(10).fill(5))
+      expect(historico).toContainEqual({ titulo, acertos: 1, total: 5 })
+      expect(JSON.stringify(aberto.corpo)).not.toMatch(/"total":\s*0\b/)
     })
   })
 

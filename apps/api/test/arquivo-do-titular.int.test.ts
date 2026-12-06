@@ -19,6 +19,9 @@ import { createMontagemDoArquivo } from '../../worker/src/processors/montar-arqu
 import { novoCodigoDaFolha } from '../src/atividade/prova-no-papel/codigo-da-folha.js'
 import { PrivacidadeService } from '../src/privacidade/privacidade.service.js'
 import { instrucaoDoTextoDoModelo } from '../src/privacidade/titulares.repository.js'
+import { alunosComSessao, rotasDaAtividade } from './atividade.fixture.js'
+import { redacaoAprovada } from './discursiva.fixture.js'
+import { montarEscolaComAssistente } from './escola-assistente.fixture.js'
 import { subirApi, type TestApi } from './test-api.js'
 import { montarEscolaComTurma, type EscolaComTurma } from './escola-turma.fixture.js'
 import { esperarNaTrava } from './write-block-trigger.js'
@@ -1831,6 +1834,74 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
       // Outro professor da escola, que não corrigiu nada: arquivo sem a tabela.
       const doOutro = await pedidoPronto(cenario, outroProfessor)
       expect(Object.keys(documento(cenario.escolaId, doOutro, 'completa')['tabelas'] as object)).not.toContain('correcao_discursiva')
+    })
+  })
+
+  describe('a discursiva e a redação gravadas pelas rotas (discursiva-e-redacao, 10.0)', () => {
+    const unica = <Registro>(linhas: readonly Registro[], qual: string): Registro => {
+      const [primeira] = linhas
+      if (primeira === undefined) throw new Error(qual)
+      return primeira
+    }
+    const linhasDe = (escolaId: string, pedido: string, versao: 'completa' | 'coordenacao', tabela: string): Array<Record<string, unknown>> =>
+      (documento(escolaId, pedido, versao)['tabelas'] as Record<string, Array<Record<string, unknown>>>)[tabela] ?? []
+    const pedirArquivo = async (escola: { escolaId: string; coordenacao: TestSessao }, titular: TestSessao): Promise<string> => {
+      const criado = await registrar(escola.coordenacao, titular.usuarioId)
+      expect(criado.status).toBe(201)
+      const pedidoId = criado.corpo['id'] as string
+      await tirarDaFila(escola.escolaId, pedidoId)
+      await montar(escola.escolaId, pedidoId)
+      return pedidoId
+    }
+
+    /** A redação aprovada pelas rotas e a versão seguinte, pendente, gravada como a reabertura a grava: a mesma resposta, versão 2, sem `aprovada_em` nem validação, com outro nível e outra devolutiva. */
+    async function redacaoDaRota() {
+      const a = await montarEscolaComAssistente(api, bancada)
+      const aluna = unica(await alunosComSessao(bancada, a, a.turma, ['Aluna Sintética do Arquivo']), 'aluna não criada')
+      const texto = sentinela('texto-da-rota')
+      const devolutiva = sentinela('devolutiva-da-rota')
+      const devolutivaPendente = sentinela('devolutiva-pendente-da-rota')
+      const { id } = await redacaoAprovada(rotasDaAtividade(api), api, bancada, a, aluna, texto, devolutiva)
+      const aprovada = unica((await bancada.pool.query<{ id: string; niveis: number[]; validacao_id: string }>('select id, niveis, validacao_id from correcao_discursiva where atividade_aplicada_id = $1 and aprovada_em is not null', [id])).rows, 'a aprovação não marcou a versão')
+      const pendente = unica(
+        (
+          await bancada.pool.query<{ id: string }>(
+            `insert into correcao_discursiva (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, numero, versao, niveis, devolutiva, cega, corrigida_por)
+             select escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, numero, versao + 1, '{0,0}', $2, cega, corrigida_por from correcao_discursiva where id = $1 returning id`,
+            [aprovada.id, devolutivaPendente],
+          )
+        ).rows,
+        'a versão seguinte não foi gravada',
+      )
+      // Quem saiu da escola tem as duas versões do arquivo (a completa e a da coordenação), como nos casos da 1.0.
+      await bancada.pool.query('update usuario set desativado_em = now() where id = any($1::uuid[])', [[aluna.usuarioId, a.professora.usuarioId]])
+      return { a, aluna, id, texto, devolutiva, devolutivaPendente, aprovada, pendente }
+    }
+
+    it('a redação que a rota de aprovação marcou entra no arquivo do aluno e no da coordenação com o texto, o nível e a devolutiva, sem quem corrigiu; a versão seguinte, pendente, só como "em validação"', async () => {
+      const { a, aluna, id, texto, devolutiva, devolutivaPendente, aprovada, pendente } = await redacaoDaRota()
+      const doAluno = await pedirArquivo(a, aluna)
+      for (const versao of ['completa', 'coordenacao'] as const) {
+        expect(linhasDe(a.escolaId, doAluno, versao, 'resposta_discursiva').map((linha) => [linha['numero'], linha['texto']]), versao).toEqual([[1, texto]])
+        const correcoes = new Map(linhasDe(a.escolaId, doAluno, versao, 'correcao_discursiva').map((linha) => [linha['id'], linha]))
+        expect([...correcoes.keys()].sort(), versao).toEqual([aprovada.id, pendente.id].sort())
+        expect(correcoes.get(aprovada.id), versao).toMatchObject({ versao: 1, situacao: 'aprovada_pelo_professor', niveis: aprovada.niveis, devolutiva, cega: true })
+        expect(correcoes.get(pendente.id), versao).toEqual({ id: pendente.id, ano_letivo_id: a.anoLetivoId, atividade_aplicada_id: id, numero: 1, versao: 2, situacao: 'em_validacao_pelo_professor' })
+        const documentoDoAluno = textoDoObjeto(a.escolaId, doAluno, versao)
+        for (const fora of [a.professora.usuarioId, aprovada.validacao_id, devolutivaPendente]) expect(documentoDoAluno, `${versao}: ${fora}`).not.toContain(fora)
+      }
+    })
+
+    it('o professor que corrigiu a redação leva só o ato das duas versões, sem aluno, nível, devolutiva nem texto', async () => {
+      const { a, aluna, id, texto, devolutiva, devolutivaPendente, aprovada, pendente } = await redacaoDaRota()
+      const doProfessor = await pedirArquivo(a, a.professora)
+      for (const versao of ['completa', 'coordenacao'] as const) {
+        const atos = linhasDe(a.escolaId, doProfessor, versao, 'correcao_discursiva')
+        expect(atos.map((linha) => linha['id']).sort(), versao).toEqual([aprovada.id, pendente.id].sort())
+        for (const ato of atos) expect(ato, versao).toEqual({ id: expect.any(String) as unknown, atividade_aplicada_id: id, corrigida_em: expect.any(String) as unknown })
+        const documentoDoProfessor = textoDoObjeto(a.escolaId, doProfessor, versao)
+        for (const fora of [texto, devolutiva, devolutivaPendente, aluna.usuarioId]) expect(documentoDoProfessor, `${versao}: ${fora}`).not.toContain(fora)
+      }
     })
   })
 

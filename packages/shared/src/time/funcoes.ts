@@ -45,7 +45,7 @@ export const FUNCOES = {
     nome: 'Correção de objetiva',
     autonomia: 2,
     altoRisco: true,
-    fazSozinha: 'Corrige as questões objetivas, monta o diagnóstico por habilidade e o relatório por questão, e avisa o professor.',
+    fazSozinha: 'Corrige as questões objetivas, monta o diagnóstico por habilidade e o relatório por questão, e avisa o professor. Na discursiva e na redação só conta e confere se a resposta ficou em branco, sem julgar o conteúdo: quem corrige é o professor.',
     esperaAprovacao: 'O diagnóstico só chega ao aluno depois que o professor abre os casos destacados e aprova o lote.',
   },
   adaptacao: {

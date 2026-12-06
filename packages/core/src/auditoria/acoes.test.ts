@@ -281,6 +281,18 @@ describe('mapa de ações da auditoria', () => {
     }
   })
 
+  it('discursiva-e-redacao 9.0: `correcao_discursiva.reaberta` e `.descartada` são da aplicação e levam só o aluno, o número, a versão e o lote: nunca nível, devolutiva nem texto', () => {
+    for (const acao of ['correcao_discursiva.reaberta', 'correcao_discursiva.descartada'] as const) {
+      const definicao = ACOES_DE_AUDITORIA[acao]
+      expect([definicao.entidade, definicao.antes, definicao.finalidade], acao).toEqual(['atividade_aplicada', null, null])
+      const valido = { alunoId: UM_ID, numero: 4, versao: 2, entregaId: UM_ID }
+      expect(definicao.depois.safeParse(valido).success, acao).toBe(true)
+      for (const invalido of [{ numero: 0 }, { numero: 21 }, { versao: 0 }, { versao: 1.5 }, { alunoId: 'Aluna Sintética' }, { entregaId: undefined }, { alunoId: undefined }, { devolutiva: 'texto do professor' }, { niveis: [1, 2] }, { texto: 'texto do aluno' }]) {
+        expect(definicao.depois.safeParse({ ...valido, ...invalido }).success, `${acao} ${JSON.stringify(invalido)}`).toBe(false)
+      }
+    }
+  })
+
   it('correcao-e-atencao 8.0: `contestacao.recusada` é da contestação e leva só os ids da aplicação e do aluno: nem a justificativa, nem o nome, nem a questão', () => {
     const recusada = ACOES_DE_AUDITORIA['contestacao.recusada']
     expect([recusada.entidade, recusada.antes, recusada.finalidade]).toEqual(['contestacao_de_questao', null, null])

@@ -1,8 +1,9 @@
-import { DomainException, type Database, type DatabaseTransaction } from '@educa/core'
+import { AuditoriaRecorder, CorrecaoDeObjetivaRepository, DomainException, SuspensaoRepository, exigirFuncaoAtiva, substituirOAprovado, type Database, type DatabaseTransaction } from '@educa/core'
 import {
   conteudoDeAtividadeSchema,
   countCaracteres,
   ErrorCode,
+  InvariantException,
   MAXIMO_DA_DEVOLUTIVA,
   respostaCorrigidaResponseSchema,
   respostasDiscursivasResponseSchema,
@@ -13,7 +14,9 @@ import {
   type RespostasDiscursivasResponse,
 } from '@educa/shared'
 import { CorrecaoRepository } from '../correcao/correcao.repository.js'
-import { CorrecaoDiscursivaRepository, type CorrecaoLida } from './correcao-discursiva.repository.js'
+import { CorrecaoDiscursivaRepository, type AplicacaoParaCorrigir, type CorrecaoLida } from './correcao-discursiva.repository.js'
+
+const registro = new AuditoriaRecorder()
 
 /** A discursiva que o `numero` aponta: depois das objetivas, na ordem escrita. Nenhuma, quando o número é de uma objetiva ou passa da última. */
 function discursivaDoNumero(conteudo: unknown, numero: number): Discursiva | undefined {
@@ -61,6 +64,7 @@ function respostaCorrigida(ref: string, salva: CorrecaoLida, alunoId: string, no
  * - **O nome volta com o lote corrigido** (`revelada`): nenhuma resposta escrita da aplicação, em nenhuma discursiva, sem correção. É por lote, e não por questão.
  * - **O `PUT`** trava a aplicação em `for update` antes de ler qualquer versão, acha o aluno recalculando a `ref` sob a trava (a tentativa apagada no meio dá 404), confere os níveis contra a rubrica e os tetos da devolutiva, e grava na pendente.
  *   O que grava e o que erra **nunca leva aluno, tentativa ou semente** na cega, nem texto: o `DomainException` leva só o código (regra 20, itens 9 e 11).
+ * - **Depois da aprovação, `reabrir`** (9.0; RF16): a versão seguinte nasce pendente, num lote pendente que espera validação nova, e o aluno segue lendo a aprovada. Sem `reabrir`, `CONFLITO`. A rejeição do lote substituto apaga as pendentes (`EntregaService.decidir`).
  */
 export class CorrecaoDiscursivaService {
   constructor(private readonly banco: Database) {}
@@ -71,10 +75,31 @@ export class CorrecaoDiscursivaService {
     return contagens.reduce((soma, { quantas }) => soma + quantas, 0)
   }
 
-  /** Depois da primeira aprovação, a resposta sem pendente (a aprovada, ou a em branco sem correção) só muda reabrindo (9.0): aqui, `CONFLITO`. */
-  async #recusarSePedeReabrir(repositorio: CorrecaoDiscursivaRepository, id: string, alunoId: string, numero: number): Promise<void> {
+  /**
+   * Depois da primeira aprovação, a resposta sem pendente (a aprovada, ou a em branco sem correção) só muda reabrindo (RF16): sem `reabrir`, `CONFLITO`. Diz se a gravação é uma reabertura; a resposta com versão pendente, ou a aplicação
+   * que nunca teve o lote aprovado, grava como sempre, e o `reabrir` que não tem o que reabrir não faz nada.
+   */
+  async #reabre(repositorio: CorrecaoDiscursivaRepository, id: string, alunoId: string, numero: number, reabrir: boolean): Promise<boolean> {
     const ultima = await repositorio.correcaoDe(id, alunoId, numero)
-    if ((ultima === undefined || ultima.aprovadaEm !== null) && (await repositorio.loteJaAprovado(id))) throw new DomainException(ErrorCode.CONFLITO)
+    if (ultima?.aprovadaEm === null || !(await repositorio.loteJaAprovado(id))) return false
+    if (!reabrir) throw new DomainException(ErrorCode.CONFLITO)
+    return true
+  }
+
+  /**
+   * O lote pendente em que a versão da reabertura espera a validação nova (Tech Spec §5.7): o que já existe (outra reabertura, o gabarito corrigido da F6d), em que ela só se junta; senão nasce um que substitui o aprovado, com as objetivas
+   * recorrigidas iguais (`substituirOAprovado`). A aplicação já está travada em `for update`: a rejeição e a aprovação (`for key share`) esperam, e a reabertura de outro aluno relê o lote que esta deixou. Função suspensa não corrige, e então
+   * a reabertura é recusada **sem gravar**: a versão pendente sem lote ficaria presa, porque retomada a função o lote vigente já está no gabarito e a rotina não o escreveria.
+   */
+  async #loteDaReabertura(tx: DatabaseTransaction, aplicacao: AplicacaoParaCorrigir): Promise<string> {
+    const lotes = new CorrecaoDeObjetivaRepository(tx)
+    const { pendente } = await lotes.lotesVigentes(aplicacao.id)
+    if (pendente !== undefined) return pendente.id
+    await exigirFuncaoAtiva(new SuspensaoRepository(tx), 'correcao_de_objetiva')
+    await substituirOAprovado(tx, aplicacao, () => Promise.resolve(false))
+    const { pendente: nova } = await lotes.lotesVigentes(aplicacao.id)
+    if (nova === undefined) throw new InvariantException('lote da reabertura não criado')
+    return nova.id
   }
 
   async read(id: string, numero: number): Promise<RespostasDiscursivasResponse> {
@@ -107,7 +132,7 @@ export class CorrecaoDiscursivaService {
     })
   }
 
-  async corrigir(id: string, numero: number, ref: string, { niveis, devolutiva }: CorrigirRespostaDiscursivaRequest): Promise<RespostaCorrigidaResponse> {
+  async corrigir(id: string, numero: number, ref: string, { niveis, devolutiva, reabrir }: CorrigirRespostaDiscursivaRequest): Promise<RespostaCorrigidaResponse> {
     return this.banco.transaction(async (tx) => {
       const repositorio = new CorrecaoDiscursivaRepository(tx)
       const aplicacao = await repositorio.aplicacaoTravada(id)
@@ -121,10 +146,12 @@ export class CorrecaoDiscursivaService {
       const escrita = await repositorio.escrita(id, alunoId, numero)
       if (!niveisConferem(niveis, discursiva.rubrica.criterios, escrita)) throw new DomainException(ErrorCode.NIVEL_INVALIDO)
       const texto = devolutivaDaCorrecao(devolutiva, discursiva.formato)
-      await this.#recusarSePedeReabrir(repositorio, id, alunoId, numero)
+      const reabre = await this.#reabre(repositorio, id, alunoId, numero, reabrir === true)
+      const entregaId = reabre ? await this.#loteDaReabertura(tx, aplicacao) : undefined
 
       const cega = aplicacao.correcaoCega && (await this.#semCorrecao(tx, id)) > 0
       const salva = await repositorio.save({ atividadeAplicadaId: id, alunoId, numero, niveis, devolutiva: texto, cega })
+      if (entregaId !== undefined) await registro.save(tx, 'correcao_discursiva.reaberta', { entidadeId: id, depois: { alunoId, numero, versao: salva.versao, entregaId } })
       const nome = cega ? undefined : await repositorio.nomeDoAluno(alunoId)
       return respostaCorrigida(ref, salva, alunoId, nome)
     })

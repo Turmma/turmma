@@ -122,7 +122,13 @@ cega.
 Fundamento: D55; regra 70, item 2a.
 Como se confere: nenhum campo, nem interno, nem rascunho, nem log, guarda nota, conceito,
 pontuação ou comentário de IA sobre texto discursivo; teste de que item discursivo não é enviado
-ao modelo. No MVP, não existe item discursivo.
+ao modelo. Desde a F6c existe discursiva e redação, e a função só conta as respostas e confere se
+ficaram em branco, sem julgar o conteúdo: quem corrige é o professor, às cegas, e quem aprova o
+lote é uma pessoa (D56). O texto do aluno não chega a nenhuma entrada de modelo, log, `apresentado`
+nem relatório (teste de ponta a ponta com uma frase sentinela, `apps/api/src/atividade/discursiva/sentinela.int.test.ts`),
+nenhum código de IA importa as duas tabelas (guarda `tools/guardas/discursiva-fora-da-ia.ts`) e o
+lote de uma atividade sem objetiva (`total = 0`) não conta como gerado por IA na governança nem
+entra no histórico do destaque e na memória do Tutor.
 
 **N6. Não decide aprovação, reprovação, recuperação nem encaminhamento de aluno**, nem como
 sugestão aplicada sozinha.

@@ -446,22 +446,14 @@ describe('o professor lê e corrige a discursiva e a redação', () => {
   })
 
   describe('depois da aprovação do lote', () => {
-    /** Aprova o lote pelas rotas e marca as versões como aprovadas por SQL: a aprovação das discursivas é da 8.0. */
+    /** Aprova o lote pelas rotas (que marca as versões aprovadas, 8.0) e reabre a correção da Bia (9.0): a Ana fica aprovada, a Bia tem a versão 2 esperando, e o Caio, em branco, sem correção. */
     async function aprovada(): Promise<string> {
       const id = await encerrada([[ana, 4, 'Texto sintético da Ana.'], [bia, 4, 'Texto sintético da Bia.']], [caio])
       await corrigir(id, 4, ana)
       await corrigir(id, 4, bia)
       await aprovarOLote(rotas, a.professora, id)
-      // A aprovação do lote (8.0) marca toda versão pendente. Para ter, na mesma aplicação, uma versão que **espera** (o que só a reabertura da 9.0 fará pela rota), a da Bia volta a pendente por SQL, sem os gatilhos.
-      const cliente = await bancada.pool.connect()
-      try {
-        await cliente.query('begin')
-        await cliente.query('set local session_replication_role = replica')
-        await cliente.query('update correcao_discursiva set aprovada_em = null, validacao_id = null where atividade_aplicada_id = $1 and aluno_id = $2', [id, bia.usuarioId])
-        await cliente.query('commit')
-      } finally {
-        cliente.release()
-      }
+      // A aprovação do lote (8.0) marca toda versão pendente. Para ter, na mesma aplicação, uma versão que **espera**, o professor reabre a correção da Bia (9.0): nasce a versão 2, pendente, num lote que substitui o aprovado.
+      expect((await corrigir(id, 4, bia, { niveis: [1, 1], devolutiva: 'Devolutiva sintética da reabertura.', reabrir: true })).status).toBe(200)
       return id
     }
 
@@ -486,7 +478,7 @@ describe('o professor lê e corrige a discursiva e a redação', () => {
       expect(respostas.find(({ ref }) => ref === refBia)?.correcao?.aprovada).toBe(false)
       // A pendente da Bia, na mesma aplicação, ainda se edita.
       expect((await corrigir(id, 4, bia, { niveis: [3, 1], devolutiva: 'Devolutiva sintética da pendente.' })).status).toBe(200)
-      expect((await gravadas(id)).find((linha) => linha.aluno_id === bia.usuarioId)).toMatchObject({ versao: 1, niveis: [3, 1], devolutiva: 'Devolutiva sintética da pendente.', aprovada_em: null })
+      expect((await gravadas(id)).find((linha) => linha.aluno_id === bia.usuarioId && linha.aprovada_em === null)).toMatchObject({ versao: 2, niveis: [3, 1], devolutiva: 'Devolutiva sintética da pendente.' })
       expect((await gravadas(id)).find((linha) => linha.aluno_id === ana.usuarioId)?.aprovada_em).not.toBeNull()
     })
 

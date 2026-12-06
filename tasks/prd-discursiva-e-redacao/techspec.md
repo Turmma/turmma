@@ -153,6 +153,8 @@ cegas, e `corrigidasPor`, cada pessoa que corrigiu, uma vez, em ordem de id: os 
    substitui o aprovado (`createLote` com `substituiId`), com as objetivas recorrigidas iguais. O aluno lê a última aprovada até
    lá. Auditoria `correcao_discursiva.reaberta`, por alvo, sem texto.
 
+   Como a 9.0 fechou a reabertura e a rejeição (divergências da 9.0, 06/12): `reabrir` só tem efeito onde há o que reabrir, a resposta sem versão pendente (aprovada, ou em branco sem correção) de uma aplicação que já tem a validação do lote; com versão pendente, ou sem lote nunca aprovado, o `PUT` grava no lugar e o `reabrir` não faz nada. O lote substituto nasce de `substituirOAprovado` (`encerramento.ts`): as objetivas recorrigidas no gabarito efetivo, com o corte do histórico no instante do lote novo, e não uma cópia do aprovado. Com `correcao_de_objetiva` suspensa, a reabertura que precisaria criar o lote responde `FUNCAO_SUSPENSA` e não grava nada, porque a versão pendente ficaria sem lote e, retomada a função, o lote vigente já estaria no gabarito e nada o escreveria; a que só se junta a um lote pendente não consulta a suspensão. A auditoria `correcao_discursiva.reaberta` e a `correcao_discursiva.descartada` são da atividade aplicada, uma por versão, com `{ alunoId, numero, versao, entregaId }` (o lote em que a versão espera, ou o rejeitado que a apagou): nunca nível, devolutiva nem texto.
+
 ## 6. Isolamento
 
 Escopo pelo contexto, no repository, como `MinhaAtividadeRepository`: escola e ano do token; turma **e** disciplina de vínculo
@@ -183,8 +185,8 @@ em `localStorage`, URL ou log.
 Proibido à IA (D55). Garantias:
 
 - (a) `tools/guardas/discursiva-fora-da-ia.ts` recebe a lista de arquivos e falha se um arquivo fora dos permitidos
-  (`apps/api/src/atividade/discursiva/`, `correcao/`, `minha-atividade/`, `packages/core/src/atividade/`, titular, retenção,
-  ciclo de vida, schema e testes) importar as tabelas ou `atividade/discursiva/`, ou escrever `resposta_discursiva` ou
+  (`apps/api/src/atividade/discursiva/`, o `atividade.module.ts` que a liga, `correcao/`, `minha-atividade/`, `packages/core/src/atividade/`, titular, retenção,
+  ciclo de vida, schema, o barril do core, a classificação de privacidade, o processador do worker que não importa a IA e testes) importar as tabelas ou `atividade/discursiva/`, ou escrever `resposta_discursiva` ou
   `correcao_discursiva` em SQL (não o nome da ação de auditoria). Nos proibidos (`packages/core/src/ia/`, `apps/api/src/ia/`, `tutor/`, `assistente/`,
   `governanca/`, os processadores de IA do worker), cada um com um caso.
 - (b) Ponta a ponta com o adaptador falso e uma frase sentinela (casos no `cenarios.md` §4): a sentinela não está em
@@ -202,6 +204,8 @@ Proibido à IA (D55). Garantias:
 - (e) A AIA da correção de objetiva (N5) e o `fazSozinha` de `correcao_de_objetiva` dizem que, na discursiva, a função só conta e
   confere se ficou vazio, sem julgar o conteúdo. Na governança e no dossiê, o lote de `total = 0` não conta
   como gerado por IA.
+
+**A conta do lote de `total = 0` mora no repository** (divergência da 10.0, 06/12/2026), e não no comando do Tutor nem no serviço: `TutorDoAlunoRepository.trabalhos` junta a `correcao` só com `total > 0`, e a memória do turno e `GET /v1/tutor/memoria` leem essa mesma consulta (a redação segue na lista do que o aluno fez, sem resultado); `CorrecaoDeObjetivaRepository.historicoAprovado` filtra `total > 0`, e o cálculo do lote e o histórico do destaque aberto leem a mesma consulta (a redação não gasta uma das vagas do histórico). `GovernancaRepository.numeros` não conta como gerado por IA o lote em que alguma correção tem `total = 0` (o `total` é o mesmo em todas as do lote); o artefato escrito à mão segue contado como artefato (`TODO.md`). `execucao_agente.entrada` guarda só `{ tarefa }`: o que o modelo recebe se prova no pedido que o modelo de mentira guarda (`sentinela.int.test.ts`) e em `comando.preparar` (`tutor.int.test.ts`). O número de uma discursiva já não é questão para o Tutor sem mudar o `turno.command.ts` (`questaoSemGabarito` lê só `questoes`; o `404` vem do `alcance`).
 
 A aprovação humana é a do lote (D56).
 

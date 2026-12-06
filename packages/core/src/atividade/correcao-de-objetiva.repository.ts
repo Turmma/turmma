@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, lt, lte, ne, notExists, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, lte, ne, notExists, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { InvariantException, type DiagnosticoGravado, type MotivoDeDestaque, type OrigemDaCorrecao } from '@educa/shared'
 import { requireEscolaId } from '../context/context-escola.js'
@@ -7,6 +7,7 @@ import type { Database, DatabaseTransaction } from '../db/database.js'
 import { artefato } from '../db/schema/artefato.js'
 import { atividadeAplicada } from '../db/schema/atividade-aplicada.js'
 import { correcao } from '../db/schema/correcao.js'
+import { correcaoDiscursiva } from '../db/schema/discursiva.js'
 import { entrega } from '../db/schema/entrega.js'
 import { respostaAtividade } from '../db/schema/resposta-atividade.js'
 import { tentativaAtividade } from '../db/schema/tentativa-atividade.js'
@@ -180,6 +181,8 @@ export class CorrecaoDeObjetivaRepository {
           eq(correcao.anoLetivoId, requireAnoEmCurso()),
           inArray(correcao.alunoId, [...alunoIds]),
           inArray(entrega.estado, ['aprovada', 'substituida']),
+          // O lote de `total = 0` (só discursivas) não é um resultado da função: fora da conta e da lista, e sem gastar uma das `MAXIMO_DE_LOTES_NO_HISTORICO` vagas (discursiva-e-redacao, 10.0; Tech Spec §7b(d)).
+          gt(correcao.total, 0),
           lt(entrega.decididaEm, corte.antes),
           ne(correcao.atividadeAplicadaId, corte.excetoAplicacaoId),
           notExists(
@@ -247,5 +250,24 @@ export class CorrecaoDeObjetivaRepository {
         .set({ ...nova, destaqueAbertoEm: null, destaqueAbertoPor: null, corrigidaEm: sql`now()` })
         .where(and(eq(correcao.escolaId, escolaId), eq(correcao.anoLetivoId, anoLetivoId), eq(correcao.entregaId, entregaId), eq(correcao.alunoId, alunoId)))
     }
+  }
+
+  /**
+   * Apaga as versões **pendentes** da correção das discursivas da aplicação e devolve quais eram, só o aluno, o número e a versão (nunca nível nem devolutiva): é o descarte do lote substituto rejeitado (discursiva-e-redacao, 9.0; Tech Spec §5.6).
+   * A versão aprovada não sai: o `aprovada_em is null` a deixa, e o gatilho `correcao_discursiva_aprovada_imutavel` a recusaria. Mora aqui, e não em um repository da discursiva, porque é o repository do `core` que escreve o lote de correção (`createLote`, `lotesVigentes`) e o descarte é uma etapa da vida do lote; quem procura onde se apaga `correcao_discursiva` encontra o nome por `deleteDiscursivasPendentes` (a mudança de lugar espera uma tarefa que mexa nas leituras de `correcao_discursiva` no `core`, e está no `TODO.md`). Só se chama com a aplicação e o lote travados (`descartarDiscursivasPendentes`): apagar antes de travar o lote
+   * é o `40P01` contra a aprovação. Escola e ano são os do contexto.
+   */
+  async deleteDiscursivasPendentes(atividadeAplicadaId: string): Promise<{ readonly alunoId: string; readonly numero: number; readonly versao: number }[]> {
+    return this.banco
+      .delete(correcaoDiscursiva)
+      .where(
+        and(
+          eq(correcaoDiscursiva.escolaId, requireEscolaId()),
+          eq(correcaoDiscursiva.anoLetivoId, requireAnoEmCurso()),
+          eq(correcaoDiscursiva.atividadeAplicadaId, atividadeAplicadaId),
+          isNull(correcaoDiscursiva.aprovadaEm),
+        ),
+      )
+      .returning({ alunoId: correcaoDiscursiva.alunoId, numero: correcaoDiscursiva.numero, versao: correcaoDiscursiva.versao })
   }
 }
