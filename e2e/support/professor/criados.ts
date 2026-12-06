@@ -18,9 +18,10 @@ export async function abrirOQueFoiGerado(page: Page, hasTouch: boolean): Promise
 /**
  * Um documento gravado direto no banco, na turma e na disciplina de um vínculo, com a autoria de quem a tela dele diria.
  * É o que o teste de isolamento precisa: o documento de **outra** escola, que nenhuma tela dela cria (regra 10, item 5).
- * `materialId` é o material que a questão cita (ingestao-do-material, 10.0); sem ele, um id que nenhuma linha tem.
+ * `materialId` é o material que a questão cita (ingestao-do-material, 10.0); sem ele, um id que nenhuma linha tem. `discursivas` (discursiva-e-redacao, 11.0) vão no conteúdo, para o caso que
+ * prova que o texto de uma discursiva não passa de uma professora à seguinte.
  */
-export async function criarArtefatoDoVinculo(escolaId: string, vinculoId: string, autorId: string, titulo: string, materialId: string = randomUUID()): Promise<{ artefatoId: string; turmaId: string }> {
+export async function criarArtefatoDoVinculo(escolaId: string, vinculoId: string, autorId: string, titulo: string, materialId: string = randomUUID(), discursivas: readonly object[] = []): Promise<{ artefatoId: string; turmaId: string }> {
   const banco = new Client({ connectionString: urlDoBancoDeTeste() })
   await banco.connect()
   try {
@@ -44,6 +45,7 @@ export async function criarArtefatoDoVinculo(escolaId: string, vinculoId: string
           explicacao: 'Dois hidrogênios e um oxigênio somam 18.',
         },
       ],
+      ...(discursivas.length === 0 ? {} : { discursivas }),
     }
     const { rows } = await banco.query<{ id: string }>(
       `insert into artefato (escola_id, ano_letivo_id, turma_id, disciplina_id, tipo, titulo, conteudo, criado_por) values ($1, $2, $3, $4, 'atividade_objetiva', $5, $6, $7) returning id`,

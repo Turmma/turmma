@@ -705,6 +705,39 @@ no lugar de "Você respondeu" e "Enviada em".
 
 **O gabarito corrigido no lote do papel** (correcao-e-atencao, 10.0) é o da seção 1.4: o botão por questão, o diálogo, o resultado por turma e o quadro "O que mudou no gabarito", com a questão na numeração original, a do lote, e não a do caderno do aluno. A resposta anulada na folha continua anulada, e conta como erro com qualquer gabarito.
 
+### 1.10 Discursiva e redação (F6c, tarefas 11.0 a 15.0)
+
+A seção 1.9 é do papel; esta é a das telas da discursiva e da redação (D55), escritas pelo `cenarios.md` §6. **A tarefa 11.0 constrói o que está abaixo** (escrever à mão, o editor e o aplicar); a leitura da resposta do
+aluno, a correção cega e o lançamento são das tarefas seguintes, que conferem esta seção contra a tela que fizeram. Em nenhuma tela a IA escreve, corrige, avalia ou propõe nada sobre o texto do aluno: **nenhum campo
+vem preenchido**, o documento escrito à mão não leva assinatura nem selo de IA, e o vocabulário de nota (nota, conceito, pontuação) não aparece (D55, regra 70, item 2a).
+
+**Escrever à mão** (Criados). O botão **"Escrever à mão"** (`secundario`, compacto) fica no cabeçalho de Criados, ao lado dos filtros, e abre o diálogo **"Escrever à mão"** (mesmo `Dialog`, rolando por dentro; a página
+não rola a 1366 × 768, e a 360 px não há rolagem de lado). De cima para baixo: o grupo **"O que você vai escrever"** (cartões de opção **"Uma redação"**, que abre marcada, e **"Questões discursivas"**; trocar de um para
+o outro zera o que foi escrito), a escolha **"Turma e disciplina"**, o campo **"Título"** (até 160 caracteres), e o formulário da questão (abaixo). A habilidade da BNCC se escolhe depois, no documento criado, e o diálogo
+diz isso numa frase. **"Criar"** é o único botão cheio; **"Cancelar"** é `secundario`. A falha de criar fica no diálogo, em `role="alert"`, com "Não foi possível criar a atividade. Tente de novo em instantes.", e **o que
+foi escrito fica**. O reenvio do mesmo corpo repete a chave de envio (a API devolve a atividade já gravada, e nunca uma segunda); mudado o título, a turma ou qualquer campo, a chave é outra. Sem turma confirmada, a tela
+diz que o vínculo precisa ser confirmado, e "Criar" fica desligado.
+
+**O formulário da questão.** Um `fieldset` por questão, com a legenda "Discursiva 3" (a numeração segue as objetivas) ou "Redação". Cada campo tem rótulo, contador de caracteres quando tem teto (**enunciado** até 1.200;
+**tema** da redação até 600; **texto motivador**, só na redação e opcional, até 3.000) e o erro **ao lado do campo**, ligado a ele por `aria-describedby`. Redação tem ainda **"Gênero"** (obrigatório, até 80). O **"Limite
+de caracteres da resposta"** vai de 100 a 1.500 na discursiva e de 500 a 5.000 na redação, e a dica do campo diz o intervalo. **A rubrica** é um `fieldset` por critério (1 a 6), com o **"Nome do critério N"** (até 80)
+e de 2 a 6 níveis, cada um com **"Nome do nível N do critério M"** (até 40; pode ser um número, como 120) e **"Descrição do nível …"** (até 400). Os controles **"Acrescentar critério"**, **"Acrescentar nível"**,
+**"Remover o critério"**, **"Remover o nível"** e **"Remover a discursiva"** têm 44 px no celular e nunca menos de 24 px no computador; no limite, o controle de mais não acrescenta e a tela diz o limite ("A rubrica tem
+no máximo 6 critérios."), e o mínimo (um critério, dois níveis) não sai. Os níveis valem na ordem em que a professora os escreve.
+
+**O editor no documento** (Conteúdo do artefato). A leitura mostra cada questão numerada **depois das objetivas**, com o enunciado, o limite de caracteres, a habilidade e a rubrica. **"Editar as discursivas"** (ou "Editar a
+redação"; **"Acrescentar discursiva"** na atividade gerada que ainda não tem) abre o formulário no lugar, com **"Salvar"** (o único botão cheio) e **"Cancelar"**. O pedido leva **a lista inteira**, e a resposta volta à
+leitura. A falha de salvar diz "Não foi possível salvar as discursivas. Tente de novo em instantes." em `role="alert"`, e **o que foi escrito fica**. Depois que a atividade vai à turma ou ganha versão adaptada, o
+documento é só leitura e diz o porquê ("As discursivas e a rubrica não mudam depois que a atividade vai à turma ou ganha versão adaptada. Para mudá-las, escreva outra atividade."); a versão adaptada repete a origem e
+diz isso. Se outra aba aplicar a atividade enquanto a professora escreve, o salvar recebe `CONFLITO`: o editor fecha, a leitura é relida e a frase diz que **nada foi salvo e por quê**. O documento escrito à mão diz "Escrita
+por você." e "escrito em", no lugar da assinatura do Assistente; o interruptor "Gabarito" só aparece com objetiva. Na versão adaptada que leva discursiva e pediu Linguagem direta, Enunciado simplificado ou Leitura de apoio,
+**a tela diz, antes de a professora aprovar**, que essas adaptações mudam só as questões objetivas e que o enunciado e a rubrica ficam como ela escreveu.
+
+**Aplicar com discursiva** (aba "Na turma"). O diálogo **"Aplicar à turma"** ganha, só quando a atividade tem discursiva, dois interruptores de 44 px, **ligados** ao abrir, cada um com o que faz embaixo: **"O aluno lê a
+rubrica antes de responder"** e **"Correção cega"**. O resumo antes de confirmar diz "Questões: 3 objetivas e 2 discursivas" (ou "1 redação"), "Rubrica: O aluno a lê antes de responder" e "Correção: Às cegas" (ou "O aluno
+não a lê" e "Com o nome do aluno"). O efeito diz que **a correção das discursivas é da professora**, questão por questão. **"No papel"** fica desligado na avaliativa com discursiva, e a frase ao lado diz por quê ("Atividade com
+questão discursiva só se aplica no computador, por enquanto."). Fechar e abrir de novo devolve os dois interruptores a ligados.
+
 ---
 
 ## 2. Área do aluno (F9)

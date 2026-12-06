@@ -53,6 +53,8 @@ type Rota =
   | 'artefato'
   | 'renomear'
   | 'trocarHabilidade'
+  | 'criarAMao'
+  | 'escreverDiscursivas'
   | 'habilidadesBncc'
   | 'pdf'
   | 'adaptar'
@@ -84,6 +86,8 @@ const ROTAS: readonly { readonly rota: Rota; readonly metodo: string; readonly c
   { rota: 'pdf', metodo: 'GET', caminho: /^\/v1\/artefatos\/([^/]+)\/pdf$/ },
   { rota: 'adaptar', metodo: 'POST', caminho: /^\/v1\/artefatos\/([^/]+)\/adaptar$/ },
   { rota: 'trocarHabilidade', metodo: 'PATCH', caminho: /^\/v1\/artefatos\/([^/]+)\/questoes\/(\d+)\/habilidade$/ },
+  { rota: 'criarAMao', metodo: 'POST', caminho: /^\/v1\/artefatos\/a-mao$/ },
+  { rota: 'escreverDiscursivas', metodo: 'PUT', caminho: /^\/v1\/artefatos\/([^/]+)\/discursivas$/ },
   { rota: 'habilidadesBncc', metodo: 'GET', caminho: /^\/v1\/habilidades-bncc$/ },
   { rota: 'artefato', metodo: 'GET', caminho: /^\/v1\/artefatos\/([^/]+)$/ },
   { rota: 'renomear', metodo: 'PATCH', caminho: /^\/v1\/artefatos\/([^/]+)$/ },
@@ -165,6 +169,8 @@ export class AssistenteApiMock {
   /** A disciplina não tem componente da BNCC: a lista vem vazia, e a troca só aceita "nenhuma". */
   semComponente = false
   suspensas = new Set<ChaveDeFuncao>()
+  /** As atividades escritas à mão, pela `chaveEnvio`: a mesma chave devolve a mesma atividade, como a API. */
+  private readonly criadasAMao = new Map<string, ArtefatoResponse>()
   readonly execucoes = new Map<string, ExecucaoResponse>()
   /** Todo `POST` e `PATCH` que a tela mandou, na ordem. */
   readonly pedidos: PedidoRegistrado[] = []
@@ -256,6 +262,31 @@ export class AssistenteApiMock {
       return { status: 200, corpo: this.pagina(daTurma.map(({ conteudo: _conteudo, versoesAdaptadas: _versoes, aplicacoes: _aplicacoes, fontes: _fontes, secoesDasQuestoes: _secoes, classificacaoSuspensa: _suspensa, ...resumido }) => resumido), url) }
     }
     if (rota === 'habilidadesBncc') return { status: 200, corpo: { itens: this.semComponente ? [] : this.candidatas, semComponente: this.semComponente } }
+    if (rota === 'criarAMao') {
+      // Como a API (discursiva-e-redacao, 5.0): o artefato nasce escrito à mão, só com discursivas; a mesma `chaveEnvio` devolve o que já foi gravado.
+      const pedido = corpo as { chaveEnvio: string; turmaId: string; disciplinaId: string; titulo: string; discursivas: NonNullable<Extract<ArtefatoResponse['conteudo'], { tipo: 'atividade_objetiva' }>['discursivas']> }
+      const jaGravado = this.criadasAMao.get(pedido.chaveEnvio)
+      if (jaGravado !== undefined) return { status: 200, corpo: jaGravado }
+      const criado: ArtefatoResponse = {
+        ...atividadeSintetica(pedido.turmaId, pedido.disciplinaId, { id: randomUUID(), titulo: pedido.titulo, escritoAMao: true }),
+        conteudo: { tipo: 'atividade_objetiva', titulo: pedido.titulo, questoes: [], discursivas: pedido.discursivas },
+        secoesDasQuestoes: [],
+        fontes: [],
+      }
+      this.criadasAMao.set(pedido.chaveEnvio, criado)
+      this.artefatos = [criado, ...this.artefatos]
+      return { status: 201, corpo: criado }
+    }
+    if (rota === 'escreverDiscursivas') {
+      const artefato = this.artefatos.find((item) => item.id === id)
+      if (artefato === undefined || artefato.conteudo.tipo !== 'atividade_objetiva') return apiError(404, 'NAO_ENCONTRADO')
+      // Como a API: aplicada, com versão adaptada ou versão adaptada, é `CONFLITO`; a lista inteira substitui a anterior.
+      if (artefato.origemId !== null || artefato.aplicacoes.length > 0 || artefato.versoesAdaptadas.length > 0) return apiError(409, 'CONFLITO')
+      const lista = (corpo as { discursivas: NonNullable<Extract<ArtefatoResponse['conteudo'], { tipo: 'atividade_objetiva' }>['discursivas']> }).discursivas
+      const gravado = { ...artefato, conteudo: { ...artefato.conteudo, discursivas: lista } }
+      this.artefatos = this.artefatos.map((item) => (item.id === id ? gravado : item))
+      return { status: 200, corpo: gravado }
+    }
     if (rota === 'trocarHabilidade') {
       const artefato = this.artefatos.find((item) => item.id === id)
       if (artefato === undefined) return apiError(404, 'NAO_ENCONTRADO')
@@ -304,6 +335,7 @@ export class AssistenteApiMock {
         titulo: artefato.titulo,
         avaliativa: pedido.avaliativa,
         estado: 'aberta',
+        // Como a API: `questoes` da aplicação é o `jsonb_array_length` das objetivas (`folhas.repository.ts`); a discursiva não entra na conta.
         questoes: artefato.conteudo.questoes.length,
         aplicadaEm: new Date().toISOString(),
         encerradaEm: null,

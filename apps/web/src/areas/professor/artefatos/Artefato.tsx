@@ -23,6 +23,8 @@ import { usePageTitle } from '../../../document-title'
 import { AplicacaoDoArtefato } from '../atividades/AplicacaoDoArtefato'
 import { ConteudoDoArtefato } from './ConteudoDoArtefato'
 import { HabilidadeDaQuestao } from './TrocaDeHabilidade'
+import { EditorDeDiscursivas } from './EditorDeDiscursivas'
+import { adaptacaoNaoAlcancaADiscursiva, nomeDoDocumento, TEXTO_DAS_ADAPTACOES_E_A_DISCURSIVA } from './editor-de-discursivas'
 import { aprovacaoDaEntrega, AVISO_DE_TEXTO_SEM_ALUNO, canRenomear, saidaEmPdf, TEXTO_DA_REJEITADA_SEM_PDF, TEXTO_DO_RASCUNHO_EM_PDF, textoDaAdaptacao, VERBO_DA_ENTREGA } from './entregas'
 import { ExportarPdf } from './ExportarPdf'
 import { ferramentaDoCatalogo } from '../ferramentas/ferramentas'
@@ -143,8 +145,10 @@ export default function Artefato({ artefatoId }: { artefatoId: string }) {
   const turma = nomesDasTurmas(itensDosVinculos)[dados.turmaId]
   const disciplina = nomesDasDisciplinas(itensDosVinculos)[dados.disciplinaId]
   const adaptada = dados.origemId !== null
-  const tipo = adaptada ? 'Versão adaptada' : NOME_DA_FERRAMENTA[dados.tipo]
-  const descricao = [tipo, turma, disciplina, `gerado em ${formatDateTime(dados.criadoEm)}`].filter((parte) => parte !== undefined).join(' · ')
+  const tipo = nomeDoDocumento(dados, NOME_DA_FERRAMENTA[dados.tipo])
+  // Quem escreveu o documento é dito pelo verbo da data: o que o Assistente fez foi "gerado"; o que a professora fez à mão, não.
+  const escritoAMao = dados.escritoAMao === true
+  const descricao = [tipo, turma, disciplina, `${escritoAMao ? 'escrito' : 'gerado'} em ${formatDateTime(dados.criadoEm)}`].filter((parte) => parte !== undefined).join(' · ')
   // Só a atividade objetiva que não é versão adaptada se adapta (o contrato recusa as outras).
   const podeAdaptar = dados.tipo === 'atividade_objetiva' && !adaptada
   const funcao = adaptada ? 'adaptacao' : ferramentaDoCatalogo(dados.tipo).funcao
@@ -208,8 +212,8 @@ export default function Artefato({ artefatoId }: { artefatoId: string }) {
         {/* A assinatura e as ações na mesma linha: com as ações embaixo do título o cabeçalho passava de 370 px, e a mesa ficava com
             menos de 300 px a 1366 × 768 (RF22, `mockup.md` 10.2: a página não rola, rola a mesa). */}
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          {/* Toda saída de IA leva a assinatura e o selo "IA", iguais em todo o produto. */}
-          <AgentSignature funcao={funcao} />
+          {/* Toda saída de IA leva a assinatura e o selo "IA", iguais em todo o produto. O que nenhum modelo escreveu (a atividade à mão, e a versão adaptada de uma) não leva (§7b(d)). */}
+          {escritoAMao ? !adaptada && <p className="text-apoio">Escrita por você.</p> : <AgentSignature funcao={funcao} />}
           <div className="flex min-w-0 flex-wrap items-center gap-2">
               {/* A versão adaptada já decidida não muda de nome: a API recusaria, e a tela não oferece o que ela recusa. */}
               {canRenomear(dados.entrega) && (
@@ -232,6 +236,7 @@ export default function Artefato({ artefatoId }: { artefatoId: string }) {
             {textoDaAdaptacao(dados.adaptacao)}
           </p>
         )}
+        {adaptacaoNaoAlcancaADiscursiva(dados) && <p className="min-w-0 text-sm break-words text-sutil">{TEXTO_DAS_ADAPTACOES_E_A_DISCURSIVA}</p>}
         {adaptada && (
           <div className="flex min-w-0 flex-col items-start gap-2">
             <LinhaDaVersao versao={dados} entregas={entregas.data?.itens} carregando={entregas.isPending} />
@@ -263,7 +268,7 @@ export default function Artefato({ artefatoId }: { artefatoId: string }) {
           {/* Só a aba à vista existe: a das versões e a da turma levam com elas as leituras e o que estiver aberto nelas. */}
           {aba === 'conteudo' && (
             <div className="flex min-w-0 flex-col gap-4">
-              {dados.conteudo.tipo === 'atividade_objetiva' && (
+              {dados.conteudo.tipo === 'atividade_objetiva' && dados.conteudo.questoes.length > 0 && (
                 <div className="flex justify-end">
                   <label className="inline-flex min-h-11 cursor-pointer items-center gap-3">
                     <span className="t-rotulo text-tinta">Gabarito</span>
@@ -280,6 +285,7 @@ export default function Artefato({ artefatoId }: { artefatoId: string }) {
                   correcoesDoGabarito={dados.correcoesDoGabarito}
                   habilidadeDaQuestao={(questao, indice) => <HabilidadeDaQuestao artefato={dados} indice={indice} questao={questao} secao={dados.secoesDasQuestoes[indice] ?? null} />}
                 />
+                <EditorDeDiscursivas key={dados.id} artefato={dados} />
               </Folha>
             </div>
           )}

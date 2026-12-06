@@ -1,8 +1,8 @@
-import { ErrorCode, NOME_DO_MOTIVO_DE_DESTAQUE, type AtividadeAplicada, type Destaque, type DestaqueAbertoResponse, type GabaritoCorrigidoResponse, type GabaritoLidoResponse, type MotivoDeDestaque, type CorrecaoDoLoteResponse, type OrigemDaCorrecao, type RecorrecaoDaTela, type ResumoDoLote } from '@educa/shared'
+import { ErrorCode, NOME_DO_MOTIVO_DE_DESTAQUE, type ArtefatoResponse, type AtividadeAplicada, type Destaque, type DestaqueAbertoResponse, type GabaritoCorrigidoResponse, type GabaritoLidoResponse, type MotivoDeDestaque, type CorrecaoDoLoteResponse, type OrigemDaCorrecao, type RecorrecaoDaTela, type ResumoDoLote } from '@educa/shared'
 import { ApiError, AVISO_DE_SALVAMENTO_INCERTO, errorMessage, isSalvamentoIncerto } from '../../../api/client'
 import { caminhoDaTurmaDoProfessor, PROFESSOR_ROUTES } from '../../../paths'
 import type { ConfirmDialogRow } from '../../../components/ui/overlays/ConfirmDialog'
-import { formatDayAndTime } from '../../../format'
+import { formatDayAndTime, formatQuantity } from '../../../format'
 import { AUTOR_QUE_SAIU } from '../artefatos/entregas'
 
 /**
@@ -265,6 +265,30 @@ export const EFEITO_DE_APLICAR = 'Os alunos da turma passam a ver a atividade e 
 /** O que aplicar **no papel** faz (prova-no-papel, 11.0; regra 50, item 8): os alunos não respondem pelo sistema, e cada um recebe a folha de uma versão. */
 export const EFEITO_DE_APLICAR_NO_PAPEL =
   'A turma faz a prova no papel: cada aluno ativo da turma recebe uma folha de resposta e uma versão do caderno, e os alunos não respondem pelo sistema. Fica registrado que você aplicou, com a data e a hora.'
+/**
+ * O que a atividade com discursiva acrescenta ao aplicar (discursiva-e-redacao, 11.0; RF7, RF13): se o aluno lê a rubrica antes de responder e se a correção é cega. Os dois vêm ligados (o padrão da API), só aparecem quando há
+ * discursiva, e o que a professora escolhe vai no pedido e no resumo antes de confirmar (regra 50, item 8).
+ */
+export const ROTULO_DA_RUBRICA_AO_ALUNO = 'O aluno lê a rubrica antes de responder'
+export const DICA_DA_RUBRICA_AO_ALUNO = 'Ligado: a rubrica aparece na prova, junto da questão. Desligado: o aluno lê só o enunciado. Depois que o primeiro aluno começa, não muda.'
+export const ROTULO_DA_CORRECAO_CEGA = 'Correção cega'
+export const DICA_DA_CORRECAO_CEGA = 'Ligada: você corrige sem ver o nome do aluno ("Resposta 7"), em ordem embaralhada. O nome volta quando todas as respostas estiverem corrigidas.'
+export const TEXTO_DO_PAPEL_COM_DISCURSIVA = 'Atividade com questão discursiva só se aplica no computador, por enquanto.'
+export const EFEITO_DE_APLICAR_COM_DISCURSIVA = `${EFEITO_DE_APLICAR} A correção das discursivas é sua, questão por questão: o Assistente não corrige nem sugere nível.`
+
+/** As questões da atividade, para o resumo de aplicar: o número das objetivas, ou, com discursiva, "3 objetivas e 2 discursivas" (a redação é "1 redação"). */
+export function textoDasQuestoes(conteudo: ArtefatoResponse['conteudo']): string {
+  if (conteudo.tipo !== 'atividade_objetiva') return '—'
+  const discursivas = conteudo.discursivas ?? []
+  if (discursivas.length === 0) return String(conteudo.questoes.length)
+  const redacao = discursivas.length === 1 && discursivas[0]?.formato === 'redacao'
+  const partes = [
+    ...(conteudo.questoes.length > 0 ? [formatQuantity(conteudo.questoes.length, 'objetiva', 'objetivas')] : []),
+    redacao ? '1 redação' : formatQuantity(discursivas.length, 'discursiva', 'discursivas'),
+  ]
+  return partes.join(' e ')
+}
+
 export const EFEITO_DE_ENCERRAR =
   'As respostas param agora: quem não enviou fica com o que respondeu até aqui. O Assistente corrige as objetivas, e a correção fica esperando você revisar e aprovar. Os alunos só veem o resultado depois disso.'
 /**

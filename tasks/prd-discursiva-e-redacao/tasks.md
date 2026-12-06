@@ -66,11 +66,11 @@
   - [ ] 10.4 O arquivo do titular: aluno, coordenação e professor
   - [ ] 10.5 Testes: a sentinela de ponta a ponta, a guarda, o titular
 
-- [ ] **11.0 — Tela: escrever à mão, editar a rubrica e aplicar com as duas opções**
-  - [ ] 11.1 "Escrever à mão" em Criados, e o editor no artefato; só leitura depois de aplicar
-  - [ ] 11.2 Os dois interruptores em Aplicar, só com discursiva; o papel desligado com o porquê
-  - [ ] 11.3 `docs/interface.md`, a seção nova "Discursiva e redação"; o roteiro da demonstração
-  - [ ] 11.4 Testes: estados, medidas, e2e
+- [x] **11.0 — Tela: escrever à mão, editar a rubrica e aplicar com as duas opções**
+  - [x] 11.1 "Escrever à mão" em Criados, e o editor no artefato; só leitura depois de aplicar
+  - [x] 11.2 Os dois interruptores em Aplicar, só com discursiva; o papel desligado com o porquê
+  - [x] 11.3 `docs/interface.md`, a seção nova "Discursiva e redação"; o roteiro da demonstração
+  - [x] 11.4 Testes: estados, medidas, e2e
 
 - [ ] **12.0 — Tela do aluno: responder a discursiva e a redação**
   - [ ] 12.1 O campo, o contador, "Resposta salva" só com a confirmação, a rubrica recolhível, a redação

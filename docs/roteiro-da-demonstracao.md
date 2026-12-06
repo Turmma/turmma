@@ -223,6 +223,7 @@ aluno e sugere uma nota" (a resposta explica que a IA não corrige redação nem
    que falta. O horário é o da escola. **Tempo adicional**, **Embaralhar questões** e **Embaralhar alternativas** são
    opcionais e ficam para quem quiser mostrar (o tempo adicional é só um percentual, sem motivo).
    **Aparece:** "Aberta para a turma · avaliativa · 0 de 3 alunos enviaram".
+   A atividade da demonstração é só de objetivas: os interruptores **O aluno lê a rubrica antes de responder** e **Correção cega** só aparecem quando a atividade tem discursiva (a atividade escrita à mão, em **Criados** → **Escrever à mão**, F6c), e não fazem parte deste roteiro.
 2. Perfil **Aluno** (Ana) → **Tarefas** → em "Para fazer", a atividade aparece com "Avaliação: o Tutor fica pausado durante a
    prova, da abertura até ela fechar." **Diga:** "Na avaliação o Tutor pausa sozinho, no servidor."
 3. Ana abre a atividade e cai em **Antes de começar**: "Esta prova tem 40 minutos, contados a partir de Começar.", com o aviso de

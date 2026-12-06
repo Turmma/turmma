@@ -7,6 +7,8 @@ import {
   listaDeArtefatosResponseSchema,
   type AdaptarArtefatoRequest,
   type ArtefatoResponse,
+  type DiscursivaEscrita,
+  type EscreverArtefatoRequest,
   type ExecucaoAceitaResponse,
 } from '@educa/shared'
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
@@ -69,6 +71,19 @@ export function habilidadesDoArtefatoQueryOptions(artefatoId: string) {
  */
 export function trocarHabilidadeDaQuestao(id: string, indice: number, codigo: string | null): Promise<ArtefatoResponse> {
   return authedRequest(`${CAMINHO_DOS_ARTEFATOS}/${encodeURIComponent(id)}/questoes/${String(indice)}/habilidade`, artefatoResponseSchema, { metodo: 'PATCH', corpo: { codigo } })
+}
+
+/**
+ * `POST /v1/artefatos/a-mao` (discursiva-e-redacao, 11.0; RF1, RF2): a redação ou as discursivas que a professora escreveu viram um artefato. A `chaveEnvio` é a da tela: repetida pela mesma pessoa com o mesmo corpo,
+ * responde o artefato já gravado. Nada aqui passa por modelo (D55).
+ */
+export function escreverArtefatoAMao(pedido: EscreverArtefatoRequest): Promise<ArtefatoResponse> {
+  return authedRequest(`${CAMINHO_DOS_ARTEFATOS}/a-mao`, artefatoResponseSchema, { metodo: 'POST', corpo: pedido })
+}
+
+/** `PUT /v1/artefatos/:id/discursivas` (RF3a, RF4): a lista **inteira** das discursivas, que substitui a gravada; `CONFLITO` se a atividade já foi aplicada ou adaptada. Responde o artefato inteiro. */
+export function escreverDiscursivas(id: string, discursivas: readonly DiscursivaEscrita[]): Promise<ArtefatoResponse> {
+  return authedRequest(`${CAMINHO_DOS_ARTEFATOS}/${encodeURIComponent(id)}/discursivas`, artefatoResponseSchema, { metodo: 'PUT', corpo: { discursivas } })
 }
 
 /**
