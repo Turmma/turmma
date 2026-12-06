@@ -9,6 +9,7 @@ import {
   requireAnoEmCurso,
   requireEscolaId,
   respostaAtividade,
+  respostaDiscursiva,
   requestSessao,
   tempoAdicional,
   tentativaAtividade,
@@ -62,7 +63,16 @@ export interface ProvaLida {
   readonly abreEm: Date | null
   readonly fechaEm: Date | null
   readonly duracaoMin: number | null
+  /** Se o aluno lê a rubrica das discursivas na prova (discursiva-e-redacao, RF7). */
+  readonly mostrarRubrica: boolean
   readonly agora: Date
+}
+
+/** O texto que o aluno da sessão já salvou numa discursiva, com a `sequencia` com que ficou gravado. */
+export interface TextoDaDiscursivaLido {
+  readonly numero: number
+  readonly texto: string
+  readonly sequencia: number
 }
 
 /** A tentativa do aluno da sessão, com o que o limite pede (`limiteDaTentativa`) e o `now()` do banco na mesma leitura. */
@@ -179,7 +189,7 @@ export class MinhaAtividadeRepository {
   }
 
   /** As colunas que prendem uma linha de tentativa, resposta ou correção ao aluno da sessão, na escola e no ano do contexto. */
-  #minha<Tabela extends typeof tentativaAtividade | typeof respostaAtividade | typeof correcao | typeof tempoAdicional>(tabela: Tabela, atividadeAplicadaId: string): SQL | undefined {
+  #minha<Tabela extends typeof tentativaAtividade | typeof respostaAtividade | typeof respostaDiscursiva | typeof correcao | typeof tempoAdicional>(tabela: Tabela, atividadeAplicadaId: string): SQL | undefined {
     return and(eq(tabela.escolaId, requireEscolaId()), eq(tabela.anoLetivoId, requireAnoEmCurso()), eq(tabela.atividadeAplicadaId, atividadeAplicadaId), eq(tabela.alunoId, requestSessao().usuarioId))
   }
 
@@ -247,6 +257,7 @@ export class MinhaAtividadeRepository {
         abreEm: atividadeAplicada.abreEm,
         fechaEm: atividadeAplicada.fechaEm,
         duracaoMin: atividadeAplicada.duracaoMin,
+        mostrarRubrica: atividadeAplicada.mostrarRubrica,
         agora: agoraDoBanco,
       })
       .from(atividadeAplicada)
@@ -363,6 +374,19 @@ export class MinhaAtividadeRepository {
       .orderBy(asc(respostaAtividade.questao))
     // Só as linhas com letra (prova-no-papel, 1.0; Tech Spec §7b): a sem alternativa é o branco lido ou lançado da prova no papel, que o aluno não lê como resposta. O diagnóstico dá à anulada a marca própria (`anuladas`, abaixo); o branco continua sem resposta.
     return linhas.flatMap(({ alternativa, ...resto }) => (alternativa === null ? [] : [{ ...resto, alternativa }]))
+  }
+
+  /** @internal A consulta dos textos salvos, ainda sem rodar. **Pública só para o `EXPLAIN` de `aplicar-com-discursiva.int.test.ts`**, que lê o SQL montado: em produção ninguém a chama de fora, quem precisa dos textos usa `respostasDiscursivas`. */
+  consultaDasRespostasDiscursivas(atividadeAplicadaId: string) {
+    return this.banco
+      .select({ numero: respostaDiscursiva.numero, texto: respostaDiscursiva.texto, sequencia: respostaDiscursiva.sequencia })
+      .from(respostaDiscursiva)
+      .where(this.#minha(respostaDiscursiva, atividadeAplicadaId))
+  }
+
+  /** Os textos que o aluno da sessão já salvou nas discursivas desta atividade. Só os dele: o do colega não volta. */
+  async respostasDiscursivas(atividadeAplicadaId: string): Promise<TextoDaDiscursivaLido[]> {
+    return this.consultaDasRespostasDiscursivas(atividadeAplicadaId)
   }
 
   /** Os números (originais) das questões que a prova no papel deu como **anuladas** ao aluno da sessão: o diagnóstico as separa do branco (prova-no-papel, 10.0). A prova online não tem nenhuma. */

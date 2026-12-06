@@ -17,6 +17,7 @@ import {
   type ResponderQuestaoRequest,
   type AtividadeEnviadaResponse,
   type ConteudoDeAtividade,
+  type DiscursivaDaProva,
   type MeuDiagnosticoResponse,
   type ModoDaAplicacao,
   type MinhasAtividadesResponse,
@@ -30,7 +31,7 @@ import { contestacaoParaOAluno } from '../contestacao/contestacao-do-aluno.js'
 import { ContestacaoRepository } from '../contestacao/contestacao.repository.js'
 import { habilidadesDaAtividade } from '../correcao/lote.js'
 import { FolhasRepository } from '../prova-no-papel/folhas.repository.js'
-import { MinhaAtividadeRepository, type MinhaAtividadeLida, type TentativaLida } from './minha-atividade.repository.js'
+import { MinhaAtividadeRepository, type MinhaAtividadeLida, type TentativaLida, type TextoDaDiscursivaLido } from './minha-atividade.repository.js'
 import { SaidaDaAbaRepository } from './saida-da-aba.repository.js'
 import { readOrdem, naOrdemDoAluno, sortearOrdem, type OrdemDaProva, type Sorteador } from './ordem-da-prova.js'
 
@@ -71,6 +72,34 @@ function janelaDaProva(abreEm: Date | null, fechaEm: Date | null): { abreEm: str
   return abreEm === null || fechaEm === null ? null : { abreEm: abreEm.toISOString(), fechaEm: fechaEm.toISOString() }
 }
 
+/** Os textos já salvos do aluno nas discursivas. A atividade sem nenhuma, a de quase toda prova de hoje, não vai ao banco buscá-los. */
+async function textosDasDiscursivas(atividades: MinhaAtividadeRepository, atividadeAplicadaId: string, conteudo: ConteudoDeAtividade): Promise<TextoDaDiscursivaLido[]> {
+  return conteudo.discursivas === undefined ? [] : atividades.respostasDiscursivas(atividadeAplicadaId)
+}
+
+/**
+ * As discursivas como o aluno as recebe (discursiva-e-redacao; RF7), copiadas campo a campo: a habilidade não sai, e a rubrica só com `mostrarRubrica`. O número vem depois das objetivas, na ordem escrita: o embaralhamento é só delas.
+ * O texto é o que o aluno já salvou; sem nada salvo, vazio, com a `sequencia` nula. Estão fora de `questoes`, que segue sendo só a lista das objetivas.
+ */
+function discursivasDaProva(conteudo: ConteudoDeAtividade, mostrarRubrica: boolean, salvos: readonly TextoDaDiscursivaLido[]): DiscursivaDaProva[] | undefined {
+  const porNumero = new Map(salvos.map((salvo) => [salvo.numero, salvo]))
+  return conteudo.discursivas?.map((discursiva, indice) => {
+    const numero = conteudo.questoes.length + indice + 1
+    const salvo = porNumero.get(numero)
+    return {
+      numero,
+      formato: discursiva.formato,
+      enunciado: discursiva.enunciado,
+      genero: discursiva.genero,
+      textoMotivador: discursiva.textoMotivador,
+      limiteDeCaracteres: discursiva.limiteDeCaracteres,
+      rubrica: mostrarRubrica ? discursiva.rubrica : undefined,
+      texto: salvo?.texto ?? '',
+      sequencia: salvo?.sequencia ?? null,
+    }
+  })
+}
+
 /** A atividade na lista do aluno (DTO explícito; regra 20, item 4): sem acerto, sem gabarito, sem turma e sem colega, e a duração é a dele, sem dizer que há tempo adicional. */
 function paraATela(lida: MinhaAtividadeLida, vencida: boolean, enviadaEm: Date | null): unknown {
   return {
@@ -94,7 +123,8 @@ function paraATela(lida: MinhaAtividadeLida, vencida: boolean, enviadaEm: Date |
  * `NAO_ENCONTRADO`.
  *
  * - **A prova sai de `questoesDaProva`**: número, enunciado e alternativas. Gabarito, explicação, habilidade e citação
- *   não têm por onde ir.
+ *   não têm por onde ir. As discursivas saem de `discursivasDaProva`, sem a habilidade e com o texto que o próprio aluno
+ *   salvou (discursiva-e-redacao).
  * - **Nenhuma resposta se perde nem se duplica**: a gravação é idempotente, e o relógio é o do banco. **E só a escolha mais
  *   nova vale**: o envio atrasado, o F5 e a outra aba não trocam a de `sequencia` maior, e quem perde recebe a gravada.
  * - **Depois do envio e do encerramento, a resposta é recusada** (`ATIVIDADE_ENCERRADA`), e a recusa é decidida com a
@@ -155,7 +185,14 @@ export class MinhaAtividadeService {
   }
 
   /** A prova em andamento como o aluno a lê: as questões, o que ele já salvou e o tempo dele. O `conteudo` já vem lido (`conteudoDeAtividadeSchema`) por quem chama, uma vez só. */
-  #emAndamento(prova: NonNullable<Awaited<ReturnType<MinhaAtividadeRepository['prova']>>>, conteudo: ConteudoDeAtividade, tentativa: TentativaLida, respostas: readonly { questao: number; alternativa: number; sequencia: number }[], limite: Date | null): ProvaOnlineResponse {
+  #emAndamento(
+    prova: NonNullable<Awaited<ReturnType<MinhaAtividadeRepository['prova']>>>,
+    conteudo: ConteudoDeAtividade,
+    tentativa: TentativaLida,
+    respostas: readonly { questao: number; alternativa: number; sequencia: number }[],
+    textos: readonly TextoDaDiscursivaLido[],
+    limite: Date | null,
+  ): ProvaOnlineResponse {
     const { enviadaEm, envio } = envioDaTentativa(tentativa, prova.estado, limite)
     return provaOnlineResponseSchema.parse({
       comecou: true,
@@ -169,6 +206,7 @@ export class MinhaAtividadeService {
       adaptacao: conteudo.adaptacao ?? null,
       // Na ordem do aluno, gravada no começo e a mesma em toda leitura; cada questão e cada alternativa leva o número e o índice originais.
       questoes: naOrdemDoAluno(questoesDaProva(conteudo), readOrdem(tentativa.ordem)),
+      discursivas: discursivasDaProva(conteudo, prova.mostrarRubrica, textos),
       respostas: respostas.map(({ questao, alternativa, sequencia }) => ({ questao, alternativa, sequencia })),
       enviadaEm: enviadaEm?.toISOString() ?? null,
       tempo: { limiteEm: limite?.toISOString() ?? null, agora: tentativa.agora.toISOString(), envio },
@@ -200,7 +238,9 @@ export class MinhaAtividadeService {
       const respostas = await atividades.respostas(id)
       // A tentativa do papel não guarda a ordem: o caderno dele é o da versão da folha ativa.
       const doAluno = prova.modo === 'papel_foto' ? { ...tentativa, ordem: await this.#ordemDoCaderno(tx, id) } : tentativa
-      return this.#emAndamento(prova, conteudoDeAtividadeSchema.parse(prova.conteudo), doAluno, respostas, await limiteDaTentativaDoAluno(tx, id, tentativa))
+      const conteudo = conteudoDeAtividadeSchema.parse(prova.conteudo)
+      const textos = await textosDasDiscursivas(atividades, id, conteudo)
+      return this.#emAndamento(prova, conteudo, doAluno, respostas, textos, await limiteDaTentativaDoAluno(tx, id, tentativa))
     })
   }
 
@@ -257,7 +297,8 @@ export class MinhaAtividadeService {
       }
       if (tentativa === undefined) throw new InvariantException('tentativa não começada')
       const respostas = await atividades.respostas(id)
-      return this.#emAndamento(prova, conteudo, tentativa, respostas, await limiteDaTentativaDoAluno(tx, id, tentativa))
+      const textos = await textosDasDiscursivas(atividades, id, conteudo)
+      return this.#emAndamento(prova, conteudo, tentativa, respostas, textos, await limiteDaTentativaDoAluno(tx, id, tentativa))
     })
   }
 

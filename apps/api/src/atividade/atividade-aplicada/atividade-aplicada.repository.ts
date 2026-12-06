@@ -57,6 +57,8 @@ export interface ArtefatoParaAplicar {
   readonly entregaEstado: EstadoDeEntrega | null
   /** Quantas questões o artefato tem: as versões do caderno da prova no papel têm uma ordem de cada. */
   readonly questoes: number
+  /** Quantas discursivas (ou a redação) o artefato tem, ao lado das objetivas: com alguma, o papel é recusado e as escolhas da rubrica e da correção cega valem. */
+  readonly discursivas: number
 }
 
 export interface NovaAplicacao {
@@ -71,6 +73,9 @@ export interface NovaAplicacao {
   /** `online_objetiva` quando não vem; no papel, as `versoes` (1 a 4) vêm junto. */
   readonly modo?: ModoDaAplicacao | undefined
   readonly versoes?: number | undefined
+  /** Se o aluno lê a rubrica e se a correção é cega (discursiva-e-redacao, RF7 e RF13). Sem eles, vale o padrão do banco: os dois ligados. */
+  readonly mostrarRubrica?: boolean | undefined
+  readonly correcaoCega?: boolean | undefined
 }
 
 /**
@@ -102,6 +107,9 @@ export interface OriginalDaSegundaChamada {
   /** O modo e as versões da original: a segunda chamada no papel herda os dois (prova-no-papel, 9.0), e é a original que diz se ela é no papel. */
   readonly modo: ModoDaAplicacao
   readonly versoes: number | undefined
+  /** As escolhas da discursiva, que a segunda chamada herda (discursiva-e-redacao, RF7 e RF13). */
+  readonly mostrarRubrica: boolean
+  readonly correcaoCega: boolean
 }
 
 /** Quantos alunos a turma tem agora: vínculo de aluno `confirmado`, de usuário ativo. Só a contagem. */
@@ -274,7 +282,15 @@ export class AtividadeAplicadaRepository {
    */
   async artefatoParaAplicar(artefatoId: string): Promise<ArtefatoParaAplicar | undefined> {
     const [linha] = await this.banco
-      .select({ id: artefato.id, tipo: artefato.tipo, disciplinaId: artefato.disciplinaId, origemId: artefato.origemId, entregaEstado: entrega.estado, questoes: sql<number | null>`jsonb_array_length(${artefato.conteudo} -> 'questoes')` })
+      .select({
+        id: artefato.id,
+        tipo: artefato.tipo,
+        disciplinaId: artefato.disciplinaId,
+        origemId: artefato.origemId,
+        entregaEstado: entrega.estado,
+        questoes: sql<number | null>`jsonb_array_length(${artefato.conteudo} -> 'questoes')`,
+        discursivas: sql<number | null>`jsonb_array_length(${artefato.conteudo} -> 'discursivas')`,
+      })
       .from(artefato)
       .leftJoin(entrega, and(eq(entrega.escolaId, artefato.escolaId), eq(entrega.anoLetivoId, artefato.anoLetivoId), eq(entrega.artefatoId, artefato.id)))
       .where(
@@ -286,7 +302,7 @@ export class AtividadeAplicadaRepository {
         ),
       )
       .for('update', { of: artefato })
-    return linha === undefined ? undefined : { id: linha.id, tipo: linha.tipo, disciplinaId: linha.disciplinaId, versaoAdaptada: linha.origemId !== null, entregaEstado: linha.entregaEstado, questoes: linha.questoes ?? 0 }
+    return linha === undefined ? undefined : { id: linha.id, tipo: linha.tipo, disciplinaId: linha.disciplinaId, versaoAdaptada: linha.origemId !== null, entregaEstado: linha.entregaEstado, questoes: linha.questoes ?? 0, discursivas: linha.discursivas ?? 0 }
   }
 
   /** A turma do ano em curso em que a professora do contexto tem vínculo confirmado naquela disciplina: é onde ela pode aplicar. */
@@ -327,6 +343,9 @@ export class AtividadeAplicadaRepository {
         segundaChamadaDe: nova.segundaChamadaDe ?? null,
         modo: nova.modo ?? 'online_objetiva',
         versoes: nova.versoes ?? null,
+        // `undefined` não entra no insert: a coluna fica com o padrão do banco. A `semente_da_cega` nunca é mandada, e cada aplicação nasce com a sua.
+        mostrarRubrica: nova.mostrarRubrica,
+        correcaoCega: nova.correcaoCega,
       })
       .returning({ id: atividadeAplicada.id })
     if (criada === undefined) throw new InvariantException('atividade aplicada não criada')
@@ -496,6 +515,8 @@ export class AtividadeAplicadaRepository {
         embaralharAlternativas: atividadeAplicada.embaralharAlternativas,
         modo: atividadeAplicada.modo,
         versoes: atividadeAplicada.versoes,
+        mostrarRubrica: atividadeAplicada.mostrarRubrica,
+        correcaoCega: atividadeAplicada.correcaoCega,
       })
       .from(atividadeAplicada)
       .where(and(this.#noAlcance(), eq(atividadeAplicada.id, id)))
