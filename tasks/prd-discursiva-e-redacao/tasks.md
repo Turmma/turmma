@@ -83,11 +83,11 @@
   - [ ] 13.2 Tela de trabalho a 1366 × 768 e a 360 px; estados e textos
   - [ ] 13.3 Testes: estados, medidas, recomeço, e2e
 
-- [ ] **14.0 — Tela Aprovar: "Faltam N", o diálogo com as contagens e "Rever correção"**
-  - [ ] 14.1 "Faltam N discursivas" e o diálogo; o erro de aprovar
-  - [ ] 14.2 "Rever correção" com a confirmação
-  - [ ] 14.3 A fala da entrega e a fila do início; os textos que a mudança desmente
-  - [ ] 14.4 Testes: estados, o diálogo contra a rota, e2e; o roteiro da demonstração
+- [x] **14.0 — Tela Aprovar: "Faltam N", o diálogo com as contagens e "Rever correção"**
+  - [x] 14.1 "Faltam N discursivas" e o diálogo; o erro de aprovar
+  - [x] 14.2 "Rever correção" com a confirmação
+  - [x] 14.3 A fala da entrega e a fila do início; os textos que a mudança desmente
+  - [x] 14.4 Testes: estados, o diálogo contra a rota, e2e; o roteiro da demonstração
 
 - [ ] **15.0 — O resultado da discursiva para o aluno, e o caminho de ponta a ponta**
   - [ ] 15.1 O resultado: texto, rubrica com o nível marcado, devolutiva assinada pelo professor; em branco

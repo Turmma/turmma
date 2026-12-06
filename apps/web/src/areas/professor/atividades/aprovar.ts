@@ -1,8 +1,8 @@
-import { ErrorCode, NOME_DO_MOTIVO_DE_DESTAQUE, type ArtefatoResponse, type AtividadeAplicada, type Destaque, type DestaqueAbertoResponse, type GabaritoCorrigidoResponse, type GabaritoLidoResponse, type MotivoDeDestaque, type CorrecaoDoLoteResponse, type OrigemDaCorrecao, type RecorrecaoDaTela, type ResumoDoLote } from '@educa/shared'
+import { ErrorCode, NOME_DO_MOTIVO_DE_DESTAQUE, type ArtefatoResponse, type AtividadeAplicada, type Destaque, type DestaqueAbertoResponse, type GabaritoCorrigidoResponse, type GabaritoLidoResponse, type MotivoDeDestaque, type CorrecaoDoLoteResponse, type DiscursivasPendentes, type OrigemDaCorrecao, type RecorrecaoDaTela, type RespostasDiscursivasResponse, type ResumoDoLote } from '@educa/shared'
 import { ApiError, AVISO_DE_SALVAMENTO_INCERTO, errorMessage, isSalvamentoIncerto } from '../../../api/client'
 import { caminhoDaTurmaDoProfessor, PROFESSOR_ROUTES } from '../../../paths'
 import type { ConfirmDialogRow } from '../../../components/ui/overlays/ConfirmDialog'
-import { formatDayAndTime, formatQuantity } from '../../../format'
+import { formatDayAndTime, formatNumber, formatQuantity } from '../../../format'
 import { AUTOR_QUE_SAIU } from '../artefatos/entregas'
 
 /**
@@ -71,7 +71,7 @@ export function explicacoesDoDestaque(destaque: Pick<Destaque, 'motivos'>): stri
  * aluno com os colegas (D88).
  */
 export function detalheDoDestaque(destaque: Destaque, lote: { readonly comSaidas: boolean }): string {
-  const partes = [motivosDoDestaque(destaque), acertosDoAluno(destaque)]
+  const partes = [motivosDoDestaque(destaque), acertosDoAluno(destaque)].filter((parte) => parte !== '')
   if (destaque.origem !== undefined) partes.push(textoDaOrigem(destaque.origem))
   if (lote.comSaidas) partes.push(`${ROTULO_DA_SAIDA_DA_ABA}: ${textoDasSaidas(destaque)}`)
   return partes.join(' · ')
@@ -128,8 +128,12 @@ export function textoDaOrigem(origem: OrigemDaCorrecao): string {
   return `conferida ${questoes.length === 1 ? 'na questão' : 'nas questões'} ${listaDeQuestoes.format(questoes)}`
 }
 
-/** "2 de 5 acertos", e quantas ficaram em branco quando ficou alguma. */
+/**
+ * "2 de 5 acertos", e quantas ficaram em branco quando ficou alguma. **Com `total = 0` (a atividade só de discursivas, a redação) não há acerto a dizer, e a frase é vazia**: "0 de 0" diria ao professor que o Assistente corrigiu o que ele não corrigiu (D55;
+ * Tech Spec §7b(d)).
+ */
 export function acertosDoAluno(correcao: { readonly acertos: number; readonly total: number; readonly emBranco: number }): string {
+  if (correcao.total === 0) return ''
   const acertos = `${String(correcao.acertos)} de ${String(correcao.total)} ${correcao.total === 1 ? 'acerto' : 'acertos'}`
   return correcao.emBranco === 0 ? acertos : `${acertos} · ${String(correcao.emBranco)} em branco`
 }
@@ -143,22 +147,42 @@ export function estadoDoDestaque(destaque: Pick<Destaque, 'abertoEm'>, opcoes: {
 export interface ContadorDosDestaques {
   /** "3 de 5 destaques abertos". */
   readonly texto: string
+  /** "Faltam 3 discursivas", só com discursiva esperando a correção da professora (discursiva-e-redacao, 14.0). */
+  readonly discursivas: string | undefined
   /** Por que o botão de aprovar está desligado, ou `undefined` quando ele está ligado. */
   readonly porQue: string | undefined
 }
 
+/** Quantas respostas discursivas esperam a correção da professora, somadas todas as questões. Sem o campo (a atividade sem discursiva), zero. */
+export function discursivasQueFaltam(pendentes: DiscursivasPendentes | undefined): number {
+  return Object.values(pendentes ?? {}).reduce((soma, quantas) => soma + quantas, 0)
+}
+
+/**
+ * "Falta 1 discursiva", "Faltam 3 discursivas": a **soma** das respostas que esperam, a mesma que a seção "Questões discursivas" diz questão a questão ("Faltam 25 respostas"). O número é o da API
+ * (`discursivasPendentes`), e a tela não o conta pelos alunos.
+ */
+export function textoDasDiscursivasQueFaltam(quantas: number): string {
+  return quantas === 1 ? 'Falta 1 discursiva' : `Faltam ${formatNumber(quantas)} discursivas`
+}
+
 /**
  * O contador ao lado do botão de aprovar, que **diz por que ele está desligado** (D33; regra 50, item 8): faltam destaques
- * para abrir. Quem libera o botão é a API (`podeAprovar`), e não a conta da tela: se as duas discordarem, vale a API, e o
- * texto manda atualizar.
+ * para abrir, ou discursivas para corrigir. Quem libera o botão é a API (`podeAprovar`), e não a conta da tela: se as duas
+ * discordarem, vale a API, e o texto manda atualizar.
  */
-export function contadorDosDestaques(correcao: Pick<CorrecaoDoLoteResponse, 'destaques' | 'destaquesAbertos' | 'podeAprovar'>): ContadorDosDestaques {
+export function contadorDosDestaques(correcao: Pick<CorrecaoDoLoteResponse, 'destaques' | 'destaquesAbertos' | 'podeAprovar' | 'discursivasPendentes'>): ContadorDosDestaques {
   const total = correcao.destaques.length
   const faltam = total - correcao.destaquesAbertos
+  const faltamDiscursivas = discursivasQueFaltam(correcao.discursivasPendentes)
   const texto = total === 0 ? 'Nenhuma correção destacada neste lote' : `${String(correcao.destaquesAbertos)} de ${String(total)} ${total === 1 ? 'destaque aberto' : 'destaques abertos'}`
-  if (correcao.podeAprovar) return { texto, porQue: undefined }
-  if (faltam > 0) return { texto, porQue: faltam === 1 ? 'Abra o destaque que falta para liberar a aprovação.' : `Abra os ${String(faltam)} destaques que faltam para liberar a aprovação.` }
-  return { texto, porQue: 'A aprovação ainda não foi liberada. Atualize a tela.' }
+  const discursivas = faltamDiscursivas === 0 ? undefined : textoDasDiscursivasQueFaltam(faltamDiscursivas)
+  if (correcao.podeAprovar) return { texto, discursivas, porQue: undefined }
+  const destaquesQueFaltam = faltam === 1 ? 'o destaque que falta' : `os ${String(faltam)} destaques que faltam`
+  if (faltam > 0 && faltamDiscursivas > 0) return { texto, discursivas, porQue: `Abra ${destaquesQueFaltam} e corrija as discursivas que faltam para liberar a aprovação.` }
+  if (faltam > 0) return { texto, discursivas, porQue: `Abra ${destaquesQueFaltam} para liberar a aprovação.` }
+  if (faltamDiscursivas > 0) return { texto, discursivas, porQue: 'Corrija as discursivas que faltam para liberar a aprovação.' }
+  return { texto, discursivas, porQue: 'A aprovação ainda não foi liberada. Atualize a tela.' }
 }
 
 /** O que a tela do lote pendente diz com a correção de objetiva suspensa na escola (D60; AIA da correção, 1.7): o que parou, quem parou e o que ainda se pode fazer. */
@@ -166,6 +190,41 @@ export const AVISO_DO_LOTE_SUSPENSO = 'A coordenação suspendeu a função "Cor
 
 /** O motivo ao lado do botão de aprovar desligado pela suspensão, no lugar do que fala dos destaques. */
 export const PORQUE_DA_SUSPENSAO = 'A aprovação está parada: a função está suspensa nesta escola.'
+
+/** "Rever correção": a ação que reabre a correção de **uma** resposta já aprovada (RF16). Não se chama "Corrigir de novo", que é a da objetiva, nem "Corrigir", que é a de quem ainda não corrigiu. */
+export const ROTULO_DE_REVER_A_CORRECAO = 'Rever correção'
+export const ROTULO_DE_REABRIR_A_CORRECAO = 'Reabrir a correção'
+export const TEXTO_DE_REVER_A_CORRECAO = 'Depois de aprovada, uma correção só muda se você a reabrir. O aluno segue lendo a versão aprovada até você aprovar de novo.'
+
+type RespostaParaRever = RespostasDiscursivasResponse['respostas'][number]
+
+/** Quem é a resposta na tela: o nome, quando a leitura o traz (depois de aprovado o lote, a correção às cegas já foi revelada), e senão "Resposta 7". Nunca o id. */
+export function quemEstaNaResposta(resposta: Pick<RespostaParaRever, 'aluno' | 'ordem'>): string {
+  return resposta.aluno?.nome ?? `Resposta ${String(resposta.ordem)}`
+}
+
+/** A resposta que se pode reabrir: a que já tem versão aprovada, ou a em branco que nunca teve correção. A que já tem versão pendente já está reaberta, e a escrita sem correção ainda espera a primeira. */
+export function canReabrir(resposta: Pick<RespostaParaRever, 'correcao' | 'emBranco'>): boolean {
+  return resposta.correcao === undefined ? resposta.emBranco : resposta.correcao.aprovada
+}
+
+/** O que a linha da resposta diz dela: aprovada, em branco, ou já reaberta (a versão nova espera a professora e o lote). */
+export function situacaoDaRespostaAprovada(resposta: Pick<RespostaParaRever, 'correcao' | 'emBranco'>): string {
+  if (resposta.correcao === undefined) return resposta.emBranco ? 'Em branco' : 'Espera correção'
+  return resposta.correcao.aprovada ? 'Aprovada' : 'Reaberta: espera a sua correção'
+}
+
+/** A confirmação de reabrir, antes de chamar a API (regra 50, item 8): o aluno, a questão, o que ele segue lendo e o que acontece com o lote. */
+export function resumoDeRever(quem: string, numeroDaQuestao: number): readonly [ConfirmDialogRow, ...ConfirmDialogRow[]] {
+  return [
+    { rotulo: 'Aluno', valor: quem },
+    { rotulo: 'Questão', valor: String(numeroDaQuestao) },
+    { rotulo: 'O aluno', valor: 'Segue lendo a versão anterior até você aprovar de novo' },
+    { rotulo: 'O lote', valor: 'Volta a esperar a sua aprovação' },
+  ]
+}
+export const EFEITO_DE_REVER_A_CORRECAO = 'Você muda o nível e a devolutiva na tela de correção, e a versão anterior não se apaga. Fica registrado que você reabriu esta correção, com a data e a hora.'
+export const AVISO_DA_CORRECAO_REABERTA = 'Correção reaberta. O aluno segue lendo a versão anterior, e o lote espera a sua aprovação. Corrija a resposta em “Questões discursivas” e aprove de novo.'
 
 /** O nome do botão que recusa o lote. Está na barra presa, com o mesmo tamanho do que aprova (D59), e o diálogo se chama igual. */
 export const ROTULO_DE_REJEITAR_O_LOTE = 'Rejeitar a correção'
@@ -175,20 +234,85 @@ export function rotuloDeAprovar(corrigidos: number): string {
   return corrigidos === 1 ? 'Aprovar 1 correção' : `Aprovar ${String(corrigidos)} correções`
 }
 
-/** O que o diálogo de aprovar mostra antes de confirmar: a atividade, a turma, quantas correções e os destaques abertos. */
-export function resumoDoLote(correcao: Pick<CorrecaoDoLoteResponse, 'titulo' | 'resumo' | 'destaques' | 'destaquesAbertos'>, nomeDaTurma: string | undefined): readonly [ConfirmDialogRow, ...ConfirmDialogRow[]] {
-  return [
+/** Quantas correções o botão de aprovar conta: os alunos corrigidos pelo gabarito, ou, na atividade sem objetiva, as respostas que a professora corrigiu. */
+export function corrigidosDoLote(correcao: Pick<CorrecaoDoLoteResponse, 'resumo' | 'discursivas'>): number {
+  return semObjetivas(correcao) ? (correcao.discursivas?.corrigidas ?? 0) : correcao.resumo.corrigidos
+}
+
+/** O lote é o da atividade **sem objetiva** (só discursivas, ou a redação)? Então o Assistente não corrigiu nada, e a tela não tem resumo de acerto, "0 de 0" nem a assinatura da correção por IA (D55; Tech Spec §7b(d)). */
+export function semObjetivas(correcao: Pick<CorrecaoDoLoteResponse, 'resumo'>): boolean {
+  return correcao.resumo.questoes === 0
+}
+
+const listaDePessoas = new Intl.ListFormat('pt-BR', { style: 'long', type: 'conjunction' })
+
+/** Quem corrigiu as discursivas, pelo nome; a pessoa que saiu da escola não tem nome, e a frase diz isso (o id sobrevive no registro). */
+export function textoDeQuemCorrigiu(corrigidasPor: NonNullable<CorrecaoDoLoteResponse['discursivas']>['corrigidasPor']): string {
+  if (corrigidasPor.length === 0) return 'Ninguém ainda'
+  return listaDePessoas.format(corrigidasPor.map((pessoa) => pessoa.nome ?? AUTOR_QUE_SAIU))
+}
+
+/**
+ * O que o diálogo de aprovar mostra antes de confirmar: a atividade, a turma, quantas correções e os destaques abertos. Com discursivas, mais quatro linhas, **as mesmas contas que o servidor grava em `apresentado.discursivas`**
+ * (lidas do `GET`, nunca contadas aqui): quantas discursivas foram corrigidas, quantas ficaram em branco, se foi às cegas e quem corrigiu (discursiva-e-redacao, 14.0; D56).
+ */
+export function resumoDoLote(correcao: Pick<CorrecaoDoLoteResponse, 'titulo' | 'resumo' | 'destaques' | 'destaquesAbertos' | 'discursivas'>, nomeDaTurma: string | undefined): readonly [ConfirmDialogRow, ...ConfirmDialogRow[]] {
+  const total = correcao.destaques.length
+  const identificacao: [ConfirmDialogRow, ...ConfirmDialogRow[]] = [
     { rotulo: 'Atividade', valor: correcao.titulo },
     { rotulo: 'Turma', valor: nomeDaTurma ?? 'Turma da atividade' },
-    { rotulo: 'Correções', valor: textoDosCorrigidos(correcao.resumo) },
-    { rotulo: 'Destaques abertos', valor: `${String(correcao.destaquesAbertos)} de ${String(correcao.destaques.length)}` },
+  ]
+  // Sem objetiva não há correção por gabarito nem destaque: as linhas delas diriam "0 alunos responderam" de uma atividade que foi respondida (D55).
+  const base: [ConfirmDialogRow, ...ConfirmDialogRow[]] = semObjetivas(correcao)
+    ? identificacao
+    : [
+        ...identificacao,
+        { rotulo: 'Correções', valor: textoDosCorrigidos(correcao.resumo) },
+        { rotulo: 'Destaques abertos', valor: total === 0 ? 'Nenhum para abrir' : `${String(correcao.destaquesAbertos)} de ${String(total)}` },
+      ]
+  const discursivas = correcao.discursivas
+  if (discursivas === undefined) return base
+  return [
+    ...base,
+    { rotulo: 'Discursivas corrigidas', valor: formatNumber(discursivas.corrigidas) },
+    { rotulo: 'Discursivas em branco', valor: formatNumber(discursivas.emBranco) },
+    { rotulo: 'Correção às cegas', valor: discursivas.cega ? 'Sim, todas sem o nome do aluno' : discursivas.corrigidas === 0 ? 'Não se aplica' : 'Não, ao menos uma com o nome à vista' },
+    { rotulo: 'Corrigidas por', valor: textoDeQuemCorrigiu(discursivas.corrigidasPor) },
   ]
 }
 
 export const EFEITO_DE_APROVAR_O_LOTE =
   'O diagnóstico por habilidade chega aos alunos da turma. Fica registrado o que a tela mostrou, os destaques que você abriu e que você confirmou, com a data e a hora.'
+/** Com discursivas, o que chega ao aluno também é o que a professora marcou e escreveu: os níveis e a devolutiva dela. */
+export const EFEITO_DE_APROVAR_O_LOTE_COM_DISCURSIVAS =
+  'O diagnóstico por habilidade e, nas discursivas, os níveis e a devolutiva que você escreveu chegam aos alunos da turma. Fica registrado o que a tela mostrou, os destaques que você abriu e que você confirmou, com a data e a hora.'
+/** Na atividade sem objetiva não há diagnóstico por habilidade: só o que a professora corrigiu. */
+export const EFEITO_DE_APROVAR_O_LOTE_SO_DISCURSIVAS =
+  'Os níveis e a devolutiva que você escreveu chegam aos alunos da turma. Fica registrado o que a tela mostrou, quem corrigiu e quem confirmou, com a data e a hora.'
+
+/** O que aprovar faz, pelo que o lote tem: só objetivas, objetivas com discursivas, ou só discursivas. */
+export function efeitoDeAprovarOLote(correcao: Pick<CorrecaoDoLoteResponse, 'resumo' | 'discursivas'>): string {
+  if (correcao.discursivas === undefined) return EFEITO_DE_APROVAR_O_LOTE
+  return semObjetivas(correcao) ? EFEITO_DE_APROVAR_O_LOTE_SO_DISCURSIVAS : EFEITO_DE_APROVAR_O_LOTE_COM_DISCURSIVAS
+}
+
+/** A falha ao aprovar que não é nenhum caso conhecido: nada foi publicado, e o lote segue pendente na tela até a API responder (D56). */
+export const FALHA_AO_APROVAR = 'Não foi possível aprovar. Nada foi publicado. Tente de novo em instantes.'
 export const EFEITO_DE_REJEITAR_O_LOTE = 'Nenhum aluno recebe o diagnóstico desta correção. Fica registrado que você rejeitou, com a data, a hora e o motivo.'
 export const AVISO_DA_REJEICAO_DO_LOTE = 'Diga o que está errado na correção. Se for o gabarito de uma questão, não rejeite: corrija o gabarito dela, na aba Resumo. Não escreva nome de aluno.'
+/** O mesmo diálogo no lote sem objetiva: não há diagnóstico, gabarito nem aba Resumo (a correção é toda da professora). */
+export const EFEITO_DE_REJEITAR_O_LOTE_SO_DISCURSIVAS = 'Nenhum aluno recebe estas correções. Fica registrado que você rejeitou, com a data, a hora e o motivo.'
+export const AVISO_DA_REJEICAO_DO_LOTE_SO_DISCURSIVAS = 'Diga o que está errado nas correções. Para mudar a correção de uma resposta, corrija-a em “Questões discursivas”, sem rejeitar o lote. Não escreva nome de aluno.'
+
+/** O que rejeitar faz, pelo que o lote tem: só discursivas (nada de diagnóstico nem de gabarito) ou o de sempre. */
+export function efeitoDeRejeitarOLote(correcao: Pick<CorrecaoDoLoteResponse, 'resumo'>): string {
+  return semObjetivas(correcao) ? EFEITO_DE_REJEITAR_O_LOTE_SO_DISCURSIVAS : EFEITO_DE_REJEITAR_O_LOTE
+}
+
+/** A dica do motivo da rejeição, pelo que o lote tem. */
+export function avisoDaRejeicaoDoLote(correcao: Pick<CorrecaoDoLoteResponse, 'resumo'>): string {
+  return semObjetivas(correcao) ? AVISO_DA_REJEICAO_DO_LOTE_SO_DISCURSIVAS : AVISO_DA_REJEICAO_DO_LOTE
+}
 
 /** A letra da alternativa, pelo índice do contrato (0 a 3). Em branco, o travessão. */
 export function letraDaAlternativa(alternativa: number | null): string {
@@ -221,7 +345,7 @@ export function situacaoNaLista(aplicada: Pick<AtividadeAplicada, 'estado' | 'av
 /** O que a professora escolhe ao aplicar, e o que cada escolha faz com o Tutor (D36, regra 70, item 4c). */
 export const ESCOLHA_DE_AVALIATIVA = [
   { valor: 'pratica', avaliativa: false, rotulo: 'É prática', descricao: 'O Tutor continua disponível para a turma, conduzindo por perguntas.' },
-  { valor: 'avaliativa', avaliativa: true, rotulo: 'É avaliativa', descricao: 'O Tutor fica pausado para a turma durante a prova, da abertura até a prova fechar (ou até o fim do tempo de quem recebeu mais).' },
+  { valor: 'avaliativa', avaliativa: true, rotulo: 'É avaliativa', descricao: 'O Tutor fica pausado para a turma durante a prova, da abertura até a prova fechar (para quem tem mais tempo, até o fim do tempo dele).' },
 ] as const
 
 /**
@@ -230,8 +354,8 @@ export const ESCOLHA_DE_AVALIATIVA = [
  */
 export const AVISO_DA_AVALIATIVA_ABERTA = 'É avaliativa: o Tutor está pausado para a turma até você encerrar.'
 
-/** A prova com janela que está aberta: o Tutor pausa da abertura até a prova fechar (ou até o fim do tempo de quem recebeu mais), e não até a professora encerrar (Tech Spec §5.10, item 10). */
-export const AVISO_DA_PROVA_ABERTA = 'É avaliativa: o Tutor fica pausado para a turma durante a prova, da abertura até a prova fechar (ou até o fim do tempo de quem recebeu mais).'
+/** A prova com janela que está aberta: o Tutor pausa da abertura até a prova fechar (para quem tem mais tempo, até o fim do tempo dele), e não até a professora encerrar (Tech Spec §5.10, item 10). */
+export const AVISO_DA_PROVA_ABERTA = 'É avaliativa: o Tutor fica pausado para a turma durante a prova, da abertura até a prova fechar (para quem tem mais tempo, até o fim do tempo dele).'
 
 /** A aplicação é uma prova com janela? `janela` é opcional no contrato (a resposta de antes da F6 não a trazia) e nula na atividade sem prova online. */
 export function hasJanela(aplicada: Pick<AtividadeAplicada, 'janela'>): boolean {
@@ -292,6 +416,17 @@ export function textoDasQuestoes(conteudo: ArtefatoResponse['conteudo']): string
 export const EFEITO_DE_ENCERRAR =
   'As respostas param agora: quem não enviou fica com o que respondeu até aqui. O Assistente corrige as objetivas, e a correção fica esperando você revisar e aprovar. Os alunos só veem o resultado depois disso.'
 /**
+ * O que encerrar faz na atividade **sem objetiva** (só discursivas, ou a redação; discursiva-e-redacao, 14.0): o Assistente não corrige nada, e o texto antigo ("O Assistente corrige as objetivas") dizia o contrário (D55; Tech Spec §9,
+ * "Textos que a mudança desmente"). A correção é da professora, resposta por resposta.
+ */
+export const EFEITO_DE_ENCERRAR_SEM_OBJETIVA =
+  'As respostas param agora: quem não enviou fica com o que escreveu até aqui. O Assistente não corrige nada: a correção é sua, resposta por resposta, e fica esperando você aprovar. Os alunos só veem o resultado depois disso.'
+
+/** O que encerrar diz, pela atividade: com objetiva, o texto de sempre; sem nenhuma, o que não menciona correção do Assistente. */
+export function efeitoDeEncerrar(aplicada: Pick<AtividadeAplicada, 'questoes'>): string {
+  return aplicada.questoes === 0 ? EFEITO_DE_ENCERRAR_SEM_OBJETIVA : EFEITO_DE_ENCERRAR
+}
+/**
  * O que encerrar **a prova no papel** faz (prova-no-papel, 17.0; regra 50, item 8): a leitura fecha (depois, a API recusa ler, lançar à mão e desfazer, RF12) e a correção pelo gabarito vira o lote que espera a professora.
  * Não diz "o Assistente corrige": a leitura da folha é de visão computacional no navegador, sem IA (D83), e a pessoa que valida é a professora.
  */
@@ -311,14 +446,19 @@ export const ABAS_DA_CORRECAO = [
 ] as const
 export type AbaDaCorrecao = (typeof ABAS_DA_CORRECAO)[number]['id']
 
+/** As abas do lote: a atividade sem objetiva não tem Resumo (distribuição, habilidade e gabarito são das objetivas), e o endereço `?aba=resumo` cai em Destaques. */
+export function abasDoLote(correcao: Pick<CorrecaoDoLoteResponse, 'resumo'>): readonly (typeof ABAS_DA_CORRECAO)[number][] {
+  return semObjetivas(correcao) ? ABAS_DA_CORRECAO.filter((aba) => aba.id !== 'resumo') : ABAS_DA_CORRECAO
+}
+
 /** Os dois parâmetros do endereço: a aba aberta e o destaque aberto ao lado. Só id e valor de lista fechada, nunca nome (regra 20, item 9). */
 export const ABA_PARAM = 'aba'
 export const DESTAQUE_PARAM = 'ver'
 
 /** A aba do endereço (`?aba=`). Valor que não é de nenhuma aba cai em Destaques, sem erro. */
-export function abaDoEndereco(busca: string): AbaDaCorrecao {
+export function abaDoEndereco(busca: string, abas: readonly { readonly id: AbaDaCorrecao }[] = ABAS_DA_CORRECAO): AbaDaCorrecao {
   const valor = new URLSearchParams(busca).get(ABA_PARAM)
-  return ABAS_DA_CORRECAO.find((aba) => aba.id === valor)?.id ?? 'destaques'
+  return abas.find((aba) => aba.id === valor)?.id ?? 'destaques'
 }
 
 /**
@@ -358,26 +498,31 @@ export interface NumeroDoLote {
  * questões**. São contagens do trabalho da turma, nunca nota (D46): nenhum número aqui é um valor que o aluno "tirou".
  * Quem respondeu e a turma de hoje ficam em números separados (docblock de `textoDosCorrigidos`).
  */
-export function numerosDoLote(correcao: Pick<CorrecaoDoLoteResponse, 'resumo' | 'destaques' | 'destaquesAbertos'>): readonly [NumeroDoLote, NumeroDoLote, NumeroDoLote] {
+export function numerosDoLote(correcao: Pick<CorrecaoDoLoteResponse, 'resumo' | 'destaques' | 'destaquesAbertos' | 'discursivas'>): readonly NumeroDoLote[] {
+  // Sem objetiva não há destaque nem acerto: o cartão é o do que a professora corrigiu, e "Corrigidas 0" diria que ninguém foi corrigido (D55).
+  if (semObjetivas(correcao)) {
+    const { corrigidas = 0, emBranco = 0 } = correcao.discursivas ?? {}
+    return [{ rotulo: 'Discursivas corrigidas', valor: formatNumber(corrigidas), apoio: `Em branco: ${formatNumber(emBranco)}. Na turma hoje: ${formatNumber(correcao.resumo.alunosDaTurma)}.` }]
+  }
   return faixaDoLote(correcao, 'Quem não abriu a atividade não tem correção.')
 }
 
 /** A faixa de números do lote da prova no papel: a mesma, e quem não tem correção é quem ficou sem folha lida ou lançada (17.0). */
-export function numerosDoLoteNoPapel(correcao: Pick<CorrecaoDoLoteResponse, 'resumo' | 'destaques' | 'destaquesAbertos'>): readonly [NumeroDoLote, NumeroDoLote, NumeroDoLote] {
+export function numerosDoLoteNoPapel(correcao: Pick<CorrecaoDoLoteResponse, 'resumo' | 'destaques' | 'destaquesAbertos'>): readonly NumeroDoLote[] {
   return faixaDoLote(correcao, 'Quem ficou sem folha lida ou lançada não tem correção.')
 }
 
-function faixaDoLote(correcao: Pick<CorrecaoDoLoteResponse, 'resumo' | 'destaques' | 'destaquesAbertos'>, semCorrecao: string): readonly [NumeroDoLote, NumeroDoLote, NumeroDoLote] {
+function faixaDoLote(correcao: Pick<CorrecaoDoLoteResponse, 'resumo' | 'destaques' | 'destaquesAbertos'>, semCorrecao: string): readonly NumeroDoLote[] {
   const total = correcao.destaques.length
-  return [
+  const numeros: NumeroDoLote[] = [
     { rotulo: 'Corrigidas', valor: String(correcao.resumo.corrigidos), apoio: `Na turma hoje: ${String(correcao.resumo.alunosDaTurma)}. ${semCorrecao}` },
     {
       rotulo: 'Destaques abertos',
       valor: total === 0 ? '0' : `${String(correcao.destaquesAbertos)} de ${String(total)}`,
       apoio: total === 0 ? 'Nenhum para abrir antes de aprovar.' : correcao.destaquesAbertos >= total ? 'Todos abertos.' : 'Abra todos antes de aprovar.',
     },
-    { rotulo: 'Acerto médio', valor: textoDaMedia(correcao.resumo), apoio: 'Por aluno que respondeu.' },
   ]
+  return [...numeros, { rotulo: 'Acerto médio', valor: textoDaMedia(correcao.resumo), apoio: 'Por aluno que respondeu.' }]
 }
 
 /** "Abra estes 2 antes de aprovar": o título da aba Destaques, com a quantidade. */

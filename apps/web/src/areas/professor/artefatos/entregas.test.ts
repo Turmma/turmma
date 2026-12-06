@@ -87,6 +87,25 @@ describe('a conversa de "O que o Assistente fez" (11.4)', () => {
     expect(falaDaEntrega(entrega('03', { tipo: 'lote_de_correcao', titulo: 'Atividade de estequiometria' }), undefined)).toBe('Corrigi "Atividade de estequiometria". O diagnóstico só chega aos alunos depois que você revisar os destaques e aprovar.')
   })
 
+  it('com discursiva, o Assistente só diz que corrigiu o que corrigiu, e quantas discursivas esperam a professora (discursiva-e-redacao, 14.0; D55)', () => {
+    const lote = (discursivas: Entrega['discursivas']) => entrega('03', { tipo: 'lote_de_correcao', titulo: 'Atividade de estequiometria', ...(discursivas === undefined ? {} : { discursivas }) })
+    // Mista, com discursivas esperando.
+    expect(falaDaEntrega(lote({ objetivas: 5, pendentes: 3 }), '7ºA')).toBe(
+      'Corrigi as questões objetivas de "Atividade de estequiometria" da turma 7ºA. 3 discursivas esperam a sua correção. O diagnóstico só chega aos alunos depois que você corrigir as discursivas, revisar os destaques e aprovar.',
+    )
+    expect(falaDaEntrega(lote({ objetivas: 5, pendentes: 1 }), '7ºA')).toContain('1 discursiva espera a sua correção.')
+    // Mista, todas corrigidas (as em branco não contam): o fim de hoje.
+    expect(falaDaEntrega(lote({ objetivas: 5, pendentes: 0 }), '7ºA')).toBe(
+      'Corrigi as questões objetivas de "Atividade de estequiometria" da turma 7ºA. O diagnóstico só chega aos alunos depois que você revisar os destaques e aprovar.',
+    )
+    // Sem objetiva (a redação): o Assistente não diz que corrigiu.
+    expect(falaDaEntrega(lote({ objetivas: 0, pendentes: 25 }), '7ºA')).toBe('"Atividade de estequiometria" da turma 7ºA encerrou. 25 discursivas esperam a sua correção. Nada chega aos alunos antes da sua aprovação.')
+    expect(falaDaEntrega(lote({ objetivas: 0, pendentes: 0 }), '7ºA')).toBe('As discursivas de "Atividade de estequiometria" da turma 7ºA estão corrigidas. Nada chega aos alunos antes da sua aprovação.')
+    expect(falaDaEntrega(lote({ objetivas: 0, pendentes: 2 }), undefined)).not.toContain('Corrigi')
+    // Sem o campo (a atividade só de objetivas): a fala de hoje.
+    expect(falaDaEntrega(lote(undefined), '7ºA')).toBe('Corrigi "Atividade de estequiometria" da turma 7ºA. O diagnóstico só chega aos alunos depois que você revisar os destaques e aprovar.')
+  })
+
   it('só a versão adaptada pendente se decide por aqui: o lote de correção tem a tela dele, e a decidida não se decide de novo', () => {
     expect(decideAqui(entrega('01'))).toBe(true)
     expect(decideAqui(entrega('02', { estado: 'aprovada' }))).toBe(false)

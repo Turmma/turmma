@@ -10,6 +10,7 @@ import { RETRY_DELAY_MS } from '../../../api/query-client'
 import { buttonVariants } from '../../../components/ui/button-variants'
 import { setupScreen, fakeNetwork, renderScreen, type FakeNetwork, type FakeResponse } from '../../../__fixtures__/render-screen'
 import Aprovar from './Aprovar'
+import { AUTOR_QUE_SAIU } from '../artefatos/entregas'
 
 /**
  * "Revisar a correção" na pele nova (telas do professor, 14.0; RF20, RF21): os estados, o botão oficial que só a API liga, a abertura
@@ -1260,5 +1261,263 @@ describe('Revisar a correção: a função suspensa na escola (D60; AIA da corre
     expect(await screen.findByText(AVISO)).toBeTruthy()
     expect((botaoDeAprovar() as HTMLButtonElement).disabled).toBe(true)
     expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+})
+
+/** O lote de uma atividade com discursivas (discursiva-e-redacao, 14.0): as contas do servidor, lidas do `GET`, e quantas esperam a professora em cada questão. */
+function loteComDiscursivas(pendentes: Readonly<Record<string, number>>, mudanca: Parameters<typeof lote>[0] = { abertos: [ANA, BRUNO], podeAprovar: false }, discursivas: unknown = undefined) {
+  const quantas = Object.values(pendentes).reduce((soma, atual) => soma + atual, 0)
+  return {
+    ...lote({ ...mudanca, podeAprovar: mudanca.podeAprovar === true && quantas === 0 }),
+    discursivasPendentes: pendentes,
+    discursivas: discursivas ?? { corrigidas: 12, emBranco: 2, cega: true, corrigidasPor: [{ id: id(31), nome: 'Marina Sintética' }, { id: id(32), nome: null }] },
+  }
+}
+
+describe('Revisar a correção: o que falta das discursivas e o diálogo de aprovar (discursiva-e-redacao, 14.0; RF15)', () => {
+  it.each([
+    [{ '3': 1, '4': 0 }, 'Falta 1 discursiva'],
+    [{ '3': 2, '4': 1 }, 'Faltam 3 discursivas'],
+  ])('com %j esperando, o botão de aprovar fica desligado e a barra diz "%s", somando as questões', async (pendentes, texto) => {
+    const rede = fakeNetwork()
+    instalar(rede, () => ok(loteComDiscursivas(pendentes)))
+    montar()
+    await screen.findByRole('group', { name: 'Aprovação do lote' })
+    const contador = barra().querySelector('[data-contador-dos-destaques]')
+    expect(contador?.textContent).toContain(`${texto}.`)
+    expect(contador?.textContent).toContain('Corrija as discursivas que faltam para liberar a aprovação.')
+    expect((botaoDeAprovar() as HTMLButtonElement).disabled).toBe(true)
+    // O leitor de tela lê o porquê junto do botão desligado.
+    expect(botaoDeAprovar().getAttribute('aria-describedby')).toBe(contador?.id)
+  })
+
+  it('sem discursiva esperando, a barra não fala em discursiva e o botão liga', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, () => ok(loteComDiscursivas({ '3': 0 }, { abertos: [ANA, BRUNO], podeAprovar: true })))
+    montar()
+    await screen.findByRole('group', { name: 'Aprovação do lote' })
+    expect(barra().textContent).not.toMatch(/Falta/)
+    expect((botaoDeAprovar() as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('o diálogo mostra a atividade, quantas discursivas foram corrigidas e ficaram em branco, se foi às cegas e quem corrigiu, e o que chega ao aluno', async () => {
+    const usuario = userEvent.setup()
+    const rede = fakeNetwork()
+    instalar(rede, () => ok(loteComDiscursivas({ '3': 0 }, { abertos: [ANA, BRUNO], podeAprovar: true })))
+    montar()
+    await screen.findByRole('group', { name: 'Aprovação do lote' })
+    await usuario.click(botaoDeAprovar())
+    const dialogo = await screen.findByRole('alertdialog')
+    const texto = dialogo.textContent ?? ''
+    for (const parte of ['Atividade de estequiometria', 'Discursivas corrigidas', '12', 'Discursivas em branco', '2', 'Correção às cegas', 'Sim, todas sem o nome do aluno', 'Corrigidas por', 'Marina Sintética']) expect(texto).toContain(parte)
+    // Quem saiu da escola não tem nome: a frase diz isso, e nunca mostra o id.
+    expect(texto).not.toContain(id(32))
+    expect(texto).toContain('os níveis e a devolutiva que você escreveu chegam aos alunos da turma')
+  })
+
+  it('a aprovação que falha por motivo desconhecido diz que nada foi publicado, deixa o lote pendente e não marca aprovado, nem enquanto o pedido está no ar', async () => {
+    const usuario = userEvent.setup()
+    const rede = fakeNetwork()
+    instalar(rede, () => ok(loteComDiscursivas({ '3': 0 }, { abertos: [ANA, BRUNO], podeAprovar: true })))
+    let liberar: (resposta: FakeResponse) => void = () => undefined
+    rede.responderPor(`/v1/entregas/${ENTREGA}/aprovar-lote`, () => new Promise<FakeResponse>((resolver) => (liberar = resolver)))
+    montar()
+    await screen.findByRole('group', { name: 'Aprovação do lote' })
+    await usuario.click(botaoDeAprovar())
+    await usuario.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Aprovar 28 correções' }))
+    // Com o pedido no ar (D56): nada foi marcado como aprovado antes da resposta. O lote segue pendente, a barra de aprovação segue na tela, e a confirmação não aparece.
+    await waitFor(() => expect(rede.chamadas.some((chamada) => chamada.caminho.endsWith('/aprovar-lote'))).toBe(true))
+    expect(document.querySelector('[data-situacao-do-lote="pendente"]')).not.toBeNull()
+    expect(document.querySelector('[data-situacao-do-lote="aprovada"]')).toBeNull()
+    expect(screen.getByRole('group', { name: 'Aprovação do lote', hidden: true })).toBeTruthy()
+    expect(document.body.textContent).not.toContain('Validação registrada')
+    await act(async () => liberar(erro(500, 'ERRO_INTERNO')))
+    const dialogo = await screen.findByRole('alertdialog')
+    await waitFor(() => expect(dialogo.textContent).toContain('Não foi possível aprovar. Nada foi publicado. Tente de novo em instantes.'))
+    expect(document.body.textContent).not.toContain('Validação registrada')
+    expect(document.querySelector('[data-situacao-do-lote="pendente"]')).not.toBeNull()
+    expect(screen.getByRole('group', { name: 'Aprovação do lote', hidden: true })).toBeTruthy()
+  })
+
+  it('a região "Questões discursivas" diz quem corrigiu, sem o id de quem saiu da escola, e não leva assinatura nem selo de IA', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, () => ok(loteComDiscursivas({ '3': 1 })))
+    montar()
+    const regiao = await screen.findByRole('region', { name: 'Questões discursivas' })
+    expect(regiao.textContent).toContain(`Corrigidas por Marina Sintética e ${AUTOR_QUE_SAIU}.`)
+    expect(regiao.textContent).not.toContain(id(32))
+    expect(regiao.querySelector('[data-selo-ia]')).toBeNull()
+    expect(regiao.textContent).not.toContain('Assistente · correção de objetiva')
+  })
+
+  it('o servidor que recusa por discursiva pendente atualiza a tela com o aviso, sem erro cru', async () => {
+    const usuario = userEvent.setup()
+    const rede = fakeNetwork()
+    instalar(rede, () => ok(loteComDiscursivas({ '3': 0 }, { abertos: [ANA, BRUNO], podeAprovar: true })))
+    rede.responderPor(`/v1/entregas/${ENTREGA}/aprovar-lote`, erro(409, 'DISCURSIVAS_PENDENTES'))
+    montar()
+    await screen.findByRole('group', { name: 'Aprovação do lote' })
+    await usuario.click(botaoDeAprovar())
+    await usuario.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Aprovar 28 correções' }))
+    await waitFor(() => expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain('Ainda há discursiva esperando a sua correção. A tela foi atualizada: corrija o que falta e aprove de novo.'))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+})
+
+describe('Revisar a correção: a atividade sem objetiva, a redação (discursiva-e-redacao, 14.0; Tech Spec §7b(d))', () => {
+  const redacao = (mudanca: Parameters<typeof lote>[0] = { podeAprovar: true }) => ({
+    ...loteComDiscursivas({ '1': 0 }, mudanca),
+    resumo: { alunosDaTurma: 30, corrigidos: 0, questoes: 0, mediaDeAcertos: 0, distribuicao: [], porHabilidade: [], porQuestao: [] },
+    destaques: [],
+    outras: [],
+    destaquesAbertos: 0,
+  })
+
+  it('não mostra "0 de 0", resumo de acerto, aba de resumo nem a assinatura de correção por IA; a correção é da professora', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, () => ok(redacao()))
+    montar()
+    await screen.findByRole('group', { name: 'Aprovação do lote' })
+    const corpo = document.body.textContent ?? ''
+    expect(corpo).not.toContain('0 de 0')
+    expect(corpo).not.toContain('Acerto médio')
+    expect(corpo).not.toContain('Assistente · correção de objetiva')
+    expect(document.querySelector('[data-selo-ia]')).toBeNull()
+    expect(screen.queryByRole('tab', { name: /Resumo/ })).toBeNull()
+    expect(corpo).toContain('Você corrigiu as discursivas, resposta por resposta.')
+    // O que a professora aprova são as discursivas que ela corrigiu, e nenhum cartão fala em destaque ou em "Corrigidas 0".
+    expect(within(barra()).getByRole('button', { name: 'Aprovar 12 correções' })).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Números da correção' }).textContent).toContain('Discursivas corrigidas')
+    expect(corpo).not.toContain('Destaques abertos')
+    expect(corpo).not.toContain('Nenhuma correção destacada')
+    expect(screen.queryByRole('tablist')).toBeNull()
+  })
+
+  it('o diálogo diz o que chega ao aluno sem falar em diagnóstico por habilidade', async () => {
+    const usuario = userEvent.setup()
+    const rede = fakeNetwork()
+    instalar(rede, () => ok(redacao()))
+    montar()
+    await screen.findByRole('group', { name: 'Aprovação do lote' })
+    await usuario.click(within(barra()).getByRole('button', { name: /^Aprovar/ }))
+    const dialogo = await screen.findByRole('alertdialog')
+    expect(dialogo.textContent).toContain('Os níveis e a devolutiva que você escreveu chegam aos alunos da turma.')
+    expect(dialogo.textContent).not.toContain('diagnóstico por habilidade')
+    expect(dialogo.textContent).not.toContain('0 de 0')
+    expect(dialogo.textContent).not.toContain('Destaques abertos')
+    expect(dialogo.textContent).not.toContain('alunos responderam')
+    expect(dialogo.textContent).toContain('Discursivas corrigidas')
+  })
+
+  it('o diálogo de rejeitar não fala em diagnóstico, gabarito nem aba Resumo: manda corrigir a resposta em "Questões discursivas"', async () => {
+    const usuario = userEvent.setup()
+    const rede = fakeNetwork()
+    instalar(rede, () => ok(redacao()))
+    montar()
+    await screen.findByRole('group', { name: 'Aprovação do lote' })
+    await usuario.click(within(barra()).getByRole('button', { name: 'Rejeitar a correção' }))
+    const dialogo = await screen.findByRole('alertdialog')
+    expect(dialogo.textContent).toContain('Nenhum aluno recebe estas correções.')
+    expect(dialogo.textContent).toContain('Questões discursivas')
+    expect(dialogo.textContent).not.toMatch(/diagn[óo]stico|gabarito|aba Resumo/i)
+  })
+
+  it('a atividade mista segue com o resumo da objetiva e a assinatura da correção', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, () => ok(loteComDiscursivas({ '3': 0 }, { abertos: [ANA, BRUNO], podeAprovar: true })))
+    montar()
+    await screen.findByRole('group', { name: 'Aprovação do lote' })
+    expect(screen.getByText('Assistente · correção de objetiva')).toBeTruthy()
+    expect(screen.getByRole('tab', { name: /Resumo/ })).toBeTruthy()
+    expect(document.body.textContent).toContain('Acerto médio')
+  })
+})
+
+describe('Revisar a correção: "Rever correção" depois de aprovada (discursiva-e-redacao, 14.0; RF16)', () => {
+  const REF_DA_ANA = 'a'.repeat(32)
+  const REF_EM_BRANCO = 'b'.repeat(32)
+  const CORRECAO = { niveis: [2, 1], devolutiva: 'Bom raciocínio.', corrigidaEm: ABERTO_EM, aprovada: true }
+  const respostasDa3 = {
+    cega: true,
+    revelada: true,
+    questao: { formato: 'discursiva', enunciado: 'Explique.', limiteDeCaracteres: 800, rubrica: { criterios: [{ nome: 'A', niveis: [{ nome: '0', descricao: 'x' }, { nome: '1', descricao: 'y' }, { nome: '2', descricao: 'z' }] }, { nome: 'B', niveis: [{ nome: '0', descricao: 'x' }, { nome: '1', descricao: 'y' }] }] } },
+    respostas: [
+      { ref: REF_DA_ANA, ordem: 1, texto: 'Texto sintético.', emBranco: false, correcao: CORRECAO, aluno: { id: ANA, nome: 'Ana Sintética' } },
+      { ref: REF_EM_BRANCO, ordem: 2, texto: '', emBranco: true },
+    ],
+  }
+  const caminhoDoPut = (ref: string) => `/v1/atividades-aplicadas/${ATIVIDADE}/discursivas/3/respostas/${ref}`
+
+  function aprovada() {
+    const usuario = userEvent.setup()
+    const rede = fakeNetwork()
+    const corpos: string[] = []
+    instalar(rede, () => ok(loteComDiscursivas({ '3': 0 }, { abertos: [ANA, BRUNO], estado: 'aprovada' })))
+    rede.responderPor(`/v1/atividades-aplicadas/${ATIVIDADE}/discursivas/3/respostas`, ok(respostasDa3))
+    rede.responderPor(caminhoDoPut(REF_DA_ANA), ok({ ref: REF_DA_ANA, correcao: { ...CORRECAO, aprovada: false }, aluno: { id: ANA, nome: 'Ana Sintética' } }))
+    const daRede = vi.mocked(fetch)
+    vi.stubGlobal('fetch', (caminho: string, opcoes: RequestInit = {}) => {
+      if (opcoes.method === 'PUT') corpos.push(String(opcoes.body))
+      return daRede(caminho, opcoes)
+    })
+    return { usuario, rede, corpos }
+  }
+  const puts = (rede: FakeNetwork) => rede.chamadas.filter((chamada) => chamada.metodo === 'PUT')
+
+  it('a confirmação diz o aluno, a questão, que ele segue lendo a versão anterior e que o lote volta a esperar; só depois dela sai o pedido com `reabrir`', async () => {
+    const { usuario, rede, corpos } = aprovada()
+    montar()
+    await screen.findByRole('region', { name: 'Rever correção' })
+    // Depois de aprovado, quem corrige é a seção "Rever correção": a de "Questões discursivas" (com os links de corrigir) é do lote pendente.
+    expect(screen.queryByRole('region', { name: 'Questões discursivas' })).toBeNull()
+    // A lista da questão (com o texto da turma) só é lida quando a professora a abre.
+    expect(rede.chamadas.filter((chamada) => chamada.caminho.endsWith('/respostas'))).toHaveLength(0)
+    await usuario.click(screen.getByRole('button', { name: /Questão 3/ }))
+    await usuario.click(await screen.findByRole('button', { name: 'Rever correção de Ana Sintética, questão 3' }))
+    const dialogo = await screen.findByRole('alertdialog')
+    for (const parte of ['Ana Sintética', 'Questão', '3', 'Segue lendo a versão anterior até você aprovar de novo', 'Volta a esperar a sua aprovação']) expect(dialogo.textContent).toContain(parte)
+    // Abrir o diálogo não grava nada: a reabertura só sai na confirmação.
+    expect(puts(rede)).toHaveLength(0)
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Reabrir a correção' }))
+    await waitFor(() => expect(puts(rede)).toHaveLength(1))
+    expect(puts(rede)[0]?.caminho).toBe(caminhoDoPut(REF_DA_ANA))
+    // A versão seguinte nasce igual: o pedido leva os níveis e a devolutiva como estão, com `reabrir`.
+    expect(JSON.parse(corpos[0] ?? '{}')).toEqual({ niveis: [2, 1], devolutiva: 'Bom raciocínio.', reabrir: true })
+    await waitFor(() => expect(screen.getAllByRole('status').map((s) => s.textContent).join(' ')).toContain('Correção reaberta.'))
+  })
+
+  it('cancelar não grava nada e o clique duplo em "Reabrir a correção" manda uma reabertura só', async () => {
+    const { usuario, rede } = aprovada()
+    montar()
+    await screen.findByRole('region', { name: 'Rever correção' })
+    await usuario.click(screen.getByRole('button', { name: /Questão 3/ }))
+    await usuario.click(await screen.findByRole('button', { name: 'Rever correção de Ana Sintética, questão 3' }))
+    await usuario.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(puts(rede)).toHaveLength(0)
+    await usuario.click(screen.getByRole('button', { name: 'Rever correção de Ana Sintética, questão 3' }))
+    const confirmar = within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Reabrir a correção' })
+    await act(async () => {
+      fireEvent.click(confirmar)
+      fireEvent.click(confirmar)
+    })
+    await waitFor(() => expect(puts(rede)).toHaveLength(1))
+  })
+
+  it('a resposta sem nome (correção às cegas) aparece como "Resposta N", e a em branco também pode ser reaberta', async () => {
+    const { usuario } = aprovada()
+    montar()
+    await screen.findByRole('region', { name: 'Rever correção' })
+    await usuario.click(screen.getByRole('button', { name: /Questão 3/ }))
+    expect(await screen.findByRole('button', { name: 'Rever correção de Resposta 2, questão 3' })).toBeTruthy()
+    expect(document.body.textContent).not.toContain(REF_EM_BRANCO)
+  })
+
+  it('o lote ainda pendente não mostra "Rever correção"', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, () => ok(loteComDiscursivas({ '3': 1 })))
+    montar()
+    await screen.findByRole('group', { name: 'Aprovação do lote' })
+    expect(screen.queryByRole('region', { name: 'Rever correção' })).toBeNull()
   })
 })

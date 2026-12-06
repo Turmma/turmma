@@ -57,6 +57,24 @@ describe('a fila da professora, tipo a tipo (RF3)', () => {
     expect(fila.itens[0]?.detalhe).toBe('Atividade de estequiometria')
   })
 
+  it('a correção com discursiva esperando diz quantas no detalhe, sem somar no contador da turma; sem pendente, o detalhe é só o título (discursiva-e-redacao, 14.0)', () => {
+    const fila = filaDoProfessor(
+      entrada({
+        entregas: lida([lote('01', { discursivas: { objetivas: 5, pendentes: 25 } }), lote('02', { discursivas: { objetivas: 5, pendentes: 1 } }), lote('03', { discursivas: { objetivas: 0, pendentes: 0 } }), lote('04')]),
+        vinculos: lida([vinculo('01', B)]),
+        contagens: new Map([[TURMA_B, contagem(0)]]),
+      }),
+    )
+    expect(fila.itens.map((item) => item.detalhe)).toEqual([
+      'Atividade de estequiometria · 25 discursivas esperam a sua correção',
+      'Atividade de estequiometria · 1 discursiva espera a sua correção',
+      'Atividade de estequiometria',
+      'Atividade de estequiometria',
+    ])
+    // A professora tem quatro correções para abrir, e o número "26" não aparece como contador de nada.
+    expect(fila.itens.every((item) => item.contador === undefined)).toBe(true)
+  })
+
   it('a versão adaptada leva ao Assistente, e a decidida não conta', () => {
     const fila = filaDoProfessor(entrada({ entregas: lida([entrega('01'), entrega('02', { estado: 'aprovada', decididaEm: '2026-10-05T13:42:00.000Z', decididaPor: CAMILA })]) }))
     expect(fila.itens).toHaveLength(1)

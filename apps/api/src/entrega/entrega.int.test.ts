@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
 import { chamar, type TestApi, type RespostaHttp } from '../../test/test-api.js'
+import { alunosComSessao, aplicarAtividade, encerrarAtividade, responderProva, rotasDaAtividade } from '../../test/atividade.fixture.js'
+import { corrigirDiscursiva, criarMista, escreverRedacaoAMao } from '../../test/discursiva.fixture.js'
 import { FilaDeIa } from '../../test/fila-de-ia.fixture.js'
 import {
   comoPessoa,
@@ -22,6 +24,7 @@ import {
   type EscolaComAssistente,
 } from '../../test/escola-assistente.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../test/sessao.fixture.js'
+import { CorrecaoRepository } from '../atividade/correcao/correcao.repository.js'
 import { EntregaRepository } from './entrega.repository.js'
 import { EntregaService } from './entrega.service.js'
 
@@ -417,6 +420,170 @@ describe('entregas', () => {
         expect(await decidir(a.professora, paraRejeitar.entregaId, { decisao: 'rejeitar', justificativa: 'A função foi suspensa pela coordenação.' })).toMatchObject({ status: 200, corpo: { estado: 'rejeitada' } })
       } finally {
         await sql('update suspensao_de_funcao set retomada_em = greatest(now(), suspensa_em), retomada_por = $2 where escola_id = $1 and retomada_em is null', [a.escolaId, a.coordenacao.usuarioId])
+      }
+    })
+  })
+  describe('as discursivas na lista (discursiva-e-redacao, 14.0; RF11)', () => {
+    const rotas = () => rotasDaAtividade(api)
+    const daAplicacao = async (sessao: TestSessao, atividadeAplicadaId: string) => (await listar(sessao, '?limite=100')).itens.find((item) => item.atividadeAplicadaId === atividadeAplicadaId)
+
+    it('o lote pendente da mista traz quantas objetivas ela tem e quantas discursivas esperam; a em branco não conta, e cada correção salva baixa a conta', async () => {
+      const [ana, bia, caio] = await alunosComSessao(bancada, a, a.turma, ['Aluna Sintética Ana', 'Aluna Sintética Bia', 'Aluno Sintético Caio'])
+      if (ana === undefined || bia === undefined || caio === undefined) throw new Error('alunos não montados')
+      const id = await aplicarAtividade(rotas(), a.professora, await criarMista(bancada, a), a.turma)
+      await responderProva(rotas(), ana, id, [0, 1, 2, 3, 0], false)
+      await responderProva(rotas(), bia, id, [0, 1, 2, 3, 0], false)
+      await responderProva(rotas(), caio, id, [0, 1, 2, 3, 0], false)
+      expect((await rotas().escrever(ana, id, 6, 'Texto sintético da Ana.', 1)).status).toBe(200)
+      expect((await rotas().escrever(bia, id, 6, 'Texto sintético da Bia.', 1)).status).toBe(200)
+      // O Caio abriu a prova e só deixou espaço: é resposta em branco, e não espera correção.
+      expect((await rotas().escrever(caio, id, 6, '   \n ', 1)).status).toBe(200)
+      expect(await encerrarAtividade(rotas(), a.professora, id)).not.toBeNull()
+
+      expect((await daAplicacao(a.professora, id))?.discursivas).toEqual({ objetivas: 5, pendentes: 2 })
+      await corrigirDiscursiva(rotas(), bancada, a.professora, id, 6, ana)
+      expect((await daAplicacao(a.professora, id))?.discursivas).toEqual({ objetivas: 5, pendentes: 1 })
+    })
+
+    it('a redação traz `objetivas: 0`; a versão adaptada e o lote só de objetivas não trazem o campo', async () => {
+      const [ana] = await alunosComSessao(bancada, a, a.turma, ['Aluna Sintética Ana da Redação'])
+      if (ana === undefined) throw new Error('aluno não montado')
+      const id = await aplicarAtividade(rotas(), a.professora, await escreverRedacaoAMao(api, a), a.turma)
+      expect((await rotas().comecar(ana, id)).status).toBe(200)
+      expect((await rotas().escrever(ana, id, 1, 'Redação sintética da Ana.', 1)).status).toBe(200)
+      expect(await encerrarAtividade(rotas(), a.professora, id)).not.toBeNull()
+      expect((await daAplicacao(a.professora, id))?.discursivas).toEqual({ objetivas: 0, pendentes: 1 })
+
+      const soDeObjetivas = await lotePendente(a, atividadeDeA)
+      const lista = (await listar(a.professora, '?limite=100')).itens
+      expect(lista.find((item) => item.id === soDeObjetivas)).not.toHaveProperty('discursivas')
+      const adaptada = await entregaPendente(a, atividadeDeA)
+      expect(lista.concat((await listar(a.professora, '?limite=100')).itens).find((item) => item.id === adaptada.entregaId)).not.toHaveProperty('discursivas')
+    })
+
+    it('o lote decidido diz `pendentes: 0`, e a contagem não alcança a escola vizinha', async () => {
+      const [ana] = await alunosComSessao(bancada, a, a.turma, ['Aluna Sintética Ana Rejeitada'])
+      if (ana === undefined) throw new Error('aluno não montado')
+      const id = await aplicarAtividade(rotas(), a.professora, await criarMista(bancada, a), a.turma)
+      await responderProva(rotas(), ana, id, [0, 1, 2, 3, 0], false)
+      expect((await rotas().escrever(ana, id, 6, 'Texto sintético da Ana.', 1)).status).toBe(200)
+      const entregaId = await encerrarAtividade(rotas(), a.professora, id)
+      if (entregaId === null) throw new Error('lote não criado')
+      expect((await daAplicacao(a.professora, id))?.discursivas?.pendentes).toBe(1)
+      expect((await rotas().rejeitar(a.professora, entregaId)).status).toBe(200)
+      expect((await daAplicacao(a.professora, id))?.discursivas).toEqual({ objetivas: 5, pendentes: 0 })
+      expect((await listar(b.professora, '?limite=100')).itens.find((item) => item.id === entregaId)).toBeUndefined()
+    })
+
+    it('a contagem por aplicação só alcança a escola e o ano do contexto: cada cláusula de escopo separa sozinha (regra 10)', async () => {
+      const [ana] = await alunosComSessao(bancada, a, a.turma, ['Aluna Sintética Ana do Escopo'])
+      if (ana === undefined) throw new Error('aluno não montado')
+      const id = await aplicarAtividade(rotas(), a.professora, await criarMista(bancada, a), a.turma)
+      await responderProva(rotas(), ana, id, [0, 1, 2, 3, 0], false)
+      expect((await rotas().escrever(ana, id, 6, 'Texto sintético da Ana.', 1)).status).toBe(200)
+      expect(await encerrarAtividade(rotas(), a.professora, id)).not.toBeNull()
+      const contar = (escolaId: string, anoLetivoId: string, dono: typeof a) =>
+        runInContext({ requisicaoId: randomUUID(), escolaId, usuarioId: dono.professora.usuarioId, papel: 'professor' as const, sessaoId: dono.professora.sessaoId, anoLetivoId }, () => new CorrecaoRepository(bancada.banco).pendentesPorAplicacao([id]))
+      expect((await contar(a.escolaId, a.anoLetivoId, a)).get(id)).toBe(1)
+      // A conta da lista e a da tela do lote são duas leituras da mesma regra (a em branco não conta; qualquer versão da correção cobre a resposta): dão o mesmo número.
+      const doLote = await comoPessoa(a, a.professora, 'professor', () => new CorrecaoRepository(bancada.banco).discursivasPendentes(id, [6]))
+      expect(Object.values(doLote).reduce((soma, quantas) => soma + quantas, 0)).toBe(1)
+      // Cada cláusula de escopo se prova sozinha: com a escola de fora e o ano de dentro, só o `escolaId` separa; com a escola de dentro e o ano de fora, só o `anoLetivoId`.
+      expect((await contar(b.escolaId, a.anoLetivoId, b)).size).toBe(0)
+      expect((await contar(a.escolaId, b.anoLetivoId, a)).size).toBe(0)
+      // Página sem lote pendente com discursiva (o caso comum do Início): nada é lido.
+      const repository = new CorrecaoRepository(bancada.banco)
+      let leituras = 0
+      const escritas = repository.escritasDasAplicacoes.bind(repository)
+      repository.escritasDasAplicacoes = (ids) => {
+        leituras += 1
+        return escritas(ids)
+      }
+      expect((await comoPessoa(a, a.professora, 'professor', () => repository.pendentesPorAplicacao([]))).size).toBe(0)
+      expect(leituras).toBe(0)
+    })
+
+    it('o `EXPLAIN (ANALYZE)` da contagem da página, com a escola fora da estatística e com correções de outras aplicações dela, lê as duas tabelas pela aplicação e custa pouco por aplicação (regra 80, item 8)', async () => {
+      const aplicacoes = [randomUUID(), randomUUID()]
+      const cliente = await bancada.pool.connect()
+      try {
+        await cliente.query('begin')
+        // O volume das outras escolas, sem montar as FKs: só dentro desta transação, que termina em `rollback`.
+        await cliente.query('set local session_replication_role = replica')
+        const grupos = 'select gen_random_uuid() as escola, gen_random_uuid() as ano, gen_random_uuid() as aplicacao from generate_series(1, 40)'
+        await cliente.query(`insert into resposta_discursiva (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, numero, texto) select e.escola, e.ano, e.aplicacao, gen_random_uuid(), 4 + n % 2, 'Texto sintético de volume' from (${grupos}) e, generate_series(1, 500) n`)
+        await cliente.query(`insert into correcao_discursiva (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, numero, versao, cega, corrigida_por) select e.escola, e.ano, e.aplicacao, gen_random_uuid(), 4 + n % 2, 1, false, gen_random_uuid() from (${grupos}) e, generate_series(1, 500) n`)
+        for (const tabela of ['resposta_discursiva', 'correcao_discursiva']) await cliente.query(`analyze ${tabela}`)
+        // A escola da A entra depois do `analyze`: para o planejador, ela não tem linha. Ela tem as duas aplicações da página (com pendente) e outras 40 aplicações já corrigidas, que a consulta amarrada à linha de fora varria uma a uma.
+        for (const aplicacao of aplicacoes) {
+          await cliente.query(`insert into resposta_discursiva (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, numero, texto) select $1, $2, $3, gen_random_uuid(), 4, 'Texto sintético da A' from generate_series(1, 30)`, [a.escolaId, a.anoLetivoId, aplicacao])
+        }
+        await cliente.query(
+          `insert into resposta_discursiva (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, numero, texto) select $1, $2, g.aplicacao, gen_random_uuid(), 4 + n % 2, 'Texto sintético de aplicação corrigida' from (select gen_random_uuid() as aplicacao from generate_series(1, 40)) g, generate_series(1, 100) n`,
+          [a.escolaId, a.anoLetivoId],
+        )
+        await cliente.query(
+          `insert into correcao_discursiva (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, numero, versao, cega, corrigida_por) select $1, $2, g.aplicacao, gen_random_uuid(), 4 + n % 2, 1, false, gen_random_uuid() from (select gen_random_uuid() as aplicacao from generate_series(1, 40)) g, generate_series(1, 100) n`,
+          [a.escolaId, a.anoLetivoId],
+        )
+        await cliente.query('set local enable_seqscan = off')
+        await cliente.query('set local enable_bitmapscan = off')
+        // As leituras que `pendentesPorAplicacao` monta de verdade: o repository é o mesmo, e o que ele manda ao banco é o que se mede (duas aplicações na página, e duas leituras, uma por tabela).
+        const repository = new CorrecaoRepository(bancada.banco)
+        const montadas: Array<{ sql: string; params: unknown[] }> = []
+        const escritas = repository.escritasDasAplicacoes.bind(repository)
+        const corrigidas = repository.corrigidasDasAplicacoes.bind(repository)
+        repository.escritasDasAplicacoes = (ids) => {
+          const consulta = escritas(ids)
+          montadas.push(consulta.toSQL())
+          return consulta
+        }
+        repository.corrigidasDasAplicacoes = (ids) => {
+          const consulta = corrigidas(ids)
+          montadas.push(consulta.toSQL())
+          return consulta
+        }
+        await comoPessoa(a, a.professora, 'professor', () => repository.pendentesPorAplicacao(aplicacoes))
+        expect(montadas).toHaveLength(2)
+        interface No {
+          'Node Type': string
+          'Relation Name'?: string
+          'Index Cond'?: string
+          'Index Name'?: string
+          Filter?: string
+          'Shared Hit Blocks'?: number
+          'Shared Read Blocks'?: number
+          Plans?: No[]
+        }
+        let buffers = 0
+        const resumos: string[] = []
+        for (const { sql: texto, params } of montadas) {
+          const { rows } = await cliente.query<{ 'QUERY PLAN': Array<{ Plan: No }> }>(`explain (analyze, buffers, format json) ${texto}`, params)
+          const raiz = rows[0]?.['QUERY PLAN'][0]?.Plan
+          if (raiz === undefined) throw new Error('plano não lido')
+          const nos: No[] = []
+          const andar = (no: No): void => {
+            nos.push(no)
+            for (const filho of no.Plans ?? []) andar(filho)
+          }
+          andar(raiz)
+          const resumo = nos.map((no) => `${no['Node Type']} ${no['Relation Name'] ?? '-'} ${no['Index Name'] ?? ''} ${no['Index Cond'] ?? ''} filtro=${no.Filter ?? ''} hit=${String(no['Shared Hit Blocks'])}`).join(' > ')
+          resumos.push(resumo)
+          // Com a escola fora da estatística, o planejador conta uma linha para ela e escolhe, entre os índices que começam na escola, o menor: a condição do índice cita a escola, e a aplicação pode ficar no filtro. A regra que importa é a
+          // passada única: cada leitura toca a escola uma vez (linear), e nenhuma toca a escola uma vez por resposta (a junção amarrada à linha de fora lia 119 mil buffers por consulta nesta mesma massa).
+          const tabelas = nos.filter((no) => no['Relation Name'] === 'resposta_discursiva' || no['Relation Name'] === 'correcao_discursiva')
+          expect(tabelas.length, resumo).toBeGreaterThan(0)
+          for (const no of tabelas) {
+            expect(no['Node Type'], resumo).toMatch(/Index/)
+            expect(no['Index Cond'], resumo).toContain('escola_id')
+          }
+          buffers += (raiz['Shared Hit Blocks'] ?? 0) + (raiz['Shared Read Blocks'] ?? 0)
+        }
+        // A escola desta massa tem 8 mil linhas nas duas tabelas (4 mil correções e 4 mil respostas): as duas passadas custam da ordem disso, e a consulta amarrada à linha de fora custava 119 mil buffers só na correção.
+        expect(buffers, resumos.join('\n')).toBeLessThan(20_000)
+      } finally {
+        await cliente.query('rollback')
+        cliente.release()
       }
     })
   })

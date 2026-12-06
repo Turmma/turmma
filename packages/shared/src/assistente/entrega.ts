@@ -58,6 +58,11 @@ export const entregaSchema = z.strictObject({
   decididaEm: z.iso.datetime().nullable(),
   decididaPor: autorDaDecisaoSchema.nullable(),
   justificativa: z.string().min(1).nullable(),
+  /**
+   * Só no lote de correção cuja atividade tem discursiva (discursiva-e-redacao, 14.0; Tech Spec §4, "Como a contagem chega à fala e à fila"): quantas questões objetivas ela tem (0 na redação) e quantas respostas discursivas esperam a
+   * correção da professora (0 na entrega já decidida). **Só número**: nenhum aluno, texto ou correção. A versão adaptada e o lote só de objetivas não o trazem.
+   */
+  discursivas: z.strictObject({ objetivas: z.number().int().nonnegative(), pendentes: z.number().int().nonnegative() }).optional(),
 })
 export type Entrega = z.infer<typeof entregaSchema>
 

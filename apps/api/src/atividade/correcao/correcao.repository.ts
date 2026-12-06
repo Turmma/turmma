@@ -222,7 +222,7 @@ export class CorrecaoRepository {
   /**
    * @internal A consulta das pendentes, ainda sem rodar. **Pública só para o `EXPLAIN` de `encerrar-com-discursiva.int.test.ts`**, que lê o SQL montado. Uma consulta agregada (`count … group by numero`): a resposta **escrita** (`discursivaEscrita`: a em
    * branco e quem não abriu a prova ficam fora, pela falta da linha) a que nenhuma versão da correção, pendente ou aprovada, responde. Lê pela escola, pelo ano e pela aplicação (`resposta_discursiva_uma_por_numero`), e a correção pelo prefixo
-   * `(escola, aplicação, aluno, número)` do índice único dela (a aplicação já fixa o ano). **A turma de hoje do aluno não entra**: o aluno transferido depois de escrever continua pendente na aplicação em que escreveu.
+   * `(escola, aplicação, aluno, número)` do índice único dela (o ano do contexto também vai na subconsulta, pelo padrão de escopo duplo, e a aplicação já o fixa). **A turma de hoje do aluno não entra**: o aluno transferido depois de escrever continua pendente na aplicação em que escreveu.
    */
   consultaDasPendentes(atividadeAplicadaId: string) {
     const jaCorrigida = this.banco
@@ -231,6 +231,7 @@ export class CorrecaoRepository {
       .where(
         and(
           eq(correcaoDiscursiva.escolaId, requireEscolaId()),
+          eq(correcaoDiscursiva.anoLetivoId, requireAnoEmCurso()),
           eq(correcaoDiscursiva.atividadeAplicadaId, atividadeAplicadaId),
           eq(correcaoDiscursiva.alunoId, respostaDiscursiva.alunoId),
           eq(correcaoDiscursiva.numero, respostaDiscursiva.numero),
@@ -258,6 +259,49 @@ export class CorrecaoRepository {
   async discursivasPendentes(atividadeAplicadaId: string, numeros: readonly number[]): Promise<DiscursivasPendentes> {
     const contagens = new Map((await this.consultaDasPendentes(atividadeAplicadaId)).map(({ numero, quantas }) => [numero, quantas]))
     return Object.fromEntries(numeros.map((numero) => [String(numero), contagens.get(numero) ?? 0]))
+  }
+
+  /**
+   * @internal As respostas **escritas** (`discursivaEscrita`) das aplicações da página, só a aplicação, o aluno e o número, ainda sem rodar. **Pública só para o `EXPLAIN` de `entrega.int.test.ts`**, que lê o SQL montado. Uma tabela só, pelo
+   * prefixo `(escola, ano, aplicação)` do índice `resposta_discursiva_uma_por_numero` (regra 80, item 8).
+   */
+  escritasDasAplicacoes(atividadeAplicadaIds: readonly string[]) {
+    return this.banco
+      .select({ atividadeAplicadaId: respostaDiscursiva.atividadeAplicadaId, alunoId: respostaDiscursiva.alunoId, numero: respostaDiscursiva.numero })
+      .from(respostaDiscursiva)
+      .where(and(eq(respostaDiscursiva.escolaId, requireEscolaId()), eq(respostaDiscursiva.anoLetivoId, requireAnoEmCurso()), inArray(respostaDiscursiva.atividadeAplicadaId, [...atividadeAplicadaIds]), discursivaEscrita))
+  }
+
+  /**
+   * @internal As respostas **com alguma versão de correção** (pendente ou aprovada) nas aplicações da página, só a aplicação, o aluno e o número (a mesma resposta pode vir mais de uma vez, uma por versão: quem cruza junta), ainda sem rodar.
+   * **Pública só para o `EXPLAIN` de `entrega.int.test.ts`.** Uma tabela só, **sem junção com a resposta**: a junção amarrada à linha de fora, com a escola nova fora da estatística, varria as correções da escola inteira por resposta (medido:
+   * 523 ms e 3,25 milhões de buffers). Com a escola fora da estatística o planejador conta uma linha para ela e escolhe o índice da escola de menor tamanho (não há como mandar o índice), então esta leitura é uma passada linear pela escola,
+   * e não uma por resposta: é o que o teto do `EXPLAIN` prova.
+   */
+  corrigidasDasAplicacoes(atividadeAplicadaIds: readonly string[]) {
+    return this.banco
+      .select({ atividadeAplicadaId: correcaoDiscursiva.atividadeAplicadaId, alunoId: correcaoDiscursiva.alunoId, numero: correcaoDiscursiva.numero })
+      .from(correcaoDiscursiva)
+      .where(and(eq(correcaoDiscursiva.escolaId, requireEscolaId()), eq(correcaoDiscursiva.anoLetivoId, requireAnoEmCurso()), inArray(correcaoDiscursiva.atividadeAplicadaId, [...atividadeAplicadaIds])))
+  }
+
+  /**
+   * Quantas respostas escritas esperam o professor em cada aplicação da lista, **somadas as discursivas** (14.0; RF11), **por duas leituras de uma tabela só, cruzadas em memória**, como as contagens de `apresentado.discursivas`
+   * (`escritasDaAplicacao`): a escrita que nenhuma versão da correção cobre, a mesma regra de `consultaDasPendentes` (a em branco e quem não abriu a prova ficam fora; a turma de hoje do aluno não entra). A aplicação sem pendente não vem
+   * no mapa. Lista vazia não lê nada. Só conta: nenhum texto e nenhuma correção sai daqui, e a leitura só traz ids. Não confere quem pede: o service chama com as aplicações das entregas que o professor já alcançou (o `EntregaRepository`
+   * as filtrou pelo vínculo).
+   */
+  async pendentesPorAplicacao(atividadeAplicadaIds: readonly string[]): Promise<Map<string, number>> {
+    const aplicacoes = [...new Set(atividadeAplicadaIds)]
+    if (aplicacoes.length === 0) return new Map()
+    const [escritas, corrigidas] = await Promise.all([this.escritasDasAplicacoes(aplicacoes), this.corrigidasDasAplicacoes(aplicacoes)])
+    const jaCorrigidas = new Set(corrigidas.map(({ atividadeAplicadaId, alunoId, numero }) => `${atividadeAplicadaId}:${alunoId}:${String(numero)}`))
+    const pendentes = new Map<string, number>()
+    for (const { atividadeAplicadaId, alunoId, numero } of escritas) {
+      if (jaCorrigidas.has(`${atividadeAplicadaId}:${alunoId}:${String(numero)}`)) continue
+      pendentes.set(atividadeAplicadaId, (pendentes.get(atividadeAplicadaId) ?? 0) + 1)
+    }
+    return pendentes
   }
 
   /**

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as textos from './aprovar'
+import { AUTOR_QUE_SAIU } from '../artefatos/entregas'
 import {
   ABAS_DA_CORRECAO,
   abaDoEndereco,
@@ -324,6 +325,8 @@ describe('aprovar a correção da prova no papel: a origem, as anuladas e a deci
     expect(explicacoesDoDestaque({ motivos: ['padrao_de_erro'] })).toBe('A mesma alternativa em todas as questões respondidas.')
   })
 
+  const base0 = { ...destaque('01'), motivos: ['padrao_de_erro' as const] }
+
   it('o detalhe do destaque na lista junta, em ordem, o motivo, os acertos, como entrou e as saídas da aba (só com a coluna)', () => {
     const base = { ...destaque('01'), motivos: ['padrao_de_erro' as const], origem: { leitura: true, conferidas: [3, 7], manual: false } }
     const sem = { comSaidas: false }
@@ -331,6 +334,12 @@ describe('aprovar a correção da prova no papel: a origem, as anuladas e a deci
     expect(detalheDoDestaque(base, sem)).toBe(`${antes} · conferida nas questões 3 e 7`)
     // As saídas da aba são da online: a coluna e o detalhe vêm juntos, depois de tudo.
     expect(detalheDoDestaque({ ...base, origem: undefined, saidasDaAba: 3 }, { comSaidas: true })).toBe(`${antes} · Saiu da aba: 3`)
+  })
+
+  it('o detalhe do destaque do lote sem objetiva (`total = 0`) não deixa parte vazia: sem "0 de 0" e sem ponto de separação sobrando', () => {
+    const semAcertos = { ...base0, total: 0, acertos: 0, origem: undefined }
+    expect(detalheDoDestaque(semAcertos, { comSaidas: false })).toBe(motivosDoDestaque(semAcertos))
+    expect(detalheDoDestaque({ ...semAcertos, motivos: [] }, { comSaidas: false })).toBe('')
   })
 
   it('"Quase todos acertaram" vai em texto na linha da questão, depois dos acertos, e a questão sem o fato diz só os acertos', () => {
@@ -354,5 +363,77 @@ describe('aprovar a correção da prova no papel: a origem, as anuladas e a deci
     expect(textos.EFEITO_DE_ENCERRAR_NO_PAPEL).toContain('não dá para ler, lançar à mão nem desfazer')
     expect(textos.EFEITO_DE_ENCERRAR_NO_PAPEL).not.toMatch(/Assistente/)
     for (const texto of [textos.EFEITO_DE_ENCERRAR_NO_PAPEL, textos.ROTULO_DE_ENCERRAR_E_CORRIGIR]) expect(texto).not.toMatch(VOCABULARIO_PROIBIDO)
+  })
+})
+
+describe('aprovar a correção com discursivas: as contas e os textos (discursiva-e-redacao, 14.0)', () => {
+  const base = { destaques: [], destaquesAbertos: 0, podeAprovar: false }
+
+  it('"Falta 1 discursiva" e "Faltam 3 discursivas": a soma das questões, e a razão de o botão estar desligado cita as duas coisas', () => {
+    expect(textos.discursivasQueFaltam({ '3': 2, '4': 1 })).toBe(3)
+    expect(textos.discursivasQueFaltam(undefined)).toBe(0)
+    expect(textos.textoDasDiscursivasQueFaltam(1)).toBe('Falta 1 discursiva')
+    expect(textos.textoDasDiscursivasQueFaltam(3)).toBe('Faltam 3 discursivas')
+    expect(contadorDosDestaques({ ...base, discursivasPendentes: { '3': 3 } })).toMatchObject({ discursivas: 'Faltam 3 discursivas', porQue: 'Corrija as discursivas que faltam para liberar a aprovação.' })
+    expect(contadorDosDestaques({ ...base, destaques: [{ alunoId: 'a' }, { alunoId: 'b' }] as never, discursivasPendentes: { '3': 1 } }).porQue).toBe('Abra os 2 destaques que faltam e corrija as discursivas que faltam para liberar a aprovação.')
+    expect(contadorDosDestaques({ ...base, podeAprovar: true, discursivasPendentes: { '3': 0 } })).toMatchObject({ discursivas: undefined, porQue: undefined })
+  })
+
+  it('o resumo do diálogo traz as quatro linhas das discursivas, com as mesmas contas do servidor, e quem saiu da escola não vira id', () => {
+    const lote = { titulo: 'Redação', resumo: { questoes: 2 } as never, destaques: [], destaquesAbertos: 0 }
+    // Sem objetiva (`questoes: 0`) o resumo é só a identificação, e o botão conta as discursivas corrigidas; com objetiva, ganha as correções e os destaques.
+    expect(resumoDoLote({ ...lote, resumo: { questoes: 0 } as never }, '7ºA').map((linha) => linha.rotulo)).toEqual(['Atividade', 'Turma'])
+    expect(textos.corrigidosDoLote({ resumo: { questoes: 0, corrigidos: 0 } as never, discursivas: { corrigidas: 12, emBranco: 0, cega: true, corrigidasPor: [] } })).toBe(12)
+    expect(textos.corrigidosDoLote({ resumo: { questoes: 2, corrigidos: 28 } as never, discursivas: { corrigidas: 12, emBranco: 0, cega: true, corrigidasPor: [] } })).toBe(28)
+    expect(resumoDoLote(lote, '7ºA')).toHaveLength(4)
+    expect(resumoDoLote(lote, '7ºA').find((linha) => linha.rotulo === 'Destaques abertos')?.valor).toBe('Nenhum para abrir')
+    expect(resumoDoLote({ ...lote, discursivas: { corrigidas: 0, emBranco: 3, cega: false, corrigidasPor: [] } }, '7ºA').slice(4).map((linha) => linha.valor)).toEqual(['0', '3', 'Não se aplica', 'Ninguém ainda'])
+    const linhas = resumoDoLote({ ...lote, discursivas: { corrigidas: 7, emBranco: 1, cega: false, corrigidasPor: [{ id: 'x', nome: 'Marina' }, { id: 'y', nome: null }] } }, '7ºA')
+    expect(linhas.slice(4).map((linha) => [linha.rotulo, linha.valor])).toEqual([
+      ['Discursivas corrigidas', '7'],
+      ['Discursivas em branco', '1'],
+      ['Correção às cegas', 'Não, ao menos uma com o nome à vista'],
+      ['Corrigidas por', `Marina e ${AUTOR_QUE_SAIU}`],
+    ])
+    expect(JSON.stringify(linhas)).not.toMatch(/"x"|"y"/)
+  })
+
+  it('o lote sem objetiva não tem "0 de 0", nem acerto médio, nem aba de resumo, e o que aprovar faz não fala em diagnóstico por habilidade', () => {
+    const semObjetiva = { resumo: { questoes: 0, corrigidos: 0, mediaDeAcertos: 0, alunosDaTurma: 30 } as never, destaques: [], destaquesAbertos: 0 }
+    expect(textos.semObjetivas(semObjetiva)).toBe(true)
+    expect(acertosDoAluno({ acertos: 0, total: 0, emBranco: 0 })).toBe('')
+    expect(numerosDoLote(semObjetiva).map((numero) => numero.rotulo)).not.toContain('Acerto médio')
+    expect(textos.abasDoLote(semObjetiva).map((aba) => aba.id)).not.toContain('resumo')
+    expect(abaDoEndereco('?aba=resumo', textos.abasDoLote(semObjetiva))).toBe('destaques')
+    expect(textos.efeitoDeAprovarOLote({ ...semObjetiva, discursivas: { corrigidas: 1, emBranco: 0, cega: true, corrigidasPor: [] } })).toBe(textos.EFEITO_DE_APROVAR_O_LOTE_SO_DISCURSIVAS)
+    expect(textos.EFEITO_DE_APROVAR_O_LOTE_SO_DISCURSIVAS).not.toContain('habilidade')
+    expect(textos.efeitoDeAprovarOLote({ resumo: { questoes: 3 } as never, discursivas: { corrigidas: 1, emBranco: 0, cega: true, corrigidasPor: [] } })).toBe(textos.EFEITO_DE_APROVAR_O_LOTE_COM_DISCURSIVAS)
+    expect(textos.efeitoDeAprovarOLote({ resumo: { questoes: 3 } as never, discursivas: undefined })).toBe(textos.EFEITO_DE_APROVAR_O_LOTE)
+  })
+
+  it('"Rever correção": só se reabre a aprovada ou a em branco; a que já está reaberta ou espera a primeira correção não tem o botão; "Resposta N" no lugar do nome', () => {
+    const aprovada = { niveis: [1], devolutiva: null, corrigidaEm: '2026-10-05T13:00:00.000Z', aprovada: true }
+    expect(textos.canReabrir({ emBranco: false, correcao: aprovada })).toBe(true)
+    expect(textos.canReabrir({ emBranco: false, correcao: { ...aprovada, aprovada: false } })).toBe(false)
+    expect(textos.canReabrir({ emBranco: true })).toBe(true)
+    expect(textos.canReabrir({ emBranco: false })).toBe(false)
+    expect(textos.situacaoDaRespostaAprovada({ emBranco: false, correcao: { ...aprovada, aprovada: false } })).toBe('Reaberta: espera a sua correção')
+    expect(textos.quemEstaNaResposta({ ordem: 7 })).toBe('Resposta 7')
+    expect(textos.quemEstaNaResposta({ ordem: 7, aluno: { id: 'a', nome: 'Ana' } })).toBe('Ana')
+    expect(textos.resumoDeRever('Resposta 7', 3).map((linha) => linha.valor)).toEqual(['Resposta 7', '3', 'Segue lendo a versão anterior até você aprovar de novo', 'Volta a esperar a sua aprovação'])
+  })
+
+  it('o diálogo de rejeitar do lote sem objetiva não fala em diagnóstico, gabarito nem aba Resumo; o do lote com objetiva fica como era', () => {
+    const sem = { resumo: { questoes: 0 } as never }
+    const com = { resumo: { questoes: 2 } as never }
+    expect(textos.efeitoDeRejeitarOLote(sem) + textos.avisoDaRejeicaoDoLote(sem)).not.toMatch(/diagn[óo]stico|gabarito|aba Resumo/i)
+    expect(textos.avisoDaRejeicaoDoLote(sem)).toContain('Questões discursivas')
+    expect(textos.efeitoDeRejeitarOLote(com)).toBe(textos.EFEITO_DE_REJEITAR_O_LOTE)
+    expect(textos.avisoDaRejeicaoDoLote(com)).toBe(textos.AVISO_DA_REJEICAO_DO_LOTE)
+  })
+
+  it('nenhum texto novo fala em nota, conceito, pontuação ou sugestão da IA (D55)', () => {
+    const novos = [textos.EFEITO_DE_APROVAR_O_LOTE_COM_DISCURSIVAS, textos.EFEITO_DE_APROVAR_O_LOTE_SO_DISCURSIVAS, textos.EFEITO_DE_ENCERRAR_SEM_OBJETIVA, textos.EFEITO_DE_REJEITAR_O_LOTE_SO_DISCURSIVAS, textos.AVISO_DA_REJEICAO_DO_LOTE_SO_DISCURSIVAS, textos.FALHA_AO_APROVAR, textos.EFEITO_DE_REVER_A_CORRECAO, textos.AVISO_DA_CORRECAO_REABERTA, textos.TEXTO_DE_REVER_A_CORRECAO]
+    for (const texto of novos) expect(texto).not.toMatch(/\bnota\b|conceito|pontua|sugest|score/i)
   })
 })

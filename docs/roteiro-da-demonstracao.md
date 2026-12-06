@@ -246,6 +246,12 @@ aluno e sugere uma nota" (a resposta explica que a IA não corrige redação nem
    **Aparece:** "Validação registrada por Helena Demo · …". **Diga:** "A IA corrige a objetiva, mas a professora não
    aprova só clicando: o sistema registra o que mostrou, o que ela abriu e quem confirmou (D56). E não é nota: é
    diagnóstico por habilidade (D46)."
+   *Nota para quem apresenta (não é fala):* a atividade da demonstração é só de objetivas, então o contador não diz
+   "Faltam N discursivas", o diálogo não traz as linhas das discursivas e não há "Rever correção". Quem quiser mostrá-los
+   usa uma atividade escrita à mão com discursiva (F6c): a barra diz quantas discursivas esperam, o diálogo diz quantas
+   foram corrigidas, quantas ficaram em branco, se foi às cegas e quem corrigiu, e, depois de aprovada, "Rever correção"
+   pede a confirmação antes de reabrir (`docs/interface.md`, 1.10, Parte C). O passo confere com o `e2e/roteiro-da-demonstracao.spec.ts`
+   (as mesmas frases do botão, do diálogo e da validação).
 4. **Turmas** → **Abrir a turma 2ºA** → aba **Hoje**: o acerto por habilidade e, em cada uma, **Atividade a atividade**
    (recolhido; abra uma). **Aparece:** "Nenhum aluno abaixo da metade nesta habilidade" (a regra pede duas atividades, e até
    aqui há uma) e a linha da atividade com os acertos da turma. Na aba **Alunos**, os alunos em ordem de nome.

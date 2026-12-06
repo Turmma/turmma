@@ -38,7 +38,7 @@ import {
   acertosDoAluno,
   antesEAgora,
   APOIO_DAS_OUTRAS,
-  AVISO_DA_REJEICAO_DO_LOTE,
+  avisoDaRejeicaoDoLote,
   AVISO_DA_SAIDA_DA_ABA,
   AVISO_DO_GABARITO,
   AVISO_DO_LOTE_SUSPENSO,
@@ -47,8 +47,7 @@ import {
   contadorDosDestaques,
   corrigirOGabaritoDaQuestao,
   destaqueDoEndereco,
-  EFEITO_DE_APROVAR_O_LOTE,
-  EFEITO_DE_REJEITAR_O_LOTE,
+  efeitoDeRejeitarOLote,
   enderecoDaCorrecao,
   estadoDoDestaque,
   explicacoesDoDestaque,
@@ -59,6 +58,12 @@ import {
   marcouNaQuestao,
   motivosDoDestaque,
   detalheDoDestaque,
+  abasDoLote,
+  corrigidosDoLote,
+  efeitoDeAprovarOLote,
+  FALHA_AO_APROVAR,
+  semObjetivas,
+  textoDeQuemCorrigiu,
   numerosDoLote,
   numerosDoLoteNoPapel,
   outrasEmOrdemDeNome,
@@ -83,6 +88,7 @@ import {
   tituloDosDestaques,
 } from './aprovar'
 import { ROTULO_DE_CORRIGIR, textoDasPendentes } from './corrigir'
+import { ReverCorrecao } from './ReverCorrecao'
 import { aprovacaoDaEntrega, AUTOR_QUE_SAIU, LIMITES_DA_JUSTIFICATIVA, VERBO_DA_ENTREGA } from '../artefatos/entregas'
 import { nomesDasTurmas } from '../comum/turmas-da-professora'
 
@@ -100,6 +106,7 @@ const NENHUM_LIDO: DestaquesLidos = {}
 const AVISO_DA_DECISAO: Partial<Record<ErrorCode, string>> = {
   [ErrorCode.ENTREGA_JA_DECIDIDA]: 'Esta correção já tinha sido decidida. A tela foi atualizada com a decisão.',
   [ErrorCode.DESTAQUES_NAO_ABERTOS]: 'Ainda há destaque para abrir. A tela foi atualizada: abra o que falta e aprove de novo.',
+  [ErrorCode.DISCURSIVAS_PENDENTES]: 'Ainda há discursiva esperando a sua correção. A tela foi atualizada: corrija o que falta e aprove de novo.',
   [ErrorCode.CONFLITO]: 'A correção mudou desde que você abriu. Confira de novo antes de aprovar.',
   [ErrorCode.FUNCAO_SUSPENSA]: 'Nada foi aprovado. Fale com a coordenação.',
   [ErrorCode.INDISPONIVEL_TENTE_DE_NOVO]: 'Não foi possível registrar a decisão agora, e nada foi aprovado. Confira a correção e tente de novo em instantes.',
@@ -236,7 +243,7 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
   const dados = correcao.data
   const entregaId = dados?.entrega.id
   const abertos = lidos !== undefined && lidos.entregaId === entregaId ? lidos.porAluno : NENHUM_LIDO
-  const aba = abaDoEndereco(busca)
+  const aba = abaDoEndereco(busca, dados === undefined ? ABAS_DA_CORRECAO : abasDoLote(dados))
   const abertosAgora = useMemo(() => new Set(Object.keys(abertos)), [abertos])
   const doPainel = dados === undefined ? undefined : destaqueDoEndereco(busca, dados.destaques, abertosAgora)
   const verId = doPainel?.alunoId
@@ -342,11 +349,15 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
   const comAnulada = hasAnulada(resumo)
   const pendente = dados.entrega.estado === 'pendente'
   const contador = contadorDosDestaques(dados)
+  const semObjetiva = semObjetivas(dados)
+  const comDiscursivas = dados.discursivasPendentes !== undefined
   const suspensa = pendente && funcaoSuspensa(time.data, 'correcao_de_objetiva')
   const porQueNaoAprova = suspensa ? PORQUE_DA_SUSPENSAO : contador.porQue
   const turma = entregaInteira === undefined ? undefined : nomesDasTurmas(vinculos.data?.pages.flatMap((pagina) => pagina.itens) ?? [])[entregaInteira.turmaId]
   const problemaDaJustificativa = problemaDoTexto(justificativa, LIMITES_DA_JUSTIFICATIVA)
-  const falha = decidir.isError && !(decidir.error instanceof ApiError && AVISO_DA_DECISAO[decidir.error.codigo] !== undefined) ? errorMessage(decidir.error) : undefined
+  const falhaNaoTratada = decidir.isError && !(decidir.error instanceof ApiError && AVISO_DA_DECISAO[decidir.error.codigo] !== undefined)
+  // Aprovar que falha por motivo que a tela não conhece diz que nada foi publicado: o lote segue pendente até a API responder que decidiu (D56).
+  const falha = !falhaNaoTratada ? undefined : decisao === 'aprovar' ? FALHA_AO_APROVAR : errorMessage(decidir.error)
 
   function openDecisao(escolha: 'aprovar' | 'rejeitar'): void {
     decidir.reset()
@@ -395,9 +406,18 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
   return (
     <Page titulo="Revisar a correção" largura="leitura" objeto descricao={turma === undefined ? dados.titulo : `${dados.titulo} · ${turma}`} antes={voltar}>
       <div className="flex min-w-0 flex-col gap-2">
-        {/* A correção é saída de IA: leva a assinatura da função e o selo, como toda saída de IA do produto. */}
-        <AgentSignature funcao="correcao_de_objetiva" />
-        <p className="min-w-0 text-sm break-words text-sutil">Corrigi pelo gabarito e somei os acertos por habilidade. É diagnóstico: o resultado só chega aos alunos depois que você aprovar.</p>
+        {semObjetiva ? (
+          // Sem objetiva o Assistente não corrigiu nada (D55): nem assinatura de IA nem selo; a correção é da professora, e a tela diz isso.
+          <p className="min-w-0 text-sm break-words text-sutil">Você corrigiu as discursivas, resposta por resposta. Nada chega aos alunos antes da sua aprovação.</p>
+        ) : (
+          <>
+            {/* A correção é saída de IA: leva a assinatura da função e o selo, como toda saída de IA do produto. */}
+            <AgentSignature funcao="correcao_de_objetiva" />
+            <p className="min-w-0 text-sm break-words text-sutil">
+              Corrigi pelo gabarito e somei os acertos por habilidade. {comDiscursivas ? 'As discursivas são suas, corrigidas por você. ' : ''}É diagnóstico: o resultado só chega aos alunos depois que você aprovar.
+            </p>
+          </>
+        )}
       </div>
 
       <div ref={situacao} tabIndex={-1} data-situacao-do-lote={dados.entrega.estado} className="flex min-w-0 flex-col items-start gap-2 rounded-cartao">
@@ -422,9 +442,10 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
 
       {dados.recorrecao !== undefined && <Recorrigido key={dados.entrega.id} recorrecao={dados.recorrecao} esperando={pendente} />}
 
-      {dados.discursivasPendentes !== undefined && (
+      {dados.discursivasPendentes !== undefined && pendente && (
         <section aria-label="Questões discursivas" className="flex min-w-0 flex-col gap-2">
           <SectionHeader titulo="Questões discursivas" apoio="A correção delas é sua, resposta por resposta. O Assistente não corrige nem sugere nível." />
+          {dados.discursivas !== undefined && dados.discursivas.corrigidas > 0 && <p className="min-w-0 text-sm break-words text-sutil">Corrigidas por {textoDeQuemCorrigiu(dados.discursivas.corrigidasPor)}.</p>}
           <ul className="m-0 flex min-w-0 list-none flex-col divide-y-2 divide-borda overflow-hidden rounded-cartao border-2 border-borda bg-superficie p-0">
             {Object.entries(dados.discursivasPendentes)
               .map(([numero, pendentes]) => ({ numero: Number(numero), pendentes }))
@@ -443,106 +464,120 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
         </section>
       )}
 
+      {dados.discursivasPendentes !== undefined && dados.entrega.estado === 'aprovada' && (
+        <ReverCorrecao
+          atividadeAplicadaId={atividadeAplicadaId}
+          numeros={Object.keys(dados.discursivasPendentes).map(Number).sort((a, b) => a - b)}
+          aoReabrir={definirAviso}
+          focoDeReserva={() => situacao.current?.focus()}
+        />
+      )}
+
       <div role="group" aria-label="Números da correção" className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
         {(comOrigem ? numerosDoLoteNoPapel(dados) : numerosDoLote(dados)).map((numero) => (
           <StatCard key={numero.rotulo} rotulo={numero.rotulo} valor={numero.valor} apoio={numero.apoio} />
         ))}
       </div>
 
-      <Tabs rotulo={ROTULO_DAS_ABAS_DA_CORRECAO} abas={ABAS_DA_CORRECAO} ativa={aba} aoMudar={trocarAba}>
-        {aba === 'destaques' && (
-          <section aria-labelledby={idDosDestaques} className="flex min-w-0 flex-col gap-3">
-            <SectionHeader
-              id={idDosDestaques}
-              titulo={tituloDosDestaques(destaques.length)}
-              apoio={destaques.length === 0 ? 'Nenhuma correção deste lote ficou fora do esperado. Confira o resumo e aprove.' : 'São as correções fora da curva. Abrir cada uma fica registrado, com a hora.'}
-            />
-            {comSaidas && destaques.length > 0 && <Alert tom="info">{AVISO_DA_SAIDA_DA_ABA}</Alert>}
-            {destaques.length > 0 && <ul className="m-0 flex min-w-0 list-none flex-col divide-y-2 divide-borda overflow-hidden rounded-cartao border-2 border-borda bg-superficie p-0">{destaques.map(linhaDoDestaque)}</ul>}
-          </section>
-        )}
-
-        {aba === 'outras' && (
-          <section aria-labelledby={idDasOutras} className="flex min-w-0 flex-col gap-3">
-            <SectionHeader id={idDasOutras} titulo={tituloDasOutras(outras.length)} apoio={outras.length === 0 ? 'Todas as correções deste lote estão nos destaques.' : APOIO_DAS_OUTRAS} />
-            {comSaidas && outras.length > 0 && <Alert tom="info">{AVISO_DA_SAIDA_DA_ABA}</Alert>}
-            {outras.length > 0 && (
-              <Table
-                rotulo="As outras correções"
-                colunas={[
-                  { chave: 'nome', titulo: 'Aluno', celula: (aluno) => aluno.nome },
-                  { chave: 'acertos', titulo: 'Acertos', celula: (aluno) => acertosDoAluno(aluno) },
-                  ...(comOrigem ? [{ chave: 'origem', titulo: 'Como entrou', celula: (aluno: CorrecaoDeAluno) => (aluno.origem === undefined ? '' : textoDaOrigem(aluno.origem)) }] : []),
-                  ...(comSaidas ? [{ chave: 'saidas', titulo: ROTULO_DA_SAIDA_DA_ABA, celula: (aluno: CorrecaoDeAluno) => textoDasSaidas(aluno), alinhamento: 'fim' as const }] : []),
-                ]}
-                linhas={outrasEmOrdem}
-                chaveDaLinha={(aluno) => aluno.alunoId}
+      {/* Sem objetiva não há destaque, "outras" nem resumo: as abas são da correção por gabarito, e a atividade só de discursivas se aprova pela seção acima. */}
+      {!semObjetiva && (
+        <Tabs rotulo={ROTULO_DAS_ABAS_DA_CORRECAO} abas={ABAS_DA_CORRECAO} ativa={aba} aoMudar={trocarAba}>
+          {aba === 'destaques' && (
+            <section aria-labelledby={idDosDestaques} className="flex min-w-0 flex-col gap-3">
+              <SectionHeader
+                id={idDosDestaques}
+                titulo={tituloDosDestaques(destaques.length)}
+                apoio={destaques.length === 0 ? 'Nenhuma correção deste lote ficou fora do esperado. Confira o resumo e aprove.' : 'São as correções fora da curva. Abrir cada uma fica registrado, com a hora.'}
               />
-            )}
-          </section>
-        )}
-
-        {aba === 'resumo' && (
-          <div className="flex min-w-0 flex-col gap-6">
-            <section className="flex min-w-0 flex-col gap-3" aria-label="Distribuição dos acertos">
-              <SectionHeader titulo="Distribuição dos acertos" apoio="Quantos alunos ficaram em cada faixa de acertos." />
-              <div className="flex min-w-0 flex-col gap-3 rounded-cartao border-2 border-borda bg-superficie p-4">
-                {resumo.distribuicao.map((faixa) => (
-                  <ProgressBar key={`${String(faixa.de)}-${String(faixa.ate)}`} rotulo={rotuloDaFaixa(faixa)} valor={faixa.alunos} maximo={Math.max(resumo.corrigidos, 1)} texto={textoDeAlunos(faixa.alunos)} />
-                ))}
-              </div>
+              {comSaidas && destaques.length > 0 && <Alert tom="info">{AVISO_DA_SAIDA_DA_ABA}</Alert>}
+              {destaques.length > 0 && <ul className="m-0 flex min-w-0 list-none flex-col divide-y-2 divide-borda overflow-hidden rounded-cartao border-2 border-borda bg-superficie p-0">{destaques.map(linhaDoDestaque)}</ul>}
             </section>
+          )}
 
-            <section className="flex min-w-0 flex-col gap-3" aria-label="Acerto por habilidade">
-              <SectionHeader titulo="Acerto por habilidade" apoio="As respostas certas da turma em cada habilidade, somadas." />
-              <div className="flex min-w-0 flex-col gap-3 rounded-cartao border-2 border-borda bg-superficie p-4">
-                {resumo.porHabilidade.map((item) => (
-                  <ProgressBar key={item.habilidade?.codigo ?? 'sem-habilidade'} rotulo={item.habilidade === null ? ROTULO_SEM_HABILIDADE : `${item.habilidade.codigo} · ${item.habilidade.descricao}`} valor={item.acertos} maximo={item.total} texto={`${String(item.acertos)} de ${String(item.total)}`} />
-                ))}
-              </div>
+          {aba === 'outras' && (
+            <section aria-labelledby={idDasOutras} className="flex min-w-0 flex-col gap-3">
+              <SectionHeader id={idDasOutras} titulo={tituloDasOutras(outras.length)} apoio={outras.length === 0 ? 'Todas as correções deste lote estão nos destaques.' : APOIO_DAS_OUTRAS} />
+              {comSaidas && outras.length > 0 && <Alert tom="info">{AVISO_DA_SAIDA_DA_ABA}</Alert>}
+              {outras.length > 0 && (
+                <Table
+                  rotulo="As outras correções"
+                  colunas={[
+                    { chave: 'nome', titulo: 'Aluno', celula: (aluno) => aluno.nome },
+                    { chave: 'acertos', titulo: 'Acertos', celula: (aluno: CorrecaoDeAluno) => acertosDoAluno(aluno) },
+                    ...(comOrigem ? [{ chave: 'origem', titulo: 'Como entrou', celula: (aluno: CorrecaoDeAluno) => (aluno.origem === undefined ? '' : textoDaOrigem(aluno.origem)) }] : []),
+                    ...(comSaidas ? [{ chave: 'saidas', titulo: ROTULO_DA_SAIDA_DA_ABA, celula: (aluno: CorrecaoDeAluno) => textoDasSaidas(aluno), alinhamento: 'fim' as const }] : []),
+                  ]}
+                  linhas={outrasEmOrdem}
+                  chaveDaLinha={(aluno) => aluno.alunoId}
+                />
+              )}
             </section>
+          )}
 
-            <section className="flex min-w-0 flex-col gap-3" aria-label="Por questão">
-              <SectionHeader titulo="Por questão" />
-              <Alert tom="atencao">{AVISO_DO_GABARITO}</Alert>
-              <Table
-                rotulo="Acertos por questão"
-                colunas={[
-                  { chave: 'numero', titulo: 'Questão', celula: (questao) => String(questao.numero) },
-                  { chave: 'habilidade', titulo: 'Habilidade', celula: (questao) => questao.habilidade?.codigo ?? ROTULO_SEM_HABILIDADE },
-                  {
-                    chave: 'gabarito',
-                    titulo: 'Gabarito',
-                    celula: (questao) => (
-                      <div className="flex min-w-0 flex-col items-end gap-1 md:items-start">
-                        <span>{letraDaAlternativa(questao.gabarito)}</span>
-                        <Button variante="secundario" tamanho="compacto" aria-label={corrigirOGabaritoDaQuestao(questao.numero)} onClick={() => definirNoDialogo({ questao: questao.numero })}>
-                          {ROTULO_DE_CORRIGIR_O_GABARITO}
-                        </Button>
-                      </div>
-                    ),
-                  },
-                  { chave: 'acertos', titulo: 'Acertaram', celula: (questao) => acertaramNaQuestao(questao, resumo.corrigidos) },
-                  { chave: 'marcacoes', titulo: 'Marcaram', celula: (questao) => questao.porAlternativa.map((quantos, alternativa) => `${letraDaAlternativa(alternativa)}: ${String(quantos)}`).join(' · ') },
-                  { chave: 'branco', titulo: 'Em branco', celula: (questao) => String(questao.emBranco) },
-                  ...(comAnulada ? [{ chave: 'anuladas', titulo: 'Anuladas', celula: (questao: (typeof resumo.porQuestao)[number]) => textoDasAnuladas(questao.anuladas) }] : []),
-                ]}
-                linhas={resumo.porQuestao}
-                chaveDaLinha={(questao) => String(questao.numero)}
-              />
-            </section>
+          {aba === 'resumo' && (
+            <div className="flex min-w-0 flex-col gap-6">
+              <section className="flex min-w-0 flex-col gap-3" aria-label="Distribuição dos acertos">
+                <SectionHeader titulo="Distribuição dos acertos" apoio="Quantos alunos ficaram em cada faixa de acertos." />
+                <div className="flex min-w-0 flex-col gap-3 rounded-cartao border-2 border-borda bg-superficie p-4">
+                  {resumo.distribuicao.map((faixa) => (
+                    <ProgressBar key={`${String(faixa.de)}-${String(faixa.ate)}`} rotulo={rotuloDaFaixa(faixa)} valor={faixa.alunos} maximo={Math.max(resumo.corrigidos, 1)} texto={textoDeAlunos(faixa.alunos)} />
+                  ))}
+                </div>
+              </section>
 
-            <Contestacoes atividadeAplicadaId={atividadeAplicadaId} aoAceitar={(contestacao) => definirNoDialogo({ questao: contestacao.questao, escolha: contestacao.alternativa })} />
-          </div>
-        )}
-      </Tabs>
+              <section className="flex min-w-0 flex-col gap-3" aria-label="Acerto por habilidade">
+                <SectionHeader titulo="Acerto por habilidade" apoio="As respostas certas da turma em cada habilidade, somadas." />
+                <div className="flex min-w-0 flex-col gap-3 rounded-cartao border-2 border-borda bg-superficie p-4">
+                  {resumo.porHabilidade.map((item) => (
+                    <ProgressBar key={item.habilidade?.codigo ?? 'sem-habilidade'} rotulo={item.habilidade === null ? ROTULO_SEM_HABILIDADE : `${item.habilidade.codigo} · ${item.habilidade.descricao}`} valor={item.acertos} maximo={item.total} texto={`${String(item.acertos)} de ${String(item.total)}`} />
+                  ))}
+                </div>
+              </section>
+
+              <section className="flex min-w-0 flex-col gap-3" aria-label="Por questão">
+                <SectionHeader titulo="Por questão" />
+                <Alert tom="atencao">{AVISO_DO_GABARITO}</Alert>
+                <Table
+                  rotulo="Acertos por questão"
+                  colunas={[
+                    { chave: 'numero', titulo: 'Questão', celula: (questao) => String(questao.numero) },
+                    { chave: 'habilidade', titulo: 'Habilidade', celula: (questao) => questao.habilidade?.codigo ?? ROTULO_SEM_HABILIDADE },
+                    {
+                      chave: 'gabarito',
+                      titulo: 'Gabarito',
+                      celula: (questao) => (
+                        <div className="flex min-w-0 flex-col items-end gap-1 md:items-start">
+                          <span>{letraDaAlternativa(questao.gabarito)}</span>
+                          <Button variante="secundario" tamanho="compacto" aria-label={corrigirOGabaritoDaQuestao(questao.numero)} onClick={() => definirNoDialogo({ questao: questao.numero })}>
+                            {ROTULO_DE_CORRIGIR_O_GABARITO}
+                          </Button>
+                        </div>
+                      ),
+                    },
+                    { chave: 'acertos', titulo: 'Acertaram', celula: (questao) => acertaramNaQuestao(questao, resumo.corrigidos) },
+                    { chave: 'marcacoes', titulo: 'Marcaram', celula: (questao) => questao.porAlternativa.map((quantos, alternativa) => `${letraDaAlternativa(alternativa)}: ${String(quantos)}`).join(' · ') },
+                    { chave: 'branco', titulo: 'Em branco', celula: (questao) => String(questao.emBranco) },
+                    ...(comAnulada ? [{ chave: 'anuladas', titulo: 'Anuladas', celula: (questao: (typeof resumo.porQuestao)[number]) => textoDasAnuladas(questao.anuladas) }] : []),
+                  ]}
+                  linhas={resumo.porQuestao}
+                  chaveDaLinha={(questao) => String(questao.numero)}
+                />
+              </section>
+
+              <Contestacoes atividadeAplicadaId={atividadeAplicadaId} aoAceitar={(contestacao) => definirNoDialogo({ questao: contestacao.questao, escolha: contestacao.alternativa })} />
+            </div>
+          )}
+        </Tabs>
+      )}
 
       {pendente && (
         <StickyFooter
           rotulo="Aprovação do lote"
           informacao={
             <span id={idDoContador} data-contador-dos-destaques="">
-              <span className="font-medium text-tinta">{contador.texto}.</span> {porQueNaoAprova ?? 'Tudo aberto: a aprovação está liberada.'}
+              {!semObjetiva && <span className="font-medium text-tinta">{contador.texto}. </span>}
+              {contador.discursivas !== undefined && <span data-discursivas-que-faltam="" className="font-medium text-tinta">{contador.discursivas}. </span>}
+              {porQueNaoAprova ?? (comDiscursivas ? 'Tudo pronto: a aprovação está liberada.' : 'Tudo aberto: a aprovação está liberada.')}
             </span>
           }
         >
@@ -551,7 +586,7 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
           </Button>
           {/* O contador diz por que o botão está desligado: o leitor de tela o lê junto do botão. */}
           <Button variante="oficial" disabled={!dados.podeAprovar || suspensa} aria-describedby={idDoContador} onClick={() => openDecisao('aprovar')}>
-            {rotuloDeAprovar(resumo.corrigidos)}
+            {rotuloDeAprovar(corrigidosDoLote(dados))}
           </Button>
         </StickyFooter>
       )}
@@ -589,11 +624,11 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
 
       {decisao === 'aprovar' && (
         <ConfirmDialog
-          titulo={rotuloDeAprovar(resumo.corrigidos)}
+          titulo={rotuloDeAprovar(corrigidosDoLote(dados))}
           familia="oficial"
           resumo={resumoDoLote(dados, turma)}
-          efeito={EFEITO_DE_APROVAR_O_LOTE}
-          rotuloDeConfirmar={rotuloDeAprovar(resumo.corrigidos)}
+          efeito={efeitoDeAprovarOLote(dados)}
+          rotuloDeConfirmar={rotuloDeAprovar(corrigidosDoLote(dados))}
           rotuloConfirmando="Aprovando…"
           aoConfirmar={confirmar}
           aoFechar={close}
@@ -607,7 +642,7 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
           titulo={ROTULO_DE_REJEITAR_O_LOTE}
           familia="perigo"
           resumo={resumoDoLote(dados, turma)}
-          efeito={EFEITO_DE_REJEITAR_O_LOTE}
+          efeito={efeitoDeRejeitarOLote(dados)}
           rotuloDeConfirmar={ROTULO_DE_REJEITAR_O_LOTE}
           rotuloConfirmando="Rejeitando…"
           aoConfirmar={confirmar}
@@ -618,7 +653,7 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
         >
           <Textarea
             rotulo="Por que você está rejeitando?"
-            dica={AVISO_DA_REJEICAO_DO_LOTE}
+            dica={avisoDaRejeicaoDoLote(dados)}
             valor={justificativa}
             aoMudar={definirJustificativa}
             obrigatorio

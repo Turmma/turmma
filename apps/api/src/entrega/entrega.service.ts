@@ -6,8 +6,18 @@ import { EntregaRepository, type EntregaLida } from './entrega.repository.js'
 
 const registro = new AuditoriaRecorder()
 
+/**
+ * O que a entrega do lote diz das discursivas (14.0; Tech Spec §4): só o lote cuja atividade tem discursiva. `pendentes` é a soma das respostas escritas que esperam a correção, e só na entrega `pendente`: a decidida já não espera
+ * ninguém. Só número.
+ */
+function discursivasDaEntrega(lida: EntregaLida, pendentesPorAplicacao: ReadonlyMap<string, number>): { objetivas: number; pendentes: number } | undefined {
+  if (lida.tipo !== 'lote_de_correcao' || lida.atividadeAplicadaId === null || (lida.discursivasDoLote ?? 0) === 0) return undefined
+  return { objetivas: lida.objetivasDoLote ?? 0, pendentes: lida.estado === 'pendente' ? (pendentesPorAplicacao.get(lida.atividadeAplicadaId) ?? 0) : 0 }
+}
+
 /** A entrega como a tela a recebe (DTO explícito; regra 20, item 4). Quem decidiu e já foi eliminado sai sem nome. */
-function paraATela(lida: EntregaLida): unknown {
+function paraATela(lida: EntregaLida, pendentesPorAplicacao: ReadonlyMap<string, number>): unknown {
+  const discursivas = discursivasDaEntrega(lida, pendentesPorAplicacao)
   return {
     id: lida.id,
     tipo: lida.tipo,
@@ -21,6 +31,7 @@ function paraATela(lida: EntregaLida): unknown {
     decididaEm: lida.decididaEm?.toISOString() ?? null,
     decididaPor: lida.decididaPor === null || lida.nomeDeQuemDecidiu === null ? null : { id: lida.decididaPor, nome: lida.nomeDeQuemDecidiu },
     justificativa: lida.justificativa,
+    ...(discursivas === undefined ? {} : { discursivas }),
   }
 }
 
@@ -47,7 +58,10 @@ export class EntregaService {
   async list(consulta: EntregasQuery): Promise<ListaDeEntregasResponse> {
     const linhas = await new EntregaRepository(this.banco).list({ ...consulta, ...(consulta.turmaId === undefined ? {} : { turmaId: consulta.turmaId.toLowerCase() }) })
     const { itens, proxima } = paginar(linhas, consulta.limite)
-    return listaDeEntregasResponseSchema.parse({ itens: itens.map(paraATela), ...(proxima === undefined ? {} : { proxima }) })
+    // Uma consulta agregada para a página inteira, só das entregas pendentes de lote com discursiva: nenhuma leitura por entrega (regra 80, item 8).
+    const aplicacoes = itens.flatMap((lida) => (lida.estado === 'pendente' && lida.tipo === 'lote_de_correcao' && lida.atividadeAplicadaId !== null && (lida.discursivasDoLote ?? 0) > 0 ? [lida.atividadeAplicadaId] : []))
+    const pendentes = await new CorrecaoRepository(this.banco).pendentesPorAplicacao(aplicacoes)
+    return listaDeEntregasResponseSchema.parse({ itens: itens.map((lida) => paraATela(lida, pendentes)), ...(proxima === undefined ? {} : { proxima }) })
   }
 
   /**
@@ -86,6 +100,7 @@ export class EntregaService {
       if (gravada === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
       return gravada
     })
-    return entregaResponseSchema.parse(paraATela(decidida))
+    // Decidida: o lote já não espera ninguém, e `discursivasDaEntrega` só conta `pendentes` na entrega pendente.
+    return entregaResponseSchema.parse(paraATela(decidida, new Map()))
   }
 }

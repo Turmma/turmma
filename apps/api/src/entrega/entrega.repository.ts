@@ -20,6 +20,9 @@ export interface EntregaLida {
   readonly decididaPor: string | null
   readonly nomeDeQuemDecidiu: string | null
   readonly justificativa: string | null
+  /** O conteúdo da atividade do lote em número: quantas objetivas e quantas discursivas. Nulos fora do lote de correção de atividade com conteúdo de atividade. */
+  readonly objetivasDoLote: number | null
+  readonly discursivasDoLote: number | null
 }
 
 /** A versão adaptada que acabou de nascer, e que a entrega segura até a aprovação. */
@@ -70,6 +73,9 @@ export class EntregaRepository {
         decididaPor: entrega.decididaPor,
         nomeDeQuemDecidiu: usuario.nome,
         justificativa: entrega.justificativa,
+        // Só o tamanho das listas do conteúdo: o enunciado, a rubrica e o texto de ninguém saem daqui (14.0).
+        objetivasDoLote: sql<number | null>`case when jsonb_typeof(${artefatoDoLote.conteudo} -> 'questoes') = 'array' then jsonb_array_length(${artefatoDoLote.conteudo} -> 'questoes') end`,
+        discursivasDoLote: sql<number | null>`case when jsonb_typeof(${artefatoDoLote.conteudo} -> 'discursivas') = 'array' then jsonb_array_length(${artefatoDoLote.conteudo} -> 'discursivas') end`,
       })
       .from(entrega)
       .leftJoin(artefato, and(eq(artefato.escolaId, entrega.escolaId), eq(artefato.anoLetivoId, entrega.anoLetivoId), eq(artefato.id, entrega.artefatoId)))

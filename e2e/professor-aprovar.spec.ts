@@ -1,13 +1,16 @@
+import type { Page } from '@playwright/test'
+import type { CorrecaoDoLoteResponse, QuestaoParaCorrigir, RespostasDiscursivasResponse } from '../packages/shared/src/index.ts'
 import { MENSAGENS_DE_ERRO } from '../packages/shared/src/errors/messages.ts'
-import { ALUNOS_DO_LOTE, apiError, gate, QUEM_DECIDE } from './support/assistente.ts'
-import { abrirNavegacao, entrarPorEmail, esperarNovaConversa, lateral, SIGN_IN_TIMEOUT_MS, secoes } from './support/casca.ts'
+import { ALUNOS_DO_LOTE, apiError, entregaDoLote, gate, mockAssistenteApi, QUEM_DECIDE, type AssistenteApiMock } from './support/assistente.ts'
+import { abrirNavegacao, entrarPelaApiSemMedirAPrimeiraCarga, entrarPorEmail, esperarNovaConversa, lateral, SIGN_IN_TIMEOUT_MS, secoes } from './support/casca.ts'
 import { queryCache, semAcessosDaConta } from './support/query-cache.ts'
 import { principal } from './support/professor-flow.ts'
 import { expect, test } from './support/profiles.ts'
 import { abrirODestaque, fecharOPainel, painelDoDestaque } from './support/professor/aprovar.ts'
 import { activate, comLote, entrar, irPara, SCREEN_TIMEOUT_MS, recarregar } from './support/professor/scenario.ts'
-import { confirmarVinculosNoBanco, criarAlocacaoDoProfessor, criarProfessoraNaEscola, encerrarSessoesDoUsuario } from './support/seed.ts'
+import { confirmarVinculosNoBanco, criarAlocacaoDoProfessor, criarEquipeComSenha, criarProfessoraNaEscola, encerrarSessoesDoUsuario, type EquipeDeTeste } from './support/seed.ts'
 import { horizontalOverflow, larguraExcedenteDoDialogo, seriousViolations } from './support/checks.ts'
+import { randomUUID } from 'node:crypto'
 
 /**
  * Aprovar a correção (11.5, A3, pacote W; telas do professor, 14.0). Separado de `professor-turma.spec.ts` pela 2.5. Nos dois
@@ -369,5 +372,275 @@ test.describe('aprovar a correção (11.5)', () => {
     await recarregar(page)
     await expect(principal(page)).toContainText('Esta correção já foi decidida. A decisão está em “O que o Assistente fez”, pelo sino.', { timeout: SCREEN_TIMEOUT_MS })
     await expect(page.getByText(/Seu time/)).toHaveCount(0)
+  })
+})
+
+/** A professora entra pela API já na tela Aprovar do lote que `preparar` semeou (devolve o id da aplicação): o login pela tela tem os casos dele, e com o argon2 e a CPU ×4 do perfil não cabe nos 15 s do portão. */
+async function entrarNaAprovacao(
+  page: Page,
+  preparar: (api: AssistenteApiMock, turmaId: string) => string,
+): Promise<{ readonly api: AssistenteApiMock; readonly professora: EquipeDeTeste; readonly atividadeId: string }> {
+  const api = await mockAssistenteApi(page)
+  const professora = await criarEquipeComSenha()
+  const atividadeId = preparar(api, randomUUID())
+  await entrarPelaApiSemMedirAPrimeiraCarga(page, professora, `/professor/aprovar/${atividadeId}`, async () => expect(page.getByRole('heading', { level: 1, name: 'Revisar a correção' })).toBeVisible({ timeout: SCREEN_TIMEOUT_MS }))
+  return { api, professora, atividadeId }
+}
+
+/**
+ * As discursivas na tela Aprovar (discursiva-e-redacao, 14.0; RF11, RF15, RF16; `cenarios.md` §1): o "Faltam N" junto do botão, o diálogo com as contas, o erro que não aprova, a redação sem "0 de 0", e "Rever correção".
+ * A API é a simulada na página (`support/assistente.ts`); a sessão e a turma são de verdade. **A IA não aparece em nada que é da discursiva** (D55): nenhum nível vem marcado, e a tela não diz nota, conceito nem pontuação.
+ */
+const REF_DA_CAMILA = 'c'.repeat(32)
+const REF_EM_BRANCO = 'd'.repeat(32)
+const CAMILA = { id: randomUUID(), nome: 'Camila Discursiva Sintética' }
+const QUESTAO_DISCURSIVA: QuestaoParaCorrigir = {
+  formato: 'discursiva',
+  enunciado: 'Explique, com as suas palavras, o balanceamento de uma equação.',
+  limiteDeCaracteres: 800,
+  rubrica: { criterios: [{ nome: 'Clareza', niveis: [{ nome: '0', descricao: 'Não explica.' }, { nome: '1', descricao: 'Explica.' }] }] },
+}
+
+type LoteComDiscursivas = { readonly pendentes: Readonly<Record<string, number>>; readonly estado?: 'pendente' | 'aprovada'; readonly semObjetivas?: boolean }
+
+/** O lote da `comLote`, com as discursivas: as contas do servidor (`discursivasPendentes`, `discursivas`) e a lista de entregas com a contagem dela. */
+function comDiscursivas(api: AssistenteApiMock, turmaId: string, { pendentes, estado = 'pendente', semObjetivas = false }: LoteComDiscursivas): { atividadeId: string; entregaId: string } {
+  const { atividadeId } = comLote(api, turmaId)
+  const base = api.correcoes.get(atividadeId)
+  if (base === undefined) throw new Error('faltou o lote')
+  const faltam = Object.values(pendentes).reduce((soma, quantas) => soma + quantas, 0)
+  const aberto = base.destaques.map((destaque) => ({ ...destaque, abertoEm: '2026-10-05T14:10:00.000Z' }))
+  const doLote: CorrecaoDoLoteResponse = {
+    ...base,
+    ...(semObjetivas ? { resumo: { ...base.resumo, corrigidos: 0, questoes: 0, mediaDeAcertos: 0, distribuicao: [], porHabilidade: [], porQuestao: [] }, destaques: [], outras: [], destaquesAbertos: 0 } : { destaques: aberto, destaquesAbertos: aberto.length }),
+    entrega: { ...base.entrega, estado },
+    podeAprovar: estado === 'pendente' && faltam === 0,
+    discursivasPendentes: pendentes,
+    discursivas: { corrigidas: 12, emBranco: 2, cega: true, corrigidasPor: [{ id: randomUUID(), nome: 'Helena Discursiva' }] },
+  }
+  api.correcoes.set(atividadeId, doLote)
+  const decidida = estado === 'aprovada' ? { decididaEm: '2026-10-05T15:00:00.000Z', decididaPor: QUEM_DECIDE } : {}
+  api.entregas = [{ ...entregaDoLote(doLote, turmaId), ...decidida, discursivas: { objetivas: semObjetivas ? 0 : 2, pendentes: faltam } }]
+  return { atividadeId, entregaId: doLote.entrega.id }
+}
+
+/** A leitura de cada discursiva do lote: uma resposta corrigida e aprovada da Camila e uma em branco, com o nome só quando o lote já foi revelado. */
+function semearAsRespostas(api: AssistenteApiMock, atividadeId: string, numeros: readonly number[]): void {
+  for (const numero of numeros) {
+    const respostas: RespostasDiscursivasResponse['respostas'] = [
+      { ref: REF_DA_CAMILA, ordem: 1, texto: 'Texto sintético da resposta.', emBranco: false, correcao: { niveis: [1], devolutiva: 'Explicou bem.', corrigidaEm: '2026-10-05T14:00:00.000Z', aprovada: true }, aluno: CAMILA },
+      { ref: REF_EM_BRANCO, ordem: 2, texto: '', emBranco: true },
+    ]
+    api.discursivas.set(`${atividadeId}:${String(numero)}`, { cega: true, revelada: true, questao: QUESTAO_DISCURSIVA, respostas })
+  }
+}
+
+test.describe('aprovar a correção com discursivas (14.0)', () => {
+  test('"Faltam N" junto do botão desligado; corrigidas todas, o diálogo traz as contas e o foco volta ao botão', async ({ page, hasTouch }) => {
+    const { api, atividadeId } = await entrarNaAprovacao(page, (simulada, turma) => comDiscursivas(simulada, turma, { pendentes: { '3': 2, '4': 1 } }).atividadeId)
+
+    const barra = page.getByRole('group', { name: 'Aprovação do lote' })
+    const aprovar = barra.getByRole('button', { name: 'Aprovar 28 correções' })
+    await expect(barra.locator('[data-discursivas-que-faltam]')).toHaveText('Faltam 3 discursivas.', { timeout: SCREEN_TIMEOUT_MS })
+    await expect(aprovar).toBeDisabled()
+    await expect(aprovar).toHaveAccessibleDescription(/Faltam 3 discursivas\./)
+    await expect(principal(page).getByRole('region', { name: 'Questões discursivas' })).toContainText('Questão 3 · Faltam 2 respostas')
+    expect(await horizontalOverflow(page)).toBe(0)
+    expect(await seriousViolations(page)).toEqual([])
+    expect(await principal(page).innerText()).not.toMatch(VOCABULARIO_PROIBIDO)
+
+    // A professora corrige o que faltava: o lote que a API devolve agora libera o botão, e a barra deixa de falar em discursiva.
+    const lote = api.correcoes.get(atividadeId)
+    if (lote === undefined) throw new Error('faltou o lote')
+    api.correcoes.set(atividadeId, { ...lote, discursivasPendentes: { '3': 0, '4': 0 }, podeAprovar: true })
+    await recarregar(page)
+    await expect(aprovar).toBeEnabled({ timeout: SCREEN_TIMEOUT_MS })
+    await expect(barra.locator('[data-discursivas-que-faltam]')).toHaveCount(0)
+
+    // O diálogo diz o que a tela leu do servidor, e o teclado o fecha devolvendo o foco ao botão que o abriu.
+    await activate(aprovar, hasTouch)
+    const dialogo = page.getByRole('alertdialog', { name: 'Aprovar 28 correções' })
+    await expect(dialogo).toContainText('Discursivas corrigidas')
+    await expect(dialogo).toContainText('Discursivas em branco')
+    await expect(dialogo).toContainText('Sim, todas sem o nome do aluno')
+    await expect(dialogo).toContainText('Helena Discursiva')
+    await expect(dialogo).toContainText('os níveis e a devolutiva que você escreveu chegam aos alunos da turma')
+    expect(await larguraExcedenteDoDialogo(page)).toBe(0)
+    if (!hasTouch) {
+      await page.keyboard.press('Escape')
+      await expect(dialogo).toBeHidden()
+      await expect(aprovar).toBeFocused()
+      await activate(aprovar, hasTouch)
+    }
+  })
+
+  test('a falha que a tela não conhece diz que nada foi publicado: o lote segue pendente, e o botão de confirmar volta a servir', async ({ page, hasTouch }) => {
+    const { api, atividadeId } = await entrarNaAprovacao(page, (simulada, turma) => comDiscursivas(simulada, turma, { pendentes: { '3': 0 } }).atividadeId)
+    const aprovar = page.getByRole('group', { name: 'Aprovação do lote' }).getByRole('button', { name: 'Aprovar 28 correções' })
+    await expect(aprovar).toBeEnabled({ timeout: SCREEN_TIMEOUT_MS })
+    const segura = gate()
+    api.trocar('aprovarLote', async () => {
+      await segura.aberta
+      return apiError(500, 'ERRO_INTERNO')
+    })
+    await activate(aprovar, hasTouch)
+    const dialogo = page.getByRole('alertdialog', { name: 'Aprovar 28 correções' })
+    await activate(dialogo.getByRole('button', { name: 'Aprovar 28 correções' }), hasTouch)
+    // Com o pedido no ar (D56): nada aparece como aprovado antes da resposta, e o lote segue pendente.
+    await expect(dialogo.getByRole('button', { name: 'Aprovando…' })).toBeDisabled()
+    await expect(page.locator('[data-situacao-do-lote="pendente"]')).toBeVisible()
+    await expect(page.locator('[data-situacao-do-lote="aprovada"]')).toHaveCount(0)
+    await expect(page.getByRole('group', { name: 'Aprovação do lote' })).toBeAttached()
+    await expect(page.getByText('Validação registrada')).toHaveCount(0)
+    segura.abrir()
+    await expect(dialogo).toContainText('Não foi possível aprovar. Nada foi publicado. Tente de novo em instantes.', { timeout: SCREEN_TIMEOUT_MS })
+    await expect(page.locator('[data-situacao-do-lote="pendente"]')).toBeVisible()
+    expect(api.correcoes.get(atividadeId)?.entrega.estado).toBe('pendente')
+    await expect(dialogo.getByRole('button', { name: 'Aprovar 28 correções' })).toBeEnabled()
+  })
+
+  test('a redação, sem objetiva: nenhum "0 de 0", nenhum resumo de acerto, nenhuma assinatura nem selo de IA; a correção é da professora', async ({ page, hasTouch }) => {
+    await entrarNaAprovacao(page, (simulada, turma) => comDiscursivas(simulada, turma, { pendentes: { '1': 0 }, semObjetivas: true }).atividadeId)
+    await expect(page.getByRole('heading', { level: 1, name: 'Revisar a correção' })).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+    const barra = page.getByRole('group', { name: 'Aprovação do lote' })
+    await expect(barra.getByRole('button', { name: 'Aprovar 12 correções' })).toBeEnabled({ timeout: SCREEN_TIMEOUT_MS })
+    const texto = await principal(page).innerText()
+    expect(texto).not.toContain('0 de 0')
+    expect(texto).not.toContain('Acerto médio')
+    expect(texto).not.toContain('Assistente · correção de objetiva')
+    expect(texto).not.toMatch(VOCABULARIO_PROIBIDO)
+    await expect(principal(page)).toContainText('Você corrigiu as discursivas, resposta por resposta.')
+    await expect(principal(page).locator('[data-selo-ia]')).toHaveCount(0)
+    await expect(page.getByRole('tab')).toHaveCount(0)
+    expect(texto).not.toContain('Destaques abertos')
+    // A tela Aprovar é um documento que rola (desde a 11.5), então a página não "não rola": o que se mede é a barra presa à janela, com o botão à vista, a 1366 × 768 e a 360 px.
+    const caixa = await barra.getByRole('button', { name: /^Aprovar/ }).boundingBox()
+    expect((caixa?.y ?? -1) + (caixa?.height ?? 0), 'o botão de aprovar está dentro da janela').toBeLessThanOrEqual(page.viewportSize()?.height ?? 0)
+    expect(caixa?.height ?? 0, 'alvo de toque').toBeGreaterThanOrEqual(44)
+    expect(await horizontalOverflow(page)).toBe(0)
+    expect(await seriousViolations(page)).toEqual([])
+    await activate(barra.getByRole('button', { name: /^Aprovar/ }), hasTouch)
+    const dialogo = page.getByRole('alertdialog')
+    await expect(dialogo).toContainText('Os níveis e a devolutiva que você escreveu chegam aos alunos da turma.')
+    await expect(dialogo).not.toContainText('diagnóstico por habilidade')
+    await expect(dialogo).not.toContainText('0 de 0')
+  })
+
+  test('"Rever correção": a confirmação antes de qualquer pedido, o foco de volta ao botão, e só então a reabertura; a lista relida depois já é a do lote pendente (recomeço 4)', async ({ page, hasTouch }) => {
+    const { api, atividadeId } = await entrarNaAprovacao(page, (simulada, turma) => {
+      const { atividadeId } = comDiscursivas(simulada, turma, { pendentes: { '3': 0 }, estado: 'aprovada' })
+      semearAsRespostas(simulada, atividadeId, [3])
+      return atividadeId
+    })
+    // A reabertura, como a API: a resposta volta a esperar, e o lote substituto nasce pendente com uma discursiva por corrigir.
+    api.trocar('corrigirDiscursiva', ({ corpo }) => {
+      const lote = api.correcoes.get(atividadeId)
+      if (lote === undefined) return apiError(404, 'NAO_ENCONTRADO')
+      const reaberto: CorrecaoDoLoteResponse = { ...lote, entrega: { ...lote.entrega, estado: 'pendente' }, discursivasPendentes: { '3': 1 }, podeAprovar: false }
+      api.correcoes.set(atividadeId, reaberto)
+      api.entregas = [{ ...entregaDoLote(reaberto, api.entregas[0]?.turmaId ?? ''), discursivas: { objetivas: 2, pendentes: 1 } }]
+      expect((corpo as { reabrir?: boolean }).reabrir).toBe(true)
+      return { status: 200, corpo: { ref: REF_DA_CAMILA, correcao: { niveis: [1], devolutiva: 'Explicou bem.', corrigidaEm: '2026-10-05T14:00:00.000Z', aprovada: false }, aluno: CAMILA } }
+    })
+    const areaDeRever = principal(page).getByRole('region', { name: 'Rever correção' })
+    await expect(areaDeRever).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+    await expect(page.getByRole('group', { name: 'Aprovação do lote' })).toHaveCount(0)
+    // A lista da questão só é lida quando a professora a abre.
+    expect(api.pedidosEm(/respostas$/)).toHaveLength(0)
+    await activate(areaDeRever.getByRole('button', { name: /Questão 3/ }), hasTouch)
+    const rever = areaDeRever.getByRole('button', { name: 'Rever correção de Camila Discursiva Sintética, questão 3' })
+    await expect(rever).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+    expect((await rever.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect(areaDeRever.getByRole('button', { name: 'Rever correção de Resposta 2, questão 3' })).toBeVisible()
+    expect(await horizontalOverflow(page)).toBe(0)
+    expect(await seriousViolations(page)).toEqual([])
+
+    await activate(rever, hasTouch)
+    const dialogo = page.getByRole('alertdialog', { name: 'Rever correção' })
+    await expect(dialogo).toContainText('Camila Discursiva Sintética')
+    await expect(dialogo).toContainText('Segue lendo a versão anterior até você aprovar de novo')
+    await expect(dialogo).toContainText('Volta a esperar a sua aprovação')
+    expect(api.pedidosEm(/respostas\/[0-9a-f]{32}$/)).toHaveLength(0)
+    if (!hasTouch) {
+      await page.keyboard.press('Escape')
+      await expect(dialogo).toBeHidden()
+      await expect(rever).toBeFocused()
+      expect(api.pedidosEm(/respostas\/[0-9a-f]{32}$/)).toHaveLength(0)
+      await activate(rever, hasTouch)
+    }
+    await activate(dialogo.getByRole('button', { name: 'Reabrir a correção' }), hasTouch)
+    await expect(dialogo).toBeHidden({ timeout: SCREEN_TIMEOUT_MS })
+    expect(api.pedidosEm(/respostas\/[0-9a-f]{32}$/)).toHaveLength(1)
+    // O lote relido é o pendente: a seção de rever sai, a barra volta com "Falta 1 discursiva", e o aviso diz o que acontece com o aluno.
+    await expect(page.getByRole('group', { name: 'Aprovação do lote' }).locator('[data-discursivas-que-faltam]')).toHaveText('Falta 1 discursiva.', { timeout: SCREEN_TIMEOUT_MS })
+    await expect(areaDeRever).toHaveCount(0)
+    await expect(principal(page).getByRole('status').filter({ hasText: 'Correção reaberta. O aluno segue lendo a versão anterior' })).toBeVisible()
+  })
+
+  test('recomeço (1): a outra professora, na mesma aba, não encontra a correção nem os nomes da primeira', async ({ page, hasTouch }) => {
+    const { api, professora, atividadeId } = await entrarNaAprovacao(page, (simulada, turma) => {
+      const { atividadeId } = comDiscursivas(simulada, turma, { pendentes: { '3': 0 }, estado: 'aprovada' })
+      semearAsRespostas(simulada, atividadeId, [3])
+      return atividadeId
+    })
+    const areaDeRever = principal(page).getByRole('region', { name: 'Rever correção' })
+    await activate(areaDeRever.getByRole('button', { name: /Questão 3/ }), hasTouch)
+    await expect(areaDeRever.getByRole('button', { name: 'Rever correção de Camila Discursiva Sintética, questão 3' })).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+
+    const segunda = await criarProfessoraNaEscola(professora)
+    await abrirNavegacao(page, hasTouch)
+    await activate(lateral(page).getByRole('button', { name: 'Sair' }), hasTouch)
+    await expect(page).toHaveURL(/\/entrar$/, { timeout: SIGN_IN_TIMEOUT_MS })
+    api.correcoes.delete(atividadeId)
+    api.discursivas.clear()
+    await entrarPorEmail(page, segunda, hasTouch)
+    await esperarNovaConversa(page, segunda.nome)
+    await irPara(page, `/professor/aprovar/${atividadeId}`)
+    await expect(page.getByText('Esta correção não está disponível')).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+    await expect(page.locator('body')).not.toContainText(CAMILA.nome)
+    const cache = JSON.stringify(await queryCache(page))
+    for (const rastro of [CAMILA.nome, CAMILA.id, REF_DA_CAMILA]) expect(cache).not.toContain(rastro)
+  })
+
+  test('recomeço (2): o mesmo endereço colado de novo abre o lote sem diálogo aberto e com as questões recolhidas', async ({ page, hasTouch }) => {
+    const { api, professora, atividadeId } = await entrarNaAprovacao(page, (simulada, turma) => {
+      const { atividadeId } = comDiscursivas(simulada, turma, { pendentes: { '3': 0 }, estado: 'aprovada' })
+      semearAsRespostas(simulada, atividadeId, [3])
+      return atividadeId
+    })
+    const areaDeRever = principal(page).getByRole('region', { name: 'Rever correção' })
+    await activate(areaDeRever.getByRole('button', { name: /Questão 3/ }), hasTouch)
+    await activate(areaDeRever.getByRole('button', { name: 'Rever correção de Camila Discursiva Sintética, questão 3' }), hasTouch)
+    await expect(page.getByRole('alertdialog', { name: 'Rever correção' })).toBeVisible()
+    await irPara(page, '/professor/nova-conversa')
+    await esperarNovaConversa(page, professora.nome)
+    await irPara(page, `/professor/aprovar/${atividadeId}`)
+    await expect(principal(page).getByRole('region', { name: 'Rever correção' })).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    await expect(principal(page).getByRole('button', { name: /Questão 3/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(api.pedidosEm(/respostas\/[0-9a-f]{32}$/)).toHaveLength(0)
+  })
+
+  test('recomeço (3): a aprovação atrasada, depois de a professora sair da tela, não a leva a lugar nenhum e sai uma vez só', async ({ page, hasTouch }) => {
+    const segura = gate()
+    const { api, professora } = await entrarNaAprovacao(page, (simulada, turma) => comDiscursivas(simulada, turma, { pendentes: { '3': 0 } }).atividadeId)
+    api.trocar('aprovarLote', async (pedido) => {
+      await segura.aberta
+      return api.responder('aprovarLote', pedido)
+    })
+    const aprovar = page.getByRole('group', { name: 'Aprovação do lote' }).getByRole('button', { name: 'Aprovar 28 correções' })
+    await expect(aprovar).toBeEnabled({ timeout: SCREEN_TIMEOUT_MS })
+    await activate(aprovar, hasTouch)
+    const dialogo = page.getByRole('alertdialog', { name: 'Aprovar 28 correções' })
+    await activate(dialogo.getByRole('button', { name: 'Aprovar 28 correções' }), hasTouch)
+    await expect(dialogo.getByRole('button', { name: 'Aprovando…' })).toBeDisabled()
+    await irPara(page, '/professor/nova-conversa')
+    await esperarNovaConversa(page, professora.nome)
+    const respondeu = page.waitForResponse((resposta) => new URL(resposta.url()).pathname.endsWith('/aprovar-lote'))
+    segura.abrir()
+    await respondeu
+    await expect(page).toHaveURL(/\/professor\/nova-conversa$/)
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    expect(api.pedidosEm(/aprovar-lote$/)).toHaveLength(1)
   })
 })

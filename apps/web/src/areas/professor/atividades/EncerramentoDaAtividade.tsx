@@ -9,7 +9,7 @@ import { ConfirmDialog } from '../../../components/ui/overlays/ConfirmDialog'
 import { errorText } from '../../../components/error-text'
 import { folhasQueryOptions } from '../prova-no-papel/api'
 import { textoDosSemFolha } from '../prova-no-papel/painel-no-papel'
-import { EFEITO_DE_ENCERRAR, EFEITO_DE_ENCERRAR_NO_PAPEL, ROTULO_DE_ENCERRAR_E_CORRIGIR, textoDeAlunos } from './aprovar'
+import { efeitoDeEncerrar, EFEITO_DE_ENCERRAR_NO_PAPEL, ROTULO_DE_ENCERRAR_E_CORRIGIR, textoDeAlunos } from './aprovar'
 
 interface PropsDoEncerramento {
   readonly aplicada: AtividadeAplicada
@@ -31,7 +31,7 @@ function useAvisoDeQuemAindaFaz(aplicada: AtividadeAplicada, aberto: boolean): s
 }
 
 /** O que muda do texto entre a prova com relógio e a no papel: o botão e o diálogo, a linha da participação e o que acontece ao encerrar. */
-const TEXTOS_DA_ONLINE = { rotulo: 'Encerrar a atividade', participacao: 'Já enviaram', efeito: EFEITO_DE_ENCERRAR } as const
+const ROTULOS_DA_ONLINE = { rotulo: 'Encerrar a atividade', participacao: 'Já enviaram' } as const
 const TEXTOS_DO_PAPEL = { rotulo: ROTULO_DE_ENCERRAR_E_CORRIGIR, participacao: 'Com respostas', efeito: EFEITO_DE_ENCERRAR_NO_PAPEL } as const
 
 /**
@@ -63,7 +63,8 @@ export function EncerramentoDaAtividade({ aplicada, nomeDaTurma, focoDeReserva }
   const [aberto, definirAberto] = useState<AtividadeAplicada | undefined>(undefined)
   const decidindo = useRef(false)
   const noPapel = aplicada.modo === 'papel_foto'
-  const textos = noPapel ? TEXTOS_DO_PAPEL : TEXTOS_DA_ONLINE
+  // O que acontece ao encerrar depende de a atividade ter objetiva: sem nenhuma, o Assistente não corrige nada (14.0; D55).
+  const textos = noPapel ? TEXTOS_DO_PAPEL : { ...ROTULOS_DA_ONLINE, efeito: efeitoDeEncerrar(aplicada) }
   const avisoDaOnline = useAvisoDeQuemAindaFaz(aplicada, aberto !== undefined)
   const avisoDoPapel = useAvisoDeQuemFicaSemFolha(aplicada, aberto !== undefined)
   const aviso = noPapel ? avisoDoPapel : avisoDaOnline

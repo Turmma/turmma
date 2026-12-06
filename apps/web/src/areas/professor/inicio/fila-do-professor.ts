@@ -3,6 +3,7 @@ import { useInfiniteQuery, useQueries, useQuery, useQueryClient, type InfiniteDa
 import { useState } from 'react'
 import { ApiError } from '../../../api/client'
 import { entregasPendentesQueryOptions } from '../artefatos/api/entregas'
+import { textoDasDiscursivasQueEsperam } from '../artefatos/entregas'
 import { contagemDePedidosQueryOptions, type ContagemDePedidos } from '../../../api/pedidos'
 import { meusVinculosQueryOptions } from '../comum/api/vinculos'
 import { caminhoDaCorrecaoDoProfessor, caminhoDaTurmaDoProfessor, PROFESSOR_ROUTES } from '../../../paths'
@@ -92,6 +93,15 @@ export function turmasConfirmadas(vinculos: readonly Vinculo[]): readonly { read
   return [...porId].map(([turmaId, nome]) => ({ turmaId, nome })).sort((a, b) => porNome(a.nome, b.nome))
 }
 
+/**
+ * O detalhe da correção para revisar: o título da atividade e, com discursiva esperando, quantas (discursiva-e-redacao, 14.0). **Sem `contador`**: o cartão da turma conta o item uma vez, e a soma das discursivas de várias atividades diria "37" onde a professora
+ * tem duas correções para abrir.
+ */
+function detalheDoLote(entrega: Pick<Entrega, 'titulo' | 'discursivas'>): string {
+  const pendentes = entrega.discursivas?.pendentes ?? 0
+  return pendentes === 0 ? entrega.titulo : `${entrega.titulo} · ${textoDasDiscursivasQueEsperam(pendentes)}`
+}
+
 function itensDeEntrega(entregas: readonly Entrega[], nomes: Readonly<Record<string, string>>): ItemDaFilaDoProfessor[] {
   return entregas
     .filter((entrega) => entrega.estado === 'pendente')
@@ -105,7 +115,7 @@ function itensDeEntrega(entregas: readonly Entrega[], nomes: Readonly<Record<str
           grupo,
           turmaId: entrega.turmaId,
           titulo: 'Correção para revisar',
-          detalhe: entrega.titulo,
+          detalhe: detalheDoLote(entrega),
           urgente: false,
           // O lote sem atividade aplicada (o contrato admite `null`) não tem tela de correção: a decisão fica no Assistente.
           para: entrega.atividadeAplicadaId === null ? PROFESSOR_ROUTES.timeDoAssistente : caminhoDaCorrecaoDoProfessor(entrega.atividadeAplicadaId),

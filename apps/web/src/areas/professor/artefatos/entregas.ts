@@ -1,5 +1,6 @@
 import { FUNCOES, NOME_DO_TIPO_DE_ENTREGA, ROTULOS_DA_ADAPTACAO, TAMANHO_MAXIMO_DA_JUSTIFICATIVA, TAMANHO_MINIMO_DA_JUSTIFICATIVA, type AdaptacaoAplicada, type Entrega } from '@educa/shared'
 import type { Aprovacao } from '../../../components/ui/ai/approval'
+import { formatNumber } from '../../../format'
 
 /**
  * O que a tela diz de uma entrega (glossário, "Entrega"; regra 70, item 3): a situação dela diante da aprovação, o que
@@ -40,14 +41,30 @@ function daTurma(nomeDaTurma: string | undefined): string {
   return nomeDaTurma === undefined ? '' : ` da turma ${nomeDaTurma}`
 }
 
+/** "1 discursiva espera a sua correção", "3 discursivas esperam a sua correção": só a contagem que a lista de entregas traz (`discursivas.pendentes`), nunca aluno. */
+export function textoDasDiscursivasQueEsperam(pendentes: number): string {
+  return pendentes === 1 ? '1 discursiva espera a sua correção' : `${formatNumber(pendentes)} discursivas esperam a sua correção`
+}
+
 /**
  * O que o Assistente diz da entrega, no balão de "O que o Assistente fez": o que fez, e o que falta para valer. Só o trabalho, sem
  * número de aluno nem nome: o detalhe abre na tela da própria entrega.
+ *
+ * **O Assistente só diz que corrigiu o que corrigiu** (discursiva-e-redacao, 14.0; D55; Tech Spec §4, "Como a contagem chega à fala e à fila"): com discursiva, a fala diz que as objetivas são dele e quantas discursivas esperam a professora; na atividade sem objetiva
+ * (a redação), ele não diz que corrigiu.
  */
-export function falaDaEntrega(entrega: Pick<Entrega, 'tipo' | 'titulo'>, nomeDaTurma: string | undefined): string {
+export function falaDaEntrega(entrega: Pick<Entrega, 'tipo' | 'titulo' | 'discursivas'>, nomeDaTurma: string | undefined): string {
   // O título da entrega de adaptação é o da própria versão adaptada (a API o devolve assim), e já diz o que ela é.
   if (entrega.tipo === 'versao_adaptada') return `Preparei "${entrega.titulo}"${daTurma(nomeDaTurma)}. Esta versão adaptada só pode ir aos alunos depois que você aprovar.`
-  return `Corrigi "${entrega.titulo}"${daTurma(nomeDaTurma)}. O diagnóstico só chega aos alunos depois que você revisar os destaques e aprovar.`
+  const discursivas = entrega.discursivas
+  if (discursivas === undefined) return `Corrigi "${entrega.titulo}"${daTurma(nomeDaTurma)}. O diagnóstico só chega aos alunos depois que você revisar os destaques e aprovar.`
+  if (discursivas.objetivas === 0) {
+    if (discursivas.pendentes === 0) return `As discursivas de "${entrega.titulo}"${daTurma(nomeDaTurma)} estão corrigidas. Nada chega aos alunos antes da sua aprovação.`
+    return `"${entrega.titulo}"${daTurma(nomeDaTurma)} encerrou. ${textoDasDiscursivasQueEsperam(discursivas.pendentes)}. Nada chega aos alunos antes da sua aprovação.`
+  }
+  const objetivas = `Corrigi as questões objetivas de "${entrega.titulo}"${daTurma(nomeDaTurma)}.`
+  if (discursivas.pendentes === 0) return `${objetivas} O diagnóstico só chega aos alunos depois que você revisar os destaques e aprovar.`
+  return `${objetivas} ${textoDasDiscursivasQueEsperam(discursivas.pendentes)}. O diagnóstico só chega aos alunos depois que você corrigir as discursivas, revisar os destaques e aprovar.`
 }
 
 /**

@@ -227,7 +227,11 @@ não existe.
 - **Da X3 em diante, o que espera o professor mora no sino** (D80): uma fila só, em que cada item
   diz o que foi feito e **o que está esperando**: "Correção para revisar", com o título da
   atividade e a turma, e na conversa do Assistente: `Corrigi "Atividade de estequiometria" da
-  turma 7ºA. O diagnóstico só chega aos alunos depois que você revisar os destaques e aprovar.` Os
+  turma 7ºA. O diagnóstico só chega aos alunos depois que você revisar os destaques e aprovar.` Com
+  discursivas (discursiva-e-redacao, 14.0), a fala diz quantas esperam a correção da professora, e na
+  redação o Assistente não diz que corrigiu: os textos estão na Tech Spec da funcionalidade, §4
+  ("Como a contagem chega à fala e à fila"), e o item do sino leva `· N discursivas esperam a sua
+  correção` no detalhe. Os
   itens são quatro (correção para revisar, versão adaptada para decidir, pedidos de nome da turma
   e turma para confirmar), sem nome de aluno. O número do sino é o tamanho da fila; sem item, sem
   número. **Nada do que estava em "Seu time" some**
@@ -419,7 +423,7 @@ conversa (regra 50, item 10; D34).
 **Atividades** lista as atividades aplicadas à turma, uma linha por atividade, a mais nova primeiro: o ícone da
 ferramenta, o título, a situação ("N de M enviaram") e o selo do estado em texto. Os estados são Aberta,
 Correção para revisar, Correção aprovada, Correção rejeitada e Sem correção (ninguém abriu a atividade, ou a
-coordenação suspendeu a função). Atividade é só objetiva (D55). Com mais de oito linhas, o filtro "Todas ·
+coordenação suspendeu a função). A atividade pode ter discursiva, e a correção dela é da professora, resposta por resposta (D55; Tela "Corrigir", §1.10). Com mais de oito linhas, o filtro "Todas ·
 Abertas · Para revisar · Encerradas", que é da aba e não vai ao endereço. A ação da aba, "Aplicar uma
 atividade", leva a Criados já filtrado pela turma e pelo tipo; sem atividade, o convite mora no vazio, um só.
 
@@ -707,7 +711,7 @@ no lugar de "Você respondeu" e "Enviada em".
 
 ### 1.10 Discursiva e redação (F6c, tarefas 11.0 a 15.0)
 
-A seção 1.9 é do papel; esta é a das telas da discursiva e da redação (D55), escritas pelo `cenarios.md` §6. **A tarefa 11.0 constrói o primeiro bloco** (escrever à mão, o editor e o aplicar), **a 12.0 constrói a Parte A**, a do aluno que responde, e **a 13.0 constrói a Parte B**, a da professora que corrige questão por questão; o resumo "Faltam N", o diálogo e "Rever correção" são das tarefas seguintes, que conferem esta seção contra a tela que fizeram. Em nenhuma tela a IA escreve, corrige, avalia ou propõe nada sobre o texto do aluno: **nenhum campo
+A seção 1.9 é do papel; esta é a das telas da discursiva e da redação (D55), escritas pelo `cenarios.md` §6. **A tarefa 11.0 constrói o primeiro bloco** (escrever à mão, o editor e o aplicar), **a 12.0 constrói a Parte A**, a do aluno que responde, e **a 13.0 constrói a Parte B**, a da professora que corrige questão por questão; **a 14.0 constrói a Parte C**, a de Aprovar com discursivas: o "Faltam N", o diálogo e "Rever correção". Em nenhuma tela a IA escreve, corrige, avalia ou propõe nada sobre o texto do aluno: **nenhum campo
 vem preenchido**, o documento escrito à mão não leva assinatura nem selo de IA, e o vocabulário de nota (nota, conceito, pontuação) não aparece (D55, regra 70, item 2a).
 
 **Escrever à mão** (Criados). O botão **"Escrever à mão"** (`secundario`, compacto) fica no cabeçalho de Criados, ao lado dos filtros, e abre o diálogo **"Escrever à mão"** (mesmo `Dialog`, rolando por dentro; a página
@@ -777,6 +781,15 @@ sobre o texto (D55): **nenhum nível vem marcado e nenhuma devolutiva vem escrit
 - **A correção aprovada** abre **somente leitura** ("Esta correção já foi aprovada. O aluno a lê, e ela não muda por esta tela."), sem botão de salvar.
 - **Os estados.** Carregando ("Carregando as respostas…"), **vazio** ("Nenhuma resposta nesta questão", só com a leitura terminada e sem erro, nunca no lugar do erro), erro (a frase do catálogo e "Tentar de novo") e com dado. **A troca de escola (D87)** e o fim da sessão esvaziam o cache, o rascunho e a resposta aberta, e a casca leva a tela embora.
 - **O tamanho.** A 1366 × 768 a página **não rola** (`paginaNaoRola`): em duas colunas, o texto da resposta e a rubrica **rolam por dentro**, e o botão fica à vista, com a redação de 5.000 caracteres e a rubrica de 5 critérios × 6 níveis. A 360 px é uma coluna, **só rolagem vertical**, sem rolagem de lado, o rodapé preso e os alvos de 44 px.
+
+**Parte C — a professora aprova e revê** (14.0; `cenarios.md` §1, RF11, RF15 e RF16; Tech Spec §4 e §7b(d)). A tela Aprovar dos lotes com discursiva:
+
+- **"Faltam N discursivas"** (**"Falta 1 discursiva"** no singular) vem **junto do botão travado**, na barra presa, e diz o número que a API manda (`discursivasPendentes`, somadas as questões): a em branco não conta. O porquê do botão desligado cita as duas coisas ("Abra os 2 destaques que faltam e corrija as discursivas que faltam para liberar a aprovação."), o leitor de tela o lê junto do botão (`aria-describedby`), e quem libera é a API (`podeAprovar`). Aprovar que a API recusa com `DISCURSIVAS_PENDENTES` vira aviso calmo, com a tela relida.
+- **O diálogo de aprovar** mostra a atividade, a turma, as correções e os destaques abertos e, com discursiva, **quatro linhas lidas da rota, nunca contadas na tela**: "Discursivas corrigidas", "Discursivas em branco", "Correção às cegas" (sim, todas sem o nome do aluno, ou não, ao menos uma com o nome à vista) e "Corrigidas por" (a pessoa que saiu da escola aparece como "pessoa que não está mais na escola", nunca como id). O efeito diz que os níveis e a devolutiva que ela escreveu chegam aos alunos. **A falha que a tela não conhece diz "Não foi possível aprovar. Nada foi publicado. Tente de novo em instantes."** e o lote segue pendente: nada aparece como aprovado antes da resposta.
+- **O lote sem objetiva (a redação)** não tem "0 de 0", cartão de acerto médio, aba "Resumo", assinatura de função nem selo de IA: o Assistente não corrigiu nada, e a tela diz "Você corrigiu as discursivas, resposta por resposta. Nada chega aos alunos antes da sua aprovação." O efeito de aprovar não fala em diagnóstico por habilidade, o de encerrar não diz que o Assistente corrige, e o de rejeitar ("Nenhum aluno recebe estas correções.") não fala em diagnóstico, gabarito nem aba Resumo: manda corrigir a resposta em "Questões discursivas", sem rejeitar o lote. A tela é um cartão só, "Discursivas corrigidas" (com as em branco e as da turma hoje), sem abas e sem "Destaques abertos"; o botão conta as discursivas corrigidas ("Aprovar 12 correções") e o diálogo traz só a identificação e as quatro linhas das discursivas. O lote misto segue com a assinatura e o resumo da parte objetiva.
+- **"Rever correção"** é a seção do lote **já aprovado**: uma linha por questão discursiva ("Questão 3 · Escolher a resposta"), que só lê a lista da questão quando a professora a abre (a lista traz o texto da turma, e a tela não o mostra nem o guarda: `gcTime: 0`). Cada resposta aprovada, ou em branco, tem **"Rever correção"** (`aria-label` "Rever correção de \<nome ou Resposta N\>, questão N", 44 px); a **confirmação** (`oficial`) diz o aluno (ou "Resposta 7", nunca o id), a questão, que ele **segue lendo a versão anterior** e que o lote **volta a esperar a aprovação**, e só depois de "Reabrir a correção" sai o pedido com `reabrir`, que leva a correção como está. O clique duplo manda um pedido só, "Cancelar" não grava nada e devolve o foco ao botão. Reaberta, o lote volta a ser o pendente e a seção "Questões discursivas" mostra o que falta; o aviso diz "Correção reaberta. O aluno segue lendo a versão anterior, e o lote espera a sua aprovação. Corrija a resposta em “Questões discursivas” e aprove de novo."
+- **A fala do Assistente e a fila** (§1.4, o sino) dizem quantas discursivas esperam: "Corrigi as questões objetivas de … 3 discursivas esperam a sua correção.", e, na redação, "… encerrou. 25 discursivas esperam a sua correção." O item da fila leva "· N discursivas esperam a sua correção" no detalhe e **não soma no contador**.
+- **O tamanho.** A tela Aprovar **rola, como documento de leitura**. A barra com o botão fica presa à janela, com o botão à vista a 1366 × 768 e a 360 px; não há rolagem de lado, e os alvos de toque têm 44 px. Quem prova é o caso "a redação, sem objetiva…" de `e2e/professor-aprovar.spec.ts`, que mede a barra presa e os 44 px (a medida de página que não rola é a da tela Corrigir).
 
 ---
 

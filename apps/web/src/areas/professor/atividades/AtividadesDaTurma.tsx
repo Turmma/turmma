@@ -143,7 +143,7 @@ export function enderecoParaAplicar(turmaId: string): string {
  * abre o painel ao lado, que fica no endereço (`?atividade=<id>`) e traz o que fazer: abrir a atividade, revisar a correção,
  * corrigir de novo e encerrar.
  *
- * - **Atividade é só objetiva** (D55): não há "para corrigir", prazo nem a discursiva. A tela não diz nota, média, conceito nem
+ * - **A atividade pode ter discursiva** (discursiva-e-redacao; D55): o sistema só organiza, e a correção dela é da professora, questão por questão, a partir de Revisar a correção. A tela não diz nota, média, conceito nem
  *   pontuação, e nada ordena por acerto.
  * - **O painel só abre atividade desta turma.** O id que a lista não tem (de outra turma, de outra escola, inventado) não abre nada,
  *   e a lista segue: a tela não confirma que o id existe (regra 10, item 6).

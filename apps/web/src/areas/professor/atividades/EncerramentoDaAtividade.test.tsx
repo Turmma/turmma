@@ -8,7 +8,7 @@ import { acompanhamentoQueryOptions } from './api/acompanhamento'
 import { atividadesAplicadasQueryOptions } from './api/atividades'
 import { folhasQueryOptions } from '../prova-no-papel/api'
 import { setupScreen, fakeNetwork, renderScreen, type FakeResponse } from '../../../__fixtures__/render-screen'
-import { EFEITO_DE_ENCERRAR, EFEITO_DE_ENCERRAR_NO_PAPEL } from './aprovar'
+import { EFEITO_DE_ENCERRAR, EFEITO_DE_ENCERRAR_NO_PAPEL, EFEITO_DE_ENCERRAR_SEM_OBJETIVA } from './aprovar'
 import { EncerramentoDaAtividade } from './EncerramentoDaAtividade'
 
 /**
@@ -68,6 +68,17 @@ describe('EncerramentoDaAtividade', () => {
     unmount()
     montar(ENCERRADA)
     expect(screen.queryByRole('button', { name: 'Encerrar a atividade' })).toBeNull()
+  })
+
+  it('a atividade sem objetiva não diz que o Assistente corrige: a correção é da professora', async () => {
+    fakeNetwork()
+    const usuario = userEvent.setup()
+    montar({ ...APLICADA, questoes: 0 })
+    await usuario.click(screen.getByRole('button', { name: 'Encerrar a atividade' }))
+    const dialogo = screen.getByRole('alertdialog', { name: 'Encerrar a atividade' })
+    expect(within(dialogo).getByText(EFEITO_DE_ENCERRAR_SEM_OBJETIVA)).toBeTruthy()
+    expect(dialogo.textContent).not.toContain('O Assistente corrige')
+    expect(within(dialogo).queryByText(EFEITO_DE_ENCERRAR)).toBeNull()
   })
 
   it('a confirmação diz a atividade, a turma, quantos já enviaram e o que acontece, antes de qualquer pedido', async () => {
