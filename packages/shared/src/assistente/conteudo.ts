@@ -82,14 +82,106 @@ export const questaoObjetivaSchema = z.strictObject({
 })
 export type QuestaoObjetiva = z.infer<typeof questaoObjetivaSchema>
 
-export const conteudoDeAtividadeSchema = z.strictObject({
+/** O teto de itens de uma atividade, somando as objetivas e as discursivas (discursiva-e-redacao, 2.0; RF1). */
+export const MAXIMO_DE_ITENS_NA_ATIVIDADE = 20
+
+/**
+ * Quantos caracteres tem um texto, por **pontos de código**: um emoji conta 1, e o acento escrito à parte ("e" seguido do combinante) conta 2, porque o texto não é normalizado. A API e a web contam o texto do aluno por aqui, e o
+ * `char_length` do banco conta igual (discursiva-e-redacao, 2.0; RF9).
+ */
+export function countCaracteres(texto: string): number {
+  return Array.from(texto).length
+}
+
+export const FORMATOS_DA_DISCURSIVA = ['discursiva', 'redacao'] as const
+export type FormatoDaDiscursiva = (typeof FORMATOS_DA_DISCURSIVA)[number]
+
+export const MAXIMO_DE_CRITERIOS_DA_RUBRICA = 6
+export const MINIMO_DE_NIVEIS_DO_CRITERIO = 2
+export const MAXIMO_DE_NIVEIS_DO_CRITERIO = 6
+
+/** O limite de caracteres da resposta, que o professor escolhe: o menor, e o teto de cada formato (RF1, RF2). */
+export const MINIMO_DO_LIMITE_DE_CARACTERES: Readonly<Record<FormatoDaDiscursiva, number>> = { discursiva: 100, redacao: 500 }
+export const MAXIMO_DO_LIMITE_DE_CARACTERES: Readonly<Record<FormatoDaDiscursiva, number>> = { discursiva: 1500, redacao: 5000 }
+
+/** O teto do enunciado; na redação, ele é o tema. */
+export const MAXIMO_DO_ENUNCIADO_DA_DISCURSIVA: Readonly<Record<FormatoDaDiscursiva, number>> = { discursiva: 1200, redacao: 600 }
+
+/** O nível de um critério, na ordem escrita. O nome pode ser número ("120"): é texto, e nada o soma (RF4, RF17). */
+export const nivelDaRubricaSchema = z.strictObject({ nome: z.string().trim().min(1).max(40), descricao: z.string().trim().min(1).max(400) })
+
+export const criterioDaRubricaSchema = z.strictObject({
+  nome: z.string().trim().min(1).max(80),
+  niveis: z.array(nivelDaRubricaSchema).min(MINIMO_DE_NIVEIS_DO_CRITERIO).max(MAXIMO_DE_NIVEIS_DO_CRITERIO),
+})
+
+export const rubricaSchema = z.strictObject({ criterios: z.array(criterioDaRubricaSchema).min(1).max(MAXIMO_DE_CRITERIOS_DA_RUBRICA) })
+export type Rubrica = z.infer<typeof rubricaSchema>
+
+/** Os campos de uma discursiva menos a habilidade, que o conteúdo guarda com a descrição e o pedido de escrita manda só com o código. */
+export const camposDaDiscursiva = {
+  formato: z.enum(FORMATOS_DA_DISCURSIVA),
+  /** Na redação, o tema. */
+  enunciado: z.string().trim().min(1).max(MAXIMO_DO_ENUNCIADO_DA_DISCURSIVA.discursiva),
+  genero: z.string().trim().min(1).max(80).optional(),
+  /** Só na redação. */
+  textoMotivador: z.string().trim().min(1).max(3000).optional(),
+  limiteDeCaracteres: z.number().int(),
+  rubrica: rubricaSchema,
+}
+
+interface DiscursivaParaConferir {
+  readonly formato: FormatoDaDiscursiva
+  readonly enunciado: string
+  readonly genero?: string | undefined
+  readonly textoMotivador?: string | undefined
+  readonly limiteDeCaracteres: number
+}
+
+/** O que depende do formato: o limite e o tema da redação, o gênero que ela exige (RF2) e o texto motivador, que só ela tem. */
+export function conferirDiscursiva(discursiva: DiscursivaParaConferir, contexto: z.RefinementCtx): void {
+  const { formato, limiteDeCaracteres } = discursiva
+  const recusar = (campo: keyof DiscursivaParaConferir, message: string) => contexto.addIssue({ code: 'custom', path: [campo], message })
+  if (limiteDeCaracteres < MINIMO_DO_LIMITE_DE_CARACTERES[formato] || limiteDeCaracteres > MAXIMO_DO_LIMITE_DE_CARACTERES[formato]) recusar('limiteDeCaracteres', 'limite fora do formato')
+  if (discursiva.enunciado.length > MAXIMO_DO_ENUNCIADO_DA_DISCURSIVA[formato]) recusar('enunciado', 'enunciado acima do teto do formato')
+  if (formato === 'redacao' && discursiva.genero === undefined) recusar('genero', 'a redação tem gênero')
+  if (formato !== 'redacao' && discursiva.textoMotivador !== undefined) recusar('textoMotivador', 'texto motivador só na redação')
+}
+
+/** Uma questão discursiva, ou a redação, como o artefato a guarda. A habilidade é mostrada ao lado do enunciado e não entra em conta nenhuma. */
+export const discursivaSchema = z.strictObject({ ...camposDaDiscursiva, habilidade: habilidadeSchema.nullable() }).superRefine(conferirDiscursiva)
+export type Discursiva = z.infer<typeof discursivaSchema>
+
+const camposDaAtividade = {
   tipo: z.literal('atividade_objetiva'),
   titulo: z.string().min(1).max(160),
-  questoes: z.array(questaoObjetivaSchema).min(1).max(20),
   /** Presente só na versão adaptada. */
   adaptacao: adaptacaoAplicadaSchema.optional(),
-})
+}
+
+/**
+ * A atividade como o artefato a guarda. As discursivas ficam **ao lado** das objetivas, e `questoes` segue sendo só a lista com gabarito (discursiva-e-redacao, 2.0). O total das duas vai de 1 a 20, e a redação vem sozinha. O número
+ * de uma discursiva é `questoes.length + índice + 1`.
+ */
+export const conteudoDeAtividadeSchema = z
+  .strictObject({
+    ...camposDaAtividade,
+    questoes: z.array(questaoObjetivaSchema).max(MAXIMO_DE_ITENS_NA_ATIVIDADE),
+    discursivas: z.array(discursivaSchema).min(1).max(MAXIMO_DE_ITENS_NA_ATIVIDADE).optional(),
+  })
+  .superRefine((conteudo, contexto) => {
+    const discursivas = conteudo.discursivas ?? []
+    const total = conteudo.questoes.length + discursivas.length
+    if (total < 1 || total > MAXIMO_DE_ITENS_NA_ATIVIDADE) contexto.addIssue({ code: 'custom', path: ['discursivas'], message: 'a atividade tem de 1 a 20 itens' })
+    if (total > 1 && discursivas.some((discursiva) => discursiva.formato === 'redacao')) contexto.addIssue({ code: 'custom', path: ['discursivas'], message: 'a redação vem sozinha' })
+  })
 export type ConteudoDeAtividade = z.infer<typeof conteudoDeAtividadeSchema>
+
+/**
+ * A atividade como o **modelo** a escreve e a recebe: só objetivas, ao menos uma. Não tem onde pôr discursiva nem rubrica: o enunciado e a rubrica da discursiva são do professor (D55; discursiva-e-redacao, PRD §6).
+ */
+export const conteudoDeAtividadeDoModeloSchema = z.strictObject({ ...camposDaAtividade, questoes: z.array(questaoObjetivaSchema).min(1).max(MAXIMO_DE_ITENS_NA_ATIVIDADE) })
+export type ConteudoDeAtividadeDoModelo = z.infer<typeof conteudoDeAtividadeDoModeloSchema>
 
 export const etapaDoPlanoSchema = z.strictObject({
   titulo: z.string().min(1).max(120),

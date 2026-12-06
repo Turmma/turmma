@@ -69,6 +69,11 @@ export const HTTP_STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   JA_CONTESTADA: 409,
   CONTESTACAO_JA_DECIDIDA: 409,
   GABARITO_JA_E_ESTE: 409,
+  // Discursiva-e-redacao, 2.0: o texto, os níveis e o modo são pedidos bem formados que a questão ou a atividade não aceitam; as pendentes são o estado do lote. Todos depois do alcance (regra 10, item 6).
+  TEXTO_ACIMA_DO_LIMITE: 422,
+  NIVEL_INVALIDO: 422,
+  DISCURSIVAS_PENDENTES: 409,
+  MODO_INVALIDO: 422,
 }
 
 /**

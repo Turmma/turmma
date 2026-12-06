@@ -469,6 +469,7 @@ export const LEITURAS_DO_ARQUIVO: Readonly<Record<string, LeituraDaTabela>> = {
     fora: {
       escola_id: ESCOPO,
       criado_por: 'o próprio titular',
+      chave_envio: SEGREDO,
       conteudo: 'o conteúdo do artefato aplicado tem gabarito, e o aluno nunca o lê (Tech Spec do F3, seção 3)',
     },
     consultas: ({ escolaId, titularId }) => [

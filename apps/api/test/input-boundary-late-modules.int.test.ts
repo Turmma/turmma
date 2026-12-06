@@ -49,6 +49,14 @@ const idSorteado = () => randomUUID()
 const A_MAIS = () => ({ escolaId: idSorteado() })
 const CONSULTA_A_MAIS = () => `escolaId=${idSorteado()}`
 
+const discursivaAMao = () => ({
+  chaveEnvio: idSorteado(),
+  turmaId: idSorteado(),
+  disciplinaId: idSorteado(),
+  titulo: 'Discursiva sintética',
+  discursivas: [{ formato: 'discursiva', enunciado: 'Explique.', habilidade: null, limiteDeCaracteres: 800, rubrica: { criterios: [{ nome: 'Clareza', niveis: [{ nome: '0', descricao: 'Não responde.' }, { nome: '1', descricao: 'Responde.' }] }] } }],
+})
+
 const ROTAS: readonly Rota[] = [
   {
     nome: 'POST /v1/atividades-aplicadas',
@@ -115,6 +123,17 @@ const ROTAS: readonly Rota[] = [
   { nome: 'POST /v1/atividades-aplicadas/:id/contestacoes', papel: 'aluno', outro: 'professor', metodo: 'POST', caminho: (id) => `/v1/atividades-aplicadas/${id}/contestacoes`, parametro: true, corpo: { questao: 1, alternativa: 0 }, corpoInvalido: { questao: 1, alternativa: 0, ...A_MAIS() }, semCorpo: 'recusado' },
   { nome: 'GET /v1/atividades-aplicadas/:id/contestacoes', papel: 'professor', outro: 'aluno', metodo: 'GET', caminho: (id) => `/v1/atividades-aplicadas/${id}/contestacoes`, parametro: true },
   { nome: 'POST /v1/contestacoes/:id/recusar', papel: 'professor', outro: 'aluno', metodo: 'POST', caminho: (id) => `/v1/contestacoes/${id}/recusar`, parametro: true, corpo: { justificativa: 'Justificativa sintética' }, corpoInvalido: { justificativa: 'Justificativa sintética', ...A_MAIS() }, semCorpo: 'recusado' },
+  {
+    nome: 'POST /v1/artefatos/a-mao',
+    papel: 'professor',
+    outro: 'aluno',
+    metodo: 'POST',
+    caminho: () => '/v1/artefatos/a-mao',
+    corpo: discursivaAMao(),
+    corpoInvalido: { ...discursivaAMao(), ...A_MAIS() },
+    semCorpo: 'recusado',
+  },
+  { nome: 'PUT /v1/artefatos/:id/discursivas', papel: 'professor', outro: 'aluno', metodo: 'PUT', caminho: (id) => `/v1/artefatos/${id}/discursivas`, parametro: true, corpo: { discursivas: [] }, corpoInvalido: { discursivas: [], ...A_MAIS() }, semCorpo: 'recusado' },
   { nome: 'GET /v1/artefatos', papel: 'professor', outro: 'aluno', metodo: 'GET', caminho: () => '/v1/artefatos', consulta: '?limite=10', consultaInvalida: `?${CONSULTA_A_MAIS()}` },
   { nome: 'GET /v1/artefatos/:id', papel: 'professor', outro: 'aluno', metodo: 'GET', caminho: (id) => `/v1/artefatos/${id}`, parametro: true },
   { nome: 'PATCH /v1/artefatos/:id', papel: 'professor', outro: 'aluno', metodo: 'PATCH', caminho: (id) => `/v1/artefatos/${id}`, parametro: true, corpo: { titulo: 'Outro título' }, corpoInvalido: { titulo: '' } },

@@ -1,4 +1,4 @@
-import { conteudoDeAtividadeSchema, MAXIMO_DE_QUESTOES_POR_ATIVIDADE, TAMANHO_MAXIMO_DO_TEMA, type ConteudoDeAtividade, type QuestaoObjetiva } from '@educa/shared'
+import { conteudoDeAtividadeDoModeloSchema, MAXIMO_DE_QUESTOES_POR_ATIVIDADE, TAMANHO_MAXIMO_DO_TEMA, type ConteudoDeAtividadeDoModelo, type QuestaoObjetiva } from '@educa/shared'
 import { z } from 'zod'
 import {
   citacaoDaFrase,
@@ -234,7 +234,7 @@ export const gerarAtividadeObjetiva = defineTask({
   funcao: 'conversa_e_ferramentas',
   perfil: 'padrao',
   esquemaDeEntrada: atividadeObjetivaInputSchema,
-  esquemaDeSaida: conteudoDeAtividadeSchema,
+  esquemaDeSaida: conteudoDeAtividadeDoModeloSchema,
   prompt: PROMPT_GERAR_ATIVIDADE_OBJETIVA,
   maximoDeTokensDeSaida: 6000,
   maximoDeTokensDeEntrada: 31300,
@@ -271,7 +271,7 @@ export const gerarAtividadeObjetiva = defineTask({
     return problemas
   },
 
-  falso(entrada): ConteudoDeAtividade {
+  falso(entrada): ConteudoDeAtividadeDoModelo {
     const questoes = questoesDoMaterial(entrada)
     // Material sem frase aproveitável não vira atividade inventada: falha como saída inválida, e o professor é avisado.
     if (questoes.length === 0) throw new MaterialSemConteudoAproveitavelError()

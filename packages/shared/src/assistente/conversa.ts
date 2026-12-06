@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { idempotencyKeySchema } from '../time/idempotency-key.js'
-import { citacaoSchema } from './conteudo.js'
+import { citacaoSchema, MAXIMO_DE_ITENS_NA_ATIVIDADE } from './conteudo.js'
 
 /**
  * A conversa do professor com o Assistente de ensino (MVP, A2; D18): `GET /v1/assistente/conversa` e
@@ -11,7 +11,8 @@ import { citacaoSchema } from './conteudo.js'
 /** O maior pedido que o professor escreve de uma vez. */
 export const TAMANHO_MAXIMO_DO_PEDIDO = 2000
 export const TAMANHO_MAXIMO_DO_TEMA = 300
-export const MAXIMO_DE_QUESTOES_POR_ATIVIDADE = 20
+/** @deprecated O nome antigo de `MAXIMO_DE_ITENS_NA_ATIVIDADE`, de antes de a atividade ter discursivas: os leitores que já o usam seguem; o código novo usa o outro. */
+export const MAXIMO_DE_QUESTOES_POR_ATIVIDADE = MAXIMO_DE_ITENS_NA_ATIVIDADE
 export const QUESTOES_PADRAO_POR_ATIVIDADE = 5
 export const MAXIMO_DE_CITACOES_POR_MENSAGEM = 8
 

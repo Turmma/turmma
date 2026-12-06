@@ -195,6 +195,9 @@ export const aplicarAtividadeRequestSchema = z
     duracaoMin: duracaoDaProvaSchema.optional(),
     embaralhar: embaralharSchema.default(SEM_EMBARALHAR),
     tempoAdicional: tempoAdicionalDosAlunosSchema.default([]),
+    /** Só valem na atividade com discursiva (RF7, RF13): se o aluno lê a rubrica antes de responder, e se o professor corrige sem ver o nome. Os dois ligados por padrão. */
+    mostrarRubrica: z.boolean().default(true),
+    correcaoCega: z.boolean().default(true),
   })
   .superRefine((pedido, contexto) => {
     for (const campo of camposInvalidosDaProva(pedido)) contexto.addIssue({ code: 'custom', path: [campo], message: 'prova' })
@@ -288,7 +291,8 @@ export const atividadeAplicadaSchema = z.strictObject({
   titulo: z.string().min(1),
   avaliativa: z.boolean(),
   estado: z.enum(ESTADOS_DE_ATIVIDADE_APLICADA),
-  questoes: z.number().int().min(1),
+  /** As questões **objetivas**: zero na atividade só de discursivas ou de redação. */
+  questoes: z.number().int().nonnegative(),
   aplicadaEm: z.iso.datetime(),
   encerradaEm: z.iso.datetime().nullable(),
   /**

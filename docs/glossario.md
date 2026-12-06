@@ -225,7 +225,8 @@ agregado, como hipótese. Antes, "Analista da coordenação".
 apresentação, plano de aula, adaptação, simulado, rubrica de redação. Funciona como formulário ou como cartão dentro do chat, com
 o mesmo motor nos dois.
 
-**Artefato** — O que uma ferramenta produz e salva na biblioteca, ligado à turma e ao
+**Artefato** — O que uma ferramenta produz, ou o que o professor escreve à mão (a redação e as discursivas, F6c, sem modelo
+nenhum; D55), e salva na biblioteca, ligado à turma e ao
 calendário, citando material e página. Exporta em PDF, PowerPoint e Excel (D67).
 
 **Feed de agentes** — "O que o Assistente fez", que o professor abre pelo pé do sino: o Assistente é uma thread, com as

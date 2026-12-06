@@ -175,6 +175,14 @@ export const ErrorCode = {
   CONTESTACAO_JA_DECIDIDA: 'CONTESTACAO_JA_DECIDIDA',
   /** A alternativa que o professor marcou já é a resposta certa da questão (correcao-e-atencao, 1.0; Tech Spec, seção 5.1; 409): nada se grava. Só depois do alcance. */
   GABARITO_JA_E_ESTE: 'GABARITO_JA_E_ESTE',
+  /** O texto da discursiva ou da redação passa do limite de caracteres da questão (discursiva-e-redacao; RF9; 422): nada se grava. Só depois do alcance. */
+  TEXTO_ACIMA_DO_LIMITE: 'TEXTO_ACIMA_DO_LIMITE',
+  /** O nível marcado não existe na rubrica, ou o número de níveis não é o de critérios (discursiva-e-redacao; RF12; 422): nada se grava. Só depois do alcance. */
+  NIVEL_INVALIDO: 'NIVEL_INVALIDO',
+  /** O lote não aprova com resposta discursiva escrita e sem correção (discursiva-e-redacao; RF15; 409): nada se grava. Só depois do alcance. */
+  DISCURSIVAS_PENDENTES: 'DISCURSIVAS_PENDENTES',
+  /** A atividade com discursiva não se aplica neste modo: no papel, por enquanto (discursiva-e-redacao; 422): nada se grava. Só depois do alcance. */
+  MODO_INVALIDO: 'MODO_INVALIDO',
 } as const
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode]

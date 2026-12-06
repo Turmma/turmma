@@ -8,13 +8,13 @@ import { turma } from './turma.js'
 import { usuario } from './usuario.js'
 
 /**
- * O que uma ferramenta do Assistente produz (glossário, "Artefato"; MVP, A2; D18, D67): a atividade objetiva ou o plano
- * de aula, ligado à turma e à disciplina, com a página do material citada (D6). É do professor (D63): só o professor
+ * O que uma ferramenta do Assistente produz (glossário, "Artefato"; MVP, A2; D18, D67): a atividade ou o plano
+ * de aula, ligado à turma e à disciplina, com a página do material citada (D6). A redação e as discursivas o professor escreve à mão (discursiva-e-redacao; D55): o artefato feito assim não tem execução. É do professor (D63): só o professor
  * com vínculo confirmado na turma o alcança, e **o aluno nunca lê o artefato**, que tem o gabarito.
  *
  * - `conteudo` é validado por `conteudoDoArtefatoSchema` na saída do modelo e na leitura (regra 30, item 7); o check
- *   garante no banco que é objeto e que o `tipo` dele é o da coluna. **Não muda depois de gravado**: só o título muda
- *   (`PATCH`, que atualiza a coluna e o `titulo` de dentro do conteúdo no mesmo comando), e por isso a atividade aplicada
+ *   garante no banco que é objeto e que o `tipo` dele é o da coluna. **Depois da primeira aplicação ou adaptação, não muda**: antes dela mudam a habilidade de uma questão e as discursivas, com o artefato travado
+ *   (`for update`); depois, só o título (`PATCH`, que atualiza a coluna e o `titulo` de dentro do conteúdo no mesmo comando), e por isso a atividade aplicada
  *   não precisa de cópia das questões.
  * - **Versão adaptada** é o artefato com `origem_id`, por FK composta `(escola_id, ano_letivo_id, turma_id, origem_id)`
  *   (0023): o original é da mesma escola, do mesmo ano letivo e da **mesma turma** da versão. Só atividade objetiva se
@@ -30,6 +30,7 @@ import { usuario } from './usuario.js'
  *   segura isso é o gatilho da `atividade_aplicada`.
  * - Índice único parcial `(escola_id, execucao_id)`: uma execução produz um artefato, e executar duas vezes não cria
  *   dois (D49; regra 80, item 7).
+ * - Índice único parcial `(escola_id, chave_envio)`: o artefato escrito à mão nasce com a chave do pedido, e o clique duplo não cria dois (discursiva-e-redacao; regra 80, item 7).
  * - `criado_por` por FK composta com a escola, `on delete set null (criado_por)` (escrito à mão na 0022): o artefato
  *   fica para a escola, com a atividade já aplicada. No prazo da categoria `autoria_de_artefato`, contado do `fim` do ano
  *   letivo **encerrado**, o expurgo noturno da escola também o anula (F3, tarefa 4.0), pelo índice parcial
@@ -52,6 +53,8 @@ export const artefato = pgTable(
     conteudo: jsonb().$type<ConteudoDoArtefato>().notNull(),
     origemId: uuid(),
     execucaoId: uuid(),
+    /** A chave do pedido de `POST /v1/artefatos/a-mao`; nula no que uma execução produziu e no que é de antes dela. */
+    chaveEnvio: uuid(),
     criadoPor: uuid(),
     criadoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
     atualizadoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
@@ -79,6 +82,7 @@ export const artefato = pgTable(
     // A migration escreve `on delete set null ("criado_por")`: o `set null` inteiro anularia também a escola.
     foreignKey({ name: 'artefato_criado_por_da_escola_fk', columns: [tabela.escolaId, tabela.criadoPor], foreignColumns: [usuario.escolaId, usuario.id] }).onDelete('set null'),
     uniqueIndex('artefato_um_por_execucao').on(tabela.escolaId, tabela.execucaoId).where(sql`${tabela.execucaoId} is not null`),
+    uniqueIndex('artefato_chave_de_envio_unica').on(tabela.escolaId, tabela.chaveEnvio).where(sql`${tabela.chaveEnvio} is not null`),
     index('artefato_turma_idx').on(tabela.escolaId, tabela.turmaId, tabela.id),
     index('artefato_origem_idx').on(tabela.escolaId, tabela.origemId).where(sql`${tabela.origemId} is not null`),
     index('artefato_autoria_idx').on(tabela.escolaId, tabela.anoLetivoId).where(sql`${tabela.criadoPor} is not null`),

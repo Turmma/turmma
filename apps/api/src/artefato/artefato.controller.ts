@@ -3,18 +3,22 @@ import {
   ErrorCode,
   artefatosQuerySchema,
   adaptarArtefatoRequestSchema,
+  escreverArtefatoRequestSchema,
+  escreverDiscursivasRequestSchema,
   indiceDaQuestaoSchema,
   renomearArtefatoRequestSchema,
   trocarHabilidadeRequestSchema,
   type ArtefatosQuery,
   type AdaptarArtefatoRequest,
+  type EscreverArtefatoRequest,
+  type EscreverDiscursivasRequest,
   type RenomearArtefatoRequest,
   type TrocarHabilidadeRequest,
   type ArtefatoResponse,
   type ExecucaoAceitaResponse,
   type ListaDeArtefatosResponse,
 } from '@educa/shared'
-import { Body, Controller, Get, Header, HttpCode, HttpStatus, Injectable, Param, Patch, Post, Query, StreamableFile, UseGuards, type CanActivate } from '@nestjs/common'
+import { Body, Controller, Get, Header, HttpCode, HttpStatus, Injectable, Param, Patch, Post, Put, Query, StreamableFile, UseGuards, type CanActivate } from '@nestjs/common'
 import { ArtefatoService } from './artefato.service.js'
 
 /**
@@ -32,7 +36,7 @@ export class ArtefatoTrocarHabilidadeGuard implements CanActivate {
 }
 
 /**
- * `/v1/artefatos` (MVP, A2): o que as ferramentas do Assistente produziram. Todas as células são `turma_vinculada`, só
+ * `/v1/artefatos` (MVP, A2): o que as ferramentas do Assistente produziram, e a redação e as discursivas que o professor escreve à mão. Todas as células são `turma_vinculada`, só
  * do professor; coordenação e aluno são recusados pela guarda. O corpo e a consulta passam pelo contrato estrito
  * (campo a mais é `ENTRADA_INVALIDA`: a Adaptação não tem onde receber texto), e o `:id` fora do formato responde como
  * o inexistente. O artefato tem o gabarito: toda leitura sai com `no-store`. A entrada passa pelo `ZodValidationPipe` e
@@ -54,6 +58,22 @@ export class ArtefatoController {
   @Header('Cache-Control', 'no-store')
   read(@Param('id', IdPipe) artefatoId: string): Promise<ArtefatoResponse> {
     return this.artefatos.read(artefatoId)
+  }
+
+  /** A redação ou as discursivas escritas à mão viram um artefato (discursiva-e-redacao; RF1, RF2). */
+  @Post('a-mao')
+  @RequirePermissao('artefato', 'escrever_a_mao')
+  @Header('Cache-Control', 'no-store')
+  escrever(@Body(new ZodValidationPipe(escreverArtefatoRequestSchema)) pedido: EscreverArtefatoRequest): Promise<ArtefatoResponse> {
+    return this.artefatos.escrever(pedido)
+  }
+
+  /** A lista inteira das discursivas de uma atividade, até a primeira aplicação ou adaptação (discursiva-e-redacao; RF3a, RF7). */
+  @Put(':id/discursivas')
+  @RequirePermissao('artefato', 'editar_discursivas')
+  @Header('Cache-Control', 'no-store')
+  escreverDiscursivas(@Param('id', IdPipe) artefatoId: string, @Body(new ZodValidationPipe(escreverDiscursivasRequestSchema)) pedido: EscreverDiscursivasRequest): Promise<ArtefatoResponse> {
+    return this.artefatos.escreverDiscursivas(artefatoId, pedido)
   }
 
   @Patch(':id')

@@ -1,8 +1,10 @@
 import { z } from 'zod'
 import { ALTERNATIVAS_POR_QUESTAO, adaptacaoAplicadaSchema, citacaoSchema, habilidadeSchema, type ConteudoDeAtividade } from '../assistente/conteudo.js'
+import { MAXIMO_DE_ITENS_NA_ATIVIDADE } from '../assistente/conteudo.js'
 import { MAXIMO_DE_QUESTOES_POR_ATIVIDADE } from '../assistente/conversa.js'
 import { paginationQuerySchema, pageSchema } from '../estrutura/pagination.js'
 import { contestacaoDoAlunoSchema } from './contestacao.js'
+import { discursivaDaProvaSchema, discursivaDoDiagnosticoSchema } from './discursiva.js'
 import { DURACAO_MAXIMA_DA_PROVA_MIN, DURACAO_MINIMA_DA_PROVA_MIN, ENVIOS_DA_TENTATIVA, ESTADOS_DE_ATIVIDADE_APLICADA, MODOS_DA_APLICACAO, janelaDaProvaSchema } from './atividade-aplicada.js'
 
 /**
@@ -58,7 +60,8 @@ export const minhaAtividadeSchema = z.strictObject({
   disciplina: z.strictObject({ id: z.uuid(), nome: z.string().min(1) }),
   avaliativa: z.boolean(),
   situacao: z.enum(SITUACOES_DA_MINHA_ATIVIDADE),
-  questoes: z.number().int().min(1),
+  /** As questões **objetivas**: zero na atividade só de discursivas ou de redação. */
+  questoes: z.number().int().nonnegative(),
   respondidas: z.number().int().nonnegative(),
   aplicadaEm: z.iso.datetime(),
   enviadaEm: z.iso.datetime().nullable(),
@@ -134,7 +137,10 @@ export const provaResponseSchema = z.strictObject({
   avaliativa: z.boolean(),
   estado: z.enum(ESTADOS_DE_ATIVIDADE_APLICADA),
   adaptacao: adaptacaoAplicadaSchema.nullable(),
-  questoes: z.array(questaoDaProvaSchema).min(1).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE),
+  /** Só as objetivas; vazia na atividade só de discursivas ou de redação. */
+  questoes: z.array(questaoDaProvaSchema).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE),
+  /** As discursivas, com o texto já salvo do aluno da sessão. Ausente na atividade sem nenhuma. */
+  discursivas: z.array(discursivaDaProvaSchema).max(MAXIMO_DE_ITENS_NA_ATIVIDADE).optional(),
   respostas: z.array(respostaSalvaSchema).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE),
   enviadaEm: z.iso.datetime().nullable(),
 })
@@ -178,7 +184,8 @@ export type QuestaoSalvaResponse = z.infer<typeof questaoSalvaResponseSchema>
 export const atividadeEnviadaResponseSchema = z.strictObject({
   enviadaEm: z.iso.datetime(),
   respondidas: z.number().int().nonnegative(),
-  questoes: z.number().int().min(1),
+  /** As questões objetivas. */
+  questoes: z.number().int().nonnegative(),
 })
 export type AtividadeEnviadaResponse = z.infer<typeof atividadeEnviadaResponseSchema>
 
@@ -223,9 +230,12 @@ export const meuDiagnosticoResponseSchema = z.strictObject({
   atividadeAplicadaId: z.uuid(),
   titulo: z.string().min(1),
   acertos: z.number().int().nonnegative(),
-  total: z.number().int().min(1),
+  /** Os acertos e o total são só das objetivas: zero na atividade só de discursivas ou de redação, que não tem resumo de acerto (RF17). */
+  total: z.number().int().nonnegative(),
   porHabilidade: z.array(acertoPorHabilidadeSchema).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE),
-  questoes: z.array(questaoDoDiagnosticoSchema).min(1).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE),
+  questoes: z.array(questaoDoDiagnosticoSchema).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE),
+  /** As discursivas, na última versão aprovada de cada uma. Ausente na atividade sem nenhuma. */
+  discursivas: z.array(discursivaDoDiagnosticoSchema).max(MAXIMO_DE_ITENS_NA_ATIVIDADE).optional(),
   /** Nulo só se quem aprovou foi eliminado da escola depois: a aprovação e a data ficam. */
   aprovadoPor: z.strictObject({ nome: z.string().min(1) }).nullable(),
   aprovadoEm: z.iso.datetime(),

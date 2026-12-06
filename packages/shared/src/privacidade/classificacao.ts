@@ -217,6 +217,7 @@ export const COLUNAS_FORA_DO_ARQUIVO: readonly string[] = [
   'reivindicacao.chave_envio',
   'execucao_agente.chave_envio',
   'pedido_titular.chave_envio',
+  'artefato.chave_envio',
   'arquivo_titular.chave_objeto',
   'saida_da_aba.chave',
   'extensao_de_tempo.chave',

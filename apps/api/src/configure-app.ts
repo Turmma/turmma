@@ -11,10 +11,10 @@ import type { IncomingMessage } from 'node:http'
  */
 export const LIMITE_DO_CORPO_JSON = '1mb'
 
-/** O corpo JSON de toda rota que não é a da planilha: o padrão do Express, que valia antes de a planilha existir. Só o JSON: o multipart do envio de material (até 20 MB) tem o limite dele. */
+/** O corpo JSON de toda rota que não é a da planilha nem uma das exceções abaixo: o padrão do Express, que valia antes de a planilha existir. Só o JSON: o multipart do envio de material (até 20 MB) tem o limite dele. */
 export const LIMITE_DO_CORPO_FORA_DA_PLANILHA_BYTES = 100 * 1024
 
-/** As rotas da planilha, as únicas (com as duas da lista da turma, abaixo) que leem corpo de até `LIMITE_DO_CORPO_JSON`. */
+/** As rotas da planilha, que leem corpo de até `LIMITE_DO_CORPO_JSON`, como as duas da lista da turma e as duas da escrita de discursivas, abaixo. */
 const PREFIXO_DAS_PLANILHAS = '/v1/importacoes'
 
 /**
@@ -25,8 +25,14 @@ const PREFIXO_DAS_PLANILHAS = '/v1/importacoes'
 const ROTA_DA_LISTA_DA_TURMA = /^\/v1\/turmas\/[0-9a-f-]{36}\/lista(\/previa)?(\?.*)?$/
 
 /**
+ * As duas rotas em que o professor escreve discursivas à mão (`POST /v1/artefatos/a-mao` e `PUT /v1/artefatos/:id/discursivas`; discursiva-e-redacao): 20 discursivas com a rubrica no teto do contrato passam de 100 KB,
+ * e ficam no mesmo 1 MB da planilha.
+ */
+const ROTA_DA_ESCRITA_DE_DISCURSIVAS = /^\/v1\/artefatos\/(a-mao|[0-9a-f-]{36}\/discursivas)(\?.*)?$/
+
+/**
  * O teto de 512 KB e de 3.000 linhas vale só nas rotas da planilha e nas duas da lista da turma (F2, 5.0 e 8.0; regra 80, item 3). O leitor de JSON é um só e vale 1 MB,
- * e este middleware, antes dele, recusa pelo `Content-Length` o corpo **JSON** de mais de 100 KB em qualquer outra rota:
+ * e este middleware, antes dele, recusa pelo `Content-Length` o corpo **JSON** de mais de 100 KB em qualquer rota que não seja essas nem as duas da escrita de discursivas:
  * `ENTRADA_INVALIDA`, sem ler nada. O corpo que não é JSON (o multipart do material, de até 20 MB) não passa por aqui: o limite
  * dele é do `FileInterceptor`. O corpo sem `Content-Length` (em pedaços) continua preso aos 1 MB do leitor. O caminho que não casa
  * exatamente com o prefixo (outra caixa, por exemplo) cai na regra das outras rotas: o erro vai para o lado seguro.
@@ -35,9 +41,10 @@ export function limitarCorpoForaDaPlanilha(requisicao: IncomingMessage, _respost
   const caminho = requisicao.url ?? ''
   const daPlanilha =
     caminho === PREFIXO_DAS_PLANILHAS || caminho.startsWith(`${PREFIXO_DAS_PLANILHAS}/`) || caminho.startsWith(`${PREFIXO_DAS_PLANILHAS}?`) || ROTA_DA_LISTA_DA_TURMA.test(caminho)
+  const daEscritaDeDiscursivas = ROTA_DA_ESCRITA_DE_DISCURSIVAS.test(caminho)
   const declarado = Number(requisicao.headers['content-length'])
   const ehJson = /^application\/json\b/i.test(requisicao.headers['content-type'] ?? '')
-  if (ehJson && !daPlanilha && declarado > LIMITE_DO_CORPO_FORA_DA_PLANILHA_BYTES) throw new DomainException(ErrorCode.ENTRADA_INVALIDA)
+  if (ehJson && !daPlanilha && !daEscritaDeDiscursivas && declarado > LIMITE_DO_CORPO_FORA_DA_PLANILHA_BYTES) throw new DomainException(ErrorCode.ENTRADA_INVALIDA)
   seguir()
 }
 

@@ -173,6 +173,10 @@ rejeitou, quando, e o texto da justificativa. A justificativa é texto escrito p
 é dado pessoal dele. Se a implementação guardar esse texto, a linha precisa entrar no mapa na
 mesma tarefa (regra 20, item 1).
 
+**A discursiva e a redação não saem** (F6c, D55): o que vai ao modelo são só as questões objetivas, e a versão copia as
+discursivas como o professor as escreveu. A atividade sem objetiva ganha a versão sem chamada ao modelo, com a mesma entrega
+pendente de aprovação.
+
 **Sai para terceiro (provedor de modelo):** o texto da atividade e os tipos de adaptação. Nunca
 o nome, o identificador nem o motivo (N3). Não há conversa de aluno nesta função, então a D62,
 pelo texto dela, não a alcança: tarefa sem dado pessoal pode usar provedor fora do País, com as

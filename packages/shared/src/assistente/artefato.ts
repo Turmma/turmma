@@ -50,6 +50,11 @@ export const artefatoResumidoSchema = z.strictObject({
   adaptacao: adaptacaoAplicadaSchema.nullable(),
   entrega: entregaDoArtefatoSchema.nullable(),
   criadoEm: z.iso.datetime(),
+  /**
+   * Nenhum modelo escreveu o artefato: o professor o fez à mão, ou é a versão adaptada de um que ele fez à mão. É o que a tela e o PDF leem para não mostrar o selo nem o aviso de IA (discursiva-e-redacao, 2.0; Tech Spec, seção 7b(d)).
+   * A atividade gerada que ganhou discursiva à mão segue `false`. **Opcional no contrato**, para a resposta de antes continuar lendo-se; a API sempre o manda.
+   */
+  escritoAMao: z.boolean().optional(),
 })
 export type ArtefatoResumido = z.infer<typeof artefatoResumidoSchema>
 
@@ -151,7 +156,7 @@ export const indiceDaQuestaoSchema = z
 export const trocarHabilidadeRequestSchema = z.strictObject({ codigo: z.enum(CODIGOS_DA_BNCC).nullable() })
 export type TrocarHabilidadeRequest = z.infer<typeof trocarHabilidadeRequestSchema>
 
-/** Corpo de `PATCH /v1/artefatos/:id`: só o título. O conteúdo gerado não se edita por aqui, e o artefato aplicado não muda. */
+/** Corpo de `PATCH /v1/artefatos/:id`: só o título. As questões não se editam por aqui, e o artefato aplicado não muda. */
 export const renomearArtefatoRequestSchema = z.strictObject({ titulo: z.string().trim().min(1).max(160) })
 export type RenomearArtefatoRequest = z.infer<typeof renomearArtefatoRequestSchema>
 

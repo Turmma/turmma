@@ -1,5 +1,5 @@
 import { artefato, atividadeAplicada, disciplina, requireAnoEmCurso, requireEscolaId, serie, requestSessao, turma, vinculo, type Database, type DatabaseTransaction } from '@educa/core'
-import type { Etapa } from '@educa/shared'
+import type { ComponenteBncc, Etapa } from '@educa/shared'
 import { and, eq, exists, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
@@ -91,10 +91,12 @@ export interface TurmaComDisciplina {
   readonly serieId: string
   readonly serie: { readonly etapa: Etapa; readonly ano: number }
   readonly disciplina: string
+  /** O componente da BNCC da disciplina, nulo quando ela não tem: o recorte das habilidades que o professor pode pôr no que escreve à mão. Nunca vai à tarefa de IA. */
+  readonly componente: ComponenteBncc | null
 }
 
 /**
- * A turma e a disciplina em que o professor do contexto pode pedir IA: turma do ano em curso da escola do contexto, com
+ * A turma e a disciplina em que o professor do contexto pode pedir IA ou escrever à mão: turma do ano em curso da escola do contexto, com
  * vínculo `confirmado` dele **naquela disciplina**. Escola, ano e pessoa vêm da sessão (regra 10, item 3).
  */
 export class TurmaDoProfessorRepository {
@@ -108,11 +110,11 @@ export class TurmaDoProfessorRepository {
   async turmaComDisciplina(turmaId: string, disciplinaId: string): Promise<TurmaComDisciplina | undefined> {
     const escolaId = requireEscolaId()
     const [linha] = await this.banco
-      .select({ serieId: serie.id, etapa: serie.etapa, ano: serie.ano, disciplina: disciplina.nome })
+      .select({ serieId: serie.id, etapa: serie.etapa, ano: serie.ano, disciplina: disciplina.nome, componente: disciplina.componenteBncc })
       .from(turma)
       .innerJoin(serie, and(eq(serie.escolaId, turma.escolaId), eq(serie.id, turma.serieId)))
       .innerJoin(disciplina, and(eq(disciplina.escolaId, turma.escolaId), eq(disciplina.id, disciplinaId)))
       .where(and(eq(turma.escolaId, escolaId), eq(turma.anoLetivoId, requireAnoEmCurso()), eq(turma.id, turmaId), comVinculoConfirmadoDoProfessor(this.banco, { escolaId: turma.escolaId, anoLetivoId: turma.anoLetivoId, turmaId: turma.id }, disciplinaId)))
-    return linha === undefined ? undefined : { serieId: linha.serieId, serie: { etapa: linha.etapa, ano: linha.ano }, disciplina: linha.disciplina }
+    return linha === undefined ? undefined : { serieId: linha.serieId, serie: { etapa: linha.etapa, ano: linha.ano }, disciplina: linha.disciplina, componente: linha.componente }
   }
 }

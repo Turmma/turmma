@@ -533,6 +533,13 @@
       "when": 1796507950486,
       "tag": "0075_discursiva_e_redacao",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1796517431360,
+      "tag": "0076_chave_de_envio_do_artefato_a_mao",
+      "breakpoints": true
     }
   ]
 }

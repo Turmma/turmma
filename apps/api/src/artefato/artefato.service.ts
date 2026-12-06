@@ -4,6 +4,7 @@ import {
   ErrorCode,
   FUNCAO_DA_TAREFA_DE_IA,
   TITULO_DA_FONTE_SEM_LINHA,
+  conteudoDeAtividadeSchema,
   conteudoDoArtefatoSchema,
   habilidadeEhCandidata,
   artefatoResponseSchema,
@@ -12,7 +13,12 @@ import {
   type AdaptarArtefatoRequest,
   type RenomearArtefatoRequest,
   type ArtefatoResponse,
+  type ConteudoDeAtividade,
   type ConteudoDoArtefato,
+  type Discursiva,
+  type DiscursivaEscrita,
+  type EscreverArtefatoRequest,
+  type EscreverDiscursivasRequest,
   type ExecucaoAceitaResponse,
   type FonteDoArtefato,
   type ListaDeArtefatosResponse,
@@ -20,10 +26,11 @@ import {
   type TrocarHabilidadeRequest,
 } from '@educa/shared'
 import type { IaRequestRateLimit } from '../assistente/ai-request-rate-limit.js'
+import { TurmaDoProfessorRepository } from '../assistente/turma-do-professor.repository.js'
 import { paginar } from '../http/pagination.js'
 import { ExecucaoDaSessaoRepository } from '../ia/execucao.repository.js'
 import type { ExecucaoScheduler } from '../ia/execucao.scheduler.js'
-import { descricaoOficialDaHabilidade } from '../material/habilidades-do-recorte.js'
+import { descricaoOficialDaHabilidade, descricoesOficiaisDasHabilidades } from '../material/habilidades-do-recorte.js'
 import { SecoesRepository } from '../material/secoes.repository.js'
 import { ArtefatoRepository, type ArtefatoLido, type CorrecaoDoGabaritoLida } from './artefato.repository.js'
 import { atividadeOriginal, citacoesDoConteudo, exigirMaterialEmUso } from './conferencia.js'
@@ -60,6 +67,7 @@ function resumido(lido: ArtefatoLido): Record<string, unknown> {
     adaptacao: conteudo.tipo === 'atividade_objetiva' ? (conteudo.adaptacao ?? null) : null,
     entrega: lido.entregaId === null || lido.entregaEstado === null ? null : { id: lido.entregaId, estado: lido.entregaEstado, decididaEm: lido.entregaDecididaEm?.toISOString() ?? null },
     criadoEm: lido.criadoEm.toISOString(),
+    escritoAMao: lido.escritoAMao,
   }
 }
 
@@ -113,15 +121,45 @@ async function lockArtefatoParaTrocar(tx: Database | DatabaseTransaction, id: st
   return { artefatos, alvo, conteudo, recorte }
 }
 
+type Recorte = NonNullable<Awaited<ReturnType<SecoesRepository['recorteDoArtefato']>>>
+
+/** O código é candidato do recorte da turma e da disciplina (sem componente na disciplina, nenhum é), ou `ENTRADA_INVALIDA`. */
+function exigirCodigoDoRecorte(recorte: Recorte, codigo: string): void {
+  if (recorte.componente === null || !habilidadeEhCandidata(codigo, recorte.componente, recorte.series)) throw new DomainException(ErrorCode.ENTRADA_INVALIDA)
+}
+
 /**
  * O código pedido tem de ser do recorte da turma e da disciplina (sem componente na disciplina, só `null` vale), e a descrição
  * vem da tabela da BNCC, nunca do cliente. `undefined` é o pedido de deixar a questão sem habilidade.
  */
-async function descricaoDaHabilidadeDoRecorte(bncc: BnccRepository, recorte: NonNullable<Awaited<ReturnType<SecoesRepository['recorteDoArtefato']>>>, codigo: string | null): Promise<string | undefined> {
-  if (codigo !== null && (recorte.componente === null || !habilidadeEhCandidata(codigo, recorte.componente, recorte.series))) throw new DomainException(ErrorCode.ENTRADA_INVALIDA)
+async function descricaoDaHabilidadeDoRecorte(bncc: BnccRepository, recorte: Recorte, codigo: string | null): Promise<string | undefined> {
+  if (codigo !== null) exigirCodigoDoRecorte(recorte, codigo)
   const descricao = codigo === null ? undefined : await descricaoOficialDaHabilidade(bncc, codigo)
   if (codigo !== null && descricao === undefined) throw new DomainException(ErrorCode.ENTRADA_INVALIDA)
   return descricao
+}
+
+/**
+ * As discursivas que o professor escreveu, como se gravam: o texto é o dele, e a habilidade segue a regra da troca (`descricaoDaHabilidadeDoRecorte`): código do recorte, com a descrição da tabela da BNCC; fora dele,
+ * `ENTRADA_INVALIDA`. As descrições vêm da tabela numa leitura só: no `PUT` o artefato está travado, e a aplicação e a adaptação esperam por ela.
+ */
+async function discursivasDoRecorte(bncc: BnccRepository, recorte: Recorte, escritas: readonly DiscursivaEscrita[]): Promise<Discursiva[]> {
+  const codigos = escritas.flatMap(({ habilidade }) => (habilidade === null ? [] : [habilidade]))
+  for (const codigo of codigos) exigirCodigoDoRecorte(recorte, codigo)
+  const oficiais = await descricoesOficiaisDasHabilidades(bncc, codigos)
+  return escritas.map(({ habilidade: codigo, ...escrita }) => {
+    if (codigo === null) return { ...escrita, habilidade: null }
+    const descricao = oficiais.get(codigo)
+    if (descricao === undefined) throw new DomainException(ErrorCode.ENTRADA_INVALIDA)
+    return { ...escrita, habilidade: { codigo, descricao } }
+  })
+}
+
+/** A atividade montada, conferida inteira: o total de 1 a 20 e a redação sozinha são da atividade, e o corpo do pedido só conhece as discursivas. Fora disso, `ENTRADA_INVALIDA`. */
+function atividadeValida(montada: ConteudoDeAtividade): ConteudoDeAtividade {
+  const conferida = conteudoDeAtividadeSchema.safeParse(montada)
+  if (!conferida.success) throw new DomainException(ErrorCode.ENTRADA_INVALIDA)
+  return conferida.data
 }
 
 /**
@@ -141,6 +179,7 @@ async function descricaoDaHabilidadeDoRecorte(bncc: BnccRepository, recorte: Non
  *   Só atividade objetiva se adapta, e versão adaptada não se adapta de novo (`CONFLITO`). **A versão adaptada e a
  *   entrega `pendente` nascem na mesma transação**, depois de conferido que o gabarito, as habilidades e as citações
  *   são os do original (regra 70, item 3). Aprovar é da pessoa, em `POST /v1/entregas/:id/decidir`: nada aqui decide.
+ * - **A discursiva e a redação são escritas à mão** (discursiva-e-redacao; D55): nenhum modelo as escreve, e a atividade feita à mão nasce sem execução e sem entrega.
  */
 export class ArtefatoService {
   constructor(
@@ -198,6 +237,51 @@ export class ArtefatoService {
       // Não renomeou: ou o artefato não está no alcance, ou é versão adaptada com a entrega já decidida.
       throw new DomainException((await artefatos.porId(id)) === undefined ? ErrorCode.NAO_ENCONTRADO : ErrorCode.CONFLITO)
     }
+    return this.read(id)
+  }
+
+  /**
+   * `POST /v1/artefatos/a-mao` (discursiva-e-redacao; RF1, RF2): a redação ou as discursivas que o professor escreveu viram uma atividade sem objetiva, numa turma e numa disciplina em que ele tem vínculo confirmado.
+   * Turma ou disciplina de outro professor, de outra escola, de outro ano ou inexistente: `NAO_ENCONTRADO`, antes de qualquer outra resposta. Depois, `ENTRADA_INVALIDA`: habilidade fora do recorte, ou redação com outro item.
+   * Sem execução e sem modelo; a escrita não entra em log nem em auditoria. A `chaveEnvio` repetida pela mesma pessoa responde o artefato já gravado, sem gravar outro; a de outra pessoa, `NAO_ENCONTRADO` (regra 80, item 7).
+   */
+  async escrever(pedido: EscreverArtefatoRequest): Promise<ArtefatoResponse> {
+    const { turmaId, disciplinaId } = pedido
+    const id = await this.banco.transaction(async (tx) => {
+      const daTurma = await new TurmaDoProfessorRepository(tx).turmaComDisciplina(turmaId, disciplinaId)
+      if (daTurma === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+      const discursivas = await discursivasDoRecorte(new BnccRepository(tx), { componente: daTurma.componente, series: [daTurma.serie] }, pedido.discursivas)
+      const conteudo = atividadeValida({ tipo: 'atividade_objetiva', titulo: pedido.titulo, questoes: [], discursivas })
+      const artefatos = new ArtefatoRepository(tx)
+      const criado = await artefatos.createComChave({ turmaId, disciplinaId, conteudo }, pedido.chaveEnvio)
+      if (criado !== undefined) return criado
+      const gravado = await artefatos.porChaveDeEnvio(pedido.chaveEnvio)
+      if (gravado === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+      return gravado.id
+    })
+    return this.read(id)
+  }
+
+  /**
+   * `PUT /v1/artefatos/:id/discursivas` (discursiva-e-redacao; RF3a, RF7): a lista inteira substitui a gravada, e vazia tira todas; as objetivas não mudam. Quem alcança é quem troca a habilidade (o dono, com vínculo na turma e
+   * na disciplina), e a ordem das respostas é a de `trocarHabilidade`: `NAO_ENCONTRADO`; `ENTRADA_INVALIDA` (não é atividade, habilidade fora do recorte, total fora de 1 a 20, redação com outro item); `CONFLITO` (já aplicado, já
+   * com versão adaptada, ou é a versão). O artefato é travado (`for update`) antes de ler a aplicação, a versão e o conteúdo: a aplicação e a adaptação tomam a mesma trava.
+   */
+  async escreverDiscursivas(id: string, pedido: EscreverDiscursivasRequest): Promise<ArtefatoResponse> {
+    await this.banco.transaction(async (tx) => {
+      const artefatos = new ArtefatoRepository(tx)
+      // Nenhuma checagem sobe para antes desta trava: é ela que confirma o dono, e um `ENTRADA_INVALIDA` ou um `CONFLITO` dado antes confirmaria a existência do artefato de outro (regra 10, itens 4 e 6).
+      const alvo = await artefatos.lockParaTrocar(id)
+      if (alvo === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+      const recorte = await new SecoesRepository(tx).recorteDoArtefato(id)
+      if (recorte === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+      const conteudo = conteudoDoArtefatoSchema.parse(alvo.conteudo)
+      if (conteudo.tipo !== 'atividade_objetiva') throw new DomainException(ErrorCode.ENTRADA_INVALIDA)
+      const discursivas = await discursivasDoRecorte(new BnccRepository(tx), recorte, pedido.discursivas)
+      const novo = atividadeValida({ ...conteudo, discursivas: discursivas.length === 0 ? undefined : discursivas })
+      if (alvo.origemId !== null || (await artefatos.hasAplicacaoOuVersao(id))) throw new DomainException(ErrorCode.CONFLITO)
+      await artefatos.saveConteudo(id, novo)
+    })
     return this.read(id)
   }
 

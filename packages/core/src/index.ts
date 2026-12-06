@@ -410,7 +410,7 @@ export { PRAZO_DA_EXECUCAO_MS, FOLGA_DO_PRAZO_MS } from './ia/prazo-da-execucao.
 export { contextoDaTurmaSchema, trechoSchema } from './ia/material.js'
 export type { ContextoDaTurma, Trecho } from './ia/material.js'
 export { TASK_CATALOG } from './ia/tasks/index.js'
-export { adaptarAtividade, adaptacaoInputSchema } from './ia/tasks/adaptar-atividade.js'
+export { adaptarAtividade, adaptacaoInputSchema, tituloDaVersaoAdaptada } from './ia/tasks/adaptar-atividade.js'
 export type { AdaptacaoInput } from './ia/tasks/adaptar-atividade.js'
 export { atividadeObjetivaInputSchema, gerarAtividadeObjetiva } from './ia/tasks/gerar-atividade-objetiva.js'
 export type { AtividadeObjetivaInput } from './ia/tasks/gerar-atividade-objetiva.js'

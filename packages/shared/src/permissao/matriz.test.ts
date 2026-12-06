@@ -157,10 +157,19 @@ describe('MATRIZ de permissão', () => {
   // célula trocada; estes testes dizem a regra de cada grupo.
   const RECURSOS_DO_MVP = ['material', 'time', 'assistente', 'execucao', 'ferramenta', 'artefato', 'entrega', 'atividade_aplicada', 'minha_atividade', 'correcao', 'gabarito', 'contestacao', 'desempenho_da_turma', 'tutor', 'sinal', 'uso_do_tutor', 'governanca', 'analista'] as const
 
-  it('MVP: as sessenta e três rotas têm célula, e a rede não chama nenhuma', () => {
+  it('MVP: as sessenta e oito rotas têm célula, e a rede não chama nenhuma', () => {
     const acoes = RECURSOS_DO_MVP.flatMap((recurso) => RECURSOS[recurso].map((acao) => [recurso, acao] as const))
-    expect(acoes).toHaveLength(63)
+    expect(acoes).toHaveLength(68)
     for (const [recurso, acao] of acoes) expect(alcanceDe('rede', recurso, acao), `${recurso}.${acao}`).toBe('nunca')
+  })
+
+  it('discursiva-e-redacao 2.0: escrever à mão, editar, ler as respostas e corrigir são só do professor da turma; o texto da resposta, só do próprio aluno; coordenação e rede, nunca', () => {
+    for (const [recurso, acao] of [['artefato', 'escrever_a_mao'], ['artefato', 'editar_discursivas'], ['correcao', 'ler_discursivas'], ['correcao', 'corrigir_discursiva']] as const) {
+      expect(alcanceDe('professor', recurso, acao), `professor ${recurso}.${acao}`).toBe('turma_vinculada')
+      for (const papel of ['coordenador', 'aluno', 'rede'] as const) expect(alcanceDe(papel, recurso, acao), `${papel} ${recurso}.${acao}`).toBe('nunca')
+    }
+    expect(alcanceDe('aluno', 'minha_atividade', 'escrever_discursiva')).toBe('proprio')
+    for (const papel of ['coordenador', 'professor', 'rede'] as const) expect(alcanceDe(papel, 'minha_atividade', 'escrever_discursiva'), papel).toBe('nunca')
   })
 
   it('prova no papel (D83): imprimir, ler a folha, lançar, desfazer e ver as folhas são só do professor da turma, com `turma_vinculada`; coordenação, aluno e rede, `nunca`', () => {
@@ -233,6 +242,7 @@ describe('MATRIZ de permissão', () => {
       'minha_atividade.ler_tempo',
       'minha_atividade.registrar_saida',
       'minha_atividade.contestar',
+      'minha_atividade.escrever_discursiva',
       'tutor.enviar_mensagem',
       'tutor.ler_conversa',
       'tutor.ler_memoria',

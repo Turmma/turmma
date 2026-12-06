@@ -1,6 +1,7 @@
 import { artefato, atividadeAplicada, entrega, gabaritoCorrigido, requireAnoEmCurso, requireEscolaId, material, requestSessao, usuario, type Database, type DatabaseTransaction } from '@educa/core'
 import { InvariantException, MAXIMO_DE_VERSOES_NO_ARTEFATO, type ArtefatosQuery, type ConteudoDoArtefato, type FonteDoArtefato, type EstadoDeAtividadeAplicada, type EstadoDeEntrega, type TipoDeArtefato } from '@educa/shared'
 import { and, asc, desc, eq, exists, inArray, lt, ne, not, sql, type SQL } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import { comVinculoConfirmadoDoProfessor, disciplinaDoArtefato } from '../assistente/turma-do-professor.repository.js'
 import { proprioOuComLicencaVigente } from '../material/material.repository.js'
 
@@ -18,9 +19,11 @@ export interface ArtefatoLido {
   readonly entregaId: string | null
   readonly entregaEstado: EstadoDeEntrega | null
   readonly entregaDecididaEm: Date | null
+  /** Nenhum modelo escreveu o artefato: o gravado sem execução, ou a versão adaptada de um assim (discursiva-e-redacao). */
+  readonly escritoAMao: boolean
 }
 
-/** O artefato que o professor quer mudar a habilidade de uma questão, **travado** (`for update`) até o fim da transação: só o que a troca precisa. */
+/** O artefato que o professor quer mudar (a habilidade de uma questão, ou as discursivas), **travado** (`for update`) até o fim da transação: só o que a mudança precisa. */
 export interface ArtefatoParaTrocar {
   readonly id: string
   readonly tipo: TipoDeArtefato
@@ -48,10 +51,14 @@ export interface NovoArtefato {
   readonly turmaId: string
   readonly disciplinaId: string
   readonly conteudo: ConteudoDoArtefato
-  readonly execucaoId: string
+  /** A execução que produziu o artefato; ausente no que o professor escreveu à mão. */
+  readonly execucaoId?: string
   /** Só na versão adaptada: o artefato de que ela saiu, da mesma turma. */
   readonly origemId?: string
 }
+
+/** O artefato de que a versão adaptada saiu: é dele que se sabe se um modelo escreveu o texto dela. */
+const artefatoDeOrigem = alias(artefato, 'artefato_de_origem')
 
 const colunas = {
   id: artefato.id,
@@ -65,6 +72,7 @@ const colunas = {
   entregaId: entrega.id,
   entregaEstado: entrega.estado,
   entregaDecididaEm: entrega.decididaEm,
+  escritoAMao: sql<boolean>`case when ${artefato.origemId} is null then ${artefato.execucaoId} is null else ${artefatoDeOrigem.execucaoId} is null end`,
 }
 
 /**
@@ -91,6 +99,7 @@ export class ArtefatoRepository {
       .select(colunas)
       .from(artefato)
       .leftJoin(entrega, and(eq(entrega.escolaId, artefato.escolaId), eq(entrega.anoLetivoId, artefato.anoLetivoId), eq(entrega.artefatoId, artefato.id)))
+      .leftJoin(artefatoDeOrigem, and(eq(artefatoDeOrigem.escolaId, artefato.escolaId), eq(artefatoDeOrigem.anoLetivoId, artefato.anoLetivoId), eq(artefatoDeOrigem.id, artefato.origemId)))
       .where(and(this.#noAlcance(), condicao))
   }
 
@@ -261,26 +270,49 @@ export class ArtefatoRepository {
   }
 
   /**
-   * Grava o artefato que uma execução produziu, na escola e no ano do contexto, com quem pediu como autor. O tipo e o
+   * Grava o artefato que uma execução produziu, ou o que o professor escreveu à mão (sem `execucaoId`), na escola e no ano do contexto, com quem pediu como autor. O tipo e o
    * título saem do conteúdo já validado. O índice único `(escola_id, execucao_id)` faz a execução repetida não criar dois.
    */
   async create(novo: NovoArtefato): Promise<string> {
-    const [criado] = await this.banco
-      .insert(artefato)
-      .values({
-        escolaId: requireEscolaId(),
-        anoLetivoId: requireAnoEmCurso(),
-        turmaId: novo.turmaId,
-        disciplinaId: novo.disciplinaId,
-        tipo: novo.conteudo.tipo,
-        titulo: novo.conteudo.titulo,
-        conteudo: novo.conteudo,
-        origemId: novo.origemId ?? null,
-        execucaoId: novo.execucaoId,
-        criadoPor: requestSessao().usuarioId,
-      })
-      .returning({ id: artefato.id })
+    const [criado] = await this.banco.insert(artefato).values(this.#linha(novo)).returning({ id: artefato.id })
     if (criado === undefined) throw new InvariantException('artefato não criado')
     return criado.id
+  }
+
+  /**
+   * Grava o artefato que o professor escreveu à mão, com a chave do pedido. Com a chave já usada na escola, não grava e devolve `undefined`: o índice único decide, sem "verifica e depois grava" (regra 80, item 7).
+   */
+  async createComChave(novo: NovoArtefato, chaveEnvio: string): Promise<string | undefined> {
+    const [criado] = await this.banco
+      .insert(artefato)
+      .values({ ...this.#linha(novo), chaveEnvio })
+      .onConflictDoNothing({ target: [artefato.escolaId, artefato.chaveEnvio], where: sql`${artefato.chaveEnvio} is not null` })
+      .returning({ id: artefato.id })
+    return criado?.id
+  }
+
+  /** O artefato desta chave, **se foi esta pessoa que o escreveu** e ele está no alcance. A chave de um colega não é achada (regra 10, itens 4 e 6). */
+  async porChaveDeEnvio(chaveEnvio: string): Promise<{ id: string } | undefined> {
+    const [linha] = await this.banco
+      .select({ id: artefato.id })
+      .from(artefato)
+      .where(and(this.#noAlcance(), eq(artefato.chaveEnvio, chaveEnvio), eq(artefato.criadoPor, requestSessao().usuarioId)))
+    return linha
+  }
+
+  /** As colunas que todo artefato novo leva: a escola, o ano e o autor são os do contexto. */
+  #linha(novo: NovoArtefato) {
+    return {
+      escolaId: requireEscolaId(),
+      anoLetivoId: requireAnoEmCurso(),
+      turmaId: novo.turmaId,
+      disciplinaId: novo.disciplinaId,
+      tipo: novo.conteudo.tipo,
+      titulo: novo.conteudo.titulo,
+      conteudo: novo.conteudo,
+      origemId: novo.origemId ?? null,
+      execucaoId: novo.execucaoId ?? null,
+      criadoPor: requestSessao().usuarioId,
+    }
   }
 }

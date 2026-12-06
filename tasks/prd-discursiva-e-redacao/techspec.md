@@ -42,6 +42,12 @@ rubrica       { criterios [1..6] { nome ≤80, niveis [2..6] { nome ≤40, descr
 número é `questoes.length + índice + 1`, e "embaralhar questões" embaralha só as objetivas. Os níveis valem na ordem escrita.
 A habilidade aparece ao lado do enunciado e não entra em conta nenhuma (PRD §6).
 
+Na redação o `genero` é obrigatório (RF2: a redação tem tema e gênero); na discursiva comum é opcional (divergência da 2.0, 05/12).
+
+O texto do aluno e a devolutiva se contam por **pontos de código** (`countCaracteres`, o que o `char_length` do banco conta): um emoji conta 1, e o acento escrito à parte ("e" seguido do combinante) conta 2, porque o texto não é
+normalizado; a API (5.0) e o web (12.0) contam pela mesma função. Os tetos do que o professor escreve no conteúdo (enunciado, gênero, texto motivador, rubrica) são os do contrato como nos demais textos do artefato, por unidade
+UTF-16 (`.length`): o emoji conta 2, para o lado seguro, e não há coluna no banco que os conte.
+
 **Tabelas novas** (`id` `uuidv7()`; FK composta para `tentativa_atividade`, `on delete cascade`, como `resposta_atividade`):
 
 ```
@@ -77,7 +83,7 @@ entram em `tools/guardas/tabelas-do-nucleo.mjs`.
 
 | Método | Rota | Papel | Entrada | Saída |
 |---|---|---|---|---|
-| POST | `/v1/artefatos/a-mao` | professor | turma, disciplina, título, `discursivas` | o artefato |
+| POST | `/v1/artefatos/a-mao` | professor | `chaveEnvio`, turma, disciplina, título, `discursivas` | o artefato; a chave repetida pela mesma pessoa responde o já gravado, e a de outra, o 404 do inexistente |
 | PUT | `/v1/artefatos/:id/discursivas` | professor | a lista inteira de `discursivas` | o artefato; `CONFLITO` se aplicado ou adaptado |
 | POST | `/v1/atividades-aplicadas` (existe) | professor | + `mostrarRubrica`, `correcaoCega` (padrão: os dois ligados) | como hoje |
 | GET | `/v1/atividades-aplicadas/:id/prova` (existe) | aluno | — | + `discursivas` (sem rubrica se `mostrarRubrica` falso) e o texto salvo |
@@ -86,6 +92,11 @@ entram em `tools/guardas/tabelas-do-nucleo.mjs`.
 | PUT | `/v1/atividades-aplicadas/:id/discursivas/:numero/respostas/:ref` | professor | `niveis`, `devolutiva`, `reabrir?` | a correção, sem aluno se cega; `NIVEL_INVALIDO`, `CONFLITO` |
 | POST | `/v1/entregas/:id/aprovar-lote` (existe) | professor | como hoje | + `DISCURSIVAS_PENDENTES` |
 | GET | `/v1/atividades-aplicadas/:id/meu-diagnostico` (existe) | aluno | — | + `discursivas` da última versão aprovada |
+
+As duas rotas de escrita do professor (`a-mao` e `:id/discursivas`) leem corpo de até 1 MB, como a planilha: as demais rotas fora dela param em 100 KB, e 20 discursivas com a rubrica no teto da §3 passam disso
+(divergência da 2.0, 05/12). A `chaveEnvio` do `a-mao` (UUID que a tela sorteia a cada artefato novo) é gravada em
+`artefato.chave_envio`, coluna anulável da migration `0076`, só de expansão, com índice único parcial `(escola_id, chave_envio) where chave_envio is not null`; o insert é `on conflict do nothing`, e o clique duplo grava um artefato
+(regra 80, item 7; ordem da revisão da 2.0). O artefato responde `escritoAMao`: verdadeiro no gravado sem execução e na versão adaptada de um assim; é o que a tela e o PDF leem (§7b(d)).
 
 `ref` = `md5(semente_da_cega || aluno_id)`: estável e opaco; a ordem é a dele, e `ordem` ("7") é só da tela. O `PUT` acha o aluno recalculando o `ref` sob a trava da aplicação: tentativa apagada no meio dá 404. As rotas do
 professor só respondem com a aplicação **encerrada**; antes, o 404 de id inexistente (regra 70, item 7). `aluno` só vem sem
@@ -98,6 +109,10 @@ inteira. `GET :id/correcao` ganha `discursivasPendentes` por número, numa consu
    ou adaptação, por quem o `trocarHabilidade` deixa (`lockParaTrocar`). O `PUT`, o `aplicar` e o `concluir` da adaptação travam
    o artefato `for update`; a adaptação copia as discursivas do artefato relido sob a trava, sem o modelo. A atividade à mão
    aplica sem entrega; a adaptada segue exigindo a aprovada.
+
+   A atividade sem objetiva (só discursivas, ou a redação) ganha a versão adaptada **sem chamar o modelo**, porque não há o que mandar a ele: a versão copia as discursivas do artefato relido sob a trava, leva o título com
+   "(versão adaptada)" e a adaptação pedida, e nasce com a entrega pendente; não há linha de consumo (divergência da 2.0, 05/12).
+
 2. **Aplicar.** Online. Papel com discursiva: `MODO_INVALIDO` até a F6f. A segunda chamada herda `mostrar_rubrica` e
    `correcao_cega` da original, com semente própria.
 3. **Responder.** O web grava a cada pausa de 3 s e, digitando sem parar, a cada 10 s (até 6 por minuto); no último minuto

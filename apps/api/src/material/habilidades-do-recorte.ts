@@ -22,6 +22,15 @@ export async function descricaoOficialDaHabilidade(bncc: BnccRepository, codigo:
 }
 
 /**
+ * O texto da BNCC de vários códigos, **numa leitura só**, no tamanho do contrato (`descricaoParaOModelo`): a escrita das discursivas lê até 20 de uma vez. O que a tabela não tem não entra no mapa; sem código, não há leitura.
+ */
+export async function descricoesOficiaisDasHabilidades(bncc: BnccRepository, codigos: readonly string[]): Promise<Map<string, string>> {
+  if (codigos.length === 0) return new Map()
+  const lidas = await bncc.habilidades({ codigos })
+  return new Map(lidas.map((lida) => [lida.codigo, descricaoParaOModelo(lida.descricao)]))
+}
+
+/**
  * O texto de cada habilidade que o **diagnóstico** mostra (Turmas, resultado do aluno, Analista; classificacao-bncc, correção `descricao-oficial-da-habilidade`): o da tabela `habilidade_bncc`, pelo código, no tamanho do
  * contrato, e **nunca o que ficou gravado no conteúdo da questão**, que num artefato anterior à correção pode ser a paráfrase do modelo. O código que a tabela não tem (o do antigo catálogo, que era nosso) segue com o texto
  * gravado, que é o único que existe para ele. `gravadas` é o que o conteúdo das atividades trouxe, por código.

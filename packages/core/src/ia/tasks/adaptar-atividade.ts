@@ -1,4 +1,4 @@
-import { adaptacaoAplicadaSchema, conteudoDeAtividadeSchema, type ConteudoDeAtividade, type QuestaoObjetiva, type TipoDeAdaptacao } from '@educa/shared'
+import { adaptacaoAplicadaSchema, conteudoDeAtividadeDoModeloSchema, type ConteudoDeAtividadeDoModelo, type QuestaoObjetiva, type TipoDeAdaptacao } from '@educa/shared'
 import { z } from 'zod'
 import { PROMPT_ADAPTAR_ATIVIDADE } from '../prompts/adaptar-atividade.js'
 import { dadoEmJson } from '../material.js'
@@ -11,8 +11,8 @@ import { capitalizar, cortar } from '../text.js'
  */
 export const adaptacaoInputSchema = z
   .strictObject({
-    /** A atividade original, ainda sem adaptação. */
-    conteudo: conteudoDeAtividadeSchema,
+    /** A atividade original, ainda sem adaptação, **só com as objetivas**: o formato não tem onde pôr discursiva (discursiva-e-redacao; D55). */
+    conteudo: conteudoDeAtividadeDoModeloSchema,
     adaptacao: adaptacaoAplicadaSchema,
   })
   .superRefine((entrada, contexto) => {
@@ -60,12 +60,17 @@ function adaptarQuestao(questao: QuestaoObjetiva, tipos: readonly TipoDeAdaptaca
   return { ...questao, enunciado: cortar(enunciado, 1200) }
 }
 
+/** O título da versão adaptada: o do original com a marca, dentro do teto do contrato. Vale para a saída do adaptador falso e para a versão que nasce sem modelo (discursiva-e-redacao). */
+export function tituloDaVersaoAdaptada(titulo: string): string {
+  return cortar(`${titulo} (versão adaptada)`, 160)
+}
+
 export const adaptarAtividade = defineTask({
   nome: 'adaptar_atividade',
   funcao: 'adaptacao',
   perfil: 'padrao',
   esquemaDeEntrada: adaptacaoInputSchema,
-  esquemaDeSaida: conteudoDeAtividadeSchema,
+  esquemaDeSaida: conteudoDeAtividadeDoModeloSchema,
   prompt: PROMPT_ADAPTAR_ATIVIDADE,
   maximoDeTokensDeSaida: 6000,
   maximoDeTokensDeEntrada: 22900,
@@ -109,10 +114,10 @@ export const adaptarAtividade = defineTask({
     return problemas
   },
 
-  falso(entrada): ConteudoDeAtividade {
+  falso(entrada): ConteudoDeAtividadeDoModelo {
     return {
       tipo: 'atividade_objetiva',
-      titulo: cortar(`${entrada.conteudo.titulo} (versão adaptada)`, 160),
+      titulo: tituloDaVersaoAdaptada(entrada.conteudo.titulo),
       questoes: entrada.conteudo.questoes.map((questao) => adaptarQuestao(questao, entrada.adaptacao.tipos)),
       adaptacao: entrada.adaptacao,
     }

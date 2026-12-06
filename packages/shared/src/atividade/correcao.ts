@@ -8,8 +8,8 @@ import { acertoPorHabilidadeSchema, alternativaSchema, numeroDaQuestaoSchema } f
 /**
  * A correção de objetiva e a aprovação do lote (MVP, A3; D33, D46, D55, D56): `GET /v1/atividades-aplicadas/:id/correcao`,
  * `POST …/correcao/destaques/:alunoId/abrir` e `POST /v1/entregas/:id/aprovar-lote`. A correção é **determinística**, pelo
- * gabarito; o que ela produz é diagnóstico formativo por habilidade, e **não existe `Nota`** nesta fatia (D46). Não há
- * discursiva: nenhum campo daqui guarda nota, conceito ou devolutiva sobre texto de aluno (D55).
+ * gabarito; o que ela produz é diagnóstico formativo por habilidade, e **não existe `Nota`** nesta fatia (D46). Das
+ * discursivas só entram contagens: nenhum campo daqui guarda nota, conceito ou devolutiva sobre texto de aluno (D55).
  */
 
 /**
@@ -70,11 +70,12 @@ export const questaoDoLoteSchema = z.strictObject({
 export const resumoDoLoteSchema = z.strictObject({
   alunosDaTurma: z.number().int().nonnegative(),
   corrigidos: z.number().int().nonnegative(),
-  questoes: z.number().int().min(1).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE),
+  /** As questões objetivas: zero no lote da atividade só de discursivas ou de redação, e então `porQuestao` é vazia. */
+  questoes: z.number().int().nonnegative().max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE),
   mediaDeAcertos: z.number().nonnegative(),
   distribuicao: z.array(faixaDeAcertosSchema).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE + 1),
   porHabilidade: z.array(acertoPorHabilidadeSchema).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE),
-  porQuestao: z.array(questaoDoLoteSchema).min(1).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE),
+  porQuestao: z.array(questaoDoLoteSchema).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE),
 })
 export type ResumoDoLote = z.infer<typeof resumoDoLoteSchema>
 
@@ -94,6 +95,25 @@ export const recorrecaoApresentadaSchema = z.strictObject({
   mudaram: z.number().int().nonnegative().optional(),
 })
 export type RecorrecaoApresentada = z.infer<typeof recorrecaoApresentadaSchema>
+
+/** As discursivas de um lote, em contagem (discursiva-e-redacao; D56): quantas respostas o professor corrigiu, quantas ficaram em branco e se todas foram corrigidas sem o nome. */
+const contagemDasDiscursivas = {
+  corrigidas: z.number().int().nonnegative(),
+  emBranco: z.number().int().nonnegative(),
+  cega: z.boolean(),
+}
+
+/** As discursivas **como o registro da validação as guarda**: a contagem e quem corrigiu, só pelo id, como o aluno do destaque. Nenhum nível, devolutiva nem aluno. */
+export const discursivasApresentadasSchema = z.strictObject({ ...contagemDasDiscursivas, corrigidasPor: z.array(z.uuid()).max(MAXIMO_DE_ALUNOS_NO_LOTE) })
+export type DiscursivasApresentadas = z.infer<typeof discursivasApresentadasSchema>
+
+/** As mesmas, **como a tela do professor as lê** antes de aprovar: quem corrigiu vem com o nome, nulo se saiu da escola. */
+export const discursivasDaTelaSchema = z.strictObject({ ...contagemDasDiscursivas, corrigidasPor: z.array(z.strictObject({ id: z.uuid(), nome: z.string().min(1).nullable() })).max(MAXIMO_DE_ALUNOS_NO_LOTE) })
+export type DiscursivasDaTela = z.infer<typeof discursivasDaTelaSchema>
+
+/** Quantas respostas discursivas esperam a correção do professor, pelo número da questão. */
+export const discursivasPendentesSchema = z.record(z.string().regex(/^([1-9]|1\d|20)$/), z.number().int().nonnegative())
+export type DiscursivasPendentes = z.infer<typeof discursivasPendentesSchema>
 
 /**
  * O que se guarda em `validacao_do_lote.apresentado` (D56): o resumo que o professor viu e os destaques que a tela
@@ -116,6 +136,8 @@ export const loteApresentadoSchema = z.strictObject({
   origemDasRespostas: z.strictObject({ lidas: z.number().int().nonnegative(), conferidas: z.number().int().nonnegative(), manuais: z.number().int().nonnegative() }).optional(),
   /** Só no lote **recorrigido** pela correção do gabarito (correcao-e-atencao, 5.0): o que mudou, e só em contagem. O lote de antes da F6d e o que não é recorreção não o têm. */
   recorrecao: recorrecaoApresentadaSchema.optional(),
+  /** Só no lote da atividade com discursiva (discursiva-e-redacao). */
+  discursivas: discursivasApresentadasSchema.optional(),
 })
 export type LoteApresentado = z.infer<typeof loteApresentadoSchema>
 
@@ -153,7 +175,8 @@ export const correcaoDoAlunoSchema = z.strictObject({
   alunoId: z.uuid(),
   nome: z.string().min(1),
   acertos: z.number().int().nonnegative(),
-  total: z.number().int().min(1),
+  /** As objetivas: zero no lote da atividade só de discursivas ou de redação. */
+  total: z.number().int().nonnegative(),
   emBranco: z.number().int().nonnegative(),
   /**
    * Quantas vezes a aba da prova perdeu o foco **nesta prova** (D70; avaliacao-e-correcao). **Só em avaliativa**: na atividade sem prova o campo não vem.
@@ -220,6 +243,9 @@ export const correcaoDoLoteResponseSchema = z.strictObject({
   gabaritoDesatualizado: z.boolean().optional(),
   recorrecao: recorrecaoDaTelaSchema.optional(),
   contestacoesAbertas: z.array(abertasDaQuestaoSchema).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE).optional(),
+  /** Só na atividade com discursiva (discursiva-e-redacao): quantas respostas esperam o professor em cada questão, e o que o diálogo de aprovar mostra. */
+  discursivasPendentes: discursivasPendentesSchema.optional(),
+  discursivas: discursivasDaTelaSchema.optional(),
 })
 export type CorrecaoDoLoteResponse = z.infer<typeof correcaoDoLoteResponseSchema>
 
@@ -241,7 +267,8 @@ export const corrigidaResponseSchema = z.strictObject({
  */
 export const destaqueAbertoResponseSchema = z.strictObject({
   destaque: destaqueSchema,
-  respostas: z.array(corrigidaResponseSchema).min(1).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE),
+  /** Vazia no destaque do lote sem objetiva: a prova em branco da atividade só de discursivas ou de redação. */
+  respostas: z.array(corrigidaResponseSchema).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE),
   historico: z.array(z.strictObject({ titulo: z.string().min(1), acertos: z.number().int().nonnegative(), total: z.number().int().min(1) })).max(10),
 })
 export type DestaqueAbertoResponse = z.infer<typeof destaqueAbertoResponseSchema>

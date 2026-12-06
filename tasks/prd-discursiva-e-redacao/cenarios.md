@@ -25,6 +25,9 @@
 | RF1 | Na rota: artefato com 15 objetivas e `PUT` de 6 discursivas, recusado; redação num artefato com objetivas, recusada; `textoMotivador` numa discursiva comum, recusado | integração | conferir a soma só no schema |
 | RF3a | A atividade gerada cuja versão adaptada tem a entrega pendente segue recusada no aplicar mesmo com discursivas acrescentadas; a feita à mão aplica sem entrega | integração | dispensar a entrega quando há discursiva |
 | RF3a | `PUT :id/discursivas` num plano de aula: recusa | integração | aceitar qualquer `tipo` |
+| RF3a | A atividade sem objetiva ganha a versão adaptada sem chamar o modelo: nenhuma entrada, nenhum consumo, as discursivas iguais, a entrega pendente (2.0) | integração, `apps/api/src/artefato/discursiva-a-mao.int.test.ts` | tirar o caminho sem modelo |
+| RF2 | Redação sem gênero: recusa (2.0) | unidade, `packages/shared/src/assistente/discursiva.test.ts` | exigir o gênero de ninguém |
+| RF1 | As duas rotas de escrita gravam 20 discursivas com a rubrica no teto, mais de 100 KB de corpo (2.0) | integração e unidade (`apps/api/src/configure-app.test.ts`) | as duas rotas no teto de 100 KB |
 | RF4 | Rubrica: 0 critérios recusa, 7 recusa; nível com 1 recusa, 7 recusa; 5 critérios com 6 níveis "0" a "200" passa | unidade | `min(2)` nos níveis tirado |
 | RF7 | `mostrarRubrica` falso: `GET :id/prova` não traz `rubrica`; verdadeiro: traz | integração | devolver sempre a rubrica |
 | RF7 | Aplicada a atividade, o `PUT` das discursivas (e portanto da rubrica) é `CONFLITO` | integração | (o mesmo da RF3a) |
@@ -111,6 +114,7 @@ cada leitura deixa o teste vermelho, e tirar o `eq(anoLetivoId)` deixa o do ano 
 | Correção × aprovação | com tudo corrigido, a aprovação segura a trava da aplicação; a edição de uma correção pendente chega depois e responde `CONFLITO` (a versão virou aprovada; sem `reabrir`); na ordem inversa, a edição entra e a aprovação leva a versão editada | a correção travar a aplicação em `for share` |
 | Aprovação × correção que falta | a correção de uma discursiva pendente segura a trava; a aprovação chega depois e só passa depois dela, vendo zero pendente | conferir pendentes antes da trava |
 | Duas correções da mesma resposta | a primeira segura a trava da aplicação; a segunda chega depois; fica uma linha pendente, com a devolutiva exata da segunda | trocar o upsert por um insert da versão seguinte |
+| Clique duplo no `a-mao` | dois `POST` com a mesma `chaveEnvio` em paralelo: o primeiro para depois do insert, o segundo espera no índice único; um artefato, e os dois respondem o mesmo id. A chave do colega da mesma turma é 404, a mesma chave noutra escola grava o dela | tirar o `on conflict` |
 | Edição × aplicar | o `PUT` das discursivas segura a trava do artefato; o `aplicar` chega depois e aplica o novo; na ordem inversa, o `PUT` recebe `CONFLITO` | conferir a aplicação antes da trava |
 | Edição × adaptação | o `PUT` segura a trava do artefato; o `concluir` da adaptação chega depois e copia as discursivas novas; na ordem inversa, o `PUT` recebe `CONFLITO` | copiar do artefato lido no `preparar` |
 | Reabrir duas vezes | dois `reabrir` da mesma resposta: uma versão 2 só, um lote novo só | sem trava na reabertura |

@@ -697,7 +697,7 @@ OrcamentoIaDoMes   → escola*, mes* (dia 1, de São Paulo), alunosAtivos*, valo
 ThreadAgente*      → escola*, anoLetivo*, usuario*, agente*
 MensagemAgente*    → escola*, anoLetivo*, thread*, execucao*, autor* (usuario | agente), conteudo*, turma?, disciplina?
 Artefato*          → escola*, anoLetivo*, turma*, disciplina*, tipo*, titulo*, conteudo*, origem? (versão adaptada),
-                     execucao?, criadoPor?
+                     execucao?, chaveEnvio? (só no escrito à mão: única por escola, contra o clique duplo), criadoPor?
 Entrega*           → escola*, anoLetivo*, turma*, funcao*, tipo* (versao_adaptada | lote_de_correcao), artefato?,
                      atividadeAplicada?, execucao?, estado* (pendente | aprovada | rejeitada | substituida), decididaPor?,
                      decididaEm?, justificativa?, gabarito? (só no lote: o gabarito com que foi corrigido),

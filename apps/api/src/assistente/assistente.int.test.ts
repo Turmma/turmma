@@ -271,7 +271,7 @@ describe('Assistente de ensino', () => {
       await vincularProfessor(bancada, a, a.colega.usuarioId, a.turma, a.fisica, 'pendente')
       expect(await turmas()).toBeUndefined()
       await sql(`update vinculo set estado = 'confirmado', decidido_em = now() where escola_id = $1 and usuario_id = $2 and turma_id = $3 and disciplina_id = $4`, [a.escolaId, a.colega.usuarioId, a.turma, a.fisica])
-      expect(await turmas()).toEqual({ serieId: a.serieId, serie: { etapa: 'em', ano: 2 }, disciplina: 'Física' })
+      expect(await turmas()).toEqual({ serieId: a.serieId, serie: { etapa: 'em', ano: 2 }, disciplina: 'Física', componente: 'fisica' })
       // O vínculo em Física não abre Química na mesma turma: o material é da disciplina.
       expect(await comoPessoa(a, a.colega, 'professor', () => new TurmaDoProfessorRepository(bancada.banco).turmaComDisciplina(a.turma, a.quimica))).toBeUndefined()
       await sql(`update vinculo set estado = 'encerrado', motivo_encerramento = 'realocacao', encerrado_em = now() where escola_id = $1 and usuario_id = $2 and turma_id = $3 and disciplina_id = $4`, [a.escolaId, a.colega.usuarioId, a.turma, a.fisica])

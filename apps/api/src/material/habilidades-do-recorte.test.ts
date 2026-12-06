@@ -1,6 +1,6 @@
 import type { BnccRepository, FiltroDeHabilidades, HabilidadeDaBncc } from '@educa/core'
 import { describe, expect, it } from 'vitest'
-import { candidatasDoRecorte, descricaoOficialDaHabilidade, descricoesDoDiagnostico } from './habilidades-do-recorte.js'
+import { candidatasDoRecorte, descricaoOficialDaHabilidade, descricoesDoDiagnostico, descricoesOficiaisDasHabilidades } from './habilidades-do-recorte.js'
 
 /** O `BnccRepository` que responde com a lista dada e guarda o filtro que recebeu: a regra do recorte se prova sem banco, e a leitura da tabela, no teste de integração do núcleo. */
 function bnccComAsHabilidades(habilidades: readonly HabilidadeDaBncc[]): { bncc: BnccRepository; filtros: FiltroDeHabilidades[] } {
@@ -58,6 +58,23 @@ describe('o texto oficial de uma habilidade', () => {
   it('o código que a tabela não tem devolve `undefined`', async () => {
     const { bncc } = bnccComAsHabilidades([])
     expect(await descricaoOficialDaHabilidade(bncc, 'EF06CI99')).toBeUndefined()
+  })
+})
+
+describe('o texto oficial de várias habilidades', () => {
+  it('é lido numa leitura só, cortado no tamanho do contrato, e o código que a tabela não tem fica fora do mapa', async () => {
+    const { bncc, filtros } = bnccComAsHabilidades([habilidade('EM13CNT101', 'ciencias_da_natureza', 'palavra '.repeat(80)), habilidade('EM13CNT104', 'ciencias_da_natureza', 'Texto curto')])
+    const descricoes = await descricoesOficiaisDasHabilidades(bncc, ['EM13CNT101', 'EM13CNT104', 'EM13CNT999'])
+    expect(filtros).toEqual([{ codigos: ['EM13CNT101', 'EM13CNT104', 'EM13CNT999'] }])
+    expect([...descricoes.keys()]).toEqual(['EM13CNT101', 'EM13CNT104'])
+    expect(descricoes.get('EM13CNT101')?.length).toBeLessThanOrEqual(300)
+    expect(descricoes.get('EM13CNT104')).toBe('Texto curto')
+  })
+
+  it('sem código, a BNCC nem é consultada', async () => {
+    const { bncc, filtros } = bnccComAsHabilidades([habilidade('EM13CNT101', 'ciencias_da_natureza')])
+    expect(await descricoesOficiaisDasHabilidades(bncc, [])).toEqual(new Map())
+    expect(filtros).toEqual([])
   })
 })
 

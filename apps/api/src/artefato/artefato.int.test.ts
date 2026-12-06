@@ -275,7 +275,7 @@ describe('ferramentas e artefato', () => {
       expect(deA.itens.map((item) => item.id)).toContain(atividadeDeA)
       expect(deA.itens.map((item) => item.id)).not.toContain(atividadeDeB)
       expect(deA.itens.every((item) => item.turmaId === a.turma)).toBe(true)
-      expect(Object.keys(deA.itens[0] ?? {}).sort()).toEqual(['adaptacao', 'criadoEm', 'disciplinaId', 'entrega', 'id', 'origemId', 'tipo', 'titulo', 'turmaId'])
+      expect(Object.keys(deA.itens[0] ?? {}).sort()).toEqual(['adaptacao', 'criadoEm', 'disciplinaId', 'entrega', 'escritoAMao', 'id', 'origemId', 'tipo', 'titulo', 'turmaId'])
       expect((await listar(a.colega)).itens).toEqual([])
       expect((await listar(a.colega, `?turmaId=${a.turma}`)).itens).toEqual([])
       // A professora de Física do 2ºB vê os artefatos de Física da turma, e nenhum de Química: a disciplina é a do artefato.

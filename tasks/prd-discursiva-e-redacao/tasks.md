@@ -13,12 +13,12 @@
   - [x] 1.5 `docs/lgpd.md`, `docs/modelo-de-dados.md` e a linha do `TODO.md` (antes da primeira escola real)
   - [x] 1.6 Testes: cada restrição com a mutação, a migration sobre dado antigo, o expurgo e a eliminação
 
-- [ ] **2.0 — Contratos e matriz; o professor escreve à mão e edita até aplicar ou adaptar**
-  - [ ] 2.1 Contratos da §3 e da §4, os erros novos e as ações novas da matriz, em `packages/shared`
-  - [ ] 2.2 `POST /v1/artefatos/a-mao` e `PUT /v1/artefatos/:id/discursivas`, com a trava do artefato
-  - [ ] 2.3 O `aplicar` e o `concluir` da adaptação travam o artefato; a adaptação copia as discursivas relidas, sem o modelo
-  - [ ] 2.4 A atividade à mão aplica sem entrega
-  - [ ] 2.5 Testes: RF1, RF2, RF3a, RF4, as corridas de edição, o isolamento
+- [x] **2.0 — Contratos e matriz; o professor escreve à mão e edita até aplicar ou adaptar**
+  - [x] 2.1 Contratos da §3 e da §4, os erros novos e as ações novas da matriz, em `packages/shared`
+  - [x] 2.2 `POST /v1/artefatos/a-mao` e `PUT /v1/artefatos/:id/discursivas`, com a trava do artefato
+  - [x] 2.3 O `aplicar` e o `concluir` da adaptação travam o artefato; a adaptação copia as discursivas relidas, sem o modelo
+  - [x] 2.4 A atividade à mão aplica sem entrega
+  - [x] 2.5 Testes: RF1, RF2, RF3a, RF4, as corridas de edição, o isolamento
 
 - [ ] **3.0 — O PDF leva as discursivas e a rubrica, sem o aviso de IA no que foi escrito à mão**
   - [ ] 3.1 O PDF com o enunciado, o limite e a rubrica de cada discursiva, e a redação com tema, gênero e texto motivador
