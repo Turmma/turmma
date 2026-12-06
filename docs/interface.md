@@ -711,7 +711,7 @@ no lugar de "Você respondeu" e "Enviada em".
 
 ### 1.10 Discursiva e redação (F6c, tarefas 11.0 a 15.0)
 
-A seção 1.9 é do papel; esta é a das telas da discursiva e da redação (D55), escritas pelo `cenarios.md` §6. **A tarefa 11.0 constrói o primeiro bloco** (escrever à mão, o editor e o aplicar), **a 12.0 constrói a Parte A**, a do aluno que responde, e **a 13.0 constrói a Parte B**, a da professora que corrige questão por questão; **a 14.0 constrói a Parte C**, a de Aprovar com discursivas: o "Faltam N", o diálogo e "Rever correção". Em nenhuma tela a IA escreve, corrige, avalia ou propõe nada sobre o texto do aluno: **nenhum campo
+A seção 1.9 é do papel; esta é a das telas da discursiva e da redação (D55), escritas pelo `cenarios.md` §6. **A tarefa 11.0 constrói o primeiro bloco** (escrever à mão, o editor e o aplicar), **a 12.0 constrói a Parte A**, a do aluno que responde, e **a 13.0 constrói a Parte B**, a da professora que corrige questão por questão; **a 14.0 constrói a Parte C**, a de Aprovar com discursivas: o "Faltam N", o diálogo e "Rever correção"; **a 15.0 acrescenta à Parte A o resultado**, o que o aluno lê depois da aprovação. Em nenhuma tela a IA escreve, corrige, avalia ou propõe nada sobre o texto do aluno: **nenhum campo
 vem preenchido**, o documento escrito à mão não leva assinatura nem selo de IA, e o vocabulário de nota (nota, conceito, pontuação) não aparece (D55, regra 70, item 2a).
 
 **Escrever à mão** (Criados). O botão **"Escrever à mão"** (`secundario`, compacto) fica no cabeçalho de Criados, ao lado dos filtros, e abre o diálogo **"Escrever à mão"** (mesmo `Dialog`, rolando por dentro; a página
@@ -763,6 +763,19 @@ preenchido, e a tela não diz nota, conceito nem pontuação. A rubrica que a pr
   "Sair da prova" grava e sai em um toque.
 - **O tamanho.** A 1366 × 768 a página da prova em foco **não rola** (`paginaNaoRola`): o enunciado e a rubrica rolam **por dentro** (grupo "Enunciado e rubrica", com foco e nome) e o campo ocupa o resto da altura, com
   a redação de 5.000 caracteres e a rubrica abertas. A 360 px o cartão é uma coluna, sem rolagem de lado, e os alvos de toque têm 44 px.
+
+**Parte A, o resultado** (15.0; `cenarios.md` §1, RF17, e §6, "Resultado"). Depois que a professora aprova o lote, "Seu resultado" (a tela da atividade, seção 2) leva, **depois** do bloco da correção de objetiva e **fora** dele, a seção das discursivas:
+**"Questões discursivas"**, ou **"Sua redação"** quando o único item é a redação. A IA não escreveu nada ali (D55): a seção não leva a assinatura da função nem o selo "IA", e quem assina é a pessoa.
+
+- **O item.** Um por discursiva, na ordem da atividade: o título (**"Discursiva 4"** ou **"Redação"**), o enunciado (na redação, o rótulo **"Tema"**, o **"Gênero:"** e o **"Texto motivador"**, como na prova), **"Seu texto"** com o que o aluno escreveu, a **rubrica**, a
+  **devolutiva** e **"Corrigida por <nome>"**. A pessoa que saiu da escola aparece como **"Corrigida por quem dava aula para a turma"**, nunca com um id.
+- **A rubrica.** Todos os critérios e todos os níveis, **na ordem em que a professora os escreveu**; o nível que ela marcou em cada critério traz o selo **"Nível marcado"** e a borda escura (a marca é texto e forma, nunca só cor). Nada é somado, convertido, ordenado
+  nem comparado: o nível "120" de um critério não é o de outro, e a tela não diz total, soma, média, percentual, "de 1.000", nota, conceito nem pontuação (`VOCABULARIO_DE_NOTA`).
+- **Em branco.** A resposta em branco diz **"Você não respondeu esta questão."** no lugar do texto, **sem rubrica** (não há nível a marcar) e com a devolutiva se a professora escreveu uma; sem correção nenhuma, não há "Corrigida por".
+- **Na mista**, o bloco da correção de objetiva segue com a assinatura, "Correção aprovada por …", "Você acertou N de M" e as habilidades, e a seção das discursivas vem abaixo dele. **Na redação (`total = 0`)** o bloco da IA não existe: nada de "0 de 0", resumo de acerto,
+  "Acertos por habilidade", "Questão por questão", assinatura ou selo da correção por IA, nem "Correção aprovada por". "Como estou indo" não traz esse lote: a memória do Tutor o manda sem resultado, e a tela mostra só o que tem resumo (o da mista entra, com o total das objetivas).
+- **O tamanho.** A 1366 × 768 a página **não rola** (`paginaNaoRola`): a lista das discursivas **rola por dentro** (grupo **"Respostas escritas e corrigidas"**, com nome e foco no teclado), com a redação de 5.000 caracteres e a rubrica de 5 critérios × 6 níveis. **Na mista** o resultado inteiro (o bloco da objetiva e as discursivas) rola por dentro numa região só (grupo **"Objetivas e discursivas"**, com nome e foco), e nenhuma das duas listas rola sozinha: duas rolagens uma dentro da outra, mais a da página, passavam da janela em 340 px. A 360 px é uma coluna, a página
+  rola na vertical e nada rola de lado.
 
 **Parte B — a professora corrige** (13.0; `cenarios.md` §6, "Corrigir"). Em Aprovar, a seção **"Questões discursivas"** (só quando a atividade tem discursiva) lista cada questão com "Questão N · \<quantas esperam correção\>" e o link **"Corrigir"** (`aria-label` "Corrigir a questão N", 44 px) para
 `/professor/corrigir/<atividade>/<N>`. As rotas só respondem com a aplicação **encerrada**; antes disso, ou sendo a questão objetiva, a tela diz **"Esta correção não está disponível"**, com o porquê e o link "Voltar para a correção". Em nenhuma parte a IA lê, resume, avalia ou propõe nada

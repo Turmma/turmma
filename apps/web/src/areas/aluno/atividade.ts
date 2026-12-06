@@ -1,4 +1,4 @@
-import { ErrorCode, type MeuDiagnosticoResponse, type ProvaAntesDeComecarResponse, type ProvaResponse, type QuestaoDaProva } from '@educa/shared'
+import { ErrorCode, type DiscursivaDoDiagnostico, type MeuDiagnosticoResponse, type ProvaAntesDeComecarResponse, type ProvaResponse, type QuestaoDaProva } from '@educa/shared'
 import type { TempoLido } from '../../api/atividades-do-aluno'
 import { ApiError } from '../../api/client'
 import { formatQuantity } from '../../format'
@@ -229,6 +229,43 @@ export function avisoDeEscolhasPerdidas(fila: EstadoDaFila, naTela: (numero: num
   const questoes = fila.pendentes.map((pendente) => naTela(pendente.questao)).sort((a, b) => a - b)
   const quais = questoes.length === 1 ? `a resposta da questão ${String(questoes[0])}` : `as respostas das questões ${questoes.slice(0, -1).join(', ')} e ${String(questoes.at(-1))}`
   return `A atividade foi encerrada antes de ${quais} ${questoes.length === 1 ? 'ser salva' : 'serem salvas'}. Se isso fizer diferença, avise quem dá a aula.`
+}
+
+/**
+ * O resumo de acerto é **das objetivas** (discursiva-e-redacao, 15.0; RF17; Tech Spec §7b(d)): o `total` do diagnóstico é o número de objetivas. Sem nenhuma (`total = 0`, a redação e a atividade só de discursivas) a tela não
+ * mostra "0 de 0", resumo, habilidade nem a assinatura da correção por IA: a IA não corrigiu nada ali (D55), e a assinatura, aqui, seria dizer que corrigiu.
+ */
+export function hasResumoDeAcerto(diagnostico: Pick<MeuDiagnosticoResponse, 'total'>): boolean {
+  return diagnostico.total > 0
+}
+
+/** O que a tela diz de quem não está mais na escola: a mesma frase da aprovação do lote (`meu-diagnostico` manda o nome nulo, e o registro fica). */
+export const QUEM_DAVA_AULA = 'quem dava aula para a turma'
+
+/** "Corrigida por Camila Souza": a assinatura **da pessoa** que corrigiu a discursiva (RF17). Nunca a da IA: o selo e o nome da função não aparecem aqui. */
+export function textoDeQuemCorrigiu(corrigidaPor: Pick<NonNullable<NonNullable<DiscursivaDoDiagnostico['correcao']>['corrigidaPor']>, 'nome'> | null | undefined): string {
+  return `Corrigida por ${corrigidaPor?.nome ?? QUEM_DAVA_AULA}`
+}
+
+/** O que a resposta em branco diz no lugar do texto e da rubrica: o fato, sem rubrica vazia (RF17). */
+export const FALA_DA_DISCURSIVA_EM_BRANCO = 'Você não respondeu esta questão.'
+
+/** O título do item no resultado: "Redação", ou "Discursiva 4" (o número que o aluno viu no mapa, depois das objetivas). */
+export function tituloDaDiscursiva(discursiva: Pick<DiscursivaDoDiagnostico, 'formato' | 'numero'>): string {
+  return discursiva.formato === 'redacao' ? 'Redação' : `Discursiva ${String(discursiva.numero)}`
+}
+
+/** O título da seção: "Sua redação" quando o único item é a redação, e "Questões discursivas" no resto. */
+export function tituloDasDiscursivas(discursivas: readonly Pick<DiscursivaDoDiagnostico, 'formato'>[]): string {
+  return discursivas.length === 1 && discursivas[0]?.formato === 'redacao' ? 'Sua redação' : 'Questões discursivas'
+}
+
+/**
+ * O nível que o professor marcou no critério `criterio` (a posição na rubrica), ou `undefined` na resposta em branco e no critério sem marca. Os outros níveis continuam à vista, na ordem em que o professor os escreveu: a tela
+ * não soma, não converte nem ordena níveis (RF17).
+ */
+export function nivelMarcadoNoCriterio(correcao: Pick<NonNullable<DiscursivaDoDiagnostico['correcao']>, 'niveis'> | null, criterio: number): number | undefined {
+  return correcao?.niveis?.[criterio]
 }
 
 /** "2 de 3 questões": o acerto numa habilidade, em contagem. Sem percentual, que se lê como nota (D46). */

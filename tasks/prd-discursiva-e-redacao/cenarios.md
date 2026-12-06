@@ -177,6 +177,8 @@ mostra: carregando, vazio, erro e com dado (regra 50, item 5); a 360 px e a 1366
 | Aprovar | "Faltam N discursivas" junto do botão travado; o diálogo com as contagens; depois, "Rever correção" e a confirmação dele (teclado, e o foco volta ao botão) |
 | Resultado | texto, níveis marcados, devolutiva assinada; nenhum total |
 
+**Divergência da 15.0 (06/12/2026):** os casos de "Resultado" moram em `ResultadoDaDiscursiva.test.tsx` (a `Atividade` inteira, para a mista ter o bloco da IA ao lado), e não em `Atividade.test.tsx`; o caso de "Como estou indo" (sem o lote de `total = 0`, com o da mista) é de `Eu.test.tsx`, porque `ComoEstouIndo.tsx` não muda: a API já tira o lote (RF17, linha 95). Na mista, o resultado rola numa região só a partir de 1024 px. O `VOCABULARIO_DE_NOTA` do e2e passa a recusar "N pontos".
+
 **Medida da tela de trabalho (e2e, `e2e/professor-corrigir.spec.ts`):** a Corrigir, com redação de 5.000 caracteres e rubrica
 5 × 6, no projeto desktop (1366 × 768) tem `document.scrollingElement.scrollHeight <= innerHeight` e o botão "Salvar e ir para a
 próxima" visível; no projeto `celular` (360 px), `scrollWidth <= 360`. Mutação: tirar o `overflow` do miolo.

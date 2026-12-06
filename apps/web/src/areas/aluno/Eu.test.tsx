@@ -239,6 +239,31 @@ describe('Eu: "Como estou indo"', () => {
     expect(secao.textContent).not.toContain('Esta questão não tem habilidade da BNCC associada.')
   })
 
+  it('a redação aprovada (`resultado` nulo, porque o lote de `total = 0` não tem resumo) não entra, e a mista entra com o total das objetivas (discursiva-e-redacao, 15.0)', async () => {
+    const rede = fakeNetwork()
+    rede.responderPor('/v1/minha-turma', COM_TURMA)
+    const redacao = trabalhoNaMemoria({ titulo: 'Redação do bimestre', resultado: null })
+    const mista = trabalhoNaMemoria({ titulo: 'Lista com discursiva', resultado: resultadoAprovado({ acertos: 1, total: 2 }) })
+    rede.responderPor('/v1/tutor/memoria', { status: 200, corpo: memoriaDoAluno([redacao, mista]) })
+    montar()
+
+    const secao = comoEstouIndo()
+    expect(await within(secao).findByText('1 de 2 certas')).toBeTruthy()
+    expect(within(secao).getAllByRole('listitem')).toHaveLength(1)
+    expect(secao.textContent).not.toContain('Redação do bimestre')
+    expect(secao.textContent).not.toContain('0 de 0')
+  })
+
+  it('só a redação: é o vazio, e não "0 de 0 certas"', async () => {
+    const rede = fakeNetwork()
+    rede.responderPor('/v1/minha-turma', COM_TURMA)
+    rede.responderPor('/v1/tutor/memoria', { status: 200, corpo: memoriaDoAluno([trabalhoNaMemoria({ titulo: 'Redação do bimestre', resultado: null })]) })
+    montar()
+
+    expect(await screen.findByText(TITULO_DO_VAZIO)).toBeTruthy()
+    expect(comoEstouIndo().textContent).not.toContain('0 de 0')
+  })
+
   it('só trabalho sem aprovação: é o vazio, e não uma lista de tarefas pendentes', async () => {
     const rede = fakeNetwork()
     rede.responderPor('/v1/minha-turma', COM_TURMA)

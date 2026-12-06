@@ -89,10 +89,10 @@
   - [x] 14.3 A fala da entrega e a fila do início; os textos que a mudança desmente
   - [x] 14.4 Testes: estados, o diálogo contra a rota, e2e; o roteiro da demonstração
 
-- [ ] **15.0 — O resultado da discursiva para o aluno, e o caminho de ponta a ponta**
-  - [ ] 15.1 O resultado: texto, rubrica com o nível marcado, devolutiva assinada pelo professor; em branco
-  - [ ] 15.2 Sem "0 de 0" nem assinatura da IA no lote de `total = 0`; "Como estou indo" sem ele
-  - [ ] 15.3 E2E de ponta a ponta, `e2e/professor-discursiva.spec.ts`
+- [x] **15.0 — O resultado da discursiva para o aluno, e o caminho de ponta a ponta**
+  - [x] 15.1 O resultado: texto, rubrica com o nível marcado, devolutiva assinada pelo professor; em branco
+  - [x] 15.2 Sem "0 de 0" nem assinatura da IA no lote de `total = 0`; "Como estou indo" sem ele
+  - [x] 15.3 E2E de ponta a ponta, `e2e/professor-discursiva.spec.ts`
 
 ## Dependências e paralelismo
 

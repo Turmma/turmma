@@ -3,6 +3,9 @@
  * o que o aluno acertou e as habilidades a rever **como a API mandou**. Não existe limiar, "vale revisar", matéria,
  * professor nem comparação: o contrato de `GET /v1/tutor/memoria` não traz colega, e a web não calcula nada (regra 50,
  * item 9; D66). Nunca se diz "nota": ela não existe (D46).
+ *
+ * **Só o lote que tem resumo de acerto** (discursiva-e-redacao, 15.0; Tech Spec §7b(d)): o lote de `total = 0` (a redação, só discursiva) não entra, porque a IA não corrigiu nada nele. Quem o tira é a API (`resultado` nulo na memória) e o
+ * contrato (`resultado.total` é de 1 em diante, em `trabalhoNaMemoriaSchema`): a tela não tem como receber "0 de 0 certas", e não repete a conta. O lote da atividade mista entra, com o total das objetivas.
  */
 
 export const TITULO_DE_COMO_ESTOU_INDO = 'Como estou indo'

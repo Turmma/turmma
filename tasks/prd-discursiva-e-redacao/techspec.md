@@ -249,6 +249,7 @@ O `docs/interface.md` ganha "Discursiva e redação" (medidas, textos, 44 px, `r
   anterior segue, o lote volta a esperar).
 - **Resultado do aluno**: o texto, a rubrica com o nível marcado e a devolutiva, assinada pelo professor; sem total. Em branco:
   "Você não respondeu esta questão.", sem rubrica vazia, com a devolutiva se houver.
+  **Divergência da 15.0 (06/12/2026):** o resultado mora em `aluno/discursiva/ResultadoDaDiscursiva.tsx` (novo; a pasta `aluno/` já está no teto de 25 arquivos de produção) e os casos dele em `ResultadoDaDiscursiva.test.tsx`, ao lado, que renderiza a `Atividade` inteira (a mista só se prova com o bloco da IA ao lado); `Atividade.test.tsx` não muda. "Como estou indo" (`ComoEstouIndo.tsx`, `como-estou-indo.test.ts`) não muda de código, só o docblock de `como-estou-indo.ts`: o lote de `total = 0` já não chega à tela (a API o tira, ver a conta do lote na §7b, e o contrato o recusa), e o caso "sem o lote, e o da mista entra" é de `Eu.test.tsx`. O `VOCABULARIO_DE_NOTA` do e2e (`e2e/support/professor/scenario.ts`) passa a recusar "N pontos" (recomendação da 12.0). Na mista a medida é uma região só (`Objetivas e discursivas`), e não duas listas rolando por dentro (340 px a mais que a janela a 1366 × 768).
 
 Textos que a mudança desmente, trocados pela tarefa que toca o arquivo: `AtividadesDaTurma.tsx:146`,
 `aprovar.ts:269`, `falaDaEntrega`, os de §7b(d); e o Tutor pausado em `aprovar.ts:141,151` (`TODO.md`).

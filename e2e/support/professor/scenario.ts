@@ -13,8 +13,8 @@ export { activate }
 export const SCREEN_TIMEOUT_MS = 15_000
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
-/** A tela inteira não fala em nota: é diagnóstico (D46). */
-export const VOCABULARIO_DE_NOTA = /\bnotas?\b|\bconceitos?\b|pontuaç/i
+/** A tela inteira não fala em nota: é diagnóstico (D46). Um número seguido de "ponto" ou "pontos" também é nota; o "ponto de parada" do aluno (D59) não. */
+export const VOCABULARIO_DE_NOTA = /\bnotas?\b|\bconceitos?\b|pontuaç|\b\d+\s+pontos?\b/i
 
 export interface Scenario {
   readonly api: AssistenteApiMock

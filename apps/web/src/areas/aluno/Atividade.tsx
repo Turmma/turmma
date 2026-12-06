@@ -41,6 +41,7 @@ import {
   marcaDaQuestao,
   posicaoDaQuestao,
   questaoPorNumero,
+  QUEM_DAVA_AULA,
   questaoValida,
   respostasSalvas,
   resultadoNaTela,
@@ -48,6 +49,7 @@ import {
   ROTULO_DE_VOLTAR_AS_TAREFAS,
   rotuloDaProvaNoPapel,
   rotuloNoMapa,
+  hasResumoDeAcerto,
   textoDasEmBranco,
   textoDasRespondidas,
   textoDoAcerto,
@@ -59,6 +61,7 @@ import {
 } from './atividade'
 import { AVISO_DA_AVALIACAO, TEXTO_DA_ESPERA_PELA_CORRECAO, textoDoGabaritoCorrigido } from './atividades'
 import { Contestar } from './contestacao/Contestar'
+import { ResultadoDaDiscursiva } from './discursiva/ResultadoDaDiscursiva'
 import { RespostaDiscursiva, useGravadorDaProva } from './discursiva/RespostaDiscursiva'
 import { avisoDeTextosPerdidos, contagemDosTextos, marcaDoTexto, textoDaDiscursiva, type EstadoDosTextos, type GravadorDeTexto } from './discursiva/resposta-discursiva'
 import { filaDaAtividade, type FilaDeRespostas } from './fila-de-respostas'
@@ -74,6 +77,12 @@ const SEM_TITULOS = {}
  * sem ele, esse texto escapa da rolagem e estica a página (1174 px a 1366 × 768, com a lista limitada a 192).
  */
 const LISTA_QUE_ROLA = 'relative lg:max-h-[clamp(9rem,calc(100dvh_-_30rem),24rem)] lg:overflow-y-auto'
+
+/**
+ * O resultado da atividade **mista** (objetivas e discursivas), a partir de 1024 px: as duas partes rolam **juntas**, numa região só, e não cada uma na sua lista (duas rolagens uma dentro da outra, mais a da página, a 1366 × 768 não cabem:
+ * a página passava da janela em 340 px). `relative` pelo mesmo motivo da lista acima.
+ */
+const RESULTADO_QUE_ROLA = 'relative lg:max-h-[clamp(14rem,calc(100dvh_-_26rem),60rem)] lg:overflow-y-auto'
 
 /** Como cada questão aparece no mapa. O estado vai também no nome do botão e no ícone: cor sozinha não diz nada. */
 const CLASSES_DO_MAPA: Readonly<Record<MarcaDaQuestao, string>> = {
@@ -364,47 +373,41 @@ function rotuloDaQuestaoErrada(questao: Pick<MeuDiagnosticoResponse['questoes'][
 }
 
 /**
- * O diagnóstico do próprio aluno, **que só existe depois de a professora aprovar a correção** (regra 70, item 3): os
- * acertos por habilidade e questão por questão, em contagem. **Sem nota, sem conceito, sem percentual e sem comparação
- * com ninguém** (D46; regra 50, item 9). Leva a assinatura da função que corrigiu, com o selo "IA", e quem aprovou.
+ * O bloco que a assinatura da IA assina: a **correção de objetiva** (o resumo de acerto, os acertos por habilidade e a lista questão por questão), com quem aprovou. A parte discursiva fica **fora** dele, com a assinatura da professora (RF17).
+ * A lista rola por dentro a partir de 1024 px (`rolaPorDentro`), a menos que a atividade seja mista: ali o resultado inteiro rola numa região só (`mista`), e a lista não tem limite próprio.
  */
-function Diagnostico({ diagnostico, prova }: { diagnostico: MeuDiagnosticoResponse; prova: ProvaResponse }) {
-  // A lista questão por questão é o que cresce com a atividade: a partir de 1024 px, na segunda coluna, ela rola por dentro, para o
-  // resultado caber na janela do Chromebook (RF20), e ganha nome e foco para rolar pelo teclado (um nome só dele: o da seção é o do título). Abaixo disso rola a página, e não há o que focar nem o que nomear.
-  const listaRola = useMediaQuery(MEDIA_LG)
+function CorrecaoDeObjetiva({ diagnostico, prova, rolaPorDentro, mista }: { diagnostico: MeuDiagnosticoResponse; prova: ProvaResponse; rolaPorDentro: boolean; mista: boolean }) {
   return (
-    <Card titulo="Seu resultado" className="flex flex-col gap-4">
-      {/* Em janela larga (1024 px), duas colunas: o resumo à esquerda e, à direita, a lista que rola por dentro. */}
-      <div className="flex min-w-0 flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6">
-        <div className="flex min-w-0 flex-col gap-4">
-          <div className="flex min-w-0 flex-col items-start gap-2">
-            <AgentSignature funcao="correcao_de_objetiva" />
-            <ApprovalLine aprovacao={{ estado: 'aprovada', por: diagnostico.aprovadoPor?.nome ?? 'quem dava aula para a turma', quando: diagnostico.aprovadoEm }} verbo="Correção aprovada por" />
-          </div>
-          <p className="text-base text-tinta">Você acertou {textoDoAcerto(diagnostico.acertos, diagnostico.total)}.</p>
-
-          {diagnostico.porHabilidade.length > 0 && (
-            <section aria-labelledby="titulo-por-habilidade" className="flex min-w-0 flex-col gap-3">
-              <h3 id="titulo-por-habilidade" className="text-base font-semibold text-tinta">
-                Acertos por habilidade
-              </h3>
-              {diagnostico.porHabilidade.map((item) => (
-                <ProgressBar key={item.habilidade?.codigo ?? 'sem-habilidade'} rotulo={item.habilidade?.descricao ?? ROTULO_SEM_HABILIDADE} valor={item.acertos} maximo={item.total} texto={textoDoAcerto(item.acertos, item.total)} {...(item.habilidade === null ? { detalhe: EXPLICACAO_SEM_HABILIDADE } : {})} />
-              ))}
-            </section>
-          )}
+    <div data-correcao-de-objetiva="" className="flex min-w-0 flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6">
+      <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 flex-col items-start gap-2">
+          <AgentSignature funcao="correcao_de_objetiva" />
+          <ApprovalLine aprovacao={{ estado: 'aprovada', por: diagnostico.aprovadoPor?.nome ?? QUEM_DAVA_AULA, quando: diagnostico.aprovadoEm }} verbo="Correção aprovada por" />
         </div>
+        <p className="text-base text-tinta">Você acertou {textoDoAcerto(diagnostico.acertos, diagnostico.total)}.</p>
 
-        <section aria-labelledby="titulo-por-questao" className="flex min-w-0 flex-col gap-3">
-          <h3 id="titulo-por-questao" className="text-base font-semibold text-tinta">
-            Questão por questão
-          </h3>
-          <div {...(listaRola ? { role: 'group', 'aria-label': 'Questões corrigidas', tabIndex: 0 } : {})} className={`min-w-0 ${LISTA_QUE_ROLA}`}>
-            <ol className="flex min-w-0 flex-col gap-3">
-              {/* Na ordem e com o número que o aluno viu na prova: a questão do diagnóstico leva o `numero` original, e as alternativas, o índice original (a prova pode ter chegado embaralhada). */}
-              {[...diagnostico.questoes]
-                .sort((a, b) => posicaoDaQuestao(prova, a.numero) - posicaoDaQuestao(prova, b.numero))
-                .map((questao) => {
+        {diagnostico.porHabilidade.length > 0 && (
+          <section aria-labelledby="titulo-por-habilidade" className="flex min-w-0 flex-col gap-3">
+            <h3 id="titulo-por-habilidade" className="text-base font-semibold text-tinta">
+              Acertos por habilidade
+            </h3>
+            {diagnostico.porHabilidade.map((item) => (
+              <ProgressBar key={item.habilidade?.codigo ?? 'sem-habilidade'} rotulo={item.habilidade?.descricao ?? ROTULO_SEM_HABILIDADE} valor={item.acertos} maximo={item.total} texto={textoDoAcerto(item.acertos, item.total)} {...(item.habilidade === null ? { detalhe: EXPLICACAO_SEM_HABILIDADE } : {})} />
+            ))}
+          </section>
+        )}
+      </div>
+
+      <section aria-labelledby="titulo-por-questao" className="flex min-w-0 flex-col gap-3">
+        <h3 id="titulo-por-questao" className="text-base font-semibold text-tinta">
+          Questão por questão
+        </h3>
+        <div {...(rolaPorDentro ? { role: 'group', 'aria-label': 'Questões corrigidas', tabIndex: 0 } : {})} className={`min-w-0 ${mista ? '' : LISTA_QUE_ROLA}`}>
+          <ol className="flex min-w-0 flex-col gap-3">
+            {/* Na ordem e com o número que o aluno viu na prova: a questão do diagnóstico leva o `numero` original, e as alternativas, o índice original (a prova pode ter chegado embaralhada). */}
+            {[...diagnostico.questoes]
+              .sort((a, b) => posicaoDaQuestao(prova, a.numero) - posicaoDaQuestao(prova, b.numero))
+              .map((questao) => {
                 const daProva = questaoPorNumero(prova, questao.numero)
                 const comTexto = (original: number): string => alternativaComTexto(daProva, original)
                 return (
@@ -423,9 +426,33 @@ function Diagnostico({ diagnostico, prova }: { diagnostico: MeuDiagnosticoRespon
                   </li>
                 )
               })}
-            </ol>
-          </div>
-        </section>
+          </ol>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+/**
+ * O diagnóstico do próprio aluno, **que só existe depois de a professora aprovar a correção** (regra 70, item 3): os
+ * acertos por habilidade e questão por questão, em contagem. **Sem nota, sem conceito, sem percentual e sem comparação
+ * com ninguém** (D46; regra 50, item 9). A correção de objetiva leva a assinatura da função que corrigiu, com o selo "IA", e quem aprovou. **As discursivas e a redação** (15.0; RF17) ficam fora desse bloco, em `ResultadoDaDiscursiva`, com o nome da
+ * pessoa que corrigiu: a IA não escreveu nada ali (D55). Sem objetiva (`total = 0`) o bloco da IA não existe.
+ */
+function Diagnostico({ diagnostico, prova }: { diagnostico: MeuDiagnosticoResponse; prova: ProvaResponse }) {
+  // A lista questão por questão é o que cresce com a atividade: a partir de 1024 px, na segunda coluna, ela rola por dentro, para o
+  // resultado caber na janela do Chromebook (RF20), e ganha nome e foco para rolar pelo teclado (um nome só dele: o da seção é o do título). Abaixo disso rola a página, e não há o que focar nem o que nomear.
+  const listaRola = useMediaQuery(MEDIA_LG)
+  // O resumo de acerto, a assinatura da correção por IA e a lista por questão são das **objetivas**: sem nenhuma (`total = 0`, a redação) a IA não corrigiu nada, e a tela não diz que corrigiu (D55; discursiva-e-redacao, 15.0).
+  const comObjetivas = hasResumoDeAcerto(diagnostico)
+  const discursivas = diagnostico.discursivas ?? []
+  // Na mista (objetivas e discursivas) o resultado rola numa região só; nos outros casos, cada lista rola por dentro, como sempre (a objetiva) ou como a da redação.
+  const mista = comObjetivas && discursivas.length > 0
+  return (
+    <Card titulo="Seu resultado" className="flex flex-col gap-4">
+      <div {...(listaRola && mista ? { role: 'group', 'aria-label': 'Objetivas e discursivas', tabIndex: 0 } : {})} className={`flex min-w-0 flex-col gap-4 ${mista ? RESULTADO_QUE_ROLA : ''}`}>
+        {comObjetivas && <CorrecaoDeObjetiva diagnostico={diagnostico} prova={prova} rolaPorDentro={listaRola && !mista} mista={mista} />}
+        <ResultadoDaDiscursiva discursivas={discursivas} rolaSozinha={!mista} />
       </div>
     </Card>
   )
