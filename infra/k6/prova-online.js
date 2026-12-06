@@ -25,6 +25,11 @@
 //     vai de `MARGEM_DA_QUEDA_S` antes dela até o fim da janela da volta, e nela só a indisponibilidade (status 0, 502, 503, 504) é da queda: um 500 ou um 4xx ali continua defeito.
 // `put_ms` continua com todos os PUT respondidos, sem limite. O driver compara os itens enviados com as linhas de `resposta_atividade` e confere o que a queda fez com o limite e com o
 // encerramento. Nenhum dado de pessoa: escolas e alunos sintéticos, com tokens de sessões reais.
+//
+// **O grupo em redação** (discursiva-e-redacao, tarefa 5.0; Tech Spec §7c), com `GRUPO=redacao`: os mesmos 2.100 alunos, os mesmos dois acidentes e o mesmo cliente, cada um escrevendo uma redação em vez de marcar itens. O texto cresce
+// até o limite de 5.000 caracteres e é gravado inteiro (`PUT .../discursivas/1`, com a `sequencia`) a cada 10 s, até 6 por minuto; a partir de `REDACAO_ULTIMO_MINUTO_EM_S`, o **último minuto de todos juntos**, a cada 5 s; e a última
+// gravação, com o texto completo, sai em `REDACAO_FIM_S`, seguida do `enviar`. A fila guarda só a versão mais nova (a que ainda não teve 200 é trocada pela seguinte), com o mesmo recuo. Cada aluno soma em
+// `sequencias_confirmadas` a `sequencia` do último 200 dele, e em `textos_finais_confirmados` quem teve o texto completo confirmado e enviou: o driver confere os dois contra a `resposta_discursiva`.
 
 import { sleep } from 'k6'
 import { SharedArray } from 'k6/data'
@@ -35,6 +40,7 @@ import { Counter, Trend } from 'k6/metrics'
 const API = __ENV.API_URL
 const ARQUIVO_DOS_TOKENS = __ENV.ARQUIVO_DOS_TOKENS
 if (!API || !ARQUIVO_DOS_TOKENS) throw new Error('defina API_URL e ARQUIVO_DOS_TOKENS')
+const EM_REDACAO = __ENV.GRUPO === 'redacao'
 
 /** O que o driver e `infra/test/carga-prova.test.ts` conferem contra as constantes de infra/scripts/conferir-carga-prova.ts. */
 const ITENS = 20
@@ -74,6 +80,15 @@ const FIM_DA_JANELA_DA_VOLTA_S = FIM_DA_QUEDA_S + LIMITE_DA_VOLTA_S
 /** O código do k6 para a requisição que estourou o prazo do cliente (o `estourouNoCliente` do app). */
 const ERRO_DE_PRAZO_DO_K6 = 1050
 
+/** A redação: a cadência da Tech Spec §5.3 (a cada 10 s de digitação contínua; no último minuto, a cada 5 s), em segundos desde o começo do cenário. */
+const REDACAO_INTERVALO_S = 10
+const REDACAO_ULTIMO_MINUTO_EM_S = 360
+const REDACAO_FIM_S = 420
+const REDACAO_INTERVALO_NO_FIM_S = 5
+const LIMITE_DA_REDACAO = 5000
+/** Letras sorteadas, com acento: texto que o banco quase não comprime, o pior caso do WAL e da TOAST. */
+const LETRAS_DA_REDACAO = 'abcdefghijklmnopqrstuvwxyzáéíóúãõçàê      .,'
+
 const alunos = new SharedArray('alunos', () => JSON.parse(open(ARQUIVO_DOS_TOKENS)).alunos)
 
 const putMs = new Trend('put_ms', true)
@@ -87,6 +102,8 @@ const putFalhasNaQueda = new Counter('put_falhas_na_queda')
 const temposLidos = new Counter('tempos_lidos')
 const enviosFeitos = new Counter('envios_feitos')
 const respostasInesperadas = new Counter('respostas_inesperadas')
+const textosFinaisConfirmados = new Counter('textos_finais_confirmados')
+const sequenciasConfirmadas = new Counter('sequencias_confirmadas')
 
 export const options = {
   scenarios: { prova: { executor: 'per-vu-iterations', vus: alunos.length, iterations: 1, maxDuration: '15m' } },
@@ -134,8 +151,8 @@ function estaSemRede(aluno) {
  * A fila de um aluno, como a do app: `fila` são as questões que ainda não tiveram 200; `tentarEm` é o instante do recuo (ou da volta da rede), quando há um;
  * `seRecuperando` vale da primeira falha (ou da rede que caiu com o aluno respondendo) até a fila esvaziar.
  */
-function novoCliente(aluno) {
-  return { aluno, fila: [], tentativas: 0, tentarEm: undefined, seRecuperando: false, voltaMedida: false, ficouSemRede: false }
+function novoCliente(aluno, mandar = mandarAResposta, aoConfirmar = () => undefined) {
+  return { aluno, fila: [], tentativas: 0, tentarEm: undefined, seRecuperando: false, voltaMedida: false, ficouSemRede: false, mandar, aoConfirmar }
 }
 
 /** A fila esvaziou: se o aluno vinha se recuperando de algo que atravessou o fim da queda, conta quanto levou depois dela. */
@@ -149,10 +166,13 @@ function filaVazia(cliente) {
   cliente.tentarEm = undefined
 }
 
+/** O `PUT` do item da objetiva: a questão, com uma alternativa. */
+const mandarAResposta = (aluno, questao) => chamar('PUT', `/v1/atividades-aplicadas/${aluno.aplicacaoId}/respostas/${questao}`, aluno.token, { alternativa: questao % 4 })
+
 /**
  * O `bombear` do app: manda os itens da fila, um de cada vez e na ordem, até esvaziar ou falhar. O 200 é a única confirmação. O que estourou o prazo do cliente vai para o fim da fila
  * e o seguinte sai já (a rede pendurou, e a API não recusou); qualquer outra falha deixa o item onde está e espera o recuo. Sem rede, nada sai: quando ela volta, o cliente espera o
- * sorteio da volta da rede.
+ * sorteio da volta da rede. Quem manda o item é `cliente.mandar`, e `cliente.aoConfirmar` recebe cada 200.
  */
 function bombear(cliente) {
   const { aluno, fila } = cliente
@@ -170,9 +190,9 @@ function bombear(cliente) {
   }
   cliente.tentarEm = undefined
   while (fila.length > 0) {
-    const questao = fila[0]
+    const item = fila[0]
     const inicioS = segundosDesdeOInicio()
-    const resposta = chamar('PUT', `/v1/atividades-aplicadas/${aluno.aplicacaoId}/respostas/${questao}`, aluno.token, { alternativa: questao % 4 })
+    const resposta = cliente.mandar(aluno, item)
     if (resposta.status !== 200) {
       registrarFalha(resposta, putFalhasForaDaQueda)
       cliente.seRecuperando = true
@@ -189,6 +209,7 @@ function bombear(cliente) {
     const dividido = cliente.seRecuperando ? putDaVoltaMs : noFluxoNormal
     dividido.add(resposta.timings.duration)
     respostasEnviadas.add(1)
+    cliente.aoConfirmar(item, resposta)
     fila.shift()
     cliente.tentativas = 0
   }
@@ -237,11 +258,58 @@ function esvaziarAteOPrazo(cliente) {
   if (cliente.fila.length > 0 && cliente.seRecuperando && !cliente.voltaMedida) filaEsvaziadaNaVoltaS.add(segundosDesdeOInicio() - FIM_DA_QUEDA_S)
 }
 
-export default function () {
-  const aluno = alunos[exec.vu.idInTest - 1]
-  const base = `/v1/atividades-aplicadas/${aluno.aplicacaoId}`
-  sleep(Math.random() * ENTRADA_ESCALONADA_S)
-  if (!ate200('POST', `${base}/comecar`, aluno.token, respostasInesperadas)) return
+/** Os instantes, em segundos desde o começo do cenário, em que o aluno da redação grava: a cada 10 s, e no último minuto, que é o de todos, a cada 5 s. O último é o do texto completo. */
+function instantesDaRedacao(entradaS) {
+  const instantes = []
+  for (let em = entradaS + REDACAO_INTERVALO_S; em < REDACAO_ULTIMO_MINUTO_EM_S; em += REDACAO_INTERVALO_S) instantes.push(em)
+  const fase = Math.random() * REDACAO_INTERVALO_NO_FIM_S
+  for (let em = REDACAO_ULTIMO_MINUTO_EM_S + fase; em < REDACAO_FIM_S; em += REDACAO_INTERVALO_NO_FIM_S) instantes.push(em)
+  instantes.push(REDACAO_FIM_S + fase)
+  return instantes
+}
+
+/** Até a hora da próxima gravação, a fila que falhou segue no recuo dela, e o tempo restante é lido a cada 30 s. */
+function ate(cliente, instante, base, relogio) {
+  while (Date.now() < instante) {
+    esperarAte(Math.min(instante, proximaTentativa(cliente), relogio.ultimoTempo + INTERVALO_DO_TEMPO_S * 1000))
+    if (Date.now() - relogio.ultimoTempo >= INTERVALO_DO_TEMPO_S * 1000) {
+      relogio.ultimoTempo = Date.now()
+      lerOTempo(base, cliente.aluno.token)
+    }
+    if (cliente.fila.length > 0 && Date.now() >= proximaTentativa(cliente)) bombear(cliente)
+  }
+}
+
+function redacao(aluno, base) {
+  const texto = Array.from({ length: LIMITE_DA_REDACAO }, () => LETRAS_DA_REDACAO[Math.floor(Math.random() * LETRAS_DA_REDACAO.length)]).join('')
+  let sequencia = 0
+  let confirmada = { sequencia: 0, tamanho: 0 }
+  const mandar = (quem, versao) => chamar('PUT', `/v1/atividades-aplicadas/${quem.aplicacaoId}/discursivas/1`, quem.token, { texto: texto.slice(0, versao.tamanho), sequencia: versao.sequencia })
+  const aoConfirmar = (versao, resposta) => {
+    // Só este aluno escreve o texto dele: a `sequencia` que volta é a que foi mandada.
+    if (resposta.json('sequencia') !== versao.sequencia) respostasInesperadas.add(1)
+    confirmada = versao
+  }
+  const cliente = novoCliente(aluno, mandar, aoConfirmar)
+  const relogio = { ultimoTempo: Date.now() }
+  for (const emS of instantesDaRedacao(segundosDesdeOInicio())) {
+    ate(cliente, exec.scenario.startTime + emS * 1000, base, relogio)
+    sequencia += 1
+    // A versão nova toma o lugar da que ainda não teve 200: o texto vai inteiro, e a `sequencia` mais nova é a que vale. Gravar cancela a espera do recuo, como marcar um item.
+    cliente.fila = [{ sequencia, tamanho: Math.min(LIMITE_DA_REDACAO, Math.ceil((LIMITE_DA_REDACAO * emS) / REDACAO_FIM_S)) }]
+    cliente.tentarEm = undefined
+    bombear(cliente)
+  }
+  esvaziarAteOPrazo(cliente)
+  sequenciasConfirmadas.add(confirmada.sequencia)
+  if (cliente.fila.length === 0 && confirmada.tamanho === LIMITE_DA_REDACAO && ate200('POST', `${base}/enviar`, aluno.token, respostasInesperadas)) {
+    textosFinaisConfirmados.add(1)
+    enviosFeitos.add(1)
+  }
+}
+
+/** O aluno da objetiva: um item a cada ~18 s, a leitura do tempo a cada 30 s e o envio. */
+function objetiva(aluno, base) {
   const cliente = novoCliente(aluno)
   const intervalo = () => (INTERVALO_ENTRE_ITENS_S + (Math.random() * 2 - 1) * VARIACAO_DO_INTERVALO_S) * 1000
   let ultimoTempo = Date.now()
@@ -266,4 +334,13 @@ export default function () {
   }
   esvaziarAteOPrazo(cliente)
   if (cliente.fila.length === 0 && ate200('POST', `${base}/enviar`, aluno.token, respostasInesperadas)) enviosFeitos.add(1)
+}
+
+export default function () {
+  const aluno = alunos[exec.vu.idInTest - 1]
+  const base = `/v1/atividades-aplicadas/${aluno.aplicacaoId}`
+  sleep(Math.random() * ENTRADA_ESCALONADA_S)
+  if (!ate200('POST', `${base}/comecar`, aluno.token, respostasInesperadas)) return
+  if (EM_REDACAO) redacao(aluno, base)
+  else objetiva(aluno, base)
 }

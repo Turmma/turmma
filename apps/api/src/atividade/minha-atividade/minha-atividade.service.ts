@@ -39,7 +39,7 @@ import { readOrdem, naOrdemDoAluno, sortearOrdem, type OrdemDaProva, type Sortea
  * O limite efetivo da tentativa do aluno da sessão (`limiteDaTentativa`, a função única da Tech Spec §5.4): o base mais as extensões dele e da turma e a queda do nosso sistema
  * dentro da prova, a fechada e a em curso. **Uma consulta** para o pulso e as indisponibilidades, na mesma transação. Sem limite base (atividade sem janela), `null`: não há prazo.
  */
-async function limiteDaTentativaDoAluno(tx: DatabaseTransaction, atividadeAplicadaId: string, tentativa: TentativaLida): Promise<Date | null> {
+export async function limiteDaTentativaDoAluno(tx: DatabaseTransaction, atividadeAplicadaId: string, tentativa: TentativaLida): Promise<Date | null> {
   if (tentativa.limiteBaseEm === null) return null
   const extensoes = await new MinhaAtividadeRepository(tx).extensoes(atividadeAplicadaId)
   const { pulso, indisponibilidades } = await new QuedasDaApiRepository(tx).leituraDesde(tentativa.iniciadaEm)
@@ -62,8 +62,8 @@ function naVistaDoAluno(lida: MinhaAtividadeLida): MinhaAtividadeLida {
   return lida.modo === 'papel_foto' ? { ...lida, respondidas: 0, iniciadaEm: null, enviadaEm: null } : lida
 }
 
-/** As rotas do aluno que a prova no papel mantém mudas (`comecar`, `tempo`, `respostas/:questao`, `enviar`) respondem como a prova que ele não alcança: `NAO_ENCONTRADO`, antes da janela e do estado. */
-function recusarNoPapel(modo: ModoDaAplicacao): void {
+/** As rotas do aluno que a prova no papel mantém mudas (`comecar`, `tempo`, `respostas/:questao`, `discursivas/:numero`, `enviar`) respondem como a prova que ele não alcança: `NAO_ENCONTRADO`, antes da janela e do estado. */
+export function recusarNoPapel(modo: ModoDaAplicacao): void {
   if (modo === 'papel_foto') throw new DomainException(ErrorCode.NAO_ENCONTRADO)
 }
 
@@ -72,9 +72,9 @@ function janelaDaProva(abreEm: Date | null, fechaEm: Date | null): { abreEm: str
   return abreEm === null || fechaEm === null ? null : { abreEm: abreEm.toISOString(), fechaEm: fechaEm.toISOString() }
 }
 
-/** Os textos já salvos do aluno nas discursivas. A atividade sem nenhuma, a de quase toda prova de hoje, não vai ao banco buscá-los. */
-async function textosDasDiscursivas(atividades: MinhaAtividadeRepository, atividadeAplicadaId: string, conteudo: ConteudoDeAtividade): Promise<TextoDaDiscursivaLido[]> {
-  return conteudo.discursivas === undefined ? [] : atividades.respostasDiscursivas(atividadeAplicadaId)
+/** Os textos já salvos do aluno nas discursivas. Não vão ao banco buscá-los a atividade sem nenhuma, a de quase toda prova de hoje, e quem criou a tentativa neste pedido, que ainda não pode ter texto. */
+async function textosDasDiscursivas(atividades: MinhaAtividadeRepository, atividadeAplicadaId: string, conteudo: ConteudoDeAtividade, tentativaNova: boolean): Promise<TextoDaDiscursivaLido[]> {
+  return tentativaNova || conteudo.discursivas === undefined ? [] : atividades.respostasDiscursivas(atividadeAplicadaId)
 }
 
 /**
@@ -239,7 +239,7 @@ export class MinhaAtividadeService {
       // A tentativa do papel não guarda a ordem: o caderno dele é o da versão da folha ativa.
       const doAluno = prova.modo === 'papel_foto' ? { ...tentativa, ordem: await this.#ordemDoCaderno(tx, id) } : tentativa
       const conteudo = conteudoDeAtividadeSchema.parse(prova.conteudo)
-      const textos = await textosDasDiscursivas(atividades, id, conteudo)
+      const textos = await textosDasDiscursivas(atividades, id, conteudo, false)
       return this.#emAndamento(prova, conteudo, doAluno, respostas, textos, await limiteDaTentativaDoAluno(tx, id, tentativa))
     })
   }
@@ -285,6 +285,7 @@ export class MinhaAtividadeService {
       // O conteúdo é lido uma vez: conta as questões do sorteio e vira a prova em andamento.
       const conteudo = conteudoDeAtividadeSchema.parse(prova.conteudo)
       let tentativa = await atividades.tentativa(id)
+      let nasceuAgora = false
       if (tentativa === undefined) {
         if (prova.abreEm !== null && prova.fechaEm !== null && (prova.agora.getTime() < prova.abreEm.getTime() || prova.agora.getTime() >= prova.fechaEm.getTime())) {
           throw new DomainException(ErrorCode.PROVA_FORA_DA_JANELA)
@@ -292,12 +293,12 @@ export class MinhaAtividadeService {
         if (prova.estado !== 'aberta') throw new DomainException(ErrorCode.ATIVIDADE_ENCERRADA)
         const percentual = prova.duracaoMin === null ? null : await atividades.percentualDoAluno(id)
         const ordem = await this.#ordemDeQuemComeca(atividades, id, conteudo.questoes.length)
-        await atividades.comecar(id, limiteBaseDaTentativa({ agora: prova.agora, fechaEm: prova.fechaEm, duracaoMin: prova.duracaoMin, percentual }), ordem)
+        nasceuAgora = await atividades.comecar(id, limiteBaseDaTentativa({ agora: prova.agora, fechaEm: prova.fechaEm, duracaoMin: prova.duracaoMin, percentual }), ordem)
         tentativa = await atividades.tentativa(id)
       }
       if (tentativa === undefined) throw new InvariantException('tentativa não começada')
       const respostas = await atividades.respostas(id)
-      const textos = await textosDasDiscursivas(atividades, id, conteudo)
+      const textos = await textosDasDiscursivas(atividades, id, conteudo, nasceuAgora)
       return this.#emAndamento(prova, conteudo, tentativa, respostas, textos, await limiteDaTentativaDoAluno(tx, id, tentativa))
     })
   }

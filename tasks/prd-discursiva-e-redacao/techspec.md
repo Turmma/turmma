@@ -203,6 +203,8 @@ A aprovação humana é a do lote (D56).
 | Cenário de carga | o grupo em redação no `prova-online.js` (texto crescendo até o limite, o último minuto com todos juntos, a API fora por 90 s): p95 ≤ 500 ms fora da volta, `LIMITE_DA_VOLTA_S`, zero texto perdido contra `resposta_discursiva`, WAL por minuto. Não passando, a cadência muda |
 | PDF | medido com 20 discursivas e rubricas 6 × 6 |
 
+O cenário de carga em redação (5.0, 06/12) é uma corrida própria, `npm run carga:prova -- --redacao`: os 2.100 alunos em redação de 5.000 caracteres, o texto inteiro a cada 10 s e, dos 360 aos 420 s, a cada 5 s. Além dos critérios da tabela, reprova o WAL do minuto mais pesado acima de `max_wal_size` ÷ minutos do `checkpoint_timeout`, o autovacuum que não passa pela `resposta_discursiva` e pela TOAST dela, e os multixacts consumidos, vezes 1.000, acima de `autovacuum_multixact_freeze_max_age`.
+
 ## 8. Uso de IA
 
 Nenhum: a F6c não chama modelo (o Assistente é da F6f).

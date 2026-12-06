@@ -1,11 +1,12 @@
 # Alerta "Salvamento de resposta de prova lento" (avaliacao-e-correcao, tarefa 6.0; Tech Spec §7c; runbook: docs/runbook.md#salvamento-de-resposta-de-prova-lento).
 # Provisionado por arquivo no Grafana da observabilidade local (infra/compose.yml monta esta pasta em provisioning/alerting).
 #
-# Mede o `PUT /v1/atividades-aplicadas/:id/respostas/:questao`, o salvamento de cada resposta da prova, pelo histograma `http.server.request.duration` da rota (somadas as instâncias da API). Dispara quando o p95 do último
-# minuto passa de 500 ms por 3 min seguidos: é a meta da carga da prova (60 turmas × 35 alunos, ~80 req/s, `cenarios.md` §5). O histograma tem 0,5 s como fronteira de balde (`LIMITES_DO_HISTOGRAMA_HTTP_S`), então o p95 acima de 500 ms
-# é acima de 500 ms de verdade, e não interpolação dentro de um balde. O 5xx dessa rota tem o alerta dele ("Taxa de erro 5xx", por rota).
+# Mede as duas gravações da prova: o `PUT /v1/atividades-aplicadas/:id/respostas/:questao`, a resposta da objetiva, e o `PUT /v1/atividades-aplicadas/:id/discursivas/:numero`, o texto da discursiva e da redação
+# (discursiva-e-redacao, 5.0), pelo histograma `http.server.request.duration` de cada rota (somadas as instâncias da API). O p95 é **por `http_route`**, uma série por rota: somadas, o volume de uma esconderia a lentidão da
+# outra. Dispara quando o p95 do último minuto de uma delas passa de 500 ms por 3 min seguidos: é a meta da carga da prova (60 turmas × 35 alunos, `cenarios.md` §5). O histograma tem 0,5 s como fronteira de balde
+# (`LIMITES_DO_HISTOGRAMA_HTTP_S`), então o p95 acima de 500 ms é acima de 500 ms de verdade, e não interpolação dentro de um balde. O 5xx dessas rotas tem o alerta dele ("Taxa de erro 5xx", por rota).
 #
-# Sem resposta salva no minuto, a expressão fica sem série (e não NaN): fora da prova, sem alerta. Sem dado é normal.
+# Sem gravação no minuto, a expressão fica sem série (e não NaN): fora da prova, sem alerta. Sem dado é normal.
 apiVersion: 1
 
 groups:
@@ -24,8 +25,8 @@ groups:
         labels:
           area: prova
         annotations:
-          summary: O p95 do salvamento de resposta da prova passou de 500 ms há mais de 3 min
-          description: Alunos estão em prova e o salvamento de cada resposta está lento. A fila do aplicativo guarda o que não chegou, mas o relógio da prova segue. Prioridade máxima. Siga o runbook.
+          summary: O p95 do salvamento de resposta ou de texto da prova passou de 500 ms há mais de 3 min
+          description: Alunos estão em prova e uma das gravações, a da resposta da objetiva ou a do texto da discursiva (a rota está no rótulo http_route), está lenta. O relógio da prova segue. Prioridade máxima. Siga o runbook.
           runbook_url: https://github.com/Turmma/turmma/blob/main/docs/runbook.md#salvamento-de-resposta-de-prova-lento
         data:
           - refId: A
@@ -38,7 +39,7 @@ groups:
               datasource:
                 type: prometheus
                 uid: prometheus
-              expr: histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job="educa/api", http_route="/v1/atividades-aplicadas/:id/respostas/:questao", http_request_method="PUT"}[1m]))) and on () (sum (rate(http_server_request_duration_seconds_count{job="educa/api", http_route="/v1/atividades-aplicadas/:id/respostas/:questao", http_request_method="PUT"}[1m])) > 0)
+              expr: histogram_quantile(0.95, sum by (le, http_route) (rate(http_server_request_duration_seconds_bucket{job="educa/api", http_route=~"/v1/atividades-aplicadas/:id/(respostas/:questao|discursivas/:numero)", http_request_method="PUT"}[1m]))) and on (http_route) (sum by (http_route) (rate(http_server_request_duration_seconds_count{job="educa/api", http_route=~"/v1/atividades-aplicadas/:id/(respostas/:questao|discursivas/:numero)", http_request_method="PUT"}[1m])) > 0)
               instant: true
               range: false
               intervalMs: 10000

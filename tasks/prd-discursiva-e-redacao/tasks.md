@@ -31,11 +31,11 @@
   - [x] 4.3 `GET :id/prova` com as discursivas (sem rubrica quando escondida) e o texto salvo
   - [x] 4.4 Testes: RF7, RF13 (padrões e herança), o isolamento
 
-- [ ] **5.0 — O aluno grava o texto, e nada confirmado se perde**
-  - [ ] 5.1 `PUT /v1/atividades-aplicadas/:id/discursivas/:numero`, com as travas de `responder` e a `sequencia`
-  - [ ] 5.2 Limite de caracteres, tempo e encerramento sob a trava; o transferido
-  - [ ] 5.3 A rota no alerta `prova-put-p95.yaml` e no runbook; o grupo em redação no `prova-online.js`, com a corrida registrada
-  - [ ] 5.4 Testes: RF8, RF9, as corridas do texto, o log, o isolamento
+- [x] **5.0 — O aluno grava o texto, e nada confirmado se perde**
+  - [x] 5.1 `PUT /v1/atividades-aplicadas/:id/discursivas/:numero`, com as travas de `responder` e a `sequencia`
+  - [x] 5.2 Limite de caracteres, tempo e encerramento sob a trava; o transferido
+  - [x] 5.3 A rota no alerta `prova-put-p95.yaml` e no runbook; o grupo em redação no `prova-online.js`, com a corrida registrada
+  - [x] 5.4 Testes: RF8, RF9, as corridas do texto, o log, o isolamento
 
 - [ ] **6.0 — Encerrar com discursivas: total zero, em branco e as pendentes por questão**
   - [ ] 6.1 `correcao` com `total = 0`; `em_branco` com as discursivas
