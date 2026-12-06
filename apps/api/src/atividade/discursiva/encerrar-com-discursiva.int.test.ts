@@ -392,7 +392,6 @@ describe('encerrar a atividade com discursiva', () => {
         [c.escolaId, c.anoLetivoId, daMista, ele.usuarioId, c.professora.usuarioId],
       )
       await aprovarOLote(rotas, c.professora, daMista)
-      await sql('update correcao_discursiva set aprovada_em = now(), validacao_id = (select id from validacao_do_lote where atividade_aplicada_id = $1) where atividade_aplicada_id = $1', [daMista])
       // A redação à mão, encerrada: o lote de `total = 0`.
       const escrita = await chamar(api.url, 'POST', '/v1/artefatos/a-mao', await c.professora.tokenNovo(), { chaveEnvio: randomUUID(), turmaId: c.turma, disciplinaId: c.quimica, titulo: 'Redação sintética da C', discursivas: [REDACAO] })
       expect(escrita.status).toBe(201)

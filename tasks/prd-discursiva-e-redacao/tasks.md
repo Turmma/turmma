@@ -48,11 +48,11 @@
   - [x] 7.2 `PUT …/respostas/:ref`: níveis, devolutiva, `cega`, upsert na pendente, `CONFLITO` depois da aprovação
   - [x] 7.3 Testes: RF12, RF13, RF14, as corridas da correção, o isolamento
 
-- [ ] **8.0 — Aprovar exige as discursivas corrigidas e as registra, e o aluno lê o resultado**
-  - [ ] 8.1 `DISCURSIVAS_PENDENTES`, `apresentado.discursivas`, as versões marcadas na mesma transação
-  - [ ] 8.2 O primeiro lote rejeitado deixa as pendentes; a correção suspensa; o gabarito corrigido na mista
-  - [ ] 8.3 `meu-diagnostico` com as discursivas da última aprovada, sem total; o lote de `total = 0` sem resumo de acerto
-  - [ ] 8.4 Testes: RF15, RF17, as corridas da aprovação, o isolamento
+- [x] **8.0 — Aprovar exige as discursivas corrigidas e as registra, e o aluno lê o resultado**
+  - [x] 8.1 `DISCURSIVAS_PENDENTES`, `apresentado.discursivas`, as versões marcadas na mesma transação
+  - [x] 8.2 O primeiro lote rejeitado deixa as pendentes; a correção suspensa; o gabarito corrigido na mista
+  - [x] 8.3 `meu-diagnostico` com as discursivas da última aprovada, sem total; o lote de `total = 0` sem resumo de acerto
+  - [x] 8.4 Testes: RF15, RF17, as corridas da aprovação, o isolamento
 
 - [ ] **9.0 — Rever a correção depois de aprovar, e o substituto rejeitado descarta**
   - [ ] 9.1 `reabrir`: a versão seguinte, o lote pendente que existe ou o substituto, a auditoria

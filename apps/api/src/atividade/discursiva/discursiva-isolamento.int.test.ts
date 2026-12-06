@@ -3,10 +3,11 @@ import { conteudoDeAtividadeSchema, ErrorCode, type ConteudoDeAtividade, type Di
 import { createHash, randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { MedidorDeTeste } from '../../../../../tools/testes/metricas.ts'
-import { alunosComSessao, aplicarAtividade, conteudoDeTeste, criarAtividade, encerrarAtividade, rotasDaAtividade, semearLote, type RotasDaAtividade } from '../../../test/atividade.fixture.js'
+import { alunosComSessao, aplicarAtividade, aprovarOLote, conteudoDeTeste, criarAtividade, encerrarAtividade, rotasDaAtividade, semearLote, type RotasDaAtividade } from '../../../test/atividade.fixture.js'
 import { montarAnoAnterior, montarEscolaComAssistente, vincularProfessor, type EscolaComAssistente } from '../../../test/escola-assistente.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../../test/sessao.fixture.js'
 import { subirApi, type RespostaHttp, type TestApi } from '../../../test/test-api.js'
+import { CorrecaoRepository } from '../correcao/correcao.repository.js'
 import { MinhaAtividadeRepository } from '../minha-atividade/minha-atividade.repository.js'
 import { CorrecaoDiscursivaRepository } from './correcao-discursiva.repository.js'
 import { RespostaDiscursivaRepository } from './resposta-discursiva.repository.js'
@@ -387,6 +388,131 @@ describe('isolamento do texto da discursiva', () => {
       // O controle: o contexto certo grava.
       await expect(salvarEm(a.escolaId, a.anoLetivoId)).resolves.toMatchObject({ alunoId: bia.usuarioId, versao: 1 })
       expect(await gravadasDeBia()).toBe(1)
+    })
+  })
+  describe('aprovar o lote e ler o resultado (8.0)', () => {
+    const NIVEIS = [1]
+    const refDe = async (id: string, aluno: TestSessao): Promise<string> => {
+      const [linha] = await sql<{ semente: string }>('select semente_da_cega::text as semente from atividade_aplicada where id = $1', [id])
+      return createHash('md5').update(`${linha?.semente ?? ''}${aluno.usuarioId}`).digest('hex')
+    }
+    /** Uma aplicação mista da escola A, com o texto da questão 4 de cada aluno, encerrada e corrigida pela professora; devolve a entrega do lote. */
+    async function corrigida(alunos: readonly TestSessao[]): Promise<{ id: string; entregaId: string }> {
+      const id = await aplicar(a)
+      for (const aluno of alunos) {
+        expect((await rotas.comecar(aluno, id)).status).toBe(200)
+        expect((await rotas.escrever(aluno, id, 4, `Texto sintético de ${aluno.usuarioId}`, 1)).status).toBe(200)
+      }
+      const entregaId = await encerrarAtividade(rotas, a.professora, id)
+      for (const aluno of alunos) {
+        const resposta = await rotas.pedir(a.professora, 'PUT', `/v1/atividades-aplicadas/${id}/discursivas/4/respostas/${await refDe(id, aluno)}`, { niveis: NIVEIS, devolutiva: `Devolutiva sintética de ${aluno.usuarioId}` })
+        expect(resposta.status).toBe(200)
+      }
+      if (entregaId === null) throw new Error('o lote não nasceu')
+      return { id, entregaId }
+    }
+    const comoProfessora = <T>(escolaId: string, anoLetivoId: string, funcao: () => Promise<T>): Promise<T> =>
+      runInContext({ requisicaoId: randomUUID(), escolaId, usuarioId: a.professora.usuarioId, papel: 'professor', sessaoId: a.professora.sessaoId, anoLetivoId } satisfies RequestContext, funcao)
+    const versoes = async (id: string) => sql<{ aprovada_em: Date | null; validacao_id: string | null }>('select aprovada_em, validacao_id from correcao_discursiva where atividade_aplicada_id = $1', [id])
+
+    it('o professor da outra escola, o da outra turma e o aluno não aprovam o lote: 404 igual ao do lote inexistente, e nenhuma versão é marcada', async () => {
+      const { id, entregaId } = await corrigida([ana])
+      const lida = await rotas.correcao(a.professora, id)
+      expect(lida.status).toBe(200)
+      const inexistente = semRequisicao(await rotas.aprovarLote(a.professora, randomUUID()))
+      expect(inexistente).toMatchObject({ status: 404, erro: { codigo: ErrorCode.NAO_ENCONTRADO } })
+      for (const [quem, sessao] of [['a professora da escola B', b.professora], ['a professora da outra turma', a.colega], ['a de outra disciplina', a.deFisica], ['a coordenação', a.coordenacao], ['a aluna', ana]] as const) {
+        expect(semRequisicao(await rotas.aprovarLote(sessao, entregaId)), quem).toEqual(inexistente)
+      }
+      expect(await versoes(id)).toEqual([{ aprovada_em: null, validacao_id: null }])
+    })
+
+    it('`meu-diagnostico`: o colega da mesma turma, o aluno da outra turma, o da escola B e o do ano anterior recebem o 404 do inexistente; a Ana lê o próprio texto e só o dele', async () => {
+      const { id } = await corrigida([ana])
+      expect((await aprovarOLote(rotas, a.professora, id)).status).toBe(200)
+      const inexistente = semRequisicao(await rotas.diagnostico(ana, randomUUID()))
+      expect(inexistente).toMatchObject({ status: 404, erro: { codigo: ErrorCode.NAO_ENCONTRADO } })
+      for (const [quem, sessao, alvo] of [['o colega da mesma turma', bia, id], ['o aluno de outra turma', alunoDoC, id], ['o aluno da escola B', alunoDaB, id], ['a Ana no ano anterior', ana, daVirada.id]] as const) {
+        expect(semRequisicao(await rotas.diagnostico(sessao, alvo)), quem).toEqual(inexistente)
+      }
+      const lido = await rotas.diagnostico(ana, id)
+      expect(lido.status).toBe(200)
+      expect(JSON.stringify(lido.corpo)).toContain(`Texto sintético de ${ana.usuarioId}`)
+      expect(JSON.stringify(lido.corpo)).not.toContain(bia.usuarioId)
+    })
+
+    it('no repository, a leitura das discursivas de `meu-diagnostico` no contexto da escola B, do ano anterior ou do colega, com os ids da A, não acha nada; o contexto certo acha o texto e a versão aprovada dela', async () => {
+      const { id } = await corrigida([ana])
+      await aprovarOLote(rotas, a.professora, id)
+      // O ano anterior da escola, com a Ana: o texto da questão 4 já está lá (`daVirada`), e a versão aprovada entra por SQL (a rota não escreve em ano encerrado), sem os gatilhos.
+      const cliente = await bancada.pool.connect()
+      try {
+        await cliente.query('begin')
+        await cliente.query('set local session_replication_role = replica')
+        await cliente.query(
+          `insert into correcao_discursiva (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, numero, versao, niveis, devolutiva, cega, corrigida_por, aprovada_em) values ($1, $2, $3, $4, 4, 1, '{1}', 'Devolutiva do ano anterior', false, $5, now())`,
+          [a.escolaId, daVirada.anoLetivoId, daVirada.id, ana.usuarioId, a.professora.usuarioId],
+        )
+        await cliente.query('commit')
+      } finally {
+        cliente.release()
+      }
+      const lidos = (escolaId: string, anoLetivoId: string, aluno: TestSessao, alvo: string) =>
+        runInContext(contexto(escolaId, anoLetivoId, aluno), async () => {
+          const repositorio = new MinhaAtividadeRepository(createDatabase(bancada.pool))
+          return { textos: (await repositorio.textosDoDiagnostico(alvo)).map(({ numero }) => numero), correcoes: (await repositorio.correcoesAprovadasDasDiscursivas(alvo)).map(({ numero, devolutiva }) => [numero, devolutiva]) }
+        })
+      const nada = { textos: [], correcoes: [] }
+      // O nome de quem corrigiu é da escola do contexto: pedido o id da professora, só ela vem (a escola tem outros usuários), e a escola B não alcança ninguém da A.
+      const nomes = (escolaId: string) =>
+        runInContext(contexto(escolaId, a.anoLetivoId, ana), async () => [...(await new MinhaAtividadeRepository(createDatabase(bancada.pool)).nomesDeQuemCorrigiu([a.professora.usuarioId])).values()])
+      expect(await nomes(a.escolaId)).toEqual(['Professora Sintética Helena Prado'])
+      expect(await nomes(b.escolaId)).toEqual([])
+      // O positivo: a Ana, na escola e no ano certos, acha o texto e a versão aprovada.
+      expect(await lidos(a.escolaId, a.anoLetivoId, ana, id)).toEqual({ textos: [4], correcoes: [[4, `Devolutiva sintética de ${ana.usuarioId}`]] })
+      expect(await lidos(a.escolaId, daVirada.anoLetivoId, ana, daVirada.id)).toEqual({ textos: [4], correcoes: [[4, 'Devolutiva do ano anterior']] })
+      // Só a escola separa: o ano, a aplicação e a aluna são os da A.
+      expect(await lidos(b.escolaId, a.anoLetivoId, ana, id)).toEqual(nada)
+      // Só o ano separa: a aplicação do ano anterior, vista do ano em curso, e a de agora vista do ano anterior.
+      expect(await lidos(a.escolaId, a.anoLetivoId, ana, daVirada.id)).toEqual(nada)
+      expect(await lidos(a.escolaId, daVirada.anoLetivoId, ana, id)).toEqual(nada)
+      // Só o aluno separa: a Bia, na mesma turma, não alcança nem o texto nem a correção da Ana.
+      expect(await lidos(a.escolaId, a.anoLetivoId, bia, id)).toEqual(nada)
+      // Só a aplicação separa: a Ana, com o id de outra aplicação.
+      expect(await lidos(a.escolaId, a.anoLetivoId, ana, randomUUID())).toEqual(nada)
+    })
+
+    it('no repository, as leituras do lote e a marca das versões (`CorrecaoRepository`) no contexto da escola B, do ano anterior ou de outra aplicação não alcançam nada, e a marcação não toca versão alheia', async () => {
+      const { id } = await corrigida([ana])
+      // A Bia, em outra aplicação da mesma escola, com a correção dela: a aplicação é o que separa as duas.
+      const outra = await corrigida([bia])
+      const lidos = (escolaId: string, anoLetivoId: string, aplicacao: string) =>
+        comoProfessora(escolaId, anoLetivoId, async () => {
+          const repositorio = new CorrecaoRepository(createDatabase(bancada.pool))
+          return {
+            escritas: (await repositorio.escritasDaAplicacao(aplicacao)).map(({ alunoId, numero }) => [alunoId, numero]),
+            ultimas: (await repositorio.ultimasCorrecoesDiscursivas(aplicacao)).map(({ alunoId, numero }) => [alunoId, numero]),
+            nomes: [...(await repositorio.nomesDe([a.professora.usuarioId])).values()],
+          }
+        })
+      const nada = { escritas: [], ultimas: [], nomes: [] }
+      // O positivo: só a Ana, com a questão 4; o nome é o da professora, e só o dela (a escola tem outros usuários, e o `inArray` os deixa de fora); a outra aplicação é da Bia.
+      expect(await lidos(a.escolaId, a.anoLetivoId, id)).toEqual({ escritas: [[ana.usuarioId, 4]], ultimas: [[ana.usuarioId, 4]], nomes: ['Professora Sintética Helena Prado'] })
+      expect(await lidos(a.escolaId, a.anoLetivoId, outra.id)).toMatchObject({ escritas: [[bia.usuarioId, 4]], ultimas: [[bia.usuarioId, 4]] })
+      // Só a escola separa as escritas e as correções; o nome é do usuário da escola (a professora da A não existe na B).
+      expect(await lidos(b.escolaId, a.anoLetivoId, id)).toEqual(nada)
+      // Só o ano separa.
+      expect(await lidos(a.escolaId, b.anoLetivoId, id)).toMatchObject({ escritas: [], ultimas: [] })
+      // Só a aplicação separa: o id de outra aplicação não acha escrita nem correção.
+      expect(await lidos(a.escolaId, a.anoLetivoId, randomUUID())).toMatchObject({ escritas: [], ultimas: [] })
+
+      // A marcação: com a validação inventada, qualquer contexto que alcançasse a versão pendente a marcaria e a chave estrangeira recusaria; o certo marca zero ali, porque nenhuma é dele.
+      const marcar = (escolaId: string, anoLetivoId: string, aplicacao: string) =>
+        comoProfessora(escolaId, anoLetivoId, () => new CorrecaoRepository(createDatabase(bancada.pool)).aprovarDiscursivas(aplicacao, randomUUID()))
+      expect(await marcar(b.escolaId, a.anoLetivoId, id)).toBe(0)
+      expect(await marcar(a.escolaId, b.anoLetivoId, id)).toBe(0)
+      expect(await marcar(a.escolaId, a.anoLetivoId, randomUUID())).toBe(0)
+      expect((await versoes(id)).map((versao) => versao.aprovada_em)).toEqual([null])
     })
   })
 })

@@ -433,10 +433,16 @@ describe('o professor lê e corrige a discursiva e a redação', () => {
       await corrigir(id, 4, ana)
       await corrigir(id, 4, bia)
       await aprovarOLote(rotas, a.professora, id)
-      await sql(
-        `update correcao_discursiva set aprovada_em = now(), validacao_id = (select id from validacao_do_lote where atividade_aplicada_id = $1) where atividade_aplicada_id = $1 and aluno_id = $2`,
-        [id, ana.usuarioId],
-      )
+      // A aprovação do lote (8.0) marca toda versão pendente. Para ter, na mesma aplicação, uma versão que **espera** (o que só a reabertura da 9.0 fará pela rota), a da Bia volta a pendente por SQL, sem os gatilhos.
+      const cliente = await bancada.pool.connect()
+      try {
+        await cliente.query('begin')
+        await cliente.query('set local session_replication_role = replica')
+        await cliente.query('update correcao_discursiva set aprovada_em = null, validacao_id = null where atividade_aplicada_id = $1 and aluno_id = $2', [id, bia.usuarioId])
+        await cliente.query('commit')
+      } finally {
+        cliente.release()
+      }
       return id
     }
 

@@ -5501,8 +5501,8 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 
 ## Da discursiva-e-redacao, tarefa 2.0, fora dela
 
-- [ ] (discursiva-e-redacao, 2.0, revisão: `privacy-guardian` (1ª), 05/12/2026) Quando `apresentado.discursivas.corrigidasPor` passar a ser gravado, acrescentar os ids de professor em `validacao_do_lote` à linha "Registro da validação humana de correção" de `docs/lgpd.md` (dono: tarefa 8.0 da discursiva-e-redacao)
-- [ ] (discursiva-e-redacao, 2.0, revisão: `privacy-guardian` (1ª), 05/12/2026) Deixar claro em `docs/lgpd.md` que, em `meu-diagnostico`, o aluno vê o nome de quem corrigiu a discursiva (contrário do gabarito corrigido e do arquivo do titular, D85) (dono: tarefa 9.0 da discursiva-e-redacao)
+- [x] *(feito em 06/12/2026, tarefa 8.0 da discursiva-e-redacao)* (discursiva-e-redacao, 2.0, revisão: `privacy-guardian` (1ª), 05/12/2026) Quando `apresentado.discursivas.corrigidasPor` passar a ser gravado, acrescentar os ids de professor em `validacao_do_lote` à linha "Registro da validação humana de correção" de `docs/lgpd.md` (dono: tarefa 8.0 da discursiva-e-redacao)
+- [x] *(feito em 06/12/2026, tarefa 8.0 da discursiva-e-redacao, antecipado da 9.0 pela ordem da rodada 1)* (discursiva-e-redacao, 2.0, revisão: `privacy-guardian` (1ª), 05/12/2026) Deixar claro em `docs/lgpd.md` que, em `meu-diagnostico`, o aluno vê o nome de quem corrigiu a discursiva (contrário do gabarito corrigido e do arquivo do titular, D85) (dono: tarefa 9.0 da discursiva-e-redacao)
 - [ ] (discursiva-e-redacao, 2.0, revisão: `privacy-guardian` (1ª), 05/12/2026) `respostaParaCorrigirSchema.aluno` é opcional só no contrato; mandá-lo só fora da cega ou depois de revelado precisa de teste próprio com a mutação "sempre mandar o aluno" (dono: tarefa 7.0 da discursiva-e-redacao)
 - [ ] (discursiva-e-redacao, 2.0, revisão: `conformidade-reviewer` (1ª), 05/12/2026) Check no banco: `execucao_id is null` só com `origem_id is null` e zero objetivas, para o rótulo de IA ser estrutural. É restrição nova no banco, muda o que a tabela aceita (dono: Arquiteto)
 - [ ] (discursiva-e-redacao, 2.0, revisão: `conformidade-reviewer` (1ª) e `llm-integrator` (1ª e 2ª), 05/12/2026) A versão adaptada feita sem modelo ainda é apresentada como obra da IA (`entregas.ts`, `falaDaEntrega` e "Feita por: Assistente de ensino, com IA"), contra o §7b(d); a auditoria e a fila de entregas deveriam mostrar "sem chamada ao modelo"; avaliar se `entregaSchema` precisa de `escritoAMao`; linha no `cenarios.md`. Na 2ª rodada o revisor não achou registro disso. Muda tela e contrato (dono: tarefa 14.0 da discursiva-e-redacao; a conta em governança e dossiê, na 10.0)
@@ -5615,3 +5615,7 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (discursiva-e-redacao, 7.0, revisão: `revisor-geral` (3ª), 06/12/2026) No `EXPLAIN` da 7.0 a coluna entra sem escape em `new RegExp(...)`: um auxiliar que receba a lista de alternativas (dono: retro da discursiva-e-redacao)
 - [ ] (discursiva-e-redacao, 7.0, revisão: `infra-guardian` (3ª), 06/12/2026) Levar os comentários do que o `EXPLAIN` da 7.0 não prova (planejador com leitura sequencial e bitmap ligados) para a medida do cenário de carga (dono: a 14.0)
 
+
+## Da discursiva-e-redacao, tarefa 8.0, fora dela
+
+- [ ] (discursiva-e-redacao, 8.0, revisão: `revisor-geral` (2ª), 06/12/2026) `MinhaAtividadeRepository.nomesDeQuemCorrigiu` é cópia de `CorrecaoRepository.nomesDe`: extrair uma leitura de nomes por (escola, id), com as guardas de escopo (`tools/guardas/repositories-com-escopo.test.ts`) e uma só regra para quem fica sem nome (dono: a próxima tarefa que tocar os dois repositories, a 9.0 ou a 14.0)
