@@ -1,9 +1,9 @@
 # Estado da execução — discursiva-e-redacao
 
 ## Agora
-- **Espero:** o `RELATÓRIO` do `Implementador` (L1, tarefa 2.0, grande, 1ª tentativa, partida às 20:20); o `RELATÓRIO` do `Implementador 2` (L2, correção `2026-12-05-desempenho-com-estatistica-velha`, 1ª tentativa, partida às 19:12: `DesempenhoRepository.acertosPorAlunoEHabilidade` 58 s; guardiões infra, tenancy, privacy, conformidade).
-- **Devo ainda:** o encontro de cada linha quando o relatório chegar; ler a esteira de `99cb183` no próximo encontro.
-- **Base:** `spec/discursiva-e-redacao` em `99cb1832` (encontro da 1.0; antes `b12effec`, encontro da M2; `0669b3e3`, decisão do Joaquim: sem corte, 15 tarefas; encontro da M1 `21e229d9`; tarefas `c3317b36`; PRD `305e326a`, Tech Spec `1698bdf4`, revisão da spec `363e1251`)
+- **Espero:** o `RELATÓRIO` do `Implementador` (L1, tarefa 2.0, grande, 1ª tentativa, partida às 20:20). A L2 está ociosa: as tarefas que restam esperam a 2.0.
+- **Devo ainda:** o encontro da L1 quando o relatório chegar; ler a esteira de `8a07cf7` (a de `99cb183` ainda rodava às 20:35). No fechamento, levar ao Joaquim o pedido do infra-guardian: uma tarefa com data para `AnalistaRepository.acertosPorRecorte` (34,6 s com a escola fora da estatística; prazo de 2 s), antes do cenário de carga. Já está no TODO.
+- **Base:** `spec/discursiva-e-redacao` em `8a07cf7f` (encontro da M3, a correção do desempenho; antes `99cb1832`, encontro da 1.0; `b12effec`, encontro da M2; `0669b3e3`, decisão do Joaquim: sem corte, 15 tarefas; encontro da M1 `21e229d9`; tarefas `c3317b36`; PRD `305e326a`, Tech Spec `1698bdf4`, revisão da spec `363e1251`)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -11,6 +11,7 @@
 | correção M1 `2026-12-05-infra-guardian-escola-fora-da-estatistica` (L1) | `bdf2b037` | Sonnet | 2 (revisor-geral, test-engineer); 1 dos guardiões | da retro da F6e; encontro em `21e229d9` às 18:28; esteira rodando em `c3317b3` |
 | correção M2 `2026-12-05-acertos-com-estatistica-velha` (L2) | `55ecb85b` | Sonnet | 2 (os seis revisores aprovaram na 2ª) | da retro da F6e; 44–55 s → 96–151 ms; encontro em `b12effec`; abriu no TODO o `DesempenhoRepository` (58 s), dono Orquestrador |
 | 1.0 (L1) | `69b69f43` | Sonnet | 2 (test-engineer e revisor-geral aprovaram na 2ª; os quatro guardiões na 1ª) | encontro em `99cb1832` às 20:20; esteira verde em `b12effe`; `Para o Joaquim:` virou a parada de 20:20 |
+| correção M3 `2026-12-05-desempenho-com-estatistica-velha` (L2) | `aa5d9d36` | Sonnet | 2 (os seis revisores aprovaram na 2ª) | `DesempenhoRepository.acertosPorAlunoEHabilidade`: rota 27,8 s → 210–225 ms; encontro em `8a07cf7f` às 20:35; no TODO, o `AnalistaRepository.acertosPorRecorte` (34,6 s) |
 
 ## Esperando o Joaquim
 ### 05/12 20:20 — F6c, linha `Para o Joaquim:` do relatório da 1.0 — RESPONDIDA (b)
