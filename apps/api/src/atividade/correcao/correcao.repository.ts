@@ -2,11 +2,14 @@ import {
   artefato,
   atividadeAplicada,
   correcao,
+  correcaoDiscursiva,
+  discursivaEscrita,
   entrega,
   idDoLoteDaTela,
   requireAnoEmCurso,
   requireEscolaId,
   requestSessao,
+  respostaDiscursiva,
   tentativaAtividade,
   usuario,
   validacaoDoLote,
@@ -14,11 +17,14 @@ import {
   type DatabaseTransaction,
   type ModoDaAplicacao,
 } from '@educa/core'
-import type { DestaquesAbertos, DiagnosticoGravado, EstadoDeEntrega, LoteApresentado, MotivoDeDestaque } from '@educa/shared'
-import { and, asc, eq, isNull, sql, type SQL } from 'drizzle-orm'
+import type { DestaquesAbertos, CorrecaoDoLoteResponse, DiagnosticoGravado, EstadoDeEntrega, LoteApresentado, MotivoDeDestaque } from '@educa/shared'
+import { and, asc, eq, isNull, notExists, sql, type SQL } from 'drizzle-orm'
 import { InvariantException } from '@educa/shared'
 import { comVinculoConfirmadoDoProfessor, disciplinaDaEntrega } from '../../assistente/turma-do-professor.repository.js'
 import { alunosDaTurma } from '../atividade-aplicada/atividade-aplicada.repository.js'
+
+/** Quantas respostas escritas esperam o professor, pelo número da discursiva. */
+type DiscursivasPendentes = NonNullable<CorrecaoDoLoteResponse['discursivasPendentes']>
 
 /** O lote de correção de uma atividade aplicada, com o que a professora precisa para ler, abrir destaque e aprovar. */
 export interface LoteLido {
@@ -197,6 +203,47 @@ export class CorrecaoRepository {
       )
       .where(and(eq(correcao.escolaId, requireEscolaId()), eq(correcao.anoLetivoId, requireAnoEmCurso()), eq(correcao.entregaId, entregaId), alunoId === undefined ? undefined : eq(correcao.alunoId, alunoId)))
       .orderBy(asc(usuario.nome), asc(correcao.alunoId))
+  }
+
+  /**
+   * @internal A consulta das pendentes, ainda sem rodar. **Pública só para o `EXPLAIN` de `encerrar-com-discursiva.int.test.ts`**, que lê o SQL montado. Uma consulta agregada (`count … group by numero`): a resposta **escrita** (`discursivaEscrita`: a em
+   * branco e quem não abriu a prova ficam fora, pela falta da linha) a que nenhuma versão da correção, pendente ou aprovada, responde. Lê pela escola, pelo ano e pela aplicação (`resposta_discursiva_uma_por_numero`), e a correção pelo prefixo
+   * `(escola, aplicação, aluno, número)` do índice único dela (a aplicação já fixa o ano). **A turma de hoje do aluno não entra**: o aluno transferido depois de escrever continua pendente na aplicação em que escreveu.
+   */
+  consultaDasPendentes(atividadeAplicadaId: string) {
+    const jaCorrigida = this.banco
+      .select({ um: sql`1` })
+      .from(correcaoDiscursiva)
+      .where(
+        and(
+          eq(correcaoDiscursiva.escolaId, requireEscolaId()),
+          eq(correcaoDiscursiva.atividadeAplicadaId, atividadeAplicadaId),
+          eq(correcaoDiscursiva.alunoId, respostaDiscursiva.alunoId),
+          eq(correcaoDiscursiva.numero, respostaDiscursiva.numero),
+        ),
+      )
+    return this.banco
+      .select({ numero: respostaDiscursiva.numero, quantas: sql<number>`count(*)::int` })
+      .from(respostaDiscursiva)
+      .where(
+        and(
+          eq(respostaDiscursiva.escolaId, requireEscolaId()),
+          eq(respostaDiscursiva.anoLetivoId, requireAnoEmCurso()),
+          eq(respostaDiscursiva.atividadeAplicadaId, atividadeAplicadaId),
+          discursivaEscrita,
+          notExists(jaCorrigida),
+        ),
+      )
+      .groupBy(respostaDiscursiva.numero)
+  }
+
+  /**
+   * Quantas respostas escritas esperam o professor em cada discursiva (RF11), **por número**: o de cada discursiva da atividade, com 0 onde não há pendente (a tela diz "nenhuma" em vez de sumir com a questão). Só conta; nenhum texto,
+   * nenhum aluno sai daqui. Não confere quem pede: o service chama depois de achar o lote no alcance.
+   */
+  async discursivasPendentes(atividadeAplicadaId: string, numeros: readonly number[]): Promise<DiscursivasPendentes> {
+    const contagens = new Map((await this.consultaDasPendentes(atividadeAplicadaId)).map(({ numero, quantas }) => [numero, quantas]))
+    return Object.fromEntries(numeros.map((numero) => [String(numero), contagens.get(numero) ?? 0]))
   }
 
   /**

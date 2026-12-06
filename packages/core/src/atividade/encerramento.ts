@@ -137,7 +137,9 @@ export async function corrigirLote(tx: DatabaseTransaction, aplicacao: Aplicacao
   const antes = pendente?.criadaEm ?? (await correcoes.agora())
   const historico = await historicoDosAlunos(correcoes, respostas, aplicacao, antes)
   const questoesNoEfetivo = comOGabarito(questoes, efetivo)
-  const novas = novasCorrecoes(questoesNoEfetivo, respostas, historico)
+  // Quem escreveu alguma discursiva (RF14). A atividade sem discursiva não tem linha nenhuma, e a prova em branco segue sendo a das objetivas.
+  const escreveram = await new EncerramentoDaProvaRepository(tx).alunosComDiscursivaEscrita(aplicacao.id)
+  const novas = novasCorrecoes(questoesNoEfetivo, respostas, historico, escreveram)
   if (pendente !== undefined) await correcoes.recalcularLote(pendente.id, aplicacao.id, efetivo, novas)
   else await correcoes.createLote(aplicacao, novas, { gabarito: efetivo, ...(aprovado === undefined ? {} : { substituiId: aprovado.id }) })
   return 'recorrigida'
@@ -153,11 +155,16 @@ async function historicoDosAlunos(correcoes: CorrecaoDeObjetivaRepository, respo
   return historico
 }
 
-/** A conta e os destaques de cada aluno, no gabarito em que o lote vai ser (ou foi) corrigido. */
-function novasCorrecoes(questoesNoEfetivo: readonly QuestaoObjetiva[], respostas: ReadonlyMap<string, RespostasDaTentativa>, historico: ReadonlyMap<string, HistoricoAprovado>): NovaCorrecao[] {
+/** A conta e os destaques de cada aluno, no gabarito em que o lote vai ser (ou foi) corrigido. `escreveramDiscursiva` diz quem tem texto em alguma discursiva: só quem não tem pode ser prova em branco. */
+function novasCorrecoes(
+  questoesNoEfetivo: readonly QuestaoObjetiva[],
+  respostas: ReadonlyMap<string, RespostasDaTentativa>,
+  historico: ReadonlyMap<string, HistoricoAprovado>,
+  escreveramDiscursiva: ReadonlySet<string>,
+): NovaCorrecao[] {
   return [...respostas].map(([alunoId, marcadas]) => {
     const correcao = corrigirTentativa(questoesNoEfetivo, marcadas)
-    return { alunoId, ...correcao, destaques: destaquesDaTentativa({ questoes: questoesNoEfetivo, respostas: marcadas, correcao, historico: historico.get(alunoId) }) }
+    return { alunoId, ...correcao, destaques: destaquesDaTentativa({ questoes: questoesNoEfetivo, respostas: marcadas, correcao, historico: historico.get(alunoId), discursivasEmBranco: !escreveramDiscursiva.has(alunoId) }) }
   })
 }
 

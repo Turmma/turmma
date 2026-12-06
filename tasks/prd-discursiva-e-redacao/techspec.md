@@ -103,6 +103,8 @@ professor só respondem com a aplicação **encerrada**; antes, o 404 de id inex
 cega ou `revelada` (toda resposta não vazia do lote corrigida). `numero` fora das discursivas: 404. O `GET` traz a turma
 inteira. `GET :id/correcao` ganha `discursivasPendentes` por número, numa consulta agregada.
 
+`discursivasPendentes` traz uma entrada por discursiva da atividade, com 0 onde nada espera, e só a atividade com discursiva o traz. Com `correcao_de_objetiva` suspensa não nasce lote e `GET :id/correcao` responde o 404 de sempre; a contagem é a de `CorrecaoRepository.discursivasPendentes`, que a lista da correção (7.0) e a fala da entrega e a fila do início (14.0) leem (divergência da 6.0, 06/12).
+
 ## 5. Fluxo
 
 1. **Escrever.** À mão (redação ou discursivas), ou acrescentando discursivas a uma atividade gerada, até a primeira aplicação

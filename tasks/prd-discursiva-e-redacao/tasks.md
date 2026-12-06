@@ -37,11 +37,11 @@
   - [x] 5.3 A rota no alerta `prova-put-p95.yaml` e no runbook; o grupo em redação no `prova-online.js`, com a corrida registrada
   - [x] 5.4 Testes: RF8, RF9, as corridas do texto, o log, o isolamento
 
-- [ ] **6.0 — Encerrar com discursivas: total zero, em branco e as pendentes por questão**
-  - [ ] 6.1 `correcao` com `total = 0`; `em_branco` com as discursivas
-  - [ ] 6.2 `discursivasPendentes` em `GET :id/correcao`, numa consulta agregada
-  - [ ] 6.3 Runbook "Voltar o código depois da F6c", com o caso que roda o bloco
-  - [ ] 6.4 Testes: RF2, RF11, RF14, o encerramento × texto
+- [x] **6.0 — Encerrar com discursivas: total zero, em branco e as pendentes por questão**
+  - [x] 6.1 `correcao` com `total = 0`; `em_branco` com as discursivas
+  - [x] 6.2 `discursivasPendentes` em `GET :id/correcao`, numa consulta agregada
+  - [x] 6.3 Runbook "Voltar o código depois da F6c", com o caso que roda o bloco
+  - [x] 6.4 Testes: RF2, RF11, RF14, o encerramento × texto
 
 - [ ] **7.0 — O professor lê e corrige as respostas, às cegas**
   - [ ] 7.1 `GET …/discursivas/:numero/respostas`: o `ref`, a ordem, em branco, `revelada`, só com a aplicação encerrada

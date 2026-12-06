@@ -5576,3 +5576,9 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (discursiva-e-redacao, 5.0, revisão: `conformidade-reviewer` (1ª), 06/12/2026) Teste de arquitetura: o módulo `discursiva/` não importa a porta de IA (dono: retro da discursiva-e-redacao)
 - [ ] (discursiva-e-redacao, 5.0, revisão: `privacy-guardian` e `infra-guardian` (1ª), 06/12/2026) `max` (5.000 pontos de código) no `texto` de `escreverRespostaDiscursivaRequestSchema`, para recusar antes da transação; muda o contrato (dono: tarefa 12.0 da discursiva-e-redacao)
 - [ ] (discursiva-e-redacao, 5.0, revisão: `test-engineer` (1ª), 06/12/2026) `esperarNaTrava` (`apps/api/test/write-block-trigger.ts`) ligado a quem segura a trava, por `pg_blocking_pids` (dono: retro da discursiva-e-redacao)
+
+## Da discursiva-e-redacao, tarefa 6.0, fora dela
+
+- [ ] (discursiva-e-redacao, 6.0, revisão: `privacy-guardian`, `conformidade-reviewer` e `infra-guardian` (1ª), 06/12/2026) O bloco `volta-da-f6c` do `docs/runbook.md` não recusa escola real por código, apaga aprovação humana e lê a tabela inteira: antes da primeira escola real, a tolerância do código anterior ou o pouso da F6c o substitui, como o runbook já diz; o bloco só vale para dado sintético, por decisão do Joaquim de 05/12 (dono: Joaquim)
+- [ ] (discursiva-e-redacao, 6.0, revisão: `revisor-geral` (1ª), 06/12/2026) A conta `questoes.length + indice + 1` (o número da discursiva) está em três lugares (`correcao.service.ts`, `pdf-do-artefato.ts`, `minha-atividade.service.ts`): função única em `packages/shared`; dois dos três arquivos ficaram fora da 6.0 (dono: retro da discursiva-e-redacao)
+- [ ] (discursiva-e-redacao, 6.0, revisão: `revisor-geral` (1ª), 06/12/2026) `discursivaEscrita` (`packages/core/src/atividade/encerramento.repository.ts`) ficaria melhor junto de `db/schema/discursiva.ts`: mover muda o `index.ts` do `core` e os dois importadores, sem mudar comportamento (dono: retro da discursiva-e-redacao)

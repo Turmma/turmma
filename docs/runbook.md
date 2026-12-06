@@ -1420,6 +1420,81 @@ select count(*) from entrega novo
 
 **Depois:** registre no `TODO.md` a janela (de quando a quando) e os ids dos lotes que o bloco rejeitou e devolveu (os que você anotou antes), só ids e datas: o bloco não grava auditoria, e o `TODO.md` é onde fica a resposta de "quem desfez o quê".
 
+## Voltar o código depois da F6c (rollback)
+
+*Procedimento, não alerta: não há regra em `infra/grafana/alertas/`. Vale para a volta da versão com discursiva e redação (discursiva-e-redacao, F6c; Tech Spec, seção 7c, linha "Migration e volta") para a de antes dela. As migrations `0075` e `0076` são
+só de expansão e **ficam**: o código anterior grava como gravava (o insert de `atividade_aplicada` sem `semente_da_cega` recebe a semente, e o check de `correcao` já aceita `total = 0`). O que não se volta sozinho é o dado: o código anterior
+não lê `discursivas` no conteúdo da atividade nem a `correcao` de `total = 0`. O que o procedimento prova está em `apps/api/src/atividade/discursiva/encerrar-com-discursiva.int.test.ts` (o caso "voltar o código depois da F6c"), que roda os dois blocos de SQL desta seção.*
+
+**Deploy e volta fora do horário letivo** (regra 80, item 9). **Decisão do Joaquim (05/12/2026): sem pouso separado, e a volta vale só com dado sintético.** Antes da primeira escola real, o código anterior passa a tolerar `discursivas` e `total = 0`, ou a F6c pousa de vez
+(`TODO.md`); com escola real, este bloco apagaria o trabalho dos alunos e dos professores, e não se roda.
+
+**O que o código anterior faz com o que a F6c deixou.** A atividade com `discursivas` no conteúdo: ele não a mostra, e a atividade só discursiva tem `questoes` vazia, que o schema dele recusa (`min(1)`). O lote de `total = 0` ele
+mostra como "0 de 0", com a assinatura da correção por IA em cima de uma correção que a IA não fez. Os dois são erro de leitura ou texto falso para o aluno e o professor.
+
+**Antes de voltar:** pare a API e o worker (nada novo grava durante o passo) e rode o bloco, numa transação só (o `do` é um comando e vale inteiro ou nada), na entrada do `psql`: `docker compose exec -T postgres psql -U educa -1 -v ON_ERROR_STOP=1`.
+
+```sql
+-- volta-da-f6c: bloco, antes de subir o código anterior
+-- Age sobre TODAS as escolas do banco (nenhuma cláusula de escola) e apaga o trabalho de alunos e professores: só roda com dado sintético, nunca com escola real.
+do $$
+declare
+  artefatos uuid[];
+  aplicacoes uuid[];
+  entregas uuid[];
+begin
+  -- Os artefatos com discursivas e os que apontam para eles pela origem: a chave `artefato_origem_*` não deixa apagar a origem com o filho de pé.
+  select coalesce(array_agg(a.id), '{}') into artefatos from artefato a
+   where jsonb_typeof(a.conteudo -> 'discursivas') = 'array'
+      or exists (select 1 from artefato o where o.id = a.origem_id and jsonb_typeof(o.conteudo -> 'discursivas') = 'array');
+  select coalesce(array_agg(a.id), '{}') into aplicacoes from atividade_aplicada a
+   where a.artefato_id = any (artefatos) or exists (select 1 from correcao c where c.atividade_aplicada_id = a.id and c.total = 0);
+  select coalesce(array_agg(id), '{}') into entregas from entrega where atividade_aplicada_id = any (aplicacoes) or artefato_id = any (artefatos);
+  delete from correcao where entrega_id = any (entregas) or atividade_aplicada_id = any (aplicacoes);
+  delete from contestacao_de_questao where atividade_aplicada_id = any (aplicacoes);
+  delete from gabarito_corrigido where artefato_id = any (artefatos);
+  delete from resposta_atividade where atividade_aplicada_id = any (aplicacoes);
+  delete from saida_da_aba where atividade_aplicada_id = any (aplicacoes);
+  delete from tempo_adicional where atividade_aplicada_id = any (aplicacoes);
+  delete from extensao_de_tempo where atividade_aplicada_id = any (aplicacoes);
+  delete from convocado_da_segunda_chamada where atividade_aplicada_id = any (aplicacoes);
+  delete from folha_resposta where atividade_aplicada_id = any (aplicacoes);
+  delete from versao_da_prova where atividade_aplicada_id = any (aplicacoes);
+  -- A tentativa leva em cascata o texto e a correção do professor (`resposta_discursiva`, `correcao_discursiva`); a versão aprovada aponta para a validação, e por isso a validação sai depois da tentativa.
+  delete from tentativa_atividade where atividade_aplicada_id = any (aplicacoes);
+  delete from validacao_do_lote where atividade_aplicada_id = any (aplicacoes);
+  delete from sinal_tutor where atividade_aplicada_id = any (aplicacoes);
+  delete from mensagem_tutor where atividade_aplicada_id = any (aplicacoes);
+  delete from entrega where id = any (entregas);
+  delete from atividade_aplicada where id = any (aplicacoes);
+  delete from artefato where id = any (artefatos);
+end
+$$;
+```
+
+O que o bloco faz, nesta ordem: **(1)** acha os artefatos com `discursivas` (o original, o escrito à mão e a versão adaptada, que copia as discursivas) e os que apontam para eles pela origem, as aplicações deles e as de qualquer lote de `total = 0`, e as entregas ligadas a uns ou a outras. **(2)** apaga o que aponta
+para a tentativa e para a aplicação, na ordem das chaves (a correção do lote primeiro, a validação depois da tentativa, a entrega e a aplicação por último). **(3)** apaga o artefato. A atividade só objetiva, com o lote e a validação dela, **não é tocada**. A auditoria (`auditoria`) fica como está:
+é o registro de "quem aprovou o quê", e não aponta para as linhas apagadas por chave.
+
+Antes de rodar o bloco, anote só as contagens, sem ids de pessoa nem texto: `select (select count(*) from artefato where jsonb_typeof(conteudo -> 'discursivas') = 'array') as artefatos, (select count(*) from correcao where total = 0) as correcoes_de_total_zero`.
+
+Confira depois, só com contagem; deve dar 0:
+
+```sql
+-- confere-a-volta-da-f6c: contagem, depois do bloco
+select count(*) from (
+  select 1 from artefato where jsonb_typeof(conteudo -> 'discursivas') = 'array'
+  union all
+  select 1 from correcao where total = 0
+) restantes;
+```
+
+**Na volta para a versão nova (roll-forward):** as migrations já estão aplicadas e nada se refaz no banco. O que o bloco apagou não volta: a professora escreve de novo, e o aluno responde de novo.
+
+**Não faça:** rodar o bloco com escola real (ele age sobre todas as escolas do banco), ou com a API de pé; apagar só o artefato com `discursivas` e deixar de pé o que aponta para ele pela origem (a chave `artefato_origem_*` é `no action` e recusa); apagar a `correcao` de `total = 0` sozinha, deixando a atividade (a tela de Aprovar passaria a não achar o lote que a aplicação encerrada pede); desligar o gatilho `correcao_discursiva_aprovada_imutavel` para apagar a versão aprovada: a tentativa apagada primeiro é o caminho.
+
+**Depois:** registre no `TODO.md` a janela (de quando a quando) e as contagens de antes e de depois, só números.
+
 ## Voltar o código depois da camada-ia 1.0 (rollback)
 
 *Procedimento, não alerta: não há regra em `infra/grafana/alertas/`. Vale para a volta da versão em que o gateway grava uma linha de `consumo_ia` por chamada enviada, com o custo pelo

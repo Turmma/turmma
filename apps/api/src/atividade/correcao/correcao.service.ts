@@ -207,6 +207,10 @@ export class CorrecaoService {
     const destaquesAbertos = destaques.filter((destaque) => destaque.destaqueAbertoEm !== null).length
     // Só as desta aplicação, só as abertas, só a contagem por questão: o aluno e a alternativa estão em `GET …/contestacoes`.
     const contestacoesAbertas = await new ContestacaoRepository(this.banco).abertasPorQuestao(lote.atividadeAplicadaId)
+    // Só a atividade com discursiva (RF11): o número de cada uma vem depois das objetivas.
+    const { questoes, discursivas } = conteudoDeAtividadeSchema.parse(lote.conteudo)
+    const discursivasPendentes =
+      discursivas === undefined ? undefined : await correcoes.discursivasPendentes(lote.atividadeAplicadaId, discursivas.map((_, indice) => questoes.length + indice + 1))
     const resposta = correcaoDoLoteResponseSchema.parse({
       atividadeAplicadaId: lote.atividadeAplicadaId,
       titulo: lote.titulo,
@@ -220,6 +224,7 @@ export class CorrecaoService {
       gabaritoDesatualizado: montado.gabaritoDesatualizado,
       ...(montado.recorrecao === undefined ? {} : { recorrecao: this.#recorrecaoDaTela(montado, montado.recorrecao) }),
       contestacoesAbertas,
+      ...(discursivasPendentes === undefined ? {} : { discursivasPendentes }),
     })
     // Só o lote pendente tem aprovação pela frente; e só depois de a resposta estar montada e válida a leitura conta.
     if (lote.estado === 'pendente') await this.leitura.registrar(lote.entregaId, marcaDoApresentado(montado.apresentado))
