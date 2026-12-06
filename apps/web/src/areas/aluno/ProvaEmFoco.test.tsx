@@ -11,6 +11,7 @@ import { encerrarPorInatividade, openSessaoPeloCookie, sair } from '../../api/se
 import { AVISO_DA_AVALIACAO, AVISO_DA_PROVA } from './atividades'
 import { TEXTO_DE_ERRO_AO_ABRIR_A_PROVA, TEXTO_DO_ENVIO_QUE_NAO_SAIU, TEXTO_DO_FIM_DO_TEMPO, TEXTO_DO_FIM_ENCERRADA, TEXTO_DO_FIM_ENVIADA, TEXTO_SEM_CONEXAO, textoDasQueNaoChegaram } from './atividade'
 import AbrirAtividade from './AntesDeComecar'
+import { TEXTO_DA_FALHA_DO_TEXTO } from './discursiva/resposta-discursiva'
 import { respostasQueNaoChegaram } from './fila-de-respostas'
 import ProvaEmFoco from './ProvaEmFoco'
 
@@ -1032,5 +1033,139 @@ describe('o recomeço: a sessão que acaba leva a fila junto (regra 20, itens 4 
     })
     await waitFor(() => expect(saidas(rede)).toHaveLength(1))
     expect(saidas(rede)[0]?.autorizacao).toContain('token-da-volta')
+  })
+})
+
+describe('a prova em foco com texto: a discursiva e a redação não se perdem (discursiva-e-redacao, 12.0; regra 80, item 6)', () => {
+  const comTexto = (id: string): FakeResponse => ({
+    status: 200,
+    corpo: {
+      comecou: true, modo: 'online_objetiva', janela: null, atividadeAplicadaId: id, titulo: 'Prova sintética', avaliativa: true, estado: 'aberta', adaptacao: null,
+      questoes: [questao(1)],
+      discursivas: [{ numero: 2, formato: 'redacao', enunciado: 'Tema sintético da redação', genero: 'Dissertação', limiteDeCaracteres: 5000, texto: '', sequencia: null }],
+      respostas: [], enviadaEm: null, tempo: tempoDo(30 * MIN).corpo,
+    },
+  })
+  const textos = (rede: FakeNetwork) => rede.chamadas.filter(({ metodo, caminho }) => metodo === 'PUT' && caminho.includes('/discursivas/'))
+
+  it('"Sair da prova" grava na hora o texto que o servidor ainda não confirmou, sem esperar a pausa, e sai em um clique', async () => {
+    const usuario = userEvent.setup()
+    const id = idDaProva(60)
+    const rede = redeDaProva(id, comTexto(id))
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/discursivas/2`, { status: 200, corpo: { sequencia: 1 } })
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/saidas-da-aba`, { status: 204 })
+    const localizacao = montarNaRota(id)
+
+    await screen.findByRole('radio', { name: /^A\./ })
+    await usuario.click(screen.getByRole('button', { name: /Próxima/ }))
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Sua redação' }), { target: { value: 'Texto da redação' } })
+    expect(textos(rede)).toHaveLength(0)
+    await usuario.click(screen.getByRole('button', { name: 'Sair da prova' }))
+
+    expect(localizacao.history?.at(-1)).toBe('/atividades')
+    await waitFor(() => expect(textos(rede)).toHaveLength(1))
+    const opcoes = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === 'PUT' && String(init.body).includes('Texto da redação'))?.[1]
+    expect(JSON.parse(String(opcoes?.body))).toEqual({ texto: 'Texto da redação', sequencia: 1 })
+  })
+
+  it('o texto que não chega faz a faixa dizer "Sem conexão", e o texto continua na tela', async () => {
+    const usuario = userEvent.setup()
+    const id = idDaProva(61)
+    const rede = redeDaProva(id, comTexto(id))
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/discursivas/2`, apiError(503, ErrorCode.INDISPONIVEL_TENTE_DE_NOVO))
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/saidas-da-aba`, { status: 204 })
+    montar(id)
+
+    await screen.findByRole('radio', { name: /^A\./ })
+    expect(screen.queryByText(TEXTO_SEM_CONEXAO)).toBeNull()
+    await usuario.click(screen.getByRole('button', { name: /Próxima/ }))
+    const campo = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Sua redação' })
+    fireEvent.change(campo, { target: { value: 'Texto da redação' } })
+    fireEvent.blur(campo)
+
+    expect((await screen.findByText(TEXTO_SEM_CONEXAO)).getAttribute('role')).toBe('status')
+    expect(campo.value).toBe('Texto da redação')
+    expect(salvo()).toBe('Salvando…')
+    // A faixa do topo não diz a falha: quem a anuncia é a região de status do próprio campo, também na prova em foco.
+    expect((await screen.findByText(TEXTO_DA_FALHA_DO_TEXTO.passageira)).closest('[role="status"]')).not.toBeNull()
+  })
+
+  it('o texto que o servidor não confirmou conta entre as respostas que não chegaram, e deixa de contar quando ele confirma', async () => {
+    const usuario = userEvent.setup()
+    const id = idDaProva(62)
+    const rede = redeDaProva(id, comTexto(id))
+    let confirmar: (resposta: FakeResponse) => void = () => undefined
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/discursivas/2`, () => new Promise<FakeResponse>((resolver) => (confirmar = resolver)))
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/saidas-da-aba`, { status: 204 })
+    montar(id)
+
+    await screen.findByRole('radio', { name: /^A\./ })
+    expect(respostasQueNaoChegaram(id)).toBe(0)
+    await usuario.click(screen.getByRole('button', { name: /Próxima/ }))
+    const campo = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Sua redação' })
+    fireEvent.change(campo, { target: { value: 'Texto da redação' } })
+    fireEvent.blur(campo)
+    await waitFor(() => expect(textos(rede)).toHaveLength(1))
+    expect(respostasQueNaoChegaram(id)).toBe(1)
+
+    confirmar({ status: 200, corpo: { sequencia: 1 } })
+    await waitFor(() => expect(respostasQueNaoChegaram(id)).toBe(0))
+  })
+
+  it('acabou o tempo com o texto que o servidor não aceitou: o fim diz que vale o último texto salvo', async () => {
+    // O limite vence a 1 s, a releitura diz que a prova acabou, e o recuo (2,5 s) manda o texto de novo: agora o limite já passou, e o servidor o recusa de vez.
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.spyOn(Math, 'random').mockReturnValue(1)
+    const id = idDaProva(63)
+    let leituras = 0
+    const rede = redeDaProva(id, comTexto(id), () => (++leituras === 1 ? tempoDo(1_000) : tempoDo(0, 'limite')))
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/discursivas/2`, apiError(503, ErrorCode.TEMPO_ESGOTADO))
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/saidas-da-aba`, { status: 204 })
+    montar(id)
+
+    await screen.findByRole('radio', { name: /^A\./ })
+    fireEvent.click(screen.getByRole('button', { name: /Próxima/ }))
+    const campo = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Sua redação' })
+    fireEvent.change(campo, { target: { value: 'Texto da redação' } })
+    fireEvent.blur(campo)
+    await waitFor(() => expect(textos(rede)).toHaveLength(1))
+    await passar(3_000)
+
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('A atividade acabou antes de o texto da questão 2 ser salvo. Vale o último texto salvo.'))
+    expect(screen.getByRole('alert').textContent).toContain(TEXTO_DO_FIM_DO_TEMPO)
+    expect(textos(rede)).toHaveLength(2)
+  })
+
+  it('a extensão chega depois de o servidor recusar o texto por tempo: o campo volta a aceitar texto, o texto sobe e fica salvo', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.spyOn(Math, 'random').mockReturnValue(1)
+    const id = idDaProva(64)
+    let leituras = 0
+    let trazerOLimiteNovo: (resposta: FakeResponse) => void = () => undefined
+    // A releitura do limite, que o relógio pede ao vencê-lo, fica no ar até o caso trazer a extensão: o fim ainda não apareceu quando o texto é recusado.
+    const rede = redeDaProva(id, comTexto(id), () => (++leituras === 1 ? tempoDo(1_000) : (new Promise<FakeResponse>((resolver) => (trazerOLimiteNovo = resolver)) as unknown as FakeResponse)))
+    let estendida = false
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/discursivas/2`, () => (estendida ? { status: 200, corpo: { sequencia: 1 } } : apiError(503, ErrorCode.TEMPO_ESGOTADO)))
+    rede.responderPor(`/v1/atividades-aplicadas/${id}/saidas-da-aba`, { status: 204 })
+    montar(id)
+
+    await screen.findByRole('radio', { name: /^A\./ })
+    fireEvent.click(screen.getByRole('button', { name: /Próxima/ }))
+    const campo = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Sua redação' })
+    fireEvent.change(campo, { target: { value: 'Texto da redação' } })
+    await passar(1_200)
+    fireEvent.blur(campo)
+    await waitFor(() => expect(textos(rede)).toHaveLength(1))
+    await waitFor(() => expect(campo.readOnly).toBe(true))
+    expect(screen.queryByText('Salvo')).toBeNull()
+
+    // A extensão da professora: o limite novo chega, e o texto volta, sem esperar recuo nenhum (a recusa definitiva não tem recuo).
+    estendida = true
+    trazerOLimiteNovo(tempoDo(30 * MIN))
+    await waitFor(() => expect(campo.readOnly).toBe(false))
+    await waitFor(() => expect(textos(rede)).toHaveLength(2))
+    await waitFor(() => expect(salvo()).toBe('Salvo'))
+    fireEvent.change(campo, { target: { value: 'Texto da redação, e mais' } })
+    expect(campo.value).toBe('Texto da redação, e mais')
   })
 })

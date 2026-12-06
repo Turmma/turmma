@@ -707,8 +707,7 @@ no lugar de "Você respondeu" e "Enviada em".
 
 ### 1.10 Discursiva e redação (F6c, tarefas 11.0 a 15.0)
 
-A seção 1.9 é do papel; esta é a das telas da discursiva e da redação (D55), escritas pelo `cenarios.md` §6. **A tarefa 11.0 constrói o que está abaixo** (escrever à mão, o editor e o aplicar); a leitura da resposta do
-aluno, a correção cega e o lançamento são das tarefas seguintes, que conferem esta seção contra a tela que fizeram. Em nenhuma tela a IA escreve, corrige, avalia ou propõe nada sobre o texto do aluno: **nenhum campo
+A seção 1.9 é do papel; esta é a das telas da discursiva e da redação (D55), escritas pelo `cenarios.md` §6. **A tarefa 11.0 constrói o primeiro bloco** (escrever à mão, o editor e o aplicar) e **a 12.0 constrói a Parte A**, a do aluno que responde; a leitura da resposta pela professora, a correção cega e o lançamento são das tarefas seguintes, que conferem esta seção contra a tela que fizeram. Em nenhuma tela a IA escreve, corrige, avalia ou propõe nada sobre o texto do aluno: **nenhum campo
 vem preenchido**, o documento escrito à mão não leva assinatura nem selo de IA, e o vocabulário de nota (nota, conceito, pontuação) não aparece (D55, regra 70, item 2a).
 
 **Escrever à mão** (Criados). O botão **"Escrever à mão"** (`secundario`, compacto) fica no cabeçalho de Criados, ao lado dos filtros, e abre o diálogo **"Escrever à mão"** (mesmo `Dialog`, rolando por dentro; a página
@@ -737,6 +736,29 @@ por você." e "escrito em", no lugar da assinatura do Assistente; o interruptor 
 rubrica antes de responder"** e **"Correção cega"**. O resumo antes de confirmar diz "Questões: 3 objetivas e 2 discursivas" (ou "1 redação"), "Rubrica: O aluno a lê antes de responder" e "Correção: Às cegas" (ou "O aluno
 não a lê" e "Com o nome do aluno"). O efeito diz que **a correção das discursivas é da professora**, questão por questão. **"No papel"** fica desligado na avaliativa com discursiva, e a frase ao lado diz por quê ("Atividade com
 questão discursiva só se aplica no computador, por enquanto."). Fechar e abrir de novo devolve os dois interruptores a ligados.
+
+**Parte A — o aluno responde** (12.0; `cenarios.md` §6, "Aluno"). A discursiva e a redação são itens da mesma atividade e da mesma prova em foco, **depois das objetivas**, no mapa das questões ("Questão 4 de 6"), com o estado de cada um
+("respondida", "sem resposta", "resposta ainda não salva"). Em nenhum item a IA lê, comenta ou sugere nada sobre o texto (D55): **não há "Pedir ajuda ao Tutor" na discursiva** (a objetiva da mesma atividade o mantém), nenhum campo vem
+preenchido, e a tela não diz nota, conceito nem pontuação. A rubrica que a professora mostra ao aluno é lida, nunca pontuada na tela.
+
+- **O cartão do item.** Duas colunas a partir de 1024 px, uma só abaixo disso. Na esquerda, o enunciado (na redação, o rótulo **"Tema"**, o **"Gênero:"** e o **"Texto motivador"**, quando há) e a **rubrica recolhível**: o botão
+  **"Ver a rubrica"** / **"Esconder a rubrica"** (`aria-expanded`, 44 px) abre os critérios e os níveis como a professora os escreveu, e a rubrica chega **recolhida**. Sem rubrica (a professora não a mostra), não há botão. Na direita,
+  o campo **"Sua resposta"** (discursiva) ou **"Sua redação"**, o contador e o estado.
+- **O campo.** Não tem `onPaste`: colar não é vedado nem avisado (D57), e o único efeito é o do próprio texto. O limite é o do item (100 a 1.500, ou 500 a 5.000 na redação), **contado por pontos de código** com a mesma função da API
+  (`countCaracteres`): o emoji conta 1, e o último caractere além do limite não entra. O contador diz **"Faltam 1.486 caracteres"**, "Falta 1 caractere" e **"Você chegou ao limite de 1.500 caracteres."**.
+- **O estado**, em região `role="status"` (na prova em foco, "Salvando…" e "Resposta salva" são anunciados pela faixa do topo, e a falha e o aviso de outra janela têm a região de status deles): **"Salvando o texto…"** enquanto o servidor não confirmou, **"Resposta salva"** **só** com a confirmação do servidor, e nunca sobre o texto
+  de outra janela. A falha que não diz se gravou ("Não foi possível confirmar agora se o texto foi salvo, e ele pode ter sido. O texto continua aqui, e a tela tenta de novo sozinha.") deixa o texto na tela, vermelha, com
+  **"Tentar salvar agora"** (44 px) e o mapa em "resposta ainda não salva"; o aviso sai quando grava. **A rubrica aberta continua aberta** durante a falha.
+- **Quando grava.** Pausa de 3 s, **desde que a gravação anterior tenha 10 s** (a pausa que chega antes espera o intervalo: no máximo 6 por minuto, escrevendo em rajadas ou sem parar); a cada 10 s de quem digita sem parar (5 s no último minuto, **pelo relógio do servidor**, nunca o do computador); e na hora ao sair do campo, ao enviar, em `pagehide` e `visibilitychange` e em "Tentar salvar agora". Depois de uma falha que passa sozinha, nem a pausa nem o intervalo mandam antes de o recuo (2, 4, 8 e 15 s) vencer.
+  O espelho da aba recebe o texto a cada segundo de pausa e o devolve no F5 ao mesmo aluno (ver `docs/lgpd.md`).
+- **Duas janelas.** A resposta com `sequencia` maior que a mandada é de outra janela: a tela relê o texto, avisa **"Sua resposta foi alterada em outra janela"** na região de estado e **não** diz "Resposta salva".
+- **Tempo e encerramento.** `TEMPO_ESGOTADO` (com o limite vencido pelo relógio do servidor) e `ATIVIDADE_ENCERRADA` fecham o campo para escrita e dizem **"Vale o último texto salvo."**; o texto que não chegou ao
+  servidor não é dado por salvo, e o envio não o esconde. **A extensão do limite desfaz a recusa por tempo**: o campo volta a aceitar texto, e o texto sobe e fica salvo. O campo é a caixa dos campos do produto (borda de 2 px, fundo `campo`) e, fechado, vira `fundo-suave`.
+- **A rubrica e a aprovação.** A rubrica que o aluno lê é a que a professora escreveu e aplicou (11.0); se o gerador de rubrica do Assistente chegar a esta tela, ela passa a ser saída de IA, e a aprovação registrada dela (regra 70, item 3) é a aplicação feita pela professora.
+- **Enviar.** "Enviar a atividade" grava na hora o texto pendente, e com texto ainda não confirmado o envio fica **desligado** e o diálogo diz "Uma resposta ainda não foi salva." Sair nunca é mais difícil que entrar (D59):
+  "Sair da prova" grava e sai em um toque.
+- **O tamanho.** A 1366 × 768 a página da prova em foco **não rola** (`paginaNaoRola`): o enunciado e a rubrica rolam **por dentro** (grupo "Enunciado e rubrica", com foco e nome) e o campo ocupa o resto da altura, com
+  a redação de 5.000 caracteres e a rubrica abertas. A 360 px o cartão é uma coluna, sem rolagem de lado, e os alvos de toque têm 44 px.
 
 ---
 

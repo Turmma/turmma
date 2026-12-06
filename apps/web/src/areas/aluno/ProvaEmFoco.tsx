@@ -24,6 +24,8 @@ import {
   textoDoRelogio,
 } from './atividade'
 import { Respondendo } from './Atividade'
+import { useGravadorDaProva } from './discursiva/RespostaDiscursiva'
+import { algumTextoSemConexao, avisoDeTextosPerdidos, textosNaoSalvos, textosSalvos, type EstadoDosTextos, type GravadorDeTexto } from './discursiva/resposta-discursiva'
 import { filaDaAtividade, type FilaDeRespostas } from './fila-de-respostas'
 import type { EstadoDaFila } from './respostas'
 import { filaDeSaidasDaProva, vigiarASaidaDaAba } from './fila-de-saidas'
@@ -113,13 +115,15 @@ interface FrameProps {
   readonly aoSair: () => void
   /** O relógio e o "Salvo", na faixa. Sem eles (a prova ainda não abriu), fica só o "Sair da prova". */
   readonly faixa?: ReactNode
+  /** A prova tem discursiva: a partir de 1024 px a página não rola, e o miolo ocupa a altura da janela (`docs/interface.md` §1.10). */
+  readonly contida?: boolean
   readonly children: ReactNode
 }
 
 /** A moldura da prova: a faixa de **uma linha** no topo (relógio, "Salvo" e "Sair da prova", também a 360 px) e, embaixo, o que a tela tem a dizer. */
-function Frame({ aoSair, faixa, children }: FrameProps) {
+function Frame({ aoSair, faixa, contida = false, children }: FrameProps) {
   return (
-    <div data-prova-em-foco="" className="mx-auto flex w-full max-w-[880px] min-w-0 flex-1 flex-col gap-4">
+    <div data-prova-em-foco="" className={`mx-auto flex w-full max-w-[880px] min-w-0 flex-1 flex-col gap-4 ${contida ? 'lg:h-[calc(100dvh-3rem)] lg:flex-none' : ''}`}>
       <header data-faixa-da-prova="" className="sticky top-0 z-10 flex min-w-0 flex-nowrap items-center justify-between gap-3 border-b-2 border-borda bg-fundo py-2">
         <div className="flex min-w-0 flex-1 items-center gap-3">{faixa}</div>
         <Button variante="secundario" onClick={aoSair} className="shrink-0">
@@ -134,13 +138,15 @@ function Frame({ aoSair, faixa, children }: FrameProps) {
 interface PropsDoFim {
   readonly texto: string
   readonly naoChegaram: number
+  /** O texto que o servidor não confirmou e ficou para trás: a tela diz que vale o último texto salvo. */
+  readonly textoPerdido?: string | undefined
 }
 
 /**
  * O fim da prova: o tempo acabou, a professora encerrou ou o aluno enviou. A questão sai, e o aviso é `assertive` (`role="alert"`) e **leva o foco**. Com respostas ainda na fila, diz quantas não chegaram:
  * a fila segue tentando, e o texto acompanha a contagem.
  */
-function FimDaProva({ texto, naoChegaram }: PropsDoFim) {
+function FimDaProva({ texto, naoChegaram, textoPerdido }: PropsDoFim) {
   const aviso = useRef<HTMLDivElement>(null)
   useEffect(() => {
     aviso.current?.focus()
@@ -149,6 +155,7 @@ function FimDaProva({ texto, naoChegaram }: PropsDoFim) {
     <div ref={aviso} role="alert" tabIndex={-1} data-fim-da-prova="" className="flex min-w-0 flex-col items-start gap-3 rounded-cartao border-2 border-borda bg-superficie p-4 lg:p-5">
       <p className="text-lg font-semibold break-words text-tinta">{texto}</p>
       {naoChegaram > 0 && <p className="break-words text-erro">{textoDasQueNaoChegaram(naoChegaram)}</p>}
+      {textoPerdido !== undefined && <p className="break-words text-erro">{textoPerdido}</p>}
       <Link to={ALUNO_ROUTES.atividades} className={SECONDARY_LINK_CLASSES}>
         {ROTULO_DE_VOLTAR_AS_TAREFAS}
       </Link>
@@ -255,6 +262,23 @@ function estaSemConexao(online: boolean, fila: EstadoDaFila): boolean {
   return !online || fila.falha === 'passageira'
 }
 
+/** A prova tem discursiva: é o que prende o miolo à altura da janela (a partir de 1024 px) e o que liga o gravador do texto. */
+function hasDiscursiva(dados: Pick<ProvaResponse, 'discursivas'>): boolean {
+  return (dados.discursivas?.length ?? 0) > 0
+}
+
+/** O aviso "Sem conexão" da prova: o navegador sem rede, ou a gravação (da escolha ou do texto) que parou numa falha que passa sozinha. */
+function semConexaoNaProva(fim: string | undefined, online: boolean, fila: EstadoDaFila, textos: EstadoDosTextos): boolean {
+  return fim === undefined && (estaSemConexao(online, fila) || algumTextoSemConexao(textos))
+}
+
+/** O relógio do servidor decide o último minuto da gravação do texto (5 s em vez de 10). */
+function useRelogioDoGravador(gravador: GravadorDeTexto, lido: TempoLido | undefined): void {
+  useEffect(() => {
+    gravador.usarTempo(lido)
+  }, [gravador, lido])
+}
+
 interface PropsDaProvaAberta {
   readonly atividadeAplicadaId: string
   readonly dados: ProvaResponse
@@ -264,30 +288,38 @@ interface PropsDaProvaAberta {
 function ProvaAberta({ atividadeAplicadaId, dados, aoSair }: PropsDaProvaAberta) {
   usePageTitle(dados.titulo)
   const { fila, estadoDaFila } = useFilaDaProva(atividadeAplicadaId, dados.respostas)
+  const { gravador, textos } = useGravadorDaProva(atividadeAplicadaId, dados.discursivas)
   const online = useOnline()
-  const pendentes = estadoDaFila.pendentes.length
+  // O que o servidor ainda não confirmou: as escolhas e os textos.
+  const pendentes = estadoDaFila.pendentes.length + textosNaoSalvos(textos)
   // O envio feito pelo aluno nesta tela.
   const [enviadaAgora, definirEnviadaAgora] = useState(false)
   const { lido, venceu, aoVencer } = useTempoDaProva(atividadeAplicadaId, fila, pendentes)
+  useRelogioDoGravador(gravador, lido)
   const textoDoFim = textoDoFimDaProva(dados, lido?.envio ?? null, enviadaAgora, venceu)
   useVigiaDaSaida(atividadeAplicadaId, textoDoFim === undefined)
   const topo = useRef<HTMLDivElement>(null)
-  const semConexao = textoDoFim === undefined && estaSemConexao(online, estadoDaFila)
+  const semConexao = semConexaoNaProva(textoDoFim, online, estadoDaFila, textos)
 
   return (
     <Frame
-      aoSair={aoSair}
+      aoSair={() => {
+        // Sair da prova é um clique, e o texto que o servidor não confirmou sai agora: ele segue tentando em segundo plano.
+        gravador.flushTodos()
+        aoSair()
+      }}
+      contida={hasDiscursiva(dados)}
       faixa={
         <>
           <RelogioDaProva tempo={lido} parado={textoDoFim !== undefined} aoVencer={aoVencer} />
           {/* "Salvando…" enquanto há resposta na fila, "Salvo" quando a fila esvazia: região `polite`, sempre na tela, para o leitor de tela anunciar o que entra nela. */}
           <p role="status" data-salvo="" className="min-w-0 shrink text-sm break-words text-sutil">
-            {textoDoSalvo(pendentes, dados.respostas.length)}
+            {textoDoSalvo(pendentes, dados.respostas.length + textosSalvos(textos))}
           </p>
         </>
       }
     >
-      <div ref={topo} tabIndex={-1} className="flex min-w-0 flex-col gap-4">
+      <div ref={topo} tabIndex={-1} className={`flex min-w-0 flex-col gap-4 ${hasDiscursiva(dados) ? 'lg:min-h-0 lg:flex-1' : ''}`}>
         <h1 className="t-cartao min-w-0 break-words text-tinta">{dados.titulo}</h1>
         {semConexao && (
           <p role="status" data-sem-conexao="" className="rounded-controle bg-erro-cx p-3 break-words text-erro">
@@ -295,9 +327,9 @@ function ProvaAberta({ atividadeAplicadaId, dados, aoSair }: PropsDaProvaAberta)
           </p>
         )}
         {textoDoFim === undefined ? (
-          <Respondendo emProva prova={dados} fila={fila} estadoDaFila={estadoDaFila} focoDepoisDeEnviar={() => topo.current?.focus()} aoEntregar={() => definirEnviadaAgora(true)} />
+          <Respondendo emProva prova={dados} fila={fila} estadoDaFila={estadoDaFila} gravador={gravador} textos={textos} focoDepoisDeEnviar={() => topo.current?.focus()} aoEntregar={() => definirEnviadaAgora(true)} />
         ) : (
-          <FimDaProva texto={textoDoFim} naoChegaram={pendentes} />
+          <FimDaProva texto={textoDoFim} naoChegaram={pendentes} textoPerdido={avisoDeTextosPerdidos(textos)} />
         )}
       </div>
     </Frame>

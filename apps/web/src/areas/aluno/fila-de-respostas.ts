@@ -1,12 +1,13 @@
-import { type ProvaResponse, type QuestaoSalvaResponse, type RespostaSalva } from '@educa/shared'
+import { type DiscursivaDaProva, type ProvaResponse, type QuestaoSalvaResponse, type RespostaSalva } from '@educa/shared'
 import type { QueryClient } from '@tanstack/react-query'
-import { responderQuestao, provaQueryKey } from '../../api/atividades-do-aluno'
+import { escreverTexto, responderQuestao, provaQueryKey } from '../../api/atividades-do-aluno'
 import { MINHAS_ATIVIDADES_QUERY_KEY } from '../../api/chaves-do-aluno'
 import { estourouNoCliente } from '../../api/client'
 import { codigoDoErro } from '../../api/ciclo-de-execucao'
 import { euQueryOptions } from '../../api/eu'
 import { esquecerEspelhosDeOutroDono, saveEspelho, readEspelho } from '../../api/espelho-da-fila'
 import { aoAbrirSessao, aoTrocarDeSessao } from '../../api/sessao'
+import { createGravadorDeTexto, textosNaoSalvos, type GravadorDeTexto } from './discursiva/resposta-discursiva'
 import { adotarLeitura, comecarEnvio, confirmarEnvio, escolher, esperaAntesDeTentar, falharEnvio, FILA_VAZIA, haOutraEsperando, hidratarDoEspelho, esperaNaVoltaDaRede, proximoEnvio, type EstadoDaFila } from './respostas'
 
 /**
@@ -165,15 +166,35 @@ export function provaComRespostaSalva(prova: ProvaResponse, salva: Pick<QuestaoS
   return { ...prova, respostas: [...prova.respostas.filter((resposta) => resposta.questao !== salva.questao), { questao: salva.questao, alternativa: salva.alternativa, sequencia: salva.sequencia }] }
 }
 
+/**
+ * A prova no cache com o texto que o servidor acabou de confirmar: é dela que a tela lê o que já foi salvo quando a atividade é aberta de novo. O texto que chega **atrasado**, com `sequencia` menor que a do cache, não o troca.
+ */
+export function provaComTextoSalvo(prova: ProvaResponse, salvo: Pick<DiscursivaDaProva, 'numero' | 'texto'> & { readonly sequencia: number }): ProvaResponse {
+  if (prova.discursivas === undefined) return prova
+  return {
+    ...prova,
+    discursivas: prova.discursivas.map((discursiva) => (discursiva.numero !== salvo.numero || (discursiva.sequencia ?? 0) > salvo.sequencia ? discursiva : { ...discursiva, texto: salvo.texto, sequencia: salvo.sequencia })),
+  }
+}
+
 /** As filas desta aba, uma por atividade. Só em memória: some com a aba e com a sessão. */
 const filas = new Map<string, FilaDeRespostas>()
+/** Os gravadores do texto da discursiva e da redação, um por atividade, com o mesmo ciclo de vida das filas. */
+const gravadores = new Map<string, GravadorDeTexto>()
 
 function tryTodas(): void {
   for (const fila of filas.values()) fila.tryAgora()
+  for (const gravador of gravadores.values()) gravador.tryAgora()
 }
 
 function redeVoltouEmTodas(): void {
   for (const fila of filas.values()) fila.redeVoltou()
+  for (const gravador of gravadores.values()) gravador.redeVoltou()
+}
+
+/** O aluno fechou a aba, trocou de aba ou de janela: o texto que o servidor não confirmou sai agora, sem esperar a pausa nem o intervalo (Tech Spec §5.3). */
+function flushTodosOsTextos(): void {
+  for (const gravador of gravadores.values()) gravador.flushTodos()
 }
 
 /** Quem acompanha as filas de **todas** as atividades (a lista "Tarefas" diz quantas respostas ainda não chegaram, mesmo depois do "Sair da prova"). */
@@ -188,10 +209,10 @@ export function assinarAsFilas(ouvinte: () => void): () => void {
 
 /**
  * Quantas respostas da atividade o servidor ainda não confirmou: 0 sem fila. É um número, e por isso serve de retrato estável para `useSyncExternalStore`.
- * **Lê a fila pelo `atividadeAplicadaId`, sem conferir o dono da sessão** (regra 10, item 4): só está certo porque `aoTrocarDeSessao`, logo abaixo, esvazia as filas quando a sessão acaba. Quem mexer nessa limpeza mexe aqui.
+ * **Lê a fila e o gravador do texto pelo `atividadeAplicadaId`, sem conferir o dono da sessão** (regra 10, item 4): só está certo porque `aoTrocarDeSessao`, logo abaixo, esvazia as filas **e os gravadores** quando a sessão acaba. Quem mexer nessa limpeza mexe aqui.
  */
 export function respostasQueNaoChegaram(atividadeAplicadaId: string): number {
-  return filas.get(atividadeAplicadaId)?.read().pendentes.length ?? 0
+  return (filas.get(atividadeAplicadaId)?.read().pendentes.length ?? 0) + textosNaoSalvos(gravadores.get(atividadeAplicadaId)?.read() ?? {})
 }
 
 // A pessoa seguinte no Chromebook do carrinho não herda a escolha da anterior, e nada da anterior é mandado com a sessão dela.
@@ -199,12 +220,20 @@ export function respostasQueNaoChegaram(atividadeAplicadaId: string): number {
 aoTrocarDeSessao(() => {
   for (const fila of filas.values()) fila.stop()
   filas.clear()
+  for (const gravador of gravadores.values()) gravador.stop()
+  gravadores.clear()
   for (const ouvinte of ouvintesDasFilas) ouvinte()
 })
 // A sessão voltou (o login por cima, a renovação): o que ficou esperando sai agora.
 aoAbrirSessao(tryTodas)
 // A rede voltou: cada fila espera o sorteio dela, e a sala inteira não reenvia no mesmo segundo.
-if (typeof window !== 'undefined') window.addEventListener('online', redeVoltouEmTodas)
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', redeVoltouEmTodas)
+  window.addEventListener('pagehide', flushTodosOsTextos)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushTodosOsTextos()
+  })
+}
 
 /** A fila da atividade, criada na primeira vez que a tela a pede. */
 export function filaDaAtividade(cliente: QueryClient, atividadeAplicadaId: string): FilaDeRespostas {
@@ -225,4 +254,29 @@ export function filaDaAtividade(cliente: QueryClient, atividadeAplicadaId: strin
     for (const ouvinte of ouvintesDasFilas) ouvinte()
   })
   return fila
+}
+
+/**
+ * O gravador do texto da atividade, criado na primeira vez que a tela o pede. Fala com a API pela mesma sessão da fila, espelha o texto que o servidor ainda não confirmou e, ao confirmar, acerta a prova no cache;
+ * quando o servidor tem texto mais novo (outra janela), relê a prova.
+ */
+export function gravadorDaAtividade(cliente: QueryClient, atividadeAplicadaId: string): GravadorDeTexto {
+  const existente = gravadores.get(atividadeAplicadaId)
+  if (existente !== undefined) return existente
+  const gravador = createGravadorDeTexto({
+    save: (numero, texto, sequencia) => escreverTexto(atividadeAplicadaId, numero, texto, sequencia),
+    espelho: { atividade: atividadeAplicadaId, dono: () => cliente.getQueryData(euQueryOptions.queryKey)?.usuarioId },
+    aoSalvar: (salvo) => {
+      cliente.setQueryData<ProvaResponse>(provaQueryKey(atividadeAplicadaId), (prova) => (prova === undefined ? prova : provaComTextoSalvo(prova, salvo)))
+      void cliente.invalidateQueries({ queryKey: MINHAS_ATIVIDADES_QUERY_KEY, refetchType: 'none' })
+    },
+    aoAlterada: () => {
+      void cliente.invalidateQueries({ queryKey: provaQueryKey(atividadeAplicadaId) })
+    },
+  })
+  gravadores.set(atividadeAplicadaId, gravador)
+  gravador.assinar(() => {
+    for (const ouvinte of ouvintesDasFilas) ouvinte()
+  })
+  return gravador
 }

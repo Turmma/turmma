@@ -59,6 +59,8 @@ import {
 } from './atividade'
 import { AVISO_DA_AVALIACAO, TEXTO_DA_ESPERA_PELA_CORRECAO, textoDoGabaritoCorrigido } from './atividades'
 import { Contestar } from './contestacao/Contestar'
+import { RespostaDiscursiva, useGravadorDaProva } from './discursiva/RespostaDiscursiva'
+import { avisoDeTextosPerdidos, contagemDosTextos, marcaDoTexto, textoDaDiscursiva, type EstadoDosTextos, type GravadorDeTexto } from './discursiva/resposta-discursiva'
 import { filaDaAtividade, type FilaDeRespostas } from './fila-de-respostas'
 import { alteradaEmOutraJanela, type EstadoDaFila } from './respostas'
 import { VoltarParaTarefas } from './VoltarParaTarefas'
@@ -87,6 +89,9 @@ interface PropsDeQuemResponde {
   readonly prova: ProvaResponse
   readonly fila: FilaDeRespostas
   readonly estadoDaFila: EstadoDaFila
+  /** O texto da discursiva e da redação (12.0): o gravador e o que o servidor ainda não confirmou. As discursivas vêm depois das objetivas, na mesma sequência de questões. */
+  readonly gravador: GravadorDeTexto
+  readonly textos: EstadoDosTextos
   /** Para onde o foco vai quando o botão de enviar some, com a atividade enviada. */
   readonly focoDepoisDeEnviar: () => void
   /** Chamado uma vez, só quando o servidor confirmou o envio: quem guarda o estado de tela da comemoração é a tela, e não esta fase, que sai do ar com o envio. */
@@ -102,7 +107,7 @@ interface PropsDeQuemResponde {
  * salva" só quando o servidor confirmou; quando não consegue salvar, diz, mantém a escolha marcada e tenta de novo
  * sozinha. Este componente não observa a aba: na prova em foco, quem conta a saída é `ProvaEmFoco` (D70), e só durante a prova (regra 70, item 7).
  */
-export function Respondendo({ emProva = false, prova, fila, estadoDaFila, focoDepoisDeEnviar, aoEntregar }: PropsDeQuemResponde) {
+export function Respondendo({ emProva = false, prova, fila, estadoDaFila, gravador, textos, focoDepoisDeEnviar, aoEntregar }: PropsDeQuemResponde) {
   const cliente = useQueryClient()
   // A posição, a partir de 1, da questão que o aluno vê. Com a prova embaralhada ela não é o `numero` da questão: o `numero` é o original, e é ele que a fila, o servidor e a correção usam.
   const [atual, definirAtual] = useState(1)
@@ -115,11 +120,17 @@ export function Respondendo({ emProva = false, prova, fila, estadoDaFila, focoDe
     trocou.current = true
     definirAtual(alvo)
   }
-  const posicao = questaoValida(atual, prova.questoes.length)
+  const discursivas = prova.discursivas ?? []
+  const total = prova.questoes.length + discursivas.length
+  // Na prova em tela de foco com discursiva, a página não rola a partir de 1024 px: o cartão ocupa o que sobra da janela, e o enunciado e a rubrica rolam por dentro.
+  const contida = emProva && discursivas.length > 0
+  const posicao = questaoValida(atual, total)
   const questao = prova.questoes[posicao - 1]
-  const numero = questao?.numero ?? posicao
+  // O item depois das objetivas é uma discursiva: o `numero` dela é a própria posição.
+  const discursiva = questao === undefined ? discursivas[posicao - prova.questoes.length - 1] : undefined
+  const numero = questao?.numero ?? discursiva?.numero ?? posicao
   const salvas = respostasSalvas(prova)
-  const contagem = countRespostas(prova, estadoDaFila)
+  const contagem = countRespostas(prova, estadoDaFila, contagemDosTextos(discursivas, textos))
   const marca = marcaDaQuestao(numero, salvas, estadoDaFila)
   const marcada = alternativaMarcada(numero, salvas, estadoDaFila)
   const impedimento = impedimentoDoEnvio(contagem)
@@ -152,7 +163,7 @@ export function Respondendo({ emProva = false, prova, fila, estadoDaFila, focoDe
     },
   })
 
-  if (questao === undefined) return null
+  if (questao === undefined && discursiva === undefined) return null
 
   return (
     <>
@@ -162,7 +173,7 @@ export function Respondendo({ emProva = false, prova, fila, estadoDaFila, focoDe
       <nav aria-label="Questões" className="flex min-w-0 flex-col gap-3">
         <p className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <span className="text-base font-semibold text-tinta">
-            Questão {posicao} de {prova.questoes.length}
+            Questão {posicao} de {total}
           </span>
           <span className="text-sm text-sutil">{textoDasRespondidas(contagem)} com resposta</span>
         </p>
@@ -187,64 +198,93 @@ export function Respondendo({ emProva = false, prova, fila, estadoDaFila, focoDe
               </li>
             )
           })}
+          {discursivas.map((item, indice) => {
+            const posicaoDoItem = prova.questoes.length + indice + 1
+            const marcaDoItem = marcaDoTexto(textos[item.numero])
+            const aberta = posicaoDoItem === posicao
+            return (
+              <li key={item.numero}>
+                <button
+                  type="button"
+                  onClick={() => irParaQuestao(posicaoDoItem)}
+                  aria-label={rotuloNoMapa(posicaoDoItem, marcaDoItem)}
+                  {...(aberta ? { 'aria-current': 'step' as const } : {})}
+                  data-marca={marcaDoItem}
+                  className={`relative grid size-11 place-items-center rounded-controle border text-base font-medium ${aberta ? 'border-noite bg-noite text-sobre-grafite' : CLASSES_DO_MAPA[marcaDoItem]}`}
+                >
+                  {posicaoDoItem}
+                  {marcaDoItem === 'salva' && <Check aria-hidden="true" size={12} strokeWidth={3} className="absolute top-0.5 right-0.5" />}
+                  {marcaDoItem === 'nao_salva' && <CircleAlert aria-hidden="true" size={12} strokeWidth={2.4} className="absolute top-0.5 right-0.5" />}
+                </button>
+              </li>
+            )
+          })}
         </ol>
       </nav>
 
-      <Card className="flex flex-col gap-4">
-        <h2 ref={enunciado} tabIndex={-1} className={`min-w-0 rounded-controle leading-relaxed font-normal break-words whitespace-pre-wrap text-tinta ${ampliada ? 'text-2xl' : 'text-[1.0625rem]'}`}>
-          <span className="sr-only">Questão {posicao}: </span>
-          {questao.enunciado}
-        </h2>
-        {/* A `key` pela questão: outra questão é outro grupo de rádio, e o foco não fica na alternativa da anterior. */}
-        <fieldset key={posicao} className="flex min-w-0 flex-col gap-2">
-          <legend className="sr-only">Alternativas da questão {posicao}</legend>
-          {questao.alternativas.map((texto, indice) => {
-            // A identidade da alternativa no contrato é o índice original, e a prova pode chegar embaralhada: `alternativas` vem na ordem da tela, e `ordemDasAlternativas[indice]` é o índice original
-            // da que está na posição `indice`. É esse que se marca e que a fila manda, e nunca a posição da tela.
-            const original = alternativaOriginal(questao, indice)
-            const escolhida = marcada === original
-            return (
-              <label
-                key={indice}
-                data-alternativa={indice}
-                className={`flex min-h-14 min-w-0 cursor-pointer items-start gap-3 rounded-controle border p-3 ${escolhida ? 'border-noite bg-realce-suave' : 'border-borda-campo bg-superficie hover:bg-realce-suave'}`}
-              >
-                <input type="radio" name={`questao-${String(posicao)}`} value={indice} checked={escolhida} onChange={() => fila.escolher(numero, original)} className="mt-1 size-5 shrink-0 accent-noite" />
-                <span className={`min-w-0 break-words text-tinta ${ampliada ? 'text-xl' : 'text-base'}`}>
-                  <span className="font-semibold">{letraDaAlternativa(indice)}.</span> {texto}
-                </span>
-              </label>
-            )
-          })}
-        </fieldset>
+      <Card className={`flex flex-col gap-4 ${contida ? 'lg:min-h-0 lg:flex-1' : ''}`}>
+        {discursiva !== undefined ? (
+          <RespostaDiscursiva key={posicao} discursiva={discursiva} posicao={posicao} item={textos[discursiva.numero]} texto={textoDaDiscursiva(discursiva, textos)} gravador={gravador} emProva={emProva} ampliada={ampliada} enunciadoRef={enunciado} contida={contida} />
+        ) : (
+          questao !== undefined && (
+            <>
+              <h2 ref={enunciado} tabIndex={-1} className={`min-w-0 rounded-controle leading-relaxed font-normal break-words whitespace-pre-wrap text-tinta ${ampliada ? 'text-2xl' : 'text-[1.0625rem]'}`}>
+                <span className="sr-only">Questão {posicao}: </span>
+                {questao.enunciado}
+              </h2>
+              {/* A `key` pela questão: outra questão é outro grupo de rádio, e o foco não fica na alternativa da anterior. */}
+              <fieldset key={posicao} className="flex min-w-0 flex-col gap-2">
+                <legend className="sr-only">Alternativas da questão {posicao}</legend>
+                {questao.alternativas.map((texto, indice) => {
+                  // A identidade da alternativa no contrato é o índice original, e a prova pode chegar embaralhada: `alternativas` vem na ordem da tela, e `ordemDasAlternativas[indice]` é o índice original
+                  // da que está na posição `indice`. É esse que se marca e que a fila manda, e nunca a posição da tela.
+                  const original = alternativaOriginal(questao, indice)
+                  const escolhida = marcada === original
+                  return (
+                    <label
+                      key={indice}
+                      data-alternativa={indice}
+                      className={`flex min-h-14 min-w-0 cursor-pointer items-start gap-3 rounded-controle border p-3 ${escolhida ? 'border-noite bg-realce-suave' : 'border-borda-campo bg-superficie hover:bg-realce-suave'}`}
+                    >
+                      <input type="radio" name={`questao-${String(posicao)}`} value={indice} checked={escolhida} onChange={() => fila.escolher(numero, original)} className="mt-1 size-5 shrink-0 accent-noite" />
+                      <span className={`min-w-0 break-words text-tinta ${ampliada ? 'text-xl' : 'text-base'}`}>
+                        <span className="font-semibold">{letraDaAlternativa(indice)}.</span> {texto}
+                      </span>
+                    </label>
+                  )
+                })}
+              </fieldset>
 
-        {/* A ajuda é desta questão: fica no cartão dela, na linha do estado da resposta. Em avaliação o Tutor está pausado para a turma, e a tela não oferece um caminho que só levaria ao aviso. */}
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-3">
-          {/* Sempre na tela, mesmo vazia: é uma região de status, e o leitor de tela anuncia o que entra nela. */}
-          {/* Na prova em tela de foco quem anuncia "Salvando…" e "Salvo" é a faixa do topo (`ProvaEmFoco`): dois avisos do mesmo fato, um em cada região, leriam duas vezes. */}
-          <div {...(emProva ? {} : { role: 'status' })} data-resposta={marca} className="flex min-h-6 min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-base">
-            {marca === 'salva' && (
-              <span className="inline-flex min-w-0 items-center gap-1.5 text-ok">
-                <Check aria-hidden="true" size={18} strokeWidth={2.4} className="shrink-0" />
-                {TEXTO_DA_MARCA.salva}
-              </span>
-            )}
-            {marca === 'salvando' && <span className="text-sutil">{TEXTO_DA_MARCA.salvando}</span>}
-            {marca === 'nao_salva' && estadoDaFila.falha === 'passageira' && <span className="min-w-0 break-words text-erro">{TEXTO_DA_MARCA.nao_salva}</span>}
-            {marca === 'nao_salva' && estadoDaFila.falha === 'recusada' && <span className="min-w-0 break-words text-erro">Não foi possível salvar esta resposta. Chame quem dá a aula.</span>}
-            {alteradaEmOutraJanela(estadoDaFila, numero) && <span className="min-w-0 break-words text-apoio">{AVISO_DE_OUTRA_JANELA}</span>}
-          </div>
-          {!prova.avaliativa && !emProva && (
-            <Link to={caminhoDoTutorNaAtividade(provaId, numero)} className={`${SECONDARY_LINK_CLASSES} gap-2`}>
-              <MessageCircleQuestion aria-hidden="true" size={18} className="shrink-0" />
-              Pedir ajuda ao Tutor nesta questão
-            </Link>
-          )}
-        </div>
-        {marca === 'nao_salva' && estadoDaFila.falha === 'passageira' && (
-          <Button variante="secundario" onClick={fila.tryAgora} className="self-start">
-            Tentar salvar agora
-          </Button>
+              {/* A ajuda é desta questão: fica no cartão dela, na linha do estado da resposta. Em avaliação o Tutor está pausado para a turma, e a tela não oferece um caminho que só levaria ao aviso. */}
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-3">
+                {/* Sempre na tela, mesmo vazia: é uma região de status, e o leitor de tela anuncia o que entra nela. */}
+                {/* Na prova em tela de foco quem anuncia "Salvando…" e "Salvo" é a faixa do topo (`ProvaEmFoco`): dois avisos do mesmo fato, um em cada região, leriam duas vezes. */}
+                <div {...(emProva ? {} : { role: 'status' })} data-resposta={marca} className="flex min-h-6 min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-base">
+                  {marca === 'salva' && (
+                    <span className="inline-flex min-w-0 items-center gap-1.5 text-ok">
+                      <Check aria-hidden="true" size={18} strokeWidth={2.4} className="shrink-0" />
+                      {TEXTO_DA_MARCA.salva}
+                    </span>
+                  )}
+                  {marca === 'salvando' && <span className="text-sutil">{TEXTO_DA_MARCA.salvando}</span>}
+                  {marca === 'nao_salva' && estadoDaFila.falha === 'passageira' && <span className="min-w-0 break-words text-erro">{TEXTO_DA_MARCA.nao_salva}</span>}
+                  {marca === 'nao_salva' && estadoDaFila.falha === 'recusada' && <span className="min-w-0 break-words text-erro">Não foi possível salvar esta resposta. Chame quem dá a aula.</span>}
+                  {alteradaEmOutraJanela(estadoDaFila, numero) && <span className="min-w-0 break-words text-apoio">{AVISO_DE_OUTRA_JANELA}</span>}
+                </div>
+                {!prova.avaliativa && !emProva && (
+                  <Link to={caminhoDoTutorNaAtividade(provaId, numero)} className={`${SECONDARY_LINK_CLASSES} gap-2`}>
+                    <MessageCircleQuestion aria-hidden="true" size={18} className="shrink-0" />
+                    Pedir ajuda ao Tutor nesta questão
+                  </Link>
+                )}
+              </div>
+              {marca === 'nao_salva' && estadoDaFila.falha === 'passageira' && (
+                <Button variante="secundario" onClick={fila.tryAgora} className="self-start">
+                  Tentar salvar agora
+                </Button>
+              )}
+            </>
+          )
         )}
       </Card>
 
@@ -253,7 +293,14 @@ export function Respondendo({ emProva = false, prova, fila, estadoDaFila, focoDe
           a barra cobria "Enviar a atividade" e o ponto de parada na janela do Chromebook (RF20), e a tela de trabalho tem de caber nela. */}
       <div className="contents md:flex md:flex-wrap md:items-center md:gap-x-4 md:gap-y-3">
         <div className="flex min-w-0 justify-end border-t border-linha pt-4 md:justify-start md:border-t-0 md:pt-0">
-          <Button variante="oficial" onClick={() => definirConfirmando(true)}>
+          <Button
+            variante="oficial"
+            onClick={() => {
+              // O texto que o servidor ainda não confirmou sai agora, sem esperar a pausa: o diálogo diz se algo ainda não chegou.
+              gravador.flushTodos()
+              definirConfirmando(true)
+            }}
+          >
             {emProva ? 'Enviar a prova' : 'Enviar a atividade'}
           </Button>
         </div>
@@ -269,7 +316,7 @@ export function Respondendo({ emProva = false, prova, fila, estadoDaFila, focoDe
               <ArrowLeft aria-hidden="true" size={18} className="shrink-0" />
               Anterior
             </Button>
-            <Button variante="secundario" disabled={posicao === prova.questoes.length} onClick={() => irParaQuestao(posicao + 1)}>
+            <Button variante="secundario" disabled={posicao === total} onClick={() => irParaQuestao(posicao + 1)}>
               Próxima
               <ArrowRight aria-hidden="true" size={18} className="shrink-0" />
             </Button>
@@ -389,6 +436,7 @@ interface PropsDoFim {
   /** O que a porta leu: o modo e a janela. No papel, o cartão do fim diz "Prova no papel · <dia>" no lugar de "Você respondeu" e "Enviada em". */
   readonly porta: PortaDaProva
   readonly estadoDaFila: EstadoDaFila
+  readonly textos: EstadoDosTextos
   /** O envio foi confirmado nesta tela, nesta abertura (estado de tela, `comemoracaoNaTela`). */
   readonly entregueAgora: boolean
 }
@@ -397,10 +445,10 @@ interface PropsDoFim {
  * O cartão do fim da atividade: no papel, "Prova no papel · <dia>" e que não dá mais para mudar; na online, quando foi enviada e quantas o aluno respondeu.
  * As escolhas que o servidor não confirmou, e que o aluno precisa saber que se perderam, entram aqui também.
  */
-function CartaoDoFim({ prova, porta, estadoDaFila }: Omit<PropsDoFim, 'entregueAgora'>) {
+function CartaoDoFim({ prova, porta, estadoDaFila, textos }: Omit<PropsDoFim, 'entregueAgora'>) {
   const noPapel = porta.modo === 'papel_foto'
-  const contagem = countRespostas(prova, { ...estadoDaFila, pendentes: [] })
-  const perdidas = avisoDeEscolhasPerdidas(estadoDaFila, (numero) => posicaoDaQuestao(prova, numero))
+  const contagem = countRespostas(prova, { ...estadoDaFila, pendentes: [] }, contagemDosTextos(prova.discursivas, textos))
+  const perdidas = [avisoDeEscolhasPerdidas(estadoDaFila, (numero) => posicaoDaQuestao(prova, numero)), avisoDeTextosPerdidos(textos)].filter((aviso) => aviso !== undefined).join(' ') || undefined
   return (
     <Card titulo={noPapel ? rotuloDaProvaNoPapel(porta.janela) : prova.enviadaEm === null ? 'Quem dá a aula encerrou esta atividade' : 'Atividade enviada'} className="flex flex-col gap-2">
       {noPapel ? (
@@ -424,7 +472,7 @@ function CartaoDoFim({ prova, porta, estadoDaFila }: Omit<PropsDoFim, 'entregueA
  * A atividade que não recebe mais resposta: enviada pelo aluno, ou encerrada pela professora. A tela **não deixa mudar
  * nada**, e do resultado diz só o que já pode ser dito: enquanto a correção não foi aprovada, que ela vai ser revista.
  */
-function SemMaisRespostas({ prova, porta, estadoDaFila, entregueAgora }: PropsDoFim) {
+function SemMaisRespostas({ prova, porta, estadoDaFila, textos, entregueAgora }: PropsDoFim) {
   const noPapel = porta.modo === 'papel_foto'
   const fase = noPapel ? 'encerrada' : faseDaAtividade(prova)
   const diagnostico = useQuery(meuDiagnosticoQueryOptions(prova.atividadeAplicadaId))
@@ -440,7 +488,7 @@ function SemMaisRespostas({ prova, porta, estadoDaFila, entregueAgora }: PropsDo
           </Link>
         </Card>
       )}
-      <CartaoDoFim prova={prova} porta={porta} estadoDaFila={estadoDaFila} />
+      <CartaoDoFim prova={prova} porta={porta} estadoDaFila={estadoDaFila} textos={textos} />
 
       {resultado.tipo === 'carregando' && <LoadingState rotulo="Procurando o resultado…" />}
       {resultado.tipo === 'aguardando' && (
@@ -483,6 +531,7 @@ export default function Atividade({ atividadeAplicadaId, porta }: { atividadeApl
   const prova = useQuery(provaQueryOptions(atividadeAplicadaId, porta))
   const fila = filaDaAtividade(cliente, atividadeAplicadaId)
   const estadoDaFila = useSyncExternalStore(fila.assinar, fila.read)
+  const { gravador, textos } = useGravadorDaProva(atividadeAplicadaId, prova.data?.discursivas)
   // Quem é o aluno da sessão, lido do cache (a casca é quem busca o `/v1/eu`): `enabled: false` assina sem buscar de novo.
   const alunoDaSessao = useQuery({ ...euQueryOptions, enabled: false }).data?.usuarioId
   // As escolhas que o servidor ainda não confirmou e ficaram no espelho (o F5, a sessão vencida) voltam e saem, só com o mesmo aluno.
@@ -515,9 +564,9 @@ export default function Atividade({ atividadeAplicadaId, porta }: { atividadeApl
       <div ref={topo} tabIndex={-1} className="flex min-w-0 flex-col gap-4">
         {/* No papel nada se responde na tela, nem com a atividade ainda "aberta" na leitura: só o resultado. */}
         {porta.modo !== 'papel_foto' && faseDaAtividade(dados) === 'respondendo' ? (
-          <Respondendo prova={dados} fila={fila} estadoDaFila={estadoDaFila} focoDepoisDeEnviar={() => topo.current?.focus()} aoEntregar={() => definirEntregueAgora(true)} />
+          <Respondendo prova={dados} fila={fila} estadoDaFila={estadoDaFila} gravador={gravador} textos={textos} focoDepoisDeEnviar={() => topo.current?.focus()} aoEntregar={() => definirEntregueAgora(true)} />
         ) : (
-          <SemMaisRespostas prova={dados} porta={porta} estadoDaFila={estadoDaFila} entregueAgora={entregueAgora} />
+          <SemMaisRespostas prova={dados} porta={porta} estadoDaFila={estadoDaFila} textos={textos} entregueAgora={entregueAgora} />
         )}
       </div>
     </Page>

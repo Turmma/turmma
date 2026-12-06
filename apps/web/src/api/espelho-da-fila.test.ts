@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { ErrorCode } from '@educa/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { esquecerEspelhosDeOutroDono, saveEspelho, readEspelho } from './espelho-da-fila'
+import { esquecerEspelhosDeOutroDono, readEspelho, readTextosDoEspelho, saveEspelho, saveTextosDoEspelho } from './espelho-da-fila'
 
 /**
  * O espelho da prova em `sessionStorage` (53.0, RF21), **sem a fila e sem a tela da Atividade**: o que ele guarda, o que o
@@ -103,6 +103,97 @@ describe('o espelho guarda só ids, e só o que o esquema estrito aceita', () =>
   })
 })
 
+describe('o texto da discursiva no espelho: só o não confirmado, até 5.000 caracteres, e só do mesmo dono (§7)', () => {
+  const TEXTO = { numero: 4, texto: 'Texto sintético que o servidor ainda não confirmou.', sequencia: 7 }
+
+  it('guarda o texto junto das escolhas, sem que um apague o outro', () => {
+    saveEspelho(ALUNA, ATIVIDADE, [{ questao: 1, alternativa: 2, sequencia: 3 }])
+    saveTextosDoEspelho(ALUNA, ATIVIDADE, [TEXTO])
+    expect(JSON.parse(guardado(ATIVIDADE) ?? 'null')).toEqual({ dono: ALUNA, atividade: ATIVIDADE, pendentes: [{ questao: 1, alternativa: 2, sequencia: 3 }], textos: [TEXTO] })
+    // A fila grava as escolhas a cada mudança: o texto que já estava lá fica.
+    saveEspelho(ALUNA, ATIVIDADE, [])
+    expect(readTextosDoEspelho(ALUNA, ATIVIDADE)).toEqual([TEXTO])
+    expect(readEspelho(ALUNA, ATIVIDADE)).toEqual([])
+    // E o gravador do texto não leva embora as escolhas que ainda esperam.
+    saveEspelho(ALUNA, ATIVIDADE, [{ questao: 2, alternativa: 0, sequencia: 1 }])
+    saveTextosDoEspelho(ALUNA, ATIVIDADE, [])
+    expect(readEspelho(ALUNA, ATIVIDADE)).toEqual([{ questao: 2, alternativa: 0, sequencia: 1 }])
+    expect(readTextosDoEspelho(ALUNA, ATIVIDADE)).toEqual([])
+  })
+
+  it('confirmar o texto tira a chave quando nada mais espera: sem escolha e sem texto, o espelho não existe', () => {
+    saveTextosDoEspelho(ALUNA, ATIVIDADE, [TEXTO])
+    expect(guardado(ATIVIDADE)).not.toBeNull()
+    saveTextosDoEspelho(ALUNA, ATIVIDADE, [])
+    expect(guardado(ATIVIDADE)).toBeNull()
+  })
+
+  it('só a escolha, sem texto: a chave não leva `textos`, nem vazio', () => {
+    saveEspelho(ALUNA, ATIVIDADE, [{ questao: 1, alternativa: 2, sequencia: 3 }])
+    expect(JSON.parse(guardado(ATIVIDADE) ?? 'null')).toEqual({ dono: ALUNA, atividade: ATIVIDADE, pendentes: [{ questao: 1, alternativa: 2, sequencia: 3 }] })
+  })
+
+  it('a chave que diz ser de outra atividade não volta, mesmo com o mesmo dono, e sai do armazenamento', () => {
+    window.sessionStorage.setItem(chaveDe(ATIVIDADE), JSON.stringify({ dono: ALUNA, atividade: OUTRA_ATIVIDADE, pendentes: [], textos: [TEXTO] }))
+    expect(readTextosDoEspelho(ALUNA, ATIVIDADE)).toEqual([])
+    expect(guardado(ATIVIDADE)).toBeNull()
+  })
+
+  it('o espelho de antes da discursiva (sem `textos`) continua válido', () => {
+    window.sessionStorage.setItem(chaveDe(ATIVIDADE), JSON.stringify({ dono: ALUNA, atividade: ATIVIDADE, pendentes: [{ questao: 1, alternativa: 0, sequencia: 1 }] }))
+    expect(readEspelho(ALUNA, ATIVIDADE)).toHaveLength(1)
+    expect(readTextosDoEspelho(ALUNA, ATIVIDADE)).toEqual([])
+  })
+
+  it('o texto de outro dono não volta, e a chave sai do armazenamento', () => {
+    saveTextosDoEspelho(OUTRO_ALUNO, ATIVIDADE, [TEXTO])
+    expect(readTextosDoEspelho(ALUNA, ATIVIDADE)).toEqual([])
+    expect(guardado(ATIVIDADE)).toBeNull()
+    // Quem grava por cima da chave de outro dono não herda o texto dele.
+    saveTextosDoEspelho(OUTRO_ALUNO, ATIVIDADE, [TEXTO])
+    saveEspelho(ALUNA, ATIVIDADE, [{ questao: 1, alternativa: 0, sequencia: 1 }])
+    expect(readTextosDoEspelho(ALUNA, ATIVIDADE)).toEqual([])
+  })
+
+  it('esquecer o de outro dono apaga também o texto dele', () => {
+    saveTextosDoEspelho(OUTRO_ALUNO, OUTRA_ATIVIDADE, [TEXTO])
+    saveTextosDoEspelho(ALUNA, ATIVIDADE, [TEXTO])
+    esquecerEspelhosDeOutroDono(ALUNA)
+    expect(guardado(OUTRA_ATIVIDADE)).toBeNull()
+    expect(readTextosDoEspelho(ALUNA, ATIVIDADE)).toEqual([TEXTO])
+  })
+
+  it('o esquema recusa o texto acima de 5.000 caracteres, contados por pontos de código, e aceita o de 5.000', () => {
+    const guardar = (texto: string) => window.sessionStorage.setItem(chaveDe(ATIVIDADE), JSON.stringify({ dono: ALUNA, atividade: ATIVIDADE, pendentes: [], textos: [{ numero: 4, texto, sequencia: 1 }] }))
+    guardar('a'.repeat(5_000))
+    expect(readTextosDoEspelho(ALUNA, ATIVIDADE)).toHaveLength(1)
+    // 5.000 emojis são 10.000 unidades UTF-16 e 5.000 caracteres: cabem.
+    guardar('😀'.repeat(5_000))
+    expect(readTextosDoEspelho(ALUNA, ATIVIDADE)).toHaveLength(1)
+    guardar('a'.repeat(5_001))
+    expect(readTextosDoEspelho(ALUNA, ATIVIDADE)).toEqual([])
+    expect(guardado(ATIVIDADE)).toBeNull()
+  })
+
+  const BOM = { dono: ALUNA, atividade: ATIVIDADE, pendentes: [], textos: [TEXTO] }
+  it.each([
+    ['um campo a mais no texto (o nome)', { ...BOM, textos: [{ ...TEXTO, nome: 'Aluna Sintética' }] }],
+    ['o número em texto', { ...BOM, textos: [{ ...TEXTO, numero: '4' }] }],
+    ['o número fora de 1 a 20', { ...BOM, textos: [{ ...TEXTO, numero: 21 }] }],
+    ['a sequência negativa', { ...BOM, textos: [{ ...TEXTO, sequencia: -1 }] }],
+    ['mais textos que questões', { ...BOM, textos: Array.from({ length: 21 }, () => TEXTO) }],
+  ])('descarta o conjunto inteiro, e apaga a chave: %s', (_caso, conteudo) => {
+    window.sessionStorage.setItem(chaveDe(ATIVIDADE), JSON.stringify(conteudo))
+    expect(readTextosDoEspelho(ALUNA, ATIVIDADE)).toEqual([])
+    expect(guardado(ATIVIDADE)).toBeNull()
+  })
+
+  it('nunca vai ao `localStorage`', () => {
+    saveTextosDoEspelho(ALUNA, ATIVIDADE, [TEXTO])
+    expect(window.localStorage.length).toBe(0)
+  })
+})
+
 const importarSessao = () => import('./sessao')
 
 describe('o fim da sessão e o espelho, sem a tela da Atividade (a sessão é a de verdade)', () => {
@@ -116,7 +207,10 @@ describe('o fim da sessão e o espelho, sem a tela da Atividade (a sessão é a 
 
   /** O espelho de três atividades da aluna, e uma chave que não é do espelho. */
   function deixarEspelhos(): void {
-    for (const atividade of [ATIVIDADE, OUTRA_ATIVIDADE, TERCEIRA_ATIVIDADE]) saveEspelho(ALUNA, atividade, [{ questao: 1, alternativa: 2, sequencia: 3 }])
+    for (const atividade of [ATIVIDADE, OUTRA_ATIVIDADE, TERCEIRA_ATIVIDADE]) {
+      saveEspelho(ALUNA, atividade, [{ questao: 1, alternativa: 2, sequencia: 3 }])
+      saveTextosDoEspelho(ALUNA, atividade, [{ numero: 4, texto: 'Texto sintético não confirmado.', sequencia: 7 }])
+    }
     window.sessionStorage.setItem('outra-coisa-da-aba', 'fica')
   }
   const espelhosQueFicaram = () => [ATIVIDADE, OUTRA_ATIVIDADE, TERCEIRA_ATIVIDADE].filter((atividade) => guardado(atividade) !== null)
@@ -179,6 +273,8 @@ describe('o fim da sessão e o espelho, sem a tela da Atividade (a sessão é a 
     await sessao.encerrarPorInatividade()
     expect(sessao.estadoDaSessao()).toBe('vencida')
     expect(espelhosQueFicaram()).toHaveLength(3)
+    // O texto que o servidor não confirmou também fica: o mesmo aluno volta e ele sai.
+    expect(readTextosDoEspelho(ALUNA, ATIVIDADE)).toHaveLength(1)
   })
 
   it('o F5 com a sessão vencida: a aba nova abre anônima sem trocar de sessão, e o espelho fica para o mesmo aluno entrar', async () => {

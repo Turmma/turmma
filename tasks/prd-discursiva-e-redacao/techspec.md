@@ -164,7 +164,7 @@ id inexistente.
 **O espelho do navegador passa a guardar texto** (revê a linha "Escolha pendente da prova no navegador" do `docs/lgpd.md`, o
 cabeçalho de `espelho-da-fila.ts` e o `espelhoDaFilaSchema`, na 12.0), pela regra 80, item 6: sem ele, o texto digitado com a
 rede fora some no F5. Só o texto **não confirmado**, até 5.000 caracteres, sob o mesmo `dono`; some como a alternativa (ao
-confirmar, na recusa definitiva, no "Sair", na suspensão, com outra pessoa); fica com a sessão vencida do mesmo aluno. Nunca
+confirmar, na recusa definitiva, no "Sair", na suspensão, com outra pessoa); fica com a sessão vencida do mesmo aluno. **Recusa definitiva** é `ATIVIDADE_ENCERRADA`, ou `TEMPO_ESGOTADO` com o limite já vencido pelo relógio do servidor (12.0): a API manda o mesmo `TEMPO_ESGOTADO` quando o prazo do banco estoura, e então ainda sobra tempo: o texto fica no espelho e a tela repete, dizendo que vale o último texto salvo. **A extensão do limite desfaz a recusa definitiva por tempo** (o limite lido anda para a frente): o campo volta a aceitar texto, o texto volta ao espelho e sobe na hora, como a escolha da fila (12.0). O texto recusado por `NAO_ENCONTRADO`, `ENTRADA_INVALIDA` ou `TEXTO_ACIMA_DO_LIMITE` fica no espelho até a próxima edição. Nunca
 em `localStorage`, URL ou log.
 
 ## 7b. Conformidade CNE

@@ -183,10 +183,21 @@ export interface ContagemDasRespostas {
   readonly naoSalvas: number
 }
 
-export function countRespostas(prova: Pick<ProvaResponse, 'questoes' | 'respostas'>, fila: EstadoDaFila): ContagemDasRespostas {
+/** O que os textos das discursivas somam à contagem: quantas há, quantas têm texto e quantas o servidor ainda não confirmou (`contagemDosTextos`, de `resposta-discursiva.ts`). */
+export interface ContagemDosTextos {
+  readonly itens: number
+  readonly respondidas: number
+  readonly naoSalvas: number
+}
+
+const SEM_TEXTOS: ContagemDosTextos = { itens: 0, respondidas: 0, naoSalvas: 0 }
+
+/** As questões são as objetivas e as discursivas, que o aluno vê numa sequência só. */
+export function countRespostas(prova: Pick<ProvaResponse, 'questoes' | 'respostas'>, fila: EstadoDaFila, textos: ContagemDosTextos = SEM_TEXTOS): ContagemDasRespostas {
   const salvas = respostasSalvas(prova)
-  const respondidas = prova.questoes.filter((questao) => alternativaMarcada(questao.numero, salvas, fila) !== undefined).length
-  return { questoes: prova.questoes.length, respondidas, emBranco: prova.questoes.length - respondidas, naoSalvas: fila.pendentes.length }
+  const respondidas = prova.questoes.filter((questao) => alternativaMarcada(questao.numero, salvas, fila) !== undefined).length + textos.respondidas
+  const total = prova.questoes.length + textos.itens
+  return { questoes: total, respondidas, emBranco: total - respondidas, naoSalvas: fila.pendentes.length + textos.naoSalvas }
 }
 
 /** "Você respondeu 6 de 8 questões." */

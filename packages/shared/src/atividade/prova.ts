@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ALTERNATIVAS_POR_QUESTAO, adaptacaoAplicadaSchema, citacaoSchema, habilidadeSchema, type ConteudoDeAtividade } from '../assistente/conteudo.js'
+import { ALTERNATIVAS_POR_QUESTAO, adaptacaoAplicadaSchema, citacaoSchema, countCaracteres, habilidadeSchema, MAXIMO_DO_LIMITE_DE_CARACTERES, type ConteudoDeAtividade } from '../assistente/conteudo.js'
 import { MAXIMO_DE_ITENS_NA_ATIVIDADE } from '../assistente/conteudo.js'
 import { MAXIMO_DE_QUESTOES_POR_ATIVIDADE } from '../assistente/conversa.js'
 import { paginationQuerySchema, pageSchema } from '../estrutura/pagination.js'
@@ -105,11 +105,25 @@ export const sequenciaSchema = z.number().int().nonnegative()
 export const respostaSalvaSchema = z.strictObject({ questao: numeroDaQuestaoSchema, alternativa: alternativaSchema, sequencia: sequenciaSchema })
 export type RespostaSalva = z.infer<typeof respostaSalvaSchema>
 
+/** O teto do texto não confirmado que o espelho guarda: o da maior redação, contado por pontos de código como a API conta (`countCaracteres`). */
+export const MAXIMO_DO_TEXTO_NO_ESPELHO = MAXIMO_DO_LIMITE_DE_CARACTERES.redacao
+
 /**
- * O que o navegador guarda em `sessionStorage` da escolha que o servidor ainda não confirmou (53.0, RF21): só ids e
- * números, uma chave por atividade. `dono` é o identificador opaco do aluno da sessão, e é ele que separa "o mesmo aluno
- * voltou" de "sentou outra pessoa no Chromebook". **Estrito e sem coerção**: campo a mais (nome, texto), tipo errado ou
- * número em texto descarta o conjunto inteiro, e o que não passa aqui nunca é mandado nem mostrado (regra 20, item 1).
+ * O texto da discursiva ou da redação que o servidor ainda não confirmou (discursiva-e-redacao, 12.0; regra 80, item 6): o número da questão, o texto inteiro até `MAXIMO_DO_TEXTO_NO_ESPELHO` pontos de código e a `sequencia`
+ * com que será mandado. Sem texto vazio fora do contrato: apagar tudo também é uma gravação.
+ */
+export const textoPendenteSchema = z.strictObject({
+  numero: z.number().int().min(1).max(MAXIMO_DE_ITENS_NA_ATIVIDADE),
+  texto: z.string().refine((texto) => countCaracteres(texto) <= MAXIMO_DO_TEXTO_NO_ESPELHO, 'texto acima do teto do espelho'),
+  sequencia: sequenciaSchema,
+})
+export type TextoPendente = z.infer<typeof textoPendenteSchema>
+
+/**
+ * O que o navegador guarda em `sessionStorage` do que o servidor ainda não confirmou (53.0, RF21; 12.0 da discursiva-e-redacao): a escolha de alternativa (só ids e números) e, **desde a discursiva, o texto que o aluno
+ * digitou e o servidor ainda não confirmou**, uma chave por atividade. `dono` é o identificador opaco do aluno da sessão, e é ele que separa "o mesmo aluno
+ * voltou" de "sentou outra pessoa no Chromebook". **Estrito e sem coerção**: campo a mais (nome), tipo errado ou
+ * número em texto descarta o conjunto inteiro, e o que não passa aqui nunca é mandado nem mostrado (regra 20, item 1). `textos` é opcional: o espelho de antes da discursiva continua válido.
  */
 export const espelhoDaFilaSchema = z.strictObject({
   dono: z.uuid(),
@@ -123,6 +137,7 @@ export const espelhoDaFilaSchema = z.strictObject({
       }),
     )
     .max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE),
+  textos: z.array(textoPendenteSchema).max(MAXIMO_DE_ITENS_NA_ATIVIDADE).optional(),
 })
 export type EspelhoDaFila = z.infer<typeof espelhoDaFilaSchema>
 

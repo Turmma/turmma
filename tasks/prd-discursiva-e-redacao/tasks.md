@@ -72,7 +72,7 @@
   - [x] 11.3 `docs/interface.md`, a seção nova "Discursiva e redação"; o roteiro da demonstração
   - [x] 11.4 Testes: estados, medidas, e2e
 
-- [ ] **12.0 — Tela do aluno: responder a discursiva e a redação**
+- [x] **12.0 — Tela do aluno: responder a discursiva e a redação**
   - [ ] 12.1 O campo, o contador, "Resposta salva" só com a confirmação, a rubrica recolhível, a redação
   - [ ] 12.2 A cadência pelo relógio do servidor; o espelho guarda o texto não confirmado
   - [ ] 12.3 Sem "Pedir ajuda ao Tutor" na discursiva

@@ -150,6 +150,16 @@ describe('o que a tela diz de cada questão', () => {
     expect(textoDasEmBranco(0)).toBe('Nenhuma questão em branco')
   })
 
+  it('as discursivas entram na contagem: contam como questão, como respondida quando têm texto, e o texto não confirmado segura o envio', () => {
+    const contagem = countRespostas(comDuasSalvas, FILA_VAZIA, { itens: 2, respondidas: 1, naoSalvas: 1 })
+    expect(contagem).toEqual({ questoes: 5, respondidas: 3, emBranco: 2, naoSalvas: 1 })
+    expect(textoDasRespondidas(contagem)).toBe('3 de 5 questões')
+    expect(impedimentoDoEnvio(contagem)).toBe('Uma resposta ainda não foi salva. Espere a mensagem "Resposta salva" e envie de novo.')
+    // Uma escolha na fila e um texto não confirmado somam.
+    const somadas = countRespostas(comDuasSalvas, fila({ pendentes: [{ questao: 3, alternativa: 1, sequencia: 1 }], falha: 'passageira', tentativas: 1 }), { itens: 1, respondidas: 1, naoSalvas: 1 })
+    expect(somadas.naoSalvas).toBe(2)
+  })
+
   it('com escolha ainda não salva, o envio é segurado, e a tela diz por quê', () => {
     expect(impedimentoDoEnvio(countRespostas(comDuasSalvas, FILA_VAZIA))).toBeUndefined()
     const comUmaNaFila = countRespostas(comDuasSalvas, fila({ pendentes: [{ questao: 3, alternativa: 1, sequencia: 1 }], falha: 'passageira', tentativas: 1 }))

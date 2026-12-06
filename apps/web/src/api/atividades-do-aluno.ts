@@ -18,6 +18,8 @@ import {
   type ProvaOnlineResponse,
   type ProvaResponse,
   questaoSalvaResponseSchema,
+  respostaDiscursivaSalvaResponseSchema,
+  type RespostaDiscursivaSalvaResponse,
   type AtividadeEnviadaResponse,
   type ContestacaoDoAluno,
   type ContestarQuestaoRequest,
@@ -253,6 +255,14 @@ export function contestarQuestao(atividadeAplicadaId: string, pedido: ContestarQ
  */
 export function responderQuestao(atividadeAplicadaId: string, questao: number, alternativa: number, sequencia: number): Promise<QuestaoSalvaResponse> {
   return authedRequest(`${caminhoDaAtividade(atividadeAplicadaId)}/respostas/${String(questao)}`, questaoSalvaResponseSchema, { metodo: 'PUT', corpo: { alternativa, sequencia }, tipo: 'prova' })
+}
+
+/**
+ * `PUT /v1/atividades-aplicadas/:id/discursivas/:numero` (discursiva-e-redacao, 5.0 e 12.0): o texto da discursiva ou da redação e a `sequencia` dele. Como a escolha, a gravação é idempotente: só a `sequencia` maior troca o texto
+ * gravado, e a resposta traz a que ficou (maior que a mandada quando outra janela escreveu depois). Sai com o prazo de 10 s (`tipo: 'prova'`). O texto vai só no corpo: nunca em URL, cabeçalho nem log.
+ */
+export function escreverTexto(atividadeAplicadaId: string, numero: number, texto: string, sequencia: number): Promise<RespostaDiscursivaSalvaResponse> {
+  return authedRequest(`${caminhoDaAtividade(atividadeAplicadaId)}/discursivas/${String(numero)}`, respostaDiscursivaSalvaResponseSchema, { metodo: 'PUT', corpo: { texto, sequencia }, tipo: 'prova' })
 }
 
 /** `POST /v1/atividades-aplicadas/:id/enviar`: corpo vazio e estrito. Enviar de novo devolve o mesmo. */

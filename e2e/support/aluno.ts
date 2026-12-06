@@ -17,13 +17,14 @@ interface Resposta {
   readonly corpo?: unknown
 }
 
-type Rota = 'atividades' | 'comecar' | 'prova' | 'responder' | 'enviar' | 'diagnostico' | 'conversa' | 'mensagens' | 'memoria' | 'execucao'
+type Rota = 'atividades' | 'comecar' | 'prova' | 'responder' | 'discursiva' | 'enviar' | 'diagnostico' | 'conversa' | 'mensagens' | 'memoria' | 'execucao'
 
 const ROTAS: readonly { readonly rota: Rota; readonly metodo: string; readonly caminho: RegExp }[] = [
   { rota: 'atividades', metodo: 'GET', caminho: /^\/v1\/minhas-atividades$/ },
   { rota: 'comecar', metodo: 'POST', caminho: /^\/v1\/atividades-aplicadas\/([^/]+)\/comecar$/ },
   { rota: 'prova', metodo: 'GET', caminho: /^\/v1\/atividades-aplicadas\/([^/]+)\/prova$/ },
   { rota: 'responder', metodo: 'PUT', caminho: /^\/v1\/atividades-aplicadas\/([^/]+)\/respostas\/([^/]+)$/ },
+  { rota: 'discursiva', metodo: 'PUT', caminho: /^\/v1\/atividades-aplicadas\/([^/]+)\/discursivas\/([^/]+)$/ },
   { rota: 'enviar', metodo: 'POST', caminho: /^\/v1\/atividades-aplicadas\/([^/]+)\/enviar$/ },
   { rota: 'diagnostico', metodo: 'GET', caminho: /^\/v1\/atividades-aplicadas\/([^/]+)\/meu-diagnostico$/ },
   { rota: 'conversa', metodo: 'GET', caminho: /^\/v1\/tutor\/conversa$/ },
@@ -147,6 +148,7 @@ export class AlunoApiMock {
       this.atividades = this.atividades.map((atividade) => (atividade.id === id ? { ...atividade, situacao: 'enviada', enviadaEm, respondidas: prova.respostas.length } : atividade))
       return { status: 200, corpo: { enviadaEm, respondidas: prova.respostas.length, questoes: prova.questoes.length } }
     }
+    if (rota === 'discursiva') return this.gravarTexto(id, prova, Number(ids[1]), corpo)
     const questao = Number(ids[1])
     const alternativa = Number(campo(corpo, 'alternativa'))
     const sequencia = Number(campo(corpo, 'sequencia'))
@@ -155,6 +157,18 @@ export class AlunoApiMock {
     if (gravada !== undefined && gravada.sequencia >= sequencia) return { status: 200, corpo: { ...gravada, respondidaEm: new Date().toISOString() } }
     this.provas.set(id, { ...prova, respostas: [...prova.respostas.filter((resposta) => resposta.questao !== questao), { questao, alternativa, sequencia }] })
     return { status: 200, corpo: { questao, alternativa, sequencia, respondidaEm: new Date().toISOString() } }
+  }
+
+  /** O texto da discursiva, como a API o grava (5.0): só a `sequencia` maior troca o salvo, e quem perde recebe a que ficou. */
+  private gravarTexto(id: string, prova: ProvaResponse, numero: number, corpo: unknown): Resposta {
+    const discursivas = prova.discursivas ?? []
+    const atual = discursivas.find((discursiva) => discursiva.numero === numero)
+    if (atual === undefined) return apiError(404, 'NAO_ENCONTRADO')
+    const sequencia = Number(campo(corpo, 'sequencia'))
+    if ((atual.sequencia ?? 0) >= sequencia) return { status: 200, corpo: { sequencia: atual.sequencia ?? 0 } }
+    const texto = String(campo(corpo, 'texto'))
+    this.provas.set(id, { ...prova, discursivas: discursivas.map((discursiva) => (discursiva.numero === numero ? { ...discursiva, texto, sequencia } : discursiva)) })
+    return { status: 200, corpo: { sequencia } }
   }
 
   /** A resposta de sempre de uma rota, para o teste que troca a rota só por um tempo (segura e depois responde). */
