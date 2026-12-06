@@ -71,7 +71,7 @@ O detalhamento está em `docs/regulacao.md` (o que a lei exige) e em
    critérios antes da aplicação, organização do lote e apoio à correção cega. Se aparecer um
    pedido de "só um rascunho para o professor ver", ele é recusado: é exatamente o que a
    diretriz chama de pré-correção.
-    Checagem: `packages/core/src/db/schema/mvp/mvp-tables.int.test.ts`, `apps/api/src/assistente/assistente.int.test.ts`, `conformidade-reviewer`.
+    Checagem: `packages/core/src/db/schema/mvp/mvp-tables.int.test.ts`, `apps/api/src/assistente/assistente.int.test.ts`, `tools/guardas/discursiva-fora-da-ia.test.ts`, `apps/api/src/atividade/discursiva/sentinela.int.test.ts`, `conformidade-reviewer`.
 
 3. **Toda saída de IA que chega ao aluno passa por aprovação registrada**, com autor, data,
    e possibilidade de rejeitar com justificativa. A entrega do agente nasce pendente. Vale

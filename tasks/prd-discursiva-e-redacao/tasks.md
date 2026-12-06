@@ -59,12 +59,12 @@
   - [ ] 9.2 A rejeição do substituto apaga as pendentes com auditoria, na ordem da §5.6
   - [ ] 9.3 Testes: RF16, as cinco corridas da reabertura e da rejeição
 
-- [ ] **10.0 — O texto do aluno só chega ao professor e ao titular**
-  - [ ] 10.1 A guarda `tools/guardas/discursiva-fora-da-ia.ts`
-  - [ ] 10.2 O Tutor: número de discursiva não é questão; o lote de `total = 0` fora da memória
-  - [ ] 10.3 A governança e o dossiê não contam o lote de `total = 0` como gerado por IA; a AIA N5 e o `fazSozinha`
-  - [ ] 10.4 O arquivo do titular: aluno, coordenação e professor
-  - [ ] 10.5 Testes: a sentinela de ponta a ponta, a guarda, o titular
+- [x] **10.0 — O texto do aluno só chega ao professor e ao titular**
+  - [x] 10.1 A guarda `tools/guardas/discursiva-fora-da-ia.ts`
+  - [x] 10.2 O Tutor: número de discursiva não é questão; o lote de `total = 0` fora da memória
+  - [x] 10.3 A governança e o dossiê não contam o lote de `total = 0` como gerado por IA; a AIA N5 e o `fazSozinha`
+  - [x] 10.4 O arquivo do titular: aluno, coordenação e professor
+  - [x] 10.5 Testes: a sentinela de ponta a ponta, a guarda, o titular
 
 - [x] **11.0 — Tela: escrever à mão, editar a rubrica e aplicar com as duas opções**
   - [x] 11.1 "Escrever à mão" em Criados, e o editor no artefato; só leitura depois de aplicar

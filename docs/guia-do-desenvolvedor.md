@@ -428,6 +428,7 @@ falha?**
 | Teste dos repositories | repository sem prova de escopo nem motivo escrito | `tools/guardas/repositories-com-escopo.test.ts`, sobre `escopo-dos-repositories.ts` |
 | Teste do tamanho de pasta | pasta de produção da API ou da web com mais de 25 arquivos direto nela | `tools/guardas/tamanho-das-pastas.test.ts` |
 | Teste da entrega única | cópia de `envioDaTentativa` em `apps/` (função, variável, método ou propriedade-função com o nome): quem diz "enviou" é a do `packages/core` | `tools/guardas/envio-da-tentativa-unico.test.ts` |
+| Teste da discursiva fora da IA | código de IA (`packages/core/src/ia/`, os processadores de IA do worker) ou qualquer arquivo fora dos permitidos que importa `resposta_discursiva`, `correcao_discursiva` ou `atividade/discursiva/` (também pelo barril `@educa/core`), ou escreve as duas tabelas em SQL; reprova também se a tabela, a pasta ou o barril somem (D55). A prova em execução é `apps/api/src/atividade/discursiva/sentinela.int.test.ts` | `tools/guardas/discursiva-fora-da-ia.test.ts` |
 | `architecture.test.ts` | tabela sem `escola_id` fora das exceções, tabela sem classificação de retenção, leitura entre escolas fora do lugar certo, classe cercada (`PainelRepository`, `ContaGlobalRepository`, `TenantResolutionRepository`) citada fora da zona dela | `apps/api/test/architecture.test.ts` |
 | Teste de tokens | cor fora da paleta | `apps/web/src/estilos.test.ts` |
 | `size-limit` | bundle da web acima do teto | `.size-limit.json` |

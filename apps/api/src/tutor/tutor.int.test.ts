@@ -40,6 +40,7 @@ import {
   trocasJaFeitas,
 } from '../../test/escola-tutor.fixture.js'
 import * as pelaRota from '../../test/atividade.fixture.js'
+import { criarMista, redacaoAprovada } from '../../test/discursiva.fixture.js'
 import { WriteBlockTrigger } from '../../test/write-block-trigger.js'
 import { variacaoDoPdf } from '../../test/material.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../test/sessao.fixture.js'
@@ -90,6 +91,8 @@ describe('Tutor e sinais', () => {
     return { execucaoId, ...(await execucaoTerminada(api, sessao, execucaoId)) }
   }
   const naQuestao = (questao: number, atividadeAplicadaId: string = atividade) => ({ atividadeAplicadaId, questao })
+  /** A redação do aluno, escrita, corrigida às cegas e aprovada pela professora, pelas rotas. */
+  const pelaRotaDaRedacao = (aluno: TestSessao, texto: string) => redacaoAprovada(rotas, api, bancada, a, aluno, texto, 'Devolutiva sintética da redação.')
   const resposta = (execucao: ExecucaoLida): { tipo: string; texto: string; citacoes?: { materialId: string; pagina: number }[] } => execucao.resultado?.mensagem as never
   const conversaDe = async (sessao: TestSessao, consulta = '') => conversaDoTutorResponseSchema.parse((await get(sessao, `/v1/tutor/conversa${consulta}`)).corpo)
   const memoriaDe = async (sessao: TestSessao) => memoriaDoTutorResponseSchema.parse((await get(sessao, '/v1/tutor/memoria')).corpo)
@@ -699,6 +702,68 @@ describe('Tutor e sinais', () => {
       expect(trabalho?.resultado?.aReforcar.map((habilidade) => habilidade.codigo)).toContain(pelaRota.HABILIDADE_DAS_TRES_PRIMEIRAS.codigo)
       // A questão 2 da lista do Tutor é da segunda habilidade (o mesmo código), em que ele errou as duas: é dela que o Tutor lembra.
       expect(resposta(await turno(aluno, 'como eu começo essa?', naQuestao(2))).texto).toContain(`você errou 2 questões de “${pelaRota.HABILIDADE_DAS_DUAS_ULTIMAS.descricao}”`)
+    })
+
+    it('dois alunos no mesmo lote: cada um lembra do resultado dele, e nunca do colega (D66; regra 20)', async () => {
+      const ana = await novoAluno(a)
+      const beto = await novoAluno(a)
+      const titulo = `Lista sintética de dois ${randomUUID().slice(0, 8)}`
+      const id = await pelaRota.aplicarAtividade(rotas, a.professora, await pelaRota.criarAtividade(bancada, a, { conteudo: pelaRota.conteudoDeTeste(a.materialId, titulo) }), a.turma)
+      // A Ana acerta só a questão 2 (1 de 5); o Beto acerta as três primeiras (3 de 5): o mesmo lote, a mesma entrega, resultados diferentes.
+      await pelaRota.responderProva(rotas, ana, id, [1, 1, 0, 0, 1])
+      await pelaRota.responderProva(rotas, beto, id, [0, 1, 1, 0, 1])
+      expect(await pelaRota.encerrarAtividade(rotas, a.professora, id)).not.toBeNull()
+      expect((await pelaRota.aprovarOLote(rotas, a.professora, id)).status).toBe(200)
+
+      const resultadoDe = async (aluno: TestSessao): Promise<unknown> => (await memoriaDe(aluno)).trabalhos.find((trabalho) => trabalho.atividadeAplicadaId === id)?.resultado
+      const daAna = await resultadoDe(ana)
+      const doBeto = await resultadoDe(beto)
+      expect(daAna).toMatchObject({ total: 5 })
+      expect(doBeto).toMatchObject({ total: 5 })
+      expect((daAna as { acertos: number }).acertos).not.toBe((doBeto as { acertos: number }).acertos)
+      expect((await memoriaDe(ana)).trabalhos.filter((trabalho) => trabalho.atividadeAplicadaId === id)).toHaveLength(1)
+    })
+
+    it('a redação aprovada (lote de total 0) não é resultado: fora da memória do aluno e da entrada do turno, e o lote da objetiva entra nos dois (D55, D66)', async () => {
+      const aluno = await novoAluno(a)
+      const objetiva = await aplicarAtividade(bancada, a, { titulo: 'Lista objetiva aprovada com a redação' })
+      await lancarLote(bancada, a, objetiva, 'aprovada', { alunoId: aluno.usuarioId, acertos: 1, total: 3, porHabilidade: [{ codigo: HABILIDADE_LIMITANTE.codigo, acertos: 0, total: 2 }, { codigo: HABILIDADE_MASSA_MOLAR.codigo, acertos: 1, total: 1 }] })
+      const textoDoAluno = `SENTINELA-${randomUUID()}`
+      const { id: redacao } = await pelaRotaDaRedacao(aluno, textoDoAluno)
+
+      const memoria = await memoriaDe(aluno)
+      // A redação segue na lista do que o aluno fez, sem resultado: o lote de `total = 0` não entra, nem como "0 de 0".
+      expect(memoria.trabalhos.find((trabalho) => trabalho.atividadeAplicadaId === redacao)).toMatchObject({ resultado: null })
+      expect(memoria.trabalhos.find((trabalho) => trabalho.atividadeAplicadaId === objetiva)?.resultado).toMatchObject({ acertos: 1, total: 3 })
+      expect(JSON.stringify(memoria)).not.toContain(textoDoAluno)
+
+      const execucao = await turno(aluno, 'como eu começo essa?', naQuestao(2))
+      expect(resposta(execucao).texto).toContain(`você errou 2 questões de “${HABILIDADE_LIMITANTE.descricao}”`)
+      // A entrada que o modelo recebe (e que nunca é gravada inteira em `execucao_agente`): só a habilidade do lote da objetiva, e nada da redação.
+      const comando = api.app.get(TurnoDoTutorCommand)
+      const preparado = await comoPessoa(a, aluno, 'aluno', () => comando.preparar({ id: execucao.execucaoId, tarefa: 'turno_do_tutor' as const, chaveEnvio: randomUUID(), entrada: { tarefa: 'turno_do_tutor' as const } }))
+      const entrada = JSON.stringify(preparado.entrada)
+      expect(preparado.entrada.memoria.map((item) => [item.habilidade.codigo, item.acertos, item.erros])).toEqual([[HABILIDADE_LIMITANTE.codigo, 0, 2], [HABILIDADE_MASSA_MOLAR.codigo, 1, 0]])
+      for (const fora of [textoDoAluno, redacao]) expect(entrada).not.toContain(fora)
+      expect(entrada).not.toMatch(/"total":\s*0\b/)
+    })
+
+    it('o número de uma discursiva não é questão para o Tutor: a pergunta nela é recusada como o inexistente, sem gravar nada, e a da última objetiva da mesma atividade passa (RF10)', async () => {
+      const aluno = await novoAluno(a)
+      const mista = await pelaRota.aplicarAtividade(rotas, a.professora, await criarMista(bancada, a), a.turma)
+      const jobsAntes = await jobsDeIa(a.escolaId)
+
+      // São cinco objetivas e a discursiva é a sexta; a sétima não existe.
+      for (const numero of [6, 7]) {
+        expect(await enviar(aluno, { texto: `não sei por onde começar a ${String(numero)}`, ...naQuestao(numero, mista) }), `a ${String(numero)}`).toMatchObject({ status: 404, corpo: { erro: { codigo: 'NAO_ENCONTRADO' } } })
+      }
+      expect(await mensagensDe(aluno)).toEqual([])
+      expect(await sinaisDe(aluno)).toEqual([])
+      expect(await jobsDeIa(a.escolaId)).toBe(jobsAntes)
+
+      expect((await enviar(aluno, { texto: 'não sei por onde começar a cinco', ...naQuestao(5, mista) })).status).toBe(202)
+      await fila.ociosa()
+      expect((await mensagensDe(aluno)).map((mensagem) => mensagem.autor)).toEqual(['aluno', 'tutor'])
     })
 
     it('o aluno só com correção pendente não ouve do Tutor nenhum resultado', async () => {

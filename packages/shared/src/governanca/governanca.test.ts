@@ -136,6 +136,8 @@ describe('o que cada função faz sozinha, e a suspensão por função (D9, D60)
     // O aviso de atenção humana está dito a quem decide a compra, com o que o professor não recebe.
     expect(FUNCOES.sinais_para_o_professor.fazSozinha).toMatch(/assunto pessoal delicado/)
     expect(FUNCOES.sinais_para_o_professor.fazSozinha).toMatch(/não recebe o que o aluno escreveu/)
+    // E que, na discursiva e na redação, a correção por IA só conta e confere o vazio, sem julgar o conteúdo (D55; discursiva-e-redacao, 10.0).
+    expect(FUNCOES.correcao_de_objetiva.fazSozinha).toMatch(/discursiva e na redação só conta e confere se a resposta ficou em branco, sem julgar o conteúdo: quem corrige é o professor/)
     // E que o Tutor não é aprovado resposta por resposta, mas é acompanhado pelo professor.
     expect(FUNCOES.tutor_com_o_aluno.esperaAprovacao).toMatch(/professor da turma acompanha/)
   })

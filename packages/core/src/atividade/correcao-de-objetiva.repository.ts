@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, lt, lte, ne, notExists, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNotNull, lt, lte, ne, notExists, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { InvariantException, type DiagnosticoGravado, type MotivoDeDestaque, type OrigemDaCorrecao } from '@educa/shared'
 import { requireEscolaId } from '../context/context-escola.js'
@@ -180,6 +180,8 @@ export class CorrecaoDeObjetivaRepository {
           eq(correcao.anoLetivoId, requireAnoEmCurso()),
           inArray(correcao.alunoId, [...alunoIds]),
           inArray(entrega.estado, ['aprovada', 'substituida']),
+          // O lote de `total = 0` (só discursivas) não é um resultado da função: fora da conta e da lista, e sem gastar uma das `MAXIMO_DE_LOTES_NO_HISTORICO` vagas (discursiva-e-redacao, 10.0; Tech Spec §7b(d)).
+          gt(correcao.total, 0),
           lt(entrega.decididaEm, corte.antes),
           ne(correcao.atividadeAplicadaId, corte.excetoAplicacaoId),
           notExists(

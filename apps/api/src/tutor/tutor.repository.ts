@@ -29,7 +29,7 @@ import {
   type DatabaseTransaction,
 } from '@educa/core'
 import { InvariantException, limiteDaTentativa, TIPOS_DE_SINAL_DE_TRABALHO, TROCAS_POR_DIA_PADRAO_DO_TUTOR, type Citacao, type Etapa, type EstadoDeAtividadeAplicada, type TipoDeMensagemDoTutor, type TipoDeSinal, type TipoDeSinalDeTrabalho } from '@educa/shared'
-import { and, asc, count, desc, eq, exists, gte, inArray, isNotNull, isNull, lt, lte, notExists, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, exists, gt, gte, inArray, isNotNull, isNull, lt, lte, notExists, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { medirATrava } from './trava-duration.js'
 import { declaradoParaASerie, proprioOuComLicencaVigente } from '../material/material.repository.js'
@@ -532,7 +532,9 @@ export class TutorDoAlunoRepository {
         entrega,
         and(eq(entrega.escolaId, tentativaAtividade.escolaId), eq(entrega.anoLetivoId, tentativaAtividade.anoLetivoId), eq(entrega.atividadeAplicadaId, tentativaAtividade.atividadeAplicadaId), eq(entrega.tipo, 'lote_de_correcao'), eq(entrega.estado, 'aprovada')),
       )
-      .leftJoin(correcao, and(eq(correcao.escolaId, entrega.escolaId), eq(correcao.anoLetivoId, entrega.anoLetivoId), eq(correcao.entregaId, entrega.id), eq(correcao.alunoId, tentativaAtividade.alunoId)))
+      // O lote de `total = 0` (redação, ou só discursivas) não tem nada que a função tenha corrigido: não é resultado, não entra na memória (D66) e o Tutor não o lembra
+      // (discursiva-e-redacao, 10.0; Tech Spec §7b(d)). O trabalho continua na lista, sem resultado.
+      .leftJoin(correcao, and(eq(correcao.escolaId, entrega.escolaId), eq(correcao.anoLetivoId, entrega.anoLetivoId), eq(correcao.entregaId, entrega.id), eq(correcao.alunoId, tentativaAtividade.alunoId), gt(correcao.total, 0)))
       .where(and(eq(tentativaAtividade.escolaId, escolaId), eq(tentativaAtividade.anoLetivoId, anoLetivoId), eq(tentativaAtividade.alunoId, alunoId)))
       .orderBy(desc(tentativaAtividade.id))
       .limit(limite)
