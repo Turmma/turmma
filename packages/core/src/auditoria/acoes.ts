@@ -926,6 +926,27 @@ export const ACOES_DE_AUDITORIA = {
     finalidade: null,
   },
   /**
+   * O professor reabriu a correção de uma discursiva depois da aprovação (discursiva-e-redacao, 9.0; RF16; Tech Spec §5.7; D56; regra 70, item 6). `entidadeId` é a atividade aplicada; `depois` leva só **quem e qual** (o aluno, o número da
+   * discursiva, a versão que nasceu) e o lote pendente a que ela se juntou ou que nasceu para ela. **Nunca nível, devolutiva nem texto**: a versão fica em `correcao_discursiva`, e a auditoria da escola não vira cópia da correção.
+   * O aluno segue lendo a versão aprovada até a nova validação.
+   */
+  'correcao_discursiva.reaberta': {
+    entidade: 'atividade_aplicada',
+    antes: null,
+    depois: z.strictObject({ alunoId: z.uuid(), numero: z.number().int().min(1).max(20), versao: z.number().int().min(1), entregaId: z.uuid() }),
+    finalidade: null,
+  },
+  /**
+   * A rejeição do lote substituto apagou uma versão pendente da correção de uma discursiva (discursiva-e-redacao, 9.0; RF16; Tech Spec §5.6). `entidadeId` é a atividade aplicada; `depois` leva o aluno, o número, a versão apagada e o lote
+   * rejeitado, **uma por versão**, nunca nível, devolutiva nem texto. Nada rejeitado chega ao aluno: ele segue na versão aprovada. A rejeição do primeiro lote (sem aprovado a substituir) não grava esta ação, porque não apaga nada.
+   */
+  'correcao_discursiva.descartada': {
+    entidade: 'atividade_aplicada',
+    antes: null,
+    depois: z.strictObject({ alunoId: z.uuid(), numero: z.number().int().min(1).max(20), versao: z.number().int().min(1), entregaId: z.uuid() }),
+    finalidade: null,
+  },
+  /**
    * Um professor da turma recusou a contestação de uma questão (correcao-e-atencao, 8.0; PRD, RF4; LGPD, art. 20; regra 20, item 10). `entidadeId` é a contestação; `depois`, a aplicação e o aluno dela, **só ids**:
    * a justificativa é texto ao aluno sobre a questão e nunca vem para cá. Não há ação para a aceita: aceitar é corrigir o gabarito, e `gabarito.corrigido` já lista as que a correção aceitou.
    */

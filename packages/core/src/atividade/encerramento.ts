@@ -2,7 +2,7 @@ import { conteudoDeAtividadeSchema, limiteDaTentativa, type ExtensaoDoLimite, ty
 import { AuditoriaRecorder } from '../auditoria/auditoria-recorder.js'
 import type { Database, DatabaseTransaction } from '../db/database.js'
 import { corrigirTentativa, destaquesDaTentativa, type HistoricoAprovado, type RespostasDaTentativa } from './correcao-de-objetiva.js'
-import { CorrecaoDeObjetivaRepository, type NovaCorrecao } from './correcao-de-objetiva.repository.js'
+import { CorrecaoDeObjetivaRepository, type LoteVigente, type NovaCorrecao } from './correcao-de-objetiva.repository.js'
 import { comOGabarito, gabaritoDoArtefato, gabaritoDoLote, gabaritoEfetivo, mesmoGabarito } from './gabarito.js'
 import { GabaritoRepository } from './gabarito.repository.js'
 import { EncerramentoDaProvaRepository, type AplicacaoDaRotina, type AplicacaoTravada, type AttemptInProgress, type TentativaVencida } from './encerramento.repository.js'
@@ -121,14 +121,29 @@ export type DesfechoDaCorrecaoDoLote = ResultadoDaRecorrecao | 'ja_no_gabarito'
  *
  * A conta usa o gabarito efetivo da questão pelo número **original**: a prova no papel guarda a resposta pela numeração original, e a versão embaralhada do caderno já foi desfeita na leitura da folha.
  */
-export async function corrigirLote(tx: DatabaseTransaction, aplicacao: AplicacaoTravada, suspensa: FuncaoSuspensa): Promise<DesfechoDaCorrecaoDoLote> {
+export function corrigirLote(tx: DatabaseTransaction, aplicacao: AplicacaoTravada, suspensa: FuncaoSuspensa): Promise<DesfechoDaCorrecaoDoLote> {
+  return corrigirOuSubstituir(tx, aplicacao, suspensa, false)
+}
+
+/**
+ * A reabertura da correção de uma discursiva depois da aprovação (discursiva-e-redacao, 9.0; Tech Spec §5.7): escreve o lote pendente que substitui o aprovado, **mesmo com ele já no gabarito efetivo**, com as objetivas recorrigidas iguais.
+ * Só se chama com a aplicação travada e **sem lote pendente**: com um, ele seria recalculado no lugar, e a reabertura só se junta a ele (`CorrecaoDiscursivaService`). Função suspensa não corrige (`esperando_a_funcao`).
+ */
+export function substituirOAprovado(tx: DatabaseTransaction, aplicacao: AplicacaoTravada, suspensa: FuncaoSuspensa): Promise<DesfechoDaCorrecaoDoLote> {
+  return corrigirOuSubstituir(tx, aplicacao, suspensa, true)
+}
+
+/** O lote vigente já foi corrigido no gabarito efetivo: não há o que escrever. Lote de antes da F6d (`gabarito` nulo) lê o do artefato. */
+const jaNoEfetivo = (vigente: LoteVigente | undefined, doArtefato: readonly number[], efetivo: readonly number[]): boolean => vigente !== undefined && mesmoGabarito(gabaritoDoLote(vigente.gabarito, doArtefato), efetivo)
+
+async function corrigirOuSubstituir(tx: DatabaseTransaction, aplicacao: AplicacaoTravada, suspensa: FuncaoSuspensa, substituir: boolean): Promise<DesfechoDaCorrecaoDoLote> {
   const correcoes = new CorrecaoDeObjetivaRepository(tx)
   const { questoes } = conteudoDeAtividadeSchema.parse(aplicacao.conteudo)
   const doArtefato = gabaritoDoArtefato(questoes)
   const efetivo = gabaritoEfetivo(doArtefato, await new GabaritoRepository(tx).registrosDaAplicacao(aplicacao.id))
   const { pendente, aprovado } = await correcoes.lotesVigentes(aplicacao.id)
   const vigente = pendente ?? aprovado
-  if (vigente !== undefined && mesmoGabarito(gabaritoDoLote(vigente.gabarito, doArtefato), efetivo)) return 'ja_no_gabarito'
+  if (!substituir && jaNoEfetivo(vigente, doArtefato, efetivo)) return 'ja_no_gabarito'
   const respostas = await correcoes.respostasPorAluno(aplicacao.id)
   if (respostas.size === 0) return 'sem_lote'
   if (await suspensa()) return 'esperando_a_funcao'
