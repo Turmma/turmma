@@ -136,6 +136,42 @@ function montar(resposta: FakeResponse = lista(), { put, casca = SEM_SAIR }: { p
 const entradaDeFotos = (): HTMLInputElement => document.querySelector('input[type="file"]') as HTMLInputElement
 const pronto = () => waitFor(() => expect(screen.getByRole('button', { name: 'Escolher fotos' }).hasAttribute('disabled')).toBe(false))
 
+/** Segura o pedido da câmera: a espera devolvida só volta depois de a tela pedir a câmera, e traz quem entrega o fluxo. */
+function holdCamera(): () => Promise<(fluxo: MediaStream) => void> {
+  let entregar: ((fluxo: MediaStream) => void) | undefined
+  pedirCamera.mockImplementationOnce(() => new Promise<MediaStream>((resolver) => (entregar = resolver)))
+  return () =>
+    waitFor(() => {
+      if (entregar === undefined) throw new Error('a tela ainda não pediu a câmera')
+      return entregar
+    })
+}
+
+/** Os tempos da máquina carregada: o desenho que passa da fatia de 5 ms do React, e o relógio de zero que vence antes de o efeito rodar. */
+const DESENHO_LENTO_MS = 30
+const ATRASO_DO_LACO_MS = 3
+
+/**
+ * O que a máquina carregada faz, sem depender dela: o texto da câmera chega à tela, e o caso segue, antes de o efeito pedir a câmera.
+ * Só reproduz isso enquanto o React agenda o efeito como hoje no jsdom (fatia de 5 ms, relógio de zero): se mudar, deixa de reproduzir sem avisar. Quem garante o caso é o `holdCamera`.
+ */
+function maquinaCarregada(): void {
+  const gastar = (ms: number): void => {
+    for (const fim = performance.now() + ms; performance.now() < fim; );
+  }
+  const criar = document.createElement.bind(document)
+  vi.spyOn(document, 'createElement').mockImplementation((nome: string, opcoes?: ElementCreationOptions) => {
+    if (nome === 'video') gastar(DESENHO_LENTO_MS)
+    return criar(nome, opcoes)
+  })
+  const agendar = globalThis.setTimeout
+  vi.spyOn(globalThis, 'setTimeout').mockImplementation(((feito: (...args: unknown[]) => void, ms?: number, ...args: unknown[]) => {
+    const relogio = agendar(feito, ms, ...args)
+    if (ms === 0) gastar(ATRASO_DO_LACO_MS)
+    return relogio
+  }) as typeof setTimeout)
+}
+
 describe('LeituraDeFolhas: antes da lista', () => {
   it('carregando, diz que carrega, e nem a câmera nem o leitor abrem', async () => {
     const rede = fakeNetwork()
@@ -163,10 +199,11 @@ describe('LeituraDeFolhas: antes da lista', () => {
 
 describe('LeituraDeFolhas: a câmera e o seletor', () => {
   it('pedindo a câmera, diz "Pedindo a câmera…"; com ela ligada, o vídeo está na tela', async () => {
-    let liberar: (fluxo: MediaStream) => void = () => undefined
-    pedirCamera.mockImplementationOnce(() => new Promise<MediaStream>((resolver) => (liberar = resolver)))
+    const cameraPedida = holdCamera()
+    maquinaCarregada()
     montar()
     expect(await screen.findByText('Pedindo a câmera…')).toBeTruthy()
+    const liberar = await cameraPedida()
     const fluxo = { getTracks: () => [] } as unknown as MediaStream
     await act(async () => {
       liberar(fluxo)
@@ -178,12 +215,13 @@ describe('LeituraDeFolhas: a câmera e o seletor', () => {
   })
 
   it('com a câmera ligada e nenhuma linha, diz "Aponte a câmera para uma folha inteira, com o código à vista.", e a primeira linha da lista o tira', async () => {
-    let liberar: (fluxo: MediaStream) => void = () => undefined
-    pedirCamera.mockImplementationOnce(() => new Promise<MediaStream>((resolver) => (liberar = resolver)))
+    const cameraPedida = holdCamera()
+    maquinaCarregada()
     montar()
     // Pedindo a câmera (a tela já com a lista e sem nenhuma linha), a dica ainda não vale.
     await screen.findByText('Pedindo a câmera…')
     expect(screen.queryByText('Aponte a câmera para uma folha inteira, com o código à vista.')).toBeNull()
+    const liberar = await cameraPedida()
     await act(async () => {
       liberar({ getTracks: () => [] } as unknown as MediaStream)
     })
@@ -234,10 +272,10 @@ describe('LeituraDeFolhas: a câmera e o seletor', () => {
   })
 
   it('a câmera que chega depois de a tela sair é solta na hora: nenhuma trilha fica ligada', async () => {
-    let liberar: (fluxo: MediaStream) => void = () => undefined
-    pedirCamera.mockImplementationOnce(() => new Promise<MediaStream>((resolver) => (liberar = resolver)))
+    const cameraPedida = holdCamera()
     montar()
     await screen.findByText('Pedindo a câmera…')
+    const liberar = await cameraPedida()
     desmontar()
     const faixa: Track = { stop: vi.fn() }
     await act(async () => {
@@ -247,10 +285,12 @@ describe('LeituraDeFolhas: a câmera e o seletor', () => {
   })
 
   it('a câmera que chega com a aba escondida é solta na hora, e a tela segue pedindo até a aba voltar', async () => {
-    let liberar: (fluxo: MediaStream) => void = () => undefined
-    pedirCamera.mockImplementationOnce(() => new Promise<MediaStream>((resolver) => (liberar = resolver)))
+    const cameraPedida = holdCamera()
+    maquinaCarregada()
     montar()
     await screen.findByText('Pedindo a câmera…')
+    // A aba só esconde depois de a câmera ter sido pedida: é a chegada que o caso prova, não o pedido.
+    const liberar = await cameraPedida()
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
     const faixa: Track = { stop: vi.fn() }
     await act(async () => {
@@ -258,6 +298,10 @@ describe('LeituraDeFolhas: a câmera e o seletor', () => {
     })
     expect(faixa.stop).toHaveBeenCalled()
     expect(screen.getByText('Pedindo a câmera…')).toBeTruthy()
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    expect(pedirCamera).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(screen.queryByText('Pedindo a câmera…')).toBeNull())
   })
 
   it('ao sair da tela a câmera para e o leitor encerra', async () => {
