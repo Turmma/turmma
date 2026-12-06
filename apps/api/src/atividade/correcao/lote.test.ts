@@ -1,7 +1,7 @@
 import { loteApresentadoSchema, type OrigemDaCorrecao, type QuestaoObjetiva } from '@educa/shared'
 import { describe, expect, it } from 'vitest'
 import { ANULADA, corrigirTentativa, type RespostasDaTentativa } from '@educa/core'
-import { alunosQueMudaram, loteApresentado, marcaDoApresentado, questoesRecorrigidas, recorrecaoApresentada, resumoDoLote, ultimaCorrecaoDaQuestao, type CorrecaoDoLote, type DadosDoLote } from './lote.js'
+import { alunosQueMudaram, discursivasApresentadas, discursivasDoLote, loteApresentado, marcaDoApresentado, questoesRecorrigidas, recorrecaoApresentada, resumoDoLote, ultimaCorrecaoDaQuestao, type CorrecaoDoLote, type DadosDoLote } from './lote.js'
 
 const MATERIAL = '018f4e2a-7b1c-7d3e-9a4b-0123456789ab'
 const ANA = '018f4e2a-7b1c-7d3e-9a4b-00000000000a'
@@ -283,5 +283,58 @@ describe('a recorreção do lote (correcao-e-atencao, 5.0)', () => {
     expect(loteApresentadoSchema.safeParse(comRecorrecao).success).toBe(true)
     expect(marcaDoApresentado(comRecorrecao)).not.toBe(marcaDoApresentado(semRecorrecao))
     expect(JSON.stringify(comRecorrecao.recorrecao)).not.toContain(ANA)
+  })
+})
+
+describe('as discursivas do lote (discursiva-e-redacao, 8.0; RF15; D56)', () => {
+  const MENOR = '018f4e2a-7b1c-7d3e-9a4b-000000000001'
+  const MAIOR = '018f4e2a-7b1c-7d3e-9a4b-000000000fff'
+  const base = {
+    alunosDoLote: [ANA, BIA, CAIO],
+    discursivas: 2,
+    escritas: [{ alunoId: ANA, numero: 4 }, { alunoId: ANA, numero: 5 }, { alunoId: BIA, numero: 4 }],
+    ultimas: [{ alunoId: ANA, numero: 4, cega: true, corrigidaPor: MAIOR }, { alunoId: ANA, numero: 5, cega: true, corrigidaPor: MENOR }, { alunoId: BIA, numero: 4, cega: true, corrigidaPor: MAIOR }],
+    nomes: new Map([[MAIOR, 'Professora Maior'], [MENOR, 'Professor Menor']]),
+  }
+
+  it('corrigidas são as escritas com correção, em branco é o que ninguém escreveu, e quem corrigiu vem uma vez, em ordem de id, com o nome', () => {
+    expect(discursivasDoLote(base)).toEqual({ corrigidas: 3, emBranco: 3, cega: true, corrigidasPor: [{ id: MENOR, nome: 'Professor Menor' }, { id: MAIOR, nome: 'Professora Maior' }] })
+  })
+
+  it('a escrita sem correção não conta como corrigida, e a correção de uma resposta em branco (só devolutiva) não a torna corrigida', () => {
+    const resultado = discursivasDoLote({ ...base, ultimas: [{ alunoId: ANA, numero: 4, cega: true, corrigidaPor: MAIOR }, { alunoId: CAIO, numero: 4, cega: true, corrigidaPor: MAIOR }] })
+    expect(resultado.corrigidas).toBe(1)
+    expect(resultado.emBranco).toBe(3)
+  })
+
+  it('a escrita de quem não é do lote não conta em nenhuma: nem corrigida, nem para tirar uma em branco', () => {
+    const DANI = '018f4e2a-7b1c-7d3e-9a4b-00000000000d'
+    const resultado = discursivasDoLote({
+      ...base,
+      escritas: [...base.escritas, { alunoId: DANI, numero: 4 }, { alunoId: DANI, numero: 5 }],
+      ultimas: [...base.ultimas, { alunoId: DANI, numero: 4, cega: true, corrigidaPor: MAIOR }],
+    })
+    expect(resultado).toMatchObject({ corrigidas: 3, emBranco: 3 })
+  })
+
+  it('`cega` só é verdadeira com toda correção às cegas, e sem nenhuma correção é falsa', () => {
+    expect(discursivasDoLote({ ...base, ultimas: base.ultimas.map((ultima, indice) => (indice === 1 ? { ...ultima, cega: false } : ultima)) }).cega).toBe(false)
+    expect(discursivasDoLote({ ...base, ultimas: [] }).cega).toBe(false)
+  })
+
+  it('quem foi eliminado vem sem nome, e o registro da validação guarda só o id', () => {
+    const tela = discursivasDoLote({ ...base, nomes: new Map() })
+    expect(tela.corrigidasPor).toEqual([{ id: MENOR, nome: null }, { id: MAIOR, nome: null }])
+    expect(discursivasApresentadas(tela)).toEqual({ corrigidas: 3, emBranco: 3, cega: true, corrigidasPor: [MENOR, MAIOR] })
+  })
+
+  it('o apresentado leva as discursivas só quando a atividade as tem, e a marca muda com elas', () => {
+    const lote = dados({ [ANA]: [0, 1, 2] })
+    const sem = loteApresentado(lote)
+    expect(Object.keys(sem)).not.toContain('discursivas')
+    const com = loteApresentado({ ...lote, discursivas: discursivasApresentadas(discursivasDoLote(base)) })
+    expect(loteApresentadoSchema.safeParse(com).success).toBe(true)
+    expect(marcaDoApresentado(com)).not.toBe(marcaDoApresentado(sem))
+    expect(JSON.stringify(com.discursivas)).not.toContain('Professor')
   })
 })

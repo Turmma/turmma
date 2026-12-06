@@ -497,6 +497,31 @@ describe('contratos de saída: nenhuma resposta traz credencial, segredo ou iden
     expect(shared.questaoDoDiagnosticoSchema.safeParse({ ...questao, origem: 'leitura' }).success).toBe(false)
   })
 
+  it('discursiva-e-redacao 8.0: o que o aluno lê das discursivas (`meu-diagnostico`) e o que a professora lê ao aprovar não têm total, soma, média, percentual, nota nem conceito (D46, D55)', () => {
+    const proibido = /total|soma|media|percent|nota|conceito|pontu|acert/i
+    expect(camposDoEsquema(shared.meuDiagnosticoResponseSchema).filter((campo) => campo.startsWith('discursivas[]') && proibido.test(campo))).toEqual([])
+    expect(camposDoEsquema(shared.meuDiagnosticoResponseSchema)).toEqual(expect.arrayContaining(['discursivas[].texto', 'discursivas[].correcao.niveis', 'discursivas[].correcao.devolutiva', 'discursivas[].correcao.corrigidaPor.nome']))
+    expect(camposDoEsquema(shared.correcaoDoLoteResponseSchema).filter((campo) => campo.startsWith('discursivas') && proibido.test(campo))).toEqual([])
+    // O registro da validação guarda a contagem e o id de quem corrigiu: nenhum nível, devolutiva, texto, aluno nem nome.
+    const apresentado = camposDoEsquema(shared.loteApresentadoSchema).filter((campo) => campo.startsWith('discursivas'))
+    expect(apresentado).toEqual(['discursivas', 'discursivas.corrigidas', 'discursivas.emBranco', 'discursivas.cega', 'discursivas.corrigidasPor'])
+    // O contrato é estrito: a discursiva do aluno com campo a mais, ou um total, é recusada.
+    const discursiva = {
+      numero: 4,
+      formato: 'discursiva',
+      enunciado: 'Enunciado sintético',
+      rubrica: { criterios: [{ nome: 'Argumentação', niveis: [{ nome: '0', descricao: 'Nada.' }, { nome: '1', descricao: 'Algo.' }] }] },
+      texto: 'Texto sintético',
+      emBranco: false,
+      correcao: { niveis: [1], devolutiva: 'Devolutiva sintética', corrigidaPor: { nome: 'Professora Sintética' } },
+    }
+    expect(shared.discursivaDoDiagnosticoSchema.safeParse(discursiva).success).toBe(true)
+    expect(shared.discursivaDoDiagnosticoSchema.safeParse({ ...discursiva, total: 1 }).success).toBe(false)
+    expect(shared.discursivaDoDiagnosticoSchema.safeParse({ ...discursiva, correcao: { ...discursiva.correcao, soma: 1 } }).success).toBe(false)
+    expect(shared.loteApresentadoSchema.shape.discursivas.safeParse({ corrigidas: 1, emBranco: 0, cega: true, corrigidasPor: [randomUUID()] }).success).toBe(true)
+    expect(shared.loteApresentadoSchema.shape.discursivas.safeParse({ corrigidas: 1, emBranco: 0, cega: true, corrigidasPor: [{ id: randomUUID(), nome: 'Nome' }] }).success).toBe(false)
+  })
+
   it('e-mail é recusado em contrato que pode chegar ao aluno, e só passa em contrato declarado da equipe', () => {
     const comEmail = z.object({ itens: z.array(z.object({ usuarioId: z.uuid(), email: z.email() })) })
     expect(problemasDoContrato('alunosDaTurmaResponseSchema', comEmail)).toEqual(['alunosDaTurmaResponseSchema: itens[].email (email)'])

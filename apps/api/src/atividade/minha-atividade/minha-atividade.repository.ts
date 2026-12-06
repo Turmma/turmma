@@ -3,6 +3,8 @@ import {
   atividadeAplicada,
   convocadoDaSegundaChamada,
   correcao,
+  correcaoDiscursiva,
+  discursivaEscrita,
   disciplina,
   entrega,
   extensaoDeTempo,
@@ -19,7 +21,7 @@ import {
   type DatabaseTransaction,
 } from '@educa/core'
 import { InvariantException, type Embaralhar, type ModoDaAplicacao, type PaginationQuery, type DiagnosticoGravado, type EnvioDaTentativa, type EstadoDeAtividadeAplicada, type ExtensaoDoLimite, type PercentualDeTempoAdicional } from '@educa/shared'
-import { and, asc, desc, eq, exists, inArray, isNull, lt, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, lt, or, sql, type SQL } from 'drizzle-orm'
 import type { OrdemDaProva } from './ordem-da-prova.js'
 
 /** Uma atividade da turma do aluno, na lista dele: sem acerto, sem gabarito, sem colega. */
@@ -123,6 +125,21 @@ export interface DiagnosticoLido {
   readonly aprovadoEm: Date
 }
 
+/** O texto que o aluno da sessão escreveu numa discursiva, e se é **escrito** (`discursivaEscrita`: tem algum caractere além de espaço, tabulação e quebra de linha): o que o diagnóstico lê, e a mesma conta do gatilho da validação. */
+export interface TextoDoDiagnostico {
+  readonly numero: number
+  readonly texto: string
+  readonly escrita: boolean
+}
+
+/** A correção de uma discursiva do aluno da sessão, na **última versão aprovada** dela, com o id de quem corrigiu (o nome vem de `nomesDeQuemCorrigiu`, e a pessoa eliminada não o tem). */
+export interface CorrecaoAprovadaDaDiscursiva {
+  readonly numero: number
+  readonly niveis: number[] | null
+  readonly devolutiva: string | null
+  readonly corrigidaPor: string
+}
+
 /** O `now()` do banco como `Date`: o relógio da prova é o dele, e a transação o mantém o mesmo até o fim (regra 80, item 6). */
 const agoraDoBanco = sql`now()`.mapWith(tentativaAtividade.iniciadaEm)
 
@@ -196,7 +213,7 @@ export class MinhaAtividadeRepository {
   }
 
   /** As colunas que prendem uma linha de tentativa, resposta ou correção ao aluno da sessão, na escola e no ano do contexto. */
-  #minha<Tabela extends typeof tentativaAtividade | typeof respostaAtividade | typeof respostaDiscursiva | typeof correcao | typeof tempoAdicional>(tabela: Tabela, atividadeAplicadaId: string): SQL | undefined {
+  #minha<Tabela extends typeof tentativaAtividade | typeof respostaAtividade | typeof respostaDiscursiva | typeof correcaoDiscursiva | typeof correcao | typeof tempoAdicional>(tabela: Tabela, atividadeAplicadaId: string): SQL | undefined {
     return and(eq(tabela.escolaId, requireEscolaId()), eq(tabela.anoLetivoId, requireAnoEmCurso()), eq(tabela.atividadeAplicadaId, atividadeAplicadaId), eq(tabela.alunoId, requestSessao().usuarioId))
   }
 
@@ -417,6 +434,39 @@ export class MinhaAtividadeRepository {
   /** Os textos que o aluno da sessão já salvou nas discursivas desta atividade. Só os dele: o do colega não volta. */
   async respostasDiscursivas(atividadeAplicadaId: string): Promise<TextoDaDiscursivaLido[]> {
     return this.consultaDasRespostasDiscursivas(atividadeAplicadaId)
+  }
+
+  /** O texto do aluno da sessão em cada discursiva da atividade, com a marca de escrito. Só o dele; a sem linha não vem. */
+  async textosDoDiagnostico(atividadeAplicadaId: string): Promise<TextoDoDiagnostico[]> {
+    return this.banco
+      .select({ numero: respostaDiscursiva.numero, texto: respostaDiscursiva.texto, escrita: sql<boolean>`${discursivaEscrita}` })
+      .from(respostaDiscursiva)
+      .where(this.#minha(respostaDiscursiva, atividadeAplicadaId))
+  }
+
+  /**
+   * A **última versão aprovada** da correção de cada discursiva do aluno da sessão (RF17): a pendente não conta, nem a de um lote rejeitado que nunca foi aprovada. O aluno segue na aprovada enquanto a reabertura espera. Só a dele, na escola e no
+   * ano do contexto. Nenhuma coluna de total: a soma dos níveis não existe (D55, D46).
+   */
+  async correcoesAprovadasDasDiscursivas(atividadeAplicadaId: string): Promise<CorrecaoAprovadaDaDiscursiva[]> {
+    return this.banco
+      .selectDistinctOn([correcaoDiscursiva.numero], { numero: correcaoDiscursiva.numero, niveis: correcaoDiscursiva.niveis, devolutiva: correcaoDiscursiva.devolutiva, corrigidaPor: correcaoDiscursiva.corrigidaPor })
+      .from(correcaoDiscursiva)
+      .where(and(this.#minha(correcaoDiscursiva, atividadeAplicadaId), isNotNull(correcaoDiscursiva.aprovadaEm)))
+      .orderBy(asc(correcaoDiscursiva.numero), sql`${correcaoDiscursiva.versao} desc`)
+  }
+
+  /**
+   * O nome de quem corrigiu, pelo id, **na escola do contexto**: uma tabela só, por `(escola, id)`, como `CorrecaoRepository.nomesDe`. A pessoa eliminada não vem (o `corrigida_por` não tem FK, e o id fica sem nome); quem só encerrou o vínculo
+   * segue com a conta e com o nome. Lista vazia não lê nada.
+   */
+  async nomesDeQuemCorrigiu(usuarioIds: readonly string[]): Promise<Map<string, string>> {
+    if (usuarioIds.length === 0) return new Map()
+    const linhas = await this.banco
+      .select({ id: usuario.id, nome: usuario.nome })
+      .from(usuario)
+      .where(and(eq(usuario.escolaId, requireEscolaId()), inArray(usuario.id, [...usuarioIds])))
+    return new Map(linhas.map(({ id, nome }) => [id, nome]))
   }
 
   /** Os números (originais) das questões que a prova no papel deu como **anuladas** ao aluno da sessão: o diagnóstico as separa do branco (prova-no-papel, 10.0). A prova online não tem nenhuma. */

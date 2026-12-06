@@ -1,4 +1,4 @@
-import { ALTERNATIVAS_POR_QUESTAO, type DiagnosticoGravado, type Habilidade, type LoteApresentado, type MotivoDeDestaque, type OrigemDaCorrecao, type QuestaoObjetiva, type RecorrecaoApresentada, type ResumoDoLote } from '@educa/shared'
+import { ALTERNATIVAS_POR_QUESTAO, type DiagnosticoGravado, type DiscursivasApresentadas, type DiscursivasDaTela, type Habilidade, type LoteApresentado, type MotivoDeDestaque, type OrigemDaCorrecao, type QuestaoObjetiva, type RecorrecaoApresentada, type ResumoDoLote } from '@educa/shared'
 import { createHash } from 'node:crypto'
 import { ANULADA, quaseTodosAcertaram, type RespostasDaTentativa } from '@educa/core'
 
@@ -28,6 +28,8 @@ export interface DadosDoLote {
   readonly origens?: ReadonlyMap<string, OrigemDaCorrecao>
   /** Só no lote **recorrigido** (o gabarito dele não é o do que ele toma por base): o que o registro da validação guarda dessa recorreção, só em contagem (`recorrecaoApresentada`). */
   readonly recorrecao?: RecorrecaoApresentada
+  /** Só a atividade com discursiva: as contagens que o registro da validação guarda (`discursivasApresentadas`). Nunca nível, devolutiva nem aluno. */
+  readonly discursivas?: DiscursivasApresentadas
 }
 
 const SEM_RESPOSTAS: RespostasDaTentativa = new Map()
@@ -129,7 +131,42 @@ export function loteApresentado(dados: DadosDoLote): LoteApresentado {
     ...(dados.saidaDaAbaMostrada === true ? { saidaDaAbaMostrada: true as const } : {}),
     ...(dados.origens === undefined ? {} : { origemDasRespostas: origemDasRespostas(dados.correcoes, dados.origens) }),
     ...(dados.recorrecao === undefined ? {} : { recorrecao: dados.recorrecao }),
+    ...(dados.discursivas === undefined ? {} : { discursivas: dados.discursivas }),
   }
+}
+
+/** O que as contagens das discursivas leem: os alunos do lote, quantas discursivas a atividade tem, as respostas escritas da aplicação, a versão mais nova de cada correção e o nome de quem corrigiu (ausente se a pessoa foi eliminada). */
+export interface DadosDasDiscursivas {
+  readonly alunosDoLote: readonly string[]
+  readonly discursivas: number
+  readonly escritas: readonly { readonly alunoId: string; readonly numero: number }[]
+  readonly ultimas: readonly { readonly alunoId: string; readonly numero: number; readonly cega: boolean; readonly corrigidaPor: string }[]
+  readonly nomes: ReadonlyMap<string, string>
+}
+
+const chaveDaResposta = (alunoId: string, numero: number): string => `${alunoId}:${String(numero)}`
+
+/**
+ * As discursivas do lote como a professora as vê antes de aprovar (RF15; D56), e de onde sai o que a validação guarda (`discursivasApresentadas`). **Corrigidas** são as respostas escritas dos alunos do lote que já têm correção; **em branco**, as que esses
+ * alunos não escreveram (a sem linha também); a escrita de quem não é do lote não conta em nenhuma. **Cega** só é verdadeira se toda correção da aplicação (inclusive a só com devolutiva, de resposta em branco) foi feita sem o nome à vista; sem nenhuma
+ * correção, é falsa: nada foi feito às cegas. **corrigidasPor** é cada pessoa que corrigiu na aplicação, uma vez, em ordem de id, com o nome (nulo se a pessoa foi eliminada). Só conta: nada daqui lê texto, nível ou devolutiva (D55).
+ */
+export function discursivasDoLote({ alunosDoLote, discursivas, escritas, ultimas, nomes }: DadosDasDiscursivas): DiscursivasDaTela {
+  const doLote = new Set(alunosDoLote)
+  const escritasDoLote = escritas.filter(({ alunoId }) => doLote.has(alunoId))
+  const corrigidas = new Set(ultimas.map(({ alunoId, numero }) => chaveDaResposta(alunoId, numero)))
+  const ids = [...new Set(ultimas.map(({ corrigidaPor }) => corrigidaPor))].sort()
+  return {
+    corrigidas: escritasDoLote.filter(({ alunoId, numero }) => corrigidas.has(chaveDaResposta(alunoId, numero))).length,
+    emBranco: doLote.size * discursivas - escritasDoLote.length,
+    cega: ultimas.length > 0 && ultimas.every(({ cega }) => cega),
+    corrigidasPor: ids.map((id) => ({ id, nome: nomes.get(id) ?? null })),
+  }
+}
+
+/** A mesma contagem como o registro da validação a guarda: quem corrigiu só pelo id (como o aluno do destaque). */
+export function discursivasApresentadas({ corrigidasPor, ...contagem }: DiscursivasDaTela): DiscursivasApresentadas {
+  return { ...contagem, corrigidasPor: corrigidasPor.map(({ id }) => id) }
 }
 
 /** Uma questão cujo gabarito mudou entre o que o lote toma por base e o gabarito dele: de qual alternativa (`de`) para qual (`para`). */

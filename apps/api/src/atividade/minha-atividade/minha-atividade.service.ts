@@ -17,7 +17,9 @@ import {
   type ResponderQuestaoRequest,
   type AtividadeEnviadaResponse,
   type ConteudoDeAtividade,
+  type Discursiva,
   type DiscursivaDaProva,
+  type DiscursivaDoDiagnostico,
   type MeuDiagnosticoResponse,
   type ModoDaAplicacao,
   type MinhasAtividadesResponse,
@@ -115,6 +117,12 @@ function paraATela(lida: MinhaAtividadeLida, vencida: boolean, enviadaEm: Date |
     janela: janelaDaProva(lida.abreEm, lida.fechaEm),
     duracaoMin: lida.duracaoMin === null ? null : duracaoDoAlunoEmMinutos(lida.duracaoMin, lida.percentual),
   }
+}
+
+/** Quem corrigiu, como o aluno lê: o nome, ou nada se a pessoa foi eliminada (o `corrigida_por` fica sem FK, e o id não acha ninguém). */
+function quemCorrigiu(nomes: ReadonlyMap<string, string>, id: string): { nome: string } | null {
+  const nome = nomes.get(id)
+  return nome === undefined ? null : { nome }
 }
 
 /**
@@ -388,12 +396,36 @@ export class MinhaAtividadeService {
     })
   }
 
+  async #discursivas(id: string, objetivas: number, discursivas: readonly Discursiva[], atividades: MinhaAtividadeRepository): Promise<DiscursivaDoDiagnostico[]> {
+    // As duas leituras da própria aluna são independentes: uma ida ao banco só de espera no caminho dela. O nome de quem corrigiu depende da segunda e vem depois.
+    const [escritos, aprovadas] = await Promise.all([atividades.textosDoDiagnostico(id), atividades.correcoesAprovadasDasDiscursivas(id)])
+    const nomes = await atividades.nomesDeQuemCorrigiu([...new Set(aprovadas.map(({ corrigidaPor }) => corrigidaPor))])
+    const textos = new Map(escritos.map((texto) => [texto.numero, texto]))
+    const corrigidas = new Map(aprovadas.map((correcao) => [correcao.numero, correcao]))
+    return discursivas.map((discursiva, indice) => {
+      const numero = objetivas + indice + 1
+      const texto = textos.get(numero)
+      const corrigida = corrigidas.get(numero)
+      return {
+        numero,
+        formato: discursiva.formato,
+        enunciado: discursiva.enunciado,
+        ...(discursiva.genero === undefined ? {} : { genero: discursiva.genero }),
+        ...(discursiva.textoMotivador === undefined ? {} : { textoMotivador: discursiva.textoMotivador }),
+        rubrica: discursiva.rubrica,
+        texto: texto?.texto ?? '',
+        emBranco: texto?.escrita !== true,
+        correcao: corrigida === undefined ? null : { niveis: corrigida.niveis, devolutiva: corrigida.devolutiva, corrigidaPor: quemCorrigiu(nomes, corrigida.corrigidaPor) },
+      }
+    })
+  }
+
   async meuDiagnostico(id: string): Promise<MeuDiagnosticoResponse> {
     const atividades = new MinhaAtividadeRepository(this.banco)
     const diagnostico = await atividades.diagnostico(id)
     // Sem lote aprovado, a resposta é a do inexistente: nada confirma que há correção esperando.
     if (diagnostico === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
-    const { questoes } = conteudoDeAtividadeSchema.parse(diagnostico.conteudo)
+    const { questoes, discursivas } = conteudoDeAtividadeSchema.parse(diagnostico.conteudo)
     // O gabarito do aluno é o do lote que ele lê (`gabaritoDoLote`), nunca o efetivo: um recorrigido pendente não muda nada para ele até a aprovação.
     const doArtefato = gabaritoDoArtefato(questoes)
     const gabaritos = gabaritoDoLote(diagnostico.gabarito, doArtefato)
@@ -406,6 +438,8 @@ export class MinhaAtividadeService {
     // A anulada da prova no papel não tem letra, como o branco: o que a separa dele é a linha (`anulada: true`), e ela conta como errada.
     const anuladas = new Set(anuladasDaAplicacao)
     const habilidades = habilidadesDaAtividade(questoes)
+    // As discursivas na última versão **aprovada** (RF17): o texto dele, a rubrica, o nível de cada critério e a devolutiva, assinados por quem corrigiu. Nenhum total, soma, média nem percentual (D46, D55).
+    const discursivasDoAluno = discursivas === undefined ? undefined : await this.#discursivas(id, questoes.length, discursivas, atividades)
     return meuDiagnosticoResponseSchema.parse({
       atividadeAplicadaId: id,
       titulo: diagnostico.titulo,
@@ -436,6 +470,7 @@ export class MinhaAtividadeService {
           ...(contestacao === undefined ? {} : { contestacao: contestacaoParaOAluno(contestacao, gabarito, efetivo[indice]) }),
         }
       }),
+      ...(discursivasDoAluno === undefined ? {} : { discursivas: discursivasDoAluno }),
       aprovadoPor: diagnostico.nomeDeQuemAprovou === null ? null : { nome: diagnostico.nomeDeQuemAprovou },
       aprovadoEm: diagnostico.aprovadoEm.toISOString(),
     })

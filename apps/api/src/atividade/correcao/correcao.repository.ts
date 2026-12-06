@@ -18,7 +18,7 @@ import {
   type ModoDaAplicacao,
 } from '@educa/core'
 import type { DestaquesAbertos, CorrecaoDoLoteResponse, DiagnosticoGravado, EstadoDeEntrega, LoteApresentado, MotivoDeDestaque } from '@educa/shared'
-import { and, asc, eq, isNull, notExists, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, notExists, sql, type SQL } from 'drizzle-orm'
 import { InvariantException } from '@educa/shared'
 import { comVinculoConfirmadoDoProfessor, disciplinaDaEntrega } from '../../assistente/turma-do-professor.repository.js'
 import { alunosDaTurma } from '../atividade-aplicada/atividade-aplicada.repository.js'
@@ -66,6 +66,20 @@ export interface CorrecaoLida {
    * registro da validação nem para o resumo: é fato do professor da turma, sem consequência (D88).
    */
   readonly saidasDaAba: number
+}
+
+/** Uma resposta escrita de um aluno da aplicação: só quem e qual, nunca o texto (o `apresentado` só conta). */
+export interface EscritaDaAplicacao {
+  readonly alunoId: string
+  readonly numero: number
+}
+
+/** A versão mais nova da correção de uma resposta, no que as contagens do `apresentado` leem: quem corrigiu e se o nome estava escondido. Nenhum nível, nenhuma devolutiva. */
+export interface UltimaCorrecaoDiscursiva {
+  readonly alunoId: string
+  readonly numero: number
+  readonly cega: boolean
+  readonly corrigidaPor: string
 }
 
 /** O lote que o recorrigido substitui, no que a comparação precisa: o estado (aprovado até a decisão, substituído depois dela) e o gabarito com que foi corrigido. */
@@ -244,6 +258,56 @@ export class CorrecaoRepository {
   async discursivasPendentes(atividadeAplicadaId: string, numeros: readonly number[]): Promise<DiscursivasPendentes> {
     const contagens = new Map((await this.consultaDasPendentes(atividadeAplicadaId)).map(({ numero, quantas }) => [numero, quantas]))
     return Object.fromEntries(numeros.map((numero) => [String(numero), contagens.get(numero) ?? 0]))
+  }
+
+  /**
+   * As respostas **escritas** (`discursivaEscrita`) da aplicação, só o aluno e o número: é a base das contagens de `apresentado.discursivas`. Uma tabela só, pelo prefixo `(escola, ano, aplicação)` do índice `resposta_discursiva_uma_por_numero`
+   * (regra 80, item 8): quem é do lote é o service que decide, cruzando em memória com os alunos de `correcoesDoLote`. Não confere quem pede: o service chama depois de achar o lote no alcance.
+   */
+  async escritasDaAplicacao(atividadeAplicadaId: string): Promise<EscritaDaAplicacao[]> {
+    return this.banco
+      .select({ alunoId: respostaDiscursiva.alunoId, numero: respostaDiscursiva.numero })
+      .from(respostaDiscursiva)
+      .where(and(eq(respostaDiscursiva.escolaId, requireEscolaId()), eq(respostaDiscursiva.anoLetivoId, requireAnoEmCurso()), eq(respostaDiscursiva.atividadeAplicadaId, atividadeAplicadaId), discursivaEscrita))
+  }
+
+  /** A versão mais nova (aprovada ou pendente) da correção de cada resposta da aplicação, a que o aluno passa a ler quando o lote é aprovado. Não confere quem pede. */
+  async ultimasCorrecoesDiscursivas(atividadeAplicadaId: string): Promise<UltimaCorrecaoDiscursiva[]> {
+    return this.banco
+      .selectDistinctOn([correcaoDiscursiva.alunoId, correcaoDiscursiva.numero], { alunoId: correcaoDiscursiva.alunoId, numero: correcaoDiscursiva.numero, cega: correcaoDiscursiva.cega, corrigidaPor: correcaoDiscursiva.corrigidaPor })
+      .from(correcaoDiscursiva)
+      .where(and(eq(correcaoDiscursiva.escolaId, requireEscolaId()), eq(correcaoDiscursiva.anoLetivoId, requireAnoEmCurso()), eq(correcaoDiscursiva.atividadeAplicadaId, atividadeAplicadaId)))
+      .orderBy(asc(correcaoDiscursiva.alunoId), asc(correcaoDiscursiva.numero), sql`${correcaoDiscursiva.versao} desc`)
+  }
+
+  /** O nome de cada pessoa que corrigiu, pelo id; quem foi eliminado não vem (o id fica, sem nome). Lista vazia não lê nada. */
+  async nomesDe(usuarioIds: readonly string[]): Promise<Map<string, string>> {
+    if (usuarioIds.length === 0) return new Map()
+    const linhas = await this.banco
+      .select({ id: usuario.id, nome: usuario.nome })
+      .from(usuario)
+      .where(and(eq(usuario.escolaId, requireEscolaId()), inArray(usuario.id, [...usuarioIds])))
+    return new Map(linhas.map(({ id, nome }) => [id, nome]))
+  }
+
+  /**
+   * Marca como aprovadas as versões **pendentes** da aplicação, com a validação do lote e a hora do banco, na transação da aprovação. O `aprovada_em is null` é o que deixa a versão já aprovada (a de um lote anterior, que o recorrigido substitui) com a
+   * `validacao_id` dela. O gatilho `correcao_discursiva_aprovada_imutavel` só recusa o `update` da que já estava aprovada. Devolve quantas marcou. Não confere quem pede: o service chama com o lote já achado no alcance e travado.
+   */
+  async aprovarDiscursivas(atividadeAplicadaId: string, validacaoId: string): Promise<number> {
+    const marcadas = await this.banco
+      .update(correcaoDiscursiva)
+      .set({ aprovadaEm: sql`now()`, validacaoId })
+      .where(
+        and(
+          eq(correcaoDiscursiva.escolaId, requireEscolaId()),
+          eq(correcaoDiscursiva.anoLetivoId, requireAnoEmCurso()),
+          eq(correcaoDiscursiva.atividadeAplicadaId, atividadeAplicadaId),
+          isNull(correcaoDiscursiva.aprovadaEm),
+        ),
+      )
+      .returning({ id: correcaoDiscursiva.id })
+    return marcadas.length
   }
 
   /**

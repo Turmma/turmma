@@ -9,6 +9,8 @@ import {
   loteAprovadoResponseSchema,
   InvariantException,
   type DestaquesAbertos,
+  type DiscursivasDaTela,
+  type DiscursivasPendentes,
   type LoteApresentado,
   type OrigemDaCorrecao,
   type QuestaoObjetiva,
@@ -20,9 +22,12 @@ import {
 import { ContestacaoRepository } from '../contestacao/contestacao.repository.js'
 import { CorrecaoRepository, type CorrecaoLida, type LoteLido, type ValidacaoLida } from './correcao.repository.js'
 import type { LoteReadMarker } from './lote-read-marker.js'
-import { alunosQueMudaram, loteApresentado, marcaDoApresentado, recorrecaoApresentada, questoesRecorrigidas, ultimaCorrecaoDaQuestao, type Recorrecao } from './lote.js'
+import { alunosQueMudaram, discursivasApresentadas, discursivasDoLote, loteApresentado, marcaDoApresentado, recorrecaoApresentada, questoesRecorrigidas, ultimaCorrecaoDaQuestao, type Recorrecao } from './lote.js'
 
 const registro = new AuditoriaRecorder()
+
+/** Sem discursiva pendente: a atividade sem discursiva não tem o que esperar, e a com discursiva só libera a aprovação com todas as contagens em zero. */
+const nenhumaDiscursivaPendente = (pendentes: DiscursivasPendentes | undefined): boolean => pendentes === undefined || Object.values(pendentes).every((quantas) => quantas === 0)
 
 /** O lote como o servidor o monta, das linhas de `correcao`: as correções, com o nome, e o que a validação guarda. */
 interface LoteMontado {
@@ -37,6 +42,8 @@ interface LoteMontado {
   readonly recorrecao: Recorrecao | undefined
   /** As correções do gabarito da aplicação, com quem as fez e quando: de onde a tela tira o autor da recorreção. */
   readonly correcoesDoGabarito: readonly CorrecaoDoGabaritoComAutor[]
+  /** Só a atividade com discursiva: as contagens que o diálogo de aprovar mostra e que o registro da validação guarda (só com o id de quem corrigiu). */
+  readonly discursivas: DiscursivasDaTela | undefined
 }
 
 /**
@@ -147,6 +154,7 @@ export class CorrecaoService {
     // A origem das respostas só existe na prova no papel (RF16): a online não tem, e o registro dela fica como era.
     const origens = lote.modo === 'papel_foto' ? await objetivas.origemPorAluno(lote.atividadeAplicadaId) : undefined
     const recorrecao = await this.#recorrecao(correcoes, lote, doArtefato, doLote)
+    const discursivas = await this.#discursivas(correcoes, lote, doLote.map(({ alunoId }) => alunoId))
     return {
       questoes,
       gabaritoDesatualizado: gabaritoDesatualizado(lote.estado, lote.gabarito, doArtefato, registros),
@@ -159,11 +167,37 @@ export class CorrecaoService {
         saidaDaAbaMostrada: mostraASaidaDaAba(lote),
         ...(origens === undefined ? {} : { origens }),
         ...(recorrecao === undefined ? {} : { recorrecao: recorrecaoApresentada(recorrecao) }),
+        ...(discursivas === undefined ? {} : { discursivas: discursivasApresentadas(discursivas) }),
       }),
       origens,
       recorrecao,
       correcoesDoGabarito: registros,
+      discursivas,
     }
+  }
+
+  /**
+   * As contagens das discursivas (RF15), das linhas de `correcao_discursiva` e de `resposta_discursiva`, **a mesma conta** para o `GET …/correcao` e para o que a validação guarda. Só a atividade com discursiva as tem. Lê a versão mais nova de cada
+   * resposta, aprovada ou pendente: é o que o aluno passa a ler quando o lote é aprovado. Só conta; nenhum texto, nível ou devolutiva sai daqui (D55).
+   */
+  async #discursivas(correcoes: CorrecaoRepository, lote: LoteLido, alunosDoLote: readonly string[]): Promise<DiscursivasDaTela | undefined> {
+    const { discursivas } = conteudoDeAtividadeSchema.parse(lote.conteudo)
+    if (discursivas === undefined) return undefined
+    const escritas = await correcoes.escritasDaAplicacao(lote.atividadeAplicadaId)
+    const ultimas = await correcoes.ultimasCorrecoesDiscursivas(lote.atividadeAplicadaId)
+    const nomes = await correcoes.nomesDe([...new Set(ultimas.map(({ corrigidaPor }) => corrigidaPor))])
+    return discursivasDoLote({ alunosDoLote, discursivas: discursivas.length, escritas, ultimas, nomes })
+  }
+
+  /** Só a atividade com discursiva (RF11): quantas respostas esperam o professor em cada uma, pelo número dela, que vem depois das objetivas. */
+  async #pendentesPorDiscursiva(correcoes: CorrecaoRepository, lote: LoteLido): Promise<DiscursivasPendentes | undefined> {
+    const { questoes, discursivas } = conteudoDeAtividadeSchema.parse(lote.conteudo)
+    return discursivas === undefined ? undefined : correcoes.discursivasPendentes(lote.atividadeAplicadaId, discursivas.map((_, indice) => questoes.length + indice + 1))
+  }
+
+  /** Quantas respostas escritas da aplicação ainda esperam a correção do professor, somadas as discursivas. Zero é o que libera a aprovação. */
+  async #discursivasPendentes(correcoes: CorrecaoRepository, atividadeAplicadaId: string): Promise<number> {
+    return (await correcoes.consultaDasPendentes(atividadeAplicadaId)).reduce((soma, { quantas }) => soma + quantas, 0)
   }
 
   /**
@@ -207,10 +241,7 @@ export class CorrecaoService {
     const destaquesAbertos = destaques.filter((destaque) => destaque.destaqueAbertoEm !== null).length
     // Só as desta aplicação, só as abertas, só a contagem por questão: o aluno e a alternativa estão em `GET …/contestacoes`.
     const contestacoesAbertas = await new ContestacaoRepository(this.banco).abertasPorQuestao(lote.atividadeAplicadaId)
-    // Só a atividade com discursiva (RF11): o número de cada uma vem depois das objetivas.
-    const { questoes, discursivas } = conteudoDeAtividadeSchema.parse(lote.conteudo)
-    const discursivasPendentes =
-      discursivas === undefined ? undefined : await correcoes.discursivasPendentes(lote.atividadeAplicadaId, discursivas.map((_, indice) => questoes.length + indice + 1))
+    const discursivasPendentes = await this.#pendentesPorDiscursiva(correcoes, lote)
     const resposta = correcaoDoLoteResponseSchema.parse({
       atividadeAplicadaId: lote.atividadeAplicadaId,
       titulo: lote.titulo,
@@ -219,12 +250,13 @@ export class CorrecaoService {
       destaques: destaques.map((destaque) => destaqueParaATela(destaque, mostraASaidaDaAba(lote), montado.origens)),
       outras: montado.correcoes.filter((correcao) => correcao.destaques.length === 0).map((correcao) => correcaoDoAluno(correcao, mostraASaidaDaAba(lote), montado.origens)),
       destaquesAbertos,
-      podeAprovar: lote.estado === 'pendente' && destaquesAbertos === destaques.length,
+      podeAprovar: lote.estado === 'pendente' && destaquesAbertos === destaques.length && nenhumaDiscursivaPendente(discursivasPendentes),
       validacao: validacao === undefined ? null : validacaoParaATela(validacao),
       gabaritoDesatualizado: montado.gabaritoDesatualizado,
       ...(montado.recorrecao === undefined ? {} : { recorrecao: this.#recorrecaoDaTela(montado, montado.recorrecao) }),
       contestacoesAbertas,
       ...(discursivasPendentes === undefined ? {} : { discursivasPendentes }),
+      ...(montado.discursivas === undefined ? {} : { discursivas: montado.discursivas }),
     })
     // Só o lote pendente tem aprovação pela frente; e só depois de a resposta estar montada e válida a leitura conta.
     if (lote.estado === 'pendente') await this.leitura.registrar(lote.entregaId, marcaDoApresentado(montado.apresentado))
@@ -276,6 +308,8 @@ export class CorrecaoService {
       if (lote.estado !== 'pendente') throw new DomainException(ErrorCode.ENTREGA_JA_DECIDIDA)
       // Lida na própria transação, para não pedir outra conexão com o lote travado. Só vê a suspensão já confirmada quando a consulta roda: gravar a suspensão não disputa a trava do lote, e a que chega depois daqui não segura esta aprovação.
       await exigirFuncaoAtiva(new SuspensaoRepository(tx), 'correcao_de_objetiva')
+      // Conferido **depois** das duas travas (a aplicação em `for key share`, o lote em `for update`): a correção em curso, que segura a aplicação em `for update`, já terminou, e a que chega depois espera esta aprovação. Nada se grava antes disto.
+      if ((await this.#discursivasPendentes(correcoes, lote.atividadeAplicadaId)) > 0) throw new DomainException(ErrorCode.DISCURSIVAS_PENDENTES)
 
       const montado = await this.#build(tx, correcoes, lote)
       // Validação efetiva (D56): quem aprova leu a correção deste lote, e leu o que vai ficar registrado como apresentado.
@@ -289,6 +323,8 @@ export class CorrecaoService {
 
       const validacaoId = await correcoes.saveValidacao(lote, loteApresentadoSchema.parse(montado.apresentado), destaquesAbertosSchema.parse(aberto))
       await this.#substituirOAprovado(correcoes, lote)
+      // As versões pendentes das discursivas viram aprovadas **na mesma transação** da validação, com o id dela: a aprovada que um lote anterior já tinha segue com a `validacao_id` dela.
+      await correcoes.aprovarDiscursivas(lote.atividadeAplicadaId, validacaoId)
       if (!(await correcoes.aprovar(entregaId))) throw new DomainException(ErrorCode.ENTREGA_JA_DECIDIDA)
       await registro.save(tx, 'lote.aprovado', {
         entidadeId: entregaId,
