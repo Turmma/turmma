@@ -10,6 +10,7 @@ import { lancarLote } from '../../test/escola-tutor.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../test/sessao.fixture.js'
 import { AtividadeAplicadaRepository } from './atividade-aplicada/atividade-aplicada.repository.js'
 import { CorrecaoRepository } from './correcao/correcao.repository.js'
+import { AtencaoRepository } from './atencao/atencao.repository.js'
 import { DesempenhoRepository } from './desempenho/desempenho.repository.js'
 import { MinhaAtividadeRepository } from './minha-atividade/minha-atividade.repository.js'
 
@@ -276,7 +277,7 @@ describe('isolamento da atividade e da correção', () => {
         'turma da escola': () => new DesempenhoRepository(banco).turmaDaEscola(a.turma),
         'disciplinas da professora': () => new DesempenhoRepository(banco).disciplinasDaProfessora(a.turma),
         'lotes aprovados': () => new DesempenhoRepository(banco).lotesAprovados(a.turma, 'todas'),
-        'acertos por aluno': () => new DesempenhoRepository(banco).acertosPorAlunoEHabilidade(a.turma, 'todas'),
+        'acertos por aluno': () => new AtencaoRepository(banco).acertosPorAlunoEHabilidade(a.turma, 'todas'),
         'descrições das habilidades': () => new DesempenhoRepository(banco).descricoesDasHabilidades(a.turma, 'todas'),
         'alunos da turma': () => new DesempenhoRepository(banco).alunos(a.turma),
       }
@@ -326,7 +327,7 @@ describe('isolamento da atividade e da correção', () => {
         'turma da escola': () => new DesempenhoRepository(banco).turmaDaEscola(anterior.turmaId),
         'disciplinas da professora': () => new DesempenhoRepository(banco).disciplinasDaProfessora(anterior.turmaId),
         'lotes aprovados': () => new DesempenhoRepository(banco).lotesAprovados(anterior.turmaId, 'todas'),
-        'acertos por aluno': () => new DesempenhoRepository(banco).acertosPorAlunoEHabilidade(anterior.turmaId, 'todas'),
+        'acertos por aluno': () => new AtencaoRepository(banco).acertosPorAlunoEHabilidade(anterior.turmaId, 'todas'),
         'descrições das habilidades': () => new DesempenhoRepository(banco).descricoesDasHabilidades(anterior.turmaId, 'todas'),
         'alunos da turma': () => new DesempenhoRepository(banco).alunos(anterior.turmaId),
       }

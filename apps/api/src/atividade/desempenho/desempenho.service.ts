@@ -1,5 +1,6 @@
 import { DomainException, AuditoriaRecorder, requestSessao, type Database } from '@educa/core'
 import { alcanceDe, ErrorCode, desempenhoDaTurmaResponseSchema, MAXIMO_DE_HABILIDADES_NO_DESEMPENHO, type DesempenhoDaTurmaQuery, type DesempenhoDaTurmaResponse } from '@educa/shared'
+import { AtencaoRepository } from '../atencao/atencao.repository.js'
 import { DesempenhoRepository, type DisciplinasDaLeitura } from './desempenho.repository.js'
 
 const registro = new AuditoriaRecorder()
@@ -31,6 +32,7 @@ export class DesempenhoService {
     if (!nominalAuditado && alcance !== 'turma_vinculada') throw new DomainException(ErrorCode.NAO_ENCONTRADO)
     if (nominalAuditado && finalidade === undefined) throw new DomainException(ErrorCode.ENTRADA_INVALIDA)
 
+    // `repeatable read`: o acerto sai de quatro leituras (`AtencaoRepository.acertos`), e elas e a contagem dos lotes são do mesmo instante. Não é `read only` porque a leitura da coordenação grava a auditoria aqui dentro.
     const resposta = await this.banco.transaction(async (tx) => {
       const desempenho = new DesempenhoRepository(tx)
       let disciplinas: DisciplinasDaLeitura
@@ -44,7 +46,7 @@ export class DesempenhoService {
 
       const lotesAprovados = await desempenho.lotesAprovados(turmaId, disciplinas)
       const alunos = await desempenho.alunos(turmaId)
-      const acertos = lotesAprovados === 0 ? [] : await desempenho.acertosPorAlunoEHabilidade(turmaId, disciplinas)
+      const acertos = lotesAprovados === 0 ? [] : await new AtencaoRepository(tx).acertosPorAlunoEHabilidade(turmaId, disciplinas)
       const descricoes = lotesAprovados === 0 ? new Map<string, string>() : await desempenho.descricoesDasHabilidades(turmaId, disciplinas)
 
       // `null` é a questão sem habilidade da BNCC (classificacao-bncc, 10.0): a linha dela fica à parte, sem código nem descrição inventados e nunca somada à de uma habilidade.
@@ -84,7 +86,7 @@ export class DesempenhoService {
         await registro.save(tx, 'turma.desempenho_lido', { entidadeId: turmaId, depois: { quantidade: montada.alunos.length, lotesAprovados }, finalidade })
       }
       return montada
-    })
+    }, { isolationLevel: 'repeatable read' })
     return desempenhoDaTurmaResponseSchema.parse(resposta)
   }
 }

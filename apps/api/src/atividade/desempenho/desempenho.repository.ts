@@ -1,19 +1,10 @@
-import { artefato, atividadeAplicada, BnccRepository, correcao, entrega, requireAnoEmCurso, requireEscolaId, requestSessao, turma, usuario, vinculo, type Database, type DatabaseTransaction } from '@educa/core'
+import { artefato, atividadeAplicada, BnccRepository, entrega, requireAnoEmCurso, requireEscolaId, requestSessao, turma, usuario, vinculo, type Database, type DatabaseTransaction } from '@educa/core'
 import { MAXIMO_DE_ALUNOS_NO_DESEMPENHO } from '@educa/shared'
 import { and, asc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm'
 import { descricoesDoDiagnostico } from '../../material/habilidades-do-recorte.js'
 
 /** De que disciplinas a leitura é: todas as da turma (coordenação), ou só as que a professora leciona nela. */
 export type DisciplinasDaLeitura = 'todas' | readonly string[]
-
-/** O acerto somado de um aluno numa habilidade, nos lotes aprovados da turma. */
-export interface AcertoDoAlunoNaHabilidade {
-  readonly alunoId: string
-  /** `null` é a questão sem habilidade da BNCC (classificacao-bncc, 10.0): a contagem dela é uma linha à parte. */
-  readonly codigo: string | null
-  readonly acertos: number
-  readonly total: number
-}
 
 const lotesAprovadosDaTurma = (turmaId: string, disciplinas: DisciplinasDaLeitura): SQL | undefined =>
   and(
@@ -32,7 +23,7 @@ const artefatoDaAplicacao = and(eq(artefato.escolaId, atividadeAplicada.escolaId
 /**
  * O desempenho da turma (D34, D45, D46): acerto por habilidade, **só de lote `aprovada`**, na escola e no ano letivo do
  * contexto. Quem pode ler é decidido antes, por `turmaDaEscola` (coordenação) ou `disciplinasDaProfessora`; as leituras
- * de dado recebem as disciplinas e não conferem quem pede.
+ * de dado recebem as disciplinas e não conferem quem pede. O acerto por aluno e habilidade é lido por `AtencaoRepository.acertosPorAlunoEHabilidade`.
  */
 export class DesempenhoRepository {
   constructor(private readonly banco: Database | DatabaseTransaction) {}
@@ -67,7 +58,10 @@ export class DesempenhoRepository {
     return linhas.flatMap((linha) => linha.disciplinaId ?? [])
   }
 
-  /** Quantos lotes aprovados a turma tem, nas disciplinas da leitura. */
+  /**
+   * Quantos lotes aprovados a turma tem, nas disciplinas da leitura. Aqui o lote é o de `tipo = 'lote_de_correcao'`; na soma do acerto (`AtencaoRepository.acertos`), é a entrega com `atividade_aplicada_id`. As duas coincidem pelo check
+   * `entrega_alvo_do_tipo`: quem o mudar acerta as duas, ou a contagem, que decide se o acerto é lido, diverge da soma.
+   */
   async lotesAprovados(turmaId: string, disciplinas: DisciplinasDaLeitura): Promise<number> {
     const [linha] = await this.banco
       .select({ total: sql<number>`count(*)::int` })
@@ -76,20 +70,6 @@ export class DesempenhoRepository {
       .innerJoin(artefato, artefatoDaAplicacao)
       .where(lotesAprovadosDaTurma(turmaId, disciplinas))
     return linha?.total ?? 0
-  }
-
-  /** O acerto de cada aluno em cada habilidade, somado nos lotes aprovados: o `jsonb` do diagnóstico aberto em linhas e somado no banco. */
-  acertosPorAlunoEHabilidade(turmaId: string, disciplinas: DisciplinasDaLeitura): Promise<AcertoDoAlunoNaHabilidade[]> {
-    const habilidade = sql`jsonb_to_recordset(${correcao.porHabilidade}) as habilidade(codigo text, acertos int, total int)`
-    return this.banco
-      .select({ alunoId: correcao.alunoId, codigo: sql<string | null>`habilidade.codigo`, acertos: sql<number>`sum(habilidade.acertos)::int`, total: sql<number>`sum(habilidade.total)::int` })
-      .from(entrega)
-      .innerJoin(atividadeAplicada, aplicacaoDaEntrega)
-      .innerJoin(artefato, artefatoDaAplicacao)
-      .innerJoin(correcao, and(eq(correcao.escolaId, entrega.escolaId), eq(correcao.anoLetivoId, entrega.anoLetivoId), eq(correcao.entregaId, entrega.id)))
-      .crossJoinLateral(habilidade)
-      .where(lotesAprovadosDaTurma(turmaId, disciplinas))
-      .groupBy(correcao.alunoId, sql`habilidade.codigo`)
   }
 
   /** A descrição de cada habilidade que aparece nas atividades dos lotes aprovados, pelo código: a de `habilidade_bncc`, e não a que o conteúdo da questão guarda (`descricoesDoDiagnostico`). */
