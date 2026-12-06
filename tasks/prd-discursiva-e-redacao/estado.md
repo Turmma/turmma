@@ -1,9 +1,9 @@
 # Estado da execução — discursiva-e-redacao
 
 ## Agora
-- **Espero:** o `RELATÓRIO` do `Implementador 2` (L2, tarefa 5.0, grande, 1ª tentativa, partida às 23:22) e o do `Implementador` (L1, tarefa 11.0, partida às 00:50, 1ª tentativa, com a resposta (a) da parada de 21:08 na observação).
-- **Devo ainda:** ler a esteira de `3e99d2e`. No fechamento, levar ao Joaquim o pedido do infra-guardian: uma tarefa com data para `AnalistaRepository.acertosPorRecorte` (34,6 s com a escola fora da estatística; prazo de 2 s), antes do cenário de carga. Já está no TODO.
-- **Base:** `spec/discursiva-e-redacao` em `3e99d2e7` (encontro da 3.0; antes `124fc900`, encontro da 4.0; antes `b9cfd5bc`, encontro da 2.0; antes `8a07cf7f`, encontro da M3; `99cb1832`, encontro da 1.0; `b12effec`, encontro da M2; `0669b3e3`, decisão do Joaquim: sem corte, 15 tarefas; encontro da M1 `21e229d9`; tarefas `c3317b36`; PRD `305e326a`, Tech Spec `1698bdf4`, revisão da spec `363e1251`)
+- **Espero:** o `RELATÓRIO` do `Implementador` (L1, tarefa 11.0, partida às 00:50, 1ª tentativa, com a resposta (a) da parada de 21:08 na observação) e o do `Implementador 2` (L2, tarefa 6.0, pequena, 1ª tentativa, partida às 02:05).
+- **Devo ainda:** no fechamento, levar ao Joaquim o pedido do infra-guardian: uma tarefa com data para `AnalistaRepository.acertosPorRecorte` (34,6 s com a escola fora da estatística; prazo de 2 s), antes do cenário de carga. Já está no TODO. No fechamento, levar ao `TODO.md` o que o relatório da 5.0 disse e não está escrito em lugar nenhum: texto com byte NUL (`\u0000`) no `PUT` da discursiva e da redação dá 500, porque o Postgres recusa o NUL em `text`; tratar na entrada (400 tipado ou tirar o NUL), com teste (dono: Implementador; regra 80, nenhuma resposta de prova se perde). A corrida de registro da carga em redação (a da 5.0 foi ensaio, com a máquina em uso; WAL 179 MB contra 205 MB) já está no TODO, dono Orquestrador.
+- **Base:** `spec/discursiva-e-redacao` em `cdb6d7ee` (encontro da 5.0; antes `3e99d2e7`, encontro da 3.0; `124fc900`, encontro da 4.0; `b9cfd5bc`, encontro da 2.0; `8a07cf7f`, encontro da M3; `99cb1832`, encontro da 1.0; `b12effec`, encontro da M2; `0669b3e3`, decisão do Joaquim: sem corte, 15 tarefas; encontro da M1 `21e229d9`; tarefas `c3317b36`; PRD `305e326a`, Tech Spec `1698bdf4`, revisão da spec `363e1251`)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -15,6 +15,7 @@
 | 2.0 (L1) | `8479d9cf` | Sonnet | 2 (os sete revisores aprovaram na 2ª) | encontro em `b9cfd5bc` às 21:05; esteira verde em `8a07cf7`; `Para o Joaquim:` virou a parada de 21:08 |
 | 4.0 (L2) | `fe2ed268` | Sonnet | 2 (test-engineer e revisor-geral aprovaram na 2ª; os quatro guardiões na 1ª) | encontro em `124fc900` às 23:20; esteira verde em `b9cfd5b` |
 | 3.0 (L1) | `824b35cb` | Sonnet | 2 (infra-guardian reprovou na 1ª e aprovou na 2ª; os outros cinco aprovaram nas duas) | portão caiu no teste da câmera, fora da tarefa: correção `teste-camera-aba-escondida` (`aba50d77`, sete revisores na 1ª–2ª) na L1 antes da retomada; encontro em `3e99d2e7` às 00:39; esteira verde em `124fc90`; TODO ganhou 13 linhas da 3.0 |
+| 5.0 (L2) | `28dca0e8` | Sonnet | 2 (os seis revisores aprovaram na 2ª) | encontro em `cdb6d7ee` às 02:04; esteira verde em `3e99d2e`; `Para o Joaquim:` sem decisão: a carga em redação (11 min, verde) foi ensaio, com a máquina em uso, e a corrida de registro já está no TODO (dono Orquestrador); o byte NUL que dá 500 vai ao TODO no fechamento ("Devo ainda") |
 
 ## Esperando o Joaquim
 ### 05/12 21:08 — F6c, linha `Para o Joaquim:` do relatório da 2.0 — RESPONDIDA (a)
