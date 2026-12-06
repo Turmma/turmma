@@ -19,6 +19,7 @@ const registro = new AuditoriaRecorder()
  * - **A segunda chamada no papel** (prova-no-papel, 9.0; RF18): a original no papel dá uma segunda chamada no papel, com o mesmo `modo`, as mesmas `versoes` e o mesmo embaralhamento, **versões sorteadas de novo** (as ordens da original não se reaproveitam; elas
  *   saem distintas entre si, como no aplicar) e **uma folha só para cada convocado**, na mesma transação. Quem tem tentativa na original (lida ou lançada à mão) não é convocado: a tentativa do papel nasce enviada (`envio = 'papel'`, e o check do banco exige `enviada_em`),
  *   então `quemEnviou` já a conta. No papel não há duração nem tempo adicional (o tempo é o da sala): o pedido que os traz é `ENTRADA_INVALIDA`, como no aplicar. O lote aprovado da original não muda: a segunda chamada é outra aplicação, com o lote dela.
+ * - **A discursiva** (discursiva-e-redacao; RF7, RF13): a segunda chamada herda da original se o aluno lê a rubrica e se a correção é cega. A semente da ordem cega não se herda: a aplicação nova nasce com a dela.
  * - **Duas ao mesmo tempo**: a segunda aberta por original é o índice único parcial do banco (`CONFLITO`), não uma leitura antes de gravar (regra 80, item 7). A auditoria
  *   `atividade.segunda_chamada_aplicada` leva só as contagens: nem os convocados nem o tempo adicional por aluno (regra 20, item 3; D35).
  */
@@ -67,6 +68,8 @@ export class SegundaChamadaService {
         segundaChamadaDe: original.id,
         modo: original.modo,
         versoes: original.versoes,
+        mostrarRubrica: original.mostrarRubrica,
+        correcaoCega: original.correcaoCega,
       })
       await aplicacoes.saveConvocados(id, convocados)
       if (original.modo === 'papel_foto') await prepararOPapel(aplicacoes, { id, alunoIds: convocados, questoes: alvo.questoes, versoes: versoesDoPapel(original.versoes), embaralhar: original.embaralhar }, this.sortear)

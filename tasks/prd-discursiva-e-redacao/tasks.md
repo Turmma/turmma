@@ -25,11 +25,11 @@
   - [x] 3.2 O artefato à mão sai sem o aviso "gerado por inteligência artificial"
   - [x] 3.3 Testes e a medida com 20 discursivas e rubricas 6 × 6
 
-- [ ] **4.0 — Aplicar com rubrica e correção cega, e a prova traz as discursivas**
-  - [ ] 4.1 `mostrarRubrica` e `correcaoCega` no aplicar, ligados por padrão; a segunda chamada herda, com semente própria
-  - [ ] 4.2 Papel com discursiva: `MODO_INVALIDO`
-  - [ ] 4.3 `GET :id/prova` com as discursivas (sem rubrica quando escondida) e o texto salvo
-  - [ ] 4.4 Testes: RF7, RF13 (padrões e herança), o isolamento
+- [x] **4.0 — Aplicar com rubrica e correção cega, e a prova traz as discursivas**
+  - [x] 4.1 `mostrarRubrica` e `correcaoCega` no aplicar, ligados por padrão; a segunda chamada herda, com semente própria
+  - [x] 4.2 Papel com discursiva: `MODO_INVALIDO`
+  - [x] 4.3 `GET :id/prova` com as discursivas (sem rubrica quando escondida) e o texto salvo
+  - [x] 4.4 Testes: RF7, RF13 (padrões e herança), o isolamento
 
 - [ ] **5.0 — O aluno grava o texto, e nada confirmado se perde**
   - [ ] 5.1 `PUT /v1/atividades-aplicadas/:id/discursivas/:numero`, com as travas de `responder` e a `sequencia`
