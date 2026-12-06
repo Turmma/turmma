@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { MedidorDeTeste } from '../../../tools/testes/metricas.ts'
 import { ArtefatoService, JANELA_DA_TROCA_DE_HABILIDADE_MS, TROCAS_POR_ESCOLA_NA_JANELA, TROCAS_POR_USUARIO_NA_JANELA } from '../src/artefato/artefato.service.js'
+import { ExportacaoDoPdf } from '../src/artefato/exportacao-do-pdf.js'
 import { IaRequestRateLimit } from '../src/assistente/ai-request-rate-limit.js'
 import { aplicarAtividade, alunosComSessao, conteudoDeTeste, criarAtividade, criarPlanoDeAula, criarVersaoAdaptada, encerrarAtividade, responderProva, rotasDaAtividade } from './atividade.fixture.js'
 import { comoPessoa, enviarMaterialDeDemonstracao, execucaoTerminada, montarEscolaComAssistente, vincularProfessor, zerarLimiteDePedidosDeIa, type EscolaComAssistente } from './escola-assistente.fixture.js'
@@ -106,7 +107,7 @@ describe('o professor troca a habilidade da questão no artefato dele', () => {
   /** Os services atrás do adaptador falso, com o agendador da bancada: o que o teste da adaptação usa para pedir e esperar a versão. */
   function adaptacao() {
     fila.comModelo(async (pedido) => ({ saida: (await fila.falso().generate(pedido as Parameters<LLMProvider['generate']>[0])).saida, medicao: {} }))
-    return new ArtefatoService(bancada.banco, fila.agendador(), api.app.get(IaRequestRateLimit))
+    return new ArtefatoService(bancada.banco, fila.agendador(), api.app.get(IaRequestRateLimit), api.app.get(ExportacaoDoPdf))
   }
 
   beforeAll(async () => {

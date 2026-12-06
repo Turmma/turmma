@@ -125,6 +125,8 @@ export const NOMES_NO_PROMETHEUS = {
   duracaoDoPdfDoPapel: ['prova_papel_pdf_duracao_seconds_bucket', 'prova_papel_pdf_duracao_seconds_count', 'prova_papel_pdf_duracao_seconds_sum'],
   atrasoDoPdfDoPapel: ['prova_papel_pdf_atraso_event_loop_seconds_bucket', 'prova_papel_pdf_atraso_event_loop_seconds_count', 'prova_papel_pdf_atraso_event_loop_seconds_sum'],
   recusaDoPdfDoPapel: ['prova_papel_pdf_recusa_total'],
+  duracaoDoPdfDoArtefato: ['artefato_pdf_duracao_seconds_bucket', 'artefato_pdf_duracao_seconds_count', 'artefato_pdf_duracao_seconds_sum'],
+  atrasoDoPdfDoArtefato: ['artefato_pdf_atraso_event_loop_seconds_bucket', 'artefato_pdf_atraso_event_loop_seconds_count', 'artefato_pdf_atraso_event_loop_seconds_sum'],
   leituraDaFolhaDoPapel: ['prova_papel_leitura_total'],
   duracaoDaCorrecaoDoGabarito: ['correcao_gabarito_duracao_seconds_bucket', 'correcao_gabarito_duracao_seconds_count', 'correcao_gabarito_duracao_seconds_sum'],
   aplicacoesRecorrigidas: ['correcao_gabarito_recorrigidas_total'],

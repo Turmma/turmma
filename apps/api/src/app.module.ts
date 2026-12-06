@@ -22,7 +22,7 @@ import {
 } from '@educa/core'
 import { Module, type DynamicModule } from '@nestjs/common'
 import { APP_GUARD, APP_INTERCEPTOR, DiscoveryModule, DiscoveryService, Reflector } from '@nestjs/core'
-import { ArtefatoModule } from './artefato/artefato.module.js'
+import { ArtefatoModule, type PdfDoArtefatoOptions } from './artefato/artefato.module.js'
 import { AssistenteModule } from './assistente/assistente.module.js'
 import { AtividadeModule } from './atividade/atividade.module.js'
 import type { PdfDoPapelOptions } from './atividade/prova-no-papel/prova-no-papel.module.js'
@@ -82,6 +82,8 @@ export interface AppModuleOptions {
   readonly sorteadorDaProva?: Sorteador
   /** O teto da instância e o gerador do PDF dos cadernos da prova no papel (prova-no-papel, 4.0), que o teste injeta. Nunca vêm do ambiente: o padrão é o da Tech Spec §7c. */
   readonly pdfDoPapel?: PdfDoPapelOptions
+  /** O teto da instância e o gerador do PDF do artefato (discursiva-e-redacao, 3.0), que o teste injeta. Nunca vêm do ambiente. */
+  readonly pdfDoArtefato?: PdfDoArtefatoOptions
 }
 
 @Module({})
@@ -126,7 +128,7 @@ export class AppModule {
         IaModule.forRoot({ ...(opcoes.medidor === undefined ? {} : { medidor: opcoes.medidor }), ...(opcoes.logger === undefined ? {} : { logger: opcoes.logger }) }),
         ComandosDeIaModule.forRoot(opcoes.medidor === undefined ? {} : { medidor: opcoes.medidor }),
         AssistenteModule.forRoot({ chaveContador: config.login.chaveContador, instancias: config.limite.instancias, logger: opcoes.logger ?? createLogger({ servico: 'api' }) }),
-        ArtefatoModule,
+        ArtefatoModule.forRoot({ instancias: config.limite.instancias, logger: opcoes.logger ?? createLogger({ servico: 'api' }), medidor: opcoes.medidor, pdf: opcoes.pdfDoArtefato }),
         EntregaModule,
         AtividadeModule.forRoot({
           logger: opcoes.logger ?? createLogger({ servico: 'api' }),

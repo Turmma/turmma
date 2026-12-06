@@ -29,6 +29,7 @@ import { IaRequestRateLimit } from '../assistente/ai-request-rate-limit.js'
 import { TrechoSearch } from '../material/trecho-search.js'
 import { ArtefatoRepository } from './artefato.repository.js'
 import { ArtefatoService } from './artefato.service.js'
+import { ExportacaoDoPdf } from './exportacao-do-pdf.js'
 import { DURACAO_PADRAO_DO_PLANO_DE_AULA_MIN } from './ferramentas.command.js'
 import { FerramentasService } from './ferramentas.service.js'
 import { AVISO_DE_IA_NO_PDF, AVISO_DE_IA_NO_RASCUNHO, MARCA_DE_RASCUNHO } from './pdf-do-artefato.js'
@@ -85,7 +86,7 @@ describe('ferramentas e artefato', () => {
     if (antesDeRodar !== undefined) void antesDeRodar.then(fila.segurar())
     const agendador = fila.agendador()
     const limite = api.app.get(IaRequestRateLimit)
-    return { ferramentas: new FerramentasService(bancada.banco, agendador, limite, api.app.get(TrechoSearch)), artefatos: new ArtefatoService(bancada.banco, agendador, limite) }
+    return { ferramentas: new FerramentasService(bancada.banco, agendador, limite, api.app.get(TrechoSearch)), artefatos: new ArtefatoService(bancada.banco, agendador, limite, api.app.get(ExportacaoDoPdf)) }
   }
   const falso = () => fila.falso()
 

@@ -1,7 +1,7 @@
 import { ALTERNATIVAS_POR_QUESTAO, InvariantException, geometriaDaFolha, type GeometriaDaFolha, type QuestaoDaProva } from '@educa/shared'
 import PDFDocument from 'pdfkit'
 import qrcode from 'qrcode-generator'
-import { AVISO_DE_IA_NO_PDF, COR_DO_TEXTO, estilosDoPdf, Folha as BlocosDaPagina, LETRAS, MARGEM, textoParaAFontePadrao, type Documento } from '../../artefato/pdf-do-artefato.js'
+import { AVISO_DE_IA_NO_PDF, cederOEventLoop, COR_DO_TEXTO, estilosDoPdf, Folha as BlocosDaPagina, LETRAS, MARGEM, textoParaAFontePadrao, type Ceder, type Documento } from '../../artefato/pdf-do-artefato.js'
 import { naOrdemDoAluno, type OrdemDaProva } from '../minha-atividade/ordem-da-prova.js'
 
 /**
@@ -20,9 +20,7 @@ import { naOrdemDoAluno, type OrdemDaProva } from '../minha-atividade/ordem-da-p
 const PONTOS_POR_MM = 72 / 25.4
 const pt = (mm: number): number => mm * PONTOS_POR_MM
 
-/** Cede o event loop: tudo o que já esperava a sua vez (outra requisição, o fim de um I/O) roda antes de o gerador seguir. */
-export type Ceder = () => Promise<void>
-export const cederOEventLoop: Ceder = () => new Promise((resolver) => setImmediate(resolver))
+export { cederOEventLoop, type Ceder }
 
 /** O que identifica a prova no papel: o título do artefato, a turma e o dia (já formatado). As questões são as originais, na ordem original. */
 export interface ProvaDosCadernos {

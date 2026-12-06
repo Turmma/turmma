@@ -9,6 +9,9 @@ interface VagasDoPdf {
 /** Ou as três vagas, ou o motivo da primeira recusa. */
 export type TentativaDeVagaDoPdf = { readonly vagas: VagasDoPdf } | { readonly motivo: MotivoDoPdfOcupado }
 
+/** Em quantos segundos o cliente tenta de novo, por motivo: o PDF do próprio usuário termina logo; o da escola e o da instância dependem dos outros. */
+export const ESPERA_DO_PDF_OCUPADO_SEGUNDOS: Readonly<Record<MotivoDoPdfOcupado, number>> = { usuario: 5, escola: 15, instancia: 10 }
+
 export interface LimiteDoPdfOptions {
   /** Quantos PDFs este processo gera ao mesmo tempo. */
   readonly porInstancia: number

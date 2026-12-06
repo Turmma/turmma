@@ -189,6 +189,8 @@ describe('métricas com escola', () => {
         METRICS.duracaoDoPdfDoPapel,
         METRICS.atrasoDoPdfDoPapel,
         METRICS.recusaDoPdfDoPapel,
+        METRICS.duracaoDoPdfDoArtefato,
+        METRICS.atrasoDoPdfDoArtefato,
         METRICS.leituraDaFolhaDoPapel,
         METRICS.duracaoDaCorrecaoDoGabarito,
         METRICS.aplicacoesRecorrigidas,

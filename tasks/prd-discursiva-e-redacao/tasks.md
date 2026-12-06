@@ -20,10 +20,10 @@
   - [x] 2.4 A atividade à mão aplica sem entrega
   - [x] 2.5 Testes: RF1, RF2, RF3a, RF4, as corridas de edição, o isolamento
 
-- [ ] **3.0 — O PDF leva as discursivas e a rubrica, sem o aviso de IA no que foi escrito à mão**
-  - [ ] 3.1 O PDF com o enunciado, o limite e a rubrica de cada discursiva, e a redação com tema, gênero e texto motivador
-  - [ ] 3.2 O artefato à mão sai sem o aviso "gerado por inteligência artificial"
-  - [ ] 3.3 Testes e a medida com 20 discursivas e rubricas 6 × 6
+- [x] **3.0 — O PDF leva as discursivas e a rubrica, sem o aviso de IA no que foi escrito à mão**
+  - [x] 3.1 O PDF com o enunciado, o limite e a rubrica de cada discursiva, e a redação com tema, gênero e texto motivador
+  - [x] 3.2 O artefato à mão sai sem o aviso "gerado por inteligência artificial"
+  - [x] 3.3 Testes e a medida com 20 discursivas e rubricas 6 × 6
 
 - [ ] **4.0 — Aplicar com rubrica e correção cega, e a prova traz as discursivas**
   - [ ] 4.1 `mostrarRubrica` e `correcaoCega` no aplicar, ligados por padrão; a segunda chamada herda, com semente própria
