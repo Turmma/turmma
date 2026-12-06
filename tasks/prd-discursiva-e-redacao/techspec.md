@@ -103,6 +103,8 @@ professor só respondem com a aplicação **encerrada**; antes, o 404 de id inex
 cega ou `revelada` (toda resposta não vazia do lote corrigida). `numero` fora das discursivas: 404. O `GET` traz a turma
 inteira. `GET :id/correcao` ganha `discursivasPendentes` por número, numa consulta agregada.
 
+`discursivasPendentes` traz uma entrada por discursiva da atividade, com 0 onde nada espera, e só a atividade com discursiva o traz. Com `correcao_de_objetiva` suspensa não nasce lote e `GET :id/correcao` responde o 404 de sempre; a contagem é a de `CorrecaoRepository.discursivasPendentes`, que a lista da correção (7.0) e a fala da entrega e a fila do início (14.0) leem (divergência da 6.0, 06/12).
+
 ## 5. Fluxo
 
 1. **Escrever.** À mão (redação ou discursivas), ou acrescentando discursivas a uma atividade gerada, até a primeira aplicação
@@ -205,6 +207,8 @@ A aprovação humana é a do lote (D56).
 | Métrica e alerta | a rota do texto entra no `prova-put-p95.yaml` e no parágrafo "Salvamento de resposta de prova lento" do runbook |
 | Cenário de carga | o grupo em redação no `prova-online.js` (texto crescendo até o limite, o último minuto com todos juntos, a API fora por 90 s): p95 ≤ 500 ms fora da volta, `LIMITE_DA_VOLTA_S`, zero texto perdido contra `resposta_discursiva`, WAL por minuto. Não passando, a cadência muda |
 | PDF | o do artefato é gerado na requisição **enquanto couber**: acima de 2 s por PDF ou de 100 ms de atraso do event loop, vira job (`docs/arquitetura.md`). Medido em 05/12/2026 com 20 discursivas, rubricas 6 × 6, textos no teto e fonte ampliada: de 330 a 340 ms no total e maior trecho sem ceder de 34 a 42 ms (sem ceder eram de 307 a 315 ms num bloco só). O gerador cede com `setImmediate` antes de cada discursiva. Todo PDF de artefato passa por limite de 2 por instância, 1 por usuário e 3 por escola, em vagas próprias (`rl:pdfa:u` e `rl:pdfa:e`, validade de 60 s), nesta ordem; recusado, `429 PDF_OCUPADO` com o motivo e `Retry-After` (instância 10 s, usuário 5 s, escola 15 s). Métricas `artefato.pdf.duracao` e `artefato.pdf.atraso_event_loop`, só por `escola_id`, com painel; a recusa vai ao log `artefato.pdf_recusado` (3.0) |
+
+O cenário de carga em redação (5.0, 06/12) é uma corrida própria, `npm run carga:prova -- --redacao`: os 2.100 alunos em redação de 5.000 caracteres, o texto inteiro a cada 10 s e, dos 360 aos 420 s, a cada 5 s. Além dos critérios da tabela, reprova o WAL do minuto mais pesado acima de `max_wal_size` ÷ minutos do `checkpoint_timeout`, o autovacuum que não passa pela `resposta_discursiva` e pela TOAST dela, e os multixacts consumidos, vezes 1.000, acima de `autovacuum_multixact_freeze_max_age`.
 
 ## 8. Uso de IA
 

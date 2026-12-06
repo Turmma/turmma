@@ -477,7 +477,7 @@ export { idDoLoteDaTela, loteCandidato, loteDaTela } from './atividade/lote-da-t
 export type { AplicacaoDoLote } from './atividade/lote-da-tela.js'
 export { corrigirLote, encerrarPeloLimite, encerrarProva, estaAbertaAlemDoFimEfetivo, fimEfetivo, PRAZO_DO_ALERTA_DA_PROVA_ABERTA_MS, provaAbertaAlemDoFim } from './atividade/encerramento.js'
 export type { DesfechoDaRotina, FuncaoSuspensa } from './atividade/encerramento.js'
-export { EncerramentoDaProvaRepository } from './atividade/encerramento.repository.js'
+export { discursivaEscrita, EncerramentoDaProvaRepository } from './atividade/encerramento.repository.js'
 export type { AplicacaoDaRotina, AplicacaoTravada, AttemptInProgress, TentativaVencida } from './atividade/encerramento.repository.js'
 export { ProvasVencidasRepository } from './atividade/provas-vencidas.repository.js'
 export type { ProvaVencida } from './atividade/provas-vencidas.repository.js'

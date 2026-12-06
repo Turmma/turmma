@@ -4,9 +4,16 @@ import { requireAnoEmCurso } from '../context/ano-em-curso.js'
 import { requireEscolaId } from '../context/context-escola.js'
 import type { Database, DatabaseTransaction } from '../db/database.js'
 import { artefato } from '../db/schema/artefato.js'
+import { respostaDiscursiva } from '../db/schema/discursiva.js'
 import { atividadeAplicada, type ModoDaAplicacao } from '../db/schema/atividade-aplicada.js'
 import { extensaoDeTempo } from '../db/schema/prova-online.js'
 import { tentativaAtividade } from '../db/schema/tentativa-atividade.js'
+
+/**
+ * A resposta discursiva **escrita**: tem algum caractere além de espaço, tabulação e quebra de linha. É a mesma expressão do gatilho `validacao_do_lote_discursivas_corrigidas` (0075, `texto ~ '\S'`): o que o serviço trata como
+ * em branco nunca é mais largo que o que o banco deixa aprovar sem correção (Tech Spec §3; discursiva-e-redacao, 6.0). Quem a usa lê `resposta_discursiva` com o escopo de escola, ano e aplicação.
+ */
+export const discursivaEscrita = sql`${respostaDiscursiva.texto} ~ '\\S'`
 
 /** A atividade aplicada travada para o encerramento, com o conteúdo do artefato, que tem o gabarito. */
 export interface AplicacaoTravada {
@@ -92,6 +99,25 @@ export class EncerramentoDaProvaRepository {
       .update(atividadeAplicada)
       .set({ estado: 'encerrada', encerradaEm: sql`now()` })
       .where(and(eq(atividadeAplicada.escolaId, requireEscolaId()), eq(atividadeAplicada.anoLetivoId, requireAnoEmCurso()), eq(atividadeAplicada.id, id), eq(atividadeAplicada.estado, 'aberta')))
+  }
+
+  /**
+   * Os alunos da aplicação que escreveram alguma discursiva (RF14): o que decide se a prova inteira está em branco. Só o id de quem escreveu sai daqui, e nunca o texto. Quem tem tentativa e nenhuma linha (ou só espaço) não está
+   * na lista. O escopo é o do contexto (regra 10, item 3); o texto de uma aplicação do ano anterior ou de outra escola não é achado.
+   */
+  async alunosComDiscursivaEscrita(atividadeAplicadaId: string): Promise<Set<string>> {
+    const linhas = await this.tx
+      .selectDistinct({ alunoId: respostaDiscursiva.alunoId })
+      .from(respostaDiscursiva)
+      .where(
+        and(
+          eq(respostaDiscursiva.escolaId, requireEscolaId()),
+          eq(respostaDiscursiva.anoLetivoId, requireAnoEmCurso()),
+          eq(respostaDiscursiva.atividadeAplicadaId, atividadeAplicadaId),
+          discursivaEscrita,
+        ),
+      )
+    return new Set(linhas.map(({ alunoId }) => alunoId))
   }
 
   /** As tentativas da aplicação que ainda não foram enviadas, na ordem do id: o que o limite de cada uma decide. */

@@ -4,7 +4,7 @@ import { Injectable, type CanActivate } from '@nestjs/common'
 import { PulsoService } from './pulso.service.js'
 
 /**
- * A guarda das **rotas de prova** (avaliacao-e-correcao, 2.0; Tech Spec §5.7 e §13): hoje `prova`, o PUT da resposta e o envio, e as que a 3.0 e a 8.0 trazem (`comecar`, `tempo` e `saidas-da-aba`) entram nela quando nascem: a instância
+ * A guarda das **rotas de prova** (avaliacao-e-correcao, 2.0; Tech Spec §5.7 e §13): hoje `prova`, o PUT da resposta, o PUT do texto da discursiva e o envio, e as que a 3.0 e a 8.0 trazem (`comecar`, `tempo` e `saidas-da-aba`) entram nela quando nascem: a instância
  * que não pulsa há mais de 30 s as recusa com 503, `INDISPONIVEL_TENTE_DE_NOVO`, antes de qualquer leitura e de qualquer gravação. Cobrar a prova de quem a API não deixou
  * responder é o que a regra 80, item 6, proíbe; o aluno tenta de novo (a fila de respostas da tela guarda o que ele marcou) e o tempo da queda volta para ele.
  *

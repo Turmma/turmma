@@ -1420,6 +1420,81 @@ select count(*) from entrega novo
 
 **Depois:** registre no `TODO.md` a janela (de quando a quando) e os ids dos lotes que o bloco rejeitou e devolveu (os que você anotou antes), só ids e datas: o bloco não grava auditoria, e o `TODO.md` é onde fica a resposta de "quem desfez o quê".
 
+## Voltar o código depois da F6c (rollback)
+
+*Procedimento, não alerta: não há regra em `infra/grafana/alertas/`. Vale para a volta da versão com discursiva e redação (discursiva-e-redacao, F6c; Tech Spec, seção 7c, linha "Migration e volta") para a de antes dela. As migrations `0075` e `0076` são
+só de expansão e **ficam**: o código anterior grava como gravava (o insert de `atividade_aplicada` sem `semente_da_cega` recebe a semente, e o check de `correcao` já aceita `total = 0`). O que não se volta sozinho é o dado: o código anterior
+não lê `discursivas` no conteúdo da atividade nem a `correcao` de `total = 0`. O que o procedimento prova está em `apps/api/src/atividade/discursiva/encerrar-com-discursiva.int.test.ts` (o caso "voltar o código depois da F6c"), que roda os dois blocos de SQL desta seção.*
+
+**Deploy e volta fora do horário letivo** (regra 80, item 9). **Decisão do Joaquim (05/12/2026): sem pouso separado, e a volta vale só com dado sintético.** Antes da primeira escola real, o código anterior passa a tolerar `discursivas` e `total = 0`, ou a F6c pousa de vez
+(`TODO.md`); com escola real, este bloco apagaria o trabalho dos alunos e dos professores, e não se roda.
+
+**O que o código anterior faz com o que a F6c deixou.** A atividade com `discursivas` no conteúdo: ele não a mostra, e a atividade só discursiva tem `questoes` vazia, que o schema dele recusa (`min(1)`). O lote de `total = 0` ele
+mostra como "0 de 0", com a assinatura da correção por IA em cima de uma correção que a IA não fez. Os dois são erro de leitura ou texto falso para o aluno e o professor.
+
+**Antes de voltar:** pare a API e o worker (nada novo grava durante o passo) e rode o bloco, numa transação só (o `do` é um comando e vale inteiro ou nada), na entrada do `psql`: `docker compose exec -T postgres psql -U educa -1 -v ON_ERROR_STOP=1`.
+
+```sql
+-- volta-da-f6c: bloco, antes de subir o código anterior
+-- Age sobre TODAS as escolas do banco (nenhuma cláusula de escola) e apaga o trabalho de alunos e professores: só roda com dado sintético, nunca com escola real.
+do $$
+declare
+  artefatos uuid[];
+  aplicacoes uuid[];
+  entregas uuid[];
+begin
+  -- Os artefatos com discursivas e os que apontam para eles pela origem: a chave `artefato_origem_*` não deixa apagar a origem com o filho de pé.
+  select coalesce(array_agg(a.id), '{}') into artefatos from artefato a
+   where jsonb_typeof(a.conteudo -> 'discursivas') = 'array'
+      or exists (select 1 from artefato o where o.id = a.origem_id and jsonb_typeof(o.conteudo -> 'discursivas') = 'array');
+  select coalesce(array_agg(a.id), '{}') into aplicacoes from atividade_aplicada a
+   where a.artefato_id = any (artefatos) or exists (select 1 from correcao c where c.atividade_aplicada_id = a.id and c.total = 0);
+  select coalesce(array_agg(id), '{}') into entregas from entrega where atividade_aplicada_id = any (aplicacoes) or artefato_id = any (artefatos);
+  delete from correcao where entrega_id = any (entregas) or atividade_aplicada_id = any (aplicacoes);
+  delete from contestacao_de_questao where atividade_aplicada_id = any (aplicacoes);
+  delete from gabarito_corrigido where artefato_id = any (artefatos);
+  delete from resposta_atividade where atividade_aplicada_id = any (aplicacoes);
+  delete from saida_da_aba where atividade_aplicada_id = any (aplicacoes);
+  delete from tempo_adicional where atividade_aplicada_id = any (aplicacoes);
+  delete from extensao_de_tempo where atividade_aplicada_id = any (aplicacoes);
+  delete from convocado_da_segunda_chamada where atividade_aplicada_id = any (aplicacoes);
+  delete from folha_resposta where atividade_aplicada_id = any (aplicacoes);
+  delete from versao_da_prova where atividade_aplicada_id = any (aplicacoes);
+  -- A tentativa leva em cascata o texto e a correção do professor (`resposta_discursiva`, `correcao_discursiva`); a versão aprovada aponta para a validação, e por isso a validação sai depois da tentativa.
+  delete from tentativa_atividade where atividade_aplicada_id = any (aplicacoes);
+  delete from validacao_do_lote where atividade_aplicada_id = any (aplicacoes);
+  delete from sinal_tutor where atividade_aplicada_id = any (aplicacoes);
+  delete from mensagem_tutor where atividade_aplicada_id = any (aplicacoes);
+  delete from entrega where id = any (entregas);
+  delete from atividade_aplicada where id = any (aplicacoes);
+  delete from artefato where id = any (artefatos);
+end
+$$;
+```
+
+O que o bloco faz, nesta ordem: **(1)** acha os artefatos com `discursivas` (o original, o escrito à mão e a versão adaptada, que copia as discursivas) e os que apontam para eles pela origem, as aplicações deles e as de qualquer lote de `total = 0`, e as entregas ligadas a uns ou a outras. **(2)** apaga o que aponta
+para a tentativa e para a aplicação, na ordem das chaves (a correção do lote primeiro, a validação depois da tentativa, a entrega e a aplicação por último). **(3)** apaga o artefato. A atividade só objetiva, com o lote e a validação dela, **não é tocada**. A auditoria (`auditoria`) fica como está:
+é o registro de "quem aprovou o quê", e não aponta para as linhas apagadas por chave.
+
+Antes de rodar o bloco, anote só as contagens, sem ids de pessoa nem texto: `select (select count(*) from artefato where jsonb_typeof(conteudo -> 'discursivas') = 'array') as artefatos, (select count(*) from correcao where total = 0) as correcoes_de_total_zero`.
+
+Confira depois, só com contagem; deve dar 0:
+
+```sql
+-- confere-a-volta-da-f6c: contagem, depois do bloco
+select count(*) from (
+  select 1 from artefato where jsonb_typeof(conteudo -> 'discursivas') = 'array'
+  union all
+  select 1 from correcao where total = 0
+) restantes;
+```
+
+**Na volta para a versão nova (roll-forward):** as migrations já estão aplicadas e nada se refaz no banco. O que o bloco apagou não volta: a professora escreve de novo, e o aluno responde de novo.
+
+**Não faça:** rodar o bloco com escola real (ele age sobre todas as escolas do banco), ou com a API de pé; apagar só o artefato com `discursivas` e deixar de pé o que aponta para ele pela origem (a chave `artefato_origem_*` é `no action` e recusa); apagar a `correcao` de `total = 0` sozinha, deixando a atividade (a tela de Aprovar passaria a não achar o lote que a aplicação encerrada pede); desligar o gatilho `correcao_discursiva_aprovada_imutavel` para apagar a versão aprovada: a tentativa apagada primeiro é o caminho.
+
+**Depois:** registre no `TODO.md` a janela (de quando a quando) e as contagens de antes e de depois, só números.
+
 ## Voltar o código depois da camada-ia 1.0 (rollback)
 
 *Procedimento, não alerta: não há regra em `infra/grafana/alertas/`. Vale para a volta da versão em que o gateway grava uma linha de `consumo_ia` por chamada enviada, com o custo pelo
@@ -1840,21 +1915,23 @@ já recusa com `TEMPO_ESGOTADO` depois do limite, sem depender da rotina). Nenhu
 
 ## Salvamento de resposta de prova lento
 
-**Dispara quando:** o p95 do salvamento de resposta da prova (`PUT /v1/atividades-aplicadas/:id/respostas/:questao`), somadas as instâncias da API, passa de 500 ms no último minuto por 3 min seguidos
-(`histogram_quantile(0.95, …http_server_request_duration_seconds_bucket{…http_route="/v1/atividades-aplicadas/:id/respostas/:questao"…})`, regra `infra/grafana/alertas/prova-put-p95.yaml`; avaliacao-e-correcao, tarefa 6.0). É a meta da carga da prova (60 turmas × 35 alunos, ~80 req/s;
-`infra/k6/prova-online.js`). 500 ms é fronteira de balde do histograma: o p95 acima dele é acima de 500 ms de verdade. Sem resposta salva no minuto, sem série e sem alerta. O 5xx dessa rota tem o alerta "Taxa de erro 5xx" (por rota).
+**Dispara quando:** o p95 de uma das duas gravações da prova, somadas as instâncias da API, passa de 500 ms no último minuto por 3 min seguidos: a resposta da objetiva (`PUT /v1/atividades-aplicadas/:id/respostas/:questao`)
+ou o texto da discursiva e da redação (`PUT /v1/atividades-aplicadas/:id/discursivas/:numero`). O p95 é um por rota, e o rótulo `http_route` do alerta diz qual
+(`histogram_quantile(0.95, sum by (le, http_route) (…http_server_request_duration_seconds_bucket{…}))`, regra `infra/grafana/alertas/prova-put-p95.yaml`; avaliacao-e-correcao, tarefa 6.0, e discursiva-e-redacao, tarefa 5.0). É a meta da carga da prova (60 turmas × 35 alunos;
+`infra/k6/prova-online.js`). 500 ms é fronteira de balde do histograma: o p95 acima dele é acima de 500 ms de verdade. Sem gravação no minuto, sem série e sem alerta. O 5xx dessas rotas tem o alerta "Taxa de erro 5xx" (por rota).
 Prioridade máxima: há aluno fazendo prova agora.
 
-**Impacto:** o aluno vê "Salvando…" por mais tempo, e a fila do aplicativo guarda o que não chegou e reenvia (a gravação é idempotente: nenhuma resposta se perde nem se duplica). O relógio da prova **não anda por lentidão**: só a queda gravada da API (`indisponibilidade`) devolve tempo. O que muda
-para o aluno é a resposta enviada perto do fim, que pode chegar depois do limite e ser recusada (`TEMPO_ESGOTADO`): a professora estende o tempo da turma ou do aluno, e a fila grava.
+**Impacto:** na objetiva, o aluno vê "Salvando…" por mais tempo, e a fila do aplicativo guarda o que não chegou e reenvia. Nas duas rotas a gravação é idempotente pela `sequencia`: nada se duplica, e o texto mais velho não troca o mais novo. O relógio da prova **não anda por lentidão**: só a queda gravada da API (`indisponibilidade`) devolve tempo. O que muda
+para o aluno é a gravação feita perto do fim, que pode chegar depois do limite e ser recusada (`TEMPO_ESGOTADO`; no texto, vale o último gravado): a professora estende o tempo da turma ou do aluno.
 
 **Primeiro olhar:** o painel "Fundação — rota, fila e escola" (p95 da rota e do banco, espera do pool) e `docker stats api-1 api-2 postgres`. Com o Postgres de pé: `docker compose exec postgres psql -U educa -c "select pid, state, wait_event_type, wait_event, now() - query_start as dura from pg_stat_activity where datname = current_database() and state <> 'idle' order by query_start limit 20"`
-(sem a coluna `query`: ela pode trazer parâmetro de aluno). O log da API: `docker compose logs --since 10m api-1 api-2 | grep -c 429` mostra se o limite por usuário está recusando.
+(sem a coluna `query`: ela pode trazer parâmetro de aluno). Se só a rota do texto está lenta, veja a tabela `resposta_discursiva`, que é reescrita a cada gravação:
+`docker compose exec postgres psql -U educa -c "select n_live_tup, n_dead_tup, last_autovacuum, autovacuum_count, pg_size_pretty(pg_total_relation_size(relid)) as tamanho from pg_stat_user_tables where relname = 'resposta_discursiva'"`. O log da API: `docker compose logs --since 10m api-1 api-2 | grep -c 429` mostra se o limite por usuário está recusando.
 
 **Causas prováveis:**
 1. O banco está lento ou saturado (muitas conexões esperando, `wait_event_type = Lock` ou `IO`) → veja os alertas do banco e do pool; uma transação longa que segura a linha da aplicação (`for update` do encerramento, uma extensão) faz o PUT esperar: o PUT toma a aplicação em `for share`. Se há uma em curso há minutos, espere ela terminar ou use `pg_terminate_backend` na que travou, e avise a professora.
 2. O pool de conexões da API esgotou → `db_pool_em_uso` (ou o painel da fundação) perto do teto: a API está saturada; veja o alerta de taxa de 5xx e reinicie a instância que não se recupera (`docker compose restart api-1`, depois `api-2`, uma de cada vez).
-3. A manhã de segunda além da capacidade → mais de ~80 req/s: confira o cenário `prova-online.js` em "Rodar o cenário de carga" e o registro mais novo, e considere subir a segunda instância da API.
+3. A manhã de segunda além da capacidade → mais de ~80 req/s de resposta de objetiva, ou mais de ~210 req/s de texto de redação (~420 no último minuto), que são o que o cenário `prova-online.js` mediu sem passar de p95 de 500 ms (a linha [C] de `tasks/prd-avaliacao-e-correcao/6_task.md` e a de `tasks/prd-discursiva-e-redacao/5_task.md`; "Rodar o cenário da prova"): confira o registro mais novo e considere subir a segunda instância da API.
 4. O `worker-lote` disputa CPU ou conexões com o banco (a rotina por minuto e o job da escola são leves, mas um lote grande de outra escola não é) → `docker stats worker-lote`; a vaga de lote por escola é o que o contém.
 
 **Se nada disso resolver:** **avise as escolas com prova aberta** (seção "Como avisar as escolas") de que o salvamento está lento e que nada se perde; peça às professoras que estendam o tempo de quem ficou sem salvar. Não desligue o limite por usuário nem a gravação por item.
@@ -2217,7 +2294,22 @@ Se reprovar, a saída diz o critério:
 - **encerrada_na_queda / canario_nao_encerrado / limite_nao_andou:** a rotina `sistema.encerrar-provas-vencidas` encerrou com o pulso velho, ou não voltou a rodar, ou gravou o limite sem somar a queda. Veja
   "Prova vencida ainda aberta" e o log `prova.nao_encerrada` do `worker-lote`.
 
-Quando o cenário reprova, ele imprime as últimas 100 linhas do log das duas APIs e do `worker-lote` (`infra/scripts/carga-prova.ts`). O ambiente é sintético, mas **essa saída não vai para o `TODO.md` nem para issue pública sem ser conferida antes**: o log pode trazer id de escola, de turma e de requisição, e o repositório é público.
+**O grupo em redação** (discursiva-e-redacao, tarefa 5.0; Tech Spec, 7c): `npm run carga:prova -- --redacao`. Os mesmos 2.100 alunos e os mesmos dois acidentes, com **uma redação de 5.000 caracteres por turma** no lugar da objetiva: o texto cresce até o limite e é
+gravado inteiro (`PUT …/discursivas/1`) a cada 10 s, no máximo 6 por minuto; dos 360 aos 420 s, o **último minuto de todos juntos**, a cada 5 s; no fim, o texto completo e o `enviar` (cerca de 210 gravações por segundo, 420 no último minuto). Valem os critérios de p95, volta, falha
+fora da queda e queda acima, e, no lugar das respostas:
+
+- **zero texto perdido:** 2.100 textos completos confirmados e enviados, e a `resposta_discursiva` com 2.100 linhas, todas completas, e a soma das `sequencia` igual à soma das que o cliente teve confirmadas;
+- **WAL:** o minuto mais pesado cabe em `max_wal_size` ÷ minutos do `checkpoint_timeout` (no compose, 1 GB ÷ 5 = 204,8 MB): acima disso o volume força checkpoints;
+- **autovacuum:** passou ao menos uma vez pela `resposta_discursiva` e pela TOAST dela (as versões mortas e o tamanho no fim saem no relatório);
+- **multixact:** o consumido na corrida, vezes 1.000, cabe em `autovacuum_multixact_freeze_max_age` (400 mil por corrida): o `for share` da gravação é o que o gasta.
+
+Se reprovar no grupo em redação:
+- **texto_perdido / texto_nao_enviado:** é a regra 80, item 6. Leia o `PUT` do texto (`RespostaDiscursivaRepository.save`: o `on conflict` pela `sequencia`) e o log das duas APIs antes de qualquer outra coisa.
+- **put_p95, fila_da_volta ou wal_por_minuto:** o texto inteiro reescrito a cada gravação não cabe no banco. **A cadência muda** (Tech Spec, 7c): é decisão de desenho, e a tarefa para. Não aumente o intervalo nem o `max_wal_size` para o cenário passar.
+- **autovacuum_nao_passou:** as versões velhas só se acumulam: veja se há transação longa aberta (`pg_stat_activity`) e se o autovacuum está ligado.
+- **multixact:** o número de `for share` sobre a linha da aplicação cresceu: veja o que mais passou a travá-la.
+
+Quando o cenário não termina, ele imprime as últimas 100 linhas do log das duas APIs e do `worker-lote` (`infra/scripts/carga-prova.ts`); quando termina e reprova, imprime quantos erros as APIs registraram, por status e código (`erros das APIs: …`), que dizem de que foram as falhas que o k6 só conta. O ambiente é sintético, mas **essa saída não vai para o `TODO.md` nem para issue pública sem ser conferida antes**: o log pode trazer id de escola, de turma e de requisição, e o repositório é público.
 
 O cenário não chama provedor de IA (regra 80, item 11): a prova não usa IA. O cenário vale como registro com a **primeira** condição de "Quando a carga vale como registro" (a máquina calma; ele não passa pelo
 hash, e o throttling das APIs é lido e escrito se o número for citado).

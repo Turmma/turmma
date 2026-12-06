@@ -95,6 +95,13 @@ export interface AtividadeParaGravar {
   readonly questoes: number
 }
 
+/** O que o `PUT` do texto da discursiva lê da aplicação, travada: o limite é o da questão pedida, ou nulo quando ela não é discursiva. */
+export interface AtividadeParaEscrever {
+  readonly estado: EstadoDeAtividadeAplicada
+  readonly modo: ModoDaAplicacao
+  readonly limiteDeCaracteres: number | null
+}
+
 export interface RespostaLida {
   readonly questao: number
   readonly alternativa: number
@@ -285,6 +292,26 @@ export class MinhaAtividadeRepository {
     return linha
   }
 
+  /**
+   * O alcance e a trava `for share` de `lockParaGravar`, para o `PUT` do texto da discursiva (discursiva-e-redacao, 5.0): o estado, o modo e o limite de caracteres da discursiva `numero`, lido do conteúdo na própria consulta,
+   * sem carregá-lo (é caminho quente, e o conteúdo com as rubricas é grande). O limite é nulo quando `numero` não é discursiva: o de uma objetiva e o que passa da última. O `case` é o que barra o da objetiva: sem ele o índice
+   * ficaria negativo, e o `->` do `jsonb` conta o negativo a partir do fim.
+   */
+  async lockParaEscrever(id: string, numero: number): Promise<AtividadeParaEscrever | undefined> {
+    const objetivas = sql`jsonb_array_length(${artefato.conteudo} -> 'questoes')`
+    const [linha] = await this.banco
+      .select({
+        estado: atividadeAplicada.estado,
+        modo: atividadeAplicada.modo,
+        limiteDeCaracteres: sql<number | null>`case when ${numero}::int > ${objetivas} then (${artefato.conteudo} -> 'discursivas' -> (${numero}::int - 1 - ${objetivas}) ->> 'limiteDeCaracteres')::int end`,
+      })
+      .from(atividadeAplicada)
+      .innerJoin(artefato, artefatoDaAplicacao)
+      .where(and(this.#daMinhaTurma(), eq(atividadeAplicada.id, id)))
+      .for('share', { of: atividadeAplicada })
+    return linha
+  }
+
   /** O mesmo que `lockParaGravar`, **sem trava**: o que `tempo` lê a cada 30 s de cada aluno, e não pode esperar o encerramento. */
   async leitura(id: string): Promise<AtividadeParaGravar | undefined> {
     const [linha] = await this.#paraGravar(id)
@@ -302,12 +329,15 @@ export class MinhaAtividadeRepository {
   /**
    * Começa a prova: cria a tentativa do aluno da sessão com o `limite_base_em` já calculado, **uma só** (`on conflict do nothing`: o clique duplo, a outra aba e a retomada não
    * criam outra; regra 80, item 7). Quando a tentativa já existia, nada muda, e quem chama lê a gravada, com o limite e a `ordem` da primeira (os dois são sorteados e calculados antes, mas só valem na primeira inserção). O `iniciada_em` é o `now()` do banco, o mesmo com que `limiteBaseEm` foi calculado (a transação é a mesma). Só se chama depois de `prova` achar a atividade na turma do aluno.
+   * Devolve se a tentativa nasceu nesta chamada: a que acabou de nascer, e ainda não foi confirmada, não tem texto salvo.
    */
-  async comecar(atividadeAplicadaId: string, limiteBaseEm: Date | null, ordem: OrdemDaProva | null): Promise<void> {
-    await this.banco
+  async comecar(atividadeAplicadaId: string, limiteBaseEm: Date | null, ordem: OrdemDaProva | null): Promise<boolean> {
+    const criadas = await this.banco
       .insert(tentativaAtividade)
       .values({ escolaId: requireEscolaId(), anoLetivoId: requireAnoEmCurso(), atividadeAplicadaId, alunoId: requestSessao().usuarioId, limiteBaseEm, ordem })
       .onConflictDoNothing({ target: [tentativaAtividade.escolaId, tentativaAtividade.anoLetivoId, tentativaAtividade.atividadeAplicadaId, tentativaAtividade.alunoId] })
+      .returning({ alunoId: tentativaAtividade.alunoId })
+    return criadas.length > 0
   }
 
   /** A tentativa do aluno da sessão, se ele já começou a atividade. */

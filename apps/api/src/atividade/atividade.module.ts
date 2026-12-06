@@ -17,6 +17,8 @@ import { ContestacaoService } from './contestacao/contestacao.service.js'
 import { CorrecaoService } from './correcao/correcao.service.js'
 import { DesempenhoController } from './desempenho/desempenho.controller.js'
 import { DesempenhoService } from './desempenho/desempenho.service.js'
+import { RespostaDiscursivaController } from './discursiva/resposta-discursiva.controller.js'
+import { RespostaDiscursivaService } from './discursiva/resposta-discursiva.service.js'
 import { CorrecaoDoGabaritoController } from './gabarito/gabarito.controller.js'
 import { CorrecaoDoGabaritoService } from './gabarito/gabarito.service.js'
 import { LoteReadMarker } from './correcao/lote-read-marker.js'
@@ -60,7 +62,7 @@ const SORTEADOR_DA_PROVA = Symbol('SORTEADOR_DA_PROVA')
  * (`ouvirDepoisDoPrimeiroPulso`), e a `RotasDeProvaGuard` recusa com 503 as rotas de prova da instância que não pulsa.
  */
 @Module({
-  controllers: [AtividadeAplicadaController, MinhaAtividadeController, LoteController, DesempenhoController, AtencaoController, CorrecaoDoGabaritoController, ContestacaoController, RecusaDaContestacaoController],
+  controllers: [AtividadeAplicadaController, MinhaAtividadeController, LoteController, DesempenhoController, AtencaoController, CorrecaoDoGabaritoController, ContestacaoController, RecusaDaContestacaoController, RespostaDiscursivaController],
   providers: [
     { provide: LoteReadMarker, useFactory: (cliente: Redis) => new LoteReadMarker(cliente), inject: [REDIS_LOGIN_CLIENT] },
     { provide: AtividadeAplicadaService, useFactory: (banco: Database, conferencia: FuncaoSuspensionCheck, sorteador: Sorteador) => new AtividadeAplicadaService(banco, conferencia, sorteador), inject: [DB, FuncaoSuspensionCheck, SORTEADOR_DA_PROVA] },
@@ -68,6 +70,7 @@ const SORTEADOR_DA_PROVA = Symbol('SORTEADOR_DA_PROVA')
     { provide: SegundaChamadaService, useFactory: (banco: Database, sorteador: Sorteador) => new SegundaChamadaService(banco, sorteador), inject: [DB, SORTEADOR_DA_PROVA] },
     { provide: CorrecaoService, useFactory: (banco: Database, leitura: LoteReadMarker) => new CorrecaoService(banco, leitura), inject: [DB, LoteReadMarker] },
     { provide: MinhaAtividadeService, useFactory: (banco: Database, sorteador: Sorteador) => new MinhaAtividadeService(banco, sorteador), inject: [DB, SORTEADOR_DA_PROVA] },
+    { provide: RespostaDiscursivaService, useFactory: (banco: Database) => new RespostaDiscursivaService(banco), inject: [DB] },
     { provide: DesempenhoService, useFactory: (banco: Database) => new DesempenhoService(banco), inject: [DB] },
     { provide: AtencaoService, useFactory: (banco: Database) => new AtencaoService(banco), inject: [DB] },
     { provide: FichaService, useFactory: (banco: Database) => new FichaService(banco), inject: [DB] },

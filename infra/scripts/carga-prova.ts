@@ -12,12 +12,16 @@ import {
   descreverProva,
   ESCOLAS_DA_PROVA,
   ITENS_DA_PROVA,
+  contarOsErrosDaApi,
   julgarProva,
+  LIMITE_DA_REDACAO,
   lerResumoDaProva,
   QUEDA_DURACAO_S,
   QUEDA_INICIO_S,
   TURMAS_POR_ESCOLA_DA_PROVA,
   UM_ALUNO_EM_CADA_SEM_REDE,
+  type AmostraDoWal,
+  type BancoNaRedacao,
   type CanarioDaQueda,
   type MedidaDaProva,
 } from './conferir-carga-prova.ts'
@@ -29,6 +33,8 @@ import { urlDoBancoDoAmbiente } from './conferir-carga.ts'
  *   npm run carga:prova                    sobe o compose de carga, roda o cenário e reprova se um critério falhar
  *   npm run carga:prova:controle-negativo  o mesmo, com um gatilho que atrasa em 600 ms cada gravação de resposta: só passa se o cenário reprovar pelo p95 do fluxo normal
  *   npm run carga:prova:controle-da-volta  o mesmo, com as APIs fora por 150 s em vez de 90 (o k6 sem saber): só passa se o cenário reprovar pela fila da volta
+ *   npm run carga:prova -- --redacao       o grupo em redação (discursiva-e-redacao, tarefa 5.0): uma redação por turma, o texto crescendo até o limite e o último minuto de todos juntos; o veredito troca as respostas pelos textos,
+ *                                          e julga também o WAL por minuto, o autovacuum da `resposta_discursiva` e o multixact
  *
  * 1. sobe o projeto `educa-carga` (infra/compose.yml com infra/compose.carga.yml), como o `carga:ingestao`;
  * 2. cria a rede e as dez escolas pelo `ops:escola`; em cada uma, as professoras e a estrutura (`semearEscolaDaSala`: ano, seis turmas, disciplina, material), uma atividade
@@ -54,13 +60,18 @@ export const QUEDA_DO_CONTROLE_DA_VOLTA_S = 150
 /** A prova da canária vence assim que a queda começa: depois da primeira conferência do pulso, e dentro da queda. */
 export const VENCE_NA_QUEDA_EM_S = 40
 export const PRAZO_DA_CANARIA_MS = 4 * 60_000
+/** De quanto em quanto a posição do WAL é lida, no grupo em redação. */
+const INTERVALO_DA_AMOSTRA_DO_WAL_MS = 5_000
 const DESCRICAO_DO_CONTROLE: Record<ControleNegativoDaProva, string> = { put_p95: 'o PUT atrasado em 600 ms', fila_da_volta: `as APIs fora por ${String(QUEDA_DO_CONTROLE_DA_VOLTA_S)} s` }
 const PROFESSORAS_POR_ESCOLA = 2
 const ALUNOS_POR_ESCOLA = TURMAS_POR_ESCOLA_DA_PROVA * ALUNOS_POR_TURMA_DA_PROVA
 
+/** Qual dos dois grupos de alunos o cenário põe em prova. */
+export type GrupoDaProva = 'objetiva' | 'redacao'
+
 /** Os argumentos do `k6 run`, dentro do container. */
-export function argumentosDoK6DaProva(): string[] {
-  return ['run', '--quiet', '--no-usage-report', '--summary-export', '/execucao/resumo-prova.json', '--env', 'API_URL=http://borda:8080', '--env', 'ARQUIVO_DOS_TOKENS=/execucao/tokens.json', SCRIPT_DO_K6_DA_PROVA]
+export function argumentosDoK6DaProva(grupo: GrupoDaProva = 'objetiva'): string[] {
+  return ['run', '--quiet', '--no-usage-report', '--summary-export', '/execucao/resumo-prova.json', '--env', 'API_URL=http://borda:8080', '--env', 'ARQUIVO_DOS_TOKENS=/execucao/tokens.json', '--env', `GRUPO=${grupo}`, SCRIPT_DO_K6_DA_PROVA]
 }
 
 /** O `sub` do token: o aluno. O token é do cenário, sintético, e o driver só o lê. */
@@ -83,6 +94,25 @@ export function conteudoDaProva(materialId: string, titulo: string): string {
       citacao: { materialId, pagina: 1, trecho: 'Trecho sintético do material' },
       explicacao: `Explicação sintética da questão ${String(indice + 1)}`,
     })),
+  })
+}
+
+/** A atividade só com a redação, de 5.000 caracteres, no formato do conteúdo do artefato: é a questão 1, a que o k6 grava. */
+export function conteudoDaRedacao(titulo: string): string {
+  return JSON.stringify({
+    tipo: 'atividade_objetiva',
+    titulo,
+    questoes: [],
+    discursivas: [
+      {
+        formato: 'redacao',
+        enunciado: 'Tema sintético da redação',
+        genero: 'Artigo de opinião',
+        habilidade: null,
+        limiteDeCaracteres: LIMITE_DA_REDACAO,
+        rubrica: { criterios: [{ nome: 'Critério sintético', niveis: [{ nome: '0', descricao: 'Nível sintético zero.' }, { nome: '1', descricao: 'Nível sintético um.' }] }] },
+      },
+    ],
   })
 }
 
@@ -113,11 +143,11 @@ async function primeiro<Row extends Record<string, unknown>>(banco: pg.Client, t
 }
 
 /** Uma atividade objetiva aplicada como prova numa turma: aberta, com janela de 1 h à frente e duração de 40 min, ou com o fim em `fechaEmSql`. */
-async function aplicarProva(banco: pg.Client, escola: Pick<EscolaDaProva, 'escolaId' | 'anoId' | 'materialId' | 'professorId' | 'disciplinaId'>, turmaId: string, titulo: string, fechaEmSql: string): Promise<string> {
+async function aplicarProva(banco: pg.Client, escola: Pick<EscolaDaProva, 'escolaId' | 'anoId' | 'materialId' | 'professorId' | 'disciplinaId'>, turmaId: string, titulo: string, fechaEmSql: string, grupo: GrupoDaProva = 'objetiva'): Promise<string> {
   const { id: artefatoId } = await primeiro<{ id: string }>(
     banco,
     `insert into artefato (escola_id, ano_letivo_id, turma_id, disciplina_id, tipo, titulo, conteudo, criado_por) values ($1, $2, $3, $4, 'atividade_objetiva', $5, $6, $7) returning id`,
-    [escola.escolaId, escola.anoId, turmaId, escola.disciplinaId, titulo, conteudoDaProva(escola.materialId, titulo), escola.professorId],
+    [escola.escolaId, escola.anoId, turmaId, escola.disciplinaId, titulo, grupo === 'redacao' ? conteudoDaRedacao(titulo) : conteudoDaProva(escola.materialId, titulo), escola.professorId],
   )
   const { id } = await primeiro<{ id: string }>(
     banco,
@@ -129,7 +159,7 @@ async function aplicarProva(banco: pg.Client, escola: Pick<EscolaDaProva, 'escol
 }
 
 /** As professoras, a estrutura da escola (`semearEscolaDaSala`) e uma prova por turma. Os alunos vêm depois, para o token não vencer antes do k6. */
-async function prepararEscola(banco: pg.Client, ambienteDosOps: NodeJS.ProcessEnv, escolaId: string): Promise<EscolaDaProva> {
+async function prepararEscola(banco: pg.Client, ambienteDosOps: NodeJS.ProcessEnv, escolaId: string, grupo: GrupoDaProva): Promise<EscolaDaProva> {
   await gerarSessoes(ambienteDosOps, escolaId, 'professor', PROFESSORAS_POR_ESCOLA)
   const { disciplinaId } = await semearEscolaDaSala(banco, escolaId)
   const { id: anoId } = await primeiro<{ id: string }>(banco, "select id from ano_letivo where escola_id = $1 and situacao = 'em_curso'", [escolaId])
@@ -138,7 +168,7 @@ async function prepararEscola(banco: pg.Client, ambienteDosOps: NodeJS.ProcessEn
   const turmas = (await banco.query<{ id: string }>('select id from turma where escola_id = $1 order by id', [escolaId])).rows.map(({ id }) => id)
   const base = { escolaId, anoId, materialId, professorId, disciplinaId }
   const aplicacoes: string[] = []
-  for (const [indice, turmaId] of turmas.entries()) aplicacoes.push(await aplicarProva(banco, base, turmaId, `Prova sintética da turma ${String(indice + 1)}`, "now() + interval '1 hour'"))
+  for (const [indice, turmaId] of turmas.entries()) aplicacoes.push(await aplicarProva(banco, base, turmaId, `Prova sintética da turma ${String(indice + 1)}`, "now() + interval '1 hour'", grupo))
   return { ...base, turmas, aplicacoes }
 }
 
@@ -235,6 +265,87 @@ async function medirOBanco(banco: pg.Client, escolas: readonly string[], inicio:
   return { respostasGravadas: Number(gravadas[0]?.total ?? 0), lacuna, encerradasNaQueda }
 }
 
+/** O que a `resposta_discursiva` guardou das escolas do cenário: as linhas, as de texto completo e a soma das `sequencia`. */
+async function lerOsTextos(banco: pg.Client, escolas: readonly string[]): Promise<Pick<BancoNaRedacao, 'linhas' | 'textosCompletos' | 'somaDasSequencias'>> {
+  const { rows } = await banco.query<{ linhas: number; completos: number; soma: string }>(
+    'select count(*)::int as linhas, count(*) filter (where char_length(texto) = $2)::int as completos, coalesce(sum(sequencia), 0) as soma from resposta_discursiva where escola_id = any($1::uuid[])',
+    [escolas, LIMITE_DA_REDACAO],
+  )
+  return { linhas: rows[0]?.linhas ?? 0, textosCompletos: rows[0]?.completos ?? 0, somaDasSequencias: Number(rows[0]?.soma ?? 0) }
+}
+
+/** O contador de multixacts do banco: a idade do primeiro é quantos já foram usados. */
+async function multixactsUsados(banco: pg.Client): Promise<number> {
+  const { rows } = await banco.query<{ usados: number }>("select mxid_age('1'::xid) as usados")
+  return rows[0]?.usados ?? 0
+}
+
+/** O WAL, o autovacuum e o multixact do banco do cenário, no fim dele. `multixactsAntes` é o contador de quando o k6 começou. */
+async function medirORestoDaRedacao(banco: pg.Client, escolas: readonly string[], wal: readonly AmostraDoWal[], multixactsAntes: number): Promise<BancoNaRedacao> {
+  const { rows: opcoes } = await banco.query<{ nome: string; valor: string }>("select name as nome, setting as valor from pg_settings where name in ('max_wal_size', 'checkpoint_timeout', 'autovacuum_multixact_freeze_max_age')")
+  const opcao = (nome: string): number => Number(opcoes.find((linha) => linha.nome === nome)?.valor)
+  const { rows } = await banco.query<{ tabela: string; toast: string; mortas: string; bytes: string }>(
+    `select p.autovacuum_count as tabela, t.autovacuum_count as toast, t.n_dead_tup as mortas, pg_total_relation_size(c.oid) as bytes
+       from pg_class c join pg_stat_all_tables p on p.relid = c.oid join pg_stat_all_tables t on t.relid = c.reltoastrelid where c.oid = 'resposta_discursiva'::regclass`,
+  )
+  return {
+    ...(await lerOsTextos(banco, escolas)),
+    wal,
+    maxWalMb: opcao('max_wal_size'),
+    checkpointTimeoutS: opcao('checkpoint_timeout'),
+    autovacuumDaTabela: Number(rows[0]?.tabela ?? 0),
+    autovacuumDaToast: Number(rows[0]?.toast ?? 0),
+    mortasDaToast: Number(rows[0]?.mortas ?? 0),
+    tamanhoMb: Number(rows[0]?.bytes ?? 0) / (1024 * 1024),
+    multixacts: (await multixactsUsados(banco)) - multixactsAntes,
+    multixactAteOVacuumForcado: opcao('autovacuum_multixact_freeze_max_age'),
+  }
+}
+
+/** Lê a posição do WAL de tempos em tempos, numa conexão sua (a do driver fica livre para a queda e a canária), até `parar`, que devolve as amostras. */
+async function amostrarOWal(url: string): Promise<{ parar: () => Promise<readonly AmostraDoWal[]> }> {
+  const banco = new pg.Client({ connectionString: url })
+  await banco.connect()
+  const comecou = performance.now()
+  const amostras: AmostraDoWal[] = []
+  const parada = new AbortController()
+  const ler = async (): Promise<void> => {
+    const { rows } = await banco.query<{ bytes: string }>("select pg_wal_lsn_diff(pg_current_wal_lsn(), '0/0') as bytes")
+    amostras.push({ emS: (performance.now() - comecou) / 1_000, bytes: Number(rows[0]?.bytes) })
+  }
+  await ler()
+  const laco = (async () => {
+    while (!parada.signal.aborted) {
+      await esperar(INTERVALO_DA_AMOSTRA_DO_WAL_MS, undefined, { signal: parada.signal }).catch(() => undefined)
+      await ler()
+    }
+  })()
+  let fim: Promise<readonly AmostraDoWal[]> | undefined
+  const encerrar = async (): Promise<readonly AmostraDoWal[]> => {
+    parada.abort()
+    await laco.finally(() => banco.end())
+    return amostras
+  }
+  // Parar duas vezes é parar uma: quem mede chama, e o `finally` do cenário também.
+  return { parar: () => (fim ??= encerrar()) }
+}
+
+/** O que o grupo mede além do que todo cenário mede: nada, na objetiva; na redação, o que a `resposta_discursiva` e o banco guardaram. `parar` solta a conexão da amostra, também quando o cenário não termina. */
+interface MedicaoDoGrupo {
+  readonly medir: (escolas: readonly string[]) => Promise<Pick<MedidaDaProva, 'redacao'>>
+  readonly parar: () => Promise<unknown>
+}
+
+const SEM_MEDICAO_DO_GRUPO: MedicaoDoGrupo = { medir: () => Promise.resolve({}), parar: () => Promise.resolve() }
+
+/** Começa, antes do k6, a medição do grupo: na redação, o contador de multixacts e a posição do WAL. */
+async function comecarAMedirOGrupo(banco: pg.Client, url: string, grupo: GrupoDaProva): Promise<MedicaoDoGrupo> {
+  if (grupo === 'objetiva') return SEM_MEDICAO_DO_GRUPO
+  const multixactsAntes = await multixactsUsados(banco)
+  const wal = await amostrarOWal(url)
+  return { medir: async (escolas) => ({ redacao: await medirORestoDaRedacao(banco, escolas, await wal.parar(), multixactsAntes) }), parar: wal.parar }
+}
+
 interface CenarioPreparado {
   readonly escolas: readonly EscolaDaProva[]
   readonly canariaAlunoId: string
@@ -244,13 +355,13 @@ interface CenarioPreparado {
  * As escolas, as provas e os 2.100 alunos com sessão, com o arquivo de tokens que o k6 lê. As dez escolas vão em paralelo e as sessões dos alunos saem por último: o token vale 10 min
  * e a corrida passa de 7, então o mais antigo, quando o k6 começa, não pode ter mais que `IDADE_MAXIMA_DO_TOKEN_NO_INICIO_DO_K6_S`.
  */
-async function prepararOCenario(banco: pg.Client, pasta: string, ambienteDosOps: NodeJS.ProcessEnv, controleNegativo: ControleNegativoDaProva | undefined): Promise<CenarioPreparado> {
+async function prepararOCenario(banco: pg.Client, pasta: string, ambienteDosOps: NodeJS.ProcessEnv, controleNegativo: ControleNegativoDaProva | undefined, grupo: GrupoDaProva): Promise<CenarioPreparado> {
   escrever(`\n▶ ${String(ESCOLAS_DA_PROVA)} escolas, ${String(TURMAS_POR_ESCOLA_DA_PROVA)} turmas, uma prova por turma, e as sessões dos ${String(ESCOLAS_DA_PROVA * ALUNOS_POR_ESCOLA)} alunos`)
   const criadas = (await criarEscolasDaSala(ambienteDosOps)).slice(0, ESCOLAS_DA_PROVA)
   const comecouEm = Date.now()
   const preparadas = await Promise.all(
     criadas.map(async (escolaId, indice) => {
-      const escola = await prepararEscola(banco, ambienteDosOps, escolaId)
+      const escola = await prepararEscola(banco, ambienteDosOps, escolaId, grupo)
       return { escola, ...(await matricularAlunos(banco, ambienteDosOps, escola, indice, indice === 0)) }
     }),
   )
@@ -265,19 +376,29 @@ async function prepararOCenario(banco: pg.Client, pasta: string, ambienteDosOps:
   return { escolas: preparadas.map(({ escola }) => escola), canariaAlunoId }
 }
 
-async function rodarCenario(compose: Compose, pasta: string, doArquivo: Record<string, string>, ambienteDosOps: NodeJS.ProcessEnv, controleNegativo: ControleNegativoDaProva | undefined): Promise<Resultado> {
-  const subida = await compose('up', '--detach', '--build', '--wait')
-  if (subida.codigo !== 0) throw new Error('o compose de carga não subiu')
+/**
+ * Sobe o compose e baixa a imagem do `k6`, nesta ordem e antes de qualquer token. Ela está no profile `carga`, e o `up --wait` não a baixa: sem isto ela vem no `run`, depois de os tokens (de 10 min) serem emitidos
+ * e com a queda já contando (a corrida de 06/12, 00:00).
+ */
+async function subirOCompose(compose: Compose): Promise<void> {
+  if ((await compose('up', '--detach', '--build', '--wait')).codigo !== 0) throw new Error('o compose de carga não subiu')
+  if ((await compose('pull', 'k6')).codigo !== 0) throw new Error('a imagem do k6 não baixou')
+}
+
+async function rodarCenario(compose: Compose, pasta: string, doArquivo: Record<string, string>, ambienteDosOps: NodeJS.ProcessEnv, controleNegativo: ControleNegativoDaProva | undefined, grupo: GrupoDaProva): Promise<Resultado> {
+  await subirOCompose(compose)
   const banco = new pg.Client({ connectionString: urlDoBancoDoAmbiente(doArquivo) })
   await banco.connect()
+  let medicao = SEM_MEDICAO_DO_GRUPO
   try {
-    const { escolas, canariaAlunoId } = await prepararOCenario(banco, pasta, ambienteDosOps, controleNegativo)
+    const { escolas, canariaAlunoId } = await prepararOCenario(banco, pasta, ambienteDosOps, controleNegativo, grupo)
     const primeira = escolas[0]
     if (primeira === undefined) throw new Error('nenhuma escola criada')
     const inicio = new Date((await banco.query<{ agora: Date }>('select clock_timestamp() as agora')).rows[0]?.agora ?? Date.now())
 
+    medicao = await comecarAMedirOGrupo(banco, urlDoBancoDoAmbiente(doArquivo), grupo)
     escrever('▶ o k6')
-    const k6 = compose('run', '--rm', '--no-deps', 'k6', ...argumentosDoK6DaProva())
+    const k6 = compose('run', '--rm', '--no-deps', 'k6', ...argumentosDoK6DaProva(grupo))
     await esperar(QUEDA_INICIO_S * 1_000)
     const quedaS = controleNegativo === 'fila_da_volta' ? QUEDA_DO_CONTROLE_DA_VOLTA_S : QUEDA_DURACAO_S
     escrever(`▶ as duas APIs fora por ${String(quedaS)} s`)
@@ -288,12 +409,22 @@ async function rodarCenario(compose: Compose, pasta: string, doArquivo: Record<s
     escrever('▶ as APIs de volta; esperando a rotina encerrar a prova que venceu na queda, e o k6 terminar')
     const [canario, resultadoDoK6] = await Promise.all([lerCanaria(banco, canaria, PRAZO_DA_CANARIA_MS), k6])
 
-    const medida: MedidaDaProva = { k6: lerResumo(pasta), ...(await medirOBanco(banco, escolas.map(({ escolaId }) => escolaId), inicio)), canario }
+    const ids = escolas.map(({ escolaId }) => escolaId)
+    const medida: MedidaDaProva = { k6: lerResumo(pasta), ...(await medirOBanco(banco, ids, inicio)), canario, ...(await medicao.medir(ids)) }
     for (const linha of descreverProva(medida)) escrever(linha)
+    if (julgarProva(medida).length > 0 || resultadoDoK6.codigo !== 0) await escreverOsErrosDaApi(ambienteDosOps)
     return { medida, thresholds: resultadoDoK6.codigo === 0 ? [] : [`k6 saiu com ${String(resultadoDoK6.codigo)}`] }
   } finally {
+    await medicao.parar().catch(() => undefined)
     await banco.end().catch(() => undefined)
   }
+}
+
+/** Os erros HTTP que as duas APIs registraram na corrida, por status e código: sem eles, o k6 só diz quantas chamadas falharam, e não de quê. */
+async function escreverOsErrosDaApi(ambiente: NodeJS.ProcessEnv): Promise<void> {
+  const { saida } = await rodar('docker', [...argumentosDoCompose(), 'logs', '--no-color', 'api-1', 'api-2'], ambiente, true)
+  const erros = contarOsErrosDaApi(saida)
+  escrever(erros.length === 0 ? '  erros das APIs: nenhum registrado' : `  erros das APIs: ${erros.map(({ status, codigo, total }) => `${String(total)} × ${String(status)} ${codigo}`).join('; ')}`)
 }
 
 function relatar(resultado: Resultado, controleNegativo: ControleNegativoDaProva | undefined, inicio: Date, inicioMonotonico: number): number {
@@ -312,7 +443,7 @@ function relatar(resultado: Resultado, controleNegativo: ControleNegativoDaProva
   return codigo
 }
 
-async function executar(controleNegativo: ControleNegativoDaProva | undefined): Promise<number> {
+async function executar(controleNegativo: ControleNegativoDaProva | undefined, grupo: GrupoDaProva): Promise<number> {
   const pasta = mkdtempSync(join(tmpdir(), 'educa-carga-prova-'))
   // O k6 do container roda com outro usuário: ele lê os tokens e grava o resumo nesta pasta. A pasta aberta só serve porque tudo aqui é sintético e sai no fim.
   // Não reaproveite este padrão: pasta `0o777` com token só vale num compose descartável, com sessão sintética, apagada no `finally`; com credencial real ou fora da carga, é arquivo aberto (regra 20, itens 7 e 17).
@@ -324,9 +455,9 @@ async function executar(controleNegativo: ControleNegativoDaProva | undefined): 
   const inicioMonotonico = performance.now()
   let resultado: Resultado | undefined
   try {
-    escrever(`\n▶ cenário "a prova da manhã"${controleNegativo === undefined ? '' : `, controle negativo (${DESCRICAO_DO_CONTROLE[controleNegativo]})`}`)
+    escrever(`\n▶ cenário "a prova da manhã"${grupo === 'redacao' ? ', o grupo em redação' : ''}${controleNegativo === undefined ? '' : `, controle negativo (${DESCRICAO_DO_CONTROLE[controleNegativo]})`}`)
     await compose('down', '--volumes', '--remove-orphans')
-    resultado = await rodarCenario(compose, pasta, doArquivo, { ...ambiente, ...doArquivo, OPERADOR: OPERADOR_DA_CARGA_DA_PROVA }, controleNegativo)
+    resultado = await rodarCenario(compose, pasta, doArquivo, { ...ambiente, ...doArquivo, OPERADOR: OPERADOR_DA_CARGA_DA_PROVA }, controleNegativo, grupo)
   } catch (erro) {
     escrever(`\n✖ o cenário não terminou: ${erro instanceof Error ? erro.message : String(erro)}`)
     await compose('unpause', 'api-1', 'api-2')
@@ -340,5 +471,6 @@ async function executar(controleNegativo: ControleNegativoDaProva | undefined): 
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = await executar(process.argv.includes('--controle-negativo') ? 'put_p95' : process.argv.includes('--controle-da-volta') ? 'fila_da_volta' : undefined)
+  const controle = process.argv.includes('--controle-negativo') ? 'put_p95' : process.argv.includes('--controle-da-volta') ? 'fila_da_volta' : undefined
+  process.exitCode = await executar(controle, process.argv.includes('--redacao') ? 'redacao' : 'objetiva')
 }

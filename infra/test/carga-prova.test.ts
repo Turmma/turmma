@@ -2,12 +2,19 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { raizRepositorio } from '../../tools/ci/executar.ts'
+import { conteudoDeAtividadeSchema, MAXIMO_DO_LIMITE_DE_CARACTERES } from '../../packages/shared/src/index.ts'
+import { argumentosDoK6DaProva, conteudoDaRedacao } from '../scripts/carga-prova.ts'
 import {
   ALUNOS_DA_PROVA,
   AVANCO_MINIMO_DO_LIMITE_S,
   codigoDeSaidaDaProva,
   ITENS_DA_PROVA,
+  ALUNOS_POR_TURMA_DA_PROVA,
+  descreverProva,
+  contarOsErrosDaApi,
+  janelasDoWal,
   julgarProva,
+  LIMITE_DA_REDACAO,
   LIMITE_DA_VOLTA_S,
   LIMITE_P95_DO_PUT_MS,
   lerResumoDaProva,
@@ -15,7 +22,16 @@ import {
   QUEDA_INICIO_S,
   REDE_CAI_APOS_S,
   REDE_CAI_DURACAO_S,
+  REDACAO_FIM_S,
+  REDACAO_INTERVALO_NO_FIM_S,
+  REDACAO_INTERVALO_S,
+  REDACAO_ULTIMO_MINUTO_EM_S,
   RESPOSTAS_ESPERADAS,
+  tetoDeWalPorMinutoMb,
+  TURMAS_POR_ESCOLA_DA_PROVA,
+  walPorMinuto,
+  type AmostraDoWal,
+  type BancoNaRedacao,
   type CanarioDaQueda,
   type MedidaDaProva,
   type ResumoDaProva,
@@ -30,7 +46,7 @@ const T0 = new Date('2026-11-26T10:00:00Z')
 const emSegundos = (s: number): Date => new Date(T0.getTime() + s * 1_000)
 
 const LIMPA: MedidaDaProva = {
-  k6: { putFluxoNormalP95Ms: 18, putDaVoltaP95Ms: 1_600, filaDaVoltaMaxS: 38, respostasEnviadas: RESPOSTAS_ESPERADAS, putFalhasForaDaQueda: 0, respostasInesperadas: 0 },
+  k6: { putFluxoNormalP95Ms: 18, putDaVoltaP95Ms: 1_600, filaDaVoltaMaxS: 38, respostasEnviadas: RESPOSTAS_ESPERADAS, putFalhasForaDaQueda: 0, respostasInesperadas: 0, textosFinaisConfirmados: 0, sequenciasConfirmadas: 0 },
   respostasGravadas: RESPOSTAS_ESPERADAS,
   lacuna: { duracaoS: 92, inicio: emSegundos(0), fim: emSegundos(92) },
   encerradasNaQueda: 0,
@@ -39,7 +55,7 @@ const LIMPA: MedidaDaProva = {
 }
 
 /** O resumo do k6 da medida limpa, com o que o caso muda: sem `!`, porque a medida limpa sempre tem resumo. */
-const k6Com = (mudanca: Partial<ResumoDaProva>): ResumoDaProva => ({ putFluxoNormalP95Ms: 18, putDaVoltaP95Ms: 1_600, filaDaVoltaMaxS: 38, respostasEnviadas: RESPOSTAS_ESPERADAS, putFalhasForaDaQueda: 0, respostasInesperadas: 0, ...mudanca })
+const k6Com = (mudanca: Partial<ResumoDaProva>): ResumoDaProva => ({ putFluxoNormalP95Ms: 18, putDaVoltaP95Ms: 1_600, filaDaVoltaMaxS: 38, respostasEnviadas: RESPOSTAS_ESPERADAS, putFalhasForaDaQueda: 0, respostasInesperadas: 0, textosFinaisConfirmados: 0, sequenciasConfirmadas: 0, ...mudanca })
 const canarioCom = (mudanca: Partial<CanarioDaQueda>): CanarioDaQueda => ({ fechaEm: emSegundos(40), encerradaEm: emSegundos(150), limiteGravadoEm: emSegundos(92), ...mudanca })
 
 const criterios = (medida: MedidaDaProva): string[] => julgarProva(medida).map(({ criterio }) => criterio)
@@ -115,6 +131,106 @@ describe('o veredito da prova da manhã', () => {
   })
 })
 
+/** O grupo em redação limpo: 2.100 alunos, 48 gravações cada, o WAL a 150 MB por minuto (teto de 204,8 com 1 GB e 5 min), o autovacuum passando e poucos multixacts. */
+const MB = 1024 * 1024
+const SEQUENCIAS = ALUNOS_DA_PROVA * 48
+const amostrasDoWal = (mbPorMinuto: readonly number[]): AmostraDoWal[] => mbPorMinuto.reduce<AmostraDoWal[]>((amostras, mb) => [...amostras, { emS: (amostras.at(-1)?.emS ?? 0) + 60, bytes: (amostras.at(-1)?.bytes ?? 0) + mb * MB }], [{ emS: 0, bytes: 7 * MB }])
+const BANCO_DA_REDACAO: BancoNaRedacao = {
+  linhas: ALUNOS_DA_PROVA,
+  textosCompletos: ALUNOS_DA_PROVA,
+  somaDasSequencias: SEQUENCIAS,
+  wal: amostrasDoWal([40, 150, 90]),
+  maxWalMb: 1024,
+  checkpointTimeoutS: 300,
+  autovacuumDaTabela: 5,
+  autovacuumDaToast: 6,
+  mortasDaToast: 1_200,
+  tamanhoMb: 90,
+  multixacts: 30_000,
+  multixactAteOVacuumForcado: 400_000_000,
+}
+const K6_DA_REDACAO = k6Com({ respostasEnviadas: SEQUENCIAS, textosFinaisConfirmados: ALUNOS_DA_PROVA, sequenciasConfirmadas: SEQUENCIAS })
+/** A medida do grupo em redação: nenhuma resposta de objetiva é gravada, e o que se julga são os textos e o banco. */
+const naRedacao = (banco: Partial<BancoNaRedacao> = {}, k6: Partial<ResumoDaProva> = {}): MedidaDaProva => ({ ...LIMPA, respostasGravadas: 0, k6: { ...K6_DA_REDACAO, ...k6 }, redacao: { ...BANCO_DA_REDACAO, ...banco } })
+
+describe('o veredito do grupo em redação', () => {
+  it('a medida limpa passa, sem nenhuma resposta de objetiva no banco; o p95, a fila da volta, a falha fora da queda e a queda continuam valendo', () => {
+    expect(julgarProva(naRedacao())).toEqual([])
+    expect(criterios(naRedacao({}, { putFluxoNormalP95Ms: LIMITE_P95_DO_PUT_MS }))).toEqual(['put_p95'])
+    expect(criterios(naRedacao({}, { filaDaVoltaMaxS: LIMITE_DA_VOLTA_S }))).toEqual(['fila_da_volta'])
+    expect(criterios(naRedacao({}, { putFalhasForaDaQueda: 1 }))).toEqual(['put_falhou_fora_da_queda'])
+    expect(criterios(naRedacao({}, { respostasInesperadas: 1 }))).toEqual(['resposta_inesperada'])
+    expect(criterios({ ...naRedacao(), encerradasNaQueda: 1 })).toEqual(['encerrada_na_queda'])
+    expect(criterios(naRedacao({}, { respostasEnviadas: 0 }))).toEqual(['sem_amostra'])
+  })
+
+  it('zero texto perdido: a linha que falta, o texto incompleto no banco e a `sequencia` atrás da confirmada reprovam', () => {
+    expect(criterios(naRedacao({ linhas: ALUNOS_DA_PROVA - 1 }))).toEqual(['texto_perdido'])
+    expect(criterios(naRedacao({ textosCompletos: ALUNOS_DA_PROVA - 1 }))).toEqual(['texto_perdido'])
+    expect(criterios(naRedacao({ somaDasSequencias: SEQUENCIAS - 1 }))).toEqual(['texto_perdido'])
+    expect(criterios(naRedacao({ somaDasSequencias: SEQUENCIAS + 1 }))).toEqual(['texto_perdido'])
+  })
+
+  it('o aluno que não teve o texto completo confirmado reprova, mesmo com o banco igual ao que o cliente confirmou', () => {
+    expect(criterios(naRedacao({ textosCompletos: ALUNOS_DA_PROVA - 1 }, { textosFinaisConfirmados: ALUNOS_DA_PROVA - 1 }))).toEqual(['texto_nao_enviado'])
+  })
+
+  it('o minuto mais pesado de WAL acima do `max_wal_size` dividido pelos minutos do `checkpoint_timeout` reprova; no teto passa', () => {
+    expect(tetoDeWalPorMinutoMb(1024, 300)).toBeCloseTo(204.8)
+    expect(criterios(naRedacao({ wal: amostrasDoWal([40, 204.8, 40]) }))).toEqual([])
+    expect(criterios(naRedacao({ wal: amostrasDoWal([40, 206, 40]) }))).toEqual(['wal_por_minuto'])
+    // O teto sai do banco: com o dobro de `max_wal_size`, o mesmo minuto passa.
+    expect(criterios(naRedacao({ wal: amostrasDoWal([40, 206, 40]), maxWalMb: 2048 }))).toEqual([])
+    expect(criterios(naRedacao({ wal: amostrasDoWal([40, 150, 40]), checkpointTimeoutS: 600 }))).toEqual(['wal_por_minuto'])
+  })
+
+  it('o pico do WAL é o de qualquer janela de um minuto, e não só o dos minutos cheios; o relatório lista um minuto depois do outro', () => {
+    // Amostras de 30 em 30 s: 150 MB entre 30 e 90 s, e 100 em cada um dos dois minutos cheios.
+    const amostras = [0, 25, 100, 175, 200].map((mb, posicao) => ({ emS: posicao * 30, bytes: mb * MB }))
+    expect(janelasDoWal(amostras)).toEqual([100, 150, 100])
+    expect(walPorMinuto(amostras)).toEqual([100, 100])
+    // A janela que durou mais de um minuto é trazida a um minuto.
+    expect(janelasDoWal([{ emS: 0, bytes: 0 }, { emS: 80, bytes: 120 * MB }])).toEqual([90])
+  })
+
+  it('sem um minuto inteiro de WAL medido, a medida não diz nada', () => {
+    expect(criterios(naRedacao({ wal: [{ emS: 0, bytes: 0 }, { emS: 59, bytes: MB }] }))).toEqual(['sem_amostra'])
+    expect(criterios(naRedacao({ wal: [] }))).toEqual(['sem_amostra'])
+  })
+
+  it('o autovacuum que não passou pela tabela, ou pela TOAST dela, reprova', () => {
+    expect(criterios(naRedacao({ autovacuumDaTabela: 0 }))).toEqual(['autovacuum_nao_passou'])
+    expect(criterios(naRedacao({ autovacuumDaToast: 0 }))).toEqual(['autovacuum_nao_passou'])
+    expect(criterios(naRedacao({ autovacuumDaTabela: 1, autovacuumDaToast: 1 }))).toEqual([])
+  })
+
+  it('o multixact consumido além de mil provas assim até o vacuum forçado reprova; no teto passa', () => {
+    expect(criterios(naRedacao({ multixacts: 400_000 }))).toEqual([])
+    expect(criterios(naRedacao({ multixacts: 400_001 }))).toEqual(['multixact'])
+  })
+
+  it('a descrição traz os textos, o WAL por minuto, o autovacuum e o multixact', () => {
+    const linhas = descreverProva(naRedacao()).join('\n')
+    expect(linhas).toContain(`${String(SEQUENCIAS)} gravações confirmadas`)
+    expect(linhas).toContain('WAL: 40, 150, 90 MB em cada minuto; o mais pesado 150 MB (teto 205 MB)')
+    expect(linhas).toContain('autovacuum: 5 vezes na resposta_discursiva e 6 na TOAST')
+    expect(linhas).toContain('multixact: 30000 consumidos (teto 400000)')
+  })
+})
+
+describe('os erros das APIs na corrida', () => {
+  it('conta só o `http.erro`, por status e código, do mais frequente ao menos, sem ler o corpo', () => {
+    const erro = (status: number, codigo: string) => `api-1-1  | {"evento":"http.erro","status":${String(status)},"codigo":"${codigo}","erro":"x"}`
+    const log = [erro(503, 'TEMPO_ESGOTADO'), erro(429, 'LIMITE_EXCEDIDO'), erro(429, 'LIMITE_EXCEDIDO'), 'api-2-1  | {"evento":"outro","status":500,"codigo":"NAO_CONTA"}', 'texto solto', erro(404, 'NAO_ENCONTRADO')].join('\n')
+    expect(contarOsErrosDaApi(log)).toEqual([
+      { status: 429, codigo: 'LIMITE_EXCEDIDO', total: 2 },
+      { status: 503, codigo: 'TEMPO_ESGOTADO', total: 1 },
+      { status: 404, codigo: 'NAO_ENCONTRADO', total: 1 },
+    ])
+    expect(contarOsErrosDaApi('')).toEqual([])
+  })
+})
+
 describe('os controles negativos', () => {
   it('o PUT atrasado em 600 ms passa só se o cenário reprovar pelo p95 do fluxo normal; reprovar por outra coisa não prova nada', () => {
     const lento = julgarProva({ ...LIMPA, k6: k6Com({ putFluxoNormalP95Ms: 640 }) })
@@ -149,11 +265,13 @@ describe('o resumo do k6', () => {
         put_ms: { 'p(95)': 999 },
         respostas_enviadas: { count: 41_990 },
         put_falhas_fora_da_queda: { count: 2 },
+        textos_finais_confirmados: { count: 2_099 },
+        sequencias_confirmadas: { count: 100_752 },
       },
     })
-    expect(resumo).toEqual({ putFluxoNormalP95Ms: 212.5, putDaVoltaP95Ms: 1_620, filaDaVoltaMaxS: 41.2, respostasEnviadas: 41_990, putFalhasForaDaQueda: 2, respostasInesperadas: 0 })
+    expect(resumo).toEqual({ putFluxoNormalP95Ms: 212.5, putDaVoltaP95Ms: 1_620, filaDaVoltaMaxS: 41.2, respostasEnviadas: 41_990, putFalhasForaDaQueda: 2, respostasInesperadas: 0, textosFinaisConfirmados: 2_099, sequenciasConfirmadas: 100_752 })
     expect(lerResumoDaProva(undefined)).toBeUndefined()
-    expect(lerResumoDaProva({ metrics: {} })).toEqual({ putFluxoNormalP95Ms: undefined, putDaVoltaP95Ms: undefined, filaDaVoltaMaxS: undefined, respostasEnviadas: 0, putFalhasForaDaQueda: 0, respostasInesperadas: 0 })
+    expect(lerResumoDaProva({ metrics: {} })).toEqual({ putFluxoNormalP95Ms: undefined, putDaVoltaP95Ms: undefined, filaDaVoltaMaxS: undefined, respostasEnviadas: 0, putFalhasForaDaQueda: 0, respostasInesperadas: 0, textosFinaisConfirmados: 0, sequenciasConfirmadas: 0 })
   })
 })
 
@@ -184,8 +302,39 @@ describe('o k6 repete as constantes do veredito', () => {
     expect(constante('PRAZO_DO_PUT_MS')).toBe(doApp('apps/web/src/api/client.ts', /PRAZOS_DA_CHAMADA_MS = \{[^}]*\bprova: ([\d_]+)/))
   })
 
+  it('a redação do k6 é a do veredito: a cadência da Tech Spec §5.3, o limite de 5.000 e o último minuto de todos', () => {
+    expect(constante('REDACAO_INTERVALO_S')).toBe(REDACAO_INTERVALO_S)
+    expect(constante('REDACAO_ULTIMO_MINUTO_EM_S')).toBe(REDACAO_ULTIMO_MINUTO_EM_S)
+    expect(constante('REDACAO_FIM_S')).toBe(REDACAO_FIM_S)
+    expect(constante('REDACAO_INTERVALO_NO_FIM_S')).toBe(REDACAO_INTERVALO_NO_FIM_S)
+    expect(constante('LIMITE_DA_REDACAO')).toBe(LIMITE_DA_REDACAO)
+    // No máximo 6 por minuto fora do fim; o último minuto, depois da janela da volta, é medido no fluxo normal; e o texto completo é o maior que a redação aceita.
+    expect(60 / REDACAO_INTERVALO_S).toBeLessThanOrEqual(6)
+    expect(REDACAO_FIM_S - REDACAO_ULTIMO_MINUTO_EM_S).toBe(60)
+    expect(REDACAO_ULTIMO_MINUTO_EM_S).toBeGreaterThanOrEqual(QUEDA_INICIO_S + QUEDA_DURACAO_S + LIMITE_DA_VOLTA_S)
+    expect(LIMITE_DA_REDACAO).toBe(MAXIMO_DO_LIMITE_DE_CARACTERES.redacao)
+  })
+
+  it('a cadência da redação cabe nos limites de requisição por usuário e por escola do ambiente (regra 80, item 1)', () => {
+    const doAmbiente = (nome: string): number => Number(new RegExp(`^${nome}=(\\d+)$`, 'm').exec(readFileSync(join(raizRepositorio, '.env.example'), 'utf8'))?.[1])
+    // O pior minuto de um aluno: as gravações do último minuto, mais as duas leituras do tempo. O da escola, os 210 alunos dela nesse minuto.
+    const doAluno = 60 / REDACAO_INTERVALO_NO_FIM_S + 60 / constante('INTERVALO_DO_TEMPO_S')
+    const daEscola = doAluno * TURMAS_POR_ESCOLA_DA_PROVA * ALUNOS_POR_TURMA_DA_PROVA
+    expect([doAluno, daEscola]).toEqual([14, 2_940])
+    expect(doAluno).toBeLessThan(doAmbiente('LIMITE_REQ_USUARIO_MIN'))
+    expect(daEscola).toBeLessThan(doAmbiente('LIMITE_REQ_ESCOLA_MIN'))
+  })
+
+  it('o driver aplica a redação que o contrato aceita e passa o grupo ao k6', () => {
+    const conteudo = conteudoDeAtividadeSchema.parse(JSON.parse(conteudoDaRedacao('Redação sintética')))
+    expect([conteudo.questoes, conteudo.discursivas?.map(({ formato, limiteDeCaracteres }) => [formato, limiteDeCaracteres])]).toEqual([[], [['redacao', LIMITE_DA_REDACAO]]])
+    expect(argumentosDoK6DaProva('redacao')).toContain('GRUPO=redacao')
+    expect(argumentosDoK6DaProva()).toContain('GRUPO=objetiva')
+    expect(script).toContain("const EM_REDACAO = __ENV.GRUPO === 'redacao'")
+  })
+
   it('o cenário usa as rotas reais do aluno, e o PUT só conta o 200', () => {
-    for (const rota of ['/comecar', '/respostas/', '/tempo', '/enviar']) expect(script).toContain(rota)
+    for (const rota of ['/comecar', '/respostas/', '/discursivas/1', '/tempo', '/enviar']) expect(script).toContain(rota)
     expect(script).toContain('resposta.status !== 200')
     expect(script).toContain("put_fluxo_normal_ms: [`p(95)<${LIMITE_P95_DO_PUT_MS}`]")
     expect(script).toContain("fila_esvaziada_na_volta_s: [`max<${LIMITE_DA_VOLTA_S}`]")

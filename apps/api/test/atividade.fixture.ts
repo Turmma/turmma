@@ -126,6 +126,7 @@ export function rotasDaAtividade(api: TestApi) {
     comecar: (sessao: TestSessao, id: string) => pedir(sessao, 'POST', `/v1/atividades-aplicadas/${id}/comecar`, {}),
     tempo: (sessao: TestSessao, id: string) => pedir(sessao, 'GET', `/v1/atividades-aplicadas/${id}/tempo`),
     responder: (sessao: TestSessao, id: string, questao: number | string, alternativa: number) => pedir(sessao, 'PUT', `/v1/atividades-aplicadas/${id}/respostas/${String(questao)}`, { alternativa }),
+    escrever: (sessao: TestSessao, id: string, numero: number | string, texto: string, sequencia: number) => pedir(sessao, 'PUT', `/v1/atividades-aplicadas/${id}/discursivas/${String(numero)}`, { texto, sequencia }),
     enviar: (sessao: TestSessao, id: string) => pedir(sessao, 'POST', `/v1/atividades-aplicadas/${id}/enviar`, {}),
     saidaDaAba: (sessao: TestSessao, id: string, corpo: unknown) => pedir(sessao, 'POST', `/v1/atividades-aplicadas/${id}/saidas-da-aba`, corpo),
     diagnostico: (sessao: TestSessao, id: string) => pedir(sessao, 'GET', `/v1/atividades-aplicadas/${id}/meu-diagnostico`),

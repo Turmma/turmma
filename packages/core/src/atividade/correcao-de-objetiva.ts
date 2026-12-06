@@ -113,21 +113,26 @@ export interface TentativaParaDestacar {
   readonly correcao: CorrecaoCalculada
   /** Ausente, ou curto demais, o destaque de histórico não dispara. */
   readonly historico?: HistoricoAprovado | undefined
+  /**
+   * Toda discursiva do aluno está sem linha ou só com espaço, tabulação e quebra de linha (discursiva-e-redacao, 6.0; RF14). **Ausente é verdadeiro**: a atividade sem discursiva não tem o que escrever, e a prova
+   * em branco é a das objetivas, como sempre foi.
+   */
+  readonly discursivasEmBranco?: boolean | undefined
 }
 
 /**
  * Por que a correção de um aluno precisa ser aberta antes da aprovação (D33). Cada motivo é **fato sobre o trabalho**,
  * de lista fechada, e nenhum conclui sobre a pessoa (D57; AIA, N7): não há texto, rótulo nem suspeita gravada.
  *
- * - `em_branco`: nenhuma questão respondida.
+ * - `em_branco`: **a prova inteira** sem resposta (D33): nenhuma objetiva respondida **e** nenhuma discursiva escrita. A redação escrita numa atividade sem objetiva (`total = 0`) não é prova em branco.
  * - `fora_do_historico`: a taxa de acertos ficou a `DISTANCIA_DO_HISTORICO` ou mais da taxa do próprio aluno nos lotes
  *   aprovados, para cima ou para baixo. Sem histórico suficiente não dispara, e não dispara na prova em branco, que já
  *   tem o motivo dela.
  * - `padrao_de_erro`: a mesma alternativa em todas as respondidas (com erro). **Nenhum motivo compara o aluno com os colegas**
  *   (D88): o que a turma quase toda acertou é fato da questão (`quaseTodosAcertaram`), e não destaca ninguém.
  */
-export function destaquesDaTentativa({ questoes, respostas, correcao, historico }: TentativaParaDestacar): MotivoDeDestaque[] {
-  const emBranco = correcao.emBranco === correcao.total
+export function destaquesDaTentativa({ questoes, respostas, correcao, historico, discursivasEmBranco = true }: TentativaParaDestacar): MotivoDeDestaque[] {
+  const emBranco = correcao.emBranco === correcao.total && discursivasEmBranco
   const motivos = new Set<MotivoDeDestaque>()
   if (emBranco) motivos.add('em_branco')
   if (!emBranco && foraDoHistorico(correcao, historico)) motivos.add('fora_do_historico')

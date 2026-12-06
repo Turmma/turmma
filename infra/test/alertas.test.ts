@@ -281,11 +281,12 @@ describe('regras de alerta provisionadas', () => {
     expect(provaAberta.noDataState).toBe('OK')
     expect(NOMES_NO_PROMETHEUS.provasAbertasAlemDoFim).toEqual(['prova_aberta_alem_do_fim'])
 
-    // avaliacao-e-correcao, tarefa 6.0: "Salvamento de resposta de prova lento" é o p95 do PUT de resposta, só dessa rota e desse método, na janela de 1 min e só com resposta salva nela; acima de 500 ms, que é fronteira de balde.
+    // avaliacao-e-correcao, tarefa 6.0, e discursiva-e-redacao, tarefa 5.0: "Salvamento de resposta de prova lento" é o p95 do PUT de resposta e o do PUT de texto, **um por rota** (`http_route`), só dessas duas e desse método, na janela de 1 min
+    // e só na rota com gravação nela; acima de 500 ms, que é fronteira de balde.
     const putLento = regraPorUid(REGRAS_PROVISIONADAS.provaPutP95).regra
     expect(putLento.for).toBe('3m')
     expect(expressao(putLento)).toBe(
-      'histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job="educa/api", http_route="/v1/atividades-aplicadas/:id/respostas/:questao", http_request_method="PUT"}[1m]))) and on () (sum (rate(http_server_request_duration_seconds_count{job="educa/api", http_route="/v1/atividades-aplicadas/:id/respostas/:questao", http_request_method="PUT"}[1m])) > 0)',
+      'histogram_quantile(0.95, sum by (le, http_route) (rate(http_server_request_duration_seconds_bucket{job="educa/api", http_route=~"/v1/atividades-aplicadas/:id/(respostas/:questao|discursivas/:numero)", http_request_method="PUT"}[1m]))) and on (http_route) (sum by (http_route) (rate(http_server_request_duration_seconds_count{job="educa/api", http_route=~"/v1/atividades-aplicadas/:id/(respostas/:questao|discursivas/:numero)", http_request_method="PUT"}[1m])) > 0)',
     )
     expect(limiar(putLento)).toEqual({ type: 'gt', params: [0.5] })
     expect(putLento.noDataState).toBe('OK')

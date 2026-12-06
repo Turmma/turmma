@@ -37,8 +37,8 @@ const QUESTOES = GABARITOS.map((gabarito, indice) => questao(gabarito, indice < 
 const TUDO_CERTO = respostas(...GABARITOS)
 
 /** Os destaques de uma tentativa, com o histórico dado. Nada aqui diz o que os colegas fizeram: o destaque não os compara com o aluno (D88). */
-function destaques(marcadas: RespostasDaTentativa, { historico, questoes = QUESTOES }: { historico?: HistoricoAprovado; questoes?: QuestaoObjetiva[] } = {}) {
-  return destaquesDaTentativa({ questoes, respostas: marcadas, correcao: corrigirTentativa(questoes, marcadas), historico })
+function destaques(marcadas: RespostasDaTentativa, { historico, questoes = QUESTOES, discursivasEmBranco }: { historico?: HistoricoAprovado; questoes?: QuestaoObjetiva[]; discursivasEmBranco?: boolean } = {}) {
+  return destaquesDaTentativa({ questoes, respostas: marcadas, correcao: corrigirTentativa(questoes, marcadas), historico, discursivasEmBranco })
 }
 
 describe('correção de objetiva: a questão sem habilidade (classificacao-bncc, 10.0)', () => {
@@ -112,6 +112,32 @@ describe('destaques: em branco', () => {
 
   it('uma questão respondida já não é prova em branco', () => {
     expect(destaques(respostas(0))).toEqual([])
+  })
+
+  // Discursiva e redação (discursiva-e-redacao, 6.0; RF2, RF11, D33): a prova em branco é a **inteira**, objetivas e discursivas.
+  it('as objetivas em branco com uma discursiva escrita não são prova em branco', () => {
+    expect(destaques(respostas(), { discursivasEmBranco: false })).toEqual([])
+  })
+
+  it('as objetivas em branco com as discursivas também em branco são prova em branco', () => {
+    expect(destaques(respostas(), { discursivasEmBranco: true })).toEqual(['em_branco'])
+  })
+
+  it('sem dizer nada das discursivas, a prova só objetiva em branco segue em branco', () => {
+    expect(destaques(respostas(null, null, null, null, null))).toEqual(['em_branco'])
+  })
+
+  it('a redação escrita numa atividade sem objetiva (`total = 0`) não é prova em branco, e a deixada em branco é', () => {
+    expect(destaques(respostas(), { questoes: [], discursivasEmBranco: false })).toEqual([])
+    expect(destaques(respostas(), { questoes: [], discursivasEmBranco: true })).toEqual(['em_branco'])
+  })
+
+  it('a atividade sem objetiva tem a correção de total 0 e a habilidade vazia', () => {
+    expect(corrigirTentativa([], respostas())).toEqual({ acertos: 0, total: 0, emBranco: 0, porHabilidade: [] })
+  })
+
+  it('a objetiva respondida com a discursiva em branco não é prova em branco', () => {
+    expect(destaques(respostas(0), { discursivasEmBranco: true })).toEqual([])
   })
 })
 

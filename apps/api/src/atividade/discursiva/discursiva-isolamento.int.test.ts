@@ -1,0 +1,181 @@
+import { createDatabase, runInContext, type RequestContext } from '@educa/core'
+import { conteudoDeAtividadeSchema, ErrorCode, type ConteudoDeAtividade, type Discursiva } from '@educa/shared'
+import { randomUUID } from 'node:crypto'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { MedidorDeTeste } from '../../../../../tools/testes/metricas.ts'
+import { alunosComSessao, aplicarAtividade, conteudoDeTeste, criarAtividade, rotasDaAtividade, type RotasDaAtividade } from '../../../test/atividade.fixture.js'
+import { montarAnoAnterior, montarEscolaComAssistente, type EscolaComAssistente } from '../../../test/escola-assistente.fixture.js'
+import { SessaoFixtures, type TestSessao } from '../../../test/sessao.fixture.js'
+import { subirApi, type RespostaHttp, type TestApi } from '../../../test/test-api.js'
+import { MinhaAtividadeRepository } from '../minha-atividade/minha-atividade.repository.js'
+import { RespostaDiscursivaRepository } from './resposta-discursiva.repository.js'
+
+/**
+ * O isolamento do `PUT` do texto (discursiva-e-redacao, 5.0; regra 10, itens 4 a 6; `cenarios.md` §2): quem não é o aluno daquela turma, daquela escola e daquele ano recebe o mesmo 404 do id que não existe, e nada se grava.
+ * Cada recusado que pode ter uma tentativa a tem, posta por SQL: sem ela a rota responderia 404 pela falta da tentativa, e o alcance não seria provado. Tudo sintético.
+ */
+
+const RUBRICA = { criterios: [{ nome: 'Argumentação', niveis: [{ nome: '0', descricao: 'Não argumenta.' }, { nome: '1', descricao: 'Argumenta com um exemplo.' }] }] }
+const DISCURSIVA: Discursiva = { formato: 'discursiva', enunciado: 'Enunciado sintético da discursiva', habilidade: null, limiteDeCaracteres: 800, rubrica: RUBRICA }
+
+describe('isolamento do texto da discursiva', () => {
+  const bancada = new SessaoFixtures()
+  const medidor = new MedidorDeTeste()
+  let api: TestApi
+  let rotas: RotasDaAtividade
+  let a: EscolaComAssistente
+  let b: EscolaComAssistente
+  let ana: TestSessao
+  let bia: TestSessao
+  let alunoDoC: TestSessao
+  let alunoDaB: TestSessao
+
+  const sql = async <Registro extends Record<string, unknown>>(texto: string, valores: unknown[] = []): Promise<Registro[]> => (await bancada.pool.query(texto, valores)).rows as Registro[]
+  /** O corpo do erro sem o id da requisição, que muda a cada chamada: é como "responde igual" se compara. */
+  const semRequisicao = (resposta: RespostaHttp) => ({ status: resposta.status, erro: { ...resposta.corpo.erro, requisicaoId: undefined } })
+  /** Três objetivas (as questões 1 a 3) e duas discursivas (4 e 5). */
+  const mista = (escola: EscolaComAssistente): ConteudoDeAtividade => conteudoDeAtividadeSchema.parse({ ...conteudoDeTeste(escola.materialId, `Mista sintética ${randomUUID()}`, [0, 1, 2]), discursivas: [DISCURSIVA, DISCURSIVA] })
+  const aplicar = async (escola: EscolaComAssistente): Promise<string> => aplicarAtividade(rotas, escola.professora, await criarAtividade(bancada, escola, { conteudo: mista(escola) }), escola.turma)
+  const tentativaPorSql = (escola: EscolaComAssistente, anoLetivoId: string, id: string, aluno: TestSessao) =>
+    sql('insert into tentativa_atividade (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id) values ($1, $2, $3, $4)', [escola.escolaId, anoLetivoId, id, aluno.usuarioId])
+  const textoPorSql = (escola: EscolaComAssistente, anoLetivoId: string, id: string, aluno: TestSessao, numero: number, sequencia: number) =>
+    sql('insert into resposta_discursiva (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, numero, texto, sequencia) values ($1, $2, $3, $4, $5, $6, $7)', [escola.escolaId, anoLetivoId, id, aluno.usuarioId, numero, 'Texto sintético semeado', sequencia])
+  const textosEm = async (id: string): Promise<number> => Number((await sql<{ total: string }>('select count(*) as total from resposta_discursiva where atividade_aplicada_id = $1', [id]))[0]?.total)
+  const vincular = (escola: EscolaComAssistente, anoLetivoId: string, aluno: TestSessao, turmaId: string, estado: string) =>
+    sql(`insert into vinculo (escola_id, ano_letivo_id, usuario_id, turma_id, papel, estado, criado_por, decidido_em) values ($1, $2, $3, $4, 'aluno', $5, $6, case when $5 = 'pendente' then null else now() end)`, [escola.escolaId, anoLetivoId, aluno.usuarioId, turmaId, estado, escola.coordenacao.usuarioId])
+  const contexto = (escolaId: string, anoLetivoId: string, aluno: TestSessao): RequestContext => ({ requisicaoId: randomUUID(), escolaId, usuarioId: aluno.usuarioId, papel: 'aluno', sessaoId: aluno.sessaoId, anoLetivoId })
+
+  /** Uma aplicação do ano anterior da escola A, por SQL (nenhuma rota escreve em ano encerrado), com a Ana na turma daquele ano, a tentativa dela e o texto da questão 4. */
+  async function aplicacaoDoAnoAnterior(): Promise<{ id: string; anoLetivoId: string }> {
+    const anterior = await montarAnoAnterior(bancada, a)
+    await vincular(a, anterior.anoLetivoId, ana, anterior.turmaId, 'confirmado')
+    const artefatoId = await criarAtividade(bancada, a, { conteudo: mista(a), anoLetivoId: anterior.anoLetivoId, turmaId: anterior.turmaId })
+    const [aplicacao] = await sql<{ id: string }>('insert into atividade_aplicada (escola_id, ano_letivo_id, turma_id, artefato_id, avaliativa, aplicada_por) values ($1, $2, $3, $4, false, $5) returning id', [a.escolaId, anterior.anoLetivoId, anterior.turmaId, artefatoId, a.professora.usuarioId])
+    const id = aplicacao?.id ?? ''
+    await tentativaPorSql(a, anterior.anoLetivoId, id, ana)
+    await textoPorSql(a, anterior.anoLetivoId, id, ana, 4, 1)
+    return { id, anoLetivoId: anterior.anoLetivoId }
+  }
+  let daVirada: { id: string; anoLetivoId: string }
+
+  beforeAll(async () => {
+    api = await subirApi(medidor.medidor, { ambiente: { LIMITE_REQ_USUARIO_MIN: '2000', LIMITE_REQ_ESCOLA_MIN: '2000' } })
+    rotas = rotasDaAtividade(api)
+    a = await montarEscolaComAssistente(api, bancada)
+    b = await montarEscolaComAssistente(api, bancada)
+    ;[ana, bia] = (await alunosComSessao(bancada, a, a.turma, ['Aluna Sintética Ana', 'Aluna Sintética Bia'])) as [TestSessao, TestSessao]
+    ;[alunoDoC] = (await alunosComSessao(bancada, a, a.outraTurma, ['Aluno Sintético do 2ºC'])) as [TestSessao]
+    ;[alunoDaB] = (await alunosComSessao(bancada, b, b.turma, ['Aluno Sintético da B'])) as [TestSessao]
+    daVirada = await aplicacaoDoAnoAnterior()
+  })
+
+  afterAll(async () => {
+    await api.app.close()
+    await bancada.fechar()
+  })
+
+  it('a escola B, a outra turma, sem vínculo, o vínculo pendente, contestado ou movido, o ano anterior e o id malformado respondem o 404 do inexistente, na `prova` e no `PUT`, sem gravar', async () => {
+    const id = await aplicar(a)
+    const daB = await aplicar(b)
+    expect((await rotas.comecar(ana, id)).status).toBe(200)
+    expect((await rotas.comecar(alunoDaB, daB)).status).toBe(200)
+    const [pendente, contestado, movido, semVinculo] = (await bancada.sessoes(a.escolaId, { papel: 'aluno', quantidade: 4 })) as [TestSessao, TestSessao, TestSessao, TestSessao]
+    await vincular(a, a.anoLetivoId, pendente, a.turma, 'pendente')
+    await vincular(a, a.anoLetivoId, contestado, a.turma, 'pendente')
+    await sql(`update vinculo set estado = 'contestado', contestacao = 'turma_errada', decidido_em = now() where escola_id = $1 and usuario_id = $2`, [a.escolaId, contestado.usuarioId])
+    await vincular(a, a.anoLetivoId, movido, a.turma, 'confirmado')
+    await sql(`update vinculo set estado = 'encerrado', motivo_encerramento = 'desligamento', encerrado_em = now() where escola_id = $1 and usuario_id = $2`, [a.escolaId, movido.usuarioId])
+    await vincular(a, a.anoLetivoId, movido, a.outraTurma, 'confirmado')
+    for (const aluno of [pendente, contestado, movido, semVinculo, alunoDoC]) await tentativaPorSql(a, a.anoLetivoId, id, aluno)
+
+    const inexistente = semRequisicao(await rotas.escrever(ana, randomUUID(), 4, 'Texto sintético', 1))
+    expect(inexistente).toMatchObject({ status: 404, erro: { codigo: ErrorCode.NAO_ENCONTRADO } })
+    const provaInexistente = semRequisicao(await rotas.prova(ana, randomUUID()))
+    expect(provaInexistente).toMatchObject({ status: 404, erro: { codigo: ErrorCode.NAO_ENCONTRADO } })
+    for (const [quem, sessao, alvo] of [
+      ['o aluno da escola A com o id da B', ana, daB],
+      ['o aluno da escola B', alunoDaB, id],
+      ['o aluno de outra turma', alunoDoC, id],
+      ['o aluno sem vínculo', semVinculo, id],
+      ['o vínculo pendente', pendente, id],
+      ['o vínculo contestado', contestado, id],
+      ['o vínculo encerrado nesta turma, com outro aberto noutra', movido, id],
+      ['o ano anterior', ana, daVirada.id],
+      ['o id malformado', ana, 'nao-e-um-uuid'],
+    ] as const) {
+      expect(semRequisicao(await rotas.escrever(sessao, alvo, 4, 'Texto sintético de quem não alcança', 9)), quem).toEqual(inexistente)
+      expect(semRequisicao(await rotas.prova(sessao, alvo)), quem).toEqual(provaInexistente)
+    }
+    expect([await textosEm(id), await textosEm(daB), await textosEm(daVirada.id)]).toEqual([0, 0, 1])
+    // O positivo na mesma cena: a aluna da turma grava.
+    expect((await rotas.escrever(ana, id, 4, 'Texto sintético de quem alcança', 1)).status).toBe(200)
+  })
+
+  it('o número de uma objetiva, o que passa da última discursiva e o que não é número respondem o mesmo 404, sem gravar', async () => {
+    const id = await aplicar(a)
+    expect((await rotas.comecar(ana, id)).status).toBe(200)
+    const inexistente = semRequisicao(await rotas.escrever(ana, randomUUID(), 4, 'Texto sintético', 1))
+    // 1 a 3 são as objetivas; 6 passa da última discursiva.
+    for (const numero of [1, 2, 3, 6, 20, 0, 21, -1, '4.5', 'quatro']) expect(semRequisicao(await rotas.escrever(ana, id, numero, 'Texto sintético fora das discursivas', 1)), String(numero)).toEqual(inexistente)
+    expect(await textosEm(id)).toBe(0)
+    for (const numero of [4, 5]) expect((await rotas.escrever(ana, id, numero, 'Texto sintético', 1)).status).toBe(200)
+  })
+
+  it('o número de uma objetiva em atividade encerrada responde o 404 do inexistente, e o de uma discursiva responde ATIVIDADE_ENCERRADA', async () => {
+    const id = await aplicar(a)
+    expect((await rotas.comecar(ana, id)).status).toBe(200)
+    expect((await rotas.encerrar(a.professora, id)).status).toBe(200)
+    const inexistente = semRequisicao(await rotas.escrever(ana, randomUUID(), 4, 'Texto sintético', 1))
+    for (const numero of [1, 2, 3, 6, 0]) expect(semRequisicao(await rotas.escrever(ana, id, numero, 'Texto sintético fora das discursivas', 1)), String(numero)).toEqual(inexistente)
+    for (const numero of [4, 5]) expect([(await rotas.escrever(ana, id, numero, 'Texto sintético depois do encerramento', 1)).status, (await rotas.escrever(ana, id, numero, 'Texto sintético depois do encerramento', 1)).corpo.erro?.codigo], String(numero)).toEqual([409, ErrorCode.ATIVIDADE_ENCERRADA])
+    expect(await textosEm(id)).toBe(0)
+  })
+
+  it('o professor da turma e a coordenação não escrevem no `PUT` do aluno: 404, sem gravar', async () => {
+    const id = await aplicar(a)
+    expect((await rotas.comecar(ana, id)).status).toBe(200)
+    const inexistente = semRequisicao(await rotas.escrever(ana, randomUUID(), 4, 'Texto sintético de quem não é aluno', 1))
+    for (const [quem, sessao] of [['a professora', a.professora], ['a coordenação', a.coordenacao]] as const) {
+      expect(semRequisicao(await rotas.escrever(sessao, id, 4, 'Texto sintético de quem não é aluno', 1)), quem).toEqual(inexistente)
+    }
+    expect(await textosEm(id)).toBe(0)
+  })
+
+  it('a escola sem ano letivo em curso responde o mesmo 404, sem gravar', async () => {
+    const c = await montarEscolaComAssistente(api, bancada)
+    const [aluno] = (await alunosComSessao(bancada, c, c.turma, ['Aluno Sintético Sem Ano'])) as [TestSessao]
+    const id = await aplicar(c)
+    expect((await rotas.comecar(aluno, id)).status).toBe(200)
+    const inexistente = semRequisicao(await rotas.escrever(ana, randomUUID(), 4, 'Texto sintético', 1))
+    await sql(`update ano_letivo set situacao = 'encerrado' where escola_id = $1`, [c.escolaId])
+    expect(semRequisicao(await rotas.escrever(aluno, id, 4, 'Texto sintético sem ano em curso', 1))).toEqual(inexistente)
+    expect(await textosEm(id)).toBe(0)
+  })
+
+  it('no repository, o contexto da escola A com os ids da B, e o do ano em curso com a aplicação do ano anterior, não acham nada', async () => {
+    const daB = await aplicar(b)
+    expect((await rotas.comecar(alunoDaB, daB)).status).toBe(200)
+    expect((await rotas.escrever(alunoDaB, daB, 4, 'Texto sintético da B', 3)).status).toBe(200)
+    const lidos = (escolaId: string, anoLetivoId: string, aluno: TestSessao, id: string, numero = 4) =>
+      runInContext(contexto(escolaId, anoLetivoId, aluno), async () => {
+        const banco = createDatabase(bancada.pool)
+        return [await new MinhaAtividadeRepository(banco).lockParaEscrever(id, numero), await new RespostaDiscursivaRepository(banco).sequenciaGravada(id, numero)]
+      })
+    // O positivo: no contexto certo os dois acham.
+    expect(await lidos(b.escolaId, b.anoLetivoId, alunoDaB, daB)).toEqual([{ estado: 'aberta', modo: 'online_objetiva', limiteDeCaracteres: 800 }, 3])
+    // A escola A com todos os outros ids da B, inclusive o ano e o aluno dela.
+    expect(await lidos(a.escolaId, b.anoLetivoId, alunoDaB, daB)).toEqual([undefined, undefined])
+    // O ano em curso da A com a aplicação do ano anterior, da própria Ana.
+    expect(await lidos(a.escolaId, a.anoLetivoId, ana, daVirada.id)).toEqual([undefined, undefined])
+
+    // A `sequencia` é a da questão, a da aplicação e a do aluno da sessão, e nenhuma outra.
+    const id = await aplicar(a)
+    const outra = await aplicar(a)
+    for (const [aluno, atividade] of [[ana, id], [bia, id]] as const) expect((await rotas.comecar(aluno, atividade)).status).toBe(200)
+    // Com uma atividade que a Ana alcança no ano em curso, o id que não existe continua sem achar nada.
+    expect((await lidos(a.escolaId, a.anoLetivoId, ana, randomUUID()))[0]).toBeUndefined()
+    expect((await rotas.escrever(bia, id, 4, 'Texto sintético da Bia', 7)).status).toBe(200)
+    const sequencia = async (aluno: TestSessao, atividade: string, numero: number) => (await lidos(a.escolaId, a.anoLetivoId, aluno, atividade, numero))[1]
+    expect([await sequencia(bia, id, 4), await sequencia(ana, id, 4), await sequencia(bia, id, 5), await sequencia(bia, outra, 4)]).toEqual([7, undefined, undefined, undefined])
+  })
+})
