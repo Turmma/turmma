@@ -1,0 +1,124 @@
+import { DomainException, type Database, type DatabaseTransaction } from '@educa/core'
+import {
+  conteudoDeAtividadeSchema,
+  countCaracteres,
+  ErrorCode,
+  MAXIMO_DA_DEVOLUTIVA,
+  respostaCorrigidaResponseSchema,
+  respostasDiscursivasResponseSchema,
+  type CorrigirRespostaDiscursivaRequest,
+  type Discursiva,
+  type RespostaCorrigidaResponse,
+  type RespostasDiscursivasResponse,
+} from '@educa/shared'
+import { CorrecaoRepository } from '../correcao/correcao.repository.js'
+import { CorrecaoDiscursivaRepository, type CorrecaoLida } from './correcao-discursiva.repository.js'
+
+/** A discursiva que o `numero` aponta: depois das objetivas, na ordem escrita. Nenhuma, quando o número é de uma objetiva ou passa da última. */
+function discursivaDoNumero(conteudo: unknown, numero: number): Discursiva | undefined {
+  const { questoes, discursivas } = conteudoDeAtividadeSchema.parse(conteudo)
+  return discursivas?.[numero - questoes.length - 1]
+}
+
+/** A correção como a tela a lê. `niveis` nulo é a resposta em branco; a devolutiva vazia é nula. */
+function correcaoDaTela({ niveis, devolutiva, corrigidaEm, aprovadaEm }: CorrecaoLida) {
+  return { niveis, devolutiva, corrigidaEm: corrigidaEm.toISOString(), aprovada: aprovadaEm !== null }
+}
+
+/** Um nível por critério, dentro dos níveis dele; a resposta em branco não tem nível nenhum. */
+function niveisConferem(niveis: number[] | null, criterios: Discursiva['rubrica']['criterios'], escrita: boolean): boolean {
+  if (!escrita) return niveis === null
+  if (niveis === null || niveis.length !== criterios.length) return false
+  return criterios.every((criterio, indice) => {
+    const nivel = niveis[indice] ?? -1
+    return nivel >= 0 && nivel < criterio.niveis.length
+  })
+}
+
+/** A devolutiva vazia ou só de espaços é nula; a que passa do teto do formato é `ENTRADA_INVALIDA`. */
+function devolutivaDaCorrecao(devolutiva: string | null, formato: Discursiva['formato']): string | null {
+  const texto = devolutiva === null || devolutiva.trim() === '' ? null : devolutiva
+  if (texto !== null && countCaracteres(texto) > MAXIMO_DA_DEVOLUTIVA[formato]) throw new DomainException(ErrorCode.ENTRADA_INVALIDA)
+  return texto
+}
+
+/** O `aluno` só volta quando o nome já foi lido: na cega, `nome` é `undefined`. */
+function respostaCorrigida(ref: string, salva: CorrecaoLida, alunoId: string, nome: string | undefined): RespostaCorrigidaResponse {
+  return respostaCorrigidaResponseSchema.parse({ ref, correcao: correcaoDaTela(salva), ...(nome === undefined ? {} : { aluno: { id: alunoId, nome } }) })
+}
+
+/**
+ * O professor lê e corrige a discursiva e a redação, às cegas (discursiva-e-redacao, 7.0; RF11 a RF14; Tech Spec §4, §5.5 e §7b). **O sistema só organiza** (D55; regra 70, item 2a): lista quem abriu a prova, na ordem da `ref`, esconde o nome
+ * quando a correção é cega e guarda o que o professor marcou. Nada aqui lê o texto para julgá-lo, e este arquivo não chama a porta de IA.
+ *
+ * - **Só com a aplicação encerrada.** Antes, e com o `numero` que não é de discursiva, a resposta é o 404 do inexistente (regra 10, item 6; regra 70, item 7).
+ * - **O nome volta com o lote corrigido** (`revelada`): nenhuma resposta escrita da aplicação, em nenhuma discursiva, sem correção. É por lote, e não por questão.
+ * - **O `PUT`** trava a aplicação em `for update` antes de ler qualquer versão, acha o aluno recalculando a `ref` sob a trava (a tentativa apagada no meio dá 404), confere os níveis contra a rubrica e os tetos da devolutiva, e grava na pendente.
+ *   O que grava e o que erra **nunca leva aluno, tentativa ou semente** na cega, nem texto: o `DomainException` leva só o código (regra 20, itens 9 e 11).
+ */
+export class CorrecaoDiscursivaService {
+  constructor(private readonly banco: Database) {}
+
+  /** Quantas respostas escritas da aplicação inteira esperam alguma correção. Zero revela os nomes. */
+  async #semCorrecao(tx: DatabaseTransaction, id: string): Promise<number> {
+    const contagens = await new CorrecaoRepository(tx).consultaDasPendentes(id)
+    return contagens.reduce((soma, { quantas }) => soma + quantas, 0)
+  }
+
+  /** Depois da primeira aprovação, a resposta sem pendente (a aprovada, ou a em branco sem correção) só muda reabrindo (9.0): aqui, `CONFLITO`. */
+  async #recusarSePedeReabrir(repositorio: CorrecaoDiscursivaRepository, id: string, alunoId: string, numero: number): Promise<void> {
+    const ultima = await repositorio.correcaoDe(id, alunoId, numero)
+    if ((ultima === undefined || ultima.aprovadaEm !== null) && (await repositorio.loteJaAprovado(id))) throw new DomainException(ErrorCode.CONFLITO)
+  }
+
+  async read(id: string, numero: number): Promise<RespostasDiscursivasResponse> {
+    return this.banco.transaction(async (tx) => {
+      const repositorio = new CorrecaoDiscursivaRepository(tx)
+      const aplicacao = await repositorio.aplicacao(id)
+      if (aplicacao === undefined || aplicacao.estado !== 'encerrada') throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+      if (discursivaDoNumero(aplicacao.conteudo, numero) === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+      const revelada = (await this.#semCorrecao(tx, id)) === 0
+      const comNome = !aplicacao.correcaoCega || revelada
+      const [respostas, correcoes] = await Promise.all([repositorio.respostas(id, numero, comNome), repositorio.correcoes(id, numero)])
+      const doAluno = new Map(correcoes.map((correcao) => [correcao.alunoId, correcao]))
+      return respostasDiscursivasResponseSchema.parse({
+        cega: aplicacao.correcaoCega,
+        revelada,
+        respostas: respostas.map(({ ref, alunoId, texto, escrita, nome }, indice) => {
+          const correcao = doAluno.get(alunoId)
+          return {
+            ref,
+            ordem: indice + 1,
+            texto: texto ?? '',
+            emBranco: !escrita,
+            ...(correcao === undefined ? {} : { correcao: correcaoDaTela(correcao) }),
+            ...(nome === null ? {} : { aluno: { id: alunoId, nome } }),
+          }
+        }),
+      })
+    })
+  }
+
+  async corrigir(id: string, numero: number, ref: string, { niveis, devolutiva }: CorrigirRespostaDiscursivaRequest): Promise<RespostaCorrigidaResponse> {
+    return this.banco.transaction(async (tx) => {
+      const repositorio = new CorrecaoDiscursivaRepository(tx)
+      const aplicacao = await repositorio.aplicacaoTravada(id)
+      if (aplicacao === undefined || aplicacao.estado !== 'encerrada') throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+      const discursiva = discursivaDoNumero(aplicacao.conteudo, numero)
+      if (discursiva === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+      const alunoId = await repositorio.alunoDaRef(id, ref)
+      if (alunoId === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+
+      // A em branco não tem o que marcar: nível nenhum. A escrita tem um nível por critério, dentro dos níveis dele.
+      const escrita = await repositorio.escrita(id, alunoId, numero)
+      if (!niveisConferem(niveis, discursiva.rubrica.criterios, escrita)) throw new DomainException(ErrorCode.NIVEL_INVALIDO)
+      const texto = devolutivaDaCorrecao(devolutiva, discursiva.formato)
+      await this.#recusarSePedeReabrir(repositorio, id, alunoId, numero)
+
+      const cega = aplicacao.correcaoCega && (await this.#semCorrecao(tx, id)) > 0
+      const salva = await repositorio.save({ atividadeAplicadaId: id, alunoId, numero, niveis, devolutiva: texto, cega })
+      const nome = cega ? undefined : await repositorio.nomeDoAluno(alunoId)
+      return respostaCorrigida(ref, salva, alunoId, nome)
+    })
+  }
+}

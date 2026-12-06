@@ -102,6 +102,9 @@ As duas rotas de escrita do professor (`a-mao` e `:id/discursivas`) leem corpo d
 professor só respondem com a aplicação **encerrada**; antes, o 404 de id inexistente (regra 70, item 7). `aluno` só vem sem
 cega ou `revelada` (toda resposta não vazia do lote corrigida). `numero` fora das discursivas: 404. O `GET` traz a turma
 inteira. `GET :id/correcao` ganha `discursivasPendentes` por número, numa consulta agregada.
+Como a 7.0 fechou as duas rotas (divergência da 7.0, 06/12): `revelada` é **por lote**, e não por questão (nenhuma resposta escrita da aplicação, em nenhuma discursiva, sem correção em qualquer versão); a aplicação cega em que ninguém escreveu nasce revelada, por vacuidade, e o nome vem ao lado das respostas em branco, e o `cega` que o `PUT` grava é
+`correcaoCega` e o lote ainda ter resposta sem correção; a `ref` malformada tem um pipe que responde o mesmo 404 de quem não acha ninguém; a devolutiva acima do teto do formato (1.500 na discursiva, 3.000 na redação) é `ENTRADA_INVALIDA`, e o
+`CONFLITO` depois da aprovação é o de existir o registro da validação do lote (`validacao_do_lote`), que nunca se apaga; as duas rotas respondem `Cache-Control: no-store`.
 
 `discursivasPendentes` traz uma entrada por discursiva da atividade, com 0 onde nada espera, e só a atividade com discursiva o traz. Com `correcao_de_objetiva` suspensa não nasce lote e `GET :id/correcao` responde o 404 de sempre; a contagem é a de `CorrecaoRepository.discursivasPendentes`, que a lista da correção (7.0) e a fala da entrega e a fila do início (14.0) leem (divergência da 6.0, 06/12).
 

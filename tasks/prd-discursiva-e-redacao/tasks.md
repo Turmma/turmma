@@ -43,10 +43,10 @@
   - [x] 6.3 Runbook "Voltar o código depois da F6c", com o caso que roda o bloco
   - [x] 6.4 Testes: RF2, RF11, RF14, o encerramento × texto
 
-- [ ] **7.0 — O professor lê e corrige as respostas, às cegas**
-  - [ ] 7.1 `GET …/discursivas/:numero/respostas`: o `ref`, a ordem, em branco, `revelada`, só com a aplicação encerrada
-  - [ ] 7.2 `PUT …/respostas/:ref`: níveis, devolutiva, `cega`, upsert na pendente, `CONFLITO` depois da aprovação
-  - [ ] 7.3 Testes: RF12, RF13, RF14, as corridas da correção, o isolamento
+- [x] **7.0 — O professor lê e corrige as respostas, às cegas**
+  - [x] 7.1 `GET …/discursivas/:numero/respostas`: o `ref`, a ordem, em branco, `revelada`, só com a aplicação encerrada
+  - [x] 7.2 `PUT …/respostas/:ref`: níveis, devolutiva, `cega`, upsert na pendente, `CONFLITO` depois da aprovação
+  - [x] 7.3 Testes: RF12, RF13, RF14, as corridas da correção, o isolamento
 
 - [ ] **8.0 — Aprovar exige as discursivas corrigidas e as registra, e o aluno lê o resultado**
   - [ ] 8.1 `DISCURSIVAS_PENDENTES`, `apresentado.discursivas`, as versões marcadas na mesma transação
