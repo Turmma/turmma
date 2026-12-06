@@ -5635,3 +5635,14 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 ## Da discursiva-e-redacao, tarefa 8.0, fora dela
 
 - [ ] (discursiva-e-redacao, 8.0, revisão: `revisor-geral` (2ª), 06/12/2026) `MinhaAtividadeRepository.nomesDeQuemCorrigiu` é cópia de `CorrecaoRepository.nomesDe`: extrair uma leitura de nomes por (escola, id), com as guardas de escopo (`tools/guardas/repositories-com-escopo.test.ts`) e uma só regra para quem fica sem nome (dono: a próxima tarefa que tocar os dois repositories, a 9.0 ou a 14.0)
+
+## Da discursiva-e-redacao, tarefa 13.0 (a tela Corrigir), fora dela
+
+- [ ] (discursiva-e-redacao, 13.0, privacy-guardian, conformidade-reviewer e frontend-reviewer, 1ª) **Semear na vitrine uma atividade discursiva encerrada**, para fotografar a Corrigir nos estados cega, em branco, revelada, cheia e vazia, nos dois tamanhos (o rodapé a 360 px incluído): hoje a vitrine só mostra o "não está disponível" (`tools/vitrine/`; dono: Joaquim). Até lá o Validador fotografa
+- [ ] (discursiva-e-redacao, 13.0, privacy-guardian, 1ª) **`page.on('console')` no e2e da cega** contra o nome e o id sintéticos: nenhum código da 13.0 escreve em console, é reforço (dono: Joaquim)
+- [ ] (discursiva-e-redacao, 13.0, infra-guardian, 1ª) **`refetchOnWindowFocus: false` com `staleTime` curto em `api/discursivas.ts`**: muda o comportamento da leitura, avaliar com medida (dono: Joaquim)
+- [ ] (discursiva-e-redacao, 13.0, frontend-reviewer, 1ª) **`lg:h-[calc(100dvh-13rem)]` sem altura mínima, em janela baixa**: muda a medida que o `paginaNaoRola` do e2e paga, e precisa de foto da tela de trabalho (dono: Joaquim)
+- [ ] (discursiva-e-redacao, 13.0, test-engineer, 1ª) **Três casos de e2e de `professor-corrigir.spec.ts` a reescrever**: recomeço (4) relendo com a Resposta 1 ainda pendente (a 2 continua aberta, com rascunho e sem aviso); recomeço (3) afirmando pelo `queryCache` que nenhum texto de aluno fica depois do salvar atrasado; recomeço (2) indo à Resposta 2 depois de reabrir e conferindo a devolutiva vazia (dono: Joaquim)
+- [ ] (discursiva-e-redacao, 13.0, test-engineer, 2ª) **Conferir se o `salvandoAgora.current` é mesmo equivalente** (item (d) de "Mutações" do `13_task.md`): se o segundo clique chega ao botão ainda ligado, o caso de clique duplo o prende e ele ganha bloco; senão a equivalência fica dita (dono: Joaquim)
+- [ ] (discursiva-e-redacao, 13.0, revisor-geral, 2ª) **Tipar o parâmetro de `erroDaResposta` pelo `ReturnType` do `useMutation`** em `Corrigir.tsx`: refino de tipo, sem efeito no comportamento (dono: Joaquim)
+- [ ] (discursiva-e-redacao, 13.0, privacy-guardian, 2ª) **Caso de unidade de que `comACorrecao` não acrescenta `aluno` quando o salvar não o traz**: hoje provado só pelo e2e da cega (dono: Joaquim)

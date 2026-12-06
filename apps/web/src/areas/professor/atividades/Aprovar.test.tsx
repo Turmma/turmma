@@ -128,6 +128,28 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
+describe('Revisar a correção: as questões discursivas (discursiva-e-redacao, 13.0)', () => {
+  it('cada discursiva tem a linha dela, com quantas faltam e o "Corrigir" que leva à correção dela', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, () => ok({ ...lote(), discursivasPendentes: { '5': 0, '4': 3 } }))
+    montar()
+    const secao = await screen.findByRole('region', { name: 'Questões discursivas' })
+    const linhas = within(secao).getAllByRole('listitem')
+    expect(linhas.map((linha) => linha.textContent)).toEqual(['Questão 4 · Faltam 3 respostasCorrigir', 'Questão 5 · Todas corrigidasCorrigir'])
+    expect(within(linhas[0] as HTMLElement).getByRole('link', { name: 'Corrigir a questão 4' }).getAttribute('href')).toBe(`/corrigir/${ATIVIDADE}/4`)
+    expect(within(linhas[1] as HTMLElement).getByRole('link', { name: 'Corrigir a questão 5' }).getAttribute('href')).toBe(`/corrigir/${ATIVIDADE}/5`)
+    expect(secao.textContent).toContain('A correção delas é sua, resposta por resposta. O Assistente não corrige nem sugere nível.')
+  })
+
+  it('a atividade só de objetivas não tem a seção', async () => {
+    const rede = fakeNetwork()
+    instalar(rede)
+    montar()
+    await screen.findByRole('region', { name: 'Abra estes 2 antes de aprovar' })
+    expect(screen.queryByRole('region', { name: 'Questões discursivas' })).toBeNull()
+  })
+})
+
 describe('Revisar a correção: os estados', () => {
   it('carregando, com o título e o caminho de volta; depois, com dado', async () => {
     const rede = fakeNetwork()

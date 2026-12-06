@@ -135,6 +135,8 @@ describe('o professor lê e corrige a discursiva e a redação', () => {
       await encerrarAtividade(rotas, a.professora, id)
       expect((await ler(a.professora, id, 4)).status).toBe(200)
       expect((await corrigir(id, 4, ana)).status).toBe(200)
+      // O número de uma objetiva, ou de uma questão que não existe, responde o mesmo 404, sem dizer que a aplicação é dela.
+      for (const numero of [1, 9]) expect(semRequisicao(await ler(a.professora, id, numero))).toEqual(inexistente)
     })
   })
 
@@ -185,6 +187,23 @@ describe('o professor lê e corrige a discursiva e a redação', () => {
   })
 
   describe('salvar a correção (RF12)', () => {
+    it('o `GET` traz a questão pedida (a 5, e não a 4) com enunciado, formato, limite e rubrica, também com a rubrica escondida do aluno; na redação, o gênero e o texto motivador; nunca a habilidade', async () => {
+      const id = await encerrada([[ana, 5, 'Texto sintético da Ana.']], [], () => aplicarMista({ mostrarRubrica: false }))
+      const { questao } = await lista(id, 5)
+      expect(questao).toEqual({ formato: 'discursiva', enunciado: SEGUNDA.enunciado, limiteDeCaracteres: 800, rubrica: RUBRICA })
+      expect((await lista(id, 4)).questao).toEqual({ formato: 'discursiva', enunciado: PRIMEIRA.enunciado, limiteDeCaracteres: 1500, rubrica: RUBRICA })
+      const redacao = await encerrada([[ana, 1, 'Redação sintética da Ana.']], [], () => aplicarRedacao())
+      expect((await lista(redacao, 1)).questao).toEqual({
+        formato: 'redacao',
+        enunciado: REDACAO.enunciado,
+        genero: REDACAO.genero,
+        textoMotivador: REDACAO.textoMotivador,
+        limiteDeCaracteres: 5000,
+        rubrica: RUBRICA,
+      })
+      expect(JSON.stringify((await ler(a.professora, id, 5)).corpo['questao'])).not.toContain('habilidade')
+    })
+
     it('grava um nível por critério e a devolutiva com a professora e a hora do banco; salvar de novo muda a mesma linha, na versão 1', async () => {
       // A Ana já tem a versão 1 desta questão em outra aplicação: a versão desta nasce 1 do mesmo jeito.
       const outra = await encerrada([[ana, 4, 'Texto sintético da Ana, em outra aplicação.']])

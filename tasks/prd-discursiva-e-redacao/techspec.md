@@ -88,7 +88,7 @@ entram em `tools/guardas/tabelas-do-nucleo.mjs`.
 | POST | `/v1/atividades-aplicadas` (existe) | professor | + `mostrarRubrica`, `correcaoCega` (padrão: os dois ligados) | como hoje |
 | GET | `/v1/atividades-aplicadas/:id/prova` (existe) | aluno | — | + `discursivas` (sem rubrica se `mostrarRubrica` falso) e o texto salvo |
 | PUT | `/v1/atividades-aplicadas/:id/discursivas/:numero` | aluno | `texto`, `sequencia` | `{ sequencia }`; `TEXTO_ACIMA_DO_LIMITE`, `TEMPO_ESGOTADO`, `ATIVIDADE_ENCERRADA` |
-| GET | `/v1/atividades-aplicadas/:id/discursivas/:numero/respostas` | professor | — | `{ cega, revelada, respostas[{ ref, ordem, texto, emBranco, correcao?, aluno? }] }` |
+| GET | `/v1/atividades-aplicadas/:id/discursivas/:numero/respostas` | professor | — | `{ cega, revelada, questao, respostas[{ ref, ordem, texto, emBranco, correcao?, aluno? }] }` |
 | PUT | `/v1/atividades-aplicadas/:id/discursivas/:numero/respostas/:ref` | professor | `niveis`, `devolutiva`, `reabrir?` | a correção, sem aluno se cega; `NIVEL_INVALIDO`, `CONFLITO` |
 | POST | `/v1/entregas/:id/aprovar-lote` (existe) | professor | como hoje | + `DISCURSIVAS_PENDENTES` |
 | GET | `/v1/atividades-aplicadas/:id/meu-diagnostico` (existe) | aluno | — | + `discursivas` da última versão aprovada |
@@ -105,6 +105,8 @@ inteira. `GET :id/correcao` ganha `discursivasPendentes` por número, numa consu
 Como a 7.0 fechou as duas rotas (divergência da 7.0, 06/12): `revelada` é **por lote**, e não por questão (nenhuma resposta escrita da aplicação, em nenhuma discursiva, sem correção em qualquer versão); a aplicação cega em que ninguém escreveu nasce revelada, por vacuidade, e o nome vem ao lado das respostas em branco, e o `cega` que o `PUT` grava é
 `correcaoCega` e o lote ainda ter resposta sem correção; a `ref` malformada tem um pipe que responde o mesmo 404 de quem não acha ninguém; a devolutiva acima do teto do formato (1.500 na discursiva, 3.000 na redação) é `ENTRADA_INVALIDA`, e o
 `CONFLITO` depois da aprovação é o de existir o registro da validação do lote (`validacao_do_lote`), que nunca se apaga; as duas rotas respondem `Cache-Control: no-store`.
+
+A questão que a tela Corrigir mostra vem no próprio `GET …/respostas` (divergência da 13.0, 06/12): `questao = { formato, enunciado, genero?, textoMotivador?, limiteDeCaracteres, rubrica }`, lida do `conteudo` da aplicação que o `read` já carrega para achar o `numero` (nenhuma consulta nova), com a rubrica **sempre**, porque `mostrarRubrica` é só do aluno; sem `habilidade` e sem `texto`/`sequencia` (não é `discursivaDaProvaSchema`). O teto da devolutiva a tela tira de `MAXIMO_DA_DEVOLUTIVA[formato]`. Assim a Corrigir não depende do artefato, do lote nem da entrega (com `correcao_de_objetiva` suspensa não há nenhum dos dois), e a rota fica `/corrigir/:atividadeAplicadaId/:numero`, sem `?artefato=`. O bloco é conteúdo do professor, sem dado de aluno: não muda o que a cega esconde.
 
 `discursivasPendentes` traz uma entrada por discursiva da atividade, com 0 onde nada espera, e só a atividade com discursiva o traz. Com `correcao_de_objetiva` suspensa não nasce lote e `GET :id/correcao` responde o 404 de sempre; a contagem é a de `CorrecaoRepository.discursivasPendentes`, que a lista da correção (7.0) e a fala da entrega e a fila do início (14.0) leem (divergência da 6.0, 06/12).
 

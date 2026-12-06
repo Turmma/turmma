@@ -78,7 +78,7 @@
   - [ ] 12.3 Sem "Pedir ajuda ao Tutor" na discursiva
   - [ ] 12.4 Testes: a cadência com relógio falso, o espelho, a queda de rede em e2e
 
-- [ ] **13.0 — Tela Corrigir: questão por questão, às cegas**
+- [x] **13.0 — Tela Corrigir: questão por questão, às cegas**
   - [ ] 13.1 Rota nova a partir de Aprovar, a primeira pendente, "Salvar e ir para a próxima"
   - [ ] 13.2 Tela de trabalho a 1366 × 768 e a 360 px; estados e textos
   - [ ] 13.3 Testes: estados, medidas, recomeço, e2e

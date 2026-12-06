@@ -10,6 +10,7 @@ import {
   escreverDiscursivasRequestSchema,
   escreverRespostaDiscursivaRequestSchema,
   respostaParaCorrigirSchema,
+  questaoParaCorrigirSchema,
   respostasDiscursivasResponseSchema,
 } from '../atividade/discursiva.js'
 import { atividadeEnviadaResponseSchema, meuDiagnosticoResponseSchema, minhaAtividadeSchema, provaResponseSchema } from '../atividade/prova.js'
@@ -266,8 +267,11 @@ describe('os pisos e tetos dos contratos', () => {
       { correcao: { ...correcao, niveis: [0, 0, 0, 0, 0, 0, 0] } },
       { correcao: { ...correcao, devolutiva: '' } },
     ])
-    expect(aceita(respostasDiscursivasResponseSchema, { cega: true, revelada: false, respostas: varias(MAXIMO_DE_ALUNOS_NA_LISTA_DA_PROVA, paraCorrigir) })).toBe(true)
-    expect(aceita(respostasDiscursivasResponseSchema, { cega: true, revelada: false, respostas: varias(MAXIMO_DE_ALUNOS_NA_LISTA_DA_PROVA + 1, paraCorrigir) })).toBe(false)
+    const questao = { formato: 'discursiva', enunciado: 'Explique.', limiteDeCaracteres: 800, rubrica: rubrica() }
+    expect(aceita(respostasDiscursivasResponseSchema, { cega: true, revelada: false, questao, respostas: varias(MAXIMO_DE_ALUNOS_NA_LISTA_DA_PROVA, paraCorrigir) })).toBe(true)
+    expect(aceita(respostasDiscursivasResponseSchema, { cega: true, revelada: false, questao, respostas: varias(MAXIMO_DE_ALUNOS_NA_LISTA_DA_PROVA + 1, paraCorrigir) })).toBe(false)
+    expect(aceita(respostasDiscursivasResponseSchema, { cega: true, revelada: false, respostas: [] })).toBe(false)
+    rejeita(questaoParaCorrigirSchema, questao, [{ enunciado: '' }, { genero: '' }, { textoMotivador: '' }, { limiteDeCaracteres: 0 }, { habilidade: null }])
   })
 
   it('o diagnóstico: os textos não são vazios, e quem corrigiu tem nome', () => {

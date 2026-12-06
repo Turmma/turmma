@@ -18,6 +18,8 @@ const Artefato = lazy(() => import('./artefatos/Artefato'))
 const Time = lazy(() => import('./assistente/Time'))
 const Tutor = lazy(() => import('./turmas/Tutor'))
 const Aprovar = lazy(() => import('./atividades/Aprovar'))
+/** Corrigir uma questão discursiva (discursiva-e-redacao, 13.0): tela de trabalho, num pedaço próprio. */
+const Corrigir = lazy(() => import('./atividades/Corrigir'))
 const LeituraDeFolhas = lazy(() => import('./prova-no-papel/LeituraDeFolhas'))
 /** Turmas (telas do professor, 9.0): os cartões, a faixa e o painel de contestação tiraram a fachada do teto de 8 kB; sai em `tela-professor-Turmas-*.js`. */
 const Turmas = lazy(() => import('./turmas/Turmas'))
@@ -65,6 +67,10 @@ export default function RotasDoProfessor() {
         <Route path={PROFESSOR_ROUTES.timeDoTutor} component={Tutor} />
         {/* A `key` pela atividade: outra correção é outra tela, sem os destaques abertos nem o diálogo da anterior. */}
         <Route path={PROFESSOR_ROUTES.aprovar}>{(parametros) => <Aprovar key={parametros.atividadeAplicadaId} atividadeAplicadaId={parametros.atividadeAplicadaId} />}</Route>
+        {/* A `key` pela aplicação e pela questão: outra questão é outra correção, sem o rascunho, a resposta aberta nem o foco da anterior. */}
+        <Route path={PROFESSOR_ROUTES.corrigir}>
+          {(parametros) => <Corrigir key={`${parametros.atividadeAplicadaId}:${parametros.numero}`} atividadeAplicadaId={parametros.atividadeAplicadaId} numero={parametros.numero} />}
+        </Route>
         {/* A leitura das folhas da prova no papel (15.0), em tela de foco. A `key` pela aplicação: outra prova é outra leitura, e as linhas e a fila da anterior não passam para ela. */}
         <Route path={PROFESSOR_ROUTES.lerFolhas}>{(parametros) => <LeituraDeFolhas key={parametros.atividadeAplicadaId} atividadeAplicadaId={parametros.atividadeAplicadaId} />}</Route>
         <Route path={PROFESSOR_ROUTES.turmas} component={Turmas} />

@@ -60,6 +60,7 @@
 | RF12 | Com 3 corrigidas, a tela abre na 4ª; devolutiva vazia com nível mostra o aviso e salva | unidade de tela | abrir sempre na primeira |
 | RF12 | Durante a prova (aplicação aberta), `GET …/respostas` e o `PUT` da correção respondem o 404 de id inexistente, e o corpo não tem a sentinela | integração | tirar a conferência do encerramento |
 | RF13 | Cega: as respostas do `GET …/respostas`, do `PUT` da correção e dos erros dele (`CONFLITO`, `NIVEL_INVALIDO`) não trazem `aluno`, nem id nem nome, nem o id da tentativa; a busca pelo id e pelo nome de cada aluno no corpo inteiro não acha (o aluno que escreveu o próprio nome no texto fica fora da busca pelo nome, e o texto dele volta idêntico) | integração | devolver `aluno` com `cega`; ecoar o aluno no erro |
+| RF12 | `GET …/respostas` traz `questao` com o enunciado, o formato, o limite e a rubrica da discursiva pedida (a 5 e não a 4), também com `mostrarRubrica` falso; na redação, `genero` e `textoMotivador`; nada de `habilidade` (divergência da 13.0) | integração | reusar a discursiva da prova do aluno, que tira a rubrica; ler a discursiva de outro número |
 | RF13 | A ordem é a mesma em duas leituras, e diferente da ordem de nome, de id, de criação da tentativa e de envio, em 30 alunos | integração | ordenar por nome; por id; por criação |
 | RF13 | `ref` de uma tentativa apagada (eliminação do titular) entre o `GET` e o `PUT`: 404, e nenhuma correção nasce em outro aluno | integração | gravar pela posição na lista |
 | RF12, RF13 | A devolutiva acima do teto do formato é `ENTRADA_INVALIDA` (a de 1.500 passa na discursiva e a de 3.000, na redação); a `ref` malformada, a de outra aplicação e a de tentativa apagada dão o mesmo 404; as duas rotas respondem `Cache-Control: no-store` (divergência da 7.0) | integração | tetos trocados entre os formatos; a `ref` que responde outro erro; esquecer o cabeçalho |
@@ -172,6 +173,6 @@ mostra: carregando, vazio, erro e com dado (regra 50, item 5); a 360 px e a 1366
 | Aprovar | "Faltam N discursivas" junto do botão travado; o diálogo com as contagens; depois, "Rever correção" e a confirmação dele (teclado, e o foco volta ao botão) |
 | Resultado | texto, níveis marcados, devolutiva assinada; nenhum total |
 
-**Medida da tela de trabalho (e2e, `e2e/professor-discursiva.spec.ts`):** a Corrigir, com redação de 5.000 caracteres e rubrica
+**Medida da tela de trabalho (e2e, `e2e/professor-corrigir.spec.ts`):** a Corrigir, com redação de 5.000 caracteres e rubrica
 5 × 6, no projeto desktop (1366 × 768) tem `document.scrollingElement.scrollHeight <= innerHeight` e o botão "Salvar e ir para a
 próxima" visível; no projeto `celular` (360 px), `scrollWidth <= 360`. Mutação: tirar o `overflow` do miolo.

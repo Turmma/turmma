@@ -96,10 +96,25 @@ export const respostaParaCorrigirSchema = z.strictObject({
   aluno: alunoDaRespostaSchema.optional(),
 })
 
-/** Resposta de `GET /v1/atividades-aplicadas/:id/discursivas/:numero/respostas`: a turma inteira que abriu a prova, na ordem da `ref`. */
+/**
+ * A questão que a tela Corrigir mostra ao lado das respostas (divergência da 13.0): o enunciado, o formato, o limite e a rubrica **sempre** (`mostrarRubrica` é só do aluno). Sem habilidade, texto nem `sequencia`: não é `discursivaDaProvaSchema`.
+ * Conteúdo do professor, sem dado de aluno.
+ */
+export const questaoParaCorrigirSchema = z.strictObject({
+  formato: z.enum(FORMATOS_DA_DISCURSIVA),
+  enunciado: z.string().min(1),
+  genero: z.string().min(1).optional(),
+  textoMotivador: z.string().min(1).optional(),
+  limiteDeCaracteres: z.number().int().positive(),
+  rubrica: rubricaSchema,
+})
+export type QuestaoParaCorrigir = z.infer<typeof questaoParaCorrigirSchema>
+
+/** Resposta de `GET /v1/atividades-aplicadas/:id/discursivas/:numero/respostas`: a questão e a turma inteira que abriu a prova, na ordem da `ref`. */
 export const respostasDiscursivasResponseSchema = z.strictObject({
   cega: z.boolean(),
   revelada: z.boolean(),
+  questao: questaoParaCorrigirSchema,
   respostas: z.array(respostaParaCorrigirSchema).max(MAXIMO_DE_ALUNOS_NA_LISTA_DA_PROVA),
 })
 export type RespostasDiscursivasResponse = z.infer<typeof respostasDiscursivasResponseSchema>

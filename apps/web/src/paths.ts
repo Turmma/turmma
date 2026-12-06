@@ -27,6 +27,8 @@ export const PROFESSOR_ROUTES = {
   timeDoTutor: '/time/tutor',
   /** Aprovar a correção de objetiva de uma atividade aplicada: os destaques e o registro da validação (A3; 11.5). */
   aprovar: '/aprovar/:atividadeAplicadaId',
+  /** Corrigir uma questão discursiva, resposta por resposta e às cegas (discursiva-e-redacao, 13.0): em tela de trabalho. O endereço leva só o id da aplicação e o número da questão, nunca nome nem `ref` de aluno (regra 20, item 9). */
+  corrigir: '/corrigir/:atividadeAplicadaId/:numero',
   /**
    * A leitura das folhas de uma prova no papel (prova-no-papel, 12.0; a tela é da 15.0): em tela de foco, na escola ativa. O endereço leva só o id da aplicação, nunca nome de aluno nem código de folha (regra 20, item 9);
    * o botão "Ler folhas" do painel no papel já aponta para ele.
@@ -68,6 +70,11 @@ export function caminhoDoArtefatoDoProfessor(artefatoId: string): string {
 /** O endereço da correção de uma atividade aplicada, **relativo à área**: é o "Revisar" de "O que o Assistente fez". */
 export function caminhoDaCorrecaoDoProfessor(atividadeAplicadaId: string): string {
   return PROFESSOR_ROUTES.aprovar.replace(':atividadeAplicadaId', encodeURIComponent(atividadeAplicadaId))
+}
+
+/** O endereço da correção de uma questão discursiva, **relativo à área**: é o "Corrigir" de cada questão, em "Revisar a correção". */
+export function caminhoDaCorrecaoDaDiscursivaDoProfessor(atividadeAplicadaId: string, numero: number): string {
+  return PROFESSOR_ROUTES.corrigir.replace(':atividadeAplicadaId', encodeURIComponent(atividadeAplicadaId)).replace(':numero', String(numero))
 }
 
 /** O endereço da leitura das folhas de uma prova no papel, **relativo à área**: é o "Ler folhas" do painel no papel. */

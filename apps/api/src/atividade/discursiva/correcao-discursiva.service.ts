@@ -8,6 +8,7 @@ import {
   respostasDiscursivasResponseSchema,
   type CorrigirRespostaDiscursivaRequest,
   type Discursiva,
+  type QuestaoParaCorrigir,
   type RespostaCorrigidaResponse,
   type RespostasDiscursivasResponse,
 } from '@educa/shared'
@@ -23,6 +24,11 @@ function discursivaDoNumero(conteudo: unknown, numero: number): Discursiva | und
 /** A correção como a tela a lê. `niveis` nulo é a resposta em branco; a devolutiva vazia é nula. */
 function correcaoDaTela({ niveis, devolutiva, corrigidaEm, aprovadaEm }: CorrecaoLida) {
   return { niveis, devolutiva, corrigidaEm: corrigidaEm.toISOString(), aprovada: aprovadaEm !== null }
+}
+
+/** A questão como a tela Corrigir a lê: sem habilidade, e com a rubrica mesmo quando o aluno não a lê. */
+function questaoParaCorrigir({ formato, enunciado, genero, textoMotivador, limiteDeCaracteres, rubrica }: Discursiva): QuestaoParaCorrigir {
+  return { formato, enunciado, ...(genero === undefined ? {} : { genero }), ...(textoMotivador === undefined ? {} : { textoMotivador }), limiteDeCaracteres, rubrica }
 }
 
 /** Um nível por critério, dentro dos níveis dele; a resposta em branco não tem nível nenhum. */
@@ -76,7 +82,8 @@ export class CorrecaoDiscursivaService {
       const repositorio = new CorrecaoDiscursivaRepository(tx)
       const aplicacao = await repositorio.aplicacao(id)
       if (aplicacao === undefined || aplicacao.estado !== 'encerrada') throw new DomainException(ErrorCode.NAO_ENCONTRADO)
-      if (discursivaDoNumero(aplicacao.conteudo, numero) === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+      const discursiva = discursivaDoNumero(aplicacao.conteudo, numero)
+      if (discursiva === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
       const revelada = (await this.#semCorrecao(tx, id)) === 0
       const comNome = !aplicacao.correcaoCega || revelada
       const [respostas, correcoes] = await Promise.all([repositorio.respostas(id, numero, comNome), repositorio.correcoes(id, numero)])
@@ -84,6 +91,7 @@ export class CorrecaoDiscursivaService {
       return respostasDiscursivasResponseSchema.parse({
         cega: aplicacao.correcaoCega,
         revelada,
+        questao: questaoParaCorrigir(discursiva),
         respostas: respostas.map(({ ref, alunoId, texto, escrita, nome }, indice) => {
           const correcao = doAluno.get(alunoId)
           return {

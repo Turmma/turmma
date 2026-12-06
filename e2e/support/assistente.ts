@@ -11,6 +11,7 @@ import type {
   ExecucaoResponse,
   GabaritoLidoResponse,
   RecorrecaoDaTela,
+  RespostasDiscursivasResponse,
   SinaisResponse,
   UsoDoTutorResponse,
   ResultadoDaExecucao,
@@ -71,6 +72,8 @@ type Rota =
   | 'lerGabarito'
   | 'corrigirGabarito'
   | 'contestacoes'
+  | 'respostasDiscursivas'
+  | 'corrigirDiscursiva'
   | 'recusar'
   | 'desempenho'
   | 'sinais'
@@ -104,6 +107,8 @@ const ROTAS: readonly { readonly rota: Rota; readonly metodo: string; readonly c
   { rota: 'aprovarLote', metodo: 'POST', caminho: /^\/v1\/entregas\/([^/]+)\/aprovar-lote$/ },
   { rota: 'lerGabarito', metodo: 'GET', caminho: /^\/v1\/atividades-aplicadas\/([^/]+)\/gabarito$/ },
   { rota: 'corrigirGabarito', metodo: 'POST', caminho: /^\/v1\/atividades-aplicadas\/([^/]+)\/gabarito$/ },
+  { rota: 'respostasDiscursivas', metodo: 'GET', caminho: /^\/v1\/atividades-aplicadas\/([^/]+)\/discursivas\/(\d+)\/respostas$/ },
+  { rota: 'corrigirDiscursiva', metodo: 'PUT', caminho: /^\/v1\/atividades-aplicadas\/([^/]+)\/discursivas\/(\d+)\/respostas\/([0-9a-f]{32})$/ },
   { rota: 'contestacoes', metodo: 'GET', caminho: /^\/v1\/atividades-aplicadas\/([^/]+)\/contestacoes$/ },
   { rota: 'recusar', metodo: 'POST', caminho: /^\/v1\/contestacoes\/([^/]+)\/recusar$/ },
   { rota: 'desempenho', metodo: 'GET', caminho: /^\/v1\/turmas\/([^/]+)\/desempenho$/ },
@@ -144,6 +149,11 @@ export class AssistenteApiMock {
   aplicadas: AtividadeAplicada[] = []
   /** O lote de correção de cada atividade aplicada, pelo id dela. Sem lote, a rota responde como inexistente. */
   readonly correcoes = new Map<string, CorrecaoDoLoteResponse>()
+  /**
+   * A leitura de cada questão discursiva da aplicação encerrada, por `<aplicação>:<número>` (discursiva-e-redacao, 13.0). O `aluno` de cada resposta fica guardado aqui e só sai com a correção que não é cega ou com o lote corrigido, como a API
+   * (`revelada`: nenhuma resposta escrita da aplicação sem correção).
+   */
+  readonly discursivas = new Map<string, RespostasDiscursivasResponse>()
   /** O lote que nasce quando a atividade encerra. Sem ele, a atividade encerra sem corrigir (função suspensa, ou ninguém respondeu). */
   loteAoEncerrar: ((aplicada: AtividadeAplicada) => CorrecaoDoLoteResponse) | undefined
   desempenho: DesempenhoDaTurmaResponse | undefined
@@ -382,6 +392,24 @@ export class AssistenteApiMock {
       const lote = this.correcoes.get(id)
       return lote === undefined ? apiError(404, 'NAO_ENCONTRADO') : { status: 200, corpo: lote }
     }
+    if (rota === 'respostasDiscursivas') {
+      const lida = this.discursivas.get(`${id}:${ids[1] ?? ''}`)
+      return lida === undefined ? apiError(404, 'NAO_ENCONTRADO') : { status: 200, corpo: this.comoALeitura(id, lida) }
+    }
+    if (rota === 'corrigirDiscursiva') {
+      const chave = `${id}:${ids[1] ?? ''}`
+      const lida = this.discursivas.get(chave)
+      const resposta = lida?.respostas.find((item) => item.ref === ids[2])
+      if (lida === undefined || resposta === undefined) return apiError(404, 'NAO_ENCONTRADO')
+      const pedido = corpo as { niveis: number[] | null; devolutiva: string | null }
+      const criterios = lida.questao.rubrica.criterios
+      const confere = resposta.emBranco ? pedido.niveis === null : pedido.niveis !== null && pedido.niveis.length === criterios.length && pedido.niveis.every((nivel, indice) => nivel >= 0 && nivel < (criterios[indice]?.niveis.length ?? 0))
+      if (!confere) return apiError(422, 'NIVEL_INVALIDO')
+      const correcao = { niveis: pedido.niveis, devolutiva: pedido.devolutiva === null || pedido.devolutiva.trim() === '' ? null : pedido.devolutiva, corrigidaEm: new Date().toISOString(), aprovada: false }
+      this.discursivas.set(chave, { ...lida, respostas: lida.respostas.map((item) => (item.ref === resposta.ref ? { ...item, correcao } : item)) })
+      const revelado = this.comoALeitura(id, this.discursivas.get(chave) ?? lida).respostas.find((item) => item.ref === resposta.ref)?.aluno
+      return { status: 200, corpo: { ref: resposta.ref, correcao, ...(revelado === undefined ? {} : { aluno: revelado }) } }
+    }
     if (rota === 'abrirDestaque') {
       const lote = this.correcoes.get(id)
       const destaque = lote?.destaques.find((item) => item.alunoId === ids[1])
@@ -521,6 +549,14 @@ export class AssistenteApiMock {
       return
     }
     await route.fulfill({ status: resposta.status, contentType: 'application/json', body: resposta.corpo === undefined ? '' : JSON.stringify(resposta.corpo) })
+  }
+
+  /** A leitura como a API a manda: `revelada` é por lote (nenhuma resposta escrita da aplicação, em nenhuma discursiva, sem correção), e o nome só vai com ela, ou sem a cega. */
+  private comoALeitura(atividadeId: string, lida: RespostasDiscursivasResponse): RespostasDiscursivasResponse {
+    const daAplicacao = [...this.discursivas].filter(([chave]) => chave.startsWith(`${atividadeId}:`)).flatMap(([, outra]) => outra.respostas)
+    const revelada = daAplicacao.every((resposta) => resposta.emBranco || resposta.correcao !== undefined)
+    const comNome = !lida.cega || revelada
+    return { ...lida, revelada, respostas: lida.respostas.map(({ aluno, ...resto }) => (comNome && aluno !== undefined ? { ...resto, aluno } : resto)) }
   }
 
   /** A resposta de sempre de uma rota, para o teste que troca a rota só por um tempo (segura e depois responde). */

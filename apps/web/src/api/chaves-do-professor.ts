@@ -9,6 +9,7 @@ export const ENTREGAS_QUERY_KEY = ['entregas'] as const
 export const EXECUCOES_QUERY_KEY = ['execucoes'] as const
 export const ATIVIDADES_QUERY_KEY = ['atividades-aplicadas'] as const
 export const CORRECAO_QUERY_KEY = ['correcao'] as const
+export const DISCURSIVAS_QUERY_KEY = ['discursivas'] as const
 export const DESEMPENHO_QUERY_KEY = ['desempenho'] as const
 export const SINAIS_QUERY_KEY = ['sinais'] as const
 export const USO_DO_TUTOR_QUERY_KEY = ['uso-do-tutor'] as const

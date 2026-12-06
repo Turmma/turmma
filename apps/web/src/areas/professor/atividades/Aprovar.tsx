@@ -3,6 +3,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { ArrowLeft } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useSearch } from 'wouter'
+import { caminhoDaCorrecaoDaDiscursivaDoProfessor } from '../../../paths'
 import { openDestaque, aprovarLote, correcaoDoLoteQueryOptions, recarregarDepoisDoLote } from './api/atividades'
 import { Contestacoes } from './ContestacoesDaQuestao'
 import { CorrigirGabarito } from './CorrigirGabarito'
@@ -16,6 +17,7 @@ import { Alert } from '../../../components/ui/Alert'
 import { StickyFooter } from '../../../components/ui/StickyFooter'
 import { ProgressBar } from '../../../components/ui/ProgressBar'
 import { Button } from '../../../components/ui/Button'
+import { SECONDARY_LINK_CLASSES } from '../../../components/ui/button-variants'
 import { Textarea } from '../../../components/ui/fields/Textarea'
 import { ConfirmDialog } from '../../../components/ui/overlays/ConfirmDialog'
 import { LoadingState, ErrorState, EmptyState } from '../../../components/states/index'
@@ -80,6 +82,7 @@ import {
   tituloDasOutras,
   tituloDosDestaques,
 } from './aprovar'
+import { ROTULO_DE_CORRIGIR, textoDasPendentes } from './corrigir'
 import { aprovacaoDaEntrega, AUTOR_QUE_SAIU, LIMITES_DA_JUSTIFICATIVA, VERBO_DA_ENTREGA } from '../artefatos/entregas'
 import { nomesDasTurmas } from '../comum/turmas-da-professora'
 
@@ -418,6 +421,27 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
       {suspensa && <AvisoNaEntregaDeFuncaoSuspensa texto={AVISO_DO_LOTE_SUSPENSO} />}
 
       {dados.recorrecao !== undefined && <Recorrigido key={dados.entrega.id} recorrecao={dados.recorrecao} esperando={pendente} />}
+
+      {dados.discursivasPendentes !== undefined && (
+        <section aria-label="Questões discursivas" className="flex min-w-0 flex-col gap-2">
+          <SectionHeader titulo="Questões discursivas" apoio="A correção delas é sua, resposta por resposta. O Assistente não corrige nem sugere nível." />
+          <ul className="m-0 flex min-w-0 list-none flex-col divide-y-2 divide-borda overflow-hidden rounded-cartao border-2 border-borda bg-superficie p-0">
+            {Object.entries(dados.discursivasPendentes)
+              .map(([numero, pendentes]) => ({ numero: Number(numero), pendentes }))
+              .sort((a, b) => a.numero - b.numero)
+              .map(({ numero, pendentes }) => (
+                <li key={numero} className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2">
+                  <span className="min-w-0 break-words">
+                    Questão {String(numero)} · {textoDasPendentes(pendentes)}
+                  </span>
+                  <Link to={caminhoDaCorrecaoDaDiscursivaDoProfessor(atividadeAplicadaId, numero)} aria-label={`${ROTULO_DE_CORRIGIR} a questão ${String(numero)}`} className={SECONDARY_LINK_CLASSES}>
+                    {ROTULO_DE_CORRIGIR}
+                  </Link>
+                </li>
+              ))}
+          </ul>
+        </section>
+      )}
 
       <div role="group" aria-label="Números da correção" className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
         {(comOrigem ? numerosDoLoteNoPapel(dados) : numerosDoLote(dados)).map((numero) => (

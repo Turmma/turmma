@@ -707,7 +707,7 @@ no lugar de "Você respondeu" e "Enviada em".
 
 ### 1.10 Discursiva e redação (F6c, tarefas 11.0 a 15.0)
 
-A seção 1.9 é do papel; esta é a das telas da discursiva e da redação (D55), escritas pelo `cenarios.md` §6. **A tarefa 11.0 constrói o primeiro bloco** (escrever à mão, o editor e o aplicar) e **a 12.0 constrói a Parte A**, a do aluno que responde; a leitura da resposta pela professora, a correção cega e o lançamento são das tarefas seguintes, que conferem esta seção contra a tela que fizeram. Em nenhuma tela a IA escreve, corrige, avalia ou propõe nada sobre o texto do aluno: **nenhum campo
+A seção 1.9 é do papel; esta é a das telas da discursiva e da redação (D55), escritas pelo `cenarios.md` §6. **A tarefa 11.0 constrói o primeiro bloco** (escrever à mão, o editor e o aplicar), **a 12.0 constrói a Parte A**, a do aluno que responde, e **a 13.0 constrói a Parte B**, a da professora que corrige questão por questão; o resumo "Faltam N", o diálogo e "Rever correção" são das tarefas seguintes, que conferem esta seção contra a tela que fizeram. Em nenhuma tela a IA escreve, corrige, avalia ou propõe nada sobre o texto do aluno: **nenhum campo
 vem preenchido**, o documento escrito à mão não leva assinatura nem selo de IA, e o vocabulário de nota (nota, conceito, pontuação) não aparece (D55, regra 70, item 2a).
 
 **Escrever à mão** (Criados). O botão **"Escrever à mão"** (`secundario`, compacto) fica no cabeçalho de Criados, ao lado dos filtros, e abre o diálogo **"Escrever à mão"** (mesmo `Dialog`, rolando por dentro; a página
@@ -759,6 +759,24 @@ preenchido, e a tela não diz nota, conceito nem pontuação. A rubrica que a pr
   "Sair da prova" grava e sai em um toque.
 - **O tamanho.** A 1366 × 768 a página da prova em foco **não rola** (`paginaNaoRola`): o enunciado e a rubrica rolam **por dentro** (grupo "Enunciado e rubrica", com foco e nome) e o campo ocupa o resto da altura, com
   a redação de 5.000 caracteres e a rubrica abertas. A 360 px o cartão é uma coluna, sem rolagem de lado, e os alvos de toque têm 44 px.
+
+**Parte B — a professora corrige** (13.0; `cenarios.md` §6, "Corrigir"). Em Aprovar, a seção **"Questões discursivas"** (só quando a atividade tem discursiva) lista cada questão com "Questão N · \<quantas esperam correção\>" e o link **"Corrigir"** (`aria-label` "Corrigir a questão N", 44 px) para
+`/professor/corrigir/<atividade>/<N>`. As rotas só respondem com a aplicação **encerrada**; antes disso, ou sendo a questão objetiva, a tela diz **"Esta correção não está disponível"**, com o porquê e o link "Voltar para a correção". Em nenhuma parte a IA lê, resume, avalia ou propõe nada
+sobre o texto (D55): **nenhum nível vem marcado e nenhuma devolutiva vem escrita**, a tela não leva selo de IA e não diz nota, conceito nem pontuação.
+
+- **A abertura.** A tela abre na **primeira resposta que espera correção** (com 3 corrigidas, na 4ª); sem nenhuma pendente, na primeira. O endereço colado de novo recomeça assim, sem rascunho: o rascunho só vive na tela aberta, em memória, nunca em `localStorage` nem no endereço.
+- **A resposta.** O título é **"Resposta 7"** e a posição, **"7 de 32"**: **na cega nenhum nome nem id de aluno está na árvore, no cache nem no console** (regra 20, item 4), e a frase "Correção às cegas: o nome do aluno aparece quando todas as discursivas da atividade estiverem corrigidas." diz até quando. Quando a
+  leitura já traz o nome (correção não cega, ou todas as discursivas corrigidas), ele aparece junto do título. O texto é lido num grupo **"Texto da resposta"** (foco e nome, rola por dentro), com o enunciado (na redação, **"Tema e texto motivador"**, com o gênero) recolhido num `<details>`. A resposta **em branco** diz "Sem resposta: o aluno abriu a prova e não escreveu nada nesta questão.",
+  não tem rubrica para marcar e aceita devolutiva.
+- **A correção.** O grupo **"Rubrica"** tem **um `fieldset` por critério**, com o nome dele na legenda e um rádio por nível (rótulo inteiro de 44 px, com o nome e a descrição do nível, como a professora os escreveu); **a devolutiva** ("Devolutiva para o aluno") tem contador "120 de 1.500 caracteres" (3.000 na redação),
+  contado por pontos de código como a API. **Devolutiva vazia com os níveis marcados avisa e salva**: "Sem devolutiva: o aluno verá só os níveis que você marcou. Você pode salvar assim." (`role="status"`). O botão principal fica desligado enquanto falta um nível, e a barra diz por quê.
+- **O rodapé** (preso embaixo, 44 px) tem **"Anterior"**, **"Deixar para depois"** (vai à seguinte sem gravar; o que foi escrito fica no rascunho) e o principal, **"Salvar e ir para a próxima"** (**"Salvar e voltar à correção"** na última, que volta a Aprovar). Ao abrir a seguinte, **o foco vai ao título dela**, e os níveis e o texto da devolutiva da anterior não passam
+  para ela. Com o pedido no ar, o rodapé diz "Salvando…" e **nenhum botão leva a outra resposta**; o salvar que responde depois de a professora sair da tela não navega nem escreve no rascunho de ninguém.
+- **A falha.** O erro vem em `role="alert"`; a que não diz se gravou ("Não foi possível confirmar se a correção desta resposta foi salva, e ela pode ter sido. O que você marcou e escreveu continua aqui. Salve de novo.") **mantém os níveis e a devolutiva**. O conflito (a correção já foi aprovada) e a resposta que saiu da lista
+  ("Esta resposta não está mais na lista. A tela abriu a primeira que espera correção.") têm frase própria, e o foco nunca fica no que sumiu.
+- **A correção aprovada** abre **somente leitura** ("Esta correção já foi aprovada. O aluno a lê, e ela não muda por esta tela."), sem botão de salvar.
+- **Os estados.** Carregando ("Carregando as respostas…"), **vazio** ("Nenhuma resposta nesta questão", só com a leitura terminada e sem erro, nunca no lugar do erro), erro (a frase do catálogo e "Tentar de novo") e com dado. **A troca de escola (D87)** e o fim da sessão esvaziam o cache, o rascunho e a resposta aberta, e a casca leva a tela embora.
+- **O tamanho.** A 1366 × 768 a página **não rola** (`paginaNaoRola`): em duas colunas, o texto da resposta e a rubrica **rolam por dentro**, e o botão fica à vista, com a redação de 5.000 caracteres e a rubrica de 5 critérios × 6 níveis. A 360 px é uma coluna, **só rolagem vertical**, sem rolagem de lado, o rodapé preso e os alvos de 44 px.
 
 ---
 
