@@ -1,9 +1,9 @@
 # Estado da execução — discursiva-e-redacao
 
 ## Agora
-- **Espero:** o `RELATÓRIO` do `Implementador` (L1, tarefa 3.0, pequena, 1ª tentativa, retomada às 00:02 depois da correção `teste-camera-aba-escondida`, `aba50d77` na L1: portão e rodada nova na Mesa sobre a ordem `3_task-r1` aplicada) e o do `Implementador 2` (L2, tarefa 5.0, grande, 1ª tentativa, partida às 23:22). A 11.0 fica sem linha: depende da parada de 21:08.
-- **Devo ainda:** a parada de 21:08 (Joaquim: adaptações de linguagem e a discursiva) antes da partida da 11.0; ler a esteira de `124fc90`. No fechamento, levar ao Joaquim o pedido do infra-guardian: uma tarefa com data para `AnalistaRepository.acertosPorRecorte` (34,6 s com a escola fora da estatística; prazo de 2 s), antes do cenário de carga. Já está no TODO.
-- **Base:** `spec/discursiva-e-redacao` em `124fc900` (encontro da 4.0; antes `b9cfd5bc`, encontro da 2.0; antes `8a07cf7f`, encontro da M3; `99cb1832`, encontro da 1.0; `b12effec`, encontro da M2; `0669b3e3`, decisão do Joaquim: sem corte, 15 tarefas; encontro da M1 `21e229d9`; tarefas `c3317b36`; PRD `305e326a`, Tech Spec `1698bdf4`, revisão da spec `363e1251`)
+- **Espero:** o `RELATÓRIO` do `Implementador 2` (L2, tarefa 5.0, grande, 1ª tentativa, partida às 23:22) e o do `Implementador` (L1, tarefa 11.0, partida às 00:50, 1ª tentativa, com a resposta (a) da parada de 21:08 na observação).
+- **Devo ainda:** ler a esteira de `3e99d2e`. No fechamento, levar ao Joaquim o pedido do infra-guardian: uma tarefa com data para `AnalistaRepository.acertosPorRecorte` (34,6 s com a escola fora da estatística; prazo de 2 s), antes do cenário de carga. Já está no TODO.
+- **Base:** `spec/discursiva-e-redacao` em `3e99d2e7` (encontro da 3.0; antes `124fc900`, encontro da 4.0; antes `b9cfd5bc`, encontro da 2.0; antes `8a07cf7f`, encontro da M3; `99cb1832`, encontro da 1.0; `b12effec`, encontro da M2; `0669b3e3`, decisão do Joaquim: sem corte, 15 tarefas; encontro da M1 `21e229d9`; tarefas `c3317b36`; PRD `305e326a`, Tech Spec `1698bdf4`, revisão da spec `363e1251`)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -14,14 +14,16 @@
 | correção M3 `2026-12-05-desempenho-com-estatistica-velha` (L2) | `aa5d9d36` | Sonnet | 2 (os seis revisores aprovaram na 2ª) | `DesempenhoRepository.acertosPorAlunoEHabilidade`: rota 27,8 s → 210–225 ms; encontro em `8a07cf7f` às 20:35; no TODO, o `AnalistaRepository.acertosPorRecorte` (34,6 s) |
 | 2.0 (L1) | `8479d9cf` | Sonnet | 2 (os sete revisores aprovaram na 2ª) | encontro em `b9cfd5bc` às 21:05; esteira verde em `8a07cf7`; `Para o Joaquim:` virou a parada de 21:08 |
 | 4.0 (L2) | `fe2ed268` | Sonnet | 2 (test-engineer e revisor-geral aprovaram na 2ª; os quatro guardiões na 1ª) | encontro em `124fc900` às 23:20; esteira verde em `b9cfd5b` |
+| 3.0 (L1) | `824b35cb` | Sonnet | 2 (infra-guardian reprovou na 1ª e aprovou na 2ª; os outros cinco aprovaram nas duas) | portão caiu no teste da câmera, fora da tarefa: correção `teste-camera-aba-escondida` (`aba50d77`, sete revisores na 1ª–2ª) na L1 antes da retomada; encontro em `3e99d2e7` às 00:39; esteira verde em `124fc90`; TODO ganhou 13 linhas da 3.0 |
 
 ## Esperando o Joaquim
-### 05/12 21:08 — F6c, linha `Para o Joaquim:` do relatório da 2.0
+### 05/12 21:08 — F6c, linha `Para o Joaquim:` do relatório da 2.0 — RESPONDIDA (a)
 Decisão: as adaptações `linguagem_direta`, `enunciado_simplificado` e `leitura_de_apoio` ficam sem alcançar o texto da discursiva e da redação (a versão adaptada as copia como estão, e a tela avisa antes de aprovar), ou devem reescrever também o enunciado delas?
 Contexto: `TODO.md`, item da 2.0 do `llm-integrator` sobre essas três adaptações (dono da confirmação: Joaquim; da tela: tarefa 11.0); Tech Spec §7b, a adaptação copia as discursivas sob a trava, sem o modelo.
 Opções: (a) confirmar como está: a adaptação não alcança a discursiva, e a 11.0 diz isso na tela antes de aprovar | (b) a adaptação reescreve também o enunciado da discursiva, o que muda o desenho da 2.0 e vira tarefa nova pelo Arquiteto
 Recomendo: (a): mantém a F6c sem modelo no caminho da discursiva; reescrever o enunciado escrito pelo professor pode entrar depois, com AIA da adaptação revista.
 Seguiram: a 3.0 (L1, PDF) e a 4.0 (L2, aplicar e prova): nenhuma toca a adaptação; o PDF escreve as discursivas que estiverem gravadas, nas duas opções. Depende dela a 11.0 (tela), que espera a 4.0.
+Resposta: (a), o Joaquim, em 06/12 às 00:50: a adaptação não alcança a discursiva nem a redação; a 11.0 diz isso na tela antes de aprovar. Nada muda no desenho.
 ### 05/12 20:20 — F6c, linha `Para o Joaquim:` do relatório da 1.0 — RESPONDIDA (b)
 Decisão: antes da primeira escola real, a volta de código da F6c ganha tolerância (o código anterior lendo `discursivas` e a correção com `total = 0`) ou fica presa ao pouso; e os `VALIDATE` da `0075` vão para uma migration à parte ou para um passo fora da transação no `migrar`?
 Contexto: `TODO.md`, "Da discursiva-e-redacao, tarefa 1.0, fora dela", primeiro item (dono Joaquim); Tech Spec 7c, "Migration e volta". Hoje, só com dado sintético, a volta apaga antes as atividades com discursiva (runbook, 6.0); o preenchimento e os `VALIDATE` seguram `ACCESS EXCLUSIVE` em `atividade_aplicada` e `correcao` até o commit da migration.
