@@ -1,6 +1,6 @@
 import { SITUACOES_DA_MINHA_ATIVIDADE, type MinhaAtividade } from '@educa/shared'
 import { describe, expect, it } from 'vitest'
-import { AVISO_DA_AVALIACAO, AVISO_DA_PROVA, avisoDaAvaliacao, detalheDaSituacao, diaEHoraNaEscola, diaNaEscola, estaParaResponder, horaNaEscola, resumoDaAtividade, separarAtividades, situacaoDaJanela, TEXTO_DA_ESPERA_PELA_CORRECAO, TEXTO_DA_SITUACAO, textoDaJanelaNaLista, VAZIO_DE_CADA_GRUPO } from './atividades'
+import { AVISO_DA_AVALIACAO, AVISO_DA_PROVA, avisoDaAvaliacao, detalheDaSituacao, diaEHoraNaEscola, diaNaEscola, estaParaResponder, horaNaEscola, resumoDaAtividade, separarAtividades, situacaoDaJanela, TEXTO_DA_CORRECAO_SEM_OBJETIVA, TEXTO_DA_ESPERA_PELA_CORRECAO, TEXTO_DA_SITUACAO, textoDaJanelaNaLista, VAZIO_DE_CADA_GRUPO } from './atividades'
 
 const atividade = (final: string, campos: Partial<MinhaAtividade> = {}): MinhaAtividade => ({
   id: `0190f5a0-0000-7000-8000-0000000000${final}`,
@@ -32,10 +32,26 @@ describe('a lista de atividades do aluno', () => {
     }
   })
 
+  it('a atividade só de discursiva ou de redação, aprovada, manda ver a correção e não promete devolutiva, acerto nem habilidade', () => {
+    const redacao = atividade('08', { situacao: 'com_diagnostico', questoes: 0 })
+    expect(detalheDaSituacao(redacao)).toBe(TEXTO_DA_CORRECAO_SEM_OBJETIVA)
+    expect(detalheDaSituacao(redacao)).toBe('A correção foi aprovada. Abra para ver a correção de quem dá a aula.')
+    expect(detalheDaSituacao(redacao)).not.toMatch(/devolutiva|acert|habilidade|resultado|\bnotas?\b|conceito/i)
+    // Com objetiva (inclusive junto de discursiva), o texto de sempre: há acerto e habilidade para ver.
+    expect(detalheDaSituacao(atividade('09', { situacao: 'com_diagnostico', questoes: 3 }))).toBe('A correção foi aprovada. Abra para ver os seus acertos por habilidade.')
+    // Antes da aprovação, a redação não diz nada do que a correção achou: nem acerto, nem habilidade, nem devolutiva.
+    expect(detalheDaSituacao(atividade('10', { situacao: 'enviada', questoes: 0 }))).toBe(TEXTO_DA_ESPERA_PELA_CORRECAO)
+    expect(detalheDaSituacao(atividade('11', { situacao: 'encerrada', questoes: 0 }))).toBe(`Quem dá a aula encerrou esta atividade. O que você marcou ficou guardado. ${TEXTO_DA_ESPERA_PELA_CORRECAO}`)
+  })
+
   it('nenhum texto da lista fala em nota, conceito, colega, turma ou posição, nem cobra com urgência (D46, D59; regra 50, item 9)', () => {
     for (const situacao of SITUACOES_DA_MINHA_ATIVIDADE) {
-      const texto = `${TEXTO_DA_SITUACAO[situacao]} ${detalheDaSituacao(atividade('04', { situacao, respondidas: 2 }))} ${resumoDaAtividade(atividade('04'))} ${AVISO_DA_AVALIACAO} ${AVISO_DA_PROVA}`
-      expect(texto).not.toMatch(/\bnotas?\b|conceito|colega|média|posição|ranking|atrasad|corra|rápido|!/i)
+      // Com objetiva e sem ela (a redação e a atividade só de discursiva): o texto novo também passa pelo laço.
+      for (const questoes of [8, 0]) {
+        const lida = atividade('04', { situacao, respondidas: 2, questoes })
+        const texto = `${TEXTO_DA_SITUACAO[situacao]} ${detalheDaSituacao(lida)} ${resumoDaAtividade(lida)} ${AVISO_DA_AVALIACAO} ${AVISO_DA_PROVA}`
+        expect(texto).not.toMatch(/\bnotas?\b|conceito|colega|média|posição|ranking|atrasad|corra|rápido|!/i)
+      }
     }
   })
 
