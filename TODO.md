@@ -5635,3 +5635,12 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 ## Da discursiva-e-redacao, tarefa 8.0, fora dela
 
 - [ ] (discursiva-e-redacao, 8.0, revisão: `revisor-geral` (2ª), 06/12/2026) `MinhaAtividadeRepository.nomesDeQuemCorrigiu` é cópia de `CorrecaoRepository.nomesDe`: extrair uma leitura de nomes por (escola, id), com as guardas de escopo (`tools/guardas/repositories-com-escopo.test.ts`) e uma só regra para quem fica sem nome (dono: a próxima tarefa que tocar os dois repositories, a 9.0 ou a 14.0)
+
+## Da discursiva-e-redacao, tarefa 9.0, fora dela
+
+- [ ] (discursiva-e-redacao, 9.0, revisão: `conformidade-reviewer` (1ª), 06/12/2026) Frase no dossiê de conformidade (D61) dizendo que a versão rejeitada do lote substituto não fica guardada, só o ato `correcao_discursiva.descartada` (dono: a tarefa do dossiê)
+- [ ] (discursiva-e-redacao, 9.0, revisão: `revisor-geral` (1ª), 06/12/2026) `descartarDiscursivasPendentes` devolve a contagem que o único chamador descarta: virar `void` ou usar o número, junto da próxima mudança de `packages/core/src/index.ts` (dono: a 10.0)
+- [ ] (discursiva-e-redacao, 9.0, revisão: `revisor-geral` (1ª), `tenancy-guardian` (1ª), 06/12/2026) Mover `deleteDiscursivasPendentes` de `CorrecaoDeObjetivaRepository` para um repository da discursiva no `core`, quando a 10.0 mexer nas leituras de `correcao_discursiva` (dono: a 10.0)
+- [ ] (discursiva-e-redacao, 9.0, revisão: `infra-guardian` (1ª), 06/12/2026) Histograma de duração da reabertura por escola, como o do `gabarito.service.ts`; hoje só o `http.server.request.duration` por rota mede (dono: a próxima tarefa que mexa em métrica da correção)
+- [ ] (discursiva-e-redacao, 9.0, revisão: `infra-guardian` (1ª), 06/12/2026) Auditoria do descarte em `insert` em lote, em vez de uma linha por vez no laço de `descartarDiscursivasPendentes`; o número de linhas tem teto (as versões reabertas de uma aplicação) (dono: retro da discursiva-e-redacao)
+- [ ] (discursiva-e-redacao, 9.0, revisão: `revisor-geral` (2ª), 06/12/2026) Os padrões `'select "entrega"."id", "entrega"."estado", "entrega"."criada_em"%'` de `rever-correcao.int.test.ts` copiam a ordem de `colunasDoLote` e dependem do corte do texto da consulta: trocar por `pg_locks` ou por uma constante ao lado de `colunasDoLote` (dono: a próxima tarefa que mexa em `colunasDoLote` ou em `esperarNaTrava`)

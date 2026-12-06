@@ -54,10 +54,10 @@
   - [x] 8.3 `meu-diagnostico` com as discursivas da última aprovada, sem total; o lote de `total = 0` sem resumo de acerto
   - [x] 8.4 Testes: RF15, RF17, as corridas da aprovação, o isolamento
 
-- [ ] **9.0 — Rever a correção depois de aprovar, e o substituto rejeitado descarta**
-  - [ ] 9.1 `reabrir`: a versão seguinte, o lote pendente que existe ou o substituto, a auditoria
-  - [ ] 9.2 A rejeição do substituto apaga as pendentes com auditoria, na ordem da §5.6
-  - [ ] 9.3 Testes: RF16, as cinco corridas da reabertura e da rejeição
+- [x] **9.0 — Rever a correção depois de aprovar, e o substituto rejeitado descarta**
+  - [x] 9.1 `reabrir`: a versão seguinte, o lote pendente que existe ou o substituto, a auditoria
+  - [x] 9.2 A rejeição do substituto apaga as pendentes com auditoria, na ordem da §5.6
+  - [x] 9.3 Testes: RF16, as cinco corridas da reabertura e da rejeição
 
 - [ ] **10.0 — O texto do aluno só chega ao professor e ao titular**
   - [ ] 10.1 A guarda `tools/guardas/discursiva-fora-da-ia.ts`

@@ -1,5 +1,6 @@
-import { DomainException, AuditoriaRecorder, type Database } from '@educa/core'
+import { DomainException, AuditoriaRecorder, descartarDiscursivasPendentes, type Database, type DatabaseTransaction } from '@educa/core'
 import { ErrorCode, entregaResponseSchema, listaDeEntregasResponseSchema, type EntregasQuery, type DecidirEntregaRequest, type EntregaResponse, type ListaDeEntregasResponse } from '@educa/shared'
+import { CorrecaoRepository } from '../atividade/correcao/correcao.repository.js'
 import { paginar } from '../http/pagination.js'
 import { EntregaRepository, type EntregaLida } from './entrega.repository.js'
 
@@ -36,6 +37,7 @@ function paraATela(lida: EntregaLida): unknown {
  * - **Suspender a função não mexe na decisão por aqui** (D60): a versão adaptada pendente continua podendo ser decidida,
  *   e o lote de correção, rejeitado. Por isso nada aqui consulta a suspensão. Quem não se aprova com a função suspensa é
  *   o lote (`CorrecaoService.aprovarLote`; AIA da correção, 1.7).
+ * - **Rejeitar o lote substituto descarta as versões pendentes das discursivas** (9.0; RF16), com `correcao_discursiva.descartada` na auditoria, sob a trava da aplicação e do lote: é o que cumpre a regra 70, item 3 (nada que o professor rejeitou chega ao aluno, que segue lendo a versão aprovada).
  * - **Só uma pessoa decide.** Não há job, execução nem rotina que chame `decidir`: o autor é o usuário da sessão.
  * - A auditoria `entrega.decidida` vai na mesma transação, sem a justificativa.
  */
@@ -48,12 +50,30 @@ export class EntregaService {
     return listaDeEntregasResponseSchema.parse({ itens: itens.map(paraATela), ...(proxima === undefined ? {} : { proxima }) })
   }
 
+  /**
+   * Rejeitar um lote de correção (só se chega aqui rejeitando: aprovar o lote é por `aprovar-lote`) segue o `lockLote` da aprovação (Tech Spec §5.6; regra 80, item 7): a aplicação em `for key share`, depois o lote em `for update`.
+   * O lote substituto (o que nasceu da reabertura ou do gabarito corrigido, `substitui_id`) leva as versões pendentes das discursivas junto: o aluno segue na aprovada, e nada rejeitado lhe chega. O primeiro lote rejeitado deixa as pendentes
+   * para o próximo. O descarte vem **depois** das duas travas: antes delas é o `40P01` contra a aprovação em curso.
+   *
+   * Quem chega depois da aprovação, ou depois de outra rejeição, relê o lote já decidido: a decisão condicional (`estado = 'pendente'`, em `decidir`) responde `ENTREGA_JA_DECIDIDA`, a transação inteira se desfaz e **nada se apaga**, nem a
+   * versão pendente de um lote que nasceu depois.
+   *
+   * O lote passa por dois alcances: o do `EntregaRepository` (`porId`, em `decidir`) e o do `CorrecaoRepository` (`lockLote`: a turma e a disciplina do professor, só `lote_de_correcao`). Hoje são iguais, e **têm de continuar iguais**: se divergirem, a mesma
+   * entrega responde `NAO_ENCONTRADO` por um caminho e decide pelo outro, e a resposta deixa de ser a mesma para o inexistente e o sem permissão (regra 10, item 6).
+   */
+  async #lockERejeitarOLote(tx: DatabaseTransaction, entregaId: string): Promise<void> {
+    const lote = await new CorrecaoRepository(tx).lockLote(entregaId)
+    if (lote === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+    if (lote.substituiId !== null) await descartarDiscursivasPendentes(tx, lote.atividadeAplicadaId, entregaId)
+  }
+
   async decidir(id: string, pedido: DecidirEntregaRequest): Promise<EntregaResponse> {
     const decidida = await this.banco.transaction(async (tx) => {
       const entregas = new EntregaRepository(tx)
       const pendente = await entregas.porId(id)
       if (pendente === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
       if (pedido.decisao === 'aprovar' && pendente.tipo === 'lote_de_correcao') throw new DomainException(ErrorCode.ENTRADA_INVALIDA)
+      if (pendente.tipo === 'lote_de_correcao') await this.#lockERejeitarOLote(tx, id)
       const estado = pedido.decisao === 'aprovar' ? 'aprovada' : 'rejeitada'
       const gravou = await entregas.decidir(id, estado, pedido.decisao === 'rejeitar' ? pedido.justificativa : null)
       if (!gravou) throw new DomainException(ErrorCode.ENTREGA_JA_DECIDIDA)

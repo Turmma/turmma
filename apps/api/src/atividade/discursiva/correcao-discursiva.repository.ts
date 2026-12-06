@@ -10,6 +10,7 @@ import {
   tentativaAtividade,
   usuario,
   validacaoDoLote,
+  type AplicacaoTravada,
   type Database,
   type DatabaseTransaction,
 } from '@educa/core'
@@ -17,11 +18,9 @@ import { InvariantException } from '@educa/shared'
 import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm'
 import { comVinculoConfirmadoDoProfessor, disciplinaDoArtefato } from '../../assistente/turma-do-professor.repository.js'
 
-/** A aplicação como a correção da discursiva a lê: o estado, as duas opções do aplicar e o conteúdo do artefato. **A `semente_da_cega` não sai daqui:** a `ref` se calcula no banco. */
-export interface AplicacaoParaCorrigir {
-  readonly estado: string
+/** A aplicação como a correção da discursiva a lê: a travada do encerramento (o estado, a turma, a disciplina, o modo e o conteúdo do artefato, que a reabertura passa ao `corrigirLote`) e a opção da correção cega. **A `semente_da_cega` não sai daqui:** a `ref` se calcula no banco. */
+export interface AplicacaoParaCorrigir extends AplicacaoTravada {
   readonly correcaoCega: boolean
-  readonly conteudo: unknown
 }
 
 /** Quem abriu a prova, com o texto que escreveu nesta discursiva (`null` quando não há linha) e a `ref` opaca. O nome só vem quando o chamador o pede. */
@@ -76,7 +75,7 @@ export class CorrecaoDiscursivaRepository {
 
   #aplicacao(id: string) {
     return this.banco
-      .select({ estado: atividadeAplicada.estado, correcaoCega: atividadeAplicada.correcaoCega, conteudo: artefato.conteudo })
+      .select({ id: atividadeAplicada.id, turmaId: atividadeAplicada.turmaId, estado: atividadeAplicada.estado, disciplinaId: artefato.disciplinaId, modo: atividadeAplicada.modo, correcaoCega: atividadeAplicada.correcaoCega, conteudo: artefato.conteudo })
       .from(atividadeAplicada)
       .innerJoin(artefato, artefatoDaAplicacao)
       .where(this.#noAlcance(id))

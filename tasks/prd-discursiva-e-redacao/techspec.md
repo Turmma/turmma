@@ -151,6 +151,8 @@ cegas, e `corrigidasPor`, cada pessoa que corrigiu, uma vez, em ordem de id: os 
    substitui o aprovado (`createLote` com `substituiId`), com as objetivas recorrigidas iguais. O aluno lê a última aprovada até
    lá. Auditoria `correcao_discursiva.reaberta`, por alvo, sem texto.
 
+   Como a 9.0 fechou a reabertura e a rejeição (divergências da 9.0, 06/12): `reabrir` só tem efeito onde há o que reabrir, a resposta sem versão pendente (aprovada, ou em branco sem correção) de uma aplicação que já tem a validação do lote; com versão pendente, ou sem lote nunca aprovado, o `PUT` grava no lugar e o `reabrir` não faz nada. O lote substituto nasce de `substituirOAprovado` (`encerramento.ts`): as objetivas recorrigidas no gabarito efetivo, com o corte do histórico no instante do lote novo, e não uma cópia do aprovado. Com `correcao_de_objetiva` suspensa, a reabertura que precisaria criar o lote responde `FUNCAO_SUSPENSA` e não grava nada, porque a versão pendente ficaria sem lote e, retomada a função, o lote vigente já estaria no gabarito e nada o escreveria; a que só se junta a um lote pendente não consulta a suspensão. A auditoria `correcao_discursiva.reaberta` e a `correcao_discursiva.descartada` são da atividade aplicada, uma por versão, com `{ alunoId, numero, versao, entregaId }` (o lote em que a versão espera, ou o rejeitado que a apagou): nunca nível, devolutiva nem texto.
+
 ## 6. Isolamento
 
 Escopo pelo contexto, no repository, como `MinhaAtividadeRepository`: escola e ano do token; turma **e** disciplina de vínculo
