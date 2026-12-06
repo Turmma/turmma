@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { setupScreen, fakeNetwork, renderScreen, type FakeNetwork, type FakeResponse } from '../../../__fixtures__/render-screen'
 import { AplicacaoDoArtefato } from './AplicacaoDoArtefato'
-import { AVISO_DA_AVALIATIVA_ABERTA, AVISO_DA_PROVA_ABERTA, EFEITO_DE_APLICAR, EFEITO_DE_APLICAR_NO_PAPEL } from './aprovar'
+import { AVISO_DA_AVALIATIVA_ABERTA, AVISO_DA_PROVA_ABERTA, EFEITO_DE_APLICAR, EFEITO_DE_APLICAR_COM_DISCURSIVA, EFEITO_DE_APLICAR_NO_PAPEL, TEXTO_DO_PAPEL_COM_DISCURSIVA } from './aprovar'
 import { MudarJanela, TEXTO_DE_NINGUEM_COMECOU, TEXTO_DO_TEMPO_ADICIONAL_JA_MARCADO } from './MudarJanela'
 import { TEXTO_DA_VERSAO_FORA, TEXTO_DAS_VERSOES, TEXTO_DAS_VERSOES_ACIMA_DAS_ORDENS, TEXTO_DO_ABRE_VAZIO, TEXTO_DO_EMBARALHAR_DAS_VERSOES, TEXTO_DO_FECHA_VAZIO, TEXTO_DO_TEMPO_ADICIONAL_SEM_DURACAO } from './prova-online'
 
@@ -111,8 +111,8 @@ function corposEnviados(metodo: string): unknown[] {
   return chamadas.filter(([, opcoes]) => opcoes?.method === metodo).map(([, opcoes]) => JSON.parse(String(opcoes?.body)) as unknown)
 }
 
-async function abrirOAplicar(usuario: ReturnType<typeof userEvent.setup>) {
-  renderScreen(<AplicacaoDoArtefato artefato={ARTEFATO} nomeDaTurma="7ºA" />)
+async function abrirOAplicar(usuario: ReturnType<typeof userEvent.setup>, artefato: typeof ARTEFATO = ARTEFATO) {
+  renderScreen(<AplicacaoDoArtefato artefato={artefato} nomeDaTurma="7ºA" />)
   await usuario.click(await screen.findByRole('button', { name: 'Aplicar à turma' }))
   return screen.getByRole('alertdialog', { name: 'Aplicar à turma' })
 }
@@ -867,5 +867,111 @@ describe('onde a turma faz a prova (prova-no-papel, 11.0; RF1)', () => {
     expect((screen.getByLabelText('Abre em') as HTMLInputElement).value).toBe('')
     await usuario.click(within(reaberto).getByRole('radio', { name: 'No papel' }))
     expect((screen.getByRole('combobox', { name: 'Versões' }) as HTMLSelectElement).value).toBe('1')
+  })
+})
+
+describe('a atividade com discursiva (discursiva-e-redacao, 11.0; RF7, RF13)', () => {
+  const DISCURSIVA = { formato: 'discursiva', enunciado: 'Explique a conservação da massa.', habilidade: null, limiteDeCaracteres: 600, rubrica: { criterios: [{ nome: 'Argumento', niveis: [{ nome: '0', descricao: 'Não argumenta.' }, { nome: '1', descricao: 'Argumenta.' }] }] } }
+  const COM_DISCURSIVA = artefatoResponseSchema.parse({ ...ARTEFATO, conteudo: { ...ARTEFATO.conteudo, discursivas: [DISCURSIVA] } })
+  const SO_A_DISCURSIVA = artefatoResponseSchema.parse({ ...ARTEFATO, escritoAMao: true, conteudo: { ...ARTEFATO.conteudo, questoes: [], discursivas: [DISCURSIVA] } })
+
+  it('a atividade sem discursiva não mostra os dois interruptores, e o pedido não leva os campos', async () => {
+    redeDeAplicar({ status: 201, corpo: { ...APLICADA, avaliativa: false, janela: null, duracaoMin: null } })
+    const usuario = userEvent.setup()
+    const dialogo = await abrirOAplicar(usuario)
+    expect(within(dialogo).queryByRole('switch', { name: 'O aluno lê a rubrica antes de responder' })).toBeNull()
+    expect(within(dialogo).queryByRole('switch', { name: 'Correção cega' })).toBeNull()
+    await usuario.click(within(dialogo).getByRole('radio', { name: /^É prática/ }))
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Aplicar à turma' }))
+    await waitFor(() => expect(corposEnviados('POST')).toHaveLength(1))
+    expect(corposEnviados('POST')[0]).not.toHaveProperty('mostrarRubrica')
+    expect(corposEnviados('POST')[0]).not.toHaveProperty('correcaoCega')
+  })
+
+  it('com discursiva, os dois interruptores abrem ligados, com o que cada um faz embaixo, e o efeito diz que a correção é da professora', async () => {
+    redeDeAplicar()
+    const usuario = userEvent.setup()
+    const dialogo = await abrirOAplicar(usuario, COM_DISCURSIVA)
+    expect(within(dialogo).getByRole('switch', { name: 'O aluno lê a rubrica antes de responder' }).getAttribute('aria-checked')).toBe('true')
+    expect(within(dialogo).getByRole('switch', { name: 'Correção cega' }).getAttribute('aria-checked')).toBe('true')
+    expect(within(dialogo).getByText(EFEITO_DE_APLICAR_COM_DISCURSIVA)).toBeTruthy()
+    expect(within(dialogo).queryByText(EFEITO_DE_APLICAR)).toBeNull()
+  })
+
+  it('desligar os dois muda o resumo e o pedido; a prática com discursiva leva os dois campos', async () => {
+    redeDeAplicar({ status: 201, corpo: { ...APLICADA, avaliativa: false, janela: null, duracaoMin: null } })
+    const usuario = userEvent.setup()
+    const dialogo = await abrirOAplicar(usuario, COM_DISCURSIVA)
+    await usuario.click(within(dialogo).getByRole('radio', { name: /^É prática/ }))
+    await usuario.click(within(dialogo).getByRole('switch', { name: 'O aluno lê a rubrica antes de responder' }))
+    await usuario.click(within(dialogo).getByRole('switch', { name: 'Correção cega' }))
+    expect(within(dialogo).getByText('O aluno não a lê')).toBeTruthy()
+    expect(within(dialogo).getByText('Com o nome do aluno')).toBeTruthy()
+    expect(within(dialogo).getByText('1 objetiva e 1 discursiva')).toBeTruthy()
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Aplicar à turma' }))
+    await waitFor(() => expect(corposEnviados('POST')).toHaveLength(1))
+    expect(corposEnviados('POST')[0]).toMatchObject({ avaliativa: false, mostrarRubrica: false, correcaoCega: false })
+  })
+
+  it('com os padrões, o resumo diz que o aluno lê a rubrica e que a correção é às cegas, e o pedido leva os dois ligados', async () => {
+    redeDeAplicar({ status: 201, corpo: { ...APLICADA, avaliativa: false, janela: null, duracaoMin: null } })
+    const usuario = userEvent.setup()
+    const dialogo = await abrirOAplicar(usuario, COM_DISCURSIVA)
+    await usuario.click(within(dialogo).getByRole('radio', { name: /^É prática/ }))
+    expect(within(dialogo).getByText('O aluno a lê antes de responder')).toBeTruthy()
+    expect(within(dialogo).getByText('Às cegas')).toBeTruthy()
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Aplicar à turma' }))
+    await waitFor(() => expect(corposEnviados('POST')).toHaveLength(1))
+    expect(corposEnviados('POST')[0]).toMatchObject({ mostrarRubrica: true, correcaoCega: true })
+  })
+
+  it('"No papel" fica desligado na avaliativa com discursiva, e a tela diz por quê; sem discursiva, o papel segue aberto', async () => {
+    redeDeAplicar()
+    const usuario = userEvent.setup()
+    const dialogo = await abrirOAplicar(usuario, SO_A_DISCURSIVA)
+    await usuario.click(within(dialogo).getByRole('radio', { name: /^É avaliativa/ }))
+    const onde = within(dialogo).getByRole('group', { name: 'Onde a turma faz a prova' })
+    expect((within(onde).getByRole('radio', { name: 'No papel' }) as HTMLInputElement).disabled).toBe(true)
+    expect((within(onde).getByRole('radio', { name: 'No computador' }) as HTMLInputElement).disabled).toBe(false)
+    expect(within(dialogo).getByText(TEXTO_DO_PAPEL_COM_DISCURSIVA)).toBeTruthy()
+  })
+
+  it('o resumo diz só "1 discursiva" quando não há objetiva, e "1 redação" quando a discursiva é a redação', async () => {
+    redeDeAplicar({ status: 201, corpo: { ...APLICADA, avaliativa: false, janela: null, duracaoMin: null } })
+    const usuario = userEvent.setup()
+    const dialogo = await abrirOAplicar(usuario, SO_A_DISCURSIVA)
+    await usuario.click(within(dialogo).getByRole('radio', { name: /^É prática/ }))
+    expect(within(dialogo).getByText('1 discursiva')).toBeTruthy()
+    expect(within(dialogo).queryByText(/objetiva/)).toBeNull()
+  })
+
+  it('a redação sozinha aparece no resumo como "1 redação"', async () => {
+    redeDeAplicar({ status: 201, corpo: { ...APLICADA, avaliativa: false, janela: null, duracaoMin: null } })
+    const usuario = userEvent.setup()
+    const redacao = artefatoResponseSchema.parse({ ...SO_A_DISCURSIVA, conteudo: { ...SO_A_DISCURSIVA.conteudo, discursivas: [{ ...DISCURSIVA, formato: 'redacao', genero: 'carta', limiteDeCaracteres: 1000 }] } })
+    const dialogo = await abrirOAplicar(usuario, redacao)
+    await usuario.click(within(dialogo).getByRole('radio', { name: /^É prática/ }))
+    expect(within(dialogo).getByText('1 redação')).toBeTruthy()
+  })
+
+  it('a atividade sem discursiva não diz o texto do papel e o deixa escolher', async () => {
+    redeDeAplicar()
+    const usuario = userEvent.setup()
+    const dialogo = await abrirOAplicar(usuario)
+    await usuario.click(within(dialogo).getByRole('radio', { name: /^É avaliativa/ }))
+    const onde = within(dialogo).getByRole('group', { name: 'Onde a turma faz a prova' })
+    expect((within(onde).getByRole('radio', { name: 'No papel' }) as HTMLInputElement).disabled).toBe(false)
+    expect(within(dialogo).queryByText(TEXTO_DO_PAPEL_COM_DISCURSIVA)).toBeNull()
+  })
+
+  it('fechar e abrir de novo devolve os dois interruptores a ligados', async () => {
+    redeDeAplicar()
+    const usuario = userEvent.setup()
+    const dialogo = await abrirOAplicar(usuario, COM_DISCURSIVA)
+    await usuario.click(within(dialogo).getByRole('switch', { name: 'Correção cega' }))
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
+    await usuario.click(await screen.findByRole('button', { name: 'Aplicar à turma' }))
+    const reaberto = screen.getByRole('alertdialog', { name: 'Aplicar à turma' })
+    expect(within(reaberto).getByRole('switch', { name: 'Correção cega' }).getAttribute('aria-checked')).toBe('true')
   })
 })

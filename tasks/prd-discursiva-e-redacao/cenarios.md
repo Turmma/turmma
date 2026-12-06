@@ -162,6 +162,8 @@ mostra: carregando, vazio, erro e com dado (regra 50, item 5); a 360 px e a 1366
 |---|---|
 | Editor | rubrica com 5 critérios e 6 níveis; erro de nível sem nome; só leitura depois de aplicar, com a frase do porquê |
 | Aplicar | os dois interruptores só com discursiva; o papel desligado com a frase |
+| Escrever à mão | o diálogo sem nenhum campo preenchido, com a frase de que a habilidade se escolhe depois, no documento criado; a falha de criar e a chave de envio que repete só com o mesmo corpo |
+| Versão adaptada com discursiva | a frase, antes da aprovação, de que Linguagem direta, Enunciado simplificado e Leitura de apoio não alcançam a discursiva nem a redação |
 | Aluno | contador, "Salvando…", "Resposta salva", o aviso de texto não salvo, a rubrica recolhida e aberta, a redação com texto motivador |
 | Corrigir | "Resposta 7", "7 de 32", em branco, a rubrica com os rádios, "Salvar e ir para a próxima" (alvo de 44 px); revelado, com o nome; vazio ("Nenhuma resposta nesta questão") e erro ("pode ter gravado"); com a escola ativa da D87 |
 | Aprovar | "Faltam N discursivas" junto do botão travado; o diálogo com as contagens; depois, "Rever correção" e a confirmação dele (teclado, e o foco volta ao botão) |

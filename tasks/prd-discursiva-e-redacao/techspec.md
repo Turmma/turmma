@@ -216,6 +216,8 @@ O `docs/interface.md` ganha "Discursiva e redação" (medidas, textos, 44 px, `r
 
 - **Escrever à mão** (Criados) e o **editor** no artefato: enunciado, habilidade, limite, rubrica; aplicado, só leitura com o porquê.
 - **Aplicar**: os dois interruptores só com discursiva; papel desligado com o porquê.
+- **Escrever à mão, na tela (11.0):** o diálogo "Escrever à mão" nasce com a primeira questão e **sem habilidade** (`POST /v1/artefatos/a-mao` aceita o código, mas as candidatas da troca são lidas do artefato já criado, `GET /v1/habilidades-bncc?artefatoId=`): a habilidade se escolhe no documento criado. A `chaveEnvio` é sorteada por conteúdo: repetida só com o mesmo corpo.
+- **Aviso das adaptações de linguagem (11.0; decisão (a) do Joaquim):** `linguagem_direta`, `enunciado_simplificado` e `leitura_de_apoio` não alcançam a discursiva nem a redação; a página da versão adaptada diz isso antes da aprovação (o diálogo de decisão, em `Time.tsx`, não conhece os tipos).
 - **Aluno**: contador ("faltam N caracteres"), "Resposta salva" só com a confirmação, rubrica recolhível, redação com tema,
   gênero e texto motivador, sem "Pedir ajuda ao Tutor" (RF10). O acompanhamento do professor segue só com a situação.
 - **Corrigir** (rota nova, a partir de Aprovar; tela de trabalho, R10): a 1366 × 768 a página não rola, o texto e a rubrica

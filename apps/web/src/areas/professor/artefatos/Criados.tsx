@@ -17,6 +17,7 @@ import { SectionHeader, Page } from '../../../components/ui/Page'
 import { Toggle } from '../../../components/ui/Toggle'
 import { formatDateTime, formatQuantity } from '../../../format'
 import { usePageTitle } from '../../../document-title'
+import { EscreverAMao } from './EscreverAMao'
 import { agruparPorTurma, enderecoComFiltros, FAMILIA_DA_ENTREGA, filter, filtrosLigados, readFiltros, OPCOES_DE_ESTADO, OPCOES_DE_TIPO, rotuloDeVerDocumentos, SELO_DA_ENTREGA, SEM_FILTROS, type FiltrosDeCriados, type OpcaoDeFiltro } from './criados'
 import { textoDaAdaptacao } from './entregas'
 import { IconeDeFerramenta } from '../ferramentas/icones-de-ferramenta'
@@ -96,6 +97,8 @@ export default function Criados() {
   const vinculos = useInfiniteQuery(meusVinculosQueryOptions)
   const noComputador = useMediaQuery(MEDIA_MD)
   const [filtrando, definirFiltrando] = useState(false)
+  const [escrevendo, definirEscrevendo] = useState(false)
+  const botaoDeEscrever = useRef<HTMLButtonElement>(null)
   // Os documentos que já estavam na tela quando a professora pediu "Ver mais" (num ref: só o efeito os lê), e a contagem que o acorda.
   const jaNaTela = useRef<ReadonlySet<string> | undefined>(undefined)
   const [pedidoDeFoco, definirPedidoDeFoco] = useState(0)
@@ -167,13 +170,19 @@ export default function Criados() {
       idDoTitulo={idDoTitulo}
       refDoTitulo={tituloDaTela}
       acoes={
-        noComputador ? (
-          menus
-        ) : (
-          <Button variante="secundario" tamanho="compacto" onClick={() => definirFiltrando(true)}>
-            {ligados === 0 ? 'Filtrar' : `Filtrar (${String(ligados)})`}
+        <>
+          {noComputador ? (
+            menus
+          ) : (
+            <Button variante="secundario" tamanho="compacto" onClick={() => definirFiltrando(true)}>
+              {ligados === 0 ? 'Filtrar' : `Filtrar (${String(ligados)})`}
+            </Button>
+          )}
+          {/* A redação e as discursivas que a professora escreve do zero (discursiva-e-redacao, 11.0): nenhum modelo escreve nada aqui. */}
+          <Button ref={botaoDeEscrever} variante="secundario" tamanho="compacto" onClick={() => definirEscrevendo(true)}>
+            Escrever à mão
           </Button>
-        )
+        </>
       }
     >
       <section aria-labelledby={idDoTitulo} className="flex min-w-0 flex-col gap-6">
@@ -234,6 +243,16 @@ export default function Criados() {
         )}
       </section>
 
+      {escrevendo && (
+        <EscreverAMao
+          aoFechar={() => definirEscrevendo(false)}
+          aoCriar={(artefatoId) => {
+            definirEscrevendo(false)
+            navegar(caminhoDoArtefatoDoProfessor(artefatoId))
+          }}
+          focoDeReserva={() => botaoDeEscrever.current?.focus()}
+        />
+      )}
       {!noComputador && filtrando && (
         <Dialog titulo="Filtrar" aoFechar={() => definirFiltrando(false)}>
           <GrupoDeToques nome="Tipo" opcoes={OPCOES_DE_TIPO} valor={filtros.tipo} valorSemFiltro="todos" aoEscolher={escolherTipo} />
