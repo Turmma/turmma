@@ -182,7 +182,10 @@ Proibido à IA (D55). Garantias:
   noutra tabela, reprova); o resto da expressão proibida fica igual (divergência da 1.0, 05/12).
 - (d) **Nenhuma tela mostra o que a IA não fez:** com `total = 0` não há resumo de acerto, "0 de 0", nem a assinatura ou o texto
   da correção por IA (resultado do aluno, Aprovar, histórico do destaque, "Como estou indo"), e esse lote sai do histórico e da
-  memória; a parte discursiva leva só a assinatura do professor; o artefato à mão não leva `AgentSignature`.
+  memória; a parte discursiva leva só a assinatura do professor; o artefato à mão não leva `AgentSignature`. No PDF, o artefato com
+  `escritoAMao` sai sem linha de aviso de IA, também na versão adaptada ainda pendente, que leva só a marca de rascunho em toda
+  página; a atividade sem objetiva não tem página de gabarito, e a versão adaptada dela põe os tipos de adaptação numa página à
+  parte, "Para o professor" (divergência da 3.0, 05/12).
 - (e) A AIA da correção de objetiva (N5) e o `fazSozinha` de `correcao_de_objetiva` dizem que, na discursiva, a função só conta e
   confere se ficou vazio, sem julgar o conteúdo. Na governança e no dossiê, o lote de `total = 0` não conta
   como gerado por IA.
@@ -201,7 +204,7 @@ A aprovação humana é a do lote (D56).
 | Erro que não diz se gravou | "pode ter gravado"; o texto fica no espelho e a tela repete com recuo (`sequencia` e upsert) |
 | Métrica e alerta | a rota do texto entra no `prova-put-p95.yaml` e no parágrafo "Salvamento de resposta de prova lento" do runbook |
 | Cenário de carga | o grupo em redação no `prova-online.js` (texto crescendo até o limite, o último minuto com todos juntos, a API fora por 90 s): p95 ≤ 500 ms fora da volta, `LIMITE_DA_VOLTA_S`, zero texto perdido contra `resposta_discursiva`, WAL por minuto. Não passando, a cadência muda |
-| PDF | medido com 20 discursivas e rubricas 6 × 6 |
+| PDF | o do artefato é gerado na requisição **enquanto couber**: acima de 2 s por PDF ou de 100 ms de atraso do event loop, vira job (`docs/arquitetura.md`). Medido em 05/12/2026 com 20 discursivas, rubricas 6 × 6, textos no teto e fonte ampliada: de 330 a 340 ms no total e maior trecho sem ceder de 34 a 42 ms (sem ceder eram de 307 a 315 ms num bloco só). O gerador cede com `setImmediate` antes de cada discursiva. Todo PDF de artefato passa por limite de 2 por instância, 1 por usuário e 3 por escola, em vagas próprias (`rl:pdfa:u` e `rl:pdfa:e`, validade de 60 s), nesta ordem; recusado, `429 PDF_OCUPADO` com o motivo e `Retry-After` (instância 10 s, usuário 5 s, escola 15 s). Métricas `artefato.pdf.duracao` e `artefato.pdf.atraso_event_loop`, só por `escola_id`, com painel; a recusa vai ao log `artefato.pdf_recusado` (3.0) |
 
 O cenário de carga em redação (5.0, 06/12) é uma corrida própria, `npm run carga:prova -- --redacao`: os 2.100 alunos em redação de 5.000 caracteres, o texto inteiro a cada 10 s e, dos 360 aos 420 s, a cada 5 s. Além dos critérios da tabela, reprova o WAL do minuto mais pesado acima de `max_wal_size` ÷ minutos do `checkpoint_timeout`, o autovacuum que não passa pela `resposta_discursiva` e pela TOAST dela, e os multixacts consumidos, vezes 1.000, acima de `autovacuum_multixact_freeze_max_age`.
 

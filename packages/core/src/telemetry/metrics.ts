@@ -301,6 +301,14 @@ export const METRICS = {
    */
   recusaDoPdfDoPapel: 'prova_papel.pdf.recusa',
   /**
+   * Histograma, em segundos, de cada PDF de artefato exportado (discursiva-e-redacao, tarefa 3.0; Tech Spec §7c, "PDF"), depois de tomadas as vagas, com qualquer desfecho, por `escola_id`. Acima de 2 s ele vira job. Só a escola no rótulo: nunca o professor nem o artefato.
+   */
+  duracaoDoPdfDoArtefato: 'artefato.pdf.duracao',
+  /**
+   * Histograma, em segundos, do maior trecho em que o gerador do PDF do artefato segurou o event loop sem ceder, por `escola_id` (3.0): ele cede entre uma discursiva e a anterior. Acima de 100 ms o PDF vira job. Só a escola no rótulo.
+   */
+  atrasoDoPdfDoArtefato: 'artefato.pdf.atraso_event_loop',
+  /**
    * Leituras de folha da prova no papel (`PUT …/papel/leituras/:codigo`, prova-no-papel, tarefa 5.0; Tech Spec §7c, "Métrica"), por `escola_id` e `resultado`: `gravada` (a folha lida pela primeira vez), `repetida` (as mesmas marcas: nada muda), `substituida`
    * (outras marcas, com `substituir`), `diferente` (outras marcas, sem `substituir`: o `409`) e `recusada` (toda leitura que o servidor recusa: folha que não é desta prova, aplicação fora do alcance de quem lê, ou posição que a prova não tem). Conjunto fechado de cinco palavras; nunca o professor, o aluno, a prova nem o código.
    */
@@ -348,6 +356,8 @@ export const METRICS_WITH_ESCOLA: readonly string[] = [
   METRICS.duracaoDoPdfDoPapel,
   METRICS.atrasoDoPdfDoPapel,
   METRICS.recusaDoPdfDoPapel,
+  METRICS.duracaoDoPdfDoArtefato,
+  METRICS.atrasoDoPdfDoArtefato,
   METRICS.leituraDaFolhaDoPapel,
   METRICS.duracaoDaCorrecaoDoGabarito,
   METRICS.aplicacoesRecorrigidas,

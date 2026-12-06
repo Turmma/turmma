@@ -72,6 +72,10 @@ export const PREFIXO_VAGAS_DA_IMPORTACAO = 'sem:importacao'
 export const PREFIXO_VAGAS_DO_PDF_POR_USUARIO = 'rl:pdf:u'
 export const PREFIXO_VAGAS_DO_PDF_POR_ESCOLA = 'rl:pdf:e'
 
+/** Os semáforos do PDF do artefato (discursiva-e-redacao, 3.0; Tech Spec §7c, "PDF"): os mesmos três limites dos cadernos, em chaves próprias, de modo que um não ocupa a vaga do outro. */
+export const PREFIXO_VAGAS_DO_PDF_DO_ARTEFATO_POR_USUARIO = 'rl:pdfa:u'
+export const PREFIXO_VAGAS_DO_PDF_DO_ARTEFATO_POR_ESCOLA = 'rl:pdfa:e'
+
 /** Janela de todo limite. Os limites da configuração são "por minuto". */
 export const JANELA_LIMITE_SEGUNDOS = 60
 

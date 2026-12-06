@@ -4,16 +4,22 @@ import PDFDocument from 'pdfkit'
 /**
  * O PDF de um artefato (MVP, A2; D63, D67), gerado na hora e devolvido em memória: nenhum arquivo é guardado.
  *
- * - **Sem dado de pessoa.** Entram o título, as questões com as alternativas e a página de origem, e o gabarito numa
- *   página à parte; ou o plano, com objetivos, etapas e fontes. Não entra nome de professor, de turma nem de aluno: a
- *   função recebe só o conteúdo do artefato e o título dos materiais citados, e não tem de onde tirar outro.
- * - **Com o aviso de IA** (regra 70, item 4a): o conteúdo foi gerado por inteligência artificial e revisado por quem o
- *   exporta. Vai na primeira página e na do gabarito. **No rascunho** (a versão adaptada ainda pendente), o aviso não
- *   diz "revisado", e toda página leva a marca de rascunho: quem decide se o PDF sai limpo, como rascunho ou não sai é
- *   o service, pelo estado da entrega.
+ * - **Sem dado de pessoa.** Entram o título, as questões com as alternativas e a página de origem, as discursivas com a
+ *   rubrica (ou a redação) e o gabarito das objetivas numa página à parte; ou o plano, com objetivos, etapas e fontes.
+ *   Não entra nome de professor, de turma nem de aluno: a função recebe só o conteúdo do artefato e o título dos
+ *   materiais citados, e não tem de onde tirar outro.
+ * - **Com o aviso de IA** (regra 70, item 4a) no que um modelo escreveu: o conteúdo foi gerado por inteligência
+ *   artificial e revisado por quem o exporta. Vai na primeira página e na do gabarito. **No rascunho** (a versão adaptada
+ *   ainda pendente), o aviso não diz "revisado", e toda página leva a marca de rascunho: quem decide se o PDF sai limpo,
+ *   como rascunho ou não sai é o service, pelo estado da entrega. **A atividade escrita à mão** (e a versão adaptada
+ *   dela) sai sem aviso nenhum, porque nenhum modelo a escreveu; a marca de rascunho continua valendo
+ *   (discursiva-e-redacao, 3.0; Tech Spec, seção 7b(d)).
  * - **A fonte é a padrão do PDF** (Helvetica), sem fonte embutida: o arquivo fica pequeno e sai rápido. Ela não tem
  *   seta, dígito subscrito nem letra grega, e o que o material escreve assim vira o equivalente que ela tem
  *   (`textoParaAFontePadrao`). Nada chega ao arquivo fora do que a fonte escreve.
+ * - **Cede o event loop** entre uma discursiva e a anterior (regra 00, item 4, e regra 80, item 3): o PDF é gerado na
+ *   requisição, e o pior caso das discursivas num bloco só o seguraria por centenas de milissegundos. O maior trecho sem
+ *   ceder volta junto do arquivo, e a rota o mede por escola (`exportacao-do-pdf.ts`; discursiva-e-redacao, 3.0).
  * - **A versão adaptada** sai com a fonte ampliada, se esse foi um dos tipos; os tipos de adaptação e o tempo adicional
  *   aparecem só na página do gabarito, que é a do professor, e nunca na folha que vai para a mesa do aluno. Não há
  *   onde escrever para quem é a adaptação (D35).
@@ -26,6 +32,16 @@ export const AVISO_DE_IA_NO_RASCUNHO = 'Conteúdo gerado por inteligência artif
 /** A marca de toda página da versão adaptada que ainda espera a decisão (regra 70, itens 3 e 6). */
 export const MARCA_DE_RASCUNHO = 'Rascunho — aguardando a aprovação da professora'
 
+/** Cede o event loop: tudo o que já esperava a sua vez (outra requisição, o fim de um I/O) roda antes de o gerador seguir. */
+export type Ceder = () => Promise<void>
+export const cederOEventLoop: Ceder = () => new Promise((resolver) => setImmediate(resolver))
+
+export interface PdfGerado {
+  readonly pdf: Buffer
+  /** O maior trecho, em milissegundos, em que o gerador segurou o event loop sem ceder. */
+  readonly maiorTrechoMs: number
+}
+
 export interface PdfOptions {
   /**
    * A versão adaptada com a entrega ainda `pendente`: sai com a marca de rascunho em toda página e sem a frase
@@ -33,6 +49,11 @@ export interface PdfOptions {
    * aprovado.
    */
   readonly rascunho?: boolean
+  /**
+   * Nenhum modelo escreveu a atividade (o `escritoAMao` do artefato: a feita à mão e a versão adaptada dela): ela sai sem
+   * o aviso de IA. Sem o campo, o aviso sai. O plano de aula não se escreve à mão, e o campo não o alcança.
+   */
+  readonly escritoAMao?: boolean
   /**
    * O gabarito **efetivo** de cada questão (correcao-e-atencao, 9.0; Tech Spec, seção 5.7): onde um professor corrigiu o gabarito depois da aprovação, a página do gabarito diz a alternativa corrigida, e não a que o modelo escreveu.
    * Sem ele, vale o do conteúdo. **O PDF não traz a explicação de nenhuma questão** (nem a do gabarito anterior): a explicação escrita para o gabarito que um professor corrigiu não tem por onde sair daqui.
@@ -43,6 +64,10 @@ export interface PdfOptions {
 export const MARGEM = 56
 export const COR_DO_TEXTO = '#0D0D0D'
 const COR_DA_NOTA = '#5D5D5D'
+const COR_DA_BORDA = '#BFBFBF'
+/** A coluna do nome do nível, na tabela da rubrica, em pontos; a descrição fica com o resto da largura. */
+const LARGURA_DO_NOME_DO_NIVEL = 110
+const RECHEIO_DA_CELULA = 4
 /** As letras das alternativas, na ordem em que aparecem (a ordem do papel). O caderno da prova no papel usa as mesmas. */
 export const LETRAS = ['A', 'B', 'C', 'D'] as const
 
@@ -171,6 +196,30 @@ export class Folha {
     for (const [texto, estilo] of blocos) this.escrever(texto, estilo)
   }
 
+  /**
+   * Uma tabela de duas colunas sob um título que ocupa a largura inteira (um critério da rubrica e os níveis dele), pela
+   * tabela do pdfkit, que quebra a página entre as linhas. O título não fica sozinho no pé da página: ele e a primeira
+   * linha começam juntos. Cada célula é um parágrafo só, porque a biblioteca corta a linha mais alta que a página.
+   */
+  tabela(titulo: string, linhas: readonly (readonly [string, string])[], estilo: Estilo): void {
+    const largura = this.#largura - (estilo.recuo ?? 0)
+    const paragrafo = (texto: string): string => textoParaAFontePadrao(texto).replace(/\s+/gu, ' ')
+    const altura = (texto: string, fonte: Fonte, coluna: number): number => this.documento.font(fonte).fontSize(estilo.tamanho).heightOfString(paragrafo(texto), { width: coluna - 2 * RECHEIO_DA_CELULA }) + 2 * RECHEIO_DA_CELULA
+    const comeco = linhas
+      .slice(0, 1)
+      .reduce((soma, [nome, descricao]) => soma + Math.max(altura(nome, estilo.fonte, LARGURA_DO_NOME_DO_NIVEL), altura(descricao, estilo.fonte, largura - LARGURA_DO_NOME_DO_NIVEL)), altura(titulo, 'Helvetica-Bold', largura))
+    if (this.documento.y + comeco >= this.documento.page.height - MARGEM) this.documento.addPage()
+    this.documento.font(estilo.fonte).fontSize(estilo.tamanho)
+    this.documento.table({
+      position: { x: MARGEM + (estilo.recuo ?? 0), y: this.documento.y },
+      maxWidth: largura,
+      columnStyles: [LARGURA_DO_NOME_DO_NIVEL, '*'],
+      defaultStyle: { padding: RECHEIO_DA_CELULA, border: 0.5, borderColor: COR_DA_BORDA, textColor: COR_DO_TEXTO },
+      data: [[{ text: paragrafo(titulo), colSpan: 2, font: { src: 'Helvetica-Bold' } }], ...linhas.map(([nome, descricao]) => [{ text: paragrafo(nome), font: { src: estilo.fonte } }, { text: paragrafo(descricao), font: { src: estilo.fonte } }])],
+    })
+    this.documento.y += estilo.depois ?? 0
+  }
+
   novaPagina(): void {
     this.documento.addPage()
   }
@@ -205,10 +254,36 @@ function fonteDaCitacao(citacao: Pick<Citacao, 'materialId' | 'pagina'>, fontes:
   return `Fonte: ${fonte === undefined ? TITULO_DA_FONTE_SEM_LINHA : rotuloDaFonte(fonte)}, p. ${String(citacao.pagina)}`
 }
 
-function escreverAtividade(folha: Folha, conteudo: ConteudoDeAtividade, fontes: FontesDoPdf, aviso: string, gabaritoEfetivo: readonly number[] | undefined): void {
+/**
+ * As discursivas, depois das objetivas e numeradas na sequência delas (Tech Spec, seção 3), cada uma com o limite, a
+ * habilidade e a rubrica; a redação diz o tema, o gênero e o texto motivador, quando tem. Não há onde escrever nota, e
+ * nada aqui soma nem converte nível: o nome dele é texto, mesmo quando é um número (RF4, RF17).
+ */
+async function escreverDiscursivas(folha: Folha, conteudo: ConteudoDeAtividade, estilos: Estilos, ceder: Ceder): Promise<void> {
+  for (const [indice, discursiva] of (conteudo.discursivas ?? []).entries()) {
+    await ceder()
+    const numero = String(conteudo.questoes.length + indice + 1)
+    const { habilidade } = discursiva
+    folha.junto([
+      [`${numero}. ${discursiva.formato === 'redacao' ? 'Redação — tema: ' : ''}${discursiva.enunciado}`, { ...estilos.corpo, depois: 8 }],
+      ...(discursiva.genero === undefined ? [] : [[`Gênero: ${discursiva.genero}`, estilos.item] as const]),
+      ...(discursiva.textoMotivador === undefined ? [] : [[`Texto motivador: ${discursiva.textoMotivador}`, estilos.item] as const]),
+      [`Resposta de até ${discursiva.limiteDeCaracteres.toLocaleString('pt-BR')} caracteres.`, estilos.item],
+      [habilidade === null ? ROTULO_SEM_HABILIDADE : `Habilidade: ${habilidade.codigo} — ${habilidade.descricao}`, { ...estilos.fonteCitada, depois: 8 }],
+    ])
+    for (const criterio of discursiva.rubrica.criterios) {
+      folha.tabela(`Rubrica — ${criterio.nome}`, criterio.niveis.map((nivel) => [nivel.nome, nivel.descricao] as const), { ...estilos.item, depois: 12 })
+    }
+  }
+}
+
+async function escreverAtividade(folha: Folha, conteudo: ConteudoDeAtividade, fontes: FontesDoPdf, aviso: string | undefined, gabaritoEfetivo: readonly number[] | undefined, ceder: Ceder): Promise<void> {
   const estilos = estilosDoPdf(conteudo.adaptacao?.tipos.includes('fonte_ampliada') === true)
+  const escreverAviso = (estilo: Estilo): void => {
+    if (aviso !== undefined) folha.escrever(aviso, estilo)
+  }
   folha.escrever(conteudo.titulo, estilos.titulo)
-  folha.escrever(aviso, estilos.aviso)
+  escreverAviso(estilos.aviso)
   conteudo.questoes.forEach((questao, indice) => {
     folha.junto([
       [`${String(indice + 1)}. ${questao.enunciado}`, { ...estilos.corpo, depois: 8 }],
@@ -217,11 +292,16 @@ function escreverAtividade(folha: Folha, conteudo: ConteudoDeAtividade, fontes: 
     ])
   })
 
-  // O gabarito numa página à parte: é a do professor, e fica fora da folha que vai para o aluno.
+  await escreverDiscursivas(folha, conteudo, estilos, ceder)
+
+  // O gabarito numa página à parte: é a do professor, e fica fora da folha que vai para o aluno. Sem objetiva não há
+  // gabarito, e a página só existe para os tipos da versão adaptada.
+  const semGabarito = conteudo.questoes.length === 0
+  if (semGabarito && conteudo.adaptacao === undefined) return
   const doProfessor = estilosDoPdf(false)
   folha.novaPagina()
-  folha.escrever(`Gabarito — ${conteudo.titulo}`, doProfessor.titulo)
-  folha.escrever(aviso, doProfessor.aviso)
+  folha.escrever(`${semGabarito ? 'Para o professor' : 'Gabarito'} — ${conteudo.titulo}`, doProfessor.titulo)
+  escreverAviso(doProfessor.aviso)
   if (conteudo.adaptacao !== undefined) {
     const { tipos, tempoExtraPercentual } = conteudo.adaptacao
     const rotulos = tipos.map((tipo) => (tipo === 'tempo_adicional' && tempoExtraPercentual !== undefined ? `${ROTULOS_DA_ADAPTACAO[tipo]} (+${String(tempoExtraPercentual)}%)` : ROTULOS_DA_ADAPTACAO[tipo]))
@@ -262,33 +342,49 @@ function escreverPlano(folha: Folha, conteudo: ConteudoDePlanoDeAula, fontes: Fo
 /**
  * O PDF do artefato, em memória. `fontes` são os materiais citados, lidos pela escola do contexto: o rodapé de cada questão
  * diz título, edição e "edição anterior" (`rotuloDaFonte`, o mesmo texto da tela); material que não está no mapa sai como
- * "material da escola".
+ * "material da escola". `ceder` é injetada para o teste contar as chamadas.
  */
-export function generatePdfDoArtefato(conteudo: ConteudoDoArtefato, fontes: FontesDoPdf, { rascunho = false, gabaritoEfetivo }: PdfOptions = {}): Promise<Buffer> {
-  return new Promise((resolver, rejeitar) => {
-    const documento = new PDFDocument({
-      size: 'A4',
-      margin: MARGEM,
-      // Só o título e o produto: os metadados do arquivo não levam autor.
-      info: { Title: textoParaAFontePadrao(conteudo.titulo), Creator: 'Turmma', Producer: 'Turmma' },
-      // As páginas ficam abertas até o fim, para a marca de rascunho entrar em todas, inclusive nas que a quebra criou.
-      bufferPages: true,
-    })
-    const pedacos: Buffer[] = []
+export async function generatePdfDoArtefato(conteudo: ConteudoDoArtefato, fontes: FontesDoPdf, { rascunho = false, escritoAMao = false, gabaritoEfetivo }: PdfOptions = {}, ceder: Ceder = cederOEventLoop): Promise<PdfGerado> {
+  let maiorTrechoMs = 0
+  let inicio = performance.now()
+  const closeTrecho = (): void => {
+    maiorTrechoMs = Math.max(maiorTrechoMs, performance.now() - inicio)
+  }
+  const cederMedindo: Ceder = async () => {
+    closeTrecho()
+    await ceder()
+    inicio = performance.now()
+  }
+  const documento = new PDFDocument({
+    size: 'A4',
+    margin: MARGEM,
+    // Só o título e o produto: os metadados do arquivo não levam autor.
+    info: { Title: textoParaAFontePadrao(conteudo.titulo), Creator: 'Turmma', Producer: 'Turmma' },
+    // As páginas ficam abertas até o fim, para a marca de rascunho entrar em todas, inclusive nas que a quebra criou.
+    bufferPages: true,
+  })
+  const pedacos: Buffer[] = []
+  const terminou = new Promise<Buffer>((resolver, rejeitar) => {
     documento.on('data', (pedaco: Buffer) => pedacos.push(pedaco))
     documento.on('end', () => resolver(Buffer.concat(pedacos)))
     documento.on('error', rejeitar)
-    const folha = new Folha(documento)
-    if (conteudo.tipo === 'atividade_objetiva') escreverAtividade(folha, conteudo, fontes, rascunho ? AVISO_DE_IA_NO_RASCUNHO : AVISO_DE_IA_NO_PDF, gabaritoEfetivo)
-    else escreverPlano(folha, conteudo, fontes)
-    if (rascunho) {
-      const { start, count } = documento.bufferedPageRange()
-      for (let pagina = start; pagina < start + count; pagina += 1) {
-        documento.switchToPage(pagina)
-        // No alto da página, acima da margem: fora do fluxo do texto, e por isso não empurra nem quebra nada.
-        documento.font('Helvetica-Bold').fontSize(10).fillColor(COR_DO_TEXTO).text(MARCA_DE_RASCUNHO, MARGEM, MARGEM / 2, { lineBreak: false })
-      }
-    }
-    documento.end()
   })
+  const folha = new Folha(documento)
+  if (conteudo.tipo === 'atividade_objetiva') {
+    const aviso = escritoAMao ? undefined : rascunho ? AVISO_DE_IA_NO_RASCUNHO : AVISO_DE_IA_NO_PDF
+    await escreverAtividade(folha, conteudo, fontes, aviso, gabaritoEfetivo, cederMedindo)
+  } else {
+    escreverPlano(folha, conteudo, fontes)
+  }
+  if (rascunho) {
+    const { start, count } = documento.bufferedPageRange()
+    for (let pagina = start; pagina < start + count; pagina += 1) {
+      documento.switchToPage(pagina)
+      // No alto da página, acima da margem: fora do fluxo do texto, e por isso não empurra nem quebra nada.
+      documento.font('Helvetica-Bold').fontSize(10).fillColor(COR_DO_TEXTO).text(MARCA_DE_RASCUNHO, MARGEM, MARGEM / 2, { lineBreak: false })
+    }
+  }
+  documento.end()
+  closeTrecho()
+  return { pdf: await terminou, maiorTrechoMs }
 }

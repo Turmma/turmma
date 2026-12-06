@@ -1,9 +1,9 @@
 # Estado da execução — discursiva-e-redacao
 
 ## Agora
-- **Espero:** o `RELATÓRIO` do `Implementador` (L1, tarefa 3.0, pequena, 1ª tentativa, partida às 21:10) e o do `Implementador 2` (L2, tarefa 4.0, pequena, 1ª tentativa, partida às 21:10).
-- **Devo ainda:** a parada de 21:08 (Joaquim: adaptações de linguagem e a discursiva) antes da partida da 11.0; ler a esteira de `b9cfd5b`. No fechamento, levar ao Joaquim o pedido do infra-guardian: uma tarefa com data para `AnalistaRepository.acertosPorRecorte` (34,6 s com a escola fora da estatística; prazo de 2 s), antes do cenário de carga. Já está no TODO.
-- **Base:** `spec/discursiva-e-redacao` em `b9cfd5bc` (encontro da 2.0; antes `8a07cf7f`, encontro da M3; `99cb1832`, encontro da 1.0; `b12effec`, encontro da M2; `0669b3e3`, decisão do Joaquim: sem corte, 15 tarefas; encontro da M1 `21e229d9`; tarefas `c3317b36`; PRD `305e326a`, Tech Spec `1698bdf4`, revisão da spec `363e1251`)
+- **Espero:** o `RELATÓRIO` do `Implementador` (L1, tarefa 3.0, pequena, 1ª tentativa, retomada às 00:02 depois da correção `teste-camera-aba-escondida`, `aba50d77` na L1: portão e rodada nova na Mesa sobre a ordem `3_task-r1` aplicada) e o do `Implementador 2` (L2, tarefa 5.0, grande, 1ª tentativa, partida às 23:22). A 11.0 fica sem linha: depende da parada de 21:08.
+- **Devo ainda:** a parada de 21:08 (Joaquim: adaptações de linguagem e a discursiva) antes da partida da 11.0; ler a esteira de `124fc90`. No fechamento, levar ao Joaquim o pedido do infra-guardian: uma tarefa com data para `AnalistaRepository.acertosPorRecorte` (34,6 s com a escola fora da estatística; prazo de 2 s), antes do cenário de carga. Já está no TODO.
+- **Base:** `spec/discursiva-e-redacao` em `124fc900` (encontro da 4.0; antes `b9cfd5bc`, encontro da 2.0; antes `8a07cf7f`, encontro da M3; `99cb1832`, encontro da 1.0; `b12effec`, encontro da M2; `0669b3e3`, decisão do Joaquim: sem corte, 15 tarefas; encontro da M1 `21e229d9`; tarefas `c3317b36`; PRD `305e326a`, Tech Spec `1698bdf4`, revisão da spec `363e1251`)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -13,6 +13,7 @@
 | 1.0 (L1) | `69b69f43` | Sonnet | 2 (test-engineer e revisor-geral aprovaram na 2ª; os quatro guardiões na 1ª) | encontro em `99cb1832` às 20:20; esteira verde em `b12effe`; `Para o Joaquim:` virou a parada de 20:20 |
 | correção M3 `2026-12-05-desempenho-com-estatistica-velha` (L2) | `aa5d9d36` | Sonnet | 2 (os seis revisores aprovaram na 2ª) | `DesempenhoRepository.acertosPorAlunoEHabilidade`: rota 27,8 s → 210–225 ms; encontro em `8a07cf7f` às 20:35; no TODO, o `AnalistaRepository.acertosPorRecorte` (34,6 s) |
 | 2.0 (L1) | `8479d9cf` | Sonnet | 2 (os sete revisores aprovaram na 2ª) | encontro em `b9cfd5bc` às 21:05; esteira verde em `8a07cf7`; `Para o Joaquim:` virou a parada de 21:08 |
+| 4.0 (L2) | `fe2ed268` | Sonnet | 2 (test-engineer e revisor-geral aprovaram na 2ª; os quatro guardiões na 1ª) | encontro em `124fc900` às 23:20; esteira verde em `b9cfd5b` |
 
 ## Esperando o Joaquim
 ### 05/12 21:08 — F6c, linha `Para o Joaquim:` do relatório da 2.0
@@ -33,3 +34,4 @@ Resposta: (b), o Joaquim, às 20:25: fica no `TODO.md`, com dono Joaquim, para o
 - 05/12 18:35: a 1.0 partiu antes das 18:53 do aviso, porque o Joaquim já respondeu à lista (sem corte, `0669b3e3`); a janela de objeção era para essa palavra.
 - 1.0: divergência de desenho (arquivo do titular × 10.4; guarda D55 × `mostrar_rubrica`) triada pelo Arquiteto como detalhe: a 1.0 leva a leitura das duas tabelas no arquivo do titular e a 10.4 vira conferência; `mostrar_rubrica` aceita pelo nome, boolean, só em `atividade_aplicada`. Retomada sem reiniciar o Implementador (estava ocioso, com o contexto da leitura).
 - 05/12 19:12: a L2 ficou ociosa com tudo preso à 1.0, e pus nela a correção do `DesempenhoRepository` (58 s contra o prazo de 2 s, "antes do piloto", dono Orquestrador), com o item do test-engineer sobre a `AtencaoRepository.acertos`; as três leituras não medidas ficam só medidas, sem reescrita.
+- 05/12 23:28: DIVERGÊNCIA de portão na 3.0 (L1): `LeituraDeFolhas.test.tsx:259`, "a câmera que chega com a aba escondida é solta na hora", 1 falha em 12440 com carga 12,7 (passa isolado). Fora da tarefa: correção `teste-camera-aba-escondida` na L1, Implementador reiniciado, antes de retomar a 3.0; o teste não pode depender da carga. Guardiões: test-engineer, revisor-geral, frontend-reviewer, privacy-guardian (câmera, D89).

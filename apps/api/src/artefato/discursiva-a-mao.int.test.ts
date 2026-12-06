@@ -2,6 +2,7 @@ import { BnccRepository, type GenerationRequest, type LLMProvider } from '@educa
 import { artefatoResponseSchema, conteudoDeAtividadeSchema, descricaoParaOModelo, ErrorCode, listaDeArtefatosResponseSchema, type ConteudoDeAtividade, type DiscursivaEscrita } from '@educa/shared'
 import { randomUUID } from 'node:crypto'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { extrairTextoPorPagina } from '../../../../tools/demonstracao/extrair-texto.ts'
 import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
 import { aplicarAtividade, conteudoDeTeste, criarAtividade, criarPlanoDeAula, rotasDaAtividade } from '../../test/atividade.fixture.js'
 import {
@@ -22,6 +23,8 @@ import { chamar, type RespostaHttp, type TestApi } from '../../test/test-api.js'
 import { esperarNaTrava, WriteBlockTrigger } from '../../test/write-block-trigger.js'
 import { IaRequestRateLimit } from '../assistente/ai-request-rate-limit.js'
 import { ArtefatoService } from './artefato.service.js'
+import { ExportacaoDoPdf } from './exportacao-do-pdf.js'
+import { AVISO_DE_IA_NO_PDF, MARCA_DE_RASCUNHO } from './pdf-do-artefato.js'
 
 /**
  * O professor escreve a redação ou as discursivas à mão e edita até aplicar ou adaptar (discursiva-e-redacao, 2.0; `techspec.md` §4 e §5.1; `cenarios.md` §1 a §3). A API é a de verdade, com o Postgres do compose de teste e o
@@ -74,19 +77,19 @@ describe('o professor escreve a redação e as discursivas à mão', () => {
   const retrato = async (): Promise<unknown[]> => (await sql('select id, conteudo, titulo, criado_por from artefato where escola_id = any($1::uuid[]) order by id', [[a.escolaId, b.escolaId]])).rows
 
   /** O service atrás de um modelo de mentira no worker, que guarda a entrada de cada chamada e responde como o adaptador falso. */
-  function adaptacao(antesDeResponder?: () => Promise<void>) {
+  function adaptacao(antesDeResponder?: () => Promise<void>, escola: EscolaComAssistente = a) {
     const entradas: unknown[] = []
     fila.comModelo(async (pedido) => {
       entradas.push(pedido.entrada)
       await antesDeResponder?.()
       return { saida: (await fila.falso().generate(pedido as Parameters<LLMProvider['generate']>[0])).saida, medicao: {} }
     })
-    const servicos = new ArtefatoService(bancada.banco, fila.agendador(), api.app.get(IaRequestRateLimit))
-    const pedir = async (artefatoId: string): Promise<string> => (await comoPessoa(a, a.professora, 'professor', () => servicos.adaptar(artefatoId, { tipos: ['fonte_ampliada'], chaveEnvio: randomUUID() }))).execucaoId
+    const servicos = new ArtefatoService(bancada.banco, fila.agendador(), api.app.get(IaRequestRateLimit), api.app.get(ExportacaoDoPdf))
+    const pedir = async (artefatoId: string): Promise<string> => (await comoPessoa(escola, escola.professora, 'professor', () => servicos.adaptar(artefatoId, { tipos: ['fonte_ampliada'], chaveEnvio: randomUUID() }))).execucaoId
     return { entradas: entradas as GenerationRequest<unknown, unknown>['entrada'][], pedir }
   }
-  async function versaoDe(execucaoId: string): Promise<{ artefatoId: string; entregaId: string }> {
-    const execucao = await execucaoTerminada(api, a.professora, execucaoId)
+  async function versaoDe(execucaoId: string, escola: EscolaComAssistente = a): Promise<{ artefatoId: string; entregaId: string }> {
+    const execucao = await execucaoTerminada(api, escola.professora, execucaoId)
     if (execucao.estado !== 'concluida') throw new Error(`a adaptação não concluiu: ${execucao.erro ?? execucao.estado}`)
     return { artefatoId: execucao.resultado?.artefatoId ?? '', entregaId: execucao.resultado?.entregaId ?? '' }
   }
@@ -378,6 +381,47 @@ describe('o professor escreve a redação e as discursivas à mão', () => {
         expect((await chamar(api.url, 'POST', `/v1/entregas/${versao.entregaId}/decidir`, await a.professora.tokenNovo(), { decisao: 'aprovar' })).status).toBe(200)
         expect((await aplicarVersao()).status).toBe(201)
       }
+    })
+  })
+
+  describe('o PDF (discursiva-e-redacao, 3.0)', () => {
+    async function paginasDoPdf(artefatoId: string, sessao: TestSessao = a.professora): Promise<string[]> {
+      const resposta = await fetch(`${api.url}/v1/artefatos/${artefatoId}/pdf`, { headers: { Authorization: `Bearer ${await sessao.tokenNovo()}` } })
+      if (resposta.status !== 200) throw new Error(`PDF não gerado: ${String(resposta.status)}`)
+      return (await extrairTextoPorPagina(new Uint8Array(await resposta.arrayBuffer()))).map((pagina) => pagina.replace(/\s+/gu, ' '))
+    }
+
+    const pedirPdf = async (sessao: TestSessao, artefatoId: string): Promise<RespostaHttp> => chamar(api.url, 'GET', `/v1/artefatos/${artefatoId}/pdf`, await sessao.tokenNovo())
+
+    it('o escrito à mão sai com o tema e a rubrica, e sem o aviso de IA', async () => {
+      const original = (await paginasDoPdf(await escrito(a, [redacao()]))).join(' ')
+      expect(original).toContain('1. Redação — tema: Tema sintético da redação')
+      expect(original).toContain('Rubrica — Argumentação')
+      expect(original).not.toMatch(/inteligência artificial/u)
+    })
+
+    it('a versão adaptada do escrito à mão, ainda pendente, sai com a marca de rascunho em toda página e sem o aviso de IA', async () => {
+      const versao = await versaoDe(await adaptacao().pedir(await escrito(a, [redacao()])))
+      const rascunho = await paginasDoPdf(versao.artefatoId)
+      expect(rascunho.length).toBeGreaterThan(1)
+      for (const pagina of rascunho) expect(pagina).toContain(MARCA_DE_RASCUNHO)
+      expect(rascunho.join(' ')).not.toMatch(/inteligência artificial/u)
+    })
+
+    it('a versão adaptada de um artefato escrito à mão da outra escola responde ao PDF como o inexistente; a dona a exporta', async () => {
+      const versao = await versaoDe(await adaptacao(undefined, b).pedir(await escrito(b, [redacao()])), b)
+      const deFora = await pedirPdf(a.professora, versao.artefatoId)
+      expect(erroDe(deFora)).toEqual(naoEncontrado)
+      expect(semRequisicao(deFora)).toEqual(semRequisicao(await pedirPdf(a.professora, randomUUID())))
+      expect((await paginasDoPdf(versao.artefatoId, b.professora)).join(' ')).toContain('Tema sintético da redação')
+    })
+
+    it('a atividade gerada que ganhou discursiva sai com o aviso de IA', async () => {
+      const deGerada = await gerada()
+      expect((await editar(a.professora, deGerada, [discursiva()])).status).toBe(200)
+      const mista = (await paginasDoPdf(deGerada)).join(' ')
+      expect(mista).toContain(`4. ${SENTINELA}`)
+      expect(mista).toContain(AVISO_DE_IA_NO_PDF)
     })
   })
 

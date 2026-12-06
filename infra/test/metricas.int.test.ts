@@ -273,6 +273,9 @@ describe('métricas na observabilidade local, por rota, fila e escola', () => {
         ...NOMES_NO_PROMETHEUS.duracaoDoPdfDoPapel,
         ...NOMES_NO_PROMETHEUS.atrasoDoPdfDoPapel,
         ...NOMES_NO_PROMETHEUS.recusaDoPdfDoPapel,
+        // A duração e o atraso do event loop do PDF do artefato, por escola (discursiva-e-redacao, tarefa 3.0; Tech Spec §7c).
+        ...NOMES_NO_PROMETHEUS.duracaoDoPdfDoArtefato,
+        ...NOMES_NO_PROMETHEUS.atrasoDoPdfDoArtefato,
         // As leituras de folha da prova no papel, por escola e resultado (prova-no-papel, tarefa 5.0; Tech Spec §7c).
         ...NOMES_NO_PROMETHEUS.leituraDaFolhaDoPapel,
         // A duração da correção do gabarito e as aplicações que ela recorrigiu, por escola: o que diz se a correção síncrona ainda cabe no pedido (correcao-e-atencao, tarefa 6.0; Tech Spec §7c).

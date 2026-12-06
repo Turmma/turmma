@@ -11,7 +11,6 @@ import {
   type LancarRespostasLido,
   type LeituraResponse,
   type LerFolhaLido,
-  type MotivoDoPdfOcupado,
   type ReimpressaoResponse,
   type SituacaoDaFolha,
 } from '@educa/shared'
@@ -21,7 +20,7 @@ import { readOrdem, type OrdemDaProva } from '../minha-atividade/ordem-da-prova.
 import { cederOEventLoop, generateCadernosEmPdf, type AlunoDoCaderno, type Ceder, type CadernosGerados, type ProvaDosCadernos } from './cadernos-em-pdf.js'
 import { novoCodigoDaFolha } from './codigo-da-folha.js'
 import { FolhasRepository } from './folhas.repository.js'
-import type { LimiteDoPdf } from './limite-do-pdf.js'
+import { ESPERA_DO_PDF_OCUPADO_SEGUNDOS, type LimiteDoPdf } from './limite-do-pdf.js'
 import { mesmasMarcas, paraAPosicaoDoCaderno, paraANumeracaoOriginal, type MarcaNaPosicao } from './marcas.js'
 import { RespostasDoPapelRepository, type RespostaParaGravar } from './respostas-do-papel.repository.js'
 
@@ -32,9 +31,6 @@ export type ResultadoDaLeitura = 'gravada' | 'repetida' | 'substituida' | 'difer
 
 /** O gerador do PDF: o de produção é `generateCadernosEmPdf`, e o teste injeta o que espera uma promessa, o que lança e o que espia o que recebe. */
 export type GeradorDeCadernos = (prova: ProvaDosCadernos, alunos: readonly AlunoDoCaderno[], ceder: Ceder) => Promise<CadernosGerados>
-
-/** Em quantos segundos o cliente tenta de novo, por motivo: o PDF do próprio usuário termina logo; o da escola e o da instância dependem dos outros. */
-const ESPERA_DO_PDF_OCUPADO_SEGUNDOS: Readonly<Record<MotivoDoPdfOcupado, number>> = { usuario: 5, escola: 15, instancia: 10 }
 
 export interface ProvaNoPapelServiceOptions {
   readonly limite: LimiteDoPdf

@@ -160,7 +160,7 @@ export const ErrorCode = {
    */
   FOLHA_NAO_E_DESTA_PROVA: 'FOLHA_NAO_E_DESTA_PROVA',
   /**
-   * O PDF dos cadernos e das folhas não pode ser gerado agora (prova-no-papel, tarefa 4.0; Tech Spec §7c, "Limite"; 429): os três limites, nesta ordem, são o da instância, o do usuário (um PDF por vez) e o da escola
+   * O PDF dos cadernos e das folhas (prova-no-papel, tarefa 4.0; Tech Spec §7c, "Limite"), ou o do artefato (discursiva-e-redacao, tarefa 3.0), não pode ser gerado agora (429): os três limites, nesta ordem, são o da instância, o do usuário (um PDF por vez) e o da escola
    * (três ao mesmo tempo). **O envelope leva o `motivo`**, o único código que o faz: a tela diz "Seu PDF ainda está sendo gerado" ao do usuário e "Muitos PDFs sendo gerados agora" aos outros dois, e o `Retry-After` diz quando voltar.
    */
   PDF_OCUPADO: 'PDF_OCUPADO',
@@ -187,7 +187,7 @@ export const ErrorCode = {
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode]
 
-/** Qual limite recusou o PDF da prova no papel (`PDF_OCUPADO`): a instância da API, o usuário (um por vez) ou a escola (três ao mesmo tempo). */
+/** Qual limite recusou o PDF (`PDF_OCUPADO`): a instância da API, o usuário (um por vez) ou a escola (três ao mesmo tempo). */
 export const MOTIVOS_DO_PDF_OCUPADO = ['instancia', 'usuario', 'escola'] as const
 export type MotivoDoPdfOcupado = (typeof MOTIVOS_DO_PDF_OCUPADO)[number]
 

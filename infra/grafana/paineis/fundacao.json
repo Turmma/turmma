@@ -3366,6 +3366,117 @@
           "range": true
         }
       ]
+    },
+    {
+      "id": 73,
+      "type": "row",
+      "title": "PDF do artefato",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 230
+      },
+      "panels": []
+    },
+    {
+      "id": 74,
+      "type": "timeseries",
+      "title": "PDF do artefato: p95 da duração",
+      "description": "Do começo ao fim de cada PDF de atividade ou plano exportado, depois de tomadas as vagas, por escola, inclusive o que falhou. O PDF é gerado na requisição: acima de 2 s ele vira job (Tech Spec §7c da discursiva-e-redacao, linha \"PDF\"). Recusa pelo limite aparece no 429 da rota e no log artefato.pdf_recusado.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 231
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, escola_id) (rate(artefato_pdf_duracao_seconds_bucket[1m])))",
+          "legendFormat": "{{escola_id}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 75,
+      "type": "timeseries",
+      "title": "PDF do artefato: p95 do atraso do event loop",
+      "description": "O maior trecho em que o gerador do PDF do artefato segurou o event loop sem ceder, por escola: ele cede com setImmediate antes de cada discursiva. Acima de 100 ms o PDF vira job, porque atrasaria o login, a prova e o Tutor de todas as escolas da instância.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 231
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, escola_id) (rate(artefato_pdf_atraso_event_loop_seconds_bucket[1m])))",
+          "legendFormat": "{{escola_id}}",
+          "range": true
+        }
+      ]
     }
   ]
 }

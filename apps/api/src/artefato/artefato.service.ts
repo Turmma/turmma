@@ -34,7 +34,8 @@ import { descricaoOficialDaHabilidade, descricoesOficiaisDasHabilidades } from '
 import { SecoesRepository } from '../material/secoes.repository.js'
 import { ArtefatoRepository, type ArtefatoLido, type CorrecaoDoGabaritoLida } from './artefato.repository.js'
 import { atividadeOriginal, citacoesDoConteudo, exigirMaterialEmUso } from './conferencia.js'
-import { generatePdfDoArtefato, nomeDoArquivoDoPdf } from './pdf-do-artefato.js'
+import type { ExportacaoDoPdf } from './exportacao-do-pdf.js'
+import { nomeDoArquivoDoPdf } from './pdf-do-artefato.js'
 
 const registro = new AuditoriaRecorder()
 
@@ -186,6 +187,7 @@ export class ArtefatoService {
     private readonly banco: Database,
     private readonly agendador: ExecucaoScheduler,
     private readonly limite: IaRequestRateLimit,
+    private readonly exportacao: ExportacaoDoPdf,
   ) {}
 
   async list(consulta: ArtefatosQuery): Promise<ListaDeArtefatosResponse> {
@@ -332,14 +334,14 @@ export class ArtefatoService {
     const rascunho = lido.origemId !== null && lido.entregaEstado === 'pendente'
     if (lido.origemId !== null && lido.entregaEstado !== 'aprovada' && !rascunho) throw new DomainException(ErrorCode.VERSAO_ADAPTADA_NAO_APROVADA)
     const conteudo = conteudoDoArtefatoSchema.parse(lido.conteudo)
-    // O id do material vem do `jsonb`, sem FK: título e edição são relidos pela escola do contexto, e o que não for dela não aparece.
-    const artefatos = new ArtefatoRepository(this.banco)
-    const [fontes, gabarito] = await Promise.all([fontesDoConteudo(artefatos, conteudo), gabaritoDoDocumento(artefatos, lido, conteudo)])
-    // A página do gabarito é a do professor: sai com o gabarito efetivo, nunca com o que o modelo escreveu e um professor corrigiu.
-    return {
-      nome: nomeDoArquivoDoPdf(rascunho ? `rascunho ${conteudo.titulo}` : conteudo.titulo),
-      bytes: await generatePdfDoArtefato(conteudo, new Map(fontes.map((fonte) => [fonte.materialId, fonte])), { rascunho, ...(gabarito === undefined ? {} : { gabaritoEfetivo: gabarito.efetivo }) }),
-    }
+    const bytes = await this.exportacao.exportar(lido.id, async () => {
+      // O id do material vem do `jsonb`, sem FK: título e edição são relidos pela escola do contexto, e o que não for dela não aparece.
+      const artefatos = new ArtefatoRepository(this.banco)
+      const [fontes, gabarito] = await Promise.all([fontesDoConteudo(artefatos, conteudo), gabaritoDoDocumento(artefatos, lido, conteudo)])
+      // A página do gabarito é a do professor: sai com o gabarito efetivo, nunca com o que o modelo escreveu e um professor corrigiu.
+      return [conteudo, new Map(fontes.map((fonte) => [fonte.materialId, fonte])), { rascunho, escritoAMao: lido.escritoAMao, ...(gabarito === undefined ? {} : { gabaritoEfetivo: gabarito.efetivo }) }]
+    })
+    return { nome: nomeDoArquivoDoPdf(rascunho ? `rascunho ${conteudo.titulo}` : conteudo.titulo), bytes }
   }
 
   async adaptar(id: string, pedido: AdaptarArtefatoRequest): Promise<ExecucaoAceitaResponse> {
