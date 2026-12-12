@@ -1,11 +1,12 @@
 import { createDatabase, runInContext, type RequestContext } from '@educa/core'
 import { minhasAtividadesResponseSchema, provaOnlineResponseSchema, type PapelDeUsuario } from '@educa/shared'
 import { randomUUID } from 'node:crypto'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
 import { subirApi, type TestApi, type RespostaHttp } from '../../test/test-api.js'
 import { alunosComSessao, aplicarAtividade, aprovarOLote, criarAtividade, criarPlanoDeAula, criarVersaoAdaptada, encerrarAtividade, responderProva, rotasDaAtividade, type RotasDaAtividade } from '../../test/atividade.fixture.js'
 import { montarEscolaComAssistente, vincularProfessor, type EscolaComAssistente } from '../../test/escola-assistente.fixture.js'
+import { guardarOPulso } from '../../test/pulso-global.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../test/sessao.fixture.js'
 import { esperarNaTrava, WriteBlockTrigger } from '../../test/write-block-trigger.js'
 import { AtividadeAplicadaRepository } from './atividade-aplicada/atividade-aplicada.repository.js'
@@ -38,8 +39,7 @@ describe('a segunda chamada da prova', () => {
   let pendente: TestSessao
   let desativado: TestSessao
   let transferido: TestSessao
-  let idsDeIndisponibilidadeAntes: string[] = []
-  let ultimoPulsoAntes: Date | undefined
+  let devolverOPulso: (() => Promise<void>) | undefined
 
   const sql = async <Registro extends Record<string, unknown>>(texto: string, valores: unknown[] = []): Promise<Registro[]> => (await bancada.pool.query(texto, valores)).rows as Registro[]
   const erro = (resposta: RespostaHttp) => ({ status: resposta.status, codigo: resposta.corpo.erro?.codigo })
@@ -102,6 +102,9 @@ describe('a segunda chamada da prova', () => {
   const contexto = (escolaId: string, anoLetivoId: string, sessao: TestSessao, papel: PapelDeUsuario): RequestContext => ({ requisicaoId: randomUUID(), escolaId, usuarioId: sessao.usuarioId, papel, sessaoId: sessao.sessaoId, anoLetivoId })
 
   beforeAll(async () => {
+    devolverOPulso = await guardarOPulso(bancada.pool)
+    // Não é cenário de caso nenhum: são as quedas de um ambiente que ficou parado por dias (20 min dentro da tentativa do Caio), que só se veem quando falta o `delete` do `beforeEach` (a reprodução e a mutação não dependem do que o banco tem).
+    await sql(`insert into indisponibilidade (inicio, fim) values (now() - interval '45 minutes', now() - interval '35 minutes'), (now() - interval '30 minutes', now() - interval '20 minutes')`)
     // Os limites por usuário e por escola do F0 vêm altos: o teste prova a segunda chamada, não o rate limit geral.
     api = await subirApi(medidor.medidor, { ambiente: { LIMITE_REQ_USUARIO_MIN: '2000', LIMITE_REQ_ESCOLA_MIN: '2000' } })
     rotas = rotasDaAtividade(api)
@@ -120,14 +123,17 @@ describe('a segunda chamada da prova', () => {
     await sql(`update vinculo set estado = 'pendente', decidido_em = null where escola_id = $1 and usuario_id = $2`, [a.escolaId, pendente.usuarioId])
     await sql('update usuario set desativado_em = now() where id = $1', [desativado.usuarioId])
     await sql(`update vinculo set estado = 'encerrado', motivo_encerramento = 'realocacao', encerrado_em = now() where escola_id = $1 and usuario_id = $2`, [a.escolaId, transferido.usuarioId])
-    idsDeIndisponibilidadeAntes = (await sql<{ id: string }>('select id from indisponibilidade')).map(({ id }) => id)
-    ultimoPulsoAntes = (await sql<{ ultimo_em: Date }>('select ultimo_em from pulso_da_api'))[0]?.ultimo_em
+  })
+
+  /** Cada caso começa sem queda registrada: com mais de 10 min delas na tentativa do Caio, o limite dele não passa até o encerramento, e ele não fica gravado como enviado. Por que apagar sem filtro é seguro: {@link guardarOPulso}. */
+  beforeEach(async () => {
+    await sql('delete from indisponibilidade')
   })
 
   afterAll(async () => {
-    await sql('delete from indisponibilidade where id <> all($1::uuid[])', [idsDeIndisponibilidadeAntes])
-    if (ultimoPulsoAntes !== undefined) await sql('update pulso_da_api set ultimo_em = $1', [ultimoPulsoAntes])
-    await api.app.close()
+    // Com o `beforeAll` falhado antes de a API subir, a devolução ainda roda, e o que ele semeou não fica no banco.
+    await api?.app.close()
+    await devolverOPulso?.()
     await bancada.fechar()
   })
 

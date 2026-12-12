@@ -2,11 +2,12 @@ import { createDatabase, runInContext, type DatabasePool, type RequestContext } 
 import { sql as sqlDoDrizzle } from 'drizzle-orm'
 import { acompanhamentoResponseSchema, atividadeEncerradaResponseSchema, listaDeAtividadesAplicadasResponseSchema, type AcompanhamentoResponse, type PapelDeUsuario } from '@educa/shared'
 import { randomUUID } from 'node:crypto'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
 import { subirApi, type TestApi, type RespostaHttp } from '../../test/test-api.js'
 import { alunosComSessao, aplicarAtividade, criarAtividade, rotasDaAtividade, type RotasDaAtividade } from '../../test/atividade.fixture.js'
 import { montarAnoAnterior, montarEscolaComAssistente, vincularProfessor, type EscolaComAssistente } from '../../test/escola-assistente.fixture.js'
+import { guardarOPulso } from '../../test/pulso-global.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../test/sessao.fixture.js'
 import { semearVolumeDoPlano, tirarAsOutrasEscolas } from '../../test/volume-do-plano.fixture.js'
 import { aguardar, esperarNaTrava, WriteBlockTrigger } from '../../test/write-block-trigger.js'
@@ -80,6 +81,7 @@ describe('a extensão de tempo e o acompanhamento da prova', () => {
   let desativado: TestSessao
   /** O aluno transferido: o vínculo com a turma foi `encerrado` (o caso real da escola). */
   let transferido: TestSessao
+  let devolverOPulso: (() => Promise<void>) | undefined
 
   const sql = async <Registro extends Record<string, unknown>>(texto: string, valores: unknown[] = []): Promise<Registro[]> => (await bancada.pool.query(texto, valores)).rows as Registro[]
   const erro = (resposta: RespostaHttp) => ({ status: resposta.status, codigo: resposta.corpo.erro?.codigo })
@@ -148,6 +150,9 @@ describe('a extensão de tempo e o acompanhamento da prova', () => {
   const contextoDaProfessora = (): RequestContext => contexto(a.escolaId, a.anoLetivoId, a.professora, 'professor')
 
   beforeAll(async () => {
+    devolverOPulso = await guardarOPulso(bancada.pool)
+    // Não é cenário de caso nenhum: é a queda de um ambiente que ficou parado por dias, que só se vê quando falta o `delete` do `beforeEach` (a reprodução e a mutação não dependem do que o banco tem).
+    await sql(`insert into indisponibilidade (inicio, fim) values (now() - interval '30 minutes', now() - interval '20 minutes')`)
     api = await subirApi(medidor.medidor)
     rotas = rotasDaAtividade(api)
     a = await montarEscolaComAssistente(api, bancada)
@@ -160,8 +165,15 @@ describe('a extensão de tempo e o acompanhamento da prova', () => {
     await sql(`update vinculo set estado = 'encerrado', motivo_encerramento = 'realocacao', encerrado_em = now() where escola_id = $1 and usuario_id = $2`, [a.escolaId, transferido.usuarioId])
   })
 
+  /** Cada caso começa sem queda registrada: a que o banco já tinha devolveria tempo às tentativas fabricadas aqui. Por que apagar sem filtro é seguro: {@link guardarOPulso}. */
+  beforeEach(async () => {
+    await sql('delete from indisponibilidade')
+  })
+
   afterAll(async () => {
-    await api.app.close()
+    // Com o `beforeAll` falhado antes de a API subir, a devolução ainda roda, e o que ele semeou não fica no banco.
+    await api?.app.close()
+    await devolverOPulso?.()
     await bancada.fechar()
   })
 
