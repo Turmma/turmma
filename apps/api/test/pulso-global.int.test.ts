@@ -45,6 +45,26 @@ describe('o pulso e as quedas voltam ao que eram', () => {
     expect(await ultimoEm()).toBe(pulsoAntes)
   })
 
+  it('a queda apagada depois de guardar volta com o mesmo id e os mesmos microssegundos', async () => {
+    await sql("insert into indisponibilidade (inicio, fim) values (timestamptz '2020-03-02 10:00:00.123456', timestamptz '2020-03-02 10:05:00.654321')")
+    const linhas = () => sql('select id, inicio::text as inicio, fim::text as fim from indisponibilidade order by id')
+    const antes = await linhas()
+    const devolver = await guardarOPulso(pool)
+
+    await sql('delete from indisponibilidade')
+    await devolver()
+    expect(await linhas()).toEqual(antes)
+  })
+
+  it('sem nenhuma queda na hora de guardar, a devolução tira a que apareceu depois', async () => {
+    await sql('delete from indisponibilidade')
+    const devolver = await guardarOPulso(pool)
+
+    await sql("insert into indisponibilidade (inicio, fim) values (timestamptz '2020-03-03 10:00', timestamptz '2020-03-03 10:05')")
+    await devolver()
+    expect(await idsDasQuedas()).toEqual([])
+  })
+
   /** Os passos que o `describe` da borda dá, na ordem em que o arquivo os tem de dar. */
   const PASSOS = ['await guardarOPulso(sessoes.pool)', "composeAssincronoOuFalha('up', '--detach', '--build', '--wait', '--remove-orphans', 'borda')", "composeAssincronoOuFalha('stop', 'borda', 'api-1', 'api-2'", 'await devolverOPulso?.()']
 

@@ -6,6 +6,7 @@ import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
 import { subirApi, type TestApi, type RespostaHttp } from '../../test/test-api.js'
 import { alunosComSessao, aplicarAtividade, criarAtividade, encerrarAtividade, rotasDaAtividade, type RotasDaAtividade } from '../../test/atividade.fixture.js'
 import { montarEscolaComAssistente, vincularProfessor, type EscolaComAssistente } from '../../test/escola-assistente.fixture.js'
+import { guardarOPulso } from '../../test/pulso-global.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../test/sessao.fixture.js'
 import { aguardar, esperarNaTrava, WriteBlockTrigger } from '../../test/write-block-trigger.js'
 import { MinhaAtividadeRepository } from './minha-atividade/minha-atividade.repository.js'
@@ -14,8 +15,9 @@ import { MinhaAtividadeRepository } from './minha-atividade/minha-atividade.repo
  * A prova online do lado do aluno (avaliacao-e-correcao, 3.0; RF1, RF3, RF5, RF6; Tech Spec §4 e §5.2 a §5.5): começar só dentro da janela, a tentativa que nasce no `comecar` e
  * não na leitura, o limite do aluno (com o tempo adicional que ele nunca lê como tal), a resposta além do limite recusada sem gravar, e o tempo da queda da API devolvido.
  *
- * O relógio é o do banco: o teste não dorme. O instante da tentativa e o limite base são postos por SQL, em instantes que o teste calcula, e o pulso da API (`pulso_da_api`, global) é
- * renovado antes de cada caso e devolvido ao que era no fim. As indisponibilidades que o arquivo grava são apagadas no fim (os arquivos de integração rodam um por vez).
+ * O relógio é o do banco: o teste não dorme. O instante da tentativa e o limite base são postos por SQL, em instantes que o teste calcula. O pulso da API (`pulso_da_api`) e as quedas dela
+ * (`indisponibilidade`) são globais: antes de cada caso o pulso é renovado e as quedas já registradas saem do caminho, e no fim os dois voltam ao que eram. Apagar sem filtro só é seguro porque os
+ * arquivos de integração rodam um por vez (`fileParallelism: false`, em `vitest.config.ts`).
  */
 describe('prova online: o aluno começa e responde dentro do limite', () => {
   const bancada = new SessaoFixtures()
@@ -28,8 +30,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
   let caio: TestSessao
   let colega: TestSessao
   let alunoDoC: TestSessao
-  let idsDeIndisponibilidadeAntes: string[] = []
-  let ultimoPulsoAntes: Date | undefined
+  let devolverOPulso: (() => Promise<void>) | undefined
 
   const sql = async <Registro extends Record<string, unknown>>(texto: string, valores: unknown[] = []): Promise<Registro[]> => (await bancada.pool.query(texto, valores)).rows as Registro[]
   const erro = (resposta: RespostaHttp) => ({ status: resposta.status, codigo: resposta.corpo.erro?.codigo })
@@ -44,8 +45,20 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
   const janelaEm = (abreMin: number, fechaMin: number) => ({ abreEm: em(abreMin).toISOString(), fechaEm: em(fechaMin).toISOString() })
   const adicional = (alunoId: string, percentual: 25 | 50 | 100) => ({ alunoId, percentual })
 
-  /** O pulso de agora: o teste que não toca nele não conta a lacuna aberta que o pulso parado do banco de teste deixaria. */
-  const pulsar = () => sql('update pulso_da_api set ultimo_em = now()')
+  /** Sem queda registrada e com o pulso de agora: nem a que o banco de teste já tinha nem a lacuna aberta do pulso parado dele devolvem tempo à tentativa que o caso fabrica. */
+  const semQuedaNemLacuna = async () => {
+    await sql('delete from indisponibilidade')
+    await sql('update pulso_da_api set ultimo_em = now()')
+  }
+
+  /**
+   * Parte de um banco com uma queda já registrada, como o do ambiente que ficou parado por dias, e a tira do caminho com `semQuedaNemLacuna`. A queda é semeada para sair em seguida: sem
+   * o `delete` de lá, o caso fica vermelho mesmo num banco que não tinha queda nenhuma.
+   */
+  const comQuedaJaRegistrada = async () => {
+    await sql('insert into indisponibilidade (inicio, fim) values ($1, $2)', [em(-30), em(-20)])
+    await semQuedaNemLacuna()
+  }
 
   /** Uma aplicação avaliativa nova, de um artefato novo (a mesma aberta duas vezes na turma é `CONFLITO`), já aberta por padrão (de 5 min atrás a 60 min à frente). */
   async function aplicarProva(prova: Record<string, unknown> = { janela: janelaEm(-5, 60), duracaoMin: 40 }, escola: EscolaComAssistente = a): Promise<string> {
@@ -71,26 +84,25 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
     sql('update tentativa_atividade set iniciada_em = $3, limite_base_em = $4 where atividade_aplicada_id = $1 and aluno_id = $2', [id, aluno.usuarioId, em(iniciadaMin), em(limiteMin)])
 
   beforeAll(async () => {
+    // Antes de tudo, para a devolução não apagar o que não leu.
+    devolverOPulso = await guardarOPulso(bancada.pool)
     // Os limites por usuário e por escola do F0 vêm altos: o teste prova o balde do `comecar` (`rl:comecar-prova`), não o rate limit geral.
     api = await subirApi(medidor.medidor, { ambiente: { LIMITE_REQ_USUARIO_MIN: '2000', LIMITE_REQ_ESCOLA_MIN: '2000' } })
     rotas = rotasDaAtividade(api)
     a = await montarEscolaComAssistente(api, bancada)
     ;[ana, bia, caio, colega] = (await alunosComSessao(bancada, a, a.turma, ['Aluna Sintética Ana', 'Aluna Sintética Bia', 'Aluno Sintético Caio', 'Aluno Sintético Colega'])) as [TestSessao, TestSessao, TestSessao, TestSessao]
     ;[alunoDoC] = (await alunosComSessao(bancada, a, a.outraTurma, ['Aluno Sintético do 2ºC'])) as [TestSessao]
-    idsDeIndisponibilidadeAntes = (await sql<{ id: string }>('select id from indisponibilidade')).map(({ id }) => id)
-    ultimoPulsoAntes = (await sql<{ ultimo_em: Date }>('select ultimo_em from pulso_da_api'))[0]?.ultimo_em
   })
 
   afterAll(async () => {
-    await sql('delete from indisponibilidade where id <> all($1::uuid[])', [idsDeIndisponibilidadeAntes])
-    if (ultimoPulsoAntes !== undefined) await sql('update pulso_da_api set ultimo_em = $1', [ultimoPulsoAntes])
     await api.app.close()
+    await devolverOPulso?.()
     await bancada.fechar()
   })
 
   describe('começar: alcance, depois janela, depois o limite', () => {
     it('antes de `abre_em` e depois de `fecha_em` é PROVA_FORA_DA_JANELA, sem tentativa; dentro da janela começa', async () => {
-      await pulsar()
+      await semQuedaNemLacuna()
       const cedo = await aplicarProva({ janela: janelaEm(30, 90), duracaoMin: 40 })
       const tarde = await aplicarProva({ janela: janelaEm(-90, -30), duracaoMin: 40 })
       for (const id of [cedo, tarde]) {
@@ -107,7 +119,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
     })
 
     it('a 10 min do `fecha_em` com duração 40 o limite é o `fecha_em`; começando cedo, o limite é o começo mais 40', async () => {
-      await pulsar()
+      await semQuedaNemLacuna()
       const fechando = await aplicarProva({ janela: janelaEm(-50, 10), duracaoMin: 40 })
       const noFim = provaOnlineResponseSchema.parse((await rotas.comecar(ana, fechando)).corpo)
       const [aplicacao] = await sql<{ fecha_em: Date }>('select fecha_em from atividade_aplicada where id = $1', [fechando])
@@ -121,7 +133,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
     })
 
     it('começar de novo devolve a tentativa que já havia, com o mesmo limite; depois de fechada a janela, quem já começou volta a ela', async () => {
-      await pulsar()
+      await semQuedaNemLacuna()
       const id = await aplicarProva()
       const primeira = provaOnlineResponseSchema.parse((await rotas.comecar(ana, id)).corpo)
       await sql('update atividade_aplicada set abre_em = $2, fecha_em = $3 where id = $1', [id, em(-120), em(-60)])
@@ -135,7 +147,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
     })
 
     it('(a) começar × começar: três chamadas ao mesmo tempo dão uma tentativa e um `limite_base_em`, o mesmo nas três respostas', async () => {
-      await pulsar()
+      await semQuedaNemLacuna()
       const id = await aplicarProva({ janela: janelaEm(-5, 120), duracaoMin: 40 })
       const respostas = await Promise.all([rotas.comecar(caio, id), rotas.comecar(caio, id), rotas.comecar(caio, id)])
       expect(respostas.map((resposta) => resposta.status)).toEqual([200, 200, 200])
@@ -146,7 +158,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
     })
 
     it('(a) começar × começar com a primeira segurada: a segunda espera, não cria outra tentativa e devolve o `limiteEm` da primeira, mesmo com o `now()` dela mais novo', async () => {
-      await pulsar()
+      await semQuedaNemLacuna()
       const id = await aplicarProva({ janela: janelaEm(-5, 120), duracaoMin: 40 })
       const parada = new WriteBlockTrigger(bancada.pool, { tabela: 'tentativa_atividade', evento: 'insert', quando: `new.atividade_aplicada_id = '${id}'` })
       await parada.armar()
@@ -171,7 +183,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
     })
 
     it('(b) mudar a janela × começar: o `comecar` espera a mudança segurada e grava o limite da janela nova', async () => {
-      await pulsar()
+      await semQuedaNemLacuna()
       // A janela de hoje fecha em 20 min (o limite seria o `fecha_em`); a mudança a leva a 120 min, e o limite do aluno passa a ser o começo mais 40.
       const id = await aplicarProva({ janela: janelaEm(-5, 120), duracaoMin: 40 })
       await sql('update atividade_aplicada set fecha_em = $2 where id = $1', [id, em(20)])
@@ -199,7 +211,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
 
   describe('ler a prova não grava', () => {
     it('`prova` sem tentativa traz o título, a janela e a duração, sem questão e sem gravar; depois do `comecar`, traz as questões', async () => {
-      await pulsar()
+      await semQuedaNemLacuna()
       const id = await aplicarProva()
       const antes = await rotas.prova(ana, id)
       expect(antes.status).toBe(200)
@@ -221,7 +233,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
     })
 
     it('a linha sem letra (o branco lido da prova no papel, prova-no-papel 1.0) não sai em `prova`, e a resposta do aluno na outra questão segue como antes', async () => {
-      await pulsar()
+      await semQuedaNemLacuna()
       const id = await aplicarProva()
       await rotas.comecar(ana, id)
       expect((await rotas.responder(ana, id, 1, 2)).status).toBe(200)
@@ -238,7 +250,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
     })
 
     it('o tempo adicional do aluno vira só a duração dele: 60 em `prova` e `minhas-atividades` para +50%, sem "adicional" nem percentual, e o colega lê 40', async () => {
-      await pulsar()
+      await semQuedaNemLacuna()
       const id = await aplicarProva({ janela: janelaEm(-5, 200), duracaoMin: 40, tempoAdicional: [adicional(ana.usuarioId, 50)] })
       const daAna = await rotas.prova(ana, id)
       const doColega = await rotas.prova(colega, id)
@@ -266,7 +278,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
 
   describe('a resposta e o envio dentro do limite', () => {
     it('um minuto antes do limite grava; depois dele é TEMPO_ESGOTADO, sem linha; a vencida sem envio lê `envio=limite`', async () => {
-      await pulsar()
+      await comQuedaJaRegistrada()
       const id = await aplicarProva()
       await rotas.comecar(ana, id)
       await posicionar(id, ana, -39, 1)
@@ -289,7 +301,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
     })
 
     it('o envio dentro do limite diz `aluno`; a não avaliativa, sem janela nem duração, grava a qualquer hora e não tem limite', async () => {
-      await pulsar()
+      await semQuedaNemLacuna()
       const id = await aplicarProva()
       await rotas.comecar(bia, id)
       expect((await rotas.responder(bia, id, 1, 0)).status).toBe(200)
@@ -316,7 +328,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
     })
 
     it('(c) enviar × responder: o PUT que chega com o envio segurado espera a trava da tentativa (`for update`) e, solto, é ATIVIDADE_ENCERRADA, sem gravar', async () => {
-      await pulsar()
+      await semQuedaNemLacuna()
       const id = await aplicarProva()
       await rotas.comecar(bia, id)
       expect((await rotas.responder(bia, id, 1, 0)).status).toBe(200)
@@ -342,7 +354,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
     })
 
     it('a indisponibilidade fechada de 5 min devolve o tempo: grava 2 min depois do limite original, e `prova` e `tempo` trazem o limite mais 5', async () => {
-      await pulsar()
+      await semQuedaNemLacuna()
       const id = await aplicarProva()
       await rotas.comecar(ana, id)
       const inicio = em(-10)
@@ -356,12 +368,11 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
       expect((await tempoDe(id, ana)).limiteEm).toBe(limite)
       const prova = provaOnlineResponseSchema.parse((await rotas.prova(ana, id)).corpo)
       expect(prova.comecou && prova.tempo.limiteEm).toBe(limite)
-      await sql('delete from indisponibilidade where id <> all($1::uuid[])', [idsDeIndisponibilidadeAntes])
     })
 
     it('a lacuna aberta montada à mão (pulso parado há 3 min) conta no PUT, em `prova` e em `tempo`', async () => {
       const id = await aplicarProva()
-      await pulsar()
+      await semQuedaNemLacuna()
       await rotas.comecar(bia, id)
       const base = em(-2)
       await sql('update tentativa_atividade set iniciada_em = $3, limite_base_em = $4 where atividade_aplicada_id = $1 and aluno_id = $2', [id, bia.usuarioId, em(-10), base])
@@ -375,14 +386,14 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
         const prova = provaOnlineResponseSchema.parse((await rotas.prova(bia, id)).corpo)
         expect(Math.abs(Date.parse(prova.comecou ? (prova.tempo.limiteEm ?? '') : '') - esperado)).toBeLessThan(5_000)
       } finally {
-        await pulsar()
+        await semQuedaNemLacuna()
       }
     })
   })
 
   describe('a lista, as extensões e o encerramento', () => {
     it('a extensão do aluno e a da turma somam ao limite, e a de outro aluno não: `tempo` traz o base mais 15 min', async () => {
-      await pulsar()
+      await semQuedaNemLacuna()
       const id = await aplicarProva()
       await rotas.comecar(ana, id)
       const base = em(30)
@@ -396,7 +407,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
     })
 
     it('a lista conta como vencida a tentativa em andamento sem extensão, e só ela: a estendida (do aluno ou da turma), a de outro aluno, a enviada e a da atividade encerrada ficam como estão', async () => {
-      await pulsar()
+      await comQuedaJaRegistrada()
       const nova = async () => {
         const id = await aplicarProva()
         await rotas.comecar(ana, id)
@@ -432,7 +443,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
     })
 
     it('a atividade que a professora encerrou antes de o aluno enviar diz `encerramento`, sem hora de envio', async () => {
-      await pulsar()
+      await semQuedaNemLacuna()
       const id = await aplicarProva()
       await rotas.comecar(caio, id)
       await encerrarAtividade(rotas, a.professora, id)
@@ -442,7 +453,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
     })
 
     it('`tempo` é leitura sem trava: com a aplicação travada em `for update` (o encerramento), ele responde sem esperar', async () => {
-      await pulsar()
+      await semQuedaNemLacuna()
       const id = await aplicarProva()
       await rotas.comecar(ana, id)
       const conexao = await bancada.pool.connect()
@@ -464,9 +475,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
     })
 
     it('a professora encerrando grava a vencida no limite dela (`envio` = limite) e deixa sem envio a que ainda tinha tempo, que segue com o que salvou (6.0; Tech Spec §5.5)', async () => {
-      await pulsar()
-      // Uma queda gravada nos últimos 35 min (de outro caso ou de outro arquivo da rodada) andaria o limite que o caso compara.
-      await sql("delete from indisponibilidade where fim > now() - interval '3 hours'")
+      await semQuedaNemLacuna()
       const id = await aplicarProva()
       for (const aluno of [ana, bia]) {
         await rotas.comecar(aluno, id)
@@ -495,7 +504,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
 
   describe('alcance e isolamento', () => {
     it('o aluno de outra turma e o de outra escola, fora da janela, recebem NAO_ENCONTRADO, nunca PROVA_FORA_DA_JANELA; e nada é gravado', async () => {
-      await pulsar()
+      await semQuedaNemLacuna()
       const fora = await aplicarProva({ janela: janelaEm(30, 90), duracaoMin: 40 })
       const outra = await montarEscolaComAssistente(api, bancada)
       for (const intruso of [alunoDoC, outra.aluno]) {
@@ -508,7 +517,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
     })
 
     it('o aluno transferido, com tentativa na turma A, recebe NAO_ENCONTRADO nas rotas de A, e `minhas-atividades` traz só as de B', async () => {
-      await pulsar()
+      await semQuedaNemLacuna()
       const c = await montarEscolaComAssistente(api, bancada)
       const id = await aplicarAtividade(rotas, c.professora, await criarAtividade(bancada, c), c.turma, true, { janela: janelaEm(-5, 60), duracaoMin: 40 })
       expect((await rotas.comecar(c.aluno, id)).status).toBe(200)
@@ -526,7 +535,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
     })
 
     it('a escola sem ano em curso: as rotas e a lista são NAO_ENCONTRADO, e nada é gravado', async () => {
-      await pulsar()
+      await semQuedaNemLacuna()
       const c = await montarEscolaComAssistente(api, bancada)
       const id = await aplicarAtividade(rotas, c.professora, await criarAtividade(bancada, c), c.turma, true, { janela: janelaEm(-5, 60), duracaoMin: 40 })
       await rotas.comecar(c.aluno, id)
@@ -546,7 +555,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
       const vazio = (lido: unknown): boolean => lido === undefined || lido === null || lido === false || lido === 0 || (Array.isArray(lido) && lido.length === 0) || (lido instanceof Map && lido.size === 0)
 
       it('cada leitura da prova do aluno acha o dado no contexto da dona, e não acha nada com a escola trocada nem com o ano trocado', async () => {
-        await pulsar()
+        await semQuedaNemLacuna()
         const { banco } = bancada
         const id = await aplicarProva({ janela: janelaEm(-5, 60), duracaoMin: 40, tempoAdicional: [adicional(ana.usuarioId, 50)] })
         await rotas.comecar(ana, id)
@@ -576,7 +585,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
       })
 
       it('`extensoesDas` com o id de uma aplicação de outra escola no array não traz a extensão dela, e a da própria escola, no mesmo array, traz', async () => {
-        await pulsar()
+        await semQuedaNemLacuna()
         const { banco } = bancada
         const outra = await montarEscolaComAssistente(api, bancada)
         const daOutra = await aplicarProva({ janela: janelaEm(-5, 60), duracaoMin: 40 }, outra)
@@ -589,7 +598,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
       })
 
       it('as gravações do repository, com o id certo e o contexto errado, não mudam nada', async () => {
-        await pulsar()
+        await semQuedaNemLacuna()
         const { banco } = bancada
         const id = await aplicarProva({ janela: janelaEm(-5, 60), duracaoMin: 40 })
         const outra = await montarEscolaComAssistente(api, bancada)
@@ -610,7 +619,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
 
   describe('o balde do `comecar`: 30 por minuto por usuário, nunca por IP', () => {
     it('a 31ª chamada do minuto é 429; outro aluno atrás do mesmo IP passa; a 30ª passou', async () => {
-      await pulsar()
+      await semQuedaNemLacuna()
       const c = await montarEscolaComAssistente(api, bancada)
       const [primeiro, segundo] = (await alunosComSessao(bancada, c, c.turma, ['Aluno Sintético Balde Um', 'Aluno Sintético Balde Dois'])) as [TestSessao, TestSessao]
       const id = await aplicarAtividade(rotas, c.professora, await criarAtividade(bancada, c), c.turma, true, { janela: janelaEm(-5, 60), duracaoMin: 40 })

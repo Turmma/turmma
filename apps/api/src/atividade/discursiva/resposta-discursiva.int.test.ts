@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { MedidorDeTeste } from '../../../../../tools/testes/metricas.ts'
 import { alunosComSessao, aplicarAtividade, conteudoDeTeste, criarAtividade, janelaAberta, rotasDaAtividade, type RotasDaAtividade } from '../../../test/atividade.fixture.js'
 import { montarEscolaComAssistente, type EscolaComAssistente } from '../../../test/escola-assistente.fixture.js'
+import { guardarOPulso } from '../../../test/pulso-global.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../../test/sessao.fixture.js'
 import { subirApi, type RespostaHttp, type TestApi } from '../../../test/test-api.js'
 import { TEST_APP_OPTIONS } from '../../../test/test-config.js'
@@ -43,8 +44,7 @@ describe('o aluno grava o texto da discursiva', () => {
   let a: EscolaComAssistente
   let ana: TestSessao
   let bia: TestSessao
-  let quedasAntes: Array<{ id: string; inicio: string; fim: string }> = []
-  let ultimoPulsoAntes: string | undefined
+  let devolverOPulso: (() => Promise<void>) | undefined
 
   const sql = async <Registro extends Record<string, unknown>>(texto: string, valores: unknown[] = []): Promise<Registro[]> => (await bancada.pool.query(texto, valores)).rows as Registro[]
   /** Nenhuma queda registrada nem lacuna aberta: o limite da tentativa fabricada é só o que o teste escreveu. Uma queda que já estava no banco (o compose parado por dias, fechada na subida) devolveria o tempo dentro dela. */
@@ -84,20 +84,17 @@ describe('o aluno grava o texto da discursiva', () => {
     ])
 
   beforeAll(async () => {
-    // Em texto, para voltarem com os microssegundos que tinham; antes de tudo, para o `afterAll` não apagar o que não leu.
-    quedasAntes = await sql<{ id: string; inicio: string; fim: string }>('select id, inicio::text as inicio, fim::text as fim from indisponibilidade')
+    // Antes de tudo, para a devolução não apagar o que não leu.
+    devolverOPulso = await guardarOPulso(bancada.pool)
     api = await subirApi(medidor.medidor, { ambiente: { LIMITE_REQ_USUARIO_MIN: '2000', LIMITE_REQ_ESCOLA_MIN: '2000' } }, linhasDeLog, TEST_APP_OPTIONS)
     rotas = rotasDaAtividade(api)
     a = await montarEscolaComAssistente(api, bancada)
     ;[ana, bia] = (await alunosComSessao(bancada, a, a.turma, ['Aluna Sintética Ana', 'Aluna Sintética Bia'])) as [TestSessao, TestSessao]
-    ultimoPulsoAntes = (await sql<{ ultimo_em: string }>('select ultimo_em::text as ultimo_em from pulso_da_api'))[0]?.ultimo_em
   })
 
   afterAll(async () => {
-    await sql('delete from indisponibilidade')
-    for (const { id, inicio, fim } of quedasAntes) await sql('insert into indisponibilidade (id, inicio, fim) values ($1, $2, $3)', [id, inicio, fim])
-    if (ultimoPulsoAntes !== undefined) await sql('update pulso_da_api set ultimo_em = $1::timestamptz', [ultimoPulsoAntes])
     await api.app.close()
+    await devolverOPulso?.()
     await bancada.fechar()
   })
 
@@ -525,13 +522,11 @@ describe('o texto da discursiva com o pulso parado', () => {
       acaoDoTique = undefined
     }
   }
-  let idsDeIndisponibilidadeAntes: string[] = []
-  let ultimoPulsoAntes: Date | undefined
+  let devolverOPulso: (() => Promise<void>) | undefined
   const sql = async <Registro extends Record<string, unknown>>(texto: string, valores: unknown[] = []): Promise<Registro[]> => (await bancada.pool.query(texto, valores)).rows as Registro[]
 
   beforeAll(async () => {
-    idsDeIndisponibilidadeAntes = (await sql<{ id: string }>('select id from indisponibilidade')).map(({ id }) => id)
-    ultimoPulsoAntes = (await sql<{ ultimo_em: Date }>('select ultimo_em from pulso_da_api'))[0]?.ultimo_em
+    devolverOPulso = await guardarOPulso(bancada.pool)
     api = await subirApi(medidor.medidor, {}, undefined, { ...TEST_APP_OPTIONS, relogioDoPulso: relogio, tiqueDoPulso: tique })
     rotas = rotasDaAtividade(api)
     escola = await montarEscolaComAssistente(api, bancada)
@@ -540,9 +535,8 @@ describe('o texto da discursiva com o pulso parado', () => {
 
   afterAll(async () => {
     // O pulso que o teste dispara grava a lacuna desde o pulso velho do banco: nada disso fica para o próximo arquivo.
-    await sql('delete from indisponibilidade where id <> all($1::uuid[])', [idsDeIndisponibilidadeAntes])
-    if (ultimoPulsoAntes !== undefined) await sql('update pulso_da_api set ultimo_em = $1', [ultimoPulsoAntes])
     await api.app.close()
+    await devolverOPulso?.()
     await bancada.fechar()
   })
 

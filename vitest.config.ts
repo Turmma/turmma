@@ -24,7 +24,8 @@ const integracaoDoProcesso = 'tools/processo/**/*.int.test.ts'
 const integracao = {
   exclude: ignorados,
   globalSetup: ['tools/testes/integracao.setup.ts'],
-  // Os testes param e religam serviços do compose: um arquivo por vez.
+  // Os testes param e religam serviços do compose: um arquivo por vez. E há arquivos que apagam linhas globais, sem escola, e as devolvem no fim (`indisponibilidade`,
+  // `pulso_da_api`; o ajudante é `apps/api/test/pulso-global.fixture.ts`): em paralelo, um apagaria a queda que o outro está medindo. Paralelizar exige antes um banco por trabalhador.
   fileParallelism: false,
   testTimeout: 60_000,
   hookTimeout: 180_000,
