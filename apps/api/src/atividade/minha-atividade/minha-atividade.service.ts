@@ -112,6 +112,7 @@ function paraATela(lida: MinhaAtividadeLida, vencida: boolean, enviadaEm: Date |
     situacao: situacao(lida, vencida),
     questoes: lida.questoes,
     respondidas: lida.respondidas,
+    semObjetiva: lida.semObjetiva ? true : undefined,
     aplicadaEm: lida.aplicadaEm.toISOString(),
     enviadaEm: enviadaEm?.toISOString() ?? null,
     janela: janelaDaProva(lida.abreEm, lida.fechaEm),

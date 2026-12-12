@@ -60,9 +60,11 @@ export const minhaAtividadeSchema = z.strictObject({
   disciplina: z.strictObject({ id: z.uuid(), nome: z.string().min(1) }),
   avaliativa: z.boolean(),
   situacao: z.enum(SITUACOES_DA_MINHA_ATIVIDADE),
-  /** As questões **objetivas**: zero na atividade só de discursivas ou de redação. */
+  /** Os itens da atividade, objetivas e discursivas, e os que o aluno já respondeu: a discursiva só com texto escrito (algum caractere além de espaço, tabulação e quebra de linha). */
   questoes: z.number().int().nonnegative(),
   respondidas: z.number().int().nonnegative(),
+  /** Presente só na atividade sem objetiva (só discursivas ou redação): ela não tem acerto nem habilidade. */
+  semObjetiva: z.literal(true).optional(),
   aplicadaEm: z.iso.datetime(),
   enviadaEm: z.iso.datetime().nullable(),
   janela: janelaDaProvaSchema.nullable(),

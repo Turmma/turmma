@@ -110,14 +110,14 @@ export const TEXTO_DA_CORRECAO_SEM_OBJETIVA = 'A correção foi aprovada. Abra p
 
 /**
  * O que a linha da atividade explica, pelo estado. **Só o `com_diagnostico` fala de resultado**: enviada e encerrada
- * dizem que a correção ainda vai ser revista, e nunca o que ela achou. `questoes` conta só as objetivas: zero é a atividade só de discursiva ou de redação.
+ * dizem que a correção ainda vai ser revista, e nunca o que ela achou. `questoes` e `respondidas` contam objetivas e discursivas; `semObjetiva` é a atividade só de discursiva ou de redação.
  */
-export function detalheDaSituacao(atividade: Pick<MinhaAtividade, 'situacao' | 'respondidas' | 'questoes'>): string {
+export function detalheDaSituacao(atividade: Pick<MinhaAtividade, 'situacao' | 'respondidas' | 'questoes' | 'semObjetiva'>): string {
   if (atividade.situacao === 'para_fazer') return 'Você ainda não começou.'
   if (atividade.situacao === 'em_andamento') return `Você respondeu ${String(atividade.respondidas)} de ${String(atividade.questoes)}. Dá para continuar de onde parou.`
   if (atividade.situacao === 'enviada') return TEXTO_DA_ESPERA_PELA_CORRECAO
-  if (atividade.situacao === 'encerrada') return `Quem dá a aula encerrou esta atividade. O que você marcou ficou guardado. ${TEXTO_DA_ESPERA_PELA_CORRECAO}`
-  if (atividade.questoes === 0) return TEXTO_DA_CORRECAO_SEM_OBJETIVA
+  if (atividade.situacao === 'encerrada') return `Quem dá a aula encerrou esta atividade. O que você respondeu ficou guardado. ${TEXTO_DA_ESPERA_PELA_CORRECAO}`
+  if (atividade.semObjetiva === true) return TEXTO_DA_CORRECAO_SEM_OBJETIVA
   return 'A correção foi aprovada. Abra para ver os seus acertos por habilidade.'
 }
 
