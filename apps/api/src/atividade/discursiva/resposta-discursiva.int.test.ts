@@ -14,7 +14,9 @@ import { RespostaDiscursivaRepository } from './resposta-discursiva.repository.j
 
 /**
  * O aluno grava o texto da discursiva e da redação, e nada confirmado se perde (discursiva-e-redacao, 5.0; RF8, RF9; Tech Spec §5.3 e §7; regra 80, itens 6 e 7). A API é a de verdade, com o Postgres do compose de teste; o
- * relógio é o do banco, e a tentativa é posta por SQL em instantes que o teste calcula. O pulso da API (`pulso_da_api`, global) é renovado antes de cada caso que depende do limite e devolvido ao que era no fim. Tudo sintético.
+ * relógio é o do banco, e a tentativa é posta por SQL em instantes que o teste calcula. O pulso da API (`pulso_da_api`) e as quedas dela
+ * (`indisponibilidade`) são globais: antes de cada caso que depende do limite o pulso é renovado e as quedas já registradas saem do caminho, e no fim os dois voltam ao que eram. Apagar e devolver sem filtro só é seguro porque os arquivos de integração rodam um por vez
+ * (`fileParallelism: false` em `vitest.config.ts`): quem paralelizar a suíte tem de mudar isto antes. Tudo sintético.
  */
 
 const MIN = 60_000
@@ -41,11 +43,17 @@ describe('o aluno grava o texto da discursiva', () => {
   let a: EscolaComAssistente
   let ana: TestSessao
   let bia: TestSessao
-  let idsDeIndisponibilidadeAntes: string[] = []
-  let ultimoPulsoAntes: Date | undefined
+  let quedasAntes: Array<{ id: string; inicio: string; fim: string }> = []
+  let ultimoPulsoAntes: string | undefined
 
   const sql = async <Registro extends Record<string, unknown>>(texto: string, valores: unknown[] = []): Promise<Registro[]> => (await bancada.pool.query(texto, valores)).rows as Registro[]
-  const pulsar = () => sql('update pulso_da_api set ultimo_em = now()')
+  /** Nenhuma queda registrada nem lacuna aberta: o limite da tentativa fabricada é só o que o teste escreveu. Uma queda que já estava no banco (o compose parado por dias, fechada na subida) devolveria o tempo dentro dela. */
+  const semQuedaNemLacuna = async () => {
+    await sql('delete from indisponibilidade')
+    await sql('update pulso_da_api set ultimo_em = now()')
+  }
+  /** Uma queda de 10 min registrada antes do caso, como a que o banco de quem parou o compose por dias já traz: dentro de uma tentativa começada há 41 min, ela devolve o tempo (regra 80, item 6). */
+  const quedaAntiga = () => sql('insert into indisponibilidade (inicio, fim) values ($1, $2)', [em(-30), em(-20)])
   /** Três objetivas (as questões 1 a 3) e as discursivas 4, de 1.500 caracteres, e 5, de 800. */
   const mista = (): ConteudoDeAtividade => conteudoDeAtividadeSchema.parse({ ...conteudoDeTeste(a.materialId, `Mista sintética ${randomUUID()}`, [0, 1, 2]), discursivas: [PRIMEIRA, SEGUNDA] })
   const aplicar = async (prova: Record<string, unknown> = {}, avaliativa = false, conteudo: ConteudoDeAtividade = mista()): Promise<string> => aplicarAtividade(rotas, a.professora, await criarAtividade(bancada, a, { conteudo }), a.turma, avaliativa, prova)
@@ -76,17 +84,19 @@ describe('o aluno grava o texto da discursiva', () => {
     ])
 
   beforeAll(async () => {
+    // Em texto, para voltarem com os microssegundos que tinham; antes de tudo, para o `afterAll` não apagar o que não leu.
+    quedasAntes = await sql<{ id: string; inicio: string; fim: string }>('select id, inicio::text as inicio, fim::text as fim from indisponibilidade')
     api = await subirApi(medidor.medidor, { ambiente: { LIMITE_REQ_USUARIO_MIN: '2000', LIMITE_REQ_ESCOLA_MIN: '2000' } }, linhasDeLog, TEST_APP_OPTIONS)
     rotas = rotasDaAtividade(api)
     a = await montarEscolaComAssistente(api, bancada)
     ;[ana, bia] = (await alunosComSessao(bancada, a, a.turma, ['Aluna Sintética Ana', 'Aluna Sintética Bia'])) as [TestSessao, TestSessao]
-    idsDeIndisponibilidadeAntes = (await sql<{ id: string }>('select id from indisponibilidade')).map(({ id }) => id)
-    ultimoPulsoAntes = (await sql<{ ultimo_em: Date }>('select ultimo_em from pulso_da_api'))[0]?.ultimo_em
+    ultimoPulsoAntes = (await sql<{ ultimo_em: string }>('select ultimo_em::text as ultimo_em from pulso_da_api'))[0]?.ultimo_em
   })
 
   afterAll(async () => {
-    await sql('delete from indisponibilidade where id <> all($1::uuid[])', [idsDeIndisponibilidadeAntes])
-    if (ultimoPulsoAntes !== undefined) await sql('update pulso_da_api set ultimo_em = $1', [ultimoPulsoAntes])
+    await sql('delete from indisponibilidade')
+    for (const { id, inicio, fim } of quedasAntes) await sql('insert into indisponibilidade (id, inicio, fim) values ($1, $2, $3)', [id, inicio, fim])
+    if (ultimoPulsoAntes !== undefined) await sql('update pulso_da_api set ultimo_em = $1::timestamptz', [ultimoPulsoAntes])
     await api.app.close()
     await bancada.fechar()
   })
@@ -133,7 +143,9 @@ describe('o aluno grava o texto da discursiva', () => {
 
   describe('o que se recusa, sem gravar', () => {
     it('depois do limite, pelo relógio do banco, é TEMPO_ESGOTADO e vale o texto anterior; a indisponibilidade devolve o tempo', async () => {
-      await pulsar()
+      // Semeada para sair em seguida: sem o `delete` de `semQuedaNemLacuna`, o caso fica vermelho mesmo num banco sem queda nenhuma.
+      await quedaAntiga()
+      await semQuedaNemLacuna()
       const id = await comecar(ana, await aplicarProva())
       await posicionar(id, ana, -39, 1)
       expect(aceita(await rotas.escrever(ana, id, 4, 'Texto sintético dentro do tempo', 1))).toEqual(gravada(1))
@@ -154,7 +166,7 @@ describe('o aluno grava o texto da discursiva', () => {
         await sql('insert into indisponibilidade (inicio, fim) values ($1, $2)', [em(-6), em(-1)])
         expect(aceita(await rotas.escrever(ana, id, 4, 'Texto sintético no tempo devolvido', 4))).toEqual(gravada(4))
       } finally {
-        await sql('delete from indisponibilidade where id <> all($1::uuid[])', [idsDeIndisponibilidadeAntes])
+        await sql('delete from indisponibilidade')
       }
     })
 
@@ -176,7 +188,7 @@ describe('o aluno grava o texto da discursiva', () => {
     })
 
     it('antes da janela e sem tentativa começada responde como a objetiva, sem gravar e sem começar a tentativa', async () => {
-      await pulsar()
+      await semQuedaNemLacuna()
       const cedo = await aplicar({ janela: { abreEm: em(30).toISOString(), fechaEm: em(90).toISOString() }, duracaoMin: 40 }, true)
       const semComecar = await aplicarProva()
       for (const id of [cedo, semComecar]) {
@@ -362,7 +374,9 @@ describe('o aluno grava o texto da discursiva', () => {
     })
 
     it('as três recusas registram o erro sem o texto, e o corpo do erro não o ecoa', async () => {
-      await pulsar()
+      // Semeada para sair em seguida: sem o `delete` de `semQuedaNemLacuna`, o caso fica vermelho mesmo num banco sem queda nenhuma.
+      await quedaAntiga()
+      await semQuedaNemLacuna()
       const sentinela = `Sentinela sintética recusada ${randomUUID()}`
       const vencida = await comecar(ana, await aplicarProva())
       await posicionar(vencida, ana, -41, -1)
