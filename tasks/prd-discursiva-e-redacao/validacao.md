@@ -1,5 +1,110 @@
 # Validação — discursiva-e-redacao (F6c)
 
+## Rodada 2 — 12/12/2026 (revalidação de C1, C2 e M1)
+
+**Escopo:** revalidação da funcionalidade completa, só os achados C1, C2 e M1 da rodada 1 (o resto da rodada 1 segue valendo)
+**Commit validado:** `c0680e01` (código de `237c7292`: de lá para cá só mudou o `estado.md`; último commit de código, `f405d8fb`)
+**Veredito: APROVADA**
+
+Motivo em uma linha: a prova do RF8 ficou verde com uma queda real da API registrada no banco, e a mutação no ajudante a deixa
+vermelha com a mesma saída da rodada 1; a lista de Tarefas conta as discursivas, provada por integração com duas mutações e
+vista na foto; e a corrida de registro da carga em redação passou nos critérios da §7c, com a condição do runbook escrita ao lado.
+
+O que mudou desde a rodada 1 (`37a1d75a..c0680e01`): as correções `2026-12-12-tempo-esgotado-com-queda-registrada` (`8456b7cd`,
+C1), `2026-12-12-lista-do-aluno-conta-discursivas` (`0559e336`, C2) e três que o relatório da C1 puxou, só de teste, com o mesmo
+defeito em outros arquivos: `prova-online-com-queda-registrada` (`d4f00cdf`), `extensao-e-segunda-chamada-com-queda-registrada`
+(`d2386ee6`) e `saida-da-aba-com-queda-registrada` (`f405d8fb`, que também pôs `tirarAsQuedas`, `fecharEDevolverOPulso` e a
+conferência do `current_database()` em `apps/api/test/pulso-global.fixture.ts`). Os demais commits são merges das linhas e registros
+de estado.
+
+### 1. RF a RF
+
+| RF | Situação | Código | Teste | Observação |
+|---|---|---|---|---|
+| RF8 (C1: "texto que chega depois do limite não entra") | ATENDIDO | `apps/api/src/atividade/discursiva/resposta-discursiva.service.ts` (sem mudança desde a rodada 1, onde o código já estava certo) | `resposta-discursiva.int.test.ts`: "depois do limite, pelo relógio do banco, é TEMPO_ESGOTADO e vale o texto anterior; a indisponibilidade devolve o tempo" (`:142`) e "as três recusas registram o erro sem o texto, e o corpo do erro não o ecoa" (`:373`); os dois chamam `quedaAntiga()` e então `semQuedaNemLacuna()` (`:52-57`), que tira do caminho as quedas por `tirarAsQuedas` (`pulso-global.fixture.ts`) e as devolve no `afterAll` por `guardarOPulso` | Rodei o arquivo duas vezes, isolado: 22 de 22 com o banco como estava (quedas antigas, a última terminando às 11:27) e **22 de 22 com uma queda real inserida antes, de 5 dias atrás até 1 minuto antes de rodar**, a condição exata que derrubou a rodada 1. Depois, a queda que inseri estava de volta, com o mesmo id (a devolução funcionou), e eu a apaguei. O caso semeia a própria queda: fica vermelho sem o `tirarAsQuedas` mesmo num banco limpo (mutação 1), então a proteção não depende do estado do banco |
+| RF8 (C2: a lista de Tarefas do aluno) | ATENDIDO | `apps/api/src/atividade/minha-atividade/minha-atividade.repository.ts:228-241` (`questoes` = objetivas + discursivas; `respondidas` = `objetivasRespondidas` + `discursivasEscritas`, presa à escola, ao ano, à aplicação, ao aluno da sessão e a `discursivaEscrita`, a mesma regra `texto ~ '\S'` do gatilho, de `packages/core/src/atividade/encerramento.repository.ts:16`; `semObjetiva`); `minha-atividade.service.ts:115`; `packages/shared/src/atividade/prova.ts` (`semObjetiva: z.literal(true).optional()`); `apps/web/src/areas/aluno/atividades.ts:115-123` | `atividade.int.test.ts` ("a lista do aluno conta as discursivas nas questões e nas respondidas, só o texto escrito por ele nesta aplicação, e diz qual atividade não tem objetiva"): verde, isolado. Prova a só de objetivas sem o sinal, a mista 5/3 depois das objetivas, o texto do colega fora da conta, o texto só de espaço fora da conta, a redação que não herda texto de outra aplicação. `atividades.test.ts` (35 de 35, com o arquivo vizinho): a redação aprovada pelo `semObjetiva`, a encerrada com "O que você respondeu ficou guardado" e o laço de vocabulário com e sem objetiva | Foto `.processo/vitrine/aluno--aluno-atividades--computador.png` e `--celular.png` (Caio, escola cheia), com o caso montado por mim (ver §6): "Redação da revalidação · Química · 1 questão · Você respondeu 1 de 1" e "Mista da revalidação (4 objetivas e 2 discursivas) · Química · 6 questões · Você respondeu 4 de 6" (3 objetivas marcadas, a discursiva 5 escrita, a 6 só com espaço e quebra de linha). A API devolve o mesmo, com `semObjetiva: true` só na redação. Nenhuma tela rola a 1366 × 768. A única consumidora de `questoes` e `respondidas` na web é a lista (`atividades.ts`); o "Para fazer" na linha em andamento é o desenho de antes, fora desta correção |
+
+Provas de mutação (todas restauradas com `git checkout --`; a árvore terminou limpa, em `c0680e01`):
+
+| RF | Cláusula removida | Teste que ficou vermelho |
+|---|---|---|
+| RF8 (C1) | `await tirarAsQuedas(bancada.pool)` em `semQuedaNemLacuna` (`resposta-discursiva.int.test.ts:53`) | os dois casos: "expected { status: 200, codigo: undefined } to deeply equal { status: 503, … }" e "expected undefined to be 'TEMPO_ESGOTADO'", a mesma saída da rodada 1 |
+| RF8 (C2) | `+ ${discursivasEscritas}` em `respondidas` (`minha-atividade.repository.ts:240`) | "a lista do aluno conta as discursivas…": "expected { …(11) } to match object { questoes: 5, respondidas: 4 }" |
+| RF8 (C2, regra 20: o aluno vê só a si) | `and ${respostaDiscursiva.alunoId} = ${usuarioId}` em `discursivasEscritas` (`:229`) | o mesmo caso: "expected { …(11) } to match object { questoes: 5, respondidas: 3 }" (o texto do colega entrou na conta) |
+
+### 2. Regras de negócio, casos de borda e critério de pronto
+
+| Item | Situação | Evidência |
+|---|---|---|
+| Borda: tempo acaba no meio da redação | coberta | `resposta-discursiva.int.test.ts:142` verde com queda real no banco e vermelho na mutação 1; a tela, `RespostaDiscursiva.test.tsx` (rodada 1) |
+| Pronto: carga do grupo em redação registrada contra a §7c (5.0) | cumprido | `estado.md`, "Concluídas", linha "carga de registro (M1)": `npm run carga:prova -- --redacao`, 12/12 14:38–14:48, no código de `237c7292` (igual ao de `c0680e01`). Contra a §7c e o runbook ("O grupo em redação"): `PUT` no fluxo normal p95 18 ms (teto 500); a fila mais lenta esvaziou 5 s depois da queda (teto 60 s); 0 falhas de `PUT` fora da queda; 80.567 gravações e 2.100 textos completos confirmados, 2.100 linhas completas na `resposta_discursiva` e a soma das `sequencia` igual nas duas pontas (99.717); WAL do minuto mais pesado 174 MB (teto 1 GB ÷ 5 = 204,8 MB); autovacuum 6 vezes na `resposta_discursiva` e 4 na TOAST; multixact 2.962 (teto 400 mil); queda de 90 s gravada, nenhuma prova encerrada durante ela, a canária encerrada depois com o limite andado. Condição do runbook: o `carga:prova` pede só a primeira ("Quando a carga vale como registro"), escrita junto: composes de teste derrubados, nenhum portão, e2e nem carga em outro andar (`flock`), load de 1 min 1,24 em 12 núcleos. Conferi que os composes de teste estavam de fato parados quando comecei, às 14:50 (`docker ps` só com o `portainer`) |
+| Regras, demais bordas e demais itens de pronto | sem mudança | como na rodada 1: o código que os prova não mudou (as três correções seguintes à C1 só mexem em teste) |
+
+### 3. Portão
+
+| Portão | Resultado |
+|---|---|
+| Suítes inteiras (`typecheck`, `lint`, `test`, `test:e2e`, `test:infra`) | não rodadas aqui (D79): esteira conferida no fechamento |
+| Integração de evidência: `resposta-discursiva.int.test.ts` inteiro | ✅ 22 de 22, duas vezes (a segunda com a queda real no banco) |
+| Integração de evidência: `atividade.int.test.ts`, o caso da lista do aluno | ✅ 1 de 1 |
+| Unidade de evidência: `apps/web/src/areas/aluno/atividades.test.ts` | ✅ 35 de 35 |
+| E2E: `aluno-discursiva.spec.ts`, rodado para subir a web da foto | ✅ 20 de 20 (23,9 s) |
+| Esteira do GitHub | conferida no fechamento, pelo Orquestrador (D78, D79): não entra no veredito |
+| Revisões com veto registradas e aprovadas | ✅ as cinco correções têm rodada de todo revisor obrigatório, e a última de cada revisor com veto é APROVADO (C1: tenancy, privacy, conformidade e infra na 1ª, test-engineer e revisor-geral na 2ª; C2: os sete na 2ª; as três de teste: os quatro guardiões na 1ª, test-engineer e revisor-geral na 2ª) |
+| Dependências | `node_modules` em dia com o `package-lock.json`: sem `npm ci` |
+
+### 4. Achados
+
+**Críticos**
+
+Nenhum. C1 e C2 da rodada 1 estão resolvidos (§1).
+
+**Maiores**
+
+Nenhum. M1 da rodada 1 está resolvido (§2).
+
+**Menores**
+
+- `TODO.md:5590`: o item da corrida de registro pede mais do que o critério de pronto: "conferir o `max_wal_size` da VPS antes de
+  citar como capacidade" e "medir o p95 com 20 discursivas e rubrica 6 × 6 (o `PUT` lê `artefato.conteudo`)". A corrida de hoje
+  usou uma redação por turma e o compose de teste. O `estado.md` ("Devo ainda") marca o item inteiro como feito no fechamento.
+  Correção: marcar feita só a corrida de registro e deixar aberta uma linha com as duas medidas que faltam. Dono: Orquestrador, no
+  fechamento.
+- O registro da carga mora só na linha do `estado.md`: o resumo do k6 sai com a pasta temporária do cenário
+  (`infra/scripts/carga-prova.ts`), e o `5_task.md:72` ainda chama a corrida de ensaio sem apontar a de registro. Nas outras
+  corridas o número fica onde o runbook aponta (`docs/runbook.md:2194`, "A corrida de 13/11/2026 está em …"). Correção: uma linha no
+  `5_task.md` ou no parágrafo "O grupo em redação" do runbook apontando a linha "carga de registro (M1)". Dono: Orquestrador, no
+  fechamento.
+- Os menores da rodada 1 seguem abertos, com o destino que o `estado.md` já registra ("Aprovar 0 correções" no lote sem objetiva;
+  subtarefas 12.x e 13.x `[ ]`; mutação da cláusula de escola em `#noAlcance`; `docs/mvp-rapido.md:149`).
+
+**Positivos**
+
+- O caso que semeia a própria queda antes de tirá-la (`quedaAntiga()` e depois `semQuedaNemLacuna()`) prova a proteção do teste em
+  qualquer banco, limpo ou sujo, sem depender da história do ambiente. Vale para todo teste que fabrica instante perto de estado global.
+- O defeito da C1 foi procurado e corrigido nos outros arquivos com o mesmo padrão (prova online, extensão, segunda chamada, saída
+  da aba), cada um como correção própria, com revisores, até um ajudante comum (`pulso-global.fixture.ts`).
+
+### 5. Conclusão
+
+APROVADA. Os dois críticos da rodada 1 estão resolvidos com evidência que a rodada 1 não tinha: C1 passou na condição que a
+derrubou e a mutação reproduz a falha original; C2 tem integração com duas mutações vermelhas e a tela vista no computador e no
+celular. O critério de pronto da carga foi cumprido com a corrida de registro, todos os números dentro dos tetos da §7c e a
+condição do runbook escrita. Com a rodada 1, os RF ficam todos ATENDIDOS, o critério de pronto cumprido, sem crítico nem maior. Os
+menores vão ao `TODO.md` no fechamento, e a esteira verde no último commit de código fica com o Orquestrador.
+
+### 6. Pendências herdadas
+
+- Dados que esta rodada deixou no banco de teste (ambiente 0, sintéticos), na escola cheia da vitrine, turma 2ºB, Química:
+  "Mista da revalidação (4 objetivas e 2 discursivas)" (`01a26b63-c252-75e9-9512-75bd91dc70ac`) e "Redação da revalidação"
+  (`01a26b63-c252-77bf-84af-9a29e593b461`), as duas abertas, não avaliativas, com artefato e aplicação gravados por SQL (como o
+  `criarAtividade` dos testes) e com a tentativa e as respostas do aluno Caio pela API. A queda que inseri para reproduzir a C1
+  saiu; a tabela `indisponibilidade` voltou às três linhas que tinha. As atividades da rodada 1 ("Redação da validação" e as
+  "… da vitrine") já não existiam: o banco de teste foi recriado entre as rodadas.
+- Os composes de teste ficaram de pé (infra da integração e a web do e2e, com `--manter-ambiente`).
+- Commits `Fora do processo:` com código da spec: nenhum. Commits de código sem `(tarefa N.0)` nem `(correção <slug>)`: nenhum.
+- Os menores acima, ao `TODO.md` no fechamento, pelo Orquestrador.
+
 ## Rodada 1 — 12/12/2026
 
 **Escopo:** funcionalidade completa

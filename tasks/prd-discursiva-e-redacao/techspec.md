@@ -1,7 +1,7 @@
 # Tech Spec — Discursiva e redação (F6c)
 
 **PRD:** `tasks/prd-discursiva-e-redacao/prd.md` (RF1, RF2, RF3a, RF4, RF7 a RF17; o resto é da F6f)
-**Status:** revisada (aprovada na rodada 5) · **Teto:** 2.600 palavras (Joaquim, 05/12/2026: as correções da rodada 1 da revisão, exigidas por escrito pelos revisores)
+**Status:** implementada em 12/12/2026 (revisada, aprovada na rodada 5) · **Teto:** 2.600 palavras (Joaquim, 05/12/2026: as correções da rodada 1 da revisão, exigidas por escrito pelos revisores)
 
 Decidido pelo Joaquim (05/12/2026): o corte em F6c e F6f; a volta do código sem pouso separado, com runbook.
 
