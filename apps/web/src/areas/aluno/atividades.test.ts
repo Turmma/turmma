@@ -33,22 +33,22 @@ describe('a lista de atividades do aluno', () => {
   })
 
   it('a atividade só de discursiva ou de redação, aprovada, manda ver a correção e não promete devolutiva, acerto nem habilidade', () => {
-    const redacao = atividade('08', { situacao: 'com_diagnostico', questoes: 0 })
+    const redacao = atividade('08', { situacao: 'com_diagnostico', questoes: 1, respondidas: 1, semObjetiva: true })
     expect(detalheDaSituacao(redacao)).toBe(TEXTO_DA_CORRECAO_SEM_OBJETIVA)
     expect(detalheDaSituacao(redacao)).toBe('A correção foi aprovada. Abra para ver a correção de quem dá a aula.')
     expect(detalheDaSituacao(redacao)).not.toMatch(/devolutiva|acert|habilidade|resultado|\bnotas?\b|conceito/i)
     // Com objetiva (inclusive junto de discursiva), o texto de sempre: há acerto e habilidade para ver.
     expect(detalheDaSituacao(atividade('09', { situacao: 'com_diagnostico', questoes: 3 }))).toBe('A correção foi aprovada. Abra para ver os seus acertos por habilidade.')
     // Antes da aprovação, a redação não diz nada do que a correção achou: nem acerto, nem habilidade, nem devolutiva.
-    expect(detalheDaSituacao(atividade('10', { situacao: 'enviada', questoes: 0 }))).toBe(TEXTO_DA_ESPERA_PELA_CORRECAO)
-    expect(detalheDaSituacao(atividade('11', { situacao: 'encerrada', questoes: 0 }))).toBe(`Quem dá a aula encerrou esta atividade. O que você marcou ficou guardado. ${TEXTO_DA_ESPERA_PELA_CORRECAO}`)
+    expect(detalheDaSituacao(atividade('10', { situacao: 'enviada', questoes: 1, semObjetiva: true }))).toBe(TEXTO_DA_ESPERA_PELA_CORRECAO)
+    expect(detalheDaSituacao(atividade('11', { situacao: 'encerrada', questoes: 1, semObjetiva: true }))).toBe(`Quem dá a aula encerrou esta atividade. O que você respondeu ficou guardado. ${TEXTO_DA_ESPERA_PELA_CORRECAO}`)
   })
 
   it('nenhum texto da lista fala em nota, conceito, colega, turma ou posição, nem cobra com urgência (D46, D59; regra 50, item 9)', () => {
     for (const situacao of SITUACOES_DA_MINHA_ATIVIDADE) {
       // Com objetiva e sem ela (a redação e a atividade só de discursiva): o texto novo também passa pelo laço.
-      for (const questoes of [8, 0]) {
-        const lida = atividade('04', { situacao, respondidas: 2, questoes })
+      for (const semObjetiva of [undefined, true] as const) {
+        const lida = atividade('04', { situacao, respondidas: 2, semObjetiva })
         const texto = `${TEXTO_DA_SITUACAO[situacao]} ${detalheDaSituacao(lida)} ${resumoDaAtividade(lida)} ${AVISO_DA_AVALIACAO} ${AVISO_DA_PROVA}`
         expect(texto).not.toMatch(/\bnotas?\b|conceito|colega|média|posição|ranking|atrasad|corra|rápido|!/i)
       }

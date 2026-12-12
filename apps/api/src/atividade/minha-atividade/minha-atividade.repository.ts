@@ -34,8 +34,10 @@ export interface MinhaAtividadeLida {
   /** `papel_foto` é a prova no papel: a lista do aluno não lê dela tentativa nem resposta (prova-no-papel, 10.0; Tech Spec §7b). */
   readonly modo: ModoDaAplicacao
   readonly estado: EstadoDeAtividadeAplicada
+  /** Objetivas e discursivas, os itens e os respondidos: a discursiva só com texto escrito (`discursivaEscrita`). */
   readonly questoes: number
   readonly respondidas: number
+  readonly semObjetiva: boolean
   readonly aplicadaEm: Date
   readonly iniciadaEm: Date | null
   readonly enviadaEm: Date | null
@@ -223,6 +225,8 @@ export class MinhaAtividadeRepository {
    */
   list({ pagina, limite }: PaginationQuery): Promise<MinhaAtividadeLida[]> {
     const { usuarioId } = requestSessao()
+    const objetivasRespondidas = sql`(select count(*)::int from ${respostaAtividade} where ${respostaAtividade.escolaId} = ${atividadeAplicada.escolaId} and ${respostaAtividade.anoLetivoId} = ${atividadeAplicada.anoLetivoId} and ${respostaAtividade.atividadeAplicadaId} = ${atividadeAplicada.id} and ${respostaAtividade.alunoId} = ${usuarioId})`
+    const discursivasEscritas = sql`(select count(*)::int from ${respostaDiscursiva} where ${respostaDiscursiva.escolaId} = ${atividadeAplicada.escolaId} and ${respostaDiscursiva.anoLetivoId} = ${atividadeAplicada.anoLetivoId} and ${respostaDiscursiva.atividadeAplicadaId} = ${atividadeAplicada.id} and ${respostaDiscursiva.alunoId} = ${usuarioId} and ${discursivaEscrita})`
     return this.banco
       .select({
         id: atividadeAplicada.id,
@@ -232,8 +236,9 @@ export class MinhaAtividadeRepository {
         avaliativa: atividadeAplicada.avaliativa,
         modo: atividadeAplicada.modo,
         estado: atividadeAplicada.estado,
-        questoes: sql<number>`jsonb_array_length(${artefato.conteudo} -> 'questoes')`,
-        respondidas: sql<number>`(select count(*)::int from ${respostaAtividade} where ${respostaAtividade.escolaId} = ${atividadeAplicada.escolaId} and ${respostaAtividade.anoLetivoId} = ${atividadeAplicada.anoLetivoId} and ${respostaAtividade.atividadeAplicadaId} = ${atividadeAplicada.id} and ${respostaAtividade.alunoId} = ${usuarioId})`,
+        questoes: sql<number>`jsonb_array_length(${artefato.conteudo} -> 'questoes') + coalesce(jsonb_array_length(${artefato.conteudo} -> 'discursivas'), 0)`,
+        respondidas: sql<number>`${objetivasRespondidas} + ${discursivasEscritas}`,
+        semObjetiva: sql<boolean>`jsonb_array_length(${artefato.conteudo} -> 'questoes') = 0`,
         aplicadaEm: atividadeAplicada.aplicadaEm,
         iniciadaEm: tentativaAtividade.iniciadaEm,
         enviadaEm: tentativaAtividade.enviadaEm,

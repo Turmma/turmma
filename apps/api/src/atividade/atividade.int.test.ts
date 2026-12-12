@@ -1,4 +1,4 @@
-import { atividadeAplicadaResponseSchema, atividadeEncerradaResponseSchema, listaDeAtividadesAplicadasResponseSchema, minhasAtividadesResponseSchema, provaEmAndamentoResponseSchema, provaOnlineResponseSchema, questaoSalvaResponseSchema } from '@educa/shared'
+import { atividadeAplicadaResponseSchema, atividadeEncerradaResponseSchema, conteudoDeAtividadeSchema, listaDeAtividadesAplicadasResponseSchema, minhasAtividadesResponseSchema, provaEmAndamentoResponseSchema, provaOnlineResponseSchema, questaoSalvaResponseSchema, type ConteudoDeAtividade, type Discursiva } from '@educa/shared'
 import { PASTA_MIGRACOES } from '@educa/core'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -23,6 +23,10 @@ import {
 } from '../../test/atividade.fixture.js'
 import { montarEscolaComAssistente, NOME_DO_ALUNO_DE_TESTE, type EscolaComAssistente } from '../../test/escola-assistente.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../test/sessao.fixture.js'
+
+const RUBRICA = { criterios: [{ nome: 'Argumentação', niveis: [{ nome: '0', descricao: 'Não argumenta.' }, { nome: '1', descricao: 'Argumenta.' }] }] }
+const DISCURSIVA: Discursiva = { formato: 'discursiva', enunciado: 'Enunciado sintético', habilidade: null, limiteDeCaracteres: 800, rubrica: RUBRICA }
+const REDACAO: Discursiva = { formato: 'redacao', enunciado: 'Tema sintético', genero: 'Artigo de opinião', habilidade: null, limiteDeCaracteres: 3000, rubrica: RUBRICA }
 
 /**
  * A atividade aplicada, do aplicar ao encerrar, e o lado do aluno (MVP, A3), com a API montada pelo `AppModule` e o
@@ -168,6 +172,40 @@ describe('atividade aplicada', () => {
       const enviada = await rotas.minhas(c.aluno)
       expect(minhasAtividadesResponseSchema.parse(enviada.corpo).itens).toEqual([expect.objectContaining({ situacao: 'enviada', respondidas: 2 })])
       for (const proibido of ['acertos', 'gabarito', 'correta', 'explicacao', 'destaque', 'media']) expect(JSON.stringify(enviada.corpo)).not.toContain(proibido)
+    })
+
+    it('a lista do aluno conta as discursivas nas questões e nas respondidas, só o texto escrito por ele nesta aplicação, e diz qual atividade não tem objetiva', async () => {
+      const c = await montarEscolaComAssistente(api, bancada)
+      const [colega] = (await alunosComSessao(bancada, c, c.turma, ['Aluna Sintética Colega'])) as [TestSessao]
+      const aplicada = async (conteudo: ConteudoDeAtividade) => aplicarAtividade(rotas, c.professora, await criarAtividade(bancada, c, { conteudo }), c.turma)
+      const objetivas = conteudoDeTeste(c.materialId, 'Mista sintética', [0, 1, 2])
+      const mista = await aplicada(conteudoDeAtividadeSchema.parse({ ...objetivas, discursivas: [DISCURSIVA, DISCURSIVA] }))
+      const redacao = await aplicada(conteudoDeAtividadeSchema.parse({ tipo: 'atividade_objetiva', titulo: 'Redação sintética', questoes: [], discursivas: [REDACAO] }))
+      const linhaDe = async (id: string) => minhasAtividadesResponseSchema.parse((await rotas.minhas(c.aluno)).corpo).itens.find((item) => item.id === id)
+
+      // Só de objetivas: a conta é a das objetivas, e a linha não leva o sinal.
+      const soObjetivas = await aplicada(conteudoDeTeste(c.materialId, 'Só objetivas sintética', [0, 1]))
+      expect(await linhaDe(soObjetivas)).toMatchObject({ questoes: 2, respondidas: 0 })
+      expect(await linhaDe(soObjetivas)).not.toHaveProperty('semObjetiva')
+
+      await responderProva(rotas, c.aluno, mista, [0, 1, 2], false)
+      expect(await linhaDe(mista)).toMatchObject({ situacao: 'em_andamento', questoes: 5, respondidas: 3 })
+      expect(await linhaDe(mista)).not.toHaveProperty('semObjetiva')
+      // O texto do colega, na mesma aplicação, não entra na conta.
+      expect((await rotas.comecar(colega, mista)).status).toBe(200)
+      for (const numero of [4, 5]) expect((await rotas.escrever(colega, mista, numero, 'Texto sintético do colega', 1)).status).toBe(200)
+      expect(await linhaDe(mista)).toMatchObject({ questoes: 5, respondidas: 3 })
+      // Só de espaço, tabulação e quebra de linha é em branco, como no gatilho da validação.
+      expect((await rotas.escrever(c.aluno, mista, 4, 'Texto sintético', 1)).status).toBe(200)
+      expect((await rotas.escrever(c.aluno, mista, 5, '  \n\t ', 1)).status).toBe(200)
+      expect(await linhaDe(mista)).toMatchObject({ questoes: 5, respondidas: 4 })
+
+      // A redação não herda o texto da outra aplicação.
+      expect((await rotas.comecar(c.aluno, redacao)).status).toBe(200)
+      expect(await linhaDe(redacao)).toMatchObject({ situacao: 'em_andamento', questoes: 1, respondidas: 0, semObjetiva: true })
+      expect((await rotas.escrever(c.aluno, redacao, 1, 'Redação sintética', 1)).status).toBe(200)
+      expect(await linhaDe(redacao)).toMatchObject({ questoes: 1, respondidas: 1, semObjetiva: true })
+      expect(await linhaDe(mista)).toMatchObject({ questoes: 5, respondidas: 4 })
     })
 
     it('a resposta é gravada de forma idempotente: a mesma questão duas vezes, e cinco ao mesmo tempo depois da queda de rede, é uma linha só, com a última alternativa', async () => {
