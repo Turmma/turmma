@@ -1,11 +1,12 @@
 import { createPool } from '@educa/core'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { raizRepositorio } from '../../../tools/ci/executar.ts'
 import { urlDoBancoDeTeste } from '../../../tools/testes/integracao.setup.ts'
 import { PulsoRepository } from '../src/atividade/pulso/pulso.repository.js'
-import { guardarOPulso } from './pulso-global.fixture.js'
+import { apiDePe, fecharEDevolverOPulso, guardarOPulso, tirarAsQuedas } from './pulso-global.fixture.js'
+import type { TestApi } from './test-api.js'
 
 /**
  * A devolução do pulso global (correção 2026-12-04-pulso-parado-40-min-intermitente): a API de verdade que um teste sobe grava uma queda no banco compartilhado, e o limite das
@@ -63,6 +64,96 @@ describe('o pulso e as quedas voltam ao que eram', () => {
     await sql("insert into indisponibilidade (inicio, fim) values (timestamptz '2020-03-03 10:00', timestamptz '2020-03-03 10:05')")
     await devolver()
     expect(await idsDasQuedas()).toEqual([])
+  })
+
+  it('tirar as quedas apaga todas, a antiga inclusive, e não mexe no pulso', async () => {
+    await sql("insert into indisponibilidade (inicio, fim) values (timestamptz '2020-03-04 10:00', timestamptz '2020-03-04 10:05'), (now() - interval '30 minutes', now() - interval '20 minutes')")
+    const pulsoAntes = await ultimoEm()
+
+    await tirarAsQuedas(pool)
+
+    expect(await idsDasQuedas()).toEqual([])
+    expect(await ultimoEm()).toBe(pulsoAntes)
+  })
+
+  describe('num banco que não se chama como o de teste', () => {
+    // O `postgres` é o banco de manutenção que todo servidor tem: um banco de verdade, com outro nome, sem criar nada.
+    const url = new URL(urlDoBancoDeTeste())
+    url.pathname = '/postgres'
+    const deOutro = createPool({ url: url.toString(), maximoConexoes: 1, timeoutConexaoMs: 5_000, timeoutConsultaMs: 30_000 }, () => undefined)
+    afterAll(async () => {
+      await deOutro.end()
+    })
+
+    for (const [nome, chamar] of [['guardar', guardarOPulso], ['tirar as quedas', tirarAsQuedas]] as const) {
+      it(`${nome} é recusado, sem ler nem apagar linha nenhuma`, async () => {
+        const pedidas: string[] = []
+        const banco = {
+          query: (texto: string, valores?: unknown[]) => {
+            pedidas.push(texto)
+            return deOutro.query(texto, valores)
+          },
+        }
+
+        await expect(chamar(banco)).rejects.toThrow(`só se apagam no banco de teste (${new URL(urlDoBancoDeTeste()).pathname.slice(1)}), e o banco é postgres`)
+
+        expect(pedidas).toEqual(['select current_database() as nome'])
+      })
+    }
+  })
+
+  describe('fechar a API e devolver o pulso', () => {
+    const feitos: string[] = []
+    const devolver = async () => {
+      feitos.push('devolveu')
+    }
+    const apiQueFecha = (fecha: () => Promise<void>) => ({ app: { close: fecha } })
+
+    beforeEach(() => {
+      feitos.length = 0
+    })
+
+    it('fecha a API antes de devolver', async () => {
+      await fecharEDevolverOPulso(
+        apiQueFecha(async () => {
+          await new Promise((pronto) => setImmediate(pronto))
+          feitos.push('fechou')
+        }),
+        devolver,
+      )
+      expect(feitos).toEqual(['fechou', 'devolveu'])
+    })
+
+    it('com o `close` lançando, devolve assim mesmo, e o erro sobe', async () => {
+      const fechando = fecharEDevolverOPulso(
+        apiQueFecha(async () => {
+          throw new Error('o close falhou')
+        }),
+        devolver,
+      )
+      await expect(fechando).rejects.toThrow('o close falhou')
+      expect(feitos).toEqual(['devolveu'])
+    })
+
+    it('sem a API, que não subiu, devolve; e sem nada guardado, só fecha', async () => {
+      await expect(fecharEDevolverOPulso(undefined, devolver)).resolves.toBeUndefined()
+      expect(feitos).toEqual(['devolveu'])
+
+      await fecharEDevolverOPulso(
+        apiQueFecha(async () => {
+          feitos.push('fechou')
+        }),
+        undefined,
+      )
+      expect(feitos).toEqual(['devolveu', 'fechou'])
+    })
+  })
+
+  it('pedir a API que não subiu é erro que diz isso; a que subiu volta como veio', () => {
+    const subida = {} as TestApi
+
+    expect(() => apiDePe(undefined)).toThrow('a API de teste não subiu')
+    expect(apiDePe(subida)).toBe(subida)
   })
 
   /** Os passos que o `describe` da borda dá, na ordem em que o arquivo os tem de dar. */

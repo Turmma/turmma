@@ -7,7 +7,7 @@ import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
 import { subirApi, type TestApi, type RespostaHttp } from '../../test/test-api.js'
 import { alunosComSessao, aplicarAtividade, criarAtividade, rotasDaAtividade, type RotasDaAtividade } from '../../test/atividade.fixture.js'
 import { montarAnoAnterior, montarEscolaComAssistente, vincularProfessor, type EscolaComAssistente } from '../../test/escola-assistente.fixture.js'
-import { guardarOPulso } from '../../test/pulso-global.fixture.js'
+import { apiDePe, fecharEDevolverOPulso, guardarOPulso, tirarAsQuedas } from '../../test/pulso-global.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../test/sessao.fixture.js'
 import { semearVolumeDoPlano, tirarAsOutrasEscolas } from '../../test/volume-do-plano.fixture.js'
 import { aguardar, esperarNaTrava, WriteBlockTrigger } from '../../test/write-block-trigger.js'
@@ -66,7 +66,8 @@ function conferirOVinculoPelaTurma(nos: ReadonlyArray<Record<string, unknown>>, 
 describe('a extensão de tempo e o acompanhamento da prova', () => {
   const bancada = new SessaoFixtures()
   const medidor = new MedidorDeTeste()
-  let api: TestApi
+  /** `undefined` quando o `beforeAll` falha antes de a API subir: é o `afterAll` que vê isso. */
+  let api: TestApi | undefined
   let rotas: RotasDaAtividade
   let a: EscolaComAssistente
   let b: EscolaComAssistente
@@ -151,7 +152,7 @@ describe('a extensão de tempo e o acompanhamento da prova', () => {
 
   beforeAll(async () => {
     devolverOPulso = await guardarOPulso(bancada.pool)
-    // Não é cenário de caso nenhum: é a queda de um ambiente que ficou parado por dias, que só se vê quando falta o `delete` do `beforeEach` (a reprodução e a mutação não dependem do que o banco tem).
+    // Não é cenário de caso nenhum: é a queda de um ambiente que ficou parado por dias, que só se vê quando falta o `tirarAsQuedas` do `beforeEach` (a reprodução e a mutação não dependem do que o banco tem).
     await sql(`insert into indisponibilidade (inicio, fim) values (now() - interval '30 minutes', now() - interval '20 minutes')`)
     api = await subirApi(medidor.medidor)
     rotas = rotasDaAtividade(api)
@@ -167,13 +168,12 @@ describe('a extensão de tempo e o acompanhamento da prova', () => {
 
   /** Cada caso começa sem queda registrada: a que o banco já tinha devolveria tempo às tentativas fabricadas aqui. Por que apagar sem filtro é seguro: {@link guardarOPulso}. */
   beforeEach(async () => {
-    await sql('delete from indisponibilidade')
+    await tirarAsQuedas(bancada.pool)
   })
 
   afterAll(async () => {
     // Com o `beforeAll` falhado antes de a API subir, a devolução ainda roda, e o que ele semeou não fica no banco.
-    await api?.app.close()
-    await devolverOPulso?.()
+    await fecharEDevolverOPulso(api, devolverOPulso)
     await bancada.fechar()
   })
 
@@ -451,7 +451,7 @@ describe('a extensão de tempo e o acompanhamento da prova', () => {
     })
 
     it('a turma cujo único aluno foi desativado devolve a lista vazia, e não o NAO_ENCONTRADO de quem não alcança a prova', async () => {
-      const vazia = await montarEscolaComAssistente(api, bancada)
+      const vazia = await montarEscolaComAssistente(apiDePe(api), bancada)
       const id = await aplicarProva({ janela: janelaDe(60, 120), duracaoMin: 40 }, vazia)
       const lido = lerAcompanhamento(await acompanhar(vazia.professora, id))
       expect(lido.alunos.map((item) => item.alunoId)).toEqual([vazia.aluno.usuarioId])
@@ -518,7 +518,7 @@ describe('a extensão de tempo e o acompanhamento da prova', () => {
       const id = await aplicarProva()
       await pulsoFresco()
       const pedir = (metodo: string, caminho: string, corpo?: unknown) =>
-        fetch(`${api.url}/v1/atividades-aplicadas/${caminho}`, { method: metodo, headers: { Authorization: `Bearer ${a.professora.token}`, 'Content-Type': 'application/json' }, ...(corpo === undefined ? {} : { body: JSON.stringify(corpo) }) })
+        fetch(`${apiDePe(api).url}/v1/atividades-aplicadas/${caminho}`, { method: metodo, headers: { Authorization: `Bearer ${a.professora.token}`, 'Content-Type': 'application/json' }, ...(corpo === undefined ? {} : { body: JSON.stringify(corpo) }) })
       const lida = await pedir('GET', `${id}/acompanhamento`)
       const estendida = await pedir('POST', `${id}/extensoes`, { minutos: 10, chave: randomUUID() })
       expect([lida.status, estendida.status]).toEqual([200, 200])
@@ -683,7 +683,7 @@ describe('a extensão de tempo e o acompanhamento da prova', () => {
     })
 
     it('a aplicação encerrada não custa a segunda ida ao banco, e a aberta custa (regra 80: a leitura de quem já encerrou é só a da aplicação)', async () => {
-      const vazia = await montarEscolaComAssistente(api, bancada)
+      const vazia = await montarEscolaComAssistente(apiDePe(api), bancada)
       const prova = { janela: janelaDe(60, 120), duracaoMin: 40 }
       const encerrada = await aplicarProva(prova, vazia)
       expect((await rotas.encerrar(vazia.professora, encerrada)).status).toBe(200)
@@ -724,7 +724,7 @@ describe('a extensão de tempo e o acompanhamento da prova', () => {
     })
 
     it('a escola sem ano em curso: estender e acompanhar são NAO_ENCONTRADO no `:id`, sem gravar', async () => {
-      const c = await montarEscolaComAssistente(api, bancada)
+      const c = await montarEscolaComAssistente(apiDePe(api), bancada)
       const id = await aplicarProva({ janela: janelaDe(60, 120), duracaoMin: 40 }, c)
       expect((await rotas.pedir(c.coordenacao, 'POST', `/v1/anos-letivos/${c.anoLetivoId}/encerrar`)).status).toBe(200)
       expect(erro(await estender(c.professora, id, { minutos: 10, chave: randomUUID() }))).toEqual(NAO_ENCONTRADO)

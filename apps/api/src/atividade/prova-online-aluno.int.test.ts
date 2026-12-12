@@ -6,7 +6,7 @@ import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
 import { subirApi, type TestApi, type RespostaHttp } from '../../test/test-api.js'
 import { alunosComSessao, aplicarAtividade, criarAtividade, encerrarAtividade, rotasDaAtividade, type RotasDaAtividade } from '../../test/atividade.fixture.js'
 import { montarEscolaComAssistente, vincularProfessor, type EscolaComAssistente } from '../../test/escola-assistente.fixture.js'
-import { guardarOPulso } from '../../test/pulso-global.fixture.js'
+import { apiDePe, fecharEDevolverOPulso, guardarOPulso, tirarAsQuedas } from '../../test/pulso-global.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../test/sessao.fixture.js'
 import { aguardar, esperarNaTrava, WriteBlockTrigger } from '../../test/write-block-trigger.js'
 import { MinhaAtividadeRepository } from './minha-atividade/minha-atividade.repository.js'
@@ -22,7 +22,8 @@ import { MinhaAtividadeRepository } from './minha-atividade/minha-atividade.repo
 describe('prova online: o aluno começa e responde dentro do limite', () => {
   const bancada = new SessaoFixtures()
   const medidor = new MedidorDeTeste()
-  let api: TestApi
+  /** `undefined` quando o `beforeAll` falha antes de a API subir: é o `afterAll` que vê isso. */
+  let api: TestApi | undefined
   let rotas: RotasDaAtividade
   let a: EscolaComAssistente
   let ana: TestSessao
@@ -47,13 +48,13 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
 
   /** Sem queda registrada e com o pulso de agora: nem a que o banco de teste já tinha nem a lacuna aberta do pulso parado dele devolvem tempo à tentativa que o caso fabrica. */
   const semQuedaNemLacuna = async () => {
-    await sql('delete from indisponibilidade')
+    await tirarAsQuedas(bancada.pool)
     await sql('update pulso_da_api set ultimo_em = now()')
   }
 
   /**
    * Parte de um banco com uma queda já registrada, como o do ambiente que ficou parado por dias, e a tira do caminho com `semQuedaNemLacuna`. A queda é semeada para sair em seguida: sem
-   * o `delete` de lá, o caso fica vermelho mesmo num banco que não tinha queda nenhuma.
+   * o `tirarAsQuedas` de lá, o caso fica vermelho mesmo num banco que não tinha queda nenhuma.
    */
   const comQuedaJaRegistrada = async () => {
     await sql('insert into indisponibilidade (inicio, fim) values ($1, $2)', [em(-30), em(-20)])
@@ -95,8 +96,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
   })
 
   afterAll(async () => {
-    await api.app.close()
-    await devolverOPulso?.()
+    await fecharEDevolverOPulso(api, devolverOPulso)
     await bancada.fechar()
   })
 
@@ -506,7 +506,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
     it('o aluno de outra turma e o de outra escola, fora da janela, recebem NAO_ENCONTRADO, nunca PROVA_FORA_DA_JANELA; e nada é gravado', async () => {
       await semQuedaNemLacuna()
       const fora = await aplicarProva({ janela: janelaEm(30, 90), duracaoMin: 40 })
-      const outra = await montarEscolaComAssistente(api, bancada)
+      const outra = await montarEscolaComAssistente(apiDePe(api), bancada)
       for (const intruso of [alunoDoC, outra.aluno]) {
         expect(erro(await rotas.comecar(intruso, fora))).toEqual(NAO_ENCONTRADO)
         expect(erro(await rotas.prova(intruso, fora))).toEqual(NAO_ENCONTRADO)
@@ -518,7 +518,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
 
     it('o aluno transferido, com tentativa na turma A, recebe NAO_ENCONTRADO nas rotas de A, e `minhas-atividades` traz só as de B', async () => {
       await semQuedaNemLacuna()
-      const c = await montarEscolaComAssistente(api, bancada)
+      const c = await montarEscolaComAssistente(apiDePe(api), bancada)
       const id = await aplicarAtividade(rotas, c.professora, await criarAtividade(bancada, c), c.turma, true, { janela: janelaEm(-5, 60), duracaoMin: 40 })
       expect((await rotas.comecar(c.aluno, id)).status).toBe(200)
       await sql(`update vinculo set estado = 'encerrado', motivo_encerramento = 'realocacao', encerrado_em = now() where escola_id = $1 and usuario_id = $2 and turma_id = $3`, [c.escolaId, c.aluno.usuarioId, c.turma])
@@ -536,7 +536,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
 
     it('a escola sem ano em curso: as rotas e a lista são NAO_ENCONTRADO, e nada é gravado', async () => {
       await semQuedaNemLacuna()
-      const c = await montarEscolaComAssistente(api, bancada)
+      const c = await montarEscolaComAssistente(apiDePe(api), bancada)
       const id = await aplicarAtividade(rotas, c.professora, await criarAtividade(bancada, c), c.turma, true, { janela: janelaEm(-5, 60), duracaoMin: 40 })
       await rotas.comecar(c.aluno, id)
       expect((await rotas.pedir(c.coordenacao, 'POST', `/v1/anos-letivos/${c.anoLetivoId}/encerrar`)).status).toBe(200)
@@ -560,7 +560,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
         const id = await aplicarProva({ janela: janelaEm(-5, 60), duracaoMin: 40, tempoAdicional: [adicional(ana.usuarioId, 50)] })
         await rotas.comecar(ana, id)
         await estender(id, ana.usuarioId, 10)
-        const outra = await montarEscolaComAssistente(api, bancada)
+        const outra = await montarEscolaComAssistente(apiDePe(api), bancada)
         const leituras: Record<string, () => Promise<unknown>> = {
           'prova': () => new MinhaAtividadeRepository(banco).prova(id),
           'prova travada': () => new MinhaAtividadeRepository(banco).prova(id, true),
@@ -587,7 +587,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
       it('`extensoesDas` com o id de uma aplicação de outra escola no array não traz a extensão dela, e a da própria escola, no mesmo array, traz', async () => {
         await semQuedaNemLacuna()
         const { banco } = bancada
-        const outra = await montarEscolaComAssistente(api, bancada)
+        const outra = await montarEscolaComAssistente(apiDePe(api), bancada)
         const daOutra = await aplicarProva({ janela: janelaEm(-5, 60), duracaoMin: 40 }, outra)
         await sql('insert into extensao_de_tempo (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, minutos, concedida_por, chave) values ($1, $2, $3, null, 10, $4, $5)', [outra.escolaId, outra.anoLetivoId, daOutra, outra.professora.usuarioId, randomUUID()])
         const minha = await aplicarProva({ janela: janelaEm(-5, 60), duracaoMin: 40 })
@@ -601,7 +601,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
         await semQuedaNemLacuna()
         const { banco } = bancada
         const id = await aplicarProva({ janela: janelaEm(-5, 60), duracaoMin: 40 })
-        const outra = await montarEscolaComAssistente(api, bancada)
+        const outra = await montarEscolaComAssistente(apiDePe(api), bancada)
         const limite = em(30)
         for (const [onde, escolaId, anoLetivoId] of [['com a escola trocada', outra.escolaId, a.anoLetivoId], ['com o ano trocado', a.escolaId, randomUUID()]] as const) {
           await runInContext(contexto(escolaId, anoLetivoId, caio, 'aluno'), () => new MinhaAtividadeRepository(banco).comecar(id, limite, null)).catch(() => undefined)
@@ -620,7 +620,7 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
   describe('o balde do `comecar`: 30 por minuto por usuário, nunca por IP', () => {
     it('a 31ª chamada do minuto é 429; outro aluno atrás do mesmo IP passa; a 30ª passou', async () => {
       await semQuedaNemLacuna()
-      const c = await montarEscolaComAssistente(api, bancada)
+      const c = await montarEscolaComAssistente(apiDePe(api), bancada)
       const [primeiro, segundo] = (await alunosComSessao(bancada, c, c.turma, ['Aluno Sintético Balde Um', 'Aluno Sintético Balde Dois'])) as [TestSessao, TestSessao]
       const id = await aplicarAtividade(rotas, c.professora, await criarAtividade(bancada, c), c.turma, true, { janela: janelaEm(-5, 60), duracaoMin: 40 })
       const aceitas: RespostaHttp[] = []

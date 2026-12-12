@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { MedidorDeTeste } from '../../../../../tools/testes/metricas.ts'
 import { alunosComSessao, aplicarAtividade, conteudoDeTeste, criarAtividade, janelaAberta, rotasDaAtividade, type RotasDaAtividade } from '../../../test/atividade.fixture.js'
 import { montarEscolaComAssistente, type EscolaComAssistente } from '../../../test/escola-assistente.fixture.js'
-import { guardarOPulso } from '../../../test/pulso-global.fixture.js'
+import { apiDePe, fecharEDevolverOPulso, guardarOPulso, tirarAsQuedas } from '../../../test/pulso-global.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../../test/sessao.fixture.js'
 import { subirApi, type RespostaHttp, type TestApi } from '../../../test/test-api.js'
 import { TEST_APP_OPTIONS } from '../../../test/test-config.js'
@@ -39,7 +39,8 @@ describe('o aluno grava o texto da discursiva', () => {
   const bancada = new SessaoFixtures()
   const medidor = new MedidorDeTeste()
   const linhasDeLog: string[] = []
-  let api: TestApi
+  /** `undefined` quando o `beforeAll` falha antes de a API subir: é o `afterAll` que vê isso. */
+  let api: TestApi | undefined
   let rotas: RotasDaAtividade
   let a: EscolaComAssistente
   let ana: TestSessao
@@ -49,7 +50,7 @@ describe('o aluno grava o texto da discursiva', () => {
   const sql = async <Registro extends Record<string, unknown>>(texto: string, valores: unknown[] = []): Promise<Registro[]> => (await bancada.pool.query(texto, valores)).rows as Registro[]
   /** Nenhuma queda registrada nem lacuna aberta: o limite da tentativa fabricada é só o que o teste escreveu. Uma queda que já estava no banco (o compose parado por dias, fechada na subida) devolveria o tempo dentro dela. */
   const semQuedaNemLacuna = async () => {
-    await sql('delete from indisponibilidade')
+    await tirarAsQuedas(bancada.pool)
     await sql('update pulso_da_api set ultimo_em = now()')
   }
   /** Uma queda de 10 min registrada antes do caso, como a que o banco de quem parou o compose por dias já traz: dentro de uma tentativa começada há 41 min, ela devolve o tempo (regra 80, item 6). */
@@ -93,8 +94,7 @@ describe('o aluno grava o texto da discursiva', () => {
   })
 
   afterAll(async () => {
-    await api.app.close()
-    await devolverOPulso?.()
+    await fecharEDevolverOPulso(api, devolverOPulso)
     await bancada.fechar()
   })
 
@@ -140,7 +140,7 @@ describe('o aluno grava o texto da discursiva', () => {
 
   describe('o que se recusa, sem gravar', () => {
     it('depois do limite, pelo relógio do banco, é TEMPO_ESGOTADO e vale o texto anterior; a indisponibilidade devolve o tempo', async () => {
-      // Semeada para sair em seguida: sem o `delete` de `semQuedaNemLacuna`, o caso fica vermelho mesmo num banco sem queda nenhuma.
+      // Semeada para sair em seguida: sem o `tirarAsQuedas` de `semQuedaNemLacuna`, o caso fica vermelho mesmo num banco sem queda nenhuma.
       await quedaAntiga()
       await semQuedaNemLacuna()
       const id = await comecar(ana, await aplicarProva())
@@ -163,7 +163,7 @@ describe('o aluno grava o texto da discursiva', () => {
         await sql('insert into indisponibilidade (inicio, fim) values ($1, $2)', [em(-6), em(-1)])
         expect(aceita(await rotas.escrever(ana, id, 4, 'Texto sintético no tempo devolvido', 4))).toEqual(gravada(4))
       } finally {
-        await sql('delete from indisponibilidade')
+        await tirarAsQuedas(bancada.pool)
       }
     })
 
@@ -371,7 +371,7 @@ describe('o aluno grava o texto da discursiva', () => {
     })
 
     it('as três recusas registram o erro sem o texto, e o corpo do erro não o ecoa', async () => {
-      // Semeada para sair em seguida: sem o `delete` de `semQuedaNemLacuna`, o caso fica vermelho mesmo num banco sem queda nenhuma.
+      // Semeada para sair em seguida: sem o `tirarAsQuedas` de `semQuedaNemLacuna`, o caso fica vermelho mesmo num banco sem queda nenhuma.
       await quedaAntiga()
       await semQuedaNemLacuna()
       const sentinela = `Sentinela sintética recusada ${randomUUID()}`
@@ -508,7 +508,8 @@ describe('o aluno grava o texto da discursiva', () => {
 describe('o texto da discursiva com o pulso parado', () => {
   const bancada = new SessaoFixtures()
   const medidor = new MedidorDeTeste()
-  let api: TestApi
+  /** `undefined` quando o `beforeAll` falha antes de a API subir: é o `afterAll` que vê isso. */
+  let api: TestApi | undefined
   let rotas: RotasDaAtividade
   let escola: EscolaComAssistente
   let aluno: TestSessao
@@ -535,8 +536,7 @@ describe('o texto da discursiva com o pulso parado', () => {
 
   afterAll(async () => {
     // O pulso que o teste dispara grava a lacuna desde o pulso velho do banco: nada disso fica para o próximo arquivo.
-    await api.app.close()
-    await devolverOPulso?.()
+    await fecharEDevolverOPulso(api, devolverOPulso)
     await bancada.fechar()
   })
 
@@ -546,7 +546,7 @@ describe('o texto da discursiva com o pulso parado', () => {
     expect((await rotas.comecar(aluno, id)).status).toBe(200)
     // O pulso do banco está fresco: o primeiro pulso da instância não grava lacuna.
     await sql('update pulso_da_api set ultimo_em = now()')
-    await api.app.get(PulsoService).start()
+    await apiDePe(api).app.get(PulsoService).start()
     expect(acaoDoTique, 'o tique foi registrado').toBeDefined()
     const sequencias = async () => (await sql<{ sequencia: number }>('select sequencia::int as sequencia from resposta_discursiva where atividade_aplicada_id = $1', [id])).map(({ sequencia }) => sequencia)
 

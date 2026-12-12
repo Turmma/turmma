@@ -6,7 +6,7 @@ import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
 import { subirApi, type TestApi, type RespostaHttp } from '../../test/test-api.js'
 import { alunosComSessao, aplicarAtividade, aprovarOLote, criarAtividade, criarPlanoDeAula, criarVersaoAdaptada, encerrarAtividade, responderProva, rotasDaAtividade, type RotasDaAtividade } from '../../test/atividade.fixture.js'
 import { montarEscolaComAssistente, vincularProfessor, type EscolaComAssistente } from '../../test/escola-assistente.fixture.js'
-import { guardarOPulso } from '../../test/pulso-global.fixture.js'
+import { apiDePe, fecharEDevolverOPulso, guardarOPulso, tirarAsQuedas } from '../../test/pulso-global.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../test/sessao.fixture.js'
 import { esperarNaTrava, WriteBlockTrigger } from '../../test/write-block-trigger.js'
 import { AtividadeAplicadaRepository } from './atividade-aplicada/atividade-aplicada.repository.js'
@@ -25,7 +25,8 @@ const semNada = (lido: unknown): boolean => lido === undefined || (Array.isArray
 describe('a segunda chamada da prova', () => {
   const bancada = new SessaoFixtures()
   const medidor = new MedidorDeTeste()
-  let api: TestApi
+  /** `undefined` quando o `beforeAll` falha antes de a API subir: é o `afterAll` que vê isso. */
+  let api: TestApi | undefined
   let rotas: RotasDaAtividade
   let a: EscolaComAssistente
   let b: EscolaComAssistente
@@ -103,7 +104,7 @@ describe('a segunda chamada da prova', () => {
 
   beforeAll(async () => {
     devolverOPulso = await guardarOPulso(bancada.pool)
-    // Não é cenário de caso nenhum: são as quedas de um ambiente que ficou parado por dias (20 min dentro da tentativa do Caio), que só se veem quando falta o `delete` do `beforeEach` (a reprodução e a mutação não dependem do que o banco tem).
+    // Não é cenário de caso nenhum: são as quedas de um ambiente que ficou parado por dias (20 min dentro da tentativa do Caio), que só se veem quando falta o `tirarAsQuedas` do `beforeEach` (a reprodução e a mutação não dependem do que o banco tem).
     await sql(`insert into indisponibilidade (inicio, fim) values (now() - interval '45 minutes', now() - interval '35 minutes'), (now() - interval '30 minutes', now() - interval '20 minutes')`)
     // Os limites por usuário e por escola do F0 vêm altos: o teste prova a segunda chamada, não o rate limit geral.
     api = await subirApi(medidor.medidor, { ambiente: { LIMITE_REQ_USUARIO_MIN: '2000', LIMITE_REQ_ESCOLA_MIN: '2000' } })
@@ -127,13 +128,12 @@ describe('a segunda chamada da prova', () => {
 
   /** Cada caso começa sem queda registrada: com mais de 10 min delas na tentativa do Caio, o limite dele não passa até o encerramento, e ele não fica gravado como enviado. Por que apagar sem filtro é seguro: {@link guardarOPulso}. */
   beforeEach(async () => {
-    await sql('delete from indisponibilidade')
+    await tirarAsQuedas(bancada.pool)
   })
 
   afterAll(async () => {
     // Com o `beforeAll` falhado antes de a API subir, a devolução ainda roda, e o que ele semeou não fica no banco.
-    await api?.app.close()
-    await devolverOPulso?.()
+    await fecharEDevolverOPulso(api, devolverOPulso)
     await bancada.fechar()
   })
 
@@ -419,7 +419,7 @@ describe('a segunda chamada da prova', () => {
     })
 
     it('a escola sem ano em curso: a segunda chamada é NAO_ENCONTRADO no `:id`, sem gravar', async () => {
-      const c = await montarEscolaComAssistente(api, bancada)
+      const c = await montarEscolaComAssistente(apiDePe(api), bancada)
       await pulsar()
       const id = await aplicarAtividade(rotas, c.professora, await criarAtividade(bancada, c), c.turma, true, { janela: janelaEm(-5, 60), duracaoMin: 40 })
       await encerrarAtividade(rotas, c.professora, id)

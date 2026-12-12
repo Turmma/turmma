@@ -1,10 +1,11 @@
 import { runInContext, type RequestContext } from '@educa/core'
 import { correcaoDoLoteResponseSchema, destaqueAbertoResponseSchema, type CorrecaoDoLoteResponse, type PapelDeUsuario } from '@educa/shared'
 import { randomUUID } from 'node:crypto'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
 import { alunosComSessao, aplicarAtividade, aprovarOLote, criarAtividade, encerrarAtividade, GABARITO_DE_TESTE, rotasDaAtividade, responderProva, type RotasDaAtividade } from '../../test/atividade.fixture.js'
 import { montarEscolaComAssistente, vincularProfessor, type EscolaComAssistente } from '../../test/escola-assistente.fixture.js'
+import { apiDePe, fecharEDevolverOPulso, guardarOPulso, tirarAsQuedas } from '../../test/pulso-global.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../test/sessao.fixture.js'
 import { subirApi, type RespostaHttp, type TestApi } from '../../test/test-api.js'
 import { TEST_APP_OPTIONS } from '../../test/test-config.js'
@@ -19,12 +20,13 @@ const MIN = 60_000
  * andamento, o professor a lê **só no lote** e ela nunca é destaque, trava nem soma entre provas.
  *
  * O relógio é o do banco: o teste não dorme, e a tentativa é posta por SQL em instantes que ele calcula. O pulso da API (`pulso_da_api`, global) é renovado antes de cada caso que depende do limite
- * e devolvido ao que era no fim; as indisponibilidades que o arquivo grava são apagadas.
+ * e as quedas já registradas (`indisponibilidade`, também global) saem do caminho antes de cada caso; no fim os dois voltam ao que eram.
  */
 describe('saída da aba: uma vez por chave, só em prova em andamento', () => {
   const bancada = new SessaoFixtures()
   const medidor = new MedidorDeTeste()
-  let api: TestApi
+  /** `undefined` quando o `beforeAll` falha antes de a API subir: é o `afterAll` que vê isso. */
+  let api: TestApi | undefined
   let rotas: RotasDaAtividade
   let a: EscolaComAssistente
   let ana: TestSessao
@@ -32,8 +34,7 @@ describe('saída da aba: uma vez por chave, só em prova em andamento', () => {
   let caio: TestSessao
   let davi: TestSessao
   let alunoDoC: TestSessao
-  let idsDeIndisponibilidadeAntes: string[] = []
-  let ultimoPulsoAntes: Date | undefined
+  let devolverOPulso: (() => Promise<void>) | undefined
 
   const sql = async <Registro extends Record<string, unknown>>(texto: string, valores: unknown[] = []): Promise<Registro[]> => (await bancada.pool.query(texto, valores)).rows as Registro[]
   const erro = (resposta: RespostaHttp) => ({ status: resposta.status, codigo: resposta.corpo.erro?.codigo })
@@ -68,20 +69,24 @@ describe('saída da aba: uma vez por chave, só em prova em andamento', () => {
   const contexto = (escolaId: string, anoLetivoId: string, sessao: TestSessao, papel: PapelDeUsuario): RequestContext => ({ requisicaoId: randomUUID(), escolaId, usuarioId: sessao.usuarioId, papel, sessaoId: sessao.sessaoId, anoLetivoId })
 
   beforeAll(async () => {
+    devolverOPulso = await guardarOPulso(bancada.pool)
+    // Não é cenário de caso nenhum: são as quedas de um ambiente que ficou parado por dias (20 min dentro da tentativa vencida), que só se veem quando falta o `tirarAsQuedas` do `beforeEach` (a reprodução e a mutação não dependem do que o banco tem).
+    await sql(`insert into indisponibilidade (inicio, fim) values (now() - interval '45 minutes', now() - interval '35 minutes'), (now() - interval '30 minutes', now() - interval '20 minutes')`)
     // Os limites por usuário e por escola do F0 vêm altos: o teste prova o balde da saída (`rl:saida-da-aba`), não o rate limit geral.
     api = await subirApi(medidor.medidor, { ambiente: { LIMITE_REQ_USUARIO_MIN: '2000', LIMITE_REQ_ESCOLA_MIN: '2000' } })
     rotas = rotasDaAtividade(api)
     a = await montarEscolaComAssistente(api, bancada)
     ;[ana, bia, caio, davi] = (await alunosComSessao(bancada, a, a.turma, ['Aluna Sintética Ana', 'Aluna Sintética Bia', 'Aluno Sintético Caio', 'Aluno Sintético Davi'])) as [TestSessao, TestSessao, TestSessao, TestSessao]
     ;[alunoDoC] = (await alunosComSessao(bancada, a, a.outraTurma, ['Aluno Sintético do 2ºC'])) as [TestSessao]
-    idsDeIndisponibilidadeAntes = (await sql<{ id: string }>('select id from indisponibilidade')).map(({ id }) => id)
-    ultimoPulsoAntes = (await sql<{ ultimo_em: Date }>('select ultimo_em from pulso_da_api'))[0]?.ultimo_em
+  })
+
+  /** Cada caso começa sem queda registrada: a que o banco já tinha devolveria tempo à tentativa que o caso fabrica vencida. Por que apagar sem filtro é seguro: {@link guardarOPulso}. */
+  beforeEach(async () => {
+    await tirarAsQuedas(bancada.pool)
   })
 
   afterAll(async () => {
-    await sql('delete from indisponibilidade where id <> all($1::uuid[])', [idsDeIndisponibilidadeAntes])
-    if (ultimoPulsoAntes !== undefined) await sql('update pulso_da_api set ultimo_em = $1', [ultimoPulsoAntes])
-    await api.app.close()
+    await fecharEDevolverOPulso(api, devolverOPulso)
     await bancada.fechar()
   })
 
@@ -189,7 +194,7 @@ describe('saída da aba: uma vez por chave, só em prova em andamento', () => {
       await sql('insert into indisponibilidade (inicio, fim) values ($1, $2)', [em(-6), em(-1)])
       expect(erro(await saida(ana, fechada))).toEqual(NO_CONTENT)
       expect(await contagem(fechada, ana)).toEqual({ contagem: 1, chaves: 1 })
-      await sql('delete from indisponibilidade where id <> all($1::uuid[])', [idsDeIndisponibilidadeAntes])
+      await tirarAsQuedas(bancada.pool)
 
       // A lacuna aberta, montada à mão: a linha do pulso envelhecida em 3 min, e a saída conta os 3 min.
       const aberta = await aplicarProva()
@@ -373,7 +378,7 @@ describe('saída da aba: uma vez por chave, só em prova em andamento', () => {
   describe('o balde da saída: 30 por minuto por usuário, nunca por IP', () => {
     it('a 31ª saída do minuto é 429; outro aluno atrás do mesmo IP passa; a 30ª passou; o balde é só da saída', async () => {
       await pulsar()
-      const c = await montarEscolaComAssistente(api, bancada)
+      const c = await montarEscolaComAssistente(apiDePe(api), bancada)
       const [primeiro, segundo] = (await alunosComSessao(bancada, c, c.turma, ['Aluno Sintético Balde Um', 'Aluno Sintético Balde Dois'])) as [TestSessao, TestSessao]
       const id = await aplicarAtividade(rotas, c.professora, await criarAtividade(bancada, c), c.turma, true, { janela: janelaEm(-5, 60), duracaoMin: 40 })
       await comecar(primeiro, id)
@@ -393,7 +398,7 @@ describe('saída da aba: uma vez por chave, só em prova em andamento', () => {
   describe('alcance, isolamento e vínculo', () => {
     it('o aluno de outra turma e o de outra escola recebem NAO_ENCONTRADO, e a contagem da dona segue 0 mesmo com a tentativa dela em andamento', async () => {
       await pulsar()
-      const outra = await montarEscolaComAssistente(api, bancada)
+      const outra = await montarEscolaComAssistente(apiDePe(api), bancada)
       const daB = await aplicarProva({ janela: janelaEm(-5, 60), duracaoMin: 40 }, outra)
       await comecar(outra.aluno, daB)
       for (const intruso of [ana, alunoDoC]) expect(erro(await saida(intruso, daB))).toEqual(NAO_ENCONTRADO)
@@ -411,7 +416,7 @@ describe('saída da aba: uma vez por chave, só em prova em andamento', () => {
 
     it('o aluno transferido, com tentativa na turma A, recebe NAO_ENCONTRADO em A, e a contagem fica como estava', async () => {
       await pulsar()
-      const c = await montarEscolaComAssistente(api, bancada)
+      const c = await montarEscolaComAssistente(apiDePe(api), bancada)
       const id = await aplicarAtividade(rotas, c.professora, await criarAtividade(bancada, c), c.turma, true, { janela: janelaEm(-5, 60), duracaoMin: 40 })
       await comecar(c.aluno, id)
       expect(erro(await saida(c.aluno, id))).toEqual(NO_CONTENT)
@@ -424,7 +429,7 @@ describe('saída da aba: uma vez por chave, só em prova em andamento', () => {
 
     it('a escola sem ano em curso: a saída é NAO_ENCONTRADO, e nada é gravado', async () => {
       await pulsar()
-      const c = await montarEscolaComAssistente(api, bancada)
+      const c = await montarEscolaComAssistente(apiDePe(api), bancada)
       const id = await aplicarAtividade(rotas, c.professora, await criarAtividade(bancada, c), c.turma, true, { janela: janelaEm(-5, 60), duracaoMin: 40 })
       await comecar(c.aluno, id)
       expect((await rotas.pedir(c.coordenacao, 'POST', `/v1/anos-letivos/${c.anoLetivoId}/encerrar`)).status).toBe(200)
@@ -439,7 +444,7 @@ describe('saída da aba: uma vez por chave, só em prova em andamento', () => {
         const [primeira, segunda] = [await aplicarProva(), await aplicarProva()]
         await comecar(ana, primeira)
         await comecar(ana, segunda)
-        const outra = await montarEscolaComAssistente(api, bancada)
+        const outra = await montarEscolaComAssistente(apiDePe(api), bancada)
         const daOutra = await aplicarProva({ janela: janelaEm(-5, 60), duracaoMin: 40 }, outra)
         await comecar(outra.aluno, daOutra)
         const registrar = (contextoDoPedido: RequestContext, id: string, chave: string = randomUUID()) => runInContext(contextoDoPedido, () => new SaidaDaAbaRepository(banco).registrar(id, chave))
@@ -476,7 +481,8 @@ describe('saída da aba: uma vez por chave, só em prova em andamento', () => {
 describe('saída da aba com o pulso parado', () => {
   const bancada = new SessaoFixtures()
   const medidor = new MedidorDeTeste()
-  let api: TestApi
+  /** `undefined` quando o `beforeAll` falha antes de a API subir: é o `afterAll` que vê isso. */
+  let api: TestApi | undefined
   let rotas: RotasDaAtividade
   let escola: EscolaComAssistente
   let aluno: TestSessao
@@ -490,13 +496,11 @@ describe('saída da aba com o pulso parado', () => {
       acaoDoTique = undefined
     }
   }
-  let idsDeIndisponibilidadeAntes: string[] = []
-  let ultimoPulsoAntes: Date | undefined
+  let devolverOPulso: (() => Promise<void>) | undefined
   const sql = async <Registro extends Record<string, unknown>>(texto: string, valores: unknown[] = []): Promise<Registro[]> => (await bancada.pool.query(texto, valores)).rows as Registro[]
 
   beforeAll(async () => {
-    idsDeIndisponibilidadeAntes = (await sql<{ id: string }>('select id from indisponibilidade')).map(({ id }) => id)
-    ultimoPulsoAntes = (await sql<{ ultimo_em: Date }>('select ultimo_em from pulso_da_api'))[0]?.ultimo_em
+    devolverOPulso = await guardarOPulso(bancada.pool)
     api = await subirApi(medidor.medidor, {}, undefined, { ...TEST_APP_OPTIONS, relogioDoPulso: relogio, tiqueDoPulso: tique })
     rotas = rotasDaAtividade(api)
     escola = await montarEscolaComAssistente(api, bancada)
@@ -505,9 +509,7 @@ describe('saída da aba com o pulso parado', () => {
 
   afterAll(async () => {
     // O pulso que o teste dispara grava a lacuna desde o pulso velho do banco: nada disso fica para o próximo arquivo.
-    await sql('delete from indisponibilidade where id <> all($1::uuid[])', [idsDeIndisponibilidadeAntes])
-    if (ultimoPulsoAntes !== undefined) await sql('update pulso_da_api set ultimo_em = $1', [ultimoPulsoAntes])
-    await api.app.close()
+    await fecharEDevolverOPulso(api, devolverOPulso)
     await bancada.fechar()
   })
 
@@ -517,7 +519,7 @@ describe('saída da aba com o pulso parado', () => {
     expect((await rotas.comecar(aluno, id)).status).toBe(200)
     // O pulso do banco está fresco: o primeiro pulso da instância não grava lacuna.
     await sql('update pulso_da_api set ultimo_em = now()')
-    await api.app.get(PulsoService).start()
+    await apiDePe(api).app.get(PulsoService).start()
     expect(acaoDoTique, 'o tique foi registrado').toBeDefined()
     const total = async () => Number((await sql<{ total: string }>('select count(*) as total from saida_da_aba where atividade_aplicada_id = $1', [id]))[0]?.total)
 
