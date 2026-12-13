@@ -13,12 +13,12 @@
   - [x] 1.5 Migration `0077` e `docs/modelo-de-dados.md`
   - [x] 1.6 Testes
 
-- [ ] **2.0 — A atividade gera até três discursivas com rubrica e a página do material**
-  - [ ] 2.1 A tarefa recebe `discursivas`, e o prompt (versão nova) pede as discursivas com rubrica e página
-  - [ ] 2.2 A conferência da saída: a contagem (a mais é inválida), o esquema estreito da rubrica, nomes, a lista fechada de juízo (constante nomeada), …
-  - [ ] 2.3 O comando confere citação e habilidade das discursivas como das objetivas
-  - [ ] 2.4 `PUT /v1/artefatos/:id/discursivas` só mantém a `citacao` igual a uma do artefato; a adaptação e o PDF a copiam
-  - [ ] 2.5 Testes
+- [x] **2.0 — A atividade gera até três discursivas com rubrica e a página do material**
+  - [x] 2.1 A tarefa recebe `discursivas`, e o prompt (versão nova) pede as discursivas com rubrica e página
+  - [x] 2.2 A conferência da saída: a contagem (a mais é inválida), o esquema estreito da rubrica, nomes, a lista fechada de juízo (constante nomeada), …
+  - [x] 2.3 O comando confere citação e habilidade das discursivas como das objetivas
+  - [x] 2.4 `PUT /v1/artefatos/:id/discursivas` só mantém a `citacao` igual a uma do artefato; a adaptação e o PDF a copiam
+  - [x] 2.5 Testes
 
 - [ ] **3.0 — A tarefa `gerar_rubrica` devolve a rubrica conferida, e o banco a aceita sem guardar a conversa**
   - [ ] 3.1 A tarefa, o prompt, o esquema estrito; `levaTextoDeAluno` e `levaTextoLivreDePessoa`

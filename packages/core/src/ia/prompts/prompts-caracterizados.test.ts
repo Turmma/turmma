@@ -13,7 +13,7 @@ import { TASK_CATALOG } from '../tasks/index.js'
  */
 const PROMPTS_CARACTERIZADOS = {
   propor_ferramenta: { versao: '2026-10-22.1', sha256: '9414fab889df02fb704f6b106b9aa851229f62eef1c16e594ea3d22abe06b685' },
-  gerar_atividade_objetiva: { versao: '2026-11-19.1', sha256: 'ffca5ddbabe60264f3e3061ba869563dc9aa7bc92307c87fa9fcc89f8933eb62' },
+  gerar_atividade_objetiva: { versao: '2026-12-13.1', sha256: '31516b63e5595f1dbbbbfb8d9b76c3b5d1513756b84f71aec95454a78bf9e1c9' },
   gerar_plano_de_aula: { versao: '2026-11-19.1', sha256: 'e9dc1c5c0b1366e647b9ae8304404aad6fa739e7cdd7616ecf4a3003b7336898' },
   adaptar_atividade: { versao: '2026-10-04.2', sha256: '511761286495398542f2c84a0167dc6c1469183a6a19db28aca3f0674024c846' },
   turno_do_tutor: { versao: '2026-10-22.1', sha256: '7154c8e6a8dea0d595729215960dcc201755cc16fb8559d97df67a843251764c' },

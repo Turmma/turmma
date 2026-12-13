@@ -1,6 +1,6 @@
 import type { ConteudoDeAtividade } from '@educa/shared'
 import type { AdaptacaoInput } from '../tasks/adaptar-atividade.js'
-import { gerarAtividadeObjetiva, type AtividadeObjetivaInput } from '../tasks/gerar-atividade-objetiva.js'
+import { gerarAtividadeObjetiva, type AtividadeObjetivaInput, type ConteudoDeAtividadeGerada } from '../tasks/gerar-atividade-objetiva.js'
 import type { PlanoDeAulaInput } from '../tasks/gerar-plano-de-aula.js'
 import type { AssistenteInput } from '../tasks/propor-ferramenta.js'
 import type { RelatorioInput } from '../tasks/relatorio-da-correcao.js'
@@ -25,7 +25,7 @@ export const entradaDeAtividade = (): AtividadeObjetivaInput => ({
   trechos: trechosDeGeracaoDeEstequiometria(),
 })
 
-export const atividadeDeEstequiometria = (): ConteudoDeAtividade => gerarAtividadeObjetiva.falso(entradaDeAtividade())
+export const atividadeDeEstequiometria = (): ConteudoDeAtividadeGerada => gerarAtividadeObjetiva.falso(entradaDeAtividade())
 
 export const entradaDePlano = (): PlanoDeAulaInput => ({
   tema: 'reagente limitante',

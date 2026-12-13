@@ -82,7 +82,13 @@ export class GerarAtividadeObjetivaCommand implements ExecucaoCommand<EntradaDaT
     const lido = await readDaFerramenta(this.banco, this.trechos, parametrosGravados(execucao))
     return {
       lido,
-      entrada: { tema: lido.parametros.tema, quantidade: lido.parametros.quantidade ?? QUESTOES_PADRAO_POR_ATIVIDADE, contexto: lido.contexto, trechos: trechosDaTarefa(lido) },
+      entrada: {
+        tema: lido.parametros.tema,
+        quantidade: lido.parametros.quantidade ?? QUESTOES_PADRAO_POR_ATIVIDADE,
+        discursivas: lido.parametros.discursivas ?? 0,
+        contexto: lido.contexto,
+        trechos: trechosDaTarefa(lido),
+      },
     }
   }
 

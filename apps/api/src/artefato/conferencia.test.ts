@@ -1,9 +1,9 @@
 import { LLMError } from '@educa/core'
-import type { AdaptacaoAplicada, ConteudoDeAtividade, ConteudoDePlanoDeAula, QuestaoObjetiva } from '@educa/shared'
+import type { AdaptacaoAplicada, ConteudoDeAtividade, ConteudoDePlanoDeAula, Discursiva, QuestaoObjetiva } from '@educa/shared'
 import type { TrechoComHabilidades } from '../material/trecho-search.js'
 import { describe, expect, it } from 'vitest'
 import { exigirCitacoesEntregues } from '../assistente/citacoes.js'
-import { EXPLICACAO_RETIRADA, anularHabilidadesForaDaSecao, atividadeNoGabaritoEfetivo, citacoesDoConteudo, exigirAdaptacaoFiel, semAExplicacaoDoGabaritoAnterior } from './conferencia.js'
+import { EXPLICACAO_RETIRADA, anularHabilidadesForaDaSecao, atividadeNoGabaritoEfetivo, citacoesDoConteudo, exigirAdaptacaoFiel, mesmaCitacao, semAExplicacaoDoGabaritoAnterior } from './conferencia.js'
 
 const MATERIAL = '0190f5a0-0000-7000-8000-0000000000a1'
 const OUTRO_MATERIAL = '0190f5a0-0000-7000-8000-0000000000a2'
@@ -162,6 +162,34 @@ describe('anularHabilidadesForaDaSecao (classificacao-bncc, 10.0)', () => {
     const { conteudo: gravado, anuladas } = anularHabilidadesForaDaSecao(conteudo, [doOutro, trecho(2, [CAP_7])])
     expect(anuladas).toBe(1)
     expect((gravado as ConteudoDeAtividade).questoes.map((q) => q.habilidade)).toEqual([null])
+  })
+
+  const discursiva = (pagina: number | undefined, habilidade: Discursiva['habilidade']): Discursiva => ({
+    formato: 'discursiva',
+    enunciado: 'Explique o que a página diz.',
+    limiteDeCaracteres: 800,
+    habilidade,
+    rubrica: { criterios: [{ nome: 'Explicação', niveis: [{ nome: 'Um', descricao: 'O texto cita.' }, { nome: 'Dois', descricao: 'O texto explica.' }] }] },
+    ...(pagina === undefined ? {} : { citacao: { materialId: MATERIAL, pagina, trecho: 'trecho da página' } }),
+  })
+
+  it('a discursiva segue a mesma regra da objetiva: a da seção fica com a descrição da tabela, a de outra seção e a sem página citada saem, e a conta soma as duas listas', () => {
+    const doModelo = { codigo: CAP_7.codigo, descricao: 'Texto inventado pelo modelo' }
+    const conteudo: ConteudoDeAtividade = { ...original, questoes: [com(2, CAP_3)], discursivas: [discursiva(2, doModelo), discursiva(2, CAP_3), discursiva(undefined, CAP_3), discursiva(1, null)] }
+    const { conteudo: gravado, anuladas } = anularHabilidadesForaDaSecao(conteudo, entregues)
+    expect((gravado as ConteudoDeAtividade).discursivas?.map((item) => item.habilidade)).toEqual([CAP_7, null, null, null])
+    expect(anuladas).toBe(3)
+  })
+
+  it('as citações do conteúdo são as das objetivas e as das discursivas que têm uma', () => {
+    const conteudo: ConteudoDeAtividade = { ...original, questoes: [com(1, null)], discursivas: [discursiva(2, null), discursiva(undefined, null)] }
+    expect(citacoesDoConteudo(conteudo)).toEqual([conteudo.questoes[0]?.citacao, conteudo.discursivas?.[0]?.citacao])
+  })
+
+  it('a mesma citação é o mesmo material, a mesma página e o mesmo trecho', () => {
+    const citacao = { materialId: MATERIAL, pagina: 2, trecho: 'trecho da página' }
+    expect(mesmaCitacao(citacao, { ...citacao })).toBe(true)
+    for (const outra of [{ ...citacao, materialId: OUTRO_MATERIAL }, { ...citacao, pagina: 3 }, { ...citacao, trecho: 'outro trecho' }]) expect(mesmaCitacao(citacao, outra)).toBe(false)
   })
 
   it('o plano guarda só a união das seções que cita', () => {

@@ -144,7 +144,7 @@ aula e material a partir do material da escola, com a página citada quando há 
 | `gerar_rubrica` (`conversa_e_ferramentas`) | `padrao` | `rubricaSchema` estrito | saída 4.000; entrada ~8.000 |
 
 **O peso 5:** objetiva ~300 tokens; discursiva com rubrica 4 × 4 de 240 caracteres ~1.400; rubrica 6 × 6 ~3.400. A
-reserva de `gerar_rubrica` (~12.000) fica abaixo da da atividade (~37.300): a conta da `ferramenta` no `docs/infra.md`
+reserva de `gerar_rubrica` (~12.000) fica abaixo da da atividade (~38.000): a conta da `ferramenta` no `docs/infra.md`
 §5.3 e §5.4 segue pela atividade, e a tarefa da rubrica o escreve lá.
 
 **Prompt de `gerar_rubrica`** (versionado, como a linha nova do de `propor_ferramenta`): os campos do cartão, série e
@@ -155,6 +155,14 @@ série. Uma chamada.
 repetido; nenhuma palavra da lista fechada de juízo sobre a pessoa (esforço, capricho, dedicação, preguiça), constante
 nomeada; no cartão, a chave da §7b. Na discursiva da atividade, também: página dos trechos, habilidade
 recebida ou null, limite na faixa, sem cópia de trecho longo.
+
+**O que a atividade fixou (tarefa 2.0):** a discursiva gerada é sempre `discursiva` (a redação vem sozinha), com a página
+citada obrigatória. Cópia de trecho longo são 30 palavras seguidas do material no enunciado
+(`PALAVRAS_SEGUIDAS_DE_UMA_COPIA`). A lista de juízo (`PALAVRAS_DE_JUIZO_SOBRE_A_PESSOA`, em `rubrica-gerada.ts`) leva as
+quatro palavras e o adjetivo delas, sem "dedicado", que fala do texto. Na atividade, a conferência de nota roda no nome e
+na descrição de cada nível, e não no nome do critério nem no enunciado. O teto de entrada passou de 31.300 para 32.000
+(o esquema e a instrução cresceram), e a reserva da atividade é ~38.000. No `PUT`, "igual a uma já gravada no artefato"
+inclui a citação de uma objetiva: é página que o próprio artefato já cita.
 
 **Amostra e custo:** `cenarios.md` §7 (Ollama local); 8 atividades e 3 rubricas por professor e mês, R$ 0,20 a R$ 1,00
 a mais.

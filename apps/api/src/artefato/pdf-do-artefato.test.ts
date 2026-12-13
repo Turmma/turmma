@@ -292,6 +292,15 @@ describe('generatePdfDoArtefato com discursivas e redação (discursiva-e-redaca
     expect(gabarito).not.toMatch(/4\.|Rubrica/u)
   })
 
+  it('a discursiva que cita o material sai com a página dela, e a escrita à mão não ganha linha de fonte (assistente-e-papel-na-discursiva; RF1)', async () => {
+    const conteudo = soDiscursivas(discursiva('Explique o reagente limitante.', { citacao: { materialId: MATERIAL, pagina: 5, trecho: 'O reagente limitante acaba primeiro.' } }), discursiva('Compare os dois rendimentos.'))
+    const texto = (await paginasDe(conteudo)).join(' ')
+    const [primeira = '', segunda = ''] = texto.split('2. Compare os dois rendimentos.')
+    expect(primeira).toContain(`Fonte: ${TITULO_DO_MATERIAL}, p. 5`)
+    expect(segunda).toContain('Rubrica — Argumentação')
+    expect(segunda).not.toContain('Fonte:')
+  })
+
   it('a redação sai com o tema, o gênero, o texto motivador e a rubrica, e sem página de gabarito; sem motivador, a linha dele não existe', async () => {
     const paginas = await paginasDe(soDiscursivas(redacao()), { escritoAMao: true })
     const texto = paginas.join(' ')

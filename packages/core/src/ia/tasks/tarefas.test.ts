@@ -13,7 +13,14 @@ import {
   entradaDoAssistente,
   entradaDoRelatorio,
   entradaDoTutor,
+  ESCOLA_A,
 } from '../__fixtures__/inputs.js'
+import { withEscolaContextOfRequest } from '../__fixtures__/escola-context.js'
+import { ScriptedAdapter } from '../__fixtures__/scripted-adapter.js'
+import { InMemoryConsumo, InMemoryOrcamento } from '../consumo.js'
+import { LLMError } from '../errors.js'
+import { LLMGateway } from '../llm-gateway.js'
+import { InMemorySuspensoes } from '../suspensao.js'
 import { buildMensagens } from '../openai-compat-adapter.js'
 import { PERFIS, type Perfil } from '../perfis.js'
 import { categoriasEnviadasPelasTarefas } from '../soberania.js'
@@ -286,7 +293,7 @@ describe('a discursiva fica fora do que o modelo recebe e escreve (discursiva-e-
     expect(TASK_CATALOG.adaptar_atividade.esquemaDeSaida.safeParse({ ...saida, discursivas: [discursiva] }).success).toBe(false)
   })
 
-  it('a saída da geração com discursiva é recusada, e a mesma sem ela passa', () => {
+  it('a geração não aceita a discursiva escrita no formato do professor, sem página: a dela cita o material (assistente-e-papel-na-discursiva; RF1)', () => {
     const saida = TASK_CATALOG.gerar_atividade_objetiva.falso(entradaDeAtividade())
     expect(TASK_CATALOG.gerar_atividade_objetiva.esquemaDeSaida.safeParse(saida).success).toBe(true)
     expect(TASK_CATALOG.gerar_atividade_objetiva.esquemaDeSaida.safeParse({ ...saida, discursivas: [discursiva] }).success).toBe(false)
@@ -295,5 +302,45 @@ describe('a discursiva fica fora do que o modelo recebe e escreve (discursiva-e-
   it('o título da versão adaptada leva a marca e não passa do teto de 160', () => {
     expect(tituloDaVersaoAdaptada('Redação')).toBe('Redação (versão adaptada)')
     expect(tituloDaVersaoAdaptada('a'.repeat(160)).length).toBeLessThanOrEqual(160)
+  })
+})
+
+describe('gerar_atividade_objetiva com discursivas: o teto de saída e a saída fora do esquema (assistente-e-papel-na-discursiva; Tech Spec §8)', () => {
+  const tarefa = TASK_CATALOG.gerar_atividade_objetiva
+  const entrada = { ...entradaDeAtividade(), quantidade: 3, discursivas: 1 }
+  const boa = tarefa.falso(entrada)
+  const texto = JSON.stringify(boa)
+
+  /** Duas respostas iguais: a primeira e a repetição com os problemas. */
+  async function gerar(resposta: string): Promise<{ codigo: string | undefined; linhas: number }> {
+    const consumo = new InMemoryConsumo()
+    const ia = withEscolaContextOfRequest(new LLMGateway({ adaptador: new ScriptedAdapter([resposta, resposta]), registro: consumo, orcamento: new InMemoryOrcamento(consumo), suspensao: new InMemorySuspensoes() }))
+    const erro: unknown = await ia.generate({ tarefa, entrada, escolaId: ESCOLA_A }).then(
+      () => undefined,
+      (motivo: unknown) => motivo,
+    )
+    return { codigo: erro instanceof LLMError ? erro.codigoDeIa : undefined, linhas: consumo.registros.length }
+  }
+
+  it('o teto de saída segue 6.000 com as discursivas', () => {
+    expect(tarefa.maximoDeTokensDeSaida).toBe(6000)
+  })
+
+  it('a resposta cortada no meio de uma discursiva é IA_SAIDA_INVALIDA, e o JSON parcial não vale', async () => {
+    const cortada = texto.slice(0, texto.indexOf('"rubrica"') + 40)
+    expect(cortada).toContain('"discursivas"')
+    expect(await gerar(cortada)).toEqual({ codigo: 'IA_SAIDA_INVALIDA', linhas: 2 })
+  })
+
+  it('a resposta que é só null também é IA_SAIDA_INVALIDA, contada', async () => {
+    expect(await gerar('null')).toEqual({ codigo: 'IA_SAIDA_INVALIDA', linhas: 2 })
+  })
+
+  it('o texto que não é JSON e a discursiva sem rubrica são IA_SAIDA_INVALIDA, e as duas chamadas ficam na conta', async () => {
+    expect(await gerar('Claro! Segue a atividade.')).toEqual({ codigo: 'IA_SAIDA_INVALIDA', linhas: 2 })
+    const semRubrica = { ...boa, discursivas: boa.discursivas?.map(({ rubrica: _rubrica, ...resto }) => resto) }
+    expect(await gerar(JSON.stringify(semRubrica))).toEqual({ codigo: 'IA_SAIDA_INVALIDA', linhas: 2 })
+    // O controle: a mesma saída inteira vale.
+    expect((await gerar(texto)).codigo).toBeUndefined()
   })
 })
