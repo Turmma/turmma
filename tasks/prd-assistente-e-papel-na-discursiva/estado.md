@@ -1,9 +1,9 @@
 # Estado da execução — assistente-e-papel-na-discursiva
 
 ## Agora
-- **Espero:** o `RELATÓRIO` do `Arquiteto` (sessão nova, `PEDIDO de retomada` em 13/12): aplicar as correções da rodada 1 da revisão da spec com as duas respostas do Joaquim, rodada 2, e seguir até as tarefas. A retro da F6c já está na branch (merge da `develop` de 12/12 17:2x).
-- **Devo ainda:** com o `RELATÓRIO` do Arquiteto parado antes do `criar-tasks` (se parar por esperar a retro), pedir a fase `sem-tarefas`: o `retro.md` já está na branch. 
-- **Base:** `spec/assistente-e-papel-na-discursiva` em `40410874` (develop depois do pouso da F6c)
+- **Espero:** a hora do aviso da lista de tarefas: a construção começa às 02:33 de 13/12 (aviso da D79), sem palavra do Joaquim no meu terminal nem no do Arquiteto. 14 tarefas, revisão da spec APROVADA na rodada 4 (`f1cffc59`), tarefas em `5f292596`. A primeira é a 1.0 (tronco, grande), na L1; depois Assistente 2–4, papel 5–8, telas 9–13 e a 14 ao lado.
+- **Devo ainda:** nada da retro: o `retro.md` já estava na branch.
+- **Base:** `spec/assistente-e-papel-na-discursiva` em `5f292596` (tarefas; antes `f1cffc59`, revisão da spec; `56e5fda6`, resposta do Joaquim às paradas; `1ab74f36`, Tech Spec)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -18,3 +18,4 @@ Opções: (a) limitar a soma objetivas + discursivas pelo tamanho da saída, no 
 Resposta: o Joaquim, em 13/12, no terminal do Orquestrador (o Arquiteto tinha voltado com sessão nova e as perguntas sumiram da tela): 1 (a), a folha discursiva à parte, uma vez por turma; 2 (a), limitar pelo tamanho, e o professor gera em duas vezes se quiser mais. Também mandou o push da `develop` (`66b5985e`, feito).
 ## O que falhou
 ## O que decidi sem perguntar
+- 13/12 01:3x: 14 tarefas, duas acima da meta, sem corte em duas specs, pela recomendação do Arquiteto (`tasks.md`): as três linhas já correm as duas metades juntas. Perguntei ao Joaquim; a resposta que chegou foi o `/vigia` da rotina, digitado com a pergunta aberta, e não dele. Segue o aviso da D79: objeção até as 02:33 vale como mudança de lista; depois, como mudança de desenho. Decidido também pelo Arquiteto: a migration do papel é a `0077` (tronco) e a de `gerar_rubrica` a `0078`; as linhas do `lgpd.md` do papel ficam na 8.0.
