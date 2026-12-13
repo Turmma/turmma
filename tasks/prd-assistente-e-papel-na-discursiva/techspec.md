@@ -89,7 +89,16 @@ matriz não ganha célula: `discursivas.pdf` é `atividade_aplicada.imprimir`, o
      número dela, o enunciado (na redação, tema, gênero e texto motivador), a rubrica se `mostrarRubrica` e
      `ceil(limite / CARACTERES_POR_PAUTA)` pautas, com `setImmediate` antes de cada discursiva. Uma cópia no teto: ~340 ms (F6c §7c); a tarefa mede.
    - *Presença sem objetiva:* "Marcar presente" é o lançamento à mão com `marcas: []`, que cria a tentativa; o `DELETE`
-     desfaz. Quem faltou fica fora do lote (PRD §7). A tentativa não tem autor (§7).
+     desfaz. Quem faltou fica fora do lote (PRD §7). A tentativa não tem autor (§7). Na lista das folhas, o presente sai como
+     `manual` (é o lançamento à mão, sem resposta); `lida` pede resposta que veio da folha.
+   - *Destaque "em branco" no papel* (divergência da 6.0, 13/12): `em_branco` é a prova inteira em branco, objetivas e
+     discursivas (D33; F6c §5.4), e no papel o texto não entra, então o sistema não sabe se a discursiva foi escrita. Na
+     aplicação `papel_foto` com ao menos uma discursiva, `corrigirOuSubstituir` (`encerramento.ts`) passa
+     `discursivasEmBranco: false` a todo aluno: o presente da redação (`total = 0`) e o da mista que deixou só as
+     objetivas em branco não são destacados. `fora_do_historico` e `padrao_de_erro` seguem pelas objetivas, como hoje.
+     A regra vale no encerrar, no recálculo do pendente e no lote substituto da reabertura, então o destaque não muda
+     entre eles. O papel só objetiva e a prova online não mudam. O olhar que a D33 pede está no lançamento: a aprovação
+     só sai com toda discursiva de todo presente lançada, inclusive a "Em branco".
    - *Lançar:* o núcleo do `CorrecaoDiscursivaService.corrigir` (trava, upsert, `reabrir`, suspensão, lote substituto;
      F6c §5.5 e §5.7), com o aluno pelo id, `cega = false` e `niveis` nulo como em branco.
    - *Aprovar:* `consultaDasPendentes` e `pendentesPorAplicacao` ganham o ramo do

@@ -50,7 +50,7 @@ const DIA_DA_PROVA = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_P
  * A prova no papel, do lado das folhas (prova-no-papel, 3.0 e 4.0; RF2, RF3, RF4 e RF14; Tech Spec §4, §5 passos 2 e 3, §6 e §7c): a lista de quem tem folha, a reimpressão, o PDF dos cadernos e das folhas (`cadernos`) e a folha das discursivas (`discursivas`; assistente-e-papel-na-discursiva, 5.0), os dois com os mesmos três limites e as três métricas. Só o professor da turma e da disciplina. Duas recusas, cada uma com um corpo só (regra 10, item 6):
  * a **aplicação** que ele não alcança (de outra escola, de outra turma, de outra disciplina, a online, a encerrada na reimpressão, a inexistente) responde `NAO_ENCONTRADO`; o **`alunoId`** que não é desta prova (de outra turma, de outra escola, quem não é
  * aluno, o inexistente) responde `FOLHA_NAO_E_DESTA_PROVA`, o código que a 5.0 usa também para o código de folha antigo. O id fora do formato é `NAO_ENCONTRADO`, da validação da rota. Nada que sai daqui leva versão, ordem, gabarito nem explicação, e nada vem de IA:
- * a situação `manual` é a da resposta lançada por professor ou coordenação (`registrada_por`), nunca a de um modelo.
+ * a situação `manual` é a da resposta lançada por professor ou coordenação (`registrada_por`), ou a do "Marcar presente" da prova sem objetiva, que não tem resposta; nunca a de um modelo.
  */
 export class ProvaNoPapelService {
   readonly #limite: LimiteDoPdf
@@ -164,12 +164,13 @@ export class ProvaNoPapelService {
    * - **Só quem tem folha ativa nesta aplicação**: o aluno sem folha, o de outra turma, o da escola B, o que não é aluno e o inexistente respondem o mesmo `404 FOLHA_NAO_E_DESTA_PROVA`, e nada é gravado. O transferido depois da prova vale pela folha dele (Tech Spec §6).
    * - **Prova encerrada** responde `NAO_ENCONTRADO`, como a reimpressão: o lote já foi corrigido e as respostas não mudam mais. A aplicação que o professor não alcança responde o mesmo.
    * - Posição que a prova não tem é `ENTRADA_INVALIDA`, e nada é gravado.
+   * - **Prova sem objetiva** (assistente-e-papel-na-discursiva, 6.0; Tech Spec §5, item 4): `marcas: []` marca o aluno como presente, com a tentativa e nenhuma resposta, e o `desfazer` a apaga. A tentativa não guarda autor. Quem não é marcado fica fora do lote.
    */
   async lancar(aplicacaoId: string, alunoId: string, pedido: LancarRespostasLido): Promise<void> {
     await this.banco.transaction(async (tx) => {
       const { ordem } = await this.#folhaDoAlunoTravada(tx, aplicacaoId, alunoId)
-      // Lista vazia só vai valer na prova sem objetiva, que hoje não se aplica no papel: até lá, é recusada em qualquer prova.
-      if (pedido.marcas.length === 0) throw new DomainException(ErrorCode.ENTRADA_INVALIDA)
+      // Lista vazia é o "Marcar presente" da prova sem objetiva (a ordem da versão não tem questão): cria a tentativa, sem resposta. Com objetiva, é recusada.
+      if (pedido.marcas.length === 0 && ordem.questoes.length > 0) throw new DomainException(ErrorCode.ENTRADA_INVALIDA)
       // A origem é sempre `manual`: o corpo não tem `conferida` (o contrato é estrito), e a posição que a prova não tem é `ENTRADA_INVALIDA` aqui, antes de qualquer escrita.
       const paraGravar = paraANumeracaoOriginal(pedido.marcas, ordem).map(({ questao, alternativa, anulada }): RespostaParaGravar => ({ questao, alternativa, anulada, origem: 'manual' }))
       await this.#save(tx, aplicacaoId, alunoId, ordem, pedido, paraGravar)
@@ -214,7 +215,8 @@ export class ProvaNoPapelService {
     const respostas = new RespostasDoPapelRepository(tx)
     if (!(await respostas.hasTentativa(aplicacaoId, alunoId))) {
       await respostas.createTentativa(aplicacaoId, alunoId)
-      await respostas.saveRespostas(aplicacaoId, alunoId, paraGravar)
+      // A presença na prova sem objetiva não tem resposta: a tentativa é o fato, e o repository recusa gravar uma lista vazia.
+      if (paraGravar.length > 0) await respostas.saveRespostas(aplicacaoId, alunoId, paraGravar)
       return 'gravada'
     }
     const anteriores = paraAPosicaoDoCaderno(await respostas.respostas(aplicacaoId, alunoId), ordem)

@@ -15,6 +15,7 @@ O professor lança, aluno por aluno, o nível de cada critério e a devolutiva d
 - `cenarios.md` §6 (Lançar as discursivas, Aprovar; os erros: `CONFLITO`, `NIVEL_INVALIDO`, `FUNCAO_SUSPENSA`; "De onde vem cada tela")
 - `.claude/rules/50` (tela), `docs/interface.md` (a seção "Discursiva e redação"); a 1366 × 768 sem a página rolar (`paginaNaoRola`, `e2e/support/coordenacao.ts`), 360 px sem rolagem lateral, alvos de 44 px, `VOCABULARIO_DE_NOTA` (`e2e/support/professor/scenario.ts`)
 - Código: `apps/web/src/areas/professor/atividades/Corrigir.tsx` (a tela de trabalho da F6c, o modelo), `Aprovar.tsx`, `aprovar.ts`; `apps/web/src/paths.ts`, `apps/web/src/areas/professor/routes.tsx`
+- Da 6.0: na prova sem objetiva o lote não traz `origem` de nenhum aluno (não há resposta gravada). `aprovar.ts` reconhece o lote do papel pela `origem`, então o resumo do papel da 12.3 não pode depender dela
 
 ## Subtarefas
 

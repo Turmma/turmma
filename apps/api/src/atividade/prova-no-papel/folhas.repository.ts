@@ -177,7 +177,7 @@ export class FolhasRepository {
    * - **A turma vem de quem chama, e a aplicação já deve estar no alcance** (`aplicacao`): esta leitura prende escola e ano, mas não confere que a turma é a da aplicação nem que o professor é o dela; quem chama passa a turma lida da própria aplicação.
    * - **Quem tem folha aparece pela folha, e não pelo vínculo**: o transferido depois da prova e a conta desativada com folha ativa continuam na lista, com o código (não é falha do fim de vínculo, regra 20, item 18: a folha é da prova). Só o aluno sem folha
    *   precisa do vínculo `confirmado` na turma de agora e da conta ativa.
-   * - A situação vem da tentativa: sem tentativa é `falta`; com resposta de `origem` `manual`, `manual`; senão `lida`. A resposta `manual` nasce com `registrada_por` (professor ou coordenação, a 0070): nada da lista vem de modelo de IA.
+   * - A situação vem da tentativa: sem tentativa é `falta`; com resposta que veio da folha (`origem` `leitura` ou `conferida`), `lida`; senão `manual`, que é o lançamento à mão, inclusive o "Marcar presente" da prova sem objetiva, que não tem resposta. A resposta `manual` nasce com `registrada_por` (professor ou coordenação, a 0070): nada da lista vem de modelo de IA.
    *
    * Os dois lados são lidos em duas consultas, **os sem folha primeiro**: quem ganha a primeira folha entre elas aparece nas duas e fica com a folha, e ninguém some da lista.
    */
@@ -197,9 +197,9 @@ export class FolhasRepository {
           canTerAPrimeiraFolha(aplicacaoId, vinculo.usuarioId),
         ),
       )
-    const manual = sql<boolean>`exists (select 1 from ${respostaAtividade} where ${respostaAtividade.escolaId} = ${folhaResposta.escolaId} and ${respostaAtividade.anoLetivoId} = ${folhaResposta.anoLetivoId} and ${respostaAtividade.atividadeAplicadaId} = ${folhaResposta.atividadeAplicadaId} and ${respostaAtividade.alunoId} = ${folhaResposta.alunoId} and ${respostaAtividade.origem} = 'manual')`
+    const daFolha = sql<boolean>`exists (select 1 from ${respostaAtividade} where ${respostaAtividade.escolaId} = ${folhaResposta.escolaId} and ${respostaAtividade.anoLetivoId} = ${folhaResposta.anoLetivoId} and ${respostaAtividade.atividadeAplicadaId} = ${folhaResposta.atividadeAplicadaId} and ${respostaAtividade.alunoId} = ${folhaResposta.alunoId} and ${respostaAtividade.origem} <> 'manual')`
     const comFolha = await this.banco
-      .select({ alunoId: folhaResposta.alunoId, nome: usuario.nome, codigo: folhaResposta.codigo, tentativaId: tentativaAtividade.id, manual })
+      .select({ alunoId: folhaResposta.alunoId, nome: usuario.nome, codigo: folhaResposta.codigo, tentativaId: tentativaAtividade.id, daFolha })
       .from(folhaResposta)
       .innerJoin(usuario, and(eq(usuario.escolaId, folhaResposta.escolaId), eq(usuario.id, folhaResposta.alunoId)))
       .leftJoin(
@@ -218,7 +218,7 @@ export class FolhasRepository {
       // O índice parcial deixa uma folha ativa por aluno: duas é defeito, e a substituída que entrasse aqui trocaria o código dele pelo que não vale mais.
       if (comFolhaAtiva.has(aluno.alunoId)) throw new InvariantException('duas folhas ativas do mesmo aluno')
       comFolhaAtiva.add(aluno.alunoId)
-      const situacao: SituacaoDaFolha = aluno.tentativaId === null ? 'falta' : aluno.manual ? 'manual' : 'lida'
+      const situacao: SituacaoDaFolha = aluno.tentativaId === null ? 'falta' : aluno.daFolha ? 'lida' : 'manual'
       alunos.set(aluno.alunoId, { alunoId: aluno.alunoId, nome: aluno.nome, codigo: aluno.codigo, situacao })
     }
     return [...alunos.values()].sort(porNome)

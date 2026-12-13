@@ -42,10 +42,10 @@
   - [x] 5.5 A medida da §1 RF4 num caso de `discursivas-em-pdf.test.ts` que imprime os números sem afirmar tempo de parede (o modelo é o de 20 discursivas da …
   - [x] 5.6 Testes
 
-- [ ] **6.0 — "Marcar presente" na prova só discursiva, e o lote só com quem veio**
-  - [ ] 6.1 `marcas: []` só sem objetiva (`ENTRADA_INVALIDA` na prova com objetiva); cria a tentativa sem autor; o `DELETE` desfaz
-  - [ ] 6.2 O encerramento leva ao lote só quem tem tentativa
-  - [ ] 6.3 Testes, com as três corridas em ordem forçada
+- [x] **6.0 — "Marcar presente" na prova só discursiva, e o lote só com quem veio**
+  - [x] 6.1 `marcas: []` só sem objetiva (`ENTRADA_INVALIDA` na prova com objetiva); cria a tentativa sem autor; o `DELETE` desfaz
+  - [x] 6.2 O encerramento leva ao lote só quem tem tentativa
+  - [x] 6.3 Testes, com as três corridas em ordem forçada
 
 - [ ] **7.0 — O professor lança, por aluno, o nível e a devolutiva das discursivas do papel**
   - [ ] 7.1 O núcleo do `corrigir` extraído, com o aluno pelo id, `cega = false` e `niveis` nulo como em branco; o caminho online segue igual

@@ -18,6 +18,7 @@ O professor aplica no papel a atividade com discursiva, imprime a folha das disc
 - Da 5.0: a API deixou de responder `MODO_INVALIDO` no papel com discursiva. A mensagem do código em `packages/shared/src/errors/messages.ts` ("Atividade com questão discursiva ainda não pode ser aplicada no papel…") e o comentário em `AplicacaoDoArtefato.tsx:182` ficam para esta tarefa, que libera o papel na tela. No papel, `correcaoCega: true` é `ENTRADA_INVALIDA`: o pedido da tela não pode levá-lo (ausente ou `false`)
 - Da 5.0: a vaga por usuário é uma só para os dois PDFs do papel. Se o "Imprimir" disparar `cadernos.pdf` e `discursivas.pdf` juntos, o segundo volta `429 PDF_OCUPADO` com o motivo `usuario`: a tela baixa um depois do outro, ou repete pelo `Retry-After`
 - Da 5.0: a API não lança mais o `MODO_INVALIDO` (o comentário em `packages/shared/src/errors/error-code.ts` o diz). Se esta tarefa decidir que ele não tem uso, o código sai junto com a mensagem (`messages.ts`) e o status (`packages/core/src/error/domain.exception.ts`), para não sobrar código de erro morto
+- Da 6.0: o aluno marcado presente sai na lista das folhas com `situacao` `manual`, e o painel de hoje diz "(lançada à mão)" (`painel-no-papel.ts`); na prova sem objetiva a tela precisa dizer que ele está presente. Marcar é o `PUT …/respostas` com `marcas: []`, e desfazer é o `DELETE` de sempre
 
 ## Subtarefas
 

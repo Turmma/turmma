@@ -138,7 +138,7 @@ const jaNoEfetivo = (vigente: LoteVigente | undefined, doArtefato: readonly numb
 
 async function corrigirOuSubstituir(tx: DatabaseTransaction, aplicacao: AplicacaoTravada, suspensa: FuncaoSuspensa, substituir: boolean): Promise<DesfechoDaCorrecaoDoLote> {
   const correcoes = new CorrecaoDeObjetivaRepository(tx)
-  const { questoes } = conteudoDeAtividadeSchema.parse(aplicacao.conteudo)
+  const { questoes, discursivas } = conteudoDeAtividadeSchema.parse(aplicacao.conteudo)
   const doArtefato = gabaritoDoArtefato(questoes)
   const efetivo = gabaritoEfetivo(doArtefato, await new GabaritoRepository(tx).registrosDaAplicacao(aplicacao.id))
   const { pendente, aprovado } = await correcoes.lotesVigentes(aplicacao.id)
@@ -152,12 +152,20 @@ async function corrigirOuSubstituir(tx: DatabaseTransaction, aplicacao: Aplicaca
   const antes = pendente?.criadaEm ?? (await correcoes.agora())
   const historico = await historicoDosAlunos(correcoes, respostas, aplicacao, antes)
   const questoesNoEfetivo = comOGabarito(questoes, efetivo)
-  // Quem escreveu alguma discursiva (RF14). A atividade sem discursiva não tem linha nenhuma, e a prova em branco segue sendo a das objetivas.
-  const escreveram = await new EncerramentoDaProvaRepository(tx).alunosComDiscursivaEscrita(aplicacao.id)
-  const novas = novasCorrecoes(questoesNoEfetivo, respostas, historico, escreveram)
+  const novas = novasCorrecoes(questoesNoEfetivo, respostas, historico, await discursivasEmBrancoDe(tx, aplicacao, discursivas !== undefined))
   if (pendente !== undefined) await correcoes.recalcularLote(pendente.id, aplicacao.id, efetivo, novas)
   else await correcoes.createLote(aplicacao, novas, { gabarito: efetivo, ...(aprovado === undefined ? {} : { substituiId: aprovado.id }) })
   return 'recorrigida'
+}
+
+/**
+ * De quem as discursivas ficaram em branco (RF14). A atividade sem discursiva não tem linha nenhuma, e a prova em branco segue sendo a das objetivas. **No papel com discursiva, de ninguém**: o texto não entra no sistema, não se sabe se ela
+ * ficou em branco, e nenhum aluno é destacado como em branco (assistente-e-papel-na-discursiva, Tech Spec §5, item 4).
+ */
+async function discursivasEmBrancoDe(tx: DatabaseTransaction, aplicacao: AplicacaoTravada, temDiscursiva: boolean): Promise<(alunoId: string) => boolean> {
+  if (aplicacao.modo === 'papel_foto' && temDiscursiva) return () => false
+  const escreveram = await new EncerramentoDaProvaRepository(tx).alunosComDiscursivaEscrita(aplicacao.id)
+  return (alunoId) => !escreveram.has(alunoId)
 }
 
 /** O histórico aprovado de cada aluno que respondeu, somado, no corte `antes` e sem a própria aplicação (o mesmo corte do cálculo e da abertura do destaque). */
@@ -170,16 +178,16 @@ async function historicoDosAlunos(correcoes: CorrecaoDeObjetivaRepository, respo
   return historico
 }
 
-/** A conta e os destaques de cada aluno, no gabarito em que o lote vai ser (ou foi) corrigido. `escreveramDiscursiva` diz quem tem texto em alguma discursiva: só quem não tem pode ser prova em branco. */
+/** A conta e os destaques de cada aluno, no gabarito em que o lote vai ser (ou foi) corrigido. `discursivasEmBranco` diz de quem as discursivas ficaram em branco, ou não há discursiva: só esse pode ser prova em branco. */
 function novasCorrecoes(
   questoesNoEfetivo: readonly QuestaoObjetiva[],
   respostas: ReadonlyMap<string, RespostasDaTentativa>,
   historico: ReadonlyMap<string, HistoricoAprovado>,
-  escreveramDiscursiva: ReadonlySet<string>,
+  discursivasEmBranco: (alunoId: string) => boolean,
 ): NovaCorrecao[] {
   return [...respostas].map(([alunoId, marcadas]) => {
     const correcao = corrigirTentativa(questoesNoEfetivo, marcadas)
-    return { alunoId, ...correcao, destaques: destaquesDaTentativa({ questoes: questoesNoEfetivo, respostas: marcadas, correcao, historico: historico.get(alunoId), discursivasEmBranco: !escreveramDiscursiva.has(alunoId) }) }
+    return { alunoId, ...correcao, destaques: destaquesDaTentativa({ questoes: questoesNoEfetivo, respostas: marcadas, correcao, historico: historico.get(alunoId), discursivasEmBranco: discursivasEmBranco(alunoId) }) }
   })
 }
 
