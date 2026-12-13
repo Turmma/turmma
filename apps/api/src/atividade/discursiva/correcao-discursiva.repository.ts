@@ -192,6 +192,33 @@ export class CorrecaoDiscursivaRepository {
       .orderBy(asc(correcaoDiscursiva.alunoId), sql`${correcaoDiscursiva.versao} desc`)
   }
 
+  /**
+   * A versão mais nova da correção de um aluno em cada discursiva da aplicação (o que a tela "Lançar as discursivas" mostra; assistente-e-papel-na-discursiva, 7.0), pelo prefixo (escola, aplicação, aluno) do índice único. O número sem versão não
+   * volta. Não confere quem pede: o service chama depois de achar a aplicação no alcance e o aluno no lote.
+   */
+  async correcoesDoAluno(id: string, alunoId: string): Promise<(CorrecaoLida & { readonly numero: number })[]> {
+    return this.banco
+      .selectDistinctOn([correcaoDiscursiva.numero], {
+        numero: correcaoDiscursiva.numero,
+        alunoId: correcaoDiscursiva.alunoId,
+        versao: correcaoDiscursiva.versao,
+        niveis: correcaoDiscursiva.niveis,
+        devolutiva: correcaoDiscursiva.devolutiva,
+        corrigidaEm: correcaoDiscursiva.corrigidaEm,
+        aprovadaEm: correcaoDiscursiva.aprovadaEm,
+      })
+      .from(correcaoDiscursiva)
+      .where(
+        and(
+          eq(correcaoDiscursiva.escolaId, requireEscolaId()),
+          eq(correcaoDiscursiva.anoLetivoId, requireAnoEmCurso()),
+          eq(correcaoDiscursiva.atividadeAplicadaId, id),
+          eq(correcaoDiscursiva.alunoId, alunoId),
+        ),
+      )
+      .orderBy(asc(correcaoDiscursiva.numero), sql`${correcaoDiscursiva.versao} desc`)
+  }
+
   /** A versão mais nova da correção de **um** aluno nesta discursiva. Não confere quem pede: o service chama depois de achar a aplicação no alcance. */
   async correcaoDe(id: string, alunoId: string, numero: number): Promise<CorrecaoLida | undefined> {
     const [linha] = await this.banco

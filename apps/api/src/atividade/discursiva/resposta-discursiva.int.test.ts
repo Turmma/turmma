@@ -246,6 +246,20 @@ describe('o aluno grava o texto da discursiva', () => {
     })
   })
 
+  describe('a mista no papel', () => {
+    it('o aluno com tentativa (folha lida) escreve a discursiva 4, antes e depois de encerrar: o mesmo `404`, e nada é gravado', async () => {
+      const noPapel = await aplicar({ modo: 'papel_foto', versoes: 1, janela: janelaAberta() }, true)
+      const marcas = [1, 2, 3].map((posicao) => ({ posicao, marca: 'branco' }))
+      expect((await rotas.pedir(a.professora, 'PUT', `/v1/atividades-aplicadas/${noPapel}/papel/alunos/${ana.usuarioId}/respostas`, { marcas })).status).toBe(204)
+      expect(await tentativaDe(noPapel, ana)).toBeDefined()
+
+      expect(erro(await rotas.escrever(ana, noPapel, 4, 'Texto sintético no papel', 1))).toEqual(NAO_ENCONTRADO)
+      expect((await rotas.encerrar(a.professora, noPapel)).status).toBe(200)
+      expect(erro(await rotas.escrever(ana, noPapel, 4, 'Texto sintético no papel', 1))).toEqual(NAO_ENCONTRADO)
+      expect(await textosDe(noPapel, ana)).toEqual([])
+    })
+  })
+
   describe('as corridas, com a ordem forçada', () => {
     it.each([
       [7, 5],

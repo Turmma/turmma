@@ -4,9 +4,10 @@ import { conteudoDeAtividadeSchema } from '@educa/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { MedidorDeTeste } from '../../../../../tools/testes/metricas.ts'
 import { subirApi, type TestApi, type RespostaHttp } from '../../../test/test-api.js'
-import { alunosComSessao, conteudoDeTeste, criarAtividade, rotasDaAtividade, type RotasDaAtividade } from '../../../test/atividade.fixture.js'
+import { alunosComSessao, aplicarAtividade, conteudoDeTeste, criarAtividade, encerrarAtividade, rotasDaAtividade, type RotasDaAtividade } from '../../../test/atividade.fixture.js'
 import { montarEscolaComAssistente, vincularProfessor, type EscolaComAssistente } from '../../../test/escola-assistente.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../../test/sessao.fixture.js'
+import { CorrecaoDiscursivaRepository } from '../discursiva/correcao-discursiva.repository.js'
 import { TEST_APP_OPTIONS } from '../../../test/test-config.js'
 import { novoCodigoDaFolha } from './codigo-da-folha.js'
 import { FolhasRepository } from './folhas.repository.js'
@@ -648,6 +649,140 @@ describe('o isolamento das folhas da prova no papel', () => {
         const fora = await runInContext(fazer(), async () => ({ prova: await repositorio().prova(idA), alunos: await repositorio().alunosParaImprimir(idA), um: await repositorio().alunosParaImprimir(idA, ana.usuarioId) }))
         expect([nome, fora]).toEqual([nome, { prova: undefined, alunos: [], um: [] }])
       }
+    })
+  })
+
+  describe('o lançamento das discursivas (assistente-e-papel-na-discursiva, 7.0)', () => {
+    const DISCURSIVA = {
+      formato: 'discursiva',
+      enunciado: 'Enunciado sintético do isolamento.',
+      habilidade: null,
+      limiteDeCaracteres: 800,
+      rubrica: { criterios: [{ nome: 'Argumentação', niveis: [{ nome: 'Ausente', descricao: 'Sem argumento sintético.' }, { nome: 'Presente', descricao: 'Com argumento sintético.' }] }] },
+    }
+    let presente: TestSessao
+    let faltou: TestSessao
+    let deOutraAplicacao: TestSessao
+    let presenteDaB: TestSessao
+    let encerradaA: string
+    let encerradaB: string
+
+    /** A aplicação no papel encerrada, com três objetivas (1 a 3), a discursiva 4 e os presentes dados. */
+    async function encerradaNoPapel(escola: EscolaComAssistente, presentes: readonly TestSessao[], antesDeEncerrar: () => Promise<unknown> = () => Promise.resolve()): Promise<string> {
+      const titulo = `Mista sintética ${randomUUID()}`
+      const conteudo = conteudoDeAtividadeSchema.parse({ ...conteudoDeTeste(escola.materialId, titulo, [0, 1, 2]), discursivas: [DISCURSIVA] })
+      const abre = new Date(Date.now() + 24 * 60 * MIN)
+      const id = await aplicarAtividade(rotas, escola.professora, await criarAtividade(bancada, escola, { turmaId: escola.turma, conteudo }), escola.turma, true, {
+        modo: 'papel_foto',
+        versoes: 1,
+        janela: { abreEm: abre.toISOString(), fechaEm: new Date(abre.getTime() + 90 * MIN).toISOString() },
+        embaralhar: { questoes: false, alternativas: false },
+      })
+      const marcas = [1, 2, 3].map((posicao) => ({ posicao, marca: 'branco' }))
+      for (const aluno of presentes) expect((await rotas.pedir(escola.professora, 'PUT', `/v1/atividades-aplicadas/${id}/papel/alunos/${aluno.usuarioId}/respostas`, { marcas })).status).toBe(204)
+      await antesDeEncerrar()
+      await encerrarAtividade(rotas, escola.professora, id)
+      return id
+    }
+
+    const caminho = (id: string, alunoId: string): string => `/v1/atividades-aplicadas/${id}/papel/alunos/${alunoId}/discursivas`
+    const CORPO = { niveis: [1], devolutiva: null }
+    const asDuasRotas = async (sessao: TestSessao, id: string, alunoId: string, corpo: unknown = CORPO) => [
+      erro(await rotas.pedir(sessao, 'GET', caminho(id, alunoId))),
+      erro(await rotas.pedir(sessao, 'PUT', `${caminho(id, alunoId)}/4`, corpo)),
+    ]
+    const NAS_DUAS = [NAO_ENCONTRADO, NAO_ENCONTRADO]
+    const lancamentosDe = (id: string) => sql<{ aluno_id: string }>('select aluno_id from correcao_discursiva where atividade_aplicada_id = $1 order by aluno_id', [id])
+
+    beforeAll(async () => {
+      ;[presente, faltou, deOutraAplicacao] = (await alunosComSessao(bancada, a, a.turma, ['Aluna Sintética Presente', 'Aluno Sintético Que Faltou', 'Aluna Sintética De Outra Aplicação'])) as [TestSessao, TestSessao, TestSessao]
+      ;[presenteDaB] = (await alunosComSessao(bancada, b, b.turma, ['Aluna Sintética Presente Da B'])) as [TestSessao]
+      encerradaA = await encerradaNoPapel(a, [presente])
+      encerradaB = await encerradaNoPapel(b, [presenteDaB])
+      await encerradaNoPapel(a, [deOutraAplicacao])
+    })
+
+    it('a aplicação da escola B, com o aluno dela, no contexto da A: o `404` do inexistente no `GET` e no `PUT`, e nada é gravado', async () => {
+      expect(await asDuasRotas(a.professora, encerradaB, presenteDaB.usuarioId)).toEqual(NAS_DUAS)
+      expect(await asDuasRotas(a.professora, randomUUID(), presenteDaB.usuarioId)).toEqual(NAS_DUAS)
+      expect(await lancamentosDe(encerradaB)).toEqual([])
+    })
+
+    it('sem vínculo na turma, com o vínculo encerrado nela e aberto noutra, noutra disciplina, a colega de outra turma, a coordenação, o aluno e a professora da B: o `404` nas duas rotas, e nada é gravado', async () => {
+      const semVinculo = await bancada.sessao(a.escolaId, 'professor')
+      const encerradoNela = await bancada.sessao(a.escolaId, 'professor')
+      await vincularProfessor(bancada, a, encerradoNela.usuarioId, a.turma, a.quimica)
+      await sql(`update vinculo set estado = 'encerrado', motivo_encerramento = 'desligamento', encerrado_em = now() where escola_id = $1 and usuario_id = $2 and turma_id = $3`, [a.escolaId, encerradoNela.usuarioId, a.turma])
+      await vincularProfessor(bancada, a, encerradoNela.usuarioId, a.outraTurma, a.quimica)
+      for (const [nome, sessao] of [
+        ['sem vínculo', semVinculo],
+        ['vínculo encerrado nela e aberto noutra', encerradoNela],
+        ['na turma só com Física, numa prova de Química', a.deFisica],
+        ['professora de Química da outra turma', a.colega],
+        ['a coordenação', a.coordenacao],
+        ['a aluna', presente],
+        ['a professora da B', b.professora],
+      ] as const) {
+        expect([nome, await asDuasRotas(sessao, encerradaA, presente.usuarioId)]).toEqual([nome, NAS_DUAS])
+      }
+      expect(await lancamentosDe(encerradaA)).toEqual([])
+    })
+
+    it('escola sem ano letivo em curso (a virada com a prova encerrada): `404` nas duas rotas, nada gravado', async () => {
+      const situacao = (await sql<{ situacao: string }>('select situacao from ano_letivo where id = $1', [a.anoLetivoId]))[0]?.situacao
+      await sql("update ano_letivo set situacao = 'encerrado' where id = $1", [a.anoLetivoId])
+      try {
+        expect(await asDuasRotas(a.professora, encerradaA, presente.usuarioId)).toEqual(NAS_DUAS)
+      } finally {
+        await sql('update ano_letivo set situacao = $2 where id = $1', [a.anoLetivoId, situacao])
+      }
+      expect(await lancamentosDe(encerradaA)).toEqual([])
+    })
+
+    it('o aluno da B, o de outra turma, o de outra aplicação da mesma turma, o que faltou, a professora e o inexistente: o mesmo `404`; e o id, o aluno ou o `numero` fora do formato também', async () => {
+      for (const [nome, alunoId] of [
+        ['da escola B', presenteDaB.usuarioId],
+        ['de outra turma', doC.usuarioId],
+        ['de outra aplicação', deOutraAplicacao.usuarioId],
+        ['faltou', faltou.usuarioId],
+        ['a professora', a.professora.usuarioId],
+        ['inexistente', randomUUID()],
+        ['fora do formato', 'nao-e-um-uuid'],
+      ] as const) {
+        expect([nome, await asDuasRotas(a.professora, encerradaA, alunoId)]).toEqual([nome, NAS_DUAS])
+      }
+      expect(await asDuasRotas(a.professora, 'nao-e-um-uuid', presente.usuarioId)).toEqual(NAS_DUAS)
+      expect(erro(await rotas.pedir(a.professora, 'PUT', `${caminho(encerradaA, presente.usuarioId)}/quatro`, CORPO))).toEqual(NAO_ENCONTRADO)
+      expect(await lancamentosDe(encerradaA)).toEqual([])
+    })
+
+    it('o corpo com `escolaId`, `alunoId` ou `texto` é `ENTRADA_INVALIDA`, e nada é gravado', async () => {
+      for (const campo of [{ escolaId: b.escolaId }, { alunoId: presenteDaB.usuarioId }, { texto: 'Resposta sintética.' }]) {
+        const resposta = await rotas.pedir(a.professora, 'PUT', `${caminho(encerradaA, presente.usuarioId)}/4`, { ...CORPO, ...campo })
+        expect([Object.keys(campo)[0], erro(resposta)]).toEqual([Object.keys(campo)[0], { status: 400, codigo: 'ENTRADA_INVALIDA' }])
+      }
+      expect(await lancamentosDe(encerradaA)).toEqual([])
+    })
+
+    it('o transferido depois da prova (vínculo encerrado na turma, aberto noutra) é lido e lançado: vale a tentativa dele nesta aplicação', async () => {
+      const [transferida] = (await alunosComSessao(bancada, a, a.turma, ['Aluna Sintética Transferida Do Lançamento'])) as [TestSessao]
+      const id = await encerradaNoPapel(a, [transferida], async () => {
+        await sql(`update vinculo set estado = 'encerrado', motivo_encerramento = 'desligamento', encerrado_em = now() where escola_id = $1 and usuario_id = $2 and turma_id = $3`, [a.escolaId, transferida.usuarioId, a.turma])
+        await sql(`insert into vinculo (escola_id, ano_letivo_id, usuario_id, turma_id, papel, estado, criado_por, decidido_em) values ($1, $2, $3, $4, 'aluno', 'confirmado', $5, now())`, [a.escolaId, a.anoLetivoId, transferida.usuarioId, a.outraTurma, a.coordenacao.usuarioId])
+      })
+      expect((await rotas.pedir(a.professora, 'GET', caminho(id, transferida.usuarioId))).status).toBe(200)
+      expect((await rotas.pedir(a.professora, 'PUT', `${caminho(id, transferida.usuarioId)}/4`, CORPO)).status).toBe(200)
+      expect(await lancamentosDe(id)).toEqual([{ aluno_id: transferida.usuarioId }])
+    })
+
+    it('o repository, sozinho: o lançamento de um aluno não volta no contexto de outra escola nem no de outro ano; no da A volta', async () => {
+      const id = await encerradaNoPapel(a, [presente])
+      expect((await rotas.pedir(a.professora, 'PUT', `${caminho(id, presente.usuarioId)}/4`, CORPO)).status).toBe(200)
+      const ler = (dentroDe: RequestContext) => runInContext(dentroDe, async () => (await new CorrecaoDiscursivaRepository(bancada.banco).correcoesDoAluno(id, presente.usuarioId)).map((correcao) => correcao.numero))
+
+      expect(await ler(contexto(a, a.professora))).toEqual([4])
+      expect(await ler({ ...contexto(b, b.professora), anoLetivoId: a.anoLetivoId })).toEqual([])
+      expect(await ler({ ...contexto(a, a.professora), anoLetivoId: b.anoLetivoId })).toEqual([])
     })
   })
 })

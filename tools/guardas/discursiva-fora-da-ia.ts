@@ -11,8 +11,9 @@ import ts from 'typescript'
  * `apps/api/src/atividade/discursiva/`; (2) o nome de uma das duas tabelas importado ou exportado, desestruturado ou lido como propriedade, também pelo barril `@educa/core`; (3) o nome
  * da tabela em SQL, dentro de um texto ou de um modelo de texto. O nome de **ação de auditoria** (`correcao_discursiva.reaberta`: o texto inteiro é `tabela.verbo`) não é SQL.
  *
- * **Os permitidos** são os da Tech Spec: a pasta da discursiva, o módulo que a liga, `correcao/` e `minha-atividade/` da API, `packages/core/src/atividade/`, o titular, a retenção, o ciclo de vida, o schema,
- * a classificação de privacidade, o barril do core, o teste e o processador do worker que **não** importa a IA. O processador de IA do worker é o que importa, de `@educa/core`, um nome
+ * **Os permitidos** são os da Tech Spec: a pasta da discursiva, o módulo que a liga, `correcao/`, `minha-atividade/` e `prova-no-papel/` da API, `packages/core/src/atividade/`, o titular, a retenção, o ciclo de vida, o schema,
+ * a classificação de privacidade, o barril do core, o teste e o processador do worker que **não** importa a IA. A pasta da prova no papel é permitida **sem a IA**: a prova no papel é sem IA (D83), e o arquivo dela que a importa é acusado,
+ * com ou sem a tabela. O processador de IA do worker é o que importa, de `@educa/core`, um nome
  * que o barril exporta de `./ia/`: ele não está entre os permitidos. A guarda falha quando o alvo some (a tabela renomeada, a pasta movida, o barril sem exportar a IA).
  *
  * **O limite declarado:** a tabela alcançada por um apelido (`const t = core['respostaDiscursiva' + '']`, ou um objeto que a recebe com outro nome) passa; quem a pega é a revisão.
@@ -25,6 +26,7 @@ export const PASTA_DA_DISCURSIVA = 'apps/api/src/atividade/discursiva/'
 export const CAMINHO_DO_SCHEMA = 'packages/core/src/db/schema/discursiva.ts'
 export const CAMINHO_DO_BARRIL = 'packages/core/src/index.ts'
 export const PASTA_DOS_PROCESSADORES = 'apps/worker/src/processors/'
+export const PASTA_DO_PAPEL = 'apps/api/src/atividade/prova-no-papel/'
 
 /** A Tech Spec §7b(a): quem alcança as tabelas. O que não está aqui, e não é teste, não as alcança. */
 export const PERMITIDOS: readonly string[] = [
@@ -33,6 +35,8 @@ export const PERMITIDOS: readonly string[] = [
   'apps/api/src/atividade/atividade.module.ts',
   'apps/api/src/atividade/correcao/',
   'apps/api/src/atividade/minha-atividade/',
+  // O lançamento das discursivas do papel usa o mesmo núcleo da correção (assistente-e-papel-na-discursiva, 7.0): o texto do aluno nem entra no sistema.
+  PASTA_DO_PAPEL,
   'packages/core/src/atividade/',
   'packages/core/src/titular/',
   'packages/core/src/retencao/',
@@ -75,16 +79,30 @@ export function nomesDaIaNoBarril(barril: string): Set<string> {
 /** Casa o pacote exato do núcleo e recusa os subcaminhos dele. */
 const DO_CORE = /^@educa\/core$/u
 
-/** O arquivo de `apps/worker/src/processors/` que importa do `@educa/core` um nome da IA (ou um módulo de `/ia/`): é processador de IA, e não é permitido. */
-function importaAIa(arquivo: ArquivoLido, nomesDaIa: ReadonlySet<string>): boolean {
-  if (!arquivo.caminho.startsWith(PASTA_DOS_PROCESSADORES) || ehTeste(arquivo.caminho)) return false
-  return arvoreDe(arquivo).statements.some((no) => {
+/** O `import` que traz a IA: um módulo de `/ia/`, ou do `@educa/core` um nome que o barril exporta de `./ia/`. */
+function importacaoDaIa(fonte: ts.SourceFile, nomesDaIa: ReadonlySet<string>): ts.Statement | undefined {
+  return fonte.statements.find((no) => {
     if (!ts.isImportDeclaration(no) || !ts.isStringLiteral(no.moduleSpecifier)) return false
     if (/(?:^|\/)ia\//u.test(no.moduleSpecifier.text)) return true
     if (!DO_CORE.test(no.moduleSpecifier.text)) return false
     const ligacoes = no.importClause?.namedBindings
     return ligacoes !== undefined && ts.isNamedImports(ligacoes) && ligacoes.elements.some((elemento) => nomesDaIa.has((elemento.propertyName ?? elemento.name).text))
   })
+}
+
+/** O arquivo de `apps/worker/src/processors/` que importa a IA: é processador de IA, e não é permitido. */
+function importaAIa(arquivo: ArquivoLido, nomesDaIa: ReadonlySet<string>): boolean {
+  if (!arquivo.caminho.startsWith(PASTA_DOS_PROCESSADORES) || ehTeste(arquivo.caminho)) return false
+  return importacaoDaIa(arvoreDe(arquivo), nomesDaIa) !== undefined
+}
+
+/** A exceção da pasta da prova no papel vale sem a IA (D83): o arquivo dela que a importa é acusado, na linha do `import`. */
+function violacoesDaIaNoPapel(arquivo: ArquivoLido, nomesDaIa: ReadonlySet<string>): Violacao[] {
+  if (!arquivo.caminho.startsWith(PASTA_DO_PAPEL) || ehTeste(arquivo.caminho)) return []
+  const fonte = arvoreDe(arquivo)
+  const importacao = importacaoDaIa(fonte, nomesDaIa)
+  if (importacao === undefined) return []
+  return [{ onde: `${arquivo.caminho}:${String(fonte.getLineAndCharacterOfPosition(importacao.getStart(fonte)).line + 1)}`, motivo: 'importa a IA na pasta da prova no papel' }]
 }
 
 /** Os processadores de IA do worker, pelo que importam do core: a lista que o teste confere (nenhum alcança as tabelas). */
@@ -184,9 +202,9 @@ function violacoesDoArquivo(arquivo: ArquivoLido): Violacao[] {
   return achadas
 }
 
-/** O que cada arquivo fora dos permitidos faz com as tabelas, como `caminho:linha` e o motivo. */
+/** O que cada arquivo fora dos permitidos faz com as tabelas, e a IA importada na pasta da prova no papel, como `caminho:linha` e o motivo. */
 export function violacoesDaDiscursiva(arquivos: readonly ArquivoLido[], nomesDaIa: ReadonlySet<string>): Violacao[] {
-  return arquivos.filter((arquivo) => !ehPermitido(arquivo, nomesDaIa)).flatMap(violacoesDoArquivo)
+  return arquivos.flatMap((arquivo) => [...violacoesDaIaNoPapel(arquivo, nomesDaIa), ...(ehPermitido(arquivo, nomesDaIa) ? [] : violacoesDoArquivo(arquivo))])
 }
 
 function arquivoCumpre(raiz: string, caminho: string, cumpre: (texto: string) => boolean): boolean {

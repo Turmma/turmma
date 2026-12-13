@@ -400,6 +400,26 @@ describe('contratos de saída: nenhuma resposta traz credencial, segredo ou iden
     expect(shared.reimpressaoResponseSchema.safeParse({ codigo: '0123456789AB', versao: 2 }).success).toBe(false)
   })
 
+  it('assistente-e-papel-na-discursiva 7.0: o lançamento do papel leva o nome do aluno, a questão do professor e a correção, e nenhum texto de aluno, `ref`, semente, matrícula, nota nem total', () => {
+    expect(camposDoEsquema(shared.discursivasDoAlunoNoPapelResponseSchema).filter((campo) => !campo.startsWith('discursivas[].questao'))).toEqual([
+      'aluno',
+      'aluno.id',
+      'aluno.nome',
+      'discursivas',
+      'discursivas[].numero',
+      'discursivas[].correcao',
+      'discursivas[].correcao.niveis',
+      'discursivas[].correcao.devolutiva',
+      'discursivas[].correcao.aprovada',
+      'discursivas[].correcao.versao',
+    ])
+    expect(camposDoEsquema(shared.correcaoDaDiscursivaNoPapelSchema)).toEqual(['niveis', 'devolutiva', 'aprovada', 'versao'])
+    for (const [nome, esquema] of [['discursivasDoAlunoNoPapelResponseSchema', shared.discursivasDoAlunoNoPapelResponseSchema], ['correcaoDaDiscursivaNoPapelSchema', shared.correcaoDaDiscursivaNoPapelSchema]] as const) {
+      expect(problemasDoContrato(nome, esquema)).toEqual([])
+      expect(camposDoEsquema(esquema).filter((campo) => /(^|\.)(texto|ref|semente|matricula|nota|total|corrigidaPor)$/i.test(campo))).toEqual([])
+    }
+  })
+
   it('prova-no-papel 5.0: a leitura devolve só o `alunoId`, e o `409` leva as marcas na posição do caderno, sem versão, ordem, gabarito, explicação, origem nem numeração original (D83)', () => {
     expect(esquemasDeResposta.map(([nome]) => nome)).toEqual(expect.arrayContaining(['leituraResponseSchema', 'leituraDiferenteResponseSchema']))
     expect(camposDoEsquema(shared.leituraResponseSchema)).toEqual(['alunoId'])

@@ -47,11 +47,11 @@
   - [x] 6.2 O encerramento leva ao lote só quem tem tentativa
   - [x] 6.3 Testes, com as três corridas em ordem forçada
 
-- [ ] **7.0 — O professor lança, por aluno, o nível e a devolutiva das discursivas do papel**
-  - [ ] 7.1 O núcleo do `corrigir` extraído, com o aluno pelo id, `cega = false` e `niveis` nulo como em branco; o caminho online segue igual
-  - [ ] 7.2 As duas rotas, só na encerrada, aluno do lote e número de discursiva; o resto é o `404`
-  - [ ] 7.3 A guarda aceita `prova-no-papel/` importando `atividade/discursiva/`
-  - [ ] 7.4 Testes
+- [x] **7.0 — O professor lança, por aluno, o nível e a devolutiva das discursivas do papel**
+  - [x] 7.1 O núcleo do `corrigir` extraído, com o aluno pelo id, `cega = false` e `niveis` nulo como em branco; o caminho online segue igual
+  - [x] 7.2 As duas rotas, só na encerrada, aluno do lote e número de discursiva; o resto é o `404`
+  - [x] 7.3 A guarda aceita `prova-no-papel/` importando `atividade/discursiva/`
+  - [x] 7.4 Testes
 
 - [ ] **8.0 — Aprovar o papel com as discursivas lançadas, e o aluno lê o resultado**
   - [ ] 8.1 As pendentes e o `apresentado` com o ramo do papel (§5.4)

@@ -87,6 +87,7 @@ describe('os permitidos passam com as três formas', () => {
     'apps/api/src/atividade/atividade.module.ts',
     'apps/api/src/atividade/correcao/correcao.repository.ts',
     'apps/api/src/atividade/minha-atividade/minha-atividade.repository.ts',
+    'apps/api/src/atividade/prova-no-papel/discursivas-do-papel.service.ts',
     'packages/core/src/atividade/encerramento.repository.ts',
     'packages/core/src/titular/leitura-do-titular.ts',
     'packages/core/src/retencao/expurgo.ts',
@@ -106,6 +107,26 @@ describe('os permitidos passam com as três formas', () => {
 
   it('a pasta vizinha de um permitido não é permitida: o permitido casa pelo caminho, e não pelo nome da pasta', () => {
     expect(onde([fixtureEm('import-da-tabela.ts', 'apps/api/src/atividade/correcao-do-papel/x.ts'), fixtureEm('sql-cru.ts', 'apps/api/src/outro/atividade/correcao/x.ts')]).length).toBe(2)
+  })
+})
+
+describe('a exceção do papel é só a pasta dele', () => {
+  it('o artefato, as ferramentas dele e uma pasta de nome parecido com o do papel seguem acusados', () => {
+    const fora = ['apps/api/src/artefato/ferramentas.service.ts', 'apps/api/src/artefato/artefato.service.ts', 'apps/api/src/atividade/prova-no-papel-ia/sugerir.ts']
+    for (const caminho of fora) expect(onde([fixtureEm('import-da-pasta.ts', caminho)]), caminho).toEqual([`${caminho}:1`])
+  })
+
+  const NO_PAPEL = 'apps/api/src/atividade/prova-no-papel/sugerir.ts'
+
+  it.each([
+    ['o nome da IA pelo barril', "import { LLMError } from '@educa/core'"],
+    ['o módulo de ia/ por caminho relativo', "import { sugerir } from '../../ia/sugerir.js'"],
+  ])('na pasta do papel, %s é acusado, mesmo sem tabela, na linha do `import`', (_forma, importacao) => {
+    expect(onde([{ caminho: NO_PAPEL, texto: `// lançamento\n${importacao}\n` }])).toEqual([`${NO_PAPEL}:2`])
+  })
+
+  it('na pasta do papel, o que não é da IA passa, com a tabela; e o teste dela pode importar a IA', () => {
+    expect(onde([fixtureEm('processador-de-expurgo.ts', NO_PAPEL), fixtureEm('processador-de-ia.ts', 'apps/api/src/atividade/prova-no-papel/x.int.test.ts')])).toEqual([])
   })
 })
 
