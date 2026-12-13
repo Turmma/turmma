@@ -1,7 +1,7 @@
 # Estado da execução — assistente-e-papel-na-discursiva
 
 ## Agora
-- **Espero:** a hora do aviso da lista de tarefas: a construção começa às 02:33 de 13/12 (aviso da D79), sem palavra do Joaquim no meu terminal nem no do Arquiteto. 14 tarefas, revisão da spec APROVADA na rodada 4 (`f1cffc59`), tarefas em `5f292596`. A primeira é a 1.0 (tronco, grande), na L1; depois Assistente 2–4, papel 5–8, telas 9–13 e a 14 ao lado.
+- **Espero:** o `RELATÓRIO` do `Implementador` (L1, tarefa 1.0, tronco, porte grande, 1ª tentativa, partida às 02:3x de 13/12, sessão nova do par). As outras 13 esperam a 1.0. A construção começou pela hora do aviso (02:33), sem palavra do Joaquim.
 - **Devo ainda:** nada da retro: o `retro.md` já estava na branch.
 - **Base:** `spec/assistente-e-papel-na-discursiva` em `5f292596` (tarefas; antes `f1cffc59`, revisão da spec; `56e5fda6`, resposta do Joaquim às paradas; `1ab74f36`, Tech Spec)
 
