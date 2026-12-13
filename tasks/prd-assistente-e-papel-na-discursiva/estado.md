@@ -1,8 +1,8 @@
 # Estado da execução — assistente-e-papel-na-discursiva
 
 ## Agora
-- **Espero:** o `RELATÓRIO` do `Arquiteto`, pedido às 12/12 16:4x a partir da fase `sem-techspec` (PRD já aprovado). Ele para nas perguntas da Tech Spec, e antes do `criar-tasks` enquanto o `retro.md` da discursiva-e-redacao não estiver na branch. A retro da discursiva-e-redacao corre no térreo, com o `Arquiteto 2` (D86).
-- **Devo ainda:** com o `RELATÓRIO` da retro e o commit dela na `develop`, `git -C <andar> merge develop` e push, com o andar limpo, e então pedir ao `Arquiteto` a fase `sem-tarefas`; as propostas de código de processo que a retro mandar ao `TODO.md` partem como correção antes da primeira tarefa. Na `develop`, a entrada do pouso da F6c em "Esperando o Joaquim" (`tasks/prd-discursiva-e-redacao/estado.md`) foi respondida: (a), o Joaquim, em 12/12, pousada em `40410874`, esteira da `develop` verde (49014008348).
+- **Espero:** o `RELATÓRIO` do `Arquiteto` (Tech Spec, revisão da spec e tarefas); ele estava nas perguntas da Tech Spec ao Joaquim desde 12/12 ~17:0x. A retro da discursiva-e-redacao chegou (`66b5985e` na `develop`, A1–A6 e M1 aceitas, nenhuma proposta ao `TODO.md`) e foi trazida para a spec pelo merge da `develop` (12/12 17:2x), só `.md`. Vigia desligada desde 17:13, enquanto o Arquiteto espera o Joaquim.
+- **Devo ainda:** com o `RELATÓRIO` do Arquiteto parado antes do `criar-tasks` (se parar por esperar a retro), pedir a fase `sem-tarefas`: o `retro.md` já está na branch. O push da `develop` com o `66b5985e` espera a palavra do Joaquim ou o próximo pouso.
 - **Base:** `spec/assistente-e-papel-na-discursiva` em `40410874` (develop depois do pouso da F6c)
 
 ## Concluídas
