@@ -22,6 +22,7 @@ const PROVA: ProvaDosCadernos = {
       ordemDasAlternativas: [0, 1, 2, 3],
     }),
   ),
+  discursivas: 0,
 }
 const ORIGINAL: OrdemDaProva = { questoes: [1, 2, 3], alternativas: [[0, 1, 2, 3], [0, 1, 2, 3], [0, 1, 2, 3]] }
 const INVERTIDA: OrdemDaProva = { questoes: [3, 2, 1], alternativas: [[3, 2, 1, 0], [3, 2, 1, 0], [3, 2, 1, 0]] }
@@ -119,6 +120,32 @@ describe('o caderno de cada aluno (RF2)', () => {
     expect(lido).toContain('A) Alternativa 3d')
     expect(lido).toContain('D) Alternativa 3a')
     expect(normalizar(daAna ?? '')).toContain('A) Alternativa 1a')
+  })
+})
+
+describe('a prova com discursiva (assistente-e-papel-na-discursiva, 5.0; RF4)', () => {
+  const comDiscursivas = async (discursivas: number): Promise<string[]> => (await textoPorPagina((await generateCadernosEmPdf({ ...PROVA, discursivas }, [ana], ceder())).pdf)).map(normalizar)
+
+  it.each([
+    { discursivas: 1, frase: 'A questão 4 está na folha das discursivas.' },
+    { discursivas: 2, frase: 'As questões 4 e 5 estão na folha das discursivas.' },
+    { discursivas: 3, frase: 'As questões 4, 5 e 6 estão na folha das discursivas.' },
+  ])('o caderno aponta a folha com os números da prova: $discursivas discursiva(s)', async ({ discursivas, frase }) => {
+    const [caderno] = await comDiscursivas(discursivas)
+    expect(caderno).toContain(frase)
+  })
+
+  it('sem discursiva o caderno não fala em folha à parte', async () => {
+    const [caderno] = await comDiscursivas(0)
+    expect(caderno).not.toContain('folha das discursivas')
+  })
+
+  it('a folha de respostas segue só com as objetivas: três linhas, com duas discursivas na prova', async () => {
+    const paginas = await comDiscursivas(2)
+    expect(paginas).toHaveLength(2)
+    expect(paginas[1]).toContain('A A B B C C D D 1 2 3')
+    expect(paginas[1]).not.toMatch(/1 2 3 4/)
+    expect(paginas[1]).not.toContain('discursivas')
   })
 })
 

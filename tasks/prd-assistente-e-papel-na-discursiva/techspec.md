@@ -97,6 +97,12 @@ matriz não ganha célula: `discursivas.pdf` é `atividade_aplicada.imprimir`, o
      `correcao` pela entrega, as versões pela aplicação), cruzadas no service. No `apresentado`, `corrigidas` conta a
      versão mais nova com níveis, `emBranco` a com níveis nulos, e `cega` é falso.
 
+**A folha das discursivas, como a 5.0 a fez.** `CARACTERES_POR_PAUTA` é 70, com linhas de 8 mm (o limite de 800 vira 12
+linhas). A folha leva o aviso de IA quando um modelo escreveu o artefato, como o PDF dele e os cadernos; a atividade
+escrita à mão sai sem o aviso. As métricas `prova_papel.pdf.duracao`, `.atraso_event_loop` e `.recusa` ganham o atributo
+`documento` (`cadernos` ou `discursivas`). `distribuicao.ts` não muda: sem objetiva, `versoes: 2` já é recusada por
+`camposInvalidosDaProva`, porque 0 questões têm uma ordem só.
+
 ## 6. Isolamento
 
 No repository: vínculo confirmado (no `POST` e no comando); aplicação alcançada e aluno do lote; o material, na escola.

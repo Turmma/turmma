@@ -1,13 +1,14 @@
 # Estado da execução — assistente-e-papel-na-discursiva
 
 ## Agora
-- **Espero:** o `RELATÓRIO` do `Implementador` (L1, tarefa 1.0, tronco, porte grande, 1ª tentativa, partida às 02:3x de 13/12, sessão nova do par). As outras 13 esperam a 1.0. A construção começou pela hora do aviso (02:33), sem palavra do Joaquim.
+- **Espero:** o `RELATÓRIO` do `Implementador` (L1, tarefa 2.0, porte grande, 1ª tentativa, partida 03:39 de 13/12) e o do `Implementador 2` (L2, aberta agora, tarefa 5.0, porte grande, 1ª tentativa, partida 03:39). Sessões novas dos dois pares.
 - **Devo ainda:** nada da retro: o `retro.md` já estava na branch.
-- **Base:** `spec/assistente-e-papel-na-discursiva` em `5f292596` (tarefas; antes `f1cffc59`, revisão da spec; `56e5fda6`, resposta do Joaquim às paradas; `1ab74f36`, Tech Spec)
+- **Base:** `spec/assistente-e-papel-na-discursiva` em `31d9ca00` (encontro da 1.0; antes `5f292596`, tarefas)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
 |---|---|---|---|---|
+| 1.0 | `09f1ef90` | Sonnet 5.5 | 2 | `test-engineer` reprovou na 1ª, aprovou na 2ª; os demais aprovaram nas duas. Encontro passou (tipagem e lint); esteira verde em `13cf6a4` |
 
 ## Esperando o Joaquim
 ### 12/12 21:4x — F6f, revisão da spec (rodada 1, REPROVADA), duas paradas do `infra-guardian` — RESPONDIDAS

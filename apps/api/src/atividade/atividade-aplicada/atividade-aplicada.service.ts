@@ -73,11 +73,22 @@ export async function prepararOPapel(
 }
 
 /**
+ * A rubrica à vista e a correção cega, como a aplicação as grava. Só dizem respeito à discursiva: sem nenhuma, o pedido não as muda, e a aplicação fica com o padrão. No papel a correção cega fica `false`, porque o padrão do banco é `true`.
+ */
+function escolhasDaDiscursiva(pedido: AplicarAtividadeLido, comDiscursiva: boolean): { readonly mostrarRubrica?: boolean | undefined; readonly correcaoCega?: boolean | undefined } {
+  const noPapel = pedido.modo === 'papel_foto'
+  return {
+    ...(comDiscursiva ? { mostrarRubrica: pedido.mostrarRubrica, correcaoCega: pedido.correcaoCega } : {}),
+    ...(noPapel ? { correcaoCega: false } : {}),
+  }
+}
+
+/**
  * A atividade aplicada (MVP, A3; regra 70, item 3): aplicar, listar e encerrar, da professora com vínculo confirmado
  * na turma e na disciplina do artefato. A de outra turma, de outra disciplina, de outra escola e a inexistente
  * respondem o mesmo `NAO_ENCONTRADO` (regra 10, item 6).
  *
- * - **Atividade com discursiva** (discursiva-e-redacao; RF7, RF13): o professor escolhe se o aluno lê a rubrica e se a correção é cega, os dois ligados por padrão, e a prova no papel é `MODO_INVALIDO` até a F6f.
+ * - **Atividade com discursiva** (discursiva-e-redacao; RF7, RF13): o professor escolhe se o aluno lê a rubrica e se a correção é cega, os dois ligados por padrão. No papel (assistente-e-papel-na-discursiva, 5.0) a discursiva sai em folha à parte, com o nome nela: não há correção cega, o pedido que a liga é `ENTRADA_INVALIDA` e a aplicação grava `false`.
  * - **Aplicar é o ato humano que leva a saída da IA ao aluno**: fica com autor na linha e na auditoria
  *   (`atividade.aplicada`), na mesma transação. Só atividade objetiva se aplica, e a versão adaptada só com a entrega
  *   dela `aprovada`: o service recusa com erro tipado, e o gatilho do banco é a segunda barreira.
@@ -113,15 +124,13 @@ export class AtividadeAplicadaService {
       // O artefato fora do alcance e a turma sem vínculo na disciplina dele respondem igual: nenhum confirma o outro.
       if (alvo === undefined || !(await aplicacoes.canAplicarNaTurma(turmaId, alvo.disciplinaId))) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
       conferirArtefatoParaAplicar(alvo)
-      const comDiscursiva = alvo.discursivas > 0
-      // A folha do papel não tem onde escrever (até a F6f). Antes da conta das versões: na redação, sem objetiva nenhuma, ela responderia `ENTRADA_INVALIDA` sem dizer o porquê.
-      if (comDiscursiva && pedido.modo === 'papel_foto') throw new DomainException(ErrorCode.MODO_INVALIDO)
+      // No papel o nome do aluno está na folha: não há correção cega a ligar.
+      if (pedido.modo === 'papel_foto' && pedido.correcaoCega === true) throw new DomainException(ErrorCode.ENTRADA_INVALIDA)
       // No papel, versões são cadernos diferentes: mais versões que ordens distintas (n! só com as questões embaralhadas) é a mesma prova repetida, e o pedido não passa (Tech Spec §4 e §5, passo 1). É a conferência compartilhada da tela, agora com as questões do artefato lido com escopo (nunca as do corpo); sem campo, porque a conta depende delas. Fora do papel a chamada repete a do contrato (o `superRefine` do corpo) e não recusa nada a mais: não tire uma das duas, ou a conta da tela e a da API divergem.
       if (camposInvalidosDaProva({ ...pedido, questoes: alvo.questoes }).length > 0) throw new DomainException(ErrorCode.ENTRADA_INVALIDA)
       // O aluno do tempo adicional é da turma: o de outra turma, de outra escola e o inexistente respondem igual, e nada se grava.
       await this.#conferirAlunosDaTurma(aplicacoes, turmaId, pedido.tempoAdicional)
-      // A rubrica à vista e a correção cega só dizem respeito à discursiva: sem nenhuma, o pedido não as muda, e a aplicação fica com o padrão.
-      const escolhas = comDiscursiva ? { mostrarRubrica: pedido.mostrarRubrica, correcaoCega: pedido.correcaoCega } : {}
+      const escolhas = escolhasDaDiscursiva(pedido, alvo.discursivas > 0)
       const id = await aplicacoes.create({ turmaId, artefatoId, avaliativa: pedido.avaliativa, janela: pedido.janela, duracaoMin: pedido.duracaoMin, embaralhar: pedido.embaralhar, modo: pedido.modo, versoes: pedido.versoes, ...escolhas })
       await aplicacoes.saveTempoAdicional(id, pedido.tempoAdicional)
       if (pedido.modo === 'papel_foto') await prepararOPapel(aplicacoes, { id, alunoIds: await aplicacoes.alunosAtivosDaTurma(turmaId), questoes: alvo.questoes, versoes: versoesDoPapel(pedido.versoes), embaralhar: pedido.embaralhar }, this.sortear)

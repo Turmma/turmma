@@ -57,7 +57,7 @@ export interface ArtefatoParaAplicar {
   readonly entregaEstado: EstadoDeEntrega | null
   /** Quantas questões o artefato tem: as versões do caderno da prova no papel têm uma ordem de cada. */
   readonly questoes: number
-  /** Quantas discursivas (ou a redação) o artefato tem, ao lado das objetivas: com alguma, o papel é recusado e as escolhas da rubrica e da correção cega valem. */
+  /** Quantas discursivas (ou a redação) o artefato tem, ao lado das objetivas: com alguma, as escolhas da rubrica e da correção cega valem. */
   readonly discursivas: number
 }
 

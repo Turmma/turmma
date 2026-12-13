@@ -1,5 +1,5 @@
 import { runInContext, type RequestContext } from '@educa/core'
-import { atividadeAplicadaResponseSchema, codigoDaFolhaSchema, listaDeAtividadesAplicadasResponseSchema } from '@educa/shared'
+import { atividadeAplicadaResponseSchema, codigoDaFolhaSchema, conteudoDeAtividadeSchema, listaDeAtividadesAplicadasResponseSchema } from '@educa/shared'
 import { randomUUID } from 'node:crypto'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { MedidorDeTeste } from '../../../../../tools/testes/metricas.ts'
@@ -132,6 +132,41 @@ describe('aplicar a prova no papel', () => {
   afterAll(async () => {
     await api.app.close()
     await bancada.fechar()
+  })
+
+  describe('a prova com discursiva no papel (assistente-e-papel-na-discursiva, 5.0; RF4)', () => {
+    const RUBRICA = { criterios: [{ nome: 'Argumentação', niveis: [{ nome: 'Ausente', descricao: 'Sem argumento.' }, { nome: 'Presente', descricao: 'Com argumento.' }] }] }
+    const DISCURSIVA = { formato: 'discursiva', enunciado: 'Explique o reagente limitante.', habilidade: null, limiteDeCaracteres: 800, rubrica: RUBRICA }
+    /** A atividade com as objetivas dos gabaritos dados (nenhuma, na redação) e as discursivas. */
+    const comDiscursivas = (discursivas: readonly unknown[], gabaritos: readonly number[]) => {
+      const titulo = `Mista sintética ${randomUUID()}`
+      const questoes = gabaritos.length === 0 ? [] : conteudoDeTeste(a.materialId, titulo, gabaritos).questoes
+      return criarAtividade(bancada, a, { conteudo: conteudoDeAtividadeSchema.parse({ tipo: 'atividade_objetiva', titulo, questoes, discursivas }) })
+    }
+
+    it('com 3 objetivas, 2 discursivas e 2 versões, só as objetivas embaralham: cada versão ordena as questões 1 a 3, e nada da 4 e da 5', async () => {
+      // As duas ordens das três objetivas: [2, 3, 1] e [1, 2, 3].
+      roteiro.push(0, 0, 2, 1)
+      const resposta = await rotas.aplicar(a.professora, corpoDoPapel(await comDiscursivas([DISCURSIVA, { ...DISCURSIVA, enunciado: 'Compare.' }], [0, 1, 2])))
+      expect([resposta.status, resposta.corpo.erro?.codigo]).toEqual([201, undefined])
+      const id = resposta.corpo['id'] as string
+      expect((await versoesDa(id)).map((versao) => (versao.ordem as { questoes: number[]; alternativas: number[][] }))).toEqual([
+        { questoes: [2, 3, 1], alternativas: Array.from({ length: 3 }, () => [0, 1, 2, 3]) },
+        { questoes: [1, 2, 3], alternativas: Array.from({ length: 3 }, () => [0, 1, 2, 3]) },
+      ])
+      expect((await folhasDa(id)).map((folha) => folha.aluno_id)).toEqual(await ativosDaTurma(a.turma))
+    })
+
+    it('sem objetiva (a redação), duas versões são ENTRADA_INVALIDA sem nada gravado; com uma, a versão tem a ordem vazia e cada aluno a sua folha', async () => {
+      const artefatoId = await comDiscursivas([{ ...DISCURSIVA, formato: 'redacao', enunciado: 'Tema sintético', genero: 'Artigo' }], [])
+      expect(erro(await rotas.aplicar(a.professora, corpoDoPapel(artefatoId, { versoes: 2 })))).toEqual(ENTRADA_INVALIDA)
+      expect(await contar('atividade_aplicada', 'artefato_id = $1', [artefatoId])).toBe(0)
+      const resposta = await rotas.aplicar(a.professora, corpoDoPapel(artefatoId, { versoes: 1 }))
+      expect(resposta.status).toBe(201)
+      const id = resposta.corpo['id'] as string
+      expect(await versoesDa(id)).toEqual([{ numero: 1, ordem: { questoes: [], alternativas: [] } }])
+      expect((await folhasDa(id)).map((folha) => folha.aluno_id)).toEqual(await ativosDaTurma(a.turma))
+    })
   })
 
   describe('as folhas e as versões', () => {

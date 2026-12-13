@@ -58,7 +58,13 @@ export interface NovoArtefato {
 }
 
 /** O artefato de que a versão adaptada saiu: é dele que se sabe se um modelo escreveu o texto dela. */
-const artefatoDeOrigem = alias(artefato, 'artefato_de_origem')
+export const artefatoDeOrigem = alias(artefato, 'artefato_de_origem')
+
+/** A junção do artefato com a origem dele (`leftJoin`): a origem é da mesma escola e do mesmo ano. */
+export const naOrigemDoArtefato = and(eq(artefatoDeOrigem.escolaId, artefato.escolaId), eq(artefatoDeOrigem.anoLetivoId, artefato.anoLetivoId), eq(artefatoDeOrigem.id, artefato.origemId))
+
+/** Nenhum modelo escreveu o artefato: o sem execução e, na versão adaptada, o de origem sem execução. Pede a junção de `naOrigemDoArtefato`. É o que tira o aviso de IA dos PDFs. */
+export const escritoAMao = sql<boolean>`case when ${artefato.origemId} is null then ${artefato.execucaoId} is null else ${artefatoDeOrigem.execucaoId} is null end`
 
 const colunas = {
   id: artefato.id,
@@ -72,7 +78,7 @@ const colunas = {
   entregaId: entrega.id,
   entregaEstado: entrega.estado,
   entregaDecididaEm: entrega.decididaEm,
-  escritoAMao: sql<boolean>`case when ${artefato.origemId} is null then ${artefato.execucaoId} is null else ${artefatoDeOrigem.execucaoId} is null end`,
+  escritoAMao,
 }
 
 /**
@@ -99,7 +105,7 @@ export class ArtefatoRepository {
       .select(colunas)
       .from(artefato)
       .leftJoin(entrega, and(eq(entrega.escolaId, artefato.escolaId), eq(entrega.anoLetivoId, artefato.anoLetivoId), eq(entrega.artefatoId, artefato.id)))
-      .leftJoin(artefatoDeOrigem, and(eq(artefatoDeOrigem.escolaId, artefato.escolaId), eq(artefatoDeOrigem.anoLetivoId, artefato.anoLetivoId), eq(artefatoDeOrigem.id, artefato.origemId)))
+      .leftJoin(artefatoDeOrigem, naOrigemDoArtefato)
       .where(and(this.#noAlcance(), condicao))
   }
 

@@ -2,6 +2,7 @@ import { artefato, atividadeAplicada, convocadoDaSegundaChamada, folhaResposta, 
 import type { EstadoDeAtividadeAplicada, SituacaoDaFolha } from '@educa/shared'
 import { InvariantException } from '@educa/shared'
 import { and, asc, eq, isNull, sql, type AnyColumn, type SQL } from 'drizzle-orm'
+import { artefatoDeOrigem, escritoAMao, naOrigemDoArtefato } from '../../artefato/artefato.repository.js'
 import { comVinculoConfirmadoDoProfessor, disciplinaDoArtefato } from '../../assistente/turma-do-professor.repository.js'
 
 /** A aplicação do papel como as rotas de folha a leem: só o que decide o alcance e o estado. Nenhuma ordem, nenhuma versão de aluno. */
@@ -13,8 +14,10 @@ export interface AplicacaoDoPapel {
 
 /** A aplicação da lista das folhas: o que decide o alcance e o estado, mais as linhas da folha, que a tela de leitura precisa para montar a geometria. */
 export interface AplicacaoDaLista extends AplicacaoDoPapel {
-  /** O número de questões do artefato: o mesmo em todas as versões, porque a versão só reordena. */
+  /** O número de questões **objetivas** do artefato (as da folha de respostas): o mesmo em todas as versões, porque a versão só reordena. 0 na prova só de discursivas. */
   readonly questoes: number
+  /** Quantas discursivas (ou a redação) o artefato tem: são as da folha à parte. */
+  readonly discursivas: number
 }
 
 /** Um aluno da lista das folhas: com a folha ativa (e o código dela), ou sem folha. A versão nunca sai daqui. */
@@ -40,7 +43,7 @@ export interface FolhaDoCodigo {
 }
 
 /**
- * A prova como o PDF a imprime: o título e o conteúdo do artefato (com o gabarito, que o chamador reduz às questões do aluno), o nome da turma e o dia da prova. O `conteudo` vem cru (`jsonb`): quem o usa o lê por
+ * A prova como os PDFs a imprimem: o título e o conteúdo do artefato (com o gabarito, que o chamador reduz às questões do aluno), o nome da turma, o dia da prova, se o aluno lê a rubrica e se nenhum modelo escreveu o artefato. O `conteudo` vem cru (`jsonb`): quem o usa o lê por
  * `conteudoDeAtividadeSchema` e copia só o que vai ao papel.
  */
 export interface ProvaParaImprimir {
@@ -48,6 +51,8 @@ export interface ProvaParaImprimir {
   readonly conteudo: unknown
   readonly turma: string
   readonly abreEm: Date | null
+  readonly mostrarRubrica: boolean
+  readonly escritoAMao: boolean
 }
 
 /** Um aluno com folha ativa, como o PDF o recebe: o nome, o código e a ordem do caderno da versão dele. A versão em si não sai da consulta. */
@@ -102,7 +107,7 @@ export class FolhasRepository {
    */
   async aplicacao(id: string): Promise<AplicacaoDaLista | undefined> {
     const [linha] = await this.banco
-      .select({ ...COLUNAS_DA_APLICACAO, questoes: sql<number>`jsonb_array_length(${artefato.conteudo} -> 'questoes')` })
+      .select({ ...COLUNAS_DA_APLICACAO, questoes: sql<number>`jsonb_array_length(${artefato.conteudo} -> 'questoes')`, discursivas: sql<number>`coalesce(jsonb_array_length(${artefato.conteudo} -> 'discursivas'), 0)` })
       .from(atividadeAplicada)
       .innerJoin(artefato, and(eq(artefato.escolaId, atividadeAplicada.escolaId), eq(artefato.anoLetivoId, atividadeAplicada.anoLetivoId), eq(artefato.id, atividadeAplicada.artefatoId)))
       .where(this.#aplicacaoNoAlcance(id))
@@ -128,10 +133,11 @@ export class FolhasRepository {
    */
   async prova(id: string): Promise<ProvaParaImprimir | undefined> {
     const [linha] = await this.banco
-      .select({ titulo: artefato.titulo, conteudo: artefato.conteudo, turma: turma.nome, abreEm: atividadeAplicada.abreEm })
+      .select({ titulo: artefato.titulo, conteudo: artefato.conteudo, turma: turma.nome, abreEm: atividadeAplicada.abreEm, mostrarRubrica: atividadeAplicada.mostrarRubrica, escritoAMao })
       .from(atividadeAplicada)
       .innerJoin(artefato, and(eq(artefato.escolaId, atividadeAplicada.escolaId), eq(artefato.anoLetivoId, atividadeAplicada.anoLetivoId), eq(artefato.id, atividadeAplicada.artefatoId)))
       .innerJoin(turma, and(eq(turma.escolaId, atividadeAplicada.escolaId), eq(turma.anoLetivoId, atividadeAplicada.anoLetivoId), eq(turma.id, atividadeAplicada.turmaId)))
+      .leftJoin(artefatoDeOrigem, naOrigemDoArtefato)
       .where(this.#aplicacaoNoAlcance(id))
     return linha
   }

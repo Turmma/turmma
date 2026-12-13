@@ -1940,14 +1940,16 @@ para o aluno é a gravação feita perto do fim, que pode chegar depois do limit
 
 ## PDF dos cadernos da prova no papel recusado ou lento
 
-**Quando olhar:** a professora diz que o PDF "não baixa" ("Muitos PDFs sendo gerados agora. Tente de novo em um minuto.", `429 PDF_OCUPADO`), ou o painel "Fundação — rota, fila e escola" mostra, na linha "PDF dos cadernos da prova no papel", a recusa por motivo
+**Vale para os dois PDFs da prova no papel**, que dividem os três limites e as três métricas, separados pelo atributo `documento`: `cadernos` (os cadernos com as folhas de resposta) e `discursivas` (a folha das discursivas, uma cópia por aplicação, que cede o event loop entre as discursivas; assistente-e-papel-na-discursiva, tarefa 5.0).
+
+**Quando olhar:** a professora diz que o PDF "não baixa" ("Muitos PDFs sendo gerados agora. Tente de novo em um minuto.", `429 PDF_OCUPADO`), ou o painel "Fundação — rota, fila e escola" mostra, na linha "PDF da prova no papel: cadernos e discursivas", a recusa por motivo
 (`prova_papel.pdf.recusa`) ou o p95 da duração (`prova_papel.pdf.duracao`) ou do atraso do event loop (`prova_papel.pdf.atraso_event_loop`) subindo (prova-no-papel, tarefa 4.0). **Não há alerta**: a recusa é o limite funcionando, e o painel é onde se vê. O PDF é gerado dentro da requisição
 (`docs/arquitetura.md`, "O PDF dos cadernos da prova no papel: síncrono enquanto couber"), com o event loop cedido entre os alunos.
 
 **Impacto:** o PDF recusado não gera nada e não toma vaga; a professora tenta de novo depois de alguns segundos (o `Retry-After` vai na resposta: 5 s por usuário, 10 s por instância, 15 s por escola). A prova no papel não depende do PDF no minuto da aplicação, só da impressão de antes. O PDF lento atrasa
 as outras rotas da mesma instância: é o que o limite da instância evita.
 
-**Primeiro olhar, pelo motivo da recusa** (`sum by (motivo) (increase(prova_papel_pdf_recusa_total[1m]))`):
+**Primeiro olhar, pelo motivo da recusa** (`sum by (documento, motivo) (increase(prova_papel_pdf_recusa_total[1m]))`):
 1. `usuario`: o mesmo professor pediu o segundo antes de o primeiro acabar, quase sempre o clique duplo. Nada a fazer: o primeiro termina e baixa.
 2. `escola`: a escola já tem três PDFs ao mesmo tempo (três professores imprimindo na mesma manhã). Peça que esperem um minuto; a vaga vence sozinha em 60 s se um processo morrer com ela.
 3. `instancia`: a API já gera o teto de PDFs (2) ao mesmo tempo. Com a manhã de segunda repetindo isso, suba a segunda instância da API (`api-2`, como em "Salvamento de resposta de prova lento"); se a duração do PDF passou de 2 s ou o atraso do event loop de 100 ms, o PDF deixa de caber na requisição: a Tech Spec §7 reabre, e ele vira job. Registre a medida.

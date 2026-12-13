@@ -3037,7 +3037,7 @@
     {
       "id": 64,
       "type": "row",
-      "title": "PDF dos cadernos da prova no papel",
+      "title": "PDF da prova no papel: cadernos e discursivas",
       "collapsed": false,
       "gridPos": {
         "h": 1,
@@ -3050,8 +3050,8 @@
     {
       "id": 65,
       "type": "timeseries",
-      "title": "PDF dos cadernos: p95 da duração",
-      "description": "Do pedido ao último byte do PDF dos cadernos e das folhas da prova no papel, por escola, com qualquer desfecho. Acima de 2 s com uma turma de 45 alunos, o PDF deixa de caber na requisição e vira job (triagem da Tech Spec §7c). Sem nome de aluno nem de professor: só a escola.",
+      "title": "PDF da prova no papel: p95 da duração",
+      "description": "Do pedido ao último byte de cada PDF da prova no papel, por escola e por documento (cadernos, com as folhas de resposta; discursivas, a folha das discursivas), com qualquer desfecho. Acima de 2 s com uma turma de 45 alunos, o PDF deixa de caber na requisição e vira job (triagem da Tech Spec §7c). Sem nome de aluno nem de professor: só a escola.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -3090,8 +3090,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, escola_id) (rate(prova_papel_pdf_duracao_seconds_bucket[1m])))",
-          "legendFormat": "{{escola_id}}",
+          "expr": "histogram_quantile(0.95, sum by (le, escola_id, documento) (rate(prova_papel_pdf_duracao_seconds_bucket[1m])))",
+          "legendFormat": "{{escola_id}} {{documento}}",
           "range": true
         }
       ]
@@ -3099,8 +3099,8 @@
     {
       "id": 66,
       "type": "timeseries",
-      "title": "PDF dos cadernos: p95 do atraso do event loop",
-      "description": "O maior trecho em que o gerador do PDF segurou o event loop sem ceder, por escola: o PDF é um trecho por aluno, e o gerador cede com setImmediate entre eles. Acima de 100 ms o PDF vira job (triagem da Tech Spec §7c), porque a manhã de segunda (7h20, a turma inteira imprime) atrasaria o login e a prova de todas as escolas da instância.",
+      "title": "PDF da prova no papel: p95 do atraso do event loop",
+      "description": "O maior trecho em que o gerador do PDF segurou o event loop sem ceder, por escola: o PDF dos cadernos é um trecho por aluno, e o das discursivas um por discursiva, e o gerador cede com setImmediate entre eles. Acima de 100 ms o PDF vira job (triagem da Tech Spec §7c), porque a manhã de segunda (7h20, a turma inteira imprime) atrasaria o login e a prova de todas as escolas da instância.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -3139,8 +3139,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, escola_id) (rate(prova_papel_pdf_atraso_event_loop_seconds_bucket[1m])))",
-          "legendFormat": "{{escola_id}}",
+          "expr": "histogram_quantile(0.95, sum by (le, escola_id, documento) (rate(prova_papel_pdf_atraso_event_loop_seconds_bucket[1m])))",
+          "legendFormat": "{{escola_id}} {{documento}}",
           "range": true
         }
       ]
@@ -3148,7 +3148,7 @@
     {
       "id": 67,
       "type": "timeseries",
-      "title": "PDF dos cadernos recusados, por motivo",
+      "title": "PDF da prova no papel recusado, por documento e motivo",
       "description": "PDFs recusados com 429 PDF_OCUPADO por minuto, por motivo: instancia (a API já gera o teto de PDFs ao mesmo tempo), usuario (o mesmo professor pediu o segundo antes de o primeiro acabar) e escola (a escola já tem três ao mesmo tempo). Só usuario costuma ser clique duplo. Instancia constante pede mais uma réplica da API ou o PDF em job; escola constante, a conversa com a coordenação. Sem alerta: é o limite funcionando.",
       "datasource": {
         "type": "prometheus",
@@ -3188,8 +3188,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (motivo) (increase(prova_papel_pdf_recusa_total[1m]))",
-          "legendFormat": "{{motivo}}",
+          "expr": "sum by (documento, motivo) (increase(prova_papel_pdf_recusa_total[1m]))",
+          "legendFormat": "{{documento}} {{motivo}}",
           "range": true
         }
       ]
