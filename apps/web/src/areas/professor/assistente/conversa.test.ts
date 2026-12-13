@@ -2,7 +2,7 @@ import type { MensagemDaConversa, MensagemDoAgente } from '@educa/shared'
 import { describe, expect, it } from 'vitest'
 import type { CicloDeExecucao } from '../../../api/ciclo-de-execucao'
 import { mensagemAoAssistenteRequestSchema } from '@educa/shared'
-import { itensDaConversa, marcaDoFim, mensagensNaTela, pedidoDeSoConversar, pendenteNaConversa, propostaQuePergunta } from './conversa'
+import { cartaoDaProposta, itensDaConversa, marcaDoFim, mensagensNaTela, pedidoDeSoConversar, pendenteNaConversa, propostaQuePergunta } from './conversa'
 import type { PedidoDaConversa } from './memoria-do-professor'
 
 const TURMA = '0190f5a0-0000-7000-8000-00000000002b'
@@ -109,5 +109,19 @@ describe('a pergunta da D18: qual proposta ainda pergunta', () => {
   it('com um pedido novo no ar, a proposta anterior deixa de perguntar', () => {
     expect(propostaQuePergunta([proposta('02')], {}, enviando)).toBeUndefined()
     expect(propostaQuePergunta([], {}, undefined)).toBeUndefined()
+  })
+})
+
+describe('o cartão que a proposta abre', () => {
+  const contexto = { turmaId: TURMA, disciplinaId: DISCIPLINA }
+
+  it('a da atividade abre com a turma, o tema e a quantidade entendidos; sem quantidade, o campo fica sem valor', () => {
+    const turma = `${TURMA}:${DISCIPLINA}`
+    expect(cartaoDaProposta({ ferramenta: 'atividade_objetiva', parametros: { ...contexto, tema: 'Estequiometria', quantidade: 10 } })).toEqual({ ferramenta: 'atividade_objetiva', iniciais: { turma, tema: 'Estequiometria', quantidade: 10 } })
+    expect(cartaoDaProposta({ ferramenta: 'plano_de_aula', parametros: { ...contexto, tema: 'Estequiometria' } })).toStrictEqual({ ferramenta: 'plano_de_aula', iniciais: { turma, tema: 'Estequiometria' } })
+  })
+
+  it('a de rubrica, que ainda não tem cartão na tela, não abre nada', () => {
+    expect(cartaoDaProposta({ ferramenta: 'rubrica', parametros: contexto })).toBeUndefined()
   })
 })

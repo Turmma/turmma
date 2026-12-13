@@ -168,6 +168,16 @@ describe('o professor escreve a redação e as discursivas à mão', () => {
       expect(await retrato()).toEqual(antes)
     })
 
+    it('a `citacao` no corpo é ENTRADA_INVALIDA nas duas rotas, porque nenhuma discursiva gravada a tem: nada nasce e nada muda', async () => {
+      const citada = discursiva(SENTINELA, { citacao: { materialId: a.materialId, pagina: 1, trecho: 'Trecho sintético.' } })
+      const id = await escrito(a, [discursiva('Discursiva sem página')])
+      const antes = await retrato()
+      expect(erroDe(await escrever(a.professora, corpoAMao(a, [citada])))).toEqual(entradaInvalida)
+      expect(erroDe(await editar(a.professora, id, [citada]))).toEqual(entradaInvalida)
+      expect(await retrato()).toEqual(antes)
+      expect(await enunciadosDe(id)).toEqual(['Discursiva sem página'])
+    })
+
     it('a maior atividade que o contrato aceita (20 discursivas com a rubrica no teto, acima de 100 KB) é gravada pelas duas rotas', async () => {
       const cheio = (tamanho: number) => 'ção '.repeat(tamanho).slice(0, tamanho - 1) + '.'
       const maior = discursiva(cheio(1200), {

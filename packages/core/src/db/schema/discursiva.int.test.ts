@@ -14,7 +14,7 @@ import { correcaoDiscursiva, respostaDiscursiva } from './discursiva.js'
 import { validacaoDoLote } from './validacao-do-lote.js'
 
 /**
- * As invariantes da discursiva e da redação (migration 0075, discursiva-e-redacao 1.0), provadas no banco, por fora do código: é o que segura um insert escrito à mão, um job ou um repository que esqueça a regra. O juízo
+ * As invariantes da discursiva e da redação (migration 0075, discursiva-e-redacao 1.0; a do papel, 0077, assistente-e-papel-na-discursiva 1.0), provadas no banco, por fora do código: é o que segura um insert escrito à mão, um job ou um repository que esqueça a regra. O juízo
  * sobre o texto do aluno é de uma pessoa da equipe (D55), a versão aprovada não muda, o lote não se valida com discursiva por corrigir (D56), e tudo sai com a tentativa.
  */
 describe('a discursiva e a redação no banco: o que a migration 0075 recusa', () => {
@@ -138,6 +138,36 @@ describe('a discursiva e a redação no banco: o que a migration 0075 recusa', (
     values ($1, $2, $3, $4, '{"resumo":{},"destaques":[]}', '[]', $5) returning id`
   const validar = (c: Cenario, aplicacao: string, entregaId: string) => cliente.query<{ id: string }>(SQL_DA_VALIDACAO, [c.escolaId, c.anoLetivoId, entregaId, aplicacao, c.professorId])
   const validacao = async (c: Cenario, aplicacao: string, entregaId: string): Promise<string> => (await validar(c, aplicacao, entregaId)).rows[0]?.id ?? ''
+
+  /** Uma prova no papel com `objetivas` e `discursivas` no artefato e a tentativa dos alunos pedidos: a tentativa do papel é a que a leitura ou o lançamento criam. */
+  async function aplicacaoNoPapel(c: Cenario, itens: { objetivas: number; discursivas?: number }, alunos: readonly string[] = [c.alunoId, c.colegaId]): Promise<string> {
+    const vazias = (quantas: number) => Array.from({ length: quantas }, () => ({}))
+    const conteudo = { tipo: 'atividade_objetiva', questoes: vazias(itens.objetivas), ...(itens.discursivas === undefined ? {} : { discursivas: vazias(itens.discursivas) }) }
+    const artefatoId = await id(
+      `insert into artefato (escola_id, ano_letivo_id, turma_id, disciplina_id, tipo, titulo, conteudo, criado_por) values ($1, $2, $3, $4, 'atividade_objetiva', 'Prova sintética', $5, $6) returning id`,
+      [c.escolaId, c.anoLetivoId, c.turmaId, c.disciplinaId, JSON.stringify(conteudo), c.professorId],
+    )
+    const aplicacao = await inserido('atividade_aplicada', {
+      escola_id: c.escolaId, ano_letivo_id: c.anoLetivoId, turma_id: c.turmaId, artefato_id: artefatoId, avaliativa: true, aplicada_por: c.professorId, modo: 'papel_foto', versoes: 1,
+      abre_em: '2026-12-04T11:00:00Z', fecha_em: '2026-12-04T12:00:00Z',
+    })
+    for (const alunoId of alunos) {
+      await inserir('tentativa_atividade', { escola_id: c.escolaId, ano_letivo_id: c.anoLetivoId, atividade_aplicada_id: aplicacao, aluno_id: alunoId, envio: 'papel', iniciada_em: '2026-12-04T11:00:00Z', enviada_em: '2026-12-04T11:00:00Z' })
+    }
+    return aplicacao
+  }
+
+  /** Espera a consulta que casa `padrao` parar numa trava deste banco, ou `terminou` ficar verdadeiro, sem esperar pelo relógio. */
+  async function atePararNaTravaOuTerminar(padrao: string, terminou: () => boolean): Promise<void> {
+    const prazo = performance.now() + 15_000
+    for (;;) {
+      if (terminou()) return
+      const { rows } = await administrador.query("select 1 from pg_stat_activity where datname = $1 and wait_event_type = 'Lock' and query ilike $2", [nomeDoBanco, padrao])
+      if (rows.length > 0) return
+      if (performance.now() > prazo) throw new Error(`nada parou na trava nem terminou: ${padrao}`)
+      await new Promise((pronto) => setTimeout(pronto, 20))
+    }
+  }
 
   const restantes = async (tabela: string, aplicacao: string): Promise<Array<{ aluno_id: string }>> =>
     (await cliente.query<{ aluno_id: string }>(`select aluno_id from ${tabela} where atividade_aplicada_id = $1 order by aluno_id`, [aplicacao])).rows
@@ -402,6 +432,100 @@ describe('a discursiva e a redação no banco: o que a migration 0075 recusa', (
         await outro.query('reset lock_timeout')
       }
       expect((await outro.query('delete from correcao_discursiva where id = $1', [pendente])).rowCount).toBe(1)
+    })
+  })
+
+  describe('o lote no papel não se valida com discursiva sem lançamento (assistente-e-papel-na-discursiva, 0077; D55, D56)', () => {
+    const PENDENTE = { codigo: '23514', restricao: 'validacao_do_lote_discursivas_corrigidas' }
+    /** A mista do caso: as objetivas são 1 a 3, e as discursivas, 4 e 5. */
+    const MISTA = { objetivas: 3, discursivas: 2 }
+    const lancar = (c: Cenario, aplicacao: string, alunoId: string, numero: number) => corrigir(c, aplicacao, { aluno_id: alunoId, numero, cega: false })
+
+    it('na mista, cada discursiva de cada aluno do lote pede o lançamento: faltando só a 5 de um colega, o banco recusa; com ela lançada, a validação entra', async () => {
+      const c = await novoCenario()
+      const aplicacao = await aplicacaoNoPapel(c, MISTA)
+      const entregaId = await lote(c, aplicacao)
+      await lancar(c, aplicacao, c.alunoId, 4)
+      await lancar(c, aplicacao, c.alunoId, 5)
+      await lancar(c, aplicacao, c.colegaId, 4)
+      expect(await recusa(validar(c, aplicacao, entregaId))).toEqual(PENDENTE)
+      await lancar(c, aplicacao, c.colegaId, 5)
+      await expect(validar(c, aplicacao, entregaId)).resolves.toMatchObject({ rowCount: 1 })
+    })
+
+    it('na mista, a primeira discursiva também é pedida: faltando só a 4, o banco recusa; o número de uma objetiva não a substitui', async () => {
+      const c = await novoCenario()
+      const aplicacao = await aplicacaoNoPapel(c, MISTA, [c.alunoId])
+      const entregaId = await lote(c, aplicacao, [c.alunoId])
+      await lancar(c, aplicacao, c.alunoId, 3)
+      await lancar(c, aplicacao, c.alunoId, 5)
+      expect(await recusa(validar(c, aplicacao, entregaId))).toEqual(PENDENTE)
+      await lancar(c, aplicacao, c.alunoId, 4)
+      await expect(validar(c, aplicacao, entregaId)).resolves.toMatchObject({ rowCount: 1 })
+    })
+
+    it('com outras provas no papel na mesma escola, o ramo lê a aplicação e o artefato do lote: a mista com pendente é recusada entre duas só de objetivas, e a só de objetivas valida entre duas mistas', async () => {
+      // A prova do lote fica no meio das outras de propósito: a leitura sem a chave pegaria uma das vizinhas, seja a primeira ou a última gravada.
+      const soObjetivas = { objetivas: 3 }
+      const comPendente = await novoCenario()
+      await aplicacaoNoPapel(comPendente, soObjetivas)
+      const mista = await aplicacaoNoPapel(comPendente, MISTA)
+      await aplicacaoNoPapel(comPendente, soObjetivas)
+      expect(await recusa(validar(comPendente, mista, await lote(comPendente, mista)))).toEqual(PENDENTE)
+
+      const semDiscursiva = await novoCenario()
+      await aplicacaoNoPapel(semDiscursiva, MISTA)
+      const objetiva = await aplicacaoNoPapel(semDiscursiva, soObjetivas)
+      await aplicacaoNoPapel(semDiscursiva, MISTA)
+      await expect(validar(semDiscursiva, objetiva, await lote(semDiscursiva, objetiva))).resolves.toMatchObject({ rowCount: 1 })
+    })
+
+    it('na redação (nenhuma objetiva), a única discursiva bloqueia; a versão de outra aplicação não conta, e quem não está no lote não bloqueia', async () => {
+      const c = await novoCenario()
+      const redacao = { objetivas: 0, discursivas: 1 }
+      const [aplicacao, outraAplicacao] = [await aplicacaoNoPapel(c, redacao), await aplicacaoNoPapel(c, redacao)]
+      // O colega está num lote rejeitado, e fora deste.
+      await rejeitar(c, await lote(c, aplicacao, [c.colegaId]))
+      const entregaId = await lote(c, aplicacao, [c.alunoId])
+      await lancar(c, outraAplicacao, c.alunoId, 1)
+      expect(await recusa(validar(c, aplicacao, entregaId))).toEqual(PENDENTE)
+      await lancar(c, aplicacao, c.alunoId, 1)
+      await expect(validar(c, aplicacao, entregaId)).resolves.toMatchObject({ rowCount: 1 })
+    })
+
+    it('a prova no papel só de objetivas valida sem lançamento nenhum, e a online com discursiva que ninguém escreveu também', async () => {
+      const c = await novoCenario()
+      const soObjetivas = await aplicacaoNoPapel(c, { objetivas: 3 })
+      await expect(validar(c, soObjetivas, await lote(c, soObjetivas))).resolves.toMatchObject({ rowCount: 1 })
+      // A online com o mesmo artefato de duas discursivas: sem texto, não há o que corrigir.
+      const online = await aplicacaoCom(c)
+      await cliente.query(`update artefato set conteudo = '{"tipo":"atividade_objetiva","questoes":[],"discursivas":[{},{}]}'::jsonb where id = (select artefato_id from atividade_aplicada where id = $1)`, [online])
+      await expect(validar(c, online, await lote(c, online))).resolves.toMatchObject({ rowCount: 1 })
+    })
+
+    it('a versão que liberou a validação fica travada até o commit: o descarte espera a aprovação e é recusado', async () => {
+      const c = await novoCenario()
+      const aplicacao = await aplicacaoNoPapel(c, { objetivas: 0, discursivas: 1 }, [c.alunoId])
+      const entregaId = await lote(c, aplicacao, [c.alunoId])
+      const pendente = await corrigida(c, aplicacao, { cega: false })
+      let terminou = false
+      let descarte: Promise<unknown> | undefined
+      await cliente.query('begin')
+      try {
+        const registro = await validacao(c, aplicacao, entregaId)
+        descarte = outro.query('delete from correcao_discursiva where id = $1', [pendente])
+        void descarte.catch(() => undefined).finally(() => (terminou = true))
+        await atePararNaTravaOuTerminar('delete from correcao_discursiva%', () => terminou)
+        expect(terminou).toBe(false)
+        await cliente.query('update correcao_discursiva set aprovada_em = now(), validacao_id = $2 where id = $1', [pendente, registro])
+        await cliente.query('commit')
+      } catch (erro) {
+        await cliente.query('rollback')
+        await descarte?.catch(() => undefined)
+        throw erro
+      }
+      expect(await recusa(descarte)).toEqual({ codigo: '23514', restricao: 'correcao_discursiva_aprovada_imutavel' })
+      expect(await restantes('correcao_discursiva', aplicacao)).toEqual([{ aluno_id: c.alunoId }])
     })
   })
 

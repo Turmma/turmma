@@ -64,6 +64,14 @@ describe('MATRIZ de permissão', () => {
     expect(MATRIZ.coordenador.vinculo.confirmar).toBe('nunca')
   })
 
+  // Assistente e papel na discursiva (Tech Spec §4 e §6): a rubrica, a folha das discursivas e o lançamento usam células que já existem, e todas elas são só do professor da turma.
+  it('as rotas novas da discursiva (rubrica, `discursivas.pdf`, o `GET` e o `PUT` do lançamento) são só do professor da turma', () => {
+    for (const [recurso, acao] of [['ferramenta', 'gerar'], ['atividade_aplicada', 'imprimir'], ['atividade_aplicada', 'ver_folhas'], ['atividade_aplicada', 'lancar']] as const) {
+      expect(alcanceDe('professor', recurso, acao), `${recurso}.${acao}`).toBe('turma_vinculada')
+      for (const papel of ['coordenador', 'aluno', 'rede'] as const) expect(alcanceDe(papel, recurso, acao), `${papel} ${recurso}.${acao}`).toBe('nunca')
+    }
+  })
+
   // I9 da A1 (cenarios.md): cada célula nova com o alcance da seção 4 da Tech Spec. A comparação com a expectativa já
   // pega a célula trocada; este teste diz a regra de cada uma, e as tarefas seguintes da A1 acrescentam as delas.
   it('I9: renomear e excluir disciplina e turma são da coordenação, com `unidade`; professor, aluno e rede, `nunca`', () => {

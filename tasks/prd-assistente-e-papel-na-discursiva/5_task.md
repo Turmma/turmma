@@ -16,6 +16,7 @@ A atividade com discursiva aplica no papel, sem correção cega; as versões emb
 - `revisao-spec.md`, rodada 3: a query desconhecida é `404` sem tomar vaga; as métricas com atributo próprio
 - `.claude/rules/10`, `20` (item 7: o PDF sem pessoa), `80` (o PDF das 7h20)
 - Código: `apps/api/src/atividade/prova-no-papel/prova-no-papel.controller.ts`, `.service.ts` (`cadernos`), `cadernos-em-pdf.ts`, `limite-do-pdf.ts`, `distribuicao.ts`; `apps/api/src/atividade/atividade-aplicada/` (o `MODO_INVALIDO` do papel com discursiva)
+- Da 1.0: `correcaoCega` do `aplicarAtividadeRequestSchema` não tem mais padrão (chega `undefined` quando ausente; o banco grava `true`). No papel com discursiva, o serviço passa `false` e recusa o `true`
 
 ## Subtarefas
 

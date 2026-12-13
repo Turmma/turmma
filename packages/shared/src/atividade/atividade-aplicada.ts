@@ -197,7 +197,8 @@ export const aplicarAtividadeRequestSchema = z
     tempoAdicional: tempoAdicionalDosAlunosSchema.default([]),
     /** Só valem na atividade com discursiva (RF7, RF13): se o aluno lê a rubrica antes de responder, e se o professor corrige sem ver o nome. Os dois ligados por padrão. */
     mostrarRubrica: z.boolean().default(true),
-    correcaoCega: z.boolean().default(true),
+    /** Sem padrão no contrato, para o servidor distinguir o ausente do `true` (no papel não há correção cega; assistente-e-papel-na-discursiva, Tech Spec §4). Ausente na prova online, o banco grava `true`. */
+    correcaoCega: z.boolean().optional(),
   })
   .superRefine((pedido, contexto) => {
     for (const campo of camposInvalidosDaProva(pedido)) contexto.addIssue({ code: 'custom', path: [campo], message: 'prova' })

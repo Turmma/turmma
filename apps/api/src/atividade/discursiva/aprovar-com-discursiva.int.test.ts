@@ -169,6 +169,43 @@ describe('aprovar o lote com as discursivas, e o aluno lê o resultado', () => {
       expect((await versoesDe(id)).every((versao) => versao.aprovada_em !== null && versao.validacao_id !== null)).toBe(true)
     })
 
+    it('no papel, com a prova aplicada, as objetivas lançadas e encerradas pela rota e o resto por SQL: o banco recusa a validação enquanto falta o lançamento de uma discursiva de um aluno do lote, e quem faltou não a segura', async () => {
+      // Aplicar a discursiva no papel pela rota é de outra tarefa: a prova se aplica com as três objetivas, e as discursivas entram no artefato por SQL.
+      const artefatoId = await criarAtividade(bancada, a)
+      const abre = Date.now() + 24 * 60 * 60_000
+      const aplicada = await rotas.aplicar(a.professora, {
+        artefatoId,
+        turmaId: a.turma,
+        avaliativa: true,
+        modo: 'papel_foto',
+        versoes: 1,
+        janela: { abreEm: new Date(abre).toISOString(), fechaEm: new Date(abre + 90 * 60_000).toISOString() },
+        embaralhar: { questoes: false, alternativas: false },
+      })
+      expect(aplicada.status).toBe(201)
+      const id = aplicada.corpo['id'] as string
+      const conteudo = mista()
+      await sql('update artefato set conteudo = $2 where id = $1', [artefatoId, JSON.stringify(conteudo)])
+      const marcas = conteudo.questoes.map((_, indice) => ({ posicao: indice + 1, marca: 'A' }))
+      for (const aluno of [ana, bia]) expect((await rotas.pedir(a.professora, 'PUT', `/v1/atividades-aplicadas/${id}/papel/alunos/${aluno.usuarioId}/respostas`, { marcas })).status).toBe(204)
+      const entregaId = await encerrarAtividade(rotas, a.professora, id)
+      const lancarDiscursiva = (aluno: TestSessao, numero: number) =>
+        sql('insert into correcao_discursiva (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, numero, versao, niveis, cega, corrigida_por) values ($1, $2, $3, $4, $5, 1, $6, false, $7)', [a.escolaId, a.anoLetivoId, id, aluno.usuarioId, numero, NIVEIS, a.professora.usuarioId])
+      const validarDireto = () =>
+        sql('insert into validacao_do_lote (escola_id, ano_letivo_id, entrega_id, atividade_aplicada_id, apresentado, aberto, confirmada_por) values ($1, $2, $3, $4, $5, $6, $7)',
+          [a.escolaId, a.anoLetivoId, entregaId, id, JSON.stringify({ resumo: { alunosDaTurma: 3, corrigidos: 2, questoes: 3, mediaDeAcertos: 0, distribuicao: [], porHabilidade: [], porQuestao: [] }, destaques: [] }), '[]', a.professora.usuarioId])
+
+      await lancarDiscursiva(ana, 4)
+      await lancarDiscursiva(ana, 5)
+      await lancarDiscursiva(bia, 4)
+      await expect(validarDireto()).rejects.toMatchObject({ code: '23514', constraint: 'validacao_do_lote_discursivas_corrigidas' })
+      expect(await validacoesDe(id)).toEqual([])
+      await lancarDiscursiva(bia, 5)
+      // O Caio faltou: não tem correção no lote, e não segura a validação.
+      await validarDireto()
+      expect(await validacoesDe(id)).toHaveLength(1)
+    })
+
     it('as versões marcadas e a validação saem na mesma transação, num sentido: com a entrega recusada no fim, as versões voltam a pendentes e nenhuma validação fica', async () => {
       const { id, entregaId } = await encerrada([[ana, 4, 'Texto sintético da Ana na quatro.']])
       expect((await corrigir(id, 4, ana)).status).toBe(200)

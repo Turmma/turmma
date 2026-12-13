@@ -9,8 +9,12 @@ import {
   conversaDoAssistenteResponseSchema,
   FERRAMENTAS_GERADORAS,
   MAXIMO_DE_MENSAGENS_POR_PAGINA,
+  NOME_DA_FERRAMENTA,
+  parametrosDeFerramentaSchema,
+  propostaDeFerramentaSchema,
   RESPOSTAS_A_PROPOSTA,
 } from './conversa.js'
+import { gerarRubricaRequestSchema, parametrosDaRubricaSchema } from './rubrica.js'
 import { entregasQuerySchema, entregaSchema, decidirEntregaRequestSchema, TAMANHO_MINIMO_DA_JUSTIFICATIVA } from './entrega.js'
 
 // Valores fixos e sintéticos: o pacote não tem os tipos do Node.
@@ -296,5 +300,83 @@ describe('a leitura aceita os três formatos de habilidade (correção 2026-11-2
 
   it('o rótulo da leitura é o texto fixo "Sem habilidade"', () => {
     expect(ROTULO_SEM_HABILIDADE).toBe('Sem habilidade')
+  })
+})
+
+describe('os parâmetros da geração com discursivas (assistente-e-papel-na-discursiva; RF1)', () => {
+  const base = { turmaId: UM_ID, disciplinaId: OUTRO_ID, tema: 'Reagente limitante' }
+  const lidos = (campos: object) => parametrosDeFerramentaSchema.safeParse({ ...base, ...campos })
+  const problemas = (campos: object) => lidos(campos).error?.issues.map(({ code, path }) => ({ code, path })) ?? []
+
+  it('cada discursiva pesa 5 no teto de 20: 5+3 e 15+1 passam, e 6+3 recusa em `quantidade`; sem discursiva, as 20 objetivas cabem', () => {
+    expect(lidos({ quantidade: 5, discursivas: 3 }).success).toBe(true)
+    expect(lidos({ quantidade: 15, discursivas: 1 }).success).toBe(true)
+    expect(lidos({ quantidade: 20 }).success).toBe(true)
+    expect(lidos({ quantidade: 20, discursivas: 0 }).success).toBe(true)
+    expect(problemas({ quantidade: 6, discursivas: 3 })).toEqual([{ code: 'custom', path: ['quantidade'] }])
+    expect(problemas({ quantidade: 16, discursivas: 1 })).toEqual([{ code: 'custom', path: ['quantidade'] }])
+  })
+
+  it('a `quantidade` ausente conta o padrão 5: 3 discursivas passam, e a quarta é recusada no teto delas e no peso, somada aos 5', () => {
+    expect(lidos({ discursivas: 3 }).success).toBe(true)
+    expect(problemas({ discursivas: 4 })).toEqual([{ code: 'too_big', path: ['discursivas'] }, { code: 'custom', path: ['quantidade'] }])
+    for (const discursivas of [-1, 1.5]) expect(lidos({ discursivas }).success, String(discursivas)).toBe(false)
+  })
+
+  it('o pedido de gerar leva o mesmo peso e continua estrito', () => {
+    const corpo = { ...base, chaveEnvio: CHAVE, discursivas: 3 }
+    expect(gerarComFerramentaRequestSchema.safeParse({ ...corpo, quantidade: 5 }).success).toBe(true)
+    expect(gerarComFerramentaRequestSchema.safeParse({ ...corpo, quantidade: 6 }).success).toBe(false)
+    expect(gerarComFerramentaRequestSchema.safeParse({ ...corpo, escolaId: UM_ID }).success).toBe(false)
+    for (const campo of [{ escolaId: UM_ID }, { anoLetivoId: UM_ID }, { turmaId: 'não é uuid' }]) expect(lidos({ discursivas: 1, ...campo }).success, Object.keys(campo)[0]).toBe(false)
+  })
+
+  it('a proposta de rubrica leva só a turma e a disciplina; a geradora leva o tema e pode levar discursivas', () => {
+    const contexto = { turmaId: UM_ID, disciplinaId: OUTRO_ID }
+    const aceita = (ferramenta: string, parametros: object) => propostaDeFerramentaSchema.safeParse({ ferramenta, parametros }).success
+    expect(aceita('rubrica', contexto)).toBe(true)
+    for (const campo of [{ enunciado: 'Explique a ideia central.' }, { tema: 'A água' }, { escolaId: UM_ID }, { anoLetivoId: UM_ID }]) expect(aceita('rubrica', { ...contexto, ...campo }), Object.keys(campo)[0]).toBe(false)
+    expect(aceita('atividade_objetiva', { ...base, discursivas: 2 })).toBe(true)
+    expect(aceita('atividade_objetiva', contexto)).toBe(false)
+    expect(aceita('adaptacao', base)).toBe(false)
+    expect(NOME_DA_FERRAMENTA.rubrica).toBe('Rubrica')
+  })
+})
+
+describe('os parâmetros do cartão Rubrica (assistente-e-papel-na-discursiva; RF2)', () => {
+  const cartao = { turmaId: UM_ID, disciplinaId: OUTRO_ID, formato: 'discursiva', enunciado: 'Explique a ideia central do texto.', niveis: 4 }
+  const redacao = { ...cartao, formato: 'redacao', genero: 'Artigo de opinião' }
+  const aceita = (corpo: object) => parametrosDaRubricaSchema.safeParse(corpo).success
+  const textos = (quantos: number, tamanho = 8) => Array.from({ length: quantos }, () => 'a'.repeat(tamanho))
+
+  it('a discursiva passa sem gênero nem critérios; a redação sem gênero é recusada', () => {
+    expect(aceita(cartao)).toBe(true)
+    expect(aceita(redacao)).toBe(true)
+    expect(aceita({ ...redacao, genero: undefined })).toBe(false)
+  })
+
+  it('o enunciado vai até 1.200, e o tema da redação, até 600; nenhum dos dois é vazio', () => {
+    expect([aceita({ ...cartao, enunciado: 'a'.repeat(1200) }), aceita({ ...redacao, enunciado: 'a'.repeat(600) })]).toEqual([true, true])
+    expect([aceita({ ...cartao, enunciado: 'a'.repeat(1201) }), aceita({ ...redacao, enunciado: 'a'.repeat(601) }), aceita({ ...cartao, enunciado: '   ' })]).toEqual([false, false, false])
+  })
+
+  it('o gênero vai até 80; os critérios são de 1 a 6 nomes de até 80; os níveis, de 2 a 6', () => {
+    expect([aceita({ ...redacao, genero: 'a'.repeat(80) }), aceita({ ...cartao, criterios: textos(1, 80) }), aceita({ ...cartao, criterios: textos(6) }), aceita({ ...cartao, niveis: 2 }), aceita({ ...cartao, niveis: 6 })]).toEqual([true, true, true, true, true])
+    for (const campo of [{ genero: 'a'.repeat(81) }, { criterios: [] }, { criterios: textos(7) }, { criterios: textos(1, 81) }, { criterios: ['  '] }, { niveis: 1 }, { niveis: 7 }, { niveis: 2.5 }]) expect(aceita({ ...redacao, ...campo }), JSON.stringify(campo).slice(0, 60)).toBe(false)
+  })
+
+  it('os nomes dos níveis são tantos quantos os níveis, de até 40, e podem ser números', () => {
+    expect(aceita({ ...cartao, nomesDosNiveis: ['0', '40', '80', '120'] })).toBe(true)
+    expect(aceita({ ...cartao, nomesDosNiveis: textos(4, 40) })).toBe(true)
+    for (const nomesDosNiveis of [textos(3), textos(5), textos(4, 41), ['a', 'b', 'c', ' ']]) expect(aceita({ ...cartao, nomesDosNiveis }), String(nomesDosNiveis.length)).toBe(false)
+  })
+
+  it('escola e ano não vêm do cliente, e o pedido de gerar leva a chave e as mesmas conferências', () => {
+    for (const campo of [{ escolaId: UM_ID }, { anoLetivoId: UM_ID }, { textoDoAluno: 'Resposta.' }]) expect(aceita({ ...cartao, ...campo }), Object.keys(campo)[0]).toBe(false)
+    const pedido = { ...cartao, chaveEnvio: CHAVE }
+    expect(gerarRubricaRequestSchema.safeParse(pedido).success).toBe(true)
+    expect(gerarRubricaRequestSchema.safeParse(cartao).success).toBe(false)
+    expect(gerarRubricaRequestSchema.safeParse({ ...pedido, escolaId: UM_ID }).success).toBe(false)
+    expect(gerarRubricaRequestSchema.safeParse({ ...pedido, formato: 'redacao' }).success).toBe(false)
   })
 })

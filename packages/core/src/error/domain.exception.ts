@@ -74,6 +74,8 @@ export const HTTP_STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   NIVEL_INVALIDO: 422,
   DISCURSIVAS_PENDENTES: 409,
   MODO_INVALIDO: 422,
+  // Assistente-e-papel-na-discursiva, 1.0: o enunciado da rubrica é bem formado, e o que ele pede a IA não faz (D55).
+  JULGAMENTO_DE_TEXTO_DE_ALUNO: 422,
 }
 
 /**

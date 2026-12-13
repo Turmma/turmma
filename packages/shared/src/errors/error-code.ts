@@ -183,6 +183,8 @@ export const ErrorCode = {
   DISCURSIVAS_PENDENTES: 'DISCURSIVAS_PENDENTES',
   /** A atividade com discursiva não se aplica neste modo: no papel, por enquanto (discursiva-e-redacao; 422): nada se grava. Só depois do alcance. */
   MODO_INVALIDO: 'MODO_INVALIDO',
+  /** O enunciado do cartão Rubrica pede correção, avaliação ou nota de texto de aluno (assistente-e-papel-na-discursiva; D55; 422): a recusa fixa, sem criar execução nem chamar o modelo. */
+  JULGAMENTO_DE_TEXTO_DE_ALUNO: 'JULGAMENTO_DE_TEXTO_DE_ALUNO',
 } as const
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode]

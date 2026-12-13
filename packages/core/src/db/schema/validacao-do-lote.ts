@@ -33,7 +33,8 @@ import { escola } from './escola.js'
  *   quem confirmou.
  * - **Nem com discursiva por corrigir** (discursiva-e-redacao, 1.0): o gatilho `validacao_do_lote_discursivas_corrigidas`
  *   (0075) recusa a validação enquanto houver resposta discursiva não vazia de aluno do lote sem linha em
- *   `correcao_discursiva`.
+ *   `correcao_discursiva`. Na prova no papel, onde não há resposta escrita no sistema, a 0077 pede a linha de cada discursiva
+ *   de cada aluno do lote.
  * - Não se altera nem se apaga: nenhuma rota faz `update` ou `delete` aqui.
  */
 export const validacaoDoLote = pgTable(

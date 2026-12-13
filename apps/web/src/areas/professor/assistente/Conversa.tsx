@@ -22,10 +22,10 @@ import { usePageTitle } from '../../../document-title'
 import { AvisoDeIA, AvisoDeSuspensao, FalhaDoPedido } from '../comum/avisos'
 import { CaixaDoAssistente } from './CaixaDoAssistente'
 import { CartaoDeFerramenta } from '../ferramentas/CartaoDeFerramenta'
-import { itensDaConversa, marcaDoFim, mensagensNaTela, pedidoDeSoConversar, pendenteNaConversa, propostaQuePergunta } from './conversa'
+import { cartaoDaProposta, itensDaConversa, marcaDoFim, mensagensNaTela, pedidoDeSoConversar, pendenteNaConversa, propostaQuePergunta } from './conversa'
 import { ferramentaDoCatalogo } from '../ferramentas/ferramentas'
 import { openCartaoNaConversa, CARTAO_DA_CONVERSA, CICLO_DA_CONVERSA, CICLO_DA_FERRAMENTA, CONTEXTO_ESCOLHIDO, sendPedidoDaConversa, ESCOLHAS_DAS_PROPOSTAS, type EscolhaDaProposta } from './memoria-do-professor'
-import { turmaEscolhida, turmasDaProfessora, valorDoContexto } from '../comum/turmas-da-professora'
+import { turmaEscolhida, turmasDaProfessora } from '../comum/turmas-da-professora'
 
 /** As duas respostas à pergunta da D18, **do mesmo peso**: nenhuma é a "certa" (D59), e a peça `ChoicePrompt` as desenha iguais. */
 function opcoesDaProposta(mensagem: Extract<MensagemDoAgente, { tipo: 'proposta_de_ferramenta' }>): readonly [ChoiceOption, ChoiceOption] {
@@ -113,12 +113,9 @@ export default function Conversa() {
     if (escolha === 'conversa' && !iniciar(pedidoDeSoConversar(mensagem.proposta))) return
     ESCOLHAS_DAS_PROPOSTAS.guardar({ ...escolhas, [mensagem.id]: escolha })
     if (escolha !== 'ferramenta') return
-    const { ferramenta, parametros } = mensagem.proposta
     // O cartão abre com o que o Assistente entendeu do pedido; a professora ajusta antes de gerar.
-    openCartaoNaConversa({
-      ferramenta,
-      iniciais: { turma: valorDoContexto(parametros.turmaId, parametros.disciplinaId), tema: parametros.tema, ...(parametros.quantidade === undefined ? {} : { quantidade: parametros.quantidade }) },
-    })
+    const cartaoNovo = cartaoDaProposta(mensagem.proposta)
+    if (cartaoNovo !== undefined) openCartaoNaConversa(cartaoNovo)
   }
 
   const semNada = conversa.data !== undefined && mensagens.length === 0 && pendente === undefined && cartao === undefined

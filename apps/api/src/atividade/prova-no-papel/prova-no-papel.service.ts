@@ -164,6 +164,8 @@ export class ProvaNoPapelService {
   async lancar(aplicacaoId: string, alunoId: string, pedido: LancarRespostasLido): Promise<void> {
     await this.banco.transaction(async (tx) => {
       const { ordem } = await this.#folhaDoAlunoTravada(tx, aplicacaoId, alunoId)
+      // Lista vazia só vai valer na prova sem objetiva, que hoje não se aplica no papel: até lá, é recusada em qualquer prova.
+      if (pedido.marcas.length === 0) throw new DomainException(ErrorCode.ENTRADA_INVALIDA)
       // A origem é sempre `manual`: o corpo não tem `conferida` (o contrato é estrito), e a posição que a prova não tem é `ENTRADA_INVALIDA` aqui, antes de qualquer escrita.
       const paraGravar = paraANumeracaoOriginal(pedido.marcas, ordem).map(({ questao, alternativa, anulada }): RespostaParaGravar => ({ questao, alternativa, anulada, origem: 'manual' }))
       await this.#save(tx, aplicacaoId, alunoId, ordem, pedido, paraGravar)

@@ -14,39 +14,51 @@ export const TAMANHO_MAXIMO_DO_TEMA = 300
 /** @deprecated O nome antigo de `MAXIMO_DE_ITENS_NA_ATIVIDADE`, de antes de a atividade ter discursivas: os leitores que já o usam seguem; o código novo usa o outro. */
 export const MAXIMO_DE_QUESTOES_POR_ATIVIDADE = MAXIMO_DE_ITENS_NA_ATIVIDADE
 export const QUESTOES_PADRAO_POR_ATIVIDADE = 5
+/** Quantas discursivas a geração pode pedir (assistente-e-papel-na-discursiva; RF1). */
+export const MAXIMO_DE_DISCURSIVAS_GERADAS = 3
+/** Uma discursiva com rubrica gasta a saída de umas cinco objetivas: é o peso dela no teto de itens da geração (Tech Spec §8). */
+export const PESO_DA_DISCURSIVA_NA_GERACAO = 5
 export const MAXIMO_DE_CITACOES_POR_MENSAGEM = 8
 
 /** As ferramentas que geram um artefato a partir de um tema (D74). A Adaptação parte de um artefato, e tem rota própria. */
 export const FERRAMENTAS_GERADORAS = ['atividade_objetiva', 'plano_de_aula'] as const
 export type FerramentaGeradora = (typeof FERRAMENTAS_GERADORAS)[number]
 
-export const NOME_DA_FERRAMENTA: Readonly<Record<FerramentaGeradora | 'adaptacao', string>> = {
+export const NOME_DA_FERRAMENTA: Readonly<Record<FerramentaGeradora | 'adaptacao' | 'rubrica', string>> = {
   atividade_objetiva: 'Atividade objetiva',
   plano_de_aula: 'Plano de aula',
   adaptacao: 'Adaptação',
+  rubrica: 'Rubrica',
 }
 
 /**
- * O que a ferramenta precisa para gerar: a turma, a disciplina, o tema e, na atividade, quantas questões. É o mesmo
- * objeto no formulário, no cartão da conversa e na proposta do Assistente: um motor só (D18).
+ * O que a ferramenta precisa para gerar: a turma, a disciplina, o tema e, na atividade, quantas questões e quantas discursivas. É o mesmo
+ * objeto no formulário, no cartão da conversa e na proposta do Assistente: um motor só (D18). Cada discursiva pesa `PESO_DA_DISCURSIVA_NA_GERACAO` no teto de itens; sem `quantidade`, conta o padrão.
  */
-export const parametrosDeFerramentaSchema = z.strictObject({
-  turmaId: z.uuid(),
-  disciplinaId: z.uuid(),
-  tema: z.string().trim().min(1).max(TAMANHO_MAXIMO_DO_TEMA),
-  quantidade: z.number().int().min(1).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE).optional(),
-})
+export const parametrosDeFerramentaSchema = z
+  .strictObject({
+    turmaId: z.uuid(),
+    disciplinaId: z.uuid(),
+    tema: z.string().trim().min(1).max(TAMANHO_MAXIMO_DO_TEMA),
+    quantidade: z.number().int().min(1).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE).optional(),
+    discursivas: z.number().int().min(0).max(MAXIMO_DE_DISCURSIVAS_GERADAS).optional(),
+  })
+  .superRefine((parametros, contexto) => {
+    const peso = (parametros.quantidade ?? QUESTOES_PADRAO_POR_ATIVIDADE) + PESO_DA_DISCURSIVA_NA_GERACAO * (parametros.discursivas ?? 0)
+    if (peso > MAXIMO_DE_ITENS_NA_ATIVIDADE) contexto.addIssue({ code: 'custom', path: ['quantidade'], message: 'as discursivas e as objetivas passam do teto da geração' })
+  })
 export type ParametrosDeFerramenta = z.infer<typeof parametrosDeFerramentaSchema>
 
 /**
  * A pergunta da D18: o Assistente entendeu que o pedido cabe numa ferramenta e **pergunta antes de gerar**. A tela mostra
  * as duas opções com o mesmo peso (abrir a ferramenta ou seguir conversando) e, com o sim, abre o cartão já preenchido
- * com `parametros`, que o professor ajusta antes de mandar para `POST /v1/ferramentas/:ferramenta/gerar`.
+ * com `parametros`, que o professor ajusta antes de mandar para `POST /v1/ferramentas/:ferramenta/gerar`. A proposta de `rubrica` leva só a turma e a disciplina, e o cartão dela manda para `POST /v1/ferramentas/rubrica/gerar`.
  */
-export const propostaDeFerramentaSchema = z.strictObject({
-  ferramenta: z.enum(FERRAMENTAS_GERADORAS),
-  parametros: parametrosDeFerramentaSchema,
-})
+export const propostaDeFerramentaSchema = z.discriminatedUnion('ferramenta', [
+  z.strictObject({ ferramenta: z.enum(FERRAMENTAS_GERADORAS), parametros: parametrosDeFerramentaSchema }),
+  // A rubrica só leva a turma e a disciplina: nada do que o professor escreveu na conversa vai para o cartão (RF3).
+  z.strictObject({ ferramenta: z.literal('rubrica'), parametros: z.strictObject({ turmaId: z.uuid(), disciplinaId: z.uuid() }) }),
+])
 export type PropostaDeFerramenta = z.infer<typeof propostaDeFerramentaSchema>
 
 /**

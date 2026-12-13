@@ -138,7 +138,7 @@ export const RECURSOS = {
   assistente: ['ler_conversa', 'enviar_mensagem'],
   /** `GET /v1/execucoes/:id` (MVP): só quem pediu a execução a consulta. */
   execucao: ['ler'],
-  /** `POST /v1/ferramentas/:ferramenta/gerar` (MVP, A2; D18): o professor, para turma e disciplina com vínculo confirmado dele. */
+  /** `POST /v1/ferramentas/:ferramenta/gerar` (MVP, A2; D18) e `POST /v1/ferramentas/rubrica/gerar` (assistente-e-papel-na-discursiva): o professor, para turma e disciplina com vínculo confirmado dele. */
   ferramenta: ['gerar'],
   /**
    * O artefato (MVP, A2): `listar` e `ler` são `GET /v1/artefatos` e `GET /v1/artefatos/:id`; `renomear`, o `PATCH`;
@@ -158,7 +158,7 @@ export const RECURSOS = {
    * Na prova online (avaliacao-e-correcao): `janela` é `PATCH …/:id/janela`; `estender`, `POST …/:id/extensoes`; `acompanhar`, `GET …/:id/acompanhamento`;
    * `segunda_chamada`, `POST …/:id/segunda-chamada`. Coordenação, rede e aluno nunca as alcançam: tempo adicional é adaptação, dado sensível (D35).
    * Na prova no papel (prova-no-papel, 2.0; D83): `imprimir` é `GET …/papel/cadernos.pdf` e `POST …/papel/folhas/:alunoId/reimpressao`; `ler_folha`, `PUT …/papel/leituras/:codigo`; `lancar`, `PUT …/papel/alunos/:alunoId/respostas`;
-   * `desfazer`, `DELETE` da mesma rota; `ver_folhas`, `GET …/papel/folhas`. Só o professor da turma e da disciplina: a coordenação e a rede nunca leem folha nem leitura de aluno (PRD §4).
+   * `desfazer`, `DELETE` da mesma rota; `ver_folhas`, `GET …/papel/folhas`. Com a discursiva no papel (assistente-e-papel-na-discursiva): `imprimir` é também `GET …/papel/discursivas.pdf`; `ver_folhas`, `GET …/papel/alunos/:alunoId/discursivas`; `lancar`, `PUT …/papel/alunos/:alunoId/discursivas/:numero`. Só o professor da turma e da disciplina: a coordenação e a rede nunca leem folha nem leitura de aluno (PRD §4).
    */
   atividade_aplicada: ['aplicar', 'listar', 'encerrar', 'janela', 'estender', 'acompanhar', 'segunda_chamada', 'imprimir', 'ler_folha', 'lancar', 'desfazer', 'ver_folhas'],
   /**

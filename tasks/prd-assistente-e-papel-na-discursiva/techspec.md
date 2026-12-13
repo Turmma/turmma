@@ -30,7 +30,7 @@ professor lança em `correcao_discursiva`, com a versão e o lote da F6c.
   quantos `niveis`, ≤40).
 - **Migrations**, uma por tarefa (a 0077 no tronco), sob `SET LOCAL lock_timeout = '5s'`:
   - `0077`: `exigir_discursivas_do_lote_corrigidas` ganha o ramo `papel_foto`, no laço da 0075: lê por chave a aplicação (escola e ano de `NEW`;
-    o modo) e o artefato (escola e id; `q` objetivas e `d` discursivas); para cada
+    o modo) e o artefato (escola, ano e id; `q` objetivas e `d` discursivas); para cada
     aluno de `correcao` por `(escola, entrega)` e cada número de `q+1` a `q+d`, um `PERFORM` em `correcao_discursiva`
     pelo prefixo `(escola, aplicação, aluno, número)`, `FOR SHARE`. Nenhuma junção.
   - `0078`, com `gerar_rubrica`: `execucao_agente_tarefa_valida` e `execucao_agente_tarefa_da_funcao` aceitam o par
@@ -39,6 +39,12 @@ professor lança em `correcao_discursiva`, com a versão e o lote da F6c.
     `VALIDATE` vão ao `TODO.md`; o runbook ganha "Se a 0078 falhar no deploy" (precedente: a 0067).
 - `lancarRespostasRequestSchema` aceita `marcas: []`; o service só o deixa sem objetiva (`ENTRADA_INVALIDA`).
 - `correcao_cega` mantém o default `true` (o código anterior grava assim); no papel, grava `false`.
+
+A tarefa 1.0 deixa o tronco assim: a `citacao` entra também no contrato de escrita (`discursivaEscritaSchema`, pelos
+campos comuns), e o serviço a recusa em qualquer corpo (`ENTRADA_INVALIDA`) até o `PUT` conferir contra o artefato; a
+lista `marcas: []` passa no contrato e o serviço a recusa em qualquer prova até o lançamento conferir se há objetiva. Os
+casos do gatilho da `0077` ficam em `packages/core/src/db/schema/discursiva.int.test.ts`, que monta um banco pelas
+migrations a cada corrida, e o descarte que espera usa um ajudante local (o `esperarNaTrava` é da API).
 
 ## 4. API
 
@@ -59,6 +65,11 @@ professor lança em `correcao_discursiva`, com a versão e o lote da F6c.
 lançamento só vale na aplicação **encerrada**, para aluno **do lote** e `numero` de discursiva; fora disso, o `404` do
 inexistente. `FUNCAO_SUSPENSA` é o da F6c (`reabrir` sem lote pendente, `correcao_de_objetiva` suspensa); lançamento e
 presença não olham `conversa_e_ferramentas`. Rotas novas com `no-store`.
+
+No contrato, `correcaoCega` do `POST /v1/atividades-aplicadas` não tem padrão: o ausente chega ao serviço como ausente,
+e na prova online o banco grava `true`. O `questoes` do `GET …/papel/folhas` vai de 0 (a prova sem objetiva) a 20. A
+matriz não ganha célula: `discursivas.pdf` é `atividade_aplicada.imprimir`, o `GET` do lançamento é `ver_folhas`, o
+`PUT` é `lancar`, e a rubrica é `ferramenta.gerar`.
 
 ## 5. Fluxo
 

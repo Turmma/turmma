@@ -215,15 +215,23 @@ describe('os contratos das rotas (Tech Spec, seção 4)', () => {
     expect(destaqueAbertoResponseSchema.shape.respostas.safeParse([]).success).toBe(true)
   })
 
-  it('aplicar traz a rubrica à mostra e a correção cega por padrão, e o professor pode desligar as duas (RF7, RF13)', () => {
+  it('aplicar traz a rubrica à mostra por padrão e a correção cega sem valor quando ausente, e o professor pode desligar as duas (RF7, RF13)', () => {
     const corpo = { artefatoId: UM_ID, turmaId: OUTRO_ID, avaliativa: false }
-    expect(aplicarAtividadeRequestSchema.parse(corpo)).toMatchObject({ mostrarRubrica: true, correcaoCega: true })
+    const semEscolha = aplicarAtividadeRequestSchema.parse(corpo)
+    expect(semEscolha).toMatchObject({ mostrarRubrica: true })
+    // Sem padrão na correção cega: o servidor distingue o ausente do `true`, que no papel é recusado (assistente-e-papel-na-discursiva).
+    expect(semEscolha.correcaoCega).toBeUndefined()
     expect(aplicarAtividadeRequestSchema.parse({ ...corpo, mostrarRubrica: false, correcaoCega: false })).toMatchObject({ mostrarRubrica: false, correcaoCega: false })
   })
 
   it('o artefato diz se foi escrito à mão', () => {
     expect(artefatoResumidoSchema.shape.escritoAMao.safeParse(true).success).toBe(true)
     expect(artefatoResumidoSchema.shape.escritoAMao.safeParse('sim').success).toBe(false)
+  })
+
+  it('a recusa do cartão Rubrica tem frase própria, que diz o que fazer (assistente-e-papel-na-discursiva; D55)', () => {
+    expect(MENSAGENS_DE_ERRO[ErrorCode.JULGAMENTO_DE_TEXTO_DE_ALUNO]).toContain('essa correção é sua')
+    expect(MENSAGENS_DE_ERRO[ErrorCode.JULGAMENTO_DE_TEXTO_DE_ALUNO]).toContain('Tire do enunciado')
   })
 
   it('os quatro erros novos têm frase própria', () => {
@@ -296,5 +304,26 @@ describe('os pisos e tetos dos contratos', () => {
     expect([aceita(naProva, undefined), aceita(noDiagnostico, undefined)]).toEqual([true, true])
     expect([aceita(naProva, varias(20, daProva)), aceita(noDiagnostico, varias(20, doDiagnostico))]).toEqual([true, true])
     expect([aceita(naProva, varias(21, daProva)), aceita(noDiagnostico, varias(21, doDiagnostico))]).toEqual([false, false])
+  })
+})
+
+describe('o que a discursiva ganha com a IA e com o papel (assistente-e-papel-na-discursiva)', () => {
+  const citacao = { materialId: UM_ID, pagina: 3, trecho: 'O rio atravessa a cidade.' }
+  const { habilidade: _habilidade, ...campos } = discursiva
+  const escrita = { ...campos, habilidade: null }
+
+  it('a discursiva gravada e a escrita levam a página do material, ou nenhuma; a citação incompleta é recusada', () => {
+    for (const schema of [discursivaSchema, discursivaEscritaSchema]) {
+      expect(aceita(schema, escrita)).toBe(true)
+      expect(schema.parse({ ...escrita, citacao }).citacao).toEqual(citacao)
+      expect(aceita(schema, { ...escrita, citacao: { materialId: UM_ID, pagina: 3 } })).toBe(false)
+    }
+  })
+
+  it('no diagnóstico do papel o texto é nulo; sem o campo, é recusado', () => {
+    const doDiagnostico = { numero: 4, formato: 'discursiva', enunciado: 'Explique.', rubrica: rubrica(), texto: null, emBranco: false, correcao: null }
+    expect(aceita(discursivaDoDiagnosticoSchema, doDiagnostico)).toBe(true)
+    const { texto: _texto, ...semTexto } = doDiagnostico
+    expect(aceita(discursivaDoDiagnosticoSchema, semTexto)).toBe(false)
   })
 })

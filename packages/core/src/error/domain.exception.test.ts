@@ -14,6 +14,10 @@ describe('ErroDeDominio', () => {
     expect(new DomainException(ErrorCode.GABARITO_JA_E_ESTE).status).toBe(409)
   })
 
+  it('assistente-e-papel-na-discursiva 1.0: o enunciado que pede julgamento de texto de aluno é 422, o pedido bem formado que não se atende', () => {
+    expect(new DomainException(ErrorCode.JULGAMENTO_DE_TEXTO_DE_ALUNO).status).toBe(422)
+  })
+
   it('NAO_ENCONTRADO sai sempre com 404: um 403 confirmaria que o objeto existe', () => {
     expect(new DomainException(ErrorCode.NAO_ENCONTRADO, 403).status).toBe(404)
   })

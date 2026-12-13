@@ -721,10 +721,12 @@ export {
   conversaDoAssistenteResponseSchema,
   FERRAMENTAS_GERADORAS,
   MAXIMO_DE_CITACOES_POR_MENSAGEM,
+  MAXIMO_DE_DISCURSIVAS_GERADAS,
   MAXIMO_DE_MENSAGENS_POR_PAGINA,
   MAXIMO_DE_QUESTOES_POR_ATIVIDADE,
   MENSAGENS_PADRAO_POR_PAGINA,
   NOME_DA_FERRAMENTA,
+  PESO_DA_DISCURSIVA_NA_GERACAO,
   QUESTOES_PADRAO_POR_ATIVIDADE,
   TAMANHO_MAXIMO_DO_PEDIDO,
   TAMANHO_MAXIMO_DO_TEMA,
@@ -743,6 +745,8 @@ export type {
   PropostaDeFerramenta,
   ConversaDoAssistenteResponse,
 } from './assistente/conversa.js'
+export { gerarRubricaRequestSchema, parametrosDaRubricaSchema } from './assistente/rubrica.js'
+export type { GerarRubricaRequest, ParametrosDaRubrica } from './assistente/rubrica.js'
 export {
   DECISOES_DE_ENTREGA,
   autorDaDecisaoSchema,
@@ -880,6 +884,9 @@ export {
   folhasResponseSchema,
   cadernosQuerySchema,
   reimpressaoResponseSchema,
+  correcaoDaDiscursivaNoPapelSchema,
+  discursivasDoAlunoNoPapelResponseSchema,
+  lancarDiscursivaRequestSchema,
   PDFS_POR_INSTANCIA,
   PDFS_POR_USUARIO,
   PDFS_POR_ESCOLA,
@@ -900,6 +907,9 @@ export type {
   FolhasResponse,
   CadernosQuery,
   ReimpressaoResponse,
+  CorrecaoDaDiscursivaNoPapel,
+  DiscursivasDoAlunoNoPapelResponse,
+  LancarDiscursivaRequest,
 } from './atividade/prova-no-papel.js'
 export {
   LARGURA_DA_FOLHA_MM,

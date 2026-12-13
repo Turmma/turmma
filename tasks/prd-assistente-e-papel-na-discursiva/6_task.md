@@ -15,6 +15,7 @@ Na prova no papel sem objetiva, o lançamento à mão com `marcas: []` cria a te
 - `cenarios.md` §1 RF5 ("Redação no papel", "`marcas: []` numa prova com objetiva"), §2 (`PUT …/respostas`), §3 ("Presença × encerrar", "Presença dupla", "Desfazer × encerrar")
 - `.claude/rules/10`, `80` (nenhuma resposta se perde)
 - Código: `apps/api/src/atividade/prova-no-papel/prova-no-papel.service.ts` (o lançamento à mão e o `DELETE`), `respostas-do-papel.repository.ts`; `encerrar-no-papel.int.test.ts`
+- Da 1.0: o contrato já aceita `marcas: []`, e `ProvaNoPapelService.lancar` a recusa em **qualquer** prova; ponha a condição "só sem objetiva". O `questoes` de `folhasResponseSchema` já aceita 0, e `discursivas?` já está em `folhaNaListaSchema`
 
 ## Subtarefas
 

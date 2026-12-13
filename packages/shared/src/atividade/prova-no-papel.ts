@@ -1,6 +1,8 @@
 import { z } from 'zod'
+import { MAXIMO_DE_ITENS_NA_ATIVIDADE } from '../assistente/conteudo.js'
 import { MAXIMO_DE_QUESTOES_POR_ATIVIDADE } from '../assistente/conversa.js'
 import { MAXIMO_DE_ALUNOS_NA_LISTA_DA_PROVA } from './atividade-aplicada.js'
+import { correcaoDiscursivaSchema, corrigirRespostaDiscursivaRequestSchema, questaoParaCorrigirSchema } from './discursiva.js'
 import { MAXIMO_DE_LINHAS_DA_FOLHA } from './folha.js'
 
 /**
@@ -60,11 +62,13 @@ export type LerFolhaLido = z.output<typeof lerFolhaRequestSchema>
 export const leituraResponseSchema = z.strictObject({ alunoId: z.uuid() })
 export type LeituraResponse = z.infer<typeof leituraResponseSchema>
 
-/** `PUT …/papel/alunos/:alunoId/respostas`: o lançamento à mão, na numeração do caderno do aluno. A origem é sempre `manual`, e o autor é a sessão, nunca o corpo. */
+/**
+ * `PUT …/papel/alunos/:alunoId/respostas`: o lançamento à mão, na numeração do caderno do aluno. A origem é sempre `manual`, e o autor é a sessão, nunca o corpo. `marcas` vazia é o "Marcar presente" da prova sem objetiva
+ * (assistente-e-papel-na-discursiva); em prova com objetiva o serviço a recusa com `ENTRADA_INVALIDA`.
+ */
 export const lancarRespostasRequestSchema = z.strictObject({
   marcas: z
     .array(z.strictObject({ posicao: posicaoNoCadernoSchema, marca: marcaDaFolhaSchema }))
-    .min(1)
     .refine(semPosicaoRepetida),
   substituir: z.boolean().default(false),
 })
@@ -76,7 +80,7 @@ export const SITUACOES_DA_FOLHA = ['sem_folha', 'falta', 'lida', 'manual'] as co
 export type SituacaoDaFolha = (typeof SITUACOES_DA_FOLHA)[number]
 
 /**
- * `GET …/papel/folhas`: as `questoes` da prova (as linhas da folha, de 1 a `MAXIMO_DE_LINHAS_DA_FOLHA`: a tela de leitura monta `geometriaDaFolha(questoes)` com elas, e nunca com o endereço), e um aluno por linha, com o código da folha ativa quando tem.
+ * `GET …/papel/folhas`: as `questoes` da prova (as linhas da folha, até `MAXIMO_DE_LINHAS_DA_FOLHA`: a tela de leitura monta `geometriaDaFolha(questoes)` com elas, e nunca com o endereço), e um aluno por linha, com o código da folha ativa quando tem.
  * **Sem versão**: o número de questões é o mesmo em todas as versões.
  */
 export const folhaNaListaSchema = z.strictObject({
@@ -84,6 +88,8 @@ export const folhaNaListaSchema = z.strictObject({
   nome: z.string().min(1),
   codigo: codigoDaFolhaSchema.optional(),
   situacao: z.enum(SITUACOES_DA_FOLHA),
+  /** Só na prova encerrada com discursiva: quantas das discursivas do aluno já têm o lançamento do professor. */
+  discursivas: z.strictObject({ lancadas: z.number().int().nonnegative(), total: z.number().int().min(1).max(MAXIMO_DE_ITENS_NA_ATIVIDADE) }).optional(),
 })
 export const contagensDasFolhasSchema = z.strictObject({
   alunos: z.number().int().nonnegative(),
@@ -93,7 +99,8 @@ export const contagensDasFolhasSchema = z.strictObject({
   semFolha: z.number().int().nonnegative(),
 })
 export const folhasResponseSchema = z.strictObject({
-  questoes: z.number().int().min(1).max(MAXIMO_DE_LINHAS_DA_FOLHA),
+  /** Zero na prova só de discursivas ou de redação, que não tem folha a ler. */
+  questoes: z.number().int().min(0).max(MAXIMO_DE_LINHAS_DA_FOLHA),
   alunos: z.array(folhaNaListaSchema).max(MAXIMO_DE_ALUNOS_NA_LISTA_DA_PROVA),
   contagens: contagensDasFolhasSchema,
 })
@@ -115,3 +122,23 @@ export type CadernosQuery = z.infer<typeof cadernosQuerySchema>
 /** `POST …/papel/folhas/:alunoId/reimpressao`: o código novo da folha. O anterior deixa de valer. */
 export const reimpressaoResponseSchema = z.strictObject({ codigo: codigoDaFolhaSchema })
 export type ReimpressaoResponse = z.infer<typeof reimpressaoResponseSchema>
+
+/** O lançamento de uma discursiva do papel, na versão mais nova: o nível de cada critério (nulo na em branco), a devolutiva, a versão e se o lote que a leva já foi aprovado. Sem texto do aluno, que não entra no sistema (D55). */
+export const correcaoDaDiscursivaNoPapelSchema = correcaoDiscursivaSchema.pick({ niveis: true, devolutiva: true, aprovada: true }).extend({ versao: z.number().int().min(1) })
+export type CorrecaoDaDiscursivaNoPapel = z.infer<typeof correcaoDaDiscursivaNoPapelSchema>
+
+/**
+ * `GET …/papel/alunos/:alunoId/discursivas`: o que a tela "Lançar as discursivas" mostra de um aluno do lote. `numero` é o da prova (depois das objetivas), `questao` é a do professor, com a rubrica, e `correcao` falta no que
+ * ainda não foi lançado.
+ */
+export const discursivasDoAlunoNoPapelResponseSchema = z.strictObject({
+  aluno: z.strictObject({ id: z.uuid(), nome: z.string().min(1) }),
+  discursivas: z
+    .array(z.strictObject({ numero: z.number().int().min(1).max(MAXIMO_DE_ITENS_NA_ATIVIDADE), questao: questaoParaCorrigirSchema, correcao: correcaoDaDiscursivaNoPapelSchema.optional() }))
+    .max(MAXIMO_DE_ITENS_NA_ATIVIDADE),
+})
+export type DiscursivasDoAlunoNoPapelResponse = z.infer<typeof discursivasDoAlunoNoPapelResponseSchema>
+
+/** Corpo de `PUT …/papel/alunos/:alunoId/discursivas/:numero`: o mesmo da correção online (`niveis` nulo é "em branco"). A resposta é a `correcaoDaDiscursivaNoPapelSchema`. */
+export const lancarDiscursivaRequestSchema = corrigirRespostaDiscursivaRequestSchema
+export type LancarDiscursivaRequest = z.infer<typeof lancarDiscursivaRequestSchema>

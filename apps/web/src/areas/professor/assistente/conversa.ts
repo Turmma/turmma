@@ -1,5 +1,7 @@
-import type { ErrorCode, MensagemDaConversa, MensagemDoAgente, PropostaDeFerramenta } from '@educa/shared'
+import type { ErrorCode, FerramentaGeradora, MensagemDaConversa, MensagemDoAgente, PropostaDeFerramenta } from '@educa/shared'
 import { emCurso, type CicloDeExecucao } from '../../../api/ciclo-de-execucao'
+import type { IniciaisDaFerramenta } from '../ferramentas/ferramentas'
+import { valorDoContexto } from '../comum/turmas-da-professora'
 import type { EscolhaDaProposta, PedidoDaConversa } from './memoria-do-professor'
 
 /**
@@ -95,4 +97,13 @@ export function propostaQuePergunta(
   if (ultima === undefined || ultima.autor !== 'agente' || ultima.tipo !== 'proposta_de_ferramenta') return undefined
   if (escolhas[ultima.id] !== undefined || emCurso(ciclo)) return undefined
   return ultima.id
+}
+
+/**
+ * O que o cartão da ferramenta recebe de uma proposta: o que o Assistente entendeu do pedido, que a professora ajusta antes de gerar. A proposta de rubrica ainda não tem cartão nesta tela, e não abre nada.
+ */
+export function cartaoDaProposta(proposta: PropostaDeFerramenta): { readonly ferramenta: FerramentaGeradora; readonly iniciais: IniciaisDaFerramenta } | undefined {
+  if (proposta.ferramenta === 'rubrica') return undefined
+  const { ferramenta, parametros } = proposta
+  return { ferramenta, iniciais: { turma: valorDoContexto(parametros.turmaId, parametros.disciplinaId), tema: parametros.tema, ...(parametros.quantidade === undefined ? {} : { quantidade: parametros.quantidade }) } }
 }

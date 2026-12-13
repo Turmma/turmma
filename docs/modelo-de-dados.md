@@ -575,6 +575,12 @@ correcao             total passa a aceitar 0 (a atividade só discursiva)
 - **Ciclo de vida.** As duas são trabalho do aluno: saem com a tentativa no expurgo do ano e na eliminação, e entram no arquivo
   do titular (`docs/lgpd.md`).
 
+**O que a migration 0077 muda (assistente-e-papel-na-discursiva, 1.0).** Só o corpo do gatilho
+`validacao_do_lote_discursivas_corrigidas`, sem tabela nem coluna. Na prova no papel (`modo = 'papel_foto'`) o texto fica na
+folha e não há `resposta_discursiva`: a validação do lote só entra com uma linha de `correcao_discursiva` para **cada**
+discursiva de **cada** aluno do lote, inclusive a em branco (`niveis` nulo). Os números vão de `q + 1` a `q + d`, das `q`
+objetivas e `d` discursivas do artefato. Quem faltou não tem `correcao` no lote e não segura a validação.
+
 ## Agentes
 
 ```

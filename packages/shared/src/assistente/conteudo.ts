@@ -128,6 +128,8 @@ export const camposDaDiscursiva = {
   textoMotivador: z.string().trim().min(1).max(3000).optional(),
   limiteDeCaracteres: z.number().int(),
   rubrica: rubricaSchema,
+  /** A página do material de onde a IA tirou a questão (assistente-e-papel-na-discursiva; RF1, RF2). Ausente na escrita à mão e na rubrica sem trecho do material. */
+  citacao: citacaoSchema.optional(),
 }
 
 interface DiscursivaParaConferir {

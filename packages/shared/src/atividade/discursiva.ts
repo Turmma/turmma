@@ -148,7 +148,8 @@ export const discursivaDoDiagnosticoSchema = z.strictObject({
   genero: z.string().min(1).optional(),
   textoMotivador: z.string().min(1).optional(),
   rubrica: rubricaSchema,
-  texto: z.string(),
+  /** Nulo na prova no papel: a resposta está na folha, e o texto não entra no sistema (assistente-e-papel-na-discursiva; RF5). */
+  texto: z.string().nullable(),
   emBranco: z.boolean(),
   correcao: z.strictObject({ niveis: niveisDaCorrecaoSchema.nullable(), devolutiva: z.string().min(1).nullable(), corrigidaPor: z.strictObject({ nome: z.string().min(1) }).nullable() }).nullable(),
 })

@@ -377,6 +377,10 @@ describe('contratos de saída: nenhuma resposta traz credencial, segredo ou iden
       'alunos[].nome',
       'alunos[].codigo',
       'alunos[].situacao',
+      // Assistente-e-papel-na-discursiva, 1.0: quantas discursivas do aluno já têm o lançamento. Duas contagens, sem nível, devolutiva nem texto.
+      'alunos[].discursivas',
+      'alunos[].discursivas.lancadas',
+      'alunos[].discursivas.total',
       'contagens',
       'contagens.alunos',
       'contagens.lidas',

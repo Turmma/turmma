@@ -15,6 +15,7 @@ A ferramenta Atividade recebe `discursivas` (0 a 3) e grava, além das objetivas
 - `cenarios.md` §1 RF1 (todas), §4 (a sentinela, só a atividade)
 - `.claude/rules/30` (prompt versionado, saída conferida), `40`, `70` (item 2a)
 - Código: `packages/core/src/ia/tasks/gerar-atividade-objetiva.ts` (teto 6.000, `levaTextoDeAluno: false`); `packages/core/src/ia/prompts/gerar-atividade-objetiva.ts`; `apps/api/src/artefato/ferramentas.command.ts` e `conferencia.ts` (`anularHabilidadesForaDaSecao`); `apps/api/src/artefato/adaptacao.command.ts`, `pdf-do-artefato.ts`; `packages/core/src/ia/tasks/propor-ferramenta.ts` (`atribuiNotaOuConceito`)
+- Da 1.0: o contrato de escrita já aceita `citacao`, e `discursivasDoRecorte` (`apps/api/src/artefato/artefato.service.ts`) recusa **qualquer** uma com `ENTRADA_INVALIDA`. No `PUT`, troque a recusa pela conferência "igual a uma já gravada no artefato"; no `POST a-mao`, a recusa fica. O caso está em `discursiva-a-mao.int.test.ts` ("a `citacao` no corpo…")
 
 ## Subtarefas
 

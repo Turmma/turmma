@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { aplicarAtividadeRequestSchema, atividadeAplicadaSchema, camposInvalidosDaProva, ENVIOS_DA_TENTATIVA, MAXIMO_DE_ALUNOS_NA_LISTA_DA_PROVA, ordensPossiveis, SEM_EMBARALHAR } from './atividade-aplicada.js'
 import { questaoDoLoteSchema } from './correcao.js'
 import { cabeNaFolha, DIAMETRO_DA_BOLINHA_MM, fimDaFolhaEmMm, geometriaDaFolha, MARCA_DE_CANTO_MM, MAXIMO_DE_LINHAS_DA_FOLHA, QR_DA_FOLHA_MM } from './folha.js'
-import { cadernosQuerySchema, codigoDaFolhaSchema, folhasResponseSchema, lancarRespostasRequestSchema, leituraResponseSchema, lerFolhaRequestSchema, marcaLidaSchema, reimpressaoResponseSchema } from './prova-no-papel.js'
+import { cadernosQuerySchema, codigoDaFolhaSchema, correcaoDaDiscursivaNoPapelSchema, discursivasDoAlunoNoPapelResponseSchema, folhasResponseSchema, lancarDiscursivaRequestSchema, lancarRespostasRequestSchema, leituraResponseSchema, lerFolhaRequestSchema, marcaLidaSchema, reimpressaoResponseSchema } from './prova-no-papel.js'
 
 const janela = { abreEm: '2026-12-02T10:00:00.000Z', fechaEm: '2026-12-02T11:30:00.000Z' }
 const ALUNO = '0198f3a0-0000-7000-8000-000000000001'
@@ -38,7 +38,8 @@ describe('os schemas da prova no papel', () => {
     expect(lancarRespostasRequestSchema.safeParse({ marcas: [{ posicao: 1, marca: 'A' }], imagem: 'data:image/jpeg;base64,AAAA' }).success).toBe(false)
     // Nenhuma marca não é leitura nem lançamento (a leitura vazia gravaria uma tentativa de quem não respondeu nada), e mais de 20 não cabe na folha: 21 sempre repete uma posição ou passa de 20.
     expect(lerFolhaRequestSchema.safeParse({ marcas: [] }).success).toBe(false)
-    expect(lancarRespostasRequestSchema.safeParse({ marcas: [] }).success).toBe(false)
+    // No lançamento à mão a lista vazia é o "Marcar presente" da prova sem objetiva, que o serviço recusa na prova com objetiva.
+    expect(lancarRespostasRequestSchema.parse({ marcas: [] })).toEqual({ marcas: [], substituir: false })
     const vinte = Array.from({ length: 20 }, (_, indice) => indice + 1)
     expect(lerFolhaRequestSchema.safeParse({ marcas: vinte.map((posicao) => ({ posicao, marca: 'B', conferida: false })) }).success).toBe(true)
     expect(lancarRespostasRequestSchema.safeParse({ marcas: vinte.map((posicao) => ({ posicao, marca: 'B' })) }).success).toBe(true)
@@ -76,7 +77,7 @@ describe('os schemas da prova no papel', () => {
       contagens: { ...lista, contagens: { ...contagens, versao: 1 } },
       lista: { ...lista, extra: true },
       semQuestoes: { alunos: lista.alunos, contagens },
-      questoesZero: { ...lista, questoes: 0 },
+      questoesNegativa: { ...lista, questoes: -1 },
       questoesAcimaDoTeto: { ...lista, questoes: MAXIMO_DE_LINHAS_DA_FOLHA + 1 },
       questoesFracionada: { ...lista, questoes: 2.5 },
       alunoDaLista: { ...lista, alunos: [{ ...lista.alunos[0], alunoId: 'não é uuid' }] },
@@ -226,5 +227,46 @@ describe('folha.ts: a geometria da folha, do PDF e do leitor', () => {
     expect(curta.letrasDeBaixoY).toBeGreaterThan(Math.max(...curta.bolinhas.map((bolinha) => bolinha.centroY + bolinha.raio)))
     expect(curta.instrucaoY).toBeGreaterThan(curta.letrasDeBaixoY)
     expect(curta.fimEm).toBe(fimDaFolhaEmMm(5))
+  })
+})
+
+describe('os contratos da discursiva no papel (assistente-e-papel-na-discursiva; RF5)', () => {
+  const rubrica = { criterios: [{ nome: 'Argumentação', niveis: [{ nome: '0', descricao: 'Sem argumento.' }, { nome: '1', descricao: 'Com argumento.' }] }] }
+  const questao = { formato: 'discursiva', enunciado: 'Explique.', limiteDeCaracteres: 800, rubrica }
+  const correcao = { niveis: [1], devolutiva: 'Volte ao texto.', versao: 1, aprovada: false }
+  const resposta = { aluno: { id: ALUNO, nome: 'Aluna Sintética' }, discursivas: [{ numero: 4, questao, correcao }] }
+  const aceita = (schema: { safeParse(valor: unknown): { success: boolean } }, valor: unknown) => schema.safeParse(valor).success
+
+  it('o lançamento lido tem nível (nulo na em branco), devolutiva, versão e se foi aprovado; a discursiva sem lançamento não traz correção', () => {
+    expect(aceita(discursivasDoAlunoNoPapelResponseSchema, resposta)).toBe(true)
+    expect(aceita(discursivasDoAlunoNoPapelResponseSchema, { ...resposta, discursivas: [{ numero: 4, questao }] })).toBe(true)
+    expect(aceita(correcaoDaDiscursivaNoPapelSchema, { ...correcao, niveis: null, devolutiva: null })).toBe(true)
+    for (const campo of [{ versao: 0 }, { versao: undefined }, { aprovada: undefined }, { nota: 10 }, { total: 2 }, { texto: 'Resposta do aluno.' }]) expect(aceita(correcaoDaDiscursivaNoPapelSchema, { ...correcao, ...campo }), Object.keys(campo)[0]).toBe(false)
+  })
+
+  it('a tela não recebe texto do aluno, e o número vai de 1 a 20', () => {
+    for (const numero of [0, 21]) expect(aceita(discursivasDoAlunoNoPapelResponseSchema, { ...resposta, discursivas: [{ numero, questao }] }), String(numero)).toBe(false)
+    expect(aceita(discursivasDoAlunoNoPapelResponseSchema, { ...resposta, discursivas: [{ numero: 4, questao, texto: 'Resposta.' }] })).toBe(false)
+    expect(aceita(discursivasDoAlunoNoPapelResponseSchema, { ...resposta, matricula: '123' })).toBe(false)
+    expect(aceita(discursivasDoAlunoNoPapelResponseSchema, { ...resposta, aluno: { id: ALUNO, nome: '' } })).toBe(false)
+    expect(aceita(discursivasDoAlunoNoPapelResponseSchema, { ...resposta, discursivas: Array.from({ length: 21 }, () => ({ numero: 1, questao })) })).toBe(false)
+  })
+
+  it('o `PUT` aceita `niveis` nulo como em branco, e nenhum campo de texto do aluno', () => {
+    expect(lancarDiscursivaRequestSchema.parse({ niveis: null, devolutiva: null })).toEqual({ niveis: null, devolutiva: null })
+    expect(aceita(lancarDiscursivaRequestSchema, { devolutiva: null })).toBe(false)
+    expect(aceita(lancarDiscursivaRequestSchema, { niveis: [0], devolutiva: null, texto: 'Resposta.' })).toBe(false)
+    expect(aceita(lancarDiscursivaRequestSchema, { niveis: [0], devolutiva: null, escolaId: ALUNO })).toBe(false)
+  })
+
+  it('a lista de folhas aceita a prova sem objetiva e a contagem das discursivas lançadas de cada aluno', () => {
+    const contagens = { alunos: 1, lidas: 0, manuais: 1, faltam: 0, semFolha: 0 }
+    const linha = { alunoId: ALUNO, nome: 'Aluna Sintética', situacao: 'manual' }
+    const lista = (discursivas: object | undefined, questoes = 0) => ({ questoes, contagens, alunos: [{ ...linha, ...(discursivas === undefined ? {} : { discursivas }) }] })
+    expect(aceita(folhasResponseSchema, lista({ lancadas: 0, total: 2 }))).toBe(true)
+    expect(aceita(folhasResponseSchema, lista(undefined))).toBe(true)
+    expect(aceita(folhasResponseSchema, lista(undefined, -1))).toBe(false)
+    expect(aceita(folhasResponseSchema, lista({ lancadas: -1, total: 2 }))).toBe(false)
+    expect(aceita(folhasResponseSchema, lista({ lancadas: 0, total: 0 }))).toBe(false)
   })
 })

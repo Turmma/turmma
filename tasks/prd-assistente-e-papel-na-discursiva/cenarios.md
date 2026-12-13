@@ -75,6 +75,13 @@
 | RF5 | `GET …/papel/folhas` encerrada traz `discursivas { lancadas, total }` por aluno; a pendente do Aprovar conta o mesmo (uma função, `consultaDasPendentes`) | integração | contar no service do papel à parte |
 | Borda | Função `conversa_e_ferramentas` suspensa: o `POST` da rubrica e a geração respondem `FUNCAO_SUSPENSA`, sem execução; o `PUT` à mão da F6c, o lançamento no papel e o "Marcar presente" seguem | integração | conferir a suspensão só na tela; o lançamento olhar `conversa_e_ferramentas` |
 
+Na tarefa 1.0: o gatilho da `0077` se prova em `packages/core/src/db/schema/discursiva.int.test.ts` (banco montado pelas
+migrations a cada corrida, com o descarte esperado por um ajudante local em vez do `esperarNaTrava` da API) e, pelo fluxo
+de aplicar, lançar as objetivas e encerrar pela rota (artefato trocado, discursivas lançadas e validação por SQL), em
+`aprovar-com-discursiva.int.test.ts`. A `citacao` no corpo e a lista `marcas: []` são
+recusadas inteiras até o `PUT` conferir a do artefato e o lançamento conferir se há objetiva; o contrato de aplicar não dá
+padrão a `correcaoCega`, o `questoes` das folhas aceita 0, e a matriz não ganha célula.
+
 ## 2. Isolamento
 
 | Rota | Casos (todos o mesmo `404` do inexistente, nada gravado) | Mutação |

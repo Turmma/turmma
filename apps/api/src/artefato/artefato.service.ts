@@ -145,6 +145,8 @@ async function descricaoDaHabilidadeDoRecorte(bncc: BnccRepository, recorte: Rec
  * `ENTRADA_INVALIDA`. As descrições vêm da tabela numa leitura só: no `PUT` o artefato está travado, e a aplicação e a adaptação esperam por ela.
  */
 async function discursivasDoRecorte(bncc: BnccRepository, recorte: Recorte, escritas: readonly DiscursivaEscrita[]): Promise<Discursiva[]> {
+  // Nenhuma discursiva gravada tem `citacao` ainda (a geração com página é de outra tarefa): a que vem no corpo não tem de onde ter saído.
+  if (escritas.some((escrita) => escrita.citacao !== undefined)) throw new DomainException(ErrorCode.ENTRADA_INVALIDA)
   const codigos = escritas.flatMap(({ habilidade }) => (habilidade === null ? [] : [habilidade]))
   for (const codigo of codigos) exigirCodigoDoRecorte(recorte, codigo)
   const oficiais = await descricoesOficiaisDasHabilidades(bncc, codigos)

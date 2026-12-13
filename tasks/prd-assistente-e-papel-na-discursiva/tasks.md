@@ -5,13 +5,13 @@
 
 ## Lista
 
-- [ ] **1.0 — Os contratos da F6f e o banco que recusa aprovar o papel com discursiva sem lançamento**
-  - [ ] 1.1 Os esquemas da §3: `citacao?`, `discursivas` e o peso, a união da proposta, `parametrosDaRubricaSchema`, `marcas: []`, todos estritos
-  - [ ] 1.2 Os contratos da §4: o `GET` e o `PUT` do lançamento, `discursivas?` nas folhas, `texto` nulo no `meu-diagnostico`, `JULGAMENTO_DE_TEXTO_DE_ALUNO`
-  - [ ] 1.3 A matriz: `discursivas.pdf` em `imprimir`, o `GET` do lançamento em `ver_folhas`, o `PUT` em `lancar`, a rota da rubrica
-  - [ ] 1.4 Os leitores de hoje compilam e leem o dado novo (a proposta `rubrica`, a `citacao`), sem mudar o que mostram
-  - [ ] 1.5 Migration `0077` e `docs/modelo-de-dados.md`
-  - [ ] 1.6 Testes
+- [x] **1.0 — Os contratos da F6f e o banco que recusa aprovar o papel com discursiva sem lançamento**
+  - [x] 1.1 Os esquemas da §3: `citacao?`, `discursivas` e o peso, a união da proposta, `parametrosDaRubricaSchema`, `marcas: []`, todos estritos
+  - [x] 1.2 Os contratos da §4: o `GET` e o `PUT` do lançamento, `discursivas?` nas folhas, `texto` nulo no `meu-diagnostico`, `JULGAMENTO_DE_TEXTO_DE_ALUNO`
+  - [x] 1.3 A matriz: `discursivas.pdf` em `imprimir`, o `GET` do lançamento em `ver_folhas`, o `PUT` em `lancar`, a rota da rubrica
+  - [x] 1.4 Os leitores de hoje compilam e leem o dado novo (a proposta `rubrica`, a `citacao`), sem mudar o que mostram
+  - [x] 1.5 Migration `0077` e `docs/modelo-de-dados.md`
+  - [x] 1.6 Testes
 
 - [ ] **2.0 — A atividade gera até três discursivas com rubrica e a página do material**
   - [ ] 2.1 A tarefa recebe `discursivas`, e o prompt (versão nova) pede as discursivas com rubrica e página
