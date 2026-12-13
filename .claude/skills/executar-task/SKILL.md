@@ -105,6 +105,11 @@ diferentes (`t.escolaId === escolaId &&` numa linha e o resto na de baixo é cl�
 na linha da abertura e o modelo de texto com crase aninhada dentro de `${}`. Esses a pergunta 1 da autoconferência lista à mão: na F2c foram 8 reprovações do `test-engineer` por
 cláusula que ele não listava, a maioria de termo e de SQL ou Lua, que agora saem da ferramenta. E cada linha da
 tabela de testes ganha o caso na coluna "Caso" (pergunta 11); documento sem a coluna leva a lista "linha → caso" no plano.
+Na tela a lista é longa (175, 113 e 75 linhas na 11.0, na 12.0 e na 14.0 da F6c), e o que ficou sem bloco foi justamente
+o que importava. Toda linha que decide o que a tela diz ou deixa fazer ganha bloco: o botão que some ou se desliga, a
+frase da D55 na confirmação, a contagem, a seção que aparece, o limite do formulário. Depois de aplicar uma ordem, rode o
+`--faltando` de novo: o filtro de ano da 7.0 entrou na rodada 2 sem bloco. Confira à mão o que ele não vê: o `!` como
+valor (`discursivasEmBranco: !escreveram.has(id)`, 6.0) e a soma (`+ textosNaoSalvos(...)`, 12.0).
 
 ## 3. Implementar
 
@@ -325,8 +330,12 @@ Essa conferência vale **antes de cada rodada**, a primeira e as seguintes, com 
   prova o que a linha diz: caso renomeado ou dividido numa rodada leva a linha junto (na F4, a 6.0 e a 8.0 reprovaram por isso);
 - cada linha de "Recomendações sem aplicar" com destino `TODO.md` está no `TODO.md` da árvore (na F4, a 12.0 reprovou, e a
   5.0, a 7.0 e a 9.0 deixaram o trabalho para o Orquestrador);
-- a rodada que mudou o desenho procura o termo antigo em `docs/` (`lgpd.md`, `runbook.md`, `infra.md`) e nos comentários do
-  código (na F4, a 1.0 e a 2.0).
+- a rodada que mudou um texto, um nome ou uma regra (a da ordem de correção também) procura o termo antigo com
+  `grep -rn` no `techspec.md`, no `cenarios.md`, no próprio `N_task.md` (tabela, Autoconferência, Divergências), em
+  `docs/` (`interface.md`, `lgpd.md`, `runbook.md`, `infra.md`) e nos comentários do código. A linha
+  `cenarios.md: não descreve` só vale com esse `grep` vazio. O critério da tabela que a medida não cumpre (o
+  `paginaNaoRola` da 14.0 da F6c) é `DIVERGÊNCIA`, nunca recomendação nem frase nova em `docs/`. Na F4, a 1.0 e a 2.0
+  reprovaram por isso. Na F6c, a 7.0, a 8.0 (duas rodadas) e a 14.0, e as duas escaladas da spec foram isso.
 
 Rode `node tools/processo/portao-local.ts revisores <documento>`. Quem a linha "Revisores obrigatórios" traz e a
 "Subagentes obrigatórios" não, acrescente com Edit: é o caminho que pede, não escolha sua. O bloco "Atenção" tem de sair

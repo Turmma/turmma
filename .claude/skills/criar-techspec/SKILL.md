@@ -55,6 +55,17 @@ precisarem. Escrever a regra de novo põe duas telas para discordar (regra 70, i
 enviou" foi reescrito cinco vezes na revisão da spec, com dez vereditos não aprovados, até virar o
 `envioDaTentativa` da tela do aluno.
 
+Leitura nova que roda logo depois de a escola ou o lote nascer (encerrar, aprovar, o resultado que a turma abre depois
+da aprovação, a contagem das pendentes) sai na Tech Spec como leituras de uma tabela só, pelo prefixo do índice,
+cruzadas no service. Junção, só com o motivo escrito e o `EXPLAIN` com a escola fora da estatística e com volume
+próprio, inserido depois do `analyze`. Na F6c, o `infra-guardian` reprovou a 7.0, a 8.0 e a 14.0 por junção sem essa
+medida. A da 14.0 levava 523 ms numa escola de 100 aplicações, e a irmã de uma tabela, 0,1 ms.
+
+A estrutura que a spec estende tem leitores que já existem: um tipo novo de questão no `conteudo`, a atividade sem
+objetiva, um estado novo. Liste-os com `grep` (`conteudo.questoes`, `acertos`, `total`, o estado) e diga na Tech Spec o
+que cada tela passa a mostrar. Na F6c, a lista de Tarefas do aluno dizia "acertos por habilidade" na redação e contava
+só as objetivas ("0 questões · 0 de 0"). Isso custou uma correção e o crítico C2 da validação.
+
 Tabela que reparte o repositório (caminho → guardião, caminho → suíte, pasta → dono) sai de
 `git ls-files | cut -d/ -f1-3 | sort -u`, com cada pasta numa linha ou na lista do que fica fora, e o
 motivo. Na X7, a tabela do RF15 foi escrita de memória, e os quatro guardiões reprovaram três rodadas

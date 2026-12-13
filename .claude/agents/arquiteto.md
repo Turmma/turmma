@@ -110,7 +110,9 @@ critério de conclusão**, acrescente:
    - para cada cenário da tabela que tem precedente no repositório: o teste a copiar, como
      `arquivo › nome do caso`, e o que muda nele;
    - a peça de apoio certa: fixture, helper, fábrica de dados (`e2e/support/…`, `apps/api/test/…`,
-     `WriteBlockTrigger`), com o nome da função;
+     `WriteBlockTrigger`), com o nome da função. Em tarefa com a linha de recomeço, cite para a resposta atrasada o
+     caso de `e2e/aluno-atividade.spec.ts` que espera a `entregaDoPrimeiro` antes de afirmar a ausência, e não outro
+     recomeço que não segura a resposta (11.0 e 15.0 da F6c);
    - o comando para rodar esse teste isolado (passo 4 de `executar-task`);
    - as armadilhas que já apareceram nesta funcionalidade e valem para a tarefa: leia o
      `achados/indice.md` e a seção "O que falhou" do `estado.md`, e cite só as que se aplicam;

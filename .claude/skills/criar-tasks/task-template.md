@@ -46,7 +46,7 @@ Definidos com o `test-engineer`. Não improvise aqui.
 | isolamento entre escolas | integração | | | |
 | concorrência: [as duas chamadas ao mesmo tempo, com `Promise.all`] | integração | | | |
 | estados da tela: [carregando, erro, vazio, com dado; o vazio e o "falta" só com a leitura terminada e sem erro; o foco depois de cada ação que troca o que aparece] | e2e | | | |
-| recomeço da tela: [a segunda pessoa na mesma aba, sem reload; a mesma entrada de novo — mesmo link, mesmo token; a resposta atrasada da entrada anterior, com a resposta segurada no teste (`page.route` ou `page.clock.pauseAt`); a lista recarregada ou a falha com o diálogo aberto] | e2e | | | |
+| recomeço da tela: [a segunda pessoa na mesma aba, sem reload; a mesma entrada de novo — mesmo link, mesmo token; a resposta atrasada da entrada anterior, segurada no teste (`page.route` ou `page.clock.pauseAt`) desde antes de a leitura começar, e a ausência afirmada só depois de ela chegar (`e2e/aluno-atividade.spec.ts › o aluno seguinte vê as tarefas dele, e a resposta atrasada do anterior não aparece`, que espera a `entregaDoPrimeiro`); o que não muda com o pedido no ar, afirmado com ele preso (`rede.segurar()`, `Aprovar.test.tsx`); o erro de uma ação que serve a vários itens fica no item que falhou; a lista recarregada ou a falha com o diálogo aberto] | e2e | | | |
 | log novo: [a linha capturada] | integração | não leva nome, e-mail, matrícula, token, senha nem código (regra 20, item 9) | | |
 | saída do modelo fora do esquema: [a resposta crua que não é JSON, ou JSON truncado] | unidade | é julgada, contada e conferida como as outras, a D55 inclusive; não some da conta | | |
 
@@ -162,6 +162,9 @@ rodada nova; o caso que originou cada pergunta está em `docs/processo-licoes.md
    nascer (importação, convite, virada, lote aprovado) também se mede com a escola fora da estatística, sem `analyze`
    depois de semear, e fica abaixo do `statement_timeout` com folga: com `analyze`, o `EXPLAIN` mostra o caso normal e
    esconde esse (F6e: `paraReimportar` 1,3 s, `daVirada` 2,1 s, `AtencaoRepository.acertos` ~900 ms, contra 2 s).
+   E o `EXPLAIN` confere, no nó da tabela que cresce, a coluna que ancora a leitura (a aplicação, a entrega) na
+   `Index Cond`, e não só `escola_id`. A escola do teste tem volume próprio inserido depois do `analyze`. O `EXPLAIN` de
+   `consultaDasPendentes` (6.0 da F6c) pedia só a escola e aprovaria o plano quadrático da 14.0.
    E o toque e o salto do relógio (`page.clock.fastForward`) esperam a tela parar: toda leitura que a tela disparou
    respondeu e o texto que ela traz está na tela. No celular a folha de baixo cresce com o conteúdo e o botão sobe (o W4),
    e o salto com uma leitura no ar estoura o prazo dela, que repete e conta como uso (o E3): duas correções na F5a.

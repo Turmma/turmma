@@ -61,6 +61,11 @@ Leia o código envolvido e as regras aplicáveis. Não pare no sintoma: teste in
 causa (relógio, ordem, recurso compartilhado, espera fixa), e "aumentar o timeout" só é correção
 se a causa for de fato o tempo. Escreva a causa no documento.
 
+Com a causa escrita, procure o mesmo padrão no repositório: o ajudante, a tabela global e o jeito de fabricar o dado.
+Rode isolados, na condição que derrubou o primeiro, os arquivos que o têm. Os que caem entram nesta correção, e o
+documento lista os que você conferiu. Em 12/12, na F6c, a queda da API registrada no banco de teste virou quatro correções
+em fila, das 11:4x às 14:33, cada uma com seis revisores, e cada relatório apontava a seguinte.
+
 ## 3. Reproduzir
 
 Escreva ou ajuste o teste que falha **por causa** do defeito e rode só ele: tem de ficar vermelho.

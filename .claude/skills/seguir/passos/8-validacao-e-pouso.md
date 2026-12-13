@@ -3,7 +3,9 @@
 Não há portão completo no fim: a esteira rodou as suítes inteiras a cada push da spec (D79), e a do
 último commit de tarefa corre enquanto o Validador trabalha.
 
-**Validar** (`sem-validacao`). Com o quadro dizendo "Todas as tarefas concluídas", faça o commit de
+**Validar** (`sem-validacao`). Antes, leia no `TODO.md` os itens que a spec abriu com dono Implementador: o que diz a
+um aluno, ou a uma família, o contrário do que aconteceu vira correção agora, e não espera a validação (a C2 da F6c
+estava no `TODO.md` havia seis dias). Com o quadro dizendo "Todas as tarefas concluídas", faça o commit de
 documento "antes da validação" (passo 4). Com `git -C <andar> status --short` vazio, reinicie o `Validador` apontado para o andar e envie o prompt
 do passo 2 de `.claude/skills/validar/SKILL.md`. Enquanto ele roda, ninguém usa o ambiente de teste
 0, o do andar da spec e do térreo. Ao receber o `RELATÓRIO`, confira que o `validacao.md` existe e que `git status` do andar
