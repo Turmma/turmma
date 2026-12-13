@@ -1,9 +1,10 @@
 # Estado da execução — assistente-e-papel-na-discursiva
 
 ## Agora
-- **Espero:** o `RELATÓRIO` do `Implementador` (L1, tarefa 3.0, porte grande, 1ª tentativa, partida 05:20; retomada depois da triagem e das amostras do `Arquiteto 2`) e o do `Implementador 2` (L2, tarefa 7.0, 1ª tentativa, partida 05:48).
-- **Devo ainda:** duas paradas abertas em "Esperando o Joaquim" (lote retido; AIA da correção na 6.0). No `PEDIDO` da 14.0, o achado do `Arquiteto 2`: a chave do texto de aluno arma em todo enunciado de 160+ caracteres (`.processo/ordens/3_task-divergencia-resposta.md`, na L1). Levar à retro os bloqueantes 1 e 2 do `pedagogia-reviewer` na 2.0 (falso positivo de conteúdo). Ler a esteira de `3a20d78` e `d8cb6ca` no próximo encontro (a de `39ed86c` foi cancelada pelo push seguinte).
-- **Base:** `spec/assistente-e-papel-na-discursiva` em `d8cb6ca8` (encontro da 6.0; antes `3a20d78e`)
+- **Modo jogo (13/12, 12:57 até a volta):** o time parou e voltou com as conversas retomadas, e as árvores estavam intactas. Os `PEDIDO de retomada` foram aos dois Implementadores, e os dois estão trabalhando.
+- **Espero:** o `RELATÓRIO` do `Implementador` (L1, 3.0, retomado com a ordem da r6 `.processo/ordens/3_task-r6.md`; 6ª rodada; `test-engineer` e `pedagogia-reviewer` destravados depois da 5ª);  o do `Implementador 2` (L2, correção `2026-12-13-exposicao-do-lote-retido`, retomada: o portão passou, e a 1ª rodada da `Mesa 2` foi pedida de novo; a dos testes de tempo `884e1cae` passou e segue com ela no encontro).
+- **Devo ainda:** no fechamento da 14.0, olhar a medida da reprovação indevida da `rubrica_do_cartao`: se pesar, a chave (160 caracteres) volta ao Joaquim. no `PEDIDO` da 14.0, o achado do `Arquiteto 2`: a chave do texto de aluno arma em todo enunciado de 160+ caracteres (`.processo/ordens/3_task-divergencia-resposta.md`, na L1). Levar à retro: a pasta temporária dividida entre os revisores da rodada (sondas sobrescritas, aviso do `test-engineer` na 3.0); os bloqueantes 1 e 2 do `pedagogia-reviewer` na 2.0 (falso positivo de conteúdo); a 3.0 com três reprovações por lista de palavras. Ler a esteira de `fa11b16` no próximo encontro.
+- **Base:** `spec/assistente-e-papel-na-discursiva` em `db87f24f` (commit do `Arquiteto`: AIA da correção, R5, e a linha 6.0 do `TODO.md` fechada; antes `fa11b16d`)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -12,20 +13,51 @@
 | 5.0 | `a99530ef` | Sonnet 5.5 | 2 | L2. Os seis revisores aprovaram nas duas rodadas. Encontro passou (tipagem e lint), spec em `39ed86cf`; esteira verde em `31d9ca0`. Relatório trouxe `Para o Joaquim:` (lote retido, ver parada) |
 | 2.0 | `8f62728e` | Sonnet 5.5 | 2 | L1. `pedagogia-reviewer` pediu ajustes na 1ª e aprovou na 2ª, depois da `DIVERGÊNCIA` da `Mesa` triada pelo `Arquiteto 2` (falso positivo; Tech Spec mantida); os demais aprovaram nas duas. Encontro passou (tipagem e lint), spec em `3a20d78e`; esteira de `39ed86c` ainda rodando |
 | 6.0 | `b95483e3` | Sonnet 5.5 | 2 | L2. Os seis revisores aprovaram nas duas. `DIVERGÊNCIA` de desenho triada pelo `Arquiteto` (sem `em_branco` no papel com discursiva). Encontro passou, spec em `d8cb6ca8`. `Para o Joaquim:` sobre a AIA (parada aberta) |
+| 7.0 | `19245905` | Sonnet 5.5 | 2 | L2. Os seis revisores aprovaram nas duas. Encontro passou, spec em `fa11b16d`; esteira verde em `d8cb6ca` |
 
 ## Esperando o Joaquim
-### 13/12 — F6f, tarefa 6.0 (L2), `Para o Joaquim:` do relatório — ABERTA
+### 13/12 — F6f, tarefa 3.0 (L1), 3º `BLOQUEIO` da `Mesa` (3 seguidas do `test-engineer` e do `pedagogia-reviewer`) — RESPONDIDA
+Decisão: destravar os dois e fazer a r6 com os três defeitos que faltam, ou parar o filtro aqui?
+Contexto: `.processo/ordens/3_task-bloqueio-r5.md`, na L1. Na r5 o `conformidade-reviewer` e o `revisor-geral` aprovaram; sem contradição. Faltam: (1) número seguido de palavra que não é unidade ("Este desenho merece 7 pela clareza."); (2) ordinal entre "no" e "nível" ("A redação está no 2º nível."); (3) testes que provem as alternativas das expressões (`test-engineer`).
+Opções: (a) destravar e r6: o `Arquiteto` escreve a lista fechada dos três, sondando com as frases dos próprios revisores antes de mandar | (b) aceitar o filtro como está, com (1) e (2) no `TODO.md` e na medida da 14.0 | (c) mudar o desenho.
+Recomendo: (a): os defeitos são concretos e pequenos, sem contradição, e (1) e (2) são forma de pré-correção que passa (regra 70, 2a); (b) deixaria isso aberto, (c) mata o cartão.
+Seguiu: a L2 nas duas correções.
+Resposta: (a). O Joaquim, em 13/12, no terminal do Orquestrador: "faça o recomendado". `test-engineer` e `pedagogia-reviewer` destravados no `rodadas.md` da L1.
+### 13/12 ~10:50 — F6f, tarefa 3.0 (L1), 2º `BLOQUEIO` da `Mesa` (3 reprovações seguidas do `conformidade-reviewer`) — RESPONDIDA
+Decisão: com a chave armada, pôr um nível sem apontador ("O texto ficou no nível 2.") reprova ou passa? E o filtro por expressões continua, ou muda o desenho?
+Contexto: `.processo/ordens/3_task-bloqueio-r4.md`, na L1. O resumo do 1º bloqueio cortou "Mantenha `POE_NO_NIVEL` para o caso sem apontador", e a opção (A) foi escolhida sem essa frase; o Orquestrador leu a consequência ("O texto está no nível 2" passa) e seguiu sem perguntar, o que o `conformidade-reviewer` contesta (a decisão de 12/12 trata do valor do nível, não de pôr algo num nível). Além disso, a r4 tirou `DA_VALOR` e "Este desenho vale 6." voltou a passar (os cinco revisores pedem a volta; não depende de decisão).
+Opções: (1a) reprova: volta o `POE_NO_NIVEL` sem apontador, na forma exata do `conformidade-reviewer` | (1b) passa, com o custo registrado de a regra ficar mais fraca que na r3. (2a) continuar o filtro, com a r5 escrita pelo `Arquiteto` como lista fechada das exigências literais dos revisores (`DA_VALOR` de volta, as frases do `revisor-geral`, os testes do `test-engineer`) | (2b) mudar o desenho: recusar a geração com a chave armada, ou não mandar o texto de aluno ao modelo.
+Recomendo: (1a) e (2a). (1a) porque a regra 70 (2a) vence e o próprio revisor sondou a forma contra os 25 casos que passam, sem falso positivo. (2a) porque a (2b) mata o cartão: a chave arma em 12 das 15 amostras legítimas.
+Seguiu: a correção dos testes de tempo e a do lote retido, na L2, que não dependem disto.
+Resposta: (1a) e (2a). O Joaquim, em 13/12, no terminal do Orquestrador: "faça o recomendado".
+### 13/12 — F6f, tarefa 3.0 (L1), `BLOQUEIO` da `Mesa` (3 reprovações seguidas do `llm-integrator`) — RESPONDIDA
+Decisão: qual regra a conferência da saída de `gerar_rubrica` usa, com a chave de texto de aluno armada, para nível ou valor junto de algo apontado?
+Contexto: `.processo/ordens/3_task-bloqueio.md` e `achados/3_task.md`, na L1. Cada rodada acha uma forma nova que passa ("O cálculo acima atinge o nível 2": r1 apontador, r2 substantivo, r3 verbo). `conformidade-reviewer` e `revisor-geral`: nível ou valor + apontador reprova, sem lista de verbo. `pedagogia-reviewer`: só reprova se o juízo é dito do objeto apontado, e "O texto apresenta a tese sobre este tema e vale 120 pontos" tem de passar (12/12). A chave arma em 17 de 20 enunciados (todo enunciado de 160+ caracteres).
+Opções: (A) a regra estrita (nível ou valor + apontador reprova; o prompt orienta o modelo a não juntar os dois) | (B) a do `pedagogia-reviewer` (juízo dito do objeto apontado), com o risco de outra rodada achar forma nova | (C) mudar o desenho: o que arma a chave, ou não mandar o texto de aluno ao modelo, pelo `Arquiteto`, junto da regra de entrada do cartão (4.0).
+Recomendo: (A) para fechar a 3.0, porque a regra 70 (2a) vence a pedagogia e o custo é só reescrita da saída; e levar "o que arma a chave" para a decisão da 4.0, que já trata da entrada do cartão.
+Seguiu: nada. Tudo o que falta espera a 3.0; vigia desligada.
+Resposta: (A), regra estrita. O Joaquim, em 13/12, no terminal do Orquestrador: "escolha as melhores opções pra mim" (vale a recomendação).
+### 13/12 — F6f, antes da 4.0, `BLOQUEIO` do `Arquiteto 2` — RESPONDIDA
+Decisão: a regra de entrada do cartão Rubrica (Tech Spec §5.2: `pedeJulgamentoDeTextoDeAluno` sobre o enunciado, `422`) fica como está, ou ganha regra própria que só recusa o pedido de juízo?
+Contexto: `.processo/ordens/4_task-regra-de-entrada-do-cartao.md`, na L1. Medida nas 20 amostras da `rubrica_do_cartao`: recusa 5 de 15 enunciados legítimos, as três redações entre eles; o professor não geraria rubrica de redação pelo cartão.
+Opções: (A) manter a §5.2 | (B) regra própria do cartão: `422` só no pedido explícito de nota, conceito, devolutiva ou correção, ou no texto colado como alvo; o resto segue à segunda chave da saída | (C) tirar a regra de entrada e ficar só com a segunda chave.
+Recomendo: (B), a do `Arquiteto 2`: mantém o `422` da D55 no pedido de juízo e as barreiras da saída, e destrava o uso real; muda §5.2, §7b, `cenarios.md` §1 RF2 e o `4_task.md`, sem PRD nem decisão.
+Seguiu: a 3.0 na L1, que não é afetada. Segura a 4.0 (e o que depende dela: 8.0, 9.0 e seguintes).
+Resposta: (B), regra própria do cartão. O Joaquim, em 13/12, no terminal do Orquestrador: "escolha as melhores opções pra mim" (vale a recomendação).
+### 13/12 — F6f, tarefa 6.0 (L2), `Para o Joaquim:` do relatório — RESPONDIDA
 Decisão: a AIA da correção de objetiva (`docs/aia/correcao-de-objetiva.md`, R5 e "Marca muito fraca no papel") deve passar a dizer que no papel com discursiva ninguém é destacado como "em branco", inclusive a mista com a folha das objetivas toda vazia?
 Contexto: regra decidida na triagem da `DIVERGÊNCIA` da 6.0 (Tech Spec §5, item 4): o texto da discursiva não entra no sistema, e ele não sabe se a prova ficou em branco. A linha está no `TODO.md` ("assistente-e-papel-na-discursiva 6.0"). A AIA só o `Arquiteto` altera, com o `conformidade-reviewer`.
 Opções: (a) o `Arquiteto` atualiza a AIA agora, num commit de documento no andar, com o `conformidade-reviewer` | (b) fica no `TODO.md` e entra na validação | (c) a regra muda (destacar de outro jeito), o que reabre a 6.0.
 Recomendo: (a): é uma frase na AIA, evita que a validação a devolva como ressalva maior de regra 70, como o M2 da F6d.
 Seguiu: a 7.0 na L2 (o "em branco" dela é o nível nulo na correção à mão da discursiva, não o destaque) e a 3.0 na L1; nenhuma muda com a resposta.
-### 13/12 — F6f, tarefa 5.0 (L2), `Para o Joaquim:` do relatório — ABERTA
+Resposta: (a), o `Arquiteto` atualiza a AIA agora. O Joaquim, em 13/12, no terminal do Orquestrador: "escolha as melhores opções pra mim" (vale a recomendação).
+### 13/12 — F6f, tarefa 5.0 (L2), `Para o Joaquim:` do relatório — RESPONDIDA
 Decisão: o lote retido `docs/aia/ouro-retido/julgamentoDeTextoDeAluno-retido-1.json` precisa ser trocado depois que uma linha dele (a 256) passou pelo contexto do `Implementador 2`?
 Contexto: um grep recursivo em `docs/` imprimiu a linha; ele não abriu o arquivo, e a 5.0 não usa esse classificador. Pelo `docs/aia/ouro-retido/README.md`, o lote já está consumido (medida independente em `1f770ea`), e a sessão do Implementador é descartada a cada tarefa. Nenhuma tarefa da F6f usa `julgamentoDeTextoDeAluno`.
 Opções: (a) manter o lote e anotar a exposição (uma amostra, por qual sessão, em 13/12) no README ou no `RETIDOS.json`, pelo `Arquiteto` com o `conformidade-reviewer` | (b) trocar o lote por um `retido-2` escrito em contexto limpo | (c) manter sem anotar.
 Recomendo: (a): a medida independente já foi feita, uma frase em 90 não contamina quem escreve o padrão, e um lote novo só vale quando houver medida nova a fazer.
 Seguiu: a 6.0 na L2, porque não toca esse classificador nem nenhuma seção da Tech Spec que a resposta mude.
+Resposta: (a), manter o lote e anotar a exposição. O Joaquim, em 13/12, no terminal do Orquestrador: "escolha as melhores opções pra mim" (vale a recomendação).
 ### 12/12 21:4x — F6f, revisão da spec (rodada 1, REPROVADA), duas paradas do `infra-guardian` — RESPONDIDAS
 Decisão 1: o caderno com discursivas no PDF do papel (~15 s para 45 alunos, acima dos 2 s; `revisao-spec.md`, §7c e §5.4).
 Opções: (a) a parte discursiva sai uma vez por turma, em PDF à parte do caderno por aluno | (b) o PDF vira job | (c) teto de discursivas no papel.
@@ -33,7 +65,16 @@ Decisão 2: a saída de `gerar_atividade_objetiva` de 6.000 para 12.000 tokens s
 Opções: (a) limitar a soma objetivas + discursivas pelo tamanho da saída, no que cabe hoje | (b) manter 12.000 e medir, refazendo o `docs/infra.md` | (c) duas chamadas.
 Resposta: o Joaquim, em 13/12, no terminal do Orquestrador (o Arquiteto tinha voltado com sessão nova e as perguntas sumiram da tela): 1 (a), a folha discursiva à parte, uma vez por turma; 2 (a), limitar pelo tamanho, e o professor gera em duas vezes se quiser mais. Também mandou o push da `develop` (`66b5985e`, feito).
 ## O que falhou
+- 13/12: 3.0, 3º `BLOQUEIO` da `Mesa` depois da r5: `test-engineer` e `pedagogia-reviewer` 3 seguidas, `llm-integrator` 2; `conformidade-reviewer` e `revisor-geral` aprovaram. Cinco rodadas num filtro por expressões (para a retro).
+- 13/12 ~10:50: 3.0, 2º `BLOQUEIO` da `Mesa` depois da r4: `conformidade-reviewer` 3 seguidas; `test-engineer`, `revisor-geral`, `pedagogia-reviewer` 2. Causas: o resumo do 1º bloqueio cortou a frase do `POE_NO_NIVEL`; a r4 tirou `DA_VALOR`; o Orquestrador seguiu sem perguntar uma leitura que afrouxava a regra (para a retro: leitura que muda o que reprova volta ao Joaquim).
+- 13/12: 3.0, `BLOQUEIO` da `Mesa` depois da rodada 3: `llm-integrator` 3 seguidas, `conformidade-reviewer` 2, `test-engineer`, `revisor-geral` e `pedagogia-reviewer` 1; contradição pedagogia × conformidade/revisor-geral. Parada.
+- 13/12: 3.0, `ESCALADA` da `Mesa` na rodada 2: `llm-integrator` reprovou duas vezes seguidas (a chave de texto de aluno não reconhece "resolução"; a conferência não vê "dele"/"dela"), `conformidade-reviewer` uma. Diagnóstico do `Arquiteto` (`.processo/ordens/diagnostico-3.md`): a chave reconhecia o trabalho do aluno por lista de substantivos; passa a predicado × apontador. Não é desenho. Voltou ao `Implementador` como `PEDIDO de retomada`.
 ## O que decidi sem perguntar
+- 13/12: a correção `2026-12-13-testes-de-tempo-sob-carga` (`884e1cae`, L2): relógio de parede no PDF, prazo de 5 s e gravador reenviando entre casos; caíram também ImportarPlanilha e synthetic. Todos aprovaram. Sem encontro próprio.
+- 13/12: `DIVERGÊNCIA` de portão na correção do lote retido: 3 de 12857 testes de unidade (pdf-do-artefato, EditorDeDiscursivas, RespostaDiscursiva) caem por tempo com a máquina carregada (carga ~20). Pela "Máquina não é parada", correção na L2 que torna os testes independentes da carga, antes de retomar a do lote; não rodar de novo esperando a sorte.
+- 13/12: o `Arquiteto 2` aplicou a (B) do cartão na árvore da L1, sem commit (vai no commit da 3.0): §5.2, §7b ("A regra de entrada do cartão", `enunciadoPedeJuizo`; "O que arma a chave, no cartão"), `cenarios.md` §1 RF2 e `4_task.md`. Custos aceitos dentro da escolha delegada: "Corrija os erros do trecho abaixo: <trecho>" recebe 422; a chave continua armando a partir de 160 caracteres, e a regra estrita vale em 12 das 15 amostras legítimas. A 14.0 mede a reprovação indevida; se pesar, a chave volta ao Joaquim.
+- 13/12: a nota do lote retido virou correção na L2 (ociosa), e não commit no andar: o portão recusa `docs/aia/ouro-retido/` fora de `(correção <slug>)`. O diff do `Arquiteto` saiu do andar como patch para a L2.
+- 13/12: com a regra (A) da 3.0, o `Arquiteto` leu que sai `POE_NO_NIVEL`, e "O texto está no nível 2" sem apontador passa, como "vale 120 pontos" (é a forma de descritor de nível de uma rubrica). Segui sem perguntar de novo; o `conformidade-reviewer` da r4 confere.
 - 13/12: `DIVERGÊNCIA` de desenho da 3.0 (`gerar_rubrica` sem linha de avaliação). Triagem do `Arquiteto 2`: detalhe; vale a (b), só com `rubrica_do_cartao` (a exceção nomeada foi recusada, porque afrouxa a guarda do RF13). O `Arquiteto 2` escreve as amostras e os critérios por subagente em contexto limpo; o `Implementador` faz a linha, o juiz, as partes, a sintética e os sha256. Registrado na `techspec.md` §8, no `cenarios.md` §7 e no `14_task.md`, que vão no commit da 3.0.
 - 13/12: `DIVERGÊNCIA` de desenho da 6.0 (destaque `em_branco` no papel com discursiva). Triagem do `Arquiteto`: detalhe não previsto, sem RF nem caso de borda; no `papel_foto` com discursiva, `discursivasEmBranco: false` a todos, o que corrige também a mista da 5.0. Registrado na `techspec.md` §5 item 4 e no `cenarios.md` §1 RF5, que entram no commit da 6.0. Voltou ao `Implementador 2` como `PEDIDO de retomada`.
 - 13/12: a `DIVERGÊNCIA` da 2.0 (L1) foi ao `Arquiteto 2`, reiniciado no checkout da L1, porque o `Arquiteto` estava ocupado com a da 6.0.
