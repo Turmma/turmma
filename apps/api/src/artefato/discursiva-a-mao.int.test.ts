@@ -1,4 +1,4 @@
-import { BnccRepository, type GenerationRequest, type LLMProvider } from '@educa/core'
+import { BnccRepository, gerarAtividadeObjetiva, type GenerationRequest, type LLMProvider } from '@educa/core'
 import { artefatoResponseSchema, conteudoDeAtividadeSchema, descricaoParaOModelo, ErrorCode, listaDeArtefatosResponseSchema, type ConteudoDeAtividade, type DiscursivaEscrita } from '@educa/shared'
 import { randomUUID } from 'node:crypto'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -93,8 +93,8 @@ describe('o professor escreve a redação e as discursivas à mão', () => {
     if (execucao.estado !== 'concluida') throw new Error(`a adaptação não concluiu: ${execucao.erro ?? execucao.estado}`)
     return { artefatoId: execucao.resultado?.artefatoId ?? '', entregaId: execucao.resultado?.entregaId ?? '' }
   }
-  async function gerada(quantidade = 3): Promise<string> {
-    const execucao = await execucaoTerminada(api, a.professora, await dispararExecucao(api, a.professora, '/v1/ferramentas/atividade_objetiva/gerar', { turmaId: a.turma, disciplinaId: a.quimica, tema: 'reagente limitante e reagente em excesso', quantidade }))
+  async function gerada(quantidade = 3, discursivas?: number): Promise<string> {
+    const execucao = await execucaoTerminada(api, a.professora, await dispararExecucao(api, a.professora, '/v1/ferramentas/atividade_objetiva/gerar', { turmaId: a.turma, disciplinaId: a.quimica, tema: 'reagente limitante e reagente em excesso', quantidade, ...(discursivas === undefined ? {} : { discursivas }) }))
     if (execucao.estado !== 'concluida' || execucao.resultado?.artefatoId === undefined) throw new Error(`a geração não concluiu: ${execucao.erro ?? execucao.estado}`)
     return execucao.resultado.artefatoId
   }
@@ -176,6 +176,52 @@ describe('o professor escreve a redação e as discursivas à mão', () => {
       expect(erroDe(await editar(a.professora, id, [citada]))).toEqual(entradaInvalida)
       expect(await retrato()).toEqual(antes)
       expect(await enunciadosDe(id)).toEqual(['Discursiva sem página'])
+    })
+
+    it('editar a discursiva gerada mantém a página que ela já cita; a citação diferente de todas as gravadas é ENTRADA_INVALIDA, e nada muda (assistente-e-papel-na-discursiva; RF1)', async () => {
+      const id = await gerada(2, 2)
+      const [primeira, segunda] = (await conteudoDe(id)).discursivas ?? []
+      if (primeira?.citacao === undefined || segunda?.citacao === undefined) throw new Error('a geração não trouxe duas discursivas com página')
+      const escrita = (discursiva: typeof primeira, enunciado = discursiva.enunciado): DiscursivaEscrita => ({ ...discursiva, enunciado, habilidade: null })
+
+      // A página vai junto da discursiva que o professor mantém, mesmo trocando a ordem e o texto; a que ele escreve agora não tem.
+      expect((await editar(a.professora, id, [escrita(segunda, 'Enunciado reescrito pela professora'), escrita(primeira), discursiva('Escrita agora')])).status).toBe(200)
+      expect((await conteudoDe(id)).discursivas?.map((item) => [item.enunciado, item.citacao])).toEqual([
+        ['Enunciado reescrito pela professora', segunda.citacao],
+        [primeira.enunciado, primeira.citacao],
+        ['Escrita agora', undefined],
+      ])
+
+      const antes = await retrato()
+      const { citacao } = segunda
+      for (const [caso, outra] of [
+        ['outra página', { ...citacao, pagina: citacao.pagina + 1 }],
+        ['outro trecho', { ...citacao, trecho: 'Trecho que a professora digitou.' }],
+        ['outro material', { ...citacao, materialId: b.materialId }],
+      ] as const) {
+        expect(erroDe(await editar(a.professora, id, [escrita(primeira), { ...escrita(segunda), citacao: outra }])), caso).toEqual(entradaInvalida)
+      }
+      expect(await retrato()).toEqual(antes)
+
+      // A página que uma objetiva do próprio artefato cita também é dele: vale numa discursiva.
+      const daObjetiva = (await conteudoDe(id)).questoes[0]?.citacao
+      expect(daObjetiva).toBeDefined()
+      expect((await editar(a.professora, id, [{ ...escrita(primeira), citacao: daObjetiva }])).status).toBe(200)
+      expect((await conteudoDe(id)).discursivas?.map((item) => item.citacao)).toEqual([daObjetiva])
+    })
+
+    it('a rubrica que o esquema do modelo recusa (5 critérios, descrição de 241), escrita pelo professor no PUT, é gravada (assistente-e-papel-na-discursiva; Tech Spec §3)', async () => {
+      const id = await gerada(2, 1)
+      const daGeracao = await conteudoDe(id)
+      const [doModelo] = daGeracao.discursivas ?? []
+      if (doModelo === undefined) throw new Error('a geração não trouxe discursiva')
+      const larga = { criterios: Array.from({ length: 5 }, (_, indice) => ({ nome: `Critério ${String(indice + 1)}`, niveis: [{ nome: 'Um', descricao: 'a'.repeat(241) }, { nome: 'Dois', descricao: 'O texto explica.' }] })) }
+      const doProfessor = { ...doModelo, habilidade: null, rubrica: larga }
+      // O mesmo conteúdo que o esquema do modelo aceitou na geração é recusado só pela rubrica.
+      expect(gerarAtividadeObjetiva.esquemaDeSaida.safeParse(daGeracao).success).toBe(true)
+      expect(gerarAtividadeObjetiva.esquemaDeSaida.safeParse({ ...daGeracao, discursivas: [{ ...doModelo, rubrica: larga }] }).success).toBe(false)
+      expect((await editar(a.professora, id, [doProfessor])).status).toBe(200)
+      expect((await conteudoDe(id)).discursivas?.[0]?.rubrica).toEqual(larga)
     })
 
     it('a maior atividade que o contrato aceita (20 discursivas com a rubrica no teto, acima de 100 KB) é gravada pelas duas rotas', async () => {

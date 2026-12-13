@@ -13,6 +13,7 @@ import {
   type AdaptarArtefatoRequest,
   type RenomearArtefatoRequest,
   type ArtefatoResponse,
+  type Citacao,
   type ConteudoDeAtividade,
   type ConteudoDoArtefato,
   type Discursiva,
@@ -33,7 +34,7 @@ import type { ExecucaoScheduler } from '../ia/execucao.scheduler.js'
 import { descricaoOficialDaHabilidade, descricoesOficiaisDasHabilidades } from '../material/habilidades-do-recorte.js'
 import { SecoesRepository } from '../material/secoes.repository.js'
 import { ArtefatoRepository, type ArtefatoLido, type CorrecaoDoGabaritoLida } from './artefato.repository.js'
-import { atividadeOriginal, citacoesDoConteudo, exigirMaterialEmUso } from './conferencia.js'
+import { atividadeOriginal, citacoesDoConteudo, exigirMaterialEmUso, mesmaCitacao } from './conferencia.js'
 import type { ExportacaoDoPdf } from './exportacao-do-pdf.js'
 import { nomeDoArquivoDoPdf } from './pdf-do-artefato.js'
 
@@ -142,11 +143,13 @@ async function descricaoDaHabilidadeDoRecorte(bncc: BnccRepository, recorte: Rec
 
 /**
  * As discursivas que o professor escreveu, como se gravam: o texto é o dele, e a habilidade segue a regra da troca (`descricaoDaHabilidadeDoRecorte`): código do recorte, com a descrição da tabela da BNCC; fora dele,
- * `ENTRADA_INVALIDA`. As descrições vêm da tabela numa leitura só: no `PUT` o artefato está travado, e a aplicação e a adaptação esperam por ela.
+ * `ENTRADA_INVALIDA`. A `citacao` só se **mantém**: a que vem no corpo tem de ser igual a uma `gravada` no artefato (assistente-e-papel-na-discursiva; Tech Spec §3), e na escrita à mão não há nenhuma.
+ *
+ * `gravadas` sai sempre do artefato relido com o escopo de quem pede (o `porId`), **nunca do cliente**: passar aqui o que veio no corpo desligaria a conferência. Valem as de todo o conteúdo, também a de uma objetiva: é página que
+ * o próprio artefato já cita. As descrições vêm da tabela numa leitura só: no `PUT` o artefato está travado, e a aplicação e a adaptação esperam por ela.
  */
-async function discursivasDoRecorte(bncc: BnccRepository, recorte: Recorte, escritas: readonly DiscursivaEscrita[]): Promise<Discursiva[]> {
-  // Nenhuma discursiva gravada tem `citacao` ainda (a geração com página é de outra tarefa): a que vem no corpo não tem de onde ter saído.
-  if (escritas.some((escrita) => escrita.citacao !== undefined)) throw new DomainException(ErrorCode.ENTRADA_INVALIDA)
+async function discursivasDoRecorte(bncc: BnccRepository, recorte: Recorte, escritas: readonly DiscursivaEscrita[], gravadas: readonly Citacao[]): Promise<Discursiva[]> {
+  if (escritas.some(({ citacao }) => citacao !== undefined && !gravadas.some((gravada) => mesmaCitacao(gravada, citacao)))) throw new DomainException(ErrorCode.ENTRADA_INVALIDA)
   const codigos = escritas.flatMap(({ habilidade }) => (habilidade === null ? [] : [habilidade]))
   for (const codigo of codigos) exigirCodigoDoRecorte(recorte, codigo)
   const oficiais = await descricoesOficiaisDasHabilidades(bncc, codigos)
@@ -182,7 +185,8 @@ function atividadeValida(montada: ConteudoDeAtividade): ConteudoDeAtividade {
  *   Só atividade objetiva se adapta, e versão adaptada não se adapta de novo (`CONFLITO`). **A versão adaptada e a
  *   entrega `pendente` nascem na mesma transação**, depois de conferido que o gabarito, as habilidades e as citações
  *   são os do original (regra 70, item 3). Aprovar é da pessoa, em `POST /v1/entregas/:id/decidir`: nada aqui decide.
- * - **A discursiva e a redação são escritas à mão** (discursiva-e-redacao; D55): nenhum modelo as escreve, e a atividade feita à mão nasce sem execução e sem entrega.
+ * - **A discursiva e a redação escritas à mão** (discursiva-e-redacao) nascem sem execução e sem entrega. A ferramenta Atividade também as propõe (assistente-e-papel-na-discursiva; RF1), e o professor as edita até aplicar. Nenhum
+ *   modelo lê o texto que o aluno escreve nelas (D55).
  */
 export class ArtefatoService {
   constructor(
@@ -254,7 +258,7 @@ export class ArtefatoService {
     const id = await this.banco.transaction(async (tx) => {
       const daTurma = await new TurmaDoProfessorRepository(tx).turmaComDisciplina(turmaId, disciplinaId)
       if (daTurma === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
-      const discursivas = await discursivasDoRecorte(new BnccRepository(tx), { componente: daTurma.componente, series: [daTurma.serie] }, pedido.discursivas)
+      const discursivas = await discursivasDoRecorte(new BnccRepository(tx), { componente: daTurma.componente, series: [daTurma.serie] }, pedido.discursivas, [])
       const conteudo = atividadeValida({ tipo: 'atividade_objetiva', titulo: pedido.titulo, questoes: [], discursivas })
       const artefatos = new ArtefatoRepository(tx)
       const criado = await artefatos.createComChave({ turmaId, disciplinaId, conteudo }, pedido.chaveEnvio)
@@ -281,7 +285,7 @@ export class ArtefatoService {
       if (recorte === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
       const conteudo = conteudoDoArtefatoSchema.parse(alvo.conteudo)
       if (conteudo.tipo !== 'atividade_objetiva') throw new DomainException(ErrorCode.ENTRADA_INVALIDA)
-      const discursivas = await discursivasDoRecorte(new BnccRepository(tx), recorte, pedido.discursivas)
+      const discursivas = await discursivasDoRecorte(new BnccRepository(tx), recorte, pedido.discursivas, citacoesDoConteudo(conteudo))
       const novo = atividadeValida({ ...conteudo, discursivas: discursivas.length === 0 ? undefined : discursivas })
       if (alvo.origemId !== null || (await artefatos.hasAplicacaoOuVersao(id))) throw new DomainException(ErrorCode.CONFLITO)
       await artefatos.saveConteudo(id, novo)

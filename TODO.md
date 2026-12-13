@@ -5737,6 +5737,15 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (assistente-e-papel-na-discursiva 1.0, `infra-guardian` 2ª rodada, 13/12/2026) **O gatilho da `0077` depende de duas premissas que só o comentário do SQL guarda**: o artefato aplicado não muda depois de gravado (a numeração `q+1` a `q+d` sai dele) e `papel_foto` é o único modo de papel (o ramo compara `modo` por igualdade). Teste de esquema ou guarda que fique vermelho quando alguém passar a editar o artefato aplicado ou criar outro modo de papel. Ver `packages/core/drizzle/0077_discursiva_no_papel.sql`.
 
 
+## Da assistente-e-papel-na-discursiva, tarefa 2.0, fora dela
+
+- [ ] (assistente-e-papel-na-discursiva 2.0, `infra-guardian`, 13/12/2026) O cenário `FASE=sala` do teste de carga não pede a Atividade com `discursivas`: incluir, para medir a fila `ferramenta` com o pedido maior.
+- [ ] (assistente-e-papel-na-discursiva 2.0, `llm-integrator`, 13/12/2026) Tratar `discursivas: null` como ausente em `gerar_atividade_objetiva` (hoje é saída inválida e gasta a repetição): medir na 14.0 antes, porque muda o que a conferência aceita.
+- [ ] (assistente-e-papel-na-discursiva 2.0, `pedagogia-reviewer`, 13/12/2026) No adaptador falso, a discursiva usar fatos diferentes dos das objetivas e citar o termo na rubrica (`discursivasDoMaterial`, `gerar-atividade-objetiva.ts`).
+- [ ] (assistente-e-papel-na-discursiva 2.0, `pedagogia-reviewer`, 13/12/2026) "Seu texto" numa descrição de nível passa a conferência da rubrica da atividade, embora o prompt peça "o texto apresenta": decidir se a conferência recusa.
+- [ ] (assistente-e-papel-na-discursiva 2.0, `llm-integrator` 2ª rodada, 13/12/2026) `problemasDasDiscursivas` normaliza os trechos mesmo com a lista vazia: retorno antecipado.
+- [ ] (assistente-e-papel-na-discursiva 2.0, `test-engineer` 2ª rodada, para a validação, 13/12/2026) As cláusulas de esquema sem bloco de mutação (`2_task.md`, "Mutações": `.max` da lista de saída, `.min` de níveis e critérios, `.trim().min(1)` da descrição) pedem um teste de uma linha cada.
+- [ ] (assistente-e-papel-na-discursiva 2.0, `test-engineer` 2ª rodada, 13/12/2026) `artefato.int.test.ts`, "a atividade com discursivas": nada afirma que ao menos uma discursiva gerada traz habilidade não nula.
 ## Da assistente-e-papel-na-discursiva, tarefa 5.0, fora dela
 
 - [ ] (assistente-e-papel-na-discursiva 5.0, `tenancy-guardian` 1ª, 13/12/2026) **Retro: o isolamento da folha das discursivas depende de duas camadas.** O caso de isolamento não separa a cláusula `atividadeAplicada.escolaId` do repository do filtro de vínculo, e `comVinculoConfirmadoDoProfessor` amarra a escola à linha (`turma-do-professor.repository.ts`, `eq(vinculo.escolaId, colunas.escolaId)`), não ao token.

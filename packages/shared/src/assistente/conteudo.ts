@@ -180,7 +180,8 @@ export const conteudoDeAtividadeSchema = z
 export type ConteudoDeAtividade = z.infer<typeof conteudoDeAtividadeSchema>
 
 /**
- * A atividade como o **modelo** a escreve e a recebe: só objetivas, ao menos uma. Não tem onde pôr discursiva nem rubrica: o enunciado e a rubrica da discursiva são do professor (D55; discursiva-e-redacao, PRD §6).
+ * As objetivas como o **modelo** as escreve e as recebe: ao menos uma. É o que a adaptação manda e lê de volta, sem onde pôr discursiva nem rubrica. A geração acrescenta as discursivas no esquema de saída dela
+ * (assistente-e-papel-na-discursiva; RF1); texto de resposta de aluno não vai a modelo em nenhuma das duas (D55).
  */
 export const conteudoDeAtividadeDoModeloSchema = z.strictObject({ ...camposDaAtividade, questoes: z.array(questaoObjetivaSchema).min(1).max(MAXIMO_DE_ITENS_NA_ATIVIDADE) })
 export type ConteudoDeAtividadeDoModelo = z.infer<typeof conteudoDeAtividadeDoModeloSchema>

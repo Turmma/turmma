@@ -1,4 +1,4 @@
-import type { ConteudoDeAtividade, ConteudoDePlanoDeAula, TipoDeAdaptacao } from '@educa/shared'
+import { rubricaSchema, type ConteudoDeAtividade, type ConteudoDePlanoDeAula, type Rubrica, type TipoDeAdaptacao } from '@educa/shared'
 import { describe, expect, it } from 'vitest'
 import { withEscolaContextOfRequest } from '../__fixtures__/escola-context.js'
 import { ScriptedAdapter } from '../__fixtures__/scripted-adapter.js'
@@ -12,7 +12,7 @@ import { LLMGateway } from '../llm-gateway.js'
 import { InMemorySuspensoes } from '../suspensao.js'
 import { normalize, semPontoFinal } from '../text.js'
 import { adaptarAtividade } from './adaptar-atividade.js'
-import { gerarAtividadeObjetiva } from './gerar-atividade-objetiva.js'
+import { atividadeObjetivaInputSchema, gerarAtividadeObjetiva, type ConteudoDeAtividadeGerada, type DiscursivaGerada } from './gerar-atividade-objetiva.js'
 import { gerarPlanoDeAula } from './gerar-plano-de-aula.js'
 import { proporFerramenta } from './propor-ferramenta.js'
 
@@ -121,7 +121,7 @@ describe('gerar_atividade_objetiva, conferência da saída de qualquer modelo', 
 
   const entrada = entradaDeAtividade()
   const boa = atividadeDeEstequiometria()
-  const comPrimeira = (mudanca: Partial<ConteudoDeAtividade['questoes'][number]>): ConteudoDeAtividade => ({
+  const comPrimeira = (mudanca: Partial<ConteudoDeAtividade['questoes'][number]>): ConteudoDeAtividadeGerada => ({
     ...boa,
     questoes: boa.questoes.map((questao, indice) => (indice === 0 ? { ...questao, ...mudanca } : questao)),
   })
@@ -163,6 +163,116 @@ describe('gerar_atividade_objetiva, conferência da saída de qualquer modelo', 
     expect(saida).toEqual(boa)
     expect(medicao.tentativas).toBe(2)
     expect(adaptador.correcoes[1]?.problemas.join(' ')).toContain('página 148')
+  })
+})
+
+describe('gerar_atividade_objetiva com discursivas (assistente-e-papel-na-discursiva; RF1)', () => {
+  const entrada = { ...entradaDeAtividade(), quantidade: 3, discursivas: 2 }
+  const boa = gerarAtividadeObjetiva.falso(entrada)
+  const [primeira, segunda] = boa.discursivas ?? []
+  if (primeira === undefined || segunda === undefined) throw new Error('o falso deveria devolver duas discursivas')
+  const conferir = (saida: ConteudoDeAtividadeGerada, com = entrada): readonly string[] => gerarAtividadeObjetiva.conferir?.(com, saida) ?? []
+  const comPrimeira = (mudanca: Partial<DiscursivaGerada>): ConteudoDeAtividadeGerada => ({ ...boa, discursivas: [{ ...primeira, ...mudanca }, segunda] })
+  const nivel = (nome: string, descricao = `O texto apresenta o que o nível ${nome} descreve.`) => ({ nome, descricao })
+  const criterio = (nome: string, niveis = [nivel('Inicial'), nivel('Completo')]) => ({ nome, niveis })
+  const comRubrica = (...criterios: Rubrica['criterios']): ConteudoDeAtividadeGerada => comPrimeira({ rubrica: { criterios } })
+  const vale = (saida: unknown): boolean => gerarAtividadeObjetiva.esquemaDeSaida.safeParse(saida).success
+
+  it('o falso devolve as discursivas pedidas, cada uma com a página de um trecho, a habilidade da página e a rubrica, e passa na conferência', () => {
+    expect(boa.questoes).toHaveLength(3)
+    expect(boa.discursivas).toHaveLength(2)
+    expect(vale(boa)).toBe(true)
+    expect(conferir(boa)).toEqual([])
+    for (const discursiva of boa.discursivas ?? []) {
+      expect(discursiva.formato).toBe('discursiva')
+      expect(textoDaPagina(discursiva.citacao.pagina)).toContain(discursiva.citacao.trecho)
+      expect(habilidadesDaPagina(entrada.trechos, discursiva.citacao)).toContainEqual(discursiva.habilidade)
+      expect(discursiva.rubrica.criterios.length).toBeGreaterThan(0)
+    }
+    // A habilidade é uma das recebidas **ou nenhuma**.
+    expect(conferir(comPrimeira({ habilidade: null }))).toEqual([])
+  })
+
+  it('a entrada da tarefa aceita de 0 a 3 discursivas', () => {
+    for (const discursivas of [0, 3]) expect(atividadeObjetivaInputSchema.safeParse({ ...entrada, discursivas }).success, String(discursivas)).toBe(true)
+    for (const discursivas of [-1, 4]) expect(atividadeObjetivaInputSchema.safeParse({ ...entrada, discursivas }).success, String(discursivas)).toBe(false)
+  })
+
+  it('sem discursiva pedida, o campo nem existe, e a instrução diz quantas foram pedidas', () => {
+    expect(gerarAtividadeObjetiva.falso(entradaDeAtividade())).not.toHaveProperty('discursivas')
+    expect(gerarAtividadeObjetiva.falso({ ...entradaDeAtividade(), discursivas: 0 })).not.toHaveProperty('discursivas')
+    expect(gerarAtividadeObjetiva.buildPedido(entradaDeAtividade()).instrucao).toContain('Questões discursivas pedidas: 0.')
+    expect(gerarAtividadeObjetiva.buildPedido(entrada).instrucao).toContain('Questões discursivas pedidas: 2.')
+  })
+
+  it('a contagem: a discursiva não pedida e a discursiva a mais são recusadas; a menos, vale', () => {
+    const uma = { ...boa, discursivas: [primeira] }
+    expect(conferir(uma, { ...entrada, discursivas: 0 })).toEqual(['Foram pedidas 0 questões discursivas: não devolva mais que isso.'])
+    const { discursivas: _pedidas, ...semPedido } = entrada
+    expect(gerarAtividadeObjetiva.conferir?.(semPedido, uma)).toEqual(['Foram pedidas 0 questões discursivas: não devolva mais que isso.'])
+    expect(conferir(boa, { ...entrada, discursivas: 1 })).toEqual(['Foram pedidas 1 questões discursivas: não devolva mais que isso.'])
+    expect(conferir(uma)).toEqual([])
+  })
+
+  it('a rubrica do modelo é mais estreita que a do contrato: 4 critérios de 4 níveis com descrição de 240; 5 critérios, 5 níveis e 241 não passam no schema', () => {
+    const niveis = (quantos: number, tamanho = 240) => Array.from({ length: quantos }, (_, indice) => nivel(`N${indice + 1}`, `${indice} `.padEnd(tamanho, 'a')))
+    const criterios = (quantos: number, deNiveis = niveis(4)) => Array.from({ length: quantos }, (_, indice) => criterio(`Critério ${indice + 1}`, deNiveis))
+    expect(vale(comRubrica(...criterios(4)))).toBe(true)
+    for (const maior of [criterios(5), criterios(1, niveis(5)), criterios(1, niveis(2, 241))]) {
+      expect(vale(comRubrica(...maior))).toBe(false)
+      // O contrato, que é o do professor, aceita a mesma rubrica.
+      expect(rubricaSchema.safeParse({ criterios: maior }).success).toBe(true)
+    }
+  })
+
+  it('a discursiva gerada é `discursiva`, cita a página e tem o limite na faixa do formato', () => {
+    for (const limiteDeCaracteres of [100, 1500]) expect(vale(comPrimeira({ limiteDeCaracteres })), String(limiteDeCaracteres)).toBe(true)
+    for (const limiteDeCaracteres of [99, 1501]) expect(vale(comPrimeira({ limiteDeCaracteres })), String(limiteDeCaracteres)).toBe(false)
+    expect(vale({ ...boa, discursivas: [{ ...primeira, formato: 'redacao', genero: 'Artigo de opinião' }] })).toBe(false)
+    const { citacao: _citacao, ...semCitacao } = primeira
+    expect(vale({ ...boa, discursivas: [semCitacao] })).toBe(false)
+    expect(vale(comRubrica(criterio('Sem nome de nível', [nivel(' '), nivel('Completo')])))).toBe(false)
+  })
+
+  const trintaPalavras = textoDaPagina(1).split(' ').slice(0, 30).join(' ')
+  it.each([
+    ['a página fora dos trechos', comPrimeira({ citacao: { ...primeira.citacao, pagina: 148 } }), /^Discursiva 1: a citação aponta para a página 148/u],
+    ['a habilidade que não veio', comPrimeira({ habilidade: { codigo: 'EF09CI99', descricao: 'inventada' } }), /^Discursiva 1: a habilidade/u],
+    ['o enunciado que copia 30 palavras seguidas do material', comPrimeira({ enunciado: `Comente: ${trintaPalavras}` }), /^Discursiva 1: o enunciado copia/u],
+    ['dois critérios com o mesmo nome', comRubrica(criterio('Clareza'), criterio('clareza')), /^Discursiva 1: dois critérios/u],
+    ['dois níveis com o mesmo nome', comRubrica(criterio('Clareza', [nivel('Bom', 'O texto explica.'), nivel('bom', 'O texto compara.')])), /^Discursiva 1: dois níveis do mesmo critério têm o mesmo nome/u],
+    ['dois níveis com a mesma descrição', comRubrica(criterio('Clareza', [nivel('Um', 'O texto explica.'), nivel('Dois', 'O texto explica.')])), /^Discursiva 1: dois níveis do mesmo critério têm a mesma descrição/u],
+    ['o esforço na descrição', comRubrica(criterio('Clareza', [nivel('Um', 'O texto demonstra esforço.'), nivel('Dois')])), /esforço, capricho/u],
+    ['o capricho no nome do nível', comRubrica(criterio('Clareza', [nivel('Caprichado', 'O texto explica.'), nivel('Dois')])), /esforço, capricho/u],
+    ['a dedicação no nome do critério', comRubrica(criterio('Dedicação')), /esforço, capricho/u],
+    ['a preguiça no plural', comRubrica(criterio('Clareza', [nivel('Um', 'O texto tem preguiças.'), nivel('Dois')])), /esforço, capricho/u],
+    ['a pontuação na descrição do nível', comRubrica(criterio('Clareza', [nivel('Um', 'O texto vale 120 pontos.'), nivel('Dois')])), /^Discursiva 1: a rubrica não tem nota/u],
+    ['a nota no nome do nível', comRubrica(criterio('Clareza', [nivel('Nota 10', 'O texto explica.'), nivel('Dois')])), /^Discursiva 1: a rubrica não tem nota/u],
+  ])('a conferência recusa %s, e só ele', (_caso, saida, problema) => {
+    // O resto da saída é válido: o schema passa, e o problema é um só.
+    expect(vale(saida)).toBe(true)
+    expect(conferir(saida)).toEqual([expect.stringMatching(problema)])
+  })
+
+  it('a conferência de nota não alcança o nome do critério: a nota se escreve no nível', () => {
+    expect(conferir(comRubrica(criterio('Argumentação (vale 2 pontos)')))).toEqual([])
+    // O mesmo texto num nível reprova.
+    expect(conferir(comRubrica(criterio('Argumentação', [nivel('Um', 'O texto argumenta e vale 2 pontos.'), nivel('Dois')])))).toHaveLength(1)
+  })
+
+  it('29 palavras seguidas do material são citação, e não cópia; "um parágrafo dedicado", o comportamento do gás e a atenção às regras falam do texto', () => {
+    expect(conferir(comPrimeira({ enunciado: `Comente: ${textoDaPagina(1).split(' ').slice(0, 29).join(' ')}` }))).toEqual([])
+    expect(conferir(comRubrica(criterio('Gases', [nivel('Um', 'O texto descreve o comportamento do gás.'), nivel('Dois', 'O texto mostra atenção às regras de acentuação.')])))).toEqual([])
+    expect(conferir(comRubrica(criterio('Organização', [nivel('Um', 'O texto não separa as ideias.'), nivel('Dois', 'O texto traz um parágrafo dedicado a cada ideia.')])))).toEqual([])
+  })
+
+  it('a lista vazia de discursivas é "nenhuma" e sai antes do schema; a lista com discursivas fica', async () => {
+    const adaptador = new ScriptedAdapter([JSON.stringify({ ...atividadeDeEstequiometria(), discursivas: [] })])
+    const { saida } = await provedorCom(adaptador).ia.generate({ tarefa: gerarAtividadeObjetiva, entrada: entradaDeAtividade(), escolaId: ESCOLA_A })
+    expect(adaptador.chamadas).toBe(1)
+    expect(saida).not.toHaveProperty('discursivas')
+    const comDuas = await provedorCom(new ScriptedAdapter([JSON.stringify(boa)])).ia.generate({ tarefa: gerarAtividadeObjetiva, entrada, escolaId: ESCOLA_A })
+    expect(comDuas.saida.discursivas).toHaveLength(2)
   })
 })
 
@@ -405,11 +515,11 @@ describe('a habilidade da questão é a da seção da página que ela cita, ou n
     const entrada = entradaDeAtividade()
     const antiga = { codigo: 'QUI.EM.05', descricao: 'Identificar o reagente limitante e o reagente em excesso.' }
     const boa = atividadeDeEstequiometria()
-    const comAntiga: ConteudoDeAtividade = { ...boa, questoes: boa.questoes.map((questao, indice) => (indice === 0 ? { ...questao, habilidade: antiga } : questao)) }
+    const comAntiga: ConteudoDeAtividadeGerada = { ...boa, questoes: boa.questoes.map((questao, indice) => (indice === 0 ? { ...questao, habilidade: antiga } : questao)) }
     expect(gerarAtividadeObjetiva.conferir?.(entrada, comAntiga)).toHaveLength(1)
     const { ia } = provedorCom(new ScriptedAdapter([JSON.stringify(comAntiga), JSON.stringify(comAntiga)]))
     expect((await erroDe(ia.generate({ tarefa: gerarAtividadeObjetiva, entrada, escolaId: ESCOLA_A }))).codigoDeIa).toBe('IA_SAIDA_INVALIDA')
-    const comNula: ConteudoDeAtividade = { ...boa, questoes: boa.questoes.map((questao, indice) => (indice === 0 ? { ...questao, habilidade: null } : questao)) }
+    const comNula: ConteudoDeAtividadeGerada = { ...boa, questoes: boa.questoes.map((questao, indice) => (indice === 0 ? { ...questao, habilidade: null } : questao)) }
     expect(gerarAtividadeObjetiva.conferir?.(entrada, comNula)).toEqual([])
     const plano = gerarPlanoDeAula.falso(entradaDePlano())
     expect(gerarPlanoDeAula.conferir?.(entradaDePlano(), { ...plano, habilidades: [antiga] })).toHaveLength(1)

@@ -1,4 +1,15 @@
-import { conteudoDeAtividadeDoModeloSchema, MAXIMO_DE_QUESTOES_POR_ATIVIDADE, TAMANHO_MAXIMO_DO_TEMA, type ConteudoDeAtividadeDoModelo, type QuestaoObjetiva } from '@educa/shared'
+import {
+  citacaoSchema,
+  conteudoDeAtividadeDoModeloSchema,
+  criterioDaRubricaSchema,
+  discursivaSchema,
+  MAXIMO_DE_DISCURSIVAS_GERADAS,
+  MAXIMO_DE_QUESTOES_POR_ATIVIDADE,
+  nivelDaRubricaSchema,
+  TAMANHO_MAXIMO_DO_TEMA,
+  type QuestaoObjetiva,
+  type Rubrica,
+} from '@educa/shared'
 import { z } from 'zod'
 import {
   citacaoDaFrase,
@@ -18,13 +29,17 @@ import {
   type TrechoDeGeracao,
 } from '../material.js'
 import { PROMPT_GERAR_ATIVIDADE_OBJETIVA } from '../prompts/gerar-atividade-objetiva.js'
+import { problemasDaRubricaGerada } from '../rubrica-gerada.js'
 import { defineTask, MaterialSemConteudoAproveitavelError } from '../task.js'
 import { capitalizar, cortar, hashEstavel, normalize, palavras, palavrasEmComum } from '../text.js'
+import { atribuiNotaOuConceito } from './propor-ferramenta.js'
 
 export const atividadeObjetivaInputSchema = z.strictObject({
   /** O que o professor pediu, com as palavras dele. Vai ao modelo como dado. */
   tema: z.string().min(1).max(TAMANHO_MAXIMO_DO_TEMA),
   quantidade: z.number().int().min(1).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE),
+  /** Quantas discursivas, além das objetivas (assistente-e-papel-na-discursiva; RF1). Ausente, nenhuma. */
+  discursivas: z.number().int().min(0).max(MAXIMO_DE_DISCURSIVAS_GERADAS).optional(),
   contexto: contextoDaTurmaSchema,
   /**
    * Os trechos que a busca achou para o tema, cada um com as habilidades da BNCC da seção da página (classificacao-bncc, 10.0). Sem trecho não há o que citar, e por isso não há atividade. A questão leva uma
@@ -35,18 +50,81 @@ export const atividadeObjetivaInputSchema = z.strictObject({
 export type AtividadeObjetivaInput = z.infer<typeof atividadeObjetivaInputSchema>
 
 /**
+ * A rubrica que o **modelo** escreve na atividade é mais estreita que a do professor (Tech Spec §3 e §8): até 4 critérios de até 4 níveis, com descrição de até 240. É o que cabe no teto de saída com três discursivas. O professor
+ * edita até o limite do contrato (6 × 6, 400), que é o `rubricaSchema`.
+ */
+const nivelGeradoSchema = nivelDaRubricaSchema.extend({ descricao: z.string().trim().min(1).max(240) })
+const criterioGeradoSchema = criterioDaRubricaSchema.extend({ niveis: z.array(nivelGeradoSchema).min(2).max(4) })
+const rubricaGeradaSchema = z.strictObject({ criterios: z.array(criterioGeradoSchema).min(1).max(4) })
+
+/** A discursiva gerada é sempre `discursiva` (a redação vem sozinha, e a atividade gerada tem objetiva) e **cita a página**. O que depende do formato (o limite) segue conferido pelo schema do contrato. */
+const discursivaGeradaSchema = discursivaSchema.safeExtend({
+  formato: z.literal('discursiva'),
+  rubrica: rubricaGeradaSchema,
+  citacao: citacaoSchema,
+})
+export type DiscursivaGerada = z.infer<typeof discursivaGeradaSchema>
+
+const conteudoDeAtividadeGeradaSchema = conteudoDeAtividadeDoModeloSchema.extend({ discursivas: z.array(discursivaGeradaSchema).max(MAXIMO_DE_DISCURSIVAS_GERADAS).optional() })
+export type ConteudoDeAtividadeGerada = z.infer<typeof conteudoDeAtividadeGeradaSchema>
+
+/**
+ * Quantas palavras seguidas do material, no enunciado, fazem dele uma cópia: uma frase citada para o aluno comentar passa (as do material têm de 10 a 25); o parágrafo colado no lugar da pergunta, não.
+ */
+export const PALAVRAS_SEGUIDAS_DE_UMA_COPIA = 30
+
+const palavrasNormalizadas = (texto: string): string[] => palavras(normalize(texto))
+
+/** O texto do trecho como a busca da cópia o compara. Normaliza-se uma vez por saída conferida, e não a cada discursiva: isso roda no event loop do `worker-ia` (regra 80). */
+const textoDoMaterial = (trecho: TrechoDeGeracao): string => ` ${palavrasNormalizadas(trecho.texto).join(' ')} `
+
+function copiaTrechoLongo(enunciado: string, materiais: readonly string[]): boolean {
+  const doEnunciado = palavrasNormalizadas(enunciado)
+  return doEnunciado.some((_, inicio) => {
+    const janela = doEnunciado.slice(inicio, inicio + PALAVRAS_SEGUIDAS_DE_UMA_COPIA)
+    return janela.length === PALAVRAS_SEGUIDAS_DE_UMA_COPIA && materiais.some((material) => material.includes(` ${janela.join(' ')} `))
+  })
+}
+
+/**
+ * Nota, conceito ou pontuação no nível de uma rubrica que o modelo escreveu (Tech Spec §7b). O nível numérico é pedido do professor, no cartão, e não passa por aqui.
+ *
+ * O nome do critério fica fora: a nota se escreve no nível, e é sobre nome e descrição de nível que a §7b fala, tanto aqui quanto na isenção do cartão (Tech Spec §8, "O que a atividade fixou").
+ */
+const atribuiNotaNosNiveis = (rubrica: Rubrica): boolean => rubrica.criterios.some((criterio) => criterio.niveis.some((nivel) => atribuiNotaOuConceito(nivel.nome) || atribuiNotaOuConceito(nivel.descricao)))
+
+const codigosDosTrechos = (trechos: readonly TrechoDeGeracao[]): ReadonlySet<string> => new Set(habilidadesDosTrechos(trechos).map((habilidade) => habilidade.codigo))
+
+/** A página citada veio nos trechos, e a habilidade veio em algum deles (ou nenhuma): a mesma regra para a objetiva e para a discursiva. */
+function problemasDaOrigem(item: Pick<QuestaoObjetiva, 'citacao' | 'habilidade'>, onde: string, codigos: ReadonlySet<string>, trechos: readonly TrechoDeGeracao[]): string[] {
+  const problemas: string[] = []
+  if (!citacaoVeioDosTrechos(item.citacao, trechos)) problemas.push(`${onde}: a citação aponta para a página ${item.citacao.pagina}, que não está nos trechos recebidos. Cite só material e página que vieram nos dados.`)
+  if (item.habilidade !== null && !codigos.has(item.habilidade.codigo)) problemas.push(`${onde}: a habilidade precisa ser uma das recebidas, copiada como veio, ou null.`)
+  return problemas
+}
+
+/** A origem como a da objetiva, o enunciado sem cópia do material e a rubrica conferida. */
+function problemasDasDiscursivas(discursivas: readonly DiscursivaGerada[], entrada: Pick<AtividadeObjetivaInput, 'trechos'>): string[] {
+  const codigos = codigosDosTrechos(entrada.trechos)
+  const materiais = entrada.trechos.map(textoDoMaterial)
+  return discursivas.flatMap((discursiva, indice) => {
+    const onde = `Discursiva ${indice + 1}`
+    const problemas = problemasDaOrigem(discursiva, onde, codigos, entrada.trechos)
+    if (copiaTrechoLongo(discursiva.enunciado, materiais)) problemas.push(`${onde}: o enunciado copia um trecho longo do material. Escreva a pergunta com as suas palavras.`)
+    if (atribuiNotaNosNiveis(discursiva.rubrica)) problemas.push(`${onde}: a rubrica não tem nota, pontos nem conceito. Descreva o que o texto apresenta em cada nível.`)
+    return [...problemas, ...problemasDaRubricaGerada(discursiva.rubrica, onde)]
+  })
+}
+
+/**
  * Página citada que veio nos trechos, habilidade que veio em algum trecho (ou nenhuma), quatro alternativas diferentes. A habilidade que veio num trecho mas não na página citada **não** é saída inválida: o
  * `concluir` da ferramenta a anula na gravação (Tech Spec, seção 5, "Geração").
  */
 export function problemasDasQuestoes(questoes: readonly QuestaoObjetiva[], entrada: Pick<AtividadeObjetivaInput, 'trechos'>): string[] {
-  const codigos = new Set(habilidadesDosTrechos(entrada.trechos).map((habilidade) => habilidade.codigo))
+  const codigos = codigosDosTrechos(entrada.trechos)
   return questoes.flatMap((questao, indice) => {
     const onde = `Questão ${indice + 1}`
-    const problemas: string[] = []
-    if (!citacaoVeioDosTrechos(questao.citacao, entrada.trechos)) {
-      problemas.push(`${onde}: a citação aponta para a página ${questao.citacao.pagina}, que não está nos trechos recebidos. Cite só material e página que vieram nos dados.`)
-    }
-    if (questao.habilidade !== null && !codigos.has(questao.habilidade.codigo)) problemas.push(`${onde}: a habilidade precisa ser uma das recebidas, copiada como veio, ou null.`)
+    const problemas = problemasDaOrigem(questao, onde, codigos, entrada.trechos)
     if (new Set(questao.alternativas.map(normalize)).size !== questao.alternativas.length) problemas.push(`${onde}: as quatro alternativas precisam ser diferentes entre si.`)
     return problemas
   })
@@ -229,15 +307,45 @@ export function questoesDoMaterial(entrada: Pick<AtividadeObjetivaInput, 'tema' 
   return questoes
 }
 
+const LIMITE_DA_DISCURSIVA_DO_FALSO = 800
+
+const RUBRICA_DA_DISCURSIVA_DO_FALSO: DiscursivaGerada['rubrica'] = {
+  criterios: [
+    {
+      nome: 'Explicação do conceito',
+      niveis: [
+        { nome: 'Em desenvolvimento', descricao: 'O texto cita o assunto, sem explicar o que o material diz sobre ele.' },
+        { nome: 'Adequado', descricao: 'O texto explica a ideia do material e a liga ao que foi perguntado.' },
+      ],
+    },
+  ],
+}
+
+/** Uma discursiva por fato do material, primeiro os do tema, uma página de cada vez. Material sem frase definitória não dá discursiva: a tarefa devolve menos que o pedido. */
+function discursivasDoMaterial(entrada: Pick<AtividadeObjetivaInput, 'tema' | 'trechos' | 'discursivas'>): DiscursivaGerada[] {
+  const fatos = extrairFatos(entrada.trechos)
+  return primeiroODoTema(intercalarPorPagina(fatos), fatos, entrada.tema)
+    .flatMap((indice) => fatos[indice] ?? [])
+    .slice(0, entrada.discursivas ?? 0)
+    .map((fato) => ({
+      formato: 'discursiva',
+      enunciado: cortar(`Explique, com as suas palavras, o que o material diz sobre ${termoComArtigo(fato)}.`, 1200),
+      limiteDeCaracteres: LIMITE_DA_DISCURSIVA_DO_FALSO,
+      habilidade: habilidadeMaisProxima(habilidadesDaPagina(entrada.trechos, fato), fato.frase),
+      citacao: citacaoDaFrase(fato),
+      rubrica: RUBRICA_DA_DISCURSIVA_DO_FALSO,
+    }))
+}
+
 export const gerarAtividadeObjetiva = defineTask({
   nome: 'gerar_atividade_objetiva',
   funcao: 'conversa_e_ferramentas',
   perfil: 'padrao',
   esquemaDeEntrada: atividadeObjetivaInputSchema,
-  esquemaDeSaida: conteudoDeAtividadeDoModeloSchema,
+  esquemaDeSaida: conteudoDeAtividadeGeradaSchema,
   prompt: PROMPT_GERAR_ATIVIDADE_OBJETIVA,
   maximoDeTokensDeSaida: 6000,
-  maximoDeTokensDeEntrada: 31300,
+  maximoDeTokensDeEntrada: 32000,
   levaTextoLivreDePessoa: false,
   levaTextoDeAluno: false,
   categoriasEnviadas: ['material_da_escola'],
@@ -247,14 +355,18 @@ export const gerarAtividadeObjetiva = defineTask({
    * schema (no ensaio com o Qwen de 04/10/2026, ele vinha em parte das respostas e reprovava a atividade inteira).
    */
   prepararResposta(_entrada, bruto) {
-    if (typeof bruto !== 'object' || bruto === null || Array.isArray(bruto) || !('adaptacao' in bruto)) return bruto
-    const { adaptacao: _adaptacao, ...semAdaptacao } = bruto
-    return semAdaptacao
+    if (typeof bruto !== 'object' || bruto === null || Array.isArray(bruto)) return bruto
+    const campos = new Map<string, unknown>(Object.entries(bruto))
+    campos.delete('adaptacao')
+    // A lista vazia é "nenhuma discursiva": o artefato não a guarda (o campo ausente é que diz isso).
+    const discursivas = campos.get('discursivas')
+    if (Array.isArray(discursivas) && discursivas.length === 0) campos.delete('discursivas')
+    return Object.fromEntries(campos)
   },
 
   buildPedido(entrada) {
     return {
-      instrucao: `Monte uma atividade com ${entrada.quantidade} questões objetivas sobre o tema pedido, a partir dos trechos do material.`,
+      instrucao: `Monte uma atividade com ${entrada.quantidade} questões objetivas sobre o tema pedido, a partir dos trechos do material. Questões discursivas pedidas: ${entrada.discursivas ?? 0}.`,
       dados: [
         { tipo: 'tema_pedido_pelo_professor', corpo: entrada.tema },
         dadoEmJson('serie_e_disciplina', entrada.contexto),
@@ -268,13 +380,16 @@ export const gerarAtividadeObjetiva = defineTask({
     const problemas = problemasDasQuestoes(saida.questoes, entrada)
     if (saida.questoes.length > entrada.quantidade) problemas.push(`Foram pedidas ${entrada.quantidade} questões: não devolva mais que isso.`)
     if (saida.adaptacao !== undefined) problemas.push('A atividade gerada não tem "adaptacao": esse campo só existe na versão adaptada.')
-    return problemas
+    const discursivas = saida.discursivas ?? []
+    if (discursivas.length > (entrada.discursivas ?? 0)) problemas.push(`Foram pedidas ${entrada.discursivas ?? 0} questões discursivas: não devolva mais que isso.`)
+    return [...problemas, ...problemasDasDiscursivas(discursivas, entrada)]
   },
 
-  falso(entrada): ConteudoDeAtividadeDoModelo {
+  falso(entrada): ConteudoDeAtividadeGerada {
     const questoes = questoesDoMaterial(entrada)
     // Material sem frase aproveitável não vira atividade inventada: falha como saída inválida, e o professor é avisado.
     if (questoes.length === 0) throw new MaterialSemConteudoAproveitavelError()
-    return { tipo: 'atividade_objetiva', titulo: cortar(`Atividade — ${entrada.tema}`, 160), questoes }
+    const discursivas = discursivasDoMaterial(entrada)
+    return { tipo: 'atividade_objetiva', titulo: cortar(`Atividade — ${entrada.tema}`, 160), questoes, ...(discursivas.length === 0 ? {} : { discursivas }) }
   },
 })

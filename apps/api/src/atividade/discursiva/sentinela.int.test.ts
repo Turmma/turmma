@@ -10,8 +10,8 @@ import { SessaoFixtures, type TestSessao } from '../../../test/sessao.fixture.js
 import { chamar, type TestApi } from '../../../test/test-api.js'
 
 /**
- * A IA não chega ao texto do aluno (discursiva-e-redacao, 10.0; D55; Tech Spec §7b(b); `cenarios.md` §4). Uma frase **sentinela**, única do teste, é o que o aluno escreve na redação, e outra é a devolutiva da professora. Com
- * elas já no banco, o professor encerra, corrige às cegas e aprova, e o Tutor numa objetiva, o Assistente e o Analista rodam **contra um modelo de mentira** que guarda cada pedido que receberia: nenhum pedido ao modelo, nenhuma
+ * A IA não chega ao texto do aluno (discursiva-e-redacao, 10.0; D55; Tech Spec §7b(b); `cenarios.md` §4; a geração de atividade com discursivas entrou em assistente-e-papel-na-discursiva, 2.0). Uma frase **sentinela**, única do teste, é o que o aluno escreve na redação, e outra é a devolutiva da professora. Com
+ * elas já no banco, o professor encerra, corrige às cegas e aprova, e o Tutor numa objetiva, o Assistente, o Analista e a ferramenta Atividade com discursivas, na mesma turma, rodam **contra um modelo de mentira** que guarda cada pedido que receberia: nenhum pedido ao modelo, nenhuma
  * linha de `execucao_agente` e das tabelas que a IA alimenta, nenhuma linha de log, nenhum `apresentado` e nenhuma resposta do relatório do lote levam as frases. A guarda estática (`tools/guardas/discursiva-fora-da-ia.test.ts`) prova
  * que nenhum código de IA importa as tabelas; este é o teste de que, com tudo ligado, o texto também não chega por outro caminho (um serviço que repasse o texto sem importar a tabela).
  */
@@ -77,7 +77,7 @@ describe('a frase sentinela do aluno não chega à IA', () => {
     await aprovarOLote(rotas, a.professora, redacao)
     lido['relatório do lote, depois de aprovar'] = await lerRota(a.professora, `/v1/atividades-aplicadas/${redacao}/correcao`)
 
-    // A IA, rodando depois, com o texto no banco: o Tutor numa objetiva (com a memória do aluno), o Assistente e o Analista.
+    // A IA, rodando depois, com o texto no banco: o Tutor numa objetiva (com a memória do aluno), o Assistente, o Analista e a geração de atividade com discursivas na turma.
     await mandandoAoModelo('Tutor', async () => {
       const execucaoId = await dispararExecucao(api, aluna, '/v1/tutor/mensagens', { texto: 'como eu começo essa?', atividadeAplicadaId: objetiva, questao: 2 })
       lido['execução do Tutor'] = JSON.stringify(await execucaoTerminada(api, aluna, execucaoId))
@@ -93,6 +93,10 @@ describe('a frase sentinela do aluno não chega à IA', () => {
       const execucaoId = await dispararExecucao(api, a.coordenacao, '/v1/analista/gerar', {})
       lido['execução do Analista'] = JSON.stringify(await execucaoTerminada(api, a.coordenacao, execucaoId))
       lido['resumo do Analista'] = await lerRota(a.coordenacao, '/v1/analista/resumo')
+    })
+    await mandandoAoModelo('Atividade com discursivas', async () => {
+      const execucaoId = await dispararExecucao(api, a.professora, '/v1/ferramentas/atividade_objetiva/gerar', { turmaId: a.turma, disciplinaId: a.quimica, tema: 'reagente limitante', quantidade: 3, discursivas: 2 })
+      lido['execução da Atividade'] = JSON.stringify(await execucaoTerminada(api, a.professora, execucaoId))
     })
   })
 
@@ -110,8 +114,9 @@ describe('a frase sentinela do aluno não chega à IA', () => {
     expect((await sql<{ total: string }>(`select count(*) as total from validacao_do_lote where escola_id = $1 and atividade_aplicada_id = $2`, [a.escolaId, redacao]))[0]?.total).toBe('1')
   })
 
-  it('o Tutor, o Assistente e o Analista rodaram de verdade: cada um mandou pedido ao modelo, e nenhum levou a sentinela', () => {
-    for (const acao of ['Tutor', 'Assistente', 'Analista']) expect(pedidosDe[acao]?.length, `${acao} não mandou pedido ao modelo`).toBeGreaterThan(0)
+  it('o Tutor, o Assistente, o Analista e a Atividade com discursivas rodaram de verdade: cada um mandou pedido ao modelo, e nenhum levou a sentinela', () => {
+    expect(pedidosDe['Atividade com discursivas']?.some((pedido) => pedido.includes('Questões discursivas pedidas: 2.'))).toBe(true)
+    for (const acao of ['Tutor', 'Assistente', 'Analista', 'Atividade com discursivas']) expect(pedidosDe[acao]?.length, `${acao} não mandou pedido ao modelo`).toBeGreaterThan(0)
     for (const [acao, pedidos] of Object.entries(pedidosDe)) {
       for (const pedido of pedidos) {
         expect(pedido, acao).not.toContain(SENTINELA)

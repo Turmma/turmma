@@ -15,6 +15,7 @@ Existe no core `gerar_rubrica` (perfil `padrao`, saída 4.000), com prompt versi
 - `cenarios.md` §1 RF2 (as de unidade), §4 (D62), §5 (`execucao_agente`, `consumo_ia`)
 - `revisao-spec.md`, rodadas 2 a 4: a chave só pelo enunciado; o atalho de `isRubricaInteira`; o schema Drizzle muda junto; os `VALIDATE` ao lado dos da 0068 e da 0070, com dono e condição
 - `.claude/rules/30`, `70` (itens 2a e 5), `80`
+- Da 2.0: a conferência da §8 comum às duas tarefas (nada repetido, a lista fechada `PALAVRAS_DE_JUIZO_SOBRE_A_PESSOA`) está em `packages/core/src/ia/rubrica-gerada.ts` (`problemasDaRubricaGerada`): use-a, não copie. A conferência de nota (`atribuiNotaOuConceito`) é da atividade e fica fora dela
 - Código: `packages/core/src/ia/tasks/propor-ferramenta.ts` (`conversaTrazTextoDeAluno`, `isRubricaInteira`, `saidaCitaPessoa`); `packages/core/drizzle/0062_execucao_classificacao.sql` (o precedente); `apps/api/src/ia/registro-de-comandos.ts`
 
 ## Subtarefas

@@ -103,6 +103,18 @@ describe('a geração usa a BNCC da seção da página citada', () => {
     const pontos = (await medidor.pontos('ia.habilidade_anulada')).filter((ponto) => ponto.atributos['escola_id'] === escola.escolaId)
     return pontos.reduce((soma, ponto) => soma + (typeof ponto.valor === 'number' ? ponto.valor : 0), 0)
   }
+  /** As habilidades da seção da página que a discursiva cita, em A; vazio sem citação ou numa página sem seção. */
+  const daSecaoCitada = (discursiva: { citacao?: { pagina: number } | undefined } | undefined): readonly string[] => ESPERADAS_EM_A[discursiva?.citacao?.pagina ?? 0] ?? []
+  const textosDoModelo = (discursiva: NonNullable<ConteudoDeAtividade['discursivas']>[number]): string[] => [discursiva.enunciado, ...discursiva.rubrica.criterios.flatMap((criterio) => criterio.niveis.map((nivel) => nivel.descricao))]
+  /** A saída do modelo com a primeira discursiva marcando uma habilidade que existe em A, mas não é da seção da página que ela cita. */
+  function comHabilidadeDeOutraSecaoNaPrimeira(gerada: ConteudoDeAtividade): ConteudoDeAtividade {
+    const discursivas = (gerada.discursivas ?? []).map((discursiva, indice) => {
+      if (indice !== 0) return discursiva
+      const deOutraSecao = daSecaoCitada(discursiva).includes(CAP_3) ? CAP_7[0] : CAP_3
+      return { ...discursiva, habilidade: { codigo: deOutraSecao, descricao: 'Habilidade de outra seção.' } }
+    })
+    return { ...gerada, discursivas }
+  }
   const codigosDe = (habilidades: readonly { codigo: string }[]): string[] => habilidades.map((habilidade) => habilidade.codigo)
 
   beforeAll(async () => {
@@ -209,6 +221,30 @@ describe('a geração usa a BNCC da seção da página citada', () => {
       for (const questao of conteudo.questoes.slice(1)) expect(questao.habilidade === null, `página ${String(questao.citacao.pagina)}`).toBe((ESPERADAS_EM_A[questao.citacao.pagina] ?? []).length === 0)
       expect(await anuladasDe(a)).toBe(antesDeA + 1)
       expect(await anuladasDe(b)).toBe(antesDeB)
+    })
+
+    it('na discursiva vale o mesmo (assistente-e-papel-na-discursiva; RF1): a da seção da página citada fica, a de outra seção é anulada e soma em `ia.habilidade_anulada`, e o log leva só ids', async () => {
+      const antesDeA = await anuladasDe(a)
+      const { entradas, ferramentas } = geracao((conteudo: never) => comHabilidadeDeOutraSecaoNaPrimeira(conteudo))
+      const parametros = { turmaId: a.turma, disciplinaId: a.quimica, tema: 'reagente limitante e reagente em excesso', quantidade: 3, discursivas: 3, chaveEnvio: randomUUID() }
+      const { execucaoId } = await comoPessoa(a, a.professora, 'professor', () => ferramentas.generate('atividade_objetiva', parametros))
+      const execucao = await execucaoTerminada(api, a.professora, execucaoId)
+      expect(execucao.estado).toBe('concluida')
+      expect(entradas).toHaveLength(1)
+      const discursivas = conteudoDeAtividadeSchema.parse((await artefatoDe(a.professora, execucao.resultado?.artefatoId ?? '')).conteudo).discursivas ?? []
+      expect(discursivas).toHaveLength(3)
+      expect(discursivas[0]?.habilidade).toBeNull()
+      // As outras duas ficam como o modelo as deu, e ao menos uma cita página de seção com habilidade: a conferência não anula tudo.
+      const resto = discursivas.slice(1)
+      for (const discursiva of resto) expect(discursiva.habilidade === null, JSON.stringify(discursiva.citacao)).toBe(daSecaoCitada(discursiva).length === 0)
+      expect(resto.some((discursiva) => discursiva.habilidade !== null)).toBe(true)
+      // Numa página sem seção qualquer habilidade sairia: o caso só prova a conferência se a primeira cita uma seção com habilidade.
+      expect(daSecaoCitada(discursivas[0]).length, 'a primeira discursiva cita uma seção com habilidade').toBeGreaterThan(0)
+      expect(await anuladasDe(a)).toBe(antesDeA + 1)
+      const log = linhasDeLog.join('\n')
+      expect(log).toContain(execucaoId)
+      // Nenhum texto que o modelo escreveu: o enunciado e as descrições da rubrica.
+      for (const texto of discursivas.flatMap(textosDoModelo)) expect(log).not.toContain(texto)
     })
 
     it('a descrição que o modelo escreve para a habilidade certa não é gravada: a questão guarda a de `habilidade_bncc`', async () => {

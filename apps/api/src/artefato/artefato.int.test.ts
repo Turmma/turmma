@@ -1103,6 +1103,77 @@ describe('ferramentas e artefato', () => {
     })
   })
 
+  describe('a atividade com discursivas (assistente-e-papel-na-discursiva; RF1)', () => {
+    const pedido = (extra: Record<string, unknown> = {}) => ({ ...parametros(a, 'reagente limitante e reagente em excesso', { quantidade: 3, discursivas: 2, ...extra }), chaveEnvio: randomUUID() })
+    const gravadas = async () => [await contarNaEscola(bancada, 'artefato', a.escolaId), await contarNaEscola(bancada, 'execucao_agente', a.escolaId), await contarNaEscola(bancada, 'consumo_ia', a.escolaId)]
+
+    it('pede 3 objetivas e 2 discursivas, e as cinco são gravadas, cada discursiva com a página do material, a habilidade ou nenhuma e a rubrica; o material delas entra nas fontes', async () => {
+      const artefato = await artefatoDe(a.professora, await gerar(a, 'atividade_objetiva', 'reagente limitante e reagente em excesso', { quantidade: 3, discursivas: 2 }))
+      const conteudo = conteudoDeAtividadeSchema.parse(artefato.conteudo)
+      expect(conteudo.questoes).toHaveLength(3)
+      expect(conteudo.discursivas).toHaveLength(2)
+      for (const discursiva of conteudo.discursivas ?? []) {
+        expect(discursiva.formato).toBe('discursiva')
+        expect(discursiva.citacao?.materialId).toBe(a.materialId)
+        expect(normalizarTexto(textoDaPagina(discursiva.citacao?.pagina ?? 0))).toContain(normalizarTexto(discursiva.citacao?.trecho ?? 'sem trecho').replace(/…$/u, ''))
+        // A habilidade é uma da seção da página que ela cita, ou nenhuma.
+        const { rows: daSecao } = await sql(
+          'select h.codigo from secao_do_material s join habilidade_da_secao h on h.escola_id = s.escola_id and h.secao_id = s.id where s.escola_id = $1 and s.material_id = $2 and $3 between s.pagina_inicial and s.pagina_final',
+          [a.escolaId, a.materialId, discursiva.citacao?.pagina],
+        )
+        expect([null, ...daSecao.map((linha: { codigo: string }) => linha.codigo)]).toContain(discursiva.habilidade === null ? null : discursiva.habilidade.codigo)
+        expect(discursiva.rubrica.criterios.length).toBeGreaterThan(0)
+      }
+      expect(artefato.fontes.map((fonte) => fonte.materialId)).toEqual([a.materialId])
+      // Rascunho da professora, como o de objetivas: nada foi a aluno nenhum.
+      expect(artefato.entrega).toBeNull()
+    })
+
+    it('a discursiva que cita página fora dos trechos, com as objetivas certas, é IA_SAIDA_INVALIDA: nada é gravado', async () => {
+      const antes = await contarNaEscola(bancada, 'artefato', a.escolaId)
+      for (const [caso, trocar] of [['página que não veio', { pagina: 99 }], ['material de outra escola', { materialId: b.materialId }]] as const) {
+        const servicos = comProvedor(async (chamada) => {
+          const conteudo = (await falso().generate(chamada as Parameters<LLMProvider['generate']>[0])).saida as ConteudoDeAtividade
+          return { ...conteudo, discursivas: conteudo.discursivas?.map((discursiva, indice) => (indice === 0 && discursiva.citacao !== undefined ? { ...discursiva, citacao: { ...discursiva.citacao, ...trocar } } : discursiva)) }
+        })
+        const { execucaoId } = await comoPessoa(a, a.professora, 'professor', () => servicos.ferramentas.generate('atividade_objetiva', pedido()))
+        expect(await execucaoTerminada(api, a.professora, execucaoId), caso).toMatchObject({ estado: 'falhou', erro: 'IA_SAIDA_INVALIDA', resultado: null })
+      }
+      expect(await contarNaEscola(bancada, 'artefato', a.escolaId)).toBe(antes)
+    })
+
+    it('com a conversa e as ferramentas suspensas, o pedido com discursivas é FUNCAO_SUSPENSA, sem execução nem consumo', async () => {
+      await suspender(a, 'conversa_e_ferramentas')
+      try {
+        const antes = await gravadas()
+        expect(semId(await pedir(a.professora, 'POST', '/v1/ferramentas/atividade_objetiva/gerar', pedido()))).toEqual({ status: 409, codigo: 'FUNCAO_SUSPENSA' })
+        await fila.ociosa()
+        expect(await gravadas()).toEqual(antes)
+      } finally {
+        await retomar(a, 'conversa_e_ferramentas')
+      }
+    })
+
+    it('a versão adaptada e o PDF dos dois levam a página de cada discursiva', async () => {
+      const origem = await gerar(a, 'atividade_objetiva', 'reagente limitante e reagente em excesso', { quantidade: 3, discursivas: 2 })
+      const daOrigem = conteudoDeAtividadeSchema.parse((await artefatoDe(a.professora, origem)).conteudo).discursivas ?? []
+      expect(daOrigem).toHaveLength(2)
+      const adaptacao = await execucaoTerminada(api, a.professora, await dispararExecucao(api, a.professora, `/v1/artefatos/${origem}/adaptar`, { tipos: ['fonte_ampliada'] }))
+      const versao = adaptacao.resultado?.artefatoId ?? ''
+      expect(conteudoDeAtividadeSchema.parse((await artefatoDe(a.professora, versao)).conteudo).discursivas?.map((discursiva) => discursiva.citacao)).toEqual(daOrigem.map((discursiva) => discursiva.citacao))
+      for (const id of [origem, versao]) {
+        const texto = normalizarTexto((await extrairTextoPorPagina((await baixarPdf(a.professora, id)).bytes)).join(' '))
+        const folhas = texto.slice(0, texto.indexOf('Gabarito'))
+        // Do enunciado de cada discursiva até o da seguinte: é ali, e não numa objetiva, que a página dela sai.
+        const inicios = daOrigem.map((_, indice) => folhas.indexOf(`${String(4 + indice)}. Explique`))
+        expect(inicios.every((inicio) => inicio > 0), id).toBe(true)
+        daOrigem.forEach((discursiva, indice) => {
+          expect(folhas.slice(inicios[indice], inicios[indice + 1]), id).toContain(`p. ${String(discursiva.citacao?.pagina)}`)
+        })
+      }
+    })
+  })
+
   describe('suspensão por função (D60)', () => {
     it('com a Adaptação suspensa em A, o POST é recusado sem gravar execução nem consumo; gerar segue em A, adaptar segue em B, e a entrega pendente ainda se decide', async () => {
       const pendente = await execucaoTerminada(api, a.professora, await dispararExecucao(api, a.professora, `/v1/artefatos/${atividadeDeA}/adaptar`, { tipos: ['enunciado_simplificado'] }))

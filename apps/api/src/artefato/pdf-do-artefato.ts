@@ -256,10 +256,10 @@ function fonteDaCitacao(citacao: Pick<Citacao, 'materialId' | 'pagina'>, fontes:
 
 /**
  * As discursivas, depois das objetivas e numeradas na sequência delas (Tech Spec, seção 3), cada uma com o limite, a
- * habilidade e a rubrica; a redação diz o tema, o gênero e o texto motivador, quando tem. Não há onde escrever nota, e
+ * habilidade e a rubrica, e a página do material quando a discursiva a cita; a redação diz o tema, o gênero e o texto motivador, quando tem. Não há onde escrever nota, e
  * nada aqui soma nem converte nível: o nome dele é texto, mesmo quando é um número (RF4, RF17).
  */
-async function escreverDiscursivas(folha: Folha, conteudo: ConteudoDeAtividade, estilos: Estilos, ceder: Ceder): Promise<void> {
+async function escreverDiscursivas(folha: Folha, conteudo: ConteudoDeAtividade, fontes: FontesDoPdf, estilos: Estilos, ceder: Ceder): Promise<void> {
   for (const [indice, discursiva] of (conteudo.discursivas ?? []).entries()) {
     await ceder()
     const numero = String(conteudo.questoes.length + indice + 1)
@@ -270,6 +270,7 @@ async function escreverDiscursivas(folha: Folha, conteudo: ConteudoDeAtividade, 
       ...(discursiva.textoMotivador === undefined ? [] : [[`Texto motivador: ${discursiva.textoMotivador}`, estilos.item] as const]),
       [`Resposta de até ${discursiva.limiteDeCaracteres.toLocaleString('pt-BR')} caracteres.`, estilos.item],
       [habilidade === null ? ROTULO_SEM_HABILIDADE : `Habilidade: ${habilidade.codigo} — ${habilidade.descricao}`, { ...estilos.fonteCitada, depois: 8 }],
+      ...(discursiva.citacao === undefined ? [] : [[fonteDaCitacao(discursiva.citacao, fontes), { ...estilos.fonteCitada, depois: 8 }] as const]),
     ])
     for (const criterio of discursiva.rubrica.criterios) {
       folha.tabela(`Rubrica — ${criterio.nome}`, criterio.niveis.map((nivel) => [nivel.nome, nivel.descricao] as const), { ...estilos.item, depois: 12 })
@@ -292,7 +293,7 @@ async function escreverAtividade(folha: Folha, conteudo: ConteudoDeAtividade, fo
     ])
   })
 
-  await escreverDiscursivas(folha, conteudo, estilos, ceder)
+  await escreverDiscursivas(folha, conteudo, fontes, estilos, ceder)
 
   // O gabarito numa página à parte: é a do professor, e fica fora da folha que vai para o aluno. Sem objetiva não há
   // gabarito, e a página só existe para os tipos da versão adaptada.
