@@ -39,7 +39,6 @@ describe('aplicar a atividade com discursiva, e a prova do aluno', () => {
   /** O corpo do erro sem o id da requisição, que muda a cada chamada: é como "responde igual" se compara. */
   const semRequisicao = (resposta: RespostaHttp) => ({ status: resposta.status, erro: { ...resposta.corpo.erro, requisicaoId: undefined } })
   const NAO_ENCONTRADO = { status: 404, codigo: ErrorCode.NAO_ENCONTRADO }
-  const MODO_INVALIDO = { status: 422, codigo: ErrorCode.MODO_INVALIDO }
 
   /** Três objetivas (as questões 1 a 3) e as discursivas dadas, com título próprio. */
   const mista = (discursivas: readonly Discursiva[] = [PRIMEIRA, SEGUNDA], escola: EscolaComAssistente = a): ConteudoDeAtividade =>
@@ -104,26 +103,48 @@ describe('aplicar a atividade com discursiva, e a prova do aluno', () => {
       expect(resposta.corpo).not.toHaveProperty('discursivas')
     })
 
-    it('no papel, a atividade com discursiva é MODO_INVALIDO sem aplicação, versão, folha nem auditoria; a só com objetiva se aplica no papel', async () => {
-      const papel = (artefatoId: string, extra: Record<string, unknown> = {}) => ({ artefatoId, turmaId: a.turma, avaliativa: true, modo: 'papel_foto', versoes: 1, janela: janelaAberta(), ...extra })
-      const comDiscursiva = await artefatoCom(mista())
-      // A redação, sem objetiva nenhuma, só tem uma ordem: com 2 versões a conta delas também recusaria, e a resposta continua sendo a do modo.
-      const redacao = await artefatoCom(soRedacao())
-      expect(erro(await rotas.aplicar(a.professora, papel(comDiscursiva)))).toEqual(MODO_INVALIDO)
-      expect(erro(await rotas.aplicar(a.professora, papel(redacao, { versoes: 2, embaralhar: { questoes: true, alternativas: false } })))).toEqual(MODO_INVALIDO)
-      for (const artefatoId of [comDiscursiva, redacao]) {
-        expect(await contar('atividade_aplicada', 'artefato_id = $1', [artefatoId])).toBe(0)
-        for (const tabela of ['versao_da_prova', 'folha_resposta']) expect(await contar(tabela, 'atividade_aplicada_id in (select id from atividade_aplicada where artefato_id = $1)', [artefatoId])).toBe(0)
-        expect(await contar('auditoria', `acao = 'atividade.aplicada' and depois ->> 'artefatoId' = $1`, [artefatoId])).toBe(0)
-      }
-      // Quem não alcança a atividade não aprende que ela tem discursiva.
-      expect(erro(await rotas.aplicar(a.colega, papel(comDiscursiva)))).toEqual(NAO_ENCONTRADO)
-      // Nem a professora de outra escola, aplicando na turma dela: no pedido, só o artefato é alheio.
-      expect(erro(await rotas.aplicar(b.professora, papel(comDiscursiva, { turmaId: b.turma })))).toEqual(NAO_ENCONTRADO)
+    const noPapel = (artefatoId: string, extra: Record<string, unknown> = {}) => ({ artefatoId, turmaId: a.turma, avaliativa: true, modo: 'papel_foto', versoes: 1, janela: janelaAberta(), ...extra })
+    const aplicadaNoPapel = async (artefatoId: string, extra: Record<string, unknown> = {}): Promise<string> => {
+      const resposta = await rotas.aplicar(a.professora, noPapel(artefatoId, extra))
+      expect([resposta.status, resposta.corpo.erro?.codigo]).toEqual([201, undefined])
+      return resposta.corpo['id'] as string
+    }
+    const nadaGravado = async (artefatoId: string): Promise<void> => {
+      expect(await contar('atividade_aplicada', 'artefato_id = $1', [artefatoId])).toBe(0)
+      for (const tabela of ['versao_da_prova', 'folha_resposta']) expect(await contar(tabela, 'atividade_aplicada_id in (select id from atividade_aplicada where artefato_id = $1)', [artefatoId])).toBe(0)
+      expect(await contar('auditoria', `acao = 'atividade.aplicada' and depois ->> 'artefatoId' = $1`, [artefatoId])).toBe(0)
+    }
 
-      const soObjetiva = await rotas.aplicar(a.professora, papel(await criarAtividade(bancada, a, { conteudo: conteudoDeTeste(a.materialId, `Objetiva no papel ${randomUUID()}`) })))
-      expect(soObjetiva.status).toBe(201)
-      expect(await contar('folha_resposta', 'atividade_aplicada_id = $1', [soObjetiva.corpo['id']])).toBeGreaterThan(0)
+    it('no papel, a atividade com discursiva se aplica, com a folha de cada aluno e sem correção cega: sem a chave no corpo, o banco grava `false`, e não o padrão dele', async () => {
+      const mistaNoPapel = await aplicadaNoPapel(await artefatoCom(mista()))
+      expect(await escolhasDa(mistaNoPapel)).toEqual({ mostrar_rubrica: true, correcao_cega: false })
+      expect(await contar('folha_resposta', 'atividade_aplicada_id = $1', [mistaNoPapel])).toBeGreaterThanOrEqual(2)
+      expect(await contar('versao_da_prova', 'atividade_aplicada_id = $1', [mistaNoPapel])).toBe(1)
+
+      // O `false` explícito vale, e a rubrica escondida segue a escolha.
+      const escondida = await aplicadaNoPapel(await artefatoCom(soRedacao()), { correcaoCega: false, mostrarRubrica: false })
+      expect(await escolhasDa(escondida)).toEqual({ mostrar_rubrica: false, correcao_cega: false })
+
+      const soObjetiva = await aplicadaNoPapel(await criarAtividade(bancada, a, { conteudo: conteudoDeTeste(a.materialId, `Objetiva no papel ${randomUUID()}`) }))
+      expect(await escolhasDa(soObjetiva)).toEqual({ mostrar_rubrica: true, correcao_cega: false })
+    })
+
+    it('no papel, `correcaoCega: true` é ENTRADA_INVALIDA, com ou sem discursiva, sem aplicação, versão, folha nem auditoria; no computador ela vale', async () => {
+      for (const artefatoId of [await artefatoCom(mista()), await artefatoCom(soRedacao()), await criarAtividade(bancada, a, { conteudo: conteudoDeTeste(a.materialId, `Objetiva cega ${randomUUID()}`) })]) {
+        expect(erro(await rotas.aplicar(a.professora, noPapel(artefatoId, { correcaoCega: true })))).toEqual({ status: 400, codigo: ErrorCode.ENTRADA_INVALIDA })
+        await nadaGravado(artefatoId)
+      }
+      const online = await rotas.aplicar(a.professora, { artefatoId: await artefatoCom(mista()), turmaId: a.turma, avaliativa: false, correcaoCega: true })
+      expect(online.status).toBe(201)
+      expect(await escolhasDa(online.corpo['id'] as string)).toEqual({ mostrar_rubrica: true, correcao_cega: true })
+    })
+
+    it('quem não alcança a atividade não aprende que o pedido dela estava errado: o mesmo 404', async () => {
+      const comDiscursiva = await artefatoCom(mista())
+      expect(erro(await rotas.aplicar(a.colega, noPapel(comDiscursiva, { correcaoCega: true })))).toEqual(NAO_ENCONTRADO)
+      // Nem a professora de outra escola, aplicando na turma dela: no pedido, só o artefato é alheio.
+      expect(erro(await rotas.aplicar(b.professora, noPapel(comDiscursiva, { turmaId: b.turma })))).toEqual(NAO_ENCONTRADO)
+      await nadaGravado(comDiscursiva)
     })
 
     it('a segunda chamada herda a rubrica escondida e a correção sem cega, e nasce com outra semente', async () => {

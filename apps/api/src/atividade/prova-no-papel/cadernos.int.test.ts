@@ -3,9 +3,9 @@ import { conteudoDeAtividadeSchema } from '@educa/shared'
 import type { Redis } from 'ioredis'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { MedidorDeTeste } from '../../../../../tools/testes/metricas.ts'
-import { alunosComSessao, conteudoDeTeste, criarAtividade, rotasDaAtividade, type RotasDaAtividade } from '../../../test/atividade.fixture.js'
+import { alunosComSessao, conteudoDeTeste, criarAtividade, criarVersaoAdaptada, rotasDaAtividade, type RotasDaAtividade } from '../../../test/atividade.fixture.js'
 import { montarEscolaComAssistente, NOME_DA_PROFESSORA_DE_TESTE, NOME_DO_ALUNO_DE_TESTE, vincularProfessor, type EscolaComAssistente } from '../../../test/escola-assistente.fixture.js'
-import { qrDaPagina, textoPorPagina } from '../../../test/pdf-lido.fixture.js'
+import { metadadosDoPdf, qrDaPagina, textoPorPagina } from '../../../test/pdf-lido.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../../test/sessao.fixture.js'
 import { subirApi, type TestApi } from '../../../test/test-api.js'
 import { TEST_APP_OPTIONS } from '../../../test/test-config.js'
@@ -477,7 +477,7 @@ describe('o PDF dos cadernos e das folhas da prova no papel', () => {
   })
 
   describe('as métricas e o log (regra 80, item 10; regra 20, item 9)', () => {
-    it('a duração e o atraso saem só com `escola_id`; a recusa, com `escola_id` e `motivo`; nenhum ponto leva usuário, aluno nem prova', async () => {
+    it('a duração e o atraso saem só com `escola_id` e `documento`; a recusa, também com `motivo`; nenhum ponto leva usuário, aluno nem prova', async () => {
       const porta = new Porta()
       comportamento = porta.gerador
       try {
@@ -494,17 +494,20 @@ describe('o PDF dos cadernos e das folhas da prova no papel', () => {
       for (const nome of [METRICS.duracaoDoPdfDoPapel, METRICS.atrasoDoPdfDoPapel]) {
         const pontos = (await medidor.pontos(nome)).filter((ponto) => ponto.atributos[ROTULO_ESCOLA] === a.escolaId)
         expect(pontos.length).toBeGreaterThan(0)
-        for (const ponto of pontos) expect(Object.keys(ponto.atributos)).toEqual([ROTULO_ESCOLA])
+        for (const ponto of pontos) expect(Object.keys(ponto.atributos).sort()).toEqual(['documento', ROTULO_ESCOLA])
+        // A escola A só imprimiu cadernos até aqui.
+        for (const ponto of pontos) expect(ponto.atributos['documento']).toBe('cadernos')
       }
       const recusas = (await medidor.pontos(METRICS.recusaDoPdfDoPapel)).filter((ponto) => ponto.atributos[ROTULO_ESCOLA] === a.escolaId)
       expect(recusas.length).toBeGreaterThan(0)
-      for (const ponto of recusas) expect(Object.keys(ponto.atributos).sort()).toEqual([ROTULO_ESCOLA, 'motivo'].sort())
+      for (const ponto of recusas) expect(Object.keys(ponto.atributos).sort()).toEqual(['documento', ROTULO_ESCOLA, 'motivo'].sort())
       expect(recusas.map((ponto) => ponto.atributos['motivo'])).toContain('usuario')
+      expect(new Set(recusas.map((ponto) => ponto.atributos['documento']))).toEqual(new Set(['cadernos']))
       const todos = JSON.stringify(await medidor.atributosDeTodas())
       for (const proibido of [a.professora.usuarioId, idA, ...alunosDeA.map((aluno) => aluno.sessao.usuarioId)]) expect(todos).not.toContain(proibido)
     })
 
-    it('a duração também sai quando o gerador falha: um ponto a mais para a escola, com só `escola_id`', async () => {
+    it('a duração também sai quando o gerador falha: um ponto a mais para a escola, com só `escola_id` e `documento`', async () => {
       const contar = async (): Promise<number> =>
         (await medidor.pontos(METRICS.duracaoDoPdfDoPapel))
           .filter((ponto) => ponto.atributos[ROTULO_ESCOLA] === a.escolaId)
@@ -552,6 +555,218 @@ describe('o PDF dos cadernos e das folhas da prova no papel', () => {
       // O log é por id e nunca leva o professor com o nome do campo da prova (`professorId`), nem o nome de ninguém.
       expect(novas).not.toContain('professorId')
       for (const proibido of [...alunosDeA.map((aluno) => aluno.nome), NOME_DO_ALUNO_DE_TESTE, NOME_DA_PROFESSORA_DE_TESTE, ...codigos, ...matriculas.filter((matricula): matricula is string => matricula !== null)]) expect(novas).not.toContain(proibido)
+    })
+  })
+
+  describe('a prova com discursiva no papel (assistente-e-papel-na-discursiva, 5.0; RF4)', () => {
+    const ALUNOS_DA_TURMA = 30
+    const SENTINELA_DA_RUBRICA = 'Sentinela sintética do nível da rubrica'
+    const RUBRICA = { criterios: [{ nome: 'Argumentação', niveis: [{ nome: 'Ausente', descricao: 'Sem argumento.' }, { nome: 'Presente', descricao: SENTINELA_DA_RUBRICA }] }] }
+    const PRIMEIRA = { formato: 'discursiva', enunciado: 'Explique o reagente limitante sintético.', habilidade: { codigo: 'EM13CNT101', descricao: 'Habilidade sintética da discursiva.' }, limiteDeCaracteres: 800, rubrica: RUBRICA }
+    const SEGUNDA = { formato: 'discursiva', enunciado: 'Compare os dois rendimentos sintéticos.', habilidade: null, limiteDeCaracteres: 1200, rubrica: RUBRICA }
+    const REDACAO = { formato: 'redacao', enunciado: 'Tema sintético da redação', genero: 'Artigo de opinião', textoMotivador: 'Texto motivador sintético.', habilidade: null, limiteDeCaracteres: 5000, rubrica: RUBRICA }
+    let d: EscolaComAssistente
+    let mista: string
+    let semRubrica: string
+    let redacao: string
+    let soObjetiva: string
+    let geradaPorModelo: string
+    let nomesDosAlunos: string[]
+
+    const conteudoMisto = (titulo: string) => conteudoDeAtividadeSchema.parse({ ...conteudoDeTeste(d.materialId, titulo, [0, 1, 2]), discursivas: [PRIMEIRA, SEGUNDA] })
+
+    async function aplicarEm(artefatoId: string, extra: Record<string, unknown> = {}): Promise<string> {
+      const abre = new Date(Date.now() + 24 * 60 * MIN)
+      const resposta = await rotas.aplicar(d.professora, { artefatoId, turmaId: d.turma, avaliativa: true, modo: 'papel_foto', versoes: 1, janela: { abreEm: abre.toISOString(), fechaEm: new Date(abre.getTime() + 90 * MIN).toISOString() }, embaralhar: { questoes: true, alternativas: true }, ...extra })
+      if (resposta.status !== 201) throw new Error(`prova no papel não aplicada: ${String(resposta.status)} ${resposta.corpo.erro?.codigo ?? ''}`)
+      return resposta.corpo['id'] as string
+    }
+
+    async function baixarDiscursivas(api: TestApi, sessao: TestSessao, aplicacaoId: string, consulta = ''): Promise<Baixado> {
+      const resposta = await fetch(`${api.url}/v1/atividades-aplicadas/${aplicacaoId}/papel/discursivas.pdf${consulta}`, { headers: { Authorization: `Bearer ${await sessao.tokenNovo()}` }, signal: AbortSignal.timeout(20_000) })
+      const bytes = Buffer.from(await resposta.arrayBuffer())
+      const json = (resposta.headers.get('content-type') ?? '').includes('json') ? (JSON.parse(bytes.toString('utf8')) as { erro?: Baixado['erro'] }) : undefined
+      return { status: resposta.status, tipo: resposta.headers.get('content-type'), disposicao: resposta.headers.get('content-disposition'), cache: resposta.headers.get('cache-control'), retryAfter: resposta.headers.get('retry-after'), bytes, erro: json?.erro }
+    }
+    const lidaDe = (resposta: Baixado) => ({ status: resposta.status, codigo: resposta.erro?.codigo, motivo: resposta.erro?.motivo, espera: resposta.retryAfter })
+    const INEXISTENTE = { status: 404, codigo: 'NAO_ENCONTRADO', motivo: undefined, espera: null }
+    const textoDe = async (pdf: Buffer): Promise<string> => (await textoPorPagina(pdf)).map(normalizar).join(' ')
+
+    beforeAll(async () => {
+      d = await montarEscolaComAssistente(padrao, bancada)
+      nomesDosAlunos = Array.from({ length: ALUNOS_DA_TURMA }, (_, indice) => `Aluno Sintético da Folha ${String(indice + 1).padStart(2, '0')}`)
+      await alunosComSessao(bancada, d, d.turma, nomesDosAlunos)
+      mista = await aplicarEm(await criarAtividade(bancada, d, { conteudo: conteudoMisto('Mista sintética do papel') }), { versoes: 2 })
+      semRubrica = await aplicarEm(await criarAtividade(bancada, d, { conteudo: conteudoMisto('Mista sintética sem rubrica') }), { mostrarRubrica: false })
+      redacao = await aplicarEm(await criarAtividade(bancada, d, { conteudo: conteudoDeAtividadeSchema.parse({ tipo: 'atividade_objetiva', titulo: 'Redação sintética do papel', questoes: [], discursivas: [REDACAO] }) }))
+      soObjetiva = await aplicarEm(await criarAtividade(bancada, d))
+      // A mesma mista, escrita por um modelo: o artefato aponta uma execução (os criados direto no banco contam como escritos à mão).
+      const artefatoDoModelo = await criarAtividade(bancada, d, { conteudo: conteudoMisto('Mista sintética gerada') })
+      const [execucao] = await sql<{ id: string }>(
+        `insert into execucao_agente (escola_id, ano_letivo_id, funcao, tarefa, solicitada_por, chave_envio, entrada) values ($1, $2, 'conversa_e_ferramentas', 'gerar_atividade_objetiva', $3, gen_random_uuid(), '{"tarefa":"gerar_atividade_objetiva"}'::jsonb) returning id`,
+        [d.escolaId, d.anoLetivoId, d.professora.usuarioId],
+      )
+      await sql('update artefato set execucao_id = $2 where id = $1', [artefatoDoModelo, execucao?.id])
+      geradaPorModelo = await aplicarEm(artefatoDoModelo)
+    }, 120_000)
+
+    it('o caderno de cada aluno só tem as objetivas e aponta as questões 4 e 5, nas duas versões; a folha de respostas tem três linhas, e a lista diz 3', async () => {
+      const resposta = await baixar(padrao, d.professora, mista)
+      expect(resposta.status).toBe(200)
+      const paginas = (await textoPorPagina(resposta.bytes)).map(normalizar)
+      // Um caderno de uma página e uma folha por aluno.
+      expect(paginas).toHaveLength(2 * (await sql('select 1 from folha_resposta where atividade_aplicada_id = $1', [mista])).length)
+      const cadernos = paginas.filter((pagina) => pagina.includes('Aluno: '))
+      for (const caderno of cadernos) expect(caderno).toContain('As questões 4 e 5 estão na folha das discursivas.')
+      for (const folha of paginas.filter((pagina) => pagina.includes('Preencha completamente'))) expect(folha).toContain('A A B B C C D D 1 2 3 Preencha')
+      for (const proibido of [PRIMEIRA.enunciado, SEGUNDA.enunciado, SENTINELA_DA_RUBRICA]) expect(paginas.join(' ')).not.toContain(proibido)
+      // O controle: há duas versões em uso, e a linha vale nas duas.
+      expect(await sql('select distinct versao from folha_resposta where atividade_aplicada_id = $1', [mista])).toHaveLength(2)
+      expect((await rotas.pedir(d.professora, 'GET', `/v1/atividades-aplicadas/${mista}/papel/folhas`)).corpo['questoes']).toBe(3)
+    }, 60_000)
+
+    it('`discursivas.pdf` é uma cópia só, para 30 alunos, sem nome de aluno nem de professor no texto e nos metadados, `attachment` e `no-store`', async () => {
+      const resposta = await baixarDiscursivas(padrao, d.professora, mista)
+      expect([resposta.status, resposta.tipo, resposta.cache]).toEqual([200, 'application/pdf', 'no-store'])
+      expect(resposta.disposicao).toMatch(/^attachment; filename="discursivas-mista-sintetica-do-papel\.pdf"$/u)
+      const texto = await textoDe(resposta.bytes)
+      expect(texto.match(/Nome: _{10,}/g)).toHaveLength(1)
+      expect(texto).toMatch(/Turma: _{5,}/)
+      expect(texto).toContain(`4. ${PRIMEIRA.enunciado}`)
+      expect(texto).toContain(`5. ${SEGUNDA.enunciado}`)
+      expect(texto.split(PRIMEIRA.enunciado)).toHaveLength(2)
+      const nomeDaTurma = (await sql<{ nome: string }>('select nome from turma where id = $1', [d.turma]))[0]?.nome as string
+      const metadados = await metadadosDoPdf(resposta.bytes)
+      expect(metadados['Title']).toBe('Discursivas — Mista sintética do papel')
+      expect(metadados['Author']).toBeUndefined()
+      expect(await sql('select 1 from folha_resposta where atividade_aplicada_id = $1', [mista])).toHaveLength(ALUNOS_DA_TURMA + 1)
+      for (const proibido of [...nomesDosAlunos, NOME_DO_ALUNO_DE_TESTE, NOME_DA_PROFESSORA_DE_TESTE, `Turma: ${nomeDaTurma}`]) {
+        expect(texto).not.toContain(proibido)
+        expect(JSON.stringify(metadados)).not.toContain(proibido)
+      }
+      // O que o aluno não lê na tela não vai ao papel.
+      expect(texto).not.toContain('Habilidade sintética da discursiva.')
+      expect(texto).not.toContain('EM13CNT101')
+      expect(texto).not.toContain('Enunciado sintético da questão')
+    }, 60_000)
+
+    it('a rubrica sai quando o professor deixou o aluno lê-la, e não sai quando escondeu', async () => {
+      expect(await textoDe((await baixarDiscursivas(padrao, d.professora, mista)).bytes)).toContain(SENTINELA_DA_RUBRICA)
+      const escondida = await baixarDiscursivas(padrao, d.professora, semRubrica)
+      expect(escondida.status).toBe(200)
+      const texto = await textoDe(escondida.bytes)
+      expect(texto).toContain(`4. ${PRIMEIRA.enunciado}`)
+      expect(texto).not.toContain(SENTINELA_DA_RUBRICA)
+      expect(texto).not.toContain('Rubrica')
+    })
+
+    it('o que um modelo escreveu sai com o aviso de IA; o escrito à mão, sem ele', async () => {
+      expect(await textoDe((await baixarDiscursivas(padrao, d.professora, geradaPorModelo)).bytes)).toContain(normalizar(AVISO_DE_IA_NO_PDF))
+      expect(await textoDe((await baixarDiscursivas(padrao, d.professora, mista)).bytes)).not.toContain('inteligência artificial')
+    })
+
+    it('a versão adaptada de uma atividade escrita por modelo, sem execução própria, sai com o aviso de IA: quem responde é a origem', async () => {
+      const [geradaDaOrigem] = await sql<{ origem: string }>('select artefato_id as origem from atividade_aplicada where id = $1', [geradaPorModelo])
+      const versao = await criarVersaoAdaptada(bancada, d, geradaDaOrigem?.origem as string, 'aprovada', conteudoMisto('Mista sintética adaptada'))
+      expect(await sql('select 1 from artefato where id = $1 and execucao_id is null and origem_id is not null', [versao])).toHaveLength(1)
+      const aplicada = await aplicarEm(versao)
+      expect(await textoDe((await baixarDiscursivas(padrao, d.professora, aplicada)).bytes)).toContain(normalizar(AVISO_DE_IA_NO_PDF))
+    })
+
+    it('a prova só de redação tem a folha, com a questão 1, e não tem caderno: o `404` do inexistente', async () => {
+      const resposta = await baixarDiscursivas(padrao, d.professora, redacao)
+      expect(resposta.status).toBe(200)
+      const texto = await textoDe(resposta.bytes)
+      expect(texto).toContain(`1. Redação — tema: ${REDACAO.enunciado}`)
+      expect(texto).toContain('Gênero: Artigo de opinião')
+      expect(texto).toContain('Texto motivador: Texto motivador sintético.')
+      expect(lidaDe(await baixar(padrao, d.professora, redacao))).toEqual(INEXISTENTE)
+    })
+
+    it('com a vaga do usuário ocupada: a sem discursiva, a query que a rota não conhece e o caderno sem objetiva respondem o `404`, sem tomar vaga; a que tem folha, `429` com o motivo `usuario`, e abre depois', async () => {
+      const porta = new Porta()
+      comportamento = porta.gerador
+      try {
+        const api = await subir({ porInstancia: 10 })
+        const primeiro = baixar(api, d.professora, mista)
+        await porta.esperarEntradas(1)
+        expect(lidaDe(await baixarDiscursivas(api, d.professora, soObjetiva))).toEqual(INEXISTENTE)
+        expect(lidaDe(await baixarDiscursivas(api, d.professora, mista, '?versao=1'))).toEqual(INEXISTENTE)
+        expect(lidaDe(await baixarDiscursivas(api, d.professora, mista, `?alunoId=${d.aluno.usuarioId}`))).toEqual(INEXISTENTE)
+        expect(lidaDe(await baixar(api, d.professora, redacao))).toEqual(INEXISTENTE)
+        // A aplicação que ela não alcança (a da escola A) não toma vaga: responde o `404`, e não o limite.
+        expect(lidaDe(await baixarDiscursivas(api, d.professora, idA))).toEqual(INEXISTENTE)
+        expect(lidaDe(await baixarDiscursivas(api, d.professora, mista))).toEqual({ status: 429, codigo: 'PDF_OCUPADO', motivo: 'usuario', espera: '5' })
+        porta.abrir()
+        expect((await primeiro).status).toBe(200)
+        expect((await baixarDiscursivas(api, d.professora, mista)).status).toBe(200)
+      } finally {
+        porta.abrir()
+        comportamento = generateCadernosEmPdf
+      }
+    })
+
+    it('a escola com três PDFs em curso: `429` com o motivo `escola`; a instância cheia: `429` com o motivo `instancia`', async () => {
+      const porta = new Porta()
+      comportamento = porta.gerador
+      try {
+        const api = await subir({ porInstancia: 10 })
+        const tres = [a.professora, ...colegasDeA.slice(0, 2)].map((professor) => baixar(api, professor, idA))
+        await porta.esperarEntradas(3)
+        // Professores são da escola A: a quarta professora dela esbarra no teto da escola também na folha das discursivas.
+        const colega = colegasDeA[2] as TestSessao
+        const misturaDeA = await aplicarNoPapel(a, { artefatoId: await criarAtividade(bancada, a, { conteudo: conteudoDeAtividadeSchema.parse({ ...conteudoDeTeste(a.materialId), discursivas: [PRIMEIRA] }) }) })
+        expect(lidaDe(await baixarDiscursivas(api, colega, misturaDeA))).toEqual({ status: 429, codigo: 'PDF_OCUPADO', motivo: 'escola', espera: '15' })
+        porta.abrir()
+        await Promise.all(tres)
+      } finally {
+        porta.abrir()
+        comportamento = generateCadernosEmPdf
+      }
+      const cheia = new Porta()
+      comportamento = cheia.gerador
+      try {
+        const api = await subir({ porInstancia: 1 })
+        const primeiro = baixar(api, a.professora, idA)
+        await cheia.esperarEntradas(1)
+        expect(lidaDe(await baixarDiscursivas(api, d.professora, mista))).toEqual({ status: 429, codigo: 'PDF_OCUPADO', motivo: 'instancia', espera: '10' })
+        cheia.abrir()
+        await primeiro
+        // A folha das discursivas devolve a vaga: na instância de teto 1, a seguinte e o caderno cabem.
+        expect((await baixarDiscursivas(api, d.professora, mista)).status).toBe(200)
+        expect((await baixarDiscursivas(api, d.professora, mista)).status).toBe(200)
+        expect((await baixar(api, d.professora, mista)).status).toBe(200)
+      } finally {
+        cheia.abrir()
+        comportamento = generateCadernosEmPdf
+      }
+    }, 60_000)
+
+    it('a duração, o atraso e a recusa da folha das discursivas levam `documento: discursivas`, com a escola e sem id de pessoa nem de prova', async () => {
+      const porta = new Porta()
+      comportamento = porta.gerador
+      try {
+        const api = await subir({ porInstancia: 1 })
+        expect((await baixarDiscursivas(api, d.professora, mista)).status).toBe(200)
+        const primeiro = baixar(api, a.professora, idA)
+        await porta.esperarEntradas(1)
+        expect((await baixarDiscursivas(api, d.professora, mista)).status).toBe(429)
+        porta.abrir()
+        await primeiro
+      } finally {
+        porta.abrir()
+        comportamento = generateCadernosEmPdf
+      }
+      const daFolha = async (nome: string) => (await medidor.pontos(nome)).filter((ponto) => ponto.atributos[ROTULO_ESCOLA] === d.escolaId && ponto.atributos['documento'] === 'discursivas')
+      for (const nome of [METRICS.duracaoDoPdfDoPapel, METRICS.atrasoDoPdfDoPapel]) {
+        const pontos = await daFolha(nome)
+        expect(pontos.length, nome).toBeGreaterThan(0)
+        for (const ponto of pontos) expect(Object.keys(ponto.atributos).sort()).toEqual(['documento', ROTULO_ESCOLA])
+      }
+      const recusas = await daFolha(METRICS.recusaDoPdfDoPapel)
+      expect(recusas.map((ponto) => ponto.atributos['motivo'])).toContain('instancia')
+      const todos = JSON.stringify(await medidor.atributosDeTodas())
+      for (const proibido of [d.professora.usuarioId, mista]) expect(todos).not.toContain(proibido)
     })
   })
 

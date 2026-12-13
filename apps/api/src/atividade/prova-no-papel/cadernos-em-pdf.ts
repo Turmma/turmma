@@ -28,6 +28,16 @@ export interface ProvaDosCadernos {
   readonly turma: string
   readonly dia: string
   readonly questoes: readonly QuestaoDaProva[]
+  /** Quantas discursivas (ou a redação) a prova tem: o caderno só aponta a folha delas, com os números que têm na prova. */
+  readonly discursivas: number
+}
+
+const EM_LISTA = new Intl.ListFormat('pt-BR', { type: 'conjunction' })
+
+/** A linha que aponta a folha das discursivas. Os números são os da prova: depois das objetivas, em qualquer versão. */
+function apontarAFolhaDasDiscursivas(objetivas: number, discursivas: number): string {
+  const numeros = Array.from({ length: discursivas }, (_, indice) => String(objetivas + indice + 1))
+  return discursivas === 1 ? `A questão ${EM_LISTA.format(numeros)} está na folha das discursivas.` : `As questões ${EM_LISTA.format(numeros)} estão na folha das discursivas.`
 }
 
 /** Um aluno do PDF: o nome, o código da folha ativa e a ordem do caderno **da versão dele**. Nenhum número de versão. */
@@ -79,6 +89,7 @@ function escreverCaderno(documento: Documento, prova: ProvaDosCadernos, aluno: A
       ...questao.alternativas.map((alternativa, posicao) => [`${LETRAS[posicao] ?? '?'}) ${alternativa}`, { ...estilos.item, depois: posicao === ALTERNATIVAS_POR_QUESTAO - 1 ? 14 : 4 }] as const),
     ])
   })
+  if (prova.discursivas > 0) folha.escrever(apontarAFolhaDasDiscursivas(prova.questoes.length, prova.discursivas), { ...estilos.corpo, fonte: 'Helvetica-Bold' })
 }
 
 /** O QR no retângulo da geometria: uma linha de módulos escuros por vez, juntando os vizinhos num retângulo só (o que evita a emenda fina entre módulos). */

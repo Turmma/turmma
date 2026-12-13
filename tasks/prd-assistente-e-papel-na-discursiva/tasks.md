@@ -34,13 +34,13 @@
   - [ ] 4.4 A sentinela ganha as duas gerações (rubrica e atividade com discursivas)
   - [ ] 4.5 Testes
 
-- [ ] **5.0 — Aplicar no papel com discursiva e imprimir a folha das discursivas, à parte**
-  - [ ] 5.1 Aplicar: o papel com discursiva vale; `correcaoCega: true` no papel é `ENTRADA_INVALIDA`, ausente grava `false`; sem objetiva, `versoes = 1`
-  - [ ] 5.2 Versões e caderno só com objetivas, com a linha que aponta a folha; sem objetiva, `cadernos.pdf` é `404`
-  - [ ] 5.3 `discursivas.pdf`: o gerador (pautas, rubrica só com `mostrarRubrica`, `setImmediate`), `LimiteDoPdf`, `no-store`, a métrica com atributo próprio, …
-  - [ ] 5.4 O conjunto da leitura ganha a folha da mista
-  - [ ] 5.5 A medida da §1 RF4 num caso de `discursivas-em-pdf.test.ts` que imprime os números sem afirmar tempo de parede (o modelo é o de 20 discursivas da …
-  - [ ] 5.6 Testes
+- [x] **5.0 — Aplicar no papel com discursiva e imprimir a folha das discursivas, à parte**
+  - [x] 5.1 Aplicar: o papel com discursiva vale; `correcaoCega: true` no papel é `ENTRADA_INVALIDA`, ausente grava `false`; sem objetiva, `versoes = 1`
+  - [x] 5.2 Versões e caderno só com objetivas, com a linha que aponta a folha; sem objetiva, `cadernos.pdf` é `404`
+  - [x] 5.3 `discursivas.pdf`: o gerador (pautas, rubrica só com `mostrarRubrica`, `setImmediate`), `LimiteDoPdf`, `no-store`, a métrica com atributo próprio, …
+  - [x] 5.4 O conjunto da leitura ganha a folha da mista
+  - [x] 5.5 A medida da §1 RF4 num caso de `discursivas-em-pdf.test.ts` que imprime os números sem afirmar tempo de parede (o modelo é o de 20 discursivas da …
+  - [x] 5.6 Testes
 
 - [ ] **6.0 — "Marcar presente" na prova só discursiva, e o lote só com quem veio**
   - [ ] 6.1 `marcas: []` só sem objetiva (`ENTRADA_INVALIDA` na prova com objetiva); cria a tentativa sem autor; o `DELETE` desfaz

@@ -1,10 +1,10 @@
 import { IdPipe, RequirePermissao, ZodValidationPipe } from '@educa/core'
-import { ErrorCode, cadernosQuerySchema, codigoDaFolhaSchema, emptyOrMissingBodyRequestSchema, lancarRespostasRequestSchema, lerFolhaRequestSchema, type CadernosQuery, type CodigoDaFolha, type EmptyBodyRequest, type FolhasResponse, type LancarRespostasLido, type LerFolhaLido, type LeituraResponse, type ReimpressaoResponse } from '@educa/shared'
+import { ErrorCode, cadernosQuerySchema, codigoDaFolhaSchema, discursivasDoPapelQuerySchema, emptyOrMissingBodyRequestSchema, lancarRespostasRequestSchema, lerFolhaRequestSchema, type CadernosQuery, type CodigoDaFolha, type DiscursivasDoPapelQuery, type EmptyBodyRequest, type FolhasResponse, type LancarRespostasLido, type LerFolhaLido, type LeituraResponse, type ReimpressaoResponse } from '@educa/shared'
 import { Body, Controller, Delete, Get, Header, HttpCode, HttpStatus, Param, Post, Put, Query, StreamableFile } from '@nestjs/common'
 import { ProvaNoPapelService } from './prova-no-papel.service.js'
 
 /**
- * `/v1/atividades-aplicadas/:id/papel/*`, o lado da professora na prova no papel (prova-no-papel, 3.0; Tech Spec §4): a lista das folhas, a reimpressão e o PDF dos cadernos (4.0), a leitura da folha (5.0) e o lançamento à mão e o desfazer (6.0). Todas as
+ * `/v1/atividades-aplicadas/:id/papel/*`, o lado da professora na prova no papel (prova-no-papel, 3.0; Tech Spec §4): a lista das folhas, a reimpressão, o PDF dos cadernos (4.0) e a folha das discursivas (assistente-e-papel-na-discursiva, 5.0), a leitura da folha (5.0) e o lançamento à mão e o desfazer (6.0). Todas as
  * células são `turma_vinculada`, só do professor; coordenação, rede e aluno recebem o `404` do inexistente. Toda saída leva nome ou código de folha e sai com `no-store`. O id fora do formato responde como o inexistente (`IdPipe`).
  */
 @Controller('v1/atividades-aplicadas/:id/papel')
@@ -30,6 +30,20 @@ export class ProvaNoPapelController {
     @Query(new ZodValidationPipe(cadernosQuerySchema, { errorCode: ErrorCode.FOLHA_NAO_E_DESTA_PROVA })) consulta: CadernosQuery,
   ): Promise<StreamableFile> {
     const { nome, bytes } = await this.provas.cadernos(atividadeAplicadaId, consulta.alunoId)
+    return new StreamableFile(bytes, { type: 'application/pdf', disposition: `attachment; filename="${nome}"`, length: bytes.length })
+  }
+
+  /**
+   * A folha das discursivas (RF4): um PDF sem nome de ninguém, `attachment` e `no-store`. A rota não tem parâmetro: qualquer um responde o mesmo `404` do inexistente, antes de tomar vaga.
+   */
+  @Get('discursivas.pdf')
+  @RequirePermissao('atividade_aplicada', 'imprimir')
+  @Header('Cache-Control', 'no-store')
+  async discursivas(
+    @Param('id', IdPipe) atividadeAplicadaId: string,
+    @Query(new ZodValidationPipe(discursivasDoPapelQuerySchema, { errorCode: ErrorCode.NAO_ENCONTRADO })) _consulta: DiscursivasDoPapelQuery,
+  ): Promise<StreamableFile> {
+    const { nome, bytes } = await this.provas.discursivas(atividadeAplicadaId)
     return new StreamableFile(bytes, { type: 'application/pdf', disposition: `attachment; filename="${nome}"`, length: bytes.length })
   }
 

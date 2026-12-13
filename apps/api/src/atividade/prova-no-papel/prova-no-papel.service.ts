@@ -19,12 +19,16 @@ import { AtividadeAplicadaRepository } from '../atividade-aplicada/atividade-apl
 import { readOrdem, type OrdemDaProva } from '../minha-atividade/ordem-da-prova.js'
 import { cederOEventLoop, generateCadernosEmPdf, type AlunoDoCaderno, type Ceder, type CadernosGerados, type ProvaDosCadernos } from './cadernos-em-pdf.js'
 import { novoCodigoDaFolha } from './codigo-da-folha.js'
+import { discursivasParaImprimir, generateDiscursivasEmPdf } from './discursivas-em-pdf.js'
 import { FolhasRepository } from './folhas.repository.js'
 import { ESPERA_DO_PDF_OCUPADO_SEGUNDOS, type LimiteDoPdf } from './limite-do-pdf.js'
 import { mesmasMarcas, paraAPosicaoDoCaderno, paraANumeracaoOriginal, type MarcaNaPosicao } from './marcas.js'
 import { RespostasDoPapelRepository, type RespostaParaGravar } from './respostas-do-papel.repository.js'
 
 const registro = new AuditoriaRecorder()
+
+/** Os dois PDFs do papel: o rótulo que separa um do outro nas métricas. */
+type DocumentoDoPapel = 'cadernos' | 'discursivas'
 
 /** O que a leitura de uma folha fez (a métrica `prova_papel.leitura` e o log): conjunto fechado, nunca o aluno, a prova nem o código. */
 export type ResultadoDaLeitura = 'gravada' | 'repetida' | 'substituida' | 'diferente' | 'recusada'
@@ -43,7 +47,7 @@ export interface ProvaNoPapelServiceOptions {
 const DIA_DA_PROVA = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' })
 
 /**
- * A prova no papel, do lado das folhas (prova-no-papel, 3.0 e 4.0; RF2, RF3, RF4 e RF14; Tech Spec §4, §5 passos 2 e 3, §6 e §7c): a lista de quem tem folha, a reimpressão e o PDF dos cadernos e das folhas (`cadernos`, com os três limites e as três métricas). Só o professor da turma e da disciplina. Duas recusas, cada uma com um corpo só (regra 10, item 6):
+ * A prova no papel, do lado das folhas (prova-no-papel, 3.0 e 4.0; RF2, RF3, RF4 e RF14; Tech Spec §4, §5 passos 2 e 3, §6 e §7c): a lista de quem tem folha, a reimpressão, o PDF dos cadernos e das folhas (`cadernos`) e a folha das discursivas (`discursivas`; assistente-e-papel-na-discursiva, 5.0), os dois com os mesmos três limites e as três métricas. Só o professor da turma e da disciplina. Duas recusas, cada uma com um corpo só (regra 10, item 6):
  * a **aplicação** que ele não alcança (de outra escola, de outra turma, de outra disciplina, a online, a encerrada na reimpressão, a inexistente) responde `NAO_ENCONTRADO`; o **`alunoId`** que não é desta prova (de outra turma, de outra escola, quem não é
  * aluno, o inexistente) responde `FOLHA_NAO_E_DESTA_PROVA`, o código que a 5.0 usa também para o código de folha antigo. O id fora do formato é `NAO_ENCONTRADO`, da validação da rota. Nada que sai daqui leva versão, ordem, gabarito nem explicação, e nada vem de IA:
  * a situação `manual` é a da resposta lançada por professor ou coordenação (`registrada_por`), nunca a de um modelo.
@@ -64,10 +68,10 @@ export class ProvaNoPapelService {
     this.#limite = opcoes.limite
     this.#logger = opcoes.logger
     this.#gerador = opcoes.gerador ?? generateCadernosEmPdf
-    // Os três instrumentos nascem uma vez: o SDK devolve o mesmo armazenamento para o mesmo nome, e o único rótulo de duração e de atraso é a escola.
-    this.#duracao = opcoes.medidor.createHistogram(METRICS.duracaoDoPdfDoPapel, { unit: 's', description: 'Duração do PDF dos cadernos da prova no papel, por escola', advice: { explicitBucketBoundaries: LIMITES_DO_HISTOGRAMA_HTTP_S } })
-    this.#atraso = opcoes.medidor.createHistogram(METRICS.atrasoDoPdfDoPapel, { unit: 's', description: 'Maior trecho do PDF dos cadernos sem ceder o event loop, por escola', advice: { explicitBucketBoundaries: LIMITES_DO_HISTOGRAMA_HTTP_S } })
-    this.#recusas = opcoes.medidor.createCounter(METRICS.recusaDoPdfDoPapel, { description: 'PDFs dos cadernos recusados pelo limite, por escola e motivo' })
+    // Os três instrumentos nascem uma vez: o SDK devolve o mesmo armazenamento para o mesmo nome, e os rótulos de duração e de atraso são a escola e o documento.
+    this.#duracao = opcoes.medidor.createHistogram(METRICS.duracaoDoPdfDoPapel, { unit: 's', description: 'Duração do PDF da prova no papel, por escola e documento', advice: { explicitBucketBoundaries: LIMITES_DO_HISTOGRAMA_HTTP_S } })
+    this.#atraso = opcoes.medidor.createHistogram(METRICS.atrasoDoPdfDoPapel, { unit: 's', description: 'Maior trecho do PDF da prova no papel sem ceder o event loop, por escola e documento', advice: { explicitBucketBoundaries: LIMITES_DO_HISTOGRAMA_HTTP_S } })
+    this.#recusas = opcoes.medidor.createCounter(METRICS.recusaDoPdfDoPapel, { description: 'PDFs da prova no papel recusados pelo limite, por escola, documento e motivo' })
     this.#leituras = opcoes.medidor.createCounter(METRICS.leituraDaFolhaDoPapel, { description: 'Leituras de folha da prova no papel, por escola e resultado' })
   }
 
@@ -223,25 +227,17 @@ export class ProvaNoPapelService {
 
   /**
    * `GET …/papel/cadernos.pdf?alunoId=` (RF2 e RF3; Tech Spec §4, §5 passo 3 e §7c): o caderno e a folha de cada aluno **com folha ativa**, em ordem alfabética, ou só os do `alunoId`. A ordem das coisas:
-   * 1. o **alcance** da aplicação (`NAO_ENCONTRADO`), com uma consulta pequena: quem não a alcança nunca toma vaga;
-   * 2. os **três limites**, nesta ordem (instância, usuário, escola): recusado, `PDF_OCUPADO` com o motivo e o `Retry-After`, e nada é lido;
-   * 3. sob as vagas, e **soltas no mesmo `finally`**: a prova e os alunos com folha (o `alunoId` sem folha ativa nesta aplicação, de outra turma, da escola B ou inexistente responde um só `FOLHA_NAO_E_DESTA_PROVA`; sem nenhum aluno com folha, `NAO_ENCONTRADO`)
+   * 1. o **alcance** da aplicação (`NAO_ENCONTRADO`), com uma consulta pequena: quem não a alcança nunca toma vaga, e a prova sem objetiva, que não tem caderno, responde o mesmo;
+   * 2. os **três limites** (`#comVaga`);
+   * 3. sob as vagas: a prova e os alunos com folha (o `alunoId` sem folha ativa nesta aplicação, de outra turma, da escola B ou inexistente responde um só `FOLHA_NAO_E_DESTA_PROVA`; sem nenhum aluno com folha, `NAO_ENCONTRADO`)
    *    e o gerador, que cede o event loop entre os alunos.
-   * O gerador recebe as questões **sem gabarito nem explicação** (`questoesDaProva` copia campo a campo) e nada diz a versão. A duração entra na métrica com qualquer desfecho, e o atraso do event loop, quando o PDF sai.
+   * O gerador recebe as questões **sem gabarito nem explicação** (`questoesDaProva` copia campo a campo) e nada diz a versão. Das discursivas, o caderno recebe só a contagem.
    */
   async cadernos(aplicacaoId: string, alunoId?: string): Promise<{ readonly nome: string; readonly bytes: Buffer }> {
     const folhas = new FolhasRepository(this.banco)
-    if ((await folhas.aplicacao(aplicacaoId)) === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
-    const escolaId = requireEscolaId()
-    const tentativa = await this.#limite.ocupar(requestSessao().usuarioId, escolaId)
-    if ('motivo' in tentativa) {
-      const tipo = tentativa.motivo
-      this.#recusas.add(1, { [ROTULO_ESCOLA]: escolaId, motivo: tipo })
-      this.#logger.warn({ evento: 'prova_papel.pdf_recusado', escolaId, aplicacaoId, tipo })
-      throw new DomainException(ErrorCode.PDF_OCUPADO, undefined, ESPERA_DO_PDF_OCUPADO_SEGUNDOS[tentativa.motivo], tentativa.motivo)
-    }
-    const inicio = performance.now()
-    try {
+    const aplicacao = await folhas.aplicacao(aplicacaoId)
+    if (aplicacao === undefined || aplicacao.questoes === 0) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+    return this.#comVaga('cadernos', aplicacaoId, async () => {
       const prova = await folhas.prova(aplicacaoId)
       if (prova === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
       const doPapel = await folhas.alunosParaImprimir(aplicacaoId, alunoId)
@@ -253,16 +249,53 @@ export class ProvaNoPapelService {
         if (ordem === null) throw new InvariantException('versão da prova sem ordem')
         return { nome: aluno.nome, codigo: aluno.codigo, ordem }
       })
-      const gerado = await this.#gerador({ titulo: prova.titulo, turma: prova.turma, dia: DIA_DA_PROVA.format(prova.abreEm), questoes: questoesDaProva(conteudo) }, alunos, cederOEventLoop)
-      this.#atraso.record(gerado.maiorTrechoMs / 1_000, { [ROTULO_ESCOLA]: escolaId })
-      return { nome: nomeDoArquivoDoPdf(`cadernos ${prova.titulo}`), bytes: gerado.pdf }
+      const gerado = await this.#gerador({ titulo: prova.titulo, turma: prova.turma, dia: DIA_DA_PROVA.format(prova.abreEm), questoes: questoesDaProva(conteudo), discursivas: aplicacao.discursivas }, alunos, cederOEventLoop)
+      return { nome: nomeDoArquivoDoPdf(`cadernos ${prova.titulo}`), bytes: gerado.pdf, maiorTrechoMs: gerado.maiorTrechoMs }
+    })
+  }
+
+  /**
+   * `GET …/papel/discursivas.pdf` (assistente-e-papel-na-discursiva, 5.0; RF4; Tech Spec §4 e §7c): a folha das discursivas, **uma cópia sem nome**, com a rubrica só quando o professor deixou o aluno lê-la. A aplicação que o professor não alcança e a sem
+   * discursiva respondem o mesmo `NAO_ENCONTRADO`, antes de qualquer vaga; os três limites e as métricas são os dos cadernos (`#comVaga`).
+   */
+  async discursivas(aplicacaoId: string): Promise<{ readonly nome: string; readonly bytes: Buffer }> {
+    const folhas = new FolhasRepository(this.banco)
+    const aplicacao = await folhas.aplicacao(aplicacaoId)
+    if (aplicacao === undefined || aplicacao.discursivas === 0) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+    return this.#comVaga('discursivas', aplicacaoId, async () => {
+      const prova = await folhas.prova(aplicacaoId)
+      if (prova === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+      const conteudo = conteudoDeAtividadeSchema.parse(prova.conteudo)
+      const gerado = await generateDiscursivasEmPdf({ titulo: prova.titulo, primeiroNumero: conteudo.questoes.length + 1, discursivas: discursivasParaImprimir(conteudo, prova.mostrarRubrica), comAvisoDeIa: !prova.escritoAMao })
+      return { nome: nomeDoArquivoDoPdf(`discursivas ${prova.titulo}`), bytes: gerado.pdf, maiorTrechoMs: gerado.maiorTrechoMs }
+    })
+  }
+
+  /**
+   * Os **três limites** do PDF do papel, nesta ordem (instância, usuário, escola), em volta do que lê e gera: recusado, `PDF_OCUPADO` com o motivo e o `Retry-After`, e nada é lido; concedido, as vagas são soltas no mesmo `finally`. A duração entra na métrica
+   * com qualquer desfecho, e o atraso do event loop, quando o PDF sai. O chamador já conferiu o alcance: quem não alcança nunca toma vaga.
+   */
+  async #comVaga(documento: DocumentoDoPapel, aplicacaoId: string, gerar: () => Promise<{ readonly nome: string; readonly bytes: Buffer; readonly maiorTrechoMs: number }>): Promise<{ readonly nome: string; readonly bytes: Buffer }> {
+    const escolaId = requireEscolaId()
+    const tentativa = await this.#limite.ocupar(requestSessao().usuarioId, escolaId)
+    if ('motivo' in tentativa) {
+      const tipo = tentativa.motivo
+      this.#recusas.add(1, { [ROTULO_ESCOLA]: escolaId, documento, motivo: tipo })
+      this.#logger.warn({ evento: 'prova_papel.pdf_recusado', escolaId, aplicacaoId, tipo })
+      throw new DomainException(ErrorCode.PDF_OCUPADO, undefined, ESPERA_DO_PDF_OCUPADO_SEGUNDOS[tentativa.motivo], tentativa.motivo)
+    }
+    const inicio = performance.now()
+    try {
+      const { nome, bytes, maiorTrechoMs } = await gerar()
+      this.#atraso.record(maiorTrechoMs / 1_000, { [ROTULO_ESCOLA]: escolaId, documento })
+      return { nome, bytes }
     } catch (erro) {
       // O erro esperado do domínio (o `404`) segue sem log próprio; o que quebrou o gerador ou a leitura vira uma linha só com os ids, sem nome, código nem professor.
       if (!(erro instanceof DomainException)) this.#logger.error({ evento: 'prova_papel.pdf_falhou', escolaId, aplicacaoId, erro: summarizeError(erro) })
       throw erro
     } finally {
       // A duração primeiro: se a devolução lançar, o erro dela sobe, mas a medida do PDF (inclusive o que falhou) já está registrada.
-      this.#duracao.record((performance.now() - inicio) / 1_000, { [ROTULO_ESCOLA]: escolaId })
+      this.#duracao.record((performance.now() - inicio) / 1_000, { [ROTULO_ESCOLA]: escolaId, documento })
       await tentativa.vagas.release()
     }
   }

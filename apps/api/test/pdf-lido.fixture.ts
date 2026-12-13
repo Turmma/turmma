@@ -176,3 +176,15 @@ export async function qrDaPagina(pdf: Buffer, numero: number): Promise<string | 
   const { imagem } = await paginaComoImagem(pdf, numero)
   return decodificarQr(imagem.pixels, imagem.largura, imagem.altura)
 }
+
+/** Os metadados do arquivo (`Title`, `Author`, `Creator`, `Producer`): o que ele diz de si fora das páginas. */
+export function metadadosDoPdf(pdf: Buffer): Promise<Record<string, unknown>> {
+  return comOsGlobaisDoPdfParse(async () => {
+    const leitor = new PDFParse({ data: new Uint8Array(pdf) })
+    try {
+      return ((await leitor.getInfo()).info ?? {}) as Record<string, unknown>
+    } finally {
+      await leitor.destroy()
+    }
+  })
+}

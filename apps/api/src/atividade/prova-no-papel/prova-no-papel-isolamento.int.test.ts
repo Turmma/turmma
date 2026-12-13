@@ -1,9 +1,10 @@
 import { runInContext, type RequestContext } from '@educa/core'
 import { randomUUID } from 'node:crypto'
+import { conteudoDeAtividadeSchema } from '@educa/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { MedidorDeTeste } from '../../../../../tools/testes/metricas.ts'
 import { subirApi, type TestApi, type RespostaHttp } from '../../../test/test-api.js'
-import { alunosComSessao, criarAtividade, rotasDaAtividade, type RotasDaAtividade } from '../../../test/atividade.fixture.js'
+import { alunosComSessao, conteudoDeTeste, criarAtividade, rotasDaAtividade, type RotasDaAtividade } from '../../../test/atividade.fixture.js'
 import { montarEscolaComAssistente, vincularProfessor, type EscolaComAssistente } from '../../../test/escola-assistente.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../../test/sessao.fixture.js'
 import { TEST_APP_OPTIONS } from '../../../test/test-config.js'
@@ -58,9 +59,9 @@ describe('o isolamento das folhas da prova no papel', () => {
 
   const repositorio = () => new FolhasRepository(bancada.banco)
 
-  /** O PDF dos cadernos (4.0): o `404` é JSON, e nunca um PDF. */
-  const pdf = async (sessao: TestSessao, id: string, consulta = ''): Promise<{ status: number; codigo: string | undefined; tipo: string | null }> => {
-    const resposta = await fetch(`${api.url}/v1/atividades-aplicadas/${id}/papel/cadernos.pdf${consulta}`, { headers: { Authorization: `Bearer ${await sessao.tokenNovo()}` } })
+  /** O PDF dos cadernos (4.0), ou o da folha das discursivas: o `404` é JSON, e nunca um PDF. */
+  const pdf = async (sessao: TestSessao, id: string, consulta = '', documento: 'cadernos' | 'discursivas' = 'cadernos'): Promise<{ status: number; codigo: string | undefined; tipo: string | null }> => {
+    const resposta = await fetch(`${api.url}/v1/atividades-aplicadas/${id}/papel/${documento}.pdf${consulta}`, { headers: { Authorization: `Bearer ${await sessao.tokenNovo()}` } })
     const tipo = resposta.headers.get('content-type')
     const codigo = (tipo ?? '').includes('json') ? ((await resposta.json()) as { erro?: { codigo?: string } }).erro?.codigo : undefined
     if (codigo === undefined) await resposta.arrayBuffer()
@@ -544,6 +545,50 @@ describe('o isolamento das folhas da prova no papel', () => {
       expect(await respostasDe(outra, ana)).toEqual(antes.daOutraProva)
       expect(await tentativasDe(idA, colega)).toBe(1)
       expect(await tentativasDe(outra, ana)).toBe(1)
+    })
+  })
+
+  describe('a folha das discursivas (assistente-e-papel-na-discursiva, 5.0; cenarios.md §2)', () => {
+    const folha = (sessao: TestSessao, id: string) => pdf(sessao, id, '', 'discursivas')
+    /** A mista aplicada no papel, na escola dada. */
+    async function aplicarMista(escola: EscolaComAssistente): Promise<string> {
+      const rubrica = { criterios: [{ nome: 'Argumentação', niveis: [{ nome: 'Ausente', descricao: 'Sem.' }, { nome: 'Presente', descricao: 'Com.' }] }] }
+      const conteudo = conteudoDeAtividadeSchema.parse({ ...conteudoDeTeste(escola.materialId, `Mista do isolamento ${randomUUID()}`), discursivas: [{ formato: 'discursiva', enunciado: 'Explique.', habilidade: null, limiteDeCaracteres: 800, rubrica }] })
+      const abre = new Date(Date.now() + 24 * 60 * MIN)
+      const resposta = await rotas.aplicar(escola.professora, { artefatoId: await criarAtividade(bancada, escola, { conteudo }), turmaId: escola.turma, avaliativa: true, modo: 'papel_foto', versoes: 1, janela: { abreEm: abre.toISOString(), fechaEm: new Date(abre.getTime() + 90 * MIN).toISOString() }, embaralhar: { questoes: false, alternativas: false } })
+      if (resposta.status !== 201) throw new Error(`mista não aplicada: ${String(resposta.status)}`)
+      return resposta.corpo['id'] as string
+    }
+
+    it('a aplicação da escola B, o colega sem vínculo, o vínculo encerrado nela e aberto noutra, a coordenação, o aluno e o ano encerrado: o `404` do inexistente; a dona recebe o PDF', async () => {
+      const daA = await aplicarMista(a)
+      const daB = await aplicarMista(b)
+      const semVinculo = await bancada.sessao(a.escolaId, 'professor')
+      const encerradoNela = await bancada.sessao(a.escolaId, 'professor')
+      await vincularProfessor(bancada, a, encerradoNela.usuarioId, a.turma, a.quimica)
+      await sql(`update vinculo set estado = 'encerrado', motivo_encerramento = 'desligamento', encerrado_em = now() where escola_id = $1 and usuario_id = $2 and turma_id = $3`, [a.escolaId, encerradoNela.usuarioId, a.turma])
+      await vincularProfessor(bancada, a, encerradoNela.usuarioId, a.outraTurma, a.quimica)
+      expect(await folha(a.professora, daB)).toEqual(NAO_ENCONTRADO_NO_PDF)
+      expect(await folha(a.professora, randomUUID())).toEqual(NAO_ENCONTRADO_NO_PDF)
+      expect(await folha(a.professora, 'nao-e-um-uuid')).toEqual(NAO_ENCONTRADO_NO_PDF)
+      for (const [nome, sessao] of [
+        ['sem vínculo', semVinculo],
+        ['vínculo encerrado nela e aberto noutra', encerradoNela],
+        ['a colega de Química da outra turma', a.colega],
+        ['a coordenação', a.coordenacao],
+        ['o aluno', ana],
+        ['a professora de outra escola', b.professora],
+      ] as const) expect([nome, await folha(sessao, daA)]).toEqual([nome, NAO_ENCONTRADO_NO_PDF])
+      // O controle: cada dona recebe a sua.
+      expect(await folha(a.professora, daA)).toMatchObject({ status: 200, tipo: 'application/pdf' })
+      expect(await folha(b.professora, daB)).toMatchObject({ status: 200, tipo: 'application/pdf' })
+      const situacao = (await sql<{ situacao: string }>('select situacao from ano_letivo where id = $1', [a.anoLetivoId]))[0]?.situacao
+      await sql("update ano_letivo set situacao = 'encerrado' where id = $1", [a.anoLetivoId])
+      try {
+        expect(await folha(a.professora, daA)).toEqual(NAO_ENCONTRADO_NO_PDF)
+      } finally {
+        await sql('update ano_letivo set situacao = $2 where id = $1', [a.anoLetivoId, situacao])
+      }
     })
   })
 

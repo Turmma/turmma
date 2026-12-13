@@ -119,6 +119,10 @@ export const VALIDADE_DA_VAGA_DO_PDF_MS = 60_000
 export const cadernosQuerySchema = z.strictObject({ alunoId: z.uuid().optional() })
 export type CadernosQuery = z.infer<typeof cadernosQuerySchema>
 
+/** `GET …/papel/discursivas.pdf`: a folha é uma só por prova, e a rota não tem parâmetro. */
+export const discursivasDoPapelQuerySchema = z.strictObject({})
+export type DiscursivasDoPapelQuery = z.infer<typeof discursivasDoPapelQuerySchema>
+
 /** `POST …/papel/folhas/:alunoId/reimpressao`: o código novo da folha. O anterior deixa de valer. */
 export const reimpressaoResponseSchema = z.strictObject({ codigo: codigoDaFolhaSchema })
 export type ReimpressaoResponse = z.infer<typeof reimpressaoResponseSchema>

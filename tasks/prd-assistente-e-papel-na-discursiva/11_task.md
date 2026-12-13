@@ -15,6 +15,9 @@ O professor aplica no papel a atividade com discursiva, imprime a folha das disc
 - `cenarios.md` §6 (Aplicar, Prova no papel; os textos desmentidos: o porquê em `AplicacaoDoArtefato.tsx:182`, "Correção cega" no papel, "0 de 0"; os leitores: `ProvaNoPapel.tsx`, `EncerramentoDaAtividade.tsx`, `AtividadesDaTurma.tsx`)
 - `.claude/rules/50` (tela), `docs/interface.md` (a seção "Discursiva e redação"); a 1366 × 768 sem a página rolar (`paginaNaoRola`, `e2e/support/coordenacao.ts`), 360 px sem rolagem lateral, alvos de 44 px, `VOCABULARIO_DE_NOTA` (`e2e/support/professor/scenario.ts`)
 - Código: `apps/web/src/areas/professor/atividades/AplicacaoDoArtefato.tsx`; `apps/web/src/areas/professor/prova-no-papel/PainelNoPapel.tsx`, `painel-no-papel.ts`, `LancarAMao.tsx`, `impressao-no-papel.ts`, `api.ts`
+- Da 5.0: a API deixou de responder `MODO_INVALIDO` no papel com discursiva. A mensagem do código em `packages/shared/src/errors/messages.ts` ("Atividade com questão discursiva ainda não pode ser aplicada no papel…") e o comentário em `AplicacaoDoArtefato.tsx:182` ficam para esta tarefa, que libera o papel na tela. No papel, `correcaoCega: true` é `ENTRADA_INVALIDA`: o pedido da tela não pode levá-lo (ausente ou `false`)
+- Da 5.0: a vaga por usuário é uma só para os dois PDFs do papel. Se o "Imprimir" disparar `cadernos.pdf` e `discursivas.pdf` juntos, o segundo volta `429 PDF_OCUPADO` com o motivo `usuario`: a tela baixa um depois do outro, ou repete pelo `Retry-After`
+- Da 5.0: a API não lança mais o `MODO_INVALIDO` (o comentário em `packages/shared/src/errors/error-code.ts` o diz). Se esta tarefa decidir que ele não tem uso, o código sai junto com a mensagem (`messages.ts`) e o status (`packages/core/src/error/domain.exception.ts`), para não sobrar código de erro morto
 
 ## Subtarefas
 

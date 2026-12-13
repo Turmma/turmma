@@ -5736,3 +5736,13 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 
 - [ ] (assistente-e-papel-na-discursiva 1.0, `infra-guardian` 2ª rodada, 13/12/2026) **O gatilho da `0077` depende de duas premissas que só o comentário do SQL guarda**: o artefato aplicado não muda depois de gravado (a numeração `q+1` a `q+d` sai dele) e `papel_foto` é o único modo de papel (o ramo compara `modo` por igualdade). Teste de esquema ou guarda que fique vermelho quando alguém passar a editar o artefato aplicado ou criar outro modo de papel. Ver `packages/core/drizzle/0077_discursiva_no_papel.sql`.
 
+
+## Da assistente-e-papel-na-discursiva, tarefa 5.0, fora dela
+
+- [ ] (assistente-e-papel-na-discursiva 5.0, `tenancy-guardian` 1ª, 13/12/2026) **Retro: o isolamento da folha das discursivas depende de duas camadas.** O caso de isolamento não separa a cláusula `atividadeAplicada.escolaId` do repository do filtro de vínculo, e `comVinculoConfirmadoDoProfessor` amarra a escola à linha (`turma-do-professor.repository.ts`, `eq(vinculo.escolaId, colunas.escolaId)`), não ao token.
+- [ ] (assistente-e-papel-na-discursiva 5.0, `privacy-guardian` 1ª, 13/12/2026) **Dizer no dossiê de conformidade (D61) que na prova no papel não há correção às cegas**: o nome do aluno está na folha. Na tela, a frase é da tarefa 11.1.
+- [ ] (assistente-e-papel-na-discursiva 5.0, `infra-guardian` 1ª, 13/12/2026) **Cenário de carga para os PDFs da prova no papel**: três professores imprimindo os cadernos e a folha das discursivas às 7h20. Junta-se ao cenário k6 "impressão às 7h20" da prova-no-papel 4.0.
+- [ ] (assistente-e-papel-na-discursiva 5.0, `test-engineer` 2ª, 13/12/2026) **A versão adaptada de uma atividade escrita à mão, aplicada no papel, sai sem o aviso de IA**: falta o caso (a mutação `else false end` em `escritoAMao` passaria nos testes da folha das discursivas). A cláusula é anterior à tarefa.
+- [ ] (assistente-e-papel-na-discursiva 5.0, `test-engineer` 2ª, 13/12/2026) **Prender as 225 páginas na medida dos 45 cadernos da mista** (`discursivas-em-pdf.test.ts`, o terceiro `medir`, sem `esperadas`).
+- [ ] (assistente-e-papel-na-discursiva 5.0, `test-engineer` e `revisor-geral` 2ª, 13/12/2026) **Dois comentários de `atividade-aplicada.service.ts`**: o de `escolhasDaDiscursiva` dizer que o pedido com `correcaoCega: true` no papel já foi recusado em `aplicar`; o da classe, que a recusa é de `aplicar`. Na próxima tarefa que tocar o arquivo.
+- [ ] (assistente-e-papel-na-discursiva 5.0, `revisor-geral` 2ª, 13/12/2026) `cadernos.int.test.ts`, o caso da versão adaptada: `geradaDaOrigem?.origem as string` só cala o compilador; afirmar antes, ou guardar o `artefatoDoModelo` no `describe`.

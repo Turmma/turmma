@@ -81,9 +81,9 @@ export async function criarPlanoDeAula(bancada: SessaoFixtures, escola: EscolaCo
   return criado.id
 }
 
-/** A versão adaptada de uma atividade do 2ºB, com a entrega dela no estado pedido, gravadas direto. */
-export async function criarVersaoAdaptada(bancada: SessaoFixtures, escola: EscolaComAssistente, origemId: string, estado: 'pendente' | 'aprovada' | 'rejeitada'): Promise<string> {
-  const conteudo = { ...conteudoDeTeste(escola.materialId, 'Estequiometria: versão adaptada sintética'), adaptacao: { tipos: ['fonte_ampliada'] } }
+/** A versão adaptada de uma atividade do 2ºB, com a entrega dela no estado pedido, gravadas direto. O conteúdo é o de `base` (a atividade de teste, se nada for dito), com a marca da adaptação. */
+export async function criarVersaoAdaptada(bancada: SessaoFixtures, escola: EscolaComAssistente, origemId: string, estado: 'pendente' | 'aprovada' | 'rejeitada', base: ConteudoDeAtividade = conteudoDeTeste(escola.materialId)): Promise<string> {
+  const conteudo = { ...base, titulo: 'Estequiometria: versão adaptada sintética', adaptacao: { tipos: ['fonte_ampliada'] } }
   const { rows } = await bancada.pool.query<{ id: string }>(
     `insert into artefato (escola_id, ano_letivo_id, turma_id, disciplina_id, tipo, titulo, conteudo, origem_id, criado_por) values ($1, $2, $3, $4, 'atividade_objetiva', $5, $6, $7, $8) returning id`,
     [escola.escolaId, escola.anoLetivoId, escola.turma, escola.quimica, conteudo.titulo, JSON.stringify(conteudo), origemId, escola.professora.usuarioId],
