@@ -1,15 +1,16 @@
 # Estado da execução — assistente-e-papel-na-discursiva
 
 ## Agora
-- **Espero:** o `RELATÓRIO` do `Implementador` (L1, tarefa 2.0, porte grande, 1ª tentativa, partida 03:39 de 13/12) e o do `Implementador 2` (L2, tarefa 6.0, porte grande, 1ª tentativa, partida 13/12). Sessões novas do par da L2. A 6.0 retomou depois da triagem da `DIVERGÊNCIA` (ver "O que decidi sem perguntar"). A 2.0 (L1) retomou depois da triagem da `DIVERGÊNCIA` da `Mesa` (ver "O que decidi sem perguntar").
-- **Devo ainda:** no `PEDIDO` da 3.0, a observação do `Arquiteto 2`: a lista de juízo não roda nos nomes que o professor deu (`.processo/ordens/2_task-divergencia-resposta.md`, na L1). Levar os bloqueantes 1 e 2 do `pedagogia-reviewer` da 2.0 (falso positivo de conteúdo) à retro. a parada aberta sobre o lote retido `julgamentoDeTextoDeAluno-retido-1` (em "Esperando o Joaquim"); com a resposta, pedido ao `Arquiteto` se for trocar ou anotar o lote.
-- **Base:** `spec/assistente-e-papel-na-discursiva` em `39ed86cf` (encontro da 5.0; antes `31d9ca00`)
+- **Espero:** o `RELATÓRIO` do `Implementador` (L1, tarefa 3.0, porte grande, 1ª tentativa, partida 13/12 ~05:2x) e o do `Implementador 2` (L2, tarefa 6.0, porte grande, 1ª tentativa, partida 04:49; retomada depois da triagem da `DIVERGÊNCIA`). Sessões novas do par da L1.
+- **Devo ainda:** a parada aberta sobre o lote retido `julgamentoDeTextoDeAluno-retido-1` (em "Esperando o Joaquim"); com a resposta, pedido ao `Arquiteto`. Levar à retro os bloqueantes 1 e 2 do `pedagogia-reviewer` na 2.0 (falso positivo de conteúdo). A observação do `Arquiteto 2` para a 3.0 já foi no `PEDIDO`. Ler a esteira de `39ed86c` (estava rodando) no próximo encontro.
+- **Base:** `spec/assistente-e-papel-na-discursiva` em `3a20d78e` (encontro da 2.0; antes `39ed86cf`)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
 |---|---|---|---|---|
 | 1.0 | `09f1ef90` | Sonnet 5.5 | 2 | `test-engineer` reprovou na 1ª, aprovou na 2ª; os demais aprovaram nas duas. Encontro passou (tipagem e lint); esteira verde em `13cf6a4` |
 | 5.0 | `a99530ef` | Sonnet 5.5 | 2 | L2. Os seis revisores aprovaram nas duas rodadas. Encontro passou (tipagem e lint), spec em `39ed86cf`; esteira verde em `31d9ca0`. Relatório trouxe `Para o Joaquim:` (lote retido, ver parada) |
+| 2.0 | `8f62728e` | Sonnet 5.5 | 2 | L1. `pedagogia-reviewer` pediu ajustes na 1ª e aprovou na 2ª, depois da `DIVERGÊNCIA` da `Mesa` triada pelo `Arquiteto 2` (falso positivo; Tech Spec mantida); os demais aprovaram nas duas. Encontro passou (tipagem e lint), spec em `3a20d78e`; esteira de `39ed86c` ainda rodando |
 
 ## Esperando o Joaquim
 ### 13/12 — F6f, tarefa 5.0 (L2), `Para o Joaquim:` do relatório — ABERTA
