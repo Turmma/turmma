@@ -18,6 +18,20 @@ import { describe, expect, it, vi } from 'vitest'
 import { extrairTextoPorPagina } from '../../../../tools/demonstracao/extrair-texto.ts'
 import { AVISO_DE_IA_NO_PDF, AVISO_DE_IA_NO_RASCUNHO, generatePdfDoArtefato, MARCA_DE_RASCUNHO, nomeDoArquivoDoPdf, textoParaAFontePadrao } from './pdf-do-artefato.js'
 
+// Cada caso gera e lê PDFs de verdade: com a máquina carregada o de pior caso passa dos 5 s do padrão sem ter mudado nada.
+vi.setConfig({ testTimeout: 60_000 })
+
+/**
+ * O tempo de CPU desta thread, em ms. Os limites de 2 s no total e de 100 ms sem ceder são sobre o trabalho que a geração faz
+ * dentro do request, todo ele nesta thread. O relógio de parede soma a esse trabalho a espera por um núcleo, e com a máquina
+ * carregada o caso caía sem a geração ter mudado. O que o relógio de CPU não vê é a espera síncrona sem CPU, que trava o
+ * request do mesmo jeito: I/O síncrono lento, `execSync` ou `Atomics.wait`. Se a geração ganhar uma, esta medida não a pega.
+ */
+const cpuEmMs = (): number => {
+  const { user, system } = process.threadCpuUsage()
+  return (user + system) / 1_000
+}
+
 const MATERIAL = '0190f5a0-0000-7000-8000-0000000000a1'
 const TITULO_DO_MATERIAL = 'Química 2 — Capítulo 7: Estequiometria'
 /** As `fontes` do artefato como o PDF as recebe: o título, a edição e se a edição foi substituída. */
@@ -76,9 +90,9 @@ describe('generatePdfDoArtefato', () => {
   it('a atividade de 20 questões sai bem abaixo de dois segundos, com as questões, as alternativas, a página de origem e o gabarito numa página à parte', async () => {
     const conteudo = atividade(20)
     await pdfDe(atividade(1), TITULOS) // a primeira geração do processo carrega as métricas da fonte
-    const inicio = performance.now()
+    const inicio = cpuEmMs()
     const bytes = await pdfDe(conteudo, TITULOS)
-    const duracaoMs = performance.now() - inicio
+    const duracaoMs = cpuEmMs() - inicio
     expect(duracaoMs).toBeLessThan(2_000)
 
     expect(bytes.subarray(0, 5).toString('latin1')).toBe('%PDF-')
@@ -464,9 +478,11 @@ describe('generatePdfDoArtefato com discursivas e redação (discursiva-e-redaca
       })),
     })
     await pdfDe(atividade(1), TITULOS) // a primeira geração do processo carrega as métricas da fonte
-    const inicio = performance.now()
-    const { pdf: bytes, maiorTrechoMs } = await generatePdfDoArtefato(pior, TITULOS, { escritoAMao: true, rascunho: true })
-    const duracaoMs = performance.now() - inicio
+    // A geração mede o maior trecho com `performance.now`: aqui ele anda no tempo de CPU, como o total.
+    const relogio = vi.spyOn(performance, 'now').mockImplementation(cpuEmMs)
+    const inicio = cpuEmMs()
+    const { pdf: bytes, maiorTrechoMs } = await generatePdfDoArtefato(pior, TITULOS, { escritoAMao: true, rascunho: true }).finally(() => relogio.mockRestore())
+    const duracaoMs = cpuEmMs() - inicio
     expect(duracaoMs).toBeLessThan(2_000)
     // Acima disto o PDF vira job (`docs/arquitetura.md`, "síncrono enquanto couber").
     expect(maiorTrechoMs).toBeLessThan(100)

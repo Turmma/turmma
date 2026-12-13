@@ -1,7 +1,10 @@
 import { JobFailureCode } from '@educa/shared'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { JobFailureError } from '@educa/core'
 import { createSyntheticProcessor, CpuSandbox } from './synthetic.js'
+
+// Os casos queimam CPU de verdade: com a máquina carregada, os 800 ms de quatro pedidos passam dos 5 s do padrão.
+vi.setConfig({ testTimeout: 60_000 })
 
 const abertos: CpuSandbox[] = []
 

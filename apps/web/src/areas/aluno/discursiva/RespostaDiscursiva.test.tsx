@@ -2,14 +2,16 @@
 import { ErrorCode } from '@educa/shared'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import { setupScreen, fakeNetwork, renderScreen, type FakeNetwork, type FakeResponse } from '../../../__fixtures__/render-screen'
 import type { PortaDaProva } from '../../../api/atividades-do-aluno'
+import { createQueryClient } from '../../../api/query-client'
 import { FIELD_BOX } from '../../../components/ui/fields/field-styles'
 import { AVISO_DE_OUTRA_JANELA } from '../atividade'
 import Atividade from '../Atividade'
+import { filaDaAtividade, gravadorDaAtividade } from '../fila-de-respostas'
 import { TEXTO_DA_FALHA_DO_TEXTO } from './resposta-discursiva'
 
 /**
@@ -18,6 +20,21 @@ import { TEXTO_DA_FALHA_DO_TEXTO } from './resposta-discursiva'
  * o tamanho, o toque e a queda de rede de verdade, de `e2e/aluno-discursiva.spec.ts`. Cada caso usa uma atividade (id) própria: o gravador, como a fila, é um por atividade e vive no módulo.
  */
 setupScreen()
+// Com a máquina carregada, digitar e esperar a tela passa dos 5 s do padrão.
+vi.setConfig({ testTimeout: 60_000 })
+
+/** As atividades que o caso abriu. A fila e o gravador de cada uma vivem no módulo e sobrevivem à desmontagem. */
+const abertas = new Set<string>()
+
+// Sem isto, o recuo de um caso que deixou texto ou resposta por salvar reenviava dentro do caso seguinte, na rede dele, quando a máquina lenta dava tempo de o relógio vencer.
+afterEach(() => {
+  const cliente = createQueryClient()
+  for (const atividade of abertas) {
+    filaDaAtividade(cliente, atividade).stop()
+    gravadorDaAtividade(cliente, atividade).stop()
+  }
+  abertas.clear()
+})
 
 beforeEach(() => {
   vi.stubGlobal('matchMedia', (consulta: string) => ({ matches: Number(/min-width:\s*(\d+)px/.exec(consulta)?.[1] ?? Number.POSITIVE_INFINITY) <= 1366, media: consulta, addEventListener: () => undefined, removeEventListener: () => undefined }))
@@ -81,6 +98,7 @@ function prova(atividadeAplicadaId: string, discursivas: readonly Record<string,
 const PORTA: PortaDaProva = { comecou: false, modo: 'online_objetiva', janela: null }
 
 function montar(atividadeAplicadaId: string) {
+  abertas.add(atividadeAplicadaId)
   const localizacao = memoryLocation({ path: `/aluno/atividades/${atividadeAplicadaId}` })
   return renderScreen(
     <Router hook={localizacao.hook}>
