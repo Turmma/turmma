@@ -1,0 +1,153 @@
+# Tarefas — assistente-e-papel-na-discursiva (F6f)
+
+**PRD:** `prd.md` · **Tech Spec:** `techspec.md` · **Cenários:** `cenarios.md`
+<!-- Quantas estão concluídas não se escreve aqui: `node tools/processo/estado.ts` conta pela lista. -->
+
+## Lista
+
+- [ ] **1.0 — Os contratos da F6f e o banco que recusa aprovar o papel com discursiva sem lançamento**
+  - [ ] 1.1 Os esquemas da §3: `citacao?`, `discursivas` e o peso, a união da proposta, `parametrosDaRubricaSchema`, `marcas: []`, todos estritos
+  - [ ] 1.2 Os contratos da §4: o `GET` e o `PUT` do lançamento, `discursivas?` nas folhas, `texto` nulo no `meu-diagnostico`, `JULGAMENTO_DE_TEXTO_DE_ALUNO`
+  - [ ] 1.3 A matriz: `discursivas.pdf` em `imprimir`, o `GET` do lançamento em `ver_folhas`, o `PUT` em `lancar`, a rota da rubrica
+  - [ ] 1.4 Os leitores de hoje compilam e leem o dado novo (a proposta `rubrica`, a `citacao`), sem mudar o que mostram
+  - [ ] 1.5 Migration `0077` e `docs/modelo-de-dados.md`
+  - [ ] 1.6 Testes
+
+- [ ] **2.0 — A atividade gera até três discursivas com rubrica e a página do material**
+  - [ ] 2.1 A tarefa recebe `discursivas`, e o prompt (versão nova) pede as discursivas com rubrica e página
+  - [ ] 2.2 A conferência da saída: a contagem (a mais é inválida), o esquema estreito da rubrica, nomes, a lista fechada de juízo (constante nomeada), …
+  - [ ] 2.3 O comando confere citação e habilidade das discursivas como das objetivas
+  - [ ] 2.4 `PUT /v1/artefatos/:id/discursivas` só mantém a `citacao` igual a uma do artefato; a adaptação e o PDF a copiam
+  - [ ] 2.5 Testes
+
+- [ ] **3.0 — A tarefa `gerar_rubrica` devolve a rubrica conferida, e o banco a aceita sem guardar a conversa**
+  - [ ] 3.1 A tarefa, o prompt, o esquema estrito; `levaTextoDeAluno` e `levaTextoLivreDePessoa`
+  - [ ] 3.2 A conferência da §8 e a segunda chave da §7b, sem `atribuiNotaOuConceito` nos níveis (constante nomeada)
+  - [ ] 3.3 `TAREFAS_DE_IA`, `FUNCAO_DA_TAREFA_DE_IA`, `TAREFAS_SEM_CHAMADOR` (a 4.0 tira)
+  - [ ] 3.4 A 0078 e o schema Drizzle dos três checks; `TODO.md`; runbook "Se a 0078 falhar no deploy"; `docs/infra.md` §5.3 e §5.4; `docs/lgpd.md` linha 109
+  - [ ] 3.5 Testes
+
+- [ ] **4.0 — O cartão Rubrica gera pela fila e grava a rubrica como atividade de uma discursiva**
+  - [ ] 4.1 A rota: vínculo, a regra de entrada só no enunciado (`422`), suspensão, `chaveEnvio`
+  - [ ] 4.2 O comando: vínculo de novo, busca na escola sem o recorte de série, o artefato com título sem o enunciado; tira `gerar_rubrica` de …
+  - [ ] 4.3 O `fazSozinha` e o `esperaAprovacao` novos; `docs/agentes.md`; `docs/lgpd.md`, linha 107
+  - [ ] 4.4 A sentinela ganha as duas gerações (rubrica e atividade com discursivas)
+  - [ ] 4.5 Testes
+
+- [ ] **5.0 — Aplicar no papel com discursiva e imprimir a folha das discursivas, à parte**
+  - [ ] 5.1 Aplicar: o papel com discursiva vale; `correcaoCega: true` no papel é `ENTRADA_INVALIDA`, ausente grava `false`; sem objetiva, `versoes = 1`
+  - [ ] 5.2 Versões e caderno só com objetivas, com a linha que aponta a folha; sem objetiva, `cadernos.pdf` é `404`
+  - [ ] 5.3 `discursivas.pdf`: o gerador (pautas, rubrica só com `mostrarRubrica`, `setImmediate`), `LimiteDoPdf`, `no-store`, a métrica com atributo próprio, …
+  - [ ] 5.4 O conjunto da leitura ganha a folha da mista
+  - [ ] 5.5 A medida da §1 RF4 num caso de `discursivas-em-pdf.test.ts` que imprime os números sem afirmar tempo de parede (o modelo é o de 20 discursivas da …
+  - [ ] 5.6 Testes
+
+- [ ] **6.0 — "Marcar presente" na prova só discursiva, e o lote só com quem veio**
+  - [ ] 6.1 `marcas: []` só sem objetiva (`ENTRADA_INVALIDA` na prova com objetiva); cria a tentativa sem autor; o `DELETE` desfaz
+  - [ ] 6.2 O encerramento leva ao lote só quem tem tentativa
+  - [ ] 6.3 Testes, com as três corridas em ordem forçada
+
+- [ ] **7.0 — O professor lança, por aluno, o nível e a devolutiva das discursivas do papel**
+  - [ ] 7.1 O núcleo do `corrigir` extraído, com o aluno pelo id, `cega = false` e `niveis` nulo como em branco; o caminho online segue igual
+  - [ ] 7.2 As duas rotas, só na encerrada, aluno do lote e número de discursiva; o resto é o `404`
+  - [ ] 7.3 A guarda aceita `prova-no-papel/` importando `atividade/discursiva/`
+  - [ ] 7.4 Testes
+
+- [ ] **8.0 — Aprovar o papel com as discursivas lançadas, e o aluno lê o resultado**
+  - [ ] 8.1 As pendentes e o `apresentado` com o ramo do papel (§5.4)
+  - [ ] 8.2 `GET …/papel/folhas` com `discursivas { lancadas, total }`, pela mesma função das pendentes
+  - [ ] 8.3 `meu-diagnostico` no papel com `texto` nulo; o arquivo do titular com as versões aprovadas, sem quem corrigiu
+  - [ ] 8.4 `docs/runbook.md`, "Voltar o código depois da F6f": esvaziar os jobs de `gerar_rubrica`, listar (primeiro as aprovadas) e apagar as aplicações do …
+  - [ ] 8.5 `docs/lgpd.md`: as linhas 62 e 64 e a da correção e da resposta (§7)
+  - [ ] 8.6 Testes
+
+- [ ] **9.0 — Tela Ferramentas: o cartão Rubrica, "Discursivas" na Atividade e a página citada no Artefato**
+  - [ ] 9.1 O cartão Rubrica: campos, avisos fixos, a recusa fixa em `role="alert"`, gerando e a falha, a suspensão, só a escola ativa (D87)
+  - [ ] 9.2 "Discursivas" na Atividade, com o aviso do peso; o rótulo "Atividade" (`grep -rn "Atividade objetiva" apps/web/src e2e docs`, cada ocorrência …
+  - [ ] 9.3 Artefato: o selo, a página citada, "Rubrica sem página do material"; o editor mantém a `citacao`
+  - [ ] 9.4 `docs/interface.md` (Parte A de Ferramentas e Artefato); o roteiro da demonstração conferido contra `e2e/roteiro-da-demonstracao.spec.ts`
+  - [ ] 9.5 Testes
+
+- [ ] **10.0 — A conversa aponta o cartão Rubrica, sem chamar o modelo**
+  - [ ] 10.1 `pedeRubrica` (o `PEDE_RUBRICA_NO_PEDIDO` exportado) depois da recusa fixa; `semProposta` com o texto que aponta o cartão; a reserva devolve a …
+  - [ ] 10.2 A API grava e relê a proposta `rubrica`, com turma e disciplina do Assistente
+  - [ ] 10.3 A Conversa mostra as duas opções com o mesmo peso e abre o cartão
+  - [ ] 10.4 Os textos desmentidos; `docs/interface.md` (Conversa); `docs/runbook.md`, a proposta `rubrica` na seção "Voltar o código depois da F6f"
+  - [ ] 10.5 Testes
+
+- [ ] **11.0 — Telas Aplicar e Prova no papel: imprimir as discursivas, marcar presente e a contagem**
+  - [ ] 11.1 Aplicar: o papel liberado com discursiva, sem "Correção cega" (com o porquê), "Imprimir a rubrica na folha das discursivas"
+  - [ ] 11.2 Prova no papel: "Imprimir as discursivas"; sem objetiva, "Marcar presente" e "Desfazer"; encerrada, a contagem por aluno
+  - [ ] 11.3 Os leitores da estrutura estendida, sem "0 de 0"; `docs/interface.md`
+  - [ ] 11.4 Testes
+
+- [ ] **12.0 — Tela nova "Lançar as discursivas", aberta da Prova no papel e do "Faltam N" do Aprovar**
+  - [ ] 12.1 A rota nova e a tela: `fieldset` por critério, "Em branco", a devolutiva com o teto, "Salvar e ir para o próximo aluno", o último aluno e o lote vazio
+  - [ ] 12.2 O erro do salvar no item; carregando e falha do `GET`
+  - [ ] 12.3 Aprovar: "Faltam N discursivas" leva à tela; o resumo do papel
+  - [ ] 12.4 `docs/interface.md`; o roteiro da demonstração conferido contra `e2e/roteiro-da-demonstracao.spec.ts`
+  - [ ] 12.5 Testes
+
+- [ ] **13.0 — Tela do aluno: o resultado da discursiva no papel**
+  - [ ] 13.1 O resultado com `texto` nulo, o nível, a devolutiva; em branco; nenhum "0 de 0"
+  - [ ] 13.2 `docs/interface.md`
+  - [ ] 13.3 Testes
+
+- [ ] **14.0 — Amostras da rubrica do cartão e da discursiva com página, no Ollama local**
+  - [ ] 14.1 As duas amostras, escritas por um subagente em contexto limpo e revisadas pelo `pedagogia-reviewer`
+  - [ ] 14.2 As duas linhas em `amostras.ts` e o julgamento (a eliminatória e os limiares da §7)
+  - [ ] 14.3 A rodada no Ollama local, 3 execuções; o resultado e os tokens em `avaliacao.md`. Passando de 6.000, o peso sobe aqui (`packages/shared`, com a …
+  - [ ] 14.4 Testes
+
+## Dependências e paralelismo
+
+| Tarefa | Depende de | Pode correr em paralelo com |
+|---|---|---|
+| 1.0 | — | — |
+| 2.0 | 1.0 | 5.0, 6.0, 7.0 |
+| 3.0 | 2.0 | 5.0, 6.0, 7.0 |
+| 4.0 | 3.0 | 5.0, 6.0, 7.0, 14.0 |
+| 5.0 | 1.0 | 2.0, 3.0, 4.0, 9.0 |
+| 6.0 | 5.0 | 2.0, 3.0, 4.0, 9.0, 14.0 |
+| 7.0 | 6.0 | 2.0, 3.0, 4.0, 9.0, 14.0 |
+| 8.0 | 4.0, 7.0 | 9.0, 14.0 |
+| 9.0 | 4.0 | 5.0, 6.0, 7.0, 8.0, 14.0 |
+| 10.0 | 8.0, 9.0 | 14.0 |
+| 11.0 | 6.0, 10.0 | 14.0 |
+| 12.0 | 8.0, 11.0 | 14.0 |
+| 13.0 | 8.0, 12.0 | 14.0 |
+| 14.0 | 3.0 | 4.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0 |
+
+Três linhas depois do tronco. **O tronco** (1.0) leva todos os contratos de `packages/shared` que as duas metades leem e a
+0077. **A do Assistente** (2.0 → 3.0 → 4.0) corre em fila: as três mexem em `packages/core/src/ia/tasks/`, e a 3.0 traz a
+0078 e `TAREFAS_DE_IA`. **A do papel** (5.0 → 6.0 → 7.0) corre em fila ao lado dela: as três mexem em
+`apps/api/src/atividade/prova-no-papel/`, e nenhuma toca `packages/shared`, migration nem documento que a outra linha edita.
+Por isso as linhas do `docs/lgpd.md` do papel (62, 64, a da correção e da resposta) e o runbook "Voltar o código depois da
+F6f" ficam na **8.0**, que espera a 4.0 e a 7.0. **As telas** (9.0 a 13.0) correm em fila, porque todas editam o
+`docs/interface.md`; a 10.0 leva o core, a API e a tela da Conversa, e espera a 8.0 pelo runbook. A 14.0 roda no Ollama
+local ao lado de tudo depois da 3.0.
+
+São 14 tarefas, duas acima da meta. O corte em duas specs seria **Assistente** (2.0, 3.0, 4.0, 9.0, 10.0, 14.0) e
+**Papel** (5.0, 6.0, 7.0, 8.0, 11.0, 12.0, 13.0), cada uma com o seu pedaço do tronco. A recomendação é não cortar: as três
+linhas já correm as duas metades juntas, e o corte somaria um segundo tronco, uma segunda validação e uma segunda retro,
+sem encurtar o caminho.
+
+## Critério de pronto da funcionalidade
+
+Do `ROADMAP.md` (F6f) e do PRD §2: o professor gera discursiva e rubrica com a IA a partir do material, e aplica, lança e
+aprova a discursiva no papel, sem que a IA corrija, avalie ou chegue a um texto de aluno (D55). Em detalhe:
+
+- A atividade gera até 3 discursivas com rubrica e a página entregue, dentro do peso (2.0); a rubrica do cartão sai com
+  os níveis do professor, e a que aponta texto de aluno é reprovada (3.0, 4.0)
+- O pedido de rubrica na conversa não chama o modelo (10.0), e o pedido de julgar texto de aluno segue recusado (4.0, 10.0)
+- `gerar_rubrica` declara texto de aluno (D62), e `consumo_ia` não guarda entrada nem saída dela (3.0)
+- A sentinela de ponta a ponta inclui as duas gerações, e a guarda `discursiva-fora-da-ia` aceita só `prova-no-papel/`
+  (4.0, 7.0)
+- No papel, as discursivas saem numa folha à parte, sem nome, nos limites do PDF, com a medida registrada (5.0)
+- O lote no papel só aprova com as discursivas lançadas, pelo gatilho e pela rota, com `cega: false` no registro (1.0, 8.0)
+- O aluno lê nível e devolutiva da versão aprovada, sem texto, e o arquivo do titular os traz (8.0, 13.0)
+- `docs/lgpd.md` (3.0, 4.0, 8.0), o runbook com "Se a 0078 falhar no deploy" (3.0) e "Voltar o código depois da F6f"
+  (8.0, 10.0), os `VALIDATE` no `TODO.md` (3.0), o `docs/infra.md` (3.0)
+- As amostras no Ollama local passam nos limiares do `cenarios.md` §7, e os tokens no teto confirmam o peso 5 (14.0)
+- O roteiro da demonstração conferido passo a passo contra `e2e/roteiro-da-demonstracao.spec.ts` na 9.0 (o rótulo
+  "Atividade") e na 12.0 (Aprovar)

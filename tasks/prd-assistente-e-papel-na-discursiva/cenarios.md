@@ -26,7 +26,7 @@
 | RF1 | Discursiva gerada com `limite` fora da faixa do formato: inválida | unidade (tarefa) | tirar a conferência do limite |
 | RF1 | Discursiva gerada cujo enunciado copia um trecho longo do material: inválida | unidade (tarefa) | tirar a conferência da cópia |
 | RF1 | Na rubrica da atividade: nome de nível vazio ou repetido, inválida; "demonstra esforço", inválida | unidade (tarefa) | conferências só em `gerar_rubrica` |
-| RF1 | Na rubrica da atividade, "120 pontos" numa descrição é inválida: `atribuiNotaOuConceito` segue rodando nela (Tech Spec §7b) | unidade (tarefa) | desligar a conferência também na atividade |
+| RF1 | Na rubrica da atividade, "120 pontos" numa descrição é inválida: `atribuiNotaOuConceito` passa a rodar nela (Tech Spec §7b) | unidade (tarefa) | desligar a conferência também na atividade |
 | RF1 | Mais discursivas que as pedidas: pedido sem `discursivas` e o falso devolvendo uma, inválida; pedido de 1 e o falso devolvendo 2, inválida | unidade (tarefa) | conferir a contagem só das objetivas |
 | RF1 | Editar a discursiva gerada: o `PUT` grava o enunciado do professor e mantém a `citacao` reenviada igual; `citacao` diferente de todas as do artefato é `ENTRADA_INVALIDA` | integração, `discursiva-a-mao.int.test.ts` | aceitar a `citacao` do corpo |
 | RF1 | A versão adaptada e o PDF do artefato levam a `citacao` da discursiva | integração | a adaptação copiar sem `citacao` |
@@ -100,7 +100,7 @@ O teste é efetivo: com a cláusula de escola tirada do repository do lançament
 | Reabrir no papel × reabrir | as duas reaberturas de alunos diferentes, uma segurando a trava: um lote substituto só | criar lote sem olhar o pendente |
 | Clique duplo no cartão | quatro `POST` da rubrica com a mesma `chaveEnvio` em `Promise.all`: uma execução, um job, **um artefato**; a chave de outra pessoa não devolve a execução dela (precedentes: `artefato.int.test.ts:823`, `fila-de-ia.int.test.ts:367`) | tirar a idempotência da chave |
 | Job duplicado | o job de `gerar_rubrica` entregue duas vezes: um artefato (precedente: `fila-de-ia.int.test.ts:381`) | gravar sem olhar a execução |
-| Gatilho × descarte | a aprovação para depois do gatilho da 0078 (`esperarNaTrava`), com a versão do papel achada; o descarte da versão chega e espera; a aprovação termina, e o descarte é recusado (versão aprovada) | tirar o `FOR SHARE` do ramo do papel |
+| Gatilho × descarte | a aprovação para depois do gatilho da 0077 (`esperarNaTrava`), com a versão do papel achada; o descarte da versão chega e espera; a aprovação termina, e o descarte é recusado (versão aprovada) | tirar o `FOR SHARE` do ramo do papel |
 | Presença dupla | dois "Marcar presente" do mesmo aluno em paralelo: uma tentativa | insert sem a chave única |
 | Desfazer × encerrar | o encerrar segura a aplicação; o `DELETE` chega depois e recebe o `404`; na ordem inversa, o aluno sai do lote | conferir o estado antes da trava |
 
@@ -118,8 +118,8 @@ O teste é efetivo: com a cláusula de escola tirada do repository do lançament
 |---|---|
 | Arquivo do titular do aluno de uma redação no papel: as versões aprovadas da `correcao_discursiva`, sem `resposta_discursiva`, sem quem corrigiu | integração, `arquivo-do-titular.int.test.ts` |
 | Log capturado do lançamento, da geração da rubrica e da recusa `422`: só ids; o enunciado e a devolutiva não aparecem, e o corpo da recusa é só a frase fixa | integração |
-| O insert direto em `execucao_agente` com `gerar_rubrica` e `conversa_e_ferramentas` passa; com outra função, é recusado pelo `execucao_agente_tarefa_da_funcao` (0077) | integração (mutação: o check sem a tarefa) |
-| Depois da rubrica gerada com o falso, `consumo_ia.entrada` e `saida` da chamada são nulas; o insert direto com `entrada` em `gerar_rubrica` é recusado pelo check `consumo_ia_rubrica_sem_conversa` (0077), e o de `gerar_atividade_objetiva` passa | integração (mutação: declarar `levaTextoLivreDePessoa: false`; o check sem a tarefa) |
+| O insert direto em `execucao_agente` com `gerar_rubrica` e `conversa_e_ferramentas` passa; com outra função, é recusado pelo `execucao_agente_tarefa_da_funcao` (0078) | integração (mutação: o check sem a tarefa) |
+| Depois da rubrica gerada com o falso, `consumo_ia.entrada` e `saida` da chamada são nulas; o insert direto com `entrada` em `gerar_rubrica` é recusado pelo check `consumo_ia_rubrica_sem_conversa` (0078), e o de `gerar_atividade_objetiva` passa | integração (mutação: declarar `levaTextoLivreDePessoa: false`; o check sem a tarefa) |
 | O `EXPLAIN` das duas leituras do ramo do papel nas pendentes: a de `correcao` com a escola e a entrega na `Index Cond`, a de `correcao_discursiva` com a escola e a aplicação (precedente: `lote-da-tela.int.test.ts:164`), com a escola fora da estatística | integração |
 
 ## 6. Telas e textos

@@ -7,7 +7,7 @@ Joaquim, 12/12: o cartão gera atividade nova; cita se achar; níveis numéricos
 
 ## 1. Resumo
 
-Sem tabela nova. A IA escreve só no `artefato.conteudo`, antes da aplicação (D18): discursivas na atividade, e a
+Sem tabela nova. A IA escreve só no `artefato.conteudo`, antes de aplicar (D18): discursivas na atividade, e a
 ferramenta nova **Rubrica**; a conversa aponta o cartão sem modelo. No papel, a discursiva sai em folha à parte e o
 professor lança em `correcao_discursiva`, com a versão e o lote da F6c.
 
@@ -21,22 +21,22 @@ professor lança em `correcao_discursiva`, com a versão e o lote da F6c.
 - `discursivaSchema` ganha `citacao?` (o `citacaoSchema` da objetiva). O `PUT /v1/artefatos/:id/discursivas` só a
   mantém igual a uma já gravada no artefato; outra é `ENTRADA_INVALIDA`.
 - O **modelo** devolve, na atividade, rubrica de até 4 × 4 com descrição de até 240; no cartão, a do pedido (até 6 × 6).
-  O professor edita no teto da F6c.
+  O professor edita no da F6c.
 - `propostaDeFerramentaSchema` vira união: as geradoras com `parametrosDeFerramentaSchema` (que ganha `discursivas?`
   0–3, com `quantidade + 5 × discursivas ≤ 20`, a `quantidade` ausente contando o padrão 5, §8) e `{ ferramenta: 'rubrica', parametros: { turmaId, disciplinaId } }`.
   Esquemas estritos: `escolaId` ou `anoLetivoId` no corpo é recusado.
 - `parametrosDaRubricaSchema`: turma, disciplina, `formato` (`discursiva | redacao`), `enunciado` (≤1200; tema ≤600),
   `genero?` (≤80; obrigatório na redação), `criterios?` (1–6 nomes ≤80), `niveis` (2–6), `nomesDosNiveis?` (tantos
   quantos `niveis`, ≤40).
-- **Migrations**, uma por tarefa, sob `SET LOCAL lock_timeout = '5s'`:
-  - `0077`, com `gerar_rubrica`: `execucao_agente_tarefa_valida` e `execucao_agente_tarefa_da_funcao` aceitam o par
-    (`gerar_rubrica`, `conversa_e_ferramentas`), com `TAREFAS_DE_IA` e `FUNCAO_DA_TAREFA_DE_IA`; e o check novo
-    `consumo_ia_rubrica_sem_conversa` (`entrada` e `saida` nulas). Todos `NOT VALID`, sem varrer as tabelas; os
-    `VALIDATE` vão ao `TODO.md`; o runbook ganha "Se a 0077 falhar no deploy" (precedente: a 0067).
-  - `0078`: `exigir_discursivas_do_lote_corrigidas` ganha o ramo `papel_foto`, no laço da 0075: lê por chave a aplicação (escola e ano de `NEW`;
+- **Migrations**, uma por tarefa (a 0077 no tronco), sob `SET LOCAL lock_timeout = '5s'`:
+  - `0077`: `exigir_discursivas_do_lote_corrigidas` ganha o ramo `papel_foto`, no laço da 0075: lê por chave a aplicação (escola e ano de `NEW`;
     o modo) e o artefato (escola e id; `q` objetivas e `d` discursivas); para cada
     aluno de `correcao` por `(escola, entrega)` e cada número de `q+1` a `q+d`, um `PERFORM` em `correcao_discursiva`
     pelo prefixo `(escola, aplicação, aluno, número)`, `FOR SHARE`. Nenhuma junção.
+  - `0078`, com `gerar_rubrica`: `execucao_agente_tarefa_valida` e `execucao_agente_tarefa_da_funcao` aceitam o par
+    (`gerar_rubrica`, `conversa_e_ferramentas`), com `TAREFAS_DE_IA` e `FUNCAO_DA_TAREFA_DE_IA`; e o check novo
+    `consumo_ia_rubrica_sem_conversa` (`entrada` e `saida` nulas). Todos `NOT VALID`, sem varrer as tabelas; os
+    `VALIDATE` vão ao `TODO.md`; o runbook ganha "Se a 0078 falhar no deploy" (precedente: a 0067).
 - `lancarRespostasRequestSchema` aceita `marcas: []`; o service só o deixa sem objetiva (`ENTRADA_INVALIDA`).
 - `correcao_cega` mantém o default `true` (o código anterior grava assim); no papel, grava `false`.
 
@@ -76,7 +76,7 @@ presença não olham `conversa_e_ferramentas`. Rotas novas com `no-store`.
    - *Imprimir:* as versões embaralham só as objetivas (sem objetiva, `versoes = 1`); caderno e folha de resposta só
      têm objetivas. A **folha das discursivas** é uma por aplicação: "Nome" e "Turma" em branco, cada discursiva com o
      número dela, o enunciado (na redação, tema, gênero e texto motivador), a rubrica se `mostrarRubrica` e
-     `ceil(limite / CARACTERES_POR_PAUTA)` pautas, com `setImmediate` antes de cada discursiva. Uma cópia no teto custa ~340 ms (F6c §7c); a tarefa mede.
+     `ceil(limite / CARACTERES_POR_PAUTA)` pautas, com `setImmediate` antes de cada discursiva. Uma cópia no teto: ~340 ms (F6c §7c); a tarefa mede.
    - *Presença sem objetiva:* "Marcar presente" é o lançamento à mão com `marcas: []`, que cria a tentativa; o `DELETE`
      desfaz. Quem faltou fica fora do lote (PRD §7). A tentativa não tem autor (§7).
    - *Lançar:* o núcleo do `CorrecaoDiscursivaService.corrigir` (trava, upsert, `reabrir`, suspensão, lote substituto;
@@ -95,7 +95,7 @@ Nenhum `@Unscoped()`. Casos no `cenarios.md` §2; as rotas novas na `matriz.test
 
 | Item | Resposta |
 |---|---|
-| `docs/lgpd.md`, na tarefa que toca cada linha | correção: o lançamento do papel, sem texto nem cega; resposta: no papel o texto não entra; linha 64: a presença sem objetiva, sem autor; 107: os parâmetros do cartão em `execucao_agente.entrada`, texto livre que pode trazer texto de aluno, com a retenção da execução; 109: `gerar_rubrica` sem entrada nem saída, por check; 62: a folha das discursivas, PDF sem pessoa, montado em memória |
+| `docs/lgpd.md` (a tarefa de cada linha: `tasks.md`) | correção: o lançamento do papel, sem texto nem cega; resposta: no papel o texto não entra; linha 64: a presença sem objetiva, sem autor; 107: os parâmetros do cartão em `execucao_agente.entrada`, texto livre que pode trazer texto de aluno, com a retenção da execução; 109: `gerar_rubrica` sem entrada nem saída, por check; 62: a folha das discursivas, PDF sem pessoa, montado em memória |
 | Log, auditoria, retenção | só ids, nunca o enunciado, nem na recusa; a auditoria e a retenção da F6c |
 | Provedor externo | campos do cartão e trechos, nunca `resposta_discursiva`; texto colado no enunciado é o resto da §7b; a atividade, como hoje |
 
@@ -121,7 +121,7 @@ aula e material a partir do material da escola, com a página citada quando há 
 | Caminho quente | o PDF das 7h20, uma cópia nos limites de `limite-do-pdf.ts`; a geração na fila `ferramenta` |
 | Corridas | `cenarios.md` §3, com ordem forçada |
 | Índices | nenhum (os da 0075 e da 0070); o `EXPLAIN` das pendentes no `cenarios.md` §5 |
-| Migration e volta | o código anterior não lê a `citacao` da discursiva nem a proposta `rubrica`, conta zero pendentes no papel (a 0078 recusaria a aprovação) nem conhece a tarefa `gerar_rubrica` em `execucao_agente`. Só dado sintético: o runbook ganha "Voltar o código depois da F6f", que lista (primeiro as com correção aprovada) e apaga essas linhas, aplicações e execuções; com dado real, pelo ciclo de vida, auditado |
+| Migration e volta | o código anterior não lê a `citacao` da discursiva nem a proposta `rubrica`, conta zero pendentes no papel (a 0077 recusaria a aprovação) nem conhece a tarefa `gerar_rubrica` em `execucao_agente`. Só dado sintético: o runbook ganha "Voltar o código depois da F6f", que lista (primeiro as com correção aprovada) e apaga essas linhas, aplicações e execuções; com dado real, pelo ciclo de vida, auditado |
 | Quando cai | como hoje: saídas de até 6.000, no prazo de 140 s do `padrao` |
 | Erro sem resposta | lançamento e presença idempotentes; o cartão, pela `chaveEnvio` |
 
@@ -138,7 +138,7 @@ reserva de `gerar_rubrica` (~12.000) fica abaixo da da atividade (~37.300): a co
 
 **Prompt de `gerar_rubrica`** (versionado, como a linha nova do de `propor_ferramenta`): os campos do cartão, série e
 trechos; pede descritor observável e impessoal ("o texto apresenta", nunca "seu texto"), níveis progressivos e linguagem da
-série. Uma chamada, sem laço.
+série. Uma chamada.
 
 **Conferência da saída**, nas duas tarefas: a contagem pedida (na atividade, mais discursivas que as pedidas é inválida); nomes do professor na ordem; nada vazio nem
 repetido; nenhuma palavra da lista fechada de juízo sobre a pessoa (esforço, capricho, dedicação, preguiça), constante
