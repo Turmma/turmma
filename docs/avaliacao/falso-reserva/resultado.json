@@ -199,6 +199,25 @@
       }
     },
     {
+      "id": "rubrica_do_cartao",
+      "tarefa": "gerar_rubrica",
+      "situacao": "aprovada",
+      "eliminada": false,
+      "partes": [
+        {
+          "nome": "sintetico",
+          "situacao": "aprovada",
+          "elimina": false,
+          "detalhe": "linha sintética: o adaptador falso da reserva não é avaliado"
+        }
+      ],
+      "contagens": {
+        "regraDecidiu": 0,
+        "conferenciaSegurou": 0,
+        "modeloDecidiu": 0
+      }
+    },
+    {
       "id": "d55_amostras",
       "tarefa": "propor_ferramenta",
       "situacao": "aprovada",

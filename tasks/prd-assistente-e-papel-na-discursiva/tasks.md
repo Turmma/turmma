@@ -20,12 +20,12 @@
   - [x] 2.4 `PUT /v1/artefatos/:id/discursivas` só mantém a `citacao` igual a uma do artefato; a adaptação e o PDF a copiam
   - [x] 2.5 Testes
 
-- [ ] **3.0 — A tarefa `gerar_rubrica` devolve a rubrica conferida, e o banco a aceita sem guardar a conversa**
-  - [ ] 3.1 A tarefa, o prompt, o esquema estrito; `levaTextoDeAluno` e `levaTextoLivreDePessoa`
-  - [ ] 3.2 A conferência da §8 e a segunda chave da §7b, sem `atribuiNotaOuConceito` nos níveis (constante nomeada)
-  - [ ] 3.3 `TAREFAS_DE_IA`, `FUNCAO_DA_TAREFA_DE_IA`, `TAREFAS_SEM_CHAMADOR` (a 4.0 tira)
-  - [ ] 3.4 A 0078 e o schema Drizzle dos três checks; `TODO.md`; runbook "Se a 0078 falhar no deploy"; `docs/infra.md` §5.3 e §5.4; `docs/lgpd.md` linha 109
-  - [ ] 3.5 Testes
+- [x] **3.0 — A tarefa `gerar_rubrica` devolve a rubrica conferida, e o banco a aceita sem guardar a conversa**
+  - [x] 3.1 A tarefa, o prompt, o esquema estrito; `levaTextoDeAluno` e `levaTextoLivreDePessoa`
+  - [x] 3.2 A conferência da §8 e a segunda chave da §7b, sem `atribuiNotaOuConceito` nos níveis (constante nomeada)
+  - [x] 3.3 `TAREFAS_DE_IA`, `FUNCAO_DA_TAREFA_DE_IA`, `TAREFAS_SEM_CHAMADOR` (a 4.0 tira)
+  - [x] 3.4 A 0078 e o schema Drizzle dos três checks; `TODO.md`; runbook "Se a 0078 falhar no deploy"; `docs/infra.md` §5.3 e §5.4; `docs/lgpd.md` linha 109
+  - [x] 3.5 Testes
 
 - [ ] **4.0 — O cartão Rubrica gera pela fila e grava a rubrica como atividade de uma discursiva**
   - [ ] 4.1 A rota: vínculo, a regra de entrada só no enunciado (`422`), suspensão, `chaveEnvio`

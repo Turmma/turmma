@@ -91,7 +91,7 @@ function copiaTrechoLongo(enunciado: string, materiais: readonly string[]): bool
  *
  * O nome do critério fica fora: a nota se escreve no nível, e é sobre nome e descrição de nível que a §7b fala, tanto aqui quanto na isenção do cartão (Tech Spec §8, "O que a atividade fixou").
  */
-const atribuiNotaNosNiveis = (rubrica: Rubrica): boolean => rubrica.criterios.some((criterio) => criterio.niveis.some((nivel) => atribuiNotaOuConceito(nivel.nome) || atribuiNotaOuConceito(nivel.descricao)))
+export const atribuiNotaNosNiveis = (rubrica: Rubrica): boolean => rubrica.criterios.some((criterio) => criterio.niveis.some((nivel) => atribuiNotaOuConceito(nivel.nome) || atribuiNotaOuConceito(nivel.descricao)))
 
 const codigosDosTrechos = (trechos: readonly TrechoDeGeracao[]): ReadonlySet<string> => new Set(habilidadesDosTrechos(trechos).map((habilidade) => habilidade.codigo))
 

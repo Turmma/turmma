@@ -559,6 +559,31 @@ describe('camada de IA na API', () => {
       expect(rows).toEqual([{ custo: 0 }, { custo: 5_200 }])
     })
 
+    it('na rubrica do cartão o banco recusa `entrada` e `saida`, e a mesma linha em outra tarefa entra (0078)', async () => {
+      const modelo = `modelo-${randomUUID()}`
+      const rubrica = { ...consumoDe(), modelo, tarefa: 'gerar_rubrica' as const, entrada: null, saida: null }
+      const gravar = (linha: ConsumoDeIa): Promise<string | undefined> =>
+        registrarEm(a, linha).then(
+          () => undefined,
+          (erro: unknown) => (erro as { cause?: { constraint?: string } }).cause?.constraint ?? 'outro erro',
+        )
+      expect(await gravar({ ...rubrica, entrada: { enunciado: 'texto do professor' } })).toBe('consumo_ia_rubrica_sem_conversa')
+      expect(await gravar({ ...rubrica, saida: { criterios: [] } })).toBe('consumo_ia_rubrica_sem_conversa')
+      expect(await gravar(rubrica)).toBeUndefined()
+      expect(await gravar({ ...rubrica, tarefa: 'gerar_atividade_objetiva', entrada: { tema: 'estequiometria' }, saida: { tipo: 'atividade_objetiva' } })).toBeUndefined()
+      expect(await contar('consumo_ia', a.escolaId, `modelo = '${modelo}'`)).toBe(2)
+    })
+
+    it('a execução `gerar_rubrica` entra na conversa e nas ferramentas, e o banco a recusa em outra função (0078)', async () => {
+      const gravar = (funcao: ChaveDeFuncao): Promise<string | undefined> =>
+        execucaoPendente(a, a.professor, 'gerar_rubrica', funcao).then(
+          () => undefined,
+          (erro: unknown) => (erro as { constraint?: string }).constraint ?? 'outro erro',
+        )
+      expect(await gravar('conversa_e_ferramentas')).toBeUndefined()
+      expect(await gravar('adaptacao')).toBe('execucao_agente_tarefa_da_funcao')
+    })
+
     describe('o gateway sobre o banco: uma linha por chamada enviada, com o custo pelo preço vigente (camada-ia 1.0)', () => {
       const PROVEDOR = 'provedor-de-teste'
       const MODELO = `modelo-${randomUUID().slice(0, 8)}`

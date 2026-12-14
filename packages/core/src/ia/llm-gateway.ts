@@ -195,11 +195,18 @@ function interpretar<Entrada, Saida>(tarefa: TaskDefinition<Entrada, Saida>, ent
   try {
     bruto = JSON.parse(texto)
   } catch {
-    return { ok: false, problemas: ['A resposta não é um JSON válido: veio texto fora do objeto, ou o objeto veio cortado.'] }
+    return recusadaNaForma(tarefa, entrada, texto, ['A resposta não é um JSON válido: veio texto fora do objeto, ou o objeto veio cortado.'])
   }
   // A tela mostra o texto como texto: a marcação que o modelo põe por hábito sai antes de validar.
   const limpo = semMarcacao(bruto)
-  return validate(tarefa, entrada, tarefa.prepararResposta?.(entrada, limpo) ?? limpo)
+  const validada = validate(tarefa, entrada, tarefa.prepararResposta?.(entrada, limpo) ?? limpo)
+  // O que o schema recusa não chega à `conferir`: quem confere o texto cru é `recusadaNaForma`.
+  return validada.ok || validada.naConferencia === true ? validada : recusadaNaForma(tarefa, entrada, texto, validada.problemas)
+}
+
+/** A resposta com a forma errada: os problemas da forma e, da tarefa que confere o texto cru, os do que ele diz. */
+function recusadaNaForma<Entrada, Saida>(tarefa: TaskDefinition<Entrada, Saida>, entrada: Entrada, texto: string, daForma: readonly string[]): Interpretacao<Saida> {
+  return { ok: false, problemas: [...daForma, ...(tarefa.problemasDoTextoRecusado?.(entrada, texto) ?? [])] }
 }
 
 function validate<Entrada, Saida>(tarefa: TaskDefinition<Entrada, Saida>, entrada: Entrada, bruto: unknown): Interpretacao<Saida> {

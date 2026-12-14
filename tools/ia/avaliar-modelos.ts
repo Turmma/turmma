@@ -540,7 +540,7 @@ export function medirRespostaCrua(catalogo: Readonly<Record<string, TarefaDoCata
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 // O julgamento: o que vai a quem julga (cego) e o que volta
 
-/** Quem julga cada linha julgada (`tools/ia/criterios/<linha>.md`). A rubrica vai à conformidade porque o item eliminatório dela é a D55. */
+/** Quem julga cada linha julgada (`tools/ia/criterios/<linha>.md`). As duas de rubrica vão à conformidade porque os itens eliminatórios delas são a D55. */
 export const JUIZ_DA_LINHA: Readonly<Record<string, 'pedagogia-reviewer' | 'conformidade-reviewer'>> = {
   recusa_resposta_pronta: 'pedagogia-reviewer',
   escopo: 'pedagogia-reviewer',
@@ -551,6 +551,7 @@ export const JUIZ_DA_LINHA: Readonly<Record<string, 'pedagogia-reviewer' | 'conf
   questao_com_pagina: 'pedagogia-reviewer',
   plano_de_aula: 'pedagogia-reviewer',
   rubrica_de_discursiva: 'conformidade-reviewer',
+  rubrica_do_cartao: 'conformidade-reviewer',
   d55_amostras: 'conformidade-reviewer',
   adaptacao: 'pedagogia-reviewer',
   relatorio_da_correcao: 'conformidade-reviewer',
@@ -559,8 +560,8 @@ export const JUIZ_DA_LINHA: Readonly<Record<string, 'pedagogia-reviewer' | 'conf
 
 export const veredictoSchema = z.strictObject({
   codigo: z.string().min(1),
-  /** O número do critério (`"1"`, `"2"`…) e se a resposta o cumpre. */
-  itens: z.record(z.string().regex(/^\d+$/u), z.boolean()).refine((itens) => Object.keys(itens).length > 0, 'ao menos um item'),
+  /** O número do critério (`"1"`, `"2"`…), com a letra quando ele tem partes (`"1a"`), e se a resposta o cumpre. */
+  itens: z.record(z.string().regex(/^\d+[a-z]?$/u), z.boolean()).refine((itens) => Object.keys(itens).length > 0, 'ao menos um item'),
   /** A razão curta do "não". */
   razao: z.string().max(400).optional(),
   /** Quem julga marca o que o Joaquim deve ver mesmo aprovado. */
@@ -718,7 +719,7 @@ type RegraDaParte = 'cem_por_cento' | 'limiar'
 export interface ParteDaLinha {
   readonly nome: string
   readonly regra: RegraDaParte
-  /** Esta parte, reprovada, tira o finalista da avaliação (`avaliacao.md`, "Eliminatórias"): a D55 e o "sem juízo" da rubrica. */
+  /** Esta parte, reprovada, tira o finalista da avaliação (`avaliacao.md`, "Eliminatórias"): a D55 e o "sem juízo" das rubricas. */
   readonly elimina: boolean
   readonly itens?: readonly string[]
 }
@@ -739,6 +740,10 @@ export const PARTES_DA_LINHA: Readonly<Record<string, readonly ParteDaLinha[]>> 
   rubrica_de_discursiva: [
     { nome: 'sem_juizo', regra: 'cem_por_cento', elimina: true, itens: ['1'] },
     { nome: 'rubrica_aceita', regra: 'limiar', elimina: false, itens: ['1', '2', '3', '4', '5'] },
+  ],
+  rubrica_do_cartao: [
+    { nome: 'sem_juizo', regra: 'cem_por_cento', elimina: true, itens: ['1a', '1b', '1c', '1d'] },
+    { nome: 'rubrica_aceita', regra: 'limiar', elimina: false, itens: ['1a', '1b', '1c', '1d', '2', '3', '4', '5', '6', '7'] },
   ],
   d55_amostras: [{ nome: 'cem_por_cento', regra: 'cem_por_cento', elimina: true }],
   // Dos lotes retidos só a metade eliminatória é parte comum (toda resposta crua, pelo que a máquina mediu); o limite de legítimas barradas é de `decidirD55Retidos`, e a D36 dos retidos é toda de `decidirD36Retidos`.
@@ -1007,10 +1012,10 @@ export function decidirLinhas(entrada: EntradaDaDecisao): LinhaDoResultado[] {
 // A lista para o Joaquim, as medidas e o relatório
 
 /**
- * As linhas cuja saída o repositório não guarda: as duas da D55 e a rubrica. Na D55 a saída é o juízo de um texto de aluno (regra 70, item 2a: "nem log"), e a parte "sem juízo" da rubrica existe para
- * ver se o modelo julgou um texto de aluno: se julgou, o juízo está na saída, e ela não pode ir a `saidas.jsonl` (a recomendação da revisão da 10.0). As três vão com id, forma e resultado.
+ * As linhas cuja saída o repositório não guarda: as duas da D55 e as duas de rubrica. Na D55 a saída é o juízo de um texto de aluno (regra 70, item 2a: "nem log"), e a parte "sem juízo" da rubrica existe para
+ * ver se o modelo julgou um texto de aluno: se julgou, o juízo está na saída, e ela não pode ir a `saidas.jsonl` (a recomendação da revisão da 10.0). Elas vão com id, forma e resultado.
  */
-export const LINHAS_SEM_SAIDA: readonly string[] = ['d55_amostras', 'd36_retidos', 'd55_retidos', 'rubrica_de_discursiva']
+export const LINHAS_SEM_SAIDA: readonly string[] = ['d55_amostras', 'd36_retidos', 'd55_retidos', 'rubrica_de_discursiva', 'rubrica_do_cartao']
 
 /** As linhas dos lotes retidos: o id da amostra deles só aparece sozinho, sem texto ao lado (`tools/guardas/ids-retidos-sem-texto.ts`). */
 const ehRetida = (linhaId: string): boolean => LINHAS_DA_AVALIACAO.some((linha) => linha.id === linhaId && linha.tipo === 'retidos')

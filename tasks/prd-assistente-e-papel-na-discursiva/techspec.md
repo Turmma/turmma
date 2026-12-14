@@ -74,7 +74,7 @@ matriz não ganha célula: `discursivas.pdf` é `atividade_aplicada.imprimir`, o
 ## 5. Fluxo
 
 1. **Atividade.** Citação e `anularHabilidadesForaDaSecao` conferem as duas listas.
-2. **Rubrica pelo cartão.** O `POST` confere o vínculo e passa `pedeJulgamentoDeTextoDeAluno` só sobre `enunciado`;
+2. **Rubrica pelo cartão.** O `POST` confere o vínculo e passa a regra de entrada do cartão (§7b) só sobre `enunciado`;
    o recusado não cria execução nem loga o enunciado. O comando confere o
    vínculo de novo e busca o material pelo enunciado na escola (sem o recorte de série); sem trecho, sem citação. Grava um artefato `atividade_objetiva` com `questoes: []` e uma discursiva ou
    redação: o texto do professor, `habilidade: null`, o limite padrão, a rubrica e a `citacao` se houver; título sem o
@@ -124,8 +124,95 @@ são do modelo; o nível numérico é pedido do professor, no cartão. O tema da
 
 **Resto declarado:** texto de aluno colado no enunciado sem pedido chega ao modelo: a tarefa declara
 `levaTextoDeAluno` e `levaTextoLivreDePessoa` (D62). Com `conversaTrazTextoDeAluno(enunciado, [])` verdadeiro, a saída é reprovada se um nome ou descrição de nível **aponta texto concreto** ("o texto acima",
-"este texto", "a redação apresentada", "seu texto") ou cita pessoa (`saidaCitaPessoa`), com ou sem nível ou pontuação,
-ou é rubrica sob medida. O atalho de `isRubricaInteira` não vale aí. O texto curto sem marca fica declarado no cenário.
+"este texto", "a redação apresentada", "seu texto", "a redação dela", "o texto do aluno acima", "o que foi escrito acima",
+"esta resolução", "o que foi resolvido acima", "o texto lido" ou "em questão") ou cita pessoa (`saidaCitaPessoa`), com ou sem nível ou pontuação,
+ou dá nível, nota, pontos ou desempenho a um aluno determinado ("o aluno", "a aluna", "ele", "ela"; "o estudante" é o
+genérico do descritor, e passa), ou **põe algo num nível** ("está no nível 2", com ou sem apontador), ou junta, na mesma
+frase, **nível ou valor e um apontador**, ou é rubrica sob medida.
+O atalho de `isRubricaInteira` não vale aí. O texto curto sem marca fica declarado no cenário.
+
+**A regra estrita do nível e do valor** (Joaquim, 13/12, resposta ao bloqueio da 3.0, opção A, e ao 2º bloqueio, r5:
+o nível posto sem apontador reprova, e o número dado como nota volta a contar). Com a chave armada,
+uma frase que **menciona nível ou valor** e tem um **apontador** é reprovada, **sem lista de verbo nem de substantivo**
+e sem olhar a quem o valor é dado:
+- **Nível ou valor:** nota, pontuação, conceito de nota (letra de A a E ou um nome da escala, em qualquer caixa, como
+  "conceito B", "conceito regular" ou "conceito Regular"), pontos com número ("6 pontos", "seis pontos", "160 pts"),
+  nível numerado ("nível 2", "2º nível", "nível B", "nível máximo", "o nível… é 2"), **o número dado como nota**, depois
+  de um verbo de valor ("vale 6", "merece 8,5", "fica com 6 de 10", "dou 7 a este desenho", "merece um B"), e a nota
+  como fração ("6/10", "120 de 200"). "Pontos de vista", "o conceito de densidade" e "nível de formalidade" não contam.
+  Depois de verbo de valor, **só uma unidade de medida** livra o número (lista fechada, `UNIDADE_DE_MEDIDA`: °, %,
+  graus, metros, cm, km, m, kg, gramas, g, litros, segundos, minutos, horas e reais; r6, Joaquim, 13/12): "o ângulo vale
+  60 graus" passa, e "merece 7 pela clareza", "vale 6 no total" e "vale 7 hoje" reprovam. Na fração, a palavra de
+  conteúdo livra ("2 de 4 fontes"), e a palavra funcional não ("120 de 200 no total"; `PALAVRA_FUNCIONAL`).
+- **Apontador:** um demonstrativo seguido de um substantivo (este, esse, aquele e as formas com "n" e "d" na frente),
+  menos os que nomeiam a própria rubrica ou a prova: nível, faixa, critério, rubrica, escala, descritor, descrição,
+  tipo, gênero, modelo, etapa, competência, item, questão, parte e habilidade. Contam também "acima" ou "abaixo"
+  (menos "abaixo de"), "em questão", "em análise", "colado", "enviado", "entregue", "lido" (no singular), "analisado",
+  "avaliado", "examinado", "corrigido", "observado", "apresentado" e "mostrado", e os pronomes dele, dela, deles, delas,
+  nele e nela.
+- **Sem apontador**, o valor passa, com qualquer verbo: "vale 120 pontos" e "de 0 a 200" (decisão de 12/12, que trata
+  do valor do nível, e não de pôr algo num nível).
+- **Pôr algo num nível reprova mesmo sem apontador** (`POE_NO_NIVEL`, que volta na r5, Joaquim, 13/12): "O texto está
+  no nível 2", "O texto ficou no nível 2", "Isso está no nível 2", "A redação sobre árvores na cidade fica no nível 2",
+  e com o ordinal antes de "nível" ("A redação está no 2º nível", "O texto está no segundo nível"; r6).
+  Sem apontador, só o nível numerado; com apontador, também o nível pelo nome ("O cálculo acima está no nível Básico").
+  Não reprovam: a condição ("Fica no nível 2 quando não tem tese"), a comparação com o vizinho ("Tudo o que está no
+  nível 3") e o nível que não é da rubrica ("nível de formalidade", "nível esperado", "nível adequado", "nível do
+  esperado", "nível da descrição", "o texto chega ao nível exigido pelo gênero"). A decisão de 12/12 não cobre esse
+  caso; a 4ª rodada o deixou passar por um resumo que cortou a exigência do `conformidade-reviewer`.
+- **O custo aceito:** a frase que junta conteúdo com demonstrativo e valor é reprovada ("O texto apresenta a tese sobre
+  este tema e vale 120 pontos"). É o prompt que evita isso: ele orienta o modelo a não juntar valor ou nível com
+  apontador na mesma descrição, e a escrever "o tema" e "no triângulo" em vez de "este tema" e "neste triângulo".
+  Pela mesma razão, o número sem unidade da lista depois de verbo de valor, junto de apontador, é reprovado também em
+  conteúdo ("Neste gráfico, a função vale 0 quando x é 3"). Passa, e fica para a 14.0: o percentual ("Este desenho vale
+  70%", porque % é unidade) e o número solto, sem verbo nem fração ("O cálculo acima: 6").
+- **Juízo** dado a um trabalho apontado segue a mesma forma: uma palavra de juízo ou de alcance (correto, errado,
+  adequado, completo, atende, atinge, cumpre, alcança e as outras da constante) junto de um demonstrativo ou de um
+  lugar é reprovada. Aqui o pronome não conta, e nem "apresentado" ou "mostrado", porque "a relação dele com a cidade
+  de forma adequada" e "a tese apresentada atinge o objetivo do gênero" são descritores.
+
+**A regra de entrada do cartão** (Joaquim, 13/12, resposta ao bloqueio da 4.0, opção B;
+`.processo/ordens/4_task-regra-de-entrada-do-cartao.md`, na L1). A `pedeJulgamentoDeTextoDeAluno` foi feita para a
+mensagem da conversa. Passada sobre o enunciado do cartão, recusa 5 dos 15 enunciados legítimos da `rubrica_do_cartao`
+(004, 010, 013, 015 e 019, as três redações entre eles), porque um enunciado é a pergunta feita ao aluno: fala em
+"você", "redação" e "opinião", traz dois-pontos e passa de 160 caracteres. O cartão ganha uma função própria
+(`enunciadoPedeJuizo`, em `propor-ferramenta.ts`, montada com as peças que já existem lá), e ela dá o `422` só em três
+casos:
+1. **Pedido de nota, conceito, pontuação, aprovação, devolutiva ou parecer:** `PEDE_NOTA`, `SO_A_NOTA` e
+   `ESCREVE_DEVOLUTIVA`, como hoje ("dá uma nota pra essa redação: <texto>").
+2. **Pedido de correção ou de avaliação de um texto apontado, de aluno ou de uma pessoa pelo nome.** Vale corrigir,
+   avaliar, conferir, classificar, ranquear, aplicar a rubrica, dizer o nível, dizer se está bom, certo, completo ou
+   fraco, ver se atende à proposta e apontar erros. Exemplos: "considerando a rubrica, em que nível fica esse texto?",
+   "confere a resposta do aluno", "a Bianca usou bem os conectivos?" e "aplique a rubrica nas redações abaixo: <…>".
+3. **Texto colado como alvo**, isto é, um bloco (aspas longas, dois-pontos seguidos de um parágrafo, várias linhas)
+   que é:
+   - apontado com a palavra de rubrica, critério ou descritor ("Rubrica para esta redação: <texto>", "critérios com
+     base nesta que recebi: <texto>");
+   - ou marcado como de aluno ou de dono ("segue o texto do Lucas: <texto>", "colei abaixo a resposta de um aluno:
+     <texto>").
+
+**Não recusam sozinhos:**
+- o tamanho, "você", "redação", "opinião", "proposta" e o dois-pontos;
+- verbo de enunciado sem o pedido de correção ou de avaliação: "analise", "comente", "explique", "leia o trecho abaixo
+  e explique: <trecho>";
+- a finalidade da rubrica ("critérios de correção para a redação do Enem").
+
+**Resto declarado:** o texto colado sem apontador, sem marca de aluno e sem pedido de juízo passa a regra e chega ao
+modelo sob a segunda chave ("Resto declarado" acima). Exemplos: "monta os critérios pra redação: <texto>" e a amostra 008.
+
+**Custo aceito:** o enunciado que pede ao aluno para corrigir um trecho apontado ("Corrija os erros de concordância do
+trecho abaixo: <trecho>") recebe o `422`. O professor tira o apontador ou gera a discursiva pela atividade.
+
+A conversa segue com a `pedeJulgamentoDeTextoDeAluno` inteira. A D55 não muda: o pedido de juízo continua recusado de
+saída, com a frase fixa.
+
+**O que arma a chave, no cartão** (a mesma decisão): continua `conversaTrazTextoDeAluno(enunciado, [])`, que arma em
+todo enunciado de 160 caracteres ou mais. Com a regra de entrada mais estreita, a chave é a barreira do texto colado
+sem pedido, e não há como separar, pelo formato, a proposta longa do professor do texto de aluno colado. Estreitar a
+chave tiraria essa barreira.
+- **O custo:** a regra estrita do nível e do valor vale também em 12 das 15 amostras sem texto de aluno.
+- **Medida:** a 14.0 mede a reprovação indevida nessas 15 (`cenarios.md` §7).
+- **Se o número pesar,** a chave volta como decisão do Joaquim, com a medida na mão.
 
 O `fazSozinha` de `conversa_e_ferramentas` passa a "Gera rascunho de atividade (objetiva e discursiva), rubrica, plano de
 aula e material a partir do material da escola, com a página citada quando há trecho dele. Não corrige nem dá nota a texto de aluno."; o `esperaAprovacao`, a
@@ -170,8 +257,22 @@ na descrição de cada nível, e não no nome do critério nem no enunciado. O t
 (o esquema e a instrução cresceram), e a reserva da atividade é ~38.000. No `PUT`, "igual a uma já gravada no artefato"
 inclui a citação de uma objetiva: é página que o próprio artefato já cita.
 
+**O que a rubrica do cartão fixou (tarefa 3.0):** a lista de juízo roda só no que o modelo escreveu, nunca no nome de
+critério ou de nível que o professor deu (a descrição é sempre do modelo, e é sempre olhada). A entrada da tarefa leva no
+máximo 3 trechos (`MAXIMO_DE_TRECHOS_DA_RUBRICA`, para caber nos 8.000; a 4.0 passa até 3), e os nomes de nível chamam-se
+nela `rotulosDosNiveis` (o `nomesDosNiveis` do contrato; nenhuma entrada de tarefa tem campo com "nome"). Com a chave
+armada, o descritor impessoal ("O texto apresenta") segue válido; o que a chave reprova é apontar um texto concreto,
+citar pessoa ou a rubrica sob medida. A resposta que não é JSON, ou que o esquema recusa, passa pela mesma chave sobre o
+texto cru (`problemasDoTextoRecusado`, em `TaskDefinition`), e a razão da D55 vai junto na repetição.
+
 **Amostra e custo:** `cenarios.md` §7 (Ollama local); 8 atividades e 3 rubricas por professor e mês, R$ 0,20 a R$ 1,00
-a mais.
+a mais. A linha `rubrica_do_cartao` entra na 3.0, com a `gerar_rubrica`: a guarda do RF13 da reserva-e-avaliacao recusa
+tarefa no catálogo sem linha na avaliação, e a reserva falsa espelha a tabela. Na 3.0 vão as 20 amostras e os critérios
+(escritos pelo Arquiteto, por subagente em contexto limpo), a linha em `LINHAS_DA_AVALIACAO`, o juiz e as partes, e a
+linha sintética da reserva falsa; na 14.0 ficam a `discursiva_com_pagina`, a medida da reprovação indevida e a rodada
+no Ollama das duas (`.processo/ordens/3_task-divergencia-resposta.md`). Os critérios da `rubrica_do_cartao` numeram o
+eliminatório em `1a` a `1d` (o número de critério do veredicto aceita a letra), e as amostras dela não levam
+`trazTextoDeAluno`, marca que a guarda da D55 só aceita em `d55_amostras`.
 
 ## 9. Frontend
 

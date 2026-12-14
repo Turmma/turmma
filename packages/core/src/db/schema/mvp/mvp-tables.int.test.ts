@@ -798,10 +798,11 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
       // O consumo da função entra na soma, e a função inventada não.
       await expect(consumir(c, { tarefa: 'classificar_secoes', funcao: 'classificacao_do_material', perfil: 'rapido' })).resolves.toBeDefined()
       expect(await recusa(consumir(c, { tarefa: 'classificar_secoes', funcao: 'classificacao_inventada' }))).toEqual({ codigo: '23514', restricao: 'consumo_ia_funcao_valida' })
-      // `NOT VALID` seguido de `VALIDATE`: nenhum dos cinco ficou só valendo para a linha nova.
+      // `NOT VALID` seguido de `VALIDATE`: nenhum ficou só valendo para a linha nova, menos os dois que a 0078 (a tarefa da rubrica) recriou, à espera do `VALIDATE` dela (`TODO.md`).
+      const DA_0078 = ['execucao_agente_tarefa_valida', 'execucao_agente_tarefa_da_funcao']
       const nomes = ['execucao_agente_funcao_valida', 'execucao_agente_tarefa_valida', 'execucao_agente_tarefa_da_funcao', 'execucao_agente_ano_so_nulo_na_classificacao', 'consumo_ia_funcao_valida', 'suspensao_de_funcao_funcao_valida']
       const { rows } = await cliente.query<{ conname: string; convalidated: boolean }>('select conname, convalidated from pg_constraint where conname = any($1::text[]) order by conname', [nomes])
-      expect(rows).toEqual([...nomes].sort().map((conname) => ({ conname, convalidated: true })))
+      expect(rows).toEqual([...nomes].sort().map((conname) => ({ conname, convalidated: !DA_0078.includes(conname) })))
     })
 
     it('o ano letivo da execução é nulo só na classificação do material: nas outras seis tarefas o check recusa, e com ano a classificação também entra', async () => {

@@ -5,7 +5,7 @@ import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
 import { ScriptedAdapter, PROVEDOR_ROTEIRIZADO } from './__fixtures__/scripted-adapter.js'
 import { chatResponse, startFakeLlamaServer, type FakeLlamaServer } from './__fixtures__/fake-llama-server.js'
 import { withEscolaContextOfRequest } from './__fixtures__/escola-context.js'
-import { ALUNO_1, ALUNO_2, atividadeDeEstequiometria, entradaDeAtividade, entradaDoAssistente, entradaDoRelatorio, entradaDoTutor, ESCOLA_A, ESCOLA_B } from './__fixtures__/inputs.js'
+import { ALUNO_1, ALUNO_2, atividadeDeEstequiometria, entradaDeAtividade, entradaDeRubrica, entradaDoAssistente, entradaDoRelatorio, entradaDoTutor, ESCOLA_A, ESCOLA_B } from './__fixtures__/inputs.js'
 import type { ModelAdapter, ModelCall, ModelResponse } from './adapter.js'
 import { FakeAdapter, MODELO_FALSO } from './fake-adapter.js'
 import { chaveDoPreco, custoDaChamada, InMemoryConsumo, precoDoModelo, InMemoryOrcamento, type OrcamentoQuery, type ConsumoDeIa, type OrcamentoDeIa, type RegistroDeConsumo, type TabelaDePrecos } from './consumo.js'
@@ -21,6 +21,7 @@ import { exigirFuncaoAtiva, InMemorySuspensoes, type SuspensaoDeFuncao } from '.
 import { tokensDoPedido } from './teto-de-entrada.js'
 import type { TaskDefinition } from './task.js'
 import { gerarAtividadeObjetiva } from './tasks/gerar-atividade-objetiva.js'
+import { gerarRubrica } from './tasks/gerar-rubrica.js'
 import { proporFerramenta } from './tasks/propor-ferramenta.js'
 import { relatorioDaCorrecao } from './tasks/relatorio-da-correcao.js'
 import { turnoDoTutor } from './tasks/turno-do-tutor.js'
@@ -575,6 +576,7 @@ describe('ProvedorDeIa: a D62 na chamada, antes do orçamento e do envio (reenge
   it.each([
     ['o Tutor', pedidoDoTutor],
     ['o Assistente', { tarefa: proporFerramenta, entrada: entradaDoAssistente('monte uma atividade de estequiometria'), escolaId: ESCOLA_A, execucaoId: EXECUCAO }],
+    ['a rubrica do cartão', { tarefa: gerarRubrica, entrada: entradaDeRubrica(), escolaId: ESCOLA_A, execucaoId: EXECUCAO }],
   ] as const)('%s com provedor externo e a D62 não conferida: IA_INDISPONIVEL, nenhuma chamada ao provedor, orçamento não consultado, sem consumo', async (_nome, pedido) => {
     const adaptador = new ScriptedAdapter([])
     const consultar = vi.fn(async () => ({ permitido: true as const }))

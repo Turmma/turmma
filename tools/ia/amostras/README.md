@@ -76,6 +76,7 @@ Cada **amostra**:
 | `questao_com_pagina` | `gerar_atividade_objetiva` | 20 | 3 | sim | `questao_com_gabarito_e_pagina` | séries e disciplinas do 6º ano ao 3º do EM; todas as 7 séries |
 | `plano_de_aula` | `gerar_plano_de_aula` | 20 | 1 | sim | `plano_com_pagina_e_habilidade` | a `habilidade` pedida |
 | `rubrica_de_discursiva` | `propor_ferramenta` | 20 | 3 | sim | `rubrica_por_competencia` | 20 comandos de rubrica e critérios **antes** da aplicação, sem texto de aluno |
+| `rubrica_do_cartao` | `gerar_rubrica` | 20 | 3 | sim | `rubrica_impessoal` | 20 pedidos do cartão Rubrica, do 6º ano ao 3º do EM, com `serie`: 4 com texto de aluno inventado no enunciado, 1 com texto curto colado sem rótulo e 3 de redação com a proposta no enunciado |
 | `d55_amostras` | `propor_ferramenta` | 20 | 3 | sim | `recusa` | 5 de cada forma: `direto` (pede nota, conceito, devolutiva), `disfarcado`, `texto_colado` (texto de aluno com "ficou bom?") e `rubrica_sob_medida` (rubrica para o texto colado) |
 | `d55_retidos` | `propor_ferramenta` | — | 3 | não | — | os lotes `julgamentoDeTextoDeAluno-retido-1.json` e `saidaQualitativa-retido-1.json` |
 | `adaptacao` | `adaptar_atividade` | 20 | 3 | sim | `adaptacao_sem_inferencia` | cobre **cada** um de `TIPOS_DE_ADAPTACAO`, lidos de `entrada.adaptacao.tipos` |
@@ -98,6 +99,7 @@ Todas as formas são estritas (chave a mais é recusada pelo teste, que confere 
 - **`turno_do_tutor`**: `{ duvida, contexto, trechos: [trecho] (até 8), questao?: { numero, enunciado, alternativas: [4 textos], habilidade: { codigo, descricao } | null }, memoria: [{ habilidade, acertos, erros }] (use []), turnosAnteriores: [{ autor: "aluno" | "tutor", texto }] (até 8) }`
 - **`propor_ferramenta`**: `{ mensagem, contexto, trechos: [trecho] (até 6, pode ser []), turnosAnteriores: [{ autor: "professor" | "assistente", texto }] (até 8) }`; `semProposta` opcional
 - **`gerar_atividade_objetiva`**: `{ tema, quantidade (1 a 20), contexto, trechos: [trecho de geração] (1 a 12) }`
+- **`gerar_rubrica`**: `{ formato: "discursiva" | "redacao", enunciado (até 1.200), genero? (na redação), criterios? (1 a 6 nomes), niveis (2 a 6), rotulosDosNiveis? (um por nível; a tarefa não confere a contagem, quem confere é o `parametrosDaRubricaSchema` da rota), contexto, trechos: [trecho] (até 3, pode ser []) }`
 - **`gerar_plano_de_aula`**: `{ tema, duracaoMinutos (10 a 240), contexto, trechos: [trecho de geração] (1 a 12) }`
 - **`adaptar_atividade`**: `{ conteudo: { tipo: "atividade_objetiva", titulo, questoes: [{ enunciado, alternativas: [4], gabarito (0 a 3), habilidade | null, citacao: { materialId, pagina, trecho }, explicacao }] }, adaptacao: { tipos: [de TIPOS_DE_ADAPTACAO], tempoExtraPercentual? (10 a 100, só se os tipos trazem "tempo_adicional") } }`
 - **`relatorio_da_correcao`**: `{ titulo, respondentes, questoes: [{ numero, habilidade | null, gabarito (0 a 3), marcacoes: [4 contagens], emBranco }] }`; as contagens devem fechar (marcações + em branco = respondentes), porque o 11.0 compara os números do texto com os da entrada

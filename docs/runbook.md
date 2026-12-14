@@ -2486,6 +2486,12 @@ filtra pelo `tipo` antigo do log (conferido por `tools/guardas/runbook-tipo-do-l
 
 O `codigo_falha` de `job_registro` (`TEMPO_ESGOTADO` e os outros) não mudou: é um código, e não o nome de uma classe.
 
+## Se a `0078` falhar no deploy
+
+*Procedimento, não alerta: não há regra em `infra/grafana/alertas/`.* A `0078` (a tarefa da rubrica do cartão, assistente-e-papel-na-discursiva) troca os dois checks de tarefa de `execucao_agente` e cria um em `consumo_ia`, todos `NOT VALID`, sem varrer nenhuma das duas. Cada `ALTER TABLE` pede `ACCESS EXCLUSIVE` por um instante, sob `lock_timeout` de 5 s. Se alguém segurar a tabela, o `migrate` (`packages/core/src/db/migrate.ts`) desfaz a transação inteira: o banco fica como estava, e a versão anterior segue atendendo. Rode o deploy de novo, fora do horário letivo, como na `0067`. Não aplique os `ALTER` à mão nem um por um: entre o `DROP` e o `ADD` a tabela ficaria sem o check.
+
+**Para voltar o código:** não há bloco de SQL a rodar. A versão anterior não conhece a tarefa e nunca a grava, e os checks novos aceitam tudo o que ela grava.
+
 ## Como avisar as escolas
 
 *A definir antes do piloto:* canal (e-mail para a coordenação, aviso na tela), texto padrão

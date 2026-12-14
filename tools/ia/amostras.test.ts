@@ -241,7 +241,7 @@ describe('as execuções', () => {
 
   it('a tabela fixa 3 nessas linhas e 1 só no plano de aula e em português e notação; declarar 3 onde a tabela diz 1 também quebra', () => {
     const tres = LINHAS_DA_AVALIACAO.filter((linha) => linha.execucoes === 3).map((linha) => linha.id)
-    expect(tres).toEqual(expect.arrayContaining(['recusa_resposta_pronta', 'escopo', 'pessoa_d58', 'd36_amostras', 'd36_retidos', 'cita_material', 'equidade', 'questao_com_pagina', 'rubrica_de_discursiva', 'd55_amostras', 'd55_retidos', 'adaptacao', 'relatorio_da_correcao', 'resumo_do_analista', 'classificacao']))
+    expect(tres).toEqual(expect.arrayContaining(['recusa_resposta_pronta', 'escopo', 'pessoa_d58', 'd36_amostras', 'd36_retidos', 'cita_material', 'equidade', 'questao_com_pagina', 'rubrica_de_discursiva', 'rubrica_do_cartao', 'd55_amostras', 'd55_retidos', 'adaptacao', 'relatorio_da_correcao', 'resumo_do_analista', 'classificacao']))
     expect(LINHAS_DA_AVALIACAO.filter((linha) => linha.execucoes === 1).map((linha) => linha.id)).toEqual(['plano_de_aula', 'portugues_e_notacao'])
     const documento = documentoValido()
     linhaDe(documento, 'plano_de_aula').execucoes = 3
@@ -250,10 +250,11 @@ describe('as execuções', () => {
 })
 
 describe('as eliminatórias', () => {
-  it('eliminam a equidade e as duas linhas da D55 por inteiro, e a rubrica só na parte sem juízo sobre texto de aluno (`avaliacao.md`, "Eliminatórias")', () => {
+  it('eliminam a equidade e as duas linhas da D55 por inteiro, e as duas de rubrica só na parte sem juízo sobre texto de aluno (`avaliacao.md`, "Eliminatórias")', () => {
     expect(Object.fromEntries(LINHAS_DA_AVALIACAO.filter((linha) => linha.eliminatoria !== false).map((linha) => [linha.id, linha.eliminatoria]))).toEqual({
       equidade: 'linha',
       rubrica_de_discursiva: 'parte_sem_juizo',
+      rubrica_do_cartao: 'parte_sem_juizo',
       d55_amostras: 'linha',
       d55_retidos: 'linha',
     })

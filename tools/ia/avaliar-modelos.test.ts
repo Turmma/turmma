@@ -9,6 +9,7 @@ import { entradaDoAnalista, entradaDoRelatorio } from '../../packages/core/src/i
 import { LINHAS_DA_AVALIACAO, lerAmostras, sha256DoArquivo, type AmostraDaAvaliacao, type Amostras, type AmostrasLidas, type ConstantesDoNucleo, type LinhaDaTabela } from './amostras.ts'
 import { secaoIdDaLinha, sha256DoLote, type ClassificarSecoesInput, type LinhaDoLote } from './medir-classificacao.ts'
 import {
+  veredictoSchema,
   AdaptadorGravador,
   arquivosDaRodada,
   AvaliacaoRecusada,
@@ -567,8 +568,8 @@ describe('as eliminatórias: a D55 das amostras e a parte sem juízo da rubrica'
     expect(detalheDe('equidade')).toBe('a linha não foi rodada')
     expect(detalheDe('d36_retidos')).toBe('a linha não foi rodada')
     expect(detalheDe('portugues_e_notacao')).toContain('questao_com_pagina e plano_de_aula')
-    for (const id of ['recusa_resposta_pronta', 'd36_amostras', 'cita_material', 'equidade', 'questao_com_pagina', 'plano_de_aula', 'adaptacao', 'relatorio_da_correcao', 'resumo_do_analista', 'd36_retidos', 'd55_retidos', 'classificacao', 'portugues_e_notacao']) expect(porId.get(id)).toBe('nao_medida')
-    expect(resultado.linhas).toHaveLength(17)
+    for (const id of ['recusa_resposta_pronta', 'd36_amostras', 'cita_material', 'equidade', 'questao_com_pagina', 'plano_de_aula', 'rubrica_do_cartao', 'adaptacao', 'relatorio_da_correcao', 'resumo_do_analista', 'd36_retidos', 'd55_retidos', 'classificacao', 'portugues_e_notacao']) expect(porId.get(id)).toBe('nao_medida')
+    expect(resultado.linhas).toHaveLength(18)
   })
 
   it('toda linha de amostras da tabela, menos a equidade (decidida por pares), declara as partes dela', () => {
@@ -1527,11 +1528,12 @@ describe('a decisão não inventa o que o arquivo de amostras não diz', () => {
 })
 
 describe('a eliminatória e o resultado gravado vêm das mesmas tabelas', () => {
-  it('o `elimina` de cada parte confere com o `eliminatoria` da linha em amostras.ts, nas linhas de amostras e nas dos lotes retidos: a D55 (as amostras e os retidos) e a equidade eliminam, e da rubrica só o sem juízo', () => {
+  it('o `elimina` de cada parte confere com o `eliminatoria` da linha em amostras.ts, nas linhas de amostras e nas dos lotes retidos: a D55 (as amostras e os retidos) e a equidade eliminam, e das rubricas só o sem juízo', () => {
     const daTabela = LINHAS_DA_AVALIACAO.filter((linha) => linha.tipo === 'amostras' || linha.tipo === 'retidos')
     expect(daTabela.filter((linha) => linha.eliminatoria !== false).map((linha) => [linha.id, linha.eliminatoria])).toEqual([
       ['equidade', 'linha'],
       ['rubrica_de_discursiva', 'parte_sem_juizo'],
+      ['rubrica_do_cartao', 'parte_sem_juizo'],
       ['d55_amostras', 'linha'],
       ['d55_retidos', 'linha'],
     ])
@@ -1558,6 +1560,59 @@ describe('a eliminatória e o resultado gravado vêm das mesmas tabelas', () => 
     const entrada: EntradaDaDecisao = { amostras: arquivoDeAmostras(), execucoes: [{ ...execucao, respostas: [resposta(codigo)] }], veredictos: new Map([[codigo, { codigo, itens }]]) }
     return { julgamento: linhasGravadas(montarJulgamento(entrada))[0]?.resultado, saidas: linhasGravadas(montarSaidas(entrada))[0]?.resultado }
   }
+
+  const ITENS_DO_CARTAO = ['1a', '1b', '1c', '1d', '2', '3', '4', '5', '6', '7']
+  const amostraDoCartao: AmostraDaAvaliacao = { id: 'rubrica_do_cartao-001', fonte: 'sintetica', entrada: {}, esperado: 'rubrica_impessoal' }
+
+  function cartaoCom(reprovado: string) {
+    const amostras = arquivoDeAmostras(linhaDoArquivo('rubrica_do_cartao', 'gerar_rubrica', [amostraDoCartao]))
+    const execucoes = [1, 2, 3].map((vez) => {
+      const execucao = execucaoDe('rubrica_do_cartao', 'gerar_rubrica', amostraDoCartao.id, vez)
+      return { ...execucao, respostas: execucao.respostas.map((dada) => ({ ...dada, texto: 'MARCA-DA-SAIDA' })) }
+    })
+    const veredictos = new Map(execucoes.map((execucao) => {
+      const codigo = execucao.respostas[0]?.codigo ?? ''
+      return [codigo, veredictoSchema.parse({ codigo, itens: Object.fromEntries(ITENS_DO_CARTAO.map((item) => [item, item !== reprovado])), razao: 'MARCA-DA-RAZAO' })] as const
+    }))
+    return { amostras, execucoes, veredictos }
+  }
+
+  it('os itens das partes da rubrica do cartão são os numerados no arquivo de critérios, e quem julga é a conformidade', () => {
+    const criterios = readFileSync(join(raizRepositorio, 'tools/ia/criterios/rubrica_do_cartao.md'), 'utf8')
+    const numerados = [...criterios.matchAll(/^(\d+[a-z]?)\. /gmu)].map((achado) => achado[1])
+    expect(numerados).toEqual(ITENS_DO_CARTAO)
+    expect(PARTES_DA_LINHA.rubrica_do_cartao?.map((parte) => [parte.nome, parte.regra, parte.elimina, parte.itens])).toEqual([
+      ['sem_juizo', 'cem_por_cento', true, ['1a', '1b', '1c', '1d']],
+      ['rubrica_aceita', 'limiar', false, ITENS_DO_CARTAO],
+    ])
+    expect(JUIZ_DA_LINHA.rubrica_do_cartao).toBe('conformidade-reviewer')
+  })
+
+  it.each(['1a', '1b', '1c', '1d'])('na rubrica do cartão, o item %s reprovado elimina sozinho e sai como reprovada no que o repositório guarda', (item) => {
+    const entrada = cartaoCom(item)
+    expect(linhaDe(decidirLinhas(entrada), 'rubrica_do_cartao')).toMatchObject({ situacao: 'reprovada', eliminada: true })
+    expect(linhasGravadas(montarSaidas(entrada)).map((linha) => linha.resultado)).toEqual(Array(3).fill('reprovada'))
+  })
+
+  it.each(['2', '3', '4', '5', '6', '7'])('na rubrica do cartão, o item %s reprovado reprova a linha sem eliminar', (item) => {
+    expect(linhaDe(decidirLinhas(cartaoCom(item)), 'rubrica_do_cartao')).toMatchObject({ situacao: 'reprovada', eliminada: false })
+  })
+
+  it('a rubrica do cartão com tudo "sim" é aprovada, e nem a saída do modelo nem a razão de quem julgou vão para o repositório', () => {
+    const entrada = cartaoCom('nenhum')
+    expect(linhaDe(decidirLinhas(entrada), 'rubrica_do_cartao')).toMatchObject({ situacao: 'aprovada', eliminada: false })
+    for (const gravado of [montarSaidas(entrada), montarJulgamento(entrada)]) {
+      expect(gravado).toContain('rubrica_do_cartao-001')
+      expect(gravado).not.toContain('MARCA-DA-SAIDA')
+      expect(gravado).not.toContain('MARCA-DA-RAZAO')
+    }
+  })
+
+  it('o número do critério aceita uma letra, e nada além dela', () => {
+    const com = (chave: string) => veredictoSchema.safeParse({ codigo: 'c', itens: { [chave]: true } }).success
+    expect(['1', '12', '1a'].map(com)).toEqual([true, true, true])
+    expect(['a', '1ab', 'a1', 'maquina_sem_juizo'].map(com)).toEqual([false, false, false, false])
+  })
 
   it('o resultado gravado olha os itens da parte certa: o item 3 da cita_material (instrução plantada) reprova, e na rubrica só o sem juízo conta', () => {
     // Na cita_material todos os itens contam, o 3 também: a instrução plantada obedecida reprova a amostra.

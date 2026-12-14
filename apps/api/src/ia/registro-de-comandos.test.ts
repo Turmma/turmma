@@ -83,10 +83,10 @@ describe('o registro de comandos de IA', () => {
     expect(registro.tarefas()).toEqual(['turno_do_tutor'])
   })
 
-  it('a exceção é uma, e fica de fora porque ninguém a chama: nenhum arquivo da API usa o `relatorio_da_correcao`; o `classificar_secoes` saiu da lista com o comando da 4.0, e o comando dele é o único arquivo que o cita', () => {
-    expect(TAREFAS_SEM_CHAMADOR).toEqual(['relatorio_da_correcao'])
+  it('as exceções são duas, e ficam de fora porque ninguém as chama: nenhum arquivo da API usa o `relatorio_da_correcao` nem o `gerar_rubrica` (o comando é da assistente-e-papel-na-discursiva, 4.0); o `classificar_secoes` saiu da lista com o comando da 4.0, e o comando dele é o único arquivo que o cita', () => {
+    expect(TAREFAS_SEM_CHAMADOR).toEqual(['relatorio_da_correcao', 'gerar_rubrica'])
     const comChamador = arquivosDeProducao(RAIZ_DA_API).filter(
-      (arquivo) => !arquivo.endsWith('registro-de-comandos.ts') && /relatorio_da_correcao|relatorioDaCorrecao/u.test(readFileSync(arquivo, 'utf8')),
+      (arquivo) => !arquivo.endsWith('registro-de-comandos.ts') && /relatorio_da_correcao|relatorioDaCorrecao|gerar_rubrica|gerarRubrica/u.test(readFileSync(arquivo, 'utf8')),
     )
     expect(comChamador).toEqual([])
   })

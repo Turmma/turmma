@@ -119,5 +119,8 @@ export const consumoIa = pgTable(
       'consumo_ia_sem_conversa_de_pessoa',
       sql`(${tabela.funcao} not in ('tutor_com_o_aluno', 'sinais_para_o_professor') and ${tabela.tarefa} <> 'propor_ferramenta') or (${tabela.entrada} is null and ${tabela.saida} is null)`,
     ),
+    // A rubrica do cartão (assistente-e-papel-na-discursiva, 3.0) leva o enunciado que o professor escreveu, e nele pode vir texto de aluno: nada dela fica aqui. Check próprio, e não um termo do de cima, para entrar
+    // `NOT VALID` sem refazer aquele (migration 0078).
+    check('consumo_ia_rubrica_sem_conversa', sql`${tabela.tarefa} <> 'gerar_rubrica' or (${tabela.entrada} is null and ${tabela.saida} is null)`),
   ],
 )

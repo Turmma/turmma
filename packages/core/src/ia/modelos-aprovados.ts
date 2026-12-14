@@ -29,7 +29,7 @@ export interface ModeloAprovado {
 
 const RELATORIO_DA_RESERVA_FALSA = 'docs/avaliacao/falso-reserva/relatorio.md'
 /** O `sha256` de `docs/avaliacao/falso-reserva/relatorio.md`: mudar o relatório sintético muda este número, e o teste da constante confere. */
-const SHA256_DO_RELATORIO_DA_RESERVA_FALSA = '8ad9e23f22de8b35c8680704bfd659370af7b33b520853d78fdf1feb06237928'
+const SHA256_DO_RELATORIO_DA_RESERVA_FALSA = '819fecdc964fa0ac114845875390ce9ee5c54418ec06cda1d2a71a25a6feca87'
 
 /**
  * O que a reserva pode atender, tarefa a tarefa. Hoje só a reserva falsa, com o relatório sintético: ela vale fora de produção, e `reservaElegivel` a recusa em `AMBIENTE=producao`. A entrada de provedor
