@@ -183,21 +183,23 @@ export class CorrecaoService {
   async #discursivas(correcoes: CorrecaoRepository, lote: LoteLido, alunosDoLote: readonly string[]): Promise<DiscursivasDaTela | undefined> {
     const { discursivas } = conteudoDeAtividadeSchema.parse(lote.conteudo)
     if (discursivas === undefined) return undefined
-    const escritas = await correcoes.escritasDaAplicacao(lote.atividadeAplicadaId)
+    // No papel não há texto a ler: as contagens saem dos lançamentos.
+    const escritas = lote.modo === 'papel_foto' ? undefined : await correcoes.escritasDaAplicacao(lote.atividadeAplicadaId)
     const ultimas = await correcoes.ultimasCorrecoesDiscursivas(lote.atividadeAplicadaId)
     const nomes = await correcoes.nomesDe([...new Set(ultimas.map(({ corrigidaPor }) => corrigidaPor))])
     return discursivasDoLote({ alunosDoLote, discursivas: discursivas.length, escritas, ultimas, nomes })
   }
 
-  /** Só a atividade com discursiva (RF11): quantas respostas esperam o professor em cada uma, pelo número dela, que vem depois das objetivas. */
+  /** Só a atividade com discursiva (RF11): quantas respostas esperam o professor em cada uma, pelo número dela, que vem depois das objetivas. No papel, a conta é dos alunos do lote sem lançamento. */
   async #pendentesPorDiscursiva(correcoes: CorrecaoRepository, lote: LoteLido): Promise<DiscursivasPendentes | undefined> {
     const { questoes, discursivas } = conteudoDeAtividadeSchema.parse(lote.conteudo)
-    return discursivas === undefined ? undefined : correcoes.discursivasPendentes(lote.atividadeAplicadaId, discursivas.map((_, indice) => questoes.length + indice + 1))
+    if (discursivas === undefined) return undefined
+    return correcoes.discursivasPendentes(lote.atividadeAplicadaId, discursivas.map((_, indice) => questoes.length + indice + 1), lote.modo === 'papel_foto' ? lote.entregaId : undefined)
   }
 
-  /** Quantas respostas escritas da aplicação ainda esperam a correção do professor, somadas as discursivas. Zero é o que libera a aprovação. */
-  async #discursivasPendentes(correcoes: CorrecaoRepository, atividadeAplicadaId: string): Promise<number> {
-    return (await correcoes.consultaDasPendentes(atividadeAplicadaId)).reduce((soma, { quantas }) => soma + quantas, 0)
+  /** Quantas respostas do lote ainda esperam o professor, somadas as discursivas: a mesma conta que o `GET …/correcao` mostra. Zero é o que libera a aprovação. */
+  async #discursivasPendentes(correcoes: CorrecaoRepository, lote: LoteLido): Promise<number> {
+    return Object.values((await this.#pendentesPorDiscursiva(correcoes, lote)) ?? {}).reduce((soma, quantas) => soma + quantas, 0)
   }
 
   /**
@@ -309,7 +311,7 @@ export class CorrecaoService {
       // Lida na própria transação, para não pedir outra conexão com o lote travado. Só vê a suspensão já confirmada quando a consulta roda: gravar a suspensão não disputa a trava do lote, e a que chega depois daqui não segura esta aprovação.
       await exigirFuncaoAtiva(new SuspensaoRepository(tx), 'correcao_de_objetiva')
       // Conferido **depois** das duas travas (a aplicação em `for key share`, o lote em `for update`): a correção em curso, que segura a aplicação em `for update`, já terminou, e a que chega depois espera esta aprovação. Nada se grava antes disto.
-      if ((await this.#discursivasPendentes(correcoes, lote.atividadeAplicadaId)) > 0) throw new DomainException(ErrorCode.DISCURSIVAS_PENDENTES)
+      if ((await this.#discursivasPendentes(correcoes, lote)) > 0) throw new DomainException(ErrorCode.DISCURSIVAS_PENDENTES)
 
       const montado = await this.#build(tx, correcoes, lote)
       // Validação efetiva (D56): quem aprova leu a correção deste lote, e leu o que vai ficar registrado como apresentado.

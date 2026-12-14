@@ -1,6 +1,6 @@
 import { DomainException, AuditoriaRecorder, descartarDiscursivasPendentes, type Database, type DatabaseTransaction } from '@educa/core'
 import { ErrorCode, entregaResponseSchema, listaDeEntregasResponseSchema, type EntregasQuery, type DecidirEntregaRequest, type EntregaResponse, type ListaDeEntregasResponse } from '@educa/shared'
-import { CorrecaoRepository } from '../atividade/correcao/correcao.repository.js'
+import { CorrecaoRepository, type LoteNoPapel } from '../atividade/correcao/correcao.repository.js'
 import { paginar } from '../http/pagination.js'
 import { EntregaRepository, type EntregaLida } from './entrega.repository.js'
 
@@ -13,6 +13,16 @@ const registro = new AuditoriaRecorder()
 function discursivasDaEntrega(lida: EntregaLida, pendentesPorAplicacao: ReadonlyMap<string, number>): { objetivas: number; pendentes: number } | undefined {
   if (lida.tipo !== 'lote_de_correcao' || lida.atividadeAplicadaId === null || (lida.discursivasDoLote ?? 0) === 0) return undefined
   return { objetivas: lida.objetivasDoLote ?? 0, pendentes: lida.estado === 'pendente' ? (pendentesPorAplicacao.get(lida.atividadeAplicadaId) ?? 0) : 0 }
+}
+
+/** O lote pendente com discursiva: o que a lista precisa para contar quantas respostas esperam o professor. */
+type LoteComDiscursiva = EntregaLida & { readonly atividadeAplicadaId: string }
+
+/** Os lotes **no papel** como a conta das pendentes os pede: os números das discursivas vêm depois dos das objetivas. */
+function lotesDoPapel(lotes: readonly LoteComDiscursiva[]): LoteNoPapel[] {
+  return lotes
+    .filter((lida) => lida.modoDoLote === 'papel_foto')
+    .map((lida) => ({ entregaId: lida.id, atividadeAplicadaId: lida.atividadeAplicadaId, numeros: Array.from({ length: Number(lida.discursivasDoLote) }, (_, indice) => (lida.objetivasDoLote ?? 0) + indice + 1) }))
 }
 
 /** A entrega como a tela a recebe (DTO explícito; regra 20, item 4). Quem decidiu e já foi eliminado sai sem nome. */
@@ -59,8 +69,8 @@ export class EntregaService {
     const linhas = await new EntregaRepository(this.banco).list({ ...consulta, ...(consulta.turmaId === undefined ? {} : { turmaId: consulta.turmaId.toLowerCase() }) })
     const { itens, proxima } = paginar(linhas, consulta.limite)
     // Uma consulta agregada para a página inteira, só das entregas pendentes de lote com discursiva: nenhuma leitura por entrega (regra 80, item 8).
-    const aplicacoes = itens.flatMap((lida) => (lida.estado === 'pendente' && lida.tipo === 'lote_de_correcao' && lida.atividadeAplicadaId !== null && (lida.discursivasDoLote ?? 0) > 0 ? [lida.atividadeAplicadaId] : []))
-    const pendentes = await new CorrecaoRepository(this.banco).pendentesPorAplicacao(aplicacoes)
+    const comDiscursiva = itens.flatMap((lida) => (lida.estado === 'pendente' && lida.tipo === 'lote_de_correcao' && lida.atividadeAplicadaId !== null && (lida.discursivasDoLote ?? 0) > 0 ? [{ ...lida, atividadeAplicadaId: lida.atividadeAplicadaId }] : []))
+    const pendentes = await new CorrecaoRepository(this.banco).pendentesPorAplicacao(comDiscursiva.map((lida) => lida.atividadeAplicadaId), lotesDoPapel(comDiscursiva))
     return listaDeEntregasResponseSchema.parse({ itens: itens.map((lida) => paraATela(lida, pendentes)), ...(proxima === undefined ? {} : { proxima }) })
   }
 

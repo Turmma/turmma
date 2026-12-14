@@ -1,7 +1,7 @@
 import { loteApresentadoSchema, type OrigemDaCorrecao, type QuestaoObjetiva } from '@educa/shared'
 import { describe, expect, it } from 'vitest'
 import { ANULADA, corrigirTentativa, type RespostasDaTentativa } from '@educa/core'
-import { alunosQueMudaram, discursivasApresentadas, discursivasDoLote, loteApresentado, marcaDoApresentado, questoesRecorrigidas, recorrecaoApresentada, resumoDoLote, ultimaCorrecaoDaQuestao, type CorrecaoDoLote, type DadosDoLote } from './lote.js'
+import { alunosQueMudaram, discursivasApresentadas, discursivasDoLote, loteApresentado, marcaDoApresentado, questoesRecorrigidas, recorrecaoApresentada, resumoDoLote, semLancamento, ultimaCorrecaoDaQuestao, type CorrecaoDoLote, type DadosDoLote } from './lote.js'
 
 const MATERIAL = '018f4e2a-7b1c-7d3e-9a4b-0123456789ab'
 const ANA = '018f4e2a-7b1c-7d3e-9a4b-00000000000a'
@@ -293,7 +293,7 @@ describe('as discursivas do lote (discursiva-e-redacao, 8.0; RF15; D56)', () => 
     alunosDoLote: [ANA, BIA, CAIO],
     discursivas: 2,
     escritas: [{ alunoId: ANA, numero: 4 }, { alunoId: ANA, numero: 5 }, { alunoId: BIA, numero: 4 }],
-    ultimas: [{ alunoId: ANA, numero: 4, cega: true, corrigidaPor: MAIOR }, { alunoId: ANA, numero: 5, cega: true, corrigidaPor: MENOR }, { alunoId: BIA, numero: 4, cega: true, corrigidaPor: MAIOR }],
+    ultimas: [{ alunoId: ANA, numero: 4, cega: true, corrigidaPor: MAIOR, emBranco: false }, { alunoId: ANA, numero: 5, cega: true, corrigidaPor: MENOR, emBranco: false }, { alunoId: BIA, numero: 4, cega: true, corrigidaPor: MAIOR, emBranco: false }],
     nomes: new Map([[MAIOR, 'Professora Maior'], [MENOR, 'Professor Menor']]),
   }
 
@@ -302,7 +302,7 @@ describe('as discursivas do lote (discursiva-e-redacao, 8.0; RF15; D56)', () => 
   })
 
   it('a escrita sem correção não conta como corrigida, e a correção de uma resposta em branco (só devolutiva) não a torna corrigida', () => {
-    const resultado = discursivasDoLote({ ...base, ultimas: [{ alunoId: ANA, numero: 4, cega: true, corrigidaPor: MAIOR }, { alunoId: CAIO, numero: 4, cega: true, corrigidaPor: MAIOR }] })
+    const resultado = discursivasDoLote({ ...base, ultimas: [{ alunoId: ANA, numero: 4, cega: true, corrigidaPor: MAIOR, emBranco: false }, { alunoId: CAIO, numero: 4, cega: true, corrigidaPor: MAIOR, emBranco: false }] })
     expect(resultado.corrigidas).toBe(1)
     expect(resultado.emBranco).toBe(3)
   })
@@ -312,7 +312,7 @@ describe('as discursivas do lote (discursiva-e-redacao, 8.0; RF15; D56)', () => 
     const resultado = discursivasDoLote({
       ...base,
       escritas: [...base.escritas, { alunoId: DANI, numero: 4 }, { alunoId: DANI, numero: 5 }],
-      ultimas: [...base.ultimas, { alunoId: DANI, numero: 4, cega: true, corrigidaPor: MAIOR }],
+      ultimas: [...base.ultimas, { alunoId: DANI, numero: 4, cega: true, corrigidaPor: MAIOR, emBranco: false }],
     })
     expect(resultado).toMatchObject({ corrigidas: 3, emBranco: 3 })
   })
@@ -320,6 +320,18 @@ describe('as discursivas do lote (discursiva-e-redacao, 8.0; RF15; D56)', () => 
   it('`cega` só é verdadeira com toda correção às cegas, e sem nenhuma correção é falsa', () => {
     expect(discursivasDoLote({ ...base, ultimas: base.ultimas.map((ultima, indice) => (indice === 1 ? { ...ultima, cega: false } : ultima)) }).cega).toBe(false)
     expect(discursivasDoLote({ ...base, ultimas: [] }).cega).toBe(false)
+  })
+
+  it('na prova no papel (sem texto), corrigidas são os lançamentos do lote com níveis e em branco os sem níveis: o que não foi lançado não entra, e o de quem não é do lote também não', () => {
+    const DANI = '018f4e2a-7b1c-7d3e-9a4b-00000000000d'
+    const lancamento = (alunoId: string, numero: number, emBranco: boolean) => ({ alunoId, numero, cega: false, corrigidaPor: MAIOR, emBranco })
+    const resultado = discursivasDoLote({
+      ...base,
+      escritas: undefined,
+      ultimas: [lancamento(ANA, 4, false), lancamento(ANA, 5, false), lancamento(BIA, 4, true), lancamento(DANI, 4, false), lancamento(DANI, 5, true)],
+    })
+    // Três alunos do lote e duas discursivas: seis respostas, três lançadas (duas com níveis, uma em branco) e três por lançar.
+    expect(resultado).toEqual({ corrigidas: 2, emBranco: 1, cega: false, corrigidasPor: [{ id: MAIOR, nome: 'Professora Maior' }] })
   })
 
   it('quem foi eliminado vem sem nome, e o registro da validação guarda só o id', () => {
@@ -336,5 +348,14 @@ describe('as discursivas do lote (discursiva-e-redacao, 8.0; RF15; D56)', () => 
     expect(loteApresentadoSchema.safeParse(com).success).toBe(true)
     expect(marcaDoApresentado(com)).not.toBe(marcaDoApresentado(sem))
     expect(JSON.stringify(com.discursivas)).not.toContain('Professor')
+  })
+})
+
+describe('as pendentes da prova no papel (assistente-e-papel-na-discursiva, 8.0)', () => {
+  it('pendente é o aluno do lote sem versão no número, na ordem dos alunos; a versão de outro número, de outro aluno e a repetida não cobrem', () => {
+    const versoes = [{ alunoId: ANA, numero: 4 }, { alunoId: ANA, numero: 4 }, { alunoId: BIA, numero: 5 }, { alunoId: CAIO, numero: 4 }]
+    expect(semLancamento([ANA, BIA], [4, 5], versoes)).toEqual([{ alunoId: ANA, numero: 5 }, { alunoId: BIA, numero: 4 }])
+    expect(semLancamento([], [4, 5], versoes)).toEqual([])
+    expect(semLancamento([ANA], [], versoes)).toEqual([])
   })
 })

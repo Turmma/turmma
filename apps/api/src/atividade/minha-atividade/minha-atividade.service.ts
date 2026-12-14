@@ -397,9 +397,12 @@ export class MinhaAtividadeService {
     })
   }
 
-  async #discursivas(id: string, objetivas: number, discursivas: readonly Discursiva[], atividades: MinhaAtividadeRepository): Promise<DiscursivaDoDiagnostico[]> {
+  /**
+   * As discursivas do diagnóstico. **No papel** (`noPapel`) o texto não entra no sistema: `texto` vem nulo, e em branco é o que o professor marcou assim no lançamento aprovado (assistente-e-papel-na-discursiva; RF5).
+   */
+  async #discursivas(id: string, noPapel: boolean, objetivas: number, discursivas: readonly Discursiva[], atividades: MinhaAtividadeRepository): Promise<DiscursivaDoDiagnostico[]> {
     // As duas leituras da própria aluna são independentes: uma ida ao banco só de espera no caminho dela. O nome de quem corrigiu depende da segunda e vem depois.
-    const [escritos, aprovadas] = await Promise.all([atividades.textosDoDiagnostico(id), atividades.correcoesAprovadasDasDiscursivas(id)])
+    const [escritos, aprovadas] = await Promise.all([noPapel ? [] : atividades.textosDoDiagnostico(id), atividades.correcoesAprovadasDasDiscursivas(id)])
     const nomes = await atividades.nomesDeQuemCorrigiu([...new Set(aprovadas.map(({ corrigidaPor }) => corrigidaPor))])
     const textos = new Map(escritos.map((texto) => [texto.numero, texto]))
     const corrigidas = new Map(aprovadas.map((correcao) => [correcao.numero, correcao]))
@@ -414,8 +417,8 @@ export class MinhaAtividadeService {
         ...(discursiva.genero === undefined ? {} : { genero: discursiva.genero }),
         ...(discursiva.textoMotivador === undefined ? {} : { textoMotivador: discursiva.textoMotivador }),
         rubrica: discursiva.rubrica,
-        texto: texto?.texto ?? '',
-        emBranco: texto?.escrita !== true,
+        texto: noPapel ? null : (texto?.texto ?? ''),
+        emBranco: noPapel ? corrigida !== undefined && corrigida.niveis === null : texto?.escrita !== true,
         correcao: corrigida === undefined ? null : { niveis: corrigida.niveis, devolutiva: corrigida.devolutiva, corrigidaPor: quemCorrigiu(nomes, corrigida.corrigidaPor) },
       }
     })
@@ -440,7 +443,7 @@ export class MinhaAtividadeService {
     const anuladas = new Set(anuladasDaAplicacao)
     const habilidades = habilidadesDaAtividade(questoes)
     // As discursivas na última versão **aprovada** (RF17): o texto dele, a rubrica, o nível de cada critério e a devolutiva, assinados por quem corrigiu. Nenhum total, soma, média nem percentual (D46, D55).
-    const discursivasDoAluno = discursivas === undefined ? undefined : await this.#discursivas(id, questoes.length, discursivas, atividades)
+    const discursivasDoAluno = discursivas === undefined ? undefined : await this.#discursivas(id, diagnostico.modo === 'papel_foto', questoes.length, discursivas, atividades)
     return meuDiagnosticoResponseSchema.parse({
       atividadeAplicadaId: id,
       titulo: diagnostico.titulo,

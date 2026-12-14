@@ -112,7 +112,7 @@ O teste é efetivo: com a cláusula de escola tirada do repository do lançament
 | Trava | Ordem forçada | Mutação que o deixa vermelho |
 |---|---|---|
 | Lançamento × aprovação | com tudo lançado, a aprovação segura a aplicação; o lançamento chega depois e recebe `CONFLITO`; na ordem inversa, a aprovação leva a versão lançada | o lançamento travar a aplicação em `for share` |
-| Aprovação × lançamento que falta | o lançamento da última pendente segura a trava; a aprovação chega depois e passa, vendo zero | conferir pendentes antes da trava |
+| Aprovação × lançamento que falta | o lançamento da última pendente segura a trava; a aprovação chega depois, passa pela conferência vendo zero e responde `CONFLITO`, porque o que o professor leu mudou (D56); lida de novo, aprova | conferir pendentes antes da trava |
 | Lançamento duplo | dois `PUT` do mesmo aluno e número, o primeiro segurando a trava: uma pendente, com a devolutiva do segundo | insert da versão seguinte no lugar do upsert |
 | Presença × encerrar | o encerrar segura a aplicação; o "Marcar presente" chega depois e recebe o `404` (encerrada); na ordem inversa, o aluno entra no lote | conferir o estado antes da trava |
 | Reabrir no papel × reabrir | as duas reaberturas de alunos diferentes, uma segurando a trava: um lote substituto só | criar lote sem olhar o pendente |

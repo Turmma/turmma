@@ -16,11 +16,12 @@ import {
 } from '@educa/shared'
 import { nomeDoArquivoDoPdf } from '../../artefato/pdf-do-artefato.js'
 import { AtividadeAplicadaRepository } from '../atividade-aplicada/atividade-aplicada.repository.js'
+import { CorrecaoRepository } from '../correcao/correcao.repository.js'
 import { readOrdem, type OrdemDaProva } from '../minha-atividade/ordem-da-prova.js'
 import { cederOEventLoop, generateCadernosEmPdf, type AlunoDoCaderno, type Ceder, type CadernosGerados, type ProvaDosCadernos } from './cadernos-em-pdf.js'
 import { novoCodigoDaFolha } from './codigo-da-folha.js'
 import { discursivasParaImprimir, generateDiscursivasEmPdf } from './discursivas-em-pdf.js'
-import { FolhasRepository } from './folhas.repository.js'
+import { FolhasRepository, type AlunoDaLista, type AplicacaoDaLista } from './folhas.repository.js'
 import { ESPERA_DO_PDF_OCUPADO_SEGUNDOS, type LimiteDoPdf } from './limite-do-pdf.js'
 import { mesmasMarcas, paraAPosicaoDoCaderno, paraANumeracaoOriginal, type MarcaNaPosicao } from './marcas.js'
 import { RespostasDoPapelRepository, type RespostaParaGravar } from './respostas-do-papel.repository.js'
@@ -75,14 +76,28 @@ export class ProvaNoPapelService {
     this.#leituras = opcoes.medidor.createCounter(METRICS.leituraDaFolhaDoPapel, { description: 'Leituras de folha da prova no papel, por escola e resultado' })
   }
 
-  /** `GET …/papel/folhas`: um aluno por linha, com a situação e as contagens (RF14). Serve a prova aberta e a encerrada. */
+  /** `GET …/papel/folhas`: um aluno por linha, com a situação e as contagens (RF14). Serve a prova aberta e a encerrada; a encerrada com discursiva traz, por aluno do lote, quantas já foram lançadas. */
   async folhas(aplicacaoId: string): Promise<FolhasResponse> {
     const folhas = new FolhasRepository(this.banco)
     const aplicacao = await folhas.aplicacao(aplicacaoId)
     if (aplicacao === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
-    const alunos = await folhas.lista(aplicacaoId, aplicacao.turmaId)
+    const alunos = await this.#comAsLancadas(aplicacao, await folhas.lista(aplicacaoId, aplicacao.turmaId))
     const quantos = (situacao: SituacaoDaFolha): number => alunos.filter((aluno) => aluno.situacao === situacao).length
     return folhasResponseSchema.parse({ questoes: aplicacao.questoes, alunos, contagens: { alunos: alunos.length, lidas: quantos('lida'), manuais: quantos('manual'), faltam: quantos('falta'), semFolha: quantos('sem_folha') } })
+  }
+
+  /**
+   * As `discursivas { lancadas, total }` de cada aluno do lote (assistente-e-papel-na-discursiva; Tech Spec §4), só na prova **encerrada** com discursiva. Do lote é quem tem tentativa (lido ou lançado à mão, inclusive o "Marcar presente"),
+   * como no lançamento; quem faltou e quem está sem folha não a têm. **A conta do que falta é a do Aprovar** (`CorrecaoRepository.pendentesNoPapel`), e não outra.
+   */
+  async #comAsLancadas(aplicacao: AplicacaoDaLista, alunos: AlunoDaLista[]): Promise<(AlunoDaLista & { discursivas?: { lancadas: number; total: number } })[]> {
+    if (aplicacao.estado !== 'encerrada' || aplicacao.discursivas === 0) return alunos
+    const doLote = new Set(alunos.filter(({ situacao }) => situacao === 'lida' || situacao === 'manual').map(({ alunoId }) => alunoId))
+    const numeros = Array.from({ length: aplicacao.discursivas }, (_, indice) => aplicacao.questoes + indice + 1)
+    const pendentes = await new CorrecaoRepository(this.banco).pendentesNoPapel(aplicacao.id, [...doLote], numeros)
+    const faltamPorAluno = new Map<string, number>()
+    for (const { alunoId } of pendentes) faltamPorAluno.set(alunoId, (faltamPorAluno.get(alunoId) ?? 0) + 1)
+    return alunos.map((aluno) => (doLote.has(aluno.alunoId) ? { ...aluno, discursivas: { lancadas: numeros.length - (faltamPorAluno.get(aluno.alunoId) ?? 0), total: numeros.length } } : aluno))
   }
 
   /**

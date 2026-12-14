@@ -5791,6 +5791,11 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (assistente-e-papel-na-discursiva 7.0, `conformidade-reviewer` 2ª, 13/12/2026) **A guarda `tools/guardas/discursiva-fora-da-ia.ts` só olha `import` ao procurar IA na pasta da prova no papel** (`importacaoDaIa`): `export … from`, `import()` e `require` de IA passam, e a prova no papel é sem IA (D83). Estender a busca ou declarar no "limite declarado" da guarda.
 - [ ] (assistente-e-papel-na-discursiva 7.0, `privacy-guardian` 2ª, 13/12/2026) **Teste que prove o que o comentário da `cega` afirma** (`correcao-discursiva.service.ts`, `corrigir`): só se reabre com o lote aprovado, e aí nenhuma resposta está sem correção.
 
+## Da assistente-e-papel-na-discursiva, tarefa 8.0, fora dela
+
+- [ ] (assistente-e-papel-na-discursiva 8.0, `conformidade-reviewer` 1ª, 14/12/2026) **Trava no bloco da volta da F6f que recuse rodar se houver escola que não seja sintética** (`docs/runbook.md`, "Voltar o código depois da F6f"), antes do piloto de 2027 (D84). Muda o comportamento do bloco e pede um jeito de reconhecer a escola sintética; hoje só o texto do procedimento proíbe.
+- [ ] (assistente-e-papel-na-discursiva 8.0, `infra-guardian` e `revisor-geral` 2ª, 14/12/2026) **O `mockRestore` do espião em `aprovar-no-papel.int.test.ts`** (caso do `meu-diagnostico` no papel) **só roda se o `expect` passar:** usar `try/finally` ou `vi.restoreAllMocks()` num `afterEach`. Na próxima tarefa que tocar o arquivo.
+
 ## Da correção 2026-12-13-testes-de-tempo-sob-carga, fora dela
 
 - [ ] (testes-de-tempo-sob-carga, `test-engineer`, `revisor-geral` e `infra-guardian` 1ª, 13/12/2026) **Subir o `engines` do `package.json` para `>=22.19.0`** (hoje `>=22.18.0`): `process.threadCpuUsage` só existe a partir de 22.19, e o `synthetic.sandbox.ts` do worker e o `pdf-do-artefato.test.ts` dependem dele. Tarefa própria.
