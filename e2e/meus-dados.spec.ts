@@ -99,8 +99,19 @@ async function montarEscola(): Promise<Cenario> {
 /** O aluno, por Eu (X4, 2.0): a linha Privacidade, no miolo da tela, e não mais o rodapé da lateral. Só leva até lá, sem esperar o conteúdo. */
 async function irAPrivacidadeDoAluno(page: Page, hasTouch: boolean): Promise<void> {
   await irPelaNavegacao(page, 'Eu', hasTouch)
-  await activate(principal(page).getByRole('link', { name: 'Privacidade', exact: true }), hasTouch)
+  await tocarEmPrivacidade(page, hasTouch)
   await expect(page).toHaveURL(/\/aluno\/privacidade$/, { timeout: SIGN_IN_TIMEOUT_MS })
+}
+
+/**
+ * A linha "Privacidade" de Eu, só com a tela assentada: "Como estou indo" troca uma linha de "Carregando…" por um bloco mais alto, que desce as
+ * linhas da conta, e o toque que já saiu cai acima delas (esteira de 13/12; o mesmo cuidado de `tamanho-da-letra.spec.ts`).
+ */
+async function tocarEmPrivacidade(page: Page, hasTouch: boolean): Promise<void> {
+  const linha = principal(page).getByRole('link', { name: 'Privacidade', exact: true })
+  await expect(linha).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+  await expect(principal(page).getByText(/^Carregando/)).toHaveCount(0, { timeout: SIGN_IN_TIMEOUT_MS })
+  await activate(linha, hasTouch)
 }
 
 /** O aluno, por Eu: a linha Privacidade, e a seção "Meus dados" dentro dela. */
@@ -365,7 +376,7 @@ test.describe('Meus dados: no trilho da lateral', () => {
     await expect(eu).toBeVisible()
     expect((await eu.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(ALVO_DE_TOQUE_PRINCIPAL_PX)
     await activate(eu, hasTouch)
-    await activate(principal(page).getByRole('link', { name: 'Privacidade', exact: true }), hasTouch)
+    await tocarEmPrivacidade(page, hasTouch)
     await expect(page).toHaveURL(/\/aluno\/privacidade$/, { timeout: SIGN_IN_TIMEOUT_MS })
 
     // A mesma aba, a professora: o trilho guardado a recebe com o link do menu da pessoa.

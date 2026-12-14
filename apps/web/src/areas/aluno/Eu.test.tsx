@@ -108,6 +108,10 @@ describe('Eu', () => {
 
     const rotulos = (await screen.findAllByRole('status')).map((status) => status.textContent)
     expect(rotulos).toEqual(expect.arrayContaining(['Carregando a sua turma…', ROTULO_DO_CARREGANDO]))
+    // O carregando da turma fica na linha de apoio do título, e não no miolo: um bloco que some de lá sobe as linhas da conta.
+    const daTurma = screen.getByText('Carregando a sua turma…')
+    expect(daTurma.closest('header')).not.toBeNull()
+    expect(screen.getByRole('region', { name: 'Eu' }).contains(daTurma)).toBe(false)
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Eu')
     expect(screen.queryByText(SEM_TURMA_NO_ANO)).toBeNull()
     expect(screen.queryByText(TITULO_DO_VAZIO)).toBeNull()
@@ -125,6 +129,8 @@ describe('Eu', () => {
     expect(principal.textContent).toContain('Escola sintética')
     expect(principal.textContent).toContain('7º ano do Ensino Fundamental')
     expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull()
+    // A região de status é do carregando: com a turma na linha de apoio, ela não fica para trás.
+    expect(turmaNoCabecalho().closest('[role="status"]')).toBeNull()
     const { sair } = conferirAsLinhas()
     const titulos = screen.getAllByRole('heading', { level: 2 }).map((titulo) => titulo.textContent)
     expect(titulos).toEqual(['Como estou indo'])
@@ -172,6 +178,10 @@ describe('Eu', () => {
     expect(await screen.findByRole('alert')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy()
     expect(screen.queryByText(SEM_TURMA_NO_ANO)).toBeNull()
+    // No erro a linha de apoio não existe: o que há a dizer está no miolo.
+    const cabecalho = screen.getByRole('heading', { level: 1 }).closest('header')
+    expect(cabecalho, 'o cabeçalho de Eu').not.toBeNull()
+    expect(cabecalho?.querySelector('p')).toBeNull()
     conferirAsLinhas()
   })
 

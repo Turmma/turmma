@@ -24,8 +24,11 @@ interface PageProps {
    * as ações ao lado do título, é o mesmo em tela de objeto e em aba.
    */
   readonly objeto?: boolean
-  /** Uma linha de apoio embaixo do título. Sem texto (`undefined`), a tela não a desenha: a turma ainda não lida não tem série. */
-  readonly descricao?: string | undefined
+  /**
+   * Uma linha de apoio embaixo do título: texto, ou um elemento quando a tela precisa de `role` ou de altura nele (o carregando de Eu do aluno). Só o
+   * `undefined` não desenha o parágrafo; `null` e texto vazio o desenham vazio.
+   */
+  readonly descricao?: ReactNode
   /** Os controles da tela, à direita do título: a ação cheia, abas, filtros e busca. */
   readonly acoes?: ReactNode
   /** O que vem antes do título: o "Voltar" da tela de objeto. */
