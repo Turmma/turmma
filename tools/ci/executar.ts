@@ -9,12 +9,15 @@ export interface Etapa {
   argumentos: readonly string[]
   /** Variáveis de ambiente desta etapa, por cima das do processo: o build da web que leva a galeria das peças. */
   ambiente?: Readonly<Record<string, string>>
+  /** Roda no lugar do `spawn` de `comando` e devolve o código de saída: o `up` do compose, que se repete (`etapaCompose`). */
+  rodar?: () => Promise<number>
   /** Chamado quando a etapa termina, verde ou vermelha, com a duração dela: é por aqui que o e2e mede os testes. */
   aoTerminar?: (codigo: number, duracaoMs: number) => void
 }
 
 export function rodarEtapa(etapa: Etapa): Promise<number> {
   process.stdout.write(`\n▶ ${etapa.nome}\n`)
+  if (etapa.rodar !== undefined) return etapa.rodar()
   return new Promise((resolver) => {
     const processo = spawn(etapa.comando, etapa.argumentos, { cwd: raizRepositorio, stdio: 'inherit', ...(etapa.ambiente === undefined ? {} : { env: { ...process.env, ...etapa.ambiente } }) })
     processo.on('error', () => resolver(127))

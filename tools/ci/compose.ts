@@ -1,7 +1,9 @@
+import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { parseEnv } from 'node:util'
 import { parse } from 'yaml'
+import { subirComODaemonDeVolta, type ResultadoComando } from './daemon-perdido.ts'
 import { executarEtapas, raizRepositorio, type Etapa } from './executar.ts'
 
 /**
@@ -133,7 +135,29 @@ gravarAmbienteDerivado(AMBIENTE_DE_TESTE)
 export const SERVICOS_INFRA = ['postgres', 'redis-fila', 'redis-cache', 'storage', 'oidc-falso'] as const
 
 export function etapaCompose(nome: string, ...argumentos: string[]): Etapa {
-  return { nome, comando: 'docker', argumentos: [...ARGUMENTOS_COMPOSE, ...argumentos] }
+  const etapa: Etapa = { nome, comando: 'docker', argumentos: [...ARGUMENTOS_COMPOSE, ...argumentos] }
+  if (argumentos[0] !== 'up') return etapa
+  return { ...etapa, rodar: async () => (await subirComODaemonDeVolta(argumentos, composeNoLog)).codigo }
+}
+
+/**
+ * O `docker compose` de uma etapa `up`: a saída segue para o log na hora, como nas outras etapas, e fica guardada para a
+ * regra do daemon perdido ler (execução 49249627180: o `up --build` do job de e2e caiu com o EOF antes do Playwright).
+ */
+function composeNoLog(...argumentos: string[]): Promise<ResultadoComando> {
+  return new Promise((resolver) => {
+    const processo = spawn('docker', [...ARGUMENTOS_COMPOSE, ...argumentos], { cwd: raizRepositorio, stdio: ['inherit', 'pipe', 'pipe'] })
+    let saida = ''
+    const repassar = (destino: NodeJS.WriteStream) => (parte: Buffer) => {
+      saida += parte.toString()
+      destino.write(parte)
+    }
+    processo.stdout.on('data', repassar(process.stdout))
+    processo.stderr.on('data', repassar(process.stderr))
+    processo.on('error', () => resolver({ codigo: 127, saida }))
+    // Morto por sinal também é falha: `code` nulo não pode virar sucesso.
+    processo.on('close', (codigo) => resolver({ codigo: codigo ?? 1, saida }))
+  })
 }
 
 /**

@@ -206,9 +206,16 @@ O que trava o projeto e não se resolve programando. Vários têm prazo externo.
 
 ## Infra e operação
 
-- [ ] (infra-compose-build-eof, infra-guardian, 1ª, 14/12/2026) **Reinício do daemon do Docker fora de um `up` por `composeAssincronoOuFalha` continua sem
-      cobertura** (no meio de um caso, entre dois arquivos, no `recriarDoZero`): "pôr `restart` nos serviços do compose de teste, ou religar a infra no `globalSetup` de
+- [ ] (infra-compose-build-eof, infra-guardian, 1ª, 14/12/2026) **Reinício do daemon do Docker fora de um `up` por `composeAssincronoOuFalha` ou por etapa da
+      esteira (`etapaCompose`) continua sem cobertura** (no meio de um caso, entre dois arquivos, no `recriarDoZero`, durante o Playwright): "pôr `restart` nos serviços do compose de teste, ou religar a infra no `globalSetup` de
       cada arquivo" (dono: Implementador, se a esteira cair de novo por isso)
+- [ ] (e2e-compose-build-eof, revisor-geral e infra-guardian, 1ª, 14/12/2026) **`Etapa` com `rodar` ignora `comando`, `argumentos` e `ambiente` sem avisar**
+      (`tools/ci/executar.ts`): união no tipo, ou erro em `rodarEtapa`. Hoje nenhuma etapa leva `rodar` e `ambiente` juntos (dono: Implementador, quando uma levar)
+- [ ] (e2e-compose-build-eof, revisor-geral e infra-guardian, 1ª, 14/12/2026) **`composeNoLog` (`tools/ci/compose.ts`) guarda em memória a saída inteira do
+      `up`**: guardar só o fim, ou testar linha a linha (dono: Implementador, se o build ficar verboso)
+- [ ] (e2e-compose-build-eof, revisor-geral, 2ª, 14/12/2026) **O orçamento de tempo da fatia do e2e (`tools/ci/prazo-do-e2e.ts`, `MINUTOS_FIXOS_DO_E2E`)
+      conta uma subida só**, e com o daemon perdido a etapa pode fazer 6 `up --build` e esperar 25 s: queda no fim de um build longo aproxima a fatia do
+      `timeout-minutes` do job (dono: Implementador, ao mexer no orçamento ou se uma fatia estourar depois de repetir a subida)
 - [ ] (reserva-e-avaliacao, 2.0, infra-guardian e test-engineer, 2ª, 22/11/2026) **`apps/api/src/ia/reserva-na-subida.int.test.ts`: `cadastrar('falso-reserva')` usa chave fixa.**
       Se uma rodada interrompida deixar a linha no banco, a seguinte falha no `insert`: apagar a chave antes de gravar, ou `on conflict`. O `afterEach` já a limpa
       quando a rodada termina (dono: Implementador)
