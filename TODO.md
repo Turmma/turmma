@@ -206,6 +206,9 @@ O que trava o projeto e não se resolve programando. Vários têm prazo externo.
 
 ## Infra e operação
 
+- [ ] (infra-compose-build-eof, infra-guardian, 1ª, 14/12/2026) **Reinício do daemon do Docker fora de um `up` por `composeAssincronoOuFalha` continua sem
+      cobertura** (no meio de um caso, entre dois arquivos, no `recriarDoZero`): "pôr `restart` nos serviços do compose de teste, ou religar a infra no `globalSetup` de
+      cada arquivo" (dono: Implementador, se a esteira cair de novo por isso)
 - [ ] (reserva-e-avaliacao, 2.0, infra-guardian e test-engineer, 2ª, 22/11/2026) **`apps/api/src/ia/reserva-na-subida.int.test.ts`: `cadastrar('falso-reserva')` usa chave fixa.**
       Se uma rodada interrompida deixar a linha no banco, a seguinte falha no `insert`: apagar a chave antes de gravar, ou `on conflict`. O `afterEach` já a limpa
       quando a rodada termina (dono: Implementador)
@@ -5791,6 +5794,11 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (assistente-e-papel-na-discursiva 7.0, `conformidade-reviewer` 2ª, 13/12/2026) **A guarda `tools/guardas/discursiva-fora-da-ia.ts` só olha `import` ao procurar IA na pasta da prova no papel** (`importacaoDaIa`): `export … from`, `import()` e `require` de IA passam, e a prova no papel é sem IA (D83). Estender a busca ou declarar no "limite declarado" da guarda.
 - [ ] (assistente-e-papel-na-discursiva 7.0, `privacy-guardian` 2ª, 13/12/2026) **Teste que prove o que o comentário da `cega` afirma** (`correcao-discursiva.service.ts`, `corrigir`): só se reabre com o lote aprovado, e aí nenhuma resposta está sem correção.
 
+## Da assistente-e-papel-na-discursiva, tarefa 8.0, fora dela
+
+- [ ] (assistente-e-papel-na-discursiva 8.0, `conformidade-reviewer` 1ª, 14/12/2026) **Trava no bloco da volta da F6f que recuse rodar se houver escola que não seja sintética** (`docs/runbook.md`, "Voltar o código depois da F6f"), antes do piloto de 2027 (D84). Muda o comportamento do bloco e pede um jeito de reconhecer a escola sintética; hoje só o texto do procedimento proíbe.
+- [ ] (assistente-e-papel-na-discursiva 8.0, `infra-guardian` e `revisor-geral` 2ª, 14/12/2026) **O `mockRestore` do espião em `aprovar-no-papel.int.test.ts`** (caso do `meu-diagnostico` no papel) **só roda se o `expect` passar:** usar `try/finally` ou `vi.restoreAllMocks()` num `afterEach`. Na próxima tarefa que tocar o arquivo.
+
 ## Da correção 2026-12-13-testes-de-tempo-sob-carga, fora dela
 
 - [ ] (testes-de-tempo-sob-carga, `test-engineer`, `revisor-geral` e `infra-guardian` 1ª, 13/12/2026) **Subir o `engines` do `package.json` para `>=22.19.0`** (hoje `>=22.18.0`): `process.threadCpuUsage` só existe a partir de 22.19, e o `synthetic.sandbox.ts` do worker e o `pdf-do-artefato.test.ts` dependem dele. Tarefa própria.
@@ -5805,6 +5813,18 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (exposicao-do-lote-retido, `revisor-geral` 1ª, 13/12/2026) **Para o Arquiteto: trocar a linha 256 pelo id da amostra** no `README.md` e no `RETIDOS.json` da pasta, quando alguém autorizado abrir o lote.
 - [ ] (exposicao-do-lote-retido, `conformidade-reviewer` 1ª, 13/12/2026) **Para a retro: tirar `docs/aia/ouro-retido/` das buscas de forma estrutural** (`.ignore`, `.gitattributes` ou hook), em vez de depender de quem busca excluir a pasta.
 
+## Da assistente-e-papel-na-discursiva, tarefa 4.0, fora dela
+
+- [ ] (assistente-e-papel-na-discursiva 4.0, `tenancy-guardian` 1ª, 13/12/2026) **`TrechoSearch.findNaEscola` depende de quem chama já ter conferido o vínculo, e isso só está no comentário.** Hoje há um chamador (`rubrica.command.ts`), que confere antes; no segundo, levar a conferência para dentro ou para o tipo do pedido, com teste de isolamento pela rota dele (`tenancy-guardian` e `test-engineer`, 2ª).
+- [ ] (assistente-e-papel-na-discursiva 4.0, `privacy-guardian` 1ª, 13/12/2026) **Avaliar prazo mais curto que 12 meses para a execução do cartão Rubrica** (`execucao_agente.entrada` leva o enunciado, que pode trazer texto de aluno colado). Muda a retenção; hoje está documentado em `docs/lgpd.md`.
+- [ ] (assistente-e-papel-na-discursiva 4.0, `conformidade-reviewer` 1ª, 13/12/2026) **Registrar o texto curto colado sem marca como risco residual** (AIA) e medir com quantos caracteres a segunda chave passa a valer. A decisão é a declarada (Joaquim, 12/12, Tech Spec §7b).
+- [ ] (assistente-e-papel-na-discursiva 4.0, `conformidade-reviewer` 1ª, 13/12/2026) **Para o Arquiteto: o `fazSozinha` de `conversa_e_ferramentas` diz "a partir do material da escola", e a rubrica do cartão sai do que o professor preencheu** (o material só a situa). O texto é o da `techspec.md` §7b.
+- [ ] (assistente-e-papel-na-discursiva 4.0, `revisor-geral` 1ª, 13/12/2026) **Um ajudante só para ler `tools/ia/amostras/avaliacao-1.json` nos testes** (hoje o `gerar-rubrica.test.ts` e o `ferramentas-rubrica.int.test.ts` leem cada um do seu jeito).
+- [ ] (assistente-e-papel-na-discursiva 4.0, `infra-guardian` 1ª, 13/12/2026) **Pôr o `POST /v1/ferramentas/rubrica/gerar` na fase `sala` do teste de carga** (`infra/scripts/carga.ts`), na próxima medida de carga, antes do piloto (`infra-guardian`, 2ª).
+- [ ] (assistente-e-papel-na-discursiva 4.0, achado do Implementador na rodada 2, 13/12/2026) **A regra da conversa (`PEDE_JULGAMENTO`, em `propor-ferramenta.ts`) não casa o imperativo em que o radical muda:** "aplique a rubrica", "classifique", "confira", "cheque", "identifique os problemas", "marque as falhas" e "destaque os desvios" passam. No cartão, "aplique", "confira" e "classifique" foram cobertos na 4.0; na conversa, a regra é anterior a esta spec e pede amostra de revisão antes de alargar. **Priorizar antes da tarefa 10.0** (a conversa), por pedido de `conformidade-reviewer`, `privacy-guardian` e `revisor-geral` (2ª).
+- [ ] (assistente-e-papel-na-discursiva 4.0, `revisor-geral` e `conformidade-reviewer` 2ª, 13/12/2026) **Para o Arquiteto: `confir\w*` na regra de entrada do cartão também pega "confirmar" e "confirme"**, e o enunciado com texto apontado recebe `422`. Estreitar para `confir(a|am|o)\b` ou registrar o custo na §7b, e medir na próxima amostra de revisão. Erra para o lado da recusa (D55).
+- [ ] (assistente-e-papel-na-discursiva 4.0, `test-engineer` 2ª, 13/12/2026) **Um `it.each` por alternativa de `PEDE_CORRECAO_NO_CARTAO`**, para cada mutação ter nome próprio na saída do portão. Só legibilidade: a mensagem do `expect` já diz o enunciado.
+- [ ] (assistente-e-papel-na-discursiva 4.0, achado do Implementador no commit, 13/12/2026; **Joaquim**, com o Arquiteto) **O cartão Rubrica recusa enunciado legítimo que fala em valor ou pontos:** "Quanto vale x na equação 2x + 4 = 10? Justifique.", "Quantos pontos têm em comum uma reta e uma circunferência?" e "Numa prova que vale de 0 a 10, como se calcula a média ponderada?" respondem `422` com a frase de correção de texto de aluno. Vem do caso 1 da §7b (`PEDE_NOTA` "como hoje", decisão (B) de 13/12). A 14.0 mede a reprovação indevida: levar estes três.
 ## Da correção 2026-12-13-revisoes-simultaneas-sob-carga, fora dela
 
 - [ ] (revisoes-simultaneas-sob-carga, `infra-guardian`, `revisor-geral` e `test-engineer` 2ª, 13/12/2026) **A trava do processo (`comTrava`, `tools/processo/caducidade.ts`) e o teste dela**: fechar a janela entre julgar a trava abandonada e removê-la, conferir o dono antes de soltar, registrar o processo zumbi no limite e tirar do `morto()` a dependência de pid não reaproveitado. A lista, com o revisor de cada uma, está em "Recomendações sem aplicar" de `tasks/correcoes/2026-12-13-revisoes-simultaneas-sob-carga.md`.
@@ -5827,3 +5847,18 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
       o leva ao mesmo beco. A mensagem separada já estava sugerida em `tasks/prd-acesso-e-convites/achados/15_task.md` (dono: Implementador; momento: na próxima tarefa que mexer na ligação da conta)
 - [ ] (`infra-guardian`, 5ª) **Confirmar que o início da ligação da conta segue limitado por usuário e por escola**: "Tentar de novo" na `recusada` leva o aluno de volta ao provedor com mais facilidade
       (dono: Implementador; momento: na próxima tarefa que mexer no ponto de entrada da ligação)
+## Da assistente-e-papel-na-discursiva, tarefa 9.0, fora dela
+
+- [ ] (assistente-e-papel-na-discursiva 9.0, `frontend-reviewer` 1ª, 14/12/2026) **O menu "Ferramenta" da caixa esconde Atividade e Rubrica a 1366 px sem indicar a rolagem.**
+- [ ] (assistente-e-papel-na-discursiva 9.0, `frontend-reviewer` e `privacy-guardian` 1ª, 14/12/2026) **A aba Atividades mostrou "5 de 4 alunos enviaram"** na vitrine (fora do diff): conferir se é o dado da vitrine ou a contagem.
+- [ ] (assistente-e-papel-na-discursiva 9.0, `frontend-reviewer` 1ª, 14/12/2026) **Criados (798 px) e a conversa com o cartão de Adaptação (864 px) rolam a 1366 × 768** (fora do diff).
+- [ ] (assistente-e-papel-na-discursiva 9.0, `privacy-guardian` 1ª, 14/12/2026) **Ver se a detecção da 4.0 deve reconhecer texto de aluno colado como enunciado**, junto do "Resto aceito" da correção `d55-recusa-rubrica` (retro e AIA).
+- [ ] (assistente-e-papel-na-discursiva 9.0, `conformidade-reviewer` 1ª, 14/12/2026) **Marca de IA na linha de Criados** (retro: vale para todo artefato).
+- [ ] (assistente-e-papel-na-discursiva 9.0, `conformidade-reviewer` 1ª, 14/12/2026) **Nível de rubrica em número fica perto de pontuação:** a tarefa que mostrar a rubrica na correção dá atenção a isso. A dica do cartão fica como está.
+- [ ] (assistente-e-papel-na-discursiva 9.0, `conformidade-reviewer` 1ª, 14/12/2026) **Na validação da funcionalidade, conferir de ponta a ponta uma recusa real do servidor para o pedido de juízo** no cartão Rubrica.
+- [ ] (assistente-e-papel-na-discursiva 9.0, `infra-guardian` 1ª, 14/12/2026) **"Pedir de novo" esperar o `Retry-After` do `429`:** é o componente comum a todas as ferramentas e muda o comportamento.
+- [ ] (assistente-e-papel-na-discursiva 9.0, `infra-guardian` 1ª, 14/12/2026) **`repetir` sorteia `chaveEnvio` nova depois de falha de rede** (retro): código anterior à tarefa, em `apps/web/src/api/execucoes.ts`.
+- [ ] (assistente-e-papel-na-discursiva 9.0, `revisor-geral` 2ª, 14/12/2026) **O comentário de `dizSemPagina`, em `artefatos/EditorDeDiscursivas.tsx`, ainda descreve o critério antigo** ("Um modelo escreveu o documento…"): a frase sai só no artefato do cartão Rubrica gerado.
+- [ ] (assistente-e-papel-na-discursiva 9.0, `conformidade-reviewer`, `infra-guardian` e `test-engineer` 2ª, 14/12/2026) **Marca de origem em cada discursiva**, para a auditoria e a frase "Rubrica sem página do material" valerem por questão. Quando o conteúdo guardar a origem, rever `isSoRubrica`, com o teste que fixe.
+- [ ] (assistente-e-papel-na-discursiva 9.0, `infra-guardian`, `revisor-geral` e `test-engineer` 2ª, 14/12/2026) **Em `e2e/professor-ferramentas.spec.ts`, a marca `data-202-lido` depende de `Response.prototype.json`:** dizer isso no comentário, ou trocar por um marcador que a tela exponha.
+- [ ] (assistente-e-papel-na-discursiva 9.0, `frontend-reviewer` 2ª, 14/12/2026) **No celular, a caixa de pedido presa (desligada com o cartão no formulário) e a barra de baixo deixam cerca de 400 dos 800 px para o cartão Rubrica:** encolher a caixa nesse estado.

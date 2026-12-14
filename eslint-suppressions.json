@@ -604,9 +604,6 @@
   },
   "apps/web/src/components/ui/ai/SchemaForm.tsx": {
     "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
       "count": 1
     }
   },

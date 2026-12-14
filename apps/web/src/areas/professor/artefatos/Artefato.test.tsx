@@ -188,7 +188,7 @@ describe('o documento: os quatro estados', () => {
     instalar(rede, { artefatos: [atividade(1)] })
     montar(id(1))
     expect(await screen.findByRole('heading', { level: 1, name: 'Atividade 1' })).toBeTruthy()
-    expect(screen.getByText(/Atividade objetiva · 7ºA · Química · gerado em/)).toBeTruthy()
+    expect(screen.getByText(/Atividade · 7ºA · Química · gerado em/)).toBeTruthy()
     expect(screen.getByText('Assistente · conversa e ferramentas')).toBeTruthy()
     const folha = await screen.findByRole('article', { name: 'Atividade 1' })
     expect(within(folha).getByText(ENUNCIADO)).toBeTruthy()
@@ -523,5 +523,63 @@ describe('o documento: renomear', () => {
     await waitFor(() => expect(screen.queryByLabelText('Novo título')).toBeNull())
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Renomear' })))
     expect(rede.chamadas.filter((chamada) => chamada.metodo === 'PATCH')).toHaveLength(1)
+  })
+})
+
+/** O que o cartão Rubrica grava (assistente-e-papel-na-discursiva, 9.0; RF2): nenhuma objetiva e uma discursiva, com a página quando o material tinha trecho. */
+describe('a rubrica e a discursiva geradas: o selo, a página citada e a falta dela', () => {
+  const CITACAO = { materialId: MATERIAL, pagina: 87, trecho: 'O reagente limitante é o que se esgota primeiro.' }
+  const RUBRICA = { criterios: [{ nome: 'Argumento', niveis: [{ nome: '0', descricao: 'Não argumenta.' }, { nome: '1', descricao: 'Argumenta com clareza.' }] }] }
+  const rubrica = (campos: Record<string, unknown> = {}, artefato: Record<string, unknown> = {}) =>
+    atividade(1, {
+      titulo: 'Questão discursiva de Química',
+      conteudo: {
+        tipo: 'atividade_objetiva',
+        titulo: 'Questão discursiva de Química',
+        questoes: [],
+        discursivas: [{ formato: 'discursiva', enunciado: 'Explique o que é o reagente limitante.', habilidade: null, limiteDeCaracteres: 800, rubrica: RUBRICA, ...campos }],
+      },
+      secoesDasQuestoes: [],
+      ...artefato,
+    })
+  const semFontes = { fontes: [] }
+  const discursivaLida = () => document.querySelector('[data-discursiva="1"]') as HTMLElement
+
+  it('com página: a assinatura da IA com o selo, a página citada ao lado do enunciado e nas fontes, sem a frase da falta', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { artefatos: [rubrica({ citacao: CITACAO })] })
+    montar(id(1))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Questão discursiva de Química' })).toBeTruthy()
+    expect(screen.getByText('Assistente · conversa e ferramentas')).toBeTruthy()
+    expect(document.querySelectorAll('[data-selo-ia]').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText(/Atividade · 7ºA · Química · gerado em/)).toBeTruthy()
+    expect(within(discursivaLida()).getByRole('button', { name: /p\. 87/ })).toBeTruthy()
+    expect(within(discursivaLida()).getByText(`Página 87 · ${TITULO_DO_MATERIAL}`)).toBeTruthy()
+    expect(screen.queryByText('Rubrica sem página do material')).toBeNull()
+    expect(document.body.textContent).toContain(TITULO_DO_MATERIAL)
+    // D55, D46: o documento da rubrica não fala em nota, conceito nem pontuação.
+    expect(document.body.textContent).not.toMatch(/\bnotas?\b|\bconceitos?\b|pontuaç|\b\d+\s+pontos?\b/i)
+  })
+
+  it('gerada sem trecho do material: diz "Rubrica sem página do material", e nenhuma página aparece', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { artefatos: [rubrica({}, semFontes)] })
+    montar(id(1))
+    await screen.findByRole('heading', { level: 1, name: 'Questão discursiva de Química' })
+    expect(within(discursivaLida()).getByText('Rubrica sem página do material')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /p\. \d/ })).toBeNull()
+    expect(discursivaLida().textContent).not.toContain('Página')
+    expect(screen.getByText('Assistente · conversa e ferramentas')).toBeTruthy()
+  })
+
+  it('a escrita à mão não tem página para faltar: nem a frase, nem o selo da IA', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { artefatos: [rubrica({}, { ...semFontes, escritoAMao: true })] })
+    montar(id(1))
+    await screen.findByRole('heading', { level: 1, name: 'Questão discursiva de Química' })
+    expect(discursivaLida()).not.toBeNull()
+    expect(screen.queryByText('Rubrica sem página do material')).toBeNull()
+    expect(screen.queryByText('Assistente · conversa e ferramentas')).toBeNull()
+    expect(document.querySelectorAll('[data-selo-ia]')).toHaveLength(0)
   })
 })

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { atividadeSintetica, versaoAdaptada } from './support/assistente.ts'
 import { conferirAssinaturas } from './support/avatar.ts'
 import { caixa } from './support/professor-flow.ts'
+import { entrarEmCriados } from './support/professor/criados.ts'
 import { activate, entrar, irPara, SCREEN_TIMEOUT_MS } from './support/professor/scenario.ts'
 import { esperarSino, listaDoSino } from './support/professor/sino.ts'
 import { horizontalOverflow, seriousViolations } from './support/checks.ts'
@@ -30,8 +31,9 @@ test.describe('a Home (11.5)', () => {
     await expect(page).toHaveURL(/\/professor\/turmas$/)
   })
 
-  test('com dado: o Assistente se apresenta e a caixa tem a turma e os três atalhos, sem o menu "Ferramenta" nem "Esperando você"', async ({ page, hasTouch }) => {
-    const { turmaId, turmaNome, disciplinaId } = await entrar(page, hasTouch)
+  test('com dado: o Assistente se apresenta e a caixa tem a turma e os quatro atalhos, sem o menu "Ferramenta" nem "Esperando você"', async ({ page }) => {
+    // A entrada é pela API: o assunto é o que a Home mostra, e a entrada pela tela é dos outros casos deste arquivo.
+    const { turmaId, turmaNome, disciplinaId } = await entrarEmCriados(page, { endereco: '/professor/nova-conversa', semMedirACarga: true })
 
     // A saudação pela hora, com o primeiro nome, e o Assistente com a função e o selo "IA" no mesmo bloco.
     const principal = page.getByRole('main')
@@ -44,9 +46,9 @@ test.describe('a Home (11.5)', () => {
     await expect(page.getByLabel('Turma e disciplina').locator('option')).toHaveText([`${turmaNome} · Química`])
     await expect(principal).toContainText('O Assistente é uma IA e pode errar · Nada chega à turma sem você aprovar')
 
-    // Os atalhos são as três ferramentas que existem, e a caixa não tem mais o menu "Ferramenta".
+    // Os atalhos são as quatro ferramentas que existem, e a caixa não tem mais o menu "Ferramenta".
     const atalhos = principal.getByRole('group', { name: 'Atalhos de ferramenta' })
-    await expect(atalhos.getByRole('button')).toHaveText([/^Plano de aula/, /^Adaptação/, /^Atividade objetiva/])
+    await expect(atalhos.getByRole('button')).toHaveText([/^Plano de aula/, /^Adaptação/, /^Atividade/, /^Rubrica/])
     await expect(atalhos.getByRole('link', { name: 'Ferramentas' })).toHaveAttribute('href', '/professor/ferramentas')
     await expect(page.getByRole('button', { name: 'Ferramenta', exact: true })).toHaveCount(0)
     await expect(principal.getByRole('heading', { name: 'Esperando você' })).toHaveCount(0)
@@ -69,9 +71,9 @@ test.describe('a Home (11.5)', () => {
   })
 
   test('o atalho da atividade abre o cartão na conversa com o texto da caixa como tema', async ({ page, hasTouch }) => {
-    const { api, turmaNome } = await entrar(page, hasTouch)
+    const { api, turmaNome } = await entrarEmCriados(page, { endereco: '/professor/nova-conversa', semMedirACarga: true })
     await caixa(page).fill('Equilíbrio químico')
-    await activate(page.getByRole('group', { name: 'Atalhos de ferramenta' }).getByRole('button', { name: /^Atividade objetiva/ }), hasTouch)
+    await activate(page.getByRole('group', { name: 'Atalhos de ferramenta' }).getByRole('button', { name: /^Atividade/ }), hasTouch)
     await expect(page).toHaveURL(/\/professor\/conversa$/)
     const cartao = page.locator('[data-cartao-de-ferramenta="atividade_objetiva"]')
     await expect(cartao.getByLabel('Tema')).toHaveValue('Equilíbrio químico', { timeout: SCREEN_TIMEOUT_MS })
@@ -96,13 +98,14 @@ test.describe('a Home (11.5)', () => {
     const fimDosAtalhos = await atalhos.boundingBox()
     expect((fimDosAtalhos?.y ?? 0) + (fimDosAtalhos?.height ?? 0), 'o fim dos atalhos').toBeLessThanOrEqual(janela.height)
     const alvos = await atalhos.locator('button, a').evaluateAll((itens) => itens.map((item) => item.getBoundingClientRect()).map((caixaDoItem) => ({ topo: Math.round(caixaDoItem.top), esquerda: caixaDoItem.left, direita: caixaDoItem.right, altura: caixaDoItem.height })))
-    expect(alvos).toHaveLength(4)
+    // As quatro ferramentas e o link "Ferramentas".
+    expect(alvos).toHaveLength(5)
     for (const alvo of alvos) {
       expect(alvo.esquerda).toBeGreaterThanOrEqual(0)
       expect(alvo.direita).toBeLessThanOrEqual(janela.width)
       expect(alvo.altura).toBeGreaterThanOrEqual(44)
     }
-    // Abaixo de 768 px os quatro não cabem numa linha: quebram em mais de uma, em vez de rolar de lado.
+    // Abaixo de 768 px os cinco não cabem numa linha: quebram em mais de uma, em vez de rolar de lado.
     if (janela.width < 768) expect(new Set(alvos.map((alvo) => alvo.topo)).size, 'linhas dos atalhos').toBeGreaterThan(1)
 
     // O espaço de baixo é o dobro do de cima, e a tela não rola no computador.

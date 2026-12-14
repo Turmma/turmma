@@ -409,18 +409,21 @@ export type { ModelAdapter } from './ia/adapter.js'
 export { ESTADOS_DA_EXECUCAO, EXECUCAO_INTERROMPIDA } from './ia/executor.js'
 export type { CodigoDeFalhaDaExecucao, EstadoDaExecucao } from './ia/executor.js'
 export { PRAZO_DA_EXECUCAO_MS, FOLGA_DO_PRAZO_MS } from './ia/prazo-da-execucao.js'
-export { contextoDaTurmaSchema, trechoSchema } from './ia/material.js'
+export { citacaoDaFrase, contextoDaTurmaSchema, fraseMaisProxima, frasesDoMaterial, trechoSchema } from './ia/material.js'
 export type { ContextoDaTurma, Trecho } from './ia/material.js'
 export { TASK_CATALOG } from './ia/tasks/index.js'
 export { adaptarAtividade, adaptacaoInputSchema, tituloDaVersaoAdaptada } from './ia/tasks/adaptar-atividade.js'
 export type { AdaptacaoInput } from './ia/tasks/adaptar-atividade.js'
 export { atividadeObjetivaInputSchema, gerarAtividadeObjetiva } from './ia/tasks/gerar-atividade-objetiva.js'
 export type { AtividadeObjetivaInput } from './ia/tasks/gerar-atividade-objetiva.js'
+export { gerarRubrica, MAXIMO_DE_TRECHOS_DA_RUBRICA, rubricaInputSchema } from './ia/tasks/gerar-rubrica.js'
+export type { RubricaInput } from './ia/tasks/gerar-rubrica.js'
 export { planoDeAulaInputSchema, gerarPlanoDeAula } from './ia/tasks/gerar-plano-de-aula.js'
 export type { PlanoDeAulaInput } from './ia/tasks/gerar-plano-de-aula.js'
 export {
   atribuiNotaOuConceito,
   conversaPedeJulgamentoDeTextoDeAluno,
+  enunciadoPedeJuizo,
   assistenteInputSchema,
   propostaDoAssistenteSchema,
   assistenteOutputSchema,

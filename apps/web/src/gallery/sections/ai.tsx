@@ -48,13 +48,13 @@ const TEXTO_DO_MODELO =
  */
 const FERRAMENTAS = [
   { id: 'conversa', rotulo: 'Só conversar', descricao: 'Responde aqui, sem salvar nada', icone: MessageSquare },
-  { id: 'atividade_objetiva', rotulo: 'Atividade objetiva', descricao: 'Questões com a página de cada uma', icone: LayoutGrid },
+  { id: 'atividade_objetiva', rotulo: 'Atividade', descricao: 'Questões com a página de cada uma', icone: LayoutGrid },
   { id: 'plano_de_aula', rotulo: 'Plano de aula', descricao: 'Objetivos, etapas e avaliação', icone: LayoutGrid },
 ]
 
 const ATIVIDADE: DescricaoDeFerramenta = {
   ferramenta: 'atividade_objetiva',
-  nome: 'Atividade objetiva',
+  nome: 'Atividade',
   verbo: 'Gerar atividade',
   campos: [
     { tipo: 'selecao', chave: 'turmaId', rotulo: 'Turma', opcoes: TURMAS, obrigatorio: true },

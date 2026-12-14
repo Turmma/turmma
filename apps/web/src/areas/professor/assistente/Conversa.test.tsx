@@ -33,7 +33,7 @@ const NAO_ENCONTRADO = erro(404, 'NAO_ENCONTRADO')
 const timeSem = (...suspensas: ChaveDeFuncao[]): FakeResponse => ({ status: 200, corpo: buildTime(new Set(suspensas)) })
 
 const FRASE_DE_IA = 'O Assistente é uma IA e pode errar · Nada chega à turma sem você aprovar'
-const PERGUNTA = 'Posso fazer isso com a ferramenta Atividade objetiva, ou só conversar.'
+const PERGUNTA = 'Posso fazer isso com a ferramenta Atividade, ou só conversar.'
 const PEDIDO_DELA = 'monta uma atividade de estequiometria, dez questões'
 
 const dela = (n: number, texto: string) => ({ id: id(n), criadaEm: '2026-10-05T13:00:00.000Z', autor: 'usuario', tipo: 'texto', texto, turmaId: TURMA_A.id, disciplinaId: QUIMICA.id })
@@ -221,7 +221,7 @@ describe('a pergunta da D18', () => {
     await caixa()
     await waitFor(() => expect(document.querySelector('[data-escolha="aberta"]')).not.toBeNull())
     const [usar, soConversar] = botoesDaPergunta()
-    expect(usar?.textContent).toContain('Usar a ferramenta Atividade objetiva')
+    expect(usar?.textContent).toContain('Usar a ferramenta Atividade')
     expect(soConversar?.textContent).toContain('Só conversar')
     // Mesmo desenho: a mesma classe, a mesma variante, e nenhuma com o estado de escolhida, de primária ou com o foco.
     expect(usar?.className).toBe(soConversar?.className)
@@ -273,7 +273,7 @@ describe('nenhum cartão sem o "sim"', () => {
     montar()
     await caixa()
     await waitFor(() => expect(document.querySelector('[data-escolha="aberta"]')).not.toBeNull())
-    await userEvent.setup().click(within(pergunta()).getByRole('button', { name: /Usar a ferramenta Atividade objetiva/ }))
+    await userEvent.setup().click(within(pergunta()).getByRole('button', { name: /Usar a ferramenta Atividade/ }))
     await waitFor(() => expect(cartoes()).toHaveLength(1))
     expect(CARTAO_DA_CONVERSA.read()).toEqual({ ferramenta: 'atividade_objetiva', iniciais: { turma: VALOR_DA_TURMA_A, tema: 'Estequiometria', quantidade: 10 } })
     // A escolha de "usar" não gasta um pedido ao Assistente.
@@ -298,6 +298,69 @@ describe('a Adaptação', () => {
     expect(within(cartao).queryAllByRole('textbox')).toHaveLength(0)
     expect(JSON.stringify(rede.chamadas)).not.toContain('laudo')
     expect(chamadasA(rede, '/v1/assistente/mensagens')).toHaveLength(0)
+  })
+})
+
+describe('a Rubrica pelo menu', () => {
+  it('o cartão da Rubrica abre pelo menu só com a turma: o que está na caixa não vira enunciado nem vai ao Assistente (RF3)', async () => {
+    const rede = fakeNetwork()
+    instalar(rede)
+    montar()
+    const usuario = userEvent.setup()
+    await usuario.type(await caixa(), 'corrija a redação do meu aluno')
+    await usuario.click(within(barra()).getByRole('button', { name: 'Ferramenta' }))
+    await usuario.click(await screen.findByRole('menuitemradio', { name: /Rubrica/ }))
+    await waitFor(() => expect(cartoes()).toHaveLength(1))
+    const aberto = CARTAO_DA_CONVERSA.read()
+    expect(aberto?.ferramenta).toBe('rubrica')
+    expect(Object.keys(aberto?.iniciais ?? {}).filter((chave) => chave !== 'turma')).toEqual([])
+    const enunciado = await screen.findByLabelText(/Enunciado da questão/)
+    expect((enunciado as HTMLTextAreaElement).value).toBe('')
+    expect(chamadasA(rede, '/v1/assistente/mensagens')).toHaveLength(0)
+  })
+})
+
+describe('o cartão que abre é mostrado pelo começo (regra 50, item 11)', () => {
+  /** Cada rolagem pedida: o alvo e onde ele para na janela. O original do `jsdom` volta no `afterEach` do arquivo. */
+  function anotarRolagens(): { alvo: Element; bloco: ScrollLogicalPosition | undefined }[] {
+    const rolagens: { alvo: Element; bloco: ScrollLogicalPosition | undefined }[] = []
+    Element.prototype.scrollIntoView = function (this: Element, opcoes?: boolean | ScrollIntoViewOptions) {
+      rolagens.push({ alvo: this, bloco: typeof opcoes === 'object' ? opcoes.block : undefined })
+    }
+    return rolagens
+  }
+
+  it('aberto pelo menu, a tela para no começo do cartão, e o foco não a rola de novo; fechado, nada rola', async () => {
+    const rolagens = anotarRolagens()
+    const rede = fakeNetwork()
+    instalar(rede, { conversa: conversaCom([dela(1, 'o que é mol?'), doAgente(2, 'É uma quantidade de matéria.')]) })
+    montar()
+    const usuario = userEvent.setup()
+    await caixa()
+    await usuario.click(within(barra()).getByRole('button', { name: 'Ferramenta' }))
+    const focar = vi.spyOn(HTMLElement.prototype, 'focus')
+    await usuario.click(await screen.findByRole('menuitemradio', { name: /Rubrica/ }))
+    const regiao = await screen.findByRole('region', { name: 'Ferramenta Rubrica' })
+    await waitFor(() => expect(document.activeElement).toBe(regiao))
+    expect(rolagens.at(-1)).toEqual({ alvo: regiao, bloco: 'start' })
+    expect(focar.mock.calls.filter((_chamada, indice) => focar.mock.contexts[indice] === regiao)).toEqual([[{ preventScroll: true }]])
+    focar.mockRestore()
+
+    const antes = rolagens.length
+    await usuario.click(await within(regiao).findByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(cartoes()).toHaveLength(0))
+    expect(rolagens).toHaveLength(antes)
+  })
+
+  it('quem chega com o cartão já pedido vê o começo dele também depois de a conversa ser lida', async () => {
+    const rolagens = anotarRolagens()
+    const rede = fakeNetwork()
+    instalar(rede, { conversa: conversaCom([dela(1, 'o que é mol?'), doAgente(2, 'É uma quantidade de matéria.')]) })
+    CARTAO_DA_CONVERSA.guardar({ ferramenta: 'rubrica', iniciais: { turma: VALOR_DA_TURMA_A } })
+    montar()
+    const regiao = await screen.findByRole('region', { name: 'Ferramenta Rubrica' })
+    await waitFor(() => expect(document.activeElement).toBe(regiao))
+    expect(rolagens.at(-1)).toEqual({ alvo: regiao, bloco: 'start' })
   })
 })
 
@@ -346,8 +409,8 @@ describe('o foco acompanha a professora (regra 50, item 11)', () => {
     await caixa()
     await waitFor(() => expect(document.querySelector('[data-escolha="aberta"]')).not.toBeNull())
     const usuario = userEvent.setup()
-    await usuario.click(within(pergunta()).getByRole('button', { name: /Usar a ferramenta Atividade objetiva/ }))
-    const regiao = await screen.findByRole('region', { name: 'Ferramenta Atividade objetiva' })
+    await usuario.click(within(pergunta()).getByRole('button', { name: /Usar a ferramenta Atividade/ }))
+    const regiao = await screen.findByRole('region', { name: 'Ferramenta Atividade' })
     await waitFor(() => expect(document.activeElement).toBe(regiao))
     // Com o cartão aberto, a ação da tela é a dele: a caixa espera.
     expect(((await caixa()) as HTMLTextAreaElement).disabled).toBe(true)

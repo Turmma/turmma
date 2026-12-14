@@ -1,4 +1,4 @@
-import { artefato, atividadeAplicada, entrega, requireAnoEmCurso, requireEscolaId, requestSessao, usuario, type Database, type DatabaseTransaction } from '@educa/core'
+import { artefato, atividadeAplicada, entrega, requireAnoEmCurso, requireEscolaId, requestSessao, usuario, type Database, type DatabaseTransaction, type ModoDaAplicacao } from '@educa/core'
 import type { ChaveDeFuncao, EntregasQuery, EstadoDeEntrega, TipoDeEntrega } from '@educa/shared'
 import { and, desc, eq, lt, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
@@ -23,6 +23,8 @@ export interface EntregaLida {
   /** O conteúdo da atividade do lote em número: quantas objetivas e quantas discursivas. Nulos fora do lote de correção de atividade com conteúdo de atividade. */
   readonly objetivasDoLote: number | null
   readonly discursivasDoLote: number | null
+  /** O modo da aplicação do lote, que decide como as pendentes se contam (no papel não há texto). Nulo fora do lote. */
+  readonly modoDoLote: ModoDaAplicacao | null
 }
 
 /** A versão adaptada que acabou de nascer, e que a entrega segura até a aprovação. */
@@ -76,6 +78,7 @@ export class EntregaRepository {
         // Só o tamanho das listas do conteúdo: o enunciado, a rubrica e o texto de ninguém saem daqui (14.0).
         objetivasDoLote: sql<number | null>`case when jsonb_typeof(${artefatoDoLote.conteudo} -> 'questoes') = 'array' then jsonb_array_length(${artefatoDoLote.conteudo} -> 'questoes') end`,
         discursivasDoLote: sql<number | null>`case when jsonb_typeof(${artefatoDoLote.conteudo} -> 'discursivas') = 'array' then jsonb_array_length(${artefatoDoLote.conteudo} -> 'discursivas') end`,
+        modoDoLote: atividadeAplicada.modo,
       })
       .from(entrega)
       .leftJoin(artefato, and(eq(artefato.escolaId, entrega.escolaId), eq(artefato.anoLetivoId, entrega.anoLetivoId), eq(artefato.id, entrega.artefatoId)))

@@ -1495,6 +1495,111 @@ select count(*) from (
 
 **Depois:** registre no `TODO.md` a janela (de quando a quando) e as contagens de antes e de depois, só números.
 
+## Voltar o código depois da F6f (rollback)
+
+*Procedimento, não alerta: não há regra em `infra/grafana/alertas/`. Vale para a volta da versão com a discursiva no papel e o cartão Rubrica (assistente-e-papel-na-discursiva, F6f; Tech Spec, seção 7c, linha "Migration e volta") para a de antes dela. As migrations `0077` e `0078` **ficam**: o
+gatilho da `0077` só acrescenta a conta do papel, e os checks da `0078` aceitam tudo o que o código anterior grava. O que o procedimento prova está em `apps/api/test/volta-da-f6f.int.test.ts`, que roda os três blocos de SQL desta seção.*
+
+**Deploy e volta fora do horário letivo** (regra 80, item 9). **A volta vale só com dado sintético:** o bloco apaga aplicações, respostas, correções e a conversa e os sinais do Tutor daquelas aplicações, em todas as escolas. Com dado real, a saída é o ciclo de vida, auditado, e este bloco não se roda (Tech Spec, seção 7c).
+
+**O que o código anterior faz com o que a F6f deixou.** A `citacao` na discursiva ele não lê. A prova **no papel** com discursiva ele conta com zero pendentes: a tela de Aprovar libera o botão, e o gatilho da `0077` recusa a aprovação enquanto faltar lançamento. A tarefa `gerar_rubrica` em `execucao_agente` e em `consumo_ia` ele não conhece.
+
+**Antes de voltar:**
+
+1. Pare a API (o cartão não agenda outra rubrica) e deixe o `worker-ia` de pé até `select count(*) from execucao_agente where tarefa = 'gerar_rubrica' and estado in ('pendente', 'rodando')` dar 0.
+2. Pare o worker. Se a contagem não zerou (o `worker-ia` parado, ou o provedor fora), pare mesmo assim: o bloco conclui o job e apaga a execução. Um job que sobre no Redis cai numa execução que não existe (`ia.execucao.nao_encontrada` no log), e o modelo não é chamado.
+3. Liste o que vai sair, na entrada do `psql` (`docker compose exec -T postgres psql -U educa -1 -v ON_ERROR_STOP=1`). A lista só tem ids, com **primeiro as aplicações que têm correção aprovada**: são as que o aluno já leu.
+
+```sql
+-- volta-da-f6f: lista, antes do bloco
+with recursive dos_artefatos as (
+  select a.id from artefato a
+   where jsonb_path_exists(a.conteudo, '$.discursivas[*].citacao')
+      or exists (select 1 from execucao_agente e where e.id = a.execucao_id and e.tarefa = 'gerar_rubrica')
+  union
+  select f.id from artefato f join dos_artefatos o on f.origem_id = o.id
+)
+select a.escola_id, a.id as atividade_aplicada_id,
+       exists (select 1 from correcao_discursiva c where c.escola_id = a.escola_id and c.atividade_aplicada_id = a.id and c.aprovada_em is not null) as com_correcao_aprovada
+  from atividade_aplicada a join artefato t on t.id = a.artefato_id and t.escola_id = a.escola_id
+ where a.artefato_id in (select id from dos_artefatos)
+    or (a.modo = 'papel_foto' and jsonb_typeof(t.conteudo -> 'discursivas') = 'array')
+ order by com_correcao_aprovada desc, a.escola_id, a.id;
+```
+
+4. **Só com a API e o worker parados** (passos 1 e 2), rode o bloco, numa transação só (o `do` é um comando e vale inteiro ou nada):
+
+```sql
+-- volta-da-f6f: bloco, antes de subir o código anterior
+-- Age sobre TODAS as escolas do banco (nenhuma cláusula de escola) e apaga o trabalho de alunos e professores: só roda com dado sintético, nunca com escola real.
+do $$
+declare
+  execucoes uuid[];
+  artefatos uuid[];
+  aplicacoes uuid[];
+  entregas uuid[];
+begin
+  select coalesce(array_agg(id), '{}') into execucoes from execucao_agente where tarefa = 'gerar_rubrica';
+  -- Os artefatos com a página citada na discursiva, os de rubrica e os que apontam para eles pela origem (a chave `artefato_origem_*` não deixa apagar a origem com o filho de pé).
+  with recursive dos_artefatos as (
+    select a.id from artefato a
+     where jsonb_path_exists(a.conteudo, '$.discursivas[*].citacao')
+        or a.execucao_id = any (execucoes)
+    union
+    select f.id from artefato f join dos_artefatos o on f.origem_id = o.id
+  )
+  select coalesce(array_agg(id), '{}') into artefatos from dos_artefatos;
+  -- As aplicações deles, online ou no papel, e as **no papel** de qualquer atividade com discursiva (a escrita à mão fica; só a aplicação sai).
+  select coalesce(array_agg(a.id), '{}') into aplicacoes from atividade_aplicada a join artefato t on t.id = a.artefato_id and t.escola_id = a.escola_id
+   where a.artefato_id = any (artefatos)
+      or (a.modo = 'papel_foto' and jsonb_typeof(t.conteudo -> 'discursivas') = 'array');
+  select coalesce(array_agg(id), '{}') into entregas from entrega where atividade_aplicada_id = any (aplicacoes) or artefato_id = any (artefatos);
+  delete from gabarito_corrigido where artefato_id = any (artefatos);
+  delete from tempo_adicional where atividade_aplicada_id = any (aplicacoes);
+  delete from extensao_de_tempo where atividade_aplicada_id = any (aplicacoes);
+  delete from convocado_da_segunda_chamada where atividade_aplicada_id = any (aplicacoes);
+  delete from folha_resposta where atividade_aplicada_id = any (aplicacoes);
+  delete from versao_da_prova where atividade_aplicada_id = any (aplicacoes);
+  -- A tentativa leva em cascata as respostas, as correções (a do lote e a do professor), as saídas da aba e as contestações; a versão aprovada aponta para a validação, e por isso a validação sai depois.
+  delete from tentativa_atividade where atividade_aplicada_id = any (aplicacoes);
+  delete from validacao_do_lote where atividade_aplicada_id = any (aplicacoes);
+  delete from sinal_tutor where atividade_aplicada_id = any (aplicacoes);
+  delete from mensagem_tutor where atividade_aplicada_id = any (aplicacoes);
+  delete from entrega where id = any (entregas);
+  delete from atividade_aplicada where id = any (aplicacoes);
+  delete from artefato where id = any (artefatos);
+  -- O consumo e os jobs saem antes das execuções que eles citam.
+  delete from consumo_ia where tarefa = 'gerar_rubrica';
+  update job_registro set estado = 'concluido', concluido_em = now()
+   where tipo = 'ia.executar' and estado not in ('concluido', 'falhou') and dados ->> 'execucaoId' = any (execucoes::text[]);
+  delete from execucao_agente where id = any (execucoes);
+end
+$$;
+```
+
+A atividade escrita à mão com discursiva, sem página citada, **fica** (o código anterior a aplica online), com as aplicações online dela; só a aplicação no papel sai, com o que os alunos fizeram nela. A atividade só objetiva não é tocada, no papel ou online. A auditoria (`auditoria`) fica como está.
+
+Confira depois, só com contagem; deve dar 0:
+
+```sql
+-- confere-a-volta-da-f6f: contagem, depois do bloco
+select count(*) from (
+  select 1 from atividade_aplicada a join artefato t on t.id = a.artefato_id and t.escola_id = a.escola_id where a.modo = 'papel_foto' and jsonb_typeof(t.conteudo -> 'discursivas') = 'array'
+  union all
+  select 1 from artefato where jsonb_path_exists(conteudo, '$.discursivas[*].citacao')
+  union all
+  select 1 from execucao_agente where tarefa = 'gerar_rubrica'
+  union all
+  select 1 from consumo_ia where tarefa = 'gerar_rubrica'
+) restantes;
+```
+
+**Na volta para a versão nova (roll-forward):** as migrations já estão aplicadas e nada se refaz no banco. O que o bloco apagou não volta: a professora gera ou escreve de novo, aplica de novo e lança de novo.
+
+**Não faça:** rodar o bloco com escola real, ou com a API de pé; apagar só a aplicação no papel e deixar a execução `gerar_rubrica`; desligar o gatilho `correcao_discursiva_aprovada_imutavel` para apagar a versão aprovada (a tentativa apagada primeiro é o caminho).
+
+**Depois:** registre no `TODO.md` a janela (de quando a quando) e as contagens da lista, só números.
+
 ## Voltar o código depois da camada-ia 1.0 (rollback)
 
 *Procedimento, não alerta: não há regra em `infra/grafana/alertas/`. Vale para a volta da versão em que o gateway grava uma linha de `consumo_ia` por chamada enviada, com o custo pelo
@@ -2490,7 +2595,7 @@ O `codigo_falha` de `job_registro` (`TEMPO_ESGOTADO` e os outros) não mudou: é
 
 *Procedimento, não alerta: não há regra em `infra/grafana/alertas/`.* A `0078` (a tarefa da rubrica do cartão, assistente-e-papel-na-discursiva) troca os dois checks de tarefa de `execucao_agente` e cria um em `consumo_ia`, todos `NOT VALID`, sem varrer nenhuma das duas. Cada `ALTER TABLE` pede `ACCESS EXCLUSIVE` por um instante, sob `lock_timeout` de 5 s. Se alguém segurar a tabela, o `migrate` (`packages/core/src/db/migrate.ts`) desfaz a transação inteira: o banco fica como estava, e a versão anterior segue atendendo. Rode o deploy de novo, fora do horário letivo, como na `0067`. Não aplique os `ALTER` à mão nem um por um: entre o `DROP` e o `ADD` a tabela ficaria sem o check.
 
-**Para voltar o código:** não há bloco de SQL a rodar. A versão anterior não conhece a tarefa e nunca a grava, e os checks novos aceitam tudo o que ela grava.
+**Para voltar o código:** se a `0078` falhou, nada foi gravado e não há o que rodar. Com a versão nova já usada, siga "Voltar o código depois da F6f": os checks novos aceitam tudo o que a versão anterior grava, mas ela não conhece a tarefa `gerar_rubrica` que a nova deixou.
 
 ## Como avisar as escolas
 

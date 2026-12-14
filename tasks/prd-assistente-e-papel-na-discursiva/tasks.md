@@ -27,12 +27,12 @@
   - [x] 3.4 A 0078 e o schema Drizzle dos três checks; `TODO.md`; runbook "Se a 0078 falhar no deploy"; `docs/infra.md` §5.3 e §5.4; `docs/lgpd.md` linha 109
   - [x] 3.5 Testes
 
-- [ ] **4.0 — O cartão Rubrica gera pela fila e grava a rubrica como atividade de uma discursiva**
-  - [ ] 4.1 A rota: vínculo, a regra de entrada só no enunciado (`422`), suspensão, `chaveEnvio`
-  - [ ] 4.2 O comando: vínculo de novo, busca na escola sem o recorte de série, o artefato com título sem o enunciado; tira `gerar_rubrica` de …
-  - [ ] 4.3 O `fazSozinha` e o `esperaAprovacao` novos; `docs/agentes.md`; `docs/lgpd.md`, linha 107
-  - [ ] 4.4 A sentinela ganha as duas gerações (rubrica e atividade com discursivas)
-  - [ ] 4.5 Testes
+- [x] **4.0 — O cartão Rubrica gera pela fila e grava a rubrica como atividade de uma discursiva**
+  - [x] 4.1 A rota: vínculo, a regra de entrada só no enunciado (`422`), suspensão, `chaveEnvio`
+  - [x] 4.2 O comando: vínculo de novo, busca na escola sem o recorte de série, o artefato com título sem o enunciado; tira `gerar_rubrica` de …
+  - [x] 4.3 O `fazSozinha` e o `esperaAprovacao` novos; `docs/agentes.md`; `docs/lgpd.md`, linha 107
+  - [x] 4.4 A sentinela ganha as duas gerações (rubrica e atividade com discursivas)
+  - [x] 4.5 Testes
 
 - [x] **5.0 — Aplicar no papel com discursiva e imprimir a folha das discursivas, à parte**
   - [x] 5.1 Aplicar: o papel com discursiva vale; `correcaoCega: true` no papel é `ENTRADA_INVALIDA`, ausente grava `false`; sem objetiva, `versoes = 1`
@@ -53,20 +53,20 @@
   - [x] 7.3 A guarda aceita `prova-no-papel/` importando `atividade/discursiva/`
   - [x] 7.4 Testes
 
-- [ ] **8.0 — Aprovar o papel com as discursivas lançadas, e o aluno lê o resultado**
-  - [ ] 8.1 As pendentes e o `apresentado` com o ramo do papel (§5.4)
-  - [ ] 8.2 `GET …/papel/folhas` com `discursivas { lancadas, total }`, pela mesma função das pendentes
-  - [ ] 8.3 `meu-diagnostico` no papel com `texto` nulo; o arquivo do titular com as versões aprovadas, sem quem corrigiu
-  - [ ] 8.4 `docs/runbook.md`, "Voltar o código depois da F6f": esvaziar os jobs de `gerar_rubrica`, listar (primeiro as aprovadas) e apagar as aplicações do …
-  - [ ] 8.5 `docs/lgpd.md`: as linhas 62 e 64 e a da correção e da resposta (§7)
-  - [ ] 8.6 Testes
+- [x] **8.0 — Aprovar o papel com as discursivas lançadas, e o aluno lê o resultado**
+  - [x] 8.1 As pendentes e o `apresentado` com o ramo do papel (§5.4)
+  - [x] 8.2 `GET …/papel/folhas` com `discursivas { lancadas, total }`, pela mesma função das pendentes
+  - [x] 8.3 `meu-diagnostico` no papel com `texto` nulo; o arquivo do titular com as versões aprovadas, sem quem corrigiu
+  - [x] 8.4 `docs/runbook.md`, "Voltar o código depois da F6f": esvaziar os jobs de `gerar_rubrica`, listar (primeiro as aprovadas) e apagar as aplicações do …
+  - [x] 8.5 `docs/lgpd.md`: as linhas 62 e 64 e a da correção e da resposta (§7)
+  - [x] 8.6 Testes
 
-- [ ] **9.0 — Tela Ferramentas: o cartão Rubrica, "Discursivas" na Atividade e a página citada no Artefato**
-  - [ ] 9.1 O cartão Rubrica: campos, avisos fixos, a recusa fixa em `role="alert"`, gerando e a falha, a suspensão, só a escola ativa (D87)
-  - [ ] 9.2 "Discursivas" na Atividade, com o aviso do peso; o rótulo "Atividade" (`grep -rn "Atividade objetiva" apps/web/src e2e docs`, cada ocorrência …
-  - [ ] 9.3 Artefato: o selo, a página citada, "Rubrica sem página do material"; o editor mantém a `citacao`
-  - [ ] 9.4 `docs/interface.md` (Parte A de Ferramentas e Artefato); o roteiro da demonstração conferido contra `e2e/roteiro-da-demonstracao.spec.ts`
-  - [ ] 9.5 Testes
+- [x] **9.0 — Tela Ferramentas: o cartão Rubrica, "Discursivas" na Atividade e a página citada no Artefato**
+  - [x] 9.1 O cartão Rubrica: campos, avisos fixos, a recusa fixa em `role="alert"`, gerando e a falha, a suspensão, só a escola ativa (D87)
+  - [x] 9.2 "Discursivas" na Atividade, com o aviso do peso; o rótulo "Atividade" (`grep -rn "Atividade objetiva" apps/web/src e2e docs`, cada ocorrência …
+  - [x] 9.3 Artefato: o selo, a página citada, "Rubrica sem página do material"; o editor mantém a `citacao`
+  - [x] 9.4 `docs/interface.md` (Parte A de Ferramentas e Artefato); o roteiro da demonstração conferido contra `e2e/roteiro-da-demonstracao.spec.ts`
+  - [x] 9.5 Testes
 
 - [ ] **10.0 — A conversa aponta o cartão Rubrica, sem chamar o modelo**
   - [ ] 10.1 `pedeRubrica` (o `PEDE_RUBRICA_NO_PEDIDO` exportado) depois da recusa fixa; `semProposta` com o texto que aponta o cartão; a reserva devolve a …

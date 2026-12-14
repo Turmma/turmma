@@ -39,11 +39,9 @@ export function comRegistro<Comando extends ExecucaoCommand<unknown, unknown, un
  * regra, e o relatório que o professor vê é montado sem modelo), e por isso não tem comando. Tarefa que ganha chamador sai desta
  * lista e ganha comando no mesmo commit.
  *
- * O `gerar_rubrica` espera o comando do cartão Rubrica (assistente-e-papel-na-discursiva, 4.0), que o tira daqui.
- *
  * O `classificar_secoes` já não está aqui: a 4.0 da classificacao-bncc registrou o comando dele (`ClassificarSecoesCommand`, da rotina: job da fila `lote`, sem pessoa nem requisição).
  */
-export const TAREFAS_SEM_CHAMADOR: readonly TarefaDeIa[] = ['relatorio_da_correcao', 'gerar_rubrica']
+export const TAREFAS_SEM_CHAMADOR: readonly TarefaDeIa[] = ['relatorio_da_correcao']
 
 /**
  * As tarefas do catálogo que o registro dado não cobre, fora as que ninguém chama. A lista de tarefas vazia, ou o registro vazio,

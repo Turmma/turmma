@@ -81,6 +81,19 @@ export interface CampoDeMultipla extends CampoBase {
 export type CampoFechado = CampoDeNumero | CampoDeSelecao | CampoDeMultipla
 export type FormFieldDef = CampoDeTexto | CampoFechado
 
+/**
+ * Os campos agrupados como o motor os desenha: **números em sequência dividem a linha** a partir de 640 px (a quantidade de questões e a de discursivas), e os outros ocupam a largura toda, um embaixo do outro.
+ */
+export function linhasDoFormulario(campos: readonly FormFieldDef[]): FormFieldDef[][] {
+  const linhas: FormFieldDef[][] = []
+  for (const campo of campos) {
+    const anterior = linhas.at(-1)
+    if (campo.tipo === 'numero' && anterior?.at(-1)?.tipo === 'numero') anterior.push(campo)
+    else linhas.push([campo])
+  }
+  return linhas
+}
+
 /** As ferramentas que não aceitam texto livre: nelas, texto livre é texto sobre o aluno. */
 export const FERRAMENTAS_SEM_TEXTO_LIVRE = ['adaptacao'] as const satisfies readonly Ferramenta[]
 type FerramentaSemTextoLivre = (typeof FERRAMENTAS_SEM_TEXTO_LIVRE)[number]
@@ -92,7 +105,7 @@ type FerramentaSemTextoLivre = (typeof FERRAMENTAS_SEM_TEXTO_LIVRE)[number]
 export type DescricaoDeFerramenta = {
   [F in Ferramenta]: {
     readonly ferramenta: F
-    /** O nome da ferramenta, como aparece no catálogo: "Atividade objetiva". */
+    /** O nome da ferramenta, como aparece no catálogo: "Atividade". */
     readonly nome: string
     /** O botão diz o que acontece, com o objeto: "Gerar atividade" (9.8). */
     readonly verbo: string

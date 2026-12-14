@@ -402,9 +402,9 @@ test.describe('o roteiro da demonstração, de ponta a ponta', () => {
       const escolha = conversa(professora).getByRole('group', { name: /Quer que eu abra a ferramenta de atividade objetiva com 5 questões/ })
       await expect(escolha).toBeVisible({ timeout: AI_TIMEOUT_MS })
       // D18: duas opções, e nada é gerado antes de ela escolher.
-      await expect(escolha.getByRole('button')).toHaveText([/^Usar a ferramenta Atividade objetiva/, /^Só conversar/])
+      await expect(escolha.getByRole('button')).toHaveText([/^Usar a ferramenta Atividade/, /^Só conversar/])
       expect(await artefatosNoBanco(escolaId)).toBe(0)
-      await escolha.getByRole('button', { name: /^Usar a ferramenta Atividade objetiva/ }).click()
+      await escolha.getByRole('button', { name: /^Usar a ferramenta Atividade/ }).click()
       const cartao = professora.locator('[data-cartao-de-ferramenta="atividade_objetiva"]')
       await expect(cartao.getByLabel('Turma e disciplina').locator('option:checked')).toHaveText(`${turmaA} · ${DISCIPLINA}`)
       await gerarAtividade(cartao, hasTouch, '5')
@@ -460,7 +460,7 @@ test.describe('o roteiro da demonstração, de ponta a ponta', () => {
 
     const primeiraAplicadaId = await test.step('a professora aplica a primeira atividade como avaliação, e a aluna responde uma por vez e envia', async () => {
       await irPelaNavegacao(professora, 'Criados', hasTouch)
-      await professora.locator('[data-artefato]').filter({ hasText: 'Atividade objetiva · ' }).first().click({ timeout: SIGN_IN_TIMEOUT_MS })
+      await professora.locator('[data-artefato]').filter({ hasText: 'Atividade · ' }).first().click({ timeout: SIGN_IN_TIMEOUT_MS })
       await expect(professora.getByRole('heading', { level: 1, name: PRIMEIRA })).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
       // Aplicar à turma mora na aba "Na turma" do documento aberto.
       await professora.getByRole('tab', { name: 'Na turma' }).click()

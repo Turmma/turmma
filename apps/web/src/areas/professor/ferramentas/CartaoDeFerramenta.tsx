@@ -14,7 +14,8 @@ import type { OpcaoDoCampo, ValoresValidados } from '../../../components/ui/ai/s
 import { SchemaForm } from '../../../components/ui/ai/SchemaForm'
 import type { HeadingLevel } from '../../../components/ui/Page'
 import { AvisoDeSuspensao, FalhaDoPedido } from '../comum/avisos'
-import { descricaoDaFerramenta, ferramentaDoCatalogo, buildPedido, type IniciaisDaFerramenta } from './ferramentas'
+import { descricaoDaFerramenta, ferramentaDoCatalogo, buildPedido, type FerramentaDoMotor, type IniciaisDaFerramenta } from './ferramentas'
+import { CartaoDaRubrica } from './CartaoDaRubrica'
 import { IconeDeFerramenta } from './icones-de-ferramenta'
 import { CICLO_DA_FERRAMENTA, sendPedidoDeFerramenta } from '../assistente/memoria-do-professor'
 import { ResultadoDaFerramenta } from './ResultadoDaFerramenta'
@@ -42,6 +43,12 @@ interface PropsDoCartao {
  * resultado.
  */
 export function CartaoDeFerramenta({ ferramenta, iniciais, aoCancelar, nivel = 3, comIcone = false }: PropsDoCartao) {
+  // A Rubrica pede texto longo e campos que dependem de outro: tem formulário próprio, com o mesmo ciclo (`CartaoDaRubrica.tsx`).
+  if (ferramenta === 'rubrica') return <CartaoDaRubrica iniciais={iniciais} aoCancelar={aoCancelar} nivel={nivel} comIcone={comIcone} />
+  return <CartaoDoMotor ferramenta={ferramenta} {...(iniciais === undefined ? {} : { iniciais })} {...(aoCancelar === undefined ? {} : { aoCancelar })} nivel={nivel} comIcone={comIcone} />
+}
+
+function CartaoDoMotor({ ferramenta, iniciais, aoCancelar, nivel = 3, comIcone = false }: PropsDoCartao & { readonly ferramenta: FerramentaDoMotor }) {
   const item = ferramentaDoCatalogo(ferramenta)
   const adaptacao = ferramenta === 'adaptacao'
   const [, navegar] = useLocation()
@@ -83,7 +90,7 @@ export function CartaoDeFerramenta({ ferramenta, iniciais, aoCancelar, nivel = 3
     return (
       <EmptyState
         titulo="Ainda não há atividade para adaptar"
-        descricao="A Adaptação parte de uma atividade objetiva que você já gerou. Gere a atividade primeiro; depois escolha aqui o tipo de adaptação."
+        descricao="A Adaptação parte de uma atividade que você já gerou. Gere a atividade primeiro; depois escolha aqui o tipo de adaptação."
         acao={{ rotulo: 'Gerar uma atividade', aoAcionar: () => navegar(caminhoDaFerramentaDoProfessor('atividade_objetiva')) }}
       />
     )

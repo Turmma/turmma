@@ -76,13 +76,13 @@ export default function Conversa() {
   const titulos = materiais.data ?? {}
 
   const itens = itensDaConversa(lidas, pendente)
-  // O que acabou de entrar fica à vista: o pedido, a resposta, o cartão. Sem animação: a tela só vai até o fim. As
-  // mensagens anteriores, trazidas por "Ver mensagens anteriores", não mudam o fim, e a tela fica onde a professora está.
+  // O que acabou de entrar fica à vista: o pedido e a resposta. Sem animação: a tela só vai até o fim. As mensagens
+  // anteriores, trazidas por "Ver mensagens anteriores", não mudam o fim, e a tela fica onde a professora está.
   const marca = marcaDoFim(itens, ciclo?.etapa)
   const ferramentaDoCartao = cartao?.ferramenta
   useEffect(() => {
     fim.current?.scrollIntoView({ block: 'end' })
-  }, [marca, ferramentaDoCartao])
+  }, [marca])
 
   // O foco acompanha o que a professora acabou de fazer (regra 50, item 11). O botão que ela acionou sumiu — o enviar da
   // Home, a opção da pergunta, o "Cancelar" do cartão —, e sem isto o foco cairia no `body`:
@@ -94,9 +94,14 @@ export default function Conversa() {
   const chegouComPedido = useRef(emCurso(ciclo))
   const conversaLida = conversa.data !== undefined
   const temCaixa = turma !== undefined
+  // O cartão que abre é mostrado pelo começo: ele é mais alto que a janela, e pelo fim ficariam de fora o nome, os avisos e
+  // os primeiros campos. Vem depois da rolagem das mensagens, e vence quando as duas acontecem juntas.
+  useEffect(() => {
+    secaoDoCartao.current?.scrollIntoView({ block: 'start' })
+  }, [ferramentaDoCartao, conversaLida])
   useEffect(() => {
     if (!conversaLida) return
-    if (ferramentaDoCartao !== undefined) secaoDoCartao.current?.focus()
+    if (ferramentaDoCartao !== undefined) secaoDoCartao.current?.focus({ preventScroll: true })
     else if (cartaoAnterior.current !== undefined) barra.current?.querySelector('textarea')?.focus()
     cartaoAnterior.current = ferramentaDoCartao
   }, [ferramentaDoCartao, conversaLida])
@@ -165,7 +170,7 @@ export default function Conversa() {
           {pendente?.erro !== undefined && <FalhaDoPedido erro={pendente.erro} funcao="conversa_e_ferramentas" aoTentarDeNovo={repetir} />}
 
           {cartao !== undefined && (
-            <section ref={secaoDoCartao} tabIndex={-1} aria-label={`Ferramenta ${ferramentaDoCatalogo(cartao.ferramenta).nome}`} className="min-w-0 rounded-cartao border-2 border-borda bg-superficie p-4 lg:p-5">
+            <section ref={secaoDoCartao} tabIndex={-1} aria-label={`Ferramenta ${ferramentaDoCatalogo(cartao.ferramenta).nome}`} className="min-w-0 scroll-mt-20 rounded-cartao border-2 border-borda bg-superficie p-4 lg:p-5">
               {/* A `key` pela ferramenta e pelo que ela já sabe: outro cartão é outro formulário, e não o anterior com os valores dele. */}
               <CartaoDeFerramenta key={`${cartao.ferramenta}-${JSON.stringify(cartao.iniciais)}`} ferramenta={cartao.ferramenta} iniciais={cartao.iniciais} nivel={2} comIcone aoCancelar={() => CARTAO_DA_CONVERSA.guardar(undefined)} />
             </section>

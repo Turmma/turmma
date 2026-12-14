@@ -119,7 +119,7 @@ test.describe('Criados (D74, D80): o que a professora já gerou', () => {
     await expect(gruposDe(page)).toHaveText([`${turmaNome} · Química`])
     await expect(documentos(page).nth(0)).toContainText('Versão adaptada · Fonte ampliada + Tempo adicional (50% a mais)')
     await expect(documentos(page).nth(0)).toContainText('Esperando você')
-    await expect(documentos(page).nth(1)).toContainText(`Atividade objetiva · ${turmaNome}`)
+    await expect(documentos(page).nth(1)).toContainText(`Atividade · ${turmaNome}`)
     // O original não passa por aprovação: não tem selo.
     await expect(documentos(page).nth(1)).not.toContainText('Esperando você')
     expect(await horizontalOverflow(page)).toBe(0)

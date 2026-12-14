@@ -10,8 +10,8 @@ import { SessaoFixtures, type TestSessao } from '../../../test/sessao.fixture.js
 import { chamar, type TestApi } from '../../../test/test-api.js'
 
 /**
- * A IA não chega ao texto do aluno (discursiva-e-redacao, 10.0; D55; Tech Spec §7b(b); `cenarios.md` §4; a geração de atividade com discursivas entrou em assistente-e-papel-na-discursiva, 2.0). Uma frase **sentinela**, única do teste, é o que o aluno escreve na redação, e outra é a devolutiva da professora. Com
- * elas já no banco, o professor encerra, corrige às cegas e aprova, e o Tutor numa objetiva, o Assistente, o Analista e a ferramenta Atividade com discursivas, na mesma turma, rodam **contra um modelo de mentira** que guarda cada pedido que receberia: nenhum pedido ao modelo, nenhuma
+ * A IA não chega ao texto do aluno (discursiva-e-redacao, 10.0; D55; Tech Spec §7b(b); `cenarios.md` §4; a geração de atividade com discursivas entrou em assistente-e-papel-na-discursiva, 2.0, e a do cartão Rubrica, na 4.0). Uma frase **sentinela**, única do teste, é o que o aluno escreve na redação, e outra é a devolutiva da professora. Com
+ * elas já no banco, o professor encerra, corrige às cegas e aprova, e o Tutor numa objetiva, o Assistente, o Analista, a ferramenta Atividade com discursivas e o cartão Rubrica, na mesma turma, rodam **contra um modelo de mentira** que guarda cada pedido que receberia: nenhum pedido ao modelo, nenhuma
  * linha de `execucao_agente` e das tabelas que a IA alimenta, nenhuma linha de log, nenhum `apresentado` e nenhuma resposta do relatório do lote levam as frases. A guarda estática (`tools/guardas/discursiva-fora-da-ia.test.ts`) prova
  * que nenhum código de IA importa as tabelas; este é o teste de que, com tudo ligado, o texto também não chega por outro caminho (um serviço que repasse o texto sem importar a tabela).
  */
@@ -31,6 +31,8 @@ describe('a frase sentinela do aluno não chega à IA', () => {
   /** O que o aluno escreveu e o que a professora devolveu: únicas deste arquivo, para a busca no banco e no log não achar outro teste. */
   const SENTINELA = `SENTINELA-${randomUUID()}`
   const DEVOLUTIVA = `SENTINELA-DEVOLUTIVA-${randomUUID()}`
+  /** O tema que o cartão Rubrica manda: é por ele que o teste sabe que o pedido da rubrica foi mesmo ao modelo. */
+  const TEMA_DO_CARTAO = 'O reagente limitante na indústria'
   /** Os pedidos ao modelo de cada ação, separados pela contagem do que já tinha chegado. */
   const pedidosDe: Record<string, string[]> = {}
 
@@ -98,6 +100,10 @@ describe('a frase sentinela do aluno não chega à IA', () => {
       const execucaoId = await dispararExecucao(api, a.professora, '/v1/ferramentas/atividade_objetiva/gerar', { turmaId: a.turma, disciplinaId: a.quimica, tema: 'reagente limitante', quantidade: 3, discursivas: 2 })
       lido['execução da Atividade'] = JSON.stringify(await execucaoTerminada(api, a.professora, execucaoId))
     })
+    await mandandoAoModelo('Rubrica do cartão', async () => {
+      const execucaoId = await dispararExecucao(api, a.professora, '/v1/ferramentas/rubrica/gerar', { turmaId: a.turma, disciplinaId: a.quimica, formato: 'redacao', genero: 'Artigo de opinião', enunciado: TEMA_DO_CARTAO, niveis: 3 })
+      lido['execução da Rubrica'] = JSON.stringify(await execucaoTerminada(api, a.professora, execucaoId))
+    })
   })
 
   afterAll(async () => {
@@ -114,9 +120,10 @@ describe('a frase sentinela do aluno não chega à IA', () => {
     expect((await sql<{ total: string }>(`select count(*) as total from validacao_do_lote where escola_id = $1 and atividade_aplicada_id = $2`, [a.escolaId, redacao]))[0]?.total).toBe('1')
   })
 
-  it('o Tutor, o Assistente, o Analista e a Atividade com discursivas rodaram de verdade: cada um mandou pedido ao modelo, e nenhum levou a sentinela', () => {
+  it('o Tutor, o Assistente, o Analista, a Atividade com discursivas e a Rubrica do cartão rodaram de verdade: cada um mandou pedido ao modelo, e nenhum levou a sentinela', () => {
     expect(pedidosDe['Atividade com discursivas']?.some((pedido) => pedido.includes('Questões discursivas pedidas: 2.'))).toBe(true)
-    for (const acao of ['Tutor', 'Assistente', 'Analista', 'Atividade com discursivas']) expect(pedidosDe[acao]?.length, `${acao} não mandou pedido ao modelo`).toBeGreaterThan(0)
+    expect(pedidosDe['Rubrica do cartão']?.some((pedido) => pedido.includes(TEMA_DO_CARTAO))).toBe(true)
+    for (const acao of ['Tutor', 'Assistente', 'Analista', 'Atividade com discursivas', 'Rubrica do cartão']) expect(pedidosDe[acao]?.length, `${acao} não mandou pedido ao modelo`).toBeGreaterThan(0)
     for (const [acao, pedidos] of Object.entries(pedidosDe)) {
       for (const pedido of pedidos) {
         expect(pedido, acao).not.toContain(SENTINELA)

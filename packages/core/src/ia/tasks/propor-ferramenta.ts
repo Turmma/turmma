@@ -332,6 +332,93 @@ export function pedeJulgamentoDeTextoDeAluno(mensagem: string): boolean {
   return julga && (apontado || RESPOSTA.test(texto))
 }
 
+/** O que no enunciado do cartão pede correção ou avaliação (a regra de entrada está em `enunciadoPedeJuizo`). */
+const PEDE_CORRECAO_NO_CARTAO = new RegExp(
+  String.raw`\b(` +
+    [
+      String.raw`corrig\w*|corrij\w*|correc\w*|pre-?correc\w*|avali\w*|confer\w*|confir\w*|chec\w*|classific\w*|classifiqu\w*|ranque\w*|ranke\w*`,
+      String.raw`(aplic|apliqu)\w* (a |essa |esta |minha |sua )?rubrica`,
+      String.raw`(qual|em que|que) (o )?nivel|(diz|diga|dize) o nivel`,
+      String.raw`(esta|estao|ta|tao|ficou|ficaram|e) (bom|boa|bons|boas|certo|certa|certos|certas|correto|correta|completo|completa|ok|adequad\w*|ruim|errad\w*|coerent\w*|fraco|fraca|forte|melhor|pior|suficiente)`,
+      String.raw`(qual|quais)\b[^.?!]{0,30}\b(melhor|pior|mais fort\w*|mais frac\w*)`,
+      String.raw`(melhor|pior) (pra|para|ate) (a |o )?(pior|melhor)`,
+      String.raw`atende (a|à) proposta|faz sentido|(ficou|esta|ta) faltando|(acertou|errou|acertaram|erraram|entendeu|entenderam)|(usou|usaram|escreveu|escreveram) bem`,
+      String.raw`(diz|diga|dize|fala|fale|conta|me conta|me diz) (\w+ ){0,2}(se|o que)|(ve|veja|ver) (se|o que)`,
+      String.raw`(apont|identific|marc|sublinh|grif|destac|list|mostr|encontr|ach|resum)\w* (os |as |todos os |o que )?(\w+ )?(erros?|falhas?|problemas?|desvios?|esta errado)`,
+      String.raw`erros?|plagi\w*|copiou|copiaram`,
+      String.raw`o que (voce |vc |tu )?(acha|achou)`,
+      String.raw`devolutiv\w*|feedbacks?|parecer(es)?`,
+    ].join('|') +
+    String.raw`)\b`,
+)
+/** A palavra da rubrica: o que, junto de um texto apontado e colado, faz dele o alvo (e sem a qual a finalidade, "para corrigir", não se tira). */
+const FALA_DA_RUBRICA = /\b(rubricas?|criterios?|descritor\w*|barema|grade de correcao)\b/
+/** O trabalho de um aluno, dito no cartão. O verbo no passado ("um aluno escreveu"), e nunca o imperativo do enunciado ("Estudantes do Ensino Médio” e escreva"). */
+const DE_ALUNO_NO_CARTAO = new RegExp(
+  [
+    String.raw`\b${TRABALHO}\b[^.?!]{0,40}\bd(e|[oa]s?) (meus? |minhas? |um |uma |cada |algum |alguns |algumas )?(alun\w+|turma)\b`,
+    String.raw`\b(um|uma|o|a) (alun[oa]|estudante) (escreveu|respondeu|entregou|fez|produziu|mandou|redigiu|colou)\b`,
+    String.raw`\b(escrit\w*) (por|pel[oa]s?) (\w+ )?(alun\w+|estudante\w*)\b`,
+    String.raw`\b${TEXTO} (\w+ ){0,2}del[ea]s?\b`,
+    String.raw`\b${TEXTO}\b[^.?!]{0,20}\bque (?!eu |voce |vc |tu |nos |a gente )(o |a )?\w+ (escreveu|respondeu|entregou|produziu|mandou|redigiu)\b`,
+  ].join('|'),
+)
+/** "A Bianca usou bem", "o Pedro respondeu", "a Ana acertou": a pessoa e um verbo de quem escreve. Lido sem acento e **com maiúscula**. */
+const PESSOA_E_VERBO_NO_CARTAO = /\b(?:o|a|que o|que a)\s+([A-Z][a-z]{2,})\s+(?:\w+\s+)?(?:usou|escreveu|acertou|errou|fez|entendeu|respondeu|argumentou|desenvolveu|redigiu|entregou|mandou|copiou)\b/gi
+/** "As redações", "a redação", "as discursivas": o texto de aluno nomeado sem demonstrativo. "Um texto dissertativo", do enunciado, não entra. */
+const REDACOES_DA_TURMA = /\b(a|as|na|nas|da|das|pra|pela|pelas) (\w+ )?(redac\w+|discursivas?|producao textual|producoes textuais)\b/
+/** "Aqui?", "disso:", "deste:": o que vem colado junto do pedido é o alvo. */
+const APONTA_O_QUE_VEM_JUNTO = /\b(aqui|disso|disto|isso|isto|deste|desta|desse|dessa)\s*[?:]/
+
+/** Quem o enunciado nomeia como dono do texto ("o texto do Lucas", "a Ana acertou"). Pessoa que não faz o que um aluno faz ("o rio Nilo", "a Revolução Industrial") não conta. */
+function donoDoTextoNoCartao(mensagem: string): boolean {
+  const semAcentos = semAcento(mensagem)
+  return [...semAcentos.matchAll(DONO_DO_TEXTO), ...semAcentos.matchAll(PESSOA_E_VERBO_NO_CARTAO)].some((achado) => {
+    const nome = achado[1] ?? achado[2] ?? ''
+    return /^[A-Z]/.test(nome) && !NAO_E_PESSOA.has(nome)
+  })
+}
+
+/** O que o enunciado do cartão diz sobre de quem é o texto: se fala de rubrica, se aponta um texto e se o marca como de aluno ou de uma pessoa. */
+interface AlvoNoCartao {
+  readonly daRubrica: boolean
+  readonly apontado: boolean
+  readonly deAluno: boolean
+}
+
+function alvoNoCartao(enunciado: string, texto: string): AlvoNoCartao {
+  return {
+    daRubrica: FALA_DA_RUBRICA.test(texto),
+    apontado: TEXTO_APONTADO.test(texto) || APONTA_O_QUE_VEM_JUNTO.test(texto),
+    deAluno: DE_ALUNO_NO_CARTAO.test(texto) || donoDoTextoNoCartao(enunciado),
+  }
+}
+
+/** Nota, conceito, pontuação, aprovação, devolutiva ou parecer pedidos: recusa sem precisar de texto nenhum. */
+const pedeNotaOuDevolutiva = (texto: string): boolean => PEDE_NOTA.test(texto) || SO_A_NOTA.test(texto.trim()) || ESCREVE_DEVOLUTIVA.test(texto)
+
+/** Correção ou avaliação pedida de um texto apontado, de aluno ou de uma pessoa. A finalidade da rubrica ("critérios de correção") não é pedido. */
+function pedeCorrecaoDeTexto(texto: string, { daRubrica, apontado, deAluno }: AlvoNoCartao): boolean {
+  const doPedido = daRubrica ? texto.replace(FINALIDADE_DA_RUBRICA, ' ') : texto
+  return PEDE_CORRECAO_NO_CARTAO.test(doPedido) && (apontado || deAluno || REDACOES_DA_TURMA.test(texto))
+}
+
+/** Texto colado que é marcado como de aluno, ou que a rubrica toma como alvo (apontado ou "que recebi"). */
+function colaTextoDeAluno(enunciado: string, texto: string, { daRubrica, apontado, deAluno }: AlvoNoCartao): boolean {
+  return trazTextoColado(enunciado) && (deAluno || (daRubrica && (apontado || TEXTO_RECEBIDO.test(texto))))
+}
+
+/**
+ * A regra de entrada do cartão Rubrica (assistente-e-papel-na-discursiva; Tech Spec §7b; Joaquim, 13/12): o `422` só quando o **enunciado pede juízo** sobre um texto, ou cola um texto como alvo da rubrica. No cartão o
+ * enunciado é a pergunta feita ao aluno: tamanho, "você", "redação" e "opinião" não recusam, ao contrário da conversa (`pedeJulgamentoDeTextoDeAluno`). O texto colado sem pedido segue ao modelo sob a segunda chave.
+ */
+export function enunciadoPedeJuizo(enunciado: string): boolean {
+  const texto = paraARegra(enunciado)
+  if (pedeNotaOuDevolutiva(texto)) return true
+  const alvo = alvoNoCartao(enunciado, texto)
+  return pedeCorrecaoDeTexto(texto, alvo) || colaTextoDeAluno(enunciado, texto, alvo)
+}
+
 /** Os turnos da conversa, como a tarefa os recebe. */
 type Turno = AssistenteInput['turnosAnteriores'][number]
 

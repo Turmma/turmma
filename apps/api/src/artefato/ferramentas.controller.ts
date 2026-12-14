@@ -3,6 +3,8 @@ import {
   ErrorCode,
   parametroFerramentaSchema,
   gerarComFerramentaRequestSchema,
+  gerarRubricaRequestSchema,
+  type GerarRubricaRequest,
   type ParametroFerramenta,
   type GerarComFerramentaRequest,
   type ExecucaoAceitaResponse,
@@ -18,6 +20,17 @@ import { FerramentasService } from './ferramentas.service.js'
 @Controller('v1/ferramentas')
 export class FerramentasController {
   constructor(private readonly ferramentas: FerramentasService) {}
+
+  /**
+   * `POST /v1/ferramentas/rubrica/gerar` (assistente-e-papel-na-discursiva; RF2): o cartão Rubrica, com campos próprios. Vem **antes** da rota de `:ferramenta`, que não conhece a rubrica e responderia como inexistente.
+   * O pedido de juízo no enunciado é `422 JULGAMENTO_DE_TEXTO_DE_ALUNO`, sem execução (D55).
+   */
+  @Post('rubrica/gerar')
+  @RequirePermissao('ferramenta', 'gerar')
+  @HttpCode(HttpStatus.ACCEPTED)
+  generateRubrica(@Body(new ZodValidationPipe(gerarRubricaRequestSchema)) pedido: GerarRubricaRequest): Promise<ExecucaoAceitaResponse> {
+    return this.ferramentas.generateRubrica(pedido)
+  }
 
   @Post(':ferramenta/gerar')
   @RequirePermissao('ferramenta', 'gerar')

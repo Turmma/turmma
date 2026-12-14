@@ -142,6 +142,13 @@ describe('o que cada função faz sozinha, e a suspensão por função (D9, D60)
     expect(FUNCOES.tutor_com_o_aluno.esperaAprovacao).toMatch(/professor da turma acompanha/)
   })
 
+  it('a conversa e as ferramentas dizem o que geram, quando citam a página e que não corrigem texto de aluno, e que tudo é rascunho até o professor aplicar', () => {
+    const { autonomia, altoRisco, fazSozinha, esperaAprovacao } = FUNCOES.conversa_e_ferramentas
+    expect({ autonomia, altoRisco }).toEqual({ autonomia: 1, altoRisco: false })
+    expect(fazSozinha).toBe('Gera rascunho de atividade (objetiva e discursiva), rubrica, plano de aula e material a partir do material da escola, com a página citada quando há trecho dele. Não corrige nem dá nota a texto de aluno.')
+    expect(esperaAprovacao).toBe('Nada vai ao aluno: o que sai é rascunho do professor até ele aplicar.')
+  })
+
   it('a classificação do material é função do Assistente de ensino, de autonomia 1, alto risco e suspensível, e o que a coordenação lê é o texto da Tech Spec, sem vocabulário de nota', () => {
     const { agente, nome, autonomia, altoRisco, fazSozinha, esperaAprovacao } = FUNCOES.classificacao_do_material
     expect({ agente, nome, autonomia, altoRisco }).toEqual({ agente: 'assistente_de_ensino', nome: 'Classificação do material', autonomia: 1, altoRisco: true })

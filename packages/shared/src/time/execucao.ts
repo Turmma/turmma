@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { TIPOS_DE_ADAPTACAO } from '../assistente/conteudo.js'
 import { mensagemDoAgenteSchema, parametrosDeFerramentaSchema, RESPOSTAS_A_PROPOSTA } from '../assistente/conversa.js'
+import { parametrosDaRubricaSchema } from '../assistente/rubrica.js'
 import { ErrorCode } from '../errors/error-code.js'
 import { mensagemDoTutorAoAlunoSchema } from '../tutor/tutor.js'
 import type { ChaveDeFuncao } from './funcoes.js'
@@ -91,6 +92,8 @@ export const execucaoInputSchema = z.discriminatedUnion('tarefa', [
   z.strictObject({ tarefa: z.literal('propor_ferramenta'), resposta: z.enum(RESPOSTAS_A_PROPOSTA).optional() }),
   z.strictObject({ tarefa: z.literal('gerar_atividade_objetiva'), parametros: parametrosDeFerramentaSchema }),
   z.strictObject({ tarefa: z.literal('gerar_plano_de_aula'), parametros: parametrosDeFerramentaSchema }),
+  // Os campos do cartão Rubrica (assistente-e-papel-na-discursiva; Tech Spec §7). O enunciado é texto livre do professor e pode trazer texto de aluno colado: sai com a retenção da execução.
+  z.strictObject({ tarefa: z.literal('gerar_rubrica'), parametros: parametrosDaRubricaSchema }),
   z.strictObject({ tarefa: z.literal('adaptar_atividade'), artefatoId: z.uuid(), tipos: tiposDeAdaptacao, tempoExtraPercentual: z.number().int().min(10).max(100).optional() }),
   z.strictObject({ tarefa: z.literal('turno_do_tutor') }),
   z.strictObject({ tarefa: z.literal('relatorio_da_correcao'), atividadeAplicadaId: z.uuid() }),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { itemDaTecla, itemInicial } from './menu-keyboard'
 
-const ITENS = [{ rotulo: 'Só conversar' }, { rotulo: 'Atividade objetiva' }, { rotulo: 'Plano de aula', desabilitado: true }, { rotulo: 'Adaptação' }]
+const ITENS = [{ rotulo: 'Só conversar' }, { rotulo: 'Atividade' }, { rotulo: 'Plano de aula', desabilitado: true }, { rotulo: 'Adaptação' }]
 
 describe('teclado do menu', () => {
   it('as setas andam, dão a volta e pulam o item desligado', () => {

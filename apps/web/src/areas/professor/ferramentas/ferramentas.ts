@@ -2,8 +2,11 @@ import {
   InvariantException,
   parametrosDeFerramentaSchema,
   FERRAMENTAS,
+  MAXIMO_DE_DISCURSIVAS_GERADAS,
+  MAXIMO_DE_ITENS_NA_ATIVIDADE,
   MAXIMO_DE_QUESTOES_POR_ATIVIDADE,
   NOME_DA_FERRAMENTA,
+  PESO_DA_DISCURSIVA_NA_GERACAO,
   QUESTOES_PADRAO_POR_ATIVIDADE,
   ROTULOS_DA_ADAPTACAO,
   TAMANHO_MAXIMO_DO_TEMA,
@@ -11,10 +14,11 @@ import {
   type ChaveDeFuncao,
   type Ferramenta,
   type FerramentaGeradora,
+  type ParametrosDaRubrica,
   type ParametrosDeFerramenta,
   type TipoDeAdaptacao,
 } from '@educa/shared'
-import { ListChecks, NotebookPen, SlidersHorizontal, type LucideIcon } from 'lucide-react'
+import { ListChecks, NotebookPen, SlidersHorizontal, Table2, type LucideIcon } from 'lucide-react'
 import type { CampoDeMultipla, CampoDeNumero, CampoDeSelecao, CampoDeTexto, DescricaoDeFerramenta, OpcaoDoCampo, ValoresValidados } from '../../../components/ui/ai/schema-form'
 import { readContexto } from '../comum/turmas-da-professora'
 
@@ -23,8 +27,9 @@ import { readContexto } from '../comum/turmas-da-professora'
  * É o único lugar que os descreve: a página de Ferramentas, o menu da caixa de pedido, o formulário e o cartão dentro da
  * conversa leem daqui, e o `SchemaForm` desenha os campos. Ferramenta nova é uma linha nova aqui, e não uma tela.
  *
- * Só entram as que existem (`FERRAMENTAS`, em `@educa/shared`): atividade objetiva, plano de aula e Adaptação. As outras
- * do desenho não aparecem, nem desligadas.
+ * Só entram as que existem (`FERRAMENTAS`, em `@educa/shared`): Atividade, plano de aula, Adaptação e Rubrica. As outras
+ * do desenho não aparecem, nem desligadas. A Rubrica tem o formulário dela (`CartaoDaRubrica.tsx`): texto longo e campo
+ * que depende de outro não cabem no motor de campos, e o texto da caixa de pedido não chega a ela (RF3).
  */
 
 /** As quatro categorias da D74, na ordem do catálogo. Categoria sem ferramenta não aparece na tela. */
@@ -68,8 +73,16 @@ export const CATALOGO_DE_FERRAMENTAS: readonly FerramentaDoCatalogo[] = [
     ferramenta: 'atividade_objetiva',
     categoria: 'avaliar',
     nome: NOME_DA_FERRAMENTA.atividade_objetiva,
-    descricao: 'Questões de múltipla escolha com gabarito, explicação e a página de onde cada uma saiu.',
+    descricao: 'Questões de múltipla escolha com gabarito e, se você pedir, discursivas com rubrica, cada uma com a página de onde saiu.',
     icone: ListChecks,
+    funcao: 'conversa_e_ferramentas',
+  },
+  {
+    ferramenta: 'rubrica',
+    categoria: 'corrigir',
+    nome: NOME_DA_FERRAMENTA.rubrica,
+    descricao: 'Critérios e níveis para uma questão discursiva ou uma redação que você escreveu. A correção é sua.',
+    icone: Table2,
     funcao: 'conversa_e_ferramentas',
   },
 ]
@@ -90,7 +103,7 @@ export const CATALOGO_DE_FERRAMENTAS: readonly FerramentaDoCatalogo[] = [
  */
 export const COMO_VAI_SAIR: Readonly<Record<Ferramenta, readonly string[]>> = {
   atividade_objetiva: [
-    'Questões de múltipla escolha com gabarito, explicação e a página do material de onde cada uma saiu.',
+    'Questões de múltipla escolha com gabarito e explicação, e as discursivas que você pedir, com rubrica; cada uma com a página do material.',
     'Fica em Criados, para você revisar.',
     'Só vai à turma quando você escolher “Aplicar à turma”.',
   ],
@@ -103,6 +116,11 @@ export const COMO_VAI_SAIR: Readonly<Record<Ferramenta, readonly string[]>> = {
     'A mesma atividade em outra forma, cobrando o mesmo conteúdo.',
     'Nasce esperando a sua aprovação e fica em Criados. Só o tipo da adaptação é registrado.',
     'Depois de aprovada, vai à turma quando você escolher “Aplicar à turma”.',
+  ],
+  rubrica: [
+    'Uma rubrica para o seu enunciado, com a página do material quando houver.',
+    'Fica em Criados, como uma atividade de uma questão, para você revisar e editar.',
+    'Só vai à turma quando você escolher “Aplicar à turma”.',
   ],
 }
 
@@ -127,6 +145,21 @@ export const TEMPOS_EXTRAS = [
   { valor: '50', rotulo: '50% a mais' },
   { valor: '100', rotulo: 'O dobro do tempo' },
 ] as const satisfies readonly OpcaoDoCampo[]
+
+/** As ferramentas que o motor de campos desenha: a Rubrica tem o formulário dela. */
+export type FerramentaDoMotor = Exclude<Ferramenta, 'rubrica'>
+
+/** "Com 1 discursiva, até 15 objetivas": o que sobra para as objetivas com `discursivas` pedidas (cada uma pesa como cinco). */
+export function maximoDeObjetivas(discursivas: number): number {
+  return MAXIMO_DE_ITENS_NA_ATIVIDADE - PESO_DA_DISCURSIVA_NA_GERACAO * discursivas
+}
+
+/** A dica do campo, curta para caber ao lado de "Questões": o limite de cada escolha é dito na recusa (`textoDoPesoEstourado`). */
+export const TEXTO_DO_PESO_DAS_DISCURSIVAS = `De 0 a ${String(MAXIMO_DE_DISCURSIVAS_GERADAS)}. Cada uma conta por ${String(PESO_DA_DISCURSIVA_NA_GERACAO)} objetivas.`
+
+export function textoDoPesoEstourado(discursivas: number): string {
+  return `Com ${String(discursivas)} ${discursivas === 1 ? 'discursiva' : 'discursivas'}, até ${String(maximoDeObjetivas(discursivas))} objetivas. Diminua as questões ou as discursivas.`
+}
 
 /** O que já se sabe ao abrir o formulário: a turma da caixa de pedido, o que o Assistente entendeu do pedido, a atividade de onde se veio. */
 export interface IniciaisDaFerramenta {
@@ -171,7 +204,7 @@ function campoDoTema(iniciais: IniciaisDaFerramenta | undefined, exemplo: string
  * se sabe do pedido. **A Adaptação não tem campo de texto**: a atividade de origem, os tipos de adaptação e o tempo
  * extra são listas fechadas, e o tipo `DescricaoDeFerramenta` não compila com um campo `texto` nela (D35, D67).
  */
-export function descricaoDaFerramenta(ferramenta: Ferramenta, opcoes: DescricaoOptions): DescricaoDeFerramenta {
+export function descricaoDaFerramenta(ferramenta: FerramentaDoMotor, opcoes: DescricaoOptions): DescricaoDeFerramenta {
   const { iniciais } = opcoes
   if (ferramenta === 'atividade_objetiva') {
     const quantidade: CampoDeNumero = {
@@ -183,7 +216,8 @@ export function descricaoDaFerramenta(ferramenta: Ferramenta, opcoes: DescricaoO
       obrigatorio: true,
       padrao: iniciais?.quantidade ?? QUESTOES_PADRAO_POR_ATIVIDADE,
     }
-    return { ferramenta, nome: NOME_DA_FERRAMENTA.atividade_objetiva, verbo: 'Gerar atividade', campos: [campoDaTurma(opcoes), campoDoTema(iniciais, 'Estequiometria: reagente limitante'), quantidade] }
+    const discursivas: CampoDeNumero = { tipo: 'numero', chave: 'discursivas', rotulo: 'Discursivas', dica: TEXTO_DO_PESO_DAS_DISCURSIVAS, minimo: 0, maximo: MAXIMO_DE_DISCURSIVAS_GERADAS, padrao: 0 }
+    return { ferramenta, nome: NOME_DA_FERRAMENTA.atividade_objetiva, verbo: 'Gerar atividade', campos: [campoDaTurma(opcoes), campoDoTema(iniciais, 'Estequiometria: reagente limitante'), quantidade, discursivas] }
   }
   if (ferramenta === 'plano_de_aula')
     return { ferramenta, nome: NOME_DA_FERRAMENTA.plano_de_aula, verbo: 'Gerar plano de aula', campos: [campoDaTurma(opcoes), campoDoTema(iniciais, 'Introdução à estequiometria')] }
@@ -191,7 +225,7 @@ export function descricaoDaFerramenta(ferramenta: Ferramenta, opcoes: DescricaoO
     tipo: 'selecao',
     chave: 'origem',
     rotulo: 'Atividade de origem',
-    dica: 'Uma atividade objetiva que você já gerou. A versão adaptada cobra o mesmo conteúdo.',
+    dica: 'Uma atividade que você já gerou. A versão adaptada cobra o mesmo conteúdo.',
     opcoes: opcoes.atividades,
     obrigatorio: true,
     ...(iniciais?.origem === undefined ? {} : { padrao: iniciais.origem }),
@@ -213,6 +247,7 @@ export function descricaoDaFerramenta(ferramenta: Ferramenta, opcoes: DescricaoO
 export type PedidoDeFerramenta =
   | { readonly ferramenta: FerramentaGeradora; readonly parametros: ParametrosDeFerramenta }
   | { readonly ferramenta: 'adaptacao'; readonly artefatoId: string; readonly tipos: readonly TipoDeAdaptacao[]; readonly tempoExtraPercentual?: number }
+  | { readonly ferramenta: 'rubrica'; readonly parametros: ParametrosDaRubrica }
 
 export type PedidoMontado = { readonly ok: true; readonly pedido: PedidoDeFerramenta } | { readonly ok: false; readonly problema: string }
 
@@ -227,7 +262,7 @@ function isTipoDeAdaptacao(valor: string): valor is TipoDeAdaptacao {
  * tipos da lista fechada e o tempo extra**: nenhum outro valor do formulário é copiado, e o que não é tipo de adaptação
  * é recusado. O tempo extra sem "Tempo adicional" marcado é recusado aqui, com o que fazer, antes de a API recusar.
  */
-export function buildPedido(ferramenta: Ferramenta, valores: ValoresValidados): PedidoMontado {
+export function buildPedido(ferramenta: FerramentaDoMotor, valores: ValoresValidados): PedidoMontado {
   if (ferramenta === 'adaptacao') {
     const { origem, tipos: marcados, tempoExtra } = valores
     if (typeof origem !== 'string' || !Array.isArray(marcados)) return { ok: false, problema: NAO_FOI_POSSIVEL_MONTAR }
@@ -241,18 +276,23 @@ export function buildPedido(ferramenta: Ferramenta, valores: ValoresValidados): 
   }
   const contexto = typeof valores['turma'] === 'string' ? readContexto(valores['turma']) : undefined
   if (contexto === undefined) return { ok: false, problema: NAO_FOI_POSSIVEL_MONTAR }
-  // A quantidade é da atividade: o plano de aula não a leva, mesmo que um valor com esse nome apareça.
-  const parametros = parametrosDeFerramentaSchema.safeParse({ ...contexto, tema: valores['tema'], ...(ferramenta === 'atividade_objetiva' ? { quantidade: valores['quantidade'] } : {}) })
+  // A quantidade e as discursivas são da atividade: o plano de aula não as leva, mesmo que um valor com esse nome apareça.
+  const atividade = ferramenta === 'atividade_objetiva'
+  const { quantidade, discursivas } = valores
+  const pedidas = atividade && typeof discursivas === 'number' ? discursivas : 0
+  if (pedidas > 0 && typeof quantidade === 'number' && quantidade > maximoDeObjetivas(pedidas)) return { ok: false, problema: textoDoPesoEstourado(pedidas) }
+  const parametros = parametrosDeFerramentaSchema.safeParse({ ...contexto, tema: valores['tema'], ...(atividade ? { quantidade } : {}), ...(pedidas > 0 ? { discursivas: pedidas } : {}) })
   return parametros.success ? { ok: true, pedido: { ferramenta, parametros: parametros.data } } : { ok: false, problema: NAO_FOI_POSSIVEL_MONTAR }
 }
 
 /**
  * O que o cartão já sabe quando a professora escolhe a ferramenta no menu da caixa de pedido e envia: a turma da caixa
  * e, como tema, o que ela escreveu. **A Adaptação nunca recebe o texto da caixa**: o que foi escrito ali não chega a ela
- * por nenhum caminho (D35, D67).
+ * por nenhum caminho (D35, D67). **A Rubrica recebe só a turma** (RF3): o texto da caixa não vira enunciado.
  */
 export function iniciaisDoPedido(ferramenta: Ferramenta, texto: string, turma: string | undefined): IniciaisDaFerramenta {
   if (ferramenta === 'adaptacao') return {}
+  if (ferramenta === 'rubrica') return turma === undefined ? {} : { turma }
   const tema = texto.trim().slice(0, TAMANHO_MAXIMO_DO_TEMA).trim()
   return { ...(turma === undefined ? {} : { turma }), ...(tema === '' ? {} : { tema }) }
 }

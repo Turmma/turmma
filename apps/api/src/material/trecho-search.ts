@@ -82,13 +82,22 @@ export class TrechoSearch {
    * (só artigo e preposição), devolve vazio — e quem chama responde `MATERIAL_INSUFICIENTE`, ou diz que não achou.
    */
   async find({ texto, disciplinaId, serieId, materialId, limite = TRECHOS_PADRAO_PARA_IA }: PedidoDeTrechos): Promise<TrechoDoMaterial[]> {
+    return this.#findNoRecorte(texto, { disciplinaId: disciplinaId.toLowerCase(), serieId: serieId.toLowerCase(), materialId: materialId?.toLowerCase() }, limite)
+  }
+
+  async #findNoRecorte(texto: string, recorte: { readonly disciplinaId: string; readonly serieId?: string; readonly materialId?: string | undefined }, limite: number): Promise<TrechoDoMaterial[]> {
     const busca = texto.trim().slice(0, MAXIMO_DE_CARACTERES_DA_BUSCA)
     if (busca === '') return []
-    const achados = await new MaterialRepository(this.banco).get(
-      { texto: busca, disciplinaId: disciplinaId.toLowerCase(), serieId: serieId.toLowerCase(), hoje: this.hoje(), materialId: materialId?.toLowerCase(), limite: Math.min(Math.max(1, limite), MAXIMO_DE_TRECHOS_PARA_IA), palavras: 'qualquer' },
-      'unidade',
-    )
+    const achados = await new MaterialRepository(this.banco).get({ ...recorte, texto: busca, hoje: this.hoje(), limite: Math.min(Math.max(1, limite), MAXIMO_DE_TRECHOS_PARA_IA), palavras: 'qualquer' }, 'unidade')
     return achados.map(paraIa)
+  }
+
+  /**
+   * As páginas mais próximas do texto em **todo o material da disciplina na escola**, sem o recorte de série (assistente-e-papel-na-discursiva; Tech Spec §5, item 2): é a busca da rubrica do cartão, que só situa o
+   * modelo e cita a página se houver. A escola é a do contexto, e o resto do que `find` garante vale igual. **Quem chama já conferiu** que a pessoa alcança a disciplina. Sem página, devolve vazio.
+   */
+  async findNaEscola({ texto, disciplinaId, limite = TRECHOS_PADRAO_PARA_IA }: Pick<PedidoDeTrechos, 'texto' | 'disciplinaId' | 'limite'>): Promise<TrechoDoMaterial[]> {
+    return this.#findNoRecorte(texto, { disciplinaId: disciplinaId.toLowerCase() }, limite)
   }
 
   /**

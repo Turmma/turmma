@@ -17,7 +17,7 @@ const proposta = (final: string): MensagemDoAgente => ({
   criadaEm: '2026-10-05T13:00:05.000Z',
   autor: 'agente',
   tipo: 'proposta_de_ferramenta',
-  texto: 'Posso fazer isso com a ferramenta Atividade objetiva, ou só conversar.',
+  texto: 'Posso fazer isso com a ferramenta Atividade, ou só conversar.',
   proposta: { ferramenta: 'atividade_objetiva', parametros: { turmaId: TURMA, disciplinaId: DISCIPLINA, tema: 'Estequiometria', quantidade: 10 } },
 })
 

@@ -6,14 +6,19 @@ import { Sources } from '../../../components/ui/ai/Sources'
 import { PageThumbnail } from '../../../components/ui/ai/PageThumbnail'
 import type { TitulosDosMateriais } from '../../../components/ui/ai/source-labels'
 import { formatDateTime } from '../../../format'
+import { isSoRubrica } from './editor-de-discursivas'
 
 /** A letra de cada alternativa, pelo índice que o contrato usa (0 a 3). */
 const LETRAS = ['a', 'b', 'c', 'd'] as const
 
-/** As citações de um artefato, na ordem em que aparecem: as das questões, ou as do plano. */
+/** As citações de um artefato, na ordem em que aparecem: as das questões e as das discursivas, ou as do plano. */
 export function citacoesDoConteudo(conteudo: Conteudo): readonly Citacao[] {
-  return conteudo.tipo === 'atividade_objetiva' ? conteudo.questoes.map((questao) => questao.citacao) : conteudo.citacoes
+  if (conteudo.tipo !== 'atividade_objetiva') return conteudo.citacoes
+  return [...conteudo.questoes.map((questao) => questao.citacao), ...(conteudo.discursivas ?? []).flatMap((discursiva) => (discursiva.citacao === undefined ? [] : [discursiva.citacao]))]
 }
+
+/** O que a tela diz da discursiva que um modelo escreveu sem trecho do material para citar (assistente-e-papel-na-discursiva; RF2). */
+export const TEXTO_DA_RUBRICA_SEM_PAGINA = 'Rubrica sem página do material'
 
 interface PropsDoConteudo {
   readonly conteudo: Conteudo
@@ -173,6 +178,16 @@ function Atividade({ conteudo, ...resto }: Omit<PropsDaQuestao, 'questao' | 'ind
         // A posição é a identidade da questão: o contrato a numera pela posição (`docs/mvp-contratos.md`, seção 2).
         <QuestaoDaAtividade key={indice} questao={questao} indice={indice} {...resto} />
       ))}
+      {/* No documento aberto a discursiva é do editor, com a rubrica inteira; no resumo, o enunciado com a página, depois das objetivas. */}
+      {resto.resumido &&
+        (conteudo.discursivas ?? []).map((discursiva, indice) => (
+          <li key={`discursiva-${String(indice)}`} data-discursiva-no-resumo="" className="min-w-0 break-words whitespace-pre-wrap text-tinta">
+            <span className="font-semibold">{conteudo.questoes.length + indice + 1}. </span>
+            {discursiva.enunciado}{' '}
+            {discursiva.citacao !== undefined && <CitationChip citacao={discursiva.citacao} materiais={resto.materiais} />}
+            {discursiva.citacao === undefined && isSoRubrica(conteudo) && <span className="text-sm text-sutil">{TEXTO_DA_RUBRICA_SEM_PAGINA}</span>}
+          </li>
+        ))}
     </ol>
   )
 }

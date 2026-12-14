@@ -19,8 +19,8 @@ import { createMontagemDoArquivo } from '../../worker/src/processors/montar-arqu
 import { novoCodigoDaFolha } from '../src/atividade/prova-no-papel/codigo-da-folha.js'
 import { PrivacidadeService } from '../src/privacidade/privacidade.service.js'
 import { instrucaoDoTextoDoModelo } from '../src/privacidade/titulares.repository.js'
-import { alunosComSessao, rotasDaAtividade } from './atividade.fixture.js'
-import { redacaoAprovada } from './discursiva.fixture.js'
+import { alunosComSessao, aplicarAtividade, aprovarOLote, encerrarAtividade, rotasDaAtividade } from './atividade.fixture.js'
+import { escreverRedacaoAMao, redacaoAprovada } from './discursiva.fixture.js'
 import { montarEscolaComAssistente } from './escola-assistente.fixture.js'
 import { subirApi, type TestApi } from './test-api.js'
 import { montarEscolaComTurma, type EscolaComTurma } from './escola-turma.fixture.js'
@@ -1901,6 +1901,42 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
         for (const ato of atos) expect(ato, versao).toEqual({ id: expect.any(String) as unknown, atividade_aplicada_id: id, corrigida_em: expect.any(String) as unknown })
         const documentoDoProfessor = textoDoObjeto(a.escolaId, doProfessor, versao)
         for (const fora of [texto, devolutiva, devolutivaPendente, aluna.usuarioId]) expect(documentoDoProfessor, `${versao}: ${fora}`).not.toContain(fora)
+      }
+    })
+
+    it('a redação no papel lançada e aprovada pelas rotas entra no arquivo do aluno com o nível e a devolutiva aprovados, sem texto, sem quem corrigiu; a reabertura pendente só como "em validação" (assistente-e-papel-na-discursiva, 8.0)', async () => {
+      const a = await montarEscolaComAssistente(api, bancada)
+      const rotas = rotasDaAtividade(api)
+      const aluna = unica(await alunosComSessao(bancada, a, a.turma, ['Aluna Sintética do Papel']), 'aluna não criada')
+      const devolutiva = sentinela('devolutiva-do-papel')
+      const devolutivaPendente = sentinela('devolutiva-pendente-do-papel')
+      const abre = new Date(Date.now() + 24 * 60 * 60_000)
+      const id = await aplicarAtividade(rotas, a.professora, await escreverRedacaoAMao(api, a), a.turma, true, {
+        modo: 'papel_foto',
+        versoes: 1,
+        janela: { abreEm: abre.toISOString(), fechaEm: new Date(abre.getTime() + 90 * 60_000).toISOString() },
+        embaralhar: { questoes: false, alternativas: false },
+      })
+      const doAlunoNaProva = `/v1/atividades-aplicadas/${id}/papel/alunos/${aluna.usuarioId}`
+      expect((await rotas.pedir(a.professora, 'PUT', `${doAlunoNaProva}/respostas`, { marcas: [] })).status).toBe(204)
+      expect(await encerrarAtividade(rotas, a.professora, id)).not.toBeNull()
+      expect((await rotas.pedir(a.professora, 'PUT', `${doAlunoNaProva}/discursivas/1`, { niveis: [2, 0], devolutiva })).status).toBe(200)
+      await aprovarOLote(rotas, a.professora, id)
+      expect((await rotas.pedir(a.professora, 'PUT', `${doAlunoNaProva}/discursivas/1`, { niveis: [0, 0], devolutiva: devolutivaPendente, reabrir: true })).status).toBe(200)
+      await bancada.pool.query('update usuario set desativado_em = now() where id = $1', [aluna.usuarioId])
+
+      const doAluno = await pedirArquivo(a, aluna)
+      for (const versao of ['completa', 'coordenacao'] as const) {
+        expect(linhasDe(a.escolaId, doAluno, versao, 'resposta_discursiva'), versao).toEqual([])
+        const correcoes = linhasDe(a.escolaId, doAluno, versao, 'correcao_discursiva').sort((x, y) => Number(x['versao']) - Number(y['versao']))
+        expect(correcoes, versao).toMatchObject([
+          { versao: 1, numero: 1, situacao: 'aprovada_pelo_professor', niveis: [2, 0], devolutiva, cega: false },
+          { versao: 2, situacao: 'em_validacao_pelo_professor' },
+        ])
+        expect(Object.keys(correcoes[1] ?? {}).sort(), versao).toEqual(['ano_letivo_id', 'atividade_aplicada_id', 'id', 'numero', 'situacao', 'versao'])
+        const documentoDoAluno = textoDoObjeto(a.escolaId, doAluno, versao)
+        const professora = unica((await bancada.pool.query<{ nome: string }>('select nome from usuario where id = $1', [a.professora.usuarioId])).rows, 'professora sem nome').nome
+        for (const fora of [a.professora.usuarioId, professora, devolutivaPendente]) expect(documentoDoAluno, `${versao}: ${fora}`).not.toContain(fora)
       }
     })
   })

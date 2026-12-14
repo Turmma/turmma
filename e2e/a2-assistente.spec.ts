@@ -25,7 +25,7 @@ async function pedirAtividade(page: Page, pedido: string, hasTouch: boolean): Pr
   await expect(conversa(page).getByText(`Você: ${pedido}`)).toHaveCount(1, { timeout: SIGN_IN_TIMEOUT_MS })
   const escolha = conversa(page).getByRole('group', { name: /Quer que eu abra a ferramenta de atividade objetiva com 5 questões/ })
   await expect(escolha).toBeVisible({ timeout: AI_TIMEOUT_MS })
-  await expect(escolha.getByRole('button')).toHaveText([/^Usar a ferramenta Atividade objetiva/, /^Só conversar/])
+  await expect(escolha.getByRole('button')).toHaveText([/^Usar a ferramenta Atividade/, /^Só conversar/])
   return escolha
 }
 
@@ -58,7 +58,7 @@ test.describe('A2 de ponta a ponta, contra a API real', () => {
     await expect(conversa(page).locator('[data-selo-ia]')).toHaveCount(1)
     // A resposta do Assistente tem o avatar, o nome da função e o selo no mesmo bloco (RF10).
     expect(await conferirAssinaturas(conversa(page))).toBe(1)
-    await activate(escolha.getByRole('button', { name: /^Usar a ferramenta Atividade objetiva/ }), hasTouch)
+    await activate(escolha.getByRole('button', { name: /^Usar a ferramenta Atividade/ }), hasTouch)
     const cartao = page.locator('[data-cartao-de-ferramenta="atividade_objetiva"]')
     await expect(cartao.getByLabel('Questões')).toHaveValue('5')
     await expect(cartao.getByLabel('Turma e disciplina').locator('option:checked')).toHaveText(`${turmaNome} · ${DISCIPLINA}`)
@@ -82,7 +82,7 @@ test.describe('A2 de ponta a ponta, contra a API real', () => {
     // O artefato aberto: o gabarito e a explicação de cada questão, e o PDF com o nome que a API deu.
     await activate(resultado.getByRole('link', { name: 'Abrir o artefato' }), hasTouch)
     await expect(page.getByRole('heading', { level: 1, name: 'Atividade — Estequiometria' })).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
-    await expect(principal(page)).toContainText(`Atividade objetiva · ${turmaNome} · ${DISCIPLINA}`)
+    await expect(principal(page)).toContainText(`Atividade · ${turmaNome} · ${DISCIPLINA}`)
     // Dentro da folha: o rótulo do interruptor "Gabarito", acima dela, não é o selo da alternativa certa.
     await expect(page.locator('[data-folha]').getByText('Gabarito', { exact: true })).toHaveCount(5)
     await expect(principal(page).locator('[data-selo-ia]')).toHaveCount(1)
@@ -232,7 +232,7 @@ test.describe('A2 de ponta a ponta, contra a API real', () => {
     await expect(gerados).toHaveCount(3, { timeout: SIGN_IN_TIMEOUT_MS })
     await expect(gerados.nth(0)).toContainText(`Versão adaptada · Linguagem direta · ${turmaNome}`)
     await expect(gerados.nth(0)).toContainText('Rejeitada')
-    await expect(gerados.nth(1)).toContainText(`Atividade objetiva · ${turmaNome}`)
+    await expect(gerados.nth(1)).toContainText(`Atividade · ${turmaNome}`)
     await expect(gerados.nth(2)).toContainText(`Plano de aula · ${turmaNome}`)
     // A versão rejeitada, aberta: a adaptação pelo tipo, e quem rejeitou e por quê, lidos da API.
     await activate(gerados.nth(0), hasTouch)

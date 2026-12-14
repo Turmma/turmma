@@ -1,9 +1,10 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
 import { Button } from '../Button'
 import { FormField, RequiredMark, FieldError } from '../fields/FormField'
 import { Select } from '../fields/Select'
 import type { HeadingLevel } from '../Page'
 import {
+  linhasDoFormulario,
   campoVisivel,
   MAXIMO_DO_TEXTO,
   problemaDaDescricao,
@@ -39,6 +40,53 @@ interface SchemaFormProps {
   readonly nivel?: HeadingLevel
   /** O desenho que abre o título, antes do nome (o ícone da ferramenta no cartão da conversa). Só para os olhos: o nome já está escrito ao lado. */
   readonly icone?: ReactNode
+}
+
+interface PropsDoPedidoRecolhido {
+  readonly estado: 'gerando' | 'pronto'
+  /** O nome da ferramenta, que é o título do pedido recolhido. */
+  readonly nome: string
+  /** O pedido numa linha ("Estequiometria · 10"), ou vazio quando a tela não o tem mais. */
+  readonly resumo: string
+  readonly idDoTitulo: string
+  readonly icone?: ReactNode
+  /** Com ele, o resultado pronto ganha "Editar os campos". */
+  readonly aoEditar?: (() => void) | undefined
+  /** O resultado, no estado `pronto`. */
+  readonly children?: ReactNode
+  /** A linha do pedido, que recebe o foco quando o formulário dá lugar a ela. */
+  readonly ref?: Ref<HTMLDivElement>
+}
+
+/** O pedido recolhido enquanto gera e depois de pronto: o mesmo nos dois formulários de ferramenta (o do motor e o da Rubrica). */
+export function PedidoRecolhido({ estado, nome, resumo, idDoTitulo, icone, aoEditar, children, ref }: PropsDoPedidoRecolhido) {
+  return (
+    <section aria-labelledby={idDoTitulo} data-motor={estado} className="flex min-w-0 flex-col gap-4">
+      <div ref={ref} tabIndex={-1} className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-cartao border-2 border-borda bg-superficie px-4 py-3">
+        <div className="flex min-w-0 items-center gap-3">
+          {icone}
+          <p className="min-w-0 break-words text-apoio">
+            <span id={idDoTitulo} className="font-bold text-tinta">
+              {nome}
+            </span>
+            {resumo !== '' && <> · {resumo}</>}
+          </p>
+        </div>
+        {estado === 'pronto' && aoEditar !== undefined && (
+          <Button variante="discreto" tamanho="compacto" onClick={aoEditar}>
+            Editar os campos
+          </Button>
+        )}
+      </div>
+      {estado === 'gerando' ? (
+        <p role="status" className="rounded-cartao border-2 border-borda bg-superficie p-4 text-apoio">
+          Gerando… Isso leva alguns instantes.
+        </p>
+      ) : (
+        children
+      )}
+    </section>
+  )
 }
 
 function CampoDeVarias({ campo, marcados, erro, aoMudar }: { campo: CampoDeMultipla; marcados: readonly string[]; erro: string | undefined; aoMudar: (marcados: readonly string[]) => void }) {
@@ -82,6 +130,49 @@ function CampoDeVarias({ campo, marcados, erro, aoMudar }: { campo: CampoDeMulti
       </div>
       {erro !== undefined && <FieldError id={idDoErro}>{erro}</FieldError>}
     </fieldset>
+  )
+}
+
+interface PropsDoCampo {
+  readonly campo: FormFieldDef
+  readonly valor: string | readonly string[] | undefined
+  readonly erro: string | undefined
+  readonly aoMudar: (valor: string | readonly string[]) => void
+}
+
+/** Um campo da descrição, pelo tipo dele: os quatro que o motor tem. */
+function CampoDesenhado({ campo, valor, erro, aoMudar }: PropsDoCampo) {
+  const texto = typeof valor === 'string' ? valor : ''
+  return (
+    <div data-campo={campo.chave} className="min-w-0">
+      {campo.tipo === 'texto' && (
+        <FormField
+          rotulo={campo.rotulo}
+          {...(campo.dica === undefined ? {} : { dica: campo.dica })}
+          erro={erro}
+          value={texto}
+          onChange={(evento) => aoMudar(evento.target.value)}
+          {...(campo.exemplo === undefined ? {} : { placeholder: campo.exemplo })}
+          maxLength={campo.maximo ?? MAXIMO_DO_TEXTO}
+          obrigatorio={campo.obrigatorio === true}
+          autoComplete="off"
+        />
+      )}
+      {campo.tipo === 'numero' && (
+        <FormField
+          rotulo={campo.rotulo}
+          dica={campo.dica ?? `De ${String(campo.minimo)} a ${String(campo.maximo)}.`}
+          erro={erro}
+          value={texto}
+          onChange={(evento) => aoMudar(evento.target.value)}
+          inputMode="numeric"
+          obrigatorio={campo.obrigatorio === true}
+          autoComplete="off"
+        />
+      )}
+      {campo.tipo === 'selecao' && <Select rotulo={campo.rotulo} {...(campo.dica === undefined ? {} : { dica: campo.dica })} erro={erro} opcoes={campo.opcoes} valor={texto} aoMudar={aoMudar} marcador="Escolha…" obrigatoria={campo.obrigatorio === true} />}
+      {campo.tipo === 'multipla' && <CampoDeVarias campo={campo} marcados={Array.isArray(valor) ? valor : []} erro={erro} aoMudar={aoMudar} />}
+    </div>
   )
 }
 
@@ -160,31 +251,9 @@ export function SchemaForm({ descricao, estado, aoGerar, aoCancelar, aoEditar, f
 
   if (estado !== 'formulario')
     return (
-      <section aria-labelledby={idDoTitulo} data-motor={estado} className="flex min-w-0 flex-col gap-4">
-        <div ref={recolhido} tabIndex={-1} className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-cartao border-2 border-borda bg-superficie px-4 py-3">
-          <div className="flex min-w-0 items-center gap-3">
-            {icone}
-            <p className="min-w-0 break-words text-apoio">
-              <span id={idDoTitulo} className="font-bold text-tinta">
-                {descricao.nome}
-              </span>
-              {pedido !== undefined && resumoDoPedido(campos, pedido) !== '' && <> · {resumoDoPedido(campos, pedido)}</>}
-            </p>
-          </div>
-          {estado === 'pronto' && aoEditar !== undefined && (
-            <Button variante="discreto" tamanho="compacto" onClick={aoEditar}>
-              Editar os campos
-            </Button>
-          )}
-        </div>
-        {estado === 'gerando' ? (
-          <p role="status" className="rounded-cartao border-2 border-borda bg-superficie p-4 text-apoio">
-            Gerando… Isso leva alguns instantes.
-          </p>
-        ) : (
-          children
-        )}
-      </section>
+      <PedidoRecolhido ref={recolhido} estado={estado} nome={descricao.nome} resumo={pedido === undefined ? '' : resumoDoPedido(campos, pedido)} idDoTitulo={idDoTitulo} icone={icone} aoEditar={aoEditar}>
+        {children}
+      </PedidoRecolhido>
     )
 
   return (
@@ -193,51 +262,12 @@ export function SchemaForm({ descricao, estado, aoGerar, aoCancelar, aoEditar, f
         {icone}
         {descricao.nome}
       </Titulo>
-      {campos.map((campo) => {
-        // O campo condicional só existe na tela com a opção dele marcada (`campoVisivel`).
-        if (!campoVisivel(campo, valores)) return null
-        const valor = valores[campo.chave]
-        const texto = typeof valor === 'string' ? valor : ''
+      {linhasDoFormulario(campos.filter((campo) => campoVisivel(campo, valores))).map((linha) => {
+        const desenhados = linha.map((campo) => <CampoDesenhado key={campo.chave} campo={campo} valor={valores[campo.chave]} erro={erroDe(campo.chave)} aoMudar={(valor) => mudar(campo.chave, valor)} />)
+        if (desenhados.length === 1) return desenhados
         return (
-          <div key={campo.chave} data-campo={campo.chave} className="min-w-0">
-            {campo.tipo === 'texto' && (
-              <FormField
-                rotulo={campo.rotulo}
-                {...(campo.dica === undefined ? {} : { dica: campo.dica })}
-                erro={erroDe(campo.chave)}
-                value={texto}
-                onChange={(evento) => mudar(campo.chave, evento.target.value)}
-                {...(campo.exemplo === undefined ? {} : { placeholder: campo.exemplo })}
-                maxLength={campo.maximo ?? MAXIMO_DO_TEXTO}
-                obrigatorio={campo.obrigatorio === true}
-                autoComplete="off"
-              />
-            )}
-            {campo.tipo === 'numero' && (
-              <FormField
-                rotulo={campo.rotulo}
-                dica={campo.dica ?? `De ${String(campo.minimo)} a ${String(campo.maximo)}.`}
-                erro={erroDe(campo.chave)}
-                value={texto}
-                onChange={(evento) => mudar(campo.chave, evento.target.value)}
-                inputMode="numeric"
-                obrigatorio={campo.obrigatorio === true}
-                autoComplete="off"
-              />
-            )}
-            {campo.tipo === 'selecao' && (
-              <Select
-                rotulo={campo.rotulo}
-                {...(campo.dica === undefined ? {} : { dica: campo.dica })}
-                erro={erroDe(campo.chave)}
-                opcoes={campo.opcoes}
-                valor={texto}
-                aoMudar={(escolhido) => mudar(campo.chave, escolhido)}
-                marcador="Escolha…"
-                obrigatoria={campo.obrigatorio === true}
-              />
-            )}
-            {campo.tipo === 'multipla' && <CampoDeVarias campo={campo} marcados={Array.isArray(valor) ? valor : []} erro={erroDe(campo.chave)} aoMudar={(marcados) => mudar(campo.chave, marcados)} />}
+          <div key={linha[0]?.chave} data-campos-na-linha="" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            {desenhados}
           </div>
         )
       })}

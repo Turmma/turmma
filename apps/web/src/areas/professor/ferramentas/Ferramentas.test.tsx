@@ -60,23 +60,23 @@ const avisoDeSuspensao = (funcao: ChaveDeFuncao) => document.querySelector(`[dat
 const chamadasA = (rede: FakeNetwork, caminho: string) => rede.chamadas.filter((chamada) => chamada.caminho.split('?')[0] === caminho)
 
 describe('o catálogo (D74)', () => {
-  it('uma seção por categoria que tem ferramenta, na ordem da D74, e "Corrigir" não aparece; só as três ferramentas, sem cartão desligado nem "em breve"', async () => {
+  it('uma seção por categoria que tem ferramenta, na ordem da D74, com a Rubrica em "Corrigir"; só as quatro ferramentas, sem cartão desligado nem "em breve"', async () => {
     const rede = fakeNetwork()
     instalar(rede)
     montar()
     await screen.findByRole('heading', { level: 2, name: 'Planejar' })
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Ferramentas')
-    expect(screen.getAllByRole('heading', { level: 2 }).map((titulo) => titulo.textContent)).toEqual(['Planejar', 'Preparar a aula', 'Avaliar'])
-    expect(screen.queryByText('Corrigir')).toBeNull()
+    expect(screen.getAllByRole('heading', { level: 2 }).map((titulo) => titulo.textContent)).toEqual(['Planejar', 'Preparar a aula', 'Avaliar', 'Corrigir'])
     expect(screen.queryByText(/em breve/i)).toBeNull()
     // Cada cartão está na seção da sua categoria.
     expect(within(screen.getByRole('region', { name: 'Planejar' })).getAllByRole('link').map((link) => link.textContent)).toEqual([expect.stringMatching(/^Plano de aula/)])
     expect(within(screen.getByRole('region', { name: 'Preparar a aula' })).getAllByRole('link').map((link) => link.textContent)).toEqual([expect.stringMatching(/^Adaptação/)])
-    expect(within(screen.getByRole('region', { name: 'Avaliar' })).getAllByRole('link').map((link) => link.textContent)).toEqual([expect.stringMatching(/^Atividade objetiva/)])
-    // Só as três, e todas abertas: um link cada, nenhum botão, nada desligado.
-    expect([...document.querySelectorAll('[data-ferramenta]')].map((item) => item.getAttribute('data-ferramenta'))).toEqual(['plano_de_aula', 'adaptacao', 'atividade_objetiva'])
-    expect(screen.getAllByRole('link')).toHaveLength(3)
+    expect(within(screen.getByRole('region', { name: 'Avaliar' })).getAllByRole('link').map((link) => link.textContent)).toEqual([expect.stringMatching(/^Atividade/)])
+    expect(within(screen.getByRole('region', { name: 'Corrigir' })).getAllByRole('link').map((link) => link.textContent)).toEqual([expect.stringMatching(/^Rubrica/)])
+    // Só as quatro, e todas abertas: um link cada, nenhum botão, nada desligado.
+    expect([...document.querySelectorAll('[data-ferramenta]')].map((item) => item.getAttribute('data-ferramenta'))).toEqual(['plano_de_aula', 'adaptacao', 'atividade_objetiva', 'rubrica'])
+    expect(screen.getAllByRole('link')).toHaveLength(4)
     expect(document.querySelectorAll('[aria-disabled="true"], [disabled]')).toHaveLength(0)
   })
 
@@ -89,7 +89,8 @@ describe('o catálogo (D74)', () => {
     for (const [ferramenta, nome] of [
       ['plano_de_aula', 'Plano de aula'],
       ['adaptacao', 'Adaptação'],
-      ['atividade_objetiva', 'Atividade objetiva'],
+      ['atividade_objetiva', 'Atividade'],
+      ['rubrica', 'Rubrica'],
     ] as const) {
       const link = within(cartao(ferramenta)).getByRole('link')
       expect(link.getAttribute('href')).toBe(caminhoDaFerramentaDoProfessor(ferramenta))
@@ -98,7 +99,7 @@ describe('o catálogo (D74)', () => {
       const icone = link.querySelector(`svg[data-icone-de-ferramenta="${ferramenta}"]`)
       expect(icone?.getAttribute('aria-hidden')).toBe('true')
       expect(icone?.getAttribute('width')).toBe('48')
-      expect(link.querySelector('span.line-clamp-3')?.textContent).toBe(ferramentaDoCatalogo(ferramenta).descricao)
+      expect(link.querySelector('[data-descricao]')?.textContent).toBe(ferramentaDoCatalogo(ferramenta).descricao)
     }
   })
 
@@ -124,7 +125,7 @@ describe('a função suspensa pela escola', () => {
     expect(document.querySelector('[data-funcao-suspensa]')).toBeNull()
   })
 
-  it('só a Adaptação suspensa: o selo e a frase são dela, os outros dois cartões seguem sem selo, e os três continuam abertos', async () => {
+  it('só a Adaptação suspensa: o selo e a frase são dela, os outros três cartões seguem sem selo, e os quatro continuam abertos', async () => {
     const rede = fakeNetwork()
     instalar(rede, { time: timeSem('adaptacao') })
     montar()
@@ -135,10 +136,10 @@ describe('a função suspensa pela escola', () => {
     expect(seloDe('atividade_objetiva')).toBeNull()
     expect(avisoDeSuspensao('adaptacao')?.textContent).toBe(TEXTO_DA_SUSPENSAO.adaptacao)
     expect(avisoDeSuspensao('conversa_e_ferramentas')).toBeNull()
-    expect(screen.getAllByRole('link')).toHaveLength(3)
+    expect(screen.getAllByRole('link')).toHaveLength(4)
   })
 
-  it('a conversa e as ferramentas suspensas: o selo está no plano de aula e na atividade, não na Adaptação, e a frase é a da função', async () => {
+  it('a conversa e as ferramentas suspensas: o selo está no plano de aula, na atividade e na rubrica, não na Adaptação, e a frase é a da função', async () => {
     const rede = fakeNetwork()
     instalar(rede, { time: timeSem('conversa_e_ferramentas') })
     montar()
@@ -146,14 +147,15 @@ describe('a função suspensa pela escola', () => {
 
     expect(seloDe('plano_de_aula')).not.toBeNull()
     expect(seloDe('atividade_objetiva')).not.toBeNull()
+    expect(seloDe('rubrica')).not.toBeNull()
     expect(seloDe('adaptacao')).toBeNull()
     expect(avisoDeSuspensao('conversa_e_ferramentas')?.textContent).toBe(TEXTO_DA_SUSPENSAO.conversa_e_ferramentas)
-    // Duas ferramentas são da mesma função: a frase dela sai uma vez só, e não uma por cartão.
+    // Três ferramentas são da mesma função: a frase dela sai uma vez só, e não uma por cartão.
     expect(document.querySelectorAll('[data-funcao-suspensa]')).toHaveLength(1)
     // A frase manda a professora para onde o que ela gerou mora hoje (Criados), e não para a tela em que ela já está.
     expect(TEXTO_DA_SUSPENSAO.conversa_e_ferramentas).toContain('continua em Criados')
     expect(avisoDeSuspensao('adaptacao')).toBeNull()
-    expect(screen.getAllByRole('link')).toHaveLength(3)
+    expect(screen.getAllByRole('link')).toHaveLength(4)
   })
 
   it('o time ainda não respondeu: os cartões estão na tela, sem selo e sem aviso', async () => {
@@ -163,7 +165,7 @@ describe('a função suspensa pela escola', () => {
     await screen.findByRole('heading', { level: 2, name: 'Planejar' })
     await waitFor(() => expect(chamadasA(rede, '/v1/time')).toHaveLength(1))
 
-    expect(screen.getAllByRole('link')).toHaveLength(3)
+    expect(screen.getAllByRole('link')).toHaveLength(4)
     expect(screen.queryByText('Suspensa pela coordenação')).toBeNull()
     expect(screen.queryByText(/Não foi possível conferir/)).toBeNull()
   })
@@ -183,7 +185,7 @@ describe('a função suspensa pela escola', () => {
     const aviso = await screen.findByText('Não foi possível conferir se alguma ferramenta está suspensa')
 
     expect(aviso.closest('[data-aviso]')?.getAttribute('data-aviso')).toBe('atencao')
-    expect(screen.getAllByRole('link')).toHaveLength(3)
+    expect(screen.getAllByRole('link')).toHaveLength(4)
     expect(screen.queryByText('Suspensa pela coordenação')).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
 
@@ -198,12 +200,12 @@ describe('a função suspensa pela escola', () => {
     await waitFor(() => expect(seloDe('adaptacao')).not.toBeNull())
     expect(screen.queryByText(/Não foi possível conferir/)).toBeNull()
     expect(avisoDeSuspensao('adaptacao')).not.toBeNull()
-    expect(screen.getAllByRole('link')).toHaveLength(3)
+    expect(screen.getAllByRole('link')).toHaveLength(4)
   })
 })
 
 describe('a professora sem turma confirmada', () => {
-  it('sem vínculo nenhum: um aviso diz o que falta e leva a Turmas, e os três cartões ficam', async () => {
+  it('sem vínculo nenhum: um aviso diz o que falta e leva a Turmas, e os quatro cartões ficam', async () => {
     const rede = fakeNetwork()
     const usuario = userEvent.setup()
     instalar(rede, { vinculos: SEM_VINCULO })
@@ -211,7 +213,7 @@ describe('a professora sem turma confirmada', () => {
     const aviso = await screen.findByText('Falta uma turma confirmada')
 
     expect(aviso.closest('[data-aviso]')?.getAttribute('data-aviso')).toBe('info')
-    expect(screen.getAllByRole('link')).toHaveLength(3)
+    expect(screen.getAllByRole('link')).toHaveLength(4)
     await usuario.click(screen.getByRole('button', { name: 'Ir para Turmas' }))
     expect(localizacao.history?.at(-1)).toBe(PROFESSOR_ROUTES.turmas)
   })
@@ -221,7 +223,7 @@ describe('a professora sem turma confirmada', () => {
     instalar(rede, { vinculos: { status: 200, corpo: { itens: [vinculo('pendente')] } } })
     montar()
     expect(await screen.findByText('Falta uma turma confirmada')).toBeTruthy()
-    expect(screen.getAllByRole('link')).toHaveLength(3)
+    expect(screen.getAllByRole('link')).toHaveLength(4)
   })
 
   it('com uma turma confirmada não há aviso', async () => {
@@ -234,7 +236,7 @@ describe('a professora sem turma confirmada', () => {
     expect(screen.queryByRole('button', { name: 'Ir para Turmas' })).toBeNull()
   })
 
-  it('a leitura dos vínculos que falha: silêncio de propósito, sem aviso de turma e sem "Tentar de novo", e os três cartões ficam', async () => {
+  it('a leitura dos vínculos que falha: silêncio de propósito, sem aviso de turma e sem "Tentar de novo", e os quatro cartões ficam', async () => {
     const rede = fakeNetwork()
     instalar(rede, { vinculos: NAO_ENCONTRADO })
     montar()
@@ -242,7 +244,7 @@ describe('a professora sem turma confirmada', () => {
     await waitFor(() => expect(chamadasA(rede, '/v1/meus-vinculos')).toHaveLength(1))
     await naoApareceDepoisDaLeitura('Falta uma turma confirmada')
 
-    expect(screen.getAllByRole('link')).toHaveLength(3)
+    expect(screen.getAllByRole('link')).toHaveLength(4)
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
   })
@@ -254,7 +256,7 @@ describe('a professora sem turma confirmada', () => {
     await screen.findByRole('heading', { level: 2, name: 'Planejar' })
     await waitFor(() => expect(chamadasA(rede, '/v1/meus-vinculos')).toHaveLength(1))
 
-    expect(screen.getAllByRole('link')).toHaveLength(3)
+    expect(screen.getAllByRole('link')).toHaveLength(4)
     expect(screen.queryByText('Falta uma turma confirmada')).toBeNull()
   })
 })

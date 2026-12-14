@@ -61,14 +61,14 @@ test.describe('a conversa (11.3)', () => {
     api.concluir(api.ultimaExecucao(), { tipo: 'mensagem', mensagem: proposta })
     const escolha = conversa.getByRole('group', { name: proposta.texto })
     await expect(escolha).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
-    await expect(conversa.locator('article')).toHaveText([new RegExp(`^Você: ${pedido}$`), /Posso fazer isso com a ferramenta Atividade objetiva/])
+    await expect(conversa.locator('article')).toHaveText([new RegExp(`^Você: ${pedido}$`), /Posso fazer isso com a ferramenta Atividade/])
     releitura.abrir()
     api.trocar('conversa')
     await expect(conversa.locator('[data-pensando]')).toHaveCount(0)
     // O pedido não aparece duas vezes quando a conversa lida o traz.
     await expect(conversa.getByText(pedido)).toHaveCount(1)
     const opcoes = escolha.getByRole('button')
-    await expect(opcoes).toHaveText([/^Usar a ferramenta Atividade objetiva/, /^Só conversar/])
+    await expect(opcoes).toHaveText([/^Usar a ferramenta Atividade/, /^Só conversar/])
     // Duas opções do mesmo peso (D59): mesmo tamanho e mesmo desenho, e nenhuma com o foco.
     const [usar, soConversar] = await Promise.all([opcoes.nth(0).boundingBox(), opcoes.nth(1).boundingBox()])
     expect(Math.round(usar?.width ?? 0)).toBe(Math.round(soConversar?.width ?? -1))
@@ -84,18 +84,18 @@ test.describe('a conversa (11.3)', () => {
 
     // Com o sim, o cartão da ferramenta abre dentro da conversa, com o que o Assistente entendeu.
     await activate(opcoes.nth(0), hasTouch)
-    await expect(conversa.getByText('Você escolheu:')).toContainText('Usar a ferramenta Atividade objetiva')
+    await expect(conversa.getByText('Você escolheu:')).toContainText('Usar a ferramenta Atividade')
     const cartao = page.locator('[data-cartao-de-ferramenta="atividade_objetiva"]')
     await expect(cartao.getByLabel('Tema')).toHaveValue('Estequiometria')
     // A opção escolhida saiu da tela: o foco vai para o cartão que abriu.
-    const regiao = page.getByRole('region', { name: 'Ferramenta Atividade objetiva' })
+    const regiao = page.getByRole('region', { name: 'Ferramenta Atividade' })
     await expect(regiao).toBeFocused()
     // O cabeçalho do cartão: o ícone ilustrado de 32 px e o nome, na borda de 2 px (telas do professor, 4.2).
     const icone = regiao.locator('[data-icone-de-ferramenta="atividade_objetiva"]')
     await expect(icone).toBeVisible()
     const caixaDoIcone = await icone.boundingBox()
     expect([Math.round(caixaDoIcone?.width ?? 0), Math.round(caixaDoIcone?.height ?? 0)]).toEqual([32, 32])
-    await expect(regiao.getByRole('heading', { level: 2, name: 'Atividade objetiva' })).toBeVisible()
+    await expect(regiao.getByRole('heading', { level: 2, name: 'Atividade' })).toBeVisible()
     expect(await regiao.evaluate((elemento) => getComputedStyle(elemento).borderTopWidth)).toBe('2px')
     // E na cor do token `borda`, a mesma da linha "Você escolheu:" que a pergunta deixou (`border-2 border-borda`).
     const corDaBorda = (alvo: Locator) => alvo.evaluate((elemento) => getComputedStyle(elemento).borderTopColor)
@@ -120,7 +120,7 @@ test.describe('a conversa (11.3)', () => {
     api.concluir(api.ultimaExecucao(), { tipo: 'artefato', artefatoId: artefato.id, entregaId: null })
     await expect(cartao.getByText(artefato.titulo)).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
     // A troca de "Gerando…" pelo resultado é anunciada a quem não vê a tela.
-    await expect(cartao.locator('[data-anuncio-do-resultado]')).toHaveText('Atividade objetiva: geração concluída. O resultado está logo abaixo do pedido.')
+    await expect(cartao.locator('[data-anuncio-do-resultado]')).toHaveText('Atividade: geração concluída. O resultado está logo abaixo do pedido.')
     await expect(cartao.getByText('Assistente · conversa e ferramentas')).toBeVisible()
     await expect(selosDeIA(cartao)).toHaveCount(1)
     await expect(cartao.getByRole('button', { name: `Fonte: ${TITULO_DO_MATERIAL}, p. 142` })).toBeVisible()

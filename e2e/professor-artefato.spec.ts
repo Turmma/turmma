@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { MENSAGENS_DE_ERRO } from '../packages/shared/src/errors/messages.ts'
-import { atividadeSintetica, apiError, gate, QUEM_DECIDE, resumoDoArtefato, TITULO_DO_MATERIAL, versaoAdaptada } from './support/assistente.ts'
+import { atividadeSintetica, apiError, gate, QUEM_DECIDE, resumoDoArtefato, rubricaSintetica, TITULO_DO_MATERIAL, versaoAdaptada } from './support/assistente.ts'
 import { entrarPelaApi, entrarPorEmail, SIGN_IN_TIMEOUT_MS, secoes } from './support/casca.ts'
 import { queryCache, semAcessosDaConta } from './support/query-cache.ts'
 import { paginaNaoRola } from './support/coordenacao.ts'
-import { activate, entrar, irPara, SCREEN_TIMEOUT_MS, recarregar, selosDeIA } from './support/professor/scenario.ts'
+import { activate, entrar, irPara, SCREEN_TIMEOUT_MS, recarregar, selosDeIA, VOCABULARIO_DE_NOTA } from './support/professor/scenario.ts'
 import { criarArtefatoDoVinculo, entrarEmCriados } from './support/professor/criados.ts'
 import { confirmarVinculosNoBanco, criarAlocacaoDoProfessor, criarEquipeComSenha, encerrarSessoesDoUsuario } from './support/seed.ts'
 import { horizontalOverflow, seriousViolations } from './support/checks.ts'
@@ -42,14 +42,14 @@ test.describe('o artefato', () => {
     await expect(page.getByText('Este artefato não está disponível')).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
     api.trocar('artefato')
     await irPara(page, '/professor/criados')
-    await activate(page.locator('[data-artefato]').filter({ hasText: 'Atividade objetiva' }), hasTouch)
+    await activate(page.locator('[data-artefato]').filter({ hasText: 'Atividade · ' }), hasTouch)
 
     // Com dado: o nome da coisa, a assinatura da IA, as questões com gabarito em texto, a explicação e a página.
     await expect(page.getByRole('heading', { level: 1, name: origem.titulo })).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
     await expect(page).toHaveTitle(`${origem.titulo} · Turmma`)
     await expect(page.getByRole('link', { name: 'Voltar para Criados' })).toHaveAttribute('href', '/professor/criados')
     await expect(page.getByRole('tab')).toHaveText(['Conteúdo', 'Versões adaptadas', 'Na turma'])
-    await expect(page.getByRole('main')).toContainText(`Atividade objetiva · ${turmaNome} · Química`)
+    await expect(page.getByRole('main')).toContainText(`Atividade · ${turmaNome} · Química`)
     await expect(page.getByText('Assistente · conversa e ferramentas')).toBeVisible()
     await expect(selosDeIA(page.getByRole('main'))).toHaveCount(1)
     await expect(page.getByText('Qual a massa de CO₂ formada na queima completa de 24 g de carbono?')).toBeVisible()
@@ -334,5 +334,57 @@ test.describe('o artefato', () => {
     await expect(page.getByText('Este artefato não está disponível')).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
     await expect(page.locator('body')).not.toContainText(titulo)
     expect(semAcessosDaConta(await queryCache(page))).not.toContain(titulo)
+  })
+})
+
+/** A rubrica que a IA gerou, aberta como documento (assistente-e-papel-na-discursiva, 9.0; RF2). */
+test.describe('o artefato da rubrica gerada', () => {
+  test('com página: o selo, a página citada no enunciado e nas fontes, a rubrica de 6 × 6 sem rolar de lado e sem vocabulário de nota', async ({ page }) => {
+    let artefatoId = ''
+    await loadUnthrottled(page, () =>
+      entrarEmCriados(page, {
+        antes: ({ api, turmaId, disciplinaId }) => {
+          const artefato = rubricaSintetica(turmaId, disciplinaId, { lado: 6 })
+          artefatoId = artefato.id
+          api.artefatos = [artefato]
+        },
+      }),
+    )
+    await irPara(page, `/professor/artefatos/${artefatoId}`)
+    const principal = page.getByRole('main')
+    await expect(page.getByRole('heading', { level: 1, name: 'Questão discursiva de Química' })).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+    await expect(page.getByText('Assistente · conversa e ferramentas')).toBeVisible()
+    await expect(selosDeIA(principal)).toHaveCount(1)
+    const discursiva = page.locator('[data-discursiva="1"]')
+    await expect(discursiva.getByRole('button', { name: `Fonte: ${TITULO_DO_MATERIAL}, p. 145` })).toBeVisible()
+    await expect(discursiva.getByText(`Página 145 · ${TITULO_DO_MATERIAL}`)).toBeVisible()
+    await expect(principal.getByText('Rubrica sem página do material')).toHaveCount(0)
+    await expect(discursiva).toContainText('Critério sintético 6')
+    await expect(principal).not.toContainText(VOCABULARIO_DE_NOTA)
+    expect(await horizontalOverflow(page)).toBe(0)
+    if ((page.viewportSize()?.width ?? 0) >= 768) await paginaNaoRola(page)
+    expect(await seriousViolations(page)).toEqual([])
+  })
+
+  test('sem trecho do material: "Rubrica sem página do material", sem página nenhuma, e o editor abre', async ({ page, hasTouch }) => {
+    let artefatoId = ''
+    await loadUnthrottled(page, () =>
+      entrarEmCriados(page, {
+        antes: ({ api, turmaId, disciplinaId }) => {
+          const artefato = rubricaSintetica(turmaId, disciplinaId, { comPagina: false })
+          artefatoId = artefato.id
+          api.artefatos = [artefato]
+        },
+      }),
+    )
+    await irPara(page, `/professor/artefatos/${artefatoId}`)
+    const discursiva = page.locator('[data-discursiva="1"]')
+    await expect(discursiva.getByText('Rubrica sem página do material')).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+    await expect(discursiva.getByRole('button', { name: /p\. \d/ })).toHaveCount(0)
+    await expect(discursiva).not.toContainText('Página')
+    await expect(page.getByText('Assistente · conversa e ferramentas')).toBeVisible()
+    await activate(page.getByRole('button', { name: 'Editar as discursivas' }), hasTouch)
+    await expect(page.getByLabel('Enunciado')).toHaveValue(/reagente limitante/, { timeout: SCREEN_TIMEOUT_MS })
+    expect(await horizontalOverflow(page)).toBe(0)
   })
 })

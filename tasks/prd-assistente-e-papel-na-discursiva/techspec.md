@@ -76,9 +76,9 @@ matriz não ganha célula: `discursivas.pdf` é `atividade_aplicada.imprimir`, o
 1. **Atividade.** Citação e `anularHabilidadesForaDaSecao` conferem as duas listas.
 2. **Rubrica pelo cartão.** O `POST` confere o vínculo e passa a regra de entrada do cartão (§7b) só sobre `enunciado`;
    o recusado não cria execução nem loga o enunciado. O comando confere o
-   vínculo de novo e busca o material pelo enunciado na escola (sem o recorte de série); sem trecho, sem citação. Grava um artefato `atividade_objetiva` com `questoes: []` e uma discursiva ou
-   redação: o texto do professor, `habilidade: null`, o limite padrão, a rubrica e a `citacao` se houver; título sem o
-   enunciado ("Redação: <gênero>").
+   vínculo de novo e busca o material pelo enunciado na escola, na disciplina e sem o recorte de série; sem trecho, sem citação. Grava um artefato `atividade_objetiva` com `questoes: []` e uma discursiva ou
+   redação: o texto do professor, `habilidade: null`, o limite padrão (800 caracteres na discursiva, 3.000 na redação), a rubrica e a `citacao` se houver (a página da frase mais próxima do enunciado e, sem palavra em comum,
+   a da primeira frase entregue); título sem o enunciado ("Redação: <gênero>" e "Questão discursiva de <disciplina>").
 3. **Conversa.** `semModelo`: a recusa fixa primeiro; depois `pedeRubrica` (o `PEDE_RUBRICA_NO_PEDIDO` exportado) devolve
    a proposta `rubrica` com texto fixo (com `semProposta`, só o texto que aponta o cartão); turma e disciplina, do
    Assistente. O não reconhecido vai ao modelo; rubrica em texto é reprovada (`isRubricaInteira`) e a reserva devolve a
@@ -105,6 +105,22 @@ matriz não ganha célula: `discursivas.pdf` é `atividade_aplicada.imprimir`, o
      papel: pendente é o aluno do lote sem versão no número. Duas leituras de uma tabela cada, na escola e no ano (a
      `correcao` pela entrega, as versões pela aplicação), cruzadas no service. No `apresentado`, `corrigidas` conta a
      versão mais nova com níveis, `emBranco` a com níveis nulos, e `cega` é falso.
+
+**O Aprovar no papel, como a 8.0 o fez.** A conta do papel fica em `CorrecaoRepository.pendentesNoPapel` (com o
+cruzamento `semLancamento`, de `lote.ts`), e não dentro de `consultaDasPendentes`, que segue só da prova online. O
+Aprovar, o `GET …/correcao` e a lista das folhas usam essa função, e a lista de entregas, o mesmo cruzamento. A
+aprovação que espera o lançamento da última pendente passa pela conferência e responde `CONFLITO`, porque o que o
+professor leu mudou (D56); lida de novo, aprova.
+
+As duas leituras do lote no papel são de uma tabela cada. Com a escola fora da estatística, o `EXPLAIN` entra pela
+entrega e pela aplicação quando a estatística tem muitas escolas (o caso mede com mil); com poucas, a escola nova vale
+uma linha, os índices que começam por ela empatam, e o planejador pode fazer uma passada linear pela escola, uma vez
+por pedido e nunca por aluno.
+
+**As folhas com as lançadas** (`discursivas { lancadas, total }`) são montadas no `ProvaNoPapelService`, com
+`pendentesNoPapel`, a mesma conta do Aprovar; o `FolhasRepository` não muda, e o caso fica em
+`aprovar-no-papel.int.test.ts`. As pendentes por número são somadas por `countPorNumero` (verbo técnico em inglês,
+D81).
 
 **A folha das discursivas, como a 5.0 a fez.** `CARACTERES_POR_PAUTA` é 70, com linhas de 8 mm (o limite de 800 vira 12
 linhas). A folha leva o aviso de IA quando um modelo escreveu o artefato, como o PDF dele e os cadernos; a atividade
@@ -289,7 +305,12 @@ Estados, erros, textos desmentidos e leitores: `cenarios.md` §6.
 
 - **Ferramentas:** "Rubrica", em **Corrigir**, com os campos da §3, os avisos (não é lugar de texto de aluno; a IA não
   corrige nem dá nota) e a recusa fixa; a atividade ganha "Discursivas" (0 a 3), com o peso.
-- **Artefato:** o selo de IA no gerado; a página citada, ou "Rubrica sem página do material".
+- **Artefato:** o selo de IA no gerado; a página citada, ou "Rubrica sem página do material". A frase só sai no artefato do cartão
+  Rubrica (sem objetiva): na atividade, a discursiva gerada tem sempre a página (§8), e a sem página é a escrita à mão. **Resto
+  declarado:** a escrita à mão acrescentada ao artefato do cartão Rubrica também a diz, porque o conteúdo não guarda a origem de
+  cada discursiva.
+- **Disposição:** categorias do catálogo lado a lado e campos numéricos na mesma linha (`cenarios.md` §6, "Disposição"), para
+  nada rolar a 1366 × 768. A Rubrica tem formulário próprio, com o mesmo ciclo de execução das outras ferramentas.
 - **Aplicar:** no papel, sem "Correção cega" (com o porquê) e "Imprimir a rubrica na folha das discursivas".
 - **Prova no papel:** "Imprimir as discursivas"; sem objetiva, "Marcar presente"; encerrada, a tela nova "Lançar as
   discursivas", por aluno, aberta da lista e do "Faltam N discursivas" do Aprovar.
