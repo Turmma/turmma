@@ -3,7 +3,7 @@ import { conteudoDeAtividadeSchema } from '@educa/shared'
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { setupScreen } from '../../../__fixtures__/render-screen'
-import { ConteudoDoArtefato } from './ConteudoDoArtefato'
+import { citacoesDoConteudo, ConteudoDoArtefato } from './ConteudoDoArtefato'
 
 /**
  * A linha da habilidade da questão no documento aberto sem quem a desenhe (classificacao-bncc, 11.0): o artefato aberto passa a troca (`habilidadeDaQuestao`), e o conteúdo usado sem ela, fora da conversa, diz a habilidade
@@ -155,5 +155,35 @@ describe('o conteúdo resumido (a resposta dentro da conversa)', () => {
     expect(aberta.className).toContain('rounded-cartao')
     expect(screen.getByText('88 g')).toBeTruthy()
     expect(container.querySelectorAll('figure').length).toBeGreaterThanOrEqual(2)
+  })
+})
+
+/** O resumo do resultado da ferramenta e da conversa (assistente-e-papel-na-discursiva, 9.0): a atividade com discursiva, ou só a rubrica, não sai vazia. */
+describe('as discursivas no resumo e nas fontes', () => {
+  const citacao = { materialId: MATERIAL, pagina: 9, trecho: 'A massa se conserva.' }
+  const rubrica = { criterios: [{ nome: 'Argumento', niveis: [{ nome: '0', descricao: 'Não argumenta.' }, { nome: '1', descricao: 'Argumenta.' }] }] }
+  const discursiva = { formato: 'discursiva' as const, habilidade: null, limiteDeCaracteres: 800, rubrica }
+  const mista = conteudoDeAtividadeSchema.parse({ ...conteudo, discursivas: [{ ...discursiva, enunciado: 'Explique a conservação.', citacao }, { ...discursiva, enunciado: 'Explique o limitante.' }] })
+  const doResumo = () => Array.from(document.querySelectorAll('[data-discursiva-no-resumo]'))
+
+  it('o resumo mostra cada discursiva depois das objetivas, numerada, com a página; a sem página na atividade é a escrita à mão, e nada se diz dela', () => {
+    render(<ConteudoDoArtefato conteudo={mista} materiais={{}} resumido />)
+    expect(doResumo().map((item) => item.textContent)).toEqual([expect.stringMatching(/^3\. Explique a conservação\. Fonte: .*p\. 9$/), '4. Explique o limitante. '])
+  })
+
+  it('no artefato do cartão Rubrica, sem objetiva, o resumo diz a falta da página só onde falta', () => {
+    const soRubrica = conteudoDeAtividadeSchema.parse({ ...conteudo, questoes: [], discursivas: [{ ...discursiva, enunciado: 'Explique o limitante.' }, { ...discursiva, enunciado: 'Explique a conservação.', citacao }] })
+    render(<ConteudoDoArtefato conteudo={soRubrica} materiais={{}} resumido />)
+    expect(doResumo().map((item) => item.textContent)).toEqual(['1. Explique o limitante. Rubrica sem página do material', expect.stringMatching(/^2\. Explique a conservação\. Fonte: .*p\. 9$/)])
+  })
+
+  it('no documento aberto a discursiva é do editor: o conteúdo não a repete', () => {
+    render(<ConteudoDoArtefato conteudo={mista} materiais={{}} />)
+    expect(doResumo()).toHaveLength(0)
+    expect(screen.queryByText('Explique a conservação.', { exact: false })).toBeNull()
+  })
+
+  it('as fontes contam a página citada pela discursiva, depois das das questões; a sem citação não entra', () => {
+    expect(citacoesDoConteudo(mista).map((item) => item.pagina)).toEqual([2, 5, 9])
   })
 })

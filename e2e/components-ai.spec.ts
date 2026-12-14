@@ -392,7 +392,7 @@ test.describe('peças do MVP de apresentação, na galeria', () => {
     // Gerar pelo teclado: o botão some com o formulário, e o foco vai para a linha do pedido.
     await gerar.focus()
     await page.keyboard.press('Enter')
-    await expect(motor.locator('[data-motor="gerando"]')).toContainText('Atividade objetiva · 2ºB · Química · Estequiometria · Questões: 8')
+    await expect(motor.locator('[data-motor="gerando"]')).toContainText('Atividade · 2ºB · Química · Estequiometria · Questões: 8')
     await expect(motor.getByRole('status').filter({ hasText: 'Gerando…' })).toBeVisible()
     await conferirQueOFocoNaoCaiu(page)
     expect(await page.evaluate(() => document.activeElement?.closest('[data-motor="gerando"]') !== null)).toBe(true)
@@ -403,7 +403,7 @@ test.describe('peças do MVP de apresentação, na galeria', () => {
     // "Editar os campos" pelo teclado: o botão some com o pedido recolhido, e o foco vai para o título do formulário.
     await motor.getByRole('button', { name: 'Editar os campos' }).focus()
     await page.keyboard.press('Enter')
-    await expect(motor.getByRole('heading', { level: 3, name: 'Atividade objetiva' })).toBeFocused()
+    await expect(motor.getByRole('heading', { level: 3, name: 'Atividade' })).toBeFocused()
     await conferirQueOFocoNaoCaiu(page)
     // Voltar a editar traz o que foi preenchido.
     await expect(motor.getByLabel('Tema')).toHaveValue('  Estequiometria ')

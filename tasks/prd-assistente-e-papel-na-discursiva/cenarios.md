@@ -151,7 +151,7 @@ cru (`NIVEL_INVALIDO`, `CONFLITO`: "A correção foi aprovada enquanto você lan
 |---|---|---|
 | Ferramentas › Rubrica | categoria Corrigir; campos; os avisos fixos (não é lugar de texto de aluno; a IA não corrige, não avalia nem dá nota; leia a rubrica antes de aplicar); a recusa fixa em `role="alert"`; redação exige gênero; gerando (o `202` e a fila) e a falha da geração; suspensa: a frase da suspensão; só turmas e disciplinas da escola ativa (D87) | unidade de tela e e2e (`professor-ferramentas.spec.ts`) |
 | Ferramentas › Atividade | rótulo "Atividade"; "Discursivas" 0 a 3; o limite do peso avisado ("com 3 discursivas, até 5 objetivas") | unidade de tela |
-| Conversa | a proposta `rubrica` mostra as duas opções com o mesmo peso e abre o cartão vazio, só com turma e disciplina; com duas disciplinas na turma, a da proposta é a do Assistente, e o cartão deixa trocar | unidade de tela e e2e (`a2-assistente.spec.ts`) |
+| Conversa | a proposta `rubrica` mostra as duas opções com o mesmo peso e abre o cartão vazio, só com turma e disciplina; com duas disciplinas na turma, a da proposta é a do Assistente, e o cartão deixa trocar; a entrada pelo menu "Ferramenta" da caixa entrou na 9.0 (o catálogo é um só, D18): o cartão abre pelo começo, só com a turma, sem levar o texto da caixa nem chamar o modelo | unidade de tela e e2e (`a2-assistente.spec.ts`) |
 | Artefato | o selo de IA (`avatar-com-funcao-e-selo` de precedente) na discursiva e na rubrica geradas; a página citada; "Rubrica sem página do material" | unidade de tela |
 | Aplicar | papel liberado com discursiva; sem "Correção cega" no papel, com o porquê; "Imprimir a rubrica na folha das discursivas" | unidade de tela |
 | Prova no papel | "Imprimir as discursivas" ao lado dos cadernos; sem objetiva, só ela, "Marcar presente" e "Desfazer"; encerrada, "Discursivas: N de M lançadas" por aluno | unidade de tela e e2e |
@@ -161,6 +161,16 @@ cru (`NIVEL_INVALIDO`, `CONFLITO`: "A correção foi aprovada enquanto você lan
 | Governança | o `fazSozinha` e o `esperaAprovacao` novos (Tech Spec §7b), afirmados por igualdade | unidade, `governanca.test.ts` |
 | Textos desmentidos | cada um com o `grep` vazio da frase antiga, na tarefa que toca o arquivo: `RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO` e as respostas do `falso` ("O que eu preparo aqui é atividade objetiva, plano de aula…"); a linha de rubrica do prompt de `propor_ferramenta`; `NOME_DA_FERRAMENTA.atividade_objetiva` passa a "Atividade" (`Ferramentas.tsx`, `CartaoDeFerramenta.tsx`, `ferramentas.ts`, `Artefato.tsx`, `AplicacaoDoArtefato.tsx`, `AtividadesDaTurma.tsx`, governança, `docs/roteiro-da-demonstracao.md`); o porquê do papel desligado em `AplicacaoDoArtefato.tsx:182`; a seção "Discursiva e redação" do `docs/interface.md`; "Correção cega" no papel; "0 de 0" | unidade |
 | Leitores da estrutura estendida | `ProvaNoPapel.tsx` e `Atividade.tsx` do aluno ("Prova no papel · 2 discursivas", nunca "0 de 0"), `EncerramentoDaAtividade.tsx`, `aprovar.ts`, `AtividadesDaTurma.tsx`; a `citacao`, em `pdf-do-artefato.ts`, `adaptacao.command.ts` e `EditorDeDiscursivas.tsx`, que a copiam | unidade, na tarefa que toca cada um |
+
+**"Rubrica sem página do material" (tarefa 9.0).** A frase sai só no artefato do cartão Rubrica (`questoes: []`) gerado pela IA.
+Na atividade com objetivas ela não aparece: a discursiva gerada ali tem sempre a página (Tech Spec §8), e a sem página é a que a
+professora escreveu. **Resto declarado:** no artefato do cartão Rubrica que ganhou discursiva acrescentada à mão, a tela não separa
+a gerada da escrita, porque o conteúdo não guarda a origem, e a escrita à mão ali também diz a frase.
+
+**Disposição (tarefa 9.0).** Com a quarta categoria, o catálogo de Ferramentas fica com as categorias lado a lado (3 colunas a partir de 1280 px, 2 a
+partir de 768, 1 abaixo), e "Questões" e "Discursivas" dividem a linha a partir de 640 px: empilhados, o catálogo e o botão "Gerar atividade" saíam da tela a
+1366 × 768. **O rótulo antigo:** "Atividade objetiva", com maiúscula, saiu de `apps/web/src` e de `e2e`; "atividade objetiva" em minúscula fica onde não é o
+nome da ferramenta, e sim a atividade de questões objetivas que a correção automática alcança (governança, comentários e o plano de aula do adaptador falso).
 
 **De onde vem cada tela:** lista e contagem, `GET …/papel/folhas`; lançamento, `GET …/discursivas` do aluno; faltas,
 `discursivasPendentes`; resultado, `meu-diagnostico`.

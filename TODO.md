@@ -5820,3 +5820,19 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 ## Da correção 2026-12-13-revisoes-simultaneas-sob-carga, fora dela
 
 - [ ] (revisoes-simultaneas-sob-carga, `infra-guardian`, `revisor-geral` e `test-engineer` 2ª, 13/12/2026) **A trava do processo (`comTrava`, `tools/processo/caducidade.ts`) e o teste dela**: fechar a janela entre julgar a trava abandonada e removê-la, conferir o dono antes de soltar, registrar o processo zumbi no limite e tirar do `morto()` a dependência de pid não reaproveitado. A lista, com o revisor de cada uma, está em "Recomendações sem aplicar" de `tasks/correcoes/2026-12-13-revisoes-simultaneas-sob-carga.md`.
+
+## Da assistente-e-papel-na-discursiva, tarefa 9.0, fora dela
+
+- [ ] (assistente-e-papel-na-discursiva 9.0, `frontend-reviewer` 1ª, 14/12/2026) **O menu "Ferramenta" da caixa esconde Atividade e Rubrica a 1366 px sem indicar a rolagem.**
+- [ ] (assistente-e-papel-na-discursiva 9.0, `frontend-reviewer` e `privacy-guardian` 1ª, 14/12/2026) **A aba Atividades mostrou "5 de 4 alunos enviaram"** na vitrine (fora do diff): conferir se é o dado da vitrine ou a contagem.
+- [ ] (assistente-e-papel-na-discursiva 9.0, `frontend-reviewer` 1ª, 14/12/2026) **Criados (798 px) e a conversa com o cartão de Adaptação (864 px) rolam a 1366 × 768** (fora do diff).
+- [ ] (assistente-e-papel-na-discursiva 9.0, `privacy-guardian` 1ª, 14/12/2026) **Ver se a detecção da 4.0 deve reconhecer texto de aluno colado como enunciado**, junto do "Resto aceito" da correção `d55-recusa-rubrica` (retro e AIA).
+- [ ] (assistente-e-papel-na-discursiva 9.0, `conformidade-reviewer` 1ª, 14/12/2026) **Marca de IA na linha de Criados** (retro: vale para todo artefato).
+- [ ] (assistente-e-papel-na-discursiva 9.0, `conformidade-reviewer` 1ª, 14/12/2026) **Nível de rubrica em número fica perto de pontuação:** a tarefa que mostrar a rubrica na correção dá atenção a isso. A dica do cartão fica como está.
+- [ ] (assistente-e-papel-na-discursiva 9.0, `conformidade-reviewer` 1ª, 14/12/2026) **Na validação da funcionalidade, conferir de ponta a ponta uma recusa real do servidor para o pedido de juízo** no cartão Rubrica.
+- [ ] (assistente-e-papel-na-discursiva 9.0, `infra-guardian` 1ª, 14/12/2026) **"Pedir de novo" esperar o `Retry-After` do `429`:** é o componente comum a todas as ferramentas e muda o comportamento.
+- [ ] (assistente-e-papel-na-discursiva 9.0, `infra-guardian` 1ª, 14/12/2026) **`repetir` sorteia `chaveEnvio` nova depois de falha de rede** (retro): código anterior à tarefa, em `apps/web/src/api/execucoes.ts`.
+- [ ] (assistente-e-papel-na-discursiva 9.0, `revisor-geral` 2ª, 14/12/2026) **O comentário de `dizSemPagina`, em `artefatos/EditorDeDiscursivas.tsx`, ainda descreve o critério antigo** ("Um modelo escreveu o documento…"): a frase sai só no artefato do cartão Rubrica gerado.
+- [ ] (assistente-e-papel-na-discursiva 9.0, `conformidade-reviewer`, `infra-guardian` e `test-engineer` 2ª, 14/12/2026) **Marca de origem em cada discursiva**, para a auditoria e a frase "Rubrica sem página do material" valerem por questão. Quando o conteúdo guardar a origem, rever `isSoRubrica`, com o teste que fixe.
+- [ ] (assistente-e-papel-na-discursiva 9.0, `infra-guardian`, `revisor-geral` e `test-engineer` 2ª, 14/12/2026) **Em `e2e/professor-ferramentas.spec.ts`, a marca `data-202-lido` depende de `Response.prototype.json`:** dizer isso no comentário, ou trocar por um marcador que a tela exponha.
+- [ ] (assistente-e-papel-na-discursiva 9.0, `frontend-reviewer` 2ª, 14/12/2026) **No celular, a caixa de pedido presa (desligada com o cartão no formulário) e a barra de baixo deixam cerca de 400 dos 800 px para o cartão Rubrica:** encolher a caixa nesse estado.

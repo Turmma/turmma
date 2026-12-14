@@ -196,7 +196,7 @@ vale 72 horas. O painel da operação não mostra dado de aluno nem de professor
    **`monta uma atividade de estequiometria com 5 questões`** → **Enviar**.
    **Aparece:** o Assistente pergunta "Quer que eu abra a ferramenta de atividade objetiva com 5 questões…", com duas
    opções do mesmo tamanho. **Diga:** "O chat pergunta antes de abrir a ferramenta (D18). A professora decide."
-2. **Usar a ferramenta Atividade objetiva** → no cartão, Tema `Estequiometria` (a turma `2ºA · Química` já vem
+2. **Usar a ferramenta Atividade** → no cartão, Tema `Estequiometria` (a turma `2ºA · Química` já vem
    escolhida) → **Gerar atividade**.
    **Aparece:** cinco questões, cada uma com o chip **"Fonte: Química 2, capítulo 7: Estequiometria, p. N"**. Clique
    num chip: abre o trecho da página. **Diga:** "Toda questão cita a página do material da escola. É o que deixa a
@@ -265,7 +265,7 @@ aluno e sugere uma nota" (a resposta explica que a IA não corrige redação nem
 
 ## 7. Passo 5: o Tutor numa segunda atividade, e o sinal para a professora (6 min)
 
-1. Professora → **Ferramentas** → **Atividade objetiva** → Tema `Reagente limitante`, Questões `2` → **Gerar
+1. Professora → **Ferramentas** → **Atividade** → Tema `Reagente limitante`, Questões `2` → **Gerar
    atividade** → **Abrir o artefato** → aba **Na turma** → **Aplicar à turma** → **É prática** → **Aplicar à turma**.
 2. Ana → **Tarefas** → abre **Atividade — Reagente limitante** → na questão 1, **Pedir ajuda ao Tutor nesta
    questão**. **Aparece:** a faixa "Quem dá a aula acompanha como você usa o Tutor." e "Hoje: 0 de 60 perguntas".
@@ -291,7 +291,7 @@ Marta, enquanto quem apresenta segue os passos 2 a 5. Sem segunda pessoa, faça 
    **Gerar acesso**.
 2. Nos perfis Aluno 2 e Aluno 3 (**Sair** do Bruno e da Carla antes), Elisa e Fábio reivindicam o nome com o código, e a
    Marta aprova os dois pedidos.
-3. Marta → **Ferramentas** → **Atividade objetiva** → Tema `Massa molar`, Questões `3` → **Gerar atividade** → **Abrir o
+3. Marta → **Ferramentas** → **Atividade** → Tema `Massa molar`, Questões `3` → **Gerar atividade** → **Abrir o
    artefato** → aba **Na turma** → **Aplicar à turma** → **É prática**.
 4. Elisa e Fábio entram, respondem e enviam.
 5. Marta → aba **Na turma** → **Encerrar a atividade** → **Revisar a correção** → abre os destaques → **Aprovar 2 correções**.

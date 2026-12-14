@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
@@ -421,6 +421,35 @@ describe('a assinatura da IA', () => {
     expect(document.querySelectorAll('[data-selo-ia]')).toHaveLength(0)
     expect(screen.queryByText(/Assistente · conversa e ferramentas/)).toBeNull()
     expect(screen.getByText(/escrito em/)).toBeTruthy()
+    // Sem Assistente na escrita, a orientação não o cita.
+    expect(screen.getByText('Revise a rubrica antes de aplicar. A correção é sempre sua.')).toBeTruthy()
+    expect(screen.queryByText(/o Assistente não corrige/)).toBeNull()
+  })
+
+  it('a discursiva escrita à mão na atividade gerada não diz "Rubrica sem página do material": quem não citou foi a professora, e não a IA', async () => {
+    const rede = fakeNetwork()
+    const mundo: Mundo = { artefato: artefato({ objetivas: 2 }) }
+    mundo.gravacao = () => {
+      mundo.artefato = artefato({ objetivas: 2, discursivas: [discursiva()] })
+      return ok(mundo.artefato)
+    }
+    instalar(rede, mundo)
+    montarOArtefato()
+    const acrescentar = await screen.findByRole('button', { name: 'Acrescentar discursiva' })
+    expect(screen.getByText('Escreva uma questão aberta, com a rubrica. A correção é sempre sua.')).toBeTruthy()
+    await userEvent.setup().click(acrescentar)
+    escrever(/^Enunciado/, 'Explique por que a massa se conserva numa reação.')
+    escrever(/^Limite de caracteres/, '600')
+    escrever('Nome do critério 1', 'Argumento')
+    escrever('Nome do nível 1 do critério 1', '0')
+    escrever('Descrição do nível 1 do critério 1', 'Não argumenta.')
+    escrever('Nome do nível 2 do critério 1', '1')
+    escrever('Descrição do nível 2 do critério 1', 'Argumenta com clareza.')
+    clicar('Salvar')
+    expect(await botaoDeEditar()).toBeTruthy()
+    expect(corposEnviados('PUT')).toHaveLength(1)
+    expect(screen.getByText(/Explique por que a massa se conserva/)).toBeTruthy()
+    expect(screen.queryByText('Rubrica sem página do material')).toBeNull()
   })
 
   it('a atividade gerada que ganhou discursiva tem a assinatura, e o gabarito das objetivas segue', async () => {
@@ -430,6 +459,7 @@ describe('a assinatura da IA', () => {
     expect(await screen.findByText(/Explique por que a massa se conserva/)).toBeTruthy()
     expect(document.querySelectorAll('[data-selo-ia]')).toHaveLength(1)
     expect(screen.queryByText('Escrita por você.')).toBeNull()
+    expect(screen.getByText('Revise a rubrica antes de aplicar. A correção é sua: o Assistente não corrige nem sugere nível.')).toBeTruthy()
     // As discursivas são numeradas depois das objetivas, e a redação sem objetiva não tem o interruptor de gabarito.
     expect(document.querySelector('[data-discursiva="3"]')).not.toBeNull()
   })
@@ -734,5 +764,49 @@ describe('Escrever à mão, em Criados', () => {
     expect(await within(dialogo).findByRole('combobox', { name: /Turma e disciplina/ })).toBeTruthy()
     expect(within(dialogo).queryByRole('button', { name: 'Tentar de novo' })).toBeNull()
     expect(within(dialogo).getByRole('button', { name: 'Criar' }).hasAttribute('disabled')).toBe(false)
+  })
+})
+
+describe('a página citada pela geração (assistente-e-papel-na-discursiva; Tech Spec §3)', () => {
+  const CITACAO = { materialId: MATERIAL, pagina: 87, trecho: 'O reagente limitante é o que se esgota primeiro.' }
+
+  async function editarESalvar(gravada: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const rede = fakeNetwork()
+    const mundo: Mundo = { artefato: artefato({ discursivas: [gravada] }) }
+    mundo.gravacao = () => ok(mundo.artefato)
+    instalar(rede, mundo)
+    montarOArtefato()
+    await userEvent.setup().click(await botaoDeEditar())
+    escrever(/^Enunciado/, 'Explique, com um exemplo, o reagente limitante.')
+    clicar('Salvar')
+    await waitFor(() => expect(corposEnviados('PUT')).toHaveLength(1))
+    return (corposEnviados('PUT')[0] as { discursivas: Record<string, unknown>[] }).discursivas[0] as Record<string, unknown>
+  }
+
+  it('o PUT leva a citacao que a geração gravou, igual, mesmo com o enunciado editado', async () => {
+    const enviada = await editarESalvar(discursiva({ citacao: CITACAO }))
+    expect(enviada['enunciado']).toBe('Explique, com um exemplo, o reagente limitante.')
+    expect(enviada['citacao']).toEqual(CITACAO)
+  })
+
+  it('a discursiva sem citacao vai sem o campo: o editor não inventa página', async () => {
+    const enviada = await editarESalvar(discursiva())
+    expect(Object.keys(enviada)).not.toContain('citacao')
+  })
+})
+
+describe('a leitura do enunciado', () => {
+  const lida = async (gravada: Record<string, unknown>): Promise<string> => {
+    const rede = fakeNetwork()
+    instalar(rede, { artefato: artefato({ discursivas: [gravada] }) })
+    montarOArtefato()
+    await botaoDeEditar()
+    return (document.querySelector('[data-discursiva="1"] p') as HTMLElement).textContent
+  }
+
+  it('na redação o enunciado é o "Tema:"; na discursiva, não', async () => {
+    expect(await lida(discursiva({ formato: 'redacao', genero: 'crônica', limiteDeCaracteres: 3000 }))).toMatch(/^1\. Tema: /)
+    cleanup()
+    expect(await lida(discursiva())).not.toContain('Tema:')
   })
 })

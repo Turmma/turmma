@@ -42,9 +42,9 @@ test.describe('peças do MVP de apresentação, na galeria', () => {
     await expect(menu.getByRole('menuitemradio', { name: /Adaptação/ })).toHaveCount(0)
     // É menu de escolha única: o item de agora vem marcado, e escolher outro troca o texto do botão.
     await expect(menu.getByRole('menuitemradio', { name: /Só conversar/ })).toHaveAttribute('aria-checked', 'true')
-    await activate(menu.getByRole('menuitemradio', { name: /Atividade objetiva/ }), hasTouch)
+    await activate(menu.getByRole('menuitemradio', { name: /Atividade/ }), hasTouch)
     await expect(menu).toHaveCount(0)
-    await expect(gallerySection(page, 'caixa-pedido').getByRole('button', { name: 'Ferramenta: Atividade objetiva' })).toBeFocused()
+    await expect(gallerySection(page, 'caixa-pedido').getByRole('button', { name: 'Ferramenta: Atividade' })).toBeFocused()
   })
 
   test('os selos de estado dizem o estado em texto, a faixa do aluno não fecha e o número de painel vem no formato local', async ({ page }) => {

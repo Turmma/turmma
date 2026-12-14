@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { MENSAGENS_DE_ERRO, buildTime, type ChaveDeFuncao } from '@educa/shared'
+import { MENSAGENS_DE_ERRO, TAMANHO_MAXIMO_DO_TEMA, buildTime, type ChaveDeFuncao } from '@educa/shared'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, type Mock } from 'vitest'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import { setupScreen, fakeNetwork, renderScreen, type FakeNetwork, type FakeResponse } from '../../../__fixtures__/render-screen'
@@ -93,7 +93,7 @@ describe('os estados do cartão', () => {
     expect(document.querySelector('[data-cartao-de-ferramenta]')).toBeNull()
     expect(iconesDe(document.body)).toHaveLength(0)
     liberar(VINCULO)
-    expect(await screen.findByRole('heading', { level: 2, name: 'Atividade objetiva' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Atividade' })).toBeTruthy()
     expect(screen.queryByText('Carregando a ferramenta…')).toBeNull()
   })
 
@@ -107,7 +107,7 @@ describe('os estados do cartão', () => {
     expect(alerta.textContent).not.toContain('NAO_ENCONTRADO')
     expect(document.querySelector('[data-cartao-de-ferramenta]')).toBeNull()
     await userEvent.setup().click(screen.getByRole('button', { name: 'Tentar de novo' }))
-    expect(await screen.findByRole('heading', { level: 2, name: 'Atividade objetiva' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Atividade' })).toBeTruthy()
     expect(leituras).toBe(2)
   })
 
@@ -122,7 +122,7 @@ describe('os estados do cartão', () => {
     expect(localizacao.history.at(-1)).toBe(PROFESSOR_ROUTES.turmas)
   })
 
-  it('vazio: a Adaptação sem atividade gerada diz o que fazer, e o botão leva à Atividade objetiva', async () => {
+  it('vazio: a Adaptação sem atividade gerada diz o que fazer, e o botão leva à Atividade', async () => {
     const rede = fakeNetwork()
     instalar(rede, { artefatos: { status: 200, corpo: { itens: [] } } })
     const localizacao = montar('adaptacao', { comIcone: true })
@@ -145,7 +145,7 @@ describe('os estados do cartão', () => {
 
 describe('o ícone e o nome no cabeçalho do cartão da conversa', () => {
   it.each([
-    ['atividade_objetiva', 'Atividade objetiva'],
+    ['atividade_objetiva', 'Atividade'],
     ['plano_de_aula', 'Plano de aula'],
     ['adaptacao', 'Adaptação'],
   ] as const)('%s: o título é o nome da ferramenta, com o ícone ilustrado dela de 32 px dentro dele, só para os olhos', async (ferramenta, nome) => {
@@ -172,7 +172,7 @@ describe('o ícone e o nome no cabeçalho do cartão da conversa', () => {
     const rede = fakeNetwork()
     instalar(rede)
     montar('atividade_objetiva', { iniciais: INICIAIS })
-    const titulo = await screen.findByRole('heading', { level: 2, name: 'Atividade objetiva' })
+    const titulo = await screen.findByRole('heading', { level: 2, name: 'Atividade' })
     expect(iconesDe(titulo)).toHaveLength(0)
     expect(iconesDe(document.body)).toHaveLength(0)
   })
@@ -189,7 +189,7 @@ describe('o ícone e o nome no cabeçalho do cartão da conversa', () => {
     expect(icones).toHaveLength(1)
     expect((icones[0] as SVGElement).getAttribute('data-icone-de-ferramenta')).toBe('atividade_objetiva')
     expect(icones[0]?.getAttribute('width')).toBe('32')
-    expect(within(recolhido).getByText('Atividade objetiva')).toBeTruthy()
+    expect(within(recolhido).getByText('Atividade')).toBeTruthy()
     expect(recolhido.textContent).toContain('Estequiometria')
     // A geração saiu uma vez, para a ferramenta do cartão.
     expect(rede.chamadas.filter((chamada) => chamada.caminho === '/v1/ferramentas/atividade_objetiva/gerar')).toHaveLength(1)
@@ -247,5 +247,45 @@ describe('a Adaptação de uma atividade cujo material saiu de uso', () => {
     const alerta = await falhaDoPedido()
     expect(alerta.textContent).toBe(TEXTO_DA_PROFESSORA)
     expect(screen.queryByRole('button', { name: /Tentar de novo|Pedir de novo/ })).toBeNull()
+  })
+})
+
+describe('a Atividade pede discursivas (assistente-e-papel-na-discursiva, 9.0; RF2)', () => {
+  const corposDaAtividade = (): Record<string, unknown>[] =>
+    (fetch as unknown as Mock<(caminho: string, opcoes?: RequestInit) => Promise<Response>>).mock.calls
+      .filter(([caminho]) => caminho === '/v1/ferramentas/atividade_objetiva/gerar')
+      .map(([, opcoes]) => JSON.parse(String(opcoes?.body)) as Record<string, unknown>)
+
+  it('"Discursivas" fica ao lado de "Questões", diz o peso, recusa o que passa do limite e, cabendo, vai no pedido', async () => {
+    const rede = fakeNetwork()
+    instalar(rede)
+    montar('atividade_objetiva', { iniciais: INICIAIS })
+    const usuario = userEvent.setup()
+    const discursivas = await screen.findByLabelText(/^Discursivas/)
+    const questoes = screen.getByLabelText(/^Questões/)
+    const linha = document.querySelector('[data-campos-na-linha]') as HTMLElement
+    expect(linha.contains(questoes) && linha.contains(discursivas)).toBe(true)
+    expect(linha.contains(screen.getByLabelText(/^Tema/))).toBe(false)
+    expect(linha.textContent).toContain('De 0 a 3. Cada uma conta por 5 objetivas.')
+    const tema = screen.getByLabelText(/^Tema/) as HTMLInputElement
+    expect(tema.value).toBe('Estequiometria')
+    expect(tema.placeholder).toContain('reagente limitante')
+    expect(tema.getAttribute('maxlength')).toBe(String(TAMANHO_MAXIMO_DO_TEMA))
+    expect(document.body.textContent).toContain('Não escreva nome nem condição de aluno.')
+    expect((screen.getByLabelText(/Turma e disciplina/) as HTMLSelectElement).value).toBe(VALOR_DA_TURMA_A)
+
+    await usuario.clear(questoes)
+    await usuario.type(questoes, '6')
+    await usuario.clear(discursivas)
+    await usuario.type(discursivas, '3')
+    await usuario.click(screen.getByRole('button', { name: 'Gerar atividade' }))
+    expect(screen.getByRole('alert').textContent).toBe('Com 3 discursivas, até 5 objetivas. Diminua as questões ou as discursivas.')
+    expect(corposDaAtividade()).toHaveLength(0)
+
+    await usuario.clear(questoes)
+    await usuario.type(questoes, '5')
+    await usuario.click(screen.getByRole('button', { name: 'Gerar atividade' }))
+    await waitFor(() => expect(corposDaAtividade()).toHaveLength(1))
+    expect(corposDaAtividade()[0]).toMatchObject({ quantidade: 5, discursivas: 3 })
   })
 })

@@ -72,8 +72,8 @@ export function CaixaDoAssistente({ turmas, turma, start: iniciar, respondendo, 
       definirFerramenta(SEM_FERRAMENTA)
       return
     }
-    // A Adaptação não espera o enviar nem lê a caixa: abre o cartão dela, com a lista de tipos.
-    if (id === 'adaptacao') openCartao(id, '')
+    // A Adaptação e a Rubrica não esperam o enviar nem leem a caixa: abrem o cartão delas, com os campos próprios.
+    if (id === 'adaptacao' || id === 'rubrica') openCartao(id, '')
     else definirFerramenta(id)
   }
 

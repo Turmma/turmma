@@ -61,12 +61,12 @@
   - [ ] 8.5 `docs/lgpd.md`: as linhas 62 e 64 e a da correção e da resposta (§7)
   - [ ] 8.6 Testes
 
-- [ ] **9.0 — Tela Ferramentas: o cartão Rubrica, "Discursivas" na Atividade e a página citada no Artefato**
-  - [ ] 9.1 O cartão Rubrica: campos, avisos fixos, a recusa fixa em `role="alert"`, gerando e a falha, a suspensão, só a escola ativa (D87)
-  - [ ] 9.2 "Discursivas" na Atividade, com o aviso do peso; o rótulo "Atividade" (`grep -rn "Atividade objetiva" apps/web/src e2e docs`, cada ocorrência …
-  - [ ] 9.3 Artefato: o selo, a página citada, "Rubrica sem página do material"; o editor mantém a `citacao`
-  - [ ] 9.4 `docs/interface.md` (Parte A de Ferramentas e Artefato); o roteiro da demonstração conferido contra `e2e/roteiro-da-demonstracao.spec.ts`
-  - [ ] 9.5 Testes
+- [x] **9.0 — Tela Ferramentas: o cartão Rubrica, "Discursivas" na Atividade e a página citada no Artefato**
+  - [x] 9.1 O cartão Rubrica: campos, avisos fixos, a recusa fixa em `role="alert"`, gerando e a falha, a suspensão, só a escola ativa (D87)
+  - [x] 9.2 "Discursivas" na Atividade, com o aviso do peso; o rótulo "Atividade" (`grep -rn "Atividade objetiva" apps/web/src e2e docs`, cada ocorrência …
+  - [x] 9.3 Artefato: o selo, a página citada, "Rubrica sem página do material"; o editor mantém a `citacao`
+  - [x] 9.4 `docs/interface.md` (Parte A de Ferramentas e Artefato); o roteiro da demonstração conferido contra `e2e/roteiro-da-demonstracao.spec.ts`
+  - [x] 9.5 Testes
 
 - [ ] **10.0 — A conversa aponta o cartão Rubrica, sem chamar o modelo**
   - [ ] 10.1 `pedeRubrica` (o `PEDE_RUBRICA_NO_PEDIDO` exportado) depois da recusa fixa; `semProposta` com o texto que aponta o cartão; a reserva devolve a …

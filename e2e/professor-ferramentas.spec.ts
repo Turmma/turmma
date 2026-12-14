@@ -1,11 +1,13 @@
+import { randomUUID } from 'node:crypto'
 import type { Locator, Page } from '@playwright/test'
 import { ROTULOS_DA_ADAPTACAO, TIPOS_DE_ADAPTACAO } from '../packages/shared/src/assistente/conteudo.ts'
-import { atividadeSintetica, apiError, mockAssistenteApi, versaoAdaptada } from './support/assistente.ts'
+import { MENSAGENS_DE_ERRO } from '../packages/shared/src/errors/messages.ts'
+import { atividadeSintetica, apiError, gate, mockAssistenteApi, rubricaSintetica, versaoAdaptada } from './support/assistente.ts'
 import { paginaNaoRola } from './support/coordenacao.ts'
 import { caixa } from './support/professor-flow.ts'
 import { entrarPelaApi, entrarPorEmail, SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
 import { entrarEmCriados } from './support/professor/criados.ts'
-import { activate, entrar, irPara, SCREEN_TIMEOUT_MS, recarregar, selosDeIA } from './support/professor/scenario.ts'
+import { activate, entrar, irPara, SCREEN_TIMEOUT_MS, recarregar, selosDeIA, VOCABULARIO_DE_NOTA } from './support/professor/scenario.ts'
 import { loadUnthrottled, expect, test } from './support/profiles.ts'
 import { confirmarVinculosNoBanco, criarAlocacaoDoProfessor, criarEquipeComSenha } from './support/seed.ts'
 import { ALVO_DE_TOQUE_PRINCIPAL_PX, horizontalOverflow, seriousViolations } from './support/checks.ts'
@@ -14,11 +16,11 @@ import { ALVO_DE_TOQUE_PRINCIPAL_PX, horizontalOverflow, seriousViolations } fro
  * "Como vai sair" como a tela o escreve (`COMO_VAI_SAIR`, em `ferramentas.ts`). Copiado aqui de propósito: o e2e não importa o
  * módulo da web (ele puxa o React e os ícones), e o texto escrito duas vezes é o que prova que a tela mostra o que o catálogo
  * diz, e não o que ela leu de si mesma. O `plano_de_aula` não está aqui: o texto dele é coberto pela unidade (`ferramentas.test.ts`) e
- * pelo teste de componente (`Ferramenta.test.tsx`), e o e2e só abre a atividade objetiva e a Adaptação.
+ * pelo teste de componente (`Ferramenta.test.tsx`), e o e2e só abre a Atividade, a Adaptação e a Rubrica.
  */
 const COMO_VAI_SAIR = {
   atividade_objetiva: [
-    'Questões de múltipla escolha com gabarito, explicação e a página do material de onde cada uma saiu.',
+    'Questões de múltipla escolha com gabarito e explicação, e as discursivas que você pedir, com rubrica; cada uma com a página do material.',
     'Fica em Criados, para você revisar.',
     'Só vai à turma quando você escolher “Aplicar à turma”.',
   ],
@@ -27,6 +29,11 @@ const COMO_VAI_SAIR = {
     'Nasce esperando a sua aprovação e fica em Criados. Só o tipo da adaptação é registrado.',
     'Depois de aprovada, vai à turma quando você escolher “Aplicar à turma”.',
   ],
+  rubrica: [
+    'Uma rubrica para o seu enunciado, com a página do material quando houver.',
+    'Fica em Criados, como uma atividade de uma questão, para você revisar e editar.',
+    'Só vai à turma quando você escolher “Aplicar à turma”.',
+  ],
 } as const
 
 /**
@@ -34,7 +41,7 @@ const COMO_VAI_SAIR = {
  */
 
 test.describe('Ferramentas (D74) e o formulário', () => {
-  test('o catálogo tem só as três ferramentas que existem, uma seção por categoria da D74, sem a lista do que foi gerado, que mora em Criados', async ({ page }) => {
+  test('o catálogo tem só as quatro ferramentas que existem, uma seção por categoria da D74, sem a lista do que foi gerado, que mora em Criados', async ({ page }) => {
     // Abre Ferramentas direto, pela API, com um documento já gerado: o login pela tela leva a maior parte dos 15 s do portão.
     await entrarEmCriados(page, {
       endereco: '/professor/ferramentas',
@@ -45,9 +52,9 @@ test.describe('Ferramentas (D74) e o formulário', () => {
     await expect(page).toHaveTitle('Ferramentas · Turmma', { timeout: SCREEN_TIMEOUT_MS })
     const principal = page.getByRole('main')
     await expect(principal.getByRole('heading', { level: 1 })).toHaveText('Ferramentas')
-    await expect(principal.getByRole('heading', { level: 2 })).toHaveText(['Planejar', 'Preparar a aula', 'Avaliar'])
-    await expect(page.locator('[data-ferramenta]')).toHaveCount(3)
-    for (const fora of ['Prova', 'Apresentação', 'Simulado', 'Redação', 'Mapa mental', 'Corrigir', 'Também dá para só pedir', 'Que prova corrigir?']) {
+    await expect(principal.getByRole('heading', { level: 2 })).toHaveText(['Planejar', 'Preparar a aula', 'Avaliar', 'Corrigir'])
+    await expect(page.locator('[data-ferramenta]')).toHaveCount(4)
+    for (const fora of ['Prova', 'Apresentação', 'Simulado', 'Redação', 'Mapa mental', 'Também dá para só pedir', 'Que prova corrigir?']) {
       await expect(principal.getByText(fora, { exact: true })).toHaveCount(0)
     }
     await expect(principal.getByText(/em breve/i)).toHaveCount(0)
@@ -59,7 +66,8 @@ test.describe('Ferramentas (D74) e o formulário', () => {
     for (const [ferramenta, nome] of [
       ['plano_de_aula', 'Plano de aula'],
       ['adaptacao', 'Adaptação'],
-      ['atividade_objetiva', 'Atividade objetiva'],
+      ['atividade_objetiva', 'Atividade'],
+      ['rubrica', 'Rubrica'],
     ] as const) {
       const cartao = page.locator(`[data-ferramenta="${ferramenta}"]`)
       const link = cartao.getByRole('link')
@@ -77,11 +85,17 @@ test.describe('Ferramentas (D74) e o formulário', () => {
       expect(caixaDoLink?.width ?? 0, `${nome}: o link ocupa o cartão`).toBeGreaterThanOrEqual((caixaDoCartao?.width ?? 0) - 4)
     }
 
-    // As colunas da grade: 3 a partir de 1280 px, 2 a partir de 768, 1 abaixo. O projeto mede a dele (1366 → 3, 360 → 1) e, em
+    // As categorias lado a lado: 3 colunas a partir de 1280 px, 2 a partir de 768, 1 abaixo. O projeto mede a dele (1366 → 3, 360 → 1) e, em
     // seguida, a 800 px nos dois, que é a única largura em que as duas colunas existem.
-    const colunasDaGrade = () => page.locator('[data-ferramenta]').first().locator('xpath=..').evaluate((lista) => getComputedStyle(lista).gridTemplateColumns.split(' ').length)
+    const colunasDaGrade = () => page.locator('[data-categorias]').evaluate((lista) => getComputedStyle(lista).gridTemplateColumns.split(' ').length)
     const largura = page.viewportSize()?.width ?? 0
     expect(await colunasDaGrade()).toBe(largura >= 1280 ? 3 : largura >= 768 ? 2 : 1)
+    // Com as quatro categorias, o catálogo continua cabendo na janela do Chromebook (R10).
+    if (largura >= 768) await paginaNaoRola(page)
+    // Nenhuma descrição é cortada: o que a ferramenta entrega se lê inteiro no cartão (regra 50, item 2a).
+    const descricoes = page.locator('[data-descricao]')
+    await expect(descricoes).toHaveCount(4)
+    expect(await descricoes.evaluateAll((textos) => textos.filter((texto) => texto.clientHeight === 0 || texto.scrollHeight > texto.clientHeight).length)).toBe(0)
     expect(await horizontalOverflow(page)).toBe(0)
     expect(await seriousViolations(page)).toEqual([])
     await page.setViewportSize({ width: 800, height: 900 })
@@ -90,13 +104,14 @@ test.describe('Ferramentas (D74) e o formulário', () => {
   })
 
   test('cada cartão abre o formulário da ferramenta dele, e "Voltar para Ferramentas" traz de volta ao catálogo', async ({ page, hasTouch }) => {
-    await entrarEmCriados(page, { endereco: '/professor/ferramentas' })
+    await entrarEmCriados(page, { endereco: '/professor/ferramentas', semMedirACarga: true })
     const principal = page.getByRole('main')
-    await expect(page.locator('[data-ferramenta]')).toHaveCount(3, { timeout: SCREEN_TIMEOUT_MS })
+    await expect(page.locator('[data-ferramenta]')).toHaveCount(4, { timeout: SCREEN_TIMEOUT_MS })
     for (const [ferramenta, nome] of [
       ['plano_de_aula', 'Plano de aula'],
       ['adaptacao', 'Adaptação'],
-      ['atividade_objetiva', 'Atividade objetiva'],
+      ['atividade_objetiva', 'Atividade'],
+      ['rubrica', 'Rubrica'],
     ] as const) {
       await activate(page.locator(`[data-ferramenta="${ferramenta}"]`).getByRole('link'), hasTouch)
       await expect(page).toHaveURL(new RegExp(`/professor/ferramentas/${ferramenta}$`), { timeout: SCREEN_TIMEOUT_MS })
@@ -107,7 +122,7 @@ test.describe('Ferramentas (D74) e o formulário', () => {
     }
   })
 
-  test('a função suspensa tem o selo no cartão e a frase da suspensão, e os três cartões seguem abertos', async ({ page }) => {
+  test('a função suspensa tem o selo no cartão e a frase da suspensão, e os quatro cartões seguem abertos', async ({ page }) => {
     await entrarEmCriados(page, {
       endereco: '/professor/ferramentas',
       antes: ({ api }) => {
@@ -120,7 +135,7 @@ test.describe('Ferramentas (D74) e o formulário', () => {
     await expect(selo('atividade_objetiva')).toHaveCount(0)
     await expect(page.getByRole('main').getByRole('note')).toContainText('A coordenação suspendeu a Adaptação nesta escola.')
     // Suspensa, o cartão continua um link que abre o formulário: quem explica o resto é o formulário.
-    await expect(page.locator('[data-ferramenta]').getByRole('link')).toHaveCount(3)
+    await expect(page.locator('[data-ferramenta]').getByRole('link')).toHaveCount(4)
     expect(await horizontalOverflow(page)).toBe(0)
     expect(await seriousViolations(page)).toEqual([])
   })
@@ -128,12 +143,13 @@ test.describe('Ferramentas (D74) e o formulário', () => {
   test('a leitura do time que falha não tira cartão: o aviso diz que não foi possível conferir, e "Tentar de novo" lê outra vez e põe o selo', async ({ page, hasTouch }) => {
     const { api } = await entrarEmCriados(page, {
       endereco: '/professor/ferramentas',
+      semMedirACarga: true,
       antes: ({ api: simulada }) => {
         simulada.trocar('time', () => apiError(404, 'NAO_ENCONTRADO'))
       },
     })
     await expect(page.getByText('Não foi possível conferir se alguma ferramenta está suspensa')).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
-    await expect(page.locator('[data-ferramenta]').getByRole('link')).toHaveCount(3)
+    await expect(page.locator('[data-ferramenta]').getByRole('link')).toHaveCount(4)
     await expect(page.getByText('Suspensa pela coordenação')).toHaveCount(0)
     expect(await horizontalOverflow(page)).toBe(0)
     expect(await seriousViolations(page)).toEqual([])
@@ -143,7 +159,7 @@ test.describe('Ferramentas (D74) e o formulário', () => {
     await activate(page.getByRole('button', { name: 'Tentar de novo' }), hasTouch)
     await expect(page.locator('[data-ferramenta="adaptacao"]').getByText('Suspensa pela coordenação')).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
     await expect(page.getByText('Não foi possível conferir')).toHaveCount(0)
-    await expect(page.locator('[data-ferramenta]').getByRole('link')).toHaveCount(3)
+    await expect(page.locator('[data-ferramenta]').getByRole('link')).toHaveCount(4)
 
     // A ferramenta que não existe não tem formulário: o endereço responde como página não encontrada.
     await irPara(page, '/professor/ferramentas/prova')
@@ -174,7 +190,7 @@ test.describe('Ferramentas (D74) e o formulário', () => {
     await irPara(page, '/professor/ferramentas')
     await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Ferramentas' })).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
     await expect(page.getByText('Falta uma turma confirmada')).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
-    await expect(page.locator('[data-ferramenta]')).toHaveCount(3)
+    await expect(page.locator('[data-ferramenta]')).toHaveCount(4)
     await expect(page.getByText('Suspensa pela coordenação')).toHaveCount(0)
     await expect(page.locator('[data-funcao-suspensa]')).toHaveCount(0)
   })
@@ -356,7 +372,7 @@ test.describe('O formulário da ferramenta com "Como vai sair" (telas do profess
   })
 
   test('a 1366 × 768 a página não rola em nenhum formulário: o cabeçalho fica parado, o formulário rola por dentro e o botão de gerar fica ao alcance (RF22, correção formulario-e-assistente-rolam-a-pagina)', async ({ page }) => {
-    // Entrada, troca de tela e recarga com a CPU ×4 e a rede lenta do perfil: o teste percorre as três ferramentas.
+    // Entrada, troca de tela e recarga com a CPU ×4 e a rede lenta do perfil: o teste percorre os formulários do motor de campos.
     test.slow()
     await entrarEmCriados(page, {
       endereco: '/professor/ferramentas/adaptacao',
@@ -427,7 +443,7 @@ test.describe('O formulário da ferramenta com "Como vai sair" (telas do profess
     // Sai e volta: a geração que terminou fica em Criados, e o formulário começa em branco. Espera o catálogo no meio: as duas
     // navegações juntas se fundem, e o formulário nunca sairia da tela.
     await irPara(page, '/professor/ferramentas')
-    await expect(page.locator('[data-ferramenta]')).toHaveCount(3, { timeout: SCREEN_TIMEOUT_MS })
+    await expect(page.locator('[data-ferramenta]')).toHaveCount(4, { timeout: SCREEN_TIMEOUT_MS })
     await irPara(page, '/professor/ferramentas/atividade_objetiva')
     await expect(page.locator('[data-motor="formulario"]').getByLabel('Tema')).toHaveValue('', { timeout: SCREEN_TIMEOUT_MS })
     await expect(page.locator('[data-motor="pronto"]')).toHaveCount(0)
@@ -464,5 +480,133 @@ test.describe('O formulário da ferramenta com "Como vai sair" (telas do profess
     await expect(page.locator('[data-motor="formulario"]').getByLabel('Tema')).toHaveValue('')
     await expect(page.getByRole('main')).not.toContainText('Tema da primeira pessoa')
     await expect(page.locator('[data-como-vai-sair="atividade_objetiva"]').getByRole('listitem')).toHaveText([...COMO_VAI_SAIR.atividade_objetiva])
+  })
+})
+
+/** Preenche o cartão com o que faz a rubrica mais alta: os seis critérios e os seis níveis com nome. */
+async function preencherRubricaSeisPorSeis(cartao: Locator): Promise<void> {
+  await cartao.getByLabel('Níveis por critério').selectOption('6')
+  for (let n = 1; n <= 6; n += 1) {
+    await cartao.getByRole('button', { name: 'Acrescentar critério' }).click()
+    await cartao.getByLabel(`Critério ${String(n)}`, { exact: true }).fill(`Critério sintético ${String(n)}`)
+    await cartao.getByLabel(`Nome do nível ${String(n)}`).fill(String((n - 1) * 40))
+  }
+}
+
+const ENUNCIADO_SINTETICO = 'Explique o que é o reagente limitante.'
+
+test.describe('o cartão Rubrica (assistente-e-papel-na-discursiva, 9.0; RF2)', () => {
+  test('os avisos fixos; o pedido de juízo é recusado em role="alert" sem código; corrigido, o alerta sai; gerando; e o resultado com a página citada', async ({ page, hasTouch }) => {
+    const { api, turmaId, disciplinaId } = await loadUnthrottled(page, () => entrarEmCriados(page, { endereco: '/professor/ferramentas/rubrica' }))
+    const cartao = page.locator('[data-cartao-de-ferramenta="rubrica"]')
+    await expect(cartao.locator('[data-avisos-da-rubrica] li')).toHaveText(
+      [
+        'Aqui não é lugar de texto de aluno: escreva o que a questão pede, e não o que um aluno escreveu.',
+        'A IA monta a rubrica. Ela não corrige, não avalia nem dá nota: a correção é sua.',
+        'Leia a rubrica antes de aplicar.',
+      ],
+      { timeout: SCREEN_TIMEOUT_MS },
+    )
+    await expect(page.locator('[data-como-vai-sair="rubrica"]').getByRole('listitem')).toHaveText([...COMO_VAI_SAIR.rubrica])
+
+    api.trocar('gerar', () => apiError(422, 'JULGAMENTO_DE_TEXTO_DE_ALUNO'))
+    await cartao.getByLabel('Enunciado da questão').fill('Dê a nota desta redação do aluno')
+    await activate(cartao.getByRole('button', { name: 'Gerar rubrica' }), hasTouch)
+    const recusa = cartao.locator('[data-falha-do-pedido]')
+    await expect(recusa).toHaveAttribute('role', 'alert')
+    await expect(recusa).toHaveText(MENSAGENS_DE_ERRO.JULGAMENTO_DE_TEXTO_DE_ALUNO)
+    await expect(cartao).not.toContainText('JULGAMENTO_DE_TEXTO_DE_ALUNO')
+    await expect(cartao.getByLabel('Enunciado da questão')).toHaveValue('Dê a nota desta redação do aluno')
+
+    api.trocar('gerar')
+    await cartao.getByLabel('Enunciado da questão').fill(ENUNCIADO_SINTETICO)
+    await activate(cartao.getByRole('button', { name: 'Gerar rubrica' }), hasTouch)
+    await expect(cartao.locator('[data-motor="gerando"]')).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+    await expect(recusa).toHaveCount(0)
+    expect(api.pedidosEm(/rubrica\/gerar$/).at(-1)?.corpo).toMatchObject({ formato: 'discursiva', enunciado: ENUNCIADO_SINTETICO, niveis: 4, turmaId, disciplinaId })
+
+    const artefato = rubricaSintetica(turmaId, disciplinaId)
+    api.artefatos = [artefato]
+    api.concluir(api.ultimaExecucao(), { tipo: 'artefato', artefatoId: artefato.id, entregaId: null })
+    const pronto = cartao.locator('[data-motor="pronto"]')
+    await expect(pronto.locator('[data-discursiva-no-resumo]')).toContainText('Explique o que é o reagente limitante', { timeout: SCREEN_TIMEOUT_MS })
+    await expect(pronto.getByText('Assistente · conversa e ferramentas')).toBeVisible()
+    await expect(pronto.getByRole('button', { name: /p\. 145$/ })).toBeVisible()
+    await expect(pronto).not.toContainText(VOCABULARIO_DE_NOTA)
+    await expect(pronto.getByRole('link', { name: 'Abrir o artefato' })).toHaveAttribute('href', `/professor/artefatos/${artefato.id}`)
+    expect(await horizontalOverflow(page)).toBe(0)
+    expect(await seriousViolations(page)).toEqual([])
+  })
+
+  test('com seis critérios e seis níveis, a 1366 × 768 a página não rola e o botão fica ao alcance; a 360 px nada rola de lado; os alvos têm 44 px', async ({ page }) => {
+    await loadUnthrottled(page, () => entrarEmCriados(page, { endereco: '/professor/ferramentas/rubrica' }))
+    const cartao = page.locator('[data-cartao-de-ferramenta="rubrica"]')
+    await expect(cartao.getByLabel('Enunciado da questão')).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+    await preencherRubricaSeisPorSeis(cartao)
+    expect(await horizontalOverflow(page)).toBe(0)
+    for (const alvo of [cartao.getByRole('button', { name: 'Gerar rubrica' }), cartao.getByRole('button', { name: 'Acrescentar critério' }), cartao.getByLabel('Critério 6', { exact: true }), cartao.getByLabel('Níveis por critério')]) {
+      expect((await alvo.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(ALVO_DE_TOQUE_PRINCIPAL_PX)
+    }
+    expect((await cartao.getByRole('button', { name: 'Remover o critério 1' }).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(24)
+    if ((page.viewportSize()?.width ?? 0) >= 768) {
+      await paginaNaoRola(page)
+      await cartao.getByRole('button', { name: 'Gerar rubrica' }).scrollIntoViewIfNeeded()
+      await expect(cartao.getByRole('button', { name: 'Gerar rubrica' })).toBeInViewport({ ratio: 1 })
+      await paginaNaoRola(page)
+    }
+    expect(await seriousViolations(page)).toEqual([])
+  })
+
+  test('recomeço: o cartão aberto pela conversa começa em branco na segunda pessoa, e a resposta atrasada do pedido da primeira não aparece', async ({ page, hasTouch }) => {
+    const api = await mockAssistenteApi(page)
+    const primeira = await criarEquipeComSenha()
+    const alocacao = await criarAlocacaoDoProfessor(primeira.escolaId, primeira.usuarioId, ['Química'])
+    await confirmarVinculosNoBanco(primeira.escolaId, alocacao.vinculoIds)
+    const segunda = await criarEquipeComSenha()
+    const alocacaoDaSegunda = await criarAlocacaoDoProfessor(segunda.escolaId, segunda.usuarioId, ['Química'])
+    await confirmarVinculosNoBanco(segunda.escolaId, alocacaoDaSegunda.vinculoIds)
+    const segura = gate()
+    api.trocar('gerar', async () => {
+      await segura.aberta
+      return { status: 202, corpo: { execucaoId: randomUUID() } }
+    })
+    const cartao = page.locator('[data-cartao-de-ferramenta="rubrica"]')
+    const abrirPelaConversa = async () => {
+      await irPara(page, '/professor/conversa')
+      await activate(page.getByRole('button', { name: 'Ferramenta' }), hasTouch)
+      await activate(page.getByRole('menuitemradio', { name: /Rubrica/ }), hasTouch)
+      await expect(cartao.getByLabel('Enunciado da questão')).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+      // O cartão é mais alto que a janela: ele abre pelo começo, com o nome e o primeiro aviso à vista.
+      await expect(cartao.getByRole('heading', { level: 2, name: 'Rubrica' })).toBeInViewport({ ratio: 1 })
+      await expect(cartao.locator('[data-avisos-da-rubrica] li').first()).toBeInViewport({ ratio: 1 })
+    }
+    await loadUnthrottled(page, async () => {
+      await entrarPelaApi(page, primeira, '/professor/conversa')
+      await abrirPelaConversa()
+    })
+    await cartao.getByLabel('Enunciado da questão').fill('Enunciado da primeira pessoa')
+    await activate(cartao.getByRole('button', { name: 'Gerar rubrica' }), hasTouch)
+    await expect.poll(() => api.pedidosEm(/rubrica\/gerar$/).length).toBe(1)
+    await activate(page.getByRole('button', { name: 'Sair' }), hasTouch)
+    await expect(page).toHaveURL(/\/entrar$/, { timeout: SIGN_IN_TIMEOUT_MS })
+
+    await entrarPorEmail(page, segunda, hasTouch)
+    await expect(page).toHaveURL(/\/professor\/nova-conversa$/, { timeout: SIGN_IN_TIMEOUT_MS })
+    await abrirPelaConversa()
+    // O 202 da primeira chega com a segunda na tela: não vira "gerando" nem consulta de execução dela. A ausência só se afirma depois de a tela ter lido o corpo dele e tido a vez de desenhar, e não quando ele chega à rede.
+    await page.evaluate(() => {
+      const ler = Response.prototype.json
+      Response.prototype.json = function (this: Response) {
+        const corpo = ler.call(this)
+        if (this.url.endsWith('/rubrica/gerar')) void corpo.then(() => requestAnimationFrame(() => setTimeout(() => document.documentElement.setAttribute('data-202-lido', ''), 0)))
+        return corpo
+      }
+    })
+    segura.abrir()
+    await expect(page.locator('html[data-202-lido]')).toHaveCount(1, { timeout: SCREEN_TIMEOUT_MS })
+    await expect(cartao.getByLabel('Enunciado da questão')).toHaveValue('')
+    await expect(cartao.locator('[data-motor="gerando"]')).toHaveCount(0)
+    await expect(page.getByRole('main')).not.toContainText('Enunciado da primeira pessoa')
+    expect(api.consultasDeExecucao).toHaveLength(0)
   })
 })

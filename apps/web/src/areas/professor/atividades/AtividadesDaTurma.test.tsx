@@ -253,7 +253,7 @@ describe('os estados da aba (regra 50, item 5)', () => {
     const usuario = userEvent.setup()
     const { localizacao } = montar({ lista: [] })
     expect(await screen.findByText('Nenhuma atividade aplicada a esta turma')).toBeTruthy()
-    expect(screen.getByText(/Abra uma atividade objetiva em Criados/)).toBeTruthy()
+    expect(screen.getByText(/Abra uma atividade em Criados/)).toBeTruthy()
     // Uma ação só: o convite do vazio, e não o botão do cabeçalho junto.
     expect(screen.getAllByText('Aplicar uma atividade')).toHaveLength(1)
     expect(screen.queryByRole('radiogroup')).toBeNull()

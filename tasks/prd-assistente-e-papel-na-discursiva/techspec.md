@@ -289,7 +289,12 @@ Estados, erros, textos desmentidos e leitores: `cenarios.md` §6.
 
 - **Ferramentas:** "Rubrica", em **Corrigir**, com os campos da §3, os avisos (não é lugar de texto de aluno; a IA não
   corrige nem dá nota) e a recusa fixa; a atividade ganha "Discursivas" (0 a 3), com o peso.
-- **Artefato:** o selo de IA no gerado; a página citada, ou "Rubrica sem página do material".
+- **Artefato:** o selo de IA no gerado; a página citada, ou "Rubrica sem página do material". A frase só sai no artefato do cartão
+  Rubrica (sem objetiva): na atividade, a discursiva gerada tem sempre a página (§8), e a sem página é a escrita à mão. **Resto
+  declarado:** a escrita à mão acrescentada ao artefato do cartão Rubrica também a diz, porque o conteúdo não guarda a origem de
+  cada discursiva.
+- **Disposição:** categorias do catálogo lado a lado e campos numéricos na mesma linha (`cenarios.md` §6, "Disposição"), para
+  nada rolar a 1366 × 768. A Rubrica tem formulário próprio, com o mesmo ciclo de execução das outras ferramentas.
 - **Aplicar:** no papel, sem "Correção cega" (com o porquê) e "Imprimir a rubrica na folha das discursivas".
 - **Prova no papel:** "Imprimir as discursivas"; sem objetiva, "Marcar presente"; encerrada, a tela nova "Lançar as
   discursivas", por aluno, aberta da lista e do "Faltam N discursivas" do Aprovar.

@@ -9,6 +9,7 @@ import {
   MINIMO_DE_NIVEIS_DO_CRITERIO,
   MINIMO_DO_LIMITE_DE_CARACTERES,
   type ArtefatoResponse,
+  type Citacao,
   type Discursiva,
   type DiscursivaEscrita,
   type FormatoDaDiscursiva,
@@ -18,8 +19,8 @@ import { formatNumber } from '../../../format'
 
 /**
  * O que o editor das discursivas diz e decide, sem React (discursiva-e-redacao, 11.0; RF1, RF2, RF3a, RF4; `techspec.md` §3 e §9): o rascunho que a tela edita, o que fecha o
- * editor e por quê, a conferência campo a campo antes de mandar e o texto de cada falha. **Tudo o que está aqui é escrito pelo professor** (D55): nenhum campo é gerado,
- * proposto ou completado por modelo. A API é quem decide (`PUT /v1/artefatos/:id/discursivas`, `POST /v1/artefatos/a-mao`); a tela só não manda o que ela recusaria e diz o que fazer.
+ * editor e por quê, a conferência campo a campo antes de mandar e o texto de cada falha. O enunciado e a rubrica podem ter sido gerados pelo Assistente antes de chegar aqui
+ * (assistente-e-papel-na-discursiva; RF1, RF2): **o editor não pede nada a modelo**, e o que a professora salva é o que ela deixou escrito. Nada sobre texto de aluno passa por aqui (D55). A API é quem decide (`PUT /v1/artefatos/:id/discursivas`, `POST /v1/artefatos/a-mao`); a tela só não manda o que ela recusaria e diz o que fazer.
  */
 
 export const MAXIMO_DO_GENERO = 80
@@ -87,6 +88,8 @@ export interface DiscursivaRascunho {
   readonly limite: string
   readonly habilidade: HabilidadeRascunho | null
   readonly criterios: readonly CriterioRascunho[]
+  /** A página do material que a geração citou. O editor não a muda: só a devolve, e a API recusa uma que o artefato não cite. */
+  readonly citacao?: Citacao
 }
 
 let contadorDeChaves = 0
@@ -119,6 +122,7 @@ export function rascunhoDaDiscursiva(discursiva: Discursiva): DiscursivaRascunho
     textoMotivador: discursiva.textoMotivador ?? '',
     limite: String(discursiva.limiteDeCaracteres),
     habilidade: discursiva.habilidade === null ? null : { codigo: discursiva.habilidade.codigo, descricao: discursiva.habilidade.descricao },
+    ...(discursiva.citacao === undefined ? {} : { citacao: discursiva.citacao }),
     criterios: discursiva.rubrica.criterios.map((criterio) => ({
       chave: chaveNova(),
       nome: criterio.nome,
@@ -257,6 +261,7 @@ function itemDoPedido(discursiva: DiscursivaRascunho): unknown {
     ...(redacao && discursiva.textoMotivador.trim() !== '' ? { textoMotivador: discursiva.textoMotivador } : {}),
     limiteDeCaracteres: Number(discursiva.limite.trim()),
     habilidade: discursiva.habilidade?.codigo ?? null,
+    ...(discursiva.citacao === undefined ? {} : { citacao: discursiva.citacao }),
     rubrica: { criterios: discursiva.criterios.map((criterio) => ({ nome: criterio.nome, niveis: criterio.niveis.map((nivel) => ({ nome: nivel.nome, descricao: nivel.descricao })) })) },
   }
 }
@@ -328,6 +333,12 @@ export function rotuloDeRemover(formato: FormatoDaDiscursiva): string {
   return formato === 'redacao' ? 'Remover a redação' : 'Remover a discursiva'
 }
 
+/**
+ * A atividade sem objetiva: o artefato do cartão Rubrica. É só nele que uma discursiva pode ter vindo do modelo sem página, e só dele se diz "Rubrica sem página do material". Na atividade com objetivas a gerada tem sempre a página
+ * (Tech Spec, seção 8), e a sem página é a que a professora escreveu à mão: a tela não diz dela o que a IA deixou de fazer.
+ */
+export const isSoRubrica = (conteudo: { readonly questoes: readonly unknown[] }): boolean => conteudo.questoes.length === 0
+
 /** O que a tela do editor mostra de uma atividade, antes de saber se a professora está editando. */
 export interface VistaDoEditor {
   readonly discursivas: readonly Discursiva[]
@@ -336,10 +347,14 @@ export interface VistaDoEditor {
   readonly titulo: string
   readonly apoio: string
   readonly rotuloDoBotao: string
+  /** A discursiva sem página diz que não tem: só a do artefato gerado pelo cartão Rubrica. */
+  readonly dizSemPagina: boolean
 }
 
 const APOIO_SEM_DISCURSIVA = 'Escreva uma questão aberta, com a rubrica. A correção é sempre sua.'
-const APOIO_COM_DISCURSIVA = 'A rubrica e a correção são suas: o Assistente não corrige nem sugere nível.'
+const APOIO_COM_DISCURSIVA = 'Revise a rubrica antes de aplicar. A correção é sua: o Assistente não corrige nem sugere nível.'
+/** Na atividade escrita à mão não houve Assistente, e a orientação não o cita. */
+const APOIO_DA_ESCRITA_A_MAO = 'Revise a rubrica antes de aplicar. A correção é sempre sua.'
 
 function tituloDoEditor(discursivas: readonly Discursiva[], objetivas: number): string {
   if (discursivas.length === 1 && discursivas[0]?.formato === 'redacao') return 'Redação'
@@ -349,6 +364,11 @@ function tituloDoEditor(discursivas: readonly Discursiva[], objetivas: number): 
 function rotuloDoBotaoDeEditar(discursivas: readonly Discursiva[]): string {
   if (discursivas.length === 0) return 'Acrescentar discursiva'
   return discursivas.length === 1 && discursivas[0]?.formato === 'redacao' ? 'Editar a redação' : 'Editar as discursivas'
+}
+
+function apoioDoEditor(discursivas: readonly Discursiva[], escritoAMao: boolean): string {
+  if (discursivas.length === 0) return APOIO_SEM_DISCURSIVA
+  return escritoAMao ? APOIO_DA_ESCRITA_A_MAO : APOIO_COM_DISCURSIVA
 }
 
 /** `undefined` quando a tela não mostra nada: o artefato não é atividade, ou não tem discursiva e já não aceita acrescentar. */
@@ -364,7 +384,8 @@ export function vistaDoEditor(artefato: ArtefatoResponse): VistaDoEditor | undef
     objetivas,
     motivo,
     titulo: tituloDoEditor(discursivas, objetivas),
-    apoio: discursivas.length === 0 ? APOIO_SEM_DISCURSIVA : APOIO_COM_DISCURSIVA,
+    apoio: apoioDoEditor(discursivas, artefato.escritoAMao === true),
     rotuloDoBotao: rotuloDoBotaoDeEditar(discursivas),
+    dizSemPagina: artefato.escritoAMao !== true && isSoRubrica(conteudo),
   }
 }

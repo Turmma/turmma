@@ -221,7 +221,7 @@ function AbaDeAtividades({ turmaId }: { turmaId: string }) {
       {lida && todas.length === 0 && (
         <EmptyState
           titulo="Nenhuma atividade aplicada a esta turma"
-          descricao="Abra uma atividade objetiva em Criados e use “Aplicar à turma”, na aba “Na turma”. Ela aparece aqui, com quantos alunos já enviaram."
+          descricao="Abra uma atividade em Criados e use “Aplicar à turma”, na aba “Na turma”. Ela aparece aqui, com quantos alunos já enviaram."
           acao={{ rotulo: 'Aplicar uma atividade', aoAcionar: () => navegar(enderecoParaAplicar(turmaId)) }}
         />
       )}

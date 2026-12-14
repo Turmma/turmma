@@ -6,7 +6,7 @@ import type { ReactElement } from 'react'
  * ferramenta que existe (`FERRAMENTAS`, em `@educa/shared`), na mesma grade de 48 por 48 e com as mesmas regras dos
  * ícones dos lugares (`components/ui/icons/places.tsx`):
  *
- * - **Só token.** A cor dominante é a face de uma família (`fill-verde`, `fill-roxo`, `fill-turquesa`) e o papel e as linhas
+ * - **Só token.** A cor dominante é a face de uma família (`fill-verde`, `fill-roxo`, `fill-turquesa`, `fill-azul`) e o papel e as linhas
  *   são `fill-icone-papel` e `fill-icone-linha`. Nenhuma cor escrita, nenhum `style`: o desenho acompanha o tema, e a guarda
  *   de cor o varre como a qualquer outro arquivo. O mapa de classes é literal, porque o Tailwind só gera a que acha inteira.
  * - **Chapados e parados.** Sem contorno, degradê, sombra, texto nem animação (D59).
@@ -16,7 +16,7 @@ import type { ReactElement } from 'react'
  * Ferramenta nova é um desenho novo aqui, e o tipo não compila sem ele.
  */
 
-/** Atividade objetiva, em verde: a folha com três alternativas, a do meio marcada. */
+/** Atividade, em verde: a folha com três alternativas, a do meio marcada. */
 function AtividadeObjetiva() {
   return (
     <>
@@ -62,11 +62,28 @@ function Adaptacao() {
   )
 }
 
+/** Rubrica, em azul: a grade de critérios por níveis, com um nível marcado em cada linha. */
+function Rubrica() {
+  return (
+    <>
+      <rect x="5" y="8" width="38" height="32" rx="5" className="fill-azul" />
+      <rect x="9" y="12" width="30" height="24" rx="2.5" className="fill-icone-papel" />
+      <rect x="12" y="16" width="7" height="3" rx="1.5" className="fill-icone-linha" />
+      <rect x="12" y="23" width="7" height="3" rx="1.5" className="fill-icone-linha" />
+      <rect x="12" y="30" width="7" height="3" rx="1.5" className="fill-icone-linha" />
+      <circle cx="33" cy="17.5" r="2.5" className="fill-azul" />
+      <circle cx="26" cy="24.5" r="2.5" className="fill-azul" />
+      <circle cx="33" cy="31.5" r="2.5" className="fill-azul" />
+    </>
+  )
+}
+
 /** O desenho de cada ferramenta. A chave é a `Ferramenta` do contrato. */
 export const DESENHO_DA_FERRAMENTA: Readonly<Record<Ferramenta, () => ReactElement>> = {
   atividade_objetiva: AtividadeObjetiva,
   plano_de_aula: PlanoDeAula,
   adaptacao: Adaptacao,
+  rubrica: Rubrica,
 }
 
 /** Os tamanhos em que o ícone de ferramenta aparece, em px. */

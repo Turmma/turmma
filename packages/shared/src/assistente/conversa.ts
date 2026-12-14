@@ -25,7 +25,7 @@ export const FERRAMENTAS_GERADORAS = ['atividade_objetiva', 'plano_de_aula'] as 
 export type FerramentaGeradora = (typeof FERRAMENTAS_GERADORAS)[number]
 
 export const NOME_DA_FERRAMENTA: Readonly<Record<FerramentaGeradora | 'adaptacao' | 'rubrica', string>> = {
-  atividade_objetiva: 'Atividade objetiva',
+  atividade_objetiva: 'Atividade',
   plano_de_aula: 'Plano de aula',
   adaptacao: 'Adaptação',
   rubrica: 'Rubrica',

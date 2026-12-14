@@ -2,7 +2,7 @@ import type { Ferramenta, MensagemAoAssistenteRequest, ExecucaoAceitaResponse } 
 import { adaptarArtefato } from '../artefatos/api/artefatos'
 import { sendMensagemAoAssistente } from './api/assistente'
 import { emCurso, type CicloDeExecucao } from '../../../api/ciclo-de-execucao'
-import { generateComFerramenta } from '../ferramentas/api/ferramentas'
+import { generateComFerramenta, generateRubrica } from '../ferramentas/api/ferramentas'
 import { createTabStore, type TabStore } from '../../../api/tab-store'
 import type { IniciaisDaFerramenta, PedidoDeFerramenta } from '../ferramentas/ferramentas'
 
@@ -30,12 +30,14 @@ export const CICLO_DA_FERRAMENTA: Readonly<Record<Ferramenta, TabStore<CicloDeEx
   atividade_objetiva: createTabStore(),
   plano_de_aula: createTabStore(),
   adaptacao: createTabStore(),
+  rubrica: createTabStore(),
 }
 
 /** O `POST` de cada ferramenta. Na Adaptação vão só os tipos e o tempo extra: o pedido não tem onde levar texto. */
 export function sendPedidoDeFerramenta(pedido: PedidoDeFerramenta, chaveEnvio: string): Promise<ExecucaoAceitaResponse> {
   if (pedido.ferramenta === 'adaptacao')
     return adaptarArtefato(pedido.artefatoId, { tipos: [...pedido.tipos], ...(pedido.tempoExtraPercentual === undefined ? {} : { tempoExtraPercentual: pedido.tempoExtraPercentual }), chaveEnvio })
+  if (pedido.ferramenta === 'rubrica') return generateRubrica({ ...pedido.parametros, chaveEnvio })
   return generateComFerramenta(pedido.ferramenta, { ...pedido.parametros, chaveEnvio })
 }
 

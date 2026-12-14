@@ -258,7 +258,7 @@ export class AssistenteApiMock {
       return { status: 200, corpo: { mensagens: this.conversa, ...(this.conversaAnterior.length > 0 && primeira !== undefined ? { anterior: primeira.id } : {}) } }
     }
     if (rota === 'mensagens') return this.aceitar('propor_ferramenta')
-    if (rota === 'gerar') return this.aceitar(id === 'plano_de_aula' ? 'gerar_plano_de_aula' : 'gerar_atividade_objetiva')
+    if (rota === 'gerar') return this.aceitar(id === 'plano_de_aula' ? 'gerar_plano_de_aula' : id === 'rubrica' ? 'gerar_rubrica' : 'gerar_atividade_objetiva')
     if (rota === 'adaptar') return this.aceitar('adaptar_atividade')
     if (rota === 'execucao') {
       this.consultasDeExecucao.push(id)
@@ -580,6 +580,28 @@ export async function mockAssistenteApi(page: Page): Promise<AssistenteApiMock> 
 
 const citacao = (pagina: number, trecho: string) => ({ materialId: MATERIAL, pagina, trecho })
 
+/**
+ * O que o cartão Rubrica grava (assistente-e-papel-na-discursiva, 9.0; RF2): nenhuma objetiva e uma discursiva, com a página do material quando há trecho dele. A rubrica tem `lado` critérios e `lado` níveis.
+ */
+export function rubricaSintetica(turmaId: string, disciplinaId: string, { lado = 2, comPagina = true }: { lado?: number; comPagina?: boolean } = {}): ArtefatoResponse {
+  const titulo = 'Questão discursiva de Química'
+  const niveis = Array.from({ length: lado }, (_, n) => ({ nome: String(n * 40), descricao: `O texto apresenta o que o nível ${String(n + 1)} pede, com a relação entre os reagentes.` }))
+  const discursiva = {
+    formato: 'discursiva' as const,
+    enunciado: 'Explique o que é o reagente limitante e como ele decide quanto produto se forma.',
+    habilidade: null,
+    limiteDeCaracteres: 800,
+    rubrica: { criterios: Array.from({ length: lado }, (_, n) => ({ nome: `Critério sintético ${String(n + 1)}`, niveis })) },
+    ...(comPagina ? { citacao: citacao(145, 'O reagente limitante é o que acaba primeiro e determina quanto produto se forma.') } : {}),
+  }
+  return {
+    ...atividadeSintetica(turmaId, disciplinaId, { titulo }),
+    conteudo: { tipo: 'atividade_objetiva', titulo, questoes: [], discursivas: [discursiva] },
+    secoesDasQuestoes: [],
+    ...(comPagina ? {} : { fontes: [] }),
+  }
+}
+
 /** Uma atividade objetiva sintética, com a página citada em cada questão. */
 export function atividadeSintetica(turmaId: string, disciplinaId: string, campos: Partial<ArtefatoResponse> = {}): ArtefatoResponse {
   const titulo = campos.titulo ?? 'Atividade de estequiometria'
@@ -680,7 +702,7 @@ export function propostaDeAtividade(turmaId: string, disciplinaId: string): Extr
     criadaEm: new Date().toISOString(),
     autor: 'agente',
     tipo: 'proposta_de_ferramenta',
-    texto: 'Posso fazer isso com a ferramenta Atividade objetiva, ou só conversar.',
+    texto: 'Posso fazer isso com a ferramenta Atividade, ou só conversar.',
     proposta: { ferramenta: 'atividade_objetiva', parametros: { turmaId, disciplinaId, tema: 'Estequiometria', quantidade: 10 } },
   }
 }

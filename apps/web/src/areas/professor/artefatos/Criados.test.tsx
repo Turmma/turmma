@@ -179,7 +179,7 @@ describe('Criados: os quatro estados', () => {
     expect(adaptadaNaTela.textContent).toContain('Esperando você')
     // O original não passa por aprovação: não tem selo de decisão.
     const original = within(grupo('7ºA · Química')).getByRole('link', { name: (nome) => nome.startsWith('Atividade de estequiometria') && !nome.includes('adaptada') })
-    expect(original.textContent).toContain('Atividade objetiva')
+    expect(original.textContent).toContain('Atividade · 7ºA')
     expect(original.textContent).not.toMatch(/Esperando você|Aprovada|Rejeitada/)
     expect(within(grupo('8ºB · Química')).getByRole('link').textContent).toContain('Plano de aula')
     // O id nunca aparece como nome de turma.

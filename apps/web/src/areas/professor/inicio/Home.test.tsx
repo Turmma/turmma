@@ -212,8 +212,8 @@ describe('os atalhos de ferramenta', () => {
     instalar(rede)
     montar()
     await caixa()
-    expect(botoesDosAtalhos().map((botao) => botao.textContent)).toEqual(['Plano de aula', 'Adaptação', 'Atividade objetiva'])
-    expect(botoesDosAtalhos().map((botao) => botao.querySelector('[data-icone-de-ferramenta]')?.getAttribute('data-icone-de-ferramenta'))).toEqual(['plano_de_aula', 'adaptacao', 'atividade_objetiva'])
+    expect(botoesDosAtalhos().map((botao) => botao.textContent)).toEqual(['Plano de aula', 'Adaptação', 'Atividade', 'Rubrica'])
+    expect(botoesDosAtalhos().map((botao) => botao.querySelector('[data-icone-de-ferramenta]')?.getAttribute('data-icone-de-ferramenta'))).toEqual(['plano_de_aula', 'adaptacao', 'atividade_objetiva', 'rubrica'])
     for (const botao of botoesDosAtalhos()) {
       expect(botao.type).toBe('button')
       expect(botao.disabled).toBe(false)
@@ -229,7 +229,7 @@ describe('os atalhos de ferramenta', () => {
     const usuario = userEvent.setup()
     await usuario.selectOptions(await screen.findByLabelText('Turma e disciplina'), VALOR_DA_TURMA_B)
     await usuario.type(await caixa(), 'Equilíbrio químico')
-    await usuario.click(atalho('Atividade objetiva'))
+    await usuario.click(atalho('Atividade'))
     expect(CARTAO_DA_CONVERSA.read()).toEqual({ ferramenta: 'atividade_objetiva', iniciais: { turma: VALOR_DA_TURMA_B, tema: 'Equilíbrio químico' } })
     expect(localizacao.history.at(-1)).toBe(PROFESSOR_ROUTES.conversa)
 
@@ -257,6 +257,19 @@ describe('os atalhos de ferramenta', () => {
     await usuario.click(atalho('Adaptação'))
     expect(CARTAO_DA_CONVERSA.read()).toEqual({ ferramenta: 'adaptacao', iniciais: {} })
     expect(JSON.stringify(CARTAO_DA_CONVERSA.read())).not.toContain('laudo')
+    expect(localizacao.history.at(-1)).toBe(PROFESSOR_ROUTES.conversa)
+    expect(chamadasA(rede, '/v1/assistente/mensagens')).toHaveLength(0)
+  })
+
+  it('RF3: a Rubrica abre só com a turma: o que está na caixa não vira enunciado, nem vai ao Assistente', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { vinculos: DUAS_TURMAS })
+    const localizacao = montar()
+    const usuario = userEvent.setup()
+    await usuario.selectOptions(await screen.findByLabelText('Turma e disciplina'), VALOR_DA_TURMA_B)
+    await usuario.type(await caixa(), 'rubrica para a redação que colei aqui')
+    await usuario.click(atalho('Rubrica'))
+    expect(CARTAO_DA_CONVERSA.read()).toEqual({ ferramenta: 'rubrica', iniciais: { turma: VALOR_DA_TURMA_B } })
     expect(localizacao.history.at(-1)).toBe(PROFESSOR_ROUTES.conversa)
     expect(chamadasA(rede, '/v1/assistente/mensagens')).toHaveLength(0)
   })
@@ -291,7 +304,7 @@ describe('o que espera a professora não está no Início', () => {
 })
 
 describe('a função suspensa pela escola', () => {
-  it('a conversa e as ferramentas suspensas: o aviso de hoje, a caixa e os três atalhos desligados, e o link de Ferramentas segue', async () => {
+  it('a conversa e as ferramentas suspensas: o aviso de hoje, a caixa e os quatro atalhos desligados, e o link de Ferramentas segue', async () => {
     const rede = fakeNetwork()
     instalar(rede, { time: timeSem('conversa_e_ferramentas') })
     montar()
@@ -299,12 +312,12 @@ describe('a função suspensa pela escola', () => {
     await waitFor(() => expect(document.querySelector('[data-funcao-suspensa="conversa_e_ferramentas"]')).not.toBeNull())
     expect(document.querySelector('[data-funcao-suspensa="conversa_e_ferramentas"]')?.textContent).toBe(TEXTO_DA_SUSPENSAO.conversa_e_ferramentas)
     expect(campo.disabled).toBe(true)
-    expect(botoesDosAtalhos().map((botao) => botao.disabled)).toEqual([true, true, true])
+    expect(botoesDosAtalhos().map((botao) => botao.disabled)).toEqual([true, true, true, true])
     expect(within(atalhos()).getByRole('link', { name: 'Ferramentas' })).toBeTruthy()
     expect(document.querySelector('[data-funcao-suspensa="adaptacao"]')).toBeNull()
   })
 
-  it('a conversa e a Adaptação suspensas juntas: os dois avisos e os três atalhos desligados', async () => {
+  it('a conversa e a Adaptação suspensas juntas: os dois avisos e os quatro atalhos desligados', async () => {
     const rede = fakeNetwork()
     instalar(rede, { time: timeSem('conversa_e_ferramentas', 'adaptacao') })
     montar()
@@ -313,7 +326,7 @@ describe('a função suspensa pela escola', () => {
     expect(document.querySelector('[data-funcao-suspensa="conversa_e_ferramentas"]')?.textContent).toBe(TEXTO_DA_SUSPENSAO.conversa_e_ferramentas)
     expect(document.querySelector('[data-funcao-suspensa="adaptacao"]')?.textContent).toBe(TEXTO_DA_SUSPENSAO.adaptacao)
     expect(campo.disabled).toBe(true)
-    expect(botoesDosAtalhos().map((botao) => botao.disabled)).toEqual([true, true, true])
+    expect(botoesDosAtalhos().map((botao) => botao.disabled)).toEqual([true, true, true, true])
   })
 
   it('só a Adaptação suspensa: o atalho dela desliga e o aviso explica; a caixa e os outros atalhos seguem', async () => {
@@ -328,7 +341,8 @@ describe('a função suspensa pela escola', () => {
     expect(botoesDosAtalhos().map((botao) => [botao.textContent, botao.disabled])).toEqual([
       ['Plano de aula', false],
       ['Adaptação', true],
-      ['Atividade objetiva', false],
+      ['Atividade', false],
+      ['Rubrica', false],
     ])
     // O desligado não aciona: nada abre.
     await userEvent.setup().click(atalho('Adaptação'))

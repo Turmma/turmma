@@ -203,13 +203,28 @@ No código, **a ferramenta é dado**: um contrato por ferramenta em `packages/sh
 formulário derivado dele, em vez de uma tela escrita à mão por ferramenta (P23). Entregue no MVP:
 a descrição de campos de cada ferramenta sai de `descricaoDaFerramenta`
 (`apps/web/src/areas/professor/ferramentas/ferramentas.ts`), e um motor só a desenha
-(`apps/web/src/components/ui/ai/schema-form.ts` e `SchemaForm.tsx`).
+(`apps/web/src/components/ui/ai/schema-form.ts` e `SchemaForm.tsx`). Campos numéricos em sequência
+dividem a linha a partir de 640 px. **A Rubrica é a exceção**: pede texto longo e campos que dependem
+de outro, e tem formulário próprio (`ferramentas/CartaoDaRubrica.tsx`), com o mesmo ciclo de envio, os
+mesmos três estados e o mesmo pedido recolhido; na conversa e em Ferramentas é a mesma peça (D18).
 
-**A página de Ferramentas** (X3, tarefa 7.0) tem uma seção por categoria que tem ferramenta (hoje Planejar, Preparar a aula e
-Avaliar; "Corrigir" não aparece, porque nenhuma ferramenta dela existe) e um cartão por ferramenta: uma `ListItem` de 108 px no
-mínimo, com o ícone ilustrado de 48 px, o nome, o que ela entrega em até três linhas e, se a coordenação suspendeu a função, o
-selo "Suspensa pela coordenação" (a frase da suspensão fica no alto da página). A grade tem 3 colunas a partir de 1280 px, 2 a
-partir de 768 e 1 abaixo. Dois avisos no alto **não tiram cartão**: a leitura do time que falhou ("Não foi possível conferir…",
+**O cartão Rubrica** (assistente-e-papel-na-discursiva, 9.0; Ferramentas › Corrigir). No alto, três avisos fixos: aqui não é
+lugar de texto de aluno; a IA monta a rubrica e não corrige, não avalia nem dá nota; e a rubrica se lê antes de aplicar. Os
+campos: a turma e a disciplina (só as confirmadas na escola ativa, D87); o que será avaliado, **Questão discursiva** ou
+**Redação**; o enunciado (até 1.200) ou o tema (até 600); o gênero, obrigatório na redação; os critérios (até 6 nomes; sem
+nenhum, a IA propõe); os níveis por critério (2 a 6, começando em 4) e, se quiser, o nome de cada um (todos ou nenhum). O texto
+da caixa de pedido nunca chega ao enunciado (RF3). O pedido de juízo sobre texto de aluno é recusado em `role="alert"`, com a
+frase fixa e o que foi escrito mantido. O resultado mostra o enunciado com a página citada, ou "Rubrica sem página do material".
+
+**A Atividade** (o nome que era "Atividade objetiva") pede também **Discursivas**, de 0 a 3, ao lado de Questões: cada uma conta
+por 5 objetivas no limite de 20, e a tela recusa o que passa dizendo até quantas objetivas cabem.
+
+**A página de Ferramentas** (X3, tarefa 7.0) tem uma seção por categoria que tem ferramenta (Planejar, Preparar a aula,
+Avaliar e Corrigir, esta com a Rubrica) e um cartão por ferramenta: uma `ListItem` de 108 px no
+mínimo, com o ícone ilustrado de 48 px, o nome, o que ela entrega, por inteiro (sem limite de linhas), e, se a coordenação suspendeu a função, o
+selo "Suspensa pela coordenação" (a frase da suspensão fica no alto da página). As categorias ficam lado a lado, em 3 colunas a partir
+de 1280 px, 2 a partir de 768 e 1 abaixo, e dentro de cada uma os cartões ficam um embaixo do outro: a 1366 × 768 o catálogo não rola.
+Dois avisos no alto **não tiram cartão**: a leitura do time que falhou ("Não foi possível conferir…",
 com "Tentar de novo") e a professora sem turma confirmada (leva a Turmas). Sem cartão desligado nem "em breve" no lugar do que
 não existe.
 
@@ -712,7 +727,7 @@ no lugar de "Você respondeu" e "Enviada em".
 ### 1.10 Discursiva e redação (F6c, tarefas 11.0 a 15.0)
 
 A seção 1.9 é do papel; esta é a das telas da discursiva e da redação (D55), escritas pelo `cenarios.md` §6. **A tarefa 11.0 constrói o primeiro bloco** (escrever à mão, o editor e o aplicar), **a 12.0 constrói a Parte A**, a do aluno que responde, e **a 13.0 constrói a Parte B**, a da professora que corrige questão por questão; **a 14.0 constrói a Parte C**, a de Aprovar com discursivas: o "Faltam N", o diálogo e "Rever correção"; **a 15.0 acrescenta à Parte A o resultado**, o que o aluno lê depois da aprovação. Em nenhuma tela a IA escreve, corrige, avalia ou propõe nada sobre o texto do aluno: **nenhum campo
-vem preenchido**, o documento escrito à mão não leva assinatura nem selo de IA, e o vocabulário de nota (nota, conceito, pontuação) não aparece (D55, regra 70, item 2a).
+de resposta ou de correção vem preenchido**, o documento escrito à mão não leva assinatura nem selo de IA, e o vocabulário de nota (nota, conceito, pontuação) não aparece (D55, regra 70, item 2a). O enunciado e a rubrica podem ser gerados pelo Assistente antes da aplicação (seção 1.2); o documento gerado leva a assinatura e o selo.
 
 **Escrever à mão** (Criados). O botão **"Escrever à mão"** (`secundario`, compacto) fica no cabeçalho de Criados, ao lado dos filtros, e abre o diálogo **"Escrever à mão"** (mesmo `Dialog`, rolando por dentro; a página
 não rola a 1366 × 768, e a 360 px não há rolagem de lado). De cima para baixo: o grupo **"O que você vai escrever"** (cartões de opção **"Uma redação"**, que abre marcada, e **"Questões discursivas"**; trocar de um para
@@ -728,7 +743,7 @@ e de 2 a 6 níveis, cada um com **"Nome do nível N do critério M"** (até 40; 
 **"Remover o critério"**, **"Remover o nível"** e **"Remover a discursiva"** têm 44 px no celular e nunca menos de 24 px no computador; no limite, o controle de mais não acrescenta e a tela diz o limite ("A rubrica tem
 no máximo 6 critérios."), e o mínimo (um critério, dois níveis) não sai. Os níveis valem na ordem em que a professora os escreve.
 
-**O editor no documento** (Conteúdo do artefato). A leitura mostra cada questão numerada **depois das objetivas**, com o enunciado, o limite de caracteres, a habilidade e a rubrica. **"Editar as discursivas"** (ou "Editar a
+**O editor no documento** (Conteúdo do artefato). A leitura mostra cada questão numerada **depois das objetivas**, com o enunciado, o limite de caracteres, a habilidade e a rubrica. Na discursiva gerada, a página do material vem no enunciado (o chip e a miniatura, como na objetiva) e nas fontes; na atividade sem objetiva (o artefato do cartão Rubrica) sem trecho no material, a questão diz **"Rubrica sem página do material"**. A escrita à mão não diz nem uma coisa nem outra, salvo a acrescentada ao artefato do cartão Rubrica, que a tela não distingue da gerada (`cenarios.md` §6 da assistente-e-papel-na-discursiva). O editor não muda a citação: salva de volta a que a geração gravou. **"Editar as discursivas"** (ou "Editar a
 redação"; **"Acrescentar discursiva"** na atividade gerada que ainda não tem) abre o formulário no lugar, com **"Salvar"** (o único botão cheio) e **"Cancelar"**. O pedido leva **a lista inteira**, e a resposta volta à
 leitura. A falha de salvar diz "Não foi possível salvar as discursivas. Tente de novo em instantes." em `role="alert"`, e **o que foi escrito fica**. Depois que a atividade vai à turma ou ganha versão adaptada, o
 documento é só leitura e diz o porquê ("As discursivas e a rubrica não mudam depois que a atividade vai à turma ou ganha versão adaptada. Para mudá-las, escreva outra atividade."); a versão adaptada repete a origem e
@@ -758,7 +773,7 @@ preenchido, e a tela não diz nota, conceito nem pontuação. A rubrica que a pr
 - **Duas janelas.** A resposta com `sequencia` maior que a mandada é de outra janela: a tela relê o texto, avisa **"Sua resposta foi alterada em outra janela"** na região de estado e **não** diz "Resposta salva".
 - **Tempo e encerramento.** `TEMPO_ESGOTADO` (com o limite vencido pelo relógio do servidor) e `ATIVIDADE_ENCERRADA` fecham o campo para escrita e dizem **"Vale o último texto salvo."**; o texto que não chegou ao
   servidor não é dado por salvo, e o envio não o esconde. **A extensão do limite desfaz a recusa por tempo**: o campo volta a aceitar texto, e o texto sobe e fica salvo. O campo é a caixa dos campos do produto (borda de 2 px, fundo `campo`) e, fechado, vira `fundo-suave`.
-- **A rubrica e a aprovação.** A rubrica que o aluno lê é a que a professora escreveu e aplicou (11.0); se o gerador de rubrica do Assistente chegar a esta tela, ela passa a ser saída de IA, e a aprovação registrada dela (regra 70, item 3) é a aplicação feita pela professora.
+- **A rubrica e a aprovação.** A rubrica que o aluno lê é a que a professora aplicou: escrita por ela (11.0) ou gerada pelo Assistente (o cartão Rubrica ou "Discursivas" na Atividade, seção 1.2) e revisada por ela. Gerada, ela é saída de IA, e a aprovação registrada dela (regra 70, item 3) é a aplicação feita pela professora.
 - **Enviar.** "Enviar a atividade" grava na hora o texto pendente, e com texto ainda não confirmado o envio fica **desligado** e o diálogo diz "Uma resposta ainda não foi salva." Sair nunca é mais difícil que entrar (D59):
   "Sair da prova" grava e sai em um toque.
 - **O tamanho.** A 1366 × 768 a página da prova em foco **não rola** (`paginaNaoRola`): o enunciado e a rubrica rolam **por dentro** (grupo "Enunciado e rubrica", com foco e nome) e o campo ocupa o resto da altura, com
@@ -2291,6 +2306,7 @@ prova isso (RF6 da X1).
 | `FormField`, `PasswordInput`, `Textarea`, `Select` (R) | 48 px (o longo, no mínimo 96), canto 12, borda 2 em `borda-campo` (produto), fundo `campo`, 17 px em 500. Rótulo de 15 px em 700; dica em `t-apoio` | Foco: o anel, colado à borda (produto). Inválido: borda e mensagem em `vermelho-texto`, com ícone ao lado do texto; a mensagem é descrição do campo (`aria-describedby`), sem `role="alert"` (produto: o aviso do envio já é uma região própria, e o campo o lê ao receber o foco). Desligado: `fundo-suave` com texto `apoio`. `Textarea` com `contadorAnunciado`: o contador vira região `aria-live="polite"` e é anunciado quando a pessoa para de digitar (o painel da aula, F2b 7.0, com limite de 500) |
 | `SearchInput` (N) | 44 px, letra de 16, lupa de 20 à esquerda | O rótulo é só para leitor de tela |
 | `SeletorDeHabilidades` (N, `components/habilidades/`) | Um grupo dentro da linha: o `SearchInput` de filtro, "N de M escolhidas" e a lista de caixas de marcar (código e descrição), até 50 linhas com "Mostrando 50 de N". Alvo de 44 px por linha | Foco no filtro ao abrir; Esc fecha só o seletor; a sexta caixa fica desligada com o aviso "Tire uma para escolher outra"; carregando, erro com "Tentar de novo", sem resultado e sem componente têm texto próprio |
+| `SchemaForm` e `PedidoRecolhido` (R, `components/ui/ai/`) | O formulário de ferramenta, pela descrição (1.2). Números em sequência dividem a linha a partir de 640 px. `PedidoRecolhido` é o pedido numa linha, com "Gerando…" ou "Editar os campos" e o resultado embaixo; o formulário da Rubrica usa a mesma peça | O foco vai à linha recolhida ao gerar e volta ao título ao editar. "Gerando…" em `role="status"` |
 | `OptionCard` (N) | Um `<label>` com o `<input>` de verdade: degrau, canto 12, mínimo de 64 px. Texto em `t-cartao`; à direita, um círculo de 24 com o visto. Marcada em `azul-claro`, `azul-borda`, `azul-texto`. Desligada: `borda`, `fundo-suave`, texto `apoio` (4,5:1), sem degrau; o círculo, marcado ou não, sem cor de ação (o visto fica, em `apoio`) | Teclado nativo. Quem usa põe o `fieldset` e a `legend` |
 | `Switch` (N) | Trilho de 52 × 32 px, com alvo de toque de 44 px de altura abaixo de 768. Desligado: `borda`, com borda `borda-campo` (produto). Ligado: `azul`, com borda `azul-degrau`. Bolinha de 24 em `fundo` (produto). Fora de uso: `fundo-suave` com borda `borda` e bolinha `borda-campo`, sem opacidade (produto); a posição da bolinha continua dizendo o estado | `role="switch"`. Muda na hora |
 | `SegmentedControl` (N) | Grupo de 44 px, borda 2, canto 12. A opção ativa em `azul-claro`, `azul-borda`, `azul-texto`. Até quatro; com quatro rótulos longos, `emDuasColunasNoCelular` põe as opções duas por linha abaixo de 768 px (o filtro "Estado" de Registros › IA). Troca o jeito de ver; não é aba | `radiogroup`, com as setas, Home e End |
@@ -2641,7 +2657,8 @@ professora não está no Início: está no sino.** O menu **Ferramenta** fica na
   que encolhe para uma linha depois da escolha (P16). Nenhuma das duas é a "certa" (D59)
 - **O cartão de ferramenta** é o formulário da própria ferramenta dentro da conversa: mesmos
   campos, mesmo contrato (seção 1.1). "Gerar" é `primario`. Na **Adaptação** o cartão tem a lista
-  de **tipos de adaptação** e nenhum campo de texto livre (D35, D67)
+  de **tipos de adaptação** e nenhum campo de texto livre (D35, D67). O cartão que abre é mostrado pelo começo (o nome, os avisos
+  e os primeiros campos à vista) e recebe o foco: ele é mais alto que a janela, e a tela só vai até o fim com mensagem nova
 - **As ações da resposta ficam sempre visíveis.** Enquanto o texto chega, enviar vira **Parar**.
   Fila cheia ou provedor lento vira aviso dentro da conversa, nunca erro cru (regra 80, item 4)
 

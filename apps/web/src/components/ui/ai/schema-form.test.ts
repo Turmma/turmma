@@ -1,6 +1,6 @@
 import { ROTULOS_DA_ADAPTACAO, TIPOS_DE_ADAPTACAO } from '@educa/shared'
 import { describe, expect, it } from 'vitest'
-import { campoVisivel, problemaDaDescricao, resumoDoPedido, validateFormulario, valoresPadrao, type FormFieldDef, type DescricaoDeFerramenta } from './schema-form'
+import { campoVisivel, linhasDoFormulario, problemaDaDescricao, resumoDoPedido, validateFormulario, valoresPadrao, type FormFieldDef, type DescricaoDeFerramenta } from './schema-form'
 
 const TURMAS = [
   { valor: 'turma-2b', rotulo: '2ºB' },
@@ -9,7 +9,7 @@ const TURMAS = [
 
 const ATIVIDADE = {
   ferramenta: 'atividade_objetiva',
-  nome: 'Atividade objetiva',
+  nome: 'Atividade',
   verbo: 'Gerar atividade',
   campos: [
     { tipo: 'selecao', chave: 'turmaId', rotulo: 'Turma', opcoes: TURMAS, obrigatorio: true },
@@ -190,5 +190,15 @@ describe('resumo do pedido', () => {
 
   it('o campo que não foi preenchido não aparece', () => {
     expect(resumoDoPedido(ATIVIDADE.campos, { turmaId: 'turma-2b', tema: 'Estequiometria' })).toBe('2ºB · Estequiometria')
+  })
+})
+
+describe('os campos na linha', () => {
+  const texto: FormFieldDef = { tipo: 'texto', chave: 'tema', rotulo: 'Tema' }
+  const numero = (chave: string): FormFieldDef => ({ tipo: 'numero', chave, rotulo: chave, minimo: 0, maximo: 9 })
+
+  it('números em sequência dividem a linha; os outros, e o número sozinho, ocupam a deles, na ordem', () => {
+    const linhas = linhasDoFormulario([texto, numero('a'), numero('b'), texto, numero('c'), texto, texto])
+    expect(linhas.map((linha) => linha.map((campo) => campo.chave))).toEqual([['tema'], ['a', 'b'], ['tema'], ['c'], ['tema'], ['tema']])
   })
 })

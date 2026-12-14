@@ -216,5 +216,5 @@ export const TIPOS_DE_ARTEFATO = ['atividade_objetiva', 'plano_de_aula'] as cons
 export type TipoDeArtefato = (typeof TIPOS_DE_ARTEFATO)[number]
 
 /** As ferramentas do Assistente no MVP (D74): cada uma entrega um output próprio. */
-export const FERRAMENTAS = ['atividade_objetiva', 'plano_de_aula', 'adaptacao'] as const
+export const FERRAMENTAS = ['atividade_objetiva', 'plano_de_aula', 'adaptacao', 'rubrica'] as const
 export type Ferramenta = (typeof FERRAMENTAS)[number]

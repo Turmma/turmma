@@ -1,3 +1,4 @@
+import type { ChaveDeFuncao } from '@educa/shared'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useId } from 'react'
 import { useLocation } from 'wouter'
@@ -19,10 +20,53 @@ import { turmasDaProfessora } from '../comum/turmas-da-professora'
 const FUNCOES_DO_CATALOGO = [...new Set(CATALOGO_DE_FERRAMENTAS.map((item) => item.funcao))]
 
 /**
+ * O catálogo, **as categorias lado a lado**: com uma embaixo da outra, as quatro passariam dos 768 px do Chromebook (R10). Dentro da categoria, um cartão por ferramenta.
+ */
+function Categorias({ suspensa }: { suspensa: (funcao: ChaveDeFuncao) => boolean }) {
+  const idDoCatalogo = useId()
+  return (
+    <div data-categorias="" className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-6 md:grid-cols-[repeat(2,minmax(0,1fr))] xl:grid-cols-[repeat(3,minmax(0,1fr))]">
+      {catalogoPorCategoria().map((categoria) => (
+        <section key={categoria.id} aria-labelledby={`${idDoCatalogo}-${categoria.id}`} className="flex min-w-0 flex-col gap-3">
+          <SectionHeader id={`${idDoCatalogo}-${categoria.id}`} titulo={categoria.nome} />
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-4">
+            {categoria.ferramentas.map((item) => (
+              // O cartão é a moldura da `ListItem`: o alvo é a linha inteira (um `<a>`), e a moldura só a desenha. 108 px no mínimo, todos iguais na fileira.
+              <li key={item.ferramenta} data-ferramenta={item.ferramenta} className="min-w-0 overflow-hidden rounded-cartao border-2 border-borda bg-superficie [&>a]:h-full [&>a]:min-h-[108px]">
+                <ListItem
+                  // Relativo à área: o `Route` aninhado em `/professor` resolve o `to` a partir da base dela.
+                  para={caminhoDaFerramentaDoProfessor(item.ferramenta)}
+                  titulo={item.nome}
+                  inicio={<IconeDeFerramenta ferramenta={item.ferramenta} tamanho={48} />}
+                  abaixo={
+                    <>
+                      {/* Sem limite de linhas: o que a ferramenta entrega se lê inteiro no cartão, sem depender de hover (regra 50, item 2a). */}
+                      <span data-descricao="" className="block">
+                        {item.descricao}
+                      </span>
+                      {/* Embaixo do texto, e não no `fim` da linha: a 768 px o cartão tem uns 340 px, e o selo ao lado deixaria o nome sem lugar. */}
+                      {suspensa(item.funcao) && (
+                        <span className="mt-1 flex">
+                          <StatusBadge familia="info">Suspensa pela coordenação</StatusBadge>
+                        </span>
+                      )}
+                    </>
+                  }
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  )
+}
+
+/**
  * "Ferramentas" (D74, D80; telas do professor, 7.0; `docs/interface.md` 1.2 e 11.2): o catálogo, **uma seção por categoria da
  * D74 que tem ferramenta**, e em cada uma um cartão por ferramenta, com o ícone ilustrado de 48 px, o nome e o que ela entrega
- * em até três linhas. **Só existem as que o produto tem** (atividade objetiva, plano de aula e Adaptação): "Corrigir" não
- * aparece, e nenhum cartão desligado ou "em breve" ocupa o lugar do que não existe. Cada cartão abre o formulário da
+ * por inteiro, sem limite de linhas. **Só existem as que o produto tem** (Atividade, plano de aula, Adaptação e, em "Corrigir", a Rubrica):
+ * nenhum cartão desligado ou "em breve" ocupa o lugar do que não existe. Cada cartão abre o formulário da
  * ferramenta, que é o mesmo motor do cartão da conversa (D18). O que a professora já gerou mora em Criados (5.0).
  *
  * O catálogo é fixo e não lê a lista de gerados. As duas leituras que a tela faz só **avisam**, nunca tiram um cartão:
@@ -36,7 +80,6 @@ const FUNCOES_DO_CATALOGO = [...new Set(CATALOGO_DE_FERRAMENTAS.map((item) => it
 export default function Ferramentas() {
   usePageTitle('Ferramentas')
   const [, navegar] = useLocation()
-  const idDoCatalogo = useId()
   const time = useQuery(timeQueryOptions)
   const vinculos = useInfiniteQuery(meusVinculosQueryOptions)
 
@@ -84,37 +127,7 @@ export default function Ferramentas() {
           </Alert>
         )}
 
-        {catalogoPorCategoria().map((categoria) => (
-          <section key={categoria.id} aria-labelledby={`${idDoCatalogo}-${categoria.id}`} className="flex min-w-0 flex-col gap-3">
-            <SectionHeader id={`${idDoCatalogo}-${categoria.id}`} titulo={categoria.nome} />
-            <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {categoria.ferramentas.map((item) => (
-                // O cartão é a moldura da `ListItem`: o alvo é a linha inteira (um `<a>`), e a moldura só a desenha. 108 px no mínimo, todos iguais na fileira.
-                <li key={item.ferramenta} data-ferramenta={item.ferramenta} className="min-w-0 overflow-hidden rounded-cartao border-2 border-borda bg-superficie [&>a]:h-full [&>a]:min-h-[108px]">
-                  <ListItem
-                    // Relativo à área: o `Route` aninhado em `/professor` resolve o `to` a partir da base dela.
-                    para={caminhoDaFerramentaDoProfessor(item.ferramenta)}
-                    titulo={item.nome}
-                    inicio={<IconeDeFerramenta ferramenta={item.ferramenta} tamanho={48} />}
-                    abaixo={
-                      <>
-                        <span title={item.descricao} className="line-clamp-3">
-                          {item.descricao}
-                        </span>
-                        {/* Embaixo do texto, e não no `fim` da linha: a 768 px o cartão tem uns 340 px, e o selo ao lado deixaria o nome sem lugar. */}
-                        {funcaoSuspensa(time.data, item.funcao) && (
-                          <span className="mt-1 flex">
-                            <StatusBadge familia="info">Suspensa pela coordenação</StatusBadge>
-                          </span>
-                        )}
-                      </>
-                    }
-                  />
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+        <Categorias suspensa={(funcao) => funcaoSuspensa(time.data, funcao)} />
       </div>
     </Page>
   )

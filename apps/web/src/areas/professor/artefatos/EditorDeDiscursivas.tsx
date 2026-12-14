@@ -7,6 +7,10 @@ import { FieldError, FormField } from '../../../components/ui/fields/FormField'
 import { Textarea } from '../../../components/ui/fields/Textarea'
 import { SeletorDeHabilidades } from '../../../components/habilidades/SeletorDeHabilidades'
 import { SectionHeader } from '../../../components/ui/Page'
+import { CitationChip } from '../../../components/ui/ai/CitationChip'
+import { PageThumbnail } from '../../../components/ui/ai/PageThumbnail'
+import { titulosDasFontes, type TitulosDosMateriais } from '../../../components/ui/ai/source-labels'
+import { TEXTO_DA_RUBRICA_SEM_PAGINA } from './ConteudoDoArtefato'
 import { artefatoQueryOptions, escreverDiscursivas, habilidadesDoArtefatoQueryOptions } from './api/artefatos'
 import {
   acrescentarCriterio,
@@ -64,16 +68,39 @@ function LinhaDaHabilidade({ habilidade }: { habilidade: HabilidadeRascunho | nu
   )
 }
 
-/** Uma discursiva como a professora a lê: o enunciado, o limite, a habilidade e a rubrica, critério por critério, na ordem escrita. Sem gabarito, sem nota e sem soma dos níveis (D55, D46). */
-function LeituraDaDiscursiva({ discursiva, numero }: { discursiva: Discursiva; numero: number }) {
+interface PropsDaDiscursivaLida {
+  readonly discursiva: Discursiva
+  readonly numero: number
+  readonly materiais: TitulosDosMateriais
+  /** Um modelo escreveu o documento: sem página citada, a tela diz. Na atividade escrita à mão não há página para faltar. */
+  readonly dizSemPagina: boolean
+}
+
+/** Uma discursiva como a professora a lê: o enunciado com a página do material, o limite, a habilidade e a rubrica, critério por critério, na ordem escrita. Sem gabarito, sem nota e sem soma dos níveis (D55, D46). */
+function LeituraDaDiscursiva({ discursiva, numero, materiais, dizSemPagina }: PropsDaDiscursivaLida) {
   const redacao = discursiva.formato === 'redacao'
+  const { citacao } = discursiva
   return (
     <li data-discursiva={numero} className="flex min-w-0 flex-col gap-3 rounded-cartao border border-linha bg-superficie p-4 lg:p-5">
-      <p className="min-w-0 break-words whitespace-pre-wrap text-tinta">
-        <span className="font-semibold">{numero}. </span>
-        {redacao && <span className="font-medium">Tema: </span>}
-        {discursiva.enunciado}
-      </p>
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-5">
+        <p className="min-w-0 flex-1 break-words whitespace-pre-wrap text-tinta">
+          <span className="font-semibold">{numero}. </span>
+          {redacao && <span className="font-medium">Tema: </span>}
+          {discursiva.enunciado}
+          {citacao !== undefined && (
+            <>
+              {' '}
+              <CitationChip citacao={citacao} materiais={materiais} />
+            </>
+          )}
+        </p>
+        {citacao !== undefined && <PageThumbnail citacao={citacao} materiais={materiais} />}
+      </div>
+      {citacao === undefined && dizSemPagina && (
+        <p data-sem-pagina="" className="min-w-0 text-sm break-words text-sutil">
+          {TEXTO_DA_RUBRICA_SEM_PAGINA}
+        </p>
+      )}
       {discursiva.genero !== undefined && (
         <p className="min-w-0 text-sm break-words text-apoio">
           <span className="font-medium text-tinta">Gênero: </span>
@@ -403,10 +430,12 @@ export function FormularioDeDiscursivas({ rascunhos, aoMudar, erros, objetivas, 
 interface PropsDaLeitura {
   readonly vista: VistaDoEditor
   readonly mudou: boolean
+  readonly materiais: TitulosDosMateriais
+  readonly dizSemPagina: boolean
 }
 
 /** A leitura: o aviso de que a atividade mudou enquanto a professora escrevia, a frase do porquê de estar fechada, e cada discursiva com a rubrica. */
-function LeituraDasDiscursivas({ vista, mudou }: PropsDaLeitura) {
+function LeituraDasDiscursivas({ vista, mudou, materiais, dizSemPagina }: PropsDaLeitura) {
   return (
     <>
       {mudou && (
@@ -418,7 +447,7 @@ function LeituraDasDiscursivas({ vista, mudou }: PropsDaLeitura) {
       {vista.discursivas.length > 0 && (
         <ol className="flex min-w-0 flex-col gap-4">
           {vista.discursivas.map((discursiva, indice) => (
-            <LeituraDaDiscursiva key={indice} discursiva={discursiva} numero={vista.objetivas + indice + 1} />
+            <LeituraDaDiscursiva key={indice} discursiva={discursiva} numero={vista.objetivas + indice + 1} materiais={materiais} dizSemPagina={dizSemPagina} />
           ))}
         </ol>
       )}
@@ -497,7 +526,8 @@ function useFocoDoEditor(aberto: boolean) {
 
 /**
  * As discursivas e a rubrica no artefato aberto (discursiva-e-redacao, 11.0; RF1, RF3a, RF4; `docs/interface.md` 1.10): a leitura de cada uma e, **até a atividade ir à turma ou ganhar versão adaptada**, o editor, com o `PUT` da lista
- * inteira. Depois disso (ou na versão adaptada), só leitura, com a frase do porquê: a rubrica fica fixa a partir do primeiro aluno (RF7). Quem escreve tudo é a professora: nenhum campo vem preenchido nem proposto por modelo (D55).
+ * inteira. Depois disso (ou na versão adaptada), só leitura, com a frase do porquê: a rubrica fica fixa a partir do primeiro aluno (RF7). O que o Assistente gerou antes da aplicação a professora lê e edita aqui; o editor não pede nada a
+ * modelo, e nada daqui toca texto de aluno (D55).
  */
 export function EditorDeDiscursivas({ artefato }: { artefato: ArtefatoResponse }) {
   const cliente = useQueryClient()
@@ -574,7 +604,7 @@ export function EditorDeDiscursivas({ artefato }: { artefato: ArtefatoResponse }
           aoCancelar={largarEdicao}
         />
       ) : (
-        <LeituraDasDiscursivas vista={vista} mudou={mudou} />
+        <LeituraDasDiscursivas vista={vista} mudou={mudou} materiais={titulosDasFontes(artefato.fontes)} dizSemPagina={vista.dizSemPagina} />
       )}
     </section>
   )

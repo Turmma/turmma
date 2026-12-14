@@ -231,4 +231,17 @@ describe('MotorFormulario', () => {
     expect(classesOf(linha).has('border-2')).toBe(true)
     for (const no of container.querySelectorAll('*')) expect([...classesOf(no)].filter((classe) => /^(animate-|duration-)/.test(classe))).toEqual([])
   })
+
+  it('sem o pedido na mão, o pedido recolhido diz só o nome, sem separador sobrando', () => {
+    const { container } = render(<SchemaForm descricao={ADAPTACAO} estado="gerando" aoGerar={() => undefined} />)
+    expect(container.querySelector('[data-motor="gerando"] > div')?.textContent).toBe(ADAPTACAO.nome)
+  })
+
+  it('pronto sem quem edite não oferece "Editar os campos"; com quem edite, oferece', () => {
+    render(<SchemaForm descricao={ADAPTACAO} estado="pronto" aoGerar={() => undefined} />)
+    expect(screen.queryByRole('button', { name: 'Editar os campos' })).toBeNull()
+    cleanup()
+    render(<SchemaForm descricao={ADAPTACAO} estado="pronto" aoGerar={() => undefined} aoEditar={() => undefined} />)
+    expect(screen.getByRole('button', { name: 'Editar os campos' })).toBeTruthy()
+  })
 })
