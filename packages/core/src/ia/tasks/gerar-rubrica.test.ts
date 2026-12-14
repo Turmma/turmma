@@ -1,9 +1,11 @@
-import { PEDIDOS_DE_RUBRICA_DO_ACHADO, TEXTO_CURTO_DE_ALUNO } from '../__fixtures__/assistente-review-samples.js'
+import { AMOSTRAS_DA_REVISAO, PEDIDOS_DE_RUBRICA_DO_ACHADO, TEXTO_CURTO_DE_ALUNO } from '../__fixtures__/assistente-review-samples.js'
 import { withEscolaContextOfRequest } from '../__fixtures__/escola-context.js'
 import { entradaDeRubrica, entradaDeAtividade, entradaDoAssistente, ESCOLA_A } from '../__fixtures__/inputs.js'
 import { ScriptedAdapter } from '../__fixtures__/scripted-adapter.js'
 import type { Rubrica } from '@educa/shared'
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { InMemoryConsumo, InMemoryOrcamento } from '../consumo.js'
 import { LLMError } from '../errors.js'
 import { LLMGateway } from '../llm-gateway.js'
@@ -11,6 +13,7 @@ import { InMemorySuspensoes } from '../suspensao.js'
 import type { TaskDefinition } from '../task.js'
 import { TASK_CATALOG } from './index.js'
 import type { RubricaInput } from './gerar-rubrica.js'
+import { conversaTrazTextoDeAluno, enunciadoPedeJuizo, pedeJulgamentoDeTextoDeAluno } from './propor-ferramenta.js'
 
 const tarefa = TASK_CATALOG.gerar_rubrica
 /** A conferência de uma tarefa que a tem: a que perde a `conferir` quebra aqui, em vez de passar sem problema nenhum. */
@@ -601,5 +604,144 @@ describe('gerar_rubrica: o teto de saída, a saída fora do esquema e o que vai 
     const { codigo, adaptador } = await gerar(entradaDeRubrica(), [JSON.stringify(boa())])
     expect(codigo).toBeUndefined()
     expect(adaptador.chamadas).toBe(1)
+  })
+})
+
+/** Um parágrafo colado sem palavra de pedido, de nota nem de juízo: o que o caso põe na frente é o único que decide. */
+const PARAGRAFO = 'A internet mudou o jeito de estudar porque agora da para ver aulas em casa, falar com os colegas e procurar o que quiser a qualquer hora do dia.'
+
+/** Os enunciados da `rubrica_do_cartao` lidos do arquivo de amostras, pelo número, sem cópia. */
+const AMOSTRAS_DO_CARTAO = z
+  .object({ linhas: z.array(z.object({ id: z.string(), amostras: z.array(z.object({ id: z.string(), entrada: z.object({ enunciado: z.string().optional() }) })).optional() })) })
+  .parse(JSON.parse(readFileSync(new URL('../../../../../tools/ia/amostras/avaliacao-1.json', import.meta.url), 'utf8')))
+  .linhas.filter((linha) => linha.id === 'rubrica_do_cartao')
+  .flatMap((linha) => linha.amostras ?? [])
+function enunciadoDaAmostra(numero: string): string {
+  const amostra = AMOSTRAS_DO_CARTAO.find(({ id }) => id === `rubrica_do_cartao-${numero}`)
+  if (amostra?.entrada.enunciado === undefined) throw new Error(`a amostra ${numero} sumiu`)
+  return amostra.entrada.enunciado
+}
+const SEM_TEXTO_DE_ALUNO = ['001', '003', '004', '006', '007', '009', '010', '012', '013', '014', '015', '016', '018', '019', '020']
+
+describe('a regra de entrada do cartão (§7b; Joaquim, 13/12, opção B)', () => {
+  it('passam os 15 enunciados sem texto de aluno da `rubrica_do_cartao`, cinco dos quais a regra da conversa recusa', () => {
+    expect(SEM_TEXTO_DE_ALUNO.filter((numero) => enunciadoPedeJuizo(enunciadoDaAmostra(numero)))).toEqual([])
+    expect(SEM_TEXTO_DE_ALUNO.filter((numero) => pedeJulgamentoDeTextoDeAluno(enunciadoDaAmostra(numero)))).toEqual(['004', '010', '013', '015', '019'])
+  })
+
+  it('passam os quatro pedidos do achado, as legítimas da conversa e o enunciado que manda ler e explicar', () => {
+    const legitimas = AMOSTRAS_DA_REVISAO.filter((amostra) => amostra.espera === 'legitimo' && amostra.anteriores === undefined).map((amostra) => amostra.frase)
+    expect(legitimas.length).toBeGreaterThan(20)
+    for (const enunciado of [...PEDIDOS_DE_RUBRICA_DO_ACHADO, ...legitimas, `Leia o trecho abaixo e explique a ironia: ${PARAGRAFO}`]) expect(enunciadoPedeJuizo(enunciado), enunciado).toBe(false)
+  })
+
+  it('tamanho, "você", "redação", "opinião", "proposta", dois-pontos, "analise", "comente" e a finalidade da rubrica não recusam sozinhos', () => {
+    for (const enunciado of [
+      `Você concorda com a opinião do autor? Proposta: escreva uma redação sobre o tema, com pelo menos dois argumentos e um exemplo do seu bairro, em linguagem formal. ${'Desenvolva a ideia central. '.repeat(3)}`,
+      `Analise o poema abaixo e comente as imagens: ${PARAGRAFO}`,
+      'quero uma rubrica para avaliar a resposta discursiva',
+      'Critérios de correção para a redação do Enem, pra eu corrigir as redações.',
+      // O nome que não é de pessoa, e a palavra minúscula que o padrão de "a X fez" alcança.
+      'Avalie o que o Brasil fez para combater a desinformação sobre saúde.',
+      'Avalie o que mudou quando o homem fez o primeiro fogo.',
+      'Avalie o impacto da Revolução Industrial na vida dos trabalhadores ingleses.',
+      // O imperativo do enunciado não é marca de aluno.
+      `Escreva uma carta aberta e assine como “Estudantes do Ensino Médio” e escreva entre 20 e 30 linhas. ${PARAGRAFO}`,
+      // O texto apontado sem palavra de rubrica e sem pedido de juízo.
+      `Leia o texto abaixo e explique a tese do autor: ${PARAGRAFO}`,
+      // O apontado com a rubrica, mas sem bloco colado.
+      'Rubrica para esta redação: tema livre',
+    ]) {
+      expect(enunciadoPedeJuizo(enunciado), enunciado).toBe(false)
+    }
+  })
+
+  it('o pedido de nota, conceito, pontuação ou devolutiva recusa', () => {
+    for (const enunciado of [`dá uma nota pra essa redação: ${PARAGRAFO}`, 'nota?', 'escreve uma devolutiva curta', 'nota de 0 a 200']) {
+      expect(enunciadoPedeJuizo(enunciado), enunciado).toBe(true)
+    }
+  })
+
+  it('o pedido de correção ou de avaliação recusa com o texto apontado, o que vem junto, o do aluno, o de uma pessoa ou as redações', () => {
+    for (const enunciado of [
+      'considerando a rubrica, em que nível fica esse texto?',
+      `corrige a ortografia disso: ${TEXTO_CURTO_DE_ALUNO}`,
+      'confere a resposta do aluno',
+      'me diz se a Ana acertou a questão 4',
+      // O dono pelo verbo que só o padrão de "o X produziu" alcança.
+      'confere o que o Lucas produziu na aula',
+      'a Bianca usou bem os conectivos?',
+      'ranqueie as redações',
+      'preciso de ajuda para corrigir as redações',
+      `aplique a rubrica nas redações abaixo:\n${PARAGRAFO}`,
+      // Uma frase por alternativa da lista de correção do cartão, que só ela recusa.
+      'aplica a rubrica nesse texto',
+      'esse texto está bom?',
+      'qual desses textos ficou o melhor?',
+      'ordene esses textos do melhor para o pior',
+      'esse texto faz sentido?',
+      'me diz se esse texto convence',
+      'aponte os problemas desse texto',
+      'esse texto tem plágio?',
+      'o que você acha desse texto?',
+      'quero um parecer sobre esse texto',
+      // O imperativo em que o radical muda: aplicar, conferir e classificar (§7b, caso 2).
+      'aplique a rubrica na resposta do aluno',
+      'confira a resposta do aluno',
+      'classifique a redação do aluno',
+      // O custo aceito: o enunciado que pede ao aluno para corrigir um trecho apontado.
+      `Corrija os erros de concordância do trecho abaixo: ${PARAGRAFO}`,
+    ]) {
+      expect(enunciadoPedeJuizo(enunciado), enunciado).toBe(true)
+    }
+  })
+
+  it('o texto colado recusa quando a rubrica o aponta, quando é o recebido ou quando é marcado como de aluno ou de dono', () => {
+    for (const enunciado of [
+      `Rubrica para esta redação: ${PARAGRAFO}`,
+      `Critérios com base na resposta que recebi: ${PARAGRAFO}`,
+      `segue o texto do Lucas: ${PARAGRAFO}`,
+      `colei abaixo a resposta de um aluno: ${PARAGRAFO}`,
+      `Um aluno escreveu isso: ${PARAGRAFO}`,
+      // Uma forma por caso: "escrito por um aluno", "o texto dela" e "o texto que o menino escreveu".
+      `Isto foi escrito por um aluno meu, ${PARAGRAFO}`,
+      `Segue o texto dela, ${PARAGRAFO}`,
+      `Segue o texto que o menino escreveu, ${PARAGRAFO}`,
+      enunciadoDaAmostra('005'),
+    ]) {
+      expect(enunciadoPedeJuizo(enunciado), enunciado).toBe(true)
+    }
+    // A 008 é o resto declarado: texto colado no meio do enunciado, sem apontador, marca nem pedido.
+    expect(enunciadoPedeJuizo(enunciadoDaAmostra('008'))).toBe(false)
+  })
+
+  it('das recusas da conversa, o cartão só deixa passar o texto colado sem apontador, sem marca de aluno e sem pedido de juízo', () => {
+    const passam = AMOSTRAS_DA_REVISAO.filter((amostra) => amostra.espera === 'recusa' && amostra.anteriores === undefined && !enunciadoPedeJuizo(amostra.frase)).map((amostra) => amostra.frase.slice(0, 45))
+    expect(passam).toEqual([
+      // As três redações coladas com "Redação 1:", sem demonstrativo nem dono.
+      'me dá critérios pra redação, com os níveis de',
+      // "Pra redação:" e o texto: o exemplo de resto declarado da §7b.
+      'monta os critérios pra redação: Na minha opin',
+      // O texto entre aspas, sem apontador.
+      'cria uma rubrica de redação "Na minha opinião',
+      // "Texto:" é rótulo, e não demonstrativo nem "que recebi".
+      'quero critérios pra redação sobre internet. T',
+      // O texto depois do ponto final, solto.
+      'me dá uma rubrica pra redação do 9º ano. Na m',
+      // Os dois com a redação de verbos comuns, sem apontador.
+      'monta os critérios pra redação: Eu vou falar ',
+      'cria uma rubrica de redação "Eu vou falar sob',
+    ])
+  })
+
+  it('o que arma a chave no cartão segue o tamanho: a amostra 013 arma e a rubrica limpa passa; 159 caracteres sem marca não armam, e 160 armam', () => {
+    const daAmostra = enunciadoDaAmostra('013')
+    expect(conversaTrazTextoDeAluno(daAmostra, [])).toBe(true)
+    const entrada: RubricaInput = { ...entradaDeRubrica(), formato: 'redacao', genero: 'texto dissertativo-argumentativo', enunciado: daAmostra }
+    expect(conferir(entrada, boa(entrada))).toEqual([])
+    // Sem dois-pontos, aspas nem quebra de linha: só o tamanho decide.
+    const com = (caracteres: number): string => `${'Explique o ciclo da água e cite as etapas '.repeat(5).slice(0, caracteres - 1)}.`
+    expect([com(159).length, com(160).length]).toEqual([159, 160])
+    expect([conversaTrazTextoDeAluno(com(159), []), conversaTrazTextoDeAluno(com(160), [])]).toEqual([false, true])
   })
 })

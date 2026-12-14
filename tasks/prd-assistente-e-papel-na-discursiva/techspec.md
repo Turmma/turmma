@@ -76,9 +76,9 @@ matriz não ganha célula: `discursivas.pdf` é `atividade_aplicada.imprimir`, o
 1. **Atividade.** Citação e `anularHabilidadesForaDaSecao` conferem as duas listas.
 2. **Rubrica pelo cartão.** O `POST` confere o vínculo e passa a regra de entrada do cartão (§7b) só sobre `enunciado`;
    o recusado não cria execução nem loga o enunciado. O comando confere o
-   vínculo de novo e busca o material pelo enunciado na escola (sem o recorte de série); sem trecho, sem citação. Grava um artefato `atividade_objetiva` com `questoes: []` e uma discursiva ou
-   redação: o texto do professor, `habilidade: null`, o limite padrão, a rubrica e a `citacao` se houver; título sem o
-   enunciado ("Redação: <gênero>").
+   vínculo de novo e busca o material pelo enunciado na escola, na disciplina e sem o recorte de série; sem trecho, sem citação. Grava um artefato `atividade_objetiva` com `questoes: []` e uma discursiva ou
+   redação: o texto do professor, `habilidade: null`, o limite padrão (800 caracteres na discursiva, 3.000 na redação), a rubrica e a `citacao` se houver (a página da frase mais próxima do enunciado e, sem palavra em comum,
+   a da primeira frase entregue); título sem o enunciado ("Redação: <gênero>" e "Questão discursiva de <disciplina>").
 3. **Conversa.** `semModelo`: a recusa fixa primeiro; depois `pedeRubrica` (o `PEDE_RUBRICA_NO_PEDIDO` exportado) devolve
    a proposta `rubrica` com texto fixo (com `semProposta`, só o texto que aponta o cartão); turma e disciplina, do
    Assistente. O não reconhecido vai ao modelo; rubrica em texto é reprovada (`isRubricaInteira`) e a reserva devolve a

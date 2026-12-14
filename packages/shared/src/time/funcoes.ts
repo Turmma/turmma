@@ -37,8 +37,8 @@ export const FUNCOES = {
     nome: 'Conversa e ferramentas',
     autonomia: 1,
     altoRisco: false,
-    fazSozinha: 'Gera rascunho de atividade, plano de aula e material, sempre a partir do material da escola e com a página citada.',
-    esperaAprovacao: 'Nada vai ao aluno: o que sai é rascunho do professor até ele usar.',
+    fazSozinha: 'Gera rascunho de atividade (objetiva e discursiva), rubrica, plano de aula e material a partir do material da escola, com a página citada quando há trecho dele. Não corrige nem dá nota a texto de aluno.',
+    esperaAprovacao: 'Nada vai ao aluno: o que sai é rascunho do professor até ele aplicar.',
   },
   correcao_de_objetiva: {
     agente: 'assistente_de_ensino',

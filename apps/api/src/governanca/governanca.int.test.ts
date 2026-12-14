@@ -334,6 +334,15 @@ describe('governança de IA da coordenação', () => {
       }
     })
 
+    it('em "Como cada IA trabalha", a conversa e as ferramentas dizem a rubrica, a discursiva e o que a IA não faz', async () => {
+      const { agentes } = funcoesDaGovernancaResponseSchema.parse((await get(b.coordenacao, '/v1/governanca/funcoes')).corpo)
+      const funcao = agentes.flatMap((agente) => agente.funcoes).find((candidata) => candidata.chave === 'conversa_e_ferramentas')
+      expect({ fazSozinha: funcao?.fazSozinha, esperaAprovacao: funcao?.esperaAprovacao }).toEqual({
+        fazSozinha: 'Gera rascunho de atividade (objetiva e discursiva), rubrica, plano de aula e material a partir do material da escola, com a página citada quando há trecho dele. Não corrige nem dá nota a texto de aluno.',
+        esperaAprovacao: 'Nada vai ao aluno: o que sai é rascunho do professor até ele aplicar.',
+      })
+    })
+
     it('em "Como cada IA trabalha", a classificação do material é do Assistente de ensino, de autonomia 1, alto risco e suspensível, com o texto do catálogo', async () => {
       const { agentes } = funcoesDaGovernancaResponseSchema.parse((await get(b.coordenacao, '/v1/governanca/funcoes')).corpo)
       const assistente = agentes.find((agente) => agente.agente === 'assistente_de_ensino')

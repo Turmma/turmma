@@ -1,5 +1,5 @@
-import { DomainException, type Database } from '@educa/core'
-import { ErrorCode, type FerramentaGeradora, type ParametrosDeFerramenta, type GerarComFerramentaRequest, type ExecucaoAceitaResponse } from '@educa/shared'
+import { DomainException, enunciadoPedeJuizo, type Database } from '@educa/core'
+import { ErrorCode, type FerramentaGeradora, type ParametrosDeFerramenta, type GerarComFerramentaRequest, type GerarRubricaRequest, type ParametrosDaRubrica, type ExecucaoAceitaResponse } from '@educa/shared'
 import type { IaRequestRateLimit } from '../assistente/ai-request-rate-limit.js'
 import { TurmaDoProfessorRepository } from '../assistente/turma-do-professor.repository.js'
 import { ExecucaoDaSessaoRepository } from '../ia/execucao.repository.js'
@@ -42,5 +42,20 @@ export class FerramentasService {
     if (!reenvio && !(await this.trechos.existeMaterialDaSerie({ serieId: daTurma.serieId, disciplinaId: parametros.disciplinaId }))) throw new DomainException(ErrorCode.SEM_MATERIAL_DA_SERIE)
 
     return this.agendador.agendar({ comando: tarefa, chaveEnvio, entradaDaExecucao: { tarefa, parametros } })
+  }
+
+  /**
+   * O cartão Rubrica (assistente-e-papel-na-discursiva; RF2, Tech Spec §5 e §7b). O vínculo vem antes da regra de entrada, que só lê o `enunciado`: o recusado não cria execução nem vai para log. A suspensão e a
+   * chave repetida são do agendador. Não pede material: a rubrica sai do que o professor preencheu, e o material da escola só a situa.
+   */
+  async generateRubrica(pedido: GerarRubricaRequest): Promise<ExecucaoAceitaResponse> {
+    await this.limite.count()
+    const { chaveEnvio, ...resto } = pedido
+    const parametros: ParametrosDaRubrica = { ...resto, turmaId: resto.turmaId.toLowerCase(), disciplinaId: resto.disciplinaId.toLowerCase() }
+    const daTurma = await new TurmaDoProfessorRepository(this.banco).turmaComDisciplina(parametros.turmaId, parametros.disciplinaId)
+    if (daTurma === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+    if (enunciadoPedeJuizo(parametros.enunciado)) throw new DomainException(ErrorCode.JULGAMENTO_DE_TEXTO_DE_ALUNO)
+
+    return this.agendador.agendar({ comando: 'gerar_rubrica', chaveEnvio, entradaDaExecucao: { tarefa: 'gerar_rubrica', parametros } })
   }
 }

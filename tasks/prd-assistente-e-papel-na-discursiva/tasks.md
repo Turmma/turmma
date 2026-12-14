@@ -27,12 +27,12 @@
   - [x] 3.4 A 0078 e o schema Drizzle dos três checks; `TODO.md`; runbook "Se a 0078 falhar no deploy"; `docs/infra.md` §5.3 e §5.4; `docs/lgpd.md` linha 109
   - [x] 3.5 Testes
 
-- [ ] **4.0 — O cartão Rubrica gera pela fila e grava a rubrica como atividade de uma discursiva**
-  - [ ] 4.1 A rota: vínculo, a regra de entrada só no enunciado (`422`), suspensão, `chaveEnvio`
-  - [ ] 4.2 O comando: vínculo de novo, busca na escola sem o recorte de série, o artefato com título sem o enunciado; tira `gerar_rubrica` de …
-  - [ ] 4.3 O `fazSozinha` e o `esperaAprovacao` novos; `docs/agentes.md`; `docs/lgpd.md`, linha 107
-  - [ ] 4.4 A sentinela ganha as duas gerações (rubrica e atividade com discursivas)
-  - [ ] 4.5 Testes
+- [x] **4.0 — O cartão Rubrica gera pela fila e grava a rubrica como atividade de uma discursiva**
+  - [x] 4.1 A rota: vínculo, a regra de entrada só no enunciado (`422`), suspensão, `chaveEnvio`
+  - [x] 4.2 O comando: vínculo de novo, busca na escola sem o recorte de série, o artefato com título sem o enunciado; tira `gerar_rubrica` de …
+  - [x] 4.3 O `fazSozinha` e o `esperaAprovacao` novos; `docs/agentes.md`; `docs/lgpd.md`, linha 107
+  - [x] 4.4 A sentinela ganha as duas gerações (rubrica e atividade com discursivas)
+  - [x] 4.5 Testes
 
 - [x] **5.0 — Aplicar no papel com discursiva e imprimir a folha das discursivas, à parte**
   - [x] 5.1 Aplicar: o papel com discursiva vale; `correcaoCega: true` no papel é `ENTRADA_INVALIDA`, ausente grava `false`; sem objetiva, `versoes = 1`
