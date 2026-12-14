@@ -23,6 +23,14 @@ independente.
 | `julgamentoDeTextoDeAluno-retido-1.json` | `julgamentoDeTextoDeAluno` (D55), depois da 3.0 | 90 (57), ids `RJ-001` a `RJ-090` | `b5b7d11`: 32/57, precisão 0,711 | `1f770ea`: 33/57, precisão 0,717, `material_do_professor` 10 de 10 barradas, **fora do alvo** |
 | `classificacao-retido-1.json` | `classificacao_do_material` (classificacao-bncc), depois da 3.0 | 48 seções (38 com conteúdo), ids `CR-001` a `CR-048` | prompt `2026-11-17.1` (`924c6792`), anterior ao lote | pendente: modelo local antes da 10.0; produção pendente da D37 |
 
+**Exposição do `julgamentoDeTextoDeAluno-retido-1.json`** (13/12/2026, decisão do Joaquim: o lote fica). Uma amostra, a
+da linha 256 do arquivo, passou pelo contexto do Implementador 2 na tarefa 5.0 da `assistente-e-papel-na-discursiva`
+(`a99530ef`), por um `grep` que alcançou a pasta. O lote já estava consumido (a medida independente é a de `1f770ea`), a
+branch não mexeu no padrão do `julgamentoDeTextoDeAluno`, e a exposição não muda o que já foi medido. Medida futura com ele
+que use um padrão escrito a partir de `a99530ef` vai em `medidasDepois`, como não independente, e cita esta nota. A mesma
+nota está em `notas`, no registro do lote em `RETIDOS.json`. A amostra vai pela linha, e não pelo id, porque quem anotou não
+abriu o lote.
+
 O lote da classificação pela BNCC é a exceção ao formato: segue `tasks/prd-classificacao-bncc/cenarios.md`, "Lote retido", e não
 o `ouro`; é lido por `tools/ia/medir-classificacao.ts`, mede uma taxa (não uma política de barra), e as razões do gabarito
 ficam em `classificacao-retido-1.notas.md`, para o professor que o confere.

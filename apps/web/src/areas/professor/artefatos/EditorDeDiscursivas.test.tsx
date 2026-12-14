@@ -31,6 +31,8 @@ import { TEXTO_DA_HABILIDADE_DEPOIS, TEXTO_DO_TITULO_VAZIO } from './EscreverAMa
  * consultas e o endereço são os de verdade. O que só o navegador mostra (a largura, a página que não rola, o foco de ponta a ponta) é do e2e (`professor-discursiva-editor.spec.ts`).
  */
 setupScreen()
+// A rubrica de 5 critérios × 6 níveis faz mais de cem interações num formulário grande: com a máquina carregada passa dos 5 s do padrão.
+vi.setConfig({ testTimeout: 60_000 })
 
 const id = (n: number) => `0197a1c0-0000-7000-8000-${String(n).padStart(12, '0')}`
 const ARTEFATO = id(1)

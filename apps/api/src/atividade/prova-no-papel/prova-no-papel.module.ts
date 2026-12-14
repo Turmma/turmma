@@ -5,6 +5,8 @@ import type { Redis } from 'ioredis'
 import { DB } from '../../database.module.js'
 import { REDIS_CACHE_CLIENT } from '../../rate-limit.module.js'
 import { LimiteDoPdf } from './limite-do-pdf.js'
+import { DiscursivasDoPapelController } from './discursivas-do-papel.controller.js'
+import { DiscursivasDoPapelService } from './discursivas-do-papel.service.js'
 import { ProvaNoPapelController } from './prova-no-papel.controller.js'
 import { ProvaNoPapelService, type GeradorDeCadernos } from './prova-no-papel.service.js'
 
@@ -27,7 +29,7 @@ export interface ProvaNoPapelModuleOpcoes {
 }
 
 /**
- * A prova no papel, do lado das folhas (prova-no-papel, 3.0 e 4.0; D83): a lista, a reimpressão e o PDF dos cadernos com os três limites; a leitura e o lançamento à mão entram nas tarefas seguintes. O `AtividadeModule` o importa.
+ * A prova no papel, do lado do professor (prova-no-papel, 3.0 e 4.0; D83): a lista, a reimpressão, o PDF dos cadernos com os três limites, a leitura, o lançamento à mão e o das discursivas (assistente-e-papel-na-discursiva, 7.0). O `AtividadeModule` o importa.
  * As vagas de usuário e de escola são `SchoolSemaphore` no Redis de cache da API (o `RateLimitModule` exporta o cliente).
  */
 @Module({})
@@ -36,7 +38,7 @@ export class ProvaNoPapelModule {
     const pdf = opcoes.pdf ?? {}
     return {
       module: ProvaNoPapelModule,
-      controllers: [ProvaNoPapelController],
+      controllers: [ProvaNoPapelController, DiscursivasDoPapelController],
       providers: [
         {
           provide: LimiteDoPdf,
@@ -60,6 +62,7 @@ export class ProvaNoPapelModule {
             }),
           inject: [DB, LimiteDoPdf],
         },
+        { provide: DiscursivasDoPapelService, useFactory: (banco: Database) => new DiscursivasDoPapelService(banco), inject: [DB] },
       ],
     }
   }

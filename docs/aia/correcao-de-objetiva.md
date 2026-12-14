@@ -123,7 +123,7 @@ Fundamento: D55; regra 70, item 2a.
 Como se confere: nenhum campo, nem interno, nem rascunho, nem log, guarda nota, conceito,
 pontuação ou comentário de IA sobre texto discursivo; teste de que item discursivo não é enviado
 ao modelo. Desde a F6c existe discursiva e redação, e a função só conta as respostas e confere se
-ficaram em branco, sem julgar o conteúdo: quem corrige é o professor, às cegas, e quem aprova o
+ficaram em branco (no papel, não confere: R5), sem julgar o conteúdo: quem corrige é o professor, às cegas, e quem aprova o
 lote é uma pessoa (D56). O texto do aluno não chega a nenhuma entrada de modelo, log, `apresentado`
 nem relatório (teste de ponta a ponta com uma frase sentinela, `apps/api/src/atividade/discursiva/sentinela.int.test.ts`),
 nenhum código de IA importa as duas tabelas (guarda `tools/guardas/discursiva-fora-da-ia.ts`) e o
@@ -500,6 +500,16 @@ que leu; a lista de quem mudou vem recolhida, e não se grava se foi aberta; o a
 fora do histórico do próprio aluno a 40 pontos; e a mesma alternativa em todas as respondidas. **Nenhum compara com os
 colegas** (D88; `packages/core/src/atividade/correcao-de-objetiva.test.ts`, "um aluno sozinho… o destaque não olha o que os
 colegas fizeram"). "Quase todos acertaram" é fato da questão, com 90% de ao menos 5 corrigidos, e não destaca ninguém.
+**No papel com discursiva, ninguém é destacado como "em branco"** (F6f,
+`tasks/prd-assistente-e-papel-na-discursiva/techspec.md` §5, "Destaque 'em branco' no papel"; decisão do Joaquim em
+13/12/2026; `prova-no-papel/presenca-no-papel.int.test.ts`, "na mista, a aluna com as objetivas todas em branco não é
+destacada como em branco"). "Em branco" é a prova inteira, objetivas e discursivas (D33), e o texto da discursiva no papel não entra no
+sistema: ele não sabe se a discursiva foi escrita. Na aplicação `papel_foto` com ao menos uma discursiva,
+`corrigirOuSubstituir` (`encerramento.ts`) não destaca ninguém por esse motivo, nem a redação sem objetiva, **nem a mista
+em que a folha das objetivas veio toda vazia**, que antes era destacada. Vale no encerrar, no recálculo do pendente e no
+lote substituto da reabertura. "Fora do histórico" e "mesma alternativa" seguem pelas objetivas. O olhar que a D33 pede
+fica no lançamento: o lote só se aprova com toda discursiva de todo presente lançada pelo professor, inclusive a "Em
+branco". O papel só com objetivas e a prova online não mudam.
 
 **R6, explicação.** Onde o gabarito lido difere do do modelo, o aluno não recebe a explicação, o PDF não a imprime e a
 visualização a marca como escrita para o gabarito anterior (`correcao/explicacao.int.test.ts`). A versão adaptada pedida
@@ -602,7 +612,10 @@ recusar ou descontinuar o sistema com viés significativo.
 **Marca muito fraca no papel.** 1.10 diz que quem marca de leve cai na conferência, e nunca no erro. Isso vale para a
 bolinha **em dúvida**. Com as quatro bolinhas da questão até 0,15 de fração escura, a leitura devolve **em branco sem
 conferência** (`decidirQuestao`; `bolinhas.test.ts`, "linha toda vazia: branco, sem conferência"), e a questão em branco só
-destaca o aluno quando a atividade inteira está em branco. A marca real muito fraca pode cair aí. **[pendente]** Medir com
+destaca o aluno quando a atividade inteira está em branco. A marca real muito fraca pode cair aí. Na prova no papel com
+discursiva nem esse destaque existe (R5): a folha das objetivas toda lida como vazia não destaca o aluno como "em
+branco". Ele só é aberto antes da aprovação se cair em "fora do histórico", o que pede histórico aprovado suficiente; sem
+isso, o professor só vê a marca perdida na nota da objetiva ou na contestação. **[pendente]** Medir com
 foto real de marca fraca antes do piloto; até lá, não afirmamos que a marca leve nunca vira erro.
 
 **Adaptação.** Medir se o destaque e a saída da aba caem mais sobre aluno com adaptação (1.8, item 3) **não é feito**. Não há

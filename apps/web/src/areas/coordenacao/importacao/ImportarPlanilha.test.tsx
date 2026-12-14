@@ -16,6 +16,8 @@ import { TEXTO_DA_CONFERENCIA } from './previa-da-planilha'
  * navegador. O que só o navegador mede (largura, alvo de toque, o XLSX carregado sob demanda, o prazo) é do e2e `importar-alunos`.
  */
 setupScreen()
+// A prévia grande (mais gente a desligar do que cabe num gravar) monta e marca centenas de linhas: com a máquina carregada passa dos 5 s do padrão.
+vi.setConfig({ testTimeout: 60_000 })
 
 const id = (n: number) => `0197a1c0-0000-7000-8000-${String(n).padStart(12, '0')}`
 const CONFIGURACAO: PlanilhaConfig = {
