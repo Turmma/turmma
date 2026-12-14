@@ -3,7 +3,7 @@
 // antes do `npm ci` (o caso de `revisoes.test.ts` o copia para fora do repositório e prova isso).
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmdirSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import type * as TS from 'typescript'
@@ -183,23 +183,64 @@ export function alteracaoQueCaduca(
     .reduce<Alteracao | null>((maisRecente, alteracao) => (!maisRecente || alteracao.quando > maisRecente.quando ? alteracao : maisRecente), null)
 }
 
+/** O arquivo dentro da trava com o pid de quem a tem: é o que separa o dono lento do hook que morreu. */
+const ARQUIVO_DO_DONO = 'dono'
+/** Sem dono gravado (o hook caiu entre criar a trava e gravá-lo), a trava só conta como abandonada depois disto. */
+const TRAVA_SEM_DONO_MS = 30_000
+/** Nenhum hook vive tanto: com um pid vivo e esta idade, o número foi reaproveitado por outro processo. */
+const TRAVA_VELHA_MS = 10 * 60_000
+/** Quanto se espera por ela. Maior que o prazo da trava sem dono, e folgado para a fila de vários hooks numa máquina carregada. */
+const ESPERA_DA_TRAVA_MS = 60_000
+
+/** O pid gravado na trava, ou `null`: ainda não foi escrito, ou a trava já foi solta. */
+function donoDaTrava(trava: string): number | null {
+  try {
+    const pid = Number(readFileSync(join(trava, ARQUIVO_DO_DONO), 'utf8'))
+    return pid > 0 ? pid : null
+  } catch {
+    return null
+  }
+}
+
+/** O sinal 0 não mata: só pergunta se o processo existe. `EPERM` é processo de outro usuário, que existe. */
+function estaVivo(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (erro) {
+    return (erro as NodeJS.ErrnoException).code === 'EPERM'
+  }
+}
+
+/** A trava pode ser removida por quem espera? A de um dono vivo não, por mais lento que ele esteja. */
+function estaAbandonada(trava: string): boolean {
+  // O dono pode soltá-la, ou outra espera removê-la, entre uma linha e outra: nenhum dos dois é erro.
+  const pasta = statSync(trava, { throwIfNoEntry: false })
+  if (!pasta) return false
+  const idade = Date.now() - pasta.mtimeMs
+  const dono = donoDaTrava(trava)
+  if (dono === null) return idade > TRAVA_SEM_DONO_MS
+  return !estaVivo(dono) || idade > TRAVA_VELHA_MS
+}
+
 export function comTrava<T>(caminho: string, acao: () => T): T {
   const trava = `${caminho}.trava`
-  const limite = Date.now() + 10_000
+  const limite = Date.now() + ESPERA_DA_TRAVA_MS
   for (;;) {
     try {
       mkdirSync(trava)
       break
     } catch {
-      if (existsSync(trava) && Date.now() - statSync(trava).mtimeMs > 30_000) rmdirSync(trava)
+      if (estaAbandonada(trava)) rmSync(trava, { recursive: true, force: true })
       if (Date.now() > limite) throw new Error(`trava presa em ${trava}`)
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50)
     }
   }
   try {
+    writeFileSync(join(trava, ARQUIVO_DO_DONO), String(process.pid))
     return acao()
   } finally {
-    rmdirSync(trava)
+    rmSync(trava, { recursive: true, force: true })
   }
 }
 

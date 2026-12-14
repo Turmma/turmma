@@ -5784,3 +5784,7 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (exposicao-do-lote-retido, `conformidade-reviewer` 1ª, 13/12/2026) **Para o Arquiteto: registrar que a linha 256 da nota vale para o arquivo como está em `a99530ef`.**
 - [ ] (exposicao-do-lote-retido, `revisor-geral` 1ª, 13/12/2026) **Para o Arquiteto: trocar a linha 256 pelo id da amostra** no `README.md` e no `RETIDOS.json` da pasta, quando alguém autorizado abrir o lote.
 - [ ] (exposicao-do-lote-retido, `conformidade-reviewer` 1ª, 13/12/2026) **Para a retro: tirar `docs/aia/ouro-retido/` das buscas de forma estrutural** (`.ignore`, `.gitattributes` ou hook), em vez de depender de quem busca excluir a pasta.
+
+## Da correção 2026-12-13-revisoes-simultaneas-sob-carga, fora dela
+
+- [ ] (revisoes-simultaneas-sob-carga, `infra-guardian`, `revisor-geral` e `test-engineer` 2ª, 13/12/2026) **A trava do processo (`comTrava`, `tools/processo/caducidade.ts`) e o teste dela**: fechar a janela entre julgar a trava abandonada e removê-la, conferir o dono antes de soltar, registrar o processo zumbi no limite e tirar do `morto()` a dependência de pid não reaproveitado. A lista, com o revisor de cada uma, está em "Recomendações sem aplicar" de `tasks/correcoes/2026-12-13-revisoes-simultaneas-sob-carga.md`.
