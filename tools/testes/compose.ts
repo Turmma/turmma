@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process'
-import { ARGUMENTOS_COMPOSE } from '../ci/compose.ts'
+import { ARGUMENTOS_COMPOSE, SERVICOS_INFRA } from '../ci/compose.ts'
 import { raizRepositorio } from '../ci/executar.ts'
 
 /**
@@ -45,10 +45,37 @@ export function composeAssincronoCom(sobreposicao: Readonly<Record<string, strin
   })
 }
 
+/**
+ * O daemon do Docker caiu ou ainda não voltou: o build que perde a conexão com ele, e o comando que não o alcança. Erro de
+ * build (`failed to solve`) e serviço que não fica são (`unhealthy`) não casam.
+ */
+const DAEMON_PERDIDO = /^target \S+: failed to receive status: rpc error: code = Unavailable|Cannot connect to the Docker daemon/m
+
+/** Quantas subidas o daemon perdido ganha, e a espera antes de cada nova: na esteira, o reinício levou menos de 10 s. */
+const TENTATIVAS_COM_O_DAEMON_PERDIDO = 5
+const ESPERA_PELO_DAEMON_MS = 5_000
+
+/**
+ * O `up` que perde o daemon do Docker é repetido (execução 49221189998: o daemon do runner reiniciou no meio do
+ * `up --build`). Antes de repetir, a infra volta (`SERVICOS_INFRA`): o reinício derruba todo contêiner, nenhum tem
+ * `restart`, e o `up` pedido pode não depender de todos. Sem isso, os arquivos seguintes caíam sem conexão com o banco.
+ * Só o `up`, que se repete sem efeito a mais. O erro nomeia o último comando que saiu, para a falha da infra religada
+ * não ser procurada no serviço pedido.
+ */
 export async function composeAssincronoOuFalha(...argumentos: string[]): Promise<string> {
-  const resultado = await composeAssincrono(...argumentos)
+  let comando = argumentos
+  let resultado = await composeAssincrono(...comando)
+  for (let volta = 1; volta <= TENTATIVAS_COM_O_DAEMON_PERDIDO; volta++) {
+    if (resultado.codigo === 0 || argumentos[0] !== 'up' || !DAEMON_PERDIDO.test(resultado.saida)) break
+    await new Promise((resolver) => setTimeout(resolver, ESPERA_PELO_DAEMON_MS))
+    comando = ['up', '--detach', '--wait', ...SERVICOS_INFRA]
+    resultado = await composeAssincrono(...comando)
+    if (resultado.codigo !== 0) continue
+    comando = argumentos
+    resultado = await composeAssincrono(...comando)
+  }
   if (resultado.codigo !== 0) {
-    throw new Error(`docker compose ${argumentos.join(' ')} falhou:\n${resultado.saida}`)
+    throw new Error(`docker compose ${comando.join(' ')} falhou:\n${resultado.saida}`)
   }
   return resultado.saida
 }

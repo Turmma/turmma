@@ -206,6 +206,9 @@ O que trava o projeto e não se resolve programando. Vários têm prazo externo.
 
 ## Infra e operação
 
+- [ ] (infra-compose-build-eof, infra-guardian, 1ª, 14/12/2026) **Reinício do daemon do Docker fora de um `up` por `composeAssincronoOuFalha` continua sem
+      cobertura** (no meio de um caso, entre dois arquivos, no `recriarDoZero`): "pôr `restart` nos serviços do compose de teste, ou religar a infra no `globalSetup` de
+      cada arquivo" (dono: Implementador, se a esteira cair de novo por isso)
 - [ ] (reserva-e-avaliacao, 2.0, infra-guardian e test-engineer, 2ª, 22/11/2026) **`apps/api/src/ia/reserva-na-subida.int.test.ts`: `cadastrar('falso-reserva')` usa chave fixa.**
       Se uma rodada interrompida deixar a linha no banco, a seguinte falha no `insert`: apagar a chave antes de gravar, ou `on conflict`. O `afterEach` já a limpa
       quando a rodada termina (dono: Implementador)
