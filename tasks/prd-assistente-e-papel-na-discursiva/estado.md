@@ -1,9 +1,9 @@
 # Estado da execução — assistente-e-papel-na-discursiva
 
 ## Agora
-- **Espero:** o `RELATÓRIO` do `Implementador` (L1, 4.0, grande, 1ª tentativa, partida às ~21:40; regra de entrada do cartão (B), notas do `Arquiteto 2` em `.processo/ordens/4_task-regra-de-entrada-do-cartao.md`); o do `Implementador 2` (L2, correção `2026-12-13-revisoes-simultaneas-sob-carga`, desde 21:07; guardiões `test-engineer` e `revisor-geral`). A 14.0 também está liberada pela 3.0, e parte na L2 quando a correção se encontrar.
+- **Espero:** o `RELATÓRIO` do `Implementador` (L1, 4.0, grande, 1ª tentativa, partida às ~21:40; regra de entrada do cartão (B), notas do `Arquiteto 2` em `.processo/ordens/4_task-regra-de-entrada-do-cartao.md`); o do `Implementador 2` (L2, correção `2026-12-13-meus-dados-celular-fica-no-eu`, da esteira vermelha em `bfa67bd`, desde ~22:45; guardiões `privacy-guardian`, `frontend-reviewer`, `infra-guardian`). A 14.0 parte quando a 4.0 se encontrar (o quadro a prende: a 4.0 não declara caminho em "Arquivos previstos"). A esteira de `2f5b244` (encontro da correção da trava) roda.
 - **Devo ainda:** no fechamento da 14.0, olhar a medida da reprovação indevida da `rubrica_do_cartao`: se pesar, a chave (160 caracteres) volta ao Joaquim. no `PEDIDO` da 14.0, o achado do `Arquiteto 2`: a chave do texto de aluno arma em todo enunciado de 160+ caracteres (`.processo/ordens/3_task-divergencia-resposta.md`, na L1). Levar à retro: a pasta temporária dividida entre os revisores da rodada (sondas sobrescritas, aviso do `test-engineer` na 3.0); os bloqueantes 1 e 2 do `pedagogia-reviewer` na 2.0 (falso positivo de conteúdo); a 3.0 com três reprovações por lista de palavras. As 5 pendências da correção do lote retido no `TODO.md` (2 para a retro, 3 para o `Arquiteto`, na nota do `README.md` do lote): a retro, e as do Arquiteto num commit de documento quando ele estiver livre.
-- **Base:** `spec/assistente-e-papel-na-discursiva` em `bfa67bd3` (encontro da 3.0).
+- **Base:** `spec/assistente-e-papel-na-discursiva` em `2f5b2444` (encontro da correção `2026-12-13-revisoes-simultaneas-sob-carga`).
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -14,6 +14,7 @@
 | 6.0 | `b95483e3` | Sonnet 5.5 | 2 | L2. Os seis revisores aprovaram nas duas. `DIVERGÊNCIA` de desenho triada pelo `Arquiteto` (sem `em_branco` no papel com discursiva). Encontro passou, spec em `d8cb6ca8`. `Para o Joaquim:` sobre a AIA (parada aberta) |
 | 7.0 | `19245905` | Sonnet 5.5 | 2 | L2. Os seis revisores aprovaram nas duas. Encontro passou, spec em `fa11b16d`; esteira verde em `d8cb6ca` |
 | 3.0 | `12e6a87e` | Sonnet 5.5 | 7 | L1. Uma `ESCALADA` (r2, diagnóstico do `Arquiteto`) e quatro `BLOQUEIO` (`llm-integrator` r3 e r6, `conformidade-reviewer` r4, `test-engineer` e `pedagogia-reviewer` r5), todos respondidos pelo Joaquim; todos os 8 aprovaram na 7ª. O commit levou a Tech Spec §5.2/§7b/§8, o `cenarios.md`, o `4_task.md` (regra (B)) e o `14_task.md`. Encontro passou, spec em `bfa67bd3`; esteira verde em `db87f24`, a de `bfa67bd` rodando |
+| correção `2026-12-13-revisoes-simultaneas-sob-carga` | `5548e15f` | Sonnet 5.5 | 2 | L2. Defeito do hook (`comTrava` desistia aos 10 s), não do teste. Os seis revisores aprovaram na 2ª. Encontro passou, spec em `2f5b2444` |
 
 ## Esperando o Joaquim
 ### 13/12 ~19h — F6f, tarefa 3.0 (L1), 4º `BLOQUEIO` da `Mesa` (3 reprovações seguidas do `llm-integrator`, r4 a r6) — RESPONDIDA
@@ -72,6 +73,7 @@ Decisão 2: a saída de `gerar_atividade_objetiva` de 6.000 para 12.000 tokens s
 Opções: (a) limitar a soma objetivas + discursivas pelo tamanho da saída, no que cabe hoje | (b) manter 12.000 e medir, refazendo o `docs/infra.md` | (c) duas chamadas.
 Resposta: o Joaquim, em 13/12, no terminal do Orquestrador (o Arquiteto tinha voltado com sessão nova e as perguntas sumiram da tela): 1 (a), a folha discursiva à parte, uma vez por turma; 2 (a), limitar pelo tamanho, e o professor gera em duas vezes se quiser mais. Também mandou o push da `develop` (`66b5985e`, feito).
 ## O que falhou
+- 13/12 ~22:40: esteira VERMELHA em `bfa67bd` (execução 49185124239, job e2e 10/13): `e2e/meus-dados.spec.ts:204` [celular] ficou em `/aluno/eu`. Correção `2026-12-13-meus-dados-celular-fica-no-eu` na L2, antes de qualquer partida.
 - 13/12: 3.0, 3º `BLOQUEIO` da `Mesa` depois da r5: `test-engineer` e `pedagogia-reviewer` 3 seguidas, `llm-integrator` 2; `conformidade-reviewer` e `revisor-geral` aprovaram. Cinco rodadas num filtro por expressões (para a retro).
 - 13/12 ~10:50: 3.0, 2º `BLOQUEIO` da `Mesa` depois da r4: `conformidade-reviewer` 3 seguidas; `test-engineer`, `revisor-geral`, `pedagogia-reviewer` 2. Causas: o resumo do 1º bloqueio cortou a frase do `POE_NO_NIVEL`; a r4 tirou `DA_VALOR`; o Orquestrador seguiu sem perguntar uma leitura que afrouxava a regra (para a retro: leitura que muda o que reprova volta ao Joaquim).
 - 13/12: 3.0, `BLOQUEIO` da `Mesa` depois da rodada 3: `llm-integrator` 3 seguidas, `conformidade-reviewer` 2, `test-engineer`, `revisor-geral` e `pedagogia-reviewer` 1; contradição pedagogia × conformidade/revisor-geral. Parada.
