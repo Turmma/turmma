@@ -106,6 +106,22 @@ matriz não ganha célula: `discursivas.pdf` é `atividade_aplicada.imprimir`, o
      `correcao` pela entrega, as versões pela aplicação), cruzadas no service. No `apresentado`, `corrigidas` conta a
      versão mais nova com níveis, `emBranco` a com níveis nulos, e `cega` é falso.
 
+**O Aprovar no papel, como a 8.0 o fez.** A conta do papel fica em `CorrecaoRepository.pendentesNoPapel` (com o
+cruzamento `semLancamento`, de `lote.ts`), e não dentro de `consultaDasPendentes`, que segue só da prova online. O
+Aprovar, o `GET …/correcao` e a lista das folhas usam essa função, e a lista de entregas, o mesmo cruzamento. A
+aprovação que espera o lançamento da última pendente passa pela conferência e responde `CONFLITO`, porque o que o
+professor leu mudou (D56); lida de novo, aprova.
+
+As duas leituras do lote no papel são de uma tabela cada. Com a escola fora da estatística, o `EXPLAIN` entra pela
+entrega e pela aplicação quando a estatística tem muitas escolas (o caso mede com mil); com poucas, a escola nova vale
+uma linha, os índices que começam por ela empatam, e o planejador pode fazer uma passada linear pela escola, uma vez
+por pedido e nunca por aluno.
+
+**As folhas com as lançadas** (`discursivas { lancadas, total }`) são montadas no `ProvaNoPapelService`, com
+`pendentesNoPapel`, a mesma conta do Aprovar; o `FolhasRepository` não muda, e o caso fica em
+`aprovar-no-papel.int.test.ts`. As pendentes por número são somadas por `countPorNumero` (verbo técnico em inglês,
+D81).
+
 **A folha das discursivas, como a 5.0 a fez.** `CARACTERES_POR_PAUTA` é 70, com linhas de 8 mm (o limite de 800 vira 12
 linhas). A folha leva o aviso de IA quando um modelo escreveu o artefato, como o PDF dele e os cadernos; a atividade
 escrita à mão sai sem o aviso. As métricas `prova_papel.pdf.duracao`, `.atraso_event_loop` e `.recusa` ganham o atributo

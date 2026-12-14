@@ -211,4 +211,56 @@ describe('o lote da tela (correcao-e-atencao, 2.0)', () => {
       cliente.release()
     }
   })
+
+  it('o `EXPLAIN` das duas leituras do lote no papel, com a escola fora da estatística, entra pela entrega e pela aplicação, na escola (assistente-e-papel-na-discursiva, 8.0; regra 80, item 8)', async () => {
+    const cliente = await bancada.pool.connect()
+    try {
+      await cliente.query('begin')
+      await cliente.query('set local session_replication_role = replica')
+      // Mil escolas de fundo e o `analyze` antes de a escola medida ter linha: para o planejador ela é uma escola nova entre muitas, estimada pela média. Com poucas escolas na estatística ela valeria uma linha, todo índice que começa pela
+      // escola empataria e o plano mudaria de uma execução para a outra (o caso de `entrega.int.test.ts`, que por isso mede a passada linear, e não o índice).
+      const grupos = 'select gen_random_uuid() as escola, gen_random_uuid() as ano, gen_random_uuid() as entrega, gen_random_uuid() as aplicacao from generate_series(1, 1000)'
+      const doLote = (origem: string, alunos: number) =>
+        `insert into correcao (escola_id, ano_letivo_id, entrega_id, atividade_aplicada_id, aluno_id, acertos, total, em_branco, por_habilidade) select e.escola, e.ano, e.entrega, e.aplicacao, gen_random_uuid(), 0, 3, 3, '[]'::jsonb from ${origem}, generate_series(1, ${String(alunos)}) n`
+      const dosLancamentos = (origem: string, lancamentos: number) =>
+        `insert into correcao_discursiva (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, numero, versao, cega, corrigida_por) select e.escola, e.ano, e.aplicacao, gen_random_uuid(), 4 + n % 2, 1, false, gen_random_uuid() from ${origem}, generate_series(1, ${String(lancamentos)}) n`
+      await cliente.query(doLote(`(${grupos}) e`, 40))
+      await cliente.query(dosLancamentos(`(${grupos}) e`, 40))
+      for (const tabela of ['correcao', 'correcao_discursiva']) await cliente.query(`analyze ${tabela}`)
+      // A escola medida: o lote pedido e a aplicação pedida entre outros cem dela.
+      const [entregaPedida, aplicacaoPedida] = [randomUUID(), randomUUID()]
+      const daEscola = `(select '${a.escolaId}'::uuid as escola, '${a.anoLetivoId}'::uuid as ano, case when g = 1 then '${entregaPedida}'::uuid else gen_random_uuid() end as entrega, case when g = 1 then '${aplicacaoPedida}'::uuid else gen_random_uuid() end as aplicacao from generate_series(1, 101) g) e`
+      expect([(await cliente.query(doLote(daEscola, 40))).rowCount, (await cliente.query(dosLancamentos(daEscola, 80))).rowCount]).toEqual([4040, 8080])
+      await cliente.query('set local enable_seqscan = off')
+      await cliente.query('set local enable_bitmapscan = off')
+
+      const [alunos, versoes] = runInContext(contextoDe(a, a.professora), () => {
+        const repository = new CorrecaoRepository(createDatabase(apoio))
+        return [repository.consultaDosAlunosDosLotes([entregaPedida]).toSQL(), repository.corrigidasDasAplicacoes([aplicacaoPedida]).toSQL()]
+      })
+      for (const [{ sql: texto, params }, tabela, ancora, linhas] of [
+        [alunos, 'correcao', 'entrega_id', 40],
+        [versoes, 'correcao_discursiva', 'atividade_aplicada_id', 80],
+      ] as const) {
+        const { rows } = await cliente.query<{ 'QUERY PLAN': Array<{ Plan: Record<string, unknown> }> }>(`explain (analyze, format json) ${texto}`, params as unknown[])
+        const nos: Array<Record<string, unknown>> = []
+        const andar = (no: Record<string, unknown> | undefined): void => {
+          if (no === undefined) return
+          nos.push(no)
+          for (const filho of (no['Plans'] as Array<Record<string, unknown>> | undefined) ?? []) andar(filho)
+        }
+        andar(rows[0]?.['QUERY PLAN'][0]?.Plan)
+        const resumo = nos.map((no) => `${String(no['Node Type'])} ${String(no['Relation Name'] ?? '-')} ${String(no['Index Name'] ?? '-')} ${String(no['Index Cond'] ?? '')} linhas=${String(no['Actual Rows'])} descartadas=${String(no['Rows Removed by Filter'] ?? 0)}`).join(' > ')
+        const daTabela = nos.filter((no) => no['Relation Name'] === tabela)
+        expect(daTabela, resumo).toHaveLength(1)
+        expect(String(daTabela[0]?.['Index Cond']), resumo).toContain('escola_id')
+        expect(String(daTabela[0]?.['Index Cond']), resumo).toContain(ancora)
+        expect(Number(daTabela[0]?.['Actual Rows']), resumo).toBe(linhas)
+        expect(Number(daTabela[0]?.['Rows Removed by Filter'] ?? 0), resumo).toBe(0)
+      }
+    } finally {
+      await cliente.query('rollback')
+      cliente.release()
+    }
+  })
 })

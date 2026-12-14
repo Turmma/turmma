@@ -118,6 +118,7 @@ export interface RespostaLida {
 export interface DiagnosticoLido {
   readonly titulo: string
   readonly conteudo: unknown
+  readonly modo: ModoDaAplicacao
   /** O gabarito com que o lote aprovado foi corrigido; nulo no lote de antes da F6d, que leu o do artefato (`gabaritoDoLote`, do `core`). */
   readonly gabarito: number[] | null
   readonly acertos: number
@@ -548,6 +549,7 @@ export class MinhaAtividadeRepository {
       .select({
         titulo: artefato.titulo,
         conteudo: artefato.conteudo,
+        modo: atividadeAplicada.modo,
         gabarito: entrega.gabarito,
         acertos: correcao.acertos,
         total: correcao.total,

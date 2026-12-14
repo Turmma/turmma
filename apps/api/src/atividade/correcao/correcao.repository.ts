@@ -22,9 +22,25 @@ import { and, asc, eq, inArray, isNull, notExists, sql, type SQL } from 'drizzle
 import { InvariantException } from '@educa/shared'
 import { comVinculoConfirmadoDoProfessor, disciplinaDaEntrega } from '../../assistente/turma-do-professor.repository.js'
 import { alunosDaTurma } from '../atividade-aplicada/atividade-aplicada.repository.js'
+import { semLancamento, type RespostaSemLancamento } from './lote.js'
 
-/** Quantas respostas escritas esperam o professor, pelo número da discursiva. */
+/** Quantas respostas esperam o professor, pelo número da discursiva. */
 type DiscursivasPendentes = NonNullable<CorrecaoDoLoteResponse['discursivasPendentes']>
+
+const countPorNumero = (pendentes: readonly RespostaSemLancamento[]): Map<number, number> => pendentes.reduce((contagens, { numero }) => contagens.set(numero, (contagens.get(numero) ?? 0) + 1), new Map<number, number>())
+
+/** Quantas respostas esperam lançamento em cada lote **no papel**, pelo id da aplicação. Cada lista é percorrida uma vez, e não uma por lote. */
+function faltamNoPapel(
+  lotes: readonly LoteNoPapel[],
+  doLote: readonly { readonly entregaId: string; readonly alunoId: string }[],
+  versoes: readonly { readonly atividadeAplicadaId: string; readonly alunoId: string; readonly numero: number }[],
+): [atividadeAplicadaId: string, quantas: number][] {
+  const alunosPorEntrega = new Map<string, string[]>(lotes.map(({ entregaId }) => [entregaId, []]))
+  for (const { entregaId, alunoId } of doLote) alunosPorEntrega.get(entregaId)?.push(alunoId)
+  const lancadasPorAplicacao = new Map<string, { alunoId: string; numero: number }[]>(lotes.map(({ atividadeAplicadaId }) => [atividadeAplicadaId, []]))
+  for (const versao of versoes) lancadasPorAplicacao.get(versao.atividadeAplicadaId)?.push(versao)
+  return lotes.map(({ entregaId, atividadeAplicadaId, numeros }) => [atividadeAplicadaId, semLancamento(alunosPorEntrega.get(entregaId) ?? [], numeros, lancadasPorAplicacao.get(atividadeAplicadaId) ?? []).length])
+}
 
 /** O lote de correção de uma atividade aplicada, com o que a professora precisa para ler, abrir destaque e aprovar. */
 export interface LoteLido {
@@ -74,12 +90,20 @@ export interface EscritaDaAplicacao {
   readonly numero: number
 }
 
-/** A versão mais nova da correção de uma resposta, no que as contagens do `apresentado` leem: quem corrigiu e se o nome estava escondido. Nenhum nível, nenhuma devolutiva. */
+/** A versão mais nova da correção de uma resposta, no que as contagens do `apresentado` leem: quem corrigiu, se o nome estava escondido e se há nível marcado (`emBranco` é a sem nenhum, a resposta em branco no papel). O nível em si e a devolutiva não saem. */
 export interface UltimaCorrecaoDiscursiva {
   readonly alunoId: string
   readonly numero: number
   readonly cega: boolean
   readonly corrigidaPor: string
+  readonly emBranco: boolean
+}
+
+/** O lote da prova no papel com discursiva, no que as pendentes precisam: a entrega (de onde vêm os alunos), a aplicação (de onde vêm os lançamentos) e os números das discursivas. */
+export interface LoteNoPapel {
+  readonly entregaId: string
+  readonly atividadeAplicadaId: string
+  readonly numeros: readonly number[]
 }
 
 /** O lote que o recorrigido substitui, no que a comparação precisa: o estado (aprovado até a decisão, substituído depois dela) e o gabarito com que foi corrigido. */
@@ -253,12 +277,41 @@ export class CorrecaoRepository {
   }
 
   /**
-   * Quantas respostas escritas esperam o professor em cada discursiva (RF11), **por número**: o de cada discursiva da atividade, com 0 onde não há pendente (a tela diz "nenhuma" em vez de sumir com a questão). Só conta; nenhum texto,
-   * nenhum aluno sai daqui. Não confere quem pede: o service chama depois de achar o lote no alcance.
+   * Quantas respostas esperam o professor em cada discursiva (RF11), **por número**: o de cada discursiva da atividade, com 0 onde não há pendente (a tela diz "nenhuma" em vez de sumir com a questão). Online são as escritas sem correção
+   * (`consultaDasPendentes`); **no papel** (`entregaDoPapel`, o lote) são os alunos do lote sem lançamento no número (`pendentesNoPapel`). Só conta; nenhum texto, nenhum aluno sai daqui. Não confere quem pede: o service chama depois de achar o
+   * lote no alcance.
    */
-  async discursivasPendentes(atividadeAplicadaId: string, numeros: readonly number[]): Promise<DiscursivasPendentes> {
-    const contagens = new Map((await this.consultaDasPendentes(atividadeAplicadaId)).map(({ numero, quantas }) => [numero, quantas]))
+  async discursivasPendentes(atividadeAplicadaId: string, numeros: readonly number[], entregaDoPapel?: string): Promise<DiscursivasPendentes> {
+    const contagens =
+      entregaDoPapel === undefined
+        ? new Map((await this.consultaDasPendentes(atividadeAplicadaId)).map(({ numero, quantas }) => [numero, quantas]))
+        : countPorNumero(await this.pendentesNoPapel(atividadeAplicadaId, (await this.alunosDosLotes([entregaDoPapel])).map(({ alunoId }) => alunoId), numeros))
     return Object.fromEntries(numeros.map((numero) => [String(numero), contagens.get(numero) ?? 0]))
+  }
+
+  /**
+   * @internal Os alunos dos lotes (a `correcao` de cada um), só o lote e o aluno, ainda sem rodar. **Pública só para o `EXPLAIN` de `lote-da-tela.int.test.ts`.** Uma tabela só, pela escola e pela entrega (`correcao_uma_por_aluno_no_lote`;
+   * regra 80, item 8). Com **poucas** escolas na estatística, a que está fora dela é estimada em uma linha e o planejador pode escolher outro índice que começa pela escola: uma passada linear pela escola, uma vez por pedido. Não confere quem
+   * pede.
+   */
+  consultaDosAlunosDosLotes(entregaIds: readonly string[]) {
+    return this.banco
+      .select({ entregaId: correcao.entregaId, alunoId: correcao.alunoId })
+      .from(correcao)
+      .where(and(eq(correcao.escolaId, requireEscolaId()), eq(correcao.anoLetivoId, requireAnoEmCurso()), inArray(correcao.entregaId, [...entregaIds])))
+  }
+
+  /** Os alunos de cada lote. Lista vazia não lê nada. */
+  async alunosDosLotes(entregaIds: readonly string[]): Promise<{ entregaId: string; alunoId: string }[]> {
+    return entregaIds.length === 0 ? [] : this.consultaDosAlunosDosLotes(entregaIds)
+  }
+
+  /**
+   * O que a **prova no papel** ainda espera: cada aluno de `alunos` e número sem nenhuma versão lançada (`semLancamento`). Uma leitura de uma tabela, os lançamentos pela aplicação; os alunos vêm de quem chama (a `correcao` do lote, ou a
+   * tentativa, na lista das folhas), que já achou a aplicação no alcance. Sem aluno não lê nada.
+   */
+  async pendentesNoPapel(atividadeAplicadaId: string, alunos: readonly string[], numeros: readonly number[]): Promise<RespostaSemLancamento[]> {
+    return alunos.length === 0 ? [] : semLancamento(alunos, numeros, await this.corrigidasDasAplicacoes([atividadeAplicadaId]))
   }
 
   /**
@@ -286,21 +339,25 @@ export class CorrecaoRepository {
   }
 
   /**
-   * Quantas respostas escritas esperam o professor em cada aplicação da lista, **somadas as discursivas** (14.0; RF11), **por duas leituras de uma tabela só, cruzadas em memória**, como as contagens de `apresentado.discursivas`
-   * (`escritasDaAplicacao`): a escrita que nenhuma versão da correção cobre, a mesma regra de `consultaDasPendentes` (a em branco e quem não abriu a prova ficam fora; a turma de hoje do aluno não entra). A aplicação sem pendente não vem
-   * no mapa. Lista vazia não lê nada. Só conta: nenhum texto e nenhuma correção sai daqui, e a leitura só traz ids. Não confere quem pede: o service chama com as aplicações das entregas que o professor já alcançou (o `EntregaRepository`
-   * as filtrou pelo vínculo).
+   * Quantas respostas esperam o professor em cada aplicação da lista, **somadas as discursivas** (14.0; RF11), **por leituras de uma tabela só, cruzadas em memória**. Online, a escrita que nenhuma versão da correção cobre, a mesma regra de
+   * `consultaDasPendentes` (a em branco e quem não abriu a prova ficam fora; a turma de hoje do aluno não entra). **No papel** (`lotesDoPapel`), o aluno do lote sem lançamento no número (`semLancamento`): a aplicação não tem texto. A
+   * aplicação sem pendente não vem no mapa. Lista vazia não lê nada. Só conta: nenhum texto e nenhuma correção sai daqui, e a leitura só traz ids. Não confere quem pede: o service chama com as aplicações das entregas que o professor já
+   * alcançou (o `EntregaRepository` as filtrou pelo vínculo).
    */
-  async pendentesPorAplicacao(atividadeAplicadaIds: readonly string[]): Promise<Map<string, number>> {
+  async pendentesPorAplicacao(atividadeAplicadaIds: readonly string[], lotesDoPapel: readonly LoteNoPapel[] = []): Promise<Map<string, number>> {
     const aplicacoes = [...new Set(atividadeAplicadaIds)]
     if (aplicacoes.length === 0) return new Map()
-    const [escritas, corrigidas] = await Promise.all([this.escritasDasAplicacoes(aplicacoes), this.corrigidasDasAplicacoes(aplicacoes)])
+    const [escritas, corrigidas, doPapel] = await Promise.all([this.escritasDasAplicacoes(aplicacoes), this.corrigidasDasAplicacoes(aplicacoes), this.alunosDosLotes(lotesDoPapel.map(({ entregaId }) => entregaId))])
     const jaCorrigidas = new Set(corrigidas.map(({ atividadeAplicadaId, alunoId, numero }) => `${atividadeAplicadaId}:${alunoId}:${String(numero)}`))
     const pendentes = new Map<string, number>()
+    const somar = (atividadeAplicadaId: string, quantas: number): void => {
+      pendentes.set(atividadeAplicadaId, (pendentes.get(atividadeAplicadaId) ?? 0) + quantas)
+    }
     for (const { atividadeAplicadaId, alunoId, numero } of escritas) {
       if (jaCorrigidas.has(`${atividadeAplicadaId}:${alunoId}:${String(numero)}`)) continue
-      pendentes.set(atividadeAplicadaId, (pendentes.get(atividadeAplicadaId) ?? 0) + 1)
+      somar(atividadeAplicadaId, 1)
     }
+    for (const [atividadeAplicadaId, quantas] of faltamNoPapel(lotesDoPapel, doPapel, corrigidas)) somar(atividadeAplicadaId, quantas)
     return pendentes
   }
 
@@ -318,7 +375,7 @@ export class CorrecaoRepository {
   /** A versão mais nova (aprovada ou pendente) da correção de cada resposta da aplicação, a que o aluno passa a ler quando o lote é aprovado. Não confere quem pede. */
   async ultimasCorrecoesDiscursivas(atividadeAplicadaId: string): Promise<UltimaCorrecaoDiscursiva[]> {
     return this.banco
-      .selectDistinctOn([correcaoDiscursiva.alunoId, correcaoDiscursiva.numero], { alunoId: correcaoDiscursiva.alunoId, numero: correcaoDiscursiva.numero, cega: correcaoDiscursiva.cega, corrigidaPor: correcaoDiscursiva.corrigidaPor })
+      .selectDistinctOn([correcaoDiscursiva.alunoId, correcaoDiscursiva.numero], { alunoId: correcaoDiscursiva.alunoId, numero: correcaoDiscursiva.numero, cega: correcaoDiscursiva.cega, corrigidaPor: correcaoDiscursiva.corrigidaPor, emBranco: sql<boolean>`${correcaoDiscursiva.niveis} is null` })
       .from(correcaoDiscursiva)
       .where(and(eq(correcaoDiscursiva.escolaId, requireEscolaId()), eq(correcaoDiscursiva.anoLetivoId, requireAnoEmCurso()), eq(correcaoDiscursiva.atividadeAplicadaId, atividadeAplicadaId)))
       .orderBy(asc(correcaoDiscursiva.alunoId), asc(correcaoDiscursiva.numero), sql`${correcaoDiscursiva.versao} desc`)

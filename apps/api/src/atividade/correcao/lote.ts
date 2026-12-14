@@ -139,26 +139,53 @@ export function loteApresentado(dados: DadosDoLote): LoteApresentado {
 export interface DadosDasDiscursivas {
   readonly alunosDoLote: readonly string[]
   readonly discursivas: number
-  readonly escritas: readonly { readonly alunoId: string; readonly numero: number }[]
-  readonly ultimas: readonly { readonly alunoId: string; readonly numero: number; readonly cega: boolean; readonly corrigidaPor: string }[]
+  /** As respostas escritas na plataforma. **Indefinido na prova no papel**: o texto não entra no sistema, e quem diz se o aluno escreveu é o lançamento do professor (`emBranco`). */
+  readonly escritas: readonly { readonly alunoId: string; readonly numero: number }[] | undefined
+  /** A versão mais nova de cada resposta; `emBranco` é a sem níveis marcados. */
+  readonly ultimas: readonly { readonly alunoId: string; readonly numero: number; readonly cega: boolean; readonly corrigidaPor: string; readonly emBranco: boolean }[]
   readonly nomes: ReadonlyMap<string, string>
 }
 
 const chaveDaResposta = (alunoId: string, numero: number): string => `${alunoId}:${String(numero)}`
 
+/** Uma resposta que a prova no papel ainda espera: o aluno e o número da discursiva. */
+export interface RespostaSemLancamento {
+  readonly alunoId: string
+  readonly numero: number
+}
+
+/**
+ * As pendentes da **prova no papel** (assistente-e-papel-na-discursiva; Tech Spec §5, "Aprovar"): o texto não entra no sistema, então pendente é **o aluno do lote sem nenhuma versão no número**. É a mesma conta do Aprovar, do
+ * `GET …/correcao`, da lista das folhas e da lista de entregas.
+ */
+export function semLancamento(alunos: readonly string[], numeros: readonly number[], versoes: readonly RespostaSemLancamento[]): RespostaSemLancamento[] {
+  const lancadas = new Set(versoes.map(({ alunoId, numero }) => chaveDaResposta(alunoId, numero)))
+  return alunos.flatMap((alunoId) => numeros.filter((numero) => !lancadas.has(chaveDaResposta(alunoId, numero))).map((numero) => ({ alunoId, numero })))
+}
+
 /**
  * As discursivas do lote como a professora as vê antes de aprovar (RF15; D56), e de onde sai o que a validação guarda (`discursivasApresentadas`). **Corrigidas** são as respostas escritas dos alunos do lote que já têm correção; **em branco**, as que esses
  * alunos não escreveram (a sem linha também); a escrita de quem não é do lote não conta em nenhuma. **Cega** só é verdadeira se toda correção da aplicação (inclusive a só com devolutiva, de resposta em branco) foi feita sem o nome à vista; sem nenhuma
- * correção, é falsa: nada foi feito às cegas. **corrigidasPor** é cada pessoa que corrigiu na aplicação, uma vez, em ordem de id, com o nome (nulo se a pessoa foi eliminada). Só conta: nada daqui lê texto, nível ou devolutiva (D55).
+ * correção, é falsa: nada foi feito às cegas. **corrigidasPor** é cada pessoa que corrigiu na aplicação, uma vez, em ordem de id, com o nome (nulo se a pessoa foi eliminada). Só conta: nada daqui lê texto nem devolutiva, e do nível só se há algum (D55).
+ *
+ * **Na prova no papel** (`escritas` indefinido) **corrigidas** são os lançamentos dos alunos do lote com níveis, e **em branco**, os sem níveis: a contagem é da versão mais nova, e o que ainda não foi lançado não entra em nenhuma.
+ *
+ * `corrigidas` e `emBranco` contam só os alunos do lote; `cega` e `corrigidasPor` olham **todas** as versões mais novas da aplicação, online e no papel, e não mudam o que o lote aprova.
  */
 export function discursivasDoLote({ alunosDoLote, discursivas, escritas, ultimas, nomes }: DadosDasDiscursivas): DiscursivasDaTela {
   const doLote = new Set(alunosDoLote)
-  const escritasDoLote = escritas.filter(({ alunoId }) => doLote.has(alunoId))
-  const corrigidas = new Set(ultimas.map(({ alunoId, numero }) => chaveDaResposta(alunoId, numero)))
+  const contagem = (): { corrigidas: number; emBranco: number } => {
+    if (escritas === undefined) {
+      const lancadas = ultimas.filter(({ alunoId }) => doLote.has(alunoId))
+      return { corrigidas: lancadas.filter(({ emBranco }) => !emBranco).length, emBranco: lancadas.filter(({ emBranco }) => emBranco).length }
+    }
+    const escritasDoLote = escritas.filter(({ alunoId }) => doLote.has(alunoId))
+    const corrigidas = new Set(ultimas.map(({ alunoId, numero }) => chaveDaResposta(alunoId, numero)))
+    return { corrigidas: escritasDoLote.filter(({ alunoId, numero }) => corrigidas.has(chaveDaResposta(alunoId, numero))).length, emBranco: doLote.size * discursivas - escritasDoLote.length }
+  }
   const ids = [...new Set(ultimas.map(({ corrigidaPor }) => corrigidaPor))].sort()
   return {
-    corrigidas: escritasDoLote.filter(({ alunoId, numero }) => corrigidas.has(chaveDaResposta(alunoId, numero))).length,
-    emBranco: doLote.size * discursivas - escritasDoLote.length,
+    ...contagem(),
     cega: ultimas.length > 0 && ultimas.every(({ cega }) => cega),
     corrigidasPor: ids.map((id) => ({ id, nome: nomes.get(id) ?? null })),
   }

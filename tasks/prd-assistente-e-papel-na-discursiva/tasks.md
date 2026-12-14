@@ -53,13 +53,13 @@
   - [x] 7.3 A guarda aceita `prova-no-papel/` importando `atividade/discursiva/`
   - [x] 7.4 Testes
 
-- [ ] **8.0 — Aprovar o papel com as discursivas lançadas, e o aluno lê o resultado**
-  - [ ] 8.1 As pendentes e o `apresentado` com o ramo do papel (§5.4)
-  - [ ] 8.2 `GET …/papel/folhas` com `discursivas { lancadas, total }`, pela mesma função das pendentes
-  - [ ] 8.3 `meu-diagnostico` no papel com `texto` nulo; o arquivo do titular com as versões aprovadas, sem quem corrigiu
-  - [ ] 8.4 `docs/runbook.md`, "Voltar o código depois da F6f": esvaziar os jobs de `gerar_rubrica`, listar (primeiro as aprovadas) e apagar as aplicações do …
-  - [ ] 8.5 `docs/lgpd.md`: as linhas 62 e 64 e a da correção e da resposta (§7)
-  - [ ] 8.6 Testes
+- [x] **8.0 — Aprovar o papel com as discursivas lançadas, e o aluno lê o resultado**
+  - [x] 8.1 As pendentes e o `apresentado` com o ramo do papel (§5.4)
+  - [x] 8.2 `GET …/papel/folhas` com `discursivas { lancadas, total }`, pela mesma função das pendentes
+  - [x] 8.3 `meu-diagnostico` no papel com `texto` nulo; o arquivo do titular com as versões aprovadas, sem quem corrigiu
+  - [x] 8.4 `docs/runbook.md`, "Voltar o código depois da F6f": esvaziar os jobs de `gerar_rubrica`, listar (primeiro as aprovadas) e apagar as aplicações do …
+  - [x] 8.5 `docs/lgpd.md`: as linhas 62 e 64 e a da correção e da resposta (§7)
+  - [x] 8.6 Testes
 
 - [x] **9.0 — Tela Ferramentas: o cartão Rubrica, "Discursivas" na Atividade e a página citada no Artefato**
   - [x] 9.1 O cartão Rubrica: campos, avisos fixos, a recusa fixa em `role="alert"`, gerando e a falha, a suspensão, só a escola ativa (D87)
