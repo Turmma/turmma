@@ -2,6 +2,7 @@ import type { ConteudoDeAtividade } from '@educa/shared'
 import type { AdaptacaoInput } from '../tasks/adaptar-atividade.js'
 import { gerarAtividadeObjetiva, type AtividadeObjetivaInput, type ConteudoDeAtividadeGerada } from '../tasks/gerar-atividade-objetiva.js'
 import type { PlanoDeAulaInput } from '../tasks/gerar-plano-de-aula.js'
+import type { RubricaInput } from '../tasks/gerar-rubrica.js'
 import type { AssistenteInput } from '../tasks/propor-ferramenta.js'
 import type { RelatorioInput } from '../tasks/relatorio-da-correcao.js'
 import type { ClassificarSecoesInput } from '../tasks/classificar-secoes.js'
@@ -32,6 +33,14 @@ export const entradaDePlano = (): PlanoDeAulaInput => ({
   duracaoMinutos: 50,
   contexto: { ...CONTEXTO_DE_QUIMICA },
   trechos: trechosDeGeracaoDeEstequiometria(),
+})
+
+export const entradaDeRubrica = (): RubricaInput => ({
+  formato: 'discursiva',
+  enunciado: 'Explique o que é o reagente limitante de uma reação e dê um exemplo.',
+  niveis: 4,
+  contexto: { ...CONTEXTO_DE_QUIMICA },
+  trechos: trechosDeEstequiometria([4, 5]),
 })
 
 export const entradaDeAdaptacao = (): AdaptacaoInput => ({

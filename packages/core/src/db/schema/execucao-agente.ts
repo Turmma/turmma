@@ -97,11 +97,11 @@ export const execucaoAgente = pgTable(
     ),
     check(
       'execucao_agente_tarefa_valida',
-      sql`${tabela.tarefa} in ('propor_ferramenta', 'gerar_atividade_objetiva', 'gerar_plano_de_aula', 'adaptar_atividade', 'turno_do_tutor', 'relatorio_da_correcao', 'resumo_do_analista', 'classificar_secoes')`,
+      sql`${tabela.tarefa} in ('propor_ferramenta', 'gerar_atividade_objetiva', 'gerar_plano_de_aula', 'adaptar_atividade', 'turno_do_tutor', 'relatorio_da_correcao', 'resumo_do_analista', 'classificar_secoes', 'gerar_rubrica')`,
     ),
     check(
       'execucao_agente_tarefa_da_funcao',
-      sql`(${tabela.tarefa}, ${tabela.funcao}) in (('propor_ferramenta', 'conversa_e_ferramentas'), ('gerar_atividade_objetiva', 'conversa_e_ferramentas'), ('gerar_plano_de_aula', 'conversa_e_ferramentas'), ('adaptar_atividade', 'adaptacao'), ('turno_do_tutor', 'tutor_com_o_aluno'), ('relatorio_da_correcao', 'correcao_de_objetiva'), ('resumo_do_analista', 'resumo_e_alerta'), ('classificar_secoes', 'classificacao_do_material'))`,
+      sql`(${tabela.tarefa}, ${tabela.funcao}) in (('propor_ferramenta', 'conversa_e_ferramentas'), ('gerar_atividade_objetiva', 'conversa_e_ferramentas'), ('gerar_plano_de_aula', 'conversa_e_ferramentas'), ('adaptar_atividade', 'adaptacao'), ('turno_do_tutor', 'tutor_com_o_aluno'), ('relatorio_da_correcao', 'correcao_de_objetiva'), ('resumo_do_analista', 'resumo_e_alerta'), ('classificar_secoes', 'classificacao_do_material'), ('gerar_rubrica', 'conversa_e_ferramentas'))`,
     ),
     check('execucao_agente_ano_so_nulo_na_classificacao', sql`${tabela.anoLetivoId} is not null or ${tabela.tarefa} = 'classificar_secoes'`),
     check('execucao_agente_estado_valido', sql`${tabela.estado} in ('pendente', 'rodando', 'concluida', 'falhou')`),

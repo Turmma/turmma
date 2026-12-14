@@ -20,6 +20,7 @@ const PROMPTS_CARACTERIZADOS = {
   relatorio_da_correcao: { versao: '2026-10-04.2', sha256: '563f38c01f1effd63bf0d27081879a40f7431b235bd9b21e56c97856c9966d6a' },
   resumo_do_analista: { versao: '2026-10-04.3', sha256: '6be7fca96f41c1f9708053c07bd03fc8ec22fc2e169806324117c21bb8899abd' },
   classificar_secoes: { versao: '2026-11-17.1', sha256: '84ab4e8f59f02fbda31e3a3cd530b8983d6717949f6f18fbf9edd02c67d4881e' },
+  gerar_rubrica: { versao: '2026-12-13.5', sha256: '5b63b0caa731fad6fd0258b7d0ada13e23e1d3ab92474eb3c8517d3a9e914c7c' },
 } as const
 
 const sha256 = (texto: string): string => createHash('sha256').update(texto).digest('hex')

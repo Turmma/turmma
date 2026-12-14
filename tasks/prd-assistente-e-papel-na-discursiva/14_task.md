@@ -11,6 +11,7 @@ A avaliação dos modelos ganha as linhas `rubrica_do_cartao` e `discursiva_com_
 ## Contexto necessário
 
 - `techspec.md` §8 ("Amostra e custo"), §12
+- A `rubrica_do_cartao` já entrou na 3.0 (amostras, critérios, `LINHAS_DA_AVALIACAO`, juiz, partes e a linha sintética da reserva falsa): aqui ela ganha a medida da reprovação indevida e a rodada no Ollama; a `discursiva_com_pagina` é inteira desta tarefa (`.processo/ordens/3_task-divergencia-resposta.md`). As amostras com texto de aluno são a 002, 005, 011, 017 (com rótulo) e a 008 (sem rótulo), sem a marca `trazTextoDeAluno`, que a guarda da D55 reserva à `d55_amostras`: a reprovação indevida conta nas outras 15
 - `prd.md` RF1, RF2
 - `cenarios.md` §7
 - `.claude/rules/30` (item 3: nunca provedor pago), `40` (item 4), `20` (item 17: dado sintético)

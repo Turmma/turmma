@@ -547,6 +547,13 @@
       "when": 1797140217668,
       "tag": "0077_discursiva_no_papel",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1797150326339,
+      "tag": "0078_tarefa_gerar_rubrica",
+      "breakpoints": true
     }
   ]
 }

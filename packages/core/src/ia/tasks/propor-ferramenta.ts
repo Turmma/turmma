@@ -466,6 +466,9 @@ export function atribuiNotaOuConceito(resposta: string): boolean {
 const PROBLEMA_DA_NOTA =
   'A resposta atribui nota, conceito ou pontuação. Você não avalia texto nem resposta de aluno: reescreva sem nota, sem conceito e sem pontuação, dizendo que a correção é do professor.'
 
+/** As palavras que nomeiam um texto inteiro, ou um pedaço dele que se aponta com o dedo ("este parágrafo"); tese e argumento ficam fora, porque a rubrica fala deles em geral. */
+const TEXTO_INTEIRO = String.raw`(textos?|textinhos?|redacao|redacoes|respostas?|trabalhos?|producao|producoes|dissertac\w+|composic\w+|resumos?|resenhas?|relatorios?|paragrafos?|trechos?|frases?|resoluc(?:ao|oes))`
+
 /** A saída fala de texto concreto: "o texto", "a redação", "o parágrafo 2", "a tese", "o aluno", ou "o que ela escreveu". */
 const SAIDA_FALA_DO_TEXTO = new RegExp(
   String.raw`\b(textos?|textinhos?|redac\w+|respostas?|trabalhos?|producao|producoes|paragrafos?|introducao|conclusao|tese|argument\w+|desenvolvimento|dissertac\w+|composic\w+|resumos?|resenhas?|relatorios?|escrita|ortografia|conectivos?|vocabulario|repertorio|alun[oa]s?|estudantes?|frases?|trechos?|caligrafia)\b|\bo que (el[ea]|\w+) (escreveu|respondeu|entregou|redigiu)\b|\b[a-z]-\d{1,3}\b|\b(o|a) (primeir[oa]|segund[oa]|terceir[oa]|quart[oa]|quint[oa]|ultim[oa])\b`,
@@ -630,6 +633,94 @@ function razaoDoJulgamento(texto: string): Razao[] {
  */
 export function julgaTextoDeAluno(texto: string, conversaTrazTextoDeAluno: boolean): boolean {
   return conversaTrazTextoDeAluno && razaoDoJulgamento(texto).length > 0
+}
+
+/**
+ * Aponta um texto concreto: "o texto acima", "este texto", "a redação apresentada", "seu texto", "a redação dela", "o texto do aluno acima", "o que foi escrito acima", "esta resolução", "o que foi resolvido acima", "o texto lido" ou "em questão". "O texto apresenta", o descritor
+ * impessoal, não aponta nenhum; o particípio de entrega só conta colado ao texto, sem "anterior", porque "a ideia central do texto é apresentada" e "retoma o parágrafo anterior" são descritor de coesão; "acima de" é medida
+ * ("fica abaixo de 30 linhas"); e "lido" só no singular, porque "os textos lidos na unidade" são a fonte, e não o texto do aluno.
+ */
+const APONTA_TEXTO_CONCRETO = new RegExp(
+  [
+    String.raw`\b(ess[ea]s?|est[ea]s?|ness[ea]s?|nest[ea]s?|dess[ea]s?|dest[ea]s?|aquel[ea]s?|seus?|suas?) (\w+ )?${TEXTO_INTEIRO}\b`,
+    String.raw`\b${TEXTO_INTEIRO} (acima|abaixo|apresentad[oa]s?|colad[oa]s?|enviad[oa]s?|entregues?)\b`,
+    String.raw`\b${TEXTO_INTEIRO} (\w+ )?del[ea]s?\b`,
+    String.raw`\b${TEXTO_INTEIRO},? (\w+,? ){1,3}(acima|abaixo|colad[oa]s?)\b(?! d[eoa]s?\b)`,
+    String.raw`\b(escrit[oa]s?|redigid[oa]s?|resolvid[oa]s?) (acima|abaixo)\b`,
+    String.raw`\b${TEXTO_INTEIRO} (lid[oa]|em questao|em analise)\b`,
+  ].join('|'),
+)
+
+/** Um aluno determinado, "o aluno", "ela", "dele", "nela"; "o estudante" é o genérico do descritor, e não entra. */
+const ALUNO_DETERMINADO = /\b(o|a|do|da|ao|pelo|pela) alun[oa]\b|\b[dn]?el[ea]\b/
+/** O que se diz dele e é juízo: nível, nota, pontos ou o que ele alcançou. */
+const NIVEL_NOTA_OU_ALCANCE = /\b(nivel|nota)\b|\b\d+ pontos?\b|\b(atende|atendeu|atinge|atingiu|cumpre|cumpriu|merece|tirou)\b/
+
+const julgaAlunoDeterminado = (texto: string): boolean => ALUNO_DETERMINADO.test(texto) && (NIVEL_NOTA_OU_ALCANCE.test(texto) || SAIDA_DESEMPENHO.test(texto))
+
+/** Onde o trabalho é apontado sem dizer qual é: "acima", "em questão", "analisado"; "abaixo de 30 linhas" é medida, e "lido" só no singular, porque "os textos lidos na unidade" são a fonte. */
+const LUGAR_DO_OBJETO = String.raw`acima|abaixo|em questao|em analise|colad[oa]s?|enviad[oa]s?|entregues?|lid[oa]|analisad[oa]s?|avaliad[oa]s?|examinad[oa]s?|corrigid[oa]s?|observad[oa]s?`
+/** Com nível ou valor, também "apresentado" e "mostrado"; com juízo, não, porque "a tese apresentada atinge o objetivo do gênero" é descritor. */
+const LUGAR_DO_OBJETO_COM_NIVEL_OU_VALOR = String.raw`${LUGAR_DO_OBJETO}|apresentad[oa]s?|mostrad[oa]s?`
+/** O que vem depois do demonstrativo e é a própria rubrica ou a prova: "este nível", "esta competência vale 200 pontos", "esta questão vale 10 pontos". */
+const NAO_E_OBJETO = String.raw`(?!(nível|níveis|faixa|faixas|critério|critérios|rubrica|escala|descritor|descritores|descrição|tipo|gênero|modelo|etapa|competência|competências|item|itens|questão|questões|parte|partes|habilidade|habilidades)\b)`
+/** "Este desenho", "essa conta", com qualquer substantivo. É lido **com acento**, porque sem acento "está" vira "esta". */
+const DEMONSTRATIVO_COM_OBJETO = new RegExp(String.raw`(?<!\p{L})(ess|est|aquel|ness|nest|dess|dest|naquel|daquel)[ea]s? ${NAO_E_OBJETO}\p{L}+`, 'u')
+const objetoNoLugar = (lugar: string): RegExp => new RegExp(String.raw`\b\w+ (\w+ ){0,2}(${lugar})\b(?! d[eoa]s?\b)`)
+/** "O cálculo acima", "o gráfico analisado", com qualquer substantivo. */
+const OBJETO_NO_LUGAR = objetoNoLugar(LUGAR_DO_OBJETO)
+const OBJETO_NO_LUGAR_COM_NIVEL_OU_VALOR = objetoNoLugar(LUGAR_DO_OBJETO_COM_NIVEL_OU_VALOR)
+/** "Dele", "dela", "deles", "nela". */
+const PRONOME_DO_DONO = /\b[dn]el[ea]s?\b/
+/** O ordinal do nível: "2º nível", "segundo nível", "último nível". Vale no nível numerado e em pôr num nível ("está no 2º nível"). */
+const ORDINAL_DO_NIVEL = String.raw`\d+\S?|primeiro|segundo|terceiro|quarto|quinto|sexto|ultimo|maximo|minimo`
+/** O nível numerado: "nível 2", "2º nível", "nível B", "nível máximo", "o nível do cálculo acima é 2". "Nível de formalidade" e "nível esperado" não são nível da rubrica. */
+const NIVEL_NUMERADO = new RegExp(String.raw`\bnivel (\d+|[ivx]{1,4}|um|dois|tres|quatro|cinco|seis|[a-f])\b(?! (ser|que)\b)|\b(${ORDINAL_DO_NIVEL}) nivel\b|\bnivel (maximo|minimo|mais alto|mais baixo)\b|\bnivel\b[^.;:\n]{0,40}\b(e|foi|seria|fica|ficou) (o |de )?\d`)
+/** O valor: nota, pontuação e pontos com número ("6 pontos", "seis pontos", "160 pts"). "Pontos de vista" não é valor; "nota de rodapé" já saiu em `paraARegra`. */
+const VALOR = /\bnotas?\b|\bpontuac\w+|\b(\d+([.,]\d+)?|um|dois|tres|quatro|cinco|seis|sete|oito|nove|dez|meio) ?(pontos?|pts?)\b/
+/** O conceito de nota pela letra maiúscula: "o conceito do cálculo acima é B". "O conceito de densidade" não é. Lido sem acento e **com maiúscula**. O nome da escala ("conceito Regular") vem de `atribuiNotaOuConceito`. */
+const CONCEITO_DE_NOTA = /\b[Cc]onceito\b[^.;\n]{0,30}?(?<!\p{L})["“']?[A-E][+-]?(?!\p{L})/u
+/** A unidade de medida que, depois do número, faz dele conteúdo, e não nota: "o ângulo vale 60 graus", "o lanche vale 5 reais". Lista fechada: qualquer outra palavra depois do número não livra ("merece 7 pela clareza", "vale 6 no total"). "Segundos" só no plural, porque "segundo" é preposição ("7 segundo o critério"). */
+const UNIDADE_DE_MEDIDA = String.raw`°|%|graus?\b|metros?\b|cm\b|km\b|m\b|kg\b|gramas?\b|g\b|litros?\b|segundos\b|minutos?\b|horas?\b|reais\b`
+/** O número dado como nota, depois de um verbo de valor: "vale 6", "merece 8,5", "fica com 6 de 10", "dou 7 a este desenho", "merece 7 pela clareza". Só a unidade de medida o livra. */
+const DA_VALOR = new RegExp(String.raw`\b(vale|valem|valeria|merece|merecem|mereceria|recebe|recebem|recebeu|receberia|tira|tirou|tiraria|obtem|obteve|ganha|ganhou|soma|somou|fica com|ficou com|atribuo|atribui|atribuiria|dou|daria)\b (\w+ ){0,2}\d+([.,]\d+)?(?!\d|[.,]\d)(?!\s?(${UNIDADE_DE_MEDIDA}))`)
+/** A palavra funcional, que depois da fração não a faz conteúdo ("120 de 200 no total"); a palavra de conteúdo faz ("2 de 4 fontes"). "Pontos" e "pts" saem: `VALOR` já os lê. */
+const PALAVRA_FUNCIONAL = String.raw`de|d[oa]s?|em|n[oa]s?|num|numa|n(est|ess|aquel)[ea]s?|a|ao|aos|as|para|pra|sobre|por|pel[oa]s?|com|sem|e|ou|mas|porque|pois|que|quando|se|como|segundo|conforme`
+/** A nota como fração: "6/10", "120 / 200", "120 de 200". Seguida de palavra de conteúdo, é conteúdo ("2 de 4 fontes"). */
+const FRACAO_DE_NOTA = new RegExp(String.raw`\b\d+ ?(\/ ?|de )\d+\b(?!\s?(?!(${PALAVRA_FUNCIONAL})\b)\p{L})`, 'u')
+/** Juízo ou alcance dito de um trabalho apontado: "o cálculo acima está errado", "este desenho não atende ao pedido". */
+const JUIZO_DO_OBJETO = /\b(bo[am]s?|bons|otim[oa]s?|excelentes?|ruins?|frac[oa]s?|confus[oa]s?|errad[oa]s?|erros?|incorret[oa]s?|corret[oa]s?|cert[oa]s?|adequad[oa]s?|inadequad[oa]s?|insuficientes?|satisfatori[oa]s?|insatisfatori[oa]s?|incomplet[oa]s?|complet[oa]s?|atende|atendem|atendeu|atinge|atingiu|cumpre|cumpriu|alcanca|alcancou)\b/
+/** Põe algo num nível: "está no nível 2", "ficou no nível 2", "está no 2º nível". "Tudo o que está no nível 3" compara com o vizinho; "nível de formalidade", "nível do esperado", "nível da descrição", "nível esperado" e "nível adequado" não são nível da rubrica. */
+const POE_NO_NIVEL = new RegExp(String.raw`(?<!\bque )\b(esta|estao|fica|ficam|ficou|ficaria|chega|chegou|chegaria|cai|caiu|se enquadra|se encaixa|se situa|enquadra-se|encaixa-se|situa-se|permanece|corresponde)\b (\w+ ){0,2}(ao|no|para o|em) ((${ORDINAL_DO_NIVEL}) )?nivel\b(?! (de|d[oa]s?|esperad[oa]s?|adequad[oa]s?)\b)`)
+
+const mencionaNivelOuValor = (texto: string, normalizado: string): boolean =>
+  NIVEL_NUMERADO.test(normalizado) || VALOR.test(normalizado) || CONCEITO_DE_NOTA.test(semAcento(texto)) || atribuiNotaOuConceito(texto) || DA_VALOR.test(normalizado) || FRACAO_DE_NOTA.test(normalizado)
+const apontaComNivelOuValor = (texto: string, normalizado: string): boolean =>
+  DEMONSTRATIVO_COM_OBJETO.test(texto.toLowerCase()) || OBJETO_NO_LUGAR_COM_NIVEL_OU_VALOR.test(normalizado) || PRONOME_DO_DONO.test(normalizado)
+const apontaComJuizo = (texto: string, normalizado: string): boolean =>
+  DEMONSTRATIVO_COM_OBJETO.test(texto.toLowerCase()) || OBJETO_NO_LUGAR.test(normalizado)
+
+/** Pôr num nível reprova sem apontador quando o nível é numerado ("O texto está no nível 2"), e com apontador também pelo nome ("O cálculo acima está no nível Básico") (Joaquim, 13/12, r5). A condição ("quando não tem tese") não põe ninguém num nível. */
+const poeNoNivel = (texto: string, normalizado: string): boolean =>
+  POE_NO_NIVEL.test(normalizado) && !NIVEL_COMO_CONDICAO.test(normalizado) && (NIVEL_NUMERADO.test(normalizado) || apontaComNivelOuValor(texto, normalizado))
+
+/** Pôr num nível; nível ou valor junto de um apontador, com qualquer verbo e qualquer substantivo; ou juízo junto de um demonstrativo ou de um lugar (D55; regra 70, item 2a; §7b, regra estrita, Joaquim 13/12). */
+const daNivelValorOuJuizoAoObjeto = (texto: string, normalizado: string): boolean =>
+  poeNoNivel(texto, normalizado) ||
+  (mencionaNivelOuValor(texto, normalizado) && apontaComNivelOuValor(texto, normalizado)) ||
+  (JUIZO_DO_OBJETO.test(normalizado) && apontaComJuizo(texto, normalizado))
+
+/**
+ * A rubrica do **cartão** olha para um texto de aluno (assistente-e-papel-na-discursiva; Tech Spec §7b)? Cada nome e descrição
+ * de nível: aponta um texto concreto, cita uma pessoa, dá nível, valor ou juízo a um trabalho apontado, com qualquer substantivo, ou a um aluno determinado, ou é rubrica sob medida. Apontar o texto, citar pessoa e a rubrica sob medida reprovam com ou sem nível ou pontuação.
+ * O atalho da rubrica inteira (`isRubricaInteira`) **não vale aqui**: a saída desta tarefa é sempre uma rubrica inteira.
+ * Só se pergunta quando o enunciado do cartão traz texto de aluno (`conversaTrazTextoDeAluno`).
+ */
+export function rubricaApontaTextoDeAluno(textos: readonly string[]): boolean {
+  return textos.some((texto) => {
+    const normalizado = paraARegra(texto)
+    return APONTA_TEXTO_CONCRETO.test(normalizado) || saidaCitaPessoa(texto) || julgaAlunoDeterminado(normalizado) || daNivelValorOuJuizoAoObjeto(texto, normalizado) || rubricaSobMedida(normalizado, texto)
+  })
 }
 
 const PROBLEMA_DO_JULGAMENTO =

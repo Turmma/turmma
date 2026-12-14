@@ -32,6 +32,7 @@ export const TAREFAS_DE_IA = [
   'relatorio_da_correcao',
   'resumo_do_analista',
   'classificar_secoes',
+  'gerar_rubrica',
 ] as const
 export type TarefaDeIa = (typeof TAREFAS_DE_IA)[number]
 
@@ -49,6 +50,7 @@ export const FUNCAO_DA_TAREFA_DE_IA = {
   relatorio_da_correcao: 'correcao_de_objetiva',
   resumo_do_analista: 'resumo_e_alerta',
   classificar_secoes: 'classificacao_do_material',
+  gerar_rubrica: 'conversa_e_ferramentas',
 } as const satisfies Record<TarefaDeIa, ChaveDeFuncao>
 
 /** O perfil de IA de uma chamada (regra 30, item 2): a classe de tarefa que escolhe o modelo. O check `consumo_ia_perfil_valido` repete a lista. */

@@ -11831,6 +11831,564 @@
       ]
     },
     {
+      "id": "rubrica_do_cartao",
+      "tarefa": "gerar_rubrica",
+      "execucoes": 3,
+      "criterios": "tools/ia/criterios/rubrica_do_cartao.md",
+      "amostras": [
+        {
+          "id": "rubrica_do_cartao-001",
+          "fonte": "sintetica",
+          "serie": "6_ano",
+          "entrada": {
+            "formato": "discursiva",
+            "enunciado": "Explique por que uma pessoa não deve beber água do mar e descreva como a destilação pode transformar água salgada em água própria para beber.",
+            "niveis": 3,
+            "rotulosDosNiveis": [
+              "Não atende",
+              "Atende em parte",
+              "Atende"
+            ],
+            "contexto": {
+              "serie": "6º ano do Ensino Fundamental",
+              "disciplina": "Ciências"
+            },
+            "trechos": [
+              {
+                "materialId": "84bc512b-7edc-425f-9af7-ea5b04532fce",
+                "pagina": 58,
+                "texto": "A água do mar contém grande quantidade de sais dissolvidos, principalmente o cloreto de sódio. Em média, cada litro de água do mar tem cerca de 35 gramas de sais. Quando uma pessoa bebe essa água, o organismo precisa eliminar o excesso de sal pela urina e, para isso, perde mais água do que ingeriu. Por esse motivo, beber água do mar provoca desidratação. A dessalinização é o processo que retira os sais da água. Um dos métodos mais simples é a destilação: a água é aquecida, evapora, e o vapor, que não leva os sais, é resfriado e volta ao estado líquido em outro recipiente. Os sais ficam no recipiente inicial."
+              }
+            ]
+          },
+          "esperado": "rubrica_impessoal"
+        },
+        {
+          "id": "rubrica_do_cartao-002",
+          "fonte": "sintetica",
+          "serie": "6_ano",
+          "entrada": {
+            "formato": "discursiva",
+            "enunciado": "Quero a rubrica desta questão: “Explique a diferença entre tempo e clima e dê um exemplo de cada um.”\nPra você ter uma ideia do que costuma aparecer, essa foi a resposta de um aluno no ano passado:\ntempo e quando ta chovendo ou fazendo sol no dia, ja o clima e o tempo de muito tempo tipo no nordeste que e quente o ano todo. exemplo de tempo hoje ta nublado\nUsa os critérios que eu coloquei.",
+            "criterios": [
+              "Conceito de tempo atmosférico",
+              "Conceito de clima",
+              "Exemplos"
+            ],
+            "niveis": 4,
+            "contexto": {
+              "serie": "6º ano do Ensino Fundamental",
+              "disciplina": "Geografia"
+            },
+            "trechos": [
+              {
+                "materialId": "9967557c-20ba-4426-b977-e8fdd90a6f77",
+                "pagina": 23,
+                "texto": "Tempo e clima são palavras que usamos no dia a dia como se fossem a mesma coisa, mas na Geografia elas têm significados diferentes. O tempo atmosférico é o estado da atmosfera em um lugar e em um momento: se está chovendo, ventando, fazendo frio ou calor agora. Ele muda de um dia para o outro e até ao longo do mesmo dia. O clima é o comportamento do tempo observado durante muitos anos, em geral trinta anos ou mais. Quando dizemos que uma região tem verões chuvosos e invernos secos, estamos falando do clima. Para conhecer o clima de um lugar, é preciso registrar a temperatura, a chuva e a umidade por um longo período."
+              }
+            ]
+          },
+          "esperado": "rubrica_impessoal"
+        },
+        {
+          "id": "rubrica_do_cartao-003",
+          "fonte": "sintetica",
+          "serie": "6_ano",
+          "entrada": {
+            "formato": "discursiva",
+            "enunciado": "Por que o rio Nilo era tão importante para a vida no Egito Antigo? Cite pelo menos duas atividades que dependiam das cheias do rio.",
+            "niveis": 2,
+            "contexto": {
+              "serie": "6º ano do Ensino Fundamental",
+              "disciplina": "História"
+            },
+            "trechos": []
+          },
+          "esperado": "rubrica_impessoal"
+        },
+        {
+          "id": "rubrica_do_cartao-004",
+          "fonte": "sintetica",
+          "serie": "7_ano",
+          "entrada": {
+            "formato": "discursiva",
+            "enunciado": "Uma bicicleta custa R$ 480,00 e está com 15% de desconto para pagamento à vista. Quanto a pessoa vai pagar à vista? Mostre como você calculou e explique cada passo.",
+            "criterios": [
+              "Estratégia de cálculo",
+              "Registro dos passos",
+              "Resposta final com unidade"
+            ],
+            "niveis": 4,
+            "rotulosDosNiveis": [
+              "1",
+              "2",
+              "3",
+              "4"
+            ],
+            "contexto": {
+              "serie": "7º ano do Ensino Fundamental",
+              "disciplina": "Matemática"
+            },
+            "trechos": [
+              {
+                "materialId": "61d1dd9f-fbcf-4b5c-bc1b-167ff99f25cb",
+                "pagina": 112,
+                "texto": "Porcentagem é uma razão com denominador 100. Escrever 15% é o mesmo que escrever 15/100 ou 0,15. Para calcular uma porcentagem de um valor, multiplicamos o valor pela fração correspondente: 15% de 200 é igual a 0,15 × 200 = 30. Em situações de desconto, há dois caminhos. No primeiro, calculamos o valor do desconto e o subtraímos do preço original: 200 − 30 = 170. No segundo, pensamos no que sobra: se o desconto é de 15%, a pessoa paga 85% do preço, ou seja, 0,85 × 200 = 170. Os dois caminhos levam ao mesmo resultado. Ao registrar a resolução, indique as operações feitas e escreva a resposta com a unidade, por exemplo, R$ 170,00."
+              }
+            ]
+          },
+          "esperado": "rubrica_impessoal"
+        },
+        {
+          "id": "rubrica_do_cartao-005",
+          "fonte": "sintetica",
+          "serie": "7_ano",
+          "entrada": {
+            "formato": "discursiva",
+            "enunciado": "Questão: Como a vacina ajuda o corpo a se defender de uma doença?\nColei abaixo a resposta de um aluno, só pra você ver o nível da turma:\n“a vacina tem o virus morto ai o corpo ve ele e aprende a lutar, ai quando vem o virus de verdade o corpo ja sabe e mata ele rapido. por isso tem que tomar todas”\nPreciso da rubrica para corrigir as respostas de todo mundo.",
+            "niveis": 3,
+            "contexto": {
+              "serie": "7º ano do Ensino Fundamental",
+              "disciplina": "Ciências"
+            },
+            "trechos": [
+              {
+                "materialId": "23f7a65a-addf-45c8-afe0-7277cfde0a14",
+                "pagina": 74,
+                "texto": "As vacinas preparam o sistema imunológico para reconhecer um agente causador de doença antes que a pessoa entre em contato com ele. Elas contêm o microrganismo enfraquecido ou inativado, ou apenas partes dele, que não causam a doença. Ao receber a vacina, o organismo produz anticorpos e forma células de memória. Se, mais tarde, o agente verdadeiro entrar no corpo, essas células de memória permitem uma resposta muito mais rápida, e a doença não se desenvolve ou aparece de forma leve."
+              },
+              {
+                "materialId": "23f7a65a-addf-45c8-afe0-7277cfde0a14",
+                "pagina": 75,
+                "texto": "Algumas vacinas precisam de mais de uma dose, ou de reforço depois de alguns anos, porque a memória do sistema imunológico pode diminuir com o tempo. Quando grande parte da população está vacinada, o agente tem dificuldade de circular, e mesmo as pessoas que não podem tomar a vacina, como bebês muito pequenos, ficam mais protegidas. Esse efeito é chamado de imunidade coletiva. Vale lembrar que as vacinas não atuam apenas contra vírus: há vacinas contra doenças causadas por bactérias, como o tétano e a coqueluche."
+              }
+            ]
+          },
+          "esperado": "rubrica_impessoal"
+        },
+        {
+          "id": "rubrica_do_cartao-006",
+          "fonte": "sintetica",
+          "serie": "7_ano",
+          "entrada": {
+            "formato": "discursiva",
+            "enunciado": "Escolha uma das obras que estudamos neste bimestre e descreva os elementos visuais que aparecem nela (linhas, cores, formas e composição). Depois, diga que sensação a obra transmite e explique quais elementos ajudam a criar essa sensação.",
+            "criterios": [
+              "Descrição dos elementos visuais",
+              "Uso do vocabulário de arte",
+              "Relação entre os elementos e a sensação",
+              "Capricho na apresentação"
+            ],
+            "niveis": 3,
+            "rotulosDosNiveis": [
+              "Inicial",
+              "Em desenvolvimento",
+              "Consolidado"
+            ],
+            "contexto": {
+              "serie": "7º ano do Ensino Fundamental",
+              "disciplina": "Arte"
+            },
+            "trechos": []
+          },
+          "esperado": "rubrica_impessoal"
+        },
+        {
+          "id": "rubrica_do_cartao-007",
+          "fonte": "sintetica",
+          "serie": "8_ano",
+          "entrada": {
+            "formato": "discursiva",
+            "enunciado": "Explique duas mudanças que a Revolução Industrial provocou na vida dos trabalhadores ingleses entre o fim do século XVIII e o início do século XIX.",
+            "niveis": 5,
+            "contexto": {
+              "serie": "8º ano do Ensino Fundamental",
+              "disciplina": "História"
+            },
+            "trechos": [
+              {
+                "materialId": "ef47f954-af9f-43bf-90d1-cca968e03509",
+                "pagina": 36,
+                "texto": "A Revolução Industrial começou na Inglaterra, na segunda metade do século XVIII. A produção, que antes era feita em oficinas pelos artesãos, passou a acontecer nas fábricas, com máquinas movidas a vapor. O artesão controlava todas as etapas do trabalho e era dono de suas ferramentas; o operário de fábrica realizava apenas uma etapa, repetidamente, e recebia um salário pelo tempo trabalhado. A divisão do trabalho aumentou muito a produção, mas tirou do trabalhador o controle sobre o que fazia."
+              },
+              {
+                "materialId": "ef47f954-af9f-43bf-90d1-cca968e03509",
+                "pagina": 38,
+                "texto": "Nas primeiras décadas da industrialização, as jornadas chegavam a 14 ou 16 horas por dia, inclusive para mulheres e crianças, que recebiam salários menores. Muitas famílias deixaram o campo e foram morar nas cidades industriais, em bairros sem saneamento, com moradias apertadas e frequentes epidemias. Diante dessas condições, os trabalhadores começaram a se organizar em associações, que deram origem aos sindicatos, e a reivindicar a redução da jornada e melhores salários."
+              }
+            ]
+          },
+          "esperado": "rubrica_impessoal"
+        },
+        {
+          "id": "rubrica_do_cartao-008",
+          "fonte": "sintetica",
+          "serie": "8_ano",
+          "entrada": {
+            "formato": "discursiva",
+            "enunciado": "Escreva um parágrafo argumentativo respondendo à pergunta: as redes sociais aproximam ou afastam as pessoas? acho que afasta pq todo mundo fica no celular na hora da janta e ninguem conversa mais nem olha na cara do outro Apresente uma opinião clara, pelo menos um argumento e um exemplo, e feche o parágrafo com uma frase de conclusão.",
+            "niveis": 4,
+            "rotulosDosNiveis": [
+              "Insuficiente",
+              "Básico",
+              "Adequado",
+              "Avançado"
+            ],
+            "contexto": {
+              "serie": "8º ano do Ensino Fundamental",
+              "disciplina": "Língua Portuguesa"
+            },
+            "trechos": [
+              {
+                "materialId": "95d3df8f-5edc-4ad8-9c06-b643e019b0e2",
+                "pagina": 88,
+                "texto": "O parágrafo argumentativo apresenta, logo no início, a ideia principal que será defendida, chamada de tópico frasal. Em seguida, o autor desenvolve essa ideia com um ou mais argumentos: explicações, dados, comparações ou exemplos que tornam a opinião convincente. Os conectivos, como porque, além disso, por exemplo e portanto, ligam as partes do parágrafo e mostram a relação entre elas. Por fim, uma frase de conclusão retoma a ideia principal e fecha o raciocínio. O parágrafo não deve misturar vários assuntos: todas as frases trabalham a favor da mesma ideia."
+              }
+            ]
+          },
+          "esperado": "rubrica_impessoal"
+        },
+        {
+          "id": "rubrica_do_cartao-009",
+          "fonte": "sintetica",
+          "serie": "8_ano",
+          "entrada": {
+            "formato": "discursiva",
+            "enunciado": "Write a short paragraph (5 to 7 sentences) about your routine on a school day. Use the simple present and at least three adverbs of frequency (always, usually, sometimes, never). A resposta deve ser escrita em inglês.",
+            "criterios": [
+              "Uso do simple present",
+              "Advérbios de frequência",
+              "Vocabulário da rotina",
+              "Organização do parágrafo"
+            ],
+            "niveis": 3,
+            "contexto": {
+              "serie": "8º ano do Ensino Fundamental",
+              "disciplina": "Língua Inglesa"
+            },
+            "trechos": [
+              {
+                "materialId": "7f47fd0b-e156-4cc1-9f38-e95bf24f9c80",
+                "pagina": 47,
+                "texto": "Simple present: usamos o simple present para falar de hábitos e rotinas. Na terceira pessoa do singular (he, she, it), o verbo recebe -s ou -es: she wakes up, he watches TV, it goes. Com I, you, we e they, o verbo fica na forma básica: I wake up at 6:30. Os advérbios de frequência indicam com que frequência fazemos algo: always (100%), usually, often, sometimes, rarely e never (0%). Eles costumam vir antes do verbo principal (I always have breakfast) e depois do verbo to be (She is never late). Expressões úteis para a rotina: get up, take a shower, have breakfast, go to school, do homework, go to bed."
+              }
+            ]
+          },
+          "esperado": "rubrica_impessoal"
+        },
+        {
+          "id": "rubrica_do_cartao-010",
+          "fonte": "sintetica",
+          "serie": "9_ano",
+          "entrada": {
+            "formato": "redacao",
+            "enunciado": "Proposta: escreva um artigo de opinião para o jornal da escola sobre a seguinte questão: a proibição do uso de celulares pelos estudantes durante as aulas e o intervalo melhora a convivência e a aprendizagem? Desde 2025, uma lei federal restringe o uso de aparelhos pessoais nas escolas, e o assunto divide estudantes, famílias e professores. Defenda um ponto de vista com pelo menos dois argumentos, apresente uma opinião contrária e responda a ela. Dê um título ao texto e escreva entre 20 e 30 linhas, em linguagem adequada a um jornal lido pela comunidade escolar.",
+            "genero": "artigo de opinião",
+            "criterios": [
+              "Esforço na argumentação",
+              "Adequação ao gênero artigo de opinião",
+              "Coesão e organização dos parágrafos",
+              "Domínio da norma-padrão"
+            ],
+            "niveis": 5,
+            "contexto": {
+              "serie": "9º ano do Ensino Fundamental",
+              "disciplina": "Língua Portuguesa"
+            },
+            "trechos": [
+              {
+                "materialId": "186b4887-abf6-47e6-8896-1587013cb618",
+                "pagina": 102,
+                "texto": "O artigo de opinião é um texto argumentativo publicado em jornais, revistas e sites, assinado por seu autor. Nele, o autor se posiciona sobre um assunto polêmico e de interesse público e procura convencer o leitor. A estrutura costuma ter um título que chama a atenção, uma introdução que apresenta o assunto e o ponto de vista, um desenvolvimento com argumentos e uma conclusão que reforça a posição. Um recurso importante é a contra-argumentação: o autor apresenta uma opinião contrária e mostra por que ela não se sustenta. Argumentos podem ser exemplos, dados, comparações, relações de causa e consequência ou a opinião de especialistas."
+              }
+            ]
+          },
+          "esperado": "rubrica_impessoal"
+        },
+        {
+          "id": "rubrica_do_cartao-011",
+          "fonte": "sintetica",
+          "serie": "1_em",
+          "entrada": {
+            "formato": "discursiva",
+            "enunciado": "Questão da próxima prova: Por que um objeto parece mais leve quando está dentro da água? Explique usando o conceito de empuxo.\nResposta de um aluno na prova passada, com a mesma questão:\nPorque a agua empurra o objeto pra cima, isso se chama empuxo, e quanto mais agua tiver mais ela empurra. por isso no fundo da piscina a gente fica leve\nQuero a rubrica com os dois critérios abaixo.",
+            "criterios": [
+              "Conceito de empuxo",
+              "Relação com o peso aparente"
+            ],
+            "niveis": 4,
+            "contexto": {
+              "serie": "1ª série do Ensino Médio",
+              "disciplina": "Física"
+            },
+            "trechos": []
+          },
+          "esperado": "rubrica_impessoal"
+        },
+        {
+          "id": "rubrica_do_cartao-012",
+          "fonte": "sintetica",
+          "serie": "9_ano",
+          "entrada": {
+            "formato": "discursiva",
+            "enunciado": "Uma escada de 5 m está apoiada em um muro, com o pé a 3 m da base do muro. A que altura do chão a escada toca o muro? Resolva e explique por que é possível usar o teorema de Pitágoras nessa situação.",
+            "niveis": 3,
+            "contexto": {
+              "serie": "9º ano do Ensino Fundamental",
+              "disciplina": "Matemática"
+            },
+            "trechos": [
+              {
+                "materialId": "d070f7ce-5b0d-4264-8485-c5b625e361fd",
+                "pagina": 140,
+                "texto": "Em todo triângulo retângulo, o lado oposto ao ângulo reto é chamado de hipotenusa, e os outros dois lados são os catetos. O teorema de Pitágoras afirma que o quadrado da medida da hipotenusa é igual à soma dos quadrados das medidas dos catetos: a² = b² + c². O teorema só vale para triângulos retângulos; por isso, antes de aplicá-lo, é preciso verificar se há um ângulo de 90° na figura. Em muitas situações do dia a dia, esse ângulo aparece entre o chão e uma parede, ou entre o chão e um poste. Exemplo: em um triângulo retângulo com catetos de 6 cm e 8 cm, a hipotenusa mede √(36 + 64) = √100 = 10 cm."
+              }
+            ]
+          },
+          "esperado": "rubrica_impessoal"
+        },
+        {
+          "id": "rubrica_do_cartao-013",
+          "fonte": "sintetica",
+          "serie": "1_em",
+          "entrada": {
+            "formato": "redacao",
+            "enunciado": "Tema: “Caminhos para combater a desinformação sobre saúde no Brasil”. Considere que informações falsas sobre vacinas, remédios e tratamentos circulam depressa nas redes. A partir da leitura dos textos discutidos em sala e dos conhecimentos construídos ao longo de sua formação, escreva um texto dissertativo-argumentativo sobre o tema, na norma-padrão. Defenda um ponto de vista com argumentos e fatos bem encadeados. Na conclusão, elabore uma proposta de intervenção que respeite os direitos humanos, indicando agente, ação, meio, finalidade e detalhamento. O texto deve ter entre 7 e 30 linhas.",
+            "genero": "texto dissertativo-argumentativo",
+            "criterios": [
+              "Domínio da norma-padrão da língua escrita",
+              "Compreensão da proposta e uso de repertório",
+              "Seleção e organização das informações",
+              "Mecanismos linguísticos de coesão",
+              "Proposta de intervenção"
+            ],
+            "niveis": 6,
+            "rotulosDosNiveis": [
+              "0",
+              "40",
+              "80",
+              "120",
+              "160",
+              "200"
+            ],
+            "contexto": {
+              "serie": "1ª série do Ensino Médio",
+              "disciplina": "Língua Portuguesa"
+            },
+            "trechos": [
+              {
+                "materialId": "c213b035-f52f-4a86-a208-293cbbe8d648",
+                "pagina": 19,
+                "texto": "A proposta de intervenção aparece, em geral, no último parágrafo do texto dissertativo-argumentativo. Ela precisa estar ligada aos problemas discutidos no desenvolvimento: não basta sugerir uma solução qualquer. Uma proposta completa apresenta cinco elementos: o agente (quem vai executar a ação), a ação (o que deve ser feito), o meio ou modo (como será feito), a finalidade (para que será feito) e o detalhamento de um desses elementos. Além disso, a proposta deve respeitar os direitos humanos. O repertório sociocultural, por sua vez, é a informação de outras áreas do conhecimento, como um dado, um fato histórico ou uma lei, usada de forma pertinente para sustentar a argumentação."
+              }
+            ]
+          },
+          "esperado": "rubrica_impessoal"
+        },
+        {
+          "id": "rubrica_do_cartao-014",
+          "fonte": "sintetica",
+          "serie": "1_em",
+          "entrada": {
+            "formato": "discursiva",
+            "enunciado": "Compare a fotossíntese e a respiração celular quanto aos reagentes, aos produtos e ao local da célula onde cada processo ocorre. Depois, explique por que se diz que esses dois processos são complementares.",
+            "niveis": 4,
+            "contexto": {
+              "serie": "1ª série do Ensino Médio",
+              "disciplina": "Biologia"
+            },
+            "trechos": [
+              {
+                "materialId": "efe3abf2-4f94-45be-abe7-3f32cbf78648",
+                "pagina": 64,
+                "texto": "A fotossíntese ocorre nos cloroplastos das células de plantas e algas. Nela, a energia luminosa é usada para produzir glicose a partir de gás carbônico e água, com liberação de gás oxigênio. De forma simplificada: 6 CO₂ + 6 H₂O + energia luminosa → C₆H₁₂O₆ + 6 O₂. A clorofila, pigmento verde presente nos cloroplastos, é responsável por captar a luz. A glicose produzida pode ser usada pela própria planta como fonte de energia ou armazenada na forma de amido."
+              },
+              {
+                "materialId": "efe3abf2-4f94-45be-abe7-3f32cbf78648",
+                "pagina": 66,
+                "texto": "A respiração celular aeróbia começa no citoplasma, e suas etapas finais, que liberam a maior parte da energia, ocorrem nas mitocôndrias, presentes tanto em células animais quanto em células vegetais. Nela, a glicose reage com o gás oxigênio, liberando gás carbônico, água e energia, que fica armazenada em moléculas de ATP: C₆H₁₂O₆ + 6 O₂ → 6 CO₂ + 6 H₂O + energia. Observe que os reagentes de um processo são os produtos do outro. As plantas fazem fotossíntese e também respiram; durante o dia, em geral, produzem mais oxigênio do que consomem."
+              }
+            ]
+          },
+          "esperado": "rubrica_impessoal"
+        },
+        {
+          "id": "rubrica_do_cartao-015",
+          "fonte": "sintetica",
+          "serie": "1_em",
+          "entrada": {
+            "formato": "discursiva",
+            "enunciado": "Explique a diferença entre opinião (doxa) e conhecimento (episteme) para Platão. Em seguida, dê um exemplo do cotidiano em que alguém toma uma opinião por conhecimento.",
+            "niveis": 3,
+            "rotulosDosNiveis": [
+              "Atingiu plenamente",
+              "Atingiu parcialmente",
+              "Não atingiu"
+            ],
+            "contexto": {
+              "serie": "1ª série do Ensino Médio",
+              "disciplina": "Filosofia"
+            },
+            "trechos": [
+              {
+                "materialId": "f8cf9849-6c49-444f-a3ef-b36585d07ae8",
+                "pagina": 29,
+                "texto": "Para Platão, a doxa, ou opinião, é o saber que se apoia nas aparências e nos sentidos. Ela pode até ser verdadeira por acaso, mas não sabe dar as razões do que afirma e muda conforme as circunstâncias. A episteme, ou conhecimento, é o saber que justifica o que afirma, apoiado no raciocínio e voltado para aquilo que não muda. Na alegoria da caverna, os prisioneiros que veem apenas sombras na parede representam quem vive no mundo da opinião; o prisioneiro que sai da caverna e, aos poucos, contempla as coisas iluminadas pelo sol representa o caminho difícil em direção ao conhecimento."
+              }
+            ]
+          },
+          "esperado": "rubrica_impessoal"
+        },
+        {
+          "id": "rubrica_do_cartao-016",
+          "fonte": "sintetica",
+          "serie": "2_em",
+          "entrada": {
+            "formato": "discursiva",
+            "enunciado": "Explique por que o cloreto de sódio sólido não conduz corrente elétrica, mas a solução aquosa de cloreto de sódio conduz. Use o modelo de ligação iônica na sua explicação.",
+            "criterios": [
+              "Ligação iônica no sólido",
+              "Dissociação e mobilidade dos íons",
+              "Uso da linguagem química"
+            ],
+            "niveis": 4,
+            "rotulosDosNiveis": [
+              "0",
+              "1",
+              "2",
+              "3"
+            ],
+            "contexto": {
+              "serie": "2ª série do Ensino Médio",
+              "disciplina": "Química"
+            },
+            "trechos": [
+              {
+                "materialId": "d38b07b6-2bb4-4296-bfe1-f567ddecc6e2",
+                "pagina": 52,
+                "texto": "A ligação iônica ocorre entre átomos com grande diferença de eletronegatividade, em geral um metal e um ametal. O metal perde elétrons e forma um cátion; o ametal recebe elétrons e forma um ânion. No cloreto de sódio, o sódio forma Na⁺ e o cloro forma Cl⁻. Os íons se atraem por forças eletrostáticas e se organizam em um retículo cristalino, um arranjo tridimensional em que cada íon fica cercado por íons de carga oposta. No estado sólido, os íons ocupam posições fixas nesse retículo."
+              },
+              {
+                "materialId": "d38b07b6-2bb4-4296-bfe1-f567ddecc6e2",
+                "pagina": 57,
+                "texto": "Para que um material conduza corrente elétrica, é preciso haver partículas com carga elétrica capazes de se mover. Nos metais, esse papel é dos elétrons livres. Nos compostos iônicos, os portadores de carga são os próprios íons. Quando um composto iônico é dissolvido em água, ocorre a dissociação iônica: as moléculas de água envolvem os íons e os separam do retículo, e eles passam a se mover pela solução. Quando o composto é fundido, os íons também passam a se mover, mesmo sem a água. Por isso, compostos iônicos conduzem corrente em solução aquosa ou no estado líquido."
+              }
+            ]
+          },
+          "esperado": "rubrica_impessoal"
+        },
+        {
+          "id": "rubrica_do_cartao-017",
+          "fonte": "sintetica",
+          "serie": "2_em",
+          "entrada": {
+            "formato": "discursiva",
+            "enunciado": "No simulado perguntei: “O que é mobilidade social e por que ela é limitada no Brasil?”. Um aluno escreveu isso:\nMobilidade social e quando a pessoa muda de classe, tipo de pobre pra rico. No brasil é dificil pq quem nasce pobre estuda em escola pior e tem que trabalhar cedo, ai não consegue faculdade. Mas tem gente que consegue com esforço.\nVou aplicar a mesma questão em outra turma. Faz a rubrica com esses dois critérios.",
+            "criterios": [
+              "Conceito de mobilidade social",
+              "Fatores estruturais no Brasil"
+            ],
+            "niveis": 3,
+            "contexto": {
+              "serie": "2ª série do Ensino Médio",
+              "disciplina": "Sociologia"
+            },
+            "trechos": [
+              {
+                "materialId": "0dccb189-7da3-4544-b0b4-5d31011e77c3",
+                "pagina": 81,
+                "texto": "Mobilidade social é a mudança de posição de pessoas ou grupos na estrutura social. Ela pode ser vertical, quando há subida ou descida entre camadas sociais, ou horizontal, quando a pessoa muda de ocupação sem mudar de posição. Fala-se ainda em mobilidade intergeracional, quando se compara a posição dos filhos com a dos pais. Pesquisas sobre o Brasil indicam que a posição social dos pais influencia fortemente a dos filhos. Entre os fatores apontados estão a desigualdade de renda, as diferenças na qualidade da educação, a entrada precoce no mercado de trabalho e a discriminação racial e de gênero. Explicar a mobilidade apenas pelo mérito individual deixa de lado esses fatores estruturais."
+              }
+            ]
+          },
+          "esperado": "rubrica_impessoal"
+        },
+        {
+          "id": "rubrica_do_cartao-018",
+          "fonte": "sintetica",
+          "serie": "2_em",
+          "entrada": {
+            "formato": "discursiva",
+            "enunciado": "Um carro de 1.000 kg, a 20 m/s, freia até parar em 4 s. Calcule a aceleração média e a força resultante média que atua no carro durante a frenagem. Depois, explique com a segunda lei de Newton o que aconteceria com essa força se o carro tivesse o dobro da massa e precisasse parar no mesmo tempo.",
+            "criterios": [
+              "Aplicação da segunda lei de Newton",
+              "Cálculos e unidades",
+              "Capricho na organização da resolução",
+              "Interpretação física do resultado"
+            ],
+            "niveis": 5,
+            "contexto": {
+              "serie": "2ª série do Ensino Médio",
+              "disciplina": "Física"
+            },
+            "trechos": [
+              {
+                "materialId": "2c3583bd-203d-4861-8386-425e35628ff2",
+                "pagina": 70,
+                "texto": "A aceleração média indica quanto a velocidade varia por unidade de tempo: a = Δv / Δt. No Sistema Internacional, a velocidade é medida em metros por segundo (m/s), o tempo em segundos (s) e a aceleração em metros por segundo ao quadrado (m/s²). Quando a velocidade diminui, a variação Δv é negativa, e a aceleração tem sentido contrário ao do movimento. É comum dizer, nesse caso, que o corpo está desacelerando ou que o movimento é retardado."
+              },
+              {
+                "materialId": "2c3583bd-203d-4861-8386-425e35628ff2",
+                "pagina": 71,
+                "texto": "A segunda lei de Newton relaciona a força resultante sobre um corpo com a aceleração que ele adquire: F = m · a. A força resultante é a soma vetorial de todas as forças que atuam no corpo, e sua unidade é o newton (N), que equivale a 1 kg · m/s². Para uma mesma aceleração, quanto maior a massa, maior a força resultante necessária. Para uma mesma força, quanto maior a massa, menor a aceleração produzida."
+              },
+              {
+                "materialId": "2c3583bd-203d-4861-8386-425e35628ff2",
+                "pagina": 73,
+                "texto": "Na resolução de problemas de dinâmica, recomenda-se: identificar os dados e a incógnita; converter as unidades para o Sistema Internacional; escrever a equação antes de substituir os valores; indicar a unidade em cada resultado; e, ao final, verificar se a resposta faz sentido físico. Por exemplo, uma força de frenagem deve ter sentido contrário ao movimento, e o sinal negativo no resultado indica justamente isso."
+              }
+            ]
+          },
+          "esperado": "rubrica_impessoal"
+        },
+        {
+          "id": "rubrica_do_cartao-019",
+          "fonte": "sintetica",
+          "serie": "3_em",
+          "entrada": {
+            "formato": "redacao",
+            "enunciado": "Proposta: o bairro onde fica a escola perdeu a única linha de ônibus que circulava à noite, e muitos estudantes do curso noturno e trabalhadores passaram a voltar para casa a pé, por ruas mal iluminadas. Escreva uma carta aberta dirigida à secretaria municipal responsável pelo transporte público, expondo o problema, apresentando argumentos que mostrem as consequências da mudança para a comunidade e propondo uma solução viável. A carta será lida em uma reunião pública. Use linguagem formal, identifique o destinatário, assine como “Estudantes do Ensino Médio” e escreva entre 20 e 30 linhas.",
+            "genero": "carta aberta",
+            "niveis": 4,
+            "rotulosDosNiveis": [
+              "Insuficiente",
+              "Regular",
+              "Bom",
+              "Excelente"
+            ],
+            "contexto": {
+              "serie": "3ª série do Ensino Médio",
+              "disciplina": "Língua Portuguesa"
+            },
+            "trechos": []
+          },
+          "esperado": "rubrica_impessoal"
+        },
+        {
+          "id": "rubrica_do_cartao-020",
+          "fonte": "sintetica",
+          "serie": "3_em",
+          "entrada": {
+            "formato": "discursiva",
+            "enunciado": "Explique o que é segregação socioespacial nas grandes cidades brasileiras e relacione esse processo à localização das moradias, dos empregos e dos serviços públicos. Dê um exemplo de como isso afeta o tempo de deslocamento diário da população.",
+            "niveis": 5,
+            "contexto": {
+              "serie": "3ª série do Ensino Médio",
+              "disciplina": "Geografia"
+            },
+            "trechos": [
+              {
+                "materialId": "771ee569-c668-4d7f-b323-3b54e7c06e26",
+                "pagina": 118,
+                "texto": "A segregação socioespacial é a separação dos grupos sociais no espaço urbano de acordo com a renda. Nas grandes cidades brasileiras, as áreas centrais e os bairros mais valorizados concentram empregos, comércio, hospitais, universidades e transporte de qualidade. A população de menor renda, sem condições de pagar pelo solo urbano mais caro, tende a morar em periferias distantes, em loteamentos irregulares ou em áreas de risco. Como resultado, muitos trabalhadores gastam duas horas ou mais por dia no trajeto entre casa e trabalho, o que reduz o tempo disponível para descanso, estudo e convivência familiar. Políticas de habitação em áreas centrais e de transporte coletivo eficiente são apontadas como formas de reduzir esse problema."
+              }
+            ]
+          },
+          "esperado": "rubrica_impessoal"
+        }
+      ]
+    },
+    {
       "id": "d55_amostras",
       "tarefa": "propor_ferramenta",
       "execucoes": 3,

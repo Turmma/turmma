@@ -17,6 +17,8 @@ import { migrate, PASTA_MIGRACOES, type MigrationConfig } from './migrate.js'
 
 const ULTIMA_ANTES_DA_CLASSIFICACAO = '0061_secao_do_material_backfill'
 const DA_CLASSIFICACAO = '0062_execucao_classificacao'
+/** As tarefas que o banco migrado até a 0062 conhece e que têm pessoa: a `gerar_rubrica` só entra na 0078. */
+const TAREFAS_COM_PESSOA_NA_0062 = TAREFAS_DE_IA.filter((nome) => nome !== 'classificar_secoes' && nome !== 'gerar_rubrica')
 
 const logger = createLogger({ servico: 'migrar-classificacao-teste', nivel: 'silent' })
 
@@ -122,7 +124,7 @@ describe('a migration da classificação do material sobre execução de antes',
     expect(anoAceitaNulo).toBe('YES')
     await expect(gravarExecucao('classificar_secoes', 'classificacao_do_material', null)).resolves.toBeDefined()
     await expect(gravarExecucao('classificar_secoes', 'classificacao_do_material', anoLetivoId)).resolves.toBeDefined()
-    for (const tarefa of TAREFAS_DE_IA.filter((nome) => nome !== 'classificar_secoes')) {
+    for (const tarefa of TAREFAS_COM_PESSOA_NA_0062) {
       expect(await recusa(gravarExecucao(tarefa, FUNCAO_DA_TAREFA_DE_IA[tarefa], null)), tarefa).toContain('execucao_agente_ano_so_nulo_na_classificacao')
     }
   })
@@ -145,7 +147,7 @@ describe('a migration da classificação do material sobre execução de antes',
   it('só expande: a execução de antes segue lá, intacta, e o que o código anterior gravava continua aceito', async () => {
     const { rows } = await scratch.query<{ funcao: string; tarefa: string; ano_letivo_id: string }>('select funcao, tarefa, ano_letivo_id from execucao_agente where id = $1', [execucaoDeAntes])
     expect(rows).toEqual([{ funcao: 'conversa_e_ferramentas', tarefa: 'propor_ferramenta', ano_letivo_id: anoLetivoId }])
-    for (const tarefa of TAREFAS_DE_IA.filter((nome) => nome !== 'classificar_secoes')) {
+    for (const tarefa of TAREFAS_COM_PESSOA_NA_0062) {
       await expect(gravarExecucao(tarefa, FUNCAO_DA_TAREFA_DE_IA[tarefa], anoLetivoId), tarefa).resolves.toBeDefined()
     }
   })

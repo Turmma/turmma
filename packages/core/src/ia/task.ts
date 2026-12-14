@@ -111,6 +111,11 @@ export interface TaskDefinition<Entrada, Saida> {
    * entregando a resposta. Devolve os problemas em texto fixo, que voltam ao modelo na repetição; lista vazia é aprovado.
    */
   conferir?(entrada: Entrada, saida: Saida): readonly string[]
+  /**
+   * O que se confere no **texto cru** da resposta que não é JSON ou que o schema recusa, onde a `conferir` não chega: o que ela
+   * disse conta mesmo na forma errada (D55, na rubrica do cartão). Os problemas se somam aos da forma na repetição.
+   */
+  problemasDoTextoRecusado?(entrada: Entrada, texto: string): readonly string[]
   /** A versão determinística, do adaptador falso: mesma entrada, mesma saída, feita só do que veio na entrada. */
   falso(entrada: Entrada): Saida
 }

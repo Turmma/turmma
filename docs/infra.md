@@ -305,6 +305,7 @@ resolveu com um limitador próprio, sem licença (regra 00). O desenho completo 
 - **A vaga é um ZSET por fila e escola** (`vaga:{fila}:{escola}`), tomada em Lua
   (`packages/core/src/queue/concurrency-slot.lua`), com validade de 60 s renovada pelo worker a cada
   15 s. Vaga de worker morto vence sozinha. Liberar a vaga acorda o despachante na hora
+- **A rubrica do cartão** (`gerar_rubrica`) é mais um pedido da fila `ferramenta`, de saída menor que a da atividade: a conta de vagas abaixo não muda (o tamanho dela no balde de tokens está em 5.4)
 - **Padrões por escola:** interativa 10 (`VAGAS_ESCOLA_INTERATIVA`, R42), ferramenta 4 (`VAGAS_ESCOLA_FERRAMENTA`), normal 5, lote 2 e pdf 2
   (`VAGAS_ESCOLA_PDF`), no worker e no despachante, com pools de 50, 30, 10 e 1 no `worker-interativo`, no `worker-lote` e no `worker-pdf`; os da IA são do `worker-ia` (`WORKER_IA_POOL_INTERATIVA` 50, `WORKER_IA_POOL_FERRAMENTA` 20 e `WORKER_IA_POOL_NORMAL` 2 e `WORKER_IA_POOL_LOTE` 1 por réplica, duas réplicas, `IA_REPLICAS`; o `lote` é a classificação do material, que só roda fora do horário letivo: a rotina das 19h grava um job por escola, `material.agendar-classificacao`, que roda no `worker-lote` e cria as execuções em lotes de 500 seções, até 1.000 por noite; 300 apostilas são 630 execuções e levam ~2,4 h a 4,4 por minuto, medido em 18/11/2026 com 31 mil tokens por execução), e o pool do banco dele é 20, porque nenhum job segura conexão durante o modelo. É
   configuração por escola em `configuracao_operacional_escola` (`vagas.ferramenta`, `vagas.interativa`…), nunca constante (D41). A conta: o Tutor usa
@@ -352,6 +353,9 @@ Toda chamada de modelo já passa pela porta `LLMProvider` (regra 30). É ali que
   das duas tentativas; com a reserva, **o pior caso é o próprio prazo**, e uma reserva lenta só tem o que o principal deixou.
   A recusa fixa da D55 também pode sair da reserva: duas saídas reprovadas na conferência, na reserva, entregam a recusa da tarefa, com
   os `problemas` da última chamada da reserva e nunca os do principal (JSON quebrado não conta).
+
+  **A rubrica do cartão não muda a conta do balde `ferramenta` (assistente-e-papel-na-discursiva, 3.0).** A `gerar_rubrica` corre na mesma fila, com uma chamada e reserva de ~12.000 tokens (entrada até 8.000, saída até
+  4.000), abaixo dos ~38.000 da geração de atividade: a conta do balde segue a atividade, que é o pior pedido da fila.
 
   **O balde da reserva (reserva-e-avaliacao, 7.0).** O provedor de reserva tem o `TokenLimiter` dele, com o contratado dele (`LLM_RESERVA_TOKENS_POR_MINUTO`, obrigatório fora do `local`) e os mesmos baldes por fila, e
   **toda chamada à reserva reserva no balde `provedor:modelo` dela**, nunca no do principal, e a acerta pelo uso real. Ela é tentada em três lugares: sem vaga no principal e no menor (depois dos 8 s de espera, e sem o menor

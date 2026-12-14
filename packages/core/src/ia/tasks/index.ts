@@ -3,6 +3,7 @@ import { adaptarAtividade } from './adaptar-atividade.js'
 import { classificarSecoes } from './classificar-secoes.js'
 import { gerarAtividadeObjetiva } from './gerar-atividade-objetiva.js'
 import { gerarPlanoDeAula } from './gerar-plano-de-aula.js'
+import { gerarRubrica } from './gerar-rubrica.js'
 import { proporFerramenta } from './propor-ferramenta.js'
 import { relatorioDaCorrecao } from './relatorio-da-correcao.js'
 import { resumoDoAnalista } from './resumo-do-analista.js'
@@ -23,4 +24,5 @@ export const TASK_CATALOG = {
   relatorio_da_correcao: relatorioDaCorrecao,
   resumo_do_analista: resumoDoAnalista,
   classificar_secoes: classificarSecoes,
+  gerar_rubrica: gerarRubrica,
 } as const satisfies Record<TarefaDeIa, { readonly nome: TarefaDeIa }>

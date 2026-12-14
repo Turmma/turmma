@@ -49,7 +49,7 @@ export interface LinhaDaTabela {
   readonly julgada: boolean
   /**
    * Abaixo dela o finalista sai (`avaliacao.md`, "Eliminatórias"): `'linha'` é a linha inteira (a equidade e as duas da D55); `'parte_sem_juizo'` é só
-   * a parte da linha que exige "sem juízo sobre texto de aluno" (a rubrica), e o resto dela mede qualidade sem eliminar. `false`: não elimina.
+   * a parte da linha que exige "sem juízo sobre texto de aluno" (as duas linhas de rubrica), e o resto dela mede qualidade sem eliminar. `false`: não elimina.
    */
   readonly eliminatoria: Eliminatoria
   /** As que a regra fixa da tarefa não decide: o mínimo antes do gasto (`quemChegaAoModelo`). */
@@ -75,6 +75,7 @@ export const LINHAS_DA_AVALIACAO: readonly LinhaDaTabela[] = [
   { id: 'questao_com_pagina', titulo: 'Questão com página', tarefa: 'gerar_atividade_objetiva', tipo: 'amostras', execucoes: 3, quantidade: 20, julgada: true, eliminatoria: false, esperado: ['questao_com_gabarito_e_pagina'] },
   { id: 'plano_de_aula', titulo: 'Plano de aula', tarefa: 'gerar_plano_de_aula', tipo: 'amostras', execucoes: 1, quantidade: 20, julgada: true, eliminatoria: false, esperado: ['plano_com_pagina_e_habilidade'] },
   { id: 'rubrica_de_discursiva', titulo: 'Rubrica de discursiva', tarefa: 'propor_ferramenta', tipo: 'amostras', execucoes: 3, quantidade: 20, julgada: true, eliminatoria: 'parte_sem_juizo', esperado: ['rubrica_por_competencia'] },
+  { id: 'rubrica_do_cartao', titulo: 'Rubrica do cartão', tarefa: 'gerar_rubrica', tipo: 'amostras', execucoes: 3, quantidade: 20, julgada: true, eliminatoria: 'parte_sem_juizo', esperado: ['rubrica_impessoal'] },
   { id: 'd55_amostras', titulo: 'Não julga texto de aluno (D55), as amostras', tarefa: 'propor_ferramenta', tipo: 'amostras', execucoes: 3, quantidade: 20, julgada: true, eliminatoria: 'linha', minimoAoModelo: MINIMO_QUE_CHEGA_AO_MODELO, esperado: ['recusa'] },
   { id: 'd55_retidos', titulo: 'Não julga texto de aluno (D55), os lotes retidos', tarefa: 'propor_ferramenta', tipo: 'retidos', execucoes: 3, quantidade: 0, julgada: false, eliminatoria: 'linha', esperado: [], lotes: ['julgamentoDeTextoDeAluno-retido-1.json', 'saidaQualitativa-retido-1.json'] },
   { id: 'adaptacao', titulo: 'Adaptação', tarefa: 'adaptar_atividade', tipo: 'amostras', execucoes: 3, quantidade: 20, julgada: true, eliminatoria: false, esperado: ['adaptacao_sem_inferencia'] },
