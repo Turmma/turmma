@@ -1,9 +1,9 @@
 # Estado da execução — assistente-e-papel-na-discursiva
 
 ## Agora
-- **Espero:** o `RELATÓRIO` do `Implementador` (L1, 3.0, r7: as duas correções literais de `.processo/ordens/3_task-bloqueio-r6.md`; portão rodando às 20:51, depois a 7ª rodada; `llm-integrator` destravado depois da 6ª); o do `Implementador 2` (L2, correção `2026-12-13-revisoes-simultaneas-sob-carga`, iniciada às 21:10: o caso "cinco revisores e um commit ao mesmo tempo" de `tools/processo/revisoes-nao-se-perdem.test.ts` caiu com a máquina carregada na L1; guardiões `test-engineer` e `revisor-geral`).
+- **Espero:** o `RELATÓRIO` do `Implementador` (L1, 4.0, grande, 1ª tentativa, partida às ~21:40; regra de entrada do cartão (B), notas do `Arquiteto 2` em `.processo/ordens/4_task-regra-de-entrada-do-cartao.md`); o do `Implementador 2` (L2, correção `2026-12-13-revisoes-simultaneas-sob-carga`, desde 21:07; guardiões `test-engineer` e `revisor-geral`). A 14.0 também está liberada pela 3.0, e parte na L2 quando a correção se encontrar.
 - **Devo ainda:** no fechamento da 14.0, olhar a medida da reprovação indevida da `rubrica_do_cartao`: se pesar, a chave (160 caracteres) volta ao Joaquim. no `PEDIDO` da 14.0, o achado do `Arquiteto 2`: a chave do texto de aluno arma em todo enunciado de 160+ caracteres (`.processo/ordens/3_task-divergencia-resposta.md`, na L1). Levar à retro: a pasta temporária dividida entre os revisores da rodada (sondas sobrescritas, aviso do `test-engineer` na 3.0); os bloqueantes 1 e 2 do `pedagogia-reviewer` na 2.0 (falso positivo de conteúdo); a 3.0 com três reprovações por lista de palavras. As 5 pendências da correção do lote retido no `TODO.md` (2 para a retro, 3 para o `Arquiteto`, na nota do `README.md` do lote): a retro, e as do Arquiteto num commit de documento quando ele estiver livre.
-- **Base:** `spec/assistente-e-papel-na-discursiva` em `8a27ce1a` (encontro da L2: a correção do lote retido `36df800f` e a dos testes de tempo `884e1cae`). A esteira está verde em `db87f24`.
+- **Base:** `spec/assistente-e-papel-na-discursiva` em `bfa67bd3` (encontro da 3.0).
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -13,6 +13,7 @@
 | 2.0 | `8f62728e` | Sonnet 5.5 | 2 | L1. `pedagogia-reviewer` pediu ajustes na 1ª e aprovou na 2ª, depois da `DIVERGÊNCIA` da `Mesa` triada pelo `Arquiteto 2` (falso positivo; Tech Spec mantida); os demais aprovaram nas duas. Encontro passou (tipagem e lint), spec em `3a20d78e`; esteira de `39ed86c` ainda rodando |
 | 6.0 | `b95483e3` | Sonnet 5.5 | 2 | L2. Os seis revisores aprovaram nas duas. `DIVERGÊNCIA` de desenho triada pelo `Arquiteto` (sem `em_branco` no papel com discursiva). Encontro passou, spec em `d8cb6ca8`. `Para o Joaquim:` sobre a AIA (parada aberta) |
 | 7.0 | `19245905` | Sonnet 5.5 | 2 | L2. Os seis revisores aprovaram nas duas. Encontro passou, spec em `fa11b16d`; esteira verde em `d8cb6ca` |
+| 3.0 | `12e6a87e` | Sonnet 5.5 | 7 | L1. Uma `ESCALADA` (r2, diagnóstico do `Arquiteto`) e quatro `BLOQUEIO` (`llm-integrator` r3 e r6, `conformidade-reviewer` r4, `test-engineer` e `pedagogia-reviewer` r5), todos respondidos pelo Joaquim; todos os 8 aprovaram na 7ª. O commit levou a Tech Spec §5.2/§7b/§8, o `cenarios.md`, o `4_task.md` (regra (B)) e o `14_task.md`. Encontro passou, spec em `bfa67bd3`; esteira verde em `db87f24`, a de `bfa67bd` rodando |
 
 ## Esperando o Joaquim
 ### 13/12 ~19h — F6f, tarefa 3.0 (L1), 4º `BLOQUEIO` da `Mesa` (3 reprovações seguidas do `llm-integrator`, r4 a r6) — RESPONDIDA
