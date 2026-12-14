@@ -2,7 +2,7 @@ import type { Locator, Page, Route } from '@playwright/test'
 import { abrirNavegacao, entrarComoAluno, esperarInicioDoAluno, irPelaNavegacao, lateral, SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
 import { memoriaDoAluno, resultadoAprovado, trabalhoNaMemoria } from './support/tutor-memory.ts'
 import { expect, test } from './support/profiles.ts'
-import { colocarAlunoNaTurma, criarAlunoComMatricula } from './support/seed.ts'
+import { colocarAlunoNaTurma, criarAlunoComMatricula, liberarProvedorDaEscola } from './support/seed.ts'
 import { ALVO_DE_TOQUE_PRINCIPAL_PX, horizontalOverflow, seriousViolations } from './support/checks.ts'
 
 /**
@@ -34,6 +34,34 @@ async function sairPelaCasca(page: Page, hasTouch: boolean): Promise<void> {
   await activate(sair, hasTouch)
   await expect(page).toHaveURL(/\/entrar$/, { timeout: SIGN_IN_TIMEOUT_MS })
 }
+
+test.describe('Eu enquanto a turma carrega', () => {
+  test('as linhas da conta não saem do lugar quando a turma chega: o toque que já saiu em "Privacidade" não cai em "Ajustes"', async ({ page, hasTouch }) => {
+    const aluno = await criarAlunoComMatricula()
+    const turma = await colocarAlunoNaTurma(aluno)
+    let soltar: () => void = () => undefined
+    const segurada = new Promise<void>((resolver) => (soltar = resolver))
+    await page.route('**/v1/minha-turma', async (rota: Route) => {
+      await segurada
+      return rota.continue()
+    })
+    await entrarComoAluno(page, aluno, hasTouch)
+
+    await irPelaNavegacao(page, 'Eu', hasTouch)
+    const principal = page.getByRole('main')
+    await expect(principal.getByRole('status').filter({ hasText: 'Carregando a sua turma…' })).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    // "Como estou indo" já respondeu: o que muda daqui em diante é só a turma.
+    await expect(principal).toContainText('Nada corrigido ainda', { timeout: SIGN_IN_TIMEOUT_MS })
+    const linha = principal.getByRole('link', { name: 'Privacidade', exact: true })
+    const antes = await caixaDe(linha, 'Privacidade')
+
+    soltar()
+    await expect(principal.locator('header')).toContainText(turma.turmaNome, { timeout: SIGN_IN_TIMEOUT_MS })
+    await expect(principal.getByText('Carregando a sua turma…')).toHaveCount(0)
+    // A esteira de 13/12 perdeu o toque no celular assim: a lista subiu entre o ponto calculado e o toque.
+    expect((await caixaDe(linha, 'Privacidade')).y).toBe(antes.y)
+  })
+})
 
 test.describe('"Como estou indo": o que a memória do Tutor mostra', () => {
   test('a tarefa corrigida com "N de M certas" e as habilidades a rever; a pendente e os sinais ficam de fora, e o navegador não guarda nada', async ({ page, hasTouch }) => {
@@ -228,6 +256,37 @@ async function conferirAJanelaDoCelular(page: Page): Promise<void> {
 }
 
 test.describe('"Eu" na janela do aluno', () => {
+  test('com a "Conta da escola", o cartão dela fica deitado na janela larga, e as duas tarefas corrigidas ainda cabem em 1366 × 768', async ({ page, hasTouch }) => {
+    const aluno = await criarAlunoComMatricula()
+    await liberarProvedorDaEscola(aluno.escolaId, 'google', 'escola-a.educa-sintetica.test')
+    const turma = await colocarAlunoNaTurma(aluno)
+    const trabalhos = [
+      trabalhoNaMemoria({ titulo: 'Lista corrigida de reações', resultado: resultadoAprovado({ acertos: 1, total: 4, aReforcar: [HABILIDADE, OUTRA_HABILIDADE] }) }),
+      trabalhoNaMemoria({ titulo: 'Lista corrigida de estequiometria', resultado: resultadoAprovado({ acertos: 3, total: 4, aReforcar: [HABILIDADE] }) }),
+    ]
+    await page.route(ROTA_MEMORIA, (rota: Route) => rota.fulfill(json(memoriaDoAluno(trabalhos))))
+    await entrarComoAluno(page, aluno, hasTouch)
+
+    await irPelaNavegacao(page, 'Eu', hasTouch)
+    const principal = page.getByRole('main')
+    await expect(principal).toContainText('3 de 4 certas', { timeout: SIGN_IN_TIMEOUT_MS })
+    await expect(principal.locator('header')).toContainText(turma.turmaNome, { timeout: SIGN_IN_TIMEOUT_MS })
+    const cartao = principal.getByRole('region', { name: 'Conta da escola' })
+    await expect(cartao.getByRole('button', { name: 'Ligar a conta da escola' })).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    await expect(principal.getByText(/^Carregando/)).toHaveCount(0)
+    const frase = await caixaDe(cartao.getByText('Ligue a conta da escola'), 'a frase')
+    const botao = await caixaDe(cartao.getByRole('button', { name: 'Ligar a conta da escola' }), 'o botão de ligar')
+    if ((page.viewportSize()?.width ?? 0) >= 1024) {
+      expect(botao.x, 'o botão ao lado da frase').toBeGreaterThan(frase.x + frase.width - 1)
+      // Com folga para a frase em duas linhas, que a fonte do sistema de outra máquina pode dar; em pé, o cartão passa de 140 px.
+      expect((await cartao.boundingBox())?.height ?? 0).toBeLessThanOrEqual(100)
+      await conferirAJanelaDoChromebook(page)
+    } else {
+      expect(botao.y, 'o botão abaixo da frase').toBeGreaterThan(frase.y)
+      await conferirAJanelaDoCelular(page)
+    }
+  })
+
   test('a página com duas tarefas corrigidas e três habilidades a rever cabe em 1366 × 768 sem rolar', async ({ page, hasTouch }) => {
     const aluno = await criarAlunoComMatricula()
     const turma = await colocarAlunoNaTurma(aluno)

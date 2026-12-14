@@ -5808,3 +5808,22 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 ## Da correção 2026-12-13-revisoes-simultaneas-sob-carga, fora dela
 
 - [ ] (revisoes-simultaneas-sob-carga, `infra-guardian`, `revisor-geral` e `test-engineer` 2ª, 13/12/2026) **A trava do processo (`comTrava`, `tools/processo/caducidade.ts`) e o teste dela**: fechar a janela entre julgar a trava abandonada e removê-la, conferir o dono antes de soltar, registrar o processo zumbi no limite e tirar do `morto()` a dependência de pid não reaproveitado. A lista, com o revisor de cada uma, está em "Recomendações sem aplicar" de `tasks/correcoes/2026-12-13-revisoes-simultaneas-sob-carga.md`.
+
+## Da correção 2026-12-13-meus-dados-celular-fica-no-eu, fora dela
+
+- [ ] **As linhas da conta, em Eu do aluno, ainda descem enquanto "Como estou indo" carrega** (e quando aparece "Conta da escola" ou o erro da turma):
+      o bloco que chega é mais alto que a linha de "Carregando…", e o toque dado nesse instante cai acima da linha mirada. A correção tirou só o salto
+      para cima, o da turma, que abria "Ajustes" no lugar de "Privacidade". Também descem, cerca de 20 px, quando a turma, a série e a escola passam de
+      duas linhas a 360 px (ou de uma num tablet). O resto pede mudar a ordem da tela (as linhas da conta antes do conteúdo que varia), que contraria a
+      `docs/interface.md` (dono: Joaquim; momento: na próxima tarefa que mexer em Eu). Ao resolver: pôr o "Sair" no caso de posição estável, o caso de
+      rede lenta no teste de carga da tela do aluno e, se couber, um atributo no DOM que diga que Eu terminou de carregar, para o `tocarEmPrivacidade`
+      do e2e não depender do texto "Carregando" (junta o estado de três leituras).
+- [ ] **Eu com habilidades de descrição longa cabe em 1366 × 768 sem folga** (a "Conta da escola" deitada): outra fonte do sistema, descrição maior
+      ou uma terceira tarefa corrigida fazem a página rolar. Com dois provedores os botões são largos ("Tentar de novo com a conta Google" e "…com a conta Microsoft"), e nenhuma foto mede esse desenho (`frontend-reviewer`, 4ª). O e2e guarda o RF20 com descrições curtas (dono: Joaquim, se o RF20 tiver
+      de valer para qualquer descrição; momento: na próxima tarefa que mexer em Eu). Pela largura dos rótulos, com dois provedores o cartão iria a uns 120 px e Eu rolaria, também
+      sem resultado na barra (estimativa do `frontend-reviewer`, 5ª, sem medida). No mesmo caso, falta ao e2e um bloco de mutação para o limite de 80 px das voltas e a conferência do rótulo
+      "Tentar de novo" na `recusada` (`test-engineer`, 5ª; as duas cláusulas estão provadas por unidade)
+- [ ] (`revisor-geral`, 5ª) **A `recusada` também cobre a sessão que acabou entre o início e o retorno** (`tasks/prd-acesso-e-convites/cenarios.md`): o aluno lê que a conta não é da escola, e "Tentar de novo"
+      o leva ao mesmo beco. A mensagem separada já estava sugerida em `tasks/prd-acesso-e-convites/achados/15_task.md` (dono: Implementador; momento: na próxima tarefa que mexer na ligação da conta)
+- [ ] (`infra-guardian`, 5ª) **Confirmar que o início da ligação da conta segue limitado por usuário e por escola**: "Tentar de novo" na `recusada` leva o aluno de volta ao provedor com mais facilidade
+      (dono: Implementador; momento: na próxima tarefa que mexer no ponto de entrada da ligação)

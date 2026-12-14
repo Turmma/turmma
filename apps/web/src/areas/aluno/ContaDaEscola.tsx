@@ -41,7 +41,8 @@ function useResultadoDaLigacao(): [ResultadoDaLigacao | undefined, () => void] {
  * - **Sem provedor liberado pela escola:** nada na tela. O botão aparece só para o que a escola liberou, como na entrada dela.
  * - **Carregando:** nada até saber a escola e os provedores; ao clicar, o botão fica ocupado ("Ligando…") até o navegador sair.
  * - **Rede:** a leitura dos provedores que falha mostra o erro com "Tentar de novo".
- * - **Com dado:** "Conta da escola ligada"; `conflito` e `recusada` dizem o próximo passo, sem dizer a quem a conta está ligada; `provedor` oferece "Tentar de novo".
+ * - **Com dado:** o aviso da volta no lugar do convite. "Conta da escola ligada", sem o botão; `conflito` e `recusada` dizem o próximo passo, sem dizer a quem a conta está ligada;
+ *   `recusada` e `provedor` oferecem "Tentar de novo".
  *   O aviso sai quando o aluno tenta de novo.
  */
 export function ContaDaEscola() {
@@ -84,22 +85,27 @@ function SecaoDaConta({ slug, provedores, resultado, aoLigar }: PropriedadesDaSe
   }
 
   const rotulo = (provedor: ProvedorDeContaDaEscola) => {
-    const deNovo = resultado === 'provedor'
+    const deNovo = resultado === 'provedor' || resultado === 'recusada'
     if (provedores.length === 1) return deNovo ? 'Tentar de novo' : 'Ligar a conta da escola'
     return deNovo ? `Tentar de novo com a conta ${NOME_DO_PROVEDOR[provedor]}` : `Ligar a conta ${NOME_DO_PROVEDOR[provedor]} da escola`
   }
 
   return (
-    <section aria-labelledby="titulo-conta-da-escola" className="flex min-w-0 flex-col gap-3 rounded-cartao border-2 border-borda bg-superficie p-4">
-      <h2 id="titulo-conta-da-escola" className="font-medium">
-        Conta da escola
-      </h2>
-      <p className="t-apoio text-apoio">Ligue a conta da escola e entre por ela, sem digitar a matrícula.</p>
-      {resultado !== undefined && (
-        <p role={resultado === 'ligada' ? 'status' : 'alert'} className={resultado === 'ligada' ? 'font-medium' : 't-apoio text-erro'}>
-          {mensagemDaLigacao(resultado)}
-        </p>
-      )}
+    // A partir de 1024 px o cartão deita, com o texto à esquerda, num bloco só, e os botões à direita: em pé ele tomava 166 px, e Eu não cabia em 1366 × 768 (RF20).
+    // O texto é um filho só da grade: sem os botões ("ligada") a coluna da direita fica vazia, e a altura dos botões não afasta o título da frase.
+    // Com resultado, o aviso toma o lugar do convite para ligar: com os dois o cartão passava de 80 px, e Eu rolava na volta do provedor.
+    <section aria-labelledby="titulo-conta-da-escola" className="flex min-w-0 flex-col gap-3 rounded-cartao border-2 border-borda bg-superficie p-4 lg:grid lg:grid-cols-[minmax(18rem,1fr)_auto] lg:items-center lg:gap-x-4 lg:gap-y-0 lg:py-2.5">
+      <div className="flex min-w-0 flex-col gap-3 lg:gap-0">
+        <h2 id="titulo-conta-da-escola" className="font-medium">
+          Conta da escola
+        </h2>
+        {resultado === undefined && <p className="t-apoio text-apoio">Ligue a conta da escola e entre por ela, sem digitar a matrícula.</p>}
+        {resultado !== undefined && (
+          <p role={resultado === 'ligada' ? 'status' : 'alert'} className={resultado === 'ligada' ? 'font-medium' : 't-apoio text-erro'}>
+            {mensagemDaLigacao(resultado)}
+          </p>
+        )}
+      </div>
       {resultado !== 'ligada' && (
         <div className="flex flex-wrap items-center gap-3">
           {provedores.map((provedor) => (

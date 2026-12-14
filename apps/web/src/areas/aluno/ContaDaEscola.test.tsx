@@ -73,6 +73,8 @@ describe('Conta da escola em "Eu"', () => {
 
     expect(await screen.findByRole('button', { name: BOTAO })).toBeTruthy()
     expect(screen.getByRole('heading', { level: 2, name: TITULO })).toBeTruthy()
+    // Sem a conta ligada, o cartão diz para que serve o botão.
+    expect(screen.getByText('Ligue a conta da escola', { exact: false })).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.queryByText('Conta da escola ligada')).toBeNull()
     // Sem resultado na barra, a tela não mexe no histórico do computador.
@@ -110,15 +112,17 @@ describe('Conta da escola em "Eu"', () => {
     expect(status.getAttribute('role')).toBe('status')
     // O sucesso não se veste de erro.
     expect(status.className).not.toContain('text-erro')
+    // O convite para ligar sai: não se pede o que já foi feito.
+    expect(screen.queryByText('Ligue a conta da escola', { exact: false })).toBeNull()
     expect(screen.queryByRole('button', { name: BOTAO })).toBeNull()
     expect(window.location.search).toBe('')
     expect(window.location.pathname).toBe('/aluno/eu')
   })
 
   it.each([
-    ['conflito', 'Esta conta já está ligada a outro aluno. Fale com o professor'],
-    ['recusada', 'Esta conta não é da escola. Escolha a conta da escola e tente de novo'],
-  ] as const)('`%s`: o aviso num alerta que diz o próximo passo, e o botão segue para tentar outra conta', async (resultado, texto) => {
+    ['conflito', 'Esta conta já está ligada a outro aluno. Fale com o professor', BOTAO],
+    ['recusada', 'Esta conta não é da escola. Escolha a conta da escola e tente de novo', 'Tentar de novo'],
+  ] as const)('`%s`: o aviso num alerta que diz o próximo passo, e o botão segue para tentar outra conta', async (resultado, texto, rotulo) => {
     voltarDoProvedor(resultado)
     const rede = fakeNetwork()
     rede.responderPor('/v1/eu', EU)
@@ -128,7 +132,9 @@ describe('Conta da escola em "Eu"', () => {
     const alerta = await screen.findByRole('alert')
     expect(alerta.textContent).toBe(texto)
     expect(alerta.className).toContain('text-erro')
-    expect(screen.getByRole('button', { name: BOTAO })).toBeTruthy()
+    expect(screen.getByRole('button', { name: rotulo })).toBeTruthy()
+    // O aviso toma o lugar do convite para ligar.
+    expect(screen.queryByText('Ligue a conta da escola', { exact: false })).toBeNull()
     expect(window.location.search).toBe('')
   })
 
@@ -142,10 +148,11 @@ describe('Conta da escola em "Eu"', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Não foi possível ligar a conta agora. Tente de novo')
     expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: BOTAO })).toBeNull()
+    expect(screen.queryByText('Ligue a conta da escola', { exact: false })).toBeNull()
   })
 
-  it('`provedor` com os dois provedores: cada botão diz de que conta é a nova tentativa, e não ficam dois "Tentar de novo" iguais', async () => {
-    voltarDoProvedor('provedor')
+  it.each(['provedor', 'recusada'])('`%s` com os dois provedores: cada botão diz de que conta é a nova tentativa, e não ficam dois "Tentar de novo" iguais', async (resultado) => {
+    voltarDoProvedor(resultado)
     const rede = fakeNetwork()
     rede.responderPor('/v1/eu', EU)
     rede.responderPor(ACESSO, COM_OS_DOIS)

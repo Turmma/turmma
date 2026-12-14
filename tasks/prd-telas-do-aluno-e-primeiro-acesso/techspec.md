@@ -177,8 +177,8 @@ e `minhas-atividades`, 60 s e `false`; `tutor/memoria` em Eu, 5 min e `false`; o
 as chaves, como hoje. Aluno sem turma: `minhas-atividades` responde vazio e `tutor/memoria` responde
 `NAO_ENCONTRADO`, que Eu trata como "sem resultado", não como erro. **Tarefas**: `separarAtividades` passa a três grupos, sem o número do mockup no título (a lista é paginada, e o número seria o das já carregadas); `Linha` com `Ladrilho` na cor da matéria
 (`materia.ts`: do nome da disciplina para família e ícone `lucide`; a reserva, para o nome desconhecido, é `anil` com um livro aberto, porque o `Ladrilho` só tem as dez famílias de cor e nenhuma é neutra). **Tarefa aberta**: só a
-moldura e a `Comemoracao`. **Eu**: a turma, a série e a escola ficam na linha de apoio do título, como no mockup 2.5 (sem cartão próprio); os avisos de
-carregando, erro e "sem turma" ficam logo abaixo do título; "Como estou indo" fica em duas colunas a partir de 1024 px; as quatro linhas
+moldura e a `Comemoracao`. **Eu**: a turma, a série e a escola ficam na linha de apoio do título, como no mockup 2.5 (sem cartão próprio); o carregando fica
+nessa mesma linha (correção `2026-12-13-meus-dados-celular-fica-no-eu`) e os avisos de erro e "sem turma" ficam logo abaixo do título; "Como estou indo" fica em duas colunas a partir de 1024 px; as quatro linhas
 da conta ficam em grade 2 × 2 a partir de 1024 px e numa coluna abaixo disso; a página cabe em 1366 × 768 com duas tarefas corrigidas
 (RF20, no tamanho Padrão; com a letra Maior vale o RF11, nada rola de lado a 360 px; correção `2026-10-25-eu-cabe-em-1366`). "Ajustes" abre um `Dialogo` com `Aparencia` (X1) e `TamanhoDaLetra`.
 
