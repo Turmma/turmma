@@ -82,11 +82,11 @@
   - [x] 11.4 Testes
 
 - [x] **12.0 — Tela nova "Lançar as discursivas", aberta da Prova no papel e do "Faltam N" do Aprovar**
-  - [ ] 12.1 A rota nova e a tela: `fieldset` por critério, "Em branco", a devolutiva com o teto, "Salvar e ir para o próximo aluno", o último aluno e o lote vazio
-  - [ ] 12.2 O erro do salvar no item; carregando e falha do `GET`
-  - [ ] 12.3 Aprovar: "Faltam N discursivas" leva à tela; o resumo do papel
-  - [ ] 12.4 `docs/interface.md`; o roteiro da demonstração conferido contra `e2e/roteiro-da-demonstracao.spec.ts`
-  - [ ] 12.5 Testes
+  - [x] 12.1 A rota nova e a tela: `fieldset` por critério, "Em branco", a devolutiva com o teto, "Salvar e ir para o próximo aluno", o último aluno e o lote vazio
+  - [x] 12.2 O erro do salvar no item; carregando e falha do `GET`
+  - [x] 12.3 Aprovar: "Faltam N discursivas" leva à tela; o resumo do papel
+  - [x] 12.4 `docs/interface.md`; o roteiro da demonstração conferido contra `e2e/roteiro-da-demonstracao.spec.ts`
+  - [x] 12.5 Testes
 
 - [x] **13.0 — Tela do aluno: o resultado da discursiva no papel**
   - [x] 13.1 O resultado com `texto` nulo, o nível, a devolutiva; em branco; nenhum "0 de 0"
@@ -148,6 +148,8 @@ aprova a discursiva no papel, sem que a IA corrija, avalie ou chegue a um texto 
 - O aluno lê nível e devolutiva da versão aprovada, sem texto, e o arquivo do titular os traz (8.0, 13.0)
 - `docs/lgpd.md` (3.0, 4.0, 8.0), o runbook com "Se a 0078 falhar no deploy" (3.0) e "Voltar o código depois da F6f"
   (8.0, 10.0), os `VALIDATE` no `TODO.md` (3.0), o `docs/infra.md` (3.0)
-- As amostras no Ollama local passam nos limiares do `cenarios.md` §7, e os tokens no teto confirmam o peso 5 (14.0)
+- As amostras e o peso 5 ficam para a primeira rodada da avaliação (Joaquim, 15/12: sem servidor de modelo na 14.0): os
+  limiares do `cenarios.md` §7 e os tokens no teto, na rodada do Ollama local ou do finalista da D37, a que vier antes
+  (`TODO.md`, item da 14.3). A 14.0 entregou as linhas, as medidas e a recusa com o cartão (14.2c)
 - O roteiro da demonstração conferido passo a passo contra `e2e/roteiro-da-demonstracao.spec.ts` na 9.0 (o rótulo
   "Atividade") e na 12.0 (Aprovar)

@@ -206,6 +206,11 @@ matriz não ganha célula: `discursivas.pdf` é `atividade_aplicada.imprimir`, o
      pela recusa, inteira e sem mudança**.
    - Com `semProposta`, a resposta é `{ tipo: 'texto', texto: RECUSA_QUE_APONTA_O_CARTAO, citacoes: [] }`: a recusa, um
      espaço e "A rubrica se monta na ferramenta Rubrica, em Ferramentas ou no menu “Ferramenta” da caixa de pedido."
+     Como a palavra de rubrica é lida só na mensagem de agora, pela tela esse caminho quase não se alcança: o botão
+     "Só conversar" manda a mensagem "Só conversar", e o pedido anterior que a D55 recusa recebe a recusa pura (o aviso
+     do cartão já veio no turno da proposta que o professor recusou). `RECUSA_QUE_APONTA_O_CARTAO` cobre a chamada à API
+     com `resposta: 'so_conversar'` e mensagem que fala de rubrica. Os dois caminhos estão em `numeros.test.ts` (Arquiteto,
+     15/12, item da 14.0 no `TODO.md`).
    - Nenhuma palavra da mensagem vai na resposta nem na proposta. O cartão abre vazio, como na rota, e o enunciado que o
      professor escrever lá passa pela regra de entrada do cartão (§7b).
 
@@ -222,8 +227,9 @@ matriz não ganha célula: `discursivas.pdf` é `atividade_aplicada.imprimir`, o
 
    O que muda nos testes:
    - Os casos que hoje fixam `{ tipo: 'texto', texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO }` para uma mensagem com
-     palavra de rubrica passam a fixar a proposta. Estão em `numeros.test.ts`, `assistente.int.test.ts` e
-     `llm-gateway.test.ts`.
+     palavra de rubrica passam a fixar a proposta. Estão em `numeros.test.ts` e `assistente.int.test.ts`.
+     O `llm-gateway.test.ts` não muda: os casos dele que citam a recusa são da `reservaQuandoInvalida`, que segue recusa
+     pura (divergência registrada no `14_task.md`; Arquiteto, 15/12).
    - A contagem de barradas da avaliação (`marcarAsBarradas`, `saidaRecusa`) conta como recusa o texto que começa pela
      recusa.
    - A 14.2b passa a contar a recusa **sem** o cartão.
