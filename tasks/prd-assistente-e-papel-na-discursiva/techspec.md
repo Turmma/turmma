@@ -418,7 +418,7 @@ Estados, erros, textos desmentidos e leitores: `cenarios.md` §6.
 - **Aplicar:** no papel, sem "Correção cega" (com o porquê) e "Imprimir a rubrica na folha das discursivas".
 - **Prova no papel:** "Imprimir as discursivas"; sem objetiva, "Marcar presente"; encerrada, a tela nova "Lançar as
   discursivas", por aluno, aberta da lista e do "Faltam N discursivas" do Aprovar.
-- **Aluno:** "Sua resposta está na folha que você entregou.".
+- **Aluno:** "Sua resposta está na folha que você entregou.". O cartão do fim da prova no papel soma ao rótulo a contagem das discursivas, no mesmo título ("Prova no papel · 24/11 · 2 discursivas", "… · 1 redação"), sem linha nova: uma linha a mais fazia a página rolar a 1366 × 768. Sem discursiva, o rótulo de sempre, e nunca "0 de 0" (13.0).
 
 ## 11. Desvios das regras
 

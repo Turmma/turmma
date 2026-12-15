@@ -276,9 +276,9 @@ export class ProfessoraApiClient {
   }
 
   /** Lança pela folha a discursiva `numero` do aluno, como "Lançar as discursivas" (assistente-e-papel-na-discursiva): o nível de cada critério, ou nulo na em branco. */
-  async lancarDiscursivaDe(atividadeAplicadaId: string, nome: string, numero: number, niveis: readonly number[] | null): Promise<void> {
+  async lancarDiscursivaDe(atividadeAplicadaId: string, nome: string, numero: number, niveis: readonly number[] | null, devolutiva: string | null = null): Promise<void> {
     const alunoId = await this.#alunoDasFolhas(atividadeAplicadaId, nome)
-    await this.chamar('PUT', `/v1/atividades-aplicadas/${atividadeAplicadaId}/papel/alunos/${alunoId}/discursivas/${String(numero)}`, { niveis, devolutiva: null })
+    await this.chamar('PUT', `/v1/atividades-aplicadas/${atividadeAplicadaId}/papel/alunos/${alunoId}/discursivas/${String(numero)}`, { niveis, devolutiva })
   }
 
   /** Encerra, abre os destaques e aprova o lote: é daí que o aluno alcança o diagnóstico. */

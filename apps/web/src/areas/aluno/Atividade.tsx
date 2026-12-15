@@ -47,13 +47,13 @@ import {
   resultadoNaTela,
   ROTULO_DA_ANULADA,
   ROTULO_DE_VOLTAR_AS_TAREFAS,
-  rotuloDaProvaNoPapel,
   rotuloNoMapa,
   hasResumoDeAcerto,
   textoDasEmBranco,
   textoDasRespondidas,
   textoDoAcerto,
   textoDoEnvioQueFalhou,
+  tituloDoCartaoDoPapel,
   TEXTO_DA_MARCA,
   TEXTO_DO_PAPEL_JA_CORRIGIDO,
   TEXTO_DE_SAIR_DA_PROVA,
@@ -476,8 +476,9 @@ function CartaoDoFim({ prova, porta, estadoDaFila, textos }: Omit<PropsDoFim, 'e
   const noPapel = porta.modo === 'papel_foto'
   const contagem = countRespostas(prova, { ...estadoDaFila, pendentes: [] }, contagemDosTextos(prova.discursivas, textos))
   const perdidas = [avisoDeEscolhasPerdidas(estadoDaFila, (numero) => posicaoDaQuestao(prova, numero)), avisoDeTextosPerdidos(textos)].filter((aviso) => aviso !== undefined).join(' ') || undefined
+  const titulo = noPapel ? tituloDoCartaoDoPapel(porta.janela, prova.discursivas ?? []) : prova.enviadaEm === null ? 'Quem dá a aula encerrou esta atividade' : 'Atividade enviada'
   return (
-    <Card titulo={noPapel ? rotuloDaProvaNoPapel(porta.janela) : prova.enviadaEm === null ? 'Quem dá a aula encerrou esta atividade' : 'Atividade enviada'} className="flex flex-col gap-2">
+    <Card titulo={titulo} className="flex flex-col gap-2">
       {noPapel ? (
         <p className="break-words text-apoio">{TEXTO_DO_PAPEL_JA_CORRIGIDO}</p>
       ) : (

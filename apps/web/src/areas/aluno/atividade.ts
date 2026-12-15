@@ -250,6 +250,23 @@ export function textoDeQuemCorrigiu(corrigidaPor: Pick<NonNullable<NonNullable<D
 /** O que a resposta em branco diz no lugar do texto e da rubrica: o fato, sem rubrica vazia (RF17). */
 export const FALA_DA_DISCURSIVA_EM_BRANCO = 'Você não respondeu esta questão.'
 
+/**
+ * A resposta da prova no papel: o texto do aluno **não entra no sistema** (assistente-e-papel-na-discursiva; RF5), então `texto` vem nulo e a tela diz onde a resposta está. Nulo não é vazio: o `texto: ''` da prova online é um texto que
+ * o aluno não escreveu, e esse caso segue como era.
+ */
+export const FALA_DA_RESPOSTA_NA_FOLHA = 'Sua resposta está na folha que você entregou.'
+
+/**
+ * O título do cartão do fim da prova no papel: o rótulo de sempre ("Prova no papel · 24/11") e, quando a prova tem discursiva, a contagem no mesmo título ("Prova no papel · 24/11 · 2 discursivas", "… · 1 redação"), que não ocupa
+ * linha nova (a 1366 × 768 a página não rola). Sem discursiva, o rótulo sozinho: a prova só de objetivas não ganha o sufixo, e a tela nunca diz "0 de 0".
+ */
+export function tituloDoCartaoDoPapel(janela: Parameters<typeof rotuloDaProvaNoPapel>[0], discursivas: readonly Pick<DiscursivaDoDiagnostico, 'formato'>[]): string {
+  const rotulo = rotuloDaProvaNoPapel(janela)
+  if (discursivas.length === 0) return rotulo
+  const soRedacao = discursivas.length === 1 && discursivas[0]?.formato === 'redacao'
+  return `${rotulo} · ${soRedacao ? '1 redação' : formatQuantity(discursivas.length, 'discursiva', 'discursivas')}`
+}
+
 /** O título do item no resultado: "Redação", ou "Discursiva 4" (o número que o aluno viu no mapa, depois das objetivas). */
 export function tituloDaDiscursiva(discursiva: Pick<DiscursivaDoDiagnostico, 'formato' | 'numero'>): string {
   return discursiva.formato === 'redacao' ? 'Redação' : `Discursiva ${String(discursiva.numero)}`

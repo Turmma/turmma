@@ -10,6 +10,7 @@ import {
   comemoracaoNaTela,
   countRespostas,
   FALA_DA_ENTREGA,
+  FALA_DA_RESPOSTA_NA_FOLHA,
   faseDaAtividade,
   impedimentoDoEnvio,
   letraDaAlternativa,
@@ -35,6 +36,7 @@ import {
   textoDoEnvioQueFalhou,
   textoDoErroDaProva,
   textoDoRelogio,
+  tituloDoCartaoDoPapel,
   TEXTO_DA_MARCA,
   TEXTO_DE_AGUARDE,
   TEXTO_DE_ERRO_AO_ABRIR_A_PROVA,
@@ -374,6 +376,23 @@ describe('a prova no papel na tela do aluno (prova-no-papel, 18.0; RF17)', () =>
     expect(TEXTO_DA_PROVA_NO_PAPEL).toBe('Esta prova é feita no papel. Não há o que responder aqui.')
     expect(TEXTO_DA_ESPERA_DO_PAPEL).toBe('Se você fez a prova, o resultado aparece aqui depois que quem dá a aula aprovar a correção.')
     expect(`${TEXTO_DA_PROVA_NO_PAPEL} ${TEXTO_DA_ESPERA_DO_PAPEL}`).not.toMatch(/na sala/)
+  })
+})
+
+describe('a discursiva da prova no papel na tela do aluno (assistente-e-papel-na-discursiva, 13.0; RF5)', () => {
+  it('a frase da folha é a do cenário, e é a do texto que não entrou no sistema', () => {
+    expect(FALA_DA_RESPOSTA_NA_FOLHA).toBe('Sua resposta está na folha que você entregou.')
+  })
+
+  it('o título do cartão do fim conta as discursivas da prova no mesmo título, com o singular; sem discursiva, é o rótulo de sempre (e nunca "0 de 0")', () => {
+    const janela = { abreEm: '2026-11-24T13:00:00.000Z' }
+    expect(tituloDoCartaoDoPapel(janela, [{ formato: 'discursiva' }, { formato: 'discursiva' }])).toBe('Prova no papel · 24/11 · 2 discursivas')
+    expect(tituloDoCartaoDoPapel(janela, [{ formato: 'discursiva' }])).toBe('Prova no papel · 24/11 · 1 discursiva')
+    expect(tituloDoCartaoDoPapel(janela, [{ formato: 'redacao' }])).toBe('Prova no papel · 24/11 · 1 redação')
+    // A redação com outra discursiva é uma prova de duas discursivas: a contagem não separa a redação.
+    expect(tituloDoCartaoDoPapel(janela, [{ formato: 'redacao' }, { formato: 'discursiva' }])).toBe('Prova no papel · 24/11 · 2 discursivas')
+    expect(tituloDoCartaoDoPapel(janela, [])).toBe('Prova no papel · 24/11')
+    expect(tituloDoCartaoDoPapel(null, [{ formato: 'discursiva' }, { formato: 'discursiva' }])).toBe('Prova no papel · 2 discursivas')
   })
 })
 

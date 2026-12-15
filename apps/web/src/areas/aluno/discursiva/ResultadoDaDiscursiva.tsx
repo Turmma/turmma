@@ -1,7 +1,7 @@
 import type { DiscursivaDoDiagnostico } from '@educa/shared'
 import { MEDIA_LG, useMediaQuery } from '../../../components/ui/media-query'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
-import { FALA_DA_DISCURSIVA_EM_BRANCO, nivelMarcadoNoCriterio, textoDeQuemCorrigiu, tituloDaDiscursiva, tituloDasDiscursivas } from '../atividade'
+import { FALA_DA_DISCURSIVA_EM_BRANCO, FALA_DA_RESPOSTA_NA_FOLHA, nivelMarcadoNoCriterio, textoDeQuemCorrigiu, tituloDaDiscursiva, tituloDasDiscursivas } from '../atividade'
 
 /**
  * Quanto cabe da lista das discursivas antes de ela rolar por dentro, a partir de 1024 px: a redação de 5.000 caracteres com a rubrica de 5 critérios de 6 níveis é longa, e a janela do Chromebook (1366 × 768) é a medida (RF17;
@@ -63,6 +63,26 @@ function Enunciado({ item }: { readonly item: DiscursivaDoDiagnostico }) {
   )
 }
 
+/**
+ * O que o aluno escreveu, ou onde está. No papel o texto não entra no sistema (`texto` nulo): a seção diz onde a resposta está, e não mostra um bloco de texto vazio. O `texto: ''` da prova online não é nulo, e segue como era.
+ * A em branco diz o fato nos dois casos.
+ */
+function RespostaDoAluno({ item }: { readonly item: DiscursivaDoDiagnostico }) {
+  const naFolha = item.texto === null
+  return (
+    <section aria-label={naFolha ? 'Sua resposta' : 'Seu texto'} className="flex min-w-0 flex-col gap-1">
+      <h5 className="text-sm font-semibold text-sutil">{naFolha ? 'Sua resposta' : 'Seu texto'}</h5>
+      {item.emBranco ? (
+        <p className="min-w-0 break-words text-apoio">{FALA_DA_DISCURSIVA_EM_BRANCO}</p>
+      ) : naFolha ? (
+        <p className="min-w-0 break-words text-tinta">{FALA_DA_RESPOSTA_NA_FOLHA}</p>
+      ) : (
+        <p className="min-w-0 leading-relaxed break-words whitespace-pre-wrap text-tinta">{item.texto}</p>
+      )}
+    </section>
+  )
+}
+
 /** Um item: o que o aluno escreveu, o nível marcado em cada critério, a devolutiva e **quem corrigiu**, a pessoa. Sem total, soma, média, percentual, selo de IA nem assinatura de função. */
 function Item({ item }: { readonly item: DiscursivaDoDiagnostico }) {
   const correcao = item.correcao
@@ -71,10 +91,7 @@ function Item({ item }: { readonly item: DiscursivaDoDiagnostico }) {
       <h4 className="min-w-0 text-base font-semibold break-words text-tinta">{tituloDaDiscursiva(item)}</h4>
       <Enunciado item={item} />
 
-      <section aria-label="Seu texto" className="flex min-w-0 flex-col gap-1">
-        <h5 className="text-sm font-semibold text-sutil">Seu texto</h5>
-        {item.emBranco ? <p className="min-w-0 break-words text-apoio">{FALA_DA_DISCURSIVA_EM_BRANCO}</p> : <p className="min-w-0 leading-relaxed break-words whitespace-pre-wrap text-tinta">{item.texto}</p>}
-      </section>
+      <RespostaDoAluno item={item} />
 
       {/* A rubrica só existe onde há nível marcado: a resposta em branco não tem o que marcar, e a rubrica sem marca seria uma rubrica vazia. */}
       {correcao?.niveis != null && <Rubrica item={item} />}

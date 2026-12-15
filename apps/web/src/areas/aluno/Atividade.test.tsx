@@ -997,7 +997,8 @@ describe('a prova no papel na tela do aluno (prova-no-papel, 18.0; RF17)', () =>
     expect(screen.queryByRole('button', { name: 'Começar' })).toBeNull()
     expect(screen.queryByText(/sair desta aba/i)).toBeNull()
     expect(screen.queryByText('Antes de começar')).toBeNull()
-    expect(screen.queryByText(/0 de 0/)).toBeNull()
+    // Nenhuma contagem "N de M" na porta: `queryByText` só olha o texto de um elemento, e a contagem que o número parte em dois não o casaria; o texto da página inteira não escapa.
+    expect(document.body.textContent).not.toMatch(/\d+ de \d+/)
     expect(screen.queryAllByRole('radio')).toHaveLength(0)
     expect(posts(rede)).toEqual([])
   })

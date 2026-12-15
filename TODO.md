@@ -282,6 +282,9 @@ O que trava o projeto e não se resolve programando. Vários têm prazo externo.
       correção própria antes da próxima spec de tela, com uma tarefa a entregar, o seed "respondeu 0 de 4" com "acertou 3 de 4" (C2)
       e a lista de Física com habilidade de Química (MN10) juntos: foi a falta da "Para fazer" nas fotos que escondeu o C1 e o C2 da
       validação da X4 (dono: Orquestrador)
+      **Acréscimo da assistente-e-papel-na-discursiva, 13.0 (`frontend-reviewer` 1ª, 15/12/2026):** semear também uma prova no papel
+      aprovada, com discursivas (uma com nível e devolutiva, uma em branco), para o Validador refotografar o resultado do aluno
+      (`/aluno/atividades/:id`); a Mesa não pôde fotografar essa tela na 1ª rodada, e as fotos da 13.0 são do Implementador (dono: Orquestrador, antes da validação da spec)
 - [ ] **(Telas do aluno, correção `2026-10-25-enunciado-nao-acompanha-a-letra`) Mais `text-[Npx]` na área do aluno** (`test-engineer`, 1ª):
       o mesmo defeito do enunciado, o tamanho em `px` que não acompanha a letra Grande ou Maior, está em `Toque.tsx:39`, `Aviso.tsx:54`,
       `ui/ai/AssinaturaIA.tsx:34`, `ui/onca/Onca.tsx:124`, `meus-dados/MeusDados.tsx:217` e `MenuDaPessoa.tsx:64`. Corrigir em
@@ -5903,6 +5906,10 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (assistente-e-papel-na-discursiva 12.0, `privacy-guardian` 1ª, 15/12/2026) **`folhasQueryOptions` (a lista com o nome dos alunos) sem `gcTime: 0`.** Muda o cache de uma lista que o painel da 11.0 também usa; avaliar com os dois leitores.
 - [ ] (assistente-e-papel-na-discursiva 12.0, `infra-guardian` 1ª, 15/12/2026) **Cada "Salvar e ir para o próximo aluno" relê `GET …/papel/folhas` inteiro.** Atualizar só a contagem do aluno salvo; a carga é pequena (uma professora por prova).
 - [ ] (assistente-e-papel-na-discursiva 12.0, `infra-guardian` 1ª, 15/12/2026) **Reler a leitura do aluno também no salvamento incerto (`isSalvamentoIncerto`) de `useSalvarLancamento`,** como o `useReverNoPapel` já faz; o `PUT` é idempotente antes da aprovação.
+
+## Da assistente-e-papel-na-discursiva, tarefa 13.0, fora dela
+
+- [ ] (assistente-e-papel-na-discursiva 13.0, `revisor-geral` 1ª, 15/12/2026) **`montarCenaDeDiscursivas` repete quase linha a linha o `montarCena`** em `e2e/aluno-prova-no-papel.spec.ts`: juntar as duas num `montarCena` com parâmetros (refatora duas funções de setup usadas em nove casos, sem mudar comportamento). Junto, `test-engineer` 2ª: a ausência de `[data-assinatura]` e `[data-selo-ia]` do caso do resultado vale para o resultado inteiro só porque `montarCenaDeDiscursivas` cria a prova com 0 objetivas; se a cena ganhar objetiva, restringir o seletor aos itens `[data-discursiva-corrigida]`. Dono: a tarefa futura que tocar `e2e/aluno-prova-no-papel.spec.ts`.
 
 ## Da correção 2026-12-15-explain-itens-da-semana, fora dela
 

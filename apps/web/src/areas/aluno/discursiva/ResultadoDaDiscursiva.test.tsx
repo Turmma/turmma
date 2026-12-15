@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
-import type { DiscursivaDoDiagnostico, MeuDiagnosticoResponse } from '@educa/shared'
+import { ErrorCode, MENSAGENS_DE_ERRO, type DiscursivaDoDiagnostico, type MeuDiagnosticoResponse } from '@educa/shared'
 import { cleanup, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
-import { setupScreen, fakeNetwork, renderScreen, type FakeNetwork } from '../../../__fixtures__/render-screen'
+import { setupScreen, fakeNetwork, renderScreen, type FakeNetwork, type FakeResponse } from '../../../__fixtures__/render-screen'
 import type { PortaDaProva } from '../../../api/atividades-do-aluno'
+import { TEXTO_DA_ESPERA_PELA_CORRECAO } from '../atividades'
 import Atividade from '../Atividade'
 
 /**
@@ -323,3 +325,173 @@ describe('o resultado da discursiva (15.0; RF17)', () => {
   })
 })
 
+/**
+ * O resultado da discursiva **na prova no papel** (assistente-e-papel-na-discursiva, 13.0; RF5; `cenarios.md` §6, "Resultado do aluno"): o texto do aluno não entra no sistema, e o `meu-diagnostico` manda `texto` nulo. A tela diz onde a resposta
+ * está, mostra o nível e a devolutiva que a professora lançou e a aprovação do lote deixou valer, e nunca "0 de 0". A rede é falsa; o cliente de consultas e a tela são os de verdade.
+ */
+const JANELA_DO_PAPEL = { abreEm: '2026-11-24T13:00:00.000Z', fechaEm: '2026-11-24T14:40:00.000Z' }
+const PORTA_DO_PAPEL: PortaDaProva = { comecou: true, modo: 'papel_foto', janela: JANELA_DO_PAPEL }
+const FOLHA = 'Sua resposta está na folha que você entregou.'
+
+/** Uma discursiva na prova que o aluno lê: o texto vazio e sem `sequencia`, porque nada foi escrito na tela. */
+const discursivaDaProva = (numero: number, formato: 'discursiva' | 'redacao' = 'discursiva') => ({ numero, formato, enunciado: `Enunciado ${String(numero)}`, limiteDeCaracteres: 3000, texto: '', sequencia: null })
+
+/** `GET prova` do papel com o lote aprovado: sem `enviadaEm`, com o envio `papel` e as discursivas da prova (que a tela do fim conta). */
+function provaDoPapel(id: string, objetivas: number, discursivasDaProvaDoAluno: readonly ReturnType<typeof discursivaDaProva>[] | undefined) {
+  // Sem discursiva a prova não traz o campo (o contrato o dá por ausente), e não uma lista vazia.
+  const { discursivas: _vazia, ...semDiscursivas } = prova(id, objetivas)
+  return { ...semDiscursivas, modo: 'papel_foto', janela: JANELA_DO_PAPEL, avaliativa: true, estado: 'encerrada', ...(discursivasDaProvaDoAluno === undefined ? {} : { discursivas: [...discursivasDaProvaDoAluno] }), enviadaEm: null, tempo: { limiteEm: null, agora: '2026-11-24T15:00:00.000Z', envio: 'papel' } }
+}
+
+/** Abre a atividade do papel, com o diagnóstico que o servidor mandar (a resposta pronta, ou uma função para mudar entre uma chamada e outra). */
+function abrirNoPapel(id: string, objetivas: number, discursivasDaProvaDoAluno: readonly ReturnType<typeof discursivaDaProva>[] | undefined, diagnostico?: FakeResponse | (() => FakeResponse)): FakeNetwork {
+  const rede = fakeNetwork()
+  rede.responderPor(`/v1/atividades-aplicadas/${id}/prova`, { status: 200, corpo: provaDoPapel(id, objetivas, discursivasDaProvaDoAluno) })
+  if (diagnostico !== undefined) rede.responderPor(`/v1/atividades-aplicadas/${id}/meu-diagnostico`, diagnostico)
+  const localizacao = memoryLocation({ path: `/aluno/atividades/${id}` })
+  renderScreen(
+    <Router hook={localizacao.hook}>
+      <Atividade atividadeAplicadaId={id} porta={PORTA_DO_PAPEL} />
+    </Router>,
+  )
+  return rede
+}
+
+const noPapel = (id: string, discursivas: readonly DiscursivaDoDiagnostico[]): FakeResponse => ({ status: 200, corpo: diagnosticoSoDeDiscursivas(id, discursivas) })
+const respostaDeErro = (status: number, codigo: string): FakeResponse => ({ status, corpo: { erro: { codigo, mensagem: 'x', requisicaoId: '0197a1c0-0000-7000-8000-00000000aaaa' } } })
+
+describe('o resultado da discursiva no papel (13.0; RF5)', () => {
+  it('com o texto nulo: "Sua resposta está na folha que você entregou." no lugar do texto, a rubrica com o nível marcado, a devolutiva e quem corrigiu; sem bloco de texto vazio', async () => {
+    const id = idDaAtividade(100)
+    abrirNoPapel(id, 0, [discursivaDaProva(1)], noPapel(id, [discursiva({ numero: 1, texto: null })]))
+    const secao = await secaoDaDiscursiva()
+
+    const resposta = within(secao).getByRole('region', { name: 'Sua resposta' })
+    expect(within(resposta).getByRole('heading', { name: 'Sua resposta' })).toBeTruthy()
+    // A frase é o único conteúdo da seção: nenhum parágrafo de texto do aluno, vazio ou não.
+    expect([...resposta.querySelectorAll('p')].map((paragrafo) => paragrafo.textContent)).toEqual([FOLHA])
+    expect(within(secao).queryByRole('region', { name: 'Seu texto' })).toBeNull()
+    expect(secao.querySelectorAll('[data-nivel="marcado"]')).toHaveLength(2)
+    expect(within(secao).getByText('Boa explicação, falta o exemplo.')).toBeTruthy()
+    expect(within(secao).getByText('Corrigida por Camila Souza sintética')).toBeTruthy()
+    expect(secao.querySelectorAll('[data-discursiva-corrigida="corrigida"]')).toHaveLength(1)
+  })
+
+  it('o texto vazio não é o nulo: a prova online com `texto: ""` não ganha a frase da folha, e a seção segue "Seu texto"', async () => {
+    abrir(idDaAtividade(101), 0, diagnosticoSoDeDiscursivas(idDaAtividade(101), [discursiva({ texto: '' })]))
+    const secao = await secaoDaDiscursiva()
+
+    expect(within(secao).getByRole('region', { name: 'Seu texto' })).toBeTruthy()
+    expect(within(secao).getByRole('heading', { name: 'Seu texto' })).toBeTruthy()
+    expect(within(secao).queryByRole('region', { name: 'Sua resposta' })).toBeNull()
+    expect(within(secao).queryByRole('heading', { name: 'Sua resposta' })).toBeNull()
+    expect(secao.textContent).not.toContain('na folha')
+  })
+
+  it('a em branco diz "Você não respondeu esta questão." e não a frase da folha, sem rubrica, e leva a devolutiva se houver', async () => {
+    const id = idDaAtividade(102)
+    abrirNoPapel(id, 0, [discursivaDaProva(1)], noPapel(id, [discursiva({ numero: 1, texto: null, emBranco: true, correcao: { niveis: null, devolutiva: 'Você não chegou a escrever; vamos conversar.', corrigidaPor: { nome: 'Camila Souza sintética' } } })]))
+    const secao = await secaoDaDiscursiva()
+
+    const resposta = within(secao).getByRole('region', { name: 'Sua resposta' })
+    expect([...resposta.querySelectorAll('p')].map((paragrafo) => paragrafo.textContent)).toEqual(['Você não respondeu esta questão.'])
+    expect(secao.textContent).not.toContain('na folha')
+    expect(within(secao).queryByRole('region', { name: 'Rubrica' })).toBeNull()
+    expect(within(secao).getByText('Você não chegou a escrever; vamos conversar.')).toBeTruthy()
+    expect(secao.querySelectorAll('[data-discursiva-corrigida="em_branco"]')).toHaveLength(1)
+  })
+
+  it('o nível sem devolutiva mostra só o nível: nenhuma devolutiva inventada', async () => {
+    const id = idDaAtividade(103)
+    abrirNoPapel(id, 0, [discursivaDaProva(1)], noPapel(id, [discursiva({ numero: 1, texto: null, correcao: { niveis: [0, 2], devolutiva: null, corrigidaPor: { nome: 'Camila Souza sintética' } } })]))
+    const secao = await secaoDaDiscursiva()
+
+    expect(secao.querySelectorAll('[data-nivel="marcado"]')).toHaveLength(2)
+    expect(within(secao).queryByRole('region', { name: 'Devolutiva' })).toBeNull()
+    expect(within(secao).getByText(FOLHA)).toBeTruthy()
+  })
+
+  it('a versão que a API não manda (a pendente, a reaberta e ainda não aprovada) não aparece: só a frase da folha, sem rubrica, devolutiva nem "Corrigida por"', async () => {
+    const id = idDaAtividade(104)
+    abrirNoPapel(id, 0, [discursivaDaProva(1)], noPapel(id, [discursiva({ numero: 1, texto: null, correcao: null })]))
+    const secao = await secaoDaDiscursiva()
+
+    expect(within(secao).getByText(FOLHA)).toBeTruthy()
+    expect(secao.querySelectorAll('[data-nivel]')).toHaveLength(0)
+    expect(within(secao).queryByRole('region', { name: 'Rubrica' })).toBeNull()
+    expect(within(secao).queryByRole('region', { name: 'Devolutiva' })).toBeNull()
+    expect(secao.textContent).not.toContain('Corrigida por')
+  })
+
+  it('só de discursivas, o diagnóstico tem total zero e a tela não diz "0 de 0", resumo, assinatura da IA nem vocabulário de nota; o título do cartão do fim conta as discursivas e não há "Você respondeu"', async () => {
+    const id = idDaAtividade(105)
+    abrirNoPapel(id, 0, [discursivaDaProva(1), discursivaDaProva(2)], noPapel(id, [discursiva({ numero: 1, texto: null }), discursiva({ numero: 2, texto: null, correcao: { niveis: [1, 1], devolutiva: null, corrigidaPor: { nome: 'Camila Souza sintética' } } })]))
+    const tela = await resultado()
+    await secaoDaDiscursiva()
+
+    expect(await screen.findByRole('heading', { name: 'Prova no papel · 24/11 · 2 discursivas' })).toBeTruthy()
+    for (const texto of [tela.textContent ?? '', document.body.textContent ?? '']) {
+      expect(texto).not.toContain('0 de 0')
+      expect(texto).not.toContain('Você acertou')
+      expect(texto).not.toContain('Você respondeu')
+      expect(texto).not.toContain('Enviada em')
+      expect(texto).not.toMatch(VOCABULARIO_DE_NOTA)
+    }
+    expect(tela.querySelector('[data-assinatura]')).toBeNull()
+    expect(tela.querySelector('[data-correcao-de-objetiva]')).toBeNull()
+  })
+
+  it('uma redação só diz "1 redação" no título do cartão; a prova só de objetivas no papel fica com o rótulo de sempre', async () => {
+    const id = idDaAtividade(106)
+    abrirNoPapel(id, 0, [discursivaDaProva(1, 'redacao')], noPapel(id, [redacao({ texto: null })]))
+    await secaoDaDiscursiva()
+    expect(screen.getByRole('heading', { name: 'Prova no papel · 24/11 · 1 redação' })).toBeTruthy()
+    cleanup()
+
+    const soObjetivas = idDaAtividade(107)
+    const { discursivas: _fora, ...semDiscursivas } = diagnosticoMisto(soObjetivas, [])
+    abrirNoPapel(soObjetivas, 1, undefined, { status: 200, corpo: semDiscursivas })
+    await resultado()
+    // O cartão do fim só diz o que é do papel: o rótulo sem sufixo e a frase de sempre, e nenhum parágrafo a mais.
+    const cartao = screen.getByRole('heading', { name: 'Prova no papel · 24/11' }).closest('section')
+    expect([...(cartao?.querySelectorAll('p') ?? [])].map((paragrafo) => paragrafo.textContent)).toEqual(['Você fez esta prova no papel. Não dá mais para mudar as respostas.'])
+    expect(document.body.textContent).not.toMatch(/discursiva|redação/i)
+  })
+
+  it('a mista no papel: a objetiva segue com a assinatura e "Você acertou", e a discursiva diz que a resposta está na folha', async () => {
+    const id = idDaAtividade(108)
+    abrirNoPapel(id, 1, [discursivaDaProva(2)], { status: 200, corpo: diagnosticoMisto(id, [discursiva({ texto: null })]) })
+    const tela = await resultado()
+    const secao = await secaoDaDiscursiva()
+
+    expect(tela.textContent).toContain('Você acertou 1 de 1 questão.')
+    expect(within(secao).getByText(FOLHA)).toBeTruthy()
+    expect(tela.querySelector('[data-correcao-de-objetiva]')?.textContent).not.toContain('na folha')
+    expect(screen.getByRole('heading', { name: 'Prova no papel · 24/11 · 1 discursiva' })).toBeTruthy()
+  })
+
+  it('carregando, aguardando a aprovação e erro: cada um diz o próximo passo, sem código, e "Tentar de novo" traz o resultado', async () => {
+    const usuario = userEvent.setup()
+    const id = idDaAtividade(109)
+    const rede = abrirNoPapel(id, 0, [discursivaDaProva(1)])
+    const segurada = rede.segurar()
+    expect(await screen.findByText('Procurando o resultado…')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Seu resultado' })).toBeNull()
+    segurada.liberar(respostaDeErro(404, ErrorCode.NAO_ENCONTRADO))
+    expect((await screen.findByText(new RegExp(TEXTO_DA_ESPERA_PELA_CORRECAO))).textContent).toContain('O resultado aparece aqui depois que ela aprovar.')
+    expect(screen.queryByRole('region', { name: 'Seu resultado' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull()
+    cleanup()
+
+    const outro = idDaAtividade(110)
+    let tentativas = 0
+    // Limite excedido não é repetido sozinho: o erro aparece na hora.
+    abrirNoPapel(outro, 0, [discursivaDaProva(1)], () => (++tentativas === 1 ? respostaDeErro(429, ErrorCode.LIMITE_EXCEDIDO) : noPapel(outro, [discursiva({ numero: 1, texto: null })])))
+    expect((await screen.findByRole('alert')).textContent).toBe(MENSAGENS_DE_ERRO.LIMITE_EXCEDIDO)
+    expect(document.body.textContent).not.toMatch(/429|LIMITE_EXCEDIDO/)
+    await usuario.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    await secaoDaDiscursiva()
+    expect(screen.getByText(FOLHA)).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})

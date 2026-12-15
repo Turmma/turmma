@@ -88,10 +88,10 @@
   - [ ] 12.4 `docs/interface.md`; o roteiro da demonstração conferido contra `e2e/roteiro-da-demonstracao.spec.ts`
   - [ ] 12.5 Testes
 
-- [ ] **13.0 — Tela do aluno: o resultado da discursiva no papel**
-  - [ ] 13.1 O resultado com `texto` nulo, o nível, a devolutiva; em branco; nenhum "0 de 0"
-  - [ ] 13.2 `docs/interface.md`
-  - [ ] 13.3 Testes
+- [x] **13.0 — Tela do aluno: o resultado da discursiva no papel**
+  - [x] 13.1 O resultado com `texto` nulo, o nível, a devolutiva; em branco; nenhum "0 de 0"
+  - [x] 13.2 `docs/interface.md`
+  - [x] 13.3 Testes
 
 - [ ] **14.0 — Amostras da rubrica do cartão e da discursiva com página, no Ollama local**
   - [ ] 14.1 As duas amostras, escritas por um subagente em contexto limpo e revisadas pelo `pedagogia-reviewer`
