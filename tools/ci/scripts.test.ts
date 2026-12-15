@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { parseEnv } from 'node:util'
@@ -13,7 +13,7 @@ import {
 } from './etapas-de-guarda.ts'
 import { raizRepositorio, type Etapa } from './executar.ts'
 
-// Os scripts reais da esteira, com `npm`, `npx` e `docker` trocados por imitações que só
+// Os scripts reais da esteira, com `npm`, `npx`, `docker` e `sudo` trocados por imitações que só
 // registram a chamada. Prova que cada `ci:*` roda o teste, não engole a falha e derruba o
 // ambiente, sem subir compose nem rodar a suíte de verdade.
 
@@ -26,18 +26,62 @@ afterEach(() => {
 interface Execucao {
   codigo: number | null
   chamadas: string[]
+  /** O que o script escreveu no log do job. */
+  saida: string
 }
+
+/**
+ * O `sudo` de imitação nunca roda nada como está: só com uma pasta de imitação no lugar da do apt, e é nela que o
+ * comando mexe. Sem a pasta, registra e sai.
+ */
+const SUDO_NA_PASTA_DE_IMITACAO = [
+  '[ -n "$IMITACAO_APT" ] || exit 0',
+  'for argumento do',
+  '  shift',
+  '  [ "$argumento" = /etc/apt/sources.list.d ] && argumento="$IMITACAO_APT"',
+  '  set -- "$@" "$argumento"',
+  'done',
+  'exec "$@"',
+]
+
+/**
+ * O `apt-get update` do `--with-deps` cai inteiro quando um repositório de terceiro responde 403 (execução 49281450555):
+ * o `npx` de imitação sai com 100 enquanto a pasta do apt tiver algum arquivo além do do Ubuntu.
+ */
+const INSTALACAO_QUE_LE_O_APT = [
+  'case "$linha" in *"playwright install --with-deps"*)',
+  '  [ -n "$IMITACAO_APT" ] && [ "$(ls -A "$IMITACAO_APT")" != ubuntu.sources ] && exit 100 ;;',
+  'esac',
+]
+
+/** O que cada imitação faz além de registrar e de falhar quando pedem. */
+const A_MAIS_DA_IMITACAO: Record<string, string[]> = { sudo: SUDO_NA_PASTA_DE_IMITACAO, npx: INSTALACAO_QUE_LE_O_APT }
+
+/**
+ * A máquina em que o script acha que está, escrita aqui e não herdada: a esteira roda este teste com
+ * `GITHUB_ACTIONS=true`, e quem desenvolve sem. `IMITACAO_APT` é a pasta que o `sudo` de imitação usa no lugar da do apt.
+ *
+ * É o padrão de propósito: todo caso roda o script como a esteira o roda, com a etapa do apt. Nos que não passam a pasta, a
+ * chamada de `sudo` fica registrada e não faz nada, e eles não a conferem.
+ */
+const NO_RUNNER = { GITHUB_ACTIONS: 'true', IMITACAO_APT: '' }
 
 /**
  * `ambienteDeTeste` é o `EDUCA_AMBIENTE_TESTE` do script. O padrão é o 0, o da esteira, escrito aqui e não herdado:
  * é dele que as linhas afirmadas abaixo falam, e o checkout que roda este teste pode estar noutro número
  * (`.processo/ambiente`).
  */
-function rodarScript(script: string, falharQuandoContem: string | null, argumentos: string[] = [], ambienteDeTeste = '0'): Execucao {
+function rodarScript(
+  script: string,
+  falharQuandoContem: string | null,
+  argumentos: string[] = [],
+  ambienteDeTeste = '0',
+  maquina: typeof NO_RUNNER = NO_RUNNER,
+): Execucao {
   const diretorio = mkdtempSync(join(tmpdir(), 'educa-esteira-'))
   diretorios.push(diretorio)
   const registro = join(diretorio, 'chamadas.log')
-  for (const comando of ['npm', 'npx', 'docker']) {
+  for (const comando of ['npm', 'npx', 'docker', 'sudo']) {
     const imitacao = join(diretorio, comando)
     writeFileSync(
       imitacao,
@@ -46,6 +90,7 @@ function rodarScript(script: string, falharQuandoContem: string | null, argument
         `linha="${comando} $*"`,
         'echo "$linha" >> "$IMITACAO_REGISTRO"',
         'case "$linha" in *"$IMITACAO_FALHAR"*) [ -n "$IMITACAO_FALHAR" ] && exit 1 ;; esac',
+        ...(A_MAIS_DA_IMITACAO[comando] ?? []),
         'exit 0',
         '',
       ].join('\n'),
@@ -59,13 +104,14 @@ function rodarScript(script: string, falharQuandoContem: string | null, argument
     env: {
       ...process.env,
       CI: 'true',
+      ...maquina,
       EDUCA_AMBIENTE_TESTE: ambienteDeTeste,
       PATH: `${diretorio}${delimiter}${process.env['PATH'] ?? ''}`,
       IMITACAO_REGISTRO: registro,
       IMITACAO_FALHAR: falharQuandoContem ?? '',
     },
   })
-  return { codigo: resultado.status, chamadas: readFileSync(registro, 'utf8').trim().split('\n').filter(Boolean) }
+  return { codigo: resultado.status, chamadas: readFileSync(registro, 'utf8').trim().split('\n').filter(Boolean), saida: resultado.stdout }
 }
 
 /** A linha que o `npm`, o `npx` ou o `docker` de imitação registra para a etapa. */
@@ -300,6 +346,41 @@ describe('scripts ci:* reais', () => {
     const malformada = rodarScript('e2e.ts', null, ['--shard=5/4'])
     expect(malformada.codigo).not.toBe(0)
     expect(malformada.chamadas).toEqual([])
+  })
+
+  /** A `sources.list.d` da imagem do runner: a do Ubuntu e as de terceiro, inclusive a de atalho. */
+  function pastaDoAptDoRunner(): string {
+    const pasta = mkdtempSync(join(tmpdir(), 'educa-apt-'))
+    diretorios.push(pasta)
+    for (const arquivo of ['ubuntu.sources', 'microsoft-prod.list', 'azure-cli.sources']) writeFileSync(join(pasta, arquivo), '')
+    symlinkSync(join(pasta, 'ubuntu.sources'), join(pasta, 'terceiro-por-atalho.list'))
+    return pasta
+  }
+
+  it('ci:e2e no runner do GitHub instala o navegador com o repositório da Microsoft fora do ar: só o do Ubuntu fica no apt', () => {
+    const pastaDoApt = pastaDoAptDoRunner()
+    const fatia = rodarScript('e2e.ts', null, ['--shard=2/13'], '0', { ...NO_RUNNER, IMITACAO_APT: pastaDoApt })
+    expect(fatia.codigo).toBe(0)
+    expect(readdirSync(pastaDoApt)).toEqual(['ubuntu.sources'])
+    // E o log do job diz o que saiu: é o que se lê quando o apt volta a falhar.
+    expect(fatia.saida).toContain('microsoft-prod.list')
+    // O que o e2e prova não muda: as dependências do sistema (as fontes, entre elas) seguem instaladas.
+    expect(fatia.chamadas).toContain('npx playwright install --with-deps chromium')
+    expect(fatia.chamadas).toContain('npx playwright test --shard=2/13')
+  })
+
+  it('ci:e2e sai vermelho quando não consegue tirar os repositórios, e não segue para o navegador', () => {
+    const vermelho = rodarScript('e2e.ts', 'sudo find', [], '0', { ...NO_RUNNER, IMITACAO_APT: pastaDoAptDoRunner() })
+    expect(vermelho.codigo).not.toBe(0)
+    expect(indiceDe(vermelho.chamadas, 'playwright install')).toBe(-1)
+  })
+
+  it('fora do runner do GitHub, mesmo com CI=true, ci:e2e não usa sudo nem mexe no apt de quem desenvolve', () => {
+    const pastaDoApt = pastaDoAptDoRunner()
+    const naMaquina = rodarScript('e2e.ts', null, [], '0', { GITHUB_ACTIONS: '', IMITACAO_APT: pastaDoApt })
+    expect(naMaquina.chamadas).toContain('npx playwright install --with-deps chromium')
+    expect(naMaquina.chamadas.some((chamada) => chamada.startsWith('sudo'))).toBe(false)
+    expect(readdirSync(pastaDoApt)).toHaveLength(4)
   })
 
   it('test:e2e mantém o ambiente de pé para o desenvolvedor, mas não esconde a falha', () => {

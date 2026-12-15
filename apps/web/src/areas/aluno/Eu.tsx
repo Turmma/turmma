@@ -5,7 +5,7 @@ import { useContext, useState } from 'react'
 import { ApiError } from '../../api/client'
 import { minhaTurmaQueryOptions } from '../../api/minha-turma'
 import { ALUNO_ROUTES } from '../../paths'
-import { LoadingState, ErrorState } from '../../components/states'
+import { ErrorState } from '../../components/states'
 import { SignOutContext } from '../../components/sign-out-context'
 import { IconTile } from '../../components/ui/IconTile'
 import { ListItem } from '../../components/ui/ListItem'
@@ -81,7 +81,7 @@ function LinhasDaConta({ aoAbrirAjustes }: { readonly aoAbrirAjustes: () => void
  * como no mockup 2.5, "Como estou indo" (`ComoEstouIndo`, com os quatro estados dele) e as linhas **Privacidade**, **Ajustes** (o diálogo com a aparência e o tamanho da letra, que só grava ao escolher), **Rever a introdução** (9.0; RF9, RF17: o mesmo endereço da primeira entrada, e revendo todo passo fecha) e **Sair**. Sem colegas, sem professor, sem matrícula (regra 50, item 9): o contrato de
  * `GET /v1/minha-turma` não traz nada disso, e a tela não tem de onde tirar.
  *
- * **A página cabe em 1366 × 768** com duas tarefas corrigidas (RF20): as quatro linhas da conta ficam em grade 2 × 2 a partir de 1024 px
+ * **A página cabe em 1366 × 768** com duas tarefas corrigidas, também com a "Conta da escola" de um provedor (RF20): as quatro linhas da conta ficam em grade 2 × 2 a partir de 1024 px
  * e em uma coluna abaixo disso. Os estados da turma são carregando, com dado, o erro com "Tentar de novo" (queda de rede não é logout, regra 80, item 6)
  * e, à parte, o aluno sem turma no ano, que não é erro de ninguém e diz o que fazer. **As linhas existem em todos os
  * estados**: o "Sair" nunca depende de a leitura da turma ter dado certo (D59).
@@ -96,28 +96,32 @@ export default function Eu() {
   const [ajustesAbertos, definirAjustesAbertos] = useState(false)
 
   function avisoDaTurma() {
-    if (minhaTurma.isPending) return <LoadingState rotulo="Carregando a sua turma…" />
-    if (minhaTurma.isError) {
-      if (minhaTurma.error instanceof ApiError && minhaTurma.error.codigo === ErrorCode.NAO_ENCONTRADO)
-        return (
-          <p role="status" className="rounded-cartao border border-linha bg-superficie p-4 text-apoio">
-            {SEM_TURMA_NO_ANO}
-          </p>
-        )
-      return <ErrorState erro={minhaTurma.error} tentando={minhaTurma.isFetching} aoTentarDeNovo={() => void minhaTurma.refetch({ cancelRefetch: false })} />
-    }
-    return null
+    if (!minhaTurma.isError) return null
+    if (minhaTurma.error instanceof ApiError && minhaTurma.error.codigo === ErrorCode.NAO_ENCONTRADO)
+      return (
+        <p role="status" className="rounded-cartao border border-linha bg-superficie p-4 text-apoio">
+          {SEM_TURMA_NO_ANO}
+        </p>
+      )
+    return <ErrorState erro={minhaTurma.error} tentando={minhaTurma.isFetching} aoTentarDeNovo={() => void minhaTurma.refetch({ cancelRefetch: false })} />
   }
 
-  /** A turma, a série e a escola, na linha de apoio do título (mockup 2.5): sem cartão próprio, que tomava 165 px da janela. */
-  function descricaoDaTurma(): string | undefined {
-    if (!minhaTurma.isSuccess) return undefined
-    const { escola, turma, serie } = minhaTurma.data
-    return `${turma.nome} · ${nomeDaSerie(serie)} · ${escola.nome}`
+  /**
+   * A linha de apoio do título (mockup 2.5): a turma, a série e a escola, sem cartão próprio, que tomava 165 px da janela. **O carregando fica no
+   * mesmo lugar**, e abaixo de 768 px a linha já ocupa as duas que a turma costuma tomar: um bloco no miolo que some quando a turma chega sobe as
+   * linhas da conta, e o toque que já saiu em "Privacidade" abre "Ajustes" (esteira de 13/12).
+   */
+  function linhaDaTurma() {
+    if (minhaTurma.isError) return undefined
+    return (
+      <span role={minhaTurma.isPending ? 'status' : undefined} className="block max-md:min-h-[2lh]">
+        {minhaTurma.isPending ? 'Carregando a sua turma…' : `${minhaTurma.data.turma.nome} · ${nomeDaSerie(minhaTurma.data.serie)} · ${minhaTurma.data.escola.nome}`}
+      </span>
+    )
   }
 
   return (
-    <Page titulo="Eu" idDoTitulo="titulo-eu" largura="conversa" descricao={descricaoDaTurma()}>
+    <Page titulo="Eu" idDoTitulo="titulo-eu" largura="conversa" descricao={linhaDaTurma()}>
       {/* A região da tela, com o nome do título: o conteúdo todo, com os 16 px entre blocos que a `Page` dá. */}
       <section className="flex min-w-0 flex-col gap-4" aria-labelledby="titulo-eu">
         {avisoDaTurma()}

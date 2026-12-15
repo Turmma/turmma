@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process'
-import { ARGUMENTOS_COMPOSE } from '../ci/compose.ts'
+import { ARGUMENTOS_COMPOSE, SERVICOS_INFRA } from '../ci/compose.ts'
+import { subirComODaemonDeVolta, type ResultadoComando } from '../ci/daemon-perdido.ts'
 import { raizRepositorio } from '../ci/executar.ts'
 
 /**
@@ -9,10 +10,7 @@ import { raizRepositorio } from '../ci/executar.ts'
  */
 export const PROCESSOS_DA_FILA = ['despachante-1', 'despachante-2', 'worker-interativo-1', 'worker-interativo-2', 'worker-lote-1', 'worker-lote-2', 'worker-pdf', 'worker-ia-1', 'worker-ia-2'] as const
 
-export interface ResultadoComando {
-  codigo: number
-  saida: string
-}
+export type { ResultadoComando }
 
 export function compose(...argumentos: string[]): ResultadoComando {
   const resultado = spawnSync('docker', [...ARGUMENTOS_COMPOSE, ...argumentos], {
@@ -45,12 +43,19 @@ export function composeAssincronoCom(sobreposicao: Readonly<Record<string, strin
   })
 }
 
+/**
+ * O `up` que perde o daemon do Docker é repetido (execução 49221189998: o daemon do runner reiniciou no meio do
+ * `up --build`; a regra está em `tools/ci/daemon-perdido.ts`). Antes de repetir, a infra volta (`SERVICOS_INFRA`): o
+ * reinício derruba todo contêiner, nenhum tem `restart`, e o `up` pedido pode não depender de todos. Sem isso, os
+ * arquivos seguintes caíam sem conexão com o banco. O erro nomeia o último comando que saiu, para a falha da infra
+ * religada não ser procurada no serviço pedido.
+ */
 export async function composeAssincronoOuFalha(...argumentos: string[]): Promise<string> {
-  const resultado = await composeAssincrono(...argumentos)
-  if (resultado.codigo !== 0) {
-    throw new Error(`docker compose ${argumentos.join(' ')} falhou:\n${resultado.saida}`)
+  const { codigo, saida, comando } = await subirComODaemonDeVolta(argumentos, composeAssincrono, ['up', '--detach', '--wait', ...SERVICOS_INFRA])
+  if (codigo !== 0) {
+    throw new Error(`docker compose ${comando.join(' ')} falhou:\n${saida}`)
   }
-  return resultado.saida
+  return saida
 }
 
 export function composeOuFalha(...argumentos: string[]): string {

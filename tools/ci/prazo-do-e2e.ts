@@ -120,6 +120,18 @@ export function etapaDosTestesDoE2e(
 }
 
 /**
+ * O `--with-deps` começa por um `apt-get update`, que cai inteiro quando um repositório de terceiro da imagem do runner
+ * não responde: o da Microsoft devolveu 403 em 14/12/2026 (`tasks/correcoes/2026-12-14-e2e-apt-microsoft-403.md`). Tudo
+ * que ele instala vem do Ubuntu, então no runner do GitHub só o `ubuntu.sources` fica em `sources.list.d`. Só lá: na
+ * máquina de quem desenvolve isto apagaria os repositórios dela.
+ */
+const APT_DO_RUNNER_SO_COM_O_UBUNTU: Etapa = {
+  nome: 'apt do runner só com o Ubuntu',
+  comando: 'sudo',
+  argumentos: ['find', '/etc/apt/sources.list.d', '-mindepth', '1', '-maxdepth', '1', '!', '-name', 'ubuntu.sources', '-print', '-delete'],
+}
+
+/**
  * As etapas que o `ci:e2e` roda, em ordem, montadas aqui e não no `e2e.ts` para que o teste alcance a lista que roda
  * de verdade, com o aviso de prazo ligado à etapa dos testes. A finalização (derrubar o compose) fica no `e2e.ts`.
  */
@@ -128,10 +140,12 @@ export function etapasDoE2e(
   teto: number,
   naEsteira: boolean,
   escrever?: (texto: string) => void,
+  noRunnerDoGithub = false,
 ): Etapa[] {
   // A esteira roda o e2e em fatias (`--shard=<i>/<n>`, da matriz do job); sem fatia, a suíte inteira, como na máquina.
   const fatia = fatiaDosArgumentos(argumentos)
   return [
+    ...(noRunnerDoGithub ? [APT_DO_RUNNER_SO_COM_O_UBUNTU] : []),
     {
       nome: 'navegador do Playwright',
       comando: 'npx',

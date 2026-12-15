@@ -27,6 +27,7 @@ const LIGAR = 'Ligar a conta da escola'
 const LIGADA = 'Conta da escola ligada'
 const CONFLITO = 'Esta conta já está ligada a outro aluno. Fale com o professor'
 const REDE = 'Não foi possível ligar a conta agora. Tente de novo'
+const RECUSADA = 'Esta conta não é da escola. Escolha a conta da escola e tente de novo'
 const HABILIDADE = { codigo: 'EF09CI01', descricao: 'Reconhecer o reagente limitante' }
 
 /** Uma escola com o domínio do provedor falso liberado e um aluno com matrícula nela. */
@@ -121,6 +122,18 @@ test.describe('"Conta da escola" em "Eu": o aluno liga a conta e passa a entrar 
     await loadUnthrottled(page, () => page.goto(retorno))
 
     await expect(section(page).getByRole('status').filter({ hasText: LIGADA })).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    // Ligada a conta, o convite para ligar sai e o aviso toma o lugar dele.
+    await expect(section(page).getByText('Ligue a conta da escola')).toHaveCount(0)
+    // Na janela larga, sem os botões: o aviso embaixo do título, na mesma coluna, e o cartão baixo o bastante para Eu não rolar (RF20).
+    if ((page.viewportSize()?.width ?? 0) >= 1024) {
+      const titulo = await section(page).getByRole('heading', { name: 'Conta da escola', exact: true }).boundingBox()
+      const aviso = await section(page).getByRole('status').filter({ hasText: LIGADA }).boundingBox()
+      const cartao = await section(page).boundingBox()
+      if (titulo === null || aviso === null || cartao === null) throw new Error('o cartão sem caixa')
+      expect(aviso.y, 'o aviso abaixo do título, e não ao lado').toBeGreaterThanOrEqual(titulo.y + titulo.height - 1)
+      expect(Math.abs(aviso.x - titulo.x), 'o aviso na coluna do título').toBeLessThan(1)
+      expect(cartao.height, 'o cartão ligado não cresce').toBeLessThanOrEqual(80)
+    }
     // O endereço volta limpo: o resultado não fica no histórico do computador, e o F5 não o repete.
     await expect(page).toHaveURL(/\/aluno\/eu$/)
     await expect(botaoDeLigar(page)).toHaveCount(0)
@@ -290,6 +303,26 @@ test.describe('"Conta da escola" em "Eu": o aluno liga a conta e passa a entrar 
     await expect(section(page)).toHaveCount(0)
     await expect(page.getByRole('main').getByRole('button', { name: LIGAR })).toHaveCount(0)
   })
+
+  for (const [volta, aviso] of [
+    ['conflito', CONFLITO],
+    ['recusada', RECUSADA],
+    ['provedor', REDE],
+  ] as const) {
+    test(`a volta "${volta}": o aviso toma o lugar do convite, e o cartão não cresce na janela larga`, async ({ page }) => {
+      const aluno = await alunoNaEscolaComProvedor()
+      await abrirEu(page, aluno, `/aluno/eu?ligacao=${volta}`)
+
+      await expect(section(page).getByRole('alert')).toHaveText(aviso, { timeout: SIGN_IN_TIMEOUT_MS })
+      await expect(section(page).getByText('Ligue a conta da escola')).toHaveCount(0)
+      // Com o convite junto do aviso o cartão passava de 80 px, e Eu rolava (RF20).
+      if ((page.viewportSize()?.width ?? 0) >= 1024) {
+        const cartao = await section(page).boundingBox()
+        if (cartao === null) throw new Error('o cartão sem caixa')
+        expect(cartao.height, 'o cartão com o aviso não cresce').toBeLessThanOrEqual(80)
+      }
+    })
+  }
 
   test('360 px: sem rolagem horizontal, com o botão de 44 px, também com o aviso na tela', async ({ page }) => {
     const aluno = await alunoNaEscolaComProvedor()
