@@ -24,6 +24,14 @@ function discursivaDoNumero(conteudo: unknown, numero: number): Discursiva | und
   return discursivas?.[numero - questoes.length - 1]
 }
 
+/**
+ * A correção online só serve a prova online: a do papel tem o lançamento por aluno (`DiscursivasDoPapelService`), e o texto dela não entra no sistema, de modo que a lista seria só de respostas em branco. A aplicação do papel responde o 404 do inexistente
+ * (regra 10, item 6). Fica nas duas rotas online, e não no núcleo `corrigirDiscursiva`, que o lançamento do papel também usa.
+ */
+function exigirProvaOnline({ modo }: Pick<AplicacaoParaCorrigir, 'modo'>): void {
+  if (modo === 'papel_foto') throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+}
+
 /** A correção como a tela a lê. `niveis` nulo é a resposta em branco; a devolutiva vazia é nula. */
 function correcaoDaTela({ niveis, devolutiva, corrigidaEm, aprovadaEm }: CorrecaoLida) {
   return { niveis, devolutiva, corrigidaEm: corrigidaEm.toISOString(), aprovada: aprovadaEm !== null }
@@ -147,6 +155,7 @@ export class CorrecaoDiscursivaService {
       const repositorio = new CorrecaoDiscursivaRepository(tx)
       const aplicacao = await repositorio.aplicacao(id)
       if (aplicacao === undefined || aplicacao.estado !== 'encerrada') throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+      exigirProvaOnline(aplicacao)
       const discursiva = discursivaDoNumero(aplicacao.conteudo, numero)
       if (discursiva === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
       const revelada = (await this.#semCorrecao(tx, id)) === 0
@@ -175,6 +184,7 @@ export class CorrecaoDiscursivaService {
   async corrigir(id: string, numero: number, ref: string, pedido: CorrigirRespostaDiscursivaRequest): Promise<RespostaCorrigidaResponse> {
     return this.banco.transaction(async (tx) => {
       const { salva, alunoId, cega } = await corrigirDiscursiva(tx, id, numero, pedido, async (repositorio, aplicacao) => {
+        exigirProvaOnline(aplicacao)
         const alunoId = await repositorio.alunoDaRef(id, ref)
         if (alunoId === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
         const escrita = await repositorio.escrita(id, alunoId, numero)
