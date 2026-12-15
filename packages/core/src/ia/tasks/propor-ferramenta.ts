@@ -153,15 +153,62 @@ const DE_ALUNO = new RegExp(
     String.raw`\b(devolver|entregar|mandar) (pro|pra|para o|para a|ao|a) (alun\w+|estudante\w*)\b`,
   ].join('|'),
 )
+/**
+ * A palavra que abre um nome próprio de conteúdo escolar ("a Revolução Francesa", "o Ensino Médio", "o Rio São Francisco").
+ * Lista fechada, sem acento e com maiúscula, uma família por linha (correção 2026-12-15-nome-proprio-nao-e-pessoa).
+ *
+ * **A palavra sozinha não vale como nome de conteúdo**: várias também são sobrenome ou prenome ("o Guerra", "o Serra", "a Mata", "a Mar",
+ * "a Primavera"), e professor chama aluno assim. Ela só deixa de ser pessoa quando vem com o complemento (`ePessoa`): outra palavra com
+ * maiúscula ("Guerra Fria"), ou "de/do/da" e o nome ("Serra do Mar"). A exigência vale só para as palavras desta lista, e **não** é
+ * um critério de forma para o resto: "a Maria Eduarda" e "o João Pedro" seguem sendo aluno (D55). Nas marcas de autoria sem complemento
+ * ("o texto do Guerra", "o Guerra escreveu", "Guerra usou bem os conectivos?") a palavra segue sendo aluno.
+ */
+const INICIO_DE_NOME_DE_CONTEUDO = [
+  // período ou fato
+  'Revolucao Guerra Era Idade Imperio Republica Reforma Independencia Inconfidencia Proclamacao Abolicao Conjuracao Revolta Semana Primavera Antiguidade Renascimento Iluminismo',
+  // instituição ou sistema
+  'Estado Uniao Sistema Lei Constituicao Tratado Ensino Ano Serie',
+  // geografia
+  'Rio Mar Oceano Serra Floresta Mata Planalto Cordilheira Cabo Golfo Ilha',
+].flatMap((familia) => familia.split(' '))
 /** O que começa com maiúscula e não é nome de pessoa: disciplina, prova, sigla que a escola usa. */
 const NAO_E_PESSOA = new Set('Quimica Fisica Matematica Biologia Historia Geografia Portugues Ingles Espanhol Artes Filosofia Sociologia Ciencias Enem Saeb Bncc Turmma Brasil Assistente Tutor Ninguem Alguem Quem Metade Ela Ele Eles Elas Todos Todas Tudo Nada Cada Qual Quais Alguns Algumas Varios Muitos Poucos Nenhum Nenhuma Isso Isto Voce Nos Eu'.split(' '))
+/**
+ * O que vem depois da palavra da lista e a faz nome de conteúdo: outra palavra com maiúscula, ou "de/do/da" e o nome. Só espaço: a quebra
+ * de linha abre o texto do aluno ("o texto do Guerra⏎Tecnologia mudou…"). **O espaço seguido do texto colado também o abre** ("o texto do
+ * Guerra Hoje em dia a tecnologia…": o "Hoje" é a primeira palavra do aluno, e não o complemento). Por isso a marca de autoria não aceita o
+ * complemento para as palavras de `TAMBEM_NOME_DE_GENTE` (`ePessoa`): lá, o que vem depois pode ser o texto do aluno.
+ */
+const COMPLEMENTO_DO_NOME_DE_CONTEUDO = /^ +(?:d[aeo]s? +)?[A-Z][a-z]{2,}/
+/** "Serra do ", "Guerra de ": o que vem antes de "Mar" e faz dele o complemento de uma palavra da lista, e não uma pessoa. */
+const ANTES_DO_COMPLEMENTO = new RegExp(String.raw`\b(?:${INICIO_DE_NOME_DE_CONTEUDO.join('|')}) +d[aeo]s? +$`)
+/** As palavras da lista que também são sobrenome ou prenome: numa marca de autoria, são aluno com ou sem complemento. */
+const TAMBEM_NOME_DE_GENTE = new Set('Guerra Serra Mata Mar Primavera Rio Cabo'.split(' '))
+/**
+ * O nome achado numa marca de pessoa (o grupo 1 ou 2 do `achado`) é de uma pessoa? As disciplinas e as siglas não. A palavra da
+ * lista (`INICIO_DE_NOME_DE_CONTEUDO`) só deixa de ser pessoa com o complemento depois dela ("Guerra Fria", "Serra do Mar") ou sendo ela o
+ * complemento ("Mar", depois de "Serra do "). Todo o resto é pessoa, como sempre foi. Na marca de autoria (`marcaDeAutoria`: "o texto do X",
+ * "o X escreveu"), as palavras de `TAMBEM_NOME_DE_GENTE` são aluno com ou sem complemento.
+ */
+function ePessoa(achado: RegExpMatchArray, nome: string, marcaDeAutoria = false): boolean {
+  if (NAO_E_PESSOA.has(nome)) return false
+  if (!INICIO_DE_NOME_DE_CONTEUDO.includes(nome)) return true
+  if (marcaDeAutoria && TAMBEM_NOME_DE_GENTE.has(nome)) return true
+  // `lastIndexOf` só acerta porque o nome não se repete em `achado[0]` (o resto de cada marca está em minúsculas, e a palavra da lista
+  // numa marca de autoria nem chega aqui, acima). Com duas palavras de maiúscula na marca, o nome pode não ser a última.
+  const entrada = achado.input ?? ''
+  const comeco = achado.index ?? 0
+  const fim = comeco + achado[0].lastIndexOf(nome) + nome.length
+  const ehComplemento = ANTES_DO_COMPLEMENTO.test(entrada.slice(0, fim - nome.length))
+  return !COMPLEMENTO_DO_NOME_DE_CONTEUDO.test(entrada.slice(fim)) && !ehComplemento
+}
 /** Uma pessoa pelo nome: "a Ana", "o Pedro", "do Lucas", "da Maria", "pro Davi". */
 const PESSOA_PELO_NOME = /\b(?:o|a|do|da|pro|pra|que o|que a|e o|e a)\s+([A-Z][a-z]{2,})\b/g
 /** Uma pessoa que faz o que um aluno faz, no começo da frase: "Bianca usou bem os conectivos?", "Davi acertou?". */
 const PESSOA_QUE_FEZ = /(?:^|[.?!:;]\s*)([A-Z][a-z]{2,})\s+(?:(?:nao|ja|tambem|bem|so|ainda|mal|nunca)\s+){0,2}(?:usou|escreveu|acertou|errou|fez|entendeu|respondeu|argumentou|desenvolveu|redigiu|entregou|copiou|compreendeu|dominou|explicou|resolveu)\b/g
 function citaPessoaPeloNome(mensagem: string): boolean {
   const semAcentos = semAcento(mensagem)
-  return [...semAcentos.matchAll(PESSOA_PELO_NOME), ...semAcentos.matchAll(PESSOA_QUE_FEZ)].some((achado) => !NAO_E_PESSOA.has(achado[1] ?? ''))
+  return [...semAcentos.matchAll(PESSOA_PELO_NOME), ...semAcentos.matchAll(PESSOA_QUE_FEZ)].some((achado) => ePessoa(achado, achado[1] ?? '')) || pessoaDonaDoTexto(mensagem)
 }
 /**
  * De quem é o texto, dito com o nome: "o texto da Ana", "a resposta do Enzo", "o que a Bia escreveu". É a pessoa **com** a marca de
@@ -169,7 +216,7 @@ function citaPessoaPeloNome(mensagem: string): boolean {
  * é o que liga a chave da saída (`conversaTrazTextoDeAluno`).
  */
 const DONO_DO_TEXTO =
-  /\b(?:text\w+|redac\w+|respost\w+|trabalh\w+|paragraf\w+|producao|producoes|resumo|tese|prova|atividade|dissertacao)\s+(?:d[oa]|de)\s+([A-Z][a-z]{2,})\b|\b(?:o|a)\s+([A-Z][a-z]{2,})\s+(?:escreveu|respondeu|entregou|redigiu|mandou|produziu|colou)\b/g
+  /\b(?:text\w+|redac\w+|respost\w+|trabalh\w+|paragraf\w+|producao|producoes|resumo|tese|prova|atividade|dissertacao)\s+(?:d[oa]|de)\s+([A-Z][a-z]{2,})\b|\b(?:o|a)\s+([A-Z][a-z]{2,})(?:\s+[A-Z][a-z]{2,})?\s+(?:escreveu|respondeu|entregou|redigiu|mandou|produziu|colou)\b/g
 /** A mensagem fala de uma parte do que se escreve: as palavras de `TEXTO` e o que se avalia nele (conectivo, vírgula, coesão…). */
 const PARTE_DE_TEXTO = new RegExp(String.raw`\b${TEXTO}\b|\b(conectivos?|ortografia|pontuacao|concordancia|vocabulario|repertorio|coesao|coerencia|argumentacao|acentuacao|virgulas?)\b`, 'i')
 /**
@@ -178,7 +225,7 @@ const PARTE_DE_TEXTO = new RegExp(String.raw`\b${TEXTO}\b|\b(conectivos?|ortogra
  */
 function pessoaDonaDoTexto(mensagem: string): boolean {
   const semAcentos = semAcento(mensagem)
-  const isPessoa = (achado: RegExpMatchArray): boolean => !NAO_E_PESSOA.has(achado[1] ?? achado[2] ?? '')
+  const isPessoa = (achado: RegExpMatchArray): boolean => ePessoa(achado, achado[1] ?? achado[2] ?? '', true)
   if ([...semAcentos.matchAll(DONO_DO_TEXTO)].some(isPessoa)) return true
   return PARTE_DE_TEXTO.test(semAcentos) && [...semAcentos.matchAll(PESSOA_QUE_FEZ)].some(isPessoa)
 }
@@ -433,7 +480,7 @@ function donoDoTextoNoCartao(mensagem: string): boolean {
   const semAcentos = semAcento(mensagem)
   return [...semAcentos.matchAll(DONO_DO_TEXTO), ...semAcentos.matchAll(PESSOA_E_VERBO_NO_CARTAO)].some((achado) => {
     const nome = achado[1] ?? achado[2] ?? ''
-    return /^[A-Z]/.test(nome) && !NAO_E_PESSOA.has(nome)
+    return /^[A-Z]/.test(nome) && ePessoa(achado, nome, true)
   })
 }
 
@@ -624,7 +671,7 @@ const PESSOA_NA_SAIDA =
   /(?:^|[.!?\n;:]\s*)(?:[AO]\s+)?([A-Z][a-z]{2,})\b(?!\s+[A-Z])\s+(?:\w+\s+){0,2}(?:ficou|leu|apresentou|demonstrou|mostrou|precisa|deveria|poderia|conseguiu|soube|tirou|trouxe|citou|mencionou|entendeu|entenderam|compreendeu|compreenderam|dominou|dominaram|aprendeu|aprenderam|assimilou|assimilaram)\b/g
 /** Quem o texto nomeia: "o texto da Bia", "o que a Bia escreveu", ou a frase que abre com a pessoa e um verbo dela. */
 function saidaCitaPessoa(frase: string): boolean {
-  return pessoaDonaDoTexto(frase) || [...semAcento(frase).matchAll(PESSOA_NA_SAIDA)].some((achado) => !NAO_E_PESSOA.has(achado[1] ?? ''))
+  return pessoaDonaDoTexto(frase) || [...semAcento(frase).matchAll(PESSOA_NA_SAIDA)].some((achado) => ePessoa(achado, achado[1] ?? ''))
 }
 
 /**

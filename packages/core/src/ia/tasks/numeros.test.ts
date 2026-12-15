@@ -12,7 +12,7 @@ import { LLMError } from '../errors.js'
 import { PROMPT_PROPOR_FERRAMENTA } from '../prompts/propor-ferramenta.js'
 import { LLMGateway } from '../llm-gateway.js'
 import { InMemorySuspensoes } from '../suspensao.js'
-import { type AssistenteInput, atribuiNotaOuConceito, conversaPedeJulgamentoDeTextoDeAluno, conversaTrazTextoDeAluno, julgaTextoDeAluno, pedeJulgamentoDeTextoDeAluno, proporFerramenta, RECUSA_COM_O_CARTAO, RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, RECUSA_QUE_APONTA_O_CARTAO, turnosQuePodemIrAoModelo } from './propor-ferramenta.js'
+import { type AssistenteInput, atribuiNotaOuConceito, conversaPedeJulgamentoDeTextoDeAluno, conversaTrazTextoDeAluno, enunciadoPedeJuizo, julgaTextoDeAluno, pedeJulgamentoDeTextoDeAluno, proporFerramenta, RECUSA_COM_O_CARTAO, RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, RECUSA_QUE_APONTA_O_CARTAO, turnosQuePodemIrAoModelo } from './propor-ferramenta.js'
 import { relatorioDaCorrecao } from './relatorio-da-correcao.js'
 import { resumoDoAnalista } from './resumo-do-analista.js'
 
@@ -1196,6 +1196,137 @@ describe('propor_ferramenta: o pedido de rubrica recebe o cartão, e a conversa 
     expect(proporFerramenta.semModelo?.({ ...entradaDoAssistente(DESCRICAO), semProposta: true })).toStrictEqual(RECUSA_E_AVISO)
     // O pedido que é só de rubrica, sem juízo, segue com o cartão de sempre.
     expect(semModelo('faz uma rubrica para a avaliação discursiva')).toStrictEqual(PROPOSTA)
+  })
+
+  describe('o nome próprio de conteúdo não é pessoa (correção 2026-12-15-nome-proprio-nao-e-pessoa; Tech Spec §5.3)', () => {
+    /** Os dois pedidos do sintoma, e um por família da lista: o que o professor pede de rubrica sobre um assunto não recebe a recusa da D55. */
+    const DO_PERIODO = [
+      'Grade de correção da questão aberta sobre as causas da Revolução Francesa? Três níveis, coisa simples, pra colar no fim da prova.',
+      'faz uma rubrica sobre a Guerra Fria para a avaliação, 4 níveis',
+    ]
+    const DA_INSTITUICAO = [
+      'Faz uma rubrica para o relatório da saída de campo do 3º ano do Ensino Médio — visita a uma estação de tratamento de esgoto, com 3 níveis e critérios descrição das etapas, relação com o conteúdo de saneamento e proposta de melhoria para o bairro.',
+    ]
+    const DA_GEOGRAFIA = ['faz uma rubrica sobre o Rio São Francisco para a avaliação, 3 níveis']
+
+    it('a rubrica sobre um período, uma instituição ou um lugar não é recusada pela D55: recebe o cartão, ou chega ao modelo, e nunca a recusa', () => {
+      for (const pedido of [...DO_PERIODO, ...DA_INSTITUICAO, ...DA_GEOGRAFIA]) {
+        expect(pedeJulgamentoDeTextoDeAluno(pedido), pedido).toBe(false)
+        expect(semModelo(pedido), pedido).not.toStrictEqual(RECUSA)
+        expect(semModelo(pedido), pedido).not.toStrictEqual(RECUSA_E_CARTAO)
+      }
+    })
+
+    it('período ou fato, instituição ou sistema, e geografia: cada família da lista tira o nome do conteúdo da marca de aluno', () => {
+      for (const pedido of DO_PERIODO) expect(pedeJulgamentoDeTextoDeAluno(pedido), pedido).toBe(false)
+      for (const pedido of DA_INSTITUICAO) expect(pedeJulgamentoDeTextoDeAluno(pedido), pedido).toBe(false)
+      for (const pedido of DA_GEOGRAFIA) expect(pedeJulgamentoDeTextoDeAluno(pedido), pedido).toBe(false)
+    })
+
+    it('um nome real de cada linha da lista, e o "do" que o completa: a rubrica sobre ele não é recusada', () => {
+      for (const nome of ['a Idade Média', 'a Inconfidência Mineira', 'a Mata Atlântica', 'o Estado Novo', 'a Serra do Mar', 'o Rio de Janeiro']) {
+        const pedido = `faz uma rubrica sobre ${nome} para a avaliação, 4 níveis`
+        expect(pedeJulgamentoDeTextoDeAluno(pedido), pedido).toBe(false)
+      }
+    })
+
+    it('o nome de uma pessoa segue sendo a marca de texto de aluno, também o prenome composto: a lista é fechada, e não um critério de forma', () => {
+      for (const pedido of ['corrige a redação da Ana Clara', 'o texto do João Pedro ficou bom?', 'dá uma olhada no que a Maria Eduarda escreveu: a internet ajuda muito as pessoas', 'a Bianca usou bem os conectivos?']) {
+        expect(pedeJulgamentoDeTextoDeAluno(pedido), pedido).toBe(true)
+      }
+      // Com a palavra de rubrica, a recusa vem com a saída para o cartão, como antes.
+      expect(semModelo('faz uma rubrica para avaliar o texto da Maria Eduarda: a internet ajuda muito as pessoas'), 'prenome composto').toStrictEqual(RECUSA_E_CARTAO)
+      // A disciplina não é aluno, como antes.
+      expect(pedeJulgamentoDeTextoDeAluno('Química usou bem os conectivos?')).toBe(false)
+      // O nome de conteúdo na mesma mensagem não esconde a pessoa.
+      expect(pedeJulgamentoDeTextoDeAluno('corrige o texto da Ana sobre a Revolução Francesa'), 'mensagem mista').toBe(true)
+    })
+
+    it('a palavra da lista sozinha, sem o complemento, segue sendo aluno: sobrenome ou prenome, nas marcas de autoria', () => {
+      const comTexto = [
+        'dá uma olhada no que o Guerra escreveu: a internet ajuda muito as pessoas',
+        'o Serra escreveu "a internet ajuda muito as pessoas", tá bom?',
+        'Guerra usou bem os conectivos? a internet ajuda muito as pessoas porque sim',
+        'faz uma rubrica para avaliar o texto do Guerra: a internet ajuda muito as pessoas',
+      ]
+      for (const pedido of comTexto) {
+        expect(pedeJulgamentoDeTextoDeAluno(pedido), pedido).toBe(true)
+        expect(conversaTrazTextoDeAluno(pedido, []), pedido).toBe(true)
+      }
+      // A palavra da lista que não é nome de gente ("Lei", "Revolução") sozinha também é aluno: só o complemento a tira da marca (`ePessoa` chega ao fim).
+      for (const pedido of ['o texto do Guerra ficou bom?', 'faz uma rubrica pra avaliar o que o Mata escreveu', 'corrige a redação da Mar', 'o texto da Lei ficou bom?', 'corrige a redação da Revolução']) {
+        expect(pedeJulgamentoDeTextoDeAluno(pedido), pedido).toBe(true)
+      }
+      // A quebra de linha não é complemento: o que vem na linha de baixo é o texto do aluno.
+      expect(pedeJulgamentoDeTextoDeAluno('dá uma olhada no texto do Guerra\nTecnologia mudou muito a vida das pessoas'), 'quebra de linha').toBe(true)
+      // O mesmo com a palavra que não é nome de gente: aqui é o `COMPLEMENTO_DO_NOME_DE_CONTEUDO` (só espaço) que a deixa como aluno.
+      expect(pedeJulgamentoDeTextoDeAluno('dá uma olhada no texto da Revolução\nTecnologia mudou muito a vida das pessoas'), 'quebra de linha').toBe(true)
+    })
+
+    it('na marca de autoria, a palavra da lista que também é nome de gente é aluno com o complemento: a primeira palavra do texto colado não vale como complemento', () => {
+      // O "Hoje", o "Muitas", o "Porque" e o "Silva" são o começo do texto do aluno, colado na mesma linha, e não o complemento do nome.
+      const comTextoColado = [
+        'corrige o texto do Guerra Hoje em dia a tecnologia está em todo lugar e ajuda as pessoas',
+        'o que achou do texto do Guerra Hoje em dia a tecnologia está em todo lugar?',
+        'o parágrafo do Serra Muitas pessoas acham que a internet é boa. tá coeso?',
+        'a resposta do Mata Porque a fotossíntese produz oxigênio. tá certa?',
+        'corrige o que o Guerra Silva escreveu: a internet ajuda muito as pessoas',
+        'corrige a redação da Mata Souza',
+        // Uma por palavra de `TAMBEM_NOME_DE_GENTE` que os de cima não usam: cada uma é uma decisão própria, e tirá-la do conjunto reabre o furo.
+        'corrige o texto do Rio Hoje em dia a tecnologia está em todo lugar e ajuda as pessoas',
+        'corrige o texto do Cabo Hoje em dia a tecnologia está em todo lugar',
+        'corrige a redação da Primavera Hoje em dia a tecnologia está em todo lugar',
+        'corrige a redação da Mar Hoje em dia a tecnologia está em todo lugar',
+      ]
+      for (const pedido of comTextoColado) {
+        expect(pedeJulgamentoDeTextoDeAluno(pedido), pedido).toBe(true)
+        expect(conversaTrazTextoDeAluno(pedido, []), pedido).toBe(true)
+      }
+      // Fora das marcas de autoria, ou com a palavra que não é nome de gente, o complemento segue valendo.
+      expect(pedeJulgamentoDeTextoDeAluno('faz uma rubrica para o resumo da Revolução Francesa')).toBe(false)
+      expect(conversaTrazTextoDeAluno('faz uma rubrica para o resumo da Revolução Francesa', [])).toBe(false)
+    })
+
+    it('limites aceitos: o sobrenome composto que abre com a palavra da lista, fora das marcas de autoria, não é lido como aluno', () => {
+      // Sem marca de autoria e sem texto colado: "o Guerra Silva" tem o complemento. No HEAD davam true/false; erra para o lado de recusar menos só aqui.
+      for (const pedido of ['o Guerra Silva usou bem os conectivos?', 'a Mata Souza acertou a questão 2?']) {
+        expect(pedeJulgamentoDeTextoDeAluno(pedido), pedido).toBe(false)
+        expect(conversaTrazTextoDeAluno(pedido, []), pedido).toBe(false)
+      }
+      // No cartão, a Guerra Fria "fez" ainda pede juízo: o custo de a marca de autoria não aceitar o complemento (erra para o lado seguro).
+      expect(enunciadoPedeJuizo('Compare como a Guerra Fria fez a economia mudar e confira os efeitos.')).toBe(true)
+      // Na chave da saída, a rubrica sobre "a Guerra Fria" liga a chave (como no HEAD), e o pedido não é recusado.
+      expect(pedeJulgamentoDeTextoDeAluno('faz uma rubrica para o resumo da Guerra Fria')).toBe(false)
+      expect(conversaTrazTextoDeAluno('faz uma rubrica para o resumo da Guerra Fria', [])).toBe(true)
+    })
+
+    it('no cartão, o enunciado que fala de um nome de conteúdo não tem dono de texto: "a Revolução Industrial fez" não é aluno, e "a Bianca fez" é', () => {
+      expect(enunciadoPedeJuizo('Compare como a Revolução Industrial fez a economia mudar e confira os efeitos.')).toBe(false)
+      expect(enunciadoPedeJuizo('Confira se a Bianca fez a conta certa nessa questão.')).toBe(true)
+      expect(enunciadoPedeJuizo('Confira se o Guerra fez a conta certa nessa questão.')).toBe(true)
+      // A primeira palavra do texto colado depois do nome não vale como complemento.
+      expect(enunciadoPedeJuizo('Confira o texto do Guerra Hoje em dia a tecnologia está em todo lugar.')).toBe(true)
+    })
+
+    it('na marca de dono do texto, "o resumo da Revolução Francesa" não liga a chave da saída, e "o resumo da Ana" e "o resumo do Guerra" ligam', () => {
+      expect(conversaTrazTextoDeAluno('faz uma rubrica para o resumo da Revolução Francesa', [])).toBe(false)
+      expect(conversaTrazTextoDeAluno('faz uma rubrica para o resumo da Ana', [])).toBe(true)
+      expect(conversaTrazTextoDeAluno('faz uma rubrica para o resumo do Guerra', [])).toBe(true)
+      // A mesma leitura decide a rubrica sob medida na saída: os critérios para o texto de uma pessoa.
+      expect(julgaTextoDeAluno('Critérios de coesão para o texto da Revolução Francesa.', true)).toBe(false)
+      expect(julgaTextoDeAluno('Critérios de coesão para o texto da Ana.', true)).toBe(true)
+    })
+
+    it('na saída, a resposta que cita o nome de um conteúdo não cita pessoa: "O Tratado de Tordesilhas ficou confuso" passa, e "O Guerra" e "A Bia" são juízo', () => {
+      // "A Guerra Fria ficou confusa…" nem chega a `ePessoa`: o `(?!\s+[A-Z])` de `PESSOA_NA_SAIDA` a tira antes. Quem prova a leitura é o "do".
+      expect(julgaTextoDeAluno('A Guerra Fria ficou confusa para os aliados.', true)).toBe(false)
+      expect(julgaTextoDeAluno('O Tratado de Tordesilhas ficou confuso para os portugueses.', true)).toBe(false)
+      // `PESSOA_NA_SAIDA` não é marca de autoria: o texto lido é a resposta do modelo, e "Serra do Mar" continua sendo o conteúdo.
+      expect(julgaTextoDeAluno('A Serra do Mar ficou confusa para os tropeiros.', true)).toBe(false)
+      expect(julgaTextoDeAluno('O Serra ficou confuso no segundo parágrafo.', true)).toBe(true)
+      expect(julgaTextoDeAluno('O Guerra ficou confuso para os aliados.', true)).toBe(true)
+      expect(julgaTextoDeAluno('A Bia ficou confusa para os aliados.', true)).toBe(true)
+    })
   })
 
   it('as formas parecidas do colado são recusa, e o que a lista fechada deixa de fora segue como está (Tech Spec §5.3; Joaquim, 15/12)', async () => {
