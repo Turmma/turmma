@@ -203,11 +203,11 @@ function ePessoa(achado: RegExpMatchArray, nome: string, marcaDeAutoria = false)
   return !COMPLEMENTO_DO_NOME_DE_CONTEUDO.test(entrada.slice(fim)) && !ehComplemento
 }
 /** Uma pessoa pelo nome: "a Ana", "o Pedro", "do Lucas", "da Maria", "pro Davi". */
-const PESSOA_PELO_NOME = /\b(?:o|a|do|da|pro|pra|que o|que a|e o|e a)\s+([A-Z][a-z]{2,})\b/g
-/** Uma pessoa que faz o que um aluno faz, no começo da frase: "Bianca usou bem os conectivos?", "Davi acertou?". */
+const PESSOA_PELO_NOME = /(?:\b(?:o|a|do|da|pro|pra|que o|que a|e o|e a)|(?:^|[.?!:;]\s*)(?:O|A))\s+([A-Z][a-z]{2,})\b/g
+/** Uma pessoa que faz o que um aluno faz, no começo da frase, com ou sem o artigo em maiúscula ("O"/"A"): "Bianca usou bem os conectivos?", "A Bianca usou…", "Davi acertou?". O artigo em minúscula, no meio da frase, não é lido aqui (limite no `TODO.md`). */
 const ADVERBIOS_DE_QUEM_FEZ = String.raw`(?:(?:nao|ja|tambem|bem|so|ainda|mal|nunca)\s+){0,2}`
 const VERBO_DE_QUEM_FEZ = String.raw`(?:usou|escreveu|acertou|errou|fez|entendeu|respondeu|argumentou|desenvolveu|redigiu|entregou|copiou|compreendeu|dominou|explicou|resolveu)\b`
-const PESSOA_QUE_FEZ = new RegExp(String.raw`(?:^|[.?!:;]\s*)([A-Z][a-z]{2,})\s+${ADVERBIOS_DE_QUEM_FEZ}${VERBO_DE_QUEM_FEZ}`, 'g')
+const PESSOA_QUE_FEZ = new RegExp(String.raw`(?:^|[.?!:;]\s*)(?:(?:O|A)\s+)?([A-Z][a-z]{2,})\s+${ADVERBIOS_DE_QUEM_FEZ}${VERBO_DE_QUEM_FEZ}`, 'g')
 /**
  * O sobrenome composto que abre com uma palavra de `TAMBEM_NOME_DE_GENTE`, com o verbo de quem escreve: "o Guerra Silva usou bem os
  * conectivos?", "a Mata Souza acertou a questão 2?" (correção 2026-12-15-autoria-com-sobrenome-composto; Joaquim, 15/12). É a marca de
@@ -220,7 +220,7 @@ const PESSOA_QUE_FEZ = new RegExp(String.raw`(?:^|[.?!:;]\s*)([A-Z][a-z]{2,})\s+
  * outra, e a mesma mensagem daria resultados alternados entre pedidos (um pedido de juízo sobre texto de aluno poderia passar sem a recusa).
  */
 const PESSOA_COMPOSTA_QUE_FEZ = new RegExp(
-  String.raw`(?:^|[.?!:;]\s*|\b(?:o|a|que o|que a)\s+)(?:${[...TAMBEM_NOME_DE_GENTE].join('|')})\s+[A-Z][a-z]{2,}\s+${ADVERBIOS_DE_QUEM_FEZ}${VERBO_DE_QUEM_FEZ}`,
+  String.raw`(?:(?:^|[.?!:;]\s*)(?:(?:O|A)\s+)?|\b(?:o|a|que o|que a)\s+)(?:${[...TAMBEM_NOME_DE_GENTE].join('|')})\s+[A-Z][a-z]{2,}\s+${ADVERBIOS_DE_QUEM_FEZ}${VERBO_DE_QUEM_FEZ}`,
 )
 function citaPessoaPeloNome(mensagem: string): boolean {
   const semAcentos = semAcento(mensagem)
@@ -236,7 +236,7 @@ function citaPessoaPeloNome(mensagem: string): boolean {
  * é o que liga a chave da saída (`conversaTrazTextoDeAluno`).
  */
 const DONO_DO_TEXTO =
-  /\b(?:text\w+|redac\w+|respost\w+|trabalh\w+|paragraf\w+|producao|producoes|resumo|tese|prova|atividade|dissertacao)\s+(?:d[oa]|de)\s+([A-Z][a-z]{2,})\b|\b(?:o|a)\s+([A-Z][a-z]{2,})(?:\s+[A-Z][a-z]{2,})?\s+(?:escreveu|respondeu|entregou|redigiu|mandou|produziu|colou)\b/g
+  /\b(?:text\w+|redac\w+|respost\w+|trabalh\w+|paragraf\w+|producao|producoes|resumo|tese|prova|atividade|dissertacao)\s+(?:d[oa]|de)\s+([A-Z][a-z]{2,})\b|(?:\b(?:o|a)|(?:^|[.?!:;]\s*)(?:O|A))\s+([A-Z][a-z]{2,})(?:\s+[A-Z][a-z]{2,})?\s+(?:escreveu|respondeu|entregou|redigiu|mandou|produziu|colou)\b/g
 /** A mensagem fala de uma parte do que se escreve: as palavras de `TEXTO` e o que se avalia nele (conectivo, vírgula, coesão…). */
 const PARTE_DE_TEXTO = new RegExp(String.raw`\b${TEXTO}\b|\b(conectivos?|ortografia|pontuacao|concordancia|vocabulario|repertorio|coesao|coerencia|argumentacao|acentuacao|virgulas?)\b`, 'i')
 /**

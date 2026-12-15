@@ -1335,6 +1335,50 @@ describe('propor_ferramenta: o pedido de rubrica recebe o cartão, e a conversa 
       expect(conversaTrazTextoDeAluno('faz uma rubrica para o resumo da Guerra Fria', [])).toBe(true)
     })
 
+    it('o artigo em maiúscula no começo da frase ("A Bianca usou bem os conectivos?", "O Guerra Silva usou bem…") marca o aluno como o artigo em minúscula', () => {
+      const comTextoColado = ' a internet ajuda muito as pessoas'
+      const pedidos = [
+        'A Bianca usou bem os conectivos?',
+        'O Pedro usou bem os conectivos?',
+        'O Guerra Silva usou bem os conectivos?',
+        'A Mata Souza acertou a questão 2?',
+        // Depois de ponto, sem ser o começo da mensagem: é a parte `[.?!:;]` da regex.
+        'Olha isso. O Guerra Silva usou bem os conectivos?',
+        'Olha isso. A Bianca usou bem os conectivos?',
+        // Sem o verbo de quem escreve: só o nome depois do artigo em maiúscula (`PESSOA_PELO_NOME`) marca o aluno, com o juízo ("ficou boa") pedido.
+        'A Bianca ficou boa?',
+        'O Pedro ficou bom?',
+        'Olha isso. A Bianca ficou boa?',
+      ]
+      for (const pedido of pedidos) {
+        expect(pedeJulgamentoDeTextoDeAluno(pedido), `${pedido} (entrada)`).toBe(true)
+        expect(pedeJulgamentoDeTextoDeAluno(pedido + comTextoColado), `${pedido} com o texto colado (entrada)`).toBe(true)
+        // A mensagem fala de uma parte de texto ("conectivos", "conclusão"): a chave da saída liga, como no "Bianca usou bem os conectivos?".
+        if (pedido.includes('conectivos')) expect(conversaTrazTextoDeAluno(pedido, []), `${pedido} (saída)`).toBe(true)
+      }
+      // O dono do texto com a marca de produção escrita, o artigo em maiúscula: "A Bia escreveu: …", "O Enzo respondeu: …".
+      // Também depois de ponto ("Olha isso. A Bia escreveu: …"): sem parte de texto na mensagem, só o segundo ramo de `DONO_DO_TEXTO` liga a chave da saída.
+      for (const pedido of ['A Bia escreveu: a internet ajuda muito as pessoas', 'O Enzo respondeu: a internet ajuda muito as pessoas', 'O Guerra Silva escreveu: a internet ajuda muito as pessoas', 'Olha isso. A Bia escreveu: a internet ajuda muito as pessoas']) {
+        expect(conversaTrazTextoDeAluno(pedido, []), `${pedido} (saída)`).toBe(true)
+      }
+      // A entrada da mesma marca, com o juízo pedido ("ficou boa?").
+      for (const pedido of ['A Bia escreveu: a internet ajuda muito as pessoas, ficou boa?', 'Olha isso. O Guerra Silva escreveu: a internet ajuda muito as pessoas, ficou boa?']) {
+        expect(pedeJulgamentoDeTextoDeAluno(pedido), `${pedido} (entrada)`).toBe(true)
+      }
+      // O nome de conteúdo e a disciplina com o artigo em maiúscula seguem sendo conteúdo, como com o artigo em minúscula.
+      for (const pedido of ['A Revolução Francesa usou bem os conectivos?', 'A Guerra Fria terminou em 1991, tá certo?', 'O Brasil usou bem os conectivos?', 'A Matemática usou bem os conectivos?']) {
+        expect(pedeJulgamentoDeTextoDeAluno(pedido), pedido).toBe(false)
+        expect(conversaTrazTextoDeAluno(pedido, []), pedido).toBe(false)
+      }
+      // Limite que já existia, e que esta correção não muda: com o artigo em minúscula e o nome de uma palavra só ("a Bianca usou bem os conectivos?") a entrada recusa,
+      // mas a chave da saída não liga (`PESSOA_QUE_FEZ` só lê o artigo em maiúscula, no começo da frase). Fica no `TODO.md`.
+      // **Não é o comportamento desejado**: é um furo da D55 fixado para o limite não mudar sem ninguém ver. Quando o item do `TODO.md` for fechado, esta asserção se inverte (`toBe(true)`).
+      expect(pedeJulgamentoDeTextoDeAluno('a Bianca usou bem os conectivos?'), 'artigo minúsculo, entrada').toBe(true)
+      expect(conversaTrazTextoDeAluno('a Bianca usou bem os conectivos?', []), 'artigo minúsculo, saída').toBe(false)
+      // No cartão, o enunciado com o artigo em maiúscula também nomeia o dono do texto.
+      expect(enunciadoPedeJuizo('A Bianca fez a conta certa nessa questão? Confira.')).toBe(true)
+    })
+
     it('no cartão, o enunciado que fala de um nome de conteúdo não tem dono de texto: "a Revolução Industrial fez" não é aluno, e "a Bianca fez" é', () => {
       expect(enunciadoPedeJuizo('Compare como a Revolução Industrial fez a economia mudar e confira os efeitos.')).toBe(false)
       expect(enunciadoPedeJuizo('Confira se a Bianca fez a conta certa nessa questão.')).toBe(true)
