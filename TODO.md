@@ -5897,6 +5897,13 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (assistente-e-papel-na-discursiva 11.0, `frontend-reviewer` 1ª e 2ª, 15/12/2026) **A 360 px os botões do rodapé do painel empilham e apertam a lista.** Padrão do `Sheet`, anterior à tarefa.
 - [ ] (assistente-e-papel-na-discursiva 11.0, `revisor-geral` 2ª, 15/12/2026) **"1 lidas" no painel da prova no papel.** `textoDasContagens`, em `painel-no-papel.ts`: falta o singular, como o "1 falta" da mesma linha.
 - [ ] (assistente-e-papel-na-discursiva 11.0, `frontend-reviewer` 2ª, 15/12/2026) **Na mista, "0 lidas · 1 falta" não conta quem está sem folha.** Somar "N sem folha" à contagem. Texto anterior à tarefa.
+## Da assistente-e-papel-na-discursiva, tarefa 12.0, fora dela
+
+- [ ] (assistente-e-papel-na-discursiva 12.0, quem implementa, 15/12/2026) **As rotas online `GET` e `PUT …/atividades-aplicadas/:id/discursivas/:numero/respostas` não filtram por `modo`.** A URL direta `/professor/corrigir/:id/:numero` de uma prova do papel abre a tela de correção online (todos em branco; nível marcado dá `NIVEL_INVALIDO`). O Aprovar do papel já não leva a ela (12.0); falta a rota recusar (`NAO_ENCONTRADO`) a aplicação `papel_foto`, em `correcao.service.ts`/`discursivas` da F6c.
+- [ ] (assistente-e-papel-na-discursiva 12.0, `privacy-guardian` 1ª, 15/12/2026) **`folhasQueryOptions` (a lista com o nome dos alunos) sem `gcTime: 0`.** Muda o cache de uma lista que o painel da 11.0 também usa; avaliar com os dois leitores.
+- [ ] (assistente-e-papel-na-discursiva 12.0, `infra-guardian` 1ª, 15/12/2026) **Cada "Salvar e ir para o próximo aluno" relê `GET …/papel/folhas` inteiro.** Atualizar só a contagem do aluno salvo; a carga é pequena (uma professora por prova).
+- [ ] (assistente-e-papel-na-discursiva 12.0, `infra-guardian` 1ª, 15/12/2026) **Reler a leitura do aluno também no salvamento incerto (`isSalvamentoIncerto`) de `useSalvarLancamento`,** como o `useReverNoPapel` já faz; o `PUT` é idempotente antes da aprovação.
+
 ## Da correção 2026-12-15-explain-itens-da-semana, fora dela
 
 - [ ] (correção 2026-12-15-explain-itens-da-semana, `infra-guardian` 1ª, 15/12/2026) **O `EXPLAIN` dos itens da Semana só mede com a estatística em dia.** O caso faz `analyze` depois de semear e de tirar as outras escolas, e a consulta `lotes` roda logo depois de o lote nascer: avaliar se precisa de uma medida com a escola fora da estatística (item 7 da auditoria). Anterior à correção. Dono: retro da assistente-e-papel-na-discursiva.

@@ -29,7 +29,7 @@ import {
 import { INTERVALO_DO_ACOMPANHAMENTO_MS } from '../atividades/api/acompanhamento'
 import { alunosDoAcompanhamento, type ComNomeNaTela } from '../atividades/prova-online'
 import { artefatoQueryOptions } from '../artefatos/api/artefatos'
-import { caminhoDaLeituraDoProfessor } from '../../../paths'
+import { caminhoDaLeituraDoProfessor, caminhoDoLancamentoDasDiscursivasDoProfessor } from '../../../paths'
 import { LoadingState } from '../../../components/states/index'
 import { Button } from '../../../components/ui/Button'
 import { SECONDARY_LINK_CLASSES } from '../../../components/ui/button-variants'
@@ -80,6 +80,16 @@ function LerFolhas({ atividadeAplicadaId }: { readonly atividadeAplicadaId: stri
   return (
     <Link to={caminhoDaLeituraDoProfessor(atividadeAplicadaId)} className={SECONDARY_LINK_CLASSES}>
       Ler folhas
+    </Link>
+  )
+}
+
+/** O caminho do lançamento das discursivas (assistente-e-papel-na-discursiva): só há o que lançar quando a API devolve a contagem de algum aluno, o que ela só faz na prova encerrada com discursiva e com alguém no lote. */
+function LancarAsDiscursivas({ atividadeAplicadaId, alunos }: { readonly atividadeAplicadaId: string; readonly alunos: FolhasResponse['alunos'] }) {
+  if (!alunos.some((aluno) => aluno.discursivas !== undefined)) return null
+  return (
+    <Link to={caminhoDoLancamentoDasDiscursivasDoProfessor(atividadeAplicadaId)} className={`${SECONDARY_LINK_CLASSES} self-start`}>
+      Lançar as discursivas
     </Link>
   )
 }
@@ -293,6 +303,7 @@ function DadosDoPapel({ aplicada, dados, impressao, lancamento }: DadosDoPapelPr
   return (
     <>
       <ContagensEAcoes aplicada={aplicada} contagens={dados.contagens} impressao={impressao} />
+      <LancarAsDiscursivas atividadeAplicadaId={aplicada.id} alunos={dados.alunos} />
       <AvisosDoPapel impressao={impressao} />
       <ConviteDoPapel dados={dados} semObjetiva={aplicada.questoes === 0} />
       {dados.alunos.length > 0 && <ListaDeFolhas alunos={dados.alunos} aplicada={aplicada} impressao={impressao} lancamento={lancamento} />}
@@ -385,7 +396,7 @@ function ConfirmarDesfazer({ aplicada, lancamento, focoDeReserva }: { readonly a
  * - **O PDF** é um por vez (`useImpressaoNoPapel`). O `429` diz de quem é o limite: o do próprio usuário pede para esperar o PDF que baixa; o da escola e o da instância pedem um minuto.
  * - **Reimprimir cria o código novo e só depois baixa o PDF**; a lista é relida antes de o diálogo fechar, e o código nunca aparece na tela.
  * - **Só a prova aberta** reimprime e lê: depois de encerrada, a API recusa as duas coisas (RF12), e a tela não as oferece.
- * - **Com discursiva** (assistente-e-papel-na-discursiva): "Imprimir as discursivas" e, encerrada, "Discursivas: N de M lançadas" por aluno do lote, com os números da API. **Sem objetiva** não há caderno nem folha a ler:
+ * - **Com discursiva** (assistente-e-papel-na-discursiva): "Imprimir as discursivas" e, encerrada, "Lançar as discursivas" e "Discursivas: N de M lançadas" por aluno do lote, com os números da API. **Sem objetiva** não há caderno nem folha a ler:
  *   a linha marca e desfaz a presença, e as contagens são de presentes.
  * - **Não diz versão nem ordem** (PRD §4), e não fala em nota: ela só existe depois da validação humana no lote (D7, D56), que é da 17.0.
  */

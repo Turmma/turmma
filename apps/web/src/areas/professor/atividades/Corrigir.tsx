@@ -1,9 +1,8 @@
 import type { QuestaoParaCorrigir, RespostasDiscursivasResponse } from '@educa/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Check } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { useCallback, useEffect, useId, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from 'react'
 import { Link, useLocation } from 'wouter'
-import { aoTrocarDeSessao } from '../../../api/sessao'
 import { Button } from '../../../components/ui/Button'
 import { FIELD_BOX } from '../../../components/ui/fields/field-styles'
 import { Page } from '../../../components/ui/Page'
@@ -12,6 +11,8 @@ import { EmptyState, ErrorState, LoadingState } from '../../../components/states
 import { usePageTitle } from '../../../document-title'
 import { caminhoDaCorrecaoDoProfessor } from '../../../paths'
 import { chaveDasRespostas, corrigirRespostaDiscursiva, respostasDaDiscursivaQueryOptions } from './api/discursivas'
+import { Enunciado, Rubrica } from './PecasDaCorrecao'
+import { useVidaDaTela } from './vida-da-tela'
 import {
   DESCRICAO_DA_INDISPONIVEL,
   DESCRICAO_DO_VAZIO,
@@ -46,64 +47,6 @@ import {
 type Lista = RespostasDiscursivasResponse
 type Rascunhos = Readonly<Record<string, Rascunho>>
 const NENHUM_RASCUNHO: Rascunhos = {}
-
-/** O enunciado da questão (na redação, o tema, o gênero e o texto motivador), recolhido: a professora o lê uma vez e corrige trinta respostas. */
-function Enunciado({ questao }: { readonly questao: QuestaoParaCorrigir }) {
-  const redacao = questao.formato === 'redacao'
-  return (
-    <details className="min-w-0 rounded-controle border-2 border-borda bg-fundo-suave p-3">
-      <summary className="min-h-11 cursor-pointer py-2 text-base font-semibold text-tinta">{redacao ? 'Tema e texto motivador' : 'Enunciado'}</summary>
-      <div className="flex min-w-0 flex-col gap-2 pt-1">
-        <p className="min-w-0 text-base leading-relaxed break-words whitespace-pre-wrap text-tinta">{questao.enunciado}</p>
-        {questao.genero !== undefined && (
-          <p className="min-w-0 text-base break-words text-apoio">
-            <span className="font-semibold text-tinta">Gênero:</span> {questao.genero}
-          </p>
-        )}
-        {questao.textoMotivador !== undefined && <p className="min-w-0 text-base leading-relaxed break-words whitespace-pre-wrap text-apoio">{questao.textoMotivador}</p>}
-      </div>
-    </details>
-  )
-}
-
-interface PropsDaRubrica {
-  readonly questao: QuestaoParaCorrigir
-  readonly niveis: Rascunho['niveis']
-  readonly desligada: boolean
-  readonly aoMarcar: (criterio: number, nivel: number) => void
-}
-
-/** A rubrica como a professora a escreveu: um `fieldset` por critério, com um rádio por nível, na ordem escrita. Cada nível é um alvo de 44 px, com o nome e a descrição dele. Nada é somado. */
-function Rubrica({ questao, niveis, desligada, aoMarcar }: PropsDaRubrica) {
-  const base = useId()
-  return (
-    <>
-      {questao.rubrica.criterios.map((criterio, posicao) => (
-        // Dois critérios podem ter o mesmo nome: a posição, que não muda, desempata a chave.
-        <fieldset key={`${String(posicao)}:${criterio.nome}`} className="flex min-w-0 flex-col gap-1.5 rounded-controle border-2 border-borda p-2" disabled={desligada}>
-          <legend className="px-1 text-base font-semibold break-words text-tinta">{criterio.nome}</legend>
-          {criterio.niveis.map((nivel, indice) => {
-            const marcado = niveis[posicao] === indice
-            return (
-              <label
-                key={`${String(indice)}:${nivel.nome}`}
-                className={`relative flex min-h-11 min-w-0 cursor-pointer items-start gap-3 rounded-controle border-2 px-3 py-2 focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-solid focus-within:outline-foco ${marcado ? 'border-azul-borda bg-azul-claro text-azul-texto' : 'border-borda bg-fundo text-tinta hover:bg-fundo-suave'}`}
-              >
-                <input type="radio" name={`${base}-${String(posicao)}`} value={indice} checked={marcado} onChange={() => aoMarcar(posicao, indice)} className="sr-only" />
-                <span aria-hidden="true" className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2 ${marcado ? 'border-azul bg-azul text-sobre-cor' : 'border-borda-campo bg-campo'}`}>
-                  {marcado && <Check className="size-3.5" strokeWidth={3} />}
-                </span>
-                <span className="min-w-0 text-base break-words">
-                  <span className="font-semibold">{nivel.nome}</span>: {nivel.descricao}
-                </span>
-              </label>
-            )
-          })}
-        </fieldset>
-      ))}
-    </>
-  )
-}
 
 /**
  * **Corrigir uma questão discursiva** (discursiva-e-redacao, 13.0; RF12, RF13, RF14; `docs/interface.md` 1.10): a tela de trabalho em que a professora lê uma resposta de cada vez, marca um nível por critério, escreve a devolutiva e vai à próxima.
@@ -174,30 +117,6 @@ function useRespostaAberta(respostas: readonly RespostaParaCorrigir[]) {
     definirAvisoDeSaida(false)
   }, [])
   return { atual: abertaNaLista, avisoDeSaida, titulo, definirRefAberta, reiniciar }
-}
-
-/**
- * O que vale enquanto a tela está montada e a sessão é a mesma. `ativa` diz se a tela ainda está na página; `geracao` sobe quando a escola ou a pessoa muda (D87) e esvazia o que a tela guarda: o salvar que saiu antes não age sobre a tela de depois.
- * Quem leva a tela embora é a casca, que navega depois da troca; o cache já foi esvaziado.
- */
-function useVidaDaTela(aoTrocarDaSessao: () => void) {
-  const ativa = useRef(true)
-  const geracao = useRef(0)
-  useEffect(() => {
-    ativa.current = true
-    return () => {
-      ativa.current = false
-    }
-  }, [])
-  useEffect(
-    () =>
-      aoTrocarDeSessao(() => {
-        geracao.current += 1
-        aoTrocarDaSessao()
-      }),
-    [aoTrocarDaSessao],
-  )
-  return { ativa, geracao }
 }
 
 function TelaDeTrabalho({ atividadeAplicadaId, numero, lista, titulo, voltar }: PropsDoTrabalho) {

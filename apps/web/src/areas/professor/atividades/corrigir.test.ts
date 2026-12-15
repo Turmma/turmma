@@ -80,6 +80,8 @@ describe('o que a professora marcou', () => {
     expect(avisoDaDevolutivaVazia(escrita(1), { niveis: [1, 1], devolutiva: 'Bom.' })).toBeUndefined()
     expect(avisoDaDevolutivaVazia(escrita(1), { niveis: [1, null], devolutiva: '' })).toBeUndefined()
     expect(avisoDaDevolutivaVazia(emBranco(1), { niveis: [], devolutiva: '' })).toBeUndefined()
+    // A em branco não leva o aviso nem com os critérios marcados no rascunho.
+    expect(avisoDaDevolutivaVazia(emBranco(1), { niveis: [1, 1], devolutiva: '' })).toBeUndefined()
   })
 })
 

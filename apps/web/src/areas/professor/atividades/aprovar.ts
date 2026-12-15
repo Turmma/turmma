@@ -171,18 +171,24 @@ export function textoDasDiscursivasQueFaltam(quantas: number): string {
  * para abrir, ou discursivas para corrigir. Quem libera o botão é a API (`podeAprovar`), e não a conta da tela: se as duas
  * discordarem, vale a API, e o texto manda atualizar.
  */
-export function contadorDosDestaques(correcao: Pick<CorrecaoDoLoteResponse, 'destaques' | 'destaquesAbertos' | 'podeAprovar' | 'discursivasPendentes'>): ContadorDosDestaques {
+export function contadorDosDestaques(correcao: Pick<CorrecaoDoLoteResponse, 'destaques' | 'destaquesAbertos' | 'podeAprovar' | 'discursivasPendentes' | 'modo'>): ContadorDosDestaques {
   const total = correcao.destaques.length
   const faltam = total - correcao.destaquesAbertos
   const faltamDiscursivas = discursivasQueFaltam(correcao.discursivasPendentes)
   const texto = total === 0 ? 'Nenhuma correção destacada neste lote' : `${String(correcao.destaquesAbertos)} de ${String(total)} ${total === 1 ? 'destaque aberto' : 'destaques abertos'}`
   const discursivas = faltamDiscursivas === 0 ? undefined : textoDasDiscursivasQueFaltam(faltamDiscursivas)
   if (correcao.podeAprovar) return { texto, discursivas, porQue: undefined }
-  const destaquesQueFaltam = faltam === 1 ? 'o destaque que falta' : `os ${String(faltam)} destaques que faltam`
-  if (faltam > 0 && faltamDiscursivas > 0) return { texto, discursivas, porQue: `Abra ${destaquesQueFaltam} e corrija as discursivas que faltam para liberar a aprovação.` }
-  if (faltam > 0) return { texto, discursivas, porQue: `Abra ${destaquesQueFaltam} para liberar a aprovação.` }
-  if (faltamDiscursivas > 0) return { texto, discursivas, porQue: 'Corrija as discursivas que faltam para liberar a aprovação.' }
-  return { texto, discursivas, porQue: 'A aprovação ainda não foi liberada. Atualize a tela.' }
+  return { texto, discursivas, porQue: porQueNaoLiberou(faltam, faltamDiscursivas, isLoteDoPapel(correcao)) }
+}
+
+/** O que falta para o botão de aprovar ligar. No papel a discursiva não se corrige resposta por resposta: lança-se pela folha. */
+function porQueNaoLiberou(destaques: number, discursivas: number, noPapel: boolean): string {
+  const quaisDestaques = destaques === 1 ? 'o destaque que falta' : `os ${String(destaques)} destaques que faltam`
+  const [fazer, Fazer] = noPapel ? ['lance', 'Lance'] : ['corrija', 'Corrija']
+  if (destaques > 0 && discursivas > 0) return `Abra ${quaisDestaques} e ${fazer} as discursivas que faltam para liberar a aprovação.`
+  if (destaques > 0) return `Abra ${quaisDestaques} para liberar a aprovação.`
+  if (discursivas > 0) return `${Fazer} as discursivas que faltam para liberar a aprovação.`
+  return 'A aprovação ainda não foi liberada. Atualize a tela.'
 }
 
 /** O que a tela do lote pendente diz com a correção de objetiva suspensa na escola (D60; AIA da correção, 1.7): o que parou, quem parou e o que ainda se pode fazer. */
@@ -234,6 +240,27 @@ export function rotuloDeAprovar(corrigidos: number): string {
   return corrigidos === 1 ? 'Aprovar 1 correção' : `Aprovar ${String(corrigidos)} correções`
 }
 
+/** O lote é da prova **no papel**? Então não há texto de aluno na tela: a discursiva se lança pela folha, aluno por aluno, e não se corrige resposta por resposta (assistente-e-papel-na-discursiva). */
+export function isLoteDoPapel(correcao: Pick<CorrecaoDoLoteResponse, 'modo'>): boolean {
+  return correcao.modo === 'papel_foto'
+}
+
+export const APOIO_DAS_DISCURSIVAS = 'A correção delas é sua, resposta por resposta. O Assistente não corrige nem sugere nível.'
+/** O que o lote sem objetiva diz no topo, onde a assinatura da IA não aparece porque ela não corrigiu nada (D55). */
+export const QUEM_CORRIGIU_SEM_OBJETIVA = 'Você corrigiu as discursivas, resposta por resposta. Nada chega aos alunos antes da sua aprovação.'
+export const QUEM_CORRIGIU_SEM_OBJETIVA_NO_PAPEL = 'A correção das discursivas é sua, pela folha, aluno por aluno. Nada chega aos alunos antes da sua aprovação.'
+export const APOIO_DAS_DISCURSIVAS_NO_PAPEL = 'A correção delas é sua: você lê a folha e lança o nível e a devolutiva, aluno por aluno. O Assistente não corrige nem sugere nível.'
+export const TEXTO_DE_REVER_NO_PAPEL = 'Depois de aprovada, uma correção só muda se você a reabrir, no lançamento do aluno. O aluno segue lendo a versão aprovada até você aprovar de novo.'
+
+/** A linha "Correção às cegas" do diálogo, quando há discursiva corrigida com o nome: no papel ela nunca é cega, e a frase diz isso em vez de falar em "ao menos uma". */
+export const SEM_CEGA_NO_PAPEL = 'Sem correção cega: no papel você lança pelo nome'
+
+function textoDaCega(correcao: Pick<CorrecaoDoLoteResponse, 'modo'>, discursivas: NonNullable<CorrecaoDoLoteResponse['discursivas']>): string {
+  if (isLoteDoPapel(correcao)) return SEM_CEGA_NO_PAPEL
+  if (discursivas.cega) return 'Sim, todas sem o nome do aluno'
+  return discursivas.corrigidas === 0 ? 'Não se aplica' : 'Não, ao menos uma com o nome à vista'
+}
+
 /** Quantas correções o botão de aprovar conta: os alunos corrigidos pelo gabarito, ou, na atividade sem objetiva, as respostas que a professora corrigiu. */
 export function corrigidosDoLote(correcao: Pick<CorrecaoDoLoteResponse, 'resumo' | 'discursivas'>): number {
   return semObjetivas(correcao) ? (correcao.discursivas?.corrigidas ?? 0) : correcao.resumo.corrigidos
@@ -256,7 +283,7 @@ export function textoDeQuemCorrigiu(corrigidasPor: NonNullable<CorrecaoDoLoteRes
  * O que o diálogo de aprovar mostra antes de confirmar: a atividade, a turma, quantas correções e os destaques abertos. Com discursivas, mais quatro linhas, **as mesmas contas que o servidor grava em `apresentado.discursivas`**
  * (lidas do `GET`, nunca contadas aqui): quantas discursivas foram corrigidas, quantas ficaram em branco, se foi às cegas e quem corrigiu (discursiva-e-redacao, 14.0; D56).
  */
-export function resumoDoLote(correcao: Pick<CorrecaoDoLoteResponse, 'titulo' | 'resumo' | 'destaques' | 'destaquesAbertos' | 'discursivas'>, nomeDaTurma: string | undefined): readonly [ConfirmDialogRow, ...ConfirmDialogRow[]] {
+export function resumoDoLote(correcao: Pick<CorrecaoDoLoteResponse, 'titulo' | 'resumo' | 'destaques' | 'destaquesAbertos' | 'discursivas' | 'modo'>, nomeDaTurma: string | undefined): readonly [ConfirmDialogRow, ...ConfirmDialogRow[]] {
   const total = correcao.destaques.length
   const identificacao: [ConfirmDialogRow, ...ConfirmDialogRow[]] = [
     { rotulo: 'Atividade', valor: correcao.titulo },
@@ -276,7 +303,7 @@ export function resumoDoLote(correcao: Pick<CorrecaoDoLoteResponse, 'titulo' | '
     ...base,
     { rotulo: 'Discursivas corrigidas', valor: formatNumber(discursivas.corrigidas) },
     { rotulo: 'Discursivas em branco', valor: formatNumber(discursivas.emBranco) },
-    { rotulo: 'Correção às cegas', valor: discursivas.cega ? 'Sim, todas sem o nome do aluno' : discursivas.corrigidas === 0 ? 'Não se aplica' : 'Não, ao menos uma com o nome à vista' },
+    { rotulo: 'Correção às cegas', valor: textoDaCega(correcao, discursivas) },
     { rotulo: 'Corrigidas por', valor: textoDeQuemCorrigiu(discursivas.corrigidasPor) },
   ]
 }

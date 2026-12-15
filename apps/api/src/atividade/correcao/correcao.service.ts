@@ -248,6 +248,7 @@ export class CorrecaoService {
       atividadeAplicadaId: lote.atividadeAplicadaId,
       titulo: lote.titulo,
       entrega: { id: lote.entregaId, estado: lote.estado },
+      modo: lote.modo,
       resumo: montado.apresentado.resumo,
       destaques: destaques.map((destaque) => destaqueParaATela(destaque, mostraASaidaDaAba(lote), montado.origens)),
       outras: montado.correcoes.filter((correcao) => correcao.destaques.length === 0).map((correcao) => correcaoDoAluno(correcao, mostraASaidaDaAba(lote), montado.origens)),

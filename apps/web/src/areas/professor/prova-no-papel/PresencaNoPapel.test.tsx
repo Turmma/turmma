@@ -515,5 +515,14 @@ describe('a prova encerrada: quantas discursivas de cada aluno já foram lançad
     expect(screen.queryByRole('button', { name: /Marcar presente|Desfazer/ })).toBeNull()
     expect(screen.getByRole('button', { name: 'Imprimir as discursivas' })).toBeTruthy()
     expect(screen.queryByText(/0 de 0/)).toBeNull()
+    expect(screen.getByRole('link', { name: 'Lançar as discursivas' }).getAttribute('href')).toBe(`/lancar-discursivas/${ENCERRADA.id}`)
+  })
+
+  it('sem ninguém no lote (todos faltaram), não há o que lançar: o painel não oferece "Lançar as discursivas"', async () => {
+    const rede = fakeNetwork()
+    rede.responderPor(FOLHAS, lista([aluno(3, 'Caio Rocha', 'falta')]))
+    montar(rede, ENCERRADA)
+    await screen.findByText('Caio Rocha')
+    expect(screen.queryByRole('link', { name: 'Lançar as discursivas' })).toBeNull()
   })
 })

@@ -154,7 +154,7 @@ describe('aprovar o lote da prova no papel com as discursivas', () => {
       await lancarCom(id, bia, 5, { niveis: null })
 
       const lida = await lerCorrecao(id)
-      expect(lida).toMatchObject({ podeAprovar: true, discursivasPendentes: { '4': 0, '5': 0 } })
+      expect(lida).toMatchObject({ modo: 'papel_foto', podeAprovar: true, discursivasPendentes: { '4': 0, '5': 0 } })
       expect(lida.discursivas).toMatchObject({ corrigidas: 3, emBranco: 1, cega: false, corrigidasPor: [{ id: a.professora.usuarioId }] })
       expect(erro(await rotas.aprovarLote(a.professora, entregaId))).toEqual(OK)
 
@@ -180,6 +180,8 @@ describe('aprovar o lote da prova no papel com as discursivas', () => {
 
       expect(await lerCorrecao(id)).toMatchObject({ podeAprovar: false, discursivasPendentes: { '4': 0, '5': 1 } })
       expect(erro(await rotas.aprovarLote(a.professora, entregaId))).toEqual(PENDENTES)
+      // A online não é confundida com o papel: é por este campo que a tela escolhe entre lançar e corrigir.
+      expect((await lerCorrecao(online)).modo).toBe('online_objetiva')
       expect(await validacoesDe(id)).toEqual([])
       expect((await versoesDe(id)).map((versao) => versao.aprovada_em)).toEqual([null, null, null])
       expect(await pendentesNaLista(entregaId)).toEqual({ objetivas: 3, pendentes: 1 })

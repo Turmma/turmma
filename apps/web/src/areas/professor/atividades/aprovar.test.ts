@@ -382,6 +382,28 @@ describe('aprovar a correção com discursivas: as contas e os textos (discursiv
     expect(contadorDosDestaques({ ...base, podeAprovar: true, discursivasPendentes: { '3': 0 } })).toMatchObject({ discursivas: undefined, porQue: undefined })
   })
 
+  it('no papel o porquê do botão diz "lance", e a prova online segue com "corrija"; o singular do destaque', () => {
+    expect(textos.isLoteDoPapel({ modo: 'papel_foto' })).toBe(true)
+    expect(textos.isLoteDoPapel({ modo: 'online_objetiva' })).toBe(false)
+    expect(textos.isLoteDoPapel({})).toBe(false)
+    const um = [{ alunoId: 'a' }] as never
+    expect(contadorDosDestaques({ ...base, modo: 'papel_foto', discursivasPendentes: { '3': 3 } }).porQue).toBe('Lance as discursivas que faltam para liberar a aprovação.')
+    expect(contadorDosDestaques({ ...base, modo: 'papel_foto', destaques: um, discursivasPendentes: { '3': 1 } }).porQue).toBe('Abra o destaque que falta e lance as discursivas que faltam para liberar a aprovação.')
+    expect(contadorDosDestaques({ ...base, modo: 'online_objetiva', destaques: um, discursivasPendentes: { '3': 1 } }).porQue).toBe('Abra o destaque que falta e corrija as discursivas que faltam para liberar a aprovação.')
+    expect(contadorDosDestaques({ ...base, destaques: um }).porQue).toBe('Abra o destaque que falta para liberar a aprovação.')
+    expect(contadorDosDestaques({ ...base }).porQue).toBe('A aprovação ainda não foi liberada. Atualize a tela.')
+  })
+
+  it('no papel a linha "Correção às cegas" diz que não há correção cega, qualquer que seja o `cega` do lote', () => {
+    const lote = { titulo: 'Prova', resumo: { questoes: 0 } as never, destaques: [], destaquesAbertos: 0 }
+    const cega = (modo: 'papel_foto' | 'online_objetiva', cegaDoLote: boolean, corrigidas = 3) => resumoDoLote({ ...lote, modo, discursivas: { corrigidas, emBranco: 0, cega: cegaDoLote, corrigidasPor: [] } }, '7ºA').find((linha) => linha.rotulo === 'Correção às cegas')?.valor
+    expect(cega('papel_foto', true)).toBe('Sem correção cega: no papel você lança pelo nome')
+    expect(cega('papel_foto', false, 0)).toBe('Sem correção cega: no papel você lança pelo nome')
+    expect(cega('online_objetiva', true)).toBe('Sim, todas sem o nome do aluno')
+    expect(cega('online_objetiva', false)).toBe('Não, ao menos uma com o nome à vista')
+    expect(cega('online_objetiva', false, 0)).toBe('Não se aplica')
+  })
+
   it('o resumo do diálogo traz as quatro linhas das discursivas, com as mesmas contas do servidor, e quem saiu da escola não vira id', () => {
     const lote = { titulo: 'Redação', resumo: { questoes: 2 } as never, destaques: [], destaquesAbertos: 0 }
     // Sem objetiva (`questoes: 0`) o resumo é só a identificação, e o botão conta as discursivas corrigidas; com objetiva, ganha as correções e os destaques.

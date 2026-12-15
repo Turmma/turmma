@@ -71,6 +71,9 @@ e na prova online o banco grava `true`. O `questoes` do `GET …/papel/folhas` v
 matriz não ganha célula: `discursivas.pdf` é `atividade_aplicada.imprimir`, o `GET` do lançamento é `ver_folhas`, o
 `PUT` é `lancar`, e a rubrica é `ferramenta.gerar`.
 
+**O que o Aprovar faz no papel (12.0).** O `GET …/correcao` leva `modo`, e é por ele que o "Faltam N discursivas" vai à tela de lançar (a prova sem objetiva não traz `origem` de ninguém). No papel, o Aprovar não mostra o
+"Corrigir" por questão nem o "Rever correção" por resposta: os dois usam as rotas da F6c, que decidem pelo texto da resposta; a reabertura é no lançamento do aluno, discursiva por discursiva.
+
 ## 5. Fluxo
 
 1. **Atividade.** Citação e `anularHabilidadesForaDaSecao` conferem as duas listas.

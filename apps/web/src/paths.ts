@@ -29,6 +29,8 @@ export const PROFESSOR_ROUTES = {
   aprovar: '/aprovar/:atividadeAplicadaId',
   /** Corrigir uma questão discursiva, resposta por resposta e às cegas (discursiva-e-redacao, 13.0): em tela de trabalho. O endereço leva só o id da aplicação e o número da questão, nunca nome nem `ref` de aluno (regra 20, item 9). */
   corrigir: '/corrigir/:atividadeAplicadaId/:numero',
+  /** Lançar as discursivas da prova no papel, aluno por aluno (assistente-e-papel-na-discursiva): o endereço leva só o id da aplicação, nunca nome nem id de aluno (regra 20, item 9). */
+  lancarDiscursivas: '/lancar-discursivas/:atividadeAplicadaId',
   /**
    * A leitura das folhas de uma prova no papel (prova-no-papel, 12.0; a tela é da 15.0): em tela de foco, na escola ativa. O endereço leva só o id da aplicação, nunca nome de aluno nem código de folha (regra 20, item 9);
    * o botão "Ler folhas" do painel no papel já aponta para ele.
@@ -75,6 +77,11 @@ export function caminhoDaCorrecaoDoProfessor(atividadeAplicadaId: string): strin
 /** O endereço da correção de uma questão discursiva, **relativo à área**: é o "Corrigir" de cada questão, em "Revisar a correção". */
 export function caminhoDaCorrecaoDaDiscursivaDoProfessor(atividadeAplicadaId: string, numero: number): string {
   return PROFESSOR_ROUTES.corrigir.replace(':atividadeAplicadaId', encodeURIComponent(atividadeAplicadaId)).replace(':numero', String(numero))
+}
+
+/** O endereço do lançamento das discursivas do papel, **relativo à área**: é o "Lançar as discursivas" do painel no papel e o "Faltam N discursivas" do Aprovar. */
+export function caminhoDoLancamentoDasDiscursivasDoProfessor(atividadeAplicadaId: string): string {
+  return PROFESSOR_ROUTES.lancarDiscursivas.replace(':atividadeAplicadaId', encodeURIComponent(atividadeAplicadaId))
 }
 
 /** O endereço da leitura das folhas de uma prova no papel, **relativo à área**: é o "Ler folhas" do painel no papel. */

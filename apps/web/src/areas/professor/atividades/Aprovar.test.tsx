@@ -129,6 +129,9 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
+/** A mesma expressão de `e2e/support/professor/scenario.ts` (`VOCABULARIO_DE_NOTA`), copiada: a unidade não importa do e2e. */
+const VOCABULARIO_DE_NOTA = /\bnotas?\b|\bconceitos?\b|pontuaç/i
+
 describe('Revisar a correção: as questões discursivas (discursiva-e-redacao, 13.0)', () => {
   it('cada discursiva tem a linha dela, com quantas faltam e o "Corrigir" que leva à correção dela', async () => {
     const rede = fakeNetwork()
@@ -1519,5 +1522,106 @@ describe('Revisar a correção: "Rever correção" depois de aprovada (discursiv
     montar()
     await screen.findByRole('group', { name: 'Aprovação do lote' })
     expect(screen.queryByRole('region', { name: 'Rever correção' })).toBeNull()
+  })
+})
+
+describe('Revisar a correção: a prova no papel com discursiva (assistente-e-papel-na-discursiva, 12.0; `cenarios.md` §6)', () => {
+  const LANCAMENTO = `/lancar-discursivas/${ATIVIDADE}`
+  /** O lote do papel: o `modo` é o da API, e nenhum aluno traz `origem` (a prova sem objetiva não grava resposta). */
+  const doPapel = (pendentes: Readonly<Record<string, number>>, mudanca?: Parameters<typeof lote>[0], discursivas: unknown = { corrigidas: 12, emBranco: 2, cega: false, corrigidasPor: [{ id: id(31), nome: 'Marina Sintética' }] }) => ({
+    ...loteComDiscursivas(pendentes, mudanca, discursivas),
+    modo: 'papel_foto',
+  })
+
+  async function abrir(doLote: unknown) {
+    const rede = fakeNetwork()
+    instalar(rede, () => ok(doLote))
+    const localizacao = montar()
+    await screen.findByRole('heading', { level: 1 })
+    return { rede, localizacao }
+  }
+
+  it('o que falta leva ao lançamento, pela barra e pela região: nenhum link para a correção resposta por resposta', async () => {
+    const usuario = userEvent.setup()
+    const { localizacao } = await abrir(doPapel({ '3': 2, '4': 1 }, { abertos: [ANA, BRUNO] }))
+    const regiao = await screen.findByRole('region', { name: 'Questões discursivas' })
+    expect(within(regiao).getByText(/você lê a folha e lança/)).toBeTruthy()
+    expect(within(regiao).queryByRole('link', { name: /^Corrigir/ })).toBeNull()
+    expect(within(regiao).getByRole('link', { name: 'Lançar as discursivas' }).getAttribute('href')).toBe(LANCAMENTO)
+    const faltam = within(barra()).getByRole('link', { name: 'Faltam 3 discursivas' })
+    expect(faltam.getAttribute('href')).toBe(LANCAMENTO)
+    expect(barra().querySelector('[data-discursivas-que-faltam]')?.textContent).toBe('Faltam 3 discursivas. ')
+    await usuario.click(faltam)
+    expect(localizacao.history.at(-1)).toBe(LANCAMENTO)
+  })
+
+  it('na prova sem objetiva, o topo e o porquê do botão desligado falam do lançamento pela folha, e nada fala em "resposta por resposta"', async () => {
+    const doLote = doPapel({ '3': 2 }, { abertos: [] })
+    await abrir({ ...doLote, resumo: { ...doLote.resumo, questoes: 0, porQuestao: [], porHabilidade: [], distribuicao: [] }, destaques: [], outras: [], destaquesAbertos: 0 })
+    expect(await screen.findByText(/pela folha, aluno por aluno\. Nada chega/)).toBeTruthy()
+    expect(document.body.textContent).not.toContain('resposta por resposta')
+    expect(barra().textContent).toContain('Lance as discursivas que faltam para liberar a aprovação.')
+    // D55: nenhuma frase da tela do papel fala em nota, conceito ou pontuação.
+    expect(document.body.textContent).not.toMatch(VOCABULARIO_DE_NOTA)
+  })
+
+  it('com destaque fechado e discursiva faltando, o porquê diz as duas coisas, com "lance"', async () => {
+    await abrir(doPapel({ '3': 2 }, { abertos: [] }))
+    await screen.findByRole('group', { name: 'Aprovação do lote' })
+    expect(barra().textContent).toContain('Abra os 2 destaques que faltam e lance as discursivas que faltam para liberar a aprovação.')
+  })
+
+  it('a prova online segue como era: o "Faltam" é texto, e os links são os da correção', async () => {
+    await abrir({ ...loteComDiscursivas({ '3': 2 }), modo: 'online_objetiva' })
+    const regiao = await screen.findByRole('region', { name: 'Questões discursivas' })
+    expect(within(regiao).getByText(/resposta por resposta/)).toBeTruthy()
+    expect(within(regiao).getByRole('link', { name: 'Corrigir a questão 3' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Rever correção' })).toBeNull()
+    expect(within(regiao).queryByRole('link', { name: 'Lançar as discursivas' })).toBeNull()
+    expect(within(barra()).queryByRole('link', { name: /Falta/ })).toBeNull()
+  })
+
+  it('o diálogo mostra as corrigidas, as em branco e que não há correção cega, antes de qualquer pedido', async () => {
+    const usuario = userEvent.setup()
+    const { rede } = await abrir(doPapel({ '3': 0 }, { abertos: [ANA, BRUNO], podeAprovar: true }))
+    await screen.findByRole('group', { name: 'Aprovação do lote' })
+    await usuario.click(botaoDeAprovar())
+    const texto = (await screen.findByRole('alertdialog')).textContent ?? ''
+    for (const parte of ['Discursivas corrigidas12', 'Discursivas em branco2', 'Correção às cegasSem correção cega: no papel você lança pelo nome']) expect(texto).toContain(parte)
+    // Nada falta nem está aprovado: a barra não tem o "Faltam", e não há "Rever correção".
+    expect(barra().querySelector('[data-discursivas-que-faltam]')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Rever correção' })).toBeNull()
+    expect(rede.chamadas.filter((chamada) => chamada.caminho.endsWith('/aprovar-lote'))).toHaveLength(0)
+  })
+
+  it('aprovado, não há "Rever correção" resposta por resposta: a região leva ao lançamento', async () => {
+    const { rede } = await abrir(doPapel({ '3': 0 }, { abertos: [ANA, BRUNO], estado: 'aprovada' }))
+    const regiao = await screen.findByRole('region', { name: 'Rever correção' })
+    expect(within(regiao).getByRole('link', { name: 'Lançar as discursivas' }).getAttribute('href')).toBe(LANCAMENTO)
+    expect(within(regiao).queryByRole('button', { name: /Questão 3/ })).toBeNull()
+    expect(within(regiao).getByText(/no lançamento do aluno/)).toBeTruthy()
+    expect(rede.chamadas.filter((chamada) => chamada.caminho.endsWith('/respostas'))).toHaveLength(0)
+  })
+
+  it('a prova online aprovada tem o "Rever correção" resposta por resposta, sem o caminho do lançamento', async () => {
+    await abrir({ ...loteComDiscursivas({ '3': 0 }, { abertos: [ANA, BRUNO], estado: 'aprovada' }), modo: 'online_objetiva' })
+    const regiao = await screen.findByRole('region', { name: 'Rever correção' })
+    expect(within(regiao).getByRole('button', { name: /Questão 3/ })).toBeTruthy()
+    expect(screen.getAllByRole('region', { name: 'Rever correção' })).toHaveLength(1)
+    expect(screen.queryByRole('link', { name: 'Lançar as discursivas' })).toBeNull()
+  })
+
+  it('a prova online aprovada, sem discursiva, não tem "Rever correção" nem lançamento', async () => {
+    await abrir({ ...lote({ estado: 'aprovada', abertos: [ANA, BRUNO] }), modo: 'online_objetiva' })
+    await screen.findAllByText('Ana Sintética')
+    expect(screen.queryByRole('region', { name: 'Rever correção' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Lançar as discursivas' })).toBeNull()
+  })
+
+  it('a prova no papel só de objetiva não ganha nada disso', async () => {
+    await abrir({ ...lote({ estado: 'aprovada', abertos: [ANA, BRUNO] }), modo: 'papel_foto' })
+    await screen.findAllByText('Ana Sintética')
+    expect(screen.queryByRole('region', { name: 'Rever correção' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Lançar as discursivas' })).toBeNull()
   })
 })

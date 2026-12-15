@@ -1,6 +1,6 @@
-import { folhasResponseSchema, leituraResponseSchema, reimpressaoResponseSchema, type FolhasResponse, type LancarRespostasRequest, type LerFolhaRequest, type LeituraResponse, type MarcaGravada, type ReimpressaoResponse } from '@educa/shared'
+import { correcaoDaDiscursivaNoPapelSchema, discursivasDoAlunoNoPapelResponseSchema, folhasResponseSchema, leituraResponseSchema, reimpressaoResponseSchema, type CorrecaoDaDiscursivaNoPapel, type DiscursivasDoAlunoNoPapelResponse, type FolhasResponse, type LancarDiscursivaRequest, type LancarRespostasRequest, type LerFolhaRequest, type LeituraResponse, type MarcaGravada, type ReimpressaoResponse } from '@educa/shared'
 import { queryOptions } from '@tanstack/react-query'
-import { ATIVIDADES_QUERY_KEY } from '../../../api/chaves-do-professor'
+import { ATIVIDADES_QUERY_KEY, DISCURSIVAS_QUERY_KEY } from '../../../api/chaves-do-professor'
 import { EMPTY_BODY } from '../../../api/client'
 import { quemEstaNaSessao, authedGet, authedRequest } from '../../../api/sessao'
 import { baixarPdf, saveArquivo } from '../artefatos/api/artefatos'
@@ -78,4 +78,23 @@ export function marcarPresenca(atividadeAplicadaId: string, alunoId: string): Pr
  */
 export function readFolha(atividadeAplicadaId: string, codigo: string, corpo: LerFolhaRequest): Promise<LeituraResponse> {
   return authedRequest(`${doPapel(atividadeAplicadaId)}/leituras/${encodeURIComponent(codigo)}`, leituraResponseSchema, { metodo: 'PUT', corpo })
+}
+
+const discursivasDoAluno = (atividadeAplicadaId: string, alunoId: string): string => `${doPapel(atividadeAplicadaId)}/alunos/${encodeURIComponent(alunoId)}/discursivas`
+
+/**
+ * `GET …/papel/alunos/:alunoId/discursivas` (assistente-e-papel-na-discursiva): as discursivas de um aluno do lote, com a rubrica e a versão mais nova do lançamento. **A chave leva o aluno**: a resposta atrasada de um nunca preenche a tela do
+ * seguinte. `gcTime: 0`: o nome e o que foi lançado não ficam na memória depois de a tela sair (regra 20).
+ */
+export function discursivasDoAlunoQueryOptions(atividadeAplicadaId: string, alunoId: string) {
+  return queryOptions({
+    queryKey: [...DISCURSIVAS_QUERY_KEY, atividadeAplicadaId, 'papel', alunoId],
+    queryFn: ({ signal }): Promise<DiscursivasDoAlunoNoPapelResponse> => authedGet(discursivasDoAluno(atividadeAplicadaId, alunoId), discursivasDoAlunoNoPapelResponseSchema, signal),
+    gcTime: 0,
+  })
+}
+
+/** `PUT …/papel/alunos/:alunoId/discursivas/:numero`: o nível de cada critério (nulo na em branco) e a devolutiva, sem texto do aluno. Idempotente antes da aprovação; depois dela, sem `reabrir`, `CONFLITO`. */
+export function lancarDiscursiva(atividadeAplicadaId: string, alunoId: string, numero: number, pedido: LancarDiscursivaRequest): Promise<CorrecaoDaDiscursivaNoPapel> {
+  return authedRequest(`${discursivasDoAluno(atividadeAplicadaId, alunoId)}/${String(numero)}`, correcaoDaDiscursivaNoPapelSchema, { metodo: 'PUT', corpo: pedido })
 }

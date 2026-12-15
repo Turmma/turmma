@@ -69,9 +69,11 @@ export function pedidoDeCorrecao(resposta: RespostaParaCorrigir, rascunho: Rascu
   return { niveis: resposta.emBranco ? null : rascunho.niveis.flatMap((nivel) => (nivel === null ? [] : [nivel])), devolutiva: semDevolutiva(rascunho) ? null : rascunho.devolutiva }
 }
 
+export const AVISO_SEM_DEVOLUTIVA = 'Sem devolutiva: o aluno verá só os níveis que você marcou. Você pode salvar assim.'
+
 /** Salvar não trava por falta de devolutiva: avisa, e o aluno verá só os níveis. A em branco não leva o aviso, porque nela a devolutiva é só o que a professora quiser dizer. */
 export function avisoDaDevolutivaVazia(resposta: RespostaParaCorrigir, rascunho: Rascunho): string | undefined {
-  return !resposta.emBranco && rubricaCompleta(rascunho) && semDevolutiva(rascunho) ? 'Sem devolutiva: o aluno verá só os níveis que você marcou. Você pode salvar assim.' : undefined
+  return !resposta.emBranco && rubricaCompleta(rascunho) && semDevolutiva(rascunho) ? AVISO_SEM_DEVOLUTIVA : undefined
 }
 
 /** O que o contador da devolutiva diz: quanto já tem e o teto do formato. */

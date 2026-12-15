@@ -20,6 +20,8 @@ const Tutor = lazy(() => import('./turmas/Tutor'))
 const Aprovar = lazy(() => import('./atividades/Aprovar'))
 /** Corrigir uma questão discursiva (discursiva-e-redacao, 13.0): tela de trabalho, num pedaço próprio. */
 const Corrigir = lazy(() => import('./atividades/Corrigir'))
+/** Lançar as discursivas da prova no papel (assistente-e-papel-na-discursiva): tela de trabalho, num pedaço próprio. */
+const LancarDiscursivas = lazy(() => import('./prova-no-papel/LancarDiscursivas'))
 const LeituraDeFolhas = lazy(() => import('./prova-no-papel/LeituraDeFolhas'))
 /** Turmas (telas do professor, 9.0): os cartões, a faixa e o painel de contestação tiraram a fachada do teto de 8 kB; sai em `tela-professor-Turmas-*.js`. */
 const Turmas = lazy(() => import('./turmas/Turmas'))
@@ -67,6 +69,8 @@ export default function RotasDoProfessor() {
         <Route path={PROFESSOR_ROUTES.timeDoTutor} component={Tutor} />
         {/* A `key` pela atividade: outra correção é outra tela, sem os destaques abertos nem o diálogo da anterior. */}
         <Route path={PROFESSOR_ROUTES.aprovar}>{(parametros) => <Aprovar key={parametros.atividadeAplicadaId} atividadeAplicadaId={parametros.atividadeAplicadaId} />}</Route>
+        {/* A `key` pela aplicação: outra prova é outro lançamento, sem os rascunhos nem o aluno aberto da anterior. */}
+        <Route path={PROFESSOR_ROUTES.lancarDiscursivas}>{(parametros) => <LancarDiscursivas key={parametros.atividadeAplicadaId} atividadeAplicadaId={parametros.atividadeAplicadaId} />}</Route>
         {/* A `key` pela aplicação e pela questão: outra questão é outra correção, sem o rascunho, a resposta aberta nem o foco da anterior. */}
         <Route path={PROFESSOR_ROUTES.corrigir}>
           {(parametros) => <Corrigir key={`${parametros.atividadeAplicadaId}:${parametros.numero}`} atividadeAplicadaId={parametros.atividadeAplicadaId} numero={parametros.numero} />}

@@ -159,7 +159,7 @@ cru (`NIVEL_INVALIDO`, `CONFLITO`: "A correção foi aprovada enquanto você lan
 | Artefato | o selo de IA (`avatar-com-funcao-e-selo` de precedente) na discursiva e na rubrica geradas; a página citada; "Rubrica sem página do material" | unidade de tela |
 | Aplicar | papel liberado com discursiva; sem "Correção cega" no papel, com o porquê; "Imprimir a rubrica na folha das discursivas" | unidade de tela |
 | Prova no papel | "Imprimir as discursivas" ao lado dos cadernos; sem objetiva, só ela, "Marcar presente" e "Desfazer"; encerrada, "Discursivas: N de M lançadas" por aluno | unidade de tela e e2e |
-| Lançar as discursivas (nova) | por aluno; `fieldset` por critério; "Em branco"; devolutiva com o teto; "Salvar e ir para o próximo aluno"; o último aluno e o lote vazio dizem o próximo passo; erro do salvar no item; carregando e falha do `GET …/discursivas`; a 1366 × 768 e a 360 px; aberta do Aprovar por "Faltam N discursivas" | unidade de tela e e2e (`professor-prova-no-papel.spec.ts`) |
+| Lançar as discursivas (nova) | por aluno; `fieldset` por critério; "Em branco"; devolutiva com o teto; "Salvar e ir para o próximo aluno"; o último aluno e o lote vazio dizem o próximo passo; erro do salvar no item; carregando e falha do `GET …/discursivas`; a 1366 × 768 e a 360 px; aberta do Aprovar por "Faltam N discursivas" | unidade de tela e e2e (`professor-lancar-discursivas.spec.ts`) |
 | Aprovar | com discursivas do papel, o resumo mostra `corrigidas`, `emBranco` e "sem correção cega" antes de confirmar | unidade de tela |
 | Resultado do aluno | no papel, "Sua resposta está na folha que você entregou.", a rubrica com o nível e a devolutiva; nível sem devolutiva mostra só o nível; em branco, "Você não respondeu esta questão."; nenhum "0 de 0" na lista | unidade de tela (`ResultadoDaDiscursiva.test.tsx`) |
 | Governança | o `fazSozinha` e o `esperaAprovacao` novos (Tech Spec §7b), afirmados por igualdade | unidade, `governanca.test.ts` |
@@ -186,6 +186,8 @@ a folha no próprio "Marcar presente" (Tech Spec §5, item 4).
 `discursivasPendentes`; resultado, `meu-diagnostico`. Na prova aberta com objetiva, a lista das folhas não diz se há
 discursiva (`discursivas` só vem encerrada): o painel lê o artefato (`GET /v1/artefatos/:id`), e a falha dessa leitura diz
 que não foi possível saber e oferece tentar de novo (11.0).
+
+**O Aprovar no papel (tarefa 12.0).** A resposta do `GET …/correcao` leva `modo`, e é por ele que o Aprovar reconhece o lote do papel (a prova sem objetiva não traz `origem` de ninguém). No papel o Aprovar não mostra o "Corrigir" por questão nem o "Rever correção" por resposta, porque as duas rotas da F6c decidem pelo texto da resposta: o "Faltam N discursivas" e a seção "Questões discursivas" levam a "Lançar as discursivas", e a reabertura depois de aprovada é por discursiva, no lançamento do aluno. O resumo antes de confirmar traz `corrigidas`, `emBranco` e "Sem correção cega: no papel você lança pelo nome".
 
 ## 7. A parte probabilística (regra 40, item 4)
 

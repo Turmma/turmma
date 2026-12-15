@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { ALTERNATIVAS_POR_QUESTAO, habilidadeSchema } from '../assistente/conteudo.js'
 import { MAXIMO_DE_QUESTOES_POR_ATIVIDADE } from '../assistente/conversa.js'
 import { autorDaDecisaoSchema, entregaSchema, ESTADOS_DO_LOTE_DA_TELA } from '../assistente/entrega.js'
+import { MODOS_DA_APLICACAO } from './atividade-aplicada.js'
 import { abertasDaQuestaoSchema } from './contestacao.js'
 import { acertoPorHabilidadeSchema, alternativaSchema, numeroDaQuestaoSchema } from './prova.js'
 
@@ -243,6 +244,11 @@ export const correcaoDoLoteResponseSchema = z.strictObject({
   gabaritoDesatualizado: z.boolean().optional(),
   recorrecao: recorrecaoDaTelaSchema.optional(),
   contestacoesAbertas: z.array(abertasDaQuestaoSchema).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE).optional(),
+  /**
+   * Onde a prova foi feita (assistente-e-papel-na-discursiva). No papel não há texto de aluno: o "Faltam N discursivas" leva ao lançamento, e não à correção resposta por resposta. A lista de alunos não o diz na prova sem objetiva, que
+   * não tem `origem`. Opcional no contrato, para a resposta de antes continuar lendo-se.
+   */
+  modo: z.enum(MODOS_DA_APLICACAO).optional(),
   /** Só na atividade com discursiva (discursiva-e-redacao): quantas respostas esperam o professor em cada questão, e o que o diálogo de aprovar mostra. */
   discursivasPendentes: discursivasPendentesSchema.optional(),
   discursivas: discursivasDaTelaSchema.optional(),

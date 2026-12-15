@@ -3,7 +3,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { ArrowLeft } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useSearch } from 'wouter'
-import { caminhoDaCorrecaoDaDiscursivaDoProfessor } from '../../../paths'
+import { caminhoDaCorrecaoDaDiscursivaDoProfessor, caminhoDoLancamentoDasDiscursivasDoProfessor } from '../../../paths'
 import { openDestaque, aprovarLote, correcaoDoLoteQueryOptions, recarregarDepoisDoLote } from './api/atividades'
 import { Contestacoes } from './ContestacoesDaQuestao'
 import { CorrigirGabarito } from './CorrigirGabarito'
@@ -42,6 +42,13 @@ import {
   AVISO_DA_SAIDA_DA_ABA,
   AVISO_DO_GABARITO,
   AVISO_DO_LOTE_SUSPENSO,
+  APOIO_DAS_DISCURSIVAS,
+  APOIO_DAS_DISCURSIVAS_NO_PAPEL,
+  QUEM_CORRIGIU_SEM_OBJETIVA,
+  QUEM_CORRIGIU_SEM_OBJETIVA_NO_PAPEL,
+  isLoteDoPapel,
+  TEXTO_DE_REVER_NO_PAPEL,
+  ROTULO_DE_REVER_A_CORRECAO,
   caminhoDeVoltaDaCorrecao,
   type CorrecaoDeAluno,
   contadorDosDestaques,
@@ -88,6 +95,7 @@ import {
   tituloDosDestaques,
 } from './aprovar'
 import { ROTULO_DE_CORRIGIR, textoDasPendentes } from './corrigir'
+import { TITULO_DO_LANCAMENTO } from '../prova-no-papel/lancar-discursivas'
 import { ReverCorrecao } from './ReverCorrecao'
 import { aprovacaoDaEntrega, AUTOR_QUE_SAIU, LIMITES_DA_JUSTIFICATIVA, VERBO_DA_ENTREGA } from '../artefatos/entregas'
 import { nomesDasTurmas } from '../comum/turmas-da-professora'
@@ -351,6 +359,8 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
   const contador = contadorDosDestaques(dados)
   const semObjetiva = semObjetivas(dados)
   const comDiscursivas = dados.discursivasPendentes !== undefined
+  const noPapel = isLoteDoPapel(dados)
+  const lancamento = caminhoDoLancamentoDasDiscursivasDoProfessor(atividadeAplicadaId)
   const suspensa = pendente && funcaoSuspensa(time.data, 'correcao_de_objetiva')
   const porQueNaoAprova = suspensa ? PORQUE_DA_SUSPENSAO : contador.porQue
   const turma = entregaInteira === undefined ? undefined : nomesDasTurmas(vinculos.data?.pages.flatMap((pagina) => pagina.itens) ?? [])[entregaInteira.turmaId]
@@ -408,7 +418,7 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
       <div className="flex min-w-0 flex-col gap-2">
         {semObjetiva ? (
           // Sem objetiva o Assistente não corrigiu nada (D55): nem assinatura de IA nem selo; a correção é da professora, e a tela diz isso.
-          <p className="min-w-0 text-sm break-words text-sutil">Você corrigiu as discursivas, resposta por resposta. Nada chega aos alunos antes da sua aprovação.</p>
+          <p className="min-w-0 text-sm break-words text-sutil">{noPapel ? QUEM_CORRIGIU_SEM_OBJETIVA_NO_PAPEL : QUEM_CORRIGIU_SEM_OBJETIVA}</p>
         ) : (
           <>
             {/* A correção é saída de IA: leva a assinatura da função e o selo, como toda saída de IA do produto. */}
@@ -444,7 +454,17 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
 
       {dados.discursivasPendentes !== undefined && pendente && (
         <section aria-label="Questões discursivas" className="flex min-w-0 flex-col gap-2">
-          <SectionHeader titulo="Questões discursivas" apoio="A correção delas é sua, resposta por resposta. O Assistente não corrige nem sugere nível." />
+          <SectionHeader
+            titulo="Questões discursivas"
+            apoio={noPapel ? APOIO_DAS_DISCURSIVAS_NO_PAPEL : APOIO_DAS_DISCURSIVAS}
+            acao={
+              noPapel ? (
+                <Link to={lancamento} className={SECONDARY_LINK_CLASSES}>
+                  {TITULO_DO_LANCAMENTO}
+                </Link>
+              ) : null
+            }
+          />
           {dados.discursivas !== undefined && dados.discursivas.corrigidas > 0 && <p className="min-w-0 text-sm break-words text-sutil">Corrigidas por {textoDeQuemCorrigiu(dados.discursivas.corrigidasPor)}.</p>}
           <ul className="m-0 flex min-w-0 list-none flex-col divide-y-2 divide-borda overflow-hidden rounded-cartao border-2 border-borda bg-superficie p-0">
             {Object.entries(dados.discursivasPendentes)
@@ -455,23 +475,40 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
                   <span className="min-w-0 break-words">
                     Questão {String(numero)} · {textoDasPendentes(pendentes)}
                   </span>
-                  <Link to={caminhoDaCorrecaoDaDiscursivaDoProfessor(atividadeAplicadaId, numero)} aria-label={`${ROTULO_DE_CORRIGIR} a questão ${String(numero)}`} className={SECONDARY_LINK_CLASSES}>
-                    {ROTULO_DE_CORRIGIR}
-                  </Link>
+                  {!noPapel ? (
+                    <Link to={caminhoDaCorrecaoDaDiscursivaDoProfessor(atividadeAplicadaId, numero)} aria-label={`${ROTULO_DE_CORRIGIR} a questão ${String(numero)}`} className={SECONDARY_LINK_CLASSES}>
+                      {ROTULO_DE_CORRIGIR}
+                    </Link>
+                  ) : null}
                 </li>
               ))}
           </ul>
         </section>
       )}
 
-      {dados.discursivasPendentes !== undefined && dados.entrega.estado === 'aprovada' && (
+      {/* No papel a reabertura é no lançamento do aluno: a peça de rever lê respostas com texto, que o papel não tem. */}
+      {noPapel && comDiscursivas && dados.entrega.estado === 'aprovada' ? (
+        <section aria-label={ROTULO_DE_REVER_A_CORRECAO} className="flex min-w-0 flex-col gap-2">
+          <SectionHeader
+            titulo={ROTULO_DE_REVER_A_CORRECAO}
+            apoio={TEXTO_DE_REVER_NO_PAPEL}
+            acao={
+              <Link to={lancamento} className={SECONDARY_LINK_CLASSES}>
+                {TITULO_DO_LANCAMENTO}
+              </Link>
+            }
+          />
+        </section>
+      ) : null}
+
+      {!noPapel && dados.discursivasPendentes !== undefined && dados.entrega.estado === 'aprovada' ? (
         <ReverCorrecao
           atividadeAplicadaId={atividadeAplicadaId}
           numeros={Object.keys(dados.discursivasPendentes).map(Number).sort((a, b) => a - b)}
           aoReabrir={definirAviso}
           focoDeReserva={() => situacao.current?.focus()}
         />
-      )}
+      ) : null}
 
       <div role="group" aria-label="Números da correção" className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
         {(comOrigem ? numerosDoLoteNoPapel(dados) : numerosDoLote(dados)).map((numero) => (
@@ -576,7 +613,18 @@ export default function Aprovar({ atividadeAplicadaId }: { atividadeAplicadaId: 
           informacao={
             <span id={idDoContador} data-contador-dos-destaques="">
               {!semObjetiva && <span className="font-medium text-tinta">{contador.texto}. </span>}
-              {contador.discursivas !== undefined && <span data-discursivas-que-faltam="" className="font-medium text-tinta">{contador.discursivas}. </span>}
+              {contador.discursivas !== undefined ? (
+                <span data-discursivas-que-faltam="" className="font-medium text-tinta">
+                  {noPapel ? (
+                    <Link to={lancamento} className="inline-flex min-h-11 items-center text-caramelo-texto underline">
+                      {contador.discursivas}
+                    </Link>
+                  ) : (
+                    contador.discursivas
+                  )}
+                  .{' '}
+                </span>
+              ) : null}
               {porQueNaoAprova ?? (comDiscursivas ? 'Tudo pronto: a aprovação está liberada.' : 'Tudo aberto: a aprovação está liberada.')}
             </span>
           }

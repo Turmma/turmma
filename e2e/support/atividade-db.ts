@@ -44,22 +44,38 @@ export interface AtividadeNoBanco {
   readonly materialId: string
 }
 
-/** Uma discursiva escrita à mão, com uma rubrica de um critério e dois níveis. */
-function discursivaSintetica(numero: number) {
+/** O tamanho da rubrica das discursivas do seed: por omissão, um critério e dois níveis. */
+export interface TamanhoDaRubrica {
+  readonly criterios: number
+  readonly niveis: number
+}
+
+/** A rubrica de um tamanho dado, com um critério de relação entre os reagentes em primeiro. */
+function rubricaSintetica({ criterios, niveis }: TamanhoDaRubrica) {
+  return {
+    criterios: Array.from({ length: criterios }, (_, c) => ({
+      nome: c === 0 ? 'Relação entre os reagentes' : `Critério sintético ${String(c + 1)}`,
+      niveis: Array.from({ length: niveis }, (_, n) => ({ nome: String(n), descricao: n === 0 ? 'Não relaciona.' : n === 1 ? 'Relaciona.' : `Relaciona e justifica em ${String(n)} passos.` })),
+    })),
+  }
+}
+
+/** Uma discursiva escrita à mão. */
+function discursivaSintetica(numero: number, rubrica: TamanhoDaRubrica) {
   return {
     formato: 'discursiva',
     enunciado: `Explique, com as suas palavras, o que é o reagente limitante (${String(numero)}).`,
     habilidade: null,
     limiteDeCaracteres: 600,
-    rubrica: { criterios: [{ nome: 'Relação entre os reagentes', niveis: [{ nome: '0', descricao: 'Não relaciona.' }, { nome: '1', descricao: 'Relaciona.' }] }] },
+    rubrica: rubricaSintetica(rubrica),
   }
 }
 
 /** As objetivas até o total pedido (nenhuma, na atividade só de discursivas), e as discursivas, quando pedidas. */
-function ajustarAsQuestoes<Q extends { readonly enunciado: string }>(lista: Q[], objetivas: number, discursivas: number): { discursivas?: ReturnType<typeof discursivaSintetica>[] } {
+function ajustarAsQuestoes<Q extends { readonly enunciado: string }>(lista: Q[], objetivas: number, discursivas: number, rubrica: TamanhoDaRubrica): { discursivas?: ReturnType<typeof discursivaSintetica>[] } {
   if (objetivas === 0) lista.length = 0
   else completarAsQuestoes(lista, objetivas)
-  return discursivas === 0 ? {} : { discursivas: Array.from({ length: discursivas }, (_, n) => discursivaSintetica(n + 1)) }
+  return discursivas === 0 ? {} : { discursivas: Array.from({ length: discursivas }, (_, n) => discursivaSintetica(n + 1, rubrica)) }
 }
 
 /** Repete a última questão, com outro enunciado, até a atividade ter `total` questões. */
@@ -71,9 +87,10 @@ function completarAsQuestoes<Q extends { readonly enunciado: string }>(lista: Q[
 
 /**
  * O material `pronto`, com uma página por trecho, e a atividade objetiva de três questões que cita as páginas dele. `questoes` acima de três repete a última com outro enunciado (a prova de 20 questões
- * da folha de lançar à mão a 360 px, prova-no-papel 13.0). `discursivas` soma questões discursivas escritas à mão, e com `questoes` zero a atividade é só delas (assistente-e-papel-na-discursiva, 11.0).
+ * da folha de lançar à mão a 360 px, prova-no-papel 13.0). `discursivas` soma questões discursivas escritas à mão, e com `questoes` zero a atividade é só delas (assistente-e-papel-na-discursiva, 11.0). `rubrica` é o tamanho da rubrica
+ * delas (a 6 × 6, o teto, é a da medida da tela de lançar, 12.0).
  */
-export function criarAtividadeNoBanco(escolaId: string, professoraId: string, turmaId: string, disciplina: string, titulo: string, questoes = 3, discursivas = 0): Promise<AtividadeNoBanco> {
+export function criarAtividadeNoBanco(escolaId: string, professoraId: string, turmaId: string, disciplina: string, titulo: string, questoes = 3, discursivas = 0, rubrica: TamanhoDaRubrica = { criterios: 1, niveis: 2 }): Promise<AtividadeNoBanco> {
   return comBanco(async (banco) => {
     const { rows: turmas } = await banco.query<{ anoLetivoId: string }>('select ano_letivo_id as "anoLetivoId" from turma where escola_id = $1 and id = $2', [escolaId, turmaId])
     const { rows: disciplinas } = await banco.query<{ id: string }>('select id from disciplina where escola_id = $1 and nome = $2', [escolaId, disciplina])
@@ -109,7 +126,7 @@ export function criarAtividadeNoBanco(escolaId: string, professoraId: string, tu
         },
       ],
     }
-    const comDiscursivas = { ...conteudo, ...ajustarAsQuestoes(conteudo.questoes, questoes, discursivas) }
+    const comDiscursivas = { ...conteudo, ...ajustarAsQuestoes(conteudo.questoes, questoes, discursivas, rubrica) }
     const { rows: artefatos } = await banco.query<{ id: string }>(
       `insert into artefato (escola_id, ano_letivo_id, turma_id, disciplina_id, tipo, titulo, conteudo, criado_por) values ($1, $2, $3, $4, 'atividade_objetiva', $5, $6, $7) returning id`,
       [escolaId, anoLetivoId, turmaId, disciplinaId, titulo, JSON.stringify(comDiscursivas), professoraId],
@@ -185,9 +202,7 @@ export class ProfessoraApiClient {
    * Lança à mão as respostas do aluno, como "Lançar à mão" do painel (prova-no-papel, 17.0): o que o lote mostra como "lançada à mão". O aluno é achado pelo nome na lista das folhas, e as marcas são as da posição do caderno.
    */
   async lancarAMaoDe(atividadeAplicadaId: string, nome: string, marcas: readonly { readonly posicao: number; readonly marca: string }[]): Promise<void> {
-    const { alunos } = await this.folhasDoPapel(atividadeAplicadaId)
-    const alunoId = alunos.find((aluno) => aluno.nome === nome)?.alunoId
-    if (alunoId === undefined) throw new Error(`o aluno ${nome} não está na lista das folhas`)
+    const alunoId = await this.#alunoDasFolhas(atividadeAplicadaId, nome)
     await this.chamar('PUT', `/v1/atividades-aplicadas/${atividadeAplicadaId}/papel/alunos/${alunoId}/respostas`, { marcas: [...marcas], substituir: false })
   }
 
@@ -209,6 +224,14 @@ export class ProfessoraApiClient {
     const agora = Date.now()
     const janela = { abreEm: new Date(agora - 60 * 60_000).toISOString(), fechaEm: new Date(agora + 24 * 60 * 60_000).toISOString() }
     return (await this.chamar<{ id: string }>('POST', '/v1/atividades-aplicadas', { artefatoId, turmaId, avaliativa: true, modo: 'papel_foto', versoes, janela, embaralhar: { questoes: embaralhar, alternativas: embaralhar } })).id
+  }
+
+  /** O id do aluno pelo nome, na lista das folhas da prova no papel. */
+  async #alunoDasFolhas(atividadeAplicadaId: string, nome: string): Promise<string> {
+    const { alunos } = await this.folhasDoPapel(atividadeAplicadaId)
+    const alunoId = alunos.find((aluno) => aluno.nome === nome)?.alunoId
+    if (alunoId === undefined) throw new Error(`o aluno ${nome} não está na lista das folhas`)
+    return alunoId
   }
 
   /** As folhas da prova no papel, como a API as lista: o nome, a situação e o código de cada aluno (é com ele que o e2e fotografa a folha). */
@@ -252,9 +275,20 @@ export class ProfessoraApiClient {
     await this.chamar('POST', `/v1/contestacoes/${aberta.id}/recusar`, { justificativa })
   }
 
+  /** Lança pela folha a discursiva `numero` do aluno, como "Lançar as discursivas" (assistente-e-papel-na-discursiva): o nível de cada critério, ou nulo na em branco. */
+  async lancarDiscursivaDe(atividadeAplicadaId: string, nome: string, numero: number, niveis: readonly number[] | null): Promise<void> {
+    const alunoId = await this.#alunoDasFolhas(atividadeAplicadaId, nome)
+    await this.chamar('PUT', `/v1/atividades-aplicadas/${atividadeAplicadaId}/papel/alunos/${alunoId}/discursivas/${String(numero)}`, { niveis, devolutiva: null })
+  }
+
   /** Encerra, abre os destaques e aprova o lote: é daí que o aluno alcança o diagnóstico. */
   async encerrarEAprovar(atividadeAplicadaId: string): Promise<void> {
     await this.encerrar(atividadeAplicadaId)
+    await this.aprovar(atividadeAplicadaId)
+  }
+
+  /** Abre os destaques e aprova o lote que já espera a professora. */
+  async aprovar(atividadeAplicadaId: string): Promise<void> {
     const correcao = await this.chamar<{ entrega: { id: string }; destaques: { alunoId: string }[] }>('GET', `/v1/atividades-aplicadas/${atividadeAplicadaId}/correcao`)
     for (const destaque of correcao.destaques) await this.chamar('POST', `/v1/atividades-aplicadas/${atividadeAplicadaId}/correcao/destaques/${destaque.alunoId}/abrir`, {})
     await this.chamar('POST', `/v1/entregas/${correcao.entrega.id}/aprovar-lote`, {})
