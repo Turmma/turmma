@@ -49,6 +49,7 @@ describe('o resumo da vitrine', () => {
     provedor: { dominio: DOMINIO_DO_PROVEDOR_SINTETICO },
     sala: { turma: '2ºB', codigo: 'K7M2QX', token: 'token-sintetico-da-sala' },
     atencao: { turma: '7ºA', turmaId: 't7' },
+    provaNoPapel: { atividadeAplicadaId: 'p1', titulo: 'Prova de estequiometria no papel' },
   }
   const vazia: Acessos = {
     escola: { id: 'e2', nome: 'Colégio sintético vazio', slug: 'vitrine-vazia-xyz' },
@@ -91,6 +92,12 @@ describe('o resumo da vitrine', () => {
     const [daCheia = '', daVazia = ''] = resumo(vitrine).split('Escola vazia')
     expect(daCheia).toContain('"Precisam de atenção" (Matemática, turma 7ºA): http://127.0.0.1:28090/professor/turmas/t7?aba=alunos')
     expect(daVazia).not.toContain('Precisam de atenção')
+  })
+
+  it('dá o endereço do resultado da prova no papel só na escola que a tem, para o Validador fotografar', () => {
+    const [daCheia = '', daVazia = ''] = resumo(vitrine).split('Escola vazia')
+    expect(daCheia).toContain('("Prova de estequiometria no papel"; uma com nível e devolutiva, outra em branco): http://127.0.0.1:28090/aluno/atividades/p1')
+    expect(daVazia).not.toContain('prova no papel')
   })
 
   it('não escreve o segredo do segundo fator: manda pedir o código ao comando', () => {

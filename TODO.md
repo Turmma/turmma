@@ -284,7 +284,14 @@ O que trava o projeto e não se resolve programando. Vários têm prazo externo.
       validação da X4 (dono: Orquestrador)
       **Acréscimo da assistente-e-papel-na-discursiva, 13.0 (`frontend-reviewer` 1ª, 15/12/2026):** semear também uma prova no papel
       aprovada, com discursivas (uma com nível e devolutiva, uma em branco), para o Validador refotografar o resultado do aluno
-      (`/aluno/atividades/:id`); a Mesa não pôde fotografar essa tela na 1ª rodada, e as fotos da 13.0 são do Implementador (dono: Orquestrador, antes da validação da spec)
+      (`/aluno/atividades/:id`); a Mesa não pôde fotografar essa tela na 1ª rodada, e as fotos da 13.0 são do Implementador (dono: Orquestrador, antes da validação da spec).
+      **Feito** pela correção `2026-12-15-vitrine-com-prova-no-papel` (`tools/vitrine/prova-no-papel.ts`; o endereço sai no `vitrine.ts montar` e no `mostrar`): só este acréscimo, o resto do item segue aberto
+      **Sobras da correção `2026-12-15-vitrine-com-prova-no-papel` (1ª rodada, 15/12/2026), para uma passada própria em `tools/vitrine/`** (dono: Orquestrador): (a) `EscolaDaProva` recebe os ids da professora e da turma em vez de a semente
+      achá-los pelo e-mail e pelo nome (`tenancy-guardian`); (b) um só cliente HTTP da vitrine, em vez de `pedir` (`escola.ts`) e `ProfessoraDaVitrine.chamar`, e `consultarId` pelo `comBanco` de `e2e/support/atividade-db.ts`
+      (`revisor-geral`, `infra-guardian`); (c) `SEM_WEB` (`vitrine.ts`) citar também a API por trás do proxy `/v1`, de que `montar` agora depende (`revisor-geral`); (d) se a vitrine passar a mostrar a tela de aprovação do Assistente,
+      o `artefato` de `criarAtividadeNoBanco` precisa nascer pela entrega pendente do agente (`conformidade-reviewer`); (e) a turma 2ºB tem um aluno só: a cláusula "os outros alunos ficam em branco" da semente
+      da prova no papel (`respondeu = alunoId === alunoDaVitrineId`) não tem alcance hoje; um caso que chame `semearProvaNoPapel` direto numa escola de teste com dois alunos na turma, com o bloco
+      `respondeu = true` apontando para ele, a prova (`test-engineer`, 2ª; o limite está no documento da correção; o caso `…a única discursiva corrigida…` só a derrubaria depois de entrar um colega na vitrine, e hoje não a protege)
 - [ ] **(Telas do aluno, correção `2026-10-25-enunciado-nao-acompanha-a-letra`) Mais `text-[Npx]` na área do aluno** (`test-engineer`, 1ª):
       o mesmo defeito do enunciado, o tamanho em `px` que não acompanha a letra Grande ou Maior, está em `Toque.tsx:39`, `Aviso.tsx:54`,
       `ui/ai/AssinaturaIA.tsx:34`, `ui/onca/Onca.tsx:124`, `meus-dados/MeusDados.tsx:217` e `MenuDaPessoa.tsx:64`. Corrigir em

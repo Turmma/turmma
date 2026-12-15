@@ -9,6 +9,7 @@ import { montarEscolaComEntregas } from '../../e2e/support/governanca.ts'
 import { confirmarVinculosNoBanco, criarAlocacaoDoProfessor, criarEquipeComSenha, gerarAcessoDaSalaNoBanco, liberarProvedorDaEscola, porNaListaDaTurma, type EquipeDeTeste } from '../../e2e/support/seed.ts'
 import { lerAmbienteDeTeste, urlDoBancoDeTeste, valorObrigatorio } from '../ci/compose.ts'
 import { raizRepositorio } from '../ci/executar.ts'
+import { semearProvaNoPapel, type ProvaNoPapel } from './prova-no-papel.ts'
 
 // A vitrine: uma escola sintética montada no ambiente de teste (`educa-teste`), com um login de cada papel, para um
 // agente abrir a tela de verdade numa página do Maestri e olhar o que a tarefa fez (D78). Não é seed do produto nem da
@@ -65,6 +66,11 @@ export interface Acessos {
    * A segunda turma da professora, de Matemática, com alunos em "Precisam de atenção" e um transferido (atencao-na-turma, 9.0). Só na escola cheia.
    */
   readonly atencao?: { readonly turma: string; readonly turmaId: string }
+  /**
+   * A prova no papel aprovada, só de discursivas (assistente-e-papel-na-discursiva, 13.0): uma com nível e devolutiva, outra em branco. É o resultado do aluno em `/aluno/atividades/<id>`. Só na escola cheia, e só
+   * quando a API estava de pé na montagem (`provaNoPapel: false` a deixa de fora).
+   */
+  readonly provaNoPapel?: ProvaNoPapel
 }
 
 /**
@@ -278,7 +284,7 @@ async function montarEscolaVazia(url: string, ativarMfa: boolean): Promise<Acess
  * listas corrigidas com o lote aprovado, uma versão adaptada esperando e o consumo de IA do mês), nomes livres na lista
  * da turma, a turma de Matemática da professora de Química do 2ºB com quem precisa de atenção, e a senha dela e do aluno.
  */
-async function montarEscolaCheia(url: string, ativarMfa: boolean): Promise<Acessos> {
+async function montarEscolaCheia(url: string, ativarMfa: boolean, comProvaNoPapel: boolean): Promise<Acessos> {
   const marca = randomUUID()
   const coordenadora = await criarEscolaComCoordenadora('cheia')
   const escola = await montarEscolaComEntregas(coordenadora.escolaId, coordenadora.usuarioId)
@@ -299,6 +305,17 @@ async function montarEscolaCheia(url: string, ativarMfa: boolean): Promise<Acess
   await liberarProvedorDaEscola(coordenadora.escolaId, 'google', DOMINIO_DO_PROVEDOR_SINTETICO)
   const acesso = await gerarAcessoDaSalaNoBanco(coordenadora.escolaId, escola.turmas.doB.id)
 
+  // A prova no papel, pelas rotas da professora: a senha dela já está gravada, e a turma do aluno é a 2ºB, de Química.
+  const provaNoPapel = comProvaNoPapel
+    ? await semearProvaNoPapel(url, {
+        escolaId: coordenadora.escolaId,
+        professora: { email: emailDaProfessora, senha: senhaDaProfessora },
+        turma: escola.turmas.doB.nome,
+        disciplina: 'Química',
+        matriculaDoAluno: matricula,
+      })
+    : undefined
+
   const segundoFator = ativarMfa ? await ativarSegundoFator(url, coordenadora.email, coordenadora.senha) : null
   return {
     escola: { id: coordenadora.escolaId, nome: coordenadora.escolaNome, slug: coordenadora.slug },
@@ -308,25 +325,26 @@ async function montarEscolaCheia(url: string, ativarMfa: boolean): Promise<Acess
     provedor: { dominio: DOMINIO_DO_PROVEDOR_SINTETICO },
     sala: { turma: escola.turmas.doB.nome, codigo: acesso.codigo, token: acesso.token },
     atencao,
+    ...(provaNoPapel === undefined ? {} : { provaNoPapel }),
   }
 }
 
 /**
  * Monta as duas escolas da vitrine, a cheia e a vazia.
  *
- * `ativarMfa: false` é para quem só tem o banco de pé (o teste de integração): a coordenação fica sem segundo fator, e
- * a tela pede a configuração na entrada.
+ * `ativarMfa: false` é para quem só tem o banco de pé: a coordenação fica sem segundo fator, e a tela pede a configuração na entrada.
+ * `provaNoPapel: false` deixa de fora a prova no papel da cheia, que é feita pelas rotas da professora e por isso pede a API alcançável em `url` (a web, ou a API que o teste sobe em processo).
  */
-export async function montarVitrine(opcoes: { readonly ativarMfa?: boolean; readonly url?: string } = {}): Promise<Vitrine> {
+export async function montarVitrine(opcoes: { readonly ativarMfa?: boolean; readonly url?: string; readonly provaNoPapel?: boolean } = {}): Promise<Vitrine> {
   const url = opcoes.url ?? urlDaWebDeTeste()
   const ativarMfa = opcoes.ativarMfa !== false
-  const cheia = await montarEscolaCheia(url, ativarMfa)
+  const cheia = await montarEscolaCheia(url, ativarMfa, opcoes.provaNoPapel !== false)
   const vazia = await montarEscolaVazia(url, ativarMfa)
   return { ...cheia, montadaEm: new Date().toISOString(), url, vazia }
 }
 
 function bloco(url: string, titulo: string, acessos: Acessos, sufixo: string): string[] {
-  const { escola, coordenacao, professora, aluno, provedor, sala, atencao } = acessos
+  const { escola, coordenacao, professora, aluno, provedor, sala, atencao, provaNoPapel } = acessos
   const segundoFator =
     coordenacao.segredo === null
       ? 'segundo fator: ainda não configurado; a tela pede no primeiro acesso'
@@ -347,6 +365,7 @@ function bloco(url: string, titulo: string, acessos: Acessos, sufixo: string): s
     `    entrada: ${url}/e/${escola.slug}`,
     `    matrícula: ${aluno.matricula}`,
     `    senha: ${aluno.senha}`,
+    ...(provaNoPapel === undefined ? [] : [`    prova no papel aprovada, só de discursivas ("${provaNoPapel.titulo}"; uma com nível e devolutiva, outra em branco): ${url}/aluno/atividades/${provaNoPapel.atividadeAplicadaId}`]),
     `  Conta da escola — Google, domínio ${provedor.dominio}`,
     `    botão "Entrar com a conta Google da escola": ${url}/e/${escola.slug}`,
     `    o botão leva ao provedor sintético (assunto ${CONTA_DO_PROVEDOR_SINTETICO}), que o \`foto\` ainda não alcança: da vitrine só se vê o botão`,

@@ -8,7 +8,8 @@ import { DOMINIO_DO_PROVEDOR_SINTETICO, escolaExiste, montarVitrine, type Vitrin
 
 // A vitrine só serve se os três logins abrem a escola montada: o que se prova aqui é que a senha entregue é a que o
 // banco guarda, e que cada pessoa está presa à escola e à turma certas. O segundo fator fica de fora: ativá-lo pede a API
-// de pé, e a integração só tem o banco.
+// de pé, e a integração só tem o banco, e a prova no papel da escola cheia também (é feita pelas rotas da professora): a integração
+// dela, com a API em processo, é `apps/api/test/vitrine-prova-no-papel.int.test.ts`.
 
 async function consultar<T extends object>(instrucao: string, parametros: unknown[]): Promise<T[]> {
   const banco = new Client({ connectionString: urlDoBancoDeTeste() })
@@ -24,7 +25,7 @@ describe('a escola da vitrine', () => {
   let vitrine: Vitrine
 
   beforeAll(async () => {
-    vitrine = await montarVitrine({ ativarMfa: false })
+    vitrine = await montarVitrine({ ativarMfa: false, provaNoPapel: false })
   })
 
   it('a coordenadora entra com a senha entregue, na escola montada', async () => {
