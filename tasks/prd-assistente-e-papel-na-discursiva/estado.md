@@ -1,9 +1,9 @@
 # Estado da execução — assistente-e-papel-na-discursiva
 
 ## Agora
-- **Espero:** o `RELATÓRIO` do `Implementador` (L1, 13.0, pequena, 1ª tentativa, partida às 04:01) e o do `Implementador 3` (L3, correção `2026-12-15-papel-fora-da-correcao-online`, de 12.0, partida às 04:01). L2 ociosa; a 14.0 segue segura pela parada de 14/12 23:15. A esteira de `92b60bf` ficou verde; a de `57964ff` (encontro da 12.0) roda.
+- **Espero:** o `RELATÓRIO` do `Implementador` (L1, 13.0, pequena, 1ª tentativa, partida às 04:01). L2 e L3 ociosas; a 14.0 segue segura pela parada de 14/12 23:15 (o quadro a mostra partindo na L2, mas não parte). A esteira de `57964ff` (encontro da 12.0) roda; a de `9f0d7f4` (encontro da correção da L3) também.
 - **Devo ainda:** no fechamento, conferir no `TODO.md` que as duas linhas da correção `meus-dados` dizem "para o próximo trabalho em Eu" e que a (2) (RF20 com descrição longa) é medida antes de decidir (resposta (a) do Joaquim, 14/12). no fechamento da 14.0, olhar a medida da reprovação indevida da `rubrica_do_cartao`: se pesar, a chave (160 caracteres) volta ao Joaquim. no `PEDIDO` da 14.0, os três exemplos do `422` indevido (`TODO.md`, 4.0, se a resposta da parada for (a)) e o achado do `Arquiteto 2`: a chave do texto de aluno arma em todo enunciado de 160+ caracteres (`.processo/ordens/3_task-divergencia-resposta.md`, na L1). Levar à retro: a pasta temporária dividida entre os revisores da rodada (sondas sobrescritas, aviso do `test-engineer` na 3.0); os bloqueantes 1 e 2 do `pedagogia-reviewer` na 2.0 (falso positivo de conteúdo); a 3.0 com três reprovações por lista de palavras. As 5 pendências da correção do lote retido no `TODO.md` (2 para a retro, 3 para o `Arquiteto`, na nota do `README.md` do lote): a retro, e as do Arquiteto num commit de documento quando ele estiver livre.
-- **Base:** `spec/assistente-e-papel-na-discursiva` em `57964ff2` (encontro da 12.0).
+- **Base:** `spec/assistente-e-papel-na-discursiva` em `9f0d7f41` (encontro da correção `2026-12-15-papel-fora-da-correcao-online`).
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -26,6 +26,7 @@
 | correção `2026-12-15-explain-itens-da-semana` | `89bdcde0` | Sonnet 5.5 | 2 | L2. Da esteira vermelha depois da 10.0: empate de índices no runner (o lote buscado por `(escola_id, id)`, não pela pkey); a consulta não piorou, e o teste aceita os dois índices. `test-engineer` aprovou na 2ª, os outros quatro na 1ª. Encontro passou; o push caiu por rede e foi refeito à mão. Spec em `e9c3352a` |
 | 11.0 | `a29276da` | Sonnet 5.5 | 2 | L1. `test-engineer` reprovou na 1ª; os sete aprovaram na 2ª (18 fotos). Encontro passou, spec em `92b60bfb` |
 | 12.0 | `4c261a57` | Sonnet 5.5 | 2 | L1. `test-engineer` reprovou na 1ª e aprovou na 2ª; os demais aprovaram nas duas. Encontro passou (tipagem e lint), spec em `57964ff2`. Relatório trouxe `Para o Joaquim:` (4 linhas no `TODO.md` e o desenho do Aprovar no papel; ver "O que decidi sem perguntar", 15/12) |
+| correção `2026-12-15-papel-fora-da-correcao-online` | `70347597` | Sonnet 5.5 | 2 | L3, de 12.0. As rotas online da correção da discursiva não conferiam o modo, e a prova do papel abria nelas (`exigirProvaOnline` nos dois caminhos). `test-engineer` aprovou na 2ª, os outros quatro na 1ª. Encontro passou, spec em `9f0d7f41`. 2 linhas novas no `TODO.md` (Implementador e `frontend-reviewer`) |
 
 ## Esperando o Joaquim
 
