@@ -1370,13 +1370,51 @@ describe('propor_ferramenta: o pedido de rubrica recebe o cartão, e a conversa 
         expect(pedeJulgamentoDeTextoDeAluno(pedido), pedido).toBe(false)
         expect(conversaTrazTextoDeAluno(pedido, []), pedido).toBe(false)
       }
-      // Limite que já existia, e que esta correção não muda: com o artigo em minúscula e o nome de uma palavra só ("a Bianca usou bem os conectivos?") a entrada recusa,
-      // mas a chave da saída não liga (`PESSOA_QUE_FEZ` só lê o artigo em maiúscula, no começo da frase). Fica no `TODO.md`.
-      // **Não é o comportamento desejado**: é um furo da D55 fixado para o limite não mudar sem ninguém ver. Quando o item do `TODO.md` for fechado, esta asserção se inverte (`toBe(true)`).
+      // O artigo em minúscula com o nome de uma palavra só também liga a chave da saída (correção 2026-12-15-artigo-minusculo-e-quebra-de-linha-na-autoria).
       expect(pedeJulgamentoDeTextoDeAluno('a Bianca usou bem os conectivos?'), 'artigo minúsculo, entrada').toBe(true)
-      expect(conversaTrazTextoDeAluno('a Bianca usou bem os conectivos?', []), 'artigo minúsculo, saída').toBe(false)
+      expect(conversaTrazTextoDeAluno('a Bianca usou bem os conectivos?', []), 'artigo minúsculo, saída').toBe(true)
       // No cartão, o enunciado com o artigo em maiúscula também nomeia o dono do texto.
       expect(enunciadoPedeJuizo('A Bianca fez a conta certa nessa questão? Confira.')).toBe(true)
+    })
+
+    it('o artigo em minúscula ("a Bianca usou…", "o Pedro usou…") liga a chave da saída, no meio da frase também, e o nome de conteúdo segue sendo conteúdo', () => {
+      for (const pedido of ['a Bianca usou bem os conectivos?', 'o Pedro usou bem os conectivos?', 'Olha, a Bianca usou bem os conectivos?', 'Será que o Davi acertou a pontuação?', 'e a Bia usou bem os conectivos?']) {
+        expect(pedeJulgamentoDeTextoDeAluno(pedido), `${pedido} (entrada)`).toBe(true)
+        expect(conversaTrazTextoDeAluno(pedido, []), `${pedido} (saída)`).toBe(true)
+      }
+      // A palavra de conteúdo, com o artigo em minúscula e o verbo de quem escreve, não é pessoa; e sem parte de texto o verbo sozinho não liga a chave.
+      for (const pedido of ['a Revolução Francesa usou bem os conectivos?', 'o Brasil usou bem os conectivos?', 'a Matemática usou bem os conectivos?', 'o Lavoisier usou uma balança de precisão']) {
+        expect(conversaTrazTextoDeAluno(pedido, []), pedido).toBe(false)
+      }
+    })
+
+    it('a quebra de linha e o espaço no começo da frase marcam o aluno como o ponto: "texto\nA Bianca usou…", " A Bianca usou…"', () => {
+      const pedidos = [
+        'Olha o texto\nA Bianca usou bem os conectivos?',
+        'Olha o texto\n\nO Guerra Silva usou bem os conectivos?',
+        'Olha o texto \r\nA Bianca usou bem os conectivos?',
+        ' A Bianca usou bem os conectivos?',
+        '\n\tO Pedro usou bem os conectivos?',
+        'Olha o texto\nBianca usou bem os conectivos?',
+        'Olha o texto\n   A Bianca usou bem os conectivos?',
+      ]
+      for (const pedido of pedidos) {
+        expect(pedeJulgamentoDeTextoDeAluno(pedido), `${JSON.stringify(pedido)} (entrada)`).toBe(true)
+        expect(conversaTrazTextoDeAluno(pedido, []), `${JSON.stringify(pedido)} (saída)`).toBe(true)
+      }
+      // Só o nome depois do artigo (`PESSOA_PELO_NOME`), sem o verbo de quem escreve, com o juízo pedido: o começo de frase com quebra de linha ou espaço antes.
+      for (const pedido of ['Olha isso\nA Bianca ficou boa?', 'Olha isso\n\nO Pedro ficou bom?', ' A Bianca ficou boa?']) {
+        expect(pedeJulgamentoDeTextoDeAluno(pedido), `${JSON.stringify(pedido)} (entrada)`).toBe(true)
+      }
+      // O dono do texto, depois da quebra de linha.
+      expect(conversaTrazTextoDeAluno('Segue o que veio\nA Bia escreveu: a internet ajuda muito as pessoas', []), 'dono do texto').toBe(true)
+      // E o espaço no começo da mensagem (só o `DONO_DO_TEXTO` decide: sem parte de texto, o verbo sozinho não liga a chave).
+      expect(conversaTrazTextoDeAluno(' A Bia escreveu: a internet ajuda muito as pessoas', []), 'dono do texto, espaço antes').toBe(true)
+      expect(conversaTrazTextoDeAluno('\n\tO Enzo respondeu: a internet ajuda muito as pessoas', []), 'dono do texto, quebra de linha e tab antes').toBe(true)
+      // O nome de conteúdo depois da quebra de linha segue sendo conteúdo.
+      for (const pedido of ['Resume para mim\nA Revolução Francesa usou bem os conectivos?', ' O Brasil usou bem os conectivos?']) {
+        expect(conversaTrazTextoDeAluno(pedido, []), JSON.stringify(pedido)).toBe(false)
+      }
     })
 
     it('no cartão, o enunciado que fala de um nome de conteúdo não tem dono de texto: "a Revolução Industrial fez" não é aluno, e "a Bianca fez" é', () => {
