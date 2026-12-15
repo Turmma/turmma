@@ -1,7 +1,7 @@
 # Estado da execução — assistente-e-papel-na-discursiva
 
 ## Agora
-- **Espero:** o `RELATÓRIO` do `Implementador` (L1, tarefa 14.0, porte grande, 1ª tentativa; partida às 10:4x UTC, 07:4x local). É a última tarefa: depois dela, a validação. L2 e L3 ociosas. Esteira de `41febff` roda (veredito no próximo encontro); verde em `9f0d7f4`.
+- **Espero:** o `RELATÓRIO` do `Implementador` (L1, 14.0, 1ª tentativa, porte grande, partida às 07:40 local). A 14.2c, a 14.2a e a 14.2b estão prontas na árvore, com o portão verde (recusa sem o cartão: 0 de 20). Pedi o fechamento pelo `14_task.md` novo, sem a rodada (a (i) da 14.3), e depois a rodada da `Mesa`. A correção `2026-12-15-nome-proprio-nao-e-pessoa` está escrita na L1 e parte depois do encontro da 14.0. L2 e L3 ociosas.
 - **Devo ainda:** antes da validação, a vitrine com uma prova no papel aprovada (`TODO.md`, dono Orquestrador, do relatório da 13.0). no fechamento, conferir no `TODO.md` que as duas linhas da correção `meus-dados` dizem "para o próximo trabalho em Eu" e que a (2) (RF20 com descrição longa) é medida antes de decidir (resposta (a) do Joaquim, 14/12). no fechamento da 14.0, olhar a medida da reprovação indevida da `rubrica_do_cartao`: se pesar, a chave (160 caracteres) volta ao Joaquim. no fechamento da 14.0, conferir que a medida trouxe os três `422` indevidos da 4.0 e o achado do `Arquiteto 2` (os dois foram no `PEDIDO`). Levar à retro: a pasta temporária dividida entre os revisores da rodada (sondas sobrescritas, aviso do `test-engineer` na 3.0); os bloqueantes 1 e 2 do `pedagogia-reviewer` na 2.0 (falso positivo de conteúdo); a 3.0 com três reprovações por lista de palavras. As 5 pendências da correção do lote retido no `TODO.md` (2 para a retro, 3 para o `Arquiteto`, na nota do `README.md` do lote): a retro, e as do Arquiteto num commit de documento quando ele estiver livre.
 - **Base:** `spec/assistente-e-papel-na-discursiva` em `83e71be7` (encontro da correção `formas-do-colado-no-pedido-de-rubrica`).
 
@@ -31,6 +31,30 @@
 | correção `2026-12-15-formas-do-colado-no-pedido-de-rubrica` | `a814fb40` | Sonnet 5.5 | 2 | L1, da resposta (1a) à parada da 10.0. `FINALIDADE_QUE_APONTA_UM_BLOCO` passa a usar `DETERMINANTE_DO_BLOCO` e `SEPARADOR_DE_BLOCO`; a conferência da saída arma com o mesmo separador. `test-engineer` reprovou na 1ª; os seis aprovaram na 2ª. Encontro passou (tipagem e lint), spec em `83e71be7`. Linha nova no `TODO.md` sem dono Joaquim (equivalência entre `ABRE_UM_BLOCO` e `SEPARADOR_DE_BLOCO`) |
 
 ## Esperando o Joaquim
+
+### 15/12 09:0x — F6f, tarefa 14.0 (L1), `BLOQUEIO` do `Arquiteto` (a 14.0 sem a rodada da 14.3) — RESPONDIDA
+Decisão: sem servidor de modelo, o "Passa quando" do `cenarios.md` §7 não é medido dentro da spec. Ficam sem medida as três linhas (`gerar_rubrica`, a conversa e a discursiva com página) e a premissa do peso 5 (até 6.000 tokens). Fecha a 14.0 assim, ou ela fica aberta até haver servidor?
+Contexto: `.processo/ordens/14_task-divergencia-amostras-resposta.md` §5, na L1. A produção fica protegida pela D37: nenhum modelo de verdade atende sem um relatório de `avaliar-modelos.ts` aprovado pelo Joaquim, e esse relatório já inclui as três linhas. Com o peso errado, a resposta é `IA_SAIDA_INVALIDA`, sem dado errado gravado. Rodar em provedor pago é vedado.
+Opções: (i) fechar a 14.0 com a medida adiada para a primeira rodada da avaliação, com item no `TODO.md` antes de aprovar qualquer provedor para essas tarefas; o §7 e o `14_task.md` dizem isso | (ii) deixar a 14.0 aberta até haver servidor, e a spec não vai à validação nem ao pouso até lá.
+Recomendo: (i), a do `Arquiteto`. A D37 já barra o modelo que não passa nas linhas, e a (ii) segura a spec inteira por uma medida que não muda nada do código.
+Seguiu: a 14.2c (o código da (b)), a 14.2a e a 14.2b, pelo `Implementador`, com o portão e sem rodada da `Mesa`. Não dependem desta resposta. Vigia ligada.
+Resposta: (i). O Joaquim, em 15/12, no terminal do Orquestrador: "faça o recomendado, fecha a 14.0 com a medida adiada". `PEDIDO` ao `Arquiteto`, na L1 e sem commit: §7, `14_task.md`, a premissa da §12 e o item no `TODO.md`.
+
+### 15/12 08:3x — F6f, tarefa 14.0 (L1), a rodada da 14.3 sem servidor de modelo — RESPONDIDA
+Decisão: a máquina não tem servidor de modelo. Não há nada em `127.0.0.1:8080` (`llama-server`) nem em `11434` (Ollama), nem binário, nem `.gguf` em `/`, `/home` ou `/mnt/turmma`. O `docs/roteiro-da-demonstracao.md` §10 diz que quem carrega o Qwen é o Joaquim. Você sobe o `llama-server` com o `qwen3.6-35b-a3b`, ou indica outro jeito de rodar?
+Contexto: `.processo/ordens/14_task-parcial-implementador.md`, na L1. Já pronto na árvore, sem commit: a `discursiva_com_pagina`, a medida do cartão (regra de entrada: 0 de 15; segunda chave: 12 de 15; os três `422` do `TODO.md` seguem recusados), 9 blocos de mutação vermelhos. Antes da rodada, o Implementador faz os dois itens do `TODO.md` da 3.0 no prompt de `gerar_rubrica`.
+Opções: (a) o Joaquim sobe o `llama-server` em `127.0.0.1:8080` com o modelo do ensaio | (b) outro servidor ou modelo, indicado por ele.
+Recomendo: (a), o servidor dos ensaios anteriores. Conferência: `curl -s http://127.0.0.1:8080/v1/models`.
+Seguiu: nada. A 14.2 espera a parada de 08:1x, e a 14.3 espera esta. Vigia desligada.
+Resposta: "sem servidor por agora". O Joaquim, em 15/12, no terminal do Orquestrador. A 14.3 não roda agora. O `Arquiteto` diz como a 14.0 fecha sem ela, e devolve `BLOQUEIO` se isso mudar critério de aceite. Vigia religada.
+
+### 15/12 08:1x — F6f, tarefa 14.0 (L1), `BLOQUEIO` do `Arquiteto` (triagem da divergência das amostras) — RESPONDIDA
+Decisão: a regra fixa da D55 recusa pedido legítimo de rubrica (14.2b: 9 de 20, com limiar 2; Rubrica na conversa: 10 de 16). Registrar e seguir, recusar com saída para o cartão Rubrica, ou estreitar a regra?
+Contexto: `.processo/ordens/14_task-divergencia-amostras-resposta.md`, na L1, §2 e §3; material revisado em `.processo/ordens/14_task-amostras-pendentes/`. O defeito é anterior à 10.0: as recusas são as mesmas antes da 10.0, antes de `a814fb40` e hoje. Três gatilhos: nome próprio lido como pessoa ("Revolução Francesa", "Ensino Médio"), "corrigir/avaliar" num pedido de mais de 160 caracteres e palavra do tema lida como juízo ("opinião", "erros", "resposta").
+Opções: (a) registrar e trocar as 12 amostras decididas pela regra (contraria a 14.2b) | (b) a mesma recusa, seguida da proposta do cartão Rubrica, sem levar a mensagem e sem afrouxar a regra; o gatilho do nome próprio vira correção à parte | (c) estreitar a regra (afrouxa a recusa da D55; seria a 5ª rodada de expressão regular).
+Recomendo: (b), a do `Arquiteto`: quem pede rubrica chega ao cartão em um clique, e quem colou texto de aluno ouve a recusa sem que o texto vá adiante.
+Seguiu: a parte da 14.0 que não depende da resposta (`discursiva_com_pagina`, medida da `rubrica_do_cartao`, 14.3), pelo `Implementador`, sem commit e sem Mesa. A 14.2a e a 14.2b esperam. L2 e L3 ociosas, sem tarefa. Vigia ligada (desligada às 08:3x, ver a parada da 14.3).
+Resposta: (b). O Joaquim, em 15/12, no terminal do Orquestrador: "faça o recomendado na D55". `PEDIDO` ao `Arquiteto`, na L1 e sem commit, como na 3.0: Tech Spec §5.3 e §8, `cenarios.md`, `14_task.md`, a junção da Rubrica na conversa e da 14.2b, e o documento da correção do nome próprio.
 
 ### 14/12 23:15 — F6f, tarefa 10.0 (L1), `Para o Joaquim:` do relatório — RESPONDIDA
 
