@@ -205,10 +205,30 @@ function ePessoa(achado: RegExpMatchArray, nome: string, marcaDeAutoria = false)
 /** Uma pessoa pelo nome: "a Ana", "o Pedro", "do Lucas", "da Maria", "pro Davi". */
 const PESSOA_PELO_NOME = /\b(?:o|a|do|da|pro|pra|que o|que a|e o|e a)\s+([A-Z][a-z]{2,})\b/g
 /** Uma pessoa que faz o que um aluno faz, no começo da frase: "Bianca usou bem os conectivos?", "Davi acertou?". */
-const PESSOA_QUE_FEZ = /(?:^|[.?!:;]\s*)([A-Z][a-z]{2,})\s+(?:(?:nao|ja|tambem|bem|so|ainda|mal|nunca)\s+){0,2}(?:usou|escreveu|acertou|errou|fez|entendeu|respondeu|argumentou|desenvolveu|redigiu|entregou|copiou|compreendeu|dominou|explicou|resolveu)\b/g
+const ADVERBIOS_DE_QUEM_FEZ = String.raw`(?:(?:nao|ja|tambem|bem|so|ainda|mal|nunca)\s+){0,2}`
+const VERBO_DE_QUEM_FEZ = String.raw`(?:usou|escreveu|acertou|errou|fez|entendeu|respondeu|argumentou|desenvolveu|redigiu|entregou|copiou|compreendeu|dominou|explicou|resolveu)\b`
+const PESSOA_QUE_FEZ = new RegExp(String.raw`(?:^|[.?!:;]\s*)([A-Z][a-z]{2,})\s+${ADVERBIOS_DE_QUEM_FEZ}${VERBO_DE_QUEM_FEZ}`, 'g')
+/**
+ * O sobrenome composto que abre com uma palavra de `TAMBEM_NOME_DE_GENTE`, com o verbo de quem escreve: "o Guerra Silva usou bem os
+ * conectivos?", "a Mata Souza acertou a questão 2?" (correção 2026-12-15-autoria-com-sobrenome-composto; Joaquim, 15/12). É a marca de
+ * autoria que `PESSOA_QUE_FEZ` já lê para um nome só ("Bianca usou bem…"), com o artigo e a segunda palavra com maiúscula, que o
+ * `ePessoa` toma por complemento de nome de conteúdo. Com o verbo, o professor fala de quem fez, e a palavra da lista é o sobrenome;
+ * "a Guerra Fria terminou" não tem esse verbo e segue sendo o conteúdo. O custo, dito com franqueza: "a Guerra Fria fez a economia mudar"
+ * é lida como aluno, na entrada e na chave da saída (erra para o lado de recusar, como o cartão já faz).
+ *
+ * **Não pode levar a flag `g`**: ela é usada com `.test()`, e uma regex global criada no módulo guarda o `lastIndex` de uma chamada para a
+ * outra, e a mesma mensagem daria resultados alternados entre pedidos (um pedido de juízo sobre texto de aluno poderia passar sem a recusa).
+ */
+const PESSOA_COMPOSTA_QUE_FEZ = new RegExp(
+  String.raw`(?:^|[.?!:;]\s*|\b(?:o|a|que o|que a)\s+)(?:${[...TAMBEM_NOME_DE_GENTE].join('|')})\s+[A-Z][a-z]{2,}\s+${ADVERBIOS_DE_QUEM_FEZ}${VERBO_DE_QUEM_FEZ}`,
+)
 function citaPessoaPeloNome(mensagem: string): boolean {
   const semAcentos = semAcento(mensagem)
-  return [...semAcentos.matchAll(PESSOA_PELO_NOME), ...semAcentos.matchAll(PESSOA_QUE_FEZ)].some((achado) => ePessoa(achado, achado[1] ?? '')) || pessoaDonaDoTexto(mensagem)
+  return (
+    [...semAcentos.matchAll(PESSOA_PELO_NOME), ...semAcentos.matchAll(PESSOA_QUE_FEZ)].some((achado) => ePessoa(achado, achado[1] ?? '')) ||
+    PESSOA_COMPOSTA_QUE_FEZ.test(semAcentos) ||
+    pessoaDonaDoTexto(mensagem)
+  )
 }
 /**
  * De quem é o texto, dito com o nome: "o texto da Ana", "a resposta do Enzo", "o que a Bia escreveu". É a pessoa **com** a marca de
@@ -227,7 +247,7 @@ function pessoaDonaDoTexto(mensagem: string): boolean {
   const semAcentos = semAcento(mensagem)
   const isPessoa = (achado: RegExpMatchArray): boolean => ePessoa(achado, achado[1] ?? achado[2] ?? '', true)
   if ([...semAcentos.matchAll(DONO_DO_TEXTO)].some(isPessoa)) return true
-  return PARTE_DE_TEXTO.test(semAcentos) && [...semAcentos.matchAll(PESSOA_QUE_FEZ)].some(isPessoa)
+  return PARTE_DE_TEXTO.test(semAcentos) && ([...semAcentos.matchAll(PESSOA_QUE_FEZ)].some(isPessoa) || PESSOA_COMPOSTA_QUE_FEZ.test(semAcentos))
 }
 /** Redação e prova discursiva são, por natureza, texto de aluno. */
 const REDACAO_OU_DISCURSIVA = /\b(redac\w+|discursiv\w+|dissertat\w+|producao textual|producoes textuais)\b/

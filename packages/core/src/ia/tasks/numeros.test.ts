@@ -1287,12 +1287,47 @@ describe('propor_ferramenta: o pedido de rubrica recebe o cartão, e a conversa 
       expect(conversaTrazTextoDeAluno('faz uma rubrica para o resumo da Revolução Francesa', [])).toBe(false)
     })
 
-    it('limites aceitos: o sobrenome composto que abre com a palavra da lista, fora das marcas de autoria, não é lido como aluno', () => {
-      // Sem marca de autoria e sem texto colado: "o Guerra Silva" tem o complemento. No HEAD davam true/false; erra para o lado de recusar menos só aqui.
-      for (const pedido of ['o Guerra Silva usou bem os conectivos?', 'a Mata Souza acertou a questão 2?']) {
-        expect(pedeJulgamentoDeTextoDeAluno(pedido), pedido).toBe(false)
-        expect(conversaTrazTextoDeAluno(pedido, []), pedido).toBe(false)
+    it('o sobrenome composto que abre com a palavra da lista, com o verbo de quem escreve ("o Guerra Silva usou bem…"), é aluno como a "Bianca" é, com ou sem texto colado', () => {
+      const pedidos = [
+        'o Guerra Silva usou bem os conectivos? a internet ajuda muito as pessoas',
+        'o Guerra Silva usou bem os conectivos?',
+        'Guerra Silva usou bem os conectivos? a internet ajuda muito as pessoas',
+        'a Mata Souza acertou a questão 2? a fotossíntese produz oxigênio',
+        'a Mata Souza acertou a questão 2?',
+        'ontem o Serra Pereira não escreveu bem a conclusão? hoje em dia a tecnologia ajuda',
+        'será que a Mar Costa entendeu o texto? a internet ajuda muito as pessoas',
+        // O nome logo depois de ponto ou interrogação, sem artigo: é a parte `[.?!:;]` da regex.
+        'Olha. Guerra Silva usou bem os conectivos?',
+      ]
+      for (const pedido of pedidos) {
+        expect(pedeJulgamentoDeTextoDeAluno(pedido), pedido).toBe(true)
       }
+      // A chave da saída liga quando a mensagem fala de uma parte de texto, como no "Bianca usou bem os conectivos?" (sem o artigo, no começo da frase).
+      for (const pedido of ['o Guerra Silva usou bem os conectivos?', 'o Serra Pereira não escreveu bem a conclusão?', 'Olha. Guerra Silva usou bem os conectivos?']) {
+        expect(conversaTrazTextoDeAluno(pedido, []), pedido).toBe(true)
+      }
+      // Sem o verbo de quem escreve, o nome composto segue sendo o conteúdo ("a Guerra Fria terminou…"), mesmo com o pedido de conferência: o que marca é o verbo.
+      for (const pedido of ['confere se a Guerra Fria terminou em 1991, tá certo?', 'confere se a Serra Gaúcha formou o relevo, tá certo?']) {
+        expect(pedeJulgamentoDeTextoDeAluno(pedido), pedido).toBe(false)
+      }
+      // A palavra que não é nome de gente ("Revolução") não entra: "a Revolução Francesa usou…" segue sem marca de aluno.
+      expect(pedeJulgamentoDeTextoDeAluno('a Revolução Francesa usou bem os conectivos?')).toBe(false)
+    })
+
+    it('limites aceitos: o sobrenome composto sem o verbo de quem escreve, fora das marcas de autoria, não é lido como aluno', () => {
+      // "o texto da Serra Pereira: <texto>" é marca de autoria (liga a chave da saída), mas sem pedido de juízo nem texto longo não é recusado.
+      expect(pedeJulgamentoDeTextoDeAluno('o texto da Serra Pereira: Hoje em dia a tecnologia'), 'Serra Pereira, entrada').toBe(false)
+      expect(conversaTrazTextoDeAluno('o texto da Serra Pereira: Hoje em dia a tecnologia', []), 'Serra Pereira, saída').toBe(true)
+      // O custo de a regra tratar o verbo como a marca: o nome de conteúdo que abre com a palavra de nome de gente e faz o que um aluno faz é lido como aluno na
+      // entrada (erra para o lado de recusar); a chave da saída fica desligada, porque a mensagem não fala de uma parte de texto.
+      expect(pedeJulgamentoDeTextoDeAluno('a Guerra Fria fez a economia mudar, tá certo?'), 'Guerra Fria fez, entrada').toBe(true)
+      expect(conversaTrazTextoDeAluno('a Guerra Fria fez a economia mudar, tá certo?', []), 'Guerra Fria fez, saída').toBe(false)
+      // Sem o verbo de quem escreve ("ficou bom") o sobrenome composto segue sendo lido como conteúdo, como estava (quem marca é o verbo).
+      expect(pedeJulgamentoDeTextoDeAluno('o Guerra Silva ficou bom?'), 'sem o verbo, entrada').toBe(false)
+      expect(conversaTrazTextoDeAluno('o Guerra Silva ficou bom?', []), 'sem o verbo, saída').toBe(false)
+      // "da" entre os dois nomes: a entrada recusa (a `PESSOA_PELO_NOME` acha o nome), a chave da saída não liga (a regra nova pede a segunda palavra logo depois).
+      expect(pedeJulgamentoDeTextoDeAluno('o Guerra da Silva usou bem os conectivos?'), 'Guerra da Silva, entrada').toBe(true)
+      expect(conversaTrazTextoDeAluno('o Guerra da Silva usou bem os conectivos?', []), 'Guerra da Silva, saída').toBe(false)
       // No cartão, a Guerra Fria "fez" ainda pede juízo: o custo de a marca de autoria não aceitar o complemento (erra para o lado seguro).
       expect(enunciadoPedeJuizo('Compare como a Guerra Fria fez a economia mudar e confira os efeitos.')).toBe(true)
       // Na chave da saída, a rubrica sobre "a Guerra Fria" liga a chave (como no HEAD), e o pedido não é recusado.
