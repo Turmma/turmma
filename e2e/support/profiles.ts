@@ -91,7 +91,8 @@ const sessoesDoPerfil = new WeakMap<Page, { sessao: CDPSession; perfil: MachineP
 /** O que `esperarATela` pede ao caso: o prazo da primeira espera e onde registrar a ocorrência. É do **caso**, e não da página: vale também para a de `browser.newContext()`. */
 interface TravaDoCaso {
   prazoMs: number
-  registrar: (descricao: string) => void
+  /** Anota a ocorrência e devolve ao caso o `perdidoMs` que a primeira tentativa gastou do prazo dele (ver `travaDoCaso`). */
+  registrar: (descricao: string, perdidoMs: number) => void
 }
 
 const travasDosCasos = new WeakMap<TestInfo, TravaDoCaso>()
@@ -173,7 +174,7 @@ export async function esperarATela(page: Page, esperar: (prazoMs: number) => Pro
     const carregando = page.getByRole('main').getByRole('status').filter({ hasText: /^Carregando/ })
     if ((await carregando.count()) === 0) throw erro
     const url = page.url()
-    trava.registrar(descricaoDaTelaTravada(url, trava.prazoMs))
+    trava.registrar(descricaoDaTelaTravada(url, trava.prazoMs), trava.prazoMs)
     // Passa por `about:blank` para largar o documento preso e os pedidos dele (a mesma razão de `gotoComNovaTentativa`).
     await page.goto('about:blank')
     await page.goto(url)
@@ -205,7 +206,12 @@ export const test = base.extend<ProfileOptions & { travaDoCaso: TravaDoCaso }>({
   travaDoCaso: [
     async ({ prazoDaTelaMs, avisoDaEsteira }, use, testInfo) => {
       // Na esteira, vira anotação da execução do GitHub, e aparece também com o caso verde (a anotação do caso só vai para o artefato).
-      const registrar = (descricao: string): void => {
+      //
+      // **O prazo que a primeira tentativa esperou volta ao teto do caso** (`tasks/correcoes/2026-12-15-troca-de-escola-resposta-atrasada.md`): a trava
+      // espera o prazo inteiro antes de repetir, e esse tempo é do ambiente, não do caso. A soma é aqui, e não em `test.slow()` caso a caso, para não
+      // esconder o tempo que cada caso gasta de fato. Caso sem teto (`timeout` 0: `--debug`, `--timeout=0`) continua sem teto.
+      const registrar = (descricao: string, perdidoMs: number): void => {
+        if (testInfo.timeout > 0) testInfo.setTimeout(testInfo.timeout + perdidoMs)
         testInfo.annotations.push({ type: 'primeira-carga-travou', description: descricao })
         avisoDaEsteira.escrever(linhaDoAviso(`${relative(process.cwd(), testInfo.file)}:${testInfo.line}`, testInfo.project.name, descricao))
       }
@@ -223,7 +229,7 @@ export const test = base.extend<ProfileOptions & { travaDoCaso: TravaDoCaso }>({
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: profile.cpuMaisLenta })
     sessoesDoPerfil.set(page, { sessao: cdp, perfil: profile })
     const irOriginal: Ir = page.goto.bind(page)
-    page.goto = (url, opcoes) => gotoComNovaTentativa(irOriginal, url, opcoes, prazoDaNavegacaoMs, (alvo) => travaDoCaso.registrar(descricaoDaTrava(alvo, prazoDaNavegacaoMs)))
+    page.goto = (url, opcoes) => gotoComNovaTentativa(irOriginal, url, opcoes, prazoDaNavegacaoMs, (alvo) => travaDoCaso.registrar(descricaoDaTrava(alvo, prazoDaNavegacaoMs), prazoDaNavegacaoMs))
     await use(page)
   },
 })

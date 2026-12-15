@@ -167,6 +167,7 @@ test.describe('a primeira carga que trava ganha uma nova tentativa, uma só, e f
   test('o goto que não termina no prazo é refeito, termina, anota só o caminho e avisa a esteira', async ({ page }, testInfo) => {
     const { aberta, abrir } = porta()
     const documentos = await segurarOsScripts(page, { 1: () => aberta })
+    const tetoAntes = testInfo.timeout
     // A prova de que nada vai ao stdout real: o espião só guarda, não repassa, e é restaurado logo depois do `goto`.
     const escritasNoStdout: string[] = []
     const escrever = process.stdout.write.bind(process.stdout)
@@ -187,6 +188,8 @@ test.describe('a primeira carga que trava ganha uma nova tentativa, uma só, e f
     const anotacoes = anotacoesDaTrava(testInfo)
     expect(anotacoes).toHaveLength(1)
     expect(anotacoes[0]?.description).toBe(`/: sem load em ${PRAZO_ENCURTADO_MS} ms; uma nova tentativa`)
+    // O prazo que a primeira tentativa esperou não sai do teto do caso: sem a soma, o caso de 30 s que perde 15 s na trava morria no teto.
+    expect(testInfo.timeout).toBe(tetoAntes + PRAZO_ENCURTADO_MS)
     expect(avisosGuardados).toHaveLength(1)
     expect(avisosGuardados[0]).toMatch(/^::warning title=primeira-carga-travou::/)
     expect(avisosGuardados[0]).toContain('e2e/guardas.spec.ts:')
@@ -197,6 +200,10 @@ test.describe('a primeira carga que trava ganha uma nova tentativa, uma só, e f
 
   test('a segunda tentativa é uma só e não tem prazo próprio: ela espera o que a rota segurar, além do prazo da primeira', async ({ page }, testInfo) => {
     const { aberta, abrir } = porta()
+    // Caso sem teto (`--debug`, `--timeout=0`): a trava não cria um que não havia. O teto de antes volta no fim, porque o portão de duração
+    // (`tools/ci/duracao-do-e2e.ts`) mede o caso contra o teto com que ele termina, e 0 daria o limite de 0 s.
+    const tetoDoCaso = testInfo.timeout
+    testInfo.setTimeout(0)
     // A segunda navegação só tem os scripts liberados 2,5 s depois: mais que o prazo da primeira (1,5 s). Com prazo próprio, ou com uma
     // terceira tentativa, ela terminaria em outra conta.
     const documentos = await segurarOsScripts(page, { 1: () => aberta, 2: () => new Promise((resolver) => setTimeout(resolver, 2 * PRAZO_ENCURTADO_MS - 500)) })
@@ -205,7 +212,9 @@ test.describe('a primeira carga que trava ganha uma nova tentativa, uma só, e f
       expect(resposta?.status()).toBe(200)
       expect(documentos()).toBe(2)
       expect(anotacoesDaTrava(testInfo)).toHaveLength(1)
+      expect(testInfo.timeout).toBe(0)
     } finally {
+      testInfo.setTimeout(tetoDoCaso)
       abrir()
     }
   })
@@ -308,6 +317,7 @@ test.describe('a tela que fica em Carregando… depois da entrada ganha uma reca
 
   test('o Painel preso em Carregando… é recarregado, abre, anota e avisa a esteira', async ({ page }, testInfo) => {
     const pedidos = await servirOPainel(page, [TELA_CARREGANDO, TELA_DO_PAINEL])
+    const tetoAntes = testInfo.timeout
     const enderecos: string[] = []
     page.on('framenavigated', (quadro) => {
       if (quadro === page.mainFrame()) enderecos.push(quadro.url())
@@ -324,6 +334,7 @@ test.describe('a tela que fica em Carregando… depois da entrada ganha uma reca
     const anotacoes = anotacoesDaTrava(testInfo)
     expect(anotacoes).toHaveLength(1)
     expect(anotacoes[0]?.description).toBe(`/coordenacao/painel: a tela ficou em Carregando… por ${PRAZO_DA_TELA_ENCURTADO_MS} ms; uma recarga`)
+    expect(testInfo.timeout).toBe(tetoAntes + PRAZO_DA_TELA_ENCURTADO_MS)
     // A linha é pública na execução do GitHub: nada da query nem do fragmento vai a ela.
     expect(descricaoDaTelaTravada('http://x/coordenacao/painel?token=a#b', 1)).toBe('/coordenacao/painel: a tela ficou em Carregando… por 1 ms; uma recarga')
     expect(avisosGuardados).toHaveLength(1)
