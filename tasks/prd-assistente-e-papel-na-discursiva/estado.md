@@ -1,9 +1,9 @@
 # Estado da execução — assistente-e-papel-na-discursiva
 
 ## Agora
-- **Espero:** o `RELATÓRIO` do `Implementador` (L1, 11.0, grande, 1ª tentativa, partida às 23:12, sem observação). L2 e L3 ociosas; a 14.0 está segura pela parada de 14/12 23:15 (a regra da recusa da §5.3, que decide o que o `semModelo` responde, pode mudar, e as amostras da `rubrica_de_discursiva` e a medida da reprovação indevida dependem dela); 12.0 e 13.0 esperam a 11.0. A esteira ficou verde em `b3e43bd` e VERMELHA em `9fdb8c9` (encontro da 10.0, execução 49444770596): `semana-itens.int.test.ts`, o `EXPLAIN` dos lotes desceu por `entrega_turma_idx` e não por `entrega_escola_id_unico`; corrigida na L2 (`89bdcde0`, encontro às ~01:00, spec em `e9c3352a`). A de `e9c3352` roda.
+- **Espero:** o `RELATÓRIO` do `Implementador` (L1, 12.0, grande, 1ª tentativa, partida às 01:45, sem observação). L2 e L3 ociosas; a 14.0 está segura pela parada de 14/12 23:15 (a regra da recusa da §5.3, que decide o que o `semModelo` responde, pode mudar, e as amostras da `rubrica_de_discursiva` e a medida da reprovação indevida dependem dela); 13.0 espera a 12.0. A esteira ficou verde em `e9c3352` (depois da correção do `EXPLAIN`); a de `92b60bf` (encontro da 11.0) também ficou verde.
 - **Devo ainda:** no fechamento, conferir no `TODO.md` que as duas linhas da correção `meus-dados` dizem "para o próximo trabalho em Eu" e que a (2) (RF20 com descrição longa) é medida antes de decidir (resposta (a) do Joaquim, 14/12). no fechamento da 14.0, olhar a medida da reprovação indevida da `rubrica_do_cartao`: se pesar, a chave (160 caracteres) volta ao Joaquim. no `PEDIDO` da 14.0, os três exemplos do `422` indevido (`TODO.md`, 4.0, se a resposta da parada for (a)) e o achado do `Arquiteto 2`: a chave do texto de aluno arma em todo enunciado de 160+ caracteres (`.processo/ordens/3_task-divergencia-resposta.md`, na L1). Levar à retro: a pasta temporária dividida entre os revisores da rodada (sondas sobrescritas, aviso do `test-engineer` na 3.0); os bloqueantes 1 e 2 do `pedagogia-reviewer` na 2.0 (falso positivo de conteúdo); a 3.0 com três reprovações por lista de palavras. As 5 pendências da correção do lote retido no `TODO.md` (2 para a retro, 3 para o `Arquiteto`, na nota do `README.md` do lote): a retro, e as do Arquiteto num commit de documento quando ele estiver livre.
-- **Base:** `spec/assistente-e-papel-na-discursiva` em `e9c3352a` (encontro da correção `2026-12-15-explain-itens-da-semana`).
+- **Base:** `spec/assistente-e-papel-na-discursiva` em `92b60bfb` (encontro da 11.0).
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -24,6 +24,7 @@
 | correção `2026-12-14-e2e-apt-microsoft-403` | `2b01e1e4` | Sonnet 5.5 | 2 | L2. No runner, o job do e2e fica só com o `ubuntu.sources` antes do `--with-deps`. Três revisores aprovaram. Encontro passou, spec em `b3e43bdb` |
 | 10.0 | `2ca7e189` | Sonnet 5.5 | 5 | L1. Seis `DIVERGÊNCIA`s (três de desenho do `Implementador`, três da `Mesa`), quatro paradas do Joaquim respondidas; parada pelo modo jogo 11:48–22:31. `test-engineer` reprovou na 1ª e na 4ª, `revisor-geral` na 2ª, `conformidade-reviewer` na 3ª; todos aprovaram na 5ª (16 fotos). Commit levou `techspec.md`, `cenarios.md`, `14_task.md` e `docs/interface.md` do `Arquiteto`. Encontro passou, spec em `9fdb8c9a`. `Para o Joaquim:` com duas perguntas (parada aberta) |
 | correção `2026-12-15-explain-itens-da-semana` | `89bdcde0` | Sonnet 5.5 | 2 | L2. Da esteira vermelha depois da 10.0: empate de índices no runner (o lote buscado por `(escola_id, id)`, não pela pkey); a consulta não piorou, e o teste aceita os dois índices. `test-engineer` aprovou na 2ª, os outros quatro na 1ª. Encontro passou; o push caiu por rede e foi refeito à mão. Spec em `e9c3352a` |
+| 11.0 | `a29276da` | Sonnet 5.5 | 2 | L1. `test-engineer` reprovou na 1ª; os sete aprovaram na 2ª (18 fotos). Encontro passou, spec em `92b60bfb` |
 
 ## Esperando o Joaquim
 
