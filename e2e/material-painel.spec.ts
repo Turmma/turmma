@@ -168,6 +168,10 @@ test.describe('O painel do material', () => {
   })
 
   test('editar as séries e enviar a edição nova: ela nasce com as séries corrigidas, a anterior sai da lista quando a nova fica pronta', async ({ page, hasTouch, request }) => {
+    // O caso faz o preparo, a correção, o envio e a leitura do PDF pelo worker, e a espera final tem o prazo de 30 s da leitura (`PRAZO_DA_LEITURA_MS`): o caso inteiro
+    // leva ~10 s com a máquina livre, mas 30,4 s na esteira 49584056418, quando o checkpoint do Postgres (100 s de escrita) atrasou o preparo
+    // e a correção (o `PATCH` saiu 23 s depois do início) e deixou a leitura sem tempo. O relógio é triplicado, e nenhuma asserção muda.
+    test.slow()
     let id = ''
     const cenario = await abrirMaterial(page, request, async (feito) => {
       id = await materialPronto(feito, 'Apostila 2026')
