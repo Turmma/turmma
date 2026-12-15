@@ -5890,3 +5890,8 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (assistente-e-papel-na-discursiva 10.0, `frontend-reviewer` 4ª, 14/12/2026) **A recusa fixa não diz onde pedir a rubrica.** Texto anterior à tarefa.
 - [ ] (assistente-e-papel-na-discursiva 10.0, `privacy-guardian` 4ª, 14/12/2026) **Na validação, acompanhar se a falsa recusa gera reclamação ou contorno.**
 - [ ] (assistente-e-papel-na-discursiva 10.0, `revisor-geral` 4ª, 14/12/2026) **`techspec.md` §5.3 diz a separação entre conversa e cartão duas vezes seguidas.**
+
+## Da correção 2026-12-15-explain-itens-da-semana, fora dela
+
+- [ ] (correção 2026-12-15-explain-itens-da-semana, `infra-guardian` 1ª, 15/12/2026) **O `EXPLAIN` dos itens da Semana só mede com a estatística em dia.** O caso faz `analyze` depois de semear e de tirar as outras escolas, e a consulta `lotes` roda logo depois de o lote nascer: avaliar se precisa de uma medida com a escola fora da estatística (item 7 da auditoria). Anterior à correção. Dono: retro da assistente-e-papel-na-discursiva.
+- [ ] (correção 2026-12-15-explain-itens-da-semana, `test-engineer` 1ª, 15/12/2026) **A subconsulta do lote segue presa ao `entrega_turma_idx` no `EXPLAIN`,** e os índices únicos parciais `(escola_id, atividade_aplicada_id)` da `entrega` podem empatar com ele (`apps/api/test/semana-itens.int.test.ts`; é a mesma fragilidade dos itens da correção `2026-11-23-explain-semana-itens`). Dono: a próxima tarefa que tocar o teste.
