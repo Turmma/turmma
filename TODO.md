@@ -5855,6 +5855,13 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
       `docs/interface.md` (dono: Joaquim; momento: na próxima tarefa que mexer em Eu). Ao resolver: pôr o "Sair" no caso de posição estável, o caso de
       rede lenta no teste de carga da tela do aluno e, se couber, um atributo no DOM que diga que Eu terminou de carregar, para o `tocarEmPrivacidade`
       do e2e não depender do texto "Carregando" (junta o estado de três leituras).
+      **Três tocadores da linha de Eu, não dois** (correção `2026-12-15-sair-de-eu-cai-em-bem-vindo`, `test-engineer` e `infra-guardian`, 1ª): `tocarEmPrivacidade` (`meus-dados.spec.ts`)
+      e `sairPelaLinhaDeEu` (`support/casca.ts`) esperam o último "Carregando…" sair; **`aluno-introducao.spec.ts:237` ("Rever a introdução") não espera**, e é o mesmo risco (o toque cai em
+      "Ajustes", a linha de baixo). Quem mexer em Eu acha os três aqui e põe o atributo de "Eu terminou de carregar" nos três. O `sairPelaLinhaDeEu` também não espera a "Conta da escola", que não
+      mostra "Carregando" (`test-engineer`, 1ª).
+      **Para quem decide a ordem da tela** (a prioridade é do dono, Joaquim; aqui só se registra): `infra-guardian` (1ª) propõe prioridade na fatia do piloto, porque é defeito de uso sob
+      carga e não só instabilidade da esteira; `conformidade-reviewer` (1ª) recomenda que a validação o trate como pendência da regra 70, item 4b ("sair nunca é mais difícil que entrar"), e
+      não só como defeito de layout; `privacy-guardian` (1ª) pede que o conserto da tela não desça "Privacidade" para outro lugar, porque esse é o caminho do titular aos próprios direitos.
 - [ ] **Eu com habilidades de descrição longa cabe em 1366 × 768 sem folga** (a "Conta da escola" deitada): outra fonte do sistema, descrição maior
       ou uma terceira tarefa corrigida fazem a página rolar. Com dois provedores os botões são largos ("Tentar de novo com a conta Google" e "…com a conta Microsoft"), e nenhuma foto mede esse desenho (`frontend-reviewer`, 4ª). O e2e guarda o RF20 com descrições curtas (dono: Joaquim, se o RF20 tiver
       de valer para qualquer descrição; momento: na próxima tarefa que mexer em Eu). Pela largura dos rótulos, com dois provedores o cartão iria a uns 120 px e Eu rolaria, também

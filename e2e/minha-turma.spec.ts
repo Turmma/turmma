@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test'
 import { MENSAGENS_DE_ERRO } from '../packages/shared/src/errors/messages.ts'
-import { abrirNavegacao, irPelaNavegacao, lateral, SIGN_IN_TIMEOUT_MS, esperarInicioDoAluno, secoes } from './support/casca.ts'
+import { abrirNavegacao, irPelaNavegacao, lateral, sairPelaLinhaDeEu, SIGN_IN_TIMEOUT_MS, esperarInicioDoAluno, secoes } from './support/casca.ts'
 import { minhaAtividade } from './support/aluno.ts'
 import { expect, test } from './support/profiles.ts'
 import { colocarAlunoNaTurma, criarAlunoComMatricula, type AlunoDeTeste } from './support/seed.ts'
@@ -253,9 +253,30 @@ test.describe('RF3: "Sair" a um clique em cada lugar do aluno', () => {
     const [caixaDoSair, caixaDaPrivacidade] = [await linha.boundingBox(), await privacidade.boundingBox()]
     expect(caixaDoSair?.height ?? 0).toBeGreaterThanOrEqual(ALVO_DE_TOQUE_PRINCIPAL_PX)
     expect(caixaDoSair?.height).toBe(caixaDaPrivacidade?.height)
-    if (hasTouch) await linha.tap()
-    else await linha.click()
-    await expect(page).toHaveURL(/\/entrar$/, { timeout: SIGN_IN_TIMEOUT_MS })
+    await sairPelaLinhaDeEu(page, hasTouch)
+  })
+
+  test('o "Sair" da linha de Eu espera "Como estou indo" chegar: com a leitura presa o toque não sai, e solta a saída vale', async ({ page, hasTouch }) => {
+    // Prova o ajudante `sairPelaLinhaDeEu`, e não uma regra da tela: "Como estou indo" é mais alto que o "Carregando…" e desce as linhas da conta quando chega, e o
+    // toque que já saiu cai em "Rever a introdução" (esteira 49651385356, celular). A tela ainda desce as linhas (`TODO.md`); o teste é que espera.
+    const aluno = await criarAlunoComMatricula()
+    await colocarAlunoNaTurma(aluno)
+    await entrarComoAluno(page, aluno, hasTouch)
+    const porta = gate()
+    await page.route('**/v1/tutor/memoria', async (rota: Route) => {
+      await porta.aberta
+      await rota.fallback()
+    })
+    await irPelaNavegacao(page, 'Eu', hasTouch)
+    await expect(page.getByRole('main').getByRole('region', { name: 'Como estou indo' }).getByText(/^Carregando/)).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+
+    const saida = sairPelaLinhaDeEu(page, hasTouch)
+    // Por evento, e não por janela que passa sozinha: se o toque saísse com a leitura presa, a página iria à entrada e a espera resolveria na hora.
+    await expect(page.waitForURL(/\/entrar$/, { timeout: 800 })).rejects.toThrow()
+    await expect(page).toHaveURL(/\/aluno\/eu$/)
+
+    porta.abrir()
+    await saida
   })
 
   test('o "Sair" de Eu continua à mão quando a leitura da turma falha', async ({ page, hasTouch }) => {
@@ -270,11 +291,7 @@ test.describe('RF3: "Sair" a um clique em cada lugar do aluno', () => {
       }),
     )
     await irPelaNavegacao(page, 'Eu', hasTouch)
-    const principal = page.getByRole('main')
-    await expect(principal.getByRole('alert')).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
-    const linha = principal.getByRole('button', { name: 'Sair' })
-    if (hasTouch) await linha.tap()
-    else await linha.click()
-    await expect(page).toHaveURL(/\/entrar$/, { timeout: SIGN_IN_TIMEOUT_MS })
+    await expect(page.getByRole('main').getByRole('alert')).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    await sairPelaLinhaDeEu(page, hasTouch)
   })
 })

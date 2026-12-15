@@ -96,6 +96,20 @@ export async function irPelaNavegacao(page: Page, rotulo: string, hasTouch: bool
 }
 
 /**
+ * O "Sair" da linha de Eu do aluno (o do `main`, não o da casca), tocado só com a tela assentada e conferido na entrada.
+ *
+ * "Como estou indo" troca o "Carregando…" por um bloco mais alto e desce as linhas da conta; a linha de cima ("Rever a introdução") é a que o
+ * toque alcança se isso acontece entre o cálculo do ponto e o toque (esteira 49651385356: o "Sair" foi a `/aluno/bem-vindo`). A tela ainda desce
+ * as linhas (`TODO.md`, dono: Joaquim); até lá, quem toca numa linha de Eu logo depois de abri-la espera o último "Carregando…" sair.
+ */
+export async function sairPelaLinhaDeEu(page: Page, hasTouch: boolean): Promise<void> {
+  const principal = page.getByRole('main')
+  await expect(principal.getByText(/^Carregando/)).toHaveCount(0, { timeout: SIGN_IN_TIMEOUT_MS })
+  await activate(principal.getByRole('button', { name: 'Sair' }), hasTouch)
+  await expect(page).toHaveURL(/\/entrar$/, { timeout: SIGN_IN_TIMEOUT_MS })
+}
+
+/**
  * O botão que abre o seletor de escola, no topo da lateral (P30; A1, 12.0). Só existe para quem tem mais de uma escola;
  * com uma só, a lateral mostra o nome dela e não há o que abrir. O nome acessível começa por "Escola:", que as linhas da
  * lista não têm.

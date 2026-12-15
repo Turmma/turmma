@@ -1,7 +1,7 @@
 import type { Locator, Page, Request } from '@playwright/test'
 import { minhaAtividade, provaDa, mockAlunoApi } from './support/aluno.ts'
 import { openGallery, gallerySection } from './support/gallery.ts'
-import { entrarComoAluno, entrarComoCoordenacaoNaMesmaAba, entrarComoProfessora, irPelaNavegacao, SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
+import { entrarComoAluno, entrarComoCoordenacaoNaMesmaAba, entrarComoProfessora, irPelaNavegacao, sairPelaLinhaDeEu, SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
 import { expect, test } from './support/profiles.ts'
 import { colocarAlunoNaTurma, criarAlunoComMatricula, criarEquipeComSenha } from './support/seed.ts'
 import { horizontalOverflow, larguraExcedenteDoDialogo } from './support/checks.ts'
@@ -57,18 +57,9 @@ type Nome = 'Padrão' | 'Grande' | 'Maior'
 const opcao = (page: Page, nome: Nome) => dialogo(page).getByRole('group', { name: 'Tamanho da letra' }).getByRole('radio', { name: nome, exact: true })
 const rotuloDe = (page: Page, nome: Nome) => dialogo(page).getByRole('group', { name: 'Tamanho da letra' }).locator('label').filter({ has: page.getByRole('radio', { name: nome, exact: true }) })
 
-/** O "Sair" da linha de Eu, que é o do aluno a um clique. */
-async function sairPelaLinha(page: Page, hasTouch: boolean): Promise<void> {
-  // Só com a turma e "Como estou indo" assentados: o "Carregando…" e o que o substitui têm alturas diferentes, e a linha de cima ("Rever a introdução")
-  // é a que o toque alcança se a lista descer entre o cálculo do ponto e o toque (esteira 43534741262: o `404` da turma chegou durante o `tap`).
-  await expect(principal(page).getByText(/^Carregando/)).toHaveCount(0, { timeout: SIGN_IN_TIMEOUT_MS })
-  await activate(principal(page).getByRole('button', { name: 'Sair' }), hasTouch)
-  await expect(page).toHaveURL(/\/entrar$/, { timeout: SIGN_IN_TIMEOUT_MS })
-}
-
 test.describe('o tamanho da letra do aluno', () => {
   test('o "Sair" da linha espera a turma assentar: com a resposta da turma presa o toque não sai; solta, a saída vale', async ({ page, hasTouch }) => {
-    // Este caso prova o ajudante `sairPelaLinha` deste arquivo (que espera a tela de Eu assentar antes de tocar), não uma regra da tela Eu: ele existe para a esteira não cair no
+    // Este caso prova o ajudante `sairPelaLinhaDeEu` (de `support/casca.ts`, que espera a tela de Eu assentar antes de tocar), não uma regra da tela Eu: ele existe para a esteira não cair no
     // toque que acerta a linha de cima quando a lista desce. Não é requisito do produto.
     const aluno = await criarAlunoComMatricula()
     let soltar: () => void = () => undefined
@@ -86,7 +77,7 @@ test.describe('o tamanho da letra do aluno', () => {
     await irPelaNavegacao(page, 'Eu', hasTouch)
     await expect(principal(page).getByText('Carregando a sua turma…')).toBeVisible()
 
-    const saida = sairPelaLinha(page, hasTouch)
+    const saida = sairPelaLinhaDeEu(page, hasTouch)
     // Por evento, não por janela que passa sozinha: se o toque saísse com a turma presa, a página iria à entrada e a espera abaixo resolveria na hora. Sem o toque, ela
     // esgota o prazo (o que se espera) e a página segue em Eu.
     await expect(page.waitForURL(/\/entrar$/, { timeout: 800 })).rejects.toThrow()
@@ -154,7 +145,7 @@ test.describe('o tamanho da letra do aluno', () => {
     await expect(linhaAjustes(page)).toBeFocused()
 
     // Ao sair do /aluno o atributo sai; a escolha fica, porque é do computador.
-    await sairPelaLinha(page, hasTouch)
+    await sairPelaLinhaDeEu(page, hasTouch)
     expect(await letraDaPagina(page)).toEqual({ atributo: null, fonte: '16px' })
     expect(await guardadoNoNavegador(page)).toBe(JSON.stringify([[CHAVE, 'maior']]))
 
