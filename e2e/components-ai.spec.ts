@@ -19,6 +19,13 @@ const SECOES_DA_CONVERSA = ['selo-de-ia', 'conversa', 'escolha-estados', 'caixa-
 /** As peças de ação: o chip, que corre dentro da linha, fica de fora e é medido à parte. */
 const ALVOS_DE_ACAO = 'button:not([data-texto-da-ia] button), summary, label:has(input), select, textarea, input:not([type="checkbox"])'
 
+/**
+ * As regras do axe repartidas entre os casos do ChipFonte aberto: cada caso audita a página inteira, com o cartão aberto, e só um
+ * terço das regras. O axe da galeria leva mais de 4 s sob a CPU ×4, e num caso só ele passava dos 20 s dos 30 que o caso tem.
+ * A união é `WCAG_TAGS`, e um caso à parte confere isso.
+ */
+const REGRAS_DO_AXE_POR_CASO = [['wcag2a'], ['wcag2aa'], ['wcag21aa', 'wcag22aa']] as const
+
 /** Os hex da 9.1 do `docs/interface.md`, como o navegador os devolve no estilo calculado: só os que este arquivo afirma. */
 const RGB = {
   laranja: 'rgb(232, 115, 46)',
@@ -202,7 +209,10 @@ test.describe('peças do MVP de apresentação, na galeria', () => {
     expect((await caixa(chips.first())).height).toBe(28)
   })
 
-  test('o ChipFonte abre pelo teclado e mostra o trecho, que cabe na janela e não tem violação', async ({ page }) => {
+  // Este caso era um só, de 10,6 s na máquina e 22,0 s no runner do celular (execução 49633082273; 30 s o prazo): o axe da página inteira
+  // era 4,3 s dos 6,5 s dele. São quatro: este, que abre o cartão pelo teclado e confere o trecho e a medida, e três (abaixo) que
+  // abrem o cartão e rodam o axe, cada um com um terço das regras e a página inteira. A mesma asserção, sem tirar nenhuma regra.
+  test('o ChipFonte abre pelo teclado e mostra o trecho, que cabe na janela', async ({ page }) => {
     await openGallery(page)
     const chip = page.getByRole('button', { name: 'Fonte: Química 2, cap. 7, p. 142' })
     await expect(chip).toHaveAttribute('aria-expanded', 'false')
@@ -217,8 +227,25 @@ test.describe('peças do MVP de apresentação, na galeria', () => {
     await expect(cartao).toContainText('Página 142')
     await expect(cartao).toContainText('A proporção entre as quantidades de matéria de reagentes e produtos é dada pelos coeficientes da equação balanceada.')
     await conferirQueCabeNaJanela(page, cartao)
-    expect(await seriousViolations(page)).toEqual([])
   })
+
+  // As três listas somam as regras da esteira (`WCAG_TAGS`): tag nova lá, sem caso aqui, reprova em vez de ficar sem auditoria.
+  // Num lugar só (e sem abrir a galeria), para a falha não aparecer três vezes.
+  test('as regras do axe repartidas entre os casos do ChipFonte aberto somam as da esteira', () => {
+    expect([...REGRAS_DO_AXE_POR_CASO.flat()].sort()).toEqual([...WCAG_TAGS].sort())
+  })
+
+  for (const regras of REGRAS_DO_AXE_POR_CASO) {
+    test(`o ChipFonte aberto não tem violação grave do axe: ${regras.join(' e ')}`, async ({ page }) => {
+      await openGallery(page)
+      const chip = page.getByRole('button', { name: 'Fonte: Química 2, cap. 7, p. 142' })
+      await chip.focus()
+      await page.keyboard.press('Enter')
+      await expect(chip).toHaveAttribute('aria-expanded', 'true')
+      await expect(page.getByRole('group', { name: 'Fonte: Química 2, cap. 7, p. 142' })).toBeVisible()
+      expect(await seriousViolations(page, regras)).toEqual([])
+    })
+  }
 
   test('o Esc fecha o cartão e devolve o foco ao chip, com o anel à vista, e o Tab não deixa o cartão aberto para trás', async ({ page }) => {
     await openGallery(page)

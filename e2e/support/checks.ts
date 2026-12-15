@@ -48,12 +48,16 @@ async function tirarAsBarrasPresasDoCaminho(page: Page): Promise<() => Promise<v
 /**
  * Violações `serious` e `critical` do axe na página como está agora, sem que uma barra presa por `sticky` cubra um alvo no
  * meio da rolagem. Lista vazia é a única que passa.
+ *
+ * `tags` são as regras da auditoria, e por padrão são todas as da esteira (`WCAG_TAGS`). Um caso de e2e que audita uma página
+ * grande pode repartir as regras entre casos (cada um com a página inteira): o axe leva mais de 4 s na galeria, sob a CPU ×4,
+ * e é o que fazia um caso passar dos 20 s dos 30 que ele tem.
  */
-export async function seriousViolations(page: Page): Promise<SeriousViolation[]> {
+export async function seriousViolations(page: Page, tags: readonly (typeof WCAG_TAGS)[number][] = WCAG_TAGS): Promise<SeriousViolation[]> {
   const desfazer = await tirarAsBarrasPresasDoCaminho(page)
   let resultado
   try {
-    resultado = await new AxeBuilder({ page }).withTags([...WCAG_TAGS]).analyze()
+    resultado = await new AxeBuilder({ page }).withTags([...tags]).analyze()
   } finally {
     await desfazer()
   }
