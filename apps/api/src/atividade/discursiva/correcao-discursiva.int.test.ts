@@ -140,6 +140,46 @@ describe('o professor lê e corrige a discursiva e a redação', () => {
     })
   })
 
+  describe('só a prova online (assistente-e-papel-na-discursiva, correção 2026-12-15-papel-fora-da-correcao-online)', () => {
+    it('a prova do papel não abre a correção online: o `GET` e o `PUT` respondem o 404 do inexistente, sem gravar, e o lançamento do papel segue valendo', async () => {
+      const abre = new Date(Date.now() + 24 * 60 * 60_000)
+      const conteudo = conteudoDeAtividadeSchema.parse({ tipo: 'atividade_objetiva', titulo: `Redação no papel ${randomUUID()}`, questoes: [], discursivas: [REDACAO] })
+      const aplicada = await rotas.aplicar(a.professora, {
+        artefatoId: await criarAtividade(bancada, a, { turmaId: a.turma, conteudo }),
+        turmaId: a.turma,
+        avaliativa: true,
+        modo: 'papel_foto',
+        versoes: 1,
+        janela: { abreEm: abre.toISOString(), fechaEm: new Date(abre.getTime() + 90 * 60_000).toISOString() },
+        embaralhar: { questoes: false, alternativas: false },
+      })
+      expect(aplicada.status).toBe(201)
+      const id = aplicada.corpo['id'] as string
+      // "Marcar presente" cria a tentativa do papel: sem ela a `ref` nem existiria, e o caso passaria por outro motivo.
+      const lancamento = (corpo: unknown) => rotas.pedir(a.professora, 'PUT', `/v1/atividades-aplicadas/${id}/papel/alunos/${ana.usuarioId}/respostas`, corpo)
+      expect((await lancamento({ marcas: [] })).status).toBe(204)
+      expect((await rotas.encerrar(a.professora, id)).status).toBe(200)
+
+      const inexistente = semRequisicao(await ler(a.professora, randomUUID(), 1))
+      expect(inexistente).toMatchObject({ status: 404, erro: { codigo: ErrorCode.NAO_ENCONTRADO } })
+      expect(semRequisicao(await ler(a.professora, id, 1))).toEqual(inexistente)
+      // `niveis: null` é a correção em branco, o único pedido que a rota online gravaria numa prova do papel (com níveis, a resposta em branco já dá `NIVEL_INVALIDO`, com ou sem o filtro).
+      const doPapel = await corrigir(id, 1, ana, { niveis: null })
+      expect(semRequisicao(doPapel)).toEqual(semRequisicao(await corrigirPor(a.professora, randomUUID(), 1, await refDe(id, ana), { niveis: null, devolutiva: null })))
+      expect(await gravadas(id)).toEqual([])
+
+      // O lançamento do papel passa pelo mesmo núcleo e segue gravando: o filtro é só das duas rotas online.
+      const lancada = await rotas.pedir(a.professora, 'PUT', `/v1/atividades-aplicadas/${id}/papel/alunos/${ana.usuarioId}/discursivas/1`, { niveis: [5, 1], devolutiva: null })
+      expect(lancada.status).toBe(200)
+      expect((await gravadas(id)).map(({ aluno_id, numero, niveis }) => ({ aluno_id, numero, niveis }))).toEqual([{ aluno_id: ana.usuarioId, numero: 1, niveis: [5, 1] }])
+
+      // Com o lançamento já gravado, a rota online segue recusando, e não cria versão nova por cima do que a professora lançou.
+      expect(semRequisicao(await ler(a.professora, id, 1))).toEqual(inexistente)
+      for (const niveis of [null, NIVEIS]) expect(semRequisicao(await corrigir(id, 1, ana, { niveis }))).toEqual(inexistente)
+      expect((await gravadas(id)).map(({ aluno_id, numero, versao, niveis }) => ({ aluno_id, numero, versao, niveis }))).toEqual([{ aluno_id: ana.usuarioId, numero: 1, versao: 1, niveis: [5, 1] }])
+    })
+  })
+
   describe('quem aparece na lista (RF11, RF14)', () => {
     it('quem abriu a prova entra, com ou sem linha de texto, na ordem da `ref` e numerado a partir de 1; quem não abriu fica fora', async () => {
       // O Caio escreveu a questão 4 de outra aplicação: o texto de lá não é o desta.
