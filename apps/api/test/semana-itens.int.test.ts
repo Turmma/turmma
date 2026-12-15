@@ -27,6 +27,28 @@ const brasilia = (dia: string, hora: string): Date => new Date(`${dia}T${hora}:0
 
 type ItemLido = DiaDaSemana['itens'][number]
 
+/**
+ * Os índices da `entrega` que acham uma linha pelo id: a chave primária, os dois únicos que levam o id e o `(escola_id, ano_letivo_id, id)` do ano. Para uma linha só eles empatam, e desempata o tamanho que cada um
+ * ganhou no banco: no runner da esteira 49444770596 saiu o `(escola_id, id)`, e não a chave primária. Quem lê o ano inteiro pelo índice do ano, sem o id na condição, continua recusado.
+ */
+const INDICES_DO_LOTE_PELO_ID: readonly string[] = ['entrega_pkey', 'entrega_escola_id_unico', 'entrega_escola_id_aplicacao_unico', 'entrega_ano_idx']
+
+/**
+ * O nó que busca, por um desses índices, o lote já escolhido pela subconsulta: tem de entrar pelo id que ela devolve e, no índice composto, com a escola na condição. Devolve `false` para o nó de outro índice, que o chamador confere pela turma.
+ */
+function aceitarBuscaDoLotePeloId(no: Record<string, unknown>, escolaId: string, resumo: string): boolean {
+  if (!INDICES_DO_LOTE_PELO_ID.includes(String(no['Index Name']))) return false
+  const condicao = String(no['Index Cond'])
+  // A chave primária só tem o id: a condição dela é a busca pelo id da subconsulta, e mais nada.
+  if (no['Index Name'] === 'entrega_pkey') {
+    expect(condicao, resumo).toMatch(/^\(id = \(SubPlan \d+\)\)$/)
+    return true
+  }
+  expect(condicao, resumo).toMatch(/\(id = \(SubPlan \d+\)\)/)
+  expect(condicao, resumo).toContain(`(escola_id = '${escolaId}'::uuid)`)
+  return true
+}
+
 describe('os itens do dia na Semana (F2b, tarefa 3.0)', () => {
   const bancada = new SessaoFixtures()
   const medidor = new MedidorDeTeste()
@@ -412,6 +434,24 @@ describe('os itens do dia na Semana (F2b, tarefa 3.0)', () => {
     expect((await ler(b, b.professora, b.anoLetivoId)).map((item) => item.atividadeAplicadaId)).toEqual([daB.id, daB.id, daB.id])
   })
 
+  it('a busca do lote pelo id aceita os índices que acham a linha pelo id, exige a escola no composto e o id da subconsulta, e deixa o índice da turma para a outra asserção', () => {
+    const conferir = (indice: string, condicao: string) => () => aceitarBuscaDoLotePeloId({ 'Index Name': indice, 'Index Cond': condicao }, a.escolaId, 'plano')
+    const daEscola = `(escola_id = '${a.escolaId}'::uuid)`
+    expect(conferir('entrega_pkey', '(id = (SubPlan 1))')()).toBe(true)
+    // O nó que derrubou a esteira 49444770596.
+    expect(conferir('entrega_escola_id_unico', `(${daEscola} AND (id = (SubPlan 1)))`)()).toBe(true)
+    expect(conferir('entrega_escola_id_aplicacao_unico', `(${daEscola} AND (id = (SubPlan 1)) AND (atividade_aplicada_id = atividade_aplicada.id))`)()).toBe(true)
+    expect(conferir('entrega_ano_idx', `(${daEscola} AND (ano_letivo_id = '${a.anoLetivoId}'::uuid) AND (id = (SubPlan 1)))`)()).toBe(true)
+    expect(conferir('entrega_turma_idx', `(${daEscola} AND (turma_id = vinculo.turma_id))`)()).toBe(false)
+    expect(conferir('entrega_escola_id_unico', '(id = (SubPlan 1))')).toThrow()
+    expect(conferir('entrega_escola_id_unico', `((escola_id = '${b.escolaId}'::uuid) AND (id = (SubPlan 1)))`)).toThrow()
+    expect(conferir('entrega_escola_id_unico', daEscola)).toThrow()
+    expect(conferir('entrega_pkey', '(id = atividade_aplicada.id)')).toThrow()
+    expect(conferir('entrega_pkey', '((id = (SubPlan 1)) AND (id = atividade_aplicada.id))')).toThrow()
+    // O ano inteiro pelo índice do ano, sem o id.
+    expect(conferir('entrega_ano_idx', `(${daEscola} AND (ano_letivo_id = '${a.anoLetivoId}'::uuid))`)).toThrow()
+  })
+
   it('o `EXPLAIN` das três consultas dos itens desce pela turma, pelo índice da atividade aplicada e pelo da entrega', async () => {
     const cliente = await bancada.pool.connect()
     try {
@@ -463,11 +503,8 @@ describe('os itens do dia na Semana (F2b, tarefa 3.0)', () => {
         const daTabela = nos.filter((no) => no['Relation Name'] === tabela)
         expect(daTabela.length, resumo).toBeGreaterThan(0)
         for (const no of daTabela) {
-          // O lote que a consulta lê é o escolhido pela subconsulta (`id = (SubPlan)`), e o planejador o busca pela chave primária: o escopo está na subconsulta, que é a que desce pelo índice da turma.
-          if (no['Index Name'] === 'entrega_pkey') {
-            expect(String(no['Index Cond']), resumo).toMatch(/^\(id = \(SubPlan \d+\)\)$/)
-            continue
-          }
+          // O lote que a consulta lê é o escolhido pela subconsulta (`id = (SubPlan)`): o escopo está nela, que é a que desce pelo índice da turma.
+          if (tabela === 'entrega' && aceitarBuscaDoLotePeloId(no, a.escolaId, resumo)) continue
           expect(indices as readonly string[], resumo).toContain(String(no['Index Name']))
           // O índice entra pela escola e pela turma, e não só pela escola: a condição dele cita as duas colunas.
           expect(String(no['Index Cond']), resumo).toMatch(/escola_id.*turma_id/)
