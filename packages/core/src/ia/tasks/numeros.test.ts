@@ -1169,6 +1169,74 @@ describe('propor_ferramenta: o pedido de rubrica recebe o cartão, e a conversa 
     }
   })
 
+  it('as formas parecidas do colado são recusa, e o que a lista fechada deixa de fora segue como está (Tech Spec §5.3; Joaquim, 15/12)', async () => {
+    const recusa = async (pedido: string) => {
+      expect(semModelo(pedido), pedido).toStrictEqual(RECUSA)
+      expect((await respondeu(entradaDoAssistente(pedido), 'Posso ajudar com isso antes da aplicação.')).chamadas, pedido).toBe(0)
+    }
+    const aoModelo = async (pedido: string) => {
+      expect(semModelo(pedido), pedido).toBeUndefined()
+      expect((await respondeu(entradaDoAssistente(pedido), 'Posso ajudar com isso antes da aplicação.')).chamadas, pedido).toBe(1)
+    }
+    // O artigo, o indefinido e o "seguinte" antes da palavra de texto.
+    for (const pedido of [
+      'monta critérios de coesão para corrigir o texto: Eu acho que a internet ajuda.',
+      'monta critérios de argumentação para avaliar o texto: Eu acho que a internet ajuda.',
+      'monta critérios de coesão para corrigir a resposta: a fotossíntese produz glicose e oxigênio',
+      'monta critérios de argumentação para corrigir as respostas: a água evapora; a água ferve',
+      'monta critérios de coesão para corrigir uma resposta: a água evapora porque esquenta',
+      'monta critérios de coesão para corrigir um texto: Eu acho que a internet ajuda.',
+      'monta critérios de argumentação para avaliar uns textos: a água evapora; a água ferve',
+      'monta critérios de coesão para corrigir umas respostas: a água evapora porque esquenta',
+      'monta critérios de coesão para a correção da seguinte resposta: a água evapora porque esquenta',
+      'monta critérios de coesão para avaliar o seguinte texto: Eu acho que a internet ajuda.',
+    ]) await recusa(pedido)
+    // O separador: travessão, meia-risca, hífen entre espaços e seta no lugar dos dois-pontos; aspas simples e «» no lugar das retas.
+    for (const separador of ['—', '–', ' - ', '->', '→', '=>']) {
+      await recusa(`monta critérios de argumentação para a correção desse texto ${separador} Eu acho que a internet ajuda.`)
+    }
+    for (const [abre, fecha] of [["'", "'"], ['‘', '’'], ['«', '»'], ['”', '”']] as const) {
+      await recusa(`monta critérios para a correção dessa redação ${abre}Eu acho que a internet ajuda${fecha}`)
+    }
+    await recusa('monta critérios de coesão para corrigir o texto — Eu acho que a internet ajuda.')
+    // Sem espaço antes do separador.
+    await recusa('monta critérios de argumentação para a correção desse texto—Eu acho que a internet ajuda.')
+    // A falsa recusa registrada: a descrição da proposta no lugar do texto.
+    for (const pedido of [
+      'faz uma rubrica para a avaliação do trabalho: seminário sobre reciclagem, 4 níveis',
+      'faz uma rubrica para avaliar o trabalho: seminário sobre reciclagem, 4 níveis',
+      'faz uma rubrica para a avaliação do relatório: experimento de densidade',
+      'cria uma rubrica para corrigir a redação: dissertativo-argumentativa, 5 competências do ENEM',
+      'quero uma rubrica para a avaliação do texto narrativo – 4 níveis',
+      'faz uma rubrica para a avaliação das respostas → 3 níveis',
+      'faz uma rubrica para a avaliação das redações: tema meio ambiente, 5 níveis',
+    ]) await recusa(pedido)
+    // Fora da lista, segue ao modelo: o ponto no lugar do separador e o ordinal antes da palavra de texto.
+    for (const pedido of [
+      'monta critérios de coesão para a correção desse texto. Eu acho que a internet ajuda.',
+      'monta critérios de coesão para a correção da primeira resposta: a água evapora',
+    ]) await aoModelo(pedido)
+    // O pedido de rubrica de verdade, com hífen sem espaço ou sem separador, segue com a proposta.
+    for (const pedido of [
+      'faz uma rubrica para avaliar o texto dissertativo-argumentativo do 9º ano, com 4 níveis',
+      'monta uma rubrica para corrigir as redações do 9º ano - dissertativo-argumentativo, 5 níveis',
+      'faz uma rubrica para avaliar uma redação, 5 níveis',
+    ]) expect(semModelo(pedido), pedido).toStrictEqual(PROPOSTA)
+    // O separador novo arma a conferência da saída no pedido de rubrica de redação que vai ao modelo.
+    expect(conversaTrazTextoDeAluno('monta critérios de argumentação de redação — Eu acho que a internet ajuda.', [])).toBe(true)
+    for (const abre of [' - ', ' -> ', ' => ', ' → ', ' “', " '"]) {
+      expect(conversaTrazTextoDeAluno(`monta critérios de argumentação de redação${abre}Eu acho que a internet ajuda.`, []), abre).toBe(true)
+    }
+    expect(conversaTrazTextoDeAluno('monta critérios de argumentação de redação', [])).toBe(false)
+    // A aspa simples arma a conferência, e a proposta de rubrica legítima segue com ela armada (tema entre aspas simples).
+    const COM_ASPA_SIMPLES = "faz uma rubrica para redação do 9º ano, tema 'internet e estudo', 4 níveis"
+    expect(conversaTrazTextoDeAluno(COM_ASPA_SIMPLES, [])).toBe(true)
+    expect(semModelo(COM_ASPA_SIMPLES)).toStrictEqual(PROPOSTA)
+    // Sem pedido de rubrica, ou sem redação nem discursiva, o separador sozinho não arma a conferência.
+    expect(conversaTrazTextoDeAluno('me explica a redação do ENEM — as cinco competências', [])).toBe(false)
+    expect(conversaTrazTextoDeAluno('monta uma rubrica de coesão para o seminário — 4 níveis', [])).toBe(false)
+  })
+
   async function respondeu(entrada: AssistenteInput, texto: string) {
     // O modelo insiste: a segunda chamada devolve o mesmo, e só existe quando a primeira é reprovada.
     const resposta = JSON.stringify({ tipo: 'texto', texto, citacoes: [] })

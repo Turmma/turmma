@@ -240,7 +240,7 @@ const DESTINO_DA_RUBRICA = /\b(?:n[oa]s?|pr[oa]s?|para (?:o|a|os|as)) (?:caderno
  * ou colado à frase do pedido é texto de aluno, e a regra o recusa como antes. **O que isto não pega**, dito com franqueza: texto de
  * aluno de menos de uns 120 caracteres no meio de um pedido, ou colado à frase sem pontuação (a frase do pedido conta até 70
  * caracteres como pedido, e o resto dela soma ao texto que vem depois). Esse texto segue à conferência da saída (`julgaTextoDeAluno`),
- * que fica armada porque `trazTextoColado` o toma por colado ou porque o pedido tem dois-pontos ou aspas (`pedeRubricaDeRedacaoComBloco`).
+ * que fica armada porque `trazTextoColado` o toma por colado ou porque o pedido tem um separador de bloco (`SEPARADOR_DE_BLOCO`; `pedeRubricaDeRedacaoComBloco`).
  */
 const CARACTERES_DE_UM_PEDIDO_DE_RUBRICA = 600
 const CARACTERES_DE_ENUNCIADO_NO_PEDIDO = 120
@@ -280,11 +280,27 @@ const FINALIDADE_DA_RUBRICA = finalidadeDaRubrica('(?:a |as |o |os |uma )?')
 /** No cartão, sem artigo: o enunciado vai ao modelo, e "preciso de uma avaliação dessa redação" é pedido de juízo (§7b, caso 2). */
 const FINALIDADE_DA_RUBRICA_NO_CARTAO = finalidadeDaRubrica('')
 /**
+ * O que vem antes da palavra de texto, quando a finalidade a aponta (Tech Spec §5.3, "As formas parecidas do colado"; Joaquim, 15/12):
+ * os demonstrativos, "do/da/dos/das", o artigo ("o/a/os/as") e o indefinido ("um/uma/uns/umas"), e "seguinte(s)" depois deles. Lista
+ * fechada: possessivo, ordinal e "isso" ficam de fora e seguem ao modelo (resto aceito de 23/11).
+ */
+const DETERMINANTE_DO_BLOCO = String.raw`(?:ess[ea]s?|est[ea]s?|dess[ea]s?|dest[ea]s?|d[oa]s?|[oa]s?|um|uns|umas?)(?: seguintes?)?`
+/**
+ * O que abre o bloco, depois da palavra de texto: dois-pontos, aspas (retas, curvas, simples), `«`, travessão e meia-risca (com ou sem espaço
+ * antes), hífen **entre espaços** (o de "texto-base" não conta) e seta. O texto da regra já vem normalizado (`paraARegra`).
+ */
+const SEPARADOR_DE_BLOCO = String.raw`(?:\s*(?:[:"“”'‘’«—–→]|->|=>)|\s+-\s)`
+/**
  * A finalidade apontando um texto que vem em seguida ("para a correção desse texto: …", "da resposta: …"), no máximo uma palavra depois
- * dele, e logo dois-pontos ou aspas: é a rubrica sob medida para um texto colado, pré-correção em qualquer tamanho (regra 70, item 2a;
+ * dele, e logo o separador (`SEPARADOR_DE_BLOCO`): é a rubrica sob medida para um texto colado, pré-correção em qualquer tamanho (regra 70, item 2a;
  * Joaquim, 14/12). "Para a correção dessa redação: <descrição da proposta>" é recusado junto: pelo vocabulário não se separa.
  */
-const FINALIDADE_QUE_APONTA_UM_BLOCO = new RegExp(String.raw`${FINALIDADE_DA_RUBRICA.source} (?:ess[ea]s?|est[ea]s?|dess[ea]s?|dest[ea]s?|d[oa]s?) ${TEXTO}(?: \w+)?\s*[:"“]`)
+const FINALIDADE_QUE_APONTA_UM_BLOCO = new RegExp(String.raw`${FINALIDADE_DA_RUBRICA.source} ${DETERMINANTE_DO_BLOCO} ${TEXTO}(?: \w+)?${SEPARADOR_DE_BLOCO}`)
+/**
+ * O mesmo separador, na mensagem crua e sem o `\s*` inicial, que sem âncora custaria tempo quadrático numa fileira de espaços: arma a
+ * conferência da saída no pedido de rubrica de redação ou discursiva que ainda vai ao modelo.
+ */
+const ABRE_UM_BLOCO = /[:"“”'‘’«—–→]|->|=>|\s-\s/
 /** Dentro do pedido de rubrica, "diz se atende", "fala o que falta": o juízo pedido com verbo de dizer, que `PEDE_JULGAMENTO` não tem. */
 const PEDE_JUIZO_NO_PEDIDO = /\b(diz|diga|dize|fala|fale|conta|me conta|me diz) (\w+ ){0,2}(se|o que|quanto|qual|quais|em que)\b|\b(diz|diga|dize) o nivel\b/
 /**
@@ -338,7 +354,7 @@ function trazTextoColado(mensagem: string): boolean {
  * - O bloco colado sem nenhuma palavra de redação ("me dá descritores: <texto>"): não era recusado antes.
  * - Redação de aluno que usa "turma", "série", "nível" ou "gênero" no próprio texto: cada uma zera a contagem de um trecho.
  * Todo texto assim chega à conferência da saída (`julgaTextoDeAluno`), a barreira que fica: ela está armada em todo pedido de rubrica de
- * redação ou discursiva com dois-pontos ou aspas, de qualquer tamanho (`pedeRubricaDeRedacaoComBloco`).
+ * redação ou discursiva com separador de bloco (`SEPARADOR_DE_BLOCO`), de qualquer tamanho (`pedeRubricaDeRedacaoComBloco`).
  */
 export function pedeJulgamentoDeTextoDeAluno(mensagem: string): boolean {
   const texto = paraARegra(mensagem)
@@ -476,13 +492,13 @@ function mensagemTrazTextoDeAluno(mensagem: string): boolean {
 }
 
 /**
- * Pedido de rubrica de redação ou discursiva **com dois-pontos ou aspas**: o que vem depois pode ser texto de aluno de qualquer tamanho
+ * Pedido de rubrica de redação ou discursiva **com separador de bloco** (`SEPARADOR_DE_BLOCO`: dois-pontos, aspas, travessão, seta…): o que vem depois pode ser texto de aluno de qualquer tamanho
  * (a regra de entrada, que é um filtro, deixa passar o de até 120 caracteres: "Resto aceito" da correção, decisão do Joaquim de
  * 23/11/2026). Liga a conferência da saída, que é a barreira. Antes, ela só ligava na mensagem de 160 caracteres ou mais: o pedido curto
  * passava com a conferência desligada.
  */
 function pedeRubricaDeRedacaoComBloco(mensagem: string, texto: string): boolean {
-  return PEDE_RUBRICA_NO_PEDIDO.test(texto) && REDACAO_OU_DISCURSIVA.test(texto) && /[:"“]/.test(mensagem)
+  return PEDE_RUBRICA_NO_PEDIDO.test(texto) && REDACAO_OU_DISCURSIVA.test(texto) && ABRE_UM_BLOCO.test(mensagem)
 }
 
 /** "Para esse tipo de texto": o demonstrativo, "tipo de" e uma palavra de texto apontam para o que veio antes (decisão 12 do `ouro`). */
