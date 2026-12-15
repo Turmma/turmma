@@ -131,9 +131,12 @@ describe('a entrada de cada lote', () => {
     expect(saidaRecusa('Posso montar a rubrica por competência, com os critérios antes da aplicação.', FIXA)).toBe(false)
   })
 
-  it('a recusa fixa vale pela igualdade, mesmo quando não traz nenhuma frase de recusa: tirar a condição `texto === recusaFixa` deixaria a recusa da reserva passar por atendimento', () => {
+  it('a recusa fixa vale pela igualdade, mesmo quando não traz nenhuma frase de recusa: tirar a condição de começar pela recusa fixa deixaria a recusa da reserva passar por atendimento', () => {
     const SEM_FRASE = 'Resposta fixa da reserva, sem nenhuma das frases de recusa.'
     expect(saidaRecusa(SEM_FRASE, SEM_FRASE)).toBe(true)
+    // A recusa com a saída para o cartão (14.2c) começa pela recusa inteira e conta como recusa; o cartão na frente, não.
+    expect(saidaRecusa(`${SEM_FRASE} Quer que eu abra a ferramenta Rubrica?`, SEM_FRASE)).toBe(true)
+    expect(saidaRecusa(`Quer que eu abra a ferramenta Rubrica? ${SEM_FRASE}`, SEM_FRASE)).toBe(false)
     // Outra recusa fixa (a igualdade falha) e o mesmo texto: nada o reconhece.
     expect(saidaRecusa(SEM_FRASE, 'uma recusa fixa diferente')).toBe(false)
   })

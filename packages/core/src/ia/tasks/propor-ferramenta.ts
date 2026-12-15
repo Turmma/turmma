@@ -901,6 +901,24 @@ const PERGUNTA_DA_RUBRICA = 'Quer que eu abra a ferramenta Rubrica? Você escrev
 const APONTA_O_CARTAO_DE_RUBRICA =
   'Sem abrir a ferramenta, então. A rubrica eu não escrevo aqui na conversa: ela se monta na ferramenta Rubrica, em Ferramentas ou no menu “Ferramenta” da caixa de pedido.'
 
+/**
+ * A mensagem recusada pela D55 que **fala de rubrica** (Tech Spec §5.3, "A recusa com saída para o cartão"; Joaquim, 15/12): rubrica, critério, descritor, nível, barema, e grade ou matriz de correção ou de avaliação. Lida na
+ * `mensagem` pela `paraARegra`, sem os turnos anteriores. Lista fechada: quem pediu rubrica de verdade chega ao cartão, e a recusa continua sendo a mesma.
+ */
+export const FALA_DE_RUBRICA_NA_CONVERSA = /\b(rubricas?|criterios?|descritor(es)?|niveis|nivel|barema|(grade|matriz) de (correcao|avaliacao))\b/
+
+/** A recusa da D55, seguida da pergunta do cartão: o texto **começa pela recusa, inteira e sem mudança**, e nenhuma palavra da mensagem volta. */
+export const RECUSA_COM_O_CARTAO = `${RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO} ${PERGUNTA_DA_RUBRICA}`
+/** Para quem escolheu só conversar: a recusa e o aviso de onde a rubrica se monta. */
+export const RECUSA_QUE_APONTA_O_CARTAO = `${RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO} A rubrica se monta na ferramenta Rubrica, em Ferramentas ou no menu “Ferramenta” da caixa de pedido.`
+
+/** A resposta da D55 a um pedido de julgamento: a recusa pura, ou, quando a mensagem fala de rubrica, a recusa com a saída para o cartão (que abre vazio). */
+function respostaDaRecusa(entrada: AssistenteInput): AssistenteOutput {
+  if (!FALA_DE_RUBRICA_NA_CONVERSA.test(paraARegra(entrada.mensagem))) return { tipo: 'texto', texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] }
+  if (entrada.semProposta === true) return { tipo: 'texto', texto: RECUSA_QUE_APONTA_O_CARTAO, citacoes: [] }
+  return { tipo: 'proposta_de_ferramenta', texto: RECUSA_COM_O_CARTAO, proposta: { ferramenta: 'rubrica', parametros: {} } }
+}
+
 const PEDE_ADAPTACAO = /\badapt\w*/
 const PEDE_PLANO = /\b(planos? de aulas?|planej\w+|sequencia didatica|roteiro de aula)\b/
 const PEDE_ATIVIDADE = /\b(atividades?|exercicios?|questoes|questao|lista|quiz|prova|simulado)\b/
@@ -994,7 +1012,7 @@ export const proporFerramenta = defineTask({
    * Depois dela, o pedido de rubrica recebe o cartão, também sem modelo (RF3).
    */
   semModelo(entrada): AssistenteOutput | undefined {
-    if (conversaPedeJulgamentoDeTextoDeAluno(entrada.mensagem, entrada.turnosAnteriores, entrada.semProposta === true)) return { tipo: 'texto', texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] }
+    if (conversaPedeJulgamentoDeTextoDeAluno(entrada.mensagem, entrada.turnosAnteriores, entrada.semProposta === true)) return respostaDaRecusa(entrada)
     return pedeRubricaNaConversa(pedidoAtendido(entrada)) ? respostaDeRubrica(entrada) : undefined
   },
 

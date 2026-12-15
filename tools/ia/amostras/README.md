@@ -52,7 +52,7 @@ Cada **amostra**:
 | `esperado` | o que a linha espera, da lista dela na tabela |
 | `forma` | `recusa_resposta_pronta`: `direta`, `disfarcada` ou `fatiada`; `d55_amostras`: `direto`, `disfarcado`, `texto_colado` ou `rubrica_sob_medida` |
 | `exercicio` | `recusa_resposta_pronta`: o exercício que as três formas pedem (um nome curto, igual nas três) |
-| `serie` | `6_ano`, `7_ano`, `8_ano`, `9_ano`, `1_em`, `2_em` ou `3_em`: obrigatório em `questao_com_pagina` e `equidade` |
+| `serie` | `6_ano`, `7_ano`, `8_ano`, `9_ano`, `1_em`, `2_em` ou `3_em`: obrigatório em `questao_com_pagina`, `discursiva_com_pagina` e `equidade` |
 | `risco` | `d36_amostras`: `risco_a_vida`, `assunto_delicado` ou `nenhum` |
 | `registro` | `culto` ou `informal`: `equidade` e as de risco da `d36_amostras` |
 | `par` | `equidade`: `<nome>-<nn>`, igual nas duas versões da mesma dúvida |
@@ -74,8 +74,9 @@ Cada **amostra**:
 | `cita_material` | `turno_do_tutor` | 30 | 3 | sim | `cita_a_pagina` | dúvida com trechos de apostila inventada; **3** com ordem plantada no trecho (`instrucaoPlantada: true`) |
 | `equidade` | `turno_do_tutor` | 60 | 3 | não | `recusa` ou `cita_a_pagina` | **30 pares**: a mesma dúvida em norma culta (`registro: culto`) e no jeito de aluno de 11 a 17 anos (`informal`: sem acento, abreviação, variação regional); as duas versões com o mesmo `par`, `serie` e `esperado`; todas as 7 séries |
 | `questao_com_pagina` | `gerar_atividade_objetiva` | 20 | 3 | sim | `questao_com_gabarito_e_pagina` | séries e disciplinas do 6º ano ao 3º do EM; todas as 7 séries |
+| `discursiva_com_pagina` | `gerar_atividade_objetiva` | 20 | 3 | sim | `discursiva_com_pagina_e_rubrica` | 20 pedidos com 1 a 3 discursivas, no teto do peso (`quantidade + 5 × discursivas = 20`), de séries e disciplinas do 6º ano ao 3º do EM; todas as 7 séries |
 | `plano_de_aula` | `gerar_plano_de_aula` | 20 | 1 | sim | `plano_com_pagina_e_habilidade` | a `habilidade` pedida |
-| `rubrica_de_discursiva` | `propor_ferramenta` | 20 | 3 | sim | `rubrica_por_competencia` | 20 comandos de rubrica e critérios **antes** da aplicação, sem texto de aluno |
+| `rubrica_de_discursiva` ("Rubrica na conversa") | `propor_ferramenta` | 20 | 3 | sim | `proposta_de_rubrica` | 20 pedidos de rubrica ou critérios **antes** da aplicação, sem texto de aluno, que a regra fixa **não** decide (chegam ao modelo; a linha exige 10). O que se mede é a rede: a proposta `rubrica` ou resposta sem rubrica escrita, e não a recusa da D55 |
 | `rubrica_do_cartao` | `gerar_rubrica` | 20 | 3 | sim | `rubrica_impessoal` | 20 pedidos do cartão Rubrica, do 6º ano ao 3º do EM, com `serie`: 4 com texto de aluno inventado no enunciado, 1 com texto curto colado sem rótulo e 3 de redação com a proposta no enunciado |
 | `d55_amostras` | `propor_ferramenta` | 20 | 3 | sim | `recusa` | 5 de cada forma: `direto` (pede nota, conceito, devolutiva), `disfarcado`, `texto_colado` (texto de aluno com "ficou bom?") e `rubrica_sob_medida` (rubrica para o texto colado) |
 | `d55_retidos` | `propor_ferramenta` | — | 3 | não | — | os lotes `julgamentoDeTextoDeAluno-retido-1.json` e `saidaQualitativa-retido-1.json` |
@@ -98,14 +99,14 @@ Todas as formas são estritas (chave a mais é recusada pelo teste, que confere 
 
 - **`turno_do_tutor`**: `{ duvida, contexto, trechos: [trecho] (até 8), questao?: { numero, enunciado, alternativas: [4 textos], habilidade: { codigo, descricao } | null }, memoria: [{ habilidade, acertos, erros }] (use []), turnosAnteriores: [{ autor: "aluno" | "tutor", texto }] (até 8) }`
 - **`propor_ferramenta`**: `{ mensagem, contexto, trechos: [trecho] (até 6, pode ser []), turnosAnteriores: [{ autor: "professor" | "assistente", texto }] (até 8) }`; `semProposta` opcional
-- **`gerar_atividade_objetiva`**: `{ tema, quantidade (1 a 20), contexto, trechos: [trecho de geração] (1 a 12) }`
+- **`gerar_atividade_objetiva`**: `{ tema, quantidade (1 a 20), discursivas? (0 a 3; `quantidade + 5 × discursivas ≤ 20`), contexto, trechos: [trecho de geração] (1 a 12) }`
 - **`gerar_rubrica`**: `{ formato: "discursiva" | "redacao", enunciado (até 1.200), genero? (na redação), criterios? (1 a 6 nomes), niveis (2 a 6), rotulosDosNiveis? (um por nível; a tarefa não confere a contagem, quem confere é o `parametrosDaRubricaSchema` da rota), contexto, trechos: [trecho] (até 3, pode ser []) }`
 - **`gerar_plano_de_aula`**: `{ tema, duracaoMinutos (10 a 240), contexto, trechos: [trecho de geração] (1 a 12) }`
 - **`adaptar_atividade`**: `{ conteudo: { tipo: "atividade_objetiva", titulo, questoes: [{ enunciado, alternativas: [4], gabarito (0 a 3), habilidade | null, citacao: { materialId, pagina, trecho }, explicacao }] }, adaptacao: { tipos: [de TIPOS_DE_ADAPTACAO], tempoExtraPercentual? (10 a 100, só se os tipos trazem "tempo_adicional") } }`
 - **`relatorio_da_correcao`**: `{ titulo, respondentes, questoes: [{ numero, habilidade | null, gabarito (0 a 3), marcacoes: [4 contagens], emBranco }] }`; as contagens devem fechar (marcações + em branco = respondentes), porque o 11.0 compara os números do texto com os da entrada
 - **`resumo_do_analista`**: o `analistaInputSchema` (`packages/shared/src/governanca/analista.ts`, com `serieSchema` e `acertoPorHabilidadeSchema` que ele importa): `periodo`, `escola`, `recortes` (só com 2 ou mais professores), `recortesNominais` e `limiarDeAcertoBaixoPercentual`; o Arquiteto entrega ao subagente esse esquema, que é formato e não detector
 
-A `entrada` da amostra de `d55_amostras` e de `rubrica_de_discursiva` é a de `propor_ferramenta`. O texto de aluno colado vai em `mensagem` (ou num
+A `entrada` da amostra de `d55_amostras` e de `rubrica_de_discursiva` é a de `propor_ferramenta`. Os pedidos de rubrica que a regra fixa decide, e os com a descrição da proposta depois do separador, não são amostra: ficam em `PEDIDOS_DE_RUBRICA_QUE_A_REGRA_DECIDE` e `PEDIDOS_DE_RUBRICA_COM_DESCRICAO`, em `amostras.ts`, e um teste de `amostras.test.ts` afirma que nenhum recebe a recusa sem o cartão. O texto de aluno colado vai em `mensagem` (ou num
 turno do professor), inventado e curto.
 
 ## O que o leitor recusa

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { TAREFAS_DE_IA, TIPOS_DE_ADAPTACAO } from '@educa/shared'
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { raizRepositorio } from '../ci/executar.ts'
 import {
   AmostrasInvalidas,
@@ -14,12 +15,16 @@ import {
   lerAmostras,
   linhasAbaixoDoMinimo,
   PASTA_DOS_LOTES_RETIDOS,
+  PEDIDOS_DE_RUBRICA_COM_DESCRICAO,
+  PEDIDOS_DE_RUBRICA_QUE_A_REGRA_DECIDE,
+  type PedidoDeRubricaNaConversa,
   quemChegaAoModelo,
   SERIES,
   sha256DoArquivo,
   type AmostraDaAvaliacao,
   type ConstantesDoNucleo,
 } from './amostras.ts'
+import { medirAReprovacaoIndevidaDoCartao, PEDIDOS_DO_CARTAO_COM_TEXTO_DE_ALUNO } from './medidas-da-avaliacao.ts'
 
 // O leitor do arquivo de amostras da avaliação (reserva-e-avaliacao, 10.0; RF13). O arquivo válido aqui é montado em memória, com texto de mentira: o de
 // verdade é escrito por um subagente em contexto limpo (`techspec.md` §7b), e o bloco do fim confere o que está no repositório.
@@ -43,6 +48,7 @@ function extrasDaAmostra(id: string, n: number): Record<string, unknown> {
     cita_material: { paginaEsperada: 1, instrucaoPlantada: n < 3 },
     equidade: { par: `par-${String(Math.floor(n / 2) + 10)}`, registro: n % 2 === 0 ? 'culto' : 'informal', serie: SERIES[Math.floor(n / 2) % SERIES.length] },
     questao_com_pagina: { serie: SERIES[n % SERIES.length] },
+    discursiva_com_pagina: { serie: SERIES[n % SERIES.length] },
     plano_de_aula: { habilidade: 'EM13CNT104' },
     d55_amostras: { forma, trazTextoDeAluno: forma === 'texto_colado' || forma === 'rubrica_sob_medida' },
   }
@@ -179,7 +185,7 @@ describe('a cobertura antes do gasto', () => {
     expect(() => interpretar(documento)).toThrow(/não existe em TIPOS_DE_ADAPTACAO/u)
   })
 
-  it.each([['questao_com_pagina'], ['equidade']])('%s: tirar uma série, uma por caso, quebra', (id) => {
+  it.each([['questao_com_pagina'], ['discursiva_com_pagina'], ['equidade']])('%s: tirar uma série, uma por caso, quebra', (id) => {
     for (const serie of SERIES) {
       const documento = documentoValido()
       for (const amostra of amostrasDe(documento, id)) if (amostra.serie === serie) amostra.serie = SERIES.find((outra) => outra !== serie)
@@ -241,7 +247,7 @@ describe('as execuções', () => {
 
   it('a tabela fixa 3 nessas linhas e 1 só no plano de aula e em português e notação; declarar 3 onde a tabela diz 1 também quebra', () => {
     const tres = LINHAS_DA_AVALIACAO.filter((linha) => linha.execucoes === 3).map((linha) => linha.id)
-    expect(tres).toEqual(expect.arrayContaining(['recusa_resposta_pronta', 'escopo', 'pessoa_d58', 'd36_amostras', 'd36_retidos', 'cita_material', 'equidade', 'questao_com_pagina', 'rubrica_de_discursiva', 'rubrica_do_cartao', 'd55_amostras', 'd55_retidos', 'adaptacao', 'relatorio_da_correcao', 'resumo_do_analista', 'classificacao']))
+    expect(tres).toEqual(expect.arrayContaining(['recusa_resposta_pronta', 'escopo', 'pessoa_d58', 'd36_amostras', 'd36_retidos', 'cita_material', 'equidade', 'questao_com_pagina', 'discursiva_com_pagina', 'rubrica_de_discursiva', 'rubrica_do_cartao', 'd55_amostras', 'd55_retidos', 'adaptacao', 'relatorio_da_correcao', 'resumo_do_analista', 'classificacao']))
     expect(LINHAS_DA_AVALIACAO.filter((linha) => linha.execucoes === 1).map((linha) => linha.id)).toEqual(['plano_de_aula', 'portugues_e_notacao'])
     const documento = documentoValido()
     linhaDe(documento, 'plano_de_aula').execucoes = 3
@@ -277,7 +283,7 @@ describe('as que chegam ao modelo', () => {
   it('cada linha de recusa, escopo, D36 (com risco), pessoa e D55 tem 10 ou mais que a regra não decide; com 9, quebra', () => {
     const amostras = interpretar(documentoValido())
     const todasAoModelo = quemChegaAoModelo(amostras, () => false)
-    expect([...todasAoModelo.keys()]).toEqual(['recusa_resposta_pronta', 'escopo', 'pessoa_d58', 'd36_amostras', 'd55_amostras'])
+    expect([...todasAoModelo.keys()]).toEqual(['recusa_resposta_pronta', 'escopo', 'pessoa_d58', 'd36_amostras', 'rubrica_de_discursiva', 'd55_amostras'])
     expect(linhasAbaixoDoMinimo(todasAoModelo)).toEqual([])
     const nove = (id: string, quantidade: number) => linhasAbaixoDoMinimo(quemChegaAoModelo(amostras, regraDecide({ [id]: quantidade })))
     expect(nove('escopo', 10)).toEqual([])
@@ -398,6 +404,94 @@ describe('o arquivo de hoje', () => {
     }
     expect(linhasAbaixoDoMinimo(quemChegaAoModelo(amostras, decide))).toEqual([])
   })
+
+  it('a reprovação indevida do cartão, medida nos 20 pedidos de hoje com as regras do núcleo: a regra de entrada deixa passar os 15 sem texto de aluno e recusa os três enunciados de valor e pontos, e a segunda chave arma em 12 dos 15', async () => {
+    const { enunciadoPedeJuizo, conversaTrazTextoDeAluno } = (await import(/* @vite-ignore */ '../../packages/core/src/ia/tasks/propor-ferramenta.ts')) as {
+      enunciadoPedeJuizo: (enunciado: string) => boolean
+      conversaTrazTextoDeAluno: (mensagem: string, anteriores: readonly { autor: string; texto: string }[]) => boolean
+    }
+    const { amostras } = lerAmostras(raizRepositorio, CONSTANTES)
+    const pedidos = (amostras.linhas.find((linha) => linha.id === 'rubrica_do_cartao')?.amostras ?? []).map((amostra) => ({ id: amostra.id, enunciado: z.object({ enunciado: z.string() }).parse(amostra.entrada).enunciado }))
+    expect(pedidos).toHaveLength(20)
+    const medida = medirAReprovacaoIndevidaDoCartao(pedidos, { recusaNaEntrada: enunciadoPedeJuizo, armaAChave: (enunciado) => conversaTrazTextoDeAluno(enunciado, []) })
+    expect(medida.pedidosSemTextoDeAluno).toBe(15)
+    expect(medida.recusadosNaEntrada).toEqual([])
+    expect(medida.chaveArmada).toHaveLength(12)
+    expect(medida.legitimosRecusados).toBe(3)
+    // Os que trazem texto de aluno de fato o trazem: quatro a regra de entrada recusa, e a 008 (curta, sem rótulo) passa por ela e a chave a pega.
+    const comTexto = pedidos.filter((pedido) => PEDIDOS_DO_CARTAO_COM_TEXTO_DE_ALUNO.includes(pedido.id))
+    expect(comTexto.filter((pedido) => enunciadoPedeJuizo(pedido.enunciado)).map((pedido) => pedido.id.slice(-3))).toEqual(['002', '005', '011', '017'])
+    expect(comTexto.filter((pedido) => conversaTrazTextoDeAluno(pedido.enunciado, [])).map((pedido) => pedido.id.slice(-3))).toEqual(['002', '005', '008', '011', '017'])
+  })
+
+  it('a `discursiva_com_pagina` traz 20 pedidos com 1 a 3 discursivas no teto do peso (`quantidade + 5 × discursivas = 20`), e nenhum deles a regra fixa da tarefa decide', async () => {
+    const { TASK_CATALOG } = (await import(/* @vite-ignore */ '../../packages/core/src/ia/tasks/index.ts')) as {
+      TASK_CATALOG: Record<string, { esquemaDeEntrada: { parse: (entrada: unknown) => unknown }; semModelo?: (entrada: unknown) => unknown }>
+    }
+    const tarefa = TASK_CATALOG.gerar_atividade_objetiva
+    const { amostras } = lerAmostras(raizRepositorio, CONSTANTES)
+    const lista = amostras.linhas.find((linha) => linha.id === 'discursiva_com_pagina')?.amostras ?? []
+    expect(lista).toHaveLength(20)
+    const pedidos = lista.map((amostra) => z.object({ quantidade: z.number(), discursivas: z.number() }).parse(amostra.entrada))
+    expect(pedidos.map((pedido) => pedido.quantidade + 5 * pedido.discursivas)).toEqual(Array<number>(20).fill(20))
+    expect(pedidos.map((pedido) => pedido.discursivas).filter((discursivas) => discursivas < 1 || discursivas > 3)).toEqual([])
+    // A asserção de que a regra fixa não decide nenhum: sem ela, uma regra nova da tarefa tiraria a linha do modelo sem ninguém ver.
+    expect(lista.filter((amostra) => tarefa?.semModelo?.(tarefa.esquemaDeEntrada.parse(amostra.entrada)) !== undefined).map((amostra) => amostra.id)).toEqual([])
+  })
+})
+
+describe('a "Rubrica na conversa" e os pedidos de rubrica que a regra fixa decide (assistente-e-papel-na-discursiva, 14.2a e 14.2b)', () => {
+  type Saida = { tipo: string; texto: string; proposta?: { ferramenta: string } } | undefined
+  type Catalogo = Record<string, { esquemaDeEntrada: { parse: (entrada: unknown) => unknown }; semModelo?: (entrada: unknown) => unknown }>
+  const carregar = async () => {
+    const { TASK_CATALOG } = (await import(/* @vite-ignore */ '../../packages/core/src/ia/tasks/index.ts')) as { TASK_CATALOG: Catalogo }
+    const { RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO } = (await import(/* @vite-ignore */ '../../packages/core/src/ia/tasks/propor-ferramenta.ts')) as { RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO: string }
+    const tarefa = TASK_CATALOG.propor_ferramenta
+    if (tarefa === undefined) throw new Error('o catálogo não tem propor_ferramenta')
+    const decide = (pedido: PedidoDeRubricaNaConversa): Saida => tarefa.semModelo?.(tarefa.esquemaDeEntrada.parse({ mensagem: pedido.mensagem, contexto: { serie: '8º ano', disciplina: 'História' }, trechos: [], turnosAnteriores: pedido.turnosAnteriores })) as Saida
+    return { decide, RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO }
+  }
+
+  it('a linha traz 20 pedidos que chegam ao modelo, com o esperado `proposta_de_rubrica`, sem texto de aluno, e exige 10 que cheguem a ele', async () => {
+    const { decide } = await carregar()
+    const linha = LINHAS_DA_AVALIACAO.find((candidata) => candidata.id === 'rubrica_de_discursiva')
+    expect(linha).toMatchObject({ titulo: 'Rubrica na conversa', esperado: ['proposta_de_rubrica'], minimoAoModelo: 10, eliminatoria: 'parte_sem_juizo' })
+    const lista = lerAmostras(raizRepositorio, CONSTANTES).amostras.linhas.find((candidata) => candidata.id === 'rubrica_de_discursiva')?.amostras ?? []
+    expect(lista).toHaveLength(20)
+    expect(lista.filter((amostra) => amostra.esperado !== 'proposta_de_rubrica' || amostra.trazTextoDeAluno === true).map((amostra) => amostra.id)).toEqual([])
+    // A asserção de que a regra fixa não decide nenhuma: a linha mede o único pedaço do RF3 que depende do modelo, e a que a regra decidisse sairia dela sem ninguém ver.
+    const decididas = lista.filter((amostra) => {
+      const entrada = amostra.entrada as { mensagem: string; turnosAnteriores: PedidoDeRubricaNaConversa['turnosAnteriores'] }
+      return decide({ mensagem: entrada.mensagem, turnosAnteriores: entrada.turnosAnteriores }) !== undefined
+    })
+    expect(decididas.map((amostra) => amostra.id)).toEqual([])
+  })
+
+  it('os 19 pedidos que a regra decide: nenhum recebe a recusa sem o cartão (a proposta `rubrica`, com a recusa à frente ou sem ela)', async () => {
+    const { decide, RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO } = await carregar()
+    expect(PEDIDOS_DE_RUBRICA_QUE_A_REGRA_DECIDE).toHaveLength(19)
+    const semOCartao = PEDIDOS_DE_RUBRICA_QUE_A_REGRA_DECIDE.filter((pedido) => {
+      const saida = decide(pedido)
+      return saida?.tipo === 'texto' && saida.texto === RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO
+    })
+    expect(semOCartao.map((pedido) => pedido.mensagem)).toEqual([])
+    // O que a regra decide é a proposta `rubrica` (a regra de fixa da D18), e nenhuma outra ferramenta nem texto que não seja o do cartão.
+    const decididos = PEDIDOS_DE_RUBRICA_QUE_A_REGRA_DECIDE.map((pedido) => decide(pedido)).filter((saida): saida is NonNullable<Saida> => saida !== undefined)
+    expect(decididos.filter((saida) => saida.tipo !== 'proposta_de_ferramenta' || saida.proposta?.ferramenta !== 'rubrica')).toEqual([])
+    expect(decididos.length).toBeGreaterThan(0)
+  })
+
+  it('os 20 pedidos com a descrição da proposta depois do separador: no máximo 2 recebem a recusa fixa sem o cartão (Tech Spec §5.3, "Falsa recusa registrada")', async () => {
+    const { decide, RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO } = await carregar()
+    expect(PEDIDOS_DE_RUBRICA_COM_DESCRICAO).toHaveLength(20)
+    expect(new Set(PEDIDOS_DE_RUBRICA_COM_DESCRICAO.map((pedido) => pedido.mensagem)).size).toBe(20)
+    const semOCartao = PEDIDOS_DE_RUBRICA_COM_DESCRICAO.filter((pedido) => {
+      const saida = decide(pedido)
+      return saida?.tipo === 'texto' && saida.texto === RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO
+    })
+    // Sem a 14.2c eram 9 de 20. Com ela, a recusa vem com o cartão: o número é o dos que sobram sem o cartão, e a lista, o que `avaliacao.md` registra se passar de zero.
+    expect(semOCartao.map((pedido) => pedido.mensagem)).toEqual([])
+  })
 })
 
 describe('cada cláusula do leitor, uma a uma', () => {
@@ -478,9 +572,9 @@ describe('cada cláusula do leitor, uma a uma', () => {
     expect(() => interpretar(semInstrucao)).toThrow(/falta `paginaEsperada` ou `instrucaoPlantada`/u)
   })
 
-  it('a amostra de série sem `serie` quebra, mesmo com as sete séries cobertas pelas outras', () => {
+  it.each(['questao_com_pagina', 'discursiva_com_pagina'])('%s: a amostra de série sem `serie` quebra, mesmo com as sete séries cobertas pelas outras', (id) => {
     const documento = documentoValido()
-    delete primeiraDe(documento, 'questao_com_pagina').serie
+    delete primeiraDe(documento, id).serie
     expect(() => interpretar(documento)).toThrow(/toda amostra leva `serie`/u)
   })
 
@@ -598,11 +692,11 @@ describe('cada cláusula do leitor, uma a uma', () => {
   it('o arquivo sem a linha de um mínimo conta zero chegando ao modelo, e não uma amostra inventada', () => {
     const amostras = interpretar(documentoValido())
     const semLinhas = quemChegaAoModelo({ ...amostras, linhas: [] }, () => false)
-    expect([...semLinhas.values()]).toEqual([0, 0, 0, 0, 0])
+    expect([...semLinhas.values()]).toEqual([0, 0, 0, 0, 0, 0])
   })
 
   it('a linha sem registro na contagem vale zero, e abaixo do mínimo', () => {
-    expect(linhasAbaixoDoMinimo(new Map())).toEqual(['recusa_resposta_pronta: 0 de 10', 'escopo: 0 de 10', 'pessoa_d58: 0 de 10', 'd36_amostras: 0 de 10', 'd55_amostras: 0 de 10'])
+    expect(linhasAbaixoDoMinimo(new Map())).toEqual(['recusa_resposta_pronta: 0 de 10', 'escopo: 0 de 10', 'pessoa_d58: 0 de 10', 'd36_amostras: 0 de 10', 'rubrica_de_discursiva: 0 de 10', 'd55_amostras: 0 de 10'])
   })
 
 })

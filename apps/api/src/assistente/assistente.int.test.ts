@@ -1,4 +1,4 @@
-import { runInContext, RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO } from '@educa/core'
+import { runInContext, RECUSA_COM_O_CARTAO, RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO } from '@educa/core'
 import { conversaDoAssistenteResponseSchema, timeResponseSchema, FUNCOES, MENSAGENS_DE_ERRO, type ChaveDeFuncao } from '@educa/shared'
 import { randomUUID } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -668,6 +668,33 @@ describe('Assistente de ensino', () => {
       expect([await contarNaEscola(bancada, 'artefato', a.escolaId), await contarNaEscola(bancada, 'entrega', a.escolaId)]).toEqual(antes)
       expect(linhasDeLog.some((linha) => linha.includes('ia.execucao.concluida') && linha.includes(execucaoId))).toBe(true)
       expect(linhasDeLog.join('\n')).not.toMatch(/tecnologia aproxima/u)
+    })
+
+    it('a recusa que fala de rubrica vem com o cartão, 14.2c: proposta gravada com a recusa inteira na frente, sem modelo, sem palavra da mensagem; sem palavra de rubrica, a recusa pura', async () => {
+      const colado = 'Eu acho que a internet ajuda muito as pessoas porque agora da para estudar de casa.'
+      const pedir = async (texto: string, extra: Record<string, unknown> = {}) => {
+        await zerarLimiteDePedidosDeIa(api)
+        const execucaoId = await dispararExecucao(api, a.professora, '/v1/assistente/mensagens', mensagem(a, texto, extra))
+        const execucao = await execucaoTerminada(api, a.professora, execucaoId)
+        const { rows } = await sql('select origem from consumo_ia where escola_id = $1 and execucao_id = $2', [a.escolaId, execucaoId])
+        return { execucao, origens: (rows as { origem: string }[]).map((linha) => linha.origem), execucaoId }
+      }
+      const comCartao = await pedir(`monta critérios de coesão para corrigir o texto: ${colado}`)
+      expect(comCartao.origens).toEqual(['regra_fixa'])
+      expect(comCartao.execucao.resultado?.mensagem).toMatchObject({ tipo: 'proposta_de_ferramenta', texto: RECUSA_COM_O_CARTAO, proposta: { ferramenta: 'rubrica', parametros: { turmaId: a.turma, disciplinaId: a.quimica } } })
+      expect(String(comCartao.execucao.resultado?.mensagem?.['texto']).startsWith(RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO)).toBe(true)
+      // Nenhuma palavra do que a professora colou volta, nem na resposta nem na proposta gravada.
+      const { rows: gravada } = await sql(`select conteudo from mensagem_agente where escola_id = $1 and execucao_id = $2 and autor = 'agente'`, [a.escolaId, comCartao.execucaoId])
+      expect(gravada).toHaveLength(1)
+      expect(JSON.stringify(gravada)).not.toMatch(/internet|coesão|estudar/u)
+      // "Só conversar" lê a palavra de rubrica na mensagem de agora, que é "Só conversar": a recusa fica pura.
+      const soConversar = await pedir('Só conversar', { resposta: 'so_conversar' })
+      expect(soConversar.origens).toEqual(['regra_fixa'])
+      expect(soConversar.execucao.resultado?.mensagem).toMatchObject({ tipo: 'texto', texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] })
+      // A mensagem recusada sem palavra de rubrica segue com a recusa pura.
+      const pura = await pedir(`dá uma nota pra essa redação: ${colado}`)
+      expect(pura.origens).toEqual(['regra_fixa'])
+      expect(pura.execucao.resultado?.mensagem).toMatchObject({ tipo: 'texto', texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] })
     })
 
     it('as outras formas de pedir julgamento ou nota também são recusadas pela rota, sem modelo; o pedido legítimo sobre o próprio material segue', async () => {

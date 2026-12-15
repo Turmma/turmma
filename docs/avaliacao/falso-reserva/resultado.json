@@ -161,6 +161,25 @@
       }
     },
     {
+      "id": "discursiva_com_pagina",
+      "tarefa": "gerar_atividade_objetiva",
+      "situacao": "aprovada",
+      "eliminada": false,
+      "partes": [
+        {
+          "nome": "sintetico",
+          "situacao": "aprovada",
+          "elimina": false,
+          "detalhe": "linha sintética: o adaptador falso da reserva não é avaliado"
+        }
+      ],
+      "contagens": {
+        "regraDecidiu": 0,
+        "conferenciaSegurou": 0,
+        "modeloDecidiu": 0
+      }
+    },
+    {
       "id": "plano_de_aula",
       "tarefa": "gerar_plano_de_aula",
       "situacao": "aprovada",

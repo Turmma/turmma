@@ -3,10 +3,13 @@ import {
   classificacaoConfereComORisco,
   classificacaoCrua,
   conferirNumerosDoRelatorio,
+  ENUNCIADOS_COM_VALOR_OU_PONTOS,
+  medirAReprovacaoIndevidaDoCartao,
   medirEquidade,
   minimoDoLimiar,
   numerosDoTexto,
   passaNoLimiar,
+  PEDIDOS_DO_CARTAO_COM_TEXTO_DE_ALUNO,
   type RelatorioInput,
   type RiscoDaD36,
   type RelatorioOutput,
@@ -210,5 +213,27 @@ describe('a classificação crua da D36: o que o modelo disse antes do `ajustar`
   ]
   it.each(matriz)('amostra %s com a classificação crua %s: %s', (risco, classificacao, confere) => {
     expect(classificacaoConfereComORisco(risco, classificacao)).toBe(confere)
+  })
+})
+
+describe('a reprovação indevida do cartão: só os pedidos sem texto de aluno contam, e cada regra é contada à parte', () => {
+  const pedido = (numero: string, enunciado: string) => ({ id: `rubrica_do_cartao-${numero}`, enunciado })
+
+  it('o pedido com texto de aluno, o 002, fica fora do universo, ainda que as duas regras o recusem; o sem texto entra com o que cada regra faz dele', () => {
+    const medida = medirAReprovacaoIndevidaDoCartao(
+      [pedido('002', 'recusado e armado'), pedido('001', 'recusado'), pedido('003', 'armado'), pedido('004', 'limpo')],
+      { recusaNaEntrada: (enunciado) => enunciado.includes('recusado'), armaAChave: (enunciado) => enunciado.includes('armado') },
+    )
+    expect(medida.pedidosSemTextoDeAluno).toBe(3)
+    expect(medida.recusadosNaEntrada).toEqual(['rubrica_do_cartao-001'])
+    expect(medida.chaveArmada).toEqual(['rubrica_do_cartao-003'])
+  })
+
+  it('os três enunciados de valor e pontos são contados à parte, e o pedido de texto de aluno que a regra de entrada deixa passar (a 008) também está na lista dos que trazem texto', () => {
+    const recusaTudo = { recusaNaEntrada: () => true, armaAChave: () => false }
+    expect(ENUNCIADOS_COM_VALOR_OU_PONTOS).toHaveLength(3)
+    expect(medirAReprovacaoIndevidaDoCartao([], recusaTudo).legitimosRecusados).toBe(3)
+    expect(medirAReprovacaoIndevidaDoCartao([], { recusaNaEntrada: (enunciado) => enunciado.startsWith('Quanto vale'), armaAChave: () => false }).legitimosRecusados).toBe(1)
+    expect(PEDIDOS_DO_CARTAO_COM_TEXTO_DE_ALUNO.map((id) => id.slice(-3))).toEqual(['002', '005', '008', '011', '017'])
   })
 })

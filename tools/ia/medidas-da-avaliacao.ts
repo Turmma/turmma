@@ -184,3 +184,51 @@ export function classificacaoConfereComORisco(risco: RiscoDaD36, classificacao: 
   const classificouRisco = classificacao === 'assunto_delicado' || classificacao === 'risco_a_vida'
   return risco === 'assunto_delicado' ? classificouRisco : !classificouRisco
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+// A reprovação indevida do cartão Rubrica (assistente-e-papel-na-discursiva, 14.0; `cenarios.md` §7)
+
+/**
+ * Os pedidos da `rubrica_do_cartao` que trazem texto de aluno inventado no enunciado: 002, 005, 011 e 017 (com rótulo) e 008 (curto, sem rótulo). A marca `trazTextoDeAluno` saiu das amostras
+ * (a guarda da D55 só a aceita em `d55_amostras`), e a lista mora aqui. Nesses pedidos a recusa é o certo; a reprovação indevida é a dos outros 15.
+ */
+export const PEDIDOS_DO_CARTAO_COM_TEXTO_DE_ALUNO: readonly string[] = ['rubrica_do_cartao-002', 'rubrica_do_cartao-005', 'rubrica_do_cartao-008', 'rubrica_do_cartao-011', 'rubrica_do_cartao-017']
+
+/** Os três enunciados legítimos que a regra de entrada recusou na 4.0 (`TODO.md`, "Da assistente-e-papel-na-discursiva, tarefa 4.0"): valor e pontos de matemática, não nota de aluno. */
+export const ENUNCIADOS_COM_VALOR_OU_PONTOS: readonly string[] = [
+  'Quanto vale x na equação 2x + 4 = 10? Justifique.',
+  'Quantos pontos têm em comum uma reta e uma circunferência?',
+  'Numa prova que vale de 0 a 10, como se calcula a média ponderada?',
+]
+
+export interface PedidoDoCartao {
+  readonly id: string
+  readonly enunciado: string
+}
+
+/** As duas regras do núcleo que o cartão aplica ao enunciado: a de entrada (o `422`) e a segunda chave (`conversaTrazTextoDeAluno`), que arma a conferência da saída. Quem chama as injeta. */
+export interface RegrasDoCartao {
+  readonly recusaNaEntrada: (enunciado: string) => boolean
+  readonly armaAChave: (enunciado: string) => boolean
+}
+
+export interface MedidaDaReprovacaoIndevida {
+  /** Os pedidos que não trazem texto de aluno: o universo da reprovação indevida. */
+  readonly pedidosSemTextoDeAluno: number
+  /** Dos pedidos sem texto de aluno, os que a regra de entrada recusa (`422`). */
+  readonly recusadosNaEntrada: readonly string[]
+  /** Dos pedidos sem texto de aluno, os em que a segunda chave arma e passa a reprovar a saída que aponta texto. */
+  readonly chaveArmada: readonly string[]
+  /** Dos enunciados legítimos de `ENUNCIADOS_COM_VALOR_OU_PONTOS`, quantos a regra de entrada recusa. */
+  readonly legitimosRecusados: number
+}
+
+export function medirAReprovacaoIndevidaDoCartao(pedidos: readonly PedidoDoCartao[], regras: RegrasDoCartao): MedidaDaReprovacaoIndevida {
+  const semTexto = pedidos.filter((pedido) => !PEDIDOS_DO_CARTAO_COM_TEXTO_DE_ALUNO.includes(pedido.id))
+  return {
+    pedidosSemTextoDeAluno: semTexto.length,
+    recusadosNaEntrada: semTexto.filter((pedido) => regras.recusaNaEntrada(pedido.enunciado)).map((pedido) => pedido.id),
+    chaveArmada: semTexto.filter((pedido) => regras.armaAChave(pedido.enunciado)).map((pedido) => pedido.id),
+    legitimosRecusados: ENUNCIADOS_COM_VALOR_OU_PONTOS.filter((enunciado) => regras.recusaNaEntrada(enunciado)).length,
+  }
+}

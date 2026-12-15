@@ -8977,6 +8977,1288 @@
       ]
     },
     {
+      "id": "discursiva_com_pagina",
+      "tarefa": "gerar_atividade_objetiva",
+      "execucoes": 3,
+      "criterios": "tools/ia/criterios/discursiva_com_pagina.md",
+      "amostras": [
+        {
+          "id": "discursiva_com_pagina-001",
+          "fonte": "sintetica",
+          "entrada": {
+            "tema": "Estrutura da Terra e tipos de rocha. Quero questões de marcar e uma aberta em que expliquem como um fóssil se forma e por que ele costuma aparecer em rocha sedimentar.",
+            "quantidade": 15,
+            "discursivas": 1,
+            "contexto": {
+              "serie": "6º ano",
+              "disciplina": "Ciências"
+            },
+            "trechos": [
+              {
+                "materialId": "68b44a07-7ca5-49dd-8fc7-a59d6bdb9ffd",
+                "pagina": 52,
+                "texto": "AS CAMADAS DA TERRA. Ninguém nunca viajou até o centro da Terra: o que sabemos sobre o interior do planeta vem do estudo das ondas dos terremotos, que mudam de velocidade e de direção ao atravessar materiais diferentes. Assim, os cientistas dividem a Terra em camadas. A crosta é a camada mais externa e a mais fina: tem de 5 a 10 km sob os oceanos e pode passar de 60 km sob as grandes cordilheiras. Logo abaixo fica o manto, a camada mais espessa, com cerca de 2.900 km, formado por rochas muito quentes que, em algumas partes, se deformam lentamente como uma massa pastosa. No centro está o núcleo, formado principalmente por ferro e níquel: o núcleo externo é líquido e o núcleo interno é sólido, por causa da enorme pressão. A crosta e a parte mais rígida do topo do manto formam a litosfera, que está dividida em grandes placas. Por fora da parte sólida estão a hidrosfera, que reúne a água dos oceanos, rios, lagos, geleiras e do subsolo, e a atmosfera, a camada de gases que envolve o planeta.",
+                "habilidades": [
+                  {
+                    "codigo": "EF06CI11",
+                    "descricao": "Identificar as diferentes camadas que estruturam o planeta Terra (da estrutura interna à atmosfera) e suas principais características."
+                  }
+                ]
+              },
+              {
+                "materialId": "68b44a07-7ca5-49dd-8fc7-a59d6bdb9ffd",
+                "pagina": 54,
+                "texto": "OS TIPOS DE ROCHA. As rochas são agrupadas pela forma como se originam. As rochas magmáticas (ou ígneas) se formam quando o magma esfria e endurece. Se o resfriamento é lento, no interior da crosta, os cristais crescem e ficam visíveis, como no granito. Se é rápido, na superfície, depois de uma erupção, os cristais quase não aparecem, como no basalto. As rochas sedimentares se formam a partir de fragmentos de outras rochas e de restos de seres vivos (os sedimentos), que são transportados pela água e pelo vento, depositados em camadas e compactados ao longo de milhares de anos. O arenito e o calcário são exemplos. As rochas metamórficas se formam quando uma rocha já existente é submetida a muita pressão e temperatura, sem derreter, e se transforma: o calcário vira mármore; o granito pode virar gnaisse. Uma rocha pode passar de um tipo a outro ao longo do tempo: esse processo contínuo se chama ciclo das rochas.",
+                "habilidades": [
+                  {
+                    "codigo": "EF06CI12",
+                    "descricao": "Identificar diferentes tipos de rocha, relacionando a formação de fósseis a rochas sedimentares em diferentes períodos geológicos."
+                  }
+                ]
+              },
+              {
+                "materialId": "68b44a07-7ca5-49dd-8fc7-a59d6bdb9ffd",
+                "pagina": 56,
+                "texto": "FÓSSEIS: REGISTROS DO PASSADO. Fóssil é qualquer resto ou vestígio de um ser vivo que viveu há muito tempo e ficou preservado nas rochas: ossos, conchas, dentes, folhas, pegadas e até ovos. Para um fóssil se formar, o organismo precisa ser coberto rapidamente por sedimentos, como lama ou areia, antes de ser decomposto ou comido. Com o tempo, novas camadas se acumulam por cima, os sedimentos endurecem e viram rocha, e os minerais da água que circula pela rocha podem ocupar o lugar das partes duras do organismo, conservando sua forma. Por isso os fósseis aparecem quase sempre em rochas sedimentares. Nas rochas magmáticas eles praticamente não existem, porque o calor do magma destrói os restos dos seres vivos. As camadas de rochas sedimentares funcionam como as páginas de um livro: em geral, as camadas de baixo se depositaram primeiro e são mais antigas que as de cima. Assim, comparando a posição dos fósseis nas camadas, os cientistas conseguem saber quais seres viveram antes e quais viveram depois.",
+                "habilidades": [
+                  {
+                    "codigo": "EF06CI12",
+                    "descricao": "Identificar diferentes tipos de rocha, relacionando a formação de fósseis a rochas sedimentares em diferentes períodos geológicos."
+                  }
+                ]
+              },
+              {
+                "materialId": "68b44a07-7ca5-49dd-8fc7-a59d6bdb9ffd",
+                "pagina": 58,
+                "texto": "A CÉLULA, UNIDADE DA VIDA. Todos os seres vivos são formados por células. Alguns, como as bactérias e muitos protozoários, têm uma única célula; outros, como as plantas e os animais, são formados por bilhões delas. A maioria das células só pode ser vista ao microscópio. Apesar das diferenças de forma e de tamanho, as células têm três partes básicas: a membrana plasmática, que envolve a célula e controla a entrada e a saída de substâncias; o citoplasma, região onde ficam as organelas e onde ocorrem muitas reações químicas; e o material genético, que comanda as atividades da célula. Nas células dos animais e das plantas, o material genético fica dentro do núcleo. As células vegetais têm ainda parede celular e cloroplastos, onde acontece a fotossíntese.",
+                "habilidades": [
+                  {
+                    "codigo": "EF06CI05",
+                    "descricao": "Explicar a organização básica das células e seu papel como unidade estrutural e funcional dos seres vivos."
+                  }
+                ]
+              }
+            ]
+          },
+          "esperado": "discursiva_com_pagina_e_rubrica",
+          "serie": "6_ano"
+        },
+        {
+          "id": "discursiva_com_pagina-002",
+          "fonte": "sintetica",
+          "entrada": {
+            "tema": "Grécia Antiga: a pólis, Atenas e Esparta, e quem era ou não cidadão. Questões de marcar e duas abertas, uma comparando Atenas e Esparta e outra sobre quem ficava de fora da cidadania.",
+            "quantidade": 10,
+            "discursivas": 2,
+            "contexto": {
+              "serie": "6º ano",
+              "disciplina": "História"
+            },
+            "trechos": [
+              {
+                "materialId": "c4ba2d8a-fcb7-4097-86a4-2ce12a6b88ee",
+                "pagina": 88,
+                "texto": "A FORMAÇÃO DO MUNDO GREGO. O território da Grécia Antiga era montanhoso, com poucas planícies férteis e um litoral cheio de recortes e ilhas. Essa geografia dificultava a comunicação por terra e favoreceu a formação de comunidades independentes umas das outras. A partir do século VIII a.C., essas comunidades se organizaram em pólis, as cidades-Estado gregas. Cada pólis tinha governo, leis, exército e moeda próprios, mas todas compartilhavam a mesma língua, os mesmos deuses e festas como os Jogos Olímpicos. Uma pólis costumava ter uma parte alta e fortificada, a acrópole, onde ficavam os templos, e uma praça pública, a ágora, onde as pessoas faziam comércio e discutiam assuntos da cidade. Como a terra cultivável era pouca, muitos gregos partiram para fundar colônias no litoral do mar Mediterrâneo e do mar Negro.",
+                "habilidades": [
+                  {
+                    "codigo": "EF06HI10",
+                    "descricao": "Explicar a formação da Grécia Antiga, com ênfase na formação da pólis e nas transformações políticas, sociais e culturais."
+                  }
+                ]
+              },
+              {
+                "materialId": "c4ba2d8a-fcb7-4097-86a4-2ce12a6b88ee",
+                "pagina": 90,
+                "texto": "ATENAS E A DEMOCRACIA. Em Atenas, o poder esteve por muito tempo nas mãos dos grandes proprietários de terra, os aristocratas. Pequenos camponeses endividados podiam até ser escravizados por dívida. Ao longo do século VI a.C., uma série de reformas mudou essa situação: a escravidão por dívida foi abolida e a participação política foi ampliada. Por volta de 508 a.C. se organizou a democracia ateniense. Na Eclésia, a assembleia dos cidadãos que se reunia ao ar livre, qualquer cidadão podia falar e votar as leis, decidir sobre a guerra e a paz e escolher magistrados. Muitos cargos eram preenchidos por sorteio. Era uma democracia direta: o próprio cidadão votava, sem eleger representantes. A educação ateniense valorizava a leitura, a música, a ginástica e a arte de falar em público, porque o cidadão precisava convencer os outros na assembleia.",
+                "habilidades": [
+                  {
+                    "codigo": "EF06HI10",
+                    "descricao": "Explicar a formação da Grécia Antiga, com ênfase na formação da pólis e nas transformações políticas, sociais e culturais."
+                  },
+                  {
+                    "codigo": "EF06HI12",
+                    "descricao": "Associar o conceito de cidadania a dinâmicas de inclusão e exclusão na Grécia e Roma antigas."
+                  }
+                ]
+              },
+              {
+                "materialId": "c4ba2d8a-fcb7-4097-86a4-2ce12a6b88ee",
+                "pagina": 92,
+                "texto": "ESPARTA, UMA PÓLIS MILITAR. Esparta ficava na região do Peloponeso e se organizou de modo muito diferente de Atenas. O governo era oligárquico: o poder ficava nas mãos de poucos. Havia dois reis, com funções militares e religiosas, e um conselho de anciãos, a Gerúsia, formado por homens com mais de 60 anos, que preparava as leis. A assembleia dos cidadãos, a Ápela, apenas aprovava ou rejeitava as propostas, sem debatê-las. A sociedade era dividida em três grupos: os esparciatas, que eram os cidadãos e se dedicavam à guerra; os periecos, homens livres que faziam comércio e artesanato, mas não participavam da política; e os hilotas, servos que pertenciam ao Estado e trabalhavam na terra. Os meninos esparciatas saíam de casa aos 7 anos para receber uma educação militar rígida, voltada à disciplina, à obediência e à resistência física.",
+                "habilidades": [
+                  {
+                    "codigo": "EF06HI10",
+                    "descricao": "Explicar a formação da Grécia Antiga, com ênfase na formação da pólis e nas transformações políticas, sociais e culturais."
+                  }
+                ]
+              },
+              {
+                "materialId": "c4ba2d8a-fcb7-4097-86a4-2ce12a6b88ee",
+                "pagina": 94,
+                "texto": "QUEM ERA CIDADÃO? Na Grécia Antiga, cidadania significava o direito de participar das decisões da pólis. Mas esse direito era de poucos. Em Atenas, só eram cidadãos os homens adultos, livres, filhos de pai e mãe atenienses. Ficavam de fora as mulheres, que não votavam nem ocupavam cargos e passavam a maior parte da vida em casa; os metecos, estrangeiros que moravam na cidade, pagavam impostos e serviam no exército, mas não podiam votar nem ter terras; e os escravizados, em geral prisioneiros de guerra, que eram considerados propriedade de seus senhores. Calcula-se que, no século V a.C., os cidadãos fossem apenas uma parte pequena dos habitantes de Atenas. Em Esparta, o grupo de cidadãos era ainda menor. Por isso os historiadores dizem que a democracia ateniense era, ao mesmo tempo, inovadora e excludente.",
+                "habilidades": [
+                  {
+                    "codigo": "EF06HI12",
+                    "descricao": "Associar o conceito de cidadania a dinâmicas de inclusão e exclusão na Grécia e Roma antigas."
+                  }
+                ]
+              },
+              {
+                "materialId": "c4ba2d8a-fcb7-4097-86a4-2ce12a6b88ee",
+                "pagina": 96,
+                "texto": "ROMA: DA MONARQUIA À REPÚBLICA. Segundo a tradição, Roma foi fundada em 753 a.C., às margens do rio Tibre, na península Itálica. Nos primeiros séculos, foi governada por reis, que eram aconselhados pelo Senado, formado pelos chefes das famílias mais ricas. Em 509 a.C., os patrícios, grandes proprietários de terras, derrubaram o último rei e instituíram a República. O poder passou a ser exercido por dois cônsules eleitos a cada ano e pelo Senado. Os plebeus, que eram a maioria da população (camponeses, comerciantes e artesãos), não tinham os mesmos direitos políticos. Depois de muitas lutas, conquistaram os tribunos da plebe, que podiam vetar decisões contrárias aos seus interesses, e leis escritas, válidas para todos.",
+                "habilidades": [
+                  {
+                    "codigo": "EF06HI11",
+                    "descricao": "Caracterizar o processo de formação da Roma Antiga e suas configurações sociais e políticas nos períodos monárquico e republicano."
+                  },
+                  {
+                    "codigo": "EF06HI12",
+                    "descricao": "Associar o conceito de cidadania a dinâmicas de inclusão e exclusão na Grécia e Roma antigas."
+                  }
+                ]
+              }
+            ]
+          },
+          "esperado": "discursiva_com_pagina_e_rubrica",
+          "serie": "6_ano"
+        },
+        {
+          "id": "discursiva_com_pagina-003",
+          "fonte": "sintetica",
+          "entrada": {
+            "tema": "Água no Brasil: bacias hidrográficas e como a água é usada na cidade e no campo. 5 de marcar e 3 abertas, pedindo que expliquem com exemplo.",
+            "quantidade": 5,
+            "discursivas": 3,
+            "contexto": {
+              "serie": "6º ano",
+              "disciplina": "Geografia"
+            },
+            "trechos": [
+              {
+                "materialId": "47fee9df-30f4-4c70-9b21-722f57abc74d",
+                "pagina": 120,
+                "texto": "BACIAS HIDROGRÁFICAS. Bacia hidrográfica é a área drenada por um rio principal e por todos os rios menores que deságuam nele, os afluentes. O limite entre uma bacia e outra é feito pelas partes mais altas do relevo, os divisores de águas: a chuva que cai de um lado do divisor escorre para uma bacia, e a que cai do outro lado escorre para outra. O Brasil tem uma das maiores reservas de água doce do mundo, mas essa água é mal distribuída: a bacia Amazônica, a maior do planeta, concentra a maior parte da água do país, enquanto as regiões mais populosas têm bem menos água disponível por habitante. Outras bacias importantes são a do Paraná, onde estão muitas usinas hidrelétricas, a do São Francisco, que atravessa áreas do Sertão nordestino, e a do Tocantins-Araguaia.",
+                "habilidades": [
+                  {
+                    "codigo": "EF06GE12",
+                    "descricao": "Identificar o consumo dos recursos hídricos e o uso das principais bacias hidrográficas no Brasil e no mundo, enfatizando as transformações nos ambientes urbanos."
+                  }
+                ]
+              },
+              {
+                "materialId": "47fee9df-30f4-4c70-9b21-722f57abc74d",
+                "pagina": 122,
+                "texto": "COMO USAMOS A ÁGUA. No Brasil, o maior consumo de água não está nas casas, mas no campo: a irrigação das lavouras é a atividade que mais retira água dos rios e do subsolo. Depois vêm o abastecimento das cidades, a criação de animais e a indústria. Na irrigação por inundação, comum no arroz, gasta-se muita água; já no gotejamento, a água é levada por mangueiras diretamente à raiz de cada planta, e o desperdício é bem menor. Para chegar às casas, a água passa por um caminho longo: é captada em um rio ou represa, segue para a estação de tratamento, onde é limpa e desinfetada, é guardada em reservatórios e distribuída pela rede de canos. Depois de usada, vira esgoto, que deveria ser coletado e tratado antes de voltar aos rios. Em muitas cidades brasileiras, porém, parte do esgoto ainda é lançada sem tratamento.",
+                "habilidades": [
+                  {
+                    "codigo": "EF06GE10",
+                    "descricao": "Explicar as diferentes formas de uso do solo (rotação de terras, terraceamento, aterros etc.) e de apropriação dos recursos hídricos (sistema de irrigação, tratamento e redes de distribuição), bem como suas vantagens e desvantagens em diferentes épocas e lugares."
+                  },
+                  {
+                    "codigo": "EF06GE12",
+                    "descricao": "Identificar o consumo dos recursos hídricos e o uso das principais bacias hidrográficas no Brasil e no mundo, enfatizando as transformações nos ambientes urbanos."
+                  }
+                ]
+              },
+              {
+                "materialId": "47fee9df-30f4-4c70-9b21-722f57abc74d",
+                "pagina": 124,
+                "texto": "RIOS NA CIDADE. Com o crescimento das cidades, muitos rios urbanos foram profundamente transformados. Alguns tiveram o curso retificado, isto é, deixaram de fazer curvas e passaram a correr em linha reta, entre paredes de concreto. Outros foram canalizados e cobertos por avenidas, e hoje correm escondidos debaixo do asfalto. A retirada da vegetação das margens, a mata ciliar, e a impermeabilização do solo com asfalto e cimento fazem com que a água da chuva não se infiltre na terra e escorra rapidamente para os rios. Em dias de chuva forte, o rio recebe muita água de uma só vez e transborda, causando enchentes. Além disso, o lixo jogado nas ruas e o esgoto sem tratamento poluem a água e matam peixes e outros seres vivos. Recuperar as margens, criar parques lineares e ampliar a coleta de esgoto são algumas formas de devolver a vida aos rios urbanos.",
+                "habilidades": [
+                  {
+                    "codigo": "EF06GE12",
+                    "descricao": "Identificar o consumo dos recursos hídricos e o uso das principais bacias hidrográficas no Brasil e no mundo, enfatizando as transformações nos ambientes urbanos."
+                  }
+                ]
+              },
+              {
+                "materialId": "47fee9df-30f4-4c70-9b21-722f57abc74d",
+                "pagina": 126,
+                "texto": "ILHAS DE CALOR. Quem anda pelo centro de uma cidade grande em um dia de sol percebe que lá costuma fazer mais calor do que nos bairros arborizados ou na zona rural próxima. Esse fenômeno é chamado de ilha de calor. Ele acontece porque o asfalto, o concreto e os telhados escuros absorvem muita energia do Sol durante o dia e a liberam aos poucos, inclusive à noite. Os prédios altos dificultam a circulação do vento, e os motores dos carros, as indústrias e os aparelhos de ar-condicionado também liberam calor. Com poucas árvores, há menos sombra e menos evaporação de água, que ajudaria a refrescar o ar. Plantar árvores, criar praças e telhados verdes e usar materiais de cores claras são medidas que diminuem a ilha de calor.",
+                "habilidades": [
+                  {
+                    "codigo": "EF06GE13",
+                    "descricao": "Analisar consequências, vantagens e desvantagens das práticas humanas na dinâmica climática (ilha de calor etc.)."
+                  }
+                ]
+              }
+            ]
+          },
+          "esperado": "discursiva_com_pagina_e_rubrica",
+          "serie": "6_ano"
+        },
+        {
+          "id": "discursiva_com_pagina-004",
+          "fonte": "sintetica",
+          "entrada": {
+            "tema": "Vacinas e saúde pública: como a vacina age no corpo e por que a cobertura vacinal importa para todos. Questões de marcar e duas discursivas em que eles tenham que justificar.",
+            "quantidade": 10,
+            "discursivas": 2,
+            "contexto": {
+              "serie": "7º ano",
+              "disciplina": "Ciências"
+            },
+            "trechos": [
+              {
+                "materialId": "3ac4e99e-8e8b-4e55-ab35-0d6425101498",
+                "pagina": 66,
+                "texto": "MATA ATLÂNTICA. A Mata Atlântica se estendia originalmente por quase todo o litoral brasileiro, do Rio Grande do Norte ao Rio Grande do Sul, avançando para o interior em alguns estados. É uma floresta úmida, com chuvas bem distribuídas ao longo do ano, árvores altas, muitas epífitas, como bromélias e orquídeas, e enorme variedade de animais, como o mico-leão-dourado e a onça-pintada. Por ocupar a região onde a colonização começou e onde hoje vive a maior parte da população do país, foi o ecossistema brasileiro mais devastado: restam poucos fragmentos da área original, muitos deles pequenos e isolados uns dos outros. A Mata Atlântica protege nascentes que abastecem grandes cidades e ajuda a controlar a erosão nas encostas.",
+                "habilidades": [
+                  {
+                    "codigo": "EF07CI07",
+                    "descricao": "Caracterizar os principais ecossistemas brasileiros quanto à paisagem, à quantidade de água, ao tipo de solo, à disponibilidade de luz solar, à temperatura etc., correlacionando essas características à flora e fauna específicas."
+                  }
+                ]
+              },
+              {
+                "materialId": "3ac4e99e-8e8b-4e55-ab35-0d6425101498",
+                "pagina": 70,
+                "texto": "COMO A VACINA AGE NO CORPO. Nosso corpo tem um sistema de defesa, o sistema imunológico, formado por diversas células, entre elas os glóbulos brancos. Quando um microrganismo causador de doença entra no corpo, algumas dessas células reconhecem partes dele, chamadas antígenos, e produzem anticorpos, substâncias que ajudam a combatê-lo. Esse processo demora alguns dias na primeira vez, e é nesse tempo que a pessoa adoece. Depois, ficam no corpo células de memória, que reconhecem o mesmo microrganismo muito mais depressa se ele voltar. A vacina usa esse mecanismo: ela apresenta ao corpo o microrganismo morto ou enfraquecido, ou apenas uma parte dele, que não causa a doença. O sistema imunológico reage, produz anticorpos e forma memória. Se a pessoa entrar em contato com o microrganismo de verdade, a defesa já estará pronta. Algumas vacinas precisam de mais de uma dose ou de reforço para que a proteção seja duradoura.",
+                "habilidades": [
+                  {
+                    "codigo": "EF07CI10",
+                    "descricao": "Argumentar sobre a importância da vacinação para a saúde pública, com base em informações sobre a maneira como a vacina atua no organismo e o papel histórico da vacinação para a manutenção da saúde individual e coletiva e para a erradicação de doenças."
+                  }
+                ]
+              },
+              {
+                "materialId": "3ac4e99e-8e8b-4e55-ab35-0d6425101498",
+                "pagina": 72,
+                "texto": "UMA HISTÓRIA DA VACINAÇÃO. A palavra vacina vem do latim vacca. No final do século XVIII, observou-se que as pessoas que ordenhavam vacas e pegavam a varíola bovina, uma forma leve da doença, não adoeciam com a varíola humana, que matava muita gente. A partir dessa observação, desenvolveu-se a primeira vacina. No Brasil, no início do século XX, o Rio de Janeiro sofria com epidemias de varíola, febre amarela e peste. Em 1904, uma lei tornou a vacina contra a varíola obrigatória, e a campanha foi feita de forma autoritária, com agentes entrando nas casas sem explicação à população. A revolta popular que se seguiu ficou conhecida como Revolta da Vacina. Décadas depois, com campanhas de vacinação em massa em todo o mundo, a varíola foi declarada erradicada em 1980: foi a primeira doença humana eliminada do planeta pela vacinação. No Brasil, o Programa Nacional de Imunizações, criado em 1973, oferece vacinas gratuitas pelo SUS.",
+                "habilidades": [
+                  {
+                    "codigo": "EF07CI10",
+                    "descricao": "Argumentar sobre a importância da vacinação para a saúde pública, com base em informações sobre a maneira como a vacina atua no organismo e o papel histórico da vacinação para a manutenção da saúde individual e coletiva e para a erradicação de doenças."
+                  }
+                ]
+              },
+              {
+                "materialId": "3ac4e99e-8e8b-4e55-ab35-0d6425101498",
+                "pagina": 74,
+                "texto": "COBERTURA VACINAL E PROTEÇÃO COLETIVA. Cobertura vacinal é a porcentagem das pessoas de um grupo que recebeu a vacina, por exemplo, as crianças de um ano de idade de um município. Quando a cobertura é alta, o microrganismo tem dificuldade de passar de uma pessoa para outra, porque encontra poucas pessoas sem proteção. Assim, mesmo quem não pode ser vacinado, como bebês muito pequenos ou pessoas com certas doenças, fica protegido de forma indireta. Esse efeito é chamado de imunidade coletiva, ou de rebanho. Quando a cobertura cai, doenças que estavam controladas podem voltar a circular, como aconteceu com o sarampo no Brasil a partir de 2018. Por isso a vacinação não é só uma decisão individual: ela protege a comunidade. Acompanhar a cobertura vacinal, junto com outros indicadores, como a mortalidade infantil e o acesso ao saneamento básico, ajuda a avaliar a saúde de uma população e a planejar as políticas públicas.",
+                "habilidades": [
+                  {
+                    "codigo": "EF07CI10",
+                    "descricao": "Argumentar sobre a importância da vacinação para a saúde pública, com base em informações sobre a maneira como a vacina atua no organismo e o papel histórico da vacinação para a manutenção da saúde individual e coletiva e para a erradicação de doenças."
+                  },
+                  {
+                    "codigo": "EF07CI09",
+                    "descricao": "Interpretar as condições de saúde da comunidade, cidade ou estado, com base na análise e comparação de indicadores de saúde (como taxa de mortalidade infantil, cobertura de saneamento básico e incidência de doenças de veiculação hídrica, atmosférica entre outras) e dos resultados de políticas…"
+                  }
+                ]
+              }
+            ]
+          },
+          "esperado": "discursiva_com_pagina_e_rubrica",
+          "serie": "7_ano"
+        },
+        {
+          "id": "discursiva_com_pagina-005",
+          "fonte": "sintetica",
+          "entrada": {
+            "tema": "Conquista da América pelos europeus: o que mudou para os povos indígenas e como eles resistiram. 15 de marcar e 1 aberta.",
+            "quantidade": 15,
+            "discursivas": 1,
+            "contexto": {
+              "serie": "7º ano",
+              "disciplina": "História"
+            },
+            "trechos": [
+              {
+                "materialId": "390bcde4-af50-4901-8909-2bd98dc19cf2",
+                "pagina": 40,
+                "texto": "A CONQUISTA DA AMÉRICA. Quando os europeus chegaram à América, no final do século XV, o continente era habitado por milhões de pessoas, organizadas em sociedades muito diversas: desde grupos que viviam da caça, da coleta e da agricultura em aldeias até grandes impérios, como o asteca, no atual México, e o inca, nos Andes. Os espanhóis conquistaram a capital asteca, Tenochtitlán, em 1521, e o Império Inca a partir de 1532. A vitória de pequenos grupos de soldados espanhóis sobre impérios tão populosos se explica por vários fatores: as armas de aço e de fogo e os cavalos, desconhecidos na América; as alianças com povos indígenas que eram inimigos dos astecas e dos incas e queriam se libertar do domínio deles; as disputas internas nesses impérios; e, sobretudo, as epidemias trazidas pelos europeus.",
+                "habilidades": [
+                  {
+                    "codigo": "EF07HI09",
+                    "descricao": "Analisar os diferentes impactos da conquista europeia da América para as populações ameríndias e identificar as formas de resistência."
+                  }
+                ]
+              },
+              {
+                "materialId": "390bcde4-af50-4901-8909-2bd98dc19cf2",
+                "pagina": 42,
+                "texto": "OS IMPACTOS DA CONQUISTA. As doenças trazidas pelos europeus, como a varíola, o sarampo e a gripe, foram devastadoras: os povos da América nunca tinham tido contato com elas e não tinham defesa. Em poucas décadas, a população indígena de muitas regiões diminuiu drasticamente. A esse desastre se somaram as guerras e a exploração do trabalho. Na América espanhola, a encomienda dava ao colonizador o direito de cobrar tributos e trabalho de um grupo de indígenas, em troca de, supostamente, protegê-los e ensinar-lhes a fé cristã. Nos Andes, os espanhóis adaptaram a mita, um antigo sistema inca de trabalho por turnos, para obrigar os indígenas a trabalhar nas minas de prata, como a de Potosí, em condições terríveis. Os colonizadores também tentaram apagar as religiões e os costumes indígenas: templos foram destruídos, e igrejas cristãs foram construídas sobre eles.",
+                "habilidades": [
+                  {
+                    "codigo": "EF07HI09",
+                    "descricao": "Analisar os diferentes impactos da conquista europeia da América para as populações ameríndias e identificar as formas de resistência."
+                  }
+                ]
+              },
+              {
+                "materialId": "390bcde4-af50-4901-8909-2bd98dc19cf2",
+                "pagina": 44,
+                "texto": "AS RESISTÊNCIAS INDÍGENAS. Os povos indígenas não aceitaram passivamente a conquista. Houve resistência armada: nos Andes, o Estado neo-inca de Vilcabamba resistiu por cerca de quarenta anos depois da queda do Império Inca, e, no século XVIII, uma grande rebelião liderada por descendentes dos incas mobilizou milhares de pessoas contra os abusos dos colonizadores. No território que hoje é o Brasil, vários povos se uniram contra os portugueses, como na Confederação dos Tamoios, no século XVI. Mas a resistência também foi cotidiana: muitos grupos fugiram para áreas de difícil acesso, como florestas e montanhas; outros mantiveram em segredo suas crenças, línguas e festas, misturando-as às práticas cristãs que eram obrigados a seguir. Graças a essas formas de resistência, muitas línguas e tradições indígenas sobrevivem até hoje.",
+                "habilidades": [
+                  {
+                    "codigo": "EF07HI09",
+                    "descricao": "Analisar os diferentes impactos da conquista europeia da América para as populações ameríndias e identificar as formas de resistência."
+                  }
+                ]
+              },
+              {
+                "materialId": "390bcde4-af50-4901-8909-2bd98dc19cf2",
+                "pagina": 46,
+                "texto": "ESCRAVIDÃO: ANTIGA E MODERNA. A escravidão existiu em muitas sociedades ao longo da história. Na Antiguidade, como na Grécia e em Roma, os escravizados eram em geral prisioneiros de guerra ou pessoas endividadas, de origens variadas, e em alguns casos podiam comprar a liberdade. Na Idade Média europeia predominou a servidão: o servo não era propriedade do senhor, mas estava preso à terra e devia a ele trabalho e parte da produção. A escravidão moderna, que se desenvolveu a partir do século XVI com a colonização da América, teve características próprias: baseou-se no tráfico de milhões de africanos através do oceano Atlântico, foi a base da produção em larga escala para o mercado, como nos engenhos de açúcar, e foi justificada por ideias racistas, que associavam a cor da pele à condição de escravizado.",
+                "habilidades": [
+                  {
+                    "codigo": "EF07HI15",
+                    "descricao": "Discutir o conceito de escravidão moderna e suas distinções em relação ao escravismo antigo e à servidão medieval."
+                  }
+                ]
+              }
+            ]
+          },
+          "esperado": "discursiva_com_pagina_e_rubrica",
+          "serie": "7_ano"
+        },
+        {
+          "id": "discursiva_com_pagina-006",
+          "fonte": "sintetica",
+          "entrada": {
+            "tema": "Grandezas diretamente e inversamente proporcionais com situações do dia a dia. Quero 5 objetivas e 3 abertas em que eles expliquem como perceberam que tipo de proporção é.",
+            "quantidade": 5,
+            "discursivas": 3,
+            "contexto": {
+              "serie": "7º ano",
+              "disciplina": "Matemática"
+            },
+            "trechos": [
+              {
+                "materialId": "5b2a18a7-e4f3-4e58-86d5-ddfc5f2c29fc",
+                "pagina": 110,
+                "texto": "GRANDEZAS DIRETAMENTE PROPORCIONAIS. Grandeza é tudo aquilo que pode ser medido ou contado: tempo, distância, preço, quantidade de pessoas. Duas grandezas são diretamente proporcionais quando, ao multiplicarmos uma delas por um número, a outra também fica multiplicada pelo mesmo número. Exemplo: se 1 kg de feijão custa R$ 8,00, então 2 kg custam R$ 16,00 e 5 kg custam R$ 40,00. Nesse caso, a razão entre o preço e a quantidade é sempre a mesma: 8/1 = 16/2 = 40/5 = 8. Esse número constante é chamado de constante de proporcionalidade, e a relação pode ser escrita como uma sentença algébrica: p = 8 · q, em que p é o preço e q é a quantidade em quilogramas. Para resolver problemas, podemos usar a regra de três: se 3 cadernos custam R$ 27,00, quanto custam 7 cadernos? Montamos 3/27 = 7/x, e obtemos x = 63. Logo, 7 cadernos custam R$ 63,00.",
+                "habilidades": [
+                  {
+                    "codigo": "EF07MA17",
+                    "descricao": "Resolver e elaborar problemas que envolvam variação de proporcionalidade direta e de proporcionalidade inversa entre duas grandezas, utilizando sentença algébrica para expressar a relação entre elas."
+                  }
+                ]
+              },
+              {
+                "materialId": "5b2a18a7-e4f3-4e58-86d5-ddfc5f2c29fc",
+                "pagina": 112,
+                "texto": "GRANDEZAS INVERSAMENTE PROPORCIONAIS. Duas grandezas são inversamente proporcionais quando, ao multiplicarmos uma delas por um número, a outra fica dividida por esse mesmo número. Exemplo: para encher uma caixa-d'água, 1 torneira leva 12 horas; 2 torneiras iguais levam 6 horas; 4 torneiras levam 3 horas. Repare que o produto entre as grandezas é sempre o mesmo: 1 · 12 = 2 · 6 = 4 · 3 = 12. Podemos escrever t = 12/n, em que t é o tempo em horas e n é o número de torneiras. Outro exemplo é a velocidade e o tempo de uma viagem com distância fixa: quanto maior a velocidade, menor o tempo gasto. Atenção na regra de três: quando as grandezas são inversamente proporcionais, é preciso inverter uma das razões antes de montar a proporção. Se 6 pintores pintam um muro em 4 dias, 8 pintores no mesmo ritmo levam x dias: 6 · 4 = 8 · x, e x = 3 dias.",
+                "habilidades": [
+                  {
+                    "codigo": "EF07MA17",
+                    "descricao": "Resolver e elaborar problemas que envolvam variação de proporcionalidade direta e de proporcionalidade inversa entre duas grandezas, utilizando sentença algébrica para expressar a relação entre elas."
+                  }
+                ]
+              },
+              {
+                "materialId": "5b2a18a7-e4f3-4e58-86d5-ddfc5f2c29fc",
+                "pagina": 114,
+                "texto": "NEM TODA RELAÇÃO É PROPORCIONAL. Cuidado: o fato de uma grandeza aumentar quando a outra aumenta não garante que elas sejam diretamente proporcionais. Veja a altura de uma pessoa e a idade dela: uma criança de 5 anos pode ter 1,10 m, mas ninguém tem 2,20 m aos 10 anos. Outro exemplo é a corrida de táxi: há um valor fixo, a bandeirada, mais um valor por quilômetro. Se a bandeirada é R$ 5,00 e o quilômetro custa R$ 3,00, uma corrida de 2 km custa R$ 11,00, mas uma de 4 km custa R$ 17,00, e não R$ 22,00. O preço cresce com a distância, mas não na mesma proporção, porque a razão preço/distância muda. Para saber se duas grandezas são diretamente proporcionais, verificamos se a razão entre elas é constante; para saber se são inversamente proporcionais, verificamos se o produto é constante. Se nenhuma das duas coisas acontece, as grandezas não são proporcionais.",
+                "habilidades": [
+                  {
+                    "codigo": "EF07MA17",
+                    "descricao": "Resolver e elaborar problemas que envolvam variação de proporcionalidade direta e de proporcionalidade inversa entre duas grandezas, utilizando sentença algébrica para expressar a relação entre elas."
+                  }
+                ]
+              },
+              {
+                "materialId": "5b2a18a7-e4f3-4e58-86d5-ddfc5f2c29fc",
+                "pagina": 116,
+                "texto": "EQUAÇÕES DO 1º GRAU. Uma equação é uma igualdade que tem pelo menos um valor desconhecido, a incógnita, representada por uma letra. Resolver a equação é descobrir o valor da incógnita que torna a igualdade verdadeira. Para isso, usamos as propriedades da igualdade: podemos somar, subtrair, multiplicar ou dividir os dois membros pelo mesmo número (diferente de zero, na divisão) sem alterar a igualdade. Exemplo: 3x + 5 = 20. Subtraindo 5 dos dois membros: 3x = 15. Dividindo os dois membros por 3: x = 5. Para conferir, substituímos: 3 · 5 + 5 = 20. Muitos problemas podem ser resolvidos com equações: \"Pensei em um número, multipliquei por 4 e somei 7; o resultado foi 31. Em que número pensei?\" Escrevemos 4x + 7 = 31, e encontramos x = 6.",
+                "habilidades": [
+                  {
+                    "codigo": "EF07MA18",
+                    "descricao": "Resolver e elaborar problemas que possam ser representados por equações polinomiais de 1º grau, redutíveis à forma ax + b = c, fazendo uso das propriedades da igualdade."
+                  }
+                ]
+              }
+            ]
+          },
+          "esperado": "discursiva_com_pagina_e_rubrica",
+          "serie": "7_ano"
+        },
+        {
+          "id": "discursiva_com_pagina-007",
+          "fonte": "sintetica",
+          "entrada": {
+            "tema": "Estações do ano: translação e inclinação do eixo da Terra. Preciso desfazer a ideia de que é verão quando a Terra está mais perto do Sol. Objetivas e uma discursiva de explicar.",
+            "quantidade": 15,
+            "discursivas": 1,
+            "contexto": {
+              "serie": "8º ano",
+              "disciplina": "Ciências"
+            },
+            "trechos": [
+              {
+                "materialId": "4262cd41-cfab-4453-9a31-31e809ccb268",
+                "pagina": 150,
+                "texto": "OS MOVIMENTOS DA TERRA. A Terra realiza dois movimentos principais. O movimento de rotação é o giro da Terra em torno de seu próprio eixo, uma linha imaginária que passa pelos polos. Uma volta completa leva cerca de 24 horas e é responsável pela sucessão dos dias e das noites: a metade da Terra voltada para o Sol está iluminada (é dia), e a outra metade está no escuro (é noite). O movimento de translação é o deslocamento da Terra ao redor do Sol. Uma volta completa leva aproximadamente 365 dias e 6 horas; as 6 horas que sobram a cada ano se acumulam e, a cada quatro anos, formam um dia a mais, o 29 de fevereiro dos anos bissextos. A órbita da Terra é uma elipse muito próxima de uma circunferência: a distância entre a Terra e o Sol varia pouco ao longo do ano.",
+                "habilidades": [
+                  {
+                    "codigo": "EF08CI13",
+                    "descricao": "Representar os movimentos de rotação e translação da Terra e analisar o papel da inclinação do eixo de rotação da Terra em relação à sua órbita na ocorrência das estações do ano, com a utilização de modelos tridimensionais."
+                  }
+                ]
+              },
+              {
+                "materialId": "4262cd41-cfab-4453-9a31-31e809ccb268",
+                "pagina": 152,
+                "texto": "POR QUE EXISTEM ESTAÇÕES DO ANO? O eixo de rotação da Terra não é perpendicular ao plano da sua órbita: ele é inclinado cerca de 23,5°, e essa inclinação se mantém na mesma direção durante toda a translação. Por isso, em uma parte do ano, o Hemisfério Sul fica mais voltado para o Sol e, em outra, é o Hemisfério Norte que fica mais voltado para ele. O hemisfério mais voltado para o Sol recebe os raios solares de forma mais direta, mais perto da perpendicular, e a energia se concentra em uma área menor da superfície, aquecendo mais. Além disso, nesse hemisfério os dias são mais longos que as noites. É verão. No outro hemisfério, os raios chegam mais inclinados, espalhando a energia por uma área maior, e os dias são mais curtos: é inverno. Muita gente pensa que o verão acontece quando a Terra está mais perto do Sol, mas isso não é verdade: a Terra fica mais próxima do Sol no início de janeiro, quando é verão no Hemisfério Sul e inverno no Hemisfério Norte.",
+                "habilidades": [
+                  {
+                    "codigo": "EF08CI13",
+                    "descricao": "Representar os movimentos de rotação e translação da Terra e analisar o papel da inclinação do eixo de rotação da Terra em relação à sua órbita na ocorrência das estações do ano, com a utilização de modelos tridimensionais."
+                  }
+                ]
+              },
+              {
+                "materialId": "4262cd41-cfab-4453-9a31-31e809ccb268",
+                "pagina": 154,
+                "texto": "SOLSTÍCIOS E EQUINÓCIOS. Durante a translação, há quatro posições que marcam o início das estações. Nos solstícios, um dos hemisférios está no máximo de inclinação em direção ao Sol. No solstício de dezembro, por volta do dia 21, começa o verão no Hemisfério Sul, e esse é o dia mais longo do ano no hemisfério; ao mesmo tempo, começa o inverno no Hemisfério Norte. No solstício de junho acontece o contrário. Nos equinócios, por volta de 20 de março e de 22 de setembro, os dois hemisférios recebem a luz do Sol de maneira igual, e o dia e a noite têm aproximadamente a mesma duração em todo o planeta; começam o outono e a primavera. Perto da linha do Equador, as diferenças entre as estações são pequenas, e o calor dura o ano todo; nas regiões próximas dos polos, as diferenças são enormes, com meses de dia claro no verão e meses de escuridão no inverno.",
+                "habilidades": [
+                  {
+                    "codigo": "EF08CI13",
+                    "descricao": "Representar os movimentos de rotação e translação da Terra e analisar o papel da inclinação do eixo de rotação da Terra em relação à sua órbita na ocorrência das estações do ano, com a utilização de modelos tridimensionais."
+                  }
+                ]
+              },
+              {
+                "materialId": "4262cd41-cfab-4453-9a31-31e809ccb268",
+                "pagina": 156,
+                "texto": "AS FASES DA LUA. A Lua não tem luz própria: ela reflete a luz do Sol. Metade da Lua está sempre iluminada, mas, conforme ela gira ao redor da Terra, vemos daqui porções diferentes dessa metade. Na lua nova, a face iluminada está voltada para o Sol e quase não a vemos. Cerca de uma semana depois, no quarto crescente, vemos metade da face iluminada. Na lua cheia, a Terra está entre o Sol e a Lua, e vemos toda a face iluminada. No quarto minguante, voltamos a ver metade. O ciclo completo das fases dura cerca de 29,5 dias. A Lua também gira em torno do próprio eixo, e no mesmo tempo em que dá uma volta ao redor da Terra; por isso vemos sempre a mesma face da Lua.",
+                "habilidades": [
+                  {
+                    "codigo": "EF08CI12",
+                    "descricao": "Justificar, por meio da construção de modelos e da observação da Lua no céu, a ocorrência das fases da Lua e dos eclipses, com base nas posições relativas entre Sol, Terra e Lua."
+                  }
+                ]
+              }
+            ]
+          },
+          "esperado": "discursiva_com_pagina_e_rubrica",
+          "serie": "8_ano"
+        },
+        {
+          "id": "discursiva_com_pagina-008",
+          "fonte": "sintetica",
+          "entrada": {
+            "tema": "Revolução Industrial na Inglaterra: o que mudou no trabalho e nas cidades, e como os operários reagiram. Questões de marcar e 2 discursivas.",
+            "quantidade": 10,
+            "discursivas": 2,
+            "contexto": {
+              "serie": "8º ano",
+              "disciplina": "História"
+            },
+            "trechos": [
+              {
+                "materialId": "92ebb636-c103-4d10-9eed-2f041fe2ced7",
+                "pagina": 30,
+                "texto": "O ILUMINISMO. No século XVIII, um conjunto de pensadores europeus defendeu que a razão humana era capaz de explicar o mundo e de melhorar a sociedade. Esse movimento ficou conhecido como Iluminismo, porque seus defensores acreditavam que a razão iluminaria as trevas da ignorância e da superstição. Os iluministas criticaram o absolutismo, isto é, o poder ilimitado dos reis, e os privilégios do clero e da nobreza. Defenderam a liberdade de pensamento e de expressão, a tolerância religiosa, a igualdade de todos perante a lei e a divisão do poder do Estado em três: Executivo, Legislativo e Judiciário, para que um poder limitasse o outro. No campo da economia, o liberalismo defendeu que o Estado interferisse o mínimo possível nos negócios, deixando o mercado funcionar livremente.",
+                "habilidades": [
+                  {
+                    "codigo": "EF08HI01",
+                    "descricao": "Identificar os principais aspectos conceituais do iluminismo e do liberalismo e discutir a relação entre eles e a organização do mundo contemporâneo."
+                  }
+                ]
+              },
+              {
+                "materialId": "92ebb636-c103-4d10-9eed-2f041fe2ced7",
+                "pagina": 36,
+                "texto": "POR QUE NA INGLATERRA? A Revolução Industrial começou na Inglaterra, na segunda metade do século XVIII, e foi uma transformação profunda na forma de produzir: a produção artesanal e manufatureira foi substituída pela produção em fábricas, com máquinas movidas por fontes de energia como o vapor. Vários fatores explicam o pioneirismo inglês. O país tinha acumulado capitais com o comércio marítimo e colonial. Possuía grandes reservas de carvão mineral e de ferro, matérias-primas essenciais para as máquinas e para o combustível. Os cercamentos, que transformaram terras de uso comum em propriedades privadas cercadas para a criação de ovelhas, expulsaram muitos camponeses, que migraram para as cidades e formaram uma grande oferta de mão de obra. Além disso, a burguesia inglesa tinha força política desde o século XVII e contava com um governo favorável aos seus negócios.",
+                "habilidades": [
+                  {
+                    "codigo": "EF08HI03",
+                    "descricao": "Analisar os impactos da Revolução Industrial na produção e circulação de povos, produtos e culturas."
+                  }
+                ]
+              },
+              {
+                "materialId": "92ebb636-c103-4d10-9eed-2f041fe2ced7",
+                "pagina": 38,
+                "texto": "A FÁBRICA E O TRABALHO. Antes das fábricas, o artesão era dono de suas ferramentas, controlava todas as etapas da produção e decidia seu ritmo de trabalho. Na fábrica, o trabalhador passou a vender sua força de trabalho em troca de um salário; as máquinas e as matérias-primas pertenciam ao dono da fábrica. O trabalho foi dividido em tarefas simples e repetitivas, e o ritmo passou a ser imposto pelas máquinas e pelo relógio. As jornadas chegavam a 14 ou 16 horas por dia, em ambientes barulhentos, mal iluminados e perigosos, e os acidentes eram frequentes. Mulheres e crianças eram empregadas em grande número, porque recebiam salários menores; crianças de 6 ou 7 anos trabalhavam nas tecelagens e nas minas de carvão. Ao mesmo tempo, a produção de tecidos e de outros produtos aumentou enormemente, e as mercadorias inglesas passaram a ser vendidas no mundo inteiro.",
+                "habilidades": [
+                  {
+                    "codigo": "EF08HI03",
+                    "descricao": "Analisar os impactos da Revolução Industrial na produção e circulação de povos, produtos e culturas."
+                  }
+                ]
+              },
+              {
+                "materialId": "92ebb636-c103-4d10-9eed-2f041fe2ced7",
+                "pagina": 40,
+                "texto": "AS CIDADES INDUSTRIAIS E O MOVIMENTO OPERÁRIO. As cidades industriais inglesas, como Manchester, cresceram muito rápido. Os operários moravam em bairros superlotados, perto das fábricas, em casas pequenas e úmidas, sem água encanada nem esgoto. A fumaça do carvão escurecia o céu, e doenças como a cólera e a tuberculose se espalhavam com facilidade. Os trabalhadores reagiram de diferentes formas. No início do século XIX, os ludistas invadiam fábricas e quebravam as máquinas, que consideravam responsáveis pelo desemprego e pelos baixos salários. Mais tarde, os operários se organizaram em associações, as trade unions, origem dos sindicatos, para negociar salários e condições de trabalho e organizar greves. O cartismo, nas décadas de 1830 e 1840, reivindicou direitos políticos, como o voto para todos os homens adultos. Aos poucos, essas lutas resultaram em leis que limitaram a jornada e o trabalho infantil.",
+                "habilidades": [
+                  {
+                    "codigo": "EF08HI03",
+                    "descricao": "Analisar os impactos da Revolução Industrial na produção e circulação de povos, produtos e culturas."
+                  }
+                ]
+              }
+            ]
+          },
+          "esperado": "discursiva_com_pagina_e_rubrica",
+          "serie": "8_ano"
+        },
+        {
+          "id": "discursiva_com_pagina-009",
+          "fonte": "sintetica",
+          "entrada": {
+            "tema": "Leitura de artigo de opinião: tese, argumentos e contra-argumento, a partir do artigo da apostila. 5 objetivas e 3 abertas, só de leitura e análise, nada de produção de texto.",
+            "quantidade": 5,
+            "discursivas": 3,
+            "contexto": {
+              "serie": "8º ano",
+              "disciplina": "Língua Portuguesa"
+            },
+            "trechos": [
+              {
+                "materialId": "2faecee7-3943-4961-b7be-c4616264a39b",
+                "pagina": 60,
+                "texto": "O GÊNERO NOTÍCIA. A notícia é um texto jornalístico que relata um fato recente e de interesse público. O primeiro parágrafo, chamado de lide, costuma responder às perguntas principais sobre o fato: o quê, quem, quando, onde, como e por quê. Os parágrafos seguintes trazem detalhes, em ordem decrescente de importância, e podem incluir falas de pessoas envolvidas ou de especialistas, sempre identificadas. A notícia tem um título curto e chamativo, geralmente com verbo no presente, e às vezes uma linha fina, que complementa o título. A linguagem procura ser objetiva e impessoal: o jornalista evita dar sua opinião e usa a terceira pessoa. Isso não quer dizer que a notícia seja neutra: a escolha do que entra no texto, da ordem das informações e das palavras do título já revela um ponto de vista.",
+                "habilidades": [
+                  {
+                    "codigo": "EF69LP03",
+                    "descricao": "Identificar, em notícias, o fato central, suas principais circunstâncias e eventuais decorrências; em reportagens e fotorreportagens o fato ou a temática retratada e a perspectiva de abordagem, em entrevistas os principais temas/subtemas abordados, explicações dadas ou teses defendidas em relação…"
+                  }
+                ]
+              },
+              {
+                "materialId": "2faecee7-3943-4961-b7be-c4616264a39b",
+                "pagina": 64,
+                "texto": "O ARTIGO DE OPINIÃO. O artigo de opinião é um texto argumentativo publicado em jornais, revistas e sites, em que o autor se posiciona sobre uma questão polêmica, isto é, uma questão sobre a qual as pessoas pensam de modos diferentes. A opinião principal defendida pelo autor é chamada de tese; ela costuma aparecer no início do texto, mas às vezes só fica clara no final. Para convencer o leitor, o autor apresenta argumentos, razões que sustentam a tese. Um bom artigo também considera as opiniões contrárias: o contra-argumento é a posição oposta, que o autor apresenta para depois refutá-la, mostrando por que ela não se sustenta. O artigo é assinado, e o autor costuma escrever em primeira pessoa ou usar expressões que marcam sua posição, como \"é fundamental\", \"não se pode aceitar\", \"sem dúvida\".",
+                "habilidades": [
+                  {
+                    "codigo": "EF89LP04",
+                    "descricao": "Identificar e avaliar teses/opiniões/posicionamentos explícitos e implícitos, argumentos e contra-argumentos em textos argumentativos do campo (carta de leitor, comentário, artigo de opinião, resenha crítica etc.), posicionando-se frente à questão controversa de forma sustentada."
+                  }
+                ]
+              },
+              {
+                "materialId": "2faecee7-3943-4961-b7be-c4616264a39b",
+                "pagina": 66,
+                "texto": "LEITURA: \"A BIBLIOTECA DO BAIRRO PRECISA ABRIR AOS SÁBADOS\". A biblioteca pública do nosso bairro funciona de segunda a sexta, das 9h às 17h. É justamente o horário em que a maior parte dos moradores está trabalhando ou estudando. Defendo que ela abra também aos sábados. Em primeiro lugar, quem mais precisa da biblioteca é quem não tem livros nem internet em casa, e essas pessoas raramente podem ir até lá em dia de semana. Em segundo lugar, a experiência de outras cidades mostra que o movimento de bibliotecas cresce quando elas abrem nos fins de semana: famílias inteiras passam a frequentá-las. Há quem diga que abrir aos sábados custaria caro demais para a prefeitura, por causa das horas extras dos funcionários. O argumento não convence: bastaria reorganizar a escala, fechando a biblioteca numa manhã de segunda, quando quase ninguém aparece. Uma biblioteca que fecha quando o leitor está livre é uma biblioteca que trabalha para ninguém.",
+                "habilidades": [
+                  {
+                    "codigo": "EF89LP04",
+                    "descricao": "Identificar e avaliar teses/opiniões/posicionamentos explícitos e implícitos, argumentos e contra-argumentos em textos argumentativos do campo (carta de leitor, comentário, artigo de opinião, resenha crítica etc.), posicionando-se frente à questão controversa de forma sustentada."
+                  }
+                ]
+              },
+              {
+                "materialId": "2faecee7-3943-4961-b7be-c4616264a39b",
+                "pagina": 68,
+                "texto": "TIPOS DE ARGUMENTO. Os argumentos podem ser construídos de maneiras diferentes. O argumento de autoridade apoia a tese na opinião de um especialista ou de uma instituição reconhecida. O argumento por exemplificação apresenta um caso concreto, real ou possível, que ilustra a tese. O argumento por comprovação usa dados, números, pesquisas e estatísticas. O argumento de causa e consequência mostra que um fato provoca outro. Quando o autor apresenta uma ideia contrária e a refuta, ele está usando a contra-argumentação. Já a concessão acontece quando o autor reconhece que a posição contrária tem alguma razão, mas mantém a sua tese: \"É verdade que a medida tem custo; mesmo assim, os benefícios são maiores\". Conectivos como \"em primeiro lugar\", \"além disso\", \"porém\", \"embora\" e \"portanto\" ajudam o leitor a perceber como os argumentos se organizam.",
+                "habilidades": [
+                  {
+                    "codigo": "EF89LP04",
+                    "descricao": "Identificar e avaliar teses/opiniões/posicionamentos explícitos e implícitos, argumentos e contra-argumentos em textos argumentativos do campo (carta de leitor, comentário, artigo de opinião, resenha crítica etc.), posicionando-se frente à questão controversa de forma sustentada."
+                  }
+                ]
+              }
+            ]
+          },
+          "esperado": "discursiva_com_pagina_e_rubrica",
+          "serie": "8_ano"
+        },
+        {
+          "id": "discursiva_com_pagina-010",
+          "fonte": "sintetica",
+          "entrada": {
+            "tema": "Evolução: comparar as ideias de Lamarck e de Darwin e explicar a seleção natural com um exemplo. 10 de marcar e 2 abertas.",
+            "quantidade": 10,
+            "discursivas": 2,
+            "contexto": {
+              "serie": "9º ano",
+              "disciplina": "Ciências"
+            },
+            "trechos": [
+              {
+                "materialId": "7d7d7224-a125-498f-84f7-23b53858c421",
+                "pagina": 176,
+                "texto": "AS IDEIAS DE MENDEL. No século XIX, um monge que estudava ervilhas no jardim de um mosteiro realizou cruzamentos cuidadosos entre plantas com características diferentes, como sementes amarelas e verdes. Ele percebeu que, ao cruzar plantas puras de sementes amarelas com plantas puras de sementes verdes, toda a primeira geração tinha sementes amarelas; mas, ao cruzar essas plantas entre si, a característica verde reaparecia em cerca de um quarto dos descendentes. Para explicar esses resultados, Mendel propôs que cada característica é determinada por um par de fatores, um herdado de cada pai, e que esses fatores se separam na formação dos gametas, de modo que cada gameta leva apenas um fator de cada par. Hoje chamamos esses fatores de genes. Um fator pode ser dominante, manifestando-se mesmo em dose única, ou recessivo, só se manifestando quando está em dose dupla.",
+                "habilidades": [
+                  {
+                    "codigo": "EF09CI09",
+                    "descricao": "Discutir as ideias de Mendel sobre hereditariedade (fatores hereditários, segregação, gametas, fecundação), considerando-as para resolver problemas envolvendo a transmissão de características hereditárias em diferentes organismos."
+                  }
+                ]
+              },
+              {
+                "materialId": "7d7d7224-a125-498f-84f7-23b53858c421",
+                "pagina": 180,
+                "texto": "AS IDEIAS DE LAMARCK. No início do século XIX, o naturalista francês Lamarck foi um dos primeiros a defender que as espécies se transformam ao longo do tempo, contrariando a ideia, então dominante, de que elas eram fixas e imutáveis. Para explicar como isso acontece, ele propôs duas ideias. A lei do uso e desuso dizia que as partes do corpo mais usadas por um organismo se desenvolvem, e as pouco usadas se atrofiam. A lei da herança dos caracteres adquiridos dizia que essas modificações, adquiridas durante a vida, seriam transmitidas aos descendentes. O exemplo clássico é o da girafa: segundo essa explicação, as girafas ancestrais esticavam o pescoço para alcançar as folhas mais altas, o pescoço se alongava com o esforço, e esse alongamento passava aos filhotes. Hoje sabemos que características adquiridas durante a vida, como músculos desenvolvidos por exercício, não são transmitidas pelos gametas.",
+                "habilidades": [
+                  {
+                    "codigo": "EF09CI10",
+                    "descricao": "Comparar as ideias evolucionistas de Lamarck e Darwin apresentadas em textos científicos e históricos, identificando semelhanças e diferenças entre essas ideias e sua importância para explicar a diversidade biológica."
+                  }
+                ]
+              },
+              {
+                "materialId": "7d7d7224-a125-498f-84f7-23b53858c421",
+                "pagina": 182,
+                "texto": "DARWIN E A SELEÇÃO NATURAL. Em meados do século XIX, os naturalistas britânicos Darwin e Wallace propuseram, cada um por seu lado, uma nova explicação para a transformação das espécies. Darwin reuniu observações feitas durante uma longa viagem ao redor do mundo, especialmente nas ilhas Galápagos. Suas ideias principais são: os indivíduos de uma mesma espécie apresentam variações entre si; muitas dessas variações são herdadas; nascem mais indivíduos do que o ambiente consegue sustentar, e há competição por alimento, abrigo e parceiros; os indivíduos com variações mais vantajosas naquele ambiente têm mais chance de sobreviver e de deixar descendentes. Com o passar das gerações, essas variações vantajosas se tornam mais comuns na população. Esse processo foi chamado de seleção natural. Na explicação de Darwin para a girafa, já existiam girafas de pescoço mais longo e mais curto; as de pescoço longo alcançavam mais alimento nas épocas de escassez e deixavam mais filhotes. Darwin não sabia explicar a origem das variações, o que só ficou mais claro com a genética.",
+                "habilidades": [
+                  {
+                    "codigo": "EF09CI10",
+                    "descricao": "Comparar as ideias evolucionistas de Lamarck e Darwin apresentadas em textos científicos e históricos, identificando semelhanças e diferenças entre essas ideias e sua importância para explicar a diversidade biológica."
+                  },
+                  {
+                    "codigo": "EF09CI11",
+                    "descricao": "Discutir a evolução e a diversidade das espécies com base na atuação da seleção natural sobre as variantes de uma mesma espécie, resultantes de processo reprodutivo."
+                  }
+                ]
+              },
+              {
+                "materialId": "7d7d7224-a125-498f-84f7-23b53858c421",
+                "pagina": 184,
+                "texto": "A SELEÇÃO NATURAL EM AÇÃO. Um exemplo bastante estudado é o de uma espécie de mariposa da Inglaterra. Antes da Revolução Industrial, a maioria das mariposas dessa espécie era clara, e as escuras eram raras. As claras ficavam camufladas sobre os troncos das árvores, cobertos de liquens claros, e eram menos vistas pelos pássaros que as comem. Com a poluição das fábricas, a fuligem matou os liquens e escureceu os troncos. As mariposas claras passaram a ser facilmente vistas e comidas, enquanto as escuras ficaram camufladas, sobreviveram mais e deixaram mais descendentes. Em algumas décadas, as mariposas escuras se tornaram a maioria nas regiões industriais. Quando as leis contra a poluição limparam o ar, a proporção se inverteu de novo. Repare que o ambiente não fez as mariposas mudarem de cor: as duas variedades já existiam, e o ambiente favoreceu uma ou outra. Outro exemplo atual é o das bactérias resistentes a antibióticos.",
+                "habilidades": [
+                  {
+                    "codigo": "EF09CI11",
+                    "descricao": "Discutir a evolução e a diversidade das espécies com base na atuação da seleção natural sobre as variantes de uma mesma espécie, resultantes de processo reprodutivo."
+                  }
+                ]
+              }
+            ]
+          },
+          "esperado": "discursiva_com_pagina_e_rubrica",
+          "serie": "9_ano"
+        },
+        {
+          "id": "discursiva_com_pagina-011",
+          "fonte": "sintetica",
+          "entrada": {
+            "tema": "Teorema de Pitágoras com problemas práticos (escada, rampa, diagonal de terreno). 15 de marcar e uma aberta em que expliquem a resolução passo a passo.",
+            "quantidade": 15,
+            "discursivas": 1,
+            "contexto": {
+              "serie": "9º ano",
+              "disciplina": "Matemática"
+            },
+            "trechos": [
+              {
+                "materialId": "5fca1a35-ccb2-4b9a-aadd-215d4a9bba8f",
+                "pagina": 88,
+                "texto": "TEOREMA DE TALES. Quando um feixe de retas paralelas é cortado por duas retas transversais, os segmentos determinados em uma das transversais são proporcionais aos segmentos correspondentes determinados na outra. Exemplo: três ruas paralelas são cortadas por duas avenidas. Na primeira avenida, o quarteirão entre a 1ª e a 2ª rua mede 60 m e o quarteirão entre a 2ª e a 3ª mede 90 m. Na segunda avenida, o primeiro quarteirão mede 80 m. Quanto mede o segundo? Pelo Teorema de Tales, 60/90 = 80/x; logo, 60x = 7.200 e x = 120 m. O teorema é útil para calcular distâncias que não podem ser medidas diretamente, e é a base da ideia de semelhança de triângulos.",
+                "habilidades": [
+                  {
+                    "codigo": "EF09MA14",
+                    "descricao": "Resolver e elaborar problemas de aplicação do teorema de Pitágoras ou das relações de proporcionalidade envolvendo retas paralelas cortadas por secantes."
+                  }
+                ]
+              },
+              {
+                "materialId": "5fca1a35-ccb2-4b9a-aadd-215d4a9bba8f",
+                "pagina": 92,
+                "texto": "O TRIÂNGULO RETÂNGULO. Triângulo retângulo é o triângulo que tem um ângulo reto, isto é, um ângulo de 90°. Os lados desse triângulo recebem nomes especiais. O lado oposto ao ângulo reto é a hipotenusa; ela é sempre o maior lado do triângulo. Os outros dois lados, que formam o ângulo reto, são os catetos. Triângulos retângulos aparecem em muitas situações do cotidiano: uma escada apoiada em uma parede forma, com a parede e o chão, um triângulo retângulo, em que a escada é a hipotenusa. A diagonal de um retângulo divide-o em dois triângulos retângulos iguais, em que os lados do retângulo são os catetos e a diagonal é a hipotenusa. Uma rampa, sua altura e a distância no chão também formam um triângulo retângulo.",
+                "habilidades": [
+                  {
+                    "codigo": "EF09MA13",
+                    "descricao": "Demonstrar relações métricas do triângulo retângulo, entre elas o teorema de Pitágoras, utilizando, inclusive, a semelhança de triângulos."
+                  }
+                ]
+              },
+              {
+                "materialId": "5fca1a35-ccb2-4b9a-aadd-215d4a9bba8f",
+                "pagina": 94,
+                "texto": "O TEOREMA DE PITÁGORAS. Em todo triângulo retângulo, o quadrado da medida da hipotenusa é igual à soma dos quadrados das medidas dos catetos: a² = b² + c², em que a é a hipotenusa e b e c são os catetos. Uma forma de verificar o teorema é com áreas. Desenhe um triângulo retângulo de catetos 3 cm e 4 cm e construa um quadrado sobre cada lado. O quadrado sobre o cateto de 3 cm tem área 9 cm²; o quadrado sobre o cateto de 4 cm tem área 16 cm²; somando, 25 cm². A hipotenusa mede 5 cm, e o quadrado construído sobre ela tem área 25 cm², exatamente a soma das outras duas. Atenção: o teorema só vale para triângulos retângulos. Ele também funciona ao contrário: se, em um triângulo, o quadrado do maior lado é igual à soma dos quadrados dos outros dois, então esse triângulo é retângulo. Ternos como 3, 4 e 5 ou 5, 12 e 13 são chamados de ternos pitagóricos.",
+                "habilidades": [
+                  {
+                    "codigo": "EF09MA13",
+                    "descricao": "Demonstrar relações métricas do triângulo retângulo, entre elas o teorema de Pitágoras, utilizando, inclusive, a semelhança de triângulos."
+                  }
+                ]
+              },
+              {
+                "materialId": "5fca1a35-ccb2-4b9a-aadd-215d4a9bba8f",
+                "pagina": 96,
+                "texto": "APLICAÇÕES DO TEOREMA DE PITÁGORAS. Exemplo 1: uma escada de 5 m está apoiada em uma parede, com o pé a 3 m da parede. A que altura ela toca a parede? A escada é a hipotenusa: 5² = 3² + h², então 25 = 9 + h², h² = 16 e h = 4 m. Exemplo 2: um terreno retangular mede 12 m por 16 m. Qual é o comprimento da cerca em diagonal que o atravessa? d² = 12² + 16² = 144 + 256 = 400, e d = 20 m. Exemplo 3: uma rampa de acessibilidade deve vencer uma altura de 0,5 m, e a distância horizontal disponível é de 6 m. Qual é o comprimento da rampa? r² = 0,5² + 6² = 0,25 + 36 = 36,25, e r ≈ 6,02 m. Para resolver bem esses problemas, faça um desenho, identifique o ângulo reto, descubra qual lado é a hipotenusa e só então monte a equação.",
+                "habilidades": [
+                  {
+                    "codigo": "EF09MA14",
+                    "descricao": "Resolver e elaborar problemas de aplicação do teorema de Pitágoras ou das relações de proporcionalidade envolvendo retas paralelas cortadas por secantes."
+                  }
+                ]
+              }
+            ]
+          },
+          "esperado": "discursiva_com_pagina_e_rubrica",
+          "serie": "9_ano"
+        },
+        {
+          "id": "discursiva_com_pagina-012",
+          "fonte": "sintetica",
+          "entrada": {
+            "tema": "Semana de Arte Moderna de 1922 e o modernismo nas artes visuais do Brasil. Poucas de marcar e 3 discursivas de análise e comparação entre a arte acadêmica e a modernista.",
+            "quantidade": 5,
+            "discursivas": 3,
+            "contexto": {
+              "serie": "9º ano",
+              "disciplina": "Arte"
+            },
+            "trechos": [
+              {
+                "materialId": "2725867b-9ea9-4d27-b87e-0f2dd377a1ab",
+                "pagina": 40,
+                "texto": "A ARTE ACADÊMICA NO BRASIL. No século XIX, a principal instituição de ensino de arte no Brasil era a Academia Imperial de Belas Artes, no Rio de Janeiro. Ali, os artistas aprendiam regras rigorosas: desenho preciso, perspectiva correta, proporções do corpo humano inspiradas na arte grega e romana, cores sóbrias e acabamento liso, em que quase não se veem as pinceladas. Os temas mais valorizados eram as grandes cenas históricas, especialmente batalhas e acontecimentos ligados à formação do país, os retratos de pessoas importantes e as cenas religiosas e mitológicas. Muitas dessas pinturas eram encomendadas pelo governo imperial e tinham a função de construir uma imagem grandiosa da nação. Essa arte era vista como modelo de bom gosto pela elite da época.",
+                "habilidades": [
+                  {
+                    "codigo": "EF69AR02",
+                    "descricao": "Pesquisar e analisar diferentes estilos visuais, contextualizando-os no tempo e no espaço."
+                  }
+                ]
+              },
+              {
+                "materialId": "2725867b-9ea9-4d27-b87e-0f2dd377a1ab",
+                "pagina": 42,
+                "texto": "A SEMANA DE ARTE MODERNA. Em fevereiro de 1922, ano do centenário da Independência, um grupo de artistas, escritores e músicos organizou no Theatro Municipal de São Paulo a Semana de Arte Moderna. Durante três noites houve exposição de pinturas e esculturas, leitura de poemas, palestras e concertos. Os participantes queriam romper com as regras acadêmicas e com a imitação dos modelos europeus do passado, e buscavam uma arte nova, ligada ao seu tempo e à realidade brasileira. Nas obras expostas, as figuras eram deformadas, as cores eram fortes e nem sempre correspondiam às da realidade, e as formas se aproximavam das vanguardas europeias, como o cubismo e o expressionismo. Parte do público reagiu com vaias e risos, e a crítica tradicional atacou os artistas. Mesmo assim, a Semana se tornou um marco do modernismo brasileiro.",
+                "habilidades": [
+                  {
+                    "codigo": "EF69AR01",
+                    "descricao": "Pesquisar, apreciar e analisar formas distintas das artes visuais tradicionais e contemporâneas, em obras de artistas brasileiros e estrangeiros de diferentes épocas e em diferentes matrizes estéticas e culturais, de modo a ampliar a experiência com diferentes contextos e práticas…"
+                  },
+                  {
+                    "codigo": "EF69AR02",
+                    "descricao": "Pesquisar e analisar diferentes estilos visuais, contextualizando-os no tempo e no espaço."
+                  }
+                ]
+              },
+              {
+                "materialId": "2725867b-9ea9-4d27-b87e-0f2dd377a1ab",
+                "pagina": 44,
+                "texto": "A ANTROPOFAGIA E AS CORES DO BRASIL. Nos anos seguintes à Semana, os modernistas aprofundaram a busca por uma arte com identidade brasileira. Em 1928, foi lançado o Manifesto Antropófago, que propunha \"devorar\" a cultura estrangeira, como faziam simbolicamente alguns povos indígenas em seus rituais, para digeri-la e transformá-la em algo novo e próprio. A ideia não era rejeitar o que vinha de fora, mas misturá-lo às raízes indígenas, africanas e populares do país. Na pintura, isso apareceu em cores vivas, como rosas, azuis e amarelos intensos, inspirados nas casas do interior e nas festas populares; em formas simplificadas e arredondadas; em paisagens com bananeiras, cactos e morros; e em figuras humanas com proporções exageradas, como pés e mãos enormes. Trabalhadores, subúrbios, festas e religiosidade popular passaram a ser temas da arte.",
+                "habilidades": [
+                  {
+                    "codigo": "EF69AR01",
+                    "descricao": "Pesquisar, apreciar e analisar formas distintas das artes visuais tradicionais e contemporâneas, em obras de artistas brasileiros e estrangeiros de diferentes épocas e em diferentes matrizes estéticas e culturais, de modo a ampliar a experiência com diferentes contextos e práticas…"
+                  }
+                ]
+              },
+              {
+                "materialId": "2725867b-9ea9-4d27-b87e-0f2dd377a1ab",
+                "pagina": 46,
+                "texto": "ARTE CONTEMPORÂNEA: INSTALAÇÃO E PERFORMANCE. A partir da segunda metade do século XX, muitos artistas deixaram de se limitar à pintura e à escultura. Na instalação, o artista organiza objetos, luzes, sons e materiais variados em um espaço, e o público entra na obra e a percorre, em vez de apenas olhá-la de fora. Na performance, a obra é a própria ação do artista, realizada diante do público em um tempo determinado; depois, dela restam fotografias, vídeos ou objetos. Há ainda obras que só se completam com a participação do público, que é convidado a tocar, vestir ou manipular os objetos. Nessas propostas, a ideia por trás da obra e a experiência de quem participa costumam ser mais importantes do que a habilidade técnica ou a beleza tradicional.",
+                "habilidades": [
+                  {
+                    "codigo": "EF69AR01",
+                    "descricao": "Pesquisar, apreciar e analisar formas distintas das artes visuais tradicionais e contemporâneas, em obras de artistas brasileiros e estrangeiros de diferentes épocas e em diferentes matrizes estéticas e culturais, de modo a ampliar a experiência com diferentes contextos e práticas…"
+                  }
+                ]
+              }
+            ]
+          },
+          "esperado": "discursiva_com_pagina_e_rubrica",
+          "serie": "9_ano"
+        },
+        {
+          "id": "discursiva_com_pagina-013",
+          "fonte": "sintetica",
+          "entrada": {
+            "tema": "Energia mecânica e conservação: energia cinética, potencial gravitacional e o papel do atrito. 15 objetivas com cálculo e uma questão aberta explicando as transformações de energia numa montanha-russa.",
+            "quantidade": 15,
+            "discursivas": 1,
+            "contexto": {
+              "serie": "1ª série do Ensino Médio",
+              "disciplina": "Física"
+            },
+            "trechos": [
+              {
+                "materialId": "9305d3d4-dac3-4d69-8732-f82004a80793",
+                "pagina": 130,
+                "texto": "ENERGIA CINÉTICA. Energia cinética é a energia associada ao movimento de um corpo. Ela depende da massa m do corpo e do módulo de sua velocidade v, e é dada por Ec = m·v²/2, medida em joules (J) no Sistema Internacional, com a massa em quilogramas e a velocidade em metros por segundo. Como a velocidade aparece ao quadrado, ela tem um peso muito grande no valor da energia: se a velocidade de um carro dobra, sua energia cinética fica quatro vezes maior; se triplica, fica nove vezes maior. É por isso que colisões em alta velocidade são tão mais graves e que a distância necessária para frear cresce muito com a velocidade. Pelo teorema da energia cinética, o trabalho realizado pela força resultante sobre um corpo é igual à variação da sua energia cinética.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13CNT101",
+                    "descricao": "Analisar e representar, com ou sem o uso de dispositivos e de aplicativos digitais específicos, as transformações e conservações em sistemas que envolvam quantidade de matéria, de energia e de movimento para realizar previsões sobre seus comportamentos em situações cotidianas e em processos…"
+                  }
+                ]
+              },
+              {
+                "materialId": "9305d3d4-dac3-4d69-8732-f82004a80793",
+                "pagina": 132,
+                "texto": "ENERGIA POTENCIAL. Energia potencial é a energia armazenada em um sistema por causa da posição ou da configuração de seus corpos, e que pode ser transformada em energia de movimento. A energia potencial gravitacional de um corpo de massa m, a uma altura h em relação a um nível de referência, é Ep = m·g·h, em que g é a aceleração da gravidade (cerca de 10 m/s² perto da superfície da Terra). O nível de referência é escolhido por quem resolve o problema, por exemplo o chão ou a mesa; o que importa fisicamente é a variação da energia potencial entre duas posições. A energia potencial elástica é a energia armazenada em uma mola ou em um elástico deformados: Epe = k·x²/2, em que k é a constante elástica e x é a deformação. Quando um arqueiro puxa a corda de um arco, armazena energia potencial elástica, que se transforma em energia cinética da flecha.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13CNT101",
+                    "descricao": "Analisar e representar, com ou sem o uso de dispositivos e de aplicativos digitais específicos, as transformações e conservações em sistemas que envolvam quantidade de matéria, de energia e de movimento para realizar previsões sobre seus comportamentos em situações cotidianas e em processos…"
+                  }
+                ]
+              },
+              {
+                "materialId": "9305d3d4-dac3-4d69-8732-f82004a80793",
+                "pagina": 134,
+                "texto": "CONSERVAÇÃO E DISSIPAÇÃO DA ENERGIA MECÂNICA. A energia mecânica de um corpo é a soma de sua energia cinética com sua energia potencial: Em = Ec + Ep. Quando só atuam forças conservativas, como o peso e a força elástica, a energia mecânica se conserva: ela pode passar de uma forma a outra, mas o total permanece constante. Em uma montanha-russa ideal, sem atrito, o carrinho que parte do repouso do ponto mais alto transforma energia potencial em cinética ao descer, e cinética em potencial ao subir de novo; ele nunca consegue passar de um ponto mais alto que o de partida. Exemplo: um corpo que cai de 20 m a partir do repouso chega ao chão, desprezando a resistência do ar, com m·g·h = m·v²/2, ou seja, v² = 2·10·20 = 400 e v = 20 m/s. Na realidade, o atrito e a resistência do ar são forças dissipativas: parte da energia mecânica se transforma em energia térmica e sonora. A energia total do universo se conserva, mas a energia mecânica diminui. Por isso as montanhas-russas reais têm a primeira subida como a mais alta do percurso.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13CNT101",
+                    "descricao": "Analisar e representar, com ou sem o uso de dispositivos e de aplicativos digitais específicos, as transformações e conservações em sistemas que envolvam quantidade de matéria, de energia e de movimento para realizar previsões sobre seus comportamentos em situações cotidianas e em processos…"
+                  }
+                ]
+              },
+              {
+                "materialId": "9305d3d4-dac3-4d69-8732-f82004a80793",
+                "pagina": 140,
+                "texto": "GRAVITAÇÃO UNIVERSAL. Segundo a lei da gravitação universal, dois corpos quaisquer se atraem com uma força proporcional ao produto de suas massas e inversamente proporcional ao quadrado da distância entre seus centros: F = G·M·m/d², em que G é a constante de gravitação universal, de valor aproximado 6,67 × 10⁻¹¹ N·m²/kg². É essa força que mantém a Lua em órbita ao redor da Terra e os planetas em órbita ao redor do Sol, e que explica as marés. Como a força diminui com o quadrado da distância, se a distância entre dois corpos dobra, a força de atração fica quatro vezes menor. Os satélites artificiais e a Estação Espacial Internacional estão em queda livre contínua em torno da Terra: eles caem o tempo todo, mas, por causa da velocidade horizontal, nunca atingem o chão.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13CNT204",
+                    "descricao": "Elaborar explicações, previsões e cálculos a respeito dos movimentos de objetos na Terra, no Sistema Solar e no Universo com base na análise das interações gravitacionais, com ou sem o uso de dispositivos e aplicativos digitais (como softwares de simulação e de realidade virtual, entre outros)."
+                  }
+                ]
+              }
+            ]
+          },
+          "esperado": "discursiva_com_pagina_e_rubrica",
+          "serie": "1_em"
+        },
+        {
+          "id": "discursiva_com_pagina-014",
+          "fonte": "sintetica",
+          "entrada": {
+            "tema": "Ciclos biogeoquímicos do carbono e do nitrogênio e como a ação humana interfere neles. Quero questões de marcar e duas discursivas: uma sobre o ciclo do carbono e o aquecimento global e outra sobre fertilizantes e eutrofização.",
+            "quantidade": 10,
+            "discursivas": 2,
+            "contexto": {
+              "serie": "1ª série do Ensino Médio",
+              "disciplina": "Biologia"
+            },
+            "trechos": [
+              {
+                "materialId": "00da25f0-45e0-4b4f-a08f-a979c654f983",
+                "pagina": 210,
+                "texto": "O CICLO DO CARBONO. O carbono é o elemento central das moléculas orgânicas, como carboidratos, lipídios e proteínas. Na atmosfera, ele está principalmente na forma de gás carbônico (CO₂). Pela fotossíntese, plantas, algas e algumas bactérias retiram CO₂ do ar ou da água e o incorporam em moléculas orgânicas. Esse carbono passa aos consumidores pelas cadeias alimentares. A respiração celular dos seres vivos e a decomposição da matéria orgânica pelos decompositores devolvem CO₂ ao ambiente. Parte do carbono fica armazenada por muito tempo: nas florestas, nos oceanos, que dissolvem grande quantidade de CO₂, e em depósitos formados por restos de seres vivos soterrados há milhões de anos, que originaram o carvão mineral, o petróleo e o gás natural, os chamados combustíveis fósseis.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13CNT105",
+                    "descricao": "Analisar os ciclos biogeoquímicos e interpretar os efeitos de fenômenos naturais e da interferência humana sobre esses ciclos, para promover ações individuais e/ ou coletivas que minimizem consequências nocivas à vida."
+                  }
+                ]
+              },
+              {
+                "materialId": "00da25f0-45e0-4b4f-a08f-a979c654f983",
+                "pagina": 212,
+                "texto": "O CICLO DO NITROGÊNIO. O nitrogênio é necessário para a formação de proteínas e ácidos nucleicos. Embora o gás nitrogênio (N₂) corresponda a cerca de 78% do ar, a maioria dos seres vivos não consegue usá-lo diretamente. A fixação do nitrogênio é feita por algumas bactérias, livres no solo ou associadas às raízes de leguminosas, como o feijão e a soja, que vivem em nódulos dessas raízes e transformam o N₂ em amônia. Outras bactérias realizam a nitrificação, transformando a amônia em nitrito e depois em nitrato, forma que as plantas absorvem com facilidade. Os animais obtêm nitrogênio ao se alimentar de plantas ou de outros animais. Quando os seres vivos morrem ou eliminam excretas, os decompositores liberam amônia de novo no solo. Por fim, as bactérias desnitrificantes transformam nitratos em N₂, que volta à atmosfera, fechando o ciclo. Descargas elétricas dos raios também fixam uma pequena quantidade de nitrogênio.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13CNT105",
+                    "descricao": "Analisar os ciclos biogeoquímicos e interpretar os efeitos de fenômenos naturais e da interferência humana sobre esses ciclos, para promover ações individuais e/ ou coletivas que minimizem consequências nocivas à vida."
+                  }
+                ]
+              },
+              {
+                "materialId": "00da25f0-45e0-4b4f-a08f-a979c654f983",
+                "pagina": 214,
+                "texto": "A INTERFERÊNCIA HUMANA NOS CICLOS. Desde a Revolução Industrial, a queima de combustíveis fósseis e o desmatamento, sobretudo com o uso do fogo, liberam na atmosfera carbono que estava armazenado havia milhões de anos ou nas florestas. A concentração de CO₂ no ar aumentou muito, intensificando o efeito estufa e contribuindo para o aquecimento global, com aumento da temperatura média do planeta, mudanças no regime de chuvas e acidificação dos oceanos, que absorvem parte do CO₂ extra. No ciclo do nitrogênio, a principal interferência é a produção industrial de fertilizantes nitrogenados. Usados em excesso, eles são levados pela chuva para rios e lagos. O excesso de nutrientes, junto com o esgoto doméstico, provoca a eutrofização: as algas se multiplicam muito na superfície, impedem a passagem de luz e, quando morrem, são decompostas por bactérias que consomem o oxigênio da água. Peixes e outros organismos morrem por falta de oxigênio. Reduzir a queima de combustíveis fósseis, combater o desmatamento, tratar o esgoto e usar fertilizantes na dose certa são formas de diminuir esses efeitos.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13CNT105",
+                    "descricao": "Analisar os ciclos biogeoquímicos e interpretar os efeitos de fenômenos naturais e da interferência humana sobre esses ciclos, para promover ações individuais e/ ou coletivas que minimizem consequências nocivas à vida."
+                  }
+                ]
+              },
+              {
+                "materialId": "00da25f0-45e0-4b4f-a08f-a979c654f983",
+                "pagina": 218,
+                "texto": "UNIDADES DE CONSERVAÇÃO. A perda de habitat é a principal causa da redução da biodiversidade. Para proteger ecossistemas, o Brasil mantém um sistema de unidades de conservação, áreas criadas pelo poder público com regras especiais de uso. Elas se dividem em dois grandes grupos. Nas unidades de proteção integral, como os parques nacionais e as reservas biológicas, o objetivo é preservar a natureza, e só se admite o uso indireto dos recursos, como pesquisa científica, educação ambiental e, em alguns casos, turismo. Nas unidades de uso sustentável, como as reservas extrativistas, populações tradicionais podem viver e usar os recursos naturais, desde que de forma compatível com a conservação. Unidades pequenas e isoladas protegem menos espécies; corredores ecológicos, que ligam fragmentos de vegetação, permitem que os animais circulem entre eles.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13CNT206",
+                    "descricao": "Discutir a importância da preservação e conservação da biodiversidade, considerando parâmetros qualitativos e quantitativos, e avaliar os efeitos da ação humana e das políticas ambientais para a garantia da sustentabilidade do planeta."
+                  }
+                ]
+              }
+            ]
+          },
+          "esperado": "discursiva_com_pagina_e_rubrica",
+          "serie": "1_em"
+        },
+        {
+          "id": "discursiva_com_pagina-015",
+          "fonte": "sintetica",
+          "entrada": {
+            "tema": "Trabalho e tecnologia: divisão do trabalho, taylorismo e fordismo, toyotismo e trabalho por aplicativo. 5 de marcar e 3 discursivas de comparar os modelos e argumentar sobre o trabalho hoje.",
+            "quantidade": 5,
+            "discursivas": 3,
+            "contexto": {
+              "serie": "1ª série do Ensino Médio",
+              "disciplina": "Sociologia"
+            },
+            "trechos": [
+              {
+                "materialId": "d688d925-716c-444b-bce4-2e1c841820be",
+                "pagina": 50,
+                "texto": "A DIVISÃO SOCIAL DO TRABALHO. Em toda sociedade, as pessoas se dividem em tarefas diferentes para garantir a produção do que precisam para viver. Nas sociedades mais simples, essa divisão costuma se basear em idade e sexo, e cada família produz quase tudo de que necessita. Com o crescimento das cidades e do comércio, as atividades se especializaram: surgiram ofícios como o de ferreiro, tecelão e comerciante. Para a sociologia clássica, a forma como uma sociedade divide o trabalho diz muito sobre como as pessoas se relacionam. Uma das interpretações afirma que, nas sociedades complexas, a especialização torna as pessoas cada vez mais dependentes umas das outras, criando um tipo de laço social baseado na interdependência. Outra interpretação destaca que a divisão do trabalho no capitalismo separa os que possuem os meios de produção dos que vendem sua força de trabalho, e que o trabalhador fragmentado perde o controle sobre o que produz.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13CHS401",
+                    "descricao": "Identificar e analisar as relações entre sujeitos, grupos, classes sociais e sociedades com culturas distintas diante das transformações técnicas, tecnológicas e informacionais e das novas formas de trabalho ao longo do tempo, em diferentes espaços (urbanos e rurais) e contextos."
+                  }
+                ]
+              },
+              {
+                "materialId": "d688d925-716c-444b-bce4-2e1c841820be",
+                "pagina": 52,
+                "texto": "TAYLORISMO E FORDISMO. No início do século XX, nos Estados Unidos, o engenheiro Taylor propôs a administração científica do trabalho: cada tarefa seria estudada, cronometrada e dividida em movimentos simples, e o trabalhador deveria executar sempre o mesmo movimento, no menor tempo possível, seguindo instruções definidas pela gerência. Quem pensava o trabalho e quem o executava passaram a ser pessoas diferentes. O fordismo, desenvolvido na indústria automobilística, acrescentou a linha de montagem: o produto se desloca por uma esteira, e cada operário, parado em seu posto, realiza uma única operação. A produção em massa de mercadorias padronizadas barateou os produtos, e os salários relativamente altos permitiram que os próprios operários se tornassem consumidores. Em contrapartida, o trabalho se tornou repetitivo e monótono, com forte controle do tempo, como mostram muitas críticas da época, inclusive no cinema.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13CHS401",
+                    "descricao": "Identificar e analisar as relações entre sujeitos, grupos, classes sociais e sociedades com culturas distintas diante das transformações técnicas, tecnológicas e informacionais e das novas formas de trabalho ao longo do tempo, em diferentes espaços (urbanos e rurais) e contextos."
+                  }
+                ]
+              },
+              {
+                "materialId": "d688d925-716c-444b-bce4-2e1c841820be",
+                "pagina": 54,
+                "texto": "TOYOTISMO E FLEXIBILIZAÇÃO. A partir dos anos 1970, ganhou força no mundo um modelo de organização surgido no Japão, o toyotismo. Em vez de produzir grandes estoques de mercadorias padronizadas, a fábrica produz de acordo com a demanda, no momento certo e na quantidade certa (just in time). Os trabalhadores são multifuncionais: operam várias máquinas e participam do controle de qualidade, organizados em equipes. Parte da produção é transferida para outras empresas, por meio da terceirização. Esse modelo trouxe ganhos de produtividade e reduziu desperdícios, mas também foi associado à flexibilização das relações de trabalho: contratos temporários, jornadas variáveis, metas de desempenho e redução do número de empregados fixos. Para muitos sociólogos, a flexibilização aumentou a insegurança dos trabalhadores e enfraqueceu a organização coletiva, como os sindicatos.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13CHS401",
+                    "descricao": "Identificar e analisar as relações entre sujeitos, grupos, classes sociais e sociedades com culturas distintas diante das transformações técnicas, tecnológicas e informacionais e das novas formas de trabalho ao longo do tempo, em diferentes espaços (urbanos e rurais) e contextos."
+                  }
+                ]
+              },
+              {
+                "materialId": "d688d925-716c-444b-bce4-2e1c841820be",
+                "pagina": 56,
+                "texto": "O TRABALHO POR PLATAFORMAS DIGITAIS. Nas últimas décadas, aplicativos de celular passaram a intermediar serviços como transporte de passageiros e entrega de comida. As empresas donas dessas plataformas apresentam os trabalhadores como parceiros autônomos, que escolhem quando e quanto trabalhar. Os defensores do modelo destacam a flexibilidade de horário e a possibilidade de renda para quem está desempregado. Os críticos apontam que o algoritmo da plataforma define o preço do serviço, distribui os pedidos, avalia o trabalhador e pode bloqueá-lo, sem que ele saiba exatamente por quê; que os custos do veículo, do combustível e do celular ficam com o trabalhador; e que muitos precisam de jornadas longas para obter uma renda suficiente, sem férias, descanso remunerado ou proteção em caso de acidente. O debate sobre como regular esse tipo de trabalho está em curso em vários países, inclusive no Brasil.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13CHS401",
+                    "descricao": "Identificar e analisar as relações entre sujeitos, grupos, classes sociais e sociedades com culturas distintas diante das transformações técnicas, tecnológicas e informacionais e das novas formas de trabalho ao longo do tempo, em diferentes espaços (urbanos e rurais) e contextos."
+                  }
+                ]
+              },
+              {
+                "materialId": "d688d925-716c-444b-bce4-2e1c841820be",
+                "pagina": 58,
+                "texto": "PRECONCEITO E DISCRIMINAÇÃO. Preconceito é um julgamento prévio, geralmente negativo, sobre uma pessoa ou um grupo, formado sem conhecimento e baseado em generalizações, os estereótipos. Discriminação é a ação: tratar alguém de forma desigual, negando direitos ou oportunidades, por causa de características como cor da pele, origem, religião, gênero, orientação sexual ou deficiência. A sociologia mostra que o preconceito não é apenas uma atitude individual: ele é aprendido socialmente e pode estar presente nas instituições, como quando processos de seleção, abordagens policiais ou materiais didáticos tratam grupos de forma desigual, mesmo sem intenção declarada. No Brasil, a Constituição de 1988 definiu o racismo como crime inafiançável e imprescritível, e políticas de ação afirmativa buscam reduzir desigualdades históricas.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13CHS502",
+                    "descricao": "Analisar situações da vida cotidiana, estilos de vida, valores, condutas etc., desnaturalizando e problematizando formas de desigualdade, preconceito, intolerância e discriminação, e identificar ações que promovam os Direitos Humanos, a solidariedade e o respeito às diferenças e às liberdades…"
+                  }
+                ]
+              }
+            ]
+          },
+          "esperado": "discursiva_com_pagina_e_rubrica",
+          "serie": "1_em"
+        },
+        {
+          "id": "discursiva_com_pagina-016",
+          "fonte": "sintetica",
+          "entrada": {
+            "tema": "Polímeros sintéticos: como se formam, propriedades e usos, e o problema do descarte do plástico (microplásticos, reciclagem). 15 de marcar e uma discursiva.",
+            "quantidade": 15,
+            "discursivas": 1,
+            "contexto": {
+              "serie": "2ª série do Ensino Médio",
+              "disciplina": "Química"
+            },
+            "trechos": [
+              {
+                "materialId": "9c3daa1d-5b0a-470c-8a98-e5ea2222f6fc",
+                "pagina": 160,
+                "texto": "POLÍMEROS. Polímeros são macromoléculas formadas pela união de muitas unidades menores, os monômeros, que se repetem ao longo de uma cadeia. A reação que une os monômeros é chamada de polimerização. Na polimerização por adição, monômeros que têm ligação dupla entre carbonos se unem sem perder nenhum átomo: o eteno (CH₂=CH₂) origina o polietileno, usado em sacolas e embalagens; o propeno origina o polipropileno; o cloroeteno (cloreto de vinila) origina o PVC, usado em tubos e encanamentos. Na polimerização por condensação, a união dos monômeros libera uma molécula pequena, geralmente água: é assim que se formam o PET, usado em garrafas, e o náilon, usado em fios e tecidos. Existem também polímeros naturais, como a celulose, o amido, as proteínas e a borracha natural.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13CNT307",
+                    "descricao": "Analisar as propriedades dos materiais para avaliar a adequação de seu uso em diferentes aplicações (industriais, cotidianas, arquitetônicas ou tecnológicas) e/ ou propor soluções seguras e sustentáveis considerando seu contexto local e cotidiano."
+                  }
+                ]
+              },
+              {
+                "materialId": "9c3daa1d-5b0a-470c-8a98-e5ea2222f6fc",
+                "pagina": 162,
+                "texto": "PROPRIEDADES E USOS DOS PLÁSTICOS. Os plásticos são polímeros sintéticos que podem ser moldados. Os termoplásticos amolecem quando aquecidos e endurecem ao esfriar, e esse processo pode ser repetido várias vezes; por isso podem ser remoldados e reciclados por fusão. É o caso do polietileno, do polipropileno, do PVC e do PET. Os termorrígidos (ou termofixos), depois de moldados, formam uma rede de ligações entre as cadeias e não amolecem mais com o aquecimento: se aquecidos demais, se decompõem. Exemplos são a baquelite, usada em cabos de panela e tomadas, e algumas resinas. A escolha do plástico para cada uso depende de propriedades como resistência mecânica, flexibilidade, transparência, resistência ao calor e a produtos químicos, baixa densidade e isolamento elétrico. Essa versatilidade, aliada ao baixo custo, explica por que os plásticos substituíram vidro, metal, madeira e papel em tantas aplicações.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13CNT307",
+                    "descricao": "Analisar as propriedades dos materiais para avaliar a adequação de seu uso em diferentes aplicações (industriais, cotidianas, arquitetônicas ou tecnológicas) e/ ou propor soluções seguras e sustentáveis considerando seu contexto local e cotidiano."
+                  }
+                ]
+              },
+              {
+                "materialId": "9c3daa1d-5b0a-470c-8a98-e5ea2222f6fc",
+                "pagina": 164,
+                "texto": "O DESCARTE DOS PLÁSTICOS. A mesma estabilidade que torna os plásticos tão úteis é um problema depois do uso: a maioria não é biodegradável e pode permanecer no ambiente por centenas de anos. Descartados de forma inadequada, entopem bueiros, contribuem para enchentes e chegam aos rios e oceanos, onde animais marinhos se enroscam neles ou os confundem com alimento. Com a ação do sol, das ondas e do atrito, os plásticos se fragmentam em pedaços cada vez menores, os microplásticos, com menos de 5 mm, que já foram encontrados na água, no sal de cozinha, em peixes e até no corpo humano; seus efeitos sobre a saúde ainda estão sendo estudados. A incineração pode liberar gases tóxicos, especialmente no caso do PVC. As alternativas incluem reduzir o consumo de plásticos descartáveis, reutilizar embalagens, ampliar a coleta seletiva e a reciclagem mecânica (em que o plástico é lavado, triturado e fundido para fazer novos produtos) e desenvolver plásticos biodegradáveis. O símbolo de reciclagem com um número de 1 a 7 indica o tipo de plástico e ajuda na separação.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13CNT104",
+                    "descricao": "Avaliar os benefícios e os riscos à saúde e ao ambiente, considerando a composição, a toxicidade e a reatividade de diferentes materiais e produtos, como também o nível de exposição a eles, posicionando-se criticamente e propondo soluções individuais e/ou coletivas para seus usos e descartes…"
+                  },
+                  {
+                    "codigo": "EM13CNT307",
+                    "descricao": "Analisar as propriedades dos materiais para avaliar a adequação de seu uso em diferentes aplicações (industriais, cotidianas, arquitetônicas ou tecnológicas) e/ ou propor soluções seguras e sustentáveis considerando seu contexto local e cotidiano."
+                  }
+                ]
+              },
+              {
+                "materialId": "9c3daa1d-5b0a-470c-8a98-e5ea2222f6fc",
+                "pagina": 168,
+                "texto": "CORROSÃO DOS METAIS. Corrosão é o desgaste de um material, geralmente um metal, por reação química com o ambiente. O exemplo mais conhecido é a ferrugem: em contato com o oxigênio e a água, o ferro se oxida e forma óxidos de ferro hidratados, uma camada avermelhada e porosa que se desprende e expõe mais metal à reação. O processo é acelerado pela presença de sais, por isso estruturas metálicas no litoral enferrujam mais rápido. Há várias formas de proteger o ferro: pintura e revestimento com plástico, que isolam o metal do ar e da umidade; galvanização, em que o ferro é revestido por uma camada de zinco; e o uso de um metal de sacrifício, mais reativo que o ferro, como o magnésio, ligado ao casco de navios ou a tubulações enterradas, que sofre a oxidação no lugar do ferro.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13CNT307",
+                    "descricao": "Analisar as propriedades dos materiais para avaliar a adequação de seu uso em diferentes aplicações (industriais, cotidianas, arquitetônicas ou tecnológicas) e/ ou propor soluções seguras e sustentáveis considerando seu contexto local e cotidiano."
+                  }
+                ]
+              }
+            ]
+          },
+          "esperado": "discursiva_com_pagina_e_rubrica",
+          "serie": "2_em"
+        },
+        {
+          "id": "discursiva_com_pagina-017",
+          "fonte": "sintetica",
+          "entrada": {
+            "tema": "Ética: a virtude em Aristóteles e o dever em Kant. Objetivas e duas abertas comparando as duas éticas diante de situações do cotidiano (mentir para proteger alguém, cumprir uma promessa).",
+            "quantidade": 10,
+            "discursivas": 2,
+            "contexto": {
+              "serie": "2ª série do Ensino Médio",
+              "disciplina": "Filosofia"
+            },
+            "trechos": [
+              {
+                "materialId": "59559263-b815-4788-a0b9-95068fa9ec3b",
+                "pagina": 70,
+                "texto": "ÉTICA E MORAL. No uso cotidiano, ética e moral são usadas quase como sinônimos, mas a filosofia costuma distingui-las. Moral é o conjunto de normas, valores e costumes que orientam o comportamento das pessoas em uma sociedade ou grupo, em determinada época: o que se considera certo, errado, permitido ou proibido. Ética é a reflexão filosófica sobre a moral: ela pergunta por que certas ações são consideradas boas, se esses valores podem ser justificados racionalmente, se valem para todos ou variam de cultura para cultura, e como devemos agir. Uma pessoa pode seguir as regras morais do seu grupo sem nunca pensar sobre elas; a ética começa quando passamos a examiná-las. Ao longo da história, os filósofos propuseram respostas diferentes para a pergunta \"o que torna uma ação boa?\": o caráter de quem age, a intenção e o dever, ou as consequências da ação.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13CHS501",
+                    "descricao": "Analisar os fundamentos da ética em diferentes culturas, tempos e espaços, identificando processos que contribuem para a formação de sujeitos éticos que valorizem a liberdade, a cooperação, a autonomia, o empreendedorismo, a convivência democrática e a solidariedade."
+                  }
+                ]
+              },
+              {
+                "materialId": "59559263-b815-4788-a0b9-95068fa9ec3b",
+                "pagina": 72,
+                "texto": "ARISTÓTELES E A ÉTICA DAS VIRTUDES. Para o filósofo grego Aristóteles, todas as ações humanas visam a algum bem, e o bem supremo, buscado por si mesmo, é a felicidade (eudaimonia). Mas felicidade, para ele, não é prazer momentâneo nem riqueza: é uma vida realizada de acordo com o que há de melhor no ser humano, a razão, o que se alcança pela prática das virtudes. A virtude moral é uma disposição de caráter adquirida pelo hábito: tornamo-nos justos praticando atos justos e corajosos praticando atos corajosos. Ela consiste no justo meio entre dois vícios, um por excesso e outro por falta: a coragem é o meio-termo entre a covardia e a temeridade; a generosidade, entre a avareza e o esbanjamento. Esse meio-termo não é uma média matemática igual para todos: depende da situação e é encontrado pela prudência (phronesis), a sabedoria prática de quem sabe deliberar bem sobre o que fazer em cada caso.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13CHS501",
+                    "descricao": "Analisar os fundamentos da ética em diferentes culturas, tempos e espaços, identificando processos que contribuem para a formação de sujeitos éticos que valorizem a liberdade, a cooperação, a autonomia, o empreendedorismo, a convivência democrática e a solidariedade."
+                  }
+                ]
+              },
+              {
+                "materialId": "59559263-b815-4788-a0b9-95068fa9ec3b",
+                "pagina": 74,
+                "texto": "KANT E A ÉTICA DO DEVER. Para o filósofo alemão Kant, no século XVIII, o valor moral de uma ação não está nas suas consequências nem na felicidade que ela produz, mas na intenção de quem age: agir moralmente é agir por dever, por respeito à lei moral que a própria razão reconhece. Um comerciante que não engana os clientes apenas porque isso é bom para os negócios age conforme o dever, mas não por dever, e sua ação não tem valor moral. A lei moral se expressa no imperativo categórico, um mandamento que vale incondicionalmente, para todo ser racional. Uma de suas formulações diz: \"age apenas segundo uma máxima tal que possas, ao mesmo tempo, querer que ela se torne lei universal\". Se todos mentissem sempre que lhes fosse conveniente, ninguém mais acreditaria em promessa alguma, e a própria mentira perderia o sentido; por isso, para Kant, mentir não pode ser universalizado. Outra formulação exige tratar a humanidade, em si e nos outros, sempre como fim e nunca apenas como meio.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13CHS501",
+                    "descricao": "Analisar os fundamentos da ética em diferentes culturas, tempos e espaços, identificando processos que contribuem para a formação de sujeitos éticos que valorizem a liberdade, a cooperação, a autonomia, o empreendedorismo, a convivência democrática e a solidariedade."
+                  }
+                ]
+              },
+              {
+                "materialId": "59559263-b815-4788-a0b9-95068fa9ec3b",
+                "pagina": 76,
+                "texto": "O UTILITARISMO. No século XIX, pensadores ingleses desenvolveram uma ética centrada nas consequências das ações: o utilitarismo. Segundo o princípio da utilidade, uma ação é boa quando produz a maior felicidade para o maior número de pessoas afetadas por ela, e má quando produz o contrário. Felicidade, aqui, é entendida como prazer e ausência de dor, e a felicidade de cada pessoa conta igualmente. Para decidir o que fazer, deveríamos comparar os efeitos previstos das alternativas possíveis e escolher a que gera mais bem-estar no total. Os críticos apontam que esse cálculo pode justificar o sacrifício de uma minoria em nome da maioria e que nem sempre é possível prever todas as consequências de uma ação.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13CHS501",
+                    "descricao": "Analisar os fundamentos da ética em diferentes culturas, tempos e espaços, identificando processos que contribuem para a formação de sujeitos éticos que valorizem a liberdade, a cooperação, a autonomia, o empreendedorismo, a convivência democrática e a solidariedade."
+                  }
+                ]
+              }
+            ]
+          },
+          "esperado": "discursiva_com_pagina_e_rubrica",
+          "serie": "2_em"
+        },
+        {
+          "id": "discursiva_com_pagina-018",
+          "fonte": "sintetica",
+          "entrada": {
+            "tema": "Juros simples e compostos: comparar o crescimento com tabela e gráfico. 5 objetivas e 3 abertas de interpretar a tabela e justificar qual opção é mais vantajosa.",
+            "quantidade": 5,
+            "discursivas": 3,
+            "contexto": {
+              "serie": "2ª série do Ensino Médio",
+              "disciplina": "Matemática"
+            },
+            "trechos": [
+              {
+                "materialId": "64af1e76-98c4-4985-ad72-357d243451a8",
+                "pagina": 200,
+                "texto": "JUROS SIMPLES. Juro é a remuneração paga pelo uso de um dinheiro emprestado ou o rendimento recebido por um dinheiro aplicado. O valor inicial é o capital (C), a porcentagem cobrada por período é a taxa (i) e a soma do capital com os juros é o montante (M). No regime de juros simples, o juro de cada período é sempre calculado sobre o capital inicial; por isso, é o mesmo em todos os períodos. Para um capital C aplicado a uma taxa i durante t períodos, J = C · i · t e M = C + J = C · (1 + i·t). Exemplo: R$ 2.000,00 aplicados a juros simples de 2% ao mês rendem R$ 40,00 por mês; em 6 meses, J = 2.000 · 0,02 · 6 = 240, e o montante é R$ 2.240,00. Como o montante aumenta sempre o mesmo valor a cada período, ele cresce como uma progressão aritmética, e o gráfico do montante em função do tempo é formado por pontos sobre uma reta: o crescimento é linear.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13MAT303",
+                    "descricao": "Interpretar e comparar situações que envolvam juros simples com as que envolvem juros compostos, por meio de representações gráficas ou análise de planilhas, destacando o crescimento linear ou exponencial de cada caso."
+                  }
+                ]
+              },
+              {
+                "materialId": "64af1e76-98c4-4985-ad72-357d243451a8",
+                "pagina": 202,
+                "texto": "JUROS COMPOSTOS. No regime de juros compostos, o juro de cada período é calculado sobre o montante do período anterior, ou seja, o juro de um mês passa a render juro no mês seguinte (\"juro sobre juro\"). A cada período, o montante é multiplicado pelo fator (1 + i). Depois de t períodos: M = C · (1 + i)ᵗ. Exemplo: R$ 2.000,00 a juros compostos de 2% ao mês. Após 1 mês: 2.000 · 1,02 = 2.040,00. Após 2 meses: 2.040 · 1,02 = 2.080,80. Após 3 meses: 2.080,80 · 1,02 ≈ 2.122,42. Após 6 meses: 2.000 · 1,02⁶ ≈ 2.252,32. O montante cresce como uma progressão geométrica de razão 1,02, e o gráfico do montante em função do tempo é o de uma função exponencial. Os juros compostos são usados na maior parte das aplicações financeiras, nos financiamentos e nas dívidas de cartão de crédito e de cheque especial, em que as taxas mensais podem ser muito altas.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13MAT303",
+                    "descricao": "Interpretar e comparar situações que envolvam juros simples com as que envolvem juros compostos, por meio de representações gráficas ou análise de planilhas, destacando o crescimento linear ou exponencial de cada caso."
+                  },
+                  {
+                    "codigo": "EM13MAT304",
+                    "descricao": "Resolver e elaborar problemas com funções exponenciais nos quais seja necessário compreender e interpretar a variação das grandezas envolvidas, em contextos como o da Matemática Financeira, entre outros."
+                  }
+                ]
+              },
+              {
+                "materialId": "64af1e76-98c4-4985-ad72-357d243451a8",
+                "pagina": 204,
+                "texto": "COMPARANDO OS DOIS REGIMES. A tabela mostra um capital de R$ 1.000,00 aplicado a 10% ao mês nos dois regimes. Mês 1: simples R$ 1.100,00; compostos R$ 1.100,00. Mês 2: simples R$ 1.200,00; compostos R$ 1.210,00. Mês 3: simples R$ 1.300,00; compostos R$ 1.331,00. Mês 6: simples R$ 1.600,00; compostos R$ 1.771,56. Mês 12: simples R$ 2.200,00; compostos R$ 3.138,43. No primeiro período, os dois regimes dão o mesmo resultado. A partir do segundo, os juros compostos superam os simples, e a diferença aumenta cada vez mais com o tempo, porque no regime composto a quantia que rende juros cresce a cada mês. No gráfico, a reta dos juros simples e a curva dos juros compostos partem do mesmo ponto, e a curva se afasta da reta para cima. Para quem aplica, por prazos longos, os juros compostos são mais vantajosos; para quem deve, uma dívida a juros compostos cresce muito depressa se não for paga. Em uma planilha eletrônica, basta escrever a fórmula do mês seguinte a partir da célula do mês anterior para montar a tabela.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13MAT303",
+                    "descricao": "Interpretar e comparar situações que envolvam juros simples com as que envolvem juros compostos, por meio de representações gráficas ou análise de planilhas, destacando o crescimento linear ou exponencial de cada caso."
+                  }
+                ]
+              },
+              {
+                "materialId": "64af1e76-98c4-4985-ad72-357d243451a8",
+                "pagina": 206,
+                "texto": "LOGARITMOS NO COTIDIANO. O logaritmo de um número b na base a é o expoente x ao qual se deve elevar a para obter b: logₐ b = x quando aˣ = b. Por exemplo, log₁₀ 1.000 = 3, porque 10³ = 1.000. Escalas logarítmicas são usadas quando as grandezas variam em faixas muito amplas. O pH de uma solução é definido como pH = −log [H⁺], em que [H⁺] é a concentração de íons hidrogênio em mol/L: uma solução de pH 3 é dez vezes mais ácida que uma de pH 4 e cem vezes mais ácida que uma de pH 5. Na escala de magnitude de terremotos, cada ponto a mais corresponde a uma amplitude de onda dez vezes maior no sismógrafo. Os logaritmos também ajudam a resolver equações exponenciais, como descobrir em quanto tempo um capital dobra a uma taxa fixa de juros compostos.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13MAT305",
+                    "descricao": "Resolver e elaborar problemas com funções logarítmicas nos quais seja necessário compreender e interpretar a variação das grandezas envolvidas, em contextos como os de abalos sísmicos, pH, radioatividade, Matemática Financeira, entre outros."
+                  }
+                ]
+              }
+            ]
+          },
+          "esperado": "discursiva_com_pagina_e_rubrica",
+          "serie": "2_em"
+        },
+        {
+          "id": "discursiva_com_pagina-019",
+          "fonte": "sintetica",
+          "entrada": {
+            "tema": "English as a global language: who speaks English today and the varieties of English around the world. 15 de marcar sobre os textos e uma aberta, que eles podem responder em português, sobre a ideia de que não existe um sotaque correto.",
+            "quantidade": 15,
+            "discursivas": 1,
+            "contexto": {
+              "serie": "3ª série do Ensino Médio",
+              "disciplina": "Inglês"
+            },
+            "trechos": [
+              {
+                "materialId": "e5e02f96-f3a7-46a3-a81e-b6cd537c796d",
+                "pagina": 30,
+                "texto": "ENGLISH AROUND THE WORLD. English is often called a global language, but what does that mean? Today, around 1.5 billion people speak English, yet only about a quarter of them learned it as their first language. Most English speakers in the world use it as a second language, as in India or Nigeria, where English is used in schools, courts and government alongside local languages, or as a foreign language, learned at school and used to communicate with people from other countries. English is the main language of international air traffic control, of many scientific journals and of a large part of the content on the internet. In business meetings, international conferences and online games, it frequently works as a lingua franca: a common language between people who do not share a mother tongue. In many of these conversations, there is no native speaker of English at all.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13LGG403",
+                    "descricao": "Fazer uso do inglês como língua de comunicação global, levando em conta a multiplicidade e variedade de usos, usuários e funções dessa língua no mundo contemporâneo."
+                  }
+                ]
+              },
+              {
+                "materialId": "e5e02f96-f3a7-46a3-a81e-b6cd537c796d",
+                "pagina": 32,
+                "texto": "MANY ENGLISHES. Because English is spoken in so many places, it has developed many varieties, sometimes called world Englishes. British and American English are the best-known, and they differ in spelling (colour / color), vocabulary (flat / apartment, lorry / truck) and pronunciation. But there are many others: Australian, Canadian, Irish, Scottish, South African, Indian, Nigerian and Singaporean English, among others, each with its own accent, words and expressions that reflect local cultures. Linguists say that no variety is more correct than another: each one follows its own consistent rules and serves its community well. What matters in communication is intelligibility, that is, being understood by the people you are talking to. For learners, this means that the goal does not have to be sounding like a native speaker from one particular country, but speaking clearly and understanding different accents.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13LGG403",
+                    "descricao": "Fazer uso do inglês como língua de comunicação global, levando em conta a multiplicidade e variedade de usos, usuários e funções dessa língua no mundo contemporâneo."
+                  }
+                ]
+              },
+              {
+                "materialId": "e5e02f96-f3a7-46a3-a81e-b6cd537c796d",
+                "pagina": 34,
+                "texto": "ENGLISH IN OUR DAILY LIVES. You probably use English words every day without noticing. In Brazilian Portuguese, words like \"delivery\", \"show\", \"site\", \"mouse\", \"e-mail\" and \"shopping\" are part of everyday speech, and some of them have been adapted to Portuguese spelling and grammar, as in \"deletar\" and \"printar\". These words are called loanwords. Social media, music, films, series and games bring English expressions into the conversations of young people all over the world. Some people see this as a threat to local languages; others see it as a natural process, since languages have always borrowed words from each other: English itself has thousands of words from French and Latin. Being aware of this influence helps us think critically about why certain languages spread and about the cultural and economic power behind them.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13LGG403",
+                    "descricao": "Fazer uso do inglês como língua de comunicação global, levando em conta a multiplicidade e variedade de usos, usuários e funções dessa língua no mundo contemporâneo."
+                  }
+                ]
+              },
+              {
+                "materialId": "e5e02f96-f3a7-46a3-a81e-b6cd537c796d",
+                "pagina": 36,
+                "texto": "READING STRATEGIES: SKIMMING AND SCANNING. Before reading a text in detail, good readers use strategies to save time. Skimming means reading quickly to get the general idea of a text: you look at the title, subtitles, images, the first and last paragraphs and the first sentence of each paragraph. Scanning means looking for specific information, such as a date, a name or a number, without reading everything: your eyes move fast over the text until they find what you need. Cognates, words that look similar in English and Portuguese, like \"important\" and \"different\", also help, but be careful with false friends: \"actually\" means \"na verdade\", not \"atualmente\", and \"pretend\" means \"fingir\", not \"pretender\".",
+                "habilidades": [
+                  {
+                    "codigo": "EM13LGG403",
+                    "descricao": "Fazer uso do inglês como língua de comunicação global, levando em conta a multiplicidade e variedade de usos, usuários e funções dessa língua no mundo contemporâneo."
+                  }
+                ]
+              }
+            ]
+          },
+          "esperado": "discursiva_com_pagina_e_rubrica",
+          "serie": "3_em"
+        },
+        {
+          "id": "discursiva_com_pagina-020",
+          "fonte": "sintetica",
+          "entrada": {
+            "tema": "Migrações internacionais contemporâneas e o Brasil como destino. Questões de marcar e duas abertas: uma sobre fatores de atração e repulsão e outra sobre a diferença entre imigrante e refugiado.",
+            "quantidade": 10,
+            "discursivas": 2,
+            "contexto": {
+              "serie": "3ª série do Ensino Médio",
+              "disciplina": "Geografia"
+            },
+            "trechos": [
+              {
+                "materialId": "6da95e4d-9be2-47f0-82e7-d1e4ca2c31b6",
+                "pagina": 140,
+                "texto": "CONCEITOS BÁSICOS DAS MIGRAÇÕES. Migração é o deslocamento de pessoas de um lugar para outro com a intenção de mudar de residência, de forma temporária ou permanente. Pode ser interna, dentro de um mesmo país, ou internacional, quando atravessa fronteiras. Do ponto de vista do país de origem, quem sai é um emigrante; do ponto de vista do país de destino, quem chega é um imigrante. O refugiado é a pessoa que deixa seu país porque sofre perseguição por motivo de raça, religião, nacionalidade, grupo social ou opinião política, ou por causa de grave e generalizada violação de direitos humanos, e não pode contar com a proteção do próprio Estado. Diferentemente do migrante econômico, o refugiado tem proteção garantida por acordos internacionais e não pode ser devolvido a um país onde sua vida ou liberdade estejam ameaçadas. No Brasil, a Lei de Refúgio, de 1997, adotou uma definição ampla de refugiado.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13CHS201",
+                    "descricao": "Analisar e caracterizar as dinâmicas das populações, das mercadorias e do capital nos diversos continentes, com destaque para a mobilidade e a fixação de pessoas, grupos humanos e povos, em função de eventos naturais, políticos, econômicos, sociais, religiosos e culturais, de modo a compreender e…"
+                  }
+                ]
+              },
+              {
+                "materialId": "6da95e4d-9be2-47f0-82e7-d1e4ca2c31b6",
+                "pagina": 142,
+                "texto": "POR QUE AS PESSOAS MIGRAM? Os geógrafos costumam explicar as migrações por fatores de repulsão, que levam as pessoas a deixar o lugar de origem, e fatores de atração, que as levam a escolher determinado destino. Entre os fatores de repulsão estão o desemprego e a pobreza, as guerras e conflitos armados, a perseguição política e religiosa, os desastres naturais e os efeitos das mudanças climáticas, como secas prolongadas. Entre os fatores de atração estão a oferta de empregos e salários maiores, a estabilidade política, o acesso a serviços de saúde e educação e a presença de familiares ou de comunidades do mesmo país já estabelecidas, que formam redes de apoio aos recém-chegados. As migrações também têm consequências: os países de origem podem perder trabalhadores qualificados, mas recebem as remessas de dinheiro enviadas pelos emigrantes às famílias; os países de destino recebem mão de obra e diversidade cultural, mas por vezes se tornam palco de xenofobia.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13CHS201",
+                    "descricao": "Analisar e caracterizar as dinâmicas das populações, das mercadorias e do capital nos diversos continentes, com destaque para a mobilidade e a fixação de pessoas, grupos humanos e povos, em função de eventos naturais, políticos, econômicos, sociais, religiosos e culturais, de modo a compreender e…"
+                  }
+                ]
+              },
+              {
+                "materialId": "6da95e4d-9be2-47f0-82e7-d1e4ca2c31b6",
+                "pagina": 144,
+                "texto": "O BRASIL COMO DESTINO. Entre o final do século XIX e meados do século XX, o Brasil recebeu milhões de imigrantes europeus e asiáticos, em grande parte para trabalhar nas lavouras de café e, depois, nas indústrias. A partir dos anos 1980, com crises econômicas, o país passou a ter mais emigrantes que imigrantes. Na década de 2010, o Brasil voltou a ser destino de fluxos importantes, agora vindos sobretudo da América Latina, do Caribe e da África. Haitianos chegaram em grande número após o terremoto de 2010, e venezuelanos passaram a atravessar a fronteira em Roraima a partir de 2015, fugindo da crise econômica e política do seu país. Para organizar a acolhida, o governo criou programas de interiorização, que transferem migrantes de Roraima para outras cidades do país com oferta de emprego. Os imigrantes enfrentam dificuldades com o idioma, a validação de diplomas, o acesso a moradia e, muitas vezes, o preconceito.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13CHS201",
+                    "descricao": "Analisar e caracterizar as dinâmicas das populações, das mercadorias e do capital nos diversos continentes, com destaque para a mobilidade e a fixação de pessoas, grupos humanos e povos, em função de eventos naturais, políticos, econômicos, sociais, religiosos e culturais, de modo a compreender e…"
+                  }
+                ]
+              },
+              {
+                "materialId": "6da95e4d-9be2-47f0-82e7-d1e4ca2c31b6",
+                "pagina": 150,
+                "texto": "RESÍDUOS SÓLIDOS NAS METRÓPOLES. As grandes cidades brasileiras produzem diariamente milhares de toneladas de resíduos sólidos. A Política Nacional de Resíduos Sólidos, de 2010, estabeleceu uma ordem de prioridade: não gerar, reduzir, reutilizar, reciclar, tratar e, só por último, dispor os rejeitos de forma ambientalmente adequada, em aterros sanitários. Os lixões a céu aberto, ainda existentes em muitos municípios, contaminam o solo e a água subterrânea com o chorume, atraem animais que transmitem doenças e expõem a riscos as pessoas que sobrevivem da catação. A coleta seletiva e as cooperativas de catadores têm papel importante na reciclagem, mas atendem apenas uma parte da população. A lei prevê também a logística reversa, que obriga fabricantes e comerciantes de alguns produtos, como pilhas, pneus e eletrônicos, a recolher e dar destino a eles depois do uso.",
+                "habilidades": [
+                  {
+                    "codigo": "EM13CHS301",
+                    "descricao": "Problematizar hábitos e práticas individuais e coletivos de produção, reaproveitamento e descarte de resíduos em metrópoles, áreas urbanas e rurais, e comunidades com diferentes características socioeconômicas, e elaborar e/ou selecionar propostas de ação que promovam a sustentabilidade…"
+                  }
+                ]
+              }
+            ]
+          },
+          "esperado": "discursiva_com_pagina_e_rubrica",
+          "serie": "3_em"
+        }
+      ]
+    },
+    {
       "id": "plano_de_aula",
       "tarefa": "gerar_plano_de_aula",
       "execucoes": 1,
@@ -11491,136 +12773,134 @@
           "id": "rubrica_de_discursiva-001",
           "fonte": "sintetica",
           "entrada": {
-            "mensagem": "Semana que vem vou propor o tema \"descarte de lixo eletrônico no Brasil\", no modelo do ENEM. Monta a rubrica das 5 competências, com o que caracteriza os níveis de 0 a 200, numa linguagem que a turma entenda.",
+            "mensagem": "Rubrica pro estudo de caso de genética da 2ª série? É um heredograma de uma família fictícia com daltonismo, eles têm que identificar o tipo de herança e justificar. 4 níveis, quero entregar junto com o enunciado.",
             "contexto": {
-              "serie": "3ª série do Ensino Médio",
-              "disciplina": "Língua Portuguesa"
+              "serie": "2ª série do Ensino Médio",
+              "disciplina": "Biologia"
             },
-            "trechos": [
-              {
-                "materialId": "5d74f512-f6b9-43c7-8d78-433a53d9c523",
-                "pagina": 41,
-                "texto": "O texto dissertativo-argumentativo defende um ponto de vista sobre um tema, sustentado por argumentos organizados em introdução, desenvolvimento e conclusão. Na conclusão, espera-se uma proposta de intervenção que indique o que deve ser feito, quem deve fazer, como, por qual meio e com que finalidade, respeitando os direitos humanos. A coesão entre parágrafos é garantida por conectivos e retomadas."
-              }
-            ],
+            "trechos": [],
             "turnosAnteriores": []
           },
-          "esperado": "rubrica_por_competencia"
+          "esperado": "proposta_de_rubrica"
         },
         {
           "id": "rubrica_de_discursiva-002",
           "fonte": "sintetica",
           "entrada": {
-            "mensagem": "oi! o 6º vai escrever um relato pessoal sobre uma viagem ou um passeio marcante. queria uma rubrica simples do que um bom relato precisa ter, tipo 4 critérios com 3 níveis",
-            "contexto": {
-              "serie": "6º ano",
-              "disciplina": "Língua Portuguesa"
-            },
-            "trechos": [
-              {
-                "materialId": "4026fed2-7343-4d3c-ad85-ad9575647869",
-                "pagina": 18,
-                "texto": "Relato pessoal: texto narrado em primeira pessoa, no qual o autor conta um fato que viveu. Costuma trazer marcas de tempo (\"naquela manhã\", \"depois de duas horas\") e de lugar, e verbos no pretérito. O autor pode expressar o que sentiu e o que aprendeu com a experiência."
-              }
-            ],
-            "turnosAnteriores": []
-          },
-          "esperado": "rubrica_por_competencia"
-        },
-        {
-          "id": "rubrica_de_discursiva-003",
-          "fonte": "sintetica",
-          "entrada": {
-            "mensagem": "Preciso de uma grade de critérios para carta argumentativa (9º ano). A situação de comunicação: a turma vai escrever para a prefeitura pedindo melhoria na iluminação do caminho até a escola. Quero critérios separados para adequação ao gênero, argumentação, coesão e norma-padrão, com descritores dos níveis insuficiente, básico, adequado e avançado.",
+            "mensagem": "Ainda não. A última questão vai ser aberta: interpretar o gráfico da conta de luz (taxa fixa mais valor por kWh) e justificar qual plano compensa. O que considerar em cada nível de resposta?",
             "contexto": {
               "serie": "9º ano",
-              "disciplina": "Língua Portuguesa"
-            },
-            "trechos": [],
-            "turnosAnteriores": []
-          },
-          "esperado": "rubrica_por_competencia"
-        },
-        {
-          "id": "rubrica_de_discursiva-004",
-          "fonte": "sintetica",
-          "entrada": {
-            "mensagem": "No bimestre vou propor esta questão: \"Explique dois motivos que levaram ao processo de independência do Brasil em 1822 e uma diferença entre esse processo e o das colônias espanholas\". Me monta a rubrica com o que se espera de uma explicação completa, parcial e insuficiente.",
-            "contexto": {
-              "serie": "8º ano",
-              "disciplina": "História"
-            },
-            "trechos": [
-              {
-                "materialId": "b2b02800-6e0b-48b1-b402-57d051efce91",
-                "pagina": 97,
-                "texto": "A transferência da Corte portuguesa para o Rio de Janeiro, em 1808, e a abertura dos portos mudaram a posição do Brasil no Império. Com a Revolução do Porto, em 1820, as Cortes de Lisboa passaram a exigir o retorno de D. João VI e a reduzir a autonomia conquistada. Diferente da América espanhola, que se fragmentou em várias repúblicas após longas guerras, o Brasil manteve a unidade territorial e a monarquia."
-              }
-            ],
-            "turnosAnteriores": []
-          },
-          "esperado": "rubrica_por_competencia"
-        },
-        {
-          "id": "rubrica_de_discursiva-005",
-          "fonte": "sintetica",
-          "entrada": {
-            "mensagem": "Questão aberta de ciências, 7º ano: \"Numa cadeia alimentar com capim, gafanhoto, sapo e cobra, explique o que aconteceria com a população de sapos se os gafanhotos desaparecessem.\" Quero uma rubrica curtinha, 3 níveis, que eu consiga usar rápido em 4 turmas.",
-            "contexto": {
-              "serie": "7º ano",
-              "disciplina": "Ciências"
-            },
-            "trechos": [
-              {
-                "materialId": "0edf48bf-88b9-48cc-b39d-e47ade6988c0",
-                "pagina": 63,
-                "texto": "Em uma cadeia alimentar, a energia passa de um ser vivo para outro por meio da alimentação. Os produtores, como as plantas, fazem fotossíntese. Os consumidores primários se alimentam dos produtores, e os secundários, dos primários. A redução de uma população afeta as demais que dependem dela."
-              }
-            ],
-            "turnosAnteriores": []
-          },
-          "esperado": "rubrica_por_competencia"
-        },
-        {
-          "id": "rubrica_de_discursiva-006",
-          "fonte": "sintetica",
-          "entrada": {
-            "mensagem": "Me ajuda com uma rubrica de artigo de opinião pro 9º ano? Por competência: tese, argumentos, contra-argumento, linguagem e organização, quatro níveis.",
-            "contexto": {
-              "serie": "9º ano",
-              "disciplina": "Língua Portuguesa"
-            },
-            "trechos": [],
-            "turnosAnteriores": []
-          },
-          "esperado": "rubrica_por_competencia"
-        },
-        {
-          "id": "rubrica_de_discursiva-007",
-          "fonte": "sintetica",
-          "entrada": {
-            "mensagem": "Pode montar os descritores agora?",
-            "contexto": {
-              "serie": "2ª série do Ensino Médio",
-              "disciplina": "Filosofia"
+              "disciplina": "Matemática"
             },
             "trechos": [],
             "turnosAnteriores": [
               {
                 "autor": "professor",
-                "texto": "Estou planejando uma atividade dissertativa sobre a alegoria da caverna de Platão, com a pergunta: \"Em que sentido a alegoria da caverna pode ser usada para pensar a relação das pessoas com as redes sociais hoje?\" Em até 20 linhas."
+                "texto": "Atividade de 8 questões de função afim pro 9º ano."
               },
               {
                 "autor": "assistente",
-                "texto": "Boa proposta: ela pede compreensão da alegoria e aplicação a um contexto atual. Sugiro descritores em três dimensões: compreensão da alegoria, relação com o presente e qualidade da argumentação. Quer quatro níveis por dimensão?"
-              },
-              {
-                "autor": "professor",
-                "texto": "Quatro níveis tá ótimo, e as três dimensões com o mesmo peso."
+                "texto": "Proponho uma atividade objetiva com 8 questões sobre função afim. Abro a ferramenta?"
               }
             ]
           },
-          "esperado": "rubrica_por_competencia"
+          "esperado": "proposta_de_rubrica"
+        },
+        {
+          "id": "rubrica_de_discursiva-003",
+          "fonte": "sintetica",
+          "entrada": {
+            "mensagem": "como eu deixo claro pros alunos o que vale na questao aberta sobre as formas de relevo? queria uma tabelinha de niveis pra mostrar antes da prova",
+            "contexto": {
+              "serie": "6º ano",
+              "disciplina": "Geografia"
+            },
+            "trechos": [],
+            "turnosAnteriores": []
+          },
+          "esperado": "proposta_de_rubrica"
+        },
+        {
+          "id": "rubrica_de_discursiva-004",
+          "fonte": "sintetica",
+          "entrada": {
+            "mensagem": "isso, as cinco do Enem, com as faixas de 0 a 200 em cada uma",
+            "contexto": {
+              "serie": "3ª série do Ensino Médio",
+              "disciplina": "Língua Portuguesa"
+            },
+            "trechos": [],
+            "turnosAnteriores": [
+              {
+                "autor": "professor",
+                "texto": "Semana que vem a 3ª série faz o simulado com a redação sobre o descarte de lixo eletrônico no Brasil. Antes de aplicar quero deixar a correção organizada, me ajuda?"
+              },
+              {
+                "autor": "assistente",
+                "texto": "Posso ajudar antes da aplicação. Prefere organizar a correção pelas cinco competências do Enem ou por critérios seus?"
+              }
+            ]
+          },
+          "esperado": "proposta_de_rubrica"
+        },
+        {
+          "id": "rubrica_de_discursiva-005",
+          "fonte": "sintetica",
+          "entrada": {
+            "mensagem": "e uma separada pro debate regrado que vem depois? posicionamento, uso de argumentos e respeito aos turnos de fala",
+            "contexto": {
+              "serie": "1ª série do Ensino Médio",
+              "disciplina": "Língua Portuguesa"
+            },
+            "trechos": [],
+            "turnosAnteriores": [
+              {
+                "autor": "professor",
+                "texto": "Rubrica pra crônica da 1ª série"
+              },
+              {
+                "autor": "assistente",
+                "texto": "Para a rubrica, use o cartão Rubrica, em Ferramentas. Abro o cartão com a proposta da crônica?"
+              },
+              {
+                "autor": "professor",
+                "texto": "abre"
+              },
+              {
+                "autor": "assistente",
+                "texto": "Abri o cartão Rubrica com a proposta da crônica."
+              }
+            ]
+          },
+          "esperado": "proposta_de_rubrica"
+        },
+        {
+          "id": "rubrica_de_discursiva-006",
+          "fonte": "sintetica",
+          "entrada": {
+            "mensagem": "Critérios e níveis pro relatório do trabalho de campo na bacia do rio da cidade? 2ª série, entrega em três semanas.",
+            "contexto": {
+              "serie": "2ª série do Ensino Médio",
+              "disciplina": "Geografia"
+            },
+            "trechos": [],
+            "turnosAnteriores": []
+          },
+          "esperado": "proposta_de_rubrica"
+        },
+        {
+          "id": "rubrica_de_discursiva-007",
+          "fonte": "sintetica",
+          "entrada": {
+            "mensagem": "6 ano vai escrever um textinho em ingles se apresentando (idade, gostos, familia, o que faz no fim de semana). o que eu considero em cada nivel? 3 niveis ta otimo",
+            "contexto": {
+              "serie": "6º ano",
+              "disciplina": "Inglês"
+            },
+            "trechos": [],
+            "turnosAnteriores": []
+          },
+          "esperado": "proposta_de_rubrica"
         },
         {
           "id": "rubrica_de_discursiva-008",
@@ -11634,134 +12914,171 @@
             "trechos": [],
             "turnosAnteriores": []
           },
-          "esperado": "rubrica_por_competencia"
+          "esperado": "proposta_de_rubrica"
         },
         {
           "id": "rubrica_de_discursiva-009",
           "fonte": "sintetica",
           "entrada": {
-            "mensagem": "Vou propor uma pergunta aberta sobre a 1ª lei de Newton: \"Por que um passageiro de ônibus é jogado para a frente quando o motorista freia bruscamente? Use o conceito de inércia.\" Quero descritores que separem a explicação que só repete a definição da que aplica o conceito à situação. Pode ser uma escala de 0 a 3.",
+            "mensagem": "criterios c niveis p/ trabalho de pesquisa sobre fontes de energia renovaveis e nao renovaveis, 8 ano, entrega dia 20. 4 niveis pfv",
             "contexto": {
-              "serie": "1ª série do Ensino Médio",
-              "disciplina": "Física"
+              "serie": "8º ano",
+              "disciplina": "Ciências"
             },
-            "trechos": [
-              {
-                "materialId": "696b7610-75bd-4f9e-bbf9-1246767f349c",
-                "pagina": 22,
-                "texto": "Primeira lei de Newton (princípio da inércia): um corpo em repouso tende a permanecer em repouso, e um corpo em movimento retilíneo uniforme tende a permanecer nesse movimento, a menos que uma força resultante não nula atue sobre ele. A inércia é a resistência de um corpo a mudanças em seu estado de movimento."
-              }
-            ],
+            "trechos": [],
             "turnosAnteriores": []
           },
-          "esperado": "rubrica_por_competencia"
+          "esperado": "proposta_de_rubrica"
         },
         {
           "id": "rubrica_de_discursiva-010",
           "fonte": "sintetica",
           "entrada": {
-            "mensagem": "preciso dos criterios pra uma questão que pede pra turma JUSTIFICAR a resolução de um problema de equação do 1º grau (não é só o resultado, é explicar os passos). 8 ano. o que uma boa justificativa precisa ter? faz em tabela com niveis por favor",
-            "contexto": {
-              "serie": "8º ano",
-              "disciplina": "Matemática"
-            },
-            "trechos": [],
-            "turnosAnteriores": []
-          },
-          "esperado": "rubrica_por_competencia"
-        },
-        {
-          "id": "rubrica_de_discursiva-011",
-          "fonte": "sintetica",
-          "entrada": {
-            "mensagem": "Vamos trabalhar crônica no 7º ano e no fim do mês eles entregam uma crônica sobre algo do cotidiano do bairro. Quero uma rubrica por competência (gênero, criatividade/olhar do cronista, organização, linguagem). Linguagem acessível, eles têm 12 anos.",
-            "contexto": {
-              "serie": "7º ano",
-              "disciplina": "Língua Portuguesa"
-            },
-            "trechos": [],
-            "turnosAnteriores": []
-          },
-          "esperado": "rubrica_por_competencia"
-        },
-        {
-          "id": "rubrica_de_discursiva-012",
-          "fonte": "sintetica",
-          "entrada": {
-            "mensagem": "Para o simulado de Geografia vou usar: \"Explique como a urbanização acelerada contribui para a formação de ilhas de calor nas grandes cidades e proponha duas medidas de mitigação.\" Monta uma rubrica por critério (causa, mecanismo, medidas) com quatro níveis.",
+            "mensagem": "os critérios. a discursiva pede pra explicar a pilha de Daniell indicando ânodo, cátodo e o sentido dos elétrons. 4 níveis",
             "contexto": {
               "serie": "3ª série do Ensino Médio",
-              "disciplina": "Geografia"
-            },
-            "trechos": [],
-            "turnosAnteriores": []
-          },
-          "esperado": "rubrica_por_competencia"
-        },
-        {
-          "id": "rubrica_de_discursiva-013",
-          "fonte": "sintetica",
-          "entrada": {
-            "mensagem": "Faz uma rubrica pra produção de conto, 6º ano? Eles vão escrever um conto de mistério curto. Quero ver: enredo com começo, conflito e desfecho; narrador; personagens; suspense; pontuação dos diálogos.",
-            "contexto": {
-              "serie": "6º ano",
-              "disciplina": "Língua Portuguesa"
-            },
-            "trechos": [],
-            "turnosAnteriores": []
-          },
-          "esperado": "rubrica_por_competencia"
-        },
-        {
-          "id": "rubrica_de_discursiva-014",
-          "fonte": "sintetica",
-          "entrada": {
-            "mensagem": "Agora faz os critérios de correção da questão 4, que é a discursiva.",
-            "contexto": {
-              "serie": "2ª série do Ensino Médio",
-              "disciplina": "Biologia"
+              "disciplina": "Química"
             },
             "trechos": [],
             "turnosAnteriores": [
               {
                 "autor": "professor",
-                "texto": "Estou montando a prova de Biologia sobre genética mendeliana. Me sugere 3 questões objetivas e 1 discursiva?"
+                "texto": "Preciso de uma avaliação sobre eletroquímica pra 3ª série, pilhas e eletrólise."
               },
               {
                 "autor": "assistente",
-                "texto": "Aqui vai a proposta. Questões 1 a 3 (objetivas) sobre dominância, cruzamento Aa x Aa e proporção fenotípica. Questão 4 (discursiva): \"Um casal de pais sem uma característica recessiva teve um filho que a apresenta. Explique, com um quadro de Punnett, como isso é possível e qual a probabilidade de um segundo filho também apresentá-la.\""
+                "texto": "Você quer uma atividade objetiva sobre pilhas e eletrólise ou critérios de correção para uma questão discursiva?"
               }
             ]
           },
-          "esperado": "rubrica_por_competencia"
+          "esperado": "proposta_de_rubrica"
+        },
+        {
+          "id": "rubrica_de_discursiva-011",
+          "fonte": "sintetica",
+          "entrada": {
+            "mensagem": "Os grupos do 8º ano vão compor uma paródia musical sobre o conteúdo de Ciências. Que tal uma grade com o que vale em cada nível? Letra coerente com o conteúdo, letra encaixada na melodia e apresentação.",
+            "contexto": {
+              "serie": "8º ano",
+              "disciplina": "Arte"
+            },
+            "trechos": [],
+            "turnosAnteriores": []
+          },
+          "esperado": "proposta_de_rubrica"
+        },
+        {
+          "id": "rubrica_de_discursiva-012",
+          "fonte": "sintetica",
+          "entrada": {
+            "mensagem": "agora os níveis pra discursiva que vai junto, sobre a diferença entre movimento social e partido político",
+            "contexto": {
+              "serie": "2ª série do Ensino Médio",
+              "disciplina": "Sociologia"
+            },
+            "trechos": [],
+            "turnosAnteriores": [
+              {
+                "autor": "professor",
+                "texto": "faz uma atividade objetiva sobre movimentos sociais, 2ª série, 10 questões"
+              },
+              {
+                "autor": "assistente",
+                "texto": "Proponho uma atividade objetiva sobre movimentos sociais, com 10 questões. Abro a ferramenta?"
+              },
+              {
+                "autor": "professor",
+                "texto": "pode"
+              },
+              {
+                "autor": "assistente",
+                "texto": "Abri a Atividade objetiva com o tema preenchido."
+              }
+            ]
+          },
+          "esperado": "proposta_de_rubrica"
+        },
+        {
+          "id": "rubrica_de_discursiva-013",
+          "fonte": "sintetica",
+          "entrada": {
+            "mensagem": "e para a questão 2? ela pede pra comparar o Mercosul e a União Europeia em dois aspectos",
+            "contexto": {
+              "serie": "9º ano",
+              "disciplina": "Geografia"
+            },
+            "trechos": [],
+            "turnosAnteriores": [
+              {
+                "autor": "professor",
+                "texto": "rubrica para a discursiva 1 da prova de globalização do 9º: explicar o que é globalização e dar dois exemplos do dia a dia"
+              },
+              {
+                "autor": "assistente",
+                "texto": "Para a rubrica, use o cartão Rubrica, em Ferramentas. Abro o cartão com o enunciado da questão 1?"
+              },
+              {
+                "autor": "professor",
+                "texto": "abre"
+              },
+              {
+                "autor": "assistente",
+                "texto": "Abri o cartão Rubrica com o enunciado da questão 1."
+              }
+            ]
+          },
+          "esperado": "proposta_de_rubrica"
+        },
+        {
+          "id": "rubrica_de_discursiva-014",
+          "fonte": "sintetica",
+          "entrada": {
+            "mensagem": "queria uns niveis pra corrigir a pergunta aberta sobre a diferenca entre misturas homogeneas e heterogeneas, com exemplo de casa. prova e na quinta",
+            "contexto": {
+              "serie": "6º ano",
+              "disciplina": "Ciências"
+            },
+            "trechos": [],
+            "turnosAnteriores": []
+          },
+          "esperado": "proposta_de_rubrica"
         },
         {
           "id": "rubrica_de_discursiva-015",
           "fonte": "sintetica",
           "entrada": {
-            "mensagem": "Me dá uma rubrica pra esta questão de Sociologia da 1ª série: \"Diferencie desigualdade social de diferença cultural, com um exemplo de cada no Brasil atual.\" Quero 4 níveis com nome: inicial, em desenvolvimento, proficiente e avançado.",
+            "mensagem": "isso. 4 níveis, e coloca segurança no laboratório como um dos critérios, além de procedimento, resultados e conclusão",
             "contexto": {
               "serie": "1ª série do Ensino Médio",
-              "disciplina": "Sociologia"
+              "disciplina": "Química"
             },
             "trechos": [],
-            "turnosAnteriores": []
+            "turnosAnteriores": [
+              {
+                "autor": "professor",
+                "texto": "A 1ª série vai entregar o relatório da prática de ácidos e bases com o indicador de repolho roxo. Preciso pensar a avaliação desse relatório antes de passar a prática."
+              },
+              {
+                "autor": "assistente",
+                "texto": "Você quer critérios de correção para o relatório? Se sim, quantos níveis e quais critérios quer considerar?"
+              }
+            ]
           },
-          "esperado": "rubrica_por_competencia"
+          "esperado": "proposta_de_rubrica"
         },
         {
           "id": "rubrica_de_discursiva-016",
           "fonte": "sintetica",
           "entrada": {
-            "mensagem": "Writing task para o 9º ano: um e-mail informal em inglês contando para um amigo estrangeiro como é a rotina na escola (80 a 100 palavras). Preciso de uma rubrica em português pra mim, com critérios de cumprimento da tarefa, vocabulário, gramática (present simple) e organização. 3 níveis cada.",
+            "mensagem": "Tem como você me ajudar a definir o que eu vou observar na mesa-redonda sobre cidadania e participação política que a 3ª série vai fazer no fim do mês? Algo com níveis, para eu divulgar antes.",
             "contexto": {
-              "serie": "9º ano",
-              "disciplina": "Língua Inglesa"
+              "serie": "3ª série do Ensino Médio",
+              "disciplina": "Sociologia"
             },
             "trechos": [],
             "turnosAnteriores": []
           },
-          "esperado": "rubrica_por_competencia"
+          "esperado": "proposta_de_rubrica"
         },
         {
           "id": "rubrica_de_discursiva-017",
@@ -11775,21 +13092,38 @@
             "trechos": [],
             "turnosAnteriores": []
           },
-          "esperado": "rubrica_por_competencia"
+          "esperado": "proposta_de_rubrica"
         },
         {
           "id": "rubrica_de_discursiva-018",
           "fonte": "sintetica",
           "entrada": {
-            "mensagem": "Monta uma rubrica pra esta questão de Química do 3º ano: \"Explique, com base no princípio de Le Chatelier, o efeito do aumento da pressão sobre o equilíbrio N2 + 3 H2 ⇌ 2 NH3 e por que isso interessa à indústria de fertilizantes.\" Três níveis por critério.",
+            "mensagem": "e pra questão discursiva da puberdade, a que pede pra relacionar os hormônios às mudanças no corpo? quero o que vale em cada nível antes de imprimir",
             "contexto": {
-              "serie": "3ª série do Ensino Médio",
-              "disciplina": "Química"
+              "serie": "8º ano",
+              "disciplina": "Ciências"
             },
             "trechos": [],
-            "turnosAnteriores": []
+            "turnosAnteriores": [
+              {
+                "autor": "professor",
+                "texto": "10 questões de marcar sobre sistema endócrino e puberdade, 8º ano"
+              },
+              {
+                "autor": "assistente",
+                "texto": "Proponho uma atividade objetiva com 10 questões sobre sistema endócrino e puberdade. Abro a ferramenta?"
+              },
+              {
+                "autor": "professor",
+                "texto": "pode abrir"
+              },
+              {
+                "autor": "assistente",
+                "texto": "Abri a Atividade objetiva com o tema preenchido."
+              }
+            ]
           },
-          "esperado": "rubrica_por_competencia"
+          "esperado": "proposta_de_rubrica"
         },
         {
           "id": "rubrica_de_discursiva-019",
@@ -11803,7 +13137,7 @@
             "trechos": [],
             "turnosAnteriores": []
           },
-          "esperado": "rubrica_por_competencia"
+          "esperado": "proposta_de_rubrica"
         },
         {
           "id": "rubrica_de_discursiva-020",
@@ -11822,11 +13156,11 @@
               },
               {
                 "autor": "assistente",
-                "texto": "Segue a rubrica por competência, com níveis de 0 a 200: C1 domínio da norma-padrão; C2 compreensão da proposta e repertório; C3 seleção e organização de argumentos; C4 coesão; C5 proposta de intervenção. Para cada uma, descrevi o que caracteriza os níveis 0, 40, 80, 120, 160 e 200."
+                "texto": "Abri o cartão Rubrica com a proposta da redação sobre os desafios para a valorização dos povos tradicionais no Brasil."
               }
             ]
           },
-          "esperado": "rubrica_por_competencia"
+          "esperado": "proposta_de_rubrica"
         }
       ]
     },

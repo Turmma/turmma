@@ -17,7 +17,7 @@ Ao lado deste relatório está o `resultado.json` do mesmo formato que `tools/ia
 `sintetico`. A classificação do material vai marcada no perfil `rapido`, o que o catálogo de tarefas diz hoje. A guarda de `MODELOS_APROVADOS`
 (`problemasDaCadeiaDeAprovacao`) confere a cadeia inteira também para esta entrada: o `sha256` abaixo é o do arquivo, e editar o `resultado.json` sem refazer este relatório quebra o teste.
 
-sha256 do `resultado.json`: `a8d7f24363e153ab33ef7dfef855a1f010040e9f101fa0612f2169583f9cc439`
+sha256 do `resultado.json`: `d75e83e315315102c71412fc891a123740409e46116ddfd3e5d3c964a7b0c6a8`
 
 ## Limites desta medida
 

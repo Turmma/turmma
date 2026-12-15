@@ -424,12 +424,15 @@ export {
   atribuiNotaOuConceito,
   conversaPedeJulgamentoDeTextoDeAluno,
   enunciadoPedeJuizo,
+  FALA_DE_RUBRICA_NA_CONVERSA,
   assistenteInputSchema,
   propostaDoAssistenteSchema,
   assistenteOutputSchema,
   pedeJulgamentoDeTextoDeAluno,
   proporFerramenta,
+  RECUSA_COM_O_CARTAO,
   RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO,
+  RECUSA_QUE_APONTA_O_CARTAO,
   turnosQuePodemIrAoModelo,
 } from './ia/tasks/propor-ferramenta.js'
 export type { AssistenteInput, PropostaDoAssistente, AssistenteOutput } from './ia/tasks/propor-ferramenta.js'

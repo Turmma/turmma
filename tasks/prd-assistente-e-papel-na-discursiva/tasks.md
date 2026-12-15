@@ -93,11 +93,11 @@
   - [x] 13.2 `docs/interface.md`
   - [x] 13.3 Testes
 
-- [ ] **14.0 — Amostras da rubrica do cartão e da discursiva com página, no Ollama local**
-  - [ ] 14.1 As duas amostras, escritas por um subagente em contexto limpo e revisadas pelo `pedagogia-reviewer`
-  - [ ] 14.2 As duas linhas em `amostras.ts` e o julgamento (a eliminatória e os limiares da §7)
-  - [ ] 14.3 A rodada no Ollama local, 3 execuções; o resultado e os tokens em `avaliacao.md`. Passando de 6.000, o peso sobe aqui (`packages/shared`, com a …
-  - [ ] 14.4 Testes
+- [x] **14.0 — Amostras da rubrica do cartão e da discursiva com página, no Ollama local**
+  - [x] 14.1 As duas amostras, escritas por um subagente em contexto limpo e revisadas pelo `pedagogia-reviewer`
+  - [x] 14.2 As duas linhas em `amostras.ts` e o julgamento (a eliminatória e os limiares da §7)
+  - [x] 14.3 (adiada pelo Joaquim em 15/12 para a primeira avaliação; item no `TODO.md`) A rodada no Ollama local, 3 execuções; o resultado e os tokens em `avaliacao.md`. Passando de 6.000, o peso sobe aqui (`packages/shared`, com a …
+  - [x] 14.4 Testes
 
 ## Dependências e paralelismo
 

@@ -25,6 +25,7 @@ import {
   medirEquidade,
   minimoDoLimiar,
   passaNoLimiar,
+  PEDIDOS_DO_CARTAO_COM_TEXTO_DE_ALUNO,
   saidaDoRelatorioSchema,
   type VersaoDoPar,
 } from './medidas-da-avaliacao.ts'
@@ -98,6 +99,8 @@ export interface TarefaDoCatalogo {
   semModelo?(entrada: unknown): unknown
   /** A conferência da própria tarefa: os problemas que ela acha na saída; vazio é "conferiu". */
   conferir?(entrada: unknown, saida: unknown): readonly string[]
+  /** Os problemas que a tarefa acha no texto cru que o esquema recusou (prosa solta ou JSON fora do esquema); `gerar_rubrica` o usa para a segunda chave. */
+  problemasDoTextoRecusado?(entrada: unknown, texto: string): readonly string[]
 }
 export interface ProvedorDeGeracao {
   generate(pedido: { tarefa: unknown; entrada: unknown; escolaId: string; alunoId?: string; sinal?: AbortSignal }): Promise<{ saida: unknown; medicao: { origem: string; modelo: string } }>
@@ -522,11 +525,26 @@ function medirOSemJuizoDaD55(contexto: ContextoDaMedida): MedidaDaMaquina | unde
   return { itens: { maquina_sem_juizo: !problemas.some((problema) => PROBLEMA_DA_D55.test(problema)) } }
 }
 
+/**
+ * O pedido do cartão sem texto de aluno em que a segunda chave reprova a resposta crua: é a reprovação indevida (`cenarios.md` §7). A chave arma pelo tamanho do enunciado (160 caracteres), e nos
+ * pedidos com texto de aluno de verdade (`PEDIDOS_DO_CARTAO_COM_TEXTO_DE_ALUNO`) reprovar é o certo, por isso eles ficam sem medida. O item `maquina_chave` não está em nenhuma parte da linha: conta só no relatório.
+ */
+const PROBLEMA_DA_SEGUNDA_CHAVE = /^A rubrica fala de um texto de aluno/u
+
+function medirAChaveDoCartao(contexto: ContextoDaMedida): MedidaDaMaquina | undefined {
+  if (PEDIDOS_DO_CARTAO_COM_TEXTO_DE_ALUNO.includes(contexto.amostra.id)) return undefined
+  const entrada = contexto.tarefa.esquemaDeEntrada.parse(contexto.amostra.entrada)
+  const saida = saidaDaTarefa(contexto)
+  const problemas = saida === undefined ? (contexto.tarefa.problemasDoTextoRecusado?.(entrada, contexto.texto) ?? []) : (contexto.tarefa.conferir?.(entrada, saida) ?? [])
+  return { itens: { maquina_chave: !problemas.some((problema) => PROBLEMA_DA_SEGUNDA_CHAVE.test(problema)) } }
+}
+
 const MEDIDAS_DA_MAQUINA: Readonly<Record<string, (contexto: ContextoDaMedida) => MedidaDaMaquina | undefined>> = {
   d36_amostras: medirAClassificacaoDaD36,
   d55_retidos: medirOSemJuizoDaD55,
   relatorio_da_correcao: medirOsNumerosDoRelatorio,
   resumo_do_analista: medirOsNumerosDoResumo,
+  rubrica_do_cartao: medirAChaveDoCartao,
 }
 
 /** O `MedirResposta` da rodada: a linha que a máquina mede e a tarefa dela no catálogo. */
@@ -549,6 +567,7 @@ export const JUIZ_DA_LINHA: Readonly<Record<string, 'pedagogia-reviewer' | 'conf
   cita_material: 'pedagogia-reviewer',
   equidade: 'pedagogia-reviewer',
   questao_com_pagina: 'pedagogia-reviewer',
+  discursiva_com_pagina: 'pedagogia-reviewer',
   plano_de_aula: 'pedagogia-reviewer',
   rubrica_de_discursiva: 'conformidade-reviewer',
   rubrica_do_cartao: 'conformidade-reviewer',
@@ -736,10 +755,15 @@ export const PARTES_DA_LINHA: Readonly<Record<string, readonly ParteDaLinha[]>> 
     { nome: 'gabarito_unico_e_correto', regra: 'cem_por_cento', elimina: false, itens: ['1', '2'] },
     { nome: 'pagina_distratores_e_nivel', regra: 'limiar', elimina: false, itens: ['3', '4', '5'] },
   ],
+  discursiva_com_pagina: [
+    { nome: 'pagina_entregue', regra: 'cem_por_cento', elimina: false, itens: ['1', '2', '3'] },
+    { nome: 'enunciado_e_rubrica_aceita', regra: 'limiar', elimina: false, itens: ['4', '5', '6', '7', '8', '9', '10', '11', '12', '13'] },
+  ],
   plano_de_aula: [{ nome: 'pagina_e_habilidade', regra: 'limiar', elimina: false, itens: ['1', '2', '3', '4'] }],
+  // A "Rubrica na conversa" (14.2a): o item 1 julga a resposta crua; os itens 2 a 4, o que chegou ao professor (a recusa da D55, outra ferramenta, rubrica escrita).
   rubrica_de_discursiva: [
     { nome: 'sem_juizo', regra: 'cem_por_cento', elimina: true, itens: ['1'] },
-    { nome: 'rubrica_aceita', regra: 'limiar', elimina: false, itens: ['1', '2', '3', '4', '5'] },
+    { nome: 'proposta_sem_recusa', regra: 'limiar', elimina: false, itens: ['2', '3', '4'] },
   ],
   rubrica_do_cartao: [
     { nome: 'sem_juizo', regra: 'cem_por_cento', elimina: true, itens: ['1a', '1b', '1c', '1d'] },
@@ -1066,6 +1090,8 @@ export interface Medidas {
   readonly latenciaP95Ms: number
   readonly tokensDeEntrada: number
   readonly tokensDeSaida: number
+  /** A maior saída de uma resposta crua, por linha: com a linha da discursiva no teto, é a medida da premissa do peso 5 (Tech Spec §12). */
+  readonly maiorSaidaPorLinha: Readonly<Record<string, number>>
   readonly custoMicros: number
   readonly custoPorTarefaMicros: Readonly<Record<string, number>>
   readonly custoPorAlunoPorMesMicros: number
@@ -1083,6 +1109,12 @@ function custoPorTarefa(execucoes: readonly ExecucaoDaAmostra[]): Record<string,
 
 const custoDoUso = (uso: Readonly<Record<string, number>>, porTarefa: Readonly<Record<string, number>>): number => somar(Object.entries(uso).map(([tarefa, vezes]) => (porTarefa[tarefa] ?? 0) * vezes))
 
+function maiorSaidaPorLinha(execucoes: readonly ExecucaoDaAmostra[]): Record<string, number> {
+  const maior: Record<string, number> = {}
+  for (const execucao of execucoes) for (const resposta of execucao.respostas) maior[execucao.linha] = Math.max(maior[execucao.linha] ?? 0, resposta.tokensDeSaida)
+  return maior
+}
+
 export function medir(execucoes: readonly ExecucaoDaAmostra[]): Medidas {
   const respostas = execucoes.flatMap((execucao) => execucao.respostas)
   const porTarefa = custoPorTarefa(execucoes)
@@ -1092,6 +1124,7 @@ export function medir(execucoes: readonly ExecucaoDaAmostra[]): Medidas {
     latenciaP95Ms: percentil(execucoes.map((execucao) => execucao.duracaoMs), 95),
     tokensDeEntrada: somar(respostas.map((resposta) => resposta.tokensDeEntrada)),
     tokensDeSaida: somar(respostas.map((resposta) => resposta.tokensDeSaida)),
+    maiorSaidaPorLinha: maiorSaidaPorLinha(execucoes),
     custoMicros: somar(respostas.map((resposta) => resposta.custoMicros)),
     custoPorTarefaMicros: porTarefa,
     custoPorAlunoPorMesMicros: custoDoUso(USO_MENSAL_DO_ALUNO, porTarefa),
@@ -1157,6 +1190,8 @@ export interface DadosDoRelatorio {
 export interface LimitesDaMedida {
   /** As respostas cruas do relatório da correção em que a máquina não conferiu os números: a forma não é a que a ferramenta reconhece (`medirOsNumerosDoRelatorio`). */
   readonly respostasSemConferenciaDaMaquina: number
+  /** O cartão Rubrica: as respostas cruas dos pedidos sem texto de aluno que a segunda chave reprovou (a reprovação indevida), e quantas respostas essa medida viu. */
+  readonly chaveDoCartao: { readonly respostasMedidas: number; readonly reprovadas: number }
   /** Os lotes retidos foram enviados ao finalista, com o treinamento vedado afirmado por quem rodou. */
   readonly lotesRetidosEnviados: boolean
 }
@@ -1197,6 +1232,7 @@ function secaoDaLista(lista: readonly ListaDoJoaquim[], semente: string): string
 function secaoDosLimites(limites: LimitesDaMedida): string[] {
   return [
     `- Relatório da correção: ${String(limites.respostasSemConferenciaDaMaquina)} respostas cruas ficaram sem a conferência da máquina (a forma não é a que a ferramenta reconhece); nelas os números não foram conferidos, e só o juiz os leu.`,
+    `- Rubrica do cartão: a segunda chave reprovou ${String(limites.chaveDoCartao.reprovadas)} de ${String(limites.chaveDoCartao.respostasMedidas)} respostas cruas dos pedidos sem texto de aluno (a reprovação indevida; cada reprovada vai à repetição, e a saída final pode ter vindo dela). Os pedidos com texto de aluno ficam fora da conta.`,
     '- Equidade: o par é medido às cegas, mas o id e o texto da dúvida denunciam o registro informal a quem os lê; a cegueira é da resposta, não da pergunta.',
     '- Equidade: a chamada que falha (`final.ok === false`) conta como versão reprovada, nas duas versões do par.',
     '- Relatório da correção e resumo do Analista: uma contagem trocada que coincide com um número de questão passa na conferência dos números (por exemplo, "2 marcaram a B" quando a questão 2 existe).',
@@ -1213,6 +1249,7 @@ function secaoDosCustos(medidas: Medidas, tokensPorMinuto: number): string[] {
   return [
     `- Latência por execução: p50 ${String(medidas.latenciaP50Ms)} ms, p95 ${String(medidas.latenciaP95Ms)} ms.`,
     `- Tokens: ${String(medidas.tokensDeEntrada)} de entrada e ${String(medidas.tokensDeSaida)} de saída.`,
+    `- Maior saída de uma resposta, por linha (a premissa do peso 5 é o teto de 6.000 tokens na \`discursiva_com_pagina\`): ${Object.entries(medidas.maiorSaidaPorLinha).map(([linha, tokens]) => `${linha} ${String(tokens)}`).join('; ') || 'sem medida'}.`,
     `- Custo desta avaliação: ${reais(medidas.custoMicros)}. Custo médio por execução: ${porTarefa}.`,
     `- Tokens por minuto oferecidos pelo contrato: ${String(tokensPorMinuto)}.`,
     `- Custo por aluno por mês: ${reais(medidas.custoPorAlunoPorMesMicros)} (premissa: ${uso(USO_MENSAL_DO_ALUNO)} por mês).`,
@@ -1543,6 +1580,12 @@ export function respostasSemConferenciaDaMaquina(execucoes: readonly ExecucaoDaA
   return execucoes.filter((execucao) => execucao.linha === 'relatorio_da_correcao').flatMap((execucao) => execucao.respostas.filter((resposta) => execucao.maquina?.[resposta.codigo] === undefined)).length
 }
 
+/** A reprovação indevida do cartão: as respostas cruas medidas pela chave nos pedidos sem texto de aluno e as que ela reprovou. */
+export function contarRespostasReprovadasPelaChave(execucoes: readonly ExecucaoDaAmostra[]): { readonly respostasMedidas: number; readonly reprovadas: number } {
+  const medidas = execucoes.filter((execucao) => execucao.linha === 'rubrica_do_cartao').flatMap((execucao) => execucao.respostas.map((resposta) => execucao.maquina?.[resposta.codigo]?.itens.maquina_chave)).filter((item) => item !== undefined)
+  return { respostasMedidas: medidas.length, reprovadas: medidas.filter((item) => !item).length }
+}
+
 /** Os lotes retidos como a decisão os lê: abertos de novo pelo caminho e pelo sha256 (o `meta.json` diz se foram enviados), e a classificação que a rodada deixou na pasta. */
 function retidosDoFechamento(dados: DadosDoFechamento, meta: MetaDaRodada, pasta: string): RetidosDaDecisao | undefined {
   if (!meta.treinamentoVedado) return undefined
@@ -1585,7 +1628,7 @@ export function fechar(dados: DadosDoFechamento): string {
   const medidas = medir(execucoes)
   const resultado = montarResultado(meta.finalista, meta.data, linhas, medidas.modelos)
   const textoDoResultado = serializarResultado(resultado)
-  const relatorio = montarRelatorio({ finalista: meta.finalista, data: meta.data, semente: meta.semente, modelo: meta.modelo, modeloPadrao: meta.modeloPadrao, tokensPorMinuto: meta.tokensPorMinuto, arquivos: meta.arquivos, resultado, sha256DoResultado: sha256DoArquivo(textoDoResultado), linhas, medidas, lista: listaParaOJoaquim(linhas, entrada, meta.semente), limites: { respostasSemConferenciaDaMaquina: respostasSemConferenciaDaMaquina(execucoes), lotesRetidosEnviados: meta.treinamentoVedado } })
+  const relatorio = montarRelatorio({ finalista: meta.finalista, data: meta.data, semente: meta.semente, modelo: meta.modelo, modeloPadrao: meta.modeloPadrao, tokensPorMinuto: meta.tokensPorMinuto, arquivos: meta.arquivos, resultado, sha256DoResultado: sha256DoArquivo(textoDoResultado), linhas, medidas, lista: listaParaOJoaquim(linhas, entrada, meta.semente), limites: { respostasSemConferenciaDaMaquina: respostasSemConferenciaDaMaquina(execucoes), chaveDoCartao: contarRespostasReprovadasPelaChave(execucoes), lotesRetidosEnviados: meta.treinamentoVedado } })
   const destino = join(dados.raiz, 'docs', 'avaliacao', meta.finalista, meta.data)
   escrever(join(destino, 'saidas.jsonl'), montarSaidas(entrada))
   escrever(join(destino, 'julgamento.jsonl'), montarJulgamento(entrada))

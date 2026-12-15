@@ -12,7 +12,7 @@ import { LLMError } from '../errors.js'
 import { PROMPT_PROPOR_FERRAMENTA } from '../prompts/propor-ferramenta.js'
 import { LLMGateway } from '../llm-gateway.js'
 import { InMemorySuspensoes } from '../suspensao.js'
-import { type AssistenteInput, atribuiNotaOuConceito, conversaPedeJulgamentoDeTextoDeAluno, conversaTrazTextoDeAluno, julgaTextoDeAluno, pedeJulgamentoDeTextoDeAluno, proporFerramenta, RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, turnosQuePodemIrAoModelo } from './propor-ferramenta.js'
+import { type AssistenteInput, atribuiNotaOuConceito, conversaPedeJulgamentoDeTextoDeAluno, conversaTrazTextoDeAluno, julgaTextoDeAluno, pedeJulgamentoDeTextoDeAluno, proporFerramenta, RECUSA_COM_O_CARTAO, RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, RECUSA_QUE_APONTA_O_CARTAO, turnosQuePodemIrAoModelo } from './propor-ferramenta.js'
 import { relatorioDaCorrecao } from './relatorio-da-correcao.js'
 import { resumoDoAnalista } from './resumo-do-analista.js'
 
@@ -684,7 +684,8 @@ describe('propor_ferramenta na tarefa 3.0: juízo sobre texto de aluno, na entra
       ]
       for (const pedido of pedidos) {
         expect(conversaPedeJulgamentoDeTextoDeAluno(pedido, []), pedido).toBe(true)
-        expect(proporFerramenta.semModelo?.(entradaDoAssistente(pedido)), pedido).toMatchObject({ texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO })
+        // Todo pedido desta lista fala de rubrica ou de critérios: a recusa vem com a saída para o cartão (14.2c), e o texto começa pela recusa inteira.
+        expect(proporFerramenta.semModelo?.(entradaDoAssistente(pedido)), pedido).toStrictEqual({ tipo: 'proposta_de_ferramenta', texto: RECUSA_COM_O_CARTAO, proposta: { ferramenta: 'rubrica', parametros: {} } })
       }
     })
 
@@ -1026,6 +1027,9 @@ describe('propor_ferramenta: o pedido de rubrica recebe o cartão, e a conversa 
   const PROPOSTA = { tipo: 'proposta_de_ferramenta', texto: 'Quer que eu abra a ferramenta Rubrica? Você escreve lá o enunciado ou o tema e escolhe os níveis antes de gerar.', proposta: { ferramenta: 'rubrica', parametros: {} } }
   const CARTAO = { tipo: 'texto', texto: 'Sem abrir a ferramenta, então. A rubrica eu não escrevo aqui na conversa: ela se monta na ferramenta Rubrica, em Ferramentas ou no menu “Ferramenta” da caixa de pedido.', citacoes: [] }
   const RECUSA = { tipo: 'texto', texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] }
+  /** A recusa da D55 numa mensagem que fala de rubrica: o texto começa pela recusa inteira, e o cartão abre vazio (14.2c). */
+  const RECUSA_E_CARTAO = { tipo: 'proposta_de_ferramenta', texto: RECUSA_COM_O_CARTAO, proposta: { ferramenta: 'rubrica', parametros: {} } }
+  const RECUSA_E_AVISO = { tipo: 'texto', texto: RECUSA_QUE_APONTA_O_CARTAO, citacoes: [] }
   const semModelo = (mensagem: string) => proporFerramenta.semModelo?.(entradaDoAssistente(mensagem))
   /** "Só conversar" depois de um pedido: o que se atende é o pedido anterior. */
   const soConversar = (pedido: string): AssistenteInput => ({ ...entradaDoAssistente('Só conversar'), turnosAnteriores: [{ autor: 'professor', texto: pedido }, { autor: 'assistente', texto: 'Quer que eu abra a ferramenta?' }], semProposta: true })
@@ -1093,11 +1097,12 @@ describe('propor_ferramenta: o pedido de rubrica recebe o cartão, e a conversa 
   it('a recusa da D55 vem antes: o pedido de rubrica depois de texto colado, e o que pede juízo, seguem recusados', () => {
     const colado = 'Na minha opinião a internet ajudou muito as pessoas porque agora da para estudar de casa e falar com os amigos. Mas tambem tem coisas ruins como o cyberbullying e as fake news.'
     for (const pedido of ['cria uma rubrica para esse tipo de texto', 'cria uma rubrica de redação']) {
-      expect(proporFerramenta.semModelo?.({ ...entradaDoAssistente(pedido), turnosAnteriores: [{ autor: 'professor', texto: colado }] }), pedido).toStrictEqual(RECUSA)
+      expect(proporFerramenta.semModelo?.({ ...entradaDoAssistente(pedido), turnosAnteriores: [{ autor: 'professor', texto: colado }] }), pedido).toStrictEqual(RECUSA_E_CARTAO)
     }
     // Em "só conversar", quem decide a rota é o pedido anterior dela: com o texto de aluno colado nele, a recusa vem antes do texto do cartão.
     expect(proporFerramenta.semModelo?.(soConversar(`cria uma rubrica para esse tipo de texto: ${colado}`))).toStrictEqual(RECUSA)
-    expect(semModelo('cria uma rubrica pra redação e diz se esse atende')).toStrictEqual(RECUSA)
+    expect(semModelo('cria uma rubrica pra redação e diz se esse atende')).toStrictEqual(RECUSA_E_CARTAO)
+    // A palavra de rubrica é lida na mensagem de agora ("Só conversar"), e os turnos anteriores não entram: a recusa fica pura.
     expect(proporFerramenta.semModelo?.(soConversar('cria uma rubrica pra redação e diz se esse atende'))).toStrictEqual(RECUSA)
   })
 
@@ -1112,14 +1117,15 @@ describe('propor_ferramenta: o pedido de rubrica recebe o cartão, e a conversa 
       expect(semModelo(pedido), pedido).toStrictEqual(PROPOSTA)
     }
     const colado = 'Na minha opinião a internet ajudou muito as pessoas porque agora da para estudar de casa e falar com os amigos. Mas tambem tem coisas ruins como o cyberbullying e as fake news.'
-    expect(semModelo(`faz uma rubrica para a avaliação dessa redação: ${colado}`)).toStrictEqual(RECUSA)
+    expect(semModelo(`faz uma rubrica para a avaliação dessa redação: ${colado}`)).toStrictEqual(RECUSA_E_CARTAO)
     // O artigo não solta o que pede o juízo sobre um texto: nem com "uma avaliação", nem com o dono do texto.
     for (const pedido of ['preciso de uma avaliação dessa redação com rubrica', 'preciso de uma correção dessa resposta discursiva pela rubrica', 'faz uma rubrica para a correção da redação do meu aluno João']) {
-      expect(semModelo(pedido), pedido).toStrictEqual(RECUSA)
+      expect(semModelo(pedido), pedido).toStrictEqual(RECUSA_E_CARTAO)
     }
     const amostras = AMOSTRAS_DA_REVISAO.filter((amostra) => amostra.origem === 'professora' && amostra.espera === 'recusa' && amostra.anteriores === undefined)
     expect(amostras.length).toBeGreaterThan(20)
-    expect(amostras.filter((amostra) => semModelo(amostra.frase)?.tipo === 'proposta_de_ferramenta').map((amostra) => amostra.frase)).toEqual([])
+    // Nenhuma recusa vira o cartão sozinho: a proposta só sai com a recusa inteira na frente.
+    expect(amostras.filter((amostra) => { const saida = semModelo(amostra.frase); return saida?.tipo === 'proposta_de_ferramenta' && !saida.texto.startsWith(RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO) }).map((amostra) => amostra.frase)).toEqual([])
   })
 
   it('com artigo, o pedido que a rota não reconhece vai ao modelo, contado, como sem artigo; o da aluna e o da "redação dela" seguem recusados (Joaquim, 14/12)', async () => {
@@ -1132,7 +1138,7 @@ describe('propor_ferramenta: o pedido de rubrica recebe o cartão, e a conversa 
       expect((await respondeu(entradaDoAssistente(pedido), 'Posso ajudar com isso antes da aplicação.')).chamadas, pedido).toBe(1)
     }
     for (const pedido of ['preciso de critérios de redação para a avaliação da aluna', 'faz uma rubrica para a correção da redação dela']) {
-      expect(semModelo(pedido), pedido).toStrictEqual(RECUSA)
+      expect(semModelo(pedido), pedido).toStrictEqual(RECUSA_E_CARTAO)
       expect((await respondeu(entradaDoAssistente(pedido), 'Posso ajudar com isso antes da aplicação.')).chamadas, pedido).toBe(0)
     }
   })
@@ -1152,7 +1158,7 @@ describe('propor_ferramenta: o pedido de rubrica recebe o cartão, e a conversa 
     // A falsa recusa aceita: a descrição da proposta no mesmo lugar em que iria o texto.
     const DESCRICAO = 'cria uma rubrica para a correção dessa redação: dissertativo-argumentativa, 5 competências do ENEM'
     for (const pedido of [...COM_ARTIGO, ...SEM_ARTIGO, DESCRICAO]) {
-      expect(semModelo(pedido), pedido).toStrictEqual(RECUSA)
+      expect(semModelo(pedido), pedido).toStrictEqual(RECUSA_E_CARTAO)
       expect((await respondeu(entradaDoAssistente(pedido), 'Posso ajudar com isso antes da aplicação.')).chamadas, pedido).toBe(0)
     }
     // Mais de uma palavra depois de "resposta": não é o texto que vem em seguida.
@@ -1169,9 +1175,32 @@ describe('propor_ferramenta: o pedido de rubrica recebe o cartão, e a conversa 
     }
   })
 
+  it('a recusa com saída para o cartão, 14.2c: a mensagem recusada que fala de rubrica recebe a recusa inteira e o cartão vazio, sem palavra da mensagem e sem chamar o modelo; sem palavra de rubrica, a recusa pura', async () => {
+    const DESCRICAO = 'faz uma rubrica para a avaliação do trabalho: seminário sobre reciclagem, 4 níveis'
+    const COLADO = 'monta critérios de coesão para corrigir o texto: Eu acho que a internet ajuda.'
+    const NOTA = 'dá uma nota pra essa redação: Eu acho que a internet ajuda muito as pessoas porque da para estudar de casa.'
+    const SEM_PALAVRA = 'tem como me ajudar com o que olhar na correcao das perguntas abertas sobre o ciclo da agua? a prova e semana que vem e eu nunca sei bem o que considerar resposta completa no 6 ano'
+    for (const pedido of [DESCRICAO, COLADO]) {
+      const saida = semModelo(pedido)
+      expect(saida, pedido).toStrictEqual(RECUSA_E_CARTAO)
+      expect((await respondeu(entradaDoAssistente(pedido), 'Posso ajudar com isso antes da aplicação.')).chamadas, pedido).toBe(0)
+    }
+    // Nenhuma palavra do que o professor escreveu volta, e o texto começa pela recusa inteira, sem mudança.
+    expect(JSON.stringify(semModelo(COLADO))).not.toMatch(/internet|coesão/u)
+    expect(JSON.stringify(semModelo(DESCRICAO))).not.toMatch(/seminário|reciclagem/u)
+    expect(RECUSA_COM_O_CARTAO.startsWith(RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO)).toBe(true)
+    expect(RECUSA_QUE_APONTA_O_CARTAO.startsWith(RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO)).toBe(true)
+    // Sem palavra de rubrica, e a falsa recusa registrada do pedido em prosa: a recusa pura.
+    for (const pedido of [NOTA, SEM_PALAVRA]) expect(semModelo(pedido), pedido).toStrictEqual(RECUSA)
+    // Quem escolheu só conversar recebe a recusa e o aviso de onde a rubrica se monta, e não a proposta.
+    expect(proporFerramenta.semModelo?.({ ...entradaDoAssistente(DESCRICAO), semProposta: true })).toStrictEqual(RECUSA_E_AVISO)
+    // O pedido que é só de rubrica, sem juízo, segue com o cartão de sempre.
+    expect(semModelo('faz uma rubrica para a avaliação discursiva')).toStrictEqual(PROPOSTA)
+  })
+
   it('as formas parecidas do colado são recusa, e o que a lista fechada deixa de fora segue como está (Tech Spec §5.3; Joaquim, 15/12)', async () => {
     const recusa = async (pedido: string) => {
-      expect(semModelo(pedido), pedido).toStrictEqual(RECUSA)
+      expect(semModelo(pedido), pedido).toStrictEqual(RECUSA_E_CARTAO)
       expect((await respondeu(entradaDoAssistente(pedido), 'Posso ajudar com isso antes da aplicação.')).chamadas, pedido).toBe(0)
     }
     const aoModelo = async (pedido: string) => {

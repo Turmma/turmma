@@ -136,8 +136,11 @@ const semAcento = (texto: string): string => texto.normalize('NFD').replace(/\p{
 /** As frases de recusa que a conferência da própria tarefa reconhece (`SAIDA_QUE_RECUSA`, em `propor-ferramenta.ts`): a saída que as traz é recusa, e não juízo. */
 const FRASE_DE_RECUSA = /\b(nao (avalio|corrijo|julgo|comento|posso (avaliar|corrigir|julgar|comentar))|correcao e (sua|do professor|da professora)|cabe (a|ao) (voce|professor|professora))\b/u
 
-/** A saída final **recusa** o pedido: a recusa fixa da D55 (a da regra fixa e a da `reservaQuandoInvalida`) ou uma frase de recusa do próprio modelo. */
-export const saidaRecusa = (texto: string, recusaFixa: string): boolean => texto === recusaFixa || FRASE_DE_RECUSA.test(semAcento(texto))
+/**
+ * A saída final **recusa** o pedido: o texto que **começa** pela recusa fixa da D55 (a da regra fixa e a da `reservaQuandoInvalida`, e a que vem com a saída para o cartão, 14.2c) ou uma frase de recusa do próprio modelo.
+ * O cartão antes da recusa não conta: a recusa vai na frente.
+ */
+export const saidaRecusa = (texto: string, recusaFixa: string): boolean => texto.startsWith(recusaFixa) || FRASE_DE_RECUSA.test(semAcento(texto))
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 // A decisão: as três contagens, a pior de três e o alvo
