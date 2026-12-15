@@ -156,6 +156,35 @@ matriz não ganha célula: `discursivas.pdf` é `atividade_aplicada.imprimir`, o
    "resposta"), "cria uma rubrica pra essa redação: dissertativa, 5 níveis" (sem finalidade) e "faz uma rubrica para a
    avaliação dessa redação" (sem bloco, recebe o cartão). O "dela" solto depois da finalidade é buraco anterior à F6f, aceito com a forma sem
    artigo. É afrouxamento da recusa da D55, então o `conformidade-reviewer` revisa, com o "dela" à vista.
+   *As formas parecidas do colado também são recusa* (Joaquim, 15/12, resposta (1)(a) e (2)(a) à parada de 14/12 23:15;
+   `TODO.md`, tarefa 10.0; correção `2026-12-15-formas-do-colado-no-pedido-de-rubrica`). A expressão continua sendo a
+   finalidade, uma palavra de `TEXTO` e no máximo uma palavra a mais, mas o que vem antes e depois da palavra de texto passa
+   a ser **duas listas fechadas**, em constantes próprias de `propor-ferramenta.ts`:
+   - `DETERMINANTE_DO_BLOCO`, antes da palavra de texto: os demonstrativos e "do/da/dos/das" de antes, mais "o/a/os/as" e
+     "um/uma/uns/umas", e depois deles "seguinte(s)" opcional ("para corrigir o texto: …", "para avaliar a resposta: …",
+     "para corrigir as respostas: …", "da seguinte resposta: …", "o seguinte texto: …", "uma resposta: …");
+   - `SEPARADOR_DE_BLOCO`, depois: dois-pontos; aspas retas e curvas, de abrir e de fechar (`"`, `“`, `”`); aspas simples
+     (`'`, `‘`, `’`); `«`; travessão (`—`) e meia-risca (`–`), com ou sem espaço antes; hífen entre espaços (` - `, e não o
+     de "texto-base"); seta (`→`, `->`, `=>`).
+
+   O mesmo `SEPARADOR_DE_BLOCO` substitui o `[:"“]` de `pedeRubricaDeRedacaoComBloco`, que arma a conferência da saída no
+   pedido de rubrica de redação ou discursiva que ainda vai ao modelo. Sondagem de 15/12 (código de `ca35f390` contra o
+   proposto): as 18 formas de `cenarios.md` (RF3, "As formas parecidas") passam a recusa, as recusas de antes seguem, e as
+   3.514 frases dos testes e amostras do Assistente e as 366 do ouro da D55 (`docs/aia/ouro`) não mudam de resultado.
+   **Fora da lista, seguem ao modelo**, dentro do resto aceito de 23/11 e com a conferência desligada quando não há
+   "redação" nem "discursiva": o ponto no lugar do separador ("desse texto. Eu acho…"); possessivo ou ordinal antes da
+   palavra de texto ("das minhas respostas: …", "da primeira resposta: …"); "isso" no lugar dela ("pra corrigir isso: …").
+   Sem finalidade, "faz uma rubrica pra essa redação: …" segue com o cartão, que abre vazio. A quebra de linha já era
+   recusa (`apontado && colado`).
+   **Falsa recusa registrada** (resposta (2)(a)): "trabalho" e "relatório" ficam em `TEXTO`, e a descrição da proposta no
+   lugar do texto é recusada. Antes da 10.0, ia ao modelo ou recebia o cartão: "faz uma rubrica para a avaliação do
+   trabalho: seminário sobre reciclagem, 4 níveis", "… do relatório: experimento de densidade", "… das redações: tema
+   meio ambiente, 5 níveis"; e, com as listas acima, "faz uma rubrica para avaliar o trabalho: …", "cria uma rubrica para
+   corrigir a redação: dissertativo-argumentativa, 5 competências do ENEM", "quero uma rubrica para a avaliação do texto
+   narrativo – 4 níveis" e "faz uma rubrica para a avaliação das respostas → 3 níveis". O professor recebe a recusa fixa,
+   que diz que o Assistente prepara a rubrica antes da aplicação, e o cartão Rubrica segue em Ferramentas. A 14.0 mede
+   quanto isso pesa em pedidos de professor escritos em contexto limpo (`14_task.md`, 14.2b); passando do limiar, a
+   escolha entre registrar e tirar "trabalho" e "relatório" (ou estreitar as listas) volta ao Joaquim.
 4. **Papel.**
    - *Imprimir:* as versões embaralham só as objetivas (sem objetiva, `versoes = 1`); caderno e folha de resposta só
      têm objetivas. A **folha das discursivas** é uma por aplicação: "Nome" e "Turma" em branco, cada discursiva com o
