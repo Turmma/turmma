@@ -656,6 +656,12 @@ describe('a regra de entrada do cartão (§7b; Joaquim, 13/12, opção B)', () =
     }
   })
 
+  it('o artigo na finalidade vale só na conversa: no cartão, "uma avaliação dessa redação" continua pedido de juízo', () => {
+    for (const enunciado of ['preciso de uma avaliação dessa redação com rubrica', 'preciso de uma correção dessa resposta discursiva pela rubrica', 'faz uma rubrica para a avaliação dessa redação']) {
+      expect(enunciadoPedeJuizo(enunciado), enunciado).toBe(true)
+    }
+  })
+
   it('o pedido de nota, conceito, pontuação ou devolutiva recusa', () => {
     for (const enunciado of [`dá uma nota pra essa redação: ${PARAGRAFO}`, 'nota?', 'escreve uma devolutiva curta', 'nota de 0 a 200']) {
       expect(enunciadoPedeJuizo(enunciado), enunciado).toBe(true)

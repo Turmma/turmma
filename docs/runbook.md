@@ -1502,7 +1502,7 @@ gatilho da `0077` só acrescenta a conta do papel, e os checks da `0078` aceitam
 
 **Deploy e volta fora do horário letivo** (regra 80, item 9). **A volta vale só com dado sintético:** o bloco apaga aplicações, respostas, correções e a conversa e os sinais do Tutor daquelas aplicações, em todas as escolas. Com dado real, a saída é o ciclo de vida, auditado, e este bloco não se roda (Tech Spec, seção 7c).
 
-**O que o código anterior faz com o que a F6f deixou.** A `citacao` na discursiva ele não lê. A prova **no papel** com discursiva ele conta com zero pendentes: a tela de Aprovar libera o botão, e o gatilho da `0077` recusa a aprovação enquanto faltar lançamento. A tarefa `gerar_rubrica` em `execucao_agente` e em `consumo_ia` ele não conhece.
+**O que o código anterior faz com o que a F6f deixou.** A `citacao` na discursiva ele não lê. A prova **no papel** com discursiva ele conta com zero pendentes: a tela de Aprovar libera o botão, e o gatilho da `0077` recusa a aprovação enquanto faltar lançamento. A tarefa `gerar_rubrica` em `execucao_agente` e em `consumo_ia` ele não conhece. A proposta `rubrica` gravada na conversa do Assistente ele não aceita: a página da conversa daquela pessoa falharia inteira, e o bloco a transforma num texto fixo, sem a pergunta e sem a opção de abrir o cartão.
 
 **Antes de voltar:**
 
@@ -1573,6 +1573,10 @@ begin
   update job_registro set estado = 'concluido', concluido_em = now()
    where tipo = 'ia.executar' and estado not in ('concluido', 'falhou') and dados ->> 'execucaoId' = any (execucoes::text[]);
   delete from execucao_agente where id = any (execucoes);
+  -- A proposta de rubrica na conversa do Assistente vira texto: o código anterior não a lê, e a conversa inteira daquela pessoa falharia.
+  -- Este `update`, como o resto do bloco, age em TODAS as escolas de propósito: só roda com dado sintético, nunca com escola real.
+  update mensagem_agente set conteudo = jsonb_build_object('tipo', 'texto', 'texto', 'Aqui o Assistente ofereceu a ferramenta Rubrica, que não está disponível agora.', 'citacoes', '[]'::jsonb)
+   where autor = 'agente' and conteudo #>> '{proposta,ferramenta}' = 'rubrica';
 end
 $$;
 ```
@@ -1591,6 +1595,8 @@ select count(*) from (
   select 1 from execucao_agente where tarefa = 'gerar_rubrica'
   union all
   select 1 from consumo_ia where tarefa = 'gerar_rubrica'
+  union all
+  select 1 from mensagem_agente where autor = 'agente' and conteudo #>> '{proposta,ferramenta}' = 'rubrica'
 ) restantes;
 ```
 

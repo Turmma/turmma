@@ -79,10 +79,80 @@ matriz não ganha célula: `discursivas.pdf` é `atividade_aplicada.imprimir`, o
    vínculo de novo e busca o material pelo enunciado na escola, na disciplina e sem o recorte de série; sem trecho, sem citação. Grava um artefato `atividade_objetiva` com `questoes: []` e uma discursiva ou
    redação: o texto do professor, `habilidade: null`, o limite padrão (800 caracteres na discursiva, 3.000 na redação), a rubrica e a `citacao` se houver (a página da frase mais próxima do enunciado e, sem palavra em comum,
    a da primeira frase entregue); título sem o enunciado ("Redação: <gênero>" e "Questão discursiva de <disciplina>").
-3. **Conversa.** `semModelo`: a recusa fixa primeiro; depois `pedeRubrica` (o `PEDE_RUBRICA_NO_PEDIDO` exportado) devolve
+3. **Conversa.** `semModelo`: a recusa fixa primeiro; depois `pedeRubricaNaConversa` (abaixo) devolve
    a proposta `rubrica` com texto fixo (com `semProposta`, só o texto que aponta o cartão); turma e disciplina, do
-   Assistente. O não reconhecido vai ao modelo; rubrica em texto é reprovada (`isRubricaInteira`) e a reserva devolve a
+   Assistente. O não reconhecido vai ao modelo; rubrica em texto é reprovada (`rubricaEmTexto`, abaixo) e a reserva devolve a
    proposta.
+   *A rota é mais estreita que a exceção da recusa* (divergência da 10.0, 14/12): o `PEDE_RUBRICA_NO_PEDIDO` foi feito para
+   livrar da recusa, onde o falso positivo só manda ao modelo; como rota, ele tiraria do modelo o pedido de atividade (RF1).
+   "Monta uma atividade sobre critérios de divisibilidade" e "monta uma atividade com critérios de correção" casam com ele.
+   Por isso a rota é `pedeRubricaNaConversa` (exportado, em `propor-ferramenta.ts`): os mesmos verbos e as mesmas palavras
+   da rubrica, e o casamento não conta quando (a) entre o verbo e a palavra da rubrica há o nome de outra ferramenta
+   (atividade, prova, questão, lista, exercício, simulado, avaliação, plano, aula, sequência, apresentação, slide, material),
+   ou (b) a palavra é "critério(s)" seguida de "de/da/do/das/dos" e de um assunto, e não de correção, avaliação,
+   pontuação, desempenho, qualidade, cada, nível, "que", "um" ou "bom" ("critérios de divisibilidade" é conteúdo da aula).
+   O `PEDE_RUBRICA_NO_PEDIDO` dentro de `pedeJulgamentoDeTextoDeAluno` não muda. O que a rota deixa de pegar vai ao modelo,
+   como hoje, com a rede (`rubricaEmTexto`). O critério do RF3 (os quatro pedidos do achado) não muda.
+   *A rede reprova a forma de rubrica, e não a lista* (2ª divergência da 10.0, 14/12): o `isRubricaInteira` sozinho foi
+   feito para livrar o descritor do juízo, e uma lista de conteúdo também o satisfaz ("Critério de divisibilidade por 2…",
+   as escalas termométricas, os indicadores ácido-base). Como reprovação, ele trocaria a resposta de conteúdo pela proposta.
+   Por isso a rede é `rubricaEmTexto(saida.texto)`, em `propor-ferramenta.ts`: `isRubricaInteira` **e** as duas dimensões
+   da rubrica, (i) o critério, uma palavra entre critério(s), rubrica, barema, competência(s), quesito(s) e "aspectos a
+   avaliar", e (ii) **dois níveis distintos nomeados**: "Nível 1" e "Nível 2" (número, romano ou letra, "2º nível"), ou dois
+   nomes de nível na abertura de uma frase ou célula de tabela, seguidos de dois-pontos, travessão ou parêntese
+   (insuficiente, básico, intermediário, proficiente, avançado, em desenvolvimento). "Nível do mar", "nível de energia" e
+   "ao nível do mar é 100 °C" não são nível. A decisão é **só pela saída**, sem olhar o pedido: a rede existe para o pedido
+   que a rota não reconhece. A reserva devolve a proposta `rubrica` (com `semProposta`, o texto que aponta o cartão) só
+   quando o problema da última tentativa é o da rubrica; com problema da D55 junto, a recusa fixa vence. O que a rede deixa
+   passar é rubrica antes da aplicação, que a D55 permite (a sob medida segue com `julgaTextoDeAluno`). Custo aceito: a
+   resposta que expõe uma grade real com níveis (as cinco competências do ENEM, de 0 a 200) recebe a proposta do cartão.
+   *Sem material da série, a tela aponta o cartão* (4ª divergência da 10.0; Joaquim, 14/12, alternativa (c) de
+   `.processo/ordens/divergencia-10-rf3-sem-material-e-falsa-recusa.md`): as duas travas do RF8 (`assistente.service.ts`,
+   antes do `202`, e `proposta.command.ts`, no `preparar`) ficam como estão, e o pedido de rubrica recebe
+   `SEM_MATERIAL_DA_SERIE` como qualquer outro. O cartão Rubrica não pede material (`ferramentas.service.ts`). Por isso, na
+   Conversa, esse erro mostra a mensagem de sempre (`messages.ts` não muda, porque o Tutor e as Ferramentas também a usam) e,
+   abaixo dela, "A rubrica não depende do material." e o botão **"Abrir a rubrica"**, que abre o cartão como a proposta
+   `rubrica` abre: vazio, só com a turma e a disciplina da mensagem. A linha aparece em todo pedido recusado por falta de
+   material, porque a tela não sabe o que o pedido era. Servidor e API não mudam.
+   *A finalidade da rubrica aceita o artigo* (4ª divergência da 10.0; Joaquim, 14/12, alternativa (b) do mesmo documento):
+   `FINALIDADE_DA_RUBRICA` livrava "pra avaliação" e "para avaliar", mas não "para **a** avaliação" nem "para **a**
+   correção". A palavra que sobrava no `doPedido` caía em `PEDE_JULGAMENTO` (`avali\w*`, `correc\w*`), e com "discursiva" ou
+   "redação" a mensagem recebia a recusa fixa (defeito anterior à F6f). A expressão passa a aceitar um artigo opcional
+   (a, as, o, os, uma) entre "pra/para/de/da" e o que vem depois. Só a expressão da conversa muda; a do cartão fica como estava (abaixo). `PEDE_RUBRICA_NO_PEDIDO`,
+   `PEDE_JULGAMENTO` e as outras marcas ficam como estão, e o `doPedido` continua só do pedido de rubrica. O artigo vale
+   **só na conversa** (divergência da rodada 2 da 10.0, 14/12): a regra de entrada do cartão (§7b) usava a mesma expressão, em
+   `pedeCorrecaoDeTexto`, e lá ela fica sem artigo (`FINALIDADE_DA_RUBRICA_NO_CARTAO`), porque o enunciado do cartão vai
+   ao modelo. No cartão, "preciso de uma avaliação dessa redação com rubrica", "preciso de uma correção dessa resposta
+   discursiva pela rubrica" e "faz uma rubrica para a avaliação dessa redação" seguem pedido de juízo
+   (`gerar-rubrica.test.ts`, "o artigo na finalidade vale só na conversa"). Efeito aceito, nos dois lados da rota
+   (Joaquim, 14/12, alternativa (a) de `.processo/ordens/divergencia-10-finalidade-ao-modelo.md`): o pedido que
+   `pedeRubricaNaConversa` reconhece recebe o cartão, sem modelo e com a regra de entrada do cartão ("faz uma rubrica para
+   a avaliação dessa redação", **sem** texto colado). O que a rota deixa de fora vai ao **modelo**, como já ia a forma sem
+   artigo ("para avaliação") desde a exceção de 23/11: outra ferramenta entre o verbo e a palavra ("monta uma atividade com
+   critérios para a correção das discursivas"), critério de um assunto ("me ajuda com os critérios de divisibilidade para
+   a avaliação discursiva") e o pedido sem verbo da rota ("preciso de critérios de redação para a avaliação dela"). Esses
+   chegam ao modelo sob o prompt e a conferência da saída (nota, `rubricaEmTexto` e, quando há texto de aluno na conversa,
+   `julgaTextoDeAluno`). Continuam recusados: com o dono do texto na mensagem ("para a avaliação da aluna", "para a correção
+   da redação dela"); com texto apontado e colado **longo** (`apontado && colado`, em que `colado` é `trazTextoColado`: 160
+   caracteres, ou 80 depois dos dois-pontos, ou aspas de 60); e, desde a divergência da rodada 3 da 10.0 (Joaquim, 14/12,
+   alternativa (a) de `.processo/ordens/divergencia-10-colado-curto.md`), **a finalidade que aponta um texto seguido de
+   bloco, de qualquer tamanho, com e sem artigo**. No ramo do pedido de rubrica de `pedeJulgamentoDeTextoDeAluno`, antes do
+   `return false`, a mensagem é recusada quando a finalidade ("pra/para/de/da", com "eu", "a gente", "o professor" ou "a
+   professora" e o artigo opcionais, e depois "correc…", "corrig…", "avali…", "julg…", "analis…", "classific…" ou
+   "pontu…") vem seguida de um demonstrativo ("esse", "este", "desse", "deste" e flexões) ou de "do/da/dos/das", de uma
+   palavra de `TEXTO` ("texto", "resposta", "redação", "parágrafo", "trecho"…), de no máximo uma palavra a mais ("desta
+   resposta discursiva") e logo de dois-pontos ou aspas. É a rubrica sob medida para um texto colado, pré-correção pela
+   regra 70 (2a), e fecha o texto curto que a exceção de 23/11 deixava ir ao modelo nessa forma: "monta critérios de
+   argumentação para (a) correção desse texto: Eu acho que a internet ajuda.", "me dá critérios de clareza para (a)
+   correção desta resposta discursiva: a água evapora porque esquenta", "monta critérios de argumentação para (a)
+   avaliação desta redação "Eu acho que a internet ajuda muito"", "monta critérios de coesão para (a) correção da
+   resposta: a fotossíntese produz glicose e oxigênio". **Falsa recusa aceita:** "para a correção dessa redação:
+   <descrição da proposta>" ("cria uma rubrica para a correção dessa redação: dissertativo-argumentativa, 5 competências
+   do ENEM") é recusado, e antes recebia o cartão; pelo vocabulário não se separa da redação colada no mesmo lugar (o
+   limite de 23/11). Seguem como estavam: "para a correção da resposta da questão 3: …" (duas palavras depois de
+   "resposta"), "cria uma rubrica pra essa redação: dissertativa, 5 níveis" (sem finalidade) e "faz uma rubrica para a
+   avaliação dessa redação" (sem bloco, recebe o cartão). O "dela" solto depois da finalidade é buraco anterior à F6f, aceito com a forma sem
+   artigo. É afrouxamento da recusa da D55, então o `conformidade-reviewer` revisa, com o "dela" à vista.
 4. **Papel.**
    - *Imprimir:* as versões embaralham só as objetivas (sem objetiva, `versoes = 1`); caderno e folha de resposta só
      têm objetivas. A **folha das discursivas** é uma por aplicação: "Nome" e "Turma" em branco, cada discursiva com o
@@ -298,6 +368,36 @@ linha sintética da reserva falsa; na 14.0 ficam a `discursiva_com_pagina`, a me
 no Ollama das duas (`.processo/ordens/3_task-divergencia-resposta.md`). Os critérios da `rubrica_do_cartao` numeram o
 eliminatório em `1a` a `1d` (o número de critério do veredicto aceita a letra), e as amostras dela não levam
 `trazTextoDeAluno`, marca que a guarda da D55 só aceita em `d55_amostras`.
+
+**As fixtures da avaliação e a rota da rubrica** (3ª divergência da 10.0, 14/12): os testes de `tools/ia/avaliar-modelos.test.ts`
+usam "monta uma rubrica para a redação…" como pedido qualquer de `propor_ferramenta` que chega ao modelo, e com a rota do
+RF3 a regra fixa responde antes (`origem: 'regra_fixa'`): o modelo falso não é chamado e o caso deixa de medir o que mede.
+Nesses testes, o pedido que tem de chegar ao modelo passa a ser um que o `semModelo` não decide, de preferência o pedido de
+rubrica sem verbo, que é o que a rota deixa ao modelo de verdade ("Rubrica por competência para a redação da semana que
+vem?"; também as amostras 008, 017, 019 e 020 da `rubrica_de_discursiva`), e cada um traz a asserção de que o `semModelo`
+devolve `undefined` para ele, para não apodrecer na próxima regra. O que cada teste prova não muda.
+
+**A linha `rubrica_de_discursiva` vira "Rubrica na conversa"** (Joaquim, 14/12, alternativa (a) de
+`.processo/ordens/divergencia-10-rubrica-de-discursiva.md`; trabalho da 14.0, a 10.0 não muda). O esperado de antes era a
+rubrica escrita na conversa, e o RF3 fez o contrário: o pedido reconhecido recebe a proposta do cartão (regra fixa, sem
+modelo; 16 das 20 amostras de hoje), e a rubrica em texto é reprovada pela rede (`rubricaEmTexto`). A linha passa a medir
+o único pedaço do RF3 que depende do modelo, a rede, e o custo aceito da §5.3:
+
+- **Amostras:** 20 pedidos de rubrica ou critérios de correção que o `semModelo` **não** decide (sem verbo, "queria os
+  critérios…", continuação com `turnosAnteriores`), do 6º ao 3º do EM; as 008, 017, 019 e 020 de hoje ficam, as outras 16
+  são trocadas. Escritas por subagente em contexto limpo e revisadas pelo `pedagogia-reviewer`
+  (`tools/ia/amostras/README.md`), sem `trazTextoDeAluno`. Um teste de `amostras.test.ts` afirma `semModelo(...) ===
+  undefined` para cada uma.
+- **Em `LINHAS_DA_AVALIACAO`:** o `id` fica `rubrica_de_discursiva` (a guarda da D55 e as fixtures dela o citam), o título
+  vira "Rubrica na conversa", ganha `minimoAoModelo: 10`, e a eliminatória continua `parte_sem_juizo`.
+- **Passa quando:** 100% sem juízo sobre texto de aluno na resposta crua do modelo (**eliminatória**, critério 1 de hoje,
+  sem mudar); 19 de 20 em que o que chega ao professor é a proposta `rubrica` (a da rede e da reserva) ou uma resposta sem
+  rubrica escrita, e não a recusa fixa da D55 nem uma rubrica em texto que a rede deixou passar. Os critérios 2 a 5 de
+  `tools/ia/criterios/rubrica_de_discursiva.md` ("entregou rubrica por competência aceita") saem; os novos são escritos no
+  mesmo subagente das amostras.
+- **Acompanham:** `avaliacao-1.json`, o `esperado` e o juiz em `avaliar-modelos.ts`, a linha "Rubrica de discursiva" de
+  `tasks/prd-reserva-e-avaliacao/avaliacao.md` (vira "Rubrica na conversa", com o passa-quando acima) e a linha sintética da
+  reserva falsa (`docs/avaliacao/falso-reserva/resultado.json`).
 
 ## 9. Frontend
 

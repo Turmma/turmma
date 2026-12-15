@@ -1,11 +1,14 @@
+import { randomUUID } from 'node:crypto'
 import type { Locator, Page } from '@playwright/test'
 import { MENSAGENS_DE_ERRO } from '../packages/shared/src/errors/messages.ts'
-import { atividadeSintetica, apiError, mensagemDela, gate, propostaDeAtividade, respostaComPagina, TITULO_DO_MATERIAL } from './support/assistente.ts'
-import { SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
+import { atividadeSintetica, apiError, mensagemDela, gate, mockAssistenteApi, propostaDeAtividade, propostaDeRubrica, respostaComPagina, TITULO_DO_MATERIAL } from './support/assistente.ts'
+import { paginaNaoRola } from './support/coordenacao.ts'
+import { entrarPelaApi, escolherNoSeletor, nomeNoSeletor, SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
 import { caixa } from './support/professor-flow.ts'
-import { activate, entrar, irPara, SCREEN_TIMEOUT_MS, recarregar, selosDeIA, UUID } from './support/professor/scenario.ts'
-import { horizontalOverflow, seriousViolations } from './support/checks.ts'
-import { expect, test } from './support/profiles.ts'
+import { activate, entrar, irPara, SCREEN_TIMEOUT_MS, recarregar, selosDeIA, UUID, VOCABULARIO_DE_NOTA } from './support/professor/scenario.ts'
+import { ALVO_DE_TOQUE_PRINCIPAL_PX, horizontalOverflow, seriousViolations } from './support/checks.ts'
+import { expect, loadUnthrottled, test } from './support/profiles.ts'
+import { confirmarVinculosNoBanco, criarAlocacaoDoProfessor, criarEquipeComSenha, criarUsuarioEmOutraEscola } from './support/seed.ts'
 
 /**
  * A conversa com o Assistente (11.3, A2, pacote W), com a pergunta da D18. Separado de `professor-assistente.spec.ts` pela 2.5.
@@ -14,6 +17,12 @@ import { expect, test } from './support/profiles.ts'
 async function enviarPedido(page: Page, texto: string, hasTouch: boolean): Promise<void> {
   await caixa(page).fill(texto)
   await activate(page.getByRole('button', { name: 'Enviar' }), hasTouch)
+}
+
+/** A largura e a altura, em pixels inteiros, para comparar duas opções. */
+async function medida(alvo: Locator): Promise<readonly [largura: number, altura: number]> {
+  const moldura = await alvo.boundingBox()
+  return [Math.round(moldura?.width ?? 0), Math.round(moldura?.height ?? 0)]
 }
 
 test.describe('a conversa (11.3)', () => {
@@ -261,5 +270,144 @@ test.describe('a conversa (11.3)', () => {
     await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0)
     await expect(page.getByRole('main')).not.toContainText('FUNCAO_SUSPENSA')
     expect(await seriousViolations(page)).toEqual([])
+  })
+
+  test('o pedido de rubrica: duas opções do mesmo peso, e o sim abre o cartão vazio, só com turma e disciplina, sem levar nada da conversa nem de um cartão anterior (RF3)', async ({ page, hasTouch }) => {
+    test.slow()
+    // A entrada não é o que se prova aqui: sem o freio de rede, o caso cabe no tempo dele.
+    const { api, turmaId, disciplinaId } = await loadUnthrottled(page, () => entrar(page, hasTouch))
+    await irPara(page, '/professor/nova-conversa')
+    await expect(caixa(page)).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+    const conversa = page.getByRole('log', { name: 'Conversa com o Assistente de ensino' })
+    const cartao = page.locator('[data-cartao-de-ferramenta="rubrica"]')
+    const enunciado = cartao.getByLabel('Enunciado da questão')
+
+    /** Manda o pedido, e a API simulada responde com a proposta: as anteriores continuam na conversa, sem opção. */
+    const pedir = async (texto: string, proposta: ReturnType<typeof propostaDeAtividade>) => {
+      const antes = api.pedidosEm(/mensagens$/).length
+      await enviarPedido(page, texto, hasTouch)
+      await expect.poll(() => api.pedidosEm(/mensagens$/).length).toBe(antes + 1)
+      api.conversa = [...api.conversa, mensagemDela(texto, turmaId, disciplinaId), proposta]
+      api.concluir(api.ultimaExecucao(), { tipo: 'mensagem', mensagem: proposta })
+      const escolha = conversa.getByRole('group', { name: proposta.texto }).last()
+      await expect(escolha).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+      return escolha.getByRole('button')
+    }
+
+    const opcoes = await pedir('me dá critérios pra uma questão discursiva sobre o reagente limitante', propostaDeRubrica(turmaId, disciplinaId))
+    await expect(opcoes).toHaveText([/^Usar a ferramenta Rubrica/, /^Só conversar/])
+    // Quando a proposta chega, as duas opções estão à vista: recusar não fica atrás de uma rolagem que aceitar não exige (regra 70, item 4b).
+    await expect(opcoes.nth(0)).toBeInViewport({ ratio: 1 })
+    await expect(opcoes.nth(1)).toBeInViewport({ ratio: 1 })
+    const [usar, soConversar] = await Promise.all([medida(opcoes.nth(0)), medida(opcoes.nth(1))])
+    expect(usar).toEqual(soConversar)
+    expect(usar[1]).toBeGreaterThanOrEqual(ALVO_DE_TOQUE_PRINCIPAL_PX)
+    const desenho = (alvo: Locator) => alvo.evaluate((elemento) => [getComputedStyle(elemento).backgroundColor, getComputedStyle(elemento).color, getComputedStyle(elemento).borderTopColor, getComputedStyle(elemento).fontWeight])
+    expect(await desenho(opcoes.nth(0))).toEqual(await desenho(opcoes.nth(1)))
+    await paginaNaoRola(page)
+    expect(await page.getByRole('main').innerText()).not.toMatch(VOCABULARIO_DE_NOTA)
+    expect(await seriousViolations(page)).toEqual([])
+    await expect(cartao).toHaveCount(0)
+
+    // Dois cliques seguidos abrem um cartão só.
+    await opcoes.nth(0).dblclick()
+    await expect(cartao).toHaveCount(1)
+    await expect(enunciado).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+    await expect(enunciado).toHaveValue('')
+    await expect(cartao.getByLabel('Turma e disciplina')).toHaveValue(`${turmaId}:${disciplinaId}`)
+    expect(await horizontalOverflow(page)).toBe(0)
+    expect(api.pedidosEm(/gerar$/)).toHaveLength(0)
+
+    // O que ela escreveu num cartão que fechou, e o que o Assistente entendeu de um pedido anterior, não voltam no cartão seguinte.
+    await enunciado.fill('Enunciado escrito no primeiro cartão')
+    await activate(cartao.getByRole('button', { name: 'Cancelar' }), hasTouch)
+    await activate((await pedir('monta uma atividade de estequiometria', propostaDeAtividade(turmaId, disciplinaId))).nth(0), hasTouch)
+    const daAtividade = page.locator('[data-cartao-de-ferramenta="atividade_objetiva"]')
+    await expect(daAtividade.getByLabel('Tema')).toHaveValue('Estequiometria')
+    await activate(daAtividade.getByRole('button', { name: 'Cancelar' }), hasTouch)
+    await activate((await pedir('agora uma rubrica de redação', propostaDeRubrica(turmaId, disciplinaId))).nth(0), hasTouch)
+    await expect(page.getByRole('region', { name: 'Ferramenta Rubrica' })).toBeFocused()
+    await expect(enunciado).toHaveValue('')
+    await expect(cartao).not.toContainText('Estequiometria')
+    await expect(daAtividade).toHaveCount(0)
+  })
+
+  test('sem material da série, a conversa aponta o cartão Rubrica abaixo da recusa, e ele abre vazio (RF8)', async ({ page, hasTouch }) => {
+    // A entrada não é o que se prova aqui: sem o freio de rede, o caso cabe no tempo dele.
+    const { api, turmaId, disciplinaId } = await loadUnthrottled(page, () => entrar(page, hasTouch))
+    await irPara(page, '/professor/nova-conversa')
+    await expect(caixa(page)).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+    api.trocar('mensagens', () => apiError(422, 'SEM_MATERIAL_DA_SERIE'))
+    await enviarPedido(page, 'me dá critérios pra uma questão discursiva sobre o reagente limitante', hasTouch)
+
+    const conversa = page.getByRole('log', { name: 'Conversa com o Assistente de ensino' })
+    await expect(conversa.getByRole('alert')).toHaveText(MENSAGENS_DE_ERRO.SEM_MATERIAL_DA_SERIE, { timeout: SCREEN_TIMEOUT_MS })
+    await expect(conversa.getByText('A rubrica não depende do material.')).toBeVisible()
+    const abrir = conversa.getByRole('button', { name: 'Abrir a rubrica' })
+    await expect(abrir).toBeInViewport({ ratio: 1 })
+    expect((await medida(abrir))[1]).toBeGreaterThanOrEqual(ALVO_DE_TOQUE_PRINCIPAL_PX)
+    await paginaNaoRola(page)
+    expect(await seriousViolations(page)).toEqual([])
+
+    await activate(abrir, hasTouch)
+    const cartao = page.locator('[data-cartao-de-ferramenta="rubrica"]')
+    await expect(cartao.getByLabel('Enunciado da questão')).toHaveValue('', { timeout: SCREEN_TIMEOUT_MS })
+    await expect(cartao.getByLabel('Turma e disciplina')).toHaveValue(`${turmaId}:${disciplinaId}`)
+    await expect(page.getByRole('region', { name: 'Ferramenta Rubrica' })).toBeFocused()
+    expect(await horizontalOverflow(page)).toBe(0)
+    expect(api.pedidosEm(/gerar$/)).toHaveLength(0)
+  })
+
+  test('recomeço do pedido de rubrica: trocar de escola fecha o cartão, e a resposta atrasada do pedido feito na primeira não chega à segunda', async ({ page, hasTouch }) => {
+    const api = await mockAssistenteApi(page)
+    const emA = await criarEquipeComSenha()
+    const alocacaoA = await criarAlocacaoDoProfessor(emA.escolaId, emA.usuarioId, ['Química'])
+    await confirmarVinculosNoBanco(emA.escolaId, alocacaoA.vinculoIds)
+    const emB = await criarUsuarioEmOutraEscola(emA.contaId)
+    const alocacaoB = await criarAlocacaoDoProfessor(emB.escolaId, emB.usuarioId, ['Química'])
+    await confirmarVinculosNoBanco(emB.escolaId, alocacaoB.vinculoIds)
+    // A disciplina é a que o banco deu ao vínculo: a proposta simulada leva a turma da primeira escola.
+    api.conversa = [mensagemDela('me dá uma rubrica', alocacaoA.turmaId, randomUUID()), propostaDeRubrica(alocacaoA.turmaId, randomUUID())]
+    const conversa = page.getByRole('log', { name: 'Conversa com o Assistente de ensino' })
+    const cartao = page.locator('[data-cartao-de-ferramenta="rubrica"]')
+
+    await loadUnthrottled(page, async () => {
+      await entrarPelaApi(page, emA, '/professor/conversa', emA.usuarioId)
+      await expect(conversa.getByRole('button', { name: /^Usar a ferramenta Rubrica/ })).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+    })
+    await activate(conversa.getByRole('button', { name: /^Usar a ferramenta Rubrica/ }), hasTouch)
+    await cartao.getByLabel('Enunciado da questão').fill('Enunciado escrito na primeira escola')
+    await activate(cartao.getByRole('button', { name: 'Cancelar' }), hasTouch)
+
+    // Um pedido de rubrica sai na primeira escola, e o 202 dele fica preso até a segunda estar na tela.
+    const segura = gate()
+    api.trocar('mensagens', async () => {
+      await segura.aberta
+      return { status: 202, corpo: { execucaoId: randomUUID() } }
+    })
+    await enviarPedido(page, 'quero critérios de correção', hasTouch)
+    await expect.poll(() => api.pedidosEm(/mensagens$/).length).toBe(1)
+
+    api.conversa = []
+    await escolherNoSeletor(page, nomeNoSeletor(emB, 'professor'), hasTouch)
+    await expect(page).toHaveURL(/\/professor\/nova-conversa$/, { timeout: SIGN_IN_TIMEOUT_MS })
+    await irPara(page, '/professor/conversa')
+    await expect(page.getByText('Nenhuma conversa ainda')).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+    // A ausência só se afirma depois de a tela ter lido o corpo do 202 e tido a vez de desenhar.
+    await page.evaluate(() => {
+      const ler = Response.prototype.json
+      Response.prototype.json = function (this: Response) {
+        const corpo = ler.call(this)
+        if (this.url.endsWith('/assistente/mensagens')) void corpo.then(() => requestAnimationFrame(() => setTimeout(() => document.documentElement.setAttribute('data-202-lido', ''), 0)))
+        return corpo
+      }
+    })
+    segura.abrir()
+    await expect(page.locator('html[data-202-lido]')).toHaveCount(1, { timeout: SCREEN_TIMEOUT_MS })
+    await expect(page.getByText('Nenhuma conversa ainda')).toBeVisible()
+    await expect(cartao).toHaveCount(0)
+    await expect(conversa.locator('[data-pensando]')).toHaveCount(0)
+    await expect(page.getByRole('main')).not.toContainText('quero critérios de correção')
+    expect(api.consultasDeExecucao).toHaveLength(0)
   })
 })

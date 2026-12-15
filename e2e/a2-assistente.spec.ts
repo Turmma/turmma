@@ -23,7 +23,7 @@ async function pedirAtividade(page: Page, pedido: string, hasTouch: boolean): Pr
   await expect(page).toHaveURL(/\/professor\/conversa$/)
   // A fala dela, uma vez só (o "Você:" é o que o leitor de tela ouve antes da bolha).
   await expect(conversa(page).getByText(`Você: ${pedido}`)).toHaveCount(1, { timeout: SIGN_IN_TIMEOUT_MS })
-  const escolha = conversa(page).getByRole('group', { name: /Quer que eu abra a ferramenta de atividade objetiva com 5 questões/ })
+  const escolha = conversa(page).getByRole('group', { name: /Quer que eu abra a ferramenta Atividade com 5 questões/ })
   await expect(escolha).toBeVisible({ timeout: AI_TIMEOUT_MS })
   await expect(escolha.getByRole('button')).toHaveText([/^Usar a ferramenta Atividade/, /^Só conversar/])
   return escolha
@@ -169,6 +169,19 @@ test.describe('A2 de ponta a ponta, contra a API real', () => {
     await expect(principal(page).getByRole('alert')).toHaveCount(0)
     await expect(page.locator('[data-cartao-de-ferramenta]')).toHaveCount(0)
     expect(await seriousViolations(page)).toEqual([])
+
+    // O pedido de rubrica recebe a pergunta sem modelo, e o sim abre o cartão vazio, com a turma e a disciplina dela (RF3).
+    await caixa(page).fill('me dá critérios pra uma questão discursiva sobre estequiometria')
+    const envioDaRubrica = page.waitForRequest((pedido) => pedido.method() === 'POST' && new URL(pedido.url()).pathname === '/v1/assistente/mensagens')
+    await activate(page.getByRole('button', { name: 'Enviar' }), hasTouch)
+    const daRubrica = conversa(page).getByRole('group', { name: /Quer que eu abra a ferramenta Rubrica/ })
+    await expect(daRubrica).toBeVisible({ timeout: AI_TIMEOUT_MS })
+    await activate(daRubrica.getByRole('button', { name: /^Usar a ferramenta Rubrica/ }), hasTouch)
+    const cartao = page.locator('[data-cartao-de-ferramenta="rubrica"]')
+    await expect(cartao.getByLabel('Enunciado da questão')).toHaveValue('', { timeout: SIGN_IN_TIMEOUT_MS })
+    const { turmaId, disciplinaId } = (await envioDaRubrica).postDataJSON() as { turmaId: string; disciplinaId: string }
+    await expect(cartao.getByLabel('Turma e disciplina')).toHaveValue(`${turmaId}:${disciplinaId}`)
+    await expect(cartao).not.toContainText(/estequiometria/i)
   })
 
   test('o plano de aula sai com objetivos, etapas e a página citada; e rejeitar a versão adaptada exige a justificativa, com a tela e o banco guardando quem rejeitou e por quê', async ({ page, hasTouch }) => {

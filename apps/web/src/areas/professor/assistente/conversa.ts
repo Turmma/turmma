@@ -1,4 +1,4 @@
-import type { ErrorCode, FerramentaGeradora, MensagemDaConversa, MensagemDoAgente, PropostaDeFerramenta } from '@educa/shared'
+import type { ErrorCode, Ferramenta, MensagemDaConversa, MensagemDoAgente, PropostaDeFerramenta } from '@educa/shared'
 import { emCurso, type CicloDeExecucao } from '../../../api/ciclo-de-execucao'
 import type { IniciaisDaFerramenta } from '../ferramentas/ferramentas'
 import { valorDoContexto } from '../comum/turmas-da-professora'
@@ -100,10 +100,12 @@ export function propostaQuePergunta(
 }
 
 /**
- * O que o cartão da ferramenta recebe de uma proposta: o que o Assistente entendeu do pedido, que a professora ajusta antes de gerar. A proposta de rubrica ainda não tem cartão nesta tela, e não abre nada.
+ * O que o cartão da ferramenta recebe de uma proposta: o que o Assistente entendeu do pedido, que a professora ajusta antes de gerar.
+ * O da Rubrica abre só com a turma e a disciplina: nada do que foi escrito na conversa vai para o enunciado dela (RF3).
  */
-export function cartaoDaProposta(proposta: PropostaDeFerramenta): { readonly ferramenta: FerramentaGeradora; readonly iniciais: IniciaisDaFerramenta } | undefined {
-  if (proposta.ferramenta === 'rubrica') return undefined
+export function cartaoDaProposta(proposta: PropostaDeFerramenta): { readonly ferramenta: Ferramenta; readonly iniciais: IniciaisDaFerramenta } {
+  const turma = valorDoContexto(proposta.parametros.turmaId, proposta.parametros.disciplinaId)
+  if (proposta.ferramenta === 'rubrica') return { ferramenta: 'rubrica', iniciais: { turma } }
   const { ferramenta, parametros } = proposta
-  return { ferramenta, iniciais: { turma: valorDoContexto(parametros.turmaId, parametros.disciplinaId), tema: parametros.tema, ...(parametros.quantidade === undefined ? {} : { quantidade: parametros.quantidade }) } }
+  return { ferramenta, iniciais: { turma, tema: parametros.tema, ...(parametros.quantidade === undefined ? {} : { quantidade: parametros.quantidade }) } }
 }

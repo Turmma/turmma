@@ -1,4 +1,4 @@
-import { NOME_DA_FERRAMENTA, type MensagemDoAgente } from '@educa/shared'
+import { ErrorCode, NOME_DA_FERRAMENTA, type MensagemDoAgente } from '@educa/shared'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { LayoutGrid, MessageCircle } from 'lucide-react'
 import { useEffect, useRef } from 'react'
@@ -24,15 +24,34 @@ import { CaixaDoAssistente } from './CaixaDoAssistente'
 import { CartaoDeFerramenta } from '../ferramentas/CartaoDeFerramenta'
 import { cartaoDaProposta, itensDaConversa, marcaDoFim, mensagensNaTela, pedidoDeSoConversar, pendenteNaConversa, propostaQuePergunta } from './conversa'
 import { ferramentaDoCatalogo } from '../ferramentas/ferramentas'
-import { openCartaoNaConversa, CARTAO_DA_CONVERSA, CICLO_DA_CONVERSA, CICLO_DA_FERRAMENTA, CONTEXTO_ESCOLHIDO, sendPedidoDaConversa, ESCOLHAS_DAS_PROPOSTAS, type EscolhaDaProposta } from './memoria-do-professor'
+import { openCartaoNaConversa, CARTAO_DA_CONVERSA, CICLO_DA_CONVERSA, CICLO_DA_FERRAMENTA, CONTEXTO_ESCOLHIDO, sendPedidoDaConversa, ESCOLHAS_DAS_PROPOSTAS, type EscolhaDaProposta, type PedidoDaConversa } from './memoria-do-professor'
 import { turmaEscolhida, turmasDaProfessora } from '../comum/turmas-da-professora'
 
 /** As duas respostas à pergunta da D18, **do mesmo peso**: nenhuma é a "certa" (D59), e a peça `ChoicePrompt` as desenha iguais. */
 function opcoesDaProposta(mensagem: Extract<MensagemDoAgente, { tipo: 'proposta_de_ferramenta' }>): readonly [ChoiceOption, ChoiceOption] {
+  // A rubrica cita a página quando o material tem o que dizer do enunciado, e é gerada sem ela quando não tem.
+  const oQueSai = mensagem.proposta.ferramenta === 'rubrica' ? 'Salva em Criados, liga à turma e cita a página quando houver.' : 'Salva em Criados, liga à turma e cita a página.'
+  // Na rubrica, "Só conversar" não a escreve aqui: a descrição diz isso, e não promete a resposta (regra 50, item 8).
+  const soConversando = mensagem.proposta.ferramenta === 'rubrica' ? 'Sigo aqui, sem abrir; a rubrica só se monta na ferramenta.' : 'Sigo respondendo aqui, sem salvar nada.'
   return [
-    { id: 'ferramenta' satisfies EscolhaDaProposta, titulo: `Usar a ferramenta ${NOME_DA_FERRAMENTA[mensagem.proposta.ferramenta]}`, descricao: 'Salva em Criados, liga à turma e cita a página.', icone: LayoutGrid },
-    { id: 'conversa' satisfies EscolhaDaProposta, titulo: 'Só conversar', descricao: 'Sigo respondendo aqui, sem salvar nada.', icone: MessageCircle },
+    { id: 'ferramenta' satisfies EscolhaDaProposta, titulo: `Usar a ferramenta ${NOME_DA_FERRAMENTA[mensagem.proposta.ferramenta]}`, descricao: oQueSai, icone: LayoutGrid },
+    { id: 'conversa' satisfies EscolhaDaProposta, titulo: 'Só conversar', descricao: soConversando, icone: MessageCircle },
   ]
+}
+
+/**
+ * Sem material da série o chat para (RF8), e o cartão Rubrica não pede material: abaixo da recusa, a tela aponta o cartão,
+ * que abre como a pergunta da D18 abre, só com a turma e a disciplina **do pedido recusado**.
+ */
+function AtalhoDaRubrica({ pedido: { turmaId, disciplinaId } }: { readonly pedido: PedidoDaConversa }) {
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-2">
+      <p className="break-words">A rubrica não depende do material.</p>
+      <Button variante="secundario" onClick={() => openCartaoNaConversa(cartaoDaProposta({ ferramenta: 'rubrica', parametros: { turmaId, disciplinaId } }))}>
+        Abrir a rubrica
+      </Button>
+    </div>
+  )
 }
 
 /**
@@ -119,8 +138,7 @@ export default function Conversa() {
     ESCOLHAS_DAS_PROPOSTAS.guardar({ ...escolhas, [mensagem.id]: escolha })
     if (escolha !== 'ferramenta') return
     // O cartão abre com o que o Assistente entendeu do pedido; a professora ajusta antes de gerar.
-    const cartaoNovo = cartaoDaProposta(mensagem.proposta)
-    if (cartaoNovo !== undefined) openCartaoNaConversa(cartaoNovo)
+    openCartaoNaConversa(cartaoDaProposta(mensagem.proposta))
   }
 
   const semNada = conversa.data !== undefined && mensagens.length === 0 && pendente === undefined && cartao === undefined
@@ -168,6 +186,7 @@ export default function Conversa() {
 
           {pendente?.pensando === true && <ThinkingIndicator agente="assistente_de_ensino" demorando={demorando} />}
           {pendente?.erro !== undefined && <FalhaDoPedido erro={pendente.erro} funcao="conversa_e_ferramentas" aoTentarDeNovo={repetir} />}
+          {ciclo?.etapa === 'falhou' && ciclo.erro === ErrorCode.SEM_MATERIAL_DA_SERIE && <AtalhoDaRubrica pedido={ciclo.pedido} />}
 
           {cartao !== undefined && (
             <section ref={secaoDoCartao} tabIndex={-1} aria-label={`Ferramenta ${ferramentaDoCatalogo(cartao.ferramenta).nome}`} className="min-w-0 scroll-mt-20 rounded-cartao border-2 border-borda bg-superficie p-4 lg:p-5">

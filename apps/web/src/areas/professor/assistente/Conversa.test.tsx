@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { MENSAGENS_DE_ERRO, buildTime, type ChaveDeFuncao } from '@educa/shared'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Router } from 'wouter'
@@ -55,6 +55,7 @@ interface Quem {
   readonly conversa?: FakeResponse | (() => FakeResponse | Promise<FakeResponse>)
   readonly vinculos?: FakeResponse
   readonly time?: FakeResponse
+  readonly mensagens?: FakeResponse
 }
 
 function instalar(rede: FakeNetwork, quem: Quem = {}): void {
@@ -64,7 +65,7 @@ function instalar(rede: FakeNetwork, quem: Quem = {}): void {
   rede.responderPor('/v1/materiais', { status: 200, corpo: { itens: [] } })
   rede.responderPor('/v1/artefatos', { status: 200, corpo: { itens: [ATIVIDADE] } })
   // O pedido ao Assistente e a geração: a execução fica no ar, sem terminar.
-  rede.responderPor('/v1/assistente/mensagens', { status: 202, corpo: { execucaoId: id(950) } })
+  rede.responderPor('/v1/assistente/mensagens', quem.mensagens ?? { status: 202, corpo: { execucaoId: id(950) } })
   rede.responderPor('/v1/ferramentas/atividade_objetiva/gerar', { status: 202, corpo: { execucaoId: id(951) } })
   rede.responderPor(/^\/v1\/execucoes\//, () => new Promise<FakeResponse>(() => undefined))
 }
@@ -279,6 +280,79 @@ describe('nenhum cartão sem o "sim"', () => {
     // A escolha de "usar" não gasta um pedido ao Assistente.
     expect(chamadasA(rede, '/v1/assistente/mensagens')).toHaveLength(0)
     expect(((await screen.findByLabelText(/^Tema/)) as HTMLInputElement).value).toBe('Estequiometria')
+  })
+})
+
+describe('a proposta de rubrica (RF3)', () => {
+  const FISICA = { id: id(501), nome: 'Física' }
+  const PERGUNTA_DA_RUBRICA = 'Quer que eu abra a ferramenta Rubrica? Você escreve lá o enunciado ou o tema e escolhe os níveis antes de gerar.'
+  /** A turma com duas disciplinas dela: a da proposta é a do Assistente, e não a primeira da lista. */
+  const DUAS_DISCIPLINAS: FakeResponse = { status: 200, corpo: { itens: [vinculo(1), { id: id(402), turma: TURMA_A, disciplina: FISICA, estado: 'confirmado' }] } }
+  const propostaDeRubrica = (n: number) => ({ id: id(n), criadaEm: '2026-10-05T13:00:05.000Z', autor: 'agente', tipo: 'proposta_de_ferramenta', texto: PERGUNTA_DA_RUBRICA, proposta: { ferramenta: 'rubrica', parametros: { turmaId: TURMA_A.id, disciplinaId: FISICA.id } } })
+  const PEDIDO_DE_RUBRICA = 'me dá critérios pra uma questão sobre a queda livre'
+
+  it('as duas opções têm o mesmo peso, e o sim abre o cartão vazio com a turma e a disciplina da proposta, que ela pode trocar, sem pedido nenhum', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { conversa: conversaCom([dela(1, PEDIDO_DE_RUBRICA), propostaDeRubrica(2)]), vinculos: DUAS_DISCIPLINAS })
+    montar()
+    await caixa()
+    const escolha = await screen.findByRole('group', { name: PERGUNTA_DA_RUBRICA })
+    const [usar, soConversar] = within(escolha).getAllByRole('button') as HTMLButtonElement[]
+    expect(usar?.textContent).toContain('Usar a ferramenta Rubrica')
+    expect(usar?.textContent).toContain('cita a página quando houver')
+    expect(soConversar?.textContent).toContain('Só conversar')
+    expect(soConversar?.textContent).toContain('Sigo aqui, sem abrir; a rubrica só se monta na ferramenta.')
+    expect(usar?.className).toBe(soConversar?.className)
+    expect(cartoes()).toHaveLength(0)
+
+    await userEvent.setup().click(usar as HTMLButtonElement)
+    await waitFor(() => expect(cartoes()).toHaveLength(1))
+    expect(CARTAO_DA_CONVERSA.read()).toStrictEqual({ ferramenta: 'rubrica', iniciais: { turma: `${TURMA_A.id}:${FISICA.id}` } })
+    const enunciado = (await screen.findByLabelText(/Enunciado da questão/)) as HTMLTextAreaElement
+    expect(enunciado.value).toBe('')
+    const turma = screen.getByLabelText(/^Turma e disciplina/, { selector: '[data-campo="turma"] select' }) as HTMLSelectElement
+    expect(turma.value).toBe(`${TURMA_A.id}:${FISICA.id}`)
+    await userEvent.setup().selectOptions(turma, VALOR_DA_TURMA_A)
+    expect(turma.value).toBe(VALOR_DA_TURMA_A)
+    expect(chamadasA(rede, '/v1/assistente/mensagens')).toHaveLength(0)
+  })
+})
+
+describe('sem material da série (RF8)', () => {
+  const FISICA = { id: id(501), nome: 'Física' }
+  const DUAS_DISCIPLINAS: FakeResponse = { status: 200, corpo: { itens: [vinculo(1), { id: id(402), turma: TURMA_A, disciplina: FISICA, estado: 'confirmado' }] } }
+
+  /** Manda um pedido pela caixa, com a API recusando com o código dado. */
+  async function recusado(codigo: string, vinculos: FakeResponse = UMA_TURMA) {
+    const rede = fakeNetwork()
+    instalar(rede, { vinculos, mensagens: erro(422, codigo) })
+    montar()
+    const usuario = userEvent.setup()
+    await usuario.type(await caixa(), 'me dá critérios pra uma questão sobre a queda livre')
+    await usuario.click(within(barra()).getByRole('button', { name: 'Enviar' }))
+    await within(conversa()).findByRole('alert')
+    return { rede, usuario }
+  }
+
+  it('abaixo da recusa, a linha e o botão abrem o cartão Rubrica vazio, com a turma e a disciplina do pedido recusado, sem pedido nenhum', async () => {
+    CONTEXTO_ESCOLHIDO.guardar(`${TURMA_A.id}:${FISICA.id}`)
+    const { rede, usuario } = await recusado('SEM_MATERIAL_DA_SERIE', DUAS_DISCIPLINAS)
+    expect(within(conversa()).getByRole('alert').textContent).toBe('Peça à coordenação o material desta série.')
+    expect(within(conversa()).getByText('A rubrica não depende do material.')).toBeTruthy()
+    // Ela troca a disciplina na caixa depois da recusa: o cartão é o do pedido, e não o do que a caixa mostra agora.
+    act(() => CONTEXTO_ESCOLHIDO.guardar(VALOR_DA_TURMA_A))
+    await usuario.click(within(conversa()).getByRole('button', { name: 'Abrir a rubrica' }))
+    await waitFor(() => expect(cartoes()).toHaveLength(1))
+    expect(CARTAO_DA_CONVERSA.read()).toStrictEqual({ ferramenta: 'rubrica', iniciais: { turma: `${TURMA_A.id}:${FISICA.id}` } })
+    expect(((await screen.findByLabelText(/Enunciado da questão/)) as HTMLTextAreaElement).value).toBe('')
+    expect(chamadasA(rede, '/v1/assistente/mensagens')).toHaveLength(1)
+    expect(chamadasA(rede, '/v1/ferramentas/rubrica/gerar')).toHaveLength(0)
+  })
+
+  it('outra recusa não traz a linha nem o botão', async () => {
+    await recusado('TEMA_FORA_DO_MATERIAL')
+    expect(within(conversa()).queryByText('A rubrica não depende do material.')).toBeNull()
+    expect(within(conversa()).queryByRole('button', { name: 'Abrir a rubrica' })).toBeNull()
   })
 })
 

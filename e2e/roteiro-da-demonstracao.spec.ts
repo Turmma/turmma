@@ -399,7 +399,7 @@ test.describe('o roteiro da demonstração, de ponta a ponta', () => {
       const pedido = 'monta uma atividade de estequiometria com 5 questões'
       await caixa(professora).fill(pedido)
       await professora.getByRole('button', { name: 'Enviar' }).click()
-      const escolha = conversa(professora).getByRole('group', { name: /Quer que eu abra a ferramenta de atividade objetiva com 5 questões/ })
+      const escolha = conversa(professora).getByRole('group', { name: /Quer que eu abra a ferramenta Atividade com 5 questões/ })
       await expect(escolha).toBeVisible({ timeout: AI_TIMEOUT_MS })
       // D18: duas opções, e nada é gerado antes de ela escolher.
       await expect(escolha.getByRole('button')).toHaveText([/^Usar a ferramenta Atividade/, /^Só conversar/])

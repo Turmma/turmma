@@ -1,8 +1,9 @@
-import { conteudoDeAtividadeSchema, type ConteudoDeAtividade, type Discursiva } from '@educa/shared'
+import { citacaoSchema, conteudoDeAtividadeSchema, parametrosDeFerramentaSchema, type ConteudoDeAtividade, type Discursiva } from '@educa/shared'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { MedidorDeTeste } from '../../../tools/testes/metricas.ts'
 import { alunosComSessao, aplicarAtividade, aprovarOLote, conteudoDeTeste, criarAtividade, encerrarAtividade, responderProva, rotasDaAtividade, type RotasDaAtividade } from './atividade.fixture.js'
 import { corrigirDiscursiva, DISCURSIVA_DE_TESTE, escreverRedacaoAMao, NIVEIS_DE_TESTE } from './discursiva.fixture.js'
@@ -20,6 +21,19 @@ import { chamar, type TestApi } from './test-api.js'
  */
 
 const MIN = 60_000
+
+/** O conteúdo de mensagem do Assistente como o código anterior o lê: o de hoje, sem a proposta `rubrica`. */
+const conteudoDeAntesSchema = z.discriminatedUnion('tipo', [
+  z.strictObject({ tipo: z.literal('texto'), texto: z.string().min(1).max(8000), citacoes: z.array(citacaoSchema) }),
+  z.strictObject({
+    tipo: z.literal('proposta_de_ferramenta'),
+    texto: z.string().min(1).max(1000),
+    proposta: z.strictObject({ ferramenta: z.enum(['atividade_objetiva', 'plano_de_aula']), parametros: parametrosDeFerramentaSchema }),
+  }),
+])
+
+/** O texto em que o bloco do runbook transforma a proposta de rubrica. */
+const TEXTO_NO_LUGAR_DA_PROPOSTA = 'Aqui o Assistente ofereceu a ferramenta Rubrica, que não está disponível agora.'
 
 /** O bloco de SQL do runbook que abre com o marcador, que existe **uma vez só**: o que se copia é o que está provado. */
 function blocoDoRunbook(marcador: string): string {
@@ -115,6 +129,20 @@ describe('voltar o código depois da F6f', () => {
     expect(await encerrarAtividade(rotas, c.professora, citadaOnline)).not.toBeNull()
     await filhoDe(await filhoDe(comCitacao))
 
+    // A conversa (antes do job que fica sem processar, para a fila poder ficar ociosa): a proposta de rubrica, que o código anterior não lê, e a de atividade, que ele lê.
+    const conversar = async (texto: string): Promise<Record<string, unknown>> => {
+      const enviado = await chamar(api.url, 'POST', '/v1/assistente/mensagens', await c.professora.tokenNovo(), { texto, turmaId: c.turma, disciplinaId: c.quimica, chaveEnvio: randomUUID() })
+      expect(enviado.status).toBe(202)
+      return (await execucaoTerminada(api, c.professora, String(enviado.corpo['execucaoId']))).resultado?.mensagem ?? {}
+    }
+    const propostaDeRubrica = await conversar('me dá uma rubrica pra uma questão discursiva')
+    expect(propostaDeRubrica).toMatchObject({ tipo: 'proposta_de_ferramenta', proposta: { ferramenta: 'rubrica' } })
+    const propostaDeAtividade = await conversar('monta uma atividade de estequiometria')
+    expect(propostaDeAtividade).toMatchObject({ proposta: { ferramenta: 'atividade_objetiva' } })
+    const conteudoDa = async (mensagem: Record<string, unknown>): Promise<unknown> => (await sql<{ conteudo: unknown }>('select conteudo from mensagem_agente where escola_id = $1 and id = $2', [c.escolaId, mensagem['id']]))[0]?.conteudo
+    const atividadeAntes = await conteudoDa(propostaDeAtividade)
+    const rubricaAntes = await conteudoDa(propostaDeRubrica)
+
     // O cartão Rubrica, pela rota. A citação sai do artefato, como ele nasce na escola sem material: o que o leva é ser de rubrica.
     const pedido = await chamar(api.url, 'POST', '/v1/ferramentas/rubrica/gerar', await c.professora.tokenNovo(), { turmaId: c.turma, disciplinaId: c.quimica, formato: 'discursiva', enunciado: 'Explique o que é o reagente limitante de uma reação química.', niveis: 3, chaveEnvio: randomUUID() })
     expect(pedido.status).toBe(202)
@@ -148,6 +176,23 @@ describe('voltar o código depois da F6f', () => {
     await sql(blocoDoRunbook('volta-da-f6f: bloco'))
 
     expect(await restantes()).toBe(0)
+    // A proposta de rubrica que sobrasse aparece na consulta de conferência, e o bloco rodado de novo a converte.
+    await sql('update mensagem_agente set conteudo = $3 where escola_id = $1 and id = $2', [c.escolaId, propostaDeRubrica['id'], JSON.stringify(rubricaAntes)])
+    expect(await restantes()).toBe(1)
+    await sql(blocoDoRunbook('volta-da-f6f: bloco'))
+    expect(await restantes()).toBe(0)
+    // A proposta de rubrica ficou como texto, sem a pergunta; a de atividade, como estava; e a página da conversa abre.
+    expect(await conteudoDa(propostaDeRubrica)).toStrictEqual({ tipo: 'texto', texto: TEXTO_NO_LUGAR_DA_PROPOSTA, citacoes: [] })
+    // O texto conferido é o que o bloco grava.
+    expect(blocoDoRunbook('volta-da-f6f: bloco')).toContain(`'${TEXTO_NO_LUGAR_DA_PROPOSTA}'`)
+    // Cada mensagem do Assistente da escola é lida pelo esquema de antes, que não conhece a proposta `rubrica`.
+    expect(conteudoDeAntesSchema.safeParse(rubricaAntes).success).toBe(false)
+    const doAssistente = await sql<{ conteudo: unknown }>(`select conteudo from mensagem_agente where escola_id = $1 and autor = 'agente'`, [c.escolaId])
+    expect(doAssistente).toHaveLength(2)
+    for (const { conteudo } of doAssistente) expect(conteudoDeAntesSchema.safeParse(conteudo).success).toBe(true)
+    expect(await conteudoDa(propostaDeAtividade)).toStrictEqual(atividadeAntes)
+    const conversaDepois = await chamar(api.url, 'GET', '/v1/assistente/conversa', await c.professora.tokenNovo())
+    expect(conversaDepois.status).toBe(200)
     const idsDe = async (tabela: 'artefato' | 'atividade_aplicada'): Promise<string[]> => (await sql<{ id: string }>(`select id from ${tabela} where escola_id = $1`, [c.escolaId])).map((linha) => linha.id).sort()
     expect(await idsDe('artefato')).toEqual([aMao, semCitacao, soObjetiva].sort())
     expect(await idsDe('atividade_aplicada')).toEqual([redacaoOnline, mistaOnline, objetivaNoPapel].sort())

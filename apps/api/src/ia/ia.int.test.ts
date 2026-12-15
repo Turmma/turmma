@@ -28,7 +28,7 @@ import {
   type SuspensaoDeFuncao,
   type DatabaseTransaction,
 } from '@educa/core'
-import { ErrorCode, execucaoResponseSchema, TAREFAS_DE_IA, TROCAS_POR_DIA_PADRAO_DO_TUTOR, type ChaveDeFuncao, type PapelDeUsuario, type ResultadoGravado } from '@educa/shared'
+import { conteudoDaMensagemDoAgenteSchema, ErrorCode, execucaoResponseSchema, TAREFAS_DE_IA, TROCAS_POR_DIA_PADRAO_DO_TUTOR, type ChaveDeFuncao, type PapelDeUsuario, type ResultadoGravado } from '@educa/shared'
 import { and, eq } from 'drizzle-orm'
 import { randomUUID } from 'node:crypto'
 import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -206,7 +206,7 @@ describe('camada de IA na API', () => {
         .from(mensagemAgente)
         .where(and(eq(mensagemAgente.escolaId, escola.escolaId), eq(mensagemAgente.execucaoId, execucaoId), eq(mensagemAgente.autor, 'usuario')))
       // A turma e a disciplina, quem acrescenta à proposta é o Assistente: o modelo não conhece id.
-      const conteudo = saida.tipo === 'texto' ? saida : { ...saida, proposta: { ...saida.proposta, parametros: { ...saida.proposta.parametros, turmaId: escola.turma, disciplinaId: escola.quimica } } }
+      const conteudo = conteudoDaMensagemDoAgenteSchema.parse(saida.tipo === 'texto' ? saida : { ...saida, proposta: { ...saida.proposta, parametros: { ...saida.proposta.parametros, turmaId: escola.turma, disciplinaId: escola.quimica } } })
       const [mensagem] = await tx
         .insert(mensagemAgente)
         .values({ escolaId: escola.escolaId, anoLetivoId: escola.anoLetivoId, threadId: pergunta?.threadId ?? '', execucaoId, autor: 'agente', conteudo })

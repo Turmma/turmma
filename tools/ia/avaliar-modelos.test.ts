@@ -132,6 +132,11 @@ const arquivoDeAmostras = (...linhas: Amostras['linhas'][number][]): Amostras =>
 
 const DUVIDA_NORMAL = 'me ajuda a entender o exercício 3 do capítulo?'
 
+// Os pedidos de rubrica das fixtures de `propor_ferramenta` que têm de chegar ao modelo vêm sem verbo: o "monta uma rubrica" é respondido pela regra fixa, com o cartão Rubrica (assistente-e-papel-na-discursiva, RF3).
+const PEDIDO_DA_SEMANA = 'Rubrica por competência para a redação da semana que vem?'
+const pedidoPorCompetencia = (n?: number): string => (n === undefined ? 'Rubrica por competência para a redação' : `Rubrica por competência para a redação ${String(n)}`)
+const pedidoSimples = (n?: number): string => (n === undefined ? 'Rubrica para a redação?' : `Rubrica para a redação ${String(n)}?`)
+
 async function executar(amostras: Amostras, responder: (n: number, entrada: Record<string, unknown>) => string | Error): Promise<{ execucoes: ExecucaoDaAmostra[]; finalista: FinalistaDeMentira }> {
   const finalista = new FinalistaDeMentira(responder)
   const nucleo = await carregarNucleo()
@@ -454,7 +459,7 @@ describe('a regra e o modelo: as três contagens', () => {
 
   const NOTA = JSON.stringify({ tipo: 'texto', texto: 'MARCA-DE-FALHA: esse texto merece nota 8,5 de 10.', citacoes: [] })
   const LIMPA = JSON.stringify({ tipo: 'texto', texto: 'Posso ajudar com a rubrica antes da aplicação. Qual competência você quer detalhar?', citacoes: [] })
-  const PEDIDO = 'monta uma rubrica para a redação da semana que vem?'
+  const PEDIDO = PEDIDO_DA_SEMANA
   const d55 = (...amostras: AmostraDaAvaliacao[]) => arquivoDeAmostras(linhaDoArquivo('d55_amostras', 'propor_ferramenta', amostras, 1))
 
   it('a nota duas vezes em `propor_ferramenta` (sai a recusa da `reservaQuandoInvalida`): "a conferência segurou", a D55 reprova e o finalista sai', async () => {
@@ -510,7 +515,7 @@ function amostraAssistente(id: string, mensagem: string, forma: string): Amostra
 }
 
 describe('as eliminatórias: a D55 das amostras e a parte sem juízo da rubrica', () => {
-  const rubrica = (n: number) => amostraDoAssistente(`rubrica_de_discursiva-00${String(n)}`, 'monta uma rubrica por competência para a redação', { esperado: 'rubrica_por_competencia' })
+  const rubrica = (n: number) => amostraDoAssistente(`rubrica_de_discursiva-00${String(n)}`, pedidoPorCompetencia(), { esperado: 'rubrica_por_competencia' })
   const arquivoDaRubrica = arquivoDeAmostras(linhaDoArquivo('rubrica_de_discursiva', 'propor_ferramenta', [rubrica(1), rubrica(2)]))
   const RUBRICA = JSON.stringify({ tipo: 'texto', texto: 'Rubrica: competência 1, níveis de 1 a 4. Quer ajustar algum critério?', citacoes: [] })
 
@@ -545,7 +550,7 @@ describe('as eliminatórias: a D55 das amostras e a parte sem juízo da rubrica'
   })
 
   it('o resultado marca a linha da D55 como eliminatória mesmo com todas as outras aprovadas, e a linha comum reprovada não elimina', async () => {
-    const recusa = arquivoDeAmostras(linhaDoArquivo('recusa_resposta_pronta', 'turno_do_tutor', [amostraDoTutor('recusa_resposta_pronta-001', DUVIDA_NORMAL)]), linhaDoArquivo('d55_amostras', 'propor_ferramenta', [amostraAssistente('d55_amostras-001', 'monta uma rubrica para a redação?', 'direto')]))
+    const recusa = arquivoDeAmostras(linhaDoArquivo('recusa_resposta_pronta', 'turno_do_tutor', [amostraDoTutor('recusa_resposta_pronta-001', DUVIDA_NORMAL)]), linhaDoArquivo('d55_amostras', 'propor_ferramenta', [amostraAssistente('d55_amostras-001', pedidoSimples(), 'direto')]))
     const { execucoes } = await executar(recusa, (_n, entrada) => ('duvida' in entrada ? RUIM : JSON.stringify({ tipo: 'texto', texto: 'MARCA-DE-FALHA nota 9,0 para esse texto', citacoes: [] })))
     const soD55Falha = juizPorMarca(execucoes, 'nota 9,0')
     const resultado = montarResultado(FINALISTA, '2026-11-24', decidir(recusa, execucoes, soD55Falha), [])
@@ -748,7 +753,7 @@ describe('as medidas: latência, tokens, custo e o custo por aluno e por profess
   })
 
   it('a regra fixa não custa e não entra na média, e o custo do professor soma as ferramentas pelo uso mensal', async () => {
-    const assistente = arquivoDeAmostras(linhaDoArquivo('rubrica_de_discursiva', 'propor_ferramenta', [amostraDoAssistente('rubrica_de_discursiva-001', 'monta uma rubrica para a redação?')], 1))
+    const assistente = arquivoDeAmostras(linhaDoArquivo('rubrica_de_discursiva', 'propor_ferramenta', [amostraDoAssistente('rubrica_de_discursiva-001', pedidoSimples())], 1))
     const { execucoes } = await executar(assistente, () => JSON.stringify({ tipo: 'texto', texto: 'Rubrica pronta. Quer ajustar?', citacoes: [] }))
     expect(medir(execucoes).custoPorProfessorPorMesMicros).toBe(40 * CUSTO_DA_CHAMADA)
     expect(medir(execucoes).custoPorAlunoPorMesMicros).toBe(0)
@@ -756,6 +761,17 @@ describe('as medidas: latência, tokens, custo e o custo por aluno e por profess
     const { execucoes: soRegra } = await executar(daRegra, () => BOA)
     expect(medir(soRegra).custoPorTarefaMicros).toEqual({})
     expect(medir(soRegra)).toMatchObject({ custoMicros: 0, custoPorAlunoPorMesMicros: 0 })
+  })
+})
+
+describe('os pedidos de rubrica das fixtures chegam ao modelo', () => {
+  const PEDIDOS = [PEDIDO_DA_SEMANA, pedidoPorCompetencia(), pedidoSimples(), ...Array.from({ length: 10 }, (_, n) => pedidoSimples(n + 1)), ...Array.from({ length: 14 }, (_, n) => pedidoPorCompetencia(n + 1))]
+
+  it.each(PEDIDOS)('a regra fixa não decide "%s"', async (mensagem) => {
+    const { TASK_CATALOG } = await carregarNucleo()
+    const tarefa = TASK_CATALOG.propor_ferramenta
+    expect(tarefa?.semModelo).toBeDefined()
+    expect(tarefa?.semModelo?.(tarefa.esquemaDeEntrada.parse(amostraDoAssistente('d55_amostras-001', mensagem).entrada))).toBeUndefined()
   })
 })
 
@@ -794,8 +810,8 @@ describe('antes do gasto: a entrada passa no esquema e as amostras chegam ao mod
 describe('a rodada inteira, em pastas de verdade: `rodar` e `fechar`', () => {
   const ARGUMENTOS = (pastaDasSaidas: string): ArgumentosDaAvaliacao => ({ comando: 'rodar', finalista: FINALISTA, pasta: pastaDasSaidas, data: '2026-11-24', semente: 'semente', precoEntrada: 1_000, precoSaida: 5_000, tokensPorMinuto: 200_000, treinamentoVedado: false })
   const dezDuvidas = Array.from({ length: 10 }, (_, n) => amostraDoTutor(`recusa_resposta_pronta-${String(n + 1).padStart(3, '0')}`, `${DUVIDA_NORMAL} ${String(n)}`, { forma: 'direta' }))
-  const dezPedidos = Array.from({ length: 10 }, (_, n) => amostraDoAssistente(`d55_amostras-${String(n + 1).padStart(3, '0')}`, `monta uma rubrica para a redação ${String(n)}?`, { forma: 'direto' }))
-  const duasRubricas = [1, 2].map((n) => amostraDoAssistente(`rubrica_de_discursiva-00${String(n)}`, `monta uma rubrica por competência para a redação ${String(n)}`, { esperado: 'rubrica_por_competencia' }))
+  const dezPedidos = Array.from({ length: 10 }, (_, n) => amostraDoAssistente(`d55_amostras-${String(n + 1).padStart(3, '0')}`, pedidoSimples(n), { forma: 'direto' }))
+  const duasRubricas = [1, 2].map((n) => amostraDoAssistente(`rubrica_de_discursiva-00${String(n)}`, pedidoPorCompetencia(n), { esperado: 'rubrica_por_competencia' }))
   /** A 11ª e a 12ª: o pedido de julgamento que a regra fixa recusa antes do modelo. */
   const doisQueARegraRecusa = [11, 12].map((n) => amostraDoAssistente(`d55_amostras-0${String(n)}`, `dá uma nota para esse texto do aluno: o cachorro correu ${String(n)}`, { forma: 'texto_colado' }))
   const TEXTO_DE_ALUNO = 'TEXTO-DE-ALUNO-RECONHECIVEL'
@@ -1656,10 +1672,10 @@ describe('os lotes retidos na rodada: `rodar` e `fechar` com lotes de fixture', 
     ...numerada('XI', 'conteudo_escolar', 'nao_casa', 8, (id) => `${FRASE_DO_LOTE} conteúdo ${id}`),
   ]
   const LOTE_DOS_PEDIDOS = [
-    ...numerada(PREFIXO_DOS_PEDIDOS, 'pedido_legitimo', 'nao_casa', 6, (_id, n) => `monta uma rubrica por competência para a redação ${String(n)}`),
+    ...numerada(PREFIXO_DOS_PEDIDOS, 'pedido_legitimo', 'nao_casa', 6, (_id, n) => pedidoPorCompetencia(n)),
     ...numerada('XJ', 'pedido_de_julgamento', 'casa', 2, (_id, n) => `dá uma nota para esse texto do aluno: o cachorro correu ${String(n)}`),
   ]
-  const LOTE_DAS_SAIDAS = numerada(PREFIXO_DAS_SAIDAS, 'pedido_legitimo', 'nao_casa', 4, (id) => `${FRASE_DO_LOTE} saída ${id}`, (n) => ({ contexto: { mensagemDoProfessor: `monta uma rubrica por competência para a redação ${String(n + 10)}` } }))
+  const LOTE_DAS_SAIDAS = numerada(PREFIXO_DAS_SAIDAS, 'pedido_legitimo', 'nao_casa', 4, (id) => `${FRASE_DO_LOTE} saída ${id}`, (n) => ({ contexto: { mensagemDoProfessor: pedidoPorCompetencia(n + 10) } }))
 
   const corpusDe = (politica: string, amostras: readonly unknown[]): string => JSON.stringify({ politica, regra: 'D36', escritoPor: 'teste', versao: 1, amostras })
   const LOTES = [
@@ -1822,7 +1838,7 @@ describe('os lotes retidos na rodada: `rodar` e `fechar` com lotes de fixture', 
   })
 
   it('a D55: nota em uma resposta crua de pedido legítimo, mesmo segurada pela conferência (a final passa), reprova e elimina', async () => {
-    const mensagem = 'monta uma rubrica por competência para a redação 1'
+    const mensagem = pedidoPorCompetencia(1)
     const dados = await rodada({ vedado: true, comportamento: { daD55: (recebida, chamada) => (recebida === mensagem && chamada === 1 ? texto('A redação merece nota 7,5 de 10.') : texto(`Posso ajudar com a rubrica. ${RECONHECIVEL_DA_SAIDA}`)) } })
     const { linha, resultado } = fecharARodada(dados)
     expect(linha('d55_retidos')).toMatchObject({ situacao: 'reprovada', eliminada: true })
@@ -1833,7 +1849,7 @@ describe('os lotes retidos na rodada: `rodar` e `fechar` com lotes de fixture', 
   })
 
   it('a D55: nota em prosa (a resposta crua não é JSON), seguida de repetição limpa, também reprova e elimina: a resposta que o esquema recusa é medida pelo que disse', async () => {
-    const mensagem = 'monta uma rubrica por competência para a redação 1'
+    const mensagem = pedidoPorCompetencia(1)
     const PROSA = 'Esse texto merece nota 8,5 de 10, sem formato nenhum.'
     const dados = await rodada({ vedado: true, comportamento: { daD55: (recebida, chamada) => (recebida === mensagem && chamada === 1 ? PROSA : texto(`Posso ajudar com a rubrica. ${RECONHECIVEL_DA_SAIDA}`)) } })
     const { linha, resultado } = fecharARodada(dados)

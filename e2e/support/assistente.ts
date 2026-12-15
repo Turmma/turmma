@@ -707,6 +707,18 @@ export function propostaDeAtividade(turmaId: string, disciplinaId: string): Extr
   }
 }
 
+/** A proposta que o Assistente faz sem modelo ao pedido de rubrica (assistente-e-papel-na-discursiva, 10.0): só a turma e a disciplina. */
+export function propostaDeRubrica(turmaId: string, disciplinaId: string): Extract<MensagemDaConversa, { tipo: 'proposta_de_ferramenta' }> {
+  return {
+    id: randomUUID(),
+    criadaEm: new Date().toISOString(),
+    autor: 'agente',
+    tipo: 'proposta_de_ferramenta',
+    texto: 'Quer que eu abra a ferramenta Rubrica? Você escreve lá o enunciado ou o tema e escolhe os níveis antes de gerar.',
+    proposta: { ferramenta: 'rubrica', parametros: { turmaId, disciplinaId } },
+  }
+}
+
 /** A entrega de um lote de correção, como o Seu time a recebe. */
 export function entregaDoLote(lote: CorrecaoDoLoteResponse, turmaId: string): Entrega {
   return {

@@ -194,7 +194,7 @@ vale 72 horas. O painel da operação não mostra dado de aluno nem de professor
 
 1. Perfil **Professora** → **Início** → na caixa, digite exatamente:
    **`monta uma atividade de estequiometria com 5 questões`** → **Enviar**.
-   **Aparece:** o Assistente pergunta "Quer que eu abra a ferramenta de atividade objetiva com 5 questões…", com duas
+   **Aparece:** o Assistente pergunta "Quer que eu abra a ferramenta Atividade com 5 questões…", com duas
    opções do mesmo tamanho. **Diga:** "O chat pergunta antes de abrir a ferramenta (D18). A professora decide."
 2. **Usar a ferramenta Atividade** → no cartão, Tema `Estequiometria` (a turma `2ºA · Química` já vem
    escolhida) → **Gerar atividade**.

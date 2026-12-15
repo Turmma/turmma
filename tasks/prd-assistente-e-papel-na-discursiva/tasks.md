@@ -68,12 +68,12 @@
   - [x] 9.4 `docs/interface.md` (Parte A de Ferramentas e Artefato); o roteiro da demonstração conferido contra `e2e/roteiro-da-demonstracao.spec.ts`
   - [x] 9.5 Testes
 
-- [ ] **10.0 — A conversa aponta o cartão Rubrica, sem chamar o modelo**
-  - [ ] 10.1 `pedeRubrica` (o `PEDE_RUBRICA_NO_PEDIDO` exportado) depois da recusa fixa; `semProposta` com o texto que aponta o cartão; a reserva devolve a …
-  - [ ] 10.2 A API grava e relê a proposta `rubrica`, com turma e disciplina do Assistente
-  - [ ] 10.3 A Conversa mostra as duas opções com o mesmo peso e abre o cartão
-  - [ ] 10.4 Os textos desmentidos; `docs/interface.md` (Conversa); `docs/runbook.md`, a proposta `rubrica` na seção "Voltar o código depois da F6f"
-  - [ ] 10.5 Testes
+- [x] **10.0 — A conversa aponta o cartão Rubrica, sem chamar o modelo**
+  - [x] 10.1 `pedeRubrica` (o `PEDE_RUBRICA_NO_PEDIDO` exportado) depois da recusa fixa; `semProposta` com o texto que aponta o cartão; a reserva devolve a …
+  - [x] 10.2 A API grava e relê a proposta `rubrica`, com turma e disciplina do Assistente
+  - [x] 10.3 A Conversa mostra as duas opções com o mesmo peso e abre o cartão
+  - [x] 10.4 Os textos desmentidos; `docs/interface.md` (Conversa); `docs/runbook.md`, a proposta `rubrica` na seção "Voltar o código depois da F6f"
+  - [x] 10.5 Testes
 
 - [ ] **11.0 — Telas Aplicar e Prova no papel: imprimir as discursivas, marcar presente e a contagem**
   - [ ] 11.1 Aplicar: o papel liberado com discursiva, sem "Correção cega" (com o porquê), "Imprimir a rubrica na folha das discursivas"

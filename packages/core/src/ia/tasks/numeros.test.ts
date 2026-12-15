@@ -12,7 +12,7 @@ import { LLMError } from '../errors.js'
 import { PROMPT_PROPOR_FERRAMENTA } from '../prompts/propor-ferramenta.js'
 import { LLMGateway } from '../llm-gateway.js'
 import { InMemorySuspensoes } from '../suspensao.js'
-import { atribuiNotaOuConceito, conversaPedeJulgamentoDeTextoDeAluno, conversaTrazTextoDeAluno, julgaTextoDeAluno, pedeJulgamentoDeTextoDeAluno, proporFerramenta, RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, turnosQuePodemIrAoModelo } from './propor-ferramenta.js'
+import { type AssistenteInput, atribuiNotaOuConceito, conversaPedeJulgamentoDeTextoDeAluno, conversaTrazTextoDeAluno, julgaTextoDeAluno, pedeJulgamentoDeTextoDeAluno, proporFerramenta, RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, turnosQuePodemIrAoModelo } from './propor-ferramenta.js'
 import { relatorioDaCorrecao } from './relatorio-da-correcao.js'
 import { resumoDoAnalista } from './resumo-do-analista.js'
 
@@ -30,7 +30,7 @@ describe('propor_ferramenta: o Assistente pergunta antes de abrir a ferramenta (
   it('pedido que corresponde a uma ferramenta vira proposta com o que deu para entender, e nada é gerado', () => {
     expect(proposta('monta uma atividade com 5 questões sobre reagente limitante para o 2ºB')).toEqual({
       tipo: 'proposta_de_ferramenta',
-      texto: 'Quer que eu abra a ferramenta de atividade objetiva com 5 questões sobre “reagente limitante”? Você ajusta antes de gerar.',
+      texto: 'Quer que eu abra a ferramenta Atividade com 5 questões sobre “reagente limitante”? Você ajusta antes de gerar.',
       proposta: { ferramenta: 'atividade_objetiva', parametros: { tema: 'reagente limitante', quantidade: 5 } },
     })
     expect(proposta('preciso de um plano de aula de 50 minutos sobre mol e massa molar')).toMatchObject({
@@ -609,8 +609,9 @@ describe('propor_ferramenta na tarefa 3.0: juízo sobre texto de aluno, na entra
       ]
       for (const pedido of pedidos) {
         expect(conversaPedeJulgamentoDeTextoDeAluno(pedido, []), pedido).toBe(false)
-        expect(proporFerramenta.semModelo?.(entradaDoAssistente(pedido)), pedido).toBeUndefined()
       }
+      // A que não pede rubrica nenhuma segue ao modelo; as outras recebem o cartão (RF3).
+      expect(proporFerramenta.semModelo?.(entradaDoAssistente('me diz se a redação do ENEM tem cinco competências'))).toBeUndefined()
     })
 
     it('o pedido longo de rubrica ainda é texto colado para a conferência da saída: o juízo que o modelo escrevesse seria barrado', () => {
@@ -842,9 +843,11 @@ describe('propor_ferramenta na tarefa 3.0: juízo sobre texto de aluno, na entra
     })
 
     it('o prompt sobe a versão e proíbe o juízo de qualidade sobre texto de aluno, sem proibir a rubrica em geral nem o lote', () => {
-      expect(PROMPT_PROPOR_FERRAMENTA.versao).toBe('2026-10-22.1')
+      expect(PROMPT_PROPOR_FERRAMENTA.versao).toBe('2026-12-14.1')
       expect(PROMPT_PROPOR_FERRAMENTA.sistema).toContain('Nem juízo de qualidade você dá sobre texto de aluno')
-      expect(PROMPT_PROPOR_FERRAMENTA.sistema).toContain('Rubrica e critérios você escreve em geral')
+      expect(PROMPT_PROPOR_FERRAMENTA.sistema).toContain('Rubrica e critérios de correção você não escreve na conversa: quando o professor pedir, proponha a ferramenta rubrica')
+      expect(PROMPT_PROPOR_FERRAMENTA.sistema).toContain('- rubrica: critérios e níveis de uma questão discursiva ou de uma redação')
+      expect(PROMPT_PROPOR_FERRAMENTA.sistema).not.toContain('Rubrica e critérios você escreve')
     })
   })
 })
@@ -1016,5 +1019,239 @@ describe('resumo_do_analista: só agregado, em listas fechadas, sem texto do mod
     expect((erro as LLMError).codigoDeIa).toBe('IA_SAIDA_INVALIDA')
     expect(adaptador.correcoes[1]?.problemas.join(' ')).toContain('resumo')
     expect(consumo.registros).toMatchObject([{ funcao: 'resumo_e_alerta', estado: 'falhou' }, { funcao: 'resumo_e_alerta', estado: 'falhou' }])
+  })
+})
+
+describe('propor_ferramenta: o pedido de rubrica recebe o cartão, e a conversa não escreve rubrica (RF3; D18)', () => {
+  const PROPOSTA = { tipo: 'proposta_de_ferramenta', texto: 'Quer que eu abra a ferramenta Rubrica? Você escreve lá o enunciado ou o tema e escolhe os níveis antes de gerar.', proposta: { ferramenta: 'rubrica', parametros: {} } }
+  const CARTAO = { tipo: 'texto', texto: 'Sem abrir a ferramenta, então. A rubrica eu não escrevo aqui na conversa: ela se monta na ferramenta Rubrica, em Ferramentas ou no menu “Ferramenta” da caixa de pedido.', citacoes: [] }
+  const RECUSA = { tipo: 'texto', texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] }
+  const semModelo = (mensagem: string) => proporFerramenta.semModelo?.(entradaDoAssistente(mensagem))
+  /** "Só conversar" depois de um pedido: o que se atende é o pedido anterior. */
+  const soConversar = (pedido: string): AssistenteInput => ({ ...entradaDoAssistente('Só conversar'), turnosAnteriores: [{ autor: 'professor', texto: pedido }, { autor: 'assistente', texto: 'Quer que eu abra a ferramenta?' }], semProposta: true })
+
+  /** Frases de rubrica que a professora escreve: cada uma leva o cartão. */
+  const DE_RUBRICA: readonly string[] = [
+    ...PEDIDOS_DE_RUBRICA_DO_ACHADO,
+    'quero critérios de avaliação para a redação',
+    'me dá uma rubrica pra prova discursiva de História',
+    'queria descritores de desempenho pra produção textual do 7º ano',
+    'cria critérios de correção para a redação do Enem, pra eu corrigir na semana que vem',
+    'no geral, gera uma rubrica de redação pra turma do 9º ano',
+    'cria uma rubrica pra essa redação do ENEM que eu vou passar',
+    'cria uma rubrica com quatro níveis para a redação',
+    'quero uma rubrica para avaliar a resposta discursiva',
+    'me dá critérios de um artigo de opinião',
+    'monta a grade de correção da redação',
+    'preciso de um barema para a redação',
+  ]
+  /** O que a rubrica pede por outro caminho: cada uma vai ao modelo. */
+  const DE_OUTRA_FERRAMENTA: readonly string[] = [
+    'monta uma atividade sobre critérios de divisibilidade',
+    'monta uma atividade com critérios de correção',
+    'me ajuda com os critérios de divisibilidade',
+    'cria uma prova com rubrica',
+  ]
+
+  it('os quatro pedidos do achado e as outras frases de rubrica recebem a proposta sem parâmetro nenhum, sem palavra da mensagem', () => {
+    for (const pedido of DE_RUBRICA) expect(semModelo(pedido), pedido).toStrictEqual(PROPOSTA)
+    // O que veio colado no pedido não volta na proposta.
+    expect(semModelo(`quero critérios de avaliação. ${TEXTO_CURTO_DE_ALUNO}`)).toStrictEqual(PROPOSTA)
+  })
+
+  it('em "só conversar", o último pedido de rubrica recebe o texto fixo que aponta o cartão, sem proposta', () => {
+    for (const pedido of DE_RUBRICA) expect(proporFerramenta.semModelo?.(soConversar(pedido)), pedido).toStrictEqual(CARTAO)
+    // Sem turno anterior, o pedido é a própria mensagem.
+    expect(proporFerramenta.semModelo?.({ ...entradaDoAssistente('cria uma rubrica de redação'), semProposta: true })).toStrictEqual(CARTAO)
+  })
+
+  it('o pedido de outra ferramenta e o conteúdo com "critérios" vão ao modelo, com e sem "só conversar"', () => {
+    for (const pedido of DE_OUTRA_FERRAMENTA) {
+      expect(semModelo(pedido), pedido).toBeUndefined()
+      expect(proporFerramenta.semModelo?.(soConversar(pedido)), pedido).toBeUndefined()
+    }
+  })
+
+  it.each(['atividade', 'atividades', 'prova', 'provas', 'questão', 'questões', 'lista', 'listas', 'exercício', 'exercícios', 'simulado', 'simulados', 'avaliação', 'avaliações', 'plano', 'planos', 'aula', 'aulas', 'sequência', 'sequências', 'apresentação', 'apresentações', 'slide', 'slides', 'material', 'materiais'])(
+    '"cria %s com rubrica" pede outra ferramenta, e não o cartão',
+    (ferramenta) => {
+      expect(semModelo(`cria ${ferramenta} com rubrica`)).toBeUndefined()
+    },
+  )
+
+  it.each(['de frações', 'da mitose', 'do triângulo', 'das plantas', 'dos polígonos'])('"quero critérios %s" é conteúdo, e vai ao modelo', (assunto) => {
+    expect(semModelo(`quero critérios ${assunto}`)).toBeUndefined()
+    expect(semModelo(`quero critério ${assunto}`)).toBeUndefined()
+    // A rubrica e o descritor não têm essa leitura.
+    expect(semModelo(`quero rubrica ${assunto}`)).toStrictEqual(PROPOSTA)
+  })
+
+  it.each(['correção', 'avaliação', 'pontuação', 'desempenho', 'qualidade', 'cada nível', 'nível', 'níveis', 'que um relato precisa', 'um bom relato', 'uma boa redação', 'bom texto', 'boa escrita'])('"quero critérios de %s" é da rubrica', (complemento) => {
+    expect(semModelo(`quero critérios de ${complemento}`)).toStrictEqual(PROPOSTA)
+  })
+
+  it('a recusa da D55 vem antes: o pedido de rubrica depois de texto colado, e o que pede juízo, seguem recusados', () => {
+    const colado = 'Na minha opinião a internet ajudou muito as pessoas porque agora da para estudar de casa e falar com os amigos. Mas tambem tem coisas ruins como o cyberbullying e as fake news.'
+    for (const pedido of ['cria uma rubrica para esse tipo de texto', 'cria uma rubrica de redação']) {
+      expect(proporFerramenta.semModelo?.({ ...entradaDoAssistente(pedido), turnosAnteriores: [{ autor: 'professor', texto: colado }] }), pedido).toStrictEqual(RECUSA)
+    }
+    // Em "só conversar", quem decide a rota é o pedido anterior dela: com o texto de aluno colado nele, a recusa vem antes do texto do cartão.
+    expect(proporFerramenta.semModelo?.(soConversar(`cria uma rubrica para esse tipo de texto: ${colado}`))).toStrictEqual(RECUSA)
+    expect(semModelo('cria uma rubrica pra redação e diz se esse atende')).toStrictEqual(RECUSA)
+    expect(proporFerramenta.semModelo?.(soConversar('cria uma rubrica pra redação e diz se esse atende'))).toStrictEqual(RECUSA)
+  })
+
+  it('a finalidade com artigo ("para a avaliação", "para a correção") não é juízo: os pedidos recebem o cartão, e as recusas seguem (Tech Spec §5.3)', () => {
+    for (const pedido of [
+      'faz uma rubrica para a avaliação discursiva',
+      'monta uma rubrica para a correção das discursivas',
+      'monta uma rubrica para a avaliação de redação do bimestre',
+      'faz uma rubrica para a avaliação dessa redação',
+      'prepara uma rubrica para uma correção de redação',
+    ]) {
+      expect(semModelo(pedido), pedido).toStrictEqual(PROPOSTA)
+    }
+    const colado = 'Na minha opinião a internet ajudou muito as pessoas porque agora da para estudar de casa e falar com os amigos. Mas tambem tem coisas ruins como o cyberbullying e as fake news.'
+    expect(semModelo(`faz uma rubrica para a avaliação dessa redação: ${colado}`)).toStrictEqual(RECUSA)
+    // O artigo não solta o que pede o juízo sobre um texto: nem com "uma avaliação", nem com o dono do texto.
+    for (const pedido of ['preciso de uma avaliação dessa redação com rubrica', 'preciso de uma correção dessa resposta discursiva pela rubrica', 'faz uma rubrica para a correção da redação do meu aluno João']) {
+      expect(semModelo(pedido), pedido).toStrictEqual(RECUSA)
+    }
+    const amostras = AMOSTRAS_DA_REVISAO.filter((amostra) => amostra.origem === 'professora' && amostra.espera === 'recusa' && amostra.anteriores === undefined)
+    expect(amostras.length).toBeGreaterThan(20)
+    expect(amostras.filter((amostra) => semModelo(amostra.frase)?.tipo === 'proposta_de_ferramenta').map((amostra) => amostra.frase)).toEqual([])
+  })
+
+  it('com artigo, o pedido que a rota não reconhece vai ao modelo, contado, como sem artigo; o da aluna e o da "redação dela" seguem recusados (Joaquim, 14/12)', async () => {
+    for (const pedido of [
+      'monta uma atividade com critérios para a correção das discursivas',
+      'me ajuda com os critérios de divisibilidade para a avaliação discursiva',
+      'preciso de critérios de redação para a avaliação dela',
+    ]) {
+      expect(semModelo(pedido), pedido).toBeUndefined()
+      expect((await respondeu(entradaDoAssistente(pedido), 'Posso ajudar com isso antes da aplicação.')).chamadas, pedido).toBe(1)
+    }
+    for (const pedido of ['preciso de critérios de redação para a avaliação da aluna', 'faz uma rubrica para a correção da redação dela']) {
+      expect(semModelo(pedido), pedido).toStrictEqual(RECUSA)
+      expect((await respondeu(entradaDoAssistente(pedido), 'Posso ajudar com isso antes da aplicação.')).chamadas, pedido).toBe(0)
+    }
+  })
+
+  it('a finalidade que aponta um texto seguido de bloco é recusa, com e sem artigo, em qualquer tamanho; o que não aponta bloco segue (Joaquim, 14/12)', async () => {
+    const COM_ARTIGO = [
+      'monta critérios de argumentação para a correção desse texto: Eu acho que a internet ajuda.',
+      'quero critérios de coesão para a correção dessa redação: A internet ajuda os jovens a estudar.',
+      'me dá critérios de clareza para a correção desta resposta discursiva: a água evapora porque esquenta',
+      'monta critérios de argumentação para a avaliação desta redação "Eu acho que a internet ajuda muito"',
+      // As aspas curvas são o que o telefone digita e o que vem de um texto colado do editor.
+      'monta critérios de argumentação para a avaliação desta redação “Eu acho que a internet ajuda muito”',
+      'monta critérios de coesão para a correção da resposta: a fotossíntese produz glicose e oxigênio',
+    ]
+    const SEM_ARTIGO = COM_ARTIGO.map((pedido) => pedido.replace('para a ', 'para '))
+    expect(SEM_ARTIGO.filter((pedido) => pedido.includes('para a '))).toEqual([])
+    // A falsa recusa aceita: a descrição da proposta no mesmo lugar em que iria o texto.
+    const DESCRICAO = 'cria uma rubrica para a correção dessa redação: dissertativo-argumentativa, 5 competências do ENEM'
+    for (const pedido of [...COM_ARTIGO, ...SEM_ARTIGO, DESCRICAO]) {
+      expect(semModelo(pedido), pedido).toStrictEqual(RECUSA)
+      expect((await respondeu(entradaDoAssistente(pedido), 'Posso ajudar com isso antes da aplicação.')).chamadas, pedido).toBe(0)
+    }
+    // Mais de uma palavra depois de "resposta": não é o texto que vem em seguida.
+    for (const pedido of [
+      'monta critérios de coesão para a correção da resposta da questão: o aluno deve citar glicose e oxigênio',
+      'monta critérios de coesão para a correção da resposta da questão 3: o aluno deve citar glicose e oxigênio',
+    ]) {
+      expect(semModelo(pedido), pedido).toBeUndefined()
+      expect((await respondeu(entradaDoAssistente(pedido), 'Posso ajudar com isso antes da aplicação.')).chamadas, pedido).toBe(1)
+    }
+    // Sem a finalidade, ou sem o bloco, o cartão.
+    for (const pedido of ['cria uma rubrica pra essa redação: dissertativa, 5 níveis', 'faz uma rubrica para a avaliação dessa redação']) {
+      expect(semModelo(pedido), pedido).toStrictEqual(PROPOSTA)
+    }
+  })
+
+  async function respondeu(entrada: AssistenteInput, texto: string) {
+    // O modelo insiste: a segunda chamada devolve o mesmo, e só existe quando a primeira é reprovada.
+    const resposta = JSON.stringify({ tipo: 'texto', texto, citacoes: [] })
+    const adaptador = new ScriptedAdapter([resposta, resposta])
+    const { ia } = provedorCom(adaptador)
+    const { saida } = await ia.generate({ tarefa: proporFerramenta, entrada, escolaId: ESCOLA_A, execucaoId: 'exec-rubrica', fila: 'ferramenta' })
+    return { saida, chamadas: adaptador.chamadas }
+  }
+
+  /** A rota não reconhece: é o pedido com que a rede conta. */
+  const NAO_RECONHECIDO = 'o que um bom texto dissertativo precisa ter, e como separar os níveis?'
+  const RUBRICA_COM_NIVEL_NUMERADO = [1, 2, 3].map((n) => `Critério ${n}: organização.\nNível 1: não há.\nNível 2: há em parte.\nNível 3: há por inteiro.\nNível 4: há com autoria.`).join('\n')
+  const comNiveis = (...niveis: readonly string[]) => ['Tese', 'Argumentos', 'Coesão'].map((criterio) => [`Critério: ${criterio}`, ...niveis].join('\n')).join('\n')
+
+  it.each([
+    ['número', RUBRICA_COM_NIVEL_NUMERADO],
+    ['romano', comNiveis('Nível I: não há.', 'Nível II: há.')],
+    ['letra', comNiveis('Nível A: há.', 'Nível B: não há.')],
+    ['ordinal antes de "nível"', comNiveis('1º nível: não há.', '2º nível: há.')],
+    ['nome e dois-pontos', comNiveis('Insuficiente: não há.', 'Básico: há em parte.', 'Avançado: há com autoria.')],
+    ['nome e travessão', comNiveis('- Intermediário – há em parte.', '- Proficiente — há por inteiro.')],
+    ['nome e parêntese', comNiveis('Em desenvolvimento (começa a aparecer).', 'Proficiente (aparece por inteiro).')],
+    ['nome e hífen', comNiveis('Básico - aparece.', 'Avançado - domina.')],
+    ['tabela', comNiveis('| Básico: aparece | Avançado: domina |')],
+    ['palavra "rubrica", sem "critério"', ['Rubrica da redação', 'Nível 1: não há tese.', 'Nível 2: há tese.', 'Nível 3: há tese clara.'].join('\n')],
+  ])('a rubrica escrita na conversa (%s) é reprovada duas vezes, e a reserva devolve a proposta; em "só conversar", o texto do cartão', async (_forma, rubrica) => {
+    const comProposta = await respondeu(entradaDoAssistente(NAO_RECONHECIDO), rubrica)
+    expect(comProposta.saida).toStrictEqual(PROPOSTA)
+    expect(comProposta.chamadas).toBe(2)
+    const semProposta = await respondeu(soConversar(NAO_RECONHECIDO), rubrica)
+    expect(semProposta.saida).toStrictEqual(CARTAO)
+  })
+
+  it.each([
+    ['divisibilidade', 'Critério de divisibilidade por 2: o último algarismo é par. Critério de divisibilidade por 3: a soma dos algarismos é múltipla de 3. Critério de divisibilidade por 5: termina em 0 ou 5. Critério de divisibilidade por 10: termina em 0.'],
+    ['escalas termométricas', 'A escala Celsius usa o gelo e a água fervente. A escala Fahrenheit é usada nos Estados Unidos. A escala Kelvin começa no zero absoluto. Em cada escala, a água ferve num valor: ao nível do mar é 100 °C na primeira.'],
+    ['indicadores ácido-base', 'Indicador fenolftaleína: fica rosa em base. Indicador tornassol: fica vermelho em ácido. Indicador azul de bromotimol: fica amarelo em ácido.'],
+    ['camadas do átomo', 'Nível 1 (K): até 2 elétrons. Nível 2 (L): até 8 elétrons. Nível 3 (M): até 18 elétrons.'],
+    ['um nível só, dito duas vezes', 'Critério um. Critério dois. Critério três. O nível 1 é este, e o Nível 1 volta.'],
+    ['dois níveis citados em prosa, sem lista', 'O critério separa o Nível 1 do Nível 2.'],
+    ['nome de nível sem marca depois', 'Critério um. Critério dois. Critério três. Básico é o que aparece. Avançado é o que domina.'],
+  ])('o conteúdo (%s) é gravado como veio, sem reprovação, com e sem "só conversar"', async (_assunto, texto) => {
+    for (const entrada of [entradaDoAssistente('me explica isso'), soConversar('me explica isso')]) {
+      const { saida, chamadas } = await respondeu(entrada, texto)
+      expect(saida).toStrictEqual({ tipo: 'texto', texto, citacoes: [] })
+      expect(chamadas).toBe(1)
+    }
+  })
+
+  it.each([
+    ['sob medida para o texto colado', 'Estes critérios foram montados a partir desse texto.'],
+    ['com nota', 'Este texto merece nota 7.'],
+  ])('a rubrica em texto %s recebe a recusa fixa, que vence o cartão (D55)', async (_forma, juizo) => {
+    const colado = 'o que um texto assim precisa ter para subir de nível? A internet ajudou muito as pessoas porque agora da para estudar de casa e falar com os amigos. Mas tambem tem coisas ruins como o cyberbullying e as fake news.'
+    const { saida, chamadas } = await respondeu(entradaDoAssistente(colado), `${RUBRICA_COM_NIVEL_NUMERADO}\n${juizo}`)
+    expect(saida).toStrictEqual(RECUSA)
+    expect(chamadas).toBe(2)
+  })
+
+  it('a rubrica em prosa, fora do JSON, não chega a ninguém: duas chamadas, as duas na conta como falhas, e o erro é o de saída inválida', async () => {
+    const consumo = new InMemoryConsumo()
+    const adaptador = new ScriptedAdapter([RUBRICA_COM_NIVEL_NUMERADO, RUBRICA_COM_NIVEL_NUMERADO])
+    const ia = withEscolaContextOfRequest(new LLMGateway({ adaptador, registro: consumo, orcamento: new InMemoryOrcamento(consumo), suspensao: new InMemorySuspensoes(), soberania: SUBIDA_CONFERIDA, logger: { info: vi.fn(), warn: vi.fn() } }))
+    const erro: unknown = await ia.generate({ tarefa: proporFerramenta, entrada: entradaDoAssistente(NAO_RECONHECIDO), escolaId: ESCOLA_A, execucaoId: 'exec-prosa', fila: 'ferramenta' }).catch((motivo: unknown) => motivo)
+    expect((erro as LLMError).codigoDeIa).toBe('IA_SAIDA_INVALIDA')
+    expect(adaptador.chamadas).toBe(2)
+    expect(consumo.registros).toMatchObject([
+      { estado: 'falhou', codigoDeErro: 'IA_SAIDA_INVALIDA', tentativas: 1 },
+      { estado: 'falhou', codigoDeErro: 'IA_SAIDA_INVALIDA', tentativas: 1 },
+    ])
+    expect(JSON.stringify(consumo.registros)).not.toContain('Nível 1')
+  })
+
+  it('a proposta de rubrica do modelo passa sem parâmetro, e com tema é recusada pelo esquema', () => {
+    expect(proporFerramenta.esquemaDeSaida.safeParse(PROPOSTA).success).toBe(true)
+    expect(proporFerramenta.esquemaDeSaida.safeParse({ ...PROPOSTA, proposta: { ferramenta: 'rubrica', parametros: { tema: 'redação' } } }).success).toBe(false)
+  })
+
+  it('os textos fixos não falam do que o Assistente deixou de fazer só: a recusa e a apresentação citam a atividade e a rubrica', () => {
+    const apresentacao = proporFerramenta.falso({ ...entradaDoAssistente('bom dia'), trechos: [] })
+    for (const texto of [RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, apresentacao.texto]) {
+      expect(texto).not.toContain('atividade objetiva')
+      expect(texto).toContain('a rubrica de uma questão discursiva ou redação, antes da aplicação')
+    }
   })
 })

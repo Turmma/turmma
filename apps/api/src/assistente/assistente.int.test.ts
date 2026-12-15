@@ -171,6 +171,48 @@ describe('Assistente de ensino', () => {
       expect((await post(a.professora, '/v1/assistente/mensagens', mensagem(a, 'x', { resposta: 'abrir' }))).corpo.erro?.codigo).toBe('ENTRADA_INVALIDA')
     })
 
+    it('o pedido de rubrica recebe a proposta do cartão sem modelo, com a turma e a disciplina da mensagem, que a página relê; "só conversar" aponta o cartão; e o pedido de atividade com "critérios" segue ao modelo', async () => {
+      const c = await montarEscolaComAssistente(api, bancada)
+      const pedir = async (texto: string, extra: Record<string, unknown> = {}) => {
+        const execucaoId = await dispararExecucao(api, c.professora, '/v1/assistente/mensagens', mensagem(c, texto, extra))
+        const execucao = await execucaoTerminada(api, c.professora, execucaoId)
+        const { rows } = await sql('select origem from consumo_ia where escola_id = $1 and execucao_id = $2', [c.escolaId, execucaoId])
+        return { execucao, origens: (rows as { origem: string }[]).map((linha) => linha.origem) }
+      }
+      const pedido = 'me dá critérios pra uma questão discursiva sobre o reagente limitante'
+      const rubrica = await pedir(pedido)
+      // Sem modelo: a linha de consumo é a da regra fixa, e não há outra.
+      expect(rubrica.origens).toEqual(['regra_fixa'])
+      expect(rubrica.execucao.resultado?.mensagem).toMatchObject({ tipo: 'proposta_de_ferramenta' })
+      expect(rubrica.execucao.resultado?.mensagem?.['proposta']).toStrictEqual({ ferramenta: 'rubrica', parametros: { turmaId: c.turma, disciplinaId: c.quimica } })
+      expect(JSON.stringify(rubrica.execucao.resultado?.mensagem)).not.toMatch(/reagente|limitante/u)
+      // A página relê a proposta gravada, com o esquema de agora.
+      expect((await conversaDe(c.professora)).mensagens.at(-1)).toMatchObject({ autor: 'agente', tipo: 'proposta_de_ferramenta', proposta: { ferramenta: 'rubrica', parametros: { turmaId: c.turma, disciplinaId: c.quimica } } })
+      expect(await contarNaEscola(bancada, 'artefato', c.escolaId)).toBe(0)
+
+      // A finalidade com artigo não é pedido de juízo: recebe o cartão, e não a recusa da D55 (Tech Spec §5.3).
+      const comArtigo = await pedir('faz uma rubrica para a avaliação discursiva')
+      expect(comArtigo.origens).toEqual(['regra_fixa'])
+      expect(comArtigo.execucao.resultado?.mensagem).toMatchObject({ tipo: 'proposta_de_ferramenta', proposta: { ferramenta: 'rubrica' } })
+
+      const soConversar = await pedir('Só conversar', { resposta: 'so_conversar' })
+      expect(soConversar.origens).toEqual(['regra_fixa'])
+      expect(soConversar.execucao.resultado?.mensagem).toMatchObject({ tipo: 'texto', citacoes: [] })
+      expect(String(soConversar.execucao.resultado?.mensagem?.['texto'])).toContain('ferramenta Rubrica')
+
+      // A professora de outra escola, com a turma desta, não recebe a proposta: a regra fixa não responde antes da conferência do vínculo.
+      const deFora = await montarEscolaComAssistente(api, bancada)
+      const linhasDeConsumo = async () => (await sql('select 1 from consumo_ia where escola_id = any ($1)', [[c.escolaId, deFora.escolaId]])).rows.length
+      const antes = await linhasDeConsumo()
+      const alheio = await chamar(api.url, 'POST', '/v1/assistente/mensagens', await deFora.professora.tokenNovo(), mensagem(c, pedido))
+      expect(alheio.status).toBe(404)
+      expect(await linhasDeConsumo()).toBe(antes)
+
+      const atividade = await pedir('monta uma atividade com critérios de correção')
+      expect(atividade.origens).toEqual(['falso'])
+      expect(atividade.execucao.resultado?.mensagem).toMatchObject({ tipo: 'proposta_de_ferramenta', proposta: { ferramenta: 'atividade_objetiva' } })
+    })
+
     it('a conversa é paginada para trás, da mais antiga para a mais nova, com teto', async () => {
       const todas = await conversaDe(a.professora)
       expect(todas.mensagens.length).toBeGreaterThanOrEqual(6)

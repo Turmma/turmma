@@ -12,7 +12,7 @@ import { TASK_CATALOG } from '../tasks/index.js'
  * impede a instrução de mudar sem que `consumo_ia` possa dizer "com que instrução a IA disse isso?".
  */
 const PROMPTS_CARACTERIZADOS = {
-  propor_ferramenta: { versao: '2026-10-22.1', sha256: '9414fab889df02fb704f6b106b9aa851229f62eef1c16e594ea3d22abe06b685' },
+  propor_ferramenta: { versao: '2026-12-14.1', sha256: 'f2a0bda72979ffc88f6092ccafa874577e396b7cc4bad6560ade2d1c37e4349c' },
   gerar_atividade_objetiva: { versao: '2026-12-13.1', sha256: '31516b63e5595f1dbbbbfb8d9b76c3b5d1513756b84f71aec95454a78bf9e1c9' },
   gerar_plano_de_aula: { versao: '2026-11-19.1', sha256: 'e9dc1c5c0b1366e647b9ae8304404aad6fa739e7cdd7616ecf4a3003b7336898' },
   adaptar_atividade: { versao: '2026-10-04.2', sha256: '511761286495398542f2c84a0167dc6c1469183a6a19db28aca3f0674024c846' },

@@ -121,7 +121,8 @@ describe('o cartão que a proposta abre', () => {
     expect(cartaoDaProposta({ ferramenta: 'plano_de_aula', parametros: { ...contexto, tema: 'Estequiometria' } })).toStrictEqual({ ferramenta: 'plano_de_aula', iniciais: { turma, tema: 'Estequiometria' } })
   })
 
-  it('a de rubrica, que ainda não tem cartão na tela, não abre nada', () => {
-    expect(cartaoDaProposta({ ferramenta: 'rubrica', parametros: contexto })).toBeUndefined()
+  it('a de rubrica abre o cartão dela só com a turma e a disciplina: não há tema nem quantidade a preencher', () => {
+    const turma = `${TURMA}:${DISCIPLINA}`
+    expect(cartaoDaProposta({ ferramenta: 'rubrica', parametros: contexto })).toStrictEqual({ ferramenta: 'rubrica', iniciais: { turma } })
   })
 })

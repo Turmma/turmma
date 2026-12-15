@@ -2655,6 +2655,15 @@ professora não está no Início: está no sino.** O menu **Ferramenta** fica na
   da resposta do artefato, e não da lista de materiais, que já não tem a edição anterior
 - **A pergunta da D18** é uma frase do Assistente e um cartão com **duas opções do mesmo peso**,
   que encolhe para uma linha depois da escolha (P16). Nenhuma das duas é a "certa" (D59)
+- **O pedido de rubrica** (assistente-e-papel-na-discursiva, 10.0; RF3) recebe a mesma pergunta, sem chamar o modelo:
+  **"Usar a ferramenta Rubrica"** abre o cartão da seção 1.2 **vazio**, só com a turma e a disciplina da conversa (que se
+  trocam no cartão), e nada do que foi escrito na conversa vai para o enunciado. Em "Só conversar", a resposta aponta a
+  ferramenta, em Ferramentas ou no menu "Ferramenta"; a conversa não escreve critérios nem níveis
+- **Sem material da série** (`SEM_MATERIAL_DA_SERIE`, RF8 da ingestão), a conversa mostra "Peça à coordenação o material
+  desta série." e, logo abaixo, **"A rubrica não depende do material."** com o botão **"Abrir a rubrica"** (secundário),
+  que abre o cartão da seção 1.2 como a pergunta da D18 abre: vazio, só com a turma e a disciplina da mensagem
+  (assistente-e-papel-na-discursiva, 4ª divergência da 10.0). A linha aparece em todo pedido recusado por falta de
+  material, porque a tela não sabe o que o pedido era
 - **O cartão de ferramenta** é o formulário da própria ferramenta dentro da conversa: mesmos
   campos, mesmo contrato (seção 1.1). "Gerar" é `primario`. Na **Adaptação** o cartão tem a lista
   de **tipos de adaptação** e nenhum campo de texto livre (D35, D67). O cartão que abre é mostrado pelo começo (o nome, os avisos

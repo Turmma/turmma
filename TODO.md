@@ -5841,3 +5841,24 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (assistente-e-papel-na-discursiva 9.0, `conformidade-reviewer`, `infra-guardian` e `test-engineer` 2ª, 14/12/2026) **Marca de origem em cada discursiva**, para a auditoria e a frase "Rubrica sem página do material" valerem por questão. Quando o conteúdo guardar a origem, rever `isSoRubrica`, com o teste que fixe.
 - [ ] (assistente-e-papel-na-discursiva 9.0, `infra-guardian`, `revisor-geral` e `test-engineer` 2ª, 14/12/2026) **Em `e2e/professor-ferramentas.spec.ts`, a marca `data-202-lido` depende de `Response.prototype.json`:** dizer isso no comentário, ou trocar por um marcador que a tela exponha.
 - [ ] (assistente-e-papel-na-discursiva 9.0, `frontend-reviewer` 2ª, 14/12/2026) **No celular, a caixa de pedido presa (desligada com o cartão no formulário) e a barra de baixo deixam cerca de 400 dos 800 px para o cartão Rubrica:** encolher a caixa nesse estado.
+
+## Da assistente-e-papel-na-discursiva, tarefa 10.0, fora dela
+
+- [ ] (assistente-e-papel-na-discursiva 10.0, `llm-integrator` 1ª, 14/12/2026) **Três frases que não pedem rubrica recebem a proposta do cartão.** A rota é a do `techspec.md` §5.3, que só tira outra ferramenta e "critérios de <assunto>".
+- [ ] (assistente-e-papel-na-discursiva 10.0, `llm-integrator` 1ª, 14/12/2026) **O prompt de `propor_ferramenta` descreve a Atividade só como múltipla escolha.** Muda o que o modelo propõe, e precisa da medida do prompt (14.0).
+- [ ] (assistente-e-papel-na-discursiva 10.0, `infra-guardian` 1ª, 14/12/2026) **Acompanhar `ia.geracao.reserva` de `propor_ferramenta` depois do deploy.**
+- [ ] (assistente-e-papel-na-discursiva 10.0, `test-engineer` 2ª, 14/12/2026) **Comentar no teste que a contagem global depende da execução em série.** `apps/api/src/assistente/assistente.int.test.ts`, o caso do pedido de rubrica.
+- [ ] (assistente-e-papel-na-discursiva 10.0, `tenancy-guardian` 2ª, 14/12/2026) **O caso da escola alheia conferir também `mensagem_agente` e `execucao_agente`.** Hoje o 404 sai antes da transação.
+- [ ] (assistente-e-papel-na-discursiva 10.0, `frontend-reviewer` 2ª, 14/12/2026) **`toBeInViewport` não vê o rodapé preso sobre o botão.** Nas fotos em 360 × 800 as duas opções estão à vista.
+- [ ] (assistente-e-papel-na-discursiva 10.0, `frontend-reviewer` 2ª e 3ª, 14/12/2026) **"FERRAMEN…" e "Colég…" cortados a 360 px.** Anterior à tarefa.
+- [ ] (assistente-e-papel-na-discursiva 10.0, `revisor-geral` e `frontend-reviewer` 3ª, 14/12/2026) **"Abrir a rubrica" continua na tela com o cartão aberto: esconder o atalho.**
+- [ ] (assistente-e-papel-na-discursiva 10.0, `tenancy-guardian` 3ª, 14/12/2026) **E2e do atalho depois de trocar de escola na mesma aba.**
+- [ ] (assistente-e-papel-na-discursiva 10.0, `infra-guardian` 3ª, 14/12/2026) **Contar à parte os pedidos com artigo que vão ao modelo (custo, D14).**
+- [ ] (assistente-e-papel-na-discursiva 10.0, `test-engineer` 3ª, 14/12/2026) **O atalho quando `SEM_MATERIAL_DA_SERIE` vem pela execução que falhou está sem teste.**
+- [ ] (assistente-e-papel-na-discursiva 10.0, `test-engineer` 3ª, 14/12/2026) **Sem teste do atalho sumindo no pedido seguinte, nem de dois cliques nele.**
+- [ ] (assistente-e-papel-na-discursiva 10.0, `test-engineer` 3ª, 14/12/2026) **O esquema "de antes" de `volta-da-f6f.int.test.ts` usa o `parametrosDeFerramentaSchema` de hoje.** Comentar ou escrever à mão.
+- [ ] (assistente-e-papel-na-discursiva 10.0, `conformidade-reviewer`, `llm-integrator` e `revisor-geral` 4ª, 14/12/2026) **Dono: Joaquim.** Formas parecidas com o pedido de critérios para corrigir um texto colado ainda vão ao modelo: fechar ou aceitar? Exemplos da revisão: "corrigir/avaliar o texto: …", "da seguinte resposta: …", travessão, seta, aspas simples ou «»; em algumas a conferência da saída fica desligada, e a do travessão, com artigo, era recusada antes da 10.0. Pôr a tabela dessas formas à vista dele junto do "resto aceito" de 23/11. Também para a retro da F6f.
+- [ ] (assistente-e-papel-na-discursiva 10.0, `llm-integrator` e `frontend-reviewer` 4ª, 14/12/2026) **Dono: Joaquim.** A falsa recusa alcança mais que o exemplo da `techspec.md` §5.3: tirar "trabalho" e "relatório" da regra ou registrar? Exemplos: "para a avaliação do trabalho: seminário…", "do relatório: …", "das redações: …".
+- [ ] (assistente-e-papel-na-discursiva 10.0, `frontend-reviewer` 4ª, 14/12/2026) **A recusa fixa não diz onde pedir a rubrica.** Texto anterior à tarefa.
+- [ ] (assistente-e-papel-na-discursiva 10.0, `privacy-guardian` 4ª, 14/12/2026) **Na validação, acompanhar se a falsa recusa gera reclamação ou contorno.**
+- [ ] (assistente-e-papel-na-discursiva 10.0, `revisor-geral` 4ª, 14/12/2026) **`techspec.md` §5.3 diz a separação entre conversa e cartão duas vezes seguidas.**

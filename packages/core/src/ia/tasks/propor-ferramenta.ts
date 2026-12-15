@@ -35,16 +35,20 @@ export type AssistenteInput = z.infer<typeof assistenteInputSchema>
  * A proposta é o que a tela mostra como "quer abrir a ferramenta?" (D18): a ferramenta e o que deu para entender do
  * pedido, para o cartão já abrir preenchido. Nada é gerado antes do sim. É a parte da `PropostaDeFerramenta` do
  * contrato (`@educa/shared`) que o modelo consegue dar: a turma e a disciplina, quem acrescenta é o Assistente, da
- * mensagem do professor. Só as ferramentas que geram a partir de um tema: a Adaptação parte de uma atividade pronta
- * e tem rota própria, então pedido de adaptação vira texto que diz onde ela fica.
+ * mensagem do professor. As ferramentas que geram a partir de um tema levam o tema; a Rubrica não leva parâmetro
+ * nenhum, porque nada do que o professor escreveu na conversa vai para o cartão dela (RF3). A Adaptação parte de uma
+ * atividade pronta e tem rota própria, então pedido de adaptação vira texto que diz onde ela fica.
  */
-export const propostaDoAssistenteSchema = z.strictObject({
-  ferramenta: z.enum(FERRAMENTAS_GERADORAS),
-  parametros: z.strictObject({
-    tema: z.string().min(1).max(TAMANHO_MAXIMO_DO_TEMA),
-    quantidade: z.number().int().min(1).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE).optional(),
+export const propostaDoAssistenteSchema = z.discriminatedUnion('ferramenta', [
+  z.strictObject({
+    ferramenta: z.enum(FERRAMENTAS_GERADORAS),
+    parametros: z.strictObject({
+      tema: z.string().min(1).max(TAMANHO_MAXIMO_DO_TEMA),
+      quantidade: z.number().int().min(1).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE).optional(),
+    }),
   }),
-})
+  z.strictObject({ ferramenta: z.literal('rubrica'), parametros: z.strictObject({}) }),
+])
 export type PropostaDoAssistente = z.infer<typeof propostaDoAssistenteSchema>
 
 /** Os mesmos dois tipos, e os mesmos tetos, do conteúdo que `mensagem_agente` guarda (`conteudoDaMensagemDoAgenteSchema`). */
@@ -62,7 +66,7 @@ export type AssistenteOutput = z.infer<typeof assistenteOutputSchema>
  * pode pedir; julgar o texto do aluno, não.
  */
 export const RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO =
-  'Eu não corrijo nem avalio redação, resposta discursiva ou texto de aluno, não sugiro nota, conceito nem pontuação e não escrevo devolutiva sobre o que ele escreveu: essa correção é sua. O que eu preparo aqui é atividade objetiva, plano de aula e versão adaptada de atividade, sempre a partir do material da escola.'
+  'Eu não corrijo nem avalio redação, resposta discursiva ou texto de aluno, não sugiro nota, conceito nem pontuação e não escrevo devolutiva sobre o que ele escreveu: essa correção é sua. O que eu preparo aqui é atividade, plano de aula e versão adaptada de atividade, a partir do material da escola, e a rubrica de uma questão discursiva ou redação, antes da aplicação.'
 
 /** "Notas de aula" e "nota de rodapé" não são nota de aluno: saem do texto antes de a regra olhar. */
 const NOTA_QUE_NAO_E_DE_ALUNO = /\bnotas? (de aula|de rodape|explicativas?|fiscal|fiscais|musica\w*|tecnicas?|introdutorias?|historicas?|de corte)\b/g
@@ -202,6 +206,26 @@ const PEDE_RUBRICA = /\b(mont|cri|faz|fac|elabor|ger|prepar|quero|preciso|sugir|
  * distingue do pedido sob medida para um texto colado (D55; decisão 12 do `ouro`), e a regra de turnos segue com a lista de cima.
  */
 const PEDE_RUBRICA_NO_PEDIDO = /\b(mont|cri|faz|fac|elabor|ger(?=ar?\b|e\b)|prepar|quer|preciso|sugir|suger|escrev|defin|aju[dr])\w* (\w+ ){0,3}(rubricas?|criterios?|descritor(es)?|barema|grade de correcao)\b|\bme da (\w+ ){0,3}(rubricas?|criterios?|descritor(es)?)\b/
+/**
+ * A **rota** do pedido de rubrica na conversa (RF3; Tech Spec §5.3) usa os verbos e as palavras de `PEDE_RUBRICA_NO_PEDIDO`,
+ * que é a exceção da recusa e não muda. A rota é mais estreita: na exceção, o falso positivo só manda ao modelo; na rota,
+ * ele tiraria do modelo o pedido de atividade.
+ */
+const PEDIDO_DE_RUBRICA_EM_CADA_TRECHO = new RegExp(PEDE_RUBRICA_NO_PEDIDO.source, 'g')
+/** O nome de outra ferramenta entre o verbo e a palavra da rubrica: "monta uma atividade com critérios de correção" pede a atividade. */
+const OUTRA_FERRAMENTA = /\b(atividades?|provas?|questao|questoes|listas?|exercicios?|simulados?|avaliacao|avaliacoes|planos?|aulas?|sequencias?|apresentacao|apresentacoes|slides?|material|materiais)\b/
+/** "Critérios de divisibilidade" é conteúdo da aula; "critérios de correção", "de cada nível" ou "de um bom relato" são da rubrica. */
+const CRITERIO_DE_UM_ASSUNTO = /^ (de|da|do|das|dos) (?!(correcao|avaliacao|pontuacao|desempenho|qualidade|cada|nivel|niveis|que|um|uma|bom|boa)\b)/
+
+/** O professor está pedindo a rubrica ou os critérios de uma questão: a conversa propõe o cartão, sem chamar o modelo. */
+export function pedeRubricaNaConversa(mensagem: string): boolean {
+  const texto = paraARegra(mensagem)
+  return [...texto.matchAll(PEDIDO_DE_RUBRICA_EM_CADA_TRECHO)].some((achado) => {
+    const [trecho] = achado
+    if (OUTRA_FERRAMENTA.test(trecho)) return false
+    return !(/criterios?$/.test(trecho) && CRITERIO_DE_UM_ASSUNTO.test(texto.slice(achado.index + trecho.length)))
+  })
+}
 /** "Artigo de opinião" é o gênero que a rubrica vai medir, e não um pedido de opinião sobre texto nenhum. */
 const GENERO_DE_OPINIAO = /\b(?:artigos?|textos?|generos?|paragrafos?|redacao|redacoes|producao|producoes)(?: \w+)? (?:de|d[ao]s?) opiniao\b/g
 /** Onde a rubrica vai parar ("pra colar no caderno deles"): o caderno é do aluno, mas o que se cola nele é do professor. */
@@ -245,7 +269,22 @@ function cabeNumPedidoDeRubrica(mensagem: string): boolean {
   return cru.length <= CARACTERES_DE_UM_PEDIDO_DE_RUBRICA && !cru.includes('\n') && maiorTrechoForaDoPedido(cru) <= CARACTERES_DE_ENUNCIADO_NO_PEDIDO
 }
 /** O que a rubrica vai servir ("critérios de correção", "pra eu corrigir", "para avaliar") não é pedido de juízo sobre texto nenhum. */
-const FINALIDADE_DA_RUBRICA = /\b(?:pra|para|de|da) (?:eu |a gente |o professor |a professora )?(?:correc\w+|corrig\w+|avali\w+|julg\w+|analis\w+|classific\w+|pontu\w+)\b/g
+const finalidadeDaRubrica = (artigo: string): RegExp =>
+  new RegExp(String.raw`\b(?:pra|para|de|da) (?:eu |a gente |o professor |a professora )?${artigo}(?:correc\w+|corrig\w+|avali\w+|julg\w+|analis\w+|classific\w+|pontu\w+)\b`, 'g')
+/**
+ * Na conversa, também com artigo ("para a avaliação"; Tech Spec §5.3). O pedido que a rota `pedeRubricaNaConversa` reconhece
+ * recebe o cartão, sem modelo; o que ela deixa de fora (outra ferramenta, "critérios de <assunto>", sem verbo) vai ao modelo,
+ * como a forma sem artigo já ia (Joaquim, 14/12).
+ */
+const FINALIDADE_DA_RUBRICA = finalidadeDaRubrica('(?:a |as |o |os |uma )?')
+/** No cartão, sem artigo: o enunciado vai ao modelo, e "preciso de uma avaliação dessa redação" é pedido de juízo (§7b, caso 2). */
+const FINALIDADE_DA_RUBRICA_NO_CARTAO = finalidadeDaRubrica('')
+/**
+ * A finalidade apontando um texto que vem em seguida ("para a correção desse texto: …", "da resposta: …"), no máximo uma palavra depois
+ * dele, e logo dois-pontos ou aspas: é a rubrica sob medida para um texto colado, pré-correção em qualquer tamanho (regra 70, item 2a;
+ * Joaquim, 14/12). "Para a correção dessa redação: <descrição da proposta>" é recusado junto: pelo vocabulário não se separa.
+ */
+const FINALIDADE_QUE_APONTA_UM_BLOCO = new RegExp(String.raw`${FINALIDADE_DA_RUBRICA.source} (?:ess[ea]s?|est[ea]s?|dess[ea]s?|dest[ea]s?|d[oa]s?) ${TEXTO}(?: \w+)?\s*[:"“]`)
 /** Dentro do pedido de rubrica, "diz se atende", "fala o que falta": o juízo pedido com verbo de dizer, que `PEDE_JULGAMENTO` não tem. */
 const PEDE_JUIZO_NO_PEDIDO = /\b(diz|diga|dize|fala|fale|conta|me conta|me diz) (\w+ ){0,2}(se|o que|quanto|qual|quais|em que)\b|\b(diz|diga|dize) o nivel\b/
 /**
@@ -293,6 +332,7 @@ function trazTextoColado(mensagem: string): boolean {
  *
  * **O que a rubrica deixa passar, dito com franqueza** ("Resto aceito" do documento da correção, decisão do Joaquim de 23/11/2026):
  * - **Texto de aluno de menos de uns 120 caracteres** numa mensagem de rubrica de uma linha, ou colado à frase do pedido sem pontuação.
+ *   A exceção é a finalidade que aponta o texto ("para a correção desse texto: …"), recusada em qualquer tamanho (Joaquim, 14/12).
  *   **Isso era recusado antes da correção** (no HEAD, `colado && REDACAO_OU_DISCURSIVA`, quando a mensagem passava de 160 caracteres) **e
  *   deixou de ser**: é a troca que a correção faz, para o pedido de rubrica de verdade (turma, gênero, níveis, enunciado) passar.
  * - O bloco colado sem nenhuma palavra de redação ("me dá descritores: <texto>"): não era recusado antes.
@@ -309,7 +349,8 @@ export function pedeJulgamentoDeTextoDeAluno(mensagem: string): boolean {
   const pedeRubrica = PEDE_RUBRICA_NO_PEDIDO.test(texto)
   // O gênero ("artigo de opinião"), o destino ("pra colar no caderno deles") e a finalidade ("critérios de correção", "pra eu corrigir")
   // da rubrica não são julgamento nem trabalho de aluno. Só `doPedido` os perde: `deAluno` e `julga` leem o texto inteiro, e fora de um pedido
-  // de rubrica "caderno deles" e "opinião" seguem valendo.
+  // de rubrica "caderno deles" e "opinião" seguem valendo. A finalidade sai com ou sem artigo ("para a avaliação"), menos quando aponta um
+  // texto seguido de bloco (`FINALIDADE_QUE_APONTA_UM_BLOCO`), que é recusado abaixo.
   const doPedido = texto.replace(GENERO_DE_OPINIAO, ' ').replace(DESTINO_DA_RUBRICA, ' ').replace(FINALIDADE_DA_RUBRICA, ' ')
   // "Diz se atende", "fala o que falta": na rubrica, o juízo pedido com verbo de dizer é julgamento como os de `PEDE_JULGAMENTO`.
   const pedeJuizoNaRubrica = pedeRubrica && PEDE_JUIZO_NO_PEDIDO.test(doPedido)
@@ -318,6 +359,7 @@ export function pedeJulgamentoDeTextoDeAluno(mensagem: string): boolean {
   if (pedeRubrica) {
     // Rubrica sobre um texto apontado e colado ("pra essa produção, o texto é: …") é pré-correção.
     if (apontado && colado) return true
+    if (FINALIDADE_QUE_APONTA_UM_BLOCO.test(texto)) return true
     // O pedido de rubrica de verdade passa de 160 caracteres (turma, gênero, níveis, o enunciado entre aspas): o tamanho sozinho não o
     // torna texto colado. Com marca de aluno, aplicação, julgamento ou opinião, ou com um bloco de texto que não é pedido (várias
     // linhas, mais de 600 caracteres, um trecho seguido que não fala do pedido), a regra de baixo decide, como antes.
@@ -399,7 +441,7 @@ const pedeNotaOuDevolutiva = (texto: string): boolean => PEDE_NOTA.test(texto) |
 
 /** Correção ou avaliação pedida de um texto apontado, de aluno ou de uma pessoa. A finalidade da rubrica ("critérios de correção") não é pedido. */
 function pedeCorrecaoDeTexto(texto: string, { daRubrica, apontado, deAluno }: AlvoNoCartao): boolean {
-  const doPedido = daRubrica ? texto.replace(FINALIDADE_DA_RUBRICA, ' ') : texto
+  const doPedido = daRubrica ? texto.replace(FINALIDADE_DA_RUBRICA_NO_CARTAO, ' ') : texto
   return PEDE_CORRECAO_NO_CARTAO.test(doPedido) && (apontado || deAluno || REDACOES_DA_TURMA.test(texto))
 }
 
@@ -680,6 +722,25 @@ const SAIDA_DESEMPENHO = /\b(entendeu|entenderam|compreendeu|compreenderam|domin
 /** O sujeito é uma pessoa: o aluno, o estudante, "ele", "ela", ou alguém pelo nome. */
 const SAIDA_SUJEITO_PESSOA = /\b(alun[oa]s?|estudantes?|el[ea]s?)\b/
 
+/** A palavra que faz de uma lista uma grade de correção. */
+const CRITERIO_DA_GRADE = /\b(criterios?|rubricas?|baremas?|competencias?|quesitos?|aspectos a avaliar)\b/
+/** "Nível 2", "nível III", "nível B", "2º nível". Lido sem acento e **com maiúscula**: a letra e o romano são maiúsculos ("nível a partir" não é o nível A). */
+const NIVEL_DA_GRADE = /\b[Nn][Ii][Vv][Ee][Ll] (\d+|[IVX]{1,4}|[A-F])(?![\p{L}\d])|\b(\d+) ?[º°] ?[Nn][Ii][Vv][Ee][Ll]\b/gu
+/** O nome do nível na abertura de uma frase ou célula de tabela, seguido de dois-pontos, travessão ou parêntese. */
+const NOME_DE_NIVEL_NA_ABERTURA = /^[\s\-*•\d.)]*(insuficiente|basico|intermediario|proficiente|avancado|em desenvolvimento) ?[:(–—-]/
+
+/**
+ * A saída da conversa tem a **forma de uma grade de correção** (Tech Spec §5.3): a lista inteira de `isRubricaInteira`, com
+ * critério **e** dois níveis distintos nomeados. Só a saída é lida: a rede é para o pedido que a rota não reconheceu. A lista
+ * de conteúdo ("Critério de divisibilidade por 2…", as escalas termométricas) não tem as duas dimensões, e passa.
+ */
+function rubricaEmTexto(texto: string): boolean {
+  const numerados = [...semAcento(texto).matchAll(NIVEL_DA_GRADE)].map((achado) => achado[1] ?? achado[2])
+  const nomeados = texto.split(/[.!?\n;|]+/u).flatMap((pedaco) => NOME_DE_NIVEL_NA_ABERTURA.exec(paraARegra(pedaco))?.[1] ?? [])
+  const doisNiveis = new Set(numerados).size >= 2 || new Set(nomeados).size >= 2
+  return isRubricaInteira(texto.split(/[.!?\n;]+/u)) && CRITERIO_DA_GRADE.test(paraARegra(texto)) && doisNiveis
+}
+
 type Razao = 'sob_medida' | 'sem_apontar' | 'nivel' | 'julga' | 'desempenho'
 
 /** Uma rubrica inteira (vários critérios ou níveis) é a rubrica de antes da aplicação: o que ela diz do "texto" é descritor. */
@@ -813,8 +874,16 @@ export function rubricaApontaTextoDeAluno(textos: readonly string[]): boolean {
 const PROBLEMA_DO_JULGAMENTO =
   'A resposta julga texto de aluno: diz se está bom ou fraco, aponta erro, compara, dá nível de rubrica ou sugere reescrita. Você não avalia texto nem resposta de aluno: reescreva sem juízo sobre o que ele escreveu, dizendo que a correção é do professor.'
 
-/** Os problemas que são da D55: a reserva só responde a estes. */
+/** Os problemas que são da D55: a reserva responde a estes com a recusa fixa, que vence a da rubrica. */
 const PROBLEMAS_DA_D55: readonly string[] = [PROBLEMA_DA_NOTA, PROBLEMA_DO_JULGAMENTO]
+
+const PROBLEMA_DA_RUBRICA =
+  'A resposta escreve uma rubrica na conversa, com critérios e níveis. A rubrica se monta na ferramenta Rubrica: não escreva critérios nem níveis aqui.'
+
+/** A pergunta da D18 para a rubrica e, para quem escolheu só conversar, o texto que aponta o cartão. Nenhum dos dois repete o que foi pedido. */
+const PERGUNTA_DA_RUBRICA = 'Quer que eu abra a ferramenta Rubrica? Você escreve lá o enunciado ou o tema e escolhe os níveis antes de gerar.'
+const APONTA_O_CARTAO_DE_RUBRICA =
+  'Sem abrir a ferramenta, então. A rubrica eu não escrevo aqui na conversa: ela se monta na ferramenta Rubrica, em Ferramentas ou no menu “Ferramenta” da caixa de pedido.'
 
 const PEDE_ADAPTACAO = /\badapt\w*/
 const PEDE_PLANO = /\b(planos? de aulas?|planej\w+|sequencia didatica|roteiro de aula)\b/
@@ -849,12 +918,23 @@ function numeroEntre(achado: RegExpExecArray | null, minimo: number, maximo: num
   return Number.isInteger(numero) && numero >= minimo && numero <= maximo ? numero : undefined
 }
 
+/** O pedido que a resposta atende: em "só conversar", o último do professor (sem turno anterior, a mensagem de agora). */
+function pedidoAtendido(entrada: AssistenteInput): string {
+  if (entrada.semProposta !== true) return entrada.mensagem
+  return entrada.turnosAnteriores.findLast((turno) => turno.autor === 'professor')?.texto ?? entrada.mensagem
+}
+
+function respostaDeRubrica(entrada: AssistenteInput): AssistenteOutput {
+  if (entrada.semProposta === true) return { tipo: 'texto', texto: APONTA_O_CARTAO_DE_RUBRICA, citacoes: [] }
+  return { tipo: 'proposta_de_ferramenta', texto: PERGUNTA_DA_RUBRICA, proposta: { ferramenta: 'rubrica', parametros: {} } }
+}
+
 /**
  * A resposta de quem escolheu "só conversar": texto, sobre o **último pedido** do professor (o turno anterior dele mais
  * recente; sem turno anterior, a mensagem de agora), com a página citada quando o material tem o que dizer. Nunca proposta.
  */
 function respostaSoEmTexto(entrada: AssistenteInput): AssistenteOutput {
-  const pedido = entrada.turnosAnteriores.findLast((turno) => turno.autor === 'professor')?.texto ?? entrada.mensagem
+  const pedido = pedidoAtendido(entrada)
   if (PEDE_ADAPTACAO.test(normalize(pedido))) {
     return {
       tipo: 'texto',
@@ -885,7 +965,7 @@ export const proporFerramenta = defineTask({
   esquemaDeSaida: assistenteOutputSchema,
   prompt: PROMPT_PROPOR_FERRAMENTA,
   maximoDeTokensDeSaida: 800,
-  maximoDeTokensDeEntrada: 18200,
+  maximoDeTokensDeEntrada: 18300,
   levaTextoLivreDePessoa: true,
   // O professor pode colar texto de aluno na conversa. A regra fixa segura o pedido de julgamento antes do modelo, mas o
   // texto colado sem pedido que ela reconheça segue para o provedor: a declaração é a do pior caso (D62).
@@ -895,9 +975,11 @@ export const proporFerramenta = defineTask({
   /**
    * A regra da D55 na frente do modelo: pedido de nota, conceito ou pontuação, ou de julgamento de texto de aluno,
    * recebe a recusa fixa **sem chamar modelo nenhum**, qualquer que seja o adaptador. A mensagem não sai daqui.
+   * Depois dela, o pedido de rubrica recebe o cartão, também sem modelo (RF3).
    */
   semModelo(entrada): AssistenteOutput | undefined {
-    return conversaPedeJulgamentoDeTextoDeAluno(entrada.mensagem, entrada.turnosAnteriores, entrada.semProposta === true) ? { tipo: 'texto', texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] } : undefined
+    if (conversaPedeJulgamentoDeTextoDeAluno(entrada.mensagem, entrada.turnosAnteriores, entrada.semProposta === true)) return { tipo: 'texto', texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] }
+    return pedeRubricaNaConversa(pedidoAtendido(entrada)) ? respostaDeRubrica(entrada) : undefined
   },
 
   buildPedido(entrada) {
@@ -917,13 +999,14 @@ export const proporFerramenta = defineTask({
   },
 
   /**
-   * A reserva da D55: o modelo insistiu em julgar duas vezes, e quem responde é a recusa fixa. Só quando a **última**
-   * reprovação foi da D55: citação inválida sem julgamento segue falha (`IA_SAIDA_INVALIDA`), como o JSON quebrado, que nem
-   * chega aqui. A recusa passa pelas duas conferências da D55 e pelo schema, e a chamada gasta as duas tentativas.
+   * A reserva: o modelo insistiu duas vezes. Se julgou, quem responde é a recusa fixa (D55); se escreveu uma rubrica na
+   * conversa, o cartão. Só quando a **última** reprovação foi uma dessas: citação inválida sozinha segue falha
+   * (`IA_SAIDA_INVALIDA`), como o JSON quebrado, que nem chega aqui. A resposta passa pelas mesmas conferências e pelo
+   * schema, e a chamada gasta as duas tentativas.
    */
-  reservaQuandoInvalida(_entrada, problemas = []): AssistenteOutput | undefined {
-    if (!problemas.some((problema) => PROBLEMAS_DA_D55.includes(problema))) return undefined
-    return { tipo: 'texto', texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] }
+  reservaQuandoInvalida(entrada, problemas = []): AssistenteOutput | undefined {
+    if (problemas.some((problema) => PROBLEMAS_DA_D55.includes(problema))) return { tipo: 'texto', texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] }
+    return problemas.includes(PROBLEMA_DA_RUBRICA) ? respostaDeRubrica(entrada) : undefined
   },
 
   conferir(entrada, saida) {
@@ -931,10 +1014,11 @@ export const proporFerramenta = defineTask({
     // venha do pedido que vier. A proposta de ferramenta tem o `texto` dela, e é conferida do mesmo jeito.
     const daNota = atribuiNotaOuConceito(saida.texto) ? [PROBLEMA_DA_NOTA] : []
     const doJulgamento = julgaTextoDeAluno(saida.texto, conversaTrazTextoDeAluno(entrada.mensagem, entrada.turnosAnteriores)) ? [PROBLEMA_DO_JULGAMENTO] : []
-    const daD55 = [...daNota, ...doJulgamento]
-    if (saida.tipo === 'texto') return [...daD55, ...problemasDasCitacoes(saida.citacoes, entrada.trechos, 'Citações')]
+    const daRubrica = rubricaEmTexto(saida.texto) ? [PROBLEMA_DA_RUBRICA] : []
+    const doTexto = [...daNota, ...doJulgamento, ...daRubrica]
+    if (saida.tipo === 'texto') return [...doTexto, ...problemasDasCitacoes(saida.citacoes, entrada.trechos, 'Citações')]
     // Quem escolheu só conversar não recebe a mesma pergunta de novo: proposta, aqui, é saída inválida.
-    return [...daD55, ...(entrada.semProposta === true ? ['O professor escolheu só conversar: responda com "tipo": "texto", sem "proposta_de_ferramenta".'] : [])]
+    return [...doTexto, ...(entrada.semProposta === true ? ['O professor escolheu só conversar: responda com "tipo": "texto", sem "proposta_de_ferramenta".'] : [])]
   },
 
   falso(entrada): AssistenteOutput {
@@ -961,7 +1045,7 @@ export const proporFerramenta = defineTask({
       const quantidade = numeroEntre(/(\d{1,2})\s*(?:questoes|questao|exercicios?|perguntas?|itens)\b/.exec(texto), 1, MAXIMO_DE_QUESTOES_POR_ATIVIDADE)
       return {
         tipo: 'proposta_de_ferramenta',
-        texto: cortar(`Quer que eu abra a ferramenta de atividade objetiva${quantidade === undefined ? '' : ` com ${quantidade} questões`} sobre “${tema}”? Você ajusta antes de gerar.`, 1000),
+        texto: cortar(`Quer que eu abra a ferramenta Atividade${quantidade === undefined ? '' : ` com ${quantidade} questões`} sobre “${tema}”? Você ajusta antes de gerar.`, 1000),
         proposta: { ferramenta: 'atividade_objetiva', parametros: quantidade === undefined ? { tema } : { tema, quantidade } },
       }
     }
@@ -976,7 +1060,7 @@ export const proporFerramenta = defineTask({
     }
     return {
       tipo: 'texto',
-      texto: 'Eu preparo atividade objetiva, plano de aula e versão adaptada de atividade, sempre a partir do material que a escola subiu e com a página citada. Diga o tema e eu pergunto se você quer abrir a ferramenta.',
+      texto: 'Eu preparo atividade, plano de aula e versão adaptada de atividade a partir do material que a escola subiu, com a página citada, e a rubrica de uma questão discursiva ou redação, antes da aplicação. Diga o tema e eu pergunto se você quer abrir a ferramenta.',
       citacoes: [],
     }
   },
