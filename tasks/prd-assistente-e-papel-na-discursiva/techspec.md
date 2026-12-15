@@ -1,6 +1,6 @@
 # Tech Spec — Assistente e papel na discursiva (F6f)
 
-**PRD:** `tasks/prd-assistente-e-papel-na-discursiva/prd.md` · **Status:** rascunho · Testes, telas e textos: `cenarios.md`
+**PRD:** `tasks/prd-assistente-e-papel-na-discursiva/prd.md` · **Status:** implementada em 15/12/2026 (revisão da spec aprovada na rodada 4, `revisao-spec.md`; divergências da 6.0, 8.0, 10.0, 12.0 e 14.0 registradas nesta Tech Spec) · Testes, telas e textos: `cenarios.md`
 
 Joaquim, 12/12: o cartão gera atividade nova; cita se achar; níveis numéricos passam; 0 a 3 discursivas, padrão 0.
 13/12: a parte discursiva do papel sai num PDF à parte, uma vez por aplicação; a geração fica no teto de saída de hoje.

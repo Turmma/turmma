@@ -726,7 +726,8 @@ como rascunho para o professor** (D55); e o resultado aprovado para o aluno.
 **Pronto quando:** a discursiva tem rubrica, lote e correção cega, e **nenhum campo do sistema guarda nota, conceito
 ou devolutiva de discursiva gerada por IA**, nem texto de aluno vai a modelo.
 
-## F6f — `assistente-e-papel-na-discursiva` [~]
+## F6f — `assistente-e-papel-na-discursiva` [x]
+Concluída em 15/12/2026, validada em tasks/prd-assistente-e-papel-na-discursiva/validacao.md.
 **Depende de:** F6c, F6b
 
 Cortada da F6c em 05/12/2026, pelo Joaquim, na Tech Spec dela. O PRD já nasce aprovado
