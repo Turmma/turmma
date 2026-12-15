@@ -89,6 +89,8 @@ interface DadosDoResumo {
   readonly comTempoAdicional: number
   /** As versões do caderno, só na prova no papel (prova-no-papel, 11.0): com elas o resumo diz "no papel". */
   readonly versoes?: number | undefined
+  /** No papel sem objetiva (só discursivas): a frase diz "no papel" sem contar versões. */
+  readonly semCaderno?: boolean
 }
 
 /**
@@ -96,13 +98,14 @@ interface DadosDoResumo {
  * adicional". O fim leva o dia só quando não é o mesmo dia da abertura; a duração e o tempo adicional só aparecem quando existem. No papel
  * não há duração nem tempo adicional, e a frase diz "no papel · 2 versões".
  */
-export function resumoDaProva({ turma, janela, duracaoMin, comTempoAdicional, versoes }: DadosDoResumo, fuso: string = FUSO_DA_PROVA): string {
+export function resumoDaProva({ turma, janela, duracaoMin, comTempoAdicional, versoes, semCaderno = false }: DadosDoResumo, fuso: string = FUSO_DA_PROVA): string {
   const abre = diaEHora(janela.abreEm, fuso)
   const fecha = diaEHora(janela.fechaEm, fuso)
   const partes = [turma, `abre ${abre.dia} às ${abre.hora}`, `fecha ${fecha.dia === abre.dia ? '' : `${fecha.dia} `}às ${fecha.hora}`]
   if (duracaoMin !== undefined) partes.push(`${String(duracaoMin)} min`)
   if (comTempoAdicional > 0) partes.push(`${formatQuantity(comTempoAdicional, 'aluno', 'alunos')} com tempo adicional`)
-  if (versoes !== undefined) partes.push('no papel', formatQuantity(versoes, 'versão', 'versões'))
+  // Sem objetiva não há caderno, e por isso nem versão dele a dizer.
+  if (versoes !== undefined) partes.push('no papel', ...(semCaderno ? [] : [formatQuantity(versoes, 'versão', 'versões')]))
   return partes.join(' · ')
 }
 
@@ -241,14 +244,16 @@ export function conferirAMudancaDeJanela(campos: CamposDaJanela, tinhaDuracao: b
 function conferirAProvaNoPapel(formulario: FormularioDaAplicacao, questoes: number | undefined): { readonly erros: ErrosDaProva; readonly pedido?: PedidoDaProva } {
   const horarios = conferirOsHorarios(formulario)
   const versoes = Number(formulario.versoes)
-  const prova = { avaliativa: true, modo: 'papel_foto', janela: horarios.janela, embaralhar: formulario.embaralhar, tempoAdicional: [], versoes } as const
+  // Sem objetiva não há caderno e a tela esconde o embaralhar: o que ficou marcado em "No computador" não vai no pedido.
+  const embaralhar = questoes === 0 ? { questoes: false, alternativas: false } : formulario.embaralhar
+  const prova = { avaliativa: true, modo: 'papel_foto', janela: horarios.janela, embaralhar, tempoAdicional: [], versoes } as const
   const recusados = camposInvalidosDaProva({ ...prova, questoes })
   const erros: { abre?: string; fecha?: string; versoes?: string; embaralhar?: string } = { ...horarios.erros }
   // As versões de fora de 1 a 4 têm o seu texto; as que só passam das ordens que o embaralhar dá à atividade (a conferência com `questoes`), o delas, que diz o que fazer.
   if (recusados.includes('versoes')) erros.versoes = camposInvalidosDaProva(prova).includes('versoes') ? TEXTO_DA_VERSAO_FORA : TEXTO_DAS_VERSOES_ACIMA_DAS_ORDENS
   if (recusados.includes('embaralhar')) erros.embaralhar = TEXTO_DO_EMBARALHAR_DAS_VERSOES
   if (Object.keys(erros).length > 0 || horarios.janela === undefined) return { erros }
-  return { erros, pedido: { modo: 'papel_foto', versoes, janela: horarios.janela, embaralhar: formulario.embaralhar, tempoAdicional: [] } }
+  return { erros, pedido: { modo: 'papel_foto', versoes, janela: horarios.janela, embaralhar, tempoAdicional: [] } }
 }
 
 /**

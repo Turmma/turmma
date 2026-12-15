@@ -15,7 +15,7 @@ import { StatusBadge, type StatusFamily } from '../../../components/ui/StatusBad
 import { errorText } from '../../../components/error-text'
 import { SectionHeader } from '../../../components/ui/Page'
 import { formatDateTime } from '../../../format'
-import { avisoDaAvaliativaAberta, semCorrecao, situacaoDaAplicacao, situacaoNaLista, hasJanela, TEXTO_SEM_CORRECAO } from './aprovar'
+import { avisoDaAvaliativaAberta, isSoDiscursivaNoPapel, semCorrecao, situacaoDaAplicacao, situacaoNaLista, hasJanela, textoSemCorrecao } from './aprovar'
 import { useCorrigirDeNovo } from './corrigir-de-novo'
 import { enderecoComFiltros } from '../artefatos/criados'
 import { Acompanhamento } from './Acompanhamento'
@@ -60,24 +60,43 @@ function canCorrigirDeNovo(aplicada: AtividadeAplicada): boolean {
   return motivo === 'correcao_suspensa' || motivo === 'lote_rejeitado' || aplicada.gabaritoDesatualizado === true
 }
 
+/** A frase da atividade aberta: no papel ninguém responde pelo sistema, e sem objetiva o Assistente não corrige nada. */
+function textoDaAtividadeAberta(aplicada: Pick<AtividadeAplicada, 'janela' | 'modo' | 'questoes'>): string {
+  // A prova no papel tem janela (o dia), mas ninguém responde pelo sistema e nada a encerra sozinha (a rotina das vencidas a deixa de fora): "Os alunos estão respondendo" e "encerra sozinha" não são verdade nela (prova-no-papel, 17.0).
+  if (aplicada.modo === 'papel_foto') return isSoDiscursivaNoPapel(aplicada) ? TEXTO_DA_PROVA_SO_DISCURSIVA_NO_PAPEL_ABERTA : TEXTO_DA_PROVA_NO_PAPEL_ABERTA
+  // Sem objetiva o Assistente não corrige nada, e a tela não diz que corrige (D55).
+  if (aplicada.questoes === 0) return textoDaAbertaSemObjetiva(aplicada)
+  // A prova com janela encerra sozinha quando a janela fecha, ou quando acaba o tempo de quem recebeu mais (Tech Spec §5.10, item 6); encerrar antes continua possível.
+  if (hasJanela(aplicada)) return 'Os alunos estão respondendo. A prova encerra sozinha quando a janela fecha (ou quando acaba o tempo de quem recebeu mais), e o Assistente corrige. Se a turma terminar antes, você pode encerrar agora: as respostas param.'
+  // A atividade sem janela (a avaliativa de antes da F6, e a prática) só termina quando a professora encerra.
+  return 'Os alunos estão respondendo. Quando a turma terminar, encerre a atividade: as respostas param e o Assistente corrige.'
+}
+
 /** O que a professora faz com a atividade nesse estado, em texto: é a frase do painel, logo abaixo da situação. */
-export function oQueFazer(aplicada: Pick<AtividadeAplicada, 'estado' | 'entrega' | 'participacao' | 'janela' | 'modo' | 'gabaritoDesatualizado'>): string {
+export function oQueFazer(aplicada: Pick<AtividadeAplicada, 'estado' | 'entrega' | 'participacao' | 'janela' | 'modo' | 'questoes' | 'gabaritoDesatualizado'>): string {
   const estado = estadoDaAtividade(aplicada)
   // O lote vigente ficou no gabarito de antes (a recorreção esperou a função, ou o recorrigido foi rejeitado e o aprovado continua): é o que o "Corrigir de novo" refaz (correcao-e-atencao, 10.0).
   if (aplicada.gabaritoDesatualizado === true) return textoDoGabaritoDeAntes(estado)
-  // A prova no papel tem janela (o dia), mas ninguém responde pelo sistema e nada a encerra sozinha (a rotina das vencidas a deixa de fora): "Os alunos estão respondendo" e "encerra sozinha" não são verdade nela (prova-no-papel, 17.0).
-  if (estado === 'aberta' && aplicada.modo === 'papel_foto') return TEXTO_DA_PROVA_NO_PAPEL_ABERTA
-  // A prova com janela encerra sozinha quando a janela fecha, ou quando acaba o tempo de quem recebeu mais (Tech Spec §5.10, item 6); encerrar antes continua possível.
-  if (estado === 'aberta' && hasJanela(aplicada)) return 'Os alunos estão respondendo. A prova encerra sozinha quando a janela fecha (ou quando acaba o tempo de quem recebeu mais), e o Assistente corrige. Se a turma terminar antes, você pode encerrar agora: as respostas param.'
-  // A atividade sem janela (a avaliativa de antes da F6, e a prática) só termina quando a professora encerra.
-  if (estado === 'aberta') return 'Os alunos estão respondendo. Quando a turma terminar, encerre a atividade: as respostas param e o Assistente corrige.'
-  if (estado === 'para_revisar') return textoDaCorrecaoEsperando(aplicada.modo)
+  if (estado === 'aberta') return textoDaAtividadeAberta(aplicada)
+  if (estado === 'para_revisar') return aplicada.questoes === 0 ? TEXTO_DAS_DISCURSIVAS_ESPERANDO : textoDaCorrecaoEsperando(aplicada.modo)
   if (estado === 'aprovada') return 'Você aprovou a correção. O diagnóstico por habilidade já chegou aos alunos da turma.'
-  return TEXTO_SEM_CORRECAO[semCorrecao(aplicada) ?? 'correcao_suspensa']
+  return textoSemCorrecao(semCorrecao(aplicada) ?? 'correcao_suspensa', aplicada)
 }
 
 /** O que fazer com a prova no papel aberta: depois da prova, ler as folhas e encerrar, e a correção sai pelo gabarito e espera a professora, sem dizer "o Assistente corrige" (D83). Os cadernos se imprimem pelo painel ao lado. */
 const TEXTO_DA_PROVA_NO_PAPEL_ABERTA = 'A prova é no papel. Depois dela, leia as folhas e encerre: a correção sai pelo gabarito e espera você aprovar.'
+
+/** O papel só de discursivas: não há folha a ler nem gabarito, e o que se faz antes de encerrar é marcar a presença. */
+const TEXTO_DA_PROVA_SO_DISCURSIVA_NO_PAPEL_ABERTA = 'A prova é no papel. Depois dela, marque quem esteve presente e encerre: a correção das discursivas é sua.'
+
+/** A atividade online só de discursivas, aberta: o que encerra é o mesmo, e a correção é da professora. */
+function textoDaAbertaSemObjetiva(aplicada: Pick<AtividadeAplicada, 'janela'>): string {
+  if (hasJanela(aplicada)) return 'Os alunos estão respondendo. A prova encerra sozinha quando a janela fecha (ou quando acaba o tempo de quem recebeu mais). A correção das discursivas é sua. Se a turma terminar antes, você pode encerrar agora: as respostas param.'
+  return 'Os alunos estão respondendo. Quando a turma terminar, encerre a atividade: as respostas param, e a correção das discursivas é sua.'
+}
+
+/** As discursivas esperando a professora, na prova sem objetiva: não há destaque de gabarito nem diagnóstico do Assistente a dizer (D55). */
+const TEXTO_DAS_DISCURSIVAS_ESPERANDO = 'A correção das discursivas é sua. Aprove antes de os alunos verem o resultado.'
 
 /**
  * A correção esperando a professora, e o diagnóstico só chega ao aluno depois da aprovação (regra 70, item 3). No papel ela sai pelo gabarito, sem IA na leitura nem na conta (D83; PRD §6):
@@ -279,7 +298,8 @@ function ProvaDaAtividade({ aplicada, nomeDaTurma }: { readonly aplicada: Ativid
  * Cada uma só aparece onde faz sentido: a atividade prática não tem nenhuma das duas.
  */
 function AcompanhamentoDaProva({ aplicada, nomeDaTurma, focoDeReserva }: { readonly aplicada: AtividadeAplicada; readonly nomeDaTurma: string; readonly focoDeReserva: () => void }) {
-  if (aplicada.modo === 'papel_foto') return <PainelNoPapel aplicada={aplicada} focoDeReserva={focoDeReserva} />
+  // A `key` é da aplicação: o erro de marcar a presença, as marcas lembradas e a folha aberta de uma prova não passam a outra, que tem os mesmos alunos.
+  if (aplicada.modo === 'papel_foto') return <PainelNoPapel key={aplicada.id} aplicada={aplicada} focoDeReserva={focoDeReserva} />
   return <Acompanhamento aplicada={aplicada} nomeDaTurma={nomeDaTurma} focoDeReserva={focoDeReserva} />
 }
 

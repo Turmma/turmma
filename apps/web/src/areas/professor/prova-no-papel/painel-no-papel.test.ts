@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../../api/client'
-import { haFolhaParaImprimir, nadaFoiLido, TEXTO_DO_ERRO_DO_PDF, TEXTO_DO_PDF_DA_ESCOLA, TEXTO_DO_PDF_DO_USUARIO, textoDasContagens, textoDoErroDoPdf, textoDosSemFolha } from './painel-no-papel'
+import { haFolhaParaImprimir, nadaFoiLido, TEXTO_DA_PRESENCA_RECUSADA, TEXTO_DO_ERRO_AO_SALVAR, textoDasPresencas, textoDoErroDaPresenca, textoDosSemPresenca, TEXTO_DO_ERRO_DO_PDF, TEXTO_DO_PDF_DA_ESCOLA, TEXTO_DO_PDF_DO_USUARIO, textoDasContagens, textoDoErroDoPdf, textoDosSemFolha } from './painel-no-papel'
 
 describe('textoDoErroDoPdf', () => {
   it('o limite do próprio usuário diz para esperar o PDF que baixa', () => {
@@ -32,6 +32,7 @@ describe('as contagens do painel', () => {
 
   it('"<n> lidas · <n> faltam" usa os dois números, cada um no seu lugar', () => {
     expect(textoDasContagens({ lidas: 3, faltam: 7 })).toBe('3 lidas · 7 faltam')
+    expect(textoDasContagens({ lidas: 2, faltam: 1 })).toBe('2 lidas · 1 falta')
   })
 
   it('há o que imprimir quando algum aluno tem folha ativa, e não quando todos estão sem folha', () => {
@@ -44,5 +45,26 @@ describe('as contagens do painel', () => {
     expect(nadaFoiLido({ lidas: 0, manuais: 0 })).toBe(true)
     expect(nadaFoiLido({ lidas: 1, manuais: 0 })).toBe(false)
     expect(nadaFoiLido({ lidas: 0, manuais: 1 })).toBe(false)
+  })
+})
+
+describe('os textos da prova sem objetiva (assistente-e-papel-na-discursiva)', () => {
+  it('o singular e o plural de presentes, e quem entrou depois conta como sem presença', () => {
+    expect(textoDasPresencas({ lidas: 0, manuais: 1, faltam: 1, semFolha: 1 })).toBe('1 presente · 2 sem presença marcada')
+    expect(textoDasPresencas({ lidas: 0, manuais: 0, faltam: 0, semFolha: 0 })).toBe('0 presentes · 0 sem presença marcada')
+    // A folha que a API diz lida é de quem esteve presente, como no selo e na linha do aluno.
+    expect(textoDasPresencas({ lidas: 1, manuais: 1, faltam: 0, semFolha: 0 })).toBe('2 presentes · 0 sem presença marcada')
+  })
+
+  it('o aviso de quem fica sem presença soma quem falta e quem não tem folha, e não diz zero', () => {
+    expect(textoDosSemPresenca({ faltam: 0, semFolha: 0 })).toBeUndefined()
+    expect(textoDosSemPresenca({ faltam: 0, semFolha: 1 })).toBe('1 aluno fica sem presença marcada. Ele entra na segunda chamada, se você abrir.')
+    expect(textoDosSemPresenca({ faltam: 1, semFolha: 1 })).toBe('2 alunos ficam sem presença marcada. Eles entram na segunda chamada, se você abrir.')
+  })
+
+  it('só o `404` da API diz que a prova pode ter sido encerrada; o resto é a falha de salvar', () => {
+    expect(textoDoErroDaPresenca(new ApiError('NAO_ENCONTRADO'))).toBe(TEXTO_DA_PRESENCA_RECUSADA)
+    expect(textoDoErroDaPresenca(new ApiError('LIMITE_EXCEDIDO'))).toBe(TEXTO_DO_ERRO_AO_SALVAR)
+    expect(textoDoErroDaPresenca({ codigo: 'NAO_ENCONTRADO' })).toBe(TEXTO_DO_ERRO_AO_SALVAR)
   })
 })

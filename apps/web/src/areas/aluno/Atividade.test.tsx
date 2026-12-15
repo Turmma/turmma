@@ -997,6 +997,7 @@ describe('a prova no papel na tela do aluno (prova-no-papel, 18.0; RF17)', () =>
     expect(screen.queryByRole('button', { name: 'Começar' })).toBeNull()
     expect(screen.queryByText(/sair desta aba/i)).toBeNull()
     expect(screen.queryByText('Antes de começar')).toBeNull()
+    expect(screen.queryByText(/0 de 0/)).toBeNull()
     expect(screen.queryAllByRole('radio')).toHaveLength(0)
     expect(posts(rede)).toEqual([])
   })

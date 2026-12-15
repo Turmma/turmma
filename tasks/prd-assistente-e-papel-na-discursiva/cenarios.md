@@ -176,8 +176,16 @@ partir de 768, 1 abaixo), e "Questões" e "Discursivas" dividem a linha a partir
 1366 × 768. **O rótulo antigo:** "Atividade objetiva", com maiúscula, saiu de `apps/web/src` e de `e2e`; "atividade objetiva" em minúscula fica onde não é o
 nome da ferramenta, e sim a atividade de questões objetivas que a correção automática alcança (governança, comentários e o plano de aula do adaptador falso).
 
+**Prova só de discursivas ou de redação (tarefa 11.0).** Nada promete correção do Assistente: o botão é "Encerrar a
+prova", a confirmação conta os presentes e diz quem não teve a presença marcada, a atividade aberta e a correção
+esperando dizem que a correção das discursivas é da professora (também na online sem objetiva), e a encerrada sem ninguém
+presente diz "Nenhum aluno teve a presença marcada: não há discursiva para lançar.". Quem entrou depois do "Imprimir" ganha
+a folha no próprio "Marcar presente" (Tech Spec §5, item 4).
+
 **De onde vem cada tela:** lista e contagem, `GET …/papel/folhas`; lançamento, `GET …/discursivas` do aluno; faltas,
-`discursivasPendentes`; resultado, `meu-diagnostico`.
+`discursivasPendentes`; resultado, `meu-diagnostico`. Na prova aberta com objetiva, a lista das folhas não diz se há
+discursiva (`discursivas` só vem encerrada): o painel lê o artefato (`GET /v1/artefatos/:id`), e a falha dessa leitura diz
+que não foi possível saber e oferece tentar de novo (11.0).
 
 ## 7. A parte probabilística (regra 40, item 4)
 

@@ -52,6 +52,33 @@ const NINGUEM_LIDO: Aluno[] = [aluno(1, 'Ana Souza', 'falta'), aluno(2, 'Bia Lim
 const erro = (status: number, codigoDoErro: string, motivo?: string): FakeResponse => ({ status, corpo: { erro: { codigo: codigoDoErro, mensagem: 'x', requisicaoId: '0190f5a0-0000-7000-8000-000000000001', ...(motivo === undefined ? {} : { motivo }) } } })
 const FALHA = erro(429, 'LIMITE_EXCEDIDO')
 
+/** A rede do painel: a prova com objetiva lê o artefato para saber se tem discursiva. Aqui ele não tem (o caso com discursiva está em `PresencaNoPapel.test.tsx`), e a leitura não gasta a resposta que o caso enfileirou. */
+function redeDoPainel(): ReturnType<typeof fakeNetwork> {
+  const rede = fakeNetwork()
+  const questao = { enunciado: 'Qual?', alternativas: ['a', 'b', 'c', 'd'], gabarito: 0, habilidade: null, citacao: { materialId: id(9), pagina: 1, trecho: 'Trecho do material.' }, explicacao: 'Porque sim.' }
+  rede.responderPor(`/v1/artefatos/${APLICADA.artefatoId}`, {
+    status: 200,
+    corpo: {
+      id: APLICADA.artefatoId,
+      tipo: 'atividade_objetiva',
+      titulo: APLICADA.titulo,
+      turmaId: APLICADA.turmaId,
+      disciplinaId: id(4),
+      origemId: null,
+      adaptacao: null,
+      entrega: null,
+      criadoEm: '2026-11-20T13:00:00.000Z',
+      conteudo: { tipo: 'atividade_objetiva', titulo: APLICADA.titulo, questoes: [questao] },
+      versoesAdaptadas: [],
+      aplicacoes: [],
+      fontes: [],
+      secoesDasQuestoes: [null],
+      classificacaoSuspensa: false,
+    },
+  })
+  return rede
+}
+
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
     this.setAttribute('open', '')
@@ -88,7 +115,7 @@ const chamadas = (rede: ReturnType<typeof fakeNetwork>, metodo: string, caminho:
 
 describe('PainelNoPapel: os estados da lista', () => {
   it('carregando, o painel diz que lê, e não diz que não há nada lido, nem que a turma está vazia, nem erro', async () => {
-    const rede = fakeNetwork()
+    const rede = redeDoPainel()
     rede.responderPor(FOLHAS, () => new Promise<FakeResponse>(() => undefined))
     montar()
     expect(await screen.findByText('Carregando as folhas da prova…')).toBeTruthy()
@@ -100,7 +127,7 @@ describe('PainelNoPapel: os estados da lista', () => {
   })
 
   it('com falha e sem leitura, a mensagem em português e "Tentar de novo", que lê de novo; nunca o convite de imprimir nem a lista vazia', async () => {
-    const rede = fakeNetwork()
+    const rede = redeDoPainel()
     let falhando = true
     let liberar: () => void = () => undefined
     const segurada = new Promise<void>((resolver) => (liberar = resolver))
@@ -126,7 +153,7 @@ describe('PainelNoPapel: os estados da lista', () => {
   })
 
   it('a releitura que falha, com a lista já na tela, deixa a última lista e não mostra o erro', async () => {
-    const rede = fakeNetwork()
+    const rede = redeDoPainel()
     let falhando = false
     rede.responderPor(FOLHAS, () => (falhando ? FALHA : lista(TURMA)))
     const usuario = userEvent.setup()
@@ -146,7 +173,7 @@ describe('PainelNoPapel: os estados da lista', () => {
   })
 
   it('"Imprima os cadernos e, depois da prova, leia as folhas." só com a leitura terminada e nada lido; com uma folha lida, ele sai', async () => {
-    const rede = fakeNetwork()
+    const rede = redeDoPainel()
     let alunos: readonly Aluno[] = NINGUEM_LIDO
     rede.responderPor(FOLHAS, () => lista(alunos))
     const { unmount } = montar()
@@ -159,14 +186,14 @@ describe('PainelNoPapel: os estados da lista', () => {
   })
 
   it('"<n> lidas · <n> faltam" são os números de `contagens`: lidas e faltam diferentes, e a lançada à mão e a sem folha não entram em nenhum', async () => {
-    const rede = fakeNetwork()
+    const rede = redeDoPainel()
     rede.responderPor(FOLHAS, lista([...TURMA, aluno(6, 'Fábio Reis', 'lida'), aluno(7, 'Gil Mota', 'falta')]))
     montar()
     expect((await screen.findByText(/lidas ·/)).textContent).toBe('2 lidas · 3 faltam')
   })
 
   it('a turma sem alunos diz isso, e não oferece imprimir nem ler', async () => {
-    const rede = fakeNetwork()
+    const rede = redeDoPainel()
     rede.responderPor(FOLHAS, lista([]))
     montar()
     expect(await screen.findByText('Esta turma ainda não tem alunos.')).toBeTruthy()
@@ -176,7 +203,7 @@ describe('PainelNoPapel: os estados da lista', () => {
   })
 
   it('a situação de cada aluno é texto: "Sem folha", "Falta ler", "Lida" e "Lançada à mão"; só quem não tem folha tem "Imprimir caderno", e os outros, "Reimprimir"', async () => {
-    const rede = fakeNetwork()
+    const rede = redeDoPainel()
     rede.responderPor(FOLHAS, lista(TURMA))
     montar()
     await screen.findByText('Ana Souza')
@@ -193,7 +220,7 @@ describe('PainelNoPapel: os estados da lista', () => {
   })
 
   it('a lista segue a ordem de nome, não a da situação, e não diz versão, código, nota nem pontuação', async () => {
-    const rede = fakeNetwork()
+    const rede = redeDoPainel()
     rede.responderPor(FOLHAS, lista([TURMA[3] as Aluno, TURMA[0] as Aluno, TURMA[2] as Aluno, TURMA[1] as Aluno]))
     montar()
     await screen.findByText('Ana Souza')
@@ -203,7 +230,7 @@ describe('PainelNoPapel: os estados da lista', () => {
   })
 
   it('"Ler folhas" leva ao endereço da leitura da aplicação, e só na prova aberta; encerrada, ninguém reimprime nem lê', async () => {
-    const rede = fakeNetwork()
+    const rede = redeDoPainel()
     rede.responderPor(FOLHAS, lista(TURMA))
     const { unmount } = montar()
     await screen.findByText('Ana Souza')
@@ -221,7 +248,7 @@ describe('PainelNoPapel: os estados da lista', () => {
 
 describe('PainelNoPapel: o PDF dos cadernos', () => {
   it('"Imprimir cadernos" pede o PDF de todos, com a sessão e sem `alunoId`, e diz que gera enquanto o arquivo não vem; depois, o botão volta', async () => {
-    const rede = fakeNetwork()
+    const rede = redeDoPainel()
     rede.responderPor(FOLHAS, lista(TURMA))
     const pdf = rede.segurar()
     const usuario = userEvent.setup()
@@ -243,7 +270,7 @@ describe('PainelNoPapel: o PDF dos cadernos', () => {
   })
 
   it('sem nenhuma folha ativa (todos sem folha), "Imprimir cadernos" fica desligado: a API não tem PDF para dar', async () => {
-    const rede = fakeNetwork()
+    const rede = redeDoPainel()
     rede.responderPor(FOLHAS, lista([aluno(1, 'Ana Souza', 'sem_folha'), aluno(2, 'Bia Lima', 'sem_folha')]))
     montar()
     await screen.findByText('Ana Souza')
@@ -251,7 +278,7 @@ describe('PainelNoPapel: o PDF dos cadernos', () => {
   })
 
   it('o `429` do usuário diz "Seu PDF ainda está sendo gerado. Espere ele baixar."', async () => {
-    const rede = fakeNetwork()
+    const rede = redeDoPainel()
     rede.responderPor(FOLHAS, lista(TURMA))
     rede.responderPor(CADERNOS, erro(429, 'PDF_OCUPADO', 'usuario'))
     const usuario = userEvent.setup()
@@ -264,7 +291,7 @@ describe('PainelNoPapel: o PDF dos cadernos', () => {
   })
 
   it.each(['escola', 'instancia'])('o `429` da %s diz "Muitos PDFs sendo gerados agora. Tente de novo em um minuto.", e não a frase do usuário', async (motivo) => {
-    const rede = fakeNetwork()
+    const rede = redeDoPainel()
     rede.responderPor(FOLHAS, lista(TURMA))
     rede.responderPor(CADERNOS, erro(429, 'PDF_OCUPADO', motivo))
     const usuario = userEvent.setup()
@@ -275,7 +302,7 @@ describe('PainelNoPapel: o PDF dos cadernos', () => {
   })
 
   it('o erro do PDF diz "Não foi possível gerar o PDF. Tente de novo.", e um novo pedido tira o aviso antigo', async () => {
-    const rede = fakeNetwork()
+    const rede = redeDoPainel()
     rede.responderPor(FOLHAS, lista(TURMA))
     let falhando = true
     rede.responderPor(CADERNOS, () => (falhando ? erro(500, 'ERRO_INTERNO') : { status: 200 }))
@@ -293,7 +320,7 @@ describe('PainelNoPapel: o PDF dos cadernos', () => {
 
 describe('PainelNoPapel: imprimir o caderno de quem entrou depois e reimprimir', () => {
   it('"Imprimir caderno" cria a folha, relê a lista e baixa o PDF só daquele aluno; o foco vai à linha, que perdeu o botão', async () => {
-    const rede = fakeNetwork()
+    const rede = redeDoPainel()
     let criada = false
     rede.responderPor(FOLHAS, () => lista(criada ? TURMA.map((item) => (item.alunoId === id(104) ? aluno(4, 'Dora Alves', 'falta') : item)) : TURMA))
     rede.responderPor(reimpressaoDe(4), () => {
@@ -317,7 +344,7 @@ describe('PainelNoPapel: imprimir o caderno de quem entrou depois e reimprimir',
   })
 
   it('"Reimprimir" confirma antes, e o pedido só sai ao confirmar: "A folha atual de <nome> deixa de valer."', async () => {
-    const rede = fakeNetwork()
+    const rede = redeDoPainel()
     rede.responderPor(FOLHAS, lista(TURMA))
     rede.responderPor(reimpressaoDe(2), { status: 200, corpo: { codigo: 'ZZZZZZZZZZZZ' } })
     rede.responderPor(pdfDe(2), { status: 200 })
@@ -343,7 +370,7 @@ describe('PainelNoPapel: imprimir o caderno de quem entrou depois e reimprimir',
   })
 
   it('dois alunos com o mesmo nome: a confirmação e o pedido são do aluno clicado, com "(2 de 2)" no texto', async () => {
-    const rede = fakeNetwork()
+    const rede = redeDoPainel()
     rede.responderPor(FOLHAS, lista([aluno(1, 'Ana Souza', 'falta'), aluno(2, 'Ana Souza', 'lida')]))
     rede.responderPor(reimpressaoDe(2), { status: 200, corpo: { codigo: 'ZZZZZZZZZZZZ' } })
     rede.responderPor(pdfDe(2), { status: 200 })
@@ -359,7 +386,7 @@ describe('PainelNoPapel: imprimir o caderno de quem entrou depois e reimprimir',
   })
 
   it('o clique duplo em confirmar manda um pedido só', async () => {
-    const rede = fakeNetwork()
+    const rede = redeDoPainel()
     rede.responderPor(FOLHAS, lista(TURMA))
     let liberar: (resposta: FakeResponse) => void = () => undefined
     const segurada = new Promise<FakeResponse>((resolver) => (liberar = resolver))
@@ -384,7 +411,7 @@ describe('PainelNoPapel: imprimir o caderno de quem entrou depois e reimprimir',
   })
 
   it('o erro de reimprimir diz "Não foi possível salvar. Tente de novo em instantes." no diálogo, não baixa PDF, e ao reabrir o erro saiu', async () => {
-    const rede = fakeNetwork()
+    const rede = redeDoPainel()
     rede.responderPor(FOLHAS, lista(TURMA))
     rede.responderPor(reimpressaoDe(2), erro(500, 'ERRO_INTERNO'))
     const usuario = userEvent.setup()
@@ -405,7 +432,7 @@ describe('PainelNoPapel: imprimir o caderno de quem entrou depois e reimprimir',
   })
 
   it('o erro de "Imprimir caderno", que não abre diálogo, fica ao lado da lista e sai ao tentar de novo', async () => {
-    const rede = fakeNetwork()
+    const rede = redeDoPainel()
     rede.responderPor(FOLHAS, lista(TURMA))
     let falhando = true
     rede.responderPor(reimpressaoDe(4), () => (falhando ? erro(500, 'ERRO_INTERNO') : { status: 200, corpo: { codigo: 'ZZZZZZZZZZZZ' } }))
@@ -423,7 +450,7 @@ describe('PainelNoPapel: imprimir o caderno de quem entrou depois e reimprimir',
 
   it('a lista relida com a confirmação aberta não a troca de aluno, nem o nome dele quando um homônimo entra antes', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    const rede = fakeNetwork()
+    const rede = redeDoPainel()
     let ordem: readonly Aluno[] = TURMA
     rede.responderPor(FOLHAS, () => lista(ordem))
     rede.responderPor(reimpressaoDe(3), { status: 200, corpo: { codigo: 'ZZZZZZZZZZZZ' } })
@@ -455,7 +482,7 @@ describe('PainelNoPapel: a releitura de 15 s', () => {
   })
 
   it('com a prova aberta, a lista é relida a cada 15 s, e o que a leitura das folhas mudou aparece sem recarregar', async () => {
-    const rede = fakeNetwork()
+    const rede = redeDoPainel()
     let alunos: readonly Aluno[] = NINGUEM_LIDO
     rede.responderPor(FOLHAS, () => lista(alunos))
     montar()
@@ -465,12 +492,12 @@ describe('PainelNoPapel: a releitura de 15 s', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(16_000)
     })
-    expect(await screen.findByText('1 lidas · 1 faltam')).toBeTruthy()
+    expect(await screen.findByText('1 lidas · 1 falta')).toBeTruthy()
     expect(chamadas(rede, 'GET', FOLHAS).length).toBeGreaterThanOrEqual(2)
   })
 
   it('com a prova encerrada, a lista não é relida sozinha', async () => {
-    const rede = fakeNetwork()
+    const rede = redeDoPainel()
     rede.responderPor(FOLHAS, () => lista(TURMA))
     montar(ENCERRADA)
     await screen.findByText('Ana Souza')

@@ -5890,3 +5890,10 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (assistente-e-papel-na-discursiva 10.0, `frontend-reviewer` 4ª, 14/12/2026) **A recusa fixa não diz onde pedir a rubrica.** Texto anterior à tarefa.
 - [ ] (assistente-e-papel-na-discursiva 10.0, `privacy-guardian` 4ª, 14/12/2026) **Na validação, acompanhar se a falsa recusa gera reclamação ou contorno.**
 - [ ] (assistente-e-papel-na-discursiva 10.0, `revisor-geral` 4ª, 14/12/2026) **`techspec.md` §5.3 diz a separação entre conversa e cartão duas vezes seguidas.**
+
+## Da assistente-e-papel-na-discursiva, tarefa 11.0, fora dela
+
+- [ ] (assistente-e-papel-na-discursiva 11.0, `conformidade-reviewer` 1ª e 2ª, 15/12/2026) **"Correção para revisar" e "Revisar a correção" na prova sem objetiva dão a entender que já há correção pronta.** Considerar "Discursivas para corrigir" ou "para lançar", em `AtividadesDaTurma.tsx`; vale também na online sem objetiva. O revisor indica a 12.0, que não lista esse arquivo.
+- [ ] (assistente-e-papel-na-discursiva 11.0, `frontend-reviewer` 1ª e 2ª, 15/12/2026) **A 360 px os botões do rodapé do painel empilham e apertam a lista.** Padrão do `Sheet`, anterior à tarefa.
+- [ ] (assistente-e-papel-na-discursiva 11.0, `revisor-geral` 2ª, 15/12/2026) **"1 lidas" no painel da prova no papel.** `textoDasContagens`, em `painel-no-papel.ts`: falta o singular, como o "1 falta" da mesma linha.
+- [ ] (assistente-e-papel-na-discursiva 11.0, `frontend-reviewer` 2ª, 15/12/2026) **Na mista, "0 lidas · 1 falta" não conta quem está sem folha.** Somar "N sem folha" à contagem. Texto anterior à tarefa.

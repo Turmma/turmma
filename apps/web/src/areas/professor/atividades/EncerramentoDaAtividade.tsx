@@ -8,8 +8,8 @@ import { Button } from '../../../components/ui/Button'
 import { ConfirmDialog } from '../../../components/ui/overlays/ConfirmDialog'
 import { errorText } from '../../../components/error-text'
 import { folhasQueryOptions } from '../prova-no-papel/api'
-import { textoDosSemFolha } from '../prova-no-papel/painel-no-papel'
-import { efeitoDeEncerrar, EFEITO_DE_ENCERRAR_NO_PAPEL, ROTULO_DE_ENCERRAR_E_CORRIGIR, textoDeAlunos } from './aprovar'
+import { textoDosSemFolha, textoDosSemPresenca } from '../prova-no-papel/painel-no-papel'
+import { efeitoDeEncerrar, EFEITO_DE_ENCERRAR_NO_PAPEL, EFEITO_DE_ENCERRAR_NO_PAPEL_SEM_OBJETIVA, isSoDiscursivaNoPapel, ROTULO_DE_ENCERRAR_A_PROVA, ROTULO_DE_ENCERRAR_E_CORRIGIR, textoDeAlunos } from './aprovar'
 
 interface PropsDoEncerramento {
   readonly aplicada: AtividadeAplicada
@@ -33,6 +33,15 @@ function useAvisoDeQuemAindaFaz(aplicada: AtividadeAplicada, aberto: boolean): s
 /** O que muda do texto entre a prova com relógio e a no papel: o botão e o diálogo, a linha da participação e o que acontece ao encerrar. */
 const ROTULOS_DA_ONLINE = { rotulo: 'Encerrar a atividade', participacao: 'Já enviaram' } as const
 const TEXTOS_DO_PAPEL = { rotulo: ROTULO_DE_ENCERRAR_E_CORRIGIR, participacao: 'Com respostas', efeito: EFEITO_DE_ENCERRAR_NO_PAPEL } as const
+/** No papel sem objetiva nada se lê nem se corrige: o que conta é a presença. */
+const TEXTOS_DO_PAPEL_SEM_OBJETIVA = { rotulo: ROTULO_DE_ENCERRAR_A_PROVA, participacao: 'Presentes', efeito: EFEITO_DE_ENCERRAR_NO_PAPEL_SEM_OBJETIVA } as const
+
+function textosDoEncerramento(aplicada: AtividadeAplicada): { readonly rotulo: string; readonly participacao: string; readonly efeito: string } {
+  if (isSoDiscursivaNoPapel(aplicada)) return TEXTOS_DO_PAPEL_SEM_OBJETIVA
+  if (aplicada.modo === 'papel_foto') return TEXTOS_DO_PAPEL
+  // O que acontece ao encerrar depende de a atividade ter objetiva: sem nenhuma, o Assistente não corrige nada (14.0; D55).
+  return { ...ROTULOS_DA_ONLINE, efeito: efeitoDeEncerrar(aplicada) }
+}
 
 /**
  * O aviso de "N alunos ficam sem folha" (RF15): as contagens de `GET …/papel/folhas`, **relidas quando a confirmação abre** (`staleTime: 0`) e acompanhadas enquanto ela está aberta (a lista do painel se relê a cada 15 s,
@@ -40,7 +49,8 @@ const TEXTOS_DO_PAPEL = { rotulo: ROTULO_DE_ENCERRAR_E_CORRIGIR, participacao: '
  */
 function useAvisoDeQuemFicaSemFolha(aplicada: AtividadeAplicada, aberto: boolean): string | undefined {
   const folhas = useQuery({ ...folhasQueryOptions(aplicada.id), staleTime: 0, enabled: aberto && aplicada.modo === 'papel_foto' })
-  return folhas.data === undefined ? undefined : textoDosSemFolha(folhas.data.contagens)
+  if (folhas.data === undefined) return undefined
+  return aplicada.questoes === 0 ? textoDosSemPresenca(folhas.data.contagens) : textoDosSemFolha(folhas.data.contagens)
 }
 
 /**
@@ -63,8 +73,7 @@ export function EncerramentoDaAtividade({ aplicada, nomeDaTurma, focoDeReserva }
   const [aberto, definirAberto] = useState<AtividadeAplicada | undefined>(undefined)
   const decidindo = useRef(false)
   const noPapel = aplicada.modo === 'papel_foto'
-  // O que acontece ao encerrar depende de a atividade ter objetiva: sem nenhuma, o Assistente não corrige nada (14.0; D55).
-  const textos = noPapel ? TEXTOS_DO_PAPEL : { ...ROTULOS_DA_ONLINE, efeito: efeitoDeEncerrar(aplicada) }
+  const textos = textosDoEncerramento(aplicada)
   const avisoDaOnline = useAvisoDeQuemAindaFaz(aplicada, aberto !== undefined)
   const avisoDoPapel = useAvisoDeQuemFicaSemFolha(aplicada, aberto !== undefined)
   const aviso = noPapel ? avisoDoPapel : avisoDaOnline

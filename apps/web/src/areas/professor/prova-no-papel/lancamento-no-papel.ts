@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type RefObject } from 'react'
 import { ApiError } from '../../../api/client'
 import { desfazerRespostas, folhasQueryOptions, lancarRespostas } from './api'
+import { atividadesAplicadasQueryOptions } from '../atividades/api/atividades'
 
 /** O aluno do painel como estava quando ele abriu: a releitura da lista não o troca por outro. */
 export interface AlunoDoLancamento {
@@ -70,13 +71,14 @@ function useLancar(aplicadaId: string, { isAtual, soltar }: Pedidos, lembrar: (a
   })
 }
 
-/** O `DELETE`: esquece o que lembrava do aluno, relê a lista e, se o pedido ainda é o atual, fecha a confirmação. */
-function useDesfazer(aplicadaId: string, { isAtual, soltar }: Pedidos, esquecer: (alunoId: string) => void, aoConcluir: () => void) {
+/** O `DELETE`: esquece o que lembrava do aluno, relê a lista e, se o pedido ainda é o atual, fecha a confirmação. A atividade também é relida: a contagem de quem tem respostas (ou presença) é dela. */
+function useDesfazer({ id: aplicadaId, turmaId }: AtividadeAplicada, { isAtual, soltar }: Pedidos, esquecer: (alunoId: string) => void, aoConcluir: () => void) {
   const cliente = useQueryClient()
   return useMutation({
     mutationFn: ({ alunoId }: { readonly pedido: number; readonly alunoId: string }) => desfazerRespostas(aplicadaId, alunoId),
     onSuccess: async (_vazio, { pedido: deste, alunoId }) => {
       esquecer(alunoId)
+      void cliente.invalidateQueries({ queryKey: atividadesAplicadasQueryOptions(turmaId).queryKey })
       await cliente.invalidateQueries({ queryKey: folhasQueryOptions(aplicadaId).queryKey })
       if (isAtual(deste)) aoConcluir()
     },
@@ -122,7 +124,7 @@ export function useLancamentoNoPapel(aplicada: AtividadeAplicada, linhas: RefObj
     aoConcluir: () => definirLancando(undefined),
     aoPerguntar: definirTrocando,
   })
-  const desfazer = useDesfazer(aplicada.id, pedidos, esquecer, () => definirDesfazendo(undefined))
+  const desfazer = useDesfazer(aplicada, pedidos, esquecer, () => definirDesfazendo(undefined))
   // O pedido do último `PUT` que falhou: dele se lê se foi o "Salvar" da folha ou o "Trocar" da pergunta.
   const pedidoQueFalhou = lancar.isError ? lancar.variables : undefined
 

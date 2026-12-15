@@ -327,15 +327,19 @@ export function letraDaAlternativa(alternativa: number | null): string {
  * **No papel** ninguém envia pelo sistema: o `enviaram` da participação conta quem tem respostas, lidas ou lançadas (a tentativa nasce enviada), e a linha diz isso, "Aberta · no papel · 12 de 30 alunos com respostas", como a "Com respostas"
  * da confirmação de encerrar (prova-no-papel, `textos-do-papel`). A prova no papel é sempre avaliativa, e a linha não repete.
  */
-export function situacaoDaAplicacao(aplicada: Pick<AtividadeAplicada, 'estado' | 'avaliativa' | 'participacao' | 'modo'>): string {
+export function situacaoDaAplicacao(aplicada: Pick<AtividadeAplicada, 'estado' | 'avaliativa' | 'participacao' | 'modo' | 'questoes'>): string {
   const { enviaram, alunos } = aplicada.participacao
-  if (aplicada.modo === 'papel_foto') return [aplicada.estado === 'aberta' ? 'Aberta' : 'Encerrada', 'no papel', `${String(enviaram)} de ${textoDeAlunos(alunos)} com respostas`].join(' · ')
+  if (aplicada.modo === 'papel_foto') {
+    // Sem objetiva ninguém "tem respostas": quem conta é quem a professora marcou como presente.
+    const comQue = isSoDiscursivaNoPapel(aplicada) ? (alunos === 1 ? 'presente' : 'presentes') : 'com respostas'
+    return [aplicada.estado === 'aberta' ? 'Aberta' : 'Encerrada', 'no papel', `${String(enviaram)} de ${textoDeAlunos(alunos)} ${comQue}`].join(' · ')
+  }
   const partes = [aplicada.estado === 'aberta' ? 'Aberta para a turma' : 'Encerrada', aplicada.avaliativa ? 'avaliativa' : 'prática', `${String(enviaram)} de ${textoDeAlunos(alunos)} ${enviaram === 1 ? 'enviou' : 'enviaram'}`]
   return partes.join(' · ')
 }
 
 /** A linha da atividade na lista da turma: a situação, e as contestações abertas dela, só quando há alguma (correcao-e-atencao, 11.0). É contagem, sem nome de aluno. */
-export function situacaoNaLista(aplicada: Pick<AtividadeAplicada, 'estado' | 'avaliativa' | 'participacao' | 'modo' | 'contestacoesAbertas'>): string {
+export function situacaoNaLista(aplicada: Pick<AtividadeAplicada, 'estado' | 'avaliativa' | 'participacao' | 'modo' | 'questoes' | 'contestacoesAbertas'>): string {
   const situacao = situacaoDaAplicacao(aplicada)
   const abertas = aplicada.contestacoesAbertas ?? 0
   if (abertas === 0) return situacao
@@ -385,6 +389,14 @@ export const TEXTO_SEM_CORRECAO: Readonly<Record<SemCorrecao, string>> = {
   lote_rejeitado: 'Você rejeitou a correção desta atividade. Peça a correção de novo quando o que estava errado for resolvido.',
 }
 
+export const TEXTO_SEM_PRESENCA_NENHUMA = 'Nenhum aluno teve a presença marcada: não há discursiva para lançar.'
+
+/** Por que não há correção, em palavras. No papel sem objetiva ninguém "abre" a atividade: o que faltou foi a presença marcada. */
+export function textoSemCorrecao(motivo: SemCorrecao, aplicada: Pick<AtividadeAplicada, 'modo' | 'questoes'>): string {
+  if (motivo === 'ninguem_respondeu' && isSoDiscursivaNoPapel(aplicada)) return TEXTO_SEM_PRESENCA_NENHUMA
+  return TEXTO_SEM_CORRECAO[motivo]
+}
+
 export const EFEITO_DE_APLICAR = 'Os alunos da turma passam a ver a atividade e podem responder. Fica registrado que você aplicou, com a data e a hora.'
 /** O que aplicar **no papel** faz (prova-no-papel, 11.0; regra 50, item 8): os alunos não respondem pelo sistema, e cada um recebe a folha de uma versão. */
 export const EFEITO_DE_APLICAR_NO_PAPEL =
@@ -397,8 +409,24 @@ export const ROTULO_DA_RUBRICA_AO_ALUNO = 'O aluno lê a rubrica antes de respon
 export const DICA_DA_RUBRICA_AO_ALUNO = 'Ligado: a rubrica aparece na prova, junto da questão. Desligado: o aluno lê só o enunciado. Depois que o primeiro aluno começa, não muda.'
 export const ROTULO_DA_CORRECAO_CEGA = 'Correção cega'
 export const DICA_DA_CORRECAO_CEGA = 'Ligada: você corrige sem ver o nome do aluno ("Resposta 7"), em ordem embaralhada. O nome volta quando todas as respostas estiverem corrigidas.'
-export const TEXTO_DO_PAPEL_COM_DISCURSIVA = 'Atividade com questão discursiva só se aplica no computador, por enquanto.'
 export const EFEITO_DE_APLICAR_COM_DISCURSIVA = `${EFEITO_DE_APLICAR} A correção das discursivas é sua, questão por questão: o Assistente não corrige nem sugere nível.`
+
+/**
+ * No papel a rubrica não aparece numa tela do aluno: sai impressa na folha das discursivas (assistente-e-papel-na-discursiva; `cenarios.md` §6). E não há correção às cegas (a API a recusa): a folha leva o nome do aluno, e a tela diz por quê em vez de oferecer.
+ */
+export const ROTULO_DA_RUBRICA_NO_PAPEL = 'Imprimir a rubrica na folha das discursivas'
+export const DICA_DA_RUBRICA_NO_PAPEL = 'Ligado: a folha das discursivas sai com a rubrica de cada questão. Desligado: sai só com as questões.'
+export const TEXTO_SEM_CEGA_NO_PAPEL = 'No papel não há correção às cegas: o aluno escreve o nome na folha, e você lança os níveis pelo nome dele.'
+/** O papel com objetivas e discursivas: o de sempre, mais a folha à parte e de quem é a correção dela. */
+export const EFEITO_DE_APLICAR_NO_PAPEL_COM_DISCURSIVA = `${EFEITO_DE_APLICAR_NO_PAPEL} As discursivas saem numa folha à parte, e a correção delas é sua: o Assistente não corrige nem sugere nível.`
+/** O papel só de discursivas ou de redação: não há caderno nem folha de resposta, e quem diz quem fez a prova é a professora. */
+export const EFEITO_DE_APLICAR_NO_PAPEL_SEM_OBJETIVA =
+  'A turma faz a prova no papel: você imprime a folha das discursivas, e os alunos não respondem pelo sistema. Você marca quem esteve presente, encerra a prova e então lança as discursivas: o Assistente não corrige nem sugere nível. Fica registrado que você aplicou, com a data e a hora.'
+
+/** A prova no papel **sem objetiva** (só discursivas, ou a redação): não tem folha de resposta a ler nem gabarito, e o que se faz antes de encerrar é marcar a presença (assistente-e-papel-na-discursiva; Tech Spec §5, item 4). */
+export function isSoDiscursivaNoPapel(aplicada: Pick<AtividadeAplicada, 'modo' | 'questoes'>): boolean {
+  return aplicada.modo === 'papel_foto' && aplicada.questoes === 0
+}
 
 /** As questões da atividade, para o resumo de aplicar: o número das objetivas, ou, com discursiva, "3 objetivas e 2 discursivas" (a redação é "1 redação"). */
 export function textoDasQuestoes(conteudo: ArtefatoResponse['conteudo']): string {
@@ -434,6 +462,10 @@ export const EFEITO_DE_ENCERRAR_NO_PAPEL =
   'A leitura das folhas fecha agora: depois disto não dá para ler, lançar à mão nem desfazer a leitura de ninguém. A correção sai pelo gabarito, e fica esperando você revisar e aprovar. Os alunos só veem o resultado depois disso.'
 /** O botão e o diálogo que encerram a prova no papel: o nome diz as duas coisas que acontecem. */
 export const ROTULO_DE_ENCERRAR_E_CORRIGIR = 'Encerrar e corrigir'
+/** No papel sem objetiva nada é corrigido ao encerrar: o botão não promete correção, e o efeito diz o que fecha (assistente-e-papel-na-discursiva; D55). */
+export const ROTULO_DE_ENCERRAR_A_PROVA = 'Encerrar a prova'
+export const EFEITO_DE_ENCERRAR_NO_PAPEL_SEM_OBJETIVA =
+  'A presença fecha agora: depois disto não dá para marcar nem desfazer a presença de ninguém. Depois você lança as discursivas e aprova: o Assistente não corrige nada. Os alunos só veem o resultado depois disso.'
 
 /** O nome do grupo de abas, para o leitor de tela. */
 export const ROTULO_DAS_ABAS_DA_CORRECAO = 'Seções da correção'

@@ -1,7 +1,7 @@
 import type { AtividadeAplicada } from '@educa/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type RefObject } from 'react'
-import { baixarOsCadernos, folhasQueryOptions, reimprimirFolha } from './api'
+import { baixarAsDiscursivas, baixarOsCadernos, folhasQueryOptions, reimprimirFolha } from './api'
 
 /** O aluno da confirmação como estava quando ela abriu: a releitura da lista não a troca de aluno. */
 export interface AlunoDaReimpressao {
@@ -10,6 +10,9 @@ export interface AlunoDaReimpressao {
 }
 
 export type Impressao = ReturnType<typeof useImpressaoNoPapel>
+
+/** O que se baixa: os cadernos (todos, ou o de um aluno) ou a folha das discursivas. */
+type PdfDoPapel = { readonly documento: 'cadernos'; readonly alunoId?: string } | { readonly documento: 'discursivas' }
 
 /**
  * O que o painel faz com o PDF e com a folha de cada aluno (prova-no-papel, 12.0; RF2, RF4): baixar os cadernos (todos, ou os de um aluno) e refazer a folha de um aluno, que vem antes do PDF dele.
@@ -25,14 +28,15 @@ export function useImpressaoNoPapel(aplicada: AtividadeAplicada) {
   const [reimprimindo, definirReimprimindo] = useState<AlunoDaReimpressao | undefined>(undefined)
   const trava = useRef(false)
   const linhas: RefObject<Map<string, HTMLLIElement>> = useRef(new Map<string, HTMLLIElement>())
-  const pdf = useMutation({ mutationFn: (alunoId: string | undefined) => baixarOsCadernos(aplicada.id, alunoId) })
+  // Uma mutação para os dois PDFs: o limite é de um por usuário, e enquanto um baixa nenhum botão de imprimir aceita outro.
+  const pdf = useMutation({ mutationFn: (pedido: PdfDoPapel) => (pedido.documento === 'discursivas' ? baixarAsDiscursivas(aplicada.id) : baixarOsCadernos(aplicada.id, pedido.alunoId)) })
   const reimprimir = useMutation({
     mutationFn: ({ alunoId }: { readonly alunoId: string; readonly focarNaLinha: boolean }) => reimprimirFolha(aplicada.id, alunoId),
     onSuccess: async (_codigo, { alunoId, focarNaLinha }) => {
       await cliente.invalidateQueries({ queryKey: folhasQueryOptions(aplicada.id).queryKey })
       definirReimprimindo(undefined)
       if (focarNaLinha) linhas.current.get(alunoId)?.focus()
-      pdf.mutate(alunoId)
+      pdf.mutate({ documento: 'cadernos', alunoId })
     },
     onSettled: () => (trava.current = false),
   })
@@ -46,7 +50,12 @@ export function useImpressaoNoPapel(aplicada: AtividadeAplicada) {
 
   function imprimirTodos(): void {
     pdf.reset()
-    pdf.mutate(undefined)
+    pdf.mutate({ documento: 'cadernos' })
+  }
+
+  function imprimirAsDiscursivas(): void {
+    pdf.reset()
+    pdf.mutate({ documento: 'discursivas' })
   }
 
   function openReimpressao(aluno: AlunoDaReimpressao): void {
@@ -54,5 +63,5 @@ export function useImpressaoNoPapel(aplicada: AtividadeAplicada) {
     definirReimprimindo(aluno)
   }
 
-  return { pdf, reimprimir, reimprimindo, definirReimprimindo, linhas, refazerAFolha, imprimirTodos, openReimpressao, ocupado: pdf.isPending || reimprimir.isPending }
+  return { pdf, reimprimir, reimprimindo, definirReimprimindo, linhas, refazerAFolha, imprimirTodos, imprimirAsDiscursivas, openReimpressao, ocupado: pdf.isPending || reimprimir.isPending }
 }

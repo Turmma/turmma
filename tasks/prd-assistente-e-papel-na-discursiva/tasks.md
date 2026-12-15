@@ -75,11 +75,11 @@
   - [x] 10.4 Os textos desmentidos; `docs/interface.md` (Conversa); `docs/runbook.md`, a proposta `rubrica` na seção "Voltar o código depois da F6f"
   - [x] 10.5 Testes
 
-- [ ] **11.0 — Telas Aplicar e Prova no papel: imprimir as discursivas, marcar presente e a contagem**
-  - [ ] 11.1 Aplicar: o papel liberado com discursiva, sem "Correção cega" (com o porquê), "Imprimir a rubrica na folha das discursivas"
-  - [ ] 11.2 Prova no papel: "Imprimir as discursivas"; sem objetiva, "Marcar presente" e "Desfazer"; encerrada, a contagem por aluno
-  - [ ] 11.3 Os leitores da estrutura estendida, sem "0 de 0"; `docs/interface.md`
-  - [ ] 11.4 Testes
+- [x] **11.0 — Telas Aplicar e Prova no papel: imprimir as discursivas, marcar presente e a contagem**
+  - [x] 11.1 Aplicar: o papel liberado com discursiva, sem "Correção cega" (com o porquê), "Imprimir a rubrica na folha das discursivas"
+  - [x] 11.2 Prova no papel: "Imprimir as discursivas"; sem objetiva, "Marcar presente" e "Desfazer"; encerrada, a contagem por aluno
+  - [x] 11.3 Os leitores da estrutura estendida, sem "0 de 0"; `docs/interface.md`
+  - [x] 11.4 Testes
 
 - [ ] **12.0 — Tela nova "Lançar as discursivas", aberta da Prova no papel e do "Faltam N" do Aprovar**
   - [ ] 12.1 A rota nova e a tela: `fieldset` por critério, "Em branco", a devolutiva com o teto, "Salvar e ir para o próximo aluno", o último aluno e o lote vazio

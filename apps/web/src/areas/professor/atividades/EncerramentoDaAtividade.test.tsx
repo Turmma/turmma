@@ -8,7 +8,7 @@ import { acompanhamentoQueryOptions } from './api/acompanhamento'
 import { atividadesAplicadasQueryOptions } from './api/atividades'
 import { folhasQueryOptions } from '../prova-no-papel/api'
 import { setupScreen, fakeNetwork, renderScreen, type FakeResponse } from '../../../__fixtures__/render-screen'
-import { EFEITO_DE_ENCERRAR, EFEITO_DE_ENCERRAR_NO_PAPEL, EFEITO_DE_ENCERRAR_SEM_OBJETIVA } from './aprovar'
+import { EFEITO_DE_ENCERRAR, EFEITO_DE_ENCERRAR_NO_PAPEL, EFEITO_DE_ENCERRAR_NO_PAPEL_SEM_OBJETIVA, EFEITO_DE_ENCERRAR_SEM_OBJETIVA } from './aprovar'
 import { EncerramentoDaAtividade } from './EncerramentoDaAtividade'
 
 /**
@@ -389,3 +389,34 @@ function LeitorDasFolhas() {
   useQuery(folhasQueryOptions(APLICADA.id))
   return null
 }
+
+describe('EncerramentoDaAtividade: a prova no papel só de discursivas não promete correção (assistente-e-papel-na-discursiva; D55)', () => {
+  const SO_DISCURSIVA: AtividadeAplicada = { ...PAPEL, questoes: 0 }
+  const dasPresencas = (faltam: number, semFolha: number): FakeResponse =>
+    ok({ questoes: 0, alunos: [{ alunoId: id(201), nome: 'Aluno 1', situacao: 'falta' }], contagens: { alunos: 5, lidas: 0, manuais: 5 - faltam - semFolha, faltam, semFolha } })
+
+  it('o botão é "Encerrar a prova", a confirmação conta os presentes e diz o que fecha, e quem não teve a presença marcada', async () => {
+    const rede = fakeNetwork()
+    rede.responderPor(FOLHAS, dasPresencas(2, 1))
+    const usuario = userEvent.setup()
+    montar(SO_DISCURSIVA)
+    expect(screen.queryByRole('button', { name: 'Encerrar e corrigir' })).toBeNull()
+    await usuario.click(screen.getByRole('button', { name: 'Encerrar a prova' }))
+    const dialogo = screen.getByRole('alertdialog', { name: 'Encerrar a prova' })
+    expect(await within(dialogo).findByText('3 alunos ficam sem presença marcada. Eles entram na segunda chamada, se você abrir.')).toBeTruthy()
+    expect(within(dialogo).getByText('Presentes')).toBeTruthy()
+    expect(within(dialogo).queryByText('Com respostas')).toBeNull()
+    expect(within(dialogo).getByText(EFEITO_DE_ENCERRAR_NO_PAPEL_SEM_OBJETIVA)).toBeTruthy()
+    expect(dialogo.textContent).not.toContain('gabarito')
+    expect(dialogo.textContent).not.toContain('sem folha')
+  })
+
+  it('com um aluno sem presença, a frase é no singular', async () => {
+    const rede = fakeNetwork()
+    rede.responderPor(FOLHAS, dasPresencas(1, 0))
+    const usuario = userEvent.setup()
+    montar(SO_DISCURSIVA)
+    await usuario.click(screen.getByRole('button', { name: 'Encerrar a prova' }))
+    expect(await screen.findByText('1 aluno fica sem presença marcada. Ele entra na segunda chamada, se você abrir.')).toBeTruthy()
+  })
+})

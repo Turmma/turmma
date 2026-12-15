@@ -29,6 +29,9 @@ import {
   textoDosCorrigidos,
   tituloDasOutras,
   tituloDosDestaques,
+  textoSemCorrecao,
+  TEXTO_SEM_CORRECAO,
+  TEXTO_SEM_PRESENCA_NENHUMA,
 } from './aprovar'
 import { QUANDO_O_TUTOR_AVISA, TEXTO_DA_ATENCAO_HUMANA, falaDoGrupo, horaDoUltimoAviso, textoDaHoraDoAviso, textoDoSinal, tituloDaAtencaoHumana, tituloDaAtencaoHumanaNoPainel } from '../turmas/sinais'
 
@@ -92,20 +95,20 @@ describe('aprovar a correção: os textos', () => {
   })
 
   it('a atividade aplicada diz se está aberta, se é avaliativa e quantos enviaram, sem nome de ninguém', () => {
-    expect(situacaoDaAplicacao({ estado: 'aberta', avaliativa: true, participacao: { alunos: 30, iniciaram: 20, enviaram: 12 } })).toBe('Aberta para a turma · avaliativa · 12 de 30 alunos enviaram')
-    expect(situacaoDaAplicacao({ estado: 'encerrada', avaliativa: false, participacao: { alunos: 1, iniciaram: 1, enviaram: 1 } })).toBe('Encerrada · prática · 1 de 1 aluno enviou')
-    expect(situacaoDaAplicacao({ estado: 'aberta', avaliativa: false, participacao: { alunos: 30, iniciaram: 1, enviaram: 1 } })).toBe('Aberta para a turma · prática · 1 de 30 alunos enviou')
-    expect(situacaoDaAplicacao({ estado: 'aberta', avaliativa: false, participacao: { alunos: 30, iniciaram: 0, enviaram: 0 } })).toBe('Aberta para a turma · prática · 0 de 30 alunos enviaram')
+    expect(situacaoDaAplicacao({ estado: 'aberta', avaliativa: true, questoes: 3, participacao: { alunos: 30, iniciaram: 20, enviaram: 12 } })).toBe('Aberta para a turma · avaliativa · 12 de 30 alunos enviaram')
+    expect(situacaoDaAplicacao({ estado: 'encerrada', avaliativa: false, questoes: 3, participacao: { alunos: 1, iniciaram: 1, enviaram: 1 } })).toBe('Encerrada · prática · 1 de 1 aluno enviou')
+    expect(situacaoDaAplicacao({ estado: 'aberta', avaliativa: false, questoes: 3, participacao: { alunos: 30, iniciaram: 1, enviaram: 1 } })).toBe('Aberta para a turma · prática · 1 de 30 alunos enviou')
+    expect(situacaoDaAplicacao({ estado: 'aberta', avaliativa: false, questoes: 3, participacao: { alunos: 30, iniciaram: 0, enviaram: 0 } })).toBe('Aberta para a turma · prática · 0 de 30 alunos enviaram')
   })
 
   it('a atividade aplicada no papel diz "no papel" e quantos alunos têm respostas: nunca "enviaram", nunca "avaliativa" (prova-no-papel, textos-do-papel)', () => {
     // No papel, o `enviaram` da participação conta quem tem respostas lidas ou lançadas (a tentativa nasce enviada): o texto diz isso.
-    expect(situacaoDaAplicacao({ estado: 'aberta', avaliativa: true, modo: 'papel_foto', participacao: { alunos: 30, iniciaram: 0, enviaram: 12 } })).toBe('Aberta · no papel · 12 de 30 alunos com respostas')
-    expect(situacaoDaAplicacao({ estado: 'encerrada', avaliativa: true, modo: 'papel_foto', participacao: { alunos: 1, iniciaram: 0, enviaram: 1 } })).toBe('Encerrada · no papel · 1 de 1 aluno com respostas')
-    expect(situacaoDaAplicacao({ estado: 'aberta', avaliativa: true, modo: 'papel_foto', participacao: { alunos: 30, iniciaram: 0, enviaram: 0 } })).toBe('Aberta · no papel · 0 de 30 alunos com respostas')
+    expect(situacaoDaAplicacao({ estado: 'aberta', avaliativa: true, modo: 'papel_foto', questoes: 3, participacao: { alunos: 30, iniciaram: 0, enviaram: 12 } })).toBe('Aberta · no papel · 12 de 30 alunos com respostas')
+    expect(situacaoDaAplicacao({ estado: 'encerrada', avaliativa: true, modo: 'papel_foto', questoes: 3, participacao: { alunos: 1, iniciaram: 0, enviaram: 1 } })).toBe('Encerrada · no papel · 1 de 1 aluno com respostas')
+    expect(situacaoDaAplicacao({ estado: 'aberta', avaliativa: true, modo: 'papel_foto', questoes: 3, participacao: { alunos: 30, iniciaram: 0, enviaram: 0 } })).toBe('Aberta · no papel · 0 de 30 alunos com respostas')
     // A online, com o `modo` e sem ele (o campo é opcional: a resposta de antes da F6 não o trazia), continua como era.
-    expect(situacaoDaAplicacao({ estado: 'aberta', avaliativa: true, modo: 'online_objetiva', participacao: { alunos: 30, iniciaram: 20, enviaram: 12 } })).toBe('Aberta para a turma · avaliativa · 12 de 30 alunos enviaram')
-    expect(situacaoDaAplicacao({ estado: 'aberta', avaliativa: true, participacao: { alunos: 30, iniciaram: 20, enviaram: 12 } })).toBe('Aberta para a turma · avaliativa · 12 de 30 alunos enviaram')
+    expect(situacaoDaAplicacao({ estado: 'aberta', avaliativa: true, modo: 'online_objetiva', questoes: 3, participacao: { alunos: 30, iniciaram: 20, enviaram: 12 } })).toBe('Aberta para a turma · avaliativa · 12 de 30 alunos enviaram')
+    expect(situacaoDaAplicacao({ estado: 'aberta', avaliativa: true, questoes: 3, participacao: { alunos: 30, iniciaram: 20, enviaram: 12 } })).toBe('Aberta para a turma · avaliativa · 12 de 30 alunos enviaram')
   })
 
   it('o motivo do destaque é dito como fato do trabalho, e não como juízo sobre o aluno', () => {
@@ -435,5 +438,20 @@ describe('aprovar a correção com discursivas: as contas e os textos (discursiv
   it('nenhum texto novo fala em nota, conceito, pontuação ou sugestão da IA (D55)', () => {
     const novos = [textos.EFEITO_DE_APROVAR_O_LOTE_COM_DISCURSIVAS, textos.EFEITO_DE_APROVAR_O_LOTE_SO_DISCURSIVAS, textos.EFEITO_DE_ENCERRAR_SEM_OBJETIVA, textos.EFEITO_DE_REJEITAR_O_LOTE_SO_DISCURSIVAS, textos.AVISO_DA_REJEICAO_DO_LOTE_SO_DISCURSIVAS, textos.FALHA_AO_APROVAR, textos.EFEITO_DE_REVER_A_CORRECAO, textos.AVISO_DA_CORRECAO_REABERTA, textos.TEXTO_DE_REVER_A_CORRECAO]
     for (const texto of novos) expect(texto).not.toMatch(/\bnota\b|conceito|pontua|sugest|score/i)
+  })
+})
+
+describe('os textos da prova no papel sem objetiva (assistente-e-papel-na-discursiva)', () => {
+  const soDiscursiva = { modo: 'papel_foto', questoes: 0 } as const
+
+  it('a situação conta presentes, no singular com uma aluna só na turma', () => {
+    expect(situacaoDaAplicacao({ ...soDiscursiva, estado: 'aberta', avaliativa: true, participacao: { alunos: 1, iniciaram: 0, enviaram: 0 } })).toBe('Aberta · no papel · 0 de 1 aluno presente')
+    expect(situacaoDaAplicacao({ ...soDiscursiva, estado: 'encerrada', avaliativa: true, participacao: { alunos: 3, iniciaram: 0, enviaram: 2 } })).toBe('Encerrada · no papel · 2 de 3 alunos presentes')
+  })
+
+  it('só o "ninguém respondeu" vira "ninguém teve a presença marcada"; a função suspensa e o lote rejeitado continuam dizendo o motivo deles', () => {
+    expect(textoSemCorrecao('ninguem_respondeu', soDiscursiva)).toBe(TEXTO_SEM_PRESENCA_NENHUMA)
+    expect(textoSemCorrecao('correcao_suspensa', soDiscursiva)).toBe(TEXTO_SEM_CORRECAO.correcao_suspensa)
+    expect(textoSemCorrecao('lote_rejeitado', soDiscursiva)).toBe(TEXTO_SEM_CORRECAO.lote_rejeitado)
   })
 })

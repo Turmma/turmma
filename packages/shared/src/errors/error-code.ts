@@ -181,8 +181,6 @@ export const ErrorCode = {
   NIVEL_INVALIDO: 'NIVEL_INVALIDO',
   /** O lote não aprova com resposta discursiva escrita e sem correção (discursiva-e-redacao; RF15; 409): nada se grava. Só depois do alcance. */
   DISCURSIVAS_PENDENTES: 'DISCURSIVAS_PENDENTES',
-  /** A atividade não se aplica neste modo (422). Era o papel com discursiva, liberado na assistente-e-papel-na-discursiva (5.0): a API não o lança mais, e a tela, que ainda o desliga, é da 11.0. */
-  MODO_INVALIDO: 'MODO_INVALIDO',
   /** O enunciado do cartão Rubrica pede correção, avaliação ou nota de texto de aluno (assistente-e-papel-na-discursiva; D55; 422): a recusa fixa, sem criar execução nem chamar o modelo. */
   JULGAMENTO_DE_TEXTO_DE_ALUNO: 'JULGAMENTO_DE_TEXTO_DE_ALUNO',
 } as const

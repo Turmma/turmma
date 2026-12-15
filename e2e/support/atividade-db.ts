@@ -44,6 +44,24 @@ export interface AtividadeNoBanco {
   readonly materialId: string
 }
 
+/** Uma discursiva escrita à mão, com uma rubrica de um critério e dois níveis. */
+function discursivaSintetica(numero: number) {
+  return {
+    formato: 'discursiva',
+    enunciado: `Explique, com as suas palavras, o que é o reagente limitante (${String(numero)}).`,
+    habilidade: null,
+    limiteDeCaracteres: 600,
+    rubrica: { criterios: [{ nome: 'Relação entre os reagentes', niveis: [{ nome: '0', descricao: 'Não relaciona.' }, { nome: '1', descricao: 'Relaciona.' }] }] },
+  }
+}
+
+/** As objetivas até o total pedido (nenhuma, na atividade só de discursivas), e as discursivas, quando pedidas. */
+function ajustarAsQuestoes<Q extends { readonly enunciado: string }>(lista: Q[], objetivas: number, discursivas: number): { discursivas?: ReturnType<typeof discursivaSintetica>[] } {
+  if (objetivas === 0) lista.length = 0
+  else completarAsQuestoes(lista, objetivas)
+  return discursivas === 0 ? {} : { discursivas: Array.from({ length: discursivas }, (_, n) => discursivaSintetica(n + 1)) }
+}
+
 /** Repete a última questão, com outro enunciado, até a atividade ter `total` questões. */
 function completarAsQuestoes<Q extends { readonly enunciado: string }>(lista: Q[], total: number): void {
   const ultima = lista.at(-1)
@@ -53,9 +71,9 @@ function completarAsQuestoes<Q extends { readonly enunciado: string }>(lista: Q[
 
 /**
  * O material `pronto`, com uma página por trecho, e a atividade objetiva de três questões que cita as páginas dele. `questoes` acima de três repete a última com outro enunciado (a prova de 20 questões
- * da folha de lançar à mão a 360 px, prova-no-papel 13.0).
+ * da folha de lançar à mão a 360 px, prova-no-papel 13.0). `discursivas` soma questões discursivas escritas à mão, e com `questoes` zero a atividade é só delas (assistente-e-papel-na-discursiva, 11.0).
  */
-export function criarAtividadeNoBanco(escolaId: string, professoraId: string, turmaId: string, disciplina: string, titulo: string, questoes = 3): Promise<AtividadeNoBanco> {
+export function criarAtividadeNoBanco(escolaId: string, professoraId: string, turmaId: string, disciplina: string, titulo: string, questoes = 3, discursivas = 0): Promise<AtividadeNoBanco> {
   return comBanco(async (banco) => {
     const { rows: turmas } = await banco.query<{ anoLetivoId: string }>('select ano_letivo_id as "anoLetivoId" from turma where escola_id = $1 and id = $2', [escolaId, turmaId])
     const { rows: disciplinas } = await banco.query<{ id: string }>('select id from disciplina where escola_id = $1 and nome = $2', [escolaId, disciplina])
@@ -91,10 +109,10 @@ export function criarAtividadeNoBanco(escolaId: string, professoraId: string, tu
         },
       ],
     }
-    completarAsQuestoes(conteudo.questoes, questoes)
+    const comDiscursivas = { ...conteudo, ...ajustarAsQuestoes(conteudo.questoes, questoes, discursivas) }
     const { rows: artefatos } = await banco.query<{ id: string }>(
       `insert into artefato (escola_id, ano_letivo_id, turma_id, disciplina_id, tipo, titulo, conteudo, criado_por) values ($1, $2, $3, $4, 'atividade_objetiva', $5, $6, $7) returning id`,
-      [escolaId, anoLetivoId, turmaId, disciplinaId, titulo, JSON.stringify(conteudo), professoraId],
+      [escolaId, anoLetivoId, turmaId, disciplinaId, titulo, JSON.stringify(comDiscursivas), professoraId],
     )
     const artefatoId = artefatos[0]?.id
     if (artefatoId === undefined) throw new Error('o seed do e2e não criou a atividade')

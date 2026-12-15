@@ -207,7 +207,7 @@ test.describe('o editor das discursivas', () => {
     await expect.poll(() => api.pedidosEm(/\/discursivas$/).length).toBe(1)
     await expect(page.getByRole('button', { name: /^Salvando/ })).toBeDisabled()
     segura.abrir()
-    await expect(folha(page).getByText('Enunciado salvo devagar.')).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })    // Aplicar com discursiva: os dois interruptores ligados, "No papel" desligado com o porquê, e o pedido leva as escolhas.
+    await expect(folha(page).getByText('Enunciado salvo devagar.')).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })    // Aplicar com discursiva: os dois interruptores ligados; "No papel" troca a rubrica pela da folha e tira a correção cega, com o porquê; e o pedido leva as escolhas.
     await activate(page.getByRole('tab', { name: 'Na turma' }), hasTouch)
     await activate(page.getByRole('button', { name: 'Aplicar à turma' }), hasTouch)
     const dialogo = page.getByRole('alertdialog', { name: 'Aplicar à turma' })
@@ -218,8 +218,10 @@ test.describe('o editor das discursivas', () => {
     await expect(cega).toHaveAttribute('aria-checked', 'true')
     expect((await rubrica.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(24)
     await activate(dialogo.getByRole('radio', { name: /^É avaliativa/ }), hasTouch)
-    await expect(dialogo.getByRole('radio', { name: 'No papel' })).toBeDisabled()
-    await expect(dialogo.getByText('Atividade com questão discursiva só se aplica no computador, por enquanto.')).toBeVisible()
+    await activate(dialogo.locator('label').filter({ hasText: /^No papel$/ }), hasTouch)
+    await expect(dialogo.getByRole('switch', { name: 'Imprimir a rubrica na folha das discursivas' })).toBeVisible()
+    await expect(cega).toHaveCount(0)
+    await expect(dialogo).toContainText('No papel não há correção às cegas')
     await expect(dialogo).not.toContainText(VOCABULARIO_DE_NOTA)
     expect(await horizontalOverflow(page)).toBe(0)
     expect(await seriousViolations(page)).toEqual([])

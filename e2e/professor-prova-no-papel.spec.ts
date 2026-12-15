@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import { MENSAGENS_DE_ERRO } from '../packages/shared/src/errors/messages.ts'
-import { apiError, atividadeSintetica, mockAssistenteApi } from './support/assistente.ts'
+import { apiError, atividadeSintetica, mockAssistenteApi, rubricaSintetica } from './support/assistente.ts'
 import { horizontalOverflow, isFocusVisible, larguraExcedenteDoDialogo, seriousViolations } from './support/checks.ts'
 import { paginaNaoRola } from './support/coordenacao.ts'
 import { SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
@@ -23,7 +23,7 @@ const JANELA_DA_PROVA = { abreEm: '2030-03-12T13:00:00.000Z', fechaEm: '2030-03-
  * A professora com a turma de Química confirmada, entrada pela API (o cookie fica na aba), e a atividade objetiva aberta na aba "Na turma", com o diálogo
  * "Aplicar à turma" aberto e "É avaliativa" marcada. Uma carga de página só, sem passar pela tela de entrada.
  */
-async function abrirOAplicarAvaliativo(page: Page, hasTouch: boolean) {
+async function abrirOAplicarAvaliativo(page: Page, hasTouch: boolean, montarAtividade: typeof atividadeSintetica = atividadeSintetica) {
   const api = await mockAssistenteApi(page)
   const professora = await criarEquipeComSenha()
   const turma = await criarAlocacaoDoProfessor(professora.escolaId, professora.usuarioId, ['Química'])
@@ -32,7 +32,7 @@ async function abrirOAplicarAvaliativo(page: Page, hasTouch: boolean) {
   expect(entrada.ok(), 'a entrada pela API').toBe(true)
   // A atividade simulada fala da turma de verdade; a disciplina dela não é lida pela tela de aplicar. A primeira carga da página (uma cascata de uns oitenta
   // arquivos, cada salto com a latência inteira do Fast 3G) vai sem a rede do perfil: o que o caso afirma é o diálogo, e não quanto a tela leva para baixar.
-  const atividade = atividadeSintetica(turma.turmaId, randomUUID())
+  const atividade = montarAtividade(turma.turmaId, randomUUID())
   api.artefatos = [atividade]
   await loadUnthrottled(page, async () => {
     await page.goto(`/professor/artefatos/${atividade.id}?aba=turma`)
@@ -149,5 +149,31 @@ test.describe('aplicar no papel (prova-no-papel, 11.0)', () => {
     // O que o papel escreveu não ficou: a duração do computador também está vazia.
     await activate(opcao(dialogo, 'No computador'), hasTouch)
     await expect(dialogo.getByLabel('Duração (minutos)')).toHaveValue('')
+  })
+
+  test('só com discursiva, "No papel": a rubrica na folha, sem correção cega (com o porquê), sem versões nem embaralhar, e o pedido sem `correcaoCega`', async ({ page, hasTouch }) => {
+    test.slow()
+    const { api, dialogo, atividade, turmaId } = await abrirOAplicarAvaliativo(page, hasTouch, (turma, disciplina) => rubricaSintetica(turma, disciplina))
+    await activate(opcao(dialogo, 'No papel'), hasTouch)
+    const rubrica = dialogo.getByRole('switch', { name: 'Imprimir a rubrica na folha das discursivas' })
+    await expect(rubrica).toHaveAttribute('aria-checked', 'true')
+    await expect(dialogo.getByRole('switch', { name: 'Correção cega' })).toHaveCount(0)
+    await expect(dialogo).toContainText('No papel não há correção às cegas')
+    await expect(dialogo.getByLabel('Versões', { exact: true })).toHaveCount(0)
+    await expect(dialogo.getByRole('group', { name: 'Embaralhar a prova' })).toHaveCount(0)
+    await dialogo.getByLabel('Abre em').fill(DIA_DA_PROVA.abre)
+    await dialogo.getByLabel('Fecha em').fill(DIA_DA_PROVA.fecha)
+    expect((await rubrica.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(24)
+    await paginaNaoRola(page)
+    expect(await horizontalOverflow(page)).toBe(0)
+    expect(await larguraExcedenteDoDialogo(page)).toBe(0)
+    expect(await dialogo.innerText()).not.toMatch(VOCABULARIO_DE_NOTA)
+    expect(await seriousViolations(page)).toEqual([])
+
+    await activate(dialogo.getByRole('button', { name: 'Aplicar à turma' }), hasTouch)
+    await expect(dialogo).toBeHidden({ timeout: SCREEN_TIMEOUT_MS })
+    expect(api.pedidosEm(/atividades-aplicadas$/).map((pedido) => pedido.corpo)).toEqual([
+      { artefatoId: atividade.id, turmaId, avaliativa: true, modo: 'papel_foto', versoes: 1, janela: JANELA_DA_PROVA, embaralhar: { questoes: false, alternativas: false }, tempoAdicional: [], mostrarRubrica: true },
+    ])
   })
 })

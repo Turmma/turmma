@@ -234,13 +234,13 @@ describe('os contratos das rotas (Tech Spec, seção 4)', () => {
     expect(MENSAGENS_DE_ERRO[ErrorCode.JULGAMENTO_DE_TEXTO_DE_ALUNO]).toContain('Tire do enunciado')
   })
 
-  it('os quatro erros novos têm frase própria', () => {
-    const novos = [ErrorCode.TEXTO_ACIMA_DO_LIMITE, ErrorCode.NIVEL_INVALIDO, ErrorCode.DISCURSIVAS_PENDENTES, ErrorCode.MODO_INVALIDO]
+  it('os três erros novos têm frase própria', () => {
+    const novos = [ErrorCode.TEXTO_ACIMA_DO_LIMITE, ErrorCode.NIVEL_INVALIDO, ErrorCode.DISCURSIVAS_PENDENTES]
     for (const codigo of novos) {
       expect(MENSAGENS_DE_ERRO[codigo], codigo).toEqual(expect.stringMatching(/\S/))
       expect(MENSAGENS_DE_ERRO[codigo], codigo).not.toBe(MENSAGENS_DE_ERRO.ERRO_INTERNO)
     }
-    expect(new Set(novos.map((codigo) => MENSAGENS_DE_ERRO[codigo])).size).toBe(4)
+    expect(new Set(novos.map((codigo) => MENSAGENS_DE_ERRO[codigo])).size).toBe(3)
   })
 })
 

@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { setupScreen, fakeNetwork, renderScreen, type FakeNetwork, type FakeResponse } from '../../../__fixtures__/render-screen'
 import { AplicacaoDoArtefato } from './AplicacaoDoArtefato'
-import { AVISO_DA_AVALIATIVA_ABERTA, AVISO_DA_PROVA_ABERTA, EFEITO_DE_APLICAR, EFEITO_DE_APLICAR_COM_DISCURSIVA, EFEITO_DE_APLICAR_NO_PAPEL, TEXTO_DO_PAPEL_COM_DISCURSIVA } from './aprovar'
+import { AVISO_DA_AVALIATIVA_ABERTA, AVISO_DA_PROVA_ABERTA, EFEITO_DE_APLICAR, EFEITO_DE_APLICAR_COM_DISCURSIVA, EFEITO_DE_APLICAR_NO_PAPEL, EFEITO_DE_APLICAR_NO_PAPEL_COM_DISCURSIVA, EFEITO_DE_APLICAR_NO_PAPEL_SEM_OBJETIVA, TEXTO_SEM_CEGA_NO_PAPEL, TEXTO_SEM_PRESENCA_NENHUMA } from './aprovar'
 import { MudarJanela, TEXTO_DE_NINGUEM_COMECOU, TEXTO_DO_TEMPO_ADICIONAL_JA_MARCADO } from './MudarJanela'
 import { TEXTO_DA_VERSAO_FORA, TEXTO_DAS_VERSOES, TEXTO_DAS_VERSOES_ACIMA_DAS_ORDENS, TEXTO_DO_ABRE_VAZIO, TEXTO_DO_EMBARALHAR_DAS_VERSOES, TEXTO_DO_FECHA_VAZIO, TEXTO_DO_TEMPO_ADICIONAL_SEM_DURACAO } from './prova-online'
 
@@ -698,7 +698,8 @@ describe('onde a turma faz a prova (prova-no-papel, 11.0; RF1)', () => {
     await usuario.click(within(dialogo).getByRole('radio', { name: /^É avaliativa/ }))
     await usuario.click(within(dialogo).getByRole('radio', { name: 'No papel' }))
     await usuario.selectOptions(screen.getByRole('combobox', { name: 'Versões' }), '2')
-    // Antes de tentar, nenhum erro.
+    // Antes de tentar, nenhum erro, nem o lugar vazio de um no embaralhar.
+    expect(within(dialogo).getByRole('group', { name: 'Embaralhar a prova' }).querySelector('p')).toBeNull()
     expect(within(dialogo).queryByText(TEXTO_DO_ABRE_VAZIO)).toBeNull()
     expect(within(dialogo).queryByText(TEXTO_DO_EMBARALHAR_DAS_VERSOES)).toBeNull()
     await usuario.click(within(dialogo).getByRole('button', { name: 'Aplicar à turma' }))
@@ -925,15 +926,89 @@ describe('a atividade com discursiva (discursiva-e-redacao, 11.0; RF7, RF13)', (
     expect(corposEnviados('POST')[0]).toMatchObject({ mostrarRubrica: true, correcaoCega: true })
   })
 
-  it('"No papel" fica desligado na avaliativa com discursiva, e a tela diz por quê; sem discursiva, o papel segue aberto', async () => {
-    redeDeAplicar()
+  /** Abre o diálogo, marca "É avaliativa" e escolhe "No papel". */
+  async function abrirNoPapel(usuario: ReturnType<typeof userEvent.setup>, artefato: typeof ARTEFATO) {
+    const dialogo = await abrirOAplicar(usuario, artefato)
+    await usuario.click(within(dialogo).getByRole('radio', { name: /^É avaliativa/ }))
+    await usuario.click(within(dialogo).getByRole('radio', { name: 'No papel' }))
+    return dialogo
+  }
+  const aplicadaNoPapel = { status: 201, corpo: { ...APLICADA, modo: 'papel_foto', versoes: 1, duracaoMin: null } }
+
+  it('"No papel" fica liberado com discursiva, sem "Correção cega" e com o porquê, e a rubrica é a da folha impressa; o pedido não leva `correcaoCega` (assistente-e-papel-na-discursiva; RF4)', async () => {
+    redeDeAplicar(aplicadaNoPapel)
+    const usuario = userEvent.setup()
+    const dialogo = await abrirNoPapel(usuario, COM_DISCURSIVA)
+    expect((within(dialogo).getByRole('radio', { name: 'No papel' }) as HTMLInputElement).checked).toBe(true)
+    expect(within(dialogo).queryByRole('switch', { name: 'Correção cega' })).toBeNull()
+    expect(within(dialogo).getByText(TEXTO_SEM_CEGA_NO_PAPEL)).toBeTruthy()
+    expect(within(dialogo).queryByRole('switch', { name: 'O aluno lê a rubrica antes de responder' })).toBeNull()
+    const rubrica = within(dialogo).getByRole('switch', { name: 'Imprimir a rubrica na folha das discursivas' })
+    expect(rubrica.getAttribute('aria-checked')).toBe('true')
+    expect(within(dialogo).getByText('Ligado: a folha das discursivas sai com a rubrica de cada questão. Desligado: sai só com as questões.')).toBeTruthy()
+    expect(within(dialogo).getByText(EFEITO_DE_APLICAR_NO_PAPEL_COM_DISCURSIVA)).toBeTruthy()
+    escreverODia('11:40')
+    expect(within(dialogo).getByText('Sai impressa na folha das discursivas')).toBeTruthy()
+    expect(within(dialogo).getByText('Com o nome do aluno')).toBeTruthy()
+    expect(within(dialogo).queryByText('Às cegas')).toBeNull()
+    await usuario.click(rubrica)
+    expect(within(dialogo).getByText('Não sai na folha das discursivas')).toBeTruthy()
+    // A mista tem caderno: as versões continuam, e o resumo as conta.
+    expect(within(dialogo).getByRole('combobox', { name: 'Versões' })).toBeTruthy()
+    expect(within(dialogo).getByText(/no papel · 1 versão$/)).toBeTruthy()
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Aplicar à turma' }))
+    await waitFor(() => expect(corposEnviados('POST')).toHaveLength(1))
+    expect(corposEnviados('POST')[0]).toMatchObject({ avaliativa: true, modo: 'papel_foto', versoes: 1, mostrarRubrica: false })
+    expect(corposEnviados('POST')[0]).not.toHaveProperty('correcaoCega')
+  })
+
+  it('só com discursiva, o papel não pede versões nem embaralhar, o efeito fala da folha das discursivas e o resumo não conta versão', async () => {
+    redeDeAplicar(aplicadaNoPapel)
     const usuario = userEvent.setup()
     const dialogo = await abrirOAplicar(usuario, SO_A_DISCURSIVA)
     await usuario.click(within(dialogo).getByRole('radio', { name: /^É avaliativa/ }))
-    const onde = within(dialogo).getByRole('group', { name: 'Onde a turma faz a prova' })
-    expect((within(onde).getByRole('radio', { name: 'No papel' }) as HTMLInputElement).disabled).toBe(true)
-    expect((within(onde).getByRole('radio', { name: 'No computador' }) as HTMLInputElement).disabled).toBe(false)
-    expect(within(dialogo).getByText(TEXTO_DO_PAPEL_COM_DISCURSIVA)).toBeTruthy()
+    // No computador a correção cega e o embaralhar continuam na tela: é no papel, sem caderno, que eles saem.
+    expect(within(dialogo).getByRole('switch', { name: 'Correção cega' })).toBeTruthy()
+    expect(within(dialogo).getByRole('group', { name: 'Embaralhar a prova' })).toBeTruthy()
+    // Marcado aqui, e escondido no papel: o que a professora não vê não vai no pedido.
+    await usuario.click(within(dialogo).getByLabelText('Embaralhar questões'))
+    await usuario.click(within(dialogo).getByLabelText('Embaralhar alternativas'))
+    await usuario.click(within(dialogo).getByRole('radio', { name: 'No papel' }))
+    expect(within(dialogo).queryByRole('group', { name: 'Embaralhar a prova' })).toBeNull()
+    expect(within(dialogo).queryByRole('combobox', { name: 'Versões' })).toBeNull()
+    expect(within(dialogo).getByText(EFEITO_DE_APLICAR_NO_PAPEL_SEM_OBJETIVA)).toBeTruthy()
+    escreverODia('11:40')
+    expect(within(dialogo).getByText(/· no papel$/)).toBeTruthy()
+    expect(within(dialogo).queryByText(/versão/)).toBeNull()
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Aplicar à turma' }))
+    await waitFor(() => expect(corposEnviados('POST')).toHaveLength(1))
+    expect(corposEnviados('POST')[0]).toMatchObject({ modo: 'papel_foto', versoes: 1, mostrarRubrica: true, embaralhar: { questoes: false, alternativas: false } })
+    expect(corposEnviados('POST')[0]).not.toHaveProperty('correcaoCega')
+  })
+
+  it('quem escolheu "No papel" e voltou a "É prática" vê a correção cega de novo, com o efeito e o pedido da prática', async () => {
+    redeDeAplicar({ status: 201, corpo: { ...APLICADA, avaliativa: false, janela: null, duracaoMin: null } })
+    const usuario = userEvent.setup()
+    const dialogo = await abrirNoPapel(usuario, COM_DISCURSIVA)
+    await usuario.click(within(dialogo).getByRole('radio', { name: /^É prática/ }))
+    expect(within(dialogo).getByRole('switch', { name: 'Correção cega' })).toBeTruthy()
+    expect(within(dialogo).getByRole('switch', { name: 'O aluno lê a rubrica antes de responder' })).toBeTruthy()
+    expect(within(dialogo).queryByText(TEXTO_SEM_CEGA_NO_PAPEL)).toBeNull()
+    expect(within(dialogo).getByText(EFEITO_DE_APLICAR_COM_DISCURSIVA)).toBeTruthy()
+    expect(within(dialogo).getByText('Às cegas')).toBeTruthy()
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Aplicar à turma' }))
+    await waitFor(() => expect(corposEnviados('POST')).toHaveLength(1))
+    expect(corposEnviados('POST')[0]).toMatchObject({ avaliativa: false, mostrarRubrica: true, correcaoCega: true })
+  })
+
+  it('a prova no papel só de discursivas encerrada sem presença marcada diz isso na lista das aplicações, e não que ninguém abriu', async () => {
+    const encerrada: AtividadeAplicada = { ...APLICADA, modo: 'papel_foto', questoes: 0, estado: 'encerrada', encerradaEm: '2026-11-24T15:00:00.000Z', participacao: { alunos: 3, iniciaram: 0, enviaram: 0 } }
+    const rede = fakeNetwork()
+    rede.responderPor('/v1/atividades-aplicadas', ok({ itens: [encerrada] }))
+    renderScreen(<AplicacaoDoArtefato artefato={SO_A_DISCURSIVA} nomeDaTurma="7ºA" />)
+    expect(await screen.findByText(TEXTO_SEM_PRESENCA_NENHUMA)).toBeTruthy()
+    expect(screen.getByText('Encerrada · no papel · 0 de 3 alunos presentes')).toBeTruthy()
+    expect(screen.queryByText(/Nenhum aluno abriu/)).toBeNull()
   })
 
   it('o resumo diz só "1 discursiva" quando não há objetiva, e "1 redação" quando a discursiva é a redação', async () => {
@@ -954,14 +1029,17 @@ describe('a atividade com discursiva (discursiva-e-redacao, 11.0; RF7, RF13)', (
     expect(within(dialogo).getByText('1 redação')).toBeTruthy()
   })
 
-  it('a atividade sem discursiva não diz o texto do papel e o deixa escolher', async () => {
+  it('a atividade sem discursiva não oferece a rubrica nem fala da folha das discursivas, e o papel segue com o efeito de sempre', async () => {
     redeDeAplicar()
     const usuario = userEvent.setup()
     const dialogo = await abrirOAplicar(usuario)
     await usuario.click(within(dialogo).getByRole('radio', { name: /^É avaliativa/ }))
     const onde = within(dialogo).getByRole('group', { name: 'Onde a turma faz a prova' })
     expect((within(onde).getByRole('radio', { name: 'No papel' }) as HTMLInputElement).disabled).toBe(false)
-    expect(within(dialogo).queryByText(TEXTO_DO_PAPEL_COM_DISCURSIVA)).toBeNull()
+    await usuario.click(within(dialogo).getByRole('radio', { name: 'No papel' }))
+    expect(within(dialogo).getByText(EFEITO_DE_APLICAR_NO_PAPEL)).toBeTruthy()
+    expect(within(dialogo).queryByRole('switch')).toBeNull()
+    expect(within(dialogo).queryByText(TEXTO_SEM_CEGA_NO_PAPEL)).toBeNull()
   })
 
   it('fechar e abrir de novo devolve os dois interruptores a ligados', async () => {

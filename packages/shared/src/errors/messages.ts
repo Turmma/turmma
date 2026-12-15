@@ -57,7 +57,6 @@ export const MENSAGENS_DE_ERRO: Readonly<Record<ErrorCode, string>> = {
   TEXTO_ACIMA_DO_LIMITE: 'O texto passou do limite de caracteres desta questão. Encurte e tente de novo.',
   NIVEL_INVALIDO: 'Os níveis marcados não conferem com a rubrica desta questão. Marque um nível em cada critério e salve de novo.',
   DISCURSIVAS_PENDENTES: 'Ainda há respostas discursivas sem correção. Corrija todas antes de aprovar o lote.',
-  MODO_INVALIDO: 'Atividade com questão discursiva ainda não pode ser aplicada no papel. Aplique online.',
   JULGAMENTO_DE_TEXTO_DE_ALUNO: 'Eu não corrijo nem avalio texto de aluno, não sugiro nota, conceito nem pontuação e não escrevo devolutiva: essa correção é sua. Tire do enunciado o texto ou o pedido de avaliação e tente de novo.',
 }
 

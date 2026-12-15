@@ -659,8 +659,8 @@ de visão computacional no navegador, sem IA, e o professor confere (D55, D83). 
 **O painel no papel** (12.0; RF2, RF4, RF14). Mora no painel ao lado da atividade (Sheet; folha de baixo a 360 px), em Atividades, **no lugar de "Acompanhar"**: a prova no papel não tem relógio de aluno. A seção
 **"Prova no papel"** traz, de cima para baixo:
 
-- **A contagem**, "2 lidas · 5 faltam", os números de `contagens` da API (a leitura que a API conta por situação; a folha substituída conta uma vez). Sob ela, **"Imprimir cadernos"** (44 px, `primario`) e **"Ler folhas"**
-  (link de 44 px, `secundario`, só com a prova aberta; leva à tela de leitura, 15.0). "Imprimir cadernos" fica desligado quando nenhum aluno tem folha ativa, e o PDF baixa pela sessão, nunca por link.
+- **A contagem**, "2 lidas · 5 faltam" ("1 falta" no singular), os números de `contagens` da API (a leitura que a API conta por situação; a folha substituída conta uma vez). Sob ela, **"Imprimir cadernos"** (44 px, `primario`), **"Ler folhas"**
+  (link de 44 px, `secundario`, só com a prova aberta; leva à tela de leitura, 15.0) e, na prova com discursiva, **"Imprimir as discursivas"** (44 px, `secundario`; ver "A prova com discursiva", abaixo). "Imprimir cadernos" fica desligado quando nenhum aluno tem folha ativa, e o PDF baixa pela sessão, nunca por link.
 - **"Encerrar e corrigir"** (17.0; RF15; botão `oficial` de 44 px, no rodapé do painel ao lado, no lugar do "Encerrar a atividade" da prova online). Só com a prova aberta. Abre a confirmação "Encerrar e corrigir", com a
   atividade, a turma, "Com respostas: <n> de <total> alunos", o que acontece ("A leitura das folhas fecha agora: depois disto não dá para ler, lançar à mão nem desfazer a leitura de ninguém. A correção sai pelo gabarito, e fica esperando
   você revisar e aprovar. Os alunos só veem o resultado depois disso.") e, na faixa de aviso, **"<n> alunos ficam sem folha. Eles entram na segunda chamada, se você abrir."** (**"1 aluno fica sem folha. Ele entra…"** no
@@ -679,6 +679,17 @@ de visão computacional no navegador, sem IA, e o professor confere (D55, D83). 
   (o do próprio usuário) ou "Muitos PDFs sendo gerados agora. Tente de novo em um minuto." (a escola, ou a instância); qualquer outra falha, "Não foi possível gerar o PDF. Tente de novo."
 - **O erro de gravar** (reimprimir; e, nas outras tarefas, desfazer, lançar à mão e confirmar a conferência) diz **"Não foi possível salvar. Tente de novo em instantes."**: no diálogo, quando ele está aberto, e ao
   lado da lista quando não há diálogo. Ao reabrir a confirmação, a falha anterior sai.
+- **A prova com discursiva** (assistente-e-papel-na-discursiva; RF4, RF5). **"Imprimir as discursivas"** baixa a folha delas, uma cópia sem nome de ninguém, também com a prova encerrada; divide o "um PDF por vez" com os cadernos.
+  Na prova com objetiva, a tela lê o artefato para saber se há discursiva, e o botão entra por último; falhando essa leitura, diz "Não foi possível saber se esta prova tem discursivas. Tente de novo." com "Tentar de novo". Encerrada,
+  o cartão de cada aluno do lote diz **"Discursivas: N de M lançadas"** ("1 de 1 lançada"), com os números da API; quem não é do lote não diz nada.
+- **A prova sem objetiva** (só discursivas, ou a redação) não tem folha a ler: não há "Imprimir cadernos", "Ler folhas", "Lançar à mão", "Reimprimir" nem "Imprimir caderno". "Imprimir as discursivas" é o botão `primario`. A
+  contagem é **"1 presente · 2 sem presença marcada"** (quem entrou depois está entre os sem presença), o convite, "Imprima as discursivas e, depois da prova, marque quem esteve presente.", e a situação de cada cartão, **"Presente"**
+  ou **"Sem presença marcada"**. Com a prova aberta, cada cartão tem **"Marcar presente"** (44 px; "Marcando…" enquanto grava, sem travar o dos outros; o nome acessível diz o aluno) ou **"Desfazer"** (`compacto`), que confirma antes
+  ("<nome> deixa de contar como presente, e sem presença não há discursiva a lançar."). A falha fica no cartão do aluno: "Não foi possível marcar a presença: a prova pode ter sido encerrada." (a API responde que não a encontra) ou a
+  do erro de gravar. Gravou ou não, a lista e a atividade são relidas, e o foco vai ao cartão. A situação da atividade diz **"… · no papel · 1 de 3 alunos presentes"**, e a frase do painel aberto, "A prova é no papel. Depois dela,
+  marque quem esteve presente e encerre: a correção das discursivas é sua.". O botão do rodapé é **"Encerrar a prova"**, e a confirmação diz "Presentes: <n> de <total> alunos", que a presença fecha e que o Assistente não corrige
+  nada, e na faixa de aviso "<n> alunos ficam sem presença marcada. Eles entram na segunda chamada, se você abrir." ("1 aluno fica … Ele entra…"). Encerrada sem ninguém presente: "Nenhum aluno teve a presença marcada: não há
+  discursiva para lançar.". Em nenhuma atividade sem objetiva, no papel ou na tela, o texto diz que o Assistente corrige: a correção esperando diz "A correção das discursivas é sua. Aprove antes de os alunos verem o resultado." (D55).
 - A lista é relida a cada 15 s com a prova aberta e a janela à vista, e sai da memória com o painel (`gcTime: 0`): voltar da leitura relê as contagens, e a segunda pessoa na mesma aba não lê a lista da anterior (a
   chave leva a pessoa da sessão e a aplicação). O código da folha **nunca aparece na tela**. A tela não diz versão, ordem, nota, conceito nem pontuação.
 - **A 1366 × 768** a página não rola: rola o painel ao lado (a turma de 45 alunos cabe por dentro). **A 360 px** não há rolagem horizontal.
@@ -753,8 +764,13 @@ por você." e "escrito em", no lugar da assinatura do Assistente; o interruptor 
 
 **Aplicar com discursiva** (aba "Na turma"). O diálogo **"Aplicar à turma"** ganha, só quando a atividade tem discursiva, dois interruptores de 44 px, **ligados** ao abrir, cada um com o que faz embaixo: **"O aluno lê a
 rubrica antes de responder"** e **"Correção cega"**. O resumo antes de confirmar diz "Questões: 3 objetivas e 2 discursivas" (ou "1 redação"), "Rubrica: O aluno a lê antes de responder" e "Correção: Às cegas" (ou "O aluno
-não a lê" e "Com o nome do aluno"). O efeito diz que **a correção das discursivas é da professora**, questão por questão. **"No papel"** fica desligado na avaliativa com discursiva, e a frase ao lado diz por quê ("Atividade com
-questão discursiva só se aplica no computador, por enquanto."). Fechar e abrir de novo devolve os dois interruptores a ligados.
+não a lê" e "Com o nome do aluno"). O efeito diz que **a correção das discursivas é da professora**, questão por questão. Fechar e abrir de novo devolve os dois interruptores a ligados.
+
+**No papel, com discursiva** (assistente-e-papel-na-discursiva; RF4). "No papel" vale para a avaliativa com discursiva. Escolhido, o interruptor da rubrica passa a ser **"Imprimir a rubrica na folha das discursivas"**, e **não há
+"Correção cega"**: no lugar dela, "No papel não há correção às cegas: o aluno escreve o nome na folha, e você lança os níveis pelo nome dele." (o pedido não leva `correcaoCega`). O resumo diz "Rubrica: Sai impressa na folha das
+discursivas" (ou "Não sai na folha das discursivas") e "Correção: Com o nome do aluno". Com objetiva e discursiva, o efeito é o do papel mais "As discursivas saem numa folha à parte, e a correção delas é sua: o Assistente não corrige
+nem sugere nível.". **Sem objetiva** não há caderno: o diálogo não pede "Versões" nem embaralhar, o resumo diz "no papel" sem contar versão, e o efeito diz que a professora imprime a folha das discursivas, marca quem esteve presente,
+encerra e lança. Quem volta a "É prática" vê de novo a rubrica na tela e a correção cega.
 
 **Parte A — o aluno responde** (12.0; `cenarios.md` §6, "Aluno"). A discursiva e a redação são itens da mesma atividade e da mesma prova em foco, **depois das objetivas**, no mapa das questões ("Questão 4 de 6"), com o estado de cada um
 ("respondida", "sem resposta", "resposta ainda não salva"). Em nenhum item a IA lê, comenta ou sugere nada sobre o texto (D55): **não há "Pedir ajuda ao Tutor" na discursiva** (a objetiva da mesma atividade o mantém), nenhum campo vem

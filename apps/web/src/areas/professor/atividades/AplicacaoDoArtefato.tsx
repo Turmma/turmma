@@ -20,17 +20,21 @@ import {
   avisoDaAvaliativaAberta,
   DICA_DA_CORRECAO_CEGA,
   DICA_DA_RUBRICA_AO_ALUNO,
+  DICA_DA_RUBRICA_NO_PAPEL,
   EFEITO_DE_APLICAR,
   EFEITO_DE_APLICAR_COM_DISCURSIVA,
   EFEITO_DE_APLICAR_NO_PAPEL,
+  EFEITO_DE_APLICAR_NO_PAPEL_COM_DISCURSIVA,
+  EFEITO_DE_APLICAR_NO_PAPEL_SEM_OBJETIVA,
   ESCOLHA_DE_AVALIATIVA,
   ROTULO_DA_CORRECAO_CEGA,
   ROTULO_DA_RUBRICA_AO_ALUNO,
+  ROTULO_DA_RUBRICA_NO_PAPEL,
   semCorrecao,
   situacaoDaAplicacao,
-  TEXTO_DO_PAPEL_COM_DISCURSIVA,
-  TEXTO_SEM_CORRECAO,
   textoDasQuestoes,
+  textoSemCorrecao,
+  TEXTO_SEM_CEGA_NO_PAPEL,
 } from './aprovar'
 import { useCorrigirDeNovo } from './corrigir-de-novo'
 import { EncerramentoDaAtividade } from './EncerramentoDaAtividade'
@@ -173,14 +177,35 @@ function ListaDoTempoAdicional({ turmaId, valor, aoMudar, desligado }: Omit<Prop
   )
 }
 
+interface PropsDoEmbaralhar {
+  readonly valor: FormularioDaAplicacao['embaralhar']
+  readonly aoMudar: (embaralhar: FormularioDaAplicacao['embaralhar']) => void
+  readonly erro: string | undefined
+  readonly desligado: boolean
+}
+
+/** "Embaralhar questões" e "Embaralhar alternativas": só a prova que tem caderno (a objetiva) os pede. */
+function EmbaralharAProva({ valor, aoMudar, erro, desligado }: PropsDoEmbaralhar) {
+  const idDoErro = useId()
+  return (
+    <div role="group" aria-label="Embaralhar a prova" {...(erro === undefined ? {} : { 'aria-describedby': idDoErro })} className="flex min-w-0 flex-col gap-2">
+      <div className="grid min-w-0 grid-cols-1 gap-2">
+        <OptionCard tipo="checkbox" nome="embaralhar-questoes" valor="questoes" rotulo="Embaralhar questões" marcada={valor.questoes} desligada={desligado} aoMudar={(marcada) => aoMudar({ ...valor, questoes: marcada })} />
+        <OptionCard tipo="checkbox" nome="embaralhar-alternativas" valor="alternativas" rotulo="Embaralhar alternativas" marcada={valor.alternativas} desligada={desligado} aoMudar={(marcada) => aoMudar({ ...valor, alternativas: marcada })} />
+      </div>
+      {erro !== undefined && <FieldError id={idDoErro}>{erro}</FieldError>}
+    </div>
+  )
+}
+
 interface PropsDosCamposDaProva {
   readonly turmaId: string
   readonly formulario: FormularioDaAplicacao
   readonly aoMudar: (formulario: FormularioDaAplicacao) => void
   readonly erros: ErrosDaProva
   readonly desligados: boolean
-  /** A atividade tem discursiva: no papel, por enquanto, não se aplica (a API responde `MODO_INVALIDO`), e a tela diz por quê em vez de oferecer. */
-  readonly comDiscursiva: boolean
+  /** A atividade é só de discursivas ou de redação: no papel não há caderno, e por isso nem versões nem embaralhar. */
+  readonly semObjetiva: boolean
 }
 
 /**
@@ -188,55 +213,27 @@ interface PropsDosCamposDaProva {
  * embaralhamento e o tempo adicional por aluno. No papel (prova-no-papel, 11.0; RF1): o dia e o horário, as versões de 1 a 4 e o embaralhar, **sem duração nem tempo
  * adicional** (o tempo é o da sala). O que o professor escreveu no outro modo continua no formulário: voltar a "No computador" devolve a duração.
  */
-function CamposDaProva({ turmaId, formulario, aoMudar, erros, desligados, comDiscursiva }: PropsDosCamposDaProva) {
+function CamposDaProva({ turmaId, formulario, aoMudar, erros, desligados, semObjetiva }: PropsDosCamposDaProva) {
   const noPapel = formulario.modo === 'papel_foto'
-  const idDoPapelFechado = useId()
-  const idDoErroDoEmbaralhar = useId()
+  const semCaderno = noPapel && semObjetiva
   return (
     <div data-campos-da-prova="" className="flex min-w-0 flex-col gap-4">
-      <fieldset className="flex min-w-0 flex-col gap-2" {...(comDiscursiva ? { 'aria-describedby': idDoPapelFechado } : {})}>
+      <fieldset className="flex min-w-0 flex-col gap-2">
         <legend className="font-medium">Onde a turma faz a prova</legend>
         <div className="grid min-w-0 grid-cols-1 gap-2">
           {OPCOES_DO_MODO_DA_PROVA.map((opcao) => (
-            <OptionCard key={opcao.valor} tipo="radio" nome="modo-da-prova" valor={opcao.valor} rotulo={opcao.rotulo} marcada={formulario.modo === opcao.valor} desligada={desligados || (comDiscursiva && opcao.valor === 'papel_foto')} aoMudar={(marcada) => {
+            <OptionCard key={opcao.valor} tipo="radio" nome="modo-da-prova" valor={opcao.valor} rotulo={opcao.rotulo} marcada={formulario.modo === opcao.valor} desligada={desligados} aoMudar={(marcada) => {
                 if (marcada) aoMudar({ ...formulario, modo: opcao.valor })
               }} />
           ))}
         </div>
-        {comDiscursiva && (
-          <p id={idDoPapelFechado} className="text-sm break-words text-sutil">
-            {TEXTO_DO_PAPEL_COM_DISCURSIVA}
-          </p>
-        )}
       </fieldset>
       <p className="text-sm break-words text-apoio">
         {noPapel ? 'A prova é no dia e no horário que você disser, e o tempo é o da sala.' : 'Os alunos começam a prova dentro da janela, e a duração conta do começo de cada um.'}
       </p>
       <CamposDaJanela valor={formulario} aoMudar={(campos) => aoMudar({ ...formulario, ...campos })} erros={erros} desligados={desligados} semDuracao={noPapel} />
-      {noPapel && <Select rotulo="Versões" opcoes={OPCOES_DE_VERSOES} valor={formulario.versoes} aoMudar={(versoes) => aoMudar({ ...formulario, versoes })} dica={TEXTO_DAS_VERSOES} erro={erros.versoes} desligada={desligados} />}
-      <div role="group" aria-label="Embaralhar a prova" {...(erros.embaralhar === undefined ? {} : { 'aria-describedby': idDoErroDoEmbaralhar })} className="flex min-w-0 flex-col gap-2">
-        <div className="grid min-w-0 grid-cols-1 gap-2">
-          <OptionCard
-            tipo="checkbox"
-            nome="embaralhar-questoes"
-            valor="questoes"
-            rotulo="Embaralhar questões"
-            marcada={formulario.embaralhar.questoes}
-            desligada={desligados}
-            aoMudar={(marcada) => aoMudar({ ...formulario, embaralhar: { ...formulario.embaralhar, questoes: marcada } })}
-          />
-          <OptionCard
-            tipo="checkbox"
-            nome="embaralhar-alternativas"
-            valor="alternativas"
-            rotulo="Embaralhar alternativas"
-            marcada={formulario.embaralhar.alternativas}
-            desligada={desligados}
-            aoMudar={(marcada) => aoMudar({ ...formulario, embaralhar: { ...formulario.embaralhar, alternativas: marcada } })}
-          />
-        </div>
-        {erros.embaralhar !== undefined && <FieldError id={idDoErroDoEmbaralhar}>{erros.embaralhar}</FieldError>}
-      </div>
+      {noPapel && !semObjetiva && <Select rotulo="Versões" opcoes={OPCOES_DE_VERSOES} valor={formulario.versoes} aoMudar={(versoes) => aoMudar({ ...formulario, versoes })} dica={TEXTO_DAS_VERSOES} erro={erros.versoes} desligada={desligados} />}
+      {!semCaderno && <EmbaralharAProva valor={formulario.embaralhar} aoMudar={(embaralhar) => aoMudar({ ...formulario, embaralhar })} erro={erros.embaralhar} desligado={desligados} />}
       {!noPapel && <TempoAdicionalPorAluno turmaId={turmaId} valor={formulario.tempoAdicional} aoMudar={(tempoAdicional) => aoMudar({ ...formulario, tempoAdicional })} erro={erros.tempoAdicional} desligado={desligados} />}
     </div>
   )
@@ -266,22 +263,43 @@ function InterruptorDaDiscursiva({ rotulo, dica, ligado, aoMudar, desligado }: P
   )
 }
 
-/** O que a professora escolhe quando a atividade tem discursiva (RF7, RF13). */
+/** O que a professora escolhe quando a atividade tem discursiva (RF7, RF13). No papel não há `correcaoCega`: ela não vai no pedido. */
 interface EscolhasDaDiscursiva {
   readonly mostrarRubrica: boolean
-  readonly correcaoCega: boolean
+  readonly correcaoCega?: boolean
+}
+
+/** O que muda no resumo quando a prova é no papel: a rubrica vai impressa na folha, e a correção é sempre com o nome. */
+function linhasDaDiscursiva({ mostrarRubrica, correcaoCega }: EscolhasDaDiscursiva, noPapel: boolean): ConfirmDialogRow[] {
+  if (noPapel) {
+    return [
+      { rotulo: 'Rubrica', valor: mostrarRubrica ? 'Sai impressa na folha das discursivas' : 'Não sai na folha das discursivas' },
+      { rotulo: 'Correção', valor: 'Com o nome do aluno' },
+    ]
+  }
+  return [
+    { rotulo: 'Rubrica', valor: mostrarRubrica ? 'O aluno a lê antes de responder' : 'O aluno não a lê' },
+    { rotulo: 'Correção', valor: correcaoCega === true ? 'Às cegas' : 'Com o nome do aluno' },
+  ]
 }
 
 /** O resumo do diálogo: a atividade, a turma, as questões e, na avaliativa com a prova conferida, a frase da prova (janela no fuso da escola, duração e tempo adicional, ou, no papel, as versões). */
-function resumoDaAplicacao(artefato: ArtefatoResponse, turma: string, prova: PedidoDaProva | undefined, discursiva: EscolhasDaDiscursiva | undefined): [ConfirmDialogRow, ...ConfirmDialogRow[]] {
+function resumoDaAplicacao(artefato: ArtefatoResponse, turma: string, prova: PedidoDaProva | undefined, discursiva: EscolhasDaDiscursiva | undefined, { noPapel, semObjetiva }: { readonly noPapel: boolean; readonly semObjetiva: boolean }): [ConfirmDialogRow, ...ConfirmDialogRow[]] {
   const resumo: [ConfirmDialogRow, ...ConfirmDialogRow[]] = [
     { rotulo: 'Atividade', valor: artefato.titulo },
     { rotulo: 'Turma', valor: turma },
     { rotulo: 'Questões', valor: textoDasQuestoes(artefato.conteudo) },
   ]
-  if (discursiva !== undefined) resumo.push({ rotulo: 'Rubrica', valor: discursiva.mostrarRubrica ? 'O aluno a lê antes de responder' : 'O aluno não a lê' }, { rotulo: 'Correção', valor: discursiva.correcaoCega ? 'Às cegas' : 'Com o nome do aluno' })
-  if (prova !== undefined) resumo.push({ rotulo: 'Prova', valor: resumoDaProva({ turma, janela: prova.janela, duracaoMin: prova.duracaoMin, comTempoAdicional: prova.tempoAdicional.length, versoes: prova.versoes }) })
+  if (discursiva !== undefined) resumo.push(...linhasDaDiscursiva(discursiva, noPapel))
+  if (prova !== undefined) resumo.push({ rotulo: 'Prova', valor: resumoDaProva({ turma, janela: prova.janela, duracaoMin: prova.duracaoMin, comTempoAdicional: prova.tempoAdicional.length, versoes: prova.versoes, semCaderno: semObjetiva }) })
   return resumo
+}
+
+/** O que aplicar vai fazer, pelo modo e pelo que a atividade tem: o diálogo diz antes de confirmar (regra 50, item 8). */
+function efeitoDeAplicar({ noPapel, comDiscursiva, semObjetiva }: { readonly noPapel: boolean; readonly comDiscursiva: boolean; readonly semObjetiva: boolean }): string {
+  if (!noPapel) return comDiscursiva ? EFEITO_DE_APLICAR_COM_DISCURSIVA : EFEITO_DE_APLICAR
+  if (semObjetiva) return EFEITO_DE_APLICAR_NO_PAPEL_SEM_OBJETIVA
+  return comDiscursiva ? EFEITO_DE_APLICAR_NO_PAPEL_COM_DISCURSIVA : EFEITO_DE_APLICAR_NO_PAPEL
 }
 
 /**
@@ -315,7 +333,11 @@ export function AplicacaoDoArtefato({ artefato, nomeDaTurma }: PropsDaAplicacao)
   const aplicadas = (atividades.data?.itens ?? []).filter((aplicada) => aplicada.artefatoId === artefato.id)
   const ehAvaliativa = escolha === 'avaliativa'
   const comDiscursiva = artefato.conteudo.tipo === 'atividade_objetiva' && (artefato.conteudo.discursivas?.length ?? 0) > 0
-  const discursiva: EscolhasDaDiscursiva | undefined = comDiscursiva ? { mostrarRubrica, correcaoCega } : undefined
+  const semObjetiva = artefato.conteudo.tipo === 'atividade_objetiva' && artefato.conteudo.questoes.length === 0
+  // O papel é sempre avaliativa: quem escolheu "No papel" e voltou a "É prática" aplica como prática.
+  const noPapel = ehAvaliativa && formulario.modo === 'papel_foto'
+  // No papel o pedido não leva `correcaoCega`: ligada, a API o recusa (`ENTRADA_INVALIDA`).
+  const discursiva: EscolhasDaDiscursiva | undefined = comDiscursiva ? { mostrarRubrica, ...(noPapel ? {} : { correcaoCega }) } : undefined
   // As versões do papel têm ordens distintas entre si, e quantas o embaralhar dá depende das questões da atividade (Tech Spec §5, passo 1).
   const conferida = conferirAProva(formulario, artefato.conteudo.tipo === 'atividade_objetiva' ? artefato.conteudo.questoes.length : undefined)
   const close = () => definirAplicando(false)
@@ -408,7 +430,7 @@ export function AplicacaoDoArtefato({ artefato, nomeDaTurma }: PropsDaAplicacao)
                 {aplicada.avaliativa && aplicada.estado === 'aberta' && <p className="text-sm break-words text-sutil">{avisoDaAvaliativaAberta(aplicada)}</p>}
                 {motivo !== undefined && (
                   <p data-sem-correcao={motivo} className="text-sm break-words text-sutil">
-                    {TEXTO_SEM_CORRECAO[motivo]}
+                    {textoSemCorrecao(motivo, aplicada)}
                   </p>
                 )}
               </div>
@@ -435,8 +457,8 @@ export function AplicacaoDoArtefato({ artefato, nomeDaTurma }: PropsDaAplicacao)
         <ConfirmDialog
           titulo="Aplicar à turma"
           familia="oficial"
-          resumo={resumoDaAplicacao(artefato, turma, ehAvaliativa ? conferida.pedido : undefined, discursiva)}
-          efeito={ehAvaliativa && formulario.modo === 'papel_foto' ? EFEITO_DE_APLICAR_NO_PAPEL : comDiscursiva ? EFEITO_DE_APLICAR_COM_DISCURSIVA : EFEITO_DE_APLICAR}
+          resumo={resumoDaAplicacao(artefato, turma, ehAvaliativa ? conferida.pedido : undefined, discursiva, { noPapel, semObjetiva })}
+          efeito={efeitoDeAplicar({ noPapel, comDiscursiva, semObjetiva })}
           rotuloDeConfirmar="Aplicar à turma"
           rotuloConfirmando="Aplicando…"
           aoConfirmar={confirmarAplicar}
@@ -462,11 +484,15 @@ export function AplicacaoDoArtefato({ artefato, nomeDaTurma }: PropsDaAplicacao)
           </fieldset>
           {comDiscursiva && (
             <div role="group" aria-label="Discursivas" className="flex min-w-0 flex-col gap-3">
-              <InterruptorDaDiscursiva rotulo={ROTULO_DA_RUBRICA_AO_ALUNO} dica={DICA_DA_RUBRICA_AO_ALUNO} ligado={mostrarRubrica} aoMudar={definirMostrarRubrica} desligado={aplicar.isPending} />
-              <InterruptorDaDiscursiva rotulo={ROTULO_DA_CORRECAO_CEGA} dica={DICA_DA_CORRECAO_CEGA} ligado={correcaoCega} aoMudar={definirCorrecaoCega} desligado={aplicar.isPending} />
+              <InterruptorDaDiscursiva rotulo={noPapel ? ROTULO_DA_RUBRICA_NO_PAPEL : ROTULO_DA_RUBRICA_AO_ALUNO} dica={noPapel ? DICA_DA_RUBRICA_NO_PAPEL : DICA_DA_RUBRICA_AO_ALUNO} ligado={mostrarRubrica} aoMudar={definirMostrarRubrica} desligado={aplicar.isPending} />
+              {noPapel ? (
+                <p className="min-w-0 text-sm break-words text-apoio">{TEXTO_SEM_CEGA_NO_PAPEL}</p>
+              ) : (
+                <InterruptorDaDiscursiva rotulo={ROTULO_DA_CORRECAO_CEGA} dica={DICA_DA_CORRECAO_CEGA} ligado={correcaoCega} aoMudar={definirCorrecaoCega} desligado={aplicar.isPending} />
+              )}
             </div>
           )}
-          {ehAvaliativa && <CamposDaProva turmaId={artefato.turmaId} formulario={formulario} aoMudar={definirFormulario} erros={tentou ? conferida.erros : {}} desligados={aplicar.isPending} comDiscursiva={comDiscursiva} />}
+          {ehAvaliativa && <CamposDaProva turmaId={artefato.turmaId} formulario={formulario} aoMudar={definirFormulario} erros={tentou ? conferida.erros : {}} desligados={aplicar.isPending} semObjetiva={semObjetiva} />}
         </ConfirmDialog>
       )}
     </section>

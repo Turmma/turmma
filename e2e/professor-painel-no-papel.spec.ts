@@ -31,7 +31,7 @@ interface Escola {
  * A escola com a professora, a turma de Química, Ana Souza e Bia Lima, a atividade de três questões e a prova **aplicada no papel** com duas versões (cada aluno já tem a folha). `alunosAMais` põe mais
  * alunos na turma **antes** de aplicar, e é com eles que a turma chega a 45. A professora tem a sessão aberta, e cada caso abre a tela que quer.
  */
-async function montarEscola(page: Page, { alunosAMais = [], semEmbaralhar = false }: { alunosAMais?: readonly string[]; semEmbaralhar?: boolean } = {}): Promise<Escola> {
+async function montarEscola(page: Page, { alunosAMais = [], semEmbaralhar = false, questoes = 3, discursivas = 0 }: { alunosAMais?: readonly string[]; semEmbaralhar?: boolean; questoes?: number; discursivas?: number } = {}): Promise<Escola> {
   const professora = await criarEquipeComSenha()
   const alocacao = await criarAlocacaoDoProfessor(professora.escolaId, professora.usuarioId, [DISCIPLINA])
   await confirmarVinculosNoBanco(professora.escolaId, alocacao.vinculoIds)
@@ -39,11 +39,13 @@ async function montarEscola(page: Page, { alunosAMais = [], semEmbaralhar = fals
   await colocarAlunoNaTurma(await criarAlunoComMatricula({ escola: professora, nome: 'Ana Souza' }), turma)
   await colocarAlunoNaTurma(await criarAlunoComMatricula({ escola: professora, nome: 'Bia Lima' }), turma)
   if (alunosAMais.length > 0) await colocarAlunosNaTurmaNoBanco(professora.escolaId, alocacao.turmaId, alunosAMais)
-  const { artefatoId } = await criarAtividadeNoBanco(professora.escolaId, professora.usuarioId, alocacao.turmaId, DISCIPLINA, TITULO)
+  const { artefatoId } = await criarAtividadeNoBanco(professora.escolaId, professora.usuarioId, alocacao.turmaId, DISCIPLINA, TITULO, questoes, discursivas)
   await servirOsAssetsDireto(page)
   const dela = await ProfessoraApiClient.entrar(page.request, professora)
   // `semEmbaralhar`: um caderno só, na ordem do artefato, e a posição da folha é a questão do lote (a origem "conferida" diz a questão pela numeração original).
-  const atividadeId = semEmbaralhar ? await dela.aplicarNoPapel(artefatoId, alocacao.turmaId, 1, false) : await dela.aplicarNoPapel(artefatoId, alocacao.turmaId, 2)
+  // Sem objetiva não há caderno: a tela aplica com uma versão e sem embaralhar.
+  const umCadernoSo = semEmbaralhar || questoes === 0
+  const atividadeId = umCadernoSo ? await dela.aplicarNoPapel(artefatoId, alocacao.turmaId, 1, false) : await dela.aplicarNoPapel(artefatoId, alocacao.turmaId, 2)
   return { professora, dela, turmaId: alocacao.turmaId, artefatoId, atividadeId }
 }
 
@@ -471,5 +473,159 @@ test.describe('o lote da prova no papel: como a resposta entrou e as anuladas, c
     await expect(page.getByText('Esta correção não está disponível')).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
     await expect(page.locator('body')).not.toContainText('Ana Souza')
     await expect(page.getByRole('group', { name: 'Aprovação do lote' })).toHaveCount(0)
+  })
+})
+
+/** A presença gravada pela tela: o `PUT` sem marca nenhuma do lançamento à mão. */
+const ehAPresenca = (atividadeId: string) => (pedido: Request) => new RegExp(`/atividades-aplicadas/${atividadeId}/papel/alunos/[^/]+/respostas$`).test(new URL(pedido.url()).pathname) && pedido.method() === 'PUT'
+/** O que o painel diz quando o `404` vem de uma prova que já fechou. */
+const PRESENCA_RECUSADA = 'Não foi possível marcar a presença: a prova pode ter sido encerrada.'
+
+/** Segura o `PUT` da presença até `liberar`, e então responde `resposta` (ou deixa seguir para a API). */
+async function segurarAPresenca(page: Page, atividadeId: string, resposta?: { readonly status: number; readonly codigo: string }): Promise<() => void> {
+  let liberar: () => void = () => undefined
+  const segurada = new Promise<void>((resolver) => (liberar = resolver))
+  await page.route(`**/v1/atividades-aplicadas/${atividadeId}/papel/alunos/*/respostas`, async (rota: Route) => {
+    await segurada
+    if (resposta === undefined) return rota.fallback()
+    await rota.fulfill({ status: resposta.status, contentType: 'application/json', body: JSON.stringify({ erro: { codigo: resposta.codigo, mensagem: 'x', requisicaoId: randomUUID() } }) })
+  })
+  return () => liberar()
+}
+
+test.describe('a prova no papel com discursiva, contra a API real (assistente-e-papel-na-discursiva; RF4)', () => {
+  test('só discursiva: "Marcar presente" com o pedido no ar manda um só, quem entrou depois também é marcado, e "Desfazer" confirma antes', async ({ page, hasTouch }) => {
+    const escola = await montarEscola(page, { questoes: 0, discursivas: 2 })
+    await colocarAlunosNaTurmaNoBanco(escola.professora.escolaId, escola.turmaId, ['Caio Rocha'])
+    const pedidos: string[] = []
+    page.on('request', (pedido) => {
+      if (ehAPresenca(escola.atividadeId)(pedido)) pedidos.push(pedido.postData() ?? '')
+    })
+    const painel = await abrirOPainel(page, escola)
+    const papel = secaoDoPapel(painel)
+    await expect(papel.getByText('0 presentes · 3 sem presença marcada')).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    await expect(papel.getByText('Imprima as discursivas e, depois da prova, marque quem esteve presente.')).toBeVisible()
+    await expect(papel.getByRole('button', { name: 'Imprimir cadernos' })).toHaveCount(0)
+    await expect(papel.getByRole('link', { name: 'Ler folhas' })).toHaveCount(0)
+    await expect(painel).toContainText('0 de 3 alunos presentes')
+    const liberar = await segurarAPresenca(page, escola.atividadeId)
+    const daAna = papel.getByRole('button', { name: 'Marcar presente: Ana Souza' })
+    expect((await daAna.boundingBox())?.height).toBeGreaterThanOrEqual(ALVO_DE_TOQUE_PRINCIPAL_PX)
+    await daAna.dblclick()
+    const gravando = papel.getByRole('button', { name: 'Marcando…: Ana Souza' })
+    await expect(gravando).toBeDisabled()
+    await expect(gravando).toHaveText('Marcando…')
+    await expect(papel.getByRole('button', { name: 'Marcar presente: Bia Lima' })).toBeEnabled()
+    liberar()
+    await expect(cartaoDe(papel, 'Ana Souza').getByText('Presente', { exact: true })).toBeVisible()
+    await expect(cartaoDe(papel, 'Ana Souza')).toBeFocused()
+    expect(pedidos).toEqual([JSON.stringify({ marcas: [], substituir: false })])
+    await activate(papel.getByRole('button', { name: 'Marcar presente: Caio Rocha' }), hasTouch)
+    await expect(papel.getByText('2 presentes · 1 sem presença marcada')).toBeVisible()
+    await expect(painel).toContainText('2 de 3 alunos presentes')
+
+    await activate(papel.getByRole('button', { name: 'Desfazer a presença de Caio Rocha' }), hasTouch)
+    const dialogo = page.getByRole('alertdialog', { name: 'Desfazer a presença' })
+    await expect(dialogo).toContainText('Caio Rocha deixa de contar como presente')
+    await activate(dialogo.getByRole('button', { name: 'Desfazer a presença' }), hasTouch)
+    await expect(dialogo).toBeHidden()
+    await expect(papel.getByText('1 presente · 2 sem presença marcada')).toBeVisible()
+    await expect(painel).toContainText('1 de 3 alunos presentes')
+    expect(await papel.innerText()).not.toMatch(VOCABULARIO_DE_NOTA)
+    expect(await horizontalOverflow(page)).toBe(0)
+    expect(await seriousViolations(page)).toEqual([])
+  })
+
+  test('só discursiva: "Imprimir as discursivas" baixa o PDF; encerrada a prova, quem esteve presente diz "0 de 2 lançadas", e quem faltou não diz nada', async ({ page, hasTouch }) => {
+    const escola = await montarEscola(page, { questoes: 0, discursivas: 2 })
+    await escola.dela.lancarAMaoDe(escola.atividadeId, 'Ana Souza', [])
+    const painel = await abrirOPainel(page, escola)
+    const papel = secaoDoPapel(painel)
+    const botao = papel.getByRole('button', { name: 'Imprimir as discursivas' })
+    await expect(botao).toBeEnabled({ timeout: SIGN_IN_TIMEOUT_MS })
+    const baixou = page.waitForEvent('download')
+    const resposta = page.waitForResponse((r) => new URL(r.url()).pathname === `/v1/atividades-aplicadas/${escola.atividadeId}/papel/discursivas.pdf`)
+    await activate(botao, hasTouch)
+    const pdf = await resposta
+    expect(pdf.status()).toBe(200)
+    expect(pdf.headers()['content-type']).toContain('application/pdf')
+    await baixou
+    await expect(botao).toBeEnabled()
+
+    await activate(painel.getByRole('button', { name: 'Encerrar a prova' }), hasTouch)
+    const dialogo = page.getByRole('alertdialog', { name: 'Encerrar a prova' })
+    await expect(dialogo).toContainText('1 aluno fica sem presença marcada. Ele entra na segunda chamada, se você abrir.')
+    await expect(dialogo).toContainText('Presentes')
+    expect(await dialogo.innerText()).not.toMatch(VOCABULARIO_DE_NOTA)
+    await activate(dialogo.getByRole('button', { name: 'Encerrar a prova' }), hasTouch)
+    await expect(dialogo).toBeHidden({ timeout: SIGN_IN_TIMEOUT_MS })
+    await expect(cartaoDe(papel, 'Ana Souza')).toContainText('Discursivas: 0 de 2 lançadas', { timeout: SIGN_IN_TIMEOUT_MS })
+    await expect(cartaoDe(papel, 'Bia Lima')).not.toContainText('Discursivas:')
+    await expect(painel).not.toContainText('0 de 0')
+    await expect(papel.getByRole('button', { name: /Marcar presente|Desfazer/ })).toHaveCount(0)
+  })
+
+  test('recomeço: com o "Marcar presente" no ar, a outra prova não herda o "Marcando…" nem o erro que chega depois', async ({ page, hasTouch }) => {
+    const escola = await montarEscola(page, { questoes: 0, discursivas: 1 })
+    const outra = await criarAtividadeNoBanco(escola.professora.escolaId, escola.professora.usuarioId, escola.turmaId, DISCIPLINA, OUTRO_TITULO, 0, 1)
+    const outraId = await escola.dela.aplicarNoPapel(outra.artefatoId, escola.turmaId, 1, false)
+    const painel = await abrirOPainel(page, escola)
+    const liberar = await segurarAPresenca(page, escola.atividadeId, { status: 404, codigo: 'NAO_ENCONTRADO' })
+    const daAna = secaoDoPapel(painel).getByRole('button', { name: 'Marcar presente: Ana Souza' })
+    await activate(daAna, hasTouch)
+    await expect(secaoDoPapel(painel).getByRole('button', { name: 'Marcando…: Ana Souza' })).toBeDisabled()
+    await page.evaluate((caminho) => {
+      window.history.pushState(null, '', caminho)
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    }, enderecoDoPainel(escola, outraId))
+    const novo = secaoDoPapel(painelDe(page, OUTRO_TITULO))
+    await expect(novo.getByRole('button', { name: 'Marcar presente: Ana Souza' })).toBeEnabled({ timeout: SIGN_IN_TIMEOUT_MS })
+    const chegou = page.waitForResponse((r) => ehAPresenca(escola.atividadeId)(r.request()))
+    liberar()
+    await chegou
+    await expect(novo.getByRole('button', { name: 'Marcar presente: Ana Souza' })).toBeEnabled()
+    await expect(page.locator('body')).not.toContainText(PRESENCA_RECUSADA)
+  })
+
+  test('a prova encerrada por fora com o painel aberto: o erro fica na linha do aluno, em português, e a lista é relida', async ({ page, hasTouch }) => {
+    const escola = await montarEscola(page, { questoes: 0, discursivas: 1 })
+    const painel = await abrirOPainel(page, escola)
+    const papel = secaoDoPapel(painel)
+    const daAna = papel.getByRole('button', { name: 'Marcar presente: Ana Souza' })
+    await expect(daAna).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    await encerrarNoBanco(escola.professora.escolaId, escola.atividadeId)
+    await activate(daAna, hasTouch)
+    await expect(cartaoDe(papel, 'Ana Souza').getByRole('alert')).toHaveText(PRESENCA_RECUSADA, { timeout: SIGN_IN_TIMEOUT_MS })
+    // A atividade relida já é a encerrada: os botões saem, e o erro fica.
+    await expect(papel.getByRole('button', { name: /Marcar presente/ })).toHaveCount(0)
+    await expect(painel).toContainText('Encerrada · no papel')
+    await expect(cartaoDe(papel, 'Ana Souza').getByRole('alert')).toHaveText(PRESENCA_RECUSADA)
+  })
+
+  test('só discursiva com 45 alunos: o painel cabe sem a página rolar e sem rolagem lateral, com "Marcar presente" de 44 px', async ({ page }) => {
+    const escola = await montarEscola(page, { questoes: 0, discursivas: 1, alunosAMais: Array.from({ length: 43 }, (_, n) => `Aluno sintético ${String(n + 1).padStart(2, '0')}`) })
+    const painel = await abrirOPainel(page, escola)
+    await expect(painel.locator('[data-folha-do-aluno]')).toHaveCount(45, { timeout: SIGN_IN_TIMEOUT_MS })
+    await paginaNaoRola(page)
+    expect(await horizontalOverflow(page)).toBe(0)
+    const marcar = cartaoDe(painel, 'Aluno sintético 01').getByRole('button', { name: /^Marcar presente/ })
+    await marcar.scrollIntoViewIfNeeded()
+    expect((await marcar.boundingBox())?.height).toBeGreaterThanOrEqual(ALVO_DE_TOQUE_PRINCIPAL_PX)
+    expect((await secaoDoPapel(painel).getByRole('button', { name: 'Imprimir as discursivas' }).boundingBox())?.height).toBeGreaterThanOrEqual(ALVO_DE_TOQUE_PRINCIPAL_PX)
+    expect(await seriousViolations(page)).toEqual([])
+  })
+
+  test('com objetiva e discursiva, "Imprimir as discursivas" fica ao lado de "Imprimir cadernos" e baixa o PDF delas', async ({ page, hasTouch }) => {
+    const escola = await montarEscola(page, { discursivas: 1 })
+    const papel = secaoDoPapel(await abrirOPainel(page, escola))
+    await expect(papel.getByRole('button', { name: 'Imprimir cadernos' })).toBeEnabled({ timeout: SIGN_IN_TIMEOUT_MS })
+    const botao = papel.getByRole('button', { name: 'Imprimir as discursivas' })
+    await expect(botao).toBeEnabled()
+    await expect(papel.getByRole('button', { name: /Marcar presente/ })).toHaveCount(0)
+    const baixou = page.waitForEvent('download')
+    await activate(botao, hasTouch)
+    await baixou
+    await expect(botao).toBeEnabled()
+    expect(await horizontalOverflow(page)).toBe(0)
   })
 })

@@ -61,6 +61,18 @@ export async function baixarOsCadernos(atividadeAplicadaId: string, alunoId?: st
 }
 
 /**
+ * `GET …/papel/discursivas.pdf` (assistente-e-papel-na-discursiva): a folha das discursivas, uma cópia sem nome de ninguém, sem parâmetro. Divide com os cadernos o limite de um PDF por usuário, e o `PDF_OCUPADO` sai com o `motivo`.
+ */
+export async function baixarAsDiscursivas(atividadeAplicadaId: string): Promise<void> {
+  saveArquivo(await baixarPdf(`${doPapel(atividadeAplicadaId)}/discursivas.pdf`, 'discursivas.pdf'))
+}
+
+/** "Marcar presente" na prova sem objetiva: o lançamento à mão sem marca nenhuma, que cria a tentativa; o `desfazerRespostas` a apaga. */
+export function marcarPresenca(atividadeAplicadaId: string, alunoId: string): Promise<void> {
+  return lancarRespostas(atividadeAplicadaId, alunoId, [], false)
+}
+
+/**
  * `PUT …/papel/leituras/:codigo`: as marcas de uma folha lida, na posição do caderno, e `substituir`. **O corpo só tem isso** (RF6): a imagem nunca sobe, e o schema da API é estrito. O código vai na rota porque a folha é
  * dele; quem o procura é o servidor, com a escola e a aplicação do token. A resposta diz de quem é a folha.
  */

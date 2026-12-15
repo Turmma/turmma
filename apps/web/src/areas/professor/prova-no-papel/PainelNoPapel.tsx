@@ -5,22 +5,30 @@ import { Link } from 'wouter'
 import { folhasQueryOptions } from './api'
 import { useImpressaoNoPapel, type Impressao } from './impressao-no-papel'
 import { LancarAMao } from './LancarAMao'
+import { PresencaDaLinha } from './PresencaDaLinha'
 import { useLancamentoNoPapel, type Lancamento } from './lancamento-no-papel'
 import {
   haFolhaParaImprimir,
   nadaFoiLido,
   SELO_DA_FOLHA,
+  SELO_DA_PRESENCA,
   TEXTO_DA_TURMA_SEM_ALUNOS,
   TEXTO_DO_ERRO_AO_SALVAR,
   TEXTO_DO_ERRO_DAS_FOLHAS,
+  TEXTO_DO_ERRO_DE_SABER_AS_DISCURSIVAS,
   TEXTO_DO_VAZIO_DO_PAPEL,
+  TEXTO_DO_VAZIO_SEM_OBJETIVA,
   textoDasContagens,
   textoDaTrocaDeRespostas,
+  textoDasLancadas,
+  textoDasPresencas,
   textoDeDesfazerLeitura,
+  textoDeDesfazerPresenca,
   textoDoErroDoPdf,
 } from './painel-no-papel'
 import { INTERVALO_DO_ACOMPANHAMENTO_MS } from '../atividades/api/acompanhamento'
 import { alunosDoAcompanhamento, type ComNomeNaTela } from '../atividades/prova-online'
+import { artefatoQueryOptions } from '../artefatos/api/artefatos'
 import { caminhoDaLeituraDoProfessor } from '../../../paths'
 import { LoadingState } from '../../../components/states/index'
 import { Button } from '../../../components/ui/Button'
@@ -76,18 +84,66 @@ function LerFolhas({ atividadeAplicadaId }: { readonly atividadeAplicadaId: stri
   )
 }
 
-/** "<n> lidas · <n> faltam", "Imprimir cadernos" (o de 44 px da seção) e "Ler folhas", que só existe com a prova aberta: depois de encerrada a API recusa a leitura (RF12). */
+/** Se a prova tem discursiva: sem objetiva, sempre; com objetiva, quem diz é o artefato (só ele é lido nesse caso). */
+function useSeTemDiscursiva({ questoes, artefatoId }: AtividadeAplicada) {
+  const artefato = useQuery({ ...artefatoQueryOptions(artefatoId), enabled: questoes > 0 })
+  const conteudo = artefato.data?.conteudo
+  return { comDiscursiva: questoes === 0 || (conteudo?.tipo === 'atividade_objetiva' && (conteudo.discursivas?.length ?? 0) > 0), artefato }
+}
+
+/**
+ * "Imprimir as discursivas" (assistente-e-papel-na-discursiva; RF4): a folha à parte, uma por prova. A prova sem objetiva sempre a tem; a que tem objetiva, só quando o artefato tem discursiva (a lista das folhas não diz isso
+ * com a prova aberta). Falhando essa leitura, a tela diz que não sabe, em vez de esconder o botão calada.
+ */
+function ImprimirAsDiscursivas({ aplicada, impressao }: { readonly aplicada: AtividadeAplicada; readonly impressao: Impressao }) {
+  const semObjetiva = aplicada.questoes === 0
+  const { comDiscursiva, artefato } = useSeTemDiscursiva(aplicada)
+  if (artefato.isError && artefato.data === undefined) {
+    return (
+      <div className="flex min-w-0 basis-full flex-wrap items-center gap-3">
+        <p role="alert" className="min-w-0 flex-1 basis-56 rounded-controle bg-erro-cx p-3 break-words text-erro">
+          {TEXTO_DO_ERRO_DE_SABER_AS_DISCURSIVAS}
+        </p>
+        <Button variante="secundario" disabled={artefato.isFetching} onClick={() => void artefato.refetch({ cancelRefetch: false })}>
+          Tentar de novo
+        </Button>
+      </div>
+    )
+  }
+  if (!comDiscursiva) return null
+  return (
+    <Button variante={semObjetiva ? 'primario' : 'secundario'} disabled={impressao.ocupado} onClick={impressao.imprimirAsDiscursivas}>
+      Imprimir as discursivas
+    </Button>
+  )
+}
+
+/** "Imprimir cadernos": desligado enquanto um PDF baixa e quando nenhum aluno tem folha ativa. */
+function ImprimirOsCadernos({ contagens, impressao }: { readonly contagens: FolhasResponse['contagens']; readonly impressao: Impressao }) {
+  const desligado = impressao.ocupado || !haFolhaParaImprimir(contagens)
+  return (
+    <Button disabled={desligado} onClick={impressao.imprimirTodos}>
+      Imprimir cadernos
+    </Button>
+  )
+}
+
+/**
+ * "<n> lidas · <n> faltam", "Imprimir cadernos" (o de 44 px da seção), "Imprimir as discursivas" e "Ler folhas", que só existe com a prova aberta: depois de encerrada a API recusa a leitura (RF12). A prova sem objetiva não tem caderno
+ * nem folha a ler: conta presenças e imprime só as discursivas.
+ */
 function ContagensEAcoes({ aplicada, contagens, impressao }: ContagensEAcoesProps) {
+  const semObjetiva = aplicada.questoes === 0
   return (
     <>
       <p role="status" data-contagens="" className="min-w-0 font-medium break-words text-tinta">
-        {textoDasContagens(contagens)}
+        {semObjetiva ? textoDasPresencas(contagens) : textoDasContagens(contagens)}
       </p>
       <div className="flex min-w-0 flex-wrap gap-2">
-        <Button disabled={impressao.ocupado || !haFolhaParaImprimir(contagens)} onClick={impressao.imprimirTodos}>
-          Imprimir cadernos
-        </Button>
-        {aplicada.estado === 'aberta' && <LerFolhas atividadeAplicadaId={aplicada.id} />}
+        {!semObjetiva && <ImprimirOsCadernos contagens={contagens} impressao={impressao} />}
+        {!semObjetiva && aplicada.estado === 'aberta' && <LerFolhas atividadeAplicadaId={aplicada.id} />}
+        {/* Por último: na prova com objetiva ele só entra quando o artefato chega, e não empurra o "Ler folhas" de quem ia clicar. */}
+        <ImprimirAsDiscursivas aplicada={aplicada} impressao={impressao} />
       </div>
     </>
   )
@@ -118,25 +174,28 @@ function AvisosDoPapel({ impressao }: { readonly impressao: Impressao }) {
  * "Imprima os cadernos…" só com a leitura terminada, com alunos e nada lido; a turma sem alunos diz isso. Os dois saem de um dado que já chegou: carregando e erro não os mostram.
  * O convite não esconde a lista: os alunos com folha ficam abaixo dele.
  */
-function ConviteDoPapel({ dados }: { readonly dados: FolhasResponse }) {
+function ConviteDoPapel({ dados, semObjetiva }: { readonly dados: FolhasResponse; readonly semObjetiva: boolean }) {
   if (dados.alunos.length === 0) return <p className="min-w-0 text-sm break-words text-sutil">{TEXTO_DA_TURMA_SEM_ALUNOS}</p>
   if (!nadaFoiLido(dados.contagens)) return null
-  return <p className="min-w-0 text-sm break-words text-sutil">{TEXTO_DO_VAZIO_DO_PAPEL}</p>
+  return <p className="min-w-0 text-sm break-words text-sutil">{semObjetiva ? TEXTO_DO_VAZIO_SEM_OBJETIVA : TEXTO_DO_VAZIO_DO_PAPEL}</p>
 }
 
 interface FolhaRowProps {
   readonly folha: ComNomeNaTela<FolhaNaLista>
-  readonly aberta: boolean
+  readonly aplicada: AtividadeAplicada
   readonly impressao: Impressao
   readonly lancamento: Lancamento
 }
 
 /**
  * Os botões da linha, só com a prova aberta. Quem ainda não tem folha imprime o caderno (a folha nasce). Quem tem reimprime (a atual deixa de valer, e a confirmação diz isso antes) e **lança à mão** (RF12; na folha de
- * baixo), e quem já tem respostas, lidas ou lançadas, **desfaz a leitura** (confirma antes). O lançamento e o desfazer pedem folha ativa: a API responde `404` ao `sem_folha`.
+ * baixo), e quem já tem respostas, lidas ou lançadas, **desfaz a leitura** (confirma antes). O lançamento e o desfazer pedem folha ativa: a API responde `404` ao `sem_folha`. Na prova sem objetiva não há caderno, letra nem
+ * folha a ler: a linha só marca e desfaz a presença (`PresencaDaLinha`).
  */
-function AcoesDaLinha({ folha: { aluno, nomeNaTela }, aberta, impressao, lancamento }: FolhaRowProps) {
-  if (!aberta) return null
+function AcoesDaLinha({ folha, aplicada, impressao, lancamento }: FolhaRowProps) {
+  const { aluno, nomeNaTela } = folha
+  if (aplicada.questoes === 0) return <PresencaDaLinha aplicada={aplicada} folha={folha} linhas={impressao.linhas} lancamento={lancamento} />
+  if (aplicada.estado !== 'aberta') return null
   if (aluno.situacao === 'sem_folha') {
     return (
       <Button variante="secundario" tamanho="compacto" aria-label={`Imprimir caderno de ${nomeNaTela}`} disabled={impressao.ocupado} onClick={() => impressao.refazerAFolha(aluno.alunoId, true)}>
@@ -164,8 +223,8 @@ function AcoesDaLinha({ folha: { aluno, nomeNaTela }, aberta, impressao, lancame
 }
 
 /** Um cartão por aluno: o nome, a situação da folha em texto e a ação. A linha aceita o foco por código, para ele não se perder quando o botão sai dela. */
-function LinhaDaFolha({ folha, aberta, impressao, lancamento }: FolhaRowProps) {
-  const selo = SELO_DA_FOLHA[folha.aluno.situacao]
+function LinhaDaFolha({ folha, aplicada, impressao, lancamento }: FolhaRowProps) {
+  const selo = (aplicada.questoes === 0 ? SELO_DA_PRESENCA : SELO_DA_FOLHA)[folha.aluno.situacao]
   return (
     <li
       ref={(elemento) => {
@@ -180,8 +239,9 @@ function LinhaDaFolha({ folha, aberta, impressao, lancamento }: FolhaRowProps) {
         <div>
           <StatusBadge familia={selo.familia}>{selo.texto}</StatusBadge>
         </div>
+        {folha.aluno.discursivas !== undefined && <p className="min-w-0 text-sm break-words text-sutil">{textoDasLancadas(folha.aluno.discursivas)}</p>}
       </div>
-      <AcoesDaLinha folha={folha} aberta={aberta} impressao={impressao} lancamento={lancamento} />
+      <AcoesDaLinha folha={folha} aplicada={aplicada} impressao={impressao} lancamento={lancamento} />
     </li>
   )
 }
@@ -211,11 +271,11 @@ function ConfirmarReimpressao({ aplicada, impressao, focoDeReserva }: { readonly
 }
 
 /** Um cartão por aluno, em ordem de nome (nunca de situação; dois com o mesmo nome ganham "(1 de 2)" e "(2 de 2)"). */
-function ListaDeFolhas({ alunos, aberta, impressao, lancamento }: { readonly alunos: FolhasResponse['alunos']; readonly aberta: boolean; readonly impressao: Impressao; readonly lancamento: Lancamento }) {
+function ListaDeFolhas({ alunos, aplicada, impressao, lancamento }: { readonly alunos: FolhasResponse['alunos']; readonly aplicada: AtividadeAplicada; readonly impressao: Impressao; readonly lancamento: Lancamento }) {
   return (
     <ul className="flex min-w-0 flex-col gap-2">
       {alunosDoAcompanhamento(alunos).map((folha) => (
-        <LinhaDaFolha key={folha.aluno.alunoId} folha={folha} aberta={aberta} impressao={impressao} lancamento={lancamento} />
+        <LinhaDaFolha key={folha.aluno.alunoId} folha={folha} aplicada={aplicada} impressao={impressao} lancamento={lancamento} />
       ))}
     </ul>
   )
@@ -234,8 +294,8 @@ function DadosDoPapel({ aplicada, dados, impressao, lancamento }: DadosDoPapelPr
     <>
       <ContagensEAcoes aplicada={aplicada} contagens={dados.contagens} impressao={impressao} />
       <AvisosDoPapel impressao={impressao} />
-      <ConviteDoPapel dados={dados} />
-      {dados.alunos.length > 0 && <ListaDeFolhas alunos={dados.alunos} aberta={aplicada.estado === 'aberta'} impressao={impressao} lancamento={lancamento} />}
+      <ConviteDoPapel dados={dados} semObjetiva={aplicada.questoes === 0} />
+      {dados.alunos.length > 0 && <ListaDeFolhas alunos={dados.alunos} aplicada={aplicada} impressao={impressao} lancamento={lancamento} />}
     </>
   )
 }
@@ -289,20 +349,21 @@ function LancamentoNaTela({ aplicada, dados, lancamento, focoDeReserva }: Lancam
   )
 }
 
-/** A confirmação do "Desfazer leitura": o efeito vem antes, com o nome do aluno clicado, e o erro de gravar fica nela (regra 50, item 8). */
+/** A confirmação do "Desfazer leitura" (ou, na prova sem objetiva, da presença): o efeito vem antes, com o nome do aluno clicado, e o erro de gravar fica nela (regra 50, item 8). */
 function ConfirmarDesfazer({ aplicada, lancamento, focoDeReserva }: { readonly aplicada: AtividadeAplicada; readonly lancamento: Lancamento; readonly focoDeReserva: () => void }) {
   const aluno = lancamento.desfazendo
   if (aluno === undefined) return null
+  const semObjetiva = aplicada.questoes === 0
   return (
     <ConfirmDialog
-      titulo="Desfazer a leitura"
+      titulo={semObjetiva ? 'Desfazer a presença' : 'Desfazer a leitura'}
       familia="perigo"
       resumo={[
         { rotulo: 'Aluno', valor: aluno.nomeNaTela },
         { rotulo: 'Prova', valor: aplicada.titulo },
       ]}
-      efeito={textoDeDesfazerLeitura(aluno.nomeNaTela)}
-      rotuloDeConfirmar="Desfazer leitura"
+      efeito={semObjetiva ? textoDeDesfazerPresenca(aluno.nomeNaTela) : textoDeDesfazerLeitura(aluno.nomeNaTela)}
+      rotuloDeConfirmar={semObjetiva ? 'Desfazer a presença' : 'Desfazer leitura'}
       rotuloConfirmando="Desfazendo…"
       aoConfirmar={() => lancamento.confirmarDesfazer(aluno)}
       aoFechar={lancamento.closeDesfazer}
@@ -324,6 +385,8 @@ function ConfirmarDesfazer({ aplicada, lancamento, focoDeReserva }: { readonly a
  * - **O PDF** é um por vez (`useImpressaoNoPapel`). O `429` diz de quem é o limite: o do próprio usuário pede para esperar o PDF que baixa; o da escola e o da instância pedem um minuto.
  * - **Reimprimir cria o código novo e só depois baixa o PDF**; a lista é relida antes de o diálogo fechar, e o código nunca aparece na tela.
  * - **Só a prova aberta** reimprime e lê: depois de encerrada, a API recusa as duas coisas (RF12), e a tela não as oferece.
+ * - **Com discursiva** (assistente-e-papel-na-discursiva): "Imprimir as discursivas" e, encerrada, "Discursivas: N de M lançadas" por aluno do lote, com os números da API. **Sem objetiva** não há caderno nem folha a ler:
+ *   a linha marca e desfaz a presença, e as contagens são de presentes.
  * - **Não diz versão nem ordem** (PRD §4), e não fala em nota: ela só existe depois da validação humana no lote (D7, D56), que é da 17.0.
  */
 export function PainelNoPapel({ aplicada, focoDeReserva }: PainelNoPapelProps) {

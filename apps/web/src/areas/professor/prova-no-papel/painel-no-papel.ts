@@ -1,4 +1,4 @@
-import type { FolhasResponse, MarcaDaFolha, SituacaoDaFolha } from '@educa/shared'
+import { ErrorCode, type FolhasResponse, type MarcaDaFolha, type SituacaoDaFolha } from '@educa/shared'
 import { ApiError } from '../../../api/client'
 import type { StatusFamily } from '../../../components/ui/StatusBadge'
 
@@ -11,6 +11,17 @@ export const TEXTO_DO_PDF_DO_USUARIO = 'Seu PDF ainda está sendo gerado. Espere
 export const TEXTO_DO_PDF_DA_ESCOLA = 'Muitos PDFs sendo gerados agora. Tente de novo em um minuto.'
 /** O erro de uma ação que grava (reimprimir, desfazer, lançar à mão; depois, confirmar a conferência): o mesmo texto em todas. */
 export const TEXTO_DO_ERRO_AO_SALVAR = 'Não foi possível salvar. Tente de novo em instantes.'
+
+/** A prova sem objetiva (só discursivas, ou a redação): não há folha a ler, e quem diz quem fez é a professora (assistente-e-papel-na-discursiva; Tech Spec §5, item 4). */
+export const TEXTO_DO_VAZIO_SEM_OBJETIVA = 'Imprima as discursivas e, depois da prova, marque quem esteve presente.'
+export const TEXTO_DO_ERRO_DE_SABER_AS_DISCURSIVAS = 'Não foi possível saber se esta prova tem discursivas. Tente de novo.'
+export const TEXTO_DA_PRESENCA_RECUSADA = 'Não foi possível marcar a presença: a prova pode ter sido encerrada.'
+
+/** O que o "Marcar presente" que falhou diz: o `404` é a prova que já fechou (repetir não adianta); o resto é a falha de gravar. */
+export function textoDoErroDaPresenca(erro: unknown): string {
+  // Só o `404` é esperado daqui: a prova encerrada e a que o professor não alcança (de outra turma ou de outra escola) respondem o mesmo, sem dizer qual (regra 10, item 6). Não há `403` a tratar.
+  return erro instanceof ApiError && erro.codigo === ErrorCode.NAO_ENCONTRADO ? TEXTO_DA_PRESENCA_RECUSADA : TEXTO_DO_ERRO_AO_SALVAR
+}
 
 /** O que a folha de lançar à mão diz quando falta marcar uma questão: a folha não manda posição em branco por conta própria, "Em branco" é uma escolha. */
 export const TEXTO_DE_MARCAR_CADA_QUESTAO = 'Marque uma opção em cada questão.'
@@ -47,9 +58,28 @@ export const SELO_DA_FOLHA: Readonly<Record<SituacaoDaFolha, { readonly familia:
   manual: { familia: 'ok', texto: 'Lançada à mão' },
 }
 
+/** A situação na prova sem objetiva: não há folha lida nem lançada, há quem a professora marcou como presente (a API o devolve como `manual`). */
+export const SELO_DA_PRESENCA: Readonly<Record<SituacaoDaFolha, { readonly familia: StatusFamily; readonly texto: string }>> = {
+  sem_folha: { familia: 'pendente', texto: 'Sem presença marcada' },
+  falta: { familia: 'pendente', texto: 'Sem presença marcada' },
+  lida: { familia: 'ok', texto: 'Presente' },
+  manual: { familia: 'ok', texto: 'Presente' },
+}
+
+/** "<n> presentes · <n> sem presença marcada", os números de `contagens`: quem entrou depois também está sem presença. */
+export function textoDasPresencas({ lidas, manuais, faltam, semFolha }: Pick<FolhasResponse['contagens'], 'lidas' | 'manuais' | 'faltam' | 'semFolha'>): string {
+  const presentes = lidas + manuais
+  return `${String(presentes)} ${presentes === 1 ? 'presente' : 'presentes'} · ${String(faltam + semFolha)} sem presença marcada`
+}
+
+/** A contagem de um aluno do lote, na prova encerrada com discursiva: quantas já têm o nível lançado. Os números são os da API. */
+export function textoDasLancadas({ lancadas, total }: NonNullable<FolhasResponse['alunos'][number]['discursivas']>): string {
+  return `Discursivas: ${String(lancadas)} de ${String(total)} ${total === 1 ? 'lançada' : 'lançadas'}`
+}
+
 /** "<n> lidas · <n> faltam": os números são os de `contagens`, e a API é quem conta (a folha substituída conta uma vez). */
 export function textoDasContagens({ lidas, faltam }: Pick<FolhasResponse['contagens'], 'lidas' | 'faltam'>): string {
-  return `${String(lidas)} lidas · ${String(faltam)} faltam`
+  return `${String(lidas)} lidas · ${String(faltam)} ${faltam === 1 ? 'falta' : 'faltam'}`
 }
 
 /**
@@ -61,6 +91,18 @@ export function textoDosSemFolha({ faltam, semFolha }: Pick<FolhasResponse['cont
   const quantos = faltam + semFolha
   if (quantos === 0) return undefined
   return quantos === 1 ? '1 aluno fica sem folha. Ele entra na segunda chamada, se você abrir.' : `${String(quantos)} alunos ficam sem folha. Eles entram na segunda chamada, se você abrir.`
+}
+
+/** O mesmo aviso na prova sem objetiva, em que não há folha a ler: quem não teve a presença marcada fica de fora do lote. */
+export function textoDosSemPresenca({ faltam, semFolha }: Pick<FolhasResponse['contagens'], 'faltam' | 'semFolha'>): string | undefined {
+  const quantos = faltam + semFolha
+  if (quantos === 0) return undefined
+  return quantos === 1 ? '1 aluno fica sem presença marcada. Ele entra na segunda chamada, se você abrir.' : `${String(quantos)} alunos ficam sem presença marcada. Eles entram na segunda chamada, se você abrir.`
+}
+
+/** O efeito do "Desfazer" da presença, dito antes de confirmar (regra 50, item 8). */
+export function textoDeDesfazerPresenca(nome: string): string {
+  return `${nome} deixa de contar como presente, e sem presença não há discursiva a lançar.`
 }
 
 /**

@@ -835,3 +835,62 @@ describe('é diagnóstico, não nota: nenhum texto da aba fala em nota, média, 
     for (const palavra of ['nota', 'conceito', 'pontuação', 'média', 'ranking', 'pódio']) expect(palavra).toMatch(VOCABULARIO_PROIBIDO)
   })
 })
+
+describe('a atividade sem objetiva: nada diz que o Assistente corrige, e no papel o que conta é a presença (assistente-e-papel-na-discursiva; D55)', () => {
+  const janela = { abreEm: '2026-11-24T13:00:00.000Z', fechaEm: '2026-11-24T14:40:00.000Z' }
+  const aberta = { estado: 'aberta', encerradaEm: null, entrega: null, questoes: 0 } as const
+  const noPapel = { modo: 'papel_foto', avaliativa: true, janela } as const
+
+  it('a online aberta, com e sem janela, diz que a correção das discursivas é da professora', () => {
+    expect(oQueFazer(aplicada(1, { ...aberta, janela }))).toBe('Os alunos estão respondendo. A prova encerra sozinha quando a janela fecha (ou quando acaba o tempo de quem recebeu mais). A correção das discursivas é sua. Se a turma terminar antes, você pode encerrar agora: as respostas param.')
+    expect(oQueFazer(aplicada(1, aberta))).toBe('Os alunos estão respondendo. Quando a turma terminar, encerre a atividade: as respostas param, e a correção das discursivas é sua.')
+  })
+
+  it('no papel aberta, manda marcar quem esteve presente; com objetiva, segue mandando ler as folhas', () => {
+    expect(oQueFazer(aplicada(1, { ...aberta, ...noPapel }))).toBe('A prova é no papel. Depois dela, marque quem esteve presente e encerre: a correção das discursivas é sua.')
+    expect(oQueFazer(aplicada(1, { ...aberta, ...noPapel, questoes: 2 }))).toContain('leia as folhas')
+  })
+
+  it('a correção esperando não fala em destaque, diagnóstico nem em correção do Assistente, no papel e na online', () => {
+    for (const modo of ['papel_foto', 'online_objetiva'] as const) {
+      expect(oQueFazer(aplicada(3, { questoes: 0, entrega: PENDENTE, modo }))).toBe('A correção das discursivas é sua. Aprove antes de os alunos verem o resultado.')
+    }
+  })
+
+  it('encerrada no papel sem ninguém presente, diz que faltou a presença; com objetiva no papel e na online, o texto de sempre', () => {
+    const ninguem = { entrega: null, participacao: { alunos: 3, iniciaram: 0, enviaram: 0 } } as const
+    expect(oQueFazer(aplicada(6, { ...ninguem, ...noPapel, questoes: 0 }))).toBe('Nenhum aluno teve a presença marcada: não há discursiva para lançar.')
+    expect(oQueFazer(aplicada(6, { ...ninguem, ...noPapel, questoes: 2 }))).toBe(TEXTO_SEM_CORRECAO.ninguem_respondeu)
+    expect(oQueFazer(aplicada(6, { ...ninguem, questoes: 0 }))).toBe(TEXTO_SEM_CORRECAO.ninguem_respondeu)
+  })
+
+  it('a linha da lista no papel conta presentes, e não "com respostas"', async () => {
+    montar({ lista: [aplicada(1, { ...aberta, ...noPapel, participacao: { alunos: 3, iniciaram: 1, enviaram: 1 } })] })
+    expect(await screen.findByText('Aberta · no papel · 1 de 3 alunos presentes')).toBeTruthy()
+  })
+
+  it('o erro do PDF de uma prova não aparece na outra, que tem o mesmo botão', async () => {
+    const provas = [aplicada(1, { ...aberta, ...noPapel }), aplicada(2, { ...aberta, ...noPapel })] as const
+    const rede = fakeNetwork()
+    instalar(rede, TURMA, { lista: provas })
+    for (const prova of provas) {
+      rede.responderPor(`/v1/atividades-aplicadas/${prova.id}/papel/folhas`, ok({ questoes: 0, alunos: [{ alunoId: id(401), nome: 'Ana Souza', situacao: 'falta', codigo: 'ABCDEFGHJK11' }], contagens: { alunos: 1, lidas: 0, manuais: 0, faltam: 1, semFolha: 0 } }))
+    }
+    rede.responderPor(`/v1/atividades-aplicadas/${provas[0].id}/papel/discursivas.pdf`, FALHA)
+    const localizacao = memoryLocation({ path: `/turmas/${TURMA}`, searchPath: `aba=atividades&atividade=${provas[0].id}`, record: true })
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <Router hook={localizacao.hook} searchHook={localizacao.searchHook}>
+          <AtividadesDaTurma turmaId={TURMA} />
+        </Router>
+      </QueryClientProvider>,
+    )
+    const usuario = userEvent.setup()
+    await usuario.click(await screen.findByRole('button', { name: 'Imprimir as discursivas' }))
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    act(() => localizacao.navigate(`/turmas/${TURMA}?aba=atividades&atividade=${provas[1].id}`))
+    const outra = await screen.findByRole('dialog', { name: provas[1].titulo })
+    expect(await within(outra).findByRole('button', { name: 'Marcar presente: Ana Souza' })).toBeTruthy()
+    expect(within(outra).queryByRole('alert')).toBeNull()
+  })
+})

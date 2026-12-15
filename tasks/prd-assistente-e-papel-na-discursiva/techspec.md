@@ -159,7 +159,8 @@ matriz não ganha célula: `discursivas.pdf` é `atividade_aplicada.imprimir`, o
      número dela, o enunciado (na redação, tema, gênero e texto motivador), a rubrica se `mostrarRubrica` e
      `ceil(limite / CARACTERES_POR_PAUTA)` pautas, com `setImmediate` antes de cada discursiva. Uma cópia no teto: ~340 ms (F6c §7c); a tarefa mede.
    - *Presença sem objetiva:* "Marcar presente" é o lançamento à mão com `marcas: []`, que cria a tentativa; o `DELETE`
-     desfaz. Quem faltou fica fora do lote (PRD §7). A tentativa não tem autor (§7). Na lista das folhas, o presente sai como
+     desfaz. Quem entrou depois do "Imprimir" ainda não tem folha: a tela a cria pela rota da reimpressão e só então grava a
+     presença (11.0). Quem faltou fica fora do lote (PRD §7). A tentativa não tem autor (§7). Na lista das folhas, o presente sai como
      `manual` (é o lançamento à mão, sem resposta); `lida` pede resposta que veio da folha.
    - *Destaque "em branco" no papel* (divergência da 6.0, 13/12): `em_branco` é a prova inteira em branco, objetivas e
      discursivas (D33; F6c §5.4), e no papel o texto não entra, então o sistema não sabe se a discursiva foi escrita. Na
