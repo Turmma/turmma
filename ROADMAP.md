@@ -829,7 +829,7 @@ completa; o encaminhamento de risco à vida chega a quem notifica, com o acesso 
 professor acompanha a turma ao vivo sem ler conversa, com o sinal chegando pelo tempo real, em duas
 instâncias, só ao professor certo.
 
-## F11 — `agentes` [ ]
+## F11 — `agentes` [~]
 **Depende de:** F7, F9 e a fila da X6
 
 **No piloto (D84):** a parte mínima, sem esperar a F7 inteira nem a F9: limite de passos e de custo por execução, e a AIA de cada função
