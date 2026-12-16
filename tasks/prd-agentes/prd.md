@@ -7,7 +7,7 @@ A F7 e a F9 não são pré-requisito (D84)
 
 ## 1. Problema
 
-Cada execução de IA faz no máximo quatro chamadas ao modelo, mas esse limite vem do desenho do gateway, e nenhuma tarefa o
+Cada execução de IA faz no máximo seis chamadas ao modelo, mas esse limite vem do desenho do gateway, e nenhuma tarefa o
 declara. Com a busca do Tutor (F9) e a apresentação (F7), uma execução vai dar vários passos, e a tarefa que não sabe parar
 gasta o mês da escola numa tarde, sem erro em lugar nenhum (D14).
 
@@ -27,7 +27,7 @@ e cada função de alto risco do piloto tem AIA e procedimento de suspensão esc
 - As etapas 2 a 5 da AIA do Tutor e dos sinais do Tutor (F9); desta parte entra só a suspensão das duas
 - Da F9: o ponto 1 de 1.7 de `docs/aia/sinais-e-alertas.md` (o Tutor com os sinais suspensos) e a chave que libera o Tutor por escola (D84)
 - A revisão do Gabriel e os pareceres de advogado: ficam marcados nas AIAs, e fecham antes do primeiro aluno real
-- O orçamento do mês por escola e o freio do Tutor (D38), que já existem
+- O orçamento do mês e o freio do Tutor (D38), que já existem
 - Mostrar à coordenação as execuções no limite: é defeito nosso
 - Descontinuar uma função no produto, ou apagar o que ela produziu
 
@@ -49,7 +49,7 @@ e cada função de alto risco do piloto tem AIA e procedimento de suspensão esc
 | RF1 | Toda tarefa de IA declara um limite de passos e um de custo, em reais, por execução. Passo é cada chamada que sai para o modelo ou para serviço externo dentro da execução. Tarefa sem os dois não entra no catálogo | teste sobre o catálogo de tarefas |
 | RF2 | Antes de cada passo, o sistema confere se ele cabe: passos dados mais um, e custo gasto mais o pior caso do passo (entrada estimada mais teto de saída, ao preço do destino em que sairia). Não cabendo, o passo não sai e a execução termina com código próprio de limite | teste com adaptador falso e tabela de preços de teste, um caso por limite: o passo não sai, e o gasto fica abaixo do limite |
 | RF3 | O limite é da execução, não da tentativa: na entrega repetida da fila (D49), o que ela já gastou continua contando | teste que interrompe depois de duas chamadas e entrega de novo |
-| RF4 | O caminho legítimo mais longo de cada tarefa hoje (quatro chamadas, com repetição e reserva, nos tetos de entrada e saída) cabe no limite dela | teste por tarefa: o pior caminho conclui |
+| RF4 | O caminho legítimo mais longo de cada tarefa hoje (repetição, modelo menor e reserva, nos tetos) cabe no limite dela | teste por tarefa: o pior caminho conclui |
 | RF5 | O que saiu antes do corte fica no consumo e conta no orçamento do mês | teste das linhas de consumo da execução cortada |
 | RF6 | Quem pediu vê uma mensagem curta, sem termo técnico, onde pediu: professor na ferramenta e na conversa, aluno no Tutor, coordenação no resumo do Analista. Tentar de novo cria execução nova. A pergunta do aluno cortada não conta no freio nem no pacote (D38) | teste de API por superfície; teste de tela da mensagem; teste do freio |
 | RF7 | A Operação vê, por escola e por tarefa, as execuções paradas no limite hoje e no mês, e recebe alerta com o parágrafo do runbook | teste da contagem na API da Operação; `tools/guardas/alerta-tem-runbook.test.ts` |
@@ -78,7 +78,7 @@ e cada função de alto risco do piloto tem AIA e procedimento de suspensão esc
 |---|---|---|
 | RF16 | `docs/aia/adaptacao.md` tem as etapas 2 a 6, no formato das AIAs da correção e do diagnóstico: cada risco com mitigação e prova, e o que falta antes do primeiro aluno real, por dono (**[Gabriel]**, **[advogado]**, **[Joaquim]**, **[pendente]**) | leitura do `conformidade-reviewer` |
 | RF17 | `docs/aia/sinais-e-alertas.md` tem as etapas 2 a 6 do resumo e alerta do Analista, no mesmo formato | idem |
-| RF18 | A AIA de cada uma das seis funções de alto risco tem a seção "Suspensão numa escola" em tabela (situação, comportamento, prova), com a suspensão da coordenação, a da Turmma e o incidente: quem decide, em quanto tempo, o que acontece com o que a função produziu e como a escola sabe. Cada linha aponta o teste, ou diz "leitura do código" e por quê | guarda que confere a seção e a coluna de prova nas seis AIAs; `conformidade-reviewer` |
+| RF18 | A AIA de cada uma das seis funções de alto risco tem a seção "Suspensão numa escola" em tabela (situação, comportamento, prova), com a suspensão da coordenação, a da Turmma e o incidente: quem decide, em quanto tempo, o que acontece com o que a função produziu e como a escola sabe. Cada linha aponta o teste, ou diz "leitura do código" e por quê | guarda que confere a seção e a coluna de prova nas seis funções; `conformidade-reviewer` |
 | RF19 | `docs/aia/README.md` e `docs/agentes.md` dizem o estado novo, e o runbook tem o procedimento de incidente: suspender em todas as escolas e retomar | leitura na revisão |
 
 ## 6. Regras de negócio
@@ -106,7 +106,7 @@ e cada função de alto risco do piloto tem AIA e procedimento de suspensão esc
 
 | Dado | Titular | Finalidade | Retenção | Já está em `docs/lgpd.md`? |
 |---|---|---|---|---|
-| Id do operador que suspendeu ou retomou, no registro da Operação | operador Turmma | responder quem desligou a função e quando | a da auditoria da Operação | a conferir na Tech Spec; se faltar, entra na mesma tarefa |
+| Apelido do operador que suspendeu ou retomou | operador Turmma | responder quem desligou a função e quando | a da auditoria da Operação | a conferir na Tech Spec; se faltar, entra na mesma tarefa |
 
 A auditoria da escola leva "Turmma", sem pessoa; a contagem no limite é só número. Nenhum campo novo de pessoa da escola.
 
@@ -118,9 +118,9 @@ estava.
 
 ## 9. Métricas
 
-- Execuções paradas no limite, por tarefa e mês: zero em uso legítimo, e cada uma é investigada
+- Execuções paradas no limite, por tarefa e mês: zero em uso legítimo; cada uma é investigada
 - Da decisão de suspender em todas as escolas à primeira recusa: até 1 minuto, medido num ensaio antes do piloto
-- Itens **[pendente]** e **[Joaquim]** das seis AIAs no fim da F11: a lista que entra no portão da primeira escola real
+- Itens **[pendente]** e **[Joaquim]** das AIAs das seis funções no fim da F11: a lista que entra no portão da primeira escola real
 
 ## 10. Perguntas em aberto
 

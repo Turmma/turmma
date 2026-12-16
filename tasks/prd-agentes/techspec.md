@@ -1,139 +1,135 @@
 # Tech Spec — Agentes, a parte mínima do piloto (F11)
 
-**PRD:** `tasks/prd-agentes/prd.md` · **Status:** rascunho · Testes e telas: `cenarios.md`
+**PRD:** `tasks/prd-agentes/prd.md` · **Status:** revisada (16/12, rodada 4) · Testes e telas: `cenarios.md`
 
-Joaquim, 16/12: o limite de custo é o pior caminho de hoje ao **preço-teto por perfil** (rápido R$ 2 e R$ 8 por milhão de
-tokens de entrada e saída; padrão, complexo e visão R$ 10 e R$ 40), revisto na F5c; a escola sabe da suspensão pela
-Turmma só pela Governança, e a Operação a procura pelo canal do runbook.
+Joaquim, 16/12: limite de custo = pior caminho ao **preço-teto por perfil** (rápido R$ 2 e R$ 8 por milhão de tokens de
+entrada e saída; os outros R$ 10 e R$ 40), revisto na F5c; a escola sabe da suspensão pela Turmma pela Governança.
 
 ## 1. Resumo
 
-O limite é campo da `TaskDefinition`, conferido pelo gateway antes de cada chamada contra o gasto da execução. A suspensão da
-Turmma é tabela da operação, lida pela mesma porta `SuspensaoDeFuncao`: quem já confere a suspensão passa a ver as duas. As
-AIAs são documento, com uma guarda sobre a seção de suspensão.
+O limite é campo da `TaskDefinition`, conferido onde a chamada sai. A suspensão da Turmma é tabela da operação, lida só pela
+porta `SuspensaoDeFuncao`. As AIAs têm uma guarda por função.
 
 ## 2. Módulos
 
-- `packages/core`: `ia/task.ts` e `tasks/*` (`limiteDaExecucao: { passos, custoMicros }`, obrigatório); `ia/limite-da-execucao.ts`
-  (novo: `PRECO_TETO_POR_PERFIL`, `piorCaminhoDaTarefa`, a conferência); `ia/llm-gateway.ts`, `errors.ts`, `consumo.ts` (a
-  conferência, `LIMITE_DA_EXECUCAO`, a porta `GastoDaExecucao`); `ia/suspensao.repository.ts`; `db/schema/suspensao-pela-turmma.ts`; `0079`
-- `apps/api`: `ia/` (`consumo.repository.ts`, `execucao.processor.ts`, `metricas-da-execucao.ts`); `operacao/funcoes/` (novo);
-  `operacao/painel/`; `governanca/`; `entrega/entrega.service.ts`
-- `packages/shared`: `ErrorCode.LIMITE_DA_EXECUCAO` e a mensagem, `MOTIVOS_DA_TURMMA`, os esquemas da Operação e da Governança
-- `apps/web`: `operacao/` (aba Funções, coluna no Uso); `areas/coordenacao/governanca/`
-- `infra/grafana/alertas/execucao-no-limite.yaml`, `docs/runbook.md`, `docs/aia/*`, `docs/agentes.md`, `docs/interface.md`,
-  `docs/modelo-de-dados.md`, `docs/lgpd.md`; `tools/guardas/suspensao-nas-aias.test.ts` (novo)
+`packages/core` (`ia/`, `material/agendamento-da-classificacao.repository.ts`, `auditoria/`, o schema, `0079`); `apps/api`
+(`ia/`, `operacao/funcoes/` novo, `operacao/painel/`, `governanca/`, `entrega/`, e sai `assistente/suspensoes-da-escola.repository.ts`);
+`packages/shared`; `apps/web` (`operacao/`, `areas/coordenacao/governanca/`, `areas/professor/artefatos/`); o alerta em
+`infra/grafana/alertas/`; `docs/` (runbook, AIAs, agentes, interface, modelo de dados, lgpd); a guarda nova; `TODO.md`.
 
 ## 3. Modelo de dados
 
 ```
-SuspensaoPelaTurmma  suspensao_pela_turmma
-  id uuid v7 · escola_id uuid null → escola (null = todas as escolas) · funcao text (check do catálogo)
-  motivo text not null (check: MOTIVOS_DA_TURMMA) · suspensa_por text (apelido, formato de FORMATO_OPERADOR)
-  suspensa_em timestamptz · retomada_por text null · retomada_em timestamptz null
-  único parcial (funcao, escola_id) NULLS NOT DISTINCT where retomada_em is null
-  checks: retomada registrada (os dois juntos), retomada depois
+suspensao_pela_turmma
+  id uuid v7 · escola_id uuid null → escola (null = todas) · funcao text (check do catálogo)
+  motivo text not null (check MOTIVOS_DA_TURMMA) · suspensa_por text (apelido, FORMATO_OPERADOR) · suspensa_em
+  retomada_por text null · retomada_em null
+  único parcial (funcao, escola_id) NULLS NOT DISTINCT where retomada_em is null; checks de retomada
 ```
 
-- **Exceção da regra 10, item 1, declarada** em `docs/modelo-de-dados.md`, como `incidente`: a linha é da operação e a
-  linha sem escola vale para todas. A cerca: só o `SuspensaoPelaTurmmaRepository` (`apps/api/src/operacao/funcoes/`)
-  escreve; a escola só lê pelo `SuspensaoRepository` e pelo `GovernancaRepository`, sempre com
-  `escola_id = <contexto> or escola_id is null`. O `architecture.test.ts` procura outro uso, como faz com o incidente.
-- Sem ano letivo: atravessa a virada, como a `suspensao_de_funcao`.
+- **Exceção da regra 10, item 1**, declarada em `docs/modelo-de-dados.md`. Diferente do `incidente`, que usa duas tabelas, é
+  uma só: a linha global não tem o que guardar por escola. Cerca no `architecture.test.ts`, como a do incidente:
+  tocam a tabela só o `SuspensaoPelaTurmmaRepository` (operação) e o `SuspensaoRepository` (escola: só lê, `escola_id =
+  <contexto> or escola_id is null`, sem `@Unscoped`).
+  A `suspensao_de_funcao` passa a ser lida só pelo `SuspensaoRepository` e escrita só pelo `GovernancaRepository` (fora a
+  leitura do titular, que já existe).
+- Sem ano letivo; privacidade `fixo('registro_de_decisao', …)`: as duas como a `suspensao_de_funcao`.
 - `MOTIVOS_DA_TURMMA`: `incidente`, `erro_recorrente`, `troca_de_modelo_ou_prompt`, `revisao_da_aia`, `a_pedido_da_escola`.
-- `auditoria`: o check `auditoria_escola_ou_operacao_global` passa a aceitar `entidade = 'funcao'` sem escola (a linha da
-  suspensão em todas). Ações: as que já existem, `funcao.suspensa` e `funcao.retomada`, com `autor_operador`.
+  O nome em português sai de `NOME_DO_MOTIVO_DA_TURMMA`, e a chave nunca chega à tela.
+- `auditoria`: ações próprias, `funcao.suspensa_pela_turmma` e `funcao.retomada_pela_turmma` (entidade `suspensao_pela_turmma`,
+  `autor_operador`); as da coordenação ficam. O check
+  `auditoria_escola_ou_operacao_global` e `ENTIDADES_DE_AUDITORIA_SEM_ESCOLA` aceitam essa entidade sem escola (a linha global).
 - `execucao_agente`: índice parcial `(escola_id, concluida_em) where erro = 'LIMITE_DA_EXECUCAO'`.
-- `0079`, só expansão. Voltar o código deixa a suspensão da Turmma sem efeito até ele voltar (runbook, seção nova).
+- `0079`, só expansão, com a trava dos precedentes (0052, 0058, 0062) e o check por `NOT VALID` e `VALIDATE`.
 
 ## 4. API
 
 | Método | Rota | Papel | Entrada | Saída |
 |---|---|---|---|---|
-| GET | `/v1/operacao/funcoes` | operador | `?escolaId=` opcional | as 7 funções, cada uma com a suspensão em todas e, com `escolaId`, a da escola |
-| POST | `/v1/operacao/funcoes/:chave/suspender` | operador | `{ escolaId?: uuid, motivo }` | a função, como no `GET` |
-| POST | `/v1/operacao/funcoes/:chave/retomar` | operador | `{ escolaId?: uuid }` | idem |
-| GET | `/v1/operacao/uso` | operador | o de hoje | cada escola ganha `noLimite: { hoje, mes, porTarefa }` |
-| GET | `/v1/governanca/funcoes` | coordenação | — | cada função ganha `suspensaoPelaTurmma: { suspensaEm, motivo, emTodas } \| null` |
+| GET | `/v1/operacao/funcoes` | operador | — | 7 funções: `{ chave, nome, emTodas: Turmma \| null }` |
+| GET | `/v1/operacao/escolas/:id/funcoes` | operador | — | 7 funções: `{ chave, nome, emTodas, naEscola: Turmma \| null, pelaCoordenacao: { suspensaEm, motivo } \| null }` |
+| POST | `/v1/operacao/funcoes/:chave/suspender` · `…/retomar` | operador | `{ motivo }` · — | a função, como no `GET` |
+| POST | `/v1/operacao/escolas/:id/funcoes/:chave/suspender` · `…/retomar` | operador | `{ motivo }` · — | idem |
+| GET | `/v1/operacao/uso` | operador | o de hoje | cada escola ganha `noLimite: { hoje, mes, porTarefa: [{ tarefa, hoje, mes }] }` |
+| GET | `/v1/governanca/funcoes` | coordenação | — | cada função ganha `suspensaoPelaTurmma: [{ suspensaEm, motivo, emTodas }]`, até duas |
 
-Suspender a suspensa devolve a vigente, sem segunda linha nem auditoria (como o `GovernancaService`); retomar a que não está
-suspensa, ou com `escolaId` que não existe, `NAO_ENCONTRADO`. Guard, segundo fator e limite de taxa: os do painel.
+`Turmma` é `{ suspensaEm, motivo, suspensaPor }` (o apelido só na Operação). Esquemas estritos em `packages/shared`, no
+`contracts.test.ts`; nenhum leva `suspensa_por` da coordenação. Escola que não existe, chave fora do catálogo e retomar o que
+não está suspenso respondem o mesmo `NAO_ENCONTRADO` (regra 10, item 6). Guard, segundo fator e taxa: os do painel.
 
 ## 5. Fluxo
 
-**Limite (RF1 a RF6).**
+**Limite.**
 
-1. `TaskDefinition.limiteDaExecucao` é escrito à mão. `passos` é 4 em toda tarefa de hoje (`CHAMADAS_MAXIMAS_POR_DESTINO`
-   × 2). `custoMicros` é o pior caminho ao preço-teto: duas chamadas por destino, a segunda com a correção no limite (o pior
-   pedido do `teto-de-entrada.ts` mais o teto de saída da resposta recusada), cada uma com o teto de saída. O teste
-   confere `pior ≤ limite ≤ pior × (1 + SOBRA_MAXIMA_DO_TETO)`, como o teto de entrada, e que o pior caminho a cada preço
-   de `PRECO_DOS_MODELOS` que atende o perfil cabe no limite (RF4). Fica em cerca de R$ 0,22 no turno do Tutor e R$ 26,77 no
-   resumo do Analista.
-2. O gateway, depois do orçamento e antes da primeira chamada, lê pela porta `GastoDaExecucao.daExecucao(execucaoId)`
-   `{ passos, custoMicros }`: soma de `tentativas` e de `custo_micros` em `consumo_ia` da execução, pelo
-   `consumo_ia_execucao_idx`. Sem `execucaoId` (as bancadas de avaliação), zero.
-3. A cada volta de `chamarAteValer`, antes de reservar a vaga de tokens: `anterior.passos + gasto.tentativas + 1 ≤
-   passos` e `anterior.custo + Σ gasto.chamadas.custoMicros + custo(tokensDoPedido + teto de saída, preço do destino da
-   volta) ≤ custoMicros`. Se não couber, `LLMError('LIMITE_DA_EXECUCAO')`, `semEnvio`. O caminho de falha que já existe grava
-   as linhas das chamadas que saíram (RF5). O preço é o vigente no instante da conferência.
-4. O processador grava `falhou LIMITE_DA_EXECUCAO`. No lote, é falha definitiva (não adia), e o `aoFalharDefinitivo` da
-   classificação soma `falhas_seguidas`. O contador `ia.execucao.no_limite` soma, por escola e tarefa, só quando o
-   `update` devolve a linha.
-5. A reentrega de uma execução `rodando` continua terminando `EXECUCAO_INTERROMPIDA`, sem modelo. A execução do lote que
-   voltou a `pendente` (provedor fora) e roda de novo lê o gasto anterior no passo 2: é ela que o RF3 prova.
-6. A pergunta cortada não conta no freio: só conta a troca de execução que não falhou (`apps/api/src/ia/orcamento.repository.ts:45`).
+1. `limiteDaExecucao = { passos, custoMicros }`, à mão. Pior caminho: duas voltas de principal recusado por 429 (ao preço
+   dele) e menor, a segunda com a correção no teto de `teto-de-entrada.ts`; depois duas na reserva.
+   **6 passos** nas tarefas com degrau, **4** no Tutor e na classificação (sem menor). O retry interno do adaptador no 429 não é
+   passo (não cobra). Teste: RF4.
+   R$ 0,22 no Tutor, R$ 3,54 na atividade, R$ 40,16 no Analista.
+2. Antes da primeira chamada, o gateway lê `GastoDaExecucao.daExecucao(execucaoId)`: soma de `tentativas` (a linha sem chamada vale 0) e de
+   `custo_micros` de `consumo_ia` da execução, na escola do contexto (`consumo_ia_execucao_idx`). Lê em toda execução (a F9 roda várias tarefas
+   numa). Banco fora: `IA_INDISPONIVEL`, `ia.gasto.leitura_falhou`.
+3. `conferirPasso` roda em `chamarComDegrau`, antes de cada `chamarContando` e fora do `try` dele: a chamada do modelo da vaga
+   (o principal ou o menor do balde cheio) e a do menor no degrau do 429. Confere `anterior.passos + gasto.chamadas.length + 1 ≤
+   passos` e `anterior.custo + Σ gasto.chamadas.custoMicros + custo(pedido + teto de saída, preço do modelo que recebe) ≤
+   custoMicros`; preço ausente vale o preço-teto. Não cabe: devolve a vaga (`acertar(0)`) e lança `LLMError('LIMITE_DA_EXECUCAO')`
+   **sem** `motivo`. O corte não vira `chamadaSemUso` nem erro de chamada do provedor, e não é `semEnvio`: sem chamada, o lote grava
+   a linha (sem tokens, sem provedor) e não adia.
+4. O processador grava `falhou LIMITE_DA_EXECUCAO`, definitivo também no lote; a classificação soma `falhas_seguidas`. O
+   contador `ia.execucao.no_limite{escola,tarefa}` soma só quando o `update` devolve a linha.
+5. A reentrega de `rodando` segue `EXECUCAO_INTERROMPIDA`. O lote que voltou a `pendente` (provedor fora) e roda de novo lê o
+   gasto do passo 2: é o RF3.
+6. A pergunta cortada não conta no freio nem no pacote (`trocas`, `orcamento.repository.ts`, exclui `falhou`). Tentar de
+   novo é pedido novo, com `chaveEnvio` nova.
 
-**Suspensão pela Turmma (RF8 a RF13).**
+**Suspensão.**
 
-1. `POST …/suspender`: numa transação, insere com `on conflict do nothing` sobre o índice parcial, relê a vigente e, só se
-   a linha nasceu agora, audita. Com `escolaId`: uma linha na `auditoria` daquela escola. Sem `escolaId`: uma linha global
-   (`entidade = 'funcao'`, sem escola) e um `insert … select` com uma linha por escola existente.
-2. `SuspensaoRepository.estaSuspensa` faz uma consulta com os dois `exists`: o da `suspensao_de_funcao` (como hoje) e o
-   da `suspensao_pela_turmma` (`escola_id = $1 or escola_id is null`, `retomada_em is null`). Todo leitor de hoje passa a ver as
-   duas sem mudar de chamada: daí o RF9, o RF10 e o RF12.
-3. A Governança lê as duas; "Retomar" só aparece sobre a suspensão da coordenação.
-4. Na entrega, `decidir` com `aprovar` numa entrega de `adaptacao` chama `FuncaoSuspensionCheck.exigirAtiva('adaptacao')`
-   dentro da transação, depois de travar a entrega (a ordem do `aprovarLote`). Suspensa, responde `FUNCAO_SUSPENSA` e não
-   grava. Rejeitar não consulta.
+1. Suspender: numa transação, `insert … on conflict do nothing` sobre o índice parcial, relê a vigente e, só se nasceu agora,
+   audita: uma linha na escola, ou, em todas, a global e uma por escola existente (`insert … select`). A escola criada depois
+   tem a global como registro: o dossiê (F12) a filtra por `entidade`.
+2. Retomar: numa transação, `update … where retomada_em is null returning`; só com a linha devolvida audita, como no item 1 (em
+   todas: a global e uma por escola).
+3. A porta ganha `vigentes()`: por função, a da coordenação e as da Turmma da escola (`emTodas` e a da escola), numa consulta.
+   `estaSuspensa` é qualquer uma vigente. Passam a usá-la a Governança (sai o `suspensoesVigentes()`), o `GET /v1/time` (sai o
+   `suspensoes-da-escola.repository.ts`) e o `funcaoEstaAtiva` da classificação.
+4. Aprovar entrega de `adaptacao`: `select … for update` da entrega, depois `exigirFuncaoAtiva(new SuspensaoRepository(tx),
+   'adaptacao')` na mesma conexão. Suspensa, `FUNCAO_SUSPENSA`, nada gravado. Rejeitar não consulta.
+5. `autorParaAEscola` (`packages/core/src/auditoria/`): `autor_operador` vira "Turmma", sem o apelido. Toda leitura da
+   auditoria pela escola e o dossiê da F12 passam por ela (linha no `TODO.md`). `docs/lgpd.md` reescreve a linha do operador.
 
 ## 6. Isolamento
 
-- A suspensão da Turmma é escrita fora do contexto de escola, só pela operação; a escola nunca escreve nem lê a linha de
-  outra. Teste efetivo: a suspensão da escola B, só dela, não suspende a escola A (sem a cláusula `escola_id`, a A ficaria
-  suspensa e o teste quebraria). Outro: a coordenação de A não vê na Governança a suspensão da Turmma que é só de B.
-- O gasto anterior é lido com `escola_id` do contexto mais `execucao_id`: o teste semeia consumo da mesma execução em
-  outra escola (pela FK composta, num id igual de outra escola) e prova que ele não conta.
+Suspensão só em B não alcança A, nem a Governança de A (mutação: tirar o predicado de escola inteiro). No contexto de A,
+`daExecucao(<execução de B>)` devolve zero (mutação: tirar `escola_id` da soma). A coordenação não alcança `/v1/operacao/*`.
+As rotas da operação recebem a escola no caminho, como o painel; os métodos `@Unscoped` do módulo `funcoes` têm a
+justificativa "painel do operador", como o `PainelRepository`.
 
 ## 7. Dado pessoal
 
 | Item | Resposta |
 |---|---|
-| Campos novos | o apelido do operador em `suspensa_por` e `retomada_por` (finalidade: quem desligou a função; retenção: vigência + 5 anos, como a auditoria da operação): uma linha em `docs/lgpd.md`. Na `auditoria`, `autor_operador`, como no convite e na MFA |
-| Log | ids, tarefa, função e código: `ia.execucao.no_limite`, `operacao.funcao.suspensa` |
-| Auditoria | `funcao.suspensa` e `funcao.retomada` na escola, com `autor_operador`; a leitura da escola (Registros e dossiê) mostra "Turmma", nunca o apelido |
-| Provedor externo e retenção | nada novo; a linha fica como histórico, como a `suspensao_de_funcao` |
-| Arquivo do titular | não entra: não há titular da escola |
-| Autorização e DTO | guard da operação; permissão `governanca` de hoje; esquemas em `packages/shared`, sem `suspensa_por` na Governança |
+| Campos novos | o apelido em `suspensa_por` e `retomada_por` (finalidade: quem desligou a função; retenção: vigência + 5 anos, como a auditoria da operação). Linha nova em `docs/lgpd.md`, e a do operador na auditoria (`:114`) passa a dizer que o apelido não sai para a escola |
+| Log | ids, tarefa, função, código: `ia.execucao.no_limite`, `ia.gasto.leitura_falhou`, `operacao.funcao.suspensa` |
+| Auditoria | `funcao.suspensa_pela_turmma`, `funcao.retomada_pela_turmma`, com `autor_operador`; a escola lê "Turmma" (§5, Suspensão, 5) |
+| Titular, autorização e DTO | não entra no arquivo do titular; guard da operação, permissão `governanca`, §4 |
 
 ## 7b. Conformidade CNE
 
-A classificação não muda (PRD, 8b). O D36 continua: o encaminhamento do Tutor é `semModelo`, e o aviso de atenção humana não
-passa pela suspensão, como hoje.
+A classificação não muda (PRD, 8b). O D36 segue: o encaminhamento é `semModelo` e passa antes da suspensão, e o aviso
+`atencao_humana` é gravado antes da conferência de `sinais_para_o_professor`; o pior caminho do Tutor cabe no limite, com o
+turno `assunto_delicado`. A adaptação que já rodava pode criar pendente depois da suspensão: só se rejeita (AIA, RF16).
 
 ## 7c. Carga e falha
 
 | Item | Resposta |
 |---|---|
-| Caminho quente | IA: toda execução. Tutor: uma leitura indexada a mais por turno (o gasto anterior) e um `exists` a mais na suspensão |
-| Manhã de segunda | o pico do Tutor (`docs/infra.md` §3) ganha duas leituras de índice por turno, quase sempre de zero linhas; o `rajada` mede |
-| Fila e limite por escola | os de hoje; o corte é falha definitiva em todas |
-| Rate limit | rotas da operação: o contador do painel do operador, com o teste do 429 |
-| Corridas | suspender duas vezes, ao mesmo tempo, pela Turmma: o índice parcial decide, o segundo relê a vigente e não audita (cenário com a trava segura; sem o índice nascem duas linhas). Aprovar a adaptação × suspender: a aprovação lê a suspensão depois de travar a entrega, e a suspensão confirmada depois dessa leitura não alcança aquele pedido, como no lote (AIA da correção, 6.5) |
-| Índices | o parcial de `execucao_agente`; o único parcial da tabela nova |
-| Migration e volta | só expansão (seção 3) |
-| Dependências que caem | o banco fora na leitura do gasto: `IA_INDISPONIVEL`, como a falha da leitura da suspensão (fecha a porta) |
-| Erro que não diz se gravou | `LIMITE_DA_EXECUCAO` vem do worker, depois de gravar o consumo, e a tela o lê no `GET /v1/execucoes/:id`: não há dúvida. `FUNCAO_SUSPENSA` no `decidir` vem antes de gravar |
-| Métrica e alerta | `ia.execucao.no_limite{escola,tarefa}`; alerta "Execução de IA parou no limite" quando o aumento em 15 min passa de zero, com a entrada no runbook |
+| Caminho quente | IA e Tutor: por execução, uma leitura indexada do gasto; a suspensão continua uma consulta |
+| Manhã de segunda | `infra/k6/justica-entre-escolas.js`, `FASE=sala` e `FASE=reserva`, na tarefa do gateway: zero `LIMITE_DA_EXECUCAO` no banco e o p95 do turno contra a base |
+| Fila, limite, rate limit | os de hoje e o do painel do operador; o corte é definitivo |
+| Corridas | suspender × suspender (mesma abrangência) e retomar × retomar: o índice parcial e o `returning` decidem; aprovar a adaptação × suspender: a trava da entrega. Ordem forçada e mutações em `cenarios.md` §4 |
+| Migration e volta | expansão. Voltar o código: o `execucaoResponseSchema` antigo recusa `LIMITE_DA_EXECUCAO`, e a suspensão da Turmma deixa de valer; o runbook manda retomar as da Turmma ou suspendê-las pela coordenação antes de voltar (seção nova) |
+| Erro que não diz se gravou | `LIMITE_DA_EXECUCAO` vem do worker, lido no `GET /v1/execucoes/:id`; `FUNCAO_SUSPENSA` no `decidir` vem antes de gravar |
+| Métrica e alerta | `ia.execucao.no_limite`; o alerta dispara no aumento acima de zero em 15 min. O runbook: ver o Uso por tarefa; concentrado numa tarefa, suspender pela aba Funções; conferir troca de modelo, prompt ou preço |
 
 ## 8. Uso de IA
 
@@ -141,37 +137,43 @@ Nenhuma chamada nova.
 
 ## 9. Frontend
 
-- **Operação, aba Funções** (`/operacao/funcoes`): as 7 funções, cada uma "ativa" ou "suspensa desde …, motivo" em
-  todas as escolas, com "Suspender em todas" ou "Retomar em todas" (confirmação com o efeito de `EFEITO_DA_SUSPENSAO` e o
-  motivo); o seletor de escola mostra e age só nela. No celular, um cartão por função.
-- **Operação, Uso**: a coluna "Paradas no limite (hoje, mês)", de `noLimite`, e "Ver por tarefa" no diálogo dos meses.
-- **Governança**: na função suspensa pela Turmma, o selo "Suspensa pela Turmma em <data>: <motivo>", sem botão; com as duas
-  suspensões, as duas linhas. O texto da adaptação ganha a frase do RF15.
-- **Mensagem do limite** em `messages.ts`: "Não deu para terminar este pedido. Tente de novo, com um pedido menor." O
-  Tutor mostra a que mostra para `IA_INDISPONIVEL`, e o resumo do Analista diz "Não deu para gerar o resumo agora.".
-- **Textos que a mudança desmente**, na tarefa da adaptação: os docblocks de `suspensao.repository.ts` e `entrega.service.ts`,
-  o `packages/core/src/ia/README.md` e o `EFEITO_DA_SUSPENSAO` da adaptação.
-- Medidas e estados em `docs/interface.md` (Operação e Governança).
+- **Operação, aba Funções** (`/operacao/funcoes`; item na casca, rota, título): as 7 funções com o estado em todas; com uma
+  escola escolhida (a lista de `GET /v1/operacao/escolas`, com busca por nome), três linhas por função: em todas, nesta escola,
+  pela coordenação (só leitura). Cada ação age só no que existe. Suspender e retomar abrem confirmação com a função, a
+  abrangência (com quantas escolas, em todas), o efeito de `EFEITO_DA_SUSPENSAO` ou o que volta a funcionar, e o motivo.
+  Anúncio, foco e 429 como em `Agentes.tsx` e no Orçamento. No celular, cartões.
+- **Operação, Uso**: "Paradas no limite", "0 hoje · 0 no mês", na tabela e no cartão; "Ver por tarefa" expande a linha com
+  o nome da tarefa em português.
+- **Governança**: "Funcionando" só sem nenhuma suspensão; "Suspender" só sem a da coordenação; o selo da Turmma é texto, diz a
+  data, o motivo e "A Turmma retoma e avisa a escola", sem botão; com as duas, as duas. Texto da adaptação: RF15.
+- **Professor**: com a adaptação suspensa, o aviso diz "Esta função está suspensa nesta escola: a versão adaptada só pode ser
+  rejeitada", sem dizer quem suspendeu; Aprovar some, Rejeitar fica (`entregas.ts`, `Time.tsx`).
+- **Limite**: "Não deu para terminar este pedido. Tente de novo, com um pedido menor."; o Tutor, a de `IA_INDISPONIVEL`;
+  o Analista, "Não deu para gerar o resumo agora. Tente de novo em instantes."
+- **Textos desmentidos**: docblocks que atribuem a suspensão à coordenação (`suspensao.repository.ts`, `entrega.service.ts`,
+  `ia/README.md`, `apps/web`, `packages/shared`), `EFEITO_DA_SUSPENSAO`, e o texto ao professor e ao aluno
+  que diz quem suspendeu (avisos, selo, pausa do Tutor) passa a "suspensa nesta escola".
+  Guarda em `apps/web/src`.
+- Medidas em `docs/interface.md` (a Operação passa a ter três abas).
 
 ## 10. Testes
 
-Por RF, com a camada, a ordem forçada das corridas e a mutação que derruba cada um: `cenarios.md`. A guarda nova,
-`tools/guardas/suspensao-nas-aias.test.ts`, confere nas seis AIAs a seção "Suspensão numa escola" com a tabela de três
-colunas, e que cada prova aponta arquivo que existe ou diz "leitura do código".
+Por RF, com camada, ordem forçada e mutação: `cenarios.md`. A guarda `tools/guardas/suspensao-nas-aias.test.ts` percorre as
+chaves de `FUNCOES` com `altoRisco` por um mapa chave → arquivo (`docs/aia/README.md`) e exige, por chave, a tabela
+"Suspensão numa escola" com as linhas da coordenação, da Turmma e do incidente, cada prova apontando arquivo que existe ou
+"leitura do código" com o motivo; "sem Falta:" vale só nas seções da adaptação e do `resumo_e_alerta`.
 
 ## 11. Conformidade com as regras
 
-Dois desvios, com o motivo: **regra 10, item 1**, `suspensao_pela_turmma` com `escola_id` nulo, exceção declarada e cercada
-como o `incidente`; **regra 30, item 8**, o limite é constante por tarefa e não configuração por escola, porque protege contra
-defeito, e o orçamento segue configurável (PRD, seção 6). O resto segue as regras sem desvio: 10 (seção 6), 20 (seção 7),
-70 (itens 3 e 6a), 80 (seção 7c).
+Desvios: **regra 10, item 1**, a tabela com `escola_id` nulo, cercada (§3); **regra 30, item 8**, o limite é constante por
+tarefa, porque protege contra defeito, e o orçamento segue configurável.
 
 ## 12. Premissas não verificadas
 
-`⚠️ NÃO VERIFICADO` — os preços-teto não vêm de provedor: são o que aceitamos pagar. A F5c traz os preços reais, e o teste
-do RF4 reprova o que passar do teto.
+`⚠️ NÃO VERIFICADO` — os preços-teto não são de provedor; o RF4 só prova de fato com a F5c.
 
 ## 13. Riscos
 
-- **Pior caminho abaixo do real** corta execução legítima: o teste do RF4 monta a correção no limite, com o gerador do teto.
-- **Suspender em todas com muitas escolas**: acima de mil, a auditoria por escola vira lote; a recusa já vale pela linha global.
+- Se gravar as linhas falha, o RF3 conta menos do que saiu. Aceito.
+- Acima de mil escolas, a auditoria do "em todas" vira lote.
+- A aprovação que já passou da leitura da suspensão conclui (janela residual, como na AIA da correção, 6.5).

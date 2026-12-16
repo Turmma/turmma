@@ -2,73 +2,106 @@
 
 > Acompanha `techspec.md`. Cada linha diz o teste, a camada e a mutação que o derruba. Os nomes de arquivo são os
 > prováveis, e a tarefa fixa o caminho. Precedentes: `packages/core/src/ia/llm-gateway.test.ts` (gateway com o falso,
-> `InMemoryConsumo`, tabela de preços injetada); `packages/core/src/ia/teto-de-entrada.test.ts` (pior pedido e
+> `InMemoryConsumo`, `precos` injetável); `packages/core/src/ia/teto-de-entrada.test.ts` (pior pedido,
 > `SOBRA_MAXIMA_DO_TETO`); `packages/core/src/ia/tasks/tarefas.test.ts`; `apps/api/src/ia/orcamento-teto.int.test.ts` (a
-> bancada `FilaDeIa`, `entregarDeNovo`, relógio); `apps/api/src/ia/execucao-interrompida.int.test.ts`;
-> `apps/api/src/governanca/governanca.int.test.ts`; `apps/api/src/entrega/entrega.int.test.ts`, "listagem e suspensão";
-> `apps/api/src/atividade/correcao/correcao.int.test.ts`, "com a função suspensa…"; `apps/api/test/painel-escrita.int.test.ts`,
-> `painel-leitura.int.test.ts`, `operacao-isolamento.int.test.ts`, `incidente.int.test.ts`, `painel.fixture.ts`;
-> `apps/api/test/write-block-trigger.ts` (`esperarNaTrava`); `e2e/operacao-uso.spec.ts`, `e2e/governanca.spec.ts`. Nenhum
-> teste dorme, nem chama provedor pago (regra 30, item 3); dados inventados (regra 20, item 17).
+> bancada `FilaDeIa`, `entregarDeNovo`, relógio); `apps/api/src/ia/execucao-interrompida.int.test.ts` (`modeloContado(fila,
+> { segurar: true })`, entregas em paralelo, l. 380); `apps/api/src/material/classificacao.int.test.ts`;
+> `apps/api/src/governanca/governanca.int.test.ts`; `apps/api/src/entrega/entrega.int.test.ts` ("listagem e suspensão");
+> `apps/api/src/atividade/correcao/correcao.int.test.ts` ("com a função suspensa…"); `apps/api/test/painel-escrita.int.test.ts`,
+> `painel-leitura.int.test.ts`, `operacao-isolamento.int.test.ts`, `incidente.int.test.ts`, `painel.fixture.ts`,
+> `virada-do-ano.int.test.ts`, `contracts.test.ts`, `architecture.test.ts` (`LEITOR_DO_INCIDENTE`); `apps/api/test/write-block-trigger.ts`
+> (`esperarNaTrava`); `e2e/operacao-uso.spec.ts`, `e2e/governanca.spec.ts`. Nenhum teste dorme nem chama provedor pago
+> (regra 30, item 3); dados inventados (regra 20, item 17).
 
-## 1. Por RF
+## 1. Limite por execução
 
 | RF | Cenário | Camada e arquivo | Mutação que o derruba |
 |---|---|---|---|
-| RF1 | Toda tarefa de `TASK_CATALOG` tem `limiteDaExecucao` com `passos` inteiro ≥ 1 e `custoMicros` inteiro ≥ 1 | unidade, `tarefas.test.ts` | tirar o campo de uma tarefa (o tipo também barra) |
-| RF2 | Tabela de preços de teste em que a segunda chamada (a repetição por saída inválida) estoura o custo: a primeira sai, a segunda não sai, `LIMITE_DA_EXECUCAO`, `adaptador.chamadas` = 1, a soma de `custoMicros` das linhas ≤ limite | unidade, `llm-gateway.test.ts` | conferir o custo depois da chamada, e não antes |
-| RF2 | Limite de passos 2 numa tarefa de teste, com o principal fora e a reserva ligada: duas chamadas saem, a terceira não, `LIMITE_DA_EXECUCAO` | unidade | contar só as chamadas do principal |
-| RF2 | O pior caso do passo usa o preço do destino em que ele sairia: a reserva mais cara corta onde o principal caberia | unidade | usar sempre o preço do principal |
-| RF2 | O preço muda entre duas chamadas (relógio): cada passo é conferido pelo preço vigente no instante dele | unidade | ler o preço uma vez no começo |
-| RF2 | Primeira chamada já acima do custo (modelo caro configurado): nenhuma sai, uma linha de consumo sem tokens e com o código | unidade | não registrar a falha sem chamada |
-| RF3 | Lote com o provedor recusando a segunda chamada (`IA_INDISPONIVEL`, adiável): volta a `pendente`; `entregarDeNovo` roda outra vez; com limite de 3 passos, só uma chamada sai na segunda passada, e a execução termina `falhou LIMITE_DA_EXECUCAO` | integração, `apps/api/src/ia/limite-da-execucao.int.test.ts` (novo), bancada `FilaDeIa` | o gateway não ler o gasto anterior |
-| RF3 | O gasto anterior conta só a escola do contexto: consumo semeado na mesma `execucao_id` com outra `escola_id` não soma | integração | tirar `escola_id` da leitura |
-| RF4 | Para cada tarefa: o pior caminho (duas chamadas por destino, a segunda com a correção no limite) ao preço-teto do perfil ≤ `custoMicros` ≤ pior × 1,1; e, para cada preço de `PRECO_DOS_MODELOS` que atende o perfil, o pior caminho ≤ limite | unidade, `packages/core/src/ia/limite-da-execucao.test.ts` (novo) | baixar um limite; somar um preço acima do teto na tabela |
-| RF4 | O pior caminho de cada tarefa, montado pelo falso com a reserva e as duas repetições, conclui | integração, `limite-da-execucao.int.test.ts` | limite de passos 3 |
-| RF5 | Execução cortada na terceira chamada: as duas linhas de `consumo_ia` existem, com custo, e entram no orçamento do mês (`OrcamentoRepository`) | integração | não registrar as linhas no caminho de falha |
-| RF6 | `GET /v1/execucoes/:id` da execução cortada responde `falhou` com `LIMITE_DA_EXECUCAO`, na ferramenta, na proposta do Assistente, no Tutor e no resumo do Analista | integração | mapear o código para `ERRO_INTERNO` |
-| RF6 | A pergunta do Tutor cortada não conta no freio: com o freio em 1, a pergunta cortada e depois uma nova, a nova é aceita | integração | contar a pergunta de execução que falhou |
-| RF6 | A tela: a ferramenta e a conversa mostram a mensagem do limite; o Tutor, a de indisponível; o Analista, "Não deu para gerar o resumo agora." | unidade de tela (Vitest) | trocar o texto |
-| RF7 | `GET /v1/operacao/uso` com duas execuções cortadas hoje e uma no mês passado: `noLimite.hoje = 2`, `mes = 2`, por tarefa | integração, `painel-leitura.int.test.ts` | contar `falhou` de qualquer código |
-| RF7 | O contador `ia.execucao.no_limite` soma uma vez por execução, também na entrega duplicada | integração, com `MedidorDeTeste` | somar antes do `update` condicional |
-| RF7 | O alerta tem a entrada no runbook | `tools/guardas/alerta-tem-runbook.test.ts` | — |
-| RF8 | A Turmma suspende `conversa_e_ferramentas` na escola A: o `POST` da ferramenta de A responde `FUNCAO_SUSPENSA`; a execução `pendente` de A na fila falha sem chamar o modelo; B segue | integração, `apps/api/test/operacao-funcoes.int.test.ts` (novo) | ler só a `suspensao_de_funcao` |
-| RF8 | Em todas: A e B recusam | integração | ler só a linha da escola |
-| RF8 | Motivo fora da lista: `ENTRADA_INVALIDA`; sem segundo fator: o guard recusa; com o limite do painel estourado: 429 | integração | aceitar texto livre |
-| RF9 | Escola criada depois da suspensão em todas nasce suspensa; retomada, volta | integração | gravar a suspensão por escola sem a linha global |
-| RF10 | As quatro combinações (só coordenação, só Turmma, as duas, nenhuma); a coordenação retoma a dela e a da Turmma segue; o `POST …/retomar` da Operação não toca na da coordenação | integração | a retomada de uma apagar a outra |
-| RF11 | `GET /v1/governanca/funcoes` traz `suspensaoPelaTurmma` com data, motivo e `emTodas`, sem o apelido; a tela mostra o selo sem botão e, com as duas, as duas linhas | integração e unidade de tela | serializar a linha inteira |
-| RF12 | Os casos de efeito da suspensão da coordenação (o lote só se rejeita; o encaminhamento de assunto delicado e o aviso de atenção humana continuam; o aprovado fica) repetidos com a suspensão da Turmma | integração, nos arquivos de cada efeito, com `describe.each` sobre a origem | — (o teste roda nas duas origens) |
-| RF13 | Suspender pela Turmma na escola A: uma linha `funcao.suspensa` em A com `autor_operador`; em todas: uma por escola e a global; a leitura da escola mostra "Turmma"; o segundo clique não audita | integração | auditar no `on conflict` |
-| RF14 | Adaptação suspensa (pela coordenação e, noutro caso, pela Turmma): aprovar a pendente responde `FUNCAO_SUSPENSA` e nada grava; rejeitar grava; retomada, aprovar grava; a aprovada antes continua aplicável | integração, `entrega.int.test.ts` (o caso de hoje, reescrito) | não consultar a suspensão no `decidir` |
-| RF15 | `EFEITO_DA_SUSPENSAO.adaptacao` diz que a pendente só se rejeita e que a obrigação de adaptar continua sendo da escola | unidade, `textos-da-governanca.test.ts` | voltar o texto |
-| RF16 a RF18 | As seis AIAs têm a seção "Suspensão numa escola" com a tabela de três colunas, e cada célula de prova aponta arquivo que existe ou diz "leitura do código"; a da adaptação e a dos sinais e alertas têm as etapas 2 a 6 sem "Falta:" | guarda, `tools/guardas/suspensao-nas-aias.test.ts` | apagar uma linha da tabela; apontar arquivo que não existe |
+| RF1 | Toda tarefa de `TASK_CATALOG` tem `limiteDaExecucao` com `passos` inteiro ≥ 1 e `custoMicros` inteiro ≥ 1 | unidade, `tarefas.test.ts` | `passos: 0`; custo não inteiro |
+| RF2 | Preços de teste em que a repetição por saída inválida estoura o custo: a primeira sai, a segunda não, `LIMITE_DA_EXECUCAO`, `adaptador.chamadas = 1`, soma das linhas ≤ limite | unidade, `llm-gateway.test.ts` | conferir depois da chamada |
+| RF2 | Limite de passos 2, principal fora e reserva ligada: duas saem, a terceira não | unidade | contar só as do principal |
+| RF2 | Limite de passos 2, 429 no principal e o menor com saída inválida: a repetição não sai, `LIMITE_DA_EXECUCAO`, `adaptador.chamadas = 2` | unidade | contar por `gasto.tentativas` |
+| RF2 | 429 no principal e o menor recusado pelo custo (o menor mais caro na tabela de teste): o 429 deixa a linha, o menor não sai | unidade | conferir só no topo da volta |
+| RF2 | Balde do principal cheio, o menor do balde é escolhido e recusado pelo custo | unidade | conferir antes de escolher o modelo |
+| RF2 | A reserva mais cara corta onde o principal caberia | unidade | preço sempre do principal |
+| RF2 | O preço muda entre duas chamadas (relógio): cada passo pelo preço vigente nele | unidade | ler o preço uma vez |
+| RF2 | Modelo sem preço na tabela: vale o preço-teto, e a chamada acima dele não sai | unidade | preço ausente como zero |
+| RF2 | O corte em cada saída (o principal, o menor do degrau do 429, o menor do balde cheio): nenhuma linha com tokens, custo ou provedor pelo passo cortado; a vaga do passo cortado volta ao balde (`acertar(0)`), e no degrau a do principal, cujo 429 saiu, fica; `errosDaChamada` não soma | unidade, limitador falso | corte registrado como chamada; vaga não devolvida; devolver a vaga do principal |
+| RF2 | Primeira chamada já acima do custo: nenhuma sai; uma linha sem tokens, provedor nulo e `envio_externo` falso, com o código | unidade | não registrar a falha sem chamada |
+| RF2 | No lote, o mesmo corte sem chamada: a linha é gravada e a execução termina `falhou`, sem adiar | integração, `limite-da-execucao.int.test.ts` (novo), `FilaDeIa` | marcar o erro como `semEnvio` |
+| RF3 | `daExecucao` (`apps/api/src/ia/consumo.repository.int.test.ts`): execução de A com uma linha sem chamada (`tentativas = 0`) e duas com chamada de custos X e Y devolve `{ passos: 2, custoMicros: X + Y }` | integração do repository | `count(*)`; custo 0 |
+| RF3 | `GastoDaExecucao` falso com o custo anterior a menos de um passo do limite: a primeira chamada não sai, `adaptador.chamadas = 0` | unidade | ignorar `anterior.custo` |
+| RF2 | Limite de passos 3, 429 nas duas voltas do principal e o menor da primeira com saída inválida: o menor da segunda não sai, `adaptador.chamadas = 3` | unidade | `anterior + gasto.tentativas`, com ou sem o +1 |
+| RF2 | Num pedido interativo, a leitura do gasto lança: `IA_INDISPONIVEL`, `adaptador.chamadas = 0` | unidade, `GastoDaExecucao` falso que lança | tratar a falha como gasto zero; ler o gasto só no lote |
+| RF3 | Lote com a segunda chamada recusada depois de sair (5xx ou prazo, não `sem_vaga`; `IA_INDISPONIVEL` adiável): volta a `pendente`; `entregarDeNovo`; com limite de 3 passos (tarefa de teste com `limiteDaExecucao` próprio, injetada na bancada), só uma sai na segunda passada, e termina `falhou LIMITE_DA_EXECUCAO` | integração, `limite-da-execucao.int.test.ts` | não ler o gasto anterior |
+| RF4 | Por tarefa: o pior caminho ao preço-teto ≤ `custoMicros` ≤ pior × 1,1; e, a cada preço de `PRECO_DOS_MODELOS` do perfil, o pior caminho ≤ limite; `passos` = 6 nas tarefas que têm menor pelo catálogo, 4 nas outras | unidade, `limite-da-execucao.test.ts` (novo) | baixar um limite; preço acima do teto na tabela; `passos: 4` numa tarefa com degrau |
+| RF4 | O pior caminho montado no falso (429 e menor nas duas voltas, depois a reserva) conclui, por tarefa | integração | limite de passos 5 |
+| RF4 | Turno do Tutor com `assunto_delicado` no pior caminho conclui e grava `atencao_humana` | integração | limite abaixo do pior |
+| RF5 | Cortada na terceira chamada: as duas linhas de `consumo_ia` existem, com custo, e entram no orçamento do mês | integração | não registrar no caminho de falha |
+| RF6 | `GET /v1/execucoes/:id` responde `falhou` com `LIMITE_DA_EXECUCAO` na ferramenta, na proposta, no Tutor e no Analista | integração | mapear para `ERRO_INTERNO` |
+| RF6 | Depois do corte, um pedido novo (chave nova) gera outro `execucaoId` e conclui | integração | devolver a execução cortada |
+| RF6 | Freio em 1: a pergunta cortada e uma nova; a nova é aceita. Pacote da turma no limite menos um: a cortada não o consome | integração | contar execução `falhou` |
+| RF6 | Telas: a ferramenta e a conversa mostram a mensagem do limite; o Tutor, a de indisponível; o Analista, a dele | unidade de tela | trocar o texto |
+| PRD §7 | Classificação cortada no limite: a seção fica sem classificação, `falhas_seguidas` + 1, e a contagem da Operação a mostra | integração, molde de `classificacao.int.test.ts` | não chamar `aoFalharDefinitivo` no corte |
+| RF7 | Relógio fixo no dia 15 (o `agora` do `PainelService`), `hoje` no dia de São Paulo dele. Escola A: duas cortadas hoje, uma no começo deste mês, uma no mês passado; escola B: uma hoje. `GET /v1/operacao/uso`: A `hoje = 2, mes = 3`, B `hoje = 1`, e `porTarefa` certo | integração, `painel-leitura.int.test.ts` | `mes = hoje`; contar `falhou` de qualquer código; somar as escolas |
+| RF7 | O dia vira no fuso de São Paulo: cortes às 23h50 e às 00h10 caem em dias diferentes | integração | dia em UTC |
+| RF7 | Contador: duas entregas em paralelo (a primeira segura o modelo, a segunda encerra como interrompida, a primeira solta com saída inválida e a repetição bate no limite de passos e o `update` não devolve a linha): contador 0; no corte que vence, 1 | integração, `MedidorDeTeste` | somar antes do `update` condicional |
+| RF7 | O alerta tem entrada no runbook | `alerta-tem-runbook.test.ts` | — |
+| §7c | Carga `infra/k6/justica-entre-escolas.js`, `FASE=sala` e `FASE=reserva`: zero `LIMITE_DA_EXECUCAO` no banco e p95 do turno contra a base | carga, na tarefa do gateway | baixar o limite do Tutor |
 
-## 2. Isolamento efetivo
+## 2. Suspensão pela Turmma e adaptação
+
+| RF | Cenário | Camada e arquivo | Mutação que o derruba |
+|---|---|---|---|
+| RF8 | A Turmma suspende `conversa_e_ferramentas` em A: o `POST` da ferramenta de A recusa `FUNCAO_SUSPENSA`; a execução `pendente` de A falha sem modelo; B segue | integração, `apps/api/test/operacao-funcoes.int.test.ts` (novo) | ler só a `suspensao_de_funcao` |
+| RF8 | Em todas: A e B recusam | integração | ler só a linha da escola |
+| RF8 | Classificação suspensa pela Turmma: o `reclassificar` recusa, a rotina das 19h não agenda, a extração do PDF não agenda, o `POST` do material recusa | integração, nos testes de cada um | `funcaoEstaAtiva` ler só a `suspensao_de_funcao` |
+| RF8 | `GET /v1/time` mostra a função suspensa pela Turmma | integração | manter o repository direto |
+| RF8 | Tutor suspenso em todas com um turno rodando: o modelo segura, a Turmma suspende, o modelo solta; o turno conclui, e a pergunta seguinte recebe `FUNCAO_SUSPENSA` | integração, `modeloContado(fila, { segurar: true })` | conferir a suspensão a cada passo |
+| RF8 | Motivo fora da lista: `ENTRADA_INVALIDA`; sem segundo fator, o guard recusa; o limite do painel estourado, 429 | integração | aceitar texto livre |
+| RF8 | Escola que não existe (no `GET` e nos `POST`), chave fora do catálogo, retomar o que não está suspenso: o mesmo `NAO_ENCONTRADO`, igual ao da escola que existe sem suspensão | integração | deixar a FK virar 500 |
+| RF9 | Escola criada pelo painel depois da suspensão em todas, com ano letivo e professor montados pela fixture: o pedido dela recusa; retomada, conclui | integração | gravar só por escola, sem a linha global |
+| RF10 | As quatro combinações; a coordenação retoma a dela e a da Turmma segue; a Operação retoma a dela e a da coordenação segue; só com a da Turmma, a rota de retomar da coordenação responde `NAO_ENCONTRADO` | integração | a retomada de uma apagar a outra |
+| RF11 | `GET /v1/governanca/funcoes`: `suspensaoPelaTurmma` com as duas (em todas e na escola), sem o apelido; tela: "Funcionando" só sem nenhuma, "Suspender" só sem a da coordenação, o selo sem botão, nas quatro combinações | integração e unidade de tela | "Funcionando" por `suspensao === null` |
+| RF12 | Os efeitos da coordenação (lote só se rejeita; encaminhamento e `atencao_humana` continuam; o aprovado fica) com `describe.each` sobre a origem | integração, nos arquivos de cada efeito | `estaSuspensa` ler só a `suspensao_de_funcao` |
+| RF13 | Suspender em A: uma `funcao.suspensa_pela_turmma` em A com `autor_operador`; em todas: uma por escola e a global; retomar audita só com a linha devolvida, e em todas, uma `funcao.retomada_pela_turmma` por escola e a global (mutação também: auditar só a global); `autorParaAEscola` devolve "Turmma", nunca o apelido | integração e unidade | auditar sem a linha; devolver o apelido |
+| RF13 | Gatilho de teste faz o insert em `auditoria` lançar só na auditoria de `suspensao_pela_turmma` da escola B: retomar em todas deixa a função suspensa (`retomada_em` nulo) e zero `funcao.retomada_pela_turmma`; suspender em todas deixa zero linha vigente da função e zero `funcao.suspensa_pela_turmma` | integração | gravar fora da transação; auditar por escola noutra transação |
+| RF13 | DTO da Operação e da Governança estritos: campo a mais não passa; nenhum leva `suspensa_por` da coordenação | `contracts.test.ts` | serializar a linha |
+| RF11 | Guarda sobre `apps/web/src` (fora testes): nenhum texto casa `/coordenação (suspendeu\|pausou)\|[Ss]uspensa pela coordenação\|coordenação tiver suspendido/`; `avisoDaPausa('suspenso')` do aluno sem atribuição; os avisos dizem "suspensa nesta escola"; o RF12 roda também com a suspensão vinda da Turmma | guarda em `tools/guardas/` e unidade de tela | voltar o selo em `Time.tsx`; voltar a pausa do Tutor |
+| PRD §7 | Suspensa pela Turmma, vira o ano: segue suspensa e a Governança a mostra | integração, molde de `virada-do-ano.int.test.ts` | prender a suspensão ao ano |
+| §4 | Escola sem ano letivo em curso: os `GET` e `POST` da Operação funcionam; a Governança mostra; o Uso traz `noLimite` com zeros, sem omitir a escola | integração | filtrar pelo ano |
+| RF14 | Adaptação suspensa (pela coordenação; noutro caso, pela Turmma): aprovar recusa e nada grava; rejeitar grava; retomada, aprovar grava; a aprovada antes continua aplicável | integração, `entrega.int.test.ts` (o caso de hoje, reescrito) | não consultar no `decidir` |
+| RF14 | Tela do professor: com a adaptação suspensa, Aprovar some, Rejeitar fica, e o aviso não diz quem suspendeu | unidade de tela e e2e (`chromebook`, `celular`) | manter `decideAqui` |
+| RF15 | `EFEITO_DA_SUSPENSAO.adaptacao` diz que a pendente só se rejeita e que a obrigação de adaptar é da escola | `textos-da-governanca.test.ts` | voltar o texto |
+| RF16 a RF18 | A guarda percorre as chaves com `altoRisco` pelo mapa chave → arquivo; cada uma tem a tabela com as linhas da coordenação, da Turmma e do incidente; prova aponta arquivo que existe ou "leitura do código" com motivo; "sem Falta:" só na adaptação e no `resumo_e_alerta`; os sinais do Tutor ficam **[pendente]** F9 | `tools/guardas/suspensao-nas-aias.test.ts` | tirar uma chave do mapa; apagar uma linha; apontar arquivo inexistente |
+
+## 3. Isolamento e cercas
 
 | Cenário | Mutação |
 |---|---|
-| A Turmma suspende só na B: A continua executando e a Governança de A não mostra suspensão | tirar `escola_id = $1` da leitura (A fica suspensa) |
-| O gasto anterior de outra escola na mesma execução não conta (RF3) | tirar `escola_id` da soma |
-| Coordenação de A não alcança as rotas `/v1/operacao/funcoes` | trocar o guard da operação pelo de sessão |
+| A Turmma suspende só em B: A executa e a Governança de A não a mostra | tirar o predicado de escola inteiro |
+| No contexto de A, `daExecucao(<execução de B, com consumo gravado em B>)` devolve `{ passos: 0, custoMicros: 0 }` | tirar `escola_id` da soma |
+| A coordenação de A não alcança `/v1/operacao/*` | trocar o guard |
+| `architecture.test.ts`: só `SuspensaoPelaTurmmaRepository` (operação) e `SuspensaoRepository` (escola: só lê, sem `@Unscoped`, métodos fixados) tocam a tabela nova; os `@Unscoped` do módulo `funcoes` listados, cada um com a justificativa; a `suspensao_de_funcao`, lida só pelo `SuspensaoRepository` e pela leitura do titular, e escrita só pelo `GovernancaRepository`; `docs/modelo-de-dados.md` nomeia a exceção | um terceiro arquivo que lê a tabela |
 
-## 3. Corridas
+## 4. Corridas
 
-| Trava | Ordem forçada | Mutação que deixa vermelho |
+| Trava | Ordem forçada | Mutação |
 |---|---|---|
-| Duas suspensões da mesma função e escola pela Turmma | a primeira segura a transação (`esperarNaTrava`), a segunda chega e espera; ao fim, uma linha vigente e uma auditoria | tirar o índice parcial (nascem duas) |
-| Suspensão em todas e na escola, ao mesmo tempo | idem; as duas linhas coexistem (abrangências diferentes), e retomar uma não retoma a outra | `NULLS NOT DISTINCT` trocado por chave só da função |
-| Aprovar a adaptação × a coordenação suspender | a aprovação trava a entrega e lê a suspensão; a suspensão confirmada antes da leitura recusa | ler a suspensão antes de travar a entrega |
+| Suspender × suspender em todas | a primeira segura a transação, a segunda fica bloqueada ou concluída (a asserção é a contagem, não o prazo); uma linha global e uma auditoria por escola | tirar `NULLS NOT DISTINCT` |
+| Suspender × suspender na mesma escola | idem; uma linha, uma auditoria | tirar o índice parcial |
+| Em todas e na escola | sequencial: as duas coexistem, e retomar uma não retoma a outra | chave só da função |
+| Retomar × retomar | a primeira segura; uma retomada e uma auditoria; a segunda `NAO_ENCONTRADO` | auditar sem a linha devolvida |
+| Aprovar a adaptação × suspender | uma terceira conexão segura `for update` na entrega; a aprovação espera (`esperarNaTrava`); a suspensão confirma; a trava solta; a aprovação recusa | ler a suspensão antes de travar |
 
-## 4. Telas
+## 5. Telas
 
-| Tela | Estado | Texto ou comportamento |
+| Tela | Teste | O que prova |
 |---|---|---|
-| Operação · Funções | carregando, erro, lista | os da aba Uso (`docs/interface.md`, Operação) |
-| Operação · Funções | confirmar suspensão | o efeito de `EFEITO_DA_SUSPENSAO` da função, o motivo em lista, "Suspender em todas as escolas" ou "Suspender em <escola>" |
-| Operação · Uso | coluna | "Paradas no limite": "0 hoje · 0 no mês"; o detalhe por tarefa no diálogo dos meses |
-| Governança | suspensa pela Turmma | "Suspensa pela Turmma em 16/12/2026: incidente." sem botão; com a da coordenação, as duas linhas e o "Retomar" só na dela |
-| Ferramenta, conversa | execução no limite | "Não deu para terminar este pedido. Tente de novo, com um pedido menor." |
+| Operação · Funções | `e2e/operacao-funcoes.spec.ts` (novo), `chromebook` e `celular` | sem confirmação não suspende; motivo da lista, em português; o efeito e o número de escolas na confirmação; retomar com confirmação; com escola escolhida, as três linhas e cada botão no que existe; anúncio e foco |
+| Operação · Uso | `e2e/operacao-uso.spec.ts` | "0 hoje · 0 no mês" na tabela e no cartão de 360 px; "Ver por tarefa" com o nome em português |
+| Governança | `e2e/governanca.spec.ts` | o selo da Turmma com data, motivo e "A Turmma retoma e avisa a escola", sem botão |
+| Mensagens | unidade de tela | "Não deu para terminar este pedido. Tente de novo, com um pedido menor."; "Não deu para gerar o resumo agora. Tente de novo em instantes." |
+| Motivos | unidade, `packages/shared` | `NOME_DO_MOTIVO_DA_TURMMA` cobre cada chave, e nenhuma chave aparece na tela |
 
-Os textos exatos dos motivos e as medidas entram em `docs/interface.md` pela tarefa de cada tela. Projetos `chromebook` e
-`celular` em toda tela (D51).
+Medidas e textos finais entram em `docs/interface.md` pela tarefa de cada tela.
