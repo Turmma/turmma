@@ -324,10 +324,18 @@ vermelho, com a linha, antes de qualquer suíte. Na F2, a 3.0, a 5.0, a 8.0 (qua
 existia no documento da tarefa. A linha nova da `techspec.md` entra fora de qualquer tabela, com linha em branco antes e
 depois (a 3.0 da F5a tirou uma rota da tabela da §4).
 
-Essa conferência vale **antes de cada rodada**, a primeira e as seguintes, com mais três:
+Essa conferência vale **antes de cada rodada**, a primeira e as seguintes, com mais quatro:
 
 - cada caso citado na tabela "Testes que provam a regra" está no arquivo com esse nome (`grep -F` do começo do nome) e
-  prova o que a linha diz: caso renomeado ou dividido numa rodada leva a linha junto (na F4, a 6.0 e a 8.0 reprovaram por isso);
+  prova o que a linha diz, **tudo** o que ela diz: a linha com "e" (dois valores, duas condições) tem asserção para cada
+  um. O nome que afirma ordem ou "só" tem a asserção da ordem, ou `toEqual`, e não `toMatchObject`, que aceita campo a
+  mais. O item do "Contexto necessário" que diz o que acontece quando duas coisas se encontram (a vaga única dos dois PDFs)
+  vira linha da tabela. Na F6f, a 4.0, a 8.0, a 11.0 e a 14.0 reprovaram com o caso existente provando metade da linha.
+  Caso renomeado ou dividido numa rodada leva a linha junto (na F4, a 6.0 e a 8.0 reprovaram por isso);
+- na guarda por lista de palavras ou expressão regular, cada alternativa e cada palavra tem um caso que fica vermelho
+  quando ela sai. Tire uma por vez numa cópia (sonda com `npx tsx` no scratchpad), e o documento lista as que ficaram sem
+  caso, com o motivo. O `--faltando` vê a linha da expressão uma vez só, e um bloco qualquer a satisfaz. Na F6f, o
+  `test-engineer` reprovou por isso na 3.0 (r5 e r6), na 10.0 (r4) e em quatro correções;
 - cada linha de "Recomendações sem aplicar" com destino `TODO.md` está no `TODO.md` da árvore (na F4, a 12.0 reprovou, e a
   5.0, a 7.0 e a 9.0 deixaram o trabalho para o Orquestrador);
 - a rodada que mudou um texto, um nome ou uma regra (a da ordem de correção também) procura o termo antigo com

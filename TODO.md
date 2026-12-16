@@ -38,6 +38,12 @@ O que trava o projeto e não se resolve programando. Vários têm prazo externo.
       recusa todo pedido sobre o material do professor que traz palavra de nota ou de correção (10/10, já antes da 3.0): é o
       professor que mais vai esbarrar nisso ("dá uma nota de 0 a 10 pro meu enunciado"). Detalhe em
       `docs/aia/ouro-retido/RETIDOS.json` e `onda-0.md` §2.3
+- [ ] **Correção de processo antes da primeira tarefa da F7 que toque `propor-ferramenta.ts`: opção `--alternativas <documento>` em
+      `tools/processo/mutacoes.ts`** (retro da F6f, M1, aprovada pelo Joaquim em 16/12/2026). Para cada expressão regular e cada lista de palavras
+      (`as const` de textos) que o diff tocou, lista as alternativas de nível de topo e as palavras que nenhum bloco ` ```mutacao ` tira. Só informa,
+      como o `--faltando`, com teste em `mutacoes.test.ts`; depois, o item da guarda por lista em `executar-task` ("Essa conferência vale antes de cada
+      rodada") passa a citá-la no lugar da sonda à mão. Motivo: sete reprovações do `test-engineer` na F6f por alternativa sem caso
+      (`tasks/prd-assistente-e-papel-na-discursiva/retro.md`, causa 1) (dono: Orquestrador)
 - [ ] (correção d55-recusa-rubrica, 3ª rodada) **Rubrica de redação e discursiva na entrada da D55** (`propor-ferramenta.ts`): a regra por vocabulário não
       separa o enunciado entre aspas do texto de aluno; o resto aceito está em `tasks/correcoes/2026-11-23-d55-recusa-rubrica.md` ("Resto aceito"), e o desenho
       que separa (a rubrica vira cartão da ferramenta, enunciado em campo próprio) entra como requisito no PRD da F7 mínima. Pendentes menores da correção:
@@ -5852,7 +5858,9 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
       o bloco que chega é mais alto que a linha de "Carregando…", e o toque dado nesse instante cai acima da linha mirada. A correção tirou só o salto
       para cima, o da turma, que abria "Ajustes" no lugar de "Privacidade". Também descem, cerca de 20 px, quando a turma, a série e a escola passam de
       duas linhas a 360 px (ou de uma num tablet). O resto pede mudar a ordem da tela (as linhas da conta antes do conteúdo que varia), que contraria a
-      `docs/interface.md` (dono: Joaquim; momento: na próxima tarefa que mexer em Eu). Ao resolver: pôr o "Sair" no caso de posição estável, o caso de
+      `docs/interface.md` (dono: Joaquim; momento: na próxima tarefa que mexer em Eu).
+      **Decidido na retro da F6f (P1, 16/12/2026): abrir agora uma correção de desenho de Eu, antes da fatia do piloto**, com o Arquiteto escolhendo
+      entre reservar a altura de "Como estou indo" e mudar a ordem da tela (`docs/interface.md`); dono passa a ser o Orquestrador, que abre a correção. Ao resolver: pôr o "Sair" no caso de posição estável, o caso de
       rede lenta no teste de carga da tela do aluno e, se couber, um atributo no DOM que diga que Eu terminou de carregar, para o `tocarEmPrivacidade`
       do e2e não depender do texto "Carregando" (junta o estado de três leituras).
       **Três tocadores da linha de Eu, não dois** (correção `2026-12-15-sair-de-eu-cai-em-bem-vindo`, `test-engineer` e `infra-guardian`, 1ª): `tocarEmPrivacidade` (`meus-dados.spec.ts`)

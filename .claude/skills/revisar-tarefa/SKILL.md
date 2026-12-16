@@ -128,6 +128,8 @@ Tarefa: <caminho do documento>
 Arquivos alterados nesta tarefa:
 <saída de `git status --short`>
 
+Sondas e arquivos seus: em <scratchpad>/<revisor>-r<n>/. A pasta temporária é a mesma de todos os revisores desta rodada.
+
 [Só em rodada nova deste revisor:]
 Rodada anterior: <n>ª, <veredito>. Correções exigidas:
 <os bloqueantes da rodada anterior dele, copiados de achados/<documento>.md>
