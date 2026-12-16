@@ -8,7 +8,7 @@ vende.
 
 **A fatia do piloto (D84, 03/11/2026).** F2, F4 (com a F4b), F5 (F5a e F5b) com a X6 parcial, F18, F6, F6d e F6c (divididas da F6 em 23/11/2026), F6e (cortada da F6d em 01/12/2026), F6b, F6f (a F7 mínima, a rubrica, cortada da F6c em 05/12/2026), F11 mínima, trio da F12
 (Auditoria, Conformidade, Denúncias), portal da família (F19) e F9, nesta ordem de construção. O Tutor fica pronto e
-alinhado antes da entrada da escola, mas desligado na escola até a Turmma liberá-lo, por chave no painel da Operação (D84). Ficam fora: o resto de F7, F11 e F12,
+alinhado antes da entrada da escola, mas desligado na escola até a Turmma liberá-lo, por chave no painel da Operação (D84). Ficam fora: o resto da F7 (a F7, a F7b, a F7c e a F7d, cortadas em 16/12/2026), da F11 e da F12,
 F17, F14, F15 e F16. A avaliação dos modelos com provedor real (F5c) vem por último, antes do portão da primeira escola real (D37
 revista em 23/11/2026).
 
@@ -761,30 +761,69 @@ que a imagem não sai do aparelho do professor (D89); e nenhum campo guarda nota
 ## F7 — `chat-e-ferramentas-professor` [ ]
 **Depende de:** F6
 
+**Cortada em quatro specs em 16/12/2026, pelo Joaquim** (`.processo/ordens/corte-da-f7.md`): esta, as conversas e as
+ferramentas de texto; a F7b, apresentação e PPTX/XLSX; a F7c, a busca na web do professor; e a F7d, o simulado ENEM. As
+**oito ferramentas do mockup** que a D67 não lista (P22) ficam fora das quatro, em `docs/decisoes-em-aberto.md`.
+
 **Vem da X6 (14/11/2026):** a política da D55 do Assistente em `conformidade/`, com a mutação por padrão e a trava do `ouro`, e a medida abaixo do alvo no lote retido (26.0 a 29.0 da X5; `TODO.md`).
 
-**No piloto (D84):** só a rubrica por competência para redação e discursiva, sem correção por IA (D55), que é a F6f (cortada da F6c em 05/12/2026). O resto fica depois.
+**No piloto (D84):** só a rubrica por competência para redação e discursiva, sem correção por IA (D55), que é a F6f (cortada da F6c em 05/12/2026, concluída em 15/12/2026). O resto da F7, nas quatro specs, fica depois.
 
 Conferido contra o código em 24/10/2026. **Já existe** (A2, X3): Início em chat com o **Assistente de ensino**, com contexto de turma e
 material; um motor só para chat e formulário, em que o chat propõe a ferramenta e pergunta antes (D18);
 atividade objetiva (é a "prova" do MVP); plano de aula, com duração fixa em 50 minutos; **Adaptação** por
 tipo fixo, sem campo em que caiba diagnóstico e sem PEI (D67); artefato salvo e ligado à turma; PDF; Criados,
-com filtro por tipo, turma e estado; e o catálogo nas quatro categorias (D74).
+com filtro por tipo, turma e estado; e o catálogo nas quatro categorias (D74). A F6f entregou a rubrica por
+competência para redação e discursiva, pelo cartão e pela conversa, sem correção, nota nem devolutiva gerada por IA (D55).
 
-**Falta:** as ferramentas lista, sequência didática, **material didático**, **apresentação**, simulado ENEM
-com o banco público de questões das provas oficiais do INEP (D21), **rubrica por competência para redação e
-discursiva — sem correção, sem nota e sem devolutiva gerada por IA** (D55), e a atividade de letramento em IA,
-alinhada às 12 aprendizagens do MEC e às habilidades de Computação da BNCC (D65); a prova como tipo próprio, se
-o F6 pedir; a duração do plano como campo; a Adaptação oferecida também pela conversa; **PPTX e XLSX** (D67);
-**busca na web ligada pelo professor, por conversa**, com a fonte rotulada (D68); o histórico de conversas em
-lista; e a biblioteca além de Criados. Navegação em `docs/interface.md`.
+**Falta:** a política da D55 do Assistente que vem da X6, acima; as ferramentas de texto **lista**, **sequência
+didática** e **material didático** (resumo, texto de apoio, revisão; D67), e a **atividade de letramento em IA**,
+alinhada às 12 aprendizagens do MEC e às habilidades de Computação da BNCC (D65); a prova como tipo próprio, se o F6
+pedir; a duração do plano como campo; a Adaptação oferecida também pela conversa; o **histórico de conversas em lista**
+(P06); e a biblioteca além de Criados. Navegação em `docs/interface.md`.
 
-**Pronto quando:** cada ferramenta nova funciona pelo chat e pelo formulário, com o chat perguntando antes; o
-artefato sai nos três formatos; a busca só roda ligada pelo professor e rotula a fonte; e a Adaptação continua
-sem campo em que caiba um diagnóstico.
+**Pronto quando:** cada ferramenta nova funciona pelo chat e pelo formulário, com o chat perguntando antes, e o artefato
+sai em PDF; o professor reabre uma conversa antiga pela lista; a Adaptação continua sem campo em que caiba um diagnóstico;
+e a conferência da D55 do Assistente fica no alvo no lote retido, com a mutação que a derruba reprovando o teste.
+
+## F7b — `apresentacao-e-formatos-abertos` [ ]
+**Depende de:** F7 · as imagens da apresentação esperam a decisão em aberto da licença (D67, D5)
+
+Cortada da F7 em 16/12/2026, pelo Joaquim. **Falta:** a ferramenta **apresentação**, roteiro e slides a partir do
+material, com a página citada (D67); e a exportação em **PPTX e XLSX**, conforme o tipo do artefato e o pedido do
+professor, além do PDF e da impressão que já existem (D67, D63).
+
+**Pronto quando:** a apresentação funciona pelo chat e pelo formulário, com o chat perguntando antes, e cada slide cita
+a página do material; o artefato sai em PDF, PPTX e XLSX, conforme o tipo, e o arquivo abre em programa de escritório
+livre; e nenhuma imagem entra na apresentação sem origem e licença registradas.
+
+## F7c — `busca-na-web-do-professor` [ ]
+**Depende de:** F7 · o provedor de busca, em aberto (D68), fecha antes do PRD
+
+Cortada da F7 em 16/12/2026, pelo Joaquim. É a metade do professor da D68; a do aluno, em fontes aprovadas, é da F9,
+que espera esta. **Falta:** a **busca na web ligada pelo professor, por conversa**, no Assistente de ensino, para ele
+próprio; a consulta escrita pelo modelo, sem nome nem identificador de aluno; a resposta rotulada "da web", com o link,
+separada de "material da escola, página X"; e o buscador no registro de suboperadores (`docs/lgpd.md`; D62).
+
+**Pronto quando:** a busca só roda na conversa em que o professor a ligou, e o servidor recusa a chamada sem ela;
+toda resposta que usou a web rotula a fonte com o link; a consulta enviada ao buscador não carrega dado de aluno; e uma
+página da web com instrução escondida não muda o comportamento do Assistente.
+
+## F7d — `simulado-enem` [ ]
+**Depende de:** F7, F4 (o pipeline de ingestão), F6 (a correção de objetiva)
+
+Cortada da F7 em 16/12/2026, pelo Joaquim. **Falta:** o **banco público de questões** das provas oficiais do ENEM
+(INEP), sem dono e separado do material de qualquer escola, pelo mesmo pipeline de ingestão, com a fonte marcada como
+pública (D21, `docs/ingestao.md`); e o **simulado ENEM** pela ferramenta, com as questões do banco citando prova e ano.
+Vestibulares ficam fora até a licença de cada um ser verificada. Desde 20/08/2026 o Google oferece simulado ENEM grátis
+no Gemini: o banco vale também como fonte de questão com origem citada para prova e atividade (`docs/ingestao.md`).
+
+**Pronto quando:** o professor monta um simulado ENEM pelo chat e pelo formulário, com cada questão citando a prova
+oficial e o ano; a questão do banco público entra em prova e atividade de qualquer escola sem o banco ganhar `escolaId`
+nem ler dado de escola; e a correção do simulado segue a da objetiva, com a nota só por aprovação humana (D56, regra 70).
 
 ## F9 — `ambiente-do-aluno` [ ]
-**Depende de:** F6 · a busca em fontes aprovadas espera a busca na web do F7
+**Depende de:** F6 · a busca em fontes aprovadas espera a busca na web do professor (F7c)
 
 **Vem da X6 (14/11/2026):** as políticas do Tutor (risco à vida, assunto delicado, pedido de resposta) em `conformidade/`, com a mutação por padrão e a trava do `ouro`, e o risco à vida abaixo do alvo no lote retido (26.0 a 29.0 da X5; `TODO.md`).
 

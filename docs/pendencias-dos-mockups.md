@@ -594,7 +594,8 @@ entra no MVP de apresentação sem decisão**; na A2 a tela pode mostrar só as 
 Gabriel decide o catálogo; Joaquim ratifica e estima.
 
 **Fechado em 23/09/2026, em parte:** a regra e as quatro categorias viraram a **D74**. As oito
-ferramentas novas continuam em `descobrir`, uma a uma, antes do F7.
+ferramentas novas continuam em `descobrir`, uma a uma. **Em 16/12/2026 o Joaquim as tirou da F7**, ao cortá-la em
+quatro specs (F7 a F7d, `ROADMAP.md`): nenhuma entra nelas, e o momento de cada uma está em `docs/decisoes-em-aberto.md`.
 
 ### P23 — Ferramenta é dado: um motor de formulário, não uma tela por ferramenta · FRONT + arquitetura
 

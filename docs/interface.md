@@ -180,7 +180,8 @@ escola.
 **É ferramenta o que entrega um output próprio** — coisa com formato, que fica na biblioteca, sai
 em arquivo e pode ser aplicada. **O que o chat já responde** (e-mail, recado, ideia de atividade,
 resumo de um texto) **não é ferramenta: é pedido ao Assistente** (D74; P24). A regra decide o que
-entra no catálogo daqui para frente. As ferramentas do roteiro, nas quatro categorias:
+entra no catálogo daqui para frente. As ferramentas do roteiro, nas quatro categorias. Desde 16/12/2026 a F7 é cortada em
+quatro specs: a apresentação e o PPTX e o XLSX são da F7b, e o simulado ENEM da F7d; o resto, da F7 (`ROADMAP.md`):
 
 | Categoria | Ferramentas |
 |---|---|
@@ -191,8 +192,8 @@ entra no catálogo daqui para frente. As ferramentas do roteiro, nas quatro cate
 
 O mockup propõe mais oito: planejamento do período, projeto, plano de recuperação, mapa mental,
 roteiro de experimento, avaliação diagnóstica, proposta de redação e importar prova (P22). **Elas
-não estão no roteiro**: cada uma passa por `descobrir` antes do F7, e a tela mostra só as que
-existem.
+não estão no roteiro** nem nas quatro specs da F7 (decisão do Joaquim em 16/12/2026): cada uma passa por `descobrir`,
+uma a uma, e a tela mostra só as que existem.
 
 Toda ferramenta produz um **artefato** que fica na biblioteca, ligado à turma e ao
 calendário, e toda saída cita material e página. O artefato **exporta em PDF, PowerPoint
