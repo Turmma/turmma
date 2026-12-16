@@ -357,6 +357,22 @@ describe('RF21: o que os revisores repetem é um texto só', () => {
     },
   )
 
+  it('a fronteira que a Tech Spec fechou é do pedagogia-reviewer, numa seção própria e fora da severidade (A7 da retro da F6f)', () => {
+    const texto = agente(hoje, 'pedagogia-reviewer') ?? ''
+    const severidade = secao(texto, TITULO_DA_SEVERIDADE)
+    expect(severidade, `o pedagogia-reviewer precisa da seção ${TITULO_DA_SEVERIDADE}`).not.toBeNull()
+    const linhas = texto.split('\n')
+    const ordem = [TITULO_DA_SEVERIDADE, '## A fronteira que a Tech Spec fechou', '## Formato da resposta'].map((titulo) => linhas.indexOf(titulo))
+    expect(ordem, 'a seção própria vem depois da severidade e antes de "Formato da resposta"').toEqual([...ordem].sort((a, b) => a - b))
+    const propria = (secao(texto, '## A fronteira que a Tech Spec fechou') ?? '').replace(/\s+/g, ' ')
+    expect(propria).toContain('não é bloqueante na tarefa')
+    expect(propria).toContain('A falsa recusa que a spec já aceita vai em recomendação, com o exemplo, para a medida das amostras')
+    expect(propria).toContain('Bloqueante é a tarefa fazer diferente da spec')
+    expect(propria).toContain('Na F6f, a 2.0 levou dois bloqueantes pela lista de juízo da §8')
+    expect(propria).toContain('Na 3.0 (r3), a exigência de que "vale 120 pontos" passasse contradisse o `conformidade-reviewer`')
+    expect(severidade ?? '').not.toContain('fronteira que a Tech Spec')
+  })
+
   it('a seção de severidade some de um revisor: vermelho', () => {
     const amostra = estragar(hoje, `${AGENTES}test-engineer.md`, (texto) => texto.replace(TITULO_DA_SEVERIDADE, '## Outro título'))
     expect(conferirSeveridade(amostra, 'com veto', REVISORES_COM_VETO).falhas).toContain(`test-engineer (com veto) não tem a seção "${TITULO_DA_SEVERIDADE}"`)
