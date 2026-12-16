@@ -77,6 +77,12 @@ Opções: <a> | <b>
 Recomendo: <qual e por quê, em uma linha>
 ```
 
+Cada opção vai com a condição inteira, como está no arquivo de quem a propôs: o resumo que corta uma frase muda a opção.
+E a leitura de uma resposta do Joaquim que deixa passar o que antes reprovava (regra 10, 20 ou 70) volta a ele antes de
+a linha seguir. Na 3.0 da F6f, o resumo do 1º BLOQUEIO cortou "mantenha o `POE_NO_NIVEL` para o caso sem apontador". O
+Orquestrador seguiu com a leitura que deixava passar "O texto ficou no nível 2.", e o `conformidade-reviewer` a
+derrubou no 2º BLOQUEIO.
+
 O estado `blocked` já notifica o Joaquim; não mande `maestri notify` junto. Notificação avulsa só
 no fim da funcionalidade, e em parada sem andar. Depois de parar, encerre o turno. Com a resposta
 dele, marque a entrada como respondida, com a decisão, religue a vigia e siga. Depois de ele

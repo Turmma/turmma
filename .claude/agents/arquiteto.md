@@ -139,6 +139,12 @@ exato que está lá, o que tem de ficar, por quê, e o teste que prova. Você n�
 Responda ao Orquestrador com `/seguir RELATÓRIO de Arquiteto` e o caminho do arquivo. Se a causa for o
 desenho, é `/seguir BLOQUEIO de Arquiteto`, como na divergência.
 
+Na guarda por lista de palavras ou expressão regular (vale também para a triagem de divergência dela), junte antes de
+gravar as frases que os revisores sondaram (os `achados/` de todas as rodadas) e as amostras legítimas. Rode a regra que
+você propõe contra as duas, numa sonda no scratchpad, e ponha no diagnóstico a lista fechada e o resultado da sonda. Trocar
+uma lista aberta por outra não fecha: na 3.0 da F6f, o `diagnostico-3` trocou substantivos por verbos, e a r3 reprovou em
+três revisores. A lista sondada com as frases deles fechou na r7.
+
 ## Decisão e retrospectiva
 
 A retrospectiva e a decisão tomada fora de uma spec rodam com você apontado para o térreo, na

@@ -66,6 +66,12 @@ Rode isolados, na condição que derrubou o primeiro, os arquivos que o têm. Os
 documento lista os que você conferiu. Em 12/12, na F6c, a queda da API registrada no banco de teste virou quatro correções
 em fila, das 11:4x às 14:33, cada uma com seis revisores, e cada relatório apontava a seguinte.
 
+A causa que fica de fora (no `TODO.md`, porque é decisão de outro) não deixa teste exposto. Todo caso que o
+"Mesmo padrão" listou e que ela alcança ganha nesta correção a espera ou o ajudante, e não só o que caiu. Na F6f, a
+`meus-dados-celular-fica-no-eu` deixou de fora o salto de "Como estou indo", listou o `minha-turma.spec.ts` sem lhe dar a
+espera, e ele derrubou a esteira dois dias depois. A `sair-de-eu-cai-em-bem-vindo` deixou o `aluno-introducao.spec.ts:237`
+do mesmo jeito.
+
 ## 3. Reproduzir
 
 Escreva ou ajuste o teste que falha **por causa** do defeito e rode só ele: tem de ficar vermelho.

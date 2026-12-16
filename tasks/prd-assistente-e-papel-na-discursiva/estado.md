@@ -37,13 +37,14 @@
 
 ## Esperando o Joaquim
 
-### 15/12 20:4x — F6f, pouso na `develop`
+### 15/12 20:4x — F6f, pouso na `develop` — RESPONDIDA
 Decisão: pousar a F6f na `develop` e fazer o push?
 Contexto: `tasks/prd-assistente-e-papel-na-discursiva/validacao.md` (APROVADA, 5 de 5 RF, 3 mutações vermelhas, 7 menores ao `TODO.md`); esteira verde em `2a415b5`; nenhum commit `Fora do processo:`. A rodada das amostras no modelo segue adiada pela sua resposta (i) de 15/12 (`TODO.md`, 14.0). A nota da exposição do lote retido entra por correção depois do pouso.
 Opções: (a) pousar | (b) segurar.
 Recomendo: (a). Tudo verde e validado; o que ficou é dívida registrada, sem decisão sua pendente nesta spec.
 Junto, sem segurar o pouso: as linhas de Eu ("Sair", "Privacidade") descem enquanto "Como estou indo" carrega (`TODO.md`, item das linhas da conta, dono Joaquim). `infra-guardian` propõe prioridade na fatia do piloto; `conformidade-reviewer` lê como regra 70, item 4b.
 Seguiu: nada.
+Resposta: (a). O Joaquim, em 15/12/2026: "pode pousar, faça o recomendado".
 
 ### 15/12 12:1x — F6f, correção `2026-12-15-nome-proprio-nao-e-pessoa` (L1), `Para o Joaquim:` do relatório — RESPONDIDA
 Decisão: o limite "o Guerra Silva usou bem os conectivos?" vale também com o texto do aluno colado na mesma mensagem: o pedido vai ao modelo com a conferência da saída desligada (no `HEAD` de antes da correção, era recusado). Fecha agora, ou aceita e mede?

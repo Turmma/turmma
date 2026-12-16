@@ -135,6 +135,16 @@ expressão regular sobre código), a Tech Spec escreve a gramática que a guarda
 Na X7, a 10.0 levou três reprovações de forma nova, uma por rodada (`$'…'`, `--config-env=`, opção
 global), uma escalada e um bloqueio, até a §5(a) ganhar "todo o resto é limite".
 
+Se a guarda protege a regra 70 (2a) ou a 20, o lado do vazamento não tem limite declarado: o revisor com veto reprova
+toda forma que passa. A Tech Spec escolhe o lado do erro (na D55, recusar a mais) e escreve a regra larga desse lado,
+por classe e não por lista de formas: "número perto de um apontador reprova", e não a lista dos verbos que dão nota. A
+falsa recusa vira medida: amostras legítimas escritas em contexto limpo, com o teto declarado, medidas **na tarefa que
+escreve ou muda a guarda**. A parte que não depende de modelo (a regra fixa, o `semModelo`) não espera servidor. Se
+passar do teto, a falsa recusa volta ao Joaquim com o número, e não vira nova rodada de lista. Na F6f, a 3.0 levou sete
+rodadas e quatro BLOQUEIOs. Cada rodada mexia na lista para livrar o legítimo e abria forma nova do outro lado. A 10.0
+teve seis divergências. A 14.0, última tarefa, mediu 9 de 20 falsas recusas e abriu cinco correções de autoria.
+Foram 13 das 21 paradas do Joaquim.
+
 Se a funcionalidade cria uma **ferramenta que roda sobre o repositório inteiro** (um rename, uma migração de dado, uma
 varredura), a Tech Spec dá o critério medido sobre a árvore real, com tempo e resultado (por exemplo: "o maior mapa roda em
 até 20 min sem gravar; `conferir` e `restos` limpos na árvore sã"), e a tarefa que cria a ferramenta o prova antes do
