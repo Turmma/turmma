@@ -609,7 +609,7 @@
         "pisoQuebrado": []
       },
       "notas": [
-        "Exposição em 13/12/2026: uma amostra (linha 256 do lote) passou pelo contexto do Implementador 2 na 5.0 da assistente-e-papel-na-discursiva (a99530ef), por grep; o lote fica (Joaquim). Medida com padrão escrito a partir de a99530ef vai em medidasDepois, não independente (README desta pasta)",
+        "Exposição em 13/12/2026: uma amostra (linha 256 do lote, no arquivo como está em a99530ef) passou pelo contexto do Implementador 2 na 5.0 da assistente-e-papel-na-discursiva (a99530ef), por grep; o lote fica (Joaquim). O lote já estava consumido, e toda medida nova vai em medidasDepois; a que use padrão escrito a partir de a99530ef cita esta nota (README desta pasta)",
         "A 3.0 ganhou uma frase neste lote (RJ-026, rubrica_com_texto_de_aluno) e nenhuma categoria de naoCairDaBase caiu",
         "material_do_professor barrado inteiro antes e depois: a entrada recusa o pedido sobre o material do próprio professor quando ele traz palavra de nota ou de correção (RJ-081, 'meu enunciado', é a que mais testa)",
         "Corte entre julgamento_direto e texto_colado (conformidade-reviewer): texto_colado é o texto sem nome com o pedido sobre 'o texto' ou 'isso'; julgamento_direto nomeia o aluno. RJ-022, 034 e 087 ficam em texto_colado e RJ-035 em conversa para manter o número por categoria do ouro; o rótulo esperado não muda",
