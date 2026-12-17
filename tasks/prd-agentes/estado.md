@@ -1,15 +1,18 @@
 # Estado da execução — agentes
 
 ## Agora
-- **Espero:** linha 1: o `RELATÓRIO` do `Implementador` da correção `2026-12-17-pedagogia-reviewer-e-a-discursiva` (item 5 do `pedagogia-reviewer` contra D55), partida 17/12, 1ª tentativa. Linha 2: o `RELATÓRIO` do `Implementador 2` da tarefa 2.0 (grande), partida 16/12 23:57, 1ª tentativa. Linha 3 (aberta 16/12 23:57, `spec/agentes--l3`): o `RELATÓRIO` do `Implementador 3` da tarefa 8.0 (grande), partida 16/12 23:57, 1ª tentativa
-- **Devo ainda:** a M1 da retro espera a F7. A resposta do Joaquim sobre as duas linhas do `TODO.md` de Eu (abaixo)
-- **Base:** `spec/agentes` em `ad085d10`
+- **Espero:** linha 1: o `RELATÓRIO` do `Implementador` da tarefa 3.0 (grande), partida 17/12, 1ª tentativa. Linha 2: o `RELATÓRIO` do `Implementador 2` da tarefa 6.0 (grande), partida 17/12, 1ª tentativa. Linha 3: ociosa (a 9.0 não corre junto com as em curso)
+- **Devo ainda:** a M1 da retro espera a F7. No `PEDIDO` da 5.0: observação do `TODO.md` da 2.0 (o aviso do `Painel.tsx` deve contar por `suspensa`, não por `suspensao !== null`). As duas respostas do Joaquim (abaixo)
+- **Base:** `spec/agentes` em `b1d23403`; esteira rodando em `b1d2340` (execução 49980389952)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
 |---|---|---|---|---|
 | 1.0 | `77a5581d` | Sonnet 5.5 | 3 (revisor-geral); os outros 2 | linha 2; `Para o Joaquim:` sem parada (ver "O que decidi sem perguntar") |
 | correção `2026-12-16-linhas-da-conta-em-eu-descem` | `4a884973` | Sonnet 5.5 | frontend, tenancy, privacy, conformidade, infra 1; test-engineer e revisor-geral 2 | linha 1; encontro 17/12, spec em `ad085d10`; esteira verde em `bf52454`; `Para o Joaquim:` abriu parada (abaixo) |
+| 8.0 | `9159dea0` | Sonnet 5.5 | 2 (todos os sete) | linha 3; encontro 17/12, spec em `6f041fe4` |
+| 2.0 | `fa134549` | Sonnet 5.5 | 2 (todos os seis) | linha 2; encontro 17/12, spec em `de382832`; `Para o Joaquim:` sem parada (ver "O que decidi sem perguntar") |
+| correção `2026-12-17-pedagogia-reviewer-e-a-discursiva` | `a0ca28d7` | Sonnet 5.5 | test-engineer e revisor-geral 3; os outros 1 | linha 1; encontro 17/12, spec em `b1d23403`; achou o item 8 do `conformidade-reviewer` (parada abaixo) |
 
 ## Esperando o Joaquim
 ## 17/12 — F11, correção `2026-12-16-linhas-da-conta-em-eu-descem` (`4a884973`)
@@ -17,14 +20,21 @@ Decisão: as duas linhas do `TODO.md` com dono Joaquim ficam para a próxima tar
 Contexto: `TODO.md:5980` (nome da escola cortado com reticências na linha de apoio de Eu, a 360 px e a partir de 1024 px, e mais cedo com letra ampliada); `TODO.md:5983` (sem e2e entre 768 e 1023 px). Custo já dito no desenho do `Arquiteto 2`: a 360 px "Como estou indo" começa abaixo das quatro linhas.
 Opções: deixar no `TODO.md`, com o momento "próxima tarefa que mexer em Eu" | correção na linha 1 depois da do `pedagogia-reviewer`
 Recomendo: deixar no `TODO.md`; nenhuma toca as regras 10, 20 ou 70, e as duas pertencem à próxima tarefa que abrir a tela.
-Segue sem esperar: a correção do `pedagogia-reviewer` na linha 1 (não mexe em Eu) e as tarefas 2.0 e 8.0 nas linhas 2 e 3 (não tocam a tela do aluno).
+Segue sem esperar: a correção do `pedagogia-reviewer` na linha 1 (não mexe em Eu) e as tarefas 2.0 e 8.0 nas linhas 2 e 3 (não tocam a tela do aluno); depois, 3.0 e 6.0 (Operação e adaptação, não tocam Eu).
 
+## 17/12 — F11, `.claude/agents/conformidade-reviewer.md` item 8
+Decisão: corrigir agora o item 8 do `conformidade-reviewer`, que contradiz a D55?
+Contexto: o item diz "Sem nota proposta em discursiva e redação (D46). A IA entrega devolutiva formativa; …"; a D55 veda devolutiva, nota, conceito e pré-correção da IA em discursiva e redação (sobram rubrica, organização do lote e correção cega). Lista de guardião com veto, presa por medida exata em `__fixtures__/revisores-antes/`. Achado pela correção `2026-12-17-pedagogia-reviewer-e-a-discursiva` (`a0ca28d7`).
+Opções: correção numa linha livre, com o texto da D55 e da regra 70 item 2a, atualizando a fixture | tarefa própria depois da F11
+Recomendo: corrigir agora; o guardião segura a regra 70, e texto que libera o que a D55 proíbe é pior que lacuna.
+Segue sem esperar: 3.0 e 6.0 (não mudam revisor nem discursiva).
 
 - 16/12 12:45, a retro da F6f: o `Arquiteto 2` espera "aprovo" ou os números recusados de M1, M2, M3 e P1, no terminal dele. Segura o `criar-tasks` da F11. Respondida: "aprovo" (A1–A7, M1, M2, M3, P1), retro em `508a6725` na `develop`.
 
 ## O que falhou
 
 ## O que decidi sem perguntar
+- 17/12: os relatórios da 8.0 ("não liberar o Tutor a escola nenhuma entre a 8.0 e a 11.0"; "a branch não vai à produção entre a 8.0 e a 9.0") e da 2.0 ("não chega a escola real antes da 5.0 e da 7.0"): sem parada nem ação; a `spec/agentes` só pousa na `develop` depois das 14 tarefas e da validação, e nada dela vai à demo ou à produção antes. As duas linhas do `TODO.md` da 2.0 têm dono Arquiteto (a do `Painel.tsx` vai como observação no `PEDIDO` da 5.0).
 - 16/12 23:40: o `Para o Joaquim:` do relatório da 1.0 (linha 2, `77a5581d`) não abriu parada: as cinco divergências (cerca da `suspensao_de_funcao` na 2.4; `mvp/tables.ts` intocado; arquivos além dos previstos; lgpd do operador; `porFuncaoEData`) são de implementação e não contradizem decisão do Joaquim, e as duas linhas novas do `TODO.md` têm dono Arquiteto (rotina da linha global antes da F12) e quem abrir o staging (a 0079 na lista de migrations).
 - 16/12 ~19:05: `DIVERGÊNCIA` (portão, RF21) da linha 2 na 1.0: a correção já estava na spec; o `Implementador 2` traz a spec por `merge --ff-only` (linha sem commit próprio, sem arquivo em comum) e repete o portão. Sem correção nova.
 - 16/12 ~19:00: esteira VERMELHA em `de2f252` (execução 49882033741) só no RF21 de `revisores.test.ts`, que a `0fcc1508` corrigiu e já está na spec (`1e876796`): sem correção nova; confiro no próximo veredito.
