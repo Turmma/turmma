@@ -95,7 +95,8 @@ describe('npm run ops:escola: rede e escola nascem só por comando do operador',
     expect(daEscola).toEqual([
       expect.objectContaining({
         escolaId: resposta.escolaId,
-        autorOperador: 'operador-teste',
+        // Quem lê pela escola vê "Turmma", nunca o apelido (RF13): o apelido fica na linha, onde só a Operação o lê.
+        autorOperador: 'Turmma',
         autorUsuarioId: null,
         acao: 'escola.criada',
         entidade: 'escola',
@@ -193,6 +194,8 @@ interface RegisteredRoute {
  *   é `NAO_ENCONTRADO`); `@OperacaoRoute`, como as do painel.
  * - `PUT /v1/operacao/redes/:id/orcamento-ia` (camada-ia, 3.0): define o orçamento de IA de uma rede que já existe, com
  *   `update` de `rede` pelo id do caminho e sem `insert` (rede inexistente é `NAO_ENCONTRADO`); `@OperacaoRoute`.
+ * - `POST /v1/operacao/escolas/:id/funcoes/:chave/suspender` e `…/retomar` (agentes, 3.0): a Turmma suspende e retoma uma função numa escola que
+ *   já existe; o único `insert` é o de `suspensao_pela_turmma`, nunca de `escola` (escola inexistente é `NAO_ENCONTRADO`); `@OperacaoRoute`.
  */
 const ROTAS_PERMITIDAS: readonly string[] = [
   'POST /v1/operacao/redes',
@@ -203,6 +206,8 @@ const ROTAS_PERMITIDAS: readonly string[] = [
   'PUT /v1/escola/provedores',
   'PUT /v1/operacao/escolas/:id/orcamento-ia',
   'PUT /v1/operacao/redes/:id/orcamento-ia',
+  'POST /v1/operacao/escolas/:id/funcoes/:chave/suspender',
+  'POST /v1/operacao/escolas/:id/funcoes/:chave/retomar',
 ]
 
 /** Rota que escreve e tem rede ou escola em algum segmento fixo: `POST /v1/escolas`, `POST /v1/escolas/criar`. */
@@ -243,6 +248,9 @@ describe('permissão: nenhuma rota da API cria rede nem escola, fora da lista co
     expect(criaRedeOuEscola({ metodo: 'POST', caminho: '/v1/operacao/escolas/:id/orcamento-ia' })).toBe(true)
     expect(criaRedeOuEscola({ metodo: 'PUT', caminho: '/v1/operacao/redes/:id/orcamento-ia' })).toBe(false)
     expect(criaRedeOuEscola({ metodo: 'POST', caminho: '/v1/operacao/redes/:id/orcamento-ia' })).toBe(true)
+    expect(criaRedeOuEscola({ metodo: 'POST', caminho: '/v1/operacao/escolas/:id/funcoes/:chave/suspender' })).toBe(false)
+    expect(criaRedeOuEscola({ metodo: 'PUT', caminho: '/v1/operacao/escolas/:id/funcoes/:chave/suspender' })).toBe(true)
+    expect(criaRedeOuEscola({ metodo: 'POST', caminho: '/v1/operacao/escolas/:id/funcoes/:chave/criar' })).toBe(true)
     expect(criaRedeOuEscola({ metodo: 'GET', caminho: '/v1/escolas/:slug/acesso' })).toBe(false)
     expect(criaRedeOuEscola({ metodo: 'POST', caminho: '/v1/sistema/jobs-sinteticos' })).toBe(false)
   })

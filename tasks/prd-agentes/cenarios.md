@@ -76,6 +76,8 @@
 | RF15 | `EFEITO_DA_SUSPENSAO.adaptacao` diz que a pendente só se rejeita e que a obrigação de adaptar é da escola | `textos-da-governanca.test.ts` | voltar o texto |
 | RF16 a RF18 | A guarda percorre as chaves com `altoRisco` pelo mapa chave → arquivo; cada uma tem a tabela com as linhas da coordenação, da Turmma e do incidente; prova aponta arquivo que existe ou "leitura do código" com motivo; "sem Falta:" só na adaptação e no `resumo_e_alerta`; os sinais do Tutor ficam **[pendente]** F9 | `tools/guardas/suspensao-nas-aias.test.ts` | tirar uma chave do mapa; apagar uma linha; apontar arquivo inexistente |
 
+Agentes, 3.0 (resolvido na implementação): na escola, o `GET` responde `{ funcoes: [...] }`, os `POST` respondem `200` com a função, suspender duas vezes não audita a segunda, e retomar sem a linha da Turmma nesta escola é `NAO_ENCONTRADO` (a coordenação e a "em todas" não são alcançadas). O log de suspender e de retomar é só `operacao.funcao.suspensa` e `operacao.funcao.retomada` com os ids do contexto, sem apelido; a função e o motivo são da auditoria. A existência da escola do caminho é do `EscolaDoCaminhoRepository`, e `retomar` usa `greatest(now(), suspensa_em)`: o caso da suspensão com a data adiantada fecha sem violar o check.
+
 ## 3. Isolamento e cercas
 
 | Cenário | Mutação |

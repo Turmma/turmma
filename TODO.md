@@ -461,6 +461,16 @@ O que trava o projeto e não se resolve programando. Vários têm prazo externo.
       esconder o `entidadeId` dessa ação ou agregá-la por pedido. Hoje nenhuma rota expõe a auditoria (`conformidade-reviewer`, 15.0, 1ª rodada).
       Na mesma consulta (F12), `titular.nome_trocado` também **não deve dizer qual professor escreveu o nome** que foi trocado
       (`conformidade-reviewer` da revisão da spec, recomendação que a 19.0 registra aqui).
+- [ ] **(agentes, 3.0) O dossiê da F12 (D61) e qualquer leitura da auditoria pela escola passam por `autorParaAEscola`:** o registro de ato da
+      Turmma sobre a escola (`funcao.suspensa_pela_turmma`, `funcao.retomada_pela_turmma`) guarda o apelido do operador em `autor_operador`, e
+      `AuditoriaRepository.listDaEscola` já o devolve como "Turmma" (`packages/core/src/auditoria/autor-para-a-escola.ts`). A exportação do dossiê e a
+      tela de auditoria da coordenação, quando existirem, não podem ler `autor_operador` por outro caminho: o apelido não sai para a escola
+      (`docs/lgpd.md`, linha "Identificador do operador Turmma na auditoria"). Dono: quem abrir o PRD da F12. Na mesma nota, da 3.0 (`privacy-guardian`
+      e `infra-guardian`, 1ª rodada): (a) decidir se o autor `rotina` (`AUTOR_DA_ROTINA`) também sai como "Turmma" para a escola, com um caso no
+      `autor-para-a-escola.test.ts` (hoje passa como está, e a techspec §5, Suspensão, item 5, só fala do operador); (b) uma guarda estática: nenhum
+      `select` de `auditoria.autorOperador` fora do `AuditoriaRepository`; (c) `RegistroAuditado.autorOperador` agora é `'Turmma' | null`, e a
+      Operação, se um dia ler o apelido, precisa de outro tipo e de outro método; (d) o índice parcial de `suspensao_pela_turmma` por `escola_id`
+      com `where retomada_em is null`, medido com `EXPLAIN`, se `vigentesDaEscola` passar a rodar por pedido (hoje é a Operação, e a tabela tem poucas linhas).
 - [ ] **(F3, 15.0) O check do autor `rotina` não exige `autor_usuario_id` em `entrega.decidida` e `lote.aprovado`:** o teste "outro
       operador assina qualquer ação" pede revisão se o check ampliar; o gatilho `entrega_decidida_por_da_equipe` já protege a decisão
       real. Muda o contrato da 0036 (`conformidade-reviewer`, 15.0, 1ª rodada).
