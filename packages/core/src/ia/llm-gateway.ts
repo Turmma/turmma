@@ -295,7 +295,7 @@ interface Gasto {
 
 /**
  * A implementação da porta, igual para todo adaptador. Em toda chamada, nesta ordem: valida a entrada, confere se a
- * escola suspendeu a função, recusa a tarefa de texto de aluno que a subida não conferiu na D62, recusa o pedido acima do teto de entrada da tarefa, consulta o orçamento (salvo na resposta de regra fixa), chama o modelo (o prazo e a repetição do que não cobrou são do `ResilientAdapter`), valida a saída (repetindo uma vez),
+ * escola (a coordenação ou a Turmma) suspendeu a função, recusa a tarefa de texto de aluno que a subida não conferiu na D62, recusa o pedido acima do teto de entrada da tarefa, consulta o orçamento (salvo na resposta de regra fixa), chama o modelo (o prazo e a repetição do que não cobrou são do `ResilientAdapter`), valida a saída (repetindo uma vez),
  * registra o consumo e escreve o log.
  *
  * Nada que não foi registrado é devolvido: se o registro falhar, a chamada falha (regra 30, item 4).
@@ -348,7 +348,7 @@ export class LLMGateway implements LLMProvider {
     // O que o registro guarda da entrada: a própria, ou a forma reduzida que a tarefa declara (a classificação do material guarda só os ids das seções, nunca o texto da apostila).
     const entradaDoRegistro: unknown = tarefa.entradaParaORegistro?.(entrada) ?? entrada
 
-    // Função suspensa pela escola não executa nada: nem modelo, nem regra fixa, nem consulta de orçamento (D60).
+    // Função suspensa na escola (pela coordenação ou pela Turmma) não executa nada: nem modelo, nem regra fixa, nem consulta de orçamento (D60).
     try {
       await exigirFuncaoAtiva(this.dependencias.suspensao, tarefa.funcao)
     } catch (erro) {

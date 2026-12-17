@@ -125,7 +125,8 @@ describe('a conversa de "O que o Assistente fez" (11.4)', () => {
   it('D60: a entrega pendente de função suspensa diz que a função está suspensa e o que ainda se decide; a decidida e a de função ativa não dizem nada', () => {
     expect(avisoDaFuncaoSuspensa(entrega('01'), true)).toBe('Esta função está suspensa nesta escola: a versão adaptada só pode ser rejeitada.')
     expect(avisoDaFuncaoSuspensa(entrega('01'), true)).not.toMatch(/coordena|turmma/i)
-    expect(avisoDaFuncaoSuspensa(entrega('03', { tipo: 'lote_de_correcao', funcao: 'correcao_de_objetiva' }), true)).toBe('A coordenação suspendeu a função "Correção de objetiva" nesta escola: o Assistente não prepara outra enquanto isso. Esta correção, por ora, só pode ser rejeitada.')
+    expect(avisoDaFuncaoSuspensa(entrega('03', { tipo: 'lote_de_correcao', funcao: 'correcao_de_objetiva' }), true)).toBe('A função "Correção de objetiva" está suspensa nesta escola: o Assistente não prepara outra enquanto isso. Esta correção, por ora, só pode ser rejeitada.')
+    expect(avisoDaFuncaoSuspensa(entrega('03', { tipo: 'lote_de_correcao', funcao: 'correcao_de_objetiva' }), true)).not.toMatch(/coordena|turmma/i)
     expect(avisoDaFuncaoSuspensa(entrega('01'), false)).toBeUndefined()
     expect(avisoDaFuncaoSuspensa(entrega('02', { estado: 'aprovada' }), true)).toBeUndefined()
     expect(avisoDaFuncaoSuspensa(entrega('02', { estado: 'rejeitada' }), true)).toBeUndefined()

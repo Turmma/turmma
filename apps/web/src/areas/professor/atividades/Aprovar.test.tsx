@@ -1200,7 +1200,7 @@ describe('Revisar a correção: aceitar uma contestação (11.0)', () => {
 })
 
 describe('Revisar a correção: a função suspensa na escola (D60; AIA da correção, 1.7)', () => {
-  const AVISO = 'A coordenação suspendeu a função "Correção de objetiva" nesta escola. Esta correção fica esperando e pode ser aprovada quando a função voltar; por ora, só pode ser rejeitada. Fale com a coordenação para saber quando ela volta.'
+  const AVISO = 'A função "Correção de objetiva" está suspensa nesta escola. Esta correção fica esperando e pode ser aprovada quando a função voltar; por ora, só pode ser rejeitada. Fale com a coordenação para saber quando ela volta.'
   const PARADA = 'A aprovação está parada: a função está suspensa nesta escola.'
   const liberado = () => ok(lote({ abertos: [ANA, BRUNO], podeAprovar: true }))
   const rejeitar = () => within(barra()).getByRole('button', { name: 'Rejeitar a correção' }) as HTMLButtonElement

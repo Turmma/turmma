@@ -29,7 +29,7 @@ interface PropsDaCaixa {
   readonly start: (pedido: PedidoDaConversa) => boolean
   /** Um pedido ao Assistente está no ar: outro não sai. */
   readonly respondendo: boolean
-  /** A escola suspendeu a função, ou um cartão de ferramenta está aberto: a caixa não aceita pedido. */
+  /** A função está suspensa na escola, ou um cartão de ferramenta está aberto: a caixa não aceita pedido. */
   readonly desligada: boolean
   /** O pedido saiu, ou o cartão de uma ferramenta abriu: a Home leva à conversa. */
   readonly depois?: () => void
@@ -38,7 +38,7 @@ interface PropsDaCaixa {
    * pedido escrito nunca leva ferramenta escolhida: vai ao Assistente, que pergunta antes (D18).
    */
   readonly semMenu?: boolean
-  /** Só com `semMenu`: a função suspensa pela escola desliga o atalho da ferramenta que ela executa (D60). */
+  /** Só com `semMenu`: a função suspensa na escola (pela coordenação ou pela Turmma) desliga o atalho da ferramenta que ela executa (D60). */
   readonly funcaoSuspensa?: (funcao: ChaveDeFuncao) => boolean
 }
 

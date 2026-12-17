@@ -8,6 +8,7 @@ import { caixa } from './support/professor-flow.ts'
 import { activate, entrar, irPara, SCREEN_TIMEOUT_MS, recarregar, selosDeIA, UUID, VOCABULARIO_DE_NOTA } from './support/professor/scenario.ts'
 import { ALVO_DE_TOQUE_PRINCIPAL_PX, horizontalOverflow, seriousViolations } from './support/checks.ts'
 import { expect, loadUnthrottled, test } from './support/profiles.ts'
+import { suspenderFuncaoPelaTurmma, suspenderFuncaoPorOutraPessoa } from './support/governanca.ts'
 import { confirmarVinculosNoBanco, criarAlocacaoDoProfessor, criarEquipeComSenha, criarUsuarioEmOutraEscola } from './support/seed.ts'
 
 /**
@@ -265,7 +266,7 @@ test.describe('a conversa (11.3)', () => {
     // A recusa é desta recarga: a rota sai para não contornar, sem ninguém ver, uma renovação simulada que `mockAssistenteApi` ganhe depois.
     await page.unroute('**/v1/sessao/renovar')
     const explicacao = page.getByRole('note')
-    await expect(explicacao).toContainText('A coordenação suspendeu a conversa e as ferramentas do Assistente nesta escola.', { timeout: SIGN_IN_TIMEOUT_MS })
+    await expect(explicacao).toContainText('A função "Conversa e ferramentas" está suspensa nesta escola.', { timeout: SIGN_IN_TIMEOUT_MS })
     await expect(caixa(page)).toBeDisabled()
     await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0)
     await expect(page.getByRole('main')).not.toContainText('FUNCAO_SUSPENSA')
@@ -410,4 +411,37 @@ test.describe('a conversa (11.3)', () => {
     await expect(page.getByRole('main')).not.toContainText('quero critérios de correção')
     expect(api.consultasDeExecucao).toHaveLength(0)
   })
+})
+
+/**
+ * A função suspensa, **na API de verdade** (agentes, 7.0; RF11): a coordenação e a Turmma suspendem a Conversa e as ferramentas, uma de cada vez, e a professora lê o mesmo aviso e o mesmo selo,
+ * que dizem "suspensa nesta escola" e não dizem quem suspendeu. A API simulada acima só sabe de uma origem; aqui a suspensão está no banco, onde cada uma mora.
+ */
+test.describe('a função suspensa pela coordenação e pela Turmma: a professora lê o mesmo', () => {
+  const ORIGENS = [
+    ['a coordenação', (escolaId: string) => suspenderFuncaoPorOutraPessoa(escolaId, 'conversa_e_ferramentas')],
+    ['a Turmma, na escola', (escolaId: string) => suspenderFuncaoPelaTurmma(escolaId, 'conversa_e_ferramentas')],
+  ] as const
+
+  for (const [origem, suspender] of ORIGENS) {
+    test(`suspensa por ${origem}: o aviso da conversa e o selo das ferramentas dizem "suspensa nesta escola", sem dizer quem suspendeu`, async ({ page }) => {
+      test.slow()
+      const equipe = await criarEquipeComSenha()
+      const alocacao = await criarAlocacaoDoProfessor(equipe.escolaId, equipe.usuarioId, ['Química'])
+      await confirmarVinculosNoBanco(equipe.escolaId, alocacao.vinculoIds)
+      await suspender(equipe.escolaId)
+      await entrarPelaApi(page, equipe, '/professor/nova-conversa')
+      const aviso = page.getByRole('note')
+      await expect(aviso).toContainText('A função "Conversa e ferramentas" está suspensa nesta escola.', { timeout: SIGN_IN_TIMEOUT_MS })
+      await expect(aviso).toContainText('Fale com a coordenação para saber quando volta.')
+      await expect(caixa(page)).toBeDisabled()
+      await expect(page.getByRole('main')).not.toContainText(/coordenação suspendeu|suspensa pela|Turmma/)
+
+      await irPara(page, '/professor/ferramentas')
+      const selo = page.locator('[data-ferramenta]').getByText('Suspensa nesta escola', { exact: true }).first()
+      await expect(selo).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+      await expect(page.getByRole('main')).not.toContainText(/suspensa pela|Turmma/)
+      expect(await horizontalOverflow(page)).toBe(0)
+    })
+  }
 })

@@ -220,7 +220,7 @@ export default function Time() {
                   <li key={funcao.chave} data-funcao={funcao.chave} className="flex min-w-0 flex-col gap-1">
                     <p className="flex min-w-0 flex-wrap items-center gap-2 font-medium text-tinta">
                       {funcao.nome}
-                      {funcao.suspensa && <StatusBadge familia="info">Suspensa pela coordenação</StatusBadge>}
+                      {funcao.suspensa && <StatusBadge familia="info">Suspensa nesta escola</StatusBadge>}
                     </p>
                     <p className="min-w-0 text-sm break-words text-apoio">
                       <span className="font-medium">Faz sozinha: </span>

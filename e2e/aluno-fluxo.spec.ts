@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { ALTERNATIVA_CERTA_DA_QUESTAO_3, criarAtividadeNoBanco, HABILIDADES_DO_FLUXO, ProfessoraApiClient, respostasNoBanco } from './support/atividade-db.ts'
 import { entrarComoAluno, irPelaNavegacao, SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
 import { expect, test } from './support/profiles.ts'
+import { suspenderFuncaoPelaTurmma, suspenderFuncaoPorOutraPessoa } from './support/governanca.ts'
 import { colocarAlunoNaTurma, confirmarVinculosNoBanco, criarAlocacaoDoProfessor, criarAlunoComMatricula, criarEquipeComSenha, type AlunoDeTeste, type EquipeDeTeste } from './support/seed.ts'
 import { horizontalOverflow, seriousViolations } from './support/checks.ts'
 
@@ -207,4 +208,47 @@ test.describe('o fluxo do aluno contra a API real', () => {
     expect(await horizontalOverflow(page)).toBe(0)
     expect(await seriousViolations(page)).toEqual([])
   })
+})
+
+/**
+ * O Tutor suspenso, **na API de verdade** (agentes, 7.0; RF11): a coordenação e a Turmma suspendem `tutor_com_o_aluno`, uma de cada vez, e o aluno lê o mesmo aviso, que diz que o Tutor está suspenso
+ * nesta escola e não diz quem suspendeu. `aluno-tutor.spec.ts` prova a tela com a recusa simulada (e a acessibilidade dela: o caso daqui mede 15 s no portão e não tem folga para o axe); aqui a recusa vem do servidor, com a suspensão no banco onde cada origem mora.
+ */
+test.describe('o Tutor suspenso pela coordenação e pela Turmma: o aluno lê o mesmo', () => {
+  const ORIGENS = [
+    ['a coordenação', (escolaId: string) => suspenderFuncaoPorOutraPessoa(escolaId, 'tutor_com_o_aluno')],
+    ['a Turmma, na escola', (escolaId: string) => suspenderFuncaoPelaTurmma(escolaId, 'tutor_com_o_aluno')],
+  ] as const
+
+  for (const [origem, suspender] of ORIGENS) {
+    test(`suspenso por ${origem}: a pergunta é recusada e a tela diz que o Tutor está suspenso nesta escola, sem erro e sem dizer quem suspendeu`, async ({ page, hasTouch }) => {
+      // Duas medidas: o `setTimeout` é o prazo do caso, que o portão só lê quando o caso já existia no HEAD; como este é novo, o portão o mede contra 15 s (metade dos 30 s do caso sem prazo declarado).
+      test.setTimeout(180_000)
+      const professora = await criarEquipeComSenha()
+      const alocacao = await criarAlocacaoDoProfessor(professora.escolaId, professora.usuarioId, [DISCIPLINA])
+      await confirmarVinculosNoBanco(professora.escolaId, alocacao.vinculoIds)
+      const aluno = await criarAlunoComMatricula({ escola: professora })
+      await colocarAlunoNaTurma(aluno, { turmaId: alocacao.turmaId, turmaNome: alocacao.turmaNome, serieNome: '' })
+      const { artefatoId } = await criarAtividadeNoBanco(professora.escolaId, professora.usuarioId, alocacao.turmaId, DISCIPLINA, 'Atividade de estequiometria')
+      const atividadeAplicadaId = await (await ProfessoraApiClient.entrar(page.request, professora)).aplicar(artefatoId, alocacao.turmaId, false)
+      await suspender(professora.escolaId)
+      // A entrada, sem a conferência da lateral que `entrarComoAluno` faz: o caso daqui mede 15 s no portão, e a lateral é de outros casos.
+      await page.goto(`/e/${aluno.slug}`)
+      await page.getByLabel('Matrícula').fill(aluno.matricula)
+      await page.getByLabel('Senha').fill(aluno.senha)
+      await activate(page.getByRole('button', { name: /^Entrar$/ }), hasTouch)
+      await expect(page).toHaveURL(/\/aluno\/inicio$/, { timeout: SIGN_IN_TIMEOUT_MS })
+      // Pelo Início, como o aluno chega: o cartão da tarefa tem o "Pedir ajuda ao Tutor".
+      await activate(principal(page).getByRole('listitem').getByRole('link', { name: 'Pedir ajuda ao Tutor' }), hasTouch)
+      await expect(page).toHaveURL(new RegExp(`/aluno/tutor/${atividadeAplicadaId}$`))
+      await perguntar(page, 'como começo a questão 1?', hasTouch)
+      const pausa = principal(page).locator('[data-pausa-do-tutor]')
+      await expect(pausa).toHaveAttribute('data-pausa-do-tutor', 'suspenso', { timeout: SCREEN_TIMEOUT_MS })
+      await expect(pausa).toContainText('O Tutor está suspenso.')
+      await expect(pausa).toContainText('Ele está suspenso nesta escola por enquanto. Não é um erro, e não é com você.')
+      await expect(pausa).not.toContainText(/coordena|Turmma/i)
+      await expect(principal(page).getByRole('alert')).toHaveCount(0)
+      expect(await horizontalOverflow(page)).toBe(0)
+    })
+  }
 })

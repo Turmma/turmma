@@ -146,6 +146,20 @@ describe('a adaptação pendente com a função suspensa', () => {
     expect(document.querySelector('[data-entrega-de-funcao-suspensa]')).toBeNull()
   })
 
+  it('o selo da função suspensa na lista das funções diz "Suspensa nesta escola", e só nela', async () => {
+    const rede = fakeNetwork()
+    instalarComTime(rede, { entregas: [] }, () => timeCom('adaptacao'))
+    montar()
+    const suspensa = await waitFor(() => {
+      const achada = document.querySelector<HTMLElement>('[data-funcao="adaptacao"]')
+      if (achada === null) throw new Error('a função ainda não está na tela')
+      return achada
+    })
+    expect(within(suspensa).getByText('Suspensa nesta escola')).toBeTruthy()
+    expect(within(document.querySelector<HTMLElement>('[data-funcao="conversa_e_ferramentas"]') as HTMLElement).queryByText('Suspensa nesta escola')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/suspensa pela|coordenação suspendeu/i)
+  })
+
   it('o aviso diz que a função está suspensa nesta escola e que só se rejeita, e não diz quem suspendeu', async () => {
     const rede = fakeNetwork()
     instalarComTime(rede, { entregas: [entrega(1, 'pendente'), entrega(2, 'aprovada')] }, () => timeCom('adaptacao'))

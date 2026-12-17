@@ -26,7 +26,7 @@ export const LLM_ERROR_CODES = [
   ErrorCode.PEDIDO_ACIMA_DO_TETO,
   /** O passo seguinte não cabe no limite da tarefa (passos e custo da execução): o gateway não o envia, e a execução termina aqui (agentes, 8.0). */
   ErrorCode.LIMITE_DA_EXECUCAO,
-  /** A escola suspendeu esta função (D60): nada dela executa enquanto a suspensão durar. */
+  /** Esta função está suspensa na escola, pela coordenação ou pela Turmma (D60): nada dela executa enquanto a suspensão durar. */
   ErrorCode.FUNCAO_SUSPENSA,
   /** Os trechos do material não sustentam o que foi pedido: sem página para citar, nada é gerado (regra 30, item 12). */
   ErrorCode.MATERIAL_INSUFICIENTE,

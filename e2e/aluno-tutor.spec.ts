@@ -407,11 +407,12 @@ test.describe('o Tutor pausado explica, não parece erro, e não trava a caixa',
     // A API grava a pergunta de cada envio, também o que falhou: depois de tentar de novo ela está duas vezes na conversa.
     await expect(conversa(page).getByText('Você: como acho a massa molar?')).toHaveCount(2)
 
-    // A coordenação suspende o Tutor: a pergunta seguinte é recusada, e a tela explica, sem alarme.
+    // O Tutor está suspenso (pela coordenação ou pela Turmma: a tela é a mesma): a pergunta seguinte é recusada, e a tela explica, sem alarme.
     api.trocar('mensagens', () => apiError(409, 'FUNCAO_SUSPENSA'))
     await perguntar(page, 'e o oxigênio?', hasTouch)
     await expect(pausa(page)).toHaveAttribute('data-pausa-do-tutor', 'suspenso', { timeout: SCREEN_TIMEOUT_MS })
-    await expect(pausa(page)).toContainText('A coordenação pausou o Tutor por enquanto. Não é um erro, e não é com você.')
+    await expect(pausa(page)).toContainText('O Tutor está suspenso.')
+    await expect(pausa(page)).toContainText('Ele está suspenso nesta escola por enquanto. Não é um erro, e não é com você.')
     await expect(principal(page).getByRole('alert')).toHaveCount(0)
     await expect(principal(page).locator('[data-falha-do-tutor]')).toHaveCount(0)
     await expect(caixa(page)).toBeEnabled()

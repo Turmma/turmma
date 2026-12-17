@@ -249,7 +249,7 @@ describe('o Painel da escola montada', () => {
     const aviso = await screen.findByText(/Assistente de ensino · Correção de objetiva/)
     expect(aviso.closest('[data-aviso]')?.getAttribute('data-aviso')).toBe('atencao')
     expect(aviso.closest('[data-aviso]')?.textContent).toContain('Uma função de IA está suspensa nesta escola')
-    expect(aviso.closest('[data-aviso]')?.textContent).toContain('Ela recusa pedido novo até ser retomada.')
+    expect(aviso.closest('[data-aviso]')?.textContent).toContain('Ela recusa pedido novo até ser retomada. Em Agentes, a escola a retoma.')
     expect(screen.getByRole('link', { name: 'Ver como cada IA trabalha' }).getAttribute('href')).toBe('/agentes')
     cleanup()
 
@@ -266,6 +266,31 @@ describe('o Painel da escola montada', () => {
     montar()
     const aviso = await screen.findByText(/Assistente de ensino · Adaptação/)
     expect(aviso.closest('[data-aviso]')?.textContent).toContain('Uma função de IA está suspensa nesta escola')
+    // Quem retoma a da Turmma é a Turmma, e o aviso não manda a escola a Agentes para isso.
+    expect(aviso.closest('[data-aviso]')?.textContent).toContain('Ela recusa pedido novo até ser retomada. Quem a retoma é a Turmma.')
+    expect(aviso.closest('[data-aviso]')?.textContent).not.toContain('a escola a retoma')
+  })
+
+  it('a da escola e a da Turmma juntas, em funções diferentes ou na mesma, dizem quem retoma cada uma', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { ...TUDO_EM_DIA, funcoes: funcoes(['correcao_de_objetiva'], ['adaptacao']) })
+    montar()
+    const aviso = await screen.findByText(/Funções de IA estão suspensas nesta escola/)
+    expect(aviso.closest('[data-aviso]')?.textContent).toContain('Elas recusam pedido novo até serem retomadas. Em Agentes, a escola retoma a que é dela; a da Turmma, quem retoma é a Turmma.')
+    cleanup()
+
+    const mesma = fakeNetwork()
+    instalar(mesma, { ...TUDO_EM_DIA, funcoes: funcoes(['adaptacao'], ['adaptacao']) })
+    montar()
+    const daMesma = await screen.findByText(/Uma função de IA está suspensa nesta escola/)
+    expect(daMesma.closest('[data-aviso]')?.textContent).toContain('Ela recusa pedido novo até ser retomada. Em Agentes, a escola retoma a que é dela; a da Turmma, quem retoma é a Turmma.')
+    cleanup()
+
+    const duasDaTurmma = fakeNetwork()
+    instalar(duasDaTurmma, { ...TUDO_EM_DIA, funcoes: funcoes([], ['correcao_de_objetiva', 'adaptacao']) })
+    montar()
+    const plural = await screen.findByText(/Funções de IA estão suspensas nesta escola/)
+    expect(plural.closest('[data-aviso]')?.textContent).toContain('Elas recusam pedido novo até serem retomadas. Quem as retoma é a Turmma.')
   })
 
   it('com duas funções suspensas, o aviso nomeia as duas', async () => {
@@ -276,7 +301,7 @@ describe('o Painel da escola montada', () => {
     const texto = aviso.closest('[data-aviso]')?.textContent ?? ''
     expect(texto).toContain('Assistente de ensino · Correção de objetiva')
     expect(texto).toContain('Assistente de ensino · Adaptação')
-    expect(texto).toContain('Elas recusam pedido novo até ser retomada.')
+    expect(texto).toContain('Elas recusam pedido novo até serem retomadas. Em Agentes, a escola retoma cada uma.')
     expect(texto).not.toContain('Ela recusa')
   })
 

@@ -11,7 +11,7 @@ interface PropsDosAtalhos {
   /** A professora escolheu uma ferramenta: quem usa abre o cartão dela na conversa. */
   readonly aoAbrir: (ferramenta: Ferramenta) => void
   /**
-   * A função que executa a ferramenta está desligada (suspensa pela escola, ou a caixa inteira parada): o atalho dela não
+   * A função que executa a ferramenta está desligada (suspensa na escola, pela coordenação ou pela Turmma, ou a caixa inteira parada): o atalho dela não
    * aciona. O da Adaptação segue as duas suspensões, a da própria função e a de `conversa_e_ferramentas`, porque a
    * ferramenta nasce na conversa (D60).
    */

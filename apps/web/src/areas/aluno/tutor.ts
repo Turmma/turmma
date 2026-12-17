@@ -44,7 +44,7 @@ export function usoDoDia(uso: ConversaDoTutorResponse['uso']): UsoDoDia {
  * - `limite_do_dia`: o aluno fez as perguntas de hoje; amanhã volta.
  * - `pacote_do_mes`: a turma usou as perguntas do mês.
  * - `fora`: a escola deixou o Tutor desligado neste horário.
- * - `suspenso`: a coordenação suspendeu o Tutor na escola.
+ * - `suspenso`: o Tutor está suspenso na escola, sem dizer por quem (a coordenação ou a Turmma: ao aluno não muda nada).
  * - `sem_material`: a escola ainda não tem material da série da turma (ou o que havia saiu da busca). É um estado da tela, **sem fala do Tutor** e sem avatar: o servidor recusou antes de gravar
  *   a pergunta (`SEM_MATERIAL_DA_SERIE`, ingestao-do-material, 9.0; RF8).
  */
@@ -74,7 +74,7 @@ export function avisoDaPausa(pausa: PausaDoTutor, contexto: { readonly avaliacao
     return { pausa, titulo: 'As perguntas deste mês acabaram.', texto: 'A sua turma usou todas as perguntas ao Tutor deste mês. Se precisar de ajuda na atividade, chame quem dá a aula.' }
   if (pausa === 'sem_material') return { pausa, titulo: 'Ainda não há material da sua turma aqui.', texto: 'Avise seu professor.' }
   if (pausa === 'fora') return { pausa, titulo: 'O Tutor está desligado agora.', texto: 'A sua escola escolhe os horários em que ele funciona. Não é um erro. As suas atividades continuam abertas.' }
-  return { pausa, titulo: 'O Tutor está pausado na sua escola.', texto: 'A coordenação pausou o Tutor por enquanto. Não é um erro, e não é com você. Se precisar de ajuda na atividade, chame quem dá a aula.' }
+  return { pausa, titulo: 'O Tutor está suspenso.', texto: 'Ele está suspenso nesta escola por enquanto. Não é um erro, e não é com você. Se precisar de ajuda na atividade, chame quem dá a aula.' }
 }
 
 /** A pausa que o estado da conversa diz. No `limite`, é o do dia quando o aluno chegou nele; senão, é o pacote da turma. */
@@ -198,7 +198,7 @@ export function pausaNaTela(conversa: Pick<ConversaDoTutorResponse, 'estado' | '
 /**
  * A recusa por pausa que já não vale: a conversa foi lida **depois** dela e diz que o Tutor está ligado (a professora
  * encerrou a avaliação, o dia virou). Sem isto, o aviso da recusa ficaria na tela até o aluno escrever de novo, e ele não
- * escreveria, porque o aviso diz que está pausado. A suspensão pela escola e a falta de material da série não aparecem na conversa lida, e por isso ficam.
+ * escreveria, porque o aviso diz que está pausado. A suspensão na escola e a falta de material da série não aparecem na conversa lida, e por isso ficam.
  */
 export function recusaVencida(pausaRecusada: PausaDoTutor | undefined, pausaLida: PausaDoTutor | undefined, lidaDepoisDaRecusa: boolean): boolean {
   if (pausaRecusada === undefined || pausaRecusada === 'suspenso' || pausaRecusada === 'sem_material') return false

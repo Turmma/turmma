@@ -49,12 +49,12 @@
   - [x] 6.3 `docs/interface.md` e a busca pelo texto antigo
   - [x] 6.4 Testes: aprovar recusa nas duas origens, rejeitar grava, retomada aprova, as corridas
 
-- [ ] **7.0 — Nenhuma tela diz quem suspendeu: os avisos dizem "suspensa nesta escola"**
-  - [ ] 7.1 Os textos de tela
-  - [ ] 7.2 Os docblocks
-  - [ ] 7.3 A guarda `tools/guardas/suspensao-sem-autor.test.ts`
-  - [ ] 7.4 A busca pelos textos antigos e `docs/interface.md`
-  - [ ] 7.5 Testes: a guarda, quem a contorna, o alvo que some; o mesmo aviso nas duas origens
+- [x] **7.0 — Nenhuma tela diz quem suspendeu: os avisos dizem "suspensa nesta escola"**
+  - [x] 7.1 Os textos de tela
+  - [x] 7.2 Os docblocks
+  - [x] 7.3 A guarda `tools/guardas/suspensao-sem-autor.test.ts`
+  - [x] 7.4 A busca pelos textos antigos e `docs/interface.md`
+  - [x] 7.5 Testes: a guarda, quem a contorna, o alvo que some; o mesmo aviso nas duas origens
 
 - [x] **8.0 — Toda tarefa declara o limite da execução, e o gateway corta antes do passo**
   - [x] 8.1 `limiteDaExecucao` em cada tarefa

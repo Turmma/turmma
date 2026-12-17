@@ -68,7 +68,7 @@ function paraATela(mensagem: MensagemDaConversa): unknown {
  * 4. **O freio do dia do aluno e o pacote do mês da turma** (D38), contados sob a trava do aluno, na mesma transação
  *    que grava a pergunta: dez envios ao mesmo tempo não passam do limite. A pergunta que o modelo não respondeu não
  *    conta.
- * 5. **Função suspensa pela escola** (`FUNCAO_SUSPENSA`; D60).
+ * 5. **Função suspensa na escola** (pela coordenação ou pela Turmma) (`FUNCAO_SUSPENSA`; D60).
  *
  * **O texto do aluno mora só em `mensagem_tutor`.** Não vai para sinal, `execucao_agente.entrada`, `consumo_ia`,
  * auditoria nem log (regra 20, itens 9 e 14). **Nenhum nome vai ao modelo**: a entrada da tarefa é estrita e não tem

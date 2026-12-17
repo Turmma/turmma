@@ -41,6 +41,8 @@ const { saida, medicao } = await ia.gerar({
 - **Suspender uma função recusa execução nova e não apaga o que ela já produziu.** A entrega pendente de uma função
   suspensa, a do lote de `correcao_de_objetiva` e a versão adaptada de `adaptacao`, só se rejeita enquanto durar a suspensão
   (AIA da correção e da adaptação, 1.7; agentes, RF14); a já aprovada continua valendo, e retomada a função a pendente volta a se aprovar.
+  A suspensão é da coordenação ou da Turmma (na escola ou em todas), e nenhum texto de tela, de erro ou de docblock diz de quem é para quem não pode
+  retomá-la: professor e aluno leem "suspensa nesta escola" (agentes, RF11; a guarda `tools/guardas/suspensao-sem-autor.test.ts`).
 - **Prompt** é arquivo versionado em `prompts/`; a versão determinística de cada tarefa é o `falso` dela.
 
 ## Na API: como um pacote de domínio dispara uma tarefa

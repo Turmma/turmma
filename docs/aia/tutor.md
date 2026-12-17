@@ -492,7 +492,7 @@ deles (1.7). As duas origens são independentes, e a função só volta com as d
 turno que já roda termina no prazo dele (RF8). A meta, da decisão de suspender em todas à primeira recusa, é de até 1 minuto, e o ensaio que a mede
 é **[Joaquim]**, antes do primeiro aluno real (`docs/runbook.md`).
 
-**Como a escola sabe.** O aluno vê o Tutor como indisponível, com texto simples e sem mensagem de erro. O texto de hoje diz que "a coordenação pausou" o Tutor, o que é falso quando foi a Turmma: a tarefa 7.0 de agentes o troca por "suspenso nesta escola", sem dizer quem. O professor da turma
+**Como a escola sabe.** O aluno vê o Tutor como indisponível, com texto simples e sem mensagem de erro. O título diz "O Tutor está suspenso." e o texto, "Ele está suspenso nesta escola por enquanto", sem dizer quem suspendeu (a coordenação ou a Turmma; agentes, 7.0, com a guarda `tools/guardas/suspensao-sem-autor.test.ts`). O professor da turma
 continua vendo as conversas e o uso. A auditoria da escola registra a suspensão e a retomada, com a Turmma como autora quando é dela, sem o apelido do
 operador, e a Governança mostra a função suspensa; a partir da tarefa 5.0 de agentes (RF11), com "suspensa pela Turmma", data e motivo, sem botão de
 retomar essa.

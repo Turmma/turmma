@@ -82,14 +82,14 @@ export const AVISO_DA_APROVACAO_RECUSADA_POR_SUSPENSAO = `A função foi suspens
  * nada por ela. A versão adaptada e a correção de objetiva só se rejeitam enquanto durar a suspensão (AIA da adaptação e da correção, 1.7). Sem data: o contrato não diz
  * desde quando. A entrega já decidida não diz nada: ela não espera mais ninguém.
  *
- * O texto da correção ainda diz "a coordenação suspendeu" e é da 7.0, que o troca pelo da escola; o da adaptação já é o da escola. O último ramo (a função que nenhuma entrega
+ * Nenhum texto diz quem suspendeu (a coordenação ou a Turmma), e a guarda `suspensao-sem-autor` o confere. O último ramo (a função que nenhuma entrega
  * de hoje tem) mantém "continua esperando a sua decisão", que para ela é verdade: só a adaptação e a correção têm regra de suspensão sobre a decisão.
  */
 export function avisoDaFuncaoSuspensa(entrega: Pick<Entrega, 'estado' | 'funcao'>, suspensa: boolean): string | undefined {
   if (!suspensa || entrega.estado !== 'pendente') return undefined
   if (entrega.funcao === 'adaptacao') return AVISO_DA_ADAPTACAO_SUSPENSA
   const decisao = entrega.funcao === 'correcao_de_objetiva' ? 'Esta correção, por ora, só pode ser rejeitada.' : 'Esta entrega continua esperando a sua decisão.'
-  return `A coordenação suspendeu a função "${FUNCOES[entrega.funcao].nome}" nesta escola: o Assistente não prepara outra enquanto isso. ${decisao}`
+  return `A função "${FUNCOES[entrega.funcao].nome}" está suspensa nesta escola: o Assistente não prepara outra enquanto isso. ${decisao}`
 }
 
 /**

@@ -23,7 +23,7 @@ export interface DeclaracaoDeFuncao {
   readonly agente: Agente
   readonly nome: string
   readonly autonomia: NivelDeAutonomia
-  /** Alto risco no CNE (D60): exige AIA e pode ser suspensa pela escola. */
+  /** Alto risco no CNE (D60): exige AIA e pode ser suspensa na escola, pela coordenação ou pela Turmma. */
   readonly altoRisco: boolean
   /** O que ela faz sozinha, em português comum, para a coordenação (regra 70, item 5). */
   readonly fazSozinha: string

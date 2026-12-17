@@ -129,11 +129,11 @@ test.describe('Ferramentas (D74) e o formulário', () => {
         api.suspensas.add('adaptacao')
       },
     })
-    const selo = (ferramenta: string) => page.locator(`[data-ferramenta="${ferramenta}"]`).getByText('Suspensa pela coordenação')
+    const selo = (ferramenta: string) => page.locator(`[data-ferramenta="${ferramenta}"]`).getByText('Suspensa nesta escola')
     await expect(selo('adaptacao')).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
     await expect(selo('plano_de_aula')).toHaveCount(0)
     await expect(selo('atividade_objetiva')).toHaveCount(0)
-    await expect(page.getByRole('main').getByRole('note')).toContainText('A coordenação suspendeu a Adaptação nesta escola.')
+    await expect(page.getByRole('main').getByRole('note')).toContainText('A função "Adaptação" está suspensa nesta escola.')
     // Suspensa, o cartão continua um link que abre o formulário: quem explica o resto é o formulário.
     await expect(page.locator('[data-ferramenta]').getByRole('link')).toHaveCount(4)
     expect(await horizontalOverflow(page)).toBe(0)
@@ -150,14 +150,14 @@ test.describe('Ferramentas (D74) e o formulário', () => {
     })
     await expect(page.getByText('Não foi possível conferir se alguma ferramenta está suspensa')).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
     await expect(page.locator('[data-ferramenta]').getByRole('link')).toHaveCount(4)
-    await expect(page.getByText('Suspensa pela coordenação')).toHaveCount(0)
+    await expect(page.getByText('Suspensa nesta escola', { exact: true })).toHaveCount(0)
     expect(await horizontalOverflow(page)).toBe(0)
     expect(await seriousViolations(page)).toEqual([])
 
     api.suspensas.add('adaptacao')
     api.trocar('time')
     await activate(page.getByRole('button', { name: 'Tentar de novo' }), hasTouch)
-    await expect(page.locator('[data-ferramenta="adaptacao"]').getByText('Suspensa pela coordenação')).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+    await expect(page.locator('[data-ferramenta="adaptacao"]').getByText('Suspensa nesta escola')).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
     await expect(page.getByText('Não foi possível conferir')).toHaveCount(0)
     await expect(page.locator('[data-ferramenta]').getByRole('link')).toHaveCount(4)
 
@@ -176,7 +176,7 @@ test.describe('Ferramentas (D74) e o formulário', () => {
     const segunda = await criarEquipeComSenha()
     await loadUnthrottled(page, async () => {
       await entrarPelaApi(page, primeira, '/professor/ferramentas')
-      await expect(page.locator('[data-ferramenta="adaptacao"]').getByText('Suspensa pela coordenação')).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+      await expect(page.locator('[data-ferramenta="adaptacao"]').getByText('Suspensa nesta escola')).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
     })
     await expect(page.getByText('Falta uma turma confirmada')).toHaveCount(0)
 
@@ -191,7 +191,7 @@ test.describe('Ferramentas (D74) e o formulário', () => {
     await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Ferramentas' })).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
     await expect(page.getByText('Falta uma turma confirmada')).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
     await expect(page.locator('[data-ferramenta]')).toHaveCount(4)
-    await expect(page.getByText('Suspensa pela coordenação')).toHaveCount(0)
+    await expect(page.getByText('Suspensa nesta escola', { exact: true })).toHaveCount(0)
     await expect(page.locator('[data-funcao-suspensa]')).toHaveCount(0)
   })
 
@@ -288,7 +288,7 @@ test.describe('Ferramentas (D74) e o formulário', () => {
     const { api, turmaId, disciplinaId } = await entrar(page, hasTouch, { antes: (simulada) => simulada.suspensas.add('adaptacao') })
     api.artefatos = [atividadeSintetica(turmaId, disciplinaId)]
     await irPara(page, '/professor/ferramentas/adaptacao')
-    await expect(page.getByRole('note')).toContainText('A coordenação suspendeu a Adaptação nesta escola.', { timeout: SCREEN_TIMEOUT_MS })
+    await expect(page.getByRole('note')).toContainText('A função "Adaptação" está suspensa nesta escola.', { timeout: SCREEN_TIMEOUT_MS })
     await expect(page.locator('[data-motor]')).toHaveCount(0)
     await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0)
     // "Como vai sair" continua à vista no lugar do formulário que saiu.
@@ -301,7 +301,7 @@ test.describe('Ferramentas (D74) e o formulário', () => {
     const formulario = page.locator('[data-motor="formulario"]')
     await formulario.getByLabel('Tema').fill('Introdução à estequiometria')
     await activate(formulario.getByRole('button', { name: 'Gerar plano de aula' }), hasTouch)
-    await expect(page.getByRole('note')).toContainText('A coordenação suspendeu a conversa e as ferramentas', { timeout: SCREEN_TIMEOUT_MS })
+    await expect(page.getByRole('note')).toContainText('A função "Conversa e ferramentas" está suspensa nesta escola', { timeout: SCREEN_TIMEOUT_MS })
     await expect(page.getByRole('main')).not.toContainText('FUNCAO_SUSPENSA')
   })
 })

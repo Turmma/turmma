@@ -62,8 +62,8 @@ export const ErrorCode = {
    */
   EDICAO_EM_ANDAMENTO: 'EDICAO_EM_ANDAMENTO',
   /**
-   * A coordenação suspendeu esta função da IA na escola (D60; 409): o servidor recusa executar, e o que já foi produzido
-   * continua onde estava. A resposta não diz quem suspendeu.
+   * Esta função da IA está suspensa na escola (D60; 409), pela coordenação ou pela Turmma: o servidor recusa executar, e o que já foi
+   * produzido continua onde estava. A resposta não diz quem suspendeu.
    */
   FUNCAO_SUSPENSA: 'FUNCAO_SUSPENSA',
   /** O aluno chegou ao freio diário de trocas com o Tutor (D38; 429). O número vem da configuração da escola. */

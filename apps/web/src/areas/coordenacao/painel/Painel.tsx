@@ -73,6 +73,13 @@ function Lista({ rotulo, children }: { readonly rotulo: string; readonly childre
   )
 }
 
+/** Quem retoma, pela origem das suspensões do aviso: a escola retoma a dela, em Agentes; a da Turmma, só a Turmma (agentes, RF10 e RF11). */
+function quemRetoma(daEscola: boolean, daTurmma: boolean, plural: boolean): string {
+  if (daEscola && daTurmma) return 'Em Agentes, a escola retoma a que é dela; a da Turmma, quem retoma é a Turmma.'
+  if (daTurmma) return plural ? 'Quem as retoma é a Turmma.' : 'Quem a retoma é a Turmma.'
+  return plural ? 'Em Agentes, a escola retoma cada uma.' : 'Em Agentes, a escola a retoma.'
+}
+
 /** Uma função de IA suspensa na escola: o aviso e o caminho até Agentes, onde se retoma. Sem suspensão, o bloco não existe. */
 function FuncaoSuspensa() {
   const funcoes = useQuery(semLeituraSozinha(funcoesDaGovernancaQueryOptions))
@@ -86,7 +93,10 @@ function FuncaoSuspensa() {
   // `suspensa` vale com qualquer origem (a da coordenação ou a da Turmma); `suspensao` é só a da coordenação, e o aviso sumia com a suspensão só da Turmma (agentes, 5.0).
   const suspensas = funcoes.data.agentes.flatMap((agente) => agente.funcoes).filter((funcao) => funcao.suspensa)
   if (suspensas.length === 0) return null
-  const frase = suspensas.length === 1 ? 'Ela recusa pedido novo até ser retomada.' : 'Elas recusam pedido novo até ser retomada.'
+  const plural = suspensas.length > 1
+  const daEscola = suspensas.some((funcao) => funcao.suspensao !== null)
+  const daTurmma = suspensas.some((funcao) => funcao.suspensaoPelaTurmma.length > 0)
+  const frase = `${plural ? 'Elas recusam pedido novo até serem retomadas.' : 'Ela recusa pedido novo até ser retomada.'} ${quemRetoma(daEscola, daTurmma, plural)}`
   return (
     <Alert
       tom="atencao"

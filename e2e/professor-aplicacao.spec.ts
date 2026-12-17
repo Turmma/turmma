@@ -201,7 +201,7 @@ test.describe('aplicar à turma e encerrar, no artefato (A3)', () => {
     await activate(naTurma.getByRole('button', { name: 'Encerrar a atividade' }), hasTouch)
     await activate(page.getByRole('alertdialog').getByRole('button', { name: 'Encerrar a atividade' }), hasTouch)
     const semCorrecao = naTurma.locator('[data-sem-correcao="correcao_suspensa"]')
-    await expect(semCorrecao).toContainText('a coordenação suspendeu a correção de objetiva nesta escola', { timeout: SCREEN_TIMEOUT_MS })
+    await expect(semCorrecao).toContainText('a função "Correção de objetiva" está suspensa nesta escola', { timeout: SCREEN_TIMEOUT_MS })
     await expect(naTurma.getByRole('link', { name: 'Revisar a correção' })).toHaveCount(0)
     await expect(principal(page).getByRole('alert')).toHaveCount(0)
     // O pedido de "Corrigir de novo" falha: a mensagem do catálogo fica na seção, sem o código, e a atividade continua como estava.

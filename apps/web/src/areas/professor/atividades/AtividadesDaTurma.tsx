@@ -28,7 +28,7 @@ import { PainelNoPapel } from '../prova-no-papel/PainelNoPapel'
 
 /**
  * O estado de uma atividade aplicada, como a professora o lê: aberta, ou encerrada com a correção por revisar, aprovada,
- * rejeitada, ou sem correção (ninguém abriu a atividade, ou a coordenação suspendeu a função). Sai de `estado` e da entrega do
+ * rejeitada, ou sem correção (ninguém abriu a atividade, ou a função está suspensa na escola). Sai de `estado` e da entrega do
  * lote, e de mais nada: não há número de acerto aqui, e a lista não se ordena por ele (D46, D69).
  */
 export type EstadoDaAtividade = 'aberta' | 'para_revisar' | 'aprovada' | 'rejeitada' | 'sem_correcao'

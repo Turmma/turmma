@@ -90,6 +90,13 @@ describe('o Tutor pausado é aviso que explica, e não erro', () => {
     expect(avisoDaPausa('suspenso').texto).toMatch(/não é com você/)
   })
 
+  it('a pausa da função suspensa diz que o Tutor está suspenso nesta escola e não atribui a suspensão a ninguém: a coordenação e a Turmma leem o mesmo (agentes, RF11)', () => {
+    const { titulo, texto } = avisoDaPausa('suspenso')
+    expect(titulo).toBe('O Tutor está suspenso.')
+    expect(texto).toBe('Ele está suspenso nesta escola por enquanto. Não é um erro, e não é com você. Se precisar de ajuda na atividade, chame quem dá a aula.')
+    expect(`${titulo} ${texto}`).not.toMatch(/coordena|turmma/i)
+  })
+
   it('a recusa do servidor (409 ou 429) vira o aviso do estado; a função suspensa, o aviso que explica', () => {
     expect(pausaDoErro(ErrorCode.TUTOR_PAUSADO_EM_AVALIACAO)).toBe('avaliacao')
     expect(pausaDoErro(ErrorCode.LIMITE_DIARIO_DO_TUTOR)).toBe('limite_do_dia')

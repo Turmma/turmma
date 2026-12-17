@@ -581,7 +581,7 @@ describe('as ações do painel', () => {
   })
 
   it.each([
-    ['a função segue suspensa: o lote continua no gabarito de antes, e o painel não diz que a correção foi feita', true, 'A correção continua no gabarito de antes: a coordenação suspendeu a correção de objetiva nesta escola. Quando a função voltar, peça a correção de novo.'],
+    ['a função segue suspensa: o lote continua no gabarito de antes, e o painel não diz que a correção foi feita', true, 'A correção continua no gabarito de antes: a função "Correção de objetiva" está suspensa nesta escola. Quando a função voltar, peça a correção de novo.'],
     ['a função voltou: a correção foi feita e espera a professora', false, 'Correção feita. Ela está esperando você revisar.'],
   ])('"Corrigir de novo" pelo gabarito desatualizado, quando %s', async (_nome, continua, frase) => {
     const usuario = userEvent.setup()

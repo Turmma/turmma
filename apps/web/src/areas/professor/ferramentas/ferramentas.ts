@@ -48,7 +48,7 @@ export interface FerramentaDoCatalogo {
   /** O que ela entrega, numa frase. */
   readonly descricao: string
   readonly icone: LucideIcon
-  /** A função do Assistente que executa: é por ela que a escola suspende (D60) e que a saída é assinada. */
+  /** A função do Assistente que executa: é por ela que a suspensão vale (D60) e que a saída é assinada. */
   readonly funcao: ChaveDeFuncao
 }
 

@@ -221,8 +221,8 @@ por 5 objetivas no limite de 20, e a tela recusa o que passa dizendo até quanta
 
 **A página de Ferramentas** (X3, tarefa 7.0) tem uma seção por categoria que tem ferramenta (Planejar, Preparar a aula,
 Avaliar e Corrigir, esta com a Rubrica) e um cartão por ferramenta: uma `ListItem` de 108 px no
-mínimo, com o ícone ilustrado de 48 px, o nome, o que ela entrega, por inteiro (sem limite de linhas), e, se a coordenação suspendeu a função, o
-selo "Suspensa pela coordenação" (a frase da suspensão fica no alto da página). As categorias ficam lado a lado, em 3 colunas a partir
+mínimo, com o ícone ilustrado de 48 px, o nome, o que ela entrega, por inteiro (sem limite de linhas), e, se a função está suspensa na escola, o
+selo "Suspensa nesta escola" (a frase da suspensão fica no alto da página; nenhum dos dois diz quem suspendeu). As categorias ficam lado a lado, em 3 colunas a partir
 de 1280 px, 2 a partir de 768 e 1 abaixo, e dentro de cada uma os cartões ficam um embaixo do outro: a 1366 × 768 o catálogo não rola.
 Dois avisos no alto **não tiram cartão**: a leitura do time que falhou ("Não foi possível conferir…",
 com "Tentar de novo") e a professora sem turma confirmada (leva a Turmas). Sem cartão desligado nem "em breve" no lugar do que
@@ -405,7 +405,7 @@ conversa (regra 50, item 10; D34).
 - **O piso de 3** (atencao-na-turma, RF4; D88): como a aba é projetada, 1 ou 2 alunos nunca saem em número no
   aviso e nas falas. O número exato fica no painel "Ver quem"
 - **"O que o Tutor faz sozinho, e o que você vê aqui"**, recolhido: as funções do Tutor, cada uma com o que faz
-  sozinha e o que fica com a professora, o selo de suspensa pela coordenação, o bloco "Quando o Tutor avisa
+  sozinha e o que fica com a professora, o selo "Suspensa nesta escola", o bloco "Quando o Tutor avisa
   você" (travou, pediu a resposta pronta, repetiu a dúvida) e a frase de que a conversa de um aluno não abre
   ali
 - **"Acerto por habilidade"** (lê `/evolucao`, que não traz nome nem id de aluno; atencao-na-turma, RF3 e RF4): só de
@@ -438,7 +438,7 @@ conversa (regra 50, item 10; D34).
 **Atividades** lista as atividades aplicadas à turma, uma linha por atividade, a mais nova primeiro: o ícone da
 ferramenta, o título, a situação ("N de M enviaram") e o selo do estado em texto. Os estados são Aberta,
 Correção para revisar, Correção aprovada, Correção rejeitada e Sem correção (ninguém abriu a atividade, ou a
-coordenação suspendeu a função). A atividade pode ter discursiva, e a correção dela é da professora, resposta por resposta (D55; Tela "Corrigir", §1.10). Com mais de oito linhas, o filtro "Todas ·
+função está suspensa na escola). A atividade pode ter discursiva, e a correção dela é da professora, resposta por resposta (D55; Tela "Corrigir", §1.10). Com mais de oito linhas, o filtro "Todas ·
 Abertas · Para revisar · Encerradas", que é da aba e não vai ao endereço. A ação da aba, "Aplicar uma
 atividade", leva a Criados já filtrado pela turma e pelo tipo; sem atividade, o convite mora no vazio, um só.
 
@@ -2862,6 +2862,14 @@ linha do balão, e a 1366 × 768 a página continua sem rolar, e a 360 px nada r
   suspender a Adaptação diz que a versão que espera o professor **só se rejeita** e que **a obrigação de adaptar continua sendo da escola**. O
   aviso do Painel ("Uma função de IA está suspensa nesta escola") conta qualquer origem. Sem medida nova: o selo é uma linha de texto
   do cartão da função, e a 1366 × 768 só o miolo rola, e a 360 px nada rola de lado (`e2e/agentes.spec.ts`).
+- **A suspensão que o professor e o aluno leem** (agentes, 7.0; RF11). A função da IA pode estar suspensa pela coordenação ou pela Turmma, e as telas
+  de quem usa dizem o mesmo, sem dizer de quem é: o selo é **"Suspensa nesta escola"** (a lista de funções de "O que o Assistente fez" e da Turma de
+  hoje, e o cartão da ferramenta), os avisos dizem "A função "<nome>" está suspensa nesta escola" e o que ainda se pode fazer, e a pausa do Tutor do
+  aluno diz "O Tutor está suspenso." e, no texto, "Ele está suspenso nesta escola por enquanto. Não é um erro, e não é com você." O caminho de quem fala com quem fica ("Fale com a
+  coordenação para saber quando volta"; ao aluno, "chame quem dá a aula"). A guarda `tools/guardas/suspensao-sem-autor.test.ts` reprova o texto de
+  `apps/web/src` que volte a atribuir a suspensão à coordenação. O aviso do Painel da coordenação, que lê as duas origens, diz quem retoma: com a da
+  escola, "Em Agentes, a escola a retoma."; só com a da Turmma, "Quem a retoma é a Turmma."; com as duas, "Em Agentes, a escola retoma a que é dela; a
+  da Turmma, quem retoma é a Turmma." Sem medida nova: é texto no lugar do texto de antes.
 
 **Entrada** (era 11.8): está na 11.3.
 
