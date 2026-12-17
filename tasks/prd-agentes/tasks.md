@@ -21,13 +21,13 @@
   - [x] 2.4 A cerca da `suspensao_de_funcao`
   - [x] 2.5 Testes: pedido, fila, classificação, Tutor rodando, escola criada depois, RF12 nas três origens, isolamento
 
-- [ ] **3.0 — A Operação suspende e retoma uma função numa escola, com auditoria "Turmma"**
-  - [ ] 3.1 Os contratos estritos
-  - [ ] 3.2 O módulo `operacao/funcoes` e as rotas da escola
-  - [ ] 3.3 Suspender e retomar numa transação
-  - [ ] 3.4 As ações de auditoria e `autorParaAEscola`
-  - [ ] 3.5 `docs/lgpd.md` e o `TODO.md`
-  - [ ] 3.6 Testes: as combinações com a coordenação, as corridas, os guards, o `NAO_ENCONTRADO`, isolamento
+- [x] **3.0 — A Operação suspende e retoma uma função numa escola, com auditoria "Turmma"**
+  - [x] 3.1 Os contratos estritos
+  - [x] 3.2 O módulo `operacao/funcoes` e as rotas da escola
+  - [x] 3.3 Suspender e retomar numa transação
+  - [x] 3.4 As ações de auditoria e `autorParaAEscola`
+  - [x] 3.5 `docs/lgpd.md` e o `TODO.md`
+  - [x] 3.6 Testes: as combinações com a coordenação, as corridas, os guards, o `NAO_ENCONTRADO`, isolamento
 
 - [ ] **4.0 — A Operação suspende e retoma uma função em todas as escolas, tudo ou nada**
   - [ ] 4.1 As rotas em todas

@@ -333,8 +333,28 @@ export type {
   VinculoDaCoordenacao,
 } from './estrutura/vinculo.js'
 export { euDoOperadorResponseSchema, FORMATO_OPERADOR } from './operacao/eu.js'
-export { MOTIVOS_DA_TURMMA, NOME_DO_MOTIVO_DA_TURMMA } from './operacao/funcoes.js'
-export type { MotivoDaTurmma } from './operacao/funcoes.js'
+export {
+  MOTIVOS_DA_TURMMA,
+  NOME_DO_MOTIVO_DA_TURMMA,
+  funcaoDaEscolaNaOperacaoResponseSchema,
+  funcaoDaEscolaNaOperacaoSchema,
+  funcaoDaOperacaoResponseSchema,
+  funcaoDaOperacaoSchema,
+  funcoesDaEscolaNaOperacaoResponseSchema,
+  funcoesDaOperacaoResponseSchema,
+  suspenderPelaTurmmaRequestSchema,
+  suspensaoDaCoordenacaoNaOperacaoSchema,
+  suspensaoDaTurmmaSchema,
+} from './operacao/funcoes.js'
+export type {
+  FuncaoDaEscolaNaOperacao,
+  FuncaoDaOperacao,
+  FuncoesDaEscolaNaOperacaoResponse,
+  FuncoesDaOperacaoResponse,
+  MotivoDaTurmma,
+  SuspenderPelaTurmmaRequest,
+  SuspensaoDaTurmma,
+} from './operacao/funcoes.js'
 export {
   emailConvidadoSchema,
   idDoPedidoSchema,

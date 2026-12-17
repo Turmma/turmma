@@ -165,6 +165,26 @@ describe('contratos de saída: nenhuma resposta traz credencial, segredo ou iden
     expect(camposDoEsquema(shared.gravarPlanilhaResponseSchema)).toEqual(['id'])
   })
 
+  it('agentes 3.1: as funções de uma escola, na Operação, trazem o apelido só da Turmma e nada de quem suspendeu pela coordenação, e a varredura as enxerga', () => {
+    const nomes = esquemasDeResposta.map(([nome]) => nome)
+    expect(nomes).toEqual(expect.arrayContaining(['funcoesDaEscolaNaOperacaoResponseSchema', 'funcoesDaOperacaoResponseSchema']))
+    const suspensao = ['suspensaEm', 'motivo', 'suspensaPor']
+    expect(camposDoEsquema(shared.funcoesDaEscolaNaOperacaoResponseSchema)).toEqual([
+      'funcoes',
+      'funcoes[].chave',
+      'funcoes[].nome',
+      'funcoes[].emTodas',
+      ...suspensao.map((campo) => `funcoes[].emTodas.${campo}`),
+      // A da escola reusa o esquema da em todas, e a varredura não o repete.
+      'funcoes[].naEscola',
+      'funcoes[].pelaCoordenacao',
+      'funcoes[].pelaCoordenacao.suspensaEm',
+      'funcoes[].pelaCoordenacao.motivo',
+    ])
+    expect(camposDoEsquema(shared.funcoesDaEscolaNaOperacaoResponseSchema).filter((campo) => campo.startsWith('funcoes[].pelaCoordenacao') && /suspensaPor|usuario|autor/iu.test(campo))).toEqual([])
+    expect(camposDoEsquema(shared.funcoesDaOperacaoResponseSchema)).toEqual(['funcoes', 'funcoes[].chave', 'funcoes[].nome', 'funcoes[].emTodas', ...suspensao.map((campo) => `funcoes[].emTodas.${campo}`)])
+  })
+
   it('camada-ia 5.0: `GET /v1/operacao/uso` traz o grupo `ia` só com número, e `GET …/escolas/:id/uso-ia` os 12 meses sem pessoa, função, modelo, aviso nem teto', () => {
     const nomes = esquemasDeResposta.map(([nome]) => nome)
     expect(nomes).toEqual(expect.arrayContaining(['usoDoPainelResponseSchema', 'usoDeIaDaEscolaDoPainelResponseSchema']))

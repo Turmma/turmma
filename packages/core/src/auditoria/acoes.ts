@@ -35,6 +35,7 @@ import {
   VERSOES_MINIMAS_DA_PROVA_NO_PAPEL,
   MOTIVOS_DE_DESTAQUE,
   MOTIVOS_DE_ENCERRAMENTO_PELA_COORDENACAO,
+  MOTIVOS_DA_TURMMA,
   MOTIVOS_DE_SUSPENSAO,
   ORIGENS_DA_RETENCAO,
   ORIGENS_DE_VINCULO,
@@ -970,6 +971,24 @@ export const ACOES_DE_AUDITORIA = {
   'funcao.retomada': {
     entidade: 'suspensao_de_funcao',
     antes: z.strictObject({ funcao: z.enum(CHAVES_DE_FUNCAO), suspensaEm: z.iso.datetime() }),
+    depois: z.strictObject({ retomadaEm: z.iso.datetime() }),
+    finalidade: null,
+  },
+  /**
+   * A Turmma suspendeu uma função de IA (agentes, 3.0 e 4.0; D60, D76; regra 20, item 10): gravada **sempre com `autor_operador`** (o apelido da equipe), e a escola a lê como "Turmma", nunca com o apelido
+   * (`autorParaAEscola`). `entidadeId` é a suspensão (`suspensao_pela_turmma`); `depois` leva a função, o motivo de lista fechada e se a suspensão vale em todas as escolas. Numa escola, uma linha na escola; em todas (4.0), uma
+   * por escola existente e a global, sem escola, que o dossiê distingue pela `entidade`. A suspensão que já existia, e o segundo clique, não gravam esta ação.
+   */
+  'funcao.suspensa_pela_turmma': {
+    entidade: 'suspensao_pela_turmma',
+    antes: null,
+    depois: z.strictObject({ funcao: z.enum(CHAVES_DE_FUNCAO), motivo: z.enum(MOTIVOS_DA_TURMMA), emTodas: z.boolean() }),
+    finalidade: null,
+  },
+  /** A Turmma retomou a função que ela suspendeu (agentes, 3.0 e 4.0): a mesma entidade e o mesmo autor da suspensa. Só grava quando uma linha vigente foi fechada. A suspensão da coordenação segue, e nenhuma retoma a outra (RF10). */
+  'funcao.retomada_pela_turmma': {
+    entidade: 'suspensao_pela_turmma',
+    antes: z.strictObject({ funcao: z.enum(CHAVES_DE_FUNCAO), suspensaEm: z.iso.datetime(), emTodas: z.boolean() }),
     depois: z.strictObject({ retomadaEm: z.iso.datetime() }),
     finalidade: null,
   },

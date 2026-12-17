@@ -58,6 +58,8 @@ suspensao_pela_turmma
 `contracts.test.ts`; nenhum leva `suspensa_por` da coordenação. Escola que não existe, chave fora do catálogo e retomar o que
 não está suspenso respondem o mesmo `NAO_ENCONTRADO` (regra 10, item 6). Guard, segundo fator e taxa: os do painel.
 
+Agentes, 3.0 (resolvido na implementação): `GET …/escolas/:id/funcoes` responde `{ funcoes: [...] }` (`funcoesDaEscolaNaOperacaoResponseSchema`), como as outras listas da Operação (`itens`, `meses`), e os dois `POST` respondem `200` com a função, como no `GET` (`funcaoDaEscolaNaOperacaoResponseSchema`). Suspender o que a Turmma já suspendeu na escola devolve a função como está, sem segunda linha e sem segunda auditoria; retomar sem linha vigente da Turmma **nesta escola** é `NAO_ENCONTRADO`, também quando só há a da coordenação ou só a "em todas" (a "em todas" é da 4.0). A escola que não existe é conferida por `EscolaDoCaminhoRepository` (`existe`), uma classe própria, porque a cerca do `PainelRepository` é de três métodos. O log leva só `operacao.funcao.suspensa` e `operacao.funcao.retomada` com os ids do contexto, porque o logger do Nest só emite o nome do evento: a função e o motivo estão na auditoria. `retomar` grava `retomada_em` como `greatest(now(), suspensa_em)`, para o relógio de uma transação que começou antes de a suspensão confirmar não violar o check. `autorDaSessao` e `naEscola` passaram do `painel.service.ts` para `escrita-do-operador.ts`, onde `noContextoDaEscola` roda o trabalho no contexto da escola do caminho.
+
 ## 5. Fluxo
 
 **Limite.**
@@ -116,7 +118,7 @@ justificativa "painel do operador", como o `PainelRepository`.
 | Item | Resposta |
 |---|---|
 | Campos novos | o apelido em `suspensa_por` e `retomada_por` (finalidade: quem desligou a função; retenção: vigência + 5 anos, como a auditoria da operação). Linha nova em `docs/lgpd.md`, e a do operador na auditoria (`:114`) passa a dizer que o apelido não sai para a escola (feito na 1.0: a retenção da linha global é a mesma, vigência + 5 anos contados da retomada, e a linha do operador passou a dizer que a escola lê "Turmma") |
-| Log | ids, tarefa, função, código: `ia.execucao.no_limite`, `ia.gasto.leitura_falhou`, `operacao.funcao.suspensa` |
+| Log | ids, tarefa, código: `ia.execucao.no_limite`, `ia.gasto.leitura_falhou`, `operacao.funcao.suspensa`, `operacao.funcao.retomada` (só o evento e os ids do contexto; a função e o motivo estão na auditoria) |
 | Auditoria | `funcao.suspensa_pela_turmma`, `funcao.retomada_pela_turmma`, com `autor_operador`; a escola lê "Turmma" (§5, Suspensão, 5) |
 | Titular, autorização e DTO | não entra no arquivo do titular; guard da operação, permissão `governanca`, §4 |
 

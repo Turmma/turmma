@@ -13,6 +13,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { AppModule } from '../src/app.module.js'
 import { OperacaoLoginRoute, OperacaoRoute } from '../src/operacao/decorators.js'
 import { OperacaoModule } from '../src/operacao/operacao.module.js'
+import { FuncoesDaOperacaoController } from '../src/operacao/funcoes/funcoes.controller.js'
+import { EscolaDoCaminhoRepository } from '../src/operacao/funcoes/escola-do-caminho.repository.js'
+import { SuspensaoPelaTurmmaRepository } from '../src/operacao/funcoes/suspensao-pela-turmma.repository.js'
 import { PainelController } from '../src/operacao/painel/painel.controller.js'
 import { OrcamentoDaRedeRepository } from '../src/operacao/painel/orcamento-da-rede.repository.js'
 import { PainelRepository } from '../src/operacao/painel/painel.repository.js'
@@ -297,10 +300,11 @@ const GRUPO_DO_INCIDENTE: GrupoDeTabelas = { exports: EXPORTS_DO_INCIDENTE, fisi
 /**
  * Agentes, tarefa 1.0 (Tech Spec, seção 3; regra 10, item 9): a suspensão pela Turmma. `suspensao_pela_turmma` tem `escola_id` **nulo** na linha "em todas as
  * escolas" (exceção da regra 10, item 1, em `docs/modelo-de-dados.md`), então a cerca é: só o `SuspensaoRepository` a lê, sem escrever e sem `@Unscoped`
- * (a escrita é do `SuspensaoPelaTurmmaRepository`, da operação, que entra na 3.0 e ganha o seu arquivo nesta lista).
+ * (a escrita é do `SuspensaoPelaTurmmaRepository`, da operação, que entrou na 3.0 e tem o seu arquivo nesta lista, o único que escreve nela).
  */
 const LEITOR_DA_SUSPENSAO_DA_TURMMA = 'packages/core/src/ia/suspensao.repository.ts'
-const QUEM_PODE_TOCAR_A_SUSPENSAO_DA_TURMMA = [LEITOR_DA_SUSPENSAO_DA_TURMMA]
+const ESCRITOR_DA_SUSPENSAO_DA_TURMMA = 'apps/api/src/operacao/funcoes/suspensao-pela-turmma.repository.ts'
+const QUEM_PODE_TOCAR_A_SUSPENSAO_DA_TURMMA = [LEITOR_DA_SUSPENSAO_DA_TURMMA, ESCRITOR_DA_SUSPENSAO_DA_TURMMA]
 const FISICOS_DA_SUSPENSAO_DA_TURMMA = new Set<string>([getTableName(nucleo.suspensaoPelaTurmma)])
 const EXPORTS_DA_SUSPENSAO_DA_TURMMA = new Set([...TABELAS_EXPORTADAS].filter(([, fisico]) => FISICOS_DA_SUSPENSAO_DA_TURMMA.has(fisico)).map(([nome]) => nome))
 const GRUPO_DA_SUSPENSAO_DA_TURMMA: GrupoDeTabelas = { exports: EXPORTS_DA_SUSPENSAO_DA_TURMMA, fisicos: FISICOS_DA_SUSPENSAO_DA_TURMMA, schema: 'suspensao-pela-turmma' }
@@ -670,6 +674,30 @@ describe('arquitetura: a suspensão pela Turmma só é lida pelo SuspensaoReposi
     for (const metodo of metodos) expect(nucleo.unscopedJustification(nucleo.SuspensaoRepository, metodo), metodo).toBeUndefined()
   })
 
+  it('a escrita é só do SuspensaoPelaTurmmaRepository: ele escreve nela e em nenhuma outra tabela, nenhum método a mais, todo método com a justificativa do painel, e só a operação o importa (agentes, tarefa 3.0)', () => {
+    const arquivos = arquivosDoRepositorio()
+    const escritor = arquivos.find((arquivo) => arquivo.caminho === ESCRITOR_DA_SUSPENSAO_DA_TURMMA)
+    expect(escritor && ESCREVE_NO_BANCO.test(semComentarios(escritor.texto))).toBe(true)
+    expect(escritor && tabelasDeForaNoRepository(escritor.texto, GRUPO_DO_LEITOR_DA_SUSPENSAO)).toEqual([])
+    // Quem escreve na tabela, fora dele e do schema: ninguém. O leitor da porta segue sem escrever (o teste de cima), e o resto da API nem a nomeia.
+    const quemEscreve = arquivos
+      .filter((arquivo) => !deTeste(arquivo.caminho) && !FORA_DA_VARREDURA.includes(arquivo.caminho))
+      .filter((arquivo) => usosDoGrupo(arquivo.texto, GRUPO_DA_SUSPENSAO_DA_TURMMA).length > 0 && ESCREVE_NO_BANCO.test(semComentarios(arquivo.texto)))
+      .map((arquivo) => arquivo.caminho)
+    expect(quemEscreve).toEqual([ESCRITOR_DA_SUSPENSAO_DA_TURMMA])
+
+    const metodos = Object.getOwnPropertyNames(SuspensaoPelaTurmmaRepository.prototype).filter((metodo) => metodo !== 'constructor')
+    expect(metodos.toSorted()).toEqual(['retomar', 'suspender', 'vigentesDaEscola'])
+    for (const metodo of metodos) expect(nucleo.unscopedJustification(SuspensaoPelaTurmmaRepository, metodo), metodo).toMatch(/^painel do operador: /)
+
+    // A conferência de que a escola do caminho existe é de uma classe só, ao lado do módulo, e não um quarto método do `PainelRepository` (a cerca dele é de três).
+    expect(Object.getOwnPropertyNames(EscolaDoCaminhoRepository.prototype).filter((metodo) => metodo !== 'constructor')).toEqual(['existe'])
+    expect(nucleo.unscopedJustification(EscolaDoCaminhoRepository, 'existe')).toMatch(/^painel do operador: /)
+
+    const importadores = arquivos.filter((arquivo) => !deTeste(arquivo.caminho) && /suspensao-pela-turmma\.repository\.js['"]/.test(arquivo.texto)).map((arquivo) => arquivo.caminho)
+    expect(importadores.toSorted()).toEqual(['apps/api/src/operacao/funcoes/funcoes.service.ts'])
+  })
+
   it('o item 1 das Regras transversais do modelo de dados nomeia a exceção: a SuspensaoPelaTurmma, com escola nula na linha "em todas"', () => {
     const item = excecoesDoDocumento(readFileSync(join(RAIZ, DOC_MODELO), 'utf8'))
     expect(item).toContain('`SuspensaoPelaTurmma`')
@@ -899,10 +927,10 @@ describe('arquitetura: os marcadores da operação só na pasta da operação (C
 describe('arquitetura: a rota @RotaDeOperacao tem a GuardaDeOperador no handler resolvido (C41)', () => {
   it('toda rota @RotaDeOperacao registrada tem a guarda', () => {
     const rotas = rotasDaApi().filter((rota) => rota.marcador === 'rota')
-    // I3 (A0b): a varredura enxerga exatamente o `/eu` e as onze rotas do painel (as oito da A0b, as duas `PUT` do orçamento de IA e o `GET …/uso-ia`), nem uma a mais, nem uma a menos.
+    // I3 (A0b): a varredura enxerga exatamente o `/eu` e as catorze rotas do painel (as oito da A0b, as duas `PUT` do orçamento de IA, o `GET …/uso-ia` e as três de `…/funcoes`), nem uma a mais, nem uma a menos.
     expect(rotas.map(nomeDaRota).toSorted()).toEqual(ROTAS_COM_SESSAO_DE_OPERADOR)
-    expect(rotasDe([PainelController]).map(nomeDaRota).toSorted()).toEqual(ROTAS_DO_PAINEL.toSorted())
-    expect(ROTAS_DO_PAINEL).toHaveLength(11)
+    expect(rotasDe([PainelController, FuncoesDaOperacaoController]).map(nomeDaRota).toSorted()).toEqual(ROTAS_DO_PAINEL.toSorted())
+    expect(ROTAS_DO_PAINEL).toHaveLength(14)
     expect(rotasDeOperacaoSemGuarda(rotas)).toEqual([])
   })
 

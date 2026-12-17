@@ -48,23 +48,10 @@ import {
 import { Logger } from '@nestjs/common'
 import { randomUUID } from 'node:crypto'
 import { createEscola, createRede } from '../escola/escola.js'
-import { type AuthorCheck, createConviteDeCoordenador, refazerConviteDaCoordenacao, revogarConvitePeloOperador } from '../../sessao/index.js'
-import { OperadorRepository } from '../operador/operador.repository.js'
+import { createConviteDeCoordenador, refazerConviteDaCoordenacao, revogarConvitePeloOperador } from '../../sessao/index.js'
+import { autorDaSessao, naEscola } from '../escrita-do-operador.js'
 import { OrcamentoDaRedeRepository } from './orcamento-da-rede.repository.js'
 import { PainelRepository, type IaLidaNoPainel, type ReferenciaDoUso } from './painel.repository.js'
-
-/**
- * O autor das escritas do painel: o operador da sessão, conferido dentro da transação da escrita (Tech Spec da A0b,
- * seção 7c, "Autor ativo"). Desativado entre a guarda e aqui, ou enquanto a escrita esperava a linha dele: a sessão
- * acabou de terminar, e nada é gravado. O corpo do pedido nunca chega aqui.
- */
-function autorDaSessao(operadorId: string): AuthorCheck {
-  return async (tx) => {
-    const apelido = await OperadorRepository.autorAtivoNaTransacao(tx, { operadorId })
-    if (apelido === undefined) throw new DomainException(ErrorCode.SESSAO_ENCERRADA)
-    return apelido
-  }
-}
 
 /**
  * O período do uso lido no instante `agora`: o último dia fechado, que é o dia civil de São Paulo anterior ao de hoje
@@ -107,11 +94,6 @@ function auditado(definido: OrcamentoDefinido): { valorPorAlunoMicros: number | 
 }
 
 const registro = new AuditoriaRecorder()
-
-/** Roda `logar` com a escola no contexto, além dos ids da requisição: a linha de log leva só ids (regra 20, item 9). */
-function naEscola(escolaId: string, logar: () => void): void {
-  runInContext({ ...(currentContext() ?? { requisicaoId: randomUUID() }), escolaId }, logar)
-}
 
 /**
  * O painel da operação (A0b, D76): o operador cria rede e escola pelos mesmos casos de uso do `ops:escola`, com o id
