@@ -1,16 +1,25 @@
 # Estado da execução — agentes
 
 ## Agora
-- **Espero:** linha 1: o `RELATÓRIO` do `Implementador` da correção `2026-12-16-linhas-da-conta-em-eu-descem` (P1 da retro da F6f; desenho do `Arquiteto 2` em `/mnt/turmma/home/Documents/git/Educa.ia/.processo/ordens/desenho-de-eu.md`), partida 16/12 ~19:00, 1ª tentativa; portão cortado pelo modo jogo às 19:55, `PEDIDO de retomada` às 22:38. Linha 2: o `RELATÓRIO` do `Implementador 2` da tarefa 2.0 (grande), partida 16/12 23:57, 1ª tentativa. Linha 3 (aberta 16/12 23:57, `spec/agentes--l3`): o `RELATÓRIO` do `Implementador 3` da tarefa 8.0 (grande), partida 16/12 23:57, 1ª tentativa
-- **Devo ainda:** depois do encontro de Eu, na linha 1: correção do item 5 do `pedagogia-reviewer` (`.claude/agents/pedagogia-reviewer.md:19-20` pede avaliar justificativa de nota de discursiva, contra D55 e regra 70 item 2a; trocar por critério sobre rubrica), com `conformidade-reviewer` na linha (recomendação do conformidade na `0fcc1508`). A M1 da retro espera a F7
-- **Base:** `spec/agentes` em `bf52454e`
+- **Espero:** linha 1: o `RELATÓRIO` do `Implementador` da correção `2026-12-17-pedagogia-reviewer-e-a-discursiva` (item 5 do `pedagogia-reviewer` contra D55), partida 17/12, 1ª tentativa. Linha 2: o `RELATÓRIO` do `Implementador 2` da tarefa 2.0 (grande), partida 16/12 23:57, 1ª tentativa. Linha 3 (aberta 16/12 23:57, `spec/agentes--l3`): o `RELATÓRIO` do `Implementador 3` da tarefa 8.0 (grande), partida 16/12 23:57, 1ª tentativa
+- **Devo ainda:** a M1 da retro espera a F7. A resposta do Joaquim sobre as duas linhas do `TODO.md` de Eu (abaixo)
+- **Base:** `spec/agentes` em `ad085d10`
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
 |---|---|---|---|---|
 | 1.0 | `77a5581d` | Sonnet 5.5 | 3 (revisor-geral); os outros 2 | linha 2; `Para o Joaquim:` sem parada (ver "O que decidi sem perguntar") |
+| correção `2026-12-16-linhas-da-conta-em-eu-descem` | `4a884973` | Sonnet 5.5 | frontend, tenancy, privacy, conformidade, infra 1; test-engineer e revisor-geral 2 | linha 1; encontro 17/12, spec em `ad085d10`; esteira verde em `bf52454`; `Para o Joaquim:` abriu parada (abaixo) |
 
 ## Esperando o Joaquim
+## 17/12 — F11, correção `2026-12-16-linhas-da-conta-em-eu-descem` (`4a884973`)
+Decisão: as duas linhas do `TODO.md` com dono Joaquim ficam para a próxima tarefa que mexer em Eu, ou viram correção agora?
+Contexto: `TODO.md:5980` (nome da escola cortado com reticências na linha de apoio de Eu, a 360 px e a partir de 1024 px, e mais cedo com letra ampliada); `TODO.md:5983` (sem e2e entre 768 e 1023 px). Custo já dito no desenho do `Arquiteto 2`: a 360 px "Como estou indo" começa abaixo das quatro linhas.
+Opções: deixar no `TODO.md`, com o momento "próxima tarefa que mexer em Eu" | correção na linha 1 depois da do `pedagogia-reviewer`
+Recomendo: deixar no `TODO.md`; nenhuma toca as regras 10, 20 ou 70, e as duas pertencem à próxima tarefa que abrir a tela.
+Segue sem esperar: a correção do `pedagogia-reviewer` na linha 1 (não mexe em Eu) e as tarefas 2.0 e 8.0 nas linhas 2 e 3 (não tocam a tela do aluno).
+
+
 - 16/12 12:45, a retro da F6f: o `Arquiteto 2` espera "aprovo" ou os números recusados de M1, M2, M3 e P1, no terminal dele. Segura o `criar-tasks` da F11. Respondida: "aprovo" (A1–A7, M1, M2, M3, P1), retro em `508a6725` na `develop`.
 
 ## O que falhou
