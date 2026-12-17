@@ -1,9 +1,9 @@
 # Estado da execução — agentes
 
 ## Agora
-- **Espero:** linha 1: o `RELATÓRIO` do `Implementador` da tarefa 7.0 (grande), partida 17/12 ~07:10, 1ª tentativa. Linha 2: o `RELATÓRIO` do `Implementador 2` da correção `2026-12-17-retomada-da-turmma-sem-aviso` (triagem do `Arquiteto` em `.processo/ordens/divergencia-5.0-retomada-da-turmma.md`), partida 17/12 ~07:40, 1ª tentativa. Linha 3: ociosa (o quadro não dá partida com a 7.0 em curso)
+- **Espero:** linha 1: o `RELATÓRIO` do `Implementador` da tarefa 7.0 (grande), partida 17/12 ~07:10, 1ª tentativa; cortada pelo modo jogo às ~08:20 no portão; `PEDIDO de retomada` na volta, na sessão retomada. Linha 2: ociosa. Linha 3: ociosa (o quadro não dá partida com a 7.0 em curso: 9.0 e 12.0 não correm junto com ela)
 - **Devo ainda:** a M1 da retro espera a F7. Para o `PEDIDO` da 12.0: da 5.0 (`5_task.md:321`), o caso "a Turmma retoma" retoma por `update` no banco; a 12.0 prova a retomada pela tela, e o Validador o RF11 de ponta a ponta (também as fotos de "em todas" e das duas origens juntas, `5_task.md:314`). As quatro respostas do Joaquim (abaixo)
-- **Base:** `spec/agentes` em `dc1f2c2f`; esteira verde em `1ef5e02` (execução 50011390668)
+- **Base:** `spec/agentes` em `bd2ebd33`; esteira verde em `dc1f2c2` (execução 50027252432)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -19,6 +19,7 @@
 | 13.0 | `4a2acdb6` | Sonnet 5.5 | conformidade 1; test-engineer e revisor-geral 2 | linha 2; encontro 17/12, spec em `1ef5e028`; `Para o Joaquim:` abriu parada (abaixo) |
 | 14.0 | `c8536e1e` | Sonnet 5.5 | 2 (todos os seis) | linha 2; encontro 17/12, spec em `eb9ca527`; `Para o Joaquim:` com o ensaio (abaixo) |
 | 5.0 | `4f2ead05` | Sonnet 5.5 | test-engineer e revisor-geral 2; os outros 1 | linha 1; encontro 17/12, spec em `dc1f2c2f`; divergência do "avisa a escola" em triagem; editou o `5_task.md` com Python e `sed -i` antes da seção "Revisões" existir (para a retro) |
+| correção `2026-12-17-retomada-da-turmma-sem-aviso` | `6bbc96d6` | Sonnet 5.5 | test-engineer e revisor-geral 3; os outros 2 | linha 2; encontro 17/12, spec em `bd2ebd33`; e2e 3x passou antes da última troca de palavra, o portão depois |
 
 ## Esperando o Joaquim
 ## 17/12 — F11, correção `2026-12-16-linhas-da-conta-em-eu-descem` (`4a884973`)
