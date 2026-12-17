@@ -913,11 +913,10 @@ uma linha de Eu, e o "Sair" fica à vista na casca em todo lugar e também é um
   o aluno que teve a folha lida vê **"Seu resultado"** como o da prova online corrigida: o diagnóstico de hoje, por habilidade e questão por questão, **na posição do caderno dele** (a numeração original não aparece); o cartão
   do alto diz **"Prova no papel · 24/11"** no lugar de "Você respondeu" e "Enviada em" e, quando a prova tem discursiva, soma a contagem ao próprio título (**"Prova no papel · 24/11 · 2 discursivas"**, **"… · 1 redação"**; assistente-e-papel-na-discursiva, 13.0), sem linha nova e nunca "0 de 0"; e a questão que a professora anulou diz **"Anulada (conta como erro)"**, nunca "Ficou em branco" (o branco continua dizendo isso). O aluno
   que ficou sem folha lida segue em "Prova no papel · 24/11", sem resultado. A tela não fala em nota nem em versão, e nenhum `comecar` sai: a rota recusa no papel, e só a prova online que ainda não começou o chama
-- **Eu** é **"Como estou indo"**, só do próprio aluno: uma linha por tarefa de correção aprovada,
+- **Eu** tem as linhas da conta no alto — **Privacidade** ("Meus dados", do F3), **Ajustes** (aparência e tamanho da letra), **Rever a introdução** e **Sair** —, a seção **Conta da escola** (F2c, tarefa 15.0), só quando a escola
+  liberou o Google ou a Microsoft, com o botão que liga a conta da escola, e **"Como estou indo"**, só do próprio aluno: uma linha por tarefa de correção aprovada,
   com "N de M certas" e as habilidades a rever (a questão sem habilidade da BNCC conta no "N de M", e **não ganha linha** em
-  "Para rever": a API só manda habilidade com código, D66; classificacao-bncc, 12.0); as linhas **Privacidade** ("Meus dados", do F3),
-  **Ajustes** (aparência e tamanho da letra), **Rever a introdução** e **Sair**; a seção **Conta da escola** (F2c, tarefa 15.0), só quando a escola liberou o Google ou a
-  Microsoft, com o botão que liga a conta da escola; e, com o F9, **o que o Tutor lembra**: tudo que o aluno já fez no sistema —
+  "Para rever": a API só manda habilidade com código, D66; classificacao-bncc, 12.0); e, com o F9, **o que o Tutor lembra**: tudo que o aluno já fez no sistema —
   atividades, trabalhos, avaliações e sessões (D66) —, que ele consegue ver e contestar. Toma o
   lugar de "Minha turma"
 - **Avisar um adulto** é o caminho para avisar sobre algo errado no sistema: o canal de notificação
@@ -2778,13 +2777,14 @@ seção 1.3, a fila.
   "Fechar" e o Esc saem num toque. Depois, no lugar do botão, uma frase por `situacao` (na recusada, com a justificativa), anunciada e com o foco. "Você já contestou esta questão. A resposta aparece aqui." e o prazo
   estourado ou a conexão que cai ("Não sabemos se foi salvo. Confira abaixo antes de tentar de novo.") fecham a folha e releem o resultado; "Muitas contestações em pouco tempo. Espere um minuto e tente de novo." fica
   na folha, no rodapé fixo, acima dos botões: no fim do miolo que rola ele nascia abaixo da dobra a 360 px. A situação da contestação vem num bloco da família `info`, separado da explicação. A questão cujo gabarito um professor corrigiu diz quando foi corrigida, contestada ou não. Em "Como estou indo": "Achou uma questão corrigida errado? Conteste no resultado da atividade."
-- **Eu** (X4, 2.0, 7.0 e 8.0): a turma, a série e a escola na linha de apoio do título, sem cartão; o carregando
-  fica na própria linha de apoio, que abaixo de 768 px já ocupa duas linhas, para as linhas da conta não subirem quando a turma chega (um toque já
-  dado cairia na linha vizinha; turma de mais de duas linhas ainda as desce um pouco); os avisos de erro e "sem turma" logo abaixo do título; "Como estou indo" e as quatro linhas da conta (Privacidade, Ajustes,
-  Rever a introdução, Sair) em duas colunas e em grade 2 × 2 a partir de 1024 px, numa coluna abaixo. As linhas existem
-  em todo estado: o "Sair" nunca depende da leitura da turma (D59). "Ajustes" abre um diálogo com a aparência e o tamanho
-  da letra, que só grava ao escolher. Cabe em 1366 × 768 com duas tarefas corrigidas
-- **Conta da escola em Eu** (F2c, 15.0; RF14): entre "Como estou indo" e as linhas, só se a escola liberou um provedor (sem ele, a seção não existe, e a espera pela
+- **Eu** (X4, 2.0, 7.0 e 8.0; ordem refeita na correção `2026-12-16-linhas-da-conta-em-eu-descem`): a ordem é uma só em toda largura (D72): o título com a linha de apoio, as quatro linhas da conta (Privacidade, Ajustes,
+  Rever a introdução, Sair), a Conta da escola, o aviso da turma e "Como estou indo". **As linhas da conta ficam no alto e não se movem quando o resto de Eu chega: nada que depende de leitura fica acima delas** (um toque já
+  dado cairia na linha vizinha, e sair nunca depende de leitura, D59). As linhas ficam em grade 2 × 2 a partir de 1024 px, numa coluna abaixo. A turma, a série e a escola vão na linha de apoio do título, sem cartão, e **a linha tem
+  altura presa**: exatamente duas linhas abaixo de 1024 px e uma a partir dele, com reticências (o corte é só visual; o texto inteiro fica no DOM e o leitor de tela o lê inteiro). Ela existe em todo estado: "Carregando a sua turma…",
+  com dado, e, no erro e no aluno sem turma, vazia e escondida do leitor de tela, guardando o espaço (quem fala é o aviso). Os avisos de erro (com "Tentar de novo") e de "sem turma" ficam **abaixo das linhas**, e "Como estou indo" vem
+  por último, com os quatro estados dele. As linhas existem em todo estado. "Ajustes" abre um diálogo com a aparência e o tamanho
+  da letra, que só grava ao escolher. Cabe em 1366 × 768 com duas tarefas corrigidas. No celular a 360 px, "Como estou indo" começa abaixo das quatro linhas: o título dele ainda aparece na primeira dobra de 360 × 640, e as tarefas rolam
+- **Conta da escola em Eu** (F2c, 15.0; RF14): logo abaixo das linhas da conta, só se a escola liberou um provedor (sem ele, a seção não existe, e a espera pela
   leitura dos provedores não mostra nada). Um cartão com o título "Conta da escola", uma frase ("Ligue a conta da escola e entre por ela, sem digitar a matrícula.") e o botão (ao lado do título e da frase a partir de 1024 px, embaixo deles abaixo disso; o aviso da volta fica embaixo da frase, na coluna dela; na volta do provedor, a frase sai e o aviso toma o lugar dela)
   secundário **"Ligar a conta da escola"** (com os dois provedores, um botão por provedor, "Ligar a conta Google da escola"), de 44 px. O botão é navegação ao provedor e fica
   ocupado ("Ligando…") até o navegador sair; voltar pelo botão do navegador o desocupa. A volta traz o resultado em `?ligacao=`, que a tela lê e tira da barra: "Conta da escola
