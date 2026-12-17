@@ -76,7 +76,7 @@ persona: por isso a autonomia (D9) e a suspensão (D60) são declaradas por fun�
 | **Assistente · seu dia e sua semana** | todo dia letivo, de manhã; e "preparar a semana", ligado pelo professor para uma turma | **Organiza o que já existe, sem gerar conteúdo.** Abre o dia e a semana com aulas, avaliações, pendências e entregas em atraso que já estão na grade e nas avaliações: é barato, e é o que garante que o feed nunca apareça vazio. **Plano de aula e sequência didática, só sob pedido**; plano que ninguém pediu não é gerado. Depende da grade (F2) e do calendário (F8) | não |
 | **Assistente · correção de objetiva** | fim da atividade ou da avaliação | **Faz e avisa; a nota espera você.** Corrige objetivas, monta o diagnóstico por habilidade e o relatório por questão, e a entrega nasce pendente. **Em discursiva e redação não faz nada sobre o texto do aluno**: nem correção, nem nota, nem conceito, nem devolutiva rascunho, nem pré-correção para o professor ver (D55). Nelas organiza o lote, confere a entrega e prepara a correção cega. Quando a nota oficial existir, propõe a nota das objetivas, que só passa a existir com a validação registrada do professor (D56) | **sim**: correção de objetiva e diagnóstico por habilidade |
 | **Assistente · adaptação** | avaliação ou atividade criada para turma com aluno que tem adaptação registrada; material didático, quando o professor pede | **Prepara e espera você aprovar.** Propõe a versão adaptada da prova ou da atividade — linguagem direta para o aluno surdo, resposta escrita no lugar da oral, fonte ampliada, tempo extra, enunciado mais fácil. Recebe o **tipo de adaptação**, nunca a condição do aluno nem texto livre sobre ele (D35, D67). O aluno só recebe depois da aprovação | **sim** |
-| **Assistente · classificação do material** | à noite, fora do horário letivo, para o material que ficou pronto (a rotina chega nas tarefas 4.0 e 5.0 da classificacao-bncc) | **Faz e registra; a coordenação corrige, e a correção vence.** Classifica cada capítulo ou bloco de páginas do material pela BNCC, só entre as habilidades candidatas do recorte da disciplina, e "nenhuma" vale. Nada chega ao aluno por ela: a habilidade de cada questão só vale quando o professor confere e aplica a atividade. A coordenação a suspende por escola. Detalhe na AIA, `docs/aia/diagnostico-por-habilidade.md`, seção 1.10 | **sim** |
+| **Assistente · classificação do material** | à noite, fora do horário letivo, para o material que ficou pronto (a rotina chega nas tarefas 4.0 e 5.0 da classificacao-bncc) | **Faz e registra; a coordenação corrige, e a correção vence.** Classifica cada capítulo ou bloco de páginas do material pela BNCC, só entre as habilidades candidatas do recorte da disciplina, e "nenhuma" vale. Nada chega ao aluno por ela: a habilidade de cada questão só vale quando o professor confere e aplica a atividade. A coordenação a suspende por escola, e a Turmma também (abaixo). Detalhe na AIA, `docs/aia/diagnostico-por-habilidade.md`, seção 1.10 | **sim** |
 | **Tutor · com o aluno** | o aluno pergunta | **Responde em tempo real, supervisionado, sem aprovação prévia por resposta** (D47). Detalhe abaixo | **sim** |
 | **Tutor · sinais para o professor** | por evento, e em resumo diário | **Avisa o professor da turma**, na aba Hoje da turma, na voz dele, em soma e sem nome, e por aluno no painel "O que o Tutor viu", dentro da aba: quem travou e onde, quem errou muito, quem pediu resposta pronta, qual a principal dificuldade, qual dúvida se repetiu. Aluno nomeado só para o professor da turma (D34) | **sim**: sinais e alertas sobre aluno |
 | **Analista · resumo e alerta** | toda segunda de manhã, e por evento que passa do limiar | **Faz e avisa, em agregado.** Detalhe abaixo | **sim**: alertas sobre aluno (na AIA de sinais e alertas) |
@@ -108,7 +108,8 @@ entidade própria, `FuncaoAgente → agente*, chave*, nome*, autonomia*, altoRis
 Assistente; e a suspensão vira registro próprio (`escola*, funcao*, suspensaPor*, em*, motivo`),
 com auditoria. **Entregue na migration 0022 e em `docs/mvp-contratos.md`**, com a função como
 catálogo em código (`FUNCOES`, `packages/shared/src/time/funcoes.ts`) em vez de tabela, e a
-suspensão na tabela `suspensao_de_funcao` (`docs/modelo-de-dados.md`).
+suspensão da coordenação na tabela `suspensao_de_funcao` (`docs/modelo-de-dados.md`). A da Turmma
+mora em tabela própria, `suspensao_pela_turmma` (migration `0079`, agentes 1.0).
 
 ### Detalhes que já estão decididos
 
@@ -191,6 +192,26 @@ desligar **a função** numa escola, quem decide e o que acontece com o que ela 
 suspensão é por função (D60, revista em 23/09/2026): a escola desliga a correção automática sem
 desligar o chat do professor. A AIA é revista quando o modelo ou o prompt principal mudam.
 
+### A suspensão de uma função, por quem pode e em quanto tempo
+
+Duas partes suspendem uma função, cada uma pelo seu caminho, e as suspensões são **independentes**: a função só volta
+onde nenhuma vale mais (a da coordenação, a da Turmma numa escola e a da Turmma em todas), e retomar uma não retoma
+as outras (RF10).
+
+| Quem | Onde | Alcance | O que a escola vê |
+|---|---|---|---|
+| **Coordenação** | Governança, com confirmação | a escola dela | a suspensão, com quem suspendeu, quando e o motivo, e a auditoria da escola |
+| **Turmma** (Operação) | as rotas da Operação, com segundo fator e motivo de lista fechada (a aba Funções chega na tarefa 12.0) | uma escola, ou todas, inclusive a criada depois | a função suspensa na Governança e a auditoria da escola, com a Turmma como autora e sem o apelido do operador (D76) |
+
+A suspensão vale no servidor a partir do próximo pedido e da próxima execução da fila; a execução que já roda termina no
+prazo dela. Suspender nunca apaga o que pessoa aprovou, e retomar não reprocessa nada sozinho. O que a função deixou
+pendente só se rejeita (o lote da correção e a versão adaptada), e o encaminhamento de assunto delicado e o aviso de
+atenção humana do Tutor não param com suspensão nenhuma (D36). O que isso quer dizer para cada função está na seção
+"Suspensão numa escola" da AIA dela, em tabela de situação, comportamento e prova, e a guarda
+`tools/guardas/suspensao-nas-aias.test.ts` reprova a AIA de função de alto risco que a perca; o mapa de função para
+AIA está em `docs/aia/README.md`. O procedimento da Turmma para o incidente, suspender uma função em todas as escolas
+e retomar, está em `docs/runbook.md`, "Incidente: suspender uma função em todas as escolas".
+
 ## Função que dispara sozinha × ferramenta que espera pedido
 
 A **ferramenta** espera o professor pedir e produz um artefato na hora, pelo formulário ou pela
@@ -206,7 +227,7 @@ a mesma correção. O que muda é quem dispara e onde o resultado aparece.
 - Idempotente e capaz de sobreviver a reinício do worker: a fila entrega **pelo menos uma
   vez**, então o processador recebe chave de idempotência e tolera reexecução sem duplicar
   aviso nem chamada de IA paga (D49)
-- Limite de passos e de custo por execução — agente que não sabe parar queima a margem
+- Limite de passos e de custo por execução, declarado por tarefa em `packages/core/src/ia/limite-da-execucao.ts`: o gateway corta antes do passo que não cabe (`LIMITE_DA_EXECUCAO`) — agente que não sabe parar queima a margem
 - Registro completo: gatilho, entrada, saída, modelo, tokens, custo, duração, estado
 - Estados: `executado`, `aguardando aprovação`, `aprovado`, `rejeitado`
 - Notificação roteada para quem precisa saber, no canal disponível na fase atual, **dentro do

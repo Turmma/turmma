@@ -590,14 +590,38 @@ seção e suspende a função (6.4). A família ainda não tem canal no sistema 
 ### 6.4 Suspensão numa escola
 
 **O diagnóstico, a atenção, a ficha e a evolução não têm chave própria** (1.7 e 1.9; para a atenção, decisão do Joaquim de
-04/12/2026, `techspec.md` da F6e). Quem suspende é a coordenação, pela chave `correcao_de_objetiva`, com registro e
-auditoria.
+04/12/2026, `techspec.md` da F6e): suspendem com a `correcao_de_objetiva`, e a suspensão e o procedimento dela estão em
+`docs/aia/correcao-de-objetiva.md`, 6.5. **A `classificacao_do_material` tem chave própria** e é a função que o mapa de `docs/aia/README.md` põe neste
+arquivo; a tabela abaixo é dela, e a seguinte é do que a suspensão da correção deixa nas leituras do diagnóstico.
 
-| Com a correção suspensa | Comportamento | Prova |
+**Quem decide, e em quanto tempo.** A coordenação, na Governança (`POST /v1/governanca/funcoes/:chave/suspender`, com confirmação), e a Turmma, pela
+Operação, numa escola ou em todas, com motivo de lista fechada (`POST /v1/operacao/escolas/:id/funcoes/:chave/suspender` e
+`POST /v1/operacao/funcoes/:chave/suspender`). São independentes: a função só volta com as duas retomadas (RF10). Vale a partir do próximo pedido e da
+próxima execução da fila, e a que já roda termina no prazo dela (RF8). A classificação roda à noite, sem pessoa esperando: a rotina das 19h confere a
+suspensão a cada lote. A meta de até 1 minuto, da decisão de suspender em todas à primeira recusa, tem o ensaio **[Joaquim]**, antes do primeiro
+aluno real (`docs/runbook.md`).
+
+**Como a escola sabe.** A auditoria da escola registra a suspensão e a retomada (com a Turmma como autora, sem o apelido do operador, quando é dela), e a
+Governança mostra a função suspensa; a partir da tarefa 5.0 de agentes (RF11), com "suspensa pela Turmma", data e motivo, sem botão de retomar essa.
+
+**O que a função produziu.** A habilidade que a IA já gravou **não é apagada**: com a função suspensa ela deixa de valer, a geração, a troca e a
+cobertura passam a valer só pela habilidade que a coordenação corrigiu, e na retomada ela volta a valer (1.10, item 6).
+
+| Situação | Comportamento | Prova |
 |---|---|---|
-| O motivo de habilidade, a ficha e a evolução | **congelam**: leem só lote aprovado, o encerramento não cria lote e o pendente não se aprova, só se rejeita. O que já foi aprovado continua visível. A lista ainda muda com quem entra e sai da turma | `apps/api/src/atividade/atividade.int.test.ts`, "com a função de correção suspensa, a atividade encerra e nada é corrigido…"; `apps/api/src/atividade/correcao/correcao.int.test.ts`, "com a função suspensa na escola o lote pendente não se aprova…" e "o recorrigido pendente também não se aprova…" |
-| "Não enviou" | **segue**. Na aplicação encerrada, conta como entrega quem começou a prova, com a correção suspensa também | `atencao.int.test.ts`, "encerrada com o aluno no tempo e a correção de objetiva suspensa, sem lote…"; `ficha.int.test.ts`, "encerrada com o aluno no tempo e a correção de objetiva suspensa, sem lote…" |
-| "Não enviou" na aplicação aberta | conta como entrega o envio e a tentativa de **limite efetivo vencido** | **leitura do código**: `envioDaTentativa` não consulta a suspensão; o caso do limite, sem a suspensão, é `atencao.int.test.ts`, "sem extensão, o limite base vencido e o pulso fresco…" |
+| Suspensão da coordenação | a tarefa não chama o modelo (`FUNCAO_SUSPENSA`); a rotina das 19h não agenda; o pedido de classificar de novo é recusado; a geração só leva a habilidade da coordenação; a suspensão é da escola, aparece no time e não alcança a função vizinha | `apps/api/src/governanca/governanca.int.test.ts › a classificação do material se suspende e se retoma como as outras`; `packages/core/src/ia/tasks/classificar-secoes.test.ts › a função suspensa na escola não chama o modelo`; `apps/api/test/geracao-pela-secao.int.test.ts › a correção da coordenação vale na geração seguinte, e`; `apps/api/src/material/classificacao.int.test.ts › nenhuma chamada, nenhum consumo, a seção segue sem classificação e sem falha somada` |
+| Suspensão da Turmma, numa escola ou em todas | os mesmos quatro pontos de entrada recusam, sem nenhuma linha da coordenação: o pedido de reclassificar, o comando `reclassificar-escola`, a rotina das 19h e a mudança de recorte; a retomada volta a classificar; a suspensão da escola B não segura a escola A | `apps/api/test/classificacao-da-coordenacao.int.test.ts › nenhuma execução nasce, e a retomada reclassifica`; `apps/api/test/classificacao-da-coordenacao.int.test.ts › suspendendo a função, sem linha da coordenação: o comando recusa`; `apps/api/src/material/agendamento.int.test.ts › suspende a classificação, sem linha da coordenação: a rotina das 19h não agenda`; `apps/api/src/material/recorte.int.test.ts › limpam e não agendam; a retomada devolve a seção à rotina, que agenda pelo componente novo` |
+| Incidente: a Turmma suspende em todas as escolas | a classificação para em todas as escolas, também na criada depois; a habilidade já gravada segue lá, sem valer; a coordenação continua corrigindo a habilidade, e a correção vence; o procedimento, com o retomar, é o do runbook | `docs/runbook.md › Incidente: suspender uma função em todas as escolas`; `apps/api/src/material/agendamento.int.test.ts › suspende a classificação, sem linha da coordenação: a rotina das 19h não agenda`; `apps/api/test/operacao-funcoes-em-todas.int.test.ts › a escola criada pelo painel depois da global a herda` |
+| A execução da fila que a suspensão alcança antes do modelo | falha com `FUNCAO_SUSPENSA` sem chamar o modelo; a falha não soma no teto de três noites, e a seção volta na noite seguinte | `apps/api/src/material/agendamento.int.test.ts › a execução que falhou sem somar (EXECUCAO_INTERROMPIDA, FUNCAO_SUSPENSA) volta na noite seguinte` |
+| A lista da troca de habilidade | segue a mesma com a função suspensa: a troca vale pelo recorte, e quem decide a prioridade é a tela | `apps/api/test/troca-de-habilidade.int.test.ts › a lista da troca (as candidatas do recorte) é a mesma` |
+
+**O diagnóstico, a atenção, a ficha e a evolução, com a correção suspensa** (a suspensão é a de `correcao_de_objetiva`, de qualquer origem):
+
+| Situação | Comportamento | Prova |
+|---|---|---|
+| O motivo de habilidade, a ficha e a evolução | **congelam**: leem só lote aprovado, o encerramento não cria lote e o pendente não se aprova, só se rejeita. O que já foi aprovado continua visível. A lista ainda muda com quem entra e sai da turma | `apps/api/src/atividade/atividade.int.test.ts › a função de correção suspensa, a atividade encerra e nada é corrigido`; `apps/api/src/atividade/correcao/correcao.int.test.ts › a função suspensa na escola o lote pendente não se aprova, e nada é gravado`; `apps/api/src/atividade/correcao/correcao.int.test.ts › o recorrigido pendente também não se aprova` |
+| "Não enviou" | **segue**. Na aplicação encerrada, conta como entrega quem começou a prova, com a correção suspensa também | `apps/api/src/atividade/atencao/atencao.int.test.ts › o aluno no tempo e a correção de objetiva suspensa, sem lote`; `apps/api/src/atividade/atencao/ficha.int.test.ts › o aluno no tempo e a correção de objetiva suspensa, sem lote` |
+| "Não enviou" na aplicação aberta | conta como entrega o envio e a tentativa de **limite efetivo vencido** | **leitura do código**: `envioDaTentativa` não consulta a suspensão; o caso do limite, sem a suspensão, é `apps/api/src/atividade/atencao/atencao.int.test.ts › sem extensão, o limite base vencido e o pulso fresco` |
 
 Suspender `sinais_para_o_professor`, `resumo_e_alerta` ou `classificacao_do_material` não muda o que as três leituras
 mostram do que já foi corrigido (**leitura do código**: elas não consultam suspensão nenhuma). Não há como a escola desligar só "Precisam de atenção", a
@@ -629,7 +653,7 @@ apaga o que já aparece. **[pendente]** Quem comunica a escola, e como se tira d
 - **[advogado]** se a contestação de cada motivo basta para a D60 e o art. 20 (4.3); o acesso do aluno à marcação (4.2); a
   medida de equidade com adaptação (5); o contrato na descontinuidade (6.5); a base legal dos indicadores do professor e a
   retenção (1.8, itens 5 e 7).
-- **[Joaquim]** habilidade errada depois de aplicada (R1, 6.5); comparar leituras e resultado uniforme (R5, R6); "Não
+- **[Joaquim]** o ensaio da suspensão em todas as escolas, com a medida de até 1 minuto da decisão à primeira recusa (6.4; `docs/runbook.md`); habilidade errada depois de aplicada (R1, 6.5); comparar leituras e resultado uniforme (R5, R6); "Não
   enviou" na atividade não avaliativa (R8); o aluno ver o motivo (4.2); chave própria (6.4); escuta, indicadores e limites
   (5, 6.1); a escala da etapa 3; a hora da entrega decidida pelo limite efetivo, que deixa deduzir o tempo adicional (R10;
   regra 20, item 3).

@@ -479,9 +479,36 @@ real.
 
 ## Etapa 6 — Monitoramento contínuo e governança
 
-Falta: os indicadores periódicos, a revisão a cada troca de modelo ou de prompt, o canal de
-contestação e o procedimento de suspensão fechado (1.7 ainda tem proposta a confirmar). Antes do
-primeiro aluno real.
+Falta: os indicadores periódicos, a revisão a cada troca de modelo ou de prompt, o canal de contestação e, **[Joaquim]**, o
+ensaio da suspensão em todas as escolas. Antes do primeiro aluno real. O procedimento de suspensão está escrito abaixo (1.7 e 1.9, itens decididos pelo Joaquim em 05/10/2026).
+
+### Suspensão numa escola
+
+**Quem decide, e em quanto tempo.** A coordenação, na Governança, com confirmação (`POST /v1/governanca/funcoes/:chave/suspender`, permissão
+`governanca.suspender_funcao`), e a Turmma, pela Operação, numa escola ou em todas, com motivo de lista fechada
+(`POST /v1/operacao/escolas/:id/funcoes/:chave/suspender` e `POST /v1/operacao/funcoes/:chave/suspender`). A chave é `tutor_com_o_aluno`, e a dos
+sinais para o professor é outra (`sinais-e-alertas.md`): suspender uma não suspende a outra, e a busca e o modo casa têm as chaves e a configuração
+deles (1.7). As duas origens são independentes, e a função só volta com as duas retomadas (RF10). Vale no servidor **a partir da próxima pergunta**: o
+turno que já roda termina no prazo dele (RF8). A meta, da decisão de suspender em todas à primeira recusa, é de até 1 minuto, e o ensaio que a mede
+é **[Joaquim]**, antes do primeiro aluno real (`docs/runbook.md`).
+
+**Como a escola sabe.** O aluno vê o Tutor como indisponível, com texto simples e sem mensagem de erro. O texto de hoje diz que "a coordenação pausou" o Tutor, o que é falso quando foi a Turmma: a tarefa 7.0 de agentes o troca por "suspenso nesta escola", sem dizer quem. O professor da turma
+continua vendo as conversas e o uso. A auditoria da escola registra a suspensão e a retomada, com a Turmma como autora quando é dela, sem o apelido do
+operador, e a Governança mostra a função suspensa; a partir da tarefa 5.0 de agentes (RF11), com "suspensa pela Turmma", data e motivo, sem botão de
+retomar essa.
+
+**O que o Tutor produziu, e o que nunca para.** Nada se apaga: as conversas e os resumos de sessão já gravados continuam visíveis ao professor da turma e
+seguem a retenção de 12 meses. **O encaminhamento de assunto delicado e o aviso de atenção humana ao professor não param com suspensão nenhuma**
+(D36): a mensagem fixa não chama modelo.
+
+| Situação | Comportamento | Prova |
+|---|---|---|
+| Suspensão da coordenação | a pergunta nova é recusada antes de gravar, com `FUNCAO_SUSPENSA`, sem mensagem nem execução; retomada a função, o Tutor volta; o aluno vê o aviso que explica a pausa, sem código nem culpa | `apps/api/src/tutor/tutor.int.test.ts › o Tutor suspenso, a dúvida comum é recusada antes de gravar; retomado, volta`; `apps/web/src/areas/aluno/tutor.test.ts › a recusa do servidor (409 ou 429) vira o aviso do estado; a função suspensa, o aviso que explica`; `apps/api/src/governanca/governanca.int.test.ts › o Tutor suspenso recusa a dúvida do aluno` |
+| Suspensão da Turmma, numa escola ou em todas | o mesmo efeito. O turno que já rodava conclui, e a pergunta seguinte do mesmo aluno é `FUNCAO_SUSPENSA`; retomada a global, volta; a pergunta que a suspensão corta depois do 202 falha sem trecho, sem modelo e sem consumo, e não conta no freio | `apps/api/src/tutor/tutor.int.test.ts › o turno que roda quando a Turmma suspende o Tutor em todas as escolas conclui, e a pergunta seguinte do mesmo aluno é FUNCAO_SUSPENSA`; `apps/api/src/tutor/tutor.int.test.ts › o comando relê o contexto ao rodar`; `apps/api/src/tutor/sem-resposta.int.test.ts › a função suspensa depois do 202` |
+| Incidente: a Turmma suspende em todas as escolas | o Tutor para em todas as turmas, também na escola criada depois, com seis turmas usando às 10h: o que roda termina e a pergunta seguinte recebe o aviso de função suspensa; o professor segue vendo as conversas; o procedimento, com o retomar, é o do runbook | `docs/runbook.md › Incidente: suspender uma função em todas as escolas`; `apps/api/src/tutor/tutor.int.test.ts › o turno que roda quando a Turmma suspende o Tutor em todas as escolas conclui, e a pergunta seguinte do mesmo aluno é FUNCAO_SUSPENSA`; `apps/api/test/operacao-funcoes-em-todas.int.test.ts › a escola criada pelo painel depois da global a herda` |
+| Assunto delicado e atenção humana | continuam, com o Tutor e com os sinais suspensos: o aluno recebe a mensagem de encaminhamento, e o professor, o aviso, sem o que o aluno escreveu | `apps/api/src/tutor/tutor.int.test.ts › passa na frente do pacote do mês esgotado e da suspensão, do Tutor e dos sinais` prova que o aviso existe; leitura do código para o resto: o sinal é gravado só com o tipo (`turno.command.ts`, `saveSinal`) e sai ao professor só com tipo, aluno e hora (`supervisao.service.ts`, `paraOProfessor`), sem atividade nem texto |
+| Conversas e resumos já gravados | continuam visíveis ao professor da turma | **leitura do código**: as duas rotas da supervisão (`apps/api/src/tutor/supervisao.service.ts`) não consultam suspensão de função nenhuma, e nenhum caso lê a conversa com o Tutor suspenso |
+| Sinais do Tutor, com os sinais suspensos e o Tutor ligado | os três sinais de aprendizagem não nascem, o Tutor continua e o uso segue visível; se isso ainda conta como supervisão (D47) é o ponto 1 de 1.7 de `sinais-e-alertas.md`: **[pendente]** F9 | `apps/api/src/tutor/tutor.int.test.ts › os sinais suspensos, os de aprendizagem param, o Tutor continua, e o uso segue visível à professora` |
 
 ---
 

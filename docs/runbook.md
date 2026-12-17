@@ -1680,6 +1680,35 @@ A 4.0 **não tem migration**: usa as colunas e a tabela `orcamento_ia_do_mes` qu
 
 **Depois:** nada a registrar.
 
+## Incidente: suspender uma função em todas as escolas
+
+*Procedimento, não alerta: não há regra em `infra/grafana/alertas/`. É a etapa 6 das AIAs de `docs/aia/` posta em passos (agentes, RF19; D60), e cada AIA a cita na linha "Incidente" da sua seção "Suspensão numa escola". "Incidente" aqui é a IA errando; vazamento de dado segue "Incidente sem confirmação em 24 h".*
+
+Dispara quando: uma função de IA de alto risco (`correcao_de_objetiva`, `adaptacao`, `classificacao_do_material`, `tutor_com_o_aluno`, `sinais_para_o_professor` ou `resumo_e_alerta`) erra de um jeito que pode chegar a aluno, a nota ou à coordenação (a versão adaptada errada, a habilidade trocada, o Tutor respondendo o que não deve, o resumo com número errado), em mais de uma escola ou sem saber em quais, e a causa está em prompt, modelo ou código nosso, que não se corrige antes da próxima aula. O deploy é proibido no horário letivo (regra 80, item 9): suspender é o que se faz às 10h.
+
+Impacto: em todas as escolas, a função para no pedido seguinte e na próxima execução da fila; a que já roda termina no prazo dela. Nada que pessoa aprovou é apagado, o que a função deixou pendente só se rejeita, e o encaminhamento de assunto delicado e o aviso de atenção humana do Tutor continuam (D36). A escola criada depois também nasce com a função suspensa, até a retomada (RF9).
+
+Primeiro olhar: `GET /v1/operacao/funcoes`, que lista as sete funções e traz a suspensão em todas quando há. O operador entra com o segundo fator; se o painel não abrir, veja "Operador não entra no painel da operação (Redis de fila fora)".
+
+Causas prováveis (cada uma é um motivo da lista fechada, e nada que a Operação escreve chega à escola como texto livre, D76):
+  1. A IA erra e a escola ou o consumo mostram (`incidente`) → suspender em todas, abaixo
+  2. A mesma função falha de novo e de novo (`erro_recorrente`) → suspender em todas, e abrir a correção
+  3. Troca de modelo ou de prompt que a AIA ainda não mediu (`troca_de_modelo_ou_prompt`) → suspender até a medida da etapa 2 da AIA
+  4. A AIA da função está em revisão (`revisao_da_aia`) → suspender até a revisão acabar
+  5. Uma escola pediu para desligar (`a_pedido_da_escola`) → suspender só nela, por `POST /v1/operacao/escolas/:id/funcoes/:chave/suspender`, e não em todas
+
+**Suspender em todas.** Por `POST /v1/operacao/funcoes/:chave/suspender` (a aba Funções da Operação chega na tarefa 12.0; até lá, a rota) com `{ "motivo": "<um da lista>" }`. A `:chave` é a da função, como em `FUNCOES`. A resposta é `200` com a função; suspender a que já está suspensa em todas devolve a vigente, sem segunda linha, sem segunda auditoria e sem segundo log. A suspensão é gravada com a auditoria de cada escola numa transação só: ou fica tudo, ou nada.
+
+**Confirmar.** O pedido seguinte em qualquer escola responde `FUNCAO_SUSPENSA`, e a execução da fila que ainda não tinha chamado o modelo falha sem chamá-lo. A meta é **até 1 minuto** da decisão à primeira recusa (PRD §9); ela ainda não foi medida num ensaio, e **[Joaquim]** o ensaio é antes do primeiro aluno real.
+
+**Como a escola sabe.** A auditoria de cada escola ganha `funcao.suspensa_pela_turmma`, com a Turmma como autora e sem o apelido do operador, e a Governança mostra a função suspensa. O apelido de quem suspendeu fica só no registro da Operação (RF13). Avisar a coordenação de cada escola pelo canal que a Turmma tiver é com a pessoa de plantão; o canal está em "Como avisar as escolas" (a definir antes do piloto).
+
+**Retomar.** Quando a causa foi corrigida e a AIA da função, revista na etapa 6 dela: `POST /v1/operacao/funcoes/:chave/retomar`, sem corpo (a aba Funções chega na 12.0). A retomada fecha só a suspensão da Turmma **em todas**: a da Turmma numa escola e a da coordenação seguem, e a função só volta onde nenhuma vale mais (a da coordenação, a da Turmma numa escola e a da Turmma em todas; RF10). Retomar o que não está suspenso em todas é `NAO_ENCONTRADO`, sem auditoria. **Nada se reprocessa sozinho**: o lote e a versão pendentes voltam a poder ser aprovados, e quem quiser resultado novo pede de novo.
+
+Se nada disso resolver: peça à coordenação de cada escola que suspenda a função na Governança (é o caminho dela, e a Turmma não suspende por ela), e avise as escolas por "Como avisar as escolas". Antes de voltar o código com a suspensão em vigor, siga "Voltar o código depois da agentes 4.0": a volta de código sozinha reabre a função.
+
+Depois: registre a função, o motivo, a hora da suspensão e a da retomada; abra tarefa se o erro é de código ou de prompt, e revise a etapa 3 (riscos) da AIA da função, que é onde o erro novo entra.
+
 ## Voltar o código depois da agentes 4.0 (rollback)
 
 *Procedimento, não alerta: não há regra em `infra/grafana/alertas/`. Vale para a volta da versão em que a Operação suspende e retoma uma função **em todas as escolas** e numa escola (agentes, tarefas 3.0 e 4.0; Tech Spec, seção 7c, linha "Migration e volta") para a anterior. A migration `0079` **fica**: só expande (a tabela `suspensao_pela_turmma`, o índice, o check da auditoria), e o código anterior a ignora. Não há nada a reverter no banco. O que o procedimento prova está em `apps/api/test/volta-da-f11.int.test.ts`, que roda o bloco de SQL desta seção.*
@@ -1701,7 +1730,7 @@ select t.funcao, e.id as escola_id, bool_or(t.escola_id is null) as em_todas
  order by t.funcao, e.id;
 ```
 
-- **Saída 1: retomar as da Turmma**, quando o motivo já passou: a Operação, na aba Funções (ou `POST /v1/operacao/funcoes/:chave/retomar` em todas, e `POST /v1/operacao/escolas/:id/funcoes/:chave/retomar` numa escola). Cada retomada grava a auditoria da escola (a que a Governança dela mostra, com a Turmma como autora), e não manda aviso: é o caminho que deixa registro.
+- **Saída 1: retomar as da Turmma**, quando o motivo já passou: a Operação, pelas rotas (a aba Funções chega na 12.0): `POST /v1/operacao/funcoes/:chave/retomar` em todas, e `POST /v1/operacao/escolas/:id/funcoes/:chave/retomar` numa escola. Cada retomada grava a auditoria da escola (a que a Governança dela mostra, com a Turmma como autora), e não manda aviso: é o caminho que deixa registro.
 - **Saída 2: pedir à coordenação de cada escola da lista** que suspenda a função na Governança. A suspensão da coordenação é a que o código anterior lê, e é ela que mantém a função fechada depois da volta. A Turmma não suspende pela coordenação: não há bloco de SQL que o faça, porque `suspensao_de_funcao.suspensa_por` é uma pessoa da escola (regra 20, item 10).
 
 Rode a lista de novo: **vazia** é o sinal de que a volta não reabre nenhuma função suspensa.

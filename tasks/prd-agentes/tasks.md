@@ -94,17 +94,17 @@
   - [ ] 12.5 `docs/interface.md`
   - [ ] 12.6 Testes: sem confirmação não suspende; o motivo em português; o recomeço; 360 e 1366 px
 
-- [ ] **13.0 — As AIAs da adaptação e do resumo e alerta do Analista, etapas 2 a 6**
-  - [ ] 13.1 `docs/aia/adaptacao.md`
-  - [ ] 13.2 `docs/aia/sinais-e-alertas.md`
-  - [ ] 13.3 O lugar da seção da 14.0
+- [x] **13.0 — As AIAs da adaptação e do resumo e alerta do Analista, etapas 2 a 6**
+  - [x] 13.1 `docs/aia/adaptacao.md`
+  - [x] 13.2 `docs/aia/sinais-e-alertas.md`
+  - [x] 13.3 O lugar da seção da 14.0
 
-- [ ] **14.0 — "Suspensão numa escola" nas seis AIAs, com guarda, e o procedimento de incidente**
-  - [ ] 14.1 A seção nas seis funções
-  - [ ] 14.2 O mapa chave → arquivo no `docs/aia/README.md`
-  - [ ] 14.3 A guarda
-  - [ ] 14.4 `docs/agentes.md` e o runbook de incidente
-  - [ ] 14.5 Testes: cada chave com a tabela; quem a contorna; o alvo que some
+- [x] **14.0 — "Suspensão numa escola" nas seis AIAs, com guarda, e o procedimento de incidente**
+  - [x] 14.1 A seção nas seis funções
+  - [x] 14.2 O mapa chave → arquivo no `docs/aia/README.md`
+  - [x] 14.3 A guarda
+  - [x] 14.4 `docs/agentes.md` e o runbook de incidente
+  - [x] 14.5 Testes: cada chave com a tabela; quem a contorna; o alvo que some
 
 ## Dependências e paralelismo
 
