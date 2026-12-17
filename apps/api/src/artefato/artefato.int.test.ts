@@ -1205,7 +1205,7 @@ describe('ferramentas e artefato', () => {
   })
 
   describe('suspensão por função (D60)', () => {
-    it('com a Adaptação suspensa em A, o POST é recusado sem gravar execução nem consumo; gerar segue em A, adaptar segue em B, e a entrega pendente ainda se decide', async () => {
+    it('com a Adaptação suspensa em A, o POST é recusado sem gravar execução nem consumo; gerar segue em A, adaptar segue em B, e a entrega pendente só se rejeita: aprovar é FUNCAO_SUSPENSA, e retomada a função ela volta a se aprovar', async () => {
       const pendente = await execucaoTerminada(api, a.professora, await dispararExecucao(api, a.professora, `/v1/artefatos/${atividadeDeA}/adaptar`, { tipos: ['enunciado_simplificado'] }))
       await suspender(a, 'adaptacao')
       try {
@@ -1223,11 +1223,15 @@ describe('ferramentas e artefato', () => {
         expect(daSuspensa).toMatchObject({ funcao: 'adaptacao', estado: 'pendente' })
         const time = timeResponseSchema.parse((await get(a.professora, '/v1/time')).corpo)
         expect(time.agentes.flatMap((agente) => agente.funcoes).find((funcao) => funcao.chave === daSuspensa?.funcao)?.suspensa).toBe(true)
-        // E continua podendo ser decidida: quem decide é a pessoa.
-        expect(await pedir(a.professora, 'POST', `/v1/entregas/${daSuspensa?.id ?? ''}/decidir`, { decisao: 'aprovar' })).toMatchObject({ status: 200, corpo: { estado: 'aprovada' } })
+        // Aprovar é recusado e nada se grava: a pendente só se rejeita enquanto a função estiver suspensa (RF14).
+        expect(semId(await pedir(a.professora, 'POST', `/v1/entregas/${daSuspensa?.id ?? ''}/decidir`, { decisao: 'aprovar' }))).toEqual({ status: 409, codigo: 'FUNCAO_SUSPENSA' })
+        const { rows: aindaPendente } = await sql('select estado, decidida_por, decidida_em from entrega where id = $1', [pendente.resultado?.entregaId])
+        expect(aindaPendente).toEqual([{ estado: 'pendente', decidida_por: null, decidida_em: null }])
       } finally {
         await retomar(a, 'adaptacao')
       }
+      // Retomada a função, a mesma entrega volta a se aprovar.
+      expect(await pedir(a.professora, 'POST', `/v1/entregas/${pendente.resultado?.entregaId ?? ''}/decidir`, { decisao: 'aprovar' })).toMatchObject({ status: 200, corpo: { estado: 'aprovada' } })
       expect((await pedir(a.professora, 'POST', `/v1/artefatos/${atividadeDeA}/adaptar`, { tipos: ['fonte_ampliada'], chaveEnvio: randomUUID() })).status).toBe(202)
       await fila.ociosa()
     })

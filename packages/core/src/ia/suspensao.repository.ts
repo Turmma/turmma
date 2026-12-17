@@ -17,10 +17,9 @@ import { unionAll } from 'drizzle-orm/pg-core'
  * da `suspensao_pela_turmma`, e a leitura dela é a única sem `escola_id = <contexto>` fixo: inclui também `escola_id is null`, a suspensão em todas
  * as escolas, e a escola criada depois dela já nasce suspensa (RF9); `apps/api/test/architecture.test.ts` o confere.
  *
- * Suspender **recusa execução nova** e não apaga o que a função já produziu: a entrega pendente de uma função suspensa continua podendo ser aprovada ou
- * rejeitada pelo professor, porque quem decide é a pessoa, com a exceção do lote de `correcao_de_objetiva`, que enquanto isso só se rejeita (`aprovarLote` recusa a aprovação com a função
- * suspensa; AIA da correção, 1.7); a entrega de adaptação de uma função suspensa passa a só se rejeitar **a partir da 6.0** (AIA da adaptação, 1.7 e 1.9), e até lá
- * nenhum código recusa a aprovação dela.
+ * Suspender **recusa execução nova** e não apaga o que a função já produziu: a entrega pendente de uma função suspensa só se rejeita, a do lote de `correcao_de_objetiva`
+ * (`aprovarLote` recusa a aprovação com a função suspensa; AIA da correção, 1.7) e a versão de `adaptacao` (`EntregaService.decidir`; AIA da adaptação, 1.7 e 1.9; agentes, RF14), e
+ * a já aprovada segue valendo.
  */
 export class SuspensaoRepository implements SuspensaoDeFuncao {
   constructor(private readonly banco: Database | DatabaseTransaction) {}

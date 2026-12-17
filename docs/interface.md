@@ -2734,6 +2734,16 @@ tela de agente: o nome do aluno aparece só para o professor da turma (D34), por
 painel ao lado, e **nada na tela abre a conversa de um aluno**. A seção 1.7 descreve a aba e a
 seção 1.3, a fila.
 
+**A entrega da adaptação com a função suspensa** (agentes, 6.0; RF14). Com a Adaptação suspensa na escola, por quem for, a versão
+adaptada **pendente** só se rejeita: o **Aprovar some** do balão e o **Rejeitar fica**, e logo abaixo o aviso cinza (o mesmo desenho
+dos outros avisos de suspensão, `data-entrega-de-funcao-suspensa`) diz "Esta função está suspensa nesta escola: a versão adaptada só
+pode ser rejeitada." **Não diz quem suspendeu** (a coordenação ou a Turmma: a professora lê a mesma frase) nem desde quando. A
+decidida não tem o aviso. O aviso e a falta do Aprovar vêm da leitura do time (`GET /v1/time`): com ela ainda no ar, ou falhando, a
+tela não afirma a suspensão e mostra o Aprovar, e quem recusa é o servidor. A suspensão que chega com a tela aberta volta como
+`FUNCAO_SUSPENSA`: o diálogo fecha, a linha de aviso do alto diz "A função foi suspensa enquanto você decidia, e nada foi aprovado.", o
+time é relido e o item perde o Aprovar. Retomada a função, a mesma entrega volta a ter o Aprovar. Sem medida nova: o aviso é uma
+linha do balão, e a 1366 × 768 a página continua sem rolar, e a 360 px nada rola de lado (`e2e/professor-entregas.spec.ts`).
+
 **Aprovar** (era 11.5; X3, com a ação oficial em grafite).
 
 - **A tela abre com uma faixa de três números** (correções, destaques abertos e acerto médio em

@@ -1,4 +1,4 @@
-import { DomainException, AuditoriaRecorder, descartarDiscursivasPendentes, type Database, type DatabaseTransaction } from '@educa/core'
+import { DomainException, AuditoriaRecorder, SuspensaoRepository, descartarDiscursivasPendentes, exigirFuncaoAtiva, type Database, type DatabaseTransaction } from '@educa/core'
 import { ErrorCode, entregaResponseSchema, listaDeEntregasResponseSchema, type EntregasQuery, type DecidirEntregaRequest, type EntregaResponse, type ListaDeEntregasResponse } from '@educa/shared'
 import { CorrecaoRepository, type LoteNoPapel } from '../atividade/correcao/correcao.repository.js'
 import { paginar } from '../http/pagination.js'
@@ -55,9 +55,11 @@ function paraATela(lida: EntregaLida, pendentesPorAplicacao: ReadonlyMap<string,
  *   `ENTREGA_JA_DECIDIDA`, não troca nada e não grava auditoria.
  * - **O lote de correção não se aprova por aqui** (`ENTRADA_INVALIDA`): a aprovação dele grava o registro da validação
  *   (D56), em `POST /v1/entregas/:id/aprovar-lote`. Rejeitar o lote é por aqui.
- * - **Suspender a função não mexe na decisão por aqui** (D60): a versão adaptada pendente continua podendo ser decidida,
- *   e o lote de correção, rejeitado. Por isso nada aqui consulta a suspensão. Quem não se aprova com a função suspensa é
- *   o lote (`CorrecaoService.aprovarLote`; AIA da correção, 1.7).
+ * - **Com a função suspensa, a pendente só se rejeita** (D60; agentes, RF14), por qualquer origem da suspensão (a da coordenação, a da Turmma na escola ou em todas): aprovar a
+ *   versão adaptada responde `FUNCAO_SUSPENSA` e nada se grava nem se audita; rejeitar não consulta a suspensão. A aprovação trava a entrega (`for update`) e só então lê a
+ *   suspensão, na mesma conexão (`#conferirAAdaptacaoAtiva`): a suspensão que se confirma antes da leitura recusa a aprovação, e a que se confirma depois dela não a desfaz
+ *   (a janela residual da Tech Spec §13). A já aprovada continua valendo, e retomada a função a pendente volta a se aprovar. O lote de correção tem a sua conferência, em
+ *   `CorrecaoService.aprovarLote` (AIA da correção, 1.7).
  * - **Rejeitar o lote substituto descarta as versões pendentes das discursivas** (9.0; RF16), com `correcao_discursiva.descartada` na auditoria, sob a trava da aplicação e do lote: é o que cumpre a regra 70, item 3 (nada que o professor rejeitou chega ao aluno, que segue lendo a versão aprovada).
  * - **Só uma pessoa decide.** Não há job, execução nem rotina que chame `decidir`: o autor é o usuário da sessão.
  * - A auditoria `entrega.decidida` vai na mesma transação, sem a justificativa.
@@ -91,6 +93,17 @@ export class EntregaService {
     if (lote.substituiId !== null) await descartarDiscursivasPendentes(tx, lote.atividadeAplicadaId, entregaId)
   }
 
+  /**
+   * A aprovação da versão adaptada: trava a entrega, relê o estado dela e só então confere a suspensão da `adaptacao`, na mesma conexão. A decidida entre a primeira leitura e a trava
+   * responde `ENTREGA_JA_DECIDIDA`, e não que a função está suspensa; a pendente com a função suspensa responde `FUNCAO_SUSPENSA` (409), antes de gravar qualquer coisa.
+   */
+  async #conferirAAdaptacaoAtiva(tx: DatabaseTransaction, entregas: EntregaRepository, entregaId: string): Promise<void> {
+    const estado = await entregas.lock(entregaId)
+    if (estado === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+    if (estado !== 'pendente') throw new DomainException(ErrorCode.ENTREGA_JA_DECIDIDA)
+    await exigirFuncaoAtiva(new SuspensaoRepository(tx), 'adaptacao')
+  }
+
   async decidir(id: string, pedido: DecidirEntregaRequest): Promise<EntregaResponse> {
     const decidida = await this.banco.transaction(async (tx) => {
       const entregas = new EntregaRepository(tx)
@@ -98,6 +111,8 @@ export class EntregaService {
       if (pendente === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
       if (pedido.decisao === 'aprovar' && pendente.tipo === 'lote_de_correcao') throw new DomainException(ErrorCode.ENTRADA_INVALIDA)
       if (pendente.tipo === 'lote_de_correcao') await this.#lockERejeitarOLote(tx, id)
+      // Só a versão adaptada chega aqui aprovando: o lote já saiu na linha de cima, com `ENTRADA_INVALIDA`. Rejeitar não consulta a suspensão.
+      if (pedido.decisao === 'aprovar') await this.#conferirAAdaptacaoAtiva(tx, entregas, id)
       const estado = pedido.decisao === 'aprovar' ? 'aprovada' : 'rejeitada'
       const gravou = await entregas.decidir(id, estado, pedido.decisao === 'rejeitar' ? pedido.justificativa : null)
       if (!gravou) throw new DomainException(ErrorCode.ENTREGA_JA_DECIDIDA)

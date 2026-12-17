@@ -39,8 +39,8 @@ const { saida, medicao } = await ia.gerar({
     teste do pior caminho a fixa, e a F5c a mede.
   - Tarefa nova declara o limite no `defineTask` (campo obrigatório) e um teste do pior caminho em `limite-da-execucao.test.ts` o confere.
 - **Suspender uma função recusa execução nova e não apaga o que ela já produziu.** A entrega pendente de uma função
-  suspensa continua podendo ser aprovada ou rejeitada pelo professor: quem decide é a pessoa. A exceção é o lote de
-  `correcao_de_objetiva`, que enquanto isso só se rejeita (AIA da correção, 1.7).
+  suspensa, a do lote de `correcao_de_objetiva` e a versão adaptada de `adaptacao`, só se rejeita enquanto durar a suspensão
+  (AIA da correção e da adaptação, 1.7; agentes, RF14); a já aprovada continua valendo, e retomada a função a pendente volta a se aprovar.
 - **Prompt** é arquivo versionado em `prompts/`; a versão determinística de cada tarefa é o `falso` dela.
 
 ## Na API: como um pacote de domínio dispara uma tarefa

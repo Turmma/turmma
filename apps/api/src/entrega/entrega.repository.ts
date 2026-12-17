@@ -105,6 +105,20 @@ export class EntregaRepository {
   }
 
   /**
+   * Trava a linha da entrega (`for update`) e devolve o estado **dela agora**, no alcance de quem decide; `undefined` é a entrega que saiu do alcance. É o que
+   * faz a aprovação da versão adaptada e a suspensão da função (a que grava na `suspensao_*`, e que não toca esta linha) se encontrarem pela trava, e não
+   * por "ler e depois gravar" (regra 80, item 7): quem chega com a linha travada espera, e relê o estado e a suspensão depois (agentes, 6.0; Tech Spec §5, "Suspensão", 4).
+   */
+  async lock(id: string): Promise<EstadoDeEntrega | undefined> {
+    const [linha] = await this.banco
+      .select({ estado: entrega.estado })
+      .from(entrega)
+      .where(and(this.#noAlcance(), eq(entrega.id, id)))
+      .for('update')
+    return linha?.estado
+  }
+
+  /**
    * `pendente` → `aprovada` ou `rejeitada`, numa instrução só, com a pessoa da sessão e a hora do banco, e diz se
    * decidiu. `false` é a entrega que já tinha decisão (ou que saiu do alcance): nada foi gravado.
    */
