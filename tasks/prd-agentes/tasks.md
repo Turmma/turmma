@@ -5,14 +5,14 @@
 
 ## Lista
 
-- [ ] **1.0 — O banco guarda a suspensão da Turmma, e a porta da suspensão a lê**
-  - [ ] 1.1 `0079`, só expansão: a tabela, o único parcial, os checks, a auditoria sem escola, o índice de `execucao_agente`
-  - [ ] 1.2 `MOTIVOS_DA_TURMMA` e `NOME_DO_MOTIVO_DA_TURMMA`
-  - [ ] 1.3 `ENTIDADES_DE_AUDITORIA_SEM_ESCOLA` igual ao check
-  - [ ] 1.4 `vigentes()` e `estaSuspensa` sobre as duas tabelas
-  - [ ] 1.5 A cerca da tabela nova
-  - [ ] 1.6 `docs/modelo-de-dados.md` e `docs/lgpd.md`
-  - [ ] 1.7 Testes: a porta nas três origens, os checks e o índice, a cerca
+- [x] **1.0 — O banco guarda a suspensão da Turmma, e a porta da suspensão a lê**
+  - [x] 1.1 `0079`, só expansão: a tabela, o único parcial, os checks, a auditoria sem escola, o índice de `execucao_agente`
+  - [x] 1.2 `MOTIVOS_DA_TURMMA` e `NOME_DO_MOTIVO_DA_TURMMA`
+  - [x] 1.3 `ENTIDADES_DE_AUDITORIA_SEM_ESCOLA` igual ao check
+  - [x] 1.4 `vigentes()` e `estaSuspensa` sobre as duas tabelas
+  - [x] 1.5 A cerca da tabela nova
+  - [x] 1.6 `docs/modelo-de-dados.md` e `docs/lgpd.md`
+  - [x] 1.7 Testes: a porta nas três origens, os checks e o índice, a cerca
 
 - [ ] **2.0 — A suspensão da Turmma vale em todo pedido e em toda execução**
   - [ ] 2.1 A Governança lê pela porta

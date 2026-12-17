@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   AGENTES,
   CHAVES_DE_FUNCAO,
@@ -10,8 +12,10 @@ import {
   ESTADOS_DE_MATERIAL,
   FALHAS_DE_MATERIAL,
   FORMATO_DO_CODIGO_DE_ERRO,
+  FORMATO_OPERADOR,
   FUNCAO_DA_TAREFA_DE_IA,
   LICENCAS_DE_MATERIAL,
+  MOTIVOS_DA_TURMMA,
   MOTIVOS_DE_DESTAQUE,
   MOTIVOS_DE_SUSPENSAO,
   ORIGENS_DA_SAIDA_DE_IA,
@@ -25,9 +29,14 @@ import {
   TITULARIDADES_DE_MATERIAL,
 } from '@educa/shared'
 import { getTableName } from 'drizzle-orm'
+import { getTableConfig, PgDialect } from 'drizzle-orm/pg-core'
 import pg from 'pg'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { urlDoBancoDeTeste } from '../../../../../../tools/testes/integracao.setup.ts'
+import { PASTA_MIGRACOES } from '../../migrate.js'
+import { auditoria } from '../auditoria.js'
+import { execucaoAgente } from '../execucao-agente.js'
+import { suspensaoPelaTurmma } from '../suspensao-pela-turmma.js'
 import * as exportadas from './tables.js'
 
 /**
@@ -1458,6 +1467,131 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
     })
   })
 
+  describe('a suspensão pela Turmma e o índice do limite (agentes, 1.0; migration 0079)', () => {
+    const pelaTurmma = (escolaId: string | null, funcao: string, ajuste: Record<string, unknown> = {}) => {
+      const linha = { escola_id: escolaId, funcao, motivo: 'incidente', suspensa_por: 'operador-teste', ...ajuste }
+      const colunas = Object.keys(linha)
+      return id(`insert into suspensao_pela_turmma (${colunas.join(', ')}) values (${colunas.map((_, i) => `$${String(i + 1)}`).join(', ')}) returning id`, Object.values(linha))
+    }
+    const retomarPelaTurmma = (suspensaoId: string) =>
+      cliente.query("update suspensao_pela_turmma set retomada_em = greatest(now(), suspensa_em), retomada_por = 'operador-teste' where id = $1 and retomada_em is null", [suspensaoId])
+    // A linha "em todas" (escola nula) fica no banco compartilhado: cada caso a limpa no fim, passando ou não. O arquivo roda sozinho (`fileParallelism: false`).
+    afterEach(async () => {
+      await cliente.query('delete from suspensao_pela_turmma where escola_id is null or escola_id = any($1::uuid[])', [escolas])
+      await cliente.query("delete from auditoria where escola_id = any($1::uuid[]) and acao = 'funcao.suspensa' and entidade = 'suspensao_de_funcao'", [escolas])
+    })
+    const UUID = /^[0-9a-f-]{36}$/
+
+    it('duas vigentes da mesma função na mesma escola: o índice parcial recusa; retomada a primeira, a segunda entra', async () => {
+      const a = await novoCenario()
+      const primeira = await pelaTurmma(a.escolaId, 'adaptacao')
+      expect(await recusa(pelaTurmma(a.escolaId, 'adaptacao', { motivo: 'erro_recorrente' }))).toEqual({ codigo: '23505', restricao: 'suspensao_pela_turmma_uma_vigente' })
+      // Outra função, e outra escola com a mesma função, não colidem.
+      await expect(pelaTurmma(a.escolaId, 'correcao_de_objetiva')).resolves.toMatch(UUID)
+      await expect(pelaTurmma((await novoCenario()).escolaId, 'adaptacao')).resolves.toMatch(UUID)
+      await retomarPelaTurmma(primeira)
+      await expect(pelaTurmma(a.escolaId, 'adaptacao')).resolves.toMatch(UUID)
+    })
+
+    it('duas vigentes "em todas" da mesma função: o NULLS NOT DISTINCT recusa, com a escola nula nas duas; retomada a primeira, a segunda entra', async () => {
+      const primeira = await pelaTurmma(null, 'adaptacao')
+      expect(await recusa(pelaTurmma(null, 'adaptacao', { motivo: 'erro_recorrente' }))).toEqual({ codigo: '23505', restricao: 'suspensao_pela_turmma_uma_vigente' })
+      await expect(pelaTurmma(null, 'correcao_de_objetiva')).resolves.toMatch(UUID)
+      await retomarPelaTurmma(primeira)
+      await expect(pelaTurmma(null, 'adaptacao')).resolves.toMatch(UUID)
+    })
+
+    it('"em todas" e "na escola", mesma função: coexistem, e retomar uma não retoma a outra', async () => {
+      const a = await novoCenario()
+      const emTodas = await pelaTurmma(null, 'adaptacao')
+      const naEscola = await pelaTurmma(a.escolaId, 'adaptacao')
+      await retomarPelaTurmma(emTodas)
+      const { rows } = await cliente.query<{ id: string; retomada_em: Date | null }>('select id, retomada_em from suspensao_pela_turmma where id = any($1::uuid[])', [[emTodas, naEscola]])
+      expect(rows.map((linha) => [linha.id === emTodas ? 'em_todas' : 'na_escola', linha.retomada_em === null]).sort()).toEqual([['em_todas', false], ['na_escola', true]])
+    })
+
+    it('motivo fora da lista e função fora do catálogo são recusados, um check para cada, e o motivo é obrigatório', async () => {
+      const a = await novoCenario()
+      expect(await recusa(pelaTurmma(a.escolaId, 'adaptacao', { motivo: 'a professora Ana errou' }))).toEqual({ codigo: '23514', restricao: 'suspensao_pela_turmma_motivo_valido' })
+      // O motivo da coordenação não é o da Turmma.
+      expect(await recusa(pelaTurmma(a.escolaId, 'adaptacao', { motivo: 'decisao_da_escola' }))).toEqual({ codigo: '23514', restricao: 'suspensao_pela_turmma_motivo_valido' })
+      expect(await recusa(pelaTurmma(a.escolaId, 'funcao_que_nao_existe'))).toEqual({ codigo: '23514', restricao: 'suspensao_pela_turmma_funcao_valida' })
+      expect(await recusa(pelaTurmma(a.escolaId, 'adaptacao', { motivo: null }))).toEqual({ codigo: '23502', restricao: undefined })
+      expect(await recusa(pelaTurmma(randomUUID(), 'adaptacao'))).toEqual({ codigo: '23503', restricao: 'suspensao_pela_turmma_escola_id_escola_id_fk' })
+    })
+
+    it('o check do motivo e o da função são exatamente as listas do contrato', async () => {
+      for (const [restricao, lista] of [
+        ['suspensao_pela_turmma_motivo_valido', MOTIVOS_DA_TURMMA],
+        ['suspensao_pela_turmma_funcao_valida', CHAVES_DE_FUNCAO],
+      ] as const) {
+        const { rows } = await cliente.query<{ definicao: string }>("select pg_get_constraintdef(oid) as definicao from pg_constraint where conrelid = 'suspensao_pela_turmma'::regclass and conname = $1", [restricao])
+        const definicao = rows[0]?.definicao ?? ''
+        expect([...new Set([...definicao.matchAll(/'([a-z_]+)'::text/g)].map((achado) => achado[1]))].sort(), restricao).toEqual([...lista].sort())
+      }
+    })
+
+    it('os checks de retomada: a data e o apelido andam juntos, a data não vem antes da suspensão, e o apelido tem o formato do operador', async () => {
+      const a = await novoCenario()
+      const suspensaoId = await pelaTurmma(a.escolaId, 'adaptacao')
+      const mudar = (campos: string) => cliente.query(`update suspensao_pela_turmma set ${campos} where id = $1`, [suspensaoId])
+      expect(await recusa(mudar('retomada_em = now()'))).toEqual({ codigo: '23514', restricao: 'suspensao_pela_turmma_retomada_registrada' })
+      expect(await recusa(mudar("retomada_por = 'operador-teste'"))).toEqual({ codigo: '23514', restricao: 'suspensao_pela_turmma_retomada_registrada' })
+      expect(await recusa(mudar("retomada_em = suspensa_em - interval '1 second', retomada_por = 'operador-teste'"))).toEqual({ codigo: '23514', restricao: 'suspensao_pela_turmma_retomada_depois' })
+      expect(await recusa(mudar("retomada_em = suspensa_em, retomada_por = 'Pessoa Sintetica'"))).toEqual({ codigo: '23514', restricao: 'suspensao_pela_turmma_retomada_por_formato' })
+      for (const apelido of ['Pessoa', 'p', 'pessoa sintetica', 'pessoa@exemplo.invalid']) {
+        expect(await recusa(pelaTurmma(a.escolaId, 'correcao_de_objetiva', { suspensa_por: apelido })), apelido).toEqual({ codigo: '23514', restricao: 'suspensao_pela_turmma_suspensa_por_formato' })
+      }
+      // No instante da suspensão (`>=`) e com o apelido certo, retoma.
+      await expect(mudar("retomada_em = suspensa_em, retomada_por = 'operador-b'")).resolves.toMatchObject({ rowCount: 1 })
+    })
+
+    it('os dois checks do apelido usam exatamente a expressão de FORMATO_OPERADOR', async () => {
+      const { rows } = await cliente.query<{ nome: string; definicao: string }>(
+        "select conname as nome, pg_get_constraintdef(oid) as definicao from pg_constraint where conrelid = 'suspensao_pela_turmma'::regclass and conname like '%_por_formato' order by conname",
+      )
+      expect(rows.map((linha) => linha.nome)).toEqual(['suspensao_pela_turmma_retomada_por_formato', 'suspensao_pela_turmma_suspensa_por_formato'])
+      for (const { nome, definicao } of rows) expect([...definicao.matchAll(/_por[)]?(?:::text)? ~ '([^']*)'/g)].map((casada) => casada[1]), nome).toEqual([FORMATO_OPERADOR.source])
+    })
+
+    it('o índice parcial do limite em `execucao_agente` tem as colunas e o predicado que a contagem da Operação lê, e começa pela escola', async () => {
+      const { rows } = await cliente.query<{ indexdef: string }>("select indexdef from pg_indexes where tablename = 'execucao_agente' and indexname = 'execucao_agente_no_limite_idx'")
+      expect(rows[0]?.indexdef).toMatch(/\(escola_id, concluida_em\) WHERE \(erro = 'LIMITE_DA_EXECUCAO'::text\)$/)
+    })
+
+    it('o schema do Drizzle e a migration 0079 dizem o mesmo: cada check, o índice único (com `NULLS NOT DISTINCT`), a FK, o índice do limite e o check da auditoria', () => {
+      const migration = readFileSync(join(PASTA_MIGRACOES, '0079_suspensao_pela_turmma.sql'), 'utf8')
+      const dialeto = new PgDialect({ casing: 'snake_case' })
+      const texto = (valor: unknown): string => dialeto.sqlToQuery(valor as never).sql
+      const tabela = getTableConfig(suspensaoPelaTurmma)
+      expect([...migration.matchAll(/CONSTRAINT "(suspensao_pela_turmma_[a-z_]+)" CHECK \(/g)].map((achado) => achado[1]).sort()).toEqual(tabela.checks.map((check) => check.name).sort())
+      for (const check of tabela.checks) expect(migration, check.name).toContain(`CONSTRAINT "${check.name}" CHECK (${texto(check.value)})`)
+      const unico = tabela.indexes[0]?.config
+      expect(tabela.indexes).toHaveLength(1)
+      expect(unico?.unique).toBe(true)
+      expect(migration).toContain(`CREATE UNIQUE INDEX "${String(unico?.name)}" ON "suspensao_pela_turmma" USING btree ("funcao","escola_id") NULLS NOT DISTINCT WHERE ${texto(unico?.where)};`)
+      expect(tabela.foreignKeys).toHaveLength(1)
+      expect(migration).toContain(
+        'ALTER TABLE "suspensao_pela_turmma" ADD CONSTRAINT "suspensao_pela_turmma_escola_id_escola_id_fk" FOREIGN KEY ("escola_id") REFERENCES "public"."escola"("id") ON DELETE no action ON UPDATE no action;',
+      )
+      const limite = getTableConfig(execucaoAgente).indexes.find((indice) => indice.config.name === 'execucao_agente_no_limite_idx')
+      expect(migration).toContain(`CREATE INDEX "execucao_agente_no_limite_idx" ON "execucao_agente" USING btree ("escola_id","concluida_em") WHERE ${texto(limite?.config.where)};`)
+      const daAuditoria = getTableConfig(auditoria).checks.find((check) => check.name === 'auditoria_escola_ou_operacao_global')
+      expect(migration).toContain(`ADD CONSTRAINT "auditoria_escola_ou_operacao_global" CHECK (${texto(daAuditoria?.value)}) NOT VALID;`)
+    })
+
+    it('com a 0079, o que o código de hoje grava segue aceito: a suspensão da coordenação, as duas origens na mesma função e a auditoria da escola, com o check novo já validado', async () => {
+      const a = await novoCenario()
+      await expect(suspender(a, 'adaptacao')).resolves.toMatch(UUID)
+      await expect(pelaTurmma(a.escolaId, 'adaptacao')).resolves.toMatch(UUID)
+      await expect(
+        cliente.query("insert into auditoria (escola_id, autor_usuario_id, acao, entidade, entidade_id, requisicao_id) values ($1, $2, 'funcao.suspensa', 'suspensao_de_funcao', $3, $4)", [a.escolaId, a.coordenadorId, randomUUID(), randomUUID()]),
+      ).resolves.toMatchObject({ rowCount: 1 })
+      const { rows } = await cliente.query<{ convalidated: boolean }>("select convalidated from pg_constraint where conname = 'auditoria_escola_ou_operacao_global'")
+      expect(rows).toEqual([{ convalidated: true }])
+    })
+  })
+
   describe('governança: suspensão por função e consumo sem pessoa (D60, D64)', () => {
     it('no máximo uma suspensão vigente por escola e função; retomada, a função pode ser suspensa de novo', async () => {
       const [a, b] = [await novoCenario(), await novoCenario()]
@@ -1644,6 +1778,8 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
       ['sinal_tutor', 'sinal_tutor_tipo_valido', TIPOS_DE_SINAL],
       ['suspensao_de_funcao', 'suspensao_de_funcao_funcao_valida', CHAVES_DE_FUNCAO],
       ['suspensao_de_funcao', 'suspensao_de_funcao_motivo_valido', MOTIVOS_DE_SUSPENSAO],
+      ['suspensao_pela_turmma', 'suspensao_pela_turmma_funcao_valida', CHAVES_DE_FUNCAO],
+      ['suspensao_pela_turmma', 'suspensao_pela_turmma_motivo_valido', MOTIVOS_DA_TURMMA],
     ]
 
     async function definicao(tabela: string, restricao: string): Promise<string> {

@@ -258,7 +258,7 @@ const EXPURGO_DA_OPERACAO = 'packages/core/src/retencao/expurgo-de-acesso.reposi
 const QUEM_PODE_TOCAR_A_OPERACAO = [REPOSITORY_DA_OPERACAO, EXPURGO_DA_OPERACAO]
 /** O que o expurgo pode tocar da operação: nunca `operador`, `codigo_recuperacao_operador` nem `auditoria_operacao`. */
 const EXPURGAVEIS_DA_OPERACAO = ['acesso_operacao', 'convite_operador', 'sessao_operador']
-const FORA_DA_VARREDURA = ['packages/core/src/db/schema/operador.ts', 'packages/core/src/db/schema/suboperador.ts', 'packages/core/src/db/schema/incidente.ts', 'packages/core/src/index.ts']
+const FORA_DA_VARREDURA = ['packages/core/src/db/schema/operador.ts', 'packages/core/src/db/schema/suboperador.ts', 'packages/core/src/db/schema/incidente.ts', 'packages/core/src/db/schema/suspensao-pela-turmma.ts', 'packages/core/src/index.ts']
 const TABELAS_DA_OPERACAO = [nucleo.operador, nucleo.codigoRecuperacaoOperador, nucleo.conviteOperador, nucleo.sessaoOperador, nucleo.acessoOperacao, nucleo.auditoriaOperacao]
 
 /** Nome exportado pelo `@educa/core` → nome físico, de toda tabela que o pacote exporta. */
@@ -294,6 +294,23 @@ const TABELAS_DO_INCIDENTE = [nucleo.incidente, nucleo.incidenteEscola]
 const FISICOS_DO_INCIDENTE = new Set<string>(TABELAS_DO_INCIDENTE.map((tabela) => getTableName(tabela)))
 const EXPORTS_DO_INCIDENTE = new Set([...TABELAS_EXPORTADAS].filter(([, fisico]) => FISICOS_DO_INCIDENTE.has(fisico)).map(([nome]) => nome))
 const GRUPO_DO_INCIDENTE: GrupoDeTabelas = { exports: EXPORTS_DO_INCIDENTE, fisicos: FISICOS_DO_INCIDENTE, schema: 'incidente' }
+/**
+ * Agentes, tarefa 1.0 (Tech Spec, seção 3; regra 10, item 9): a suspensão pela Turmma. `suspensao_pela_turmma` tem `escola_id` **nulo** na linha "em todas as
+ * escolas" (exceção da regra 10, item 1, em `docs/modelo-de-dados.md`), então a cerca é: só o `SuspensaoRepository` a lê, sem escrever e sem `@Unscoped`
+ * (a escrita é do `SuspensaoPelaTurmmaRepository`, da operação, que entra na 3.0 e ganha o seu arquivo nesta lista).
+ */
+const LEITOR_DA_SUSPENSAO_DA_TURMMA = 'packages/core/src/ia/suspensao.repository.ts'
+const QUEM_PODE_TOCAR_A_SUSPENSAO_DA_TURMMA = [LEITOR_DA_SUSPENSAO_DA_TURMMA]
+const FISICOS_DA_SUSPENSAO_DA_TURMMA = new Set<string>([getTableName(nucleo.suspensaoPelaTurmma)])
+const EXPORTS_DA_SUSPENSAO_DA_TURMMA = new Set([...TABELAS_EXPORTADAS].filter(([, fisico]) => FISICOS_DA_SUSPENSAO_DA_TURMMA.has(fisico)).map(([nome]) => nome))
+const GRUPO_DA_SUSPENSAO_DA_TURMMA: GrupoDeTabelas = { exports: EXPORTS_DA_SUSPENSAO_DA_TURMMA, fisicos: FISICOS_DA_SUSPENSAO_DA_TURMMA, schema: 'suspensao-pela-turmma' }
+/** O leitor da escola lê as duas suspensões, a da coordenação e a da Turmma, e nenhuma outra tabela. */
+const GRUPO_DO_LEITOR_DA_SUSPENSAO: GrupoDeTabelas = {
+  exports: new Set([...EXPORTS_DA_SUSPENSAO_DA_TURMMA, 'suspensaoDeFuncao']),
+  fisicos: new Set([...FISICOS_DA_SUSPENSAO_DA_TURMMA, 'suspensao_de_funcao']),
+  schema: 'suspensao-pela-turmma',
+}
+
 /** O escritor da operação de privacidade escreve nas duas famílias: o suboperador e o incidente, e em nenhuma outra tabela. */
 const GRUPO_DO_ESCRITOR_DA_PRIVACIDADE: GrupoDeTabelas = {
   exports: new Set([...EXPORTS_DO_SUBOPERADOR, ...EXPORTS_DO_INCIDENTE]),
@@ -605,6 +622,72 @@ describe('arquitetura: o incidente só pelo OperacaoPrivacidadeRepository, pelo 
     ]
     expect(quemTocaOIncidente([...fora, ...inocentes])).toEqual(fora.map((arquivo) => arquivo.caminho))
     expect(escritasDoCodigo('await this.banco.update(incidente).set(x)\n// .delete(incidente)\nawait this.banco.insert( incidenteEscola ).values(y)')).toEqual(['.update(incidente)', '.insert(incidenteEscola)'])
+  })
+})
+
+/** Quem, fora de teste e do schema, alcança `suspensao_pela_turmma`: por import, por namespace, pelo arquivo do schema ou em SQL. */
+function quemTocaASuspensaoDaTurmma(arquivos: readonly Arquivo[]): string[] {
+  return arquivos
+    .filter((arquivo) => !deTeste(arquivo.caminho) && !FORA_DA_VARREDURA.includes(arquivo.caminho))
+    .filter((arquivo) => usosDoGrupo(arquivo.texto, GRUPO_DA_SUSPENSAO_DA_TURMMA).length > 0)
+    .map((arquivo) => arquivo.caminho)
+}
+
+describe('arquitetura: a suspensão pela Turmma só é lida pelo SuspensaoRepository, que não escreve nem é @SemEscopo (agentes, tarefa 1.0)', () => {
+  it('a tabela vem do pacote e das migrations, e não é da operação, do suboperador nem do incidente', () => {
+    expect([...FISICOS_DA_SUSPENSAO_DA_TURMMA]).toEqual(['suspensao_pela_turmma'])
+    expect(EXPORTS_DA_SUSPENSAO_DA_TURMMA.size).toBe(1)
+    expect(TABELAS_FISICAS).toContain('suspensao_pela_turmma')
+    for (const outro of [FISICOS_DA_OPERACAO, FISICOS_DO_SUBOPERADOR, FISICOS_DO_INCIDENTE]) expect(outro.has('suspensao_pela_turmma')).toBe(false)
+  })
+
+  it('só o SuspensaoRepository a toca, por import, por namespace, pelo arquivo do schema ou pelo nome em SQL', () => {
+    // Cada entrada da lista é um arquivo que existe: um caminho que mudasse de lugar deixaria a lista valendo para nada.
+    for (const caminho of QUEM_PODE_TOCAR_A_SUSPENSAO_DA_TURMMA) expect(existsSync(join(RAIZ, caminho)), caminho).toBe(true)
+    expect(quemTocaASuspensaoDaTurmma(arquivosDoRepositorio()).sort()).toEqual([...QUEM_PODE_TOCAR_A_SUSPENSAO_DA_TURMMA].sort())
+  })
+
+  it('o SuspensaoRepository só lê, não toca outra tabela além das duas suspensões, e nenhum método dele é @SemEscopo', () => {
+    const leitor = arquivosDoRepositorio().find((arquivo) => arquivo.caminho === LEITOR_DA_SUSPENSAO_DA_TURMMA)
+    expect(leitor && usosDoGrupo(leitor.texto, GRUPO_DA_SUSPENSAO_DA_TURMMA).length).toBeGreaterThan(0)
+    expect(leitor && ESCREVE_NO_BANCO.test(semComentarios(leitor.texto))).toBe(false)
+    expect(leitor && tabelasDeForaNoRepository(leitor.texto, GRUPO_DO_LEITOR_DA_SUSPENSAO)).toEqual([])
+    const metodos = Object.getOwnPropertyNames(nucleo.SuspensaoRepository.prototype).filter((metodo) => metodo !== 'constructor')
+    expect(metodos.toSorted()).toEqual(['estaSuspensa', 'vigentes', 'vigentesDaEscola'])
+    for (const metodo of metodos) expect(nucleo.unscopedJustification(nucleo.SuspensaoRepository, metodo), metodo).toBeUndefined()
+  })
+
+  it('o item 1 das Regras transversais do modelo de dados nomeia a exceção: a SuspensaoPelaTurmma, com escola nula na linha "em todas"', () => {
+    const item = excecoesDoDocumento(readFileSync(join(RAIZ, DOC_MODELO), 'utf8'))
+    expect(item).toContain('`SuspensaoPelaTurmma`')
+    expect(item).toMatch(/SuspensaoPelaTurmma[\s\S]{0,400}`escolaId`[\s\S]{0,200}nul/)
+  })
+
+  it('a varredura pega o uso em qualquer forma, e não confunde variável, comentário nem teste com tabela', () => {
+    const fora = [
+      { caminho: 'apps/api/src/operacao/funcoes/funcoes.service.ts', texto: "import { and, suspensaoPelaTurmma } from '@educa/core'" },
+      { caminho: 'apps/api/src/operacao/funcoes/alias.ts', texto: "import { type Banco, suspensaoPelaTurmma as suspensoes } from '@educa/core'" },
+      { caminho: 'apps/api/src/operacao/funcoes/ns.ts', texto: "import * as n from '@educa/core'\nn.suspensaoPelaTurmma" },
+      { caminho: 'apps/api/src/operacao/funcoes/reexporta.ts', texto: "export { suspensaoPelaTurmma } from '@educa/core'" },
+      { caminho: 'apps/api/src/operacao/funcoes/schema.ts', texto: "import { suspensaoPelaTurmma as s } from '../../../../../packages/core/src/db/schema/suspensao-pela-turmma.js'" },
+      { caminho: 'apps/worker/src/sql.ts', texto: "pool.query('select funcao from suspensao_pela_turmma where retomada_em is null')" },
+      { caminho: 'apps/worker/src/sql-aspas.ts', texto: 'sql`update "public"."suspensao_pela_turmma" set retomada_em = now()`' },
+    ]
+    const inocentes = [
+      { caminho: 'apps/api/src/operacao/funcoes/texto.ts', texto: "const suspensaoPelaTurmma = lerPedido()\n// a tabela suspensao_pela_turmma\nimport { SuspensaoRepository } from '@educa/core'" },
+      { caminho: 'apps/api/test/operacao-funcoes.int.test.ts', texto: "pool.query('select 1 from suspensao_pela_turmma')" },
+      { caminho: 'packages/core/src/index.ts', texto: "export { suspensaoPelaTurmma } from './db/schema/suspensao-pela-turmma.js'" },
+      { caminho: 'packages/core/src/db/schema/suspensao-pela-turmma.ts', texto: 'export const suspensaoPelaTurmma = pgTable()' },
+    ]
+    expect(quemTocaASuspensaoDaTurmma([...fora, ...inocentes])).toEqual(fora.map((arquivo) => arquivo.caminho))
+  })
+
+  it('reprova o leitor que escreve ou que toca outra tabela, e aceita as duas suspensões', () => {
+    for (const escrita of ['await this.banco.insert(suspensaoPelaTurmma).values(x)', 'await this.banco.update(suspensaoPelaTurmma).set(x)', "sql`delete from suspensao_pela_turmma`"]) {
+      expect(ESCREVE_NO_BANCO.test(semComentarios(escrita)), escrita).toBe(true)
+    }
+    expect(tabelasDeForaNoRepository("import { suspensaoPelaTurmma, suspensaoDeFuncao, conta } from '@educa/core'", GRUPO_DO_LEITOR_DA_SUSPENSAO)).toEqual(['conta'])
+    expect(tabelasDeForaNoRepository("sql`select 1 from suspensao_de_funcao`; sql`select 1 from suspensao_pela_turmma`; sql`select 1 from sessao`", GRUPO_DO_LEITOR_DA_SUSPENSAO)).toEqual(['sessao'])
   })
 })
 

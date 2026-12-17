@@ -34,6 +34,7 @@ suspensao_pela_turmma
   A `suspensao_de_funcao` passa a ser lida só pelo `SuspensaoRepository` e escrita só pelo `GovernancaRepository` (fora a
   leitura do titular, que já existe).
 - Sem ano letivo; privacidade `fixo('registro_de_decisao', …)`: as duas como a `suspensao_de_funcao`.
+- **Ao implementar a 1.0:** (a) a cerca da `suspensao_de_funcao` (lida só pelo `SuspensaoRepository` e pelo titular, escrita só pelo `GovernancaRepository`) é da 2.0, subtarefa 2.4, porque a Governança e o Assistente ainda a leem direto até a 2.1 e a 2.2; a 1.0 cerca só a tabela nova. (b) A tabela nova **não entra** em `mvp/tables.ts` (`mvpTables` são as dezessete do MVP, todas com `escola_id` NOT NULL): sai por `packages/core/src/index.ts`, como a `correcaoDiscursiva`. (c) Entram também a linha da tabela em `CLASSIFICACAO_DAS_TABELAS` e o nome dela em `tools/guardas/tabelas-do-nucleo.mjs`, o `0079_snapshot.json` e, com a interface ganhando `vigentes()`, os stubs de `SuspensaoDeFuncao` dos testes do gateway e do `funcao-suspension-check`; a migration sobre dado de antes e a trava são provadas num banco descartável (`migracao-agentes.int.test.ts`, §7c). (d) A ordem das vigentes é uma só, `porFuncaoEData` (função e data), nas duas implementações da porta.
 - `MOTIVOS_DA_TURMMA`: `incidente`, `erro_recorrente`, `troca_de_modelo_ou_prompt`, `revisao_da_aia`, `a_pedido_da_escola`.
   O nome em português sai de `NOME_DO_MOTIVO_DA_TURMMA`, e a chave nunca chega à tela.
 - `auditoria`: ações próprias, `funcao.suspensa_pela_turmma` e `funcao.retomada_pela_turmma` (entidade `suspensao_pela_turmma`,
@@ -108,7 +109,7 @@ justificativa "painel do operador", como o `PainelRepository`.
 
 | Item | Resposta |
 |---|---|
-| Campos novos | o apelido em `suspensa_por` e `retomada_por` (finalidade: quem desligou a função; retenção: vigência + 5 anos, como a auditoria da operação). Linha nova em `docs/lgpd.md`, e a do operador na auditoria (`:114`) passa a dizer que o apelido não sai para a escola |
+| Campos novos | o apelido em `suspensa_por` e `retomada_por` (finalidade: quem desligou a função; retenção: vigência + 5 anos, como a auditoria da operação). Linha nova em `docs/lgpd.md`, e a do operador na auditoria (`:114`) passa a dizer que o apelido não sai para a escola (feito na 1.0: a retenção da linha global é a mesma, vigência + 5 anos contados da retomada, e a linha do operador passou a dizer que a escola lê "Turmma") |
 | Log | ids, tarefa, função, código: `ia.execucao.no_limite`, `ia.gasto.leitura_falhou`, `operacao.funcao.suspensa` |
 | Auditoria | `funcao.suspensa_pela_turmma`, `funcao.retomada_pela_turmma`, com `autor_operador`; a escola lê "Turmma" (§5, Suspensão, 5) |
 | Titular, autorização e DTO | não entra no arquivo do titular; guard da operação, permissão `governanca`, §4 |

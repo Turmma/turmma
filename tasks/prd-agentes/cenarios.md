@@ -83,6 +83,7 @@
 | No contexto de A, `daExecucao(<execução de B, com consumo gravado em B>)` devolve `{ passos: 0, custoMicros: 0 }` | tirar `escola_id` da soma |
 | A coordenação de A não alcança `/v1/operacao/*` | trocar o guard |
 | `architecture.test.ts`: só `SuspensaoPelaTurmmaRepository` (operação) e `SuspensaoRepository` (escola: só lê, sem `@Unscoped`, métodos fixados) tocam a tabela nova; os `@Unscoped` do módulo `funcoes` listados, cada um com a justificativa; a `suspensao_de_funcao`, lida só pelo `SuspensaoRepository` e pela leitura do titular, e escrita só pelo `GovernancaRepository`; `docs/modelo-de-dados.md` nomeia a exceção | um terceiro arquivo que lê a tabela |
+| Na 1.0 a cerca é só da tabela nova (o `SuspensaoRepository` lê e não escreve; o `SuspensaoPelaTurmmaRepository` é da 3.0); a da `suspensao_de_funcao` (só `SuspensaoRepository` e titular leem, só `GovernancaRepository` escreve) é a 2.4, com os leitores já pela porta | um terceiro arquivo que lê a tabela; na 2.4, um leitor direto da tabela antiga |
 
 ## 4. Corridas
 

@@ -460,7 +460,7 @@ describe('ProvedorDeIa: a escola do pedido é a de quem pede (regra 10, item 3)'
     const consultar = vi.fn(async () => ({ permitido: true as const }))
     const estaSuspensa = vi.fn(async () => false)
     const logger = registrador()
-    const { ia, consumo } = montar({ adaptador, orcamento: { check: consultar }, suspensao: { estaSuspensa }, logger })
+    const { ia, consumo } = montar({ adaptador, orcamento: { check: consultar }, suspensao: { estaSuspensa, vigentes: async () => [] }, logger })
     const erro = await runInContext({ requisicaoId: 'r', escolaId: ESCOLA_A, usuarioId: 'u' }, () => erroDe(pedir(ia, ESCOLA_B)))
     expect(erro).toMatchObject({ codigoDeIa: 'IA_ENTRADA_INVALIDA', status: 500 })
     expect(adaptador.chamadas).toBe(0)
@@ -775,7 +775,7 @@ describe('ProvedorDeIa: função suspensa pela escola não executa (D60)', () =>
 
   it('sem conseguir consultar a suspensão, não executa', async () => {
     const adaptador = new ScriptedAdapter([])
-    const { ia } = montar({ adaptador, suspensao: { estaSuspensa: async () => Promise.reject(new Error('banco fora')) } })
+    const { ia } = montar({ adaptador, suspensao: { estaSuspensa: async () => Promise.reject(new Error('banco fora')), vigentes: async () => [] } })
     expect((await erroDe(gerar(ia, ESCOLA_A))).codigoDeIa).toBe('IA_INDISPONIVEL')
     expect(adaptador.chamadas).toBe(0)
   })

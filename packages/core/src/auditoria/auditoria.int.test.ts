@@ -6,7 +6,7 @@ import { createDatabase, type Database } from '../db/database.js'
 import { createPool, type DatabasePool } from '../db/pool.js'
 import { AuditoriaRepository } from './auditoria.repository.js'
 import { AuditoriaRejectedError } from './auditoria-rejected.error.js'
-import { AuditoriaRecorder, type DadosDaAuditoria } from './auditoria-recorder.js'
+import { AuditoriaRecorder, ENTIDADES_DE_AUDITORIA_SEM_ESCOLA, type DadosDaAuditoria } from './auditoria-recorder.js'
 
 const registro = new AuditoriaRecorder()
 
@@ -171,18 +171,40 @@ describe('auditoria no banco', () => {
       })
     })
 
-    it('escola nula com operador é aceita para a rede, o suboperador e o job, e só para eles (F3, 8.0; ingestao-do-material, 5.8)', async () => {
-      for (const entidade of ['rede', 'suboperador', 'job']) {
+    it('escola nula com operador é aceita para a rede, o suboperador, o job e a suspensão pela Turmma, e só para eles (F3, 8.0; ingestao-do-material, 5.8; agentes, 1.0)', async () => {
+      for (const entidade of ['rede', 'suboperador', 'job', 'suspensao_pela_turmma']) {
         await inserir({ escolaId: null, autorUsuarioId: null, autorOperador: 'operador-teste', entidade })
       }
       await pool.query(`delete from auditoria where acao = 'teste.check' and escola_id is null`)
     })
 
-    it('escola nula com operador e entidade diferente de rede, de suboperador e de job é recusada', async () => {
-      await expect(inserir({ escolaId: null, autorUsuarioId: null, autorOperador: 'operador-teste', entidade: 'escola' })).rejects.toMatchObject({
+    it('escola nula com operador e entidade diferente das quatro é recusada, inclusive a da suspensão da coordenação, que é sempre de uma escola', async () => {
+      for (const entidade of ['escola', 'suspensao_de_funcao']) {
+        await expect(inserir({ escolaId: null, autorUsuarioId: null, autorOperador: 'operador-teste', entidade }), entidade).rejects.toMatchObject({
+          code: '23514',
+          constraint: 'auditoria_escola_ou_operacao_global',
+        })
+      }
+    })
+
+    it('a entidade da suspensão pela Turmma, sem escola e com autor usuário, é recusada: a linha global é do operador', async () => {
+      await expect(inserir({ escolaId: null, autorUsuarioId: randomUUID(), autorOperador: null, entidade: 'suspensao_pela_turmma' })).rejects.toMatchObject({
         code: '23514',
         constraint: 'auditoria_escola_ou_operacao_global',
       })
+    })
+
+    it('a lista do `AuditoriaRecorder` e o check do banco aceitam e recusam as mesmas entidades sem escola', async () => {
+      const { rows } = await pool.query<{ definicao: string }>("select pg_get_constraintdef(oid) as definicao from pg_constraint where conname = 'auditoria_escola_ou_operacao_global' and conrelid = 'auditoria'::regclass")
+      const doCheck = [...new Set([...(rows[0]?.definicao ?? '').matchAll(/'([a-z_]+)'::text/g)].map((achado) => achado[1] ?? ''))]
+      expect(doCheck.toSorted()).toEqual([...ENTIDADES_DE_AUDITORIA_SEM_ESCOLA].sort())
+      // E o banco, de fato: cada entidade candidata entra sem escola se e só se está na lista do recorder.
+      for (const entidade of ['rede', 'suboperador', 'job', 'suspensao_pela_turmma', 'suspensao_de_funcao', 'escola', 'usuario']) {
+        const entra = inserir({ escolaId: null, autorUsuarioId: null, autorOperador: 'operador-teste', entidade })
+        if (ENTIDADES_DE_AUDITORIA_SEM_ESCOLA.includes(entidade)) await expect(entra, entidade).resolves.toBeDefined()
+        else await expect(entra, entidade).rejects.toMatchObject({ code: '23514', constraint: 'auditoria_escola_ou_operacao_global' })
+      }
+      await pool.query(`delete from auditoria where acao = 'teste.check' and escola_id is null`)
     })
 
     it('registro sem autor nenhum é recusado, mesmo com escola', async () => {
