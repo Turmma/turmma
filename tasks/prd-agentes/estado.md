@@ -1,9 +1,9 @@
 # Estado da execução — agentes
 
 ## Agora
-- **Espero:** linha 1: o `RELATÓRIO` do `Implementador` da tarefa 5.0, partida 17/12 ~05:30, 1ª tentativa. Linha 2: o `RELATÓRIO` do `Implementador 2` da tarefa 13.0, partida 17/12 ~04:00, 1ª tentativa. Linha 3: ociosa (o quadro não dá partida)
-- **Devo ainda:** a M1 da retro espera a F7. As observações da 2.0 e da 6.0 foram no `PEDIDO` da 5.0; conferir no relatório dela. As duas respostas do Joaquim (abaixo)
-- **Base:** `spec/agentes` em `c0887c3f`; esteira verde em `3be3899` (execução 50002979263)
+- **Espero:** linha 1: o `RELATÓRIO` do `Implementador` da tarefa 5.0, partida 17/12 ~05:30, 1ª tentativa. Linha 2: o `RELATÓRIO` do `Implementador 2` da tarefa 14.0 (grande), partida 17/12 ~06:00, 1ª tentativa. Linha 3: ociosa (o quadro não dá partida)
+- **Devo ainda:** a M1 da retro espera a F7. As observações da 2.0 e da 6.0 foram no `PEDIDO` da 5.0; conferir no relatório dela. As três respostas do Joaquim (abaixo)
+- **Base:** `spec/agentes` em `1ef5e028`; esteira rodando em `c0887c3` (execução 50010836854)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -16,6 +16,7 @@
 | 3.0 | `4a28d630` | Sonnet 5.5 | test-engineer e revisor-geral 2; os outros 1 | linha 1; encontro 17/12, spec em `c0ca5da8` |
 | 6.0 | `f4a8b62c` | Sonnet 5.5 | 2 (todos os sete) | linha 2; encontro 17/12, spec em `3be38999`; `Para o Joaquim:` sem parada nova (ver "O que decidi sem perguntar") |
 | 4.0 | `7eff9e16` | Sonnet 5.5 | 2 (todos os seis) | linha 1; encontro 17/12, spec em `c0887c3f`; arquivos além dos previstos nas Divergências; 7 linhas no `TODO.md`, nenhuma com dono Joaquim |
+| 13.0 | `4a2acdb6` | Sonnet 5.5 | conformidade 1; test-engineer e revisor-geral 2 | linha 2; encontro 17/12, spec em `1ef5e028`; `Para o Joaquim:` abriu parada (abaixo) |
 
 ## Esperando o Joaquim
 ## 17/12 — F11, correção `2026-12-16-linhas-da-conta-em-eu-descem` (`4a884973`)
@@ -31,6 +32,13 @@ Contexto: o item diz "Sem nota proposta em discursiva e redação (D46). A IA en
 Opções: correção numa linha livre, com o texto da D55 e da regra 70 item 2a, atualizando a fixture | tarefa própria depois da F11
 Recomendo: corrigir agora; o guardião segura a regra 70, e texto que libera o que a D55 proíbe é pior que lacuna.
 Segue sem esperar: 3.0 e 6.0 (não mudam revisor nem discursiva).
+
+## 17/12 — F11, tarefa 13.0 (AIAs da adaptação e do resumo e alerta)
+Decisão: o que fazer com as cinco lacunas que as AIAs acharam (todas de antes da F11), no `TODO.md`, seção "Da agentes, tarefa 13.0"?
+Contexto: (1) a conferência da versão adaptada compara só o número de alternativas (`conferencia.ts`, `adaptar-atividade.ts`); (2) o tempo adicional da versão adaptada não muda o relógio da prova online (nada em `apps/api/src/atividade/` lê `tempoExtraPercentual`); (3) `AVISO_DA_JUSTIFICATIVA` diz "para o Assistente refazer" e nada reenvia a justificativa; falta a lista de motivos antes do primeiro aluno real; (4) o Analista (`resumo_e_alerta`) não faz nada que o código não faça e não tem mínimo de questões nem de alunos: continua IA ou vira regra fixa (como a D88)?; (5) a atividade gerada por IA chega ao aluno sem selo IA (`Atividade.tsx`; regra 70 item 4a, D58).
+Opções: por item, corrigir agora numa linha livre | deixar no `TODO.md` com momento
+Recomendo: (5) e a frase de (3) agora, numa correção na linha livre (o 5 toca a regra 70); a lista de motivos de (3) antes do primeiro aluno real; (2) por ora dizer na entrega que o tempo se concede por aluno, e o relógio na próxima spec que mexer na adaptação; (1) a mesma spec decide comparar o texto, e até lá a aprovação do professor cobre; (4) regra fixa, como a D88, até haver dado que justifique IA.
+Segue sem esperar: 5.0 (Governança da suspensão) e 14.0 (seção "Suspensão numa escola" nas AIAs, guarda, runbook): nenhuma muda em alguma das opções.
 
 - 16/12 12:45, a retro da F6f: o `Arquiteto 2` espera "aprovo" ou os números recusados de M1, M2, M3 e P1, no terminal dele. Segura o `criar-tasks` da F11. Respondida: "aprovo" (A1–A7, M1, M2, M3, P1), retro em `508a6725` na `develop`.
 
