@@ -108,7 +108,7 @@ Agentes, 5.0 (resolvido na implementação): a Governança traz `suspensaoPelaTu
 |---|---|---|
 | Operação · Funções | `e2e/operacao-funcoes.spec.ts` (novo), `chromebook` e `celular` | sem confirmação não suspende; motivo da lista, em português; o efeito e o número de escolas na confirmação; retomar com confirmação; com escola escolhida, as três linhas e cada botão no que existe; anúncio e foco |
 | Operação · Uso | `e2e/operacao-uso.spec.ts` | "0 hoje · 0 no mês" na tabela e no cartão de 360 px; "Ver por tarefa" com o nome em português |
-| Governança | `e2e/agentes.spec.ts` (os Agentes moram nele, e não em `governanca.spec.ts`) | o selo da Turmma com data, motivo e "A Turmma retoma e avisa a escola", sem botão |
+| Governança | `e2e/agentes.spec.ts` (os Agentes moram nele, e não em `governanca.spec.ts`) | o selo da Turmma com data, motivo e que só a Turmma retoma, sem botão e sem prometer aviso |
 | Mensagens | unidade de tela | "Não deu para terminar este pedido. Tente de novo, com um pedido menor."; "Não deu para gerar o resumo agora. Tente de novo em instantes." |
 | Motivos | unidade, `packages/shared` | `NOME_DO_MOTIVO_DA_TURMMA` cobre cada chave, e nenhuma chave aparece na tela |
 
