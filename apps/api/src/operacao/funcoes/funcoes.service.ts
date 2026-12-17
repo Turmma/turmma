@@ -13,10 +13,14 @@ import {
   ErrorCode,
   FUNCOES,
   funcaoDaEscolaNaOperacaoResponseSchema,
+  funcaoDaOperacaoResponseSchema,
   funcoesDaEscolaNaOperacaoResponseSchema,
+  funcoesDaOperacaoResponseSchema,
   type ChaveDeFuncao,
   type FuncaoDaEscolaNaOperacao,
+  type FuncaoDaOperacao,
   type FuncoesDaEscolaNaOperacaoResponse,
+  type FuncoesDaOperacaoResponse,
   type SuspenderPelaTurmmaRequest,
   type SuspensaoDaTurmma,
 } from '@educa/shared'
@@ -30,6 +34,11 @@ const registro = new AuditoriaRecorder()
 function daTurmma(suspensao: VigenteDaTurmma | undefined): SuspensaoDaTurmma | null {
   if (suspensao === undefined) return null
   return { suspensaEm: suspensao.suspensaEm.toISOString(), motivo: suspensao.motivo, suspensaPor: suspensao.suspensaPor }
+}
+
+/** Uma função do catálogo como a Operação a lê em todas as escolas: só a suspensão da Turmma de escola nula (agentes, 4.0). */
+function funcaoEmTodas(chave: ChaveDeFuncao, vigentesEmTodas: readonly VigenteDaTurmma[]): FuncaoDaOperacao {
+  return { chave, nome: FUNCOES[chave].nome, emTodas: daTurmma(vigentesEmTodas.find((suspensao) => suspensao.funcao === chave)) }
 }
 
 /**
@@ -56,6 +65,10 @@ function funcaoDaEscola(chave: ChaveDeFuncao, vigentesDaTurmma: readonly Vigente
  * - **Retomar** numa transação: `update … where retomada_em is null returning`, e só com a linha devolvida audita `funcao.retomada_pela_turmma`. Fecha **só a da Turmma nesta escola**: a "em todas" (4.0) e a da
  *   coordenação seguem, e a coordenação também não retoma a da Turmma (RF10). Sem linha, `NAO_ENCONTRADO`, e nada é gravado.
  * - Escola que não existe, chave fora do catálogo e retomar o que não está suspenso respondem o mesmo `NAO_ENCONTRADO` (regra 10, item 6). A escola sem ano letivo em curso funciona: o contexto é só a escola.
+ * - **Em todas as escolas** (4.0): o `GET /v1/operacao/funcoes` e os dois `POST /v1/operacao/funcoes/:chave/…`, no contexto do operador, **sem escola**. Suspender é uma transação só: a linha de escola nula (o mesmo índice parcial, que
+ *   trata o nulo como valor, decide a corrida) e a auditoria, a global e uma por escola existente (`AuditoriaRecorder.saveEmTodasAsEscolas`); a que já estava suspensa em todas não repete nada. Retomar fecha só a linha de escola nula e audita do
+ *   mesmo jeito, só com a linha devolvida. Falhou a auditoria de uma escola, a transação desfaz tudo: nenhuma suspensão vigente, nenhuma auditoria. A escola criada depois vale pela linha global (RF9).
+ *   Suspender em todas **não** mexe na da escola nem na da coordenação, e retomar em todas não as retoma (RF10).
  * - O log leva o evento e os ids do contexto (`operacao.funcao.suspensa`, `operacao.funcao.retomada`): nunca o apelido (regra 20, item 9). A função e o motivo estão na auditoria.
  */
 export class FuncoesDaOperacaoService {
@@ -113,6 +126,47 @@ export class FuncoesDaOperacaoService {
     )
     naEscola(escolaId, () => this.#logger.log('operacao.funcao.retomada'))
     return funcao
+  }
+
+  /** As sete funções com a suspensão da Turmma em todas as escolas. Sem escola no contexto: a leitura é só da linha de escola nula. */
+  async funcoesEmTodas(): Promise<FuncoesDaOperacaoResponse> {
+    const vigentes = await new SuspensaoPelaTurmmaRepository(this.banco).vigentesEmTodas()
+    return funcoesDaOperacaoResponseSchema.parse({ funcoes: CHAVES_DE_FUNCAO.map((chave) => funcaoEmTodas(chave, vigentes)) })
+  }
+
+  async suspenderEmTodas(chave: ChaveDeFuncao, { motivo }: SuspenderPelaTurmmaRequest): Promise<FuncaoDaOperacao> {
+    const autor = autorDaSessao(requireContextOperador())
+    const resultado = await this.banco.transaction(async (tx) => {
+      const autorOperador = await autor(tx)
+      const suspensaoId = await new SuspensaoPelaTurmmaRepository(tx).suspenderEmTodas({ funcao: chave, motivo, suspensaPor: autorOperador })
+      // Só a suspensão que nasceu agora é auditada: o segundo clique acha a vigente e não repete o registro, nem o das escolas.
+      if (suspensaoId !== undefined) await registro.saveEmTodasAsEscolas(tx, 'funcao.suspensa_pela_turmma', { entidadeId: suspensaoId, depois: { funcao: chave, motivo, emTodas: true }, autorOperador })
+      return { nasceu: suspensaoId !== undefined, funcao: await this.#funcaoEmTodas(tx, chave) }
+    })
+    if (resultado.nasceu) this.#logger.log('operacao.funcao.suspensa')
+    return resultado.funcao
+  }
+
+  async retomarEmTodas(chave: ChaveDeFuncao): Promise<FuncaoDaOperacao> {
+    const autor = autorDaSessao(requireContextOperador())
+    const funcao = await this.banco.transaction(async (tx) => {
+      const autorOperador = await autor(tx)
+      const retomada = await new SuspensaoPelaTurmmaRepository(tx).retomarEmTodas({ funcao: chave, retomadaPor: autorOperador })
+      if (retomada === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+      await registro.saveEmTodasAsEscolas(tx, 'funcao.retomada_pela_turmma', {
+        entidadeId: retomada.id,
+        antes: { funcao: chave, suspensaEm: retomada.suspensaEm.toISOString(), emTodas: true },
+        depois: { retomadaEm: retomada.retomadaEm.toISOString() },
+        autorOperador,
+      })
+      return this.#funcaoEmTodas(tx, chave)
+    })
+    this.#logger.log('operacao.funcao.retomada')
+    return funcao
+  }
+
+  async #funcaoEmTodas(executor: Database | DatabaseTransaction, chave: ChaveDeFuncao): Promise<FuncaoDaOperacao> {
+    return funcaoDaOperacaoResponseSchema.parse(funcaoEmTodas(chave, await new SuspensaoPelaTurmmaRepository(executor).vigentesEmTodas()))
   }
 
   /** Lê no contexto da escola, que a porta exige: a da coordenação e a da Turmma na escola e em todas, pela porta, mais as da Turmma com o apelido. */

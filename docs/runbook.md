@@ -1680,6 +1680,38 @@ A 4.0 **não tem migration**: usa as colunas e a tabela `orcamento_ia_do_mes` qu
 
 **Depois:** nada a registrar.
 
+## Voltar o código depois da agentes 4.0 (rollback)
+
+*Procedimento, não alerta: não há regra em `infra/grafana/alertas/`. Vale para a volta da versão em que a Operação suspende e retoma uma função **em todas as escolas** e numa escola (agentes, tarefas 3.0 e 4.0; Tech Spec, seção 7c, linha "Migration e volta") para a anterior. A migration `0079` **fica**: só expande (a tabela `suspensao_pela_turmma`, o índice, o check da auditoria), e o código anterior a ignora. Não há nada a reverter no banco. O que o procedimento prova está em `apps/api/test/volta-da-f11.int.test.ts`, que roda o bloco de SQL desta seção.*
+
+**Deploy e volta fora do horário letivo** (regra 80, item 9).
+
+**O que o código anterior faz com o que a 4.0 deixou.** Ele lê a suspensão de uma função só em `suspensao_de_funcao`, a da coordenação. **A suspensão da Turmma deixa de valer**: a função volta a rodar na escola, no pedido seguinte e na próxima execução da fila, com a Turmma ainda a ver como suspensa na tabela. Isso importa quando a suspensão foi por incidente ou por erro recorrente: a volta de código, sozinha, **reabre a função** que a Turmma tinha fechado. A auditoria que a 4.0 gravou (a global e a de cada escola) fica, e o código anterior a lê como qualquer outra linha.
+
+**Antes de voltar**, para cada função que a Turmma mantém suspensa e que nenhuma outra suspensão segura, decida **uma** das duas saídas. Primeiro, **liste** o que a volta reabriria, na entrada do `psql` (`docker compose exec -T postgres psql -U educa -1 -v ON_ERROR_STOP=1`). A lista é por função e escola: a suspensão em todas vira uma linha por escola existente (`em_todas`), e a escola em que a coordenação já suspendeu a mesma função não entra, porque o código anterior a respeita.
+
+```sql
+-- volta-da-f11: lista, antes de voltar
+select t.funcao, e.id as escola_id, bool_or(t.escola_id is null) as em_todas
+  from suspensao_pela_turmma t
+  join escola e on e.id = t.escola_id or t.escola_id is null
+ where t.retomada_em is null
+   and not exists (select 1 from suspensao_de_funcao c where c.escola_id = e.id and c.funcao = t.funcao and c.retomada_em is null)
+ group by t.funcao, e.id
+ order by t.funcao, e.id;
+```
+
+- **Saída 1: retomar as da Turmma**, quando o motivo já passou: a Operação, na aba Funções (ou `POST /v1/operacao/funcoes/:chave/retomar` em todas, e `POST /v1/operacao/escolas/:id/funcoes/:chave/retomar` numa escola). Cada retomada grava a auditoria da escola (a que a Governança dela mostra, com a Turmma como autora), e não manda aviso: é o caminho que deixa registro.
+- **Saída 2: pedir à coordenação de cada escola da lista** que suspenda a função na Governança. A suspensão da coordenação é a que o código anterior lê, e é ela que mantém a função fechada depois da volta. A Turmma não suspende pela coordenação: não há bloco de SQL que o faça, porque `suspensao_de_funcao.suspensa_por` é uma pessoa da escola (regra 20, item 10).
+
+Rode a lista de novo: **vazia** é o sinal de que a volta não reabre nenhuma função suspensa.
+
+**Na volta para a versão nova (roll-forward):** não há bloco a rodar. A suspensão da Turmma volta a valer no mesmo instante, em todas as escolas e nas que nasceram nesse meio-tempo, e as suspensões que a coordenação fez no lugar delas continuam: a coordenação as retoma quando quiser, e a Turmma as retoma pelas rotas, cada uma só a sua (RF10).
+
+**Não faça:** apagar ou marcar à mão linha de `suspensao_pela_turmma` ou de `auditoria` para "limpar" a lista: a retomada é pelas rotas, que gravam quem retomou e a auditoria das escolas.
+
+**Depois:** nada a registrar.
+
 ## Voltar o código da prova no papel (rollback)
 
 *Procedimento, não alerta: não há regra própria em `infra/grafana/alertas/`; o sinal de que algo foi feito errado é o alerta "Prova vencida ainda aberta" (seção própria, acima) e o log `prova.nao_encerrada` do `worker-lote`.

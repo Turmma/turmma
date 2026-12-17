@@ -687,7 +687,7 @@ describe('arquitetura: a suspensão pela Turmma só é lida pelo SuspensaoReposi
     expect(quemEscreve).toEqual([ESCRITOR_DA_SUSPENSAO_DA_TURMMA])
 
     const metodos = Object.getOwnPropertyNames(SuspensaoPelaTurmmaRepository.prototype).filter((metodo) => metodo !== 'constructor')
-    expect(metodos.toSorted()).toEqual(['retomar', 'suspender', 'vigentesDaEscola'])
+    expect(metodos.toSorted()).toEqual(['retomar', 'retomarEmTodas', 'suspender', 'suspenderEmTodas', 'vigentesDaEscola', 'vigentesEmTodas'])
     for (const metodo of metodos) expect(nucleo.unscopedJustification(SuspensaoPelaTurmmaRepository, metodo), metodo).toMatch(/^painel do operador: /)
 
     // A conferência de que a escola do caminho existe é de uma classe só, ao lado do módulo, e não um quarto método do `PainelRepository` (a cerca dele é de três).
@@ -927,10 +927,10 @@ describe('arquitetura: os marcadores da operação só na pasta da operação (C
 describe('arquitetura: a rota @RotaDeOperacao tem a GuardaDeOperador no handler resolvido (C41)', () => {
   it('toda rota @RotaDeOperacao registrada tem a guarda', () => {
     const rotas = rotasDaApi().filter((rota) => rota.marcador === 'rota')
-    // I3 (A0b): a varredura enxerga exatamente o `/eu` e as catorze rotas do painel (as oito da A0b, as duas `PUT` do orçamento de IA, o `GET …/uso-ia` e as três de `…/funcoes`), nem uma a mais, nem uma a menos.
+    // I3 (A0b): a varredura enxerga exatamente o `/eu` e as dezessete rotas do painel (as oito da A0b, as duas `PUT` do orçamento de IA, o `GET …/uso-ia`, as três de `…/escolas/:id/funcoes` e as três de `/funcoes`, em todas as escolas), nem uma a mais, nem uma a menos.
     expect(rotas.map(nomeDaRota).toSorted()).toEqual(ROTAS_COM_SESSAO_DE_OPERADOR)
     expect(rotasDe([PainelController, FuncoesDaOperacaoController]).map(nomeDaRota).toSorted()).toEqual(ROTAS_DO_PAINEL.toSorted())
-    expect(ROTAS_DO_PAINEL).toHaveLength(14)
+    expect(ROTAS_DO_PAINEL).toHaveLength(17)
     expect(rotasDeOperacaoSemGuarda(rotas)).toEqual([])
   })
 

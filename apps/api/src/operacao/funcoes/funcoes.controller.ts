@@ -6,6 +6,8 @@ import {
   suspenderPelaTurmmaRequestSchema,
   type ChaveDeFuncao,
   type FuncaoDaEscolaNaOperacao,
+  type FuncaoDaOperacao,
+  type FuncoesDaOperacaoResponse,
   type FuncoesDaEscolaNaOperacaoResponse,
   type OperadorEmptyBodyRequest,
   type SuspenderPelaTurmmaRequest,
@@ -25,6 +27,37 @@ const pipeDaChave = new ZodValidationPipe(chaveDeFuncaoSchema, { errorCode: Erro
 @Controller('v1/operacao')
 export class FuncoesDaOperacaoController {
   constructor(@Inject(FuncoesDaOperacaoService) private readonly funcoes: FuncoesDaOperacaoService) {}
+
+  // Em todas as escolas (agentes, 4.0): `GET /v1/operacao/funcoes`, `POST …/funcoes/:chave/suspender` e `…/retomar`. Os mesmos guards, o mesmo `no-store`, o mesmo corpo estrito e o mesmo `NAO_ENCONTRADO`.
+  @Get('funcoes')
+  @OperacaoRoute()
+  @Header('Cache-Control', 'no-store')
+  funcoesEmTodas(): Promise<FuncoesDaOperacaoResponse> {
+    return this.funcoes.funcoesEmTodas()
+  }
+
+  @Post('funcoes/:chave/suspender')
+  @OperacaoRoute()
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  suspenderEmTodas(
+    @Param('chave', pipeDaChave) chave: ChaveDeFuncao,
+    @Body(new ZodValidationPipe(suspenderPelaTurmmaRequestSchema)) pedido: SuspenderPelaTurmmaRequest,
+  ): Promise<FuncaoDaOperacao> {
+    return this.funcoes.suspenderEmTodas(chave, pedido)
+  }
+
+  @Post('funcoes/:chave/retomar')
+  @OperacaoRoute()
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  retomarEmTodas(
+    @Param('chave', pipeDaChave) chave: ChaveDeFuncao,
+    // Retomar não tem campo: sem corpo, ou `{}`. Qualquer campo, como `autor`, é `ENTRADA_INVALIDA`.
+    @Body(new ZodValidationPipe(operadorEmptyBodyRequestSchema.default({}))) _corpo: OperadorEmptyBodyRequest,
+  ): Promise<FuncaoDaOperacao> {
+    return this.funcoes.retomarEmTodas(chave)
+  }
 
   @Get('escolas/:id/funcoes')
   @OperacaoRoute()
