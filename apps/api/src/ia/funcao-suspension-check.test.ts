@@ -18,7 +18,7 @@ describe('a conferência de suspensão que responde em vez de recusar', () => {
   })
 
   it('a consulta da suspensão que falha não vira "suspensa" nem "ativa": sobe como `IA_INDISPONIVEL`', async () => {
-    const forDoAr: SuspensaoDeFuncao = { estaSuspensa: () => Promise.reject(new Error('banco fora do ar (sintético)')) }
+    const forDoAr: SuspensaoDeFuncao = { estaSuspensa: () => Promise.reject(new Error('banco fora do ar (sintético)')), vigentes: () => Promise.resolve([]) }
     const conferencia = new FuncaoSuspensionCheck(forDoAr)
     await expect(naEscola(() => conferencia.estaSuspensa('correcao_de_objetiva'))).rejects.toMatchObject({ codigo: ErrorCode.IA_INDISPONIVEL })
   })

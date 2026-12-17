@@ -554,6 +554,13 @@
       "when": 1797150326339,
       "tag": "0078_tarefa_gerar_rubrica",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1797456635928,
+      "tag": "0079_suspensao_pela_turmma",
+      "breakpoints": true
     }
   ]
 }
