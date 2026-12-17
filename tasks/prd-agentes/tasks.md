@@ -94,10 +94,10 @@
   - [ ] 12.5 `docs/interface.md`
   - [ ] 12.6 Testes: sem confirmação não suspende; o motivo em português; o recomeço; 360 e 1366 px
 
-- [ ] **13.0 — As AIAs da adaptação e do resumo e alerta do Analista, etapas 2 a 6**
-  - [ ] 13.1 `docs/aia/adaptacao.md`
-  - [ ] 13.2 `docs/aia/sinais-e-alertas.md`
-  - [ ] 13.3 O lugar da seção da 14.0
+- [x] **13.0 — As AIAs da adaptação e do resumo e alerta do Analista, etapas 2 a 6**
+  - [x] 13.1 `docs/aia/adaptacao.md`
+  - [x] 13.2 `docs/aia/sinais-e-alertas.md`
+  - [x] 13.3 O lugar da seção da 14.0
 
 - [ ] **14.0 — "Suspensão numa escola" nas seis AIAs, com guarda, e o procedimento de incidente**
   - [ ] 14.1 A seção nas seis funções

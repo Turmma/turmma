@@ -87,3 +87,8 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2026-12-17 03:01:56 | `test-engineer` | 1ª | REPROVADO | `3_task` | `apps/api/src/operacao/funcoes/funcoes.controller.ts:41` e `:53`: os `IdPipe` dos dois POST não têm bloco. São cláusulas novas: sem elas, `nao-e-um-uuid` e… |
 | 2026-12-17 03:23:10 | `revisor-geral` | 2ª | APROVADO | `3_task` | nenhuma nova |
 | 2026-12-17 03:23:31 | `test-engineer` | 2ª | APROVADO | `3_task` | Os casos de transação em `operacao-funcoes.int.test.ts:591-600` criam e apagam um gatilho de restrição na tabela compartilhada `suspensao_pela_turmma`. O… |
+| 2026-12-17 05:11:26 | `revisor-geral` | 1ª | REPROVADO | `13_task` | A AIA diz que falta um caso que já existe: a versão aprovada continuar valendo com a função suspensa. |
+| 2026-12-17 05:11:35 | `conformidade-reviewer` | 1ª | APROVADO | `13_task` | A AIA diz que falta uma prova que já existe. `docs/aia/adaptacao.md:580` (6.8) e o item novo do `TODO.md` ("Casos que as duas AIAs apontam sem prova") dizem… |
+| 2026-12-17 05:12:14 | `test-engineer` | 1ª | REPROVADO | `13_task` | . |
+| 2026-12-17 05:30:08 | `revisor-geral` | 2ª | APROVADO | `13_task` | "Recomendações sem aplicar" em `tasks/prd-agentes/13_task.md:82`. A seção ainda diz "Nenhuma ainda. Os seis achados do código…". Pela `executar-task`, a tabela… |
+| 2026-12-17 05:30:24 | `test-engineer` | 2ª | APROVADO | `13_task` | `docs/aia/adaptacao.md:208`: o texto diz que a 6.0 "roda cada um para as três origens", mas "com as duas origens vigentes, retomar uma não libera…"… |
