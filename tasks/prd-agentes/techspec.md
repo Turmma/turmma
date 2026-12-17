@@ -66,7 +66,7 @@ não está suspenso respondem o mesmo `NAO_ENCONTRADO` (regra 10, item 6). Guard
    dele) e menor, a segunda com a correção no teto de `teto-de-entrada.ts`; depois duas na reserva.
    **6 passos** nas tarefas com degrau, **4** no Tutor e na classificação (sem menor). O retry interno do adaptador no 429 não é
    passo (não cobra). Teste: RF4.
-   R$ 0,22 no Tutor, R$ 3,54 na atividade, R$ 40,16 no Analista.
+   R$ 0,22 no Tutor, R$ 3,42 na atividade, R$ 40,04 no Analista (ao implementar a 8.0, ver abaixo).
 2. Antes da primeira chamada, o gateway lê `GastoDaExecucao.daExecucao(execucaoId)`: soma de `tentativas` (a linha sem chamada vale 0) e de
    `custo_micros` de `consumo_ia` da execução, na escola do contexto (`consumo_ia_execucao_idx`). Lê em toda execução (a F9 roda várias tarefas
    numa). Banco fora: `IA_INDISPONIVEL`, `ia.gasto.leitura_falhou`.
@@ -83,6 +83,8 @@ não está suspenso respondem o mesmo `NAO_ENCONTRADO` (regra 10, item 6). Guard
 6. A pergunta cortada não conta no freio nem no pacote (`trocas`, `orcamento.repository.ts`, exclui `falhou`). Tentar de
    novo é pedido novo, com `chaveEnvio` nova.
 
+**Ao implementar a 8.0:** (a) o custo da correção do pior caminho é o que `buildMensagens` monta (a resposta anterior no teto de saída da tarefa, `maximoDeTokensDeSaida × 4` caracteres, e oito problemas de 300 caracteres), e não `maximoDeTokensDeSaida` tokens de correção: dá R$ 0,22 no Tutor, **R$ 3,42** na atividade e **R$ 40,04** no Analista (e não R$ 3,54 e R$ 40,16); o `custoMicros` de cada tarefa fica entre o pior caminho e esse valor mais 10%. (b) O corte **não soma em `tentativas`** (`conferirPasso` vem antes de `gasto.tentativas += 1`) e o degrau `modelo_menor` **fica contado** mesmo quando o limite corta o menor (decisão da rodada 4 da revisão da spec, escrita no docblock de `conferirPasso`). (c) "A cada preço de `PRECO_DOS_MODELOS` do perfil" é, até a F5c, cada vigência da tabela dentro do **maior** preço-teto entre os perfis: o mapa do modelo ao perfil só existe com preços reais (`TODO.md`). (d) `GastoDaExecucao` é opcional em `LLMGatewayDependencies`, como a `soberania`: sem ele vale só o gasto da volta, e a fiação de produção é provada nos dois lugares que montam o gateway com o banco (a bancada `FilaDeIa`, que o `ia.module.ts` só nomeia com o símbolo `GASTO_DA_EXECUCAO`, e o provedor do `IaDoWorkerModule`), com o gasto gravado no banco cortando o passo; o Tutor roda pelo mesmo gateway da bancada, e o caso dele prova o limite de 4 passos. (e) O método da leitura chama-se `readGastoAnterior` (a guarda `verbo-de-mercado`, D81). (f) O custo anterior acima do limite corta mesmo quando o passo do adaptador falso custa zero. (g) Os tipos `LimiteDaExecucao`, `GastoAnterior` e `GastoDaExecucao` e a constante `SEM_GASTO_ANTERIOR` moram em `packages/core/src/ia/gasto-da-execucao.ts`, sem importação: em `limite-da-execucao.ts` fechariam um ciclo com `task.ts` e `consumo.ts` (guarda de camadas). O pior caminho montado no falso, por tarefa, é teste de unidade em `limite-da-execucao.test.ts`; a integração com o processador é da 9.0. (h) A supervisão do professor conta o corte do limite como pergunta sem resposta (regra 70, item 4; D8, D47): `SEM_RESPOSTA_DO_TUTOR = [...PASSAGEIROS, LIMITE_DA_EXECUCAO]`, em `packages/shared/src/tutor/passageiros.ts`, é o critério de `#semResposta` em `supervisao.repository.ts` (`semRespostaHoje` e o filtro de `ultimasTrocas`). `LIMITE_DA_EXECUCAO` não entra em `PASSAGEIROS`: repetir o mesmo pedido dá o mesmo corte, e a tela não oferece "Tentar de novo" (ela o mostra com a mensagem do catálogo, na 11.0); o freio diário e o pacote seguem sem contar a pergunta (RF6). (i) O que impede duas passadas simultâneas da mesma execução não é o limite (que é "verifica e depois age"), e sim a reentrega de `rodando` terminar `EXECUCAO_INTERROMPIDA` sem chamar o modelo (item 5); a corrida com duas entregas em paralelo é o RF7 da 9.0.
+
 **Suspensão.**
 
 1. Suspender: numa transação, `insert … on conflict do nothing` sobre o índice parcial, relê a vigente e, só se nasceu agora,
@@ -97,6 +99,8 @@ não está suspenso respondem o mesmo `NAO_ENCONTRADO` (regra 10, item 6). Guard
    'adaptacao')` na mesma conexão. Suspensa, `FUNCAO_SUSPENSA`, nada gravado. Rejeitar não consulta.
 5. `autorParaAEscola` (`packages/core/src/auditoria/`): `autor_operador` vira "Turmma", sem o apelido. Toda leitura da
    auditoria pela escola e o dossiê da F12 passam por ela (linha no `TODO.md`). `docs/lgpd.md` reescreve a linha do operador.
+
+**Ao implementar a 2.0:** (a) na Governança, `suspensa` vale com qualquer suspensão vigente (a da coordenação, a da Turmma na escola ou em todas), como no `GET /v1/time`, e `suspensao` é **só a da coordenação**, a que a tela retoma; a da Turmma entra na 5.0, em `suspensaoPelaTurmma`. (b) A cerca da `suspensao_de_funcao` fecha com três arquivos: a porta e a leitura do titular só leem, e só o `GovernancaRepository` escreve. (c) "A que já roda termina" (RF8) se prova com a chamada do modelo **em voo**: o gateway confere a suspensão e responde, e a resposta só chega ao turno depois de a Turmma suspender (`modeloEmVoo`, local ao `tutor.int.test.ts`). O `modeloContado` de `execucao-interrompida.int.test.ts` segura **antes** do gateway, que conferiria a suspensão ao soltar e recusaria o turno.
 
 ## 6. Isolamento
 

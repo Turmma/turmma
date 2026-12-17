@@ -5,7 +5,7 @@ import { JOB_DEFINITIONS, JobFailureCode, TIPO_EXTRAIR_PDF, type JobRegistry } f
 import { randomBytes, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import type { PoolClient } from 'pg'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest'
 import { AMOSTRAS_DE_CAPITULOS, montarPdfDaAmostra } from '../../../tools/demonstracao/amostra-de-capitulos.ts'
 import { CAMINHO_DO_MATERIAL } from '../../../tools/demonstracao/gerar-material.ts'
 import { compose, PROCESSOS_DA_FILA } from '../../../tools/testes/compose.ts'
@@ -1251,6 +1251,30 @@ describe('material.extrair-pdf', () => {
       expect(await execucoes(id)).toEqual([])
       expect(await jobsDeExecucao(c.escolaId)).toEqual([])
       expect((await linha(id)).estado).toBe('pronto')
+    })
+
+    it.each([
+      { origem: 'a Turmma na escola', emTodas: false },
+      { origem: 'a Turmma em todas as escolas', emTodas: true },
+    ])('[I] $origem suspende a classificação, sem linha da coordenação: as seções entram sem execução, o material fica `pronto`, e a outra escola segue classificando quando a suspensão é só da escola C', async ({ emTodas }) => {
+      const c = await escolaComComponente()
+      const outra = await escolaComComponente()
+      const id = await materialDaSerie(c, pdfDaAmostra('marcador'))
+      const daOutra = await materialDaSerie(outra, pdfDaAmostra('marcador'))
+      // A linha "em todas" fica no banco compartilhado e alcançaria as outras suítes: sai mesmo quando o caso falha.
+      onTestFinished(async () => { await bancada.pool.query("delete from suspensao_pela_turmma where funcao = 'classificacao_do_material' and (escola_id = $1 or escola_id is null)", [c.escolaId]) })
+      await bancada.pool.query("insert into suspensao_pela_turmma (escola_id, funcao, motivo, suspensa_por) values ($1, 'classificacao_do_material', 'incidente', 'operador-teste')", [emTodas ? null : c.escolaId])
+      expect((await bancada.pool.query('select 1 from suspensao_de_funcao where escola_id = any($1::uuid[])', [[c.escolaId, outra.escolaId]])).rowCount).toBe(0)
+
+      await rodar(c.escolaId, id)
+      await rodar(outra.escolaId, daOutra)
+
+      expect(await execucoes(id)).toEqual([])
+      expect(await jobsDeExecucao(c.escolaId)).toEqual([])
+      expect((await linha(id)).estado).toBe('pronto')
+      // Na escola, só a dela para; em todas, a outra também para: nenhuma execução nasce para o material dela.
+      expect((await execucoes(daOutra)).length > 0).toBe(!emTodas)
+      expect((await linha(daOutra)).estado).toBe('pronto')
     })
 
     it('[I] a seção que herdou a correção da anterior não vai à classificação; as outras, sim', async () => {

@@ -257,6 +257,22 @@ describe('a IA roda no worker', () => {
       }
     })
 
+    it('o `main-worker` monta o destino da reserva com o que o adaptador dela diz, e sem reserva o destino é nulo (a linha estimada da execução interrompida lê dele)', async () => {
+      const com = await FilaDeIa.subirOMainWorker({ reserva: { tokensPorMinuto: 1_000 } })
+      try {
+        expect(com.destinoDaReserva).toMatchObject({ origem: 'falso', identidade: 'falso-reserva' })
+        expect(com.destinoDaReserva?.modeloDoPerfil('padrao')).toBe('falso-deterministico')
+      } finally {
+        await com.fechar()
+      }
+      const sem = await FilaDeIa.subirOMainWorker()
+      try {
+        expect(sem.destinoDaReserva).toBeNull()
+      } finally {
+        await sem.fechar()
+      }
+    })
+
     it('sem reserva, ou com a reserva sem contratado (só no `local`), não há limitador da reserva; com só o contratado dela, só ele existe (F5b, 2.0)', async () => {
       const sem = await FilaDeIa.subirOMainWorker()
       try {

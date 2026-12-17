@@ -610,7 +610,7 @@ e em `docs/mvp-contratos.md`, com uma diferença do P01: a função não virou t
 código, `FUNCOES` em `packages/shared/src/time/funcoes.ts`, e `funcao` é texto com restrição de
 valor em `entrega`, `execucao_agente` e `consumo_ia`. A suspensão é a tabela `suspensao_de_funcao`
 (`escola_id`, `funcao`, `motivo` de lista fechada, `suspensa_por`, `suspensa_em`, `retomada_por`,
-`retomada_em`), com auditoria em `funcao.suspensa` e `funcao.retomada`. **A Turmma também suspende** (agentes, F11, migration 0079):
+`retomada_em`), com auditoria em `funcao.suspensa` e `funcao.retomada`. Ela é lida só pela porta `SuspensaoDeFuncao` e pela leitura do titular, e escrita só pelo `GovernancaRepository`: o teste de arquitetura (`architecture.test.ts`) fecha os três arquivos (agentes, tarefa 2.0). **A Turmma também suspende** (agentes, F11, migration 0079):
 a tabela `suspensao_pela_turmma`, lida junto com a da coordenação pela porta `SuspensaoDeFuncao` (`estaSuspensa` é qualquer uma vigente, e
 `vigentes()` as devolve numa consulta), é a exceção da regra 10, item 1 declarada em "Regras transversais". O bloco acima continua
 sendo o desenho do F1 no que a 0022 não tocou.

@@ -246,6 +246,14 @@ aluno (D38). Teto de R$ 5 por aluno na particular (D39); na rede, derivado do co
 (D41). Tudo é configuração, nunca constante. O tutor gasta muito mais que geração de prova — a margem do
 R$ 30/aluno depende de medir isso desde a primeira chamada.
 
+**Limite da execução** (agentes, 8.0): além do orçamento, toda tarefa declara `limiteDaExecucao = { passos, custoMicros }`, e o gateway
+confere, antes de cada chamada que sai, se o passo cabe no que a execução já gastou (lido de `consumo_ia`) mais o que gastou na volta
+mais o pior caso do passo, ao preço do modelo que o recebe. Não cabendo, a chamada não sai e o pedido termina em `LIMITE_DA_EXECUCAO`.
+Isto **desvia da regra 30, item 8**: o limite é constante por tarefa, escrito em código, e não configuração por escola ou rede. É de
+propósito: ele protege contra defeito (uma repetição que não para, um laço de correção), e quem o aumentasse por escola desligaria a
+proteção justo onde a fatura é maior. O orçamento de tokens segue configurável. Os valores partem de preços-teto que não são de
+provedor (R$ 2 e R$ 8 por milhão no `rapido`, R$ 10 e R$ 40 nos outros), a rever com a F5c.
+
 Guardrails: escopo de assunto por turma aplicado no servidor, detecção de pedido de
 resposta pronta, filtro de conteúdo, recusa testada e não apenas pedida no prompt.
 

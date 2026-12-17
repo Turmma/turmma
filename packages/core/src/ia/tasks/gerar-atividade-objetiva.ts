@@ -346,6 +346,8 @@ export const gerarAtividadeObjetiva = defineTask({
   prompt: PROMPT_GERAR_ATIVIDADE_OBJETIVA,
   maximoDeTokensDeSaida: 6000,
   maximoDeTokensDeEntrada: 32000,
+  // O pior caminho ao preço-teto do perfil, com folga de até 10% (`limite-da-execucao.test.ts` o confere): 6 passos.
+  limiteDaExecucao: { passos: 6, custoMicros: 3_550_000 },
   levaTextoLivreDePessoa: false,
   levaTextoDeAluno: false,
   categoriasEnviadas: ['material_da_escola'],

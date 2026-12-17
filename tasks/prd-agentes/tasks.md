@@ -14,12 +14,12 @@
   - [x] 1.6 `docs/modelo-de-dados.md` e `docs/lgpd.md`
   - [x] 1.7 Testes: a porta nas três origens, os checks e o índice, a cerca
 
-- [ ] **2.0 — A suspensão da Turmma vale em todo pedido e em toda execução**
-  - [ ] 2.1 A Governança lê pela porta
-  - [ ] 2.2 O `GET /v1/time` lê pela porta
-  - [ ] 2.3 A classificação lê pela porta
-  - [ ] 2.4 A cerca da `suspensao_de_funcao`
-  - [ ] 2.5 Testes: pedido, fila, classificação, Tutor rodando, escola criada depois, RF12 nas três origens, isolamento
+- [x] **2.0 — A suspensão da Turmma vale em todo pedido e em toda execução**
+  - [x] 2.1 A Governança lê pela porta
+  - [x] 2.2 O `GET /v1/time` lê pela porta
+  - [x] 2.3 A classificação lê pela porta
+  - [x] 2.4 A cerca da `suspensao_de_funcao`
+  - [x] 2.5 Testes: pedido, fila, classificação, Tutor rodando, escola criada depois, RF12 nas três origens, isolamento
 
 - [ ] **3.0 — A Operação suspende e retoma uma função numa escola, com auditoria "Turmma"**
   - [ ] 3.1 Os contratos estritos
@@ -56,13 +56,13 @@
   - [ ] 7.4 A busca pelos textos antigos e `docs/interface.md`
   - [ ] 7.5 Testes: a guarda, quem a contorna, o alvo que some; o mesmo aviso nas duas origens
 
-- [ ] **8.0 — Toda tarefa declara o limite da execução, e o gateway corta antes do passo**
-  - [ ] 8.1 `limiteDaExecucao` em cada tarefa
-  - [ ] 8.2 `GastoDaExecucao`, `daExecucao` e a fiação
-  - [ ] 8.3 `conferirPasso` antes de cada chamada que sai
-  - [ ] 8.4 `LIMITE_DA_EXECUCAO` e a mensagem
-  - [ ] 8.5 O desvio da regra 30, item 8, e o `TODO.md`
-  - [ ] 8.6 Testes: um caso por limite e por saída, o pior caminho de cada tarefa, o gasto anterior, a fiação, isolamento
+- [x] **8.0 — Toda tarefa declara o limite da execução, e o gateway corta antes do passo**
+  - [x] 8.1 `limiteDaExecucao` em cada tarefa
+  - [x] 8.2 `GastoDaExecucao`, `daExecucao` e a fiação
+  - [x] 8.3 `conferirPasso` antes de cada chamada que sai
+  - [x] 8.4 `LIMITE_DA_EXECUCAO` e a mensagem
+  - [x] 8.5 O desvio da regra 30, item 8, e o `TODO.md`
+  - [x] 8.6 Testes: um caso por limite e por saída, o pior caminho de cada tarefa, o gasto anterior, a fiação, isolamento
 
 - [ ] **9.0 — A execução da fila para no limite, sem adiar, e conta o que já gastou**
   - [ ] 9.1 O processador, a classificação e o contador

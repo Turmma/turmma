@@ -115,6 +115,8 @@ export const classificarSecoes = defineTask({
   maximoDeTokensDeSaida: 800,
   // O pior pedido que o schema aceita (300 candidatas de 1.500 caracteres e 12 seções cheias): `teto-de-entrada.test.ts` o confere. O pedido real é bem menor: o maior recorte da carga mede ~31 mil tokens (`classificar-secoes.test.ts`).
   maximoDeTokensDeEntrada: 121600,
+  // O pior caminho ao preço-teto do perfil, com folga de até 10% (`limite-da-execucao.test.ts` o confere): 4 passos.
+  limiteDaExecucao: { passos: 4, custoMicros: 1_050_000 },
   levaTextoLivreDePessoa: false,
   levaTextoDeAluno: false,
   categoriasEnviadas: ['material_da_escola'],

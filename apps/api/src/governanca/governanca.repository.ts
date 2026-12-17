@@ -50,13 +50,6 @@ export interface ConsumoDaFuncao {
   readonly tokensDeSaida: number
 }
 
-export interface SuspensaoLida {
-  readonly id: string
-  readonly funcao: ChaveDeFuncao
-  readonly motivo: MotivoDeSuspensao | null
-  readonly suspensaEm: Date
-}
-
 export interface SuspensaoRetomada {
   readonly id: string
   readonly suspensaEm: Date
@@ -240,14 +233,6 @@ export class GovernancaRepository {
             .from(vinculo)
             .where(and(eq(vinculo.escolaId, escolaId), eq(vinculo.anoLetivoId, anoLetivoId), eq(vinculo.papel, 'aluno'), eq(vinculo.estado, 'confirmado')))
     return { porDia: limites?.porDia ?? null, porMes: limites?.porMes ?? null, alunos: turmas?.alunos ?? 0 }
-  }
-
-  /** As suspensões vigentes da escola: no máximo uma por função (índice único parcial), no máximo seis linhas. */
-  suspensoesVigentes(): Promise<SuspensaoLida[]> {
-    return this.banco
-      .select({ id: suspensaoDeFuncao.id, funcao: suspensaoDeFuncao.funcao, motivo: suspensaoDeFuncao.motivo, suspensaEm: suspensaoDeFuncao.suspensaEm })
-      .from(suspensaoDeFuncao)
-      .where(and(eq(suspensaoDeFuncao.escolaId, requireEscolaId()), isNull(suspensaoDeFuncao.retomadaEm)))
   }
 
   /**

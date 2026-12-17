@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
 import { chamar, type TestApi, type RespostaHttp } from '../../test/test-api.js'
 import { alunosComSessao, aplicarAtividade, encerrarAtividade, responderProva, rotasDaAtividade } from '../../test/atividade.fixture.js'
@@ -421,6 +421,26 @@ describe('entregas', () => {
       } finally {
         await sql('update suspensao_de_funcao set retomada_em = greatest(now(), suspensa_em), retomada_por = $2 where escola_id = $1 and retomada_em is null', [a.escolaId, a.coordenacao.usuarioId])
       }
+    })
+  })
+  describe('a suspensão da Turmma na lista e no time (agentes, 2.0)', () => {
+    it.each([
+      { origem: 'a Turmma só na escola A', emTodas: false },
+      { origem: 'a Turmma em todas as escolas', emTodas: true },
+    ])('com $origem suspendendo a adaptação, sem linha da coordenação: o time diz `suspensa` na A (e na B só em todas), a outra função segue `false`, a pendente continua na lista com a função, e rejeitar grava', async ({ emTodas }) => {
+      const pendente = await entregaPendente(a, atividadeDeA)
+      // A linha "em todas" fica no banco compartilhado e alcançaria as outras suítes: sai quando o caso termina, mesmo falhando. As por escola são das escolas deste arquivo.
+      onTestFinished(async () => { await sql("delete from suspensao_pela_turmma where funcao = 'adaptacao' and (escola_id = any($1::uuid[]) or escola_id is null)", [[a.escolaId, b.escolaId]]) })
+      await sql("insert into suspensao_pela_turmma (escola_id, funcao, motivo, suspensa_por) values ($1, 'adaptacao', 'incidente', 'operador-teste')", [emTodas ? null : a.escolaId])
+      expect((await sql('select 1 from suspensao_de_funcao where escola_id = any($1::uuid[]) and funcao = $2 and retomada_em is null', [[a.escolaId, b.escolaId], 'adaptacao'])).rowCount).toBe(0)
+
+      const doTime = async (sessao: TestSessao) => timeResponseSchema.parse((await pedir(sessao, 'GET', '/v1/time')).corpo).agentes.flatMap((agente) => agente.funcoes)
+      const deA = await doTime(a.professora)
+      expect(deA.find((funcao) => funcao.chave === 'adaptacao')?.suspensa).toBe(true)
+      expect(deA.filter((funcao) => funcao.suspensa).map((funcao) => funcao.chave)).toEqual(['adaptacao'])
+      expect((await doTime(b.professora)).find((funcao) => funcao.chave === 'adaptacao')?.suspensa).toBe(emTodas)
+      expect((await listar(a.professora, '?estado=pendente')).itens.find((item) => item.id === pendente.entregaId)).toMatchObject({ funcao: 'adaptacao', estado: 'pendente' })
+      expect(await decidir(a.professora, pendente.entregaId, { decisao: 'rejeitar', justificativa: 'A função foi suspensa nesta escola.' })).toMatchObject({ status: 200, corpo: { estado: 'rejeitada' } })
     })
   })
   describe('as discursivas na lista (discursiva-e-redacao, 14.0; RF11)', () => {

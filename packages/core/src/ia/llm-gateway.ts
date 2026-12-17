@@ -16,6 +16,8 @@ import { LLMError, type LLMErrorCode } from './errors.js'
 import { semMarcacao } from './clean-output.js'
 import { SEM_ENVIO_EXTERNO, type DeclaracaoDeSoberania, type EnvioDaChamada, type LLMProvider, type GenerationMeasurement, type GenerationRequest, type GenerationResult } from './port.js'
 import { reservaElegivel, type ModeloAprovado } from './modelos-aprovados.js'
+import { SEM_GASTO_ANTERIOR, type GastoAnterior, type GastoDaExecucao } from './gasto-da-execucao.js'
+import { custoDoPasso, passoCabe, PRECO_TETO_POR_PERFIL, TAREFAS_SEM_MODELO_MENOR } from './limite-da-execucao.js'
 import { exigirFuncaoAtiva, type SuspensaoDeFuncao } from './suspensao.js'
 import type { TaskDefinition } from './task.js'
 import { tokensDoPedido } from './teto-de-entrada.js'
@@ -30,6 +32,11 @@ export interface LLMGatewayDependencies {
   readonly registro: RegistroDeConsumo
   readonly orcamento: OrcamentoDeIa
   readonly suspensao: SuspensaoDeFuncao
+  /**
+   * O gasto que a execução já tem no consumo (agentes, 8.0), lido antes da primeira chamada de cada pedido com `execucaoId`: o limite da tarefa (`limiteDaExecucao`) é da execução, e não da volta, e o lote que
+   * voltou a `pendente` e roda de novo gastou antes (RF3). Sem ele vale só o gasto da volta: é o `local` das ferramentas de medição, sem execução gravada. Em `apps/*\/src` quem monta o gateway o entrega, e o teste da fiação o prova.
+   */
+  readonly gasto?: GastoDaExecucao
   /**
    * A subida conferiu a D62 desta instância (`SoberaniaNaSubida`)? Lida a cada chamada. Com adaptador que manda o conteúdo para fora, a tarefa
    * que leva texto de aluno só sai se `conferida`; **sem ela, vale não conferida** (falha fechada). O adaptador falso e o local não mandam nada
@@ -76,15 +83,6 @@ type Degrau = (typeof DEGRAUS)[number]
 type DegrauDaVaga = Exclude<Degrau, 'provedor_de_reserva'>
 /** No máximo duas chamadas por destino (a primeira e a repetição por saída inválida): com a reserva, quatro por execução. */
 const CHAMADAS_MAXIMAS_POR_DESTINO = 2
-
-/**
- * O turno do Tutor nunca vai ao modelo menor (D36, regra 30, item 11): liberar pede a medida de risco à vida e a suíte de recusa de `docs/avaliacao-de-modelos.md`, e uma decisão
- * registrada. Sem vaga, ele termina `IA_INDISPONIVEL`, e quem responde é a regra fixa da D36 quando ela se aplica.
- *
- * A classificação do material também não desce a modelo menor **sem medida** (classificacao-bncc, Tech Spec §5, "Degradação do lote"): a taxa mínima de `docs/aia/diagnostico-por-habilidade.md` é
- * medida no modelo do perfil, e o menor não a atingiu em lugar nenhum. Sem vaga, o lote espera: a execução volta a `pendente` e o job é adiado.
- */
-const TAREFAS_SEM_MODELO_MENOR: ReadonlySet<TarefaDeIa> = new Set<TarefaDeIa>(['turno_do_tutor', 'classificar_secoes'])
 
 export const MOTIVO_MODELO_MENOR_SEM_PRECO =
   'LLM_MODELO_MENOR_<PERFIL> precisa de preço em PRECO_DOS_MODELOS (packages/core/src/ia/consumo.ts): sem preço o degrau do gateway gastaria sem a conta da D14, e o modelo real só entra com a D37'
@@ -283,6 +281,8 @@ function destinoDe(alvo: Alvo): DestinoDaChamada {
 }
 
 interface Gasto {
+  /** O que a execução já gastou antes desta volta (`GastoDaExecucao`): o limite da tarefa é da execução inteira. */
+  readonly anterior: GastoAnterior
   /** O destino da última chamada: a `medicao` devolvida é a de quem respondeu. */
   destino: DestinoDaChamada
   modelo: string
@@ -358,15 +358,18 @@ export class LLMGateway implements LLMProvider {
     // A resposta de regra fixa não gasta modelo e não passa pelo orçamento: o aluno que escreve sobre um assunto
     // delicado recebe a mensagem com o 188 mesmo no fim do freio do dia (D36).
     const fixa = tarefa.semModelo?.(entrada)
+    let anterior = SEM_GASTO_ANTERIOR
     if (fixa === undefined) {
       // A D62, antes do teto, do orçamento e do envio: texto de aluno não sai para provedor que a subida não conferiu.
       this.exigirSoberania(pedido, inicio)
       // Antes do orçamento e do envio: o pedido que estoura o teto da tarefa é defeito nosso, e não gasta nada nem a vez de ninguém.
       this.exigirPedidoDentroDoTeto(pedido, entrada, inicio)
       await this.exigirOrcamento(pedido, inicio)
+      // O que a execução já gastou, antes da primeira chamada: a regra fixa não chama modelo e não é passo, e por isso nem lê.
+      anterior = await this.readGastoAnterior(pedido, inicio)
     }
 
-    const gasto: Gasto = { destino: destinoDe({ adaptador, peloProvedorDeReserva: false }), modelo: adaptador.modeloDoPerfil(tarefa.perfil), tokensDeEntrada: 0, tokensDeSaida: 0, tentativas: 0, chamadas: [] }
+    const gasto: Gasto = { anterior, destino: destinoDe({ adaptador, peloProvedorDeReserva: false }), modelo: adaptador.modeloDoPerfil(tarefa.perfil), tokensDeEntrada: 0, tokensDeSaida: 0, tentativas: 0, chamadas: [] }
     let saida: Saida
     try {
       saida = fixa === undefined ? await this.chamarAteValer(pedido, entrada, gasto) : this.exigirSaidaFixa(tarefa, entrada, fixa)
@@ -454,6 +457,24 @@ export class LLMGateway implements LLMProvider {
     throw new LLMError(codigo, tenteDeNovoEmSegundos)
   }
 
+  /**
+   * O gasto que a execução já tem no consumo (`GastoDaExecucao`), lido uma vez por pedido, antes da primeira chamada: é o que faz o limite valer para a execução inteira, e não para a volta (RF3: a reentrega do lote
+   * que voltou a `pendente` lê o que a passada anterior gastou). Sem execução no pedido, ou sem a porta (o `local` das ferramentas de medição), vale zero. Não conseguir ler fecha a porta, como o orçamento: `IA_INDISPONIVEL`,
+   * sem chamada e sem linha de consumo, com o log `ia.gasto.leitura_falhou`, que leva a tarefa, os ids e o código, nunca o pedido nem a mensagem do banco (regra 20, item 9).
+   */
+  private async readGastoAnterior<Entrada, Saida>(pedido: GenerationRequest<Entrada, Saida>, inicio: number): Promise<GastoAnterior> {
+    const { gasto } = this.dependencias
+    if (gasto === undefined || pedido.execucaoId === undefined) return SEM_GASTO_ANTERIOR
+    try {
+      return await gasto.daExecucao(pedido.execucaoId)
+    } catch {
+      const tipo = pedido.tarefa.nome
+      this.dependencias.logger?.warn({ evento: 'ia.gasto.leitura_falhou', tipo, codigo: 'IA_INDISPONIVEL', escolaId: pedido.escolaId, execucaoId: pedido.execucaoId })
+      this.avisar(pedido, 'IA_INDISPONIVEL', inicio, 0)
+      throw new LLMError('IA_INDISPONIVEL')
+    }
+  }
+
   /** A regra fixa também passa pelo schema e pela conferência: texto nosso com defeito não chega a ninguém. */
   private exigirSaidaFixa<Entrada, Saida>(tarefa: TaskDefinition<Entrada, Saida>, entrada: Entrada, fixa: Saida): Saida {
     const validada = validate(tarefa, entrada, fixa)
@@ -475,7 +496,7 @@ export class LLMGateway implements LLMProvider {
     let reprovadaNaConferencia = false
     let problemasDaUltima: readonly string[] = []
     while (chamadas[donoDoAlvo(alvo)] < CHAMADAS_MAXIMAS_POR_DESTINO) {
-      // A vaga de tokens vem antes da chamada, e a tentativa só conta depois dela: a que terminou `IA_INDISPONIVEL` sem sair não deixa o consumo dizer que houve envio.
+      // A vaga de tokens vem antes da chamada, e a tentativa só conta depois dela e da conferência do limite (`chamarComDegrau`): a que terminou `IA_INDISPONIVEL` sem sair, ou foi cortada no limite, não deixa o consumo dizer que houve envio.
       const vaga = await this.vagaDoAlvo(pedido, entrada, correcao, alvo)
       if (faltouVaga(vaga)) {
         // Sem vaga no principal, depois da espera e do menor: a reserva elegível, que reserva no balde dela na volta do laço. Sem reserva, ou sem vaga nela, termina `sem_vaga`.
@@ -484,7 +505,6 @@ export class LLMGateway implements LLMProvider {
         continue
       }
       chamadas[donoDoAlvo(alvo)] += 1
-      gasto.tentativas += 1
       // O destino e o modelo que vão receber o pedido: se a chamada falhar, o consumo de `falhou` grava estes (regra 70, item 6), e não os do perfil do principal.
       gasto.destino = destinoDe(alvo)
       gasto.modelo = vaga.modelo ?? alvo.adaptador.modeloDoPerfil(tarefa.perfil)
@@ -615,6 +635,9 @@ export class LLMGateway implements LLMProvider {
     const { tarefa } = pedido
     // O prazo da chamada é do `ResilientAdapter`, que sabe o do perfil. O sinal de quem chamou (o executor) o cancela.
     const sinal = pedido.sinal ?? new AbortController().signal
+    // O limite da execução, **fora** do `try`: o corte não é falha do provedor, e a queda à reserva e o degrau do menor, que leem o erro do `catch`, não o veem. O passo cortado não conta em `tentativas`.
+    await this.conferirPasso(pedido, entrada, correcao, gasto, alvo, vaga)
+    gasto.tentativas += 1
     const inicioDaChamada = performance.now()
     try {
       const resposta = await this.chamarContando(pedido, chamadaAoModelo({ tarefa, entrada, sinal }, correcao, vaga.modelo), gasto, inicioDaChamada, correcao, alvo)
@@ -629,6 +652,8 @@ export class LLMGateway implements LLMProvider {
         throw erro
       }
       gasto.modelo = menor.modelo
+      // O menor também é um passo: a chamada que o 429 recusou já está em `gasto.chamadas`, e o menor mais caro que o principal pode não caber. Cortado, só a vaga dele volta: a do principal, cujo 429 saiu, fica.
+      await this.conferirPasso(pedido, entrada, correcao, gasto, alvo, menor)
       const inicioDoMenor = performance.now()
       try {
         const resposta = await this.chamarContando(pedido, chamadaAoModelo({ tarefa, entrada, sinal }, correcao, menor.modelo), gasto, inicioDoMenor, correcao, alvo)
@@ -651,6 +676,26 @@ export class LLMGateway implements LLMProvider {
     const tipo = tarefa.nome
     this.dependencias.logger?.info({ evento: 'ia.geracao.reserva', tipo, escolaId: pedido.escolaId, execucaoId: pedido.execucaoId, tentativas })
     return validada.saida
+  }
+
+  /**
+   * O limite da execução, antes de **cada** chamada que sai (`techspec.md` §5, "Limite", 3): a do modelo da vaga (o principal, ou o menor do balde cheio) e a do menor no degrau do 429. Confere os passos
+   * (`anterior.passos + chamadas desta volta + 1`) e o custo (`anterior.custo + o das chamadas desta volta + o pior caso do passo`, o pedido com a correção que ele leva mais o teto de saída, **ao preço do modelo que o recebe**,
+   * vigente agora; sem preço na tabela, o preço-teto do perfil). As chamadas desta volta são as que saíram (`gasto.chamadas`): a que o disjuntor barrou não é passo, e a repetição de uma volta que já gastou conta.
+   *
+   * Não cabendo, o passo não sai: a vaga que ele reservou volta ao balde (`acertar(0)`) e o pedido termina `LIMITE_DA_EXECUCAO`, **sem** `motivo` (o corte não é queda, não leva à reserva e não é `semEnvio`: sem chamada, o lote grava
+   * a linha, sem tokens nem provedor, e não adia). O corte não vira linha de chamada nem erro do provedor. O degrau `modelo_menor` que o balde cheio ou o 429 já contou **fica contado**: a descida aconteceu, e a métrica mede a
+   * pressão sobre o principal, não o que o limite fez depois. **O corte não soma em `tentativas`:** a conferência vem antes de `gasto.tentativas += 1`, e passo que não saiu não é tentativa. O corte não deixa linha própria: se nada
+   * saiu antes, o lote grava a linha do pedido sem chamada, com `tentativas` 0, que `daExecucao` não conta como passo na leitura seguinte; se chamadas saíram, ficam só as linhas delas, cada uma com 1. Decisão da rodada 4 da revisão da spec.
+   */
+  private async conferirPasso<Entrada, Saida>(pedido: GenerationRequest<Entrada, Saida>, entrada: Entrada, correcao: RepairHint | undefined, gasto: Gasto, alvo: Alvo, vaga: Vaga): Promise<void> {
+    const { tarefa } = pedido
+    const modelo = vaga.modelo ?? alvo.adaptador.modeloDoPerfil(tarefa.perfil)
+    const preco = precoDoModelo(chaveDoPreco(alvo.adaptador.identidade, modelo), this.relogio.agora(), this.dependencias.precos) ?? PRECO_TETO_POR_PERFIL[tarefa.perfil]
+    const daVolta = { passos: gasto.chamadas.length, custoMicros: gasto.chamadas.reduce((soma, chamada) => soma + chamada.custoMicros, 0) }
+    if (passoCabe({ limite: tarefa.limiteDaExecucao, anterior: gasto.anterior, daVolta, custoDoPasso: custoDoPasso(tarefa, tokensDoPedido(tarefa, entrada, correcao), preco) })) return
+    await vaga.reserva?.acertar(0)
+    throw new LLMError('LIMITE_DA_EXECUCAO')
   }
 
   /** A chamada ao modelo. Se ela cai, a que saiu deixa a sua linha estimada em `gasto.chamadas` antes de o erro subir. */
@@ -907,6 +952,8 @@ export interface LLMGatewayPorts {
   readonly registro: RegistroDeConsumo
   readonly orcamento: OrcamentoDeIa
   readonly suspensao: SuspensaoDeFuncao
+  /** O gasto da execução (`LLMGatewayDependencies.gasto`). */
+  readonly gasto?: GastoDaExecucao
   readonly soberania?: DeclaracaoDeSoberania
   readonly logger?: LLMLogger
   readonly relogio?: Clock

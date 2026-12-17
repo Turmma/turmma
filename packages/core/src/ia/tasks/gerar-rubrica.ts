@@ -62,6 +62,8 @@ export const gerarRubrica = defineTask({
   prompt: PROMPT_GERAR_RUBRICA,
   maximoDeTokensDeSaida: 4000,
   maximoDeTokensDeEntrada: 8000,
+  // O pior caminho ao preço-teto do perfil, com folga de até 10% (`limite-da-execucao.test.ts` o confere): 6 passos.
+  limiteDaExecucao: { passos: 6, custoMicros: 1_550_000 },
   levaTextoLivreDePessoa: true,
   // O enunciado é texto livre, e o professor pode colar ali o texto de um aluno sem pedir correção: a declaração é a do pior caso (D62).
   levaTextoDeAluno: true,

@@ -13,6 +13,8 @@ import { RegistroDeComandos } from './registro-de-comandos.js'
 export const LLM_PROVIDER = Symbol('LLM_PROVIDER')
 /** "A função está suspensa nesta escola agora?" (D60). */
 export const SUSPENSAO_DE_FUNCAO = Symbol('SUSPENSAO_DE_FUNCAO')
+/** O que a execução já gastou (agentes, 8.0; `GastoDaExecucao`): o limite da tarefa é da execução, e o gateway o lê antes da primeira chamada. Quem o provê é o `IaDoWorkerModule`, onde o gateway é montado: a API não chama modelo. */
+export const GASTO_DA_EXECUCAO = Symbol('GASTO_DA_EXECUCAO')
 /** O freio do dia e o pacote do mês do Tutor (D38), para o `POST` do Tutor recusar antes de gravar. */
 export const ORCAMENTO_DE_IA = Symbol('ORCAMENTO_DE_IA')
 
