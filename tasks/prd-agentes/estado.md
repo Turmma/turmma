@@ -1,9 +1,9 @@
 # Estado da execução — agentes
 
 ## Agora
-- **Espero:** linha 1: o `RELATÓRIO` do `Implementador` da tarefa 4.0, partida 17/12 ~03:20, 1ª tentativa. Linha 2: o `RELATÓRIO` do `Implementador 2` da tarefa 13.0, partida 17/12 ~04:00, 1ª tentativa. Linha 3: ociosa (a 9.0 não corre junto com a 4.0)
-- **Devo ainda:** a M1 da retro espera a F7. No `PEDIDO` da 5.0: observação do `TODO.md` da 2.0 (o aviso do `Painel.tsx` deve contar por `suspensa`, não por `suspensao !== null`) e da 6.0 (o `EFEITO_DA_SUSPENSAO` de `textos-da-governanca.ts` e `docs/roteiro-da-demonstracao.md:312` ainda dizem que a pendente "continua podendo ser aprovada"; são da 5.3 e da 5.4 e têm de estar certos antes do pouso). As duas respostas do Joaquim (abaixo)
-- **Base:** `spec/agentes` em `3be38999`; esteira verde em `c0ca5da` (execução 49992936747)
+- **Espero:** linha 1: o `RELATÓRIO` do `Implementador` da tarefa 5.0, partida 17/12 ~05:30, 1ª tentativa. Linha 2: o `RELATÓRIO` do `Implementador 2` da tarefa 13.0, partida 17/12 ~04:00, 1ª tentativa. Linha 3: ociosa (o quadro não dá partida)
+- **Devo ainda:** a M1 da retro espera a F7. As observações da 2.0 e da 6.0 foram no `PEDIDO` da 5.0; conferir no relatório dela. As duas respostas do Joaquim (abaixo)
+- **Base:** `spec/agentes` em `c0887c3f`; esteira verde em `3be3899` (execução 50002979263)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -15,6 +15,7 @@
 | correção `2026-12-17-pedagogia-reviewer-e-a-discursiva` | `a0ca28d7` | Sonnet 5.5 | test-engineer e revisor-geral 3; os outros 1 | linha 1; encontro 17/12, spec em `b1d23403`; achou o item 8 do `conformidade-reviewer` (parada abaixo) |
 | 3.0 | `4a28d630` | Sonnet 5.5 | test-engineer e revisor-geral 2; os outros 1 | linha 1; encontro 17/12, spec em `c0ca5da8` |
 | 6.0 | `f4a8b62c` | Sonnet 5.5 | 2 (todos os sete) | linha 2; encontro 17/12, spec em `3be38999`; `Para o Joaquim:` sem parada nova (ver "O que decidi sem perguntar") |
+| 4.0 | `7eff9e16` | Sonnet 5.5 | 2 (todos os seis) | linha 1; encontro 17/12, spec em `c0887c3f`; arquivos além dos previstos nas Divergências; 7 linhas no `TODO.md`, nenhuma com dono Joaquim |
 
 ## Esperando o Joaquim
 ## 17/12 — F11, correção `2026-12-16-linhas-da-conta-em-eu-descem` (`4a884973`)
