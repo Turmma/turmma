@@ -7,7 +7,6 @@ import {
   agenteDoEndereco,
   aprovacaoDoItem,
   AVISO_DA_SUSPENSAO,
-  A_TURMMA_RETOMA_E_AVISA,
   AVISO_DO_NOMINAL,
   EFEITO_DA_SUSPENSAO,
   ESPERANDO_O_PROFESSOR,
@@ -159,8 +158,8 @@ describe('gerar o resumo: a falha nunca é erro cru', () => {
     // Não manda retomar: a da Turmma a escola não retoma, e o texto de antes prometia isso a quem lia.
     expect(texto).not.toMatch(/retome|retomar a função/i)
     // Diz de quem é a que a escola retoma e de quem é a que não retoma.
-    expect(texto).toContain('é dela, que pode retomá-la, ou da Turmma')
-    expect(texto).toContain(A_TURMMA_RETOMA_E_AVISA)
+    expect(texto).toContain('é dela, que pode retomá-la, ou da Turmma, que é quem a retoma')
+    expect(texto).not.toContain('avisa a escola')
   })
 
   it('o limite de pedidos pede para esperar, com calma', () => {

@@ -22,7 +22,7 @@ import { usePageTitle } from '../../../document-title'
 import { enderecoComParametro } from '../comum/endereco-da-tela'
 import { O_MIOLO_DOS_AGENTES } from '../comum/miolo-que-rola'
 import { O_QUE_A_IA_NUNCA_FAZ } from './nunca-faz'
-import { agenteDoEndereco, AVISO_DA_SUSPENSAO, A_TURMMA_RETOMA_E_AVISA, EFEITO_DA_SUSPENSAO, NOME_DA_AUTONOMIA } from './textos-da-governanca'
+import { agenteDoEndereco, AVISO_DA_SUSPENSAO, EFEITO_DA_SUSPENSAO, NOME_DA_AUTONOMIA, SO_A_TURMMA_RETOMA } from './textos-da-governanca'
 
 /** As três IAs do seletor, com o nome de função de cada uma (D17) e o valor que o endereço leva (`?ia=tutor`). */
 const OPCOES_DE_IA: SegmentedOptions<Agente> = [
@@ -86,7 +86,7 @@ export default function Agentes() {
       definirAnuncio(
         nova.suspensaoPelaTurmma.length === 0
           ? `A função "${nova.nome}" voltou a funcionar nesta escola.`
-          : `A suspensão da escola na função "${nova.nome}" foi retomada, mas a função segue suspensa pela Turmma. ${A_TURMMA_RETOMA_E_AVISA}`,
+          : `A suspensão da escola na função "${nova.nome}" foi retomada, mas a função segue suspensa pela Turmma, e só ela retoma essa suspensão.`,
       )
       focarFuncao.current = nova.chave
     },
@@ -224,7 +224,7 @@ function CartaoDoAgente({ agente, nome, funcoes, retomando, aoSuspender, aoRetom
             {funcao.suspensaoPelaTurmma.map((suspensaoDaTurmma) => (
               <div key={`${String(suspensaoDaTurmma.emTodas)}-${suspensaoDaTurmma.suspensaEm}`} data-suspensao-da-turmma className="flex min-w-0 flex-col items-start gap-1">
                 <StatusBadge familia="pendente">{`Suspensa pela Turmma ${suspensaoDaTurmma.emTodas ? 'em todas as escolas' : 'nesta escola'} desde ${formatDateTime(suspensaoDaTurmma.suspensaEm)}`}</StatusBadge>
-                <p className="text-sm break-words text-apoio">{`Motivo: ${NOME_DO_MOTIVO_DA_TURMMA[suspensaoDaTurmma.motivo]}. ${A_TURMMA_RETOMA_E_AVISA}`}</p>
+                <p className="text-sm break-words text-apoio">{`Motivo: ${NOME_DO_MOTIVO_DA_TURMMA[suspensaoDaTurmma.motivo]}. ${SO_A_TURMMA_RETOMA}`}</p>
               </div>
             ))}
             <dl className="flex min-w-0 flex-col gap-2">

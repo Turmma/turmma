@@ -272,14 +272,14 @@ test.describe('Como cada IA trabalha', () => {
     await expect(correcao.getByRole('button', { name: /^Suspender esta função/ })).toHaveCount(0)
     await expect(dialogo(page)).toHaveCount(0)
 
-    // Só a da Turmma, na Adaptação: o selo diz a data, o motivo pelo nome e que a Turmma retoma e avisa a escola, sem botão, sem a chave do motivo e sem o apelido de quem suspendeu.
+    // Só a da Turmma, na Adaptação: o selo diz a data, o motivo pelo nome e que só a Turmma retoma, sem prometer aviso, sem botão, sem a chave do motivo e sem o apelido de quem suspendeu.
     // "Funcionando" sai, e o "Suspender" da escola continua: suspender nela também é decisão da coordenação.
     const adaptacao = principal(page).locator('[data-funcao="adaptacao"]')
     const selo = adaptacao.locator('[data-suspensao-da-turmma]')
     await expect(selo).toHaveCount(1)
     await expect(selo).toContainText('Suspensa pela Turmma nesta escola desde')
     await expect(selo).toContainText('Motivo: A Turmma está revendo a avaliação de impacto da função.')
-    await expect(selo).toContainText('A Turmma retoma e avisa a escola.')
+    await expect(selo).toContainText('Só a Turmma retoma esta suspensão, e este selo sai desta página quando ela retomar.')
     await expect(selo.getByRole('button')).toHaveCount(0)
     await expect(selo.getByRole('link')).toHaveCount(0)
     await expect(adaptacao).not.toContainText('revisao_da_aia')

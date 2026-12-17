@@ -1,9 +1,9 @@
 # Estado da execução — agentes
 
 ## Agora
-- **Espero:** linha 1: o `RELATÓRIO` do `Implementador` da tarefa 5.0, partida 17/12 ~05:30, 1ª tentativa. Linha 2: o `RELATÓRIO` do `Implementador 2` da tarefa 14.0 (grande), partida 17/12 ~06:00, 1ª tentativa. Linha 3: ociosa (o quadro não dá partida)
-- **Devo ainda:** a M1 da retro espera a F7. As observações da 2.0 e da 6.0 foram no `PEDIDO` da 5.0; conferir no relatório dela. As três respostas do Joaquim (abaixo)
-- **Base:** `spec/agentes` em `1ef5e028`; esteira rodando em `c0887c3` (execução 50010836854)
+- **Espero:** linha 1: o `RELATÓRIO` do `Implementador` da tarefa 7.0 (grande), partida 17/12 ~07:10, 1ª tentativa. Linha 2: o `RELATÓRIO` do `Implementador 2` da correção `2026-12-17-retomada-da-turmma-sem-aviso` (triagem do `Arquiteto` em `.processo/ordens/divergencia-5.0-retomada-da-turmma.md`), partida 17/12 ~07:40, 1ª tentativa. Linha 3: ociosa (o quadro não dá partida com a 7.0 em curso)
+- **Devo ainda:** a M1 da retro espera a F7. Para o `PEDIDO` da 12.0: da 5.0 (`5_task.md:321`), o caso "a Turmma retoma" retoma por `update` no banco; a 12.0 prova a retomada pela tela, e o Validador o RF11 de ponta a ponta (também as fotos de "em todas" e das duas origens juntas, `5_task.md:314`). As quatro respostas do Joaquim (abaixo)
+- **Base:** `spec/agentes` em `dc1f2c2f`; esteira verde em `1ef5e02` (execução 50011390668)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -17,6 +17,8 @@
 | 6.0 | `f4a8b62c` | Sonnet 5.5 | 2 (todos os sete) | linha 2; encontro 17/12, spec em `3be38999`; `Para o Joaquim:` sem parada nova (ver "O que decidi sem perguntar") |
 | 4.0 | `7eff9e16` | Sonnet 5.5 | 2 (todos os seis) | linha 1; encontro 17/12, spec em `c0887c3f`; arquivos além dos previstos nas Divergências; 7 linhas no `TODO.md`, nenhuma com dono Joaquim |
 | 13.0 | `4a2acdb6` | Sonnet 5.5 | conformidade 1; test-engineer e revisor-geral 2 | linha 2; encontro 17/12, spec em `1ef5e028`; `Para o Joaquim:` abriu parada (abaixo) |
+| 14.0 | `c8536e1e` | Sonnet 5.5 | 2 (todos os seis) | linha 2; encontro 17/12, spec em `eb9ca527`; `Para o Joaquim:` com o ensaio (abaixo) |
+| 5.0 | `4f2ead05` | Sonnet 5.5 | test-engineer e revisor-geral 2; os outros 1 | linha 1; encontro 17/12, spec em `dc1f2c2f`; divergência do "avisa a escola" em triagem; editou o `5_task.md` com Python e `sed -i` antes da seção "Revisões" existir (para a retro) |
 
 ## Esperando o Joaquim
 ## 17/12 — F11, correção `2026-12-16-linhas-da-conta-em-eu-descem` (`4a884973`)
@@ -40,11 +42,19 @@ Opções: por item, corrigir agora numa linha livre | deixar no `TODO.md` com mo
 Recomendo: (5) e a frase de (3) agora, numa correção na linha livre (o 5 toca a regra 70); a lista de motivos de (3) antes do primeiro aluno real; (2) por ora dizer na entrega que o tempo se concede por aluno, e o relógio na próxima spec que mexer na adaptação; (1) a mesma spec decide comparar o texto, e até lá a aprovação do professor cobre; (4) regra fixa, como a D88, até haver dado que justifique IA.
 Segue sem esperar: 5.0 (Governança da suspensão) e 14.0 (seção "Suspensão numa escola" nas AIAs, guarda, runbook): nenhuma muda em alguma das opções.
 
+## 17/12 — F11, tarefa 14.0 (o ensaio da suspensão em todas)
+Decisão: o ensaio da suspensão em todas as escolas, com a meta de até 1 minuto da decisão à primeira recusa (PRD §9), fica para antes do primeiro aluno real, como está no `TODO.md` (dono: Joaquim) e nas AIAs?
+Contexto: a 14.0 (`c8536e1e`) escreveu o procedimento de incidente no runbook; o ensaio é passo humano, na produção ou no staging.
+Opções: manter o momento "antes do primeiro aluno real" | ensaiar antes do pouso da F11
+Recomendo: manter; a F11 não leva aluno real, e o ensaio pede o ambiente do piloto.
+Segue sem esperar: todas as tarefas.
+
 - 16/12 12:45, a retro da F6f: o `Arquiteto 2` espera "aprovo" ou os números recusados de M1, M2, M3 e P1, no terminal dele. Segura o `criar-tasks` da F11. Respondida: "aprovo" (A1–A7, M1, M2, M3, P1), retro em `508a6725` na `develop`.
 
 ## O que falhou
 
 ## O que decidi sem perguntar
+- 17/12 ~07:40: a triagem do `Arquiteto` da divergência da 5.0 ("A Turmma retoma e avisa a escola." contra o runbook) deu detalhe que a spec não previu, sem parada: a frase vira "Só a Turmma retoma esta suspensão, e este aviso sai desta página quando ela retomar." e o runbook ganha o aviso humano. Correção na linha 2; o `falhaDoResumo` sai da 7.1 e vai com ela, e a 7.0 (linha 1) foi avisada e mudou o "Fora do escopo" do `7_task.md`.
 - 17/12 ~04:00: o `Para o Joaquim:` da 6.0 não abriu parada: selo e aviso da coordenação são da 7.0; `EFEITO_DA_SUSPENSAO` e roteiro são da 5.3/5.4 (em "Devo ainda"); `docs/mvp-rapido.md` item 14 só ganhou uma frase "Depois (F11, 6.0)" sem mudar a decisão (conferi o diff); as duas linhas novas do `TODO.md` não têm dono Joaquim (a fala "As discursivas de … estão corrigidas" encosta na D55: ofereci ao Joaquim juntá-la à correção do item 8 do `conformidade-reviewer`).
 - 17/12 ~03:20: o relatório da 3.0 contou dois desvios de processo: editou a tabela de testes do `3_task.md` com script Python (só células; conferi a seção "Revisões" intacta) e parou os workers do compose de teste para a integração rodar (é o `educa-teste-1`, da própria linha; a linha 2 usa o `educa-teste-2`). Sem ação; fica para a retro.
 - 17/12: os relatórios da 8.0 ("não liberar o Tutor a escola nenhuma entre a 8.0 e a 11.0"; "a branch não vai à produção entre a 8.0 e a 9.0") e da 2.0 ("não chega a escola real antes da 5.0 e da 7.0"): sem parada nem ação; a `spec/agentes` só pousa na `develop` depois das 14 tarefas e da validação, e nada dela vai à demo ou à produção antes. As duas linhas do `TODO.md` da 2.0 têm dono Arquiteto (a do `Painel.tsx` vai como observação no `PEDIDO` da 5.0).

@@ -196,8 +196,12 @@ export const EFEITO_DA_SUSPENSAO: Readonly<Record<ChaveDeFuncao, string>> = {
 
 export const AVISO_DA_SUSPENSAO = 'A suspensão fica na auditoria da escola, com quem suspendeu e quando.'
 
-/** O que a escola lê junto da suspensão da Turmma: quem retoma é a Turmma, e a coordenação não tem botão para isso (agentes, RF11). */
-export const A_TURMMA_RETOMA_E_AVISA = 'A Turmma retoma e avisa a escola.'
+/**
+ * O que a escola lê junto da suspensão da Turmma: quem retoma é a Turmma, e a coordenação não tem botão para isso (agentes, RF11).
+ * Nada manda aviso à escola na retomada (o canal está a definir: `docs/runbook.md`, "Como avisar as escolas"), e por isso a frase não promete
+ * aviso: diz só o que o sistema faz, que é tirar o selo desta página ("este selo", e não "este aviso", que se leria como aviso à escola).
+ */
+export const SO_A_TURMMA_RETOMA = 'Só a Turmma retoma esta suspensão, e este selo sai desta página quando ela retomar.'
 
 /** O que a Governança diz sobre o que chega ao aluno: só o Tutor responde sem aprovação prévia, e com o professor acompanhando (D47). */
 export const O_QUE_CHEGA_AO_ALUNO =
@@ -221,7 +225,7 @@ export function falhaDoResumo(erro: ErrorCode): { readonly repetivel: boolean; r
   const aparencia = aparenciaDaFalha(erro)
   if (aparencia === 'fila') return { repetivel: true, texto: '' }
   // A suspensão pode ser da escola ou da Turmma, e a que a coordenação não retoma não pode ser prometida como retomável: quem retoma cada uma está em Agentes (agentes, 5.3).
-  if (aparencia === 'suspensa') return { repetivel: false, texto: `A função "Resumo e alerta" está suspensa nesta escola, e por isso não dá para gerar um resumo novo agora. Em Agentes, a escola vê se a suspensão é dela, que pode retomá-la, ou da Turmma. ${A_TURMMA_RETOMA_E_AVISA}` }
+  if (aparencia === 'suspensa') return { repetivel: false, texto: `A função "Resumo e alerta" está suspensa nesta escola, e por isso não dá para gerar um resumo novo agora. Em Agentes, a escola vê se a suspensão é dela, que pode retomá-la, ou da Turmma, que é quem a retoma.` }
   if (aparencia === 'limite') return { repetivel: false, texto: 'Foram muitos pedidos em pouco tempo. Espere um minuto e peça de novo.' }
   return { repetivel: false, texto: MENSAGENS_DE_ERRO[erro] }
 }
