@@ -138,7 +138,7 @@ describe('a lista real só encolhe', () => {
       ['apps/api/src/ops/operacao-privacidade.repository.ts', ['cadastrar', 'lockVigente', 'encerrar', 'registrarIncidente']],
       ['apps/api/src/privacidade/titulares.repository.ts', ['homonimo']],
       ['packages/core/src/auditoria/auditoria.repository.ts', ['listDaEscola']],
-      ['packages/core/src/auditoria/auditoria-insert.repository.ts', ['insertAuditoria']],
+      ['packages/core/src/auditoria/auditoria-insert.repository.ts', ['insertAuditoria', 'insertAuditoriaEmCadaEscola']],
       ['packages/core/src/queue/job-outbox.repository.ts', ['insert', 'insertUmaVez', 'findDaEscola', 'localizarParaExecucao', 'startExecucao', 'concluir', 'devolverAoPublicado', 'reabrirFalho', 'descartarFalho', 'avisarVagaLivre', 'registrarFalha']],
       ['packages/core/src/identidade/sessao.repository.ts', ['findParaGuarda', 'marcarAtualApresentado']],
       ['packages/core/src/titular/compartilhamento.repository.ts', ['datasDeReferencia']],

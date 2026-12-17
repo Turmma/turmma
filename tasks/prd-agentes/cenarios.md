@@ -78,6 +78,8 @@
 
 Agentes, 3.0 (resolvido na implementação): na escola, o `GET` responde `{ funcoes: [...] }`, os `POST` respondem `200` com a função, suspender duas vezes não audita a segunda, e retomar sem a linha da Turmma nesta escola é `NAO_ENCONTRADO` (a coordenação e a "em todas" não são alcançadas). O log de suspender e de retomar é só `operacao.funcao.suspensa` e `operacao.funcao.retomada` com os ids do contexto, sem apelido; a função e o motivo são da auditoria. A existência da escola do caminho é do `EscolaDoCaminhoRepository`, e `retomar` usa `greatest(now(), suspensa_em)`: o caso da suspensão com a data adiantada fecha sem violar o check.
 
+Agentes, 4.0 (resolvido na implementação): em todas, o `GET /v1/operacao/funcoes` responde `{ funcoes: [...] }` e os `POST` respondem `200` com a função; suspender duas vezes não audita, não loga e não grava a segunda, e retomar sem a linha **em todas** é `NAO_ENCONTRADO` (a da escola e a da coordenação não são alcançadas). A auditoria é a global mais uma linha por escola existente, pela porta única (`AuditoriaRecorder.saveEmTodasAsEscolas`, `insertAuditoriaEmCadaEscola`), e falhar a de uma escola desfaz a suspensão e as outras. A volta (`volta-da-f11.int.test.ts`) lista a função e a escola que o código anterior reabriria.
+
 ## 3. Isolamento e cercas
 
 | Cenário | Mutação |

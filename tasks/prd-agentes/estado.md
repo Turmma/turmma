@@ -1,9 +1,9 @@
 # Estado da execução — agentes
 
 ## Agora
-- **Espero:** linha 1: o `RELATÓRIO` do `Implementador` da tarefa 4.0, partida 17/12 ~03:20, 1ª tentativa. Linha 2: o `RELATÓRIO` do `Implementador 2` da tarefa 6.0 (grande), partida 17/12, 1ª tentativa. Linha 3: ociosa (a 9.0 não corre junto com a 6.0)
-- **Devo ainda:** a M1 da retro espera a F7. No `PEDIDO` da 5.0: observação do `TODO.md` da 2.0 (o aviso do `Painel.tsx` deve contar por `suspensa`, não por `suspensao !== null`). As duas respostas do Joaquim (abaixo)
-- **Base:** `spec/agentes` em `c0ca5da8`; esteira verde em `b1d2340` (execução 49980389952)
+- **Espero:** linha 1: o `RELATÓRIO` do `Implementador` da tarefa 4.0, partida 17/12 ~03:20, 1ª tentativa. Linha 2: o `RELATÓRIO` do `Implementador 2` da tarefa 13.0, partida 17/12 ~04:00, 1ª tentativa. Linha 3: ociosa (a 9.0 não corre junto com a 4.0)
+- **Devo ainda:** a M1 da retro espera a F7. No `PEDIDO` da 5.0: observação do `TODO.md` da 2.0 (o aviso do `Painel.tsx` deve contar por `suspensa`, não por `suspensao !== null`) e da 6.0 (o `EFEITO_DA_SUSPENSAO` de `textos-da-governanca.ts` e `docs/roteiro-da-demonstracao.md:312` ainda dizem que a pendente "continua podendo ser aprovada"; são da 5.3 e da 5.4 e têm de estar certos antes do pouso). As duas respostas do Joaquim (abaixo)
+- **Base:** `spec/agentes` em `3be38999`; esteira verde em `c0ca5da` (execução 49992936747)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -14,6 +14,7 @@
 | 2.0 | `fa134549` | Sonnet 5.5 | 2 (todos os seis) | linha 2; encontro 17/12, spec em `de382832`; `Para o Joaquim:` sem parada (ver "O que decidi sem perguntar") |
 | correção `2026-12-17-pedagogia-reviewer-e-a-discursiva` | `a0ca28d7` | Sonnet 5.5 | test-engineer e revisor-geral 3; os outros 1 | linha 1; encontro 17/12, spec em `b1d23403`; achou o item 8 do `conformidade-reviewer` (parada abaixo) |
 | 3.0 | `4a28d630` | Sonnet 5.5 | test-engineer e revisor-geral 2; os outros 1 | linha 1; encontro 17/12, spec em `c0ca5da8` |
+| 6.0 | `f4a8b62c` | Sonnet 5.5 | 2 (todos os sete) | linha 2; encontro 17/12, spec em `3be38999`; `Para o Joaquim:` sem parada nova (ver "O que decidi sem perguntar") |
 
 ## Esperando o Joaquim
 ## 17/12 — F11, correção `2026-12-16-linhas-da-conta-em-eu-descem` (`4a884973`)
@@ -35,6 +36,7 @@ Segue sem esperar: 3.0 e 6.0 (não mudam revisor nem discursiva).
 ## O que falhou
 
 ## O que decidi sem perguntar
+- 17/12 ~04:00: o `Para o Joaquim:` da 6.0 não abriu parada: selo e aviso da coordenação são da 7.0; `EFEITO_DA_SUSPENSAO` e roteiro são da 5.3/5.4 (em "Devo ainda"); `docs/mvp-rapido.md` item 14 só ganhou uma frase "Depois (F11, 6.0)" sem mudar a decisão (conferi o diff); as duas linhas novas do `TODO.md` não têm dono Joaquim (a fala "As discursivas de … estão corrigidas" encosta na D55: ofereci ao Joaquim juntá-la à correção do item 8 do `conformidade-reviewer`).
 - 17/12 ~03:20: o relatório da 3.0 contou dois desvios de processo: editou a tabela de testes do `3_task.md` com script Python (só células; conferi a seção "Revisões" intacta) e parou os workers do compose de teste para a integração rodar (é o `educa-teste-1`, da própria linha; a linha 2 usa o `educa-teste-2`). Sem ação; fica para a retro.
 - 17/12: os relatórios da 8.0 ("não liberar o Tutor a escola nenhuma entre a 8.0 e a 11.0"; "a branch não vai à produção entre a 8.0 e a 9.0") e da 2.0 ("não chega a escola real antes da 5.0 e da 7.0"): sem parada nem ação; a `spec/agentes` só pousa na `develop` depois das 14 tarefas e da validação, e nada dela vai à demo ou à produção antes. As duas linhas do `TODO.md` da 2.0 têm dono Arquiteto (a do `Painel.tsx` vai como observação no `PEDIDO` da 5.0).
 - 16/12 23:40: o `Para o Joaquim:` do relatório da 1.0 (linha 2, `77a5581d`) não abriu parada: as cinco divergências (cerca da `suspensao_de_funcao` na 2.4; `mvp/tables.ts` intocado; arquivos além dos previstos; lgpd do operador; `porFuncaoEData`) são de implementação e não contradizem decisão do Joaquim, e as duas linhas novas do `TODO.md` têm dono Arquiteto (rotina da linha global antes da F12) e quem abrir o staging (a 0079 na lista de migrations).

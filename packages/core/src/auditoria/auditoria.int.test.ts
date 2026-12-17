@@ -134,10 +134,10 @@ describe('auditoria no banco', () => {
         await registro.save(tx, 'suboperador.encerrado', { entidadeId: suboperadorId, antes: { alcance: 'todas' }, depois: { ligacoesEncerradas: 0 }, finalidade, autorOperador: 'operador-teste' })
       }),
     )
-    const { rows } = await pool.query('select escola_id, autor_operador, acao, entidade from auditoria where entidade_id = $1 order by em, acao', [suboperadorId])
+    const { rows } = await pool.query('select escola_id, autor_operador, acao, entidade, finalidade from auditoria where entidade_id = $1 order by em, acao', [suboperadorId])
     expect(rows).toEqual([
-      { escola_id: null, autor_operador: 'operador-teste', acao: 'suboperador.cadastrado', entidade: 'suboperador' },
-      { escola_id: null, autor_operador: 'operador-teste', acao: 'suboperador.encerrado', entidade: 'suboperador' },
+      { escola_id: null, autor_operador: 'operador-teste', acao: 'suboperador.cadastrado', entidade: 'suboperador', finalidade },
+      { escola_id: null, autor_operador: 'operador-teste', acao: 'suboperador.encerrado', entidade: 'suboperador', finalidade },
     ])
     await expect(
       runInContext({ requisicaoId: randomUUID(), usuarioId: randomUUID() }, () =>
@@ -147,6 +147,53 @@ describe('auditoria no banco', () => {
     // Texto livre não entra: nem a chave da empresa, nem o nome dela.
     const comNome = { entidadeId: suboperadorId, depois: { alcance: 'todas', escolas: 0, nome: 'Empresa' }, finalidade, autorOperador: 'operador-teste' } as unknown as DadosDaAuditoria<'suboperador.cadastrado'>
     await expect(runInContext({ requisicaoId: randomUUID() }, () => registro.save(banco, 'suboperador.cadastrado', comNome))).rejects.toEqual(new AuditoriaRejectedError('dados_fora_do_schema'))
+  })
+
+  it('a ação em todas as escolas (agentes, 4.0) grava a global, sem escola, e uma linha por escola existente, na transação de quem chama; com escola ou usuário no contexto, ou ação que não é de todas, é recusada sem gravar', async () => {
+    const suspensaoId = randomUUID()
+    suboperadoresAuditados.push(suspensaoId)
+    const dados = { entidadeId: suspensaoId, depois: { funcao: 'adaptacao', motivo: 'incidente', emTodas: true }, autorOperador: 'operador-teste' } as const
+    const linhas = () => pool.query<{ escola_id: string | null }>('select escola_id from auditoria where entidade_id = $1', [suspensaoId]).then((resultado) => resultado.rows)
+
+    // Desfeita, a transação não deixa nem a global nem a das escolas.
+    await expect(
+      runInContext({ requisicaoId: randomUUID() }, () =>
+        banco.transaction(async (tx) => {
+          await registro.saveEmTodasAsEscolas(tx, 'funcao.suspensa_pela_turmma', dados)
+          throw new Error('desfaz')
+        }),
+      ),
+    ).rejects.toThrow('desfaz')
+    expect(await linhas()).toEqual([])
+
+    await runInContext({ requisicaoId: randomUUID() }, () => banco.transaction((tx) => registro.saveEmTodasAsEscolas(tx, 'funcao.suspensa_pela_turmma', dados)))
+    const gravadas = await linhas()
+    expect(gravadas.filter((linha) => linha.escola_id === null)).toHaveLength(1)
+    const total = Number((await pool.query<{ total: string }>('select count(*)::text as total from escola')).rows[0]?.total)
+    expect(gravadas.filter((linha) => linha.escola_id !== null)).toHaveLength(total)
+    expect(gravadas.map((linha) => linha.escola_id)).toEqual(expect.arrayContaining([escolaA, escolaB]))
+    // Cada linha leva o autor do operador, sem usuário, e a mesma requisição da global.
+    expect((await pool.query('select count(distinct requisicao_id)::int as requisicoes, count(*) filter (where autor_operador = $2 and autor_usuario_id is null)::int as do_operador, count(*)::int as total from auditoria where entidade_id = $1', [suspensaoId, 'operador-teste'])).rows).toEqual([
+      { requisicoes: 1, do_operador: gravadas.length, total: gravadas.length },
+    ])
+    await pool.query('delete from auditoria where entidade_id = $1', [suspensaoId])
+
+    // Recusas antes do banco: escola no contexto (a global sairia nela), usuário no contexto, e ação que não é de todas.
+    const antes = (await pool.query<{ total: string }>('select count(*)::text as total from auditoria')).rows[0]?.total
+    await expect(runInContext({ requisicaoId: randomUUID(), escolaId: escolaA }, () => registro.saveEmTodasAsEscolas(banco, 'funcao.suspensa_pela_turmma', dados))).rejects.toEqual(new AuditoriaRejectedError('sem_escola'))
+    await expect(
+      runInContext({ requisicaoId: randomUUID(), usuarioId: randomUUID() }, () => registro.saveEmTodasAsEscolas(banco, 'funcao.suspensa_pela_turmma', { entidadeId: suspensaoId, depois: dados.depois })),
+    ).rejects.toEqual(new AuditoriaRejectedError('sem_escola'))
+    // Só a suspensão e a retomada pela Turmma valem para todas as escolas: outra ação de entidade sem escola (o suboperador, a rede, o job) não vira linha em cada uma.
+    const suboperadorId = randomUUID()
+    suboperadoresAuditados.push(suboperadorId)
+    await expect(
+      runInContext({ requisicaoId: randomUUID() }, () =>
+        // @ts-expect-error o tipo já recusa a ação; o caso prova que a lista fechada recusa também em tempo de execução
+        registro.saveEmTodasAsEscolas(banco, 'suboperador.cadastrado', { entidadeId: suboperadorId, depois: { alcance: 'todas', escolas: 0 }, finalidade: 'informar_o_compartilhamento', autorOperador: 'operador-teste' }),
+      ),
+    ).rejects.toEqual(new AuditoriaRejectedError('acao_desconhecida'))
+    expect((await pool.query<{ total: string }>('select count(*)::text as total from auditoria')).rows[0]?.total).toBe(antes)
   })
 
   describe('checks do banco, mesmo por fora do RegistroDeAuditoria', () => {

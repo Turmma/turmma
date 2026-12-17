@@ -112,7 +112,7 @@ export function caminhoConcreto(caminho: string): string {
 }
 
 /**
- * As catorze rotas do painel da operação (Tech Spec da A0b, seção 4, as duas `PUT` do orçamento de IA, camada-ia 3.0, o `GET …/uso-ia`, 5.0, e as três de `…/funcoes`, agentes 3.0). A I3 prova que as varreduras C36, C41 e C46 enxergam
+ * As dezessete rotas do painel da operação (Tech Spec da A0b, seção 4, as duas `PUT` do orçamento de IA, camada-ia 3.0, o `GET …/uso-ia`, 5.0, as três de `…/escolas/:id/funcoes`, agentes 3.0, e as três de `/funcoes`, em todas as escolas, agentes 4.0). A I3 prova que as varreduras C36, C41 e C46 enxergam
  * exatamente estas, e que as rotas `@OperacaoRoute` são elas mais o `GET /v1/operacao/eu` da A0: rota nova do painel é
  * mudança da spec, e entra aqui.
  */
@@ -134,7 +134,11 @@ export const ROTAS_DO_PAINEL: readonly string[] = [
   'GET /v1/operacao/escolas/:id/funcoes',
   'POST /v1/operacao/escolas/:id/funcoes/:chave/suspender',
   'POST /v1/operacao/escolas/:id/funcoes/:chave/retomar',
+  // agentes, 4.0: as funções em todas as escolas, e a suspensão e a retomada da Turmma nelas.
+  'GET /v1/operacao/funcoes',
+  'POST /v1/operacao/funcoes/:chave/suspender',
+  'POST /v1/operacao/funcoes/:chave/retomar',
 ]
 
-/** As rotas `@OperacaoRoute` da API: o `/eu` da A0 e as catorze do painel, em ordem, para comparar com a lista registrada. */
+/** As rotas `@OperacaoRoute` da API: o `/eu` da A0 e as dezessete do painel, em ordem, para comparar com a lista registrada. */
 export const ROTAS_COM_SESSAO_DE_OPERADOR: readonly string[] = ['GET /v1/operacao/eu', ...ROTAS_DO_PAINEL].toSorted()

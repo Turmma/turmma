@@ -185,6 +185,19 @@ describe('contratos de saída: nenhuma resposta traz credencial, segredo ou iden
     expect(camposDoEsquema(shared.funcoesDaOperacaoResponseSchema)).toEqual(['funcoes', 'funcoes[].chave', 'funcoes[].nome', 'funcoes[].emTodas', ...suspensao.map((campo) => `funcoes[].emTodas.${campo}`)])
   })
 
+  it('agentes 4.0: as rotas em todas as escolas respondem a função com o apelido só da Turmma, estrita, e o corpo do suspender recusa campo a mais; a varredura enxerga a resposta', () => {
+    expect(esquemasDeResposta.map(([nome]) => nome)).toEqual(expect.arrayContaining(['funcaoDaOperacaoResponseSchema', 'funcoesDaOperacaoResponseSchema']))
+    expect(camposDoEsquema(shared.funcaoDaOperacaoResponseSchema)).toEqual(['chave', 'nome', 'emTodas', 'emTodas.suspensaEm', 'emTodas.motivo', 'emTodas.suspensaPor'])
+    expect(camposDoEsquema(shared.funcaoDaOperacaoResponseSchema).filter((campo) => /suspensa_por|usuario|autor/iu.test(campo))).toEqual([])
+    const lida = { chave: 'adaptacao', nome: 'Adaptação', emTodas: { suspensaEm: new Date().toISOString(), motivo: 'incidente', suspensaPor: 'ana-ops' } }
+    expect(shared.funcaoDaOperacaoResponseSchema.safeParse(lida).success).toBe(true)
+    expect(shared.funcaoDaOperacaoResponseSchema.safeParse({ ...lida, escolaId: randomUUID() }).success).toBe(false)
+    expect(shared.funcaoDaOperacaoResponseSchema.safeParse({ ...lida, emTodas: { ...lida.emTodas, suspensaPorId: randomUUID() } }).success).toBe(false)
+    expect(shared.funcaoDaOperacaoResponseSchema.safeParse({ ...lida, emTodas: { ...lida.emTodas, motivo: 'a professora errou' } }).success).toBe(false)
+    expect(shared.suspenderPelaTurmmaRequestSchema.safeParse({ motivo: 'incidente' }).success).toBe(true)
+    expect(shared.suspenderPelaTurmmaRequestSchema.safeParse({ motivo: 'incidente', escolaId: randomUUID() }).success).toBe(false)
+  })
+
   it('camada-ia 5.0: `GET /v1/operacao/uso` traz o grupo `ia` só com número, e `GET …/escolas/:id/uso-ia` os 12 meses sem pessoa, função, modelo, aviso nem teto', () => {
     const nomes = esquemasDeResposta.map(([nome]) => nome)
     expect(nomes).toEqual(expect.arrayContaining(['usoDoPainelResponseSchema', 'usoDeIaDaEscolaDoPainelResponseSchema']))

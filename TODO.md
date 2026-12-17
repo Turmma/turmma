@@ -471,6 +471,35 @@ O que trava o projeto e não se resolve programando. Vários têm prazo externo.
       `select` de `auditoria.autorOperador` fora do `AuditoriaRepository`; (c) `RegistroAuditado.autorOperador` agora é `'Turmma' | null`, e a
       Operação, se um dia ler o apelido, precisa de outro tipo e de outro método; (d) o índice parcial de `suspensao_pela_turmma` por `escola_id`
       com `where retomada_em is null`, medido com `EXPLAIN`, se `vigentesDaEscola` passar a rodar por pedido (hoje é a Operação, e a tabela tem poucas linhas).
+- [ ] **(agentes, 4.0) O dossiê da F12 (D61) e o par suspensa/retomada da escola criada no meio de uma suspensão em todas:** a suspensão em todas audita uma
+      linha por escola **existente** na hora (`funcao.suspensa_pela_turmma`, `AuditoriaRecorder.saveEmTodasAsEscolas`), mais a global, sem escola. A escola criada
+      entre suspender e retomar em todas **não tem** a suspensa, e a retomada em todas grava uma `funcao.retomada_pela_turmma` nela: a leitura dela vê a retomada
+      sem a suspensa que a precede. O registro dessa suspensão é a global (`escola_id` nulo, mesmo `entidade_id`), e o dossiê, que lê por escola, precisa
+      completar o par pela `entidade` `suspensao_pela_turmma` e pelo `entidade_id` (ver a retomada de uma escola, buscar a global do mesmo `entidade_id`, e dizer
+      "suspensa em todas as escolas desde <data>" sem o apelido, por `autorParaAEscola`). Sem isso a escola leria "retomada" sem ter lido "suspensa". Dono:
+      quem abrir o PRD da F12 (revisão da spec, rodada 4; `techspec.md` §5, Suspensão, item 1). **O fim de contrato da F12 também decide o que acontece com a escola em
+      encerramento:** `insertAuditoriaEmCadaEscola` grava uma linha em **toda** linha de `escola`, sem filtro de estado, e cada uma leva o apelido do operador em
+      `autor_operador`; a escola que sai continuaria a receber essas linhas (regra 20, itens 1 e 10). Quem abrir o PRD da F12 filtra o `select` pelo estado da escola ou
+      declara que a linha da escola em encerramento sai com o expurgo dela.
+- [ ] **(agentes, 4.0) `blocoDoRunbook` copiado em `volta-da-f11.int.test.ts`:** é cópia local da função de `volta-da-f6f.int.test.ts` (o teste que roda o bloco de SQL do runbook). Extrair
+      para um fixture comum (`apps/api/test/`) quando abrir o próximo bloco de volta; a extração mexe em `volta-da-f6f.int.test.ts`, que não é da 4.0 (`conformidade-reviewer` e
+      `revisor-geral`, 4.0, 1ª rodada). Dono: quem abrir o próximo bloco de volta.
+- [ ] **(agentes, 4.0) O "em todas" não loga a quantidade de linhas por escola, e a lista da volta junta por `or t.escola_id is null`:** logar o `rowCount` do `insert … select` em
+      `operacao.funcao.suspensa` e `operacao.funcao.retomada` muda o log que o caso `suspender e retomar em todas logam só o evento` fixa e pede bloco de mutação novo; separar o `join … or
+      t.escola_id is null` do bloco `volta-da-f11: lista` em dois `select` com `union all` só importa perto do limite da premissa da `techspec.md` §13 (acima de mil escolas a auditoria do "em todas" vira
+      lote). Reavaliar as duas juntas quando a §13 chegar (`infra-guardian`, 4.0, 1ª rodada). Dono: quem abrir o lote da §13.
+- [ ] **(agentes, 4.0) `esperarNaTrava` conta também a espera consultiva (`wait_event = 'advisory'`):** o helper de `apps/api/test/write-block-trigger.ts` é satisfeito pela primeira chamada, que
+      espera na trava do gatilho, e não só por quem espera no índice; a 4.0 resolveu o seu caso esperando dois backends. Os usos iguais, em `operacao-funcoes.int.test.ts:545` e em
+      `painel-escrita.int.test.ts:167, :192, :255, :790, :813`, ficam a conferir, e a correção do helper (ignorar `advisory`, ou um parâmetro de evento) é uma correção à parte, porque o helper é de
+      outras suítes (`test-engineer`, 4.0, 1ª rodada). Dono: o Orquestrador, como correção.
+- [ ] **(agentes, 4.0) O banco de teste de integração cresce uma escola por execução:** o `afterAll` de `operacao-funcoes-em-todas.int.test.ts` deixou de apagar a escola e a rede que o painel criou no caso do RF9, porque ela ganhou ano, turma e professora, e cada "em todas" grava uma linha a mais por escola
+      existente. Nada quebra hoje (os testes contam no instante da consulta, e o banco já tem milhares de escolas); a limpeza em cascata das escolas de teste entra junto do lote da premissa de `techspec.md` §13 (`tenancy-guardian`,
+      `infra-guardian`, `privacy-guardian` e `revisor-geral`, 4.0, 2ª rodada). Dono: quem abrir o lote da §13.
+- [ ] **(agentes, 4.0) `ACOES_EM_TODAS_AS_ESCOLAS` e a finalidade:** hoje as duas ações (`funcao.suspensa_pela_turmma` e `funcao.retomada_pela_turmma`) têm `finalidade: null` em `acoes.ts`, e o `#conferida` recusa qualquer valor; se uma delas ganhar
+      finalidade, o `insertAuditoriaEmCadaEscola` a descartaria sem aviso. Quem mexer em `acoes.ts` ou na lista fixa `finalidade === null` nas duas definições com um teste, ou o insert passa a levá-la (`infra-guardian`,
+      `conformidade-reviewer` e `privacy-guardian`, 4.0, 2ª rodada).
+- [ ] **(agentes, 4.0) O motivo `acao_desconhecida` serve a ação conhecida que não vale para todas as escolas:** `saveEmTodasAsEscolas` recusa com ele uma ação que existe em `ACOES_DE_AUDITORIA`, só não está em `ACOES_EM_TODAS_AS_ESCOLAS`.
+      Um motivo próprio em `MOTIVOS_DE_RECUSA_DA_AUDITORIA` diria o que houve; é só o nome (o `auditoria.int.test.ts` e a Tech Spec §4 já o citam assim), e não muda comportamento (`revisor-geral`, 4.0, 2ª rodada).
 - [ ] **(F3, 15.0) O check do autor `rotina` não exige `autor_usuario_id` em `entrega.decidida` e `lote.aprovado`:** o teste "outro
       operador assina qualquer ação" pede revisão se o check ampliar; o gatilho `entrega_decidida_por_da_equipe` já protege a decisão
       real. Muda o contrato da 0036 (`conformidade-reviewer`, 15.0, 1ª rodada).

@@ -83,8 +83,8 @@ export const REPOSITORIES_SEM_ESCOPO: readonly EntradaSemEscopo[] = [
   },
   {
     arquivo: 'packages/core/src/auditoria/auditoria-insert.repository.ts',
-    motivo: 'grava a escola do contexto, e escola nula nas ações da operação global (check auditoria_escola_ou_operacao_global); a escola nula é legítima aqui',
-    metodos: ['insertAuditoria'],
+    motivo: 'grava a escola do contexto, e escola nula nas ações da operação global (check auditoria_escola_ou_operacao_global); a escola nula é legítima aqui. insertAuditoriaEmCadaEscola grava uma linha por escola existente, só para a suspensão da Turmma em todas (agentes, 4.0)',
+    metodos: ['insertAuditoria', 'insertAuditoriaEmCadaEscola'],
   },
   {
     arquivo: 'packages/core/src/queue/job-outbox.repository.ts',

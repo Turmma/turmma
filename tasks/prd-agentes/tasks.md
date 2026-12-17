@@ -29,12 +29,12 @@
   - [x] 3.5 `docs/lgpd.md` e o `TODO.md`
   - [x] 3.6 Testes: as combinações com a coordenação, as corridas, os guards, o `NAO_ENCONTRADO`, isolamento
 
-- [ ] **4.0 — A Operação suspende e retoma uma função em todas as escolas, tudo ou nada**
-  - [ ] 4.1 As rotas em todas
-  - [ ] 4.2 A transação com a auditoria global e por escola
-  - [ ] 4.3 O runbook "Voltar o código depois da 4.0"
-  - [ ] 4.4 O `TODO.md`
-  - [ ] 4.5 Testes: a escola criada depois, o gatilho que derruba a transação, a corrida em todas
+- [x] **4.0 — A Operação suspende e retoma uma função em todas as escolas, tudo ou nada**
+  - [x] 4.1 As rotas em todas
+  - [x] 4.2 A transação com a auditoria global e por escola
+  - [x] 4.3 O runbook "Voltar o código depois da 4.0"
+  - [x] 4.4 O `TODO.md`
+  - [x] 4.5 Testes: a escola criada depois, o gatilho que derruba a transação, a corrida em todas
 
 - [ ] **5.0 — A Governança mostra a suspensão da Turmma, sem botão para retomá-la**
   - [ ] 5.1 `suspensaoPelaTurmma` no contrato, no serviço e nas respostas do `POST`
