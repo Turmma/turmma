@@ -46,6 +46,8 @@ export const HTTP_STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   EXECUCAO_INTERROMPIDA: 503,
   // Só guarda de defeito: a execução em segundo plano o grava em `execucao_agente.erro`; nenhuma rota o devolve como status (`techspec.md` §8).
   PEDIDO_ACIMA_DO_TETO: 503,
+  // Agentes, 8.0: só guarda de defeito, como o de cima: o worker o grava em `execucao_agente.erro` e nenhuma rota o devolve como status. 422 porque o pedido é bem formado e não cabe no limite da tarefa.
+  LIMITE_DA_EXECUCAO: 422,
   MATERIAL_INSUFICIENTE: 422,
   // 9.0: o pedido é bem formado, e a escola não tem material pronto da série da turma (próprio ou de licença vigente hoje).
   SEM_MATERIAL_DA_SERIE: 422,

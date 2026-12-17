@@ -1079,6 +1079,8 @@ export const proporFerramenta = defineTask({
   prompt: PROMPT_PROPOR_FERRAMENTA,
   maximoDeTokensDeSaida: 800,
   maximoDeTokensDeEntrada: 18300,
+  // O pior caminho ao preço-teto do perfil, com folga de até 10% (`limite-da-execucao.test.ts` o confere): 6 passos.
+  limiteDaExecucao: { passos: 6, custoMicros: 280_000 },
   levaTextoLivreDePessoa: true,
   // O professor pode colar texto de aluno na conversa. A regra fixa segura o pedido de julgamento antes do modelo, mas o
   // texto colado sem pedido que ela reconheça segue para o provedor: a declaração é a do pior caso (D62).

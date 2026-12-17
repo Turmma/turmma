@@ -9,6 +9,7 @@ import { EXECUCAO_INTERROMPIDA } from './executor.js'
 import { MODELO_FALSO, MODELO_FALSO_MENOR } from './fake-adapter.js'
 import { MODELOS_APROVADOS, type ModeloAprovado } from './modelos-aprovados.js'
 import type { Perfil } from './perfis.js'
+import type { GastoAnterior, GastoDaExecucao } from './gasto-da-execucao.js'
 import type { EnvioDaChamada, OutputSource } from './port.js'
 import type { FilaDeTokens } from './token-limiter.js'
 import type { TaskDefinition } from './task.js'
@@ -241,12 +242,21 @@ export interface OrcamentoDeIa {
 /** O que o registro em memória guarda: o consumo e a escola do contexto em que ele foi registrado. */
 export type InMemoryRecord = ConsumoDeIa & { readonly escolaId: string }
 
-/** Registro em memória, para teste e para a demonstração enquanto `consumo_ia` não está ligada. Sem escola no contexto, lança. */
-export class InMemoryConsumo implements RegistroDeConsumo {
+/**
+ * Registro em memória, para teste e para a demonstração enquanto `consumo_ia` não está ligada. Sem escola no contexto, lança. Também é o falso do `GastoDaExecucao`: soma as linhas da execução **na escola do
+ * contexto**, como o repository em Postgres (a linha sem chamada, `tentativas = 0`, não é passo).
+ */
+export class InMemoryConsumo implements RegistroDeConsumo, GastoDaExecucao {
   readonly registros: InMemoryRecord[] = []
 
   async registrar(consumo: ConsumoDeIa): Promise<void> {
     this.registros.push({ ...consumo, escolaId: requireEscolaId() })
+  }
+
+  async daExecucao(execucaoId: string): Promise<GastoAnterior> {
+    const escolaId = requireEscolaId()
+    const daExecucao = this.registros.filter((registro) => registro.escolaId === escolaId && registro.execucaoId === execucaoId)
+    return { passos: daExecucao.reduce((soma, registro) => soma + registro.tentativas, 0), custoMicros: daExecucao.reduce((soma, registro) => soma + registro.custoMicros, 0) }
   }
 }
 

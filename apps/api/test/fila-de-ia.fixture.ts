@@ -60,7 +60,7 @@ import { ScriptedAdapter } from '../../../packages/core/src/ia/__fixtures__/scri
 import { subirApi, type TestApi } from './test-api.js'
 import { LLM_PROVIDER } from '../src/ia/ia.module.js'
 import { WorkerModule } from '../src/worker.module.js'
-import { LIMITE_DE_TOKENS, LIMITE_DE_TOKENS_DA_RESERVA, SOBERANIA_DA_RESERVA } from '../src/ia/ia-do-worker.module.js'
+import { DESTINO_DA_RESERVA, LIMITE_DE_TOKENS, LIMITE_DE_TOKENS_DA_RESERVA, SOBERANIA_DA_RESERVA } from '../src/ia/ia-do-worker.module.js'
 import type { AppModuleOptions } from '../src/app.module.js'
 
 /** O modelo que o teste põe no lugar do falso: recebe o pedido que o gateway receberia e devolve a saída e a medição. */
@@ -199,7 +199,7 @@ export class FilaDeIa {
   readonly pool: DatabasePool
   readonly banco: Database
   #gateway: LLMProvider
-  readonly #portas: Pick<LLMGatewayPorts, 'registro' | 'orcamento' | 'suspensao' | 'logger' | 'medidor'>
+  readonly #portas: Pick<LLMGatewayPorts, 'registro' | 'orcamento' | 'suspensao' | 'gasto' | 'logger' | 'medidor'>
   /** Os dois adaptadores do gateway real (`opcoes.gateway`); só `#montarORoteirizado` escreve. */
   #adaptadores: AdaptadoresDaBancada | undefined
   /** Para onde o adaptador configurado manda o conteúdo: o do processador e o da varredura da bancada. */
@@ -234,6 +234,8 @@ export class FilaDeIa {
     this.destinos = daReserva === undefined ? { principal: this.destino } : { principal: this.destino, reserva: daReserva.reserva, ...(daReserva.aprovados === undefined ? {} : { aprovados: daReserva.aprovados }) }
     this.#portas = {
       registro: new ConsumoRepository(this.banco),
+      // O gasto que a execução já tem: o limite da tarefa é da execução inteira (agentes, 8.0), como no `IaDoWorkerModule`.
+      gasto: new ConsumoRepository(this.banco),
       // O mês do teto de segurança do lote é o do relógio da bancada (`fixarHorario`): o teste da virada do mês põe o job às 00h10 de 1º/12 sem esperar.
       orcamento: new OrcamentoRepository(this.banco, { agora: () => (this.#agora ?? systemClock.agora)() }),
       suspensao,
@@ -449,6 +451,10 @@ export class FilaDeIa {
     readonly soberaniaDaReserva: { readonly conferida: boolean } | null
     /** O gateway leu a conferência da reserva do módulo (a porta de `reservaElegivel`), e não outra. */
     readonly gatewayTemASoberaniaDaReserva: boolean
+    /** O provedor que o módulo do worker montou (`LLM_PROVIDER`), o que o `main-worker` chama: o teste pede por ele e vê se leu o gasto do banco. */
+    readonly provedor: LLMProvider
+    /** O destino da reserva que o módulo montou (`DESTINO_DA_RESERVA`), o que a linha estimada da execução interrompida lê: `null` sem reserva. */
+    readonly destinoDaReserva: DestinoDoAdaptador | null
     readonly fechar: () => Promise<void>
   }> {
     const { reserva } = opcoes
@@ -492,6 +498,8 @@ export class FilaDeIa {
       gatewayTemOLimiteDaReserva: provedor.dependencias.limiteDeTokensDaReserva !== undefined && provedor.dependencias.limiteDeTokensDaReserva === limiteDaReserva,
       soberaniaDaReserva,
       gatewayTemASoberaniaDaReserva: provedor.dependencias.soberaniaDaReserva !== undefined && provedor.dependencias.soberaniaDaReserva === soberaniaDaReserva,
+      provedor: contexto.get<LLMProvider>(LLM_PROVIDER, { strict: false }),
+      destinoDaReserva: contexto.get<DestinoDoAdaptador | null>(DESTINO_DA_RESERVA, { strict: false }),
       temProvedor: (() => {
         try {
           contexto.get(LLM_PROVIDER, { strict: false })

@@ -19,7 +19,7 @@ import {
   type Clock,
   type DatabaseTransaction,
 } from '@educa/core'
-import { PASSAGEIROS, TIPOS_DE_SINAL_DE_TRABALHO, TROCAS_POR_DIA_PADRAO_DO_TUTOR, TROCAS_POR_MES_PADRAO_DO_TUTOR, type TipoDeSinal, type TipoDeSinalDeTrabalho } from '@educa/shared'
+import { SEM_RESPOSTA_DO_TUTOR, TIPOS_DE_SINAL_DE_TRABALHO, TROCAS_POR_DIA_PADRAO_DO_TUTOR, TROCAS_POR_MES_PADRAO_DO_TUTOR, type TipoDeSinal, type TipoDeSinalDeTrabalho } from '@educa/shared'
 import { and, asc, count, countDistinct, desc, eq, exists, gte, inArray, isNull, lt, notExists, or, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { comVinculoConfirmadoDoProfessor, type ColunasDaTurma } from '../assistente/turma-do-professor.repository.js'
@@ -212,8 +212,8 @@ export class SupervisaoDoTutorRepository {
   }
 
   /**
-   * A pergunta **não foi respondida** (RF5): a execução terminou `falhou` num código de `PASSAGEIROS` (o corte da espera, o
-   * worker parado, a saída inválida, o teto, a reentrega interrompida...), e o turno não recebeu a mensagem fixa da D36. O
+   * A pergunta **não foi respondida** (RF5): a execução terminou `falhou` num código de `SEM_RESPOSTA_DO_TUTOR` (os `PASSAGEIROS`: o corte da espera, o
+   * worker parado, a saída inválida, o teto, a reentrega interrompida...; e o `LIMITE_DA_EXECUCAO`, o corte do limite da execução, 8.0), e o turno não recebeu a mensagem fixa da D36. O
    * critério é a lista do contrato, importada, e não uma cópia: código passageiro novo entra na contagem sozinho. A avaliação
    * aberta (S12), a função suspensa e o `NAO_ENCONTRADO` não são passageiros: o Tutor não deixou de responder por falha, e a
    * pergunta não conta aqui, como não conta no freio.
@@ -223,7 +223,7 @@ export class SupervisaoDoTutorRepository {
     const cortada = this.banco
       .select({ id: execucaoAgente.id })
       .from(execucaoAgente)
-      .where(and(eq(execucaoAgente.escolaId, mensagemTutor.escolaId), eq(execucaoAgente.id, mensagemTutor.execucaoId), eq(execucaoAgente.estado, 'falhou'), inArray(execucaoAgente.erro, [...PASSAGEIROS])))
+      .where(and(eq(execucaoAgente.escolaId, mensagemTutor.escolaId), eq(execucaoAgente.id, mensagemTutor.execucaoId), eq(execucaoAgente.estado, 'falhou'), inArray(execucaoAgente.erro, [...SEM_RESPOSTA_DO_TUTOR])))
     const comMensagemFixa = this.banco
       .select({ id: respostaFixaDoTurno.id })
       .from(respostaFixaDoTurno)
