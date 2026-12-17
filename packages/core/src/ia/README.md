@@ -25,6 +25,19 @@ const { saida, medicao } = await ia.gerar({
   e grava em `RegistroDeConsumo` depois. Entrada e saída vão para o registro, nunca para o log; na conversa do
   professor com o Assistente e na do aluno com o Tutor, nem para o registro (ela mora em `mensagem_agente` e
   `mensagem_tutor`).
+- **Todo passo é conferido contra o limite da execução** (agentes, 8.0). `TaskDefinition.limiteDaExecucao = { passos, custoMicros }`, à mão, é o
+  **pior caminho legítimo** da tarefa ao preço-teto do perfil (`PRECO_TETO_POR_PERFIL`): duas voltas de principal recusado por 429 e menor, a segunda
+  com a correção, e duas na reserva (**6 passos**; **4** no Tutor e na classificação, que não têm modelo menor). Antes de cada chamada que sai
+  (`conferirPasso`, em `chamarComDegrau`, fora do `try`), o gateway soma o gasto **de antes** (`GastoDaExecucao.daExecucao`, lido de `consumo_ia` na
+  escola do contexto, uma vez por pedido e nunca na regra fixa da D36), o da volta e o pior caso do passo ao preço do modelo que o recebe (preço
+  ausente vale o preço-teto). Não cabendo, devolve a vaga (`acertar(0)`) e lança `LIMITE_DA_EXECUCAO`, sem `motivo`: não é erro de chamada do
+  provedor, não é `semEnvio` e não deixa linha de passo. A leitura do gasto que falha é `IA_INDISPONIVEL` e `ia.gasto.leitura_falhou` (só ids).
+  - **O corte não soma em `tentativas`** (a chamada não saiu: `gasto.tentativas += 1` vem depois de `conferirPasso`), e o degrau `modelo_menor` **fica
+    contado** quando é o menor que o limite corta (a descida aconteceu; a métrica mede a pressão no principal).
+  - O custo de uma volta com correção usa como resposta anterior o teto de saída da tarefa em caracteres (`maximoDeTokensDeSaida × 4`) mais **oito
+    problemas de 300 caracteres**, que é o que `buildMensagens` monta. Premissa não verificada: o tamanho real do problema de uma saída inválida; o
+    teste do pior caminho a fixa, e a F5c a mede.
+  - Tarefa nova declara o limite no `defineTask` (campo obrigatório) e um teste do pior caminho em `limite-da-execucao.test.ts` o confere.
 - **Suspender uma função recusa execução nova e não apaga o que ela já produziu.** A entrega pendente de uma função
   suspensa continua podendo ser aprovada ou rejeitada pelo professor: quem decide é a pessoa. A exceção é o lote de
   `correcao_de_objetiva`, que enquanto isso só se rejeita (AIA da correção, 1.7).

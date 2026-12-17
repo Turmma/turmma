@@ -74,6 +74,8 @@ export const adaptarAtividade = defineTask({
   prompt: PROMPT_ADAPTAR_ATIVIDADE,
   maximoDeTokensDeSaida: 6000,
   maximoDeTokensDeEntrada: 22900,
+  // O pior caminho ao preço-teto do perfil, com folga de até 10% (`limite-da-execucao.test.ts` o confere): 6 passos.
+  limiteDaExecucao: { passos: 6, custoMicros: 3_000_000 },
   levaTextoLivreDePessoa: false,
   levaTextoDeAluno: false,
   categoriasEnviadas: ['material_da_escola'],

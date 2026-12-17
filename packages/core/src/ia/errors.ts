@@ -24,6 +24,8 @@ export const LLM_ERROR_CODES = [
   ErrorCode.IA_ENTRADA_INVALIDA,
   /** O pedido montado passa do teto de entrada da tarefa: defeito nosso, recusado antes do orçamento e do envio, sem consumo. */
   ErrorCode.PEDIDO_ACIMA_DO_TETO,
+  /** O passo seguinte não cabe no limite da tarefa (passos e custo da execução): o gateway não o envia, e a execução termina aqui (agentes, 8.0). */
+  ErrorCode.LIMITE_DA_EXECUCAO,
   /** A escola suspendeu esta função (D60): nada dela executa enquanto a suspensão durar. */
   ErrorCode.FUNCAO_SUSPENSA,
   /** Os trechos do material não sustentam o que foi pedido: sem página para citar, nada é gerado (regra 30, item 12). */

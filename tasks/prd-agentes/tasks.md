@@ -56,13 +56,13 @@
   - [ ] 7.4 A busca pelos textos antigos e `docs/interface.md`
   - [ ] 7.5 Testes: a guarda, quem a contorna, o alvo que some; o mesmo aviso nas duas origens
 
-- [ ] **8.0 — Toda tarefa declara o limite da execução, e o gateway corta antes do passo**
-  - [ ] 8.1 `limiteDaExecucao` em cada tarefa
-  - [ ] 8.2 `GastoDaExecucao`, `daExecucao` e a fiação
-  - [ ] 8.3 `conferirPasso` antes de cada chamada que sai
-  - [ ] 8.4 `LIMITE_DA_EXECUCAO` e a mensagem
-  - [ ] 8.5 O desvio da regra 30, item 8, e o `TODO.md`
-  - [ ] 8.6 Testes: um caso por limite e por saída, o pior caminho de cada tarefa, o gasto anterior, a fiação, isolamento
+- [x] **8.0 — Toda tarefa declara o limite da execução, e o gateway corta antes do passo**
+  - [x] 8.1 `limiteDaExecucao` em cada tarefa
+  - [x] 8.2 `GastoDaExecucao`, `daExecucao` e a fiação
+  - [x] 8.3 `conferirPasso` antes de cada chamada que sai
+  - [x] 8.4 `LIMITE_DA_EXECUCAO` e a mensagem
+  - [x] 8.5 O desvio da regra 30, item 8, e o `TODO.md`
+  - [x] 8.6 Testes: um caso por limite e por saída, o pior caminho de cada tarefa, o gasto anterior, a fiação, isolamento
 
 - [ ] **9.0 — A execução da fila para no limite, sem adiar, e conta o que já gastou**
   - [ ] 9.1 O processador, a classificação e o contador

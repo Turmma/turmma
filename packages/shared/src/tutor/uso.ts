@@ -37,7 +37,7 @@ export const referenciaDaUltimaTrocaSchema = z.strictObject({
  * O uso de um aluno: nomeado só para o professor da turma (D34). Troca é a mensagem que o aluno mandou ao Tutor e que o
  * Tutor respondeu.
  *
- * `semRespostaHoje` são as perguntas de hoje que o Tutor **não respondeu**: terminaram num código de `PASSAGEIROS` (o corte da
+ * `semRespostaHoje` são as perguntas de hoje que o Tutor **não respondeu**: terminaram num código de `SEM_RESPOSTA_DO_TUTOR` (os `PASSAGEIROS` e o `LIMITE_DA_EXECUCAO`: o corte da
  * espera, o worker parado pela D62, a saída inválida, o teto, a reentrega interrompida...), sem a mensagem fixa da D36 e no
  * recorte das `ultimasTrocas`. É só a contagem, sem o texto da pergunta nem o código: a professora sabe que o aluno perguntou e
  * ficou sem resposta, que é o que o uso invisível esconderia (D8, D47). Não entra em `trocasHoje` nem no freio do dia.

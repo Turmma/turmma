@@ -1,9 +1,9 @@
-import { SuspensaoRepository, adaptadorDaReserva, createLLMGateway, createQueueRedisClient, destinoDoAdaptador, globalMeter, observeProvedorDeReserva, SoberaniaNaSubida, tarefasAprovadasParaAReserva, throttledWarn, TokenLimiter, SuboperadorDaEscolaRepository, type Database, type DestinoDoAdaptador, type LimiteDeTokens, type LLMConfig, type LoggerBase, type Meter, type OrcamentoDeIa, type SuspensaoDeFuncao } from '@educa/core'
+import { SuspensaoRepository, adaptadorDaReserva, createLLMGateway, createQueueRedisClient, destinoDoAdaptador, globalMeter, observeProvedorDeReserva, SoberaniaNaSubida, tarefasAprovadasParaAReserva, throttledWarn, TokenLimiter, SuboperadorDaEscolaRepository, type Database, type DestinoDoAdaptador, type GastoDaExecucao, type LimiteDeTokens, type LLMConfig, type LoggerBase, type Meter, type OrcamentoDeIa, type SuspensaoDeFuncao } from '@educa/core'
 import { Global, Inject, Module, type DynamicModule, type OnApplicationShutdown } from '@nestjs/common'
 import type { Redis } from 'ioredis'
 import { DB } from '../database.module.js'
 import { ConsumoRepository } from './consumo.repository.js'
-import { LLM_PROVIDER, ORCAMENTO_DE_IA, SUSPENSAO_DE_FUNCAO } from './ia.module.js'
+import { GASTO_DA_EXECUCAO, LLM_PROVIDER, ORCAMENTO_DE_IA, SUSPENSAO_DE_FUNCAO } from './ia.module.js'
 import { OrcamentoRepository } from './orcamento.repository.js'
 import { RegistroDeComandos } from './registro-de-comandos.js'
 
@@ -35,6 +35,12 @@ export interface IaDoWorkerOptions {
   readonly medidor?: Meter
 }
 
+/** O destino da reserva, para a conferência da soberania e do contrato: nulo quando não há reserva configurada. */
+function destinoDaReserva(config: LLMConfig): DestinoDoAdaptador | null {
+  const reserva = adaptadorDaReserva(config)
+  return reserva === undefined ? null : { origem: reserva.origem, envio: reserva.envio, identidade: reserva.identidade, modeloDoPerfil: (perfil) => reserva.modeloDoPerfil(perfil) }
+}
+
 /**
  * A camada de IA **no `main-worker`** (X6, 5.0): o único lugar do sistema que monta o provedor (`createLLMGateway`), com as portas em
  * Postgres. O registro de comandos é o mesmo que a API monta, com os mesmos seis comandos (`ComandosDeIaModule`); aqui o
@@ -64,6 +70,7 @@ export class IaDoWorkerModule implements OnApplicationShutdown {
         },
         { provide: SUSPENSAO_DE_FUNCAO, useFactory: (banco: Database) => new SuspensaoRepository(banco), inject: [DB] },
         { provide: ORCAMENTO_DE_IA, useFactory: (banco: Database) => new OrcamentoRepository(banco), inject: [DB] },
+        { provide: GASTO_DA_EXECUCAO, useFactory: (banco: Database): GastoDaExecucao => new ConsumoRepository(banco), inject: [DB] },
         {
           // A D62 na subida (8.0): o `main-worker` só consome fila com ela conferida (`CicloDoWorkerDeIa`), e o gateway a lê a cada chamada.
           provide: SoberaniaNaSubida,
@@ -94,6 +101,7 @@ export class IaDoWorkerModule implements OnApplicationShutdown {
             banco: Database,
             orcamento: OrcamentoDeIa,
             suspensao: SuspensaoDeFuncao,
+            gasto: GastoDaExecucao,
             soberania: SoberaniaNaSubida,
             limiteDeTokens: LimiteDeTokens | null,
             limiteDeTokensDaReserva: LimiteDeTokens | null,
@@ -103,6 +111,7 @@ export class IaDoWorkerModule implements OnApplicationShutdown {
               registro: new ConsumoRepository(banco),
               orcamento,
               suspensao,
+              gasto,
               soberania,
               logger,
               medidor: medidor ?? globalMeter(),
@@ -110,17 +119,11 @@ export class IaDoWorkerModule implements OnApplicationShutdown {
               ...(limiteDeTokensDaReserva === null ? {} : { limiteDeTokensDaReserva }),
               ...(soberaniaDaReserva === null ? {} : { soberaniaDaReserva }),
             }),
-          inject: [DB, ORCAMENTO_DE_IA, SUSPENSAO_DE_FUNCAO, SoberaniaNaSubida, LIMITE_DE_TOKENS, LIMITE_DE_TOKENS_DA_RESERVA, SOBERANIA_DA_RESERVA],
+          inject: [DB, ORCAMENTO_DE_IA, SUSPENSAO_DE_FUNCAO, GASTO_DA_EXECUCAO, SoberaniaNaSubida, LIMITE_DE_TOKENS, LIMITE_DE_TOKENS_DA_RESERVA, SOBERANIA_DA_RESERVA],
         },
         { provide: RegistroDeComandos, useFactory: () => new RegistroDeComandos() },
         { provide: DESTINO_DO_ADAPTADOR, useFactory: (): DestinoDoAdaptador => destinoDoAdaptador(config) },
-        {
-          provide: DESTINO_DA_RESERVA,
-          useFactory: (): DestinoDoAdaptador | null => {
-            const reserva = adaptadorDaReserva(config)
-            return reserva === undefined ? null : { origem: reserva.origem, envio: reserva.envio, identidade: reserva.identidade, modeloDoPerfil: (perfil) => reserva.modeloDoPerfil(perfil) }
-          },
-        },
+        { provide: DESTINO_DA_RESERVA, useFactory: (): DestinoDoAdaptador | null => destinoDaReserva(config) },
       ],
       exports: [LLM_PROVIDER, SUSPENSAO_DE_FUNCAO, ORCAMENTO_DE_IA, RegistroDeComandos, DESTINO_DO_ADAPTADOR, DESTINO_DA_RESERVA, SoberaniaNaSubida, SOBERANIA_DA_RESERVA, LIMITE_DE_TOKENS_DA_RESERVA],
     }

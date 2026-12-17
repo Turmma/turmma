@@ -1,4 +1,4 @@
-import { ErrorCode, TAREFAS_DE_IA, type TarefaDeIa } from '@educa/shared'
+import { ErrorCode, MENSAGENS_DE_ERRO, TAREFAS_DE_IA, type TarefaDeIa } from '@educa/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { runInContext } from '../context/context.js'
 import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
@@ -8,7 +8,9 @@ import { withEscolaContextOfRequest } from './__fixtures__/escola-context.js'
 import { ALUNO_1, ALUNO_2, atividadeDeEstequiometria, entradaDeAtividade, entradaDeRubrica, entradaDoAssistente, entradaDoRelatorio, entradaDoTutor, ESCOLA_A, ESCOLA_B } from './__fixtures__/inputs.js'
 import type { ModelAdapter, ModelCall, ModelResponse } from './adapter.js'
 import { FakeAdapter, MODELO_FALSO } from './fake-adapter.js'
-import { chaveDoPreco, custoDaChamada, InMemoryConsumo, precoDoModelo, InMemoryOrcamento, type OrcamentoQuery, type ConsumoDeIa, type OrcamentoDeIa, type RegistroDeConsumo, type TabelaDePrecos } from './consumo.js'
+import { chaveDoPreco, custoDaChamada, InMemoryConsumo, precoDoModelo, InMemoryOrcamento, type OrcamentoQuery, type ConsumoDeIa, type OrcamentoDeIa, type PrecoDoModelo, type RegistroDeConsumo, type TabelaDePrecos } from './consumo.js'
+import type { GastoAnterior, GastoDaExecucao } from './gasto-da-execucao.js'
+import { custoDoPasso, PRECO_TETO_POR_PERFIL } from './limite-da-execucao.js'
 import { loadLLMConfig, type LLMConfig } from '../config/llm-config.js'
 import { HTTP_STATUS_BY_CODE } from '../error/domain.exception.js'
 import { LLM_ERROR_CODES, LLMError, ProviderError } from './errors.js'
@@ -52,7 +54,7 @@ function soOQuePassou<Campos extends object>(campos: Campos): { [Chave in keyof 
 }
 
 /** `semContexto`: o provedor puro, sem o contexto da escola do pedido, para o teste do que acontece sem escola no contexto. */
-function montar(opcoes: { adaptador?: ModelAdapter; orcamento?: OrcamentoDeIa; registro?: RegistroDeConsumo; suspensao?: SuspensaoDeFuncao; soberania?: DeclaracaoDeSoberania; logger?: LLMLogger; agora?: () => Date; semContexto?: true; medidor?: MedidorDeTeste['medidor']; limiteDeTokens?: LimiteDeTokens; limiteDeTokensDaReserva?: LimiteDeTokens; modelosMenores?: LLMGatewayDependencies['modelosMenores']; precos?: TabelaDePrecos; reserva?: LLMGatewayDependencies['reserva']; soberaniaDaReserva?: DeclaracaoDeSoberania } = {}) {
+function montar(opcoes: { adaptador?: ModelAdapter; orcamento?: OrcamentoDeIa; registro?: RegistroDeConsumo; suspensao?: SuspensaoDeFuncao; soberania?: DeclaracaoDeSoberania; logger?: LLMLogger; agora?: () => Date; semContexto?: true; medidor?: MedidorDeTeste['medidor']; limiteDeTokens?: LimiteDeTokens; limiteDeTokensDaReserva?: LimiteDeTokens; modelosMenores?: LLMGatewayDependencies['modelosMenores']; precos?: TabelaDePrecos; reserva?: LLMGatewayDependencies['reserva']; soberaniaDaReserva?: DeclaracaoDeSoberania; gasto?: GastoDaExecucao } = {}) {
   const consumo = new InMemoryConsumo()
   const relogio = { agora: opcoes.agora ?? (() => new Date('2026-10-05T13:00:00Z')) }
   const puro = new LLMGateway({
@@ -61,7 +63,7 @@ function montar(opcoes: { adaptador?: ModelAdapter; orcamento?: OrcamentoDeIa; r
     orcamento: opcoes.orcamento ?? SEMPRE,
     suspensao: opcoes.suspensao ?? new InMemorySuspensoes(),
     relogio,
-    ...soOQuePassou({ soberania: opcoes.soberania, logger: opcoes.logger, medidor: opcoes.medidor, limiteDeTokens: opcoes.limiteDeTokens, limiteDeTokensDaReserva: opcoes.limiteDeTokensDaReserva, modelosMenores: opcoes.modelosMenores, precos: opcoes.precos, reserva: opcoes.reserva, soberaniaDaReserva: opcoes.soberaniaDaReserva }),
+    ...soOQuePassou({ soberania: opcoes.soberania, logger: opcoes.logger, medidor: opcoes.medidor, limiteDeTokens: opcoes.limiteDeTokens, limiteDeTokensDaReserva: opcoes.limiteDeTokensDaReserva, modelosMenores: opcoes.modelosMenores, precos: opcoes.precos, reserva: opcoes.reserva, soberaniaDaReserva: opcoes.soberaniaDaReserva, gasto: opcoes.gasto }),
   })
   const ia = opcoes.semContexto === true ? puro : withEscolaContextOfRequest(puro)
   return { ia, consumo, relogio }
@@ -3044,5 +3046,271 @@ describe('LLMGateway: a queda do principal vai ao provedor de reserva, e cada ch
         await servidor.fechar()
       }
     })
+  })
+})
+
+describe('LLMGateway: o limite da execução, conferido antes de cada passo (agentes, 8.0; RF2, RF3, RF5; regra 30, item 8)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const RESERVA_ID = 'reserva-do-limite'
+  const PRINCIPAL = PRINCIPAL_DO_PADRAO
+  const DA_RESERVA = `${RESERVA_ID}:roteirizado-padrao`
+  /** Os preços de teste, por mil tokens: o caro custa dez vezes o barato, e é essa distância que faz um passo caber no preço de um modelo e não no do outro. */
+  const BARATO: PrecoDoModelo = { entradaMicrosPorMilTokens: 1_000, saidaMicrosPorMilTokens: 4_000 }
+  const CARO: PrecoDoModelo = { entradaMicrosPorMilTokens: 10_000, saidaMicrosPorMilTokens: 40_000 }
+  const vigencia = (preco: PrecoDoModelo, desde = '2026-01-01T00:00:00Z') => ({ ...preco, vigenteDesde: desde, fonte: 'tabela do teste' })
+  const TEXTO_QUE_NAO_E_JSON = 'não é JSON'
+  const TRUNCADA = '{"questoes":['
+  const ENTRADA = entradaDeAtividade()
+  const limiteDe = (passos: number, custoMicros: number) => ({ ...gerarAtividadeObjetiva, limiteDaExecucao: { passos, custoMicros } })
+  const pedidoCom = (tarefa: typeof gerarAtividadeObjetiva, extra: { readonly fila?: 'lote' | 'ferramenta' | 'interativa'; readonly execucaoId?: string } = {}) => ({ tarefa, entrada: ENTRADA, escolaId: ESCOLA_A, execucaoId: EXECUCAO, fila: 'ferramenta' as const, ...extra })
+  /** O pior caso de um passo da ferramenta a um preço: o que o gateway confere antes de a chamada sair (com a correção, se a chamada é repetição). */
+  const piorDoPasso = (preco: PrecoDoModelo, correcao?: { respostaAnterior: string; problemas: readonly string[] }) => custoDoPasso(gerarAtividadeObjetiva, tokensDoPedido(gerarAtividadeObjetiva, ENTRADA, correcao), preco)
+  const noPrincipal = (roteiro: readonly (string | Error)[]) => new ScriptedAdapter(roteiro, true, PROVEDOR_ROTEIRIZADO)
+  const limiteDoProvedor = () => new LLMError('IA_INDISPONIVEL', undefined, 'limite')
+  const queda = () => new LLMError('IA_INDISPONIVEL')
+  const precosDe = (porChave: Record<string, PrecoDoModelo>): TabelaDePrecos => Object.fromEntries(Object.entries(porChave).map(([chave, preco]) => [chave, [vigencia(preco)]]))
+  const aprovadaA = (modelo: string): ModeloAprovado => ({ tarefa: 'gerar_atividade_objetiva', provedorId: RESERVA_ID, modelo, relatorio: 'docs/avaliacao/teste/relatorio.md', sha256: 'sha-do-teste', aprovadoPor: 'teste', aprovadoEm: '2026-11-22' })
+  const comReserva = (adaptador: ModelAdapter) => ({ reserva: { adaptador, ambiente: 'local' as const, aprovados: [aprovadaA('roteirizado-padrao')] }, soberaniaDaReserva: CONFERIDA, soberania: CONFERIDA })
+  /** O gasto de antes, que a porta devolve; `lidos` diz de que execuções o gateway o pediu. */
+  const gastoDe = (anterior: GastoAnterior = { passos: 0, custoMicros: 0 }) => {
+    const lidos: string[] = []
+    const gasto: GastoDaExecucao = {
+      daExecucao: async (execucaoId) => {
+        lidos.push(execucaoId)
+        return anterior
+      },
+    }
+    return { gasto, lidos }
+  }
+  const somaDoCusto = (registros: readonly { readonly custoMicros: number }[]) => registros.reduce((soma, registro) => soma + registro.custoMicros, 0)
+  const falhasDoLog = (logger: ReturnType<typeof registrador>) => logger.linhas().filter((linha) => (linha as { evento?: string }).evento === 'ia.geracao.falhou')
+
+  it('a repetição por saída inválida que estoura o custo não sai: a primeira chamada sai, a segunda não, e a soma das linhas fica dentro do limite; a vaga da cortada volta ao balde', async () => {
+    const primeira = piorDoPasso(BARATO)
+    const limite = new LimiteDeMentira()
+    const adaptador = noPrincipal([TRUNCADA, saidaDeAtividade()])
+    const { ia, consumo } = montar({ adaptador, limiteDeTokens: limite, precos: precosDe({ [PRINCIPAL]: BARATO }) })
+    // O limite cobre a primeira (inclusive) e não cobre a repetição, que leva a resposta anterior e a correção: o passo de passos 6 não é o que corta.
+    const erro = await erroDe(ia.generate(pedidoCom(limiteDe(6, primeira))))
+    expect(erro).toMatchObject({ codigoDeIa: 'LIMITE_DA_EXECUCAO', semEnvio: false })
+    expect(adaptador.chamadas).toBe(1)
+    expect(consumo.registros).toMatchObject([{ estado: 'falhou', codigoDeErro: 'IA_SAIDA_INVALIDA', tentativas: 1, modelo: 'roteirizado-padrao' }])
+    expect(somaDoCusto(consumo.registros)).toBeLessThanOrEqual(primeira)
+    // A da primeira acerta pelo uso real (120); a da cortada, que já tinha reservado, volta inteira (0).
+    expect(limite.acertos).toEqual([120, 0])
+  })
+
+  it('o limite vale na fronteira, nos dois lados: o passo que custa exatamente o que resta sai, e um micro a menos não', async () => {
+    const preco = precosDe({ [PRINCIPAL]: BARATO })
+    const justo = noPrincipal([saidaDeAtividade()])
+    await montar({ adaptador: justo, precos: preco }).ia.generate(pedidoCom(limiteDe(6, piorDoPasso(BARATO))))
+    expect(justo.chamadas).toBe(1)
+    const curto = noPrincipal([saidaDeAtividade()])
+    expect(await erroDe(montar({ adaptador: curto, precos: preco }).ia.generate(pedidoCom(limiteDe(6, piorDoPasso(BARATO) - 1))))).toMatchObject({ codigoDeIa: 'LIMITE_DA_EXECUCAO' })
+    expect(curto.chamadas).toBe(0)
+  })
+
+  it('passos 2, principal fora e reserva ligada: duas saem (a do principal e a da reserva), a repetição da reserva, a terceira, não', async () => {
+    const principal = noPrincipal([queda()])
+    const reserva = new ScriptedAdapter([TEXTO_QUE_NAO_E_JSON, saidaDeAtividade()], true, RESERVA_ID)
+    const { ia, consumo } = montar({ adaptador: principal, ...comReserva(reserva) })
+    const erro = await erroDe(ia.generate(pedidoCom(limiteDe(2, 1_000_000_000))))
+    expect(erro.codigoDeIa).toBe('LIMITE_DA_EXECUCAO')
+    expect([principal.chamadas, reserva.chamadas]).toEqual([1, 1])
+    expect(consumo.registros).toMatchObject([{ provedorId: PROVEDOR_ROTEIRIZADO, peloProvedorDeReserva: false }, { provedorId: RESERVA_ID, peloProvedorDeReserva: true, codigoDeErro: 'IA_SAIDA_INVALIDA' }])
+  })
+
+  it('passos 2, 429 no principal e o menor com saída inválida: o 429 é passo, e a repetição da volta seguinte não sai (duas chamadas)', async () => {
+    const adaptador = noPrincipal([limiteDoProvedor(), TEXTO_QUE_NAO_E_JSON, saidaDeAtividade()])
+    const { ia, consumo } = montar({ adaptador, limiteDeTokens: new LimiteDeMentira(), modelosMenores: MENORES })
+    expect((await erroDe(ia.generate(pedidoCom(limiteDe(2, 1_000_000_000))))).codigoDeIa).toBe('LIMITE_DA_EXECUCAO')
+    expect(adaptador.modelosPedidos).toEqual([undefined, 'menor-padrao'])
+    expect(consumo.registros).toHaveLength(2)
+  })
+
+  it('passos 3, 429 nas duas voltas do principal e o menor da primeira com saída inválida: o menor da segunda não sai (três chamadas), e o gasto anterior é lido uma vez só', async () => {
+    const adaptador = noPrincipal([limiteDoProvedor(), TEXTO_QUE_NAO_E_JSON, limiteDoProvedor(), saidaDeAtividade()])
+    const limite = new LimiteDeMentira()
+    const { gasto, lidos } = gastoDe()
+    const { ia, consumo } = montar({ adaptador, limiteDeTokens: limite, modelosMenores: MENORES, gasto })
+    expect((await erroDe(ia.generate(pedidoCom(limiteDe(3, 1_000_000_000))))).codigoDeIa).toBe('LIMITE_DA_EXECUCAO')
+    // `gasto.tentativas` vale 2 na hora (uma por volta, e o menor não soma): com ele, ou sem o +1, o quarto passo sairia.
+    expect(adaptador.chamadas).toBe(3)
+    expect(consumo.registros).toHaveLength(3)
+    expect(lidos).toEqual([EXECUCAO])
+  })
+
+  it('429 no principal e o menor mais caro: o 429 deixa a linha, o menor não sai; só a vaga do menor volta (a do principal, cujo 429 saiu, fica), o degrau do menor segue contado e `tentativas` não soma o passo cortado', async () => {
+    const leitor = new MedidorDeTeste()
+    const logger = registrador()
+    const limite = new LimiteDeMentira()
+    const precos = precosDe({ [PRINCIPAL]: BARATO, [MENOR_DO_PADRAO]: CARO })
+    const adaptador = noPrincipal([limiteDoProvedor(), saidaDeAtividade()])
+    const { ia, consumo } = montar({ adaptador, limiteDeTokens: limite, modelosMenores: MENORES, precos, logger, medidor: leitor.medidor })
+    // Cabe o principal e o menor não: o 429 deixa a linha estimada ao preço do principal, e o menor, ao dele, passa do que resta.
+    const limiteCusto = piorDoPasso(BARATO) + piorDoPasso(CARO) - 1
+    expect((await erroDe(ia.generate(pedidoCom(limiteDe(6, limiteCusto))))).codigoDeIa).toBe('LIMITE_DA_EXECUCAO')
+    expect(adaptador.chamadas).toBe(1)
+    expect(consumo.registros).toHaveLength(1)
+    expect(limite.acertosPorModelo).toEqual({ [MENOR_DO_PADRAO]: [0] })
+    expect(await valorDe(leitor, 'ia.degradacao', 'degrau', 'modelo_menor')).toBe(1)
+    expect(falhasDoLog(logger)).toContainEqual(expect.objectContaining({ codigo: 'LIMITE_DA_EXECUCAO', tentativas: 1 }))
+    // O corte não é erro de chamada do provedor: só o 429 conta, e nunca com o código do limite.
+    const erros = await leitor.pontos(METRICS.errosDaChamadaDeIa)
+    expect(erros.map((ponto) => [ponto.atributos['codigo'], ponto.valor])).toEqual([['IA_INDISPONIVEL', 1]])
+    await leitor.encerrar()
+  })
+
+  it('balde do principal cheio, menor do balde mais caro: o menor é escolhido e recusado pelo custo, ao preço dele (caberia ao do principal); nada sai e a vaga do menor volta', async () => {
+    vi.useFakeTimers()
+    const limite = new LimiteDeMentira()
+    limite.fechados.add(PRINCIPAL_DO_PADRAO)
+    const adaptador = noPrincipal([saidaDeAtividade()])
+    const precos = precosDe({ [PRINCIPAL]: BARATO, [MENOR_DO_PADRAO]: CARO })
+    const { ia, consumo } = montar({ adaptador, limiteDeTokens: limite, modelosMenores: MENORES, precos })
+    const resultado = erroDe(ia.generate(pedidoCom(limiteDe(6, piorDoPasso(CARO) - 1))))
+    await vi.advanceTimersByTimeAsync(ESPERA_MAXIMA_DA_VAGA_MS)
+    expect((await resultado).codigoDeIa).toBe('LIMITE_DA_EXECUCAO')
+    expect(adaptador.chamadas).toBe(0)
+    expect(limite.acertosPorModelo).toEqual({ [MENOR_DO_PADRAO]: [0] })
+    expect(consumo.registros).toMatchObject([{ estado: 'falhou', codigoDeErro: 'LIMITE_DA_EXECUCAO', tentativas: 0, provedorId: null, envioExterno: false }])
+  })
+
+  it('a reserva mais cara que o principal corta onde o principal caberia: o principal sai e cai, a reserva não sai', async () => {
+    const principal = noPrincipal([queda()])
+    const reserva = new ScriptedAdapter([saidaDeAtividade()], true, RESERVA_ID)
+    const precos = precosDe({ [PRINCIPAL]: BARATO, [DA_RESERVA]: CARO })
+    const { ia, consumo } = montar({ adaptador: principal, ...comReserva(reserva), precos })
+    expect((await erroDe(ia.generate(pedidoCom(limiteDe(6, piorDoPasso(BARATO) + piorDoPasso(CARO) - 1))))).codigoDeIa).toBe('LIMITE_DA_EXECUCAO')
+    expect([principal.chamadas, reserva.chamadas]).toEqual([1, 0])
+    expect(consumo.registros).toHaveLength(1)
+  })
+
+  it('o preço muda entre duas chamadas: cada passo é conferido pelo preço vigente nele, e a repetição que não cabe no preço novo não sai', async () => {
+    let agora = new Date('2026-10-05T13:00:00Z')
+    class QueVira extends ScriptedAdapter {
+      override async chamar<Entrada, Saida>(chamada: ModelCall<Entrada, Saida>): Promise<ModelResponse> {
+        const resposta = await super.chamar(chamada)
+        // O preço novo vale a partir das 14h, e a primeira resposta chega depois delas.
+        agora = new Date('2026-10-05T15:00:00Z')
+        return resposta
+      }
+    }
+    const precos: TabelaDePrecos = { [PRINCIPAL]: [vigencia(BARATO), vigencia(CARO, '2026-10-05T14:00:00Z')] }
+    const correcao = { respostaAnterior: TEXTO_QUE_NAO_E_JSON, problemas: ['x'] }
+    const adaptador = new QueVira([TEXTO_QUE_NAO_E_JSON, saidaDeAtividade()], true, PROVEDOR_ROTEIRIZADO)
+    // Três vezes a repetição ao preço antigo: cabe nele (a primeira já deixou a linha, a 1.800 no preço novo) e não cabe no novo, dez vezes maior.
+    const { ia } = montar({ adaptador, precos, agora: () => agora })
+    expect((await erroDe(ia.generate(pedidoCom(limiteDe(6, 3 * piorDoPasso(BARATO, correcao)))))).codigoDeIa).toBe('LIMITE_DA_EXECUCAO')
+    expect(adaptador.chamadas).toBe(1)
+    // O mesmo limite, sem o preço novo: a repetição sai e conclui.
+    const semMudar = noPrincipal([TEXTO_QUE_NAO_E_JSON, saidaDeAtividade()])
+    await montar({ adaptador: semMudar, precos, agora: () => new Date('2026-10-05T13:00:00Z') }).ia.generate(pedidoCom(limiteDe(6, 3 * piorDoPasso(BARATO, correcao))))
+    expect(semMudar.chamadas).toBe(2)
+  })
+
+  it('modelo sem preço na tabela: vale o preço-teto do perfil, e o passo acima dele não sai; o que cabe no teto sai', async () => {
+    const noTeto = piorDoPasso(PRECO_TETO_POR_PERFIL.padrao)
+    expect(noTeto).toBeGreaterThan(0)
+    const acima = noPrincipal([saidaDeAtividade()])
+    expect((await erroDe(montar({ adaptador: acima, precos: {} }).ia.generate(pedidoCom(limiteDe(6, noTeto - 1))))).codigoDeIa).toBe('LIMITE_DA_EXECUCAO')
+    expect(acima.chamadas).toBe(0)
+    const cabe = noPrincipal([saidaDeAtividade()])
+    await montar({ adaptador: cabe, precos: {} }).ia.generate(pedidoCom(limiteDe(6, noTeto)))
+    expect(cabe.chamadas).toBe(1)
+  })
+
+  it('primeira chamada já acima do custo, no lote: nada sai, a linha é gravada sem tokens, custo nem provedor, com o código, e o erro não é `semEnvio` (o lote não adia)', async () => {
+    const logger = registrador()
+    const limite = new LimiteDeMentira()
+    const adaptador = noPrincipal([saidaDeAtividade()])
+    const { ia, consumo } = montar({ adaptador, limiteDeTokens: limite, precos: precosDe({ [PRINCIPAL]: BARATO }), logger })
+    const erro = await erroDe(ia.generate(pedidoCom(limiteDe(6, piorDoPasso(BARATO) - 1), { fila: 'lote' })))
+    expect(erro).toMatchObject({ codigoDeIa: 'LIMITE_DA_EXECUCAO', semEnvio: false, status: 422 })
+    expect(erro.motivo).toBeUndefined()
+    expect(adaptador.chamadas).toBe(0)
+    expect(limite.acertos).toEqual([0])
+    expect(consumo.registros).toEqual([expect.objectContaining({ estado: 'falhou', codigoDeErro: 'LIMITE_DA_EXECUCAO', tentativas: 0, tokensDeEntrada: 0, tokensDeSaida: 0, custoMicros: 0, envioExterno: false, provedorId: null })])
+    // O passo cortado não é tentativa.
+    expect(falhasDoLog(logger)).toContainEqual(expect.objectContaining({ codigo: 'LIMITE_DA_EXECUCAO', tentativas: 0 }))
+  })
+
+  it('o gasto anterior da execução conta: a primeira chamada não sai com o custo anterior a menos de um passo do limite, e sai um micro antes disso', async () => {
+    const precos = precosDe({ [PRINCIPAL]: BARATO })
+    const passo = piorDoPasso(BARATO)
+    const limite = limiteDe(6, passo + 1_000)
+    const cortada = noPrincipal([saidaDeAtividade()])
+    expect((await erroDe(montar({ adaptador: cortada, precos, gasto: gastoDe({ passos: 0, custoMicros: 1_001 }).gasto }).ia.generate(pedidoCom(limite)))).codigoDeIa).toBe('LIMITE_DA_EXECUCAO')
+    expect(cortada.chamadas).toBe(0)
+    const cabe = noPrincipal([saidaDeAtividade()])
+    await montar({ adaptador: cabe, precos, gasto: gastoDe({ passos: 0, custoMicros: 1_000 }).gasto }).ia.generate(pedidoCom(limite))
+    expect(cabe.chamadas).toBe(1)
+  })
+
+  it('os passos anteriores da execução contam: com cinco já dados e limite 6 sai um, com seis não sai nenhum', async () => {
+    const cinco = noPrincipal([saidaDeAtividade()])
+    await montar({ adaptador: cinco, gasto: gastoDe({ passos: 5, custoMicros: 0 }).gasto }).ia.generate(pedidoCom(limiteDe(6, 1_000_000_000)))
+    expect(cinco.chamadas).toBe(1)
+    const seis = noPrincipal([saidaDeAtividade()])
+    expect((await erroDe(montar({ adaptador: seis, gasto: gastoDe({ passos: 6, custoMicros: 0 }).gasto }).ia.generate(pedidoCom(limiteDe(6, 1_000_000_000))))).codigoDeIa).toBe('LIMITE_DA_EXECUCAO')
+    expect(seis.chamadas).toBe(0)
+  })
+
+  it('o gasto lido é o da execução do pedido; o pedido sem execução não lê nada e vale só o gasto da volta', async () => {
+    const { gasto, lidos } = gastoDe()
+    const adaptador = noPrincipal([saidaDeAtividade(), saidaDeAtividade()])
+    const { ia } = montar({ adaptador, gasto })
+    await ia.generate(pedidoCom(limiteDe(6, 1_000_000_000)))
+    expect(lidos).toEqual([EXECUCAO])
+    const { execucaoId: _, ...semExecucao } = pedidoCom(limiteDe(6, 1_000_000_000))
+    await ia.generate(semExecucao)
+    expect(lidos).toEqual([EXECUCAO])
+  })
+
+  it('a leitura do gasto que lança: o pedido interativo termina `IA_INDISPONIVEL`, sem chamada e sem linha de consumo, e o log leva só a tarefa, os ids e o código', async () => {
+    const logger = registrador()
+    const adaptador = noPrincipal([saidaDeAtividade()])
+    const gasto: GastoDaExecucao = { daExecucao: () => Promise.reject(new Error('banco fora: tema-marcado-do-professor')) }
+    const { ia, consumo } = montar({ adaptador, gasto, logger })
+    const erro = await erroDe(ia.generate({ ...pedidoCom(limiteDe(6, 1_000_000_000)), entrada: { ...ENTRADA, tema: 'tema-marcado-do-professor' }, fila: 'interativa' as const }))
+    expect(erro).toMatchObject({ codigoDeIa: 'IA_INDISPONIVEL' })
+    expect(adaptador.chamadas).toBe(0)
+    expect(consumo.registros).toHaveLength(0)
+    expect(logger.linhas()).toContainEqual({ evento: 'ia.gasto.leitura_falhou', tipo: 'gerar_atividade_objetiva', codigo: 'IA_INDISPONIVEL', escolaId: ESCOLA_A, execucaoId: EXECUCAO })
+    expect(JSON.stringify(logger.linhas())).not.toContain('tema-marcado-do-professor')
+    expect(JSON.stringify(logger.linhas())).not.toContain('banco fora')
+  })
+
+  it('a regra fixa da D36 sai com o gasto no limite e nem lê o gasto: não é passo', async () => {
+    const { gasto, lidos } = gastoDe({ passos: 99, custoMicros: 1_000_000_000_000 })
+    const adaptador = noPrincipal([])
+    const entrada = entradaDoTutor('eu quero morrer')
+    expect(turnoDoTutor.semModelo?.(entrada)).toBeDefined()
+    const { ia } = montar({ adaptador, gasto, soberania: CONFERIDA })
+    const { saida } = await ia.generate({ tarefa: turnoDoTutor, entrada, escolaId: ESCOLA_A, alunoId: ALUNO_1, execucaoId: EXECUCAO })
+    expect(saida.resposta).toContain('188')
+    expect(lidos).toEqual([])
+    expect(adaptador.chamadas).toBe(0)
+  })
+
+  it.each([
+    { caso: 'que não é JSON', texto: TEXTO_QUE_NAO_E_JSON },
+    { caso: 'truncada', texto: TRUNCADA },
+  ])('a resposta $caso conta passo e custo: com passos 1 a primeira sai e deixa a linha com os tokens e o custo, e a repetição não sai', async ({ texto }) => {
+    const adaptador = noPrincipal([texto, saidaDeAtividade()])
+    const { ia, consumo } = montar({ adaptador, precos: precosDe({ [PRINCIPAL]: BARATO }) })
+    expect((await erroDe(ia.generate(pedidoCom(limiteDe(1, 1_000_000_000))))).codigoDeIa).toBe('LIMITE_DA_EXECUCAO')
+    expect(adaptador.chamadas).toBe(1)
+    expect(consumo.registros).toMatchObject([{ codigoDeErro: 'IA_SAIDA_INVALIDA', tokensDeEntrada: 100, tokensDeSaida: 20, custoMicros: 180, tentativas: 1 }])
+  })
+
+  it('o código novo tem a mensagem do RF6, sem o código nem o status, e o status 422; é código da camada de IA', () => {
+    expect(MENSAGENS_DE_ERRO.LIMITE_DA_EXECUCAO).toBe('Não deu para terminar este pedido. Tente de novo, com um pedido menor.')
+    expect(MENSAGENS_DE_ERRO.LIMITE_DA_EXECUCAO).not.toContain('LIMITE_DA_EXECUCAO')
+    expect(HTTP_STATUS_BY_CODE.LIMITE_DA_EXECUCAO).toBe(422)
+    expect(LLM_ERROR_CODES).toContain('LIMITE_DA_EXECUCAO')
   })
 })

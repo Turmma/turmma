@@ -83,6 +83,8 @@ export const relatorioDaCorrecao = defineTask({
   prompt: PROMPT_RELATORIO_DA_CORRECAO,
   maximoDeTokensDeSaida: 2500,
   maximoDeTokensDeEntrada: 3200,
+  // O pior caminho ao preço-teto do perfil, com folga de até 10% (`limite-da-execucao.test.ts` o confere): 6 passos.
+  limiteDaExecucao: { passos: 6, custoMicros: 180_000 },
   levaTextoLivreDePessoa: false,
   levaTextoDeAluno: false,
   categoriasEnviadas: ['trabalho_do_aluno'],

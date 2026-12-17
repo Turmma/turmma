@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ErrorCode } from '../errors/error-code.js'
-import { PASSAGEIROS } from './passageiros.js'
+import { PASSAGEIROS, SEM_RESPOSTA_DO_TUTOR } from './passageiros.js'
 
 describe('PASSAGEIROS: os erros que a tela deixa tentar de novo', () => {
   it('é a lista inteira, com os três de entrada e de teto da IA', () => {
@@ -27,5 +27,19 @@ describe('PASSAGEIROS: os erros que a tela deixa tentar de novo', () => {
 
   it('não repete código', () => {
     expect(new Set(PASSAGEIROS).size).toBe(PASSAGEIROS.length)
+  })
+})
+
+describe('SEM_RESPOSTA_DO_TUTOR: o que a supervisão do professor conta como pergunta sem resposta', () => {
+  it('são os passageiros e o corte do limite da execução, e só ele a mais', () => {
+    expect([...SEM_RESPOSTA_DO_TUTOR].sort()).toEqual([...PASSAGEIROS, ErrorCode.LIMITE_DA_EXECUCAO].sort())
+  })
+
+  it('o corte do limite não é passageiro: repetir o mesmo pedido dá o mesmo corte, e a tela não oferece "Tentar de novo"', () => {
+    expect(PASSAGEIROS).not.toContain(ErrorCode.LIMITE_DA_EXECUCAO)
+  })
+
+  it('não repete código', () => {
+    expect(new Set(SEM_RESPOSTA_DO_TUTOR).size).toBe(SEM_RESPOSTA_DO_TUTOR.length)
   })
 })

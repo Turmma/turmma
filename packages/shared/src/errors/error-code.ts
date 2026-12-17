@@ -115,6 +115,11 @@ export const ErrorCode = {
    */
   PEDIDO_ACIMA_DO_TETO: 'PEDIDO_ACIMA_DO_TETO',
   /**
+   * A execução de IA chegou ao limite que a tarefa declara (agentes, 8.0; 422): o passo seguinte não cabe nos passos nem no custo da execução, e o gateway não o envia. O que saiu antes fica no consumo e conta no orçamento do mês.
+   * Vem do worker, lido em `GET /v1/execucoes/:id`, e é definitivo também no lote; tentar de novo é pedido novo.
+   */
+  LIMITE_DA_EXECUCAO: 'LIMITE_DA_EXECUCAO',
+  /**
    * O material da escola não tem trecho sobre o tema pedido (422): sem página para citar, a ferramenta não gera (D6;
    * regra 30, item 12).
    */
