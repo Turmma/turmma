@@ -1,13 +1,14 @@
 # Estado da execução — agentes
 
 ## Agora
-- **Espero:** linha 1: o `RELATÓRIO` do `Implementador` da correção `2026-12-16-linhas-da-conta-em-eu-descem` (P1 da retro da F6f; desenho do `Arquiteto 2` em `/mnt/turmma/home/Documents/git/Educa.ia/.processo/ordens/desenho-de-eu.md`), partida 16/12 ~19:00, 1ª tentativa; portão cortado pelo modo jogo às 19:55, `PEDIDO de retomada` às 22:38, portão rodando de novo. Linha 2 (aberta 16/12 16:50, `spec/agentes--l2`): o `RELATÓRIO` do `Implementador 2` da tarefa 1.0 (partida 16/12 16:50, 1ª tentativa; construção começou sem objeção do Joaquim depois das 16:47); ordem r1 aplicada, portão cortado pelo modo jogo às 19:55, `PEDIDO de retomada` às 22:38, portão rodando de novo antes da rodada 2
+- **Espero:** linha 1: o `RELATÓRIO` do `Implementador` da correção `2026-12-16-linhas-da-conta-em-eu-descem` (P1 da retro da F6f; desenho do `Arquiteto 2` em `/mnt/turmma/home/Documents/git/Educa.ia/.processo/ordens/desenho-de-eu.md`), partida 16/12 ~19:00, 1ª tentativa; portão cortado pelo modo jogo às 19:55, `PEDIDO de retomada` às 22:38. Linha 2: o `RELATÓRIO` do `Implementador 2` da tarefa 2.0 (grande), partida 16/12 23:57, 1ª tentativa. Linha 3 (aberta 16/12 23:57, `spec/agentes--l3`): o `RELATÓRIO` do `Implementador 3` da tarefa 8.0 (grande), partida 16/12 23:57, 1ª tentativa
 - **Devo ainda:** depois do encontro de Eu, na linha 1: correção do item 5 do `pedagogia-reviewer` (`.claude/agents/pedagogia-reviewer.md:19-20` pede avaliar justificativa de nota de discursiva, contra D55 e regra 70 item 2a; trocar por critério sobre rubrica), com `conformidade-reviewer` na linha (recomendação do conformidade na `0fcc1508`). A M1 da retro espera a F7
-- **Base:** `spec/agentes` em `1e876796`
+- **Base:** `spec/agentes` em `bf52454e`
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
 |---|---|---|---|---|
+| 1.0 | `77a5581d` | Sonnet 5.5 | 3 (revisor-geral); os outros 2 | linha 2; `Para o Joaquim:` sem parada (ver "O que decidi sem perguntar") |
 
 ## Esperando o Joaquim
 - 16/12 12:45, a retro da F6f: o `Arquiteto 2` espera "aprovo" ou os números recusados de M1, M2, M3 e P1, no terminal dele. Segura o `criar-tasks` da F11. Respondida: "aprovo" (A1–A7, M1, M2, M3, P1), retro em `508a6725` na `develop`.
