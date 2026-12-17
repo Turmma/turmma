@@ -2851,6 +2851,17 @@ linha do balão, e a 1366 × 768 a página continua sem rolar, e a 360 px nada r
   com o que *faz sozinha* e o que *espera aprovação*, a autonomia em português comum, o selo de alto
   risco e o botão de **suspender só aquela função**; o que a IA *nunca faz* fica embaixo, igual para
   as três. O resumo da AIA na tela é do F12 (D9 e D60 revistas; P19)
+- **A suspensão pela Turmma na aba Agentes** (agentes, 5.0; RF10 e RF11). A função que a Turmma suspendeu, só nesta escola ou em todas,
+  ganha o **selo "Suspensa pela Turmma nesta escola desde 06/10/2026, 11:30"** (ou "em todas as escolas"), em `pendente`, com a linha
+  "Motivo: <nome em português, nunca a chave>. A Turmma retoma e avisa a escola." É **só texto, sem botão e sem link**: a coordenação a
+  lê e não a retoma, e a tela não diz quem da Turmma a fez. Com a da coordenação e a da Turmma, as duas aparecem, cada uma com o seu
+  texto; com as duas da Turmma, as duas. **"Funcionando" só aparece sem nenhuma suspensão**, e **"Suspender esta função" só sem a da
+  coordenação**: a função suspensa só pela Turmma continua oferecendo "Suspender", porque suspender nela também é decisão da escola.
+  Retomar a da coordenação com a da Turmma vigente anuncia "A suspensão da escola na função "<nome>" foi retomada, mas a função segue
+  suspensa pela Turmma. A Turmma retoma e avisa a escola." (nunca "voltou a funcionar"), e o foco vai ao "Suspender". O diálogo de
+  suspender a Adaptação diz que a versão que espera o professor **só se rejeita** e que **a obrigação de adaptar continua sendo da escola**. O
+  aviso do Painel ("Uma função de IA está suspensa nesta escola") conta qualquer origem. Sem medida nova: o selo é uma linha de texto
+  do cartão da função, e a 1366 × 768 só o miolo rola, e a 360 px nada rola de lado (`e2e/agentes.spec.ts`).
 
 **Entrada** (era 11.8): está na 11.3.
 

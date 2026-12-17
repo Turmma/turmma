@@ -83,7 +83,8 @@ function FuncaoSuspensa() {
       <LoadingState rotulo="Verificando se alguma IA está suspensa…" />
     )
   }
-  const suspensas = funcoes.data.agentes.flatMap((agente) => agente.funcoes).filter((funcao) => funcao.suspensao !== null)
+  // `suspensa` vale com qualquer origem (a da coordenação ou a da Turmma); `suspensao` é só a da coordenação, e o aviso sumia com a suspensão só da Turmma (agentes, 5.0).
+  const suspensas = funcoes.data.agentes.flatMap((agente) => agente.funcoes).filter((funcao) => funcao.suspensa)
   if (suspensas.length === 0) return null
   const frase = suspensas.length === 1 ? 'Ela recusa pedido novo até ser retomada.' : 'Elas recusam pedido novo até ser retomada.'
   return (

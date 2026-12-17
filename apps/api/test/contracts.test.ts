@@ -185,6 +185,21 @@ describe('contratos de saída: nenhuma resposta traz credencial, segredo ou iden
     expect(camposDoEsquema(shared.funcoesDaOperacaoResponseSchema)).toEqual(['funcoes', 'funcoes[].chave', 'funcoes[].nome', 'funcoes[].emTodas', ...suspensao.map((campo) => `funcoes[].emTodas.${campo}`)])
   })
 
+  it('agentes 5.1: a Governança traz a suspensão da Turmma sem o apelido de quem a fez, e a resposta de suspender e retomar da coordenação a traz também; a varredura as enxerga', () => {
+    expect(esquemasDeResposta.map(([nome]) => nome)).toEqual(expect.arrayContaining(['funcoesDaGovernancaResponseSchema', 'funcaoDaGovernancaResponseSchema']))
+    const daTurmma = ['suspensaoPelaTurmma', 'suspensaoPelaTurmma[].suspensaEm', 'suspensaoPelaTurmma[].motivo', 'suspensaoPelaTurmma[].emTodas']
+    const daCoordenacao = ['suspensao', 'suspensao.suspensaEm', 'suspensao.motivo']
+    const doTime = ['chave', 'nome', 'autonomia', 'altoRisco', 'fazSozinha', 'esperaAprovacao', 'suspensa']
+    expect(camposDoEsquema(shared.funcaoDaGovernancaResponseSchema)).toEqual([...doTime, ...daCoordenacao, ...daTurmma])
+    expect(camposDoEsquema(shared.funcoesDaGovernancaResponseSchema).filter((campo) => campo.includes('suspensaoPelaTurmma'))).toEqual(daTurmma.map((campo) => `agentes[].funcoes[].${campo}`))
+    // Nenhuma das duas leva o apelido da Turmma (`suspensaPor`, que só a Operação lê) nem quem suspendeu pela coordenação.
+    for (const esquema of [shared.funcaoDaGovernancaResponseSchema, shared.funcoesDaGovernancaResponseSchema]) expect(camposDoEsquema(esquema).filter((campo) => /suspensaPor|suspensa_por|usuario|autor/iu.test(campo))).toEqual([])
+    const lida = { ...shared.buildTime(new Set(['adaptacao'] as const)).agentes.flatMap((agente) => agente.funcoes)[2], suspensao: null, suspensaoPelaTurmma: [{ suspensaEm: new Date().toISOString(), motivo: 'incidente', emTodas: true }] }
+    expect(shared.funcaoDaGovernancaResponseSchema.safeParse(lida).success).toBe(true)
+    expect(shared.funcaoDaGovernancaResponseSchema.safeParse({ ...lida, suspensaoPelaTurmma: [{ ...lida.suspensaoPelaTurmma[0], suspensaPor: 'ana-ops' }] }).success).toBe(false)
+    expect(shared.funcaoDaGovernancaResponseSchema.safeParse({ ...lida, suspensaoPelaTurmma: [{ ...lida.suspensaoPelaTurmma[0], motivo: 'a professora errou' }] }).success).toBe(false)
+  })
+
   it('agentes 4.0: as rotas em todas as escolas respondem a função com o apelido só da Turmma, estrita, e o corpo do suspender recusa campo a mais; a varredura enxerga a resposta', () => {
     expect(esquemasDeResposta.map(([nome]) => nome)).toEqual(expect.arrayContaining(['funcaoDaOperacaoResponseSchema', 'funcoesDaOperacaoResponseSchema']))
     expect(camposDoEsquema(shared.funcaoDaOperacaoResponseSchema)).toEqual(['chave', 'nome', 'emTodas', 'emTodas.suspensaEm', 'emTodas.motivo', 'emTodas.suspensaPor'])

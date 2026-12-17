@@ -332,6 +332,26 @@ export async function suspenderFuncaoPorOutraPessoa(escolaId: string, funcao: st
   })
 }
 
+/**
+ * A Turmma suspende a função **só nesta escola** (agentes, 5.0), por fora da tela e da API da Operação: só a linha de `suspensao_pela_turmma`, sem auditoria, e por isso não serve a teste da auditoria.
+ * **Nunca "em todas"**: a linha de `escola_id` nulo alcançaria as escolas dos outros specs, que rodam no mesmo banco ao mesmo tempo (a "em todas" é provada na integração, que roda uma suíte por vez).
+ * O apelido é de teste, e o spec o procura na tela para provar que a escola não o lê.
+ */
+export const APELIDO_DO_OPERADOR_DE_TESTE = 'operador-do-e2e'
+export async function suspenderFuncaoPelaTurmma(escolaId: string, funcao: string, motivo = 'incidente'): Promise<void> {
+  await comBanco(async (banco) => {
+    await banco.query('insert into suspensao_pela_turmma (escola_id, funcao, motivo, suspensa_por) values ($1, $2, $3, $4)', [escolaId, funcao, motivo, APELIDO_DO_OPERADOR_DE_TESTE])
+  })
+}
+
+/** As suspensões da Turmma na escola e na função, da mais antiga para a mais nova: o motivo e se já foi retomada. */
+export async function suspensoesDaTurmmaNoBanco(escolaId: string, funcao: string): Promise<{ motivo: string; retomada: boolean }[]> {
+  return comBanco(async (banco) => {
+    const { rows } = await banco.query<{ motivo: string; retomada: boolean }>('select motivo, retomada_em is not null as retomada from suspensao_pela_turmma where escola_id = $1 and funcao = $2 order by suspensa_em, id', [escolaId, funcao])
+    return rows
+  })
+}
+
 /** As suspensões da função na escola, da mais antiga para a mais nova, com o que o banco gravou. */
 export async function suspensoesNoBanco(escolaId: string, funcao: string): Promise<{ suspensaPor: string; motivo: string | null; retomada: boolean }[]> {
   return comBanco(async (banco) => {

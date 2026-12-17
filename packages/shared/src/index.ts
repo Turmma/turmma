@@ -1242,6 +1242,7 @@ export {
   funcoesDaGovernancaResponseSchema,
   resumoDaGovernancaResponseSchema,
   suspensaoVigenteSchema,
+  suspensaoPelaTurmmaNaGovernancaSchema,
   MOTIVOS_DE_SUSPENSAO,
   NOME_DO_MOTIVO_DE_SUSPENSAO,
 } from './governanca/governanca.js'
@@ -1253,6 +1254,7 @@ export type {
   FuncaoDaGovernanca,
   ItemDaGovernanca,
   MotivoDeSuspensao,
+  SuspensaoPelaTurmmaNaGovernanca,
   SuspenderFuncaoRequest,
   ConsumoResponse,
   FuncaoDaGovernancaResponse,

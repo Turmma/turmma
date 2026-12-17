@@ -1,8 +1,8 @@
 import { createDatabase, createPool, runPlanilha, runInContext, type Database, type DatabasePool } from '@educa/core'
-import { ErrorCode, decisaoResponseSchema, MENSAGENS_DE_ERRO, type ResultadoDaDecisao } from '@educa/shared'
+import { ErrorCode, decisaoResponseSchema, funcoesDaGovernancaResponseSchema, MENSAGENS_DE_ERRO, type ResultadoDaDecisao } from '@educa/shared'
 import { sql } from 'drizzle-orm'
 import { randomUUID } from 'node:crypto'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { urlDoBancoDeTeste } from '../../../tools/testes/integracao.setup.ts'
 import { MedidorDeTeste } from '../../../tools/testes/metricas.ts'
 import { AnoLetivoRepository } from '../src/estrutura/ano-letivo/ano-letivo.repository.js'
@@ -690,6 +690,59 @@ describe('virada do ano: encerrar o ano letivo encerra os vínculos por `fim_do_
         expect(await nomesDoAno(s)).toEqual([])
       })
     }
+  })
+
+  describe('a suspensão pela Turmma atravessa a virada do ano (agentes, 5.0; PRD, seção 7; RF11)', () => {
+    /**
+     * A Turmma suspende a Adaptação só nesta escola e o Tutor em todas; o caso apaga as duas linhas no fim, mesmo falhando: a de "em todas" alcançaria as outras suítes do banco compartilhado.
+     * Isso só é seguro porque a integração roda uma suíte por vez (`fileParallelism: false`, `vitest.config.ts:29`); com suítes ao mesmo tempo, a linha "em todas" apareceria nas Governanças das outras
+     * (a mesma dependência que `e2e/support/governanca.ts` declara para o e2e).
+     */
+    async function suspensasPelaTurmma(escolaId: string): Promise<void> {
+      onTestFinished(async () => {
+        await bancada.pool.query("delete from suspensao_pela_turmma where funcao in ('adaptacao', 'tutor_com_o_aluno') and (escola_id = $1 or escola_id is null)", [escolaId])
+      })
+      await bancada.pool.query(
+        "insert into suspensao_pela_turmma (escola_id, funcao, motivo, suspensa_por) values ($1, 'adaptacao', 'incidente', 'operador-teste'), (null, 'tutor_com_o_aluno', 'erro_recorrente', 'operador-teste')",
+        [escolaId],
+      )
+    }
+    const daTurmmaNaGovernanca = async (coordenacao: TestSessao) => {
+      const resposta = await get(coordenacao, '/v1/governanca/funcoes')
+      expect(resposta.status).toBe(200)
+      // O contrato é o do `packages/shared`: se o campo mudar, o caso quebra aqui em vez de ler o corpo por um tipo redigitado.
+      const funcoes = funcoesDaGovernancaResponseSchema.parse(resposta.corpo).agentes.flatMap((agente) => agente.funcoes)
+      return Object.fromEntries(funcoes.filter((funcao) => funcao.suspensaoPelaTurmma.length > 0).map((funcao) => [funcao.chave, { suspensa: funcao.suspensa, suspensao: funcao.suspensao, daTurmma: funcao.suspensaoPelaTurmma }]))
+    }
+    const AS_DUAS = {
+      adaptacao: { suspensa: true, suspensao: null, daTurmma: [{ suspensaEm: expect.any(String), motivo: 'incidente', emTodas: false }] },
+      tutor_com_o_aluno: { suspensa: true, suspensao: null, daTurmma: [{ suspensaEm: expect.any(String), motivo: 'erro_recorrente', emTodas: true }] },
+    }
+    const vigentesNoBanco = async (escolaId: string): Promise<number> =>
+      (await bancada.pool.query<{ total: number }>("select count(*)::int as total from suspensao_pela_turmma where (escola_id = $1 or escola_id is null) and funcao in ('adaptacao', 'tutor_com_o_aluno') and retomada_em is null", [escolaId])).rows[0]?.total ?? 0
+
+    it('suspensa na escola e em todas, o ano vira: as duas seguem vigentes, e a Governança as mostra do mesmo jeito', async () => {
+      const escola = await montar()
+      const escolaId = escola.coordenacao.escolaId
+      await suspensasPelaTurmma(escolaId)
+      expect(await daTurmmaNaGovernanca(escola.coordenacao)).toEqual(AS_DUAS)
+
+      expect((await post(escola.coordenacao, `/v1/anos-letivos/${escola.anoLetivoId}/encerrar`)).status).toBe(200)
+
+      expect(await situacaoDoAno(escola.anoLetivoId)).toBe('encerrado')
+      expect(await vigentesNoBanco(escolaId)).toBe(2)
+      expect(await daTurmmaNaGovernanca(escola.coordenacao)).toEqual(AS_DUAS)
+    })
+
+    it('a escola sem ano letivo em curso: a Governança lê a suspensão da Turmma, e não a omite por falta de ano', async () => {
+      const escola = await montar()
+      await suspensasPelaTurmma(escola.coordenacao.escolaId)
+      expect((await post(escola.coordenacao, `/v1/anos-letivos/${escola.anoLetivoId}/encerrar`)).status).toBe(200)
+      const { rows } = await bancada.pool.query<{ total: number }>("select count(*)::int as total from ano_letivo where escola_id = $1 and situacao = 'em_curso'", [escola.coordenacao.escolaId])
+      expect(rows[0]?.total).toBe(0)
+
+      expect(await daTurmmaNaGovernanca(escola.coordenacao)).toEqual(AS_DUAS)
+    })
   })
 
   describe('isolamento entre escolas (regra 10)', () => {

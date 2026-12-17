@@ -36,12 +36,12 @@
   - [x] 4.4 O `TODO.md`
   - [x] 4.5 Testes: a escola criada depois, o gatilho que derruba a transação, a corrida em todas
 
-- [ ] **5.0 — A Governança mostra a suspensão da Turmma, sem botão para retomá-la**
-  - [ ] 5.1 `suspensaoPelaTurmma` no contrato, no serviço e nas respostas do `POST`
-  - [ ] 5.2 A aba Agentes: o selo, "Funcionando", "Suspender" e o anúncio
-  - [ ] 5.3 `EFEITO_DA_SUSPENSAO.adaptacao` (RF15) e `falhaDoResumo`
-  - [ ] 5.4 `docs/interface.md` e o roteiro, passo 6
-  - [ ] 5.5 Testes: as quatro combinações na API e na tela, a virada do ano, a escola sem ano
+- [x] **5.0 — A Governança mostra a suspensão da Turmma, sem botão para retomá-la**
+  - [x] 5.1 `suspensaoPelaTurmma` no contrato, no serviço e nas respostas do `POST`
+  - [x] 5.2 A aba Agentes: o selo, "Funcionando", "Suspender" e o anúncio
+  - [x] 5.3 `EFEITO_DA_SUSPENSAO.adaptacao` (RF15) e `falhaDoResumo`
+  - [x] 5.4 `docs/interface.md` e o roteiro, passo 6
+  - [x] 5.5 Testes: as quatro combinações na API e na tela, a virada do ano, a escola sem ano
 
 - [x] **6.0 — A adaptação pendente com a função suspensa só se rejeita**
   - [x] 6.1 `decidir`: `for update` da entrega e `exigirFuncaoAtiva` na mesma conexão

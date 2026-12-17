@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { ESTADOS_DE_ENTREGA, TIPOS_DE_ENTREGA } from '../assistente/entrega.js'
 import { paginationQuerySchema } from '../estrutura/pagination.js'
 import { serieSchema } from '../estrutura/serie.js'
+import { MOTIVOS_DA_TURMMA } from '../operacao/motivos-da-turmma.js'
 import { AGENTES, CHAVES_DE_FUNCAO } from '../time/funcoes.js'
 import { chaveDeFuncaoSchema, funcaoDoTimeSchema } from '../time/time.js'
 import type { SituacaoDoOrcamento } from './orcamento-de-ia.js'
@@ -69,8 +70,23 @@ export const NOME_DO_MOTIVO_DE_SUSPENSAO: Readonly<Record<MotivoDeSuspensao, str
 /** A suspensão vigente de uma função: desde quando e por quê. Quem suspendeu fica na auditoria (`funcao.suspensa`). */
 export const suspensaoVigenteSchema = z.strictObject({ suspensaEm: z.iso.datetime(), motivo: z.enum(MOTIVOS_DE_SUSPENSAO).nullable() })
 
-/** Uma função na governança: o mesmo que `GET /v1/time` mostra, com a suspensão vigente **da coordenação**, a que esta tela retoma. A da Turmma entra em `suspensa` e não vira `suspensao` (a coordenação não a retoma, RF10). */
-export const funcaoDaGovernancaSchema = funcaoDoTimeSchema.extend({ suspensao: suspensaoVigenteSchema.nullable() }).strict()
+/**
+ * A suspensão da Turmma como a escola a lê (agentes, 5.0; RF11): desde quando, por quê (a chave da lista fechada, que a tela escreve pelo `NOME_DO_MOTIVO_DA_TURMMA`) e se vale para
+ * todas as escolas. **Sem o apelido do operador** (`suspensaPor`): a escola lê "Turmma", e quem desligou fica na Operação. Estrito: o campo a mais é recusado.
+ */
+export const suspensaoPelaTurmmaNaGovernancaSchema = z.strictObject({ suspensaEm: z.iso.datetime(), motivo: z.enum(MOTIVOS_DA_TURMMA), emTodas: z.boolean() })
+export type SuspensaoPelaTurmmaNaGovernanca = z.infer<typeof suspensaoPelaTurmmaNaGovernancaSchema>
+
+/**
+ * Uma função na governança: o mesmo que `GET /v1/time` mostra, com a suspensão vigente **da coordenação** (`suspensao`), a que esta tela retoma, e as **da Turmma** (`suspensaoPelaTurmma`), que a
+ * coordenação só lê: até duas, a que vale em todas as escolas e a que vale só nesta, na ordem em que foram feitas. `suspensa` vale com qualquer uma das origens; "Funcionando" é só sem nenhuma, e a
+ * Turmma não é retomada por aqui (RF10).
+ *
+ * O `.max(2)` repete uma garantia do banco: o índice `suspensao_pela_turmma_uma_vigente` (`NULLS NOT DISTINCT`, migration 0079) aceita uma vigente por função e escola, e a de "em todas" é a
+ * da escola nula, então são no máximo duas. Quem afrouxar o índice tem de mexer aqui junto: com uma terceira vigente, a resposta deixa de passar neste esquema e a Governança e o aviso do Painel,
+ * que leem a mesma rota, caem em erro.
+ */
+export const funcaoDaGovernancaSchema = funcaoDoTimeSchema.extend({ suspensao: suspensaoVigenteSchema.nullable(), suspensaoPelaTurmma: z.array(suspensaoPelaTurmmaNaGovernancaSchema).max(2) }).strict()
 export type FuncaoDaGovernanca = z.infer<typeof funcaoDaGovernancaSchema>
 
 /** Resposta de `GET /v1/governanca/funcoes`: os três agentes e as funções, com a autonomia em português comum (regra 70, item 5). */

@@ -682,6 +682,10 @@ test.describe('o roteiro da demonstração, de ponta a ponta', () => {
       await adaptacao.getByRole('button', { name: 'Suspender esta função: Adaptação' }).click()
       const suspender = coordenacao.getByRole('alertdialog')
       await expect(suspender).toContainText('O professor deixa de conseguir pedir versão adaptada nova.')
+      // A pendente só se rejeita (desde a 6.0) e a obrigação de adaptar segue sendo da escola (agentes, RF15): o texto de antes dizia que ela "continua podendo ser aprovada".
+      await expect(suspender).toContainText('não pode ser aprovada enquanto durar a suspensão: só rejeitada')
+      await expect(suspender).toContainText('A obrigação de adaptar continua sendo da escola')
+      await expect(suspender).not.toContainText('continua podendo ser aprovado')
       await suspender.getByLabel('Motivo').selectOption({ label: 'A escola está revendo o uso pedagógico' })
       await suspender.getByRole('button', { name: 'Suspender Adaptação' }).click()
       await expect(adaptacao).toContainText('Suspensa nesta escola desde', { timeout: SIGN_IN_TIMEOUT_MS })

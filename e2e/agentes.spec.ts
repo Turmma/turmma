@@ -2,7 +2,7 @@ import type { Locator, Page, Request, Route } from '@playwright/test'
 import { abrirNavegacao, entrarComoCoordenacaoNaMesmaAba, esperarPainel, lateral, SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
 import { irPelaCoordenacao, paginaNaoRola } from './support/coordenacao.ts'
 import { conferirAssinaturas, conferirQueAOncaNaoTemNome, conferirTamanhoDoAvatar } from './support/avatar.ts'
-import { auditoriasNoBanco, montarEscolaComEntregas, suspensoesNoBanco, suspenderFuncaoPorOutraPessoa, type EscolaComEntregas } from './support/governanca.ts'
+import { APELIDO_DO_OPERADOR_DE_TESTE, auditoriasNoBanco, montarEscolaComEntregas, suspensoesDaTurmmaNoBanco, suspensoesNoBanco, suspenderFuncaoPelaTurmma, suspenderFuncaoPorOutraPessoa, type EscolaComEntregas } from './support/governanca.ts'
 import { FUNCOES } from '../packages/shared/src/time/funcoes.ts'
 import { expect, test } from './support/profiles.ts'
 import { criarEquipeComSenha, type EquipeDeTeste } from './support/seed.ts'
@@ -137,8 +137,17 @@ test.describe('Como cada IA trabalha', () => {
 
   test('o seletor pelas setas, os alvos de 44 px no celular, nada rola de lado e a página não rola; o axe não acusa nada em nenhuma das três', async ({ page, hasTouch }) => {
     test.slow()
-    await entrar(page, hasTouch, false)
+    const { coordenadora } = await entrar(page, hasTouch, false)
+    // Várias funções suspensas, de origens diferentes, antes de abrir: a Correção com a da coordenação e a da Turmma juntas (o selo mais alto do cartão), a Adaptação e a Conversa só com a da Turmma. É a página mais cheia que a tela tem, e é nela que a medida vale.
+    await suspenderFuncaoPorOutraPessoa(coordenadora.escolaId, 'correcao_de_objetiva')
+    await suspenderFuncaoPelaTurmma(coordenadora.escolaId, 'correcao_de_objetiva', 'troca_de_modelo_ou_prompt')
+    await suspenderFuncaoPelaTurmma(coordenadora.escolaId, 'adaptacao', 'revisao_da_aia')
+    await suspenderFuncaoPelaTurmma(coordenadora.escolaId, 'conversa_e_ferramentas', 'a_pedido_da_escola')
     await abrirAgentes(page, hasTouch)
+    // A leitura que o Painel e a aba IA já fizeram vale por 30 s: a página relida traz as suspensões de agora.
+    await page.reload()
+    await expect(cartaoDe(page, 'assistente_de_ensino')).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    await expect(principal(page).locator('[data-suspensao-da-turmma]')).toHaveCount(3)
     // O Tab chega à opção marcada, e as setas escolhem a seguinte e levam o foco junto, como num rádio nativo.
     await opcaoDe(page, 'Assistente de ensino').focus()
     await page.keyboard.press('ArrowRight')
@@ -252,6 +261,9 @@ test.describe('Como cada IA trabalha', () => {
     // A suspensão vigente continua sendo a da outra pessoa: o servidor devolveu a que já existia, e não gravou uma segunda.
     expect(await suspensoesNoBanco(coordenadora.escolaId, 'correcao_de_objetiva')).toEqual([{ suspensaPor: outra.usuarioId, motivo: null, retomada: false }])
 
+    // A Turmma suspende a Adaptação por fora, na escola (agentes, 5.0; RF11): a releitura de baixo a traz junto da outra.
+    await suspenderFuncaoPelaTurmma(coordenadora.escolaId, 'adaptacao', 'revisao_da_aia')
+
     // A tela lida de novo mostra o estado de agora, e a única ação é retomar: a função suspensa não oferece "Suspender" nem o diálogo.
     await page.reload()
     await expect(cartaoDe(page, 'assistente_de_ensino')).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
@@ -259,7 +271,25 @@ test.describe('Como cada IA trabalha', () => {
     await expect(correcao.getByRole('button', { name: 'Retomar esta função: Correção de objetiva' })).toBeVisible()
     await expect(correcao.getByRole('button', { name: /^Suspender esta função/ })).toHaveCount(0)
     await expect(dialogo(page)).toHaveCount(0)
-    await expect(principal(page).locator('[data-funcao="adaptacao"]')).toContainText('Funcionando')
+
+    // Só a da Turmma, na Adaptação: o selo diz a data, o motivo pelo nome e que a Turmma retoma e avisa a escola, sem botão, sem a chave do motivo e sem o apelido de quem suspendeu.
+    // "Funcionando" sai, e o "Suspender" da escola continua: suspender nela também é decisão da coordenação.
+    const adaptacao = principal(page).locator('[data-funcao="adaptacao"]')
+    const selo = adaptacao.locator('[data-suspensao-da-turmma]')
+    await expect(selo).toHaveCount(1)
+    await expect(selo).toContainText('Suspensa pela Turmma nesta escola desde')
+    await expect(selo).toContainText('Motivo: A Turmma está revendo a avaliação de impacto da função.')
+    await expect(selo).toContainText('A Turmma retoma e avisa a escola.')
+    await expect(selo.getByRole('button')).toHaveCount(0)
+    await expect(selo.getByRole('link')).toHaveCount(0)
+    await expect(adaptacao).not.toContainText('revisao_da_aia')
+    await expect(adaptacao).not.toContainText('Funcionando')
+    await expect(adaptacao.getByRole('button', { name: 'Suspender esta função: Adaptação' })).toBeVisible()
+    await expect(adaptacao.getByRole('button', { name: /^Retomar/ })).toHaveCount(0)
+    await expect(page.locator('body')).not.toContainText(APELIDO_DO_OPERADOR_DE_TESTE)
+    // A Correção, que só a outra pessoa suspendeu, não ganha selo da Turmma.
+    await expect(correcao.locator('[data-suspensao-da-turmma]')).toHaveCount(0)
+    expect(await horizontalOverflow(page)).toBe(0)
   })
 
   test('recomeço: a falha com o diálogo aberto fica nele e sai ao reabrir, e o clique duplo em confirmar manda uma suspensão só', async ({ page, hasTouch }) => {
@@ -311,11 +341,33 @@ test.describe('Como cada IA trabalha', () => {
     await expect(adaptacao).toContainText('Suspensa nesta escola desde')
     expect(pedidos).toHaveLength(1)
     expect(await suspensoesNoBanco(coordenadora.escolaId, 'adaptacao')).toEqual([{ suspensaPor: coordenadora.usuarioId, motivo: null, retomada: false }])
+
+    // A Turmma suspende a mesma função (agentes, 5.0; RF10 e RF11): a releitura mostra as duas, cada uma com o seu texto, e o botão é o de retomar a da escola.
+    await suspenderFuncaoPelaTurmma(coordenadora.escolaId, 'adaptacao', 'incidente')
+    await page.reload()
+    await expect(cartaoDe(page, 'assistente_de_ensino')).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    await expect(adaptacao).toContainText('Suspensa nesta escola desde')
+    await expect(adaptacao.locator('[data-suspensao-da-turmma]')).toContainText('Suspensa pela Turmma nesta escola desde')
+    await expect(adaptacao.locator('[data-suspensao-da-turmma]')).toContainText('Motivo: Houve um incidente e a Turmma está apurando.')
+    await expect(adaptacao.getByRole('button', { name: 'Suspender esta função: Adaptação' })).toHaveCount(0)
+
+    // A coordenação retoma a dela: a função segue suspensa pela Turmma, a tela não diz que voltou a funcionar, e o foco vai ao "Suspender".
+    await activate(adaptacao.getByRole('button', { name: 'Retomar esta função: Adaptação' }), hasTouch)
+    await expect(adaptacao.getByRole('button', { name: 'Suspender esta função: Adaptação' })).toBeFocused({ timeout: SIGN_IN_TIMEOUT_MS })
+    await expect(principal(page).getByRole('status').filter({ hasText: 'segue suspensa pela Turmma' })).toBeVisible()
+    await expect(principal(page)).not.toContainText('voltou a funcionar')
+    await expect(adaptacao).not.toContainText('Funcionando')
+    await expect(adaptacao.locator('[data-suspensao-da-turmma]')).toHaveCount(1)
+    expect(await suspensoesNoBanco(coordenadora.escolaId, 'adaptacao')).toEqual([{ suspensaPor: coordenadora.usuarioId, motivo: null, retomada: true }])
+    // A Turmma segue suspendendo: a retomada da escola não a tocou.
+    expect(await suspensoesDaTurmmaNoBanco(coordenadora.escolaId, 'adaptacao')).toEqual([{ motivo: 'incidente', retomada: false }])
   })
 
   test('recomeço: a coordenação de B entra na aba da de A e não vê a suspensão dela nem o diálogo aberto', async ({ page, hasTouch }) => {
     test.slow()
     const deA = await entrar(page, hasTouch, false)
+    // A Turmma suspende a Conversa só na escola de A: o selo dela é de A, e a coordenação de B, na mesma aba, não o vê.
+    await suspenderFuncaoPelaTurmma(deA.coordenadora.escolaId, 'conversa_e_ferramentas')
     await abrirAgentes(page, hasTouch)
     const correcao = principal(page).locator('[data-funcao="correcao_de_objetiva"]')
     await activate(correcao.getByRole('button', { name: 'Suspender esta função: Correção de objetiva' }), hasTouch)
@@ -345,11 +397,17 @@ test.describe('Como cada IA trabalha', () => {
     await irPelaCoordenacao(page, 'Agentes', hasTouch)
     await expect(principal(page).getByRole('status').filter({ hasText: 'Carregando os agentes…' })).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
     await expect(page.locator('body')).not.toContainText('Suspensa nesta escola')
+    await expect(page.locator('body')).not.toContainText('Suspensa pela Turmma')
     await expect(dialogo(page)).toHaveCount(0)
     segurada.abrir()
     await expect(cartaoDe(page, 'assistente_de_ensino')).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
     await expect(principal(page).locator('[data-funcao="correcao_de_objetiva"]')).toContainText('Funcionando')
     await expect(page.locator('body')).not.toContainText('Suspensa nesta escola')
+    await expect(page.locator('body')).not.toContainText('Suspensa pela Turmma')
+    await expect(principal(page).locator('[data-suspensao-da-turmma]')).toHaveCount(0)
+    await expect(principal(page).locator('[data-funcao="conversa_e_ferramentas"]')).toContainText('Funcionando')
+    expect(await suspensoesDaTurmmaNoBanco(deB.escolaId, 'conversa_e_ferramentas')).toEqual([])
+    expect(await suspensoesDaTurmmaNoBanco(deA.coordenadora.escolaId, 'conversa_e_ferramentas')).toHaveLength(1)
     expect(await suspensoesNoBanco(deB.escolaId, 'correcao_de_objetiva')).toEqual([])
     expect(await suspensoesNoBanco(deA.coordenadora.escolaId, 'correcao_de_objetiva')).toHaveLength(1)
   })

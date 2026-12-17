@@ -80,6 +80,8 @@ Agentes, 3.0 (resolvido na implementação): na escola, o `GET` responde `{ func
 
 Agentes, 4.0 (resolvido na implementação): em todas, o `GET /v1/operacao/funcoes` responde `{ funcoes: [...] }` e os `POST` respondem `200` com a função; suspender duas vezes não audita, não loga e não grava a segunda, e retomar sem a linha **em todas** é `NAO_ENCONTRADO` (a da escola e a da coordenação não são alcançadas). A auditoria é a global mais uma linha por escola existente, pela porta única (`AuditoriaRecorder.saveEmTodasAsEscolas`, `insertAuditoriaEmCadaEscola`), e falhar a de uma escola desfaz a suspensão e as outras. A volta (`volta-da-f11.int.test.ts`) lista a função e a escola que o código anterior reabriria.
 
+Agentes, 5.0 (resolvido na implementação): a Governança traz `suspensaoPelaTurmma: [{ suspensaEm, motivo, emTodas }]`, até duas, sem o apelido, e as respostas do `POST` suspender e retomar da coordenação também a trazem; a tela decide "Funcionando" e "Suspender" pelos campos (`suspensao` e `suspensaoPelaTurmma`), diz no selo se a da Turmma é "nesta escola" ou "em todas as escolas", e a retomada da coordenação com a da Turmma vigente anuncia que a função segue suspensa pela Turmma. Os e2e suspendem pela Turmma só na escola; a "em todas" é da integração (`governanca.int.test.ts`, `virada-do-ano.int.test.ts`). O aviso do Painel conta por `suspensa`.
+
 ## 3. Isolamento e cercas
 
 | Cenário | Mutação |

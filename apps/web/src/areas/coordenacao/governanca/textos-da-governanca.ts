@@ -175,13 +175,19 @@ const EFEITO_COMUM_DA_SUSPENSAO = `${O_RESTO_CONTINUA_E_NADA_SE_APAGA}, e o que 
 const EFEITO_DA_SUSPENSAO_NO_LOTE = `${O_RESTO_CONTINUA_E_NADA_SE_APAGA}, e o que já foi aprovado continua valendo. A correção que está esperando o professor não pode ser aprovada enquanto durar a suspensão: só rejeitada.`
 
 /**
+ * A mesma exceção na adaptação (agentes, RF14 e RF15; AIA da adaptação, 1.7): a versão adaptada que espera o professor **só se rejeita**, a aprovada antes segue valendo, e **a obrigação de adaptar
+ * continua sendo da escola**: suspender a função devolve o trabalho ao professor, não dispensa a adaptação.
+ */
+const EFEITO_DA_SUSPENSAO_NA_ADAPTACAO = `${O_RESTO_CONTINUA_E_NADA_SE_APAGA}, e a versão adaptada que já foi aprovada continua valendo. A versão adaptada que está esperando o professor não pode ser aprovada enquanto durar a suspensão: só rejeitada. A obrigação de adaptar continua sendo da escola: suspender a função devolve o trabalho ao professor, não dispensa a adaptação.`
+
+/**
  * O que a confirmação de suspender diz que acontece, **por função**: cada uma para de um jeito, e duas coisas nunca param
  * (o encaminhamento de assunto delicado do Tutor e o aviso de que um aluno precisa de um adulto; D36).
  */
 export const EFEITO_DA_SUSPENSAO: Readonly<Record<ChaveDeFuncao, string>> = {
   conversa_e_ferramentas: `O Assistente deixa de responder pedido novo dos professores e as ferramentas deixam de gerar. ${EFEITO_COMUM_DA_SUSPENSAO}`,
   correcao_de_objetiva: `A atividade objetiva que o professor encerrar fica sem correção até a função voltar; as respostas dos alunos ficam guardadas, e encerrar de novo depois corrige. ${EFEITO_DA_SUSPENSAO_NO_LOTE}`,
-  adaptacao: `O professor deixa de conseguir pedir versão adaptada nova. ${EFEITO_COMUM_DA_SUSPENSAO}`,
+  adaptacao: `O professor deixa de conseguir pedir versão adaptada nova. ${EFEITO_DA_SUSPENSAO_NA_ADAPTACAO}`,
   classificacao_do_material: `O material novo deixa de ser classificado pela BNCC à noite e o pedido de classificar de novo é recusado. A geração de atividades e a cobertura do currículo passam a valer só pelas habilidades que a coordenação corrigiu. ${EFEITO_COMUM_DA_SUSPENSAO}`,
   tutor_com_o_aluno: `O Tutor deixa de responder dúvida nova dos alunos. Quem escrever sobre um assunto pessoal delicado continua recebendo a mensagem de encaminhamento, e o professor continua sendo avisado. ${EFEITO_COMUM_DA_SUSPENSAO}`,
   sinais_para_o_professor: `Param os avisos de aprendizagem (quem travou, quem pediu a resposta pronta, a dúvida repetida). O aviso de que um aluno precisa de um adulto continua chegando ao professor, e o uso do Tutor por turma continua visível a ele. ${EFEITO_COMUM_DA_SUSPENSAO}`,
@@ -189,6 +195,9 @@ export const EFEITO_DA_SUSPENSAO: Readonly<Record<ChaveDeFuncao, string>> = {
 }
 
 export const AVISO_DA_SUSPENSAO = 'A suspensão fica na auditoria da escola, com quem suspendeu e quando.'
+
+/** O que a escola lê junto da suspensão da Turmma: quem retoma é a Turmma, e a coordenação não tem botão para isso (agentes, RF11). */
+export const A_TURMMA_RETOMA_E_AVISA = 'A Turmma retoma e avisa a escola.'
 
 /** O que a Governança diz sobre o que chega ao aluno: só o Tutor responde sem aprovação prévia, e com o professor acompanhando (D47). */
 export const O_QUE_CHEGA_AO_ALUNO =
@@ -211,7 +220,8 @@ export const EFEITO_DO_NOMINAL = 'A resposta mostra os professores da turma pelo
 export function falhaDoResumo(erro: ErrorCode): { readonly repetivel: boolean; readonly texto: string } {
   const aparencia = aparenciaDaFalha(erro)
   if (aparencia === 'fila') return { repetivel: true, texto: '' }
-  if (aparencia === 'suspensa') return { repetivel: false, texto: 'A função "Resumo e alerta" está suspensa nesta escola. Para gerar um resumo novo, retome a função em Agentes.' }
+  // A suspensão pode ser da escola ou da Turmma, e a que a coordenação não retoma não pode ser prometida como retomável: quem retoma cada uma está em Agentes (agentes, 5.3).
+  if (aparencia === 'suspensa') return { repetivel: false, texto: `A função "Resumo e alerta" está suspensa nesta escola, e por isso não dá para gerar um resumo novo agora. Em Agentes, a escola vê se a suspensão é dela, que pode retomá-la, ou da Turmma. ${A_TURMMA_RETOMA_E_AVISA}` }
   if (aparencia === 'limite') return { repetivel: false, texto: 'Foram muitos pedidos em pouco tempo. Espere um minuto e peça de novo.' }
   return { repetivel: false, texto: MENSAGENS_DE_ERRO[erro] }
 }

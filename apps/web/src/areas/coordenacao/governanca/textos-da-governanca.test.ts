@@ -7,6 +7,7 @@ import {
   agenteDoEndereco,
   aprovacaoDoItem,
   AVISO_DA_SUSPENSAO,
+  A_TURMMA_RETOMA_E_AVISA,
   AVISO_DO_NOMINAL,
   EFEITO_DA_SUSPENSAO,
   ESPERANDO_O_PROFESSOR,
@@ -150,11 +151,16 @@ describe('gerar o resumo: a falha nunca é erro cru', () => {
     expect(falhaDoResumo(ErrorCode.IA_INDISPONIVEL)).toEqual({ repetivel: true, texto: '' })
   })
 
-  it('a função suspensa manda retomar em Agentes, e não "falar com a coordenação": quem lê é a coordenação', () => {
+  it('a função suspensa aponta Agentes sem prometer o que a coordenação não faz: a suspensão da Turmma ela não retoma, e quem lê é a coordenação (agentes, 5.3)', () => {
     const { repetivel, texto } = falhaDoResumo(ErrorCode.FUNCAO_SUSPENSA)
     expect(repetivel).toBe(false)
     expect(texto).toContain('Agentes')
     expect(texto).not.toContain('coordenação')
+    // Não manda retomar: a da Turmma a escola não retoma, e o texto de antes prometia isso a quem lia.
+    expect(texto).not.toMatch(/retome|retomar a função/i)
+    // Diz de quem é a que a escola retoma e de quem é a que não retoma.
+    expect(texto).toContain('é dela, que pode retomá-la, ou da Turmma')
+    expect(texto).toContain(A_TURMMA_RETOMA_E_AVISA)
   })
 
   it('o limite de pedidos pede para esperar, com calma', () => {
@@ -167,12 +173,23 @@ describe('a suspensão e o dado nominal dizem o que acontece antes de confirmar'
     for (const chave of CHAVES_DE_FUNCAO) {
       expect(EFEITO_DA_SUSPENSAO[chave], chave).toContain('As outras funções continuam')
       expect(EFEITO_DA_SUSPENSAO[chave], chave).toContain('não é apagado')
-      if (chave !== 'correcao_de_objetiva') expect(EFEITO_DA_SUSPENSAO[chave], chave).toContain('continua podendo ser aprovado ou rejeitado')
+      if (chave !== 'correcao_de_objetiva' && chave !== 'adaptacao') expect(EFEITO_DA_SUSPENSAO[chave], chave).toContain('continua podendo ser aprovado ou rejeitado')
     }
     expect(EFEITO_DA_SUSPENSAO.correcao_de_objetiva).toContain('o que já foi aprovado continua valendo')
     expect(EFEITO_DA_SUSPENSAO.correcao_de_objetiva).toContain('não pode ser aprovada enquanto durar a suspensão: só rejeitada')
     expect(EFEITO_DA_SUSPENSAO.correcao_de_objetiva).not.toContain('continua podendo ser aprovado')
     expect(AVISO_DA_SUSPENSAO).toContain('auditoria')
+  })
+
+  it('a adaptação diz que a versão que espera o professor só se rejeita e que a obrigação de adaptar continua sendo da escola (RF15)', () => {
+    const efeito = EFEITO_DA_SUSPENSAO.adaptacao
+    expect(efeito).toContain('O professor deixa de conseguir pedir versão adaptada nova.')
+    expect(efeito).toContain('a versão adaptada que já foi aprovada continua valendo')
+    expect(efeito).toContain('não pode ser aprovada enquanto durar a suspensão: só rejeitada')
+    expect(efeito).toContain('A obrigação de adaptar continua sendo da escola')
+    // O texto de antes dizia que a pendente "continua podendo ser aprovada", e desde a 6.0 ela só se rejeita.
+    expect(efeito).not.toContain('continua podendo ser aprovado')
+    expect(efeito).not.toContain('aprovado ou rejeitado')
   })
 
   it('cada função diz o que para nela, e o que nunca para (D36)', () => {
@@ -211,8 +228,8 @@ describe('a suspensão e o dado nominal dizem o que acontece antes de confirmar'
 })
 
 describe('a função que a API devolve entra no lugar da antiga', () => {
-  const lista: FuncoesDaGovernancaResponse = { agentes: buildTime(new Set()).agentes.map((agente) => ({ ...agente, funcoes: agente.funcoes.map((funcao) => ({ ...funcao, suspensao: null })) })) }
-  const suspensa: FuncaoDaGovernanca = { ...(lista.agentes[0]?.funcoes[1] as FuncaoDaGovernanca), suspensa: true, suspensao: { suspensaEm: QUANDO, motivo: 'incidente' } }
+  const lista: FuncoesDaGovernancaResponse = { agentes: buildTime(new Set()).agentes.map((agente) => ({ ...agente, funcoes: agente.funcoes.map((funcao) => ({ ...funcao, suspensao: null, suspensaoPelaTurmma: [] })) })) }
+  const suspensa: FuncaoDaGovernanca = { ...(lista.agentes[0]?.funcoes[1] as FuncaoDaGovernanca), suspensa: true, suspensao: { suspensaEm: QUANDO, motivo: 'incidente' }, suspensaoPelaTurmma: [] }
 
   it('só a função suspensa muda; as outras do mesmo agente e dos outros ficam como estavam', () => {
     const depois = trocarFuncao(lista, suspensa)

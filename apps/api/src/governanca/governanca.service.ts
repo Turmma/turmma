@@ -39,8 +39,8 @@ function primeiroDiaDoMesSeguinte(mes: string): string {
  * - **O resumo** diz o que a IA gerou e que uma pessoa decidiu, e quando. **Não diz quem**: quem aprovou está na
  *   auditoria (`entrega.decidida`, `lote.aprovado`), que responde por id. Não há turma, professor, título nem
  *   justificativa, e a lista só traz entrega de série com dois ou mais professores (D45).
- * - **As funções** são o catálogo `FUNCOES`, em código, com a suspensão vigente desta escola, lida pela porta (`SuspensaoRepository`): `suspensa` vale com a de qualquer origem (a da coordenação ou a da Turmma), e `suspensao`
- *   é só a da coordenação, a que esta tela retoma. A da Turmma ganha campo próprio na 5.0.
+ * - **As funções** são o catálogo `FUNCOES`, em código, com a suspensão vigente desta escola, lida pela porta (`SuspensaoRepository`): `suspensa` vale com a de qualquer origem (a da coordenação ou a da Turmma), `suspensao`
+ *   é só a da coordenação, a que esta tela retoma, e `suspensaoPelaTurmma` traz as da Turmma (a que vale em todas e a desta escola), só para leitura e sem o apelido do operador.
  * - **Suspender** grava a suspensão vigente e audita; a função passa a recusar execução nova **no servidor** (quem
  *   confere é o `ExecucaoScheduler`, o `LLMProvider` e a `FuncaoSuspensionCheck`). Não apaga nada, e a entrega pendente
  *   continua decidível pelo professor. Suspender a que já está suspensa devolve a vigente, sem segunda linha e sem
@@ -77,8 +77,8 @@ export class GovernancaService {
   }
 
   /**
-   * `suspensa` é qualquer suspensão vigente (a da coordenação ou a da Turmma, na escola ou em todas), como no `GET /v1/time`; `suspensao` é **só a da coordenação**, a que esta tela retoma. A da
-   * Turmma não vira `suspensao` (a tela ofereceria "Retomar" ao que a coordenação não retoma, RF10) e só chega à tela na 5.0, em campo próprio.
+   * `suspensa` é qualquer suspensão vigente (a da coordenação ou a da Turmma, na escola ou em todas), como no `GET /v1/time`; `suspensao` é **só a da coordenação**, a que esta tela retoma (a da Turmma não vira
+   * `suspensao`: a tela ofereceria "Retomar" ao que a coordenação não retoma, RF10); `suspensaoPelaTurmma` traz as da Turmma, até duas, **sem o apelido de quem as fez**: a porta nem o devolve (RF11).
    */
   #agentes(vigentes: readonly SuspensaoVigente[]): FuncoesDaGovernancaResponse['agentes'] {
     const daCoordenacao = new Map(vigentes.flatMap((suspensao) => (suspensao.origem === 'coordenacao' ? [[suspensao.funcao, suspensao] as const] : [])))
@@ -86,7 +86,10 @@ export class GovernancaService {
       ...agente,
       funcoes: agente.funcoes.map((funcao) => {
         const suspensao = daCoordenacao.get(funcao.chave)
-        return { ...funcao, suspensao: suspensao === undefined ? null : { suspensaEm: suspensao.suspensaEm.toISOString(), motivo: suspensao.motivo } }
+        const daTurmma = vigentes.flatMap((vigente) =>
+          vigente.origem === 'turmma' && vigente.funcao === funcao.chave ? [{ suspensaEm: vigente.suspensaEm.toISOString(), motivo: vigente.motivo, emTodas: vigente.emTodas }] : [],
+        )
+        return { ...funcao, suspensao: suspensao === undefined ? null : { suspensaEm: suspensao.suspensaEm.toISOString(), motivo: suspensao.motivo }, suspensaoPelaTurmma: daTurmma }
       }),
     }))
   }

@@ -70,12 +70,17 @@ const ok = (itens: readonly unknown[], extra: Record<string, unknown> = {}): Fak
 const FORA = { status: 404, corpo: { erro: { codigo: 'NAO_ENCONTRADO', mensagem: 'x', requisicaoId: '0190f5a0-0000-7000-8000-000000000001' } } }
 const nuncaResponde = () => new Promise<FakeResponse>(() => undefined)
 
-const funcoes = (suspensas: readonly ChaveDeFuncao[] = []): FakeResponse => ({
+/** As funções como a API as devolve: `suspensas` pela coordenação e `pelaTurmma` pela Turmma (agentes, 5.0), que não preenche `suspensao` e faz `suspensa` ser verdadeiro do mesmo jeito. */
+const funcoes = (suspensas: readonly ChaveDeFuncao[] = [], pelaTurmma: readonly ChaveDeFuncao[] = []): FakeResponse => ({
   status: 200,
   corpo: {
-    agentes: buildTime(new Set(suspensas)).agentes.map((agente) => ({
+    agentes: buildTime(new Set([...suspensas, ...pelaTurmma])).agentes.map((agente) => ({
       ...agente,
-      funcoes: agente.funcoes.map((funcao) => ({ ...funcao, suspensao: funcao.suspensa ? { suspensaEm: MOMENTO, motivo: null } : null })),
+      funcoes: agente.funcoes.map((funcao) => ({
+        ...funcao,
+        suspensao: suspensas.includes(funcao.chave) ? { suspensaEm: MOMENTO, motivo: null } : null,
+        suspensaoPelaTurmma: pelaTurmma.includes(funcao.chave) ? [{ suspensaEm: MOMENTO, motivo: 'incidente', emTodas: false }] : [],
+      })),
     })),
   },
 })
@@ -253,6 +258,14 @@ describe('o Painel da escola montada', () => {
     montar()
     await esperarTudoLido()
     expect(document.querySelector('[data-aviso]')).toBeNull()
+  })
+
+  it('a função suspensa só pela Turmma também vira o aviso: `suspensao` fica nulo, e o que vale é `suspensa` (agentes, 5.0)', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { ...TUDO_EM_DIA, funcoes: funcoes([], ['adaptacao']) })
+    montar()
+    const aviso = await screen.findByText(/Assistente de ensino · Adaptação/)
+    expect(aviso.closest('[data-aviso]')?.textContent).toContain('Uma função de IA está suspensa nesta escola')
   })
 
   it('com duas funções suspensas, o aviso nomeia as duas', async () => {
