@@ -1,9 +1,9 @@
 # Estado da execução — agentes
 
 ## Agora
-- **Espero:** linha 1: o `RELATÓRIO` do `Implementador` da correção `2026-12-16-nota-da-exposicao-do-lote-retido`, retomada 16/12 ~18:35 depois da correção do portão (`0fcc1508`, sem encontro próprio: segue com o desta correção). Linha 2 (aberta 16/12 16:50, `spec/agentes--l2`): o `RELATÓRIO` do `Implementador 2` da tarefa 1.0 (partida 16/12 16:50, 1ª tentativa; construção começou sem objeção do Joaquim depois das 16:47)
-- **Devo ainda:** depois do encontro da correção do lote retido, a correção de desenho de Eu (P1) na linha 1, com o desenho do `Arquiteto 2`, recebido 16/12 16:19 em `.processo/ordens/desenho-de-eu.md` do térreo (sem commit; mudar a ordem de Eu, 3 trechos do `docs/interface.md`, fecha 2 itens do `TODO.md`). Depois de Eu, na linha 1: correção do item 5 do `pedagogia-reviewer` (`.claude/agents/pedagogia-reviewer.md:19-20` pede avaliar justificativa de nota de discursiva, contra D55 e regra 70 item 2a; trocar por critério sobre rubrica), com `conformidade-reviewer` na linha (recomendação do conformidade na `0fcc1508`). A M1 da retro espera a F7
-- **Base:** `spec/agentes` em `de2f2525`
+- **Espero:** linha 1: o `RELATÓRIO` do `Implementador` da correção `2026-12-16-linhas-da-conta-em-eu-descem` (P1 da retro da F6f; desenho do `Arquiteto 2` em `/mnt/turmma/home/Documents/git/Educa.ia/.processo/ordens/desenho-de-eu.md`), partida 16/12 ~19:00, 1ª tentativa; portão cortado pelo modo jogo às 19:55, `PEDIDO de retomada` às 22:38, portão rodando de novo. Linha 2 (aberta 16/12 16:50, `spec/agentes--l2`): o `RELATÓRIO` do `Implementador 2` da tarefa 1.0 (partida 16/12 16:50, 1ª tentativa; construção começou sem objeção do Joaquim depois das 16:47); ordem r1 aplicada, portão cortado pelo modo jogo às 19:55, `PEDIDO de retomada` às 22:38, portão rodando de novo antes da rodada 2
+- **Devo ainda:** depois do encontro de Eu, na linha 1: correção do item 5 do `pedagogia-reviewer` (`.claude/agents/pedagogia-reviewer.md:19-20` pede avaliar justificativa de nota de discursiva, contra D55 e regra 70 item 2a; trocar por critério sobre rubrica), com `conformidade-reviewer` na linha (recomendação do conformidade na `0fcc1508`). A M1 da retro espera a F7
+- **Base:** `spec/agentes` em `1e876796`
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -15,6 +15,9 @@
 ## O que falhou
 
 ## O que decidi sem perguntar
+- 16/12 23:40: o `Para o Joaquim:` do relatório da 1.0 (linha 2, `77a5581d`) não abriu parada: as cinco divergências (cerca da `suspensao_de_funcao` na 2.4; `mvp/tables.ts` intocado; arquivos além dos previstos; lgpd do operador; `porFuncaoEData`) são de implementação e não contradizem decisão do Joaquim, e as duas linhas novas do `TODO.md` têm dono Arquiteto (rotina da linha global antes da F12) e quem abrir o staging (a 0079 na lista de migrations).
+- 16/12 ~19:05: `DIVERGÊNCIA` (portão, RF21) da linha 2 na 1.0: a correção já estava na spec; o `Implementador 2` traz a spec por `merge --ff-only` (linha sem commit próprio, sem arquivo em comum) e repete o portão. Sem correção nova.
+- 16/12 ~19:00: esteira VERMELHA em `de2f252` (execução 49882033741) só no RF21 de `revisores.test.ts`, que a `0fcc1508` corrigiu e já está na spec (`1e876796`): sem correção nova; confiro no próximo veredito.
 - 16/12: o modo jogo (16:49) fechou as duas linhas no meio; na volta, `PEDIDO de retomada` às duas, nas sessões retomadas (linha 1: portão depois da ordem r1; linha 2: 1.0 do início).
 - 16/12: `DIVERGÊNCIA` (portão) na correção do lote retido: `revisores.test.ts:336` vermelho desde a retro (`508a6725`). Correção do portão na linha 1, antes de retomar; par reiniciado no checkout da linha.
 - 16/12 09:17: a F7 abriu primeiro (16/12 08:03, pela ordem do roadmap) e o `Arquiteto` parou antes do PRD: a D84 põe a F11 mínima antes. O Joaquim trocou para a F11; apaguei o andar da F7 e a branch `spec/chat-e-ferramentas-professor` (só tinha o meu commit de abertura).
