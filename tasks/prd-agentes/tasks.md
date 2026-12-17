@@ -43,11 +43,11 @@
   - [ ] 5.4 `docs/interface.md` e o roteiro, passo 6
   - [ ] 5.5 Testes: as quatro combinações na API e na tela, a virada do ano, a escola sem ano
 
-- [ ] **6.0 — A adaptação pendente com a função suspensa só se rejeita**
-  - [ ] 6.1 `decidir`: `for update` da entrega e `exigirFuncaoAtiva` na mesma conexão
-  - [ ] 6.2 A tela do professor: Aprovar some, Rejeitar fica
-  - [ ] 6.3 `docs/interface.md` e a busca pelo texto antigo
-  - [ ] 6.4 Testes: aprovar recusa nas duas origens, rejeitar grava, retomada aprova, as corridas
+- [x] **6.0 — A adaptação pendente com a função suspensa só se rejeita**
+  - [x] 6.1 `decidir`: `for update` da entrega e `exigirFuncaoAtiva` na mesma conexão
+  - [x] 6.2 A tela do professor: Aprovar some, Rejeitar fica
+  - [x] 6.3 `docs/interface.md` e a busca pelo texto antigo
+  - [x] 6.4 Testes: aprovar recusa nas duas origens, rejeitar grava, retomada aprova, as corridas
 
 - [ ] **7.0 — Nenhuma tela diz quem suspendeu: os avisos dizem "suspensa nesta escola"**
   - [ ] 7.1 Os textos de tela

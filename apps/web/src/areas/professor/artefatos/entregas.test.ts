@@ -2,7 +2,7 @@ import { decidirEntregaRequestSchema, type Entrega } from '@educa/shared'
 import { describe, expect, it } from 'vitest'
 import { textoDaAprovacao, motivoDaRejeicao } from '../../../components/ui/ai/approval'
 import { problemaDoTexto } from '../../../components/ui/fields/text-limits'
-import { aprovacaoDaEntrega, avisoDaFuncaoSuspensa, decideAqui, canRenomear, saidaEmPdf, entregasDoFiltro, falaDaEntrega, LIMITES_DA_JUSTIFICATIVA, resumoDaAprovacao, textoDaAdaptacao } from './entregas'
+import { aprovacaoDaEntrega, avisoDaFuncaoSuspensa, decideAqui, canAprovarAqui, canRenomear, saidaEmPdf, entregasDoFiltro, falaDaEntrega, LIMITES_DA_JUSTIFICATIVA, resumoDaAprovacao, textoDaAdaptacao } from './entregas'
 
 const TURMA = '0190f5a0-0000-7000-8000-00000000002b'
 const AGORA = new Date('2026-10-05T12:00:00.000Z')
@@ -113,8 +113,18 @@ describe('a conversa de "O que o Assistente fez" (11.4)', () => {
     expect(decideAqui(entrega('03', { tipo: 'lote_de_correcao' }))).toBe(false)
   })
 
+  it('o Aprovar some com a função suspensa e o Rejeitar não: só a versão adaptada pendente se decide, e a suspensão tira só a aprovação', () => {
+    expect(canAprovarAqui(entrega('01'), false)).toBe(true)
+    expect(canAprovarAqui(entrega('01'), true)).toBe(false)
+    expect(decideAqui(entrega('01'))).toBe(true)
+    // A que não se decide aqui nunca aprova, com ou sem suspensão.
+    expect(canAprovarAqui(entrega('02', { estado: 'aprovada' }), false)).toBe(false)
+    expect(canAprovarAqui(entrega('03', { tipo: 'lote_de_correcao' }), false)).toBe(false)
+  })
+
   it('D60: a entrega pendente de função suspensa diz que a função está suspensa e o que ainda se decide; a decidida e a de função ativa não dizem nada', () => {
-    expect(avisoDaFuncaoSuspensa(entrega('01'), true)).toBe('A coordenação suspendeu a função "Adaptação" nesta escola: o Assistente não prepara outra enquanto isso. Esta entrega continua esperando a sua decisão.')
+    expect(avisoDaFuncaoSuspensa(entrega('01'), true)).toBe('Esta função está suspensa nesta escola: a versão adaptada só pode ser rejeitada.')
+    expect(avisoDaFuncaoSuspensa(entrega('01'), true)).not.toMatch(/coordena|turmma/i)
     expect(avisoDaFuncaoSuspensa(entrega('03', { tipo: 'lote_de_correcao', funcao: 'correcao_de_objetiva' }), true)).toBe('A coordenação suspendeu a função "Correção de objetiva" nesta escola: o Assistente não prepara outra enquanto isso. Esta correção, por ora, só pode ser rejeitada.')
     expect(avisoDaFuncaoSuspensa(entrega('01'), false)).toBeUndefined()
     expect(avisoDaFuncaoSuspensa(entrega('02', { estado: 'aprovada' }), true)).toBeUndefined()
