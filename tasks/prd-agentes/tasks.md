@@ -79,12 +79,12 @@
   - [ ] 10.4 `docs/interface.md`
   - [ ] 10.5 Testes: hoje e o mês no fuso de São Paulo, por escola e tarefa; o `EXPLAIN`; a tela a 360 e a 1366 px
 
-- [ ] **11.0 — Quem pediu vê a mensagem do limite, onde pediu**
-  - [ ] 11.1 O Tutor
-  - [ ] 11.2 O Analista
-  - [ ] 11.3 A ferramenta e a conversa
-  - [ ] 11.4 `docs/interface.md`
-  - [ ] 11.5 Testes: a mensagem de cada superfície, sem código
+- [x] **11.0 — Quem pediu vê a mensagem do limite, onde pediu**
+  - [x] 11.1 O Tutor
+  - [x] 11.2 O Analista
+  - [x] 11.3 A ferramenta e a conversa
+  - [x] 11.4 `docs/interface.md`
+  - [x] 11.5 Testes: a mensagem de cada superfície, sem código
 
 - [ ] **12.0 — Operação, aba Funções: suspender e retomar, numa escola ou em todas**
   - [ ] 12.1 A rota, a navegação e o título

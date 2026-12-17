@@ -1,4 +1,4 @@
-import { CHAVES_DE_FUNCAO, ErrorCode, ESTADOS_DE_ENTREGA, buildTime, TIPOS_DE_ALERTA_DO_ANALISTA, type AlertaDoAnalista, type EstadoDeEntrega, type FuncaoDaGovernanca, type FuncoesDaGovernancaResponse } from '@educa/shared'
+import { CHAVES_DE_FUNCAO, ErrorCode, ESTADOS_DE_ENTREGA, MENSAGENS_DE_ERRO, buildTime, TIPOS_DE_ALERTA_DO_ANALISTA, type AlertaDoAnalista, type EstadoDeEntrega, type FuncaoDaGovernanca, type FuncoesDaGovernancaResponse } from '@educa/shared'
 import { describe, expect, it } from 'vitest'
 import { trocarFuncao } from './api/governanca'
 import { textoDaAprovacao } from '../../../components/ui/ai/approval'
@@ -160,6 +160,17 @@ describe('gerar o resumo: a falha nunca é erro cru', () => {
     // Diz de quem é a que a escola retoma e de quem é a que não retoma.
     expect(texto).toContain('é dela, que pode retomá-la, ou da Turmma, que é quem a retoma')
     expect(texto).not.toContain('avisa a escola')
+  })
+
+  it('o corte do limite diz o texto do Analista, repetível, sem código, sem gritar nem culpar, e sem o "pedido menor" do catálogo', () => {
+    const cortada = falhaDoResumo(ErrorCode.LIMITE_DA_EXECUCAO)
+    expect(cortada).toEqual({ repetivel: true, texto: 'Não deu para gerar o resumo agora. Tente de novo em instantes.' })
+    expect(cortada.texto).not.toMatch(/[A-Z]{3,}_/)
+    expect(cortada.texto).not.toContain('!')
+    expect(cortada.texto).not.toMatch(/pedido menor|sua culpa|você errou/i)
+    // A que passa sozinha segue com o aviso de sempre (texto vazio), e a explicada não oferece repetir: o corte é o único repetível com texto.
+    expect(falhaDoResumo(ErrorCode.IA_INDISPONIVEL)).toEqual({ repetivel: true, texto: '' })
+    expect(falhaDoResumo(ErrorCode.IA_ORCAMENTO_ESGOTADO)).toEqual({ repetivel: false, texto: MENSAGENS_DE_ERRO.IA_ORCAMENTO_ESGOTADO })
   })
 
   it('o limite de pedidos pede para esperar, com calma', () => {

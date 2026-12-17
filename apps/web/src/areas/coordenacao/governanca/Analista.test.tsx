@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { setupScreen, fakeNetwork, renderScreen, type FakeResponse } from '../../../__fixtures__/render-screen'
 import Analista from './Analista'
 
@@ -128,6 +128,71 @@ describe('o Analista: os estados', () => {
     await usuario.click(screen.getByRole('button', { name: 'Tentar de novo' }))
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
     expect(document.querySelector('[data-resumo-do-analista]')).not.toBeNull()
+  })
+
+  it('o corte do limite: diz o texto do Analista, sem o código, e "Tentar de novo" manda pedido novo, com a chave diferente da primeira', async () => {
+    const usuario = userEvent.setup()
+    const rede = fakeNetwork()
+    // O resumo novo só existe depois de o pedido novo concluir: a leitura de depois do corte ainda não o tem.
+    let leituras = 0
+    rede.responderPor('/v1/analista/resumo', () => (++leituras === 1 ? SEM_RESUMO : resumoComConteudo(CONTEUDO)))
+    const execucoes = [id(801), id(802)]
+    let pedidos = 0
+    rede.responderPor('/v1/analista/gerar', () => ({ status: 202, corpo: { execucaoId: execucoes[pedidos++] } }))
+    // A primeira execução termina no corte; a segunda, que é o pedido novo, conclui.
+    rede.responderPor(`/v1/execucoes/${id(801)}`, { status: 200, corpo: { id: id(801), tarefa: 'resumo_do_analista', estado: 'falhou', resultado: null, erro: 'LIMITE_DA_EXECUCAO' } })
+    rede.responderPor(`/v1/execucoes/${id(802)}`, { status: 200, corpo: { id: id(802), tarefa: 'resumo_do_analista', estado: 'concluida', resultado: { tipo: 'resumo_do_analista', resumoId: id(900) }, erro: null } })
+    renderScreen(<Analista />)
+    await screen.findByText('Nenhum resumo gerado ainda')
+    await usuario.click(screen.getByRole('button', { name: 'Gerar resumo' }))
+    const alerta = await screen.findByRole('alert')
+    expect(alerta.textContent).toBe('Não deu para gerar o resumo agora. Tente de novo em instantes.')
+    expect(document.body.textContent).not.toContain('LIMITE_DA_EXECUCAO')
+    // Não é o aviso genérico da fila, e nada de "pedido menor": o Analista não tem pedido que se encurte.
+    expect(document.querySelector('[data-aviso-fila]')).toBeNull()
+    expect(document.body.textContent).not.toContain('pedido menor')
+    expect(document.querySelector('[data-falha-do-resumo]')).not.toBeNull()
+
+    const chaves = () =>
+      (fetch as unknown as Mock<(caminho: string, opcoes?: RequestInit) => Promise<Response>>).mock.calls
+        .filter(([caminho]) => caminho === '/v1/analista/gerar')
+        .map(([, opcoes]) => (JSON.parse(String(opcoes?.body)) as { chaveEnvio: string }).chaveEnvio)
+    expect(chaves()).toHaveLength(1)
+    await usuario.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    await waitFor(() => expect(document.querySelector('[data-resumo-do-analista]')).not.toBeNull())
+    const [primeira, segunda] = chaves()
+    expect(chaves()).toHaveLength(2)
+    expect(segunda).not.toBe(primeira)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('o limite de pedidos por minuto pede para esperar, com o texto dele e sem "Tentar de novo": só o corte e a falha que passa sozinha repetem', async () => {
+    const usuario = userEvent.setup()
+    const rede = fakeNetwork()
+    rede.responderPor('/v1/analista/resumo', SEM_RESUMO)
+    rede.responderPor('/v1/analista/gerar', { status: 429, corpo: { erro: { codigo: 'LIMITE_EXCEDIDO', mensagem: 'x', requisicaoId: '0190f5a0-0000-7000-8000-000000000001' } } })
+    renderScreen(<Analista />)
+    await screen.findByText('Nenhum resumo gerado ainda')
+    await usuario.click(screen.getByRole('button', { name: 'Gerar resumo' }))
+    const alerta = await screen.findByRole('alert')
+    expect(alerta.textContent).toBe('Foram muitos pedidos em pouco tempo. Espere um minuto e peça de novo.')
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull()
+  })
+
+  it('a falha que não é o corte continua sem o texto do corte: a que passa sozinha usa o aviso da fila, com o botão', async () => {
+    const usuario = userEvent.setup()
+    const rede = fakeNetwork()
+    rede.responderPor('/v1/analista/resumo', SEM_RESUMO)
+    rede.responderPor('/v1/analista/gerar', { status: 202, corpo: { execucaoId: id(803) } })
+    rede.responderPor(`/v1/execucoes/${id(803)}`, { status: 200, corpo: { id: id(803), tarefa: 'resumo_do_analista', estado: 'falhou', resultado: null, erro: 'IA_INDISPONIVEL' } })
+    renderScreen(<Analista />)
+    await screen.findByText('Nenhum resumo gerado ainda')
+    await usuario.click(screen.getByRole('button', { name: 'Gerar resumo' }))
+    await waitFor(() => expect(document.querySelector('[data-aviso-fila="falha"]')).not.toBeNull())
+    expect(document.querySelector('[data-falha-do-resumo]')).toBeNull()
+    expect(document.body.textContent).not.toContain('Não deu para gerar o resumo agora.')
+    // O aviso da fila continua com o seu botão: o pedido novo sai por ele.
+    expect(within(document.querySelector<HTMLElement>('[data-aviso-fila="falha"]') as HTMLElement).getByRole('button', { name: 'Tentar de novo' })).toBeTruthy()
   })
 
   it('vazio: "Nenhum resumo gerado ainda" com a ação de gerar, que é o único "Gerar resumo" da tela', async () => {

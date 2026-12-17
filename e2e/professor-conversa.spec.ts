@@ -228,6 +228,17 @@ test.describe('a conversa (11.3)', () => {
     expect(segundo?.texto).toBe(primeiro?.texto)
     expect(segundo?.chaveEnvio).not.toBe(primeiro?.chaveEnvio)
 
+    // A execução cortada no limite (agentes, 11.0): a mensagem do catálogo dentro da conversa, sem o código, sem o aviso da fila e sem "Tentar de novo"; quem quer tentar escreve outro pedido.
+    api.falhar(api.ultimaExecucao(), 'LIMITE_DA_EXECUCAO')
+    const corte = page.getByRole('log').locator('[data-falha-do-pedido]')
+    await expect(corte).toHaveText('Não deu para terminar este pedido. Tente de novo, com um pedido menor.', { timeout: SCREEN_TIMEOUT_MS })
+    await expect(page.getByRole('main')).not.toContainText('LIMITE_DA_EXECUCAO')
+    await expect(page.locator('[data-aviso-fila]')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0)
+    await enviarPedido(page, 'o que é reagente limitante?', hasTouch)
+    await expect.poll(() => api.pedidosEm(/mensagens$/).length).toBe(4)
+    await expect(corte).toHaveCount(0)
+
     // Com dado: a resposta em texto, com a assinatura, o chip de página e as fontes.
     const resposta = respostaComPagina('O reagente limitante é o que acaba primeiro.\n<b>Ele</b> determina quanto produto se forma.')
     api.conversa = [mensagemDela('o que é reagente limitante?', turmaId, disciplinaId), resposta]

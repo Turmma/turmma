@@ -2870,6 +2870,13 @@ linha do balão, e a 1366 × 768 a página continua sem rolar, e a 360 px nada r
   `apps/web/src` que volte a atribuir a suspensão à coordenação. O aviso do Painel da coordenação, que lê as duas origens, diz quem retoma: com a da
   escola, "Em Agentes, a escola a retoma."; só com a da Turmma, "Quem a retoma é a Turmma."; com as duas, "Em Agentes, a escola retoma a que é dela; a
   da Turmma, quem retoma é a Turmma." Sem medida nova: é texto no lugar do texto de antes.
+- **O pedido que parou no limite da execução** (agentes, 11.0; RF6). A execução que termina em `LIMITE_DA_EXECUCAO` aparece onde a pessoa pediu, sem código e
+  sem termo técnico, e a frase muda com quem lê: **na ferramenta e na conversa do professor**, a mensagem do catálogo, "Não deu para terminar este pedido. Tente de novo,
+  com um pedido menor.", como a falha que pede mudança (`data-falha-do-pedido`, `role="alert"`): **sem "Tentar de novo"**, porque o mesmo pedido dá o mesmo corte, e quem quer
+  tentar escreve um pedido menor e gera de novo (pedido novo, de chave nova); **no Tutor do aluno**, a mesma frase de quando o Tutor não consegue responder (`IA_INDISPONIVEL`), "O Tutor não conseguiu
+  responder agora. Tente de novo.", com "Tentar de novo" (`data-falha-do-tutor="tentar"`) e **sem "pedido menor"**, que o aluno não tem como encurtar; **no resumo do Analista**, "Não deu para gerar o resumo agora. Tente de novo em
+  instantes." em `pendente`, com "Tentar de novo", que pede outro resumo, de chave nova (o contêiner leva o atributo `data-falha-do-resumo`, sem valor, em toda falha do resumo que traz texto próprio: o corte e as que não se repetem). Nenhuma das três frases (a da ferramenta e a da conversa são a mesma) tem o código, ponto de exclamação ou culpa. Sem medida nova: é texto no lugar da mensagem
+  que a falha de antes mostrava.
 
 **Entrada** (era 11.8): está na 11.3.
 

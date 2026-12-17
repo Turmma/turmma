@@ -111,6 +111,8 @@ Agentes, 5.0 (resolvido na implementação): a Governança traz `suspensaoPelaTu
 | Operação · Uso | `e2e/operacao-uso.spec.ts` | "0 hoje · 0 no mês" na tabela e no cartão de 360 px; "Ver por tarefa" com o nome em português |
 | Governança | `e2e/agentes.spec.ts` (os Agentes moram nele, e não em `governanca.spec.ts`) | o selo da Turmma com data, motivo e que só a Turmma retoma, sem botão e sem prometer aviso |
 | Mensagens | unidade de tela | "Não deu para terminar este pedido. Tente de novo, com um pedido menor."; "Não deu para gerar o resumo agora. Tente de novo em instantes." |
+| Corte, "Tentar de novo" | unidade de tela, `Analista.test.tsx` e `tutor.test.ts` | o Tutor e o Analista oferecem "Tentar de novo" com chave nova; a ferramenta e a conversa não (a mensagem manda fazer um pedido menor), e gerar de novo também sai com chave nova (`Ferramenta.test.tsx`) |
+| Corte, pela rota | e2e, `professor-conversa.spec.ts` e `aluno-tutor.spec.ts` | a conversa mostra a mensagem do catálogo sem código; o Tutor, a de `IA_INDISPONIVEL`, sem "pedido menor" |
 | Motivos | unidade, `packages/shared` | `NOME_DO_MOTIVO_DA_TURMMA` cobre cada chave, e nenhuma chave aparece na tela |
 
 Medidas e textos finais entram em `docs/interface.md` pela tarefa de cada tela.
