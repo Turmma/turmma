@@ -99,12 +99,12 @@
   - [x] 13.2 `docs/aia/sinais-e-alertas.md`
   - [x] 13.3 O lugar da seção da 14.0
 
-- [ ] **14.0 — "Suspensão numa escola" nas seis AIAs, com guarda, e o procedimento de incidente**
-  - [ ] 14.1 A seção nas seis funções
-  - [ ] 14.2 O mapa chave → arquivo no `docs/aia/README.md`
-  - [ ] 14.3 A guarda
-  - [ ] 14.4 `docs/agentes.md` e o runbook de incidente
-  - [ ] 14.5 Testes: cada chave com a tabela; quem a contorna; o alvo que some
+- [x] **14.0 — "Suspensão numa escola" nas seis AIAs, com guarda, e o procedimento de incidente**
+  - [x] 14.1 A seção nas seis funções
+  - [x] 14.2 O mapa chave → arquivo no `docs/aia/README.md`
+  - [x] 14.3 A guarda
+  - [x] 14.4 `docs/agentes.md` e o runbook de incidente
+  - [x] 14.5 Testes: cada chave com a tabela; quem a contorna; o alvo que some
 
 ## Dependências e paralelismo
 

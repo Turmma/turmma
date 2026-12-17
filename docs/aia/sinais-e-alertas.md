@@ -642,10 +642,32 @@ do horário útil (N8) e ganha a prova nessa tarefa. **[pendente]** F12.
 
 ### 6.5 Suspensão numa escola
 
-A seção é escrita na tarefa 14.0 de agentes (`tasks/prd-agentes`, RF18): a tabela de situação, comportamento e prova, com a
-suspensão da coordenação, a da Turmma e o incidente, para as **duas** chaves desta AIA. O que ela deve provar do resumo e alerta
-está em 1.7: nenhum resumo novo, o já gerado continua visível, e a auditoria das leituras nominais nunca é apagada pela suspensão. O
-ponto 1 de 1.7 (o Tutor ligado com os sinais suspensos) é da F9.
+Vale para as **duas** chaves desta AIA, que se suspendem uma sem a outra: `resumo_e_alerta` (o Analista) e `sinais_para_o_professor` (o Tutor, com os
+sinais). O que cada uma deve provar está em 1.7.
+
+**Quem decide, e em quanto tempo.** A coordenação, na Governança, com confirmação (`POST /v1/governanca/funcoes/:chave/suspender`, permissão
+`governanca.suspender_funcao`), e a Turmma, pela Operação, numa escola ou em todas, com motivo de lista fechada
+(`POST /v1/operacao/escolas/:id/funcoes/:chave/suspender` e `POST /v1/operacao/funcoes/:chave/suspender`). São independentes, e a função só volta
+com as duas retomadas (RF10). Vale no servidor **a partir do próximo pedido e da próxima execução da fila**; a que já roda termina no prazo dela
+(RF8). A meta, da decisão de suspender em todas à primeira recusa, é de até 1 minuto, e o ensaio que a mede é **[Joaquim]**, antes do primeiro
+aluno real (`docs/runbook.md`).
+
+**Como a escola sabe.** A auditoria da escola registra a suspensão e a retomada, com a Turmma como autora quando é dela, sem o apelido do operador, e
+a Governança mostra a função suspensa; a partir da tarefa 5.0 de agentes (RF11), com "suspensa pela Turmma", data e motivo, sem botão de retomar essa.
+
+**O que as funções produziram.** Nenhum resumo novo e nenhum sinal novo são gerados; o que já foi gerado continua visível a quem já o via e segue a
+retenção; a auditoria das leituras nominais nunca é apagada pela suspensão (1.9, item 1). O sinal de atenção humana do Tutor (D36) **não** para com a
+suspensão dos sinais (1.9, item 2).
+
+| Situação | Comportamento | Prova |
+|---|---|---|
+| Suspensão da coordenação | `resumo_e_alerta`: gerar é recusado antes de gravar a execução, e retomada a função, volta; o último resumo continua na tela. `sinais_para_o_professor`: os sinais de aprendizagem não nascem, o Tutor continua, o uso segue visível ao professor, e o sinal de atenção humana continua | `apps/api/src/governanca/analista.int.test.ts › a função suspensa, gerar é recusado antes de gravar a execução; retomada, volta`; `apps/api/src/tutor/tutor.int.test.ts › os sinais suspensos, os de aprendizagem param, o Tutor continua, e o uso segue visível à professora`; `apps/api/src/tutor/tutor.int.test.ts › passa na frente do pacote do mês esgotado e da suspensão, do Tutor e dos sinais` |
+| Suspensão da Turmma, numa escola ou em todas | o mesmo efeito nas duas funções, pela mesma porta que lê as duas origens: o Analista agenda pelo agendador da fila, que confere a suspensão, e o turno do Tutor a confere antes de gravar o sinal. Nenhum caso suspende por esta origem o Analista nem os sinais: **[pendente]** F9 para os sinais | `apps/api/src/ia/ia.int.test.ts › só a da Turmma em todas: vale na escola do contexto`; **leitura do código**: `apps/api/src/ia/execucao.scheduler.ts` chama `exigirFuncaoAtiva` para qualquer função, e `apps/api/src/tutor/turno.command.ts` consulta `estaSuspensa` antes de gravar o sinal |
+| Incidente: a Turmma suspende em todas as escolas | o Analista não gera resumo novo em escola nenhuma e os sinais de aprendizagem não nascem em nenhuma; **o último resumo continua na tela, errado ou não**, e nenhuma tela o retira (6.7); o aviso de atenção humana segue chegando; o procedimento, com o retomar, é o do runbook | `docs/runbook.md › Incidente: suspender uma função em todas as escolas`; `apps/api/test/operacao-funcoes-em-todas.int.test.ts › a escola criada pelo painel depois da global a herda`; **leitura do código**: o texto da Governança diz que o último resumo gerado continua na tela (`EFEITO_DA_SUSPENSAO.resumo_e_alerta`, em `apps/web/src/areas/coordenacao/governanca/textos-da-governanca.ts`), e como se retira um resumo errado é decisão aberta, em 6.7 |
+| O último resumo gerado | continua visível à coordenação, e gerar de novo espera a retomada | `apps/api/src/governanca/analista.int.test.ts › a função suspensa, gerar é recusado antes de gravar a execução; retomada, volta` |
+| A auditoria das leituras nominais | nunca é apagada pela suspensão | **leitura do código**: a suspensão só grava `suspensao_de_funcao` e `suspensao_pela_turmma`, e nenhuma das duas escritas toca a tabela `auditoria` além do próprio registro da suspensão |
+| O uso do Tutor e os sinais já gerados, com os sinais suspensos | continuam visíveis ao professor da turma | **leitura do código**: as duas rotas da supervisão não consultam a suspensão (`apps/api/src/tutor/supervisao.service.ts`) |
+| Os sinais do Tutor, com o Tutor ligado e os sinais suspensos | o ponto 1 de 1.7 (se isso ainda é supervisão, D47) e os casos da Turmma sobre os sinais são da F9: **[pendente]** F9 | `apps/api/src/tutor/tutor.int.test.ts › os sinais suspensos, os de aprendizagem param, o Tutor continua, e o uso segue visível à professora` |
 
 ### 6.6 Atualização e volta de versão
 
@@ -667,14 +689,14 @@ suspensão o congela em vez de o retirar. Descontinuar a função no produto é 
   e se a lista de finalidades e a auditoria bastam; se o resumo precisa de linha no mapa de `docs/lgpd.md` (R5); se o direito de acesso
   do professor alcança o registro de quem abriu o nominal dele (4.2); se isto basta como contestação da D60 (4.3); a base legal dos
   sinais e dos indicadores de professor (1.8, item 7); o contrato na descontinuidade (6.7).
-- **[Joaquim]** se a função continua IA ou vira regra fixa (2.1); os mínimos de questões e de alunos (R1, R5; 1.8, itens 2 e 5); a
+- **[Joaquim]** o ensaio da suspensão em todas as escolas, com a medida de até 1 minuto da decisão à primeira recusa (6.5; `docs/runbook.md`); se a função continua IA ou vira regra fixa (2.1); os mínimos de questões e de alunos (R1, R5; 1.8, itens 2 e 5); a
   contagem de `atencao_humana` no resumo (R5); os sinais no dado nominal (R7); as hipóteses (R8); o período do alerta (R10); a escala da
   etapa 3; os limiares (1.8, item 2); escuta, indicadores e limites (5.2, 6.1); o canal da coordenação e do professor (4.3, 6.3); a
   saída da aba fora de avaliação, que segue **não existindo** (1.8, item 1).
 - **[pendente]** a medida do modelo candidato da produção (2.4); a conferência de completude do alerta (R3; 2.3); o aviso de resumo
   antigo (R9); a leitura da frase do alerta por uma coordenadora (5.2); relatórios de cobertura, de herança e de indicadores (5.2,
   6.1); o caso da habilidade trocada lida pelo Analista (R2) e o que prenda a frase de suspensão "o último gerado continua na tela" (R9); a notificação do resumo da segunda de manhã, dentro do horário útil (6.4, F12); a retirada do resumo errado da tela (6.7); o
-  texto para escola e família no dossiê (4.2); a seção 6.5 (14.0); **os sinais do Tutor: as etapas 2 a 6 inteiras (F9)**.
+  texto para escola e família no dossiê (4.2); **os sinais do Tutor: as etapas 2 a 6 inteiras (F9)**.
 - Revisão do **[Gabriel]**, de todas as etapas.
 
 ---

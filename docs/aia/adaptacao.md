@@ -205,13 +205,13 @@ tarefa 6.0 de agentes (antes dela, o código aprovava a pendente com a função 
 - a tela de suspensão avisa que **a obrigação de adaptar continua sendo da escola**: suspender a
   função devolve o trabalho ao professor, não dispensa a adaptação (a frase na tela é da tarefa 5.0, RF15).
 
-A prova de cada ponto, nos casos da 6.0 de agentes (`apps/api/src/entrega/entrega.int.test.ts`, que roda cada um para as três origens
-de suspensão): aprovar é recusado com a entrega pendente, sem autor, sem data e sem auditoria ("suspensa por %s, aprovar é
+A prova de cada ponto, nos casos da 6.0 de agentes (`apps/api/src/entrega/entrega.int.test.ts`; quatro deles, o aprovar, o rejeitar, a retomada e a
+versão aprovada, rodam por `it.each` para as três origens de suspensão, e o das duas origens vigentes é um caso só): aprovar é recusado com a entrega pendente, sem autor, sem data e sem auditoria ("suspensa por %s, aprovar é
 FUNCAO_SUSPENSA…"); rejeitar grava a decisão, o autor e a justificativa, e audita ("suspensa por %s, rejeitar grava a decisão…"); a
 retomada volta a aprovar a mesma entrega ("retomada a função (%s), a mesma entrega que foi recusada volta a se aprovar"); com duas
 origens, retomar uma não libera ("com as duas origens vigentes, retomar uma não libera a aprovação…"); e a versão já aprovada continua
 valendo e ainda é aplicada à turma ("a versão aprovada antes da suspensão (%s) continua valendo…"). A tabela completa, com a execução
-que já rodava e o incidente, vem na 6.5, a partir da 14.0.
+que já rodava e o incidente, está na 6.5.
 
 ### 1.8 O que está em aberto
 
@@ -553,9 +553,33 @@ novo. O que uma pessoa aprovou antes continua valendo, e a auditoria da decisão
 
 ### 6.5 Suspensão numa escola
 
-A seção é escrita na tarefa 14.0 de agentes (`tasks/prd-agentes`, RF18): a tabela de situação, comportamento e prova, com a
-suspensão da coordenação, a da Turmma e o incidente. O que ela deve provar está em 1.7: a pendente só se rejeita, a aprovada
-continua valendo, a execução que já rodava, e a retomada.
+**Quem decide, e em quanto tempo.** A coordenação, na Governança, com confirmação (`POST /v1/governanca/funcoes/:chave/suspender`, permissão
+`governanca.suspender_funcao`), e a Turmma, pela Operação, numa escola ou em todas (`POST /v1/operacao/escolas/:id/funcoes/:chave/suspender` e
+`POST /v1/operacao/funcoes/:chave/suspender`, com motivo de lista fechada). A chave é `adaptacao`. As duas são independentes: a função só volta
+com as duas retomadas, e nenhuma retoma a da outra (RF10). Vale no servidor, **a partir do próximo pedido e da próxima execução da fila**: a que já
+roda termina no prazo dela (RF8). A meta, da decisão de suspender em todas à primeira recusa, é de até 1 minuto, e o ensaio que a mede é
+**[Joaquim]**, antes do primeiro aluno real (`docs/runbook.md`).
+
+**Como a escola sabe.** A suspensão é registrada com auditoria na escola (`funcao.suspensa` e `funcao.retomada` da coordenação;
+`funcao.suspensa_pela_turmma` e `funcao.retomada_pela_turmma` da Turmma, com a Turmma como autora e sem o apelido do operador), e a Governança
+mostra a função suspensa, qualquer que seja a origem. A tela diz, a partir da tarefa 5.0 de agentes (RF11 e RF15), "suspensa pela Turmma" com data e
+motivo e **sem** botão de retomar essa, e que a pendente só se rejeita e que **a obrigação de adaptar continua sendo da escola** (1.7). O professor
+vê, na entrega pendente, o aviso de que a função está suspensa nesta escola, sem dizer quem suspendeu (`AVISO_DA_ADAPTACAO_SUSPENSA`).
+
+**O que a função produziu.** Nada se apaga. A versão pendente só se rejeita, e a aprovada continua valendo (1.7 e 1.9). Retomada a função, nada se
+reprocessa sozinho (6.4).
+
+| Situação | Comportamento | Prova |
+|---|---|---|
+| Suspensão da coordenação | pedido novo de adaptação é recusado antes de gravar, com `FUNCAO_SUSPENSA`, sem execução nem consumo; a pendente não se aprova (`FUNCAO_SUSPENSA`, nada gravado) e se rejeita; retomada a função, a mesma entrega volta a se aprovar; a conversa e as ferramentas, que são outra função, não a seguram | `apps/api/src/artefato/artefato.int.test.ts › a Adaptação suspensa em A, o POST é recusado sem gravar execução nem consumo`; `apps/api/src/entrega/entrega.int.test.ts › suspensa por %s, aprovar é FUNCAO_SUSPENSA`; `apps/api/src/entrega/entrega.int.test.ts › a conversa e as ferramentas suspensas, que é outra função, não seguram a aprovação da adaptação`; `apps/api/src/governanca/governanca.int.test.ts › quem suspendeu, o motivo e a auditoria` |
+| Suspensão da Turmma, numa escola ou em todas | o mesmo efeito, nas duas abrangências; a suspensão da Turmma e a da coordenação são independentes: com as duas vigentes, retomar uma não libera a aprovação; a da escola B não segura a escola A; a auditoria da escola traz "Turmma" e nunca o apelido | `apps/api/src/entrega/entrega.int.test.ts › retomada a função (%s), a mesma entrega que foi recusada volta a se aprovar`; `apps/api/src/entrega/entrega.int.test.ts › as duas origens vigentes, retomar uma não libera a aprovação`; `apps/api/src/entrega/entrega.int.test.ts › a adaptação suspensa só na escola B (%s) não segura a aprovação em A`; `apps/api/test/operacao-funcoes.int.test.ts › a coordenação lê a auditoria da escola: o autor é` |
+| Incidente: a Turmma suspende em todas as escolas | a função para em A e em B no pedido seguinte, também na escola criada depois, e a pendente só se rejeita; o procedimento, com o retomar, é o do runbook | `docs/runbook.md › Incidente: suspender uma função em todas as escolas`; `apps/api/test/operacao-funcoes-em-todas.int.test.ts › a escola criada pelo painel depois da global a herda`; `apps/api/src/artefato/artefato.int.test.ts › a Turmma suspende em todas depois do 202: a pendente da escola B` |
+| A execução que já rodava quando a suspensão entrou | termina e cria a pendente, que também só se rejeita | **leitura do código**: o gateway confere a suspensão antes de cada chamada (`packages/core/src/ia/llm-gateway.ts`) e a aprovação a confere de novo, com a entrega travada (`apps/api/src/entrega/entrega.service.ts`); o caso da suspensão no meio da geração da versão adaptada ainda não existe, e está no `TODO.md` ("Casos que as duas AIAs apontam sem prova") |
+| A versão já aprovada | continua valendo e continua sendo aplicada à turma | `apps/api/src/entrega/entrega.int.test.ts › a versão aprovada antes da suspensão (%s) continua valendo` |
+| A tela do professor | o Aprovar some e o Rejeitar fica, com o aviso que não diz quem suspendeu; a suspensão que chega com a tela aberta recusa a aprovação e a tela a relê | `apps/web/src/areas/professor/assistente/Time.test.tsx › o aviso diz que a função está suspensa nesta escola e que só se rejeita, e não diz quem suspendeu`; `apps/web/src/areas/professor/artefatos/entregas.test.ts › a função suspensa e o Rejeitar não` |
+| O texto da Governança | diz que a pendente só se rejeita e que a obrigação de adaptar é da escola | **leitura do código**: o texto está em `EFEITO_DA_SUSPENSAO.adaptacao` (`apps/web/src/areas/coordenacao/governanca/textos-da-governanca.ts`), e o caso que o prende é o da tarefa 5.0 de agentes em `apps/web/src/areas/coordenacao/governanca/textos-da-governanca.test.ts` |
+
+A suspensão não dispensa a adaptação: a escola continua obrigada a adaptar, e o professor segue adaptando à mão (R8, 1.7).
 
 ### 6.6 Atualização e volta de versão
 
@@ -578,7 +602,7 @@ questão que o aluno já viu.
   justificativa basta (R5); se o aviso de suspensão cumpre a obrigação de adaptar (R8); se a aprovação de hoje é "validação efetiva,
   prévia, qualificada e documentada" (R9); se o aluno e a família precisam de canal (4.3); a medida de equidade com o aluno
   adaptado (5.1); o contrato na descontinuidade (6.7).
-- **[Joaquim]** provedor (1.8, item 3); fonte ampliada e tempo adicional sem modelo (2.1); conferir as alternativas no código (R2); o
+- **[Joaquim]** o ensaio da suspensão em todas as escolas, com a medida de até 1 minuto da decisão à primeira recusa (6.5; `docs/runbook.md`); provedor (1.8, item 3); fonte ampliada e tempo adicional sem modelo (2.1); conferir as alternativas no código (R2); o
   tempo adicional da versão que não vale no relógio (R4); a frase do aviso da rejeição e a lista de motivos (R5); como a versão
   chega só a quem precisa (R6; 1.8, item 7); o registro de validação como o da correção (R9); o aluno saber que a atividade foi
   adaptada (4.2); um canal do aluno (4.3); a lista de tipos (1.8, item 5); revisão pedagógica (2.4); escuta, indicadores e limites (5.2,
@@ -586,7 +610,7 @@ questão que o aluno já viu.
 - **[pendente]** a medida do modelo candidato da produção, com a leitura de um professor (2.4, 2.5); o caso do número de
   alternativas (2.3); uma amostra de leitura de apoio (R3); o caso da troca de habilidade durante a geração da versão (R10); o caso
   de `versoesAdaptadasAprovadas` com dado (5.2); o caso da execução que já rodava e da pendente que nasce com a função suspensa
-  (1.7; a tabela da 6.5, 14.0); recortes por função e por tipo nos indicadores (6.1); a seção 6.5 (14.0); a medida com leitor de
+  (1.7; a linha da 6.5 diz "leitura do código", e o caso está no `TODO.md`); recortes por função e por tipo nos indicadores (6.1); a medida com leitor de
   tela (5.2); o texto para a escola e a família no
   dossiê (4.2); a comunicação do incidente (6.7).
 - Revisão do **[Gabriel]**, de todas as etapas.

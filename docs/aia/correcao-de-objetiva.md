@@ -689,21 +689,38 @@ O aluno contesta (4.3). O professor rejeita o lote, corrige o gabarito ou recusa
 
 ### 6.5 Suspensão numa escola
 
-**Quem decide e como:** a coordenação, na governança, com confirmação (`POST /v1/governanca/funcoes/:chave/suspender`,
-permissão `governanca.suspender_funcao`; auditoria `funcao.suspensa`, e `funcao.retomada` na volta). A chave é
-`correcao_de_objetiva`, que leva junto o diagnóstico (1.7). Não há suspensão desta função para todas as escolas de uma vez.
+**Quem decide, e em quanto tempo.** A coordenação, na Governança, com confirmação (`POST /v1/governanca/funcoes/:chave/suspender`, permissão
+`governanca.suspender_funcao`; auditoria `funcao.suspensa`, e `funcao.retomada` na volta), e a Turmma, pela Operação, numa escola ou em todas, com motivo
+de lista fechada (`POST /v1/operacao/escolas/:id/funcoes/:chave/suspender` e `POST /v1/operacao/funcoes/:chave/suspender`; auditoria
+`funcao.suspensa_pela_turmma`). A chave é `correcao_de_objetiva`, que leva junto o diagnóstico (1.7). As duas suspensões são independentes: a função só
+volta com as duas retomadas, e nenhuma retoma a da outra (RF10). Vale no servidor **a partir do próximo pedido e da próxima execução da fila**; a que já
+roda termina no prazo dela (RF8). A meta, da decisão de suspender em todas à primeira recusa, é de até 1 minuto, e o ensaio que a mede é **[Joaquim]**,
+antes do primeiro aluno real (`docs/runbook.md`).
 
-**O que o sistema faz com a função suspensa:**
+**Como a escola sabe.** A auditoria da escola registra a suspensão e a retomada, com a Turmma como autora quando é dela, sem o apelido do operador, e a
+Governança mostra a função suspensa, de qualquer origem. A partir da tarefa 5.0 de agentes (RF11) ela diz "suspensa pela Turmma", com data e motivo, e
+não oferece o botão de retomar essa. O professor vê, no lote, o aviso de que a função está suspensa nesta escola.
+
+**O que o sistema faz com o que a função produziu.** Nada se apaga e nada se reprocessa sozinho. O lote pendente só se rejeita, o aprovado continua
+valendo e o registro da validação nunca é apagado (1.7 e 1.9).
 
 | Situação | Comportamento | Prova |
 |---|---|---|
-| Encerrar a atividade, pelo professor ou pela rotina | encerra sem lote nem correção | `atividade.int.test.ts`; `apps/worker/test/encerrar-provas.int.test.ts` |
-| Corrigir o gabarito | grava e aceita as contestações da alternativa nova; nenhum lote muda (`esperando_a_funcao`) | `gabarito/gabarito.int.test.ts` |
-| Contestar e recusar | continuam: o código dos dois não consulta a suspensão; a aceita fica `aceita_esperando` | contestar e recusar, **leitura do código** (`contestacao/contestacao.service.ts`): nenhum caso faz um dos dois com a função já suspensa; `contestacao/recusa.int.test.ts` só prova a `aceita_esperando`, com a suspensão posta depois da contestação |
-| Lote pendente, recorrigido ou não | **não pode ser aprovado** (`FUNCAO_SUSPENSA`) e continua pendente; **pode ser rejeitado**. O aprovado que o recorrigido substituiria segue valendo | `correcao/correcao.int.test.ts`, "com a função suspensa na escola o lote pendente não se aprova…" e "o recorrigido pendente também não se aprova…"; o texto que a coordenação lê (`EFEITO_DA_SUSPENSAO`) e o da tela do lote (`Aprovar.test.tsx`) |
-| Lote já aprovado | continua valendo, e o aluno continua vendo; o registro da validação fica | **leitura do código**: a suspensão só grava `suspensao_de_funcao`; o texto da governança diz que nada é apagado (`EFEITO_DA_SUSPENSAO`) |
-| Papel: ler, conferir, lançar | continua (1.10). A **aprovação** do lote do papel, como a do online, espera a função voltar: enquanto isso ele só se rejeita | **leitura do código**: as rotas do papel não consultam a suspensão (`prova-no-papel.service.ts`), e o lote do papel se aprova pela mesma `aprovarLote` (`correcao.service.ts`) |
-| Retomada | nada se reprocessa sozinho: o professor encerra de novo ou usa "Corrigir de novo"; o lote que ficou pendente volta a poder ser aprovado | `correcao/recorrecao.int.test.ts`, "com a função suspensa…"; `correcao/correcao.int.test.ts`, "retomada a função, o lote que ficou pendente volta a se aprovar" |
+| Suspensão da coordenação | encerrar a atividade não corrige e não cria lote; o lote pendente não se aprova (`FUNCAO_SUSPENSA`, nada gravado) e se rejeita; retomada a função, o que ficou pendente volta a se aprovar; a suspensão de outra função, e a da correção em outra escola, não seguram | `apps/api/src/atividade/atividade.int.test.ts › a função de correção suspensa, a atividade encerra e nada é corrigido`; `apps/api/src/atividade/correcao/correcao.int.test.ts › a função suspensa na escola o lote pendente não se aprova, e nada é gravado`; `apps/api/src/atividade/correcao/correcao.int.test.ts › a suspensão de outra função, e a da correção em outra escola, não seguram a aprovação`; `apps/api/src/governanca/governanca.int.test.ts › a correção suspensa não corrige ao encerrar` |
+| Suspensão da Turmma, numa escola ou em todas | o mesmo efeito sobre o lote, nas duas abrangências, com a da coordenação como terceira origem; as três têm o mesmo caso; o encerramento lê a suspensão pela mesma porta, que lê as duas tabelas | `apps/api/src/atividade/correcao/correcao.int.test.ts › retomada a função, o lote que ficou pendente volta a se aprovar`; `apps/api/src/atividade/correcao/correcao.int.test.ts › o recorrigido pendente também não se aprova`; `apps/api/src/ia/ia.int.test.ts › só a da Turmma em todas: vale na escola do contexto`; **leitura do código**: `encerrarProva` recebe a conferência `estaSuspensa('correcao_de_objetiva')`, que é a da porta (`apps/api/src/atividade/atividade-aplicada/atividade-aplicada.service.ts`), e nenhum caso encerra a atividade com a suspensão da Turmma |
+| Incidente: a Turmma suspende em todas as escolas | a correção para em todas as escolas, no encerramento e na rotina de encerrar provas vencidas; o lote pendente na véspera do conselho de classe só se rejeita até a retomada, e a escola criada depois já nasce suspensa; o procedimento, com o retomar, é o do runbook | `docs/runbook.md › Incidente: suspender uma função em todas as escolas`; `apps/api/test/operacao-funcoes-em-todas.int.test.ts › a escola criada pelo painel depois da global a herda`; `apps/worker/test/encerrar-provas.int.test.ts › a função de correção suspensa na escola: encerra sem lote nem correção` |
+
+Os efeitos, um a um:
+
+| Situação | Comportamento | Prova |
+|---|---|---|
+| Encerrar a atividade, pelo professor ou pela rotina | encerra sem lote nem correção | `apps/api/src/atividade/atividade.int.test.ts › a função de correção suspensa, a atividade encerra e nada é corrigido`; `apps/worker/test/encerrar-provas.int.test.ts › a função de correção suspensa na escola: encerra sem lote nem correção` |
+| Corrigir o gabarito | grava e aceita as contestações da alternativa nova; nenhum lote muda (`esperando_a_funcao`) | `apps/api/src/atividade/gabarito/gabarito.int.test.ts › a função suspensa, o gabarito grava e as abertas são aceitas` |
+| Contestar e recusar | continuam: o código dos dois não consulta a suspensão; a aceita fica `aceita_esperando` | **leitura do código** de `apps/api/src/atividade/contestacao/contestacao.service.ts`: nenhum caso faz um dos dois com a função já suspensa; `apps/api/src/atividade/contestacao/recusa.int.test.ts › a função suspensa, a aceita é aceita_esperando` só prova a `aceita_esperando`, com a suspensão posta depois da contestação |
+| Lote pendente, recorrigido ou não | **não pode ser aprovado** (`FUNCAO_SUSPENSA`) e continua pendente; **pode ser rejeitado**. O aprovado que o recorrigido substituiria segue valendo | `apps/api/src/atividade/correcao/correcao.int.test.ts › a função suspensa na escola o lote pendente não se aprova, e nada é gravado`; `apps/api/src/atividade/correcao/correcao.int.test.ts › o recorrigido pendente também não se aprova`; `apps/web/src/areas/professor/atividades/Aprovar.test.tsx › a suspensão que chegou depois de a tela abrir: a API recusa, a tela diz que nada foi aprovado`; o texto que a coordenação lê é o `EFEITO_DA_SUSPENSAO` de `apps/web/src/areas/coordenacao/governanca/textos-da-governanca.ts` |
+| Lote já aprovado | continua valendo, e o aluno continua vendo; o registro da validação fica | **leitura do código**: a suspensão só grava `suspensao_de_funcao` e `suspensao_pela_turmma`, e o texto da Governança diz que nada é apagado (`EFEITO_DA_SUSPENSAO`) |
+| Papel: ler, conferir, lançar | continua (1.10). A **aprovação** do lote do papel, como a do online, espera a função voltar: enquanto isso ele só se rejeita | **leitura do código**: as rotas do papel não consultam a suspensão (`apps/api/src/atividade/prova-no-papel/prova-no-papel.service.ts`), e o lote do papel se aprova pela mesma `aprovarLote` (`apps/api/src/atividade/correcao/correcao.service.ts`) |
+| Retomada | nada se reprocessa sozinho: o professor encerra de novo ou usa "Corrigir de novo"; o lote que ficou pendente volta a poder ser aprovado | `apps/api/src/atividade/correcao/recorrecao.int.test.ts › a função suspensa o gabarito corrigido não recorrige nada`; `apps/api/src/atividade/correcao/correcao.int.test.ts › retomada a função, o lote que ficou pendente volta a se aprovar` |
 
 **O lote pendente.** Até 04/12/2026 o sistema aprovava o lote pendente com a função suspensa, contra 1.7 e 1.9. O Joaquim
 decidiu em 04/12/2026 que vale o que 1.7 e 1.9 dizem, e o código mudou: o lote pendente só se rejeita (`docs/mvp-rapido.md`,
@@ -735,7 +752,7 @@ erro de gabarito alcança resultado já aprovado.
 - **[advogado]** o que é "validação qualificada e documentada" (1.8, item 1); base legal da saída da aba (1.8, item 2; 5.3);
   se a contestação basta como revisão do art. 20 (4.3); a medida de equidade com adaptação (5.2); o contrato na
   descontinuidade (6.7).
-- **[Joaquim]** chaves e desligar a saída da aba (1.9); o
+- **[Joaquim]** o ensaio da suspensão em todas as escolas, com a medida de até 1 minuto da decisão à primeira recusa (6.5; `docs/runbook.md`); chaves e desligar a saída da aba (1.9); o
   aviso ao aluno sobre a saída (5.3); contestação da contagem (4.3); questão sem resposta certa (R2) e folha mal lida (R10);
   prazo da contestação (R7); aviso de resultado mudado (6.3); donos, frequência e limites do monitoramento e da escuta (5.2,
   6.1); a escala da etapa 3.
