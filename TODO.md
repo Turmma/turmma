@@ -5856,22 +5856,13 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 
 ## Da correção 2026-12-13-meus-dados-celular-fica-no-eu, fora dela
 
-- [ ] **As linhas da conta, em Eu do aluno, ainda descem enquanto "Como estou indo" carrega** (e quando aparece "Conta da escola" ou o erro da turma):
-      o bloco que chega é mais alto que a linha de "Carregando…", e o toque dado nesse instante cai acima da linha mirada. A correção tirou só o salto
-      para cima, o da turma, que abria "Ajustes" no lugar de "Privacidade". Também descem, cerca de 20 px, quando a turma, a série e a escola passam de
-      duas linhas a 360 px (ou de uma num tablet). O resto pede mudar a ordem da tela (as linhas da conta antes do conteúdo que varia), que contraria a
-      `docs/interface.md` (dono: Joaquim; momento: na próxima tarefa que mexer em Eu).
-      **Decidido na retro da F6f (P1, 16/12/2026): abrir agora uma correção de desenho de Eu, antes da fatia do piloto**, com o Arquiteto escolhendo
-      entre reservar a altura de "Como estou indo" e mudar a ordem da tela (`docs/interface.md`); dono passa a ser o Orquestrador, que abre a correção. Ao resolver: pôr o "Sair" no caso de posição estável, o caso de
-      rede lenta no teste de carga da tela do aluno e, se couber, um atributo no DOM que diga que Eu terminou de carregar, para o `tocarEmPrivacidade`
-      do e2e não depender do texto "Carregando" (junta o estado de três leituras).
-      **Três tocadores da linha de Eu, não dois** (correção `2026-12-15-sair-de-eu-cai-em-bem-vindo`, `test-engineer` e `infra-guardian`, 1ª): `tocarEmPrivacidade` (`meus-dados.spec.ts`)
-      e `sairPelaLinhaDeEu` (`support/casca.ts`) esperam o último "Carregando…" sair; **`aluno-introducao.spec.ts:237` ("Rever a introdução") não espera**, e é o mesmo risco (o toque cai em
-      "Ajustes", a linha de baixo). Quem mexer em Eu acha os três aqui e põe o atributo de "Eu terminou de carregar" nos três. O `sairPelaLinhaDeEu` também não espera a "Conta da escola", que não
-      mostra "Carregando" (`test-engineer`, 1ª).
-      **Para quem decide a ordem da tela** (a prioridade é do dono, Joaquim; aqui só se registra): `infra-guardian` (1ª) propõe prioridade na fatia do piloto, porque é defeito de uso sob
-      carga e não só instabilidade da esteira; `conformidade-reviewer` (1ª) recomenda que a validação o trate como pendência da regra 70, item 4b ("sair nunca é mais difícil que entrar"), e
-      não só como defeito de layout; `privacy-guardian` (1ª) pede que o conserto da tela não desça "Privacidade" para outro lugar, porque esse é o caminho do titular aos próprios direitos.
+- [x] **As linhas da conta, em Eu do aluno, ainda descem enquanto "Como estou indo" carrega** (e quando aparece "Conta da escola" ou o erro da turma), e **os três tocadores da linha de Eu**:
+      resolvido pela correção `2026-12-16-linhas-da-conta-em-eu-descem` (P1 da retro da F6f; desenho do Arquiteto 2: mudar a ordem, e não reservar a altura). As quatro linhas ficam no alto e acima delas só há o título e a linha de apoio,
+      que tem altura presa (duas linhas abaixo de 1024 px, uma a partir dele, presente em todo estado); a Conta da escola, o aviso da turma e "Como estou indo" vêm depois (`docs/interface.md`, "Eu"). Os três tocadores
+      (`sairPelaLinhaDeEu`, `tocarEmPrivacidade`, `aluno-introducao.spec.ts:237`) não esperam mais nada, e o caso de posição estável, o do "Sair" com tudo preso e o dos avisos da turma estão em `e2e/aluno-eu.spec.ts`
+      (nos dois projetos). Sem o atributo de "Eu terminou de carregar": com as linhas paradas, ninguém precisa dele. O custo registrado: a 360 px, "Como estou indo" começa abaixo das quatro linhas.
+      **O "caso de rede lenta no teste de carga da tela do aluno" que o item pedia não vira teste de carga:** com a ordem nova a posição das linhas não depende da rede, e a rede lenta que importava (a leitura presa, por porta) é o caso 1 de `e2e/aluno-eu.spec.ts`, que prende
+      as três leituras, solta cada uma na sua vez e confere o `y` e a altura das quatro linhas; o caso 4 prova que o "Sair" sai com tudo preso, que é a prova, para o fim da aula, de que a saída não depende de nenhuma leitura (`infra-guardian`, 1ª).
 - [ ] **Eu com habilidades de descrição longa cabe em 1366 × 768 sem folga** (a "Conta da escola" deitada): outra fonte do sistema, descrição maior
       ou uma terceira tarefa corrigida fazem a página rolar. Com dois provedores os botões são largos ("Tentar de novo com a conta Google" e "…com a conta Microsoft"), e nenhuma foto mede esse desenho (`frontend-reviewer`, 4ª). O e2e guarda o RF20 com descrições curtas (dono: Joaquim, se o RF20 tiver
       de valer para qualquer descrição; momento: na próxima tarefa que mexer em Eu). Pela largura dos rótulos, com dois provedores o cartão iria a uns 120 px e Eu rolaria, também
@@ -5995,3 +5986,9 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (agentes, tarefa 8.0, rodada 1, `infra-guardian`, 17/12/2026) **Histograma de duração e contador de falha da leitura do gasto (`daExecucao`), como `pedidosAcimaDoTeto`:** a 9.1 mede só o corte (`ia.execucao.no_limite`); a duração e a falha da leitura, que está no caminho de todo pedido, são métrica nova. Dono: a 9.1, ou quem mexer na leitura.
 - [ ] (agentes, tarefa 8.0, rodada 1, `llm-integrator`, 17/12/2026) **O teto de R$ 41 por execução do resumo do Analista é oito vezes o de R$ 5 por aluno por mês (D39):** anexar a estimativa de execuções por escola por mês quando o Analista for ligado. Dono: a tarefa que ligar o Analista.
 - [ ] (agentes, tarefa 8.0, rodada 2, `revisor-geral`, 17/12/2026) **Uma frase no docblock de `#semResposta` (`supervisao.repository.ts`):** dizer que código não passageiro, como `LIMITE_DA_EXECUCAO`, entra na contagem só por `SEM_RESPOSTA_DO_TUTOR`. Dono: quem acrescentar o próximo código de corte ao `ErrorCode`.
+## Da correção 2026-12-16-linhas-da-conta-em-eu-descem, fora dela
+
+- [ ] (linhas-da-conta-em-eu-descem, `frontend-reviewer` 1ª, 16/12/2026; dono: Joaquim; momento: próxima tarefa que mexer em Eu) **O nome da escola na linha de apoio de Eu é cortado com reticências** quando passa de duas linhas a 360 px ou de uma a partir de 1024 px, e com a letra ampliada (Grande, Maior) corta mais cedo. O texto inteiro continua no DOM, mas quem enxerga só o corte não o lê: pôr o nome completo onde quebre linha (por exemplo, no diálogo "Ajustes" ou numa linha própria abaixo das linhas da conta). Muda a tela.
+- [ ] (linhas-da-conta-em-eu-descem, `conformidade-reviewer` 1ª, 16/12/2026; momento: a tarefa do F9 que trouxer "o que o Tutor lembra" para Eu) **Conferir que o caminho de ver e contestar o que o Tutor lembra segue fácil de achar no celular** (D66; regra 70, item 4d): com a ordem nova de Eu, "Como estou indo" começa abaixo das quatro linhas e da Conta da escola.
+- [ ] (linhas-da-conta-em-eu-descem, `revisor-geral` 1ª, 16/12/2026; momento: próxima tarefa que mexer em `Eu.tsx` ou na `Page`) **O teste de unidade acha a linha de apoio por `closest('header')?.querySelector('p > span')`** (`Eu.test.tsx`), que depende de como a `Page` monta a descrição: trocar por papel ou `data-testid` no DOM de produção.
+- [ ] (linhas-da-conta-em-eu-descem, `test-engineer` 1ª, 16/12/2026; dono: Joaquim; momento: próxima tarefa que mexer em Eu) **Sem e2e entre 768 e 1023 px**, onde a linha de apoio reserva duas linhas: um caso a 800 px, ou uma mutação só da parte `lg:`.

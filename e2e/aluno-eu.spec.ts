@@ -1,8 +1,8 @@
 import type { Locator, Page, Route } from '@playwright/test'
-import { abrirNavegacao, entrarComoAluno, esperarInicioDoAluno, irPelaNavegacao, lateral, SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
+import { abrirNavegacao, entrarComoAluno, esperarInicioDoAluno, irPelaNavegacao, lateral, sairPelaLinhaDeEu, SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
 import { memoriaDoAluno, resultadoAprovado, trabalhoNaMemoria } from './support/tutor-memory.ts'
 import { expect, test } from './support/profiles.ts'
-import { colocarAlunoNaTurma, criarAlunoComMatricula, liberarProvedorDaEscola } from './support/seed.ts'
+import { colocarAlunoNaTurma, criarAlunoComMatricula, liberarProvedorDaEscola, renomearEscolaNoBanco } from './support/seed.ts'
 import { ALVO_DE_TOQUE_PRINCIPAL_PX, horizontalOverflow, seriousViolations } from './support/checks.ts'
 
 /**
@@ -15,6 +15,7 @@ import { ALVO_DE_TOQUE_PRINCIPAL_PX, horizontalOverflow, seriousViolations } fro
 const ROTA_MEMORIA = '**/v1/tutor/memoria'
 const HABILIDADE = { codigo: 'EF09CI01', descricao: 'Reconhecer o reagente limitante' }
 const OUTRA_HABILIDADE = { codigo: 'EF09CI02', descricao: 'Calcular a massa de reagentes e produtos numa reação' }
+const HABILIDADE_LONGA = { codigo: 'EF09CI03', descricao: 'Reconhecer e aplicar o conceito de reagente limitante em reações químicas do cotidiano e da indústria' }
 
 function json(corpo: unknown): { status: number; contentType: string; body: string } {
   return { status: 200, contentType: 'application/json', body: JSON.stringify(corpo) }
@@ -35,31 +36,163 @@ async function sairPelaCasca(page: Page, hasTouch: boolean): Promise<void> {
   await expect(page).toHaveURL(/\/entrar$/, { timeout: SIGN_IN_TIMEOUT_MS })
 }
 
-test.describe('Eu enquanto a turma carrega', () => {
-  test('as linhas da conta não saem do lugar quando a turma chega: o toque que já saiu em "Privacidade" não cai em "Ajustes"', async ({ page, hasTouch }) => {
-    const aluno = await criarAlunoComMatricula()
-    const turma = await colocarAlunoNaTurma(aluno)
-    let soltar: () => void = () => undefined
-    const segurada = new Promise<void>((resolver) => (soltar = resolver))
-    await page.route('**/v1/minha-turma', async (rota: Route) => {
-      await segurada
-      return rota.continue()
-    })
-    await entrarComoAluno(page, aluno, hasTouch)
+const ROTA_MINHA_TURMA = '**/v1/minha-turma'
+const ROTA_ACESSO = '**/v1/escolas/*/acesso'
+const DOMINIO_DA_ESCOLA_A = 'escola-a.educa-sintetica.test'
+const TENANT_DA_ESCOLA_A = 'aaaaaaaa-0000-4000-8000-00000000000a'
+const SEM_TURMA_NO_ANO = 'Você ainda não está em uma turma neste ano letivo. Fale com quem dá a aula ou com a coordenação.'
+/** O nome de uma rede que escreve a escola por extenso: passa de duas linhas a 360 px e de uma a 1366 px, na linha de apoio do título. */
+const ESCOLA_DE_NOME_LONGO =
+  'Escola Sintética Municipal de Ensino Fundamental e Médio com um Nome de Fixture Bem Comprido para Passar de Duas Linhas a 360 px e de Uma a 1366 px, Anexo Rural Sintético'
 
-    await irPelaNavegacao(page, 'Eu', hasTouch)
+/** Uma leitura que só segue quando o teste abre a porta: o jeito de a rede lenta chegar à tela, na hora que o teste escolhe. */
+function porta(): { readonly aberta: Promise<void>; readonly abrir: () => void } {
+  let abrir: () => void = () => undefined
+  const aberta = new Promise<void>((resolver) => {
+    abrir = resolver
+  })
+  return { aberta, abrir }
+}
+
+/** O aluno entra pela API (a entrada pela tela tem os casos dela) e abre Eu pelo endereço, com o `/v1/eu` já lido: a casca já é a de sempre quando o teste mede. */
+async function abrirEuPeloEndereco(page: Page, aluno: Awaited<ReturnType<typeof criarAlunoComMatricula>>): Promise<void> {
+  const entrada = await page.context().request.post('/v1/sessao/matricula', { data: { slug: aluno.slug, matricula: aluno.matricula, senha: aluno.senha } })
+  expect(entrada.ok(), 'entrada do aluno pela API').toBe(true)
+  const euLido = page.waitForResponse((resposta) => new URL(resposta.url()).pathname === '/v1/eu' && resposta.request().method() === 'GET')
+  await page.goto('/aluno/eu')
+  await euLido
+}
+
+const NOMES_DAS_LINHAS = [
+  ['Privacidade', 'link'],
+  ['Ajustes', 'button'],
+  ['Rever a introdução', 'link'],
+  ['Sair', 'button'],
+] as const
+
+/** Onde estão, na tela, as quatro linhas da conta: o `y` e a altura de cada uma. */
+async function lugarDasLinhas(page: Page): Promise<Record<string, { y: number; height: number }>> {
+  const conta = page.getByRole('main').getByRole('list', { name: 'Conta' })
+  const lugares: Record<string, { y: number; height: number }> = {}
+  for (const [nome, papel] of NOMES_DAS_LINHAS) {
+    const { y, height } = await caixaDe(conta.getByRole(papel, { name: nome, exact: true }), nome)
+    lugares[nome] = { y, height }
+  }
+  return lugares
+}
+
+test.describe('Eu: as linhas da conta não saem do lugar (D59: o toque que já saiu não cai na vizinha)', () => {
+  test('com a turma, "Como estou indo" e a Conta da escola chegando por último, o `y` e a altura das quatro linhas são os mesmos', async ({ page }) => {
+    const aluno = await criarAlunoComMatricula()
+    await liberarProvedorDaEscola(aluno.escolaId, 'google', DOMINIO_DA_ESCOLA_A)
+    await liberarProvedorDaEscola(aluno.escolaId, 'microsoft', TENANT_DA_ESCOLA_A)
+    await renomearEscolaNoBanco(aluno.escolaId, ESCOLA_DE_NOME_LONGO)
+    const turma = await colocarAlunoNaTurma(aluno)
+    const trabalhos = [
+      trabalhoNaMemoria({ titulo: 'Lista corrigida de reações', resultado: resultadoAprovado({ acertos: 1, total: 4, aReforcar: [HABILIDADE, OUTRA_HABILIDADE, HABILIDADE_LONGA] }) }),
+      trabalhoNaMemoria({ titulo: 'Lista corrigida de estequiometria', resultado: resultadoAprovado({ acertos: 3, total: 4, aReforcar: [HABILIDADE] }) }),
+    ]
+    const portas = { turma: porta(), memoria: porta(), acesso: porta() }
+    // O `.catch(() => undefined)` das rotas presas só cobre a página que já fechou quando a porta abre (o teardown): a leitura solta depois do fim do caso não tem a quem responder.
+    await page.route(ROTA_MINHA_TURMA, async (rota: Route) => {
+      await portas.turma.aberta
+      await rota.continue().catch(() => undefined)
+    })
+    await page.route(ROTA_MEMORIA, async (rota: Route) => {
+      await portas.memoria.aberta
+      await rota.fulfill(json(memoriaDoAluno(trabalhos))).catch(() => undefined)
+    })
+    await page.route(ROTA_ACESSO, async (rota: Route) => {
+      await portas.acesso.aberta
+      await rota.continue().catch(() => undefined)
+    })
+    await abrirEuPeloEndereco(page, aluno)
+
     const principal = page.getByRole('main')
     await expect(principal.getByRole('status').filter({ hasText: 'Carregando a sua turma…' })).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
-    // "Como estou indo" já respondeu: o que muda daqui em diante é só a turma.
-    await expect(principal).toContainText('Nada corrigido ainda', { timeout: SIGN_IN_TIMEOUT_MS })
-    const linha = principal.getByRole('link', { name: 'Privacidade', exact: true })
-    const antes = await caixaDe(linha, 'Privacidade')
+    await expect(principal.getByRole('status').filter({ hasText: 'Carregando as suas tarefas corrigidas…' })).toBeVisible()
+    const antes = await lugarDasLinhas(page)
 
-    soltar()
+    // Cada leitura chega na ordem em que a rede lenta quiser, e a linha de apoio, as tarefas e os botões ganham o conteúdo mais alto que a tela tem.
+    portas.acesso.abrir()
+    await expect(principal.getByRole('button', { name: 'Ligar a conta Google da escola' })).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    await expect(principal.getByRole('button', { name: 'Ligar a conta Microsoft da escola' })).toBeVisible()
+    expect(await lugarDasLinhas(page), 'depois da Conta da escola').toEqual(antes)
+
+    portas.memoria.abrir()
+    await expect(principal).toContainText('3 de 4 certas', { timeout: SIGN_IN_TIMEOUT_MS })
+    await expect(principal).toContainText(`${HABILIDADE_LONGA.codigo} · ${HABILIDADE_LONGA.descricao}`)
+    expect(await lugarDasLinhas(page), 'depois de "Como estou indo"').toEqual(antes)
+
+    portas.turma.abrir()
     await expect(principal.locator('header')).toContainText(turma.turmaNome, { timeout: SIGN_IN_TIMEOUT_MS })
+    await expect(principal.locator('header')).toContainText(ESCOLA_DE_NOME_LONGO)
     await expect(principal.getByText('Carregando a sua turma…')).toHaveCount(0)
-    // A esteira de 13/12 perdeu o toque no celular assim: a lista subiu entre o ponto calculado e o toque.
-    expect((await caixaDe(linha, 'Privacidade')).y).toBe(antes.y)
+    expect(await lugarDasLinhas(page), 'depois da turma, de nome comprido').toEqual(antes)
+    expect(await horizontalOverflow(page)).toBe(0)
+  })
+
+  test('com a leitura da turma e a de "Como estou indo" falhando, os dois "Tentar de novo" aparecem e as linhas ficam onde estavam', async ({ page }) => {
+    const aluno = await criarAlunoComMatricula()
+    await colocarAlunoNaTurma(aluno)
+    const portas = { turma: porta(), memoria: porta() }
+    const indisponivel = { status: 503, contentType: 'application/json', body: JSON.stringify({ erro: { codigo: 'INDISPONIVEL_TENTE_DE_NOVO', mensagem: 'texto que a tela não usa', requisicaoId: '0190f5a0-0000-7000-8000-000000000001' } }) }
+    await page.route(ROTA_MINHA_TURMA, async (rota: Route) => {
+      await portas.turma.aberta
+      await rota.fulfill(indisponivel).catch(() => undefined)
+    })
+    await page.route(ROTA_MEMORIA, async (rota: Route) => {
+      await portas.memoria.aberta
+      await rota.fulfill(indisponivel).catch(() => undefined)
+    })
+    await abrirEuPeloEndereco(page, aluno)
+
+    const principal = page.getByRole('main')
+    await expect(principal.getByRole('status').filter({ hasText: 'Carregando a sua turma…' })).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    const antes = await lugarDasLinhas(page)
+
+    portas.turma.abrir()
+    portas.memoria.abrir()
+    await expect(principal.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(2, { timeout: SIGN_IN_TIMEOUT_MS })
+    expect(await lugarDasLinhas(page), 'com as duas leituras falhas').toEqual(antes)
+  })
+
+  test('o aluno sem turma no ano: o aviso chega e as linhas ficam onde estavam', async ({ page }) => {
+    const aluno = await criarAlunoComMatricula()
+    const turma = porta()
+    await page.route(ROTA_MINHA_TURMA, async (rota: Route) => {
+      await turma.aberta
+      await rota.continue().catch(() => undefined)
+    })
+    await abrirEuPeloEndereco(page, aluno)
+
+    const principal = page.getByRole('main')
+    await expect(principal.getByRole('status').filter({ hasText: 'Carregando a sua turma…' })).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    const antes = await lugarDasLinhas(page)
+
+    turma.abrir()
+    await expect(principal).toContainText(SEM_TURMA_NO_ANO, { timeout: SIGN_IN_TIMEOUT_MS })
+    expect(await lugarDasLinhas(page), 'com o aviso da turma').toEqual(antes)
+  })
+
+  test('com as três leituras presas e "Carregando…" na tela, o toque no "Sair" da linha leva a /entrar: sair nunca depende de leitura, D59', async ({ page, hasTouch }) => {
+    const aluno = await criarAlunoComMatricula()
+    await liberarProvedorDaEscola(aluno.escolaId, 'google', DOMINIO_DA_ESCOLA_A)
+    await colocarAlunoNaTurma(aluno)
+    const presa = porta()
+    for (const rota of [ROTA_MINHA_TURMA, ROTA_MEMORIA, ROTA_ACESSO]) {
+      await page.route(rota, async (pedido: Route) => {
+        await presa.aberta
+        await pedido.continue().catch(() => undefined)
+      })
+    }
+    await abrirEuPeloEndereco(page, aluno)
+    const principal = page.getByRole('main')
+    await expect(principal.getByRole('status').filter({ hasText: 'Carregando a sua turma…' })).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    await expect(principal.getByRole('status').filter({ hasText: 'Carregando as suas tarefas corrigidas…' })).toBeVisible()
+
+    await sairPelaLinhaDeEu(page, hasTouch)
+    presa.abrir()
   })
 })
 
@@ -81,7 +214,7 @@ test.describe('"Como estou indo": o que a memória do Tutor mostra', () => {
     await expect(secao).toContainText('Achou uma questão corrigida errado? Conteste no resultado da atividade.')
     await expect(page.locator('body')).not.toContainText('Lista que espera quem dá a aula')
     await expect(page.locator('body')).not.toContainText(/resposta_pronta|resposta pronta|travou/i)
-    // A ordem na página: o título com a turma, "Como estou indo", as linhas.
+    // A ordem na página: o título com a turma, as linhas da conta, "Como estou indo".
     await expect(principal.getByRole('heading', { level: 2 })).toHaveText(['Como estou indo'])
     await expect(principal.locator('header')).toContainText(turma.turmaNome)
     expect(await seriousViolations(page)).toEqual([])
@@ -214,7 +347,7 @@ test.describe('"Como estou indo" a 360 px', () => {
 })
 
 /** A caixa do elemento na tela; sem ela o caso falha dizendo qual era. */
-async function caixaDe(alvo: Locator, nome: string): Promise<{ x: number; y: number; width: number }> {
+async function caixaDe(alvo: Locator, nome: string): Promise<{ x: number; y: number; width: number; height: number }> {
   const caixa = await alvo.boundingBox()
   if (caixa === null) throw new Error(`${nome} não tem caixa na tela`)
   return caixa
