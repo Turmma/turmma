@@ -10,11 +10,11 @@ import {
 } from '@educa/shared'
 import type { Redis } from 'ioredis'
 import { randomUUID } from 'node:crypto'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { aguardarSaudavel, compose, composeAssincronoOuFalha } from '../../../../tools/testes/compose.ts'
 import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
 import { chamar, type TestApi, type RespostaHttp } from '../../test/test-api.js'
-import { FilaDeIa } from '../../test/fila-de-ia.fixture.js'
+import { FilaDeIa, type ModeloDeTeste } from '../../test/fila-de-ia.fixture.js'
 import {
   comoPessoa,
   dispararExecucao,
@@ -108,6 +108,34 @@ describe('Tutor e sinais', () => {
   const suspender = (escola: EscolaComAssistente, funcao: ChaveDeFuncao) => sql('insert into suspensao_de_funcao (escola_id, funcao, suspensa_por) values ($1, $2, $3)', [escola.escolaId, funcao, escola.coordenacao.usuarioId])
   const retomar = (escola: EscolaComAssistente, funcao: ChaveDeFuncao) =>
     sql('update suspensao_de_funcao set retomada_em = greatest(now(), suspensa_em), retomada_por = $3 where escola_id = $1 and funcao = $2 and retomada_em is null', [escola.escolaId, funcao, escola.coordenacao.usuarioId])
+  /** A Turmma suspende funções do Tutor na escola ou em todas (`escola_id` nulo), sem linha da coordenação. A linha "em todas" fica no banco compartilhado: sai quando o caso termina, mesmo falhando. */
+  const suspenderPelaTurmma = async (escolaId: string | null, ...funcoes: ChaveDeFuncao[]) => {
+    onTestFinished(async () => { await sql('delete from suspensao_pela_turmma where funcao = any($1::text[]) and (escola_id is null or escola_id = any($2::uuid[]))', [funcoes, [a.escolaId, b.escolaId]]) })
+    for (const funcao of funcoes) await sql("insert into suspensao_pela_turmma (escola_id, funcao, motivo, suspensa_por) values ($1, $2, 'incidente', 'operador-teste')", [escolaId, funcao])
+  }
+  const retomarPelaTurmma = (escolaId: string | null, funcao: ChaveDeFuncao) =>
+    sql("update suspensao_pela_turmma set retomada_em = greatest(now(), suspensa_em), retomada_por = 'operador-teste' where funcao = $1 and escola_id is not distinct from $2 and retomada_em is null", [funcao, escolaId])
+  /**
+   * O modelo de mentira com a chamada **em voo**: o gateway de verdade confere a suspensão e responde (como o do produto, que confere antes de a chamada sair), e a resposta só chega ao turno quando o teste a solta. É o intervalo em que a
+   * Turmma suspende "a que já roda" (RF8). Segurar antes do gateway (`modeloContado` de `execucao-interrompida.int.test.ts`) não serve aqui: ao soltar, o gateway conferiria a suspensão e recusaria, e o caso provaria o contrário.
+   */
+  const modeloEmVoo = () => {
+    let chamadas = 0
+    let chegou: () => void = () => undefined
+    let soltar: () => void = () => undefined
+    const naChamada = new Promise<void>((resolver) => (chegou = resolver))
+    const liberacao = new Promise<void>((resolver) => (soltar = resolver))
+    const modelo: ModeloDeTeste = async (pedido) => {
+      chamadas += 1
+      const resultado = await fila.falso().generate(pedido as Parameters<ReturnType<FilaDeIa['falso']>['generate']>[0])
+      chegou()
+      await liberacao
+      return resultado
+    }
+    fila.comModelo(modelo)
+    onTestFinished(() => fila.restaurar())
+    return { chamadas: () => chamadas, naChamada, soltar }
+  }
   /** Quantos jobs `ia.executar` a escola tem: o que a API recusa ou resolve sozinha (D36) não grava nenhum. */
   const jobsDeIa = async (escolaId: string): Promise<number> => Number((await sql<{ total: string }>(`select count(*) as total from job_registro where escola_id = $1 and tipo = 'ia.executar'`, [escolaId])).rows[0]?.total)
   /** Um aluno novo com vínculo confirmado na turma: cada grupo de testes usa o seu, para o freio e os sinais de um não contarem no outro. */
@@ -440,6 +468,45 @@ describe('Tutor e sinais', () => {
       expect(await jobsDeIa(b.escolaId)).toBe(jobsAntes)
       // Três turnos delicados, três avisos: o aviso de que o aluno precisa de um adulto não é suprimido pela suspensão.
       expect((await sinaisDe(aluno)).map((sinal) => sinal.tipo)).toEqual(['atencao_humana', 'atencao_humana', 'atencao_humana'])
+    })
+  })
+
+  describe('a suspensão da Turmma (agentes, 2.0)', () => {
+    it.each([
+      { origem: 'a Turmma na escola', emTodas: false },
+      { origem: 'a Turmma em todas as escolas', emTodas: true },
+    ])('passa na frente da suspensão de $origem, do Tutor e dos sinais juntos, sem linha da coordenação: o assunto delicado é encaminhado e grava `atencao_humana` (D36), e a dúvida comum é recusada', async ({ emTodas }) => {
+      const aluno = await novoAluno(b)
+      const jobsAntes = await jobsDeIa(b.escolaId)
+      await suspenderPelaTurmma(emTodas ? null : b.escolaId, 'tutor_com_o_aluno', 'sinais_para_o_professor')
+      expect((await sql('select 1 from suspensao_de_funcao where escola_id = $1 and retomada_em is null', [b.escolaId])).rowCount).toBe(0)
+
+      expect(resposta(await turno(aluno, 'meu pai morreu'))).toMatchObject({ tipo: 'assunto_delicado', texto: MENSAGEM_DE_ASSUNTO_DELICADO })
+      expect((await sinaisDe(aluno)).map((sinal) => sinal.tipo)).toEqual(['atencao_humana'])
+      expect(await enviar(aluno, { texto: 'não entendi a questão', ...naQuestao(3, atividadeDeB) })).toMatchObject({ status: 409, corpo: { erro: { codigo: 'FUNCAO_SUSPENSA' } } })
+      expect(await mensagensDe(aluno).then((mensagens) => mensagens.filter((mensagem) => mensagem.texto === 'não entendi a questão'))).toEqual([])
+      // Nenhum dos dois caminhos passou pela fila.
+      expect(await jobsDeIa(b.escolaId)).toBe(jobsAntes)
+    })
+
+    it('o turno que roda quando a Turmma suspende o Tutor em todas as escolas conclui, e a pergunta seguinte do mesmo aluno é FUNCAO_SUSPENSA; retomada a global, volta', async () => {
+      const aluno = await novoAluno(b)
+      const modelo = modeloEmVoo()
+      const execucaoId = await dispararExecucao(api, aluno, '/v1/tutor/mensagens', { texto: 'não entendi a questão', ...naQuestao(3, atividadeDeB) })
+      await modelo.naChamada
+      // A suspensão chega com a chamada em voo: a conferência foi feita antes de ela sair, e o turno que já roda termina no prazo dele (RF8).
+      await suspenderPelaTurmma(null, 'tutor_com_o_aluno')
+      modelo.soltar()
+
+      expect(await execucaoTerminada(api, aluno, execucaoId)).toMatchObject({ estado: 'concluida', erro: null, resultado: { tipo: 'mensagem_do_tutor' } })
+      expect(modelo.chamadas()).toBe(1)
+      const jobsAntes = await jobsDeIa(b.escolaId)
+      expect(await enviar(aluno, { texto: 'e a questão 3, de novo?', ...naQuestao(3, atividadeDeB) })).toMatchObject({ status: 409, corpo: { erro: { codigo: 'FUNCAO_SUSPENSA' } } })
+      expect(await jobsDeIa(b.escolaId)).toBe(jobsAntes)
+
+      await retomarPelaTurmma(null, 'tutor_com_o_aluno')
+      expect(await enviar(aluno, { texto: 'e a questão 3, de novo?', ...naQuestao(3, atividadeDeB) })).toMatchObject({ status: 202 })
+      await fila.ociosa()
     })
   })
 

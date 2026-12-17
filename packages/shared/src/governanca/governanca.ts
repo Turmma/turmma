@@ -69,7 +69,7 @@ export const NOME_DO_MOTIVO_DE_SUSPENSAO: Readonly<Record<MotivoDeSuspensao, str
 /** A suspensão vigente de uma função: desde quando e por quê. Quem suspendeu fica na auditoria (`funcao.suspensa`). */
 export const suspensaoVigenteSchema = z.strictObject({ suspensaEm: z.iso.datetime(), motivo: z.enum(MOTIVOS_DE_SUSPENSAO).nullable() })
 
-/** Uma função na governança: o mesmo que `GET /v1/time` mostra, com a suspensão vigente. */
+/** Uma função na governança: o mesmo que `GET /v1/time` mostra, com a suspensão vigente **da coordenação**, a que esta tela retoma. A da Turmma entra em `suspensa` e não vira `suspensao` (a coordenação não a retoma, RF10). */
 export const funcaoDaGovernancaSchema = funcaoDoTimeSchema.extend({ suspensao: suspensaoVigenteSchema.nullable() }).strict()
 export type FuncaoDaGovernanca = z.infer<typeof funcaoDaGovernancaSchema>
 

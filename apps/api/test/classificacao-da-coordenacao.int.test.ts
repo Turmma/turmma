@@ -1,7 +1,7 @@
 import { AgendamentoDaClassificacaoRepository, JobOutbox, JobOutboxRepository, runInContext, type Database, type SecaoParaAgendar } from '@educa/core'
 import { ErrorCode, habilidadesBnccResponseSchema, materialComCapitulosResponseSchema, reclassificarResponseSchema, secaoDoMaterialResponseSchema, type SituacaoDaSecao } from '@educa/shared'
 import { randomUUID } from 'node:crypto'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest'
 import { MedidorDeTeste } from '../../../tools/testes/metricas.ts'
 import { DB } from '../src/database.module.js'
 import {
@@ -29,6 +29,15 @@ import { esperarNaTrava, WriteBlockTrigger } from './write-block-trigger.js'
 const bancada = new SessaoFixtures()
 const medidor = new MedidorDeTeste()
 const sql = <Row extends Record<string, unknown> = Record<string, unknown>>(texto: string, valores: unknown[] = []) => bancada.pool.query<Row>(texto, valores)
+/** A Turmma suspende a classificação na escola, ou em todas (`escola_id` nulo), sem nenhuma linha da coordenação. A linha "em todas" fica no banco compartilhado: sai quando o caso termina, mesmo falhando. */
+async function suspenderPelaTurmma(escolaId: string | null): Promise<void> {
+  onTestFinished(async () => { await sql("delete from suspensao_pela_turmma where funcao = 'classificacao_do_material' and (escola_id = $1 or escola_id is null)", [escolaId]) })
+  await sql("insert into suspensao_pela_turmma (escola_id, funcao, motivo, suspensa_por) values ($1, 'classificacao_do_material', 'incidente', 'operador-teste')", [escolaId])
+}
+const ORIGENS_DA_TURMMA = [
+  { origem: 'a Turmma na escola', emTodas: false },
+  { origem: 'a Turmma em todas as escolas', emTodas: true },
+]
 const enfileirador = new JobOutbox(new JobOutboxRepository(bancada.banco))
 const naEscola = <Resultado>(escolaId: string, trabalho: () => Promise<Resultado>): Promise<Resultado> => runInContext({ requisicaoId: randomUUID(), escolaId }, trabalho)
 const bancoDaApi = (): Database => api.app.get<Database>(DB)
@@ -461,6 +470,23 @@ describe('POST /v1/materiais/:id/reclassificar', () => {
     expect(await auditoriaDa(bancada, escola.escolaId, 'material.reclassificado')).toEqual([])
   })
 
+  it.each(ORIGENS_DA_TURMMA)('com $origem suspendendo a função, sem linha da coordenação: `FUNCAO_SUSPENSA`, nenhuma execução nasce, e a retomada reclassifica', async ({ emTodas }) => {
+    const escola = await escolaNova()
+    const { materialId } = await materialNovo(escola)
+    await suspenderPelaTurmma(emTodas ? null : escola.escolaId)
+    expect((await sql('select 1 from suspensao_de_funcao where escola_id = $1', [escola.escolaId])).rowCount).toBe(0)
+
+    const resposta = await reclassificar(escola.base.coordenacao, materialId)
+
+    expect(resposta.corpo.erro?.codigo).toBe(ErrorCode.FUNCAO_SUSPENSA)
+    expect(await execucoesDaEscola(escola.escolaId)).toBe(0)
+    expect(await auditoriaDa(bancada, escola.escolaId, 'material.reclassificado')).toEqual([])
+
+    await sql("update suspensao_pela_turmma set retomada_em = greatest(now(), suspensa_em), retomada_por = 'operador-teste' where funcao = 'classificacao_do_material' and escola_id is not distinct from $1 and retomada_em is null", [emTodas ? null : escola.escolaId])
+    expect((await reclassificar(escola.base.coordenacao, materialId)).corpo.erro).toBeUndefined()
+    expect(await execucoesDaEscola(escola.escolaId)).toBe(1)
+  })
+
   it('material da escola B e inexistente: `NAO_ENCONTRADO`, e a B não ganha execução', async () => {
     const a = await escolaNova()
     const b = await escolaNova()
@@ -805,6 +831,19 @@ describe('o comando reclassificar-escola (D76)', () => {
 
     await expect(reclassificarEscola(bancoDaApi(), autorDaBancada, pedidoDe(escola), semSinal)).rejects.toMatchObject({ codigo: ErrorCode.FUNCAO_SUSPENSA })
     await expect(reclassificarEscola(bancoDaApi(), autorDaBancada, { escolaId: randomUUID(), chamado: 1 }, semSinal)).rejects.toMatchObject({ codigo: ErrorCode.NAO_ENCONTRADO })
+
+    expect((await secaoDe(secoes[0] ?? '')).execucao_id).toBeNull()
+    expect(await execucoesDaEscola(escola.escolaId)).toBe(0)
+    expect(await auditoriaDa(bancada, escola.escolaId, 'escola.reclassificada')).toEqual([])
+  })
+
+  it.each(ORIGENS_DA_TURMMA)('com $origem suspendendo a função, sem linha da coordenação: o comando recusa (`FUNCAO_SUSPENSA`) e não toca nada', async ({ emTodas }) => {
+    const escola = await escolaNova()
+    const { secoes } = await materialNovo(escola)
+    await suspenderPelaTurmma(emTodas ? null : escola.escolaId)
+    expect((await sql('select 1 from suspensao_de_funcao where escola_id = $1', [escola.escolaId])).rowCount).toBe(0)
+
+    await expect(reclassificarEscola(bancoDaApi(), autorDaBancada, pedidoDe(escola), semSinal)).rejects.toMatchObject({ codigo: ErrorCode.FUNCAO_SUSPENSA })
 
     expect((await secaoDe(secoes[0] ?? '')).execucao_id).toBeNull()
     expect(await execucoesDaEscola(escola.escolaId)).toBe(0)

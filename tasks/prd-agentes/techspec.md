@@ -98,6 +98,8 @@ não está suspenso respondem o mesmo `NAO_ENCONTRADO` (regra 10, item 6). Guard
 5. `autorParaAEscola` (`packages/core/src/auditoria/`): `autor_operador` vira "Turmma", sem o apelido. Toda leitura da
    auditoria pela escola e o dossiê da F12 passam por ela (linha no `TODO.md`). `docs/lgpd.md` reescreve a linha do operador.
 
+**Ao implementar a 2.0:** (a) na Governança, `suspensa` vale com qualquer suspensão vigente (a da coordenação, a da Turmma na escola ou em todas), como no `GET /v1/time`, e `suspensao` é **só a da coordenação**, a que a tela retoma; a da Turmma entra na 5.0, em `suspensaoPelaTurmma`. (b) A cerca da `suspensao_de_funcao` fecha com três arquivos: a porta e a leitura do titular só leem, e só o `GovernancaRepository` escreve. (c) "A que já roda termina" (RF8) se prova com a chamada do modelo **em voo**: o gateway confere a suspensão e responde, e a resposta só chega ao turno depois de a Turmma suspender (`modeloEmVoo`, local ao `tutor.int.test.ts`). O `modeloContado` de `execucao-interrompida.int.test.ts` segura **antes** do gateway, que conferiria a suspensão ao soltar e recusaria o turno.
+
 ## 6. Isolamento
 
 Suspensão só em B não alcança A, nem a Governança de A (mutação: tirar o predicado de escola inteiro). No contexto de A,

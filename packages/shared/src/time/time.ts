@@ -10,7 +10,7 @@ import { AGENTES, CHAVES_DE_FUNCAO, FUNCOES, NIVEIS_DE_AUTONOMIA, NOMES_DOS_AGEN
 /** `:chave` das rotas de função da governança. */
 export const chaveDeFuncaoSchema = z.enum(CHAVES_DE_FUNCAO)
 
-/** Uma função, como a tela a mostra. `suspensa` diz se a coordenação a desligou nesta escola: o servidor recusa executá-la. */
+/** Uma função, como a tela a mostra. `suspensa` diz se a função está suspensa nesta escola, por qualquer origem (a coordenação ou a Turmma, na escola ou em todas): o servidor recusa executá-la. */
 export const funcaoDoTimeSchema = z.strictObject({
   chave: chaveDeFuncaoSchema,
   nome: z.string().min(1),
