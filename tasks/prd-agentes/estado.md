@@ -1,7 +1,7 @@
 # Estado da execução — agentes
 
 ## Agora
-- **Espero:** linha 1: o `RELATÓRIO` do `Implementador` da tarefa 9.0 (grande), partida 17/12 18:07, 1ª tentativa (às 18:54 esperava a máquina calma para a carga e o portão). Linha 2: o `RELATÓRIO` do `Implementador 2` da tarefa 12.0 (grande), partida 17/12 ~18:58, 1ª tentativa. Linha 3: ociosa (a 10.0 espera a 9.0)
+- **Espero:** linha 1: o `RELATÓRIO` do `Implementador` da tarefa 9.0 (grande), partida 17/12 18:07, 1ª tentativa (às 18:54 esperava a máquina calma para a carga e o portão; às 20:47 mandou `ESPERA` pelo l2, e a ordem foi rodar o portão já: cada linha tem o seu ambiente, e load alto não é parada). ESCALADA da Mesa na r2 (`conformidade-reviewer` na 1ª e na 2ª, `revisor-geral` na 2ª, a Saída 2 do runbook): diagnóstico do `Arquiteto` em `.processo/ordens/diagnostico-9.md` (a Saída 2 sai; não é desenho); 22:50 `Implementador` reiniciado com `PEDIDO de retomada` (ordem r2 + diagnóstico). Linha 2: o `RELATÓRIO` do `Implementador 2` da tarefa 12.0 (grande), partida 17/12 ~18:58, 1ª tentativa. Linha 3: ociosa (a 10.0 espera a 9.0)
 - **Devo ainda:** a M1 da retro espera a F7. As quatro respostas do Joaquim (abaixo)
 - **Base:** `spec/agentes` em `e8ca9609`; esteira verde em `f532b79` (execução 50157804828)
 
