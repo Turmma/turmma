@@ -1,9 +1,9 @@
 # Estado da execução — agentes
 
 ## Agora
-- **Espero:** linha 1: o `RELATÓRIO` do `Implementador` da tarefa 9.0 (grande), partida 17/12 18:07, 1ª tentativa (às 18:54 esperava a máquina calma para a carga e o portão; às 20:47 mandou `ESPERA` pelo l2, e a ordem foi rodar o portão já: cada linha tem o seu ambiente, e load alto não é parada). ESCALADA da Mesa na r2 (`conformidade-reviewer` na 1ª e na 2ª, `revisor-geral` na 2ª, a Saída 2 do runbook): diagnóstico do `Arquiteto` em `.processo/ordens/diagnostico-9.md` (a Saída 2 sai; não é desenho); 22:50 `Implementador` reiniciado com `PEDIDO de retomada` (ordem r2 + diagnóstico). Linha 2: o `RELATÓRIO` do `Implementador 2` da tarefa 12.0 (grande), partida 17/12 ~18:58, 1ª tentativa. Linha 3: ociosa (a 10.0 espera a 9.0)
-- **Devo ainda:** a M1 da retro espera a F7. As quatro respostas do Joaquim (abaixo)
-- **Base:** `spec/agentes` em `e8ca9609`; esteira verde em `f532b79` (execução 50157804828)
+- **Espero:** linha 1: o `RELATÓRIO` do `Implementador` da correção `2026-12-17-material-pronto-some-na-esteira` (esteira VERMELHA em `0b521e3`, execução 50170972102: `e2e/material.spec.ts:555` [celular], depois da 11.0), partida 17/12 ~23:20, 1ª tentativa. Linha 2: o `RELATÓRIO` do `Implementador 2` da tarefa 12.0 (grande), partida 17/12 ~18:58 (quadro: 19:16), 1ª tentativa, ainda sem rodada da Mesa às 23:24 (passou das 4 horas). A tela respondeu ao `PEDIDO de estado`: a queda do e2e no celular ao suspender em todas era corrida do ambiente de teste (a limpeza de outro teste apagava uma escola no meio da transação). Ele pôs uma trava no suporte do e2e, sem mexer em código de produção, o estresse passou 216 de 216, e o portão roda em segundo plano desde 23:15. Depois do portão vem a 1ª rodada da Mesa 2. Não é tentativa repetida, então o Arquiteto não precisa diagnosticar. Linha 3: ociosa (a 10.0 não corre junto com a 12.0)
+- **Devo ainda:** a M1 da retro espera a F7. As cinco respostas do Joaquim (abaixo). Não liberar o Tutor a escola entre a 8.0 e a 11.0 (do relatório da 9.0). No `PEDIDO` da 10.0, a observação: o histograma de duração e o contador de falha da leitura do gasto (`daExecucao`) passaram à 10.0 pelo `TODO.md` ("Da agentes, tarefa 8.0" e "tarefa 9.0, fora dela"), e o `10_task.md` não os cita
+- **Base:** `spec/agentes` em `47ce560d`; esteira VERMELHA em `0b521e3` (execução 50170972102), a de `47ce560d` na fila (50208230977)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -22,8 +22,16 @@
 | correção `2026-12-17-retomada-da-turmma-sem-aviso` | `6bbc96d6` | Sonnet 5.5 | test-engineer e revisor-geral 3; os outros 2 | linha 2; encontro 17/12, spec em `bd2ebd33`; e2e 3x passou antes da última troca de palavra, o portão depois |
 | 7.0 | `2c619177` | Sonnet 5.5 | 2 (todos os sete) | linha 1; cortada pelo modo jogo (08:20) e retomada às 17:24 na mesma sessão; encontro 17/12, spec em `f532b791` |
 | 11.0 | `5140c71c` | Sonnet 5.5 | test-engineer e revisor-geral 2; os outros 1 | linha 2; encontro 17/12, spec em `e8ca9609`; 3 linhas no `TODO.md`, nenhuma com dono Joaquim |
+| 9.0 | `dcf48b60` | Sonnet 5.5 | conformidade 3 (REPROVADO 1ª e 2ª, ESCALADA, `diagnostico-9`: a Saída 2 do runbook sai); test-engineer 3; revisor-geral 3; os outros 3 | linha 1; encontro 17/12, spec em `47ce560d`; `Para o Joaquim:` abriu parada (abaixo) |
 
 ## Esperando o Joaquim
+## 17/12 23:05 — F11, tarefa 9.0 (de onde sai a imagem da volta "só até a 8.0")
+Decisão: antes do deploy da agentes, como o plantão consegue a imagem que volta o código só até a 8.0?
+Contexto: a 9.0 tirou a Saída 2 do runbook; com escola na lista de perguntas do Tutor cortadas, a volta vai só até o código da 8.0, e além disso sobe ao Joaquim (`docs/runbook.md`, "Voltar o código depois da agentes 9.0"). Se a agentes subir num deploy só, a imagem anterior já é de antes da 8.0. Linha no `TODO.md` ("tarefa 9.0, rodada 3"), dono Joaquim, "antes do deploy da agentes".
+Opções: o deploy ganha um ponto de volta intermediário (a 8.0 sobe antes da 9.0) | o runbook diz como obter a imagem (qual tag ou commit construir) e como achar quem decide fora do horário
+Recomendo: o runbook; um deploy intermediário só para isso é caro, e construir a imagem de um commit nomeado resolve; o prazo é antes do deploy da agentes.
+Segue sem esperar: a correção da esteira na linha 1, a 12.0 na linha 2 e a 10.0 (alertas e painel), que não muda em nenhuma das opções.
+
 ## 17/12 — F11, correção `2026-12-16-linhas-da-conta-em-eu-descem` (`4a884973`)
 Decisão: as duas linhas do `TODO.md` com dono Joaquim ficam para a próxima tarefa que mexer em Eu, ou viram correção agora?
 Contexto: `TODO.md:5980` (nome da escola cortado com reticências na linha de apoio de Eu, a 360 px e a partir de 1024 px, e mais cedo com letra ampliada); `TODO.md:5983` (sem e2e entre 768 e 1023 px). Custo já dito no desenho do `Arquiteto 2`: a 360 px "Como estou indo" começa abaixo das quatro linhas.
