@@ -1741,6 +1741,48 @@ Rode a lista de novo: **vazia** é o sinal de que a volta não reabre nenhuma fu
 
 **Depois:** nada a registrar.
 
+## Voltar o código depois da agentes 9.0 (rollback)
+
+*Procedimento, não alerta: não há regra em `infra/grafana/alertas/`. Vale para a volta da versão em que a execução da fila para no limite que a tarefa declara (agentes, tarefas 8.0 e 9.0; Tech Spec, seção 7c, linha "Migration e volta"). Do que a 9.0 usa, a migration `0079` só criou o índice `execucao_agente_no_limite_idx`, que o código anterior ignora: **não há nada a reverter no banco**, e por isso o bloco de SQL deste procedimento é só de leitura. A suspensão da Turmma, que a mesma `0079` trouxe, tem a seção dela ("Voltar o código depois da agentes 4.0"), e vale junto se a volta passar por ela.*
+
+**Deploy e volta fora do horário letivo** (regra 80, item 9).
+
+**Volte só até o código da 8.0, e não além.** A 9.0 e a 8.0 são duas voltas diferentes, e a diferença é o que o professor continua vendo:
+
+- **Voltar só a 9.0 (o código da 8.0)** é o caminho. O código da 8.0 já tem o código `LIMITE_DA_EXECUCAO` no esquema do `GET` e em `SEM_RESPOSTA_DO_TUTOR`: o `GET` de quem pediu a execução cortada segue devolvendo o código, e a pergunta do Tutor cortada segue aparecendo ao professor como "sem resposta" (`semRespostaHoje`, `ultimasTrocas`; regra 70, item 4; D8, D47). O que a 9.0 acrescentou e some: o contador `ia_execucao_no_limite_total` e o log `ia.execucao.no_limite`, a soma de `falhas_seguidas` na classificação cortada (a seção cortada volta à rotina como qualquer seção com a falha abaixo do teto, e pode ser cortada de novo) e o teste de carga que reprova o corte. **O corte em si segue definitivo no lote**: o processador já o tratava assim antes da 9.0.
+- **Voltar também a 8.0 (o código de antes do limite)** muda três coisas, e a segunda é a que importa:
+  1. **O `GET /v1/execucoes/:id` de quem pediu a execução cortada falha.** O esquema de antes lê o `erro` com um enum que não tem `LIMITE_DA_EXECUCAO`, e a leitura da execução já cortada devolve erro interno **só para quem a pediu**, e só enquanto a tela insiste nela. Os outros pedidos, de outras execuções, seguem em 200, e o pedido novo de quem foi cortado funciona. Caso: `apps/api/src/ia/limite-da-execucao.int.test.ts`, `a volta do código (rollback)…`, que grava uma execução `falhou` com um `erro` que o esquema não conhece e confere o erro interno, curto e tipado, só para ela.
+  2. **A pergunta do Tutor cortada some da supervisão do professor.** O código de antes da 8.0 conta como "sem resposta" só os `PASSAGEIROS`, e o `LIMITE_DA_EXECUCAO` não está entre eles: o turno cortado sai de `semRespostaHoje` e de `ultimasTrocas`, e o professor deixa de ver que o aluno perguntou e ficou sem resposta (a conversa pode já ter ido ao modelo, se o corte veio depois de uma chamada). Caso: `packages/shared/src/tutor/passageiros.test.ts`, `a volta do código para antes da 8.0 tira da supervisão a pergunta cortada…`.
+  3. **O limite deixa de existir**: o gateway de antes não confere o gasto da execução, a chamada que o corte pararia sai, e o consumo registra o gasto inteiro. O limite de custo do mês e o teto de segurança do lote continuam valendo, e é neles que a escola se protege até a versão nova voltar.
+
+**Antes de voltar além da 9.0 (a 8.0 também)**, **liste** as escolas que têm pergunta do Tutor cortada, na entrada do `psql` (`docker compose exec -T postgres psql -U educa -1 -v ON_ERROR_STOP=1`). A lista só tem ids e contagens, nunca o texto da pergunta:
+
+```sql
+-- volta-da-9.0: as perguntas do Tutor cortadas por escola, antes de voltar além da 9.0
+select escola_id, count(*) as cortadas
+  from execucao_agente
+ where tarefa = 'turno_do_tutor' and estado = 'falhou' and erro = 'LIMITE_DA_EXECUCAO'
+ group by escola_id
+ order by escola_id;
+```
+
+Lista **vazia** é o sinal de que a volta além da 9.0 não esconde nenhuma pergunta do professor: siga. **Com escola na lista, volte só até o código da 8.0**: nada some. Com escola na lista, a volta além da 8.0 não é procedimento de plantão: ela sobe ao Joaquim **[Joaquim]**, com a lista (a escola e a contagem). Suspender o Tutor nessas escolas não a substitui: a suspensão impede pergunta nova, mas não devolve ao professor a que já foi cortada, e para essa pergunta "sem resposta" é o caminho até um humano (regra 70, item 4; D8, D47, D36).
+
+**A imagem anterior pode já ser a volta além da 8.0.** A volta de código é a imagem anterior (`docker compose up -d` com ela). Ela só é "o código da 8.0" se houve um deploy com a 8.0 e sem a 9.0. Se a agentes subiu num deploy só, a imagem anterior é de antes da 8.0, e vale o parágrafo acima. Se o defeito está no próprio limite (a 8.0 cortando o que não devia), o caminho é a correção, e não a volta além da 8.0: enquanto isso, a pergunta cortada segue na supervisão.
+
+**A linha cortada não se reescreve.** A execução cortada é uma linha comum (`estado = 'falhou'`, `erro = 'LIMITE_DA_EXECUCAO'`, sem resultado, com as linhas de `consumo_ia` do que saiu antes do corte e, quando nada saiu, uma linha sem chamada e sem custo). Reescrever o `erro` para um código do código anterior apagaria a contagem do que foi cortado, e é a lista acima que a guarda.
+
+- **O lote.** A classificação do material que ficou `falhou LIMITE_DA_EXECUCAO` não volta sozinha à fila: ela já é definitiva. As seções dela voltam à classificação pela rotina, como qualquer seção com `falhas_seguidas` abaixo do teto.
+- **A métrica.** `ia_execucao_no_limite_total` para de subir (o código anterior não a conta), e a falta de pontos não é queda: **não a trate como incidente**.
+
+Se o `GET` de alguém aparecer como erro interno depois de voltar além da 9.0, peça para a pessoa pedir de novo: o pedido novo cria outra execução, e a cortada fica como está.
+
+**Na volta para a versão nova (roll-forward):** nada a rodar. A leitura da execução cortada volta a devolver `LIMITE_DA_EXECUCAO`, a pergunta cortada volta à supervisão, e o contador volta a subir.
+
+**Não faça:** `update` em `execucao_agente.erro` para o código anterior "entender" a linha, nem apagar a linha de `consumo_ia` do corte: o consumo é o que o orçamento do mês soma, e a contagem do corte é a que a lista acima guarda.
+
+**Depois:** registre a lista (a escola e a contagem) e, se a volta passou da 8.0 com escola na lista, a decisão do Joaquim.
+
 ## Voltar o código da prova no papel (rollback)
 
 *Procedimento, não alerta: não há regra própria em `infra/grafana/alertas/`; o sinal de que algo foi feito errado é o alerta "Prova vencida ainda aberta" (seção própria, acima) e o log `prova.nao_encerrada` do `worker-lote`.

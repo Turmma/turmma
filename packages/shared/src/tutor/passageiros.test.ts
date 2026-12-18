@@ -39,6 +39,14 @@ describe('SEM_RESPOSTA_DO_TUTOR: o que a supervisão do professor conta como per
     expect(PASSAGEIROS).not.toContain(ErrorCode.LIMITE_DA_EXECUCAO)
   })
 
+  it('a volta do código para antes da 8.0 tira da supervisão a pergunta cortada: o critério de lá era só `PASSAGEIROS`, e o de agora conta o corte (`docs/runbook.md`, "Voltar o código depois da agentes 9.0")', () => {
+    // O código anterior à 8.0 contava como "sem resposta" apenas os `PASSAGEIROS`: o turno que terminou `LIMITE_DA_EXECUCAO` sai de `semRespostaHoje` e de `ultimasTrocas`.
+    const contaNoCodigoAnterior = (erro: ErrorCode): boolean => PASSAGEIROS.includes(erro)
+    const contaAgora = (erro: ErrorCode): boolean => SEM_RESPOSTA_DO_TUTOR.includes(erro)
+    expect(contaNoCodigoAnterior(ErrorCode.LIMITE_DA_EXECUCAO)).toBe(false)
+    expect(contaAgora(ErrorCode.LIMITE_DA_EXECUCAO)).toBe(true)
+  })
+
   it('não repete código', () => {
     expect(new Set(SEM_RESPOSTA_DO_TUTOR).size).toBe(SEM_RESPOSTA_DO_TUTOR.length)
   })

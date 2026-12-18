@@ -64,13 +64,13 @@
   - [x] 8.5 O desvio da regra 30, item 8, e o `TODO.md`
   - [x] 8.6 Testes: um caso por limite e por saída, o pior caminho de cada tarefa, o gasto anterior, a fiação, isolamento
 
-- [ ] **9.0 — A execução da fila para no limite, sem adiar, e conta o que já gastou**
-  - [ ] 9.1 O processador, a classificação e o contador
-  - [ ] 9.2 `execucaoResponseSchema` e as quatro superfícies
-  - [ ] 9.3 A bancada com o limite de teste
-  - [ ] 9.4 O runbook "Voltar o código depois da 9.0"
-  - [ ] 9.5 A carga, `FASE=sala` e `FASE=reserva`
-  - [ ] 9.6 Testes: o lote, a reentrega, o consumo, o freio, o pior caminho de cada tarefa, o contador com corrida
+- [x] **9.0 — A execução da fila para no limite, sem adiar, e conta o que já gastou**
+  - [x] 9.1 O processador, a classificação e o contador
+  - [x] 9.2 `execucaoResponseSchema` e as quatro superfícies
+  - [x] 9.3 A bancada com o limite de teste
+  - [x] 9.4 O runbook "Voltar o código depois da 9.0"
+  - [x] 9.5 A carga, `FASE=sala` e `FASE=reserva`
+  - [x] 9.6 Testes: o lote, a reentrega, o consumo, o freio, o pior caminho de cada tarefa, o contador com corrida
 
 - [ ] **10.0 — A Operação vê as execuções paradas no limite, e o alerta tem runbook**
   - [ ] 10.1 A contagem no `uso`, pelo índice

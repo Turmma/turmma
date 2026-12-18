@@ -610,6 +610,24 @@ describe('o processador da classificação, com o instante e o provedor escolhid
       expect(await execucaoDe(execucaoId)).toMatchObject({ estado: 'falhou', erro: ErrorCode.IA_INDISPONIVEL })
       for (const secaoId of a.secoes) expect((await secaoDe(secaoId))?.falhas_seguidas).toBe(0)
     })
+
+    it('o corte da execução (`LIMITE_DA_EXECUCAO`) é definitivo: `falhou` na hora, sem adiar (o job termina), e soma uma falha em cada uma das seções da execução, e só nelas: nem a de outra execução da escola, nem as de outra escola (agentes, 9.0)', async () => {
+      fila.comModelo(() => Promise.reject(new LLMError('LIMITE_DA_EXECUCAO')))
+      const [primeira, segunda, daOutra] = a.secoes
+      // A execução cortada leva duas seções: o "+ 1 em cada seção" é o que a tabela de testes promete. A terceira, de outra execução da mesma escola, e as da outra escola, não rodam.
+      const execucaoId = await execucaoDaRotina(a, [primeira ?? '', segunda ?? ''])
+      const outraId = await execucaoDaRotina(a, [daOutra ?? ''])
+      const daEscolaB = await execucaoDaRotina(b)
+      // `rodar` rejeita com o `JobAdiadoError` se o lote fosse adiado: aqui o job termina.
+      await rodar(fila, a.escolaId, execucaoId)
+      expect(await execucaoDe(execucaoId)).toMatchObject({ estado: 'falhou', erro: ErrorCode.LIMITE_DA_EXECUCAO })
+      for (const secaoId of [primeira ?? '', segunda ?? '']) expect(await secaoDe(secaoId), secaoId).toMatchObject({ classificada_em: null, falhas_seguidas: 1, execucao_id: execucaoId })
+      expect(await secaoDe(daOutra ?? '')).toMatchObject({ falhas_seguidas: 0, execucao_id: outraId })
+      expect((await execucaoDe(outraId)).estado).toBe('pendente')
+      // Outra escola: uma seção dela não pode apontar para a execução de A (a chave estrangeira leva `escola_id`), então o isolamento é o da execução própria dela, que nem rodou.
+      for (const secaoId of b.secoes) expect(await secaoDe(secaoId), secaoId).toMatchObject({ falhas_seguidas: 0, execucao_id: daEscolaB })
+      expect((await execucaoDe(daEscolaB)).estado).toBe('pendente')
+    })
   })
 
   describe('a janela letiva', () => {

@@ -144,6 +144,9 @@ export type ResultadoDaExecucao = z.infer<typeof resultadoDaExecucaoSchema>
  * como inexistente). `resultado` só existe na `concluida`, e `erro`, só na `falhou`. `erro` é um `ErrorCode`: a tela
  * mostra a mensagem do catálogo (`MENSAGENS_DE_ERRO`), e o aluno nunca vê erro cru (regra 80, item 4). Nunca a entrada, o
  * prompt, o modelo nem o custo.
+ *
+ * **`LIMITE_DA_EXECUCAO`** (agentes, 8.0 e 9.0) é um dos `erro` possíveis em toda superfície (a ferramenta, a proposta, o turno do Tutor e o resumo do Analista): o worker o grava quando o passo seguinte não cabe no limite da tarefa.
+ * O esquema de antes da 8.0, que o código de antes da volta (rollback) ainda tem, não conhece o código: `docs/runbook.md`, "Voltar o código depois da agentes 9.0 (rollback)" (a volta só até o código da 8.0 o preserva).
  */
 export const execucaoResponseSchema = z
   .strictObject({

@@ -24,6 +24,9 @@ import {
   type GenerationRequest,
   type GenerationResult,
   type LimiteDeTokens,
+  type LimiteDaExecucao,
+  type ResultadoDaReserva,
+  type TaskDefinition,
   type LLMGatewayPorts,
   type LLMProvider,
   type LoggerBase,
@@ -57,6 +60,8 @@ import { TrechoSearch } from '../src/material/trecho-search.js'
 import { testConfig, type TestOverrides } from './test-config.js'
 import { MedidorDeTeste } from '../../../tools/testes/metricas.ts'
 import { ScriptedAdapter } from '../../../packages/core/src/ia/__fixtures__/scripted-adapter.js'
+import type { ModelCall, ModelResponse } from '../../../packages/core/src/ia/adapter.js'
+import { tokensDoPedido } from '../../../packages/core/src/ia/teto-de-entrada.js'
 import { subirApi, type TestApi } from './test-api.js'
 import { LLM_PROVIDER } from '../src/ia/ia.module.js'
 import { WorkerModule } from '../src/worker.module.js'
@@ -80,10 +85,55 @@ export interface GatewayDaBancada {
   readonly aprovadas: readonly TarefaDeIa[]
   /** A conferência da D62 da reserva que o gateway lê a cada chamada: a `SoberaniaNaSubida` de verdade, com o cadastro, ou a declaração do teste. Sem ela, vale conferida. */
   readonly conferenciaDaReserva?: DeclaracaoDeSoberania
+  /** A tabela de preços do gateway (`provedor:modelo`, com as vigências): é o que dá custo às linhas de consumo e ao limite de custo da execução (agentes, 9.0). Sem ela vale `PRECO_DOS_MODELOS`, que não tem o modelo roteirizado. */
+  readonly precos?: TabelaDePrecos
+  /**
+   * Liga o degrau do modelo menor (agentes, 9.0): um balde que sempre dá vaga (`limiteDeTokens`) e o modelo `menor-<perfil>` em cada perfil. É o que o 429 do principal precisa para descer ao menor, e por isso o pior caminho de
+   * seis passos só existe com ele; sem ele o 429 vai direto à reserva, como no `local`. O limitador de verdade (o Redis) é provado em `token-limiter` e em `llm-gateway.test.ts`: aqui o que se prova é o limite da execução.
+   */
+  readonly comMenor?: true
+  /**
+   * Os dois adaptadores gastam o **pior caso** em toda chamada que volta: o pedido inteiro, com a correção, e o teto de saída da tarefa (agentes, 9.0). É o que faz o custo do pior caminho andar de verdade, e o que a linha de
+   * `consumo_ia` guarda: sem ele cada chamada custaria 100 tokens de entrada e 20 de saída, e o limite de custo da execução nunca seria tocado.
+   */
+  readonly gastandoOPior?: true
+}
+
+/** Um balde que sempre dá vaga: o que a bancada prova com `comMenor` é o limite da execução, e não o limitador de tokens. */
+const BALDE_SEMPRE_ABERTO: LimiteDeTokens = {
+  async reservar(): Promise<ResultadoDaReserva> {
+    return { concedida: true, reserva: { acertar: async () => undefined }, usoDoTeto: 0 }
+  },
+}
+
+/** O modelo menor de cada perfil, o que `comMenor` entrega ao gateway da bancada. */
+const MODELOS_MENORES_DA_BANCADA: Readonly<Record<Perfil, string>> = { rapido: 'menor-rapido', padrao: 'menor-padrao', complexo: 'menor-complexo', visao: 'menor-visao' }
+
+/**
+ * A tarefa do catálogo com o `limiteDaExecucao` trocado (agentes, 9.0): o mesmo nome, a mesma função e o mesmo prompt, e por isso a mesma linha em `execucao_agente`, que o `CHECK` da tarefa prende ao catálogo. É o que
+ * o teste do lote e da reentrega usa para o limite caber em três passos sem esgotar um roteiro de seis. O gateway lê o limite de `pedido.tarefa`, que o comando de teste passa adiante: não há tarefa registrada à parte.
+ */
+export function tarefaComLimite<Entrada, Saida>(tarefa: TaskDefinition<Entrada, Saida>, limiteDaExecucao: LimiteDaExecucao): TaskDefinition<Entrada, Saida> {
+  return { ...tarefa, limiteDaExecucao }
+}
+
+/** O roteirizado que gasta o pior caso em toda chamada que volta (`gastandoOPior`): a entrada do pedido inteiro, com a correção, e a saída no teto da tarefa. */
+class NoPior extends ScriptedAdapter {
+  override async chamar<Entrada, Saida>(chamada: ModelCall<Entrada, Saida>): Promise<ModelResponse> {
+    const resposta = await super.chamar(chamada)
+    return { ...resposta, tokensDeEntrada: tokensDoPedido(chamada.tarefa, chamada.entrada, chamada.correcao), tokensDeSaida: chamada.tarefa.maximoDeTokensDeSaida }
+  }
 }
 
 /** A reserva da bancada: outro modelo em cada perfil (`reserva-<perfil>`), o que a aprovação confere junto do provedor. */
 class ReservaRoteirizada extends ScriptedAdapter {
+  override modeloDoPerfil(perfil: Perfil): string {
+    return `reserva-${perfil}`
+  }
+}
+
+/** A reserva que também gasta o pior caso. */
+class ReservaNoPior extends NoPior {
   override modeloDoPerfil(perfil: Perfil): string {
     return `reserva-${perfil}`
   }
@@ -142,7 +192,8 @@ class RegistroDaBancada extends RegistroDeComandos {
 
 const FILAS_POR_API = new WeakMap<TestApi, FilaDeIa>()
 
-function adaptadoresDe({ principal, reserva }: GatewayDaBancada): AdaptadoresDaBancada {
+function adaptadoresDe({ principal, reserva, gastandoOPior }: GatewayDaBancada): AdaptadoresDaBancada {
+  if (gastandoOPior === true) return { principal: new NoPior(principal.roteiro, true, principal.provedorId), reserva: new ReservaNoPior(reserva.roteiro, true, reserva.provedorId) }
   return { principal: new ScriptedAdapter(principal.roteiro, true, principal.provedorId), reserva: new ReservaRoteirizada(reserva.roteiro, true, reserva.provedorId) }
 }
 
@@ -296,6 +347,8 @@ export class FilaDeIa {
     this.#adaptadores = adaptadores
     return new LLMGateway({
       ...this.#portas,
+      ...(gateway.precos === undefined ? {} : { precos: gateway.precos }),
+      ...(gateway.comMenor === true ? { limiteDeTokens: BALDE_SEMPRE_ABERTO, modelosMenores: MODELOS_MENORES_DA_BANCADA } : {}),
       adaptador: adaptadores.principal,
       // O principal externo conferido: a conferência do principal é a do `soberania-na-subida.int.test.ts`, e o que esta bancada prova é o roteamento e a linha de cada chamada.
       soberania: { conferida: true },

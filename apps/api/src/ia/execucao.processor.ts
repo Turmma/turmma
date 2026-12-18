@@ -85,6 +85,9 @@ function duracaoDesde(inicio: number): number {
  *    dos tokens, as duas tentativas e o degrau. Estourado pelo próprio sinal, grava `falhou IA_TEMPO_ESGOTADO`. O abort do job
  *    (desligamento do worker, `prazoMs` do tipo) **não grava**: a reentrega decide.
  * 5. **Log só com ids, tarefa e código** (regra 20, item 9): nunca a mensagem do provedor nem a entrada.
+ * 6. **O limite da execução** (agentes, 9.0; Tech Spec §5, "Limite"): o gateway corta o passo que não cabe em `LIMITE_DA_EXECUCAO` e a execução termina `falhou` com esse código, **definitivo também no lote**: o corte não é
+ *    `IA_INDISPONIVEL`, e esperar não o muda (o mesmo pedido cabe tanto quanto antes). A classificação soma `falhas_seguidas` no gancho, na mesma transação. `ia.execucao.no_limite{escola,tarefa}` soma **uma vez por execução
+ *    cortada**, só quando o `update` devolve a linha. O lote que volta a `pendente` e roda de novo (provedor fora) e a reentrega **contam o que a execução já gastou**: o gateway lê o gasto do `consumo_ia` antes da primeira chamada (RF3).
  *
  * **O `lote`** (classificacao-bncc, 4.0; Tech Spec §5): o comando da fila `lote` é da rotina, e o mesmo processador o roda em `ia.executar-lote`, com quatro diferenças. (a) Sem pessoa nem ano: só o comando `daRotina` roda com
  * `quemPediu` ausente, lendo a execução por `paraExecutarDaRotina`. (b) **Antes de `rodando`**, confere a janela letiva (dentro dela, `JobAdiadoError` até a abertura, motivo `janela`, sem modelo e sem transição) e a
@@ -286,17 +289,22 @@ export class ExecucaoProcessor {
     const duracaoMs = duracaoDesde(inicio)
     logger.warn({ evento: 'ia.execucao.falhou', execucaoId, escolaId, tipo, codigo, duracaoMs, erro: erroDoLog })
     // Sem conseguir gravar a falha, a linha fica `rodando` e a varredura a encerra. O gancho do comando (as `falhas_seguidas` da classificação) roda na mesma transação, e só se a execução passou a `falhou` agora.
-    await banco
+    const passou = await banco
       .transaction(async (tx) => {
-        const passou = await new ExecucaoRepository(tx).marcarFalhou(execucaoId, codigo)
-        if (passou) await comando?.aoFalharDefinitivo?.(codigo, tx, execucaoId)
-        return passou
+        const marcou = await new ExecucaoRepository(tx).marcarFalhou(execucaoId, codigo)
+        if (marcou) await comando?.aoFalharDefinitivo?.(codigo, tx, execucaoId)
+        return marcou
       })
       .catch((erroAoGravar: unknown) => {
         // Só ids e o código: a mensagem do erro do banco não vai ao log (regra 20, item 9).
         logger.warn({ evento: 'ia.execucao.falha_nao_gravada', execucaoId, escolaId, codigo, erro: summarizeError(erroAoGravar) })
         return false
       })
+    // O corte do limite soma **uma vez por execução**, e só para quem passou a execução a `falhou` agora: a entrega que perdeu o `update` (a outra já a encerrou) e a gravação que falhou não contam (agentes, 9.0).
+    if (passou && codigo === ErrorCode.LIMITE_DA_EXECUCAO) {
+      this.#metricas.noLimite(escolaId, tipo)
+      logger.warn({ evento: 'ia.execucao.no_limite', execucaoId, escolaId, tipo, codigo })
+    }
   }
 
   /** O que não grava falha nenhuma: o desligamento do worker e o prazo do job abortam o sinal do job, e não a execução (a reentrega decide, 6.0); e a execução que a varredura já encerrou. */
