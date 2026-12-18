@@ -1,9 +1,9 @@
 # Estado da execução — agentes
 
 ## Agora
-- **Espero:** linha 2: o `RELATÓRIO` do `Implementador 2` da 12.0 (grande). Foi retomada em 18/12 depois do destrave do Joaquim para a rodada 4: aplica o bloqueante da r3 do frontend-reviewer (`achados/12_task.md:605`), e a contagem do frontend-reviewer recomeça. Linhas 1 e 3: ociosas (a 10.0 não corre junto com a 12.0)
-- **Devo ainda:** a M1 da retro espera a F7. As cinco respostas do Joaquim (abaixo). Não liberar o Tutor a escola entre a 8.0 e a 11.0 (do relatório da 9.0). No `PEDIDO` da 10.0, a observação: o histograma de duração e o contador de falha da leitura do gasto (`daExecucao`) passaram à 10.0 pelo `TODO.md` ("Da agentes, tarefa 8.0" e "tarefa 9.0, fora dela"), e o `10_task.md` não os cita
-- **Base:** `spec/agentes` em `0d9baac5`; esteira verde em `47ce560` (execução 50208230977). A de `0d9baac5` (com a correção da linha 1, que conserta o vermelho de `0b521e3`) ainda vai rodar
+- **Espero:** linha 1: o `RELATÓRIO` do `Implementador` da tarefa 10.0, com partida em 18/12 ~08:00, 1ª tentativa. Linhas 2 e 3: ociosas. É a última tarefa: depois vem a validação (passo 8)
+- **Devo ainda:** a M1 da retro espera a F7. As cinco respostas do Joaquim (abaixo). Não liberar o Tutor a escola entre a 8.0 e a 11.0 (do relatório da 9.0). (A observação do histograma e do contador de falha de `daExecucao` foi no `PEDIDO` da 10.0, 18/12.)
+- **Base:** `spec/agentes` em `5c735c1d`; esteira verde em `0d9baac` (execução 50215755708), a de `5c735c1d` vai rodar
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -24,8 +24,16 @@
 | 11.0 | `5140c71c` | Sonnet 5.5 | test-engineer e revisor-geral 2; os outros 1 | linha 2; encontro 17/12, spec em `e8ca9609`; 3 linhas no `TODO.md`, nenhuma com dono Joaquim |
 | 9.0 | `dcf48b60` | Sonnet 5.5 | conformidade 3 (REPROVADO 1ª e 2ª, ESCALADA, `diagnostico-9`: a Saída 2 do runbook sai); test-engineer 3; revisor-geral 3; os outros 3 | linha 1; encontro 17/12, spec em `47ce560d`; `Para o Joaquim:` abriu parada (abaixo) |
 | correção `2026-12-17-material-pronto-some-na-esteira` | `086a2cec` | Sonnet 5.5 | test-engineer e revisor-geral 2; os outros 1 | linha 1; encontro 18/12, spec em `0d9baac5`; causa fora da 11.0 (a leitura da tela saía na rede lenta), só e2e mudou |
+| 12.0 | `6124c743` | Sonnet 5.5 | frontend-reviewer 4 (AJUSTES 1ª a 3ª, `BLOQUEIO`, destravado pelo Joaquim); test-engineer e revisor-geral 4 (`ESCALADA` na 2ª, `diagnostico-12`); os outros 4 | linha 2; encontro 18/12, spec em `5c735c1d`; `Para o Joaquim:` abriu parada (acima), que não segura a 10.0 |
 
 ## Esperando o Joaquim
+## 18/12 ~08:00 — F11, tarefa 12.0 (`Para o Joaquim:` do relatório)
+Decisão: a linha da suspensão pela coordenação mostra "Sem motivo registrado." na Operação. Isso vira lacuna da AIA (D60)?
+Contexto: `TODO.md:6095`, "Da agentes, tarefa 12.0". O motivo da escola é opcional, e a tela está certa como está. O `conformidade-reviewer` diz que não bloqueia; é pergunta de produto sobre o procedimento de suspensão.
+Opções: deixar como está, com o motivo da coordenação opcional e a linha no `TODO.md` | registrar como lacuna nas AIAs, para fechar antes do primeiro aluno real
+Recomendo: deixar como está; não toca as regras 10, 20 ou 70 por si, e a revisão das AIAs antes do primeiro aluno real é o momento de decidir se o motivo passa a ser obrigatório.
+Segue sem esperar: a 10.0 (a aba Uso com as execuções no limite, e o alerta), que não lê nem mostra motivo de suspensão.
+
 ## 18/12 01:35 — F11, tarefa 12.0 (limite: frontend-reviewer reprovou 3 vezes seguidas)
 Decisão: você destrava o limite para a 12.0 ir à rodada 4 com a correção do frontend-reviewer, ou a 12.0 faz o commit como está e o defeito vira correção logo depois?
 Contexto: na r3, os outros seis revisores aprovaram, e o frontend-reviewer deu AJUSTES NECESSÁRIOS (sem veto) com um bloqueante. No celular, com termo na busca, o 1º toque num botão de função se perde: a caixa das achadas sai do DOM no blur (`Funcoes.tsx:140`, `if (!aberta) return null`), a página sobe e o toque erra o botão. É regressão da parte B do `diagnostico-12`. Achados em `tasks/prd-agentes/achados/12_task.md:605` (checkout da linha 2). A Mesa 2 não fez o commit.
