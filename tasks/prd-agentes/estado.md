@@ -1,7 +1,7 @@
 # Estado da execução — agentes
 
 ## Agora
-- **Espero:** o Joaquim: a palavra do pouso da F11 e as perguntas abertas em "Esperando o Joaquim". A validação foi APROVADA na rodada 1, a esteira está verde em `516e93c`, e as linhas estão fechadas (`linhas.ts fechar`). Os andares L1 a L3 saem depois do pouso. A vigia está desligada
+- **Espero:** nada da F11. O Joaquim mandou pousar em 18/12, e a correção da D55 abre em andar próprio depois. A retro da F11 vai ao lado da F7
 - **Devo ainda:** a M1 da retro espera a F7. As cinco respostas do Joaquim (abaixo). Não liberar o Tutor a escola entre a 8.0 e a 11.0 (do relatório da 9.0). (A observação do histograma e do contador de falha de `daExecucao` foi no `PEDIDO` da 10.0, 18/12.)
 - **Base:** `spec/agentes` com o commit de fechamento; esteira verde em `516e93c` (execução 50297532492)
 
@@ -34,6 +34,7 @@ Contexto: validação APROVADA na rodada 1 (`tasks/prd-agentes/validacao.md`, 19
 Opções: pousar agora | esperar
 Recomendo: pousar; tudo verde, e as perguntas abertas abaixo não dependem do pouso.
 Segue sem esperar: nada (o pouso é da própria spec).
+Respondida 18/12: "pousa a F11".
 
 ## 18/12 ~09:40 — F11, validação (pendência herdada, D55)
 Decisão: a fala "As discursivas de … estão corrigidas", dita pelo Assistente no balão com o selo IA (`apps/web/src/areas/professor/artefatos/entregas.ts:62`, `falaDaEntrega`), vira correção agora, ou fica no `TODO.md`?
@@ -41,6 +42,7 @@ Contexto: o Validador a viu na foto `professora--professor-time-assistente--celu
 Opções: correção em andar próprio (`correcao/*`) depois do pouso, antes da F7 | deixar no `TODO.md` para a próxima tarefa que mexer em `entregas.ts`
 Recomendo: correção logo depois do pouso; toca a regra 70, a troca é de uma frase com teste, e a demonstração mostra essa tela.
 Segue sem esperar: o pouso, porque a fala já está na `develop`.
+Respondida 18/12: "abre a correção da D55". É correção em andar próprio, depois do pouso.
 
 ## 18/12 ~08:00 — F11, tarefa 12.0 (`Para o Joaquim:` do relatório)
 Decisão: a linha da suspensão pela coordenação mostra "Sem motivo registrado." na Operação. Isso vira lacuna da AIA (D60)?
