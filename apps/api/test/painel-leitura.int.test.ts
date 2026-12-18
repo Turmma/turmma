@@ -1,5 +1,7 @@
 import { chaveDoPreco, createDatabase, createPool, OrcamentoDoMesRepository, runInContext, type Database, type DatabasePool, type DestinoDoAdaptador, type TabelaDePrecos } from '@educa/core'
 import {
+  FUNCAO_DA_TAREFA_DE_IA,
+  type TarefaDeIa,
   ErrorCode,
   ESCOLAS_POR_PAGINA,
   mesDeSaoPaulo,
@@ -327,6 +329,7 @@ describe('painel da operação: a lista de escolas e o uso, entre escolas (taref
         dia: periodo(7_000, 30, 5_000),
         mes: antes === undefined ? periodo(7_000, 30, 5_000) : periodo(8_000, 40, 9_000),
         ia: expect.objectContaining({ alunosAtivos: 0 }),
+        noLimite: { hoje: 0, mes: 0, porTarefa: [] },
       })
       expect(doItem(lido.itens, pouco)).toStrictEqual({
         id: pouco,
@@ -336,6 +339,7 @@ describe('painel da operação: a lista de escolas e o uso, entre escolas (taref
         dia: periodo(70, 3, 1_000),
         mes: antes === undefined ? periodo(70, 3, 1_000) : periodo(75, 4, 1_000),
         ia: expect.objectContaining({ alunosAtivos: 0 }),
+        noLimite: { hoje: 0, mes: 0, porTarefa: [] },
       })
       expect(soAsMinhas(lido.itens, [muito, pouco]).map((item) => item.id)).toEqual([muito, pouco])
 
@@ -827,6 +831,73 @@ describe('painel da operação: a lista de escolas e o uso, entre escolas (taref
       const { ia } = doItem(await usoPorCusto(), e.id)
       expect(ia.mes).toStrictEqual(deIa(1, 1, 150, 4 * REAIS, 0))
       expect(ia.hoje).toStrictEqual(deIa(1, 1, 150, 4 * REAIS, 0))
+    })
+
+    describe('paradas no limite da execução (agentes, 10.0; RF7)', () => {
+      /** Meio-dia do dia 15/04/2033 em São Paulo, para o "hoje" e o "mês" do caso terem dias antes e depois. */
+      const NO_DIA_15 = () => new PainelService(banco, { agora: () => new Date('2033-04-15T12:00:00-03:00') })
+      const usoNoDia15 = async () => (await NO_DIA_15().uso({ pagina: 1, ordem: 'nome' })).itens
+      const noLimiteDe = async (escolaId: string) => doItem(await usoNoDia15(), escolaId).noLimite
+
+      /** Uma execução terminada em `em`: `falhou` com o código dado, ou `concluida` sem código. A da classificação nasce sem ano e sem pessoa, como a da rotina; as outras, no ano da escola. */
+      function terminada(e: EscolaDeIa, tarefa: TarefaDeIa, em: string, erro: string | null = 'LIMITE_DA_EXECUCAO'): Promise<unknown> {
+        return pool.query(
+          `insert into execucao_agente (escola_id, ano_letivo_id, funcao, tarefa, solicitada_por, chave_envio, entrada, estado, resultado, erro, iniciada_em, concluida_em)
+           values ($1, $2, $3, $4, null, $5, jsonb_build_object('tarefa', $4::text), $6, $7::jsonb, $8, $9::timestamptz, $9::timestamptz)`,
+          [e.id, tarefa === 'classificar_secoes' ? null : e.anoId, FUNCAO_DA_TAREFA_DE_IA[tarefa], tarefa, randomUUID(), erro === null ? 'concluida' : 'falhou', erro === null ? '{"tipo":"mensagem"}' : null, erro, em],
+        )
+      }
+
+      it('no dia 15, A tem 2 hoje e 3 no mês e B, 1: o mês passado, outro código e a concluída ficam de fora, e a por tarefa traz hoje e mês de cada uma, a da classificação (sem ano e sem pessoa) junto, da que mais parou para a que menos; a parada de uma escola não entra na contagem da outra (isolamento)', async () => {
+        const a = await escolaDeIa()
+        const b = await escolaDeIa()
+        await terminada(a, 'gerar_atividade_objetiva', '2033-04-15T08:00:00-03:00')
+        await terminada(a, 'gerar_atividade_objetiva', '2033-04-15T09:00:00-03:00')
+        await terminada(a, 'classificar_secoes', '2033-04-01T00:10:00-03:00')
+        // 31/03 às 23h50 de São Paulo já é abril em UTC.
+        await terminada(a, 'gerar_atividade_objetiva', '2033-03-31T23:50:00-03:00')
+        await terminada(a, 'gerar_atividade_objetiva', '2033-04-15T10:00:00-03:00', 'IA_INDISPONIVEL')
+        await terminada(a, 'gerar_atividade_objetiva', '2033-04-15T10:00:00-03:00', null)
+        await terminada(b, 'turno_do_tutor', '2033-04-15T11:00:00-03:00')
+
+        expect(await noLimiteDe(a.id)).toStrictEqual({
+          hoje: 2,
+          mes: 3,
+          porTarefa: [
+            { tarefa: 'gerar_atividade_objetiva', hoje: 2, mes: 2 },
+            { tarefa: 'classificar_secoes', hoje: 0, mes: 1 },
+          ],
+        })
+        expect(await noLimiteDe(b.id)).toStrictEqual({ hoje: 1, mes: 1, porTarefa: [{ tarefa: 'turno_do_tutor', hoje: 1, mes: 1 }] })
+      })
+
+      it('tarefas com o mesmo número no mês saem na ordem do nome, e não na ordem em que pararam', async () => {
+        const e = await escolaDeIa()
+        await terminada(e, 'gerar_plano_de_aula', '2033-04-15T08:00:00-03:00')
+        await terminada(e, 'classificar_secoes', '2033-04-15T09:00:00-03:00')
+        await terminada(e, 'gerar_atividade_objetiva', '2033-04-15T10:00:00-03:00')
+
+        expect((await noLimiteDe(e.id))?.porTarefa.map((tarefa) => tarefa.tarefa)).toEqual(['classificar_secoes', 'gerar_atividade_objetiva', 'gerar_plano_de_aula'])
+      })
+
+      it('o dia e o mês são os de São Paulo, pelo relógio do serviço: 23h50 e 00h10 caem em dias diferentes, e o dia seguinte, o mês seguinte e a de agora de verdade não entram em hoje', async () => {
+        const e = await escolaDeIa()
+        // As duas primeiras são o mesmo dia em UTC (15/04).
+        await terminada(e, 'gerar_plano_de_aula', '2033-04-14T23:50:00-03:00')
+        await terminada(e, 'gerar_plano_de_aula', '2033-04-15T00:10:00-03:00')
+        await terminada(e, 'gerar_plano_de_aula', '2033-04-16T00:10:00-03:00')
+        await terminada(e, 'gerar_plano_de_aula', '2033-05-01T00:10:00-03:00')
+        await terminada(e, 'gerar_plano_de_aula', new Date().toISOString())
+        expect(await noLimiteDe(e.id)).toStrictEqual({ hoje: 1, mes: 3, porTarefa: [{ tarefa: 'gerar_plano_de_aula', hoje: 1, mes: 3 }] })
+      })
+
+      it('escola sem ano em curso traz `noLimite` com zeros e a lista vazia, e não some; e a parada da classificação dela conta, que não tem ano', async () => {
+        const semNada = await escolaDeIa({ semAnoEmCurso: true })
+        const comClassificacao = await escolaDeIa({ semAnoEmCurso: true })
+        await terminada(comClassificacao, 'classificar_secoes', '2033-04-15T08:00:00-03:00')
+        expect(await noLimiteDe(semNada.id)).toStrictEqual({ hoje: 0, mes: 0, porTarefa: [] })
+        expect(await noLimiteDe(comClassificacao.id)).toStrictEqual({ hoje: 1, mes: 1, porTarefa: [{ tarefa: 'classificar_secoes', hoje: 1, mes: 1 }] })
+      })
     })
 
     it('GET /uso aceita `ordem=custo` e GET /escolas a recusa com `ENTRADA_INVALIDA`', async () => {

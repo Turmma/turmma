@@ -201,7 +201,7 @@ function comIa(n: number, ia: Partial<UsoDeIaDaEscolaDoPainel>, extra: Partial<U
   return usoDaEscolaDoPainel(n, { ia: { ...base.ia, ...ia }, ...extra })
 }
 
-/** As nove medidas de IA da linha da tabela, depois das seis da infra, como estão escritas na tela (o botão leva o nome acessível dentro da célula, e por isso o texto vem sem ele). */
+/** As dez medidas de IA da linha da tabela, depois das seis da infra, como estão escritas na tela (o botão leva o nome acessível dentro da célula, e por isso o texto vem sem ele). */
 function celulasDeIa(linha: HTMLElement): string[] {
   return within(linha)
     .getAllByRole('cell')
@@ -214,7 +214,7 @@ describe('Uso: o grupo "IA" (camada-ia, 8.0; RF11)', () => {
     fakeNetwork().responder(lista([usoDaEscolaDoPainel(1)]))
     renderOperacaoScreen(<Uso />)
     const tabela = await screen.findByRole('table')
-    expect(within(tabela).getByRole('columnheader', { name: 'IA (hoje, até agora, e mês)' }).getAttribute('colspan')).toBe('9')
+    expect(within(tabela).getByRole('columnheader', { name: 'IA (hoje, até agora, e mês)' }).getAttribute('colspan')).toBe('10')
     expect(within(tabela).getByRole('columnheader', { name: 'Dia 23/09/2026' })).toBeTruthy()
     expect(screen.getByText('Último dia fechado:', { exact: false }).textContent).toContain('23/09/2026')
     expect(screen.getByText('A infra mostra o último dia fechado; a IA mostra hoje, até agora, e o mês corrente.')).toBeTruthy()
@@ -236,7 +236,7 @@ describe('Uso: o grupo "IA" (camada-ia, 8.0; RF11)', () => {
     const linha = within(tabela).getAllByRole('row')[2]
     if (linha === undefined) throw new Error('sem linha')
     // R$ 31,00 sobre 100 alunos: R$ 0,31 de R$ 5,00; a porcentagem é a da API, e a tela não a calcula.
-    expect(celulasDeIa(linha)).toEqual(['4', '1.200.000', 'R$ 2,50', '1.234', '12.345.678', 'R$ 31,00', 'R$ 0,31 de R$ 5,00', '62% do orçamento', '3'])
+    expect(celulasDeIa(linha)).toEqual(['4', '1.200.000', 'R$ 2,50', '1.234', '12.345.678', 'R$ 31,00', 'R$ 0,31 de R$ 5,00', '62% do orçamento', '3', '0 hoje · 0 no mês'])
     expect(within(linha).queryByRole('button', { name: /Definir orçamento/ })).toBeNull()
   })
 
@@ -257,7 +257,7 @@ describe('Uso: o grupo "IA" (camada-ia, 8.0; RF11)', () => {
     const linha = within(tabela).getAllByRole('row')[2]
     if (linha === undefined) throw new Error('sem linha')
     const celulas = celulasDeIa(linha)
-    expect(celulas.slice(5)).toEqual(['R$ 20,00', 'sem aluno ativo', 'sem porcentagem', '1'])
+    expect(celulas.slice(5)).toEqual(['R$ 20,00', 'sem aluno ativo', 'sem porcentagem', '1', '0 hoje · 0 no mês'])
     expect(within(linha).queryByRole('button', { name: /Definir orçamento/ })).toBeNull()
     expect(within(linha).queryByText(/%/)).toBeNull()
   })
@@ -274,7 +274,7 @@ describe('Uso: o grupo "IA" (camada-ia, 8.0; RF11)', () => {
     expect(botao.textContent).toContain('Definir orçamento')
   })
 
-  it('no celular, o cartão diz as mesmas nove medidas sob o título do grupo, com "Ver meses" e "Definir orçamento"', async () => {
+  it('no celular, o cartão diz as mesmas dez medidas sob o título do grupo, com "Ver meses" e "Definir orçamento"', async () => {
     janelaDe(360)
     fakeNetwork().responder(lista([usoDaEscolaDoPainel(1)]))
     renderOperacaoScreen(<Uso />)
@@ -295,10 +295,106 @@ describe('Uso: o grupo "IA" (camada-ia, 8.0; RF11)', () => {
       'Custo por aluno no mês, contra o valor',
       'Orçamento do mês',
       'Chamadas da reserva no mês',
+      'Paradas no limite',
     ])
     expect(within(cartao).getByText('sem orçamento definido')).toBeTruthy()
     expect(within(cartao).getByRole('button', { name: /^Definir orçamento\s*da escola Escola Sintética 1$/ })).toBeTruthy()
     expect(within(cartao).getByRole('button', { name: /^Ver meses\s*de IA da escola Escola Sintética 1$/ })).toBeTruthy()
+  })
+})
+
+describe('Uso: "Paradas no limite" (agentes, 10.0; RF7)', () => {
+  const PARADAS: UsoDaEscolaDoPainel['noLimite'] = {
+    hoje: 1_234,
+    mes: 5_678,
+    porTarefa: [
+      { tarefa: 'gerar_atividade_objetiva', hoje: 1_200, mes: 5_600 },
+      { tarefa: 'classificar_secoes', hoje: 34, mes: 78 },
+    ],
+  }
+  const comParadas = (n: number) => usoDaEscolaDoPainel(n, { noLimite: PARADAS })
+  const linhaDe = (tabela: HTMLElement, posicao: number): HTMLElement => {
+    const linha = within(tabela).getAllByRole('row')[2 + posicao]
+    if (linha === undefined) throw new Error('sem linha')
+    return linha
+  }
+  const botaoDe = (onde: HTMLElement, n: number) => within(onde).getByRole('button', { name: new RegExp(`^Ver por tarefa\\s*as paradas no limite da escola Escola Sintética ${String(n)}$`) })
+  /** As tarefas abertas, como o leitor de tela as ouve: a lista fechada está `hidden` e não entra. */
+  const abertas = (onde: HTMLElement) => within(onde).queryAllByRole('listitem').map((item) => item.textContent)
+  const AS_DUAS = ['Atividade objetiva1.200 hoje · 5.600 no mês', 'Classificação do material34 hoje · 78 no mês']
+
+  it('na tabela, os números são os da API; só a escola com parada no mês tem "Ver por tarefa", que abre e fecha os nomes das tarefas em português, sem a chave', async () => {
+    fakeNetwork().responder(lista([comParadas(1), usoDaEscolaDoPainel(2)]))
+    renderOperacaoScreen(<Uso />)
+    const tabela = await screen.findByRole('table')
+    const primeira = linhaDe(tabela, 0)
+    const segunda = linhaDe(tabela, 1)
+    expect(celulasDeIa(primeira)[9]).toBe('1.234 hoje · 5.678 no mês')
+    expect(celulasDeIa(segunda)[9]).toBe('0 hoje · 0 no mês')
+    expect(within(segunda).queryByRole('button', { name: /Ver por tarefa/ })).toBeNull()
+
+    const botao = botaoDe(primeira, 1)
+    expect(botao.getAttribute('aria-expanded')).toBe('false')
+    expect(abertas(primeira)).toEqual([])
+    await userEvent.click(botao)
+    expect(botao.getAttribute('aria-expanded')).toBe('true')
+    expect(abertas(primeira)).toEqual(AS_DUAS)
+    expect(document.getElementById(botao.getAttribute('aria-controls') ?? '')?.textContent).toContain('Classificação do material')
+    expect(document.body.textContent).not.toMatch(/classificar_secoes|gerar_atividade_objetiva/)
+    await userEvent.click(botao)
+    expect(botao.getAttribute('aria-expanded')).toBe('false')
+    expect(abertas(primeira)).toEqual([])
+  })
+
+  it('abrir as tarefas de uma escola não abre as da outra', async () => {
+    fakeNetwork().responder(lista([comParadas(1), comParadas(2)]))
+    renderOperacaoScreen(<Uso />)
+    const tabela = await screen.findByRole('table')
+    await userEvent.click(botaoDe(linhaDe(tabela, 0), 1))
+    expect(abertas(linhaDe(tabela, 0))).toEqual(AS_DUAS)
+    expect(abertas(linhaDe(tabela, 1))).toEqual([])
+    expect(botaoDe(linhaDe(tabela, 1), 2).getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('na lista recarregada em outra ordem, o aberto segue a escola, e não a posição', async () => {
+    const rede = fakeNetwork()
+    rede.responder(lista([comParadas(1), comParadas(2)]))
+    rede.responder(lista([comParadas(2), comParadas(1)]))
+    renderOperacaoScreen(<Uso />)
+    await userEvent.click(botaoDe(linhaDe(await screen.findByRole('table'), 0), 1))
+    expect(abertas(linhaDe(screen.getByRole('table'), 0))).toEqual(AS_DUAS)
+    await userEvent.click(screen.getByRole('button', { name: 'Mais custo de IA no mês' }))
+    await waitFor(() => expect(linhaDe(screen.getByRole('table'), 0).textContent).toContain('Escola Sintética 2'))
+    expect(rede.chamadas.at(-1)?.caminho).toBe('/v1/operacao/uso?pagina=1&ordem=custo')
+    expect(abertas(linhaDe(screen.getByRole('table'), 0))).toEqual([])
+    expect(abertas(linhaDe(screen.getByRole('table'), 1))).toEqual(AS_DUAS)
+    expect(botaoDe(linhaDe(screen.getByRole('table'), 1), 1).getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('na troca de página, o aberto não passa à escola que entra no lugar', async () => {
+    const rede = fakeNetwork()
+    rede.responder(lista([comParadas(1)], { total: 26 }))
+    rede.responder(lista([comParadas(26)], { total: 26, pagina: 2 }))
+    renderOperacaoScreen(<Uso />)
+    await userEvent.click(botaoDe(linhaDe(await screen.findByRole('table'), 0), 1))
+    expect(abertas(linhaDe(screen.getByRole('table'), 0))).toEqual(AS_DUAS)
+    await userEvent.click(screen.getByRole('button', { name: 'Próxima' }))
+    await screen.findByText('Escola Sintética 26')
+    const nova = linhaDe(screen.getByRole('table'), 0)
+    expect(botaoDe(nova, 26).getAttribute('aria-expanded')).toBe('false')
+    expect(abertas(nova)).toEqual([])
+  })
+
+  it('no celular, o cartão diz os mesmos números e abre as mesmas tarefas', async () => {
+    janelaDe(360)
+    fakeNetwork().responder(lista([comParadas(1)]))
+    renderOperacaoScreen(<Uso />)
+    const cartao = (await screen.findAllByRole('listitem'))[0]
+    if (cartao === undefined) throw new Error('sem cartão')
+    expect(within(cartao).getByText('Paradas no limite').nextElementSibling?.textContent).toContain('1.234 hoje · 5.678 no mês')
+    expect(abertas(cartao)).toEqual([])
+    await userEvent.click(botaoDe(cartao, 1))
+    expect(abertas(cartao)).toEqual(AS_DUAS)
   })
 })
 

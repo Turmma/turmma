@@ -229,6 +229,13 @@ export const METRICS = {
    */
   execucaoNoLimite: 'ia.execucao.no_limite',
   /**
+   * Quanto a leitura do gasto anterior da execução levou, em segundos (agentes, tarefa 10.0): os passos e o custo já gastos, lidos do banco no caminho de todo pedido de modelo com execução, antes da primeira chamada.
+   * Mede a leitura que deu certo e a que falhou; o pedido sem execução não lê nada e não mede. Sem rótulo.
+   */
+  duracaoDaLeituraDoGasto: 'ia.gasto.leitura_duracao',
+  /** As leituras do gasto que falharam (10.0), por `tarefa`: o pedido termina `IA_INDISPONIVEL` sem chamar o modelo. A série de cada tarefa nasce em zero. Sem escola, aluno nem execução. */
+  falhasDaLeituraDoGasto: 'ia.gasto.leitura_falhas',
+  /**
    * Quanto cada chamada ao provedor de IA levou, em segundos (reengenharia-continuacao, tarefa 10.0; RF8), por `provedor` (o id do provedor contratado, ou a origem do adaptador:
    * `falso`, `openai_compat`), `perfil` e `resultado` (`ok` ou `erro`). Só a chamada ao modelo: a espera pela vaga de tokens e a repetição por saída inválida não entram.
    * Nunca a escola, o aluno, a execução nem o texto.

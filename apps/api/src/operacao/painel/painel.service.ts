@@ -146,7 +146,7 @@ export class PainelService {
   }
 
   /**
-   * Uma página do uso por escola, com o último dia fechado e o mês dele como referência para a infra, e o grupo `ia` (hoje e o mês corrente de São Paulo, pelo relógio do serviço). Na ordem `custo`, a de maior
+   * Uma página do uso por escola, com o último dia fechado e o mês dele como referência para a infra, o grupo `ia` e as paradas no limite da execução (hoje e o mês corrente de São Paulo, pelo relógio do serviço). Na ordem `custo`, a de maior
    * custo de IA do mês primeiro.
    */
   async uso({ pagina, ordem }: UsoDoPainelQuery): Promise<UsoDoPainelResponse> {

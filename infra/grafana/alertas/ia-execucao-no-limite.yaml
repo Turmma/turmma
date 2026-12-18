@@ -1,0 +1,66 @@
+# Alerta "Execução de IA cortada no limite da tarefa" (agentes, tarefa 10.0; RF7; runbook: docs/runbook.md#execução-de-ia-cortada-no-limite-da-tarefa).
+# Provisionado por arquivo no Grafana da observabilidade local (infra/compose.yml monta esta pasta em provisioning/alerting).
+#
+# `ia.execucao.no_limite{escola_id, tarefa}` soma uma vez por execução que terminou `falhou LIMITE_DA_EXECUCAO` (o passo seguinte não cabia nos passos nem no custo que a tarefa declara). É defeito nosso
+# (prompt, modelo ou preço que mudou), não há taxa aceitável, e qualquer corte alerta. Só o corte conta: a saída inválida do modelo na mesma tarefa é `IA_SAIDA_INVALIDA` e não entra aqui.
+#
+# A série de cada escola e tarefa **nasce no primeiro corte** (não há série em zero na subida), e o `increase()` não conta o primeiro ponto de uma série nova: por isso o segundo termo, `unless ... offset 15m`,
+# pega a série que não existia há 15 min. O `increase()` cobre a série que já existia, inclusive a zerada por uma troca de processo. O valor da consulta não é a conta de cortes (uma série nova pode entrar pelos
+# dois termos): a conta, por escola e tarefa, está na aba Uso da Operação, lida do banco.
+#
+# Sem corte é normal: sem série, o estado é normal. Passados 15 min do último corte o alerta se resolve sozinho. Um buraco de coleta maior que o alcance da consulta pode fazer uma série antiga parecer nova
+# e disparar de novo: confira a hora do corte na aba Uso.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: ia-execucao-no-limite
+    folder: Educa.ia alertas
+    interval: 10s
+    rules:
+      - uid: educa-ia-execucao-no-limite
+        title: Execução de IA cortada no limite da tarefa
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        isPaused: false
+        labels:
+          area: ia
+        annotations:
+          summary: 'A tarefa {{ $labels.tarefa }} teve execução cortada no limite na escola {{ $labels.escola_id }}'
+          description: 'O passo seguinte não cabia no limite de passos ou de custo da tarefa, e não foi enviado. É falha do limite que declaramos (ou de prompt, modelo ou preço que mudou), não de saída inválida do modelo. Siga o runbook.'
+          runbook_url: https://github.com/Turmma/turmma/blob/main/docs/runbook.md#execução-de-ia-cortada-no-limite-da-tarefa
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              datasource:
+                type: prometheus
+                uid: prometheus
+              expr: 'sum by (escola_id, tarefa) ((increase(ia_execucao_no_limite_total[15m]) > 0) or (ia_execucao_no_limite_total unless ia_execucao_no_limite_total offset 15m))'
+              instant: true
+              range: false
+              intervalMs: 10000
+              maxDataPoints: 43200
+          - refId: C
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - type: query
+                  evaluator:
+                    type: gt
+                    params: [0]

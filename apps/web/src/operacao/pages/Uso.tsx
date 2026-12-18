@@ -13,9 +13,10 @@ import { ErroDaOperacao } from '../components/CascaDaOperacao'
 import { DialogoDoOrcamento, type AlvoDoOrcamento } from '../components/DialogoDoOrcamento'
 import { MesesDeIa } from '../components/MesesDeIa'
 import { Pagination, SortSelect, VazioAlemDaUltima } from '../components/NavegacaoDaLista'
+import { ParadasNoLimite } from '../components/ParadasNoLimite'
 import { ScrollableList, useOverflow } from '../components/ScrollableList'
 import { formatDia, formatMedidaDoUso, formatMesDeReferencia, MEDIDAS_DO_USO, ROTULO_DO_USO } from '../format'
-import { reais, TEXTO_DO_USO_VAZIO, TEXTO_DOS_DOIS_PERIODOS_DO_USO, TITULO_DO_GRUPO_DE_IA, textoDoCustoPorAluno, textoDoOrcamentoDoMes } from '../textos'
+import { reais, TEXTO_DO_USO_VAZIO, TEXTO_DOS_DOIS_PERIODOS_DO_USO, TITULO_DAS_PARADAS_NO_LIMITE, TITULO_DO_GRUPO_DE_IA, textoDoCustoPorAluno, textoDoOrcamentoDoMes } from '../textos'
 import { useOperacaoPageTitle } from '../document-title'
 
 /** Os dois períodos de cada escola, na ordem da tela: o último dia fechado, e o mês dele até esse dia. */
@@ -95,6 +96,7 @@ const COLUNAS_DE_IA: readonly ColunaDeIa[] = [
   },
   { chave: 'orcamento', titulo: 'Orçamento do mês', celula: (escola, aoDefinir) => <OrcamentoDaLinha escola={escola} aoDefinir={aoDefinir} /> },
   { chave: 'reserva', titulo: 'Chamadas da reserva no mês', celula: ({ ia }) => <Numero valor={ia.mes.chamadasPeloProvedorDeReserva} /> },
+  { chave: 'no-limite', titulo: TITULO_DAS_PARADAS_NO_LIMITE, celula: ({ nome, noLimite }) => <ParadasNoLimite escola={nome} noLimite={noLimite} /> },
 ]
 
 /** Um número inteiro da IA, inteiro na linha: "1.234.567" nunca quebra no meio. */
@@ -115,7 +117,8 @@ function VerMeses({ escola, aoAbrir }: { escola: UsoDaEscolaDoPainel; aoAbrir: A
 /**
  * Computador: a tabela, com a escola como cabeçalho da linha e os dois períodos como grupos de três colunas, com o dia e o
  * mês de referência no cabeçalho de cada grupo. Na pele do produto (D80): moldura de 2 px de canto 16, cabeçalho de 44 px e
- * linha de 64. A tabela que passa da largura **rola dentro da própria moldura**, que aí — e só aí — recebe foco.
+ * linha de 64. A tabela que passa da largura **rola dentro da própria moldura**, que aí — e só aí — recebe foco. A moldura é
+ * `relative` para o texto só de leitor de tela das colunas da direita (`sr-only`, posição absoluta) ficar no recorte dela.
  */
 function TabelaDoUso({ escolas, referencia, aoAbrir }: { escolas: readonly UsoDaEscolaDoPainel[]; referencia: Referencia; aoAbrir: AoAbrir }) {
   const moldura = useRef<HTMLDivElement>(null)
@@ -124,12 +127,12 @@ function TabelaDoUso({ escolas, referencia, aoAbrir }: { escolas: readonly UsoDa
     <div
       ref={moldura}
       {...(sobra ? { role: 'region', 'aria-label': 'Medidas de cada escola', tabIndex: 0 } : {})}
-      className="min-w-0 overflow-x-auto rounded-cartao border-2 border-borda"
+      className="relative min-w-0 overflow-x-auto rounded-cartao border-2 border-borda"
     >
       <table className="w-full border-collapse text-left">
         <caption className="sr-only">
-          Uso de cada escola. Infra, no último dia fechado e no mês: requisições, tarefas em segundo plano e armazenamento. IA, hoje até agora e no mês: chamadas, tokens, reais, custo por aluno contra o valor, orçamento e chamadas da
-          reserva
+          Uso de cada escola. Infra, no último dia fechado e no mês: requisições, tarefas em segundo plano e armazenamento. IA, hoje até agora e no mês: chamadas, tokens, reais, custo por aluno contra o valor, orçamento, chamadas da
+          reserva e execuções paradas no limite
         </caption>
         <thead>
           <tr>
@@ -227,7 +230,7 @@ function Cartoes({ escolas, referencia, aoAbrir }: { escolas: readonly UsoDaEsco
               {COLUNAS_DE_IA.map((coluna) => (
                 <div key={coluna.chave} className="flex flex-wrap items-baseline justify-between gap-x-3">
                   <dt className="t-apoio min-w-0 text-sutil">{coluna.titulo}</dt>
-                  <dd className="t-apoio min-w-0 text-right font-bold tabular-nums text-tinta">{coluna.celula(escola, (alvo) => aoAbrir('orcamento', alvo))}</dd>
+                  <dd className="t-apoio ml-auto min-w-0 text-right font-bold tabular-nums text-tinta">{coluna.celula(escola, (alvo) => aoAbrir('orcamento', alvo))}</dd>
                 </div>
               ))}
             </dl>
@@ -266,8 +269,8 @@ function DialogosDoUso({ aberta, aoFechar, aoSalvar, focarNaEscola }: PropsDosDi
 /**
  * Uso (`/operacao/uso`; Tech Spec da A0b, seção 9; RF4 e RF5; camada-ia, 8.0, RF11): o uso de infra de cada escola —
  * requisições, tarefas em segundo plano e armazenamento (D30) —, no último dia fechado e no mês dele, e o de IA —
- * chamadas, tokens, reais, custo por aluno contra o valor, porcentagem e o que a reserva atendeu —, hoje até agora e no
- * mês corrente, lado a lado. **Só número**, por escola, nunca pessoa (D10, D76). As datas da infra são as que a API
+ * chamadas, tokens, reais, custo por aluno contra o valor, porcentagem, o que a reserva atendeu e as execuções paradas no
+ * limite (agentes, 10.0) —, hoje até agora e no mês corrente, lado a lado. **Só número**, por escola, nunca pessoa (D10, D76). As datas da infra são as que a API
  * devolveu: o dia de hoje só entra depois da consolidação, e a escola sem uso consolidado aparece com zero. A
  * porcentagem vem da API: nenhuma tela a calcula.
  *

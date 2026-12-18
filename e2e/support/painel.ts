@@ -184,6 +184,24 @@ export async function definirUsoDaEscolaSemeada(escolaId: string, uso: { readonl
 }
 
 /**
+ * Execuções que pararam no limite da execução (`LIMITE_DA_EXECUCAO`; agentes, 10.0), terminadas agora, na escola: `quantas` de cada tarefa. A da classificação é a da rotina, sem ano e sem pessoa; a das outras tarefas
+ * pede um ano letivo, que nasce aqui. Nenhum texto: a entrada é só o nome da tarefa. A remoção da escola as leva junto (`apagarDadosDasEscolas`).
+ */
+export async function semearParadasNoLimite(escolaId: string, paradas: ReadonlyArray<{ readonly tarefa: 'gerar_atividade_objetiva' | 'classificar_secoes'; readonly quantas: number }>): Promise<void> {
+  await comBanco(async (banco) => {
+    const anoId = await id(banco, "insert into ano_letivo (escola_id, ano, inicio, fim, situacao) values ($1, 2026, date '2026-02-01', date '2026-12-15', 'em_curso') returning id", [escolaId])
+    for (const { tarefa, quantas } of paradas) {
+      const daRotina = tarefa === 'classificar_secoes'
+      await banco.query(
+        `insert into execucao_agente (escola_id, ano_letivo_id, funcao, tarefa, chave_envio, entrada, estado, erro, iniciada_em, concluida_em)
+         select $1, $2, $3, $4, gen_random_uuid(), jsonb_build_object('tarefa', $4::text), 'falhou', 'LIMITE_DA_EXECUCAO', now(), now() from generate_series(1, $5::int)`,
+        [escolaId, daRotina ? null : anoId, daRotina ? 'classificacao_do_material' : 'conversa_e_ferramentas', tarefa, quantas],
+      )
+    }
+  })
+}
+
+/**
  * Apaga, de uma vez, o que toda tabela com FK para `escola` guarda das escolas dadas (menos a própria escola). A lista vem do catálogo do
  * Postgres, não de uma enumeração à mão: a FK de uma tabela nova (`job_registro`, `expurgo_execucao`, `orcamento_ia_do_mes`…) quebrava a
  * limpeza a cada vez, porque nenhuma tem `on delete`. A ordem é a das FKs entre essas tabelas: a que aponta para outra (`convite` para

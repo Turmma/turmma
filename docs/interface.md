@@ -1238,10 +1238,10 @@ põe as abas na página.
   mesmo diálogo de "Definir orçamento" (camada-ia, 8.0)
 - **Aba Uso** (`/operacao/uso`; camada-ia, 8.0; RF11): por escola, o uso de infra (D30) e o de IA contra o valor por aluno (D39).
   No computador, uma tabela com a escola como cabeçalho da linha, o grupo da infra (**Dia** e **Mês**, cada um com requisições, tarefas
-  em segundo plano e armazenamento: o último dia fechado e o mês dele até esse dia) e o grupo **"IA (hoje, até agora, e mês)"**, com nove
+  em segundo plano e armazenamento: o último dia fechado e o mês dele até esse dia) e o grupo **"IA (hoje, até agora, e mês)"**, com dez
   colunas: chamadas, tokens e reais de hoje; chamadas, tokens e reais do mês; "Custo por aluno no mês, contra o valor" ("R$ 0,31 de R$ 5,00",
   ou só "R$ 0,31" quando não há valor; "sem aluno ativo" quando não há aluno); "Orçamento do mês" ("62% do orçamento", sempre em texto, nunca só
-  cor); e as chamadas da reserva no mês. A tabela que passa da largura rola dentro da própria moldura, que então recebe foco. No celular, um
+  cor); as chamadas da reserva no mês; e **"Paradas no limite"** (agentes, 10.0; RF7): "2 hoje · 3 no mês", as execuções de IA cortadas no limite da tarefa ("0 hoje · 0 no mês" quando não houve), com **"Ver por tarefa"** (só com parada no mês; o nome acessível diz a escola, `aria-expanded`), que abre na própria célula, ou no cartão, cada tarefa pelo nome em português ("Atividade objetiva", "Classificação do material"…), com hoje e mês, e nunca a chave. A tabela que passa da largura rola dentro da própria moldura, que então recebe foco. No celular, um
   cartão por escola com os mesmos blocos empilhados (dia, mês e o grupo de IA), sem rolagem horizontal a 360 px. A tela diz os dois períodos:
   "A infra mostra o último dia fechado; a IA mostra hoje, até agora, e o mês corrente." Os números ficam inteiros na linha ("1.234.567",
   "R$ 98.765.432,00" nunca quebram); R$ com vírgula; **nenhuma tela calcula porcentagem**: ela vem da API, e a única conta da tela é o custo por

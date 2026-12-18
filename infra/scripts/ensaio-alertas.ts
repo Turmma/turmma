@@ -77,6 +77,7 @@ export const REGRAS_PROVISIONADAS = {
   iaPedidoAcimaDoTeto: 'educa-ia-pedido-acima-do-teto',
   iaEsperaEstourada: 'educa-ia-espera-estourada-uma-escola',
   iaEsperaEstouradaEmVarias: 'educa-ia-espera-estourada-varias-escolas',
+  iaExecucaoNoLimite: 'educa-ia-execucao-no-limite',
   iaProvedorFora: 'educa-ia-provedor-fora',
   iaProvedorDeReserva: 'educa-ia-provedor-de-reserva',
   iaTokensAcimaDe70: 'educa-ia-tokens-acima-de-70',

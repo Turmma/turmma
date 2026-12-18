@@ -230,6 +230,9 @@ describe('contratos de saída: nenhuma resposta traz credencial, segredo ou iden
       'itens[].ia.porcentagem',
       'itens[].ia.situacao',
     ])
+    // agentes, 10.0: as paradas no limite são número e o nome da tarefa do catálogo, sem execução nem pessoa.
+    const doNoLimite = camposDoEsquema(shared.usoDoPainelResponseSchema).filter((campo) => campo.startsWith('itens[].noLimite'))
+    expect(doNoLimite).toEqual(['itens[].noLimite', 'itens[].noLimite.hoje', 'itens[].noLimite.mes', 'itens[].noLimite.porTarefa', 'itens[].noLimite.porTarefa[].tarefa', 'itens[].noLimite.porTarefa[].hoje', 'itens[].noLimite.porTarefa[].mes'])
     // 8.0: a rede e o orçamento da escola, fora do `ia`, são os da lista de escolas: id e nome da rede, e só número no orçamento (nenhuma pessoa).
     const daLinha = camposDoEsquema(shared.usoDoPainelResponseSchema).filter((campo) => campo.startsWith('itens[].rede') || campo.startsWith('itens[].orcamento'))
     expect(daLinha).toEqual([

@@ -3,6 +3,7 @@ import { tokenDeLinkSchema } from '../sessao/token.js'
 import { FORMATO_SLUG, TAMANHO_MAXIMO_SLUG, TIPOS_DE_REDE } from '../estrutura/rede-e-escola.js'
 import { TAMANHO_MAXIMO_EMAIL } from '../sessao/login.js'
 import { orcamentoVigente, type OrcamentoDefinido, type SituacaoDoOrcamento } from '../governanca/orcamento-de-ia.js'
+import { TAREFAS_DE_IA } from '../time/execucao.js'
 
 /** O maior nome de rede, de escola ou de pessoa convidada: o teto do check de `usuario.nome`, `rede.nome` e `escola.nome`. */
 export const TAMANHO_MAXIMO_NOME_DIGITADO = 200
@@ -356,8 +357,21 @@ export const usoDeIaDaEscolaDoPainelSchema = z.strictObject({
 export type UsoDeIaDaEscolaDoPainel = z.infer<typeof usoDeIaDaEscolaDoPainelSchema>
 
 /**
+ * As execuções de IA da escola que pararam no limite da execução (`LIMITE_DA_EXECUCAO`; agentes, 10.0; RF7): hoje (o dia de São Paulo até agora) e no mês corrente de São Paulo, no total e por tarefa. `porTarefa` só
+ * traz a tarefa com parada no mês (que inclui a de hoje), da que mais parou no mês para a que menos; escola sem parada vem com zeros e a lista vazia. **Só número e o nome da tarefa do catálogo**: nenhuma pessoa,
+ * execução nem texto.
+ */
+export const paradasNoLimiteDoPainelSchema = z.strictObject({
+  hoje: contagemSchema,
+  mes: contagemSchema,
+  porTarefa: z.array(z.strictObject({ tarefa: z.enum(TAREFAS_DE_IA), hoje: contagemSchema, mes: contagemSchema })).max(TAREFAS_DE_IA.length),
+})
+
+export type ParadasNoLimiteDoPainel = z.infer<typeof paradasNoLimiteDoPainelSchema>
+
+/**
  * O uso de uma escola: o do último dia fechado e o do mês dele, até esse dia (requisições e jobs somados, e o pico de
- * bytes), mais o grupo `ia` de hoje e do mês corrente. Zero quando não há linha. Só id, nome e número.
+ * bytes), mais o grupo `ia` de hoje e do mês corrente e as paradas no limite da execução. Zero quando não há linha. Só id, nome e número.
  *
  * `rede` e `orcamento` (o próprio e o vigente) são os de `EscolaDoPainel`, fora do `ia` (camada-ia, 8.0): a aba Uso monta com eles o alvo do diálogo "Orçamento de IA" da própria linha, sem outra rota.
  */
@@ -369,6 +383,7 @@ export const usoDaEscolaDoPainelSchema = z.strictObject({
   dia: usoDoPeriodoDoPainelSchema,
   mes: usoDoPeriodoDoPainelSchema,
   ia: usoDeIaDaEscolaDoPainelSchema,
+  noLimite: paradasNoLimiteDoPainelSchema,
 })
 
 export type UsoDaEscolaDoPainel = z.infer<typeof usoDaEscolaDoPainelSchema>

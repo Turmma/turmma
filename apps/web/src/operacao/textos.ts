@@ -12,6 +12,7 @@ import {
   VALOR_MINIMO_DE_IA_POR_ALUNO_CENTAVOS,
   type OrcamentoDeIaDoPainel,
   type SituacaoDoOrcamento,
+  type TarefaDeIa,
   type TipoDeRede,
 } from '@educa/shared'
 import { ApiError, estourouNoCliente } from '../api/client'
@@ -271,6 +272,22 @@ export const TITULO_DO_GRUPO_DE_IA = 'IA (hoje, até agora, e mês)'
 
 /** A frase que diz os dois períodos da aba Uso: o da infra e o da IA não são o mesmo, e a tela não os deixa parecer um (camada-ia, 8.0). */
 export const TEXTO_DOS_DOIS_PERIODOS_DO_USO = 'A infra mostra o último dia fechado; a IA mostra hoje, até agora, e o mês corrente.'
+
+/** O nome de cada tarefa de IA na aba Uso, em "Ver por tarefa" (agentes, 10.0): a chave do catálogo nunca vai à tela. */
+export const NOME_DA_TAREFA_DE_IA = {
+  propor_ferramenta: 'Proposta de ferramenta na conversa',
+  gerar_atividade_objetiva: 'Atividade objetiva',
+  gerar_plano_de_aula: 'Plano de aula',
+  adaptar_atividade: 'Adaptação de atividade',
+  turno_do_tutor: 'Resposta do Tutor',
+  relatorio_da_correcao: 'Relatório da correção',
+  resumo_do_analista: 'Resumo do Analista',
+  classificar_secoes: 'Classificação do material',
+  gerar_rubrica: 'Rubrica',
+} as const satisfies Record<TarefaDeIa, string>
+
+/** O título da coluna e da linha do cartão das execuções que pararam no limite (agentes, 10.0). */
+export const TITULO_DAS_PARADAS_NO_LIMITE = 'Paradas no limite'
 
 /** Os estados do orçamento de uma escola na aba Uso (cenário da seção 4): em texto, e nunca só em cor. */
 export const TEXTO_SEM_ORCAMENTO_DEFINIDO = 'sem orçamento definido'

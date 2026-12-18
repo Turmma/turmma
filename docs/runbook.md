@@ -808,6 +808,54 @@ suba o teto de uma tarefa "para passar": o teto é o que o limitador e a estimat
 
 **Depois:** registre no `TODO.md` o nome da tarefa, a hora e quantas recusas (só o nome da tarefa e contagens, sem id de escola: o repositório é público). A causa vira tarefa com teste que a reproduz.
 
+## Execução de IA cortada no limite da tarefa
+
+**Dispara quando:** uma execução de IA terminou `falhou` com `LIMITE_DA_EXECUCAO` nos últimos 15 min, em qualquer escola e tarefa, sem espera e sem taxa aceitável
+(`ia_execucao_no_limite_total` acima de zero por `escola_id` e `tarefa`; regra `infra/grafana/alertas/ia-execucao-no-limite.yaml`; agentes, tarefa 10.0). O passo seguinte não cabia nos
+passos nem no custo que a tarefa declara (`limiteDaExecucao`), e não foi enviado. Resolve sozinho 15 min depois do último corte. A série nasce no primeiro corte de cada escola e tarefa; se o
+`worker-ia` reiniciar antes de exportá-la, aquele corte não chega ao Prometheus, e quem o conta é o banco (a aba Uso) e o log. Um buraco de coleta pode fazer o alerta disparar de novo sem corte
+novo: confira a hora na aba Uso. Depois de recriar a observabilidade sem o histórico (contêiner novo sem o volume, ou amostra que a retenção apagou), uma rajada de disparos deste alerta é esperada, um por escola e
+tarefa que o `worker-ia` ainda conta acima de zero: confira cada uma na aba Uso.
+
+**Impacto:** quem pediu vê que não deu para terminar e pode tentar de novo com um pedido menor; no Tutor, a pergunta aparece ao professor como sem resposta. O que já foi enviado ao modelo antes
+do corte está em `consumo_ia` e conta no orçamento da escola. Na classificação do material o capítulo fica sem habilidade: a rotina tenta de novo até 3 falhas seguidas, e depois disso só volta
+com o "Reclassificar" da coordenação.
+
+**Primeiro olhar:** a aba **Uso** da Operação, coluna "Paradas no limite", com "Ver por tarefa": diz a escola, a tarefa, quantas hoje e no mês (lido do banco). O painel "Execuções de IA cortadas no
+limite da tarefa, por escola e tarefa" mostra a hora. O log do `worker-ia` traz `ia.execucao.no_limite` com `execucaoId`, `escolaId`, `tipo` (a tarefa) e `codigo`, nunca o pedido. As chamadas daquela
+execução, só com números e versões:
+`docker compose exec postgres psql -U educa -c "select modelo, prompt_versao, tokens_de_entrada, tokens_de_saida, custo_micros, pelo_provedor_de_reserva, em from consumo_ia where escola_id = '<escolaId>' and execucao_id = '<execucaoId do log>' order by em"`.
+
+**É falha nossa, e não saída inválida do modelo.** As duas somam falha na seção da classificação, mas só o corte no limite dispara este alerta: a saída que o modelo devolve fora do formato é
+`IA_SAIDA_INVALIDA`, e o corte é `LIMITE_DA_EXECUCAO`. Para separar as duas numa escola:
+`docker compose exec postgres psql -U educa -c "select tarefa, erro, count(*) from execucao_agente where escola_id = '<escola_id>' and estado = 'falhou' and concluida_em > now() - interval '1 day' group by 1, 2"`.
+Corte se corrige no limite, no prompt, no modelo ou no preço (abaixo); saída inválida se trata como erro do modelo, e não se resolve subindo limite.
+
+**Causas prováveis:**
+1. Concentrado numa tarefa, em várias escolas, depois de um deploy: o prompt ou o modelo mudou, ou o preço dele subiu, e o pior pedido deixou de caber → compare `prompt_versao`, `modelo` e
+   `custo_micros` com as execuções de antes; rode `npx vitest run --project unidade packages/core/src/ia/limite-da-execucao.test.ts packages/core/src/ia/tasks/tarefas.test.ts`, que conferem o pior
+   caminho de cada tarefa contra o limite; corrija o limite em `packages/core/src/ia/tasks/<tarefa>.ts` ou volte o prompt ou o modelo, com teste, e faça o deploy fora do horário letivo.
+2. O provedor de reserva está atendendo, mais caro que o principal (`pelo_provedor_de_reserva` verdadeiro) → siga "Provedor de IA fora" e confira o preço do modelo da reserva.
+3. Uma tarefa de uma escola só, repetida: um pedido grande demais (material ou enunciado muito longo) que o limite não previu → registre no `TODO.md` o nome da tarefa; subir o limite é decisão,
+   com a conta do pior caminho.
+
+**Se nada disso resolver:** se o corte está concentrado numa tarefa e se repete, suspenda a função dela pela aba **Funções** da Operação (motivo `erro_recorrente`), para não gastar o orçamento das
+escolas em pedido que não termina, e avise a coordenação. A suspensão para a função inteira, com todas as tarefas dela:
+
+| Tarefa na aba Uso | Função na aba Funções |
+|---|---|
+| Proposta de ferramenta na conversa, Atividade objetiva, Plano de aula, Rubrica | Conversa e ferramentas |
+| Adaptação de atividade | Adaptação |
+| Resposta do Tutor | Tutor com o aluno |
+| Relatório da correção | Correção de objetiva |
+| Resumo do Analista | Resumo e alerta |
+| Classificação do material | Classificação do material |
+
+Veja "Incidente: suspender uma função em todas as escolas" antes de suspender. **Depois de corrigido o limite**, retome a função; os capítulos que esgotaram as 3 falhas só voltam com o
+"Reclassificar" da coordenação, na tela do material.
+
+**Depois:** registre no `TODO.md` o nome da tarefa, a hora e quantos cortes (só o nome da tarefa e contagens, sem id de escola: o repositório é público). A causa vira tarefa com teste que a reproduz.
+
 ## Pergunta do Tutor cortada na espera em uma escola
 
 **Dispara quando:** uma escola, e só uma, teve 3 ou mais perguntas do Tutor cortadas por esperar mais de 20 s na fila em 10 min

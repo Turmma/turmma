@@ -5,7 +5,7 @@ import { InvalidConfigError, type Environment } from '../config/validate-config.
 import { currentContext } from '../context/context.js'
 import { summarizeError } from '../error/summarize-error.js'
 import type { LoggerBase } from '../log/logger.js'
-import { METRICS } from '../telemetry/metrics.js'
+import { LIMITES_DO_HISTOGRAMA_HTTP_S, METRICS } from '../telemetry/metrics.js'
 import { systemClock, type Clock } from '../clock.js'
 import type { ModelAdapter, ModelCall, ModelResponse, RepairHint } from './adapter.js'
 import { FakeAdapter, type FakeAdapterOptions } from './fake-adapter.js'
@@ -121,6 +121,8 @@ interface Medidas {
   readonly degradacao?: Counter
   readonly duracaoDaChamada?: Histogram
   readonly errosDaChamada?: Counter
+  readonly duracaoDaLeituraDoGasto?: Histogram
+  readonly falhasDaLeituraDoGasto?: Counter
 }
 
 /**
@@ -148,13 +150,20 @@ function createMedidas(medidor: Meter | undefined, usosDoTeto: ReadonlyMap<strin
     advice: { explicitBucketBoundaries: LIMITES_DO_HISTOGRAMA_DA_CHAMADA_S },
   })
   const errosDaChamada = medidor.createCounter(METRICS.errosDaChamadaDeIa, { description: 'Chamadas ao provedor de IA que terminaram em erro, por provedor, perfil e código' })
+  const duracaoDaLeituraDoGasto = medidor.createHistogram(METRICS.duracaoDaLeituraDoGasto, {
+    unit: 's',
+    description: 'Duração da leitura do gasto anterior da execução, antes da primeira chamada ao modelo',
+    advice: { explicitBucketBoundaries: LIMITES_DO_HISTOGRAMA_HTTP_S },
+  })
+  const falhasDaLeituraDoGasto = medidor.createCounter(METRICS.falhasDaLeituraDoGasto, { description: 'Leituras do gasto anterior da execução que falharam, por tarefa' })
   medidor.createObservableGauge(METRICS.usoDoTetoDeTokens, { description: 'Quanto do contratado o balde geral de tokens do provedor e modelo já consumiu no minuto (0,8 é o balde cheio)' }).addCallback((observador) => {
     const agora = horaDoProcessoMs()
     for (const uso of usosDoTeto.values()) observador.observe(agora - uso.em < VALIDADE_DO_USO_DO_TETO_MS ? uso.valor : 0, { provedor: uso.provedor, modelo: uso.modelo })
   })
   for (const degrau of DEGRAUS) degradacao.add(0, { degrau })
   for (const tarefa of TAREFAS_DE_IA) pedidosAcimaDoTeto.add(0, { tarefa })
-  return { pedidosAcimaDoTeto, degradacao, duracaoDaChamada, errosDaChamada }
+  for (const tarefa of TAREFAS_DE_IA) falhasDaLeituraDoGasto.add(0, { tarefa })
+  return { pedidosAcimaDoTeto, degradacao, duracaoDaChamada, errosDaChamada, duracaoDaLeituraDoGasto, falhasDaLeituraDoGasto }
 }
 
 /** Com qual modelo a chamada sai e o que reservar dele. `modelo` ausente é o do perfil. */
@@ -306,6 +315,8 @@ export class LLMGateway implements LLMProvider {
   private readonly degradacao: Counter | undefined
   private readonly duracaoDaChamada: Histogram | undefined
   private readonly errosDaChamada: Counter | undefined
+  private readonly duracaoDaLeituraDoGasto: Histogram | undefined
+  private readonly falhasDaLeituraDoGasto: Counter | undefined
   /** O uso do teto de cada balde `provedor:modelo` na última reserva, lido pela métrica: depois de um minuto sem reservar, vale 0. */
   private readonly usosDoTeto = new Map<string, UsoDoTeto>()
 
@@ -316,6 +327,8 @@ export class LLMGateway implements LLMProvider {
     this.degradacao = medidas.degradacao
     this.duracaoDaChamada = medidas.duracaoDaChamada
     this.errosDaChamada = medidas.errosDaChamada
+    this.duracaoDaLeituraDoGasto = medidas.duracaoDaLeituraDoGasto
+    this.falhasDaLeituraDoGasto = medidas.falhasDaLeituraDoGasto
   }
 
   async generate<Entrada, Saida>(pedido: GenerationRequest<Entrada, Saida>): Promise<GenerationResult<Saida>> {
@@ -465,13 +478,17 @@ export class LLMGateway implements LLMProvider {
   private async readGastoAnterior<Entrada, Saida>(pedido: GenerationRequest<Entrada, Saida>, inicio: number): Promise<GastoAnterior> {
     const { gasto } = this.dependencias
     if (gasto === undefined || pedido.execucaoId === undefined) return SEM_GASTO_ANTERIOR
+    const inicioDaLeitura = performance.now()
     try {
       return await gasto.daExecucao(pedido.execucaoId)
     } catch {
       const tipo = pedido.tarefa.nome
+      this.falhasDaLeituraDoGasto?.add(1, { tarefa: tipo })
       this.dependencias.logger?.warn({ evento: 'ia.gasto.leitura_falhou', tipo, codigo: 'IA_INDISPONIVEL', escolaId: pedido.escolaId, execucaoId: pedido.execucaoId })
       this.avisar(pedido, 'IA_INDISPONIVEL', inicio, 0)
       throw new LLMError('IA_INDISPONIVEL')
+    } finally {
+      this.duracaoDaLeituraDoGasto?.record((performance.now() - inicioDaLeitura) / 1_000)
     }
   }
 

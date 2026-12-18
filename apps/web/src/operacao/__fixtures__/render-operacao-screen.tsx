@@ -142,6 +142,7 @@ export function usoDaEscolaDoPainel(n: number, extra: Partial<UsoDaEscolaDoPaine
       porcentagem: null,
       situacao: 'sem_orcamento',
     },
+    noLimite: { hoje: 0, mes: 0, porTarefa: [] },
     ...extra,
   }
 }

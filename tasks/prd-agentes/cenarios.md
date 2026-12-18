@@ -48,6 +48,8 @@
 | RF7 | O dia vira no fuso de São Paulo: cortes às 23h50 e às 00h10 caem em dias diferentes | integração | dia em UTC |
 | RF7 | Contador: duas entregas em paralelo (a primeira segura o modelo, a segunda encerra como interrompida e grava a linha estimada, que já é gasto da execução; a primeira solta e é cortada, e o `update` não devolve a linha): contador 0 e nenhuma linha de log; no corte que vence, 1 | integração, `MedidorDeTeste` | somar antes do `update` condicional |
 | RF7 | O alerta tem entrada no runbook | `alerta-tem-runbook.test.ts` | — |
+| RF7 | O alerta dispara no primeiro corte de uma série que acabou de nascer e no aumento de uma que já existia; a série zerada e a escola sem série não disparam; volta ao normal 15 min depois | integração, `infra/test/alerta-da-execucao-no-limite.int.test.ts` | só o `increase()`, que não conta o primeiro ponto da série |
+| RF2 | A leitura do gasto se mede: uma duração por leitura (a que dá certo e a que lança), a falha contada por tarefa, a série em zero desde o início, e nada sem execução | unidade, `llm-gateway.test.ts` | não contar a falha; não gravar a duração |
 | §7c | Carga `infra/k6/justica-entre-escolas.js`, `FASE=sala` e `FASE=reserva`: zero `LIMITE_DA_EXECUCAO` no banco e p95 do turno contra a base | carga, na tarefa do gateway | baixar o limite do Tutor |
 
 ## 2. Suspensão pela Turmma e adaptação

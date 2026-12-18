@@ -3084,6 +3084,104 @@
       ]
     },
     {
+      "id": 77,
+      "type": "timeseries",
+      "title": "Leitura do gasto da execução: p95 da duração",
+      "description": "Quanto leva a leitura dos passos e do custo já gastos pela execução (agentes, tarefa 10.0), no caminho de todo pedido de modelo com execução, antes da primeira chamada. Sem rótulo de escola.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 203
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(ia_gasto_leitura_duracao_seconds_bucket[5m])))",
+          "legendFormat": "p95",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 78,
+      "type": "timeseries",
+      "title": "Leitura do gasto da execução: falhas por tarefa",
+      "description": "Leituras do gasto que falharam (agentes, tarefa 10.0): o pedido termina IA_INDISPONIVEL sem chamar o modelo. Acima de zero é o banco indisponível ou lento; o log é ia.gasto.leitura_falhou.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 203
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (tarefa) (increase(ia_gasto_leitura_falhas_total[5m]))",
+          "legendFormat": "{{tarefa}}",
+          "range": true
+        }
+      ]
+    },
+    {
       "id": 64,
       "type": "row",
       "title": "PDF da prova no papel: cadernos e discursivas",

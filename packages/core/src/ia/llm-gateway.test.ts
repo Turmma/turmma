@@ -1314,7 +1314,7 @@ describe('LLMGateway: o limite de tokens e a degradação (49.0; RF7, RF8; regra
     await vi.advanceTimersByTimeAsync(ESPERA_MAXIMA_DA_VAGA_MS)
     await resultado
     const lidas = (await leitor.atributosDeTodas()).filter((ponto) => ponto.nome.startsWith('ia.'))
-    expect(new Set(lidas.map((ponto) => ponto.nome))).toEqual(new Set(['ia.pedido_acima_do_teto', 'ia.degradacao', 'ia.chamada.duracao', 'ia.tokens.uso_do_teto']))
+    expect(new Set(lidas.map((ponto) => ponto.nome))).toEqual(new Set(['ia.pedido_acima_do_teto', 'ia.degradacao', 'ia.chamada.duracao', 'ia.tokens.uso_do_teto', 'ia.gasto.leitura_falhas']))
     const nomes = new Set(lidas.flatMap((ponto) => Object.keys(ponto.atributos)))
     expect([...nomes].sort()).toEqual(['degrau', 'modelo', 'perfil', 'provedor', 'resultado', 'tarefa'])
     await leitor.encerrar()
@@ -3282,6 +3282,28 @@ describe('LLMGateway: o limite da execução, conferido antes de cada passo (age
     expect(logger.linhas()).toContainEqual({ evento: 'ia.gasto.leitura_falhou', tipo: 'gerar_atividade_objetiva', codigo: 'IA_INDISPONIVEL', escolaId: ESCOLA_A, execucaoId: EXECUCAO })
     expect(JSON.stringify(logger.linhas())).not.toContain('tema-marcado-do-professor')
     expect(JSON.stringify(logger.linhas())).not.toContain('banco fora')
+  })
+
+  it('a leitura do gasto se mede (agentes, 10.0): a que dá certo e a que lança contam uma duração cada, só a que lança conta falha, na tarefa dela, e o pedido sem execução não mede nada', async () => {
+    const medidor = new MedidorDeTeste()
+    const duracoes = async () => (await medidor.pontos(METRICS.duracaoDaLeituraDoGasto)).reduce((soma, ponto) => soma + (typeof ponto.valor === 'number' ? ponto.valor : ponto.valor.contagem), 0)
+    const falhas = async () => Object.fromEntries((await medidor.pontos(METRICS.falhasDaLeituraDoGasto)).map((ponto) => [String(ponto.atributos['tarefa']), ponto.valor]))
+    const zeradas = Object.fromEntries(TAREFAS_DE_IA.map((tarefa) => [tarefa, 0]))
+    let cai = false
+    const gasto: GastoDaExecucao = { daExecucao: () => (cai ? Promise.reject(new Error('banco fora')) : Promise.resolve({ passos: 0, custoMicros: 0 })) }
+    const { ia } = montar({ adaptador: noPrincipal([saidaDeAtividade(), saidaDeAtividade()]), gasto, medidor: medidor.medidor })
+    // A série de cada tarefa nasce em zero, para o `increase()` ver a primeira falha.
+    expect(await falhas()).toStrictEqual(zeradas)
+    const { execucaoId: _, ...semExecucao } = pedidoCom(limiteDe(6, 1_000_000_000))
+    await ia.generate(semExecucao)
+    expect(await duracoes()).toBe(0)
+    await ia.generate(pedidoCom(limiteDe(6, 1_000_000_000)))
+    expect(await duracoes()).toBe(1)
+    expect(await falhas()).toStrictEqual(zeradas)
+    cai = true
+    await erroDe(ia.generate(pedidoCom(limiteDe(6, 1_000_000_000))))
+    expect(await duracoes()).toBe(2)
+    expect(await falhas()).toStrictEqual({ ...zeradas, gerar_atividade_objetiva: 1 })
   })
 
   it('a regra fixa da D36 sai com o gasto no limite e nem lê o gasto: não é passo', async () => {

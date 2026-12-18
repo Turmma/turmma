@@ -72,12 +72,12 @@
   - [x] 9.5 A carga, `FASE=sala` e `FASE=reserva`
   - [x] 9.6 Testes: o lote, a reentrega, o consumo, o freio, o pior caminho de cada tarefa, o contador com corrida
 
-- [ ] **10.0 — A Operação vê as execuções paradas no limite, e o alerta tem runbook**
-  - [ ] 10.1 A contagem no `uso`, pelo índice
-  - [ ] 10.2 A aba Uso
-  - [ ] 10.3 O alerta e a entrada no runbook
-  - [ ] 10.4 `docs/interface.md`
-  - [ ] 10.5 Testes: hoje e o mês no fuso de São Paulo, por escola e tarefa; o `EXPLAIN`; a tela a 360 e a 1366 px
+- [x] **10.0 — A Operação vê as execuções paradas no limite, e o alerta tem runbook**
+  - [x] 10.1 A contagem no `uso`, pelo índice
+  - [x] 10.2 A aba Uso
+  - [x] 10.3 O alerta e a entrada no runbook
+  - [x] 10.4 `docs/interface.md`
+  - [x] 10.5 Testes: hoje e o mês no fuso de São Paulo, por escola e tarefa; o `EXPLAIN`; a tela a 360 e a 1366 px
 
 - [x] **11.0 — Quem pediu vê a mensagem do limite, onde pediu**
   - [x] 11.1 O Tutor
