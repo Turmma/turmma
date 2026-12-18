@@ -1,9 +1,9 @@
 # Estado da execução — agentes
 
 ## Agora
-- **Espero:** linha 1: o `RELATÓRIO` do `Implementador` da correção `2026-12-17-material-pronto-some-na-esteira` (esteira VERMELHA em `0b521e3`, execução 50170972102: `e2e/material.spec.ts:555` [celular], depois da 11.0), partida 17/12 ~23:20, 1ª tentativa. Linha 2: o `RELATÓRIO` do `Implementador 2` da tarefa 12.0 (grande), partida 17/12 ~18:58 (quadro: 19:16), 1ª tentativa, ainda sem rodada da Mesa às 23:24 (passou das 4 horas). A tela respondeu ao `PEDIDO de estado`: a queda do e2e no celular ao suspender em todas era corrida do ambiente de teste (a limpeza de outro teste apagava uma escola no meio da transação). Ele pôs uma trava no suporte do e2e, sem mexer em código de produção, o estresse passou 216 de 216, e o portão roda em segundo plano desde 23:15. Depois do portão vem a 1ª rodada da Mesa 2. Não é tentativa repetida, então o Arquiteto não precisa diagnosticar. Linha 3: ociosa (a 10.0 não corre junto com a 12.0)
+- **Espero:** linha 2: o `RELATÓRIO` do `Implementador 2` da 12.0 (grande). Foi retomada em 18/12 depois do destrave do Joaquim para a rodada 4: aplica o bloqueante da r3 do frontend-reviewer (`achados/12_task.md:605`), e a contagem do frontend-reviewer recomeça. Linhas 1 e 3: ociosas (a 10.0 não corre junto com a 12.0)
 - **Devo ainda:** a M1 da retro espera a F7. As cinco respostas do Joaquim (abaixo). Não liberar o Tutor a escola entre a 8.0 e a 11.0 (do relatório da 9.0). No `PEDIDO` da 10.0, a observação: o histograma de duração e o contador de falha da leitura do gasto (`daExecucao`) passaram à 10.0 pelo `TODO.md` ("Da agentes, tarefa 8.0" e "tarefa 9.0, fora dela"), e o `10_task.md` não os cita
-- **Base:** `spec/agentes` em `47ce560d`; esteira VERMELHA em `0b521e3` (execução 50170972102), a de `47ce560d` na fila (50208230977)
+- **Base:** `spec/agentes` em `0d9baac5`; esteira verde em `47ce560` (execução 50208230977). A de `0d9baac5` (com a correção da linha 1, que conserta o vermelho de `0b521e3`) ainda vai rodar
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -23,8 +23,17 @@
 | 7.0 | `2c619177` | Sonnet 5.5 | 2 (todos os sete) | linha 1; cortada pelo modo jogo (08:20) e retomada às 17:24 na mesma sessão; encontro 17/12, spec em `f532b791` |
 | 11.0 | `5140c71c` | Sonnet 5.5 | test-engineer e revisor-geral 2; os outros 1 | linha 2; encontro 17/12, spec em `e8ca9609`; 3 linhas no `TODO.md`, nenhuma com dono Joaquim |
 | 9.0 | `dcf48b60` | Sonnet 5.5 | conformidade 3 (REPROVADO 1ª e 2ª, ESCALADA, `diagnostico-9`: a Saída 2 do runbook sai); test-engineer 3; revisor-geral 3; os outros 3 | linha 1; encontro 17/12, spec em `47ce560d`; `Para o Joaquim:` abriu parada (abaixo) |
+| correção `2026-12-17-material-pronto-some-na-esteira` | `086a2cec` | Sonnet 5.5 | test-engineer e revisor-geral 2; os outros 1 | linha 1; encontro 18/12, spec em `0d9baac5`; causa fora da 11.0 (a leitura da tela saía na rede lenta), só e2e mudou |
 
 ## Esperando o Joaquim
+## 18/12 01:35 — F11, tarefa 12.0 (limite: frontend-reviewer reprovou 3 vezes seguidas)
+Decisão: você destrava o limite para a 12.0 ir à rodada 4 com a correção do frontend-reviewer, ou a 12.0 faz o commit como está e o defeito vira correção logo depois?
+Contexto: na r3, os outros seis revisores aprovaram, e o frontend-reviewer deu AJUSTES NECESSÁRIOS (sem veto) com um bloqueante. No celular, com termo na busca, o 1º toque num botão de função se perde: a caixa das achadas sai do DOM no blur (`Funcoes.tsx:140`, `if (!aberta) return null`), a página sobe e o toque erra o botão. É regressão da parte B do `diagnostico-12`. Achados em `tasks/prd-agentes/achados/12_task.md:605` (checkout da linha 2). A Mesa 2 não fez o commit.
+Opções: destravar; o Implementador 2 aplica a correção exigida (abaixo de 768 px a caixa fica com `md:hidden` em vez de sair do DOM; o teste de unidade confere a classe; um caso e2e `celular` onde um único toque em "Suspender nesta escola" abre o diálogo; a frase em `docs/interface.md`, na `techspec.md` §9 (e) e no comentário de `Funcoes.tsx`), e a Mesa 2 faz a rodada 4 | fazer o commit da 12.0 como está (AJUSTES não tem veto) e abrir uma correção na linha com o bloqueante
+Recomendo: destravar; a correção é pequena e está escrita, e fazer o commit de uma regressão conhecida no celular para consertar depois custa mais rodadas.
+Segue sem esperar: nada; a 10.0 não corre junto com a 12.0, e o limite é da própria tarefa.
+Respondida 18/12: "destrava a 12.0 para a rodada 4". Linha `destravado` em `.processo/ordens/rodadas.md` da linha 2; o Implementador 2 aplica a correção exigida pelo frontend-reviewer na r3.
+
 ## 17/12 23:05 — F11, tarefa 9.0 (de onde sai a imagem da volta "só até a 8.0")
 Decisão: antes do deploy da agentes, como o plantão consegue a imagem que volta o código só até a 8.0?
 Contexto: a 9.0 tirou a Saída 2 do runbook; com escola na lista de perguntas do Tutor cortadas, a volta vai só até o código da 8.0, e além disso sobe ao Joaquim (`docs/runbook.md`, "Voltar o código depois da agentes 9.0"). Se a agentes subir num deploy só, a imagem anterior já é de antes da 8.0. Linha no `TODO.md` ("tarefa 9.0, rodada 3"), dono Joaquim, "antes do deploy da agentes".
@@ -63,6 +72,7 @@ Segue sem esperar: todas as tarefas.
 - 16/12 12:45, a retro da F6f: o `Arquiteto 2` espera "aprovo" ou os números recusados de M1, M2, M3 e P1, no terminal dele. Segura o `criar-tasks` da F11. Respondida: "aprovo" (A1–A7, M1, M2, M3, P1), retro em `508a6725` na `develop`.
 
 ## O que falhou
+- 18/12 ~00:00: a 12.0 escalou na r2 (frontend-reviewer, test-engineer e revisor-geral reprovaram duas vezes seguidas). Antes disso, a tarefa passou de 4 horas sem a 1ª rodada, por causa de uma queda do e2e no celular que o Implementador 2 tratou como corrida do ambiente com uma trava no suporte. O `diagnostico-12` mostrou que a trava não fecha, porque o banco do e2e é dividido em paralelo: a escrita "em todas" passa pela rota, e as travas voltam ao HEAD. Para a retro: a correção por trava no suporte do e2e entrou sem diagnóstico e custou duas rodadas.
 
 ## O que decidi sem perguntar
 - 17/12 ~07:40: a triagem do `Arquiteto` da divergência da 5.0 ("A Turmma retoma e avisa a escola." contra o runbook) deu detalhe que a spec não previu, sem parada: a frase vira "Só a Turmma retoma esta suspensão, e este aviso sai desta página quando ela retomar." e o runbook ganha o aviso humano. Correção na linha 2; o `falhaDoResumo` sai da 7.1 e vai com ela, e a 7.0 (linha 1) foi avisada e mudou o "Fora do escopo" do `7_task.md`.
