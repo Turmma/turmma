@@ -6,16 +6,16 @@ import { Banner } from '../../../components/ui/Banner'
 import { QueueAlert } from '../../../components/ui/ai/QueueAlert'
 
 /**
- * O que a tela diz quando a escola suspendeu uma função do Assistente (D60): o que parou, que foi a coordenação, e o que
- * continua valendo. É a mesma frase antes de pedir (a tela já sabe, por `GET /v1/time`) e depois de o servidor recusar
+ * O que a tela diz quando uma função do Assistente está suspensa na escola (D60): o que parou e o que continua valendo, sem
+ * dizer quem suspendeu (a coordenação ou a Turmma: ao professor não muda nada). É a mesma frase antes de pedir (a tela já sabe, por `GET /v1/time`) e depois de o servidor recusar
  * (`FUNCAO_SUSPENSA`).
  */
 export const TEXTO_DA_SUSPENSAO: Readonly<Partial<Record<ChaveDeFuncao, string>>> = {
-  conversa_e_ferramentas: 'A coordenação suspendeu a conversa e as ferramentas do Assistente nesta escola. Enquanto isso ele não responde a pedidos novos; o que você já gerou continua em Criados. Fale com a coordenação para saber quando volta.',
-  adaptacao: 'A coordenação suspendeu a Adaptação nesta escola. Enquanto isso o Assistente não prepara versão adaptada nova; as que você já aprovou continuam valendo. Fale com a coordenação para saber quando volta.',
+  conversa_e_ferramentas: 'A função "Conversa e ferramentas" está suspensa nesta escola. Enquanto isso o Assistente não responde a pedidos novos; o que você já gerou continua em Criados. Fale com a coordenação para saber quando volta.',
+  adaptacao: 'A função "Adaptação" está suspensa nesta escola. Enquanto isso o Assistente não prepara versão adaptada nova; as que você já aprovou continuam valendo. Fale com a coordenação para saber quando volta.',
 }
 
-/** A função suspensa pela escola: **aviso que explica, e não erro** — cinza, sem alarme, sem "Tentar de novo". */
+/** A função suspensa na escola, pela coordenação ou pela Turmma: **aviso que explica, e não erro** — cinza, sem alarme, sem "Tentar de novo". */
 export function AvisoDeSuspensao({ funcao }: { funcao: ChaveDeFuncao }) {
   return (
     <div data-funcao-suspensa={funcao}>

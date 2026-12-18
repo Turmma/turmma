@@ -36,7 +36,7 @@ export interface RecorteDaSecao {
 /**
  * A classificação do material pela BNCC (classificacao-bncc, tarefa 4.0; Tech Spec, seção 5 "Classificação"; PRD, RF5): o comando da tarefa `classificar_secoes`, da fila `lote`. **Da rotina**: a execução não tem
  * pessoa nem ano (`solicitada_por` nulo), e o contexto do job é só a escola. O `ExecucaoProcessor` a roda fora do horário letivo, confere a função suspensa antes de `rodando`, adia o que o provedor não atendeu e
- * soma `falhas_seguidas` quando a saída vem inválida (`aoFalharDefinitivo`).
+ * soma `falhas_seguidas` quando a saída vem inválida ou o limite da execução a corta (`aoFalharDefinitivo`).
  *
  * - `preparar`: lê só as seções **vivas** da execução (sem `corrigida_em`, material `pronto` e não excluído); monta o texto delas (título, começo e subtítulos, `textoDaSecao`) e as candidatas do recorte do material
  *   (componente da disciplina e séries). Sem seção viva, ou sem candidata, **conclui sem modelo e sem consumo**. A seção sem recorte não vai ao modelo e volta a `nao_agendada`. A execução é de um recorte (a 5.0 agrupa as
@@ -122,8 +122,11 @@ export class ClassificarSecoesCommand implements ExecucaoCommand<EntradaDaTarefa
     return { tipo: 'classificacao_do_material', secoes: 0 }
   }
 
-  /** Só a saída inválida soma em `falhas_seguidas` (a interrompida, a suspensa e o tempo esgotado não são culpa da seção). Roda na transação da passagem a `falhou`. */
+  /**
+   * Só a saída inválida e o corte do limite somam em `falhas_seguidas` (a interrompida, a suspensa e o tempo esgotado não são culpa da seção). O corte é definitivo (agentes, 9.0): a seção que a classificação não coube
+   * no limite de passos e de custo fica sem classificação, e a próxima volta da rotina a tenta de novo até o teto das falhas seguidas. Roda na transação da passagem a `falhou`.
+   */
   async aoFalharDefinitivo(codigo: CodigoDeFalhaDaExecucao, tx: DatabaseTransaction, execucaoId: string): Promise<void> {
-    if (codigo === ErrorCode.IA_SAIDA_INVALIDA) await new SecoesRepository(tx).somarFalha(execucaoId)
+    if (codigo === ErrorCode.IA_SAIDA_INVALIDA || codigo === ErrorCode.LIMITE_DA_EXECUCAO) await new SecoesRepository(tx).somarFalha(execucaoId)
   }
 }

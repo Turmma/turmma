@@ -222,8 +222,8 @@ por 5 objetivas no limite de 20, e a tela recusa o que passa dizendo até quanta
 
 **A página de Ferramentas** (X3, tarefa 7.0) tem uma seção por categoria que tem ferramenta (Planejar, Preparar a aula,
 Avaliar e Corrigir, esta com a Rubrica) e um cartão por ferramenta: uma `ListItem` de 108 px no
-mínimo, com o ícone ilustrado de 48 px, o nome, o que ela entrega, por inteiro (sem limite de linhas), e, se a coordenação suspendeu a função, o
-selo "Suspensa pela coordenação" (a frase da suspensão fica no alto da página). As categorias ficam lado a lado, em 3 colunas a partir
+mínimo, com o ícone ilustrado de 48 px, o nome, o que ela entrega, por inteiro (sem limite de linhas), e, se a função está suspensa na escola, o
+selo "Suspensa nesta escola" (a frase da suspensão fica no alto da página; nenhum dos dois diz quem suspendeu). As categorias ficam lado a lado, em 3 colunas a partir
 de 1280 px, 2 a partir de 768 e 1 abaixo, e dentro de cada uma os cartões ficam um embaixo do outro: a 1366 × 768 o catálogo não rola.
 Dois avisos no alto **não tiram cartão**: a leitura do time que falhou ("Não foi possível conferir…",
 com "Tentar de novo") e a professora sem turma confirmada (leva a Turmas). Sem cartão desligado nem "em breve" no lugar do que
@@ -406,7 +406,7 @@ conversa (regra 50, item 10; D34).
 - **O piso de 3** (atencao-na-turma, RF4; D88): como a aba é projetada, 1 ou 2 alunos nunca saem em número no
   aviso e nas falas. O número exato fica no painel "Ver quem"
 - **"O que o Tutor faz sozinho, e o que você vê aqui"**, recolhido: as funções do Tutor, cada uma com o que faz
-  sozinha e o que fica com a professora, o selo de suspensa pela coordenação, o bloco "Quando o Tutor avisa
+  sozinha e o que fica com a professora, o selo "Suspensa nesta escola", o bloco "Quando o Tutor avisa
   você" (travou, pediu a resposta pronta, repetiu a dúvida) e a frase de que a conversa de um aluno não abre
   ali
 - **"Acerto por habilidade"** (lê `/evolucao`, que não traz nome nem id de aluno; atencao-na-turma, RF3 e RF4): só de
@@ -439,7 +439,7 @@ conversa (regra 50, item 10; D34).
 **Atividades** lista as atividades aplicadas à turma, uma linha por atividade, a mais nova primeiro: o ícone da
 ferramenta, o título, a situação ("N de M enviaram") e o selo do estado em texto. Os estados são Aberta,
 Correção para revisar, Correção aprovada, Correção rejeitada e Sem correção (ninguém abriu a atividade, ou a
-coordenação suspendeu a função). A atividade pode ter discursiva, e a correção dela é da professora, resposta por resposta (D55; Tela "Corrigir", §1.10). Com mais de oito linhas, o filtro "Todas ·
+função está suspensa na escola). A atividade pode ter discursiva, e a correção dela é da professora, resposta por resposta (D55; Tela "Corrigir", §1.10). Com mais de oito linhas, o filtro "Todas ·
 Abertas · Para revisar · Encerradas", que é da aba e não vai ao endereço. A ação da aba, "Aplicar uma
 atividade", leva a Criados já filtrado pela turma e pelo tipo; sem atividade, o convite mora no vazio, um só.
 
@@ -914,11 +914,10 @@ uma linha de Eu, e o "Sair" fica à vista na casca em todo lugar e também é um
   o aluno que teve a folha lida vê **"Seu resultado"** como o da prova online corrigida: o diagnóstico de hoje, por habilidade e questão por questão, **na posição do caderno dele** (a numeração original não aparece); o cartão
   do alto diz **"Prova no papel · 24/11"** no lugar de "Você respondeu" e "Enviada em" e, quando a prova tem discursiva, soma a contagem ao próprio título (**"Prova no papel · 24/11 · 2 discursivas"**, **"… · 1 redação"**; assistente-e-papel-na-discursiva, 13.0), sem linha nova e nunca "0 de 0"; e a questão que a professora anulou diz **"Anulada (conta como erro)"**, nunca "Ficou em branco" (o branco continua dizendo isso). O aluno
   que ficou sem folha lida segue em "Prova no papel · 24/11", sem resultado. A tela não fala em nota nem em versão, e nenhum `comecar` sai: a rota recusa no papel, e só a prova online que ainda não começou o chama
-- **Eu** é **"Como estou indo"**, só do próprio aluno: uma linha por tarefa de correção aprovada,
+- **Eu** tem as linhas da conta no alto — **Privacidade** ("Meus dados", do F3), **Ajustes** (aparência e tamanho da letra), **Rever a introdução** e **Sair** —, a seção **Conta da escola** (F2c, tarefa 15.0), só quando a escola
+  liberou o Google ou a Microsoft, com o botão que liga a conta da escola, e **"Como estou indo"**, só do próprio aluno: uma linha por tarefa de correção aprovada,
   com "N de M certas" e as habilidades a rever (a questão sem habilidade da BNCC conta no "N de M", e **não ganha linha** em
-  "Para rever": a API só manda habilidade com código, D66; classificacao-bncc, 12.0); as linhas **Privacidade** ("Meus dados", do F3),
-  **Ajustes** (aparência e tamanho da letra), **Rever a introdução** e **Sair**; a seção **Conta da escola** (F2c, tarefa 15.0), só quando a escola liberou o Google ou a
-  Microsoft, com o botão que liga a conta da escola; e, com o F9, **o que o Tutor lembra**: tudo que o aluno já fez no sistema —
+  "Para rever": a API só manda habilidade com código, D66; classificacao-bncc, 12.0); e, com o F9, **o que o Tutor lembra**: tudo que o aluno já fez no sistema —
   atividades, trabalhos, avaliações e sessões (D66) —, que ele consegue ver e contestar. Toma o
   lugar de "Minha turma"
 - **Avisar um adulto** é o caminho para avisar sobre algo errado no sistema: o canal de notificação
@@ -1208,9 +1207,9 @@ Não é área da escola: é a nossa. Só o operador Turmma entra, com conta pró
 obrigatório, e nenhuma pessoa de escola alcança estas telas.
 
 **Uma tela só, sem lateral** (D80): uma barra de topo, com a marca, "Operação Turmma" e a conta do
-operador com "Sair", e duas abas, **Escolas** e **Uso**. Uma linha fixa diz que a operação não vê
+operador com "Sair", e três abas, **Escolas**, **Uso** e **Funções**. Uma linha fixa diz que a operação não vê
 dado de aluno nem de professor. A X1 (15.0) trocou a faixa preta do topo pela barra clara, e a X2
-põe as duas abas na página.
+põe as abas na página.
 
 - **Aba Escolas**: a lista de redes e escolas, com o estado da primeira coordenação e contagens de
   turmas, alunos e professores ativos do ano em curso. Só número, nunca nome. Os estados são sete, e
@@ -1240,10 +1239,10 @@ põe as duas abas na página.
   mesmo diálogo de "Definir orçamento" (camada-ia, 8.0)
 - **Aba Uso** (`/operacao/uso`; camada-ia, 8.0; RF11): por escola, o uso de infra (D30) e o de IA contra o valor por aluno (D39).
   No computador, uma tabela com a escola como cabeçalho da linha, o grupo da infra (**Dia** e **Mês**, cada um com requisições, tarefas
-  em segundo plano e armazenamento: o último dia fechado e o mês dele até esse dia) e o grupo **"IA (hoje, até agora, e mês)"**, com nove
+  em segundo plano e armazenamento: o último dia fechado e o mês dele até esse dia) e o grupo **"IA (hoje, até agora, e mês)"**, com dez
   colunas: chamadas, tokens e reais de hoje; chamadas, tokens e reais do mês; "Custo por aluno no mês, contra o valor" ("R$ 0,31 de R$ 5,00",
   ou só "R$ 0,31" quando não há valor; "sem aluno ativo" quando não há aluno); "Orçamento do mês" ("62% do orçamento", sempre em texto, nunca só
-  cor); e as chamadas da reserva no mês. A tabela que passa da largura rola dentro da própria moldura, que então recebe foco. No celular, um
+  cor); as chamadas da reserva no mês; e **"Paradas no limite"** (agentes, 10.0; RF7): "2 hoje · 3 no mês", as execuções de IA cortadas no limite da tarefa ("0 hoje · 0 no mês" quando não houve), com **"Ver por tarefa"** (só com parada no mês; o nome acessível diz a escola, `aria-expanded`), que abre na própria célula, ou no cartão, cada tarefa pelo nome em português ("Atividade objetiva", "Classificação do material"…), com hoje e mês, e nunca a chave. A tabela que passa da largura rola dentro da própria moldura, que então recebe foco. No celular, um
   cartão por escola com os mesmos blocos empilhados (dia, mês e o grupo de IA), sem rolagem horizontal a 360 px. A tela diz os dois períodos:
   "A infra mostra o último dia fechado; a IA mostra hoje, até agora, e o mês corrente." Os números ficam inteiros na linha ("1.234.567",
   "R$ 98.765.432,00" nunca quebram); R$ com vírgula; **nenhuma tela calcula porcentagem**: ela vem da API, e a única conta da tela é o custo por
@@ -1266,6 +1265,27 @@ põe as duas abas na página.
   - **Só da Operação**: reais e tokens por escola ficam nesta aba, que é do operador da Turmma. A coordenação da escola vê "IA do mês: N% do
     previsto", sem reais nem tokens (6.0, D40: a escola paga por aluno, sem crédito visível). Levar esta tabela, os 12 meses ou o custo por aluno
     à Governança ou ao Painel da escola pede decisão nova, antes de qualquer tela.
+- **Aba Funções** (`/operacao/funcoes`; agentes, 12.0; RF8 e RF10): as sete funções de IA, cada uma num cartão, com o estado da suspensão da
+  Turmma **em todas as escolas** ("Sem suspensão em todas as escolas", ou "Suspensa em todas as escolas desde 10/12/2026, 23:00", com o motivo
+  em português e o apelido de quem operou, que só a Operação lê). No alto, o campo "Buscar escola pelo nome": a API lista 25 escolas por vez e
+  não filtra, então a busca percorre as que já leu (sem acento nem caixa, até cinco achadas), diz quantas leu ("Lidas 25 escolas de 40.") e
+  "Ler mais escolas" lê as 25 seguintes. Cada achada mostra o nome e a **rede** (o nome da escola não é único). A partir de 768 px as achadas são
+  uma caixa **sobre a lista**, com rolagem própria: elas não empurram a lista nem fazem a página rolar. Ali a caixa fecha quando o foco sai da busca
+  e no Escape (que devolve o foco ao campo e guarda o termo), e reabre quando o foco volta. Abaixo de 768 px as achadas ficam no fluxo da
+  página e não fecham, para o primeiro toque num botão de função não se perder. Com uma escola escolhida, o topo encolhe
+  (sem a dica do campo; a leitura e o "Ler mais" só voltam com um termo digitado), o título da lista é "Funções na escola X", com "Rede: Y" e
+  "Ver todas as escolas" ao lado, e o foco vai ao título (ao voltar, ao campo). Cada função tem **três linhas**: "Em todas as
+  escolas", "Nesta escola" e "Pela coordenação". Cada botão só existe onde há o que fazer: "Suspender" sem suspensão, "Retomar" onde a Turmma
+  suspendeu; a linha da coordenação é **só texto** ("Esta tela só mostra: a escola retoma a dela."), sem botão. Os botões de "em todas" esperam a
+  contagem de escolas, que a confirmação diz.
+  - **Confirmação**: o diálogo diz a função, a abrangência ("Em todas as escolas (37 escolas)" ou "Só na escola X, da rede Y"), o efeito (o mesmo que a escola
+    lê em Agentes; em todas, "vale também para as escolas criadas depois") e, ao suspender, o campo obrigatório "Motivo", da lista fechada, em
+    português: a chave nunca aparece (a dica do campo diz que o motivo fica na auditoria de cada escola afetada, ou só na da escola). Retomar diz o que volta a funcionar e onde outra suspensão ainda segura a função. Cancelar não manda nada.
+  - **Depois de agir**: a tela anuncia ("A função "X" está suspensa em todas as escolas."), a linha troca "Suspender" por "Retomar" (numa escola, o anúncio diz o nome dela e a rede) e o foco volta ao
+    botão dela. O 429 diz em quantos minutos tentar de novo, dentro do diálogo; o clique duplo manda um pedido só. Se a suspensão já não existe
+    (`NAO_ENCONTRADO`), o diálogo fica com "Essa suspensão já não está em vigor. A lista foi atualizada.", o botão de confirmar sai e "Fechar" fecha.
+  - **Estados e celular**: carregando, erro com "Tentar de novo", vazio ("Nenhuma escola criada ainda.", com "Ir para Escolas") e com dado. No celular, um cartão por função
+    e a página rola; a partir de 768 px a lista rola por dentro e a página não.
 
 A pele é a mesma do produto (D80), e a barra com "Operação Turmma" é a marca de que ali é a operação,
 para ninguém confundir com a tela de uma escola. As medidas estão na seção 11.4.
@@ -2355,7 +2375,7 @@ prova isso (RF6 da X1).
 | Peça | Desenho | Estados e teclado |
 |---|---|---|
 | `Dialog` (R) | Sobre o `veu`. Caixa centrada de até 520 px, canto 16, borda 2 e degrau 4 (o anel e o degrau são a `shadow-flutua`). Título em `t-secao`, **sem altura mínima de 64 px** (produto: o diálogo de um campo e dois botões precisa caber nos 640 px de um celular baixo, A72). Miolo com 24 px (20 abaixo de 640), e a caixa rola por dentro; rodapé com os botões à direita. **Sem "X" no cabeçalho** (produto: ele seria o primeiro controle do Tab, e todo diálogo já tem "Cancelar" ou "Fechar") | O `veu` vale para todo `<dialog>` modal, e por isso a gaveta da casca (13.0) já o herda a partir da 7.0: não é decisão dela. Ao abrir, o foco vai ao primeiro campo ou ao primeiro botão do rodapé; na confirmação, ao texto. O Tab e o Shift+Tab não saem da caixa; o Esc fecha; ao fechar, o foco volta a quem abriu, ou ao `focoDeReserva` quando esse saiu da página |
-| `ConfirmDialog`, `dialogs.tsx` (R) | A caixa do `Dialog` (produto: 520 px, e não os 460 do mockup: uma largura só para todo diálogo). **Dois botões do mesmo tamanho**, em duas colunas iguais a partir de 640 px e empilhados abaixo, com o `secundario` primeiro (à esquerda, ou em cima) e o que confirma depois, em `oficial` ou em `perigo` cheio. O `perigo` cheio só vive dentro de uma confirmação, e a lista é fechada: a `ConfirmDialog`, a `DangerConfirmDialog` de `dialogs.tsx` e o `DialogoDeDecisao` dos pedidos de nome, mais a definição do botão e a galeria, que mostra o desenho. `components/perigo-cheio.test.ts` a guarda: um uso novo reprova. A `DangerConfirmDialog` mantém os botões à direita, com a largura do rótulo e a mesma altura (produto) | O que vai acontecer está escrito antes dos botões (regra 50, item 8). O foco começa no texto, e nenhum botão o recebe ao abrir |
+| `ConfirmDialog`, `dialogs.tsx` (R) | A caixa do `Dialog` (produto: 520 px, e não os 460 do mockup: uma largura só para todo diálogo). **Dois botões do mesmo tamanho**, em duas colunas iguais a partir de 640 px e empilhados abaixo, com o `secundario` primeiro (à esquerda, ou em cima) e o que confirma depois, em `oficial` ou em `perigo` cheio. Aceita um `rodape` da área (na Operação, o aviso de inatividade, que fora da caixa modal ficaria inerte). O `perigo` cheio só vive dentro de uma confirmação, e a lista é fechada: a `ConfirmDialog`, a `DangerConfirmDialog` de `dialogs.tsx` e o `DialogoDeDecisao` dos pedidos de nome, mais a definição do botão e a galeria, que mostra o desenho. `components/perigo-cheio.test.ts` a guarda: um uso novo reprova. A `DangerConfirmDialog` mantém os botões à direita, com a largura do rótulo e a mesma altura (produto) | O que vai acontecer está escrito antes dos botões (regra 50, item 8). O foco começa no texto, e nenhum botão o recebe ao abrir |
 | `ReauthDialog` (R) | O diálogo da sessão vencida, na mesma caixa e com os campos da pele (borda 2 em `borda-campo`, fundo `campo`). O véu dele é o forte, preto a 75% nos dois temas, e não o `veu` (produto: a tela de quem saiu tem de sumir) | Funciona com outro diálogo aberto por baixo |
 | `Sheet` (N) | A partir de 768 px, entra pela direita com 480 px e a altura da janela. Abaixo, folha de baixo de até 88% da altura, com canto de 20 em cima e a área segura do aparelho no pé. Cabeçalho de 64 px, com o título em `t-secao` e o "Fechar" de 44 px; rodapé opcional com os botões à direita. Não anima largura nem altura | Diálogo modal: o Tab não sai, e o foco entra no miolo, e não no "Fechar" (produto: quem abre quer ler). Fecha com o "Fechar" e com o Esc, e só com eles: o toque fora não fecha (produto: apagaria o que foi digitado). Ao fechar, o foco volta a quem abriu, ou ao `focoDeReserva` |
 
@@ -2648,10 +2668,10 @@ Uma tela só, sem lateral (seção 5a).
 - **Barra de topo** de 72 px (56 no celular, contando a borda), face `fundo`, borda de baixo de 2:
   a pinta e "Operação Turmma" em 17 px e 700 (sem o fio vertical do mockup: o nome já traz a marca);
   à direita, a `ThemePreference`, o nome do operador e o **Sair**, à vista. Abaixo dela, a navegação
-  "Operação" (Escolas e Uso), com o item da tela em `azul-texto`, sublinhado e `aria-current`. Troca a
+  "Operação" (Escolas, Uso e Funções), com o item da tela em `azul-texto`, sublinhado e `aria-current`. Troca a
   faixa preta de antes (X1, 15.0)
 - **O corpo** é uma página de painel, com o título "Operação", a linha fixa de que a operação não vê
-  dado de aluno nem de professor, e as abas **Escolas** e **Uso** (X2)
+  dado de aluno nem de professor, e as abas **Escolas**, **Uso** e **Funções** (X2; agentes, 12.0)
 
 ### 11.5 Telas-chave, até a spec da área
 
@@ -2736,6 +2756,16 @@ tela de agente: o nome do aluno aparece só para o professor da turma (D34), por
 painel ao lado, e **nada na tela abre a conversa de um aluno**. A seção 1.7 descreve a aba e a
 seção 1.3, a fila.
 
+**A entrega da adaptação com a função suspensa** (agentes, 6.0; RF14). Com a Adaptação suspensa na escola, por quem for, a versão
+adaptada **pendente** só se rejeita: o **Aprovar some** do balão e o **Rejeitar fica**, e logo abaixo o aviso cinza (o mesmo desenho
+dos outros avisos de suspensão, `data-entrega-de-funcao-suspensa`) diz "Esta função está suspensa nesta escola: a versão adaptada só
+pode ser rejeitada." **Não diz quem suspendeu** (a coordenação ou a Turmma: a professora lê a mesma frase) nem desde quando. A
+decidida não tem o aviso. O aviso e a falta do Aprovar vêm da leitura do time (`GET /v1/time`): com ela ainda no ar, ou falhando, a
+tela não afirma a suspensão e mostra o Aprovar, e quem recusa é o servidor. A suspensão que chega com a tela aberta volta como
+`FUNCAO_SUSPENSA`: o diálogo fecha, a linha de aviso do alto diz "A função foi suspensa enquanto você decidia, e nada foi aprovado.", o
+time é relido e o item perde o Aprovar. Retomada a função, a mesma entrega volta a ter o Aprovar. Sem medida nova: o aviso é uma
+linha do balão, e a 1366 × 768 a página continua sem rolar, e a 360 px nada rola de lado (`e2e/professor-entregas.spec.ts`).
+
 **Aprovar** (era 11.5; X3, com a ação oficial em grafite).
 
 - **A tela abre com uma faixa de três números** (correções, destaques abertos e acerto médio em
@@ -2779,13 +2809,14 @@ seção 1.3, a fila.
   "Fechar" e o Esc saem num toque. Depois, no lugar do botão, uma frase por `situacao` (na recusada, com a justificativa), anunciada e com o foco. "Você já contestou esta questão. A resposta aparece aqui." e o prazo
   estourado ou a conexão que cai ("Não sabemos se foi salvo. Confira abaixo antes de tentar de novo.") fecham a folha e releem o resultado; "Muitas contestações em pouco tempo. Espere um minuto e tente de novo." fica
   na folha, no rodapé fixo, acima dos botões: no fim do miolo que rola ele nascia abaixo da dobra a 360 px. A situação da contestação vem num bloco da família `info`, separado da explicação. A questão cujo gabarito um professor corrigiu diz quando foi corrigida, contestada ou não. Em "Como estou indo": "Achou uma questão corrigida errado? Conteste no resultado da atividade."
-- **Eu** (X4, 2.0, 7.0 e 8.0): a turma, a série e a escola na linha de apoio do título, sem cartão; o carregando
-  fica na própria linha de apoio, que abaixo de 768 px já ocupa duas linhas, para as linhas da conta não subirem quando a turma chega (um toque já
-  dado cairia na linha vizinha; turma de mais de duas linhas ainda as desce um pouco); os avisos de erro e "sem turma" logo abaixo do título; "Como estou indo" e as quatro linhas da conta (Privacidade, Ajustes,
-  Rever a introdução, Sair) em duas colunas e em grade 2 × 2 a partir de 1024 px, numa coluna abaixo. As linhas existem
-  em todo estado: o "Sair" nunca depende da leitura da turma (D59). "Ajustes" abre um diálogo com a aparência e o tamanho
-  da letra, que só grava ao escolher. Cabe em 1366 × 768 com duas tarefas corrigidas
-- **Conta da escola em Eu** (F2c, 15.0; RF14): entre "Como estou indo" e as linhas, só se a escola liberou um provedor (sem ele, a seção não existe, e a espera pela
+- **Eu** (X4, 2.0, 7.0 e 8.0; ordem refeita na correção `2026-12-16-linhas-da-conta-em-eu-descem`): a ordem é uma só em toda largura (D72): o título com a linha de apoio, as quatro linhas da conta (Privacidade, Ajustes,
+  Rever a introdução, Sair), a Conta da escola, o aviso da turma e "Como estou indo". **As linhas da conta ficam no alto e não se movem quando o resto de Eu chega: nada que depende de leitura fica acima delas** (um toque já
+  dado cairia na linha vizinha, e sair nunca depende de leitura, D59). As linhas ficam em grade 2 × 2 a partir de 1024 px, numa coluna abaixo. A turma, a série e a escola vão na linha de apoio do título, sem cartão, e **a linha tem
+  altura presa**: exatamente duas linhas abaixo de 1024 px e uma a partir dele, com reticências (o corte é só visual; o texto inteiro fica no DOM e o leitor de tela o lê inteiro). Ela existe em todo estado: "Carregando a sua turma…",
+  com dado, e, no erro e no aluno sem turma, vazia e escondida do leitor de tela, guardando o espaço (quem fala é o aviso). Os avisos de erro (com "Tentar de novo") e de "sem turma" ficam **abaixo das linhas**, e "Como estou indo" vem
+  por último, com os quatro estados dele. As linhas existem em todo estado. "Ajustes" abre um diálogo com a aparência e o tamanho
+  da letra, que só grava ao escolher. Cabe em 1366 × 768 com duas tarefas corrigidas. No celular a 360 px, "Como estou indo" começa abaixo das quatro linhas: o título dele ainda aparece na primeira dobra de 360 × 640, e as tarefas rolam
+- **Conta da escola em Eu** (F2c, 15.0; RF14): logo abaixo das linhas da conta, só se a escola liberou um provedor (sem ele, a seção não existe, e a espera pela
   leitura dos provedores não mostra nada). Um cartão com o título "Conta da escola", uma frase ("Ligue a conta da escola e entre por ela, sem digitar a matrícula.") e o botão (ao lado do título e da frase a partir de 1024 px, embaixo deles abaixo disso; o aviso da volta fica embaixo da frase, na coluna dela; na volta do provedor, a frase sai e o aviso toma o lugar dela)
   secundário **"Ligar a conta da escola"** (com os dois provedores, um botão por provedor, "Ligar a conta Google da escola"), de 44 px. O botão é navegação ao provedor e fica
   ocupado ("Ligando…") até o navegador sair; voltar pelo botão do navegador o desocupa. A volta traz o resultado em `?ligacao=`, que a tela lê e tira da barra: "Conta da escola
@@ -2842,6 +2873,32 @@ seção 1.3, a fila.
   com o que *faz sozinha* e o que *espera aprovação*, a autonomia em português comum, o selo de alto
   risco e o botão de **suspender só aquela função**; o que a IA *nunca faz* fica embaixo, igual para
   as três. O resumo da AIA na tela é do F12 (D9 e D60 revistas; P19)
+- **A suspensão pela Turmma na aba Agentes** (agentes, 5.0; RF10 e RF11). A função que a Turmma suspendeu, só nesta escola ou em todas,
+  ganha o **selo "Suspensa pela Turmma nesta escola desde 06/10/2026, 11:30"** (ou "em todas as escolas"), em `pendente`, com a linha
+  "Motivo: <nome em português, nunca a chave>. Só a Turmma retoma esta suspensão, e este selo sai desta página quando ela retomar." É **só texto, sem botão e sem link**: a coordenação a
+  lê e não a retoma, e a tela não diz quem da Turmma a fez. Com a da coordenação e a da Turmma, as duas aparecem, cada uma com o seu
+  texto; com as duas da Turmma, as duas. **"Funcionando" só aparece sem nenhuma suspensão**, e **"Suspender esta função" só sem a da
+  coordenação**: a função suspensa só pela Turmma continua oferecendo "Suspender", porque suspender nela também é decisão da escola.
+  Retomar a da coordenação com a da Turmma vigente anuncia "A suspensão da escola na função "<nome>" foi retomada, mas a função segue
+  suspensa pela Turmma, e só ela retoma essa suspensão." (nunca "voltou a funcionar"), e o foco vai ao "Suspender". O diálogo de
+  suspender a Adaptação diz que a versão que espera o professor **só se rejeita** e que **a obrigação de adaptar continua sendo da escola**. O
+  aviso do Painel ("Uma função de IA está suspensa nesta escola") conta qualquer origem. Sem medida nova: o selo é uma linha de texto
+  do cartão da função, e a 1366 × 768 só o miolo rola, e a 360 px nada rola de lado (`e2e/agentes.spec.ts`).
+- **A suspensão que o professor e o aluno leem** (agentes, 7.0; RF11). A função da IA pode estar suspensa pela coordenação ou pela Turmma, e as telas
+  de quem usa dizem o mesmo, sem dizer de quem é: o selo é **"Suspensa nesta escola"** (a lista de funções de "O que o Assistente fez" e da Turma de
+  hoje, e o cartão da ferramenta), os avisos dizem "A função "<nome>" está suspensa nesta escola" e o que ainda se pode fazer, e a pausa do Tutor do
+  aluno diz "O Tutor está suspenso." e, no texto, "Ele está suspenso nesta escola por enquanto. Não é um erro, e não é com você." O caminho de quem fala com quem fica ("Fale com a
+  coordenação para saber quando volta"; ao aluno, "chame quem dá a aula"). A guarda `tools/guardas/suspensao-sem-autor.test.ts` reprova o texto de
+  `apps/web/src` que volte a atribuir a suspensão à coordenação. O aviso do Painel da coordenação, que lê as duas origens, diz quem retoma: com a da
+  escola, "Em Agentes, a escola a retoma."; só com a da Turmma, "Quem a retoma é a Turmma."; com as duas, "Em Agentes, a escola retoma a que é dela; a
+  da Turmma, quem retoma é a Turmma." Sem medida nova: é texto no lugar do texto de antes.
+- **O pedido que parou no limite da execução** (agentes, 11.0; RF6). A execução que termina em `LIMITE_DA_EXECUCAO` aparece onde a pessoa pediu, sem código e
+  sem termo técnico, e a frase muda com quem lê: **na ferramenta e na conversa do professor**, a mensagem do catálogo, "Não deu para terminar este pedido. Tente de novo,
+  com um pedido menor.", como a falha que pede mudança (`data-falha-do-pedido`, `role="alert"`): **sem "Tentar de novo"**, porque o mesmo pedido dá o mesmo corte, e quem quer
+  tentar escreve um pedido menor e gera de novo (pedido novo, de chave nova); **no Tutor do aluno**, a mesma frase de quando o Tutor não consegue responder (`IA_INDISPONIVEL`), "O Tutor não conseguiu
+  responder agora. Tente de novo.", com "Tentar de novo" (`data-falha-do-tutor="tentar"`) e **sem "pedido menor"**, que o aluno não tem como encurtar; **no resumo do Analista**, "Não deu para gerar o resumo agora. Tente de novo em
+  instantes." em `pendente`, com "Tentar de novo", que pede outro resumo, de chave nova (o contêiner leva o atributo `data-falha-do-resumo`, sem valor, em toda falha do resumo que traz texto próprio: o corte e as que não se repetem). Nenhuma das três frases (a da ferramenta e a da conversa são a mesma) tem o código, ponto de exclamação ou culpa. Sem medida nova: é texto no lugar da mensagem
+  que a falha de antes mostrava.
 
 **Entrada** (era 11.8): está na 11.3.
 

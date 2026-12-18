@@ -7,15 +7,14 @@ import { requireEscolaId } from '../context/context-escola.js'
 import type { Schema } from '../db/database.js'
 import { auditoria } from '../db/schema/auditoria.js'
 import { AuditoriaRejectedError } from './auditoria-rejected.error.js'
+import { autorParaAEscola, type AutorParaAEscola } from './autor-para-a-escola.js'
 
 /** O banco ou a transação de quem chama: a gravação vai junto com a ação auditada, e desfaz junto. */
 export type DatabaseExecutor = PgDatabase<NodePgQueryResultHKT, Schema>
 
-export interface RegistroAuditado {
+export interface RegistroAuditado extends AutorParaAEscola {
   id: string
   escolaId: string | null
-  autorUsuarioId: string | null
-  autorOperador: string | null
   acao: string
   entidade: string
   entidadeId: string
@@ -54,16 +53,20 @@ export const LIMITE_MAXIMO_DA_LISTAGEM = 500
 export class AuditoriaRepository {
   constructor(private readonly banco: DatabaseExecutor) {}
 
-  /** Os registros mais recentes da escola do contexto, do mais novo ao mais antigo. Sem escola, recusa. */
+  /**
+   * Os registros mais recentes da escola do contexto, do mais novo ao mais antigo. Sem escola, recusa. **O autor sai como a escola o lê** (`autorParaAEscola`): o operador da equipe é "Turmma", e o apelido dele
+   * nunca sai desta leitura (agentes, 3.0).
+   */
   async listDaEscola(limite: number = LIMITE_PADRAO_DA_LISTAGEM): Promise<RegistroAuditado[]> {
     const escolaId = currentContext()?.escolaId
     if (escolaId === undefined) throw new AuditoriaRejectedError('sem_escola')
-    return this.banco
+    const registros = await this.banco
       .select()
       .from(auditoria)
       .where(eq(auditoria.escolaId, escolaId))
       .orderBy(desc(auditoria.em), desc(auditoria.id))
       .limit(Math.min(Math.max(1, Math.trunc(limite)), LIMITE_MAXIMO_DA_LISTAGEM))
+    return registros.map((registro) => ({ ...registro, ...autorParaAEscola(registro) }))
   }
 
   /**

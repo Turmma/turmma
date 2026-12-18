@@ -149,3 +149,37 @@ export async function encerrarSessoesDoOperador(operadorId: string): Promise<voi
 export function codigoDoOperador(operador: OperadorDeTeste): string {
   return codigoDoAutenticador(operador.segredo, PASSO_SEGUINTE_SEGUNDOS)
 }
+
+/** Quem retoma, por fora da tela, o que o e2e suspendeu. */
+export const APELIDO_DA_LIMPEZA = 'e2e-limpeza'
+
+// As peças abaixo escrevem a suspensão **direto no banco, sem auditoria**: servem só para preparar o caso do e2e, sempre numa escola do próprio caso. Não
+// substituem as rotas da Operação e da Governança, que gravam quem fez e quando (regra 20, item 10), e não podem virar script de operação.
+
+/** Retoma, por fora da tela, a suspensão da Turmma daquela escola: é "outra pessoa" retomando com o diálogo aberto. Sem auditoria, como as demais. */
+export async function retomarNaEscolaNoBanco(escolaId: string, funcao: string): Promise<void> {
+  await comBanco(async (banco) => {
+    await banco.query('update suspensao_pela_turmma set retomada_em = now(), retomada_por = $3 where escola_id = $1 and funcao = $2 and retomada_em is null', [escolaId, funcao, APELIDO_DA_LIMPEZA])
+  })
+}
+
+/**
+ * A coordenação da escola suspende a função, por fora da API: uma conta e uma coordenação sintéticas, e só a linha de `suspensao_de_funcao`, com o motivo
+ * em branco. Devolve a conta, que a limpeza da escola (`removerEscolaSemConvite`) não alcança: o caso a apaga com `removerContaSintetica`, depois da escola.
+ */
+export async function suspenderPelaCoordenacaoNoBanco(escolaId: string, funcao: string): Promise<string> {
+  return comBanco(async (banco) => {
+    const conta = await banco.query<{ id: string }>('insert into conta (email) values ($1) returning id', [`coordenacao-${randomUUID()}@educa.invalid`])
+    const contaId = conta.rows[0]?.id ?? ''
+    const usuario = await banco.query<{ id: string }>("insert into usuario (escola_id, conta_id, papel, nome, introducao_vista_em) values ($1, $2, 'coordenador', $3, now()) returning id", [escolaId, contaId, `Coordenação Sintética ${randomUUID().slice(0, 8)}`])
+    await banco.query('insert into suspensao_de_funcao (escola_id, funcao, suspensa_por) values ($1, $2, $3)', [escolaId, funcao, usuario.rows[0]?.id])
+    return contaId
+  })
+}
+
+/** Apaga a conta que `suspenderPelaCoordenacaoNoBanco` criou, depois da escola (o usuário dela já saiu com ela). */
+export async function removerContaSintetica(contaId: string): Promise<void> {
+  await comBanco(async (banco) => {
+    await banco.query('delete from conta where id = $1', [contaId])
+  })
+}

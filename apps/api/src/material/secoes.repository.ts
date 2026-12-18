@@ -312,7 +312,7 @@ export class SecoesRepository {
     return limpas.length
   }
 
-  /** A execução terminou `falhou` por `IA_SAIDA_INVALIDA`: soma 1 em `falhas_seguidas` das seções dela. Chamada na transação da passagem a `falhou`, e só por quem passou. */
+  /** A execução terminou `falhou` por `IA_SAIDA_INVALIDA` ou `LIMITE_DA_EXECUCAO`: soma 1 em `falhas_seguidas` das seções dela. Chamada na transação da passagem a `falhou`, e só por quem passou. */
   async somarFalha(execucaoId: string): Promise<void> {
     await this.banco
       .update(secaoDoMaterial)

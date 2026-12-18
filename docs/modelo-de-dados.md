@@ -610,7 +610,9 @@ e em `docs/mvp-contratos.md`, com uma diferença do P01: a função não virou t
 código, `FUNCOES` em `packages/shared/src/time/funcoes.ts`, e `funcao` é texto com restrição de
 valor em `entrega`, `execucao_agente` e `consumo_ia`. A suspensão é a tabela `suspensao_de_funcao`
 (`escola_id`, `funcao`, `motivo` de lista fechada, `suspensa_por`, `suspensa_em`, `retomada_por`,
-`retomada_em`), com auditoria em `funcao.suspensa` e `funcao.retomada`. O bloco acima continua
+`retomada_em`), com auditoria em `funcao.suspensa` e `funcao.retomada`. Ela é lida só pela porta `SuspensaoDeFuncao` e pela leitura do titular, e escrita só pelo `GovernancaRepository`: o teste de arquitetura (`architecture.test.ts`) fecha os três arquivos (agentes, tarefa 2.0). **A Turmma também suspende** (agentes, F11, migration 0079):
+a tabela `suspensao_pela_turmma`, lida junto com a da coordenação pela porta `SuspensaoDeFuncao` (`estaSuspensa` é qualquer uma vigente, e
+`vigentes()` as devolve numa consulta), é a exceção da regra 10, item 1 declarada em "Regras transversais". O bloco acima continua
 sendo o desenho do F1 no que a 0022 não tocou.
 
 ```
@@ -959,6 +961,13 @@ liga a decisão sobre o professor (D45, regra 70 item 8). Os dois estão no mapa
    - o `Incidente` (F3), o que as escolas afetadas por um incidente de segurança dividem, da nossa operação: só o
      `OperacaoPrivacidadeRepository` escreve, o `IncidenteDaEscolaRepository` lê pela `IncidenteEscola` (esta tem `escolaId`) e
      o expurgo de acesso apaga por prazo — ver "Comunicação, conta e conformidade";
+   - a `SuspensaoPelaTurmma` (agentes, F11, tarefa 1.0), a suspensão de uma função de IA pela nossa operação, numa escola ou **em todas**: a tabela
+     tem `escolaId`, mas ele é **nulo** na linha "em todas as escolas", que vale também para a escola criada depois. Uma tabela só (diferente do
+     `Incidente`): a linha global não tem o que guardar por escola. Só o `SuspensaoRepository` a lê, sem escrever e sem `@Unscoped` (lê a escola do
+     contexto e a linha global), e a escrita é do repository da operação (3.0); o teste de arquitetura procura um terceiro. Tem `funcao` do catálogo,
+     `motivo` de lista fechada (`MOTIVOS_DA_TURMMA`), o apelido do operador em `suspensaPor` e `retomadaPor`, e um único índice parcial
+     `(funcao, escolaId)` com `NULLS NOT DISTINCT` entre as vigentes: no máximo uma por função e escola, e uma só "em todas" por função. Sem ano
+     letivo: atravessa a virada. A auditoria dela, sem escola na linha global, usa a entidade `suspensao_pela_turmma` (`auditoria_escola_ou_operacao_global`);
    - o `PulsoDaApi` e a `Indisponibilidade` (F6, `avaliacao-e-correcao`): o último pulso das instâncias da API (linha
      única) e as janelas em que ela ficou fora, que devolvem o tempo da prova online (regra 80, item 6). Fato operacional
      global, sem dono e sem pessoa: só o repository do pulso escreve, e o cálculo do limite da tentativa lê. A `Indisponibilidade` sai 13 meses depois de a API

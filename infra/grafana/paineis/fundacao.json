@@ -3035,6 +3035,153 @@
       ]
     },
     {
+      "id": 76,
+      "type": "timeseries",
+      "title": "Execuções de IA cortadas no limite da tarefa, por escola e tarefa",
+      "description": "Execuções que terminaram LIMITE_DA_EXECUCAO (agentes, tarefas 8.0 e 9.0): o passo seguinte não cabia nos passos nem no custo que a tarefa declara, e o gateway não o enviou. Uma vez por execução cortada. O limite é o pior caminho legítimo, e a carga da manhã não corta nenhuma: acima de zero é tarefa que gasta mais do que o limite previa, ou prompt, modelo ou preço que mudou. Só a escola e a tarefa no rótulo. Ver \"Voltar o código depois da agentes 9.0\" no runbook para o que a volta faz com a linha cortada.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 203
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (escola_id, tarefa) (increase(ia_execucao_no_limite_total[1h]))",
+          "legendFormat": "{{escola_id}} · {{tarefa}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 77,
+      "type": "timeseries",
+      "title": "Leitura do gasto da execução: p95 da duração",
+      "description": "Quanto leva a leitura dos passos e do custo já gastos pela execução (agentes, tarefa 10.0), no caminho de todo pedido de modelo com execução, antes da primeira chamada. Sem rótulo de escola.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 203
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(ia_gasto_leitura_duracao_seconds_bucket[5m])))",
+          "legendFormat": "p95",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 78,
+      "type": "timeseries",
+      "title": "Leitura do gasto da execução: falhas por tarefa",
+      "description": "Leituras do gasto que falharam (agentes, tarefa 10.0): o pedido termina IA_INDISPONIVEL sem chamar o modelo. Acima de zero é o banco indisponível ou lento; o log é ia.gasto.leitura_falhou.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 203
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (tarefa) (increase(ia_gasto_leitura_falhas_total[5m]))",
+          "legendFormat": "{{tarefa}}",
+          "range": true
+        }
+      ]
+    },
+    {
       "id": 64,
       "type": "row",
       "title": "PDF da prova no papel: cadernos e discursivas",
@@ -3043,7 +3190,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 203
+        "y": 211
       },
       "panels": []
     },
@@ -3060,7 +3207,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 204
+        "y": 212
       },
       "fieldConfig": {
         "defaults": {
@@ -3109,7 +3256,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 204
+        "y": 212
       },
       "fieldConfig": {
         "defaults": {
@@ -3158,7 +3305,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 204
+        "y": 212
       },
       "fieldConfig": {
         "defaults": {
@@ -3203,7 +3350,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 212
+        "y": 220
       },
       "panels": []
     },
@@ -3220,7 +3367,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 213
+        "y": 221
       },
       "fieldConfig": {
         "defaults": {
@@ -3265,7 +3412,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 221
+        "y": 229
       },
       "panels": []
     },
@@ -3282,7 +3429,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 222
+        "y": 230
       },
       "fieldConfig": {
         "defaults": {
@@ -3331,7 +3478,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 222
+        "y": 230
       },
       "fieldConfig": {
         "defaults": {
@@ -3376,7 +3523,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 230
+        "y": 238
       },
       "panels": []
     },
@@ -3393,7 +3540,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 231
+        "y": 239
       },
       "fieldConfig": {
         "defaults": {
@@ -3442,7 +3589,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 231
+        "y": 239
       },
       "fieldConfig": {
         "defaults": {

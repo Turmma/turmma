@@ -40,6 +40,8 @@ interface ConfirmDialogProps {
   /** O que deu errado, já em português e dizendo o que fazer. Nunca o erro cru. */
   readonly falha?: string
   readonly focoDeReserva?: () => void
+  /** O que a área põe no fim da caixa (o `rodape` do `Dialog`): na operação, o aviso de inatividade, que fora do diálogo modal ficaria inerte. */
+  readonly rodape?: ReactNode
 }
 
 /**
@@ -72,12 +74,13 @@ export function ConfirmDialog({
   impedido = false,
   falha,
   focoDeReserva,
+  rodape,
 }: ConfirmDialogProps) {
   const inicio = useRef<HTMLDivElement>(null)
   const idDaDescricao = useId()
   const rotulo = confirmando ? (rotuloConfirmando ?? rotuloDeConfirmar) : rotuloDeConfirmar
   return (
-    <Dialog titulo={titulo} aoFechar={aoFechar} focoInicial={inicio} papel="alertdialog" descritoPor={idDaDescricao} {...(focoDeReserva === undefined ? {} : { focoDeReserva })}>
+    <Dialog titulo={titulo} aoFechar={aoFechar} focoInicial={inicio} papel="alertdialog" descritoPor={idDaDescricao} {...(focoDeReserva === undefined ? {} : { focoDeReserva })} {...(rodape === undefined ? {} : { rodape })}>
       <div className="mt-4 flex min-w-0 flex-col gap-4">
         <div ref={inicio} id={idDaDescricao} tabIndex={-1} className="flex min-w-0 flex-col gap-3">
           <dl className="flex min-w-0 flex-col gap-1.5 rounded-controle border-2 border-borda p-3">

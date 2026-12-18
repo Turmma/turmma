@@ -103,14 +103,10 @@ async function irAPrivacidadeDoAluno(page: Page, hasTouch: boolean): Promise<voi
   await expect(page).toHaveURL(/\/aluno\/privacidade$/, { timeout: SIGN_IN_TIMEOUT_MS })
 }
 
-/**
- * A linha "Privacidade" de Eu, só com a tela assentada: "Como estou indo" troca uma linha de "Carregando…" por um bloco mais alto, que desce as
- * linhas da conta, e o toque que já saiu cai acima delas (esteira de 13/12; o mesmo cuidado de `tamanho-da-letra.spec.ts`).
- */
+/** A linha "Privacidade" de Eu, tocada assim que aparece: as linhas da conta ficam no alto e nenhuma leitura as move (`aluno-eu.spec.ts`), então não há o que esperar. */
 async function tocarEmPrivacidade(page: Page, hasTouch: boolean): Promise<void> {
   const linha = principal(page).getByRole('link', { name: 'Privacidade', exact: true })
   await expect(linha).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
-  await expect(principal(page).getByText(/^Carregando/)).toHaveCount(0, { timeout: SIGN_IN_TIMEOUT_MS })
   await activate(linha, hasTouch)
 }
 

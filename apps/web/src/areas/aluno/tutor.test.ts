@@ -1,6 +1,6 @@
 import { ErrorCode, mensagemAoTutorRequestSchema, MENSAGENS_DE_ERRO, type MensagemDoTutor, type MensagemDoTutorAoAluno, type ConversaDoTutorResponse } from '@educa/shared'
 import { describe, expect, it } from 'vitest'
-import type { CicloDeExecucao } from '../../api/ciclo-de-execucao'
+import { retry, type CicloDeExecucao } from '../../api/ciclo-de-execucao'
 import {
   avisoDaPausa,
   falhaDaPergunta,
@@ -90,6 +90,13 @@ describe('o Tutor pausado é aviso que explica, e não erro', () => {
     expect(avisoDaPausa('suspenso').texto).toMatch(/não é com você/)
   })
 
+  it('a pausa da função suspensa diz que o Tutor está suspenso nesta escola e não atribui a suspensão a ninguém: a coordenação e a Turmma leem o mesmo (agentes, RF11)', () => {
+    const { titulo, texto } = avisoDaPausa('suspenso')
+    expect(titulo).toBe('O Tutor está suspenso.')
+    expect(texto).toBe('Ele está suspenso nesta escola por enquanto. Não é um erro, e não é com você. Se precisar de ajuda na atividade, chame quem dá a aula.')
+    expect(`${titulo} ${texto}`).not.toMatch(/coordena|turmma/i)
+  })
+
   it('a recusa do servidor (409 ou 429) vira o aviso do estado; a função suspensa, o aviso que explica', () => {
     expect(pausaDoErro(ErrorCode.TUTOR_PAUSADO_EM_AVALIACAO)).toBe('avaliacao')
     expect(pausaDoErro(ErrorCode.LIMITE_DIARIO_DO_TUTOR)).toBe('limite_do_dia')
@@ -103,11 +110,30 @@ describe('o Tutor pausado é aviso que explica, e não erro', () => {
   })
 
   it('a falha do modelo deixa a pergunta com "Tente de novo"; pergunta demais em pouco tempo pede para esperar; nenhuma mostra código', () => {
-    for (const erro of [ErrorCode.IA_INDISPONIVEL, ErrorCode.IA_TEMPO_ESGOTADO, ErrorCode.IA_SAIDA_INVALIDA, ErrorCode.EXECUCAO_INTERROMPIDA, ErrorCode.INDISPONIVEL_TENTE_DE_NOVO])
+    for (const erro of [ErrorCode.IA_INDISPONIVEL, ErrorCode.IA_TEMPO_ESGOTADO, ErrorCode.IA_SAIDA_INVALIDA, ErrorCode.EXECUCAO_INTERROMPIDA, ErrorCode.INDISPONIVEL_TENTE_DE_NOVO, ErrorCode.LIMITE_DA_EXECUCAO])
       expect(falhaDaPergunta(erro), erro).toEqual({ tipo: 'tentar', texto: TEXTO_DA_FALHA_DO_TUTOR })
     expect(TEXTO_DA_FALHA_DO_TUTOR).toBe('O Tutor não conseguiu responder agora. Tente de novo.')
     expect(falhaDaPergunta(ErrorCode.LIMITE_EXCEDIDO).tipo).toBe('esperar')
     expect(falhaDaPergunta(ErrorCode.IA_ORCAMENTO_ESGOTADO)).toEqual({ tipo: 'explicada', texto: MENSAGENS_DE_ERRO.IA_ORCAMENTO_ESGOTADO })
+  })
+
+  it('a pergunta cortada no limite da execução mostra a mensagem de quando o Tutor não responde, sem "pedido menor" nem código, e "Tentar de novo" sai com chave nova', () => {
+    const cortada = falhaDaPergunta(ErrorCode.LIMITE_DA_EXECUCAO)
+    expect(cortada).toEqual(falhaDaPergunta(ErrorCode.IA_INDISPONIVEL))
+    expect(cortada).toEqual({ tipo: 'tentar', texto: TEXTO_DA_FALHA_DO_TUTOR })
+    // O texto do catálogo é de quem pede ferramenta ("com um pedido menor"): o aluno não tem pedido para encurtar.
+    expect(cortada).not.toEqual({ tipo: 'explicada', texto: MENSAGENS_DE_ERRO.LIMITE_DA_EXECUCAO })
+    expect(TEXTO_DA_FALHA_DO_TUTOR).not.toContain('pedido menor')
+    expect(TEXTO_DA_FALHA_DO_TUTOR).not.toMatch(/[A-Z]{3,}_/)
+    expect(TEXTO_DA_FALHA_DO_TUTOR).not.toContain('!')
+    // Não é pausa: o aluno continua podendo perguntar, e a conversa mostra a pergunta com a falha.
+    expect(pausaDoErro(ErrorCode.LIMITE_DA_EXECUCAO)).toBeUndefined()
+    const cicloCortado: CicloDeExecucao<PedidoAoTutor> = { etapa: 'falhou', pedido: PEDIDO, chaveEnvio: 'chave-1', erro: ErrorCode.LIMITE_DA_EXECUCAO, execucaoId: EXECUCAO }
+    expect(pendenteNoTutor([], cicloCortado, ATIVIDADE)).toEqual({ pergunta: PEDIDO.texto, pensando: false, falha: { tipo: 'tentar', texto: TEXTO_DA_FALHA_DO_TUTOR } })
+    // "Tentar de novo" depois do corte é pedido novo: a chave antiga devolveria a execução que foi cortada.
+    const sorteios = ['chave-2']
+    const deNovo = retry(cicloCortado, () => sorteios.shift() ?? 'esgotou', 2_000)
+    expect(deNovo).toEqual({ etapa: 'enviando', pedido: PEDIDO, chaveEnvio: 'chave-2', desde: 2_000 })
   })
 
   it('a pausa que a última pergunta recebeu vem antes da que a conversa lida dizia', () => {

@@ -21,6 +21,11 @@ export async function esperarCasca(page: Page, operador: Pick<OperadorDeTeste, '
 /** O operador entra pela tela: e-mail e senha, depois o código do aplicativo, até a casca da operação. */
 export async function entrarNaOperacao(page: Page, operador: OperadorDeTeste, hasTouch: boolean): Promise<void> {
   await page.goto('/operacao/entrar')
+  await preencherAEntradaDaOperacao(page, operador, hasTouch)
+}
+
+/** A entrada a partir da tela "Entrar na operação" que já está aberta, sem carregar a página de novo: é como o segundo operador entra na mesma aba, depois de o primeiro sair. */
+export async function preencherAEntradaDaOperacao(page: Page, operador: OperadorDeTeste, hasTouch: boolean): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Entrar na operação' })).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
   await page.getByLabel('E-mail').fill(operador.email)
   await page.getByLabel('Senha').fill(operador.senha)

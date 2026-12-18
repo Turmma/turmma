@@ -17,10 +17,12 @@ import {
   itemDaGovernancaSchema,
   suspenderFuncaoRequestSchema,
   consumoResponseSchema,
+  funcaoDaGovernancaSchema,
   funcoesDaGovernancaResponseSchema,
   parteDosTokens,
   resumoDaGovernancaResponseSchema,
 } from './governanca.js'
+import { MOTIVOS_DA_TURMMA } from '../operacao/funcoes.js'
 import { execucaoInputSchema, FUNCAO_DA_TAREFA_DE_IA, TAREFAS_DE_IA } from '../time/execucao.js'
 import { CHAVES_DE_FUNCAO, FUNCOES } from '../time/funcoes.js'
 import { chaveDeFuncaoSchema, timeResponseSchema, buildTime } from '../time/time.js'
@@ -203,10 +205,42 @@ describe('o que cada função faz sozinha, e a suspensão por função (D9, D60)
 
   it('as funções da governança mostram a suspensão vigente sem dizer quem suspendeu', () => {
     const base = buildTime(new Set(['adaptacao'] as const))
-    const agentes = base.agentes.map((agente) => ({ ...agente, funcoes: agente.funcoes.map((funcao) => ({ ...funcao, suspensao: funcao.suspensa ? { suspensaEm: AGORA, motivo: null } : null })) }))
+    const agentes = base.agentes.map((agente) => ({ ...agente, funcoes: agente.funcoes.map((funcao) => ({ ...funcao, suspensao: funcao.suspensa ? { suspensaEm: AGORA, motivo: null } : null, suspensaoPelaTurmma: [] })) }))
     expect(funcoesDaGovernancaResponseSchema.safeParse({ agentes }).success).toBe(true)
     const comAutor = agentes.map((agente) => ({ ...agente, funcoes: agente.funcoes.map((funcao) => ({ ...funcao, suspensao: { suspensaEm: AGORA, motivo: null, suspensaPor: { id: UM_ID, nome: 'Renata' } } })) }))
     expect(funcoesDaGovernancaResponseSchema.safeParse({ agentes: comAutor }).success).toBe(false)
+  })
+
+  describe('a suspensão da Turmma que a escola lê (agentes, 5.0; RF11)', () => {
+    const daTurmma = { suspensaEm: AGORA, motivo: 'incidente', emTodas: false }
+    const funcaoCom = (suspensaoPelaTurmma: unknown) => {
+      const funcao = buildTime(new Set(['adaptacao'] as const)).agentes.flatMap((agente) => agente.funcoes)[0]
+      return { ...funcao, suspensao: null, suspensaoPelaTurmma }
+    }
+    const lida = (suspensaoPelaTurmma: unknown) => funcaoDaGovernancaSchema.safeParse(funcaoCom(suspensaoPelaTurmma)).success
+
+    it('traz desde quando, o motivo da lista da Turmma e se vale em todas; até duas, e vazia quando não há', () => {
+      expect(lida([])).toBe(true)
+      expect(lida([daTurmma])).toBe(true)
+      expect(lida([daTurmma, { ...daTurmma, emTodas: true }])).toBe(true)
+      expect(lida([daTurmma, daTurmma, daTurmma])).toBe(false)
+      // O campo é obrigatório: a resposta que o esquece é recusada, e a tela não inventa "sem suspensão".
+      expect(funcaoDaGovernancaSchema.safeParse({ ...funcaoCom([]), suspensaoPelaTurmma: undefined }).success).toBe(false)
+    })
+
+    it('o motivo é a chave da lista da Turmma, nunca texto nem a lista da coordenação', () => {
+      for (const motivo of MOTIVOS_DA_TURMMA) expect(lida([{ ...daTurmma, motivo }]), motivo).toBe(true)
+      for (const motivo of ['revisao_pedagogica', 'decisao_da_escola', 'a professora Ana reclamou', null]) expect(lida([{ ...daTurmma, motivo }]), String(motivo)).toBe(false)
+    })
+
+    it('não leva o apelido do operador nem outro campo, e `emTodas` é um sim ou não', () => {
+      for (const campo of [{ suspensaPor: 'ana-ops' }, { suspensa_por: 'ana-ops' }, { retomadaPor: 'ana-ops' }, { escolaId: UM_ID }, { texto: 'a Turmma suspendeu' }]) {
+        expect(lida([{ ...daTurmma, ...campo }]), Object.keys(campo)[0]).toBe(false)
+      }
+      expect(lida([{ ...daTurmma, emTodas: 'sim' }])).toBe(false)
+      expect(lida([{ suspensaEm: AGORA, motivo: 'incidente' }])).toBe(false)
+      expect(lida([{ motivo: 'incidente', emTodas: false }])).toBe(false)
+    })
   })
 })
 

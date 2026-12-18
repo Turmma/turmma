@@ -256,6 +256,8 @@ describe('métricas na observabilidade local, por rota, fila e escola', () => {
         // A pergunta do Tutor cortada por esperar mais de 20 s e a execução de IA encerrada como interrompida, por escola (reengenharia-continuacao, tarefa 7.0; Tech Spec, seção 7c).
         ...NOMES_NO_PROMETHEUS.esperaEstourada,
         ...NOMES_NO_PROMETHEUS.execucaoInterrompida,
+        // A execução de IA cortada no limite que a tarefa declara, por escola e tarefa (agentes, tarefa 9.0; Tech Spec, seção 5, "Limite", item 4).
+        ...NOMES_NO_PROMETHEUS.execucaoNoLimite,
         // A espera do material entre o envio e a classificação da seção, por escola: é o que diz se o lote da noite dá conta do onboarding de uma escola (classificacao-bncc, tarefa 4.0; Tech Spec, seção 7c).
         ...NOMES_NO_PROMETHEUS.esperaDaClassificacao,
         // As execuções da classificação que não terminaram a noite, por escola: o que o alerta `classificacao-atrasada` lê (classificacao-bncc, tarefa 5.0; Tech Spec, seção 7c).

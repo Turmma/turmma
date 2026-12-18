@@ -634,6 +634,8 @@ export const turnoDoTutor = defineTask({
   prompt: PROMPT_TURNO_DO_TUTOR,
   maximoDeTokensDeSaida: 700,
   maximoDeTokensDeEntrada: 24300,
+  // O pior caminho ao preço-teto do perfil, com folga de até 10% (`limite-da-execucao.test.ts` o confere): 4 passos.
+  limiteDaExecucao: { passos: 4, custoMicros: 230_000 },
   levaTextoLivreDePessoa: true,
   levaTextoDeAluno: true,
   categoriasEnviadas: ['conversa_do_aluno', 'material_da_escola', 'trabalho_do_aluno'],

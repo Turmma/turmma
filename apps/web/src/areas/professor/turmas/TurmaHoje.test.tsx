@@ -96,6 +96,7 @@ interface Quem {
   uso?: FakeResponse | (() => FakeResponse | Promise<FakeResponse>)
   evolucao?: FakeResponse | (() => FakeResponse | Promise<FakeResponse>)
   vinculos?: FakeResponse
+  time?: FakeResponse
 }
 
 function instalar(rede: FakeNetwork, quem: Quem = {}): void {
@@ -103,7 +104,7 @@ function instalar(rede: FakeNetwork, quem: Quem = {}): void {
   rede.responderPor('/v1/tutor/uso', quem.uso ?? ok(USO))
   rede.responderPor(`/v1/turmas/${TURMA}/evolucao`, quem.evolucao ?? ok(EVOLUCAO_VAZIA))
   rede.responderPor('/v1/atividades-aplicadas', ok({ itens: [APLICADA] }))
-  rede.responderPor('/v1/time', ok(buildTime(new Set())))
+  rede.responderPor('/v1/time', quem.time ?? ok(buildTime(new Set())))
   rede.responderPor('/v1/materiais', ok({ itens: [] }))
   rede.responderPor('/v1/meus-vinculos', quem.vinculos ?? ok({ itens: [] }))
 }
@@ -350,6 +351,26 @@ describe('Hoje: os estados', () => {
     expect(screen.getByText('Quando o Tutor avisa você')).toBeTruthy()
     expect(document.querySelector('[data-funcao="sinais_para_o_professor"]')).not.toBeNull()
     expect(seNomes(textoDaPagina())).toEqual([])
+  })
+})
+
+describe('Hoje: a função do Tutor suspensa na escola (agentes, 7.0; RF11)', () => {
+  it('o selo diz "Suspensa nesta escola", sem dizer quem suspendeu, só na função suspensa', async () => {
+    const usuario = userEvent.setup()
+    const rede = fakeNetwork()
+    instalar(rede, { time: ok(buildTime(new Set(['sinais_para_o_professor']))) })
+    montar()
+    await usuario.click(await screen.findByText('O que o Tutor faz sozinho, e o que você vê aqui'))
+    const suspensa = await waitFor(() => {
+      const achada = document.querySelector<HTMLElement>('[data-funcao="sinais_para_o_professor"]')
+      if (achada === null) throw new Error('a função ainda não está na tela')
+      return achada
+    })
+    expect(within(suspensa).getByText('Suspensa nesta escola')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/suspensa pela|coordenação suspendeu/i)
+    const ativas = [...document.querySelectorAll<HTMLElement>('[data-funcao]')].filter((funcao) => funcao !== suspensa)
+    expect(ativas.length).toBeGreaterThan(0)
+    for (const funcao of ativas) expect(within(funcao).queryByText('Suspensa nesta escola')).toBeNull()
   })
 })
 

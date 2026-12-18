@@ -118,7 +118,7 @@ describe('Eu', () => {
     conferirAsLinhas()
   })
 
-  it('com dado: a turma, a série por extenso e a escola na linha de apoio do título, "Como estou indo" antes das linhas', async () => {
+  it('com dado: a turma, a série por extenso e a escola na linha de apoio do título, as linhas antes de "Como estou indo"', async () => {
     const rede = fakeNetwork()
     rede.responderPor('/v1/minha-turma', COM_TURMA)
     rede.responderPor('/v1/tutor/memoria', MEMORIA_VAZIA)
@@ -134,10 +134,24 @@ describe('Eu', () => {
     const { sair } = conferirAsLinhas()
     const titulos = screen.getAllByRole('heading', { level: 2 }).map((titulo) => titulo.textContent)
     expect(titulos).toEqual(['Como estou indo'])
-    // A ordem na página: o título com a turma, "Como estou indo", linhas.
+    // A ordem na página: o título com a turma, as linhas da conta e "Como estou indo". O que depende de leitura vem depois das linhas, e nada que chega depois as move (D59).
     const turma = turmaNoCabecalho()
-    expect(turma.compareDocumentPosition(comoEstouIndo()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(comoEstouIndo().compareDocumentPosition(sair) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(turma.compareDocumentPosition(sair) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(sair.compareDocumentPosition(comoEstouIndo()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('com um provedor liberado, a "Conta da escola" vem logo abaixo das linhas e antes de "Como estou indo"', async () => {
+    const rede = fakeNetwork()
+    rede.responderPor('/v1/minha-turma', COM_TURMA)
+    rede.responderPor('/v1/tutor/memoria', MEMORIA_VAZIA)
+    rede.responderPor('/v1/eu', EU_DO_ALUNO)
+    rede.responderPor('/v1/escolas/escola-sintetica/acesso', { status: 200, corpo: { nome: 'Escola sintética', provedores: ['google'] } })
+    montar()
+
+    const conta = await screen.findByRole('region', { name: 'Conta da escola' })
+    const { sair } = conferirAsLinhas()
+    expect(sair.compareDocumentPosition(conta) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(conta.compareDocumentPosition(comoEstouIndo()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('o título "Rever a introdução" quebra em até duas linhas, e o dos outros fica em uma só com reticências (a 360 px ele não pode sair cortado)', async () => {
@@ -166,7 +180,10 @@ describe('Eu', () => {
     expect(screen.queryByText('Carregando a sua turma…')).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull()
-    conferirAsLinhas()
+    const { sair } = conferirAsLinhas()
+    expect(sair.compareDocumentPosition(screen.getByText(SEM_TURMA_NO_ANO)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // A linha de apoio guarda o espaço também aqui: vazia e escondida, para as linhas não subirem quando a leitura termina.
+    expect(screen.getByRole('heading', { level: 1 }).closest('header')?.querySelector('p > span')?.getAttribute('aria-hidden')).toBe('true')
   })
 
   it('com erro de rede na turma: o alerta com "Tentar de novo", e o "Sair" continua ao alcance', async () => {
@@ -178,11 +195,28 @@ describe('Eu', () => {
     expect(await screen.findByRole('alert')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy()
     expect(screen.queryByText(SEM_TURMA_NO_ANO)).toBeNull()
-    // No erro a linha de apoio não existe: o que há a dizer está no miolo.
+    // No erro a linha de apoio continua lá, vazia e escondida do leitor de tela, guardando o espaço: se ela sumisse, as linhas da conta subiriam. Quem fala é o aviso, abaixo das linhas.
     const cabecalho = screen.getByRole('heading', { level: 1 }).closest('header')
     expect(cabecalho, 'o cabeçalho de Eu').not.toBeNull()
-    expect(cabecalho?.querySelector('p')).toBeNull()
-    conferirAsLinhas()
+    const apoio = cabecalho?.querySelector('p > span')
+    expect(apoio?.getAttribute('aria-hidden')).toBe('true')
+    expect(apoio?.textContent).toBe('')
+    const { sair } = conferirAsLinhas()
+    expect(sair.compareDocumentPosition(screen.getByRole('alert')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('a linha de apoio tem altura presa e corte em reticências: duas linhas abaixo de 1024 px e uma a partir dele, e o texto inteiro fica no DOM', async () => {
+    const rede = fakeNetwork()
+    rede.responderPor('/v1/minha-turma', COM_TURMA)
+    rede.responderPor('/v1/tutor/memoria', MEMORIA_VAZIA)
+    montar()
+
+    const apoio = await esperarATurma()
+    expect(apoio.className).toContain('h-[2lh]')
+    expect(apoio.className).toContain('line-clamp-2')
+    expect(apoio.className).toContain('lg:h-[1lh]')
+    expect(apoio.className).toContain('lg:line-clamp-1')
+    expect(apoio.textContent).toBe(TURMA_NO_CABECALHO)
   })
 
   it('"Sair" é a saída da casca: um clique chama a saída do contexto, uma vez, e nada mais é pedido à API pela linha', async () => {

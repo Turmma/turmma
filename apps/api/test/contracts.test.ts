@@ -165,6 +165,54 @@ describe('contratos de saída: nenhuma resposta traz credencial, segredo ou iden
     expect(camposDoEsquema(shared.gravarPlanilhaResponseSchema)).toEqual(['id'])
   })
 
+  it('agentes 3.1: as funções de uma escola, na Operação, trazem o apelido só da Turmma e nada de quem suspendeu pela coordenação, e a varredura as enxerga', () => {
+    const nomes = esquemasDeResposta.map(([nome]) => nome)
+    expect(nomes).toEqual(expect.arrayContaining(['funcoesDaEscolaNaOperacaoResponseSchema', 'funcoesDaOperacaoResponseSchema']))
+    const suspensao = ['suspensaEm', 'motivo', 'suspensaPor']
+    expect(camposDoEsquema(shared.funcoesDaEscolaNaOperacaoResponseSchema)).toEqual([
+      'funcoes',
+      'funcoes[].chave',
+      'funcoes[].nome',
+      'funcoes[].emTodas',
+      ...suspensao.map((campo) => `funcoes[].emTodas.${campo}`),
+      // A da escola reusa o esquema da em todas, e a varredura não o repete.
+      'funcoes[].naEscola',
+      'funcoes[].pelaCoordenacao',
+      'funcoes[].pelaCoordenacao.suspensaEm',
+      'funcoes[].pelaCoordenacao.motivo',
+    ])
+    expect(camposDoEsquema(shared.funcoesDaEscolaNaOperacaoResponseSchema).filter((campo) => campo.startsWith('funcoes[].pelaCoordenacao') && /suspensaPor|usuario|autor/iu.test(campo))).toEqual([])
+    expect(camposDoEsquema(shared.funcoesDaOperacaoResponseSchema)).toEqual(['funcoes', 'funcoes[].chave', 'funcoes[].nome', 'funcoes[].emTodas', ...suspensao.map((campo) => `funcoes[].emTodas.${campo}`)])
+  })
+
+  it('agentes 5.1: a Governança traz a suspensão da Turmma sem o apelido de quem a fez, e a resposta de suspender e retomar da coordenação a traz também; a varredura as enxerga', () => {
+    expect(esquemasDeResposta.map(([nome]) => nome)).toEqual(expect.arrayContaining(['funcoesDaGovernancaResponseSchema', 'funcaoDaGovernancaResponseSchema']))
+    const daTurmma = ['suspensaoPelaTurmma', 'suspensaoPelaTurmma[].suspensaEm', 'suspensaoPelaTurmma[].motivo', 'suspensaoPelaTurmma[].emTodas']
+    const daCoordenacao = ['suspensao', 'suspensao.suspensaEm', 'suspensao.motivo']
+    const doTime = ['chave', 'nome', 'autonomia', 'altoRisco', 'fazSozinha', 'esperaAprovacao', 'suspensa']
+    expect(camposDoEsquema(shared.funcaoDaGovernancaResponseSchema)).toEqual([...doTime, ...daCoordenacao, ...daTurmma])
+    expect(camposDoEsquema(shared.funcoesDaGovernancaResponseSchema).filter((campo) => campo.includes('suspensaoPelaTurmma'))).toEqual(daTurmma.map((campo) => `agentes[].funcoes[].${campo}`))
+    // Nenhuma das duas leva o apelido da Turmma (`suspensaPor`, que só a Operação lê) nem quem suspendeu pela coordenação.
+    for (const esquema of [shared.funcaoDaGovernancaResponseSchema, shared.funcoesDaGovernancaResponseSchema]) expect(camposDoEsquema(esquema).filter((campo) => /suspensaPor|suspensa_por|usuario|autor/iu.test(campo))).toEqual([])
+    const lida = { ...shared.buildTime(new Set(['adaptacao'] as const)).agentes.flatMap((agente) => agente.funcoes)[2], suspensao: null, suspensaoPelaTurmma: [{ suspensaEm: new Date().toISOString(), motivo: 'incidente', emTodas: true }] }
+    expect(shared.funcaoDaGovernancaResponseSchema.safeParse(lida).success).toBe(true)
+    expect(shared.funcaoDaGovernancaResponseSchema.safeParse({ ...lida, suspensaoPelaTurmma: [{ ...lida.suspensaoPelaTurmma[0], suspensaPor: 'ana-ops' }] }).success).toBe(false)
+    expect(shared.funcaoDaGovernancaResponseSchema.safeParse({ ...lida, suspensaoPelaTurmma: [{ ...lida.suspensaoPelaTurmma[0], motivo: 'a professora errou' }] }).success).toBe(false)
+  })
+
+  it('agentes 4.0: as rotas em todas as escolas respondem a função com o apelido só da Turmma, estrita, e o corpo do suspender recusa campo a mais; a varredura enxerga a resposta', () => {
+    expect(esquemasDeResposta.map(([nome]) => nome)).toEqual(expect.arrayContaining(['funcaoDaOperacaoResponseSchema', 'funcoesDaOperacaoResponseSchema']))
+    expect(camposDoEsquema(shared.funcaoDaOperacaoResponseSchema)).toEqual(['chave', 'nome', 'emTodas', 'emTodas.suspensaEm', 'emTodas.motivo', 'emTodas.suspensaPor'])
+    expect(camposDoEsquema(shared.funcaoDaOperacaoResponseSchema).filter((campo) => /suspensa_por|usuario|autor/iu.test(campo))).toEqual([])
+    const lida = { chave: 'adaptacao', nome: 'Adaptação', emTodas: { suspensaEm: new Date().toISOString(), motivo: 'incidente', suspensaPor: 'ana-ops' } }
+    expect(shared.funcaoDaOperacaoResponseSchema.safeParse(lida).success).toBe(true)
+    expect(shared.funcaoDaOperacaoResponseSchema.safeParse({ ...lida, escolaId: randomUUID() }).success).toBe(false)
+    expect(shared.funcaoDaOperacaoResponseSchema.safeParse({ ...lida, emTodas: { ...lida.emTodas, suspensaPorId: randomUUID() } }).success).toBe(false)
+    expect(shared.funcaoDaOperacaoResponseSchema.safeParse({ ...lida, emTodas: { ...lida.emTodas, motivo: 'a professora errou' } }).success).toBe(false)
+    expect(shared.suspenderPelaTurmmaRequestSchema.safeParse({ motivo: 'incidente' }).success).toBe(true)
+    expect(shared.suspenderPelaTurmmaRequestSchema.safeParse({ motivo: 'incidente', escolaId: randomUUID() }).success).toBe(false)
+  })
+
   it('camada-ia 5.0: `GET /v1/operacao/uso` traz o grupo `ia` só com número, e `GET …/escolas/:id/uso-ia` os 12 meses sem pessoa, função, modelo, aviso nem teto', () => {
     const nomes = esquemasDeResposta.map(([nome]) => nome)
     expect(nomes).toEqual(expect.arrayContaining(['usoDoPainelResponseSchema', 'usoDeIaDaEscolaDoPainelResponseSchema']))
@@ -182,6 +230,9 @@ describe('contratos de saída: nenhuma resposta traz credencial, segredo ou iden
       'itens[].ia.porcentagem',
       'itens[].ia.situacao',
     ])
+    // agentes, 10.0: as paradas no limite são número e o nome da tarefa do catálogo, sem execução nem pessoa.
+    const doNoLimite = camposDoEsquema(shared.usoDoPainelResponseSchema).filter((campo) => campo.startsWith('itens[].noLimite'))
+    expect(doNoLimite).toEqual(['itens[].noLimite', 'itens[].noLimite.hoje', 'itens[].noLimite.mes', 'itens[].noLimite.porTarefa', 'itens[].noLimite.porTarefa[].tarefa', 'itens[].noLimite.porTarefa[].hoje', 'itens[].noLimite.porTarefa[].mes'])
     // 8.0: a rede e o orçamento da escola, fora do `ia`, são os da lista de escolas: id e nome da rede, e só número no orçamento (nenhuma pessoa).
     const daLinha = camposDoEsquema(shared.usoDoPainelResponseSchema).filter((campo) => campo.startsWith('itens[].rede') || campo.startsWith('itens[].orcamento'))
     expect(daLinha).toEqual([

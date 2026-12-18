@@ -75,6 +75,7 @@ export const TABELAS_DO_NUCLEO = [
   'suboperador',
   'suboperadorEscola',
   'suspensaoDeFuncao',
+  'suspensaoPelaTurmma',
   'tempoAdicional',
   'tentativaAtividade',
   'threadAgente',

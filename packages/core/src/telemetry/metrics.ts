@@ -223,6 +223,19 @@ export const METRICS = {
    */
   execucaoInterrompida: 'ia.execucao.interrompida',
   /**
+   * Execuções de IA que terminaram `falhou LIMITE_DA_EXECUCAO` (agentes, tarefa 9.0; Tech Spec §5, "Limite", item 4), por `escola_id` e `tarefa`: o passo seguinte não coube nos passos nem no custo que a tarefa declara.
+   * Soma **uma vez por execução cortada**, quando o `update` condicional devolve a linha (a entrega que perdeu o `update` não conta). É defeito nosso (prompt, modelo ou preço que mudou), e o alerta da 10.0 dispara no aumento acima de zero.
+   * Só a escola e o nome da tarefa no rótulo: nunca a execução, o aluno nem o texto.
+   */
+  execucaoNoLimite: 'ia.execucao.no_limite',
+  /**
+   * Quanto a leitura do gasto anterior da execução levou, em segundos (agentes, tarefa 10.0): os passos e o custo já gastos, lidos do banco no caminho de todo pedido de modelo com execução, antes da primeira chamada.
+   * Mede a leitura que deu certo e a que falhou; o pedido sem execução não lê nada e não mede. Sem rótulo.
+   */
+  duracaoDaLeituraDoGasto: 'ia.gasto.leitura_duracao',
+  /** As leituras do gasto que falharam (10.0), por `tarefa`: o pedido termina `IA_INDISPONIVEL` sem chamar o modelo. A série de cada tarefa nasce em zero. Sem escola, aluno nem execução. */
+  falhasDaLeituraDoGasto: 'ia.gasto.leitura_falhas',
+  /**
    * Quanto cada chamada ao provedor de IA levou, em segundos (reengenharia-continuacao, tarefa 10.0; RF8), por `provedor` (o id do provedor contratado, ou a origem do adaptador:
    * `falso`, `openai_compat`), `perfil` e `resultado` (`ok` ou `erro`). Só a chamada ao modelo: a espera pela vaga de tokens e a repetição por saída inválida não entram.
    * Nunca a escola, o aluno, a execução nem o texto.
@@ -346,6 +359,7 @@ export const METRICS_WITH_ESCOLA: readonly string[] = [
   METRICS.senhaProvisoriaGerada,
   METRICS.esperaEstourada,
   METRICS.execucaoInterrompida,
+  METRICS.execucaoNoLimite,
   METRICS.esperaDaClassificacao,
   METRICS.execucoesAtrasadasDaClassificacao,
   METRICS.provasAbertasAlemDoFim,

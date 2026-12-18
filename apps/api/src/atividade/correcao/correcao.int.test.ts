@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { MedidorDeTeste } from '../../../../../tools/testes/metricas.ts'
 import { chamar, subirApi, type TestApi, type RespostaHttp } from '../../../test/test-api.js'
 import {
@@ -398,65 +398,87 @@ describe('correção de objetiva e validação do lote', () => {
     const retomar = (escola: EscolaComAssistente) => sql('update suspensao_de_funcao set retomada_em = greatest(now(), suspensa_em), retomada_por = $2 where escola_id = $1 and retomada_em is null', [escola.escolaId, escola.coordenacao.usuarioId])
     const SUSPENSA = { status: 409, codigo: 'FUNCAO_SUSPENSA' }
 
-    it('com a função suspensa na escola o lote pendente não se aprova, e nada é gravado; rejeitar continua valendo', async () => {
-      const turma = await turmaNova()
-      const { escola } = turma
-      const { id, entregaId } = await atividadeRespondida(turma, [[turma.caio, [...GABARITO_DE_TESTE]]])
-      await lerCorrecao(escola.professora, id)
-      const outra = await turmaNova()
-      const deOutraEscola = await atividadeRespondida(outra, [[outra.caio, [...GABARITO_DE_TESTE]]])
-      await suspender(escola)
-      await suspender(outra.escola)
+    /** As três origens da suspensão (RF12): a da coordenação e a da Turmma, na escola ou em todas. Só a primeira deixa linha em `suspensao_de_funcao`. */
+    const ORIGENS_DA_SUSPENSAO = ['coordenacao', 'turmma_na_escola', 'turmma_em_todas'] as const
+    type OrigemDaSuspensao = (typeof ORIGENS_DA_SUSPENSAO)[number]
+    /** Suspende a correção de objetiva por uma origem; "em todas" é uma linha só (`escola_id` nulo), e as outras, uma por escola dada. */
+    const suspenderDe = async (origem: OrigemDaSuspensao, ...escolas: EscolaComAssistente[]): Promise<void> => {
+      if (origem === 'coordenacao') for (const escola of escolas) await suspender(escola)
+      else if (origem === 'turmma_em_todas') await sql("insert into suspensao_pela_turmma (escola_id, funcao, motivo, suspensa_por) values (null, 'correcao_de_objetiva', 'incidente', 'operador-teste')")
+      else for (const escola of escolas) await sql("insert into suspensao_pela_turmma (escola_id, funcao, motivo, suspensa_por) values ($1, 'correcao_de_objetiva', 'incidente', 'operador-teste')", [escola.escolaId])
+    }
+    const retomarDe = async (origem: OrigemDaSuspensao, escola: EscolaComAssistente): Promise<void> => {
+      if (origem === 'coordenacao') await retomar(escola)
+      else await sql("update suspensao_pela_turmma set retomada_em = greatest(now(), suspensa_em), retomada_por = 'operador-teste' where funcao = 'correcao_de_objetiva' and escola_id is not distinct from $1 and retomada_em is null", [origem === 'turmma_em_todas' ? null : escola.escolaId])
+    }
 
-      expect(erro(await rotas.aprovarLote(escola.professora, entregaId))).toEqual(SUSPENSA)
-      expect(await entregaNoBanco(entregaId)).toEqual({ estado: 'pendente', decidida_por: null, decidida_em: null })
-      expect(await contar('validacao_do_lote', 'entrega_id = $1', [entregaId])).toBe(0)
-      expect(await auditorias('lote.aprovado', entregaId)).toHaveLength(0)
-      expect(erro(await rotas.diagnostico(turma.caio, id))).toEqual({ status: 404, codigo: 'NAO_ENCONTRADO' })
-      // Quem não alcança o lote continua sem saber que ele existe: a suspensão não vem antes do alcance.
-      expect(erro(await rotas.aprovarLote(escola.professora, randomUUID()))).toEqual({ status: 404, codigo: 'NAO_ENCONTRADO' })
-      expect(erro(await rotas.aprovarLote(escola.professora, deOutraEscola.entregaId))).toEqual({ status: 404, codigo: 'NAO_ENCONTRADO' })
+    describe.each(ORIGENS_DA_SUSPENSAO)('suspensa por %s', (origem) => {
+      // A linha "em todas" fica no banco compartilhado e alcançaria as outras suítes: sai quando o caso termina, mesmo falhando. As por escola são das escolas sintéticas de cada caso.
+      afterEach(async () => {
+        await sql("delete from suspensao_pela_turmma where funcao = 'correcao_de_objetiva' and escola_id is null")
+      })
 
-      expect((await rotas.rejeitar(escola.professora, entregaId)).status).toBe(200)
-      expect((await entregaNoBanco(entregaId))?.estado).toBe('rejeitada')
-      // O já decidido responde que já foi decidido, e não que a função está suspensa.
-      expect(erro(await rotas.aprovarLote(escola.professora, entregaId))).toEqual({ status: 409, codigo: 'ENTREGA_JA_DECIDIDA' })
-    })
+      it('com a função suspensa na escola o lote pendente não se aprova, e nada é gravado; rejeitar continua valendo', async () => {
+        const turma = await turmaNova()
+        const { escola } = turma
+        const { id, entregaId } = await atividadeRespondida(turma, [[turma.caio, [...GABARITO_DE_TESTE]]])
+        await lerCorrecao(escola.professora, id)
+        const outra = await turmaNova()
+        const deOutraEscola = await atividadeRespondida(outra, [[outra.caio, [...GABARITO_DE_TESTE]]])
+        await suspenderDe(origem, escola, outra.escola)
+        expect(await contar('suspensao_de_funcao', 'escola_id = $1 and retomada_em is null', [escola.escolaId])).toBe(origem === 'coordenacao' ? 1 : 0)
 
-    it('retomada a função, o lote que ficou pendente volta a se aprovar', async () => {
-      const turma = await turmaNova()
-      const { escola } = turma
-      const { id, entregaId } = await atividadeRespondida(turma, [[turma.caio, [...GABARITO_DE_TESTE]]])
-      await lerCorrecao(escola.professora, id)
-      await suspender(escola)
-      expect(erro(await rotas.aprovarLote(escola.professora, entregaId))).toEqual(SUSPENSA)
+        expect(erro(await rotas.aprovarLote(escola.professora, entregaId))).toEqual(SUSPENSA)
+        expect(await entregaNoBanco(entregaId)).toEqual({ estado: 'pendente', decidida_por: null, decidida_em: null })
+        expect(await contar('validacao_do_lote', 'entrega_id = $1', [entregaId])).toBe(0)
+        expect(await auditorias('lote.aprovado', entregaId)).toHaveLength(0)
+        expect(erro(await rotas.diagnostico(turma.caio, id))).toEqual({ status: 404, codigo: 'NAO_ENCONTRADO' })
+        // Quem não alcança o lote continua sem saber que ele existe: a suspensão não vem antes do alcance.
+        expect(erro(await rotas.aprovarLote(escola.professora, randomUUID()))).toEqual({ status: 404, codigo: 'NAO_ENCONTRADO' })
+        expect(erro(await rotas.aprovarLote(escola.professora, deOutraEscola.entregaId))).toEqual({ status: 404, codigo: 'NAO_ENCONTRADO' })
 
-      await retomar(escola)
-      expect((await rotas.aprovarLote(escola.professora, entregaId)).status).toBe(200)
-      expect((await entregaNoBanco(entregaId))?.estado).toBe('aprovada')
-    })
+        expect((await rotas.rejeitar(escola.professora, entregaId)).status).toBe(200)
+        expect((await entregaNoBanco(entregaId))?.estado).toBe('rejeitada')
+        // O já decidido responde que já foi decidido, e não que a função está suspensa.
+        expect(erro(await rotas.aprovarLote(escola.professora, entregaId))).toEqual({ status: 409, codigo: 'ENTREGA_JA_DECIDIDA' })
+      })
 
-    it('o recorrigido pendente também não se aprova com a função suspensa: o aprovado segue valendo, e rejeitar o recorrigido continua', async () => {
-      const turma = await turmaNova()
-      const { escola } = turma
-      const artefatoId = await criarAtividade(bancada, escola, { conteudo: conteudoDeTeste(escola.materialId, `Lista sintética ${randomUUID()}`) })
-      const id = await aplicarAtividade(rotas, escola.professora, artefatoId, escola.turma)
-      await responderProva(rotas, turma.caio, id, [...GABARITO_DE_TESTE])
-      const antigoId = await encerrarAtividade(rotas, escola.professora, id)
-      await aprovarOLote(rotas, escola.professora, id)
-      await corrigirGabaritoNoBanco(bancada, escola, artefatoId, 2, 2)
-      const novoId = await encerrarAtividade(rotas, escola.professora, id)
-      if (antigoId === null || novoId === null) throw new Error('o lote não nasceu')
-      expect(novoId).not.toBe(antigoId)
-      await lerCorrecao(escola.professora, id)
-      await suspender(escola)
+      it('retomada a função, o lote que ficou pendente volta a se aprovar', async () => {
+        const turma = await turmaNova()
+        const { escola } = turma
+        const { id, entregaId } = await atividadeRespondida(turma, [[turma.caio, [...GABARITO_DE_TESTE]]])
+        await lerCorrecao(escola.professora, id)
+        await suspenderDe(origem, escola)
+        expect(erro(await rotas.aprovarLote(escola.professora, entregaId))).toEqual(SUSPENSA)
 
-      expect(erro(await rotas.aprovarLote(escola.professora, novoId))).toEqual(SUSPENSA)
-      expect((await entregaNoBanco(antigoId))?.estado).toBe('aprovada')
-      expect((await entregaNoBanco(novoId))?.estado).toBe('pendente')
-      expect(meuDiagnosticoResponseSchema.parse((await rotas.diagnostico(turma.caio, id)).corpo).acertos).toBe(5)
-      expect((await rotas.rejeitar(escola.professora, novoId)).status).toBe(200)
-      expect((await entregaNoBanco(antigoId))?.estado).toBe('aprovada')
+        await retomarDe(origem, escola)
+        expect((await rotas.aprovarLote(escola.professora, entregaId)).status).toBe(200)
+        expect((await entregaNoBanco(entregaId))?.estado).toBe('aprovada')
+      })
+
+      it('o recorrigido pendente também não se aprova com a função suspensa: o aprovado segue valendo, e rejeitar o recorrigido continua', async () => {
+        const turma = await turmaNova()
+        const { escola } = turma
+        const artefatoId = await criarAtividade(bancada, escola, { conteudo: conteudoDeTeste(escola.materialId, `Lista sintética ${randomUUID()}`) })
+        const id = await aplicarAtividade(rotas, escola.professora, artefatoId, escola.turma)
+        await responderProva(rotas, turma.caio, id, [...GABARITO_DE_TESTE])
+        const antigoId = await encerrarAtividade(rotas, escola.professora, id)
+        await aprovarOLote(rotas, escola.professora, id)
+        await corrigirGabaritoNoBanco(bancada, escola, artefatoId, 2, 2)
+        const novoId = await encerrarAtividade(rotas, escola.professora, id)
+        if (antigoId === null || novoId === null) throw new Error('o lote não nasceu')
+        expect(novoId).not.toBe(antigoId)
+        await lerCorrecao(escola.professora, id)
+        await suspenderDe(origem, escola)
+
+        expect(erro(await rotas.aprovarLote(escola.professora, novoId))).toEqual(SUSPENSA)
+        expect((await entregaNoBanco(antigoId))?.estado).toBe('aprovada')
+        expect((await entregaNoBanco(novoId))?.estado).toBe('pendente')
+        expect(meuDiagnosticoResponseSchema.parse((await rotas.diagnostico(turma.caio, id)).corpo).acertos).toBe(5)
+        expect((await rotas.rejeitar(escola.professora, novoId)).status).toBe(200)
+        expect((await entregaNoBanco(antigoId))?.estado).toBe('aprovada')
+      })
+
     })
 
     it('a suspensão de outra função, e a da correção em outra escola, não seguram a aprovação', async () => {

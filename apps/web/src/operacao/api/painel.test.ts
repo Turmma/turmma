@@ -120,6 +120,7 @@ describe('o uso por escola (tarefa 8.0)', () => {
       porcentagem: null,
       situacao: 'sem_orcamento',
     },
+    noLimite: { hoje: 0, mes: 0, porTarefa: [] },
   }
 
   it('o GET do uso leva a página e a ordem da tela, com o token da sessão, e cada consulta tem a sua chave, fora da da lista', async () => {

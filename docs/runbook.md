@@ -808,6 +808,54 @@ suba o teto de uma tarefa "para passar": o teto é o que o limitador e a estimat
 
 **Depois:** registre no `TODO.md` o nome da tarefa, a hora e quantas recusas (só o nome da tarefa e contagens, sem id de escola: o repositório é público). A causa vira tarefa com teste que a reproduz.
 
+## Execução de IA cortada no limite da tarefa
+
+**Dispara quando:** uma execução de IA terminou `falhou` com `LIMITE_DA_EXECUCAO` nos últimos 15 min, em qualquer escola e tarefa, sem espera e sem taxa aceitável
+(`ia_execucao_no_limite_total` acima de zero por `escola_id` e `tarefa`; regra `infra/grafana/alertas/ia-execucao-no-limite.yaml`; agentes, tarefa 10.0). O passo seguinte não cabia nos
+passos nem no custo que a tarefa declara (`limiteDaExecucao`), e não foi enviado. Resolve sozinho 15 min depois do último corte. A série nasce no primeiro corte de cada escola e tarefa; se o
+`worker-ia` reiniciar antes de exportá-la, aquele corte não chega ao Prometheus, e quem o conta é o banco (a aba Uso) e o log. Um buraco de coleta pode fazer o alerta disparar de novo sem corte
+novo: confira a hora na aba Uso. Depois de recriar a observabilidade sem o histórico (contêiner novo sem o volume, ou amostra que a retenção apagou), uma rajada de disparos deste alerta é esperada, um por escola e
+tarefa que o `worker-ia` ainda conta acima de zero: confira cada uma na aba Uso.
+
+**Impacto:** quem pediu vê que não deu para terminar e pode tentar de novo com um pedido menor; no Tutor, a pergunta aparece ao professor como sem resposta. O que já foi enviado ao modelo antes
+do corte está em `consumo_ia` e conta no orçamento da escola. Na classificação do material o capítulo fica sem habilidade: a rotina tenta de novo até 3 falhas seguidas, e depois disso só volta
+com o "Reclassificar" da coordenação.
+
+**Primeiro olhar:** a aba **Uso** da Operação, coluna "Paradas no limite", com "Ver por tarefa": diz a escola, a tarefa, quantas hoje e no mês (lido do banco). O painel "Execuções de IA cortadas no
+limite da tarefa, por escola e tarefa" mostra a hora. O log do `worker-ia` traz `ia.execucao.no_limite` com `execucaoId`, `escolaId`, `tipo` (a tarefa) e `codigo`, nunca o pedido. As chamadas daquela
+execução, só com números e versões:
+`docker compose exec postgres psql -U educa -c "select modelo, prompt_versao, tokens_de_entrada, tokens_de_saida, custo_micros, pelo_provedor_de_reserva, em from consumo_ia where escola_id = '<escolaId>' and execucao_id = '<execucaoId do log>' order by em"`.
+
+**É falha nossa, e não saída inválida do modelo.** As duas somam falha na seção da classificação, mas só o corte no limite dispara este alerta: a saída que o modelo devolve fora do formato é
+`IA_SAIDA_INVALIDA`, e o corte é `LIMITE_DA_EXECUCAO`. Para separar as duas numa escola:
+`docker compose exec postgres psql -U educa -c "select tarefa, erro, count(*) from execucao_agente where escola_id = '<escola_id>' and estado = 'falhou' and concluida_em > now() - interval '1 day' group by 1, 2"`.
+Corte se corrige no limite, no prompt, no modelo ou no preço (abaixo); saída inválida se trata como erro do modelo, e não se resolve subindo limite.
+
+**Causas prováveis:**
+1. Concentrado numa tarefa, em várias escolas, depois de um deploy: o prompt ou o modelo mudou, ou o preço dele subiu, e o pior pedido deixou de caber → compare `prompt_versao`, `modelo` e
+   `custo_micros` com as execuções de antes; rode `npx vitest run --project unidade packages/core/src/ia/limite-da-execucao.test.ts packages/core/src/ia/tasks/tarefas.test.ts`, que conferem o pior
+   caminho de cada tarefa contra o limite; corrija o limite em `packages/core/src/ia/tasks/<tarefa>.ts` ou volte o prompt ou o modelo, com teste, e faça o deploy fora do horário letivo.
+2. O provedor de reserva está atendendo, mais caro que o principal (`pelo_provedor_de_reserva` verdadeiro) → siga "Provedor de IA fora" e confira o preço do modelo da reserva.
+3. Uma tarefa de uma escola só, repetida: um pedido grande demais (material ou enunciado muito longo) que o limite não previu → registre no `TODO.md` o nome da tarefa; subir o limite é decisão,
+   com a conta do pior caminho.
+
+**Se nada disso resolver:** se o corte está concentrado numa tarefa e se repete, suspenda a função dela pela aba **Funções** da Operação (motivo `erro_recorrente`), para não gastar o orçamento das
+escolas em pedido que não termina, e avise a coordenação. A suspensão para a função inteira, com todas as tarefas dela:
+
+| Tarefa na aba Uso | Função na aba Funções |
+|---|---|
+| Proposta de ferramenta na conversa, Atividade objetiva, Plano de aula, Rubrica | Conversa e ferramentas |
+| Adaptação de atividade | Adaptação |
+| Resposta do Tutor | Tutor com o aluno |
+| Relatório da correção | Correção de objetiva |
+| Resumo do Analista | Resumo e alerta |
+| Classificação do material | Classificação do material |
+
+Veja "Incidente: suspender uma função em todas as escolas" antes de suspender. **Depois de corrigido o limite**, retome a função; os capítulos que esgotaram as 3 falhas só voltam com o
+"Reclassificar" da coordenação, na tela do material.
+
+**Depois:** registre no `TODO.md` o nome da tarefa, a hora e quantos cortes (só o nome da tarefa e contagens, sem id de escola: o repositório é público). A causa vira tarefa com teste que a reproduz.
+
 ## Pergunta do Tutor cortada na espera em uma escola
 
 **Dispara quando:** uma escola, e só uma, teve 3 ou mais perguntas do Tutor cortadas por esperar mais de 20 s na fila em 10 min
@@ -1679,6 +1727,109 @@ A 4.0 **não tem migration**: usa as colunas e a tabela `orcamento_ia_do_mes` qu
 **Não faça:** apagar ou marcar à mão execução ou job do lote "para destravar": o lote adiado se resolve na virada do mês, ou com o teto da escola.
 
 **Depois:** nada a registrar.
+
+## Incidente: suspender uma função em todas as escolas
+
+*Procedimento, não alerta: não há regra em `infra/grafana/alertas/`. É a etapa 6 das AIAs de `docs/aia/` posta em passos (agentes, RF19; D60), e cada AIA a cita na linha "Incidente" da sua seção "Suspensão numa escola". "Incidente" aqui é a IA errando; vazamento de dado segue "Incidente sem confirmação em 24 h".*
+
+Dispara quando: uma função de IA de alto risco (`correcao_de_objetiva`, `adaptacao`, `classificacao_do_material`, `tutor_com_o_aluno`, `sinais_para_o_professor` ou `resumo_e_alerta`) erra de um jeito que pode chegar a aluno, a nota ou à coordenação (a versão adaptada errada, a habilidade trocada, o Tutor respondendo o que não deve, o resumo com número errado), em mais de uma escola ou sem saber em quais, e a causa está em prompt, modelo ou código nosso, que não se corrige antes da próxima aula. O deploy é proibido no horário letivo (regra 80, item 9): suspender é o que se faz às 10h.
+
+Impacto: em todas as escolas, a função para no pedido seguinte e na próxima execução da fila; a que já roda termina no prazo dela. Nada que pessoa aprovou é apagado, o que a função deixou pendente só se rejeita, e o encaminhamento de assunto delicado e o aviso de atenção humana do Tutor continuam (D36). A escola criada depois também nasce com a função suspensa, até a retomada (RF9).
+
+Primeiro olhar: `GET /v1/operacao/funcoes`, que lista as sete funções e traz a suspensão em todas quando há. O operador entra com o segundo fator; se o painel não abrir, veja "Operador não entra no painel da operação (Redis de fila fora)".
+
+Causas prováveis (cada uma é um motivo da lista fechada, e nada que a Operação escreve chega à escola como texto livre, D76):
+  1. A IA erra e a escola ou o consumo mostram (`incidente`) → suspender em todas, abaixo
+  2. A mesma função falha de novo e de novo (`erro_recorrente`) → suspender em todas, e abrir a correção
+  3. Troca de modelo ou de prompt que a AIA ainda não mediu (`troca_de_modelo_ou_prompt`) → suspender até a medida da etapa 2 da AIA
+  4. A AIA da função está em revisão (`revisao_da_aia`) → suspender até a revisão acabar
+  5. Uma escola pediu para desligar (`a_pedido_da_escola`) → suspender só nela, por `POST /v1/operacao/escolas/:id/funcoes/:chave/suspender`, e não em todas
+
+**Suspender em todas.** Por `POST /v1/operacao/funcoes/:chave/suspender` (a aba Funções da Operação chega na tarefa 12.0; até lá, a rota) com `{ "motivo": "<um da lista>" }`. A `:chave` é a da função, como em `FUNCOES`. A resposta é `200` com a função; suspender a que já está suspensa em todas devolve a vigente, sem segunda linha, sem segunda auditoria e sem segundo log. A suspensão é gravada com a auditoria de cada escola numa transação só: ou fica tudo, ou nada.
+
+**Confirmar.** O pedido seguinte em qualquer escola responde `FUNCAO_SUSPENSA`, e a execução da fila que ainda não tinha chamado o modelo falha sem chamá-lo. A meta é **até 1 minuto** da decisão à primeira recusa (PRD §9); ela ainda não foi medida num ensaio, e **[Joaquim]** o ensaio é antes do primeiro aluno real.
+
+**Como a escola sabe.** A auditoria de cada escola ganha `funcao.suspensa_pela_turmma`, com a Turmma como autora e sem o apelido do operador, e a Governança mostra a função suspensa. O apelido de quem suspendeu fica só no registro da Operação (RF13). Avisar a coordenação de cada escola pelo canal que a Turmma tiver é com a pessoa de plantão; o canal está em "Como avisar as escolas" (a definir antes do piloto).
+
+**Retomar.** Quando a causa foi corrigida e a AIA da função, revista na etapa 6 dela: `POST /v1/operacao/funcoes/:chave/retomar`, sem corpo (a aba Funções chega na 12.0). A retomada fecha só a suspensão da Turmma **em todas**: a da Turmma numa escola e a da coordenação seguem, e a função só volta onde nenhuma vale mais (a da coordenação, a da Turmma numa escola e a da Turmma em todas; RF10). Retomar o que não está suspenso em todas é `NAO_ENCONTRADO`, sem auditoria. **Nada se reprocessa sozinho**: o lote e a versão pendentes voltam a poder ser aprovados, e quem quiser resultado novo pede de novo. O sistema não manda aviso da retomada: na escola, o selo da Turmma sai da Governança. Avisar a coordenação de cada escola de que a função voltou é com a pessoa de plantão, como na suspensão, pelo canal de "Como avisar as escolas" (a definir antes do piloto).
+
+Se nada disso resolver: peça à coordenação de cada escola que suspenda a função na Governança (é o caminho dela, e a Turmma não suspende por ela), e avise as escolas por "Como avisar as escolas". Antes de voltar o código com a suspensão em vigor, siga "Voltar o código depois da agentes 4.0": a volta de código sozinha reabre a função.
+
+Depois: registre a função, o motivo, a hora da suspensão e a da retomada; abra tarefa se o erro é de código ou de prompt, e revise a etapa 3 (riscos) da AIA da função, que é onde o erro novo entra.
+
+## Voltar o código depois da agentes 4.0 (rollback)
+
+*Procedimento, não alerta: não há regra em `infra/grafana/alertas/`. Vale para a volta da versão em que a Operação suspende e retoma uma função **em todas as escolas** e numa escola (agentes, tarefas 3.0 e 4.0; Tech Spec, seção 7c, linha "Migration e volta") para a anterior. A migration `0079` **fica**: só expande (a tabela `suspensao_pela_turmma`, o índice, o check da auditoria), e o código anterior a ignora. Não há nada a reverter no banco. O que o procedimento prova está em `apps/api/test/volta-da-f11.int.test.ts`, que roda o bloco de SQL desta seção.*
+
+**Deploy e volta fora do horário letivo** (regra 80, item 9).
+
+**O que o código anterior faz com o que a 4.0 deixou.** Ele lê a suspensão de uma função só em `suspensao_de_funcao`, a da coordenação. **A suspensão da Turmma deixa de valer**: a função volta a rodar na escola, no pedido seguinte e na próxima execução da fila, com a Turmma ainda a ver como suspensa na tabela. Isso importa quando a suspensão foi por incidente ou por erro recorrente: a volta de código, sozinha, **reabre a função** que a Turmma tinha fechado. A auditoria que a 4.0 gravou (a global e a de cada escola) fica, e o código anterior a lê como qualquer outra linha.
+
+**Antes de voltar**, para cada função que a Turmma mantém suspensa e que nenhuma outra suspensão segura, decida **uma** das duas saídas. Primeiro, **liste** o que a volta reabriria, na entrada do `psql` (`docker compose exec -T postgres psql -U educa -1 -v ON_ERROR_STOP=1`). A lista é por função e escola: a suspensão em todas vira uma linha por escola existente (`em_todas`), e a escola em que a coordenação já suspendeu a mesma função não entra, porque o código anterior a respeita.
+
+```sql
+-- volta-da-f11: lista, antes de voltar
+select t.funcao, e.id as escola_id, bool_or(t.escola_id is null) as em_todas
+  from suspensao_pela_turmma t
+  join escola e on e.id = t.escola_id or t.escola_id is null
+ where t.retomada_em is null
+   and not exists (select 1 from suspensao_de_funcao c where c.escola_id = e.id and c.funcao = t.funcao and c.retomada_em is null)
+ group by t.funcao, e.id
+ order by t.funcao, e.id;
+```
+
+- **Saída 1: retomar as da Turmma**, quando o motivo já passou: a Operação, pelas rotas (a aba Funções chega na 12.0): `POST /v1/operacao/funcoes/:chave/retomar` em todas, e `POST /v1/operacao/escolas/:id/funcoes/:chave/retomar` numa escola. Cada retomada grava a auditoria da escola, com a Turmma como autora, e tira o selo da Governança dela; não manda aviso (veja "Retomar", em "Incidente: suspender uma função em todas as escolas"): é o caminho que deixa registro.
+- **Saída 2: pedir à coordenação de cada escola da lista** que suspenda a função na Governança. A suspensão da coordenação é a que o código anterior lê, e é ela que mantém a função fechada depois da volta. A Turmma não suspende pela coordenação: não há bloco de SQL que o faça, porque `suspensao_de_funcao.suspensa_por` é uma pessoa da escola (regra 20, item 10).
+
+Rode a lista de novo: **vazia** é o sinal de que a volta não reabre nenhuma função suspensa.
+
+**Na volta para a versão nova (roll-forward):** não há bloco a rodar. A suspensão da Turmma volta a valer no mesmo instante, em todas as escolas e nas que nasceram nesse meio-tempo, e as suspensões que a coordenação fez no lugar delas continuam: a coordenação as retoma quando quiser, e a Turmma as retoma pelas rotas, cada uma só a sua (RF10).
+
+**Não faça:** apagar ou marcar à mão linha de `suspensao_pela_turmma` ou de `auditoria` para "limpar" a lista: a retomada é pelas rotas, que gravam quem retomou e a auditoria das escolas.
+
+**Depois:** nada a registrar.
+
+## Voltar o código depois da agentes 9.0 (rollback)
+
+*Procedimento, não alerta: não há regra em `infra/grafana/alertas/`. Vale para a volta da versão em que a execução da fila para no limite que a tarefa declara (agentes, tarefas 8.0 e 9.0; Tech Spec, seção 7c, linha "Migration e volta"). Do que a 9.0 usa, a migration `0079` só criou o índice `execucao_agente_no_limite_idx`, que o código anterior ignora: **não há nada a reverter no banco**, e por isso o bloco de SQL deste procedimento é só de leitura. A suspensão da Turmma, que a mesma `0079` trouxe, tem a seção dela ("Voltar o código depois da agentes 4.0"), e vale junto se a volta passar por ela.*
+
+**Deploy e volta fora do horário letivo** (regra 80, item 9).
+
+**Volte só até o código da 8.0, e não além.** A 9.0 e a 8.0 são duas voltas diferentes, e a diferença é o que o professor continua vendo:
+
+- **Voltar só a 9.0 (o código da 8.0)** é o caminho. O código da 8.0 já tem o código `LIMITE_DA_EXECUCAO` no esquema do `GET` e em `SEM_RESPOSTA_DO_TUTOR`: o `GET` de quem pediu a execução cortada segue devolvendo o código, e a pergunta do Tutor cortada segue aparecendo ao professor como "sem resposta" (`semRespostaHoje`, `ultimasTrocas`; regra 70, item 4; D8, D47). O que a 9.0 acrescentou e some: o contador `ia_execucao_no_limite_total` e o log `ia.execucao.no_limite`, a soma de `falhas_seguidas` na classificação cortada (a seção cortada volta à rotina como qualquer seção com a falha abaixo do teto, e pode ser cortada de novo) e o teste de carga que reprova o corte. **O corte em si segue definitivo no lote**: o processador já o tratava assim antes da 9.0.
+- **Voltar também a 8.0 (o código de antes do limite)** muda três coisas, e a segunda é a que importa:
+  1. **O `GET /v1/execucoes/:id` de quem pediu a execução cortada falha.** O esquema de antes lê o `erro` com um enum que não tem `LIMITE_DA_EXECUCAO`, e a leitura da execução já cortada devolve erro interno **só para quem a pediu**, e só enquanto a tela insiste nela. Os outros pedidos, de outras execuções, seguem em 200, e o pedido novo de quem foi cortado funciona. Caso: `apps/api/src/ia/limite-da-execucao.int.test.ts`, `a volta do código (rollback)…`, que grava uma execução `falhou` com um `erro` que o esquema não conhece e confere o erro interno, curto e tipado, só para ela.
+  2. **A pergunta do Tutor cortada some da supervisão do professor.** O código de antes da 8.0 conta como "sem resposta" só os `PASSAGEIROS`, e o `LIMITE_DA_EXECUCAO` não está entre eles: o turno cortado sai de `semRespostaHoje` e de `ultimasTrocas`, e o professor deixa de ver que o aluno perguntou e ficou sem resposta (a conversa pode já ter ido ao modelo, se o corte veio depois de uma chamada). Caso: `packages/shared/src/tutor/passageiros.test.ts`, `a volta do código para antes da 8.0 tira da supervisão a pergunta cortada…`.
+  3. **O limite deixa de existir**: o gateway de antes não confere o gasto da execução, a chamada que o corte pararia sai, e o consumo registra o gasto inteiro. O limite de custo do mês e o teto de segurança do lote continuam valendo, e é neles que a escola se protege até a versão nova voltar.
+
+**Antes de voltar além da 9.0 (a 8.0 também)**, **liste** as escolas que têm pergunta do Tutor cortada, na entrada do `psql` (`docker compose exec -T postgres psql -U educa -1 -v ON_ERROR_STOP=1`). A lista só tem ids e contagens, nunca o texto da pergunta:
+
+```sql
+-- volta-da-9.0: as perguntas do Tutor cortadas por escola, antes de voltar além da 9.0
+select escola_id, count(*) as cortadas
+  from execucao_agente
+ where tarefa = 'turno_do_tutor' and estado = 'falhou' and erro = 'LIMITE_DA_EXECUCAO'
+ group by escola_id
+ order by escola_id;
+```
+
+Lista **vazia** é o sinal de que a volta além da 9.0 não esconde nenhuma pergunta do professor: siga. **Com escola na lista, volte só até o código da 8.0**: nada some. Com escola na lista, a volta além da 8.0 não é procedimento de plantão: ela sobe ao Joaquim **[Joaquim]**, com a lista (a escola e a contagem). Suspender o Tutor nessas escolas não a substitui: a suspensão impede pergunta nova, mas não devolve ao professor a que já foi cortada, e para essa pergunta "sem resposta" é o caminho até um humano (regra 70, item 4; D8, D47, D36).
+
+**A imagem anterior pode já ser a volta além da 8.0.** A volta de código é a imagem anterior (`docker compose up -d` com ela). Ela só é "o código da 8.0" se houve um deploy com a 8.0 e sem a 9.0. Se a agentes subiu num deploy só, a imagem anterior é de antes da 8.0, e vale o parágrafo acima. Se o defeito está no próprio limite (a 8.0 cortando o que não devia), o caminho é a correção, e não a volta além da 8.0: enquanto isso, a pergunta cortada segue na supervisão.
+
+**A linha cortada não se reescreve.** A execução cortada é uma linha comum (`estado = 'falhou'`, `erro = 'LIMITE_DA_EXECUCAO'`, sem resultado, com as linhas de `consumo_ia` do que saiu antes do corte e, quando nada saiu, uma linha sem chamada e sem custo). Reescrever o `erro` para um código do código anterior apagaria a contagem do que foi cortado, e é a lista acima que a guarda.
+
+- **O lote.** A classificação do material que ficou `falhou LIMITE_DA_EXECUCAO` não volta sozinha à fila: ela já é definitiva. As seções dela voltam à classificação pela rotina, como qualquer seção com `falhas_seguidas` abaixo do teto.
+- **A métrica.** `ia_execucao_no_limite_total` para de subir (o código anterior não a conta), e a falta de pontos não é queda: **não a trate como incidente**.
+
+Se o `GET` de alguém aparecer como erro interno depois de voltar além da 9.0, peça para a pessoa pedir de novo: o pedido novo cria outra execução, e a cortada fica como está.
+
+**Na volta para a versão nova (roll-forward):** nada a rodar. A leitura da execução cortada volta a devolver `LIMITE_DA_EXECUCAO`, a pergunta cortada volta à supervisão, e o contador volta a subir.
+
+**Não faça:** `update` em `execucao_agente.erro` para o código anterior "entender" a linha, nem apagar a linha de `consumo_ia` do corte: o consumo é o que o orçamento do mês soma, e a contagem do corte é a que a lista acima guarda.
+
+**Depois:** registre a lista (a escola e a contagem) e, se a volta passou da 8.0 com escola na lista, a decisão do Joaquim.
 
 ## Voltar o código da prova no papel (rollback)
 

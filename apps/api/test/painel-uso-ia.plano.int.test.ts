@@ -47,8 +47,9 @@ describe('o uso de IA da Operação: o plano da ordem por custo e dos 12 meses n
     await inserir(escolas[1] ?? '', 150_000, 200)
     await inserir(escolas[2] ?? '', 20_000, 1_500)
     await semearAsOutrasTabelas()
+    await semearAsExecucoes(escolaGrande)
     // Estatística e mapa de visibilidade como o autovacuum os deixaria: sem isso o plano de um banco recém-carregado não vale nada.
-    for (const tabela of ['consumo_ia', 'rede', 'escola', 'configuracao_operacional_escola', 'uso_infra_diario', 'ano_letivo', 'usuario', 'vinculo']) await pool.query(`vacuum (analyze) ${tabela}`)
+    for (const tabela of ['consumo_ia', 'execucao_agente', 'rede', 'escola', 'configuracao_operacional_escola', 'uso_infra_diario', 'ano_letivo', 'usuario', 'vinculo']) await pool.query(`vacuum (analyze) ${tabela}`)
   }, 600_000)
 
   /**
@@ -74,6 +75,35 @@ describe('o uso de IA da Operação: o plano da ordem por custo e dos 12 meses n
         inseridas.push((await conexao.query(insercao)).rowCount)
       }
       expect(inseridas).toEqual([200, 203, 203 * 30, 203, 203 * 20, 203 * 20])
+      await conexao.query('commit')
+    } catch (erro) {
+      await conexao.query('rollback')
+      throw erro
+    } finally {
+      conexao.release()
+    }
+  }
+
+  /**
+   * Um ano de execuções em todas as escolas, para a contagem das paradas no limite (agentes, 10.0): na maior, 200 mil execuções, 1 em cada 100 parada no limite; em cada uma das outras 202, 500, 1 em cada 100 também.
+   * A de agora é rara perto do resto da tabela, como na produção, e é o que o índice parcial `execucao_agente_no_limite_idx` guarda.
+   */
+  async function semearAsExecucoes(maior: string): Promise<void> {
+    const conexao = await pool.connect()
+    try {
+      await conexao.query('begin')
+      await conexao.query('set local session_replication_role = replica')
+      const inserir = (onde: string, linhas: number, passoEmSegundos: number, parametros: unknown[]): Promise<{ rowCount: number | null }> =>
+        conexao.query(
+          `insert into execucao_agente (escola_id, ano_letivo_id, funcao, tarefa, chave_envio, entrada, estado, erro, concluida_em)
+           select e.id, null, 'classificacao_do_material', 'classificar_secoes', gen_random_uuid(), '{"tarefa":"classificar_secoes"}', 'falhou',
+                  case when g % 100 = 0 then 'LIMITE_DA_EXECUCAO' else 'IA_SAIDA_INVALIDA' end, timestamptz '2026-01-01 00:00:00-03' + g * make_interval(secs => ${String(passoEmSegundos)})
+           from escola e cross join generate_series(1, ${String(linhas)}) as g where ${onde}`,
+          parametros,
+        )
+      const daMaior = await inserir('e.id = $1', 200_000, 150, [maior])
+      const dasOutras = await inserir('e.id <> $1', 500, 60_000, [maior])
+      expect([daMaior.rowCount, dasOutras.rowCount]).toEqual([200_000, 202 * 500])
       await conexao.query('commit')
     } catch (erro) {
       await conexao.query('rollback')
@@ -129,6 +159,18 @@ describe('o uso de IA da Operação: o plano da ordem por custo e dos 12 meses n
     const agora = new Date('2026-06-15T15:00:00Z')
     const { sql: texto, params } = dialeto.sqlToQuery(usoDaPaginaSql({ pagina: 1, ordem: 'custo', referencia: { dia: '2026-06-14', primeiroDoMes: '2026-06-01' }, agora }))
     confereOsAcessosAoConsumo(await planoDe(texto, params))
+  })
+
+  it('`uso()`: as paradas no limite de cada escola da página leem o índice parcial pela escola e pela faixa do mês, sem varrer as execuções (agentes, 10.0)', async () => {
+    const agora = new Date('2026-06-15T15:00:00Z')
+    const { sql: texto, params } = dialeto.sqlToQuery(usoDaPaginaSql({ pagina: 1, ordem: 'custo', referencia: { dia: '2026-06-14', primeiroDoMes: '2026-06-01' }, agora }))
+    const { nos, resumo } = await planoDe(texto, params)
+    const doIndice = nos.filter((no) => no['Index Name'] === 'execucao_agente_no_limite_idx')
+    expect(doIndice.length, resumo).toBeGreaterThan(0)
+    for (const no of doIndice) expect(String(no['Index Cond']), resumo).toMatch(/escola_id.*concluida_em/u)
+    // Nenhum outro caminho até a tabela: nem varredura, nem outro índice dela.
+    expect(nos.filter((no) => no['Relation Name'] === 'execucao_agente' && no['Node Type'] === 'Seq Scan'), resumo).toEqual([])
+    expect(nos.filter((no) => String(no['Index Name'] ?? '').startsWith('execucao_agente_') && no['Index Name'] !== 'execucao_agente_no_limite_idx'), resumo).toEqual([])
   })
 
   it('os 12 meses da maior escola: uma consulta só, agrupada, que lê o ano inteiro só pelo `consumo_ia_mes_idx`', async () => {

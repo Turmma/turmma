@@ -191,8 +191,8 @@ function porQueNaoLiberou(destaques: number, discursivas: number, noPapel: boole
   return 'A aprovação ainda não foi liberada. Atualize a tela.'
 }
 
-/** O que a tela do lote pendente diz com a correção de objetiva suspensa na escola (D60; AIA da correção, 1.7): o que parou, quem parou e o que ainda se pode fazer. */
-export const AVISO_DO_LOTE_SUSPENSO = 'A coordenação suspendeu a função "Correção de objetiva" nesta escola. Esta correção fica esperando e pode ser aprovada quando a função voltar; por ora, só pode ser rejeitada. Fale com a coordenação para saber quando ela volta.'
+/** O que a tela do lote pendente diz com a correção de objetiva suspensa na escola (D60; AIA da correção, 1.7): o que parou e o que ainda se pode fazer, sem dizer quem suspendeu. */
+export const AVISO_DO_LOTE_SUSPENSO = 'A função "Correção de objetiva" está suspensa nesta escola. Esta correção fica esperando e pode ser aprovada quando a função voltar; por ora, só pode ser rejeitada. Fale com a coordenação para saber quando ela volta.'
 
 /** O motivo ao lado do botão de aprovar desligado pela suspensão, no lugar do que fala dos destaques. */
 export const PORQUE_DA_SUSPENSAO = 'A aprovação está parada: a função está suspensa nesta escola.'
@@ -400,7 +400,7 @@ export function avisoDaAvaliativaAberta(aplicada: Pick<AtividadeAplicada, 'janel
 
 /**
  * A atividade encerrada que não tem correção para revisar, e por quê. A API encerra sem corrigir em dois casos: ninguém
- * abriu a atividade, ou a escola suspendeu a correção de objetiva. Com um lote rejeitado, encerrar de novo corrige de novo.
+ * abriu a atividade, ou a correção de objetiva está suspensa na escola. Com um lote rejeitado, encerrar de novo corrige de novo.
  */
 export type SemCorrecao = 'ninguem_respondeu' | 'correcao_suspensa' | 'lote_rejeitado'
 
@@ -412,7 +412,7 @@ export function semCorrecao(aplicada: Pick<AtividadeAplicada, 'estado' | 'entreg
 
 export const TEXTO_SEM_CORRECAO: Readonly<Record<SemCorrecao, string>> = {
   ninguem_respondeu: 'Nenhum aluno abriu a atividade: não há o que corrigir.',
-  correcao_suspensa: 'A atividade encerrou sem corrigir: a coordenação suspendeu a correção de objetiva nesta escola. Quando a função voltar, peça a correção de novo.',
+  correcao_suspensa: 'A atividade encerrou sem corrigir: a função "Correção de objetiva" está suspensa nesta escola. Quando a função voltar, peça a correção de novo.',
   lote_rejeitado: 'Você rejeitou a correção desta atividade. Peça a correção de novo quando o que estava errado for resolvido.',
 }
 

@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import { atividadesAplicadasQueryOptions, encerrarAtividade, recarregarAtividades } from './api/atividades'
 import { semCorrecao, TEXTO_SEM_CORRECAO } from './aprovar'
 
-const TEXTO_CONTINUA_NO_GABARITO_DE_ANTES = 'A correção continua no gabarito de antes: a coordenação suspendeu a correção de objetiva nesta escola. Quando a função voltar, peça a correção de novo.'
+const TEXTO_CONTINUA_NO_GABARITO_DE_ANTES = 'A correção continua no gabarito de antes: a função "Correção de objetiva" está suspensa nesta escola. Quando a função voltar, peça a correção de novo.'
 
 /** O que a resposta do pedido diz: sem lote, por quê; com o lote ainda no gabarito de antes, que a função segue suspensa; senão, a correção foi feita. */
 function textoDoQueAconteceu(atividade: AtividadeAplicada): string {

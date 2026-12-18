@@ -223,6 +223,16 @@ describe('regras de alerta provisionadas', () => {
     expect(NOMES_NO_PROMETHEUS.execucaoInterrompida).toEqual(['ia_execucao_interrompida_total'])
     for (const regra of [umaEscola, variasEscolas]) expect(expressao(regra)).not.toMatch(/usuario|execucao_id|aluno/)
 
+    // agentes, tarefa 10.0: "Execução de IA cortada no limite da tarefa" é o aumento acima de zero em 15 min, por escola e tarefa. A série nasce no primeiro corte, e o `unless ... offset 15m` é o termo que a vê
+    // (o `increase()` não conta o primeiro ponto). O disparo e a volta ao normal com séries de verdade estão em `infra/test/alerta-da-execucao-no-limite.int.test.ts`.
+    const noLimite = regraPorUid(REGRAS_PROVISIONADAS.iaExecucaoNoLimite).regra
+    expect(noLimite.for).toBe('0s')
+    expect(expressao(noLimite)).toBe('sum by (escola_id, tarefa) ((increase(ia_execucao_no_limite_total[15m]) > 0) or (ia_execucao_no_limite_total unless ia_execucao_no_limite_total offset 15m))')
+    expect(expressao(noLimite)).not.toMatch(/usuario|aluno|execucao_id|turma/)
+    expect(limiar(noLimite)).toEqual({ type: 'gt', params: [0] })
+    expect(noLimite.noDataState).toBe('OK')
+    expect(NOMES_NO_PROMETHEUS.execucaoNoLimite).toEqual(['ia_execucao_no_limite_total'])
+
     // ingestao-do-material, tarefa 3.0: a espera do job `pdf` mais antigo acima de 15 min (o limiar, em segundos) **e** nenhuma extração terminada (`pronto` ou
     // `falhou`) nos últimos 15 min; `or vector(0)` cobre o `worker-pdf` sem série. As provas termo a termo estão em `alertas.int.test.ts`.
     const pdfParado = regraPorUid(REGRAS_DO_ENSAIO.pdfParado).regra

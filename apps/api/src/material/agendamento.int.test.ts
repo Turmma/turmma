@@ -1,7 +1,7 @@
 import { AgendamentoDaClassificacaoRepository, JobOutbox, JobOutboxRepository, runInContext, SECOES_POR_EXECUCAO, type SecaoParaAgendar } from '@educa/core'
 import { sql as consulta } from 'drizzle-orm'
 import { randomUUID } from 'node:crypto'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, onTestFinished } from 'vitest'
 import { jobExecution } from '../../../worker/test/job-execution.fixture.js'
 import { InMemoryLog } from '../../../worker/test/queue.fixture.js'
 import { createAgendamentoDaClassificacao } from '../../../worker/src/processors/agendar-classificacao.js'
@@ -242,6 +242,39 @@ describe('a rotina agenda a seção sem execução e a que falhou, e só elas', 
     await sql('update suspensao_de_funcao set retomada_em = now(), retomada_por = $2 where id = $1', [suspensao.rows[0]?.id, coordenacao[0]?.usuarioId])
     await agendar(b.escolaId)
     expect((await secoesDe(daB.secoes))[0]?.execucao_id).not.toBeNull()
+  })
+
+  it.each([
+    { origem: 'a Turmma na escola', emTodas: false },
+    { origem: 'a Turmma em todas as escolas', emTodas: true },
+  ])('$origem suspende a classificação, sem linha da coordenação: a rotina das 19h não agenda, a retomada volta a agendar, e na escola a suspensão da B não segura a A', async ({ emTodas }) => {
+    const a = await escolaNova()
+    const b = await escolaNova()
+    const daA = await materialNovo(a)
+    const daB = await materialNovo(b)
+    const inicio = log.registros().length
+    // A linha "em todas" fica no banco compartilhado e alcançaria as outras suítes: sai mesmo quando o caso falha. O arquivo roda sozinho (`fileParallelism: false`).
+    const limpar = async () => { await sql("delete from suspensao_pela_turmma where funcao = 'classificacao_do_material' and (escola_id = $1 or escola_id is null)", [b.escolaId]) }
+    onTestFinished(limpar)
+    await sql("insert into suspensao_pela_turmma (escola_id, funcao, motivo, suspensa_por) values ($1, 'classificacao_do_material', 'incidente', 'operador-teste')", [emTodas ? null : b.escolaId])
+    expect((await sql('select 1 from suspensao_de_funcao where escola_id = any($1::uuid[])', [[a.escolaId, b.escolaId]])).rowCount).toBe(0)
+
+    await agendar(a.escolaId)
+    await agendar(b.escolaId)
+
+    expect((await secoesDe(daB.secoes))[0]?.execucao_id).toBeNull()
+    expect(await execucoesDa(b.escolaId)).toEqual([])
+    expect(await jobsDe(b.escolaId)).toEqual([])
+    expect(log.registros().slice(inicio).some((registro) => registro['evento'] === 'classificacao.agendada' && registro['escolaId'] === b.escolaId && registro['estado'] === 'suspensa')).toBe(true)
+    // Na escola, a suspensão da B não vale para a A; em todas, vale para as duas.
+    expect((await secoesDe(daA.secoes))[0]?.execucao_id === null).toBe(emTodas)
+    expect(await jobsDe(a.escolaId)).toHaveLength(emTodas ? 0 : 1)
+
+    await sql("update suspensao_pela_turmma set retomada_em = greatest(now(), suspensa_em), retomada_por = 'operador-teste' where funcao = 'classificacao_do_material' and escola_id is not distinct from $1 and retomada_em is null", [emTodas ? null : b.escolaId])
+    await agendar(a.escolaId)
+    await agendar(b.escolaId)
+    expect((await secoesDe(daB.secoes))[0]?.execucao_id).not.toBeNull()
+    expect((await secoesDe(daA.secoes))[0]?.execucao_id).not.toBeNull()
   })
 
   it('a suspensão de outra função da escola não suspende a classificação', async () => {

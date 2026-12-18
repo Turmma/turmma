@@ -96,15 +96,13 @@ export async function irPelaNavegacao(page: Page, rotulo: string, hasTouch: bool
 }
 
 /**
- * O "Sair" da linha de Eu do aluno (o do `main`, não o da casca), tocado só com a tela assentada e conferido na entrada.
+ * O "Sair" da linha de Eu do aluno (o do `main`, não o da casca), tocado e conferido na entrada.
  *
- * "Como estou indo" troca o "Carregando…" por um bloco mais alto e desce as linhas da conta; a linha de cima ("Rever a introdução") é a que o
- * toque alcança se isso acontece entre o cálculo do ponto e o toque (esteira 49651385356: o "Sair" foi a `/aluno/bem-vindo`). A tela ainda desce
- * as linhas (`TODO.md`, dono: Joaquim); até lá, quem toca numa linha de Eu logo depois de abri-la espera o último "Carregando…" sair.
+ * Não espera Eu assentar: as linhas da conta ficam no alto e nada que depende de leitura vem acima delas, então a posição é a mesma desde o primeiro quadro
+ * (`docs/interface.md`, "Eu"; `e2e/aluno-eu.spec.ts` prova que nenhuma leitura as move). Quem chama com leitura presa prova que o "Sair" sai na hora (D59).
  */
 export async function sairPelaLinhaDeEu(page: Page, hasTouch: boolean): Promise<void> {
   const principal = page.getByRole('main')
-  await expect(principal.getByText(/^Carregando/)).toHaveCount(0, { timeout: SIGN_IN_TIMEOUT_MS })
   await activate(principal.getByRole('button', { name: 'Sair' }), hasTouch)
   await expect(page).toHaveURL(/\/entrar$/, { timeout: SIGN_IN_TIMEOUT_MS })
 }

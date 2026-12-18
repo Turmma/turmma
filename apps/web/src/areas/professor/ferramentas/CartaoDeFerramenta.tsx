@@ -39,7 +39,7 @@ interface PropsDoCartao {
  * memória da aba, por ferramenta: quem saiu do cartão no meio da geração a encontra no formulário, e vice-versa.
  *
  * Os estados: carregando o que os campos precisam (as turmas dela; na Adaptação, as atividades); erro; vazio, que diz o
- * que falta e leva até lá; a função suspensa pela escola, que explica; e o motor, com o formulário, a geração e o
+ * que falta e leva até lá; a função suspensa na escola, que explica; e o motor, com o formulário, a geração e o
  * resultado.
  */
 export function CartaoDeFerramenta({ ferramenta, iniciais, aoCancelar, nivel = 3, comIcone = false }: PropsDoCartao) {

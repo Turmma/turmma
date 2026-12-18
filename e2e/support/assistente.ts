@@ -512,6 +512,8 @@ export class AssistenteApiMock {
       if (entrega === undefined) return apiError(404, 'NAO_ENCONTRADO')
       if (entrega.estado !== 'pendente') return apiError(409, 'ENTREGA_JA_DECIDIDA')
       const rejeitar = typeof corpo === 'object' && corpo !== null && 'decisao' in corpo && corpo.decisao === 'rejeitar'
+      // Como a API (agentes, 6.0): com a função suspensa só se rejeita, e a decidida responde que já foi decidida antes de a suspensão falar.
+      if (!rejeitar && this.suspensas.has(entrega.funcao)) return apiError(409, 'FUNCAO_SUSPENSA')
       const justificativa = rejeitar && typeof corpo === 'object' && corpo !== null && 'justificativa' in corpo && typeof corpo.justificativa === 'string' ? corpo.justificativa : null
       const estadoDecidido = rejeitar ? ('rejeitada' as const) : ('aprovada' as const)
       const decidida: Entrega = { ...entrega, estado: estadoDecidido, decididaEm: new Date().toISOString(), decididaPor: QUEM_DECIDE, justificativa }

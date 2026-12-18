@@ -194,6 +194,19 @@ describe('a declaração da D62 de cada tarefa (reengenharia-continuacao, 8.0)',
     expect([categoriasEnviadas, levaTextoDeAluno]).toEqual([['material_da_escola'], false])
     expect([semAsCategorias.nome, semAMarca.nome]).toEqual(['gerar_plano_de_aula', 'gerar_plano_de_aula'])
   })
+
+  it.each(NOMES)('%s declara o limite da execução: passos e custo são inteiros de ao menos 1 (agentes, 8.0, RF1)', (nome) => {
+    const { passos, custoMicros } = TASK_CATALOG[nome].limiteDaExecucao
+    expect(Number.isInteger(passos) && passos >= 1).toBe(true)
+    expect(Number.isInteger(custoMicros) && custoMicros >= 1).toBe(true)
+  })
+
+  it('a tarefa sem `limiteDaExecucao` não compila: o limite é obrigatório em defineTask', () => {
+    const { limiteDaExecucao, ...semLimite } = TASK_CATALOG.gerar_plano_de_aula
+    // @ts-expect-error falta `limiteDaExecucao`: se o campo virar opcional, esta linha deixa de errar e o tsc reprova
+    const semOLimite: TaskDefinition<unknown, unknown> = defineTask(semLimite)
+    expect([limiteDaExecucao.passos, semOLimite.nome]).toEqual([6, 'gerar_plano_de_aula'])
+  })
 })
 
 describe('nenhuma tarefa recebe nome de aluno ou de professor (regra 20, item 12)', () => {

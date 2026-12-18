@@ -1,4 +1,4 @@
-import { DomainException, limitesDoMes, AuditoriaRecorder, OrcamentoDoMesRepository, systemClock, type Database, type Clock } from '@educa/core'
+import { DomainException, limitesDoMes, AuditoriaRecorder, OrcamentoDoMesRepository, SuspensaoRepository, systemClock, type Database, type Clock, type SuspensaoVigente } from '@educa/core'
 import {
   CHAVES_DE_FUNCAO,
   ErrorCode,
@@ -21,7 +21,7 @@ import {
   type ResumoDaGovernancaResponse,
 } from '@educa/shared'
 import { paginar } from '../http/pagination.js'
-import { GovernancaRepository, type SuspensaoLida } from './governanca.repository.js'
+import { GovernancaRepository } from './governanca.repository.js'
 
 const registro = new AuditoriaRecorder()
 
@@ -39,7 +39,8 @@ function primeiroDiaDoMesSeguinte(mes: string): string {
  * - **O resumo** diz o que a IA gerou e que uma pessoa decidiu, e quando. **Não diz quem**: quem aprovou está na
  *   auditoria (`entrega.decidida`, `lote.aprovado`), que responde por id. Não há turma, professor, título nem
  *   justificativa, e a lista só traz entrega de série com dois ou mais professores (D45).
- * - **As funções** são o catálogo `FUNCOES`, em código, com a suspensão vigente desta escola.
+ * - **As funções** são o catálogo `FUNCOES`, em código, com a suspensão vigente desta escola, lida pela porta (`SuspensaoRepository`): `suspensa` vale com a de qualquer origem (a da coordenação ou a da Turmma), `suspensao`
+ *   é só a da coordenação, a que esta tela retoma, e `suspensaoPelaTurmma` traz as da Turmma (a que vale em todas e a desta escola), só para leitura e sem o apelido do operador.
  * - **Suspender** grava a suspensão vigente e audita; a função passa a recusar execução nova **no servidor** (quem
  *   confere é o `ExecucaoScheduler`, o `LLMProvider` e a `FuncaoSuspensionCheck`). Não apaga nada, e a entrega pendente
  *   continua decidível pelo professor. Suspender a que já está suspensa devolve a vigente, sem segunda linha e sem
@@ -72,21 +73,28 @@ export class GovernancaService {
   }
 
   async funcoes(): Promise<FuncoesDaGovernancaResponse> {
-    return funcoesDaGovernancaResponseSchema.parse({ agentes: this.#agentes(await new GovernancaRepository(this.banco).suspensoesVigentes()) })
+    return funcoesDaGovernancaResponseSchema.parse({ agentes: this.#agentes(await new SuspensaoRepository(this.banco).vigentes()) })
   }
 
-  #agentes(vigentes: readonly SuspensaoLida[]): FuncoesDaGovernancaResponse['agentes'] {
-    const porFuncao = new Map(vigentes.map((suspensao) => [suspensao.funcao, suspensao]))
-    return buildTime(new Set(porFuncao.keys())).agentes.map((agente) => ({
+  /**
+   * `suspensa` é qualquer suspensão vigente (a da coordenação ou a da Turmma, na escola ou em todas), como no `GET /v1/time`; `suspensao` é **só a da coordenação**, a que esta tela retoma (a da Turmma não vira
+   * `suspensao`: a tela ofereceria "Retomar" ao que a coordenação não retoma, RF10); `suspensaoPelaTurmma` traz as da Turmma, até duas, **sem o apelido de quem as fez**: a porta nem o devolve (RF11).
+   */
+  #agentes(vigentes: readonly SuspensaoVigente[]): FuncoesDaGovernancaResponse['agentes'] {
+    const daCoordenacao = new Map(vigentes.flatMap((suspensao) => (suspensao.origem === 'coordenacao' ? [[suspensao.funcao, suspensao] as const] : [])))
+    return buildTime(new Set(vigentes.map((suspensao) => suspensao.funcao))).agentes.map((agente) => ({
       ...agente,
       funcoes: agente.funcoes.map((funcao) => {
-        const suspensao = porFuncao.get(funcao.chave)
-        return { ...funcao, suspensao: suspensao === undefined ? null : { suspensaEm: suspensao.suspensaEm.toISOString(), motivo: suspensao.motivo } }
+        const suspensao = daCoordenacao.get(funcao.chave)
+        const daTurmma = vigentes.flatMap((vigente) =>
+          vigente.origem === 'turmma' && vigente.funcao === funcao.chave ? [{ suspensaEm: vigente.suspensaEm.toISOString(), motivo: vigente.motivo, emTodas: vigente.emTodas }] : [],
+        )
+        return { ...funcao, suspensao: suspensao === undefined ? null : { suspensaEm: suspensao.suspensaEm.toISOString(), motivo: suspensao.motivo }, suspensaoPelaTurmma: daTurmma }
       }),
     }))
   }
 
-  #funcao(vigentes: readonly SuspensaoLida[], chave: ChaveDeFuncao): FuncaoDaGovernanca {
+  #funcao(vigentes: readonly SuspensaoVigente[], chave: ChaveDeFuncao): FuncaoDaGovernanca {
     const funcao = this.#agentes(vigentes)
       .flatMap((agente) => agente.funcoes)
       .find((candidata) => candidata.chave === chave)
@@ -100,7 +108,7 @@ export class GovernancaService {
       const suspensaoId = await governanca.suspender(chave, motivo ?? null)
       // Só a suspensão que nasceu agora é auditada: o segundo clique acha a vigente e não repete o registro.
       if (suspensaoId !== undefined) await registro.save(tx, 'funcao.suspensa', { entidadeId: suspensaoId, depois: { funcao: chave, motivo: motivo ?? null } })
-      return this.#funcao(await governanca.suspensoesVigentes(), chave)
+      return this.#funcao(await new SuspensaoRepository(tx).vigentes(), chave)
     })
   }
 
@@ -114,7 +122,7 @@ export class GovernancaService {
         antes: { funcao: chave, suspensaEm: retomada.suspensaEm.toISOString() },
         depois: { retomadaEm: retomada.retomadaEm.toISOString() },
       })
-      return this.#funcao(await governanca.suspensoesVigentes(), chave)
+      return this.#funcao(await new SuspensaoRepository(tx).vigentes(), chave)
     })
   }
 

@@ -3,7 +3,7 @@ import { MENSAGENS_DE_ERRO, ErrorCode, TIPO_EXECUTAR_IA, artefatoResponseSchema,
 import type { Redis } from 'ioredis'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { PEDIDOS_DE_RUBRICA_DO_ACHADO } from '../../../../packages/core/src/ia/__fixtures__/assistente-review-samples.js'
 import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
 import { alunosComSessao, encerrarAtividade, rotasDaAtividade, aplicarAtividade } from '../../test/atividade.fixture.js'
@@ -435,6 +435,54 @@ describe('o cartão Rubrica', () => {
       } finally {
         await sql("update suspensao_de_funcao set retomada_em = greatest(now(), suspensa_em), retomada_por = $2 where escola_id = $1 and retomada_em is null", [a.escolaId, a.coordenacao.usuarioId])
       }
+    })
+
+    /** A Turmma suspende a conversa e as ferramentas na escola ou em todas (`escola_id` nulo), sem linha da coordenação. A linha "em todas" fica no banco compartilhado: sai quando o caso termina, mesmo falhando. */
+    const suspenderPelaTurmma = async (escolaId: string | null) => {
+      onTestFinished(async () => { await sql("delete from suspensao_pela_turmma where funcao = 'conversa_e_ferramentas' and (escola_id = any($1::uuid[]) or escola_id is null)", [[a.escolaId, b.escolaId]]) })
+      await sql("insert into suspensao_pela_turmma (escola_id, funcao, motivo, suspensa_por) values ($1, 'conversa_e_ferramentas', 'incidente', 'operador-teste')", [escolaId])
+    }
+    const retomarPelaTurmma = (escolaId: string | null) =>
+      sql("update suspensao_pela_turmma set retomada_em = greatest(now(), suspensa_em), retomada_por = 'operador-teste' where funcao = 'conversa_e_ferramentas' and escola_id is not distinct from $1 and retomada_em is null", [escolaId])
+
+    it.each([
+      { origem: 'a Turmma só na escola A', emTodas: false },
+      { origem: 'a Turmma em todas as escolas', emTodas: true },
+    ])('com $origem suspendendo a conversa e as ferramentas, sem linha da coordenação: o POST de A é FUNCAO_SUSPENSA sem execução, e a B recusa só quando é em todas', async ({ emTodas }) => {
+      await suspenderPelaTurmma(emTodas ? null : a.escolaId)
+      expect(await sql('select 1 from suspensao_de_funcao where escola_id = any($1::uuid[]) and retomada_em is null', [[a.escolaId, b.escolaId]])).toHaveLength(0)
+      const antesDeA = await gravado(a)
+      const antesDeB = await gravado(b)
+
+      expect(semId(await pedir(a.professora, corpo(a)))).toEqual({ status: 409, codigo: 'FUNCAO_SUSPENSA' })
+      expect(await gravado(a)).toEqual(antesDeA)
+      if (emTodas) {
+        expect(semId(await pedir(b.professora, corpo(b)))).toEqual({ status: 409, codigo: 'FUNCAO_SUSPENSA' })
+        expect(await gravado(b)).toEqual(antesDeB)
+      } else {
+        const emB = await pedir(b.professora, corpo(b))
+        expect(emB.status).toBe(202)
+        expect(await execucaoTerminada(api, b.professora, String(emB.corpo['execucaoId']))).toMatchObject({ estado: 'concluida', erro: null })
+      }
+
+      await retomarPelaTurmma(emTodas ? null : a.escolaId)
+      expect((await pedir(a.professora, corpo(a))).status).toBe(202)
+      await fila.ociosa()
+    })
+
+    it('a escola criada depois da suspensão em todas já nasce suspensa (RF9): o pedido dela é FUNCAO_SUSPENSA, e retomada a global, o mesmo pedido conclui', async () => {
+      await suspenderPelaTurmma(null)
+      // A escola nasce depois da linha global: o id dela não existia quando a linha foi gravada.
+      const nova = await montarEscolaComAssistente(api, bancada)
+      expect(await sql('select 1 from suspensao_pela_turmma where escola_id = $1', [nova.escolaId])).toHaveLength(0)
+      const antes = await gravado(nova)
+
+      expect(semId(await pedir(nova.professora, corpo(nova)))).toEqual({ status: 409, codigo: 'FUNCAO_SUSPENSA' })
+      expect(await gravado(nova)).toEqual(antes)
+
+      await retomarPelaTurmma(null)
+      expect((await pedir(nova.professora, corpo(nova))).status).toBe(202)
+      await fila.ociosa()
     })
   })
 })

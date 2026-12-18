@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ErrorCode } from '../errors/error-code.js'
-import { PASSAGEIROS } from './passageiros.js'
+import { PASSAGEIROS, SEM_RESPOSTA_DO_TUTOR } from './passageiros.js'
 
 describe('PASSAGEIROS: os erros que a tela deixa tentar de novo', () => {
   it('é a lista inteira, com os três de entrada e de teto da IA', () => {
@@ -27,5 +27,27 @@ describe('PASSAGEIROS: os erros que a tela deixa tentar de novo', () => {
 
   it('não repete código', () => {
     expect(new Set(PASSAGEIROS).size).toBe(PASSAGEIROS.length)
+  })
+})
+
+describe('SEM_RESPOSTA_DO_TUTOR: o que a supervisão do professor conta como pergunta sem resposta', () => {
+  it('são os passageiros e o corte do limite da execução, e só ele a mais', () => {
+    expect([...SEM_RESPOSTA_DO_TUTOR].sort()).toEqual([...PASSAGEIROS, ErrorCode.LIMITE_DA_EXECUCAO].sort())
+  })
+
+  it('o corte do limite não é passageiro: repetir o mesmo pedido dá o mesmo corte, e a tela não oferece "Tentar de novo"', () => {
+    expect(PASSAGEIROS).not.toContain(ErrorCode.LIMITE_DA_EXECUCAO)
+  })
+
+  it('a volta do código para antes da 8.0 tira da supervisão a pergunta cortada: o critério de lá era só `PASSAGEIROS`, e o de agora conta o corte (`docs/runbook.md`, "Voltar o código depois da agentes 9.0")', () => {
+    // O código anterior à 8.0 contava como "sem resposta" apenas os `PASSAGEIROS`: o turno que terminou `LIMITE_DA_EXECUCAO` sai de `semRespostaHoje` e de `ultimasTrocas`.
+    const contaNoCodigoAnterior = (erro: ErrorCode): boolean => PASSAGEIROS.includes(erro)
+    const contaAgora = (erro: ErrorCode): boolean => SEM_RESPOSTA_DO_TUTOR.includes(erro)
+    expect(contaNoCodigoAnterior(ErrorCode.LIMITE_DA_EXECUCAO)).toBe(false)
+    expect(contaAgora(ErrorCode.LIMITE_DA_EXECUCAO)).toBe(true)
+  })
+
+  it('não repete código', () => {
+    expect(new Set(SEM_RESPOSTA_DO_TUTOR).size).toBe(SEM_RESPOSTA_DO_TUTOR.length)
   })
 })

@@ -87,6 +87,8 @@ export const execucaoAgente = pgTable(
     index('execucao_agente_abertas_idx').on(tabela.escolaId, tabela.estado, tabela.criadaEm).where(sql`${tabela.estado} in ('pendente', 'rodando')`),
     // A medição do alerta `classificacao-atrasada` (classificacao-bncc, 5.0): a `falhou` por `concluida_em` e a `pendente` pelo estado, só das execuções da classificação, que são poucas perto dos turnos do Tutor.
     index('execucao_agente_classificacao_idx').on(tabela.escolaId, tabela.estado, tabela.concluidaEm).where(sql`${tabela.funcao} = 'classificacao_do_material'`),
+    // As execuções que pararam no limite da execução (agentes, 1.0; Tech Spec, seção 3): a contagem "hoje e no mês" do painel da Operação, por escola e dia (10.0). Parcial só nessa falha: é rara, e o índice só guarda ela.
+    index('execucao_agente_no_limite_idx').on(tabela.escolaId, tabela.concluidaEm).where(sql`${tabela.erro} = 'LIMITE_DA_EXECUCAO'`),
     index('execucao_agente_a_anonimizar_idx').on(tabela.escolaId, tabela.criadaEm).where(sql`${tabela.anonimizadaEm} is null`),
     index('execucao_agente_do_tutor_a_anonimizar_idx')
       .on(tabela.escolaId, tabela.criadaEm)

@@ -1,7 +1,7 @@
 import { type LLMProvider } from '@educa/core'
 import { QUESTOES_PADRAO_POR_ATIVIDADE, conteudoDeAtividadeSchema, artefatoResponseSchema, listaDeArtefatosResponseSchema, listaDeEntregasResponseSchema, timeResponseSchema, type ChaveDeFuncao, type ConteudoDeAtividade } from '@educa/shared'
 import { randomUUID } from 'node:crypto'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { normalizarTexto, textoDaPagina } from '../../../../tools/demonstracao/conteudo-estequiometria.ts'
 import { extrairTextoPorPagina } from '../../../../tools/demonstracao/extrair-texto.ts'
 import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
@@ -451,7 +451,21 @@ describe('ferramentas e artefato', () => {
       }
     })
 
-    it('a função suspensa depois do 202, nas três tarefas do módulo, não chega ao `preparar`: nem busca, nem modelo, nem consumo, e a execução falha com FUNCAO_SUSPENSA', async () => {
+    it.each([
+      { origem: 'coordenacao', emTodas: null },
+      { origem: 'turmma_na_escola', emTodas: false },
+      { origem: 'turmma_em_todas', emTodas: true },
+    ] as const)('a função suspensa depois do 202, nas três tarefas do módulo, não chega ao `preparar`: nem busca, nem modelo, nem consumo, e a execução falha com FUNCAO_SUSPENSA (origem: $origem)', async ({ emTodas }) => {
+      // A da Turmma não deixa linha da coordenação; a "em todas" fica no banco compartilhado e sai quando o caso termina, mesmo falhando.
+      const suspenderDaOrigem = async (funcao: ChaveDeFuncao) => {
+        if (emTodas === null) return suspender(a, funcao)
+        await sql("insert into suspensao_pela_turmma (escola_id, funcao, motivo, suspensa_por) values ($1, $2, 'incidente', 'operador-teste')", [emTodas ? null : a.escolaId, funcao])
+      }
+      const retomarDaOrigem = async (funcao: ChaveDeFuncao) => {
+        if (emTodas === null) return retomar(a, funcao)
+        await sql("update suspensao_pela_turmma set retomada_em = greatest(now(), suspensa_em), retomada_por = 'operador-teste' where funcao = $1 and escola_id is not distinct from $2 and retomada_em is null", [funcao, emTodas ? null : a.escolaId])
+      }
+      onTestFinished(async () => { await sql("delete from suspensao_pela_turmma where funcao in ('conversa_e_ferramentas', 'adaptacao') and (escola_id = $1 or escola_id is null)", [a.escolaId]) })
       const busca = vi.spyOn(fila.trechos, 'find')
       try {
         const casos = [
@@ -464,12 +478,14 @@ describe('ferramentas e artefato', () => {
           const servicos = comModelo()
           const { execucaoId } = await comoPessoa(a, a.professora, 'professor', () => disparar(servicos))
           busca.mockClear()
-          await suspender(a, funcao)
+          await suspenderDaOrigem(funcao)
           try {
+            // A da Turmma não deixa linha da coordenação: só a tabela dela explica a recusa.
+            if (emTodas !== null) expect((await sql('select 1 from suspensao_de_funcao where escola_id = $1 and retomada_em is null', [a.escolaId])).rowCount, funcao).toBe(0)
             servicos.liberar()
             expect(await execucaoTerminada(api, a.professora, execucaoId), funcao).toMatchObject({ estado: 'falhou', erro: 'FUNCAO_SUSPENSA', resultado: null })
           } finally {
-            await retomar(a, funcao)
+            await retomarDaOrigem(funcao)
           }
           expect(servicos.entradas, funcao).toEqual([])
           expect(busca, funcao).not.toHaveBeenCalled()
@@ -478,6 +494,20 @@ describe('ferramentas e artefato', () => {
       } finally {
         busca.mockRestore()
       }
+    })
+
+    it('a Turmma suspende em todas depois do 202: a pendente da escola B, sem linha própria nem da coordenação, também falha com FUNCAO_SUSPENSA, sem modelo e sem consumo', async () => {
+      onTestFinished(async () => { await sql("delete from suspensao_pela_turmma where funcao = 'conversa_e_ferramentas' and escola_id is null") })
+      const consumoAntes = await contarNaEscola(bancada, 'consumo_ia', b.escolaId)
+      const servicos = comModelo()
+      const { execucaoId } = await comoPessoa(b, b.professora, 'professor', () => servicos.ferramentas.generate('atividade_objetiva', tema(b, 'reagente limitante')))
+      await sql("insert into suspensao_pela_turmma (escola_id, funcao, motivo, suspensa_por) values (null, 'conversa_e_ferramentas', 'incidente', 'operador-teste')")
+      expect((await sql('select 1 from suspensao_pela_turmma where escola_id = $1', [b.escolaId])).rowCount).toBe(0)
+      servicos.liberar()
+
+      expect(await execucaoTerminada(api, b.professora, execucaoId)).toMatchObject({ estado: 'falhou', erro: 'FUNCAO_SUSPENSA', resultado: null })
+      expect(servicos.entradas).toEqual([])
+      expect(await contarNaEscola(bancada, 'consumo_ia', b.escolaId)).toBe(consumoAntes)
     })
 
     it('sem trecho do material, o comando falha com MATERIAL_INSUFICIENTE antes do modelo: nenhuma entrada, nenhuma chamada, nenhum artefato', async () => {
@@ -1175,7 +1205,7 @@ describe('ferramentas e artefato', () => {
   })
 
   describe('suspensão por função (D60)', () => {
-    it('com a Adaptação suspensa em A, o POST é recusado sem gravar execução nem consumo; gerar segue em A, adaptar segue em B, e a entrega pendente ainda se decide', async () => {
+    it('com a Adaptação suspensa em A, o POST é recusado sem gravar execução nem consumo; gerar segue em A, adaptar segue em B, e a entrega pendente só se rejeita: aprovar é FUNCAO_SUSPENSA, e retomada a função ela volta a se aprovar', async () => {
       const pendente = await execucaoTerminada(api, a.professora, await dispararExecucao(api, a.professora, `/v1/artefatos/${atividadeDeA}/adaptar`, { tipos: ['enunciado_simplificado'] }))
       await suspender(a, 'adaptacao')
       try {
@@ -1193,11 +1223,15 @@ describe('ferramentas e artefato', () => {
         expect(daSuspensa).toMatchObject({ funcao: 'adaptacao', estado: 'pendente' })
         const time = timeResponseSchema.parse((await get(a.professora, '/v1/time')).corpo)
         expect(time.agentes.flatMap((agente) => agente.funcoes).find((funcao) => funcao.chave === daSuspensa?.funcao)?.suspensa).toBe(true)
-        // E continua podendo ser decidida: quem decide é a pessoa.
-        expect(await pedir(a.professora, 'POST', `/v1/entregas/${daSuspensa?.id ?? ''}/decidir`, { decisao: 'aprovar' })).toMatchObject({ status: 200, corpo: { estado: 'aprovada' } })
+        // Aprovar é recusado e nada se grava: a pendente só se rejeita enquanto a função estiver suspensa (RF14).
+        expect(semId(await pedir(a.professora, 'POST', `/v1/entregas/${daSuspensa?.id ?? ''}/decidir`, { decisao: 'aprovar' }))).toEqual({ status: 409, codigo: 'FUNCAO_SUSPENSA' })
+        const { rows: aindaPendente } = await sql('select estado, decidida_por, decidida_em from entrega where id = $1', [pendente.resultado?.entregaId])
+        expect(aindaPendente).toEqual([{ estado: 'pendente', decidida_por: null, decidida_em: null }])
       } finally {
         await retomar(a, 'adaptacao')
       }
+      // Retomada a função, a mesma entrega volta a se aprovar.
+      expect(await pedir(a.professora, 'POST', `/v1/entregas/${pendente.resultado?.entregaId ?? ''}/decidir`, { decisao: 'aprovar' })).toMatchObject({ status: 200, corpo: { estado: 'aprovada' } })
       expect((await pedir(a.professora, 'POST', `/v1/artefatos/${atividadeDeA}/adaptar`, { tipos: ['fonte_ampliada'], chaveEnvio: randomUUID() })).status).toBe(202)
       await fila.ociosa()
     })

@@ -1,12 +1,13 @@
 import { DomainException, runInContext } from '@educa/core'
-import { entregaResponseSchema, listaDeEntregasResponseSchema, timeResponseSchema } from '@educa/shared'
+import { entregaResponseSchema, listaDeEntregasResponseSchema, timeResponseSchema, type ChaveDeFuncao } from '@educa/shared'
 import { randomUUID } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
 import { chamar, type TestApi, type RespostaHttp } from '../../test/test-api.js'
+import { esperarNaTrava, WriteBlockTrigger } from '../../test/write-block-trigger.js'
 import { alunosComSessao, aplicarAtividade, encerrarAtividade, responderProva, rotasDaAtividade } from '../../test/atividade.fixture.js'
 import { corrigirDiscursiva, criarMista, escreverRedacaoAMao } from '../../test/discursiva.fixture.js'
 import { FilaDeIa } from '../../test/fila-de-ia.fixture.js'
@@ -66,6 +67,25 @@ describe('entregas', () => {
     return linha
   }
   const auditoriasDa = async (id: string) => (await sql(`select acao, entidade, autor_usuario_id, antes, depois, finalidade, em from auditoria where entidade_id = $1 and acao = 'entrega.decidida' order by em`, [id])).rows as Record<string, unknown>[]
+
+  /** As três origens da suspensão da adaptação que valem para a escola (RF10): a coordenação, a Turmma só nela e a Turmma em todas. */
+  type Origem = 'coordenacao' | 'turmma na escola' | 'turmma em todas'
+  const ORIGENS: readonly Origem[] = ['coordenacao', 'turmma na escola', 'turmma em todas']
+  /** Suspende pela origem e deixa a limpeza no fim do caso, mesmo falhando: a linha "em todas" fica no banco compartilhado e alcançaria as outras suítes. */
+  async function suspenderDe(origem: Origem, escola: EscolaComAssistente, funcao: ChaveDeFuncao = 'adaptacao'): Promise<void> {
+    onTestFinished(async () => {
+      for (const daEscola of [a, b]) await sql('update suspensao_de_funcao set retomada_em = greatest(now(), suspensa_em), retomada_por = $2 where escola_id = $1 and retomada_em is null', [daEscola.escolaId, daEscola.coordenacao.usuarioId])
+      await sql("delete from suspensao_pela_turmma where funcao in ('adaptacao', 'conversa_e_ferramentas') and (escola_id = any($1::uuid[]) or escola_id is null)", [[a.escolaId, b.escolaId]])
+    })
+    if (origem === 'coordenacao') await sql('insert into suspensao_de_funcao (escola_id, funcao, suspensa_por) values ($1, $2, $3)', [escola.escolaId, funcao, escola.coordenacao.usuarioId])
+    else await sql("insert into suspensao_pela_turmma (escola_id, funcao, motivo, suspensa_por) values ($1, $2, 'incidente', 'operador-teste')", [origem === 'turmma em todas' ? null : escola.escolaId, funcao])
+  }
+  async function retomarDe(origem: Origem, escola: EscolaComAssistente, funcao: ChaveDeFuncao = 'adaptacao'): Promise<void> {
+    if (origem === 'coordenacao') await sql('update suspensao_de_funcao set retomada_em = greatest(now(), suspensa_em), retomada_por = $3 where escola_id = $1 and funcao = $2 and retomada_em is null', [escola.escolaId, funcao, escola.coordenacao.usuarioId])
+    else await sql("update suspensao_pela_turmma set retomada_em = greatest(now(), suspensa_em), retomada_por = 'operador-teste' where funcao = $1 and escola_id is not distinct from $2 and retomada_em is null", [funcao, origem === 'turmma em todas' ? null : escola.escolaId])
+  }
+  const SUSPENSA = { status: 409, codigo: 'FUNCAO_SUSPENSA' }
+  const PENDENTE = { estado: 'pendente', decidida_por: null, decidida_em: null, justificativa: null }
 
   async function atividade(escola: EscolaComAssistente): Promise<string> {
     const execucao = await execucaoTerminada(api, escola.professora, await dispararExecucao(api, escola.professora, '/v1/ferramentas/atividade_objetiva/gerar', { turmaId: escola.turma, disciplinaId: escola.quimica, tema: 'reagente limitante', quantidade: 3 }))
@@ -148,8 +168,11 @@ describe('entregas', () => {
       for (const [escola, sessao] of [[b, b.professora], [a, a.colega], [a, a.deFisica]] as const) {
         expect(await comoPessoa(escola, sessao, 'professor', () => new EntregaRepository(bancada.banco).porId(entregaId))).toBeUndefined()
         expect(await comoPessoa(escola, sessao, 'professor', () => new EntregaRepository(bancada.banco).decidir(entregaId, 'aprovada', null))).toBe(false)
+        // A trava da aprovação (agentes, 6.0) tem o mesmo alcance: com o contexto errado, nada é travado nem lido.
+        expect(await comoPessoa(escola, sessao, 'professor', () => new EntregaRepository(bancada.banco).lock(entregaId))).toBeUndefined()
       }
       expect((await comoPessoa(a, a.professora, 'professor', () => new EntregaRepository(bancada.banco).porId(entregaId)))?.id).toBe(entregaId)
+      expect(await comoPessoa(a, a.professora, 'professor', () => new EntregaRepository(bancada.banco).lock(entregaId))).toBe('pendente')
       expect((await noBanco(entregaId)).estado).toBe('pendente')
     })
 
@@ -166,9 +189,11 @@ describe('entregas', () => {
       }
       expect(await comoPessoa(b, b.professora, 'professor', () => new EntregaRepository(bancada.banco).porId(de2025.entregaId))).toBeUndefined()
       expect(await comoPessoa(b, b.professora, 'professor', () => new EntregaRepository(bancada.banco).decidir(de2025.entregaId, 'aprovada', null))).toBe(false)
+      expect(await comoPessoa(b, b.professora, 'professor', () => new EntregaRepository(bancada.banco).lock(de2025.entregaId))).toBeUndefined()
       // No contexto do próprio ano de 2025, a mesma consulta acha: o que separou foi o ano letivo, e não o vínculo.
       const em2025 = { requisicaoId: randomUUID(), escolaId: b.escolaId, usuarioId: b.professora.usuarioId, papel: 'professor' as const, sessaoId: b.professora.sessaoId, anoLetivoId: anterior.anoLetivoId }
       expect((await runInContext(em2025, () => new EntregaRepository(bancada.banco).porId(de2025.entregaId)))?.id).toBe(de2025.entregaId)
+      expect(await runInContext(em2025, () => new EntregaRepository(bancada.banco).lock(de2025.entregaId))).toBe('pendente')
     })
 
     it('a turma e a disciplina que autorizam são as da entrega: a colega passa a decidir quando ganha vínculo confirmado em Química na turma, e deixa de decidir quando ele acaba', async () => {
@@ -407,20 +432,176 @@ describe('entregas', () => {
       expect((await pedir(a.professora, 'GET', '/v1/entregas?limite=100')).status).toBe(200)
     })
 
-    it('a entrega pendente de uma função suspensa continua na lista, diz de que função é, e pode ser aprovada ou rejeitada; o time diz que a função está suspensa', async () => {
+    it('a entrega pendente de uma função suspensa continua na lista, diz de que função é, e só se rejeita: aprovar é FUNCAO_SUSPENSA e nada é gravado; o time diz que a função está suspensa', async () => {
       const paraAprovar = await entregaPendente(a, atividadeDeA)
       const paraRejeitar = await entregaPendente(a, atividadeDeA)
-      await sql('insert into suspensao_de_funcao (escola_id, funcao, suspensa_por) values ($1, $2, $3)', [a.escolaId, 'adaptacao', a.coordenacao.usuarioId])
-      try {
-        const pendentes = (await listar(a.professora, '?estado=pendente')).itens
-        expect(pendentes.filter((item) => [paraAprovar.entregaId, paraRejeitar.entregaId].includes(item.id)).map((item) => item.funcao)).toEqual(['adaptacao', 'adaptacao'])
-        const funcoes = timeResponseSchema.parse((await pedir(a.professora, 'GET', '/v1/time')).corpo).agentes.flatMap((agente) => agente.funcoes)
-        expect(funcoes.find((funcao) => funcao.chave === 'adaptacao')?.suspensa).toBe(true)
-        expect(await decidir(a.professora, paraAprovar.entregaId, { decisao: 'aprovar' })).toMatchObject({ status: 200, corpo: { estado: 'aprovada' } })
-        expect(await decidir(a.professora, paraRejeitar.entregaId, { decisao: 'rejeitar', justificativa: 'A função foi suspensa pela coordenação.' })).toMatchObject({ status: 200, corpo: { estado: 'rejeitada' } })
-      } finally {
-        await sql('update suspensao_de_funcao set retomada_em = greatest(now(), suspensa_em), retomada_por = $2 where escola_id = $1 and retomada_em is null', [a.escolaId, a.coordenacao.usuarioId])
+      await suspenderDe('coordenacao', a)
+      const pendentes = (await listar(a.professora, '?estado=pendente')).itens
+      expect(pendentes.filter((item) => [paraAprovar.entregaId, paraRejeitar.entregaId].includes(item.id)).map((item) => item.funcao)).toEqual(['adaptacao', 'adaptacao'])
+      const funcoes = timeResponseSchema.parse((await pedir(a.professora, 'GET', '/v1/time')).corpo).agentes.flatMap((agente) => agente.funcoes)
+      expect(funcoes.find((funcao) => funcao.chave === 'adaptacao')?.suspensa).toBe(true)
+      expect(semId(await decidir(a.professora, paraAprovar.entregaId, { decisao: 'aprovar' }))).toEqual(SUSPENSA)
+      expect(await noBanco(paraAprovar.entregaId)).toEqual(PENDENTE)
+      expect(await auditoriasDa(paraAprovar.entregaId)).toEqual([])
+      expect(await decidir(a.professora, paraRejeitar.entregaId, { decisao: 'rejeitar', justificativa: 'A função foi suspensa pela coordenação.' })).toMatchObject({ status: 200, corpo: { estado: 'rejeitada' } })
+    })
+  })
+  describe('a suspensão da Turmma na lista e no time (agentes, 2.0)', () => {
+    it.each([
+      { origem: 'a Turmma só na escola A', emTodas: false },
+      { origem: 'a Turmma em todas as escolas', emTodas: true },
+    ])('com $origem suspendendo a adaptação, sem linha da coordenação: o time diz `suspensa` na A (e na B só em todas), a outra função segue `false`, a pendente continua na lista com a função, e rejeitar grava', async ({ emTodas }) => {
+      const pendente = await entregaPendente(a, atividadeDeA)
+      // A linha "em todas" fica no banco compartilhado e alcançaria as outras suítes: sai quando o caso termina, mesmo falhando. As por escola são das escolas deste arquivo.
+      onTestFinished(async () => { await sql("delete from suspensao_pela_turmma where funcao = 'adaptacao' and (escola_id = any($1::uuid[]) or escola_id is null)", [[a.escolaId, b.escolaId]]) })
+      await sql("insert into suspensao_pela_turmma (escola_id, funcao, motivo, suspensa_por) values ($1, 'adaptacao', 'incidente', 'operador-teste')", [emTodas ? null : a.escolaId])
+      expect((await sql('select 1 from suspensao_de_funcao where escola_id = any($1::uuid[]) and funcao = $2 and retomada_em is null', [[a.escolaId, b.escolaId], 'adaptacao'])).rowCount).toBe(0)
+
+      const doTime = async (sessao: TestSessao) => timeResponseSchema.parse((await pedir(sessao, 'GET', '/v1/time')).corpo).agentes.flatMap((agente) => agente.funcoes)
+      const deA = await doTime(a.professora)
+      expect(deA.find((funcao) => funcao.chave === 'adaptacao')?.suspensa).toBe(true)
+      expect(deA.filter((funcao) => funcao.suspensa).map((funcao) => funcao.chave)).toEqual(['adaptacao'])
+      expect((await doTime(b.professora)).find((funcao) => funcao.chave === 'adaptacao')?.suspensa).toBe(emTodas)
+      expect((await listar(a.professora, '?estado=pendente')).itens.find((item) => item.id === pendente.entregaId)).toMatchObject({ funcao: 'adaptacao', estado: 'pendente' })
+      expect(await decidir(a.professora, pendente.entregaId, { decisao: 'rejeitar', justificativa: 'A função foi suspensa nesta escola.' })).toMatchObject({ status: 200, corpo: { estado: 'rejeitada' } })
+    })
+  })
+  describe('a adaptação pendente com a função suspensa só se rejeita (agentes, 6.0; RF14)', () => {
+    it.each(ORIGENS)('suspensa por %s, aprovar é FUNCAO_SUSPENSA: a entrega segue pendente, sem autor, sem data e sem auditoria', async (origem) => {
+      const { entregaId } = await entregaPendente(a, atividadeDeA)
+      await suspenderDe(origem, a)
+      // A coordenação só tem a linha dela, e a Turmma só a dela: a origem é a única que decide.
+      expect((await sql('select 1 from suspensao_de_funcao where escola_id = $1 and funcao = $2 and retomada_em is null', [a.escolaId, 'adaptacao'])).rowCount).toBe(origem === 'coordenacao' ? 1 : 0)
+
+      expect(semId(await decidir(a.professora, entregaId, { decisao: 'aprovar' }))).toEqual(SUSPENSA)
+      expect(await noBanco(entregaId)).toEqual(PENDENTE)
+      expect(await auditoriasDa(entregaId)).toEqual([])
+    })
+
+    it.each(ORIGENS)('suspensa por %s, rejeitar grava a decisão, o autor e a justificativa, e audita', async (origem) => {
+      const { entregaId } = await entregaPendente(a, atividadeDeA)
+      await suspenderDe(origem, a)
+      expect(await decidir(a.professora, entregaId, { decisao: 'rejeitar', justificativa: 'A função está suspensa, e esta versão não vai à turma.' })).toMatchObject({ status: 200, corpo: { estado: 'rejeitada' } })
+      expect(await noBanco(entregaId)).toMatchObject({ estado: 'rejeitada', decidida_por: a.professora.usuarioId, justificativa: 'A função está suspensa, e esta versão não vai à turma.' })
+      const auditorias = await auditoriasDa(entregaId)
+      expect(auditorias).toHaveLength(1)
+      expect(auditorias[0]).toMatchObject({ autor_usuario_id: a.professora.usuarioId, antes: { estado: 'pendente' }, depois: { funcao: 'adaptacao', estado: 'rejeitada' } })
+      // A justificativa é da linha da entrega, e não vai para a auditoria (regra 20, item 10).
+      expect(JSON.stringify(auditorias[0])).not.toContain('A função está suspensa')
+    })
+
+    it.each(ORIGENS)('retomada a função (%s), a mesma entrega que foi recusada volta a se aprovar', async (origem) => {
+      const { entregaId } = await entregaPendente(a, atividadeDeA)
+      await suspenderDe(origem, a)
+      expect(semId(await decidir(a.professora, entregaId, { decisao: 'aprovar' }))).toEqual(SUSPENSA)
+      await retomarDe(origem, a)
+      expect(await decidir(a.professora, entregaId, { decisao: 'aprovar' })).toMatchObject({ status: 200, corpo: { estado: 'aprovada' } })
+      expect(await noBanco(entregaId)).toMatchObject({ estado: 'aprovada', decidida_por: a.professora.usuarioId })
+      expect(await auditoriasDa(entregaId)).toHaveLength(1)
+    })
+
+    it('com as duas origens vigentes, retomar uma não libera a aprovação: só a retomada das duas', async () => {
+      const { entregaId } = await entregaPendente(a, atividadeDeA)
+      await suspenderDe('coordenacao', a)
+      await suspenderDe('turmma na escola', a)
+      await retomarDe('coordenacao', a)
+      expect(semId(await decidir(a.professora, entregaId, { decisao: 'aprovar' }))).toEqual(SUSPENSA)
+      await retomarDe('turmma na escola', a)
+      expect(await decidir(a.professora, entregaId, { decisao: 'aprovar' })).toMatchObject({ status: 200, corpo: { estado: 'aprovada' } })
+    })
+
+    it.each(ORIGENS)('a versão aprovada antes da suspensão (%s) continua valendo: a aprovação de novo é a decisão que já foi tomada, e ela ainda é aplicada à turma', async (origem) => {
+      const { entregaId, adaptadaId } = await entregaPendente(a, atividadeDeA)
+      expect(await decidir(a.professora, entregaId, { decisao: 'aprovar' })).toMatchObject({ status: 200, corpo: { estado: 'aprovada' } })
+      await suspenderDe(origem, a)
+      expect(await noBanco(entregaId)).toMatchObject({ estado: 'aprovada', decidida_por: a.professora.usuarioId })
+      // A aprovada é decidida: a aprovação de novo é a decisão que já foi tomada, e não a função suspensa.
+      expect(semId(await decidir(a.professora, entregaId, { decisao: 'aprovar' }))).toEqual({ status: 409, codigo: 'ENTREGA_JA_DECIDIDA' })
+      expect(await aplicarAtividade(rotasDaAtividade(api), a.professora, adaptadaId, a.turma)).toMatch(/^[0-9a-f-]{36}$/u)
+    })
+
+    it('a já decidida, com a função suspensa, responde ENTREGA_JA_DECIDIDA, e não FUNCAO_SUSPENSA', async () => {
+      const { entregaId } = await entregaPendente(a, atividadeDeA)
+      expect(await decidir(a.professora, entregaId, { decisao: 'rejeitar', justificativa: 'Rejeitada antes da suspensão.' })).toMatchObject({ status: 200 })
+      await suspenderDe('coordenacao', a)
+      expect(semId(await decidir(a.professora, entregaId, { decisao: 'aprovar' }))).toEqual({ status: 409, codigo: 'ENTREGA_JA_DECIDIDA' })
+      expect(await noBanco(entregaId)).toMatchObject({ estado: 'rejeitada' })
+    })
+
+    it.each(ORIGENS)('com a adaptação de B suspensa (%s), a professora de A não alcança a entrega de B: NAO_ENCONTRADO, igual ao inexistente, e nunca FUNCAO_SUSPENSA', async (origem) => {
+      const deB = await entregaPendente(b, atividadeDeB)
+      await suspenderDe(origem, b)
+      for (const sessao of [a.professora, a.colega]) {
+        const resposta = semId(await decidir(sessao, deB.entregaId, { decisao: 'aprovar' }))
+        expect(resposta).toEqual({ status: 404, codigo: 'NAO_ENCONTRADO' })
+        expect(semId(await decidir(sessao, randomUUID(), { decisao: 'aprovar' }))).toEqual(resposta)
       }
+      expect(await noBanco(deB.entregaId)).toEqual(PENDENTE)
+      expect(await auditoriasDa(deB.entregaId)).toEqual([])
+    })
+
+    it('a conversa e as ferramentas suspensas, que é outra função, não seguram a aprovação da adaptação', async () => {
+      const { entregaId } = await entregaPendente(a, atividadeDeA)
+      await suspenderDe('coordenacao', a, 'conversa_e_ferramentas')
+      await suspenderDe('turmma na escola', a, 'conversa_e_ferramentas')
+      expect(await decidir(a.professora, entregaId, { decisao: 'aprovar' })).toMatchObject({ status: 200, corpo: { estado: 'aprovada' } })
+    })
+
+    it.each(ORIGENS)('a adaptação suspensa só na escola B (%s) não segura a aprovação em A, e a de B é recusada', async (origem) => {
+      const deA = await entregaPendente(a, atividadeDeA)
+      const deB = await entregaPendente(b, atividadeDeB)
+      await suspenderDe(origem, b)
+      expect(semId(await decidir(b.professora, deB.entregaId, { decisao: 'aprovar' }))).toEqual(SUSPENSA)
+      // "Em todas" vale também para A; as outras duas são só de B.
+      if (origem === 'turmma em todas') expect(semId(await decidir(a.professora, deA.entregaId, { decisao: 'aprovar' }))).toEqual(SUSPENSA)
+      else expect(await decidir(a.professora, deA.entregaId, { decisao: 'aprovar' })).toMatchObject({ status: 200, corpo: { estado: 'aprovada' } })
+    })
+
+    it('a suspensão que se confirma enquanto a aprovação espera a trava da entrega a recusa: a leitura da suspensão vem depois da trava', async () => {
+      const { entregaId } = await entregaPendente(a, atividadeDeA)
+      const terceira = await bancada.pool.connect()
+      let aprovando: Promise<RespostaHttp> | undefined
+      let confirmada = false
+      try {
+        await terceira.query('begin')
+        await terceira.query('select id from entrega where id = $1 for update', [entregaId])
+        aprovando = decidir(a.professora, entregaId, { decisao: 'aprovar' })
+        // A aprovação chegou à trava da entrega, e ainda não leu a suspensão.
+        // O texto da consulta, no `pg_stat_activity`, é cortado em 1024 caracteres, e o `for update` fica depois do corte: casa o começo dela.
+        await esperarNaTrava(bancada.pool, '%select "estado" from "entrega"%')
+        await suspenderDe('coordenacao', a)
+        await terceira.query('commit')
+        confirmada = true
+      } finally {
+        // Se a espera falhou antes do commit, a trava da entrega não pode voltar ao pool com a conexão: desfaz, e a falha que sobe é a da espera.
+        if (!confirmada) await terceira.query('rollback')
+        terceira.release()
+      }
+      expect(semId(await (aprovando ?? Promise.reject(new Error('a aprovação não começou'))))).toEqual(SUSPENSA)
+      expect(await noBanco(entregaId)).toEqual(PENDENTE)
+      expect(await auditoriasDa(entregaId)).toEqual([])
+    })
+
+    it('a suspensão que se confirma depois de a aprovação ler que a função estava ativa não a desfaz: a entrega fica aprovada (a janela residual da Tech Spec §13)', async () => {
+      const { entregaId } = await entregaPendente(a, atividadeDeA)
+      const parada = new WriteBlockTrigger(bancada.pool, { tabela: 'entrega', evento: 'update', momento: 'before', quando: `new.id = '${entregaId}' and new.estado = 'aprovada'` })
+      await parada.armar()
+      onTestFinished(async () => { await parada.desarmar() })
+      const aprovando = decidir(a.professora, entregaId, { decisao: 'aprovar' })
+      await parada.esperarParadas()
+      // A aprovação já leu a suspensão e está para gravar: a função só é suspensa agora.
+      await suspenderDe('coordenacao', a)
+      await parada.soltar()
+      expect(await aprovando).toMatchObject({ status: 200, corpo: { estado: 'aprovada' } })
+      expect(await noBanco(entregaId)).toMatchObject({ estado: 'aprovada' })
+    })
+
+    it('as duas aprovações em paralelo, com a função ativa: uma grava e a outra responde ENTREGA_JA_DECIDIDA, e a auditoria é uma só', async () => {
+      const { entregaId } = await entregaPendente(a, atividadeDeA)
+      const [primeira, segunda] = await Promise.all([decidir(a.professora, entregaId, { decisao: 'aprovar' }), decidir(a.professora, entregaId, { decisao: 'aprovar' })])
+      expect([primeira.status, segunda.status].sort()).toEqual([200, 409])
+      expect([primeira, segunda].map((resposta) => resposta.corpo.erro?.codigo).filter((codigo) => codigo !== undefined)).toEqual(['ENTREGA_JA_DECIDIDA'])
+      expect(await auditoriasDa(entregaId)).toHaveLength(1)
     })
   })
   describe('as discursivas na lista (discursiva-e-redacao, 14.0; RF11)', () => {

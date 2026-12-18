@@ -63,7 +63,7 @@ export interface Violacao {
 
 const arvoreDe = ({ caminho, texto }: ArquivoLido): ts.SourceFile => ts.createSourceFile(caminho, texto, ts.ScriptTarget.Latest, true, caminho.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
 
-const ehTeste = (caminho: string): boolean => /\.(?:test|spec)\.tsx?$/u.test(caminho) || caminho.split('/').some((parte) => parte === 'test' || parte === '__fixtures__')
+export const ehTeste = (caminho: string): boolean => /\.(?:test|spec)\.tsx?$/u.test(caminho) || caminho.split('/').some((parte) => parte === 'test' || parte === '__fixtures__')
 
 /** O que o barril do core exporta de `./ia/`: o nome, como quem importa do `@educa/core` o escreve. */
 export function nomesDaIaNoBarril(barril: string): Set<string> {

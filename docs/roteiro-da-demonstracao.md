@@ -307,10 +307,12 @@ o mesmo sistema na turma dela. É o que deixa a coordenação ver o número da s
    pessoa decidiu, em agregado. Não há coluna nem filtro por professor: ninguém é ranqueado pelo uso da ferramenta."
 2. **Agentes** → os três agentes (Assistente de ensino, Tutor, Analista de desempenho escolar), cada função com o que
    faz sozinha e o que espera aprovação. Em **Adaptação**, **Suspender esta função: Adaptação** → a confirmação diz o
-   efeito ("O professor deixa de conseguir pedir versão adaptada nova…") → Motivo → **Suspender Adaptação**.
+   efeito ("O professor deixa de conseguir pedir versão adaptada nova…", e que a versão que espera a professora só
+   pode ser rejeitada e que a obrigação de adaptar continua sendo da escola) → Motivo → **Suspender Adaptação**.
    **Aparece:** "Suspensa nesta escola desde…". **Diga:** "A escola desliga uma função sem desligar o
-   resto, e o servidor passa a recusar. O que já foi produzido continua podendo ser decidido pela professora." Depois,
-   **Retomar esta função: Adaptação**.
+   resto, e o servidor passa a recusar. O que já foi aprovado continua valendo; a versão que espera a professora só
+   se rejeita, e adaptar continua sendo da escola." Depois, **Retomar esta função: Adaptação**. Se a **Turmma**
+   tiver suspendido a função, a tela mostra o selo "Suspensa pela Turmma…", com a data, o motivo e que só a Turmma retoma, sem botão.
 3. **Analista** → **Gerar resumo**. **Aparece:** em "2º ano do Ensino Médio · Química", "2 correções aprovadas", o
    acerto por habilidade e, se alguma ficar abaixo de 60%, o alerta "…um limite provisório desta versão, a definir com a
    escola", como **hipótese a conferir**. O cartão não diz quantos professores há. **Diga:** "Química tem número porque

@@ -2,7 +2,9 @@ import { MENSAGENS_DE_ERRO } from '../packages/shared/src/errors/messages.ts'
 import { FUNCOES } from '../packages/shared/src/time/funcoes.ts'
 import { atividadeSintetica, apiError, gate, QUEM_DECIDE, versaoAdaptada } from './support/assistente.ts'
 import { paginaNaoRola } from './support/coordenacao.ts'
-import { activate, comLote, entrar, irPara, SCREEN_TIMEOUT_MS, selosDeIA } from './support/professor/scenario.ts'
+import { entrarPorEmail, esperarNovaConversa, SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
+import { activate, comLote, entrar, irPara, recarregar, SCREEN_TIMEOUT_MS, selosDeIA } from './support/professor/scenario.ts'
+import { confirmarVinculosNoBanco, criarAlocacaoDoProfessor, criarEquipeComSenha } from './support/seed.ts'
 import { listaDoSino, sinoDe } from './support/professor/sino.ts'
 import { horizontalOverflow, larguraExcedenteDoDialogo, seriousViolations } from './support/checks.ts'
 import { expect, test } from './support/profiles.ts'
@@ -93,7 +95,7 @@ test.describe('Seu time › Assistente de ensino (11.4)', () => {
   test('Aprovar mostra o que vai acontecer antes de confirmar, passa pela decisão registrada uma vez só, mesmo com dois cliques, e a tela mostra quem aprovou e quando', async ({ page, hasTouch }) => {
     // Entrada, troca de tela e recarga com a CPU ×4 e a rede lenta do perfil: o teste percorre vários estados da mesma tela.
     test.slow()
-    const { api, turmaId, turmaNome, disciplinaId } = await entrar(page, hasTouch, { antes: (simulada) => simulada.suspensas.add('adaptacao') })
+    const { api, turmaId, turmaNome, disciplinaId } = await entrar(page, hasTouch)
     const origem = atividadeSintetica(turmaId, disciplinaId)
     const adaptada = versaoAdaptada(origem)
     const antiga = versaoAdaptada(origem, 'rejeitada')
@@ -111,9 +113,9 @@ test.describe('Seu time › Assistente de ensino (11.4)', () => {
     await expect(pendente.getByText('Assistente · adaptação')).toBeVisible()
     await expect(selosDeIA(page.getByRole('log'))).toHaveCount(2)
     await expect(pendente.locator('[data-aprovacao="pendente"]')).toHaveText('Esperando você')
-    // A escola suspendeu a Adaptação: a entrega que espera diz isso, e continua podendo ser decidida. A já decidida não diz.
-    await expect(pendente.locator('[data-entrega-de-funcao-suspensa]')).toHaveText('A coordenação suspendeu a função "Adaptação" nesta escola: o Assistente não prepara outra enquanto isso. Esta entrega continua esperando a sua decisão.')
-    await expect(page.locator('[data-entrega="rejeitada"] [data-entrega-de-funcao-suspensa]')).toHaveCount(0)
+    // A função está ativa, e a tela já leu o time (as funções estão na página): nenhuma entrega diz que a função está suspensa.
+    await expect(page.locator('[data-funcao="adaptacao"]')).toBeAttached()
+    await expect(page.locator('[data-entrega-de-funcao-suspensa]')).toHaveCount(0)
     // A rejeitada de antes diz quem rejeitou e o motivo, e não tem mais o que decidir.
     const rejeitada = page.locator('[data-entrega="rejeitada"]')
     await expect(rejeitada.locator('[data-aprovacao="rejeitada"]')).toContainText(`${QUEM_DECIDE.nome} rejeitou`)
@@ -160,6 +162,80 @@ test.describe('Seu time › Assistente de ensino (11.4)', () => {
     await expect(faixa).toHaveCount(0)
     // O número do sino acompanha: não há mais nada esperando.
     await expect(sinoDe(page)).toHaveAccessibleName('Esperando você, nada')
+
+    // Com a Adaptação suspensa (RF14): a pendente só se rejeita. O caso é o mesmo de cima porque o prazo de cada caso novo é metade do de 30 s, e entrar na tela custa quase tudo isso.
+    const segunda = versaoAdaptada({ ...origem, titulo: 'Lista 5' })
+    const terceira = versaoAdaptada({ ...origem, titulo: 'Lista 6' })
+    api.artefatos = [...api.artefatos, segunda.artefato, terceira.artefato]
+    api.entregas = [...api.entregas, { ...segunda.entrega, criadaEm: '2026-10-05T14:00:00.000Z' }, { ...terceira.entrega, criadaEm: '2026-10-05T14:10:00.000Z' }]
+    await recarregar(page)
+    await irPara(page, '/professor/time/assistente')
+    const daSegunda = page.locator('[data-entrega="pendente"]').filter({ hasText: segunda.artefato.titulo })
+    const daTerceira = page.locator('[data-entrega="pendente"]').filter({ hasText: terceira.artefato.titulo })
+    await expect(daSegunda).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+    // A função está ativa e a tela já leu o time (as funções estão na página): nenhuma entrega diz que está suspensa, e as duas se aprovam.
+    await expect(page.locator('[data-funcao="adaptacao"]')).toBeAttached()
+    await expect(page.locator('[data-entrega-de-funcao-suspensa]')).toHaveCount(0)
+    await expect(daTerceira.getByRole('button', { name: /^Aprovar/ })).toBeVisible()
+
+    // Suspensa com a tela aberta: o servidor recusa a aprovação, nada é aprovado, a tela diz o porquê e relê o time.
+    await activate(daSegunda.getByRole('button', { name: /^Aprovar/ }), hasTouch)
+    const aprovarSegunda = page.getByRole('alertdialog', { name: 'Aprovar a versão adaptada' })
+    await expect(aprovarSegunda).toBeVisible()
+    api.suspensas.add('adaptacao')
+    const leituraDoTime = page.waitForResponse((resposta) => new URL(resposta.url()).pathname === '/v1/time' && resposta.ok())
+    await activate(aprovarSegunda.getByRole('button', { name: 'Aprovar a versão adaptada' }), hasTouch)
+    await leituraDoTime
+    await expect(aprovarSegunda).toBeHidden({ timeout: SCREEN_TIMEOUT_MS })
+    await expect(page.getByRole('main').getByRole('status').filter({ hasText: 'nada foi aprovado' })).toBeVisible()
+    await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0)
+    await expect(page.locator('[data-entrega="aprovada"]')).toHaveCount(1)
+    // O aviso diz que a função está suspensa nesta escola, sem dizer quem suspendeu; sem Aprovar, e o Rejeitar fica, nas duas pendentes.
+    for (const entrega of [daSegunda, daTerceira]) {
+      await expect(entrega.locator('[data-entrega-de-funcao-suspensa]')).toHaveText('Esta função está suspensa nesta escola: a versão adaptada só pode ser rejeitada.', { timeout: SCREEN_TIMEOUT_MS })
+      await expect(entrega.locator('[data-entrega-de-funcao-suspensa]')).not.toContainText(/coordena|turmma/i)
+      await expect(entrega.getByRole('button', { name: /^Aprovar/ })).toHaveCount(0)
+      await expect(entrega.getByRole('button', { name: /^Rejeitar/ })).toBeVisible()
+    }
+    await expect(page.locator('[data-entrega="rejeitada"] [data-entrega-de-funcao-suspensa], [data-entrega="aprovada"] [data-entrega-de-funcao-suspensa]')).toHaveCount(0)
+    expect(await horizontalOverflow(page)).toBe(0)
+    expect(await seriousViolations(page)).toEqual([])
+    // A 1366 × 768 a página não rola com o aviso; a 360 px ela rola inteira, como qualquer outra, e nada rola de lado.
+    if ((page.viewportSize()?.width ?? 0) >= 768) await paginaNaoRola(page)
+
+    // Rejeitar segue valendo, com a justificativa; a decidida perde o aviso.
+    await activate(daSegunda.getByRole('button', { name: /^Rejeitar/ }), hasTouch)
+    const rejeitarSegunda = page.getByRole('alertdialog', { name: 'Rejeitar a versão adaptada' })
+    await rejeitarSegunda.getByLabel(/Por que você está rejeitando\?/).fill('A função está suspensa, e esta versão não vai à turma.')
+    await activate(rejeitarSegunda.getByRole('button', { name: 'Rejeitar a versão adaptada' }), hasTouch)
+    await expect(rejeitarSegunda).toBeHidden({ timeout: SCREEN_TIMEOUT_MS })
+    await expect(page.locator('[data-entrega="rejeitada"]').filter({ hasText: 'Motivo: A função está suspensa, e esta versão não vai à turma.' })).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+    await expect(daTerceira.locator('[data-entrega-de-funcao-suspensa]')).toBeVisible()
+    expect(api.pedidosEm(/decidir$/).map(({ corpo }) => corpo)).toEqual([{ decisao: 'aprovar' }, { decisao: 'aprovar' }, { decisao: 'rejeitar', justificativa: 'A função está suspensa, e esta versão não vai à turma.' }])
+
+    // Recomeço: a professora de outra escola entra na mesma aba, sem recarregar. A escola dela não suspendeu nada, e a leitura do time dela fica no ar: é aí que o aviso da anterior
+    // apareceria, vindo do cache da aba. O aviso da terceira, acima, é o controle: sem ele a ausência depois não provaria nada.
+    const outra = await criarEquipeComSenha()
+    const alocacao = await criarAlocacaoDoProfessor(outra.escolaId, outra.usuarioId, ['Química'])
+    await confirmarVinculosNoBanco(outra.escolaId, alocacao.vinculoIds)
+    await activate(page.getByRole('button', { name: 'Sair' }).first(), hasTouch)
+    await expect(page).toHaveURL(/\/entrar$/, { timeout: SIGN_IN_TIMEOUT_MS })
+    api.suspensas.clear()
+    const seguraOTime = gate()
+    api.trocar('time', async (pedido) => {
+      await seguraOTime.aberta
+      return api.responder('time', pedido)
+    })
+    await entrarPorEmail(page, outra, hasTouch)
+    await esperarNovaConversa(page, outra.nome)
+    await irPara(page, '/professor/time/assistente')
+    await expect(daTerceira).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+    await expect(page.getByText('Carregando as funções…')).toBeAttached()
+    await expect(page.locator('[data-entrega-de-funcao-suspensa]')).toHaveCount(0)
+    seguraOTime.abrir()
+    await expect(page.locator('[data-funcao="adaptacao"]')).toBeAttached({ timeout: SCREEN_TIMEOUT_MS })
+    await expect(page.locator('[data-entrega-de-funcao-suspensa]')).toHaveCount(0)
+    await expect(daTerceira.getByRole('button', { name: /^Aprovar/ })).toBeVisible()
   })
 
   test('Rejeitar exige justificativa de 8 a 500 caracteres antes de mandar, e a tela mostra quem rejeitou e o motivo; a entrega já decidida em outra aba vira a tela atualizada, e não erro', async ({ page, hasTouch }) => {

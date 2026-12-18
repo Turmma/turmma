@@ -1,5 +1,6 @@
 import type { CategoriaDeDadoDoSuboperador, ChaveDeFuncao, TarefaDeIa as NomeDeTarefa } from '@educa/shared'
 import type { z } from 'zod'
+import type { LimiteDaExecucao } from './gasto-da-execucao.js'
 import type { Perfil } from './perfis.js'
 
 /**
@@ -57,6 +58,12 @@ export interface TaskDefinition<Entrada, Saida> {
    * e o número é conferido contra o gerador do pior pedido (um teto abaixo dele, ou muito acima, reprova o teste).
    */
   readonly maximoDeTokensDeEntrada: number
+  /**
+   * O que uma execução desta tarefa pode gastar: quantas chamadas ao modelo e quanto, no pior caso de cada passo (`LimiteDaExecucao`). Obrigatório: a tarefa sem ele não compila, e o gateway
+   * recusa o passo que não cabe antes de ele sair (`LIMITE_DA_EXECUCAO`). O número é escrito à mão, pelo pior caminho legítimo da tarefa (duas voltas do principal recusado pelo 429 e do menor, a segunda com a
+   * correção no teto, e duas na reserva) ao preço-teto do perfil, e é conferido contra o gerador do pior pedido (`limite-da-execucao.test.ts`): um limite abaixo do pior caminho cortaria uso legítimo, e um muito acima deixaria de proteger.
+   */
+  readonly limiteDaExecucao: LimiteDaExecucao
   /**
    * A entrada leva **texto livre escrito por uma pessoa**, aluno ou professor: a conversa com o Tutor, a conversa do
    * professor com o Assistente. O schema estrito barra a chave a mais, não o que a pessoa escreve: nesse texto pode

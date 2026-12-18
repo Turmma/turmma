@@ -19,6 +19,7 @@ import {
   mesDeSaoPaulo,
   type OrcamentoDefinido,
   type OrdemDoUso,
+  type ParadasNoLimiteDoPainel,
   type TipoDeRede,
 } from '@educa/shared'
 import { sql, type SQL } from 'drizzle-orm'
@@ -84,6 +85,7 @@ export interface UsoLidoNoPainel {
   readonly dia: UsagePeriod
   readonly mes: UsagePeriod
   readonly ia: IaLidaNoPainel
+  readonly noLimite: ParadasNoLimiteDoPainel
 }
 
 export interface PaginaLidaNoPainel<Item> {
@@ -143,6 +145,7 @@ interface UsoRow extends Record<string, unknown> {
   iaTeto: number | null
   redeIaValorMicros: string | null
   redeIaTeto: number | null
+  noLimitePorTarefa: ParadasNoLimiteDoPainel['porTarefa']
 }
 
 /** Quantas escolas existem: o total que a lista e o uso paginam, lido junto da página por cada um deles. */
@@ -208,6 +211,7 @@ export function usoDaPaginaSql(pedido: PedidoDePaginaDoPainel): SQL {
       no_mes.bytes as "mesBytes",
       to_jsonb(ia_hoje) as "iaHoje",
       to_jsonb(ia_mes) as "iaMes",
+      no_limite.por_tarefa as "noLimitePorTarefa",
       ${alunosAtivosDaEscola(sql`e.id`)} as "alunosAtivos",
       cfg.ia_valor_por_aluno_micros::text as "iaValorMicros",
       cfg.ia_teto_de_seguranca_percentual as "iaTeto",
@@ -229,7 +233,24 @@ export function usoDaPaginaSql(pedido: PedidoDePaginaDoPainel): SQL {
     left join lateral (
       select ${COLUNAS_DO_USO_DE_IA} from consumo_ia as c where c.escola_id = e.id and c.em >= ${mes.inicio} and c.em < ${mes.fim}
     ) as ia_mes on true
+    left join lateral (
+      select coalesce(jsonb_agg(jsonb_build_object('tarefa', t.tarefa, 'hoje', t.hoje, 'mes', t.mes) order by t.mes desc, t.tarefa), '[]'::jsonb) as por_tarefa
+      from (
+        select x.tarefa, count(*)::int as mes, (count(*) filter (where x.concluida_em >= ${hoje.inicio} and x.concluida_em < ${hoje.fim}))::int as hoje
+        from execucao_agente as x
+        where x.escola_id = e.id
+          and x.erro = 'LIMITE_DA_EXECUCAO'
+          and x.concluida_em >= ${mes.inicio}
+          and x.concluida_em < ${mes.fim}
+        group by x.tarefa
+      ) as t
+    ) as no_limite on true
     order by pagina.posicao`
+}
+
+/** O total de hoje e do mês é a soma das tarefas: uma leitura só, e o total não diverge da lista. */
+function paradasNoLimite(porTarefa: ParadasNoLimiteDoPainel['porTarefa']): ParadasNoLimiteDoPainel {
+  return { hoje: porTarefa.reduce((soma, tarefa) => soma + tarefa.hoje, 0), mes: porTarefa.reduce((soma, tarefa) => soma + tarefa.mes, 0), porTarefa }
 }
 
 /**
@@ -353,10 +374,11 @@ export class PainelRepository {
   /**
    * Uma página do uso por escola (D30): o de infra, com a mesma regra do `UsageRepository` (no dia de referência, a linha dele; no mês, do dia 1 até o dia de referência, requisições e jobs somados e o pico de bytes; sem
    * linha, zero; o dia de hoje, ainda não fechado, não entra) e **o de IA** (camada-ia, 5.0; RF11): hoje (o dia de São Paulo de `agora`) e o mês corrente (o mês de São Paulo de `agora`), somados do consumo gravado de
-   * cada linha pelos trechos do `OrcamentoDoMesRepository` (`faixaDoDia`, `faixaDoMes`, `COLUNAS_DO_USO_DE_IA`, `alunosAtivosDaEscola`), com o orçamento que a escola e a rede definem. `agora` é parâmetro: nenhuma conta lê
+   * cada linha pelos trechos do `OrcamentoDoMesRepository` (`faixaDoDia`, `faixaDoMes`, `COLUNAS_DO_USO_DE_IA`, `alunosAtivosDaEscola`), com o orçamento que a escola e a rede definem, e **as paradas no limite** (agentes, 10.0): as execuções `LIMITE_DA_EXECUCAO` terminadas hoje e no mês (as mesmas faixas de São Paulo,
+   * pelo `concluida_em`), por tarefa, lidas pelo índice parcial `execucao_agente_no_limite_idx`; o código vai escrito na consulta, e não por parâmetro, para o plano provar o predicado do índice. `agora` é parâmetro: nenhuma conta lê
    * o `now()` do Postgres. Só id, nome e número: o id e o nome da rede e o orçamento (valor por aluno e teto) de cada escola vão no item, para o diálogo do orçamento abrir da própria linha.
    */
-  @Unscoped('painel do operador: o uso de infra e de IA de cada escola no último dia fechado, em hoje e no mês, com o id e o nome da rede e o orçamento da escola; só id, nome e número, sem pessoa')
+  @Unscoped('painel do operador: o uso de infra e de IA de cada escola no último dia fechado, em hoje e no mês, com o id e o nome da rede, o orçamento da escola e as paradas no limite por tarefa; só id, nome, número e o nome da tarefa, sem pessoa')
   async uso(pedido: PedidoDePaginaDoPainel): Promise<PaginaLidaNoPainel<UsoLidoNoPainel>> {
     const [pagina, total] = await Promise.all([this.banco.execute<UsoRow>(usoDaPaginaSql(pedido)), this.banco.execute<{ total: number }>(TOTAL_DE_ESCOLAS)])
     return {
@@ -376,6 +398,7 @@ export class PainelRepository {
             rede: { valorPorAlunoMicros: microsDoDriver(linha.redeIaValorMicros), tetoPercentual: linha.redeIaTeto },
           },
         },
+        noLimite: paradasNoLimite(linha.noLimitePorTarefa),
       })),
     }
   }

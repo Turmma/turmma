@@ -26,10 +26,12 @@ import {
   type ResultadoDaReserva,
   type OrcamentoDeIa,
   type SuspensaoDeFuncao,
+  type Database,
   type DatabaseTransaction,
 } from '@educa/core'
 import { conteudoDaMensagemDoAgenteSchema, ErrorCode, execucaoResponseSchema, TAREFAS_DE_IA, TROCAS_POR_DIA_PADRAO_DO_TUTOR, type ChaveDeFuncao, type PapelDeUsuario, type ResultadoGravado } from '@educa/shared'
 import { and, eq } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/node-postgres'
 import { randomUUID } from 'node:crypto'
 import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
@@ -448,6 +450,95 @@ describe('camada de IA na API', () => {
       } finally {
         await retomar(b, 'adaptacao')
       }
+    })
+
+    describe('as duas origens: a da coordenação e a da Turmma, na escola ou em todas (agentes, 1.0)', () => {
+      type EscolaDoCaso = Escola | null
+      /** `null` é "em todas as escolas": `escola_id` nulo. */
+      const suspenderPelaTurmma = (escola: EscolaDoCaso, funcao: ChaveDeFuncao, motivo = 'incidente', suspensaEm: string | null = null) =>
+        sql('insert into suspensao_pela_turmma (escola_id, funcao, motivo, suspensa_por, suspensa_em) values ($1, $2, $3, $4, coalesce($5::timestamptz, now()))', [escola?.escolaId ?? null, funcao, motivo, 'operador-teste', suspensaEm])
+      const retomarPelaTurmma = (escola: EscolaDoCaso, funcao: ChaveDeFuncao) =>
+        sql(
+          `update suspensao_pela_turmma set retomada_em = greatest(now(), suspensa_em), retomada_por = 'operador-teste'
+            where funcao = $1 and escola_id is not distinct from $2 and retomada_em is null`,
+          [funcao, escola?.escolaId ?? null],
+        )
+      // A linha "em todas" fica no banco compartilhado e alcançaria as outras suítes: cada caso a retoma, mesmo quando falha. O arquivo roda sozinho (`fileParallelism: false`).
+      afterEach(async () => {
+        await sql('delete from suspensao_pela_turmma where escola_id = any($1::uuid[]) or escola_id is null', [[a.escolaId, b.escolaId]])
+        await sql('delete from suspensao_de_funcao where escola_id = any($1::uuid[])', [[a.escolaId, b.escolaId]])
+      })
+      const estaSuspensaEm = (escola: Escola, funcao: ChaveDeFuncao) => noContextoDe(escola, () => new SuspensaoRepository(bancada.banco).estaSuspensa(funcao))
+
+      it('só a da coordenação: a de hoje segue valendo, e a outra função e a escola B continuam ativas', async () => {
+        await suspender(a, 'adaptacao')
+        expect(await estaSuspensaEm(a, 'adaptacao')).toBe(true)
+        expect(await estaSuspensaEm(a, 'correcao_de_objetiva')).toBe(false)
+        expect(await estaSuspensaEm(b, 'adaptacao')).toBe(false)
+      })
+
+      it('só a da Turmma na escola: lê a tabela nova, sem linha da coordenação, e a outra função e a escola B continuam ativas', async () => {
+        await suspenderPelaTurmma(a, 'adaptacao')
+        expect(await sql('select 1 from suspensao_de_funcao where escola_id = $1', [a.escolaId]).then((r) => r.rowCount)).toBe(0)
+        expect(await estaSuspensaEm(a, 'adaptacao')).toBe(true)
+        expect(await estaSuspensaEm(a, 'correcao_de_objetiva')).toBe(false)
+        expect(await estaSuspensaEm(b, 'adaptacao')).toBe(false)
+      })
+
+      it('só a da Turmma em todas: vale na escola do contexto, e a outra função segue ativa, sem linha própria em A nem em B', async () => {
+        await suspenderPelaTurmma(null, 'adaptacao')
+        expect(await sql('select 1 from suspensao_pela_turmma where escola_id is not null and escola_id = any($1::uuid[])', [[a.escolaId, b.escolaId]]).then((r) => r.rowCount)).toBe(0)
+        expect(await estaSuspensaEm(a, 'adaptacao')).toBe(true)
+        expect(await estaSuspensaEm(b, 'adaptacao')).toBe(true)
+        expect(await estaSuspensaEm(a, 'correcao_de_objetiva')).toBe(false)
+      })
+
+      it('nenhuma vigente: a retomada das três origens não conta, e a função volta a ficar ativa', async () => {
+        await suspender(a, 'adaptacao')
+        await suspenderPelaTurmma(a, 'adaptacao')
+        await suspenderPelaTurmma(null, 'adaptacao')
+        expect(await estaSuspensaEm(a, 'adaptacao')).toBe(true)
+        await retomar(a, 'adaptacao')
+        expect(await estaSuspensaEm(a, 'adaptacao')).toBe(true)
+        await retomarPelaTurmma(a, 'adaptacao')
+        expect(await estaSuspensaEm(a, 'adaptacao')).toBe(true)
+        await retomarPelaTurmma(null, 'adaptacao')
+        expect(await estaSuspensaEm(a, 'adaptacao')).toBe(false)
+        expect(await estaSuspensaEm(b, 'adaptacao')).toBe(false)
+      })
+
+      it('vigentes(): a da coordenação, a da Turmma em todas e a da Turmma na escola, numa consulta só, sem as de B e sem quem suspendeu', async () => {
+        await suspender(a, 'correcao_de_objetiva')
+        // A global entra primeiro no banco e é a mais nova: a ordem do resultado é a da data, não a de chegada.
+        await suspenderPelaTurmma(null, 'adaptacao', 'troca_de_modelo_ou_prompt', '2026-12-02T10:00:00Z')
+        await suspenderPelaTurmma(a, 'adaptacao', 'erro_recorrente', '2026-12-01T10:00:00Z')
+        // As de B, de qualquer origem, e uma retomada de A: nenhuma entra.
+        await suspender(b, 'tutor_com_o_aluno')
+        await suspenderPelaTurmma(b, 'resumo_e_alerta')
+        await suspenderPelaTurmma(a, 'resumo_e_alerta')
+        await retomarPelaTurmma(a, 'resumo_e_alerta')
+        const consultas: string[] = []
+        const contado = drizzle({ client: bancada.pool, casing: 'snake_case', logger: { logQuery: (texto) => consultas.push(texto) } }) as unknown as Database
+        const vigentes = await noContextoDe(a, () => new SuspensaoRepository(contado).vigentes())
+        expect(consultas).toHaveLength(1)
+        expect(vigentes).toEqual([
+          { origem: 'turmma', funcao: 'adaptacao', suspensaEm: new Date('2026-12-01T10:00:00Z'), motivo: 'erro_recorrente', emTodas: false },
+          { origem: 'turmma', funcao: 'adaptacao', suspensaEm: new Date('2026-12-02T10:00:00Z'), motivo: 'troca_de_modelo_ou_prompt', emTodas: true },
+          { origem: 'coordenacao', funcao: 'correcao_de_objetiva', suspensaEm: expect.any(Date), motivo: null },
+        ])
+        for (const suspensao of vigentes) expect(Object.keys(suspensao)).not.toContain('suspensaPor')
+        // O contexto de B vê a global, as dele, e nenhuma de A.
+        const deB = await noContextoDe(b, () => new SuspensaoRepository(bancada.banco).vigentes())
+        expect(deB.map((suspensao) => `${suspensao.origem}:${suspensao.funcao}`)).toEqual(['turmma:adaptacao', 'turmma:resumo_e_alerta', 'coordenacao:tutor_com_o_aluno'])
+      })
+
+      it('sem escola no contexto, lança antes de ler, com uma global vigente: nem `estaSuspensa` nem `vigentes()` respondem', async () => {
+        await suspenderPelaTurmma(null, 'adaptacao')
+        const suspensao = new SuspensaoRepository(bancada.banco)
+        await expect(suspensao.estaSuspensa('adaptacao')).rejects.toThrow('consulta com escopo sem escola no contexto')
+        await expect(suspensao.vigentes()).rejects.toThrow('consulta com escopo sem escola no contexto')
+        await expect(runInContext({ requisicaoId: randomUUID(), rotinaDoSistema: true }, () => suspensao.vigentes())).rejects.toThrow('consulta com escopo sem escola no contexto')
+      })
     })
 
     it('função suspensa recusa antes de gravar: nenhuma execução, nenhum consumo, e o que o pacote gravaria não é gravado', async () => {

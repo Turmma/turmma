@@ -56,6 +56,8 @@ interface Quem {
   readonly vinculos?: FakeResponse
   readonly time?: FakeResponse
   readonly mensagens?: FakeResponse
+  /** Como a execução termina. Sem ela, fica no ar, sem terminar. */
+  readonly execucao?: FakeResponse
 }
 
 function instalar(rede: FakeNetwork, quem: Quem = {}): void {
@@ -67,7 +69,7 @@ function instalar(rede: FakeNetwork, quem: Quem = {}): void {
   // O pedido ao Assistente e a geração: a execução fica no ar, sem terminar.
   rede.responderPor('/v1/assistente/mensagens', quem.mensagens ?? { status: 202, corpo: { execucaoId: id(950) } })
   rede.responderPor('/v1/ferramentas/atividade_objetiva/gerar', { status: 202, corpo: { execucaoId: id(951) } })
-  rede.responderPor(/^\/v1\/execucoes\//, () => new Promise<FakeResponse>(() => undefined))
+  rede.responderPor(/^\/v1\/execucoes\//, quem.execucao ?? (() => new Promise<FakeResponse>(() => undefined)))
 }
 
 const conversaCom = (mensagens: readonly unknown[]): FakeResponse => ({ status: 200, corpo: { mensagens } })
@@ -151,6 +153,43 @@ describe('os estados da conversa', () => {
     expect(await within(await screen.findByRole('log', { name: 'Conversa com o Assistente de ensino' })).findByText(PEDIDO_DELA)).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(leituras).toBe(2)
+  })
+
+  it('o pedido cortado no limite da execução: a mensagem do catálogo dentro da conversa, sem o código nem "Tentar de novo"; a falha que passa sozinha segue com o aviso da fila (agentes, 11.0)', async () => {
+    const execucao = (codigo: string): FakeResponse => ({ status: 200, corpo: { id: id(950), tarefa: 'propor_ferramenta', estado: 'falhou', resultado: null, erro: codigo } })
+    const pedir = async (codigo: string) => {
+      const rede = fakeNetwork()
+      instalar(rede, { execucao: execucao(codigo) })
+      montar()
+      const usuario = userEvent.setup()
+      await usuario.type(await caixa(), 'me dá critérios pra uma questão sobre a queda livre')
+      await usuario.click(within(barra()).getByRole('button', { name: 'Enviar' }))
+      return usuario
+    }
+    await pedir('LIMITE_DA_EXECUCAO')
+    const falha = await waitFor(() => {
+      const achado = document.querySelector<HTMLElement>('[data-falha-do-pedido]')
+      expect(achado).not.toBeNull()
+      return achado as HTMLElement
+    })
+    expect(conversa().contains(falha)).toBe(true)
+    expect(falha.getAttribute('role')).toBe('alert')
+    expect(falha.textContent).toBe('Não deu para terminar este pedido. Tente de novo, com um pedido menor.')
+    expect(falha.textContent).toBe(MENSAGENS_DE_ERRO.LIMITE_DA_EXECUCAO)
+    // Sem código, sem gritar e sem culpar: nenhuma palavra em caixa alta com sublinhado, nenhum ponto de exclamação.
+    expect(falha.textContent).not.toMatch(/[A-Z]{3,}_/)
+    expect(falha.textContent).not.toContain('!')
+    expect(document.body.textContent).not.toContain('LIMITE_DA_EXECUCAO')
+    expect(document.querySelector('[data-aviso-fila]')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull()
+    // O pedido cortado continua na conversa, e a caixa fica livre para um pedido menor.
+    expect(within(conversa()).getByText('me dá critérios pra uma questão sobre a queda livre')).toBeTruthy()
+    cleanup()
+
+    await pedir('IA_INDISPONIVEL')
+    await waitFor(() => expect(document.querySelector('[data-aviso-fila="falha"]')).not.toBeNull())
+    expect(document.querySelector('[data-falha-do-pedido]')).toBeNull()
+    expect(document.body.textContent).not.toContain(MENSAGENS_DE_ERRO.LIMITE_DA_EXECUCAO)
   })
 
   it('vazio: "Nenhuma conversa ainda" convida a pedir, e a caixa já está lá com a frase embaixo', async () => {

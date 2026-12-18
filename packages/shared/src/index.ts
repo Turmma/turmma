@@ -334,6 +334,28 @@ export type {
 } from './estrutura/vinculo.js'
 export { euDoOperadorResponseSchema, FORMATO_OPERADOR } from './operacao/eu.js'
 export {
+  MOTIVOS_DA_TURMMA,
+  NOME_DO_MOTIVO_DA_TURMMA,
+  funcaoDaEscolaNaOperacaoResponseSchema,
+  funcaoDaEscolaNaOperacaoSchema,
+  funcaoDaOperacaoResponseSchema,
+  funcaoDaOperacaoSchema,
+  funcoesDaEscolaNaOperacaoResponseSchema,
+  funcoesDaOperacaoResponseSchema,
+  suspenderPelaTurmmaRequestSchema,
+  suspensaoDaCoordenacaoNaOperacaoSchema,
+  suspensaoDaTurmmaSchema,
+} from './operacao/funcoes.js'
+export type {
+  FuncaoDaEscolaNaOperacao,
+  FuncaoDaOperacao,
+  FuncoesDaEscolaNaOperacaoResponse,
+  FuncoesDaOperacaoResponse,
+  MotivoDaTurmma,
+  SuspenderPelaTurmmaRequest,
+  SuspensaoDaTurmma,
+} from './operacao/funcoes.js'
+export {
   emailConvidadoSchema,
   idDoPedidoSchema,
   nomeDigitadoSchema,
@@ -350,6 +372,7 @@ export {
   painelQuerySchema,
   escolaDoPainelSchema,
   usoDaEscolaDoPainelSchema,
+  paradasNoLimiteDoPainelSchema,
   usoDoPeriodoDoPainelSchema,
   usoDoPainelQuerySchema,
   usoDeIaDoPeriodoDoPainelSchema,
@@ -395,6 +418,7 @@ export type {
   RedesDoPainelResponse,
   UsoDoPainelResponse,
   UsoDaEscolaDoPainel,
+  ParadasNoLimiteDoPainel,
   UsoDoPeriodoDoPainel,
   UsoDoPainelQuery,
   OrdemDoUso,
@@ -1193,7 +1217,7 @@ export type {
   MemoriaDoTutorResponse,
   TipoDeMensagemDoTutor,
 } from './tutor/tutor.js'
-export { PASSAGEIROS } from './tutor/passageiros.js'
+export { PASSAGEIROS, SEM_RESPOSTA_DO_TUTOR } from './tutor/passageiros.js'
 export {
   usoDoTutorQuerySchema,
   referenciaDaUltimaTrocaSchema,
@@ -1220,6 +1244,7 @@ export {
   funcoesDaGovernancaResponseSchema,
   resumoDaGovernancaResponseSchema,
   suspensaoVigenteSchema,
+  suspensaoPelaTurmmaNaGovernancaSchema,
   MOTIVOS_DE_SUSPENSAO,
   NOME_DO_MOTIVO_DE_SUSPENSAO,
 } from './governanca/governanca.js'
@@ -1231,6 +1256,7 @@ export type {
   FuncaoDaGovernanca,
   ItemDaGovernanca,
   MotivoDeSuspensao,
+  SuspensaoPelaTurmmaNaGovernanca,
   SuspenderFuncaoRequest,
   ConsumoResponse,
   FuncaoDaGovernancaResponse,

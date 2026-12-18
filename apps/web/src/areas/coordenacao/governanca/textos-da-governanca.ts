@@ -1,7 +1,7 @@
 import {
   AGENTES,
   type Agente,
-  type ErrorCode,
+  ErrorCode,
   FUNCOES,
   MENSAGENS_DE_ERRO,
   nomeDaSerie,
@@ -166,29 +166,16 @@ export function fraseDoAlerta(alerta: AlertaDoAnalista): string | null {
 /** O que acompanha todo alerta: é hipótese, e quem conclui é a escola. */
 export const AVISO_DE_HIPOTESE = 'É uma hipótese a conferir, não uma conclusão: quem conclui é a escola, com os professores.'
 
-/** O que vale para toda suspensão (decisão 14 do MVP; D60): recusa pedido novo e não apaga nada. */
-const O_RESTO_CONTINUA_E_NADA_SE_APAGA = 'As outras funções continuam. O que ela já produziu não é apagado'
-
-const EFEITO_COMUM_DA_SUSPENSAO = `${O_RESTO_CONTINUA_E_NADA_SE_APAGA}, e o que está esperando o professor continua podendo ser aprovado ou rejeitado por ele.`
-
-/** A exceção da decisão 14: a correção que espera o professor não se aprova com a função suspensa (AIA da correção, 1.7 e 6.5). */
-const EFEITO_DA_SUSPENSAO_NO_LOTE = `${O_RESTO_CONTINUA_E_NADA_SE_APAGA}, e o que já foi aprovado continua valendo. A correção que está esperando o professor não pode ser aprovada enquanto durar a suspensão: só rejeitada.`
-
-/**
- * O que a confirmação de suspender diz que acontece, **por função**: cada uma para de um jeito, e duas coisas nunca param
- * (o encaminhamento de assunto delicado do Tutor e o aviso de que um aluno precisa de um adulto; D36).
- */
-export const EFEITO_DA_SUSPENSAO: Readonly<Record<ChaveDeFuncao, string>> = {
-  conversa_e_ferramentas: `O Assistente deixa de responder pedido novo dos professores e as ferramentas deixam de gerar. ${EFEITO_COMUM_DA_SUSPENSAO}`,
-  correcao_de_objetiva: `A atividade objetiva que o professor encerrar fica sem correção até a função voltar; as respostas dos alunos ficam guardadas, e encerrar de novo depois corrige. ${EFEITO_DA_SUSPENSAO_NO_LOTE}`,
-  adaptacao: `O professor deixa de conseguir pedir versão adaptada nova. ${EFEITO_COMUM_DA_SUSPENSAO}`,
-  classificacao_do_material: `O material novo deixa de ser classificado pela BNCC à noite e o pedido de classificar de novo é recusado. A geração de atividades e a cobertura do currículo passam a valer só pelas habilidades que a coordenação corrigiu. ${EFEITO_COMUM_DA_SUSPENSAO}`,
-  tutor_com_o_aluno: `O Tutor deixa de responder dúvida nova dos alunos. Quem escrever sobre um assunto pessoal delicado continua recebendo a mensagem de encaminhamento, e o professor continua sendo avisado. ${EFEITO_COMUM_DA_SUSPENSAO}`,
-  sinais_para_o_professor: `Param os avisos de aprendizagem (quem travou, quem pediu a resposta pronta, a dúvida repetida). O aviso de que um aluno precisa de um adulto continua chegando ao professor, e o uso do Tutor por turma continua visível a ele. ${EFEITO_COMUM_DA_SUSPENSAO}`,
-  resumo_e_alerta: `O Analista deixa de gerar resumo novo; o último gerado continua na tela. ${EFEITO_COMUM_DA_SUSPENSAO}`,
-}
+export { EFEITO_DA_SUSPENSAO } from '../../../efeito-da-suspensao'
 
 export const AVISO_DA_SUSPENSAO = 'A suspensão fica na auditoria da escola, com quem suspendeu e quando.'
+
+/**
+ * O que a escola lê junto da suspensão da Turmma: quem retoma é a Turmma, e a coordenação não tem botão para isso (agentes, RF11).
+ * Nada manda aviso à escola na retomada (o canal está a definir: `docs/runbook.md`, "Como avisar as escolas"), e por isso a frase não promete
+ * aviso: diz só o que o sistema faz, que é tirar o selo desta página ("este selo", e não "este aviso", que se leria como aviso à escola).
+ */
+export const SO_A_TURMMA_RETOMA = 'Só a Turmma retoma esta suspensão, e este selo sai desta página quando ela retomar.'
 
 /** O que a Governança diz sobre o que chega ao aluno: só o Tutor responde sem aprovação prévia, e com o professor acompanhando (D47). */
 export const O_QUE_CHEGA_AO_ALUNO =
@@ -207,11 +194,19 @@ export const AVISO_DO_NOMINAL = 'Esta abertura fica na auditoria da escola, com 
 
 export const EFEITO_DO_NOMINAL = 'A resposta mostra os professores da turma pelo nome e o acerto por habilidade dela. Não mostra aluno, e não serve para avaliar nem comparar professores.'
 
-/** Como a falha de "Gerar resumo" aparece: a que passa sozinha oferece tentar de novo; as outras dizem o que fazer. */
+/** O que o Analista diz quando a execução parou no limite (agentes, 11.0): sem código, e sem o "pedido menor" do catálogo, porque "Gerar resumo" não tem pedido que se encurte. */
+export const TEXTO_DO_LIMITE_DO_RESUMO = 'Não deu para gerar o resumo agora. Tente de novo em instantes.'
+
+/**
+ * Como a falha de "Gerar resumo" aparece: a que passa sozinha oferece tentar de novo, com o aviso de sempre (`texto` vazio); o corte do
+ * limite oferece tentar de novo com o texto próprio dele; as outras dizem o que fazer. "Tentar de novo" é pedido novo, de chave nova.
+ */
 export function falhaDoResumo(erro: ErrorCode): { readonly repetivel: boolean; readonly texto: string } {
+  if (erro === ErrorCode.LIMITE_DA_EXECUCAO) return { repetivel: true, texto: TEXTO_DO_LIMITE_DO_RESUMO }
   const aparencia = aparenciaDaFalha(erro)
   if (aparencia === 'fila') return { repetivel: true, texto: '' }
-  if (aparencia === 'suspensa') return { repetivel: false, texto: 'A função "Resumo e alerta" está suspensa nesta escola. Para gerar um resumo novo, retome a função em Agentes.' }
+  // A suspensão pode ser da escola ou da Turmma, e a que a coordenação não retoma não pode ser prometida como retomável: quem retoma cada uma está em Agentes (agentes, 5.3).
+  if (aparencia === 'suspensa') return { repetivel: false, texto: `A função "Resumo e alerta" está suspensa nesta escola, e por isso não dá para gerar um resumo novo agora. Em Agentes, a escola vê se a suspensão é dela, que pode retomá-la, ou da Turmma, que é quem a retoma.` }
   if (aparencia === 'limite') return { repetivel: false, texto: 'Foram muitos pedidos em pouco tempo. Espere um minuto e peça de novo.' }
   return { repetivel: false, texto: MENSAGENS_DE_ERRO[erro] }
 }

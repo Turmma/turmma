@@ -20,8 +20,9 @@ async function criado(resposta: Promise<RespostaHttp>, status = 201): Promise<st
 }
 
 /** Monta a escola pela API, como a coordenação faria (8.0). */
-export async function montarEscolaComTurma(api: TestApi, bancada: SessaoFixtures): Promise<EscolaComTurma> {
-  const coordenacao = await bancada.escolaComSessao('coordenador')
+export async function montarEscolaComTurma(api: TestApi, bancada: SessaoFixtures, escolaExistente?: string): Promise<EscolaComTurma> {
+  // Sem `escolaExistente`, a escola nasce aqui; com ela (a que o painel da Operação criou), só ganha a coordenação e a estrutura.
+  const coordenacao = escolaExistente === undefined ? await bancada.escolaComSessao('coordenador') : await bancada.sessao(escolaExistente, 'coordenador')
   const post = (caminho: string, corpo?: unknown) => chamar(api.url, 'POST', caminho, coordenacao.token, corpo)
   const anoLetivoId = await criado(post('/v1/anos-letivos', { ano: 2026, inicio: '2026-02-01', fim: '2026-12-15' }))
   await criado(post(`/v1/anos-letivos/${anoLetivoId}/abrir`), 200)

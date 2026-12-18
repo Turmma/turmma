@@ -158,9 +158,20 @@ describe('área da operação: as cercas entre a operação e a escola (tarefa 4
   describe('C46: nenhuma credencial de escola alcança rota da operação com sessão', () => {
     it('sessão de coordenador, professor e aluno, desafio, cookie de escola e nenhuma credencial: toda rota @RotaDeOperacao responde igual a rota inexistente', async () => {
       const daOperacaoComSessao = rotas.filter((rota) => rota.marcador === 'rota')
-      // I3 (A0b): a varredura enxerga exatamente o `/eu` e as dez rotas do painel, com o corpo que for: a guarda responde
+      // I3 (A0b): a varredura enxerga exatamente o `/eu` e as dezessete rotas do painel, com o corpo que for: a guarda responde
       // antes dele.
       expect(daOperacaoComSessao.map((rota) => `${rota.verbo} ${rota.caminho}`).toSorted()).toEqual(ROTAS_COM_SESSAO_DE_OPERADOR)
+      // As três de `…/escolas/:id/funcoes` (agentes, 3.0) e as três de `/funcoes`, em todas as escolas (agentes, 4.0), estão na varredura: a escola e a Operação sem segundo fator recebem delas a resposta da rota que não existe.
+      expect(daOperacaoComSessao.map((rota) => `${rota.verbo} ${rota.caminho}`)).toEqual(
+        expect.arrayContaining([
+          'GET /v1/operacao/escolas/:id/funcoes',
+          'POST /v1/operacao/escolas/:id/funcoes/:chave/suspender',
+          'POST /v1/operacao/escolas/:id/funcoes/:chave/retomar',
+          'GET /v1/operacao/funcoes',
+          'POST /v1/operacao/funcoes/:chave/suspender',
+          'POST /v1/operacao/funcoes/:chave/retomar',
+        ]),
+      )
       expect(daOperacaoComSessao.every(daOperacao)).toBe(true)
 
       const escolaId = await escolas.escola()

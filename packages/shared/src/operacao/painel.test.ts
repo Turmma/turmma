@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { TAREFAS_DE_IA } from '../time/execucao.js'
 import {
   centavosParaMicros,
   ESCOLAS_POR_PAGINA,
@@ -126,7 +127,8 @@ describe('contratos do painel da operação (Tech Spec da A0b, seção 4)', () =
     const periodo = { requisicoes: 10, jobs: 2, bytesStorage: 1_048_576 }
     const consumo = { execucoes: 3, chamadas: 5, tokens: 1200, custoMicros: 45_000, chamadasPeloProvedorDeReserva: 1 }
     const ia = { hoje: consumo, mes: consumo, alunosAtivos: 100, valorPorAlunoMicros: 5_000_000, origemDoValor: 'escola', porcentagem: 20, situacao: 'definido' }
-    const item = { id: V7, nome: 'Colégio Sintético', rede: { id: REDE, nome: 'Rede Sintética' }, orcamento: SEM_ORCAMENTO, dia: periodo, mes: periodo, ia }
+    const noLimite = { hoje: 1, mes: 2, porTarefa: [{ tarefa: 'turno_do_tutor', hoje: 1, mes: 2 }] }
+    const item = { id: V7, nome: 'Colégio Sintético', rede: { id: REDE, nome: 'Rede Sintética' }, orcamento: SEM_ORCAMENTO, dia: periodo, mes: periodo, ia, noLimite }
     const resposta = { itens: [item], pagina: 1, total: 1, dia: '2026-09-23', mes: '2026-09' }
     const comIa = (mudanca: object) => ({ ...resposta, itens: [{ ...resposta.itens[0], ia: { ...ia, ...mudanca } }] })
     expect(usoDoPainelResponseSchema.safeParse(resposta).success).toBe(true)
@@ -146,6 +148,22 @@ describe('contratos do painel da operação (Tech Spec da A0b, seção 4)', () =
     for (const porcentagem of [-1, 1.5, '20']) expect(usoDoPainelResponseSchema.safeParse(comIa({ porcentagem })).success, String(porcentagem)).toBe(false)
     expect(usoDoPainelResponseSchema.safeParse(comIa({ hoje: { ...consumo, custoMicros: -1 } })).success).toBe(false)
     expect(usoDoPainelResponseSchema.safeParse({ ...resposta, itens: [{ ...resposta.itens[0], dia: { ...periodo, custo: 1 } }] }).success).toBe(false)
+    // As paradas no limite (agentes, 10.0) são obrigatórias e estritas: só número e o nome de uma tarefa do catálogo, nunca a execução nem a pessoa.
+    const comNoLimite = (mudanca: unknown) => ({ ...resposta, itens: [{ ...item, noLimite: mudanca }] })
+    expect(usoDoPainelResponseSchema.safeParse(comNoLimite({ hoje: 0, mes: 0, porTarefa: [] })).success).toBe(true)
+    const umaTarefa = noLimite.porTarefa[0]
+    for (const recusado of [
+      undefined,
+      { hoje: 1, mes: 2 },
+      { ...noLimite, execucaoId: V4 },
+      { ...noLimite, mes: -1 },
+      { ...noLimite, hoje: 1.5 },
+      { ...noLimite, porTarefa: [{ ...umaTarefa, solicitadaPor: V4 }] },
+      { ...noLimite, porTarefa: [{ ...umaTarefa, tarefa: 'corrigir_redacao' }] },
+      { ...noLimite, porTarefa: Array.from({ length: TAREFAS_DE_IA.length + 1 }, () => umaTarefa) },
+    ]) {
+      expect(usoDoPainelResponseSchema.safeParse(comNoLimite(recusado)).success, JSON.stringify(recusado)).toBe(false)
+    }
     for (const dia of ['2026-02-30', '23/09/2026', '2026-9-23']) expect(usoDoPainelResponseSchema.safeParse({ ...resposta, dia }).success, dia).toBe(false)
     for (const mes of ['2026-13', '2026-9', '2026-09-01']) expect(usoDoPainelResponseSchema.safeParse({ ...resposta, mes }).success, mes).toBe(false)
   })

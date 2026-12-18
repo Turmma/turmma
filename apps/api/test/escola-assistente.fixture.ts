@@ -51,8 +51,8 @@ export async function enviarMaterialDeDemonstracao(api: TestApi, escola: EscolaC
   return resposta.corpo['id'] as string
 }
 
-export async function montarEscolaComAssistente(api: TestApi, bancada: SessaoFixtures): Promise<EscolaComAssistente> {
-  const escola = await montarEscolaComTurma(api, bancada)
+export async function montarEscolaComAssistente(api: TestApi, bancada: SessaoFixtures, escolaExistente?: string): Promise<EscolaComAssistente> {
+  const escola = await montarEscolaComTurma(api, bancada, escolaExistente)
   const { escolaId } = escola.coordenacao
   const [professora, colega, deFisica] = await bancada.sessoes(escolaId, { papel: 'professor', quantidade: 3 })
   const aluno = await bancada.sessao(escolaId, 'aluno')

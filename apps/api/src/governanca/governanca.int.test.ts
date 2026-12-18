@@ -1,6 +1,6 @@
 import { CHAVES_DE_FUNCAO, consumoResponseSchema, parteDosTokens, funcaoDaGovernancaResponseSchema, funcoesDaGovernancaResponseSchema, resumoDaGovernancaResponseSchema, FUNCOES, TROCAS_POR_MES_PADRAO_DO_TUTOR, type ChaveDeFuncao } from '@educa/shared'
 import { randomUUID } from 'node:crypto'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
 import { chamar, type TestApi, type RespostaHttp } from '../../test/test-api.js'
 import { FilaDeIa } from '../../test/fila-de-ia.fixture.js'
@@ -330,7 +330,7 @@ describe('governança de IA da coordenação', () => {
       expect(funcoes.map((funcao) => funcao.chave)).toEqual(CHAVES_DE_FUNCAO)
       for (const funcao of funcoes) {
         const { nome, autonomia, altoRisco, fazSozinha, esperaAprovacao } = FUNCOES[funcao.chave]
-        expect(funcao).toEqual({ chave: funcao.chave, nome, autonomia, altoRisco, fazSozinha, esperaAprovacao, suspensa: false, suspensao: null })
+        expect(funcao).toEqual({ chave: funcao.chave, nome, autonomia, altoRisco, fazSozinha, esperaAprovacao, suspensa: false, suspensao: null, suspensaoPelaTurmma: [] })
       }
     })
 
@@ -356,7 +356,98 @@ describe('governança de IA da coordenação', () => {
         esperaAprovacao: 'Nada chega ao aluno pela classificação: a habilidade de cada questão só vale quando o professor confere e aplica a atividade.',
         suspensa: false,
         suspensao: null,
+        suspensaoPelaTurmma: [],
       })
+    })
+  })
+
+  describe('a suspensão pela Turmma na Governança (agentes, 5.0; RF10, RF11)', () => {
+    /** A Turmma suspende (`null` é "em todas as escolas"), com a data dita, e o caso apaga a linha no fim, mesmo falhando: a de "em todas" alcançaria as outras suítes do banco compartilhado. */
+    async function turmmaSuspende(escolaId: string | null, funcao: ChaveDeFuncao, suspensaEm = 'now()', motivo = 'incidente'): Promise<void> {
+      onTestFinished(async () => {
+        await sql('delete from suspensao_pela_turmma where funcao = $1 and (escola_id = any($2::uuid[]) or escola_id is null)', [funcao, [a.escolaId, b.escolaId, c.escolaId]])
+      })
+      await sql(`insert into suspensao_pela_turmma (escola_id, funcao, motivo, suspensa_por, suspensa_em) values ($1, $2, $3, 'operador-teste', ${suspensaEm}::timestamptz)`, [escolaId, funcao, motivo])
+    }
+    /** Uma escola só deste bloco para quando a coordenação também suspende: as suspensões e as auditorias de A e de B são contadas pelos casos de baixo, e esta não entra na conta deles. */
+    let c: EscolaComAssistente
+    beforeAll(async () => {
+      c = await montarEscolaComAssistente(api, bancada)
+    })
+    const lerFuncoes = async (escola: EscolaComAssistente) => (await get(escola.coordenacao, '/v1/governanca/funcoes')).corpo
+    const SO_O_APELIDO = /operador-teste|suspensaPor|suspensa_por/
+
+    it('só a da coordenação: `suspensaoPelaTurmma` é vazio', async () => {
+      await suspender(c, 'resumo_e_alerta')
+      try {
+        expect(await funcaoDe(c, 'resumo_e_alerta')).toMatchObject({ suspensa: true, suspensao: { motivo: null }, suspensaoPelaTurmma: [] })
+      } finally {
+        await retomar(c, 'resumo_e_alerta')
+      }
+    })
+
+    it('só a da Turmma na escola: um item, `emTodas: false`, com a data e o motivo; `suspensa` é verdadeiro, `suspensao` é nulo, e a coordenação não a retoma', async () => {
+      await turmmaSuspende(a.escolaId, 'tutor_com_o_aluno', "'2026-10-05T13:00:00Z'", 'revisao_da_aia')
+      expect(await funcaoDe(a, 'tutor_com_o_aluno')).toMatchObject({ suspensa: true, suspensao: null, suspensaoPelaTurmma: [{ suspensaEm: '2026-10-05T13:00:00.000Z', motivo: 'revisao_da_aia', emTodas: false }] })
+      expect(erro(await retomar(a, 'tutor_com_o_aluno'))).toEqual(NAO_ENCONTRADO)
+      expect((await funcaoDe(a, 'tutor_com_o_aluno')).suspensaoPelaTurmma).toHaveLength(1)
+      // A função vizinha, do mesmo agente e de outro, segue sem a suspensão: ela é da função, e não da escola inteira.
+      expect(await funcaoDe(a, 'sinais_para_o_professor')).toMatchObject({ suspensa: false, suspensao: null, suspensaoPelaTurmma: [] })
+      expect(await funcaoDe(a, 'adaptacao')).toMatchObject({ suspensa: false, suspensao: null, suspensaoPelaTurmma: [] })
+    })
+
+    it('só a em todas as escolas: um item, `emTodas: true`, e as duas escolas a leem', async () => {
+      await turmmaSuspende(null, 'sinais_para_o_professor')
+      for (const escola of [a, b]) {
+        const funcao = await funcaoDe(escola, 'sinais_para_o_professor')
+        expect({ suspensa: funcao.suspensa, suspensao: funcao.suspensao, daTurmma: funcao.suspensaoPelaTurmma.map(({ motivo, emTodas }) => ({ motivo, emTodas })) }).toEqual({ suspensa: true, suspensao: null, daTurmma: [{ motivo: 'incidente', emTodas: true }] })
+      }
+    })
+
+    it('as duas da Turmma (em todas e na escola): dois itens, na ordem em que foram feitas', async () => {
+      // A "em todas" entra primeiro e com a data mais nova, e a da escola entra depois e com a mais antiga: a ordem por data, a de inserção e "em todas primeiro" dão três respostas diferentes.
+      await turmmaSuspende(null, 'conversa_e_ferramentas', "'2026-10-06T13:00:00Z'")
+      await turmmaSuspende(a.escolaId, 'conversa_e_ferramentas', "'2026-10-05T13:00:00Z'", 'a_pedido_da_escola')
+      expect((await funcaoDe(a, 'conversa_e_ferramentas')).suspensaoPelaTurmma).toEqual([
+        { suspensaEm: '2026-10-05T13:00:00.000Z', motivo: 'a_pedido_da_escola', emTodas: false },
+        { suspensaEm: '2026-10-06T13:00:00.000Z', motivo: 'incidente', emTodas: true },
+      ])
+    })
+
+    it('o apelido do operador não sai: a busca no JSON inteiro não o encontra, nem o nome do campo', async () => {
+      await turmmaSuspende(null, 'resumo_e_alerta')
+      await turmmaSuspende(a.escolaId, 'resumo_e_alerta')
+      const corpo = JSON.stringify(await lerFuncoes(a))
+      expect(corpo).toContain('"emTodas":true')
+      expect(corpo).not.toMatch(SO_O_APELIDO)
+    })
+
+    it('a Turmma suspende só em B: a Governança de A não a mostra, na mesma função', async () => {
+      await turmmaSuspende(b.escolaId, 'adaptacao')
+      expect(await funcaoDe(b, 'adaptacao')).toMatchObject({ suspensa: true, suspensaoPelaTurmma: [{ emTodas: false }] })
+      expect(await funcaoDe(a, 'adaptacao')).toMatchObject({ suspensa: false, suspensao: null, suspensaoPelaTurmma: [] })
+    })
+
+    it('a Turmma retoma: o selo some e a função volta a funcionar na Governança da escola', async () => {
+      await turmmaSuspende(c.escolaId, 'tutor_com_o_aluno')
+      expect(await funcaoDe(c, 'tutor_com_o_aluno')).toMatchObject({ suspensa: true, suspensao: null, suspensaoPelaTurmma: [{ motivo: 'incidente', emTodas: false }] })
+      await sql("update suspensao_pela_turmma set retomada_em = greatest(now(), suspensa_em), retomada_por = 'operador-teste' where escola_id = $1 and funcao = 'tutor_com_o_aluno'", [c.escolaId])
+      expect(await funcaoDe(c, 'tutor_com_o_aluno')).toMatchObject({ suspensa: false, suspensao: null, suspensaoPelaTurmma: [] })
+    })
+
+    it('suspender e retomar pela coordenação, com a da Turmma vigente: as respostas trazem a da Turmma, e a retomada deixa a função suspensa', async () => {
+      await turmmaSuspende(c.escolaId, 'resumo_e_alerta')
+      const suspensa = await suspender(c, 'resumo_e_alerta', { motivo: 'incidente' })
+      try {
+        expect(funcaoDaGovernancaResponseSchema.parse(suspensa.corpo)).toMatchObject({ suspensa: true, suspensao: { motivo: 'incidente' }, suspensaoPelaTurmma: [{ motivo: 'incidente', emTodas: false }] })
+        expect(JSON.stringify(suspensa.corpo)).not.toMatch(SO_O_APELIDO)
+      } finally {
+        const retomada = await retomar(c, 'resumo_e_alerta')
+        expect(funcaoDaGovernancaResponseSchema.parse(retomada.corpo)).toMatchObject({ suspensa: true, suspensao: null, suspensaoPelaTurmma: [{ motivo: 'incidente', emTodas: false }] })
+        expect(JSON.stringify(retomada.corpo)).not.toMatch(SO_O_APELIDO)
+      }
+      // A Turmma segue suspendendo depois de a coordenação retomar a dela.
+      expect(await funcaoDe(c, 'resumo_e_alerta')).toMatchObject({ suspensa: true, suspensaoPelaTurmma: [{ emTodas: false }] })
     })
   })
 
@@ -407,6 +498,48 @@ describe('governança de IA da coordenação', () => {
       } finally {
         await retomar(b, 'adaptacao')
       }
+    })
+
+    describe('a suspensão da Turmma, lida pela porta (agentes, 2.0)', () => {
+      /** A Turmma suspende uma função na escola ou em todas (`escola_id` nulo). A linha "em todas" fica no banco compartilhado e alcançaria as outras suítes: sai quando o caso termina, mesmo falhando. */
+      const suspenderPelaTurmma = async (escolaId: string | null, chave: ChaveDeFuncao) => {
+        onTestFinished(async () => { await sql('delete from suspensao_pela_turmma where funcao = $1 and (escola_id = any($2::uuid[]) or escola_id is null)', [chave, [a.escolaId, b.escolaId]]) })
+        await sql("insert into suspensao_pela_turmma (escola_id, funcao, motivo, suspensa_por) values ($1, $2, 'incidente', 'operador-teste')", [escolaId, chave])
+      }
+
+      it.each([
+        { origem: 'a Turmma só na escola', emTodas: false },
+        { origem: 'a Turmma em todas as escolas', emTodas: true },
+      ])('com só $origem: a função está suspensa, mas o campo `suspensao` fica nulo, sem nada para a coordenação retomar', async ({ emTodas }) => {
+        await suspenderPelaTurmma(emTodas ? null : a.escolaId, 'tutor_com_o_aluno')
+        expect(await sql('select 1 from suspensao_de_funcao where escola_id = $1 and funcao = $2 and retomada_em is null', [a.escolaId, 'tutor_com_o_aluno'])).toHaveLength(0)
+
+        expect(await funcaoDe(a, 'tutor_com_o_aluno')).toMatchObject({ chave: 'tutor_com_o_aluno', suspensa: true, suspensao: null })
+        // A coordenação não retoma o que a Turmma suspendeu: a rota responde como a de uma função que não está suspensa, e nada é auditado.
+        const retomadasAntes = (await auditorias(a, 'funcao.retomada')).length
+        expect(erro(await retomar(a, 'tutor_com_o_aluno'))).toEqual(NAO_ENCONTRADO)
+        expect(await auditorias(a, 'funcao.retomada')).toHaveLength(retomadasAntes)
+        expect(await funcaoDe(a, 'tutor_com_o_aluno')).toMatchObject({ suspensa: true, suspensao: null })
+        expect(await funcaoDe(a, 'conversa_e_ferramentas')).toMatchObject({ suspensa: false, suspensao: null })
+      })
+
+      it('com as duas, `suspensao` é só a da coordenação; ela a retoma e a da Turmma segue valendo, sem `suspensao`', async () => {
+        await suspenderPelaTurmma(null, 'tutor_com_o_aluno')
+        const suspensa = await suspender(a, 'tutor_com_o_aluno', { motivo: 'revisao_pedagogica' })
+        expect(funcaoDaGovernancaResponseSchema.parse(suspensa.corpo)).toMatchObject({ suspensa: true, suspensao: { motivo: 'revisao_pedagogica' } })
+        expect(await funcaoDe(a, 'tutor_com_o_aluno')).toMatchObject({ suspensa: true, suspensao: { motivo: 'revisao_pedagogica' } })
+
+        const retomada = await retomar(a, 'tutor_com_o_aluno')
+        expect(funcaoDaGovernancaResponseSchema.parse(retomada.corpo)).toMatchObject({ chave: 'tutor_com_o_aluno', suspensa: true, suspensao: null })
+        expect(await funcaoDe(a, 'tutor_com_o_aluno')).toMatchObject({ suspensa: true, suspensao: null })
+      })
+
+      it('a da Turmma só em B não alcança a Governança de A: A fica sem suspensão, e B a vê', async () => {
+        await suspenderPelaTurmma(b.escolaId, 'tutor_com_o_aluno')
+
+        expect(await funcaoDe(a, 'tutor_com_o_aluno')).toMatchObject({ suspensa: false, suspensao: null })
+        expect(await funcaoDe(b, 'tutor_com_o_aluno')).toMatchObject({ suspensa: true, suspensao: null })
+      })
     })
 
     it('retomar fecha a vigente com quem retomou e audita; sem suspensão vigente, responde como inexistente', async () => {

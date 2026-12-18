@@ -40,8 +40,9 @@ import { turma } from './turma.js'
  *   é o gabarito com que o lote foi corrigido, gravado em todo lote novo; nulo é o do artefato (lote de antes da F6d).
  *   **`substitui_id`** (só no lote) aponta o lote aprovado que este substitui, da mesma escola e da mesma aplicação (FK composta).
  * - **Suspender a função não mexe na entrega**: a suspensão recusa execução nova e não apaga o que foi produzido. A
- *   entrega pendente de função suspensa continua podendo ser aprovada ou rejeitada pelo professor, menos o lote de
- *   `correcao_de_objetiva`, que enquanto isso só se rejeita (AIA da correção, 1.7).
+ *   entrega pendente de função suspensa **só se rejeita**, a do lote de `correcao_de_objetiva` (AIA da correção, 1.7) e a
+ *   versão de `adaptacao` (AIA da adaptação, 1.7; agentes, RF14): aprovar responde `FUNCAO_SUSPENSA`. A aprovada antes
+ *   continua valendo, e retomada a função a pendente volta a se aprovar.
  * - `justificativa` é texto do professor sobre a saída da IA (`docs/lgpd.md`): nunca em log nem em auditoria.
  * - `unique (escola_id, id, atividade_aplicada_id)` é o alvo da correção e da validação, que só existem para lote.
  * - Índices pelo escopo (regra 80, item 8): `(escola_id, turma_id, estado, id)` para "Seu time", e

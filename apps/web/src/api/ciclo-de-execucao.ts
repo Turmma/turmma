@@ -108,7 +108,7 @@ export function chavesParaInvalidar(resultado: ResultadoDaExecucao): readonly (r
 /**
  * Como a falha aparece na tela, pelo código (regra 80, item 4: nunca erro cru):
  * - `fila`: passa sozinha, e a tela oferece "Tentar de novo" (`QueueAlert`);
- * - `suspensa`: a escola suspendeu a função. É aviso que explica, e não erro: pedir de novo não adianta;
+ * - `suspensa`: a função está suspensa na escola, pela coordenação ou pela Turmma. É aviso que explica, e não erro: pedir de novo não adianta;
  * - `limite`: a pessoa passou do número de pedidos de IA por minuto (429). Não é falha de ninguém: a tela diz com calma
  *   que é só esperar, e o pedido continua lá para ser repetido;
  * - `explicada`: algo precisa mudar antes (o tema, o orçamento da escola), e a mensagem do catálogo diz o quê.

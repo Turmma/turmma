@@ -13,7 +13,7 @@ import { ferramentaDoCatalogo } from './ferramentas'
 
 /**
  * "Ferramentas" da professora (telas do professor, 7.0; RF10, RF22): o catálogo por categoria da D74, só com as três
- * ferramentas que existem, o selo da função que a coordenação suspendeu e os dois avisos que não tiram cartão (a leitura do
+ * ferramentas que existem, o selo da função suspensa na escola e os dois avisos que não tiram cartão (a leitura do
  * time que falha, a professora sem turma confirmada). A rede é falsa e responde **por caminho**; a tela, o cliente de
  * consultas e o roteador são de verdade. As colunas da grade, o tamanho do cartão e do toque, o axe e o recomeço pela pessoa
  * seguinte precisam de navegador e são do e2e (`e2e/professor-ferramentas.spec.ts`).
@@ -55,7 +55,7 @@ const cartao = (ferramenta: string) => {
   if (achado === null) throw new Error(`sem cartão de ${ferramenta}`)
   return achado
 }
-const seloDe = (ferramenta: string) => within(cartao(ferramenta)).queryByText('Suspensa pela coordenação')
+const seloDe = (ferramenta: string) => within(cartao(ferramenta)).queryByText('Suspensa nesta escola')
 const avisoDeSuspensao = (funcao: ChaveDeFuncao) => document.querySelector(`[data-funcao-suspensa="${funcao}"]`)
 const chamadasA = (rede: FakeNetwork, caminho: string) => rede.chamadas.filter((chamada) => chamada.caminho.split('?')[0] === caminho)
 
@@ -121,7 +121,7 @@ describe('a função suspensa pela escola', () => {
     montar()
     await screen.findByRole('heading', { level: 2, name: 'Avaliar' })
     await waitFor(() => expect(chamadasA(rede, '/v1/time')).toHaveLength(1))
-    expect(screen.queryByText('Suspensa pela coordenação')).toBeNull()
+    expect(screen.queryByText('Suspensa nesta escola')).toBeNull()
     expect(document.querySelector('[data-funcao-suspensa]')).toBeNull()
   })
 
@@ -166,7 +166,7 @@ describe('a função suspensa pela escola', () => {
     await waitFor(() => expect(chamadasA(rede, '/v1/time')).toHaveLength(1))
 
     expect(screen.getAllByRole('link')).toHaveLength(4)
-    expect(screen.queryByText('Suspensa pela coordenação')).toBeNull()
+    expect(screen.queryByText('Suspensa nesta escola')).toBeNull()
     expect(screen.queryByText(/Não foi possível conferir/)).toBeNull()
   })
 
@@ -185,8 +185,10 @@ describe('a função suspensa pela escola', () => {
     const aviso = await screen.findByText('Não foi possível conferir se alguma ferramenta está suspensa')
 
     expect(aviso.closest('[data-aviso]')?.getAttribute('data-aviso')).toBe('atencao')
+    // O texto do aviso não diz quem suspende: a ferramenta pode estar suspensa pela coordenação ou pela Turmma (agentes, 7.0).
+    expect(aviso.closest('[data-aviso]')?.textContent).toContain('Os cartões continuam abertos. Se uma ferramenta estiver suspensa nesta escola, o Assistente avisa na hora de gerar.')
     expect(screen.getAllByRole('link')).toHaveLength(4)
-    expect(screen.queryByText('Suspensa pela coordenação')).toBeNull()
+    expect(screen.queryByText('Suspensa nesta escola')).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
 
     const botao = screen.getByRole('button', { name: 'Tentar de novo' }) as HTMLButtonElement

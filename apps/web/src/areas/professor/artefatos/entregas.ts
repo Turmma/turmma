@@ -68,15 +68,28 @@ export function falaDaEntrega(entrega: Pick<Entrega, 'tipo' | 'titulo' | 'discur
 }
 
 /**
- * O que a entrega pendente diz quando a escola suspendeu a função que a fez (D60): que a função está suspensa, e o que a
- * professora ainda pode decidir — suspender não decide nada por ela. A correção de objetiva só se rejeita enquanto durar a
- * suspensão (AIA da correção, 1.7); as outras continuam esperando a decisão dela. Sem data: o contrato não diz desde quando.
- * A entrega já decidida não diz nada: ela não espera mais ninguém.
+ * O que a entrega pendente da adaptação diz quando a função está suspensa (agentes, RF14; Tech Spec §9, "Professor"): que a função está suspensa **nesta escola**, e o que a
+ * professora ainda pode fazer, que é rejeitar. **Não diz quem suspendeu** (a coordenação ou a Turmma): a professora lê a mesma frase nas duas origens, e a
+ * segunda é nossa operação, que a escola não escolhe (RF10; a guarda da 7.0 confere os outros avisos).
+ */
+export const AVISO_DA_ADAPTACAO_SUSPENSA = 'Esta função está suspensa nesta escola: a versão adaptada só pode ser rejeitada.'
+
+/** O que a tela diz quando o servidor recusa a aprovação por a função ter sido suspensa **depois** de a tela abrir (`FUNCAO_SUSPENSA`): nada foi aprovado, e a frase do aviso do item. */
+export const AVISO_DA_APROVACAO_RECUSADA_POR_SUSPENSAO = `A função foi suspensa enquanto você decidia, e nada foi aprovado. ${AVISO_DA_ADAPTACAO_SUSPENSA}`
+
+/**
+ * O que a entrega pendente diz quando a função que a fez está suspensa (D60): que a função está suspensa, e o que a professora ainda pode decidir — suspender não decide
+ * nada por ela. A versão adaptada e a correção de objetiva só se rejeitam enquanto durar a suspensão (AIA da adaptação e da correção, 1.7). Sem data: o contrato não diz
+ * desde quando. A entrega já decidida não diz nada: ela não espera mais ninguém.
+ *
+ * Nenhum texto diz quem suspendeu (a coordenação ou a Turmma), e a guarda `suspensao-sem-autor` o confere. O último ramo (a função que nenhuma entrega
+ * de hoje tem) mantém "continua esperando a sua decisão", que para ela é verdade: só a adaptação e a correção têm regra de suspensão sobre a decisão.
  */
 export function avisoDaFuncaoSuspensa(entrega: Pick<Entrega, 'estado' | 'funcao'>, suspensa: boolean): string | undefined {
   if (!suspensa || entrega.estado !== 'pendente') return undefined
+  if (entrega.funcao === 'adaptacao') return AVISO_DA_ADAPTACAO_SUSPENSA
   const decisao = entrega.funcao === 'correcao_de_objetiva' ? 'Esta correção, por ora, só pode ser rejeitada.' : 'Esta entrega continua esperando a sua decisão.'
-  return `A coordenação suspendeu a função "${FUNCOES[entrega.funcao].nome}" nesta escola: o Assistente não prepara outra enquanto isso. ${decisao}`
+  return `A função "${FUNCOES[entrega.funcao].nome}" está suspensa nesta escola: o Assistente não prepara outra enquanto isso. ${decisao}`
 }
 
 /**
@@ -128,6 +141,14 @@ export function entregasDoFiltro(entregas: readonly Entrega[], filtro: FiltroDoT
  */
 export function decideAqui(entrega: Pick<Entrega, 'tipo' | 'estado'>): boolean {
   return entrega.tipo === 'versao_adaptada' && entrega.estado === 'pendente'
+}
+
+/**
+ * A professora vê **Aprovar** na entrega? Só se ela se decide aqui e a função dela não está suspensa (agentes, RF14): com a adaptação suspensa, só **Rejeitar** fica. Sem a
+ * resposta do time (carregando, ou a leitura falhou) a tela não afirma a suspensão e mostra Aprovar: quem recusa de verdade é o servidor, com `FUNCAO_SUSPENSA`.
+ */
+export function canAprovarAqui(entrega: Pick<Entrega, 'tipo' | 'estado'>, funcaoSuspensa: boolean): boolean {
+  return decideAqui(entrega) && !funcaoSuspensa
 }
 
 /** Os limites da justificativa de quem rejeita, os do contrato: o `Textarea` conta e o `problemaDoTexto` diz o que falta. */

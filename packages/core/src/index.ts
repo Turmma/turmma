@@ -331,6 +331,7 @@ export { folhaResposta, versaoDaProva } from './db/schema/prova-no-papel.js'
 export { gabaritoCorrigido } from './db/schema/gabarito-corrigido.js'
 export { contestacaoDeQuestao } from './db/schema/contestacao-de-questao.js'
 export { correcaoDiscursiva, respostaDiscursiva } from './db/schema/discursiva.js'
+export { suspensaoPelaTurmma } from './db/schema/suspensao-pela-turmma.js'
 export type { ModoDaAplicacao } from './db/schema/atividade-aplicada.js'
 export { contaExterna, PROVEDORES_EXTERNOS } from './db/schema/conta-externa.js'
 export type { ProvedorExterno } from './db/schema/conta-externa.js'
@@ -370,6 +371,8 @@ export type { DadosDaAuditoria } from './auditoria/auditoria-recorder.js'
 // Só leitura: a escrita em `auditoria` tem uma porta só, o AuditoriaRecorder (a tabela e o insert ficam fora do pacote).
 export { AuditoriaRepository, LIMITE_MAXIMO_DA_LISTAGEM, LIMITE_PADRAO_DA_LISTAGEM } from './auditoria/auditoria.repository.js'
 export type { DatabaseExecutor, RecusaDeMaterialContada, RegistroAuditado } from './auditoria/auditoria.repository.js'
+export { AUTOR_DA_TURMMA, autorParaAEscola } from './auditoria/autor-para-a-escola.js'
+export type { AutorDoRegistro, AutorParaAEscola } from './auditoria/autor-para-a-escola.js'
 // Camada de IA (regra 30): o domínio importa a porta, as tarefas e os erros; adaptador é detalhe daqui.
 export {
   ADAPTADORES_DE_IA,
@@ -393,8 +396,10 @@ export { chaveDoPreco, consumoEstimadoDaInterrompida, custoDaChamada, destinosDa
 export type { PrecoDoModelo, TabelaDePrecos, VigenciaDePreco, OrcamentoCode, OrcamentoQuery, ConsumoDeIa, DestinoDoAdaptador, DestinosConfigurados, OrcamentoDecision, InMemoryOrcamentoLimits, OrcamentoDeIa, RegistroDeConsumo } from './ia/consumo.js'
 export { exigirFuncaoAtiva, InMemorySuspensoes } from './ia/suspensao.js'
 export { SuspensaoRepository } from './ia/suspensao.repository.js'
-export type { SuspensaoDeFuncao } from './ia/suspensao.js'
+export type { SuspensaoDeFuncao, SuspensaoVigente } from './ia/suspensao.js'
 export { MEIO_ABRE_O_DISJUNTOR_EM_MS } from './ia/resilient-adapter.js'
+export { custoDoPasso, custoDoPiorCaminho, passoCabe, passosDoPiorCaminho, PRECO_TETO_POR_PERFIL, TAREFAS_SEM_MODELO_MENOR } from './ia/limite-da-execucao.js'
+export { SEM_GASTO_ANTERIOR, type GastoAnterior, type GastoDaExecucao, type LimiteDaExecucao } from './ia/gasto-da-execucao.js'
 export { adaptadorDaReserva, createLLMGateway, destinoDoAdaptador, ESPERA_MAXIMA_DA_VAGA_MS, MODELO_DA_REGRA_FIXA, MOTIVO_MODELO_MENOR_SEM_PRECO, MOTIVO_MODELO_SEM_PRECO, LLMGateway } from './ia/llm-gateway.js'
 export type { LLMGatewayDependencies, LLMGatewayPorts, LLMLogger } from './ia/llm-gateway.js'
 export { categoriasDasTarefas, categoriasEnviadasPelasTarefas, INTERVALO_DA_NOVA_CONFERENCIA_MS, motivosDaD62, SoberaniaNaSubida } from './ia/soberania.js'

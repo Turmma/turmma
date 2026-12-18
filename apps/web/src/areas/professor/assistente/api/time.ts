@@ -5,7 +5,7 @@ import { authedGet } from '../../../../api/sessao'
 
 /**
  * `GET /v1/time`: os três agentes, as funções de cada um, o que cada função faz sozinha e o que espera aprovação, em
- * português comum, e se a coordenação suspendeu a função na escola (D9, D32, D60). É a mesma resposta para o professor e
+ * português comum, e se a função está suspensa na escola, por qualquer origem (a coordenação ou a Turmma; D9, D32, D60). É a mesma resposta para o professor e
  * para a coordenação: a tela não escreve a autonomia de outro jeito (regra 70, item 5).
  */
 export const timeQueryOptions = queryOptions({
@@ -24,7 +24,7 @@ export function funcaoDoTime(time: TimeResponse | undefined, chave: ChaveDeFunca
 }
 
 /**
- * A escola suspendeu a função? Sem a resposta do time (carregando, ou a leitura falhou), a tela não afirma que suspendeu:
+ * A função está suspensa na escola (por qualquer origem)? Sem a resposta do time (carregando, ou a leitura falhou), a tela não afirma que está:
  * quem recusa de verdade é o servidor, com `FUNCAO_SUSPENSA`, e a tela mostra o mesmo aviso quando ele recusa.
  */
 export function funcaoSuspensa(time: TimeResponse | undefined, chave: ChaveDeFuncao): boolean {

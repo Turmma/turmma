@@ -16,7 +16,7 @@ import { alternativaContestadaSchema, questaoContestadaSchema } from './contesta
 export const corrigirGabaritoRequestSchema = z.strictObject({ questao: questaoContestadaSchema, alternativa: alternativaContestadaSchema })
 export type CorrigirGabaritoRequest = z.infer<typeof corrigirGabaritoRequestSchema>
 
-/** O que a correção fez em cada aplicação do artefato: o lote foi recorrigido, a correção espera a função voltar (suspensa pela coordenação), ou a aplicação encerrada não tem lote (ninguém abriu a prova). */
+/** O que a correção fez em cada aplicação do artefato: o lote foi recorrigido, a correção espera a função voltar (a função está suspensa na escola), ou a aplicação encerrada não tem lote (ninguém abriu a prova). */
 export const RESULTADOS_DA_RECORRECAO = ['recorrigida', 'esperando_a_funcao', 'sem_lote'] as const
 export type ResultadoDaRecorrecao = (typeof RESULTADOS_DA_RECORRECAO)[number]
 

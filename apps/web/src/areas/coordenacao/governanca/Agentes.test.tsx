@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { NOMES_DOS_AGENTES } from '@educa/shared'
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import { setupScreen, fakeNetwork, renderScreen, type FakeNetwork, type FakeResponse } from '../../../__fixtures__/render-screen'
+import { formatDateTime } from '../../../format'
 import Agentes from './Agentes'
 import { NOME_DA_AUTONOMIA } from './textos-da-governanca'
 
@@ -53,6 +54,7 @@ interface FuncaoFalsa {
   esperaAprovacao: string
   suspensa: boolean
   suspensao: { suspensaEm: string; motivo: string | null } | null
+  suspensaoPelaTurmma: Array<{ suspensaEm: string; motivo: string; emTodas: boolean }>
 }
 
 /** Textos que o catálogo não tem: se a tela mostrar o de baixo, e não o da resposta, o caso fica vermelho. */
@@ -66,6 +68,7 @@ function funcao(chave: Chave, nome: string, autonomia: Autonomia, altoRisco = fa
     esperaAprovacao: `Espera aprovação, nas palavras da API: ${nome}`,
     suspensa: false,
     suspensao: null,
+    suspensaoPelaTurmma: [],
   }
 }
 
@@ -93,6 +96,15 @@ function lista(ajuste: (funcoes: FuncaoFalsa[]) => FuncaoFalsa[] = (funcoes) => 
     },
   }
 }
+
+const DA_TURMMA_NA_ESCOLA = { suspensaEm: '2026-10-06T14:30:00.000Z', motivo: 'revisao_da_aia', emTodas: false }
+const DA_TURMMA_EM_TODAS = { suspensaEm: '2026-10-04T09:15:00.000Z', motivo: 'incidente', emTodas: true }
+
+/** A função como a API a devolve com as suspensões de cada origem: a da coordenação (`SUSPENSAO`) e as da Turmma. `suspensa` vale com qualquer uma. */
+const comOrigens = (chave: Chave, { coordenacao = false, turmma = [] }: { coordenacao?: boolean; turmma?: ReadonlyArray<(typeof DA_TURMMA_NA_ESCOLA)> } = {}) =>
+  lista((funcoes) =>
+    funcoes.map((item) => (item.chave === chave ? { ...item, suspensa: coordenacao || turmma.length > 0, suspensao: coordenacao ? SUSPENSAO : null, suspensaoPelaTurmma: [...turmma] } : item)),
+  )
 
 const comSuspensa = (chave: Chave) => lista((funcoes) => funcoes.map((item) => (item.chave === chave ? { ...item, suspensa: true, suspensao: SUSPENSAO } : item)))
 
@@ -341,6 +353,140 @@ describe('Como cada IA trabalha: o que cada função diz', () => {
     expect(within(funcionando).queryByText(/Suspensa/)).toBeNull()
     expect(within(funcionando).getByRole('button', { name: 'Suspender esta função: Adaptação' })).toBeTruthy()
     expect(within(funcionando).queryByRole('button', { name: /^Retomar/ })).toBeNull()
+  })
+})
+
+/** As quatro combinações de origem da suspensão: a coordenação e a Turmma, cada uma presente ou não (agentes, RF11). */
+const COMBINACOES = [
+  { caso: 'nenhuma', coordenacao: false, turmma: false, funcionando: true, selo: false, suspender: true, retomar: false },
+  { caso: 'só a da coordenação', coordenacao: true, turmma: false, funcionando: false, selo: false, suspender: false, retomar: true },
+  { caso: 'só a da Turmma', coordenacao: false, turmma: true, funcionando: false, selo: true, suspender: true, retomar: false },
+  { caso: 'a da coordenação e a da Turmma', coordenacao: true, turmma: true, funcionando: false, selo: true, suspender: false, retomar: true },
+] as const
+
+describe('Como cada IA trabalha: a suspensão pela Turmma (agentes, 5.0; RF11)', () => {
+  const montarCom = async (coordenacao: boolean, turmma: boolean): Promise<HTMLElement> => {
+    const rede = fakeNetwork()
+    rede.responderPor('/v1/governanca/funcoes', comOrigens('adaptacao', { coordenacao, turmma: turmma ? [DA_TURMMA_NA_ESCOLA] : [] }))
+    montar()
+    await screen.findByRole('region', { name: 'Assistente de ensino' })
+    return itemDa('adaptacao')
+  }
+
+  it.each(COMBINACOES)('"Funcionando" só sem nenhuma suspensão: $caso', async ({ coordenacao, turmma, funcionando }) => {
+    const item = await montarCom(coordenacao, turmma)
+    expect(within(item).queryByText('Funcionando') !== null).toBe(funcionando)
+  })
+
+  it.each(COMBINACOES)('o selo da Turmma só com a suspensão dela, e nunca com a da coordenação sozinha: $caso', async ({ coordenacao, turmma, selo }) => {
+    const item = await montarCom(coordenacao, turmma)
+    expect(item.querySelector('[data-suspensao-da-turmma]') !== null).toBe(selo)
+  })
+
+  it('a lista lida de novo sem a suspensão da Turmma tira o selo da página, e a suspensão da coordenação segue', async () => {
+    const usuario = userEvent.setup()
+    const rede = fakeNetwork()
+    let leituras = 0
+    // A retomada da Turmma não tem ação na tela: o 404 do "Retomar" da coordenação (já retomada em outra aba) só provoca a nova leitura da lista.
+    rede.responderPor('/v1/governanca/funcoes/adaptacao/retomar', FORA)
+    rede.responderPor('/v1/governanca/funcoes', () => (++leituras === 1 ? comOrigens('adaptacao', { coordenacao: true, turmma: [DA_TURMMA_NA_ESCOLA] }) : comOrigens('adaptacao', { coordenacao: true, turmma: [] })))
+    montar()
+    await screen.findByRole('region', { name: 'Assistente de ensino' })
+    expect(itemDa('adaptacao').querySelectorAll('[data-suspensao-da-turmma]')).toHaveLength(1)
+    await usuario.click(within(itemDa('adaptacao')).getByRole('button', { name: 'Retomar esta função: Adaptação' }))
+    await waitFor(() => expect(itemDa('adaptacao').querySelector('[data-suspensao-da-turmma]')).toBeNull())
+    expect(leituras).toBe(2)
+    expect(within(itemDa('adaptacao')).getByText(/^Suspensa nesta escola desde/)).toBeTruthy()
+  })
+
+  it.each(COMBINACOES)('"Suspender" só sem a da coordenação, e "Retomar" só com ela: $caso', async ({ coordenacao, turmma, suspender, retomar }) => {
+    const item = await montarCom(coordenacao, turmma)
+    expect(within(item).queryByRole('button', { name: 'Suspender esta função: Adaptação' }) !== null).toBe(suspender)
+    expect(within(item).queryByRole('button', { name: 'Retomar esta função: Adaptação' }) !== null).toBe(retomar)
+  })
+
+  it('o selo da Turmma diz a data, o motivo pelo nome e que só a Turmma retoma, sem prometer aviso, sem botão e sem a chave do motivo', async () => {
+    const item = await montarCom(false, true)
+    const selo = item.querySelector<HTMLElement>('[data-suspensao-da-turmma]')
+    if (selo === null) throw new Error('o selo da Turmma não está na tela')
+    expect(within(selo).getByText(`Suspensa pela Turmma nesta escola desde ${formatDateTime(DA_TURMMA_NA_ESCOLA.suspensaEm)}`)).toBeTruthy()
+    expect(formatDateTime(DA_TURMMA_NA_ESCOLA.suspensaEm)).toMatch(/^06\/10\/2026/)
+    expect(selo.textContent).toContain('Motivo: A Turmma está revendo a avaliação de impacto da função. Só a Turmma retoma esta suspensão, e este selo sai desta página quando ela retomar.')
+    expect(selo.textContent).not.toContain('avisa a escola')
+    expect(within(selo).queryAllByRole('button')).toEqual([])
+    expect(within(selo).queryAllByRole('link')).toEqual([])
+    expect(selo.textContent).not.toContain('revisao_da_aia')
+    // A Turmma não aparece como "Suspensa nesta escola": é o selo da coordenação, e aqui ela não suspendeu.
+    expect(within(item).queryByText(/^Suspensa nesta escola desde/)).toBeNull()
+  })
+
+  it('a coordenação e a Turmma juntas: as duas suspensões aparecem, cada uma com o seu texto, e o botão é o de retomar a da coordenação', async () => {
+    const item = await montarCom(true, true)
+    expect(within(item).getByText(/^Suspensa nesta escola desde 05\/10\/2026/)).toBeTruthy()
+    expect(within(item).getByText('Motivo: A escola está revendo o uso pedagógico')).toBeTruthy()
+    expect(item.querySelectorAll('[data-suspensao-da-turmma]')).toHaveLength(1)
+    expect(within(item).getByText(/^Suspensa pela Turmma nesta escola desde/)).toBeTruthy()
+    expect(within(item).getAllByRole('button').map((botao) => botao.textContent)).toEqual(['Retomar esta função'])
+  })
+
+  it('as duas da Turmma, em todas as escolas e só nesta: as duas aparecem, na ordem da resposta, cada uma com a data e o motivo dela', async () => {
+    const rede = fakeNetwork()
+    rede.responderPor('/v1/governanca/funcoes', comOrigens('adaptacao', { turmma: [DA_TURMMA_EM_TODAS, DA_TURMMA_NA_ESCOLA] }))
+    montar()
+    await screen.findByRole('region', { name: 'Assistente de ensino' })
+    const selos = [...itemDa('adaptacao').querySelectorAll<HTMLElement>('[data-suspensao-da-turmma]')].map((selo) => selo.textContent)
+    expect(selos).toEqual([
+      `Suspensa pela Turmma em todas as escolas desde ${formatDateTime(DA_TURMMA_EM_TODAS.suspensaEm)}Motivo: Houve um incidente e a Turmma está apurando. Só a Turmma retoma esta suspensão, e este selo sai desta página quando ela retomar.`,
+      `Suspensa pela Turmma nesta escola desde ${formatDateTime(DA_TURMMA_NA_ESCOLA.suspensaEm)}Motivo: A Turmma está revendo a avaliação de impacto da função. Só a Turmma retoma esta suspensão, e este selo sai desta página quando ela retomar.`,
+    ])
+  })
+
+  it('a função suspensa só pela Turmma segue com o "Suspender" da escola: suspender nela é decisão da coordenação, e a Turmma não a impede', async () => {
+    const usuario = userEvent.setup()
+    const item = await montarCom(false, true)
+    await usuario.click(within(item).getByRole('button', { name: 'Suspender esta função: Adaptação' }))
+    expect(await screen.findByRole('alertdialog')).toBeTruthy()
+  })
+
+  it('a coordenação retoma a dela com a da Turmma vigente: não anuncia "voltou a funcionar", diz que segue suspensa pela Turmma, e o foco vai ao "Suspender"', async () => {
+    const usuario = userEvent.setup()
+    const rede = fakeNetwork()
+    let retomada = false
+    const comAsDuas = comOrigens('adaptacao', { coordenacao: true, turmma: [DA_TURMMA_NA_ESCOLA] })
+    const soATurmma = comOrigens('adaptacao', { turmma: [DA_TURMMA_NA_ESCOLA] })
+    rede.responderPor('/v1/governanca/funcoes/adaptacao/retomar', () => {
+      retomada = true
+      const funcaoNova = (soATurmma.corpo as { agentes: Array<{ funcoes: FuncaoFalsa[] }> }).agentes.flatMap((agente) => agente.funcoes).find((candidata) => candidata.chave === 'adaptacao')
+      return { status: 200, corpo: funcaoNova }
+    })
+    rede.responderPor('/v1/governanca/funcoes', () => (retomada ? soATurmma : comAsDuas))
+    montar()
+    await screen.findByRole('region', { name: 'Assistente de ensino' })
+    await usuario.click(within(itemDa('adaptacao')).getByRole('button', { name: 'Retomar esta função: Adaptação' }))
+    const suspender = await within(itemDa('adaptacao')).findByRole('button', { name: 'Suspender esta função: Adaptação' })
+    await waitFor(() => expect(document.activeElement).toBe(suspender))
+    expect(screen.queryByText(/voltou a funcionar/)).toBeNull()
+    expect(screen.getByText('A suspensão da escola na função "Adaptação" foi retomada, mas a função segue suspensa pela Turmma, e só ela retoma essa suspensão.')).toBeTruthy()
+    // O selo da Turmma continua, e "Funcionando" não volta.
+    expect(within(itemDa('adaptacao')).getByText(/^Suspensa pela Turmma nesta escola desde/)).toBeTruthy()
+    expect(within(itemDa('adaptacao')).queryByText('Funcionando')).toBeNull()
+  })
+
+  it('o selo da Turmma só nasce da leitura: carregando e com erro não há selo, e depois de lida ele aparece', async () => {
+    const rede = fakeNetwork()
+    const lida = rede.segurar()
+    montar()
+    await screen.findByText('Carregando os agentes…')
+    expect(document.querySelector('[data-suspensao-da-turmma]')).toBeNull()
+    lida.liberar(comOrigens('adaptacao', { turmma: [DA_TURMMA_NA_ESCOLA] }))
+    await waitFor(() => expect(document.querySelectorAll('[data-suspensao-da-turmma]')).toHaveLength(1))
+
+    cleanup()
+    const comErro = fakeNetwork()
+    comErro.responderPor('/v1/governanca/funcoes', FORA)
+    montar()
+    await screen.findByRole('alert')
+    expect(document.querySelector('[data-suspensao-da-turmma]')).toBeNull()
   })
 })
 

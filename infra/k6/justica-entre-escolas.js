@@ -107,6 +107,8 @@ const indisponiveisDaSala = new Counter('indisponiveis_sala')
 const temposEsgotadosDaReserva = new Counter('tempos_esgotados_reserva')
 /** Execução que terminou `EXECUCAO_INTERROMPIDA` (o `kill -9` do `worker-ia-1`): fora de `respostas_inesperadas`, com teto lido por infra/scripts/carga.ts. */
 const execucoesInterrompidas = new Counter('execucoes_interrompidas')
+/** Execução que terminou `LIMITE_DA_EXECUCAO` (agentes, 9.0): o limite da tarefa é o pior caminho legítimo, e a carga da manhã e a da queda do principal só têm uso legítimo. Zero nas duas fases; o banco é a leitura que julga, e este é o aviso do aluno. */
+const execucoesNoLimite = new Counter('execucoes_no_limite')
 
 // Uma cópia para todos os VUs, e não uma por VU.
 const tokens = (grupo) => new SharedArray(`tokens-${grupo}`, () => JSON.parse(open(ARQUIVO_DOS_TOKENS))[grupo] ?? [])
@@ -238,6 +240,8 @@ function sala() {
   const thresholds = {
     // Nenhum aluno vê "indisponível", e nenhuma resposta foge do esperado nem leva 429: a carga da manhã é a de uma escola usando como deve.
     indisponiveis_sala: ['count==0'],
+    // Nenhuma execução da manhã para no limite da tarefa (agentes, 9.0).
+    execucoes_no_limite: ['count==0'],
   }
   for (const grupo of ['sala_tutor', 'sala_ferramenta', 'sala_proposta']) {
     thresholds[`respostas_429{grupo:${grupo}}`] = ['count==0']
@@ -295,7 +299,8 @@ function sala() {
  */
 function reserva() {
   const cenarios = {}
-  const thresholds = {}
+  // Nenhuma execução da queda do principal para no limite da tarefa: o pior caminho, que o limite cobre, é a queda com as duas voltas (agentes, 9.0).
+  const thresholds = { execucoes_no_limite: ['count==0'] }
   for (const grupo of ['sala_tutor', 'sala_ferramenta', 'sala_proposta']) {
     thresholds[`respostas_429{grupo:${grupo}}`] = ['count==0']
     thresholds[`respostas_inesperadas{grupo:${grupo}}`] = ['count==0']
@@ -449,12 +454,13 @@ function esperarExecucao(token, grupo, execucaoId, prazoMs) {
   return 'sem_conclusao'
 }
 
-/** O fim de uma execução da sala: "indisponível" e `EXECUCAO_INTERROMPIDA` têm contador próprio, e qualquer outra falha é resposta inesperada do grupo. */
+/** O fim de uma execução da sala: "indisponível", `EXECUCAO_INTERROMPIDA` e `LIMITE_DA_EXECUCAO` têm contador próprio, e qualquer outra falha é resposta inesperada do grupo. */
 function fecharExecucaoDaSala(desfecho, grupo, escola) {
   if (desfecho === 'concluida' || desfecho === 'resposta_inesperada') return desfecho === 'concluida'
   if (desfecho === 'IA_INDISPONIVEL') indisponiveisDaSala.add(1, { escola, grupo })
   else if (desfecho === 'IA_TEMPO_ESGOTADO' && FASE === 'reserva') temposEsgotadosDaReserva.add(1, { escola, grupo })
   else if (desfecho === 'EXECUCAO_INTERROMPIDA') execucoesInterrompidas.add(1, { escola, grupo })
+  else if (desfecho === 'LIMITE_DA_EXECUCAO') execucoesNoLimite.add(1, { escola, grupo })
   else respostasInesperadas.add(1, { grupo, status: desfecho })
   return false
 }

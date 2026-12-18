@@ -16,7 +16,7 @@ import { CATALOGO_DE_FERRAMENTAS, catalogoPorCategoria } from './ferramentas'
 import { IconeDeFerramenta } from './icones-de-ferramenta'
 import { turmasDaProfessora } from '../comum/turmas-da-professora'
 
-/** As funções que assinam alguma ferramenta do catálogo, uma vez cada: são as que a escola pode ter suspendido e que a tela explica. */
+/** As funções que assinam alguma ferramenta do catálogo, uma vez cada: são as que podem estar suspensas na escola e que a tela explica. */
 const FUNCOES_DO_CATALOGO = [...new Set(CATALOGO_DE_FERRAMENTAS.map((item) => item.funcao))]
 
 /**
@@ -47,7 +47,7 @@ function Categorias({ suspensa }: { suspensa: (funcao: ChaveDeFuncao) => boolean
                       {/* Embaixo do texto, e não no `fim` da linha: a 768 px o cartão tem uns 340 px, e o selo ao lado deixaria o nome sem lugar. */}
                       {suspensa(item.funcao) && (
                         <span className="mt-1 flex">
-                          <StatusBadge familia="info">Suspensa pela coordenação</StatusBadge>
+                          <StatusBadge familia="info">Suspensa nesta escola</StatusBadge>
                         </span>
                       )}
                     </>
@@ -70,7 +70,7 @@ function Categorias({ suspensa }: { suspensa: (funcao: ChaveDeFuncao) => boolean
  * ferramenta, que é o mesmo motor do cartão da conversa (D18). O que a professora já gerou mora em Criados (5.0).
  *
  * O catálogo é fixo e não lê a lista de gerados. As duas leituras que a tela faz só **avisam**, nunca tiram um cartão:
- * - o time, para dizer a função que a coordenação suspendeu (o selo no cartão e a frase da suspensão no alto). Se a leitura
+ * - o time, para dizer a função suspensa na escola (o selo no cartão e a frase da suspensão no alto). Se a leitura
  *   falha, os cartões ficam e um aviso diz que não foi possível conferir, com "Tentar de novo": quem recusa de verdade é o
  *   servidor, ao gerar;
  * - os vínculos, para dizer que falta uma turma confirmada e levar a Turmas. O formulário de cada ferramenta tem o vazio dele.
@@ -107,7 +107,7 @@ export default function Ferramentas() {
               </>
             }
           >
-            Os cartões continuam abertos. Se a coordenação tiver suspendido uma ferramenta, o Assistente avisa na hora de gerar.
+            Os cartões continuam abertos. Se uma ferramenta estiver suspensa nesta escola, o Assistente avisa na hora de gerar.
           </Alert>
         )}
         {suspensas.map((funcao) => (

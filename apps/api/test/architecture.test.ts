@@ -13,6 +13,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { AppModule } from '../src/app.module.js'
 import { OperacaoLoginRoute, OperacaoRoute } from '../src/operacao/decorators.js'
 import { OperacaoModule } from '../src/operacao/operacao.module.js'
+import { FuncoesDaOperacaoController } from '../src/operacao/funcoes/funcoes.controller.js'
+import { EscolaDoCaminhoRepository } from '../src/operacao/funcoes/escola-do-caminho.repository.js'
+import { SuspensaoPelaTurmmaRepository } from '../src/operacao/funcoes/suspensao-pela-turmma.repository.js'
 import { PainelController } from '../src/operacao/painel/painel.controller.js'
 import { OrcamentoDaRedeRepository } from '../src/operacao/painel/orcamento-da-rede.repository.js'
 import { PainelRepository } from '../src/operacao/painel/painel.repository.js'
@@ -258,7 +261,7 @@ const EXPURGO_DA_OPERACAO = 'packages/core/src/retencao/expurgo-de-acesso.reposi
 const QUEM_PODE_TOCAR_A_OPERACAO = [REPOSITORY_DA_OPERACAO, EXPURGO_DA_OPERACAO]
 /** O que o expurgo pode tocar da operação: nunca `operador`, `codigo_recuperacao_operador` nem `auditoria_operacao`. */
 const EXPURGAVEIS_DA_OPERACAO = ['acesso_operacao', 'convite_operador', 'sessao_operador']
-const FORA_DA_VARREDURA = ['packages/core/src/db/schema/operador.ts', 'packages/core/src/db/schema/suboperador.ts', 'packages/core/src/db/schema/incidente.ts', 'packages/core/src/index.ts']
+const FORA_DA_VARREDURA = ['packages/core/src/db/schema/operador.ts', 'packages/core/src/db/schema/suboperador.ts', 'packages/core/src/db/schema/incidente.ts', 'packages/core/src/db/schema/suspensao-pela-turmma.ts', 'packages/core/src/db/schema/suspensao-de-funcao.ts', 'packages/core/src/index.ts']
 const TABELAS_DA_OPERACAO = [nucleo.operador, nucleo.codigoRecuperacaoOperador, nucleo.conviteOperador, nucleo.sessaoOperador, nucleo.acessoOperacao, nucleo.auditoriaOperacao]
 
 /** Nome exportado pelo `@educa/core` → nome físico, de toda tabela que o pacote exporta. */
@@ -294,6 +297,37 @@ const TABELAS_DO_INCIDENTE = [nucleo.incidente, nucleo.incidenteEscola]
 const FISICOS_DO_INCIDENTE = new Set<string>(TABELAS_DO_INCIDENTE.map((tabela) => getTableName(tabela)))
 const EXPORTS_DO_INCIDENTE = new Set([...TABELAS_EXPORTADAS].filter(([, fisico]) => FISICOS_DO_INCIDENTE.has(fisico)).map(([nome]) => nome))
 const GRUPO_DO_INCIDENTE: GrupoDeTabelas = { exports: EXPORTS_DO_INCIDENTE, fisicos: FISICOS_DO_INCIDENTE, schema: 'incidente' }
+/**
+ * Agentes, tarefa 1.0 (Tech Spec, seção 3; regra 10, item 9): a suspensão pela Turmma. `suspensao_pela_turmma` tem `escola_id` **nulo** na linha "em todas as
+ * escolas" (exceção da regra 10, item 1, em `docs/modelo-de-dados.md`), então a cerca é: só o `SuspensaoRepository` a lê, sem escrever e sem `@Unscoped`
+ * (a escrita é do `SuspensaoPelaTurmmaRepository`, da operação, que entrou na 3.0 e tem o seu arquivo nesta lista, o único que escreve nela).
+ */
+const LEITOR_DA_SUSPENSAO_DA_TURMMA = 'packages/core/src/ia/suspensao.repository.ts'
+const ESCRITOR_DA_SUSPENSAO_DA_TURMMA = 'apps/api/src/operacao/funcoes/suspensao-pela-turmma.repository.ts'
+const QUEM_PODE_TOCAR_A_SUSPENSAO_DA_TURMMA = [LEITOR_DA_SUSPENSAO_DA_TURMMA, ESCRITOR_DA_SUSPENSAO_DA_TURMMA]
+const FISICOS_DA_SUSPENSAO_DA_TURMMA = new Set<string>([getTableName(nucleo.suspensaoPelaTurmma)])
+const EXPORTS_DA_SUSPENSAO_DA_TURMMA = new Set([...TABELAS_EXPORTADAS].filter(([, fisico]) => FISICOS_DA_SUSPENSAO_DA_TURMMA.has(fisico)).map(([nome]) => nome))
+const GRUPO_DA_SUSPENSAO_DA_TURMMA: GrupoDeTabelas = { exports: EXPORTS_DA_SUSPENSAO_DA_TURMMA, fisicos: FISICOS_DA_SUSPENSAO_DA_TURMMA, schema: 'suspensao-pela-turmma' }
+/** O leitor da escola lê as duas suspensões, a da coordenação e a da Turmma, e nenhuma outra tabela. */
+const GRUPO_DO_LEITOR_DA_SUSPENSAO: GrupoDeTabelas = {
+  exports: new Set([...EXPORTS_DA_SUSPENSAO_DA_TURMMA, 'suspensaoDeFuncao']),
+  fisicos: new Set([...FISICOS_DA_SUSPENSAO_DA_TURMMA, 'suspensao_de_funcao']),
+  schema: 'suspensao-pela-turmma',
+}
+
+/**
+ * Agentes, tarefa 2.0 (Tech Spec, seção 3; regra 10, item 3): a `suspensao_de_funcao`, a da coordenação. Com a Governança, o `GET /v1/time` e a classificação lendo pela porta, a cerca fecha: **lê** o
+ * `SuspensaoRepository` (a porta, que lê as duas suspensões) e a leitura do titular (SQL, no arquivo do titular), e **escreve** só o `GovernancaRepository`. Um leitor direto a mais (um serviço que
+ * pergunta "está suspensa?" por conta própria) volta a ignorar a suspensão da Turmma, que mora noutra tabela.
+ */
+const LEITOR_DA_PORTA_DE_SUSPENSAO = LEITOR_DA_SUSPENSAO_DA_TURMMA
+const LEITOR_DO_TITULAR_DA_SUSPENSAO = 'packages/core/src/titular/leitura-do-titular.ts'
+const ESCRITOR_DA_SUSPENSAO_DA_COORDENACAO = 'apps/api/src/governanca/governanca.repository.ts'
+const QUEM_PODE_TOCAR_A_SUSPENSAO_DA_COORDENACAO = [LEITOR_DA_PORTA_DE_SUSPENSAO, LEITOR_DO_TITULAR_DA_SUSPENSAO, ESCRITOR_DA_SUSPENSAO_DA_COORDENACAO]
+const FISICOS_DA_SUSPENSAO_DA_COORDENACAO = new Set<string>([getTableName(nucleo.suspensaoDeFuncao)])
+const EXPORTS_DA_SUSPENSAO_DA_COORDENACAO = new Set([...TABELAS_EXPORTADAS].filter(([, fisico]) => FISICOS_DA_SUSPENSAO_DA_COORDENACAO.has(fisico)).map(([nome]) => nome))
+const GRUPO_DA_SUSPENSAO_DA_COORDENACAO: GrupoDeTabelas = { exports: EXPORTS_DA_SUSPENSAO_DA_COORDENACAO, fisicos: FISICOS_DA_SUSPENSAO_DA_COORDENACAO, schema: 'suspensao-de-funcao' }
+
 /** O escritor da operação de privacidade escreve nas duas famílias: o suboperador e o incidente, e em nenhuma outra tabela. */
 const GRUPO_DO_ESCRITOR_DA_PRIVACIDADE: GrupoDeTabelas = {
   exports: new Set([...EXPORTS_DO_SUBOPERADOR, ...EXPORTS_DO_INCIDENTE]),
@@ -608,6 +642,167 @@ describe('arquitetura: o incidente só pelo OperacaoPrivacidadeRepository, pelo 
   })
 })
 
+/** Quem, fora de teste e do schema, alcança `suspensao_pela_turmma`: por import, por namespace, pelo arquivo do schema ou em SQL. */
+function quemTocaASuspensaoDaTurmma(arquivos: readonly Arquivo[]): string[] {
+  return arquivos
+    .filter((arquivo) => !deTeste(arquivo.caminho) && !FORA_DA_VARREDURA.includes(arquivo.caminho))
+    .filter((arquivo) => usosDoGrupo(arquivo.texto, GRUPO_DA_SUSPENSAO_DA_TURMMA).length > 0)
+    .map((arquivo) => arquivo.caminho)
+}
+
+describe('arquitetura: a suspensão pela Turmma só é lida pelo SuspensaoRepository, que não escreve nem é @SemEscopo (agentes, tarefa 1.0)', () => {
+  it('a tabela vem do pacote e das migrations, e não é da operação, do suboperador nem do incidente', () => {
+    expect([...FISICOS_DA_SUSPENSAO_DA_TURMMA]).toEqual(['suspensao_pela_turmma'])
+    expect(EXPORTS_DA_SUSPENSAO_DA_TURMMA.size).toBe(1)
+    expect(TABELAS_FISICAS).toContain('suspensao_pela_turmma')
+    for (const outro of [FISICOS_DA_OPERACAO, FISICOS_DO_SUBOPERADOR, FISICOS_DO_INCIDENTE]) expect(outro.has('suspensao_pela_turmma')).toBe(false)
+  })
+
+  it('só o SuspensaoRepository a toca, por import, por namespace, pelo arquivo do schema ou pelo nome em SQL', () => {
+    // Cada entrada da lista é um arquivo que existe: um caminho que mudasse de lugar deixaria a lista valendo para nada.
+    for (const caminho of QUEM_PODE_TOCAR_A_SUSPENSAO_DA_TURMMA) expect(existsSync(join(RAIZ, caminho)), caminho).toBe(true)
+    expect(quemTocaASuspensaoDaTurmma(arquivosDoRepositorio()).sort()).toEqual([...QUEM_PODE_TOCAR_A_SUSPENSAO_DA_TURMMA].sort())
+  })
+
+  it('o SuspensaoRepository só lê, não toca outra tabela além das duas suspensões, e nenhum método dele é @SemEscopo', () => {
+    const leitor = arquivosDoRepositorio().find((arquivo) => arquivo.caminho === LEITOR_DA_SUSPENSAO_DA_TURMMA)
+    expect(leitor && usosDoGrupo(leitor.texto, GRUPO_DA_SUSPENSAO_DA_TURMMA).length).toBeGreaterThan(0)
+    expect(leitor && ESCREVE_NO_BANCO.test(semComentarios(leitor.texto))).toBe(false)
+    expect(leitor && tabelasDeForaNoRepository(leitor.texto, GRUPO_DO_LEITOR_DA_SUSPENSAO)).toEqual([])
+    const metodos = Object.getOwnPropertyNames(nucleo.SuspensaoRepository.prototype).filter((metodo) => metodo !== 'constructor')
+    expect(metodos.toSorted()).toEqual(['estaSuspensa', 'vigentes', 'vigentesDaEscola'])
+    for (const metodo of metodos) expect(nucleo.unscopedJustification(nucleo.SuspensaoRepository, metodo), metodo).toBeUndefined()
+  })
+
+  it('a escrita é só do SuspensaoPelaTurmmaRepository: ele escreve nela e em nenhuma outra tabela, nenhum método a mais, todo método com a justificativa do painel, e só a operação o importa (agentes, tarefa 3.0)', () => {
+    const arquivos = arquivosDoRepositorio()
+    const escritor = arquivos.find((arquivo) => arquivo.caminho === ESCRITOR_DA_SUSPENSAO_DA_TURMMA)
+    expect(escritor && ESCREVE_NO_BANCO.test(semComentarios(escritor.texto))).toBe(true)
+    expect(escritor && tabelasDeForaNoRepository(escritor.texto, GRUPO_DO_LEITOR_DA_SUSPENSAO)).toEqual([])
+    // Quem escreve na tabela, fora dele e do schema: ninguém. O leitor da porta segue sem escrever (o teste de cima), e o resto da API nem a nomeia.
+    const quemEscreve = arquivos
+      .filter((arquivo) => !deTeste(arquivo.caminho) && !FORA_DA_VARREDURA.includes(arquivo.caminho))
+      .filter((arquivo) => usosDoGrupo(arquivo.texto, GRUPO_DA_SUSPENSAO_DA_TURMMA).length > 0 && ESCREVE_NO_BANCO.test(semComentarios(arquivo.texto)))
+      .map((arquivo) => arquivo.caminho)
+    expect(quemEscreve).toEqual([ESCRITOR_DA_SUSPENSAO_DA_TURMMA])
+
+    const metodos = Object.getOwnPropertyNames(SuspensaoPelaTurmmaRepository.prototype).filter((metodo) => metodo !== 'constructor')
+    expect(metodos.toSorted()).toEqual(['retomar', 'retomarEmTodas', 'suspender', 'suspenderEmTodas', 'vigentesDaEscola', 'vigentesEmTodas'])
+    for (const metodo of metodos) expect(nucleo.unscopedJustification(SuspensaoPelaTurmmaRepository, metodo), metodo).toMatch(/^painel do operador: /)
+
+    // A conferência de que a escola do caminho existe é de uma classe só, ao lado do módulo, e não um quarto método do `PainelRepository` (a cerca dele é de três).
+    expect(Object.getOwnPropertyNames(EscolaDoCaminhoRepository.prototype).filter((metodo) => metodo !== 'constructor')).toEqual(['existe'])
+    expect(nucleo.unscopedJustification(EscolaDoCaminhoRepository, 'existe')).toMatch(/^painel do operador: /)
+
+    const importadores = arquivos.filter((arquivo) => !deTeste(arquivo.caminho) && /suspensao-pela-turmma\.repository\.js['"]/.test(arquivo.texto)).map((arquivo) => arquivo.caminho)
+    expect(importadores.toSorted()).toEqual(['apps/api/src/operacao/funcoes/funcoes.service.ts'])
+  })
+
+  it('o item 1 das Regras transversais do modelo de dados nomeia a exceção: a SuspensaoPelaTurmma, com escola nula na linha "em todas"', () => {
+    const item = excecoesDoDocumento(readFileSync(join(RAIZ, DOC_MODELO), 'utf8'))
+    expect(item).toContain('`SuspensaoPelaTurmma`')
+    expect(item).toMatch(/SuspensaoPelaTurmma[\s\S]{0,400}`escolaId`[\s\S]{0,200}nul/)
+  })
+
+  it('a varredura pega o uso em qualquer forma, e não confunde variável, comentário nem teste com tabela', () => {
+    const fora = [
+      { caminho: 'apps/api/src/operacao/funcoes/funcoes.service.ts', texto: "import { and, suspensaoPelaTurmma } from '@educa/core'" },
+      { caminho: 'apps/api/src/operacao/funcoes/alias.ts', texto: "import { type Banco, suspensaoPelaTurmma as suspensoes } from '@educa/core'" },
+      { caminho: 'apps/api/src/operacao/funcoes/ns.ts', texto: "import * as n from '@educa/core'\nn.suspensaoPelaTurmma" },
+      { caminho: 'apps/api/src/operacao/funcoes/reexporta.ts', texto: "export { suspensaoPelaTurmma } from '@educa/core'" },
+      { caminho: 'apps/api/src/operacao/funcoes/schema.ts', texto: "import { suspensaoPelaTurmma as s } from '../../../../../packages/core/src/db/schema/suspensao-pela-turmma.js'" },
+      { caminho: 'apps/worker/src/sql.ts', texto: "pool.query('select funcao from suspensao_pela_turmma where retomada_em is null')" },
+      { caminho: 'apps/worker/src/sql-aspas.ts', texto: 'sql`update "public"."suspensao_pela_turmma" set retomada_em = now()`' },
+    ]
+    const inocentes = [
+      { caminho: 'apps/api/src/operacao/funcoes/texto.ts', texto: "const suspensaoPelaTurmma = lerPedido()\n// a tabela suspensao_pela_turmma\nimport { SuspensaoRepository } from '@educa/core'" },
+      { caminho: 'apps/api/test/operacao-funcoes.int.test.ts', texto: "pool.query('select 1 from suspensao_pela_turmma')" },
+      { caminho: 'packages/core/src/index.ts', texto: "export { suspensaoPelaTurmma } from './db/schema/suspensao-pela-turmma.js'" },
+      { caminho: 'packages/core/src/db/schema/suspensao-pela-turmma.ts', texto: 'export const suspensaoPelaTurmma = pgTable()' },
+    ]
+    expect(quemTocaASuspensaoDaTurmma([...fora, ...inocentes])).toEqual(fora.map((arquivo) => arquivo.caminho))
+  })
+
+  it('reprova o leitor que escreve ou que toca outra tabela, e aceita as duas suspensões', () => {
+    for (const escrita of ['await this.banco.insert(suspensaoPelaTurmma).values(x)', 'await this.banco.update(suspensaoPelaTurmma).set(x)', "sql`delete from suspensao_pela_turmma`"]) {
+      expect(ESCREVE_NO_BANCO.test(semComentarios(escrita)), escrita).toBe(true)
+    }
+    expect(tabelasDeForaNoRepository("import { suspensaoPelaTurmma, suspensaoDeFuncao, conta } from '@educa/core'", GRUPO_DO_LEITOR_DA_SUSPENSAO)).toEqual(['conta'])
+    expect(tabelasDeForaNoRepository("sql`select 1 from suspensao_de_funcao`; sql`select 1 from suspensao_pela_turmma`; sql`select 1 from sessao`", GRUPO_DO_LEITOR_DA_SUSPENSAO)).toEqual(['sessao'])
+  })
+})
+
+/** Quem, fora de teste, de fixture de guarda e do schema, alcança `suspensao_de_funcao`: por import, por namespace, pelo arquivo do schema ou em SQL. */
+function quemTocaASuspensaoDaCoordenacao(arquivos: readonly Arquivo[]): string[] {
+  return arquivos
+    .filter((arquivo) => !deTeste(arquivo.caminho) && !FORA_DA_VARREDURA.includes(arquivo.caminho) && !arquivo.caminho.includes('/__fixtures__/'))
+    .filter((arquivo) => usosDoGrupo(arquivo.texto, GRUPO_DA_SUSPENSAO_DA_COORDENACAO).length > 0)
+    .map((arquivo) => arquivo.caminho)
+}
+
+/** O texto escreve na `suspensao_de_funcao`: `.insert(`, `.update(` ou `.delete(` sobre ela, ou o `insert into`, o `update` e o `delete from` dela em SQL. Comentário não conta. */
+function escreveNaSuspensaoDaCoordenacao(texto: string): boolean {
+  return /\.(?:insert|update|delete)\s*\(\s*suspensaoDeFuncao\b|\b(?:insert\s+into|update|delete\s+from)\s+(?:"?public"?\.)?"?suspensao_de_funcao\b/i.test(semComentarios(texto))
+}
+
+describe('arquitetura: a suspensão da coordenação é lida só pela porta e pela leitura do titular, e escrita só pelo GovernancaRepository (agentes, tarefa 2.0)', () => {
+  it('a tabela vem do pacote e das migrations, e não é nenhuma das da operação, do suboperador, do incidente nem a da Turmma', () => {
+    expect([...FISICOS_DA_SUSPENSAO_DA_COORDENACAO]).toEqual(['suspensao_de_funcao'])
+    expect(EXPORTS_DA_SUSPENSAO_DA_COORDENACAO.size).toBe(1)
+    expect(TABELAS_FISICAS).toContain('suspensao_de_funcao')
+    for (const outro of [FISICOS_DA_OPERACAO, FISICOS_DO_SUBOPERADOR, FISICOS_DO_INCIDENTE, FISICOS_DA_SUSPENSAO_DA_TURMMA]) expect(outro.has('suspensao_de_funcao')).toBe(false)
+  })
+
+  it('só a porta, a leitura do titular e o GovernancaRepository a tocam, por import, por namespace, pelo arquivo do schema ou pelo nome em SQL', () => {
+    // Cada entrada da lista é um arquivo que existe: um caminho que mudasse de lugar deixaria a lista valendo para nada.
+    for (const caminho of QUEM_PODE_TOCAR_A_SUSPENSAO_DA_COORDENACAO) expect(existsSync(join(RAIZ, caminho)), caminho).toBe(true)
+    expect(quemTocaASuspensaoDaCoordenacao(arquivosDoRepositorio()).sort()).toEqual([...QUEM_PODE_TOCAR_A_SUSPENSAO_DA_COORDENACAO].sort())
+  })
+
+  it('escreve só o GovernancaRepository: nenhum outro arquivo de produção insere, atualiza ou apaga a tabela', () => {
+    const escritores = arquivosDoRepositorio()
+      .filter((arquivo) => !deTeste(arquivo.caminho) && !FORA_DA_VARREDURA.includes(arquivo.caminho) && !arquivo.caminho.includes('/__fixtures__/'))
+      .filter((arquivo) => escreveNaSuspensaoDaCoordenacao(arquivo.texto))
+      .map((arquivo) => arquivo.caminho)
+    expect(escritores).toEqual([ESCRITOR_DA_SUSPENSAO_DA_COORDENACAO])
+  })
+
+  it('a Governança lê a suspensão só pela porta: o GovernancaRepository grava a tabela e não a seleciona', () => {
+    const repository = arquivosDoRepositorio().find((arquivo) => arquivo.caminho === ESCRITOR_DA_SUSPENSAO_DA_COORDENACAO)
+    expect(repository && usosDoGrupo(repository.texto, GRUPO_DA_SUSPENSAO_DA_COORDENACAO)).toContain('suspensaoDeFuncao')
+    expect(repository && semComentarios(repository.texto)).not.toMatch(/\.from\(\s*suspensaoDeFuncao\s*\)|\bfrom\s+"?suspensao_de_funcao/i)
+  })
+
+  it('reconhece a escrita em qualquer forma e não confunde leitura nem comentário com ela', () => {
+    for (const escrita of ['await this.banco.insert(suspensaoDeFuncao).values(x)', 'await tx.update( suspensaoDeFuncao ).set(x)', 'await tx.delete(suspensaoDeFuncao)', "sql`insert into suspensao_de_funcao (a) values (1)`", 'sql`update "suspensao_de_funcao" set a = 1`', 'sql`update "public"."suspensao_de_funcao" set a = 1`', "pool.query('DELETE FROM suspensao_de_funcao')"]) {
+      expect(escreveNaSuspensaoDaCoordenacao(escrita), escrita).toBe(true)
+    }
+    for (const leitura of ['await this.banco.select().from(suspensaoDeFuncao)', "sql`select id from suspensao_de_funcao t`", '// .insert(suspensaoDeFuncao)\n/* update suspensao_de_funcao */', 'await tx.update(suspensaoPelaTurmma).set(x)']) {
+      expect(escreveNaSuspensaoDaCoordenacao(leitura), leitura).toBe(false)
+    }
+  })
+
+  it('a varredura pega o uso em qualquer forma, e não confunde variável, comentário, fixture nem teste com tabela', () => {
+    const fora = [
+      { caminho: 'apps/api/src/assistente/suspensoes.repository.ts', texto: "import { and, suspensaoDeFuncao } from '@educa/core'" },
+      { caminho: 'apps/api/src/assistente/alias.ts', texto: "import { type Banco, suspensaoDeFuncao as suspensoes } from '@educa/core'" },
+      { caminho: 'apps/api/src/assistente/ns.ts', texto: "import * as n from '@educa/core'\nn.suspensaoDeFuncao" },
+      { caminho: 'apps/api/src/assistente/reexporta.ts', texto: "export { suspensaoDeFuncao } from '@educa/core'" },
+      { caminho: 'apps/api/src/assistente/schema.ts', texto: "import { suspensaoDeFuncao as s } from '../../../../packages/core/src/db/schema/suspensao-de-funcao.js'" },
+      { caminho: 'apps/worker/src/sql.ts', texto: "pool.query('select funcao from suspensao_de_funcao where retomada_em is null')" },
+      { caminho: 'apps/worker/src/sql-aspas.ts', texto: 'sql`update "public"."suspensao_de_funcao" set retomada_em = now()`' },
+    ]
+    const inocentes = [
+      { caminho: 'apps/api/src/assistente/texto.ts', texto: "const suspensaoDeFuncao = lerPedido()\n// a tabela suspensao_de_funcao\nimport { SuspensaoRepository } from '@educa/core'" },
+      { caminho: 'apps/api/src/governanca/governanca.int.test.ts', texto: "pool.query('select 1 from suspensao_de_funcao')" },
+      { caminho: 'tools/guardas/__fixtures__/tabela-fora-do-repository.ts', texto: "import { vinculo, type suspensaoDeFuncao } from '@educa/core'" },
+      { caminho: 'packages/core/src/index.ts', texto: "export { suspensaoDeFuncao } from './db/schema/suspensao-de-funcao.js'" },
+      { caminho: 'packages/core/src/db/schema/suspensao-de-funcao.ts', texto: 'export const suspensaoDeFuncao = pgTable()' },
+    ]
+    expect(quemTocaASuspensaoDaCoordenacao([...fora, ...inocentes])).toEqual(fora.map((arquivo) => arquivo.caminho))
+  })
+})
+
 /**
  * C40 a C42 e C36 (parte) (Tech Spec da A0, seção 6): as rotas `/v1/operacao/*` escapam das guardas de escola pelo
  * `isRouteWithoutSessao`, e o que impede que isso vire atalho é que os marcadores só existem na pasta da operação, que a rota
@@ -732,10 +927,10 @@ describe('arquitetura: os marcadores da operação só na pasta da operação (C
 describe('arquitetura: a rota @RotaDeOperacao tem a GuardaDeOperador no handler resolvido (C41)', () => {
   it('toda rota @RotaDeOperacao registrada tem a guarda', () => {
     const rotas = rotasDaApi().filter((rota) => rota.marcador === 'rota')
-    // I3 (A0b): a varredura enxerga exatamente o `/eu` e as onze rotas do painel (as oito da A0b, as duas `PUT` do orçamento de IA e o `GET …/uso-ia`), nem uma a mais, nem uma a menos.
+    // I3 (A0b): a varredura enxerga exatamente o `/eu` e as dezessete rotas do painel (as oito da A0b, as duas `PUT` do orçamento de IA, o `GET …/uso-ia`, as três de `…/escolas/:id/funcoes` e as três de `/funcoes`, em todas as escolas), nem uma a mais, nem uma a menos.
     expect(rotas.map(nomeDaRota).toSorted()).toEqual(ROTAS_COM_SESSAO_DE_OPERADOR)
-    expect(rotasDe([PainelController]).map(nomeDaRota).toSorted()).toEqual(ROTAS_DO_PAINEL.toSorted())
-    expect(ROTAS_DO_PAINEL).toHaveLength(11)
+    expect(rotasDe([PainelController, FuncoesDaOperacaoController]).map(nomeDaRota).toSorted()).toEqual(ROTAS_DO_PAINEL.toSorted())
+    expect(ROTAS_DO_PAINEL).toHaveLength(17)
     expect(rotasDeOperacaoSemGuarda(rotas)).toEqual([])
   })
 

@@ -10,12 +10,14 @@ import {
   removerPainel,
   semearEscolaDoConvite,
   semearPainel,
+  semearParadasNoLimite,
   type EscolaDoConvite,
   type PainelSemeado,
   type UsoDoPainel,
 } from './support/painel.ts'
+import { paginaNaoRola } from './support/coordenacao.ts'
 import { expect, test } from './support/profiles.ts'
-import { activate, conferirAListaQueRola, conferirQueCadaNumeroFicaEmUmaLinha, entrarNaOperacao, SIGN_IN_TIMEOUT_MS, trocarAPrimeiraDaResposta } from './support/operacao-screen.ts'
+import { activate, conferirAListaQueRola, conferirQueCadaNumeroFicaEmUmaLinha, entrarNaOperacao, preencherAEntradaDaOperacao, SIGN_IN_TIMEOUT_MS, trocarAPrimeiraDaResposta } from './support/operacao-screen.ts'
 import { ALVO_DE_TOQUE_PRINCIPAL_PX, rawCodePattern, horizontalOverflow, seriousViolations } from './support/checks.ts'
 
 /**
@@ -48,6 +50,15 @@ async function novoPainel(uso: UsoDoPainel): Promise<PainelSemeado> {
   const painel = await semearPainel(uso)
   paineis.push(painel)
   return painel
+}
+
+/** A resposta real do Uso, só com as escolas do caso: a página do banco de teste traz 25, e desenhar e varrer as outras não prova nada e leva o caso além da metade do prazo. */
+async function soComAsEscolas(page: Page, ids: readonly string[]): Promise<void> {
+  await page.route(ROTA_DO_USO, async (pedido) => {
+    const resposta = await pedido.fetch()
+    const lida = (await resposta.json()) as UsoDoPainelResponse
+    await pedido.fulfill({ response: resposta, json: { ...lida, itens: lida.itens.filter((escola) => ids.includes(escola.id)) } })
+  })
 }
 
 /**
@@ -99,7 +110,7 @@ async function irPelaNavegacao(page: Page, item: 'Escolas' | 'Uso', hasTouch: bo
   else await link.click()
 }
 
-/** As medidas da infra são as seis primeiras da linha e do cartão; as nove seguintes são as da IA (camada-ia, 8.0). */
+/** As medidas da infra são as seis primeiras da linha e do cartão; as dez seguintes são as da IA (camada-ia, 8.0; agentes, 10.0). */
 const MEDIDAS_DA_INFRA = 6
 
 interface EscolaNaTela {
@@ -449,7 +460,16 @@ test.describe('Uso (A0b, tarefa 8.0)', () => {
       porcentagem: 1234,
       situacao: 'definido',
     }
-    await trocarAPrimeiraDaResposta(page, ROTA_DO_USO, (escola) => ({ ...escola, ia: grande }))
+    // Duas tarefas, para o número da lista fechada (sem linha na tela) não ser o do total.
+    const paradas = {
+      hoje: 1_111_111,
+      mes: 2_222_222,
+      porTarefa: [
+        { tarefa: 'gerar_atividade_objetiva' as const, hoje: 1_000_000, mes: 2_000_000 },
+        { tarefa: 'classificar_secoes' as const, hoje: 111_111, mes: 222_222 },
+      ],
+    }
+    await trocarAPrimeiraDaResposta(page, ROTA_DO_USO, (escola) => ({ ...escola, ia: grande, noLimite: paradas }))
     await entrarNaOperacao(page, operador, hasTouch)
     await irPelaNavegacao(page, 'Uso', hasTouch)
     const reais = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -464,10 +484,78 @@ test.describe('Uso (A0b, tarefa 8.0)', () => {
       `R$ ${reais.format(98_765_432 / 112)} de R$ 5,00`,
       '1.234% do orçamento',
       '3.456.789',
+      // As paradas no limite (agentes, 10.0): cada número fica na mesma linha da palavra dele.
+      '1.111.111 hoje',
+      '2.222.222 no mês',
     ])
+    expect(await horizontalOverflow(page)).toBe(0)
+    // Aberta a lista por tarefa da escola trocada (a primeira), os números de cada uma também ficam inteiros.
+    await acionar(page.getByRole('main').getByRole('button', { name: /Ver por tarefa/ }).first(), hasTouch)
+    await conferirQueCadaNumeroFicaEmUmaLinha(page, ['1.000.000 hoje', '2.000.000 no mês', '111.111 hoje', '222.222 no mês'])
     expect(await horizontalOverflow(page)).toBe(0)
     await expect(page.getByRole('main')).toContainText('IA (hoje, até agora, e mês)')
     await expect(page.getByRole('main')).toContainText('A infra mostra o último dia fechado; a IA mostra hoje, até agora, e o mês corrente.')
+  })
+
+  test('Paradas no limite: a escola com cortes e a sem, "Ver por tarefa" com os nomes em português, sem rolagem de lado', async ({ page, hasTouch }) => {
+    test.slow()
+    // Duas escolas sem uso, que a ordem por nome põe na primeira página: só uma delas com execuções cortadas, de duas tarefas.
+    const comCortes = await umaEscolaNoBanco()
+    const semCortes = await umaEscolaNoBanco()
+    await semearParadasNoLimite(comCortes.id, [
+      { tarefa: 'gerar_atividade_objetiva', quantas: 2 },
+      { tarefa: 'classificar_secoes', quantas: 1 },
+    ])
+    await soComAsEscolas(page, [comCortes.id, semCortes.id])
+    await entrarNaOperacao(page, await novoOperador(), hasTouch)
+    const primeira = respostaDoUso(page, 1, 'nome')
+    await irPelaNavegacao(page, 'Uso', hasTouch)
+    const lida = (await (await primeira).json()) as UsoDoPainelResponse
+    const paradas = lida.itens.find((escola) => escola.id === comCortes.id)?.noLimite
+    expect(paradas?.porTarefa.map((tarefa) => tarefa.tarefa)).toEqual(['gerar_atividade_objetiva', 'classificar_secoes'])
+
+    const linha = linhaDaEscola(page, hasTouch, comCortes.nome)
+    const vizinha = linhaDaEscola(page, hasTouch, semCortes.nome)
+    await expect(linha).toContainText(`${numero.format(paradas?.hoje ?? -1)} hoje · ${numero.format(paradas?.mes ?? -1)} no mês`)
+    await expect(vizinha).toContainText('0 hoje · 0 no mês')
+    await expect(vizinha.getByRole('button', { name: /Ver por tarefa/ })).toHaveCount(0)
+
+    const botao = linha.getByRole('button', { name: /Ver por tarefa/ })
+    await expect(botao).toHaveAttribute('aria-expanded', 'false')
+    expect((await botao.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(ALVO_MINIMO_PX)
+    await acionar(botao, hasTouch)
+    await expect(botao).toHaveAttribute('aria-expanded', 'true')
+    await expect(linha.getByRole('listitem').filter({ hasText: 'Atividade objetiva' })).toBeVisible()
+    await expect(linha.getByRole('listitem').filter({ hasText: 'Classificação do material' })).toBeVisible()
+    await expect(linha).not.toContainText(/classificar_secoes|gerar_atividade_objetiva/)
+    // Com as duas tarefas abertas: a página não rola de lado, nem de cima a baixo no Chromebook.
+    await paginaNaoRola(page)
+    // No computador, a região da lista também não: o `sr-only` das colunas da direita escapava do recorte da tabela e a esticava para um vazio.
+    if (!hasTouch) {
+      const sobraDeLado = await page.getByRole('region', { name: 'Uso por escola' }).evaluate((regiao) => regiao.scrollWidth - regiao.clientWidth)
+      expect(sobraDeLado, 'a região "Uso por escola" rola de lado').toBe(0)
+    }
+    expect(await seriousViolations(page)).toEqual([])
+  })
+
+  test('Paradas no limite: o segundo operador na mesma aba não vê o que o primeiro abriu', async ({ page, hasTouch }) => {
+    test.slow()
+    const escola = await umaEscolaNoBanco()
+    await semearParadasNoLimite(escola.id, [{ tarefa: 'gerar_atividade_objetiva', quantas: 1 }])
+    await soComAsEscolas(page, [escola.id])
+    await entrarNaOperacao(page, await novoOperador(), hasTouch)
+    await irPelaNavegacao(page, 'Uso', hasTouch)
+    const linha = linhaDaEscola(page, hasTouch, escola.nome)
+    const botao = linha.getByRole('button', { name: /Ver por tarefa/ })
+    const tarefa = linha.getByRole('listitem').filter({ hasText: 'Atividade objetiva' })
+    await acionar(botao, hasTouch)
+    await expect(tarefa).toBeVisible()
+
+    await activate(page, 'Sair', hasTouch)
+    await preencherAEntradaDaOperacao(page, await novoOperador(), hasTouch)
+    await irPelaNavegacao(page, 'Uso', hasTouch)
+    await expect(botao).toHaveAttribute('aria-expanded', 'false', { timeout: SIGN_IN_TIMEOUT_MS })
+    await expect(tarefa).toHaveCount(0)
   })
 
   test('IA: a ordem por custo vai à barra e ao pedido, e a tela fica na ordem da resposta', async ({ page, hasTouch }) => {

@@ -46,6 +46,7 @@ import {
   exigirAdaptadorFalso,
   degrauNaJanela,
   descreverReserva,
+  descreverSala,
   faseDaLinhaDeComando,
   inicioDaLeituraDaJanela,
   julgarCenario,
@@ -340,6 +341,7 @@ const salaLimpa = (mudanca: Partial<ResultadoDaSala> = {}, escolas: readonly Med
   interrompidas: 14,
   tetoDeInterrompidas: 40,
   falhasForaDoKill: 0,
+  noLimite: 0,
   indisponiveis: 0,
   reservasRecusadas: 30,
   ...mudanca,
@@ -470,6 +472,16 @@ describe('a carga da manhã: o veredito', () => {
     expect(criterios(salaLimpa({ indisponiveis: 1 }))).toEqual(['indisponivel'])
   })
 
+  it('uma execução cortada no limite reprova a fase com critério próprio, e zero passa (agentes, 9.0)', () => {
+    expect(criterios(salaLimpa({ noLimite: 1 }))).toEqual(['execucoes_no_limite'])
+    expect(criterios(salaLimpa({ noLimite: 0 }))).toEqual([])
+    // O threshold do k6 sobre `execucoes_no_limite` entra como qualquer outro, com o nome da fase.
+    const cruzada = salaLimpa({ k6: { codigo: CODIGO_THRESHOLD_CRUZADO, cruzados: [{ metrica: 'execucoes_no_limite', criterio: 'count==0' }], esperaBP95Ms: undefined, interrompidas: 14, noLimite: 2 } })
+    expect(criterios(cruzada)).toEqual(['sala:execucoes_no_limite'])
+    expect(lerResumoDoK6(0, { metrics: { execucoes_no_limite: { count: 2 } } }).noLimite).toBe(2)
+    expect(lerResumoDoK6(0, { metrics: {} }).noLimite).toBeUndefined()
+  })
+
   it('threshold do k6 cruzado reprova com o nome da fase, e o k6 que caiu sem threshold cruzado também', () => {
     const cruzada = salaLimpa({ k6: { codigo: CODIGO_THRESHOLD_CRUZADO, cruzados: [{ metrica: 'indisponiveis_sala', criterio: 'count==0' }], esperaBP95Ms: undefined, interrompidas: 14 } })
     expect(criterios(cruzada)).toEqual(['sala:indisponiveis_sala'])
@@ -528,9 +540,13 @@ describe('a carga da manhã: o veredito', () => {
     expect(resultado).toMatchObject({ interrompidas: 21, tetoDeInterrompidas: 60, falhasForaDoKill: 6, indisponiveis: 1, reservasRecusadas: 93 })
     expect(resultado.escolas).toBe(escolas)
     const semNada = montarResultadoDaSala({ k6: { codigo: 0, cruzados: [], esperaBP95Ms: undefined }, escolas, teto: 5, falhas: {}, reservasRecusadas: undefined })
-    expect(semNada).toMatchObject({ interrompidas: 0, tetoDeInterrompidas: 5, falhasForaDoKill: 0, indisponiveis: 0, reservasRecusadas: undefined })
+    expect(semNada).toMatchObject({ interrompidas: 0, tetoDeInterrompidas: 5, falhasForaDoKill: 0, noLimite: 0, indisponiveis: 0, reservasRecusadas: undefined })
     // O que o banco diz entra no veredito: outra falha reprova, e o Prometheus sem resposta não inventa o balde.
     expect(criterios(montarResultadoDaSala({ k6: { codigo: 0, cruzados: [], esperaBP95Ms: undefined, interrompidas: 21 }, escolas, teto: 60, falhas: { IA_SAIDA_INVALIDA: 1 }, reservasRecusadas: 93 }))).toEqual(['falhas_fora_do_kill'])
+    // O corte do limite tem campo e critério próprios (não é "outra falha"): o banco o conta, e só ele reprova por esse nome.
+    const comCorte = montarResultadoDaSala({ k6: { codigo: 0, cruzados: [], esperaBP95Ms: undefined, interrompidas: 21 }, escolas, teto: 60, falhas: { LIMITE_DA_EXECUCAO: 2 }, reservasRecusadas: 93 })
+    expect(comCorte).toMatchObject({ noLimite: 2, falhasForaDoKill: 0 })
+    expect(criterios(comCorte)).toEqual(['execucoes_no_limite'])
   })
 
   it('o contador das interrompidas só é lido quando é número', () => {
@@ -613,6 +629,11 @@ describe('a fase `reserva`: o roteiro e o script falam das mesmas janelas', () =
     expect(script).toContain("const daSala = FASE === 'sala' ? sala() : FASE === 'reserva' ? reserva() : { cenarios: {}, thresholds: {} }")
     const sala = script.slice(script.indexOf('function sala()'), script.indexOf('function reserva()'))
     expect(sala).toContain("indisponiveis_sala: ['count==0']")
+    // O corte da execução (agentes, 9.0): zero nas duas fases, e o fim de execução da sala o conta com o contador próprio, que o threshold lê. Sem qualquer um, uma corrida com zero cortes passaria com ou sem eles.
+    expect(sala).toContain("execucoes_no_limite: ['count==0']")
+    expect(reserva).toContain("const thresholds = { execucoes_no_limite: ['count==0'] }")
+    expect(script).toContain("const execucoesNoLimite = new Counter('execucoes_no_limite')")
+    expect(script).toContain("else if (desfecho === 'LIMITE_DA_EXECUCAO') execucoesNoLimite.add(1, { escola, grupo })")
   })
 
   it('o contratado da janela do balde cheio deixa o balde do principal abaixo da carga e o enche antes do fim da janela, e o do resto das janelas é o da `sala`', () => {
@@ -695,6 +716,7 @@ const medidaDaJanela = (janela: NomeDaJanela, mudanca: Partial<MedidaDaJanela> =
   indisponiveis: 0,
   temposEsgotados: 0,
   interrompidas: 0,
+  noLimite: 0,
   outrasFalhas: 0,
   degrauDaReserva: janela === 'controle' ? 0 : 120,
   recusadasPeloBalde: janela === 'balde' ? 80 : 0,
@@ -758,6 +780,12 @@ describe('a fase `reserva`: o veredito', () => {
     expect(criteriosDaReserva(reservaLimpa({ controle: { interrompidas: 25 }, '5xx': { interrompidas: 25 } }))).toEqual([])
   })
 
+  it('a execução cortada no limite reprova a janela com critério próprio, em qualquer janela, e zero passa (agentes, 9.0)', () => {
+    expect(criteriosDaReserva(reservaLimpa({ '429': { noLimite: 1 } }))).toEqual(['no_limite_429'])
+    expect(criteriosDaReserva(reservaLimpa({ prazo: { noLimite: 3 }, balde: { noLimite: 1 } }))).toEqual(['no_limite_prazo', 'no_limite_balde'])
+    expect(criteriosDaReserva(reservaLimpa({ controle: { noLimite: 0 } }))).toEqual([])
+  })
+
   it('o degrau da reserva que não subiu reprova a janela, inclusive o contador que o Prometheus não devolveu; o controle não o exige', () => {
     expect(criteriosDaReserva(reservaLimpa({ '5xx': { degrauDaReserva: 0 } }))).toEqual(['reserva_nao_atendeu_5xx'])
     expect(criteriosDaReserva(reservaLimpa({ prazo: { degrauDaReserva: undefined } }))).toEqual(['reserva_nao_atendeu_prazo'])
@@ -784,8 +812,10 @@ describe('a fase `reserva`: o veredito', () => {
 
   it('o resultado de cada janela separa as falhas do banco: indisponível, prazo esgotado e interrompida têm campo próprio, e o resto é "outra"', () => {
     const medida = montarMedidaDaJanela('prazo', { amostras: 250, p95Ms: 6_500 }, { IA_INDISPONIVEL: 1, IA_TEMPO_ESGOTADO: 4, EXECUCAO_INTERROMPIDA: 3, IA_SAIDA_INVALIDA: 2, ERRO_X: 5 }, 120, 0)
-    expect(medida).toEqual({ janela: 'prazo', amostrasDoTutor: 250, turnoDoTutorP95Ms: 6_500, indisponiveis: 1, temposEsgotados: 4, interrompidas: 3, outrasFalhas: 7, degrauDaReserva: 120, recusadasPeloBalde: 0 })
-    expect(montarMedidaDaJanela('controle', { amostras: 0, p95Ms: null }, {}, undefined, undefined)).toMatchObject({ indisponiveis: 0, temposEsgotados: 0, interrompidas: 0, outrasFalhas: 0, degrauDaReserva: undefined })
+    expect(medida).toEqual({ janela: 'prazo', amostrasDoTutor: 250, turnoDoTutorP95Ms: 6_500, indisponiveis: 1, temposEsgotados: 4, interrompidas: 3, noLimite: 0, outrasFalhas: 7, degrauDaReserva: 120, recusadasPeloBalde: 0 })
+    // O corte do limite não é "outra falha": tem campo próprio.
+    expect(montarMedidaDaJanela('prazo', { amostras: 250, p95Ms: 6_500 }, { LIMITE_DA_EXECUCAO: 2, IA_SAIDA_INVALIDA: 1 }, 120, 0)).toMatchObject({ noLimite: 2, outrasFalhas: 1 })
+    expect(montarMedidaDaJanela('controle', { amostras: 0, p95Ms: null }, {}, undefined, undefined)).toMatchObject({ indisponiveis: 0, temposEsgotados: 0, interrompidas: 0, noLimite: 0, outrasFalhas: 0, degrauDaReserva: undefined })
     expect(lerResumoDoK6(0, { metrics: { tempos_esgotados_reserva: { count: 9 } } }).temposEsgotados).toBe(9)
     expect(lerResumoDoK6(0, { metrics: {} }).temposEsgotados).toBeUndefined()
   })
@@ -921,8 +951,8 @@ describe('a fase `reserva`: o que a corrida lê e escolhe', () => {
   it('o relatório da fase traz, por janela, o prazo esgotado e o resto, o que não foi lido e o limite da queda; diz que as falhas são de qualquer função', () => {
     const linhas = descreverReserva(
       reservaLimpa(
-        { prazo: { temposEsgotados: 10, indisponiveis: 2 }, '5xx': { degrauDaReserva: undefined, turnoDoTutorP95Ms: null }, balde: { recusadasPeloBalde: 140 } },
-        { k6: { codigo: 0, cruzados: [], esperaBP95Ms: undefined, temposEsgotados: 10, interrompidas: 3 }, trocasAtrasadas: ['429'] },
+        { prazo: { temposEsgotados: 10, indisponiveis: 2 }, '5xx': { degrauDaReserva: undefined, turnoDoTutorP95Ms: null }, balde: { recusadasPeloBalde: 140 }, '429': { noLimite: 2 } },
+        { k6: { codigo: 0, cruzados: [], esperaBP95Ms: undefined, temposEsgotados: 10, interrompidas: 3, noLimite: 2 }, trocasAtrasadas: ['429'] },
       ),
     )
     const texto = linhas.join('\n')
@@ -936,7 +966,20 @@ describe('a fase `reserva`: o que a corrida lê e escolhe', () => {
     expect(texto).toContain('limite da queda 7400 ms')
     expect(texto).toContain('k6: 10 execuções com IA_TEMPO_ESGOTADO e 3 interrompidas vistas pelo aluno; trocas de worker atrasadas: 429')
     expect(texto).toContain('de qualquer função (Tutor, ferramenta e proposta)')
+    // O corte no limite, por janela, com o que o banco leu e o que o k6 viu (agentes, 9.0).
+    expect(texto).toContain('no limite da execução (LIMITE_DA_EXECUCAO), por janela: controle 0, 5xx 0, prazo 0, 429 2, balde 0; k6: 2')
+    expect(descreverReserva(reservaLimpa()).join('\n')).toContain('prazo 0, 429 0, balde 0; k6: 0')
     // Sem o controle medido, o limite não existe.
     expect(descreverReserva(reservaLimpa({ controle: { turnoDoTutorP95Ms: null } })).join('\n')).toContain('p95 do turno -; limite da queda -')
+  })
+})
+
+describe('o relatório da carga da manhã diz quantas execuções o limite cortou (agentes, 9.0)', () => {
+  const extras = { amostras: { rssMaximoMiB: {}, conexoesMaximas: 0 }, telemetria: { espera: undefined, modeloMenor: undefined, indisponivel: undefined, picoDoBalde: undefined, picoDoPool: undefined }, consumo: [], falhas: {} }
+
+  it('o que o banco leu e o que o k6 viu, lado a lado, e zero quando nada foi cortado', () => {
+    const cortada = descreverSala(salaLimpa({ noLimite: 3, k6: { codigo: 0, cruzados: [], esperaBP95Ms: undefined, interrompidas: 14, noLimite: 2 } }), extras).join('\n')
+    expect(cortada).toContain('no limite da execução: 3 (k6: 2)')
+    expect(descreverSala(salaLimpa(), extras).join('\n')).toContain('no limite da execução: 0 (k6: 0)')
   })
 })

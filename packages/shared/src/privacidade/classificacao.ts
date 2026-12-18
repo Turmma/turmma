@@ -128,6 +128,8 @@ export const CLASSIFICACAO_DAS_TABELAS: Readonly<Record<string, ClassificacaoDaT
   // aponta para ele. Entra no arquivo de quem corrigiu (`corrigido_por`), como ato dele, sem dado de aluno; nunca no do aluno.
   gabarito_corrigido: fixo('registro_de_decisao', FIM_DE_CONTRATO, 'corrigido_por'),
   suspensao_de_funcao: fixo('registro_de_decisao', FIM_DE_CONTRATO, 'suspensa_por', 'retomada_por'),
+  // A suspensão pela Turmma (agentes, 1.0): registro de decisão como a da coordenação, mas de quem é da nossa equipe: `suspensa_por` e `retomada_por` são o apelido do operador, não o id de pessoa da escola, e a tabela fica fora do arquivo do titular. A linha "em todas" não tem escola.
+  suspensao_pela_turmma: fixo('registro_de_decisao', FIM_DE_CONTRATO),
   atividade_aplicada: fixo('registro_de_decisao', FIM_DE_CONTRATO, 'aplicada_por'),
   // O registro do que o expurgo da escola apagou, só com a categoria e a contagem: 5 anos, pelo próprio expurgo (tarefa
   // 5.0). Sem pessoa, e fora do arquivo; fica no grupo do registro de decisão, que é o dos registros de prestação de contas.

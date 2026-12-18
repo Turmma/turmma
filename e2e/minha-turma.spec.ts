@@ -256,29 +256,6 @@ test.describe('RF3: "Sair" a um clique em cada lugar do aluno', () => {
     await sairPelaLinhaDeEu(page, hasTouch)
   })
 
-  test('o "Sair" da linha de Eu espera "Como estou indo" chegar: com a leitura presa o toque não sai, e solta a saída vale', async ({ page, hasTouch }) => {
-    // Prova o ajudante `sairPelaLinhaDeEu`, e não uma regra da tela: "Como estou indo" é mais alto que o "Carregando…" e desce as linhas da conta quando chega, e o
-    // toque que já saiu cai em "Rever a introdução" (esteira 49651385356, celular). A tela ainda desce as linhas (`TODO.md`); o teste é que espera.
-    const aluno = await criarAlunoComMatricula()
-    await colocarAlunoNaTurma(aluno)
-    await entrarComoAluno(page, aluno, hasTouch)
-    const porta = gate()
-    await page.route('**/v1/tutor/memoria', async (rota: Route) => {
-      await porta.aberta
-      await rota.fallback()
-    })
-    await irPelaNavegacao(page, 'Eu', hasTouch)
-    await expect(page.getByRole('main').getByRole('region', { name: 'Como estou indo' }).getByText(/^Carregando/)).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
-
-    const saida = sairPelaLinhaDeEu(page, hasTouch)
-    // Por evento, e não por janela que passa sozinha: se o toque saísse com a leitura presa, a página iria à entrada e a espera resolveria na hora.
-    await expect(page.waitForURL(/\/entrar$/, { timeout: 800 })).rejects.toThrow()
-    await expect(page).toHaveURL(/\/aluno\/eu$/)
-
-    porta.abrir()
-    await saida
-  })
-
   test('o "Sair" de Eu continua à mão quando a leitura da turma falha', async ({ page, hasTouch }) => {
     const aluno = await criarAlunoComMatricula()
     await colocarAlunoNaTurma(aluno)

@@ -22,6 +22,7 @@ import { Entrar } from './pages/Entrar'
 import { Mfa } from './pages/Mfa'
 import { Escolas } from './pages/Escolas'
 import { Uso } from './pages/Uso'
+import { Funcoes } from './pages/Funcoes'
 import { useOperacaoPageTitle } from './document-title'
 
 /**
@@ -104,6 +105,13 @@ export default function OperacaoRoutes() {
           <Protegida>
             <ComSessao>
               <Uso />
+            </ComSessao>
+          </Protegida>
+        </Route>
+        <Route path={OPERACAO_ROUTES.funcoes}>
+          <Protegida>
+            <ComSessao>
+              <Funcoes />
             </ComSessao>
           </Protegida>
         </Route>

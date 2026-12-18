@@ -145,6 +145,8 @@ describe('mapa de ações da auditoria', () => {
       'contestacao.recusada',
       'funcao.suspensa',
       'funcao.retomada',
+      'funcao.suspensa_pela_turmma',
+      'funcao.retomada_pela_turmma',
       'turma.desempenho_lido',
       'analista.nominal_lido',
     ]) {
@@ -316,6 +318,23 @@ describe('mapa de ações da auditoria', () => {
     expect(suspensa.safeParse({ funcao: 'correcao_de_objetiva', motivo: 'incidente' }).success).toBe(true)
     expect(suspensa.safeParse({ funcao: 'correcao_de_objetiva', motivo: 'a professora Ana reclamou' }).success).toBe(false)
     expect(suspensa.safeParse({ funcao: 'corretor', motivo: null }).success).toBe(false)
+  })
+
+  it('agentes 3.4: a suspensão e a retomada da Turmma levam a função, o motivo de lista fechada e se é em todas, sem apelido, pessoa nem texto livre', () => {
+    const suspensa = ACOES_DE_AUDITORIA['funcao.suspensa_pela_turmma']
+    const retomada = ACOES_DE_AUDITORIA['funcao.retomada_pela_turmma']
+    expect([suspensa.entidade, suspensa.antes, suspensa.finalidade]).toEqual(['suspensao_pela_turmma', null, null])
+    expect([retomada.entidade, retomada.finalidade]).toEqual(['suspensao_pela_turmma', null])
+    const base = { funcao: 'correcao_de_objetiva', motivo: 'incidente', emTodas: false }
+    expect(suspensa.depois.safeParse(base).success).toBe(true)
+    for (const invalido of [{ ...base, motivo: 'a professora Ana reclamou' }, { ...base, motivo: null }, { ...base, funcao: 'corretor' }, { ...base, emTodas: 'nao' }, { ...base, emTodas: undefined }, { ...base, apelido: 'ana-ops' }, { ...base, suspensaPor: 'ana-ops' }]) {
+      expect(suspensa.depois.safeParse(invalido).success, JSON.stringify(invalido)).toBe(false)
+    }
+    const antes = { funcao: 'correcao_de_objetiva', suspensaEm: '2026-12-17T10:00:00.000Z', emTodas: false }
+    expect(retomada.antes.safeParse(antes).success).toBe(true)
+    for (const invalido of [{ ...antes, suspensaEm: 'ontem' }, { ...antes, emTodas: undefined }, { ...antes, motivo: 'incidente' }]) expect(retomada.antes.safeParse(invalido).success, JSON.stringify(invalido)).toBe(false)
+    expect(retomada.depois.safeParse({ retomadaEm: '2026-12-17T11:00:00.000Z' }).success).toBe(true)
+    for (const invalido of [{}, { retomadaEm: 'agora' }, { retomadaEm: '2026-12-17T11:00:00.000Z', retomadaPor: 'ana-ops' }]) expect(retomada.depois.safeParse(invalido).success, JSON.stringify(invalido)).toBe(false)
   })
 
   it.each([

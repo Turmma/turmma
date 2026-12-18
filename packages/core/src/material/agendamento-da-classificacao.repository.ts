@@ -7,7 +7,7 @@ import { disciplina } from '../db/schema/disciplina.js'
 import { execucaoAgente } from '../db/schema/execucao-agente.js'
 import { habilidadeDaSecao, material, materialSerie, secaoDoMaterial } from '../db/schema/material.js'
 import { serie } from '../db/schema/serie.js'
-import { suspensaoDeFuncao } from '../db/schema/suspensao-de-funcao.js'
+import { SuspensaoRepository } from '../ia/suspensao.repository.js'
 import { SECOES_POR_EXECUCAO } from '../ia/tasks/classificar-secoes.js'
 import type { JobOutbox } from '../queue/job-outbox.js'
 
@@ -73,14 +73,14 @@ export type AlvoDaMudancaDeRecorte = { readonly materialId: string } | { readonl
 export class AgendamentoDaClassificacaoRepository {
   constructor(private readonly tx: DatabaseTransaction) {}
 
-  /** A função da classificação não está suspensa na escola do contexto: a suspensão vigente é a que não foi retomada. */
+  /**
+   * A função da classificação não está suspensa na escola do contexto, por **nenhuma** das duas origens: a da coordenação, a da Turmma na escola e a da Turmma em todas. Quem responde é a porta
+   * (`SuspensaoRepository`, na transação de quem agenda), e este repository não lê mais a tabela de suspensão (agentes, 2.0).
+   */
   async funcaoEstaAtiva(): Promise<boolean> {
-    const vigentes = await this.tx
-      .select({ id: suspensaoDeFuncao.id })
-      .from(suspensaoDeFuncao)
-      .where(and(eq(suspensaoDeFuncao.escolaId, requireEscolaId()), eq(suspensaoDeFuncao.funcao, FUNCAO_DA_CLASSIFICACAO), isNull(suspensaoDeFuncao.retomadaEm)))
-      .limit(1)
-    return vigentes.length === 0
+    // Sem escola no contexto a conferência falha aqui, antes da porta, como em todo método deste repository (regra 10, item 3; a guarda `repositories-com-escopo` pede a prova no método).
+    requireEscolaId()
+    return !(await new SuspensaoRepository(this.tx).estaSuspensa(FUNCAO_DA_CLASSIFICACAO))
   }
 
   /** As próximas seções a agendar, na ordem do id, até `limite`: a regra da rotina das 19h, e a mesma da extração do material (as seções dele acabaram de nascer, sem execução). */

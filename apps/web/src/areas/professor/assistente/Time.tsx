@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation } from 'wouter'
 import { ApiError, errorMessage } from '../../../api/client'
+import { TIME_QUERY_KEY } from '../../../api/chaves-do-professor'
 import { aplicarEntregaDecidida, entregasQueryOptions, decidirEntrega, recarregarEntregas } from '../artefatos/api/entregas'
 import { agenteDoTime, timeQueryOptions, funcaoSuspensa } from './api/time'
 import { meusVinculosQueryOptions } from '../comum/api/vinculos'
@@ -26,8 +27,10 @@ import { AvisoNaEntregaDeFuncaoSuspensa } from '../comum/avisos'
 import {
   aprovacaoDaEntrega,
   AVISO_DA_JUSTIFICATIVA,
+  AVISO_DA_APROVACAO_RECUSADA_POR_SUSPENSAO,
   avisoDaFuncaoSuspensa,
   decideAqui,
+  canAprovarAqui,
   EFEITO_DE_APROVAR,
   EFEITO_DE_REJEITAR,
   isFiltroDoTime,
@@ -64,6 +67,8 @@ const idDoCartao = (entregaId: string) => `entrega-${entregaId}`
  * disso a versão pode ir ao aluno; **Rejeitar** pede a justificativa. As duas passam por `POST /v1/entregas/:id/decidir`,
  * a aprovação registrada (regra 70, item 3): não há atalho em volta dela. Depois de decidir, a entrega mostra quem e
  * quando. O clique duplo não decide duas vezes, e a entrega que outra aba já decidiu vira a tela atualizada, e não erro.
+ * **Com a função suspensa, a versão adaptada pendente só se rejeita** (agentes, RF14): o Aprovar some e fica o aviso, sem dizer quem suspendeu. A suspensão que chega com a
+ * tela aberta volta como `FUNCAO_SUSPENSA`: nada foi aprovado, a tela relê o time e o item perde o Aprovar.
  *
  * **O feed não aparece vazio** para a professora com turma (regra 50, item 6): sem entrega nenhuma, a tela mostra o que
  * cada função do Assistente faz e como pedir. O cabeçalho diz, em português comum e como a escola o configurou
@@ -97,6 +102,13 @@ export default function Time() {
       definirAberta(undefined)
     },
     onError: async (erro) => {
+      // A função foi suspensa com a tela aberta: nada foi aprovado. A tela relê o time (é ele que diz que a função está suspensa), e o item perde o Aprovar e ganha o aviso.
+      if (erro instanceof ApiError && erro.codigo === ErrorCode.FUNCAO_SUSPENSA) {
+        definirAviso(AVISO_DA_APROVACAO_RECUSADA_POR_SUSPENSAO)
+        await cliente.invalidateQueries({ queryKey: TIME_QUERY_KEY })
+        definirAberta(undefined)
+        return
+      }
       // Outra aba, ou o primeiro clique, já decidiu: a tela se atualiza e mostra como ficou.
       if (!(erro instanceof ApiError) || erro.codigo !== ErrorCode.ENTREGA_JA_DECIDIDA) return
       definirAviso('Esta entrega já tinha sido decidida. A tela foi atualizada com a decisão.')
@@ -147,7 +159,7 @@ export default function Time() {
   }
 
   const turmaDaAberta = aberta === undefined ? undefined : nomes[aberta.entrega.turmaId]
-  const falhaDaDecisao = decidir.isError && !(decidir.error instanceof ApiError && decidir.error.codigo === ErrorCode.ENTREGA_JA_DECIDIDA) ? errorMessage(decidir.error) : undefined
+  const falhaDaDecisao = decidir.isError && !(decidir.error instanceof ApiError && (decidir.error.codigo === ErrorCode.ENTREGA_JA_DECIDIDA || decidir.error.codigo === ErrorCode.FUNCAO_SUSPENSA)) ? errorMessage(decidir.error) : undefined
   const problemaDaJustificativa = problemaDoTexto(justificativa, LIMITES_DA_JUSTIFICATIVA)
   const focoDeReserva = aberta === undefined ? undefined : () => document.getElementById(idDoCartao(aberta.entrega.id))?.focus()
 
@@ -208,7 +220,7 @@ export default function Time() {
                   <li key={funcao.chave} data-funcao={funcao.chave} className="flex min-w-0 flex-col gap-1">
                     <p className="flex min-w-0 flex-wrap items-center gap-2 font-medium text-tinta">
                       {funcao.nome}
-                      {funcao.suspensa && <StatusBadge familia="info">Suspensa pela coordenação</StatusBadge>}
+                      {funcao.suspensa && <StatusBadge familia="info">Suspensa nesta escola</StatusBadge>}
                     </p>
                     <p className="min-w-0 text-sm break-words text-apoio">
                       <span className="font-medium">Faz sozinha: </span>
@@ -314,7 +326,9 @@ export default function Time() {
               ) : (
                 <Conversation rotulo="O que o Assistente de ensino fez">
                   {visiveis.map((entrega) => {
-                    const suspensao = avisoDaFuncaoSuspensa(entrega, funcaoSuspensa(time.data, entrega.funcao))
+                    const suspensa = funcaoSuspensa(time.data, entrega.funcao)
+                    const suspensao = avisoDaFuncaoSuspensa(entrega, suspensa)
+                    const aprova = canAprovarAqui(entrega, suspensa)
                     return (
                     <div key={entrega.id} id={idDoCartao(entrega.id)} tabIndex={-1} data-entrega={entrega.estado} className="flex min-w-0 scroll-mt-48 flex-col gap-1 rounded-cartao">
                       <p className="text-[13px] text-sutil">{formatDateTime(entrega.criadaEm)}</p>
@@ -337,16 +351,8 @@ export default function Time() {
                                 <span className="sr-only">: {entrega.titulo}</span>
                               </Link>
                             )}
-                            {decideAqui(entrega) && (
-                              <>
-                                <Button variante="oficial" onClick={() => open(entrega, 'aprovar')}>
-                                  Aprovar<span className="sr-only"> {entrega.titulo}</span>
-                                </Button>
-                                <Button variante="perigo" onClick={() => open(entrega, 'rejeitar')}>
-                                  Rejeitar…<span className="sr-only"> {entrega.titulo}</span>
-                                </Button>
-                              </>
-                            )}
+                            {aprova && <Button variante="oficial" onClick={() => open(entrega, 'aprovar')}>Aprovar<span className="sr-only"> {entrega.titulo}</span></Button>}
+                            {decideAqui(entrega) && <Button variante="perigo" onClick={() => open(entrega, 'rejeitar')}>Rejeitar…<span className="sr-only"> {entrega.titulo}</span></Button>}
                           </>
                         }
                       >

@@ -88,6 +88,8 @@ export const resumoDoAnalista = defineTask({
   prompt: PROMPT_RESUMO_DO_ANALISTA,
   maximoDeTokensDeSaida: 6000,
   maximoDeTokensDeEntrada: 642300,
+  // O pior caminho ao preço-teto do perfil, com folga de até 10% (`limite-da-execucao.test.ts` o confere): 6 passos.
+  limiteDaExecucao: { passos: 6, custoMicros: 41_000_000 },
   levaTextoLivreDePessoa: false,
   levaTextoDeAluno: false,
   categoriasEnviadas: ['trabalho_do_aluno'],

@@ -14,6 +14,8 @@ import { OperadorMeService } from './eu/eu.service.js'
 import { OperacaoLoginFailureCounter } from './login-failure-counter.js'
 import { operadorGuardProviders } from './operador.guard.js'
 import { OperadorRepository } from './operador/operador.repository.js'
+import { FuncoesDaOperacaoController } from './funcoes/funcoes.controller.js'
+import { FuncoesDaOperacaoService } from './funcoes/funcoes.service.js'
 import { PainelController } from './painel/painel.controller.js'
 import { PainelService } from './painel/painel.service.js'
 import { OperadorMfaController } from './mfa/segundo-fator.controller.js'
@@ -43,7 +45,7 @@ export class OperacaoModule {
   static forRoot(identidade: AuthConfig, opcoes: OperacaoModuleOptions): DynamicModule {
     return {
       module: OperacaoModule,
-      controllers: [OperadorMeController, ConviteDeOperadorController, EntradaDoOperadorController, OperadorMfaController, SessaoDoOperadorController, PainelController],
+      controllers: [OperadorMeController, ConviteDeOperadorController, EntradaDoOperadorController, OperadorMfaController, SessaoDoOperadorController, PainelController, FuncoesDaOperacaoController],
       providers: [
         ...operadorGuardProviders(identidade),
         // Uma série só para as duas etapas da entrada, criada uma vez.
@@ -95,6 +97,7 @@ export class OperacaoModule {
         },
         { provide: OperadorMeService, useFactory: (banco: Database) => new OperadorMeService(new OperadorRepository(banco)), inject: [DB] },
         { provide: PainelService, useFactory: (banco: Database) => new PainelService(banco), inject: [DB] },
+        { provide: FuncoesDaOperacaoService, useFactory: (banco: Database) => new FuncoesDaOperacaoService(banco), inject: [DB] },
       ],
     }
   }
