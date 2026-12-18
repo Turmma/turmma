@@ -758,7 +758,7 @@ fase vem antes da F9 no piloto (D89).
 da versão certa; a marcação duvidosa cai na conferência ou no lançamento manual; teste prova que o QR não carrega gabarito e
 que a imagem não sai do aparelho do professor (D89); e nenhum campo guarda nota ou devolutiva de discursiva gerada por IA.
 
-## F7 — `chat-e-ferramentas-professor` [ ]
+## F7 — `chat-e-ferramentas-professor` [~]
 **Depende de:** F6
 
 **Cortada em quatro specs em 16/12/2026, pelo Joaquim** (`.processo/ordens/corte-da-f7.md`): esta, as conversas e as
