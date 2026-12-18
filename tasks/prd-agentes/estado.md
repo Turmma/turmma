@@ -1,9 +1,9 @@
 # Estado da execução — agentes
 
 ## Agora
-- **Espero:** linha 1: o `RELATÓRIO` do `Implementador` da tarefa 10.0, com partida em 18/12 ~08:00, 1ª tentativa. Linhas 2 e 3: ociosas. É a última tarefa: depois vem a validação (passo 8)
+- **Espero:** o `RELATÓRIO` do `Validador` (rodada 1), no andar da spec, a partir de 18/12. As 14 tarefas estão feitas; as linhas 1 a 3 ficam ociosas, para correção se a validação reprovar. Enquanto ele roda, ninguém usa o ambiente de teste 0
 - **Devo ainda:** a M1 da retro espera a F7. As cinco respostas do Joaquim (abaixo). Não liberar o Tutor a escola entre a 8.0 e a 11.0 (do relatório da 9.0). (A observação do histograma e do contador de falha de `daExecucao` foi no `PEDIDO` da 10.0, 18/12.)
-- **Base:** `spec/agentes` em `5c735c1d`; esteira verde em `0d9baac` (execução 50215755708), a de `5c735c1d` vai rodar
+- **Base:** `spec/agentes` em `796768bb`; esteira verde em `5c735c1` (execução 50279995614), a de `796768bb` vai rodar. Antes de validar, conferi as linhas do `TODO.md` com dono Implementador: nenhuma diz a aluno ou família o contrário do que aconteceu
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -25,6 +25,7 @@
 | 9.0 | `dcf48b60` | Sonnet 5.5 | conformidade 3 (REPROVADO 1ª e 2ª, ESCALADA, `diagnostico-9`: a Saída 2 do runbook sai); test-engineer 3; revisor-geral 3; os outros 3 | linha 1; encontro 17/12, spec em `47ce560d`; `Para o Joaquim:` abriu parada (abaixo) |
 | correção `2026-12-17-material-pronto-some-na-esteira` | `086a2cec` | Sonnet 5.5 | test-engineer e revisor-geral 2; os outros 1 | linha 1; encontro 18/12, spec em `0d9baac5`; causa fora da 11.0 (a leitura da tela saía na rede lenta), só e2e mudou |
 | 12.0 | `6124c743` | Sonnet 5.5 | frontend-reviewer 4 (AJUSTES 1ª a 3ª, `BLOQUEIO`, destravado pelo Joaquim); test-engineer e revisor-geral 4 (`ESCALADA` na 2ª, `diagnostico-12`); os outros 4 | linha 2; encontro 18/12, spec em `5c735c1d`; `Para o Joaquim:` abriu parada (acima), que não segura a 10.0 |
+| 10.0 | `a736200e` | Sonnet 5.5 | 2 (todos os sete; frontend-reviewer AJUSTES na 1ª) | linha 1; encontro 18/12, spec em `796768bb`; levou o histograma e o contador de `daExecucao` do `TODO.md`; o alerta de `ia.gasto.leitura_falhas` ficou como divergência registrada (`TODO.md`) |
 
 ## Esperando o Joaquim
 ## 18/12 ~08:00 — F11, tarefa 12.0 (`Para o Joaquim:` do relatório)
