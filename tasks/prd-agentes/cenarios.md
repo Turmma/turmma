@@ -108,6 +108,9 @@ Agentes, 5.0 (resolvido na implementação): a Governança traz `suspensaoPelaTu
 | Tela | Teste | O que prova |
 |---|---|---|
 | Operação · Funções | `e2e/operacao-funcoes.spec.ts` (novo), `chromebook` e `celular` | sem confirmação não suspende; motivo da lista, em português; o efeito e o número de escolas na confirmação; retomar com confirmação; com escola escolhida, as três linhas e cada botão no que existe; anúncio e foco |
+| Operação · Funções, a busca | unidade de tela, `Funcoes.test.tsx`, e e2e | a API não filtra por nome: a busca é no navegador sobre as escolas lidas, "Ler mais escolas" lê as 25 seguintes, e "Nenhuma escola lida tem esse nome" diz que a que falta pode estar na página seguinte; o "N escolas" da confirmação de "em todas" é o `total` da API |
+| Operação · Funções, a caixa das achadas | unidade de tela, `Funcoes.test.tsx`, e e2e `chromebook` e `celular` | a partir de 768 px, o foco que sai da busca fecha a caixa, e o focado não fica coberto; "Ler mais" não a fecha; o Escape fecha, guarda o termo e devolve o foco ao campo; no `celular`, com o termo digitado, um toque em "Suspender nesta escola" abre o diálogo |
+| Operação · Funções, escolas de mesmo nome | unidade de tela, `Funcoes.test.tsx` e `textos-das-funcoes.test.ts` | a rede distingue a achada, o título, a abrangência da confirmação e o anúncio |
 | Operação · Uso | `e2e/operacao-uso.spec.ts` | "0 hoje · 0 no mês" na tabela e no cartão de 360 px; "Ver por tarefa" com o nome em português |
 | Governança | `e2e/agentes.spec.ts` (os Agentes moram nele, e não em `governanca.spec.ts`) | o selo da Turmma com data, motivo e que só a Turmma retoma, sem botão e sem prometer aviso |
 | Mensagens | unidade de tela | "Não deu para terminar este pedido. Tente de novo, com um pedido menor."; "Não deu para gerar o resumo agora. Tente de novo em instantes." |

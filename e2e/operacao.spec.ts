@@ -166,7 +166,7 @@ test.describe('área do operador Turmma', () => {
     }
   }
 
-  test('a barra de topo é clara e tem a marca e o "Sair" à vista em Escolas e em Uso, a 360 e a 1366 px, nos dois temas', async ({ page, hasTouch }) => {
+  test('a barra de topo é clara e tem a marca e o "Sair" à vista em Escolas, em Uso e em Funções, a 360 e a 1366 px, nos dois temas', async ({ page, hasTouch }) => {
     const operador = await criarOperadorComSegundoFator()
     await entrarNaOperacao(page, operador, hasTouch)
     const navegacao = page.getByRole('navigation', { name: 'Operação' })
@@ -176,7 +176,7 @@ test.describe('área do operador Turmma', () => {
       for (const largura of [1366, 360]) {
         await page.setViewportSize({ width: largura, height: 800 })
         // A troca de tela é pelo link da navegação, e não por `goto`: sem recarga, cada medida custa um instante.
-        for (const tela of ['Escolas', 'Uso']) {
+        for (const tela of ['Escolas', 'Uso', 'Funções']) {
           const onde = `${tela} a ${String(largura)} px, ${esquema}`
           await navegacao.getByRole('link', { name: tela }).click()
           await expect(page, onde).toHaveTitle(`${tela} · Operação Turmma`, { timeout: SIGN_IN_TIMEOUT_MS })

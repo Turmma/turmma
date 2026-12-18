@@ -160,6 +160,25 @@ Nenhuma chamada nova.
   pela coordenação (só leitura). Cada ação age só no que existe. Suspender e retomar abrem confirmação com a função, a
   abrangência (com quantas escolas, em todas), o efeito de `EFEITO_DA_SUSPENSAO` ou o que volta a funcionar, e o motivo.
   Anúncio, foco e 429 como em `Agentes.tsx` e no Orçamento. No celular, cartões.
+  **Ao implementar a 12.0:** (a) a busca por nome é **no navegador**: `GET /v1/operacao/escolas` é estrito (só `pagina` e `ordem`, 25 por
+  página) e não filtra por nome; a tela lê as páginas que a pessoa pede ("Ler mais escolas") e filtra as já lidas, diz "Lidas N de M" e,
+  sem achar, "Nenhuma escola lida tem esse nome"; o "N escolas" da confirmação de "em todas" é o `total` da primeira página, e o botão
+  de "em todas" fica desligado até ele chegar. (b) Fora dos "Arquivos previstos": `operacao/textos-das-funcoes.ts` (os textos, com
+  teste), `efeito-da-suspensao.ts` (o `EFEITO_DA_SUSPENSAO` num módulo sem área: `chunk-names.test.ts` proíbe o chunk da operação de
+  importar de `areas/coordenacao/`, e `textos-da-governanca.ts` o reexporta), `ConfirmDialog.tsx` (nova propriedade `rodape`, com
+  teste, e a linha do catálogo em `docs/interface.md`), `DialogoDaOperacao.tsx` (o gancho `useRegistrarDialogoDaOperacao`), `textos.ts` (o nome `textoDoErroDaOperacao` para o texto de falha comum, porque o `restos` de `tools/renomear` recusa o nome antigo em arquivo novo),
+  `api/funcoes.test.ts`, `e2e/operacao.spec.ts` (o caso da barra de cima passa a percorrer as três abas). A confirmação usa o
+  `ConfirmDialog` porque a guarda `perigo-cheio` proíbe um botão cheio de perigo fora dele. `document-title.ts` não muda: o gancho
+  `useOperacaoPageTitle` já recebe o nome da aba. (c) No A e depois B o TanStack aborta a leitura de A quando a tela deixa de a
+  observar; o isolamento está na chave (`['operacao','funcoes','escola', id]`), a unidade o prova com a leitura de A segurada, e o
+  e2e afirma a ausência depois de o pedido de A terminar (chegando ou abortado). (d) No e2e nenhum caso grava a suspensão em todas: no servidor ela vale para todas as escolas do banco do e2e, que todos os specs usam em paralelo, e muda telas de outros specs (o aviso do Painel da coordenação, o selo do Hoje do professor, o sinal do turno do Tutor). Onde a tela precisa dela, a escrita e o `emTodas` da leitura são trocados na rota, com o contrato de `packages/shared` (`funcaoDaOperacaoResponseSchema`);
+  a rota em todas está provada na integração (`operacao-funcoes-em-todas.int.test.ts`). A escrita numa escola é real, na escola do próprio caso. (e) A caixa das
+  achadas, a partir de 768 px, é um popup sobre a lista: abre ao digitar, fecha quando o foco sai do bloco da busca e no Escape (que devolve o foco ao campo e
+  guarda o termo) e reabre quando o foco volta de fora (regra 50, item 11). O "Ler mais" e o "Tentar de novo" de dentro dela se desligam
+  ao serem acionados, e o navegador tira o foco deles sem destino: a caixa segue aberta e recebe o foco. Abaixo de 768 px ela está no
+  fluxo da página e não fecha (fechar é só a classe `md:hidden`): se saísse, o que vem depois subiria antes do clique, e o primeiro toque
+  num botão de função se perderia. (f) O anúncio de uma ação numa
+  escola diz o nome dela e o da rede, porque o nome se repete entre redes.
 - **Operação, Uso**: "Paradas no limite", "0 hoje · 0 no mês", na tabela e no cartão; "Ver por tarefa" expande a linha com
   o nome da tarefa em português.
 - **Governança**: "Funcionando" só sem nenhuma suspensão; "Suspender" só sem a da coordenação; o selo da Turmma é texto, diz a

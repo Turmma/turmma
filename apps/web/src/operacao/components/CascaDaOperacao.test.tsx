@@ -90,10 +90,11 @@ describe('a barra de topo da operação', () => {
     expect(screen.queryByRole('button', { name: 'Sair' })).toBeNull()
   })
 
-  it('a navegação tem Escolas e Uso, e só o link da tela em que a pessoa está leva o aria-current', () => {
-    for (const [caminho, aceso, apagado] of [
-      ['/operacao', 'Escolas', 'Uso'],
-      ['/operacao/uso', 'Uso', 'Escolas'],
+  it('a navegação tem Escolas, Uso e Funções, e só o link da tela em que a pessoa está leva o aria-current', () => {
+    for (const [caminho, aceso, apagados] of [
+      ['/operacao', 'Escolas', ['Uso', 'Funções']],
+      ['/operacao/uso', 'Uso', ['Escolas', 'Funções']],
+      ['/operacao/funcoes', 'Funções', ['Escolas', 'Uso']],
     ] as const) {
       const { unmount } = render(
         <Dentro caminho={caminho}>
@@ -103,11 +104,26 @@ describe('a barra de topo da operação', () => {
         </Dentro>,
       )
       const navegacao = screen.getByRole('navigation', { name: 'Operação' })
-      expect(within(navegacao).getAllByRole('link')).toHaveLength(2)
+      expect(within(navegacao).getAllByRole('link')).toHaveLength(3)
       expect(within(navegacao).getByRole('link', { name: aceso }).getAttribute('aria-current')).toBe('page')
-      expect(within(navegacao).getByRole('link', { name: apagado }).getAttribute('aria-current')).toBeNull()
+      for (const nome of apagados) expect(within(navegacao).getByRole('link', { name: nome }).getAttribute('aria-current')).toBeNull()
       unmount()
     }
+  })
+})
+
+describe('o item Funções (agentes, 12.0)', () => {
+  it('o link leva a /operacao/funcoes, entre Uso e o fim da navegação, e diz "Funções"', () => {
+    render(
+      <Dentro caminho="/operacao">
+        <CascaDaOperacao aoSair={() => undefined} saindo={false}>
+          <p>conteúdo</p>
+        </CascaDaOperacao>
+      </Dentro>,
+    )
+    const links = within(screen.getByRole('navigation', { name: 'Operação' })).getAllByRole('link')
+    expect(links.map((link) => link.textContent)).toEqual(['Escolas', 'Uso', 'Funções'])
+    expect(links[2]?.getAttribute('href')).toBe('/operacao/funcoes')
   })
 })
 

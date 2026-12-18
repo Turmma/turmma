@@ -83,6 +83,12 @@ export function textoDaFalha(erro: unknown): string {
 }
 
 /**
+ * O mesmo texto de falha, com o nome que as telas novas da operação usam (a aba Funções): o nome da função acima é de um mapa de
+ * renomeação já aplicado, e o `restos` (`tools/renomear`) só o libera nos arquivos que o mapa classificou.
+ */
+export const textoDoErroDaOperacao = textoDaFalha
+
+/**
  * O endereço (`slug`) que já é de outra escola: o `CONFLITO` do `POST /v1/operacao/escolas` (Tech Spec da A0b, seção 7c).
  * Aparece no próprio campo, que é onde está o que corrigir (cenário W10).
  */

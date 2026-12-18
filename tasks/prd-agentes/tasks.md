@@ -86,13 +86,13 @@
   - [x] 11.4 `docs/interface.md`
   - [x] 11.5 Testes: a mensagem de cada superfície, sem código
 
-- [ ] **12.0 — Operação, aba Funções: suspender e retomar, numa escola ou em todas**
-  - [ ] 12.1 A rota, a navegação e o título
-  - [ ] 12.2 A lista e as três linhas da escola escolhida
-  - [ ] 12.3 Os diálogos de suspender e retomar
-  - [ ] 12.4 Os quatro estados e o celular
-  - [ ] 12.5 `docs/interface.md`
-  - [ ] 12.6 Testes: sem confirmação não suspende; o motivo em português; o recomeço; 360 e 1366 px
+- [x] **12.0 — Operação, aba Funções: suspender e retomar, numa escola ou em todas**
+  - [x] 12.1 A rota, a navegação e o título
+  - [x] 12.2 A lista e as três linhas da escola escolhida
+  - [x] 12.3 Os diálogos de suspender e retomar
+  - [x] 12.4 Os quatro estados e o celular
+  - [x] 12.5 `docs/interface.md`
+  - [x] 12.6 Testes: sem confirmação não suspende; o motivo em português; o recomeço; 360 e 1366 px
 
 - [x] **13.0 — As AIAs da adaptação e do resumo e alerta do Analista, etapas 2 a 6**
   - [x] 13.1 `docs/aia/adaptacao.md`

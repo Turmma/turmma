@@ -1206,9 +1206,9 @@ Não é área da escola: é a nossa. Só o operador Turmma entra, com conta pró
 obrigatório, e nenhuma pessoa de escola alcança estas telas.
 
 **Uma tela só, sem lateral** (D80): uma barra de topo, com a marca, "Operação Turmma" e a conta do
-operador com "Sair", e duas abas, **Escolas** e **Uso**. Uma linha fixa diz que a operação não vê
+operador com "Sair", e três abas, **Escolas**, **Uso** e **Funções**. Uma linha fixa diz que a operação não vê
 dado de aluno nem de professor. A X1 (15.0) trocou a faixa preta do topo pela barra clara, e a X2
-põe as duas abas na página.
+põe as abas na página.
 
 - **Aba Escolas**: a lista de redes e escolas, com o estado da primeira coordenação e contagens de
   turmas, alunos e professores ativos do ano em curso. Só número, nunca nome. Os estados são sete, e
@@ -1264,6 +1264,27 @@ põe as duas abas na página.
   - **Só da Operação**: reais e tokens por escola ficam nesta aba, que é do operador da Turmma. A coordenação da escola vê "IA do mês: N% do
     previsto", sem reais nem tokens (6.0, D40: a escola paga por aluno, sem crédito visível). Levar esta tabela, os 12 meses ou o custo por aluno
     à Governança ou ao Painel da escola pede decisão nova, antes de qualquer tela.
+- **Aba Funções** (`/operacao/funcoes`; agentes, 12.0; RF8 e RF10): as sete funções de IA, cada uma num cartão, com o estado da suspensão da
+  Turmma **em todas as escolas** ("Sem suspensão em todas as escolas", ou "Suspensa em todas as escolas desde 10/12/2026, 23:00", com o motivo
+  em português e o apelido de quem operou, que só a Operação lê). No alto, o campo "Buscar escola pelo nome": a API lista 25 escolas por vez e
+  não filtra, então a busca percorre as que já leu (sem acento nem caixa, até cinco achadas), diz quantas leu ("Lidas 25 escolas de 40.") e
+  "Ler mais escolas" lê as 25 seguintes. Cada achada mostra o nome e a **rede** (o nome da escola não é único). A partir de 768 px as achadas são
+  uma caixa **sobre a lista**, com rolagem própria: elas não empurram a lista nem fazem a página rolar. Ali a caixa fecha quando o foco sai da busca
+  e no Escape (que devolve o foco ao campo e guarda o termo), e reabre quando o foco volta. Abaixo de 768 px as achadas ficam no fluxo da
+  página e não fecham, para o primeiro toque num botão de função não se perder. Com uma escola escolhida, o topo encolhe
+  (sem a dica do campo; a leitura e o "Ler mais" só voltam com um termo digitado), o título da lista é "Funções na escola X", com "Rede: Y" e
+  "Ver todas as escolas" ao lado, e o foco vai ao título (ao voltar, ao campo). Cada função tem **três linhas**: "Em todas as
+  escolas", "Nesta escola" e "Pela coordenação". Cada botão só existe onde há o que fazer: "Suspender" sem suspensão, "Retomar" onde a Turmma
+  suspendeu; a linha da coordenação é **só texto** ("Esta tela só mostra: a escola retoma a dela."), sem botão. Os botões de "em todas" esperam a
+  contagem de escolas, que a confirmação diz.
+  - **Confirmação**: o diálogo diz a função, a abrangência ("Em todas as escolas (37 escolas)" ou "Só na escola X, da rede Y"), o efeito (o mesmo que a escola
+    lê em Agentes; em todas, "vale também para as escolas criadas depois") e, ao suspender, o campo obrigatório "Motivo", da lista fechada, em
+    português: a chave nunca aparece (a dica do campo diz que o motivo fica na auditoria de cada escola afetada, ou só na da escola). Retomar diz o que volta a funcionar e onde outra suspensão ainda segura a função. Cancelar não manda nada.
+  - **Depois de agir**: a tela anuncia ("A função "X" está suspensa em todas as escolas."), a linha troca "Suspender" por "Retomar" (numa escola, o anúncio diz o nome dela e a rede) e o foco volta ao
+    botão dela. O 429 diz em quantos minutos tentar de novo, dentro do diálogo; o clique duplo manda um pedido só. Se a suspensão já não existe
+    (`NAO_ENCONTRADO`), o diálogo fica com "Essa suspensão já não está em vigor. A lista foi atualizada.", o botão de confirmar sai e "Fechar" fecha.
+  - **Estados e celular**: carregando, erro com "Tentar de novo", vazio ("Nenhuma escola criada ainda.", com "Ir para Escolas") e com dado. No celular, um cartão por função
+    e a página rola; a partir de 768 px a lista rola por dentro e a página não.
 
 A pele é a mesma do produto (D80), e a barra com "Operação Turmma" é a marca de que ali é a operação,
 para ninguém confundir com a tela de uma escola. As medidas estão na seção 11.4.
@@ -2353,7 +2374,7 @@ prova isso (RF6 da X1).
 | Peça | Desenho | Estados e teclado |
 |---|---|---|
 | `Dialog` (R) | Sobre o `veu`. Caixa centrada de até 520 px, canto 16, borda 2 e degrau 4 (o anel e o degrau são a `shadow-flutua`). Título em `t-secao`, **sem altura mínima de 64 px** (produto: o diálogo de um campo e dois botões precisa caber nos 640 px de um celular baixo, A72). Miolo com 24 px (20 abaixo de 640), e a caixa rola por dentro; rodapé com os botões à direita. **Sem "X" no cabeçalho** (produto: ele seria o primeiro controle do Tab, e todo diálogo já tem "Cancelar" ou "Fechar") | O `veu` vale para todo `<dialog>` modal, e por isso a gaveta da casca (13.0) já o herda a partir da 7.0: não é decisão dela. Ao abrir, o foco vai ao primeiro campo ou ao primeiro botão do rodapé; na confirmação, ao texto. O Tab e o Shift+Tab não saem da caixa; o Esc fecha; ao fechar, o foco volta a quem abriu, ou ao `focoDeReserva` quando esse saiu da página |
-| `ConfirmDialog`, `dialogs.tsx` (R) | A caixa do `Dialog` (produto: 520 px, e não os 460 do mockup: uma largura só para todo diálogo). **Dois botões do mesmo tamanho**, em duas colunas iguais a partir de 640 px e empilhados abaixo, com o `secundario` primeiro (à esquerda, ou em cima) e o que confirma depois, em `oficial` ou em `perigo` cheio. O `perigo` cheio só vive dentro de uma confirmação, e a lista é fechada: a `ConfirmDialog`, a `DangerConfirmDialog` de `dialogs.tsx` e o `DialogoDeDecisao` dos pedidos de nome, mais a definição do botão e a galeria, que mostra o desenho. `components/perigo-cheio.test.ts` a guarda: um uso novo reprova. A `DangerConfirmDialog` mantém os botões à direita, com a largura do rótulo e a mesma altura (produto) | O que vai acontecer está escrito antes dos botões (regra 50, item 8). O foco começa no texto, e nenhum botão o recebe ao abrir |
+| `ConfirmDialog`, `dialogs.tsx` (R) | A caixa do `Dialog` (produto: 520 px, e não os 460 do mockup: uma largura só para todo diálogo). **Dois botões do mesmo tamanho**, em duas colunas iguais a partir de 640 px e empilhados abaixo, com o `secundario` primeiro (à esquerda, ou em cima) e o que confirma depois, em `oficial` ou em `perigo` cheio. Aceita um `rodape` da área (na Operação, o aviso de inatividade, que fora da caixa modal ficaria inerte). O `perigo` cheio só vive dentro de uma confirmação, e a lista é fechada: a `ConfirmDialog`, a `DangerConfirmDialog` de `dialogs.tsx` e o `DialogoDeDecisao` dos pedidos de nome, mais a definição do botão e a galeria, que mostra o desenho. `components/perigo-cheio.test.ts` a guarda: um uso novo reprova. A `DangerConfirmDialog` mantém os botões à direita, com a largura do rótulo e a mesma altura (produto) | O que vai acontecer está escrito antes dos botões (regra 50, item 8). O foco começa no texto, e nenhum botão o recebe ao abrir |
 | `ReauthDialog` (R) | O diálogo da sessão vencida, na mesma caixa e com os campos da pele (borda 2 em `borda-campo`, fundo `campo`). O véu dele é o forte, preto a 75% nos dois temas, e não o `veu` (produto: a tela de quem saiu tem de sumir) | Funciona com outro diálogo aberto por baixo |
 | `Sheet` (N) | A partir de 768 px, entra pela direita com 480 px e a altura da janela. Abaixo, folha de baixo de até 88% da altura, com canto de 20 em cima e a área segura do aparelho no pé. Cabeçalho de 64 px, com o título em `t-secao` e o "Fechar" de 44 px; rodapé opcional com os botões à direita. Não anima largura nem altura | Diálogo modal: o Tab não sai, e o foco entra no miolo, e não no "Fechar" (produto: quem abre quer ler). Fecha com o "Fechar" e com o Esc, e só com eles: o toque fora não fecha (produto: apagaria o que foi digitado). Ao fechar, o foco volta a quem abriu, ou ao `focoDeReserva` |
 
@@ -2646,10 +2667,10 @@ Uma tela só, sem lateral (seção 5a).
 - **Barra de topo** de 72 px (56 no celular, contando a borda), face `fundo`, borda de baixo de 2:
   a pinta e "Operação Turmma" em 17 px e 700 (sem o fio vertical do mockup: o nome já traz a marca);
   à direita, a `ThemePreference`, o nome do operador e o **Sair**, à vista. Abaixo dela, a navegação
-  "Operação" (Escolas e Uso), com o item da tela em `azul-texto`, sublinhado e `aria-current`. Troca a
+  "Operação" (Escolas, Uso e Funções), com o item da tela em `azul-texto`, sublinhado e `aria-current`. Troca a
   faixa preta de antes (X1, 15.0)
 - **O corpo** é uma página de painel, com o título "Operação", a linha fixa de que a operação não vê
-  dado de aluno nem de professor, e as abas **Escolas** e **Uso** (X2)
+  dado de aluno nem de professor, e as abas **Escolas**, **Uso** e **Funções** (X2; agentes, 12.0)
 
 ### 11.5 Telas-chave, até a spec da área
 
