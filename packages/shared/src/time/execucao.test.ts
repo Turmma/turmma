@@ -43,6 +43,14 @@ describe('execução de agente: 202 com o id, e a consulta até terminar', () =>
     for (const campo of [{ entrada: {} }, { modelo: 'qwen' }, { custoMicros: 12 }, { solicitadaPor: UM_ID }]) expect(execucaoResponseSchema.safeParse({ ...concluida, ...campo }).success, Object.keys(campo)[0]).toBe(false)
   })
 
+  it('o corte (`LIMITE_DA_EXECUCAO`) é um erro possível em toda tarefa, com a mensagem do catálogo (agentes, 9.0)', () => {
+    const falhou = { ...concluida, estado: 'falhou', resultado: null, erro: 'LIMITE_DA_EXECUCAO' }
+    // As quatro superfícies (a ferramenta, a proposta, o turno do Tutor e o resumo do Analista) e a classificação do lote: a tela lê o mesmo `GET` em todas.
+    for (const tarefa of TAREFAS_DE_IA) expect(execucaoResponseSchema.safeParse({ ...falhou, tarefa }).success, tarefa).toBe(true)
+    expect(MENSAGENS_DE_ERRO.LIMITE_DA_EXECUCAO).toMatch(/Tente de novo/)
+    expect(MENSAGENS_DE_ERRO.LIMITE_DA_EXECUCAO).not.toMatch(/\b(erro|exception|timeout|provedor|modelo|token|limite|passo|custo)\b/i)
+  })
+
   it('todo código de erro tem o formato que o banco aceita na execução e no consumo', () => {
     for (const codigo of Object.values(ErrorCode)) expect(codigo, codigo).toMatch(FORMATO_DO_CODIGO_DE_ERRO)
     for (const cru of ['saida invalida', 'ia_indisponivel', 'Error: boom', 'X']) expect(cru, cru).not.toMatch(FORMATO_DO_CODIGO_DE_ERRO)

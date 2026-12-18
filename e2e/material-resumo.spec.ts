@@ -1,6 +1,6 @@
 import type { APIRequestContext, Locator, Page, Request, Route } from '@playwright/test'
 import { abrirNavegacao, entrarPelaTelaComSegundoFator, lateral, SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
-import { irPelaCoordenacao, linhasDaTabela, paginaNaoRola } from './support/coordenacao.ts'
+import { esperarAsLeiturasDaTela, irPelaCoordenacao, linhasDaTabela, paginaNaoRola } from './support/coordenacao.ts'
 import { CAMINHO_DO_PDF_DE_DEMONSTRACAO, criarMaterialNoBanco, criarMateriaisNoBanco, recusasNaAuditoria, vincularMaterialAsSeriesNoBanco } from './support/material.ts'
 import { expect, test } from './support/profiles.ts'
 import { abrirPelaApiSemMedirAPrimeiraCarga, configurarSegundoFatorPelaApi } from './support/mfa.ts'
@@ -45,7 +45,7 @@ interface Cenario {
 }
 
 /** Uma escola com uma disciplina e a coordenadora dela na aba Material, entrando pela API (como `material.spec.ts`). `antes` roda com a sessão ainda fechada. */
-async function abrirMaterial(page: Page, request: APIRequestContext, antes?: (cenario: Cenario) => Promise<void>): Promise<Cenario> {
+async function abrirMaterial(page: Page, request: APIRequestContext, antes?: (cenario: Cenario) => Promise<void>, { leituraSegurada = false }: { readonly leituraSegurada?: boolean } = {}): Promise<Cenario> {
   const coordenadora = await criarEquipeComSenha('coordenador')
   const estrutura = await montarEstruturaNoBanco(coordenadora.escolaId)
   const cenario = { coordenadora, estrutura }
@@ -53,6 +53,7 @@ async function abrirMaterial(page: Page, request: APIRequestContext, antes?: (ce
   await abrirPelaApiSemMedirAPrimeiraCarga(page, request, coordenadora, '/coordenacao/material', async () => {
     await expect(page).toHaveURL(/\/coordenacao\/material$/, { timeout: SIGN_IN_TIMEOUT_MS })
     await expect(principal(page).getByRole('heading', { level: 1, name: 'Escola' })).toBeAttached({ timeout: SIGN_IN_TIMEOUT_MS })
+    if (!leituraSegurada) await esperarAsLeiturasDaTela(page, lista(page))
   })
   return cenario
 }
@@ -126,7 +127,7 @@ test.describe('O resumo do material', () => {
           return rota.fallback()
         },
       )
-    })
+    }, { leituraSegurada: true })
     const botao = principal(page).getByRole('button', { name: 'Enviar material' })
     await expect(resumo(page).getByRole('status').filter({ hasText: 'Carregando o resumo…' })).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
     await expect(botao).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })

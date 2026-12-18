@@ -1,6 +1,6 @@
 import type { APIRequestContext, Locator, Page, Request, Route } from '@playwright/test'
 import { SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
-import { linhasDaTabela, paginaNaoRola } from './support/coordenacao.ts'
+import { esperarAsLeiturasDaTela, linhasDaTabela, paginaNaoRola } from './support/coordenacao.ts'
 import {
   CAMINHO_DO_PDF_DE_DEMONSTRACAO,
   criarCapitulosNoBanco,
@@ -11,7 +11,7 @@ import {
   tituloDoMaterialNoBanco,
   vincularMaterialAUmaSerieNoBanco,
 } from './support/material.ts'
-import { expect, test } from './support/profiles.ts'
+import { descricaoDaTelaTravada, expect, test } from './support/profiles.ts'
 import { abrirPelaApiSemMedirAPrimeiraCarga } from './support/mfa.ts'
 import { criarEquipeComSenha, criarTodasAsSeriesNoBanco, montarEstruturaNoBanco, type EquipeDeTeste, type EstruturaDeTeste } from './support/seed.ts'
 import { horizontalOverflow, seriousViolations } from './support/checks.ts'
@@ -71,6 +71,7 @@ async function abrirMaterial(page: Page, request: APIRequestContext, antes?: (ce
   await abrirPelaApiSemMedirAPrimeiraCarga(page, request, coordenadora, '/coordenacao/material', async () => {
     await expect(page).toHaveURL(/\/coordenacao\/material$/, { timeout: SIGN_IN_TIMEOUT_MS })
     await expect(principal(page).getByRole('heading', { level: 1, name: 'Escola' })).toBeAttached({ timeout: SIGN_IN_TIMEOUT_MS })
+    await esperarAsLeiturasDaTela(page, lista(page))
   })
   return cenario
 }
@@ -305,5 +306,39 @@ test.describe('O painel do material', () => {
     await expect(page.getByRole('button', { name: 'Salvar alterações' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Enviar edição nova' })).toHaveCount(0)
     expect(pedidos).toEqual([])
+  })
+})
+
+/** O prazo da primeira espera no caso da abertura travada: folga sobre a carga sem a rede do perfil (perto de 2 s) e longe dos 20 s do cliente. */
+const PRAZO_DA_ABERTURA_TRAVADA_MS = 5_000
+
+/**
+ * A trava da rede do navegador numa leitura da tela Material (`2026-12-17-material-pronto-some-na-esteira`): o cabeçalho chega, o corpo
+ * não, e a tela fica em "Carregando…". Aqui a rota segura a primeira leitura das disciplinas e não a responde; as seguintes passam.
+ */
+test.describe('a leitura da tela Material que não termina na abertura', () => {
+  const avisosGuardados: string[] = []
+  test.use({ prazoDaTelaMs: PRAZO_DA_ABERTURA_TRAVADA_MS, avisoDaEsteira: { escrever: (linha) => avisosGuardados.push(linha) } })
+
+  test('a abertura recarrega uma vez e devolve a tela com a lista lida', async ({ page, request }, testInfo) => {
+    let leituras = 0
+    await page.route(
+      (url) => url.pathname === '/v1/disciplinas',
+      async (rota: Route) => {
+        leituras += 1
+        if (leituras > 1) await rota.continue()
+      },
+    )
+    await abrirMaterial(page, request, async (cenario) => {
+      await materialPronto(cenario, 'Capítulo pronto')
+    })
+
+    // Contagem, sem espera: a lista já tem de estar na tela quando a abertura devolve.
+    expect(await linhaDe(page, 'Capítulo pronto').getByText('Pronto · 12 páginas').count()).toBe(1)
+    expect(leituras).toBe(2)
+    expect(testInfo.annotations.filter((anotacao) => anotacao.type === 'primeira-carga-travou').map((anotacao) => anotacao.description)).toEqual([
+      descricaoDaTelaTravada(page.url(), PRAZO_DA_ABERTURA_TRAVADA_MS),
+    ])
+    expect(avisosGuardados).toHaveLength(1)
   })
 })

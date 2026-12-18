@@ -120,6 +120,8 @@ export interface ResumoDoK6 {
   interrompidas?: number | undefined
   /** As execuções que terminaram `IA_TEMPO_ESGOTADO` (`tempos_esgotados_reserva`, só na `FASE=reserva`); `undefined` sem nenhuma. */
   temposEsgotados?: number | undefined
+  /** As execuções que o aluno viu terminar `LIMITE_DA_EXECUCAO` (`execucoes_no_limite`, nas fases `sala` e `reserva`; agentes, 9.0); `undefined` sem nenhuma. Quem julga é o banco, e o contador do k6 é a segunda leitura. */
+  noLimite?: number | undefined
 }
 
 /** Lê o `--summary-export` do k6, em que `true` num threshold quer dizer cruzado. */
@@ -137,6 +139,7 @@ export function lerResumoDoK6(codigo: number, resumo: unknown): ResumoDoK6 {
     turnoBP95Ms: numeroDaMetrica(metricas, 'turno_b', 'p(95)'),
     interrompidas: numeroDaMetrica(metricas, 'execucoes_interrompidas', 'count'),
     temposEsgotados: numeroDaMetrica(metricas, 'tempos_esgotados_reserva', 'count'),
+    noLimite: numeroDaMetrica(metricas, 'execucoes_no_limite', 'count'),
   }
 }
 
@@ -444,9 +447,24 @@ export interface ResultadoDaSala {
   readonly tetoDeInterrompidas: number
   /** As execuções `falhou` no banco com qualquer erro que não seja `EXECUCAO_INTERROMPIDA`: a carga da manhã não pode ter nenhuma. */
   readonly falhasForaDoKill: number
+  /** As execuções `falhou LIMITE_DA_EXECUCAO` no banco: o limite da tarefa é o pior caminho legítimo, e a carga da manhã, que só tem uso legítimo, não pode cortar nenhuma (agentes, 9.0; RF4). */
+  readonly noLimite: number
   readonly indisponiveis: number
   /** `ia.degradacao{degrau="espera"}` na janela: as reservas que o balde recusou. `undefined`: o Prometheus não respondeu. */
   readonly reservasRecusadas: number | undefined
+}
+
+/** As falhas da carga da manhã, pelo banco: o `kill -9` que interrompe mais que o teto (ou nenhuma), o corte no limite, o erro que ninguém previu e o aluno que viu "indisponível". */
+function reprovacoesDasFalhasDaSala(resultado: ResultadoDaSala): Reprovacao[] {
+  const reprovacoes: Reprovacao[] = []
+  if (resultado.interrompidas > resultado.tetoDeInterrompidas) {
+    reprovacoes.push({ criterio: 'interrompidas_acima_do_teto', detalhe: `sala: ${resultado.interrompidas} execuções interrompidas, e os jobs ativos lidos antes do kill eram ${resultado.tetoDeInterrompidas}` })
+  }
+  if (resultado.interrompidas === 0) reprovacoes.push({ criterio: 'kill_sem_efeito', detalhe: 'sala: o kill -9 do worker-ia-1 não interrompeu nenhuma execução: a fase não provou a reentrega' })
+  if (resultado.noLimite > 0) reprovacoes.push({ criterio: 'execucoes_no_limite', detalhe: `sala: ${resultado.noLimite} execuções terminaram LIMITE_DA_EXECUCAO, e o limite da tarefa é o pior caminho legítimo` })
+  if (resultado.falhasForaDoKill > 0) reprovacoes.push({ criterio: 'falhas_fora_do_kill', detalhe: `sala: ${resultado.falhasForaDoKill} execuções falharam com outro erro que não EXECUCAO_INTERROMPIDA nem LIMITE_DA_EXECUCAO` })
+  if (resultado.indisponiveis > 0) reprovacoes.push({ criterio: 'indisponivel', detalhe: `sala: ${resultado.indisponiveis} execuções terminaram IA_INDISPONIVEL` })
+  return reprovacoes
 }
 
 /** O que reprova a carga da manhã: os thresholds do k6, o contador do `kill -9`, as esperas de cada escola e o teto que não mordeu. Relatório, não portão: o código de saída é o que a corrida diz, e o relatório o registra. */
@@ -455,12 +473,7 @@ export function julgarSala(resultado: ResultadoDaSala): Reprovacao[] {
   for (const { metrica, criterio } of resultado.k6.cruzados) reprovacoes.push({ criterio: `sala:${metrica}`, detalhe: `sala: ${metrica} ${criterio}` })
   const saidaEsperada = resultado.k6.cruzados.length > 0 ? CODIGO_THRESHOLD_CRUZADO : 0
   if (resultado.k6.codigo !== saidaEsperada) reprovacoes.push({ criterio: 'k6_sala', detalhe: `sala: k6 saiu com ${resultado.k6.codigo}, e o resumo pedia ${saidaEsperada}` })
-  if (resultado.interrompidas > resultado.tetoDeInterrompidas) {
-    reprovacoes.push({ criterio: 'interrompidas_acima_do_teto', detalhe: `sala: ${resultado.interrompidas} execuções interrompidas, e os jobs ativos lidos antes do kill eram ${resultado.tetoDeInterrompidas}` })
-  }
-  if (resultado.interrompidas === 0) reprovacoes.push({ criterio: 'kill_sem_efeito', detalhe: 'sala: o kill -9 do worker-ia-1 não interrompeu nenhuma execução: a fase não provou a reentrega' })
-  if (resultado.falhasForaDoKill > 0) reprovacoes.push({ criterio: 'falhas_fora_do_kill', detalhe: `sala: ${resultado.falhasForaDoKill} execuções falharam com outro erro que não EXECUCAO_INTERROMPIDA` })
-  if (resultado.indisponiveis > 0) reprovacoes.push({ criterio: 'indisponivel', detalhe: `sala: ${resultado.indisponiveis} execuções terminaram IA_INDISPONIVEL` })
+  reprovacoes.push(...reprovacoesDasFalhasDaSala(resultado))
   for (const escola of resultado.escolas) {
     const julgar = (fila: string, amostras: number, p95: number | null, limite: number) => {
       if (amostras < AMOSTRAS_MINIMAS_DA_SALA || p95 === null) reprovacoes.push({ criterio: `sem_amostra_${fila}`, detalhe: `sala: ${escola.escola} tem ${amostras} jobs da fila ${fila}, e o p95 pede ao menos ${AMOSTRAS_MINIMAS_DA_SALA}` })
@@ -707,7 +720,7 @@ export function descreverSala(resultado: ResultadoDaSala, extras: { amostras: Am
     linhas.push(`  ${escola.escola.padEnd(7)}  ${ms(escola.esperaDoTutorP95Ms).padEnd(10)} (${String(escola.amostrasDoTutor).padStart(4)})      ${ms(escola.esperaDaFerramentaP95Ms).padEnd(10)} (${String(escola.amostrasDaFerramenta).padStart(3)})           ${ms(escola.turnoDoTutorP95Ms)}`)
   }
   linhas.push(
-    `  execuções interrompidas pelo kill -9: ${resultado.interrompidas} (teto lido antes: ${resultado.tetoDeInterrompidas}); outras falhas: ${resultado.falhasForaDoKill}; "indisponível": ${resultado.indisponiveis}`,
+    `  execuções interrompidas pelo kill -9: ${resultado.interrompidas} (teto lido antes: ${resultado.tetoDeInterrompidas}); outras falhas: ${resultado.falhasForaDoKill}; "indisponível": ${resultado.indisponiveis}; no limite da execução: ${resultado.noLimite} (k6: ${resultado.k6.noLimite ?? 0})`,
     `  falhas por erro no banco: ${Object.entries(extras.falhas).map(([erro, n]) => `${erro} ${n}`).join(', ') || 'nenhuma'}`,
     `  balde de tokens: reservas que esperaram ${numero(extras.telemetria.espera)}, foram ao modelo menor ${numero(extras.telemetria.modeloMenor)}, terminaram indisponíveis ${numero(extras.telemetria.indisponivel)}; pico do balde geral ${extras.telemetria.picoDoBalde === undefined ? 'não lido' : extras.telemetria.picoDoBalde.toFixed(2)} do contratado (0,80 é cheio)`,
     `  pool do banco: pico de conexões em uso ${numero(extras.telemetria.picoDoPool)} (a espera por conexão não tem métrica: só o em uso); conexões abertas no Postgres, no máximo ${extras.amostras.conexoesMaximas}`,
@@ -811,6 +824,8 @@ export interface MedidaDaJanela {
   readonly temposEsgotados: number
   /** As que terminaram `EXECUCAO_INTERROMPIDA`: a troca de worker no intervalo interrompe a ferramenta de 50 s que ainda corria. Contadas, não julgadas. */
   readonly interrompidas: number
+  /** As que terminaram `LIMITE_DA_EXECUCAO` (agentes, 9.0): nenhuma janela pode ter, porque a queda do principal gasta no máximo o pior caminho, e o limite o cobre. */
+  readonly noLimite: number
   /** As que terminaram com outro erro: nenhuma janela pode ter. */
   readonly outrasFalhas: number
   /** `ia.degradacao{degrau="provedor_de_reserva"}` na janela: as chamadas que a reserva atendeu. `undefined`: o Prometheus não respondeu. */
@@ -841,8 +856,9 @@ export function montarMedidaDaJanela(
     indisponiveis: falhas['IA_INDISPONIVEL'] ?? 0,
     temposEsgotados: falhas['IA_TEMPO_ESGOTADO'] ?? 0,
     interrompidas: falhas['EXECUCAO_INTERROMPIDA'] ?? 0,
+    noLimite: falhas['LIMITE_DA_EXECUCAO'] ?? 0,
     outrasFalhas: Object.entries(falhas)
-      .filter(([erro]) => erro !== 'IA_INDISPONIVEL' && erro !== 'IA_TEMPO_ESGOTADO' && erro !== 'EXECUCAO_INTERROMPIDA')
+      .filter(([erro]) => erro !== 'IA_INDISPONIVEL' && erro !== 'IA_TEMPO_ESGOTADO' && erro !== 'EXECUCAO_INTERROMPIDA' && erro !== 'LIMITE_DA_EXECUCAO')
       .reduce((soma, [, n]) => soma + n, 0),
     degrauDaReserva,
     recusadasPeloBalde,
@@ -882,7 +898,8 @@ function reprovacoesDoK6(resultado: ResultadoDaReserva): Reprovacao[] {
 function reprovacoesDasFalhas(nome: NomeDaJanela, medida: MedidaDaJanela): Reprovacao[] {
   const reprovacoes: Reprovacao[] = []
   if (medida.indisponiveis > 0) reprovacoes.push({ criterio: `indisponivel_${nome}`, detalhe: `reserva: ${medida.indisponiveis} execuções terminaram IA_INDISPONIVEL na janela ${nome}` })
-  if (medida.outrasFalhas > 0) reprovacoes.push({ criterio: `falhas_${nome}`, detalhe: `reserva: ${medida.outrasFalhas} execuções falharam na janela ${nome} com outro erro que não IA_INDISPONIVEL, IA_TEMPO_ESGOTADO nem EXECUCAO_INTERROMPIDA` })
+  if (medida.noLimite > 0) reprovacoes.push({ criterio: `no_limite_${nome}`, detalhe: `reserva: ${medida.noLimite} execuções terminaram LIMITE_DA_EXECUCAO na janela ${nome}, e a queda do principal gasta no máximo o pior caminho que o limite cobre` })
+  if (medida.outrasFalhas > 0) reprovacoes.push({ criterio: `falhas_${nome}`, detalhe: `reserva: ${medida.outrasFalhas} execuções falharam na janela ${nome} com outro erro que não IA_INDISPONIVEL, IA_TEMPO_ESGOTADO, EXECUCAO_INTERROMPIDA nem LIMITE_DA_EXECUCAO` })
   if (medida.temposEsgotados > 0 && nome !== 'prazo') reprovacoes.push({ criterio: `tempo_esgotado_${nome}`, detalhe: `reserva: ${medida.temposEsgotados} execuções terminaram IA_TEMPO_ESGOTADO na janela ${nome}, e só a queda por prazo as produz` })
   return reprovacoes
 }
@@ -986,6 +1003,7 @@ export function descreverReserva(resultado: ResultadoDaReserva): string[] {
   linhas.push(
     `  referência (controle, a configuração da sala, sem reserva): p95 do turno ${ms(controle?.turnoDoTutorP95Ms ?? null)}; limite da queda ${controle?.turnoDoTutorP95Ms == null ? '-' : `${Math.round(controle.turnoDoTutorP95Ms + ACRESCIMO_MAXIMO_DO_TURNO_NA_QUEDA_MS)} ms`}`,
     '  indisponível, prazo esgotado, outras e interrompidas contam as execuções de qualquer função (Tutor, ferramenta e proposta) das escolas da sala; turnos e p95 são só do Tutor',
+    `  no limite da execução (LIMITE_DA_EXECUCAO), por janela: ${resultado.janelas.map((medida) => `${medida.janela} ${medida.noLimite}`).join(', ')}; k6: ${resultado.k6.noLimite ?? 0}`,
     `  k6: ${resultado.k6.temposEsgotados ?? 0} execuções com IA_TEMPO_ESGOTADO e ${resultado.k6.interrompidas ?? 0} interrompidas vistas pelo aluno; trocas de worker atrasadas: ${resultado.trocasAtrasadas.join(', ') || 'nenhuma'}`,
   )
   return linhas
@@ -1046,7 +1064,7 @@ function lerResumoDaSala(pasta: string, codigo: number, fase: 'sala' | 'reserva'
   }
 }
 
-/** As falhas do banco e o contador do k6, no que o veredito da sala lê: só o `EXECUCAO_INTERROMPIDA` (do `kill -9`) e o `IA_INDISPONIVEL` (que tem critério próprio) ficam fora das "outras falhas". */
+/** As falhas do banco e o contador do k6, no que o veredito da sala lê: só o `EXECUCAO_INTERROMPIDA` (do `kill -9`), o `IA_INDISPONIVEL` e o `LIMITE_DA_EXECUCAO` (que têm critério próprio) ficam fora das "outras falhas". */
 export function montarResultadoDaSala(leitura: {
   k6: ResumoDoK6
   escolas: readonly MedidaDaEscolaDaSala[]
@@ -1061,8 +1079,9 @@ export function montarResultadoDaSala(leitura: {
     interrompidas: k6.interrompidas ?? 0,
     tetoDeInterrompidas: teto,
     falhasForaDoKill: Object.entries(falhas)
-      .filter(([erro]) => erro !== 'EXECUCAO_INTERROMPIDA' && erro !== 'IA_INDISPONIVEL')
+      .filter(([erro]) => erro !== 'EXECUCAO_INTERROMPIDA' && erro !== 'IA_INDISPONIVEL' && erro !== 'LIMITE_DA_EXECUCAO')
       .reduce((soma, [, n]) => soma + n, 0),
+    noLimite: falhas['LIMITE_DA_EXECUCAO'] ?? 0,
     indisponiveis: falhas['IA_INDISPONIVEL'] ?? 0,
     reservasRecusadas,
   }

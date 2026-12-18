@@ -68,6 +68,21 @@ async function activate(alvo: Locator, hasTouch: boolean): Promise<void> {
   else await alvo.click()
 }
 
+/**
+ * O `aguardar` da primeira carga de uma tela da coordenação (`abrirPelaApiSemMedirAPrimeiraCarga`): o `conteudo` dela montado e
+ * nenhum "Carregando…" no `main`, ainda **sem a rede do perfil**. O título do lugar chega antes do pedaço da tela e das leituras dela,
+ * e quem devolvia a rede lenta nele deixava as leituras saírem nela: uma que trava (cabeçalho sem corpo) só é largada pelo prazo de
+ * 20 s do cliente, o mesmo que o caso esperava (`2026-12-17-material-pronto-some-na-esteira`). A que trava mesmo assim ganha a recarga
+ * de `esperarATela`. **Não serve ao caso que segura ou afirma a leitura em andamento:** ele passa sem esta espera.
+ */
+export async function esperarAsLeiturasDaTela(page: Page, conteudo: Locator): Promise<void> {
+  const carregando = page.getByRole('main').getByRole('status').filter({ hasText: /^Carregando/ })
+  await esperarATela(page, async (timeout) => {
+    await expect(conteudo).toBeVisible({ timeout })
+    await expect(carregando).toHaveCount(0, { timeout })
+  })
+}
+
 /** Espera o alvo aparecer antes de acioná-lo, com a recarga da tela que trava em "Carregando…" (`esperarATela`): o clique sem prazo próprio esperava os do caso inteiro. */
 export async function activateQuandoAparecer(page: Page, alvo: Locator, hasTouch: boolean): Promise<void> {
   await esperarATela(page, (timeout) => expect(alvo).toBeVisible({ timeout }))

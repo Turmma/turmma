@@ -1,6 +1,6 @@
 import type { Locator, Page, Request, Route } from '@playwright/test'
 import { abrirNavegacao, entrarPelaTelaComSegundoFator, lateral, SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
-import { irPelaCoordenacao, linhasDaTabela, paginaNaoRola } from './support/coordenacao.ts'
+import { esperarAsLeiturasDaTela, irPelaCoordenacao, linhasDaTabela, paginaNaoRola } from './support/coordenacao.ts'
 import { criarLicencaNoBanco, criarMaterialNoBanco, licencasNoBanco } from './support/material.ts'
 import { expect, test } from './support/profiles.ts'
 import { abrirPelaApiSemMedirAPrimeiraCarga, configurarSegundoFatorPelaApi } from './support/mfa.ts'
@@ -74,6 +74,7 @@ async function abrirLicencas(page: Page, request: Parameters<typeof abrirPelaApi
   await abrirPelaApiSemMedirAPrimeiraCarga(page, request, coordenadora, '/coordenacao/material?aba=licencas', async () => {
     await expect(page).toHaveURL(/\/coordenacao\/material\?aba=licencas$/, { timeout: SIGN_IN_TIMEOUT_MS })
     await expect(aba(page)).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    await esperarAsLeiturasDaTela(page, aba(page))
   })
   return cenario
 }

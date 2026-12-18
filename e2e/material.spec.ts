@@ -1,7 +1,7 @@
 import type { APIRequestContext, Locator, Page, Request, Route } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { abrirNavegacao, entrarPelaTelaComSegundoFator, lateral, SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
-import { irPelaCoordenacao, linhasDaTabela, paginaNaoRola } from './support/coordenacao.ts'
+import { esperarAsLeiturasDaTela, irPelaCoordenacao, linhasDaTabela, paginaNaoRola } from './support/coordenacao.ts'
 import { CAMINHO_DO_PDF_DE_DEMONSTRACAO, criarMaterialNoBanco, criarMateriaisNoBanco, materiaisNoBanco, recusasNaAuditoria } from './support/material.ts'
 import { expect, test } from './support/profiles.ts'
 import { abrirPelaApiSemMedirAPrimeiraCarga, configurarSegundoFatorPelaApi } from './support/mfa.ts'
@@ -83,8 +83,15 @@ interface Cenario {
  * (`abrirPelaApiSemMedirAPrimeiraCarga`): pela tela, o login e a configuração do segundo fator sob a rede móvel lenta ocupavam de dois
  * terços a nove décimos dos 30 s do caso (esteira 40880199949, `celular`). A entrada pela tela tem os casos dela (`entrar.spec.ts`,
  * `mfa.spec.ts`); o que sobra aqui é o que o caso afirma da tela Material.
+ *
+ * Termina com a lista lida (`esperarAsLeiturasDaTela`). O caso que segura uma leitura de propósito passa `leituraSegurada`.
  */
-async function abrirMaterial(page: Page, request: APIRequestContext, antes?: (cenario: Cenario) => Promise<void>): Promise<Cenario> {
+async function abrirMaterial(
+  page: Page,
+  request: APIRequestContext,
+  antes?: (cenario: Cenario) => Promise<void>,
+  { leituraSegurada = false }: { readonly leituraSegurada?: boolean } = {},
+): Promise<Cenario> {
   const coordenadora = await criarEquipeComSenha('coordenador')
   const estrutura = await montarEstruturaNoBanco(coordenadora.escolaId)
   const cenario = { coordenadora, estrutura }
@@ -94,6 +101,7 @@ async function abrirMaterial(page: Page, request: APIRequestContext, antes?: (ce
     // A tela monta quando o pedaço dela chega (`import()`): sem esperá-lo aqui, ele baixaria com a rede do perfil de volta, e o título e
     // o resto da tela só apareceriam depois dos 5 s do `expect` de quem chama.
     await expect(principal(page).getByRole('heading', { level: 1, name: 'Escola' })).toBeAttached({ timeout: SIGN_IN_TIMEOUT_MS })
+    if (!leituraSegurada) await esperarAsLeiturasDaTela(page, lista(page))
   })
   return cenario
 }
@@ -103,8 +111,9 @@ async function abrirMaterial(page: Page, request: APIRequestContext, antes?: (ce
  * link do sino faz): serve também ao caso cujo assunto vem depois de a tela Material estar aberta. A entrada é pela API, com o segundo fator
  * já configurado, e a carga do endereço não afirma nada sobre o tempo de baixar (`abrirPelaApiSemMedirAPrimeiraCarga`).
  * Pela tela, a entrada e a tela Material duas vezes na rede móvel lenta ocupavam quase todo o prazo do caso. `antes` roda com a sessão ainda
- * fechada. `aguardar`, quando vem, roda ainda sem a rede lenta: é a espera da tela carregar (o pedaço da tela Material e a lista, que a carga
- * do endereço só começa), e só serve ao caso cujo assunto vem depois do carregamento. Caso cujo assunto é o tempo de baixar na rede lenta não
+ * fechada. `aguardar` roda ainda sem a rede lenta: é a espera da tela carregar (o pedaço da tela Material e a lista, que a carga
+ * do endereço só começa), e por isso o ajudante só serve ao caso cujo assunto vem depois do carregamento. Sem ele, vale
+ * `esperarAsLeiturasDaTela`, com a lista ou o painel que o endereço abre. Caso cujo assunto é o tempo de baixar na rede lenta não
  * usa este ajudante.
  */
 async function abrirMaterialPeloEndereco(
@@ -112,7 +121,7 @@ async function abrirMaterialPeloEndereco(
   request: APIRequestContext,
   antes: ((cenario: Cenario) => Promise<void>) | undefined,
   endereco: (cenario: Cenario) => string,
-  aguardar?: () => Promise<void>,
+  aguardar: () => Promise<void> = () => esperarAsLeiturasDaTela(page, lista(page).or(page.getByRole('dialog')).first()),
 ): Promise<Cenario> {
   const coordenadora = await criarEquipeComSenha('coordenador')
   const estrutura = await montarEstruturaNoBanco(coordenadora.escolaId)
@@ -275,7 +284,7 @@ test.describe('Material da coordenação', () => {
       () => '/coordenacao/material',
       async () => {
         await expect(page).toHaveURL(/\/coordenacao\/material$/)
-        await expect(lista(page).getByText('Nenhum material ainda')).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+        await esperarAsLeiturasDaTela(page, lista(page).getByText('Nenhum material ainda'))
       },
     )
     await abrirEnvio(page, hasTouch)
@@ -531,7 +540,7 @@ test.describe('Material da coordenação', () => {
         return rota.continue()
       },
     )
-    await abrirMaterial(page, request)
+    await abrirMaterial(page, request, undefined, { leituraSegurada: true })
 
     // Carregando: a lista ainda não chegou.
     await expect(principal(page).getByRole('status').filter({ hasText: 'Carregando os materiais…' })).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })

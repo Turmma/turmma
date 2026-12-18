@@ -1,6 +1,6 @@
 import type { APIRequestContext, Locator, Page, Request, Route } from '@playwright/test'
 import { abrirNavegacao, entrarPelaTelaComSegundoFator, lateral, SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
-import { irPelaCoordenacao, linhasDaTabela, paginaNaoRola } from './support/coordenacao.ts'
+import { esperarAsLeiturasDaTela, irPelaCoordenacao, linhasDaTabela, paginaNaoRola } from './support/coordenacao.ts'
 import {
   corrigirSecaoNoBanco,
   criarCapitulosNoBanco,
@@ -70,6 +70,7 @@ async function abrirMaterial(page: Page, request: APIRequestContext, antes?: (ce
   await abrirPelaApiSemMedirAPrimeiraCarga(page, request, coordenadora, '/coordenacao/material', async () => {
     await expect(page).toHaveURL(/\/coordenacao\/material$/, { timeout: SIGN_IN_TIMEOUT_MS })
     await expect(principal(page).getByRole('heading', { level: 1, name: 'Escola' })).toBeAttached({ timeout: SIGN_IN_TIMEOUT_MS })
+    await esperarAsLeiturasDaTela(page, lista(page))
   })
   return cenario
 }
