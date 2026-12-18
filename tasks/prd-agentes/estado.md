@@ -1,9 +1,9 @@
 # Estado da execução — agentes
 
 ## Agora
-- **Espero:** o `RELATÓRIO` do `Validador` (rodada 1), no andar da spec, a partir de 18/12. As 14 tarefas estão feitas; as linhas 1 a 3 ficam ociosas, para correção se a validação reprovar. Enquanto ele roda, ninguém usa o ambiente de teste 0
+- **Espero:** o Joaquim: a palavra do pouso da F11 e as perguntas abertas em "Esperando o Joaquim". A validação foi APROVADA na rodada 1, a esteira está verde em `516e93c`, e as linhas estão fechadas (`linhas.ts fechar`). Os andares L1 a L3 saem depois do pouso. A vigia está desligada
 - **Devo ainda:** a M1 da retro espera a F7. As cinco respostas do Joaquim (abaixo). Não liberar o Tutor a escola entre a 8.0 e a 11.0 (do relatório da 9.0). (A observação do histograma e do contador de falha de `daExecucao` foi no `PEDIDO` da 10.0, 18/12.)
-- **Base:** `spec/agentes` em `796768bb`; esteira verde em `5c735c1` (execução 50279995614), a de `796768bb` vai rodar. Antes de validar, conferi as linhas do `TODO.md` com dono Implementador: nenhuma diz a aluno ou família o contrário do que aconteceu
+- **Base:** `spec/agentes` com o commit de fechamento; esteira verde em `516e93c` (execução 50297532492)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -28,6 +28,20 @@
 | 10.0 | `a736200e` | Sonnet 5.5 | 2 (todos os sete; frontend-reviewer AJUSTES na 1ª) | linha 1; encontro 18/12, spec em `796768bb`; levou o histograma e o contador de `daExecucao` do `TODO.md`; o alerta de `ia.gasto.leitura_falhas` ficou como divergência registrada (`TODO.md`) |
 
 ## Esperando o Joaquim
+## 18/12 ~09:40 — F11, pouso
+Decisão: pouso a `spec/agentes` na `develop`, com o push?
+Contexto: validação APROVADA na rodada 1 (`tasks/prd-agentes/validacao.md`, 19 de 19 RF, sobre `516e93c2`), sem críticos nem maiores. A esteira está verde em `516e93c` (execução 50297532492), e dali à ponta só mudou documento. O censo deu 9 casos acima de dois terços do prazo, nenhum em arquivo que a spec alterou e nenhum acima de 90%: virou dívida da develop no `TODO.md`. Não há commit `Fora do processo:`. A `develop` do GitHub não andou.
+Opções: pousar agora | esperar
+Recomendo: pousar; tudo verde, e as perguntas abertas abaixo não dependem do pouso.
+Segue sem esperar: nada (o pouso é da própria spec).
+
+## 18/12 ~09:40 — F11, validação (pendência herdada, D55)
+Decisão: a fala "As discursivas de … estão corrigidas", dita pelo Assistente no balão com o selo IA (`apps/web/src/areas/professor/artefatos/entregas.ts:62`, `falaDaEntrega`), vira correção agora, ou fica no `TODO.md`?
+Contexto: o Validador a viu na foto `professora--professor-time-assistente--celular-2.png` e a levou ao Joaquim (`validacao.md`, seção 6). É de antes desta spec, e o `conformidade-reviewer` a registrou na 6.0 e na 7.0 (`TODO.md:6040` e `:6069`, dono Arquiteto): pode ser lida como se a IA tivesse corrigido (D55). A sugestão dele é "Você corrigiu as discursivas de …", com um teste que prenda a frase.
+Opções: correção em andar próprio (`correcao/*`) depois do pouso, antes da F7 | deixar no `TODO.md` para a próxima tarefa que mexer em `entregas.ts`
+Recomendo: correção logo depois do pouso; toca a regra 70, a troca é de uma frase com teste, e a demonstração mostra essa tela.
+Segue sem esperar: o pouso, porque a fala já está na `develop`.
+
 ## 18/12 ~08:00 — F11, tarefa 12.0 (`Para o Joaquim:` do relatório)
 Decisão: a linha da suspensão pela coordenação mostra "Sem motivo registrado." na Operação. Isso vira lacuna da AIA (D60)?
 Contexto: `TODO.md:6095`, "Da agentes, tarefa 12.0". O motivo da escola é opcional, e a tela está certa como está. O `conformidade-reviewer` diz que não bloqueia; é pergunta de produto sobre o procedimento de suspensão.

@@ -1,6 +1,6 @@
 # Tech Spec — Agentes, a parte mínima do piloto (F11)
 
-**PRD:** `tasks/prd-agentes/prd.md` · **Status:** revisada (16/12, rodada 4) · Testes e telas: `cenarios.md`
+**PRD:** `tasks/prd-agentes/prd.md` · **Status:** implementada em 18/12/2026 (revisada em 16/12, rodada 4) · Testes e telas: `cenarios.md`
 
 Joaquim, 16/12: limite de custo = pior caminho ao **preço-teto por perfil** (rápido R$ 2 e R$ 8 por milhão de tokens de
 entrada e saída; os outros R$ 10 e R$ 40), revisto na F5c; a escola sabe da suspensão pela Turmma pela Governança.
