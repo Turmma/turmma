@@ -761,8 +761,8 @@ que a imagem não sai do aparelho do professor (D89); e nenhum campo guarda nota
 ## F7 — `chat-e-ferramentas-professor` [~]
 **Depende de:** F6
 
-**Cortada em quatro specs em 16/12/2026, pelo Joaquim** (`.processo/ordens/corte-da-f7.md`): esta, as conversas e as
-ferramentas de texto; a F7b, apresentação e PPTX/XLSX; a F7c, a busca na web do professor; e a F7d, o simulado ENEM. As
+**Cortada em quatro specs em 16/12/2026, pelo Joaquim** (`.processo/ordens/corte-da-f7.md`), e numa quinta, a F7e, em
+18/12/2026: esta, as conversas e as ferramentas de texto; a F7b, apresentação e PPTX/XLSX; a F7c, a busca na web do professor; a F7d, o simulado ENEM; e a F7e, material didático e letramento em IA. As
 **oito ferramentas do mockup** que a D67 não lista (P22) ficam fora das quatro, em `docs/decisoes-em-aberto.md`.
 
 **Vem da X6 (14/11/2026):** a política da D55 do Assistente em `conformidade/`, com a mutação por padrão e a trava do `ouro`, e a medida abaixo do alvo no lote retido (26.0 a 29.0 da X5; `TODO.md`).
@@ -776,15 +776,17 @@ tipo fixo, sem campo em que caiba diagnóstico e sem PEI (D67); artefato salvo e
 com filtro por tipo, turma e estado; e o catálogo nas quatro categorias (D74). A F6f entregou a rubrica por
 competência para redação e discursiva, pelo cartão e pela conversa, sem correção, nota nem devolutiva gerada por IA (D55).
 
-**Falta:** a política da D55 do Assistente que vem da X6, acima; as ferramentas de texto **lista**, **sequência
-didática** e **material didático** (resumo, texto de apoio, revisão; D67), e a **atividade de letramento em IA**,
-alinhada às 12 aprendizagens do MEC e às habilidades de Computação da BNCC (D65); a prova como tipo próprio, se o F6
-pedir; a duração do plano como campo; a Adaptação oferecida também pela conversa; o **histórico de conversas em lista**
-(P06); e a biblioteca além de Criados. Navegação em `docs/interface.md`.
+**Falta:** a política da D55 do Assistente que vem da X6, acima, com a mensagem longa recusada antes do modelo (texto
+colado não vai a ele; Joaquim, 18/12/2026); as ferramentas **lista de exercícios** e **sequência didática**; a duração do
+plano como campo; a Adaptação oferecida também pela conversa; o **histórico de conversas em lista** (P06), com renomear e
+apagar, e a de ano encerrado só para leitura; e, como "biblioteca além de Criados", **usar um artefato em outra turma**.
+PRD em `tasks/prd-chat-e-ferramentas-professor/prd.md`. Navegação em `docs/interface.md`. **Saíram em 18/12/2026**, pelo
+Joaquim, para a F7e: material didático e a atividade de letramento em IA. A prova como tipo próprio fica fora: a F6 não a pediu.
 
-**Pronto quando:** cada ferramenta nova funciona pelo chat e pelo formulário, com o chat perguntando antes, e o artefato
-sai em PDF; o professor reabre uma conversa antiga pela lista; a Adaptação continua sem campo em que caiba um diagnóstico;
-e a conferência da D55 do Assistente fica no alvo no lote retido, com a mutação que a derruba reprovando o teste.
+**Pronto quando:** lista e sequência funcionam pelo chat e pelo formulário, com o chat perguntando antes, e o artefato sai
+em PDF; o professor reabre uma conversa antiga pela lista; a Adaptação continua sem campo em que caiba um diagnóstico;
+nenhuma mensagem longa chega ao modelo; e a conferência da D55 do Assistente fica no alvo no lote retido, com a mutação
+que a derruba reprovando o teste.
 
 ## F7b — `apresentacao-e-formatos-abertos` [ ]
 **Depende de:** F7 · as imagens da apresentação esperam a decisão em aberto da licença (D67, D5)
@@ -821,6 +823,18 @@ no Gemini: o banco vale também como fonte de questão com origem citada para pr
 **Pronto quando:** o professor monta um simulado ENEM pelo chat e pelo formulário, com cada questão citando a prova
 oficial e o ano; a questão do banco público entra em prova e atividade de qualquer escola sem o banco ganhar `escolaId`
 nem ler dado de escola; e a correção do simulado segue a da objetiva, com a nota só por aprovação humana (D56, regra 70).
+
+## F7e — `material-didatico-e-letramento` [ ]
+**Depende de:** F7, F7d (a fonte pública, sem dono, que a atividade de letramento cita)
+
+Cortada da F7 em 18/12/2026, pelo Joaquim, nas perguntas do PRD dela. **Falta:** a ferramenta **material didático**
+(resumo, texto de apoio, revisão; D67), com a página citada; e a **atividade de letramento em IA**, sob pedido do
+professor, alinhada às 12 aprendizagens do documento da SEB e às habilidades de Computação da BNCC (D65,
+`docs/regulacao.md` seção 9), citando essas fontes públicas, que entram pelo caminho do banco público da F7d.
+
+**Pronto quando:** material didático e atividade de letramento funcionam pelo chat e pelo formulário, com o chat
+perguntando antes, e o artefato sai em PDF; cada saída cita a página do material ou a fonte pública; e a fonte pública
+não ganha `escolaId` nem lê dado de escola.
 
 ## F9 — `ambiente-do-aluno` [ ]
 **Depende de:** F6 · a busca em fontes aprovadas espera a busca na web do professor (F7c)
