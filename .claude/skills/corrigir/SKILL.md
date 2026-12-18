@@ -53,7 +53,17 @@ Esses arquivos ficam na árvore, não entram na revisão nem no commit desta cor
 
 ## Correção
 <o que mudou e por quê; preenchida no passo 4>
+
+## Mutações
+<os blocos `mutacao` da cláusula nova; preenchida no passo 4>
+
+## Recomendações sem aplicar
+<as linhas da Mesa com destino; preenchida antes de cada rodada>
 ```
+
+A seção "Revisões", que o hook cria na primeira rodada, é a última do documento: nada se escreve depois dela. O hook
+acrescenta cada rodada no fim do arquivo, e a seção escrita depois vira parte da tabela. Na F11, a
+`retomada-da-turmma-sem-aviso` reprovou na r2 por isso, e uma edição a mais teria apagado dois blocos de mutação.
 
 ## 2. Achar a causa
 
@@ -105,6 +115,11 @@ revisão, com o documento da correção, e ela chama o `test-engineer` e os guar
 hook tira quem cobra. Na A1, duas correções
 passaram do limite sem ele (`decididos-continuam-marcados`, com 7 arquivos, e `e2e-em-fatias`, com
 11, a N5 da validação).
+
+As conferências de lá que valem "antes de cada rodada" valem aqui também. A do termo antigo procura também na
+`techspec.md` e no `cenarios.md` das specs anteriores (`grep -rn <termo> tasks/prd-*/`). Na F11, a
+`fala-das-discursivas-corrigidas` reprovou na r1 porque a Tech Spec da F6c ainda mandava a frase antiga. Na F6f, a
+`infra-compose-build-eof` e a `meus-dados` reprovaram do mesmo jeito.
 
 Antes de pedir cada rodada, rode
 `node tools/processo/portao-local.ts conferir tasks/correcoes/<AAAA-MM-DD>-<slug>.md`. Se der

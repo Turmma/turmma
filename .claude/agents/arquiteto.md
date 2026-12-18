@@ -115,7 +115,9 @@ critério de conclusão**, acrescente:
      recomeço que não segura a resposta (11.0 e 15.0 da F6c);
    - o comando para rodar esse teste isolado (passo 4 de `executar-task`);
    - as armadilhas que já apareceram nesta funcionalidade e valem para a tarefa: leia o
-     `achados/indice.md` e a seção "O que falhou" do `estado.md`, e cite só as que se aplicam;
+     `achados/indice.md` e a seção "O que falhou" do `estado.md`, e cite só as que se aplicam. Escrita que vale
+     para todas as escolas, no e2e, é armadilha da Tech Spec (`criar-techspec`, o parágrafo de todas as escolas): cite a
+     troca na rota, nunca "retome no fim do caso" (12.0 da F11);
    - em tarefa com tela, a linha **Telas**: para cada tela que a tarefa cria ou altera, o papel
      (`coordenacao`, `professora` ou `aluno`), o endereço (`apps/web/src/paths.ts`), o clique que
      leva ao estado e o mockup de referência, se houver. É o que o Implementador e a Mesa fotografam.

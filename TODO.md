@@ -489,7 +489,7 @@ O que trava o projeto e não se resolve programando. Vários têm prazo externo.
       `operacao.funcao.suspensa` e `operacao.funcao.retomada` muda o log que o caso `suspender e retomar em todas logam só o evento` fixa e pede bloco de mutação novo; separar o `join … or
       t.escola_id is null` do bloco `volta-da-f11: lista` em dois `select` com `union all` só importa perto do limite da premissa da `techspec.md` §13 (acima de mil escolas a auditoria do "em todas" vira
       lote). Reavaliar as duas juntas quando a §13 chegar (`infra-guardian`, 4.0, 1ª rodada). Dono: quem abrir o lote da §13.
-- [ ] **(agentes, 4.0) `esperarNaTrava` conta também a espera consultiva (`wait_event = 'advisory'`):** o helper de `apps/api/test/write-block-trigger.ts` é satisfeito pela primeira chamada, que
+- [x] *(aceita na retro da F11, 18/12/2026: vira a P3, em "Da retrospectiva da F11")* **(agentes, 4.0) `esperarNaTrava` conta também a espera consultiva (`wait_event = 'advisory'`):** o helper de `apps/api/test/write-block-trigger.ts` é satisfeito pela primeira chamada, que
       espera na trava do gatilho, e não só por quem espera no índice; a 4.0 resolveu o seu caso esperando dois backends. Os usos iguais, em `operacao-funcoes.int.test.ts:545` e em
       `painel-escrita.int.test.ts:167, :192, :255, :790, :813`, ficam a conferir, e a correção do helper (ignorar `advisory`, ou um parâmetro de evento) é uma correção à parte, porque o helper é de
       outras suítes (`test-engineer`, 4.0, 1ª rodada). Dono: o Orquestrador, como correção.
@@ -3113,6 +3113,26 @@ repetem aqui.
       Correção: a pendente vem antes, e o relatório ganha a linha `Retro pendente: <funcionalidade>`; na fase `sem-tarefas` com a
       retro pendente na árvore, o próximo passo diz "trazer a develop com a retro antes do criar-tasks". Casos novos em
       `tools/processo/estado.test.ts`. Não trava nada: o texto do `/seguir` já cobre. Guardiões: `revisor-geral`, `test-engineer`
+
+## Da retrospectiva da F11 (agentes, 18/12/2026)
+
+`tasks/prd-agentes/retro.md`. Aceitas pelo Joaquim em 18/12/2026 ("aprovo"). Os avisos A1 a A7 já aplicados no commit da retro.
+
+- [ ] (F11, retro, P1) **Correção curta antes de liberar o Tutor a uma escola do piloto: a supervisão decide "sem resposta" por registro
+      exaustivo.** Hoje `SEM_RESPOSTA_DO_TUTOR` (`packages/shared/src/tutor/passageiros.ts`) é lista de inclusão: todo código de erro novo nasce
+      fora dela, escondido de `semRespostaHoje` e de `ultimasTrocas`, e o caso "nenhum outro código de erro conta"
+      (`apps/api/src/tutor/sem-resposta.int.test.ts:228`) aprova isso. Trocar por `Record<ErrorCode, 'sem_resposta' | 'nao_conta'>`, para que o
+      código novo não compile até alguém decidir, e o caso passa a provar o registro. Foi o furo da 8.0 (regra 70, item 4; retro, causa 2).
+      Guardiões: `conformidade-reviewer`, `test-engineer` e os que o `portao-local.ts revisores` pedir (dono: Implementador, por correção)
+- [ ] (F11, retro, P2) **Os quatro `@Unscoped` do módulo do painel da Operação** (`painel.repository.ts`: `redes`, `escolas`, `uso`;
+      `orcamento-da-rede.repository.ts`: `definir`). A regra 10, item 9, chama a terceira no mesmo módulo de sinal de desenho errado. Sem
+      correção agora (o painel é da equipe Turmma, D76, sem dado de pessoa): a Tech Spec da próxima spec que tocar a Operação decide se a
+      leitura entre escolas vai para um ponto único, e responde ao item 9 por escrito (dono: Arquiteto, nessa Tech Spec)
+- [ ] (F11, retro, P3) **Correção do `esperarNaTrava` numa linha livre durante a F7** (`apps/api/test/write-block-trigger.ts`): o helper conta a
+      espera consultiva (`wait_event = 'advisory'`) como a da segunda chamada, e as corridas com um só backend rodam em sequência sem saber.
+      Ignorar `advisory` (ou receber o evento esperado) e conferir os seis usos: `operacao-funcoes.int.test.ts:545` e
+      `painel-escrita.int.test.ts:167, :192, :255, :790, :813` (regra 80, item 7). Não segura tarefa. Guardiões: `test-engineer`, `infra-guardian`
+      e os que o `portao-local.ts revisores` pedir (dono: Orquestrador, como correção)
 
 ## Da retrospectiva da F6d (correcao-e-atencao, 04/12/2026)
 
@@ -6132,7 +6152,7 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 
 ## Da agentes, tarefa 10.0 (as paradas no limite na Operação), fora dela
 
-- [ ] (agentes, tarefa 10.0, rodada 1, `tenancy-guardian`, para a retro, 18/12/2026) **O módulo do painel da Operação já tem três `Unscoped(`:** ver se a leitura entre escolas deveria ficar num ponto único (regra 10, item 9); vem de antes da 10.0. (dono: Arquiteto)
+- [x] *(aceita na retro da F11, 18/12/2026: vira a P2, em "Da retrospectiva da F11")* (agentes, tarefa 10.0, rodada 1, `tenancy-guardian`, para a retro, 18/12/2026) **O módulo do painel da Operação já tem três `Unscoped(`:** ver se a leitura entre escolas deveria ficar num ponto único (regra 10, item 9); vem de antes da 10.0. (dono: Arquiteto)
 - [ ] (agentes, tarefa 10.0, rodada 1, `privacy-guardian`, 18/12/2026) **O `summary` dos alertas com `escola_id` (o da 10.0 e os da 9.0) leva o id à notificação do Grafana:** nada a fazer enquanto não houver canal de terceiro; ao criar um, confirmar que ele pode receber o id. (dono: Implementador, na tarefa que criar o canal)
 - [ ] (agentes, tarefa 10.0, rodada 1, `infra-guardian`, 18/12/2026) **A falha da leitura do gasto (`ia.gasto.leitura_falhas`) só tem painel:** conferir se o alerta de banco fora ou o de erro da IA já cobre o caso e, se não, criar o alerta dele, com o parágrafo no `docs/runbook.md`. A falta do alerta é divergência registrada da 10.0. (dono: Implementador)
 - [ ] (agentes, tarefa 10.0, rodada 1, `conformidade-reviewer`, 18/12/2026) **Se a contagem de paradas no limite um dia chegar à coordenação, o texto precisa dizer que "Resposta do Tutor" ali é falha técnica, e não uso nem dificuldade do aluno:** hoje a tela é só do operador (D76). (dono: Arquiteto, na spec que levar o número à coordenação)
