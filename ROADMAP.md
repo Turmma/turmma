@@ -761,8 +761,8 @@ que a imagem não sai do aparelho do professor (D89); e nenhum campo guarda nota
 ## F7 — `chat-e-ferramentas-professor` [~]
 **Depende de:** F6
 
-**Cortada em quatro specs em 16/12/2026, pelo Joaquim** (`.processo/ordens/corte-da-f7.md`), e numa quinta, a F7e, em
-18/12/2026: esta, as conversas e as ferramentas de texto; a F7b, apresentação e PPTX/XLSX; a F7c, a busca na web do professor; a F7d, o simulado ENEM; e a F7e, material didático e letramento em IA. As
+**Cortada em quatro specs em 16/12/2026, pelo Joaquim** (`.processo/ordens/corte-da-f7.md`), e em mais duas, a F7e e a F7f, em
+18/12/2026: esta, as conversas e a D55; a F7b, apresentação e PPTX/XLSX; a F7c, a busca na web do professor; a F7d, o simulado ENEM; a F7e, material didático e letramento em IA; e a F7f, as ferramentas de texto. As
 **oito ferramentas do mockup** que a D67 não lista (P22) ficam fora das quatro, em `docs/decisoes-em-aberto.md`.
 
 **Vem da X6 (14/11/2026):** a política da D55 do Assistente em `conformidade/`, com a mutação por padrão e a trava do `ouro`, e a medida abaixo do alvo no lote retido (26.0 a 29.0 da X5; `TODO.md`).
@@ -777,16 +777,24 @@ com filtro por tipo, turma e estado; e o catálogo nas quatro categorias (D74). 
 competência para redação e discursiva, pelo cartão e pela conversa, sem correção, nota nem devolutiva gerada por IA (D55).
 
 **Falta:** a política da D55 do Assistente que vem da X6, acima, com a mensagem longa recusada antes do modelo (texto
-colado não vai a ele; Joaquim, 18/12/2026); as ferramentas **lista de exercícios** e **sequência didática**; a duração do
-plano como campo; a Adaptação oferecida também pela conversa; o **histórico de conversas em lista** (P06), com renomear e
-apagar, e a de ano encerrado só para leitura; e, como "biblioteca além de Criados", **usar um artefato em outra turma**.
-PRD em `tasks/prd-chat-e-ferramentas-professor/prd.md`. Navegação em `docs/interface.md`. **Saíram em 18/12/2026**, pelo
-Joaquim, para a F7e: material didático e a atividade de letramento em IA. A prova como tipo próprio fica fora: a F6 não a pediu.
+colado não vai a ele; Joaquim, 18/12/2026); e o **histórico de conversas em lista** (P06), com renomear e apagar, e a de
+ano encerrado só para leitura. PRD em `tasks/prd-chat-e-ferramentas-professor/prd.md`. **Saíram em 18/12/2026**, pelo
+Joaquim: material didático e a atividade de letramento em IA, para a F7e; e, na Tech Spec, as ferramentas, para a F7f.
+A prova como tipo próprio fica fora: a F6 não a pediu.
+
+**Pronto quando:** o professor reabre uma conversa antiga pela lista, e só ele a alcança; nenhuma mensagem longa chega ao
+modelo; e a conferência da D55 do Assistente fica no alvo no lote retido, com a mutação que a derruba reprovando o teste.
+
+## F7f — `ferramentas-do-professor` [ ]
+**Depende de:** F7
+
+Cortada da F7 em 18/12/2026, pelo Joaquim, na Tech Spec dela, com o PRD já aprovado (`tasks/prd-ferramentas-do-professor/prd.md`).
+**Falta:** as ferramentas **lista de exercícios** (5 a 20 questões) e **sequência didática**; a duração do plano como campo; a
+Adaptação oferecida também pela conversa; e, como "biblioteca além de Criados", **usar um artefato em outra turma**.
 
 **Pronto quando:** lista e sequência funcionam pelo chat e pelo formulário, com o chat perguntando antes, e o artefato sai
-em PDF; o professor reabre uma conversa antiga pela lista; a Adaptação continua sem campo em que caiba um diagnóstico;
-nenhuma mensagem longa chega ao modelo; e a conferência da D55 do Assistente fica no alvo no lote retido, com a mutação
-que a derruba reprovando o teste.
+em PDF; a Adaptação continua sem campo em que caiba um diagnóstico; e a cópia para outra turma não leva aplicação, entrega
+nem versão adaptada.
 
 ## F7b — `apresentacao-e-formatos-abertos` [ ]
 **Depende de:** F7 · as imagens da apresentação esperam a decisão em aberto da licença (D67, D5)
