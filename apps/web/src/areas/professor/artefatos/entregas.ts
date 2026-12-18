@@ -51,7 +51,7 @@ export function textoDasDiscursivasQueEsperam(pendentes: number): string {
  * número de aluno nem nome: o detalhe abre na tela da própria entrega.
  *
  * **O Assistente só diz que corrigiu o que corrigiu** (discursiva-e-redacao, 14.0; D55; Tech Spec §4, "Como a contagem chega à fala e à fila"): com discursiva, a fala diz que as objetivas são dele e quantas discursivas esperam a professora; na atividade sem objetiva
- * (a redação), ele não diz que corrigiu.
+ * (a redação), ele não diz que corrigiu, e, com tudo corrigido, a fala diz que foi a professora, nunca em voz passiva.
  */
 export function falaDaEntrega(entrega: Pick<Entrega, 'tipo' | 'titulo' | 'discursivas'>, nomeDaTurma: string | undefined): string {
   // O título da entrega de adaptação é o da própria versão adaptada (a API o devolve assim), e já diz o que ela é.
@@ -59,7 +59,7 @@ export function falaDaEntrega(entrega: Pick<Entrega, 'tipo' | 'titulo' | 'discur
   const discursivas = entrega.discursivas
   if (discursivas === undefined) return `Corrigi "${entrega.titulo}"${daTurma(nomeDaTurma)}. O diagnóstico só chega aos alunos depois que você revisar os destaques e aprovar.`
   if (discursivas.objetivas === 0) {
-    if (discursivas.pendentes === 0) return `As discursivas de "${entrega.titulo}"${daTurma(nomeDaTurma)} estão corrigidas. Nada chega aos alunos antes da sua aprovação.`
+    if (discursivas.pendentes === 0) return `Você corrigiu as discursivas de "${entrega.titulo}"${daTurma(nomeDaTurma)}. Nada chega aos alunos antes da sua aprovação.`
     return `"${entrega.titulo}"${daTurma(nomeDaTurma)} encerrou. ${textoDasDiscursivasQueEsperam(discursivas.pendentes)}. Nada chega aos alunos antes da sua aprovação.`
   }
   const objetivas = `Corrigi as questões objetivas de "${entrega.titulo}"${daTurma(nomeDaTurma)}.`
