@@ -16,6 +16,7 @@ import {
 } from '@educa/shared'
 import { describe, expect, it, vi } from 'vitest'
 import { extrairTextoPorPagina } from '../../../../tools/demonstracao/extrair-texto.ts'
+import { lentidaoDaMaquina, medirReferencia } from '../../test/teto-de-tempo.fixture.js'
 import { AVISO_DE_IA_NO_PDF, AVISO_DE_IA_NO_RASCUNHO, generatePdfDoArtefato, MARCA_DE_RASCUNHO, nomeDoArquivoDoPdf, textoParaAFontePadrao } from './pdf-do-artefato.js'
 
 // Cada caso gera e lê PDFs de verdade: com a máquina carregada o de pior caso passa dos 5 s do padrão sem ter mudado nada.
@@ -90,10 +91,16 @@ describe('generatePdfDoArtefato', () => {
   it('a atividade de 20 questões sai bem abaixo de dois segundos, com as questões, as alternativas, a página de origem e o gabarito numa página à parte', async () => {
     const conteudo = atividade(20)
     await pdfDe(atividade(1), TITULOS) // a primeira geração do processo carrega as métricas da fonte
+    const referenciaAntes = await medirReferencia(cpuEmMs)
+    // Como no pior caso: o maior trecho e o total no tempo de CPU, e os tetos conforme a máquina.
+    const relogio = vi.spyOn(performance, 'now').mockImplementation(cpuEmMs)
     const inicio = cpuEmMs()
-    const bytes = await pdfDe(conteudo, TITULOS)
+    const { pdf: bytes, maiorTrechoMs } = await generatePdfDoArtefato(conteudo, TITULOS).finally(() => relogio.mockRestore())
     const duracaoMs = cpuEmMs() - inicio
-    expect(duracaoMs).toBeLessThan(2_000)
+    const lentidao = lentidaoDaMaquina(referenciaAntes, await medirReferencia(cpuEmMs))
+    expect(duracaoMs).toBeLessThan(2_000 * lentidao)
+    // Objetivas não cedem: o maior trecho é a geração inteira.
+    expect(maiorTrechoMs).toBeLessThan(100 * lentidao)
 
     expect(bytes.subarray(0, 5).toString('latin1')).toBe('%PDF-')
     const paginas = (await extrairTextoPorPagina(bytes)).map(umaLinha)
@@ -478,14 +485,18 @@ describe('generatePdfDoArtefato com discursivas e redação (discursiva-e-redaca
       })),
     })
     await pdfDe(atividade(1), TITULOS) // a primeira geração do processo carrega as métricas da fonte
+    const referenciaAntes = await medirReferencia(cpuEmMs)
     // A geração mede o maior trecho com `performance.now`: aqui ele anda no tempo de CPU, como o total.
     const relogio = vi.spyOn(performance, 'now').mockImplementation(cpuEmMs)
     const inicio = cpuEmMs()
     const { pdf: bytes, maiorTrechoMs } = await generatePdfDoArtefato(pior, TITULOS, { escritoAMao: true, rascunho: true }).finally(() => relogio.mockRestore())
     const duracaoMs = cpuEmMs() - inicio
-    expect(duracaoMs).toBeLessThan(2_000)
+    // Os tetos de 2 s e 100 ms são da máquina de referência: nesta, crescem com ela (`teto-de-tempo.fixture.ts`).
+    const lentidao = lentidaoDaMaquina(referenciaAntes, await medirReferencia(cpuEmMs))
+    process.stdout.write(`[medida] pior caso das discursivas: ${duracaoMs.toFixed(0)} ms, maior trecho sem ceder ${maiorTrechoMs.toFixed(0)} ms, fator da máquina ${lentidao.toFixed(2)}\n`)
+    expect(duracaoMs).toBeLessThan(2_000 * lentidao)
     // Acima disto o PDF vira job (`docs/arquitetura.md`, "síncrono enquanto couber").
-    expect(maiorTrechoMs).toBeLessThan(100)
+    expect(maiorTrechoMs).toBeLessThan(100 * lentidao)
     const texto = (await extrairTextoPorPagina(bytes)).map(umaLinha).join(' ')
     expect(texto).toContain('20. Enunciado 20 ')
     expect(texto).toContain('Descrição 20.6.6 ')

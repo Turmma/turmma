@@ -8,6 +8,7 @@ import { montarEscolaComAssistente, NOME_DA_PROFESSORA_DE_TESTE, NOME_DO_ALUNO_D
 import { metadadosDoPdf, qrDaPagina, textoPorPagina } from '../../../test/pdf-lido.fixture.js'
 import { SessaoFixtures, type TestSessao } from '../../../test/sessao.fixture.js'
 import { subirApi, type TestApi } from '../../../test/test-api.js'
+import { lentidaoDaMaquina, medirReferencia } from '../../../test/teto-de-tempo.fixture.js'
 import { TEST_APP_OPTIONS } from '../../../test/test-config.js'
 import { AVISO_DE_IA_NO_PDF } from '../../artefato/pdf-do-artefato.js'
 import { REDIS_CACHE_CLIENT } from '../../rate-limit.module.js'
@@ -792,6 +793,8 @@ describe('o PDF dos cadernos e das folhas da prova no papel', () => {
       const api = await subir({})
       // Aquece o gerador (o primeiro PDF carrega a fonte), e cria as folhas, antes de medir.
       expect((await baixar(api, c.professora, idDaMedida)).status).toBe(200)
+      // Em relógio de parede, como as duas medidas que ela corrige.
+      const referenciaAntes = await medirReferencia(() => performance.now())
       let pior = 0
       let ultimo = performance.now()
       const vigia = setInterval(() => {
@@ -814,9 +817,11 @@ describe('o PDF dos cadernos e das folhas da prova no papel', () => {
         expect((await textoPorPagina(resposta.bytes)).length).toBeGreaterThan(3 * 45)
         expect(await nomesNaOrdem(resposta.bytes)).toHaveLength(45)
       }
-      process.stdout.write(`[medida 4.0] dois PDFs de 45 alunos: duração ${duracoes.map((ms) => ms.toFixed(0)).join(' e ')} ms; maior atraso do event loop ${pior.toFixed(0)} ms\n`)
-      expect(Math.max(...duracoes)).toBeLessThan(2_000)
-      expect(pior).toBeLessThan(100)
+      // Os 2 s e os 100 ms da triagem são da máquina de referência: nesta, crescem com ela (`teto-de-tempo.fixture.ts`).
+      const lentidao = lentidaoDaMaquina(referenciaAntes, await medirReferencia(() => performance.now()))
+      process.stdout.write(`[medida 4.0] dois PDFs de 45 alunos: duração ${duracoes.map((ms) => ms.toFixed(0)).join(' e ')} ms; maior atraso do event loop ${pior.toFixed(0)} ms; fator da máquina ${lentidao.toFixed(2)}\n`)
+      expect(Math.max(...duracoes)).toBeLessThan(2_000 * lentidao)
+      expect(pior).toBeLessThan(100 * lentidao)
     }, 120_000)
   })
 })
