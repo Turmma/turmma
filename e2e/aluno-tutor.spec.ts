@@ -401,11 +401,23 @@ test.describe('o Tutor pausado explica, não parece erro, e não trava a caixa',
     await activate(falha.getByRole('button', { name: 'Tentar de novo' }), hasTouch)
     await expect.poll(() => api.pedidosEm(/\/v1\/tutor\/mensagens$/).length).toBe(2)
     expect(api.pedidosEm(/\/v1\/tutor\/mensagens$/).map((pedido) => (pedido.corpo as { texto: string }).texto)).toEqual(['como acho a massa molar?', 'como acho a massa molar?'])
+    // A falha de antes saiu da tela: a do corte, que diz o mesmo, não pode ser ela ainda lá.
+    await expect(falha).toHaveCount(0)
+
+    // A execução cortada no limite (agentes, 11.0) diz o mesmo que a falha do modelo, com o mesmo botão, e nunca o código nem o "pedido menor" da ferramenta; "Tentar de novo" é pedido novo.
+    api.falharNoTutor('LIMITE_DA_EXECUCAO')
+    await expect(falha).toContainText('O Tutor não conseguiu responder agora. Tente de novo.', { timeout: SCREEN_TIMEOUT_MS })
+    for (const cru of ['LIMITE_DA_EXECUCAO', MENSAGENS_DE_ERRO.LIMITE_DA_EXECUCAO, 'pedido menor']) await expect(page.locator('body')).not.toContainText(cru)
+    await activate(falha.getByRole('button', { name: 'Tentar de novo' }), hasTouch)
+    await expect.poll(() => api.pedidosEm(/\/v1\/tutor\/mensagens$/).length).toBe(3)
+    // "Tentar de novo" depois do corte é pedido novo: a chave do terceiro difere da do segundo.
+    const [, segundo, terceiro] = api.pedidosEm(/\/v1\/tutor\/mensagens$/).map((pedido) => pedido.corpo as { chaveEnvio: string })
+    expect(terceiro?.chaveEnvio).not.toBe(segundo?.chaveEnvio)
     api.responderNoTutor(atividade.id, respostaDoTutor('Vamos por partes. O que a tabela periódica diz sobre o hidrogênio?'))
     await expect(conversa(page)).toContainText('O que a tabela periódica diz sobre o hidrogênio?', { timeout: SCREEN_TIMEOUT_MS })
     await expect(conversa(page).locator('[data-falha-do-tutor]')).toHaveCount(0)
-    // A API grava a pergunta de cada envio, também o que falhou: depois de tentar de novo ela está duas vezes na conversa.
-    await expect(conversa(page).getByText('Você: como acho a massa molar?')).toHaveCount(2)
+    // A API grava a pergunta de cada envio, também o que falhou: depois de tentar de novo duas vezes ela está três vezes na conversa.
+    await expect(conversa(page).getByText('Você: como acho a massa molar?')).toHaveCount(3)
 
     // O Tutor está suspenso (pela coordenação ou pela Turmma: a tela é a mesma): a pergunta seguinte é recusada, e a tela explica, sem alarme.
     api.trocar('mensagens', () => apiError(409, 'FUNCAO_SUSPENSA'))

@@ -96,7 +96,15 @@ export default function Analista() {
             {gerando ? 'O Analista está montando o resumo. Você pode continuar nesta tela.' : ''}
           </p>
           {gerando && demorando && <QueueAlert situacao="demora" />}
-          {falha !== undefined && (falha.repetivel ? <QueueAlert situacao="falha" aoTentarDeNovo={repetir} /> : <p role="alert" className="rounded-controle border border-pendente bg-pendente-cx p-3 break-words text-pendente">{falha.texto}</p>)}
+          {falha !== undefined &&
+            (falha.repetivel && falha.texto === '' ? (
+              <QueueAlert situacao="falha" aoTentarDeNovo={repetir} />
+            ) : (
+              <div data-falha-do-resumo="" className="flex min-w-0 flex-col items-start gap-2">
+                <p role="alert" className="rounded-controle border border-pendente bg-pendente-cx p-3 break-words text-pendente">{falha.texto}</p>
+                {falha.repetivel && <Button variante="secundario" onClick={repetir}>Tentar de novo</Button>}
+              </div>
+            ))}
         </div>
 
         {resumo.isPending && <LoadingState rotulo="Carregando o resumo…" />}

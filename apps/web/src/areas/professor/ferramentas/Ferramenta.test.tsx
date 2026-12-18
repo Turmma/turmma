@@ -2,7 +2,7 @@
 import { MENSAGENS_DE_ERRO, buildTime, type ChaveDeFuncao, type Ferramenta as NomeDeFerramenta } from '@educa/shared'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import { setupScreen, fakeNetwork, renderScreen, type FakeNetwork, type FakeResponse } from '../../../__fixtures__/render-screen'
@@ -43,6 +43,8 @@ interface Quem {
   readonly vinculos?: FakeResponse | (() => FakeResponse | Promise<FakeResponse>)
   readonly time?: FakeResponse
   readonly artefatos?: FakeResponse
+  /** Como a execução termina. Sem ela, fica no ar, sem terminar. */
+  readonly execucao?: FakeResponse
 }
 
 function instalar(rede: FakeNetwork, quem: Quem = {}): void {
@@ -51,7 +53,7 @@ function instalar(rede: FakeNetwork, quem: Quem = {}): void {
   rede.responderPor('/v1/artefatos', quem.artefatos ?? { status: 200, corpo: { itens: [ATIVIDADE] } })
   // A geração fica no ar, sem terminar: o teste olha a página enquanto ela acontece.
   rede.responderPor('/v1/ferramentas/atividade_objetiva/gerar', { status: 202, corpo: { execucaoId: id(950) } })
-  rede.responderPor(/^\/v1\/execucoes\//, () => new Promise<FakeResponse>(() => undefined))
+  rede.responderPor(/^\/v1\/execucoes\//, quem.execucao ?? (() => new Promise<FakeResponse>(() => undefined)))
 }
 
 function montar(ferramenta: string) {
@@ -228,6 +230,54 @@ describe('os estados do formulário, com "Como vai sair" à vista', () => {
     await waitFor(() => expect(document.querySelector('[data-motor="formulario"]')).not.toBeNull())
     expect(leituras).toBe(2)
     expect(linhasDe(comoVaiSair() as HTMLElement)).toEqual([...COMO_VAI_SAIR.plano_de_aula])
+  })
+
+  it('o corte do limite da execução: a mensagem do catálogo, sem o código nem "Tentar de novo"; gerar de novo é pedido novo, de chave diferente (agentes, 11.0)', async () => {
+    const execucao = (codigo: string): FakeResponse => ({ status: 200, corpo: { id: id(950), tarefa: 'gerar_atividade_objetiva', estado: 'falhou', resultado: null, erro: codigo } })
+    const usuario = userEvent.setup()
+    const rede = fakeNetwork()
+    instalar(rede, { execucao: execucao('LIMITE_DA_EXECUCAO') })
+    montar('atividade_objetiva')
+    await waitFor(() => expect(document.querySelector('[data-motor="formulario"]')).not.toBeNull())
+    await usuario.type(screen.getByLabelText(/^Tema/), 'Reagente limitante')
+    await usuario.click(screen.getByRole('button', { name: 'Gerar atividade' }))
+    const alerta = await waitFor(() => {
+      const achado = document.querySelector<HTMLElement>('[data-falha-do-pedido]')
+      expect(achado).not.toBeNull()
+      return achado as HTMLElement
+    })
+    expect(alerta.getAttribute('role')).toBe('alert')
+    expect(alerta.textContent).toBe('Não deu para terminar este pedido. Tente de novo, com um pedido menor.')
+    expect(alerta.textContent).toBe(MENSAGENS_DE_ERRO.LIMITE_DA_EXECUCAO)
+    // Sem código, sem gritar e sem culpar: nenhuma palavra em caixa alta com sublinhado, nenhum ponto de exclamação.
+    expect(alerta.textContent).not.toMatch(/[A-Z]{3,}_/)
+    expect(alerta.textContent).not.toContain('!')
+    expect(document.body.textContent).not.toContain('LIMITE_DA_EXECUCAO')
+    expect(document.querySelector('[data-aviso-fila]')).toBeNull()
+    // O mesmo pedido dá o mesmo corte: não há "Tentar de novo" nesta falha. Quem tenta de novo escreve um pedido menor e gera outra vez.
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull()
+
+    const chaves = () =>
+      (fetch as unknown as Mock<(caminho: string, opcoes?: RequestInit) => Promise<Response>>).mock.calls
+        .filter(([caminho]) => caminho === '/v1/ferramentas/atividade_objetiva/gerar')
+        .map(([, opcoes]) => (JSON.parse(String(opcoes?.body)) as { chaveEnvio: string }).chaveEnvio)
+    expect(chaves()).toHaveLength(1)
+    await usuario.click(screen.getByRole('button', { name: 'Gerar atividade' }))
+    await waitFor(() => expect(chaves()).toHaveLength(2))
+    const [primeira, segunda] = chaves()
+    expect(segunda).not.toBe(primeira)
+  })
+
+  it('a falha que passa sozinha (IA_INDISPONIVEL) mostra o aviso da fila, e não a mensagem do limite', async () => {
+    const usuario = userEvent.setup()
+    const rede = fakeNetwork()
+    instalar(rede, { execucao: { status: 200, corpo: { id: id(950), tarefa: 'gerar_atividade_objetiva', estado: 'falhou', resultado: null, erro: 'IA_INDISPONIVEL' } } })
+    montar('atividade_objetiva')
+    await waitFor(() => expect(document.querySelector('[data-motor="formulario"]')).not.toBeNull())
+    await usuario.type(screen.getByLabelText(/^Tema/), 'Reagente limitante')
+    await usuario.click(screen.getByRole('button', { name: 'Gerar atividade' }))
+    await waitFor(() => expect(document.querySelector('[data-aviso-fila="falha"]')).not.toBeNull())
+    expect(document.body.textContent).not.toContain(MENSAGENS_DE_ERRO.LIMITE_DA_EXECUCAO)
   })
 
   it('sem turma confirmada: diz o que falta, "Ir para Turmas" leva a Turmas, e o texto fica na tela', async () => {

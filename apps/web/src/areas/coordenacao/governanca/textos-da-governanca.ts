@@ -1,7 +1,7 @@
 import {
   AGENTES,
   type Agente,
-  type ErrorCode,
+  ErrorCode,
   FUNCOES,
   MENSAGENS_DE_ERRO,
   nomeDaSerie,
@@ -220,8 +220,15 @@ export const AVISO_DO_NOMINAL = 'Esta abertura fica na auditoria da escola, com 
 
 export const EFEITO_DO_NOMINAL = 'A resposta mostra os professores da turma pelo nome e o acerto por habilidade dela. Não mostra aluno, e não serve para avaliar nem comparar professores.'
 
-/** Como a falha de "Gerar resumo" aparece: a que passa sozinha oferece tentar de novo; as outras dizem o que fazer. */
+/** O que o Analista diz quando a execução parou no limite (agentes, 11.0): sem código, e sem o "pedido menor" do catálogo, porque "Gerar resumo" não tem pedido que se encurte. */
+export const TEXTO_DO_LIMITE_DO_RESUMO = 'Não deu para gerar o resumo agora. Tente de novo em instantes.'
+
+/**
+ * Como a falha de "Gerar resumo" aparece: a que passa sozinha oferece tentar de novo, com o aviso de sempre (`texto` vazio); o corte do
+ * limite oferece tentar de novo com o texto próprio dele; as outras dizem o que fazer. "Tentar de novo" é pedido novo, de chave nova.
+ */
 export function falhaDoResumo(erro: ErrorCode): { readonly repetivel: boolean; readonly texto: string } {
+  if (erro === ErrorCode.LIMITE_DA_EXECUCAO) return { repetivel: true, texto: TEXTO_DO_LIMITE_DO_RESUMO }
   const aparencia = aparenciaDaFalha(erro)
   if (aparencia === 'fila') return { repetivel: true, texto: '' }
   // A suspensão pode ser da escola ou da Turmma, e a que a coordenação não retoma não pode ser prometida como retomável: quem retoma cada uma está em Agentes (agentes, 5.3).

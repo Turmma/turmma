@@ -114,6 +114,8 @@ export const TEXTO_DE_ESPERAR_UM_POUCO = 'Você mandou muitas perguntas em pouco
 export function falhaDaPergunta(erro: ErrorCode): FalhaDaPergunta {
   const pausa = pausaDoErro(erro)
   if (pausa !== undefined) return { tipo: 'pausa', pausa }
+  // O corte do limite da execução (agentes, 11.0) é, para o aluno, o Tutor que não conseguiu responder: a mesma frase de `IA_INDISPONIVEL`, com "Tentar de novo". O "com um pedido menor" do catálogo é de quem pede ferramenta, e o aluno não tem o que encurtar.
+  if (erro === ErrorCode.LIMITE_DA_EXECUCAO) return { tipo: 'tentar', texto: TEXTO_DA_FALHA_DO_TUTOR }
   const aparencia = aparenciaDaFalha(erro)
   if (aparencia === 'fila') return { tipo: 'tentar', texto: TEXTO_DA_FALHA_DO_TUTOR }
   if (aparencia === 'limite') return { tipo: 'esperar', texto: TEXTO_DE_ESPERAR_UM_POUCO }
