@@ -1,7 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright'
 import type { APIRequestContext, Locator, Page, Request, Route } from '@playwright/test'
 import { SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
-import { paginaNaoRola } from './support/coordenacao.ts'
+import { esperarAsLeiturasDaTela, paginaNaoRola } from './support/coordenacao.ts'
 import { criarCapitulosNoBanco, criarMaterialNoBanco, criarSecoesNoBanco, definirComponenteNoBanco, habilidadesDoRecorteNoBanco, vincularMaterialAUmaSerieNoBanco } from './support/material.ts'
 import { expect, test } from './support/profiles.ts'
 import { abrirPelaApiSemMedirAPrimeiraCarga } from './support/mfa.ts'
@@ -56,6 +56,7 @@ async function abrirCobertura(page: Page, request: APIRequestContext, antes?: (c
   await abrirPelaApiSemMedirAPrimeiraCarga(page, request, coordenadora, '/coordenacao/material?aba=cobertura', async () => {
     await expect(page).toHaveURL(/\/coordenacao\/material\?aba=cobertura$/, { timeout: SIGN_IN_TIMEOUT_MS })
     await expect(principal(page).getByRole('heading', { level: 1, name: 'Escola' })).toBeAttached({ timeout: SIGN_IN_TIMEOUT_MS })
+    await esperarAsLeiturasDaTela(page, seletorDeSerie(page))
   })
   return cenario
 }

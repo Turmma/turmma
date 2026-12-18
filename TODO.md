@@ -6089,3 +6089,21 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (agentes, tarefa 11.0, rodada 1, `infra-guardian`, 17/12/2026) **O comentário de `PASSAGEIROS` (`packages/shared/src/tutor/passageiros.ts:7-9`) diz que a tela não deve oferecer "Tentar de novo" no `LIMITE_DA_EXECUCAO`, e o Tutor e o Analista o oferecem, com chave nova:** acertar o texto para "a ferramenta e a conversa não oferecem; o Tutor e o Analista oferecem", na próxima tarefa que tocar o arquivo (a 9.0 mexe no servidor do limite). (dono: Implementador)
 - [ ] (agentes, tarefa 11.0, rodada 1, `revisor-geral`, 17/12/2026) **`tasks/prd-agentes/techspec.md` tem o parágrafo "Ao implementar a 5.0" duplicado (linhas 113 e 114), em duas versões que se contradizem:** já existia antes da 11.0; quem escreve a spec decide qual versão vale e apaga a outra. (dono: Arquiteto)
 - [ ] (agentes, tarefa 11.0, rodada 1, `frontend-reviewer`, 17/12/2026) **No Analista, o botão some com a falha do resumo e o "Tentar de novo" é novo: decidir para onde vai o foco ao clicar nele, e provar no e2e que o foco não se perde:** é comportamento de tela novo, para a validação da funcionalidade decidir. (dono: Arquiteto)
+
+## Da correção 2026-12-17-material-pronto-some-na-esteira, fora dela
+
+- [ ] (correção 2026-12-17-material-pronto-some-na-esteira, 17/12/2026) **As outras telas ainda devolvem a rede lenta no título**: os specs fora de `e2e/material*.spec.ts` que abrem por
+      `abrirPelaApiSemMedirAPrimeiraCarga` não foram conferidos, e neles a leitura que trava na rede do navegador é largada aos 20 s do cliente, o mesmo que o caso espera. Caminho:
+      passar `esperarAsLeiturasDaTela` (`e2e/support/coordenacao.ts`) no `aguardar` de cada um, com o conteúdo da tela, ou levar a espera para o `loadUnthrottled` (dono: Implementador,
+      na primeira queda da esteira com essa assinatura). Nas telas com aluno, o conteúdo esperado é achado pela função na página (`role`) ou pela região, nunca por nome ou matrícula,
+      nem de aluno sintético: assim o aviso da esteira e o `error-context.md` não passam a carregar texto de pessoa (regra 20; `privacy-guardian`, 1ª)
+- [ ] (correção 2026-12-17-material-pronto-some-na-esteira, revisor-geral, 1ª) **O caso da abertura travada dá 5 s à carga depois da recarga** (`PRAZO_DA_ABERTURA_TRAVADA_MS`,
+      `e2e/material-painel.spec.ts`): folga pequena no runner da esteira. Se cair, subir o prazo da segunda espera, mantendo o da primeira curto (dono: Implementador)
+- [ ] (correção 2026-12-17-material-pronto-some-na-esteira, infra-guardian, 1ª) **Medir quantas leituras o cliente larga pelo prazo de 20 s e quanto a tela leva para carregar** em produção,
+      para a validação (dono: Validador)
+- [ ] (correção 2026-12-17-material-pronto-some-na-esteira, frontend-reviewer, 1ª) **No celular, o nome da escola no topo vira "Colég..."**; já existia (dono: Implementador, na próxima tarefa que toque a casca)
+- [ ] (correção 2026-12-17-material-pronto-some-na-esteira, frontend-reviewer, 1ª) **"Séries atribuídas na migração"** (`apps/web/src/areas/coordenacao/material/ResumoDoMaterial.tsx`) usa um
+      termo pouco claro para a coordenação; já existia (dono: Implementador, na próxima tarefa que toque o resumo do material)
+- [ ] (correção 2026-12-17-material-pronto-some-na-esteira, test-engineer, 2ª) **A espera das leituras com o painel modal aberto não tem teste**: a conferência (`<dialog>` com `showModal` dentro do `main`, o
+      Playwright ainda conta o `status` de dentro) está só no documento da correção. Um terceiro caso em `e2e/guardas.spec.ts`, com a mesma página mínima, guardaria isso (dono: Implementador,
+      na próxima tarefa que toque o guarda)

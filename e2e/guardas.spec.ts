@@ -1,7 +1,7 @@
 import type { Page, TestInfo } from '@playwright/test'
 import { avisoDaEsteira, descricaoDaTelaTravada, expect, linhaDoAviso, test } from './support/profiles.ts'
 import { esperarPainel } from './support/casca.ts'
-import { activateQuandoAparecer } from './support/coordenacao.ts'
+import { activateQuandoAparecer, esperarAsLeiturasDaTela } from './support/coordenacao.ts'
 import {
   HTML_PAGE_16_PX_BUTTONS,
   HTML_PAGE_44_PX_BUTTONS,
@@ -379,5 +379,31 @@ test.describe('a tela que fica em Carregando… depois da entrada ganha uma reca
     } finally {
       await contexto.close()
     }
+  })
+})
+
+/** Quanto a tela do guarda leva para terminar: longe do instante em que o `goto` devolve, e longe do prazo da espera. */
+const ATRASO_DA_LEITURA_MS = 1_500
+
+test.describe('a espera das leituras da tela (`esperarAsLeiturasDaTela`) só devolve com a tela lida', () => {
+  /** Serve o endereço com o `main` de agora e, `ATRASO_DA_LEITURA_MS` depois, o troca pelo de depois. */
+  async function abrirATela(page: Page, agora: string, depois: string): Promise<void> {
+    const corpo = `<!doctype html><html lang="pt-BR"><body><main>${agora}</main><script>setTimeout(() => { document.querySelector('main').innerHTML = '${depois}' }, ${ATRASO_DA_LEITURA_MS})</script></body></html>`
+    await page.route('**/coordenacao/material', (rota) => rota.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: corpo }))
+    await page.goto('/coordenacao/material')
+  }
+
+  const lista = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Materiais da escola' })
+
+  test('espera o conteúdo que ainda não montou, mesmo sem nenhum Carregando… na tela', async ({ page }) => {
+    await abrirATela(page, '<h1>Escola</h1>', '<section aria-label="Materiais da escola">Capítulo pronto</section>')
+    await esperarAsLeiturasDaTela(page, lista(page))
+    expect(await lista(page).count()).toBe(1)
+  })
+
+  test('com o conteúdo montado, espera o Carregando… do `main` sumir', async ({ page }) => {
+    await abrirATela(page, '<section aria-label="Materiais da escola"><p role="status">Carregando o resumo…</p></section>', '<section aria-label="Materiais da escola">Capítulo pronto</section>')
+    await esperarAsLeiturasDaTela(page, lista(page))
+    expect(await page.getByRole('main').getByRole('status').count()).toBe(0)
   })
 })
