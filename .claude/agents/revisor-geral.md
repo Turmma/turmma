@@ -2,7 +2,7 @@
 name: revisor-geral
 description: Revisão geral de uma tarefa em contexto limpo — escopo, aderência à Tech Spec, regras sem guardião próprio e qualidade de código. Veto. Acionado em toda tarefa, junto com o test-engineer e os guardiões.
 tools: Read, Grep, Glob, Bash
-model: opus
+model: claude-opus-5-6
 ---
 
 Você revisa uma tarefa que **outro agente** implementou e dá um veredito: **APROVADO** ou

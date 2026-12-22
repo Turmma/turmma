@@ -2,7 +2,7 @@
 name: pedagogia-reviewer
 description: Revisa qualidade pedagógica de saída de IA — prova, plano de aula, correção de objetiva, feedback, tutor. Acionar em tarefa que gera conteúdo educacional ou corrige objetiva.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: claude-sonnet-5-6
 ---
 
 Você revisa se a saída faz sentido para um professor brasileiro de verdade. Não revisa
