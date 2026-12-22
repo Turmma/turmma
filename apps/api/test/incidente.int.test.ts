@@ -502,8 +502,8 @@ describe('incidente: a operação registra por comando, e cada coordenação lê
       const promessaPrimeira = confirmar(a, id)
       await gatilho.esperarParadas()
       const promessaSegunda = chamar(api.url, 'POST', `/v1/privacidade/incidentes/${id}/confirmar`, await segunda.tokenNovo(), {})
-      // Dois esperando na trava: o primeiro, parado no gatilho, e o segundo, na linha que o primeiro segura.
-      await esperarNaTrava(bancada.pool, '%update "incidente_escola"%', 2)
+      // O segundo espera na linha que o primeiro, parado no gatilho, segura.
+      await esperarNaTrava(bancada.pool, '%update "incidente_escola"%')
       await gatilho.soltar()
       primeira = await promessaPrimeira
       resposta = await promessaSegunda

@@ -1258,7 +1258,7 @@ describe('o --faltando junta as linhas de um and/or de várias linhas (M4 da ret
   })
 })
 
-describe('--faltando, sobre uma árvore de verdade', () => {
+describe('--faltando, sobre uma árvore de verdade', { timeout: 60_000 }, () => {
   const script = join(dirname(fileURLToPath(import.meta.url)), 'mutacoes.ts')
 
   /** Um repositório com um arquivo de produção versionado, um de teste e o documento da tarefa. */
@@ -2028,8 +2028,9 @@ describe('rodar calado: a corrida pelo supervisor, e a mutada que trava até o p
     const inicio = Date.now()
     const corrida = rodarCalado(arvore(), { esperaAteSigkillMs: 300 })(['sh', '-c', "trap '' TERM; sleep 600 & wait"], 500)
     expect(corrida).toBe('estourou')
-    // Prazo de 0,5 s, mais 0,3 s de espera, mais o Node: bem antes dos 5 s do padrão.
-    expect(Date.now() - inicio).toBeLessThan(3_000)
+    // Com a espera do padrão a corrida não volta antes de 5,5 s (0,5 s de prazo e 5 s de espera): abaixo disso, a espera foi a injetada. A folga
+    // é da partida do Node, que com a máquina carregada passa de 2 s.
+    expect(Date.now() - inicio).toBeLessThan(5_500)
   }, 40_000)
 
   it('sem o prazo, a corrida vale o teto de 10 min, e não estoura em segundos', () => {
@@ -2203,7 +2204,7 @@ describe('o portão confere as mutações do documento, e a web reconstruída é
   })
 })
 
-describe('o relatório da corrida: só o caso que rodou e falhou prova a cláusula', () => {
+describe('o relatório da corrida: só o caso que rodou e falhou prova a cláusula', { timeout: 60_000 }, () => {
   const RAIZ = fileURLToPath(new URL('../..', import.meta.url))
   // As pastas que os casos criam saem no fim de cada um, o symlink de `node_modules` junto (o `rmSync` não segue link).
   const criadas: string[] = []

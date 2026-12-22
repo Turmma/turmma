@@ -1595,7 +1595,7 @@ describe('retencao.expurgar-escola e sistema.expurgar-dado-pessoal', () => {
       const primeira = gravar()
       await gatilho.esperarParadas(1)
       const segunda = gravar()
-      await esperarNaTrava(bancada.pool, '%insert into "job_registro"%', 2)
+      await esperarNaTrava(bancada.pool, '%insert into "job_registro"%')
       await gatilho.soltar()
       const [um, dois] = await Promise.all([primeira, segunda])
       expect(um.situacao).toBe('enfileirado')

@@ -835,7 +835,7 @@ describe('decisão dos pedidos (A1, tarefa 8.0): uma pessoa aprova ou recusa, e 
         await gatilho.esperarParadas()
         // O aluno pede o nome durante o passo (3): o pedido espera a linha da lista, que o job tem, e nasce depois do commit.
         const reivindicando = sala.reivindicar(pedidoDaSala(s, nome))
-        await esperarNaTrava(bancada.pool, '%lista_nome%', 2)
+        await esperarNaTrava(bancada.pool, '%lista_nome%')
         await gatilho.soltar()
         expect(await rodando).toBe('concluida')
         expect((await reivindicando).status).toBe(200)

@@ -3118,7 +3118,7 @@ repetem aqui.
 
 `tasks/prd-agentes/retro.md`. Aceitas pelo Joaquim em 18/12/2026 ("aprovo"). Os avisos A1 a A7 já aplicados no commit da retro.
 
-- [ ] (F11, retro, P1) **Correção curta antes de liberar o Tutor a uma escola do piloto: a supervisão decide "sem resposta" por registro
+- [x] *(feito em 22/12/2026, correção `2026-12-18-sem-resposta-por-registro`)* (F11, retro, P1) **Correção curta antes de liberar o Tutor a uma escola do piloto: a supervisão decide "sem resposta" por registro
       exaustivo.** Hoje `SEM_RESPOSTA_DO_TUTOR` (`packages/shared/src/tutor/passageiros.ts`) é lista de inclusão: todo código de erro novo nasce
       fora dela, escondido de `semRespostaHoje` e de `ultimasTrocas`, e o caso "nenhum outro código de erro conta"
       (`apps/api/src/tutor/sem-resposta.int.test.ts:228`) aprova isso. Trocar por `Record<ErrorCode, 'sem_resposta' | 'nao_conta'>`, para que o
@@ -3128,7 +3128,7 @@ repetem aqui.
       `orcamento-da-rede.repository.ts`: `definir`). A regra 10, item 9, chama a terceira no mesmo módulo de sinal de desenho errado. Sem
       correção agora (o painel é da equipe Turmma, D76, sem dado de pessoa): a Tech Spec da próxima spec que tocar a Operação decide se a
       leitura entre escolas vai para um ponto único, e responde ao item 9 por escrito (dono: Arquiteto, nessa Tech Spec)
-- [ ] (F11, retro, P3) **Correção do `esperarNaTrava` numa linha livre durante a F7** (`apps/api/test/write-block-trigger.ts`): o helper conta a
+- [x] *(feito em 22/12/2026, correção `2026-12-22-esperar-na-trava`)* (F11, retro, P3) **Correção do `esperarNaTrava` numa linha livre durante a F7** (`apps/api/test/write-block-trigger.ts`): o helper conta a
       espera consultiva (`wait_event = 'advisory'`) como a da segunda chamada, e as corridas com um só backend rodam em sequência sem saber.
       Ignorar `advisory` (ou receber o evento esperado) e conferir os seis usos: `operacao-funcoes.int.test.ts:545` e
       `painel-escrita.int.test.ts:167, :192, :255, :790, :813` (regra 80, item 7). Não segura tarefa. Guardiões: `test-engineer`, `infra-guardian`
@@ -5614,7 +5614,7 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (discursiva-e-redacao, 2.0, revisão: `test-engineer` (2ª), 05/12/2026) Falta o caso em que a mesma pessoa reenvia a chave mudando a turma ou a disciplina. Recomendação de rodada sem reprovação (dono: Implementador, na próxima tarefa que tocar `discursiva-a-mao.int.test.ts`)
 - [ ] (discursiva-e-redacao, 2.0, revisão: `tenancy-guardian` e `revisor-geral` (2ª), 05/12/2026) Se `#noAlcance()` sair de `porChaveDeEnvio`, nenhum teste quebra; um caso em que o autor perde o vínculo e reenvia a chave prende a cláusula. Recomendação de rodada sem reprovação; a falta está declarada em "Mutações", e `read(id)` repõe o alcance (dono: Implementador, na próxima tarefa que tocar `discursiva-a-mao.int.test.ts`)
 - [ ] (discursiva-e-redacao, 2.0, revisão: `privacy-guardian` (2ª), 05/12/2026) Depois que o expurgo de `autoria_de_artefato` anula `criado_por`, o reenvio da chave pelo mesmo professor recebe 404; citar no comentário do schema (`packages/core/src/db/schema/artefato.ts`). Recomendação de rodada sem reprovação (dono: Implementador, na próxima tarefa que tocar `packages/core/src/db/schema/artefato.ts`)
-- [ ] (discursiva-e-redacao, 2.0, revisão: `infra-guardian` (2ª), 05/12/2026) Comentar no teste de clique duplo por que o `esperarNaTrava(..., 2)` conta também a primeira requisição. Recomendação de rodada sem reprovação (dono: Implementador, na próxima tarefa que tocar `discursiva-a-mao.int.test.ts`)
+- [x] *(não vale mais: desde 22/12/2026 a espera não conta a chamada parada no gatilho, correção `2026-12-22-esperar-na-trava`, e o caso pede 1)* (discursiva-e-redacao, 2.0, revisão: `infra-guardian` (2ª), 05/12/2026) Comentar no teste de clique duplo por que o `esperarNaTrava(..., 2)` conta também a primeira requisição. Recomendação de rodada sem reprovação (dono: Implementador, na próxima tarefa que tocar `discursiva-a-mao.int.test.ts`)
 - [ ] (discursiva-e-redacao, 2.0, revisão: `llm-integrator` e `revisor-geral` (2ª), 05/12/2026) `packages/shared/src/atividade/prova.ts` importa duas vezes de `../assistente/conteudo.js`. Recomendação de rodada sem reprovação (dono: Implementador, na próxima tarefa que tocar `packages/shared/src/atividade/prova.ts`)
 - [ ] (discursiva-e-redacao, 2.0, revisão: `revisor-geral` (2ª), 05/12/2026) `prova.ts` segue usando `MAXIMO_DE_QUESTOES_POR_ATIVIDADE` (`@deprecated`) junto do nome novo; migrar o arquivo inteiro. O revisor indica tarefa futura (dono: Implementador, na próxima tarefa que tocar `packages/shared/src/atividade/prova.ts`)
 - [ ] (discursiva-e-redacao, 2.0, revisão: `revisor-geral` (2ª), 05/12/2026) Em `escrever`, o reenvio com corpo hoje inválido responde `ENTRADA_INVALIDA` antes da idempotência; citar a ordem no docblock. Recomendação de rodada sem reprovação (dono: Implementador, na próxima tarefa que tocar `apps/api/src/artefato/artefato.service.ts`)
@@ -6050,7 +6050,7 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (agentes, tarefa 8.0, rodada 1, `privacy-guardian` e `revisor-geral`, 17/12/2026) **Guarda estática que exija `gasto` em todo `createLLMGateway` de `apps/*/src`:** hoje o `GastoDaExecucao` é opcional no gateway e a fiação é provada por teste de integração; uma guarda nova (como a de `soberania` em `architecture.test.ts`) pegaria a montagem que o esquecesse. Dono: quem mexer no gateway de novo.
 - [x] (agentes, tarefa 8.0, rodada 1, `infra-guardian`, 17/12/2026) **Histograma de duração e contador de falha da leitura do gasto (`daExecucao`), como `pedidosAcimaDoTeto`:** a 9.1 mede só o corte (`ia.execucao.no_limite`); a duração e a falha da leitura, que está no caminho de todo pedido, são métrica nova. A 9.0 também não a fez (fora do escopo dela). Dono: a 10.0, ou quem mexer na leitura. **Feito na 10.0** (18/12/2026): `ia.gasto.leitura_duracao` e `ia.gasto.leitura_falhas{tarefa}`, com painéis e sem alerta.
 - [ ] (agentes, tarefa 8.0, rodada 1, `llm-integrator`, 17/12/2026) **O teto de R$ 41 por execução do resumo do Analista é oito vezes o de R$ 5 por aluno por mês (D39):** anexar a estimativa de execuções por escola por mês quando o Analista for ligado. Dono: a tarefa que ligar o Analista.
-- [ ] (agentes, tarefa 8.0, rodada 2, `revisor-geral`, 17/12/2026) **Uma frase no docblock de `#semResposta` (`supervisao.repository.ts`):** dizer que código não passageiro, como `LIMITE_DA_EXECUCAO`, entra na contagem só por `SEM_RESPOSTA_DO_TUTOR`. Dono: quem acrescentar o próximo código de corte ao `ErrorCode`.
+- [x] *(feito em 22/12/2026, correção `2026-12-18-sem-resposta-por-registro`)* (agentes, tarefa 8.0, rodada 2, `revisor-geral`, 17/12/2026) **Uma frase no docblock de `#semResposta` (`supervisao.repository.ts`):** dizer que código não passageiro, como `LIMITE_DA_EXECUCAO`, entra na contagem só por `SEM_RESPOSTA_DO_TUTOR`. Dono: quem acrescentar o próximo código de corte ao `ErrorCode`.
 ## Da correção 2026-12-16-linhas-da-conta-em-eu-descem, fora dela
 
 - [ ] (linhas-da-conta-em-eu-descem, `frontend-reviewer` 1ª, 16/12/2026; dono: Joaquim; momento: próxima tarefa que mexer em Eu) **O nome da escola na linha de apoio de Eu é cortado com reticências** quando passa de duas linhas a 360 px ou de uma a partir de 1024 px, e com a letra ampliada (Grande, Maior) corta mais cedo. O texto inteiro continua no DOM, mas quem enxerga só o corte não o lê: pôr o nome completo onde quebre linha (por exemplo, no diálogo "Ajustes" ou numa linha própria abaixo das linhas da conta). Muda a tela.
@@ -6172,3 +6172,32 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 ## Da correção fala-das-discursivas-corrigidas, fora dela
 
 - [ ] (correção fala-das-discursivas-corrigidas, `conformidade-reviewer` e `frontend-reviewer` 1ª, 18/12/2026) **O balão de um lote só de redação ou discursiva segue com "Assistente · correção de objetiva" e o selo IA em "O que o Assistente fez", quando a IA não corrigiu nada (D55):** a tela do lote sem objetiva tira os dois (`docs/interface.md:837`). Muda o que a tela mostra. Dono: Arquiteto.
+
+## Da correção sem-resposta-por-registro, fora dela
+
+- [ ] (correção sem-resposta-por-registro, `conformidade-reviewer` 1ª, 22/12/2026; momento: antes de liberar o Tutor a uma escola do piloto) **Confirmar que a pergunta cortada pela prova que abre depois de o modelo responder (`TUTOR_PAUSADO_EM_AVALIACAO`) fica fora do que o professor vê** (D8, D47; regra 70, item 4): se era a única do aluno, ele não aparece, embora a conversa tenha ido ao modelo. Está em `docs/aia/tutor.md`. Dono: Joaquim.
+- [ ] (correção sem-resposta-por-registro, `infra-guardian` 1ª, 22/12/2026; momento: o mesmo) **Decidir se `LIMITE_DIARIO_DO_TUTOR` e `PACOTE_DO_TUTOR_ESGOTADO` continuam `nao_conta`:** o gateway confere o freio de novo no worker, e a pergunta já aceita e recusada ali some da supervisão. Mudar muda o que o professor vê; o comportamento é anterior à correção. `IA_ORCAMENTO_ESGOTADO` é só da fila de lote e não alcança o Tutor. Dono: Joaquim, com o `conformidade-reviewer`. Quando decidir, completar a limitação em `docs/aia/tutor.md`, que hoje cita só a prova aberta (`revisor-geral` 2ª).
+- [ ] (correção sem-resposta-por-registro, `revisor-geral` 1ª, 22/12/2026) **`tasks/prd-agentes/techspec.md:88`, item (h), ainda define `SEM_RESPOSTA_DO_TUTOR = [...PASSAGEIROS, LIMITE_DA_EXECUCAO]`:** acrescentar a remissão a `SEM_RESPOSTA_POR_CODIGO`; o conjunto é o mesmo. Dono: Arquiteto.
+- [ ] (correção sem-resposta-por-registro, `revisor-geral` 1ª, 22/12/2026) **`.claude/skills/criar-techspec/SKILL.md:68` cita só `SEM_RESPOSTA_DO_TUTOR`:** a decisão agora se toma em `SEM_RESPOSTA_POR_CODIGO`. Dono: quem revisar o processo.
+- [ ] (correção sem-resposta-por-registro, `revisor-geral` 2ª, 22/12/2026) **O docblock de `#semResposta` (`supervisao.repository.ts`) cita só três dos códigos `nao_conta`:** remeter à lista explicada em `passageiros.ts`, para as duas não se afastarem. Dono: quem tocar `supervisao.repository.ts`.
+
+## Da correção esperar-na-trava, fora dela
+
+- [ ] (`2026-12-22-esperar-na-trava`, `revisor-geral`, 1ª, 22/12/2026) `.claude/skills/criar-tasks/task-template.md`, item 10 (b), ainda diz que "`esperarNaTrava`
+      conta também quem segura a trava". Dizer que a parada no gatilho não conta (para ela há o `esperarParadas`), que se pede só o número de chamadas na fila, e que
+      os contadores escritos à mão continuam contando a parada. Dono: Orquestrador, como ajuste de processo na próxima retrospectiva
+- [ ] (`2026-12-22-esperar-na-trava`, `revisor-geral`, `infra-guardian` e `test-engineer`, 1ª, 22/12/2026) Os contadores escritos à mão em `contestacao.int.test.ts`,
+      `recusa.int.test.ts` e `gabarito-corridas.int.test.ts` ainda contam a parada no gatilho; migrar para `contarNaTrava`, pedindo 1. Estão corretos e comentados.
+      Dono: Implementador, na próxima tarefa que tocar esses arquivos
+
+## Da correção rf8-do-portao-sob-carga, fora dela
+
+- [ ] (`2026-12-22-rf8-do-portao-sob-carga`, `revisor-geral` 1ª e `test-engineer` 2ª, 22/12/2026) **Os `describe` de `tools/processo/vigia.test.ts`
+      (linhas 239, 299 e 403) sobem processo nos 5 s do padrão:** declarar `{ timeout: 60_000 }` e incluí-los
+      em `QUEM_SOBE_PROCESSO` (`tools/ci/unidade-sob-carga.test.ts`). Perto do teto a 7% de um núcleo ficaram dois casos, um do `describe` da linha 239 e um
+      do da 299 (4,1 a 4,9 s); nenhum do da 403. Dono: Implementador, na próxima correção ou tarefa que tocar o arquivo
+- [ ] (`2026-12-22-rf8-do-portao-sob-carga`, `infra-guardian` 1ª, 22/12/2026) **Ajudantes de teste que chamam `spawnSync` sem `timeout`:** o prazo do
+      Vitest só é conferido quando o caso volta, e processo travado não é interrompido. Passar `timeout` ao `spawnSync`, menor que o prazo do caso.
+      Dono: Implementador, em trabalho próprio
+- [ ] (`2026-12-22-rf8-do-portao-sob-carga`, `revisor-geral` 1ª, 22/12/2026) **A lista `QUEM_SOBE_PROCESSO` é escrita à mão:** uma guarda que a derive de
+      quem chama `spawnSync` ou `execFileSync` pegaria o `describe` novo sem prazo. Dono: Implementador, em trabalho próprio

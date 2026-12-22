@@ -212,10 +212,10 @@ export class SupervisaoDoTutorRepository {
   }
 
   /**
-   * A pergunta **não foi respondida** (RF5): a execução terminou `falhou` num código de `SEM_RESPOSTA_DO_TUTOR` (os `PASSAGEIROS`: o corte da espera, o
+   * A pergunta **não foi respondida** (RF5): a execução terminou `falhou` num código que `SEM_RESPOSTA_POR_CODIGO` marca `sem_resposta` (os `PASSAGEIROS`: o corte da espera, o
    * worker parado, a saída inválida, o teto, a reentrega interrompida...; e o `LIMITE_DA_EXECUCAO`, o corte do limite da execução, 8.0), e o turno não recebeu a mensagem fixa da D36. O
-   * critério é a lista do contrato, importada, e não uma cópia: código passageiro novo entra na contagem sozinho. A avaliação
-   * aberta (S12), a função suspensa e o `NAO_ENCONTRADO` não são passageiros: o Tutor não deixou de responder por falha, e a
+   * critério é o registro do contrato, por `SEM_RESPOSTA_DO_TUTOR`, e não uma cópia: código novo não compila sem decisão nele. A avaliação
+   * aberta (S12), a função suspensa e o `NAO_ENCONTRADO` são `nao_conta`: o Tutor não deixou de responder por falha, e a
    * pergunta não conta aqui, como não conta no freio.
    * Só vale dentro de uma consulta já escopada (escola, ano e turma do contexto): as subconsultas se amarram à escola da linha de `mensagem_tutor`, não ao contexto.
    */

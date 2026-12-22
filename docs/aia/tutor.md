@@ -419,9 +419,12 @@ Tutor.
     pergunta reenviada passa pelas duas leituras. Quando a mensagem fixa já está na conversa e a execução termina `falhou` (o modelo classificou o assunto e a conclusão falhou: varredura,
     prazo), a tela a mostra **acima** do "Tentar de novo".
     **O professor vê a pergunta cortada, só como contagem.** Ela fica em `mensagem_tutor`, e as trocas de hoje e do mês (o freio) seguem excluindo a pergunta cuja execução
-    terminou `falhou`; ao lado delas, `GET /v1/tutor/uso` traz por aluno `semRespostaHoje`: as perguntas de hoje terminadas num código passageiro (`PASSAGEIROS`), sem a mensagem fixa da D36 e
+    terminou `falhou`; ao lado delas, `GET /v1/tutor/uso` traz por aluno `semRespostaHoje`: as perguntas de hoje terminadas num código que `SEM_RESPOSTA_POR_CODIGO` marca `sem_resposta` (os passageiros e o corte do limite da execução), sem a mensagem fixa da D36 e
     no recorte de turma, ano e disciplina do professor. A tela diz "N perguntas que o Tutor não respondeu hoje", em texto neutro e à parte do "12 de 60", e nada com zero. **Sem o texto da
     pergunta e sem o código do erro**: o aluno cuja única pergunta foi cortada aparece na lista, e a última referência dele é a da pergunta cortada.
+    **Limitação, com o risco que sobra (D8, D47):** a prova que abre enquanto o modelo responde faz a resposta ser descartada (`TUTOR_PAUSADO_EM_AVALIACAO`), e essa pergunta **não
+    conta** como sem resposta: se era a única do aluno, ele não aparece para o professor, embora a conversa tenha ido ao modelo. A confirmação dessa exclusão pelo produto, antes de
+    liberar o Tutor a uma escola do piloto, está no `TODO.md`.
 16. **Limitação: o turno sem a D62 conferida** (reengenharia-continuacao, tarefa 8.0). Com provedor externo, a pergunta do Tutor só segue ao modelo se o `worker-ia` conferiu, na
     subida, o suboperador do provedor (processamento no Brasil, treinamento vedado, a conversa do aluno entre as categorias; `docs/runbook.md`, "A D62 na subida"). Se a conferência não
     passou (o cadastro não cobre, ou o banco não respondeu), o `worker-ia` **não consome a fila**, e o gateway, a cada chamada, recusa a tarefa de aluno sem a declaração (`IA_INDISPONIVEL`),
@@ -430,7 +433,7 @@ Tutor.
     **Limitação, com o risco que sobra (D36):** como no corte da espera (item 15), **só vale a leitura por palavras** do item 10, que roda no `POST`, antes da fila, e dispensa o modelo; a
     leitura do modelo, a segunda, não acontece no turno sem a D62. A mensagem fixa do assunto delicado, com o 188, **não passa pela recusa da D62**, porque não envia nada ao provedor, e por
     isso segue valendo com o provedor não conferido.
-    **O professor vê a pergunta que ficou sem resposta, só como contagem**, pelo mesmo contador do item 15: o corte da espera deixa `IA_INDISPONIVEL`, que está em `PASSAGEIROS`, e
+    **O professor vê a pergunta que ficou sem resposta, só como contagem**, pelo mesmo contador do item 15: o corte da espera deixa `IA_INDISPONIVEL`, que conta como sem resposta, e
     o Tutor parado pela D62 pode durar uma manhã inteira, não um corte isolado. O operador vê o `worker-ia` parado (o batimento não bate, e o log traz o motivo); a turma vê quantas perguntas
     ficaram sem resposta hoje, sem o texto.
 17. **Limitação: o turno sem vaga de tokens** (reengenharia-continuacao, tarefa 10.0). Toda chamada ao modelo reserva, antes de sair, os tokens do pedido num limite por minuto abaixo do contratado

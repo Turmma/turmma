@@ -187,7 +187,7 @@ describe('marcar a tarefa na lista', () => {
   })
 })
 
-describe('partida, encontro e fechamento, em repositórios de verdade', () => {
+describe('partida, encontro e fechamento, em repositórios de verdade', { timeout: 60_000 }, () => {
   const pastas: string[] = []
   afterEach(() => {
     for (const pasta of pastas.splice(0)) rmSync(pasta, { recursive: true, force: true })

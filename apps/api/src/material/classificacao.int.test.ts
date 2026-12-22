@@ -746,7 +746,7 @@ describe('o processador da classificação, com o instante e o provedor escolhid
       try {
         const entregas = [rodar(fila, a.escolaId, execucaoId), rodar(fila, a.escolaId, execucaoId)]
         await parada.esperarParadas(1)
-        await esperarNaTrava(bancada.pool, '%update "execucao_agente" set "estado"%', 2)
+        await esperarNaTrava(bancada.pool, '%update "execucao_agente" set "estado"%')
         await parada.soltar()
         await esperar(async () => (await execucaoDe(execucaoId)).estado === 'falhou', 'a segunda entrega encerrar a execução')
         liberarOModelo()
