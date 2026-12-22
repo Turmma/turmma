@@ -5,7 +5,7 @@ import type { AutoriaDoCicloDeVida } from '../ciclo-de-vida/ciclo-de-vida.servic
 import { requireEscolaId } from '../context/context-escola.js'
 import type { Database } from '../db/database.js'
 
-/** O que entra no lugar do nome: o mesmo texto nas sete colunas, para quem lê saber que havia um nome ali. */
+/** O que entra no lugar do nome: o mesmo texto nas oito colunas, para quem lê saber que havia um nome ali. */
 export const NOME_REMOVIDO = '[nome removido]'
 
 /** Quantas linhas **examinadas** (não alteradas) cada faixa percorre: a tarefa curta que a janela letiva confere entre uma e outra. */
@@ -19,7 +19,7 @@ export const ORCAMENTO_DA_FAIXA_EM_BYTES = 4 * 1024 * 1024
 
 /** Uma coluna de texto livre onde o nome do titular pode ter sido escrito por uma pessoa ou gerado pela IA. */
 export interface ColunaDaTroca {
-  readonly tabela: 'execucao_agente' | 'consumo_ia' | 'artefato' | 'mensagem_agente' | 'entrega'
+  readonly tabela: 'execucao_agente' | 'consumo_ia' | 'artefato' | 'thread_agente' | 'mensagem_agente' | 'entrega'
   readonly coluna: string
   /** `jsonb` é trocado pelo texto dele e volta a `jsonb` (o resultado tem de ser JSON válido); `text` é trocado direto. */
   readonly tipo: 'jsonb' | 'text'
@@ -36,8 +36,8 @@ export interface ColunaDaTroca {
 /**
  * As colunas de texto livre da troca de nome, na ordem em que são percorridas (Tech Spec do F3, seção 5, "Eliminação",
  * etapa 2). O tema do professor e o texto do modelo (`execucao_agente.entrada`, `consumo_ia`), o que o Assistente produziu e
- * o professor aprovou (`artefato`), a conversa do professor com o Assistente (`mensagem_agente`) e a justificativa de quem
- * rejeitou uma entrega (`entrega.justificativa`).
+ * o professor aprovou (`artefato`), o título e as mensagens da conversa do professor com o Assistente (`thread_agente`,
+ * `mensagem_agente`) e a justificativa de quem rejeitou uma entrega (`entrega.justificativa`).
  *
  * **Ficam de fora, de propósito:** `incidente` e `incidente_escola` (o texto é da nossa equipe, e a regra "nenhum dado de
  * titular" é disciplina de quem escreve: runbook, "Ao registrar o incidente"); a conversa do Tutor e os sinais (a
@@ -53,6 +53,7 @@ export const COLUNAS_DA_TROCA_DE_NOME: readonly ColunaDaTroca[] = [
   { tabela: 'consumo_ia', coluna: 'saida', tipo: 'jsonb', anulavel: true },
   { tabela: 'artefato', coluna: 'titulo', tipo: 'text', anulavel: false, limite: 160 },
   { tabela: 'artefato', coluna: 'conteudo', tipo: 'jsonb', anulavel: false },
+  { tabela: 'thread_agente', coluna: 'titulo', tipo: 'text', anulavel: false, limite: 80 },
   { tabela: 'mensagem_agente', coluna: 'conteudo', tipo: 'jsonb', anulavel: false },
   { tabela: 'entrega', coluna: 'justificativa', tipo: 'text', anulavel: true, limite: 500 },
 ]

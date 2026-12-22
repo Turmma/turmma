@@ -48,6 +48,9 @@
 | RF6 | Depois da M1, a thread única tem o título padrão e `atualizada_em` da última mensagem; aparece na lista com as mesmas mensagens; o insert do código anterior, sem `titulo`, passa | integração da migration (1.0) | `atualizada_em` = `criada_em`; tirar o `default` |
 | RF6 | O código da 1.0 com o índice único **tirado**, duas conversas e uma apagada: dois envios caem na mais recente não apagada, nenhuma thread nova nasce, a leitura e os turnos são só dela, `atualizada_em` sobe | integração (1.0) | inserir antes de ler; escolher a primeira criada; `anteriores` por dono |
 | RF6 | O código da 1.0 lê `artefato_gerado` sem erro e o devolve como texto ("Criado em Criados: <título>") | unidade (1.0) | tirar o tipo do esquema de leitura |
+| RF6 | Até a 4.0, o `artefato_gerado` lido entra também nos turnos, como o mesmo texto; nada o grava antes dela (a 4.0 o tira dos turnos) | sem caso na 1.0; a 4.0 prova "não vira turno" | — |
+| RF6 | A M1 cria o índice da lista e o `thread_agente_escola_id_idx` `(escola_id, id)`, das faixas da troca de nome | integração da migration (1.0) | tirar um dos índices |
+| RF6 | O título vai no arquivo `completa` com a data da última mensagem e a da exclusão; a `CLASSIFICACAO_DAS_TABELAS` é por tabela e não muda | contrato (1.0) | tirar a coluna da leitura |
 | RF7 | 601 caracteres: `MENSAGEM_LONGA_DEMAIS`, nenhuma `execucao_agente`, nenhuma `mensagem_agente`, nenhuma chamada ao falso, o contador sobe; o corpo do 422 leva só o código; o texto não aparece em log nem métrica; 600 segue | integração (7.0) | `>` no lugar de `>=`; conferir depois do agendador |
 | RF7 | `contarCaracteres`: 600 com acento decomposto e com emoji passam; a tela e o servidor usam a mesma função | unidade (7.0) | contar `length` |
 | RF7 | Na tela, 601 caracteres mostram a frase em `role="alert"`, não enviam e mantêm o texto; o 422 forçado mostra a mesma frase | e2e e unidade (7.0) | limpar a caixa na recusa |

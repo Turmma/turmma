@@ -50,7 +50,7 @@ export class AssistenteService {
     private readonly trechos: TrechoSearch,
   ) {}
 
-  /** `GET /v1/assistente/conversa`: uma página da thread do professor, da mais antiga para a mais nova, e o `anterior` quando há mais para trás. */
+  /** `GET /v1/assistente/conversa`: uma página da conversa em uso do professor (a mais recente não apagada), da mais antiga para a mais nova, e o `anterior` quando há mais para trás. */
   async conversa({ antes, limite }: ConversaDoAssistenteQuery): Promise<ConversaDoAssistenteResponse> {
     const linhas = await new ConversaRepository(this.banco).anteriores(antes?.toLowerCase(), limite + 1)
     const pagina = linhas.slice(0, limite)

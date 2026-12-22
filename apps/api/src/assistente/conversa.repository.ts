@@ -1,6 +1,6 @@
 import { execucaoAgente, requireAnoEmCurso, requireEscolaId, mensagemAgente, requestSessao, threadAgente, type Database, type DatabaseTransaction } from '@educa/core'
 import type { AutorDeMensagemDeAgente, ConteudoDaMensagemDoAgente } from '@educa/shared'
-import { and, desc, eq, lt } from 'drizzle-orm'
+import { and, desc, eq, isNull, lt, sql } from 'drizzle-orm'
 import { InvariantException } from '@educa/shared'
 
 const AGENTE = 'assistente_de_ensino'
@@ -27,6 +27,9 @@ export interface PerguntaDaExecucao {
 /**
  * A conversa do professor com o Assistente de ensino (MVP, A2): a thread dele no ano em curso e as mensagens dela.
  *
+ * **A conversa em uso** (F7, 1.0) é a thread mais recente não apagada dele no ano (`atualizada_em desc, id desc`). É nela
+ * que o envio grava e é dela a leitura e os turnos. Vale com o índice único de uma thread por pessoa e sem ele (F7, 2.0).
+ *
  * **Só o dono lê** (regra 70, item 8). Escola, ano e dono vêm da sessão (regra 10, item 3), e toda leitura junta a
  * thread pelo `usuario_id` do contexto: a mensagem de outra pessoa, mesmo da mesma escola, não é achada por id nenhum.
  * Não existe método que leia a conversa de outro usuário, nem para a coordenação.
@@ -40,21 +43,32 @@ export class ConversaRepository {
     return { escolaId: requireEscolaId(), anoLetivoId: requireAnoEmCurso(), usuarioId: requestSessao().usuarioId }
   }
 
-  /** A thread do professor do contexto com o Assistente, neste ano, se já existe. */
-  async #thread(): Promise<string | undefined> {
+  /** A consulta da conversa em uso: a thread mais recente não apagada do professor do contexto com o Assistente, neste ano. */
+  #emUso() {
     const { escolaId, anoLetivoId, usuarioId } = this.#dono()
-    const [linha] = await this.banco
+    return this.banco
       .select({ id: threadAgente.id })
       .from(threadAgente)
-      .where(and(eq(threadAgente.escolaId, escolaId), eq(threadAgente.anoLetivoId, anoLetivoId), eq(threadAgente.usuarioId, usuarioId), eq(threadAgente.agente, AGENTE)))
+      .where(and(eq(threadAgente.escolaId, escolaId), eq(threadAgente.anoLetivoId, anoLetivoId), eq(threadAgente.usuarioId, usuarioId), eq(threadAgente.agente, AGENTE), isNull(threadAgente.apagadaEm)))
+      .orderBy(desc(threadAgente.atualizadaEm), desc(threadAgente.id))
+      .limit(1)
+  }
+
+  /** A conversa em uso, se já existe. */
+  async #thread(): Promise<string | undefined> {
+    const [linha] = await this.#emUso()
     return linha?.id
   }
 
   /**
-   * A thread do professor, criada se ainda não existe. As duas primeiras mensagens ao mesmo tempo criam uma thread só:
-   * o índice único decide (`on conflict do nothing`), e a segunda lê a que a primeira gravou (regra 80, item 7).
+   * A conversa em uso, criada só quando não há nenhuma. Enquanto o índice único existe, as duas primeiras mensagens ao
+   * mesmo tempo criam uma thread só: ele decide (`on conflict do nothing`), e a segunda lê a que a primeira gravou (regra
+   * 80, item 7). Sem ele (F7, 2.0), duas primeiras mensagens ao mesmo tempo podem criar duas, e a mais recente passa a ser
+   * a em uso.
    */
   async garantirThread(): Promise<string> {
+    const emUso = await this.#thread()
+    if (emUso !== undefined) return emUso
     await this.banco
       .insert(threadAgente)
       .values({ ...this.#dono(), agente: AGENTE })
@@ -77,6 +91,7 @@ export class ConversaRepository {
       turmaId: mensagem.turmaId,
       disciplinaId: mensagem.disciplinaId,
     })
+    await this.#marcarAtualizada(threadId)
   }
 
   /** A resposta do Assistente, ligada à execução que a produziu. Roda na transação que conclui a execução. */
@@ -84,7 +99,21 @@ export class ConversaRepository {
     const { escolaId, anoLetivoId } = this.#dono()
     const [gravada] = await this.banco.insert(mensagemAgente).values({ escolaId, anoLetivoId, threadId, execucaoId, autor: 'agente', conteudo }).returning({ id: mensagemAgente.id })
     if (gravada === undefined) throw new InvariantException('mensagem do Assistente não gravada')
+    await this.#marcarAtualizada(threadId)
     return gravada.id
+  }
+
+  /**
+   * `atualizada_em` é a data da última mensagem, gravada só em conversa não apagada do próprio professor com o Assistente.
+   * `now()` é o início da transação, o mesmo da mensagem: a transação mais antiga que esperou a trava de outra grava uma
+   * data anterior à que estava. Sem efeito com uma conversa por pessoa.
+   */
+  async #marcarAtualizada(threadId: string): Promise<void> {
+    const { escolaId, anoLetivoId, usuarioId } = this.#dono()
+    await this.banco
+      .update(threadAgente)
+      .set({ atualizadaEm: sql`now()` })
+      .where(and(eq(threadAgente.escolaId, escolaId), eq(threadAgente.anoLetivoId, anoLetivoId), eq(threadAgente.usuarioId, usuarioId), eq(threadAgente.agente, AGENTE), isNull(threadAgente.apagadaEm), eq(threadAgente.id, threadId)))
   }
 
   /**
@@ -113,22 +142,20 @@ export class ConversaRepository {
   }
 
   /**
-   * As mensagens da thread do professor do contexto anteriores a `antes` (ou as mais recentes, sem ele), **da mais nova
-   * para a mais antiga**, até `limite`. O id é `uuidv7`, na ordem do tempo, e o índice `(escola_id, thread_id, id)`
-   * serve a página (regra 80, item 8). Thread que ainda não existe é lista vazia.
+   * As mensagens da conversa em uso do professor do contexto anteriores a `antes` (ou as mais recentes, sem ele), **da
+   * mais nova para a mais antiga**, até `limite`. O dono é o da consulta de `#emUso`. O id é `uuidv7`, na ordem do tempo,
+   * e o índice `(escola_id, thread_id, id)` serve a página (regra 80, item 8). Sem conversa, a lista é vazia.
    */
   async anteriores(antes: string | undefined, limite: number): Promise<MensagemGravada[]> {
-    const { escolaId, anoLetivoId, usuarioId } = this.#dono()
+    const { escolaId, anoLetivoId } = this.#dono()
     return this.banco
       .select({ id: mensagemAgente.id, autor: mensagemAgente.autor, conteudo: mensagemAgente.conteudo, turmaId: mensagemAgente.turmaId, disciplinaId: mensagemAgente.disciplinaId, criadaEm: mensagemAgente.criadaEm })
       .from(mensagemAgente)
-      .innerJoin(threadAgente, and(eq(threadAgente.escolaId, mensagemAgente.escolaId), eq(threadAgente.anoLetivoId, mensagemAgente.anoLetivoId), eq(threadAgente.id, mensagemAgente.threadId)))
       .where(
         and(
           eq(mensagemAgente.escolaId, escolaId),
           eq(mensagemAgente.anoLetivoId, anoLetivoId),
-          eq(threadAgente.usuarioId, usuarioId),
-          eq(threadAgente.agente, AGENTE),
+          eq(mensagemAgente.threadId, this.#emUso()),
           antes === undefined ? undefined : lt(mensagemAgente.id, antes),
         ),
       )

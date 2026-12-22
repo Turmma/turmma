@@ -6172,3 +6172,8 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 ## Da correção fala-das-discursivas-corrigidas, fora dela
 
 - [ ] (correção fala-das-discursivas-corrigidas, `conformidade-reviewer` e `frontend-reviewer` 1ª, 18/12/2026) **O balão de um lote só de redação ou discursiva segue com "Assistente · correção de objetiva" e o selo IA em "O que o Assistente fez", quando a IA não corrigiu nada (D55):** a tela do lote sem objetiva tira os dois (`docs/interface.md:837`). Muda o que a tela mostra. Dono: Arquiteto.
+
+## Da chat-e-ferramentas-professor, tarefa 1.0
+
+- [ ] (chat-e-ferramentas-professor, 1.0, rodada 1, `privacy-guardian`, 22/12/2026) **O comentário de `packages/core/src/auditoria/acoes.ts` (sobre `TABELAS_AUDITADAS_NA_TROCA_DE_NOME`) cita só `mensagem_agente` como trocada sem entrada por linha:** desde a 1.0 o `thread_agente.titulo` também é. A 1.0 não toca o arquivo, e nenhuma tarefa da F7 o lista. (dono: Implementador, quem mexer no arquivo)
+- [ ] (chat-e-ferramentas-professor, 1.0, rodada 2, `revisor-geral` e `test-engineer`, 22/12/2026) **Quem fizer a 2.0 e a 4.0 da F7 lê antes a tabela "Recomendações sem aplicar" de `tasks/prd-chat-e-ferramentas-professor/1_task.md`:** os itens que a 1.0 adiou para elas não estão no `2_task.md` nem no `4_task.md`. (dono: Implementador da 2.0 e da 4.0)

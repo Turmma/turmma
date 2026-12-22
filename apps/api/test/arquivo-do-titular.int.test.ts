@@ -376,7 +376,11 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
        values ($1, $2, 'gerar_atividade_objetiva', 'conversa_e_ferramentas', 'padrao', 'openai_compat', 'modelo-sintetico', 'v1', 10, 20, 30, true, $3, 1, 'concluida', to_jsonb($4::text), to_jsonb($5::text)) returning id`,
       [escolaId, ids['execucao_agente'], PROVEDOR_DO_USO, textos['consumo_ia.entrada'], textos['consumo_ia.saida']],
     )
-    ids['thread_agente'] = await inserir(`insert into thread_agente (escola_id, ano_letivo_id, usuario_id, agente) values ($1, $2, $3, 'assistente_de_ensino') returning id`, [escolaId, anoLetivoId, professor.id])
+    textos['thread_agente.titulo'] = sentinela('titulo')
+    ids['thread_agente'] = await inserir(
+      `insert into thread_agente (escola_id, ano_letivo_id, usuario_id, agente, titulo, criada_em, atualizada_em, apagada_em) values ($1, $2, $3, 'assistente_de_ensino', $4, '2026-03-01T12:00:00Z', '2026-04-02T13:00:00Z', '2026-05-03T14:00:00Z') returning id`,
+      [escolaId, anoLetivoId, professor.id, textos['thread_agente.titulo']],
+    )
     textos['mensagem_agente.conteudo'] = sentinela('o-que-escrevi-ao-assistente')
     ids['mensagem_agente'] = await inserir(
       `insert into mensagem_agente (escola_id, ano_letivo_id, thread_id, execucao_id, autor, conteudo, turma_id, disciplina_id)
@@ -723,6 +727,8 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
       for (const tabela of tabelasDoProfessor) expect(tabelas[tabela]?.map(({ id }) => id), `${tabela} sem a linha do professor`).toContain(semeado.ids[tabela])
       const texto = textoDoObjeto(cenario.escolaId, pedidoId, 'completa')
       expect(texto).toContain(semeado.textos['conta.email'])
+      // A conversa vai com o título, a data da última mensagem e a da exclusão, também a apagada.
+      expect(tabelas['thread_agente']).toMatchObject([{ titulo: semeado.textos['thread_agente.titulo'], atualizada_em: expect.stringContaining('2026-04-02'), apagada_em: expect.stringContaining('2026-05-03') }])
       // A sala da aula dele entra; a do colega, não (a ligação é o vínculo do titular).
       expect(texto).toContain(semeado.textos['alocacao.sala'])
       expect(texto).not.toContain(doColega.textos['alocacao.sala'])
@@ -1516,6 +1522,7 @@ describe('arquivo do titular (F3, tarefa 13.0): do pedido ao download', () => {
         doProfessor.textos['entrega.justificativa'],
         doProfessor.ids['mensagem_agente'],
         doProfessor.ids['thread_agente'],
+        doProfessor.textos['thread_agente.titulo'],
         // O registro da aula (F2b, R5): o texto da professora e a linha, só na completa.
         doProfessor.textos['aula.conteudo'],
         doProfessor.ids['aula'],

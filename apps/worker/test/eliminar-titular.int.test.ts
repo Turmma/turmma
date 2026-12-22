@@ -222,6 +222,11 @@ describe('titular.eliminar', () => {
     )
   }
 
+  /** A conversa do professor com o título dado, sem mensagem: o nome só está no título. */
+  async function conversaIntitulada(c: Cenario, titulo: string): Promise<string> {
+    return um("insert into thread_agente (escola_id, ano_letivo_id, usuario_id, agente, titulo) values ($1, $2, $3, 'assistente_de_ensino', $4) returning id", [c.escolaId, c.anoId, c.professorId, titulo])
+  }
+
   async function mensagemDoProfessor(c: Cenario, conteudo: unknown): Promise<string> {
     const threadId = await um("insert into thread_agente (escola_id, ano_letivo_id, usuario_id, agente) values ($1, $2, $3, 'assistente_de_ensino') returning id", [c.escolaId, c.anoId, c.professorId])
     const execucaoId = await execucaoDoProfessor(c, { tarefa: 'gerar_plano_de_aula' })
@@ -407,6 +412,28 @@ describe('titular.eliminar', () => {
       expect(tituloDepois).toHaveLength(160)
       expect(tituloDepois.startsWith('t'.repeat(150))).toBe(true)
       expect(await texto('entrega', 'justificativa', entregaId)).toHaveLength(500)
+    })
+
+    it('o nome que só está no título da conversa sai dele, e o mesmo título na outra escola fica', async () => {
+      const c = await cenario('Ana Souza')
+      const outra = await cenario('Ana Souza')
+      const titulo = 'Reforço para Ana Souza'
+      const conversaId = await conversaIntitulada(c, titulo)
+      const daOutraId = await conversaIntitulada(outra, titulo)
+      await rodar(c.escolaId, { pedidoId: await agendar(c, c.alunoId) })
+      expect(await texto('thread_agente', 'titulo', conversaId)).toBe(`Reforço para ${REMOVIDO}`)
+      expect(await texto('thread_agente', 'titulo', daOutraId)).toBe(titulo)
+      // O título da conversa é trocado sem uma linha de auditoria, como a mensagem.
+      expect((await auditoria(c.escolaId, 'titular.nome_trocado')).map((linha) => linha.entidadeId)).not.toContain(conversaId)
+    })
+
+    it('o título de 80 letras em que o nome curto alonga o texto é cortado em 80, em vez de o check derrubar a eliminação', async () => {
+      const c = await cenario('Ana Lu')
+      const conversaId = await conversaIntitulada(c, `${'t'.repeat(73)} Ana Lu`)
+      const pedidoId = await agendar(c, c.alunoId)
+      await expect(rodar(c.escolaId, { pedidoId })).resolves.toBeUndefined()
+      expect((await pedido(pedidoId)).estado).toBe('concluido')
+      expect(await texto('thread_agente', 'titulo', conversaId)).toBe(`${'t'.repeat(73)} ${REMOVIDO}`.slice(0, 80))
     })
 
     it('nome em branco não troca nada: o padrão sem letra casaria em todo lugar', async () => {

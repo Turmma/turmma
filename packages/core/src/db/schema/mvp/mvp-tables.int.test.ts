@@ -1362,6 +1362,8 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
         { tabela: 'mensagem_tutor', coluna: 'texto' },
         // O texto que o aluno escreveu na discursiva ou na redação (`docs/lgpd.md`, "Resposta de avaliação"): é o trabalho dele.
         { tabela: 'resposta_discursiva', coluna: 'texto' },
+        // O título da conversa do professor com o Assistente (F7, 1.0; `docs/lgpd.md`): texto do pedido dele a partir da 2.0, que pode trazer nome de aluno e a troca de nome alcança.
+        { tabela: 'thread_agente', coluna: 'titulo' },
         // O texto da página do material.
         { tabela: 'trecho', coluna: 'texto' },
       ])
