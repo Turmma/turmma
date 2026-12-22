@@ -216,6 +216,20 @@ describe('conversa com o Assistente (D18; regra 70, item 8)', () => {
     expect(conteudoDaMensagemDoAgenteSchema.safeParse({ tipo: 'nota', texto: '7,5' }).success).toBe(false)
   })
 
+  it('o `artefato_gerado`, que esta versão não grava, é lido como o texto "Criado em Criados: <título>", sem citação', () => {
+    const gravado = { tipo: 'artefato_gerado', artefatoId: UM_ID, ferramenta: 'atividade_objetiva', titulo: 'Reagente limitante' }
+    expect(conteudoDaMensagemDoAgenteSchema.parse(gravado)).toStrictEqual({ tipo: 'texto', texto: 'Criado em Criados: Reagente limitante', citacoes: [] })
+    for (const ferramenta of ['plano_de_aula', 'rubrica']) expect(conteudoDaMensagemDoAgenteSchema.safeParse({ ...gravado, ferramenta }).success, ferramenta).toBe(true)
+    expect(conteudoDaMensagemDoAgenteSchema.safeParse({ ...gravado, titulo: 't'.repeat(160) }).success).toBe(true)
+  })
+
+  it('o `artefato_gerado` fora da forma não é lido: campo a mais, id que não é uuid, ferramenta de fora da conversa e título vazio ou de 161 letras', () => {
+    const gravado = { tipo: 'artefato_gerado', artefatoId: UM_ID, ferramenta: 'atividade_objetiva', titulo: 'Reagente limitante' }
+    for (const fora of [{ alunoId: OUTRO_ID }, { artefatoId: 'artefato-1' }, { ferramenta: 'adaptacao' }, { titulo: '' }, { titulo: 't'.repeat(161) }]) {
+      expect(conteudoDaMensagemDoAgenteSchema.safeParse({ ...gravado, ...fora }).success, JSON.stringify(fora)).toBe(false)
+    }
+  })
+
   it('a conversa devolve as mensagens do professor e do agente, com teto, e não aceita filtro de outra pessoa', () => {
     const doProfessor = { id: UM_ID, autor: 'usuario', tipo: 'texto', texto: 'Monta uma lista', turmaId: UM_ID, disciplinaId: OUTRO_ID, criadaEm: AGORA }
     const doAgente = { id: OUTRO_ID, autor: 'agente', tipo: 'texto', texto: 'Aqui está.', citacoes: [citacao], criadaEm: AGORA }

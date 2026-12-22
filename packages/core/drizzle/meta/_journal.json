@@ -561,6 +561,13 @@
       "when": 1797456635928,
       "tag": "0079_suspensao_pela_turmma",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1797949325221,
+      "tag": "0080_conversas_do_professor",
+      "breakpoints": true
     }
   ]
 }

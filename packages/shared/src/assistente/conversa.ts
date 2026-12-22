@@ -90,13 +90,26 @@ export type MensagemAoAssistenteRequest = z.infer<typeof mensagemAoAssistenteReq
 export const AUTORES_DE_MENSAGEM_DE_AGENTE = ['usuario', 'agente'] as const
 export type AutorDeMensagemDeAgente = (typeof AUTORES_DE_MENSAGEM_DE_AGENTE)[number]
 
+/** O maior título de artefato que o banco aceita (`artefato_titulo_preenchido`). */
+const TAMANHO_MAXIMO_DO_TITULO_DE_ARTEFATO = 160
+
 /**
- * O que se guarda em `mensagem_agente.conteudo` quando quem fala é o agente: texto com as páginas citadas, ou a proposta
- * de ferramenta. Validado na saída do modelo e na leitura (regra 30, item 7).
+ * A linha do que um cartão da conversa gerou (F7). Esta versão **lê e não grava** (o check do banco ainda a recusa), e a
+ * devolve como texto do Assistente, para o código desta versão aguentar o que a seguinte gravar.
+ */
+const artefatoGeradoSchema = z
+  .strictObject({ tipo: z.literal('artefato_gerado'), artefatoId: z.uuid(), ferramenta: z.enum([...FERRAMENTAS_GERADORAS, 'rubrica']), titulo: z.string().min(1).max(TAMANHO_MAXIMO_DO_TITULO_DE_ARTEFATO) })
+  .transform(({ titulo }) => ({ tipo: 'texto' as const, texto: `Criado em Criados: ${titulo}`, citacoes: [] }))
+
+/**
+ * O que se guarda em `mensagem_agente.conteudo` quando quem fala é o agente: texto com as páginas citadas, a proposta
+ * de ferramenta ou, só na leitura, o `artefato_gerado`, que sai como texto. Validado na saída do modelo e na leitura
+ * (regra 30, item 7).
  */
 export const conteudoDaMensagemDoAgenteSchema = z.discriminatedUnion('tipo', [
   z.strictObject({ tipo: z.literal('texto'), texto: z.string().min(1).max(8000), citacoes: z.array(citacaoSchema).max(MAXIMO_DE_CITACOES_POR_MENSAGEM) }),
   z.strictObject({ tipo: z.literal('proposta_de_ferramenta'), texto: z.string().min(1).max(1000), proposta: propostaDeFerramentaSchema }),
+  artefatoGeradoSchema,
 ])
 export type ConteudoDaMensagemDoAgente = z.infer<typeof conteudoDaMensagemDoAgenteSchema>
 

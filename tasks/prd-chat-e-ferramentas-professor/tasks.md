@@ -7,14 +7,14 @@
 
 Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras, e os números que a Tech Spec cita ficaram.
 
-- [ ] **1.0 — O banco aceita várias conversas, e o código continua com uma**
-  - [ ] 1.1 `0080`, só expansão: as três colunas, `atualizada_em` da última mensagem (ou `criada_em`), o check de 1 a 80, `thread_agente_lista_idx` e o índice que a troca de nome pede
-  - [ ] 1.2 Conversa em uso = a mais recente não apagada (`atualizada_em desc, id desc`); só insere se não há nenhuma; `anteriores` e `#thread` presos a ela; a mensagem nova grava `atualizada_em`
-  - [ ] 1.3 `conteudoDaMensagemDoAgenteSchema` lê `artefato_gerado`; a rota de hoje o devolve como texto "Criado em Criados: <título>"
-  - [ ] 1.4 `thread_agente.titulo` na troca de nome (limite 80)
-  - [ ] 1.5 As três colunas no arquivo do titular, só na `completa`, e em `classificacao.ts`
-  - [ ] 1.6 `docs/lgpd.md`, a linha da conversa: título, nome parcial que o corte deixa, várias conversas, apagar sem auditoria (desvio da §11) e "a mensagem longa não é gravada"; `docs/modelo-de-dados.md`
-  - [ ] 1.7 Testes: a migration, o código com duas conversas e sem o índice, a troca de nome, o arquivo do titular
+- [x] **1.0 — O banco aceita várias conversas, e o código continua com uma**
+  - [x] 1.1 `0080`, só expansão: as três colunas, `atualizada_em` da última mensagem (ou `criada_em`), o check de 1 a 80, `thread_agente_lista_idx` e o índice que a troca de nome pede
+  - [x] 1.2 Conversa em uso = a mais recente não apagada (`atualizada_em desc, id desc`); só insere se não há nenhuma; `anteriores` e `#thread` presos a ela; a mensagem nova grava `atualizada_em`
+  - [x] 1.3 `conteudoDaMensagemDoAgenteSchema` lê `artefato_gerado`; a rota de hoje o devolve como texto "Criado em Criados: <título>"
+  - [x] 1.4 `thread_agente.titulo` na troca de nome (limite 80)
+  - [x] 1.5 As três colunas no arquivo do titular, só na `completa`, e em `classificacao.ts`
+  - [x] 1.6 `docs/lgpd.md`, a linha da conversa: título, nome parcial que o corte deixa, várias conversas, apagar sem auditoria (desvio da §11) e "a mensagem longa não é gravada"; `docs/modelo-de-dados.md`
+  - [x] 1.7 Testes: a migration, o código com duas conversas e sem o índice, a troca de nome, o arquivo do titular
 
 - [ ] **2.0 — Cada pedido abre uma conversa nova, ou continua a que o professor indicou**
   - [ ] 2.1 `0081`: tira `thread_agente_uma_por_pessoa` e amplia o check do conteúdo, `not valid`; `0082`: `validate`

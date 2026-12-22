@@ -11,6 +11,7 @@ professora não o alcança mais.
 
 ## Contexto necessário
 
+- **Da 1.0:** `conteudoDaMensagemDoAgenteSchema` (`packages/shared/src/assistente/conversa.ts`) lê o `artefato_gerado` e o **transforma em texto** "Criado em Criados: <título>". A 4.0 troca a transformação pela forma que a rota devolve (4.4) e tira o `artefato_gerado` dos turnos (`turnoAnterior`, em `proposta.command.ts`, que hoje o levaria como texto do Assistente).
 - `techspec.md` §4 (o parágrafo do `artefato_gerado`), §5 (itens 2, 4 e 6), §6
 - `prd.md` RF2, RF4, §7 (virada do ano, vínculo encerrado)
 - `cenarios.md` §1 e §2: as linhas (4.0); §4, passos 2 e 4

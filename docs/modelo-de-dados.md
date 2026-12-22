@@ -97,8 +97,8 @@ código com eliminação agendada em curso".
 **A eliminação no 8º dia** (F3, tarefa 15.0). A rotina da noite da escola marca `pedido_titular.eliminacao_enfileirada_em` (a
 trava do cancelamento) e grava o job `titular.eliminar` na mesma transação, para o pedido `agendado` vencido que ainda não tem
 marca ou cuja marca tem mais de 20 h, até 500 por noite. O job troca o nome completo do aluno por `[nome removido]` em
-`execucao_agente.entrada`, `consumo_ia.entrada` e `saida`, `artefato.titulo` e `conteudo`, `mensagem_agente.conteudo` e
-`entrega.justificativa`, em faixas de 1.000 linhas, com a janela letiva conferida entre elas, e grava `titular.nome_trocado` por
+`execucao_agente.entrada`, `consumo_ia.entrada` e `saida`, `artefato.titulo` e `conteudo`, `thread_agente.titulo`,
+`mensagem_agente.conteudo` e `entrega.justificativa`, em faixas de 1.000 linhas, com a janela letiva conferida entre elas, e grava `titular.nome_trocado` por
 linha de execução, consumo, artefato e entrega. Depois, numa transação só, na ordem pedido → usuário: refaz o compartilhamento,
 anonimiza as execuções do titular, elimina a pessoa, marca `apagado_em` nos arquivos dele, conclui os outros pedidos abertos e
 conclui o pedido. O autor é quem registrou, se ainda é usuário ativo da escola, ou `rotina` (`autor_operador`, só em
@@ -702,7 +702,8 @@ ConsumoIa*         → (uma linha por chamada enviada ao modelo: a repetição e
                      estado*, codigoDeErro?, entrada?, saida?, peloProvedorDeReserva* (camada-ia; falso por padrão), em*
 OrcamentoIaDoMes   → escola*, mes* (dia 1, de São Paulo), alunosAtivos*, valorPorAlunoMicros?, tetoPercentual*,
                      origemDoValor* (escola | rede | nenhuma), atualizadoEm*   — chave (escola, mes); o retrato do mês (camada-ia)
-ThreadAgente*      → escola*, anoLetivo*, usuario*, agente*
+ThreadAgente*      → escola*, anoLetivo*, usuario*, agente*, titulo* (1 a 80), atualizadaEm* (a última mensagem),
+                     apagadaEm?   — a conversa do professor (F7): a em uso é a mais recente não apagada
 MensagemAgente*    → escola*, anoLetivo*, thread*, execucao*, autor* (usuario | agente), conteudo*, turma?, disciplina?
 Artefato*          → escola*, anoLetivo*, turma*, disciplina*, tipo*, titulo*, conteudo*, origem? (versão adaptada),
                      execucao?, chaveEnvio? (só no escrito à mão: única por escola, contra o clique duplo), criadoPor?

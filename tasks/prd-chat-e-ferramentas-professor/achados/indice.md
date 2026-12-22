@@ -28,3 +28,11 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2026-12-22 10:59:23 | `test-engineer` | 3ª | APROVADO | `revisao-spec` | `cenarios.md` §5, item 3 e tabela do `medir-d55.test.ts`: a contagem das respostas fixas não tem linha de teste. |
 | 2026-12-22 11:01:14 | `frontend-reviewer` | 4ª | APROVADO | `revisao-spec` | `techspec.md` §9, pedido respondido fora de `/conversa`: dizer em uma frase que, no `202`, o pedido passa para a conversa que nasceu, mesmo com a professora já… |
 | 2026-12-22 11:02:18 | `conformidade-reviewer` | 4ª | APROVADO | `revisao-spec` | PRD §8b, "Se a mensagem diz que ele é de aluno, ou pede nota, a recusa vale". A frase segue o que eu mesmo escrevi na rodada 3, e a sonda mostra que é larga… |
+| 2026-12-22 12:15:53 | `tenancy-guardian` | 1ª | APROVADO | `1_task` | `apps/api/src/assistente/proposta.command.ts:58` (para a 2.0): os turnos vêm da conversa em uso no momento da execução, e não da `pergunta.threadId`. Com… |
+| 2026-12-22 12:16:02 | `revisor-geral` | 1ª | APROVADO | `1_task` | O índice único pode não voltar depois do teste. Em `apps/api/src/assistente/assistente.int.test.ts`, no `afterAll` de "várias conversas por pessoa…", o `create… |
+| 2026-12-22 12:17:54 | `privacy-guardian` | 1ª | APROVADO | `1_task` | `docs/modelo-de-dados.md:99-101`: a lista de colunas da troca de nome não inclui `thread_agente.titulo`. O comentário em `packages/core/src/auditoria/acoes.ts:7… |
+| 2026-12-22 12:18:22 | `test-engineer` | 1ª | APROVADO | `1_task` | apps/api/src/assistente/assistente.int.test.ts:579-587: o índice único pode não voltar. O create unique |
+| 2026-12-22 12:19:23 | `conformidade-reviewer` | 1ª | APROVADO | `1_task` | 3, abaixo |
+| 2026-12-22 12:21:34 | `infra-guardian` | 1ª | APROVADO | `1_task` | 4, abaixo |
+| 2026-12-22 12:43:21 | `revisor-geral` | 2ª | APROVADO | `1_task` | da minha 1ª rodada |
+| 2026-12-22 12:43:36 | `test-engineer` | 2ª | APROVADO | `1_task` | tasks/prd-chat-e-ferramentas-professor/1_task.md:399-401 adia três itens para a 2.0, mas o |

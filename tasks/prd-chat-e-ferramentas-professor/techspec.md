@@ -35,7 +35,7 @@ mensagem_agente conteudo.tipo ganha 'artefato_gerado' { artefatoId, ferramenta, 
 ```
 
 **M1 (1.0)**: colunas, `atualizada_em` = a última
-`mensagem_agente.criada_em` da thread (ou `criada_em`), check e índice. **M2 (2.0)**: tira o índice único e amplia o check do conteúdo, `not valid`; o `validate` vai em
+`mensagem_agente.criada_em` da thread (ou `criada_em`), check, o índice da lista e o `thread_agente_escola_id_idx` `(escola_id, id)`, das faixas da troca de nome. **M2 (2.0)**: tira o índice único e amplia o check do conteúdo, `not valid`; o `validate` vai em
 migration à parte (`0080`; `0081` e `0082`).
 
 ## 4. API
@@ -81,6 +81,8 @@ em curso, todos nulos, sem consultá-lo. `GET /assistente/conversa` fica até a 
    dão `CONVERSA_DE_ANO_ENCERRADO`; sem ele, `NAO_ENCONTRADO`, como hoje.
 7. **Função suspensa.** Enviar e gerar recusam, como hoje; ler, renomear e apagar seguem.
 
+Até a 4.0, o `artefato_gerado` lido sai como texto "Criado em Criados: <título>", na rota e nos turnos; nada o grava antes dela.
+
 ## 6. Isolamento
 
 Toda consulta por id filtra, pelo contexto, escola, `usuario_id`, agente e `apagada_em is null`. A
@@ -95,7 +97,7 @@ de ano encerrado**, e a lista não a traz; sem a cláusula de `usuario_id`, o te
 | Campos novos | `titulo`, que pode trazer nome de aluno: a linha da conversa em `docs/lgpd.md` ganha título (sai com a thread; o corte pode deixar nome parcial, que a troca não acha), várias conversas, apagar sem auditoria e "a longa não é gravada" (1.0) |
 | Provedor externo | a mensagem e os turnos sem texto colado, da mesma conversa. `levaTextoDeAluno` e `categoriasEnviadas` não mudam (D62) |
 | Retenção | `conversa_professor` (12 meses, de 3 a 24), por mensagem; a apagada sai na noite seguinte |
-| Arquivo do titular | `titulo`, `atualizada_em` e `apagada_em` na versão `completa`; a `coordenacao` segue sem a conversa |
+| Arquivo do titular | `titulo`, `atualizada_em` e `apagada_em` na versão `completa`; a `coordenacao` segue sem a conversa. A `CLASSIFICACAO_DAS_TABELAS` é por tabela, e não muda |
 | Troca de nome | `thread_agente.titulo` (limite 80) em `COLUNAS_DA_TROCA_DE_NOME` |
 | Log; DTO | só ids; os da §4, sem `usuario_id`, execução nem consumo |
 
