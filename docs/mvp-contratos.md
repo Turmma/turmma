@@ -128,7 +128,7 @@ A prova do aluno é montada por `questoesDaProva(conteudo)`: copia número, enun
 **`GET /tutor/uso?turmaId=` é o que faz não existir uso do Tutor invisível ao professor** (D8, D47; regra 70, item 4). O
 sinal só nasce em quatro situações; o aluno com turnos todos comuns não gera sinal, e aparece aqui. Por aluno que já
 perguntou ao Tutor no ano letivo, em ordem de nome: `trocasHoje`, `semRespostaHoje` (as perguntas de hoje que o Tutor
-não respondeu: terminaram num código de `PASSAGEIROS`, sem a mensagem fixa da D36; só o número, sem o texto nem o código), `ultimaTrocaEm` e
+não respondeu: terminaram num código que `SEM_RESPOSTA_POR_CODIGO` marca `sem_resposta`, sem a mensagem fixa da D36; só o número, sem o texto nem o código), `ultimaTrocaEm` e
 `ultimaReferencia` (a atividade aplicada e a questão, ou o material e a página, da última pergunta, respondida ou não), mais o freio do dia e a soma da turma no mês contra o
 pacote. **Sem conteúdo de conversa, sem tempo ocioso, sem histórico de navegação e sem lista de quem não usou** (regra 70,
 item 7): o schema é estrito e recusa esses campos. Troca é a mensagem do aluno em `mensagem_tutor`; o índice
