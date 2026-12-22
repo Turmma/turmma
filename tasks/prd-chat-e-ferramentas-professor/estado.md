@@ -1,7 +1,7 @@
 # Estado da execução — chat-e-ferramentas-professor
 
 ## Agora
-- **Espero:** linha 2, o `RELATÓRIO` do `Implementador 2` com a 2.0 (retomada depois da triagem; 1ª tentativa, porte grande, desde 22/12 ~18:10). Linha 3 ociosa: o resto espera a 2.0. Esteira da `develop` 51165891306 rodando sobre o pouso.
+- **Espero:** linha 2, o `RELATÓRIO` do `Implementador 2` com a 2.0 (retomada depois da triagem; 1ª tentativa, porte grande, desde 22/12 ~18:10). Linha 3 ociosa: o resto espera a 2.0. Esteira da `develop` 51165891306 verde sobre o pouso.
 - **Devo ainda:** a 9.0, o lote retido 2 do `Arquiteto` (pedir quando a 7.0 começar). Segue sem corte em duas specs (Joaquim, 11:16).
 - **Base:** `spec/chat-e-ferramentas-professor` em `45fd58ef` (regras 30 e 70 em `8fe3c892`; antes, `127e058b`, merge da `develop` com P1 + P3 + RF8 pousadas, `436fc721`)
 
