@@ -153,7 +153,9 @@ function afirmarDespejoCarimbado(chamadas: string[], derrubou = true): void {
   if (derrubou) expect(indiceDe(chamadas, ' down ')).toBeGreaterThan(chamadas.indexOf(DESPEJO_DA_FALHA))
 }
 
-describe('scripts ci:* reais', () => {
+// O prazo é o de um travamento, e não o da velocidade da máquina: cada caso sobe um `node` por script que roda (até sete), e com a máquina
+// carregada a soma passa dos 5 s do padrão. `unidade-sob-carga.test.ts` prova que a declaração está aqui.
+describe('scripts ci:* reais', { timeout: 60_000 }, () => {
   it('ci:verificar roda tipos, lint, as guardas da lista e o git hook, e sai verde só se todos passarem; a unidade é do ci:unidade', () => {
     const verde = rodarScript('verificar.ts', null)
     expect(verde.codigo).toBe(0)

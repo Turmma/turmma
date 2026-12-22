@@ -305,7 +305,8 @@ describe('a divergência cita o cenarios.md da spec (M3 da retro da F6b)', () =>
   })
 
   // O `portao-local.ts` executa ao ser importado: a ligação com o motivo se prova rodando-o, num repositório de teste, nos dois caminhos.
-  describe('o portão local como processo, num repositório de teste', () => {
+  // O prazo do caso é maior que o do processo filho (`rodar`, abaixo): filho travado aparece como o status dele, e não como prazo do caso.
+  describe('o portão local como processo, num repositório de teste', { timeout: 120_000 }, () => {
     const script = join(dirname(fileURLToPath(import.meta.url)), 'portao-local.ts')
     const raizes: string[] = []
     afterAll(() => {

@@ -2276,3 +2276,10 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2026-12-22 11:33:14 | `infra-guardian` | 1ª | APROVADO | `2026-12-22-esperar-na-trava` | apps/api/src/atividade/contestacao/contestacao.int.test.ts:111, |
 | 2026-12-22 11:33:54 | `test-engineer` | 1ª | APROVADO | `2026-12-22-esperar-na-trava` | `l.pid = a.pid` sem bloco e sem declaração. Fica em `apps/api/test/write-block-trigger.ts:29`, e o documento só declara `locktype` e `objsubid`. Não bloqueia:… |
 | 2026-12-22 11:58:53 | `revisor-geral` | 2ª | APROVADO | `2026-12-22-esperar-na-trava` | nenhuma nova |
+| 2026-12-22 14:09:13 | `conformidade-reviewer` | 1ª | APROVADO | `2026-12-22-rf8-do-portao-sob-carga` | O comentário acima de `CASOS_COM_PRAZO_PROPRIO`, em `tools/ci/unidade-sob-carga.test.ts`, diz que o prazo anterior era "240 s e 60 s". Um dos três casos novos,… |
+| 2026-12-22 14:11:23 | `infra-guardian` | 1ª | APROVADO | `2026-12-22-rf8-do-portao-sob-carga` | `tools/processo/portao-local.test.ts:337`: o `timeout: 60_000` do processo filho é igual ao novo prazo do `describe` (linha 308). Se o filho travar, o caso cai… |
+| 2026-12-22 14:12:34 | `test-engineer` | 1ª | SEM VEREDITO | `2026-12-22-rf8-do-portao-sob-carga` | ver o bloco |
+| 2026-12-22 14:15:16 | `revisor-geral` | 1ª | APROVADO | `2026-12-22-rf8-do-portao-sob-carga` | Premissa do corte de 250 ms (`tasks/correcoes/2026-12-22-rf8-do-portao-sob-carga.md`, "O mesmo padrão no repositório"). O documento diz que, abaixo de 250 ms,… |
+| 2026-12-22 14:17:35 | `test-engineer` | 2ª | APROVADO | `2026-12-22-rf8-do-portao-sob-carga` | Corte de 250 ms (documento, linhas 27 e 28). A frase "não chega a 5 s nem com 20 vezes mais tempo" não fecha com as medidas do próprio documento. O RF8 foi de… |
+| 2026-12-22 14:27:33 | `test-engineer` | 3ª | APROVADO | `2026-12-22-rf8-do-portao-sob-carga` | `tasks/correcoes/2026-12-22-rf8-do-portao-sob-carga.md:60` diz "A segunda mutação abaixo prova que o caso continua vermelho com a espera do padrão". Com os… |
+| 2026-12-22 14:27:37 | `revisor-geral` | 2ª | APROVADO | `2026-12-22-rf8-do-portao-sob-carga` | da 1ª rodada, conferidas por leitura: |

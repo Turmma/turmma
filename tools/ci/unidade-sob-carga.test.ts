@@ -47,6 +47,21 @@ describe('quem sobe processo ou build declara o próprio prazo', () => {
   // [arquivo, título do describe]. O prazo é o de um travamento, e não o da velocidade da máquina: 30 s é o piso.
   const QUEM_SOBE_PROCESSO: [string, string][] = [
     ['apps/web/chunk-names.test.ts', 'o build de verdade da web'],
+    ['tools/ci/scripts.test.ts', 'scripts ci:* reais'],
+    ['tools/ci/conferir-entregas.test.ts', 'ci:conferir-entregas, a terceira camada do RF14'],
+    ['tools/ci/esteira.test.ts', 'esteira do GitHub (.github/workflows/ci.yml)'],
+    ['tools/guardas/filtros-casam.test.ts', 'nenhum filtro casa vazio (X8)'],
+    ['tools/guardas/guardas.test.ts', 'tamanho com catraca (RF11, R37)'],
+    ['tools/processo/harness/aviso-de-sessao.test.ts', 'o hook de entrada com o prefixo /seguir (RF29)'],
+    ['tools/processo/hook-portao.test.ts', 'o hook do portão que não carrega bloqueia o Bash'],
+    ['tools/processo/hook-portao.test.ts', 'o hook nega o desvio do git hook e a linha Fora do processo (RF14)'],
+    ['tools/processo/hook-portao.test.ts', 'o Write não reescreve documento que já tem a seção "Revisões"'],
+    ['tools/processo/hook-portao.test.ts', 'o hook recusa o laço de espera com pgrep -f'],
+    ['tools/processo/linhas.test.ts', 'partida, encontro e fechamento, em repositórios de verdade'],
+    ['tools/processo/mutacoes.test.ts', '--faltando, sobre uma árvore de verdade'],
+    ['tools/processo/mutacoes.test.ts', 'o relatório da corrida: só o caso que rodou e falhou prova a cláusula'],
+    ['tools/processo/portao-local.test.ts', 'o portão local como processo, num repositório de teste'],
+    ['tools/processo/revisoes.test.ts', 'hooks sobre um repositório de verdade'],
     ['tools/ci/tamanho-web.test.ts', 'teto do bundle da web (.size-limit.json)'],
     ['tools/guardas/guardas.test.ts', 'processadores do worker: nenhuma afirmação de tipo (totais do expurgo, A0b)'],
     ['tools/guardas/guardas.test.ts', 'guarda desligada por comentário'],
@@ -66,11 +81,22 @@ describe('quem sobe processo ou build declara o próprio prazo', () => {
     expect(numero(declaracao?.[1])).toBeGreaterThanOrEqual(30_000)
   })
 
+  it('no portão local como processo, o prazo do caso é maior que o do processo filho', () => {
+    const fonte = readFileSync(join(RAIZ, 'tools/processo/portao-local.test.ts'), 'utf8')
+    const doDescribe = /describe\('o portão local como processo, num repositório de teste', \{ timeout: ([\d_]+) \}/.exec(fonte)
+    const doFilho = /encoding: 'utf8',\n\s+timeout: ([\d_]+),/.exec(fonte.slice(doDescribe?.index ?? fonte.length))
+    expect(numero(doFilho?.[1])).toBeGreaterThan(0)
+    expect(numero(doDescribe?.[1])).toBeGreaterThan(numero(doFilho?.[1]))
+  })
+
   // [arquivo, início do título do caso, prazo mínimo]. O prazo está no fim do próprio `it`, e subiu porque o que ele roda (o `npm run lint`
-  // inteiro, o `playwright --list` por fatia) estourou o prazo anterior (240 s e 60 s) com a máquina carregada.
+  // inteiro, o `playwright --list` por fatia, o portão em vários processos) estourou o prazo anterior (240 s, 60 s e 30 s) com a máquina carregada.
   const CASOS_COM_PRAZO_PROPRIO: [string, string, number][] = [
     ['tools/guardas/catraca.test.ts', 'npm run lint está verde com a linha de base', 600_000],
     ['tools/ci/esteira.test.ts', 'o teto do e2e cobre a suíte que existe', 180_000],
+    ['tools/processo/revisoes.test.ts', 'o portão da tarefa, rodado como processo, fica vermelho com produção sem bloco', 180_000],
+    ['tools/processo/revisoes.test.ts', 'o conferir e o revisores veem a produção sem bloco', 180_000],
+    ['tools/processo/revisoes.test.ts', 'o portão local, rodado como processo, não carimba o que a suíte editou', 180_000],
   ]
 
   it.each(CASOS_COM_PRAZO_PROPRIO)('%s › %s', (arquivo, titulo, minimo) => {

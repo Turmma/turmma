@@ -70,7 +70,7 @@ function rodar(comando: string, raiz: string, bash: string, papel?: string) {
   return { status: resultado.status, stdout: resultado.stdout, stderr: resultado.stderr }
 }
 
-describe('o hook do portão que não carrega bloqueia o Bash', () => {
+describe('o hook do portão que não carrega bloqueia o Bash', { timeout: 60_000 }, () => {
   const portao = () => comandoDe('PreToolUse', 'portao')
 
   it('import de módulo que não existe: sai 2 e diz o que fazer', () => {
@@ -128,7 +128,7 @@ describe('o hook do portão que não carrega bloqueia o Bash', () => {
   })
 })
 
-describe('o hook nega o desvio do git hook e a linha Fora do processo (RF14)', () => {
+describe('o hook nega o desvio do git hook e a linha Fora do processo (RF14)', { timeout: 60_000 }, () => {
   const portao = () => comandoDe('PreToolUse', 'portao')
 
   /** A cópia do hook num repositório git: o commit que passa pelo desvio precisa de árvore para a decisão ler. */
@@ -241,7 +241,7 @@ describe('o registrar (SubagentStop) fica como está', () => {
   })
 })
 
-describe('o Write não reescreve documento que já tem a seção "Revisões"', () => {
+describe('o Write não reescreve documento que já tem a seção "Revisões"', { timeout: 60_000 }, () => {
   const escrita = () => comandoDe('PreToolUse', 'escrita')
   const DOCUMENTO = 'tasks/prd-exemplo/3_task.md'
   const TABELA = [
@@ -372,7 +372,7 @@ describe('o Write não reescreve documento que já tem a seção "Revisões"', (
 
 // M5 da retro da F6b: o laço de espera com `pgrep -f` não sai nunca, porque o padrão casa com a linha de comando do próprio laço. A proibição
 // escrita no `executar-task` desde 18/10 não segurou a 9.0 da F6 (106 min) nem a 4.0 da F6b (30 min): o hook a recusa.
-describe('o hook recusa o laço de espera com pgrep -f', () => {
+describe('o hook recusa o laço de espera com pgrep -f', { timeout: 60_000 }, () => {
   const portao = () => comandoDe('PreToolUse', 'portao')
   const MOTIVO = 'o padrão casa com o próprio laço; espere a notificação do segundo plano ou use `kill -0 <pid>`'
 

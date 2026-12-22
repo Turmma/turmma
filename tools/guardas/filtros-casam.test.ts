@@ -253,7 +253,7 @@ const BASE = baseDe(ARQUIVOS)
 const FIXTURES = join(import.meta.dirname, '__fixtures__', 'filtros')
 const glob = (valor: string): Item => ({ valor, tipo: 'glob' })
 
-describe('nenhum filtro casa vazio (X8)', () => {
+describe('nenhum filtro casa vazio (X8)', { timeout: 60_000 }, () => {
   describe('verde', () => {
     it('o glob que casa um arquivo, o prefixo, a regex, a pasta e o dist com fonte passam', () => {
       const fonte: Fonte = {

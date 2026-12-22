@@ -59,7 +59,7 @@ function repositorio(branch: string, opcoes: { semOrigin?: boolean } = {}) {
   return { raiz, git, escrever, commit, conferir }
 }
 
-describe('ci:conferir-entregas, a terceira camada do RF14', () => {
+describe('ci:conferir-entregas, a terceira camada do RF14', { timeout: 60_000 }, () => {
   it('histórico real de spec: vários commits de tarefa com Revisões, o último com código, e o documento no meio sem marca', () => {
     const r = repositorio('spec/exemplo')
     r.commit({ 'tasks/prd-x/1_task.md': 'doc\n' }, 'Escreve a tarefa 1.0')

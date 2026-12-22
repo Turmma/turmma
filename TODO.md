@@ -6189,3 +6189,15 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (`2026-12-22-esperar-na-trava`, `revisor-geral`, `infra-guardian` e `test-engineer`, 1ª, 22/12/2026) Os contadores escritos à mão em `contestacao.int.test.ts`,
       `recusa.int.test.ts` e `gabarito-corridas.int.test.ts` ainda contam a parada no gatilho; migrar para `contarNaTrava`, pedindo 1. Estão corretos e comentados.
       Dono: Implementador, na próxima tarefa que tocar esses arquivos
+
+## Da correção rf8-do-portao-sob-carga, fora dela
+
+- [ ] (`2026-12-22-rf8-do-portao-sob-carga`, `revisor-geral` 1ª e `test-engineer` 2ª, 22/12/2026) **Os `describe` de `tools/processo/vigia.test.ts`
+      (linhas 239, 299 e 403) sobem processo nos 5 s do padrão:** declarar `{ timeout: 60_000 }` e incluí-los
+      em `QUEM_SOBE_PROCESSO` (`tools/ci/unidade-sob-carga.test.ts`). Perto do teto a 7% de um núcleo ficaram dois casos, um do `describe` da linha 239 e um
+      do da 299 (4,1 a 4,9 s); nenhum do da 403. Dono: Implementador, na próxima correção ou tarefa que tocar o arquivo
+- [ ] (`2026-12-22-rf8-do-portao-sob-carga`, `infra-guardian` 1ª, 22/12/2026) **Ajudantes de teste que chamam `spawnSync` sem `timeout`:** o prazo do
+      Vitest só é conferido quando o caso volta, e processo travado não é interrompido. Passar `timeout` ao `spawnSync`, menor que o prazo do caso.
+      Dono: Implementador, em trabalho próprio
+- [ ] (`2026-12-22-rf8-do-portao-sob-carga`, `revisor-geral` 1ª, 22/12/2026) **A lista `QUEM_SOBE_PROCESSO` é escrita à mão:** uma guarda que a derive de
+      quem chama `spawnSync` ou `execFileSync` pegaria o `describe` novo sem prazo. Dono: Implementador, em trabalho próprio
