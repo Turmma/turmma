@@ -6245,3 +6245,11 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
       Dono: Implementador, em trabalho próprio
 - [ ] (`2026-12-22-rf8-do-portao-sob-carga`, `revisor-geral` 1ª, 22/12/2026) **A lista `QUEM_SOBE_PROCESSO` é escrita à mão:** uma guarda que a derive de
       quem chama `spawnSync` ou `execFileSync` pegaria o `describe` novo sem prazo. Dono: Implementador, em trabalho próprio
+
+## Da correção base-fixa-acima-do-teto, fora dela
+
+- [ ] (`2026-12-22-base-fixa-acima-do-teto`, `revisor-geral` 1ª, `conformidade-reviewer` 1ª e `test-engineer` 1ª, 22/12/2026) **A base fixa de
+      contexto está a 55 B do que as amostras do `base-fixa.test.ts` aguentam (39.900 B, máximo 39.955 B):** a próxima decisão no índice do `CLAUDE.md`
+      ou a próxima checagem nas regras 10, 20 ou 70 deixa a esteira vermelha. A retro avalia: compactar o índice de decisões ou tirá-lo da base fixa;
+      em tarefa própria, as amostras das linhas 215 e 248 do teste usarem um `CLAUDE.md` encurtado na cópia; e rodar o `base-fixa.test.ts` quando o
+      commit toca o `CLAUDE.md` ou `.claude/rules/`. Dono: retro da chat-e-ferramentas-professor
