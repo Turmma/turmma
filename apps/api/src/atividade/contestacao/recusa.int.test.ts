@@ -271,7 +271,7 @@ describe('o professor responde a contestação', () => {
         primeira = recusar(escola.professora, contestacaoId)
         await parada.esperarParadas()
         segunda = recusar(escola.professora, contestacaoId, { justificativa: 'Segunda justificativa sintética' })
-        await esperarNaTrava(apoio, 'update "contestacao_de_questao"%', 2)
+        await esperarNaTrava(apoio, 'update "contestacao_de_questao"%')
         await parada.soltar()
         expect(erro(await primeira)).toEqual(OK)
         expect(erro(await segunda)).toEqual(JA_DECIDIDA)

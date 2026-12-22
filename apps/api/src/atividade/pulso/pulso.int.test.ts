@@ -268,10 +268,10 @@ describe('o pulso da API', () => {
       try {
         const doPrimeira = primeira.repositorio.pulsar()
         await gatilho.esperarParadas(1)
-        // A segunda chega com a linha travada pela primeira e espera na trava: a primeira, no gatilho, e a segunda, na linha. O padrão é o do começo da instrução, e não o do `for update`:
+        // A segunda chega com a linha travada pela primeira e espera na trava da linha; a primeira está no gatilho. O padrão é o do começo da instrução, e não o do `for update`:
         // sem a cláusula a segunda também espera (no `update`), e o caso cai pela asserção da lacuna, e não por não achar a espera.
         const daSegunda = segunda.repositorio.pulsar()
-        await esperarNaTrava(bancada.pool, '%with antes as (select ultimo_em from pulso_da_api%', 2)
+        await esperarNaTrava(bancada.pool, '%with antes as (select ultimo_em from pulso_da_api%')
         await gatilho.soltar()
         await Promise.all([doPrimeira, daSegunda])
       } finally {

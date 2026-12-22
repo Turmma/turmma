@@ -1514,10 +1514,9 @@ describe('ciclo de vida da conta: desativação, limpeza da conta global e elimi
           (erro: unknown) => erro,
         )
         await gatilho.esperarParadas()
-        // O login com a senha e o bilhete chega ao `ativarPorConvite` e espera a linha. São dois na fila de trava com este texto: a
-        // desativação parada no gatilho e o login.
+        // O login com a senha e o bilhete chega ao `ativarPorConvite` e espera a linha que a desativação, parada no gatilho, segura.
         const entrando = entrarComBilhete(quem.email, bilhete)
-        await esperarNaTrava(bancada.pool, '%update "usuario"%', 2)
+        await esperarNaTrava(bancada.pool, '%update "usuario"%')
         await gatilho.soltar()
         desfechos = await Promise.all([desativando, entrando])
       } finally {

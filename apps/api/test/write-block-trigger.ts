@@ -16,19 +16,30 @@ export async function aguardar(condicao: () => Promise<boolean>, descricao: stri
 }
 
 /**
- * Espera até `quantos` backends deste banco estarem parados numa espera de trava de linha ou de transação (`wait_event_type
- * = 'Lock'`) com a consulta que casa `padrao` (`ilike`). É como o teste confere que a escrita ficou mesmo na fila da
- * trava, e não passou antes por outro caminho.
+ * Quantos backends deste banco estão parados numa espera de trava com a consulta que casa `padrao` (`ilike`).
+ *
+ * Quem está parado num `WriteBlockTrigger` fica de fora: o gatilho espera numa trava consultiva, que o `pg_stat_activity`
+ * também mostra como `wait_event_type = 'Lock'`, com a consulta da própria escrita. Contá-la faria a primeira chamada passar
+ * por "a segunda na fila". A trava consultiva do código (convite da escola, vínculo da aula) continua contando.
+ */
+export async function contarNaTrava(pool: DatabasePool, padrao: string): Promise<number> {
+  const { rows } = await pool.query<{ total: number }>(
+    `select count(*)::int as total from pg_stat_activity a
+      where a.datname = current_database() and a.pid <> pg_backend_pid() and a.wait_event_type = 'Lock' and a.query ilike $1
+        and not exists (select 1 from pg_locks l where l.pid = a.pid and not l.granted and l.locktype = 'advisory' and l.classid = $2 and l.objsubid = 2)`,
+    [padrao, CLASSE_DA_PARADA],
+  )
+  return rows[0]?.total ?? 0
+}
+
+/**
+ * Espera até `quantos` backends deste banco estarem parados numa espera de trava (`wait_event_type = 'Lock'`) com a
+ * consulta que casa `padrao` (`ilike`), sem contar quem está parado num gatilho do teste (para esses há o
+ * `esperarParadas`). É como o teste confere que a escrita ficou mesmo na fila da trava, e não passou antes por outro
+ * caminho.
  */
 export async function esperarNaTrava(pool: DatabasePool, padrao: string, quantos = 1): Promise<void> {
-  await aguardar(async () => {
-    const { rows } = await pool.query<{ total: number }>(
-      `select count(*)::int as total from pg_stat_activity
-        where datname = current_database() and pid <> pg_backend_pid() and wait_event_type = 'Lock' and query ilike $1`,
-      [padrao],
-    )
-    return (rows[0]?.total ?? 0) >= quantos
-  }, `${quantos} esperando na trava com ${padrao}`)
+  await aguardar(async () => (await contarNaTrava(pool, padrao)) >= quantos, `${quantos} esperando na trava com ${padrao}`)
 }
 
 /**

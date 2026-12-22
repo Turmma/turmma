@@ -170,9 +170,9 @@ describe('prova online: o aluno começa e responde dentro do limite', () => {
         // A segunda começa depois, com outro `now()`: espera na linha que a primeira já inseriu (a chave única), em vez de gravar um limite seu.
         await new Promise((pronto) => setTimeout(pronto, 1_100))
         segunda = rotas.comecar(colega, id)
-        // Dois no `insert`: a primeira (parada no gatilho, que também é espera de trava) e a segunda (na chave única, esperando a primeira). Com um só, a espera voltava com a primeira
-        // e o `desarmar` a soltava antes de a segunda chegar ao banco: ela achava a tentativa pronta e nunca passava pelo `on conflict`.
-        await esperarNaTrava(bancada.pool, '%tentativa_atividade%', 2)
+        // A segunda está no `insert`, na chave única, esperando a primeira, parada no gatilho. Se a espera contasse a primeira, o `desarmar` a soltaria antes de a segunda chegar ao banco,
+        // e a segunda acharia a tentativa pronta, sem passar pelo `on conflict`.
+        await esperarNaTrava(bancada.pool, '%tentativa_atividade%')
       } finally {
         await parada.desarmar()
       }

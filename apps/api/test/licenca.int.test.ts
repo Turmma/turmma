@@ -262,8 +262,8 @@ describe('licença do material', () => {
         const promessaPrimeiro = patch(escola.coordenacao, `/v1/licencas/${licenca.id}`, { vigenteAte: '2026-09-30' })
         await gatilho.esperarParadas()
         const promessaSegundo = patch(outra, `/v1/licencas/${licenca.id}`, { vigenteAte: '2026-12-31' })
-        // Dois esperando na trava: o primeiro, parado no gatilho, e o segundo, na linha que o primeiro segura.
-        await esperarNaTrava(bancada.pool, '%licenca_de_material%', 2)
+        // O segundo espera na linha que o primeiro, parado no gatilho, segura.
+        await esperarNaTrava(bancada.pool, '%licenca_de_material%')
         await gatilho.soltar()
         primeiro = await promessaPrimeiro
         segundo = await promessaSegundo

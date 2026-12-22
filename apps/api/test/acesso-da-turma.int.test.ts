@@ -477,8 +477,8 @@ describe('acesso da turma (A1, tarefa 4.0): gerar, revogar e ler o link e o cód
           const primeiro = gerar(e.professor, e.turma)
           await gatilho.esperarParadas()
           const segundo = gerar(fisica.sessao, e.turma)
-          // O primeiro parado no gatilho, e o segundo na trava da linha (com acesso) ou do índice (sem).
-          await esperarNaTrava(bancada.pool, '%acesso_turma%', 2)
+          // O segundo espera na trava da linha (com acesso) ou do índice (sem), atrás do primeiro, parado no gatilho.
+          await esperarNaTrava(bancada.pool, '%acesso_turma%')
           await gatilho.soltar()
           const respostas = await Promise.all([primeiro, segundo])
           expect(respostas.map((resposta) => resposta.status)).toEqual([201, 409])
@@ -544,8 +544,8 @@ describe('acesso da turma (A1, tarefa 4.0): gerar, revogar e ler o link e o cód
         const revogando = revogar(e.professor, e.turma)
         await gatilho.esperarParadas()
         const gerando = gerar(fisica.sessao, e.turma)
-        // O revogar parado no gatilho, e o gerar na trava da linha que ele está revogando: os dois num update.
-        await esperarNaTrava(bancada.pool, '%update "acesso_turma"%', 2)
+        // O gerar espera no `update`, na trava da linha que o revogar, parado no gatilho, está revogando.
+        await esperarNaTrava(bancada.pool, '%update "acesso_turma"%')
         await gatilho.soltar()
         const [revogado, gerado] = await Promise.all([revogando, gerando])
         expect(revogado.status).toBe(204)

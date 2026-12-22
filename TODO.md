@@ -3128,7 +3128,7 @@ repetem aqui.
       `orcamento-da-rede.repository.ts`: `definir`). A regra 10, item 9, chama a terceira no mesmo módulo de sinal de desenho errado. Sem
       correção agora (o painel é da equipe Turmma, D76, sem dado de pessoa): a Tech Spec da próxima spec que tocar a Operação decide se a
       leitura entre escolas vai para um ponto único, e responde ao item 9 por escrito (dono: Arquiteto, nessa Tech Spec)
-- [ ] (F11, retro, P3) **Correção do `esperarNaTrava` numa linha livre durante a F7** (`apps/api/test/write-block-trigger.ts`): o helper conta a
+- [x] *(feito em 22/12/2026, correção `2026-12-22-esperar-na-trava`)* (F11, retro, P3) **Correção do `esperarNaTrava` numa linha livre durante a F7** (`apps/api/test/write-block-trigger.ts`): o helper conta a
       espera consultiva (`wait_event = 'advisory'`) como a da segunda chamada, e as corridas com um só backend rodam em sequência sem saber.
       Ignorar `advisory` (ou receber o evento esperado) e conferir os seis usos: `operacao-funcoes.int.test.ts:545` e
       `painel-escrita.int.test.ts:167, :192, :255, :790, :813` (regra 80, item 7). Não segura tarefa. Guardiões: `test-engineer`, `infra-guardian`
@@ -5614,7 +5614,7 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (discursiva-e-redacao, 2.0, revisão: `test-engineer` (2ª), 05/12/2026) Falta o caso em que a mesma pessoa reenvia a chave mudando a turma ou a disciplina. Recomendação de rodada sem reprovação (dono: Implementador, na próxima tarefa que tocar `discursiva-a-mao.int.test.ts`)
 - [ ] (discursiva-e-redacao, 2.0, revisão: `tenancy-guardian` e `revisor-geral` (2ª), 05/12/2026) Se `#noAlcance()` sair de `porChaveDeEnvio`, nenhum teste quebra; um caso em que o autor perde o vínculo e reenvia a chave prende a cláusula. Recomendação de rodada sem reprovação; a falta está declarada em "Mutações", e `read(id)` repõe o alcance (dono: Implementador, na próxima tarefa que tocar `discursiva-a-mao.int.test.ts`)
 - [ ] (discursiva-e-redacao, 2.0, revisão: `privacy-guardian` (2ª), 05/12/2026) Depois que o expurgo de `autoria_de_artefato` anula `criado_por`, o reenvio da chave pelo mesmo professor recebe 404; citar no comentário do schema (`packages/core/src/db/schema/artefato.ts`). Recomendação de rodada sem reprovação (dono: Implementador, na próxima tarefa que tocar `packages/core/src/db/schema/artefato.ts`)
-- [ ] (discursiva-e-redacao, 2.0, revisão: `infra-guardian` (2ª), 05/12/2026) Comentar no teste de clique duplo por que o `esperarNaTrava(..., 2)` conta também a primeira requisição. Recomendação de rodada sem reprovação (dono: Implementador, na próxima tarefa que tocar `discursiva-a-mao.int.test.ts`)
+- [x] *(não vale mais: desde 22/12/2026 a espera não conta a chamada parada no gatilho, correção `2026-12-22-esperar-na-trava`, e o caso pede 1)* (discursiva-e-redacao, 2.0, revisão: `infra-guardian` (2ª), 05/12/2026) Comentar no teste de clique duplo por que o `esperarNaTrava(..., 2)` conta também a primeira requisição. Recomendação de rodada sem reprovação (dono: Implementador, na próxima tarefa que tocar `discursiva-a-mao.int.test.ts`)
 - [ ] (discursiva-e-redacao, 2.0, revisão: `llm-integrator` e `revisor-geral` (2ª), 05/12/2026) `packages/shared/src/atividade/prova.ts` importa duas vezes de `../assistente/conteudo.js`. Recomendação de rodada sem reprovação (dono: Implementador, na próxima tarefa que tocar `packages/shared/src/atividade/prova.ts`)
 - [ ] (discursiva-e-redacao, 2.0, revisão: `revisor-geral` (2ª), 05/12/2026) `prova.ts` segue usando `MAXIMO_DE_QUESTOES_POR_ATIVIDADE` (`@deprecated`) junto do nome novo; migrar o arquivo inteiro. O revisor indica tarefa futura (dono: Implementador, na próxima tarefa que tocar `packages/shared/src/atividade/prova.ts`)
 - [ ] (discursiva-e-redacao, 2.0, revisão: `revisor-geral` (2ª), 05/12/2026) Em `escrever`, o reenvio com corpo hoje inválido responde `ENTRADA_INVALIDA` antes da idempotência; citar a ordem no docblock. Recomendação de rodada sem reprovação (dono: Implementador, na próxima tarefa que tocar `apps/api/src/artefato/artefato.service.ts`)
@@ -6180,3 +6180,12 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (correção sem-resposta-por-registro, `revisor-geral` 1ª, 22/12/2026) **`tasks/prd-agentes/techspec.md:88`, item (h), ainda define `SEM_RESPOSTA_DO_TUTOR = [...PASSAGEIROS, LIMITE_DA_EXECUCAO]`:** acrescentar a remissão a `SEM_RESPOSTA_POR_CODIGO`; o conjunto é o mesmo. Dono: Arquiteto.
 - [ ] (correção sem-resposta-por-registro, `revisor-geral` 1ª, 22/12/2026) **`.claude/skills/criar-techspec/SKILL.md:68` cita só `SEM_RESPOSTA_DO_TUTOR`:** a decisão agora se toma em `SEM_RESPOSTA_POR_CODIGO`. Dono: quem revisar o processo.
 - [ ] (correção sem-resposta-por-registro, `revisor-geral` 2ª, 22/12/2026) **O docblock de `#semResposta` (`supervisao.repository.ts`) cita só três dos códigos `nao_conta`:** remeter à lista explicada em `passageiros.ts`, para as duas não se afastarem. Dono: quem tocar `supervisao.repository.ts`.
+
+## Da correção esperar-na-trava, fora dela
+
+- [ ] (`2026-12-22-esperar-na-trava`, `revisor-geral`, 1ª, 22/12/2026) `.claude/skills/criar-tasks/task-template.md`, item 10 (b), ainda diz que "`esperarNaTrava`
+      conta também quem segura a trava". Dizer que a parada no gatilho não conta (para ela há o `esperarParadas`), que se pede só o número de chamadas na fila, e que
+      os contadores escritos à mão continuam contando a parada. Dono: Orquestrador, como ajuste de processo na próxima retrospectiva
+- [ ] (`2026-12-22-esperar-na-trava`, `revisor-geral`, `infra-guardian` e `test-engineer`, 1ª, 22/12/2026) Os contadores escritos à mão em `contestacao.int.test.ts`,
+      `recusa.int.test.ts` e `gabarito-corridas.int.test.ts` ainda contam a parada no gatilho; migrar para `contarNaTrava`, pedindo 1. Estão corretos e comentados.
+      Dono: Implementador, na próxima tarefa que tocar esses arquivos

@@ -365,8 +365,8 @@ describe('saída da aba: uma vez por chave, só em prova em andamento', () => {
         primeira = saida(bia, id, chave)
         await parada.esperarParadas(1)
         segunda = saida(bia, id, chave)
-        // Dois no `insert`: a primeira, parada no gatilho, e a segunda, esperando a chave que a primeira já pôs no índice.
-        await esperarNaTrava(bancada.pool, '%saida_da_aba%', 2)
+        // A segunda está no `insert`, esperando a chave que a primeira, parada no gatilho, já pôs no índice.
+        await esperarNaTrava(bancada.pool, '%saida_da_aba%')
       } finally {
         await parada.desarmar()
       }

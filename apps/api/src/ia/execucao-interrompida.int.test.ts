@@ -398,7 +398,7 @@ describe('a execução interrompida: a reentrega e a varredura (adaptador falso)
       try {
         const entregas = [fila.entregarDeNovo(id, a.escolaId), fila.entregarDeNovo(id, a.escolaId)]
         await parada.esperarParadas(1)
-        await esperarNaTrava(bancada.pool, '%update "execucao_agente" set "estado"%', 2)
+        await esperarNaTrava(bancada.pool, '%update "execucao_agente" set "estado"%')
         await parada.soltar()
         // A que perdeu viu a linha `rodando`, com o modelo da vencedora ainda pendurado, e a encerrou.
         await esperar(async () => (await execucaoDe(id)).estado === 'falhou', 'a segunda entrega encerrar a execução')
@@ -610,7 +610,7 @@ describe('a execução interrompida: a reentrega e a varredura (adaptador falso)
       try {
         const varreduras = [fila.varredura().varrer(), fila.varredura().varrer()]
         await parada.esperarParadas(1)
-        await esperarNaTrava(bancada.pool, '%update execucao_agente x set estado%', 2)
+        await esperarNaTrava(bancada.pool, '%update execucao_agente x set estado%')
         await parada.soltar()
         await Promise.all(varreduras)
       } finally {
@@ -632,7 +632,7 @@ describe('a execução interrompida: a reentrega e a varredura (adaptador falso)
       try {
         const varreduras = [fila.varredura().varrer(), fila.varredura().varrer()]
         await parada.esperarParadas(1)
-        await esperarNaTrava(bancada.pool, '%update execucao_agente x set estado%', 2)
+        await esperarNaTrava(bancada.pool, '%update execucao_agente x set estado%')
         await parada.soltar()
         await Promise.all(varreduras)
         const { rows } = await sql<{ encerramentos: string }>(`select case when is_called then last_value else 0 end as encerramentos from ${nome}`)
@@ -1011,7 +1011,7 @@ describe('a execução interrompida com a reserva configurada (F5b, 8.0)', () =>
     try {
       const varreduras = [fila.varredura().varrer(), fila.varredura().varrer()]
       await parada.esperarParadas(1)
-      await esperarNaTrava(bancada.pool, '%update execucao_agente x set estado%', 2)
+      await esperarNaTrava(bancada.pool, '%update execucao_agente x set estado%')
       await parada.soltar()
       await Promise.all(varreduras)
     } finally {

@@ -772,9 +772,8 @@ describe('painel da operação: o convite da coordenação, gerar e revogar (tar
         await gatilho.esperarParadas()
         const segundo = refazerConviteDaCoordenacao(semTrava, autorDaBancada, alvo).catch((erro: unknown) => erro)
         // Com a trava, o segundo esperaria nela (no `select pg_advisory_xact_lock`); sem ela, passa pela leitura do estado
-        // (o primeiro não confirmou: ainda `pendente`, e a origem é a última) e para no update da mesma linha. São dois
-        // parados em `update "convite"`: o primeiro no gatilho, o segundo na linha.
-        await esperarNaTrava(pool, '%update "convite"%', 2)
+        // (o primeiro não confirmou: ainda `pendente`, e a origem é a última) e para no update da mesma linha, na fila do primeiro, que está parado no gatilho.
+        await esperarNaTrava(pool, '%update "convite"%')
         await gatilho.soltar()
         expect(await primeiro).toEqual({ conviteId: expect.any(String), token: expect.any(String), escolaId: escola.escolaId })
         expect(await segundo).toBeInstanceOf(DomainException)

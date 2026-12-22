@@ -2272,3 +2272,7 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2026-12-22 10:31:39 | `test-engineer` | 2ª | APROVADO | `2026-12-18-sem-resposta-por-registro` | `apps/api/src/tutor/sem-resposta.int.test.ts:233-238`: fixar o relógio do laço, que pode falhar se a meia-noite de Brasília cair no meio dele (raro). |
 | 2026-12-22 10:32:13 | `conformidade-reviewer` | 1ª | APROVADO | `2026-12-18-sem-resposta-por-registro` | 3, abaixo |
 | 2026-12-22 10:48:32 | `revisor-geral` | 2ª | APROVADO | `2026-12-18-sem-resposta-por-registro` | `docs/aia/tutor.md:425`: a limitação nova cita só `TUTOR_PAUSADO_EM_AVALIACAO`. A pergunta aceita e depois recusada pelo freio no worker… |
+| 2026-12-22 11:33:00 | `revisor-geral` | 1ª | APROVADO | `2026-12-22-esperar-na-trava` | Texto do processo ficou falso. `.claude/skills/criar-tasks/task-template.md:202-203`, item 10 (b), ainda diz que "`esperarNaTrava` conta também quem segura a… |
+| 2026-12-22 11:33:14 | `infra-guardian` | 1ª | APROVADO | `2026-12-22-esperar-na-trava` | apps/api/src/atividade/contestacao/contestacao.int.test.ts:111, |
+| 2026-12-22 11:33:54 | `test-engineer` | 1ª | APROVADO | `2026-12-22-esperar-na-trava` | `l.pid = a.pid` sem bloco e sem declaração. Fica em `apps/api/test/write-block-trigger.ts:29`, e o documento só declara `locktype` e `objsubid`. Não bloqueia:… |
+| 2026-12-22 11:58:53 | `revisor-geral` | 2ª | APROVADO | `2026-12-22-esperar-na-trava` | nenhuma nova |

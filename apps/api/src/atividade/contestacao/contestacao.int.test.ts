@@ -370,8 +370,8 @@ describe('o aluno contesta uma questão', () => {
         primeira = contesta(aluna, id, 2, 2)
         await parada.esperarParadas()
         segunda = contesta(aluna, id, 2, 3)
-        // Dois no `insert`: a primeira, parada no gatilho, e a segunda, esperando a chave que a primeira já pôs no índice.
-        await esperarNaTrava(apoio, 'insert into "contestacao_de_questao"%', 2)
+        // A segunda está no `insert`, esperando a chave que a primeira, parada no gatilho, já pôs no índice.
+        await esperarNaTrava(apoio, 'insert into "contestacao_de_questao"%')
         await parada.soltar()
         expect(erro(await primeira)).toEqual(CRIADA)
         expect(erro(await segunda)).toEqual(JA_CONTESTADA)

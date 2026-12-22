@@ -478,7 +478,7 @@ describe('suboperadores: a operação cadastra e encerra por comando, e a coorde
       // O primeiro já inseriu e segura a chave no índice único: o segundo espera nele, antes de decidir. Sem o índice
       // único, o segundo não esperaria e a corrida acabaria por ele, com duas linhas vigentes.
       const segundo = cadastrar({ chave })
-      await esperarNaTrava(bancada.pool, '%on conflict%', 2)
+      await esperarNaTrava(bancada.pool, '%on conflict%')
       await gatilho.soltar()
       resultados = await Promise.all([primeiro, segundo])
     } finally {

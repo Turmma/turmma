@@ -218,8 +218,8 @@ describe('medição do uso do orçamento de IA do mês', () => {
     // Com a primeira parada no meio do `insert` (com 10 alunos, ainda sem confirmar), entram mais 5 alunos e chega a segunda réplica: ela lê 15 e fica esperando a linha da primeira.
     await maisAlunos(a, 5)
     const segunda = medicaoDe([a], medidor, AGORA, repositorio).medir()
-    // Duas na trava: a primeira, parada no gatilho, e a segunda, esperando na chave única a transação da primeira. Com uma só, a espera já se satisfaz com a primeira.
-    await esperarNaTrava(bancada.pool, '%orcamento_ia_do_mes%', 2)
+    // A segunda espera na chave única a transação da primeira, parada no gatilho.
+    await esperarNaTrava(bancada.pool, '%orcamento_ia_do_mes%')
     expect(await retratos(a)).toEqual([])
     await parada.soltar()
     await Promise.all([primeira, segunda])

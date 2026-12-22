@@ -265,7 +265,7 @@ describe('embaralhamento: a ordem de cada aluno, só de apresentação', () => {
       // A segunda sorteia a ordem dela (a rotação, outra) antes do `insert`, e espera na chave única a primeira terminar.
       roteiro.push(...ZEROS)
       segunda = rotas.comecar(caio, id)
-      await esperarNaTrava(bancada.pool, '%tentativa_atividade%', 2)
+      await esperarNaTrava(bancada.pool, '%tentativa_atividade%')
       expect(roteiro, 'a segunda já sorteou a dela').toEqual([])
     } finally {
       await parada.desarmar()
