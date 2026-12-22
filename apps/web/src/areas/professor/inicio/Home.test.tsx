@@ -10,7 +10,7 @@ import { PROFESSOR_ROUTES } from '../../../paths'
 import { TEXTO_DA_SUSPENSAO } from '../comum/avisos'
 import { CaixaDoAssistente } from '../assistente/CaixaDoAssistente'
 import Home from './Home'
-import { CARTAO_DA_CONVERSA, CICLO_DA_CONVERSA, CONTEXTO_ESCOLHIDO } from '../assistente/memoria-do-professor'
+import { CARTAO_DA_CONVERSA, CICLO_DA_CONVERSA, CONTEXTO_ESCOLHIDO, CONVERSA_ACEITA } from '../assistente/memoria-do-professor'
 import type { TurmaDaProfessora } from '../comum/turmas-da-professora'
 
 /**
@@ -68,7 +68,7 @@ function instalar(rede: FakeNetwork, quem: Quem = {}): void {
   // O que espera a professora é do sino. A resposta existe para o caso provar que a Home não a mostra, mesmo se a lesse.
   rede.responderPor('/v1/entregas', { status: 200, corpo: { itens: [ENTREGA_PENDENTE] } })
   // O pedido ao Assistente: a execução fica no ar, sem terminar.
-  rede.responderPor('/v1/assistente/mensagens', { status: 202, corpo: { execucaoId: id(950) } })
+  rede.responderPor('/v1/assistente/mensagens', { status: 202, corpo: { execucaoId: id(950), conversaId: id(960) } })
   rede.responderPor(/^\/v1\/execucoes\//, () => new Promise<FakeResponse>(() => undefined))
 }
 
@@ -285,6 +285,25 @@ describe('os atalhos de ferramenta', () => {
     expect(CARTAO_DA_CONVERSA.read()).toBeUndefined()
     expect(localizacao.history.at(-1)).toBe(PROFESSOR_ROUTES.conversa)
     expect(((await caixa()) as HTMLTextAreaElement).value).toBe('')
+  })
+
+  it('o pedido do Início vai sem `conversaId`, mesmo com a conversa de um pedido anterior guardada: abre uma conversa nova (RF1)', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { vinculos: DUAS_TURMAS })
+    const corpos: Record<string, unknown>[] = []
+    const daRede = globalThis.fetch
+    vi.stubGlobal('fetch', (caminho: string, opcoes?: RequestInit) => {
+      if (caminho === '/v1/assistente/mensagens') corpos.push(JSON.parse(String(opcoes?.body)) as Record<string, unknown>)
+      return daRede(caminho, opcoes)
+    })
+    CONVERSA_ACEITA.guardar({ chaveEnvio: 'chave-1', conversaId: id(971) })
+    montar()
+    const usuario = userEvent.setup()
+    await usuario.type(await caixa(), 'o que é mol?')
+    await usuario.click(screen.getByRole('button', { name: 'Enviar' }))
+    await waitFor(() => expect(corpos).toHaveLength(1))
+    expect(corpos[0]).not.toHaveProperty('conversaId')
+    expect(corpos[0]?.['texto']).toBe('o que é mol?')
   })
 })
 

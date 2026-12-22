@@ -1,4 +1,4 @@
-import { conversaDoAssistenteResponseSchema, execucaoAceitaResponseSchema, type MensagemDaConversa, type MensagemAoAssistenteRequest, type ConversaDoAssistenteResponse, type ExecucaoAceitaResponse } from '@educa/shared'
+import { conversaDoAssistenteResponseSchema, mensagemAceitaResponseSchema, type MensagemDaConversa, type MensagemAoAssistenteRequest, type ConversaDoAssistenteResponse, type MensagemAceitaResponse } from '@educa/shared'
 import { infiniteQueryOptions } from '@tanstack/react-query'
 import { CONVERSA_QUERY_KEY } from '../../../../api/chaves-do-professor'
 import { authedGet, authedRequest } from '../../../../api/sessao'
@@ -6,8 +6,8 @@ import { authedGet, authedRequest } from '../../../../api/sessao'
 const CAMINHO_DA_CONVERSA = '/v1/assistente/conversa'
 
 /**
- * A conversa da professora com o Assistente de ensino (`GET /v1/assistente/conversa`): uma thread só, dela, no ano em
- * curso. **Só ela lê** (regra 70, item 8): a escola, o ano e a dona vêm do token, e a consulta não tem como pedir a de
+ * A conversa da professora com o Assistente de ensino (`GET /v1/assistente/conversa`): a mais recente das dela no ano em
+ * curso, com o `conversaId`. **Só ela lê** (regra 70, item 8): a escola, o ano e a dona vêm do token, e a consulta não tem como pedir a de
  * outra pessoa. Fica só na memória da aba, no cache que toda troca de sessão esvazia (`main.tsx`): nunca em
  * `localStorage`.
  *
@@ -38,7 +38,7 @@ export function mensagensEmOrdem(paginas: readonly ConversaDoAssistenteResponse[
   return mensagens
 }
 
-/** `POST /v1/assistente/mensagens`: responde 202 com a execução. A resposta do Assistente chega pela execução. */
-export function sendMensagemAoAssistente(pedido: MensagemAoAssistenteRequest): Promise<ExecucaoAceitaResponse> {
-  return authedRequest('/v1/assistente/mensagens', execucaoAceitaResponseSchema, { metodo: 'POST', corpo: pedido })
+/** `POST /v1/assistente/mensagens`: responde 202 com a execução e a conversa. A resposta do Assistente chega pela execução. */
+export function sendMensagemAoAssistente(pedido: MensagemAoAssistenteRequest): Promise<MensagemAceitaResponse> {
+  return authedRequest('/v1/assistente/mensagens', mensagemAceitaResponseSchema, { metodo: 'POST', corpo: pedido })
 }

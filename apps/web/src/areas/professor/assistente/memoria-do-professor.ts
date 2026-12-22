@@ -18,8 +18,16 @@ export type PedidoDaConversa = Omit<MensagemAoAssistenteRequest, 'chaveEnvio'>
 /** O pedido ao Assistente que está no ar: sai da Home e é acompanhado na Conversa. */
 export const CICLO_DA_CONVERSA = createTabStore<CicloDeExecucao<PedidoDaConversa>>()
 
-export function sendPedidoDaConversa(pedido: PedidoDaConversa, chaveEnvio: string): Promise<ExecucaoAceitaResponse> {
-  return sendMensagemAoAssistente({ ...pedido, chaveEnvio })
+/**
+ * A conversa em que o último pedido aceito entrou, pelo `202`, com a chave do envio dele: a chave impede que o `202` de um
+ * pedido que já não é o da tela conte. Vale até a conversa ser lida de novo (`conversa.ts`).
+ */
+export const CONVERSA_ACEITA = createTabStore<{ readonly chaveEnvio: string; readonly conversaId: string }>()
+
+export async function sendPedidoDaConversa(pedido: PedidoDaConversa, chaveEnvio: string): Promise<ExecucaoAceitaResponse> {
+  const aceita = await sendMensagemAoAssistente({ ...pedido, chaveEnvio })
+  CONVERSA_ACEITA.guardar({ chaveEnvio, conversaId: aceita.conversaId })
+  return aceita
 }
 
 /**

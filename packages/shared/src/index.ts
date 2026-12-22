@@ -741,6 +741,9 @@ export {
   mensagemDoUsuarioSchema,
   parametrosDeFerramentaSchema,
   mensagemAoAssistenteRequestSchema,
+  mensagemAceitaResponseSchema,
+  tituloDaConversa,
+  TITULO_PADRAO_DA_CONVERSA,
   propostaDeFerramentaSchema,
   conversaDoAssistenteResponseSchema,
   FERRAMENTAS_GERADORAS,
@@ -766,6 +769,7 @@ export type {
   MensagemDoUsuario,
   ParametrosDeFerramenta,
   MensagemAoAssistenteRequest,
+  MensagemAceitaResponse,
   PropostaDeFerramenta,
   ConversaDoAssistenteResponse,
 } from './assistente/conversa.js'

@@ -41,3 +41,16 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2026-12-22 15:38:18 | `test-engineer` | 1ª | REPROVADO | `8_task` | `tools/ia/avaliar-modelos.ts:1661`: a linha "Barril e ferramentas" não tem teste que a prove. |
 | 2026-12-22 15:38:36 | `llm-integrator` | 1ª | APROVADO | `8_task` | Regra 30 não carrega na pasta nova. Os `paths:` de `.claude/rules/30-camada-ia.md:2-6` não cobrem `packages/core/src/conformidade/`. Quem abrir só o `d55.ts`… |
 | 2026-12-22 15:51:13 | `revisor-geral` | 2ª | APROVADO | `8_task` | Regra 30 fora do alcance da pasta nova (segue da 1ª rodada). O `paths:` de `.claude/rules/30-camada-ia.md:2-6` não cobre `packages/*/src/conformidade/`. Convém… |
+| 2026-12-22 19:30:00 | `tenancy-guardian` | 1ª | APROVADO | `2_task` | `apps/api/src/assistente/assistente.int.test.ts:851`: acrescentar um caso com contexto cruzado, com a escola B e o `usuarioId` da dona em A, chamando `propria`… |
+| 2026-12-22 19:30:05 | `conformidade-reviewer` | 1ª | APROVADO | `2_task` | duas, no fim |
+| 2026-12-22 19:30:29 | `privacy-guardian` | 1ª | APROVADO | `2_task` | `docs/runbook.md`, seção "Voltar o código depois da F7", parágrafo "Depois": manda registrar no `TODO.md` as contagens da lista, que saem por `escola_id` e… |
+| 2026-12-22 19:31:00 | `revisor-geral` | 1ª | REPROVADO | `2_task` | "Tentar de novo", depois que a execução de um pedido do Início falha, abre uma segunda conversa com a mesma pergunta. |
+| 2026-12-22 19:31:04 | `frontend-reviewer` | 1ª | AJUSTES NECESSÁRIOS | `2_task` | `apps/web/src/areas/professor/assistente/Conversa.tsx:89-101`: a Conversa mostra a conversa anterior com o pedido novo colado no fim, embora ele pertença a… |
+| 2026-12-22 19:31:06 | `test-engineer` | 1ª | REPROVADO | `2_task` | O bloco de mutação do `for update` fica vermelho pelo motivo errado (`apps/api/src/assistente/assistente.int.test.ts:741-764`, espera na linha 753). |
+| 2026-12-22 19:34:02 | `infra-guardian` | 1ª | APROVADO | `2_task` | `perguntaDaChave` no reenvio (`apps/api/src/assistente/conversa.repository.ts`, chamada por `#conversaDaChave` em `assistente.service.ts`). |
+| 2026-12-22 20:28:29 | `tenancy-guardian` | 2ª | APROVADO | `2_task` | da 1ª rodada: |
+| 2026-12-22 20:28:49 | `privacy-guardian` | 2ª | APROVADO | `2_task` | uma, no fim |
+| 2026-12-22 20:29:12 | `infra-guardian` | 2ª | APROVADO | `2_task` | três, abaixo |
+| 2026-12-22 20:29:19 | `revisor-geral` | 2ª | APROVADO | `2_task` | `techspec.md` §9, "Até a 5.0" (linhas 163-165): ainda diz só que a tela "mostra só a conversa mais recente". Falta o que a rodada acrescentou e já está em… |
+| 2026-12-22 20:29:36 | `frontend-reviewer` | 2ª | APROVADO | `2_task` | Histórico escondido depois de recusa: se um pedido do Início é recusado antes do `202`, a conversa anterior fica escondida até sair um pedido novo ou a página… |
+| 2026-12-22 20:29:52 | `test-engineer` | 2ª | APROVADO | `2_task` | `2_task.md`, seção "Mutações": o texto diz que `--faltando` lista 11 linhas, mas hoje a ferramenta lista 9. As 9 têm motivo escrito; só o número está velho. |

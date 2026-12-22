@@ -12,8 +12,9 @@ import { turma } from './turma.js'
  * respondeu. É a "conversa do professor com o chat" de `docs/lgpd.md`: 12 meses, e nunca visível à coordenação.
  *
  * - `conteudo` é validado por `conteudoDaMensagemDoUsuarioSchema` ou `conteudoDaMensagemDoAgenteSchema`: o texto do
- *   professor; ou a resposta do agente, que é texto com as páginas citadas ou a **proposta de ferramenta** da D18. O
- *   check garante no banco o tipo, e que só o agente propõe ferramenta. O texto nunca vai a log nem a auditoria.
+ *   professor; ou a resposta do agente, que é texto com as páginas citadas, a **proposta de ferramenta** da D18 ou o
+ *   `artefato_gerado` (F7; o que um cartão da conversa criou). O check garante no banco o tipo, e que os dois últimos são
+ *   só do agente. O texto nunca vai a log nem a auditoria.
  * - `turma_id` e `disciplina_id` são o contexto que o professor escolheu ao escrever, e existem só, e sempre, na
  *   mensagem dele (check). Vão por FK composta com a escola e o ano: a mensagem nunca aponta para a turma de outra escola.
  * - Toda mensagem pertence a uma execução: a do professor é a que a disparou, e a do agente, a que ela produziu. Índice
@@ -66,7 +67,7 @@ export const mensagemAgente = pgTable(
     check('mensagem_agente_autor_valido', sql`${tabela.autor} in ('usuario', 'agente')`),
     check(
       'mensagem_agente_conteudo_do_autor',
-      sql`jsonb_typeof(${tabela.conteudo}) = 'object' and (coalesce(${tabela.conteudo} ->> 'tipo', '') = 'texto' or (${tabela.autor} = 'agente' and coalesce(${tabela.conteudo} ->> 'tipo', '') = 'proposta_de_ferramenta'))`,
+      sql`jsonb_typeof(${tabela.conteudo}) = 'object' and (coalesce(${tabela.conteudo} ->> 'tipo', '') = 'texto' or (${tabela.autor} = 'agente' and coalesce(${tabela.conteudo} ->> 'tipo', '') in ('proposta_de_ferramenta', 'artefato_gerado')))`,
     ),
     check(
       'mensagem_agente_contexto_so_do_usuario',

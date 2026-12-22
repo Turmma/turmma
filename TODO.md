@@ -490,7 +490,7 @@ O que trava o projeto e não se resolve programando. Vários têm prazo externo.
       encerramento:** `insertAuditoriaEmCadaEscola` grava uma linha em **toda** linha de `escola`, sem filtro de estado, e cada uma leva o apelido do operador em
       `autor_operador`; a escola que sai continuaria a receber essas linhas (regra 20, itens 1 e 10). Quem abrir o PRD da F12 filtra o `select` pelo estado da escola ou
       declara que a linha da escola em encerramento sai com o expurgo dela.
-- [ ] **(agentes, 4.0) `blocoDoRunbook` copiado em `volta-da-f11.int.test.ts`:** é cópia local da função de `volta-da-f6f.int.test.ts` (o teste que roda o bloco de SQL do runbook). Extrair
+- [x] *(feito na 2.0 da chat-e-ferramentas-professor, 22/12/2026: `apps/api/test/bloco-do-runbook.ts`, importado também por `volta-da-f6f` e `volta-da-9-0`)* **(agentes, 4.0) `blocoDoRunbook` copiado em `volta-da-f11.int.test.ts`:** é cópia local da função de `volta-da-f6f.int.test.ts` (o teste que roda o bloco de SQL do runbook). Extrair
       para um fixture comum (`apps/api/test/`) quando abrir o próximo bloco de volta; a extração mexe em `volta-da-f6f.int.test.ts`, que não é da 4.0 (`conformidade-reviewer` e
       `revisor-geral`, 4.0, 1ª rodada). Dono: quem abrir o próximo bloco de volta.
 - [ ] **(agentes, 4.0) O "em todas" não loga a quantidade de linhas por escola, e a lista da volta junta por `or t.escola_id is null`:** logar o `rowCount` do `insert … select` em
@@ -6184,7 +6184,33 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 ## Da chat-e-ferramentas-professor, tarefa 1.0
 
 - [ ] (chat-e-ferramentas-professor, 1.0, rodada 1, `privacy-guardian`, 22/12/2026) **O comentário de `packages/core/src/auditoria/acoes.ts` (sobre `TABELAS_AUDITADAS_NA_TROCA_DE_NOME`) cita só `mensagem_agente` como trocada sem entrada por linha:** desde a 1.0 o `thread_agente.titulo` também é. A 1.0 não toca o arquivo, e nenhuma tarefa da F7 o lista. (dono: Implementador, quem mexer no arquivo)
-- [ ] (chat-e-ferramentas-professor, 1.0, rodada 2, `revisor-geral` e `test-engineer`, 22/12/2026) **Quem fizer a 2.0 e a 4.0 da F7 lê antes a tabela "Recomendações sem aplicar" de `tasks/prd-chat-e-ferramentas-professor/1_task.md`:** os itens que a 1.0 adiou para elas não estão no `2_task.md` nem no `4_task.md`. (dono: Implementador da 2.0 e da 4.0)
+- [ ] (chat-e-ferramentas-professor, 1.0, rodada 2, `revisor-geral` e `test-engineer`, 22/12/2026) **Quem fizer a 2.0 e a 4.0 da F7 lê antes a tabela "Recomendações sem aplicar" de `tasks/prd-chat-e-ferramentas-professor/1_task.md`:** os itens que a 1.0 adiou para elas não estão no `2_task.md` nem no `4_task.md`. A 2.0 fez os dela; falta a 4.0 (a constante única do limite de 160). (dono: Implementador da 4.0)
+
+## Da chat-e-ferramentas-professor, tarefa 2.0
+
+- [ ] (chat-e-ferramentas-professor, 2.0, 22/12/2026) **A leitura da conversa, numa escola ainda fora da estatística do Postgres, percorre as mensagens da escola inteira:** o `anteriores` de uma conversa com 30 mensagens, numa escola com 6.000 inseridas depois do `analyze`, desce por `(escola_id, id)` e lê 217 buffers, descartando 5.970 linhas; com a escola na estatística, desce por `(escola_id, thread_id, id)` e lê 7. Vale até o autovacuum analisar a tabela. Como medir: `tasks/prd-chat-e-ferramentas-professor/2_task.md`, "Medida". (dono: Arquiteto, na 12.0, que dá a leitura por id)
+- [ ] (chat-e-ferramentas-professor, 2.0, 22/12/2026) **`apps/api/src/ia/ia.int.test.ts` › "execução presa em "rodando" há mais de 300 s…" é intermitente:** falhou 2 vezes (`recemCriada` lida como `falhou`) e passou nas 6 rodadas isoladas seguintes. O caso grava à mão um job `aguardando` para a execução recente, e o worker do próprio `FilaDeIa` pode pegá-lo antes da asserção. A 2.0 não toca a varredura, a fila nem o arquivo. (dono: Implementador, em `/corrigir`)
+- [ ] (`tenancy-guardian`, 1ª, 22/12/2026) `#exigirDono` (`conversa.repository.ts`) não olha `apagada_em`: a resposta de uma execução em curso é gravada em conversa
+      apagada depois do `202`. Fica na conversa da própria dona. Dono: tarefa 3.0, que traz o DELETE e decide o comportamento; ao decidir, rever o caso
+      "a data só sobe em conversa do Assistente, não apagada, de quem grava" (`assistente.int.test.ts`), que fixa a gravação na apagada
+- [ ] (`privacy-guardian`, 1ª, 22/12/2026) O comentário de `expurgarLote` (`packages/core/src/retencao/expurgo-da-escola.repository.ts`, "a thread nasce outra vez") não vale
+      para o envio com `conversaId`, que agora recebe `NAO_ENCONTRADO`. Dono: tarefa 13.0
+- [ ] (`frontend-reviewer`, 1ª, 22/12/2026) "Ver mensagens anteriores" busca na conversa mais recente do servidor, e não na que está na tela: com outra à frente, a página vem
+      vazia ou misturada. Dono: tarefa 12.0, que traz a leitura por id
+- [ ] (`frontend-reviewer`, 1ª, 22/12/2026, anterior à tarefa) A 360 px a barra de baixo mostra "FERRAMEN..." e o topo corta o nome da escola. Dono: Orquestrador, para abrir a correção
+- [ ] (`infra-guardian`, 1ª, 22/12/2026) `perguntaDaChave` (reenvio da chave e `preparar` do worker) tem plano ruim com a escola fora da estatística: 529 ms e 435 mil buffers,
+      contra 0,04 a 0,16 ms dentro dela (tabelas temporárias, 270 mil execuções, 540 mil mensagens, escola nova com 3.000 execuções). Consulta anterior à tarefa e sem mudança; a
+      saída proposta é ler `thread_id` por `(escola_id, execucao_id, autor)` e conferir com `propria`. Dono: tarefa 12.0, que mexe no `conversa.repository.ts`;
+      se ela atrasar, adiantar a troca antes de entrar escola nova
+- [ ] (`infra-guardian`, 1ª, 22/12/2026) **API antiga na janela do deploy:** sem o índice único, o `garantirThread` da `main` insere uma conversa vazia a cada envio e grava em
+      qualquer uma; a vazia pode ficar como a mais recente. Devolver a linha à `techspec.md` §7c e parar a API antes do `migrar` (ou apagar depois as conversas sem mensagem).
+      Dono: Arquiteto, antes do pouso na `main`
+- [ ] (`infra-guardian`, 1ª, 22/12/2026) `infra/k6/justica-entre-escolas.js`: o contrato segue válido, mas todo envio abre conversa nova, e o cenário deixou de exercitar o
+      histórico no prompt e o `for update`. Mandar `conversaId` em parte das iterações. Dono: Implementador, na próxima tarefa que tocar o arquivo
+- [ ] (`privacy-guardian`, 2ª, 22/12/2026, anterior à tarefa) `docs/runbook.md`: o parágrafo "Depois" da volta das provas no papel (a seção antes da F7) ainda manda
+      registrar no `TODO.md` contagem por escola, e o repositório é público. Dono: quem abrir a próxima correção no `docs/runbook.md`
+- [ ] (`revisor-geral`, 2ª, 22/12/2026) `cenarios.md` §4 diz que só as conversas apagadas se perdem na volta do código; perdem-se também os títulos e a separação das
+      conversas juntadas. Dono: Arquiteto
 
 ## Da chat-e-ferramentas-professor, tarefa 8.0
 

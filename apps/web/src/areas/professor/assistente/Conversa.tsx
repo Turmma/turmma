@@ -24,7 +24,7 @@ import { CaixaDoAssistente } from './CaixaDoAssistente'
 import { CartaoDeFerramenta } from '../ferramentas/CartaoDeFerramenta'
 import { cartaoDaProposta, itensDaConversa, marcaDoFim, mensagensNaTela, pedidoDeSoConversar, pendenteNaConversa, propostaQuePergunta } from './conversa'
 import { ferramentaDoCatalogo } from '../ferramentas/ferramentas'
-import { openCartaoNaConversa, CARTAO_DA_CONVERSA, CICLO_DA_CONVERSA, CICLO_DA_FERRAMENTA, CONTEXTO_ESCOLHIDO, sendPedidoDaConversa, ESCOLHAS_DAS_PROPOSTAS, type EscolhaDaProposta, type PedidoDaConversa } from './memoria-do-professor'
+import { openCartaoNaConversa, CARTAO_DA_CONVERSA, CICLO_DA_CONVERSA, CONVERSA_ACEITA, CICLO_DA_FERRAMENTA, CONTEXTO_ESCOLHIDO, sendPedidoDaConversa, ESCOLHAS_DAS_PROPOSTAS, type EscolhaDaProposta, type PedidoDaConversa } from './memoria-do-professor'
 import { turmaEscolhida, turmasDaProfessora } from '../comum/turmas-da-professora'
 
 /** As duas respostas à pergunta da D18, **do mesmo peso**: nenhuma é a "certa" (D59), e a peça `ChoicePrompt` as desenha iguais. */
@@ -55,8 +55,8 @@ function AtalhoDaRubrica({ pedido: { turmaId, disciplinaId } }: { readonly pedid
 }
 
 /**
- * A conversa da professora com o Assistente de ensino (`docs/interface.md` 11.3): uma thread só, dela (regra 70, item
- * 8). Quem escreve fica à direita, em bolha; a IA não tem bolha e **sempre assina**, com o selo "IA".
+ * A conversa da professora com o Assistente de ensino (`docs/interface.md` 11.3): a mais recente das dela (regra 70, item
+ * 8), e o que ela escreve daqui continua nela. Quem escreve fica à direita, em bolha; a IA não tem bolha e **sempre assina**, com o selo "IA".
  *
  * As etapas de um pedido, na ordem: o pedido aparece na hora; o "pensando", em texto; a resposta, com os chips de página
  * e as fontes; ou a **pergunta da D18**, com as duas opções do mesmo peso, e, com o sim, o **cartão da ferramenta** — o
@@ -77,6 +77,7 @@ export default function Conversa() {
   const contexto = useTabStore(CONTEXTO_ESCOLHIDO)
   const cartao = useTabStore(CARTAO_DA_CONVERSA)
   const escolhas = useTabStore(ESCOLHAS_DAS_PROPOSTAS) ?? {}
+  const aceita = useTabStore(CONVERSA_ACEITA)
   const { ciclo, demorando, start: iniciar, repetir } = useExecutionLifecycle(CICLO_DA_CONVERSA, sendPedidoDaConversa)
   const fim = useRef<HTMLDivElement>(null)
   // A geração do cartão aberto, só para saber se ele ainda ocupa a tela: quem a conduz é o próprio cartão.
@@ -85,7 +86,14 @@ export default function Conversa() {
   // Com o resultado pronto, a conversa segue: o pedido seguinte fecha o cartão.
   const cartaoOcupaATela = cartao !== undefined && geracaoDoCartao?.etapa !== 'concluida'
 
-  const lidas = conversa.data === undefined ? [] : mensagensEmOrdem(conversa.data.pages)
+  // A conversa do pedido do ciclo: a do `202` dele; antes dele, a que o pedido indicou (o do Início não indica nenhuma).
+  const conversaDoCiclo = aceita !== undefined && aceita.chaveEnvio === ciclo?.chaveEnvio ? aceita.conversaId : ciclo?.pedido.conversaId
+  const conversaLidaNaApi = conversa.data?.pages[0]?.conversaId
+  const todas = conversa.data === undefined ? [] : mensagensEmOrdem(conversa.data.pages)
+  // O pedido que ainda falta na leitura é de outra conversa: a anterior não aparece com ele colado no fim, nem oferece as
+  // mensagens anteriores dela.
+  const outraConversa = pendenteNaConversa(todas, ciclo) !== undefined && conversaDoCiclo !== conversaLidaNaApi
+  const lidas = outraConversa ? [] : todas
   const pendente = pendenteNaConversa(lidas, ciclo)
   const mensagens = mensagensNaTela(lidas, pendente)
   const perguntando = propostaQuePergunta(mensagens, escolhas, ciclo)
@@ -94,6 +102,16 @@ export default function Conversa() {
   const suspensa = funcaoSuspensa(time.data, 'conversa_e_ferramentas')
   const titulos = materiais.data ?? {}
 
+  // O pedido daqui continua a conversa à vista: enquanto o do ciclo não foi relido, a dele; depois, a da leitura. O Início
+  // não passa por aqui: lá o pedido abre uma conversa nova.
+  const conversaAVista = pendente !== undefined ? conversaDoCiclo : conversaLidaNaApi
+  const startNestaConversa = (pedido: PedidoDaConversa) => iniciar(conversaAVista === undefined ? pedido : { ...pedido, conversaId: conversaAVista })
+  // A execução que falhou já pôs o pedido numa conversa: a repetição, com chave nova, continua nela em vez de abrir outra
+  // com a mesma pergunta. O envio que não foi aceito repete como estava, com a mesma chave.
+  const retryDoPedido = () => {
+    if (ciclo?.etapa === 'falhou' && ciclo.execucaoId !== undefined) startNestaConversa(ciclo.pedido)
+    else repetir()
+  }
   const itens = itensDaConversa(lidas, pendente)
   // O que acabou de entrar fica à vista: o pedido e a resposta. Sem animação: a tela só vai até o fim. As mensagens
   // anteriores, trazidas por "Ver mensagens anteriores", não mudam o fim, e a tela fica onde a professora está.
@@ -134,7 +152,7 @@ export default function Conversa() {
     if (escolha !== 'ferramenta' && escolha !== 'conversa') return
     // "Só conversar" é pedido ao Assistente: ele responde em texto ao último pedido dela, sem propor a ferramenta de novo.
     // O pedido sai antes de a escolha ficar marcada: com outro pedido no ar, nada muda.
-    if (escolha === 'conversa' && !iniciar(pedidoDeSoConversar(mensagem.proposta))) return
+    if (escolha === 'conversa' && !startNestaConversa(pedidoDeSoConversar(mensagem.proposta))) return
     ESCOLHAS_DAS_PROPOSTAS.guardar({ ...escolhas, [mensagem.id]: escolha })
     if (escolha !== 'ferramenta') return
     // O cartão abre com o que o Assistente entendeu do pedido; a professora ajusta antes de gerar.
@@ -149,7 +167,7 @@ export default function Conversa() {
       {conversa.isError && conversa.data === undefined && <ErrorState erro={conversa.error} tentando={conversa.isFetching} aoTentarDeNovo={() => void conversa.refetch({ cancelRefetch: false })} />}
       {semNada && <EmptyState titulo="Nenhuma conversa ainda" descricao="Escreva um pedido na caixa abaixo: uma atividade, um plano de aula, uma dúvida sobre o material da turma. O Assistente responde com a página de onde tirou." />}
 
-      {conversa.hasNextPage && (
+      {conversa.hasNextPage && !outraConversa && (
         <Button variante="secundario" onClick={() => void conversa.fetchNextPage()} disabled={conversa.isFetchingNextPage} className="self-center">
           {conversa.isFetchingNextPage ? 'Carregando…' : 'Ver mensagens anteriores'}
         </Button>
@@ -185,7 +203,7 @@ export default function Conversa() {
           })}
 
           {pendente?.pensando === true && <ThinkingIndicator agente="assistente_de_ensino" demorando={demorando} />}
-          {pendente?.erro !== undefined && <FalhaDoPedido erro={pendente.erro} funcao="conversa_e_ferramentas" aoTentarDeNovo={repetir} />}
+          {pendente?.erro !== undefined && <FalhaDoPedido erro={pendente.erro} funcao="conversa_e_ferramentas" aoTentarDeNovo={retryDoPedido} />}
           {ciclo?.etapa === 'falhou' && ciclo.erro === ErrorCode.SEM_MATERIAL_DA_SERIE && <AtalhoDaRubrica pedido={ciclo.pedido} />}
 
           {cartao !== undefined && (
@@ -212,7 +230,7 @@ export default function Conversa() {
         <StickyFooter rotulo="Novo pedido" semLinha>
           {/* A barra já tem 12 px de folga; o `pb-3` leva a frase a 24 px do pé da janela. */}
           <div ref={barra} className="flex w-full min-w-0 flex-col gap-2 pb-3">
-            <CaixaDoAssistente turmas={turmas} turma={turma} start={iniciar} respondendo={emCurso(ciclo)} desligada={suspensa || cartaoOcupaATela} />
+            <CaixaDoAssistente turmas={turmas} turma={turma} start={startNestaConversa} respondendo={emCurso(ciclo)} desligada={suspensa || cartaoOcupaATela} />
             <AvisoDeIA />
           </div>
         </StickyFooter>

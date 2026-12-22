@@ -10,11 +10,14 @@ import { migrate, PASTA_MIGRACOES, type MigrationConfig } from './migrate.js'
 /**
  * A migration `0080_conversas_do_professor` (chat-e-ferramentas-professor, F7, tarefa 1.0; Tech Spec, seções 3 e 7c) sobre dado que já existia: um banco só para este teste, migrado até a 0079, com threads com mensagens, sem
  * mensagem e de outra escola, e depois migrado até a 0080 pelo mesmo `migrate` do serviço de migração. Prova que ela só expande, que a thread antiga ganha o título padrão e a `atualizada_em` da última mensagem dela, que o
- * `insert` do código anterior passa, o check do título, os índices e que o índice único continua (sai na 2.0).
+ * `insert` do código anterior passa, o check do título, os índices e que, na 0080, o índice único continua.
+ *
+ * Depois leva o mesmo banco à 0082 (tarefa 2.0): sai o índice único, o check do conteúdo passa a aceitar o `artefato_gerado` do agente e fica validado.
  */
 
 const ANTERIOR = '0079_suspensao_pela_turmma'
 const DA_TAREFA = '0080_conversas_do_professor'
+const VARIAS_CONVERSAS = '0082_valida_conteudo_da_mensagem'
 const TITULO_PADRAO = 'Conversa com o Assistente'
 
 const logger = createLogger({ servico: 'migrar-conversas-teste', nivel: 'silent' })
@@ -103,6 +106,7 @@ describe('a migration das conversas sobre a thread única do professor', () => {
   let outraComMensagem: string
   let vazia: string
   let daEscolaB: string
+  let donaDaVazia: Pessoa
   let pessoaSemThread: Pessoa
   let antes: Awaited<ReturnType<typeof retrato>>
   let depois: Awaited<ReturnType<typeof retrato>>
@@ -125,6 +129,7 @@ describe('a migration das conversas sobre a thread única do professor', () => {
     const ana = await professor(a.escolaId, a.anoLetivoId, a.turmaId, a.disciplinaId)
     const bia = await professor(a.escolaId, a.anoLetivoId, a.turmaId, a.disciplinaId)
     const caio = await professor(a.escolaId, a.anoLetivoId, a.turmaId, a.disciplinaId)
+    donaDaVazia = caio
     const davi = await professor(b.escolaId, b.anoLetivoId, b.turmaId, b.disciplinaId)
     pessoaSemThread = await professor(a.escolaId, a.anoLetivoId, a.turmaId, a.disciplinaId)
 
@@ -205,5 +210,47 @@ describe('a migration das conversas sobre a thread única do professor', () => {
     expect(definicao['thread_agente_lista_idx']).toMatch(/\(escola_id, usuario_id, atualizada_em DESC, id DESC\) WHERE \(\(agente = 'assistente_de_ensino'::text\) AND \(apagada_em IS NULL\)\)$/)
     expect(definicao['thread_agente_escola_id_idx']).toMatch(/\(escola_id, id\)$/)
     expect(definicao['thread_agente_uma_por_pessoa']).toBeDefined()
+  })
+
+  describe('depois, a 0081 e a 0082 (F7, 2.0)', () => {
+    beforeAll(async () => {
+      await migrate(configuracao(pastaAte(VARIAS_CONVERSAS)), logger)
+    }, 240_000)
+
+    /** Grava uma mensagem na thread vazia do Caio e devolve o nome da restrição que a recusou, se recusou. */
+    async function gravar(autor: 'usuario' | 'agente', tipo: string): Promise<string | undefined> {
+      const execucaoId = await id(
+        `insert into execucao_agente (escola_id, ano_letivo_id, funcao, tarefa, solicitada_por, chave_envio, entrada) values ($1, $2, 'conversa_e_ferramentas', 'propor_ferramenta', $3, gen_random_uuid(), '{"tarefa":"propor_ferramenta"}') returning id`,
+        [donaDaVazia.escolaId, donaDaVazia.anoLetivoId, donaDaVazia.usuarioId],
+      )
+      try {
+        await scratch.query(
+          `insert into mensagem_agente (escola_id, ano_letivo_id, thread_id, execucao_id, autor, conteudo, turma_id, disciplina_id) values ($1, $2, $3, $4, $5, jsonb_build_object('tipo', $6::text), $7, $8)`,
+          [donaDaVazia.escolaId, donaDaVazia.anoLetivoId, vazia, execucaoId, autor, tipo, autor === 'usuario' ? donaDaVazia.turmaId : null, autor === 'usuario' ? donaDaVazia.disciplinaId : null],
+        )
+        return undefined
+      } catch (erro) {
+        return (erro as { constraint?: string }).constraint
+      }
+    }
+
+    it('a mesma pessoa passa a ter duas threads do Assistente no mesmo ano, e o índice único saiu', async () => {
+      const segunda = await thread(donaDaVazia, '2026-06-01T12:00:00Z')
+      expect(segunda).not.toBe(vazia)
+      const { rows } = await scratch.query('select 1 from thread_agente where escola_id = $1 and ano_letivo_id = $2 and usuario_id = $3 and agente = $4', [donaDaVazia.escolaId, donaDaVazia.anoLetivoId, donaDaVazia.usuarioId, 'assistente_de_ensino'])
+      expect(rows).toHaveLength(2)
+      const indices = await scratch.query<{ indexname: string }>("select indexname from pg_indexes where schemaname = 'public' and indexname = 'thread_agente_uma_por_pessoa'")
+      expect(indices.rows).toEqual([])
+    })
+
+    it('o check do conteúdo aceita `artefato_gerado` do agente e o recusa do professor, segue recusando tipo de fora, e está validado', async () => {
+      expect(await gravar('agente', 'artefato_gerado')).toBeUndefined()
+      expect(await gravar('usuario', 'artefato_gerado')).toBe('mensagem_agente_conteudo_do_autor')
+      expect(await gravar('usuario', 'proposta_de_ferramenta')).toBe('mensagem_agente_conteudo_do_autor')
+      expect(await gravar('agente', 'proposta_de_ferramenta')).toBeUndefined()
+      expect(await gravar('agente', 'nota')).toBe('mensagem_agente_conteudo_do_autor')
+      const { rows } = await scratch.query("select convalidated from pg_constraint where conname = 'mensagem_agente_conteudo_do_autor'")
+      expect(rows).toEqual([{ convalidated: true }])
+    })
   })
 })

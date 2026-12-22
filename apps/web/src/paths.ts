@@ -11,7 +11,7 @@ export const AREA_BASE_PATH: Readonly<Record<PapelDeUsuario, string>> = { coorde
 export const PROFESSOR_ROUTES = {
   /** "Início" (era "Nova conversa"), a Home: a caixa de pedido do Assistente de ensino. É onde o professor abre (A2; D73; `docs/interface.md` 11.2). */
   novaConversa: '/nova-conversa',
-  /** A conversa da professora com o Assistente: uma thread só, dela (A2; 11.3). */
+  /** A conversa da professora com o Assistente: a mais recente das dela, até a lista chegar (A2; 11.3). */
   conversa: '/conversa',
   /** O catálogo de ferramentas, nas categorias da D74, e o que já foi gerado. */
   ferramentas: '/ferramentas',

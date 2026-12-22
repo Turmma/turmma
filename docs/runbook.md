@@ -1864,6 +1864,79 @@ para o código anterior, com a migration `0070` já aplicada. A `0070` só expan
 
 **Depois:** registre no `TODO.md` a janela da volta e as provas no papel que estavam abertas (só contagem por escola), e confira que cada uma foi encerrada pela professora, e não pela rotina.
 
+## Voltar o código depois da F7 (rollback)
+
+*Procedimento, não alerta: não há regra em `infra/grafana/alertas/`. Vale para a volta da versão com várias conversas por professor no Assistente (chat-e-ferramentas-professor, F7; migrations `0080` a `0082`; Tech Spec, seção 7c) para a de antes dela. As colunas e o check novos **ficam**: `titulo` e `atualizada_em` têm padrão, e o código anterior grava sem citá-los. O que o procedimento prova está em `apps/api/test/volta-da-f7.int.test.ts`, que roda os blocos de SQL desta seção.*
+
+**Deploy e volta fora do horário letivo** (regra 80, item 9). **Vale com dado real:** perdem-se as conversas que a professora já tinha apagado, que o código anterior mostraria de novo, e também os **títulos** e a **separação** entre as conversas que o bloco junta. O roll-forward não traz nada disso de volta.
+
+**O que o código anterior faz com o que a F7 deixou.** Ele conta com **uma** conversa por pessoa: com duas, a leitura mistura as mensagens das duas numa lista só, a gravação escolhe uma qualquer, e a conversa apagada volta à tela. O bloco apaga de vez as apagadas, junta o que sobrou numa conversa por pessoa e recria o índice único.
+
+**Antes de voltar:**
+
+1. Pare a API e deixe o `worker-ia` de pé até `select count(*) from execucao_agente where tarefa in ('propor_ferramenta', 'gerar_atividade_objetiva', 'gerar_plano_de_aula', 'adaptar_atividade', 'gerar_rubrica') and estado in ('pendente', 'rodando')` dar 0.
+2. Pare o worker. Com o `worker-ia` parado ou o provedor fora, a contagem não zera: **não siga**. A execução que sobrar pode gravar a resposta numa conversa que o bloco juntou.
+3. Liste o que vai mudar, na entrada do `psql` (`docker compose exec -T postgres psql -U educa -1 -v ON_ERROR_STOP=1`). Só contagem, por escola. A coluna `artefatos_na_conversa` tem de dar 0: **se não der 0, não siga**, porque o bloco ainda não trata o material gerado dentro da conversa (a tarefa 4.0 o completa):
+
+```sql
+-- volta-da-f7: lista, antes do bloco
+select t.escola_id, count(*) as conversas, count(*) filter (where t.apagada_em is not null) as apagadas,
+       coalesce(sum((select count(*) from mensagem_agente m where m.escola_id = t.escola_id and m.thread_id = t.id and m.conteudo ->> 'tipo' = 'artefato_gerado')), 0) as artefatos_na_conversa
+  from thread_agente t
+ group by t.escola_id
+ order by t.escola_id;
+```
+
+4. **Só com a API e o worker parados** (passos 1 e 2), rode o bloco, numa transação só (o `do` é um comando e vale inteiro ou nada):
+
+```sql
+-- volta-da-f7: bloco, antes de subir o código anterior
+-- Age sobre TODAS as escolas do banco (nenhuma cláusula de escola): é a volta do código, que é um só para todas. Nenhuma mensagem passa de uma escola, de um ano ou de uma pessoa para outra.
+do $$
+begin
+  -- As conversas que a professora apagou saem de vez, com as mensagens (a chave `mensagem_agente_thread_do_ano_da_escola_fk` as leva em cascata).
+  delete from thread_agente where apagada_em is not null;
+  -- Uma conversa por escola, ano, pessoa e agente: as mensagens vão para a mais recente.
+  update mensagem_agente m set thread_id = j.fica
+    from (select escola_id, id, first_value(id) over (partition by escola_id, ano_letivo_id, usuario_id, agente order by atualizada_em desc, id desc) as fica from thread_agente) j
+   where j.escola_id = m.escola_id and j.id = m.thread_id and j.id <> j.fica;
+  -- As outras, agora vazias, saem.
+  delete from thread_agente t
+   where exists (select 1 from thread_agente o
+                  where o.escola_id = t.escola_id and o.ano_letivo_id = t.ano_letivo_id and o.usuario_id = t.usuario_id and o.agente = t.agente
+                    and (o.atualizada_em, o.id) > (t.atualizada_em, t.id));
+  create unique index thread_agente_uma_por_pessoa on thread_agente (escola_id, ano_letivo_id, usuario_id, agente);
+end
+$$;
+```
+
+Confira depois, só com contagem; deve dar 0:
+
+```sql
+-- confere-a-volta-da-f7: contagem, depois do bloco
+select count(*) from (
+  select 1 from thread_agente where apagada_em is not null
+  union all
+  select 1 from thread_agente group by escola_id, ano_letivo_id, usuario_id, agente having count(*) > 1
+) restantes;
+```
+
+**Na volta para a versão nova (roll-forward):** com a API e o worker parados, antes de subir, rode o bloco abaixo. O índice único impediria a segunda conversa de cada pessoa, e o código anterior não atualiza `atualizada_em`, que é o que ordena as conversas. As migrations já estão aplicadas.
+
+```sql
+-- volta-da-f7: roll-forward, antes de subir de novo a versão nova
+do $$
+begin
+  drop index if exists thread_agente_uma_por_pessoa;
+  update thread_agente t set atualizada_em = coalesce((select max(m.criada_em) from mensagem_agente m where m.escola_id = t.escola_id and m.thread_id = t.id), t.criada_em);
+end
+$$;
+```
+
+**Não faça:** rodar o bloco com a API ou o worker de pé; rodar o bloco sem depois rodar o do roll-forward na volta à versão nova (o primeiro envio de quem já tem conversa falharia); desfazer as migrations `0080` a `0082`.
+
+**Depois:** registre no `TODO.md` a janela (de quando a quando) e o **total** de conversas e de apagadas, somando as escolas. Sem `escola_id` e sem contagem por escola: o repositório é público, e numa escola com um só professor a contagem descreve uma pessoa.
+
 ## A D62 na subida: o `worker-ia` parado (procedimento)
 
 *Procedimento, não alerta: não há regra própria em `infra/grafana/alertas/`; o sinal é o healthcheck do `worker-ia` (o batimento não bate) e, com a fila esperando, o alerta "Job

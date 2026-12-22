@@ -33,6 +33,8 @@ const DISCIPLINA = id('c1')
 const ARTEFATO = id('a1')
 const CHAVE = id('e1')
 const ACEITA = { status: 202, corpo: { execucaoId: id('f1') } }
+/** O `202` do envio ao Assistente leva também a conversa. */
+const MENSAGEM_ACEITA = { status: 202, corpo: { execucaoId: id('f1'), conversaId: id('b1') } }
 const TOKEN = (valor: string) => ({ status: 200, corpo: { token: valor, expiraEm: new Date(Date.now() + 600_000).toISOString() } })
 const erro = (status: number, codigo: string) => ({ status, corpo: { erro: { codigo, mensagem: 'x', requisicaoId: id('99') } } })
 
@@ -82,8 +84,8 @@ afterEach(() => {
 
 describe('o que cada pedido de IA manda', () => {
   it('a mensagem ao Assistente leva o texto, a turma, a disciplina e a chave do envio, e nada de escola nem de pessoa', async () => {
-    fila.push(ACEITA)
-    expect(await m.assistente.sendMensagemAoAssistente({ texto: 'uma atividade de estequiometria', turmaId: TURMA, disciplinaId: DISCIPLINA, chaveEnvio: CHAVE })).toEqual({ execucaoId: id('f1') })
+    fila.push(MENSAGEM_ACEITA)
+    expect(await m.assistente.sendMensagemAoAssistente({ texto: 'uma atividade de estequiometria', turmaId: TURMA, disciplinaId: DISCIPLINA, chaveEnvio: CHAVE })).toEqual({ execucaoId: id('f1'), conversaId: id('b1') })
     expect(chamadas).toEqual([
       { caminho: '/v1/assistente/mensagens', metodo: 'POST', corpo: { texto: 'uma atividade de estequiometria', turmaId: TURMA, disciplinaId: DISCIPLINA, chaveEnvio: CHAVE }, autorizacao: 'Bearer token-de-acesso' },
     ])

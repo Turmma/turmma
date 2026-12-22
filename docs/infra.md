@@ -434,6 +434,8 @@ Uma pessoa sem plantão só consegue operar se o sistema avisar antes da escola 
 - Fila: tamanho e idade do job mais antigo, **por escola e por prioridade**
 - IA: tokens por minuto usados contra o limite, latência do provedor, taxa de fallback,
   custo por escola
+- Conversas com o Assistente: envios em conversa de outro dia (`assistente_conversa_reaberta_total`), só por escola; sem
+  alerta
 - WebSocket: conexões abertas por turma
 - Banco: conexões do pool, queries lentas, espaço
 - Custo de infra por escola por mês (seção 8)

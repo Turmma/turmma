@@ -1,4 +1,4 @@
-import type { Database, LoggerBase } from '@educa/core'
+import { globalMeter, type Database, type LoggerBase, type Meter } from '@educa/core'
 import { Global, Module, type DynamicModule } from '@nestjs/common'
 import type { Redis } from 'ioredis'
 import { DB } from '../database.module.js'
@@ -18,6 +18,8 @@ export interface AssistenteModuleOptions {
   readonly instancias: number
   /** O logger JSON do processo, para a linha `ia.limite_de_pedidos_atingido` com a escola e a pessoa por id. */
   readonly logger: LoggerBase
+  /** Sem ele, vale o medidor global: o teste passa o dele para ler os contadores. */
+  readonly medidor?: Meter
 }
 
 /**
@@ -30,7 +32,7 @@ export interface AssistenteModuleOptions {
 @Global()
 @Module({})
 export class AssistenteModule {
-  static forRoot({ chaveContador, instancias, logger }: AssistenteModuleOptions): DynamicModule {
+  static forRoot({ chaveContador, instancias, logger, medidor }: AssistenteModuleOptions): DynamicModule {
     return {
       module: AssistenteModule,
       controllers: [TimeController, AssistenteController],
@@ -43,7 +45,7 @@ export class AssistenteModule {
         { provide: TimeService, useFactory: (banco: Database) => new TimeService(banco), inject: [DB] },
         {
           provide: AssistenteService,
-          useFactory: (banco: Database, agendador: ExecucaoScheduler, limite: IaRequestRateLimit, trechos: TrechoSearch) => new AssistenteService(banco, agendador, limite, trechos),
+          useFactory: (banco: Database, agendador: ExecucaoScheduler, limite: IaRequestRateLimit, trechos: TrechoSearch) => new AssistenteService(banco, agendador, limite, trechos, medidor ?? globalMeter()),
           inject: [DB, ExecucaoScheduler, IaRequestRateLimit, TrechoSearch],
         },
       ],

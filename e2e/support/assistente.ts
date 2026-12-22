@@ -141,6 +141,8 @@ export const QUEM_DECIDE = { id: randomUUID(), nome: 'Camila Souza sintética' }
 
 export class AssistenteApiMock {
   conversa: MensagemDaConversa[] = []
+  /** A conversa em uso, como a API a diz: a do último envio. Vai na leitura quando há mensagem. */
+  private conversaEmUso: string = randomUUID()
   /** As mensagens anteriores às de `conversa`: a API as entrega em outra página, por `?antes=`. */
   conversaAnterior: MensagemDaConversa[] = []
   /** Com ele, as listas de artefatos e de entregas saem paginadas, deste tamanho, com `proxima`. */
@@ -253,11 +255,17 @@ export class AssistenteApiMock {
     const id = ids[0] ?? ''
     if (rota === 'time') return { status: 200, corpo: buildTime(this.suspensas) }
     if (rota === 'conversa') {
-      if (url.searchParams.get('antes') !== null) return { status: 200, corpo: { mensagens: this.conversaAnterior } }
+      const conversa = this.conversa.length > 0 ? { conversaId: this.conversaEmUso } : {}
+      if (url.searchParams.get('antes') !== null) return { status: 200, corpo: { ...conversa, mensagens: this.conversaAnterior } }
       const primeira = this.conversa[0]
-      return { status: 200, corpo: { mensagens: this.conversa, ...(this.conversaAnterior.length > 0 && primeira !== undefined ? { anterior: primeira.id } : {}) } }
+      return { status: 200, corpo: { ...conversa, mensagens: this.conversa, ...(this.conversaAnterior.length > 0 && primeira !== undefined ? { anterior: primeira.id } : {}) } }
     }
-    if (rota === 'mensagens') return this.aceitar('propor_ferramenta')
+    // Só o envio ao Assistente leva a conversa no `202`: o contrato das outras rotas de IA é estrito.
+    if (rota === 'mensagens') {
+      const aceita = this.aceitar('propor_ferramenta')
+      this.conversaEmUso = (corpo as { conversaId?: string }).conversaId ?? randomUUID()
+      return { ...aceita, corpo: { ...(aceita.corpo as { execucaoId: string }), conversaId: this.conversaEmUso } }
+    }
     if (rota === 'gerar') return this.aceitar(id === 'plano_de_aula' ? 'gerar_plano_de_aula' : id === 'rubrica' ? 'gerar_rubrica' : 'gerar_atividade_objetiva')
     if (rota === 'adaptar') return this.aceitar('adaptar_atividade')
     if (rota === 'execucao') {

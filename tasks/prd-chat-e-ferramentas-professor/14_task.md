@@ -13,6 +13,7 @@ página Ferramentas.
 
 - `techspec.md` §4 (o parágrafo do `artefato_gerado` e do `GET /assistente/conversa`), §9 ("A conversa"); `prd.md` RF2, §7
 - `cenarios.md` §3: "duas conversas" (a geração), "cartão aberto em Início" e "artefato de turma sem vínculo"
+- **Da 2.0:** o `conversaId?` da resposta do `GET /assistente/conversa` sai com a rota
 - `.claude/rules/50`; `docs/interface.md` 1.1 e 1.2
 - Código: `memoria-do-professor.ts` (o docblock de `CICLO_DA_FERRAMENTA` diz que cartão e Ferramentas "olham o mesmo lugar": deixa de
   valer), `ferramentas/`, `api/ciclo-de-execucao.ts:103` (gerar artefato não relê a conversa)

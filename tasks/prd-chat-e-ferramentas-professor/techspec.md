@@ -60,7 +60,7 @@ De professor, em `/v1`.
 
 `artefato_gerado` sai com `titulo` (o gravado), `ferramenta` e `artefatoId`, **nulo quando o professor não o alcança hoje**
 (outro ano, vínculo encerrado; Joaquim, 22/12/2026): os ids da página passam pelo `ArtefatoRepository`; sem ano
-em curso, todos nulos, sem consultá-lo. `GET /assistente/conversa` fica até a 14.0, com a mais recente do ano. `MATRIZ`:
+em curso, todos nulos, sem consultá-lo. `GET /assistente/conversa` fica até a 14.0, com a mais recente do ano, e **da 2.0 até lá devolve também `conversaId?`** (ausente sem conversa), para a web de antes da 5.0 (§9). `MATRIZ`:
 `assistente.listar_conversas` e `gerir_conversa`, `proprio` ao professor, `nunca` aos outros. Erros:
 `MENSAGEM_LONGA_DEMAIS` (422, só o código), `CONVERSA_DE_ANO_ENCERRADO` (409).
 
@@ -142,7 +142,7 @@ de aluno colado na conversa (no `ouro`, SQ-081 a SQ-091; no lote, rótulo de que
 | Corridas | `cenarios.md` §2, com ordem forçada. A correção do `esperarNaTrava` (`TODO.md:492`) entra antes da 2.0 |
 | Migration | o código da 1.0 aguenta o banco da 2.0: usa a conversa mais recente não apagada (`atualizada_em desc, id desc`), só insere se não há nenhuma, prende `anteriores` e `#thread` a ela, grava `atualizada_em` e lê `artefato_gerado` |
 | Volta | a `main` recebe M1 e M2 juntas: voltar é "Voltar o código depois da F7", no runbook (2.0; a 4.0 e a 9.0 completam), com o bloco de `cenarios.md` §4 provado por `volta-da-f7.int.test.ts` |
-| Erro que não diz se gravou | DELETE repetido que dá `NAO_ENCONTRADO` vale como apagada. Aba antiga, ou API antiga na janela do deploy: cada envio cria uma conversa, aceito |
+| Erro que não diz se gravou | DELETE repetido que dá `NAO_ENCONTRADO` vale como apagada. Aba aberta antes do deploy: o contrato estrito dela recusa a resposta nova (o `conversaId` do `202`), e ela mostra a falha até recarregar; o pedido fica gravado, e a mesma chave não o repete |
 | Métrica | contadores `assistente_mensagem_longa_recusada_total` e `assistente_conversa_reaberta_total` (envio em conversa cuja última mensagem é de outro dia), rótulo só da escola; sem alerta novo |
 
 ## 8. Uso de IA
@@ -160,6 +160,9 @@ Estados, textos e foco em `cenarios.md` §3.
   nem cartão, vai a Início. O ciclo, o cartão e a geração (`CICLO_DA_FERRAMENTA`) passam a ser **por conversa**, e a página Ferramentas tem
   a geração dela: a de uma nunca aparece em outra. Título, "Renomear" e "Apagar" no cabeçalho, depois que ela nasce. **A aba diz sempre "Conversa com o Assistente"**, nunca o título. Ano encerrado: sem caixa, propostas e cartões sem ação, com a frase do RF4.
   `artefato_gerado` leva à folha em Criados; sem `artefatoId`, sem link
+- **Até a 5.0** (2.0, provisório): a tela mostra só a conversa mais recente. Início envia sem `conversaId` e abre uma nova; a Conversa e o "Só
+  conversar" enviam o da conversa à vista: o do `202` do ciclo atual (guardado em `createTabStore` com a `chaveEnvio`) enquanto a resposta não foi
+  relida (`pendenteNaConversa`), e depois o do `GET /assistente/conversa`. A 5.0 troca isso pelo endereço
 - **A lista** (6.0): `ListaDeConversas`, agrupada no cliente pelo dia de `America/Sao_Paulo`. A ≥ 1024 px, na lateral, com
   "Nova conversa", rolando **por dentro**, o pé com "Sair" à vista; no trilho e abaixo de 768 px, a página
   `/conversas`. Mais itens só por botão, nunca ao rolar (D59)
@@ -182,4 +185,5 @@ Nenhuma.
 ## 13. Riscos técnicos
 
 - **O título aparece no projetor**: 44 letras, e "Renomear" é a saída
-- **E2e que contam `thread_agente`** (`professor-semana-painel.spec.ts:80-82`) e `mvp-tables.int.test.ts:885`: a 2.0 os acerta
+- **E2e que contam `thread_agente`** (`professor-semana-painel.spec.ts:80-82`) e `mvp-tables.int.test.ts:885`: a 2.0 os acerta.
+  O e2e não precisou mudar: conta antes e depois do "Preparar"

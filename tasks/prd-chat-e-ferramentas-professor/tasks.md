@@ -16,15 +16,16 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
   - [x] 1.6 `docs/lgpd.md`, a linha da conversa: título, nome parcial que o corte deixa, várias conversas, apagar sem auditoria (desvio da §11) e "a mensagem longa não é gravada"; `docs/modelo-de-dados.md`
   - [x] 1.7 Testes: a migration, o código com duas conversas e sem o índice, a troca de nome, o arquivo do titular
 
-- [ ] **2.0 — Cada pedido abre uma conversa nova, ou continua a que o professor indicou**
-  - [ ] 2.1 `0081`: tira `thread_agente_uma_por_pessoa` e amplia o check do conteúdo, `not valid`; `0082`: `validate`
-  - [ ] 2.2 `tituloDaConversa`, `conversaId?` e a resposta `{ execucaoId, conversaId }` em `shared`; `CONVERSA_DE_ANO_ENCERRADO` (409)
-  - [ ] 2.3 No envio, dono e apagada antes do ano, e de novo `for update` no `aoGravar`; a resposta leva a conversa da pergunta da chave
-  - [ ] 2.4 Turnos só da conversa da pergunta
-  - [ ] 2.5 `assistente_conversa_reaberta_total`, rótulo só da escola; `docs/infra.md`
-  - [ ] 2.6 Runbook "Voltar o código depois da F7 (rollback)": lista, passos 1, 5 e 6, conferência e roll-forward, rodados por `volta-da-f7.int.test.ts` (extraia `blocoDoRunbook`, `TODO.md:485`)
-  - [ ] 2.7 `mvp-tables.int.test.ts:885` e `professor-semana-painel.spec.ts:80-82`, que contam com uma thread só
-  - [ ] 2.8 Testes: os turnos que não se misturam, a chave repetida, o ano encerrado, o isolamento, a volta e o roll-forward
+- [x] **2.0 — Cada pedido abre uma conversa nova, ou continua a que o professor indicou**
+  - [x] 2.1 `0081`: tira `thread_agente_uma_por_pessoa` e amplia o check do conteúdo, `not valid`; `0082`: `validate`
+  - [x] 2.2 `tituloDaConversa`, `conversaId?` e a resposta `{ execucaoId, conversaId }` em `shared`; `CONVERSA_DE_ANO_ENCERRADO` (409)
+  - [x] 2.3 No envio, dono e apagada antes do ano, e de novo `for update` no `aoGravar`; a resposta leva a conversa da pergunta da chave
+  - [x] 2.4 Turnos só da conversa da pergunta
+  - [x] 2.5 `assistente_conversa_reaberta_total`, rótulo só da escola; `docs/infra.md`
+  - [x] 2.6 Runbook "Voltar o código depois da F7 (rollback)": lista, passos 1, 5 e 6, conferência e roll-forward, rodados por `volta-da-f7.int.test.ts` (extraia `blocoDoRunbook`, `TODO.md:485`)
+  - [x] 2.7 `mvp-tables.int.test.ts:885` e `professor-semana-painel.spec.ts:80-82`, que contam com uma thread só
+  - [x] 2.8 Testes: os turnos que não se misturam, a chave repetida, o ano encerrado, o isolamento, a volta e o roll-forward
+  - [x] 2.9 A web até a 5.0: o contrato do `202`, o `conversaId?` no `GET /assistente/conversa` e no envio da Conversa
 
 - [ ] **12.0 — O professor lista as próprias conversas e abre uma pelo id**
   - [ ] 12.1 `GET /assistente/conversas`: cursor com `atualizada_em` em texto, com microssegundos, e id; 30, teto 50

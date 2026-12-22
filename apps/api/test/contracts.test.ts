@@ -165,6 +165,14 @@ describe('contratos de saída: nenhuma resposta traz credencial, segredo ou iden
     expect(camposDoEsquema(shared.gravarPlanilhaResponseSchema)).toEqual(['id'])
   })
 
+  it('F7 2.0: o envio ao Assistente responde a execução e a conversa, e a leitura diz o id dela, sem título nem dono; a varredura os enxerga', () => {
+    expect(esquemasDeResposta.map(([nome]) => nome)).toEqual(expect.arrayContaining(['mensagemAceitaResponseSchema', 'conversaDoAssistenteResponseSchema']))
+    expect(camposDoEsquema(shared.mensagemAceitaResponseSchema)).toEqual(['execucaoId', 'conversaId'])
+    const daLeitura = camposDoEsquema(shared.conversaDoAssistenteResponseSchema)
+    expect(daLeitura).toContain('conversaId')
+    expect(daLeitura.filter((campo) => /titulo|usuario|escola/iu.test(campo))).toEqual([])
+  })
+
   it('agentes 3.1: as funções de uma escola, na Operação, trazem o apelido só da Turmma e nada de quem suspendeu pela coordenação, e a varredura as enxerga', () => {
     const nomes = esquemasDeResposta.map(([nome]) => nome)
     expect(nomes).toEqual(expect.arrayContaining(['funcoesDaEscolaNaOperacaoResponseSchema', 'funcoesDaOperacaoResponseSchema']))

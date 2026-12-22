@@ -59,6 +59,7 @@ export const MENSAGENS_DE_ERRO: Readonly<Record<ErrorCode, string>> = {
   NIVEL_INVALIDO: 'Os níveis marcados não conferem com a rubrica desta questão. Marque um nível em cada critério e salve de novo.',
   DISCURSIVAS_PENDENTES: 'Ainda há respostas discursivas sem correção. Corrija todas antes de aprovar o lote.',
   JULGAMENTO_DE_TEXTO_DE_ALUNO: 'Eu não corrijo nem avalio texto de aluno, não sugiro nota, conceito nem pontuação e não escrevo devolutiva: essa correção é sua. Tire do enunciado o texto ou o pedido de avaliação e tente de novo.',
+  CONVERSA_DE_ANO_ENCERRADO: 'Esta conversa é de um ano letivo que já acabou. Para continuar, comece uma nova.',
 }
 
 /**

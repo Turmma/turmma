@@ -55,7 +55,8 @@ export class ProporFerramentaCommand implements ExecucaoCommand<EntradaDaTarefa<
     if (turma === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
     if (!(await this.trechos.existeMaterialDaSerie({ serieId: turma.serieId, disciplinaId: pergunta.disciplinaId }))) throw new DomainException(ErrorCode.SEM_MATERIAL_DA_SERIE)
     const mensagem = conteudoDaMensagemDoUsuarioSchema.parse(pergunta.conteudo).texto
-    const turnosAnteriores = (await conversa.anteriores(pergunta.id, TURNOS_ANTERIORES_NA_CONVERSA)).reverse().map(turnoAnterior)
+    // Só os da conversa da pergunta: outra pode ter virado a mais recente depois do `202` (RF1).
+    const turnosAnteriores = (await conversa.anteriores(pergunta.threadId, pergunta.id, TURNOS_ANTERIORES_NA_CONVERSA)).reverse().map(turnoAnterior)
     // "Só conversar" (D18): a marca gravada com a execução. A resposta é sobre o último pedido dela, e é para ele
     // que se buscam os trechos: a fala "só conversar" não diz de que assunto se trata.
     const semProposta = gravada.resposta === 'so_conversar'

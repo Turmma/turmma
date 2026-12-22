@@ -7,6 +7,9 @@ import {
   mensagemDaConversaSchema,
   mensagemAoAssistenteRequestSchema,
   conversaDoAssistenteResponseSchema,
+  mensagemAceitaResponseSchema,
+  tituloDaConversa,
+  TITULO_PADRAO_DA_CONVERSA,
   FERRAMENTAS_GERADORAS,
   MAXIMO_DE_MENSAGENS_POR_PAGINA,
   NOME_DA_FERRAMENTA,
@@ -190,6 +193,9 @@ describe('conversa com o Assistente (D18; regra 70, item 8)', () => {
     const corpo = { texto: 'Monta uma lista de estequiometria para o 2ºB', turmaId: UM_ID, disciplinaId: OUTRO_ID, chaveEnvio: CHAVE }
     expect(mensagemAoAssistenteRequestSchema.parse(corpo)).toEqual(corpo)
     for (const campo of ['escolaId', 'anoLetivoId', 'usuarioId', 'threadId']) expect(mensagemAoAssistenteRequestSchema.safeParse({ ...corpo, [campo]: UM_ID }).success, campo).toBe(false)
+    // A conversa é a única escolha do cliente, e é um id: a posse dela é conferida no servidor.
+    expect(mensagemAoAssistenteRequestSchema.parse({ ...corpo, conversaId: UM_ID })).toEqual({ ...corpo, conversaId: UM_ID })
+    expect(mensagemAoAssistenteRequestSchema.safeParse({ ...corpo, conversaId: 'conversa-1' }).success).toBe(false)
     expect(mensagemAoAssistenteRequestSchema.safeParse({ ...corpo, texto: '' }).success).toBe(false)
     expect(mensagemAoAssistenteRequestSchema.safeParse({ ...corpo, chaveEnvio: 'chave-1' }).success).toBe(false)
   })
@@ -238,6 +244,38 @@ describe('conversa com o Assistente (D18; regra 70, item 8)', () => {
     expect(conversaDoAssistenteResponseSchema.safeParse({ mensagens: Array.from({ length: MAXIMO_DE_MENSAGENS_POR_PAGINA + 1 }, () => doAgente) }).success).toBe(false)
     expect(conversaDoAssistenteQuerySchema.parse({})).toEqual({ limite: 50 })
     for (const campo of ['usuarioId', 'professorId', 'threadId']) expect(conversaDoAssistenteQuerySchema.safeParse({ [campo]: UM_ID }).success, campo).toBe(false)
+    expect(conversaDoAssistenteResponseSchema.safeParse({ conversaId: UM_ID, mensagens: [doProfessor] }).success).toBe(true)
+    // O `202` do envio leva as duas, e só elas.
+    expect(mensagemAceitaResponseSchema.parse({ execucaoId: UM_ID, conversaId: OUTRO_ID })).toEqual({ execucaoId: UM_ID, conversaId: OUTRO_ID })
+    for (const fora of [{ execucaoId: UM_ID }, { conversaId: OUTRO_ID }, { execucaoId: UM_ID, conversaId: OUTRO_ID, titulo: 'x' }]) {
+      expect(mensagemAceitaResponseSchema.safeParse(fora).success, JSON.stringify(fora)).toBe(false)
+    }
+  })
+})
+
+describe('o título que a conversa nova leva (F7; RF1)', () => {
+  it('é a primeira frase do pedido: corta no ponto, na interrogação, na exclamação e na quebra de linha, e junta os espaços', () => {
+    for (const sinal of ['.', '?', '!', '\n', '\r\n']) {
+      expect(tituloDaConversa(`monta uma prova${sinal}com dez questões`), JSON.stringify(sinal)).toBe('monta uma prova')
+    }
+    expect(tituloDaConversa('  monta   uma\t prova  ')).toBe('monta uma prova')
+  })
+
+  it('passando de 44 letras, corta em 44 e põe reticências; com 44, fica inteira; a letra acentuada e o emoji contam um', () => {
+    expect(tituloDaConversa('a'.repeat(44))).toBe('a'.repeat(44))
+    expect(tituloDaConversa('a'.repeat(45))).toBe(`${'a'.repeat(44)}…`)
+    expect(tituloDaConversa('p'.repeat(60))).toBe(`${'p'.repeat(44)}…`)
+    expect(tituloDaConversa('é'.repeat(44))).toBe('é'.repeat(44))
+    expect(tituloDaConversa(`${'a'.repeat(43)}🧪🧪`)).toBe(`${'a'.repeat(43)}🧪…`)
+    // O espaço que sobra no corte não fica antes das reticências.
+    expect(tituloDaConversa(`${'a'.repeat(43)} bcd`)).toBe(`${'a'.repeat(43)}…`)
+  })
+
+  it('começo vazio é pulado; sem frase nenhuma, o título padrão', () => {
+    expect(tituloDaConversa('...monta uma prova')).toBe('monta uma prova')
+    expect(tituloDaConversa('?\nplano de aula')).toBe('plano de aula')
+    for (const texto of ['...', '?!', '. . .']) expect(tituloDaConversa(texto), texto).toBe(TITULO_PADRAO_DA_CONVERSA)
+    expect(TITULO_PADRAO_DA_CONVERSA).toBe('Conversa com o Assistente')
   })
 })
 

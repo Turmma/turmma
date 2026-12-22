@@ -1,18 +1,19 @@
-import { DomainException, proporFerramenta, type Database } from '@educa/core'
+import { currentContext, DomainException, METRICS, proporFerramenta, requireEscolaId, ROTULO_ESCOLA, type Database, type Meter } from '@educa/core'
 import {
   ErrorCode,
   conteudoDaMensagemDoAgenteSchema,
   conteudoDaMensagemDoUsuarioSchema,
   conversaDoAssistenteResponseSchema,
+  tituloDaConversa,
   type ConversaDoAssistenteQuery,
   type MensagemAoAssistenteRequest,
   type ConversaDoAssistenteResponse,
-  type ExecucaoAceitaResponse,
+  type MensagemAceitaResponse,
 } from '@educa/shared'
 import { ExecucaoDaSessaoRepository } from '../ia/execucao.repository.js'
 import type { ExecucaoScheduler } from '../ia/execucao.scheduler.js'
 import type { TrechoSearch } from '../material/trecho-search.js'
-import { ConversaRepository, type MensagemGravada } from './conversa.repository.js'
+import { ConversaRepository, type ConversaPropria, type MensagemGravada } from './conversa.repository.js'
 import type { IaRequestRateLimit } from './ai-request-rate-limit.js'
 import { TurmaDoProfessorRepository } from './turma-do-professor.repository.js'
 
@@ -26,11 +27,24 @@ function paraATela(mensagem: MensagemGravada): unknown {
 }
 
 /**
+ * A conversa que o pedido indica, se dá para continuá-la. Dono e apagada antes do ano: a conversa alheia, de qualquer ano,
+ * responde como a que não existe (regra 10, item 6). Sem ano em curso, nenhuma conversa é do ano em curso.
+ */
+async function exigirDoAnoEmCurso(conversas: ConversaRepository, conversaId: string, opcoes?: { travando: boolean }): Promise<ConversaPropria> {
+  const conversa = await conversas.propria(conversaId, opcoes)
+  if (conversa === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+  if (conversa.anoLetivoId !== currentContext()?.anoLetivoId) throw new DomainException(ErrorCode.CONVERSA_DE_ANO_ENCERRADO)
+  return conversa
+}
+
+/**
  * A conversa do professor com o Assistente de ensino (MVP, A2; D18).
  *
  * - **Só o próprio professor a lê** (regra 70, item 8): escola, ano e dono vêm da sessão, e não há leitura por outra pessoa.
- * - **O envio grava a mensagem dele e a execução na mesma transação**, responde `202` e roda depois. A mesma
- *   `chaveEnvio` devolve a mesma execução, com uma mensagem e uma resposta (D49).
+ * - **Sem `conversaId`, o pedido abre uma conversa** com o título tirado do próprio texto, sem modelo; com ele, continua
+ *   só a própria, do ano em curso (F7; RF1, RF4).
+ * - **O envio grava a mensagem dele, a execução e a conversa nova na mesma transação**, responde `202` e roda depois. A
+ *   mesma `chaveEnvio` devolve a mesma execução e a mesma conversa, com uma mensagem e uma resposta (D49).
  * - **O Assistente responde com texto, ou com a proposta de ferramenta**: a pergunta "quer abrir a ferramenta?". A
  *   proposta **não gera nada**: gerar é outro pedido, `POST /v1/ferramentas/:ferramenta/gerar`, depois de o professor
  *   escolher. A turma e a disciplina da proposta são as da mensagem dele, nunca do modelo.
@@ -43,24 +57,43 @@ function paraATela(mensagem: MensagemGravada): unknown {
  *   nem log (regra 20, item 9).
  */
 export class AssistenteService {
+  readonly #reabertas: ReturnType<Meter['createCounter']>
+
   constructor(
     private readonly banco: Database,
     private readonly agendador: ExecucaoScheduler,
     private readonly limite: IaRequestRateLimit,
     private readonly trechos: TrechoSearch,
-  ) {}
-
-  /** `GET /v1/assistente/conversa`: uma página da conversa em uso do professor (a mais recente não apagada), da mais antiga para a mais nova, e o `anterior` quando há mais para trás. */
-  async conversa({ antes, limite }: ConversaDoAssistenteQuery): Promise<ConversaDoAssistenteResponse> {
-    const linhas = await new ConversaRepository(this.banco).anteriores(antes?.toLowerCase(), limite + 1)
-    const pagina = linhas.slice(0, limite)
-    const anterior = linhas.length > limite ? pagina.at(-1)?.id : undefined
-    return conversaDoAssistenteResponseSchema.parse({ mensagens: pagina.reverse().map(paraATela), ...(anterior === undefined ? {} : { anterior }) })
+    medidor: Meter,
+  ) {
+    this.#reabertas = medidor.createCounter(METRICS.assistenteConversaReaberta, { description: 'Envios em conversa do Assistente cuja última mensagem é de outro dia, por escola' })
   }
 
-  /** `POST /v1/assistente/mensagens`: grava a pergunta e a execução, e responde o id dela. */
-  async send(pedido: MensagemAoAssistenteRequest): Promise<ExecucaoAceitaResponse> {
+  /** `GET /v1/assistente/conversa`: uma página da conversa em uso do professor (a mais recente não apagada), da mais antiga para a mais nova, o id dela e o `anterior` quando há mais para trás. */
+  async conversa({ antes, limite }: ConversaDoAssistenteQuery): Promise<ConversaDoAssistenteResponse> {
+    const conversas = new ConversaRepository(this.banco)
+    // O id é lido uma vez só: a lista e o `conversaId` são da mesma conversa, mesmo com outra nascendo no meio.
+    const conversaId = await conversas.conversaEmUso()
+    const linhas = conversaId === undefined ? [] : await conversas.anteriores(conversaId, antes?.toLowerCase(), limite + 1)
+    const pagina = linhas.slice(0, limite)
+    const anterior = linhas.length > limite ? pagina.at(-1)?.id : undefined
+    return conversaDoAssistenteResponseSchema.parse({ ...(conversaId === undefined ? {} : { conversaId }), mensagens: pagina.reverse().map(paraATela), ...(anterior === undefined ? {} : { anterior }) })
+  }
+
+  /** A conversa em que a pergunta desta chave está gravada, para o reenvio. Sem pergunta, ou com a conversa apagada, `NAO_ENCONTRADO`. */
+  async #conversaDaChave(chaveEnvio: string): Promise<string> {
+    const conversas = new ConversaRepository(this.banco)
+    const pergunta = await conversas.perguntaDaChave(chaveEnvio)
+    if (pergunta === undefined || (await conversas.propria(pergunta.threadId)) === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+    return pergunta.threadId
+  }
+
+  /** `POST /v1/assistente/mensagens`: grava a pergunta e a execução, na conversa indicada ou numa nova, e responde os dois ids. */
+  async send(pedido: MensagemAoAssistenteRequest): Promise<MensagemAceitaResponse> {
     await this.limite.count()
+    const indicada = pedido.conversaId?.toLowerCase()
+    // A conversa antes da turma: sem ano em curso, o pedido que a indica diz por que não continua (Tech Spec §5.1).
+    if (indicada !== undefined) await exigirDoAnoEmCurso(new ConversaRepository(this.banco), indicada)
     const turmaId = pedido.turmaId.toLowerCase()
     const disciplinaId = pedido.disciplinaId.toLowerCase()
     // A turma e a disciplina de outra pessoa, de outra escola ou inexistentes respondem igual (regra 10, item 6).
@@ -71,16 +104,28 @@ export class AssistenteService {
     // Antes do `202`: sem material da série, o chat não responde e nada é gravado nem gasto (RF8). A conversa em si não gera artefato, mas a resposta cita o material da escola.
     if (!reenvio && !(await this.trechos.existeMaterialDaSerie({ serieId: daTurma.serieId, disciplinaId }))) throw new DomainException(ErrorCode.SEM_MATERIAL_DA_SERIE)
 
-    return this.agendador.agendar({
+    // Só o envio que gravou preenche: o reenvio da chave não roda o `aoGravar`.
+    let gravadaEm: string | undefined
+    let reaberta = false
+    const { execucaoId } = await this.agendador.agendar({
       comando: 'propor_ferramenta',
       chaveEnvio: pedido.chaveEnvio,
       // A marca de "só conversar" é de lista fechada, e fica com a execução; o texto da professora, só na conversa.
       entradaDaExecucao: { tarefa: 'propor_ferramenta', ...(pedido.resposta === undefined ? {} : { resposta: pedido.resposta }) },
       // A mensagem de quem pediu fica na requisição, na mesma transação do `pendente`: a execução a relê pelo id.
       aoGravar: async (tx, execucaoId) => {
-        const conversa = new ConversaRepository(tx)
-        await conversa.saveDoUsuario(await conversa.garantirThread(), execucaoId, { texto: pedido.texto, turmaId, disciplinaId })
+        const conversas = new ConversaRepository(tx)
+        if (indicada === undefined) gravadaEm = await conversas.create(tituloDaConversa(pedido.texto))
+        else {
+          // De novo, e com a linha presa até o fim da transação: a conversa pode ter sido apagada depois da primeira conferência.
+          reaberta = (await exigirDoAnoEmCurso(conversas, indicada, { travando: true })).reaberta
+          gravadaEm = indicada
+        }
+        await conversas.saveDoUsuario(gravadaEm, execucaoId, { texto: pedido.texto, turmaId, disciplinaId })
       },
     })
+    // Depois da transação: o envio desfeito não conta.
+    if (reaberta) this.#reabertas.add(1, { [ROTULO_ESCOLA]: requireEscolaId() })
+    return { execucaoId, conversaId: gravadaEm ?? (await this.#conversaDaChave(pedido.chaveEnvio)) }
   }
 }

@@ -1,20 +1,11 @@
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { blocoDoRunbook } from './bloco-do-runbook.js'
 import { SessaoFixtures } from './sessao.fixture.js'
 
 /**
  * Voltar o código depois da 9.0 de agentes (Tech Spec §7c, "Migration e volta"): roda o bloco de SQL que a pessoa de plantão copia do `docs/runbook.md`, "Voltar o código depois da agentes 9.0". O código de antes da 8.0
  * conta como "sem resposta" só os `PASSAGEIROS`, e a lista diz **em que escola** a volta além da 9.0 esconderia a pergunta do Tutor cortada no limite. Só ids e contagens. Tudo sintético.
  */
-
-/** O bloco de SQL do runbook que abre com o marcador, que existe **uma vez só**: o que se copia é o que está provado. */
-function blocoDoRunbook(marcador: string): string {
-  const runbook = readFileSync(fileURLToPath(new URL('../../../docs/runbook.md', import.meta.url)), 'utf8')
-  const achados = [...runbook.matchAll(new RegExp('```sql\\n-- ' + marcador + '[^\\n]*\\n([\\s\\S]*?)```', 'gu'))]
-  if (achados.length !== 1) throw new Error(`o runbook deveria ter o bloco "${marcador}" uma vez, e tem ${String(achados.length)}`)
-  return achados[0]?.[1] ?? ''
-}
 
 interface ItemDaLista extends Record<string, unknown> {
   escola_id: string

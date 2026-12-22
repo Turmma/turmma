@@ -72,7 +72,11 @@ export type RespostaAProposta = (typeof RESPOSTAS_A_PROPOSTA)[number]
 
 /**
  * Corpo de `POST /v1/assistente/mensagens`: o texto, a turma e a disciplina sobre as quais o professor está falando (com
- * vínculo confirmado dele; a de outra pessoa responde como inexistente) e a chave do envio. Responde 202 com a execução.
+ * vínculo confirmado dele; a de outra pessoa responde como inexistente) e a chave do envio. Responde 202 com a execução e
+ * a conversa (`mensagemAceitaResponseSchema`).
+ *
+ * `conversaId` continua uma conversa do professor, do ano em curso; sem ele, o pedido abre uma conversa nova, com o título
+ * de `tituloDaConversa` (F7; RF1).
  *
  * `resposta: 'so_conversar'` é opcional, e vai quando o professor escolheu "só conversar" na proposta de ferramenta: o
  * `texto` é a fala dele como a tela a mostra, e a resposta do Assistente é sempre texto, sobre o último pedido dele. Sem
@@ -84,8 +88,33 @@ export const mensagemAoAssistenteRequestSchema = z.strictObject({
   disciplinaId: z.uuid(),
   chaveEnvio: idempotencyKeySchema,
   resposta: z.enum(RESPOSTAS_A_PROPOSTA).optional(),
+  conversaId: z.uuid().optional(),
 })
 export type MensagemAoAssistenteRequest = z.infer<typeof mensagemAoAssistenteRequestSchema>
+
+/** O `202` de `POST /v1/assistente/mensagens`: a execução e a conversa em que a pergunta da chave de envio está gravada. */
+export const mensagemAceitaResponseSchema = z.strictObject({ execucaoId: z.uuid(), conversaId: z.uuid() })
+export type MensagemAceitaResponse = z.infer<typeof mensagemAceitaResponseSchema>
+
+/** O título da conversa sem frase de onde tirar um. É também o padrão da coluna `thread_agente.titulo`. */
+export const TITULO_PADRAO_DA_CONVERSA = 'Conversa com o Assistente'
+const TAMANHO_DO_TITULO_DERIVADO = 44
+
+/**
+ * O título de uma conversa nova: **um pedaço do que o professor escreveu**, nunca texto de modelo. É a primeira frase não
+ * vazia, até `.`, `?`, `!` ou quebra de linha, com os espaços juntados e cortada em 44 letras, com reticências. Sem
+ * frase nenhuma ("..." ou "?!"), o título padrão.
+ */
+export function tituloDaConversa(texto: string): string {
+  const frase = texto
+    .split(/[.?!\r\n]/u)
+    .map((parte) => parte.replace(/\s+/gu, ' ').trim())
+    .find((parte) => parte !== '')
+  if (frase === undefined) return TITULO_PADRAO_DA_CONVERSA
+  // Por ponto de código, como o `char_length` do check do título: a letra acentuada e o emoji não são partidos.
+  const letras = [...frase]
+  return letras.length <= TAMANHO_DO_TITULO_DERIVADO ? frase : `${letras.slice(0, TAMANHO_DO_TITULO_DERIVADO).join('').trimEnd()}…`
+}
 
 export const AUTORES_DE_MENSAGEM_DE_AGENTE = ['usuario', 'agente'] as const
 export type AutorDeMensagemDeAgente = (typeof AUTORES_DE_MENSAGEM_DE_AGENTE)[number]
@@ -94,8 +123,8 @@ export type AutorDeMensagemDeAgente = (typeof AUTORES_DE_MENSAGEM_DE_AGENTE)[num
 const TAMANHO_MAXIMO_DO_TITULO_DE_ARTEFATO = 160
 
 /**
- * A linha do que um cartão da conversa gerou (F7). Esta versão **lê e não grava** (o check do banco ainda a recusa), e a
- * devolve como texto do Assistente, para o código desta versão aguentar o que a seguinte gravar.
+ * A linha do que um cartão da conversa gerou (F7). O check do banco já a aceita, e esta versão **lê e não grava**: devolve-a
+ * como texto do Assistente, para o código desta versão aguentar o que a seguinte gravar.
  */
 const artefatoGeradoSchema = z
   .strictObject({ tipo: z.literal('artefato_gerado'), artefatoId: z.uuid(), ferramenta: z.enum([...FERRAMENTAS_GERADORAS, 'rubrica']), titulo: z.string().min(1).max(TAMANHO_MAXIMO_DO_TITULO_DE_ARTEFATO) })
@@ -155,10 +184,12 @@ export const conversaDoAssistenteQuerySchema = z.strictObject(camposDaConsultaDe
 export type ConversaDoAssistenteQuery = z.infer<typeof conversaDoAssistenteQuerySchema>
 
 /**
- * Resposta de `GET /v1/assistente/conversa`: as mensagens da thread do professor no ano em curso, da mais antiga para a
- * mais nova, e `anterior` (o id a mandar em `?antes=`) quando há mais para trás. Thread que ainda não existe é lista vazia.
+ * Resposta de `GET /v1/assistente/conversa`: as mensagens da conversa em uso do professor no ano em curso, da mais antiga
+ * para a mais nova, o `conversaId` dela e `anterior` (o id a mandar em `?antes=`) quando há mais para trás. Sem conversa,
+ * a lista é vazia e não há `conversaId`.
  */
 export const conversaDoAssistenteResponseSchema = z.strictObject({
+  conversaId: z.uuid().optional(),
   mensagens: z.array(mensagemDaConversaSchema).max(MAXIMO_DE_MENSAGENS_POR_PAGINA),
   anterior: z.uuid().optional(),
 })

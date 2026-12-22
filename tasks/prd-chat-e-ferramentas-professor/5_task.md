@@ -17,6 +17,7 @@ cartão de uma nunca aparecem em outra.
 - `.claude/rules/50`; `docs/interface.md` 1.1 e 11.5
 - Código: `memoria-do-professor.ts`, `Conversa.tsx`, `Home.tsx`, `CaixaDoAssistente.tsx`, `api/tab-store.ts`,
   `api/ciclo-de-execucao.ts`
+- **Da 2.0:** o `conversaId` do `202` guardado com a `chaveEnvio` e o lido do `GET /assistente/conversa` são provisórios (`techspec.md` §9, "Até a 5.0"): saem, trocados pelo endereço
 - A geração (`CICLO_DA_FERRAMENTA`) e o `conversaId` no gerar são da 14.0. A API não muda aqui: corre ao lado da 3.0 e da 4.0
 
 ## Subtarefas
@@ -59,6 +60,10 @@ cartão de uma nunca aparecem em outra.
 |202 depois de sair|e2e|não navega; o pedido passa à conversa nascida|"Voltar ao pedido" some||
 |Segundo pedido antes do 202|unidade|o primeiro não toma o lugar|duas chaves, 202 invertidos||
 |Falha antes do 202|unidade|"Tentar de novo", pedido à vista|mesma `chaveEnvio`||
+|Falha depois do 202|unidade|"Tentar de novo" continua na conversa do `202`|chave nova, mesma `conversaId`; nenhuma conversa a mais||
+|Pedido do Início recusado antes do `202` (da 2.0, `frontend-reviewer`)|unidade|há caminho de volta à conversa anterior, sem novo pedido nem recarga|a anterior escondida pelo pedido recusado||
+|Pedido com a conversa carregando ou em erro (da 2.0, `revisor-geral` e `frontend-reviewer`)|unidade|a caixa não abre outra conversa em silêncio|`GET` preso; `GET` com erro||
+|`CONVERSA_DE_ANO_ENCERRADO` (da 2.0, `frontend-reviewer`)|unidade|a frase "comece uma nova" vem com a ação de começar|envio em conversa de ano encerrado||
 |Cartão aberto em Início|e2e|fica em `/conversa` e gera|corpo sem `conversaId`||
 |`/conversa` sem nada|e2e|vai a Início, foco na caixa|recarregar; "Cancelar"||
 |"Voltar ao pedido"|unidade|só com pedido ou cartão|sem os dois, nenhum link||

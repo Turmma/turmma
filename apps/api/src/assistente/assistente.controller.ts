@@ -5,7 +5,7 @@ import {
   type ConversaDoAssistenteQuery,
   type MensagemAoAssistenteRequest,
   type ConversaDoAssistenteResponse,
-  type ExecucaoAceitaResponse,
+  type MensagemAceitaResponse,
 } from '@educa/shared'
 import { Body, Controller, Get, Header, HttpCode, HttpStatus, Post, Query } from '@nestjs/common'
 import { AssistenteService } from './assistente.service.js'
@@ -30,7 +30,7 @@ export class AssistenteController {
   @Post('mensagens')
   @RequirePermissao('assistente', 'enviar_mensagem')
   @HttpCode(HttpStatus.ACCEPTED)
-  send(@Body(new ZodValidationPipe(mensagemAoAssistenteRequestSchema)) pedido: MensagemAoAssistenteRequest): Promise<ExecucaoAceitaResponse> {
+  send(@Body(new ZodValidationPipe(mensagemAoAssistenteRequestSchema)) pedido: MensagemAoAssistenteRequest): Promise<MensagemAceitaResponse> {
     return this.assistente.send(pedido)
   }
 }
