@@ -1,9 +1,9 @@
 # Estado da execução — chat-e-ferramentas-professor
 
 ## Agora
-- **Espero:** o `Arquiteto`, reiniciado no checkout da linha 2, com a triagem da `DIVERGÊNCIA` (desenho) do `Implementador 2` na 2.0: techspec §4, §5.1 e §7c contra a ordem do `tasks.md` (2.0 antes da 5.0), detalhe em `.processo/divergencias/2_task.md` do checkout da linha 2. A 2.0 (1ª tentativa, porte grande) está parada sem nada alterado. Esteira da `develop` 51165891306 rodando sobre o pouso. Linha 3 ociosa.
-- **Devo ainda:** com a triagem, `PEDIDO de retomada` ao `Implementador 2` (ou parada, se vier `BLOQUEIO`); a 9.0, o lote retido 2 do `Arquiteto` (pedir quando a 7.0 começar). Segue sem corte em duas specs (Joaquim, 11:16).
-- **Base:** `spec/chat-e-ferramentas-professor` em `8fe3c892` (regras 30 e 70; antes, `127e058b`, merge da `develop` com P1 + P3 + RF8 pousadas, `436fc721`)
+- **Espero:** linha 2, o `RELATÓRIO` do `Implementador 2` com a 2.0 (retomada depois da triagem; 1ª tentativa, porte grande, desde 22/12 ~18:10). Linha 3 ociosa: o resto espera a 2.0. Esteira da `develop` 51165891306 rodando sobre o pouso.
+- **Devo ainda:** a 9.0, o lote retido 2 do `Arquiteto` (pedir quando a 7.0 começar). Segue sem corte em duas specs (Joaquim, 11:16).
+- **Base:** `spec/chat-e-ferramentas-professor` em `45fd58ef` (regras 30 e 70 em `8fe3c892`; antes, `127e058b`, merge da `develop` com P1 + P3 + RF8 pousadas, `436fc721`)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -39,3 +39,4 @@
 ## O que falhou
 
 ## O que decidi sem perguntar
+- 22/12 ~18:10, 2.0: a `DIVERGÊNCIA` (desenho) do `Implementador 2` foi triada pelo `Arquiteto` como saída A, detalhe que a spec não previu, sem mudar o desenho, o PRD nem os critérios. A 2.0 leva o mínimo da web, provisório até a 5.0 (`.processo/divergencias/2_task-resposta.md`, linha 2). As edições em techspec §4, §7c e §9, cenarios §1, tasks.md, 2_task.md (2.9, com `frontend-reviewer` a mais), 5_task.md e 14_task.md vão no commit da tarefa. A §7c foi corrigida: a aba aberta antes do deploy recusa o 202 novo e mostra falha até recarregar; não cria uma conversa por envio.
