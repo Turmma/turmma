@@ -1,13 +1,14 @@
 # Estado da execução — chat-e-ferramentas-professor
 
 ## Agora
-- **Espero:** linha 3, o `RELATÓRIO` do `Implementador 3` com a correção `2026-12-22-mutacoes-alternativas` (ESCALADA da Mesa 3: test-engineer reprovou r1 e r2, os outros três aprovaram; a ordem r2 não foi ao Implementador 3, que espera. Diagnóstico do `Arquiteto` (`.processo/ordens/diagnostico-2026-12-22-mutacoes-alternativas.md`, com patch e 24 blocos; causa: a tira compara lista achatada de textos, sem o lugar de cada item; não é desenho) substitui a r2. `Implementador 3` reiniciado e retomado às ~14:2x para aplicar, rodar o portão e pedir a rodada 3). Fora da spec, no andar "Correção sem resposta do Tutor": a correção RF8 conferida em `ebf66d35` (árvore limpa, push, `develop` parada em `822d6460`); espero a esteira 51123212249 para abrir a parada de pouso (P1 + P3 + RF8). Linha 2 ociosa. P1 (`0b27ae05`) e P3 (`7c9e9db2`) conferidas, ainda fora da `develop`.
-- **Devo ainda:** a 2.0 (linha 2) espera a P3 pousada na `develop` e trazida à spec (pouso é parada); a 8.0, a correção da linha 3 encontrada; a 9.0, o lote retido 2 do `Arquiteto` (pedir quando a 7.0 começar). No andar da P1, com a correção do RF8 conferida e a esteira verde: parada de pouso (P1 + P3 + RF8) ao Joaquim. Segue sem corte em duas specs (Joaquim, 11:16).
-- **Base:** `spec/chat-e-ferramentas-professor` em `3f446893` (1.0 encontrada; esteira 51102746722 verde)
+- **Espero:** linha 3, o `RELATÓRIO` do `Implementador 3` com a 8.0 (1ª tentativa, porte pequeno, desde 22/12 ~14:45). Fora da spec, no andar "Correção sem resposta do Tutor": a correção RF8 conferida em `ebf66d35` (árvore limpa, push, `develop` parada em `822d6460`); espero a esteira 51123212249 para abrir a parada de pouso (P1 + P3 + RF8). Linha 2 ociosa. P1 (`0b27ae05`) e P3 (`7c9e9db2`) conferidas, ainda fora da `develop`.
+- **Devo ainda:** a 2.0 (linha 2) espera a P3 pousada na `develop` e trazida à spec (pouso é parada); a 9.0, o lote retido 2 do `Arquiteto` (pedir quando a 7.0 começar). No andar da P1, com a correção do RF8 conferida e a esteira verde: parada de pouso (P1 + P3 + RF8) ao Joaquim. Segue sem corte em duas specs (Joaquim, 11:16).
+- **Base:** `spec/chat-e-ferramentas-professor` em `0d3a07f0` (correção `mutacoes-alternativas` encontrada, `eb617b53`; esteira 51127675305 rodando)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
 |---|---|---|---|---|
+| correção `2026-12-22-mutacoes-alternativas` | `eb617b53` | Sonnet 5.6 | 3 (test-engineer reprovou r1 e r2; ESCALADA e diagnóstico do Arquiteto) | linha 3; TODO.md com dono Orquestrador: JSDoc no --alternativas e nome de caso com ${…} lido como regex pelo -t |
 | 1.0 | `afe75945` | Sonnet 5.6 | 1 (test-engineer e revisor-geral, 2) | linha 2; encontro passou depois do modo jogo; o Implementador 2 parou despachante e workers do compose de teste 2 deixados pelo andar antigo `educaia--specagentes--l2` |
 
 ## Esperando o Joaquim
