@@ -38,12 +38,20 @@ O que trava o projeto e não se resolve programando. Vários têm prazo externo.
       recusa todo pedido sobre o material do professor que traz palavra de nota ou de correção (10/10, já antes da 3.0): é o
       professor que mais vai esbarrar nisso ("dá uma nota de 0 a 10 pro meu enunciado"). Detalhe em
       `docs/aia/ouro-retido/RETIDOS.json` e `onda-0.md` §2.3
-- [ ] **Correção de processo antes da primeira tarefa da F7 que toque `propor-ferramenta.ts`: opção `--alternativas <documento>` em
+- [x] (correção 2026-12-22-mutacoes-alternativas) **Correção de processo antes da primeira tarefa da F7 que toque `propor-ferramenta.ts`: opção `--alternativas <documento>` em
       `tools/processo/mutacoes.ts`** (retro da F6f, M1, aprovada pelo Joaquim em 16/12/2026). Para cada expressão regular e cada lista de palavras
       (`as const` de textos) que o diff tocou, lista as alternativas de nível de topo e as palavras que nenhum bloco ` ```mutacao ` tira. Só informa,
       como o `--faltando`, com teste em `mutacoes.test.ts`; depois, o item da guarda por lista em `executar-task` ("Essa conferência vale antes de cada
       rodada") passa a citá-la no lugar da sonda à mão. Motivo: sete reprovações do `test-engineer` na F6f por alternativa sem caso
       (`tasks/prd-assistente-e-papel-na-discursiva/retro.md`, causa 1) (dono: Orquestrador)
+- [ ] (correção 2026-12-22-mutacoes-alternativas) `--alternativas`: `nomeDeclarado` (`tools/processo/alternativas.ts`) não trata a propriedade de classe
+      (`class K { static P = /a|b/ }` sai como `(solta)` no relatório; só o nome, a contagem não muda). Sem uso desse formato hoje (dono: Orquestrador)
+- [ ] (correção 2026-12-22-mutacoes-alternativas, test-engineer e revisor-geral, 3ª) `--alternativas`: o comentário `/** … */` conta como mudança, ao contrário
+      do cabeçalho de `tools/processo/alternativas.ts`, porque `no.getChildren()` devolve os nós de JSDoc. Erra para o lado seguro (lista a mais). Pular os nós
+      de JSDoc, com um caso, ou corrigir a frase (dono: Orquestrador)
+- [ ] (correção 2026-12-22-mutacoes-alternativas) `tools/processo/mutacoes.ts`: o nome do caso do bloco vai ao `-t` do vitest como expressão regular. Um nome
+      com `${…}` não casa com caso nenhum, todos ficam pulados e a mutação sai como "continuou verde". Erra para o lado seguro; hoje o bloco cita um trecho do
+      nome sem esses caracteres. Escapar o nome antes do `-t` (dono: Orquestrador)
 - [ ] (correção d55-recusa-rubrica, 3ª rodada) **Rubrica de redação e discursiva na entrada da D55** (`propor-ferramenta.ts`): a regra por vocabulário não
       separa o enunciado entre aspas do texto de aluno; o resto aceito está em `tasks/correcoes/2026-11-23-d55-recusa-rubrica.md` ("Resto aceito"), e o desenho
       que separa (a rubrica vira cartão da ferramenta, enunciado em campo próprio) entra como requisito no PRD da F7 mínima. Pendentes menores da correção:
