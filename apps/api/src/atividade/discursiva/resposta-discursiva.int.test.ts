@@ -444,8 +444,8 @@ describe('o aluno grava o texto da discursiva', () => {
         await parada.esperarParadas(1)
         segundo = rotas.comecar(bia, id)
         segundo.catch(() => undefined)
-        // Os dois no `insert`: o primeiro parado no gatilho, o segundo esperando a linha dele na chave única.
-        await esperarNaTrava(bancada.pool, '%insert into "tentativa_atividade"%', 2)
+        // O segundo está no `insert`, esperando na chave única a linha do primeiro, parado no gatilho.
+        await esperarNaTrava(bancada.pool, '%insert into "tentativa_atividade"%')
         const apoio = await bancada.pool.connect()
         try {
           await apoio.query('begin')

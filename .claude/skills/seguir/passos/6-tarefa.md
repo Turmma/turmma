@@ -6,11 +6,11 @@ do Maestri:
 
 | Terminal | Comando (`--command`) |
 |---|---|
-| Implementador | `claude --dangerously-skip-permissions --agent implementador --model sonnet --effort high` |
+| Implementador | `claude --dangerously-skip-permissions --agent implementador --model claude-sonnet-5-6 --effort high` |
 | Mesa | `claude --dangerously-skip-permissions --agent mesa-de-revisao --effort high` |
 
 1. **Quadro.** `(cd <andar> && node tools/processo/linhas.ts)` mostra cada linha, o que **parte
-   agora** e se cabe abrir outra. Abra a que ele pedir (abaixo; na primeira tarefa, a 1) e rode de
+   agora** e se cabe abrir outra. Abra a que ele pedir (abaixo; na 1ª tarefa, a 1) e rode de
    novo. "NENHUMA TAREFA LIBERADA": pare e reporte. Sem nada a partir, encerre o turno: o relatório
    de quem corre o acorda.
 

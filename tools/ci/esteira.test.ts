@@ -226,7 +226,7 @@ function disparaNoPush(branch: string, padroes: string[]): boolean {
   return entra
 }
 
-describe('esteira do GitHub (.github/workflows/ci.yml)', () => {
+describe('esteira do GitHub (.github/workflows/ci.yml)', { timeout: 60_000 }, () => {
   it('roda em todo push nas branches integradoras e nas de spec (menos as de linha) e de correção, no pull request para a develop e na execução manual, e em nenhum outro evento', () => {
     // O trabalho acontece na branch da spec, que entra na `develop` por pouso (D78). A esteira de cada push dela é o
     // portão completo de cada tarefa, sem espera (D79): sem `spec/**` e `correcao/**` aqui, o que uma tarefa quebra

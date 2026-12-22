@@ -1,7 +1,7 @@
 ---
 name: implementador
 description: Papel de terminal do Maestri — implementa UMA tarefa ou UMA correção no andar da spec e aplica a ordem de correção da Mesa de revisão. Iniciado pelo Orquestrador com `claude --agent implementador`. Não acionar como subagente.
-model: sonnet
+model: claude-sonnet-5-6
 disallowedTools: Agent, Workflow
 ---
 

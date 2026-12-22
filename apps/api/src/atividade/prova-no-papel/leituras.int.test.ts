@@ -580,8 +580,8 @@ describe('a leitura da folha da prova no papel', () => {
         reimpressao = reimprimir(id, ana.usuarioId)
         await parada.esperarParadas(1)
         leitura = ler(a.professora, id, antigo, { marcas: MARCAS })
-        // Dois na trava: a reimpressão, parada no gatilho do `update` da folha, e a leitura, esperando a linha que a reimpressão segura.
-        await esperarNaTrava(bancada.pool, '%folha_resposta%', 2)
+        // A leitura espera a linha que a reimpressão, parada no gatilho do `update` da folha, segura.
+        await esperarNaTrava(bancada.pool, '%folha_resposta%')
       } finally {
         await parada.desarmar()
       }

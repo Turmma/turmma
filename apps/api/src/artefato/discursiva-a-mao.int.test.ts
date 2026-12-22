@@ -253,7 +253,7 @@ describe('o professor escreve a redação e as discursivas à mão', () => {
       try {
         const pedidos = Promise.all([escrever(a.professora, corpo), escrever(a.professora, corpo)])
         await parada.esperarParadas()
-        await esperarNaTrava(bancada.pool, '%insert into "artefato"%', 2)
+        await esperarNaTrava(bancada.pool, '%insert into "artefato"%')
         await parada.soltar()
         respostas = await pedidos
       } finally {

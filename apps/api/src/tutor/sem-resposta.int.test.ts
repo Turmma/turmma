@@ -1,5 +1,5 @@
 import { LLMError, MENSAGEM_DE_ASSUNTO_DELICADO, type LLMErrorCode } from '@educa/core'
-import { ErrorCode, PASSAGEIROS, SEM_RESPOSTA_DO_TUTOR, usoDoTutorResponseSchema, type ChaveDeFuncao } from '@educa/shared'
+import { ErrorCode, PASSAGEIROS, SEM_RESPOSTA_DO_TUTOR, SEM_RESPOSTA_POR_CODIGO, usoDoTutorResponseSchema, type ChaveDeFuncao } from '@educa/shared'
 import { randomUUID } from 'node:crypto'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
@@ -24,12 +24,12 @@ import { SupervisaoDoTutorRepository } from './supervisao.repository.js'
 
 /**
  * A pergunta que o Tutor não respondeu, na lista de uso da professora (reengenharia-continuacao, 9.0; RF5; `techspec.md` §5 "A pergunta sem resposta"; D8, D47;
- * regra 70, itens 4 e 7). `GET /v1/tutor/uso` ganha `semRespostaHoje` por aluno: as perguntas de hoje que terminaram `falhou` num código de `SEM_RESPOSTA_DO_TUTOR`, sem a mensagem
+ * regra 70, itens 4 e 7). `GET /v1/tutor/uso` ganha `semRespostaHoje` por aluno: as perguntas de hoje que terminaram `falhou` num código que `SEM_RESPOSTA_POR_CODIGO` marca `sem_resposta`, sem a mensagem
  * fixa da D36, no recorte (turma, ano e disciplina) das `ultimasTrocas`, **só a contagem**. A pergunta cortada continua fora de `trocasHoje` e do freio.
  *
  * As falhas nascem pelo caminho de verdade: o `POST` do aluno, o job no worker da bancada (`FilaDeIa`) e o provedor que lança o código que o gateway lançaria (`comModelo`);
- * a reentrega interrompida, a avaliação aberta, a função suspensa e o vínculo encerrado pelo que muda entre o `202` e o worker (`segurar`). A lista parametrizada sobre
- * `SEM_RESPOSTA_DO_TUTOR` e as linhas de dia e de ano são gravadas direto, porque o caso é o da leitura e precisa de hora e ano escolhidos.
+ * a reentrega interrompida, a avaliação aberta, a função suspensa e o vínculo encerrado pelo que muda entre o `202` e o worker (`segurar`). As linhas dos casos
+ * sobre `SEM_RESPOSTA_POR_CODIGO`, de dia e de ano são gravadas direto, porque o caso é o da leitura e precisa de código, hora e ano escolhidos.
  */
 
 /** O corpo de uma pergunta cortada, que nenhuma resposta da API pode repetir. */
@@ -225,14 +225,34 @@ describe('o uso do Tutor mostra as perguntas que ele não respondeu hoje (RF5)',
       expect(linhaDe(await usoPara(a.professora, a.turma), aluno)).toMatchObject({ trocasHoje: 0, semRespostaHoje: 1 })
     })
 
-    it('nenhum outro código de erro conta: com a pergunta respondida ao lado, o aluno aparece e a contagem fica em zero', async () => {
+    it('cada código do catálogo, gravado sozinho, soma à contagem só quando o registro (SEM_RESPOSTA_POR_CODIGO) o marca sem_resposta', async () => {
       const aluno = await novoAluno(a)
+      // Relógio fixo, como no bloco "o dia": com o de parede, a meia-noite de Brasília no meio do laço zeraria a contagem.
+      const agora = () => new Date('2026-11-16T13:00:00Z')
+      const contar = () => comoPessoa(a, a.professora, 'professor', async () => (await new SupervisaoDoTutorRepository(bancada.banco, { agora }).semRespostaDeHoje(a.turma, [aluno.usuarioId])).get(aluno.usuarioId) ?? 0)
+      const contados: ErrorCode[] = []
+      let antes = 0
+      for (const codigo of Object.values(ErrorCode)) {
+        await semear(aluno, [codigo], { quando: '2026-11-16T12:00:00Z' })
+        const depois = await contar()
+        if (depois > antes) contados.push(codigo)
+        antes = depois
+      }
+      expect(contados).toEqual(Object.values(ErrorCode).filter((codigo) => SEM_RESPOSTA_POR_CODIGO[codigo] === 'sem_resposta'))
+    })
+
+    it('os códigos nao_conta do registro, todos juntos: com a pergunta respondida ao lado a contagem fica em zero, e o aluno só com eles não aparece', async () => {
+      const aluno = await novoAluno(a)
+      const soComEles = await novoAluno(a)
       await respondida(aluno)
-      const outros = Object.values(ErrorCode).filter((codigo) => !SEM_RESPOSTA_DO_TUTOR.includes(codigo))
-      // O caso tem de valer para S12, a função suspensa e o inexistente, e para todo código que o catálogo tem.
-      expect(outros).toEqual(expect.arrayContaining([ErrorCode.TUTOR_PAUSADO_EM_AVALIACAO, ErrorCode.FUNCAO_SUSPENSA, ErrorCode.NAO_ENCONTRADO]))
-      await semear(aluno, outros)
-      expect(linhaDe(await usoPara(a.professora, a.turma), aluno)).toMatchObject({ trocasHoje: 1, semRespostaHoje: 0 })
+      const foraDaContagem = Object.values(ErrorCode).filter((codigo) => SEM_RESPOSTA_POR_CODIGO[codigo] === 'nao_conta')
+      // S12, a função suspensa e o inexistente estão entre eles.
+      expect(foraDaContagem).toEqual(expect.arrayContaining([ErrorCode.TUTOR_PAUSADO_EM_AVALIACAO, ErrorCode.FUNCAO_SUSPENSA, ErrorCode.NAO_ENCONTRADO]))
+      await semear(aluno, foraDaContagem)
+      await semear(soComEles, foraDaContagem)
+      const uso = await usoPara(a.professora, a.turma)
+      expect(linhaDe(uso, aluno)).toMatchObject({ trocasHoje: 1, semRespostaHoje: 0 })
+      expect(linhaDe(uso, soComEles)).toBeUndefined()
     })
   })
 

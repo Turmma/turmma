@@ -9,7 +9,7 @@ dentro do terminal, reiniciada já apontada para o checkout do andar.
 | Terminal | Papel | Comando (`--command`) |
 |---|---|---|
 | `Arquiteto` | spec, divergência, decisão, retro | `claude --dangerously-skip-permissions --agent arquiteto --effort high` |
-| `Implementador` | uma tarefa ou correção | `claude --dangerously-skip-permissions --agent implementador --model sonnet --effort high` |
+| `Implementador` | uma tarefa ou correção | `claude --dangerously-skip-permissions --agent implementador --model claude-sonnet-5-6 --effort high` |
 | `Mesa` | rodadas de revisão | `claude --dangerously-skip-permissions --agent mesa-de-revisao --effort high` |
 | `Validador` | validação | `claude --dangerously-skip-permissions --agent validador --effort high` |
 | `Arquiteto 2` | a retro, ao lado do PRD da spec seguinte (D86, passo 8) | o do `Arquiteto` |

@@ -14,7 +14,7 @@ nenhum hook dispara. Cada terminal começa **na raiz do checkout** (`pwd` igual 
 | Papel | Comando |
 |---|---|
 | Arquiteto | `claude --dangerously-skip-permissions --agent arquiteto --effort high` |
-| Implementador | `claude --dangerously-skip-permissions --agent implementador --model sonnet --effort high` |
+| Implementador | `claude --dangerously-skip-permissions --agent implementador --model claude-sonnet-5-6 --effort high` |
 | Mesa de revisão | `claude --dangerously-skip-permissions --agent mesa-de-revisao --effort high` |
 | Validador | `claude --dangerously-skip-permissions --agent validador --effort high` |
 

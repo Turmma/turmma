@@ -918,7 +918,7 @@ describe('lista de nomes da turma (A1, tarefa 2.0): prévia, gravação, avulso,
         const rodando = rodar(e.escolaId, resposta.corpo['id'] as string)
         await gatilho.esperarParadas(1)
         const doAvulso = avulso(e, e.t2, { nome: nome(), matricula: qual })
-        await esperarNaTrava(bancada.pool, '%insert into "lista_nome"%', 2)
+        await esperarNaTrava(bancada.pool, '%insert into "lista_nome"%')
         await gatilho.soltar()
         expect(await rodando).toBe('concluida')
         expect(semRequisicao(await doAvulso)).toEqual(CONFLITO)

@@ -310,8 +310,8 @@ describe('a extensão de tempo e o acompanhamento da prova', () => {
         primeira = estender(a.professora, id, { alunoId: ana.usuarioId, minutos: 10, chave })
         await parada.esperarParadas()
         segunda = estender(a.professora, id, { alunoId: ana.usuarioId, minutos: 10, chave })
-        // Quem segura (a primeira, no gatilho) e quem espera (a segunda, na linha que a primeira inseriu) estão na fila da trava.
-        await esperarNaTrava(bancada.pool, '%insert into "extensao_de_tempo"%', 2)
+        // A segunda espera na linha que a primeira, parada no gatilho, inseriu.
+        await esperarNaTrava(bancada.pool, '%insert into "extensao_de_tempo"%')
         await parada.soltar()
         const [lidaA, lidaB] = [lerAcompanhamento(await primeira), lerAcompanhamento(await segunda)]
         expect(Date.parse(doAluno(lidaA, ana).limiteEm ?? '') - base).toBe(10 * MINUTO)

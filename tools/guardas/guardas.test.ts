@@ -947,7 +947,7 @@ describe('guarda desligada por comentário', { timeout: 60_000 }, () => {
   })
 })
 
-describe('tamanho com catraca (RF11, R37)', () => {
+describe('tamanho com catraca (RF11, R37)', { timeout: 60_000 }, () => {
   const regras = new Set<string>(REGRAS_DE_TAMANHO)
   const PRODUCAO = 'apps/api/src/x/x.service.ts'
   const EM_PRODUCAO = [PRODUCAO, 'apps/web/src/x.tsx', 'apps/worker/src/x.ts', 'packages/core/src/x.ts', 'infra/scripts/x.ts', 'tools/x.ts']

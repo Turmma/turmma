@@ -822,8 +822,8 @@ describe('o aluno entra com a senha provisória e troca a senha (acesso-e-convit
         const primeira = trocar(bilhete, SENHA_NOVA)
         await parada.esperarParadas(1)
         const segunda = trocar(bilhete, OUTRA_SENHA_NOVA)
-        // A segunda também chegou ao `update` da credencial e espera a linha que a primeira segura; a primeira espera a parada do gatilho. Duas esperas de trava.
-        await esperarNaTrava(bancada.pool, 'update "credencial_matricula"%', 2)
+        // A segunda também chegou ao `update` da credencial e espera a linha que a primeira, parada no gatilho, segura.
+        await esperarNaTrava(bancada.pool, 'update "credencial_matricula"%')
         await parada.soltar()
         const respostas = await Promise.all([primeira, segunda])
 

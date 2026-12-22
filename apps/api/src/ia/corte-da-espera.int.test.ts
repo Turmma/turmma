@@ -345,7 +345,7 @@ describe('o corte da espera de 20 s (adaptador falso)', () => {
         await parada.esperarParadas(1)
         // O `GET` lê a linha ainda `pendente` e vai ao `update`, que espera a trava do corte do processador: a barreira fica entre a leitura e o `update`.
         leitura = get(a.aluno, id)
-        await esperarNaTrava(bancada.pool, '%update "execucao_agente" set "estado"%', 2)
+        await esperarNaTrava(bancada.pool, '%update "execucao_agente" set "estado"%')
         await parada.soltar()
         await entrega
       } finally {
@@ -373,7 +373,7 @@ describe('o corte da espera de 20 s (adaptador falso)', () => {
         await parada.esperarParadas(1)
         // O processador chega com a linha já cortada pelo `GET` (e ainda não confirmada): o `update` dele espera a trava e, ao soltar, acha `falhou`.
         entrega = fila.entregarDeNovo(id, a.escolaId)
-        await esperarNaTrava(bancada.pool, '%update "execucao_agente" set "estado"%', 2)
+        await esperarNaTrava(bancada.pool, '%update "execucao_agente" set "estado"%')
         await parada.soltar()
         await Promise.all([leitura, entrega])
       } finally {

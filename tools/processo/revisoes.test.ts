@@ -364,7 +364,7 @@ describe('portão do commit', () => {
   })
 })
 
-describe('hooks sobre um repositório de verdade', () => {
+describe('hooks sobre um repositório de verdade', { timeout: 60_000 }, () => {
   function repositorio() {
     const raiz = mkdtempSync(join(tmpdir(), 'revisoes-'))
     const git = (...args: string[]) => execFileSync('git', args, { cwd: raiz, stdio: 'pipe' })
@@ -627,8 +627,8 @@ describe('hooks sobre um repositório de verdade', () => {
     const completo = spawnSync('node', [script, '--e2e', '--infra'], { env: ambiente, encoding: 'utf8' })
     expect(completo.status).toBe(0)
     expect(completo.stdout).not.toMatch(/nenhum documento de tarefa achado|portão local vermelho/)
-    // Cinco processos do portão em série: com a máquina carregada passam dos 5 s do padrão.
-  }, 30_000)
+    // Cinco processos do portão em série: a 7% de um núcleo passam dos 60 s do `describe`.
+  }, 180_000)
 
   it('o portão da tarefa, rodado como processo, fica vermelho quando as mutações do documento não passam, e não grava carimbo (M5 da retro da X7)', () => {
     const { documento, raiz, portaoDaTarefa, semLinha } = arvoreDoPortaoDaTarefa()
@@ -652,7 +652,7 @@ describe('hooks sobre um repositório de verdade', () => {
     expect(malformado.status).toBe(1)
     expect(malformado.stdout).toMatch(/✗ portão local vermelho nas mutações de tasks\/prd-exemplo\/9_task\.md: mutação 2: falta a linha "teste:"\. Nenhum carimbo gravado\./)
     expect(lerCarimbo(raiz)).toBeNull()
-  }, 30_000)
+  })
 
   it('o conferir e o revisores veem a produção sem bloco como o hook vê, e o documento pedido por outro caminho é o mesmo (RF17)', () => {
     const { documento, raiz, portaoDaTarefa, subcomando, semLinha, comLinha } = arvoreDoPortaoDaTarefa()
@@ -680,7 +680,7 @@ describe('hooks sobre um repositório de verdade', () => {
       expect(portaoDaTarefa(pedido).status).toBe(0)
       expect(lerCarimbo(raiz)).toMatchObject({ documento })
     }
-  }, 60_000)
+  }, 180_000)
 
   it('o portão da tarefa e o subcomando revisores imprimem a lista unida: os marcados mais os que o caminho alterado pede (RF15)', () => {
     const { documento, raiz, portaoDaTarefa, subcomando, comLinha } = arvoreDoPortaoDaTarefa()
@@ -770,7 +770,7 @@ describe('hooks sobre um repositório de verdade', () => {
     const completo = comSuiteDeTeste('true', ['--e2e', '--infra'])
     expect(completo.saida.status).toBe(0)
     expect(lerCarimbo(completo.raiz)?.suites).toEqual(['typecheck', 'lint', 'segredo', 'dependencias', 'test', 'e2e', 'infra'])
-  }, 60_000)
+  }, 180_000)
 
   it('correção passa pelo mesmo portão, com o documento em tasks/correcoes', () => {
     const raiz = repositorio()

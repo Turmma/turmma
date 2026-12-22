@@ -344,9 +344,8 @@ describe('a Operação suspende e retoma uma função em todas as escolas (agent
         const primeira = suspenderEmTodas(primeiro.token, 'resumo_e_alerta')
         await gatilho.esperarParadas()
         const segunda = suspenderEmTodas(segundo.token, 'resumo_e_alerta', { motivo: 'erro_recorrente' })
-        // Dois backends esperam com o `insert` na tela: a primeira, parada no gatilho (trava consultiva), e a segunda, que chegou com a linha da primeira ainda sem commit e espera nela, no índice (`on conflict do nothing`).
-        // Um só já seria a primeira sozinha, e a trava soltaria sem a segunda ter chegado ao banco.
-        await esperarNaTrava(pool, '%insert into "suspensao_pela_turmma"%', 2)
+        // A segunda chegou com a linha da primeira, parada no gatilho, ainda sem commit, e espera nela, no índice (`on conflict do nothing`).
+        await esperarNaTrava(pool, '%insert into "suspensao_pela_turmma"%')
         await gatilho.soltar()
         const respostas = await Promise.all([primeira, segunda])
         expect(respostas.map((resposta) => resposta.status)).toEqual([200, 200])

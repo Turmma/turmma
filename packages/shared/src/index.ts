@@ -1217,7 +1217,7 @@ export type {
   MemoriaDoTutorResponse,
   TipoDeMensagemDoTutor,
 } from './tutor/tutor.js'
-export { PASSAGEIROS, SEM_RESPOSTA_DO_TUTOR } from './tutor/passageiros.js'
+export { PASSAGEIROS, SEM_RESPOSTA_DO_TUTOR, SEM_RESPOSTA_POR_CODIGO } from './tutor/passageiros.js'
 export {
   usoDoTutorQuerySchema,
   referenciaDaUltimaTrocaSchema,

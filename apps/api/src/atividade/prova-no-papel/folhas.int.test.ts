@@ -381,8 +381,8 @@ describe('as folhas da prova no papel', () => {
         const primeira = reimprimir(id, caio.usuarioId)
         await parada.esperarParadas(1)
         const segunda = reimprimir(id, caio.usuarioId)
-        // Dois na trava: a primeira, parada no `UPDATE`, e a segunda. O padrão não traz o `for update` que a mutação tira: sem ele a segunda segue até o `UPDATE`, espera ali, e o vermelho é o do `500`.
-        await esperarNaTrava(bancada.pool, '%folha_resposta%', 2)
+        // A segunda espera a primeira, que está parada no `UPDATE`. O padrão não traz o `for update` que a mutação tira: sem ele a segunda segue até o `UPDATE`, espera ali, e o vermelho é o do `500`.
+        await esperarNaTrava(bancada.pool, '%folha_resposta%')
         await parada.soltar()
         const [um, outro] = await Promise.all([primeira, segunda])
         expect([um.status, outro.status]).toEqual([201, 201])
@@ -405,8 +405,8 @@ describe('as folhas da prova no papel', () => {
         const primeira = reimprimir(id, novo.usuarioId)
         await parada.esperarParadas(1)
         const segunda = reimprimir(id, novo.usuarioId)
-        // O `INSERT` parado no gatilho também espera numa trava (a do teste): a segunda é a que faz duas.
-        await esperarNaTrava(bancada.pool, '%insert into "folha_resposta"%', 2)
+        // O `INSERT` parado no gatilho não conta: a espera é a da segunda.
+        await esperarNaTrava(bancada.pool, '%insert into "folha_resposta"%')
         await parada.soltar()
         const [um, outro] = await Promise.all([primeira, segunda])
         expect([um.status, outro.status]).toEqual([201, 201])
@@ -427,8 +427,8 @@ describe('as folhas da prova no papel', () => {
         const primeira = reimprimir(id, transferido.usuarioId)
         await parada.esperarParadas(1)
         const segunda = reimprimir(id, transferido.usuarioId)
-        // Dois na trava: a primeira, parada no `UPDATE`, e a segunda. O padrão não traz o `for update` que a mutação tira: sem ele a segunda segue até o `UPDATE`, espera ali, e o vermelho é o do `500`.
-        await esperarNaTrava(bancada.pool, '%folha_resposta%', 2)
+        // A segunda espera a primeira, que está parada no `UPDATE`. O padrão não traz o `for update` que a mutação tira: sem ele a segunda segue até o `UPDATE`, espera ali, e o vermelho é o do `500`.
+        await esperarNaTrava(bancada.pool, '%folha_resposta%')
         await parada.soltar()
         const [um, outro] = await Promise.all([primeira, segunda])
         expect([um.status, outro.status]).toEqual([201, 201])

@@ -49,7 +49,7 @@ function rodar(pasta: string, stdin: string, papel?: string, raiz: string = REPO
   return { status: resultado.status, stdout: resultado.stdout, stderr: resultado.stderr }
 }
 
-describe('o hook de entrada com o prefixo /seguir (RF29)', () => {
+describe('o hook de entrada com o prefixo /seguir (RF29)', { timeout: 60_000 }, () => {
   it('entrada com `/seguir ` e sem papel: devolve o contexto que manda ler a skill e seguir com a entrada', () => {
     const saida = rodar(pastaVazia(), entrada('/seguir RELATÓRIO de Implementador\nTarefa: tasks/prd-x/1_task.md'))
     expect(saida.status).toBe(0)

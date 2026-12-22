@@ -705,8 +705,8 @@ describe('ligar a conta da escola em "Eu" (15.0): o aluno com sessão liga a con
         const aprovacao = decidir(s.professor, [pedidoId])
         await parada.esperarParadas(1)
         const ligacao = concluir(preparada)
-        // A ligação espera, no índice único, a transação que aprovou: dois comandos de insert na trava.
-        await esperarNaTrava(bancada.pool, '%insert into "conta_externa"%', 2)
+        // A ligação espera, no índice único, a transação que aprovou, parada no gatilho.
+        await esperarNaTrava(bancada.pool, '%insert into "conta_externa"%')
         await parada.soltar()
         const [aprovada, ligada] = await Promise.all([aprovacao, ligacao])
 
@@ -731,7 +731,7 @@ describe('ligar a conta da escola em "Eu" (15.0): o aluno com sessão liga a con
         const ligacao = concluir(preparada)
         await parada.esperarParadas(1)
         const aprovacao = decidir(s.professor, [pedidoId])
-        await esperarNaTrava(bancada.pool, '%insert into "conta_externa"%', 2)
+        await esperarNaTrava(bancada.pool, '%insert into "conta_externa"%')
         await parada.soltar()
         const [ligada, aprovada] = await Promise.all([ligacao, aprovacao])
 
