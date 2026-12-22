@@ -6188,8 +6188,8 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 
 ## Da chat-e-ferramentas-professor, tarefa 8.0
 
-- [ ] (chat-e-ferramentas-professor, 8.0, rodada 1, `revisor-geral` e `llm-integrator`, 22/12/2026) **Os `paths:` de `.claude/rules/30-camada-ia.md` não cobrem `packages/core/src/conformidade/**`:** quem abrir só o `d55.ts` não recebe a regra 30. Muda arquivo de regra, que a tarefa não toca. (dono: Joaquim, que dá o aval)
-- [ ] (chat-e-ferramentas-professor, 8.0, rodada 1, `conformidade-reviewer`, 22/12/2026) **A linha "Checagem" do item 2a de `.claude/rules/70-conformidade-cne.md` pode passar a citar `packages/core/src/conformidade/d55.test.ts`:** muda arquivo de regra, que a tarefa não toca. (dono: Joaquim, que dá o aval)
+- [x] *(feito em 22/12/2026, com o aval do Joaquim)* (chat-e-ferramentas-professor, 8.0, rodada 1, `revisor-geral` e `llm-integrator`, 22/12/2026) **Os `paths:` de `.claude/rules/30-camada-ia.md` não cobrem `packages/core/src/conformidade/**`:** quem abrir só o `d55.ts` não recebe a regra 30. Muda arquivo de regra, que a tarefa não toca. (dono: Joaquim, que dá o aval)
+- [x] *(feito em 22/12/2026, com o aval do Joaquim)* (chat-e-ferramentas-professor, 8.0, rodada 1, `conformidade-reviewer`, 22/12/2026) **A linha "Checagem" do item 2a de `.claude/rules/70-conformidade-cne.md` pode passar a citar `packages/core/src/conformidade/d55.test.ts`:** muda arquivo de regra, que a tarefa não toca. (dono: Joaquim, que dá o aval)
 - [ ] (chat-e-ferramentas-professor, 8.0, rodada 1, `llm-integrator`, 22/12/2026) **A regra de camadas `conformidade-nao-importa-tarefa-nem-gateway` é mais estreita que o comentário dela:** um `import` de `ia/*-adapter.ts` a partir de `conformidade/` passaria; a saída seria permitir só `ia/text.ts`. A `techspec.md` §2 e o `cenarios.md` §7 fixam hoje o que ela proíbe, e o `d55.ts` só importa `ia/text.js`. (dono: Arquiteto)
 ## Da correção sem-resposta-por-registro, fora dela
 
