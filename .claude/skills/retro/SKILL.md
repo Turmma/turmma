@@ -123,6 +123,11 @@ Proposta que afrouxa a regra 10, a 20 ou a 70 não existe (aviso crítico acima)
 `tasks/prd-$ARGUMENTS/retro.md`, com as medidas, os grupos, as propostas e o que foi aceito ou
 recusado (com o motivo), marcando as que foram aviso. O `criar-tasks` da próxima funcionalidade lê esse arquivo.
 
+Com arquivo de `.claude/agents/`, `.claude/skills/` ou `.claude/rules/` alterado, rode antes do commit
+`npx vitest run --project unidade tools/processo` e `npm run test:processo`: o `revisores.test.ts` e os outros testes do
+harness prendem esses arquivos, e o `test:processo` sozinho só roda a integração. Na F11, a A7 da retro da F6f deixou
+o portão vermelho (RF21) e custou uma correção, uma `DIVERGÊNCIA` e a esteira `de2f252`.
+
 Commit na `develop`, no térreo, depois do pouso da funcionalidade (D78), sem push (o push é do
 Orquestrador), e antes de a spec seguinte chegar ao `criar-tasks` (D86): `Faz a retrospectiva de <funcionalidade> e ajusta o processo`,
 só com `retro.md` e os arquivos de processo alterados.

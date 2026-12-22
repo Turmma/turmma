@@ -64,7 +64,10 @@ medida. A da 14.0 levava 523 ms numa escola de 100 aplicações, e a irmã de um
 A estrutura que a spec estende tem leitores que já existem: um tipo novo de questão no `conteudo`, a atividade sem
 objetiva, um estado novo. Liste-os com `grep` (`conteudo.questoes`, `acertos`, `total`, o estado) e diga na Tech Spec o
 que cada tela passa a mostrar. Na F6c, a lista de Tarefas do aluno dizia "acertos por habilidade" na redação e contava
-só as objetivas ("0 questões · 0 de 0"). Isso custou uma correção e o crítico C2 da validação.
+só as objetivas ("0 questões · 0 de 0"). Isso custou uma correção e o crítico C2 da validação. Um código de erro novo é um
+estado novo. Quem o lê: a supervisão do Tutor (`SEM_RESPOSTA_DO_TUTOR`), o freio, o pacote, o "Tentar de novo" da tela.
+A Tech Spec diz como cada um o conta. Na F11, o `LIMITE_DA_EXECUCAO` entrou sem a supervisão, e a pergunta cortada sumia
+do que o professor vê (8.0, `conformidade-reviewer`).
 
 Tabela que reparte o repositório (caminho → guardião, caminho → suíte, pasta → dono) sai de
 `git ls-files | cut -d/ -f1-3 | sort -u`, com cada pasta numa linha ou na lista do que fica fora, e o
@@ -128,6 +131,20 @@ job, sessão), a seção de carga traz a **tabela de estados**: cada estado, que
 prazo, e o que acontece quando o prazo estoura ou o processo morre no meio. Na X7, a trava das linhas
 levou oito reprovações na revisão da spec, porque cada correção do texto criava um estado novo sem saída
 nem caso.
+
+Se a funcionalidade grava estado que vale para **todas as escolas** (linha de `escola_id` nulo, configuração da
+plataforma), o e2e não o grava no banco: os specs rodam em paralelo (`fullyParallel`) sobre o mesmo banco, e a escrita
+global muda a tela de outro spec no meio do caso. A Tech Spec manda trocar a escrita e a leitura na rota, com o contrato
+de `packages/shared` (`emTodasSoNaTela`, em `e2e/operacao-funcoes.spec.ts`), e provar a escrita na integração. Trava no
+suporte do e2e e "retomar no fim do caso" não fecham. Na F11, a 12.0 passou 4 h 35 numa trava antes da 1ª rodada, e
+levou três reprovações e uma escalada até o `diagnostico-12`.
+
+Peça de tela que não está no catálogo de `docs/interface.md` e **abre por cima de outra ou some** (a caixa de sugestões
+de uma busca, um menu, um painel): a Tech Spec a desenha pelo padrão de mercado (D81; o APG do WAI-ARIA para combobox e
+menu) e diz, a 360 px, a 768 px e a 1366 × 768, onde ela fica, o que acontece quando o foco sai dela e quando se toca
+abaixo dela. Na F11, a busca da aba Funções (12.0) levou três AJUSTES seguidos do `frontend-reviewer`, cada correção
+abrindo o defeito seguinte (a página rolava, o foco ficou atrás da caixa, o toque no celular caía no vazio), até o
+limite de rodadas.
 
 Se a funcionalidade tem uma **guarda que lê linguagem aberta** (linha de comando do shell, opções do git,
 expressão regular sobre código), a Tech Spec escreve a gramática que a guarda aceita e diz que **o resto

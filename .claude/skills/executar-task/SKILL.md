@@ -324,7 +324,7 @@ vermelho, com a linha, antes de qualquer suíte. Na F2, a 3.0, a 5.0, a 8.0 (qua
 existia no documento da tarefa. A linha nova da `techspec.md` entra fora de qualquer tabela, com linha em branco antes e
 depois (a 3.0 da F5a tirou uma rota da tabela da §4).
 
-Essa conferência vale **antes de cada rodada**, a primeira e as seguintes, com mais quatro:
+Essa conferência vale **antes de cada rodada**, a primeira e as seguintes, com mais cinco:
 
 - cada caso citado na tabela "Testes que provam a regra" está no arquivo com esse nome (`grep -F` do começo do nome) e
   prova o que a linha diz, **tudo** o que ela diz: a linha com "e" (dois valores, duas condições) tem asserção para cada
@@ -343,7 +343,13 @@ Essa conferência vale **antes de cada rodada**, a primeira e as seguintes, com 
   `docs/` (`interface.md`, `lgpd.md`, `runbook.md`, `infra.md`) e nos comentários do código. A linha
   `cenarios.md: não descreve` só vale com esse `grep` vazio. O critério da tabela que a medida não cumpre (o
   `paginaNaoRola` da 14.0 da F6c) é `DIVERGÊNCIA`, nunca recomendação nem frase nova em `docs/`. Na F4, a 1.0 e a 2.0
-  reprovaram por isso. Na F6c, a 7.0, a 8.0 (duas rodadas) e a 14.0, e as duas escaladas da spec foram isso.
+  reprovaram por isso. Na F6c, a 7.0, a 8.0 (duas rodadas) e a 14.0, e as duas escaladas da spec foram isso;
+- a frase nova de documento ou de comentário que afirma um fato do repositório ("hoje nenhum código recusa", "falta o
+  caso que prove", "nenhum outro spec usa esta função", "a 4.0 é anterior à 8.0") leva na Autoconferência o comando que
+  a conferiu e o que ele devolveu: o `grep -rn` do comportamento nos testes, e não só do nome; o `grep` da função nos
+  outros specs; o `git merge-base --is-ancestor`. A frase que outra tarefa deixou apontando para esta como futura
+  ("chega na 12.0", "a partir da 6.0") passa a dizer o que vale agora. Na F11, a 1.0 e a 13.0 (duas vezes) reprovaram por
+  frase assim, ela estava no centro da 9.0 e da 12.0, e três menores da validação foram frase que ficou para trás.
 
 Rode `node tools/processo/portao-local.ts revisores <documento>`. Quem a linha "Revisores obrigatórios" traz e a
 "Subagentes obrigatórios" não, acrescente com Edit: é o caminho que pede, não escolha sua. O bloco "Atenção" tem de sair
