@@ -1,15 +1,16 @@
 # Estado da execução — chat-e-ferramentas-professor
 
 ## Agora
-- **Espero:** linha 3, o `RELATÓRIO` do `Implementador 3` com a 8.0 (1ª tentativa, porte pequeno, desde 22/12 ~14:45). Fora da spec, no andar "Correção sem resposta do Tutor": a correção RF8 conferida em `ebf66d35` (árvore limpa, push, `develop` parada em `822d6460`); espero a esteira 51123212249 para abrir a parada de pouso (P1 + P3 + RF8). Linha 2 ociosa. P1 (`0b27ae05`) e P3 (`7c9e9db2`) conferidas, ainda fora da `develop`.
-- **Devo ainda:** a 2.0 (linha 2) espera a P3 pousada na `develop` e trazida à spec (pouso é parada); a 9.0, o lote retido 2 do `Arquiteto` (pedir quando a 7.0 começar). No andar da P1, com a correção do RF8 conferida e a esteira verde: parada de pouso (P1 + P3 + RF8) ao Joaquim. Segue sem corte em duas specs (Joaquim, 11:16).
-- **Base:** `spec/chat-e-ferramentas-professor` em `0d3a07f0` (correção `mutacoes-alternativas` encontrada, `eb617b53`; esteira 51127675305 rodando)
+- **Espero:** o Joaquim, nas duas paradas de 22/12 ~17:40 abaixo (pouso da P1 + P3 + RF8; aval às regras 30 e 70). Linhas 2 e 3 ociosas. Nenhuma tarefa parte: a 2.0 espera a P3 na `develop`, e as outras esperam a 2.0 ou a 9.0.
+- **Devo ainda:** com o pouso, trazer a `develop` à spec e partir a 2.0 na linha 2; a 9.0, o lote retido 2 do `Arquiteto` (pedir quando a 7.0 começar). Segue sem corte em duas specs (Joaquim, 11:16).
+- **Base:** `spec/chat-e-ferramentas-professor` em `c06ba456` (8.0 encontrada, `d5eb6a77`; esteira 51142024162 rodando)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
 |---|---|---|---|---|
 | correção `2026-12-22-mutacoes-alternativas` | `eb617b53` | Sonnet 5.6 | 3 (test-engineer reprovou r1 e r2; ESCALADA e diagnóstico do Arquiteto) | linha 3; TODO.md com dono Orquestrador: JSDoc no --alternativas e nome de caso com ${…} lido como regex pelo -t |
 | 1.0 | `afe75945` | Sonnet 5.6 | 1 (test-engineer e revisor-geral, 2) | linha 2; encontro passou depois do modo jogo; o Implementador 2 parou despachante e workers do compose de teste 2 deixados pelo andar antigo `educaia--specagentes--l2` |
+| 8.0 | `d5eb6a77` | Sonnet 5.6 | 2 (test-engineer reprovou r1) | linha 3; `Para o Joaquim:` 2 linhas do TODO.md pedem aval para mudar as regras 30 e 70 (parada abaixo) |
 
 ## Esperando o Joaquim
 - **Herdadas da F11, ainda abertas** (texto completo em `tasks/prd-agentes/estado.md`, "Esperando o Joaquim"): o motivo "Sem motivo registrado." da coordenação como lacuna da AIA (`TODO.md`); o TODO de Eu; o item 8 do `conformidade-reviewer` contra a D55; as 5 lacunas da AIA (tarefa 13.0); o ensaio da suspensão em todas as escolas; a imagem da volta à 8.0 no runbook. Nenhuma segura a F7.
@@ -20,6 +21,20 @@
   - Opções: manter como está | passar a contar como "sem resposta" (mostrar ao professor).
   - Recomendo: (a) e (b) passarem a contar, porque o tutor nunca é invisível ao professor; decidir com o `conformidade-reviewer`.
   - Segue sem esperar: tudo. Só a liberação do Tutor a uma escola do piloto espera.
+
+- **22/12 ~17:40, pouso da correção sem-resposta-por-registro (P1 + P3 + RF8)**
+  - Decisão: pouso na `develop` o andar "Correção sem resposta do Tutor" (`0b27ae05`, `7c9e9db2`, `ebf66d35`)?
+  - Contexto: as três correções foram conferidas, a árvore está limpa e a esteira deu verde em `ebf66d35` (51123212249). A 2.0 da F7 espera a P3 na `develop`, e o resto da F7 espera a 2.0. As duas decisões de 10:50 (Tutor ao piloto) continuam abertas e não seguram o pouso.
+  - Opções: pousar agora | esperar
+  - Recomendo: pousar agora, porque destrava a 2.0 e, por ela, a F7 inteira.
+  - Segue sem esperar: nada; nenhuma tarefa parte antes do pouso.
+
+- **22/12 ~17:40, F7 8.0: aval para mudar as regras 30 e 70** (`TODO.md`, "Da chat-e-ferramentas-professor, tarefa 8.0", as duas primeiras linhas)
+  - Decisão: (a) `packages/core/src/conformidade/**` entra nos `paths:` de `.claude/rules/30-camada-ia.md`? (b) a linha "Checagem" do item 2a de `.claude/rules/70-conformidade-cne.md` passa a citar `packages/core/src/conformidade/d55.test.ts`?
+  - Contexto: a 8.0 moveu a política da D55 de `propor-ferramenta.ts` para `packages/core/src/conformidade/d55.ts`. Quem abre só esse arquivo não recebe a regra 30 (`revisor-geral` e `llm-integrator`), e o teste novo não aparece na checagem do item 2a (`conformidade-reviewer`). A tarefa não podia tocar arquivo de regra.
+  - Opções: aval aos dois (o `Arquiteto` aplica no andar da spec) | só a um | a nenhum
+  - Recomendo: aval aos dois, porque só põem os ponteiros no lugar novo do código, sem mudar o que a regra exige.
+  - Segue sem esperar: tudo; nenhuma tarefa da F7 depende disso.
 
 ## O que falhou
 
