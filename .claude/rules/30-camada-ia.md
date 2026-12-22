@@ -2,6 +2,7 @@
 paths:
   - "apps/*/src/ia/**"
   - "packages/*/src/ia/**"
+  - "packages/core/src/conformidade/**"
   - "**/prompts/**"
   - "**/tutor/**"
 ---

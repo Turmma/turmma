@@ -1,9 +1,9 @@
 # Estado da execução — chat-e-ferramentas-professor
 
 ## Agora
-- **Espero:** o Joaquim, nas duas paradas de 22/12 ~17:40 abaixo (pouso da P1 + P3 + RF8; aval às regras 30 e 70). Linhas 2 e 3 ociosas. Nenhuma tarefa parte: a 2.0 espera a P3 na `develop`, e as outras esperam a 2.0 ou a 9.0.
-- **Devo ainda:** com o pouso, trazer a `develop` à spec e partir a 2.0 na linha 2; a 9.0, o lote retido 2 do `Arquiteto` (pedir quando a 7.0 começar). Segue sem corte em duas specs (Joaquim, 11:16).
-- **Base:** `spec/chat-e-ferramentas-professor` em `c06ba456` (8.0 encontrada, `d5eb6a77`; esteira 51142024162 rodando)
+- **Espero:** linha 2, o `RELATÓRIO` do `Implementador 2` com a 2.0 (retomada depois da triagem; 1ª tentativa, porte grande, desde 22/12 ~18:10). Linha 3 ociosa: o resto espera a 2.0. Esteira da `develop` 51165891306 rodando sobre o pouso.
+- **Devo ainda:** a 9.0, o lote retido 2 do `Arquiteto` (pedir quando a 7.0 começar). Segue sem corte em duas specs (Joaquim, 11:16).
+- **Base:** `spec/chat-e-ferramentas-professor` em `45fd58ef` (regras 30 e 70 em `8fe3c892`; antes, `127e058b`, merge da `develop` com P1 + P3 + RF8 pousadas, `436fc721`)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -22,14 +22,14 @@
   - Recomendo: (a) e (b) passarem a contar, porque o tutor nunca é invisível ao professor; decidir com o `conformidade-reviewer`.
   - Segue sem esperar: tudo. Só a liberação do Tutor a uma escola do piloto espera.
 
-- **22/12 ~17:40, pouso da correção sem-resposta-por-registro (P1 + P3 + RF8)**
+- **22/12 ~17:40, pouso da correção sem-resposta-por-registro (P1 + P3 + RF8)** — *respondida: Joaquim mandou pousar; pousada em `436fc721`, push feito, `develop` trazida à spec em `127e058b`*
   - Decisão: pouso na `develop` o andar "Correção sem resposta do Tutor" (`0b27ae05`, `7c9e9db2`, `ebf66d35`)?
   - Contexto: as três correções foram conferidas, a árvore está limpa e a esteira deu verde em `ebf66d35` (51123212249). A 2.0 da F7 espera a P3 na `develop`, e o resto da F7 espera a 2.0. As duas decisões de 10:50 (Tutor ao piloto) continuam abertas e não seguram o pouso.
   - Opções: pousar agora | esperar
   - Recomendo: pousar agora, porque destrava a 2.0 e, por ela, a F7 inteira.
   - Segue sem esperar: nada; nenhuma tarefa parte antes do pouso.
 
-- **22/12 ~17:40, F7 8.0: aval para mudar as regras 30 e 70** (`TODO.md`, "Da chat-e-ferramentas-professor, tarefa 8.0", as duas primeiras linhas)
+- **22/12 ~17:40, F7 8.0: aval para mudar as regras 30 e 70** — *respondida: aval aos dois; aplicado pelo `Arquiteto` em `8fe3c892`* (`TODO.md`, "Da chat-e-ferramentas-professor, tarefa 8.0", as duas primeiras linhas)
   - Decisão: (a) `packages/core/src/conformidade/**` entra nos `paths:` de `.claude/rules/30-camada-ia.md`? (b) a linha "Checagem" do item 2a de `.claude/rules/70-conformidade-cne.md` passa a citar `packages/core/src/conformidade/d55.test.ts`?
   - Contexto: a 8.0 moveu a política da D55 de `propor-ferramenta.ts` para `packages/core/src/conformidade/d55.ts`. Quem abre só esse arquivo não recebe a regra 30 (`revisor-geral` e `llm-integrator`), e o teste novo não aparece na checagem do item 2a (`conformidade-reviewer`). A tarefa não podia tocar arquivo de regra.
   - Opções: aval aos dois (o `Arquiteto` aplica no andar da spec) | só a um | a nenhum
@@ -39,3 +39,4 @@
 ## O que falhou
 
 ## O que decidi sem perguntar
+- 22/12 ~18:10, 2.0: a `DIVERGÊNCIA` (desenho) do `Implementador 2` foi triada pelo `Arquiteto` como saída A, detalhe que a spec não previu, sem mudar o desenho, o PRD nem os critérios. A 2.0 leva o mínimo da web, provisório até a 5.0 (`.processo/divergencias/2_task-resposta.md`, linha 2). As edições em techspec §4, §7c e §9, cenarios §1, tasks.md, 2_task.md (2.9, com `frontend-reviewer` a mais), 5_task.md e 14_task.md vão no commit da tarefa. A §7c foi corrigida: a aba aberta antes do deploy recusa o 202 novo e mostra falha até recarregar; não cria uma conversa por envio.
