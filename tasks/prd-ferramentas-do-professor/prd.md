@@ -75,3 +75,5 @@ Não há IA no caminho do aluno; a lista só chega a ele impressa pelo professor
 
 1. **(Tech Spec)** Tipo de artefato próprio para lista e sequência, ou dentro de um existente, como a rubrica
 2. **(Tech Spec)** A cópia guarda a marca de que a IA escreveu a origem, para o PDF não a perder
+3. **(Tech Spec)** Criados hoje só lê o ano em curso, e o RF7 parte de artefato de ano encerrado: abrir a folha dele, só para
+   ver, baixar e copiar, é desta spec (Joaquim, 22/12/2026, na revisão da F7)

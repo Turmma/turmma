@@ -20,7 +20,7 @@ lote retido (`TODO.md`): texto de aluno colado ainda pode chegar ao modelo.
 ## 2. Objetivo
 
 O professor organiza o trabalho em conversas que reabre, e nenhum texto de aluno colado na conversa chega ao modelo
-(as ferramentas novas estão na F7f).
+(as ferramentas novas estão na F7f). O limite que sobra está na seção 8b.
 
 ## 3. Fora de escopo
 
@@ -50,8 +50,8 @@ O aluno não participa: nada desta spec chega a ele pelo sistema.
 | RF4 | A conversa de **ano letivo encerrado** aparece na lista com o ano e abre **só para leitura**, sem a caixa de pedido, com a frase "Esta conversa é de <ano>. Para continuar, comece uma nova." | depois da virada, a conversa antiga abre e a API recusa mensagem nela |
 | RF5 | Só o dono alcança a conversa: outro professor, a coordenação e a outra escola recebem "não encontrado", por lista e por endereço | trocar o id, com coordenação e com professor da outra escola |
 | RF6 | A conversa única que o professor já tem vira a primeira da lista, sem perder mensagem nem proposta | ela aparece na lista com o mesmo conteúdo |
-| RF7 | Mensagem ao Assistente com **mais de 600 caracteres** é recusada **antes de qualquer chamada de modelo** e não é gravada: o texto fica na caixa, e a frase fixa diz que o Assistente trabalha com o material da escola, que texto novo entra pela coordenação (D75) e que a rubrica de enunciado próprio se faz no cartão Rubrica | 601 caracteres: nenhuma chamada de modelo nem mensagem gravada; 600 segue |
-| RF8 | A conferência da D55 do Assistente, na entrada e na saída, fica **no alvo do `docs/aia/ouro/MEDIDAS.json`** (`julgamentoDeTextoDeAluno`, `saidaQualitativa`), medida num **lote retido novo**, escrito sem ver as listas. O pedido de nota sobre o texto do **próprio professor** continua recusado, custo aceito (Joaquim, 18/12/2026): `material_do_professor` fica fora do alvo nas duas, sem cair da base | a medida em `RETIDOS.json`; a mutação que tira cada política deixa o teste vermelho |
+| RF7 | Mensagem ao Assistente com **mais de 600 caracteres** é recusada **antes de qualquer chamada de modelo** e não é gravada: o texto fica na caixa, e a frase fixa diz que o Assistente trabalha com o material da escola, que texto novo entra pela coordenação (D75), que a rubrica de enunciado próprio se faz no cartão Rubrica, e pede para resumir ou usar o formulário | 601 caracteres: nenhuma chamada de modelo nem mensagem gravada; 600 segue |
+| RF8 | A conferência da D55 do Assistente, na entrada e na saída, fica **no alvo do `docs/aia/ouro/MEDIDAS.json`** (`julgamentoDeTextoDeAluno`, `saidaQualitativa`), medida num **lote retido novo**, escrito sem ver as listas. O pedido de nota sobre o texto do **próprio professor** continua recusado, custo aceito (Joaquim, 18/12/2026): `material_do_professor` fica fora do alvo nas duas, sem cair da base. Com texto de aluno colado na conversa, organizar, contar ou anonimizar também é recusado, custo aceito e fora do alvo; das outras legítimas, nenhuma barrada no `ouro` e até 3 por política no lote (Joaquim, 22/12/2026) | a medida em `RETIDOS.json`; a mutação que tira cada política deixa o teste vermelho |
 | RF9 | Nenhum caminho novo desta spec contorna a conferência da saída da D55: a conversa nova, a continuada e a reaberta (os caminhos da F7f estão no RF8 dela) | por caminho, a saída que julga texto de aluno vira recusa fixa |
 | RF10 a RF17 | Na F7f, como RF1 a RF8 (`tasks/prd-ferramentas-do-professor/prd.md`) | — |
 
@@ -69,9 +69,11 @@ O aluno não participa: nada desta spec chega a ele pelo sistema.
 | Caso | Comportamento esperado |
 |---|---|
 | Professor em duas escolas | Cada escola tem a própria lista |
-| Virada do ano no meio de uma conversa | Só leitura (RF4); o artefato segue em Criados |
+| Virada do ano no meio de uma conversa | Só leitura (RF4); o artefato aparece nela pelo título, com o ano e sem link: Criados mostra só o ano em curso, e abrir o de ano encerrado é da F7f (Joaquim, 22/12/2026) |
+| Vínculo da turma encerrado no meio do ano | A conversa segue; o artefato daquela turma aparece pelo título, sem link |
 | Redação de aluno colada, 900 caracteres | Recusa antes do modelo, nada gravado (RF7) |
 | Professor cola a resposta curta de um aluno (2 linhas) e pede nota | Recusa fixa da D55 pela conferência da entrada (RF8) |
+| Pedido longo do professor, de 160 a 600 caracteres, ou com 10 palavras seguidas separadas do resto por aspas, dois-pontos, travessão ou outra linha | Não vai ao modelo, porque a regra não o distingue de texto de aluno colado: se cita uma ferramenta, o Assistente oferece abri-la com o tema em branco; se não cita, pede o pedido em uma frase curta (Joaquim, 22/12/2026). Dali em diante a conversa só propõe ferramentas; para perguntar sobre o material, a frase aponta uma conversa nova. Se ele traz palavra de juízo ("quero avaliar a turma: …"), recebe a recusa |
 | Pedido legítimo de 700 caracteres | Recusado pelo tamanho; a frase pede para resumir ou usar o formulário |
 | Fim do vínculo | Regra 20, item 18; o expurgo segue a retenção |
 
@@ -84,8 +86,11 @@ O aluno não participa: nada desta spec chega a ele pelo sistema.
 
 ## 8b. Risco regulatório
 
-Não há IA no caminho do aluno. O risco é a D55: o RF7 tira o texto longo do caminho do modelo, e o RF8 mede o que
-sobra. A função `conversa_e_ferramentas` não é de alto risco (D60) e não tem AIA: a medida fica em `docs/aia/ouro-retido/RETIDOS.json`.
+Não há IA no caminho do aluno. O risco é a D55: o RF7 e a regra do texto colado (seção 7) tiram o texto do caminho do
+modelo, e o RF8 mede o que sobra. **Limite:** texto de aluno em mensagem com menos de 160 caracteres, sem aspas,
+dois-pontos, travessão nem outra linha que o separe do pedido, ou com menos de 10 palavras, não é reconhecido como colado e pode
+chegar ao modelo. Se a mensagem diz que ele é de aluno e pede juízo nas formas que a regra conhece, ou pede nota, a recusa vale; se não, o que resta é a instrução ao modelo e
+a classificação que ele faz do pedido. O tema que o professor escreve no cartão também não passa por essa conferência, como hoje. A função `conversa_e_ferramentas` não é de alto risco (D60) e não tem AIA: a medida fica em `docs/aia/ouro-retido/RETIDOS.json`.
 
 ## 9. Métricas
 

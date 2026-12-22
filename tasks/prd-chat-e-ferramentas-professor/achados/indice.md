@@ -1,0 +1,30 @@
+# Índice dos achados das revisões
+
+Uma linha por rodada que exigiu alguma coisa. O texto inteiro está no arquivo do documento, nesta
+pasta (`<documento>.md`), no bloco com o mesmo fim. Escrito pelo hook `tools/processo/revisoes.ts`.
+Não edite à mão.
+
+Leia este índice antes de codar, e abra só os blocos que interessam à tarefa de agora.
+
+| Fim | Revisor | Rodada | Veredito | Documento | O que exigiu |
+|---|---|---|---|---|---|
+| 2026-12-18 17:00:32 | `frontend-reviewer` | 1ª | AJUSTES NECESSÁRIOS | `revisao-spec` | Lista "carregando aos poucos" sem o gesto definido (`techspec.md` §9, "A lista"; PRD RF2; `cenarios.md` §3). |
+| 2026-12-18 17:00:49 | `llm-integrator` | 1ª | APROVADO | `revisao-spec` | Custo: incluir na §8 a estimativa de chamadas por professor por mês e o valor em reais, como acima. Sem ela a precificação segue sendo chute. |
+| 2026-12-18 17:01:53 | `tenancy-guardian` | 1ª | REPROVADO | `revisao-spec` | §5.3 e §4 (linha `POST /v1/ferramentas/:ferramenta/gerar`, `/rubrica/gerar` com `conversaId?`); cenários RF2, linha 23. A conversa recebida no gerar só é… |
+| 2026-12-18 17:02:32 | `privacy-guardian` | 1ª | REPROVADO | `revisao-spec` | B1. §9 Frontend, "A conversa por endereço" (5.0): o título da aba não está definido. A §7 admite que o título da conversa pode trazer nome de aluno. Neste… |
+| 2026-12-18 17:03:28 | `conformidade-reviewer` | 1ª | REPROVADO | `revisao-spec` | techspec §7b(b) e §8 — "com texto colado, só a proposta de ferramenta e a recusa passam" |
+| 2026-12-18 17:03:29 | `infra-guardian` | 1ª | REPROVADO | `revisao-spec` | Tech Spec §3 e §7c, linha "Migration e volta": o check de `titulo` da M1 quebra o código anterior. |
+| 2026-12-18 17:04:00 | `test-engineer` | 1ª | REPROVADO | `revisao-spec` | §6 e cenários RF2, linha "Com a escola B ativa": a mutação não tem como ficar vermelha. |
+| 2026-12-22 10:42:53 | `tenancy-guardian` | 2ª | APROVADO | `revisao-spec` | §4 e §5.6, leitura sem ano em curso com `artefato_gerado` (resolver na 4.0). O `#noAlcance()` do `ArtefatoRepository` chama `requireAnoEmCurso()`… |
+| 2026-12-22 10:43:23 | `frontend-reviewer` | 2ª | AJUSTES NECESSÁRIOS | `revisao-spec` | `techspec.md` §9 ("A conversa") e `cenarios.md` §3: o pedido e o cartão ficaram sem lugar na rota por id. Este trecho já estava na rodada 1 e eu não o apontei. |
+| 2026-12-22 10:43:55 | `infra-guardian` | 2ª | APROVADO | `revisao-spec` | `cenarios.md` §4, volta para a versão nova: tirar o índice não basta para a ordem da lista. O código anterior não grava `atualizada_em`, então a conversa usada… |
+| 2026-12-22 10:43:56 | `llm-integrator` | 2ª | AJUSTES NECESSÁRIOS | `revisao-spec` | §7b, "Bloco colado" e "Antes do modelo"; `cenarios.md` §1, RF8: a remoção do bloco pode tirar o tema do pedido legítimo. |
+| 2026-12-22 10:43:58 | `conformidade-reviewer` | 2ª | REPROVADO | `revisao-spec` | techspec §7b, "Bloco colado" e "Antes do modelo" — a definição só pega o trecho entre aspas ou |
+| 2026-12-22 10:44:07 | `privacy-guardian` | 2ª | APROVADO | `revisao-spec` | `cenarios.md` §1 (RF1, "Com A apagada…") e §2: a mutação de `apagada_em` não derruba o teste. |
+| 2026-12-22 10:44:38 | `test-engineer` | 2ª | REPROVADO | `revisao-spec` | Tech Spec §5 item 3, `cenarios.md` §1 (RF1, "Com A apagada…") e §2 (última linha): falta provar que a conversa apagada, e ainda não expurgada, não vai ao… |
+| 2026-12-22 10:58:16 | `frontend-reviewer` | 3ª | AJUSTES NECESSÁRIOS | `revisao-spec` | `techspec.md` §9 ("A conversa") e `cenarios.md` §3, linha "duas conversas": a geração do cartão continua uma só por ferramenta. |
+| 2026-12-22 10:58:42 | `llm-integrator` | 3ª | APROVADO | `revisao-spec` | , para as tarefas 7.0 e 9.0: |
+| 2026-12-22 10:59:11 | `conformidade-reviewer` | 3ª | REPROVADO | `revisao-spec` | techspec §7b "Texto colado" e PRD §8b — fora da quebra de linha, só conta o texto depois do |
+| 2026-12-22 10:59:23 | `test-engineer` | 3ª | APROVADO | `revisao-spec` | `cenarios.md` §5, item 3 e tabela do `medir-d55.test.ts`: a contagem das respostas fixas não tem linha de teste. |
+| 2026-12-22 11:01:14 | `frontend-reviewer` | 4ª | APROVADO | `revisao-spec` | `techspec.md` §9, pedido respondido fora de `/conversa`: dizer em uma frase que, no `202`, o pedido passa para a conversa que nasceu, mesmo com a professora já… |
+| 2026-12-22 11:02:18 | `conformidade-reviewer` | 4ª | APROVADO | `revisao-spec` | PRD §8b, "Se a mensagem diz que ele é de aluno, ou pede nota, a recusa vale". A frase segue o que eu mesmo escrevi na rodada 3, e a sonda mostra que é larga… |
