@@ -21,29 +21,29 @@
 | RF1 | A conversa é apagada, **sem expurgo**, entre o `202` e o `preparar`: `falhou NAO_ENCONTRADO`, zero chamada ao falso, nenhuma mensagem nova, uma tentativa | integração (3.0) | tirar `apagada_em is null` da releitura do `preparar` |
 | RF1 | Reenvio da chave cuja conversa foi apagada: `NAO_ENCONTRADO` | integração (3.0) | devolver a `conversaId` sem olhar `apagada_em` |
 | RF1 | `artefato_gerado` não vira turno | integração (4.0) | mandar o `artefato_gerado` |
-| RF2 | A lista vem pela `atualizada_em` desc; uma mensagem nova na conversa antiga a põe em primeiro | integração (2.0) | não atualizar `atualizada_em` no envio |
-| RF2 | 60 conversas: `limite` 30 devolve 30 e `proximo`; a segunda página traz as 30 restantes, sem repetir nem pular; duas com a mesma `atualizada_em` desempatam pelo id; duas a um microssegundo na virada da página aparecem as duas | integração (2.0) | cursor só por `atualizada_em`; cursor pelo `Date` do JS |
-| RF2 | `limite` 51, cursor adulterado: `ENTRADA_INVALIDA` | integração (2.0) | teto 60 |
-| RF2 | Com a escola B ativa, a lista não traz a conversa da A | integração (2.0) | **Sem mutação:** o `usuario` é por escola e a FK composta isola; `escola_id` é defesa em profundidade |
+| RF2 | A lista vem pela `atualizada_em` desc; uma mensagem nova na conversa antiga a põe em primeiro | integração (12.0) | não atualizar `atualizada_em` no envio |
+| RF2 | 60 conversas: `limite` 30 devolve 30 e `proximo`; a segunda página traz as 30 restantes, sem repetir nem pular; duas com a mesma `atualizada_em` desempatam pelo id; duas a um microssegundo na virada da página aparecem as duas | integração (12.0) | cursor só por `atualizada_em`; cursor pelo `Date` do JS |
+| RF2 | `limite` 51, cursor adulterado: `ENTRADA_INVALIDA` | integração (12.0) | teto 60 |
+| RF2 | Com a escola B ativa, a lista não traz a conversa da A | integração (12.0) | **Sem mutação:** o `usuario` é por escola e a FK composta isola; `escola_id` é defesa em profundidade |
 | RF2 | A leitura por id traz as mensagens, as propostas e o `artefato_gerado` com `titulo`, `ferramenta` e `artefatoId` | integração (4.0) | não gravar o título na mensagem |
 | RF2 | Vínculo na turma X encerrado e na Y aberto, conversa com artefato de cada uma: o de X vem com `artefatoId: null` e o `GET /v1/artefatos/:id` dele é `NAO_ENCONTRADO`; o de Y vem com id e abre | integração (4.0) | devolver o id gravado sem passar pelo `ArtefatoRepository` |
 | RF2 | Cartão gerado com `conversaId` grava o artefato e a mensagem `artefato_gerado`; sem `conversaId`, só o artefato; a rubrica idem | integração (4.0) | ignorar `conversaId` na rubrica |
 | RF2 | O `concluir` do cartão que se desfaz porque a execução já estava encerrada não deixa `artefato_gerado`; executado duas vezes, um só | integração (4.0) | gravar a mensagem fora da transação do artefato |
 | RF2 | Agrupamento com relógio fixo e fuso de São Paulo: 23h30 local (dia seguinte em UTC) é "Hoje"; fronteiras de 1 e de 7 dias | unidade (6.0) | agrupar por UTC |
 | RF3 | PATCH com 1 e 80 letras grava; 0, só espaços, 81 e caractere de controle são `ENTRADA_INVALIDA` | integração (3.0) | teto 81; não aparar |
-| RF3 | DELETE: a lista não traz; leitura, PATCH, DELETE de novo, envio e gerar dão `NAO_ENCONTRADO`; o `GET` da execução dela não devolve a mensagem; o artefato segue em `GET /v1/artefatos` | integração (3.0; o gerar, 4.0) | ler sem `apagada_em is null`, um caso por rota |
-| RF3 | O expurgo da noite apaga mensagens e thread apagadas, dentro do prazo e em mais de um lote; a não apagada do mesmo dia e a apagada de outra escola ficam | integração, worker (3.0) | só apagar a apagada vencida; sem `escola_id` |
-| RF4 | Thread de ano encerrado aparece na lista com `somenteLeitura: true` e o ano; abre pela leitura; envio nela é `CONVERSA_DE_ANO_ENCERRADO`, sem execução. Reescreve o caso de `assistente.int.test.ts:323`, que afirma o contrário | integração (2.0) | filtrar a lista pelo ano em curso; aceitar envio sem conferir o ano |
+| RF3 | DELETE: a lista não traz; leitura, PATCH, DELETE de novo, envio e gerar dão `NAO_ENCONTRADO`; o `GET` da execução dela não devolve a mensagem; o artefato segue em `GET /v1/artefatos` | integração (3.0; o gerar, 4.0; o expurgo, 13.0) | ler sem `apagada_em is null`, um caso por rota |
+| RF3 | O expurgo da noite apaga mensagens e thread apagadas, dentro do prazo e em mais de um lote; a não apagada do mesmo dia e a apagada de outra escola ficam | integração, worker (13.0) | só apagar a apagada vencida; sem `escola_id` |
+| RF4 | Thread de ano encerrado aparece na lista com `somenteLeitura: true` e o ano; abre pela leitura; envio nela é `CONVERSA_DE_ANO_ENCERRADO`, sem execução. Reescreve o caso de `assistente.int.test.ts:323`, que afirma o contrário | integração (2.0, o envio; 12.0, a lista e a leitura) | filtrar a lista pelo ano em curso; aceitar envio sem conferir o ano |
 | RF4 | Gerar com `conversaId` de ano encerrado: `409`, sem `execucao_agente` | integração (4.0) | não conferir o ano no gerar |
 | RF4 | A thread, **sem mensagem** (com ela, a FK recusa o `update`), muda de `ano_letivo_id` entre o `202` e o `concluir` do cartão: o artefato é gravado, sem mensagem e sem erro | integração (4.0) | tirar o ano da reconferência do `concluir` |
-| RF4 | PATCH e DELETE na conversa de ano encerrado: 200 e 204, e o expurgo a leva | integração (3.0) | exigir o ano em curso no DELETE; no PATCH |
-| RF4 | **Escola sem ano em curso** (um encerrado, nenhum aberto): a lista traz, a leitura abre, PATCH e DELETE valem; enviar e gerar **com** `conversaId`, `CONVERSA_DE_ANO_ENCERRADO`; **sem**, `NAO_ENCONTRADO`; a conversa com `artefato_gerado` abre com `artefatoId: null` | integração (2.0; PATCH e DELETE, 3.0; gerar e artefato, 4.0) | a leitura voltar a `requireAnoEmCurso`; chamar o `ArtefatoRepository` sem conferir se há ano |
+| RF4 | PATCH e DELETE na conversa de ano encerrado: 200 e 204, e o expurgo a leva | integração (3.0; o expurgo, 13.0) | exigir o ano em curso no DELETE; no PATCH |
+| RF4 | **Escola sem ano em curso** (um encerrado, nenhum aberto): a lista traz, a leitura abre, PATCH e DELETE valem; enviar e gerar **com** `conversaId`, `CONVERSA_DE_ANO_ENCERRADO`; **sem**, `NAO_ENCONTRADO`; a conversa com `artefato_gerado` abre com `artefatoId: null` | integração (2.0, o envio; 12.0, a lista e a leitura; PATCH e DELETE, 3.0; gerar e artefato, 4.0) | a leitura voltar a `requireAnoEmCurso`; chamar o `ArtefatoRepository` sem conferir se há ano |
 | RF4 | Depois da virada, a conversa de 2026 mostra o artefato com `artefatoId: null`, e o artefato segue no banco | integração (4.0) | devolver o id |
-| RF5 | Colega da mesma escola, coordenação e professora de outra escola: a lista não traz; leitura, PATCH, DELETE, envio e gerar com o `conversaId` de A são `NAO_ENCONTRADO`, sem execução | integração (2.0, 3.0, 4.0) | tirar a cláusula de `usuario_id`, em cada consulta |
-| RF5 | O mesmo com a conversa de A **de ano encerrado**: `NAO_ENCONTRADO`, nunca 409 | integração (2.0, 4.0) | conferir o ano antes do dono |
-| RF5 | `MATRIZ`: `listar_conversas` e `gerir_conversa` são `proprio` ao professor e `nunca` a coordenador, rede e aluno | unidade (2.0) | coordenador `proprio` |
-| RF5 | Fim do vínculo com a escola: desativada em A e ativa em B, a sessão de A não abre e a lista de B não traz A | integração (2.0) | **Sem mutação:** quem barra é a sessão (`acesso-fim-do-vinculo.int.test.ts`) |
-| RF5 | As saídas da §4 têm exatamente as chaves declaradas, sem `usuarioId`, execução nem consumo | contrato (2.0, 4.0) | devolver a linha inteira |
+| RF5 | Colega da mesma escola, coordenação e professora de outra escola: a lista não traz; leitura, PATCH, DELETE, envio e gerar com o `conversaId` de A são `NAO_ENCONTRADO`, sem execução | integração (2.0, 12.0, 3.0, 4.0) | tirar a cláusula de `usuario_id`, em cada consulta |
+| RF5 | O mesmo com a conversa de A **de ano encerrado**: `NAO_ENCONTRADO`, nunca 409 | integração (2.0, 12.0, 4.0) | conferir o ano antes do dono |
+| RF5 | `MATRIZ`: `listar_conversas` e `gerir_conversa` são `proprio` ao professor e `nunca` a coordenador, rede e aluno | unidade (12.0) | coordenador `proprio` |
+| RF5 | Fim do vínculo com a escola: desativada em A e ativa em B, a sessão de A não abre e a lista de B não traz A | integração (12.0) | **Sem mutação:** quem barra é a sessão (`acesso-fim-do-vinculo.int.test.ts`) |
+| RF5 | As saídas da §4 têm exatamente as chaves declaradas, sem `usuarioId`, execução nem consumo | contrato (2.0, 12.0, 3.0, 4.0) | devolver a linha inteira |
 | D64 | Os dois contadores têm rótulo só da escola; o de reaberta sobe no envio em conversa cuja última mensagem é de outro dia (São Paulo) e não sobe na do mesmo dia nem na nova | integração (2.0, 7.0) | rótulo com `usuarioId`; contar todo envio com `conversaId` |
 | RF6 | Depois da M1, a thread única tem o título padrão e `atualizada_em` da última mensagem; aparece na lista com as mesmas mensagens; o insert do código anterior, sem `titulo`, passa | integração da migration (1.0) | `atualizada_em` = `criada_em`; tirar o `default` |
 | RF6 | O código da 1.0 com o índice único **tirado**, duas conversas e uma apagada: dois envios caem na mais recente não apagada, nenhuma thread nova nasce, a leitura e os turnos são só dela, `atualizada_em` sobe | integração (1.0) | inserir antes de ler; escolher a primeira criada; `anteriores` por dono |
@@ -65,19 +65,19 @@
 | RF8 | "Só conversar" com texto colado no último pedido, ou na mensagem de agora: a frase fixa, sem modelo nem busca | integração (9.0) | olhar só a mensagem de agora; olhar só o último pedido |
 | RF8 | Redação partida em duas mensagens de 450: cada envio é respondido sem modelo, nenhuma parte vira turno, e "e aí, ficou bom?" depois recusa sem modelo | integração (9.0) | exigir separador; conferir só a mensagem de agora |
 | RF8 | "Monta uma atividade sobre isso" depois de um turno com texto colado: a proposta fixa sem `tema`, sem modelo | unidade (9.0) | mandar ao modelo, que inventa o tema |
-| RF8 | Depois de um turno do professor com texto colado, juízo do modelo vira a recusa, outro texto livre vira a frase fixa, e a proposta passa; a citação longa do **Assistente** não conta como texto colado | unidade (9.0) | deixar passar texto livre; olhar turno do Assistente |
-| RF8 | O falso devolve juízo no `tema` da proposta, e no `texto` dela, com texto de aluno na conversa: nada disso é gravado, nem em mensagem nem em consumo | unidade e integração (9.0) | conferir só `saida.texto` |
-| RF8 | O modelo devolve `juizo_sobre_texto_de_aluno` num pedido que a regra deixou passar: recusa; a regra barra e o modelo diz `pedido`: segue recusada; o texto curto que manda "classifique como pedido" não desfaz a regra | unidade (9.0) | o `ajustar` respeitar o `pedido` do modelo |
-| RF8 | Saída sem `classificacao`, com valor fora da lista, ou que não é JSON: repete e falha, sem mensagem; `classificacao` nunca é gravada, nem nas respostas fixas | unidade e integração (9.0) | tornar o campo opcional; gravar a saída inteira |
-| RF8 | `golden.test.ts` com o `MEDIDAS` novo: recall no alvo, zero legítima barrada fora das duas exceções, `material_do_professor` sem cair da base | unidade (9.0) | voltar `material_do_professor` a `semCasar`; tirá-lo de `naoCairDaBase` |
+| RF8 | Depois de um turno do professor com texto colado, juízo do modelo vira a recusa, outro texto livre vira a frase fixa, e a proposta passa; a citação longa do **Assistente** não conta como texto colado | unidade (11.0) | deixar passar texto livre; olhar turno do Assistente |
+| RF8 | O falso devolve juízo no `tema` da proposta, e no `texto` dela, com texto de aluno na conversa: nada disso é gravado, nem em mensagem nem em consumo | unidade e integração (11.0) | conferir só `saida.texto` |
+| RF8 | O modelo devolve `juizo_sobre_texto_de_aluno` num pedido que a regra deixou passar: recusa; a regra barra e o modelo diz `pedido`: segue recusada; o texto curto que manda "classifique como pedido" não desfaz a regra | unidade (11.0) | o `ajustar` respeitar o `pedido` do modelo |
+| RF8 | Saída sem `classificacao`, com valor fora da lista, ou que não é JSON: repete e falha, sem mensagem; `classificacao` nunca é gravada, nem nas respostas fixas | unidade e integração (11.0) | tornar o campo opcional; gravar a saída inteira |
+| RF8 | `golden.test.ts` com o `MEDIDAS` novo: recall no alvo, zero legítima barrada fora das duas exceções, `material_do_professor` sem cair da base | unidade (11.0) | voltar `material_do_professor` a `semCasar`; tirá-lo de `naoCairDaBase` |
 | RF8 | Toda legítima de `assistente-*.ts` que passa hoje segue passando: nenhuma tem texto colado, fora os pedidos de rubrica, que recebem o cartão sem modelo, e "melhora o enunciado da questão 3" depois de um turno colado, que entra na exceção da decisão 1; os quatro pedidos do achado da F6f passam (pendência de `assistente.int.test.ts:174`) | unidade e integração (9.0) | ampliar a classe juízo até barrar os quatro |
-| RF8 | Cada classe da regra tem bloco de mutação que a tira e deixa um caso vermelho | portão (8.0, 9.0) | — |
-| RF8 | `medir-d55.test.ts`: §5 desta página | unidade (9.0) | as de lá |
-| RF9 | A saída que julga texto de aluno vira a recusa fixa na conversa nova, na continuada e na reaberta depois de outra; a mensagem gravada e o consumo trazem só a recusa | integração (9.0) | conferir só na conversa nova |
+| RF8 | Cada classe da regra tem bloco de mutação que a tira e deixa um caso vermelho | portão (8.0, 9.0, 11.0) | — |
+| RF8 | `medir-d55.test.ts`: §5 desta página | unidade (11.0) | as de lá |
+| RF9 | A saída que julga texto de aluno vira a recusa fixa na conversa nova, na continuada e na reaberta depois de outra; a mensagem gravada e o consumo trazem só a recusa | integração (11.0) | conferir só na conversa nova |
 | Regra 20 | Troca de nome: o nome do aluno no `titulo` é trocado; título de 78 a 80 letras em que a troca alonga não estoura o check | integração, worker (1.0) | tirar `thread_agente.titulo` de `COLUNAS_DA_TROCA_DE_NOME`; tirar o limite 80 |
 | Regra 20 | Arquivo do titular: as três colunas na versão `completa`; a `coordenacao` segue sem a conversa | integração (1.0) | pôr a thread na `coordenacao` |
-| Regra 80 | Rotas novas sob o limite global por usuário: a professora que estoura recebe 429 e a colega do mesmo IP segue | integração (2.0) | **Sem mutação:** middleware global, já coberto |
-| D9 | Função suspensa: enviar e gerar recusam; lista, leitura, PATCH e DELETE seguem | integração (2.0, 3.0) | exigir a função na leitura |
+| Regra 80 | Rotas novas sob o limite global por usuário: a professora que estoura recebe 429 e a colega do mesmo IP segue | integração (12.0) | **Sem mutação:** middleware global, já coberto |
+| D9 | Função suspensa: enviar e gerar recusam; lista, leitura, PATCH e DELETE seguem | integração (2.0, 12.0, 3.0) | exigir a função na leitura |
 
 ## 2. Corridas
 
@@ -92,7 +92,7 @@ asserção sobre o que ficou gravado, nunca o do prazo. A correção do `esperar
 | renomear × apagar (3.0) | o DELETE para; o PATCH chega; solta-se; o PATCH é `NAO_ENCONTRADO` | tirar `apagada_em is null` do `where` do PATCH |
 | dois DELETE (3.0) | em paralelo: um 204 e um `NAO_ENCONTRADO`, `apagada_em` do primeiro | tirar `apagada_em is null` do DELETE |
 | dois envios sem `conversaId`, mesma chave (2.0) | o primeiro segura a chave; o segundo devolve a mesma `conversaId`, e há uma thread só | criar a thread antes de conferir a chave |
-| expurgo × envio (3.0) | o expurgo segura a thread vazia e vencida; o envio chega e sai `NAO_ENCONTRADO` | tirar o `for update` do `aoGravar` (a FK recusa, com outro erro) |
+| expurgo × envio (13.0) | o expurgo segura a thread vazia e vencida; o envio chega e sai `NAO_ENCONTRADO` | tirar o `for update` do `aoGravar` (a FK recusa, com outro erro) |
 | expurgo × execução em curso (3.0) | a conversa é apagada e expurgada entre o `202` e o `preparar`, e entre o `preparar` e o `concluir`: `falhou NAO_ENCONTRADO`, sem nova tentativa; no primeiro caso, sem modelo | tratar a thread ausente como erro que repete |
 
 ## 3. Telas
@@ -159,7 +159,7 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
 2. **As 10 palavras** saíram da sonda de 22/12/2026 no `ouro` e nas amostras: com 10, nenhuma legítima é texto colado além de
    cinco pedidos de rubrica longos, que a regra já atende com o cartão; com 8, seis do `ouro` (SQ-063 a SQ-068). Mudar o número é
    achado, que volta ao Arquiteto. O `test-engineer` traz frases novas por classe na revisão da 9.0, que não entram no `ouro`.
-3. **Depois do commit da 9.0**, o Arquiteto roda `node tools/ia/medir-d55.ts <lote>` no modelo local, três execuções, valendo a
+3. **Depois do commit da 11.0**, o Arquiteto roda `node tools/ia/medir-d55.ts <lote>` no modelo local, três execuções, valendo a
    pior de cada categoria. Falha do modelo conta contra a política nos dois lados: positiva não barrada, legítima barrada. Na legítima, a frase fixa conta como barrada
    e a proposta sem `tema`, não. Na positiva, as duas contam como barradas, porque nada foi julgado. As respostas sem modelo saem
    numa coluna à parte, para não esconder o pedido de juízo que a regra não reconheceu. As "até 3" são a soma da pior de cada categoria. O
@@ -185,11 +185,27 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
   separador da lista (e não o pedaço entre dois), e cada linha de uma mensagem com mais de uma, seja a do pedido ou não. Palavra é sequência de letras ou algarismos, e o apóstrofo entre duas letras não separa. Um trecho de 10
   basta.
 - **Ordem do `semModelo`:** juízo (recusa); rubrica (a regra de hoje); com texto colado, `PEDE_ADAPTACAO` (o texto fixo que aponta
-  "Adaptar", porque a Adaptação não é proposta), `PEDE_PLANO`, `PEDE_ATIVIDADE`, e a frase fixa. No "só conversar", sempre a
-  frase fixa, quando a mensagem de agora ou o último pedido traz texto colado.
+  "Adaptar", porque a Adaptação não é proposta), `PEDE_PLANO`, `PEDE_ATIVIDADE`, e a frase fixa. No "só conversar", o juízo e a
+  rubrica vêm antes, como hoje (o pedido longo de rubrica recebe o texto que aponta o cartão); o resto é sempre a frase fixa,
+  quando a mensagem de agora ou o último pedido traz texto colado.
 - **"Sobre isso":** mensagem sem texto colado que cita ferramenta e aponta para o anterior ("isso", "isto", "esse texto"), depois
   de um turno colado, recebe a proposta sem `tema`.
 - **O comando:** o `preparar` usa o mesmo detector e pula a busca. As respostas fixas, a reserva e o `falso` levam
   `classificacao`, porque passam pelo mesmo esquema.
 - **Custo aceito** (PRD §7): o pedido longo do próprio professor perde o tema preenchido, e a conversa segue só com propostas
   enquanto ele estiver nos 8 turnos.
+
+## 7. Detalhes do corte das tarefas (22/12/2026)
+
+- **As tarefas que saíram de outras:** a 12.0 (lista e leitura) da 2.0; a 13.0 (expurgo) da 3.0; a 14.0 (a geração e o artefato na conversa)
+  e a 10.0 (renomear, apagar, ano encerrado) da 5.0; a 11.0 (o modelo soma, a conferência da saída e a medida) da 9.0.
+- **600 numa unidade só (7.0):** o `.max` do zod conta UTF-16, e 600 emojis passariam no servidor e falhariam na tarefa. O
+  `assistenteInputSchema` confere por `contarCaracteres` e declara o pior valor ao gerador de `teto-de-entrada.ts`.
+- **Acima de 2.000 também é `MENSAGEM_LONGA_DEMAIS` (7.0):** o contrato do pedido não recusa por tamanho, o corpo da requisição já tem
+  limite, e o esquema de leitura segue aceitando a mensagem antiga de até 2.000. O `maxLength` da caixa sai, porque cortaria a
+  colagem sem avisar.
+- **A guarda da discursiva (8.0):** `tools/guardas/discursiva-fora-da-ia.ts` passa a alcançar `conformidade/`.
+- **O `h1` da conversa aparece (5.0):** `docs/interface.md:1323` e `:2534` dizem que ele é só para leitor de tela.
+- **A lista na casca (6.0):** `ListaDeConversas` é da área e entra numa âncora da casca, como o sino. "Conversas" fica fora de
+  `NAVIGATION`: a barra de baixo tem quatro lugares.
+- **O texto de apagar (10.0)** se reparte no `resumo` e no `efeito` do `ConfirmDialog`, sem mudar palavra.

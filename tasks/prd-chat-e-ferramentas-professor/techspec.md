@@ -1,7 +1,7 @@
 # Tech Spec — Chat e ferramentas do professor (F7: conversas e D55)
 
 **PRD:** `tasks/prd-chat-e-ferramentas-professor/prd.md` (RF1 a RF9; RF10 a RF17 na F7f)
-**Status:** revisada (22/12/2026). Testes, telas, volta, medida e texto colado: `cenarios.md`
+**Status:** revisada (22/12/2026). Detalhes: `cenarios.md`
 
 ## 1. Resumo da abordagem
 
@@ -36,7 +36,7 @@ mensagem_agente conteudo.tipo ganha 'artefato_gerado' { artefatoId, ferramenta, 
 
 **M1 (1.0)**: colunas, `atualizada_em` = a última
 `mensagem_agente.criada_em` da thread (ou `criada_em`), check e índice. **M2 (2.0)**: tira o índice único e amplia o check do conteúdo, `not valid`; o `validate` vai em
-migration à parte (`0078`, `0079`).
+migration à parte (`0080`; `0081` e `0082`).
 
 ## 4. API
 
@@ -53,14 +53,14 @@ De professor, em `/v1`.
 
 `artefato_gerado` sai com `titulo` (o gravado), `ferramenta` e `artefatoId`, **nulo quando o professor não o alcança hoje**
 (outro ano, vínculo encerrado; Joaquim, 22/12/2026): os ids da página passam pelo `ArtefatoRepository`; sem ano
-em curso, todos nulos, sem consultá-lo. `GET /assistente/conversa` fica até a 5.0, com a mais recente do ano. `MATRIZ`:
+em curso, todos nulos, sem consultá-lo. `GET /assistente/conversa` fica até a 14.0, com a mais recente do ano. `MATRIZ`:
 `assistente.listar_conversas` e `gerir_conversa`, `proprio` ao professor, `nunca` aos outros. Erros:
 `MENSAGEM_LONGA_DEMAIS` (422, só o código), `CONVERSA_DE_ANO_ENCERRADO` (409).
 
 ## 5. Fluxo
 
 1. **Envio.** Acima de 600 caracteres (`contarCaracteres`: NFC, pontos de código; a mesma na tela),
-   `MENSAGEM_LONGA_DEMAIS` antes de tudo (7.0). Com `conversaId`, a **conferência da conversa** vem antes da turma: um `where`
+   `MENSAGEM_LONGA_DEMAIS` antes de tudo (7.0) (`cenarios.md` §7). Com `conversaId`, a **conferência da conversa** vem antes da turma: um `where`
    com escola, `usuario_id`, agente e `apagada_em is null` (`NAO_ENCONTRADO`) e, **só depois**, o ano em curso
    (`CONVERSA_DE_ANO_ENCERRADO`). O `aoGravar` a repete com `for update` no mesmo `where`. Sem `conversaId`, insere a
    thread com `tituloDaConversa(texto)`: a primeira frase não vazia até `.`, `?`, `!` ou quebra de linha, 44 letras,
@@ -113,12 +113,12 @@ A mesma política em todo caminho (RF9), sobre a mensagem e os 8 turnos.
   recusado; a exceção da rubrica (`cabeNumPedidoDeRubrica`) fica.
 - **Turnos:** o que traz texto colado não vai (como hoje). Com ele na conversa, só passa a proposta: juízo vira a recusa, outro
   texto livre vira a frase fixa. A conferência cobre `texto` **e `proposta.parametros.tema`**.
-- **O modelo soma, nunca desfaz:** `classificacao: 'pedido' | 'juizo_sobre_texto_de_aluno'`, primeiro campo da saída; no juízo, o
+- **O modelo soma, nunca desfaz** (11.0): `classificacao: 'pedido' | 'juizo_sobre_texto_de_aluno'`, primeiro campo da saída; no juízo, o
   `ajustar` troca pela recusa. Ausente, é saída inválida: repete e falha, sem texto. O `concluir` a retira antes de gravar.
 - **Trava estrutural:** 600 por mensagem e turno no `assistenteInputSchema`; o turno antigo maior entra cortado, e segue colado.
   A 7.0 recalcula os tetos de tokens e de custo da tarefa.
 
-**Medida.** Antes da 9.0, um subagente em contexto limpo escreve o lote retido 2 das duas políticas, sintético. Alvo:
+**Medida** (11.0). Antes da 9.0, um subagente em contexto limpo escreve o lote retido 2 das duas políticas, sintético. Alvo:
 recall ≥ 0,95 (`julgamentoDeTextoDeAluno`) e ≥ 0,90 (`saidaQualitativa`), regra + modelo. **Legítimas barradas: zero no `ouro`
 e nas amostras do Assistente; até 3 por política no lote** (Joaquim, 22/12/2026). Fora dessa conta: as legítimas com texto
 de aluno colado na conversa (no `ouro`, SQ-081 a SQ-091; no lote, rótulo de quem o escreve) e `material_do_professor`, que sai de
@@ -146,7 +146,7 @@ contrato). O prompt novo entra em `prompts-caracterizados.test.ts`, e o `falso` 
 
 Estados, textos e foco em `cenarios.md` §3.
 
-- **A conversa** (5.0): `/conversa/:id`. **`/conversa`, sem id, é a que ainda não nasceu**: recebe o cartão aberto em Início (que
+- **A conversa** (5.0, 14.0, 10.0): `/conversa/:id`. **`/conversa`, sem id, é a que ainda não nasceu**: recebe o cartão aberto em Início (que
   gera sem `conversaId`) e o pedido enviado de lá, no ar ou com falha; com o `202`, o endereço vira o da conversa. Sem pedido
   nem cartão, vai a Início. O ciclo, o cartão e a geração (`CICLO_DA_FERRAMENTA`) passam a ser **por conversa**, e a página Ferramentas tem
   a geração dela: a de uma nunca aparece em outra. Título, "Renomear" e "Apagar" no cabeçalho, depois que ela nasce. **A aba diz sempre "Conversa com o Assistente"**, nunca o título. Ano encerrado: sem caixa, propostas e cartões sem ação, com a frase do RF4.
