@@ -1,9 +1,9 @@
 # Estado da execução — chat-e-ferramentas-professor
 
 ## Agora
-- **Espero:** linha 2, o `RELATÓRIO` do `Implementador 2` com a 12.0 (1ª tentativa, porte grande, desde 22/12 ~20:36); linha 3, o do `Implementador 3` com a correção `2026-12-22-base-fixa-acima-do-teto` (esteira 51167106821 vermelha em `b84b419`: base fixa de 40006 B > 40000 B, depois de `8fe3c892`), desde ~20:34.
-- **Devo ainda:** a 9.0, o lote retido 2 do `Arquiteto` (pedir quando a 7.0 começar). Segue sem corte em duas specs (Joaquim, 11:16).
-- **Base:** `spec/chat-e-ferramentas-professor` em `91fb62fb` (2.0 encontrada, `66cf7ea5`)
+- **Espero:** linha 2, o `RELATÓRIO` do `Implementador 2` com a 12.0 (1ª tentativa, porte grande, desde 22/12 ~20:36). Linha 3 ociosa: nada liberado em paralelo com a 12.0.
+- **Devo ainda:** a 9.0, o lote retido 2 do `Arquiteto` (pedir quando a 7.0 começar). Segue sem corte em duas specs (Joaquim, 11:16). Ler a esteira de `e6ecd6ab` no próximo encontro: tem de sair verde da base fixa (51167106821 era o vermelho que a correção consertou).
+- **Base:** `spec/chat-e-ferramentas-professor` em `e6ecd6ab` (correção base-fixa encontrada, `d7747b48`)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -12,6 +12,7 @@
 | 1.0 | `afe75945` | Sonnet 5.6 | 1 (test-engineer e revisor-geral, 2) | linha 2; encontro passou depois do modo jogo; o Implementador 2 parou despachante e workers do compose de teste 2 deixados pelo andar antigo `educaia--specagentes--l2` |
 | 8.0 | `d5eb6a77` | Sonnet 5.6 | 2 (test-engineer reprovou r1) | linha 3; `Para o Joaquim:` 2 linhas do TODO.md pedem aval para mudar as regras 30 e 70 (parada abaixo) |
 | 2.0 | `66cf7ea5` | Sonnet 5.6 | 2 (todos aprovados na 2ª) | linha 2; DIVERGÊNCIA de desenho triada pelo Arquiteto (saída A) antes; telas vistas, sem conversa com mensagens |
+| correção `2026-12-22-base-fixa-acima-do-teto` | `d7747b48` | Sonnet 5.6 | 1 (todos aprovados) | linha 3; esteira 51167106821 vermelha em `b84b419` (40006 B > 40000 B, depois de `8fe3c892`); folga agora de 55 B, no TODO.md para a retro |
 
 ## Esperando o Joaquim
 - **Herdadas da F11, ainda abertas** (texto completo em `tasks/prd-agentes/estado.md`, "Esperando o Joaquim"): o motivo "Sem motivo registrado." da coordenação como lacuna da AIA (`TODO.md`); o TODO de Eu; o item 8 do `conformidade-reviewer` contra a D55; as 5 lacunas da AIA (tarefa 13.0); o ensaio da suspensão em todas as escolas; a imagem da volta à 8.0 no runbook. Nenhuma segura a F7.
