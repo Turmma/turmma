@@ -14,7 +14,7 @@ import ts from 'typescript'
  * **Os permitidos** são os da Tech Spec: a pasta da discursiva, o módulo que a liga, `correcao/`, `minha-atividade/` e `prova-no-papel/` da API, `packages/core/src/atividade/`, o titular, a retenção, o ciclo de vida, o schema,
  * a classificação de privacidade, o barril do core, o teste e o processador do worker que **não** importa a IA. A pasta da prova no papel é permitida **sem a IA**: a prova no papel é sem IA (D83), e o arquivo dela que a importa é acusado,
  * com ou sem a tabela. O processador de IA do worker é o que importa, de `@educa/core`, um nome
- * que o barril exporta de `./ia/`: ele não está entre os permitidos. A guarda falha quando o alvo some (a tabela renomeada, a pasta movida, o barril sem exportar a IA).
+ * que o barril exporta de `./ia/` ou de `./conformidade/` (a política da D55, que saiu de `ia/`): ele não está entre os permitidos. A guarda falha quando o alvo some (a tabela renomeada, a pasta movida, o barril sem exportar a IA ou a política).
  *
  * **O limite declarado:** a tabela alcançada por um apelido (`const t = core['respostaDiscursiva' + '']`, ou um objeto que a recebe com outro nome) passa; quem a pega é a revisão.
  */
@@ -27,6 +27,10 @@ export const CAMINHO_DO_SCHEMA = 'packages/core/src/db/schema/discursiva.ts'
 export const CAMINHO_DO_BARRIL = 'packages/core/src/index.ts'
 export const PASTA_DOS_PROCESSADORES = 'apps/worker/src/processors/'
 export const PASTA_DO_PAPEL = 'apps/api/src/atividade/prova-no-papel/'
+/** A política da D55 (chat-e-ferramentas-professor, 8.0): saiu de `ia/` e continua sendo da IA para esta guarda, pela pasta e pelo que o barril exporta dela. */
+export const PASTA_DA_CONFORMIDADE = 'packages/core/src/conformidade/'
+/** De onde o barril do core exporta a IA e a política dela. */
+const DE_ONDE_O_BARRIL_EXPORTA_A_IA = ['./ia/', './conformidade/'] as const
 
 /** A Tech Spec §7b(a): quem alcança as tabelas. O que não está aqui, e não é teste, não as alcança. */
 export const PERMITIDOS: readonly string[] = [
@@ -47,7 +51,7 @@ export const PERMITIDOS: readonly string[] = [
 ]
 
 /** As pastas da IA e do que a alimenta: cada uma tem o seu caso na guarda. Não são necessárias para decidir (o que não é permitido já é recusado); dizem o que o relatório chama de proibido. */
-export const PASTAS_DA_IA: readonly string[] = ['packages/core/src/ia/', 'apps/api/src/ia/', 'apps/api/src/tutor/', 'apps/api/src/assistente/', 'apps/api/src/governanca/']
+export const PASTAS_DA_IA: readonly string[] = ['packages/core/src/ia/', PASTA_DA_CONFORMIDADE, 'apps/api/src/ia/', 'apps/api/src/tutor/', 'apps/api/src/assistente/', 'apps/api/src/governanca/']
 
 export interface ArquivoLido {
   /** Caminho a partir da raiz, com `/`. */
@@ -65,25 +69,32 @@ const arvoreDe = ({ caminho, texto }: ArquivoLido): ts.SourceFile => ts.createSo
 
 export const ehTeste = (caminho: string): boolean => /\.(?:test|spec)\.tsx?$/u.test(caminho) || caminho.split('/').some((parte) => parte === 'test' || parte === '__fixtures__')
 
-/** O que o barril do core exporta de `./ia/`: o nome, como quem importa do `@educa/core` o escreve. */
-export function nomesDaIaNoBarril(barril: string): Set<string> {
+/** Os nomes que o barril do core exporta dos módulos cujo caminho começa por um dos `prefixos`. */
+function nomesDoBarrilDe(barril: string, prefixos: readonly string[]): Set<string> {
   const nomes = new Set<string>()
   const fonte = arvoreDe({ caminho: CAMINHO_DO_BARRIL, texto: barril })
   for (const no of fonte.statements) {
-    if (!ts.isExportDeclaration(no) || no.moduleSpecifier === undefined || !ts.isStringLiteral(no.moduleSpecifier) || !no.moduleSpecifier.text.startsWith('./ia/')) continue
+    if (!ts.isExportDeclaration(no) || no.moduleSpecifier === undefined || !ts.isStringLiteral(no.moduleSpecifier)) continue
+    const de = no.moduleSpecifier.text
+    if (!prefixos.some((prefixo) => de.startsWith(prefixo))) continue
     if (no.exportClause !== undefined && ts.isNamedExports(no.exportClause)) for (const elemento of no.exportClause.elements) nomes.add(elemento.name.text)
   }
   return nomes
 }
 
+/** O que o barril do core exporta de `./ia/` e de `./conformidade/`: o nome, como quem importa do `@educa/core` o escreve. */
+export function nomesDaIaNoBarril(barril: string): Set<string> {
+  return nomesDoBarrilDe(barril, DE_ONDE_O_BARRIL_EXPORTA_A_IA)
+}
+
 /** Casa o pacote exato do núcleo e recusa os subcaminhos dele. */
 const DO_CORE = /^@educa\/core$/u
 
-/** O `import` que traz a IA: um módulo de `/ia/`, ou do `@educa/core` um nome que o barril exporta de `./ia/`. */
+/** O `import` que traz a IA: um módulo de `/ia/` ou de `/conformidade/`, ou do `@educa/core` um nome que o barril exporta de `./ia/` ou de `./conformidade/`. */
 function importacaoDaIa(fonte: ts.SourceFile, nomesDaIa: ReadonlySet<string>): ts.Statement | undefined {
   return fonte.statements.find((no) => {
     if (!ts.isImportDeclaration(no) || !ts.isStringLiteral(no.moduleSpecifier)) return false
-    if (/(?:^|\/)ia\//u.test(no.moduleSpecifier.text)) return true
+    if (/(?:^|\/)(?:ia|conformidade)\//u.test(no.moduleSpecifier.text)) return true
     if (!DO_CORE.test(no.moduleSpecifier.text)) return false
     const ligacoes = no.importClause?.namedBindings
     return ligacoes !== undefined && ts.isNamedImports(ligacoes) && ligacoes.elements.some((elemento) => nomesDaIa.has((elemento.propertyName ?? elemento.name).text))
@@ -220,15 +231,18 @@ const exportaAsTabelas = (texto: string): boolean => {
   return TABELAS.every((tabela) => exportados.has(tabela))
 }
 
-/** O barril exporta as duas tabelas e, de `./ia/`, ao menos um nome: sem isso, "o processador que importa a IA" seria sempre a lista vazia. */
-const barrilCompleto = (texto: string): boolean => TABELAS.every((tabela) => texto.includes(tabela)) && nomesDaIaNoBarril(texto).size > 0
+/** O barril exporta as duas tabelas e, de `./ia/` e de `./conformidade/`, ao menos um nome de cada: sem isso, "o processador que importa a IA" seria sempre a lista vazia. */
+const barrilCompleto = (texto: string): boolean => TABELAS.every((tabela) => texto.includes(tabela)) && DE_ONDE_O_BARRIL_EXPORTA_A_IA.every((de) => nomesDoBarrilDe(texto, [de]).size > 0)
 
-/** O alvo que sumiu: o schema sem as tabelas, a pasta da discursiva sem arquivo, o barril sem as tabelas ou sem a IA. Vazio quando tudo está onde a guarda espera. */
+/** A pasta existe e tem ao menos um `.ts` que não é teste. */
+const temCodigo = (raiz: string, pasta: string): boolean => existsSync(join(raiz, pasta)) && readdirSync(join(raiz, pasta)).some((nome) => /\.ts$/u.test(nome) && !ehTeste(nome))
+
+/** O alvo que sumiu: o schema sem as tabelas, a pasta da discursiva ou a da conformidade sem código, o barril sem as tabelas, sem a IA ou sem a política. Vazio quando tudo está onde a guarda espera. */
 export function alvosQueSumiram(raiz: string): string[] {
   const sumidos: string[] = []
   if (!arquivoCumpre(raiz, CAMINHO_DO_SCHEMA, exportaAsTabelas)) sumidos.push(CAMINHO_DO_SCHEMA)
-  const pasta = join(raiz, PASTA_DA_DISCURSIVA)
-  if (!existsSync(pasta) || !readdirSync(pasta).some((nome) => /\.ts$/u.test(nome))) sumidos.push(PASTA_DA_DISCURSIVA)
+  if (!temCodigo(raiz, PASTA_DA_DISCURSIVA)) sumidos.push(PASTA_DA_DISCURSIVA)
+  if (!temCodigo(raiz, PASTA_DA_CONFORMIDADE)) sumidos.push(PASTA_DA_CONFORMIDADE)
   if (!arquivoCumpre(raiz, CAMINHO_DO_BARRIL, barrilCompleto)) sumidos.push(CAMINHO_DO_BARRIL)
   return sumidos
 }

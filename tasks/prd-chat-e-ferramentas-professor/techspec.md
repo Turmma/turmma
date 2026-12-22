@@ -22,6 +22,13 @@ recusada antes do agendador, a que traz texto colado é respondida sem modelo, a
 | `packages/shared` (`assistente/conversa.ts`, `time/execucao.ts`, `permissao/matriz.ts`) | contratos, `tituloDaConversa`, `contarCaracteres`, ações |
 | `apps/web` (`areas/professor/assistente/`, `CascaDaEscola.tsx`, `paths.ts`) | a conversa por endereço, a lista |
 
+**O movimento da 8.0.** A caracterização vai no commit da tarefa, e não num commit só dela, porque o hook exige revisão e carimbo;
+o retrato (`packages/core/src/conformidade/__fixtures__/retrato-da-d55.json`) foi gravado com o código ainda em
+`propor-ferramenta.ts`. `pedeJulgamentoDeTextoDeAluno` e `razaoNaFrase` saem divididas em funções menores, porque arquivo novo não
+herda a supressão de `complexity` (a catraca): o teto vai de 232 a 230. `respostaDaRecusa`, o `falso` e o tema ficam na tarefa de IA;
+`PERGUNTA_DA_RUBRICA` vai com a recusa. `tools/guardas/camadas.cjs` proíbe `conformidade/` de importar `ia/tasks/`, `ia/task.ts` e
+`ia/llm-gateway.ts`, fora os testes, e a guarda da discursiva reprova se a pasta perder o código ou o barril deixar de exportar dela.
+
 ## 3. Modelo de dados
 
 ```

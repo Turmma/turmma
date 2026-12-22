@@ -10,6 +10,7 @@ import {
   lerFontes,
   nomesDaIaDaArvore,
   nomesDaIaNoBarril,
+  PASTA_DA_CONFORMIDADE,
   PASTA_DA_DISCURSIVA,
   PASTAS_DA_IA,
   PERMITIDOS,
@@ -68,8 +69,8 @@ describe('cada pasta da IA, por forma de alcançar o texto', () => {
     expect(onde([fixtureEm(fixture, caminho)])).toEqual([`${caminho}:${String(linha)}`])
   })
 
-  it('a lista das pastas da IA é a da Tech Spec §7b(a)', () => {
-    expect([...PASTAS_DA_IA]).toEqual(['packages/core/src/ia/', 'apps/api/src/ia/', 'apps/api/src/tutor/', 'apps/api/src/assistente/', 'apps/api/src/governanca/'])
+  it('a lista das pastas da IA é a da Tech Spec §7b(a), com a `conformidade/` da política da D55', () => {
+    expect([...PASTAS_DA_IA]).toEqual(['packages/core/src/ia/', 'packages/core/src/conformidade/', 'apps/api/src/ia/', 'apps/api/src/tutor/', 'apps/api/src/assistente/', 'apps/api/src/governanca/'])
   })
 
   it.each(PASTAS_DA_IA)('%s: o vizinho legítimo (o contrato, o nome numa propriedade, o texto em comentário) passa', (pasta) => {
@@ -121,6 +122,8 @@ describe('a exceção do papel é só a pasta dele', () => {
   it.each([
     ['o nome da IA pelo barril', "import { LLMError } from '@educa/core'"],
     ['o módulo de ia/ por caminho relativo', "import { sugerir } from '../../ia/sugerir.js'"],
+    ['a política da D55 pelo barril', "import { pedeNota } from '@educa/core'"],
+    ['o módulo de conformidade/ por caminho relativo', "import { pedeNota } from '../../conformidade/d55.js'"],
   ])('na pasta do papel, %s é acusado, mesmo sem tabela, na linha do `import`', (_forma, importacao) => {
     expect(onde([{ caminho: NO_PAPEL, texto: `// lançamento\n${importacao}\n` }])).toEqual([`${NO_PAPEL}:2`])
   })
@@ -146,7 +149,15 @@ describe('os processadores de IA do worker, pelo que importam de packages/core/s
   const DO_WORKER = 'apps/worker/src/processors/'
 
   it('o barril diz quais nomes são da IA, e só eles', () => {
-    expect([...NOMES_DA_IA].sort()).toEqual(['PedidoDeExemplo', 'LLMError', 'LLMProvider', 'LLM_ERROR_CODES'].sort())
+    expect([...NOMES_DA_IA].sort()).toEqual(['PedidoDeExemplo', 'LLMError', 'LLMProvider', 'LLM_ERROR_CODES', 'pedeNota'].sort())
+  })
+
+  it('o que importa a política da D55 pelo barril, ou o módulo de conformidade/ por caminho relativo, é processador de IA, e é acusado se alcança a tabela', () => {
+    const peloBarril = { caminho: `${DO_WORKER}julgar.ts`, texto: "import { pedeNota, respostaDiscursiva } from '@educa/core'\n" }
+    const peloCaminho = { caminho: `${DO_WORKER}julgar-de-perto.ts`, texto: "import { respostaDiscursiva } from '@educa/core'\nimport { pedeNota } from '../../../../packages/core/src/conformidade/d55.js'\n" }
+    expect(processadoresDeIa([peloBarril, peloCaminho], NOMES_DA_IA)).toEqual([peloBarril.caminho, peloCaminho.caminho])
+    expect(onde([peloBarril])).toEqual([`${peloBarril.caminho}:1`])
+    expect(onde([peloCaminho])).toEqual([`${peloCaminho.caminho}:1`])
   })
 
   it('o que importa um nome da IA é processador de IA, e é acusado; o que importa só retenção, não', () => {
@@ -169,17 +180,19 @@ describe('os processadores de IA do worker, pelo que importam de packages/core/s
 describe('o alvo some', () => {
   const SCHEMA = 'export const respostaDiscursiva = {}\nexport const correcaoDiscursiva = {}'
   const BARRIL = lerFixture('barril.ts')
-  const completos: Record<string, string> = { [CAMINHO_DO_SCHEMA]: SCHEMA, [`${PASTA_DA_DISCURSIVA}resposta-discursiva.service.ts`]: 'export {}', [CAMINHO_DO_BARRIL]: BARRIL }
+  const POLITICA = `${PASTA_DA_CONFORMIDADE}d55.ts`
+  const completos: Record<string, string> = { [CAMINHO_DO_SCHEMA]: SCHEMA, [`${PASTA_DA_DISCURSIVA}resposta-discursiva.service.ts`]: 'export {}', [POLITICA]: 'export {}', [CAMINHO_DO_BARRIL]: BARRIL }
 
-  it('com o schema, a pasta e o barril onde a guarda espera, nada sumiu', () => {
+  it('com o schema, as pastas e o barril onde a guarda espera, nada sumiu', () => {
     expect(alvosQueSumiram(raizCom(completos))).toEqual([])
   })
 
-  it.each([CAMINHO_DO_SCHEMA, `${PASTA_DA_DISCURSIVA}resposta-discursiva.service.ts`, CAMINHO_DO_BARRIL])('o arquivo %s apagado reprova, sem lançar', (apagado) => {
+  it.each([CAMINHO_DO_SCHEMA, `${PASTA_DA_DISCURSIVA}resposta-discursiva.service.ts`, `${PASTA_DA_CONFORMIDADE}d55.ts`, CAMINHO_DO_BARRIL])('o arquivo %s apagado reprova, sem lançar', (apagado) => {
     const { [apagado]: _fora, ...resto } = completos
     const raiz = raizCom(resto)
     expect(() => alvosQueSumiram(raiz)).not.toThrow()
-    expect(alvosQueSumiram(raiz)).toEqual([apagado.endsWith('.service.ts') ? PASTA_DA_DISCURSIVA : apagado])
+    const pasta = [PASTA_DA_DISCURSIVA, PASTA_DA_CONFORMIDADE].find((alvo) => apagado.startsWith(alvo))
+    expect(alvosQueSumiram(raiz)).toEqual([pasta ?? apagado])
   })
 
   it.each([
@@ -190,10 +203,16 @@ describe('o alvo some', () => {
   })
 
   it.each([
-    ['sem exportar as tabelas', "export { LLMError } from './ia/errors.js'"],
-    ['sem exportar nada de ./ia/', "export { correcaoDiscursiva, respostaDiscursiva } from './db/schema/discursiva.js'"],
+    ['sem exportar as tabelas', "export { LLMError } from './ia/errors.js'\nexport { pedeNota } from './conformidade/d55.js'"],
+    ['sem exportar nada de ./ia/', "export { correcaoDiscursiva, respostaDiscursiva } from './db/schema/discursiva.js'\nexport { pedeNota } from './conformidade/d55.js'"],
+    ['sem exportar nada de ./conformidade/', "export { correcaoDiscursiva, respostaDiscursiva } from './db/schema/discursiva.js'\nexport { LLMError } from './ia/errors.js'"],
   ])('o barril %s reprova: a lista dos processadores de IA não pode ficar vazia por engano', (_caso, texto) => {
     expect(alvosQueSumiram(raizCom({ ...completos, [CAMINHO_DO_BARRIL]: texto }))).toEqual([CAMINHO_DO_BARRIL])
+  })
+
+  it('a pasta da conformidade só com o teste reprova: a política saiu de lá', () => {
+    const { [POLITICA]: _politica, ...resto } = completos
+    expect(alvosQueSumiram(raizCom({ ...resto, [`${PASTA_DA_CONFORMIDADE}d55.test.ts`]: 'export {}' }))).toEqual([PASTA_DA_CONFORMIDADE])
   })
 
   it('a pasta da discursiva sem nenhum .ts reprova', () => {
@@ -231,7 +250,7 @@ describe('o repositório de verdade', () => {
     expect(violacoesDaDiscursiva(arquivos, nomesDaIaDaArvore(raizRepositorio))).toEqual([])
   })
 
-  it('o schema, a pasta e o barril estão onde a guarda espera', () => {
+  it('o schema, as pastas e o barril estão onde a guarda espera', () => {
     expect(alvosQueSumiram(raizRepositorio)).toEqual([])
   })
 

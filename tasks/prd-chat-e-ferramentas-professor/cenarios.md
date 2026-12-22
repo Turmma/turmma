@@ -207,7 +207,12 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
 - **Acima de 2.000 também é `MENSAGEM_LONGA_DEMAIS` (7.0):** o contrato do pedido não recusa por tamanho, o corpo da requisição já tem
   limite, e o esquema de leitura segue aceitando a mensagem antiga de até 2.000. O `maxLength` da caixa sai, porque cortaria a
   colagem sem avisar.
-- **A guarda da discursiva (8.0):** `tools/guardas/discursiva-fora-da-ia.ts` passa a alcançar `conformidade/`.
+- **A guarda da discursiva (8.0):** `tools/guardas/discursiva-fora-da-ia.ts` passa a alcançar `conformidade/`. Reprova se a pasta ficar sem código ou o
+  barril deixar de exportar dela.
+- **O movimento (8.0):** a caracterização vai no commit da tarefa, com o retrato gravado ainda com o código em `propor-ferramenta.ts`;
+  `pedeJulgamentoDeTextoDeAluno` e `razaoNaFrase` saem divididas, e o teto de `complexity` da catraca vai de 232 a 230;
+  `respostaDaRecusa` fica na tarefa de IA e `PERGUNTA_DA_RUBRICA` vai com a recusa; a regra de camadas proíbe `conformidade/` de importar
+  `ia/tasks/`, `ia/task.ts` e `ia/llm-gateway.ts`, fora os testes.
 - **O `h1` da conversa aparece (5.0):** `docs/interface.md:1323` e `:2534` dizem que ele é só para leitor de tela.
 - **A lista na casca (6.0):** `ListaDeConversas` é da área e entra numa âncora da casca, como o sino. "Conversas" fica fora de
   `NAVIGATION`: a barra de baixo tem quatro lugares.

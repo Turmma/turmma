@@ -18,7 +18,7 @@ import type { DeclaracaoDeSoberania, EnvioDaChamada, GenerationMeasurement } fro
 import { adaptadorDaReserva, createLLMGateway, destinoDoAdaptador, ESPERA_MAXIMA_DA_VAGA_MS, MODELO_DA_REGRA_FIXA, MOTIVO_MODELO_DA_RESERVA_SEM_PRECO, MOTIVO_MODELO_MENOR_SEM_PRECO, MOTIVO_MODELO_SEM_PRECO, LLMGateway, type LLMGatewayDependencies, type LLMLogger } from './llm-gateway.js'
 import type { FilaDeTokens, LimiteDeTokens, ResultadoDaReserva } from './token-limiter.js'
 import { InvalidConfigError } from '../config/validate-config.js'
-import { RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO } from './tasks/propor-ferramenta.js'
+import { RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO } from '../conformidade/d55.js'
 import { exigirFuncaoAtiva, InMemorySuspensoes, type SuspensaoDeFuncao } from './suspensao.js'
 import { tokensDoPedido } from './teto-de-entrada.js'
 import type { TaskDefinition } from './task.js'

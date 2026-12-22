@@ -36,3 +36,8 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2026-12-22 12:21:34 | `infra-guardian` | 1ª | APROVADO | `1_task` | 4, abaixo |
 | 2026-12-22 12:43:21 | `revisor-geral` | 2ª | APROVADO | `1_task` | da minha 1ª rodada |
 | 2026-12-22 12:43:36 | `test-engineer` | 2ª | APROVADO | `1_task` | tasks/prd-chat-e-ferramentas-professor/1_task.md:399-401 adia três itens para a 2.0, mas o |
+| 2026-12-22 15:35:42 | `revisor-geral` | 1ª | APROVADO | `8_task` | Regra 30 fora do alcance da pasta nova. O `paths:` de `.claude/rules/30-camada-ia.md:2-6` cobre `packages/*/src/ia/`, e `packages/core/src/conformidade/` não… |
+| 2026-12-22 15:37:56 | `conformidade-reviewer` | 1ª | APROVADO | `8_task` | uma, no fim |
+| 2026-12-22 15:38:18 | `test-engineer` | 1ª | REPROVADO | `8_task` | `tools/ia/avaliar-modelos.ts:1661`: a linha "Barril e ferramentas" não tem teste que a prove. |
+| 2026-12-22 15:38:36 | `llm-integrator` | 1ª | APROVADO | `8_task` | Regra 30 não carrega na pasta nova. Os `paths:` de `.claude/rules/30-camada-ia.md:2-6` não cobrem `packages/core/src/conformidade/`. Quem abrir só o `d55.ts`… |
+| 2026-12-22 15:51:13 | `revisor-geral` | 2ª | APROVADO | `8_task` | Regra 30 fora do alcance da pasta nova (segue da 1ª rodada). O `paths:` de `.claude/rules/30-camada-ia.md:2-6` não cobre `packages/*/src/conformidade/`. Convém… |

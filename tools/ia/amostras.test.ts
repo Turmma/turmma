@@ -406,7 +406,7 @@ describe('o arquivo de hoje', () => {
   })
 
   it('a reprovação indevida do cartão, medida nos 20 pedidos de hoje com as regras do núcleo: a regra de entrada deixa passar os 15 sem texto de aluno e recusa os três enunciados de valor e pontos, e a segunda chave arma em 12 dos 15', async () => {
-    const { enunciadoPedeJuizo, conversaTrazTextoDeAluno } = (await import(/* @vite-ignore */ '../../packages/core/src/ia/tasks/propor-ferramenta.ts')) as {
+    const { enunciadoPedeJuizo, conversaTrazTextoDeAluno } = (await import(/* @vite-ignore */ '../../packages/core/src/conformidade/d55.ts')) as {
       enunciadoPedeJuizo: (enunciado: string) => boolean
       conversaTrazTextoDeAluno: (mensagem: string, anteriores: readonly { autor: string; texto: string }[]) => boolean
     }
@@ -445,7 +445,7 @@ describe('a "Rubrica na conversa" e os pedidos de rubrica que a regra fixa decid
   type Catalogo = Record<string, { esquemaDeEntrada: { parse: (entrada: unknown) => unknown }; semModelo?: (entrada: unknown) => unknown }>
   const carregar = async () => {
     const { TASK_CATALOG } = (await import(/* @vite-ignore */ '../../packages/core/src/ia/tasks/index.ts')) as { TASK_CATALOG: Catalogo }
-    const { RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO } = (await import(/* @vite-ignore */ '../../packages/core/src/ia/tasks/propor-ferramenta.ts')) as { RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO: string }
+    const { RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO } = (await import(/* @vite-ignore */ '../../packages/core/src/conformidade/d55.ts')) as { RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO: string }
     const tarefa = TASK_CATALOG.propor_ferramenta
     if (tarefa === undefined) throw new Error('o catálogo não tem propor_ferramenta')
     const decide = (pedido: PedidoDeRubricaNaConversa): Saida => tarefa.semModelo?.(tarefa.esquemaDeEntrada.parse({ mensagem: pedido.mensagem, contexto: { serie: '8º ano', disciplina: 'História' }, trechos: [], turnosAnteriores: pedido.turnosAnteriores })) as Saida

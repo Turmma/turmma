@@ -112,6 +112,12 @@ const ESPERADAS: Readonly<Record<string, readonly string[]>> = {
     'packages/shared/src/pacotes/para-nucleo.ts -> packages/core/src/x.ts',
   ],
   'nucleo-nao-importa-app': ['packages/core/src/pacotes/para-app.ts -> apps/api/src/y.ts'],
+  // A política da D55 importa o texto (`conformidade/d55.ts`, o controle, passa), e não a tarefa, a definição de tarefa nem o gateway. O teste dela importa a tarefa (o controle `d55.test.ts` passa).
+  'conformidade-nao-importa-tarefa-nem-gateway': [
+    'packages/core/src/conformidade/usa-definicao.ts -> packages/core/src/ia/task.ts',
+    'packages/core/src/conformidade/usa-gateway.ts -> packages/core/src/ia/llm-gateway.ts',
+    'packages/core/src/conformidade/usa-tarefa.ts -> packages/core/src/ia/tasks/tarefa.ts',
+  ],
   'app-nao-importa-app': ['apps/web/src/usa-api.ts -> apps/api/src/y.ts', 'apps/worker/src/usa-api.ts -> apps/api/src/y.ts'],
   'web-nao-importa-nucleo-nem-backend': ['apps/web/src/usa-api.ts -> apps/api/src/y.ts', 'apps/web/src/usa-nucleo.ts -> packages/core/src/x.ts'],
   'producao-nao-importa-teste': [

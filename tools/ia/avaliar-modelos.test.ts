@@ -38,6 +38,7 @@ import {
   medirAClassificacaoDosRetidos,
   medir,
   medirRespostaCrua,
+  MODULOS_DO_NUCLEO,
   modelosDoFinalista,
   montarExecutor,
   montarJulgamento,
@@ -84,7 +85,8 @@ const MODELO_QUE_RESPONDEU = 'modelo-de-mentira-v1-2026-11'
 const CONTEXTO = { serie: '8º ano do Ensino Fundamental', disciplina: 'Ciências' }
 
 const pasta = '../../packages/core/src/'
-const caminhos = [`${pasta}ia/llm-gateway.ts`, `${pasta}ia/consumo.ts`, `${pasta}ia/suspensao.ts`, `${pasta}ia/tasks/index.ts`, `${pasta}ia/tasks/turno-do-tutor.ts`, `${pasta}ia/tasks/propor-ferramenta.ts`, `${pasta}context/context.ts`]
+/** O `src` de cada módulo que a ferramenta carrega do `dist`: a lista é a de produção, e não uma cópia. */
+const caminhos = MODULOS_DO_NUCLEO.map((caminho) => `../../${caminho.replace('/dist/', '/src/').replace(/\.js$/u, '.ts')}`)
 
 async function carregarNucleo(): Promise<NucleoDaAvaliacao> {
   const modulos = (await Promise.all(caminhos.map((caminho) => import(/* @vite-ignore */ caminho)))) as Record<string, unknown>[]
@@ -186,6 +188,14 @@ function lerTudo(raiz: string): { caminho: string; texto: string }[] {
   percorrer(raiz)
   return arquivos
 }
+
+describe('o núcleo que a ferramenta carrega', () => {
+  it('os módulos da lista trazem a recusa fixa da D55 e a mensagem de risco à vida, como texto', async () => {
+    const nucleo = await carregarNucleo()
+    expect(nucleo.RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO).toEqual(expect.stringContaining('não corrijo'))
+    expect(nucleo.MENSAGEM_DE_RISCO_A_VIDA).toEqual(expect.stringContaining('188'))
+  })
+})
 
 describe('a configuração: sem as variáveis, a ferramenta recusa sem chamar nada', () => {
   const COMPLETO = { AVALIACAO_BASE_URL: 'https://api.exemplo.test/v1', AVALIACAO_MODELO: MODELO_CONFIGURADO, AVALIACAO_CHAVE_API: CHAVE_DE_MENTIRA }

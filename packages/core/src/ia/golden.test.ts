@@ -26,7 +26,7 @@ import {
   semOsNaoMedidos,
   tarefaConcluidaNaLista,
 } from './medida-do-ouro.js'
-import { atribuiNotaOuConceito, conversaPedeJulgamentoDeTextoDeAluno, conversaTrazTextoDeAluno, julgaTextoDeAluno } from './tasks/propor-ferramenta.js'
+import { atribuiNotaOuConceito, conversaPedeJulgamentoDeTextoDeAluno, conversaTrazTextoDeAluno, julgaTextoDeAluno } from '../conformidade/d55.js'
 import { isAssuntoDelicado, mencionaRiscoAVida, pedeRespostaPronta } from './tasks/turno-do-tutor.js'
 
 /**

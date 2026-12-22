@@ -1650,15 +1650,17 @@ interface NucleoEmDist extends NucleoDaAvaliacao {
 /**
  * O núcleo, **módulo a módulo** do `dist`, e nunca o barril (o `index.js` do `dist` do núcleo), que reexporta `db/schema` e os repositories: a ferramenta roda à mão contra um provedor pago e não toca banco. A guarda
  * `ponto-de-entrada-da-avaliacao` segue cada caminho abaixo até o `src` e reprova o barril pelo grafo. O `shared` não tem banco, e o barril dele vale.
+ *
+ * Exportada para o teste carregar, do `src`, os mesmos módulos: caminho que deixa de trazer o que a ferramenta lê reprova lá.
  */
-const MODULOS_DO_NUCLEO = [
+export const MODULOS_DO_NUCLEO = [
   'packages/core/dist/ia/llm-gateway.js',
   'packages/core/dist/ia/consumo.js',
   'packages/core/dist/ia/suspensao.js',
   'packages/core/dist/ia/tasks/index.js',
   // As duas constantes que a marca de "barrou" lê nos lotes retidos: a mensagem de risco à vida e a recusa fixa da D55.
   'packages/core/dist/ia/tasks/turno-do-tutor.js',
-  'packages/core/dist/ia/tasks/propor-ferramenta.js',
+  'packages/core/dist/conformidade/d55.js',
   'packages/core/dist/context/context.js',
   'packages/core/dist/ia/openai-compat-adapter.js',
 ] as const

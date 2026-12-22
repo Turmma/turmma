@@ -13,7 +13,7 @@ import { InMemorySuspensoes } from '../suspensao.js'
 import type { TaskDefinition } from '../task.js'
 import { TASK_CATALOG } from './index.js'
 import type { RubricaInput } from './gerar-rubrica.js'
-import { conversaTrazTextoDeAluno, enunciadoPedeJuizo, pedeJulgamentoDeTextoDeAluno } from './propor-ferramenta.js'
+import { conversaTrazTextoDeAluno, enunciadoPedeJuizo, pedeJulgamentoDeTextoDeAluno } from '../../conformidade/d55.js'
 
 const tarefa = TASK_CATALOG.gerar_rubrica
 /** A conferência de uma tarefa que a tem: a que perde a `conferir` quebra aqui, em vez de passar sem problema nenhum. */

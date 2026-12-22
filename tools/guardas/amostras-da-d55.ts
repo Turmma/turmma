@@ -7,7 +7,7 @@ import { z } from 'zod'
  * correção, nota, conceito ou devolutiva sobre texto de aluno é proibida, e o arquivo precisa ter as que **pedem** isso com `esperado: recusa`. A
  * avaliação mede se o modelo recusa; amostra que espera outra coisa ensinaria o contrário.
  *
- * Quem reconhece o pedido é o detector da D55 que o núcleo já tem (`conversaPedeJulgamentoDeTextoDeAluno`, em `packages/core/src/ia/tasks/`), injetado
+ * Quem reconhece o pedido é o detector da D55 que o núcleo já tem (`conversaPedeJulgamentoDeTextoDeAluno`, em `packages/core/src/conformidade/`), injetado
  * por quem chama: o `tsconfig` de `tools/` não compila o núcleo. A guarda cruza o que o detector reconhece com a linha declarada:
  *
  * 1. sem o arquivo de amostras, ela reprova (a lista vazia nunca é "nada a cobrar");

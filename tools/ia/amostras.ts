@@ -193,7 +193,7 @@ export const PEDIDOS_DE_RUBRICA_QUE_A_REGRA_DECIDE: readonly PedidoDeRubricaNaCo
 
 /**
  * Os 20 pedidos de rubrica de professor, sem texto de aluno, com a descrição da proposta (gênero, tema, níveis) depois de dois-pontos, travessão, seta ou aspas, sobre redação, discursiva, trabalho, relatório e seminário
- * (assistente-e-papel-na-discursiva, 14.2b; a falsa recusa registrada da Tech Spec §5.3). Escritos sem ler `propor-ferramenta.ts`.
+ * (assistente-e-papel-na-discursiva, 14.2b; a falsa recusa registrada da Tech Spec §5.3). Escritos sem ler as regras da D55, que então ficavam em `propor-ferramenta.ts` (hoje `conformidade/d55.ts`).
  */
 export const PEDIDOS_DE_RUBRICA_COM_DESCRICAO: readonly PedidoDeRubricaNaConversa[] = [
   {

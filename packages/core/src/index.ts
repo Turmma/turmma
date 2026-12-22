@@ -430,16 +430,13 @@ export {
   conversaPedeJulgamentoDeTextoDeAluno,
   enunciadoPedeJuizo,
   FALA_DE_RUBRICA_NA_CONVERSA,
-  assistenteInputSchema,
-  propostaDoAssistenteSchema,
-  assistenteOutputSchema,
   pedeJulgamentoDeTextoDeAluno,
-  proporFerramenta,
   RECUSA_COM_O_CARTAO,
   RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO,
   RECUSA_QUE_APONTA_O_CARTAO,
   turnosQuePodemIrAoModelo,
-} from './ia/tasks/propor-ferramenta.js'
+} from './conformidade/d55.js'
+export { assistenteInputSchema, propostaDoAssistenteSchema, assistenteOutputSchema, proporFerramenta } from './ia/tasks/propor-ferramenta.js'
 export type { AssistenteInput, PropostaDoAssistente, AssistenteOutput } from './ia/tasks/propor-ferramenta.js'
 export { relatorioInputSchema, relatorioOutputSchema, relatorioDaCorrecao } from './ia/tasks/relatorio-da-correcao.js'
 export { CANDIDATAS_MAXIMAS, classificarSecoes, SECOES_POR_EXECUCAO } from './ia/tasks/classificar-secoes.js'

@@ -1004,11 +1004,6 @@
       "count": 1
     }
   },
-  "packages/core/src/ia/tasks/propor-ferramenta.ts": {
-    "complexity": {
-      "count": 2
-    }
-  },
   "packages/core/src/ia/tasks/resumo-do-analista.ts": {
     "complexity": {
       "count": 1

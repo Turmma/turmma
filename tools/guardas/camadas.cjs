@@ -71,6 +71,13 @@ module.exports = {
       to: { path: '^(?:packages/core|apps)/' },
     },
     {
+      name: 'conformidade-nao-importa-tarefa-nem-gateway',
+      comment: 'A política da D55 é função pura: a tarefa de IA e o gateway importam dela, e ela não volta para eles (chat-e-ferramentas-professor, 8.0).',
+      severity: 'error',
+      from: { path: '^packages/core/src/conformidade/', pathNot: TESTE },
+      to: { path: String.raw`^packages/core/src/ia/(?:tasks/|task\.ts$|llm-gateway\.ts$)` },
+    },
+    {
       name: 'nucleo-nao-importa-app',
       comment: 'O nucleo serve as apps; a app não volta para dentro dele.',
       severity: 'error',

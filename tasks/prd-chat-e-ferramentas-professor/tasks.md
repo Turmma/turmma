@@ -90,13 +90,13 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
   - [ ] 6.6 `docs/interface.md` 1 e 11.1
   - [ ] 6.7 Testes: o dia de São Paulo, 60 conversas a 1366 × 768, o trilho, a gaveta, o recomeço
 
-- [ ] **8.0 — A política da D55 passa a morar em `conformidade/`, sem mudar resposta**
-  - [ ] 8.1 Commit de caracterização antes do movimento: a resposta de cada detector, por id, em `assistente-*.ts` e no `ouro`, gravada como fixture sem o texto da amostra
-  - [ ] 8.2 Mover os detectores, as listas e a recusa, com os docblocks, sem mudar nenhum padrão
-  - [ ] 8.3 Os importadores no caminho novo; `git grep -n propor-ferramenta` em `packages/`, `tools/` e `docs/` (menos `ouro-retido/`), com cada linha trocada ou justificada
-  - [ ] 8.4 `PASTAS_DA_IA` e `nomesDaIaNoBarril` (`tools/guardas/discursiva-fora-da-ia.ts:50`) alcançam `conformidade/`: hoje a política sairia da guarda
-  - [ ] 8.5 `docs/arquitetura.md`: a pasta `conformidade/`
-  - [ ] 8.6 Testes: a resposta de cada amostra, por id, antes e depois; a guarda na pasta nova
+- [x] **8.0 — A política da D55 passa a morar em `conformidade/`, sem mudar resposta**
+  - [x] 8.1 Commit de caracterização antes do movimento: a resposta de cada detector, por id, em `assistente-*.ts` e no `ouro`, gravada como fixture sem o texto da amostra
+  - [x] 8.2 Mover os detectores, as listas e a recusa, com os docblocks, sem mudar nenhum padrão
+  - [x] 8.3 Os importadores no caminho novo; `git grep -n propor-ferramenta` em `packages/`, `tools/` e `docs/` (menos `ouro-retido/`), com cada linha trocada ou justificada
+  - [x] 8.4 `PASTAS_DA_IA` e `nomesDaIaNoBarril` (`tools/guardas/discursiva-fora-da-ia.ts:50`) alcançam `conformidade/`: hoje a política sairia da guarda
+  - [x] 8.5 `docs/arquitetura.md`: a pasta `conformidade/`
+  - [x] 8.6 Testes: a resposta de cada amostra, por id, antes e depois; a guarda na pasta nova
 
 - [ ] **7.0 — A mensagem com mais de 600 caracteres é recusada antes do modelo**
   - [ ] 7.1 `contarCaracteres` (NFC, pontos de código) em `shared`, usada na tela e no servidor
