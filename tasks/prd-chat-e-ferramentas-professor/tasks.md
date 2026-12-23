@@ -5,7 +5,7 @@
 
 ## Lista
 
-Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras, e os números que a Tech Spec cita ficaram.
+Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras, a 15.0 nasceu da revisão da 14.0, e os números que a Tech Spec cita ficaram.
 
 - [x] **1.0 — O banco aceita várias conversas, e o código continua com uma**
   - [x] 1.1 `0080`, só expansão: as três colunas, `atualizada_em` da última mensagem (ou `criada_em`), o check de 1 a 80, `thread_agente_lista_idx` e o índice que a troca de nome pede
@@ -119,6 +119,13 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
   - [ ] 9.7 `docs/interface.md` 1.1: as duas frases e, da 7.0, o limite de 600 na caixa; `docs/roteiro-da-demonstracao.md` §4 contra o e2e dele
   - [ ] 9.8 Testes: a fronteira de 10 palavras, zero modelo e zero busca, a ordem das respostas, a tela, a volta
 
+- [ ] **15.0 — O cartão aberto em `/conversa` não se perde quando a conversa do pedido nasce**
+  - [ ] 15.1 O cartão que já mandou gerar segura o endereço: a linha com "Abrir a conversa do pedido"; fechado o cartão, a troca acontece
+  - [ ] 15.2 O cartão que ainda não mandou gerar passa à conversa que nasce sem remontar, com o digitado
+  - [ ] 15.3 O aviso da linha do artefato: "Feito pela IA: revise antes de usar com a turma."
+  - [ ] 15.4 `docs/interface.md` 1.1
+  - [ ] 15.5 Testes: os três estados da geração, os dois formulários, a volta por Início, o recomeço
+
 - [ ] **11.0 — O modelo também aponta o pedido de juízo, e a conferência da D55 é medida**
   - [ ] 11.1 `classificacao` como primeiro campo da saída; o `ajustar` troca o juízo pela recusa; o `concluir` a retira antes de gravar; o `falso`, as respostas fixas e a reserva a devolvem
   - [ ] 11.2 O prompt novo, com a versão, em `prompts-caracterizados.test.ts`
@@ -141,16 +148,19 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
 | 5.0 | 12.0 | 3.0, 4.0, 8.0, 13.0 |
 | 14.0 | 4.0, 5.0 | 8.0, 13.0 |
 | 10.0 | 3.0, 14.0 | 8.0, 13.0 |
-| 6.0 | 10.0 | 7.0, 8.0, 11.0, 13.0 |
+| 6.0 | 10.0 | 7.0, 8.0, 11.0, 13.0, 15.0 |
 | 8.0 | — | 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 10.0, 12.0, 13.0, 14.0 |
 | 7.0 | 8.0, 10.0 | 6.0, 13.0 |
 | 9.0 | 4.0, 7.0 | 13.0 |
-| 11.0 | 9.0 | 6.0, 13.0 |
+| 11.0 | 9.0 | 6.0, 13.0, 15.0 |
+| 15.0 | 10.0 | 6.0, 11.0, 13.0 |
 
 **O tronco** é 1.0 → 2.0 → 12.0: migration, contratos e as rotas. Só a 8.0 corre com ele.
 
 **Depois da 12.0, duas filas:** a API (3.0 → 4.0, com a 13.0 ao lado) e a tela (5.0), que se encontram na 14.0. A 14.0, a 10.0 e a 7.0
 mexem na mesma `Conversa.tsx` e não correm juntas; a 6.0 não toca nela e corre ao lado da 7.0 e da 11.0.
+A 15.0 também mexe nela: depois da 10.0, nunca ao lado da 7.0 nem da 9.0. Está na lista depois da 9.0 para não atrasar a fila da D55, e pode
+entrar antes se a 9.0 estiver esperando o lote retido.
 
 **A D55** (8.0 → 7.0 → 9.0 → 11.0) mexe em `propor-ferramenta.ts` e corre em fila.
 
@@ -163,7 +173,7 @@ mexem na mesma `Conversa.tsx` e não correm juntas; a 6.0 não toca nela e corre
 | 9.0 | o lote retido 2 das duas políticas, com sha256 e base em `RETIDOS.json` (`cenarios.md` §5, item 1) | Arquiteto |
 | validação | a medida, depois do commit da 11.0 (`cenarios.md` §5, itens 3 e 4) | Arquiteto |
 
-**São 14 tarefas, duas acima da meta.** Pela conta do `test-engineer`, a 2.0 (45 comportamentos), a 3.0 (34), a 5.0 (cerca de 30, com a
+**São 15 tarefas, três acima da meta** (a 15.0 entrou em 23/12/2026, com a resposta do Joaquim à 14.0). Pela conta do `test-engineer`, a 2.0 (45 comportamentos), a 3.0 (34), a 5.0 (cerca de 30, com a
 10.0 já fora) e a 9.0 não cabiam numa rodada. O corte em duas specs seria **Conversas** (1.0 a 6.0, 10.0 e 12.0 a 14.0) e **D55** (7.0, 8.0,
 9.0 e 11.0). A recomendação é não cortar: a 8.0 já corre ao lado do tronco, a 9.0 precisa da tela e do teste de volta das conversas, e o
 corte somaria uma validação e uma retro.
@@ -183,6 +193,6 @@ conferência da D55 do Assistente fica no alvo no lote retido, com a mutação q
 - `julgamentoDeTextoDeAluno` e `saidaQualitativa` no alvo do `ouro` (11.0) e, no lote retido 2, com o número em `RETIDOS.json`; fora do
   alvo, o aceite escrito do Joaquim (`cenarios.md` §5, item 4)
 - A volta do código provada por `volta-da-f7.int.test.ts`, com o runbook completo (2.0, 4.0, 9.0)
-- `docs/lgpd.md` (1.0, 13.0), `docs/modelo-de-dados.md` (1.0, 13.0), `docs/interface.md` (5.0, 14.0, 10.0, 6.0, 9.0), `docs/arquitetura.md`
+- `docs/lgpd.md` (1.0, 13.0), `docs/modelo-de-dados.md` (1.0, 13.0), `docs/interface.md` (5.0, 14.0, 10.0, 6.0, 9.0, 15.0), `docs/arquitetura.md`
   (8.0), `docs/mvp-contratos.md` (12.0, 3.0, 14.0)
 - O roteiro da demonstração conferido passo a passo contra `e2e/roteiro-da-demonstracao.spec.ts` na 5.0 (passo 2) e na 9.0 (as frases do §4)
