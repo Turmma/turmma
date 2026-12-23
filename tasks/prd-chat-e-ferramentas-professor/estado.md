@@ -1,13 +1,13 @@
 # Estado da execução — chat-e-ferramentas-professor
 
 ## Agora
-- **Espero:** linha 1, o `RELATÓRIO` do `Implementador` com a 6.0 (retomada ~11:25; portão rodando às 12:50, antes da 1ª rodada); linha 2, o do `Implementador 2` com a correção `2026-12-23-recusa-por-tamanho-na-caixa` (da 7.0, 13:54); linha 3, o encontro da correção `2026-12-23-nome-nfc-nfd-na-eliminacao` (`47654d40`, na fila de carga desde ~15:00), e depois a correção das três PRIORIDADE que ela deixou no `TODO.md`. A 15.0 espera a 6.0 (`docs/interface.md`) e entra antes da 9.0; a 11.0 espera a 9.0.
+- **Espero:** **modo jogo desde 15:49** (agentes fechados, contêineres parados, rotinas pausadas). Na volta (`/modo-jogo voltar` e `/seguir`): `PEDIDO de retomada` à linha 1 (6.0; 1ª rodada feita, ordem da `Mesa` aplicada, portão com e2e foi interrompido) e à linha 2 (correção `2026-12-23-recusa-por-tamanho-na-caixa`, portão rodando às 14:51, antes da 1ª rodada); linha 3 ociosa: partida da correção das três PRIORIDADE do `TODO.md` deixadas pela `nome-nfc-nfd-na-eliminacao` (escape JSON trava a eliminação, homônimo com espaço duplo, busca de titulares NFC/NFD), guardiões `privacy-guardian`, `tenancy-guardian`, `test-engineer`, `revisor-geral`.
 - **Devo ainda (fechamento):** o `TODO.md`, item (e), ainda diz "treze fatias": passa a catorze (correção `2026-12-22-e2e-decima-quarta-fatia`). Sem proteção de branch no GitHub, nada a trocar nos checks `e2e N/13`.
 - **Devo ainda (23/12, Joaquim):** a D90 (`c528e590`) e a D91 (`e857b662`) estão na `develop`, sem push; vêm à spec no pouso. Depois do pouso da F7, abrir a X9 `specs-em-paralelo` antes da F7f (`TODO.md`).
 - **Devo ainda (validação):** o terminal `Validador` saiu (`chdir(2) failed`, o checkout antigo sumiu); recriar pelo passo 3, apontado para o andar, antes do `/validar`.
 - **Devo ainda (15.0):** porte pequeno, no limite (10 arquivos de código, 2 guardiões com veto); leva (a), (b) e o digitado no cartão da 14.0, e, desde `019fdbdd` (`Arquiteto 2`), as subtarefas 15.4 e 15.5 com as respostas do Joaquim à 10.0 ("nas próximas noites") e à 7.0 (texto mais novo fica; a frase do pedido anterior está no `cenarios.md` §3, "Caixa de pedido"); o `docs/interface.md` muda na 15.6. **Parte só depois do encontro da correção `2026-12-23-recusa-por-tamanho-na-caixa` (linha 2)**, porque muda um caso dela (dois alertas quando o texto novo também passa de 600): o quadro não sabe disso, só da 6.0. Nunca corre com a 7.0 nem com a 9.0 (mesma `Conversa.tsx`); entra antes da 9.0.
 - **Devo ainda (9.0 e 11.0):** a 9.0 está livre da parada (Joaquim, ~15:05, `cf6220bc`) e não muda; o quadro ainda a segura pela 6.0, e ela vem depois da 15.0. A 11.0 mudou (`11_task.md`, `cenarios.md` §5). **Depois do commit da 11.0, pedir ao `Arquiteto` a medida** (antes dela ele grava `legitimasBarradasIds` no `RETIDOS.json`). **Nenhuma linha abre `docs/aia/ouro-retido/`, nem por grep**: vai como observação no `PEDIDO` da 9.0 e da 11.0. Ler a esteira 51250731392 (`f9c64fe`) no próximo encontro.
-- **Base:** `spec/chat-e-ferramentas-professor` em `0467237d` (7.0 encontrada); esteira 51359489997 VERDE em `897e09a`; ler a de `0467237d` no próximo encontro
+- **Base:** `spec/chat-e-ferramentas-professor` em `f18bd49e` (correção `nome-nfc-nfd-na-eliminacao` encontrada); esteira 51359489997 VERDE em `897e09a`; ler as de `0467237d` e `f18bd49e` no próximo encontro
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -27,6 +27,7 @@
 | 10.0 | `09bfd240` | Sonnet 5.6 | 2 (test-engineer reprovou r1) | linha 1; 17 fotos (Implementador e Mesa); `Para o Joaquim:` 8 linhas do `TODO.md` (parada abaixo) e o pedido de `/corrigir`, que partiu na linha 3; encontro em `72551adb` sem conflito |
 | correção `2026-12-23-apagar-rele-a-conversa` | `3b9b00e5` | Sonnet 5.6 | 2 (todos aprovados na 2ª; sem `revisor-geral` na linha `Revisões:`, aceito pelo encontro) | linha 3; da 10.0 (`TODO.md`); teste que reproduz em `Conversa.test.tsx`; encontro em `4dd3c4f3` sem conflito |
 | 7.0 | `ee96912b` | Sonnet 5.6 | 2 (infra-guardian, test-engineer e revisor-geral reprovaram r1) | linha 2; 10 fotos (Implementador e Mesa); `Para o Joaquim:` 1 linha do `TODO.md` (parada abaixo); 4 itens `/corrigir`, que partiram em duas correções nas linhas 2 e 3; encontro em `0467237d` sem conflito |
+| correção `2026-12-23-nome-nfc-nfd-na-eliminacao` | `47654d40` | Sonnet 5.6 | 2 (test-engineer e revisor-geral, 2) | linha 3; da 7.0 (`TODO.md`); teste que reproduz em `eliminar-titular.int.test.ts`; três PRIORIDADE novas no `TODO.md` para `/corrigir`; encontro em `f18bd49e` sem conflito |
 
 ## Esperando o Joaquim
 
