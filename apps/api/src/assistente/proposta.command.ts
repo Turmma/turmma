@@ -50,7 +50,8 @@ export class ProporFerramentaCommand implements ExecucaoCommand<EntradaDaTarefa<
     const gravada = execucao.entrada as Extract<ExecucaoInput, { tarefa: 'propor_ferramenta' }>
     const conversa = new ConversaRepository(this.banco)
     const pergunta = await conversa.perguntaDaChave(execucao.chaveEnvio)
-    if (pergunta === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+    // A conversa apagada depois do `202` não chega à busca nem ao modelo; a já expurgada não tem mais a pergunta.
+    if (pergunta === undefined || (await conversa.propria(pergunta.threadId)) === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
     const turma = await new TurmaDoProfessorRepository(this.banco).turmaComDisciplina(pergunta.turmaId, pergunta.disciplinaId)
     if (turma === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
     if (!(await this.trechos.existeMaterialDaSerie({ serieId: turma.serieId, disciplinaId: pergunta.disciplinaId }))) throw new DomainException(ErrorCode.SEM_MATERIAL_DA_SERIE)
@@ -82,6 +83,9 @@ export class ProporFerramentaCommand implements ExecucaoCommand<EntradaDaTarefa<
       saida.tipo === 'texto' ? saida : { ...saida, proposta: { ferramenta: saida.proposta.ferramenta, parametros: { ...saida.proposta.parametros, turmaId: pergunta.turmaId, disciplinaId: pergunta.disciplinaId } } },
     )
     if (!conteudo.success) throw new LLMError('IA_SAIDA_INVALIDA')
-    return { tipo: 'mensagem', mensagemId: await new ConversaRepository(tx).saveDoAgente(pergunta.threadId, execucaoId, conteudo.data) }
+    const conversas = new ConversaRepository(tx)
+    // De novo, e com a linha presa: a conversa apagada enquanto o modelo respondia não recebe a resposta, e quem apaga agora espera.
+    if ((await conversas.propria(pergunta.threadId, { trava: 'no key update' })) === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+    return { tipo: 'mensagem', mensagemId: await conversas.saveDoAgente(pergunta.threadId, execucaoId, conteudo.data) }
   }
 }

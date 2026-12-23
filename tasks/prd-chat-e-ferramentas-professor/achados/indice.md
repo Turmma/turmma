@@ -66,3 +66,14 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2026-12-22 21:58:01 | `infra-guardian` | 2ª | APROVADO | `12_task` | apps/api/src/assistente/assistente.int.test.ts:1337: o caso com a escola fora da estatística mede só a primeira página. Rode também com cursor, como já faz o… |
 | 2026-12-22 21:58:07 | `revisor-geral` | 2ª | APROVADO | `12_task` | Tarefa ainda aberta na lista: em `tasks/prd-chat-e-ferramentas-professor/tasks.md:30-36`, a 12.0 e as subtarefas 12.1 a 12.6 seguem desmarcadas. A recomendação… |
 | 2026-12-22 22:01:29 | `test-engineer` | 2ª | APROVADO | `12_task` | Contagem no documento: a seção "Mutações" do `12_task.md` diz "8 com motivo", mas a prosa traz 9 cláusulas. Só o número precisa de acerto. |
+| 2026-12-22 22:41:54 | `tenancy-guardian` | 1ª | APROVADO | `3_task` | Mutação só da cláusula de escola: em `3_task.md`, as mutações de isolamento do PATCH e do DELETE tiram o `#daDona()` inteiro, e o caso cai já na colega. Um… |
+| 2026-12-22 22:42:38 | `revisor-geral` | 1ª | APROVADO | `3_task` | `apps/api/src/assistente/assistente.controller.ts:23`: a linha comprida do comentário de classe não foi quebrada, só mudou de lugar. |
+| 2026-12-22 22:43:17 | `privacy-guardian` | 1ª | APROVADO | `3_task` | Expurgo da apagada (13.0): `docs/lgpd.md:70` promete que a conversa apagada sai na noite seguinte, mas isso só existe com a 13.0. Até lá o conteúdo fica no… |
+| 2026-12-22 22:44:37 | `test-engineer` | 1ª | REPROVADO | `3_task` | `apps/api/src/assistente/assistente.controller.ts:53`: o `@Header('Cache-Control', 'no-store')` do PATCH está sem teste e sem bloco em "Mutações". |
+| 2026-12-22 22:45:50 | `infra-guardian` | 1ª | APROVADO | `3_task` | três, abaixo |
+| 2026-12-22 22:46:02 | `conformidade-reviewer` | 1ª | APROVADO | `3_task` | Ordem de entrega: não levar o DELETE à `main` antes do expurgo da 13.0. Até lá o conteúdo da conversa apagada só sai pelo prazo de idade (12 meses por padrão),… |
+| 2026-12-22 23:21:09 | `privacy-guardian` | 2ª | APROVADO | `3_task` | da 1ª rodada: |
+| 2026-12-22 23:21:24 | `revisor-geral` | 2ª | APROVADO | `3_task` | `tasks/prd-chat-e-ferramentas-professor/13_task.md`: falta levar a ele dois itens que a 3.0 deixou para a 13.0. Quem implementar a 13.0 parte desse documento. |
+| 2026-12-22 23:22:13 | `conformidade-reviewer` | 2ª | APROVADO | `3_task` | da 1ª rodada: as três tiveram destino. |
+| 2026-12-22 23:22:35 | `infra-guardian` | 2ª | APROVADO | `3_task` | uma, abaixo |
+| 2026-12-22 23:24:29 | `test-engineer` | 2ª | APROVADO | `3_task` | `IdPipe` no PATCH e no DELETE (`apps/api/src/assistente/assistente.controller.ts:43` e `:50`): já há teste para o id fora do formato, mas não há bloco. A… |

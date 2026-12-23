@@ -339,7 +339,7 @@ export class ExecucaoDaSessaoRepository {
   /**
    * A resposta do Assistente com esse id, na conversa desta pessoa: a thread é dela, e a mensagem é do agente e do ano
    * letivo em curso. A de um ano anterior não é achada: o join só iguala o ano da mensagem ao da thread, então a cláusula
-   * de ano é a da própria mensagem (regra 10, item 2).
+   * de ano é a da própria mensagem (regra 10, item 2). A de conversa apagada também não (F7; RF3).
    */
   async mensagemDoAssistente(id: string): Promise<(MensagemGravada & { conteudo: unknown }) | undefined> {
     const escolaId = requireEscolaId()
@@ -347,7 +347,7 @@ export class ExecucaoDaSessaoRepository {
       .select({ id: mensagemAgente.id, criadaEm: mensagemAgente.criadaEm, conteudo: mensagemAgente.conteudo })
       .from(mensagemAgente)
       .innerJoin(threadAgente, and(eq(threadAgente.escolaId, mensagemAgente.escolaId), eq(threadAgente.anoLetivoId, mensagemAgente.anoLetivoId), eq(threadAgente.id, mensagemAgente.threadId)))
-      .where(and(eq(mensagemAgente.escolaId, escolaId), eq(mensagemAgente.anoLetivoId, requireAnoEmCurso()), eq(mensagemAgente.id, id), eq(mensagemAgente.autor, 'agente'), eq(threadAgente.usuarioId, requireUsuarioId())))
+      .where(and(eq(mensagemAgente.escolaId, escolaId), eq(mensagemAgente.anoLetivoId, requireAnoEmCurso()), eq(mensagemAgente.id, id), eq(mensagemAgente.autor, 'agente'), eq(threadAgente.usuarioId, requireUsuarioId()), isNull(threadAgente.apagadaEm)))
     return linha
   }
 

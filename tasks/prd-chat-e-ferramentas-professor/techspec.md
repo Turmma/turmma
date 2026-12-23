@@ -76,11 +76,12 @@ A leitura por id (GET `…/:id/mensagens`) usa `assistente.ler_conversa`, a mesm
    reticências; sem nenhuma, o padrão. Grava a mensagem e `atualizada_em`. A `conversaId` da resposta é a da
    pergunta da chave, nova ou reenviada; se ela já foi apagada, `NAO_ENCONTRADO`.
 2. **Contexto.** Os 8 turnos são **só da conversa da pergunta**, sem `artefato_gerado`.
-3. **Resposta.** O `preparar` e o `concluir` (este com `for share`) releem a conversa: apagada ou já expurgada, a execução
+3. **Resposta.** O `preparar` e o `concluir` (este com `for no key update`) releem a conversa: apagada ou já expurgada, a execução
    termina `falhou` com `NAO_ENCONTRADO`, sem nova tentativa nem mensagem; no `preparar`, sem modelo. O `GET` da execução
-   também não devolve mensagem de conversa apagada.
+   também não devolve mensagem de conversa apagada. A trava não é `for share`: o `concluir` grava `atualizada_em` na linha que
+   travou, e duas conclusões da mesma conversa, cada uma com o seu `for share`, dariam deadlock, com uma resposta já paga perdida.
 4. **Cartão.** O gerar com `conversaId` faz a conferência do item 1, antes da turma e do material, sem criar execução se recusar. O id vai em
-   `execucao_agente.entrada`, fora dos `parametros`. O `concluir` relê a thread `for share` com dono, `apagada_em is null` e o
+   `execucao_agente.entrada`, fora dos `parametros`. O `concluir` relê a thread `for no key update` (o motivo do item 3) com dono, `apagada_em is null` e o
    ano da execução: bate, grava `artefato_gerado` com o artefato; não bate, só o artefato, nunca erro. O job repetido grava
    um só (`mensagem_agente_uma_por_execucao`).
 5. **Apagar e renomear** valem em qualquer ano. `apagada_em = now()` onde é nula. O expurgo noturno da escola, no escopo do

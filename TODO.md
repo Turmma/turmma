@@ -6190,7 +6190,7 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 
 - [ ] (chat-e-ferramentas-professor, 2.0, 22/12/2026) **A leitura da conversa, numa escola ainda fora da estatística do Postgres, percorre as mensagens da escola inteira:** o `anteriores` de uma conversa com 30 mensagens, numa escola com 6.000 inseridas depois do `analyze`, desce por `(escola_id, id)` e lê 217 buffers, descartando 5.970 linhas; com a escola na estatística, desce por `(escola_id, thread_id, id)` e lê 7. Vale até o autovacuum analisar a tabela. Como medir: `tasks/prd-chat-e-ferramentas-professor/2_task.md`, "Medida". (dono: Arquiteto, na 12.0, que dá a leitura por id)
 - [ ] (chat-e-ferramentas-professor, 2.0, 22/12/2026) **`apps/api/src/ia/ia.int.test.ts` › "execução presa em "rodando" há mais de 300 s…" é intermitente:** falhou 2 vezes (`recemCriada` lida como `falhou`) e passou nas 6 rodadas isoladas seguintes. O caso grava à mão um job `aguardando` para a execução recente, e o worker do próprio `FilaDeIa` pode pegá-lo antes da asserção. A 2.0 não toca a varredura, a fila nem o arquivo. (dono: Implementador, em `/corrigir`)
-- [ ] (`tenancy-guardian`, 1ª, 22/12/2026) `#exigirDono` (`conversa.repository.ts`) não olha `apagada_em`: a resposta de uma execução em curso é gravada em conversa
+- [x] *(feito na 3.0: `#exigirDono` segue sem olhar `apagada_em`, e a conclusão da resposta relê a conversa com trava antes de gravar; o caso citado continua, porque fixa só o repository)* (`tenancy-guardian`, 1ª, 22/12/2026) `#exigirDono` (`conversa.repository.ts`) não olha `apagada_em`: a resposta de uma execução em curso é gravada em conversa
       apagada depois do `202`. Fica na conversa da própria dona. Dono: tarefa 3.0, que traz o DELETE e decide o comportamento; ao decidir, rever o caso
       "a data só sobe em conversa do Assistente, não apagada, de quem grava" (`assistente.int.test.ts`), que fixa a gravação na apagada
 - [ ] (`privacy-guardian`, 1ª, 22/12/2026) O comentário de `expurgarLote` (`packages/core/src/retencao/expurgo-da-escola.repository.ts`, "a thread nasce outra vez") não vale
@@ -6200,7 +6200,7 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (`frontend-reviewer`, 1ª, 22/12/2026, anterior à tarefa) A 360 px a barra de baixo mostra "FERRAMEN..." e o topo corta o nome da escola. Dono: Orquestrador, para abrir a correção
 - [ ] (`infra-guardian`, 1ª, 22/12/2026) `perguntaDaChave` (reenvio da chave e `preparar` do worker) tem plano ruim com a escola fora da estatística: 529 ms e 435 mil buffers,
       contra 0,04 a 0,16 ms dentro dela (tabelas temporárias, 270 mil execuções, 540 mil mensagens, escola nova com 3.000 execuções). Consulta anterior à tarefa e sem mudança; a
-      saída proposta é ler `thread_id` por `(escola_id, execucao_id, autor)` e conferir com `propria`. Dono: tarefa 12.0, que mexe no `conversa.repository.ts`;
+      saída proposta é ler `thread_id` por `(escola_id, execucao_id, autor)` e conferir com `propria`. Dono: Implementador, em `/corrigir`, antes de entrar escola nova (a 12.0 foi feita sem mexer nele; a 3.0 já faz o `preparar` chamar `propria` logo depois, metade da saída proposta);
       se ela atrasar, adiantar a troca antes de entrar escola nova
 - [ ] (`infra-guardian`, 1ª, 22/12/2026) **API antiga na janela do deploy:** sem o índice único, o `garantirThread` da `main` insere uma conversa vazia a cada envio e grava em
       qualquer uma; a vazia pode ficar como a mais recente. Devolver a linha à `techspec.md` §7c e parar a API antes do `migrar` (ou apagar depois as conversas sem mensagem).
@@ -6265,3 +6265,9 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
       todos os usuários do Redis de teste:** apagar só os da própria bancada, ou usar um Redis por execução. Dono: Implementador, em trabalho próprio
 - [ ] (`12_task`, `infra-guardian` 2ª, 22/12/2026) **O `EXPLAIN (ANALYZE)` da lista com a escola fora da estatística mede só a primeira página:** medir
       também com cursor (`assistente.int.test.ts`). Dono: Implementador, em trabalho próprio
+
+## Da chat-e-ferramentas-professor, tarefa 3.0
+
+- [ ] (chat-e-ferramentas-professor, 3.0, rodada 1, `infra-guardian`, 22/12/2026) **`mensagemDoAssistente` (`apps/api/src/ia/execucao.repository.ts`) tem plano ruim com a escola fora da estatística:** lê 477 buffers (cerca de 1 ms), contra 7 dentro dela, e o custo cresce com as mensagens da escola até o autovacuum. O plano é o mesmo sem o `apagada_em is null`, então não veio da 3.0. Saída proposta: ler a mensagem pelo id e conferir a conversa em outra leitura. (dono: Implementador, em `/corrigir`, junto do `perguntaDaChave`)
+- [ ] (chat-e-ferramentas-professor, 3.0, rodada 1, `privacy-guardian`, 22/12/2026) **A linha da conversa em `docs/lgpd.md` diz que o título "vem do pedido do professor":** ele também pode ser escrito pelo próprio professor ao renomear, e um apelido ou nome parcial de aluno digitado ali escapa da troca de nome. (dono: tarefa 13.0, que já altera a linha, 13.3; ao começar, leva para o `13_task.md` este item e a ordem de entrega do `tasks.md`, o DELETE não ir à `main` antes dela)
+- [ ] (chat-e-ferramentas-professor, 3.0, rodada 1, `infra-guardian` e `conformidade-reviewer`, 22/12/2026) **Revisores em paralelo na mesma pilha de teste dão vermelho falso** em arquivo que usa a fila de IA, como as corridas de `assistente.int.test.ts`: um ambiente por revisor, ou rodadas em série. (dono: Arquiteto, na retro da F7)

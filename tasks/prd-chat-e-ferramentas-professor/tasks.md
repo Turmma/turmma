@@ -35,14 +35,15 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
   - [x] 12.5 `assistente.int.test.ts:323` reescrito: a conversa do ano anterior passa a abrir
   - [x] 12.6 Testes: as páginas do cursor, o ano encerrado, o isolamento, a matriz, o contrato e o `EXPLAIN`
 
-- [ ] **3.0 — O professor renomeia e apaga a conversa**
-  - [ ] 3.1 PATCH `/assistente/conversas/:id`: título aparado, 1 a 80, sem caractere de controle
-  - [ ] 3.2 DELETE: `apagada_em = now()` onde é nula, 204
-  - [ ] 3.3 `preparar` e `concluir` releem a conversa (o segundo `for share`): apagada ou ausente, `falhou NAO_ENCONTRADO`, sem nova tentativa; no `preparar`, sem modelo
-  - [ ] 3.4 O `GET` da execução e o reenvio da chave não devolvem nada de conversa apagada
-  - [ ] 3.5 Testes: as releituras da apagada, as corridas, o ano encerrado, o isolamento
+- [x] **3.0 — O professor renomeia e apaga a conversa**
+  - [x] 3.1 PATCH `/assistente/conversas/:id`: título aparado, 1 a 80, sem caractere de controle
+  - [x] 3.2 DELETE: `apagada_em = now()` onde é nula, 204
+  - [x] 3.3 `preparar` e `concluir` releem a conversa (o segundo `for no key update`): apagada ou ausente, `falhou NAO_ENCONTRADO`, sem nova tentativa; no `preparar`, sem modelo
+  - [x] 3.4 O `GET` da execução e o reenvio da chave não devolvem nada de conversa apagada
+  - [x] 3.5 Testes: as releituras da apagada, as corridas, o ano encerrado, o isolamento
 
 - [ ] **13.0 — A conversa apagada sai do banco na noite seguinte**
+  Ordem de entrega: o DELETE da 3.0 não vai à `main` antes desta tarefa. Até ela, o conteúdo da conversa apagada só sai pelo prazo de idade, e o RF3 e o `docs/lgpd.md` prometem a noite seguinte.
   - [ ] 13.1 Antes da regra de idade, as mensagens das apagadas e depois as threads, em lotes, `for update skip locked`, no escopo do contexto
   - [ ] 13.2 A contagem delas na categoria `conversa_professor`
   - [ ] 13.3 `docs/modelo-de-dados.md:889` e a retenção na linha da conversa de `docs/lgpd.md`
@@ -51,7 +52,7 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
 - [ ] **4.0 — O que o cartão gera aparece na conversa em que nasceu**
   - [ ] 4.1 `conversaId?` nas duas rotas de gerar: a conferência da 2.0 antes da turma e do material, sem execução se recusar
   - [ ] 4.2 O id em `execucao_agente.entrada`, fora de `parametros`
-  - [ ] 4.3 `concluir` relê a thread `for share` (dono, não apagada, ano da execução): bate, grava `artefato_gerado` na mesma transação; não bate, só o artefato, sem erro
+  - [ ] 4.3 `concluir` relê a thread `for no key update` (dono, não apagada, ano da execução): bate, grava `artefato_gerado` na mesma transação; não bate, só o artefato, sem erro
   - [ ] 4.4 A leitura devolve `titulo`, `ferramenta` e `artefatoId`, nulo fora do alcance; `artefato_gerado` não vira turno
   - [ ] 4.5 Runbook: passos 2 e 4 da volta, com a conferência, e `volta-da-f7.int.test.ts`
   - [ ] 4.6 Testes: o artefato na conversa certa, o vínculo encerrado, o ano, a corrida com apagar, a volta

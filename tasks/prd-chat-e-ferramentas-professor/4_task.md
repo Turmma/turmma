@@ -25,7 +25,7 @@ professora não o alcança mais.
 
 - [ ] 4.1 — `conversaId?` nas duas rotas de gerar: a conferência da 2.0 antes da turma e do material, sem execução se recusar
 - [ ] 4.2 — O id em `execucao_agente.entrada`, fora de `parametros`
-- [ ] 4.3 — `concluir` relê a thread `for share` (dono, não apagada, ano da execução): bate, grava `artefato_gerado` na mesma transação; não bate, só o artefato, sem erro
+- [ ] 4.3 — `concluir` relê a thread `for no key update` (a trava da 3.0; dono, não apagada, ano da execução): bate, grava `artefato_gerado` na mesma transação; não bate, só o artefato, sem erro
 - [ ] 4.4 — A leitura devolve `titulo`, `ferramenta` e `artefatoId`, nulo fora do alcance; `artefato_gerado` não vira turno
 - [ ] 4.5 — Runbook: passos 2 e 4 da volta, com a conferência, e `volta-da-f7.int.test.ts`
 - [ ] 4.6 — Testes
@@ -66,6 +66,7 @@ professora não o alcança mais.
 |RF3: gerar na apagada|integração|`NAO_ENCONTRADO`, sem execução|linha ainda no banco||
 |Ordem da conferência|integração|conversa antes de turma e material|alheia e série sem material||
 |§2: apagar × concluir o cartão|concorrência|artefato fica, sem mensagem|DELETE preso depois do update||
+|§2: concluir × concluir, dois cartões|concorrência|duas `concluida`, um `artefato_gerado` de cada|mesma conversa; `for share` daria deadlock||
 |`conversaId` no pedido|integração|fora do que vai ao modelo e ao artefato|entrada do falso||
 |Saída com `artefato_gerado`|contrato|chaves exatas da §4|chave a mais recusada||
 |Log do gerar|integração|ids, nunca o título|sentinela no tema||

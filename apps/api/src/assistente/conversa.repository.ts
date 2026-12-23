@@ -46,8 +46,8 @@ export interface ConversaResumida {
  * A conversa do professor com o Assistente de ensino (MVP, A2): as threads dele e as mensagens delas.
  *
  * Ele tem várias (F7, 2.0). **A conversa em uso** é a thread mais recente não apagada dele no ano em curso
- * (`atualizada_em desc, id desc`): é a que `GET /v1/assistente/conversa` mostra. A lista e a leitura por id alcançam as de
- * **qualquer ano**, também sem ano em curso (F7, 12.0; RF4): filtram por escola e dono, e não pelo ano.
+ * (`atualizada_em desc, id desc`): é a que `GET /v1/assistente/conversa` mostra. A lista, a leitura por id, renomear e apagar
+ * alcançam as de **qualquer ano**, também sem ano em curso (F7; RF4): filtram por escola e dono, e não pelo ano.
  *
  * **Só o dono lê** (regra 70, item 8). Escola e dono vêm da sessão (regra 10, item 3), e o id de conversa que chega de
  * fora só vale com o `usuario_id` do contexto: a conversa de outra pessoa, mesmo da mesma escola, não é achada por id
@@ -125,16 +125,43 @@ export class ConversaRepository {
 
   /**
    * A conversa deste id, **de qualquer ano**, se é do professor do contexto com o Assistente e não foi apagada: quem chama
-   * confere o ano depois, para a conversa alheia de outro ano responder como a que não existe. Com `travando`, a linha fica
-   * presa (`for update`) até o fim da transação.
+   * confere o ano depois, para a conversa alheia de outro ano responder como a que não existe. Com `trava`, a linha fica
+   * presa até o fim da transação: quem apaga espera. Quem depois grava na própria linha usa `no key update`, e nunca `share`,
+   * que daria deadlock entre duas conclusões da mesma conversa.
    */
-  async propria(conversaId: string, { travando = false }: { travando?: boolean } = {}): Promise<ConversaPropria | undefined> {
+  async propria(conversaId: string, { trava }: { trava?: 'update' | 'no key update' } = {}): Promise<ConversaPropria | undefined> {
     const consulta = this.banco
       .select({ anoLetivoId: threadAgente.anoLetivoId, reaberta: sql<boolean>`(${threadAgente.atualizadaEm} at time zone ${FUSO_DO_USO})::date < (now() at time zone ${FUSO_DO_USO})::date` })
       .from(threadAgente)
       .where(and(this.#daDona(), eq(threadAgente.id, conversaId)))
-    const [linha] = await (travando ? consulta.for('update') : consulta)
+    const [linha] = await (trava === undefined ? consulta : consulta.for(trava))
     return linha
+  }
+
+  /**
+   * O título novo na conversa deste id, de qualquer ano, se é do professor do contexto e não foi apagada, e diz se gravou.
+   * `atualizada_em` não muda: é a data da última mensagem.
+   */
+  async renomear(conversaId: string, titulo: string): Promise<boolean> {
+    const renomeadas = await this.banco
+      .update(threadAgente)
+      .set({ titulo })
+      .where(and(this.#daDona(), eq(threadAgente.id, conversaId)))
+      .returning({ id: threadAgente.id })
+    return renomeadas.length > 0
+  }
+
+  /**
+   * Apaga a conversa deste id (exclusão lógica; o conteúdo sai no expurgo), de qualquer ano, se é do professor do contexto
+   * e ainda não foi apagada, e diz se apagou. A já apagada não é achada: a data do primeiro pedido fica.
+   */
+  async delete(conversaId: string): Promise<boolean> {
+    const apagadas = await this.banco
+      .update(threadAgente)
+      .set({ apagadaEm: sql`now()` })
+      .where(and(this.#daDona(), eq(threadAgente.id, conversaId)))
+      .returning({ id: threadAgente.id })
+    return apagadas.length > 0
   }
 
   /** Uma conversa nova do professor do contexto, no ano em curso. Roda na transação que grava a execução e a primeira pergunta. */
@@ -147,7 +174,11 @@ export class ConversaRepository {
     return nova.id
   }
 
-  /** Gravar em conversa que não é do professor do contexto, neste ano, é `NAO_ENCONTRADO`: o id pode ter vindo do cliente. */
+  /**
+   * Gravar em conversa que não é do professor do contexto, neste ano, é `NAO_ENCONTRADO`: o id pode ter vindo do cliente.
+   * De propósito **não** confere `apagada_em`, e por isso não usa `#daDona()`: quem recusa a apagada é a releitura travada
+   * (`propria`) de quem chama, no envio e na conclusão da resposta.
+   */
   async #exigirDono(threadId: string): Promise<void> {
     const { escolaId, anoLetivoId, usuarioId } = this.#dono()
     const [linha] = await this.banco

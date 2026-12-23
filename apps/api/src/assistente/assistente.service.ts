@@ -6,6 +6,7 @@ import {
   conversaDoAssistenteResponseSchema,
   conversasDoAssistenteResponseSchema,
   mensagensDaConversaResponseSchema,
+  renomearConversaResponseSchema,
   tituloDaConversa,
   type ConversaDoAssistenteQuery,
   type MensagemAoAssistenteRequest,
@@ -14,6 +15,8 @@ import {
   type ConversasDoAssistenteResponse,
   type MensagemAceitaResponse,
   type MensagensDaConversaResponse,
+  type RenomearConversaRequest,
+  type RenomearConversaResponse,
   type ResumoDaConversa,
 } from '@educa/shared'
 import { ExecucaoDaSessaoRepository } from '../ia/execucao.repository.js'
@@ -55,7 +58,7 @@ async function paginaDeMensagens(conversas: ConversaRepository, conversaId: stri
  * A conversa que o pedido indica, se dá para continuá-la. Dono e apagada antes do ano: a conversa alheia, de qualquer ano,
  * responde como a que não existe (regra 10, item 6). Sem ano em curso, nenhuma conversa é do ano em curso.
  */
-async function exigirDoAnoEmCurso(conversas: ConversaRepository, conversaId: string, opcoes?: { travando: boolean }): Promise<ConversaPropria> {
+async function exigirDoAnoEmCurso(conversas: ConversaRepository, conversaId: string, opcoes?: { trava: 'update' }): Promise<ConversaPropria> {
   const conversa = await conversas.propria(conversaId, opcoes)
   if (conversa === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
   if (conversa.anoLetivoId !== currentContext()?.anoLetivoId) throw new DomainException(ErrorCode.CONVERSA_DE_ANO_ENCERRADO)
@@ -68,6 +71,8 @@ async function exigirDoAnoEmCurso(conversas: ConversaRepository, conversaId: str
  * - **Só o próprio professor a lê** (regra 70, item 8): escola, ano e dono vêm da sessão, e não há leitura por outra pessoa.
  * - **A lista e a leitura por id valem para qualquer ano**, também sem ano em curso e com a função suspensa; a de outro ano
  *   sai marcada `somenteLeitura` (F7; RF2, RF4).
+ * - **Renomear e apagar valem em qualquer ano** e com a função suspensa; a apagada responde como a que não existe em todo
+ *   caminho, também à execução que estava no ar (F7; RF3, RF4).
  * - **Sem `conversaId`, o pedido abre uma conversa** com o título tirado do próprio texto, sem modelo; com ele, continua
  *   só a própria, do ano em curso (F7; RF1, RF4).
  * - **O envio grava a mensagem dele, a execução e a conversa nova na mesma transação**, responde `202` e roda depois. A
@@ -122,6 +127,24 @@ export class AssistenteService {
     return mensagensDaConversaResponseSchema.parse({ conversa: resumoParaATela(conversa), ...(await paginaDeMensagens(conversas, conversaId, antes, limite)) })
   }
 
+  /** `PATCH /v1/assistente/conversas/:id`: o título que o professor deu, na conversa própria de qualquer ano, e a conversa como ficou. */
+  async renomear(conversaId: string, { titulo }: RenomearConversaRequest): Promise<RenomearConversaResponse> {
+    const conversas = new ConversaRepository(this.banco)
+    if (!(await conversas.renomear(conversaId, titulo))) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+    const conversa = await conversas.resumo(conversaId)
+    // Apagada entre a gravação e a leitura: a resposta é a de quem não existe mais.
+    if (conversa === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+    return renomearConversaResponseSchema.parse(resumoParaATela(conversa))
+  }
+
+  /**
+   * `DELETE /v1/assistente/conversas/:id`: a conversa própria, de qualquer ano, passa a responder como a que não existe.
+   * Sem auditoria: ela contaria à coordenação as conversas por professor (regra 70, item 8; D64).
+   */
+  async delete(conversaId: string): Promise<void> {
+    if (!(await new ConversaRepository(this.banco).delete(conversaId))) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+  }
+
   /** A conversa em que a pergunta desta chave está gravada, para o reenvio. Sem pergunta, ou com a conversa apagada, `NAO_ENCONTRADO`. */
   async #conversaDaChave(chaveEnvio: string): Promise<string> {
     const conversas = new ConversaRepository(this.banco)
@@ -160,7 +183,7 @@ export class AssistenteService {
         if (indicada === undefined) gravadaEm = await conversas.create(tituloDaConversa(pedido.texto))
         else {
           // De novo, e com a linha presa até o fim da transação: a conversa pode ter sido apagada depois da primeira conferência.
-          reaberta = (await exigirDoAnoEmCurso(conversas, indicada, { travando: true })).reaberta
+          reaberta = (await exigirDoAnoEmCurso(conversas, indicada, { trava: 'update' })).reaberta
           gravadaEm = indicada
         }
         await conversas.saveDoUsuario(gravadaEm, execucaoId, { texto: pedido.texto, turmaId, disciplinaId })

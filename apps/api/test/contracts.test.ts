@@ -189,6 +189,16 @@ describe('contratos de saída: nenhuma resposta traz credencial, segredo ou iden
     expect(shared.mensagensDaConversaResponseSchema.safeParse({ conversa: resumo, mensagens: [], execucaoId: randomUUID() }).success).toBe(false)
   })
 
+  it('F7 3.0: o PATCH da conversa responde a conversa com as chaves declaradas, recusa chave a mais, e o corpo dele só aceita o título', () => {
+    expect(esquemasDeResposta.map(([nome]) => nome)).toEqual(expect.arrayContaining(['renomearConversaResponseSchema']))
+    expect(camposDoEsquema(shared.renomearConversaResponseSchema)).toEqual(['id', 'titulo', 'atualizadaEm', 'anoLetivo', 'anoLetivo.id', 'anoLetivo.ano', 'somenteLeitura'])
+    const resumo = { id: randomUUID(), titulo: 'Reagente limitante', atualizadaEm: '2026-05-10T12:00:00.000Z', anoLetivo: { id: randomUUID(), ano: 2026 }, somenteLeitura: false }
+    expect(shared.renomearConversaResponseSchema.safeParse(resumo).success).toBe(true)
+    expect(shared.renomearConversaResponseSchema.safeParse({ ...resumo, usuarioId: randomUUID() }).success).toBe(false)
+    expect(shared.renomearConversaRequestSchema.safeParse({ titulo: 'novo' }).success).toBe(true)
+    expect(shared.renomearConversaRequestSchema.safeParse({ titulo: 'novo', apagadaEm: null }).success).toBe(false)
+  })
+
   it('agentes 3.1: as funções de uma escola, na Operação, trazem o apelido só da Turmma e nada de quem suspendeu pela coordenação, e a varredura as enxerga', () => {
     const nomes = esquemasDeResposta.map(([nome]) => nome)
     expect(nomes).toEqual(expect.arrayContaining(['funcoesDaEscolaNaOperacaoResponseSchema', 'funcoesDaOperacaoResponseSchema']))

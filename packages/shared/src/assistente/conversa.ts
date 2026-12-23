@@ -4,8 +4,9 @@ import { citacaoSchema, MAXIMO_DE_ITENS_NA_ATIVIDADE } from './conteudo.js'
 
 /**
  * A conversa do professor com o Assistente de ensino (MVP, A2; D18): `GET /v1/assistente/conversa`,
- * `POST /v1/assistente/mensagens` e, com várias conversas (F7), a lista e a leitura por id em `/v1/assistente/conversas`. **Só o próprio professor lê a conversa dele** (regra 70, item 8): não existe rota,
- * schema nem célula da matriz que a entregue à coordenação. Escola, ano e dono da thread vêm da sessão.
+ * `POST /v1/assistente/mensagens` e, com várias conversas (F7), a lista, a leitura por id, o renomear e o apagar em
+ * `/v1/assistente/conversas`. **Só o próprio professor lê a conversa dele** (regra 70, item 8): não existe rota, schema
+ * nem célula da matriz que a entregue à coordenação. Escola, ano e dono da thread vêm da sessão.
  */
 
 /** O maior pedido que o professor escreve de uma vez. */
@@ -230,6 +231,27 @@ export const conversasDoAssistenteResponseSchema = z.strictObject({
   proximo: z.string().optional(),
 })
 export type ConversasDoAssistenteResponse = z.infer<typeof conversasDoAssistenteResponseSchema>
+
+/** O maior título que o professor dá a uma conversa, contado em letras (pontos de código), como o check de `thread_agente.titulo`. */
+export const TAMANHO_MAXIMO_DO_TITULO_DA_CONVERSA = 80
+
+/**
+ * Corpo de `PATCH /v1/assistente/conversas/:id` (F7; RF3): só o título, aparado, de 1 a 80 letras e sem caractere de
+ * controle. Vale para a conversa de qualquer ano.
+ */
+export const renomearConversaRequestSchema = z.strictObject({
+  titulo: z
+    .string()
+    .trim()
+    .min(1)
+    .regex(/^\P{Cc}*$/u)
+    .refine((titulo) => [...titulo].length <= TAMANHO_MAXIMO_DO_TITULO_DA_CONVERSA),
+})
+export type RenomearConversaRequest = z.infer<typeof renomearConversaRequestSchema>
+
+/** Resposta do `PATCH`: a conversa, como a lista a mostra. */
+export const renomearConversaResponseSchema = resumoDaConversaSchema
+export type RenomearConversaResponse = z.infer<typeof renomearConversaResponseSchema>
 
 /**
  * Resposta de `GET /v1/assistente/conversas/:id/mensagens`: a conversa e uma página das mensagens dela, da mais antiga para

@@ -92,8 +92,9 @@ asserção sobre o que ficou gravado, nunca o do prazo. A correção do `esperar
 | Corrida | Ordem forçada | Vermelho com |
 |---|---|---|
 | apagar × enviar (3.0) | o DELETE para depois do update (`WriteBlockTrigger`); o envio chega; solta-se o DELETE; o envio sai `NAO_ENCONTRADO`, sem execução | tirar o `for update` do `aoGravar` |
-| apagar × concluir a resposta (3.0) | o DELETE para depois do update; o `concluir` chega; solta-se; nenhuma mensagem do agente fica, a execução é `falhou NAO_ENCONTRADO`, uma tentativa | tirar o `for share` |
-| apagar × concluir o cartão (4.0) | a mesma; o artefato fica, sem `artefato_gerado` | tirar o `for share` |
+| apagar × concluir a resposta (3.0) | o DELETE para depois do update; o `concluir` chega; solta-se; nenhuma mensagem do agente fica, a execução é `falhou NAO_ENCONTRADO`, uma tentativa | tirar o `for no key update` |
+| apagar × concluir o cartão (4.0) | a mesma; o artefato fica, sem `artefato_gerado` | tirar o `for no key update` |
+| concluir × concluir, na mesma conversa: duas respostas (3.0), dois cartões (4.0) | duas execuções da mesma conversa; a primeira para depois do insert da mensagem do agente (`WriteBlockTrigger`); a segunda chega e fica na trava da conversa **ou parada no mesmo gatilho**; solta-se; as duas execuções `concluida`, uma mensagem do agente de cada | trocar por `for share` (deadlock: uma das duas termina `falhou`) |
 | renomear × apagar (3.0) | o DELETE para; o PATCH chega; solta-se; o PATCH é `NAO_ENCONTRADO` | tirar `apagada_em is null` do `where` do PATCH |
 | dois DELETE (3.0) | em paralelo: um 204 e um `NAO_ENCONTRADO`, `apagada_em` do primeiro | tirar `apagada_em is null` do DELETE |
 | dois envios sem `conversaId`, mesma chave (2.0) | o primeiro segura a chave; o segundo devolve a mesma `conversaId`, e há uma thread só | criar a thread antes de conferir a chave |
@@ -220,6 +221,6 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
   `NAVIGATION`: a barra de baixo tem quatro lugares.
 - **O texto de apagar (10.0)** se reparte no `resumo` e no `efeito` do `ConfirmDialog`, sem mudar palavra.
 - **A permissão da leitura por id (12.0):** `GET /assistente/conversas/:id/mensagens` usa `assistente.ler_conversa`; a lista usa
-  `listar_conversas`, e `gerir_conversa` fica sem rota até a 3.0.
+  `listar_conversas`, e `gerir_conversa` é o renomear e o apagar (3.0).
 - **A cláusula de escola das consultas novas (12.0):** tem mutação no repository, no contexto cruzado (a escola B com o usuário da
   dona), onde só a escola separa. A linha "Com a escola B ativa" (§1) segue sem mutação pela rota.
