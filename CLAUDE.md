@@ -149,6 +149,7 @@ algo que dependa dela.** Nova decisão ou revisão entra lá e aqui, pela skill 
 | D88 | "Precisa de atenção" por habilidade e entrega; destaques sem comparar colegas |
 | D89 | A folha da prova no papel é lida no navegador, sem guardar imagem |
 | D90 | Duas specs em paralelo, sem tirar revisão |
+| D91 | O Tutor sem resposta aparece ao professor |
 
 ## Conflitos já resolvidos e decisões em aberto
 
@@ -200,7 +201,7 @@ defeito. **Nada de mockup é copiado** para o `apps/web` nem para os `packages/`
 `apps/web/src/components/ui/onca/`, guardado por teste (D80 e revisões)
 **Para saber o que a revisão dos mockups mudou e ainda não virou decisão:**
 `docs/pendencias-dos-mockups.md`
-**Para entender o negócio:** `docs/negocio.md` (leitura não obrigatória)
+**Para entender o negócio:** `docs/negocio.md`
 **Para não quebrar a lei:** `docs/lgpd.md`, `docs/regulacao.md`
 **Para responder ao que a escola pergunta na compra:** `docs/conformidade-mec.md` (os dois
 documentos do MEC virados em requisito, o dossiê de conformidade e a AIA)

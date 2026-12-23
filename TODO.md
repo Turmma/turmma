@@ -6181,11 +6181,19 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 
 ## Da correção sem-resposta-por-registro, fora dela
 
-- [ ] (correção sem-resposta-por-registro, `conformidade-reviewer` 1ª, 22/12/2026; momento: antes de liberar o Tutor a uma escola do piloto) **Confirmar que a pergunta cortada pela prova que abre depois de o modelo responder (`TUTOR_PAUSADO_EM_AVALIACAO`) fica fora do que o professor vê** (D8, D47; regra 70, item 4): se era a única do aluno, ele não aparece, embora a conversa tenha ido ao modelo. Está em `docs/aia/tutor.md`. Dono: Joaquim.
-- [ ] (correção sem-resposta-por-registro, `infra-guardian` 1ª, 22/12/2026; momento: o mesmo) **Decidir se `LIMITE_DIARIO_DO_TUTOR` e `PACOTE_DO_TUTOR_ESGOTADO` continuam `nao_conta`:** o gateway confere o freio de novo no worker, e a pergunta já aceita e recusada ali some da supervisão. Mudar muda o que o professor vê; o comportamento é anterior à correção. `IA_ORCAMENTO_ESGOTADO` é só da fila de lote e não alcança o Tutor. Dono: Joaquim, com o `conformidade-reviewer`. Quando decidir, completar a limitação em `docs/aia/tutor.md`, que hoje cita só a prova aberta (`revisor-geral` 2ª).
+- [x] (resolvida pela D91, 23/12/2026: passa a contar, sem o motivo) (correção sem-resposta-por-registro, `conformidade-reviewer` 1ª, 22/12/2026; momento: antes de liberar o Tutor a uma escola do piloto) **Confirmar que a pergunta cortada pela prova que abre depois de o modelo responder (`TUTOR_PAUSADO_EM_AVALIACAO`) fica fora do que o professor vê** (D8, D47; regra 70, item 4): se era a única do aluno, ele não aparece, embora a conversa tenha ido ao modelo. Está em `docs/aia/tutor.md`. Dono: Joaquim.
+- [x] (resolvida pela D91, 23/12/2026: passam a contar, sem o motivo) (correção sem-resposta-por-registro, `infra-guardian` 1ª, 22/12/2026; momento: o mesmo) **Decidir se `LIMITE_DIARIO_DO_TUTOR` e `PACOTE_DO_TUTOR_ESGOTADO` continuam `nao_conta`:** o gateway confere o freio de novo no worker, e a pergunta já aceita e recusada ali some da supervisão. Mudar muda o que o professor vê; o comportamento é anterior à correção. `IA_ORCAMENTO_ESGOTADO` é só da fila de lote e não alcança o Tutor. Dono: Joaquim, com o `conformidade-reviewer`. Quando decidir, completar a limitação em `docs/aia/tutor.md`, que hoje cita só a prova aberta (`revisor-geral` 2ª).
 - [ ] (correção sem-resposta-por-registro, `revisor-geral` 1ª, 22/12/2026) **`tasks/prd-agentes/techspec.md:88`, item (h), ainda define `SEM_RESPOSTA_DO_TUTOR = [...PASSAGEIROS, LIMITE_DA_EXECUCAO]`:** acrescentar a remissão a `SEM_RESPOSTA_POR_CODIGO`; o conjunto é o mesmo. Dono: Arquiteto.
 - [ ] (correção sem-resposta-por-registro, `revisor-geral` 1ª, 22/12/2026) **`.claude/skills/criar-techspec/SKILL.md:68` cita só `SEM_RESPOSTA_DO_TUTOR`:** a decisão agora se toma em `SEM_RESPOSTA_POR_CODIGO`. Dono: quem revisar o processo.
 - [ ] (correção sem-resposta-por-registro, `revisor-geral` 2ª, 22/12/2026) **O docblock de `#semResposta` (`supervisao.repository.ts`) cita só três dos códigos `nao_conta`:** remeter à lista explicada em `passageiros.ts`, para as duas não se afastarem. Dono: quem tocar `supervisao.repository.ts`.
+
+- [ ] (D91, 23/12/2026; momento: antes de liberar o Tutor a uma escola do piloto) **Correção avulsa `tutor-sem-resposta-sempre-conta`:**
+      os seis códigos da D91 passam de `nao_conta` a contar em `packages/shared/src/tutor/passageiros.ts` (com o docblock), o
+      docblock de `#semResposta` em `apps/api/src/tutor/supervisao.repository.ts` remete à lista de `passageiros.ts`,
+      `apps/api/src/tutor/sem-resposta.int.test.ts` (linhas 250 e 303 fixam o contrário) passa a provar o aluno cuja única
+      pergunta foi cortada em cada código, e o que o professor vê não ganha motivo; `docs/aia/tutor.md` item 15 troca a
+      "Limitação (D8, D47)" pelo texto da D91. Guardiões: `conformidade-reviewer`, `privacy-guardian`, `infra-guardian`.
+      Parte quando houver par livre sem tirar a F7 do caminho (dono: Orquestrador)
 
 ## Da correção esperar-na-trava, fora dela
 
