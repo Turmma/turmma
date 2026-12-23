@@ -24,8 +24,11 @@ export type ParametroFerramenta = z.infer<typeof parametroFerramentaSchema>
 /**
  * Corpo de `POST /v1/ferramentas/:ferramenta/gerar`: os parâmetros da ferramenta e a chave do envio. É o mesmo caso de
  * uso que o cartão da conversa dispara (D18). Responde 202 com a execução; o resultado dela traz o `artefatoId`.
+ *
+ * `conversaId` vai quando o cartão está numa conversa do professor (F7; RF2): o que for gerado aparece nela. Não é
+ * parâmetro da ferramenta: não vai ao modelo nem ao artefato.
  */
-export const gerarComFerramentaRequestSchema = parametrosDeFerramentaSchema.safeExtend({ chaveEnvio: idempotencyKeySchema })
+export const gerarComFerramentaRequestSchema = parametrosDeFerramentaSchema.safeExtend({ chaveEnvio: idempotencyKeySchema, conversaId: z.uuid().optional() })
 export type GerarComFerramentaRequest = z.infer<typeof gerarComFerramentaRequestSchema>
 
 /** Consulta de `GET /v1/artefatos`: a página e a turma. Sem turma, os de todas as turmas com vínculo confirmado do professor. */

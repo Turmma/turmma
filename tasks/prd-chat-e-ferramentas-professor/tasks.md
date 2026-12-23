@@ -49,13 +49,13 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
   - [ ] 13.3 `docs/modelo-de-dados.md:889` e a retenção na linha da conversa de `docs/lgpd.md`
   - [ ] 13.4 Testes: os lotes, a escola vizinha, a linha travada, a corrida com o envio
 
-- [ ] **4.0 — O que o cartão gera aparece na conversa em que nasceu**
-  - [ ] 4.1 `conversaId?` nas duas rotas de gerar: a conferência da 2.0 antes da turma e do material, sem execução se recusar
-  - [ ] 4.2 O id em `execucao_agente.entrada`, fora de `parametros`
-  - [ ] 4.3 `concluir` relê a thread `for no key update` (dono, não apagada, ano da execução): bate, grava `artefato_gerado` na mesma transação; não bate, só o artefato, sem erro
-  - [ ] 4.4 A leitura devolve `titulo`, `ferramenta` e `artefatoId`, nulo fora do alcance; `artefato_gerado` não vira turno
-  - [ ] 4.5 Runbook: passos 2 e 4 da volta, com a conferência, e `volta-da-f7.int.test.ts`
-  - [ ] 4.6 Testes: o artefato na conversa certa, o vínculo encerrado, o ano, a corrida com apagar, a volta
+- [x] **4.0 — O que o cartão gera aparece na conversa em que nasceu**
+  - [x] 4.1 `conversaId?` nas duas rotas de gerar: a conferência da 2.0 antes da turma e do material, sem execução se recusar
+  - [x] 4.2 O id em `execucao_agente.entrada`, fora de `parametros`
+  - [x] 4.3 `concluir` relê a thread `for no key update` (dono, não apagada, ano da execução): bate, grava `artefato_gerado` na mesma transação; não bate, só o artefato, sem erro
+  - [x] 4.4 A leitura devolve `titulo`, `ferramenta` e `artefatoId`, nulo fora do alcance; `artefato_gerado` não vira turno
+  - [x] 4.5 Runbook: passos 2 e 4 da volta, com a conferência, e `volta-da-f7.int.test.ts`
+  - [x] 4.6 Testes: o artefato na conversa certa, o vínculo encerrado, o ano, a corrida com apagar, a volta
 
 - [ ] **5.0 — Cada conversa abre no próprio endereço, com o pedido e o cartão dela**
   - [ ] 5.1 `/conversa/:id` e `/conversa` (a que não nasceu), com a troca de endereço no `202`; sem pedido nem cartão, Início

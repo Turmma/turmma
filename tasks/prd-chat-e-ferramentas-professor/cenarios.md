@@ -51,6 +51,9 @@
 | RF6 | O código da 1.0 com o índice único **tirado**, duas conversas e uma apagada: dois envios caem na mais recente não apagada, nenhuma thread nova nasce, a leitura e os turnos são só dela, `atualizada_em` sobe | integração (1.0) | inserir antes de ler; escolher a primeira criada; `anteriores` por dono |
 | RF6 | O código da 1.0 lê `artefato_gerado` sem erro e o devolve como texto ("Criado em Criados: <título>") | unidade (1.0) | tirar o tipo do esquema de leitura |
 | RF6 | Até a 4.0, o `artefato_gerado` lido entra também nos turnos, como o mesmo texto; nada o grava antes dela (a 4.0 o tira dos turnos) | sem caso na 1.0; a 4.0 prova "não vira turno" | — |
+| RF2 | A mesma `chaveEnvio` do cartão repetida depois de a conversa ser apagada responde `NAO_ENCONTRADO`, e depois da virada, `CONVERSA_DE_ANO_ENCERRADO`: a conferência vem antes do reconhecimento do reenvio; a execução e o artefato ficam, e nada novo nasce | integração (4.0) | conferir a conversa só no pedido novo |
+| RF2 | A eliminação de um aluno de nome curto alonga o título da linha `artefato_gerado` para além de 160, e as duas leituras seguem abrindo, com `[nome removido]` | integração (4.0) | pôr teto no título na leitura ou na saída |
+| RF6 | Da 4.0 à 14.0, a web mostra o `artefato_gerado` como o texto "Criado em Criados: <título>", sem link | unidade (4.0) | a web sem o ramo do `artefato_gerado` |
 | RF6 | A M1 cria o índice da lista e o `thread_agente_escola_id_idx` `(escola_id, id)`, das faixas da troca de nome | integração da migration (1.0) | tirar um dos índices |
 | RF6 | O título vai no arquivo `completa` com a data da última mensagem e a da exclusão; a `CLASSIFICACAO_DAS_TABELAS` é por tabela e não muda | contrato (1.0) | tirar a coluna da leitura |
 | RF7 | 601 caracteres: `MENSAGEM_LONGA_DEMAIS`, nenhuma `execucao_agente`, nenhuma `mensagem_agente`, nenhuma chamada ao falso, o contador sobe; o corpo do 422 leva só o código; o texto não aparece em log nem métrica; 600 segue | integração (7.0) | `>` no lugar de `>=`; conferir depois do agendador |
@@ -93,7 +96,7 @@ asserção sobre o que ficou gravado, nunca o do prazo. A correção do `esperar
 |---|---|---|
 | apagar × enviar (3.0) | o DELETE para depois do update (`WriteBlockTrigger`); o envio chega; solta-se o DELETE; o envio sai `NAO_ENCONTRADO`, sem execução | tirar o `for update` do `aoGravar` |
 | apagar × concluir a resposta (3.0) | o DELETE para depois do update; o `concluir` chega; solta-se; nenhuma mensagem do agente fica, a execução é `falhou NAO_ENCONTRADO`, uma tentativa | tirar o `for no key update` |
-| apagar × concluir o cartão (4.0) | a mesma; o artefato fica, sem `artefato_gerado` | tirar o `for no key update` |
+| apagar × concluir o cartão (4.0) | a mesma; o artefato fica, sem `artefato_gerado`. O gerar não repete a conferência no `aoGravar`, porque o agendamento não grava na conversa: quem a relê é o `concluir` | tirar o `for no key update` |
 | concluir × concluir, na mesma conversa: duas respostas (3.0), dois cartões (4.0) | duas execuções da mesma conversa; a primeira para depois do insert da mensagem do agente (`WriteBlockTrigger`); a segunda chega e fica na trava da conversa **ou parada no mesmo gatilho**; solta-se; as duas execuções `concluida`, uma mensagem do agente de cada | trocar por `for share` (deadlock: uma das duas termina `falhou`) |
 | renomear × apagar (3.0) | o DELETE para; o PATCH chega; solta-se; o PATCH é `NAO_ENCONTRADO` | tirar `apagada_em is null` do `where` do PATCH |
 | dois DELETE (3.0) | em paralelo: um 204 e um `NAO_ENCONTRADO`, `apagada_em` do primeiro | tirar `apagada_em is null` do DELETE |
@@ -148,7 +151,7 @@ perdem. A lista, antes: contagem de conversas, de apagadas e de `artefato_gerado
 5. junta as threads numa só por escola, ano, usuário e agente: as mensagens vão para a mais recente, e as vazias saem;
 6. recria `thread_agente_uma_por_pessoa`. O `titulo` tem padrão: nada a fazer.
 
-Conferência depois: 0 apagadas, 0 `artefato_gerado`, 0 propostas sem
+Conferência depois: 0 apagadas, 0 `artefato_gerado`, 0 `conversaId` em `execucao_agente.entrada`, 0 propostas sem
 `tema` (fora a rubrica, que nunca o leva), 0 grupos com mais de uma thread. Na volta para a versão nova, o bloco de roll-forward tira o índice e recalcula `atualizada_em` pela última mensagem, como a M1.
 
 `apps/api/test/volta-da-f7.int.test.ts` (2.0, completado pela 4.0 e pela 9.0) roda os blocos copiados do runbook: três conversas, uma

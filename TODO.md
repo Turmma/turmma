@@ -218,6 +218,14 @@ O que trava o projeto e não se resolve programando. Vários têm prazo externo.
         nome recebe os dois pedidos no arquivo, sem `decidida_por` nem `teve_matricula_errada` (o seed de
         `apps/api/test/pedido-titular.int.test.ts` só tem o pedido aprovado).
 
+- [ ] **A troca de nome alonga textos em `jsonb` que são lidos com teto** (defeito anterior à F7; `privacy-guardian`, 4.0 da
+      F7, 1ª rodada). Um nome com menos de 15 letras vira `[nome removido]` e, em coluna `jsonb`, nada corta:
+      `artefato.conteudo.titulo` (160), `proposta.parametros.tema` (300) e o texto do professor na conversa (2000) passam do
+      teto e a leitura recusa a linha. O mesmo vale para o texto da resposta do Assistente (8000) e o da proposta (1000), em
+      `packages/shared/src/assistente/conversa.ts`, e **uma linha recusada derruba a página inteira da conversa**. Ou o teto
+      sai da leitura (como o título do `artefato_gerado`), ou a troca corta. Resolver antes da primeira eliminação em escola
+      real (dono: Implementador, em `/corrigir`)
+
 ## Infra e operação
 
 - [ ] (infra-compose-build-eof, infra-guardian, 1ª, 14/12/2026) **Reinício do daemon do Docker fora de um `up` por `composeAssincronoOuFalha` ou por etapa da
@@ -6184,7 +6192,11 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 ## Da chat-e-ferramentas-professor, tarefa 1.0
 
 - [ ] (chat-e-ferramentas-professor, 1.0, rodada 1, `privacy-guardian`, 22/12/2026) **O comentário de `packages/core/src/auditoria/acoes.ts` (sobre `TABELAS_AUDITADAS_NA_TROCA_DE_NOME`) cita só `mensagem_agente` como trocada sem entrada por linha:** desde a 1.0 o `thread_agente.titulo` também é. A 1.0 não toca o arquivo, e nenhuma tarefa da F7 o lista. (dono: Implementador, quem mexer no arquivo)
-- [ ] (chat-e-ferramentas-professor, 1.0, rodada 2, `revisor-geral` e `test-engineer`, 22/12/2026) **Quem fizer a 2.0 e a 4.0 da F7 lê antes a tabela "Recomendações sem aplicar" de `tasks/prd-chat-e-ferramentas-professor/1_task.md`:** os itens que a 1.0 adiou para elas não estão no `2_task.md` nem no `4_task.md`. A 2.0 fez os dela; falta a 4.0 (a constante única do limite de 160). (dono: Implementador da 4.0)
+- [x] *(feito na 4.0: a cópia do 160 em `conversa.ts` saiu com o teto da leitura; `4_task.md`, "Recomendações sem aplicar")* (chat-e-ferramentas-professor, 1.0, rodada 2, `revisor-geral` e `test-engineer`, 22/12/2026) **Quem fizer a 2.0 e a 4.0 da F7 lê antes a tabela "Recomendações sem aplicar" de `tasks/prd-chat-e-ferramentas-professor/1_task.md`:** os itens que a 1.0 adiou para elas não estão no `2_task.md` nem no `4_task.md`. A 2.0 fez os dela; falta a 4.0 (a constante única do limite de 160). (dono: Implementador da 4.0)
+
+## Da chat-e-ferramentas-professor, tarefa 4.0
+
+- [ ] (chat-e-ferramentas-professor, 4.0, rodada 2, `tenancy-guardian`) **Em `apps/api/src/artefato/cartao-na-conversa.int.test.ts`, o artefato da escola B que a chamada direta de `alcancados` recusa já cairia por ano e vínculo:** ele não prova a cláusula `escolaId` sozinha, e o caso não o diz. Um comentário resolve. (dono: Implementador, quem mexer no arquivo)
 
 ## Da chat-e-ferramentas-professor, tarefa 2.0
 

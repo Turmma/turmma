@@ -19,21 +19,38 @@ import {
   type RenomearConversaResponse,
   type ResumoDaConversa,
 } from '@educa/shared'
+import { ArtefatoRepository } from '../artefato/artefato.repository.js'
 import { ExecucaoDaSessaoRepository } from '../ia/execucao.repository.js'
 import type { ExecucaoScheduler } from '../ia/execucao.scheduler.js'
 import type { TrechoSearch } from '../material/trecho-search.js'
-import { ConversaRepository, type ConversaPropria, type ConversaResumida, type MensagemGravada } from './conversa.repository.js'
+import { exigirDoAnoEmCurso } from './conversa-do-ano.js'
+import { ConversaRepository, type ConversaResumida, type MensagemGravada } from './conversa.repository.js'
 import { writeCursor, readCursor } from './cursor-da-lista.js'
 import type { IaRequestRateLimit } from './ai-request-rate-limit.js'
 import { TurmaDoProfessorRepository } from './turma-do-professor.repository.js'
 
-function paraATela(mensagem: MensagemGravada): unknown {
+/** A mensagem gravada, com o conteúdo validado de novo na leitura (regra 30, item 7). */
+function lida(mensagem: MensagemGravada) {
   const comum = { id: mensagem.id, criadaEm: mensagem.criadaEm.toISOString() }
   if (mensagem.autor === 'usuario') {
-    return { ...comum, autor: 'usuario', ...conteudoDaMensagemDoUsuarioSchema.parse(mensagem.conteudo), turmaId: mensagem.turmaId, disciplinaId: mensagem.disciplinaId }
+    return { ...comum, autor: 'usuario' as const, ...conteudoDaMensagemDoUsuarioSchema.parse(mensagem.conteudo), turmaId: mensagem.turmaId, disciplinaId: mensagem.disciplinaId }
   }
-  // O conteúdo gravado é validado de novo na leitura (regra 30, item 7).
-  return { ...comum, autor: 'agente', ...conteudoDaMensagemDoAgenteSchema.parse(mensagem.conteudo) }
+  return { ...comum, autor: 'agente' as const, ...conteudoDaMensagemDoAgenteSchema.parse(mensagem.conteudo) }
+}
+
+/** Sem ano em curso, o contexto da sessão traz `null` no lugar do ano: só o texto é um ano. */
+const hasAnoEmCurso = (): boolean => typeof currentContext()?.anoLetivoId === 'string'
+
+/**
+ * A página como a tela a recebe: o artefato gerado que o professor não alcança hoje (outro ano, vínculo encerrado) vai com
+ * `artefatoId` nulo, só com o título (F7; RF2, RF4). Sem ano em curso nada se alcança, e o `ArtefatoRepository`, que o
+ * exige, nem é consultado.
+ */
+async function paraATela(banco: Database, linhas: readonly MensagemGravada[]): Promise<unknown[]> {
+  const mensagens = linhas.map(lida)
+  const gerados = mensagens.flatMap((mensagem) => (mensagem.tipo === 'artefato_gerado' ? [mensagem.artefatoId] : []))
+  const alcancados = gerados.length === 0 || !hasAnoEmCurso() ? new Set<string>() : await new ArtefatoRepository(banco).alcancados(gerados)
+  return mensagens.map((mensagem) => (mensagem.tipo === 'artefato_gerado' ? { ...mensagem, artefatoId: alcancados.has(mensagem.artefatoId) ? mensagem.artefatoId : null } : mensagem))
 }
 
 function resumoParaATela(conversa: ConversaResumida): ResumoDaConversa {
@@ -47,22 +64,11 @@ function resumoParaATela(conversa: ConversaResumida): ResumoDaConversa {
 }
 
 /** Uma página das mensagens da conversa, da mais antiga para a mais nova, com o `anterior` quando há mais para trás. */
-async function paginaDeMensagens(conversas: ConversaRepository, conversaId: string, antes: string | undefined, limite: number): Promise<{ mensagens: unknown[]; anterior?: string }> {
-  const linhas = await conversas.anteriores(conversaId, antes?.toLowerCase(), limite + 1)
+async function paginaDeMensagens(banco: Database, conversaId: string, antes: string | undefined, limite: number): Promise<{ mensagens: unknown[]; anterior?: string }> {
+  const linhas = await new ConversaRepository(banco).anteriores(conversaId, antes?.toLowerCase(), limite + 1)
   const pagina = linhas.slice(0, limite)
   const anterior = linhas.length > limite ? pagina.at(-1)?.id : undefined
-  return { mensagens: pagina.reverse().map(paraATela), ...(anterior === undefined ? {} : { anterior }) }
-}
-
-/**
- * A conversa que o pedido indica, se dá para continuá-la. Dono e apagada antes do ano: a conversa alheia, de qualquer ano,
- * responde como a que não existe (regra 10, item 6). Sem ano em curso, nenhuma conversa é do ano em curso.
- */
-async function exigirDoAnoEmCurso(conversas: ConversaRepository, conversaId: string, opcoes?: { trava: 'update' }): Promise<ConversaPropria> {
-  const conversa = await conversas.propria(conversaId, opcoes)
-  if (conversa === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
-  if (conversa.anoLetivoId !== currentContext()?.anoLetivoId) throw new DomainException(ErrorCode.CONVERSA_DE_ANO_ENCERRADO)
-  return conversa
+  return { mensagens: await paraATela(banco, pagina.reverse()), ...(anterior === undefined ? {} : { anterior }) }
 }
 
 /**
@@ -106,7 +112,7 @@ export class AssistenteService {
     const conversas = new ConversaRepository(this.banco)
     // O id é lido uma vez só: a lista e o `conversaId` são da mesma conversa, mesmo com outra nascendo no meio.
     const conversaId = await conversas.conversaEmUso()
-    const pagina = conversaId === undefined ? { mensagens: [] } : await paginaDeMensagens(conversas, conversaId, antes, limite)
+    const pagina = conversaId === undefined ? { mensagens: [] } : await paginaDeMensagens(this.banco, conversaId, antes, limite)
     return conversaDoAssistenteResponseSchema.parse({ ...(conversaId === undefined ? {} : { conversaId }), ...pagina })
   }
 
@@ -124,7 +130,7 @@ export class AssistenteService {
     const conversas = new ConversaRepository(this.banco)
     const conversa = await conversas.resumo(conversaId)
     if (conversa === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
-    return mensagensDaConversaResponseSchema.parse({ conversa: resumoParaATela(conversa), ...(await paginaDeMensagens(conversas, conversaId, antes, limite)) })
+    return mensagensDaConversaResponseSchema.parse({ conversa: resumoParaATela(conversa), ...(await paginaDeMensagens(this.banco, conversaId, antes, limite)) })
   }
 
   /** `PATCH /v1/assistente/conversas/:id`: o título que o professor deu, na conversa própria de qualquer ano, e a conversa como ficou. */

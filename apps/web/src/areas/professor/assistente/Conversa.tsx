@@ -186,6 +186,13 @@ export default function Conversa() {
                   <AIText texto={mensagem.texto} citacoes={mensagem.citacoes} materiais={titulos} />
                 </AIMessage>
               )
+            // O que o cartão desta conversa gerou: por ora só o título, sem link.
+            if (mensagem.tipo === 'artefato_gerado')
+              return (
+                <AIMessage key={mensagem.id} agente="assistente_de_ensino">
+                  <AIText texto={`Criado em Criados: ${mensagem.titulo}`} citacoes={[]} materiais={titulos} />
+                </AIMessage>
+              )
             const escolhida = escolhas[mensagem.id]
             const aberta = perguntando === mensagem.id
             return (

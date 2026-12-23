@@ -1876,7 +1876,7 @@ para o código anterior, com a migration `0070` já aplicada. A `0070` só expan
 
 1. Pare a API e deixe o `worker-ia` de pé até `select count(*) from execucao_agente where tarefa in ('propor_ferramenta', 'gerar_atividade_objetiva', 'gerar_plano_de_aula', 'adaptar_atividade', 'gerar_rubrica') and estado in ('pendente', 'rodando')` dar 0.
 2. Pare o worker. Com o `worker-ia` parado ou o provedor fora, a contagem não zera: **não siga**. A execução que sobrar pode gravar a resposta numa conversa que o bloco juntou.
-3. Liste o que vai mudar, na entrada do `psql` (`docker compose exec -T postgres psql -U educa -1 -v ON_ERROR_STOP=1`). Só contagem, por escola. A coluna `artefatos_na_conversa` tem de dar 0: **se não der 0, não siga**, porque o bloco ainda não trata o material gerado dentro da conversa (a tarefa 4.0 o completa):
+3. Liste o que vai mudar, na entrada do `psql` (`docker compose exec -T postgres psql -U educa -1 -v ON_ERROR_STOP=1`). Só contagem, por escola:
 
 ```sql
 -- volta-da-f7: lista, antes do bloco
@@ -1896,6 +1896,11 @@ do $$
 begin
   -- As conversas que a professora apagou saem de vez, com as mensagens (a chave `mensagem_agente_thread_do_ano_da_escola_fk` as leva em cascata).
   delete from thread_agente where apagada_em is not null;
+  -- O que um cartão criou dentro da conversa vira o texto fixo abaixo: o código anterior recusa `artefato_gerado`. O artefato fica em Criados.
+  update mensagem_agente set conteudo = jsonb_build_object('tipo', 'texto', 'texto', 'Aqui foi criado um material, que está em Criados.', 'citacoes', '[]'::jsonb)
+   where conteudo ->> 'tipo' = 'artefato_gerado';
+  -- O pedido do cartão guardava a conversa em que nasceu, chave que o código anterior recusa. Os parâmetros ficam.
+  update execucao_agente set entrada = entrada - 'conversaId' where entrada ? 'conversaId';
   -- Uma conversa por escola, ano, pessoa e agente: as mensagens vão para a mais recente.
   update mensagem_agente m set thread_id = j.fica
     from (select escola_id, id, first_value(id) over (partition by escola_id, ano_letivo_id, usuario_id, agente order by atualizada_em desc, id desc) as fica from thread_agente) j
@@ -1918,6 +1923,10 @@ select count(*) from (
   select 1 from thread_agente where apagada_em is not null
   union all
   select 1 from thread_agente group by escola_id, ano_letivo_id, usuario_id, agente having count(*) > 1
+  union all
+  select 1 from mensagem_agente where conteudo ->> 'tipo' = 'artefato_gerado'
+  union all
+  select 1 from execucao_agente where entrada ? 'conversaId'
 ) restantes;
 ```
 

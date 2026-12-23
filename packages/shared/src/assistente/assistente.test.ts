@@ -4,6 +4,7 @@ import { conteudoDeAtividadeSchema, conteudoDePlanoDeAulaSchema, conteudoDoArtef
 import {
   conversaDoAssistenteQuerySchema,
   conteudoDaMensagemDoAgenteSchema,
+  conteudoDoTurnoDoAgenteSchema,
   mensagemDaConversaSchema,
   mensagemAoAssistenteRequestSchema,
   conversaDoAssistenteResponseSchema,
@@ -222,18 +223,29 @@ describe('conversa com o Assistente (D18; regra 70, item 8)', () => {
     expect(conteudoDaMensagemDoAgenteSchema.safeParse({ tipo: 'nota', texto: '7,5' }).success).toBe(false)
   })
 
-  it('o `artefato_gerado`, que esta versão não grava, é lido como o texto "Criado em Criados: <título>", sem citação', () => {
+  it('o `artefato_gerado` se grava e se lê como artefato, ferramenta e título, e não é turno da conversa', () => {
     const gravado = { tipo: 'artefato_gerado', artefatoId: UM_ID, ferramenta: 'atividade_objetiva', titulo: 'Reagente limitante' }
-    expect(conteudoDaMensagemDoAgenteSchema.parse(gravado)).toStrictEqual({ tipo: 'texto', texto: 'Criado em Criados: Reagente limitante', citacoes: [] })
+    expect(conteudoDaMensagemDoAgenteSchema.parse(gravado)).toStrictEqual(gravado)
+    expect(conteudoDoTurnoDoAgenteSchema.safeParse(gravado).success).toBe(false)
+    expect(conteudoDoTurnoDoAgenteSchema.safeParse({ tipo: 'texto', texto: 'O capítulo 7 trata disso.', citacoes: [] }).success).toBe(true)
     for (const ferramenta of ['plano_de_aula', 'rubrica']) expect(conteudoDaMensagemDoAgenteSchema.safeParse({ ...gravado, ferramenta }).success, ferramenta).toBe(true)
-    expect(conteudoDaMensagemDoAgenteSchema.safeParse({ ...gravado, titulo: 't'.repeat(160) }).success).toBe(true)
+    // Sem teto na leitura: o título de 160 que a troca de nome alongou continua legível.
+    expect(conteudoDaMensagemDoAgenteSchema.safeParse({ ...gravado, titulo: 't'.repeat(175) }).success).toBe(true)
   })
 
-  it('o `artefato_gerado` fora da forma não é lido: campo a mais, id que não é uuid, ferramenta de fora da conversa e título vazio ou de 161 letras', () => {
+  it('o `artefato_gerado` fora da forma não é lido: campo a mais, id que não é uuid, ferramenta de fora da conversa e título vazio', () => {
     const gravado = { tipo: 'artefato_gerado', artefatoId: UM_ID, ferramenta: 'atividade_objetiva', titulo: 'Reagente limitante' }
-    for (const fora of [{ alunoId: OUTRO_ID }, { artefatoId: 'artefato-1' }, { ferramenta: 'adaptacao' }, { titulo: '' }, { titulo: 't'.repeat(161) }]) {
+    for (const fora of [{ alunoId: OUTRO_ID }, { artefatoId: 'artefato-1' }, { ferramenta: 'adaptacao' }, { titulo: '' }]) {
       expect(conteudoDaMensagemDoAgenteSchema.safeParse({ ...gravado, ...fora }).success, JSON.stringify(fora)).toBe(false)
     }
+  })
+
+  it('o `artefato_gerado` sai com `artefatoId`, nulo quando não se alcança, e recusa chave a mais', () => {
+    const lido = { id: OUTRO_ID, criadaEm: AGORA, autor: 'agente', tipo: 'artefato_gerado', artefatoId: UM_ID, ferramenta: 'rubrica', titulo: 'Questão discursiva de Química' }
+    expect(mensagemDaConversaSchema.parse(lido)).toStrictEqual(lido)
+    expect(mensagemDaConversaSchema.parse({ ...lido, artefatoId: null })).toStrictEqual({ ...lido, artefatoId: null })
+    expect(mensagemDaConversaSchema.safeParse({ ...lido, texto: 'x' }).success).toBe(false)
+    expect(mensagemDaConversaSchema.safeParse({ ...lido, autor: 'usuario' }).success).toBe(false)
   })
 
   it('a conversa devolve as mensagens do professor e do agente, com teto, e não aceita filtro de outra pessoa', () => {

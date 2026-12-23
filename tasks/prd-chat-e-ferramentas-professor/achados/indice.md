@@ -77,3 +77,16 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2026-12-22 23:22:13 | `conformidade-reviewer` | 2ª | APROVADO | `3_task` | da 1ª rodada: as três tiveram destino. |
 | 2026-12-22 23:22:35 | `infra-guardian` | 2ª | APROVADO | `3_task` | uma, abaixo |
 | 2026-12-22 23:24:29 | `test-engineer` | 2ª | APROVADO | `3_task` | `IdPipe` no PATCH e no DELETE (`apps/api/src/assistente/assistente.controller.ts:43` e `:50`): já há teste para o id fora do formato, mas não há bloco. A… |
+| 2026-12-23 01:22:42 | `tenancy-guardian` | 1ª | APROVADO | `4_task` | `apps/api/src/artefato/cartao-na-conversa.int.test.ts:254`: incluir na chamada direta de `alcancados` o id de um artefato da escola B e o de uma colega. Hoje a… |
+| 2026-12-23 01:23:15 | `privacy-guardian` | 1ª | REPROVADO | `4_task` | `packages/shared/src/assistente/conversa.ts:137` (usado na leitura pelas linhas 150 e 164, e por `apps/api/src/assistente/assistente.service.ts:38`). A… |
+| 2026-12-23 01:25:24 | `revisor-geral` | 1ª | REPROVADO | `4_task` | `packages/shared/src/assistente/conversa.ts:137`: eliminar um aluno pode deixar ilegível a conversa do professor. |
+| 2026-12-23 01:26:02 | `test-engineer` | 1ª | APROVADO | `4_task` | Reenvio depois de apagar. `ferramentas.service.ts` confere a conversa antes de reconhecer o reenvio. A mesma `chaveEnvio`, repetida depois de a conversa ser… |
+| 2026-12-23 01:27:46 | `conformidade-reviewer` | 1ª | APROVADO | `4_task` | duas, no fim |
+| 2026-12-23 01:30:59 | `infra-guardian` | 1ª | APROVADO | `4_task` | quatro, abaixo |
+| 2026-12-23 01:36:55 | `infra-guardian` | 2ª | APROVADO | `4_task` | as quatro da resposta anterior, sem mudança |
+| 2026-12-23 02:26:33 | `tenancy-guardian` | 2ª | APROVADO | `4_task` | `apps/api/src/artefato/cartao-na-conversa.int.test.ts:277`: o artefato da escola B já é barrado pelo ano e pelo vínculo. O caso prova o alcance como um todo,… |
+| 2026-12-23 02:26:57 | `conformidade-reviewer` | 2ª | APROVADO | `4_task` | O aviso de que o material é um rascunho para o professor revisar foi destinado à 14.0 na tabela de `4_task.md:538`, mas `14_task.md` não o menciona. Anote-o lá… |
+| 2026-12-23 02:27:06 | `privacy-guardian` | 2ª | APROVADO | `4_task` | `TODO.md:221`, lista incompleta: faltam dois tetos da mesma leitura, o texto da resposta do Assistente (8000) e o texto da proposta (1000), ambos em… |
+| 2026-12-23 02:27:18 | `revisor-geral` | 2ª | APROVADO | `4_task` | duas, abaixo |
+| 2026-12-23 02:27:49 | `infra-guardian` | 3ª | APROVADO | `4_task` | duas, abaixo |
+| 2026-12-23 02:28:57 | `test-engineer` | 2ª | APROVADO | `4_task` | Processo, para a retro (já registrada no documento): a colisão se repetiu nesta rodada. Uma trava por pilha de teste, como a `/tmp/educa-carga.lock` do portão,… |

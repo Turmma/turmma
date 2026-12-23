@@ -1,5 +1,5 @@
 import { DomainException, LLMError, proporFerramenta, type AssistenteInput, type Database, type DatabaseTransaction } from '@educa/core'
-import { ErrorCode, conteudoDaMensagemDoAgenteSchema, conteudoDaMensagemDoUsuarioSchema, type ExecucaoInput, type ResultadoGravado } from '@educa/shared'
+import { ErrorCode, conteudoDaMensagemDoAgenteSchema, conteudoDaMensagemDoUsuarioSchema, conteudoDoTurnoDoAgenteSchema, type ExecucaoInput, type ResultadoGravado } from '@educa/shared'
 import { contextoDaTarefa } from '../ia/contexto-da-tarefa.js'
 import type { EntradaDaTarefa, ExecucaoCommand, ExecucaoLida, Preparado, SaidaDaTarefa } from '../ia/execucao-command.js'
 import type { TrechoDoMaterial, TrechoSearch } from '../material/trecho-search.js'
@@ -15,7 +15,7 @@ const TAMANHO_MAXIMO_DO_TURNO = 2000
 
 /** O texto de uma mensagem gravada, para acompanhar a próxima como turno anterior. */
 function turnoAnterior(mensagem: MensagemGravada): AssistenteInput['turnosAnteriores'][number] {
-  const texto = mensagem.autor === 'usuario' ? conteudoDaMensagemDoUsuarioSchema.parse(mensagem.conteudo).texto : conteudoDaMensagemDoAgenteSchema.parse(mensagem.conteudo).texto
+  const texto = mensagem.autor === 'usuario' ? conteudoDaMensagemDoUsuarioSchema.parse(mensagem.conteudo).texto : conteudoDoTurnoDoAgenteSchema.parse(mensagem.conteudo).texto
   return { autor: mensagem.autor === 'usuario' ? 'professor' : 'assistente', texto: texto.slice(0, TAMANHO_MAXIMO_DO_TURNO) }
 }
 
@@ -57,7 +57,7 @@ export class ProporFerramentaCommand implements ExecucaoCommand<EntradaDaTarefa<
     if (!(await this.trechos.existeMaterialDaSerie({ serieId: turma.serieId, disciplinaId: pergunta.disciplinaId }))) throw new DomainException(ErrorCode.SEM_MATERIAL_DA_SERIE)
     const mensagem = conteudoDaMensagemDoUsuarioSchema.parse(pergunta.conteudo).texto
     // Só os da conversa da pergunta: outra pode ter virado a mais recente depois do `202` (RF1).
-    const turnosAnteriores = (await conversa.anteriores(pergunta.threadId, pergunta.id, TURNOS_ANTERIORES_NA_CONVERSA)).reverse().map(turnoAnterior)
+    const turnosAnteriores = (await conversa.anteriores(pergunta.threadId, pergunta.id, TURNOS_ANTERIORES_NA_CONVERSA, { soFalas: true })).reverse().map(turnoAnterior)
     // "Só conversar" (D18): a marca gravada com a execução. A resposta é sobre o último pedido dela, e é para ele
     // que se buscam os trechos: a fala "só conversar" não diz de que assunto se trata.
     const semProposta = gravada.resposta === 'so_conversar'

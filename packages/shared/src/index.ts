@@ -744,6 +744,7 @@ export {
   camposDaConsultaDeConversa,
   conversaDoAssistenteQuerySchema,
   conteudoDaMensagemDoAgenteSchema,
+  conteudoDoTurnoDoAgenteSchema,
   conteudoDaMensagemDoUsuarioSchema,
   mensagemDaConversaSchema,
   mensagemDoAgenteSchema,

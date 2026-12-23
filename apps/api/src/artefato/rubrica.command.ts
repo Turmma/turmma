@@ -1,5 +1,6 @@
 import { DomainException, LLMError, MAXIMO_DE_TRECHOS_DA_RUBRICA, citacaoDaFrase, fraseMaisProxima, frasesDoMaterial, gerarRubrica, type Database, type DatabaseTransaction } from '@educa/core'
 import { ErrorCode, conteudoDeAtividadeSchema, type Citacao, type ExecucaoInput, type FormatoDaDiscursiva, type ParametrosDaRubrica, type ResultadoGravado } from '@educa/shared'
+import { anotarNaConversa } from '../assistente/artefato-na-conversa.js'
 import { TurmaDoProfessorRepository } from '../assistente/turma-do-professor.repository.js'
 import { contextoDaTarefa } from '../ia/contexto-da-tarefa.js'
 import type { EntradaDaTarefa, ExecucaoCommand, ExecucaoLida, Preparado, SaidaDaTarefa } from '../ia/execucao-command.js'
@@ -12,6 +13,7 @@ export const LIMITE_DE_CARACTERES_DO_CARTAO: Readonly<Record<FormatoDaDiscursiva
 /** O que a execução leu antes de chamar o modelo: os campos gravados do cartão, a disciplina pelo nome e os trechos entregues. */
 export interface LidoDaRubrica {
   readonly parametros: ParametrosDaRubrica
+  readonly conversaId: string | undefined
   readonly disciplina: string
   readonly entregues: readonly TrechoDoMaterial[]
 }
@@ -41,13 +43,13 @@ export class GerarRubricaCommand implements ExecucaoCommand<EntradaDaTarefa<type
 
   async preparar(execucao: ExecucaoLida): Promise<Preparado<EntradaDaTarefa<typeof gerarRubrica>, LidoDaRubrica>> {
     // O agendador já conferiu que a execução é da tarefa deste comando: os campos são os gravados com ela, e não os do corpo de um reenvio.
-    const { parametros } = execucao.entrada as Extract<ExecucaoInput, { tarefa: 'gerar_rubrica' }>
+    const { parametros, conversaId } = execucao.entrada as Extract<ExecucaoInput, { tarefa: 'gerar_rubrica' }>
     const turma = await new TurmaDoProfessorRepository(this.banco).turmaComDisciplina(parametros.turmaId, parametros.disciplinaId)
     if (turma === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
     const entregues = await this.trechos.findNaEscola({ texto: parametros.enunciado, disciplinaId: parametros.disciplinaId, limite: MAXIMO_DE_TRECHOS_DA_RUBRICA })
     const { formato, enunciado, genero, criterios, niveis, nomesDosNiveis } = parametros
     return {
-      lido: { parametros, disciplina: turma.disciplina, entregues },
+      lido: { parametros, conversaId, disciplina: turma.disciplina, entregues },
       entrada: {
         formato,
         enunciado,
@@ -61,7 +63,7 @@ export class GerarRubricaCommand implements ExecucaoCommand<EntradaDaTarefa<type
     }
   }
 
-  async concluir(saida: SaidaDaTarefa<typeof gerarRubrica>, { parametros, disciplina, entregues }: LidoDaRubrica, tx: DatabaseTransaction, execucaoId: string): Promise<ResultadoGravado> {
+  async concluir(saida: SaidaDaTarefa<typeof gerarRubrica>, { parametros, conversaId, disciplina, entregues }: LidoDaRubrica, tx: DatabaseTransaction, execucaoId: string): Promise<ResultadoGravado> {
     const { turmaId, disciplinaId, formato, enunciado, genero } = parametros
     const citacao = citacaoDaRubrica(entregues, enunciado)
     const conteudo = conteudoDeAtividadeSchema.safeParse({
@@ -72,6 +74,7 @@ export class GerarRubricaCommand implements ExecucaoCommand<EntradaDaTarefa<type
     })
     if (!conteudo.success) throw new LLMError('IA_SAIDA_INVALIDA')
     const artefatoId = await new ArtefatoRepository(tx).create({ turmaId, disciplinaId, conteudo: conteudo.data, execucaoId })
+    await anotarNaConversa(tx, conversaId, execucaoId, { artefatoId, ferramenta: 'rubrica', titulo: conteudo.data.titulo })
     return { tipo: 'artefato', artefatoId, entregaId: null }
   }
 }

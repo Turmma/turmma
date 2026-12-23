@@ -73,6 +73,13 @@ describe('voltar o código depois da F7', () => {
     return (await sql<{ thread_id: string }>(`select thread_id from mensagem_agente where execucao_id = $1 and autor = 'usuario'`, [execucaoId]))[0]?.thread_id ?? ''
   }
 
+  /** Um cartão de atividade da professora, até o artefato gravado. Devolve a execução dele. */
+  async function cartao(c: EscolaComAssistente, extra: Record<string, unknown> = {}): Promise<string> {
+    const execucaoId = await dispararExecucao(api, c.professora, '/v1/ferramentas/atividade_objetiva/gerar', { turmaId: c.turma, disciplinaId: c.quimica, tema: 'reagente limitante', chaveEnvio: randomUUID(), ...extra })
+    expect(await execucaoTerminada(api, c.professora, execucaoId)).toMatchObject({ estado: 'concluida' })
+    return execucaoId
+  }
+
   /** Uma conversa gravada direto, com `atualizada_em` no passado; com `pergunta`, com uma mensagem. */
   async function conversaAntiga(c: EscolaComAssistente, usuarioId: string, anoLetivoId: string, pergunta?: { turmaId: string; texto: string }, agente = 'assistente_de_ensino'): Promise<string> {
     const [thread] = await sql<{ id: string }>(
@@ -107,20 +114,19 @@ describe('voltar o código depois da F7', () => {
     const primeira = await pedir(c, c.professora, 'o que é mol?')
     await pedir(c, c.professora, 'monta uma atividade de estequiometria')
     const apagada = await pedir(c, c.professora, 'o que é o reagente limitante?')
-    // O material criado dentro dela, como a 4.0 vai gravar: a lista o conta, e ele sai com a conversa.
-    await sql(
-      `insert into mensagem_agente (escola_id, ano_letivo_id, thread_id, execucao_id, autor, conteudo)
-       select escola_id, ano_letivo_id, id, $2, 'agente', '{"tipo":"artefato_gerado"}' from thread_agente where id = $1`,
-      [apagada, await execucaoDeAntes(c, c.professora.usuarioId, c.anoLetivoId)],
-    )
+    // O material que um cartão criou dentro dela: a lista o conta, e ele sai com a conversa.
+    await cartao(c, { conversaId: apagada })
     await sql('update thread_agente set apagada_em = now() where id = $1', [apagada])
     await pedir(c, c.professora, 'e a massa molar?', { conversaId: primeira })
+    // Um cartão na conversa que fica e outro sem conversa: a volta troca a linha do primeiro e tira a conversa do pedido dele.
+    const comConversa = await cartao(c, { conversaId: primeira })
+    const semConversa = await cartao(c)
     const daColega = await pedir(c, c.colega, 'o que é mol?', { turmaId: c.outraTurma })
     const vazia = await conversaAntiga(c, c.colega.usuarioId, c.anoLetivoId)
     const deOutroAgente = await conversaAntiga(c, c.professora.usuarioId, c.anoLetivoId, { turmaId: c.turma, texto: 'a pergunta a outro agente' }, 'analista_de_desempenho_escolar')
     const anterior = await montarAnoAnterior(bancada, c)
     const de2025 = await conversaAntiga(c, c.professora.usuarioId, anterior.anoLetivoId, { turmaId: anterior.turmaId, texto: 'a pergunta de 2025' })
-    return { c, primeira, apagada, daColega, vazia, deOutroAgente, anterior, de2025 }
+    return { c, primeira, apagada, daColega, vazia, deOutroAgente, anterior, de2025, comConversa, semConversa }
   }
 
   const doAno = (c: EscolaComAssistente, usuarioId: string, anoLetivoId = c.anoLetivoId) => [c.escolaId, anoLetivoId, usuarioId]
@@ -130,9 +136,12 @@ describe('voltar o código depois da F7', () => {
   const textosDela = async (valores: unknown[]) => (await mensagensDeAntes(valores)).filter((mensagem) => mensagem.autor === 'usuario').map((mensagem) => mensagem.texto)
 
   it('a lista conta por escola; o bloco apaga a apagada e junta o resto numa conversa por pessoa, na mais recente, e o código de antes lê e grava', async () => {
-    const { c, primeira, apagada, daColega, deOutroAgente, anterior, de2025 } = await montar()
+    const { c, primeira, apagada, daColega, deOutroAgente, anterior, de2025, comConversa, semConversa } = await montar()
+    const entradaDa = async (execucaoId: string) => (await sql<{ entrada: unknown }>('select entrada from execucao_agente where id = $1', [execucaoId]))[0]?.entrada
+    const pedidoDoCartao = { tarefa: 'gerar_atividade_objetiva', parametros: { turmaId: c.turma, disciplinaId: c.quimica, tema: 'reagente limitante' } }
+    expect(await entradaDa(comConversa)).toStrictEqual({ ...pedidoDoCartao, conversaId: primeira })
     const lista = async () => (await sql<{ escola_id: string; conversas: string; apagadas: string; artefatos_na_conversa: string }>(blocoDoRunbook('volta-da-f7: lista'))).filter((linha) => linha.escola_id === c.escolaId)
-    expect(await lista()).toEqual([{ escola_id: c.escolaId, conversas: '7', apagadas: '1', artefatos_na_conversa: '1' }])
+    expect(await lista()).toEqual([{ escola_id: c.escolaId, conversas: '7', apagadas: '1', artefatos_na_conversa: '2' }])
     expect(await restantes()).toBeGreaterThan(0)
 
     await sql(blocoDoRunbook('volta-da-f7: bloco'))
@@ -143,7 +152,11 @@ describe('voltar o código depois da F7', () => {
     // Uma conversa por pessoa no ano, a continuada por último, com tudo o que não foi apagado, na ordem em que foi escrito.
     expect(await threadsDeAntes(doAno(c, c.professora.usuarioId))).toEqual([primeira])
     const dela = await mensagensDeAntes(doAno(c, c.professora.usuarioId))
-    expect(dela.map((mensagem) => mensagem.autor)).toEqual(['usuario', 'agente', 'usuario', 'agente', 'usuario', 'agente'])
+    expect(dela.map((mensagem) => mensagem.autor)).toEqual(['usuario', 'agente', 'usuario', 'agente', 'usuario', 'agente', 'agente'])
+    // A linha do cartão vira o texto fixo, que o esquema de antes lê; o pedido dele perde só a conversa, e o outro fica como está.
+    expect(dela.at(-1)).toStrictEqual({ thread: primeira, autor: 'agente', tipo: 'texto', texto: 'Aqui foi criado um material, que está em Criados.', citacoes: [] })
+    expect(await entradaDa(comConversa)).toStrictEqual(pedidoDoCartao)
+    expect(await entradaDa(semConversa)).toStrictEqual(pedidoDoCartao)
     expect(await textosDela(doAno(c, c.professora.usuarioId))).toEqual(['o que é mol?', 'monta uma atividade de estequiometria', 'e a massa molar?'])
     expect(dela.map((mensagem) => mensagem.tipo)).toContain('proposta_de_ferramenta')
     // A conversa com o outro agente não se junta a nada nem sai: as mensagens dela continuam nela.
@@ -164,6 +177,14 @@ describe('voltar o código depois da F7', () => {
     expect(await restantes()).toBe(0)
     await semOIndice()
     await conversaAntiga(c, c.colega.usuarioId, c.anoLetivoId)
+    expect(await restantes()).toBe(1)
+    await sql(blocoDoRunbook('volta-da-f7: bloco'))
+    // E cada resto da conversa do cartão, sozinho: a linha do artefato e a conversa no pedido da execução.
+    await sql(`update mensagem_agente set conteudo = '{"tipo":"artefato_gerado"}' where thread_id = $1 and autor = 'agente' and conteudo ->> 'texto' like 'Aqui foi criado%'`, [primeira])
+    expect(await restantes()).toBe(1)
+    await sql(`update mensagem_agente set conteudo = '{"tipo":"texto","texto":"x","citacoes":[]}' where conteudo ->> 'tipo' = 'artefato_gerado'`)
+    expect(await restantes()).toBe(0)
+    await sql(`update execucao_agente set entrada = entrada || jsonb_build_object('conversaId', $2::text) where id = $1`, [comConversa, primeira])
     expect(await restantes()).toBe(1)
   })
 

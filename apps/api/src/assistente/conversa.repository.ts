@@ -205,7 +205,7 @@ export class ConversaRepository {
     await this.#marcarAtualizada(threadId)
   }
 
-  /** A resposta do Assistente, ligada à execução que a produziu. Roda na transação que conclui a execução. */
+  /** O que entra na conversa pelo lado do Assistente, ligado à execução que o produziu: a resposta, ou a linha do que um cartão gerou. Roda na transação que conclui a execução. */
   async saveDoAgente(threadId: string, execucaoId: string, conteudo: ConteudoDaMensagemDoAgente): Promise<string> {
     await this.#exigirDono(threadId)
     const { escolaId, anoLetivoId } = this.#dono()
@@ -257,13 +257,21 @@ export class ConversaRepository {
    * até `limite`. A conversa, **de qualquer ano**, precisa ser do professor do contexto e não apagada; senão, a lista é
    * vazia. O id é `uuidv7`, na ordem do tempo. Com a escola na estatística, o índice `(escola_id, thread_id, id)` serve a
    * página; com a escola fora dela, o planejador pode entrar por `(escola_id, id)` e filtrar a conversa (regra 80, item 8).
+   * Com `soFalas`, a linha do artefato gerado fica de fora antes do `limite`: é o que acompanha a mensagem seguinte como turno.
    */
-  async anteriores(conversaId: string, antes: string | undefined, limite: number): Promise<MensagemGravada[]> {
+  async anteriores(conversaId: string, antes: string | undefined, limite: number, { soFalas = false }: { soFalas?: boolean } = {}): Promise<MensagemGravada[]> {
     const daPessoa = this.banco.select({ id: threadAgente.id }).from(threadAgente).where(and(this.#daDona(), eq(threadAgente.id, conversaId)))
     return this.banco
       .select({ id: mensagemAgente.id, autor: mensagemAgente.autor, conteudo: mensagemAgente.conteudo, turmaId: mensagemAgente.turmaId, disciplinaId: mensagemAgente.disciplinaId, criadaEm: mensagemAgente.criadaEm })
       .from(mensagemAgente)
-      .where(and(eq(mensagemAgente.escolaId, requireEscolaId()), eq(mensagemAgente.threadId, daPessoa), antes === undefined ? undefined : lt(mensagemAgente.id, antes)))
+      .where(
+        and(
+          eq(mensagemAgente.escolaId, requireEscolaId()),
+          eq(mensagemAgente.threadId, daPessoa),
+          antes === undefined ? undefined : lt(mensagemAgente.id, antes),
+          soFalas ? sql`${mensagemAgente.conteudo} ->> 'tipo' <> 'artefato_gerado'` : undefined,
+        ),
+      )
       .orderBy(desc(mensagemAgente.id))
       .limit(limite)
   }
