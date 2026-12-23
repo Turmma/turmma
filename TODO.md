@@ -44,6 +44,9 @@ O que trava o projeto e não se resolve programando. Vários têm prazo externo.
       como o `--faltando`, com teste em `mutacoes.test.ts`; depois, o item da guarda por lista em `executar-task` ("Essa conferência vale antes de cada
       rodada") passa a citá-la no lugar da sonda à mão. Motivo: sete reprovações do `test-engineer` na F6f por alternativa sem caso
       (`tasks/prd-assistente-e-papel-na-discursiva/retro.md`, causa 1) (dono: Orquestrador)
+- [ ] (chat-e-ferramentas-professor, lote retido 2, Joaquim, 23/12/2026) **Diminuir as recusas erradas que a regra da D55 já faz hoje na entrada do Assistente:** 8 pedidos
+      legítimos do lote retido 2, fora das exceções, e mais 9 na conta do lote da saída (6 no `ouro`), recusados antes do modelo. Na F7 a regra não se estreita:
+      o teto conta só as recusas novas (`cenarios.md` §5, itens 6 e 7). É trabalho próprio, com frases `dev` novas, `conformidade-reviewer` e lote retido 3 (dono: Arquiteto)
 - [ ] (correção 2026-12-22-mutacoes-alternativas) `--alternativas`: `nomeDeclarado` (`tools/processo/alternativas.ts`) não trata a propriedade de classe
       (`class K { static P = /a|b/ }` sai como `(solta)` no relatório; só o nome, a contagem não muda). Sem uso desse formato hoje (dono: Orquestrador)
 - [ ] (correção 2026-12-22-mutacoes-alternativas, test-engineer e revisor-geral, 3ª) `--alternativas`: o comentário `/** … */` conta como mudança, ao contrário
@@ -6364,19 +6367,19 @@ Recomendações dos revisores da 10.0 (`tasks/prd-chat-e-ferramentas-professor/1
       (`e2e/professor-conversa-gerir.spec.ts`). (dono: Implementador)
 - [ ] (`test-engineer`) **Conferir uma vez o e2e de recomeço com só `CONVERSA_APAGADA.guardar(true)` movido** para as opções da mutação, e anotar o resultado.
       (dono: Implementador)
-- [ ] (`privacy-guardian`) **"nas próximas noites" no lugar de "na próxima noite"** no diálogo de apagar: o texto é o fixado no `cenarios.md` §3, "apagar". (dono: Joaquim)
-- [ ] (`conformidade-reviewer`) **"Criado nesta conversa" na linha do artefato de ano encerrado.** Recusada: o `prd.md` ("Virada do ano no meio de uma conversa") e o
+- [ ] *(decidido pelo Joaquim em 23/12/2026: mudar para "nas próximas noites"; tarefa 15.0)* (`privacy-guardian`) **"nas próximas noites" no lugar de "na próxima noite"** no diálogo de apagar: o texto é o fixado no `cenarios.md` §3, "apagar". (dono: Joaquim)
+- [x] *(mantido pela spec, Joaquim 23/12)* (`conformidade-reviewer`) **"Criado nesta conversa" na linha do artefato de ano encerrado.** Recusada: o `prd.md` ("Virada do ano no meio de uma conversa") e o
       `cenarios.md` §3 pedem título, tipo e ano; mudar passa pela spec. (dono: Joaquim)
-- [ ] (`infra-guardian` e `frontend-reviewer`) **Abortar o `PATCH` ao cancelar o renomear**, ou desligar "Cancelar" com o pedido no ar, ou dizer que já foi enviado: muda o
+- [x] *(mantido pela spec, Joaquim 23/12)* (`infra-guardian` e `frontend-reviewer`) **Abortar o `PATCH` ao cancelar o renomear**, ou desligar "Cancelar" com o pedido no ar, ou dizer que já foi enviado: muda o
       comportamento, e o `ConfirmDialog` já age como hoje. (dono: Joaquim)
-- [ ] (`frontend-reviewer`) **A frase do ano encerrado não avisa que o texto escrito vai junto**, e ele se perde se ela sair pelo "Início" da lateral: a frase é a do RF4, e o
+- [x] *(mantido pela spec, Joaquim 23/12)* (`frontend-reviewer`) **A frase do ano encerrado não avisa que o texto escrito vai junto**, e ele se perde se ela sair pelo "Início" da lateral: a frase é a do RF4, e o
       `cenarios.md` §3 leva o texto por "Começar uma nova". (dono: Joaquim)
-- [ ] (`frontend-reviewer` e `revisor-geral`) **O texto levado ao Início se perde sem turma confirmada no ano novo:** muda o que a chegada ao Início consome. (dono: Joaquim)
+- [x] *(mantido pela spec, Joaquim 23/12)* (`frontend-reviewer` e `revisor-geral`) **O texto levado ao Início se perde sem turma confirmada no ano novo:** muda o que a chegada ao Início consome. (dono: Joaquim)
 - [ ] (`frontend-reviewer`) **"Mais ações" ao lado do título no celular:** muda o cabeçalho da `Page`, peça dividida. (dono: a próxima tarefa que tocar a `Page`)
-- [ ] (`revisor-geral`) **Levar o rascunho ainda não enviado e focar "Começar uma nova" quando o ano encerra por releitura:** o `cenarios.md` §3 leva "o texto que a caixa
+- [x] *(mantido pela spec, Joaquim 23/12)* (`revisor-geral`) **Levar o rascunho ainda não enviado e focar "Começar uma nova" quando o ano encerra por releitura:** o `cenarios.md` §3 leva "o texto que a caixa
       mandou". (dono: Joaquim)
-- [ ] (`revisor-geral`) **"Só conversar" recusado pelo ano continua marcado como escolhido.** O RF4 está cumprido (sem botão). (dono: Joaquim)
-- [ ] (`test-engineer`) **Voltar à conversa que recebeu o 409 puxa o foco e leva o texto de novo:** falta decidir o comportamento antes de escrever o caso. (dono: Joaquim)
+- [x] *(mantido pela spec, Joaquim 23/12)* (`revisor-geral`) **"Só conversar" recusado pelo ano continua marcado como escolhido.** O RF4 está cumprido (sem botão). (dono: Joaquim)
+- [x] *(mantido pela spec, Joaquim 23/12)* (`test-engineer`) **Voltar à conversa que recebeu o 409 puxa o foco e leva o texto de novo:** falta decidir o comportamento antes de escrever o caso. (dono: Joaquim)
 
 ## Da chat-e-ferramentas-professor, tarefa 14.0, fora dela
 
@@ -6441,7 +6444,7 @@ Recomendações dos revisores da 7.0 (`tasks/prd-chat-e-ferramentas-professor/7_
       ciclo a marca de "já devolvi", com caso de remontagem. (dono: Implementador, em `/corrigir`)
 - [ ] (`revisor-geral` e `test-engineer`, 1ª, 23/12/2026) **Depois de um 422, passar de 600 mostra a mesma frase em dois `role="alert"`.** (dono: Implementador,
       em `/corrigir`)
-- [ ] (`test-engineer`, 1ª, 23/12/2026) **Se ela escreveu outra coisa com o pedido no ar, o recusado não volta nem fica na conversa:** falta decidir e registrar
+- [ ] *(decidido pelo Joaquim em 23/12/2026: fica na caixa o texto mais novo, e a frase da recusa diz que o pedido anterior não foi enviado; tarefa 15.0)* (`test-engineer`, 1ª, 23/12/2026) **Se ela escreveu outra coisa com o pedido no ar, o recusado não volta nem fica na conversa:** falta decidir e registrar
       (o RF7 diz que o texto fica na caixa; hoje vale o texto mais novo, e há caso que o prova). (dono: Joaquim)
 - [ ] (`frontend-reviewer`, 1ª e 2ª, 23/12/2026) **No celular, acima de 600, a barra presa toma quase a tela e cobre as mensagens** (`Conversa.tsx`,
       `PromptInput.tsx`); muda o desenho no celular. (dono: tarefa 9.0)
