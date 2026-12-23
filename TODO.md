@@ -6373,10 +6373,10 @@ Recomendações dos revisores da 10.0 (`tasks/prd-chat-e-ferramentas-professor/1
 
 ## Da chat-e-ferramentas-professor, tarefa 14.0, fora dela
 
-- [ ] (`conformidade-reviewer`, 1ª, 23/12/2026) **O aviso "É um rascunho" da linha do artefato é fixo**, também depois de a atividade ser revisada e
+- [ ] *(decidido pelo Joaquim em 23/12/2026: trocar por texto que vale em todo estado; tarefa 15.0)* (`conformidade-reviewer`, 1ª, 23/12/2026) **O aviso "É um rascunho" da linha do artefato é fixo**, também depois de a atividade ser revisada e
       aplicada, e "rascunho" já marca o PDF da versão adaptada que espera aprovação. O texto é o da spec (14.3; `cenarios.md` §3), e a linha não
       conhece o estado do artefato: trocar é mudar a spec. (dono: Joaquim)
-- [ ] (`frontend-reviewer`, 1ª, 23/12/2026) **Não trocar de endereço quando o cartão de `/conversa` já mandou gerar e o `202` do pedido chega:** a tela vai
+- [ ] *(decidido pelo Joaquim em 23/12/2026: não trocar; tarefa 15.0)* (`frontend-reviewer`, 1ª, 23/12/2026) **Não trocar de endereço quando o cartão de `/conversa` já mandou gerar e o `202` do pedido chega:** a tela vai
       à conversa nascida e o cartão fica em `/conversa`, só alcançável por "Voltar ao pedido". Muda o que `docs/interface.md` 1.1 e a primeira linha de
       "Divergências" do `14_task.md` declaram. (dono: Joaquim)
 - [x] (`revisor-geral`, 1ª, 23/12/2026) **Gerar pelo cartão numa conversa apagada em outra aba mostra o erro genérico**, e o `cenarios.md` §3 não prevê o
@@ -6385,10 +6385,10 @@ Recomendações dos revisores da 10.0 (`tasks/prd-chat-e-ferramentas-professor/1
       `assistente/conversa.ts`, olha a última mensagem). Falta decidir o comportamento antes de escrever o caso. (dono: Implementador, em `/corrigir`)
 - [ ] (`test-engineer`, 1ª, 23/12/2026) **Revisores em paralelo na mesma fila de teste dão vermelho falso:** é do processo. (dono: retro da
       chat-e-ferramentas-professor)
-- [ ] (`infra-guardian`, 1ª, 23/12/2026) **Uma professora sozinha pode ocupar as 4 vagas `ferramenta` da escola** gerando em várias conversas, agora que a
+- [ ] *(decidido pelo Joaquim em 23/12/2026: só acompanhar no piloto, sem mudança no código)* (`infra-guardian`, 1ª, 23/12/2026) **Uma professora sozinha pode ocupar as 4 vagas `ferramenta` da escola** gerando em várias conversas, agora que a
       geração é de cada uma: acompanhar a espera da fila por escola no piloto. (dono: Joaquim)
 
-- [ ] (Implementador, 23/12/2026) **O que a professora digitou no cartão aberto em `/conversa` some quando o `202` do pedido chega:** o cartão passa à
+- [ ] *(vai na tarefa 15.0, com a troca de endereço; Joaquim, 23/12/2026)* (Implementador, 23/12/2026) **O que a professora digitou no cartão aberto em `/conversa` some quando o `202` do pedido chega:** o cartão passa à
       conversa nascida, mas é remontado (`guardarNaConversa` o tira do lugar `nova` num desenho e a tela só troca de lugar no seguinte), e os campos voltam
       vazios. Visto em teste (Rubrica); já era assim desde a 5.0. (dono: Implementador, em `/corrigir`)
 

@@ -1,11 +1,12 @@
 # Estado da execução — chat-e-ferramentas-professor
 
 ## Agora
-- **Espero:** linha 1, o `RELATÓRIO` do `Implementador` com a 14.0 (1ª tentativa, porte grande, desde 23/12 ~05:55; pedido com a Observação do caso da conversa expurgada); linhas 2 e 3, nada: ociosas, sem tarefa que parta (10.0 espera a 14.0; a 9.0 não partiu pelo quadro).
+- **Espero:** linha 1, o `RELATÓRIO` do `Implementador` com a 10.0 (1ª tentativa, porte grande, desde 23/12 08:20; Observação: o gerar pelo cartão numa conversa apagada em outra aba, do `TODO.md`); linhas 2 e 3, nada: ociosas (6.0 e 7.0 esperam a 10.0; 11.0 espera a 9.0, que não partiu pelo quadro).
 - **Devo ainda (fechamento):** o `TODO.md`, item (e), ainda diz "treze fatias": passa a catorze (correção `2026-12-22-e2e-decima-quarta-fatia`). Sem proteção de branch no GitHub, nada a trocar nos checks `e2e N/13`.
 - **Devo ainda (23/12, Joaquim):** a D90 (`c528e590`) e a D91 (`e857b662`) estão na `develop`, sem push; vêm à spec no pouso. Depois do pouso da F7, abrir a X9 `specs-em-paralelo` antes da F7f (`TODO.md`).
+- **Devo ainda (validação):** o terminal `Validador` saiu (`chdir(2) failed`, o checkout antigo sumiu); recriar pelo passo 3, apontado para o andar, antes do `/validar`.
 - **Devo ainda:** a 9.0, o lote retido 2 do `Arquiteto` (pedir quando a 7.0 começar). Segue sem corte em duas specs (Joaquim, 11:16). Ler a esteira 51250731392 (`f9c64fe`) no próximo encontro.
-- **Base:** `spec/chat-e-ferramentas-professor` em `fdd68718` (5.0 encontrada); esteira 51275910108 VERDE em `132b6fd`; ler a de `fdd68718` no próximo encontro
+- **Base:** `spec/chat-e-ferramentas-professor` em `87330be1` (14.0 encontrada); esteira 51291053826 VERDE em `fdd6871`; ler a de `87330be1` no próximo encontro
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -21,8 +22,16 @@
 | correção `2026-12-23-gitleaks-historico-acima-do-prazo` | `ae24edba` | Sonnet 5.6 | 2 (revisor-geral e test-engineer, 2) | linha 2; esteira 51228544336 e 51250731392 vermelhas pelo caso do histórico; o caso saiu, entraram dois em `gitleaks.int.test.ts` e `scripts.test.ts`; encontro em `63aa3a2a` |
 | 4.0 | `31a63a14` (`b61de964` + correção `2026-12-23-encontro-4`) | Sonnet 5.6 | 3 (infra-guardian; privacy-guardian e revisor-geral reprovaram r1) | linha 1; 2 fotos pelo Implementador, sem frontend-reviewer; encontro deu CONFLITO em `docs/lgpd.md` com a 13.0, resolvido mantendo as duas; encontro em `132b6fd5`; pendência levada à 14.0 (Devo ainda) |
 | 5.0 | `245fff80` (`f9a90314` + correção `2026-12-23-encontro-5`) | Sonnet 5.6 | 2 (test-engineer reprovou r1); correção em 1 | linha 3; 14 fotos (Implementador e Mesa); 4 vermelhos e2e do celular eram o Docker trocando a rede da máquina (correção de processo no `TODO.md`, dono Orquestrador); encontro deu CONFLITO com a 4.0 em `Conversa.tsx` e no teste da API, resolvido; encontro em `fdd68718` |
+| 14.0 | `0bef2788` | Sonnet 5.6 | 2 (revisor-geral reprovou r1; frontend-reviewer AJUSTES r1) | linha 1; 16 fotos (Implementador e Mesa); `Para o Joaquim:` 3 linhas do `TODO.md` (parada abaixo); encontro em `87330be1` sem conflito |
 
 ## Esperando o Joaquim
+
+- **23/12 ~08:20 — F7 14.0, as três linhas `Para o Joaquim:`** (`TODO.md`, "Da chat-e-ferramentas-professor, tarefa 14.0, fora dela") — *respondida 23/12 ~08:55: Joaquim aprovou as três recomendações. (a) e (b) vão ao `Arquiteto` (spec e tarefa nova ou dobrada numa pendente, com a ordem no `tasks.md`); (c) só acompanhar no piloto, sem mudança*
+  - Decisão: (a) o aviso fixo "É um rascunho" na linha do artefato da conversa continua, ou passa a um texto que vale em todo estado? (b) quando o cartão aberto em `/conversa` já mandou gerar e chega o `202` do pedido, a tela troca de endereço (como hoje) ou fica onde está? (c) a professora que ocupa sozinha as 4 vagas `ferramenta` da escola: só acompanhar no piloto?
+  - Contexto: (a) `conformidade-reviewer`: o texto segue "rascunho" depois de a atividade ser revisada e aplicada, e "rascunho" já marca o PDF adaptado pendente; trocar é mudar a spec (14.3, `cenarios.md` §3). (b) `frontend-reviewer`: hoje a tela vai à conversa nascida e o cartão fica em `/conversa`, só por "Voltar ao pedido"; muda `docs/interface.md` 1.1 e o `14_task.md`. (c) `infra-guardian`: agora a geração é por conversa.
+  - Opções: (a) manter | trocar por texto neutro, pelo `Arquiteto`. (b) manter a troca | não trocar enquanto o cartão de `/conversa` gera, pelo `Arquiteto`. (c) só acompanhar no piloto | limitar por professor agora.
+  - Recomendo: (a) trocar por texto que vale em todo estado; (b) não trocar, junto com o cartão que perde o digitado no `202` (mesma raiz, `TODO.md`); (c) só acompanhar. Recomendação do Orquestrador, sem triagem do `Arquiteto`.
+  - Segue sem esperar: a 10.0 (renomear e apagar pela tela, e a conversa de ano encerrado só leitura), que não toca o texto da linha do artefato, a troca de endereço no `202` nem a fila de ferramentas.
 - **Herdadas da F11, ainda abertas** (texto completo em `tasks/prd-agentes/estado.md`, "Esperando o Joaquim"): o motivo "Sem motivo registrado." da coordenação como lacuna da AIA (`TODO.md`); o TODO de Eu; o item 8 do `conformidade-reviewer` contra a D55; as 5 lacunas da AIA (tarefa 13.0); o ensaio da suspensão em todas as escolas; a imagem da volta à 8.0 no runbook. Nenhuma segura a F7.
 
 - **22/12 10:50, as duas decisões da correção P1, antes de liberar o Tutor ao piloto** — *respondida 23/12: o Joaquim delegou, e as duas passam a contar como "sem resposta", sem o motivo (D91, `e857b662` na `develop`), com o parecer do `conformidade-reviewer`; a correção avulsa `tutor-sem-resposta-sempre-conta` está no `TODO.md`, dono Orquestrador, e parte com par livre sem tirar a F7 do caminho* (`TODO.md`, "Da correção sem-resposta-por-registro, fora dela").
