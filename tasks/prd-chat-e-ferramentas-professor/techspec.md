@@ -64,6 +64,8 @@ em curso, todos nulos, sem consultá-lo. `GET /assistente/conversa` fica até a 
 `assistente.listar_conversas` e `gerir_conversa`, `proprio` ao professor, `nunca` aos outros. Erros:
 `MENSAGEM_LONGA_DEMAIS` (422, só o código), `CONVERSA_DE_ANO_ENCERRADO` (409).
 
+A leitura por id (GET `…/:id/mensagens`) usa `assistente.ler_conversa`, a mesma da conversa de hoje (12.0).
+
 ## 5. Fluxo
 
 1. **Envio.** Acima de 600 caracteres (`contarCaracteres`: NFC, pontos de código; a mesma na tela),

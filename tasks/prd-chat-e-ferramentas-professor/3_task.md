@@ -16,6 +16,9 @@ recebe resposta atrasada.
 - `.claude/rules/80` (item 7)
 - Código: `proposta.command.ts` (`preparar`, `concluir`); `execucao.repository.ts:349` (a mensagem da execução);
   `conversa.repository.ts`
+- Da revisão da 12.0: comentar em `#exigirDono` (`conversa.repository.ts`) que é de propósito não conferir `apagadaEm`, para o DELETE não a
+  trocar por `#daDona()` sem perceber a mudança (`tenancy-guardian` e `revisor-geral`); e quebrar a linha comprida do comentário de classe
+  em `assistente.controller.ts`, que ganha o PATCH e o DELETE (`revisor-geral`)
 
 ## Subtarefas
 

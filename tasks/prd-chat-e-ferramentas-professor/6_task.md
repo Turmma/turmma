@@ -14,6 +14,8 @@ trilho, ou pela gaveta do celular.
 - `techspec.md` §9 ("A lista"); `cenarios.md` §7; `prd.md` RF2, RF4
 - `cenarios.md` §3: as linhas "Lista" e "Todas"; §1, o agrupamento (6.0)
 - `.claude/rules/50`; `docs/interface.md` 1, 9.4 e 11.1
+- A conversa reaberta pela lista, inclusive a de ano encerrado, mantém o selo de IA nas mensagens do agente (regra 70, item 4a; recomendação
+  do `conformidade-reviewer` na 12.0)
 - `apps/web/src/areas/navigation.ts`, o guia do topo: a casca é da entrada e **não importa a área nem usa `import()`**
   (`casca-sem-import.test.ts`). Copie o sino: a casca desenha uma âncora vazia (`sino-anchor-context.ts`) e a área a preenche por
   `createPortal`

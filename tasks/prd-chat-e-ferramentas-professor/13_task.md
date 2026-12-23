@@ -15,6 +15,8 @@ O expurgo noturno da escola tira as mensagens e as conversas apagadas, dentro do
 - `.claude/rules/80` (itens 2, 3, 7 e 8)
 - Código: `expurgo-da-escola.repository.ts:48,376-442` (os lotes, a thread vazia e a trava em duas instruções) e o job do worker (ordem dos
   alvos, categoria `conversa_professor`)
+- `docs/lgpd.md`, a linha da conversa (13.3): registrar que o professor relê as conversas de anos encerrados, só para leitura, até o prazo de
+  retenção (recomendação do `privacy-guardian` na 12.0)
 
 ## Subtarefas
 

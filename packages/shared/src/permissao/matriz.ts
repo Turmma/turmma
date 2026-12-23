@@ -133,9 +133,11 @@ export const RECURSOS = {
   time: ['ler'],
   /**
    * A conversa do professor com o Assistente de ensino (MVP, A2): `ler_conversa` é `GET /v1/assistente/conversa`;
-   * `enviar_mensagem`, `POST /v1/assistente/mensagens`. Só o próprio professor: a coordenação nunca a lê (regra 70, item 8).
+   * `enviar_mensagem`, `POST /v1/assistente/mensagens`. Com várias conversas (F7): `listar_conversas` é
+   * `GET /v1/assistente/conversas`; `ler_conversa` é também `GET /v1/assistente/conversas/:id/mensagens`; `gerir_conversa`,
+   * renomear e apagar. Só o próprio professor: a coordenação nunca a lê (regra 70, item 8).
    */
-  assistente: ['ler_conversa', 'enviar_mensagem'],
+  assistente: ['ler_conversa', 'enviar_mensagem', 'listar_conversas', 'gerir_conversa'],
   /** `GET /v1/execucoes/:id` (MVP): só quem pediu a execução a consulta. */
   execucao: ['ler'],
   /** `POST /v1/ferramentas/:ferramenta/gerar` (MVP, A2; D18) e `POST /v1/ferramentas/rubrica/gerar` (assistente-e-papel-na-discursiva): o professor, para turma e disciplina com vínculo confirmado dele. */
@@ -289,7 +291,7 @@ export const MATRIZ: { readonly [P in Papel]: CelulasDoPapel } = {
     grade: { ler: 'nunca' },
     aula: { ler: 'nunca', gravar: 'nunca' },
     time: { ler: 'nunca' },
-    assistente: { ler_conversa: 'nunca', enviar_mensagem: 'nunca' },
+    assistente: { ler_conversa: 'nunca', enviar_mensagem: 'nunca', listar_conversas: 'nunca', gerir_conversa: 'nunca' },
     execucao: { ler: 'nunca' },
     ferramenta: { gerar: 'nunca' },
     artefato: { listar: 'nunca', ler: 'nunca', renomear: 'nunca', exportar: 'nunca', adaptar: 'nunca', trocar_habilidade: 'nunca', escrever_a_mao: 'nunca', editar_discursivas: 'nunca' },
@@ -341,7 +343,7 @@ export const MATRIZ: { readonly [P in Papel]: CelulasDoPapel } = {
     grade: { ler: 'unidade' },
     aula: { ler: 'nunca', gravar: 'nunca' },
     time: { ler: 'unidade' },
-    assistente: { ler_conversa: 'nunca', enviar_mensagem: 'nunca' },
+    assistente: { ler_conversa: 'nunca', enviar_mensagem: 'nunca', listar_conversas: 'nunca', gerir_conversa: 'nunca' },
     execucao: { ler: 'proprio' },
     ferramenta: { gerar: 'nunca' },
     artefato: { listar: 'nunca', ler: 'nunca', renomear: 'nunca', exportar: 'nunca', adaptar: 'nunca', trocar_habilidade: 'nunca', escrever_a_mao: 'nunca', editar_discursivas: 'nunca' },
@@ -393,7 +395,7 @@ export const MATRIZ: { readonly [P in Papel]: CelulasDoPapel } = {
     grade: { ler: 'turma_vinculada' },
     aula: { ler: 'proprio', gravar: 'proprio' },
     time: { ler: 'unidade' },
-    assistente: { ler_conversa: 'proprio', enviar_mensagem: 'proprio' },
+    assistente: { ler_conversa: 'proprio', enviar_mensagem: 'proprio', listar_conversas: 'proprio', gerir_conversa: 'proprio' },
     execucao: { ler: 'proprio' },
     ferramenta: { gerar: 'turma_vinculada' },
     artefato: { listar: 'turma_vinculada', ler: 'turma_vinculada', renomear: 'turma_vinculada', exportar: 'turma_vinculada', adaptar: 'turma_vinculada', trocar_habilidade: 'turma_vinculada', escrever_a_mao: 'turma_vinculada', editar_discursivas: 'turma_vinculada' },
@@ -445,7 +447,7 @@ export const MATRIZ: { readonly [P in Papel]: CelulasDoPapel } = {
     grade: { ler: 'nunca' },
     aula: { ler: 'nunca', gravar: 'nunca' },
     time: { ler: 'nunca' },
-    assistente: { ler_conversa: 'nunca', enviar_mensagem: 'nunca' },
+    assistente: { ler_conversa: 'nunca', enviar_mensagem: 'nunca', listar_conversas: 'nunca', gerir_conversa: 'nunca' },
     execucao: { ler: 'proprio' },
     ferramenta: { gerar: 'nunca' },
     artefato: { listar: 'nunca', ler: 'nunca', renomear: 'nunca', exportar: 'nunca', adaptar: 'nunca', trocar_habilidade: 'nunca', escrever_a_mao: 'nunca', editar_discursivas: 'nunca' },

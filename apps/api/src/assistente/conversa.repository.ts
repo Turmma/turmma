@@ -1,6 +1,7 @@
-import { DomainException, execucaoAgente, FUSO_DO_USO, requireAnoEmCurso, requireEscolaId, mensagemAgente, requestSessao, threadAgente, type Database, type DatabaseTransaction } from '@educa/core'
+import { anoLetivo, DomainException, execucaoAgente, FUSO_DO_USO, requireAnoEmCurso, requireEscolaId, mensagemAgente, requestSessao, threadAgente, type Database, type DatabaseTransaction } from '@educa/core'
 import { ErrorCode, InvariantException, type AutorDeMensagemDeAgente, type ConteudoDaMensagemDoAgente } from '@educa/shared'
 import { and, desc, eq, isNull, lt, sql } from 'drizzle-orm'
+import type { PosicaoNaLista } from './cursor-da-lista.js'
 
 const AGENTE = 'assistente_de_ensino'
 
@@ -30,11 +31,23 @@ export interface ConversaPropria {
   readonly reaberta: boolean
 }
 
+/** Uma conversa do professor do contexto, como a lista e a leitura a mostram. */
+export interface ConversaResumida {
+  readonly id: string
+  readonly titulo: string
+  readonly atualizadaEm: Date
+  /** A mesma data em texto, em UTC e com os microssegundos, que o `Date` perde: é a do cursor. */
+  readonly posicao: string
+  readonly anoLetivoId: string
+  readonly ano: number
+}
+
 /**
  * A conversa do professor com o Assistente de ensino (MVP, A2): as threads dele e as mensagens delas.
  *
  * Ele tem várias (F7, 2.0). **A conversa em uso** é a thread mais recente não apagada dele no ano em curso
- * (`atualizada_em desc, id desc`): é a que `GET /v1/assistente/conversa` mostra.
+ * (`atualizada_em desc, id desc`): é a que `GET /v1/assistente/conversa` mostra. A lista e a leitura por id alcançam as de
+ * **qualquer ano**, também sem ano em curso (F7, 12.0; RF4): filtram por escola e dono, e não pelo ano.
  *
  * **Só o dono lê** (regra 70, item 8). Escola e dono vêm da sessão (regra 10, item 3), e o id de conversa que chega de
  * fora só vale com o `usuario_id` do contexto: a conversa de outra pessoa, mesmo da mesma escola, não é achada por id
@@ -53,13 +66,53 @@ export class ConversaRepository {
     return { ...this.#pessoa(), anoLetivoId: requireAnoEmCurso() }
   }
 
+  /** As conversas não apagadas do professor do contexto com o Assistente, de qualquer ano. */
+  #daDona() {
+    const { escolaId, usuarioId } = this.#pessoa()
+    return and(eq(threadAgente.escolaId, escolaId), eq(threadAgente.usuarioId, usuarioId), eq(threadAgente.agente, AGENTE), isNull(threadAgente.apagadaEm))
+  }
+
+  #resumos() {
+    return this.banco
+      .select({
+        id: threadAgente.id,
+        titulo: threadAgente.titulo,
+        atualizadaEm: threadAgente.atualizadaEm,
+        posicao: sql<string>`to_char(${threadAgente.atualizadaEm} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+        anoLetivoId: threadAgente.anoLetivoId,
+        ano: anoLetivo.ano,
+      })
+      .from(threadAgente)
+      .innerJoin(anoLetivo, and(eq(anoLetivo.escolaId, threadAgente.escolaId), eq(anoLetivo.id, threadAgente.anoLetivoId)))
+  }
+
+  /**
+   * A consulta de uma página da lista, da última mensagem mais nova para a mais antiga (o id desempata), a partir do que vem
+   * depois de `depoisDe`. Servida por `thread_agente_lista_idx` (regra 80, item 8); o teste lê o plano dela.
+   */
+  consultaDaLista(depoisDe: PosicaoNaLista | undefined, limite: number) {
+    return this.#resumos()
+      .where(and(this.#daDona(), depoisDe === undefined ? undefined : sql`(${threadAgente.atualizadaEm}, ${threadAgente.id}) < (${depoisDe.atualizadaEm}::timestamptz, ${depoisDe.id}::uuid)`))
+      .orderBy(desc(threadAgente.atualizadaEm), desc(threadAgente.id))
+      .limit(limite)
+  }
+
+  async lista(depoisDe: PosicaoNaLista | undefined, limite: number): Promise<ConversaResumida[]> {
+    return this.consultaDaLista(depoisDe, limite)
+  }
+
+  /** A conversa deste id, de qualquer ano, se é do professor do contexto com o Assistente e não foi apagada. */
+  async resumo(conversaId: string): Promise<ConversaResumida | undefined> {
+    const [linha] = await this.#resumos().where(and(this.#daDona(), eq(threadAgente.id, conversaId)))
+    return linha
+  }
+
   /** A consulta da conversa em uso: a thread mais recente não apagada do professor do contexto com o Assistente, neste ano. */
   #emUso() {
-    const { escolaId, anoLetivoId, usuarioId } = this.#dono()
     return this.banco
       .select({ id: threadAgente.id })
       .from(threadAgente)
-      .where(and(eq(threadAgente.escolaId, escolaId), eq(threadAgente.anoLetivoId, anoLetivoId), eq(threadAgente.usuarioId, usuarioId), eq(threadAgente.agente, AGENTE), isNull(threadAgente.apagadaEm)))
+      .where(and(this.#daDona(), eq(threadAgente.anoLetivoId, requireAnoEmCurso())))
       .orderBy(desc(threadAgente.atualizadaEm), desc(threadAgente.id))
       .limit(1)
   }
@@ -76,11 +129,10 @@ export class ConversaRepository {
    * presa (`for update`) até o fim da transação.
    */
   async propria(conversaId: string, { travando = false }: { travando?: boolean } = {}): Promise<ConversaPropria | undefined> {
-    const { escolaId, usuarioId } = this.#pessoa()
     const consulta = this.banco
       .select({ anoLetivoId: threadAgente.anoLetivoId, reaberta: sql<boolean>`(${threadAgente.atualizadaEm} at time zone ${FUSO_DO_USO})::date < (now() at time zone ${FUSO_DO_USO})::date` })
       .from(threadAgente)
-      .where(and(eq(threadAgente.escolaId, escolaId), eq(threadAgente.usuarioId, usuarioId), eq(threadAgente.agente, AGENTE), isNull(threadAgente.apagadaEm), eq(threadAgente.id, conversaId)))
+      .where(and(this.#daDona(), eq(threadAgente.id, conversaId)))
     const [linha] = await (travando ? consulta.for('update') : consulta)
     return linha
   }
@@ -138,11 +190,10 @@ export class ConversaRepository {
    * antiga esperou a trava de outra.
    */
   async #marcarAtualizada(threadId: string): Promise<void> {
-    const { escolaId, anoLetivoId, usuarioId } = this.#dono()
     await this.banco
       .update(threadAgente)
       .set({ atualizadaEm: sql`greatest(${threadAgente.atualizadaEm}, now())` })
-      .where(and(eq(threadAgente.escolaId, escolaId), eq(threadAgente.anoLetivoId, anoLetivoId), eq(threadAgente.usuarioId, usuarioId), eq(threadAgente.agente, AGENTE), isNull(threadAgente.apagadaEm), eq(threadAgente.id, threadId)))
+      .where(and(this.#daDona(), eq(threadAgente.anoLetivoId, requireAnoEmCurso()), eq(threadAgente.id, threadId)))
   }
 
   /**
@@ -172,26 +223,16 @@ export class ConversaRepository {
 
   /**
    * As mensagens desta conversa anteriores a `antes` (ou as mais recentes, sem ele), **da mais nova para a mais antiga**,
-   * até `limite`. A conversa precisa ser do professor do contexto, deste ano e não apagada; senão, a lista é vazia. O id é
-   * `uuidv7`, na ordem do tempo, e o índice `(escola_id, thread_id, id)` serve a página (regra 80, item 8).
+   * até `limite`. A conversa, **de qualquer ano**, precisa ser do professor do contexto e não apagada; senão, a lista é
+   * vazia. O id é `uuidv7`, na ordem do tempo. Com a escola na estatística, o índice `(escola_id, thread_id, id)` serve a
+   * página; com a escola fora dela, o planejador pode entrar por `(escola_id, id)` e filtrar a conversa (regra 80, item 8).
    */
   async anteriores(conversaId: string, antes: string | undefined, limite: number): Promise<MensagemGravada[]> {
-    const { escolaId, anoLetivoId, usuarioId } = this.#dono()
-    const daPessoa = this.banco
-      .select({ id: threadAgente.id })
-      .from(threadAgente)
-      .where(and(eq(threadAgente.escolaId, escolaId), eq(threadAgente.anoLetivoId, anoLetivoId), eq(threadAgente.usuarioId, usuarioId), eq(threadAgente.agente, AGENTE), isNull(threadAgente.apagadaEm), eq(threadAgente.id, conversaId)))
+    const daPessoa = this.banco.select({ id: threadAgente.id }).from(threadAgente).where(and(this.#daDona(), eq(threadAgente.id, conversaId)))
     return this.banco
       .select({ id: mensagemAgente.id, autor: mensagemAgente.autor, conteudo: mensagemAgente.conteudo, turmaId: mensagemAgente.turmaId, disciplinaId: mensagemAgente.disciplinaId, criadaEm: mensagemAgente.criadaEm })
       .from(mensagemAgente)
-      .where(
-        and(
-          eq(mensagemAgente.escolaId, escolaId),
-          eq(mensagemAgente.anoLetivoId, anoLetivoId),
-          eq(mensagemAgente.threadId, daPessoa),
-          antes === undefined ? undefined : lt(mensagemAgente.id, antes),
-        ),
-      )
+      .where(and(eq(mensagemAgente.escolaId, requireEscolaId()), eq(mensagemAgente.threadId, daPessoa), antes === undefined ? undefined : lt(mensagemAgente.id, antes)))
       .orderBy(desc(mensagemAgente.id))
       .limit(limite)
   }

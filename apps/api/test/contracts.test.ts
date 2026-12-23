@@ -173,6 +173,22 @@ describe('contratos de saída: nenhuma resposta traz credencial, segredo ou iden
     expect(daLeitura.filter((campo) => /titulo|usuario|escola/iu.test(campo))).toEqual([])
   })
 
+  it('F7 12.0: a lista e a leitura por id das conversas saem com as chaves declaradas, sem dono, execução nem consumo, e recusam chave a mais', () => {
+    expect(esquemasDeResposta.map(([nome]) => nome)).toEqual(expect.arrayContaining(['conversasDoAssistenteResponseSchema', 'mensagensDaConversaResponseSchema']))
+    const doResumo = ['id', 'titulo', 'atualizadaEm', 'anoLetivo', 'anoLetivo.id', 'anoLetivo.ano', 'somenteLeitura']
+    expect(camposDoEsquema(shared.conversasDoAssistenteResponseSchema)).toEqual(['conversas', ...doResumo.map((campo) => `conversas[].${campo}`), 'proximo'])
+    const daLeitura = camposDoEsquema(shared.mensagensDaConversaResponseSchema)
+    expect(daLeitura.filter((campo) => campo.startsWith('conversa.'))).toEqual(doResumo.map((campo) => `conversa.${campo}`))
+    expect(daLeitura.filter((campo) => !campo.includes('.'))).toEqual(['conversa', 'mensagens', 'anterior'])
+    expect(daLeitura.filter((campo) => /usuario|execucao|consumo|escola/iu.test(campo))).toEqual([])
+    const resumo = { id: randomUUID(), titulo: 'Reagente limitante', atualizadaEm: '2026-05-10T12:00:00.000Z', anoLetivo: { id: randomUUID(), ano: 2026 }, somenteLeitura: false }
+    expect(shared.conversasDoAssistenteResponseSchema.safeParse({ conversas: [resumo] }).success).toBe(true)
+    expect(shared.conversasDoAssistenteResponseSchema.safeParse({ conversas: [{ ...resumo, usuarioId: randomUUID() }] }).success).toBe(false)
+    expect(shared.conversasDoAssistenteResponseSchema.safeParse({ conversas: [{ ...resumo, anoLetivo: { ...resumo.anoLetivo, escolaId: randomUUID() } }] }).success).toBe(false)
+    expect(shared.mensagensDaConversaResponseSchema.safeParse({ conversa: resumo, mensagens: [] }).success).toBe(true)
+    expect(shared.mensagensDaConversaResponseSchema.safeParse({ conversa: resumo, mensagens: [], execucaoId: randomUUID() }).success).toBe(false)
+  })
+
   it('agentes 3.1: as funções de uma escola, na Operação, trazem o apelido só da Turmma e nada de quem suspendeu pela coordenação, e a varredura as enxerga', () => {
     const nomes = esquemasDeResposta.map(([nome]) => nome)
     expect(nomes).toEqual(expect.arrayContaining(['funcoesDaEscolaNaOperacaoResponseSchema', 'funcoesDaOperacaoResponseSchema']))

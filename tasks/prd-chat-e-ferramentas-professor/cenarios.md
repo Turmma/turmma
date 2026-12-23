@@ -219,3 +219,7 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
 - **A lista na casca (6.0):** `ListaDeConversas` é da área e entra numa âncora da casca, como o sino. "Conversas" fica fora de
   `NAVIGATION`: a barra de baixo tem quatro lugares.
 - **O texto de apagar (10.0)** se reparte no `resumo` e no `efeito` do `ConfirmDialog`, sem mudar palavra.
+- **A permissão da leitura por id (12.0):** `GET /assistente/conversas/:id/mensagens` usa `assistente.ler_conversa`; a lista usa
+  `listar_conversas`, e `gerir_conversa` fica sem rota até a 3.0.
+- **A cláusula de escola das consultas novas (12.0):** tem mutação no repository, no contexto cruzado (a escola B com o usuário da
+  dona), onde só a escola separa. A linha "Com a escola B ativa" (§1) segue sem mutação pela rota.

@@ -731,6 +731,12 @@ export type {
   SituacaoDaLicenca,
 } from './material/licenca.js'
 export {
+  CONVERSAS_PADRAO_POR_PAGINA,
+  MAXIMO_DE_CONVERSAS_POR_PAGINA,
+  conversasDoAssistenteQuerySchema,
+  conversasDoAssistenteResponseSchema,
+  mensagensDaConversaResponseSchema,
+  resumoDaConversaSchema,
   AUTORES_DE_MENSAGEM_DE_AGENTE,
   camposDaConsultaDeConversa,
   conversaDoAssistenteQuerySchema,
@@ -772,6 +778,10 @@ export type {
   MensagemAceitaResponse,
   PropostaDeFerramenta,
   ConversaDoAssistenteResponse,
+  ConversasDoAssistenteQuery,
+  ConversasDoAssistenteResponse,
+  MensagensDaConversaResponse,
+  ResumoDaConversa,
 } from './assistente/conversa.js'
 export { gerarRubricaRequestSchema, parametrosDaRubricaSchema } from './assistente/rubrica.js'
 export type { GerarRubricaRequest, ParametrosDaRubrica } from './assistente/rubrica.js'

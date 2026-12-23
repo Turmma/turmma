@@ -27,13 +27,13 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
   - [x] 2.8 Testes: os turnos que não se misturam, a chave repetida, o ano encerrado, o isolamento, a volta e o roll-forward
   - [x] 2.9 A web até a 5.0: o contrato do `202`, o `conversaId?` no `GET /assistente/conversa` e no envio da Conversa
 
-- [ ] **12.0 — O professor lista as próprias conversas e abre uma pelo id**
-  - [ ] 12.1 `GET /assistente/conversas`: cursor com `atualizada_em` em texto, com microssegundos, e id; 30, teto 50
-  - [ ] 12.2 `GET /assistente/conversas/:id/mensagens`, `?antes` preso à conversa
-  - [ ] 12.3 As duas só com escola e dono, sem `requireAnoEmCurso`; `somenteLeitura` e o ano
-  - [ ] 12.4 `MATRIZ`: `listar_conversas` e `gerir_conversa`
-  - [ ] 12.5 `assistente.int.test.ts:323` reescrito: a conversa do ano anterior passa a abrir
-  - [ ] 12.6 Testes: as páginas do cursor, o ano encerrado, o isolamento, a matriz, o contrato e o `EXPLAIN`
+- [x] **12.0 — O professor lista as próprias conversas e abre uma pelo id**
+  - [x] 12.1 `GET /assistente/conversas`: cursor com `atualizada_em` em texto, com microssegundos, e id; 30, teto 50
+  - [x] 12.2 `GET /assistente/conversas/:id/mensagens`, `?antes` preso à conversa
+  - [x] 12.3 As duas só com escola e dono, sem `requireAnoEmCurso`; `somenteLeitura` e o ano
+  - [x] 12.4 `MATRIZ`: `listar_conversas` e `gerir_conversa`
+  - [x] 12.5 `assistente.int.test.ts:323` reescrito: a conversa do ano anterior passa a abrir
+  - [x] 12.6 Testes: as páginas do cursor, o ano encerrado, o isolamento, a matriz, o contrato e o `EXPLAIN`
 
 - [ ] **3.0 — O professor renomeia e apaga a conversa**
   - [ ] 3.1 PATCH `/assistente/conversas/:id`: título aparado, 1 a 80, sem caractere de controle

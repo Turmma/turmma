@@ -6253,3 +6253,15 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
       ou a próxima checagem nas regras 10, 20 ou 70 deixa a esteira vermelha. A retro avalia: compactar o índice de decisões ou tirá-lo da base fixa;
       em tarefa própria, as amostras das linhas 215 e 248 do teste usarem um `CLAUDE.md` encurtado na cópia; e rodar o `base-fixa.test.ts` quando o
       commit toca o `CLAUDE.md` ou `.claude/rules/`. Dono: retro da chat-e-ferramentas-professor
+
+## Da chat-e-ferramentas-professor, tarefa 12.0
+
+- [ ] (`12_task`, `infra-guardian` 1ª, 22/12/2026) **As mensagens de uma conversa não têm caso de linhas lidas:** com a escola fora da estatística, a
+      consulta de `anteriores` entra por `(escola_id, id)` e descarta as das outras conversas; o mesmo plano valia antes da 12.0. Dono: Implementador, em
+      trabalho próprio
+- [ ] (`12_task`, `tenancy-guardian`, `conformidade-reviewer` e `test-engineer` 1ª, 22/12/2026) **Revisores em paralelo que rodam o mesmo arquivo de
+      integração no mesmo ambiente dão vermelho falso.** Dono: Implementador, em trabalho próprio do processo
+- [ ] (`12_task`, `privacy-guardian` 1ª, 22/12/2026) **`zerarLimiteDePedidosDeIa` (`apps/api/test/escola-assistente.fixture.ts`) apaga os contadores de
+      todos os usuários do Redis de teste:** apagar só os da própria bancada, ou usar um Redis por execução. Dono: Implementador, em trabalho próprio
+- [ ] (`12_task`, `infra-guardian` 2ª, 22/12/2026) **O `EXPLAIN (ANALYZE)` da lista com a escola fora da estatística mede só a primeira página:** medir
+      também com cursor (`assistente.int.test.ts`). Dono: Implementador, em trabalho próprio

@@ -3,8 +3,8 @@ import { idempotencyKeySchema } from '../time/idempotency-key.js'
 import { citacaoSchema, MAXIMO_DE_ITENS_NA_ATIVIDADE } from './conteudo.js'
 
 /**
- * A conversa do professor com o Assistente de ensino (MVP, A2; D18): `GET /v1/assistente/conversa` e
- * `POST /v1/assistente/mensagens`. **Só o próprio professor lê a conversa dele** (regra 70, item 8): não existe rota,
+ * A conversa do professor com o Assistente de ensino (MVP, A2; D18): `GET /v1/assistente/conversa`,
+ * `POST /v1/assistente/mensagens` e, com várias conversas (F7), a lista e a leitura por id em `/v1/assistente/conversas`. **Só o próprio professor lê a conversa dele** (regra 70, item 8): não existe rota,
  * schema nem célula da matriz que a entregue à coordenação. Escola, ano e dono da thread vêm da sessão.
  */
 
@@ -173,7 +173,7 @@ export const MENSAGENS_PADRAO_POR_PAGINA = 50
 export const MAXIMO_DE_MENSAGENS_POR_PAGINA = 100
 
 /**
- * Consulta das conversas (`GET /v1/assistente/conversa` e `GET /v1/tutor/conversa`): sem nada, as mensagens mais
+ * Consulta das mensagens de uma conversa (`GET /v1/assistente/conversa`, `GET /v1/assistente/conversas/:id/mensagens` e `GET /v1/tutor/conversa`): sem nada, as mensagens mais
  * recentes; com `antes=<id>`, as anteriores àquela. Listagem sempre com teto (regra 80, item 8).
  */
 export const camposDaConsultaDeConversa = {
@@ -194,3 +194,50 @@ export const conversaDoAssistenteResponseSchema = z.strictObject({
   anterior: z.uuid().optional(),
 })
 export type ConversaDoAssistenteResponse = z.infer<typeof conversaDoAssistenteResponseSchema>
+
+export const CONVERSAS_PADRAO_POR_PAGINA = 30
+export const MAXIMO_DE_CONVERSAS_POR_PAGINA = 50
+/** Folga sobre o cursor que o servidor escreve (cerca de 90 letras): o que passa disso não é dele. */
+const TAMANHO_MAXIMO_DO_CURSOR = 200
+
+/**
+ * Consulta de `GET /v1/assistente/conversas`: sem nada, as conversas atualizadas há menos tempo; com `cursor=<proximo>`, as
+ * seguintes. O cursor é opaco para a tela, e o conteúdo dele é conferido pelo servidor.
+ */
+export const conversasDoAssistenteQuerySchema = z.strictObject({
+  cursor: z.string().min(1).max(TAMANHO_MAXIMO_DO_CURSOR).optional(),
+  limite: z.coerce.number().int().min(1).max(MAXIMO_DE_CONVERSAS_POR_PAGINA).default(CONVERSAS_PADRAO_POR_PAGINA),
+})
+export type ConversasDoAssistenteQuery = z.infer<typeof conversasDoAssistenteQuerySchema>
+
+/**
+ * Uma conversa como a lista e a leitura a mostram. `somenteLeitura` é a que não é do ano letivo em curso (todas, quando
+ * não há ano em curso): nela não se envia (F7; RF4). O título não tem teto aqui: quem o limita é o banco, que conta
+ * letras, e não as unidades do JavaScript.
+ */
+export const resumoDaConversaSchema = z.strictObject({
+  id: z.uuid(),
+  titulo: z.string().min(1),
+  atualizadaEm: z.iso.datetime(),
+  anoLetivo: z.strictObject({ id: z.uuid(), ano: z.number().int() }),
+  somenteLeitura: z.boolean(),
+})
+export type ResumoDaConversa = z.infer<typeof resumoDaConversaSchema>
+
+/** Resposta de `GET /v1/assistente/conversas`: a da última mensagem mais nova primeiro, e `proximo` quando há mais. */
+export const conversasDoAssistenteResponseSchema = z.strictObject({
+  conversas: z.array(resumoDaConversaSchema).max(MAXIMO_DE_CONVERSAS_POR_PAGINA),
+  proximo: z.string().optional(),
+})
+export type ConversasDoAssistenteResponse = z.infer<typeof conversasDoAssistenteResponseSchema>
+
+/**
+ * Resposta de `GET /v1/assistente/conversas/:id/mensagens`: a conversa e uma página das mensagens dela, da mais antiga para
+ * a mais nova, com `anterior` (o id a mandar em `?antes=`) quando há mais para trás.
+ */
+export const mensagensDaConversaResponseSchema = z.strictObject({
+  conversa: resumoDaConversaSchema,
+  mensagens: z.array(mensagemDaConversaSchema).max(MAXIMO_DE_MENSAGENS_POR_PAGINA),
+  anterior: z.uuid().optional(),
+})
+export type MensagensDaConversaResponse = z.infer<typeof mensagensDaConversaResponseSchema>

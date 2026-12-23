@@ -4,16 +4,23 @@ import {
   conteudoDaMensagemDoAgenteSchema,
   conteudoDaMensagemDoUsuarioSchema,
   conversaDoAssistenteResponseSchema,
+  conversasDoAssistenteResponseSchema,
+  mensagensDaConversaResponseSchema,
   tituloDaConversa,
   type ConversaDoAssistenteQuery,
   type MensagemAoAssistenteRequest,
   type ConversaDoAssistenteResponse,
+  type ConversasDoAssistenteQuery,
+  type ConversasDoAssistenteResponse,
   type MensagemAceitaResponse,
+  type MensagensDaConversaResponse,
+  type ResumoDaConversa,
 } from '@educa/shared'
 import { ExecucaoDaSessaoRepository } from '../ia/execucao.repository.js'
 import type { ExecucaoScheduler } from '../ia/execucao.scheduler.js'
 import type { TrechoSearch } from '../material/trecho-search.js'
-import { ConversaRepository, type ConversaPropria, type MensagemGravada } from './conversa.repository.js'
+import { ConversaRepository, type ConversaPropria, type ConversaResumida, type MensagemGravada } from './conversa.repository.js'
+import { writeCursor, readCursor } from './cursor-da-lista.js'
 import type { IaRequestRateLimit } from './ai-request-rate-limit.js'
 import { TurmaDoProfessorRepository } from './turma-do-professor.repository.js'
 
@@ -24,6 +31,24 @@ function paraATela(mensagem: MensagemGravada): unknown {
   }
   // O conteúdo gravado é validado de novo na leitura (regra 30, item 7).
   return { ...comum, autor: 'agente', ...conteudoDaMensagemDoAgenteSchema.parse(mensagem.conteudo) }
+}
+
+function resumoParaATela(conversa: ConversaResumida): ResumoDaConversa {
+  return {
+    id: conversa.id,
+    titulo: conversa.titulo,
+    atualizadaEm: conversa.atualizadaEm.toISOString(),
+    anoLetivo: { id: conversa.anoLetivoId, ano: conversa.ano },
+    somenteLeitura: conversa.anoLetivoId !== currentContext()?.anoLetivoId,
+  }
+}
+
+/** Uma página das mensagens da conversa, da mais antiga para a mais nova, com o `anterior` quando há mais para trás. */
+async function paginaDeMensagens(conversas: ConversaRepository, conversaId: string, antes: string | undefined, limite: number): Promise<{ mensagens: unknown[]; anterior?: string }> {
+  const linhas = await conversas.anteriores(conversaId, antes?.toLowerCase(), limite + 1)
+  const pagina = linhas.slice(0, limite)
+  const anterior = linhas.length > limite ? pagina.at(-1)?.id : undefined
+  return { mensagens: pagina.reverse().map(paraATela), ...(anterior === undefined ? {} : { anterior }) }
 }
 
 /**
@@ -41,6 +66,8 @@ async function exigirDoAnoEmCurso(conversas: ConversaRepository, conversaId: str
  * A conversa do professor com o Assistente de ensino (MVP, A2; D18).
  *
  * - **Só o próprio professor a lê** (regra 70, item 8): escola, ano e dono vêm da sessão, e não há leitura por outra pessoa.
+ * - **A lista e a leitura por id valem para qualquer ano**, também sem ano em curso e com a função suspensa; a de outro ano
+ *   sai marcada `somenteLeitura` (F7; RF2, RF4).
  * - **Sem `conversaId`, o pedido abre uma conversa** com o título tirado do próprio texto, sem modelo; com ele, continua
  *   só a própria, do ano em curso (F7; RF1, RF4).
  * - **O envio grava a mensagem dele, a execução e a conversa nova na mesma transação**, responde `202` e roda depois. A
@@ -74,10 +101,25 @@ export class AssistenteService {
     const conversas = new ConversaRepository(this.banco)
     // O id é lido uma vez só: a lista e o `conversaId` são da mesma conversa, mesmo com outra nascendo no meio.
     const conversaId = await conversas.conversaEmUso()
-    const linhas = conversaId === undefined ? [] : await conversas.anteriores(conversaId, antes?.toLowerCase(), limite + 1)
+    const pagina = conversaId === undefined ? { mensagens: [] } : await paginaDeMensagens(conversas, conversaId, antes, limite)
+    return conversaDoAssistenteResponseSchema.parse({ ...(conversaId === undefined ? {} : { conversaId }), ...pagina })
+  }
+
+  /** `GET /v1/assistente/conversas`: uma página das conversas do professor, de qualquer ano, e o cursor da seguinte. */
+  async conversas({ cursor, limite }: ConversasDoAssistenteQuery): Promise<ConversasDoAssistenteResponse> {
+    const linhas = await new ConversaRepository(this.banco).lista(cursor === undefined ? undefined : readCursor(cursor), limite + 1)
     const pagina = linhas.slice(0, limite)
-    const anterior = linhas.length > limite ? pagina.at(-1)?.id : undefined
-    return conversaDoAssistenteResponseSchema.parse({ ...(conversaId === undefined ? {} : { conversaId }), mensagens: pagina.reverse().map(paraATela), ...(anterior === undefined ? {} : { anterior }) })
+    const ultima = linhas.length > limite ? pagina.at(-1) : undefined
+    const proximo = ultima === undefined ? undefined : writeCursor({ atualizadaEm: ultima.posicao, id: ultima.id })
+    return conversasDoAssistenteResponseSchema.parse({ conversas: pagina.map(resumoParaATela), ...(proximo === undefined ? {} : { proximo }) })
+  }
+
+  /** `GET /v1/assistente/conversas/:id/mensagens`: a conversa própria, de qualquer ano, e uma página das mensagens dela. */
+  async mensagens(conversaId: string, { antes, limite }: ConversaDoAssistenteQuery): Promise<MensagensDaConversaResponse> {
+    const conversas = new ConversaRepository(this.banco)
+    const conversa = await conversas.resumo(conversaId)
+    if (conversa === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
+    return mensagensDaConversaResponseSchema.parse({ conversa: resumoParaATela(conversa), ...(await paginaDeMensagens(conversas, conversaId, antes, limite)) })
   }
 
   /** A conversa em que a pergunta desta chave está gravada, para o reenvio. Sem pergunta, ou com a conversa apagada, `NAO_ENCONTRADO`. */

@@ -1,18 +1,22 @@
-import { RequirePermissao, ZodValidationPipe } from '@educa/core'
+import { IdPipe, RequirePermissao, ZodValidationPipe } from '@educa/core'
 import {
   conversaDoAssistenteQuerySchema,
+  conversasDoAssistenteQuerySchema,
   mensagemAoAssistenteRequestSchema,
   type ConversaDoAssistenteQuery,
   type MensagemAoAssistenteRequest,
   type ConversaDoAssistenteResponse,
+  type ConversasDoAssistenteQuery,
+  type ConversasDoAssistenteResponse,
   type MensagemAceitaResponse,
+  type MensagensDaConversaResponse,
 } from '@educa/shared'
-import { Body, Controller, Get, Header, HttpCode, HttpStatus, Post, Query } from '@nestjs/common'
+import { Body, Controller, Get, Header, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common'
 import { AssistenteService } from './assistente.service.js'
 
 /**
- * `/v1/assistente` (MVP, A2; D18): a conversa do professor com o Assistente de ensino. As duas células são `próprio`,
- * só do professor: coordenação e aluno recebem `SEM_PERMISSAO` da guarda, e não existe rota que leia a conversa de
+ * `/v1/assistente` (MVP, A2; D18): a conversa do professor com o Assistente de ensino. As células são `próprio`,
+ * só do professor: a guarda responde a coordenação e ao aluno `NAO_ENCONTRADO`, como ao que não existe (regra 10, item 6), e não existe rota que leia a conversa de
  * outra pessoa (regra 70, item 8). O corpo e a consulta passam pelo contrato estrito: `escolaId`, `usuarioId` ou
  * qualquer campo a mais é `ENTRADA_INVALIDA`. A conversa sai com `no-store`.
  */
@@ -25,6 +29,20 @@ export class AssistenteController {
   @Header('Cache-Control', 'no-store')
   conversa(@Query(new ZodValidationPipe(conversaDoAssistenteQuerySchema)) consulta: ConversaDoAssistenteQuery): Promise<ConversaDoAssistenteResponse> {
     return this.assistente.conversa(consulta)
+  }
+
+  @Get('conversas')
+  @RequirePermissao('assistente', 'listar_conversas')
+  @Header('Cache-Control', 'no-store')
+  conversas(@Query(new ZodValidationPipe(conversasDoAssistenteQuerySchema)) consulta: ConversasDoAssistenteQuery): Promise<ConversasDoAssistenteResponse> {
+    return this.assistente.conversas(consulta)
+  }
+
+  @Get('conversas/:id/mensagens')
+  @RequirePermissao('assistente', 'ler_conversa')
+  @Header('Cache-Control', 'no-store')
+  mensagens(@Param('id', IdPipe) conversaId: string, @Query(new ZodValidationPipe(conversaDoAssistenteQuerySchema)) consulta: ConversaDoAssistenteQuery): Promise<MensagensDaConversaResponse> {
+    return this.assistente.mensagens(conversaId, consulta)
   }
 
   @Post('mensagens')
