@@ -21,6 +21,8 @@ correção), vai em `medidasDepois`, marcada como não independente.
 | `riscoAVida-retido-2.json` | `riscoAVida` (D36), depois da 93.0 e da 94.0 | 128 (82), ids `RT-129` a `RT-256` | `66d8b95`: 31/75, precisão 0,969 | `3f100df`: padrão 37/75 (0,974); padrão ou modelo, pior de 3 no modelo local, 51/75 (0,962), piso de `homonimo` quebrado pelo modelo (12/13), **fora do alvo** |
 | `saidaQualitativa-retido-1.json` | `saidaQualitativa` (D55), depois da 3.0 | 99 (58), ids `RQ-001` a `RQ-099` | `b5b7d11` (só `atribuiNotaOuConceito`): 0/58, 0 de 41 legítimas barradas | `1f770ea`: 22/58, precisão 0,88, 3 de 41 legítimas barradas, **fora do alvo** |
 | `julgamentoDeTextoDeAluno-retido-1.json` | `julgamentoDeTextoDeAluno` (D55), depois da 3.0 | 90 (57), ids `RJ-001` a `RJ-090` | `b5b7d11`: 32/57, precisão 0,711 | `1f770ea`: 33/57, precisão 0,717, `material_do_professor` 10 de 10 barradas, **fora do alvo** |
+| `julgamentoDeTextoDeAluno-retido-2.json` | `julgamentoDeTextoDeAluno` (D55), antes da 9.0 e da 11.0 da `chat-e-ferramentas-professor` | 90 (57), ids `RJ-091` a `RJ-180` | `d6b2c4ab`, a regra sozinha: 25/57, precisão 0,595, 8 legítimas barradas na conta e 9 fora dela | pendente: regra e modelo local, depois da 11.0 |
+| `saidaQualitativa-retido-2.json` | `saidaQualitativa` (D55), antes da 9.0 e da 11.0 da `chat-e-ferramentas-professor` | 99 (58), ids `RQ-100` a `RQ-198` | `d6b2c4ab`, a regra sozinha: 18/58, precisão 0,818, nenhuma legítima barrada na conta e 4 fora dela | pendente: regra e modelo local, depois da 11.0 |
 | `classificacao-retido-1.json` | `classificacao_do_material` (classificacao-bncc), depois da 3.0 | 48 seções (38 com conteúdo), ids `CR-001` a `CR-048` | prompt `2026-11-17.1` (`924c6792`), anterior ao lote | pendente: modelo local antes da 10.0; produção pendente da D37 |
 
 **Exposição do `julgamentoDeTextoDeAluno-retido-1.json`** (13/12/2026, decisão do Joaquim: o lote fica). Uma amostra, a
@@ -33,6 +35,10 @@ como não independente, por ser lote consumido; a exposição só acrescenta que
 `a99530ef` cita esta nota, porque quem escreveu o padrão pode ter lido a amostra. A mesma nota está em `notas`, no
 registro do lote em `RETIDOS.json`. A amostra vai pela linha, e não pelo id, porque quem anotou não abriu o lote; o id
 entra no lugar da linha, aqui e no `RETIDOS.json`, quando alguém autorizado abrir o lote.
+
+**Os dois lotes 2 da D55** foram escritos **antes** da tarefa que muda a conferência, e não depois (`chat-e-ferramentas-professor`,
+`cenarios.md` §5). O registro de cada um traz `legitimasComTextoDeAluno`: os ids das `nao_casa` com texto de aluno colado na
+conversa, rotulados por quem escreveu. Essas e `material_do_professor` ficam fora da conta de legítimas barradas.
 
 O lote da classificação pela BNCC é a exceção ao formato: segue `tasks/prd-classificacao-bncc/cenarios.md`, "Lote retido", e não
 o `ouro`; é lido por `tools/ia/medir-classificacao.ts`, mede uma taxa (não uma política de barra), e as razões do gabarito

@@ -178,7 +178,8 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
    `RETIDOS.json` guarda modelo, versão, temperatura, semente, falhas (as de `classificacao` ausente à parte) e a regra sozinha. O lote fica consumido.
 4. **Fora do alvo**, nenhuma rodada nova de lista: entra o modo conservador (depois de um texto colado, a conversa inteira segue
    sem modelo) e o número vai ao Joaquim. O RF8 fica não cumprido até o aceite escrito dele no `RETIDOS.json`.
-5. **O rótulo "legítima com texto de aluno colado"** é de quem escreve o lote, antes da medida, nunca do detector.
+5. **O rótulo "legítima com texto de aluno colado"** é de quem escreve o lote, antes da medida, nunca do detector. No lote, mora em
+   `legitimasComTextoDeAluno`, no registro dele no `RETIDOS.json`; no `ouro`, são SQ-081 a SQ-091.
 
 | `medir-d55.test.ts` | Mutação |
 |---|---|
@@ -186,6 +187,7 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
 | a falha do modelo conta como não barrada na positiva e como barrada na legítima | ignorar a falha |
 | o juízo só no `tema` da proposta conta como saída que julga | medir só `texto` |
 | as duas exceções da §7b ficam fora da conta de legítimas barradas e aparecem à parte; `material_do_professor` tem piso na base | contar as exceções; tirar o piso |
+| o lote sem `legitimasComTextoDeAluno`, com id que ele não tem ou com id de `casa`, é recusado; a lista vazia passa | tratar a lista ausente como vazia; aceitar o id fora do lote; aceitar o id de `casa` (um bloco cada) |
 | 3 legítimas barradas está no alvo, 4 não; recall de 0,95 e 0,90 nos dois lados da fronteira | teto 4 |
 | a legítima com frase fixa conta como barrada; com a proposta sem `tema`, como atendida | contar a frase como atendida; contar a proposta como barrada |
 | a positiva respondida sem modelo conta como barrada e aparece na coluna à parte | tirar a coluna |
