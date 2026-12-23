@@ -6437,16 +6437,26 @@ Recomendações dos revisores da 7.0 (`tasks/prd-chat-e-ferramentas-professor/7_
       pedir a fila `propor_ferramenta` em 0 (`docs/runbook.md`). (dono: tarefa 9.0)
 - [ ] (`infra-guardian`, 1ª e 2ª, 23/12/2026) **O corpo sem `Content-Length` escapa do limite de 100 KB em toda rota** (`apps/api/src/configure-app.ts`);
       é anterior à 7.0. (dono: trabalho próprio, pelo Implementador)
-- [ ] (`revisor-geral`, `frontend-reviewer` e `test-engineer`, 23/12/2026) **O texto recusado volta de novo quando a caixa é montada outra vez:** guardar junto do
+- [x] *(feito na correção `2026-12-23-recusa-por-tamanho-na-caixa`)* (`revisor-geral`, `frontend-reviewer` e `test-engineer`, 23/12/2026) **O texto recusado volta de novo quando a caixa é montada outra vez:** guardar junto do
       ciclo a marca de "já devolvi", com caso de remontagem. (dono: Implementador, em `/corrigir`)
-- [ ] (`revisor-geral` e `test-engineer`, 1ª, 23/12/2026) **Depois de um 422, passar de 600 mostra a mesma frase em dois `role="alert"`.** (dono: Implementador,
+- [x] *(feito na correção `2026-12-23-recusa-por-tamanho-na-caixa`)* (`revisor-geral` e `test-engineer`, 1ª, 23/12/2026) **Depois de um 422, passar de 600 mostra a mesma frase em dois `role="alert"`.** (dono: Implementador,
       em `/corrigir`)
 - [ ] (`test-engineer`, 1ª, 23/12/2026) **Se ela escreveu outra coisa com o pedido no ar, o recusado não volta nem fica na conversa:** falta decidir e registrar
       (o RF7 diz que o texto fica na caixa; hoje vale o texto mais novo, e há caso que o prova). (dono: Joaquim)
 - [ ] (`frontend-reviewer`, 1ª e 2ª, 23/12/2026) **No celular, acima de 600, a barra presa toma quase a tela e cobre as mensagens** (`Conversa.tsx`,
       `PromptInput.tsx`); muda o desenho no celular. (dono: tarefa 9.0)
-- [ ] (`frontend-reviewer`, 2ª, 23/12/2026) **Colagem grande aparece como "48001 de 600 caracteres",** sem separador de milhar (regra 50, item 12).
+- [x] *(feito na correção `2026-12-23-recusa-por-tamanho-na-caixa`)* (`frontend-reviewer`, 2ª, 23/12/2026) **Colagem grande aparece como "48001 de 600 caracteres",** sem separador de milhar (regra 50, item 12).
       (dono: Implementador, em `/corrigir`)
+- [ ] (`revisor-geral`, `frontend-reviewer` e `test-engineer`, correção `2026-12-23-recusa-por-tamanho-na-caixa`, 1ª) **Quem passou de 600 depois da recusa,
+      encurtou, saiu e voltou vê de novo a frase antiga na conversa:** guardar essa marca na memória da aba muda o comportamento. Se for feito,
+      usar o mesmo `createTabStore` e incluir a marca em `esquecerConversa` (`privacy-guardian`, 2ª). (dono: Joaquim)
+- [ ] (`test-engineer`, correção `2026-12-23-recusa-por-tamanho-na-caixa`, 2ª) **No caso da troca de escola, o `queryByRole('alert')` nulo no Início não prova
+      nada** (o Início não mostra a falha): abrir também `/professor/conversa` depois da troca, em `Conversa.test.tsx`. (dono: Implementador, na próxima tarefa
+      ou correção que tocar o arquivo)
+- [ ] (`frontend-reviewer`, `revisor-geral` e `test-engineer`, correção `2026-12-23-recusa-por-tamanho-na-caixa`, 1ª) **O texto devolvido e não mexido se perde ao
+      sair e voltar**, contra o "o texto fica na caixa" do RF7 (`prd.md` da chat-e-ferramentas-professor). Junto, na mesma decisão: a frase "Resuma o
+      pedido" aparece com a caixa vazia na volta; e o Início e `/conversa` dividem a marca, então com o 422 chegando no Início a caixa de `/conversa`
+      fica depois vazia com a frase, sem caso em `Home.test.tsx`. Sugerido: gravar a marca na primeira vez que ela mexe no texto. (dono: Joaquim)
 - [ ] (`test-engineer`, 1ª, 23/12/2026) **A suíte de IA em paralelo cruza jobs no banco de teste:** isolar por bancada na `fila-de-ia.fixture.ts`.
       (dono: retro da chat-e-ferramentas-professor)
 - [ ] (`test-engineer`, 2ª, 23/12/2026) **O caso com turma e conversa de outra escola confere só o corpo;** falta o status 422 (`assistente.int.test.ts`).

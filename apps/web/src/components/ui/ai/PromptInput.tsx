@@ -1,6 +1,7 @@
 import { ErrorCode, MENSAGENS_DE_ERRO, TAMANHO_MAXIMO_DA_PERGUNTA_AO_TUTOR, TAMANHO_MAXIMO_DO_PEDIDO } from '@educa/shared'
 import { ArrowUp, Square } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { formatNumber } from '../../../format'
 import { Button } from '../Button'
 import { COARSE_POINTER, useMediaQuery } from '../media-query'
 import { contagemDoPedido, dicaDoEnter, canEnviar, teclaEnvia, textoDoPedido, type PromptInputState } from './prompt-input'
@@ -209,7 +210,7 @@ export function PromptInput({ rotulo, exemplo, valor, aoMudar, aoEnviar, aoParar
           {entrada}
           {contagem !== undefined && marco !== undefined && (
             <p id={idDoContador} data-contador-do-pedido="" className={`t-apoio px-3 text-right ${acima ? 'text-erro' : 'text-apoio'}`}>
-              {contagem.caracteres} de {TAMANHO_MAXIMO_DO_PEDIDO} caracteres
+              {formatNumber(contagem.caracteres)} de {TAMANHO_MAXIMO_DO_PEDIDO} caracteres
             </p>
           )}
           {acima && (

@@ -38,6 +38,12 @@ function lugaresPorConversa<T>(mapa: TabStore<PorConversa<T>>): (chave: string) 
 /** O pedido ao Assistente de cada conversa: o que está no ar ou falhou numa nunca aparece em outra. */
 export const cicloDaConversa = lugaresPorConversa(createTabStore<PorConversa<CicloDeExecucao<PedidoDaConversa>>>())
 
+/**
+ * A `chaveEnvio` do pedido recusado por tamanho cujo texto já voltou à caixa de cada conversa (RF7): a falha continua no
+ * ciclo, e a caixa montada de novo não o recebe outra vez.
+ */
+export const recusadoJaDevolvido = lugaresPorConversa(createTabStore<PorConversa<string>>())
+
 /** O cartão de ferramenta aberto dentro da conversa (11.3): qual ferramenta, e o que ela já sabe do pedido. */
 export interface CartaoAberto {
   readonly ferramenta: Ferramenta
@@ -134,6 +140,7 @@ export function esquecerConversa(conversa: string): void {
   const envio = cicloDaConversa(conversa).read()?.chaveEnvio
   ENVIOS_DA_SESSAO.guardar(ENVIOS_DA_SESSAO.read()?.filter((chave) => chave !== envio))
   cicloDaConversa(conversa).guardar(undefined)
+  recusadoJaDevolvido(conversa).guardar(undefined)
   cartaoDaConversa(conversa).guardar(undefined)
   for (const ferramenta of FERRAMENTAS) geracaoDaFerramenta(ferramenta, conversa).guardar(undefined)
 }
