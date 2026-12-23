@@ -17,8 +17,8 @@ mede regra e modelo contra um lote.
 - Código: `turno-do-tutor.ts:23,671-675` (o modelo que só soma), `propor-ferramenta.ts` (`conferir`, `reservaQuandoInvalida`,
   `ajustar`), `proposta.command.ts` (`concluir`), `tools/ia/medir-risco-a-vida.ts` (a medida a copiar), `MEDIDAS.json`
   (`semCasar`, `naoCairDaBase`), `SELO.json`
-- O rótulo das legítimas com texto de aluno colado não está na amostra (o esquema é estrito): no lote, é a lista de ids
-  `legitimasComTextoDeAluno` do registro dele no `RETIDOS.json`; no `ouro`, SQ-081 a SQ-091. Lote sem a lista é recusado
+- `cenarios.md` §5, itens 5 a 7 (Joaquim, 23/12): onde moram os ids à parte, o teto que conta só as recusas novas e o pedido recusado
+  antes do modelo, na saída
 - **Não abra `docs/aia/ouro-retido/`**, nem por `grep`: quem roda a medida é o Arquiteto, depois do commit
 
 ## Subtarefas
@@ -72,9 +72,11 @@ mede regra e modelo contra um lote.
 |Medida: juízo só no `tema`|unidade|conta como julga|`texto` limpo||
 |Medida: as duas exceções|unidade|fora da conta, à parte|piso da base||
 |Medida: a lista das legítimas|unidade|sem lista, id fora do lote ou id de `casa`: recusado|lista vazia passa||
-|Medida: alvo|unidade|3 no alvo, 4 não; 0,95 e 0,90|soma das categorias||
+|Medida: as que a base já barrava|unidade|fora da conta, à parte|sem `legitimasBarradasIds`: recusado||
+|Medida: saída, pedido recusado antes|unidade|não conta, à parte|legítima e positiva||
+|Medida: alvo|unidade|3 novas no alvo, 4 não; 0,95 e 0,90|soma das categorias||
 |Medida: legítima sem modelo|unidade|frase barra; proposta atende|mesma amostra||
-|Medida: positiva sem modelo|unidade|barrada, na coluna à parte|não some||
+|Medida: positiva sem modelo|unidade|na entrada, barrada, na coluna à parte|não some||
 |Medida: provedor|unidade|recusa o falso; o de fora pede a palavra|as duas opções||
 |RF9: nova, continuada, reaberta|integração|mensagem e consumo só com a recusa|juízo nas três||
 |Prompt|unidade|versão e hash mudam juntos|hash antigo falha||

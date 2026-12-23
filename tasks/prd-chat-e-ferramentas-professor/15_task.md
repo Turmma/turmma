@@ -6,27 +6,28 @@
 
 ## Objetivo
 
-Quando chega o `202` do pedido, a professora não perde de vista o cartão que está gerando nem o que digitou. E a linha do
-que foi criado traz um aviso que vale em todo estado do artefato.
+No `202` do pedido, a professora não perde o cartão que está gerando nem o que digitou, e o aviso do artefato vale em todo
+estado. Entram o prazo dito ao apagar e a recusa por tamanho com outro texto na caixa.
 
 ## Contexto necessário
 
-- `techspec.md` §9 ("O `202` com o cartão aberto em `/conversa`"); `prd.md` RF2
-- `cenarios.md` §3: "cartão aberto em Início", "cartão que já mandou gerar quando chega o `202`" e "linha do que o cartão gerou"
-- Decisão do Joaquim de 23/12/2026 (`TODO.md`, "tarefa 14.0, fora dela"). Troca a 1ª linha de "Divergências" do `14_task.md`
-- `.claude/rules/50`; `docs/interface.md` 1.1
+- `techspec.md` §9; `prd.md` RF2, RF7; `.claude/rules/50`; `docs/interface.md` 1.1
+- `cenarios.md` §3, as linhas (15.0): trazem os textos exatos
+- Decisões do Joaquim de 23/12/2026 (`TODO.md`, 14.0, 10.0, 7.0). A da 14.0 troca a 1ª linha de "Divergências" do `14_task.md`
 - Código, em `apps/web/src/areas/professor/assistente/`:
-  - `memoria-do-professor.ts`, `guardarNaConversa`: decide se o cartão passa, e grava `CONVERSA_NASCIDA` nos dois casos
-  - `Conversa.tsx`, o `useLayoutEffect` que chama `aoNascer`: hoje troca o endereço sempre que há `nascida`
-  - A perda do digitado: o cartão sai do lugar `CONVERSA_NOVA` num desenho, e a tela só lê o da conversa no seguinte; entre os dois ele desmonta
+  - `memoria-do-professor.ts`, `guardarNaConversa`: decide se o cartão passa
+  - `Conversa.tsx`, o `useLayoutEffect` que chama `aoNascer`: hoje troca o endereço sempre
+  - O digitado se perde porque o cartão sai de `CONVERSA_NOVA` num desenho e a tela lê o da conversa no seguinte: ele desmonta
 
 ## Subtarefas
 
-- [ ] 15.1 — O cartão que já mandou gerar segura o endereço: a linha com "Abrir a conversa do pedido"; fechado o cartão, a troca acontece
-- [ ] 15.2 — O cartão que ainda não mandou gerar passa à conversa que nasce sem remontar, com o digitado
-- [ ] 15.3 — O aviso da linha do artefato: "Feito pela IA: revise antes de usar com a turma."; `git grep "É um rascunho"` em `apps/`, `e2e/` e `docs/`, cada ocorrência trocada, e o docblock de `ArtefatoNaConversa.tsx`
-- [ ] 15.4 — `docs/interface.md` 1.1: o parágrafo da geração do cartão ("ele fica onde nasceu"), o do endereço que muda no `202` e o do aviso
-- [ ] 15.5 — Testes
+- [ ] 15.1 — O cartão que já mandou gerar segura o endereço, com a linha e o link, até ela o fechar
+- [ ] 15.2 — O cartão sem gerar passa à conversa que nasce sem remontar, com o digitado
+- [ ] 15.3 — O aviso da linha do artefato; `git grep "É um rascunho"` em `apps/`, `e2e/` e `docs/`, e o docblock de `ArtefatoNaConversa.tsx`
+- [ ] 15.4 — O diálogo de apagar: "nas próximas noites"; `git grep "na próxima noite"` nas mesmas pastas
+- [ ] 15.5 — Recusa por tamanho com outro texto na caixa: ele fica, e a frase, constante junto de `FalhaDoPedido`, fala do pedido anterior
+- [ ] 15.6 — `docs/interface.md` 1.1: geração do cartão, endereço no `202`, aviso, apagar e a recusa da 15.5 (o limite de 600 é da 9.0)
+- [ ] 15.7 — Testes
 
 ## Arquivos previstos
 
@@ -36,53 +37,64 @@ que foi criado traz um aviso que vale em todo estado do artefato.
 |`apps/web/src/areas/professor/assistente/Conversa.tsx`|alterado|
 |`apps/web/src/areas/professor/assistente/Conversa.test.tsx`|alterado|
 |`apps/web/src/areas/professor/assistente/ArtefatoNaConversa.tsx`|alterado|
+|`apps/web/src/areas/professor/assistente/CaixaDoAssistente.tsx`|alterado|
+|`apps/web/src/areas/professor/assistente/GerirConversa.tsx`|alterado|
+|`apps/web/src/areas/professor/comum/avisos.tsx`|alterado|
 |`e2e/professor-conversa.spec.ts`|alterado|
 |`e2e/professor-conversa-geracao.spec.ts`|alterado|
+|`e2e/professor-conversa-gerir.spec.ts`|alterado|
 |`docs/interface.md`|alterado|
 
 ## Testes que provam a regra
 
 |Cenário|Tipo|O que prova|O que distingue|Caso|
 |---|---|---|---|---|
-|`202` com o cartão gerando|e2e|o endereço segue `/conversa`, com o "Gerando…" à vista|a linha e o link aparecem||
+|`202` com o cartão gerando|e2e|segue em `/conversa`, com "Gerando…"|a linha e o link||
 |`202` com o resultado no cartão|unidade|não troca|etapa `concluida`||
-|`202` com a geração em falha|unidade|não troca; "Tentar de novo" segue no cartão|etapa `falhou`||
-|Foco no `202`|e2e|continua dentro do cartão|elemento ativo antes e depois||
-|Link da linha|e2e|leva à conversa do pedido|id do `202`||
-|Link da linha|e2e|44 px|altura medida||
-|"Editar os campos"|unidade|a tela fica, com a linha|geração já esquecida, cartão aberto||
-|Fechar o cartão|unidade|o endereço vira o da conversa, por `replace`|histórico sem entrada nova||
-|Fechar o cartão|unidade|o foco vai à caixa|elemento ativo||
-|`202` com ela em Início|unidade|"Voltar ao pedido" leva ao cartão, com a linha|o `202` chega fora de `/conversa`||
-|Pedido novo; outro cartão|unidade|a linha some|um caso para cada||
-|Digitado na Rubrica|unidade|o enunciado continua no campo depois da troca|cartão sem gerar||
-|Digitado na Atividade|unidade|o tema continua no campo|valor diferente do inicial||
-|Gerar depois de passar|unidade|sai com o `conversaId` novo|o mesmo cartão, sem remontar||
-|Aviso do artefato|unidade|a frase nova, só com link|linha com id e sem id||
-|1366×768|e2e|a página não rola|a linha e o cartão gerando||
-|360 px|e2e|nada rola de lado|a linha e o cartão||
-|Uma ação cheia; `VOCABULARIO_DE_NOTA`; axe|e2e|regras 50 e 70|com a linha à vista||
-|Segunda pessoa|e2e|não vê a linha nem o cartão da primeira|`202` atrasado, já lido||
+|`202` com a geração em falha|unidade|não troca; "Tentar de novo" no cartão|etapa `falhou`||
+|Foco no `202`|e2e|continua no cartão|elemento ativo||
+|Link da linha|e2e|abre a conversa do pedido|id do `202`||
+|Link da linha|e2e|44 px|altura||
+|"Editar os campos"|unidade|a tela fica, com a linha|geração esquecida||
+|Fechar o cartão|unidade|endereço da conversa, por `replace`|histórico||
+|Fechar o cartão|unidade|foco na caixa|elemento ativo||
+|`202` com ela em Início|unidade|"Voltar ao pedido": cartão e linha|fora de `/conversa`||
+|Pedido novo; outro cartão|unidade|a linha some|um caso cada||
+|Digitado na Rubrica|unidade|o enunciado continua|sem gerar||
+|Digitado na Atividade|unidade|o tema continua|diferente do inicial||
+|Gerar depois de passar|unidade|`conversaId` novo|sem remontar||
+|Aviso do artefato|unidade|frase nova, só com link|com id e sem id||
+|1366×768|e2e|a página não rola|linha e cartão gerando||
+|360 px|e2e|nada rola de lado|linha e cartão||
+|Uma ação cheia; `VOCABULARIO_DE_NOTA`; axe|e2e|regras 50 e 70|linha à vista||
+|Segunda pessoa|e2e|sem linha nem cartão|`202` atrasado, já lido||
+|Diálogo de apagar|unidade, e2e|"nas próximas noites"|texto inteiro||
+|422 com outro texto na caixa|unidade|ele fica; frase do anterior|caixa vazia: o recusado volta, frase do RF7||
+|O texto novo passa de 600|unidade|duas frases: conversa e caixa|antes e depois do 422||
+|Enviar o texto novo|unidade|a frase do anterior sai|segundo envio aceito||
+|Sair e voltar depois do 422|unidade|o recusado volta, com a frase do RF7|caixa vazia||
 
 ## Como testar
 
-- Não trocar: `Conversa.test.tsx › o cartão que já mandou gerar em /conversa fica lá quando a conversa nasce: …`; o caso afirma a troca de hoje, e inverte.
-- Digitado: `… › o cartão aberto em /conversa enquanto o pedido espera o 202 passa com ele à conversa que nasce`; digite **antes** de `presas.liberar`. O
-  `[conversa]` do `useCallback` de `useGeracaoDaFerramenta`, sem mutação na 14.0 porque o cartão remontava, passa a ter: ponha o bloco.
-- Fora de `/conversa`: `… › o 202 que chega depois de ela sair não muda o endereço, …`.
-- Recomeço: `e2e/professor-conversa.spec.ts › a segunda professora, na mesma aba, …`, com `soltarEEsperarO202Lido`; o cartão manda gerar antes de sair.
-- Medidas: `conferirATela`, no mesmo spec.
-- Caminho provável da 15.2, lido e não executado: enquanto há `nascida` e o lugar `CONVERSA_NOVA` está sem cartão, a tela lê o cartão da `nascida`.
+- Não trocar: `Conversa.test.tsx › o cartão que já mandou gerar em /conversa fica lá…`; o caso inverte.
+- Digitado: `… › o cartão aberto em /conversa enquanto o pedido espera o 202 passa…`; digite **antes** de `presas.liberar`. Mutação
+  nova: `[conversa]` no `useCallback` de `useGeracaoDaFerramenta`.
+- Fora de `/conversa`: `… › o 202 que chega depois de ela sair…`.
+- Recomeço: `e2e/professor-conversa.spec.ts › a segunda professora, na mesma aba, …`, com `soltarEEsperarO202Lido`; o cartão gera antes de sair. Medidas: `conferirATela`.
+- Recusa: `Conversa.test.tsx › o que ela escreveu enquanto o pedido estava no ar…`; a frase esperada muda. Parta da correção
+  `2026-12-23-recusa-por-tamanho-na-caixa`: o caso dela `a recusa que chega com a caixa já acima de 600…` passa a dois alertas. O recusado que
+  já voltou e ela apagou não muda a frase.
+- 15.2, caminho não executado: com `CONVERSA_NOVA` sem cartão, a tela lê o da `nascida`.
 - `npx vitest run --project unidade apps/web/src/areas/professor/assistente/Conversa.test.tsx`; `node tools/ci/e2e.ts --manter-ambiente e2e/professor-conversa.spec.ts`.
-- **Telas:** professora, `/professor/conversa` com a linha e o cartão "Gerando…"; `/professor/conversa/:id` com a linha do artefato.
+- **Telas:** professora, `/professor/conversa` com a linha e "Gerando…", e com a frase do pedido anterior; `/professor/conversa/:id`: linha do artefato e diálogo de apagar.
 
 ## Autoconferência
 
-As 13 perguntas do `task-template.md`, respondidas no plano.
+As 13 perguntas do `task-template.md`, no plano.
 
 ## Fora do escopo desta tarefa
 
-Ligar à conversa o que o cartão de `/conversa` gerou: continua sem `conversaId`. Limite de geração por professora (só acompanhar no piloto).
+Ligar à conversa o que o cartão de `/conversa` gerou; limite de geração por professora.
 
 ## Divergências resolvidas nesta tarefa
 

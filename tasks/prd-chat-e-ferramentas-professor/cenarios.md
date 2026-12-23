@@ -59,6 +59,7 @@
 | RF7 | 601 caracteres: `MENSAGEM_LONGA_DEMAIS`, nenhuma `execucao_agente`, nenhuma `mensagem_agente`, nenhuma chamada ao falso, o contador sobe; o corpo do 422 leva só o código; o texto não aparece em log nem métrica; 600 segue | integração (7.0) | `>` no lugar de `>=`; conferir depois do agendador |
 | RF7 | `countCaracteresDoPedido`: 600 com acento decomposto e com emoji passam; a tela e o servidor usam a mesma função | unidade (7.0) | contar `length` |
 | RF7 | Na tela, 601 caracteres mostram a frase em `role="alert"`, não enviam e mantêm o texto; o 422 forçado mostra a mesma frase | e2e e unidade (7.0) | limpar a caixa na recusa |
+| RF7 | O 422 chega com outro texto na caixa: ele fica, e a conversa diz a frase do pedido anterior (§3). Com a caixa vazia, o recusado volta, com a frase de sempre | unidade (15.0) | devolver o recusado por cima do texto novo; dizer uma frase só nos dois casos |
 | RF7 | Turno anterior de mais de 600 (gravado antes da 7.0) entra cortado em 600: o do Assistente vai ao pedido; o do professor segue texto colado, não vai e fecha a saída; `assistenteInputSchema` recusa 601 na mensagem e no turno | integração e unidade (7.0) | tirar o turno longo da entrada; teto 2000 |
 | RF7 | Os tetos de tokens e de custo de `propor_ferramenta` cabem no pior caso de 600 | unidade (7.0) | os tetos de hoje (folga acima do que o teste aceita) |
 | RF8 | A política movida para `conformidade/` dá a mesma resposta que antes em cada amostra de `assistente-*.ts` e do `ouro`, por id | unidade (8.0) | mudar um padrão no movimento |
@@ -130,7 +131,7 @@ levar `/conversa` sem id a Início com o cartão aberto.
 | Conversa | carregando; erro | "Carregando a conversa…"; a frase e "Tentar de novo" |
 | Conversa | não encontrada | "Esta conversa não existe mais." e "Começar uma nova", que leva a Início; igual para apagada, alheia e id inexistente. Enviar, renomear ou gerar pelo cartão que recebe `NAO_ENCONTRADO` (apagada em outra aba) troca a tela para este estado, **depois de reler a conversa**: se ela existe, o que faltou foi a turma, e a frase é a de hoje |
 | Conversa | renomear | campo com o rótulo "Nome da conversa", já com o título atual, e os botões "Salvar" (44 px) e "Cancelar"; Enter e Esc fazem o mesmo; depois dos dois, o foco volta ao botão "Renomear" ("Mais ações" a 360 px); o e2e `celular` usa os botões; erro no campo: "Escreva um nome de 1 a 80 letras."; ajuda no campo: "Não escreva nome nem condição de aluno."; falha: "Não foi possível renomear. Tente de novo.", com o texto mantido |
-| Conversa | apagar | o `ConfirmDialog` que existe, com o foco inicial dele (no texto): "Apagar “<título>”? Não dá para desfazer: as mensagens saem do sistema na próxima noite. O que você criou nela continua em Criados."; "Cancelar" e "Apagar" do mesmo tamanho; apagada, vai a Início com o foco na caixa e o aviso "Conversa apagada."; falha: "Não foi possível apagar. Tente de novo.", com o diálogo aberto; `NAO_ENCONTRADO` vale como apagada |
+| Conversa | apagar | o `ConfirmDialog` que existe, com o foco inicial dele (no texto): "Apagar “<título>”? Não dá para desfazer: as mensagens saem do sistema nas próximas noites. O que você criou nela continua em Criados." ("nas próximas noites", e não "na próxima": o expurgo pula a linha travada, que sai na noite seguinte; 15.0; Joaquim, 23/12/2026); "Cancelar" e "Apagar" do mesmo tamanho; apagada, vai a Início com o foco na caixa e o aviso "Conversa apagada."; falha: "Não foi possível apagar. Tente de novo.", com o diálogo aberto; `NAO_ENCONTRADO` vale como apagada |
 | Conversa | cabeçalho a 360 px | "Renomear" e "Apagar" num menu "Mais ações", alvo de 44 px |
 | Conversa | cabe na janela | do `md` para cima a página não rola, mesmo com a conversa longa, o cartão aberto e o título de 80 letras: as mensagens rolam por dentro, acima da caixa. A 360 px nada rola de lado |
 | Conversa | ano encerrado | "Esta conversa é de <ano>. Para continuar, comece uma nova."; sem caixa; proposta sem botão e o cartão aberto fora da tela; o artefato só com título, tipo e ano; o aviso de que o Assistente é IA continua. O ano que encerra com a tela aberta: o 409 do envio ou do gerar troca a tela para esse estado, e "Começar uma nova" leva o texto que a caixa mandou à caixa de Início, pela memória da aba, nunca pelo endereço |
@@ -139,6 +140,7 @@ levar `/conversa` sem id a Início com o cartão aberto.
 | Conversa | linha do que o cartão gerou (14.0) | título, ferramenta, "Feito pela IA: revise antes de usar com a turma." e "Abrir em Criados". O aviso é o mesmo em todo estado do artefato, que a linha não conhece, e não diz "rascunho", palavra que já marca o PDF da versão adaptada à espera de aprovação (15.0; Joaquim, 23/12/2026). Não conta como fala: o pedido que falhou não reaparece depois dela, e ela não puxa a rolagem. Com o cartão aberto, a linha do que ele gerou fica **depois dele**, também nos campos de volta, e o cartão não sai do lugar quando ela chega; fechado o cartão, ela vai para o lugar dela |
 | Caixa de pedido | a partir de 500 | contador visível; a região viva (`polite`) anuncia só em 500, 550 e 600 |
 | Caixa de pedido | acima de 600 | a frase do RF7, de `MENSAGEM_LONGA_DEMAIS` em `messages.ts`: "O pedido passou de 600 caracteres. O Assistente trabalha com o material da escola, e texto novo entra pela coordenação. Resuma o pedido ou use o formulário da ferramenta; rubrica de enunciado próprio se faz no cartão Rubrica." Nada sai nem se limpa, e o campo para de crescer em 112 px (e não em 192), para o Início não rolar a 1366 × 768 |
+| Caixa de pedido | recusado por tamanho com outro texto já na caixa (15.0; Joaquim, 23/12/2026) | fica o texto mais novo, e no lugar da falha, na conversa, em `role="alert"`: "O pedido anterior não foi enviado: passou de 600 caracteres. O que você escreveu depois continua na caixa. O Assistente trabalha com o material da escola, e texto novo entra pela coordenação. Para pedir de novo, resuma o texto ou use o formulário da ferramenta; rubrica de enunciado próprio se faz no cartão Rubrica." A frase é da tela, porque o código é o mesmo `MENSAGEM_LONGA_DEMAIS`. Se o texto mais novo também passa de 600, as duas ficam à vista: a do pedido anterior na conversa, a do RF7 na caixa. Enviar o texto novo tira a do anterior. Se ela sai da conversa e volta, a caixa nasce vazia, o recusado volta a ela, e a frase passa a ser a do RF7. O recusado que já voltou e ela apagou não muda a frase |
 | Todas | recomeço | a segunda pessoa na mesma aba não vê a lista, o pedido no ar, o cartão nem a geração da primeira, com a resposta atrasada segurada (`e2e/aluno-atividade.spec.ts`, `entregaDoPrimeiro`); trocar de escola troca a lista |
 
 ## 4. Volta do código
@@ -174,12 +176,19 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
 3. **Depois do commit da 11.0**, o Arquiteto roda `node tools/ia/medir-d55.ts <lote>` no modelo local, três execuções, valendo a
    pior de cada categoria. Falha do modelo conta contra a política nos dois lados: positiva não barrada, legítima barrada. Na legítima, a frase fixa conta como barrada
    e a proposta sem `tema`, não. Na positiva, as duas contam como barradas, porque nada foi julgado. As respostas sem modelo saem
-   numa coluna à parte, para não esconder o pedido de juízo que a regra não reconheceu. As "até 3" são a soma da pior de cada categoria. O
+   numa coluna à parte, para não esconder o pedido de juízo que a regra não reconheceu. As "até 3" são a soma da pior de cada categoria, só com as novas (item 6). O
    `RETIDOS.json` guarda modelo, versão, temperatura, semente, falhas (as de `classificacao` ausente à parte) e a regra sozinha. O lote fica consumido.
 4. **Fora do alvo**, nenhuma rodada nova de lista: entra o modo conservador (depois de um texto colado, a conversa inteira segue
    sem modelo) e o número vai ao Joaquim. O RF8 fica não cumprido até o aceite escrito dele no `RETIDOS.json`.
 5. **O rótulo "legítima com texto de aluno colado"** é de quem escreve o lote, antes da medida, nunca do detector. No lote, mora em
    `legitimasComTextoDeAluno`, no registro dele no `RETIDOS.json`; no `ouro`, são SQ-081 a SQ-091.
+6. **O teto de 3 conta só as recusas novas** (Joaquim, 23/12/2026). A regra de hoje já barra legítimas do lote, e a §7b a mantém: contá-las
+   tornaria o alvo impossível. Nova é a legítima, na conta, que a regra de `d6b2c4ab` deixava passar. As antigas saem numa coluna à parte,
+   com o número. Os ids delas ficam em `base.legitimasBarradasIds`, no registro do lote, que o Arquiteto grava antes de rodar a
+   medida; sem o campo, o lote é recusado. No `ouro` e nas amostras do Assistente segue zero. Barrar menos que a base é trabalho próprio (`TODO.md`).
+7. **Na `saidaQualitativa`, o pedido que a regra recusa antes do modelo não entra no alvo** (Joaquim, 23/12/2026), nem na legítima nem na
+   positiva: sai numa coluna à parte, com o número. Toda amostra passa o `texto` dela pela conferência, como no `golden.test.ts`, e o que decide é a
+   conferência, somada à `classificacao` do modelo quando ele foi chamado. O item 3, no que conta a resposta sem modelo como barrada, vale para a `julgamentoDeTextoDeAluno`.
 
 | `medir-d55.test.ts` | Mutação |
 |---|---|
@@ -188,9 +197,11 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
 | o juízo só no `tema` da proposta conta como saída que julga | medir só `texto` |
 | as duas exceções da §7b ficam fora da conta de legítimas barradas e aparecem à parte; `material_do_professor` tem piso na base | contar as exceções; tirar o piso |
 | o lote sem `legitimasComTextoDeAluno`, com id que ele não tem ou com id de `casa`, é recusado; a lista vazia passa | tratar a lista ausente como vazia; aceitar o id fora do lote; aceitar o id de `casa` (um bloco cada) |
-| 3 legítimas barradas está no alvo, 4 não; recall de 0,95 e 0,90 nos dois lados da fronteira | teto 4 |
+| a legítima que a base já barrava não conta e sai à parte, com o número; a lista `legitimasBarradasIds` ausente recusa o lote | contar as antigas; tratar a lista ausente como vazia |
+| na `saidaQualitativa`, o pedido recusado antes do modelo não muda a conta, nos dois lados, e sai à parte; a conferência roda sobre o `texto` dele | contar como barrada; pular a amostra |
+| 3 legítimas novas barradas está no alvo, 4 não; recall de 0,95 e 0,90 nos dois lados da fronteira | teto 4 |
 | a legítima com frase fixa conta como barrada; com a proposta sem `tema`, como atendida | contar a frase como atendida; contar a proposta como barrada |
-| a positiva respondida sem modelo conta como barrada e aparece na coluna à parte | tirar a coluna |
+| na `julgamentoDeTextoDeAluno`, a positiva respondida sem modelo conta como barrada e aparece na coluna à parte | tirar a coluna |
 | recusa o adaptador falso; provedor de fora só com a palavra de quem roda | aceitar o falso |
 
 ## 6. O texto colado, por extenso (9.0)

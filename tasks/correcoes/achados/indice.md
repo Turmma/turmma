@@ -2341,3 +2341,10 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2026-12-23 20:21:49 | `conformidade-reviewer` | 2ª | APROVADO | `2026-12-23-recusa-por-tamanho-na-caixa` | nenhuma nova |
 | 2026-12-23 20:21:56 | `infra-guardian` | 2ª | APROVADO | `2026-12-23-recusa-por-tamanho-na-caixa` | nenhuma nova. As da 1ª rodada estão no TODO.md com dono ou têm o destino no documento da correção. |
 | 2026-12-23 20:23:11 | `revisor-geral` | 2ª | APROVADO | `2026-12-23-recusa-por-tamanho-na-caixa` | da 1ª rodada: |
+| 2026-12-23 14:36:12 | `conformidade-reviewer` | 1ª | APROVADO | `2026-12-23-nome-nfc-nfd-na-eliminacao` | 2, abaixo |
+| 2026-12-23 14:36:20 | `revisor-geral` | 1ª | APROVADO | `2026-12-23-nome-nfc-nfd-na-eliminacao` | Homônimo e troca ainda divergem no espaço interno. Isso é anterior a esta correção. |
+| 2026-12-23 14:36:31 | `privacy-guardian` | 1ª | APROVADO | `2026-12-23-nome-nfc-nfd-na-eliminacao` | Abrir `/corrigir` próprio, com prioridade: um nome comum pode travar a eliminação. |
+| 2026-12-23 14:37:39 | `test-engineer` | 1ª | APROVADO | `2026-12-23-nome-nfc-nfd-na-eliminacao` | Caso instável, anterior à correção (`eliminar-titular.int.test.ts:1136` e `1163`). |
+| 2026-12-23 14:38:52 | `infra-guardian` | 1ª | APROVADO | `2026-12-23-nome-nfc-nfd-na-eliminacao` | tasks/correcoes/2026-12-23-nome-nfc-nfd-na-eliminacao.md, seção "Correção", item "Custo medido": o texto diz 12 a 13 ms na busca e 20 a 22 ms na troca, iguais… |
+| 2026-12-23 15:11:30 | `revisor-geral` | 2ª | APROVADO | `2026-12-23-nome-nfc-nfd-na-eliminacao` | 2, abaixo |
+| 2026-12-23 15:11:46 | `test-engineer` | 2ª | APROVADO | `2026-12-23-nome-nfc-nfd-na-eliminacao` | da 1ª rodada |

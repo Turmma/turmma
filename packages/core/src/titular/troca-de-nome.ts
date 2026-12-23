@@ -13,7 +13,9 @@ export const FAIXA_DA_TROCA_DE_NOME = 1000
 
 /**
  * O teto de texto de cada faixa, além do de linhas: o custo do regex cresce com os bytes, e o worker roda com `statement_timeout` de
- * 2 s (regra 80, item 3). 1.000 linhas de 12 KB levaram 580 ms e 1.000 de 50 KB passaram de 2 s. A faixa sempre leva ao menos uma linha.
+ * 2 s (regra 80, item 3). Só com as duas caixas, antes do NFD, 1.000 linhas de 12 KB levaram 580 ms e 1.000 de 50 KB passaram de 2 s.
+ * Com o padrão de hoje (NFC e NFD), um `update` em `jsonb` de cerca de 4 MB levou de 0,5 s (o nome uma vez por linha) a 1,56 s (90
+ * vezes por linha), numa máquina sob carga. A faixa sempre leva ao menos uma linha.
  */
 export const ORCAMENTO_DA_FAIXA_EM_BYTES = 4 * 1024 * 1024
 
@@ -82,30 +84,39 @@ const registro = new AuditoriaRecorder()
 const ESPECIAIS_DO_REGEX = new Set([...'\\^$.|?*+()[]{}'])
 const AUDITADAS: ReadonlySet<string> = new Set(TABELAS_AUDITADAS_NA_TROCA_DE_NOME)
 
+/** O que é parte de uma palavra: letra, número, `_` e o acento à parte do NFD (U+0300 a U+036F), que o `[[:alnum:]]` não inclui. */
+const DA_PALAVRA = '[[:alnum:]_\u0300-\u036f]'
 /** Fronteira de palavra antes do nome. No JSON, também depois de um escape (`\n`, `\t`): a `n` do `\n` não é letra da palavra. */
-const ANTES_DO_NOME_EM_TEXTO = '(?<![[:alnum:]_])'
-const ANTES_DO_NOME_EM_JSON = '(?:(?<![[:alnum:]_])|(?<=\\\\[nrtbf]))'
-const DEPOIS_DO_NOME_EM_TEXTO = '(?![[:alnum:]_])'
+const ANTES_DO_NOME_EM_TEXTO = `(?<!${DA_PALAVRA})`
+const ANTES_DO_NOME_EM_JSON = `(?:(?<!${DA_PALAVRA})|(?<=\\\\[nrtbf]))`
+const DEPOIS_DO_NOME_EM_TEXTO = `(?!${DA_PALAVRA})`
 /** Em JSON, o nome que é o fim de uma **chave** (`"tipo":`) não é trocado: a chave faz parte do formato, e o check do tipo a exige. */
-const DEPOIS_DO_NOME_EM_JSON = '(?![[:alnum:]_])(?!"[[:space:]]*:)'
+const DEPOIS_DO_NOME_EM_JSON = `(?!${DA_PALAVRA})(?!"[[:space:]]*:)`
 
 /**
  * A expressão regular do nome para o Postgres (`regexp_replace` e `~`, sem a flag `i`): **sem caixa** montada letra a
- * letra (`[aA]`, `[éÉ]`), e não pela flag, para não depender da configuração de caractere do banco; com **fronteira de
- * palavra** (`Ana Souza` dentro de `Mariana Souza` não casa); espaços do nome casam qualquer espaço, seguido ou não de
- * outro. No `jsonb` o nome é escapado **para JSON antes de virar regex** (`"`, `\`, controle), porque é o `::text` do
+ * letra, e não pela flag, para não depender da configuração de caractere do banco; com **fronteira de palavra**
+ * (`Ana Souza` dentro de `Mariana Souza` não casa); espaços do nome casam qualquer espaço, seguido ou não de outro; e **nas
+ * duas formas do acento**, qualquer que seja a do cadastro e a do texto, sem reescrever o resto dele: a letra sem acento vira
+ * uma classe (`[aA]`), e a com acento, uma alternação (`(?:é|É|…)`) das duas caixas com o acento na letra (NFC) e à parte
+ * (NFD). A letra com dois acentos, que o português não tem, só casa inteira (NFC) ou toda separada (NFD). No `jsonb` o nome é
+ * escapado **para JSON antes de virar regex** (`"`, `\`, controle), porque é o `::text` do
  * `jsonb` que se procura, e o apóstrofo e o acento saem como estão. Todo metacaractere de regex do nome é escapado.
  */
 export function padraoDoNome(nome: string, tipo: 'jsonb' | 'text'): string {
-  const alvo = (tipo === 'jsonb' ? JSON.stringify(nome.trim()).slice(1, -1) : nome.trim()).replace(/\s+/gu, ' ')
+  const composto = nome.trim().normalize('NFC')
+  const alvo = (tipo === 'jsonb' ? JSON.stringify(composto).slice(1, -1) : composto).replace(/\s+/gu, ' ')
   let corpo = ''
   for (const letra of alvo) {
     if (letra === ' ') {
       corpo += '[[:space:]]+'
       continue
     }
-    const variantes = new Set([letra, letra.toLowerCase(), letra.toUpperCase()].filter((variante) => [...variante].length === 1))
-    if (variantes.size > 1) corpo += `[${[...variantes].join('')}]`
+    const caixas = [letra, letra.toLowerCase(), letra.toUpperCase()].filter((caixa) => [...caixa].length === 1)
+    const formas = [...new Set(caixas.flatMap((caixa) => [caixa, caixa.normalize('NFD')]))]
+    // A forma com o acento à parte tem mais de um ponto de código, e não cabe numa classe `[...]`.
+    if (formas.some((forma) => [...forma].length > 1)) corpo += `(?:${formas.join('|')})`
+    else if (formas.length > 1) corpo += `[${formas.join('')}]`
     else corpo += ESPECIAIS_DO_REGEX.has(letra) ? `\\${letra}` : letra
   }
   return tipo === 'jsonb' ? `${ANTES_DO_NOME_EM_JSON}${corpo}${DEPOIS_DO_NOME_EM_JSON}` : `${ANTES_DO_NOME_EM_TEXTO}${corpo}${DEPOIS_DO_NOME_EM_TEXTO}`

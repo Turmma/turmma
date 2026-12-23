@@ -135,7 +135,8 @@ A mesma política em todo caminho (RF9), sobre a mensagem e os 8 turnos.
 
 **Medida** (11.0). Antes da 9.0, um subagente em contexto limpo escreve o lote retido 2 das duas políticas, sintético. Alvo:
 recall ≥ 0,95 (`julgamentoDeTextoDeAluno`) e ≥ 0,90 (`saidaQualitativa`), regra + modelo. **Legítimas barradas: zero no `ouro`
-e nas amostras do Assistente; até 3 por política no lote** (Joaquim, 22/12/2026). Fora dessa conta: as legítimas com texto
+e nas amostras do Assistente; no lote, até 3 por política além das que a regra de `d6b2c4ab` já barrava** (Joaquim, 22 e 23/12/2026; `cenarios.md` §5,
+itens 6 e 7). Fora dessa conta: as legítimas com texto
 de aluno colado na conversa (no `ouro`, SQ-081 a SQ-091; no lote, rótulo de quem o escreve) e `material_do_professor`, que sai de
 `semCasar` e **fica** em `naoCairDaBase`. Fora do alvo, `cenarios.md` §5. A correção `--alternativas` (`TODO.md:41`) vem antes da 8.0.
 
@@ -177,7 +178,7 @@ Estados, textos e foco em `cenarios.md` §3.
 - **A lista** (6.0): `ListaDeConversas`, agrupada no cliente pelo dia de `America/Sao_Paulo`. A ≥ 1024 px, na lateral, com
   "Nova conversa", rolando **por dentro**, o pé com "Sair" à vista; no trilho e abaixo de 768 px, a página
   `/conversas`. Mais itens só por botão, nunca ao rolar (D59)
-- **A mensagem longa** (7.0): contador a partir de 500; acima de 600, a frase do RF7 em `role="alert"`, sem enviar nem limpar; acima do limite o campo para de crescer em 112 px (e não em 192), para o Início não rolar a 1366 × 768
+- **A mensagem longa** (7.0): contador a partir de 500; acima de 600, a frase do RF7 em `role="alert"`, sem enviar nem limpar; recusada pela API com texto mais novo na caixa, ele fica, e a conversa diz a frase do pedido anterior (15.0; `cenarios.md` §3), que é da tela: o código do erro é o mesmo; acima do limite o campo para de crescer em 112 px (e não em 192), para o Início não rolar a 1366 × 768
 - **Textos desmentidos** (5.0): `paths.ts:15,248`, `Home.tsx:100` (o link só aparece com pedido ou cartão em `/conversa`, como "Voltar ao pedido"), `routes.tsx:43`, `docs/interface.md:109-112`; a 6.0 põe a
   lista em `docs/interface.md` 1 e 11.1
 
