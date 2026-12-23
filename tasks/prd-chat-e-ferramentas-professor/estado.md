@@ -1,7 +1,7 @@
 # Estado da execução — chat-e-ferramentas-professor
 
 ## Agora
-- **Espero:** linha 2, o `RELATÓRIO` do `Implementador 2` com a 3.0 (1ª tentativa, porte grande, desde 22/12 ~21:50); linha 3, o do `Implementador 3` com a 5.0 (1ª tentativa, porte grande, desde 22/12 ~21:50).
+- **Espero:** linha 2, a 3.0 parada em DIVERGÊNCIA (desenho, techspec §5 itens 3 e 4: deadlock do `for share` em concluir) desde ~22:05; espero o `RELATÓRIO` do `Arquiteto` (triagem, no checkout da linha 2) para mandar o `PEDIDO de retomada` ao `Implementador 2`; linha 3, o do `Implementador 3` com a 5.0 (1ª tentativa, porte grande, desde 22/12 ~21:50).
 - **Devo ainda:** a 9.0, o lote retido 2 do `Arquiteto` (pedir quando a 7.0 começar). Segue sem corte em duas specs (Joaquim, 11:16).
 - **Base:** `spec/chat-e-ferramentas-professor` em `9d629ac8` (12.0 encontrada, `d6f436b8`; esteira verde em `5a8f783`, 51206507577, com a base fixa resolvida)
 
