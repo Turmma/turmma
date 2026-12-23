@@ -11,8 +11,10 @@ export const AREA_BASE_PATH: Readonly<Record<PapelDeUsuario, string>> = { coorde
 export const PROFESSOR_ROUTES = {
   /** "Início" (era "Nova conversa"), a Home: a caixa de pedido do Assistente de ensino. É onde o professor abre (A2; D73; `docs/interface.md` 11.2). */
   novaConversa: '/nova-conversa',
-  /** A conversa da professora com o Assistente: a mais recente das dela, até a lista chegar (A2; 11.3). */
+  /** A conversa que ainda não nasceu: o cartão aberto em Início e o pedido que saiu de lá, até o `202` dar o endereço dela (chat-e-ferramentas-professor, 5.0). */
   conversa: '/conversa',
+  /** Uma conversa da professora com o Assistente, cada uma no endereço dela. */
+  conversaAberta: '/conversa/:conversaId',
   /** O catálogo de ferramentas, nas categorias da D74, e o que já foi gerado. */
   ferramentas: '/ferramentas',
   /** O formulário de uma ferramenta: o mesmo motor do cartão da conversa (D18). */
@@ -54,6 +56,11 @@ export function caminhoDaTurmaDoProfessor(turmaId: string): string {
 /** O endereço do formulário de uma ferramenta, **relativo à área**. */
 export function caminhoDaFerramentaDoProfessor(ferramenta: string): string {
   return PROFESSOR_ROUTES.ferramenta.replace(':ferramenta', encodeURIComponent(ferramenta))
+}
+
+/** O endereço de uma conversa da professora, **relativo à área**: leva só o id dela, nunca o título (regra 50, item 7). */
+export function caminhoDaConversaDoProfessor(conversaId: string): string {
+  return PROFESSOR_ROUTES.conversaAberta.replace(':conversaId', encodeURIComponent(conversaId))
 }
 
 /** O nome do parâmetro que leva a atividade de origem ao formulário da Adaptação: o id do artefato, e nada sobre aluno. */
@@ -245,7 +252,7 @@ export const ROUTES = {
   escolherEscola: '/escolher-escola',
   /** "Início" do professor, pela raiz: é onde ele abre (A2), e o endereço que a navegação usa. */
   novaConversa: `${AREA_BASE_PATH.professor}${PROFESSOR_ROUTES.novaConversa}`,
-  /** A conversa com o Assistente, pela raiz: dentro dela, "Início" continua selecionado na lateral. */
+  /** A conversa com o Assistente, pela raiz: nela e nas abaixo dela, "Início" continua selecionado na lateral. */
   conversa: `${AREA_BASE_PATH.professor}${PROFESSOR_ROUTES.conversa}`,
   /** "Ferramentas" do professor, pela raiz. */
   ferramentas: `${AREA_BASE_PATH.professor}${PROFESSOR_ROUTES.ferramentas}`,

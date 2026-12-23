@@ -1,16 +1,17 @@
 import { ErrorCode, NOME_DA_FERRAMENTA, type MensagemDoAgente } from '@educa/shared'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { LayoutGrid, MessageCircle } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation } from 'wouter'
 import { conversaDoAssistenteQueryOptions, mensagensEmOrdem } from './api/assistente'
-import { emCurso } from '../../../api/ciclo-de-execucao'
+import { codigoDoErro, emCurso } from '../../../api/ciclo-de-execucao'
 import { useExecutionLifecycle } from '../../../api/execucoes'
 import { useTabStore } from '../../../api/tab-store'
 import { timeQueryOptions, funcaoSuspensa } from './api/time'
 import { titulosDosMateriaisQueryOptions } from '../artefatos/api/titulos-dos-materiais'
+import { useTopoDoMiolo } from '../artefatos/miolo-do-documento'
 import { meusVinculosQueryOptions } from '../comum/api/vinculos'
-import { PROFESSOR_ROUTES } from '../../../paths'
+import { caminhoDaConversaDoProfessor, PROFESSOR_ROUTES } from '../../../paths'
 import { StickyFooter } from '../../../components/ui/StickyFooter'
 import { Button } from '../../../components/ui/Button'
 import { LoadingState, ErrorState, EmptyState } from '../../../components/states/index'
@@ -24,7 +25,7 @@ import { CaixaDoAssistente } from './CaixaDoAssistente'
 import { CartaoDeFerramenta } from '../ferramentas/CartaoDeFerramenta'
 import { cartaoDaProposta, itensDaConversa, marcaDoFim, mensagensNaTela, pedidoDeSoConversar, pendenteNaConversa, propostaQuePergunta } from './conversa'
 import { ferramentaDoCatalogo } from '../ferramentas/ferramentas'
-import { openCartaoNaConversa, CARTAO_DA_CONVERSA, CICLO_DA_CONVERSA, CONVERSA_ACEITA, CICLO_DA_FERRAMENTA, CONTEXTO_ESCOLHIDO, sendPedidoDaConversa, ESCOLHAS_DAS_PROPOSTAS, type EscolhaDaProposta, type PedidoDaConversa } from './memoria-do-professor'
+import { openCartaoNaConversa, cartaoDaConversa, cicloDaConversa, CICLO_DA_FERRAMENTA, CONTEXTO_ESCOLHIDO, CONVERSA_NASCIDA, CONVERSA_NOVA, FOCAR_A_CAIXA, sendPedidoDaConversa, ESCOLHAS_DAS_PROPOSTAS, type EscolhaDaProposta, type PedidoDaConversa } from './memoria-do-professor'
 import { turmaEscolhida, turmasDaProfessora } from '../comum/turmas-da-professora'
 
 /** As duas respostas à pergunta da D18, **do mesmo peso**: nenhuma é a "certa" (D59), e a peça `ChoicePrompt` as desenha iguais. */
@@ -43,11 +44,11 @@ function opcoesDaProposta(mensagem: Extract<MensagemDoAgente, { tipo: 'proposta_
  * Sem material da série o chat para (RF8), e o cartão Rubrica não pede material: abaixo da recusa, a tela aponta o cartão,
  * que abre como a pergunta da D18 abre, só com a turma e a disciplina **do pedido recusado**.
  */
-function AtalhoDaRubrica({ pedido: { turmaId, disciplinaId } }: { readonly pedido: PedidoDaConversa }) {
+function AtalhoDaRubrica({ conversa, pedido: { turmaId, disciplinaId } }: { readonly conversa: string; readonly pedido: PedidoDaConversa }) {
   return (
     <div className="flex min-w-0 flex-col items-start gap-2">
       <p className="break-words">A rubrica não depende do material.</p>
-      <Button variante="secundario" onClick={() => openCartaoNaConversa(cartaoDaProposta({ ferramenta: 'rubrica', parametros: { turmaId, disciplinaId } }))}>
+      <Button variante="secundario" onClick={() => openCartaoNaConversa(conversa, cartaoDaProposta({ ferramenta: 'rubrica', parametros: { turmaId, disciplinaId } }))}>
         Abrir a rubrica
       </Button>
     </div>
@@ -55,8 +56,11 @@ function AtalhoDaRubrica({ pedido: { turmaId, disciplinaId } }: { readonly pedid
 }
 
 /**
- * A conversa da professora com o Assistente de ensino (`docs/interface.md` 11.3): a mais recente das dela (regra 70, item
- * 8), e o que ela escreve daqui continua nela. Quem escreve fica à direita, em bolha; a IA não tem bolha e **sempre assina**, com o selo "IA".
+ * Uma conversa da professora com o Assistente de ensino (`docs/interface.md` 11.3), cada uma no endereço dela (regra 70,
+ * item 8: só dela). Quem escreve fica à direita, em bolha; a IA não tem bolha e **sempre assina**, com o selo "IA".
+ *
+ * `/conversa`, sem id, é a que ainda não nasceu: tem o cartão aberto no Início ou o pedido que saiu de lá, e com o `202`
+ * o endereço vira o dela, sem entrada nova no histórico. Sem pedido nem cartão, vai ao Início.
  *
  * As etapas de um pedido, na ordem: o pedido aparece na hora; o "pensando", em texto; a resposta, com os chips de página
  * e as fontes; ou a **pergunta da D18**, com as duas opções do mesmo peso, e, com o sim, o **cartão da ferramenta** — o
@@ -65,35 +69,49 @@ function AtalhoDaRubrica({ pedido: { turmaId, disciplinaId } }: { readonly pedid
  * escola vira aviso que explica.
  *
  * A conversa é da API e mora no cache de consultas, que toda troca de sessão esvazia: nada dela vai a `localStorage`. O
- * que ainda não chegou à API (o pedido no ar, o cartão aberto) mora na memória da aba (`memoria-do-professor.ts`).
+ * que ainda não chegou à API (o pedido no ar, o cartão aberto) mora na memória da aba, por conversa (`memoria-do-professor.ts`).
  */
-export default function Conversa() {
+export default function Conversa({ conversaId }: { readonly conversaId?: string | undefined }) {
   usePageTitle('Conversa com o Assistente')
   const [, navegar] = useLocation()
-  const conversa = useInfiniteQuery(conversaDoAssistenteQueryOptions)
+  // A conversa que nasce nesta tela troca de endereço sem virar outra tela: o foco e o que está na caixa ficam. Qualquer
+  // outra troca de conversa é outra tela, sem o texto nem o formulário da anterior.
+  const [nascidaAqui, definirNascidaAqui] = useState<string>()
+  // Sem id nos dois lados (`/conversa`, e nada nasceu aqui) também é a tela da que não nasceu.
+  const tela = conversaId === nascidaAqui ? CONVERSA_NOVA : conversaId
+  // Chamada de dentro de um `useLayoutEffect`: o estado e o endereço mudam no mesmo desenho.
+  const aoNascer = useCallback(
+    (id: string) => {
+      definirNascidaAqui(id)
+      navegar(caminhoDaConversaDoProfessor(id), { replace: true })
+    },
+    [navegar],
+  )
+  return <TelaDaConversa key={tela} conversaId={conversaId} aoNascer={aoNascer} />
+}
+
+function TelaDaConversa({ conversaId, aoNascer }: { readonly conversaId: string | undefined; readonly aoNascer: (conversaId: string) => void }) {
+  const [, navegar] = useLocation()
+  const chave = conversaId ?? CONVERSA_NOVA
+  const conversa = useInfiniteQuery({ ...conversaDoAssistenteQueryOptions(chave), enabled: conversaId !== undefined })
   const vinculos = useInfiniteQuery(meusVinculosQueryOptions)
   const time = useQuery(timeQueryOptions)
   const materiais = useQuery(titulosDosMateriaisQueryOptions)
   const contexto = useTabStore(CONTEXTO_ESCOLHIDO)
-  const cartao = useTabStore(CARTAO_DA_CONVERSA)
+  const cartao = useTabStore(cartaoDaConversa(chave))
   const escolhas = useTabStore(ESCOLHAS_DAS_PROPOSTAS) ?? {}
-  const aceita = useTabStore(CONVERSA_ACEITA)
-  const { ciclo, demorando, start: iniciar, repetir } = useExecutionLifecycle(CICLO_DA_CONVERSA, sendPedidoDaConversa)
+  const nascida = useTabStore(CONVERSA_NASCIDA)
+  const { ciclo, demorando, start: iniciar, repetir } = useExecutionLifecycle(cicloDaConversa(chave), sendPedidoDaConversa)
   const fim = useRef<HTMLDivElement>(null)
+  // Do `md` para cima a página não rola: a tela cabe na janela, e as mensagens rolam por dentro, com a caixa embaixo.
+  const miolo = useTopoDoMiolo<HTMLDivElement>()
   // A geração do cartão aberto, só para saber se ele ainda ocupa a tela: quem a conduz é o próprio cartão.
   const geracaoDoCartao = useTabStore(CICLO_DA_FERRAMENTA[cartao?.ferramenta ?? 'atividade_objetiva'])
   // Com o cartão no formulário ou gerando, a ação da tela é a dele ("Gerar"): a caixa espera, e "Cancelar" a devolve.
   // Com o resultado pronto, a conversa segue: o pedido seguinte fecha o cartão.
   const cartaoOcupaATela = cartao !== undefined && geracaoDoCartao?.etapa !== 'concluida'
 
-  // A conversa do pedido do ciclo: a do `202` dele; antes dele, a que o pedido indicou (o do Início não indica nenhuma).
-  const conversaDoCiclo = aceita !== undefined && aceita.chaveEnvio === ciclo?.chaveEnvio ? aceita.conversaId : ciclo?.pedido.conversaId
-  const conversaLidaNaApi = conversa.data?.pages[0]?.conversaId
-  const todas = conversa.data === undefined ? [] : mensagensEmOrdem(conversa.data.pages)
-  // O pedido que ainda falta na leitura é de outra conversa: a anterior não aparece com ele colado no fim, nem oferece as
-  // mensagens anteriores dela.
-  const outraConversa = pendenteNaConversa(todas, ciclo) !== undefined && conversaDoCiclo !== conversaLidaNaApi
-  const lidas = outraConversa ? [] : todas
+  const lidas = conversa.data === undefined ? [] : mensagensEmOrdem(conversa.data.pages)
   const pendente = pendenteNaConversa(lidas, ciclo)
   const mensagens = mensagensNaTela(lidas, pendente)
   const perguntando = propostaQuePergunta(mensagens, escolhas, ciclo)
@@ -102,15 +120,41 @@ export default function Conversa() {
   const suspensa = funcaoSuspensa(time.data, 'conversa_e_ferramentas')
   const titulos = materiais.data ?? {}
 
-  // O pedido daqui continua a conversa à vista: enquanto o do ciclo não foi relido, a dele; depois, a da leitura. O Início
-  // não passa por aqui: lá o pedido abre uma conversa nova.
-  const conversaAVista = pendente !== undefined ? conversaDoCiclo : conversaLidaNaApi
-  const startNestaConversa = (pedido: PedidoDaConversa) => iniciar(conversaAVista === undefined ? pedido : { ...pedido, conversaId: conversaAVista })
+  // Alheia, apagada e inexistente respondem o mesmo código, e a tela é uma só (regra 10, item 6).
+  const naoExiste = codigoDoErro(conversa.error) === ErrorCode.NAO_ENCONTRADO
+  // O envio recusado com o mesmo código pode ser a conversa ou a turma: a conversa é lida de novo antes de a tela mudar.
+  const recusadoSemAchar = ciclo?.etapa === 'falhou' && ciclo.erro === ErrorCode.NAO_ENCONTRADO
+  const reler = conversa.refetch
+  useEffect(() => {
+    if (conversaId !== undefined && recusadoSemAchar) void reler()
+  }, [conversaId, recusadoSemAchar, reler])
+
+  // A conversa do endereço vai em todo pedido daqui, lida ou não: a caixa nunca abre outra em silêncio. O Início não passa
+  // por aqui: lá o pedido abre uma conversa nova.
+  const startNestaConversa = (pedido: PedidoDaConversa) => iniciar(conversaId === undefined ? pedido : { ...pedido, conversaId })
   // A execução que falhou já pôs o pedido numa conversa: a repetição, com chave nova, continua nela em vez de abrir outra
   // com a mesma pergunta. O envio que não foi aceito repete como estava, com a mesma chave.
   const retryDoPedido = () => {
     if (ciclo?.etapa === 'falhou' && ciclo.execucaoId !== undefined) startNestaConversa(ciclo.pedido)
     else repetir()
+  }
+
+  // `/conversa` só existe com um pedido ou um cartão. Antes de desenhar, para o pedido que nasceu não piscar.
+  const semMotivo = ciclo === undefined && cartao === undefined
+  useLayoutEffect(() => {
+    if (conversaId !== undefined) return
+    if (nascida !== undefined) {
+      CONVERSA_NASCIDA.guardar(undefined)
+      aoNascer(nascida)
+    } else if (semMotivo) {
+      FOCAR_A_CAIXA.guardar(true)
+      navegar(PROFESSOR_ROUTES.novaConversa, { replace: true })
+    }
+  }, [conversaId, nascida, semMotivo, aoNascer, navegar])
+
+  function comecarNova(): void {
+    FOCAR_A_CAIXA.guardar(true)
+    navegar(PROFESSOR_ROUTES.novaConversa)
   }
   const itens = itensDaConversa(lidas, pendente)
   // O que acabou de entrar fica à vista: o pedido e a resposta. Sem animação: a tela só vai até o fim. As mensagens
@@ -124,24 +168,26 @@ export default function Conversa() {
   // O foco acompanha o que a professora acabou de fazer (regra 50, item 11). O botão que ela acionou sumiu — o enviar da
   // Home, a opção da pergunta, o "Cancelar" do cartão —, e sem isto o foco cairia no `body`:
   // - o cartão que abre recebe o foco; o que fecha o devolve à caixa de pedido;
-  // - quem chega da Home com o pedido no ar continua na caixa, pronta para o pedido seguinte.
+  // - quem chega da Home com o pedido no ar, ou volta ao que falhou, continua na caixa, pronta para o pedido seguinte.
   const secaoDoCartao = useRef<HTMLElement>(null)
   const barra = useRef<HTMLDivElement>(null)
   const cartaoAnterior = useRef<string | undefined>(undefined)
-  const chegouComPedido = useRef(emCurso(ciclo))
-  const conversaLida = conversa.data !== undefined
+  // Também o que falhou, sem cartão: quem volta a ele por "Voltar ao pedido" continua na caixa, e não no `body`.
+  const chegouComPedido = useRef(emCurso(ciclo) || (ciclo?.etapa === 'falhou' && cartao === undefined))
+  // Há o que mostrar: a conversa foi lida, ou é a que ainda não nasceu, ou tem um pedido daqui esperando a leitura.
+  const mostraLista = conversaId === undefined || conversa.data !== undefined || pendente !== undefined
   const temCaixa = turma !== undefined
   // O cartão que abre é mostrado pelo começo: ele é mais alto que a janela, e pelo fim ficariam de fora o nome, os avisos e
   // os primeiros campos. Vem depois da rolagem das mensagens, e vence quando as duas acontecem juntas.
   useEffect(() => {
     secaoDoCartao.current?.scrollIntoView({ block: 'start' })
-  }, [ferramentaDoCartao, conversaLida])
+  }, [ferramentaDoCartao, mostraLista])
   useEffect(() => {
-    if (!conversaLida) return
+    if (!mostraLista) return
     if (ferramentaDoCartao !== undefined) secaoDoCartao.current?.focus({ preventScroll: true })
     else if (cartaoAnterior.current !== undefined) barra.current?.querySelector('textarea')?.focus()
     cartaoAnterior.current = ferramentaDoCartao
-  }, [ferramentaDoCartao, conversaLida])
+  }, [ferramentaDoCartao, mostraLista])
   useEffect(() => {
     if (!temCaixa || !chegouComPedido.current) return
     chegouComPedido.current = false
@@ -156,85 +202,108 @@ export default function Conversa() {
     ESCOLHAS_DAS_PROPOSTAS.guardar({ ...escolhas, [mensagem.id]: escolha })
     if (escolha !== 'ferramenta') return
     // O cartão abre com o que o Assistente entendeu do pedido; a professora ajusta antes de gerar.
-    openCartaoNaConversa(cartaoDaProposta(mensagem.proposta))
+    openCartaoNaConversa(chave, cartaoDaProposta(mensagem.proposta))
   }
 
-  const semNada = conversa.data !== undefined && mensagens.length === 0 && pendente === undefined && cartao === undefined
+  // A tela troca por baixo de quem estava na caixa: o foco vai para a ação que sobrou (regra 50, item 11).
+  const telaQueNaoExiste = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (naoExiste) telaQueNaoExiste.current?.querySelector('button')?.focus()
+  }, [naoExiste])
+
+  if (naoExiste)
+    return (
+      <Page titulo="Conversa com o Assistente de ensino" largura="conversa" tituloSoParaLeitor>
+        <div ref={telaQueNaoExiste}>
+          <EmptyState titulo="Esta conversa não existe mais." descricao="Para continuar com o Assistente, comece uma conversa nova." acao={{ rotulo: 'Começar uma nova', aoAcionar: comecarNova }} />
+        </div>
+      </Page>
+    )
+
+  const titulo = conversa.data?.pages[0]?.conversa.titulo
 
   return (
-    <Page titulo="Conversa com o Assistente de ensino" largura="conversa" tituloSoParaLeitor>
-      {conversa.isPending && <LoadingState rotulo="Carregando a conversa…" />}
-      {conversa.isError && conversa.data === undefined && <ErrorState erro={conversa.error} tentando={conversa.isFetching} aoTentarDeNovo={() => void conversa.refetch({ cancelRefetch: false })} />}
-      {semNada && <EmptyState titulo="Nenhuma conversa ainda" descricao="Escreva um pedido na caixa abaixo: uma atividade, um plano de aula, uma dúvida sobre o material da turma. O Assistente responde com a página de onde tirou." />}
+    <Page titulo={titulo ?? 'Conversa com o Assistente de ensino'} largura="conversa" tituloSoParaLeitor={titulo === undefined}>
+      <div ref={miolo} className="flex min-w-0 flex-col gap-4 md:-mb-8 md:max-h-[calc(100dvh-var(--topo-do-painel,12rem))]">
+        {/* O que rola: alcançável pelo teclado (WCAG 2.1.1). O `p-1` é o espaço do contorno de foco, que a rolagem cortaria. */}
+        <div role="group" aria-label="Mensagens da conversa" tabIndex={0} className="-m-1 flex min-w-0 flex-col gap-4 p-1 md:relative md:min-h-24 md:overflow-y-auto">
+          {conversaId !== undefined && conversa.isPending && pendente === undefined && <LoadingState rotulo="Carregando a conversa…" />}
+          {conversa.isError && conversa.data === undefined && <ErrorState erro={conversa.error} tentando={conversa.isFetching} aoTentarDeNovo={() => void conversa.refetch({ cancelRefetch: false })} />}
 
-      {conversa.hasNextPage && !outraConversa && (
-        <Button variante="secundario" onClick={() => void conversa.fetchNextPage()} disabled={conversa.isFetchingNextPage} className="self-center">
-          {conversa.isFetchingNextPage ? 'Carregando…' : 'Ver mensagens anteriores'}
-        </Button>
-      )}
-
-      {!semNada && conversa.data !== undefined && (
-        <ListaDeMensagens rotulo="Conversa com o Assistente de ensino" ocupada={pendente?.pensando === true}>
-          {itens.map((item) => {
-            // O pedido que ainda não voltou da API: no lugar dele, antes da resposta.
-            if (item.tipo === 'pedido') return <UserMessage key="pedido-no-ar">{item.texto}</UserMessage>
-            const { mensagem } = item
-            if (mensagem.autor === 'usuario') return <UserMessage key={mensagem.id}>{mensagem.texto}</UserMessage>
-            if (mensagem.tipo === 'texto')
-              return (
-                <AIMessage key={mensagem.id} agente="assistente_de_ensino">
-                  <AIText texto={mensagem.texto} citacoes={mensagem.citacoes} materiais={titulos} />
-                </AIMessage>
-              )
-            const escolhida = escolhas[mensagem.id]
-            const aberta = perguntando === mensagem.id
-            return (
-              <AIMessage key={mensagem.id} agente="assistente_de_ensino">
-                {aberta ? (
-                  <ChoicePrompt pergunta={mensagem.texto} opcoes={opcoesDaProposta(mensagem)} aoEscolher={(escolha) => aoEscolher(mensagem, escolha)} desligada={suspensa} />
-                ) : (
-                  <div className="flex min-w-0 flex-col items-start gap-2">
-                    <AIText texto={mensagem.texto} citacoes={[]} materiais={titulos} />
-                    {escolhida !== undefined && <ChoicePrompt pergunta={mensagem.texto} opcoes={opcoesDaProposta(mensagem)} escolhida={escolhida} aoEscolher={() => undefined} />}
-                  </div>
-                )}
-              </AIMessage>
-            )
-          })}
-
-          {pendente?.pensando === true && <ThinkingIndicator agente="assistente_de_ensino" demorando={demorando} />}
-          {pendente?.erro !== undefined && <FalhaDoPedido erro={pendente.erro} funcao="conversa_e_ferramentas" aoTentarDeNovo={retryDoPedido} />}
-          {ciclo?.etapa === 'falhou' && ciclo.erro === ErrorCode.SEM_MATERIAL_DA_SERIE && <AtalhoDaRubrica pedido={ciclo.pedido} />}
-
-          {cartao !== undefined && (
-            <section ref={secaoDoCartao} tabIndex={-1} aria-label={`Ferramenta ${ferramentaDoCatalogo(cartao.ferramenta).nome}`} className="min-w-0 scroll-mt-20 rounded-cartao border-2 border-borda bg-superficie p-4 lg:p-5">
-              {/* A `key` pela ferramenta e pelo que ela já sabe: outro cartão é outro formulário, e não o anterior com os valores dele. */}
-              <CartaoDeFerramenta key={`${cartao.ferramenta}-${JSON.stringify(cartao.iniciais)}`} ferramenta={cartao.ferramenta} iniciais={cartao.iniciais} nivel={2} comIcone aoCancelar={() => CARTAO_DA_CONVERSA.guardar(undefined)} />
-            </section>
+          {conversa.hasNextPage && (
+            <Button variante="secundario" onClick={() => void conversa.fetchNextPage()} disabled={conversa.isFetchingNextPage} className="self-center">
+              {conversa.isFetchingNextPage ? 'Carregando…' : 'Ver mensagens anteriores'}
+            </Button>
           )}
-        </ListaDeMensagens>
-      )}
 
-      <div ref={fim} aria-hidden="true" />
+          {mostraLista && (
+            <ListaDeMensagens rotulo="Conversa com o Assistente de ensino" ocupada={pendente?.pensando === true}>
+              {itens.map((item) => {
+                // O pedido que ainda não voltou da API: no lugar dele, antes da resposta.
+                if (item.tipo === 'pedido') return <UserMessage key="pedido-no-ar">{item.texto}</UserMessage>
+                const { mensagem } = item
+                if (mensagem.autor === 'usuario') return <UserMessage key={mensagem.id}>{mensagem.texto}</UserMessage>
+                if (mensagem.tipo === 'texto')
+                  return (
+                    <AIMessage key={mensagem.id} agente="assistente_de_ensino">
+                      <AIText texto={mensagem.texto} citacoes={mensagem.citacoes} materiais={titulos} />
+                    </AIMessage>
+                  )
+                const escolhida = escolhas[mensagem.id]
+                const aberta = perguntando === mensagem.id
+                return (
+                  <AIMessage key={mensagem.id} agente="assistente_de_ensino">
+                    {aberta ? (
+                      <ChoicePrompt pergunta={mensagem.texto} opcoes={opcoesDaProposta(mensagem)} aoEscolher={(escolha) => aoEscolher(mensagem, escolha)} desligada={suspensa} />
+                    ) : (
+                      <div className="flex min-w-0 flex-col items-start gap-2">
+                        <AIText texto={mensagem.texto} citacoes={[]} materiais={titulos} />
+                        {escolhida !== undefined && <ChoicePrompt pergunta={mensagem.texto} opcoes={opcoesDaProposta(mensagem)} escolhida={escolhida} aoEscolher={() => undefined} />}
+                      </div>
+                    )}
+                  </AIMessage>
+                )
+              })}
 
-      {vinculos.isError && <ErrorState erro={vinculos.error} tentando={vinculos.isFetching} aoTentarDeNovo={() => void vinculos.refetch({ cancelRefetch: false })} />}
-      {vinculos.data !== undefined && turma === undefined && (
-        <EmptyState
-          titulo="Falta uma turma confirmada"
-          descricao="O Assistente trabalha a partir do material de uma turma e de uma disciplina suas. Confirme as suas turmas em Turmas; se nenhuma aparece lá, quem aloca é a coordenação."
-          acao={{ rotulo: 'Ir para Turmas', aoAcionar: () => navegar(PROFESSOR_ROUTES.turmas) }}
-        />
-      )}
-      {suspensa && <AvisoDeSuspensao funcao="conversa_e_ferramentas" />}
-      {turma !== undefined && (
-        <StickyFooter rotulo="Novo pedido" semLinha>
-          {/* A barra já tem 12 px de folga; o `pb-3` leva a frase a 24 px do pé da janela. */}
-          <div ref={barra} className="flex w-full min-w-0 flex-col gap-2 pb-3">
-            <CaixaDoAssistente turmas={turmas} turma={turma} start={startNestaConversa} respondendo={emCurso(ciclo)} desligada={suspensa || cartaoOcupaATela} />
-            <AvisoDeIA />
-          </div>
-        </StickyFooter>
-      )}
+              {pendente?.pensando === true && <ThinkingIndicator agente="assistente_de_ensino" demorando={demorando} />}
+              {pendente?.erro !== undefined && <FalhaDoPedido erro={pendente.erro} funcao="conversa_e_ferramentas" aoTentarDeNovo={retryDoPedido} />}
+              {ciclo?.etapa === 'falhou' && ciclo.erro === ErrorCode.SEM_MATERIAL_DA_SERIE && <AtalhoDaRubrica conversa={chave} pedido={ciclo.pedido} />}
+              {ciclo?.etapa === 'falhou' && ciclo.erro === ErrorCode.CONVERSA_DE_ANO_ENCERRADO && (
+                <Button variante="secundario" onClick={comecarNova} className="self-start">
+                  Começar uma nova
+                </Button>
+              )}
+
+              {cartao !== undefined && (
+                <section ref={secaoDoCartao} tabIndex={-1} aria-label={`Ferramenta ${ferramentaDoCatalogo(cartao.ferramenta).nome}`} className="min-w-0 scroll-mt-20 md:scroll-mt-0 rounded-cartao border-2 border-borda bg-superficie p-4 lg:p-5">
+                  {/* A `key` pela ferramenta e pelo que ela já sabe: outro cartão é outro formulário, e não o anterior com os valores dele. */}
+                  <CartaoDeFerramenta key={`${cartao.ferramenta}-${JSON.stringify(cartao.iniciais)}`} ferramenta={cartao.ferramenta} iniciais={cartao.iniciais} nivel={2} comIcone aoCancelar={() => cartaoDaConversa(chave).guardar(undefined)} />
+                </section>
+              )}
+            </ListaDeMensagens>
+          )}
+
+          <div ref={fim} aria-hidden="true" />
+        </div>
+        {vinculos.isError && <ErrorState erro={vinculos.error} tentando={vinculos.isFetching} aoTentarDeNovo={() => void vinculos.refetch({ cancelRefetch: false })} />}
+        {vinculos.data !== undefined && turma === undefined && (
+          <EmptyState
+            titulo="Falta uma turma confirmada"
+            descricao="O Assistente trabalha a partir do material de uma turma e de uma disciplina suas. Confirme as suas turmas em Turmas; se nenhuma aparece lá, quem aloca é a coordenação."
+            acao={{ rotulo: 'Ir para Turmas', aoAcionar: () => navegar(PROFESSOR_ROUTES.turmas) }}
+          />
+        )}
+        {suspensa && <AvisoDeSuspensao funcao="conversa_e_ferramentas" />}
+        {turma !== undefined && (
+          <StickyFooter rotulo="Novo pedido" semLinha>
+            {/* A barra já tem 12 px de folga; o `pb-3` leva a frase a 24 px do pé da janela. */}
+            <div ref={barra} className="flex w-full min-w-0 flex-col gap-2 pb-3">
+              <CaixaDoAssistente turmas={turmas} turma={turma} conversa={chave} start={startNestaConversa} respondendo={emCurso(ciclo)} desligada={suspensa || cartaoOcupaATela} />
+              <AvisoDeIA />
+            </div>
+          </StickyFooter>
+        )}
+      </div>
     </Page>
   )
 }

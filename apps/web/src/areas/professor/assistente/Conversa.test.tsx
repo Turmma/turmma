@@ -1,25 +1,40 @@
 // @vitest-environment jsdom
 import { MENSAGENS_DE_ERRO, buildTime, type ChaveDeFuncao } from '@educa/shared'
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Router } from 'wouter'
+import { Route, Router, Switch } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import { setupScreen, fakeNetwork, renderScreen, type FakeNetwork, type FakeResponse } from '../../../__fixtures__/render-screen'
-import type { CicloDeExecucao } from '../../../api/ciclo-de-execucao'
-import { PROFESSOR_ROUTES } from '../../../paths'
+import { LIMIAR_DA_DEMORA_MS, type CicloDeExecucao } from '../../../api/ciclo-de-execucao'
+import type * as Sessao from '../../../api/sessao'
+import { caminhoDaConversaDoProfessor, PROFESSOR_ROUTES } from '../../../paths'
 import { TEXTO_DA_SUSPENSAO } from '../comum/avisos'
+import Home from '../inicio/Home'
 import Conversa from './Conversa'
-import { ESCOLHAS_DAS_PROPOSTAS, CARTAO_DA_CONVERSA, CICLO_DA_CONVERSA, CICLO_DA_FERRAMENTA, CONTEXTO_ESCOLHIDO, CONVERSA_ACEITA, type PedidoDaConversa } from './memoria-do-professor'
+import { ESCOLHAS_DAS_PROPOSTAS, cartaoDaConversa, cicloDaConversa, CICLO_DA_FERRAMENTA, CONTEXTO_ESCOLHIDO, CONVERSA_NASCIDA, CONVERSA_NOVA, FOCAR_A_CAIXA, type PedidoDaConversa } from './memoria-do-professor'
 
 /**
- * A conversa com o Assistente (telas do professor, 4.0; RF8, RF9 e RF22): os estados, a pergunta da D18 com as duas
+ * A conversa com o Assistente (telas do professor, 4.0; RF8, RF9 e RF22; chat-e-ferramentas-professor, 5.0): o endereço de cada uma, os estados, a pergunta da D18 com as duas
  * opções do mesmo peso, o cartão que só abre com o "sim", a Adaptação que não lê a caixa, a IA que assina cada resposta e
  * o foco que acompanha a professora. A rede é falsa; o cliente de consultas, a memória da aba, o roteador e a tela são os
  * de verdade. O tamanho nas duas larguras, a caixa a 24 px do pé, o recomeço pela pessoa seguinte e os eixos do axe são do
  * e2e (`e2e/professor-conversa.spec.ts`).
  */
 setupScreen()
+
+/** Os ouvintes de troca de sessão da memória da aba, para um caso os disparar sem encerrar a sessão do arquivo (como na escola trocada, em que ela segue aberta). */
+const trocasDeSessao = vi.hoisted(() => new Set<() => void>())
+vi.mock('../../../api/sessao', async (original) => {
+  const real = await original<typeof Sessao>()
+  return {
+    ...real,
+    aoTrocarDeSessao: (ouvinte: () => void) => {
+      trocasDeSessao.add(ouvinte)
+      return real.aoTrocarDeSessao(ouvinte)
+    },
+  }
+})
 
 const id = (n: number) => `0197a1c0-0000-7000-8000-${String(n).padStart(12, '0')}`
 const QUIMICA = { id: id(500), nome: 'Química' }
@@ -48,42 +63,83 @@ const proposta = (n: number) => ({
 })
 const CONVERSA_COM_PERGUNTA = [dela(1, PEDIDO_DELA), proposta(2)]
 
+/** A conversa em que a maioria dos casos está, e outras duas. */
+const C = id(960)
+const A = id(971)
+const B = id(972)
+const CONVERSAS = [CONVERSA_NOVA, C, A, B]
+const TITULO = 'Monta uma atividade de estequiometria'
+/** A leitura de uma conversa pelo id, como a API a devolve. */
+const conversaCom = (mensagens: readonly unknown[], conversaId: string = C): FakeResponse => ({
+  status: 200,
+  corpo: { conversa: { id: conversaId, titulo: TITULO, atualizadaEm: '2026-10-05T13:00:05.000Z', anoLetivo: { id: id(2), ano: 2026 }, somenteLeitura: false }, mensagens },
+})
+
 /** Uma atividade objetiva já gerada: o que a Adaptação precisa ter para abrir o formulário. */
 const ATIVIDADE = { id: id(700), tipo: 'atividade_objetiva', titulo: 'Atividade de estequiometria', turmaId: TURMA_A.id, disciplinaId: QUIMICA.id, origemId: null, adaptacao: null, entrega: null, criadoEm: '2026-10-05T13:00:00.000Z' }
 
 interface Quem {
-  readonly conversa?: FakeResponse | (() => FakeResponse | Promise<FakeResponse>)
+  /** A leitura de uma conversa pelo id; a função recebe o id pedido. Sem ela, toda conversa vem sem mensagem. */
+  readonly conversa?: FakeResponse | ((conversaId: string) => FakeResponse | Promise<FakeResponse>)
   readonly vinculos?: FakeResponse
   readonly time?: FakeResponse
-  readonly mensagens?: FakeResponse
+  readonly mensagens?: FakeResponse | (() => FakeResponse | Promise<FakeResponse>)
   /** Como a execução termina. Sem ela, fica no ar, sem terminar. */
   readonly execucao?: FakeResponse
 }
 
 function instalar(rede: FakeNetwork, quem: Quem = {}): void {
-  rede.responderPor('/v1/assistente/conversa', quem.conversa ?? { status: 200, corpo: { mensagens: [] } })
+  const leitura = quem.conversa ?? ((conversaId: string) => conversaCom([], conversaId))
+  rede.responderPor(/^\/v1\/assistente\/conversas\/[^/]+\/mensagens/, (caminho) => (typeof leitura === 'function' ? leitura(caminho.split('/')[4] as string) : leitura))
   rede.responderPor('/v1/meus-vinculos', quem.vinculos ?? UMA_TURMA)
+  rede.responderPor('/v1/eu', NAO_ENCONTRADO)
   rede.responderPor('/v1/time', quem.time ?? timeSem())
   rede.responderPor('/v1/materiais', { status: 200, corpo: { itens: [] } })
   rede.responderPor('/v1/artefatos', { status: 200, corpo: { itens: [ATIVIDADE] } })
   // O pedido ao Assistente e a geração: a execução fica no ar, sem terminar.
-  rede.responderPor('/v1/assistente/mensagens', quem.mensagens ?? { status: 202, corpo: { execucaoId: id(950), conversaId: id(960) } })
+  rede.responderPor('/v1/assistente/mensagens', quem.mensagens ?? { status: 202, corpo: { execucaoId: id(950), conversaId: C } })
   rede.responderPor('/v1/ferramentas/atividade_objetiva/gerar', { status: 202, corpo: { execucaoId: id(951) } })
   rede.responderPor(/^\/v1\/execucoes\//, quem.execucao ?? (() => new Promise<FakeResponse>(() => undefined)))
 }
 
-/** Como a API: com mensagem há conversa, e a leitura diz qual — a mesma que o `202` da rede falsa devolve. */
-const conversaCom = (mensagens: readonly unknown[]): FakeResponse => ({ status: 200, corpo: { ...(mensagens.length === 0 ? {} : { conversaId: id(960) }), mensagens } })
-
-function montar() {
-  const localizacao = memoryLocation({ path: PROFESSOR_ROUTES.conversa, record: true })
+/** O Início e a conversa nas rotas de verdade, abertos no endereço dado. */
+function montar(caminho: string = caminhoDaConversaDoProfessor(C)) {
+  const localizacao = memoryLocation({ path: caminho, record: true })
   renderScreen(
     <Router hook={localizacao.hook}>
-      <Conversa />
+      <Switch>
+        <Route path={PROFESSOR_ROUTES.novaConversa} component={Home} />
+        <Route path={`${PROFESSOR_ROUTES.conversaAberta}?`}>{(parametros) => <Conversa conversaId={parametros.conversaId} />}</Route>
+      </Switch>
     </Router>,
   )
-  return localizacao
+  return { ...localizacao, ir: (destino: string) => act(() => localizacao.navigate(destino)) }
 }
+
+/** Os corpos dos `POST` ao Assistente, na ordem: a rede falsa não os guarda. Chame depois de `instalar`. */
+function corposEnviados(): Record<string, unknown>[] {
+  const corpos: Record<string, unknown>[] = []
+  const daRede = globalThis.fetch
+  vi.stubGlobal('fetch', (caminho: string, opcoes?: RequestInit) => {
+    if (caminho === '/v1/assistente/mensagens') corpos.push(JSON.parse(String(opcoes?.body)) as Record<string, unknown>)
+    return daRede(caminho, opcoes)
+  })
+  return corpos
+}
+
+/** As respostas do `POST`, cada uma liberada pelo teste, na ordem em que os pedidos saíram. */
+function respostasPresas() {
+  const liberar: ((resposta: FakeResponse) => void)[] = []
+  return { liberar, resposta: () => new Promise<FakeResponse>((resolver) => liberar.push(resolver)) }
+}
+
+async function escrever(texto: string): Promise<void> {
+  const usuario = userEvent.setup()
+  await usuario.type(await caixa(), texto)
+  await usuario.click(screen.getByRole('button', { name: 'Enviar' }))
+}
+
+const aceito = (conversaId: string, execucao = 950): FakeResponse => ({ status: 202, corpo: { execucaoId: id(execucao), conversaId } })
 
 let scrollIntoViewOriginal: Element['scrollIntoView'] | undefined
 
@@ -102,11 +158,14 @@ beforeEach(() => {
   // O `jsdom` não rola: a conversa vai ao fim com `scrollIntoView`. O original volta no `afterEach`.
   scrollIntoViewOriginal = Element.prototype.scrollIntoView
   Element.prototype.scrollIntoView = () => undefined
-  CARTAO_DA_CONVERSA.guardar(undefined)
+  for (const chave of CONVERSAS) {
+    cartaoDaConversa(chave).guardar(undefined)
+    cicloDaConversa(chave).guardar(undefined)
+  }
   CONTEXTO_ESCOLHIDO.guardar(undefined)
-  CICLO_DA_CONVERSA.guardar(undefined)
   ESCOLHAS_DAS_PROPOSTAS.guardar(undefined)
-  CONVERSA_ACEITA.guardar(undefined)
+  CONVERSA_NASCIDA.guardar(undefined)
+  FOCAR_A_CAIXA.guardar(undefined)
   for (const lugar of Object.values(CICLO_DA_FERRAMENTA)) lugar.guardar(undefined)
 })
 
@@ -129,13 +188,12 @@ const cartoes = () => document.querySelectorAll('[data-cartao-de-ferramenta]')
 const chamadasA = (rede: FakeNetwork, caminho: string) => rede.chamadas.filter((chamada) => chamada.caminho.split('?')[0] === caminho)
 
 describe('os estados da conversa', () => {
-  it('carregando: a conversa ainda não veio, e a tela diz que está carregando, sem o convite do vazio', async () => {
+  it('carregando: a conversa ainda não veio, e a tela diz que está carregando', async () => {
     const rede = fakeNetwork()
     let liberar: (resposta: FakeResponse) => void = () => undefined
     instalar(rede, { conversa: () => new Promise<FakeResponse>((resolver) => (liberar = resolver)) })
     montar()
     expect(await screen.findByText('Carregando a conversa…')).toBeTruthy()
-    expect(screen.queryByText('Nenhuma conversa ainda')).toBeNull()
     expect(screen.queryByRole('log')).toBeNull()
     liberar(conversaCom([dela(1, PEDIDO_DELA)]))
     expect(await within(await screen.findByRole('log', { name: 'Conversa com o Assistente de ensino' })).findByText(PEDIDO_DELA)).toBeTruthy()
@@ -145,11 +203,11 @@ describe('os estados da conversa', () => {
   it('erro: a mensagem do catálogo, sem o código, e "Tentar de novo" lê de novo e traz a conversa', async () => {
     const rede = fakeNetwork()
     let leituras = 0
-    instalar(rede, { conversa: () => (++leituras === 1 ? NAO_ENCONTRADO : conversaCom([dela(1, PEDIDO_DELA)])) })
+    instalar(rede, { conversa: () => (++leituras === 1 ? erro(429, 'LIMITE_EXCEDIDO') : conversaCom([dela(1, PEDIDO_DELA)])) })
     montar()
     const alerta = await screen.findByRole('alert')
-    expect(alerta.textContent).toContain(MENSAGENS_DE_ERRO.NAO_ENCONTRADO)
-    expect(alerta.textContent).not.toContain('NAO_ENCONTRADO')
+    expect(alerta.textContent).toContain(MENSAGENS_DE_ERRO.LIMITE_EXCEDIDO)
+    expect(alerta.textContent).not.toContain('LIMITE_EXCEDIDO')
     expect(screen.queryByRole('log')).toBeNull()
     await userEvent.setup().click(screen.getByRole('button', { name: 'Tentar de novo' }))
     expect(await within(await screen.findByRole('log', { name: 'Conversa com o Assistente de ensino' })).findByText(PEDIDO_DELA)).toBeTruthy()
@@ -194,14 +252,33 @@ describe('os estados da conversa', () => {
     expect(document.body.textContent).not.toContain(MENSAGENS_DE_ERRO.LIMITE_DA_EXECUCAO)
   })
 
-  it('vazio: "Nenhuma conversa ainda" convida a pedir, e a caixa já está lá com a frase embaixo', async () => {
+  it('a conversa apagada, alheia ou inexistente: "Esta conversa não existe mais.", sem caixa, e "Começar uma nova" leva ao Início com o foco pedido', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { conversa: NAO_ENCONTRADO })
+    const localizacao = montar()
+    expect(await screen.findByText('Esta conversa não existe mais.')).toBeTruthy()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    const comecar = screen.getByRole('button', { name: 'Começar uma nova' })
+    await waitFor(() => expect(document.activeElement).toBe(comecar))
+    await userEvent.setup().click(comecar)
+    expect(localizacao.history.at(-1)).toBe(PROFESSOR_ROUTES.novaConversa)
+    const campo = await caixa()
+    await waitFor(() => expect(document.activeElement).toBe(campo))
+  })
+
+  it('`/conversa` sem pedido nem cartão vai ao Início no mesmo lugar do histórico, com o foco na caixa', async () => {
     const rede = fakeNetwork()
     instalar(rede)
-    montar()
-    expect(await screen.findByText('Nenhuma conversa ainda')).toBeTruthy()
-    expect(screen.queryByRole('log')).toBeNull()
-    expect(await caixa()).toBeTruthy()
-    expect(fraseDeIA(barra())).toBeTruthy()
+    const localizacao = montar(PROFESSOR_ROUTES.conversa)
+    await waitFor(() => expect(localizacao.history).toEqual([PROFESSOR_ROUTES.novaConversa]))
+    const campo = await caixa()
+    await waitFor(() => expect(document.activeElement).toBe(campo))
+    expect(chamadasA(rede, '/v1/assistente/mensagens')).toHaveLength(0)
+    // O foco é pedido uma vez: a volta seguinte ao Início não o leva.
+    localizacao.ir(PROFESSOR_ROUTES.turmas)
+    localizacao.ir(PROFESSOR_ROUTES.novaConversa)
+    expect(document.activeElement).not.toBe(await caixa())
   })
 
   it('sem turma confirmada: diz o que falta, sem caixa nem frase de IA, e "Ir para Turmas" leva a Turmas', async () => {
@@ -239,8 +316,9 @@ describe('os estados da conversa', () => {
     const campo = await caixa()
     const falas = within(conversa()).getAllByRole('article')
     expect(falas.map((fala) => fala.textContent)).toEqual([expect.stringContaining('o que é reagente limitante?'), expect.stringContaining('O reagente limitante é o que acaba primeiro.')])
-    // O título da tela é só para o leitor de tela: a conversa começa pelo que o Assistente diz.
-    expect(screen.getByRole('heading', { level: 1, name: 'Conversa com o Assistente de ensino' }).className).toContain('sr-only')
+    // O título da conversa está à vista; a aba não o leva.
+    expect(screen.getByRole('heading', { level: 1, name: TITULO }).className).not.toContain('sr-only')
+    expect(document.title).toBe('Conversa com o Assistente · Turmma')
     // A caixa, o menu e a turma estão na barra presa; a frase vem depois da caixa, dentro da mesma barra.
     expect(within(barra()).getByRole('button', { name: 'Ferramenta' })).toBeTruthy()
     expect(barra().contains(campo)).toBe(true)
@@ -283,26 +361,28 @@ describe('nenhum cartão sem o "sim"', () => {
     await caixa()
     await waitFor(() => expect(document.querySelector('[data-escolha="aberta"]')).not.toBeNull())
     expect(cartoes()).toHaveLength(0)
-    expect(CARTAO_DA_CONVERSA.read()).toBeUndefined()
+    expect(cartaoDaConversa(C).read()).toBeUndefined()
     // Escrever e enviar sem escolher ferramenta manda o pedido ao Assistente e não abre cartão nenhum.
     const usuario = userEvent.setup()
     await usuario.type(await caixa(), 'e uma de equilíbrio químico')
     await usuario.click(screen.getByRole('button', { name: 'Enviar' }))
     await waitFor(() => expect(chamadasA(rede, '/v1/assistente/mensagens')).toHaveLength(1))
     expect(cartoes()).toHaveLength(0)
-    expect(CARTAO_DA_CONVERSA.read()).toBeUndefined()
+    expect(cartaoDaConversa(C).read()).toBeUndefined()
   })
 
   it('"Só conversar" manda o pedido ao Assistente e não abre cartão', async () => {
     const rede = fakeNetwork()
     instalar(rede, { conversa: conversaCom(CONVERSA_COM_PERGUNTA) })
+    const corpos = corposEnviados()
     montar()
     await caixa()
     await waitFor(() => expect(document.querySelector('[data-escolha="aberta"]')).not.toBeNull())
     await userEvent.setup().click(within(pergunta()).getByRole('button', { name: /Só conversar/ }))
-    await waitFor(() => expect(chamadasA(rede, '/v1/assistente/mensagens')).toHaveLength(1))
+    await waitFor(() => expect(corpos).toHaveLength(1))
+    expect(corpos[0]?.['conversaId']).toBe(C)
     expect(cartoes()).toHaveLength(0)
-    expect(CARTAO_DA_CONVERSA.read()).toBeUndefined()
+    expect(cartaoDaConversa(C).read()).toBeUndefined()
     // A escolha ficou marcada na linha que encolheu, e a pergunta não volta.
     expect(ESCOLHAS_DAS_PROPOSTAS.read()).toEqual({ [id(2)]: 'conversa' })
     expect(document.querySelector('[data-escolha="aberta"]')).toBeNull()
@@ -317,7 +397,7 @@ describe('nenhum cartão sem o "sim"', () => {
     await waitFor(() => expect(document.querySelector('[data-escolha="aberta"]')).not.toBeNull())
     await userEvent.setup().click(within(pergunta()).getByRole('button', { name: /Usar a ferramenta Atividade/ }))
     await waitFor(() => expect(cartoes()).toHaveLength(1))
-    expect(CARTAO_DA_CONVERSA.read()).toEqual({ ferramenta: 'atividade_objetiva', iniciais: { turma: VALOR_DA_TURMA_A, tema: 'Estequiometria', quantidade: 10 } })
+    expect(cartaoDaConversa(C).read()).toEqual({ ferramenta: 'atividade_objetiva', iniciais: { turma: VALOR_DA_TURMA_A, tema: 'Estequiometria', quantidade: 10 } })
     // A escolha de "usar" não gasta um pedido ao Assistente.
     expect(chamadasA(rede, '/v1/assistente/mensagens')).toHaveLength(0)
     expect(((await screen.findByLabelText(/^Tema/)) as HTMLInputElement).value).toBe('Estequiometria')
@@ -348,7 +428,7 @@ describe('a proposta de rubrica (RF3)', () => {
 
     await userEvent.setup().click(usar as HTMLButtonElement)
     await waitFor(() => expect(cartoes()).toHaveLength(1))
-    expect(CARTAO_DA_CONVERSA.read()).toStrictEqual({ ferramenta: 'rubrica', iniciais: { turma: `${TURMA_A.id}:${FISICA.id}` } })
+    expect(cartaoDaConversa(C).read()).toStrictEqual({ ferramenta: 'rubrica', iniciais: { turma: `${TURMA_A.id}:${FISICA.id}` } })
     const enunciado = (await screen.findByLabelText(/Enunciado da questão/)) as HTMLTextAreaElement
     expect(enunciado.value).toBe('')
     const turma = screen.getByLabelText(/^Turma e disciplina/, { selector: '[data-campo="turma"] select' }) as HTMLSelectElement
@@ -384,7 +464,7 @@ describe('sem material da série (RF8)', () => {
     act(() => CONTEXTO_ESCOLHIDO.guardar(VALOR_DA_TURMA_A))
     await usuario.click(within(conversa()).getByRole('button', { name: 'Abrir a rubrica' }))
     await waitFor(() => expect(cartoes()).toHaveLength(1))
-    expect(CARTAO_DA_CONVERSA.read()).toStrictEqual({ ferramenta: 'rubrica', iniciais: { turma: `${TURMA_A.id}:${FISICA.id}` } })
+    expect(cartaoDaConversa(C).read()).toStrictEqual({ ferramenta: 'rubrica', iniciais: { turma: `${TURMA_A.id}:${FISICA.id}` } })
     expect(((await screen.findByLabelText(/Enunciado da questão/)) as HTMLTextAreaElement).value).toBe('')
     expect(chamadasA(rede, '/v1/assistente/mensagens')).toHaveLength(1)
     expect(chamadasA(rede, '/v1/ferramentas/rubrica/gerar')).toHaveLength(0)
@@ -407,7 +487,7 @@ describe('a Adaptação', () => {
     await usuario.click(within(barra()).getByRole('button', { name: 'Ferramenta' }))
     await usuario.click(await screen.findByRole('menuitemradio', { name: /Adaptação/ }))
     await waitFor(() => expect(cartoes()).toHaveLength(1))
-    expect(CARTAO_DA_CONVERSA.read()).toEqual({ ferramenta: 'adaptacao', iniciais: {} })
+    expect(cartaoDaConversa(C).read()).toEqual({ ferramenta: 'adaptacao', iniciais: {} })
     const cartao = document.querySelector('[data-cartao-de-ferramenta="adaptacao"]') as HTMLElement
     expect(cartao.textContent).not.toContain('laudo')
     expect(within(cartao).queryAllByRole('textbox')).toHaveLength(0)
@@ -426,7 +506,7 @@ describe('a Rubrica pelo menu', () => {
     await usuario.click(within(barra()).getByRole('button', { name: 'Ferramenta' }))
     await usuario.click(await screen.findByRole('menuitemradio', { name: /Rubrica/ }))
     await waitFor(() => expect(cartoes()).toHaveLength(1))
-    const aberto = CARTAO_DA_CONVERSA.read()
+    const aberto = cartaoDaConversa(C).read()
     expect(aberto?.ferramenta).toBe('rubrica')
     expect(Object.keys(aberto?.iniciais ?? {}).filter((chave) => chave !== 'turma')).toEqual([])
     const enunciado = await screen.findByLabelText(/Enunciado da questão/)
@@ -471,7 +551,7 @@ describe('o cartão que abre é mostrado pelo começo (regra 50, item 11)', () =
     const rolagens = anotarRolagens()
     const rede = fakeNetwork()
     instalar(rede, { conversa: conversaCom([dela(1, 'o que é mol?'), doAgente(2, 'É uma quantidade de matéria.')]) })
-    CARTAO_DA_CONVERSA.guardar({ ferramenta: 'rubrica', iniciais: { turma: VALOR_DA_TURMA_A } })
+    cartaoDaConversa(C).guardar({ ferramenta: 'rubrica', iniciais: { turma: VALOR_DA_TURMA_A } })
     montar()
     const regiao = await screen.findByRole('region', { name: 'Ferramenta Rubrica' })
     await waitFor(() => expect(document.activeElement).toBe(regiao))
@@ -503,7 +583,7 @@ describe('a IA se identifica', () => {
   it('o cartão da ferramenta tem o ícone ilustrado e o nome da ferramenta no cabeçalho, dentro de uma região com o nome dela', async () => {
     const rede = fakeNetwork()
     instalar(rede)
-    CARTAO_DA_CONVERSA.guardar({ ferramenta: 'plano_de_aula', iniciais: { turma: VALOR_DA_TURMA_A, tema: 'Estequiometria' } })
+    cartaoDaConversa(C).guardar({ ferramenta: 'plano_de_aula', iniciais: { turma: VALOR_DA_TURMA_A, tema: 'Estequiometria' } })
     montar()
     const regiao = await screen.findByRole('region', { name: 'Ferramenta Plano de aula' })
     const titulo = await within(regiao).findByRole('heading', { level: 2, name: 'Plano de aula' })
@@ -541,7 +621,7 @@ describe('o foco acompanha a professora (regra 50, item 11)', () => {
     instalar(rede)
     const pedido: PedidoDaConversa = { texto: PEDIDO_DELA, turmaId: TURMA_A.id, disciplinaId: QUIMICA.id }
     const noAr: CicloDeExecucao<PedidoDaConversa> = { etapa: 'esperando', pedido, chaveEnvio: 'chave-1', desde: Date.now(), execucaoId: id(950) }
-    CICLO_DA_CONVERSA.guardar(noAr)
+    cicloDaConversa(C).guardar(noAr)
     montar()
     const campo = await caixa()
     await waitFor(() => expect(document.activeElement).toBe(campo))
@@ -564,140 +644,428 @@ describe('o foco acompanha a professora (regra 50, item 11)', () => {
   })
 })
 
-describe('em que conversa o pedido entra (F7, 2.0; até a 5.0, a tela mostra só a mais recente)', () => {
-  const A = id(971)
-  const B = id(972)
+describe('o pedido do Início, antes e depois do `202` (5.0)', () => {
+  const DO_INICIO: PedidoDaConversa = { texto: 'o que é mol?', turmaId: TURMA_A.id, disciplinaId: QUIMICA.id }
 
-  /** Os corpos dos `POST` ao Assistente, na ordem: a rede falsa não os guarda. Chame depois de `instalar`. */
-  function corposEnviados(): Record<string, unknown>[] {
-    const corpos: Record<string, unknown>[] = []
-    const daRede = globalThis.fetch
-    vi.stubGlobal('fetch', (caminho: string, opcoes?: RequestInit) => {
-      if (caminho === '/v1/assistente/mensagens') corpos.push(JSON.parse(String(opcoes?.body)) as Record<string, unknown>)
-      return daRede(caminho, opcoes)
-    })
-    return corpos
-  }
+  it('o `202` troca o endereço sem entrada nova no histórico, e o campo da caixa é o mesmo, com o foco', async () => {
+    const rede = fakeNetwork()
+    const presas = respostasPresas()
+    instalar(rede, { mensagens: presas.resposta })
+    const localizacao = montar(PROFESSOR_ROUTES.novaConversa)
+    await escrever(DO_INICIO.texto)
+    expect(localizacao.history).toEqual([PROFESSOR_ROUTES.novaConversa, PROFESSOR_ROUTES.conversa])
+    const campo = await caixa()
+    await waitFor(() => expect(document.activeElement).toBe(campo))
+    expect(conversa().querySelector('[data-pensando]')).not.toBeNull()
+    // A que não nasceu não tem o que ler, nem o que carregar.
+    expect(screen.queryByText('Carregando a conversa…')).toBeNull()
+    expect(rede.chamadas.filter((chamada) => chamada.caminho.startsWith('/v1/assistente/conversas/'))).toHaveLength(0)
 
-  async function escrever(texto: string): Promise<void> {
+    act(() => presas.liberar[0]?.(aceito(A)))
+    await waitFor(() => expect(localizacao.history).toEqual([PROFESSOR_ROUTES.novaConversa, caminhoDaConversaDoProfessor(A)]))
+    expect(await caixa()).toBe(campo)
+    expect(document.activeElement).toBe(campo)
+    expect(within(conversa()).getByText(DO_INICIO.texto)).toBeTruthy()
+    expect(conversa().querySelector('[data-pensando]')).not.toBeNull()
+    expect(screen.queryByText('Carregando a conversa…')).toBeNull()
+    expect(cicloDaConversa(CONVERSA_NOVA).read()).toBeUndefined()
+
+    // A marca do nascimento vale uma vez: `/conversa` de novo, sem pedido nem cartão, é o Início.
+    localizacao.ir(PROFESSOR_ROUTES.conversa)
+    await waitFor(() => expect(localizacao.history.at(-1)).toBe(PROFESSOR_ROUTES.novaConversa))
+  })
+
+  it('o cartão aberto em `/conversa` enquanto o pedido espera o `202` passa com ele à conversa que nasce', async () => {
+    const rede = fakeNetwork()
+    const presas = respostasPresas()
+    instalar(rede, { mensagens: presas.resposta })
+    const localizacao = montar(PROFESSOR_ROUTES.novaConversa)
+    await escrever(DO_INICIO.texto)
     const usuario = userEvent.setup()
-    await usuario.type(await caixa(), texto)
-    await usuario.click(within(barra()).getByRole('button', { name: 'Enviar' }))
-  }
+    await usuario.click(await within(barra()).findByRole('button', { name: 'Ferramenta' }))
+    await usuario.click(await screen.findByRole('menuitemradio', { name: /Rubrica/ }))
+    await screen.findByRole('region', { name: 'Ferramenta Rubrica' })
 
-  it('o pedido escrito na conversa leva o `conversaId` que a leitura trouxe; sem conversa, vai sem ele', async () => {
-    for (const [leitura, esperado] of [[{ conversaId: A, mensagens: [] }, A], [{ mensagens: [] }, undefined]] as const) {
-      const rede = fakeNetwork()
-      instalar(rede, { conversa: { status: 200, corpo: leitura } })
-      const corpos = corposEnviados()
-      montar()
-      await escrever('o que é mol?')
-      await waitFor(() => expect(corpos).toHaveLength(1))
-      expect(corpos[0]?.['conversaId']).toBe(esperado)
-      cleanup()
-      CICLO_DA_CONVERSA.guardar(undefined)
+    act(() => presas.liberar[0]?.(aceito(A)))
+    await waitFor(() => expect(localizacao.history.at(-1)).toBe(caminhoDaConversaDoProfessor(A)))
+    expect(screen.getByRole('region', { name: 'Ferramenta Rubrica' })).toBeTruthy()
+    localizacao.ir(PROFESSOR_ROUTES.novaConversa)
+    await caixa()
+    expect(screen.queryByRole('link', { name: 'Voltar ao pedido' })).toBeNull()
+  })
+
+  it('o pedido enviado do Início fecha o cartão que esperava em `/conversa`', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { mensagens: respostasPresas().resposta })
+    cartaoDaConversa(CONVERSA_NOVA).guardar({ ferramenta: 'rubrica', iniciais: { turma: VALOR_DA_TURMA_A } })
+    const localizacao = montar(PROFESSOR_ROUTES.novaConversa)
+    await escrever(DO_INICIO.texto)
+    await waitFor(() => expect(localizacao.history.at(-1)).toBe(PROFESSOR_ROUTES.conversa))
+    expect(await within(conversa()).findByText(DO_INICIO.texto)).toBeTruthy()
+    expect(cartoes()).toHaveLength(0)
+  })
+
+  it('recusado com `NAO_ENCONTRADO` antes de haver conversa: a frase, sem leitura nenhuma', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { mensagens: NAO_ENCONTRADO })
+    montar(PROFESSOR_ROUTES.novaConversa)
+    await escrever(DO_INICIO.texto)
+    expect((await screen.findByRole('alert')).textContent).toBe(MENSAGENS_DE_ERRO.NAO_ENCONTRADO)
+    expect(rede.chamadas.filter((chamada) => chamada.caminho.startsWith('/v1/assistente/conversas/'))).toHaveLength(0)
+    expect(screen.queryByText('Esta conversa não existe mais.')).toBeNull()
+  })
+
+  it.each(['o do primeiro pedido', 'o do segundo pedido'])('segundo pedido antes do `202`, e chega primeiro o `202` %s: o primeiro não toma o lugar do segundo', async (primeiroAChegar) => {
+    const rede = fakeNetwork()
+    const presas = respostasPresas()
+    instalar(rede, { mensagens: presas.resposta })
+    const corpos = corposEnviados()
+    const localizacao = montar(PROFESSOR_ROUTES.novaConversa)
+    await escrever('primeiro pedido sintético')
+    localizacao.ir(PROFESSOR_ROUTES.novaConversa)
+    await escrever('segundo pedido sintético')
+    await waitFor(() => expect(presas.liberar).toHaveLength(2))
+    expect(corpos.map((corpo) => [corpo['texto'], corpo['conversaId']])).toEqual([
+      ['primeiro pedido sintético', undefined],
+      ['segundo pedido sintético', undefined],
+    ])
+    expect(corpos[0]?.['chaveEnvio']).not.toBe(corpos[1]?.['chaveEnvio'])
+
+    const chegadas = [() => presas.liberar[0]?.(aceito(A, 950)), () => presas.liberar[1]?.(aceito(B, 951))]
+    if (primeiroAChegar === 'o do segundo pedido') chegadas.reverse()
+    for (const chegar of chegadas) await act(async () => chegar())
+
+    await waitFor(() => expect(localizacao.history.at(-1)).toBe(caminhoDaConversaDoProfessor(B)))
+    expect(localizacao.history).not.toContain(caminhoDaConversaDoProfessor(A))
+    expect(await within(conversa()).findByText('segundo pedido sintético')).toBeTruthy()
+    expect(document.body.textContent).not.toContain('primeiro pedido sintético')
+    expect(cicloDaConversa(A).read()).toMatchObject({ etapa: 'esperando', execucaoId: id(950), pedido: { texto: 'primeiro pedido sintético' } })
+    expect(cicloDaConversa(CONVERSA_NOVA).read()).toBeUndefined()
+  })
+
+  it('o `202` que chega depois de ela sair não muda o endereço, e o pedido passa à conversa que nasceu', async () => {
+    const rede = fakeNetwork()
+    const presas = respostasPresas()
+    instalar(rede, { mensagens: presas.resposta })
+    const localizacao = montar(PROFESSOR_ROUTES.novaConversa)
+    await escrever(DO_INICIO.texto)
+    localizacao.ir(PROFESSOR_ROUTES.novaConversa)
+    expect(await screen.findByRole('link', { name: 'Voltar ao pedido' })).toBeTruthy()
+
+    await act(async () => presas.liberar[0]?.(aceito(A)))
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Voltar ao pedido' })).toBeNull())
+    expect(localizacao.history.at(-1)).toBe(PROFESSOR_ROUTES.novaConversa)
+    expect(cicloDaConversa(A).read()).toMatchObject({ etapa: 'esperando', execucaoId: id(950) })
+  })
+
+  it.each([
+    ['um cartão aberto pelo atalho', async () => userEvent.setup().click(await screen.findByRole('button', { name: 'Rubrica' })), 'Ferramenta Rubrica'],
+    ['um pedido novo', () => escrever('segundo pedido sintético'), undefined],
+  ])('depois de o `202` chegar com ela fora, %s fica em `/conversa`, sem ser levado à conversa que nasceu', async (_qual, agir, cartao) => {
+    const rede = fakeNetwork()
+    const presas = respostasPresas()
+    instalar(rede, { mensagens: presas.resposta })
+    const localizacao = montar(PROFESSOR_ROUTES.novaConversa)
+    await escrever(DO_INICIO.texto)
+    localizacao.ir(PROFESSOR_ROUTES.novaConversa)
+    await act(async () => presas.liberar[0]?.(aceito(A)))
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Voltar ao pedido' })).toBeNull())
+
+    await agir()
+    expect(screen.queryByText('Carregando a conversa…')).toBeNull()
+    if (cartao !== undefined) expect(await screen.findByRole('region', { name: cartao })).toBeTruthy()
+    else expect(await within(conversa()).findByText('segundo pedido sintético')).toBeTruthy()
+    expect(localizacao.history.at(-1)).toBe(PROFESSOR_ROUTES.conversa)
+    expect(document.body.textContent).not.toContain(DO_INICIO.texto)
+  })
+
+  it('o `202` que chega depois de a sessão mudar não escreve nada na memória de quem vier depois', async () => {
+    const rede = fakeNetwork()
+    const presas = respostasPresas()
+    instalar(rede, { mensagens: presas.resposta })
+    const localizacao = montar(PROFESSOR_ROUTES.novaConversa)
+    await escrever(DO_INICIO.texto)
+    await waitFor(() => expect(presas.liberar).toHaveLength(1))
+    act(() => trocasDeSessao.forEach((ouvinte) => ouvinte()))
+    localizacao.ir(PROFESSOR_ROUTES.turmas)
+
+    await act(async () => presas.liberar[0]?.(aceito(A)))
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(cicloDaConversa(A).read()).toBeUndefined()
+    expect(CONVERSA_NASCIDA.read()).toBeUndefined()
+  })
+
+  it('o segundo toque no "Enviar" do Início não manda outro pedido', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { mensagens: respostasPresas().resposta })
+    montar(PROFESSOR_ROUTES.novaConversa)
+    const usuario = userEvent.setup()
+    await usuario.type(await caixa(), DO_INICIO.texto)
+    await usuario.dblClick(screen.getByRole('button', { name: 'Enviar' }))
+    await waitFor(() => expect(conversa().querySelector('[data-pensando]')).not.toBeNull())
+    expect(chamadasA(rede, '/v1/assistente/mensagens')).toHaveLength(1)
+  })
+
+  it('falha antes do `202`: o pedido à vista em `/conversa`, e "Tentar de novo" manda a mesma `chaveEnvio`, sem `conversaId`', async () => {
+    const rede = fakeNetwork()
+    let envios = 0
+    instalar(rede, { mensagens: () => (++envios === 1 ? erro(503, 'IA_INDISPONIVEL') : aceito(B)) })
+    const corpos = corposEnviados()
+    const localizacao = montar(PROFESSOR_ROUTES.novaConversa)
+    await escrever(DO_INICIO.texto)
+    const repetir = await screen.findByRole('button', { name: 'Tentar de novo' })
+    expect(localizacao.history.at(-1)).toBe(PROFESSOR_ROUTES.conversa)
+    expect(within(conversa()).getByText(DO_INICIO.texto)).toBeTruthy()
+
+    await userEvent.setup().click(repetir)
+    await waitFor(() => expect(localizacao.history.at(-1)).toBe(caminhoDaConversaDoProfessor(B)))
+    expect(corpos).toHaveLength(2)
+    expect(corpos[1]?.['chaveEnvio']).toBe(corpos[0]?.['chaveEnvio'])
+    expect(corpos[1]).not.toHaveProperty('conversaId')
+  })
+
+  it('falha depois do `202`: "Tentar de novo" continua na conversa dele, com chave nova, e nenhuma outra nasce', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { mensagens: aceito(B), execucao: { status: 200, corpo: { id: id(950), tarefa: 'propor_ferramenta', estado: 'falhou', resultado: null, erro: 'IA_INDISPONIVEL' } } })
+    const corpos = corposEnviados()
+    const localizacao = montar(PROFESSOR_ROUTES.novaConversa)
+    await escrever(DO_INICIO.texto)
+    const repetir = await screen.findByRole('button', { name: 'Tentar de novo' })
+    expect(localizacao.history.at(-1)).toBe(caminhoDaConversaDoProfessor(B))
+
+    await userEvent.setup().click(repetir)
+    await waitFor(() => expect(corpos).toHaveLength(2))
+    expect(corpos[1]?.['conversaId']).toBe(B)
+    expect(corpos[1]?.['texto']).toBe(DO_INICIO.texto)
+    expect(corpos[1]?.['chaveEnvio']).not.toBe(corpos[0]?.['chaveEnvio'])
+    expect(localizacao.history).toEqual([PROFESSOR_ROUTES.novaConversa, caminhoDaConversaDoProfessor(B)])
+  })
+
+  it('a consulta da execução falha depois do `202`: "Tentar de novo" manda a mesma `chaveEnvio` e continua na conversa que nasceu', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { mensagens: aceito(B), execucao: erro(503, 'IA_INDISPONIVEL') })
+    const corpos = corposEnviados()
+    const localizacao = montar(PROFESSOR_ROUTES.novaConversa)
+    await escrever(DO_INICIO.texto)
+    const repetir = await screen.findByRole('button', { name: 'Tentar de novo' })
+    expect(localizacao.history.at(-1)).toBe(caminhoDaConversaDoProfessor(B))
+
+    await userEvent.setup().click(repetir)
+    await waitFor(() => expect(corpos).toHaveLength(2))
+    expect(corpos[1]?.['chaveEnvio']).toBe(corpos[0]?.['chaveEnvio'])
+    expect(corpos[1]?.['texto']).toBe(DO_INICIO.texto)
+    expect(within(conversa()).getByText(DO_INICIO.texto)).toBeTruthy()
+    expect(localizacao.history).toEqual([PROFESSOR_ROUTES.novaConversa, caminhoDaConversaDoProfessor(B)])
+  })
+
+  it('quem volta ao pedido que falhou por "Voltar ao pedido" continua na caixa', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { mensagens: erro(503, 'IA_INDISPONIVEL') })
+    const localizacao = montar(PROFESSOR_ROUTES.novaConversa)
+    await escrever(DO_INICIO.texto)
+    await screen.findByRole('button', { name: 'Tentar de novo' })
+    localizacao.ir(PROFESSOR_ROUTES.novaConversa)
+    await userEvent.setup().click(await screen.findByRole('link', { name: 'Voltar ao pedido' }))
+    await screen.findByRole('button', { name: 'Tentar de novo' })
+    const campo = await caixa()
+    await waitFor(() => expect(document.activeElement).toBe(campo))
+  })
+
+  it('quem abre uma conversa sem pedido no ar nem falho não é levada à caixa', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { conversa: conversaCom([dela(1, PEDIDO_DELA)]) })
+    montar()
+    await screen.findByText(PEDIDO_DELA)
+    await caixa()
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('com o pedido falho e o resultado de um cartão à vista, o foco fica no cartão', async () => {
+    const rede = fakeNetwork()
+    instalar(rede)
+    cicloDaConversa(CONVERSA_NOVA).guardar({ etapa: 'falhou', pedido: DO_INICIO, chaveEnvio: 'chave-1', erro: 'IA_INDISPONIVEL' })
+    cartaoDaConversa(CONVERSA_NOVA).guardar({ ferramenta: 'rubrica', iniciais: { turma: VALOR_DA_TURMA_A } })
+    CICLO_DA_FERRAMENTA.rubrica.guardar({ etapa: 'concluida', pedido: { ferramenta: 'rubrica', parametros: { turmaId: TURMA_A.id, disciplinaId: QUIMICA.id, formato: 'discursiva', enunciado: 'Explique o que é mol.', niveis: 3 } }, chaveEnvio: 'chave-2', execucaoId: id(951), resultado: { tipo: 'artefato', artefatoId: ATIVIDADE.id, entregaId: null } })
+    montar(PROFESSOR_ROUTES.conversa)
+    const cartao = await screen.findByRole('region', { name: 'Ferramenta Rubrica' })
+    await caixa()
+    await waitFor(() => expect(document.activeElement).toBe(cartao))
+  })
+
+  it('o "está demorando" conta de quando o pedido saiu, e não do `202`', async () => {
+    const rede = fakeNetwork()
+    const presas = respostasPresas()
+    instalar(rede, { mensagens: presas.resposta })
+    montar(PROFESSOR_ROUTES.novaConversa)
+    const usuario = userEvent.setup()
+    await usuario.type(await caixa(), DO_INICIO.texto)
+    const enviar = screen.getByRole('button', { name: 'Enviar' })
+    const demora = () => screen.queryByText(/Ainda preparando a resposta/)
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(enviar)
+      await act(() => vi.advanceTimersByTimeAsync(LIMIAR_DA_DEMORA_MS - 5_000))
+      // O `202` chega faltando 5 s para o limiar.
+      await act(async () => {
+        presas.liberar[0]?.(aceito(A))
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      expect(cicloDaConversa(A).read()?.etapa).toBe('esperando')
+      await act(() => vi.advanceTimersByTimeAsync(4_999))
+      expect(demora()).toBeNull()
+      await act(() => vi.advanceTimersByTimeAsync(1))
+      expect(demora()).not.toBeNull()
+    } finally {
+      vi.useRealTimers()
     }
   })
 
-  it('"Só conversar" antes de a conversa ser relida leva o `conversaId` do `202`, e não o da leitura que está em cache', async () => {
+  it('o endereço `/conversa/nova` não alcança o pedido da conversa que não nasceu', async () => {
     const rede = fakeNetwork()
-    instalar(rede, {
-      conversa: { status: 200, corpo: { conversaId: A, mensagens: [] } },
-      mensagens: { status: 202, corpo: { execucaoId: id(950), conversaId: B } },
-      execucao: { status: 200, corpo: { id: id(950), tarefa: 'propor_ferramenta', estado: 'concluida', resultado: { tipo: 'mensagem', mensagem: proposta(2) }, erro: null } },
-    })
-    const corpos = corposEnviados()
-    montar()
-    await escrever(PEDIDO_DELA)
-    await waitFor(() => expect(document.querySelector('[data-escolha="aberta"]')).not.toBeNull())
-    await userEvent.setup().click(within(pergunta()).getByRole('button', { name: /Só conversar/ }))
-    await waitFor(() => expect(corpos).toHaveLength(2))
-    expect(corpos.map((corpo) => [corpo['texto'], corpo['conversaId']])).toEqual([
-      [PEDIDO_DELA, A],
-      ['Só conversar', B],
-    ])
+    instalar(rede, { conversa: () => new Promise<FakeResponse>(() => undefined) })
+    cicloDaConversa(CONVERSA_NOVA).guardar({ etapa: 'esperando', pedido: DO_INICIO, chaveEnvio: 'chave-1', desde: Date.now(), execucaoId: id(950) })
+    montar(caminhoDaConversaDoProfessor('nova'))
+    expect(await screen.findByText('Carregando a conversa…')).toBeTruthy()
+    expect(document.body.textContent).not.toContain(DO_INICIO.texto)
+    cicloDaConversa('nova').guardar(undefined)
   })
 
-  it('o `202` de um pedido que já não é o da tela, ou de resposta já relida, não vale: vai o `conversaId` da leitura', async () => {
-    const pedido: PedidoDaConversa = { texto: PEDIDO_DELA, turmaId: TURMA_A.id, disciplinaId: QUIMICA.id, conversaId: A }
-    const concluido: CicloDeExecucao<PedidoDaConversa> = { etapa: 'concluida', pedido, chaveEnvio: 'chave-2', execucaoId: id(950), resultado: { tipo: 'mensagem', mensagem: doAgente(2, 'Resposta sintética.') as never } }
+  it('recusado antes do `202`, a conversa anterior volta pelo endereço dela como estava, sem pedido novo', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { conversa: (conversaId) => conversaCom([dela(1, 'PERGUNTA ANTIGA sobre mitose'), doAgente(2, 'RESPOSTA ANTIGA.')], conversaId), mensagens: erro(503, 'IA_INDISPONIVEL') })
+    const localizacao = montar(caminhoDaConversaDoProfessor(A))
+    await screen.findByText('PERGUNTA ANTIGA sobre mitose')
+    localizacao.ir(PROFESSOR_ROUTES.novaConversa)
+    await escrever(DO_INICIO.texto)
+    await screen.findByRole('button', { name: 'Tentar de novo' })
+    expect(document.body.textContent).not.toContain('PERGUNTA ANTIGA')
+
+    localizacao.ir(caminhoDaConversaDoProfessor(A))
+    expect(await screen.findByText('PERGUNTA ANTIGA sobre mitose')).toBeTruthy()
+    expect(document.body.textContent).not.toContain(DO_INICIO.texto)
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull()
+    expect(chamadasA(rede, '/v1/assistente/mensagens')).toHaveLength(1)
+  })
+})
+
+describe('o pedido escrito numa conversa (5.0)', () => {
+  it('leva o `conversaId` do endereço com a conversa carregando e com a leitura em erro', async () => {
     const casos = [
-      { rotulo: 'de outro pedido', chave: 'chave-1', lidas: [] as unknown[] },
-      { rotulo: 'resposta já relida', chave: 'chave-2', lidas: [dela(1, PEDIDO_DELA), doAgente(2, 'Resposta sintética.')] },
+      { rotulo: 'carregando', leitura: () => new Promise<FakeResponse>(() => undefined) },
+      { rotulo: 'em erro', leitura: () => erro(429, 'LIMITE_EXCEDIDO') },
     ]
-    for (const { rotulo, chave, lidas } of casos) {
+    for (const { rotulo, leitura } of casos) {
       const rede = fakeNetwork()
-      instalar(rede, { conversa: { status: 200, corpo: { conversaId: A, mensagens: lidas } } })
+      instalar(rede, { conversa: leitura })
       const corpos = corposEnviados()
-      CICLO_DA_CONVERSA.guardar(concluido)
-      CONVERSA_ACEITA.guardar({ chaveEnvio: chave, conversaId: B })
-      montar()
+      montar(caminhoDaConversaDoProfessor(A))
+      await screen.findByText(rotulo === 'carregando' ? 'Carregando a conversa…' : MENSAGENS_DE_ERRO.LIMITE_EXCEDIDO, { exact: false })
       await escrever('e a massa molar?')
       await waitFor(() => expect(corpos, rotulo).toHaveLength(1))
       expect(corpos[0]?.['conversaId'], rotulo).toBe(A)
+      // O pedido aparece mesmo sem a leitura, no lugar do "Carregando".
+      expect(within(conversa()).getByText('e a massa molar?'), rotulo).toBeTruthy()
+      expect(screen.queryByText('Carregando a conversa…'), rotulo).toBeNull()
       cleanup()
-      CICLO_DA_CONVERSA.guardar(undefined)
+      cicloDaConversa(A).guardar(undefined)
     }
   })
 
-  /** O pedido escrito no Início: sai sem `conversaId`, e a conversa dele é a que o `202` disser. */
-  const DO_INICIO: PedidoDaConversa = { texto: 'o que é mol?', turmaId: TURMA_A.id, disciplinaId: QUIMICA.id }
-  /** A conversa que a API ainda devolve como a mais recente, com mensagens anteriores a buscar. */
-  const ANTERIOR: FakeResponse = { status: 200, corpo: { conversaId: A, mensagens: [dela(1, 'PERGUNTA ANTIGA sobre mitose'), doAgente(2, 'RESPOSTA ANTIGA.')], anterior: id(1) } }
-  const semAAnterior = () => {
-    expect(within(conversa()).getByText(DO_INICIO.texto)).toBeTruthy()
-    expect(document.body.textContent).not.toContain('PERGUNTA ANTIGA')
-    expect(document.body.textContent).not.toContain('RESPOSTA ANTIGA')
-    expect(screen.queryByRole('button', { name: 'Ver mensagens anteriores' })).toBeNull()
-  }
-
-  it('o pedido do Início cuja execução falha aparece sozinho, sem a conversa anterior nem o "Ver mensagens anteriores" dela, e o seguinte vai para a conversa nova', async () => {
+  it('o `202` de um pedido da conversa não muda o endereço dela', async () => {
     const rede = fakeNetwork()
-    instalar(rede, { conversa: ANTERIOR, execucao: { status: 200, corpo: { id: id(950), tarefa: 'propor_ferramenta', estado: 'falhou', resultado: null, erro: 'IA_INDISPONIVEL' } } })
-    const corpos = corposEnviados()
-    CICLO_DA_CONVERSA.guardar({ etapa: 'esperando', pedido: DO_INICIO, chaveEnvio: 'chave-1', execucaoId: id(950), desde: Date.now() })
-    CONVERSA_ACEITA.guardar({ chaveEnvio: 'chave-1', conversaId: B })
-    montar()
-    await waitFor(() => expect(document.querySelector('[data-aviso-fila="falha"]')).not.toBeNull())
-    semAAnterior()
-    await escrever('e a massa molar?')
-    await waitFor(() => expect(corpos).toHaveLength(1))
-    expect(corpos[0]?.['conversaId']).toBe(B)
+    instalar(rede, { mensagens: aceito(A) })
+    const localizacao = montar(caminhoDaConversaDoProfessor(A))
+    await escrever('o que é mol?')
+    await waitFor(() => expect(cicloDaConversa(A).read()?.etapa).toBe('esperando'))
+    expect(localizacao.history).toEqual([caminhoDaConversaDoProfessor(A)])
   })
 
-  it('o pedido do Início recusado antes do `202` aparece sozinho, e o pedido seguinte vai sem `conversaId`', async () => {
+  it('o pedido no ar, o cartão e o texto da caixa de uma conversa não aparecem na outra', async () => {
     const rede = fakeNetwork()
-    instalar(rede, { conversa: ANTERIOR })
-    const corpos = corposEnviados()
-    CICLO_DA_CONVERSA.guardar({ etapa: 'falhou', pedido: DO_INICIO, chaveEnvio: 'chave-1', erro: 'IA_INDISPONIVEL' })
-    montar()
-    await waitFor(() => expect(document.querySelector('[data-aviso-fila="falha"]')).not.toBeNull())
-    semAAnterior()
-    await escrever('e a massa molar?')
-    await waitFor(() => expect(corpos).toHaveLength(1))
-    expect(corpos[0]).not.toHaveProperty('conversaId')
+    instalar(rede, { mensagens: aceito(A), conversa: (conversaId) => conversaCom([dela(1, conversaId === A ? 'pergunta da primeira' : 'pergunta da segunda')], conversaId) })
+    const localizacao = montar(caminhoDaConversaDoProfessor(A))
+    await screen.findByText('pergunta da primeira')
+    await escrever('pedido sintético da primeira')
+    await userEvent.setup().type(await caixa(), 'rascunho da primeira')
+    await userEvent.setup().click(within(barra()).getByRole('button', { name: 'Ferramenta' }))
+    await userEvent.setup().click(await screen.findByRole('menuitemradio', { name: /Rubrica/ }))
+    await screen.findByRole('region', { name: 'Ferramenta Rubrica' })
+    localizacao.ir(caminhoDaConversaDoProfessor(B))
+    // Nem por um quadro, enquanto a dela não chega: a leitura guardada é de uma conversa só.
+    expect(document.body.textContent).not.toContain('pergunta da primeira')
+    expect(await screen.findByText('pergunta da segunda')).toBeTruthy()
+    expect(((await caixa()) as HTMLTextAreaElement).value).toBe('')
+    expect(document.body.textContent).not.toContain('pergunta da primeira')
+    expect(document.body.textContent).not.toContain('pedido sintético da primeira')
+    expect(conversa().querySelector('[data-pensando]')).toBeNull()
+    expect(cartoes()).toHaveLength(0)
+
+    localizacao.ir(caminhoDaConversaDoProfessor(A))
+    expect(await screen.findByText('pedido sintético da primeira')).toBeTruthy()
+    expect(await screen.findByRole('region', { name: 'Ferramenta Rubrica' })).toBeTruthy()
   })
 
-  it('"Tentar de novo" depois de a execução falhar leva o `conversaId` do `202`, com chave nova; o envio não aceito repete como estava, com a mesma chave', async () => {
-    const casos = [
-      { rotulo: 'a execução falhou', ciclo: { etapa: 'falhou', pedido: DO_INICIO, chaveEnvio: 'chave-1', execucaoId: id(950), erro: 'IA_INDISPONIVEL' }, conversaId: B, chaveRepetida: false },
-      { rotulo: 'o envio não foi aceito', ciclo: { etapa: 'falhou', pedido: DO_INICIO, chaveEnvio: 'chave-9', erro: 'IA_INDISPONIVEL' }, conversaId: undefined, chaveRepetida: true },
-    ] satisfies { rotulo: string; ciclo: CicloDeExecucao<PedidoDaConversa>; conversaId: string | undefined; chaveRepetida: boolean }[]
-    for (const { rotulo, ciclo, conversaId, chaveRepetida } of casos) {
+  it('a execução que conclui lê a conversa de novo', async () => {
+    const rede = fakeNetwork()
+    let leituras = 0
+    instalar(rede, {
+      conversa: (conversaId) => (++leituras, conversaCom([dela(1, 'PERGUNTA ANTIGA')], conversaId)),
+      mensagens: aceito(A),
+      execucao: { status: 200, corpo: { id: id(950), tarefa: 'propor_ferramenta', estado: 'concluida', resultado: { tipo: 'mensagem', mensagem: doAgente(3, 'Resposta sintética.') }, erro: null } },
+    })
+    montar(caminhoDaConversaDoProfessor(A))
+    await screen.findByText('PERGUNTA ANTIGA')
+    await escrever('o que é mol?')
+    await screen.findByText('Resposta sintética.')
+    await waitFor(() => expect(leituras).toBe(2))
+  })
+
+  it('a conversa de um ano que acabou: a frase vem com "Começar uma nova", que leva ao Início', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { mensagens: erro(409, 'CONVERSA_DE_ANO_ENCERRADO') })
+    const localizacao = montar(caminhoDaConversaDoProfessor(A))
+    await escrever('o que é mol?')
+    const alerta = await within(conversa()).findByRole('alert')
+    expect(alerta.textContent).toBe(MENSAGENS_DE_ERRO.CONVERSA_DE_ANO_ENCERRADO)
+    await userEvent.setup().click(within(conversa()).getByRole('button', { name: 'Começar uma nova' }))
+    expect(localizacao.history.at(-1)).toBe(PROFESSOR_ROUTES.novaConversa)
+  })
+
+  it('o envio recusado com `NAO_ENCONTRADO` relê a conversa antes de trocar a tela: turma perdida fica com a frase, conversa apagada vira "não existe"', async () => {
+    for (const apagada of [false, true]) {
       const rede = fakeNetwork()
-      instalar(rede, { conversa: ANTERIOR })
-      const corpos = corposEnviados()
-      CICLO_DA_CONVERSA.guardar(ciclo)
-      CONVERSA_ACEITA.guardar({ chaveEnvio: 'chave-1', conversaId: B })
-      montar()
-      await userEvent.setup().click(await screen.findByRole('button', { name: 'Tentar de novo' }))
-      await waitFor(() => expect(corpos, rotulo).toHaveLength(1))
-      expect(corpos[0]?.['texto'], rotulo).toBe(DO_INICIO.texto)
-      expect(corpos[0]?.['conversaId'], rotulo).toBe(conversaId)
-      expect(corpos[0]?.['chaveEnvio'] === ciclo.chaveEnvio, rotulo).toBe(chaveRepetida)
+      let leituras = 0
+      let envios = 0
+      instalar(rede, { conversa: (conversaId) => (++leituras > 1 && apagada ? NAO_ENCONTRADO : conversaCom([dela(1, 'PERGUNTA ANTIGA')], conversaId)), mensagens: () => (++envios > 1 ? new Promise<FakeResponse>(() => undefined) : NAO_ENCONTRADO) })
+      montar(caminhoDaConversaDoProfessor(A))
+      await screen.findByText('PERGUNTA ANTIGA')
+      expect(leituras).toBe(1)
+      await escrever('o que é mol?')
+      await waitFor(() => expect(leituras, String(apagada)).toBe(2))
+      if (apagada) expect(await screen.findByText('Esta conversa não existe mais.')).toBeTruthy()
+      else {
+        expect((await within(conversa()).findByRole('alert')).textContent).toBe(MENSAGENS_DE_ERRO.NAO_ENCONTRADO)
+        expect(screen.queryByText('Esta conversa não existe mais.')).toBeNull()
+        // Uma releitura por recusa: o pedido seguinte, que sai do estado de falha, não relê de novo.
+        await escrever('e a massa molar?')
+        await waitFor(() => expect(envios).toBe(2))
+        await act(async () => new Promise((resolve) => setTimeout(resolve, 50)))
+        expect(leituras).toBe(2)
+      }
       cleanup()
-      CICLO_DA_CONVERSA.guardar(undefined)
-      CONVERSA_ACEITA.guardar(undefined)
+      cicloDaConversa(A).guardar(undefined)
     }
+  })
+
+  it('o envio recusado por outro motivo não relê a conversa', async () => {
+    const rede = fakeNetwork()
+    let leituras = 0
+    instalar(rede, { conversa: (conversaId) => (++leituras, conversaCom([dela(1, 'PERGUNTA ANTIGA')], conversaId)), mensagens: erro(422, 'TEMA_FORA_DO_MATERIAL') })
+    montar(caminhoDaConversaDoProfessor(A))
+    await screen.findByText('PERGUNTA ANTIGA')
+    await escrever('o que é mol?')
+    await within(conversa()).findByRole('alert')
+    expect(leituras).toBe(1)
+    expect(screen.queryByRole('button', { name: 'Começar uma nova' })).toBeNull()
   })
 })

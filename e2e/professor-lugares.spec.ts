@@ -67,7 +67,9 @@ test.describe('a navegação do professor na A2 (D73)', () => {
       await expect(page.getByText(/Seu time/)).toHaveCount(0)
     }
     // Dentro da conversa, "Início" continua selecionado (o documento aberto acende "Criados": `areas/navigation.test.ts`).
-    await irPara(page, '/professor/conversa')
+    await irPara(page, `/professor/conversa/${api.conversaId}`)
+    // O endereço fica: sem conversa que abrir, a tela iria ao Início, e o item selecionado não provaria nada.
+    await expect(page).toHaveURL(new RegExp(`/professor/conversa/${api.conversaId}$`))
     await expect(secoes(page).getByRole('link', { name: 'Início' })).toHaveAttribute('aria-current', 'page')
     await expect(page.getByText(/Seu time/)).toHaveCount(0)
   })

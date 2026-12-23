@@ -162,9 +162,10 @@ Estados, textos e foco em `cenarios.md` §3.
   nem cartão, vai a Início. O ciclo, o cartão e a geração (`CICLO_DA_FERRAMENTA`) passam a ser **por conversa**, e a página Ferramentas tem
   a geração dela: a de uma nunca aparece em outra. Título, "Renomear" e "Apagar" no cabeçalho, depois que ela nasce. **A aba diz sempre "Conversa com o Assistente"**, nunca o título. Ano encerrado: sem caixa, propostas e cartões sem ação, com a frase do RF4.
   `artefato_gerado` leva à folha em Criados; sem `artefatoId`, sem link
-- **Até a 5.0** (2.0, provisório): a tela mostra só a conversa mais recente. Início envia sem `conversaId` e abre uma nova; a Conversa e o "Só
-  conversar" enviam o da conversa à vista: o do `202` do ciclo atual (guardado em `createTabStore` com a `chaveEnvio`) enquanto a resposta não foi
-  relida (`pendenteNaConversa`), e depois o do `GET /assistente/conversa`. A 5.0 troca isso pelo endereço
+- **A conversa cabe na janela** (5.0): do `md` para cima a página não rola; as mensagens rolam **por dentro**, acima da caixa (`useTopoDoMiolo`, como em
+  "O que o Assistente fez"). Abaixo disso a página rola, com a caixa presa
+- **A conversa à vista é a do endereço** (5.0): Início envia sem `conversaId` e abre uma nova; a caixa, o "Só conversar" e o "Tentar de novo" de uma
+  conversa enviam o `conversaId` dela. A web não lê mais o `GET /assistente/conversa` (a mais recente), que fica na API até a 14.0
 - **A lista** (6.0): `ListaDeConversas`, agrupada no cliente pelo dia de `America/Sao_Paulo`. A ≥ 1024 px, na lateral, com
   "Nova conversa", rolando **por dentro**, o pé com "Sair" à vista; no trilho e abaixo de 768 px, a página
   `/conversas`. Mais itens só por botão, nunca ao rolar (D59)

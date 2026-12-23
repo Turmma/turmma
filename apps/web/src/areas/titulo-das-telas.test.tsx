@@ -281,7 +281,7 @@ describe('a turma que sai com a tela aberta', () => {
 describe('a conversa é a exceção: o `h1` existe, escondido, com o texto de hoje', () => {
   const CONVERSAS: readonly (readonly [string, () => ReactElement, string])[] = [
     ['Início do professor', () => <Home />, 'Início'],
-    ['conversa com o Assistente de ensino', () => <Conversa />, 'Conversa com o Assistente de ensino'],
+    ['conversa com o Assistente de ensino, antes de o título dela ser lido', () => <Conversa conversaId={UUID_DA_TURMA} />, 'Conversa com o Assistente de ensino'],
     ['o que o Assistente de ensino fez', () => <Time />, 'Assistente de ensino'],
     ['o que o Tutor viu, do professor', () => <TutorDoProfessor />, 'Tutor'],
     ['Tutor do aluno', () => <TutorDoAluno />, 'Tutor'],

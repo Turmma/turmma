@@ -6,7 +6,7 @@ import { Menu, type MenuItem } from '../../../components/ui/overlays/Menu'
 import { Select } from '../../../components/ui/fields/Select'
 import { AtalhosDeFerramenta } from './AtalhosDeFerramenta'
 import { CATALOGO_DE_FERRAMENTAS, isFerramenta, ferramentaDoCatalogo, iniciaisDoPedido } from '../ferramentas/ferramentas'
-import { openCartaoNaConversa, CARTAO_DA_CONVERSA, CONTEXTO_ESCOLHIDO, type PedidoDaConversa } from './memoria-do-professor'
+import { openCartaoNaConversa, cartaoDaConversa, CONTEXTO_ESCOLHIDO, type PedidoDaConversa } from './memoria-do-professor'
 import type { TurmaDaProfessora } from '../comum/turmas-da-professora'
 
 /** O pedido sem ferramenta escolhida: o Assistente lê o pedido e pergunta antes de abrir uma (D18). */
@@ -25,7 +25,9 @@ interface PropsDaCaixa {
   /** As turmas com vínculo confirmado da professora, e a escolhida. Sem turma não há caixa: quem usa mostra o que falta. */
   readonly turmas: readonly TurmaDaProfessora[]
   readonly turma: TurmaDaProfessora
-  /** Manda o pedido ao Assistente. Devolve `false`, sem mandar, com outro pedido ainda no ar. */
+  /** A conversa em que o cartão abre e que o pedido enviado fecha: o id dela, ou `CONVERSA_NOVA`. */
+  readonly conversa: string
+  /** Manda o pedido ao Assistente. Na conversa, devolve `false`, sem mandar, com outro pedido dela ainda no ar; no Início sempre manda. */
   readonly start: (pedido: PedidoDaConversa) => boolean
   /** Um pedido ao Assistente está no ar: outro não sai. */
   readonly respondendo: boolean
@@ -56,13 +58,13 @@ interface PropsDaCaixa {
  *
  * O texto é limpo e o estado muda na hora do envio, sem esperar resposta nenhuma: o segundo Enter não manda de novo.
  */
-export function CaixaDoAssistente({ turmas, turma, start: iniciar, respondendo, desligada, depois, semMenu = false, funcaoSuspensa = () => false }: PropsDaCaixa) {
+export function CaixaDoAssistente({ turmas, turma, conversa, start: iniciar, respondendo, desligada, depois, semMenu = false, funcaoSuspensa = () => false }: PropsDaCaixa) {
   const [texto, definirTexto] = useState('')
   const [ferramenta, definirFerramenta] = useState<Ferramenta | typeof SEM_FERRAMENTA>(SEM_FERRAMENTA)
   const escolhida = ferramenta === SEM_FERRAMENTA ? undefined : ferramentaDoCatalogo(ferramenta)
 
   function openCartao(daFerramenta: Ferramenta, pedido: string): void {
-    openCartaoNaConversa({ ferramenta: daFerramenta, iniciais: iniciaisDoPedido(daFerramenta, pedido, turma.valor) })
+    openCartaoNaConversa(conversa, { ferramenta: daFerramenta, iniciais: iniciaisDoPedido(daFerramenta, pedido, turma.valor) })
     definirFerramenta(SEM_FERRAMENTA)
     depois?.()
   }
@@ -83,10 +85,10 @@ export function CaixaDoAssistente({ turmas, turma, start: iniciar, respondendo, 
       openCartao(ferramenta, pedido)
       return
     }
-    // `iniciar` grava o pedido como enviado antes de devolver: o segundo Enter encontra o pedido no ar.
+    // `iniciar` grava o pedido como enviado antes de devolver, e o texto sai da caixa: o segundo Enter não manda de novo.
     if (!iniciar({ texto: pedido, turmaId: turma.turmaId, disciplinaId: turma.disciplinaId })) return
     definirTexto('')
-    CARTAO_DA_CONVERSA.guardar(undefined)
+    cartaoDaConversa(conversa).guardar(undefined)
     depois?.()
   }
 

@@ -56,14 +56,14 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
   - [ ] 4.5 Runbook: passos 2 e 4 da volta, com a conferência, e `volta-da-f7.int.test.ts`
   - [ ] 4.6 Testes: o artefato na conversa certa, o vínculo encerrado, o ano, a corrida com apagar, a volta
 
-- [ ] **5.0 — Cada conversa abre no próprio endereço, com o pedido e o cartão dela**
-  - [ ] 5.1 `/conversa/:id` e `/conversa` (a que não nasceu), com a troca de endereço no `202`; sem pedido nem cartão, Início
-  - [ ] 5.2 O ciclo do pedido e o cartão por conversa, em `createTabStore`
-  - [ ] 5.3 A leitura pelo id e os estados; a aba sempre "Conversa com o Assistente", o `h1` à vista com o título
-  - [ ] 5.4 "Voltar ao pedido" em Início; saem "Nenhuma conversa ainda" e "Abrir a conversa com o Assistente": `git grep` dos dois em `apps/`, `e2e/`, `docs/`, cada ocorrência trocada ou justificada
-  - [ ] 5.5 `paths.ts:15,248`, `Home.tsx:100`, `routes.tsx:43`; `docs/interface.md:109-112`, `:1323`, `:2534` (o `h1` só para leitor de tela) e 1.1
-  - [ ] 5.6 O passo 2 do roteiro da demonstração contra `e2e/roteiro-da-demonstracao.spec.ts`
-  - [ ] 5.7 Testes: a troca de endereço no `202`, o pedido e o cartão que não passam de uma a outra, os estados, o recomeço
+- [x] **5.0 — Cada conversa abre no próprio endereço, com o pedido e o cartão dela**
+  - [x] 5.1 `/conversa/:id` e `/conversa` (a que não nasceu), com a troca de endereço no `202`; sem pedido nem cartão, Início
+  - [x] 5.2 O ciclo do pedido e o cartão por conversa, em `createTabStore`
+  - [x] 5.3 A leitura pelo id e os estados; a aba sempre "Conversa com o Assistente", o `h1` à vista com o título
+  - [x] 5.4 "Voltar ao pedido" em Início; saem "Nenhuma conversa ainda" e "Abrir a conversa com o Assistente": `git grep` dos dois em `apps/`, `e2e/`, `docs/`, cada ocorrência trocada ou justificada
+  - [x] 5.5 `paths.ts:15,248`, `Home.tsx:100`, `routes.tsx:43`; `docs/interface.md:109-112`, `:1323`, `:2534` (o `h1` só para leitor de tela) e 1.1
+  - [x] 5.6 O passo 2 do roteiro da demonstração contra `e2e/roteiro-da-demonstracao.spec.ts`
+  - [x] 5.7 Testes: a troca de endereço no `202`, o pedido e o cartão que não passam de uma a outra, os estados, o recomeço
 
 - [ ] **14.0 — O que o professor gera fica na conversa em que ele pediu**
   - [ ] 14.1 A geração por conversa, em `createTabStore`; a página Ferramentas tem a dela

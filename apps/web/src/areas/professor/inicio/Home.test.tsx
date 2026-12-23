@@ -10,7 +10,7 @@ import { PROFESSOR_ROUTES } from '../../../paths'
 import { TEXTO_DA_SUSPENSAO } from '../comum/avisos'
 import { CaixaDoAssistente } from '../assistente/CaixaDoAssistente'
 import Home from './Home'
-import { CARTAO_DA_CONVERSA, CICLO_DA_CONVERSA, CONTEXTO_ESCOLHIDO, CONVERSA_ACEITA } from '../assistente/memoria-do-professor'
+import { cartaoDaConversa, cicloDaConversa, CONTEXTO_ESCOLHIDO, CONVERSA_NOVA, FOCAR_A_CAIXA } from '../assistente/memoria-do-professor'
 import type { TurmaDaProfessora } from '../comum/turmas-da-professora'
 
 /**
@@ -85,9 +85,10 @@ function montar() {
 beforeEach(() => {
   // O `jsdom` não tem `matchMedia`: a caixa de pedido lê o ponteiro (dedo ou teclado) para decidir o que o Enter faz.
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }))
-  CARTAO_DA_CONVERSA.guardar(undefined)
+  cartaoDaConversa(CONVERSA_NOVA).guardar(undefined)
   CONTEXTO_ESCOLHIDO.guardar(undefined)
-  CICLO_DA_CONVERSA.guardar(undefined)
+  cicloDaConversa(CONVERSA_NOVA).guardar(undefined)
+  FOCAR_A_CAIXA.guardar(undefined)
 })
 
 afterEach(() => {
@@ -143,7 +144,19 @@ describe('os quatro estados do Início', () => {
     expect(localizacao.history.at(-1)).toBe(PROFESSOR_ROUTES.turmas)
   })
 
-  it('com dado: a caixa com a turma, os atalhos, o aviso de IA e o link para a conversa; o título da tela é só para o leitor de tela', async () => {
+  it('o pedido de foco é desta chegada: sem turma confirmada, não sobra para a visita seguinte', async () => {
+    FOCAR_A_CAIXA.guardar(true)
+    instalar(fakeNetwork(), { vinculos: { status: 200, corpo: { itens: [vinculo(1, TURMA_A, QUIMICA, 'pendente')] } } })
+    montar()
+    await screen.findByText('Falta uma turma confirmada')
+    cleanup()
+    instalar(fakeNetwork())
+    montar()
+    await caixa()
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('com dado: a caixa com a turma, os atalhos e o aviso de IA, sem link nenhum para a conversa; o título da tela é só para o leitor de tela', async () => {
     const rede = fakeNetwork()
     instalar(rede, { vinculos: DUAS_TURMAS })
     montar()
@@ -156,8 +169,10 @@ describe('os quatro estados do Início', () => {
     expect(aviso.textContent).toBe('O Assistente é uma IA e pode errar · Nada chega à turma sem você aprovar')
     // Sem link no aviso: o trecho em negrito é texto (o mockup o liga a Configurações, que não é desta tela).
     expect(aviso.querySelector('a, button')).toBeNull()
-    const conversa = screen.getByRole('link', { name: 'Abrir a conversa com o Assistente' })
-    expect(conversa.getAttribute('href')).toBe(PROFESSOR_ROUTES.conversa)
+    // Quem abre o Início não é levada à caixa: o foco só vai quando uma conversa pede.
+    expect(document.activeElement).toBe(document.body)
+    // Sem pedido nem cartão não há o que retomar.
+    expect(screen.queryByRole('link', { name: 'Voltar ao pedido' })).toBeNull()
     const titulo = screen.getByRole('heading', { level: 1, name: 'Início' })
     expect(titulo.className).toContain('sr-only')
     // O menu "Ferramenta" saiu da caixa: os atalhos tomaram o lugar dele.
@@ -230,11 +245,11 @@ describe('os atalhos de ferramenta', () => {
     await usuario.selectOptions(await screen.findByLabelText('Turma e disciplina'), VALOR_DA_TURMA_B)
     await usuario.type(await caixa(), 'Equilíbrio químico')
     await usuario.click(atalho('Atividade'))
-    expect(CARTAO_DA_CONVERSA.read()).toEqual({ ferramenta: 'atividade_objetiva', iniciais: { turma: VALOR_DA_TURMA_B, tema: 'Equilíbrio químico' } })
+    expect(cartaoDaConversa(CONVERSA_NOVA).read()).toEqual({ ferramenta: 'atividade_objetiva', iniciais: { turma: VALOR_DA_TURMA_B, tema: 'Equilíbrio químico' } })
     expect(localizacao.history.at(-1)).toBe(PROFESSOR_ROUTES.conversa)
 
     await usuario.click(atalho('Plano de aula'))
-    expect(CARTAO_DA_CONVERSA.read()).toEqual({ ferramenta: 'plano_de_aula', iniciais: { turma: VALOR_DA_TURMA_B, tema: 'Equilíbrio químico' } })
+    expect(cartaoDaConversa(CONVERSA_NOVA).read()).toEqual({ ferramenta: 'plano_de_aula', iniciais: { turma: VALOR_DA_TURMA_B, tema: 'Equilíbrio químico' } })
     // Atalho é a escolha da ferramenta: nenhum pedido sai para o Assistente.
     expect(chamadasA(rede, '/v1/assistente/mensagens')).toHaveLength(0)
   })
@@ -245,7 +260,7 @@ describe('os atalhos de ferramenta', () => {
     montar()
     await caixa()
     await userEvent.setup().click(atalho('Plano de aula'))
-    expect(CARTAO_DA_CONVERSA.read()).toEqual({ ferramenta: 'plano_de_aula', iniciais: { turma: VALOR_DA_TURMA_A } })
+    expect(cartaoDaConversa(CONVERSA_NOVA).read()).toEqual({ ferramenta: 'plano_de_aula', iniciais: { turma: VALOR_DA_TURMA_A } })
   })
 
   it('a Adaptação abre sem ler a caixa: o que foi escrito não chega a ela por caminho nenhum (D35)', async () => {
@@ -255,8 +270,8 @@ describe('os atalhos de ferramenta', () => {
     const usuario = userEvent.setup()
     await usuario.type(await caixa(), 'prova adaptada para um aluno com laudo')
     await usuario.click(atalho('Adaptação'))
-    expect(CARTAO_DA_CONVERSA.read()).toEqual({ ferramenta: 'adaptacao', iniciais: {} })
-    expect(JSON.stringify(CARTAO_DA_CONVERSA.read())).not.toContain('laudo')
+    expect(cartaoDaConversa(CONVERSA_NOVA).read()).toEqual({ ferramenta: 'adaptacao', iniciais: {} })
+    expect(JSON.stringify(cartaoDaConversa(CONVERSA_NOVA).read())).not.toContain('laudo')
     expect(localizacao.history.at(-1)).toBe(PROFESSOR_ROUTES.conversa)
     expect(chamadasA(rede, '/v1/assistente/mensagens')).toHaveLength(0)
   })
@@ -269,7 +284,7 @@ describe('os atalhos de ferramenta', () => {
     await usuario.selectOptions(await screen.findByLabelText('Turma e disciplina'), VALOR_DA_TURMA_B)
     await usuario.type(await caixa(), 'rubrica para a redação que colei aqui')
     await usuario.click(atalho('Rubrica'))
-    expect(CARTAO_DA_CONVERSA.read()).toEqual({ ferramenta: 'rubrica', iniciais: { turma: VALOR_DA_TURMA_B } })
+    expect(cartaoDaConversa(CONVERSA_NOVA).read()).toEqual({ ferramenta: 'rubrica', iniciais: { turma: VALOR_DA_TURMA_B } })
     expect(localizacao.history.at(-1)).toBe(PROFESSOR_ROUTES.conversa)
     expect(chamadasA(rede, '/v1/assistente/mensagens')).toHaveLength(0)
   })
@@ -282,12 +297,34 @@ describe('os atalhos de ferramenta', () => {
     await usuario.type(await caixa(), 'Faça uma atividade sobre equilíbrio químico')
     await usuario.click(screen.getByRole('button', { name: 'Enviar' }))
     await waitFor(() => expect(chamadasA(rede, '/v1/assistente/mensagens')).toHaveLength(1))
-    expect(CARTAO_DA_CONVERSA.read()).toBeUndefined()
+    expect(cartaoDaConversa(CONVERSA_NOVA).read()).toBeUndefined()
     expect(localizacao.history.at(-1)).toBe(PROFESSOR_ROUTES.conversa)
     expect(((await caixa()) as HTMLTextAreaElement).value).toBe('')
   })
 
-  it('o pedido do Início vai sem `conversaId`, mesmo com a conversa de um pedido anterior guardada: abre uma conversa nova (RF1)', async () => {
+  it('"Voltar ao pedido" só com um pedido ou um cartão esperando em `/conversa`, e não com o de uma conversa que já nasceu', async () => {
+    const pedido = { texto: 'o que é mol?', turmaId: TURMA_A.id, disciplinaId: QUIMICA.id }
+    const casos = [
+      { rotulo: 'pedido recusado antes do 202', preparar: () => cicloDaConversa(CONVERSA_NOVA).guardar({ etapa: 'falhou', pedido, chaveEnvio: 'chave-1', erro: 'IA_INDISPONIVEL' }), tem: true },
+      { rotulo: 'cartão aberto', preparar: () => cartaoDaConversa(CONVERSA_NOVA).guardar({ ferramenta: 'rubrica', iniciais: {} }), tem: true },
+      { rotulo: 'pedido de uma conversa nascida', preparar: () => cicloDaConversa(id(971)).guardar({ etapa: 'falhou', pedido, chaveEnvio: 'chave-2', erro: 'IA_INDISPONIVEL' }), tem: false },
+    ]
+    for (const { rotulo, preparar, tem } of casos) {
+      const rede = fakeNetwork()
+      instalar(rede)
+      preparar()
+      montar()
+      await caixa()
+      const link = screen.queryByRole('link', { name: 'Voltar ao pedido' })
+      expect(link?.getAttribute('href') ?? undefined, rotulo).toBe(tem ? PROFESSOR_ROUTES.conversa : undefined)
+      cleanup()
+      cicloDaConversa(CONVERSA_NOVA).guardar(undefined)
+      cartaoDaConversa(CONVERSA_NOVA).guardar(undefined)
+      cicloDaConversa(id(971)).guardar(undefined)
+    }
+  })
+
+  it('o pedido do Início vai sem `conversaId`, mesmo com o pedido de uma conversa anterior guardado: abre uma conversa nova (RF1)', async () => {
     const rede = fakeNetwork()
     instalar(rede, { vinculos: DUAS_TURMAS })
     const corpos: Record<string, unknown>[] = []
@@ -296,7 +333,7 @@ describe('os atalhos de ferramenta', () => {
       if (caminho === '/v1/assistente/mensagens') corpos.push(JSON.parse(String(opcoes?.body)) as Record<string, unknown>)
       return daRede(caminho, opcoes)
     })
-    CONVERSA_ACEITA.guardar({ chaveEnvio: 'chave-1', conversaId: id(971) })
+    cicloDaConversa(id(971)).guardar({ etapa: 'falhou', pedido: { texto: 'pedido anterior', turmaId: TURMA_A.id, disciplinaId: QUIMICA.id, conversaId: id(971) }, chaveEnvio: 'chave-1', erro: 'IA_INDISPONIVEL' })
     montar()
     const usuario = userEvent.setup()
     await usuario.type(await caixa(), 'o que é mol?')
@@ -365,7 +402,7 @@ describe('a função suspensa pela escola', () => {
     ])
     // O desligado não aciona: nada abre.
     await userEvent.setup().click(atalho('Adaptação'))
-    expect(CARTAO_DA_CONVERSA.read()).toBeUndefined()
+    expect(cartaoDaConversa(CONVERSA_NOVA).read()).toBeUndefined()
   })
 })
 
@@ -374,7 +411,7 @@ describe('a mesma caixa na conversa, sem `semMenu`', () => {
     const turma: TurmaDaProfessora = { valor: VALOR_DA_TURMA_A, turmaId: TURMA_A.id, disciplinaId: QUIMICA.id, turmaNome: TURMA_A.nome, rotulo: '1º A · Química' }
     renderScreen(
       <Router hook={memoryLocation({ path: PROFESSOR_ROUTES.conversa }).hook}>
-        <CaixaDoAssistente turmas={[turma]} turma={turma} start={() => true} respondendo={false} desligada={false} />
+        <CaixaDoAssistente turmas={[turma]} turma={turma} conversa={CONVERSA_NOVA} start={() => true} respondendo={false} desligada={false} />
       </Router>,
     )
     expect(screen.getByRole('button', { name: 'Ferramenta' })).toBeTruthy()

@@ -6265,3 +6265,35 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
       todos os usuários do Redis de teste:** apagar só os da própria bancada, ou usar um Redis por execução. Dono: Implementador, em trabalho próprio
 - [ ] (`12_task`, `infra-guardian` 2ª, 22/12/2026) **O `EXPLAIN (ANALYZE)` da lista com a escola fora da estatística mede só a primeira página:** medir
       também com cursor (`assistente.int.test.ts`). Dono: Implementador, em trabalho próprio
+
+## Da chat-e-ferramentas-professor, tarefa 5.0
+
+- [ ] **Troca de rede na máquina derruba o e2e** (dono: Orquestrador, correção de processo). O Chromium aborta os pedidos em voo com
+      `net::ERR_NETWORK_CHANGED` quando muda um endereço ou uma interface de rede, e a tela não monta: foi a causa dos 4 vermelhos de
+      `e2e/professor-ferramentas.spec.ts` no celular no 1º portão da correção `2026-12-22-e2e-decima-quarta-fatia` e de 1 em 264 nas repetições
+      da 5.0 (evidência no `5_task.md`). Vêm de dois lados: o contêiner que reinicia em outra linha (o teste de integração isolado faz `stop` e
+      `start` do Postgres e não passa pela fila de carga) e o IPv6 do provedor, que troca sozinho. A fila não cobre o segundo: o conserto é
+      fazer o navegador do e2e não sentir a troca, com teste que reproduza.
+- [ ] **Pedido do Início substituído e depois recusado antes do `202` some sem aviso** (dono: desenho; revisores da 5.0): a professora
+  manda outro pedido antes da resposta do primeiro, e o primeiro é recusado: não há aviso nem "Tentar de novo", e nenhum caso
+  fixa o esperado. `prd.md` RF1 e `cenarios.md` §3 não tratam o caso; avisar pede desenho e texto de tela.
+- [ ] **Recarregar `/conversa/:id` com a execução em curso não mostra "pensando" nem relê** (dono: tarefa própria; `infra-guardian`):
+  a limitação vem de antes da 5.0.
+- [ ] **k6 `infra/k6/justica-entre-escolas.js` não lê `GET /assistente/conversas/:id/mensagens`** (`infra-guardian`).
+- [ ] **Aviso de "não escreva nome de aluno" na caixa de pedido** (`privacy-guardian`): o título da conversa agora aparece grande.
+  É texto de tela novo; avaliar junto da 10.0. Usar a mesma frase do cartão, que inclui a condição do aluno (2ª rodada).
+- [ ] **Conversa com o celular deitado** (`frontend-reviewer`): a rolagem interna é do `md` para cima (`cenarios.md` §3, "cabe na
+  janela") e não olha a altura.
+- [ ] **"Ver mensagens anteriores" que falha não diz nada** (`frontend-reviewer`): já era assim.
+- [ ] **Caixa desligada com o cartão aberto toma quase metade da tela no celular** (`frontend-reviewer`): já era assim.
+- [ ] **"Gerar atividade" abre meio coberto a 1366 × 768** (`frontend-reviewer` 2ª; para a 14.0, que mexe no cartão dentro da conversa):
+  `Conversa.tsx`, o botão vai de 565 a 609 px e a barra começa em 590. A área rola e o Tab traz o botão à vista.
+- [ ] **`oCartaoAbreNoTopo` passa também se o cartão rolar além do topo** (`frontend-reviewer` 2ª; para a 14.0):
+  `e2e/professor-conversa.spec.ts`, comparar o valor absoluto, e não só `toBeLessThanOrEqual(8)`.
+- [ ] **A 360 px a casca corta textos** (`frontend-reviewer` 2ª): a barra de baixo mostra "FERRAMEN…" e o topo, "Colég…".
+- [ ] **Dois comentários dizem a mesma coisa em `Conversa.tsx`** (`revisor-geral` 2ª; para a 14.0): o de `chegouComPedido` e o do bloco
+  do foco; no primeiro, deixar só por que o cartão aberto fica de fora (`cartao === undefined`).
+- [ ] **`techspec.md` §9, "A conversa à vista é a do endereço", sem a exceção** (`revisor-geral` 2ª; para a 14.0): o "Tentar de novo"
+  depois de a consulta da execução falhar repete a mesma `chaveEnvio` sem `conversaId` (`Conversa.tsx`, `retryDoPedido`).
+- [ ] **Limpeza do caso `/conversa/nova` não roda se uma asserção falhar antes** (`test-engineer` 2ª; para a 14.0): pôr `'nova'` em
+  `CONVERSAS`, em `Conversa.test.tsx`, que o `beforeEach` limpa.

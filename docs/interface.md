@@ -108,8 +108,9 @@ existe e onde nasce o que falta: a **X1** troca a pele e a casca com os itens de
   atividade aplicada depois usa a habilidade trocada
 - **Conversas**, embaixo dos lugares, lista as conversas do professor, agrupadas por data (hoje,
   ontem, 7 dias, mais antigas), cada uma no próprio endereço. A coordenação nunca vê (regra 70,
-  item 8; P06). O MVP tem uma conversa só por professora (decisão 19 de `docs/mvp-rapido.md`); a
-  lista nasce com o histórico de conversas, no F7
+  item 8; P06). Desde o F7 (chat-e-ferramentas-professor) cada conversa abre em
+  `/professor/conversa/<id>`, com as mensagens, as propostas, o pedido no ar e o cartão dela; a
+  lista embaixo dos lugares é da tarefa seguinte da mesma funcionalidade
 - **O sino "Esperando você"** fica no canto de cima da área de conteúdo e tomou o lugar de "Seu
   time": o que um agente deixa esperando o professor vira item de uma fila só, e o agente continua
   assinando o que fez (seção 1.3). **"Seu time" saiu da lateral na X3** (tarefa 2.0): o pé da
@@ -157,6 +158,12 @@ Com o sim, a ferramenta aparece **como cartão dentro da conversa**, já preench
 foi entendido (turma 2ºB, tema estequiometria, dez questões). O professor ajusta os campos e
 gera. O resultado é o mesmo artefato do formulário: salvo, ligado à turma, no calendário,
 com a página de origem.
+
+O cartão e o pedido no ar são **de uma conversa só** (F7): abrir outra não os leva junto, e voltar
+os traz. O que sai do Início mora em `/professor/conversa`, a conversa que ainda não nasceu: o cartão
+aberto por um atalho fica ali, e o pedido enviado passa ao endereço da conversa dele assim que a API
+a devolve, sem entrada nova no histórico e sem tirar o foco da caixa. Se a professora já saiu dali ou
+mandou outro pedido, o endereço não muda, e o pedido está na conversa que nasceu.
 
 Com "só conversar", o chat responde normalmente, sem artefato salvo, e continua citando o
 material.
@@ -1320,7 +1327,8 @@ para ninguém confundir com a tela de uma escola. As medidas estão na seção 1
   alvo de toque de 44 px na ação principal. Nenhum fluxo exige o celular
 - **Padrão de página** (D80, item 6, que revê o P03): **toda tela aberta por um lugar da lateral
   tem título visível**, que é o `<h1>`, e título próprio na aba do navegador (regra 50, item 11). A
-  conversa é a exceção: o `<h1>` dela existe só para leitor de tela. **Até três abas**, nunca uma
+  conversa é a exceção: o `<h1>` dela existe só para leitor de tela, menos o da conversa do
+  professor com o Assistente já nascida, que mostra o título dela. **Até três abas**, nunca uma
   dentro da outra. **Linha inteira clicável**, sem "Ver" repetido. O detalhe abre num **painel ao
   lado, de 480 px**, e como folha de baixo no celular. **Um botão cheio por tela.** As medidas
   estão na 9.3 e os tipos de página, na 11.2
@@ -2474,7 +2482,8 @@ Na barra de baixo cada lugar é uma coluna: o ícone de 28 px numa pílula de 48
 12 px em 700, caixa-alta. O ícone do `lucide` não tem versão ilustrada: ele entra no ladrilho da
 família dele, e os 28 px são o miolo desse ladrilho (a peça de 32 px). Nome comprido corta com
 reticências. Na conversa, em qualquer largura, a caixa de pedido fica presa embaixo e a lista rola
-por trás. Enquanto a barra de baixo existe, a página reserva o lugar dela (`--barra-baixo`): o último
+por trás; na conversa do professor com o Assistente, do `md` para cima, a lista rola **por dentro**, e a
+página não rola. Enquanto a barra de baixo existe, a página reserva o lugar dela (`--barra-baixo`): o último
 botão da tela termina acima da barra, o foco do teclado nunca para atrás dela, e a barra presa
 (`StickyFooter`) de uma tela sobe para ficar logo acima.
 
@@ -2531,8 +2540,10 @@ mostrar o título e ganha as larguras novas; a composição de cada tipo chega c
 **O cabeçalho** de toda tela aberta por um lugar da lateral:
 
 - **O título é o `h1`, visível, em `t-titulo`**, numa linha de no mínimo 64 px, e cada tela tem o
-  título dela na aba do navegador (RF12 da X1). Na conversa o `h1` existe só para leitor de tela.
-  O texto do `h1` das telas de hoje não muda, e a página continua com um `<main>` só
+  título dela na aba do navegador (RF12 da X1). No Início e na conversa com um agente o `h1` existe
+  só para leitor de tela; a conversa do professor com o Assistente, depois que nasce, mostra o título
+  dela no `h1`, e a aba do navegador diz sempre "Conversa com o Assistente", nunca o título.
+  O texto do `h1` das outras telas não muda, e a página continua com um `<main>` só
 - **À direita**, a ação da tela (no máximo uma cheia) e o menu "Mais opções"
 - **Tela de objeto tem o voltar** numa linha própria, de 28 px, em cima do título: "‹ origem", em
   `t-selo`, `sutil`
@@ -2690,9 +2701,18 @@ ferramenta (D18): abre o cartão na conversa com a turma e, como tema, o que est
 Adaptação abre sem ler a caixa (D35). O pedido escrito e enviado vai ao Assistente, que pergunta
 antes. **Web** (D68), o anexo (P07) e a linha do dia (F2, F8) continuam fora. **O que espera a
 professora não está no Início: está no sino.** O menu **Ferramenta** fica na caixa da conversa.
+Com um pedido ainda sem conversa, ou com o cartão aberto em `/professor/conversa`, o Início mostra o
+link **"Voltar ao pedido"**; sem nenhum dos dois, link nenhum. Um pedido novo do Início não espera o
+anterior: cada um abre a sua conversa.
 
 **A conversa, o selo de IA e os cartões** (era 11.3; X3).
 
+- **Cada conversa tem o próprio endereço** (F7). Os estados: "Carregando a conversa…"; o erro de
+  leitura com "Tentar de novo"; e, para a apagada, a de outra pessoa e a que nunca existiu, a mesma
+  tela, "Esta conversa não existe mais.", com **"Começar uma nova"**, que leva ao Início (regra 10,
+  item 6). `/professor/conversa` sem pedido nem cartão também vai ao Início, com o foco na caixa. O
+  envio recusado porque a conversa é de um ano letivo que acabou traz a frase e o mesmo "Começar uma
+  nova"
 - **Quem escreve** fica à direita, em balão. **A IA não tem balão**: texto na largura da coluna, e
   em cima a **assinatura** — o avatar do agente, o nome da função e o selo "IA"
 - **O selo de IA** (seção 6) é um conjunto só, igual em todo o produto: "IA" ao lado do nome do

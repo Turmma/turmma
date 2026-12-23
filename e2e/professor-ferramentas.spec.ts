@@ -571,8 +571,9 @@ test.describe('o cartão Rubrica (assistente-e-papel-na-discursiva, 9.0; RF2)', 
       return { status: 202, corpo: { execucaoId: randomUUID() } }
     })
     const cartao = page.locator('[data-cartao-de-ferramenta="rubrica"]')
+    const endereco = `/professor/conversa/${api.conversaId}`
     const abrirPelaConversa = async () => {
-      await irPara(page, '/professor/conversa')
+      await irPara(page, endereco)
       await activate(page.getByRole('button', { name: 'Ferramenta' }), hasTouch)
       await activate(page.getByRole('menuitemradio', { name: /Rubrica/ }), hasTouch)
       await expect(cartao.getByLabel('Enunciado da questão')).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
@@ -581,7 +582,7 @@ test.describe('o cartão Rubrica (assistente-e-papel-na-discursiva, 9.0; RF2)', 
       await expect(cartao.locator('[data-avisos-da-rubrica] li').first()).toBeInViewport({ ratio: 1 })
     }
     await loadUnthrottled(page, async () => {
-      await entrarPelaApi(page, primeira, '/professor/conversa')
+      await entrarPelaApi(page, primeira, endereco)
       await abrirPelaConversa()
     })
     await cartao.getByLabel('Enunciado da questão').fill('Enunciado da primeira pessoa')

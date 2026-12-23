@@ -896,6 +896,20 @@ export async function apagarSerieNoBanco(escolaId: string, etapa: 'ef_anos_finai
 }
 
 /**
+ * Uma conversa da pessoa com o Assistente, sem mensagem, no ano em curso: a mensagem pede uma execução, e o que se prova com
+ * ela é o endereço que a abre ou não. `apagada` é a exclusão lógica.
+ */
+export async function criarConversaNoBanco(escolaId: string, usuarioId: string, titulo: string, { apagada = false }: { apagada?: boolean } = {}): Promise<string> {
+  return comBanco((banco) =>
+    id(
+      banco,
+      "insert into thread_agente (escola_id, ano_letivo_id, usuario_id, agente, titulo, apagada_em) select $1, id, $2, 'assistente_de_ensino', $3, $4 from ano_letivo where escola_id = $1 and situacao = 'em_curso' returning id",
+      [escolaId, usuarioId, titulo, apagada ? new Date() : null],
+    ),
+  )
+}
+
+/**
  * O professor confirma os vínculos, direto no banco: é o que abre a turma para ele (E12, P2). Atalho do e2e para o teste
  * que não é sobre confirmar; a confirmação pela tela é provada em `e2e/areas.spec.ts` e `e2e/escola-e-vinculos.spec.ts`.
  */

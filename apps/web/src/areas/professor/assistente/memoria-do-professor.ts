@@ -1,4 +1,4 @@
-import type { Ferramenta, MensagemAoAssistenteRequest, ExecucaoAceitaResponse } from '@educa/shared'
+import type { Ferramenta, MensagemAoAssistenteRequest, MensagemAceitaResponse, ExecucaoAceitaResponse } from '@educa/shared'
 import { adaptarArtefato } from '../artefatos/api/artefatos'
 import { sendMensagemAoAssistente } from './api/assistente'
 import { emCurso, type CicloDeExecucao } from '../../../api/ciclo-de-execucao'
@@ -9,24 +9,73 @@ import type { IniciaisDaFerramenta, PedidoDeFerramenta } from '../ferramentas/fe
 /**
  * O que as telas do Assistente lembram entre uma rota e outra (`api/tab-store.ts`): só em memória, e esvaziado com
  * a sessão. **A conversa não mora aqui**: ela é da API (`api/assistente.ts`). Aqui fica o que ainda não chegou lá — o
- * pedido que saiu e está sendo respondido — e o que é só da tela.
+ * pedido que saiu e está sendo respondido — e o que é só da tela. O pedido e o cartão são **de uma conversa** cada um.
  */
 
 /** A mensagem que a professora mandou ao Assistente, sem a `chaveEnvio`, que o ciclo sorteia. */
 export type PedidoDaConversa = Omit<MensagemAoAssistenteRequest, 'chaveEnvio'>
 
-/** O pedido ao Assistente que está no ar: sai da Home e é acompanhado na Conversa. */
-export const CICLO_DA_CONVERSA = createTabStore<CicloDeExecucao<PedidoDaConversa>>()
+/**
+ * A chave da conversa que ainda não nasceu: a de `/conversa`, onde caem o pedido e o cartão que saem do Início. É vazia
+ * porque o parâmetro da rota nunca é: nenhum endereço de conversa alcança o que está guardado nela.
+ */
+export const CONVERSA_NOVA = ''
+
+type PorConversa<T> = Readonly<Record<string, T | undefined>>
+
+/** Um lugar por conversa, dentro de um mapa só: o mapa é um `TabStore`, e a troca de sessão leva as conversas todas. */
+function lugaresPorConversa<T>(mapa: TabStore<PorConversa<T>>): (chave: string) => TabStore<T> {
+  return (chave) => ({
+    read: () => mapa.read()?.[chave],
+    guardar: (valor) => mapa.guardar({ ...mapa.read(), [chave]: valor }),
+    assinar: mapa.assinar,
+  })
+}
+
+/** O pedido ao Assistente de cada conversa: o que está no ar ou falhou numa nunca aparece em outra. */
+export const cicloDaConversa = lugaresPorConversa(createTabStore<PorConversa<CicloDeExecucao<PedidoDaConversa>>>())
+
+/** O cartão de ferramenta aberto dentro da conversa (11.3): qual ferramenta, e o que ela já sabe do pedido. */
+export interface CartaoAberto {
+  readonly ferramenta: Ferramenta
+  readonly iniciais: IniciaisDaFerramenta
+}
+export const cartaoDaConversa = lugaresPorConversa(createTabStore<PorConversa<CartaoAberto>>())
 
 /**
- * A conversa em que o último pedido aceito entrou, pelo `202`, com a chave do envio dele: a chave impede que o `202` de um
- * pedido que já não é o da tela conte. Vale até a conversa ser lida de novo (`conversa.ts`).
+ * A conversa em que nasceu o pedido que estava em `/conversa`: a tela que está lá troca o endereço. O `202` de um pedido que
+ * outro já substituiu não grava a marca, e um pedido novo ou um cartão aberto depois dela a apagam.
  */
-export const CONVERSA_ACEITA = createTabStore<{ readonly chaveEnvio: string; readonly conversaId: string }>()
+export const CONVERSA_NASCIDA = createTabStore<string>()
+
+/** As chaves dos pedidos que saíram nesta sessão. A troca de sessão as apaga, e o `202` atrasado não escreve nada. */
+const ENVIOS_DA_SESSAO = createTabStore<readonly string[]>()
+
+/** O Início leva o foco à caixa uma vez: quem saiu de uma conversa que não existe ou fechou o cartão dela. */
+export const FOCAR_A_CAIXA = createTabStore<true>()
+
+/**
+ * O `202` diz em que conversa o pedido está: o ciclo fica nela, esperando a execução, ainda que a professora já tenha saído
+ * ou mandado outro. Só o que ainda é o de `/conversa` leva junto o cartão e o endereço.
+ */
+function guardarNaConversa(pedido: PedidoDaConversa, chaveEnvio: string, desde: number, { conversaId, execucaoId }: MensagemAceitaResponse): void {
+  if (ENVIOS_DA_SESSAO.read()?.includes(chaveEnvio) !== true) return
+  cicloDaConversa(conversaId).guardar({ etapa: 'esperando', pedido, chaveEnvio, desde, execucaoId })
+  const nova = cicloDaConversa(CONVERSA_NOVA)
+  if (nova.read()?.chaveEnvio !== chaveEnvio) return
+  CONVERSA_NASCIDA.guardar(conversaId)
+  cartaoDaConversa(conversaId).guardar(cartaoDaConversa(CONVERSA_NOVA).read())
+  cartaoDaConversa(CONVERSA_NOVA).guardar(undefined)
+  nova.guardar(undefined)
+}
 
 export async function sendPedidoDaConversa(pedido: PedidoDaConversa, chaveEnvio: string): Promise<ExecucaoAceitaResponse> {
+  CONVERSA_NASCIDA.guardar(undefined)
+  ENVIOS_DA_SESSAO.guardar([...(ENVIOS_DA_SESSAO.read() ?? []), chaveEnvio])
+  // A hora de quando saiu: o "está demorando" conta dela, e não do `202`.
+  const desde = Date.now()
   const aceita = await sendMensagemAoAssistente({ ...pedido, chaveEnvio })
-  CONVERSA_ACEITA.guardar({ chaveEnvio, conversaId: aceita.conversaId })
+  guardarNaConversa(pedido, chaveEnvio, desde, aceita)
   return aceita
 }
 
@@ -52,13 +101,6 @@ export function sendPedidoDeFerramenta(pedido: PedidoDeFerramenta, chaveEnvio: s
 /** A turma e a disciplina escolhidas na caixa de pedido (`turmas-da-professora.ts`): a Conversa abre com a mesma da Home. */
 export const CONTEXTO_ESCOLHIDO = createTabStore<string>()
 
-/** O cartão de ferramenta aberto dentro da conversa (11.3): qual ferramenta, e o que ela já sabe do pedido. */
-export interface CartaoAberto {
-  readonly ferramenta: Ferramenta
-  readonly iniciais: IniciaisDaFerramenta
-}
-export const CARTAO_DA_CONVERSA = createTabStore<CartaoAberto>()
-
 /**
  * Esquece a geração que já terminou (concluída ou falha) de uma ferramenta: o formulário que abre de novo começa em
  * branco, e não com o resultado do pedido anterior. A que ainda está no ar fica: é ela que o formulário vai mostrar.
@@ -68,10 +110,11 @@ export function esquecerGeracaoTerminada(ferramenta: Ferramenta): void {
   if (!emCurso(lugar.read())) lugar.guardar(undefined)
 }
 
-/** Abre o cartão de uma ferramenta dentro da conversa, com o que ela já sabe do pedido. */
-export function openCartaoNaConversa(cartao: CartaoAberto): void {
+/** Abre o cartão de uma ferramenta dentro de uma conversa, com o que ela já sabe do pedido. */
+export function openCartaoNaConversa(conversa: string, cartao: CartaoAberto): void {
   esquecerGeracaoTerminada(cartao.ferramenta)
-  CARTAO_DA_CONVERSA.guardar(cartao)
+  CONVERSA_NASCIDA.guardar(undefined)
+  cartaoDaConversa(conversa).guardar(cartao)
 }
 
 /** O que a professora respondeu à pergunta da D18 em cada proposta, pelo id da mensagem: a proposta respondida não pergunta de novo. */

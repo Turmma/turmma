@@ -41,7 +41,8 @@ interface PageProps {
   readonly comMargem?: boolean
   /**
    * A exceção da conversa (`docs/interface.md` 11.2): o `h1` fica só para o leitor de tela, porque o Início e a conversa
-   * com cada agente já começam pelo que o agente diz. Toda outra tela aberta pela lateral mostra o título.
+   * com cada agente já começam pelo que o agente diz. A conversa do professor que já nasceu mostra o título dela. Toda
+   * outra tela aberta pela lateral mostra o título.
    */
   readonly tituloSoParaLeitor?: boolean
   /** O `id` do `h1`, para a `section` da tela apontar para ele com `aria-labelledby`. */

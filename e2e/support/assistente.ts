@@ -81,7 +81,7 @@ type Rota =
 
 const ROTAS: readonly { readonly rota: Rota; readonly metodo: string; readonly caminho: RegExp }[] = [
   { rota: 'time', metodo: 'GET', caminho: /^\/v1\/time$/ },
-  { rota: 'conversa', metodo: 'GET', caminho: /^\/v1\/assistente\/conversa$/ },
+  { rota: 'conversa', metodo: 'GET', caminho: /^\/v1\/assistente\/conversas\/([^/]+)\/mensagens$/ },
   { rota: 'mensagens', metodo: 'POST', caminho: /^\/v1\/assistente\/mensagens$/ },
   { rota: 'execucao', metodo: 'GET', caminho: /^\/v1\/execucoes\/([^/]+)$/ },
   { rota: 'gerar', metodo: 'POST', caminho: /^\/v1\/ferramentas\/([^/]+)\/gerar$/ },
@@ -138,11 +138,16 @@ export const MATERIAL = randomUUID()
 export const TITULO_DO_MATERIAL = 'Química 2, cap. 7 — Estequiometria'
 /** A professora que decide, nas respostas simuladas: nome inventado, de ninguém. */
 export const QUEM_DECIDE = { id: randomUUID(), nome: 'Camila Souza sintética' }
+const ANO_LETIVO_SIMULADO = randomUUID()
 
 export class AssistenteApiMock {
   conversa: MensagemDaConversa[] = []
-  /** A conversa em uso, como a API a diz: a do último envio. Vai na leitura quando há mensagem. */
-  private conversaEmUso: string = randomUUID()
+  /** A conversa que a leitura de qualquer id devolve: `conversa` são as mensagens dela. */
+  readonly conversaId: string = randomUUID()
+  /** O título que a API dá à conversa: inventado, de ninguém. */
+  tituloDaConversa = 'Atividade sobre reagente limitante'
+  /** As mensagens das conversas que não são a de `conversa`, pelo id. */
+  readonly outrasConversas = new Map<string, MensagemDaConversa[]>()
   /** As mensagens anteriores às de `conversa`: a API as entrega em outra página, por `?antes=`. */
   conversaAnterior: MensagemDaConversa[] = []
   /** Com ele, as listas de artefatos e de entregas saem paginadas, deste tamanho, com `proxima`. */
@@ -255,16 +260,18 @@ export class AssistenteApiMock {
     const id = ids[0] ?? ''
     if (rota === 'time') return { status: 200, corpo: buildTime(this.suspensas) }
     if (rota === 'conversa') {
-      const conversa = this.conversa.length > 0 ? { conversaId: this.conversaEmUso } : {}
-      if (url.searchParams.get('antes') !== null) return { status: 200, corpo: { ...conversa, mensagens: this.conversaAnterior } }
-      const primeira = this.conversa[0]
-      return { status: 200, corpo: { ...conversa, mensagens: this.conversa, ...(this.conversaAnterior.length > 0 && primeira !== undefined ? { anterior: primeira.id } : {}) } }
+      const conversa = { id, titulo: this.tituloDaConversa, atualizadaEm: new Date().toISOString(), anoLetivo: { id: ANO_LETIVO_SIMULADO, ano: 2026 }, somenteLeitura: false }
+      if (url.searchParams.get('antes') !== null) return { status: 200, corpo: { conversa, mensagens: this.conversaAnterior } }
+      const mensagens = this.outrasConversas.get(id) ?? this.conversa
+      const primeira = mensagens[0]
+      return { status: 200, corpo: { conversa, mensagens, ...(this.conversaAnterior.length > 0 && primeira !== undefined ? { anterior: primeira.id } : {}) } }
     }
     // Só o envio ao Assistente leva a conversa no `202`: o contrato das outras rotas de IA é estrito.
     if (rota === 'mensagens') {
       const aceita = this.aceitar('propor_ferramenta')
-      this.conversaEmUso = (corpo as { conversaId?: string }).conversaId ?? randomUUID()
-      return { ...aceita, corpo: { ...(aceita.corpo as { execucaoId: string }), conversaId: this.conversaEmUso } }
+      // Como a API: o pedido sem conversa abre uma, e o `202` diz qual.
+      const conversaId = (corpo as { conversaId?: string }).conversaId ?? this.conversaId
+      return { ...aceita, corpo: { ...(aceita.corpo as { execucaoId: string }), conversaId } }
     }
     if (rota === 'gerar') return this.aceitar(id === 'plano_de_aula' ? 'gerar_plano_de_aula' : id === 'rubrica' ? 'gerar_rubrica' : 'gerar_atividade_objetiva')
     if (rota === 'adaptar') return this.aceitar('adaptar_atividade')

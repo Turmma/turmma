@@ -302,7 +302,7 @@ test.describe('do sino à tela', () => {
     // A primeira deixa também uma conversa lida e um cartão aberto na conversa (telas do professor, 4.0): a segunda, na mesma
     // aba, não encontra nenhum dos dois. Volta ao Início sem recarregar, porque recarregar esvaziaria a memória da aba.
     cena.api.conversa = [mensagemDela('pedido da primeira professora', cena.turmaA.turmaId, randomUUID())]
-    await irPara(page, '/professor/conversa')
+    await irPara(page, `/professor/conversa/${cena.api.conversaId}`)
     await expect(page.getByRole('log').getByText('pedido da primeira professora')).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
     await activate(page.getByRole('button', { name: 'Ferramenta', exact: true }), hasTouch)
     await activate(page.getByRole('menuitemradio', { name: /Adaptação/ }), hasTouch)
@@ -353,9 +353,9 @@ test.describe('do sino à tela', () => {
     expect(comOIdDaTurma).not.toContain(cena.turmaA.turmaId)
     for (const daPrimeira of [cena.professora.usuarioId, cena.turmaA.turmaNome, cena.turmaB.turmaNome, 'pedido da primeira professora', alunoDaPrimeira, marcaDaAtencao, atividadeDela, idDaAtividade, 'Ana Sintética do sino', 'EF07MA01', 'Múltiplos e divisores', ...cena.turmaA.vinculoIds, ...cena.turmaB.vinculoIds])
       expect(cache).not.toContain(daPrimeira)
-    // A conversa que a primeira leu e o cartão que deixou aberto não estão na conversa da segunda.
-    await irPara(page, '/professor/conversa')
-    await expect(page.getByText('Nenhuma conversa ainda')).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+    // A conversa que a primeira leu e o cartão que deixou aberto não estão no endereço dela, aberto pela segunda.
+    await irPara(page, `/professor/conversa/${cena.api.conversaId}`)
+    await expect(page.getByRole('heading', { level: 1, name: cena.api.tituloDaConversa })).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
     await expect(page.locator('[data-cartao-de-ferramenta]')).toHaveCount(0)
     await expect(page.getByRole('region', { name: 'Ferramenta Adaptação' })).toHaveCount(0)
     await expect(page.locator('body')).not.toContainText('pedido da primeira professora')
