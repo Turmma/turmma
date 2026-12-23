@@ -122,7 +122,7 @@ export function Dialog({ titulo, aoFechar, fecharAoClicarFora = false, aoFecharP
       {/* Sempre o mesmo `div`, com ou sem classe: trocar a caixa não pode remontar o que está dentro (o foco, o link copiado). Na janela
           inteira o título e o conteúdo ficam juntos numa coluna centralizada, e não o título no canto e o resto no meio. */}
       <div className={inteira ? COLUNA_DA_INTEIRA : undefined}>
-        <h2 id={idDoTitulo} className="t-secao">
+        <h2 id={idDoTitulo} className="t-secao break-words">
           {titulo}
         </h2>
         {children}

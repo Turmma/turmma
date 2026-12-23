@@ -47,6 +47,8 @@ interface Resposta {
 type Rota =
   | 'time'
   | 'conversa'
+  | 'renomearConversa'
+  | 'apagarConversa'
   | 'mensagens'
   | 'execucao'
   | 'gerar'
@@ -82,6 +84,8 @@ type Rota =
 const ROTAS: readonly { readonly rota: Rota; readonly metodo: string; readonly caminho: RegExp }[] = [
   { rota: 'time', metodo: 'GET', caminho: /^\/v1\/time$/ },
   { rota: 'conversa', metodo: 'GET', caminho: /^\/v1\/assistente\/conversas\/([^/]+)\/mensagens$/ },
+  { rota: 'renomearConversa', metodo: 'PATCH', caminho: /^\/v1\/assistente\/conversas\/([^/]+)$/ },
+  { rota: 'apagarConversa', metodo: 'DELETE', caminho: /^\/v1\/assistente\/conversas\/([^/]+)$/ },
   { rota: 'mensagens', metodo: 'POST', caminho: /^\/v1\/assistente\/mensagens$/ },
   { rota: 'execucao', metodo: 'GET', caminho: /^\/v1\/execucoes\/([^/]+)$/ },
   { rota: 'gerar', metodo: 'POST', caminho: /^\/v1\/ferramentas\/([^/]+)\/gerar$/ },
@@ -146,6 +150,10 @@ export class AssistenteApiMock {
   readonly conversaId: string = randomUUID()
   /** O título que a API dá à conversa: inventado, de ninguém. */
   tituloDaConversa = 'Atividade sobre reagente limitante'
+  /** A conversa lida é de ano encerrado: a API a marca como só de leitura. */
+  somenteLeitura = false
+  /** As conversas apagadas pela tela: a leitura delas responde como inexistente. */
+  readonly apagadas = new Set<string>()
   /** As mensagens das conversas que não são a de `conversa`, pelo id. */
   readonly outrasConversas = new Map<string, MensagemDaConversa[]>()
   /** As mensagens anteriores às de `conversa`: a API as entrega em outra página, por `?antes=`. */
@@ -206,6 +214,10 @@ export class AssistenteApiMock {
     return this.pedidos.filter((pedido) => caminho.test(pedido.caminho))
   }
 
+  private resumoDaConversa(id: string) {
+    return { id, titulo: this.tituloDaConversa, atualizadaEm: new Date().toISOString(), anoLetivo: { id: ANO_LETIVO_SIMULADO, ano: 2026 }, somenteLeitura: this.somenteLeitura }
+  }
+
   /** A última execução que a tela pediu. */
   ultimaExecucao(): string {
     const id = [...this.execucoes.keys()].at(-1)
@@ -259,8 +271,17 @@ export class AssistenteApiMock {
   private deSempre(rota: Rota, { corpo, url, ids }: { corpo: unknown; url: URL; ids: readonly string[] }): Resposta {
     const id = ids[0] ?? ''
     if (rota === 'time') return { status: 200, corpo: buildTime(this.suspensas) }
+    if (rota === 'renomearConversa') {
+      this.tituloDaConversa = (corpo as { titulo: string }).titulo
+      return { status: 200, corpo: this.resumoDaConversa(id) }
+    }
+    if (rota === 'apagarConversa') {
+      this.apagadas.add(id)
+      return { status: 204 }
+    }
     if (rota === 'conversa') {
-      const conversa = { id, titulo: this.tituloDaConversa, atualizadaEm: new Date().toISOString(), anoLetivo: { id: ANO_LETIVO_SIMULADO, ano: 2026 }, somenteLeitura: false }
+      if (this.apagadas.has(id)) return apiError(404, 'NAO_ENCONTRADO')
+      const conversa = this.resumoDaConversa(id)
       if (url.searchParams.get('antes') !== null) return { status: 200, corpo: { conversa, mensagens: this.conversaAnterior } }
       const mensagens = this.outrasConversas.get(id) ?? this.conversa
       const primeira = mensagens[0]

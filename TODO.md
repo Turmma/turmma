@@ -6297,6 +6297,8 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] **k6 `infra/k6/justica-entre-escolas.js` não lê `GET /assistente/conversas/:id/mensagens`** (`infra-guardian`).
 - [ ] **Aviso de "não escreva nome de aluno" na caixa de pedido** (`privacy-guardian`): o título da conversa agora aparece grande.
   É texto de tela novo; avaliar junto da 10.0. Usar a mesma frase do cartão, que inclui a condição do aluno (2ª rodada).
+  Avaliado na 10.0: a frase entrou no campo "Nome da conversa"; na caixa, não entrou, porque nenhuma subtarefa nem o `cenarios.md` §3 a pedem lá
+  (dono: Joaquim).
 - [ ] **Conversa com o celular deitado** (`frontend-reviewer`): a rolagem interna é do `md` para cima (`cenarios.md` §3, "cabe na
   janela") e não olha a altura.
 - [ ] **"Ver mensagens anteriores" que falha não diz nada** (`frontend-reviewer`): já era assim.
@@ -6341,6 +6343,34 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
       `mensagem_agente_apagada`,** em `o lote de cada alvo escolhe as linhas por índice…`, segue sem causa achada: não se reproduziu em 6 rodadas isoladas e 2 do
       arquivo inteiro. A mensagem do caso diz a tabela e as linhas estimadas de cada nó, para investigar se voltar. (dono: Implementador, em `/corrigir`)
 
+## Da chat-e-ferramentas-professor, tarefa 10.0, fora dela
+
+Recomendações dos revisores da 10.0 (`tasks/prd-chat-e-ferramentas-professor/10_task.md`, 1ª e 2ª rodadas) que não entraram na tarefa.
+
+- [ ] (`revisor-geral` e `infra-guardian`) **Apagar relê a conversa recém-apagada:** em `GerirConversa.tsx`, limpar o ciclo e o cartão depois do `removeQueries`, com a tela
+      montada, recria a consulta (as leituras vão de 1 para 2, e "Carregando a conversa…" aparece antes do Início). Sugerido: limpar a memória e o cache depois da
+      navegação, ou antes do `removeQueries`, e conferir as leituras no caso "o último pedido e o cartão da apagada…". (dono: Implementador, em `/corrigir`)
+- [ ] (`privacy-guardian` e `revisor-geral`) **`geracaoDaFerramenta(ferramenta, id)` continua na memória da aba depois de apagar** a conversa: sai junto da linha acima.
+      (dono: Implementador, em `/corrigir`)
+- [ ] (`frontend-reviewer`) **O `AvisoDeIA` do ano encerrado começa 8 px à direita** da frase e do botão (`Conversa.tsx`). (dono: a próxima tarefa que tocar a tela)
+- [ ] (`test-engineer`) **No e2e de recomeço, um sinal explícito de que o Início montou** (`toHaveURL` ou a saudação) antes da ausência do aviso
+      (`e2e/professor-conversa-gerir.spec.ts`). (dono: Implementador)
+- [ ] (`test-engineer`) **Conferir uma vez o e2e de recomeço com só `CONVERSA_APAGADA.guardar(true)` movido** para as opções da mutação, e anotar o resultado.
+      (dono: Implementador)
+- [ ] (`privacy-guardian`) **"nas próximas noites" no lugar de "na próxima noite"** no diálogo de apagar: o texto é o fixado no `cenarios.md` §3, "apagar". (dono: Joaquim)
+- [ ] (`conformidade-reviewer`) **"Criado nesta conversa" na linha do artefato de ano encerrado.** Recusada: o `prd.md` ("Virada do ano no meio de uma conversa") e o
+      `cenarios.md` §3 pedem título, tipo e ano; mudar passa pela spec. (dono: Joaquim)
+- [ ] (`infra-guardian` e `frontend-reviewer`) **Abortar o `PATCH` ao cancelar o renomear**, ou desligar "Cancelar" com o pedido no ar, ou dizer que já foi enviado: muda o
+      comportamento, e o `ConfirmDialog` já age como hoje. (dono: Joaquim)
+- [ ] (`frontend-reviewer`) **A frase do ano encerrado não avisa que o texto escrito vai junto**, e ele se perde se ela sair pelo "Início" da lateral: a frase é a do RF4, e o
+      `cenarios.md` §3 leva o texto por "Começar uma nova". (dono: Joaquim)
+- [ ] (`frontend-reviewer` e `revisor-geral`) **O texto levado ao Início se perde sem turma confirmada no ano novo:** muda o que a chegada ao Início consome. (dono: Joaquim)
+- [ ] (`frontend-reviewer`) **"Mais ações" ao lado do título no celular:** muda o cabeçalho da `Page`, peça dividida. (dono: a próxima tarefa que tocar a `Page`)
+- [ ] (`revisor-geral`) **Levar o rascunho ainda não enviado e focar "Começar uma nova" quando o ano encerra por releitura:** o `cenarios.md` §3 leva "o texto que a caixa
+      mandou". (dono: Joaquim)
+- [ ] (`revisor-geral`) **"Só conversar" recusado pelo ano continua marcado como escolhido.** O RF4 está cumprido (sem botão). (dono: Joaquim)
+- [ ] (`test-engineer`) **Voltar à conversa que recebeu o 409 puxa o foco e leva o texto de novo:** falta decidir o comportamento antes de escrever o caso. (dono: Joaquim)
+
 ## Da chat-e-ferramentas-professor, tarefa 14.0, fora dela
 
 - [ ] (`conformidade-reviewer`, 1ª, 23/12/2026) **O aviso "É um rascunho" da linha do artefato é fixo**, também depois de a atividade ser revisada e
@@ -6349,8 +6379,8 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (`frontend-reviewer`, 1ª, 23/12/2026) **Não trocar de endereço quando o cartão de `/conversa` já mandou gerar e o `202` do pedido chega:** a tela vai
       à conversa nascida e o cartão fica em `/conversa`, só alcançável por "Voltar ao pedido". Muda o que `docs/interface.md` 1.1 e a primeira linha de
       "Divergências" do `14_task.md` declaram. (dono: Joaquim)
-- [ ] (`revisor-geral`, 1ª, 23/12/2026) **Gerar pelo cartão numa conversa apagada em outra aba mostra o erro genérico**, e o `cenarios.md` §3 não prevê o
-      gerar. (dono: tarefa 10.0, apagar e renomear pela tela)
+- [x] (`revisor-geral`, 1ª, 23/12/2026) **Gerar pelo cartão numa conversa apagada em outra aba mostra o erro genérico**, e o `cenarios.md` §3 não prevê o
+      gerar. (dono: tarefa 10.0, apagar e renomear pela tela) **Feito na 10.0:** o gerar recusado relê a conversa, e o §3 passou a prever.
 - [ ] (`test-engineer`, 1ª, 23/12/2026) **A proposta sem resposta seguida de uma linha de artefato perde os dois botões** (`propostaQuePergunta`,
       `assistente/conversa.ts`, olha a última mensagem). Falta decidir o comportamento antes de escrever o caso. (dono: Implementador, em `/corrigir`)
 - [ ] (`test-engineer`, 1ª, 23/12/2026) **Revisores em paralelo na mesma fila de teste dão vermelho falso:** é do processo. (dono: retro da

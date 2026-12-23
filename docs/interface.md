@@ -174,13 +174,26 @@ Criados. Se o cartão aberto em `/conversa` já mandou gerar quando a API devolv
 Quando a geração termina, a conversa é lida de novo e ganha **a linha do que foi criado**, assinada pelo Assistente:
 "Criado em Criados: <título>", a ferramenta, o aviso "É um rascunho: revise antes de usar com a turma." e **Abrir em
 Criados**, que leva à folha do artefato. Se ela não acompanha mais a turma, ficam o título e a ferramenta, sem link, com
-"Você não acompanha mais esta turma.". **Enquanto o cartão está aberto, a linha do que ele gerou fica logo depois
+"Você não acompanha mais esta turma." (no ano encerrado, o ano, no lugar dessa frase). **Enquanto o cartão está aberto, a linha do que ele gerou fica logo depois
 dele**, também quando ela volta a editar os campos; fechado o cartão, vai para o lugar dela na conversa. Assim o resultado não
 sai da vista quando a geração termina, e a linha não puxa a rolagem. Para o leitor de tela, cada link diz o título ("Abrir em
 Criados: <título>"). **A Adaptação fica de fora:** tem rota própria, não manda o id da conversa e não ganha linha nela.
 
 Com "só conversar", o chat responde normalmente, sem artefato salvo, e continua citando o
 material.
+
+**Renomear e apagar a conversa** (F7, chat-e-ferramentas-professor). Ficam no cabeçalho dela, em qualquer ano, também com a
+função suspensa; abaixo de 768 px, num menu **"Mais ações"**. A conversa que ainda não nasceu (`/professor/conversa`) não os
+tem. "Renomear" põe o campo "Nome da conversa" no lugar do título, com "Salvar" e "Cancelar" (Enter e Esc fazem o mesmo),
+o aviso "Não escreva nome nem condição de aluno." e o foco de volta ao botão. A aba do navegador nunca diz o título. "Apagar"
+abre a confirmação, que diz que não dá para desfazer, que as mensagens saem do sistema na próxima noite e que o que foi criado
+na conversa continua em Criados; apagada, a tela vai ao Início com o aviso "Conversa apagada." e o foco na caixa. Renomear e
+gerar pelo cartão numa conversa apagada em outra aba releem a conversa e dizem que ela não existe mais.
+
+**A conversa de ano encerrado só se lê:** no lugar da caixa, "Esta conversa é de <ano>. Para continuar, comece uma nova." e
+**Começar uma nova**, com o aviso de que o Assistente é IA e pode errar. A proposta fica sem botão, o cartão aberto sai da tela, e o que foi criado aparece com o título, a
+ferramenta e o ano, sem link. Se o ano encerra com a tela aberta, o envio ou o gerar recusado troca a tela para esse estado,
+e o texto que ela mandou pela caixa vai à caixa do Início, pela memória da aba, nunca pelo endereço.
 
 Consequências técnicas:
 

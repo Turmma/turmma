@@ -8,11 +8,12 @@ import { memoryLocation } from 'wouter/memory-location'
 import { setupScreen, fakeNetwork, renderScreen, type FakeNetwork, type FakeResponse } from '../../../__fixtures__/render-screen'
 import { LIMIAR_DA_DEMORA_MS, type CicloDeExecucao } from '../../../api/ciclo-de-execucao'
 import type * as Sessao from '../../../api/sessao'
+import { MEDIA_MD } from '../../../components/ui/media-query'
 import { caminhoDaConversaDoProfessor, caminhoDoArtefatoDoProfessor, PROFESSOR_ROUTES } from '../../../paths'
 import { TEXTO_DA_SUSPENSAO } from '../comum/avisos'
 import Home from '../inicio/Home'
 import Conversa from './Conversa'
-import { ESCOLHAS_DAS_PROPOSTAS, cartaoDaConversa, cicloDaConversa, geracaoDaFerramenta, openCartaoNaConversa, CONTEXTO_ESCOLHIDO, CONVERSA_NASCIDA, CONVERSA_NOVA, FOCAR_A_CAIXA, type PedidoDaConversa } from './memoria-do-professor'
+import { ESCOLHAS_DAS_PROPOSTAS, CONVERSA_APAGADA, TEXTO_PARA_O_INICIO, cartaoDaConversa, cicloDaConversa, geracaoDaFerramenta, openCartaoNaConversa, CONTEXTO_ESCOLHIDO, CONVERSA_NASCIDA, CONVERSA_NOVA, FOCAR_A_CAIXA, type PedidoDaConversa } from './memoria-do-professor'
 
 /**
  * A conversa com o Assistente (telas do professor, 4.0; RF8, RF9 e RF22; chat-e-ferramentas-professor, 5.0): o endereço de cada uma, os estados, a pergunta da D18 com as duas
@@ -70,11 +71,17 @@ const B = id(972)
 // `nova` é o que o caso do endereço `/conversa/nova` guarda.
 const CONVERSAS = [CONVERSA_NOVA, C, A, B, 'nova']
 const TITULO = 'Monta uma atividade de estequiometria'
-/** A leitura de uma conversa pelo id, como a API a devolve. */
-const conversaCom = (mensagens: readonly unknown[], conversaId: string = C): FakeResponse => ({
-  status: 200,
-  corpo: { conversa: { id: conversaId, titulo: TITULO, atualizadaEm: '2026-10-05T13:00:05.000Z', anoLetivo: { id: id(2), ano: 2026 }, somenteLeitura: false }, mensagens },
+/** A conversa como a API a devolve, na leitura e no `PATCH`. */
+const resumoDe = (conversaId: string = C, campos: { titulo?: string; somenteLeitura?: boolean } = {}) => ({
+  id: conversaId,
+  titulo: TITULO,
+  atualizadaEm: '2026-10-05T13:00:05.000Z',
+  anoLetivo: { id: id(2), ano: 2026 },
+  somenteLeitura: false,
+  ...campos,
 })
+/** A leitura de uma conversa pelo id, como a API a devolve. */
+const conversaCom = (mensagens: readonly unknown[], conversaId: string = C, campos: Parameters<typeof resumoDe>[1] = {}): FakeResponse => ({ status: 200, corpo: { conversa: resumoDe(conversaId, campos), mensagens } })
 
 /** Uma atividade objetiva já gerada: o que a Adaptação precisa ter para abrir o formulário. */
 const ATIVIDADE = { id: id(700), tipo: 'atividade_objetiva', titulo: 'Atividade de estequiometria', turmaId: TURMA_A.id, disciplinaId: QUIMICA.id, origemId: null, adaptacao: null, entrega: null, criadoEm: '2026-10-05T13:00:00.000Z' }
@@ -85,6 +92,10 @@ interface Quem {
   readonly vinculos?: FakeResponse
   readonly time?: FakeResponse
   readonly mensagens?: FakeResponse | (() => FakeResponse | Promise<FakeResponse>)
+  /** O `PATCH` e o `DELETE` de uma conversa. Sem ele, gravam. */
+  readonly gerir?: (metodo: string) => FakeResponse | Promise<FakeResponse>
+  /** O `202` ou a recusa do gerar da atividade. */
+  readonly gerar?: FakeResponse
   /** Como a execução termina. Sem ela, fica no ar, sem terminar. */
   readonly execucao?: FakeResponse | (() => FakeResponse)
 }
@@ -99,7 +110,12 @@ function instalar(rede: FakeNetwork, quem: Quem = {}): void {
   rede.responderPor('/v1/artefatos', { status: 200, corpo: { itens: [ATIVIDADE] } })
   // O pedido ao Assistente e a geração: a execução fica no ar, sem terminar.
   rede.responderPor('/v1/assistente/mensagens', quem.mensagens ?? { status: 202, corpo: { execucaoId: id(950), conversaId: C } })
-  rede.responderPor('/v1/ferramentas/atividade_objetiva/gerar', { status: 202, corpo: { execucaoId: id(951) } })
+  rede.responderPor('/v1/ferramentas/atividade_objetiva/gerar', quem.gerar ?? { status: 202, corpo: { execucaoId: id(951) } })
+  rede.responderPor(/^\/v1\/assistente\/conversas\/[^/]+$/, (caminho) => {
+    const metodo = rede.chamadas.at(-1)?.metodo ?? ''
+    if (quem.gerir !== undefined) return quem.gerir(metodo)
+    return metodo === 'DELETE' ? { status: 204 } : { status: 200, corpo: resumoDe(caminho.split('/')[4], { titulo: NOME_NOVO }) }
+  })
   rede.responderPor(/^\/v1\/execucoes\//, quem.execucao ?? (() => new Promise<FakeResponse>(() => undefined)))
 }
 
@@ -143,10 +159,14 @@ async function escrever(texto: string): Promise<void> {
 const aceito = (conversaId: string, execucao = 950): FakeResponse => ({ status: 202, corpo: { execucaoId: id(execucao), conversaId } })
 
 let scrollIntoViewOriginal: Element['scrollIntoView'] | undefined
+/** A janela da tela: larga (os dois botões no cabeçalho) ou a do celular (o "Mais ações"). */
+let noCelular = false
+const NOME_NOVO = 'Lista de estequiometria'
 
 beforeEach(() => {
   // O `jsdom` não tem `matchMedia`: a caixa de pedido lê o ponteiro (dedo ou teclado) para decidir o que o Enter faz.
-  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }))
+  noCelular = false
+  vi.stubGlobal('matchMedia', (consulta: string) => ({ matches: consulta === MEDIA_MD && !noCelular, addEventListener: () => undefined, removeEventListener: () => undefined }))
   // A barra presa mede a si mesma para reservar o lugar do foco: o `jsdom` não tem `ResizeObserver`.
   vi.stubGlobal(
     'ResizeObserver',
@@ -159,6 +179,15 @@ beforeEach(() => {
   // O `jsdom` não rola: a conversa vai ao fim com `scrollIntoView`. O original volta no `afterEach`.
   scrollIntoViewOriginal = Element.prototype.scrollIntoView
   Element.prototype.scrollIntoView = () => undefined
+  // O `jsdom` não tem o `dialog` modal: o teste instala o `showModal` e o `close`.
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '')
+  }
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    if (!this.hasAttribute('open')) return
+    this.removeAttribute('open')
+    this.dispatchEvent(new Event('close'))
+  }
   for (const chave of CONVERSAS) {
     cartaoDaConversa(chave).guardar(undefined)
     cicloDaConversa(chave).guardar(undefined)
@@ -167,6 +196,8 @@ beforeEach(() => {
   ESCOLHAS_DAS_PROPOSTAS.guardar(undefined)
   CONVERSA_NASCIDA.guardar(undefined)
   FOCAR_A_CAIXA.guardar(undefined)
+  CONVERSA_APAGADA.guardar(undefined)
+  TEXTO_PARA_O_INICIO.guardar(undefined)
   for (const ferramenta of FERRAMENTAS) for (const chave of [undefined, ...CONVERSAS]) geracaoDaFerramenta(ferramenta, chave).guardar(undefined)
 })
 
@@ -1235,17 +1266,6 @@ describe('o pedido escrito numa conversa (5.0)', () => {
     await waitFor(() => expect(leituras).toBe(2))
   })
 
-  it('a conversa de um ano que acabou: a frase vem com "Começar uma nova", que leva ao Início', async () => {
-    const rede = fakeNetwork()
-    instalar(rede, { mensagens: erro(409, 'CONVERSA_DE_ANO_ENCERRADO') })
-    const localizacao = montar(caminhoDaConversaDoProfessor(A))
-    await escrever('o que é mol?')
-    const alerta = await within(conversa()).findByRole('alert')
-    expect(alerta.textContent).toBe(MENSAGENS_DE_ERRO.CONVERSA_DE_ANO_ENCERRADO)
-    await userEvent.setup().click(within(conversa()).getByRole('button', { name: 'Começar uma nova' }))
-    expect(localizacao.history.at(-1)).toBe(PROFESSOR_ROUTES.novaConversa)
-  })
-
   it('o envio recusado com `NAO_ENCONTRADO` relê a conversa antes de trocar a tela: turma perdida fica com a frase, conversa apagada vira "não existe"', async () => {
     for (const apagada of [false, true]) {
       const rede = fakeNetwork()
@@ -1282,5 +1302,553 @@ describe('o pedido escrito numa conversa (5.0)', () => {
     await within(conversa()).findByRole('alert')
     expect(leituras).toBe(1)
     expect(screen.queryByRole('button', { name: 'Começar uma nova' })).toBeNull()
+  })
+})
+
+const metodos = (rede: FakeNetwork, metodo: string) => rede.chamadas.filter((chamada) => chamada.metodo === metodo && /^\/v1\/assistente\/conversas\/[^/]+$/.test(chamada.caminho))
+const leiturasDe = (rede: FakeNetwork, conversaId: string) => chamadasA(rede, `/v1/assistente/conversas/${conversaId}/mensagens`).length
+const titulo = () => screen.getByRole('heading', { level: 1 }).textContent
+const botao = (nome: string) => screen.getByRole('button', { name: nome })
+const semBotao = (nome: string | RegExp) => expect(screen.queryByRole('button', { name: nome }), String(nome)).toBeNull()
+const campoDoNome = () => screen.getByLabelText<HTMLInputElement>('Nome da conversa')
+const semCampoDoNome = () => expect(screen.queryByLabelText('Nome da conversa')).toBeNull()
+const NOME_INVALIDO = 'Escreva um nome de 1 a 80 letras.'
+const FALHA_DO_NOME = 'Não foi possível renomear. Tente de novo.'
+const FALHA_DE_APAGAR = 'Não foi possível apagar. Tente de novo.'
+const FRASE_DO_ANO = 'Esta conversa é de 2026. Para continuar, comece uma nova.'
+const FALHA_INTERNA = erro(500, 'ERRO_INTERNO')
+const esperar = () => act(async () => new Promise((resolve) => setTimeout(resolve, 50)))
+
+/** Abre a conversa e espera o cabeçalho dela, que só existe depois da leitura. */
+async function abrirConversa(quem: Quem = {}, caminho: string = caminhoDaConversaDoProfessor(C)) {
+  const rede = fakeNetwork()
+  instalar(rede, quem)
+  const localizacao = montar(caminho)
+  await screen.findByRole('heading', { level: 1, name: TITULO })
+  return { rede, usuario: userEvent.setup(), ...localizacao }
+}
+
+async function escreverONome(usuario: ReturnType<typeof userEvent.setup>, nome: string): Promise<void> {
+  await usuario.clear(campoDoNome())
+  await usuario.type(campoDoNome(), nome)
+}
+
+/** O corpo dos `PATCH`, que a rede falsa não guarda. Chame depois de abrir a conversa. */
+const corposDoNome = () => corposEnviados(`/v1/assistente/conversas/${C}`)
+
+describe('renomear a conversa (10.0)', () => {
+  it('o campo no lugar do título traz o nome atual; Enter grava uma vez e Esc desiste sem pedido, com o foco de volta ao "Renomear"', async () => {
+    const lido = { titulo: TITULO }
+    const { usuario, rede } = await abrirConversa({ conversa: (conversaId) => conversaCom([], conversaId, lido) })
+    const corpos = corposDoNome()
+    await usuario.click(botao('Renomear'))
+    expect(campoDoNome().value).toBe(TITULO)
+    expect(document.activeElement).toBe(campoDoNome())
+    // O título segue no `h1`, só para o leitor de tela, e os dois botões saem.
+    expect(screen.getByRole('heading', { level: 1 }).className).toBe('sr-only')
+    semBotao('Apagar')
+    await escreverONome(usuario, `  ${NOME_NOVO}  `)
+    lido.titulo = NOME_NOVO
+    await usuario.keyboard('{Enter}')
+    await waitFor(() => expect(titulo()).toBe(NOME_NOVO))
+    semCampoDoNome()
+    expect(screen.getByRole('heading', { level: 1 }).className).not.toContain('sr-only')
+    expect(corpos).toEqual([{ titulo: NOME_NOVO }])
+    expect(document.title).toBe('Conversa com o Assistente · Turmma')
+    await waitFor(() => expect(document.activeElement).toBe(botao('Renomear')))
+
+    await usuario.click(botao('Renomear'))
+    await escreverONome(usuario, 'outro nome')
+    await usuario.keyboard('{Escape}')
+    semCampoDoNome()
+    expect(titulo()).toBe(NOME_NOVO)
+    await waitFor(() => expect(document.activeElement).toBe(botao('Renomear')))
+    expect(metodos(rede, 'PATCH')).toHaveLength(1)
+  })
+
+  it('"Salvar" grava e "Cancelar" desiste, e o título novo vale antes de a releitura voltar', async () => {
+    let leituras = 0
+    const { usuario, rede } = await abrirConversa({ conversa: (conversaId) => (++leituras > 1 ? new Promise<FakeResponse>(() => undefined) : conversaCom([], conversaId)) })
+    await usuario.click(botao('Renomear'))
+    await usuario.click(botao('Cancelar'))
+    semCampoDoNome()
+    await waitFor(() => expect(document.activeElement).toBe(botao('Renomear')))
+    expect(metodos(rede, 'PATCH')).toHaveLength(0)
+
+    await usuario.click(botao('Renomear'))
+    await escreverONome(usuario, NOME_NOVO)
+    await usuario.click(botao('Salvar'))
+    await waitFor(() => expect(titulo()).toBe(NOME_NOVO))
+    // A conversa é lida de novo pela chave das conversas, que a lista também usa.
+    await waitFor(() => expect(leiturasDe(rede, C)).toBe(2))
+    expect(metodos(rede, 'PATCH')).toHaveLength(1)
+  })
+
+  it('só espaços e 81 letras mostram a frase, sem pedido; 80 letras passam', async () => {
+    const { usuario, rede } = await abrirConversa()
+    const corpos = corposDoNome()
+    await usuario.click(botao('Renomear'))
+    for (const nome of ['   ', 'a'.repeat(81)]) {
+      await usuario.clear(campoDoNome())
+      await usuario.type(campoDoNome(), nome)
+      await usuario.keyboard('{Enter}')
+      expect(screen.getByText(NOME_INVALIDO), nome).toBeTruthy()
+      expect(campoDoNome().getAttribute('aria-invalid'), nome).toBe('true')
+    }
+    expect(metodos(rede, 'PATCH')).toHaveLength(0)
+    await escreverONome(usuario, 'b'.repeat(80))
+    expect(screen.queryByText(NOME_INVALIDO)).toBeNull()
+    await usuario.keyboard('{Enter}')
+    await waitFor(() => expect(metodos(rede, 'PATCH')).toHaveLength(1))
+    expect(corpos).toEqual([{ titulo: 'b'.repeat(80) }])
+  })
+
+  it('o campo aberto não acusa nada antes de ela tentar salvar', async () => {
+    const { usuario } = await abrirConversa()
+    await usuario.click(botao('Renomear'))
+    await usuario.clear(campoDoNome())
+    expect(screen.queryByText(NOME_INVALIDO)).toBeNull()
+    expect(screen.getByText('Não escreva nome nem condição de aluno.')).toBeTruthy()
+  })
+
+  it('a falha ao salvar fica na tela com o texto mantido, e não volta quando o campo abre de novo', async () => {
+    const { usuario } = await abrirConversa({ gerir: () => FALHA_INTERNA })
+    await usuario.click(botao('Renomear'))
+    expect(screen.queryByText(FALHA_DO_NOME)).toBeNull()
+    await escreverONome(usuario, NOME_NOVO)
+    await usuario.keyboard('{Enter}')
+    expect(await screen.findByText(FALHA_DO_NOME)).toBeTruthy()
+    expect(campoDoNome().value).toBe(NOME_NOVO)
+    expect(titulo()).toBe(TITULO)
+    await usuario.click(botao('Cancelar'))
+    await usuario.click(botao('Renomear'))
+    expect(screen.queryByText(FALHA_DO_NOME)).toBeNull()
+    expect(campoDoNome().value).toBe(TITULO)
+  })
+
+  it('o segundo Enter com o pedido preso não manda outro, e o fim do pedido abandonado não destrava o seguinte nem tira o foco', async () => {
+    const preso = respostasPresas()
+    const { usuario, rede } = await abrirConversa({ gerir: preso.resposta })
+    const atrasada = { status: 200, corpo: resumoDe(C, { titulo: NOME_NOVO }) }
+    await usuario.click(botao('Renomear'))
+    // A região do anúncio já existe, vazia, antes do envio.
+    const anuncio = campoDoNome().closest('form')?.querySelector('[role="status"]')
+    expect(anuncio?.textContent).toBe('')
+    await escreverONome(usuario, NOME_NOVO)
+    await usuario.keyboard('{Enter}{Enter}')
+    expect(await screen.findByRole('button', { name: 'Salvando…' })).toBeTruthy()
+    expect(anuncio?.textContent).toBe('Salvando…')
+    await usuario.keyboard('{Enter}')
+    expect(metodos(rede, 'PATCH')).toHaveLength(1)
+
+    // Desistindo com o primeiro ainda preso, o pedido seguinte sai.
+    await usuario.click(botao('Cancelar'))
+    await usuario.click(botao('Renomear'))
+    await usuario.keyboard('{Enter}')
+    await waitFor(() => expect(metodos(rede, 'PATCH')).toHaveLength(2))
+    // O fim do primeiro, abandonado, não destrava o segundo, ainda no ar.
+    await act(async () => preso.liberar[0]?.(atrasada))
+    await esperar()
+    await usuario.click(campoDoNome())
+    await usuario.keyboard('{Enter}')
+    expect(metodos(rede, 'PATCH')).toHaveLength(2)
+
+    await usuario.click(botao('Cancelar'))
+    const campo = await caixa()
+    await usuario.click(campo)
+    await act(async () => preso.liberar[1]?.(atrasada))
+    await esperar()
+    expect(document.activeElement).toBe(campo)
+  })
+
+  it('o `PATCH` que responde `NAO_ENCONTRADO` relê a conversa: apagada, a tela diz que não existe; existindo, fica a falha do nome', async () => {
+    for (const apagada of [true, false]) {
+      let leituras = 0
+      const { usuario, rede } = await abrirConversa({ conversa: (conversaId) => (++leituras > 1 && apagada ? NAO_ENCONTRADO : conversaCom([], conversaId)), gerir: () => NAO_ENCONTRADO })
+      await usuario.click(botao('Renomear'))
+      await usuario.keyboard('{Enter}')
+      await waitFor(() => expect(leiturasDe(rede, C), String(apagada)).toBe(2))
+      if (apagada) expect(await screen.findByText('Esta conversa não existe mais.')).toBeTruthy()
+      else {
+        expect(await screen.findByText(FALHA_DO_NOME)).toBeTruthy()
+        expect(screen.queryByText('Esta conversa não existe mais.')).toBeNull()
+      }
+      cleanup()
+    }
+  })
+
+  it('a falha que não é `NAO_ENCONTRADO` não relê a conversa', async () => {
+    const { usuario, rede } = await abrirConversa({ gerir: () => FALHA_INTERNA })
+    await usuario.click(botao('Renomear'))
+    await usuario.keyboard('{Enter}')
+    expect(await screen.findByText(FALHA_DO_NOME)).toBeTruthy()
+    await esperar()
+    expect(leiturasDe(rede, C)).toBe(1)
+    // Depois da falha, o segundo Enter manda de novo.
+    await usuario.click(campoDoNome())
+    await usuario.keyboard('{Enter}')
+    await waitFor(() => expect(metodos(rede, 'PATCH')).toHaveLength(2))
+  })
+
+  it('o envio e o gerar que falham por outro motivo não releem a conversa', async () => {
+    openCartaoNaConversa(C, CARTAO_DE_ATIVIDADE)
+    const gerando = await abrirConversa({ gerar: erro(422, 'SEM_MATERIAL_DA_SERIE') })
+    await gerando.usuario.click(await screen.findByRole('button', { name: 'Gerar atividade' }))
+    expect(await within(conversa()).findByText(MENSAGENS_DE_ERRO.SEM_MATERIAL_DA_SERIE)).toBeTruthy()
+    await esperar()
+    expect(leiturasDe(gerando.rede, C)).toBe(1)
+    cleanup()
+    cartaoDaConversa(C).guardar(undefined)
+    geracaoDe(C).guardar(undefined)
+
+    const enviando = await abrirConversa({ mensagens: erro(422, 'SEM_MATERIAL_DA_SERIE') })
+    await escrever('o que é mol?')
+    expect(await within(conversa()).findByText(MENSAGENS_DE_ERRO.SEM_MATERIAL_DA_SERIE)).toBeTruthy()
+    await esperar()
+    expect(leiturasDe(enviando.rede, C)).toBe(1)
+  })
+
+  it('em `/conversa`, o gerar recusado com `NAO_ENCONTRADO` não lê conversa nenhuma nem diz que ela não existe, e o título segue só para o leitor', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { gerar: NAO_ENCONTRADO })
+    openCartaoNaConversa(CONVERSA_NOVA, CARTAO_DE_ATIVIDADE)
+    montar(PROFESSOR_ROUTES.conversa)
+    const usuario = userEvent.setup()
+    await usuario.click(await screen.findByRole('button', { name: 'Gerar atividade' }))
+    expect(await within(conversa()).findByText(MENSAGENS_DE_ERRO.NAO_ENCONTRADO)).toBeTruthy()
+    await esperar()
+    expect(rede.chamadas.filter((chamada) => chamada.caminho.startsWith('/v1/assistente/conversas'))).toHaveLength(0)
+    expect(screen.queryByText('Esta conversa não existe mais.')).toBeNull()
+    expect(screen.getByRole('heading', { level: 1 }).className).toBe('sr-only')
+  })
+
+  it('voltar a uma conversa já lida não move o foco para o "Renomear"', async () => {
+    const { ir, rede } = await abrirConversa()
+    ir(caminhoDaConversaDoProfessor(B))
+    ir(caminhoDaConversaDoProfessor(C))
+    await screen.findByRole('heading', { level: 1, name: TITULO })
+    await esperar()
+    expect(document.activeElement).not.toBe(botao('Renomear'))
+    // Nem a lê de novo por conta própria: só o pedido recusado relê.
+    expect(leiturasDe(rede, C)).toBe(1)
+  })
+
+  it('no celular, as duas ações ficam em "Mais ações", e o foco volta a ele', async () => {
+    noCelular = true
+    const { usuario } = await abrirConversa()
+    semBotao('Renomear')
+    semBotao('Apagar')
+    await usuario.click(botao('Mais ações'))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Renomear', 'Apagar'])
+    await usuario.click(screen.getByRole('menuitem', { name: 'Renomear' }))
+    await usuario.click(botao('Cancelar'))
+    await waitFor(() => expect(document.activeElement).toBe(botao('Mais ações')))
+    await usuario.click(botao('Mais ações'))
+    await usuario.click(screen.getByRole('menuitem', { name: 'Apagar' }))
+    expect(screen.getByRole('alertdialog', { name: `Apagar “${TITULO}”?` })).toBeTruthy()
+  })
+
+  it('`/conversa`, que ainda não nasceu, não tem "Renomear" nem "Apagar", nem a conversa antes de ser lida', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { conversa: () => new Promise<FakeResponse>(() => undefined) })
+    openCartaoNaConversa(CONVERSA_NOVA, CARTAO_DE_ATIVIDADE)
+    const { ir } = montar(PROFESSOR_ROUTES.conversa)
+    await waitFor(() => expect(cartoes()).toHaveLength(1))
+    semBotao('Renomear')
+    semBotao('Apagar')
+    ir(caminhoDaConversaDoProfessor(C))
+    expect(await screen.findByText('Carregando a conversa…')).toBeTruthy()
+    semBotao('Renomear')
+    semBotao('Apagar')
+  })
+})
+
+describe('apagar a conversa (10.0)', () => {
+  const dialogo = () => screen.getByRole('alertdialog')
+  const semDialogo = () => expect(screen.queryByRole('alertdialog')).toBeNull()
+  const confirmar = () => within(dialogo()).getByRole('button', { name: /^Apaga/ })
+
+  it('o diálogo diz o que sai e o que fica, com o foco no texto; "Cancelar" não manda nada; "Apagar" leva ao Início com o aviso e o foco na caixa', async () => {
+    const { usuario, rede, history, ir } = await abrirConversa()
+    await usuario.click(botao('Apagar'))
+    expect(screen.getByRole('alertdialog', { name: `Apagar “${TITULO}”?` })).toBe(dialogo())
+    const descricao = document.getElementById(dialogo().getAttribute('aria-describedby') ?? '')
+    expect(descricao?.textContent).toBe('Não dá para desfazerAs mensagens saem do sistema na próxima noite.O que você criou nela continua em Criados.')
+    expect(document.activeElement).toBe(descricao)
+    await usuario.click(within(dialogo()).getByRole('button', { name: 'Cancelar' }))
+    semDialogo()
+    expect(metodos(rede, 'DELETE')).toHaveLength(0)
+
+    await usuario.click(botao('Apagar'))
+    await usuario.click(confirmar())
+    expect(await screen.findByText('Conversa apagada.')).toBeTruthy()
+    expect(history.at(-1)).toBe(PROFESSOR_ROUTES.novaConversa)
+    expect(history).not.toContain(caminhoDaConversaDoProfessor(C))
+    const campo = await caixa()
+    await waitFor(() => expect(document.activeElement).toBe(campo))
+    expect(metodos(rede, 'DELETE')).toHaveLength(1)
+    // O aviso é desta chegada: a visita seguinte ao Início não o repete.
+    ir(caminhoDaConversaDoProfessor(B))
+    ir(PROFESSOR_ROUTES.novaConversa)
+    await caixa()
+    await esperar()
+    expect(screen.queryByText('Conversa apagada.')).toBeNull()
+  })
+
+  it('o último pedido e o cartão da apagada saem da memória da aba', async () => {
+    cicloDaConversa(C).guardar({ etapa: 'falhou', pedido: { texto: 'pedido da apagada', turmaId: TURMA_A.id, disciplinaId: QUIMICA.id }, chaveEnvio: id(990), erro: 'SEM_MATERIAL_DA_SERIE' })
+    openCartaoNaConversa(C, CARTAO_DE_ATIVIDADE)
+    const { usuario } = await abrirConversa()
+    await usuario.click(botao('Apagar'))
+    await usuario.click(confirmar())
+    await screen.findByText('Conversa apagada.')
+    expect(cicloDaConversa(C).read()).toBeUndefined()
+    expect(cartaoDaConversa(C).read()).toBeUndefined()
+  })
+
+  it('no Início, a região do aviso existe vazia antes de o texto entrar', async () => {
+    const rede = fakeNetwork()
+    instalar(rede)
+    CONVERSA_APAGADA.guardar(true)
+    montar(PROFESSOR_ROUTES.novaConversa)
+    const regiao = screen.getAllByRole('status').find((estado) => estado.className === 'empty:hidden')
+    expect(regiao?.textContent).toBe('')
+    await waitFor(() => expect(regiao?.textContent).toBe('Conversa apagada.'))
+  })
+
+  it('a mesma conta que troca de escola com o texto e o aviso por entregar abre o Início da outra com a caixa vazia e sem o aviso', async () => {
+    const rede = fakeNetwork()
+    instalar(rede)
+    TEXTO_PARA_O_INICIO.guardar('o que ela escreveu na escola de antes')
+    CONVERSA_APAGADA.guardar(true)
+    act(() => trocasDeSessao.forEach((ouvinte) => ouvinte()))
+    montar(PROFESSOR_ROUTES.novaConversa)
+    expect((await caixa() as HTMLTextAreaElement).value).toBe('')
+    await esperar()
+    expect(screen.queryByText('Conversa apagada.')).toBeNull()
+  })
+
+  it('a apagada sai do cache, e as outras são lidas de novo', async () => {
+    const { usuario, rede, ir } = await abrirConversa({}, caminhoDaConversaDoProfessor(B))
+    ir(caminhoDaConversaDoProfessor(C))
+    await waitFor(() => expect(leiturasDe(rede, C)).toBe(1))
+    await screen.findByRole('heading', { level: 1, name: TITULO })
+    await usuario.click(await screen.findByRole('button', { name: 'Apagar' }))
+    await usuario.click(confirmar())
+    await screen.findByText('Conversa apagada.')
+    ir(caminhoDaConversaDoProfessor(C))
+    await waitFor(() => expect(leiturasDe(rede, C)).toBe(2))
+    ir(caminhoDaConversaDoProfessor(B))
+    await waitFor(() => expect(leiturasDe(rede, B)).toBe(2))
+  })
+
+  it('o clique duplo manda um pedido só, também fechando e abrindo o diálogo com ele no ar', async () => {
+    const preso = respostasPresas()
+    const { usuario, rede } = await abrirConversa({ gerir: preso.resposta })
+    await usuario.click(botao('Apagar'))
+    fireEvent.click(confirmar())
+    fireEvent.click(confirmar())
+    await waitFor(() => expect(confirmar().textContent).toBe('Apagando…'))
+    await usuario.click(within(dialogo()).getByRole('button', { name: 'Cancelar' }))
+    await usuario.click(botao('Apagar'))
+    expect(confirmar().textContent).toBe('Apagando…')
+    expect((confirmar() as HTMLButtonElement).disabled).toBe(true)
+    expect(metodos(rede, 'DELETE')).toHaveLength(1)
+  })
+
+  it('a falha deixa o diálogo aberto com a frase, que não volta quando ele abre de novo', async () => {
+    const { usuario, rede, history } = await abrirConversa({ gerir: () => FALHA_INTERNA })
+    await usuario.click(botao('Apagar'))
+    expect(screen.queryByText(FALHA_DE_APAGAR)).toBeNull()
+    await usuario.click(confirmar())
+    expect(await within(dialogo()).findByText(FALHA_DE_APAGAR)).toBeTruthy()
+    expect(history.at(-1)).toBe(caminhoDaConversaDoProfessor(C))
+    await usuario.click(within(dialogo()).getByRole('button', { name: 'Cancelar' }))
+    await usuario.click(botao('Apagar'))
+    expect(screen.queryByText(FALHA_DE_APAGAR)).toBeNull()
+    // Depois da falha, o segundo pedido sai.
+    await usuario.click(confirmar())
+    await waitFor(() => expect(metodos(rede, 'DELETE')).toHaveLength(2))
+  })
+
+  it('o `DELETE` que responde `NAO_ENCONTRADO` vale como apagada: Início, com o aviso e sem alerta', async () => {
+    const { usuario, history } = await abrirConversa({ gerir: () => NAO_ENCONTRADO })
+    await usuario.click(botao('Apagar'))
+    await usuario.click(confirmar())
+    expect(await screen.findByText('Conversa apagada.')).toBeTruthy()
+    expect(history.at(-1)).toBe(PROFESSOR_ROUTES.novaConversa)
+    expect(screen.queryByText(FALHA_DE_APAGAR)).toBeNull()
+  })
+
+  it('a resposta que chega depois de ela abrir outra conversa não a tira de lá', async () => {
+    const preso = respostasPresas()
+    const { usuario, history, ir } = await abrirConversa({ gerir: preso.resposta })
+    await usuario.click(botao('Apagar'))
+    await usuario.click(confirmar())
+    ir(caminhoDaConversaDoProfessor(B))
+    await act(async () => preso.liberar[0]?.({ status: 204 }))
+    await esperar()
+    expect(history.at(-1)).toBe(caminhoDaConversaDoProfessor(B))
+    expect(CONVERSA_APAGADA.read()).toBeUndefined()
+    semDialogo()
+  })
+})
+
+describe('a conversa de ano encerrado (10.0)', () => {
+  const ENCERRADA = { somenteLeitura: true }
+  const HISTORICO = [dela(1, PEDIDO_DELA), proposta(2), gerado(3, id(701), 'Atividade do ano passado'), proposta(4)]
+  const comecarNova = () => screen.findByRole('button', { name: 'Começar uma nova' })
+
+  it('só se lê: a frase com o ano, sem caixa, proposta e cartão sem botão, o artefato com o ano e sem link; "Começar uma nova" leva ao Início sem texto', async () => {
+    openCartaoNaConversa(C, CARTAO_DE_ATIVIDADE)
+    const { usuario, history } = await abrirConversa({ conversa: conversaCom(HISTORICO, C, ENCERRADA), vinculos: SEM_CONFIRMADA, time: timeSem('conversa_e_ferramentas') })
+    expect(screen.getByText(FRASE_DO_ANO)).toBeTruthy()
+    // As respostas seguem ali para ler, e o aviso de IA com elas.
+    expect(frasesDeIA()).toHaveLength(1)
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(cartoes()).toHaveLength(0)
+    semBotao(/Usar a ferramenta/)
+    semBotao(/Só conversar/)
+    expect(within(conversa()).getAllByText(PERGUNTA)).toHaveLength(2)
+    const linha = within(conversa()).getByText('Atividade do ano passado').parentElement as HTMLElement
+    expect(linha.textContent).toBe('Atividade do ano passadoFerramenta: Atividade · 2026')
+    expect(within(conversa()).queryByRole('link')).toBeNull()
+    expect(screen.queryByText('Falta uma turma confirmada')).toBeNull()
+    expect(screen.queryByText(TEXTO_DA_SUSPENSAO.conversa_e_ferramentas ?? '')).toBeNull()
+    const nova = await comecarNova()
+    expect(document.activeElement).not.toBe(nova)
+    await usuario.click(nova)
+    expect(history.at(-1)).toBe(PROFESSOR_ROUTES.novaConversa)
+  })
+
+  it('voltar a uma de ano encerrado já lida não move o foco para "Começar uma nova"', async () => {
+    const { ir } = await abrirConversa({ conversa: (conversaId) => conversaCom([], conversaId, ENCERRADA) })
+    await comecarNova()
+    ir(caminhoDaConversaDoProfessor(B))
+    ir(caminhoDaConversaDoProfessor(C))
+    const nova = await comecarNova()
+    await esperar()
+    expect(document.activeElement).not.toBe(nova)
+  })
+
+  it('a leitura das turmas que falha diz e oferece tentar de novo, sem a caixa', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { vinculos: erro(422, 'SEM_MATERIAL_DA_SERIE') })
+    montar()
+    expect(await screen.findByRole('button', { name: 'Tentar de novo' })).toBeTruthy()
+    expect(screen.queryByRole('textbox')).toBeNull()
+  })
+
+  it('a resposta que ainda está no ar aparece pensando; o pedido que falhou antes da virada some, sem "Tentar de novo" nem atalho da rubrica', async () => {
+    const pedido: PedidoDaConversa = { texto: 'pedido sem resposta', turmaId: TURMA_A.id, disciplinaId: QUIMICA.id }
+    cicloDaConversa(C).guardar({ etapa: 'esperando', pedido, chaveEnvio: id(990), desde: Date.now(), execucaoId: id(950) })
+    await abrirConversa({ conversa: conversaCom([], C, ENCERRADA) })
+    expect(document.querySelector('[data-pensando]')).not.toBeNull()
+    expect(within(conversa()).getByText(pedido.texto)).toBeTruthy()
+    act(() => cicloDaConversa(C).guardar({ etapa: 'falhou', pedido, chaveEnvio: id(990), erro: 'SEM_MATERIAL_DA_SERIE' }))
+    expect(screen.queryByText(pedido.texto)).toBeNull()
+    semBotao('Tentar de novo')
+    semBotao('Abrir a rubrica')
+    expect(within(conversa()).queryByRole('alert')).toBeNull()
+    // A falha de outro motivo não leva texto ao Início.
+    await userEvent.setup().click(await comecarNova())
+    expect((await caixa() as HTMLTextAreaElement).value).toBe('')
+  })
+
+  it.each([
+    ['do ano em curso', {}],
+    ['de ano encerrado', ENCERRADA],
+  ])('com a função suspensa, renomear e apagar continuam valendo na conversa %s', async (_qual, campos) => {
+    const { usuario, rede } = await abrirConversa({ conversa: conversaCom([], C, campos), time: timeSem('conversa_e_ferramentas') })
+    await usuario.click(botao('Renomear'))
+    await usuario.keyboard('{Enter}')
+    await waitFor(() => expect(metodos(rede, 'PATCH')).toHaveLength(1))
+    await usuario.click(await screen.findByRole('button', { name: 'Apagar' }))
+    await usuario.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Apagar' }))
+    await waitFor(() => expect(metodos(rede, 'DELETE')).toHaveLength(1))
+  })
+
+  it('o 409 do envio troca a tela, relê a conversa, põe o foco em "Começar uma nova", e o texto vai à caixa do Início, fora do endereço', async () => {
+    // A releitura demora a dizer que é só leitura: é o 409 que troca a tela.
+    const { usuario, rede, history, ir } = await abrirConversa({ conversa: (conversaId) => conversaCom([dela(1, 'PERGUNTA ANTIGA')], conversaId), mensagens: erro(409, 'CONVERSA_DE_ANO_ENCERRADO') })
+    await escrever('o que é mol?')
+    const nova = await comecarNova()
+    expect(screen.getByText(FRASE_DO_ANO)).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(nova))
+    await waitFor(() => expect(leiturasDe(rede, C)).toBe(2))
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByText('o que é mol?')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    await usuario.click(nova)
+    expect(history.at(-1)).toBe(PROFESSOR_ROUTES.novaConversa)
+    await waitFor(async () => expect((await caixa() as HTMLTextAreaElement).value).toBe('o que é mol?'))
+    // O texto é desta chegada: a visita seguinte ao Início começa com a caixa vazia.
+    ir(caminhoDaConversaDoProfessor(B))
+    ir(PROFESSOR_ROUTES.novaConversa)
+    expect((await caixa() as HTMLTextAreaElement).value).toBe('')
+  })
+
+  it('o 409 que chega antes de a conversa ser lida mostra a frase do catálogo', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { conversa: () => new Promise<FakeResponse>(() => undefined), mensagens: erro(409, 'CONVERSA_DE_ANO_ENCERRADO') })
+    montar()
+    await escrever('o que é mol?')
+    await comecarNova()
+    expect(screen.getByText(MENSAGENS_DE_ERRO.CONVERSA_DE_ANO_ENCERRADO)).toBeTruthy()
+  })
+
+  it('a fala de "Só conversar" recusada pelo ano não vai à caixa do Início', async () => {
+    const { usuario } = await abrirConversa({ conversa: conversaCom(CONVERSA_COM_PERGUNTA), mensagens: erro(409, 'CONVERSA_DE_ANO_ENCERRADO') })
+    await usuario.click(botao(botoesDaPergunta()[1]?.textContent ?? ''))
+    await usuario.click(await comecarNova())
+    expect((await caixa() as HTMLTextAreaElement).value).toBe('')
+  })
+
+  const gerarNoCartao = async (quem: Quem) => {
+    openCartaoNaConversa(C, CARTAO_DE_ATIVIDADE)
+    const tela = await abrirConversa(quem)
+    await tela.usuario.click(await screen.findByRole('button', { name: 'Gerar atividade' }))
+    return tela
+  }
+
+  it('o gerar do cartão recusado pelo ano tira o cartão e a caixa, sem levar texto', async () => {
+    const { usuario, rede } = await gerarNoCartao({ gerar: erro(409, 'CONVERSA_DE_ANO_ENCERRADO') })
+    const nova = await comecarNova()
+    await waitFor(() => expect(document.activeElement).toBe(nova))
+    expect(cartoes()).toHaveLength(0)
+    expect(screen.queryByRole('textbox')).toBeNull()
+    await waitFor(() => expect(leiturasDe(rede, C)).toBe(2))
+    await usuario.click(nova)
+    expect((await caixa() as HTMLTextAreaElement).value).toBe('')
+  })
+
+  it('a recusa que vale é a da ferramenta do cartão aberto: a da rubrica também troca a tela', async () => {
+    const rede = fakeNetwork()
+    instalar(rede)
+    rede.responderPor('/v1/ferramentas/rubrica/gerar', erro(409, 'CONVERSA_DE_ANO_ENCERRADO'))
+    cartaoDaConversa(C).guardar({ ferramenta: 'rubrica', iniciais: { turma: VALOR_DA_TURMA_A } })
+    montar()
+    const usuario = userEvent.setup()
+    await usuario.type(await screen.findByLabelText(/Enunciado da questão/), 'Explique o que é o reagente limitante.')
+    await usuario.click(screen.getByRole('button', { name: 'Gerar rubrica' }))
+    expect(await comecarNova()).toBeTruthy()
+    expect(screen.queryByRole('textbox')).toBeNull()
+  })
+
+  it('o gerar do cartão numa conversa apagada em outra aba diz que ela não existe; com a conversa de pé, a falha fica no cartão', async () => {
+    for (const apagada of [true, false]) {
+      let leituras = 0
+      const { rede } = await gerarNoCartao({ conversa: (conversaId) => (++leituras > 1 && apagada ? NAO_ENCONTRADO : conversaCom([], conversaId)), gerar: NAO_ENCONTRADO })
+      await waitFor(() => expect(leiturasDe(rede, C), String(apagada)).toBe(2))
+      if (apagada) expect(await screen.findByText('Esta conversa não existe mais.')).toBeTruthy()
+      else {
+        expect(await within(conversa()).findByText(MENSAGENS_DE_ERRO.NAO_ENCONTRADO)).toBeTruthy()
+        expect(screen.queryByText('Esta conversa não existe mais.')).toBeNull()
+        expect(cartoes()).toHaveLength(1)
+      }
+      cleanup()
+      cartaoDaConversa(C).guardar(undefined)
+      geracaoDe(C).guardar(undefined)
+    }
   })
 })

@@ -74,14 +74,14 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
   - [x] 14.5 `docs/interface.md` 1.1 e 1.2
   - [x] 14.6 Testes: a mesma ferramenta em duas conversas, o link, a rota que sai, o recomeço
 
-- [ ] **10.0 — O professor renomeia e apaga a conversa pela tela, e a de ano encerrado só se lê**
-  - [ ] 10.1 "Renomear": o campo no lugar do título, "Salvar" e "Cancelar", Enter e Esc, o foco de volta
-  - [ ] 10.2 "Apagar" com o `ConfirmDialog`; Início com o aviso "Conversa apagada."; `NAO_ENCONTRADO` vale como apagada
-  - [ ] 10.3 "Mais ações" a 360 px
-  - [ ] 10.4 Ano encerrado: a frase do RF4, sem caixa, proposta e cartão sem botão, artefato sem link
-  - [ ] 10.5 O 409 com a tela aberta troca para esse estado; "Começar uma nova" leva o texto a Início pela memória da aba
-  - [ ] 10.6 `docs/interface.md` 1.1
-  - [ ] 10.7 Testes: o foco, as falhas, o 409 com a tela aberta, o celular, o recomeço
+- [x] **10.0 — O professor renomeia e apaga a conversa pela tela, e a de ano encerrado só se lê**
+  - [x] 10.1 "Renomear": o campo no lugar do título, "Salvar" e "Cancelar", Enter e Esc, o foco de volta
+  - [x] 10.2 "Apagar" com o `ConfirmDialog`; Início com o aviso "Conversa apagada."; `NAO_ENCONTRADO` vale como apagada
+  - [x] 10.3 "Mais ações" a 360 px
+  - [x] 10.4 Ano encerrado: a frase do RF4, sem caixa, proposta e cartão sem botão, artefato sem link
+  - [x] 10.5 O 409 com a tela aberta troca para esse estado; "Começar uma nova" leva o texto a Início pela memória da aba
+  - [x] 10.6 `docs/interface.md` 1.1
+  - [x] 10.7 Testes: o foco, as falhas, o 409 com a tela aberta, o celular, o recomeço
 
 - [ ] **6.0 — A lateral lista as conversas do professor**
   - [ ] 6.1 `ListaDeConversas`, com os quatro estados e os grupos pelo dia de `America/Sao_Paulo`

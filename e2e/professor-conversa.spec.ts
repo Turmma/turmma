@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test'
 import { MENSAGENS_DE_ERRO } from '../packages/shared/src/errors/messages.ts'
 import { atividadeSintetica, apiError, mensagemDela, gate, linhaDoArtefato, mockAssistenteApi, propostaDeAtividade, propostaDeRubrica, respostaComPagina, TITULO_DO_MATERIAL } from './support/assistente.ts'
 import { paginaNaoRola } from './support/coordenacao.ts'
+import { acoesCheias, conferirATela, enviarPedido, medida } from './support/professor/conversa.ts'
 import { abrirNavegacao, entrarPelaApi, entrarPorEmail, escolherNoSeletor, esperarNovaConversa, lateral, nomeNoSeletor, recarregarSemMedirAPrimeiraCarga, SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
 import { caixa } from './support/professor-flow.ts'
 import { activate, entrar, irPara, SCREEN_TIMEOUT_MS, recarregar, selosDeIA, UUID, VOCABULARIO_DE_NOTA } from './support/professor/scenario.ts'
@@ -15,17 +16,6 @@ import { confirmarVinculosNoBanco, convidarProfessorNoBanco, criarAlocacaoDoProf
 /**
  * A conversa com o Assistente (11.3, A2, pacote W), com a pergunta da D18. Separado de `professor-assistente.spec.ts` pela 2.5.
  */
-
-async function enviarPedido(page: Page, texto: string, hasTouch: boolean): Promise<void> {
-  await caixa(page).fill(texto)
-  await activate(page.getByRole('button', { name: 'Enviar' }), hasTouch)
-}
-
-/** A largura e a altura, em pixels inteiros, para comparar duas opções. */
-async function medida(alvo: Locator): Promise<readonly [largura: number, altura: number]> {
-  const moldura = await alvo.boundingBox()
-  return [Math.round(moldura?.width ?? 0), Math.round(moldura?.height ?? 0)]
-}
 
 test.describe('a conversa (11.3)', () => {
   test('o pedido aparece na hora, o Assistente pensa, pergunta se ela quer a ferramenta com duas opções do mesmo tamanho, abre o cartão preenchido, gera e responde com a página citada', async ({ page, hasTouch }) => {
@@ -448,16 +438,6 @@ test.describe('a conversa (11.3)', () => {
   })
 })
 
-/** As faces cheias de uma ação no tema claro (perigo, oficial e primária), e quantos botões ligados as têm na tela. */
-const acoesCheias = (page: Page) =>
-  page
-    .getByRole('main')
-    .getByRole('button')
-    .evaluateAll(
-      (botoes, cheias) => botoes.filter((botao) => !(botao as HTMLButtonElement).disabled && cheias.includes(getComputedStyle(botao).backgroundColor)).length,
-      ['rgb(242, 84, 91)', 'rgb(51, 51, 51)', 'rgb(232, 115, 46)'],
-    )
-
 const atalhoDaAtividade = (page: Page) => page.getByRole('group', { name: 'Atalhos de ferramenta' }).getByRole('button', { name: 'Atividade' })
 
 async function criarProfessoraComTurma() {
@@ -465,14 +445,6 @@ async function criarProfessoraComTurma() {
   const alocacao = await criarAlocacaoDoProfessor(professora.escolaId, professora.usuarioId, ['Química'])
   await confirmarVinculosNoBanco(professora.escolaId, alocacao.vinculoIds)
   return professora
-}
-
-/** O que vale em todo estado da conversa: nada de lado, a página parada, nenhuma palavra de nota e o axe limpo (regras 50 e 70). */
-async function conferirATela(page: Page, cheias: number): Promise<void> {
-  await paginaNaoRola(page)
-  await expect.poll(() => acoesCheias(page)).toBe(cheias)
-  expect(await page.getByRole('main').innerText()).not.toMatch(VOCABULARIO_DE_NOTA)
-  expect(await seriousViolations(page)).toEqual([])
 }
 
 /**

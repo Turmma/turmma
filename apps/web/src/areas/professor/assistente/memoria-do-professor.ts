@@ -59,6 +59,12 @@ const ENVIOS_DA_SESSAO = createTabStore<readonly string[]>()
 /** O Início leva o foco à caixa uma vez: quem saiu de uma conversa que não existe ou fechou o cartão dela. */
 export const FOCAR_A_CAIXA = createTabStore<true>()
 
+/** O Início diz "Conversa apagada." uma vez, a quem acabou de apagar uma. */
+export const CONVERSA_APAGADA = createTabStore<true>()
+
+/** O pedido que a conversa de ano encerrado recusou: vai à caixa do Início pela memória da aba, nunca pelo endereço. */
+export const TEXTO_PARA_O_INICIO = createTabStore<string>()
+
 /**
  * O `202` diz em que conversa o pedido está: o ciclo fica nela, esperando a execução, ainda que a professora já tenha saído
  * ou mandado outro. Só o que ainda é o de `/conversa` leva junto o cartão e o endereço. **O cartão que já mandou gerar fica

@@ -33,6 +33,8 @@ interface PropsDaCaixa {
   readonly respondendo: boolean
   /** A função está suspensa na escola, ou um cartão de ferramenta está aberto: a caixa não aceita pedido. */
   readonly desligada: boolean
+  /** O que a caixa já traz escrito ao montar: o pedido que a conversa de ano encerrado recusou. */
+  readonly textoInicial?: string | undefined
   /** O pedido saiu, ou o cartão de uma ferramenta abriu: a Home leva à conversa. */
   readonly depois?: () => void
   /**
@@ -58,8 +60,8 @@ interface PropsDaCaixa {
  *
  * O texto é limpo e o estado muda na hora do envio, sem esperar resposta nenhuma: o segundo Enter não manda de novo.
  */
-export function CaixaDoAssistente({ turmas, turma, conversa, start: iniciar, respondendo, desligada, depois, semMenu = false, funcaoSuspensa = () => false }: PropsDaCaixa) {
-  const [texto, definirTexto] = useState('')
+export function CaixaDoAssistente({ turmas, turma, conversa, start: iniciar, respondendo, desligada, textoInicial = '', depois, semMenu = false, funcaoSuspensa = () => false }: PropsDaCaixa) {
+  const [texto, definirTexto] = useState(textoInicial)
   const [ferramenta, definirFerramenta] = useState<Ferramenta | typeof SEM_FERRAMENTA>(SEM_FERRAMENTA)
   const escolhida = ferramenta === SEM_FERRAMENTA ? undefined : ferramentaDoCatalogo(ferramenta)
 

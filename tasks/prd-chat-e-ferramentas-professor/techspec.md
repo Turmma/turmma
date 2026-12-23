@@ -165,6 +165,7 @@ Estados, textos e foco em `cenarios.md` §3.
   nem cartão, vai a Início. O ciclo, o cartão e a geração (`CICLO_DA_FERRAMENTA`) passam a ser **por conversa**, e a página Ferramentas tem
   a geração dela: a de uma nunca aparece em outra. Título, "Renomear" e "Apagar" no cabeçalho, depois que ela nasce. **A aba diz sempre "Conversa com o Assistente"**, nunca o título. Ano encerrado: sem caixa, propostas e cartões sem ação, com a frase do RF4.
   `artefato_gerado` leva à folha em Criados; sem `artefatoId`, sem link; a linha não conta como fala e, com o cartão aberto, a do que ele gerou é desenhada depois dele, e o cartão que já mandou gerar em `/conversa` fica nela quando a conversa nasce (`cenarios.md` §3)
+- **Renomear, apagar e ano encerrado** (10.0): o gerar do cartão recusado trata como o envio (`NAO_ENCONTRADO` relê a conversa; `CONVERSA_DE_ANO_ENCERRADO` troca o estado, sem levar texto). No ano encerrado o cartão aberto sai da tela, e só o texto que a caixa mandou vai ao Início.
 - **A conversa cabe na janela** (5.0): do `md` para cima a página não rola; as mensagens rolam **por dentro**, acima da caixa (`useTopoDoMiolo`, como em
   "O que o Assistente fez"). Abaixo disso a página rola, com a caixa presa
 - **A conversa à vista é a do endereço** (5.0): Início envia sem `conversaId` e abre uma nova; a caixa, o "Só conversar" e o "Tentar de novo" de uma

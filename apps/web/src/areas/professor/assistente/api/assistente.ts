@@ -1,6 +1,8 @@
-import { mensagemAceitaResponseSchema, mensagensDaConversaResponseSchema, type MensagemDaConversa, type MensagemAoAssistenteRequest, type MensagensDaConversaResponse, type MensagemAceitaResponse } from '@educa/shared'
+import { ErrorCode, mensagemAceitaResponseSchema, mensagensDaConversaResponseSchema, renomearConversaResponseSchema, type RenomearConversaResponse, type MensagemDaConversa, type MensagemAoAssistenteRequest, type MensagensDaConversaResponse, type MensagemAceitaResponse } from '@educa/shared'
 import { infiniteQueryOptions } from '@tanstack/react-query'
 import { CONVERSA_QUERY_KEY } from '../../../../api/chaves-do-professor'
+import { codigoDoErro } from '../../../../api/ciclo-de-execucao'
+import { EMPTY_BODY } from '../../../../api/client'
 import { authedGet, authedRequest } from '../../../../api/sessao'
 
 /**
@@ -41,4 +43,21 @@ export function mensagensEmOrdem(paginas: readonly MensagensDaConversaResponse[]
 /** `POST /v1/assistente/mensagens`: responde 202 com a execução e a conversa. A resposta do Assistente chega pela execução. */
 export function sendMensagemAoAssistente(pedido: MensagemAoAssistenteRequest): Promise<MensagemAceitaResponse> {
   return authedRequest('/v1/assistente/mensagens', mensagemAceitaResponseSchema, { metodo: 'POST', corpo: pedido })
+}
+
+/** `PATCH /v1/assistente/conversas/:id`: o nome novo da conversa dela, em qualquer ano (F7; RF3). */
+export function renameConversa(conversaId: string, titulo: string): Promise<RenomearConversaResponse> {
+  return authedRequest(`/v1/assistente/conversas/${encodeURIComponent(conversaId)}`, renomearConversaResponseSchema, { metodo: 'PATCH', corpo: { titulo } })
+}
+
+/**
+ * `DELETE /v1/assistente/conversas/:id` (F7; RF3). `NAO_ENCONTRADO` vale como apagada: é o que o segundo pedido recebe quando
+ * o primeiro gravou e a resposta se perdeu, e o que recebe quem apaga a que já saiu em outra aba.
+ */
+export async function deleteConversa(conversaId: string): Promise<void> {
+  try {
+    await authedRequest(`/v1/assistente/conversas/${encodeURIComponent(conversaId)}`, EMPTY_BODY, { metodo: 'DELETE' })
+  } catch (erro) {
+    if (codigoDoErro(erro) !== ErrorCode.NAO_ENCONTRADO) throw erro
+  }
 }

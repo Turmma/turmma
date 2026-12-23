@@ -10,11 +10,12 @@ import { meusVinculosQueryOptions } from '../comum/api/vinculos'
 import { PROFESSOR_ROUTES } from '../../../paths'
 import { LoadingState, ErrorState, EmptyState } from '../../../components/states/index'
 import { AgentSignature } from '../../../components/ui/ai/AgentSignature'
+import { Alert } from '../../../components/ui/Alert'
 import { Page } from '../../../components/ui/Page'
 import { usePageTitle } from '../../../document-title'
 import { AvisoDeIA, AvisoDeSuspensao } from '../comum/avisos'
 import { CaixaDoAssistente } from '../assistente/CaixaDoAssistente'
-import { cartaoDaConversa, cicloDaConversa, CONTEXTO_ESCOLHIDO, CONVERSA_NOVA, FOCAR_A_CAIXA, sendPedidoDaConversa, type PedidoDaConversa } from '../assistente/memoria-do-professor'
+import { cartaoDaConversa, cicloDaConversa, CONTEXTO_ESCOLHIDO, CONVERSA_APAGADA, CONVERSA_NOVA, FOCAR_A_CAIXA, sendPedidoDaConversa, TEXTO_PARA_O_INICIO, type PedidoDaConversa } from '../assistente/memoria-do-professor'
 import { saudacao } from './saudacao'
 import { turmaEscolhida, turmasDaProfessora } from '../comum/turmas-da-professora'
 
@@ -40,6 +41,21 @@ function useFocoNaCaixa(temCaixa: boolean) {
     if (pedido.current) caixa.current?.querySelector('textarea')?.focus()
   }, [temCaixa])
   return caixa
+}
+
+/** O que a conversa deixou para esta chegada: o aviso de que foi apagada e o pedido recusado pelo ano. Sai da memória já. */
+function useChegadaDaConversa() {
+  const [chegada] = useState(() => ({ apagada: CONVERSA_APAGADA.read() === true, texto: TEXTO_PARA_O_INICIO.read() }))
+  // O texto do aviso entra depois de a região existir, para o leitor de tela o anunciar.
+  const [avisar, definirAvisar] = useState(false)
+  useEffect(() => {
+    CONVERSA_APAGADA.guardar(undefined)
+    TEXTO_PARA_O_INICIO.guardar(undefined)
+    if (!chegada.apagada) return
+    const depois = setTimeout(() => definirAvisar(true))
+    return () => clearTimeout(depois)
+  }, [chegada])
+  return { avisar, texto: chegada.texto }
 }
 
 /**
@@ -78,6 +94,7 @@ export default function Home() {
   const adaptacaoSuspensa = funcaoSuspensa(time.data, 'adaptacao')
   const respondendo = emCurso(ciclo)
   const caixa = useFocoNaCaixa(turma !== undefined)
+  const chegada = useChegadaDaConversa()
 
   return (
     <Page titulo="Início" largura="conversa" tituloSoParaLeitor>
@@ -85,6 +102,10 @@ export default function Home() {
           menos a casca (barra de cima, margens e a barra de baixo do celular), e a tela cresce além dele se o grupo pedir. */}
       <div className="grid min-h-[calc(100dvh-14rem)] min-w-0 grid-rows-[1fr_auto_2fr] md:min-h-[calc(100dvh-9rem)]">
         <div data-grupo-do-inicio="" className="row-start-2 flex min-w-0 flex-col gap-6 pb-4">
+          <div role="status" className="empty:hidden">
+            {chegada.avisar && <Alert tom="certo">Conversa apagada.</Alert>}
+          </div>
+
           <div className="flex min-w-0 flex-col items-center gap-3 text-center">
             <AgentSignature agente="assistente_de_ensino" tamanho={40} />
             <div className="min-w-0">
@@ -114,6 +135,7 @@ export default function Home() {
                 start={start}
                 respondendo={false}
                 desligada={suspensa}
+                textoInicial={chegada.texto}
                 depois={() => navegar(PROFESSOR_ROUTES.conversa)}
                 semMenu
                 funcaoSuspensa={(funcao) => funcaoSuspensa(time.data, funcao)}
