@@ -6347,11 +6347,18 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 
 Recomendações dos revisores da 10.0 (`tasks/prd-chat-e-ferramentas-professor/10_task.md`, 1ª e 2ª rodadas) que não entraram na tarefa.
 
-- [ ] (`revisor-geral` e `infra-guardian`) **Apagar relê a conversa recém-apagada:** em `GerirConversa.tsx`, limpar o ciclo e o cartão depois do `removeQueries`, com a tela
+- [x] (`revisor-geral` e `infra-guardian`) **Apagar relê a conversa recém-apagada:** em `GerirConversa.tsx`, limpar o ciclo e o cartão depois do `removeQueries`, com a tela
       montada, recria a consulta (as leituras vão de 1 para 2, e "Carregando a conversa…" aparece antes do Início). Sugerido: limpar a memória e o cache depois da
-      navegação, ou antes do `removeQueries`, e conferir as leituras no caso "o último pedido e o cartão da apagada…". (dono: Implementador, em `/corrigir`)
-- [ ] (`privacy-guardian` e `revisor-geral`) **`geracaoDaFerramenta(ferramenta, id)` continua na memória da aba depois de apagar** a conversa: sai junto da linha acima.
-      (dono: Implementador, em `/corrigir`)
+      navegação, ou antes do `removeQueries`, e conferir as leituras no caso "o último pedido e o cartão da apagada…". (dono: Implementador, em `/corrigir`) **Feito** em `tasks/correcoes/2026-12-23-apagar-rele-a-conversa.md`.
+- [x] (`privacy-guardian` e `revisor-geral`) **`geracaoDaFerramenta(ferramenta, id)` continua na memória da aba depois de apagar** a conversa: sai junto da linha acima.
+      (dono: Implementador, em `/corrigir`) **Feito** na mesma correção.
+- [ ] (`frontend-reviewer`, 1ª da correção `apagar-rele-a-conversa`) **A 360 px, a caixa de pedido pode cobrir "Usar a ferramenta" e "Só conversar"** (`Conversa.tsx`,
+      rolagem até o fim): visto numa foto da vitrine, sem confirmar se é defeito ou posição de rolagem. Se for, correção própria. (dono: Implementador)
+- [ ] (`test-engineer`, 2ª da correção `apagar-rele-a-conversa`) **O caso de sair da conversa e voltar com o apagar no ar só roda sem nada guardado na aba:** repeti-lo com
+      `guardarDaApagada()` provaria a leitura única quando a limpeza da memória também redesenha a tela (`Conversa.test.tsx`). (dono: Implementador, na próxima tarefa
+      que tocar o arquivo)
+- [ ] (`test-engineer`, 2ª da correção `apagar-rele-a-conversa`) **A troca de escola com o apagar no ar não cobre um pedido da sessão nova ainda enviando:** seria a
+      prova direta de que `esquecerConversa` não derruba o envio dela (`Conversa.test.tsx`). (dono: Implementador, na próxima tarefa que tocar o arquivo)
 - [ ] (`frontend-reviewer`) **O `AvisoDeIA` do ano encerrado começa 8 px à direita** da frase e do botão (`Conversa.tsx`). (dono: a próxima tarefa que tocar a tela)
 - [ ] (`test-engineer`) **No e2e de recomeço, um sinal explícito de que o Início montou** (`toHaveURL` ou a saudação) antes da ausência do aviso
       (`e2e/professor-conversa-gerir.spec.ts`). (dono: Implementador)
