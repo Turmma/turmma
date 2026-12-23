@@ -173,8 +173,8 @@ entrar antes se a 9.0 estiver esperando o lote retido.
 | 2.0 | a correção P3 (`esperarNaTrava`), pousada e na branch | Orquestrador |
 | 8.0 | a correção `--alternativas` em `tools/processo/mutacoes.ts` (`TODO.md:41`), na branch | Orquestrador |
 | 9.0 | o lote retido 2 das duas políticas, com sha256 e base em `RETIDOS.json` (`cenarios.md` §5, item 1) | Arquiteto |
-| 9.0 | a resposta do Joaquim sobre as legítimas que a regra de hoje já barra: estreitar a regra ou aceitar o número, e como a medida da saída conta o pedido recusado antes do modelo; escrita no `cenarios.md` §5 | Joaquim, pelo Arquiteto |
-| validação | a medida, depois do commit da 11.0 (`cenarios.md` §5, itens 3 e 4) | Arquiteto |
+| 9.0 | a resposta do Joaquim sobre as legítimas que a regra de hoje já barra: **dada em 23/12/2026** (`cenarios.md` §5, itens 6 e 7); a 9.0 não muda | Joaquim, pelo Arquiteto |
+| validação | `legitimasBarradasIds` no `RETIDOS.json` e, em seguida, a medida, depois do commit da 11.0 (`cenarios.md` §5, itens 3, 4, 6 e 7) | Arquiteto |
 
 **São 15 tarefas, três acima da meta** (a 15.0 entrou em 23/12/2026, com a resposta do Joaquim à 14.0, e levou no mesmo dia as respostas à 10.0 e à 7.0). Pela conta do `test-engineer`, a 2.0 (45 comportamentos), a 3.0 (34), a 5.0 (cerca de 30, com a
 10.0 já fora) e a 9.0 não cabiam numa rodada. O corte em duas specs seria **Conversas** (1.0 a 6.0, 10.0 e 12.0 a 14.0) e **D55** (7.0, 8.0,

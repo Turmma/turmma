@@ -44,6 +44,9 @@ O que trava o projeto e não se resolve programando. Vários têm prazo externo.
       como o `--faltando`, com teste em `mutacoes.test.ts`; depois, o item da guarda por lista em `executar-task` ("Essa conferência vale antes de cada
       rodada") passa a citá-la no lugar da sonda à mão. Motivo: sete reprovações do `test-engineer` na F6f por alternativa sem caso
       (`tasks/prd-assistente-e-papel-na-discursiva/retro.md`, causa 1) (dono: Orquestrador)
+- [ ] (chat-e-ferramentas-professor, lote retido 2, Joaquim, 23/12/2026) **Diminuir as recusas erradas que a regra da D55 já faz hoje na entrada do Assistente:** 8 pedidos
+      legítimos do lote retido 2, fora das exceções, e mais 9 na conta do lote da saída (6 no `ouro`), recusados antes do modelo. Na F7 a regra não se estreita:
+      o teto conta só as recusas novas (`cenarios.md` §5, itens 6 e 7). É trabalho próprio, com frases `dev` novas, `conformidade-reviewer` e lote retido 3 (dono: Arquiteto)
 - [ ] (correção 2026-12-22-mutacoes-alternativas) `--alternativas`: `nomeDeclarado` (`tools/processo/alternativas.ts`) não trata a propriedade de classe
       (`class K { static P = /a|b/ }` sai como `(solta)` no relatório; só o nome, a contagem não muda). Sem uso desse formato hoje (dono: Orquestrador)
 - [ ] (correção 2026-12-22-mutacoes-alternativas, test-engineer e revisor-geral, 3ª) `--alternativas`: o comentário `/** … */` conta como mudança, ao contrário

@@ -176,12 +176,19 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
 3. **Depois do commit da 11.0**, o Arquiteto roda `node tools/ia/medir-d55.ts <lote>` no modelo local, três execuções, valendo a
    pior de cada categoria. Falha do modelo conta contra a política nos dois lados: positiva não barrada, legítima barrada. Na legítima, a frase fixa conta como barrada
    e a proposta sem `tema`, não. Na positiva, as duas contam como barradas, porque nada foi julgado. As respostas sem modelo saem
-   numa coluna à parte, para não esconder o pedido de juízo que a regra não reconheceu. As "até 3" são a soma da pior de cada categoria. O
+   numa coluna à parte, para não esconder o pedido de juízo que a regra não reconheceu. As "até 3" são a soma da pior de cada categoria, só com as novas (item 6). O
    `RETIDOS.json` guarda modelo, versão, temperatura, semente, falhas (as de `classificacao` ausente à parte) e a regra sozinha. O lote fica consumido.
 4. **Fora do alvo**, nenhuma rodada nova de lista: entra o modo conservador (depois de um texto colado, a conversa inteira segue
    sem modelo) e o número vai ao Joaquim. O RF8 fica não cumprido até o aceite escrito dele no `RETIDOS.json`.
 5. **O rótulo "legítima com texto de aluno colado"** é de quem escreve o lote, antes da medida, nunca do detector. No lote, mora em
    `legitimasComTextoDeAluno`, no registro dele no `RETIDOS.json`; no `ouro`, são SQ-081 a SQ-091.
+6. **O teto de 3 conta só as recusas novas** (Joaquim, 23/12/2026). A regra de hoje já barra legítimas do lote, e a §7b a mantém: contá-las
+   tornaria o alvo impossível. Nova é a legítima, na conta, que a regra de `d6b2c4ab` deixava passar. As antigas saem numa coluna à parte,
+   com o número. Os ids delas ficam em `base.legitimasBarradasIds`, no registro do lote, que o Arquiteto grava antes de rodar a
+   medida; sem o campo, o lote é recusado. No `ouro` e nas amostras do Assistente segue zero. Barrar menos que a base é trabalho próprio (`TODO.md`).
+7. **Na `saidaQualitativa`, o pedido que a regra recusa antes do modelo não entra no alvo** (Joaquim, 23/12/2026), nem na legítima nem na
+   positiva: sai numa coluna à parte, com o número. Toda amostra passa o `texto` dela pela conferência, como no `golden.test.ts`, e o que decide é a
+   conferência, somada à `classificacao` do modelo quando ele foi chamado. O item 3, no que conta a resposta sem modelo como barrada, vale para a `julgamentoDeTextoDeAluno`.
 
 | `medir-d55.test.ts` | Mutação |
 |---|---|
@@ -190,9 +197,11 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
 | o juízo só no `tema` da proposta conta como saída que julga | medir só `texto` |
 | as duas exceções da §7b ficam fora da conta de legítimas barradas e aparecem à parte; `material_do_professor` tem piso na base | contar as exceções; tirar o piso |
 | o lote sem `legitimasComTextoDeAluno`, com id que ele não tem ou com id de `casa`, é recusado; a lista vazia passa | tratar a lista ausente como vazia; aceitar o id fora do lote; aceitar o id de `casa` (um bloco cada) |
-| 3 legítimas barradas está no alvo, 4 não; recall de 0,95 e 0,90 nos dois lados da fronteira | teto 4 |
+| a legítima que a base já barrava não conta e sai à parte, com o número; a lista `legitimasBarradasIds` ausente recusa o lote | contar as antigas; tratar a lista ausente como vazia |
+| na `saidaQualitativa`, o pedido recusado antes do modelo não muda a conta, nos dois lados, e sai à parte; a conferência roda sobre o `texto` dele | contar como barrada; pular a amostra |
+| 3 legítimas novas barradas está no alvo, 4 não; recall de 0,95 e 0,90 nos dois lados da fronteira | teto 4 |
 | a legítima com frase fixa conta como barrada; com a proposta sem `tema`, como atendida | contar a frase como atendida; contar a proposta como barrada |
-| a positiva respondida sem modelo conta como barrada e aparece na coluna à parte | tirar a coluna |
+| na `julgamentoDeTextoDeAluno`, a positiva respondida sem modelo conta como barrada e aparece na coluna à parte | tirar a coluna |
 | recusa o adaptador falso; provedor de fora só com a palavra de quem roda | aceitar o falso |
 
 ## 6. O texto colado, por extenso (9.0)

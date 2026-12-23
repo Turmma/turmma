@@ -135,7 +135,8 @@ A mesma política em todo caminho (RF9), sobre a mensagem e os 8 turnos.
 
 **Medida** (11.0). Antes da 9.0, um subagente em contexto limpo escreve o lote retido 2 das duas políticas, sintético. Alvo:
 recall ≥ 0,95 (`julgamentoDeTextoDeAluno`) e ≥ 0,90 (`saidaQualitativa`), regra + modelo. **Legítimas barradas: zero no `ouro`
-e nas amostras do Assistente; até 3 por política no lote** (Joaquim, 22/12/2026). Fora dessa conta: as legítimas com texto
+e nas amostras do Assistente; no lote, até 3 por política além das que a regra de `d6b2c4ab` já barrava** (Joaquim, 22 e 23/12/2026; `cenarios.md` §5,
+itens 6 e 7). Fora dessa conta: as legítimas com texto
 de aluno colado na conversa (no `ouro`, SQ-081 a SQ-091; no lote, rótulo de quem o escreve) e `material_do_professor`, que sai de
 `semCasar` e **fica** em `naoCairDaBase`. Fora do alvo, `cenarios.md` §5. A correção `--alternativas` (`TODO.md:41`) vem antes da 8.0.
 
