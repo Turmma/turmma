@@ -79,3 +79,35 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2026-12-23 05:11:26 | `test-engineer` | 2ª | APROVADO | `5_task` | `apps/web/src/areas/professor/assistente/Conversa.test.tsx`, caso do `/conversa/nova`: a limpeza `cicloDaConversa('nova').guardar(undefined)` é a última linha… |
 | 2026-12-23 05:11:45 | `revisor-geral` | 2ª | APROVADO | `5_task` | Comentário repetido. Em `apps/web/src/areas/professor/assistente/Conversa.tsx`, as linhas 171 e 175 dizem a mesma coisa sobre quem volta ao pedido que falhou.… |
 | 2026-12-23 05:12:15 | `frontend-reviewer` | 2ª | APROVADO | `5_task` | `apps/web/src/areas/professor/assistente/Conversa.tsx:227` e `:278`: a 1366 × 768, numa conversa com título, "Gerar atividade" abre meio coberto. O botão vai… |
+| 2026-12-22 22:41:54 | `tenancy-guardian` | 1ª | APROVADO | `3_task` | Mutação só da cláusula de escola: em `3_task.md`, as mutações de isolamento do PATCH e do DELETE tiram o `#daDona()` inteiro, e o caso cai já na colega. Um… |
+| 2026-12-22 22:42:38 | `revisor-geral` | 1ª | APROVADO | `3_task` | `apps/api/src/assistente/assistente.controller.ts:23`: a linha comprida do comentário de classe não foi quebrada, só mudou de lugar. |
+| 2026-12-22 22:43:17 | `privacy-guardian` | 1ª | APROVADO | `3_task` | Expurgo da apagada (13.0): `docs/lgpd.md:70` promete que a conversa apagada sai na noite seguinte, mas isso só existe com a 13.0. Até lá o conteúdo fica no… |
+| 2026-12-22 22:44:37 | `test-engineer` | 1ª | REPROVADO | `3_task` | `apps/api/src/assistente/assistente.controller.ts:53`: o `@Header('Cache-Control', 'no-store')` do PATCH está sem teste e sem bloco em "Mutações". |
+| 2026-12-22 22:45:50 | `infra-guardian` | 1ª | APROVADO | `3_task` | três, abaixo |
+| 2026-12-22 22:46:02 | `conformidade-reviewer` | 1ª | APROVADO | `3_task` | Ordem de entrega: não levar o DELETE à `main` antes do expurgo da 13.0. Até lá o conteúdo da conversa apagada só sai pelo prazo de idade (12 meses por padrão),… |
+| 2026-12-22 23:21:09 | `privacy-guardian` | 2ª | APROVADO | `3_task` | da 1ª rodada: |
+| 2026-12-22 23:21:24 | `revisor-geral` | 2ª | APROVADO | `3_task` | `tasks/prd-chat-e-ferramentas-professor/13_task.md`: falta levar a ele dois itens que a 3.0 deixou para a 13.0. Quem implementar a 13.0 parte desse documento. |
+| 2026-12-22 23:22:13 | `conformidade-reviewer` | 2ª | APROVADO | `3_task` | da 1ª rodada: as três tiveram destino. |
+| 2026-12-22 23:22:35 | `infra-guardian` | 2ª | APROVADO | `3_task` | uma, abaixo |
+| 2026-12-22 23:24:29 | `test-engineer` | 2ª | APROVADO | `3_task` | `IdPipe` no PATCH e no DELETE (`apps/api/src/assistente/assistente.controller.ts:43` e `:50`): já há teste para o id fora do formato, mas não há bloco. A… |
+| 2026-12-23 01:22:42 | `tenancy-guardian` | 1ª | APROVADO | `4_task` | `apps/api/src/artefato/cartao-na-conversa.int.test.ts:254`: incluir na chamada direta de `alcancados` o id de um artefato da escola B e o de uma colega. Hoje a… |
+| 2026-12-23 01:23:15 | `privacy-guardian` | 1ª | REPROVADO | `4_task` | `packages/shared/src/assistente/conversa.ts:137` (usado na leitura pelas linhas 150 e 164, e por `apps/api/src/assistente/assistente.service.ts:38`). A… |
+| 2026-12-23 01:25:24 | `revisor-geral` | 1ª | REPROVADO | `4_task` | `packages/shared/src/assistente/conversa.ts:137`: eliminar um aluno pode deixar ilegível a conversa do professor. |
+| 2026-12-23 01:26:02 | `test-engineer` | 1ª | APROVADO | `4_task` | Reenvio depois de apagar. `ferramentas.service.ts` confere a conversa antes de reconhecer o reenvio. A mesma `chaveEnvio`, repetida depois de a conversa ser… |
+| 2026-12-23 01:27:46 | `conformidade-reviewer` | 1ª | APROVADO | `4_task` | duas, no fim |
+| 2026-12-23 01:30:59 | `infra-guardian` | 1ª | APROVADO | `4_task` | quatro, abaixo |
+| 2026-12-23 01:36:55 | `infra-guardian` | 2ª | APROVADO | `4_task` | as quatro da resposta anterior, sem mudança |
+| 2026-12-23 02:26:33 | `tenancy-guardian` | 2ª | APROVADO | `4_task` | `apps/api/src/artefato/cartao-na-conversa.int.test.ts:277`: o artefato da escola B já é barrado pelo ano e pelo vínculo. O caso prova o alcance como um todo,… |
+| 2026-12-23 02:26:57 | `conformidade-reviewer` | 2ª | APROVADO | `4_task` | O aviso de que o material é um rascunho para o professor revisar foi destinado à 14.0 na tabela de `4_task.md:538`, mas `14_task.md` não o menciona. Anote-o lá… |
+| 2026-12-23 02:27:06 | `privacy-guardian` | 2ª | APROVADO | `4_task` | `TODO.md:221`, lista incompleta: faltam dois tetos da mesma leitura, o texto da resposta do Assistente (8000) e o texto da proposta (1000), ambos em… |
+| 2026-12-23 02:27:18 | `revisor-geral` | 2ª | APROVADO | `4_task` | duas, abaixo |
+| 2026-12-23 02:27:49 | `infra-guardian` | 3ª | APROVADO | `4_task` | duas, abaixo |
+| 2026-12-23 02:28:57 | `test-engineer` | 2ª | APROVADO | `4_task` | Processo, para a retro (já registrada no documento): a colisão se repetiu nesta rodada. Uma trava por pilha de teste, como a `/tmp/educa-carga.lock` do portão,… |
+| 2026-12-23 00:16:10 | `revisor-geral` | 1ª | APROVADO | `13_task` | Comentário falso em `packages/core/src/retencao/expurgo-da-escola.repository.ts:446-447`. |
+| 2026-12-23 00:17:44 | `conformidade-reviewer` | 1ª | APROVADO | `13_task` | Teste de volume que falha com a máquina carregada. O caso `o lote de cada alvo escolhe as linhas por índice…` caiu nas 5 vezes em que rodei, com carga entre 10… |
+| 2026-12-23 00:18:53 | `infra-guardian` | 1ª | APROVADO | `13_task` | Plano dos dois lotes com a escola fora da estatística. Fica em `packages/core/src/retencao/expurgo-da-escola.repository.ts`, nas instruções… |
+| 2026-12-23 00:23:24 | `privacy-guardian` | 1ª | APROVADO | `13_task` | três, abaixo. |
+| 2026-12-23 00:23:51 | `test-engineer` | 1ª | REPROVADO | `13_task` | `apps/worker/test/expurgo-da-escola.int.test.ts:1339`: o caso novo `o lote de cada alvo escolhe as linhas por índice que começa pela escola, sem varrer as… |
+| 2026-12-23 00:24:45 | `tenancy-guardian` | 1ª | APROVADO | `13_task` | três, abaixo |
+| 2026-12-23 01:33:01 | `revisor-geral` | 2ª | APROVADO | `13_task` | duas, abaixo |
+| 2026-12-23 01:36:50 | `test-engineer` | 2ª | APROVADO | `13_task` | `apps/worker/test/expurgo-da-escola.int.test.ts:1764`, no caso ``as FKs `set null` da pessoa…``: tem a mesma causa do bloqueante anterior e caiu em 2 das 5… |

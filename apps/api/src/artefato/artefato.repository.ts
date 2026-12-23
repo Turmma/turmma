@@ -116,6 +116,20 @@ export class ArtefatoRepository {
   }
 
   /**
+   * Quais destes artefatos o professor do contexto alcança hoje: o alcance de `porId`, para vários de uma vez, sem o
+   * conteúdo. A chamada leva no máximo a página de mensagens (100 ids). Sem a escola na estatística, o plano varre os
+   * vínculos confirmados dela para cada artefato: 17,8 ms com 100 ids, 2.480 vínculos e 12 mil artefatos, contra 0,4 ms com
+   * estatística (`infra-guardian`, 4.0, rodada 1).
+   */
+  async alcancados(ids: readonly string[]): Promise<ReadonlySet<string>> {
+    const linhas = await this.banco
+      .select({ id: artefato.id })
+      .from(artefato)
+      .where(and(this.#noAlcance(), inArray(artefato.id, [...ids])))
+    return new Set(linhas.map((linha) => linha.id))
+  }
+
+  /**
    * O mesmo artefato de `porId`, **travado até o fim da transação** (`for update`; classificacao-bncc, 11.0; Tech Spec, seção 5, "Troca"): é a trava que a troca da habilidade, a aplicação e a conclusão da adaptação tomam primeiro, e
    * por isso a leitura que vem depois dela vale (P6, P7, P8). A adaptação a toma para ler o original que vai conferir e para criar a versão sem uma troca no meio.
    *

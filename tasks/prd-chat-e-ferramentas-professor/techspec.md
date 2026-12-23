@@ -58,7 +58,7 @@ De professor, em `/v1`.
 | POST `/assistente/mensagens` | `+ conversaId?` | `202 { execucaoId, conversaId }` |
 | POST `/ferramentas/:ferramenta/gerar`, `/ferramentas/rubrica/gerar` | `+ conversaId?` | o de hoje |
 
-`artefato_gerado` sai com `titulo` (o gravado), `ferramenta` e `artefatoId`, **nulo quando o professor não o alcança hoje**
+`artefato_gerado` sai com `titulo` (o gravado, **sem teto na leitura**: a troca de nome da eliminação pode alongá-lo além de 160), `ferramenta` e `artefatoId`, **nulo quando o professor não o alcança hoje**
 (outro ano, vínculo encerrado; Joaquim, 22/12/2026): os ids da página passam pelo `ArtefatoRepository`; sem ano
 em curso, todos nulos, sem consultá-lo. `GET /assistente/conversa` fica até a 14.0, com a mais recente do ano, e **da 2.0 até lá devolve também `conversaId?`** (ausente sem conversa), para a web de antes da 5.0 (§9). `MATRIZ`:
 `assistente.listar_conversas` e `gerir_conversa`, `proprio` ao professor, `nunca` aos outros. Erros:
@@ -76,13 +76,14 @@ A leitura por id (GET `…/:id/mensagens`) usa `assistente.ler_conversa`, a mesm
    reticências; sem nenhuma, o padrão. Grava a mensagem e `atualizada_em`. A `conversaId` da resposta é a da
    pergunta da chave, nova ou reenviada; se ela já foi apagada, `NAO_ENCONTRADO`.
 2. **Contexto.** Os 8 turnos são **só da conversa da pergunta**, sem `artefato_gerado`.
-3. **Resposta.** O `preparar` e o `concluir` (este com `for share`) releem a conversa: apagada ou já expurgada, a execução
+3. **Resposta.** O `preparar` e o `concluir` (este com `for no key update`) releem a conversa: apagada ou já expurgada, a execução
    termina `falhou` com `NAO_ENCONTRADO`, sem nova tentativa nem mensagem; no `preparar`, sem modelo. O `GET` da execução
-   também não devolve mensagem de conversa apagada.
+   também não devolve mensagem de conversa apagada. A trava não é `for share`: o `concluir` grava `atualizada_em` na linha que
+   travou, e duas conclusões da mesma conversa, cada uma com o seu `for share`, dariam deadlock, com uma resposta já paga perdida.
 4. **Cartão.** O gerar com `conversaId` faz a conferência do item 1, antes da turma e do material, sem criar execução se recusar. O id vai em
-   `execucao_agente.entrada`, fora dos `parametros`. O `concluir` relê a thread `for share` com dono, `apagada_em is null` e o
+   `execucao_agente.entrada`, fora dos `parametros`. O `concluir` relê a thread `for no key update` (o motivo do item 3) com dono, `apagada_em is null` e o
    ano da execução: bate, grava `artefato_gerado` com o artefato; não bate, só o artefato, nunca erro. O job repetido grava
-   um só (`mensagem_agente_uma_por_execucao`).
+   um só (`mensagem_agente_uma_por_execucao`). A conferência do gerar não se repete no `aoGravar`: nada se grava na conversa ali.
 5. **Apagar e renomear** valem em qualquer ano. `apagada_em = now()` onde é nula. O expurgo noturno da escola, no escopo do
    contexto, apaga antes da regra de idade as mensagens das apagadas e depois as threads, em lotes, `for update skip locked`.
 6. **Ano encerrado, ou nenhum em curso.** Lista, leitura, PATCH e DELETE não usam `requireAnoEmCurso`: só escola e dono.
@@ -91,6 +92,7 @@ A leitura por id (GET `…/:id/mensagens`) usa `assistente.ler_conversa`, a mesm
 7. **Função suspensa.** Enviar e gerar recusam, como hoje; ler, renomear e apagar seguem.
 
 Até a 4.0, o `artefato_gerado` lido sai como texto "Criado em Criados: <título>", na rota e nos turnos; nada o grava antes dela.
+Da 4.0 à 14.0, a rota devolve a forma da §4, a web mostra o mesmo texto, sem link, e a linha já não entra nos turnos.
 
 ## 6. Isolamento
 
@@ -143,6 +145,7 @@ de aluno colado na conversa (no `ouro`, SQ-081 a SQ-091; no lote, rótulo de que
 | Fila e limites | os de hoje; a recusa por tamanho não ocupa vaga |
 | Corridas | `cenarios.md` §2, com ordem forçada. A correção do `esperarNaTrava` (`TODO.md:492`) entra antes da 2.0 |
 | Migration | o código da 1.0 aguenta o banco da 2.0: usa a conversa mais recente não apagada (`atualizada_em desc, id desc`), só insere se não há nenhuma, prende `anteriores` e `#thread` a ela, grava `atualizada_em` e lê `artefato_gerado` |
+| Subida | o `worker-ia` novo sobe antes da API e da web (4.0): a `entrada` é `strictObject`, e o worker anterior recusa o `conversaId`, com a execução `falhou` `NAO_ENCONTRADO` |
 | Volta | a `main` recebe M1 e M2 juntas: voltar é "Voltar o código depois da F7", no runbook (2.0; a 4.0 e a 9.0 completam), com o bloco de `cenarios.md` §4 provado por `volta-da-f7.int.test.ts` |
 | Erro que não diz se gravou | DELETE repetido que dá `NAO_ENCONTRADO` vale como apagada. Aba aberta antes do deploy: o contrato estrito dela recusa a resposta nova (o `conversaId` do `202`), e ela mostra a falha até recarregar; o pedido fica gravado, e a mesma chave não o repete |
 | Métrica | contadores `assistente_mensagem_longa_recusada_total` e `assistente_conversa_reaberta_total` (envio em conversa cuja última mensagem é de outro dia), rótulo só da escola; sem alerta novo |

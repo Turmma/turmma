@@ -28,6 +28,10 @@ describe('catálogo coberto pelo expurgo da escola (F3, tarefa 5.0)', () => {
     expect(Object.keys(ALVOS_DO_EXPURGO_DA_ESCOLA).toSorted()).toEqual([...CHAVES_DE_RETENCAO].toSorted())
     expect(LOTE_MAXIMO_DO_ALVO).toEqual({ usuario: 100 })
   })
+
+  it('na conversa do professor, o que ele apagou sai antes da regra de idade, e as mensagens antes das threads', () => {
+    expect(ALVOS_DO_EXPURGO_DA_ESCOLA.conversa_professor).toEqual(['mensagem_agente_apagada', 'thread_agente_apagada', 'mensagem_agente', 'thread_agente'])
+  })
 })
 
 describe('ordem da noite do expurgo da escola (F3, tarefas 3.0 a 5.0)', () => {

@@ -737,10 +737,14 @@ export {
   conversasDoAssistenteResponseSchema,
   mensagensDaConversaResponseSchema,
   resumoDaConversaSchema,
+  renomearConversaRequestSchema,
+  renomearConversaResponseSchema,
+  TAMANHO_MAXIMO_DO_TITULO_DA_CONVERSA,
   AUTORES_DE_MENSAGEM_DE_AGENTE,
   camposDaConsultaDeConversa,
   conversaDoAssistenteQuerySchema,
   conteudoDaMensagemDoAgenteSchema,
+  conteudoDoTurnoDoAgenteSchema,
   conteudoDaMensagemDoUsuarioSchema,
   mensagemDaConversaSchema,
   mensagemDoAgenteSchema,
@@ -781,6 +785,8 @@ export type {
   ConversasDoAssistenteQuery,
   ConversasDoAssistenteResponse,
   MensagensDaConversaResponse,
+  RenomearConversaRequest,
+  RenomearConversaResponse,
   ResumoDaConversa,
 } from './assistente/conversa.js'
 export { gerarRubricaRequestSchema, parametrosDaRubricaSchema } from './assistente/rubrica.js'

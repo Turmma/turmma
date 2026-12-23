@@ -21,8 +21,8 @@ página Ferramentas.
 ## Subtarefas
 
 - [ ] 14.1 — A geração por conversa, em `createTabStore`; a página Ferramentas tem a dela
-- [ ] 14.2 — O cartão manda o `conversaId`; o de Início gera sem ele
-- [ ] 14.3 — Gerar relê a conversa; `artefato_gerado` com o link para a folha em Criados, ou "Você não acompanha mais esta turma."
+- [ ] 14.2 — O cartão manda o `conversaId`; o de Início gera sem ele. Levar ao `docs/runbook.md` a ordem de subida da `techspec.md` §7c (`worker-ia` novo antes da API e da web), porque é aqui que a web passa a enviar o `conversaId` (da 4.0)
+- [ ] 14.3 — Gerar relê a conversa; `artefato_gerado` com o link para a folha em Criados, ou "Você não acompanha mais esta turma." Junto do link, dizer que o material é um rascunho para o professor revisar (`conformidade-reviewer`, 4.0)
 - [ ] 14.4 — Sai `GET /assistente/conversa` (rota, contrato, testes); `git grep` do caminho em `apps/`, `packages/`, `e2e/`, `docs/`, cada ocorrência trocada ou justificada
 - [ ] 14.5 — `docs/interface.md` 1.1 e 1.2
 - [ ] 14.6 — Testes

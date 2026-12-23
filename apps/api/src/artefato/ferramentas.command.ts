@@ -1,5 +1,6 @@
 import { DomainException, LLMError, gerarAtividadeObjetiva, gerarPlanoDeAula, globalMeter, requireEscolaId, type Database, type DatabaseTransaction, type Meter } from '@educa/core'
-import { ErrorCode, conteudoDoArtefatoSchema, QUESTOES_PADRAO_POR_ATIVIDADE, type ExecucaoInput, type ParametrosDeFerramenta, type ResultadoGravado, type ConteudoDoArtefato } from '@educa/shared'
+import { ErrorCode, conteudoDoArtefatoSchema, QUESTOES_PADRAO_POR_ATIVIDADE, type ExecucaoInput, type FerramentaGeradora, type ParametrosDeFerramenta, type ResultadoGravado, type ConteudoDoArtefato } from '@educa/shared'
+import { anotarNaConversa } from '../assistente/artefato-na-conversa.js'
 import { exigirCitacoesEntregues } from '../assistente/citacoes.js'
 import { TurmaDoProfessorRepository } from '../assistente/turma-do-professor.repository.js'
 import { contextoDaTarefa } from '../ia/contexto-da-tarefa.js'
@@ -17,9 +18,13 @@ export const TRECHOS_NA_FERRAMENTA = 12
  */
 export const DURACAO_PADRAO_DO_PLANO_DE_AULA_MIN = 50
 
+/** O que a execução gravou do pedido: os parâmetros da ferramenta e, se o cartão estava numa conversa, o id dela (F7; RF2). */
+type PedidoGravado = Extract<ExecucaoInput, { tarefa: 'gerar_atividade_objetiva' | 'gerar_plano_de_aula' }>
+
 /** O que a execução leu antes de chamar o modelo: os parâmetros gravados, o contexto da turma e os trechos entregues, cada um com as habilidades da BNCC da seção da página (classificacao-bncc, 10.0). */
 export interface LidoDaFerramenta {
   readonly parametros: ParametrosDeFerramenta
+  readonly conversaId: string | undefined
   readonly contexto: { serie: string; disciplina: string }
   readonly entregues: readonly TrechoComHabilidades[]
 }
@@ -31,7 +36,7 @@ const trechosDaTarefa = (lido: LidoDaFerramenta) => lido.entregues.map(({ materi
  * e busca os trechos. Os ids dos parâmetros são `jsonb`, sem FK: é a releitura pelo repository, no escopo, que os confere.
  * Quem chama já conferiu que a execução é da tarefa deste comando (`ExecucaoScheduler`), por isso a entrada é a dela.
  */
-async function readDaFerramenta(banco: Database, trechos: TrechoSearch, parametros: ParametrosDeFerramenta): Promise<LidoDaFerramenta> {
+async function readDaFerramenta(banco: Database, trechos: TrechoSearch, { parametros, conversaId }: PedidoGravado): Promise<LidoDaFerramenta> {
   const turma = await new TurmaDoProfessorRepository(banco).turmaComDisciplina(parametros.turmaId, parametros.disciplinaId)
   if (turma === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
   // A porta de trechos não confere papel: o vínculo confirmado na disciplina foi conferido logo acima.
@@ -39,14 +44,21 @@ async function readDaFerramenta(banco: Database, trechos: TrechoSearch, parametr
   if (achados.length === 0) throw new LLMError('MATERIAL_INSUFICIENTE')
   // A busca escolhe por relevância; a tarefa recebe as páginas escolhidas na ordem do material, como quem lê o capítulo.
   const entregues = [...achados].sort((a, b) => a.materialId.localeCompare(b.materialId) || a.pagina - b.pagina)
-  return { parametros, contexto: contextoDaTarefa(turma), entregues }
+  return { parametros, conversaId, contexto: contextoDaTarefa(turma), entregues }
 }
 
 /**
  * Na transação que conclui a execução: confere as citações contra o que foi entregue, valida o conteúdo, **anula a habilidade que não é da seção da página citada** (a questão fica sem habilidade, e `ia.habilidade_anulada`
- * soma) e grava o artefato.
+ * soma) e grava o artefato. O do cartão que estava numa conversa aparece nela, na mesma transação.
  */
-async function saveArtefato(saida: ConteudoDoArtefato, { parametros, entregues }: LidoDaFerramenta, tx: DatabaseTransaction, execucaoId: string, metricas: MetricasDaExecucao): Promise<ResultadoGravado> {
+async function saveArtefato(
+  ferramenta: FerramentaGeradora,
+  saida: ConteudoDoArtefato,
+  { parametros, conversaId, entregues }: LidoDaFerramenta,
+  tx: DatabaseTransaction,
+  execucaoId: string,
+  metricas: MetricasDaExecucao,
+): Promise<ResultadoGravado> {
   const conteudo = conteudoDoArtefatoSchema.safeParse(saida)
   // A versão adaptada só nasce pela Adaptação, com entrega: a geração nunca grava conteúdo com `adaptacao`.
   if (!conteudo.success || (conteudo.data.tipo === 'atividade_objetiva' && conteudo.data.adaptacao !== undefined)) throw new LLMError('IA_SAIDA_INVALIDA')
@@ -54,11 +66,12 @@ async function saveArtefato(saida: ConteudoDoArtefato, { parametros, entregues }
   const { conteudo: gravado, anuladas } = anularHabilidadesForaDaSecao(conteudo.data, entregues)
   if (anuladas > 0) metricas.habilidadeAnulada(requireEscolaId(), anuladas)
   const artefatoId = await new ArtefatoRepository(tx).create({ turmaId: parametros.turmaId, disciplinaId: parametros.disciplinaId, conteudo: gravado, execucaoId })
+  await anotarNaConversa(tx, conversaId, execucaoId, { artefatoId, ferramenta, titulo: gravado.titulo })
   return { tipo: 'artefato', artefatoId, entregaId: null }
 }
 
-/** Os parâmetros da execução gravada: o agendador já conferiu que ela é da tarefa deste comando. */
-const parametrosGravados = (execucao: ExecucaoLida): ParametrosDeFerramenta => (execucao.entrada as Extract<ExecucaoInput, { parametros: ParametrosDeFerramenta }>).parametros
+/** O pedido da execução gravada: o agendador já conferiu que ela é da tarefa deste comando. */
+const pedidoGravado = (execucao: ExecucaoLida): PedidoGravado => execucao.entrada as PedidoGravado
 
 /**
  * Gerar a atividade objetiva (MVP, A2; D18, D74): o artefato nasce na **mesma transação** que conclui a execução, com o
@@ -79,7 +92,7 @@ export class GerarAtividadeObjetivaCommand implements ExecucaoCommand<EntradaDaT
   }
 
   async preparar(execucao: ExecucaoLida): Promise<Preparado<EntradaDaTarefa<typeof gerarAtividadeObjetiva>, LidoDaFerramenta>> {
-    const lido = await readDaFerramenta(this.banco, this.trechos, parametrosGravados(execucao))
+    const lido = await readDaFerramenta(this.banco, this.trechos, pedidoGravado(execucao))
     return {
       lido,
       entrada: {
@@ -93,7 +106,7 @@ export class GerarAtividadeObjetivaCommand implements ExecucaoCommand<EntradaDaT
   }
 
   concluir(saida: SaidaDaTarefa<typeof gerarAtividadeObjetiva>, lido: LidoDaFerramenta, tx: DatabaseTransaction, execucaoId: string): Promise<ResultadoGravado> {
-    return saveArtefato(saida, lido, tx, execucaoId, this.#metricas)
+    return saveArtefato('atividade_objetiva', saida, lido, tx, execucaoId, this.#metricas)
   }
 }
 
@@ -112,11 +125,11 @@ export class GerarPlanoDeAulaCommand implements ExecucaoCommand<EntradaDaTarefa<
   }
 
   async preparar(execucao: ExecucaoLida): Promise<Preparado<EntradaDaTarefa<typeof gerarPlanoDeAula>, LidoDaFerramenta>> {
-    const lido = await readDaFerramenta(this.banco, this.trechos, parametrosGravados(execucao))
+    const lido = await readDaFerramenta(this.banco, this.trechos, pedidoGravado(execucao))
     return { lido, entrada: { tema: lido.parametros.tema, duracaoMinutos: DURACAO_PADRAO_DO_PLANO_DE_AULA_MIN, contexto: lido.contexto, trechos: trechosDaTarefa(lido) } }
   }
 
   concluir(saida: SaidaDaTarefa<typeof gerarPlanoDeAula>, lido: LidoDaFerramenta, tx: DatabaseTransaction, execucaoId: string): Promise<ResultadoGravado> {
-    return saveArtefato(saida, lido, tx, execucaoId, this.#metricas)
+    return saveArtefato('plano_de_aula', saida, lido, tx, execucaoId, this.#metricas)
   }
 }

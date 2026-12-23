@@ -4,8 +4,9 @@ import { citacaoSchema, MAXIMO_DE_ITENS_NA_ATIVIDADE } from './conteudo.js'
 
 /**
  * A conversa do professor com o Assistente de ensino (MVP, A2; D18): `GET /v1/assistente/conversa`,
- * `POST /v1/assistente/mensagens` e, com várias conversas (F7), a lista e a leitura por id em `/v1/assistente/conversas`. **Só o próprio professor lê a conversa dele** (regra 70, item 8): não existe rota,
- * schema nem célula da matriz que a entregue à coordenação. Escola, ano e dono da thread vêm da sessão.
+ * `POST /v1/assistente/mensagens` e, com várias conversas (F7), a lista, a leitura por id, o renomear e o apagar em
+ * `/v1/assistente/conversas`. **Só o próprio professor lê a conversa dele** (regra 70, item 8): não existe rota, schema
+ * nem célula da matriz que a entregue à coordenação. Escola, ano e dono da thread vêm da sessão.
  */
 
 /** O maior pedido que o professor escreve de uma vez. */
@@ -119,27 +120,34 @@ export function tituloDaConversa(texto: string): string {
 export const AUTORES_DE_MENSAGEM_DE_AGENTE = ['usuario', 'agente'] as const
 export type AutorDeMensagemDeAgente = (typeof AUTORES_DE_MENSAGEM_DE_AGENTE)[number]
 
-/** O maior título de artefato que o banco aceita (`artefato_titulo_preenchido`). */
-const TAMANHO_MAXIMO_DO_TITULO_DE_ARTEFATO = 160
+const textoDoAgenteSchema = z.strictObject({ tipo: z.literal('texto'), texto: z.string().min(1).max(8000), citacoes: z.array(citacaoSchema).max(MAXIMO_DE_CITACOES_POR_MENSAGEM) })
+const propostaDoAgenteSchema = z.strictObject({ tipo: z.literal('proposta_de_ferramenta'), texto: z.string().min(1).max(1000), proposta: propostaDeFerramentaSchema })
 
 /**
- * A linha do que um cartão da conversa gerou (F7). O check do banco já a aceita, e esta versão **lê e não grava**: devolve-a
- * como texto do Assistente, para o código desta versão aguentar o que a seguinte gravar.
+ * A linha do que um cartão da conversa gerou (F7; RF2): o artefato, a ferramenta e o título que ele tinha ao nascer. Quem a
+ * grava é a conclusão da geração, e nenhum modelo a escreve.
+ *
+ * O `titulo` **não tem teto aqui**: quem o limita é o artefato, ao nascer (160), e a troca de nome da eliminação o alonga
+ * quando o nome é mais curto que `[nome removido]`. Um teto na leitura derrubaria a conversa inteira (regra 20).
  */
-const artefatoGeradoSchema = z
-  .strictObject({ tipo: z.literal('artefato_gerado'), artefatoId: z.uuid(), ferramenta: z.enum([...FERRAMENTAS_GERADORAS, 'rubrica']), titulo: z.string().min(1).max(TAMANHO_MAXIMO_DO_TITULO_DE_ARTEFATO) })
-  .transform(({ titulo }) => ({ tipo: 'texto' as const, texto: `Criado em Criados: ${titulo}`, citacoes: [] }))
+const artefatoGeradoSchema = z.strictObject({
+  tipo: z.literal('artefato_gerado'),
+  artefatoId: z.uuid(),
+  ferramenta: z.enum([...FERRAMENTAS_GERADORAS, 'rubrica']),
+  titulo: z.string().min(1),
+})
+
+/**
+ * O que o Assistente **disse**: é o que acompanha a mensagem seguinte como turno anterior. A linha do artefato gerado não é
+ * fala e não está aqui.
+ */
+export const conteudoDoTurnoDoAgenteSchema = z.discriminatedUnion('tipo', [textoDoAgenteSchema, propostaDoAgenteSchema])
 
 /**
  * O que se guarda em `mensagem_agente.conteudo` quando quem fala é o agente: texto com as páginas citadas, a proposta
- * de ferramenta ou, só na leitura, o `artefato_gerado`, que sai como texto. Validado na saída do modelo e na leitura
- * (regra 30, item 7).
+ * de ferramenta ou o `artefato_gerado`. Validado na saída do modelo e na leitura (regra 30, item 7).
  */
-export const conteudoDaMensagemDoAgenteSchema = z.discriminatedUnion('tipo', [
-  z.strictObject({ tipo: z.literal('texto'), texto: z.string().min(1).max(8000), citacoes: z.array(citacaoSchema).max(MAXIMO_DE_CITACOES_POR_MENSAGEM) }),
-  z.strictObject({ tipo: z.literal('proposta_de_ferramenta'), texto: z.string().min(1).max(1000), proposta: propostaDeFerramentaSchema }),
-  artefatoGeradoSchema,
-])
+export const conteudoDaMensagemDoAgenteSchema = z.discriminatedUnion('tipo', [textoDoAgenteSchema, propostaDoAgenteSchema, artefatoGeradoSchema])
 export type ConteudoDaMensagemDoAgente = z.infer<typeof conteudoDaMensagemDoAgenteSchema>
 
 /** O que se guarda em `mensagem_agente.conteudo` quando quem fala é o professor: só o texto. A turma e a disciplina são colunas. */
@@ -152,6 +160,8 @@ const camposDaMensagem = { id: z.uuid(), criadaEm: z.iso.datetime() }
 export const mensagemDoAgenteSchema = z.discriminatedUnion('tipo', [
   z.strictObject({ ...camposDaMensagem, autor: z.literal('agente'), tipo: z.literal('texto'), texto: z.string().min(1), citacoes: z.array(citacaoSchema).max(MAXIMO_DE_CITACOES_POR_MENSAGEM) }),
   z.strictObject({ ...camposDaMensagem, autor: z.literal('agente'), tipo: z.literal('proposta_de_ferramenta'), texto: z.string().min(1), proposta: propostaDeFerramentaSchema }),
+  // `artefatoId` é nulo quando o professor não alcança mais o artefato (outro ano, vínculo encerrado): fica o título, sem link.
+  z.strictObject({ ...camposDaMensagem, ...artefatoGeradoSchema.shape, autor: z.literal('agente'), artefatoId: z.uuid().nullable() }),
 ])
 export type MensagemDoAgente = z.infer<typeof mensagemDoAgenteSchema>
 
@@ -230,6 +240,27 @@ export const conversasDoAssistenteResponseSchema = z.strictObject({
   proximo: z.string().optional(),
 })
 export type ConversasDoAssistenteResponse = z.infer<typeof conversasDoAssistenteResponseSchema>
+
+/** O maior título que o professor dá a uma conversa, contado em letras (pontos de código), como o check de `thread_agente.titulo`. */
+export const TAMANHO_MAXIMO_DO_TITULO_DA_CONVERSA = 80
+
+/**
+ * Corpo de `PATCH /v1/assistente/conversas/:id` (F7; RF3): só o título, aparado, de 1 a 80 letras e sem caractere de
+ * controle. Vale para a conversa de qualquer ano.
+ */
+export const renomearConversaRequestSchema = z.strictObject({
+  titulo: z
+    .string()
+    .trim()
+    .min(1)
+    .regex(/^\P{Cc}*$/u)
+    .refine((titulo) => [...titulo].length <= TAMANHO_MAXIMO_DO_TITULO_DA_CONVERSA),
+})
+export type RenomearConversaRequest = z.infer<typeof renomearConversaRequestSchema>
+
+/** Resposta do `PATCH`: a conversa, como a lista a mostra. */
+export const renomearConversaResponseSchema = resumoDaConversaSchema
+export type RenomearConversaResponse = z.infer<typeof renomearConversaResponseSchema>
 
 /**
  * Resposta de `GET /v1/assistente/conversas/:id/mensagens`: a conversa e uma página das mensagens dela, da mais antiga para

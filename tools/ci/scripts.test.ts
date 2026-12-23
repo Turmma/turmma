@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   ETAPAS_DE_DEPENDENCIAS,
   ETAPAS_DE_GUARDA,
+  etapaSegredos,
   etapasSemGuardaNoPortao,
   GUARDAS_DA_ESTEIRA,
   IMAGEM_GITLEAKS,
@@ -173,6 +174,19 @@ describe('scripts ci:* reais', { timeout: 60_000 }, () => {
       expect.stringContaining(`docker run --rm --network none`),
       'npm audit --audit-level=high --omit=dev',
       'npx --no -- knip --include dependencies,unlisted,binaries,unresolved',
+    ])
+  })
+
+  it('a guarda de segredo da esteira varre o histórico inteiro da raiz: é ela que confere o repositório de verdade, e não um caso de teste', () => {
+    expect(ETAPAS_DE_GUARDA).toContain(etapaSegredos)
+    // A lista inteira, escrita à mão: um `GIT_DIR` a mais antes da imagem desviaria a varredura para outro repositório, e um
+    // `--log-opts` ou um `--baseline-path` depois dela cortaria o que é varrido. Os dois passariam em todo caso de fixture.
+    expect(etapaSegredos.argumentos).toEqual([
+      ...['run', '--rm', '--network', 'none'],
+      ...['--volume', `${raizRepositorio.replace(/\/+$/, '')}:/repo:ro`],
+      ...['--env', 'GIT_CONFIG_COUNT=1', '--env', 'GIT_CONFIG_KEY_0=safe.directory', '--env', 'GIT_CONFIG_VALUE_0=/repo'],
+      IMAGEM_GITLEAKS,
+      ...['git', '--no-banner', '--no-color', '--redact', '--exit-code', '1', '--config', '/repo/.gitleaks.toml', '/repo'],
     ])
   })
 

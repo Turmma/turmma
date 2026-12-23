@@ -110,7 +110,7 @@ describe('o que cada pedido de IA manda', () => {
     const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const lido = await cliente.fetchInfiniteQuery({ ...m.assistente.conversaDoAssistenteQueryOptions(id('b1')), pages: 2 })
     expect(chamadas.map((chamada) => chamada.caminho)).toEqual([`/v1/assistente/conversas/${id('b1')}/mensagens`, `/v1/assistente/conversas/${id('b1')}/mensagens?antes=${id('03')}`])
-    expect(m.assistente.mensagensEmOrdem(lido.pages).map((item) => item.texto)).toEqual(['primeira', 'segunda', 'terceira', 'quarta'])
+    expect(m.assistente.mensagensEmOrdem(lido.pages).map((item) => ('texto' in item ? item.texto : undefined))).toEqual(['primeira', 'segunda', 'terceira', 'quarta'])
   })
 })
 

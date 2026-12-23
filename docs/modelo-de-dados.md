@@ -888,7 +888,10 @@ idempotência** "data local da noite" no fuso da escola: `JobRegistro.chaveIdemp
 jobs não finalizados (índice parcial), e só em job de escola (check). O job da escola roda com a escola do
 `job_registro`, e o `ExpurgoDaEscolaRepository` tira o escopo do contexto, sem nenhum `@Unscoped`: apaga a conversa do
 Tutor, os sinais e a conversa do professor vencidos (a thread vazia e criada antes do corte sai depois), em lotes de
-5.000 pelo índice `(escola_id, <data>)`, confere a janela letiva antes de cada lote e grava uma linha de
+5.000 (os da regra de idade, pelo índice `(escola_id, <data>)`). Antes da regra de idade, na mesma categoria `conversa_professor`, sai a
+conversa que o professor apagou (F7, 13.0), com qualquer idade e de qualquer ano: primeiro as mensagens das threads com
+`apagadaEm` e depois as threads já sem mensagem (a que tem mensagem travada por outra transação fica para a noite
+seguinte), escolhidas pelo `apagadaEm`, sem ordem de data. O job confere a janela letiva antes de cada lote e grava uma linha de
 `ExpurgoExecucao` por categoria percorrida, mesmo com zero: `concluida` é `true` quando a categoria terminou e `false`
 quando a janela abriu no meio; a noite seguinte começa pela categoria pendente. `ExpurgoExecucao` guarda só a categoria e
 a contagem, sem pessoa, por 5 anos (o próprio expurgo apaga as linhas com mais que isso, no fim da noite, tarefa 5.0), e é dela

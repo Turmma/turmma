@@ -187,6 +187,18 @@ const fraseDeIA = (dentro: HTMLElement = document.body) => within(dentro).getByT
 const cartoes = () => document.querySelectorAll('[data-cartao-de-ferramenta]')
 const chamadasA = (rede: FakeNetwork, caminho: string) => rede.chamadas.filter((chamada) => chamada.caminho.split('?')[0] === caminho)
 
+describe('o que o cartão gerou', () => {
+  it('aparece na conversa como "Criado em Criados: <título>", assinado pela IA, sem link e sem texto de proposta', async () => {
+    const rede = fakeNetwork()
+    const gerado = { id: id(2), criadaEm: '2026-10-05T13:00:05.000Z', autor: 'agente', tipo: 'artefato_gerado', artefatoId: id(700), ferramenta: 'atividade_objetiva', titulo: 'Atividade de estequiometria' }
+    instalar(rede, { conversa: conversaCom([dela(1, PEDIDO_DELA), gerado]) })
+    montar()
+    const linha = await within(await screen.findByRole('log', { name: 'Conversa com o Assistente de ensino' })).findByText('Criado em Criados: Atividade de estequiometria')
+    expect(within(conversa()).queryByRole('link')).toBeNull()
+    expect(linha.closest('article')?.textContent).toContain('IA')
+  })
+})
+
 describe('os estados da conversa', () => {
   it('carregando: a conversa ainda não veio, e a tela diz que está carregando', async () => {
     const rede = fakeNetwork()
