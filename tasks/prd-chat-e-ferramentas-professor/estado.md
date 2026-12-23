@@ -1,13 +1,13 @@
 # Estado da execução — chat-e-ferramentas-professor
 
 ## Agora
-- **Espero:** linha 1, o `RELATÓRIO` do `Implementador` com a 10.0 (1ª tentativa, porte grande, desde 23/12 08:20; Observação: o gerar pelo cartão numa conversa apagada em outra aba, do `TODO.md`); linhas 2 e 3, nada: ociosas (6.0, 7.0 e 15.0 esperam a 10.0; 11.0 espera a 9.0, que não partiu pelo quadro).
+- **Espero:** linha 1, o `RELATÓRIO` do `Implementador` com a 6.0 (1ª tentativa, porte grande, desde 23/12 ~09:45); linha 2, o do `Implementador 2` com a 7.0 (1ª, grande, ~09:45); linha 3, o do `Implementador 3` com a correção `2026-12-23-apagar-rele-a-conversa` (do `TODO.md` da 10.0: apagar relê a conversa e a geração dela fica na memória da aba); o `RELATÓRIO` do `Arquiteto` com o lote retido 2 da 9.0. A 15.0 espera a 7.0 (mesma `Conversa.tsx`); a 11.0, a 9.0.
 - **Devo ainda (fechamento):** o `TODO.md`, item (e), ainda diz "treze fatias": passa a catorze (correção `2026-12-22-e2e-decima-quarta-fatia`). Sem proteção de branch no GitHub, nada a trocar nos checks `e2e N/13`.
 - **Devo ainda (23/12, Joaquim):** a D90 (`c528e590`) e a D91 (`e857b662`) estão na `develop`, sem push; vêm à spec no pouso. Depois do pouso da F7, abrir a X9 `specs-em-paralelo` antes da F7f (`TODO.md`).
 - **Devo ainda (validação):** o terminal `Validador` saiu (`chdir(2) failed`, o checkout antigo sumiu); recriar pelo passo 3, apontado para o andar, antes do `/validar`.
 - **Devo ainda (15.0):** tarefa nova do `Arquiteto` (`6c1ffbc3`), porte pequeno, com (a), (b) e o digitado no cartão da resposta do Joaquim à 14.0; espera a 10.0, corre com a 6.0 e a 11.0, nunca com a 7.0 nem a 9.0 (mesma `Conversa.tsx`); pode vir antes da 9.0 se esta esperar o lote retido. Detalhes fixados no `cenarios.md` §3: aviso "Feito pela IA: revise antes de usar com a turma."; em `/conversa`, a linha "Abrir a conversa do pedido"; fechado o cartão, o endereço muda.
-- **Devo ainda:** a 9.0, o lote retido 2 do `Arquiteto` (pedir quando a 7.0 começar). Segue sem corte em duas specs (Joaquim, 11:16). Ler a esteira 51250731392 (`f9c64fe`) no próximo encontro.
-- **Base:** `spec/chat-e-ferramentas-professor` em `87330be1` (14.0 encontrada); esteira 51291053826 VERDE em `fdd6871`; ler a de `87330be1` no próximo encontro
+- **Devo ainda:** a 9.0 parte com o lote retido 2 do `Arquiteto` (pedido em 23/12 ~09:45, com a partida da 7.0). Segue sem corte em duas specs (Joaquim, 11:16). Ler a esteira 51250731392 (`f9c64fe`) no próximo encontro.
+- **Base:** `spec/chat-e-ferramentas-professor` em `72551adb` (10.0 encontrada); esteira 51335067672 rodando em `6c1ffbc`; ler no próximo encontro
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -24,8 +24,16 @@
 | 4.0 | `31a63a14` (`b61de964` + correção `2026-12-23-encontro-4`) | Sonnet 5.6 | 3 (infra-guardian; privacy-guardian e revisor-geral reprovaram r1) | linha 1; 2 fotos pelo Implementador, sem frontend-reviewer; encontro deu CONFLITO em `docs/lgpd.md` com a 13.0, resolvido mantendo as duas; encontro em `132b6fd5`; pendência levada à 14.0 (Devo ainda) |
 | 5.0 | `245fff80` (`f9a90314` + correção `2026-12-23-encontro-5`) | Sonnet 5.6 | 2 (test-engineer reprovou r1); correção em 1 | linha 3; 14 fotos (Implementador e Mesa); 4 vermelhos e2e do celular eram o Docker trocando a rede da máquina (correção de processo no `TODO.md`, dono Orquestrador); encontro deu CONFLITO com a 4.0 em `Conversa.tsx` e no teste da API, resolvido; encontro em `fdd68718` |
 | 14.0 | `0bef2788` | Sonnet 5.6 | 2 (revisor-geral reprovou r1; frontend-reviewer AJUSTES r1) | linha 1; 16 fotos (Implementador e Mesa); `Para o Joaquim:` 3 linhas do `TODO.md` (parada abaixo); encontro em `87330be1` sem conflito |
+| 10.0 | `09bfd240` | Sonnet 5.6 | 2 (test-engineer reprovou r1) | linha 1; 17 fotos (Implementador e Mesa); `Para o Joaquim:` 8 linhas do `TODO.md` (parada abaixo) e o pedido de `/corrigir`, que partiu na linha 3; encontro em `72551adb` sem conflito |
 
 ## Esperando o Joaquim
+
+- **23/12 ~09:45 — F7 10.0, as oito linhas `Para o Joaquim:`** (`TODO.md`, "Da chat-e-ferramentas-professor, tarefa 10.0, fora dela")
+  - Decisão: (1) o diálogo de apagar diz "nas próximas noites" em vez de "na próxima noite"? (2) "Criado nesta conversa" na linha do artefato de ano encerrado? (3) cancelar o renomear aborta o `PATCH` no ar? (4) a frase do ano encerrado avisa que o texto vai junto? (5) o texto levado ao Início se mantém sem turma confirmada no ano novo? (6) levar o rascunho não enviado e focar "Começar uma nova" quando o ano encerra por releitura? (7) "Só conversar" recusado pelo ano deixa de ficar marcado? (8) voltar à conversa que recebeu o 409 puxa o foco e leva o texto?
+  - Contexto: textos e comportamentos fixados no `prd.md` (RF4, "Virada do ano") e no `cenarios.md` §3; mudar qualquer um é mudar a spec. (1) é do `privacy-guardian`: o expurgo vai em lotes com `skip locked`, e a linha travada fica para a noite seguinte.
+  - Opções: em cada uma, manter a spec | mudar, pelo `Arquiteto`, numa tarefa nova ou dobrada na 15.0.
+  - Recomendo: (1) mudar, porque o texto passa a dizer o que o expurgo faz; (2) a (8) manter: a spec já cobre o RF4, e a virada do ano acontece uma vez por ano. Recomendação do Orquestrador, sem triagem do `Arquiteto`.
+  - Segue sem esperar: a 6.0 (lateral), a 7.0 (mensagem longa) e a correção da linha 3 (apagar relê a conversa), que não mudam nenhum desses textos nem comportamentos.
 
 - **23/12 ~08:20 — F7 14.0, as três linhas `Para o Joaquim:`** (`TODO.md`, "Da chat-e-ferramentas-professor, tarefa 14.0, fora dela") — *respondida 23/12 ~08:55: Joaquim aprovou as três recomendações. (a) e (b) vão ao `Arquiteto` (spec e tarefa nova ou dobrada numa pendente, com a ordem no `tasks.md`); (c) só acompanhar no piloto, sem mudança*
   - Decisão: (a) o aviso fixo "É um rascunho" na linha do artefato da conversa continua, ou passa a um texto que vale em todo estado? (b) quando o cartão aberto em `/conversa` já mandou gerar e chega o `202` do pedido, a tela troca de endereço (como hoje) ou fica onde está? (c) a professora que ocupa sozinha as 4 vagas `ferramenta` da escola: só acompanhar no piloto?
