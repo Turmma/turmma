@@ -1,9 +1,9 @@
 # Estado da execução — chat-e-ferramentas-professor
 
 ## Agora
-- **Espero:** linha 2, o `RELATÓRIO` do `Implementador 2` com a 12.0 (1ª tentativa, porte grande, desde 22/12 ~20:36; retomada às ~21:15 depois da DIVERGÊNCIA de portão, com a spec trazida). Linha 3 ociosa: nada liberado em paralelo com a 12.0.
-- **Devo ainda:** a 9.0, o lote retido 2 do `Arquiteto` (pedir quando a 7.0 começar). Segue sem corte em duas specs (Joaquim, 11:16). Ler a esteira de `e6ecd6ab` no próximo encontro: tem de sair verde da base fixa (51167106821 era o vermelho que a correção consertou).
-- **Base:** `spec/chat-e-ferramentas-professor` em `e6ecd6ab` (correção base-fixa encontrada, `d7747b48`)
+- **Espero:** linha 2, o `RELATÓRIO` do `Implementador 2` com a 3.0 (1ª tentativa, porte grande, desde 22/12 ~21:50; retomada às ~22:15 depois da DIVERGÊNCIA de desenho triada como detalhe); linha 3, o do `Implementador 3` com a 5.0 (1ª tentativa, porte grande, desde 22/12 ~21:50).
+- **Devo ainda:** a 9.0, o lote retido 2 do `Arquiteto` (pedir quando a 7.0 começar). Segue sem corte em duas specs (Joaquim, 11:16).
+- **Base:** `spec/chat-e-ferramentas-professor` em `9d629ac8` (12.0 encontrada, `d6f436b8`; esteira verde em `5a8f783`, 51206507577, com a base fixa resolvida)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -13,6 +13,7 @@
 | 8.0 | `d5eb6a77` | Sonnet 5.6 | 2 (test-engineer reprovou r1) | linha 3; `Para o Joaquim:` 2 linhas do TODO.md pedem aval para mudar as regras 30 e 70 (parada abaixo) |
 | 2.0 | `66cf7ea5` | Sonnet 5.6 | 2 (todos aprovados na 2ª) | linha 2; DIVERGÊNCIA de desenho triada pelo Arquiteto (saída A) antes; telas vistas, sem conversa com mensagens |
 | correção `2026-12-22-base-fixa-acima-do-teto` | `d7747b48` | Sonnet 5.6 | 1 (todos aprovados) | linha 3; esteira 51167106821 vermelha em `b84b419` (40006 B > 40000 B, depois de `8fe3c892`); folga agora de 55 B, no TODO.md para a retro |
+| 12.0 | `d6f436b8` | Sonnet 5.6 | 2 (todos aprovados nas duas) | linha 2; DIVERGÊNCIA de portão no meio (faltava a `d7747b48` na linha), resolvida com a spec trazida, sem correção nova; sem tela |
 
 ## Esperando o Joaquim
 - **Herdadas da F11, ainda abertas** (texto completo em `tasks/prd-agentes/estado.md`, "Esperando o Joaquim"): o motivo "Sem motivo registrado." da coordenação como lacuna da AIA (`TODO.md`); o TODO de Eu; o item 8 do `conformidade-reviewer` contra a D55; as 5 lacunas da AIA (tarefa 13.0); o ensaio da suspensão em todas as escolas; a imagem da volta à 8.0 no runbook. Nenhuma segura a F7.
@@ -44,3 +45,4 @@
 ## O que decidi sem perguntar
 - 22/12 ~18:10, 2.0: a `DIVERGÊNCIA` (desenho) do `Implementador 2` foi triada pelo `Arquiteto` como saída A, detalhe que a spec não previu, sem mudar o desenho, o PRD nem os critérios. A 2.0 leva o mínimo da web, provisório até a 5.0 (`.processo/divergencias/2_task-resposta.md`, linha 2). As edições em techspec §4, §7c e §9, cenarios §1, tasks.md, 2_task.md (2.9, com `frontend-reviewer` a mais), 5_task.md e 14_task.md vão no commit da tarefa. A §7c foi corrigida: a aba aberta antes do deploy recusa o 202 novo e mostra falha até recarregar; não cria uma conversa por envio.
 - 22/12 ~21:15, 12.0: a `DIVERGÊNCIA` (portão) do `Implementador 2` era só a falta da `d7747b48` na linha 2 (`base-fixa.test.ts`). Sem correção nova: `PEDIDO de retomada` para ele mesmo trazer a spec com `git merge --ff-only` (91fb62fb → 94e02af2, nenhum arquivo da 12.0 tocado) e seguir com portão, Mesa e commit.
+- 22/12 ~22:15, 3.0: a `DIVERGÊNCIA` (desenho) do `Implementador 2` foi triada pelo `Arquiteto` como detalhe, sem mudar desenho nem critério: `for share` vira `for no key update` nas conclusões da resposta (3.0) e do cartão (4.0), por deadlock entre duas conclusões, sondado em Postgres descartável. Registrado sem commit na linha 2 (techspec §5 itens 3 e 4, cenarios §2, 3_task 3.3, 4_task 4.3, tasks.md), que vai no commit da 3.0. Código já feito: nada a corrigir.
