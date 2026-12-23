@@ -90,3 +90,11 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2026-12-23 02:27:18 | `revisor-geral` | 2ª | APROVADO | `4_task` | duas, abaixo |
 | 2026-12-23 02:27:49 | `infra-guardian` | 3ª | APROVADO | `4_task` | duas, abaixo |
 | 2026-12-23 02:28:57 | `test-engineer` | 2ª | APROVADO | `4_task` | Processo, para a retro (já registrada no documento): a colisão se repetiu nesta rodada. Uma trava por pilha de teste, como a `/tmp/educa-carga.lock` do portão,… |
+| 2026-12-23 00:16:10 | `revisor-geral` | 1ª | APROVADO | `13_task` | Comentário falso em `packages/core/src/retencao/expurgo-da-escola.repository.ts:446-447`. |
+| 2026-12-23 00:17:44 | `conformidade-reviewer` | 1ª | APROVADO | `13_task` | Teste de volume que falha com a máquina carregada. O caso `o lote de cada alvo escolhe as linhas por índice…` caiu nas 5 vezes em que rodei, com carga entre 10… |
+| 2026-12-23 00:18:53 | `infra-guardian` | 1ª | APROVADO | `13_task` | Plano dos dois lotes com a escola fora da estatística. Fica em `packages/core/src/retencao/expurgo-da-escola.repository.ts`, nas instruções… |
+| 2026-12-23 00:23:24 | `privacy-guardian` | 1ª | APROVADO | `13_task` | três, abaixo. |
+| 2026-12-23 00:23:51 | `test-engineer` | 1ª | REPROVADO | `13_task` | `apps/worker/test/expurgo-da-escola.int.test.ts:1339`: o caso novo `o lote de cada alvo escolhe as linhas por índice que começa pela escola, sem varrer as… |
+| 2026-12-23 00:24:45 | `tenancy-guardian` | 1ª | APROVADO | `13_task` | três, abaixo |
+| 2026-12-23 01:33:01 | `revisor-geral` | 2ª | APROVADO | `13_task` | duas, abaixo |
+| 2026-12-23 01:36:50 | `test-engineer` | 2ª | APROVADO | `13_task` | `apps/worker/test/expurgo-da-escola.int.test.ts:1764`, no caso ``as FKs `set null` da pessoa…``: tem a mesma causa do bloqueante anterior e caiu em 2 das 5… |

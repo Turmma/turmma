@@ -6197,6 +6197,9 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 ## Da chat-e-ferramentas-professor, tarefa 4.0
 
 - [ ] (chat-e-ferramentas-professor, 4.0, rodada 2, `tenancy-guardian`) **Em `apps/api/src/artefato/cartao-na-conversa.int.test.ts`, o artefato da escola B que a chamada direta de `alcancados` recusa já cairia por ano e vínculo:** ele não prova a cláusula `escolaId` sozinha, e o caso não o diz. Um comentário resolve. (dono: Implementador, quem mexer no arquivo)
+- [ ] (chat-e-ferramentas-professor, correção `2026-12-23-encontro-4`, rodada 1, `test-engineer`) **Falta o caso da conversa já expurgada antes de o cartão concluir**, em `apps/api/src/artefato/cartao-na-conversa.int.test.ts`: o artefato é gravado, sem erro e sem linha em conversa. Dono: a tarefa 14.0, que tira `GET /v1/assistente/conversa`, usada por esse arquivo.
+- [ ] (chat-e-ferramentas-professor, correção `2026-12-23-encontro-4`, rodada 2, `privacy-guardian`, `tenancy-guardian` e `infra-guardian`) **O comentário de `#exigirDono` (`apps/api/src/assistente/conversa.repository.ts`) diz que a releitura por `propria` acontece "no envio e na conclusão da resposta"**: falta a conclusão do cartão (`anotarNaConversa`). Dono: quem mexer no arquivo.
+- [ ] (chat-e-ferramentas-professor, correção `2026-12-23-encontro-4`, rodada 2, `revisor-geral`) **Em `apps/worker/test/expurgo-da-escola.int.test.ts`, o caso do artefato gerado diz "com a execução dele" (do cartão), mas cria uma execução `propor_ferramenta`**, e o artefato da fábrica é um plano de aula numa linha `atividade_objetiva`. Não muda o que o caso prova. Dono: quem mexer no arquivo.
 
 ## Da chat-e-ferramentas-professor, tarefa 2.0
 
@@ -6205,7 +6208,7 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [x] *(feito na 3.0: `#exigirDono` segue sem olhar `apagada_em`, e a conclusão da resposta relê a conversa com trava antes de gravar; o caso citado continua, porque fixa só o repository)* (`tenancy-guardian`, 1ª, 22/12/2026) `#exigirDono` (`conversa.repository.ts`) não olha `apagada_em`: a resposta de uma execução em curso é gravada em conversa
       apagada depois do `202`. Fica na conversa da própria dona. Dono: tarefa 3.0, que traz o DELETE e decide o comportamento; ao decidir, rever o caso
       "a data só sobe em conversa do Assistente, não apagada, de quem grava" (`assistente.int.test.ts`), que fixa a gravação na apagada
-- [ ] (`privacy-guardian`, 1ª, 22/12/2026) O comentário de `expurgarLote` (`packages/core/src/retencao/expurgo-da-escola.repository.ts`, "a thread nasce outra vez") não vale
+- [x] *(feito na 13.0: o comentário diz que o envio com a conversa relê com `for update` e responde `NAO_ENCONTRADO`)* (`privacy-guardian`, 1ª, 22/12/2026) O comentário de `expurgarLote` (`packages/core/src/retencao/expurgo-da-escola.repository.ts`, "a thread nasce outra vez") não vale
       para o envio com `conversaId`, que agora recebe `NAO_ENCONTRADO`. Dono: tarefa 13.0
 - [ ] (`frontend-reviewer`, 1ª, 22/12/2026) "Ver mensagens anteriores" busca na conversa mais recente do servidor, e não na que está na tela: com outra à frente, a página vem
       vazia ou misturada. Dono: tarefa 12.0, que traz a leitura por id
@@ -6281,5 +6284,22 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 ## Da chat-e-ferramentas-professor, tarefa 3.0
 
 - [ ] (chat-e-ferramentas-professor, 3.0, rodada 1, `infra-guardian`, 22/12/2026) **`mensagemDoAssistente` (`apps/api/src/ia/execucao.repository.ts`) tem plano ruim com a escola fora da estatística:** lê 477 buffers (cerca de 1 ms), contra 7 dentro dela, e o custo cresce com as mensagens da escola até o autovacuum. O plano é o mesmo sem o `apagada_em is null`, então não veio da 3.0. Saída proposta: ler a mensagem pelo id e conferir a conversa em outra leitura. (dono: Implementador, em `/corrigir`, junto do `perguntaDaChave`)
-- [ ] (chat-e-ferramentas-professor, 3.0, rodada 1, `privacy-guardian`, 22/12/2026) **A linha da conversa em `docs/lgpd.md` diz que o título "vem do pedido do professor":** ele também pode ser escrito pelo próprio professor ao renomear, e um apelido ou nome parcial de aluno digitado ali escapa da troca de nome. (dono: tarefa 13.0, que já altera a linha, 13.3; ao começar, leva para o `13_task.md` este item e a ordem de entrega do `tasks.md`, o DELETE não ir à `main` antes dela)
+- [x] *(feito na 13.0: a linha diz que o título também é escrito pelo professor ao renomear, e o que escapa da troca de nome)* (chat-e-ferramentas-professor, 3.0, rodada 1, `privacy-guardian`, 22/12/2026) **A linha da conversa em `docs/lgpd.md` diz que o título "vem do pedido do professor":** ele também pode ser escrito pelo próprio professor ao renomear, e um apelido ou nome parcial de aluno digitado ali escapa da troca de nome. (dono: tarefa 13.0, que já altera a linha, 13.3; ao começar, leva para o `13_task.md` este item e a ordem de entrega do `tasks.md`, o DELETE não ir à `main` antes dela)
 - [ ] (chat-e-ferramentas-professor, 3.0, rodada 1, `infra-guardian` e `conformidade-reviewer`, 22/12/2026) **Revisores em paralelo na mesma pilha de teste dão vermelho falso** em arquivo que usa a fila de IA, como as corridas de `assistente.int.test.ts`: um ambiente por revisor, ou rodadas em série. (dono: Arquiteto, na retro da F7)
+
+## Da chat-e-ferramentas-professor, tarefa 13.0 (o expurgo da conversa apagada)
+
+- [ ] (`infra-guardian`, 1ª, 23/12/2026) **O plano dos dois lotes da conversa apagada, numa escola ainda fora da estatística do Postgres**, entra por
+      `mensagem_agente_criada_em_idx` e filtra `thread_id` depois: com 20 mil mensagens e 1.000 conversas apagadas, 1,5 s e 2,05 s, contra o prazo de 2 s. Medir
+      fora da estatística, ou escolher primeiro os ids das threads e ler as mensagens por `(escola_id, thread_id)`. A thread vazia e vencida
+      (`THREAD_VAZIA_E_VENCIDA`, `expurgo-da-escola.repository.ts`) usa o mesmo `not exists`: tratar as duas juntas. (dono: Implementador, em `/corrigir`) Medir com a linha do cartão (`artefato_gerado`, F7, 4.0) entre as mensagens (correção `2026-12-23-encontro-4`, 1ª rodada do `infra-guardian`).
+- [ ] (`test-engineer`, 1ª e 2ª, 23/12/2026) **``as FKs `set null` da pessoa…`` (`apps/worker/test/expurgo-da-escola.int.test.ts:1764`) cai por prazo, e se repete:**
+      caiu em 2 das 5 rodadas inteiras. O insert de 10.000 artefatos passa pelo `bancada.pool`, com o prazo de 2 s. Usar `numaTransacaoDePreparacao`;
+      `o lote do trabalho do aluno desce…` (`:1703`) semeia do mesmo jeito. Até lá, pode deixar o portão ou a esteira vermelhos. No mesmo passo, mover
+      `numaTransacaoDePreparacao` para `QueueFixtures` e fazer o `#comPrazoDaPreparacao` (`apps/worker/test/queue.fixture.ts:383`), que ela repete, usá-la
+      (`revisor-geral` e `test-engineer`, 2ª). (dono: Implementador, em `/corrigir`)
+- [ ] (`test-engineer`, 1ª, 23/12/2026) **Outras falhas vistas uma vez, em casos do mesmo arquivo que a 13.0 não toca:** uma delas por um job já `publicado`.
+      Não investigadas. (dono: Implementador, em `/corrigir`)
+- [ ] (`privacy-guardian` e `tenancy-guardian`, 1ª; `revisor-geral` e `test-engineer`, 2ª, 23/12/2026) **Um `Seq Scan` visto uma vez no plano de
+      `mensagem_agente_apagada`,** em `o lote de cada alvo escolhe as linhas por índice…`, segue sem causa achada: não se reproduziu em 6 rodadas isoladas e 2 do
+      arquivo inteiro. A mensagem do caso diz a tabela e as linhas estimadas de cada nó, para investigar se voltar. (dono: Implementador, em `/corrigir`)

@@ -1,9 +1,10 @@
 # Estado da execução — chat-e-ferramentas-professor
 
 ## Agora
-- **Espero:** linha 2, o `RELATÓRIO` do `Implementador 2` com a 3.0 (1ª tentativa, porte grande, desde 22/12 ~21:50; retomada às ~22:15 depois da DIVERGÊNCIA de desenho triada como detalhe); linha 3, o do `Implementador 3` com a 5.0 (1ª tentativa, porte grande, desde 22/12 ~21:50).
-- **Devo ainda:** a 9.0, o lote retido 2 do `Arquiteto` (pedir quando a 7.0 começar). Segue sem corte em duas specs (Joaquim, 11:16).
-- **Base:** `spec/chat-e-ferramentas-professor` em `9d629ac8` (12.0 encontrada, `d6f436b8`; esteira verde em `5a8f783`, 51206507577, com a base fixa resolvida)
+- **Espero:** linha 1, o `RELATÓRIO` do `Implementador` com a 4.0 (1ª tentativa, porte grande, desde 22/12 ~23:30; linha aberta agora); linha 2, o do `Implementador 2` com a 13.0 (1ª tentativa, porte grande, desde 22/12 ~23:30); linha 3, o do `Implementador 3` com a retomada da 5.0 (1ª tentativa, porte grande, desde 22/12 ~21:50; retomada 23/12 ~00:40 depois da correção da 14ª fatia, `4cdcfd18` na linha).
+- **Devo ainda (fechamento):** o `TODO.md`, item (e), ainda diz "treze fatias": passa a catorze (correção `2026-12-22-e2e-decima-quarta-fatia`). Sem proteção de branch no GitHub, nada a trocar nos checks `e2e N/13`.
+- **Devo ainda:** a 9.0, o lote retido 2 do `Arquiteto` (pedir quando a 7.0 começar). Segue sem corte em duas specs (Joaquim, 11:16). Ler o veredito da esteira 51228544336 (`927eea1`) no próximo encontro.
+- **Base:** `spec/chat-e-ferramentas-professor` em `927eea1b` (3.0 encontrada, `1a912195`; esteira rodando em 51228544336)
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -14,6 +15,7 @@
 | 2.0 | `66cf7ea5` | Sonnet 5.6 | 2 (todos aprovados na 2ª) | linha 2; DIVERGÊNCIA de desenho triada pelo Arquiteto (saída A) antes; telas vistas, sem conversa com mensagens |
 | correção `2026-12-22-base-fixa-acima-do-teto` | `d7747b48` | Sonnet 5.6 | 1 (todos aprovados) | linha 3; esteira 51167106821 vermelha em `b84b419` (40006 B > 40000 B, depois de `8fe3c892`); folga agora de 55 B, no TODO.md para a retro |
 | 12.0 | `d6f436b8` | Sonnet 5.6 | 2 (todos aprovados nas duas) | linha 2; DIVERGÊNCIA de portão no meio (faltava a `d7747b48` na linha), resolvida com a spec trazida, sem correção nova; sem tela |
+| 3.0 | `1a912195` | Sonnet 5.6 | 2 (test-engineer reprovou r1) | linha 2; DIVERGÊNCIA de desenho triada como detalhe (`for no key update`); sem tela; `Para o Joaquim:` o DELETE não vai à `main` antes da 13.0 (aviso, abaixo) |
 
 ## Esperando o Joaquim
 - **Herdadas da F11, ainda abertas** (texto completo em `tasks/prd-agentes/estado.md`, "Esperando o Joaquim"): o motivo "Sem motivo registrado." da coordenação como lacuna da AIA (`TODO.md`); o TODO de Eu; o item 8 do `conformidade-reviewer` contra a D55; as 5 lacunas da AIA (tarefa 13.0); o ensaio da suspensão em todas as escolas; a imagem da volta à 8.0 no runbook. Nenhuma segura a F7.
@@ -46,3 +48,6 @@
 - 22/12 ~18:10, 2.0: a `DIVERGÊNCIA` (desenho) do `Implementador 2` foi triada pelo `Arquiteto` como saída A, detalhe que a spec não previu, sem mudar o desenho, o PRD nem os critérios. A 2.0 leva o mínimo da web, provisório até a 5.0 (`.processo/divergencias/2_task-resposta.md`, linha 2). As edições em techspec §4, §7c e §9, cenarios §1, tasks.md, 2_task.md (2.9, com `frontend-reviewer` a mais), 5_task.md e 14_task.md vão no commit da tarefa. A §7c foi corrigida: a aba aberta antes do deploy recusa o 202 novo e mostra falha até recarregar; não cria uma conversa por envio.
 - 22/12 ~21:15, 12.0: a `DIVERGÊNCIA` (portão) do `Implementador 2` era só a falta da `d7747b48` na linha 2 (`base-fixa.test.ts`). Sem correção nova: `PEDIDO de retomada` para ele mesmo trazer a spec com `git merge --ff-only` (91fb62fb → 94e02af2, nenhum arquivo da 12.0 tocado) e seguir com portão, Mesa e commit.
 - 22/12 ~22:15, 3.0: a `DIVERGÊNCIA` (desenho) do `Implementador 2` foi triada pelo `Arquiteto` como detalhe, sem mudar desenho nem critério: `for share` vira `for no key update` nas conclusões da resposta (3.0) e do cartão (4.0), por deadlock entre duas conclusões, sondado em Postgres descartável. Registrado sem commit na linha 2 (techspec §5 itens 3 e 4, cenarios §2, 3_task 3.3, 4_task 4.3, tasks.md), que vai no commit da 3.0. Código já feito: nada a corrigir.
+- 22/12 ~23:30, 3.0: a linha `Para o Joaquim:` do `Implementador 2` (o `docs/lgpd.md` promete apagar na noite seguinte, e isso só vale com a 13.0) foi tratada como aviso, sem parada: não há opção a escolher, a ordem já está no `tasks.md` (13.0, "Ordem de entrega") e a F7 pousa inteira, com a 13.0, que partiu agora na linha 2. Avisado ao Joaquim no terminal.
+- 22/12 ~23:50, 5.0: a `DIVERGÊNCIA` (portão) do `Implementador 3`: os 20 casos de e2e da 5.0 levam a suíte a 2576, acima do teto de 2561 das 13 fatias (`tools/ci/esteira.test.ts`). Correção `2026-12-22-e2e-decima-quarta-fatia` na linha 3, pelo `Implementador 3` reiniciado, com o remédio do `docs/runbook.md` ("Esteira vermelha no e2e") e o precedente `tasks/correcoes/2026-12-06-e2e-decima-terceira-fatia.md`; os arquivos da 5.0 ficam na árvore, fora da revisão e do commit. Depois, retomada da 5.0.
+- 23/12 ~00:40, 5.0: correção da 14ª fatia conferida na linha 3 (`4cdcfd18`, seis aprovados na 1ª rodada, árvore só com a 5.0); sem encontro próprio. Os 4 vermelhos sem causa provada em `e2e/professor-ferramentas.spec.ts` (celular), do 1º portão da correção, vão à 5.0, que é dona do spec.
