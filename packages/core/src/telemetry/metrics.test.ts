@@ -196,6 +196,7 @@ describe('métricas com escola', () => {
         METRICS.duracaoDaCorrecaoDoGabarito,
         METRICS.aplicacoesRecorrigidas,
         METRICS.assistenteConversaReaberta,
+        METRICS.assistenteMensagemLongaRecusada,
       ].sort(),
     )
     expect(METRICS_WITH_ESCOLA).not.toContain(METRICS.limiteEmailIp)

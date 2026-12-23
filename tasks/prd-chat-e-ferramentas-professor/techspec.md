@@ -19,7 +19,7 @@ recusada antes do agendador, a que traz texto colado é respondida sem modelo, a
 | `apps/api/src/assistente/`, `artefato/ferramentas.*`, `rubrica.command.ts` | rotas, `conversaId`, a mensagem do artefato |
 | `retencao/expurgo-da-escola.repository.ts`, `titular/troca-de-nome.ts`, `leitura-do-titular.ts` | a apagada; o título |
 | `packages/core/src/conformidade/d55.ts`, `tools/ia/medir-d55.ts` (novos) | a política da D55, funções puras; a medida |
-| `packages/shared` (`assistente/conversa.ts`, `time/execucao.ts`, `permissao/matriz.ts`) | contratos, `tituloDaConversa`, `contarCaracteres`, ações |
+| `packages/shared` (`assistente/conversa.ts`, `time/execucao.ts`, `permissao/matriz.ts`) | contratos, `tituloDaConversa`, `countCaracteresDoPedido`, ações |
 | `apps/web` (`areas/professor/assistente/`, `CascaDaEscola.tsx`, `paths.ts`) | a conversa por endereço, a lista |
 
 **O movimento da 8.0.** A caracterização vai no commit da tarefa, e não num commit só dela, porque o hook exige revisão e carimbo;
@@ -68,8 +68,10 @@ A leitura por id (GET `…/:id/mensagens`) usa `assistente.ler_conversa`, a mesm
 
 ## 5. Fluxo
 
-1. **Envio.** Acima de 600 caracteres (`contarCaracteres`: NFC, pontos de código; a mesma na tela),
-   `MENSAGEM_LONGA_DEMAIS` antes de tudo (7.0) (`cenarios.md` §7). Com `conversaId`, a **conferência da conversa** vem antes da turma: um `where`
+1. **Envio.** Acima de 600 caracteres (`countCaracteresDoPedido`: NFC, pontos de código; a mesma na tela),
+   `MENSAGEM_LONGA_DEMAIS` antes de tudo (7.0) (`cenarios.md` §7). O texto é gravado em NFC: decomposto, 600 caracteres
+   podiam passar das 2.000 unidades que a leitura aceita. Acima de 4.800 unidades UTF-16 não é normalizado (regra 80, item 3);
+   a tela compara o pedido no ar na mesma forma (`normalizeTextoDoPedido`). Com `conversaId`, a **conferência da conversa** vem antes da turma: um `where`
    com escola, `usuario_id`, agente e `apagada_em is null` (`NAO_ENCONTRADO`) e, **só depois**, o ano em curso
    (`CONVERSA_DE_ANO_ENCERRADO`). O `aoGravar` a repete com `for update` no mesmo `where`. Sem `conversaId`, insere a
    thread com `tituloDaConversa(texto)`: a primeira frase não vazia até `.`, `?`, `!` ou quebra de linha, 44 letras,
@@ -175,7 +177,7 @@ Estados, textos e foco em `cenarios.md` §3.
 - **A lista** (6.0): `ListaDeConversas`, agrupada no cliente pelo dia de `America/Sao_Paulo`. A ≥ 1024 px, na lateral, com
   "Nova conversa", rolando **por dentro**, o pé com "Sair" à vista; no trilho e abaixo de 768 px, a página
   `/conversas`. Mais itens só por botão, nunca ao rolar (D59)
-- **A mensagem longa** (7.0): contador a partir de 500; acima de 600, a frase do RF7 em `role="alert"`, sem enviar nem limpar
+- **A mensagem longa** (7.0): contador a partir de 500; acima de 600, a frase do RF7 em `role="alert"`, sem enviar nem limpar; acima do limite o campo para de crescer em 112 px (e não em 192), para o Início não rolar a 1366 × 768
 - **Textos desmentidos** (5.0): `paths.ts:15,248`, `Home.tsx:100` (o link só aparece com pedido ou cartão em `/conversa`, como "Voltar ao pedido"), `routes.tsx:43`, `docs/interface.md:109-112`; a 6.0 põe a
   lista em `docs/interface.md` 1 e 11.1
 

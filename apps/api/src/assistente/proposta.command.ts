@@ -1,5 +1,5 @@
 import { DomainException, LLMError, proporFerramenta, type AssistenteInput, type Database, type DatabaseTransaction } from '@educa/core'
-import { ErrorCode, conteudoDaMensagemDoAgenteSchema, conteudoDaMensagemDoUsuarioSchema, conteudoDoTurnoDoAgenteSchema, type ExecucaoInput, type ResultadoGravado } from '@educa/shared'
+import { ErrorCode, TAMANHO_MAXIMO_DO_PEDIDO, conteudoDaMensagemDoAgenteSchema, conteudoDaMensagemDoUsuarioSchema, conteudoDoTurnoDoAgenteSchema, cortarEmCaracteres, type ExecucaoInput, type ResultadoGravado } from '@educa/shared'
 import { contextoDaTarefa } from '../ia/contexto-da-tarefa.js'
 import type { EntradaDaTarefa, ExecucaoCommand, ExecucaoLida, Preparado, SaidaDaTarefa } from '../ia/execucao-command.js'
 import type { TrechoDoMaterial, TrechoSearch } from '../material/trecho-search.js'
@@ -9,14 +9,13 @@ import { TurmaDoProfessorRepository } from './turma-do-professor.repository.js'
 
 /** Quantos trechos do material acompanham a mensagem do professor (o teto de `assistenteInputSchema`). */
 export const TRECHOS_NA_CONVERSA = 6
-/** Quantas mensagens anteriores acompanham a nova, e o tamanho de cada uma (os tetos da tarefa). */
+/** Quantas mensagens anteriores acompanham a nova (o teto da tarefa). Cada uma vai cortada no tamanho do pedido (`TAMANHO_MAXIMO_DO_PEDIDO`). */
 export const TURNOS_ANTERIORES_NA_CONVERSA = 8
-const TAMANHO_MAXIMO_DO_TURNO = 2000
 
 /** O texto de uma mensagem gravada, para acompanhar a próxima como turno anterior. */
 function turnoAnterior(mensagem: MensagemGravada): AssistenteInput['turnosAnteriores'][number] {
   const texto = mensagem.autor === 'usuario' ? conteudoDaMensagemDoUsuarioSchema.parse(mensagem.conteudo).texto : conteudoDoTurnoDoAgenteSchema.parse(mensagem.conteudo).texto
-  return { autor: mensagem.autor === 'usuario' ? 'professor' : 'assistente', texto: texto.slice(0, TAMANHO_MAXIMO_DO_TURNO) }
+  return { autor: mensagem.autor === 'usuario' ? 'professor' : 'assistente', texto: cortarEmCaracteres(texto, TAMANHO_MAXIMO_DO_PEDIDO) }
 }
 
 /** O que a execução leu antes de chamar o modelo, e que a conclusão usa: a pergunta gravada e os trechos entregues. */

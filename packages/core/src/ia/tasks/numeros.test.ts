@@ -50,6 +50,16 @@ describe('propor_ferramenta: o Assistente pergunta antes de abrir a ferramenta (
     }
   })
 
+  it('RF7: a tarefa recusa 601 caracteres na mensagem e em cada turno, contados como o servidor conta: 600 emojis e 600 letras com acento decomposto passam', () => {
+    const aceita = (mensagem: string, turno = 'o que é mol?') => proporFerramenta.esquemaDeEntrada.safeParse({ ...entradaDoAssistente(mensagem), turnosAnteriores: [{ autor: 'assistente', texto: turno }] }).success
+    for (const cabe of ['😀'.repeat(600), 'e\u0301'.repeat(600), 'a'.repeat(600)]) {
+      expect(aceita(cabe)).toBe(true)
+      expect(aceita('o que é mol?', cabe)).toBe(true)
+    }
+    expect(aceita('a'.repeat(601))).toBe(false)
+    expect(aceita('o que é mol?', 'a'.repeat(601))).toBe(false)
+  })
+
   it('sem quantidade no pedido, a proposta não inventa: o cartão abre só com o tema', () => {
     const saida = proposta('faz uns exercícios sobre rendimento')
     expect(saida).toMatchObject({ proposta: { ferramenta: 'atividade_objetiva', parametros: { tema: 'rendimento' } } })

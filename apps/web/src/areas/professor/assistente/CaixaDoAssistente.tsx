@@ -1,4 +1,4 @@
-import type { ChaveDeFuncao, Ferramenta } from '@educa/shared'
+import { ErrorCode, type ChaveDeFuncao, type Ferramenta } from '@educa/shared'
 import { LayoutGrid, MessagesSquare } from 'lucide-react'
 import { useState } from 'react'
 import { PromptInput } from '../../../components/ui/ai/PromptInput'
@@ -6,7 +6,8 @@ import { Menu, type MenuItem } from '../../../components/ui/overlays/Menu'
 import { Select } from '../../../components/ui/fields/Select'
 import { AtalhosDeFerramenta } from './AtalhosDeFerramenta'
 import { CATALOGO_DE_FERRAMENTAS, isFerramenta, ferramentaDoCatalogo, iniciaisDoPedido } from '../ferramentas/ferramentas'
-import { openCartaoNaConversa, cartaoDaConversa, CONTEXTO_ESCOLHIDO, type PedidoDaConversa } from './memoria-do-professor'
+import { openCartaoNaConversa, cartaoDaConversa, cicloDaConversa, CONTEXTO_ESCOLHIDO, type PedidoDaConversa } from './memoria-do-professor'
+import { useTabStore } from '../../../api/tab-store'
 import type { TurmaDaProfessora } from '../comum/turmas-da-professora'
 
 /** O pedido sem ferramenta escolhida: o Assistente lê o pedido e pergunta antes de abrir uma (D18). */
@@ -59,11 +60,23 @@ interface PropsDaCaixa {
  * caixa. O pedido enviado sem atalho vai sempre ao Assistente.
  *
  * O texto é limpo e o estado muda na hora do envio, sem esperar resposta nenhuma: o segundo Enter não manda de novo.
+ * Com mais de 600 caracteres nada sai nem abre cartão pelo enviar (`PromptInput`); se a API recusar por tamanho, o texto volta.
  */
 export function CaixaDoAssistente({ turmas, turma, conversa, start: iniciar, respondendo, desligada, textoInicial = '', depois, semMenu = false, funcaoSuspensa = () => false }: PropsDaCaixa) {
   const [texto, definirTexto] = useState(textoInicial)
   const [ferramenta, definirFerramenta] = useState<Ferramenta | typeof SEM_FERRAMENTA>(SEM_FERRAMENTA)
   const escolhida = ferramenta === SEM_FERRAMENTA ? undefined : ferramentaDoCatalogo(ferramenta)
+
+  // O pedido que a API recusou por tamanho não foi gravado: o texto volta à caixa, se ela não escreveu outro (RF7). Uma
+  // vez enquanto a caixa está montada; a falha continua na memória da aba, e a caixa montada de novo, vazia, o recebe outra
+  // vez. Ajuste de estado durante o desenho, sem efeito: a caixa já nasce com ele em quem chega depois da recusa.
+  const ciclo = useTabStore(cicloDaConversa(conversa))
+  const recusa = ciclo?.etapa === 'falhou' && ciclo.erro === ErrorCode.MENSAGEM_LONGA_DEMAIS ? ciclo : undefined
+  const [devolvida, definirDevolvida] = useState<string>()
+  if (recusa !== undefined && recusa.chaveEnvio !== devolvida) {
+    definirDevolvida(recusa.chaveEnvio)
+    if (texto === '') definirTexto(recusa.pedido.texto)
+  }
 
   function openCartao(daFerramenta: Ferramenta, pedido: string): void {
     openCartaoNaConversa(conversa, { ferramenta: daFerramenta, iniciais: iniciaisDoPedido(daFerramenta, pedido, turma.valor) })

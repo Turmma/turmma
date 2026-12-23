@@ -2,7 +2,7 @@ import type { z } from 'zod'
 import type { RepairHint } from './adapter.js'
 import { estimarTokens } from './fake-adapter.js'
 import { buildMensagens } from './openai-compat-adapter.js'
-import type { TaskDefinition } from './task.js'
+import { PIOR_VALOR_DO_TETO, type TaskDefinition } from './task.js'
 
 /**
  * O teto de entrada de cada tarefa (`TaskDefinition.maximoDeTokensDeEntrada`): o tamanho do **pior pedido válido**, isto é, o que o
@@ -144,9 +144,12 @@ const VALOR_NO_LIMITE: Readonly<Record<string, ValorNoLimite>> = {
 /**
  * O valor do esquema com cada campo no limite: texto e lista no `max`, número no maior, o campo opcional presente, a união no braço
  * de maior tamanho. Forma sem limite declarado, ou que o gerador não conhece, é falha (`EntradaSemLimiteError`) e não valor
- * adivinhado: o teto de uma tarefa que o gerador não alcança não estaria provado.
+ * adivinhado: o teto de uma tarefa que o gerador não alcança não estaria provado. O campo cuja regra é um `refine` declara o
+ * pior valor dele (`PIOR_VALOR_DO_TETO`), e é esse que vale: o gerador não lê a regra, e a montagem é conferida no esquema.
  */
 export function noLimite(esquema: z.ZodType, caminho = 'entrada', variacao = ''): unknown {
+  const declarado = esquema.meta()?.[PIOR_VALOR_DO_TETO]
+  if (declarado !== undefined) return declarado
   const def = definicaoDe(esquema)
   const valor = VALOR_NO_LIMITE[def.type]
   if (valor === undefined) throw new EntradaSemLimiteError(caminho, `forma "${def.type}" sem limite que o gerador conheça`)

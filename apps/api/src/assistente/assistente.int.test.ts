@@ -1,4 +1,4 @@
-import { METRICS, runInContext, RECUSA_COM_O_CARTAO, RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO } from '@educa/core'
+import { METRICS, proporFerramenta, runInContext, RECUSA_COM_O_CARTAO, RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, type AssistenteInput } from '@educa/core'
 import { conversasDoAssistenteResponseSchema, listaDeArtefatosResponseSchema, mensagensDaConversaResponseSchema, mensagemAceitaResponseSchema, renomearConversaResponseSchema, timeResponseSchema, FUNCOES, MENSAGENS_DE_ERRO, type ChaveDeFuncao, type MensagemDaConversa } from '@educa/shared'
 import { randomUUID } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -593,7 +593,7 @@ describe('Assistente de ensino', () => {
         liberar()
         expect(await execucaoTerminada(api, c.professora, enviado.execucaoId)).toMatchObject({ estado: 'concluida' })
       }
-      expect(entradas[1]?.turnosAnteriores.map((turno) => turno.texto.length)).toEqual(['o que é o reagente limitante?'.length, 2000])
+      expect(entradas[1]?.turnosAnteriores.map((turno) => turno.texto.length)).toEqual(['o que é o reagente limitante?'.length, 600])
     })
 
     it('a saída que cita página que não foi entregue, ou que não cabe no contrato da mensagem, é IA_SAIDA_INVALIDA: nada é gravado na conversa; a proposta leva a turma e a disciplina da pergunta, e não as do modelo', async () => {
@@ -1757,6 +1757,135 @@ describe('Assistente de ensino', () => {
           cliente.release()
         }
       })
+    })
+  })
+
+  describe('a mensagem longa (F7, 7.0; RF7)', () => {
+    const recusadas = async (escola: EscolaComAssistente) => (await medidor.pontos(METRICS.assistenteMensagemLongaRecusada)).filter(({ atributos }) => atributos['escola_id'] === escola.escolaId)
+    const contadas = async (escola: EscolaComAssistente) => (await recusadas(escola)).reduce((total, ponto) => total + Number(ponto.valor), 0)
+    const gravadas = async (escola: EscolaComAssistente) => ({
+      execucoes: await contarNaEscola(bancada, 'execucao_agente', escola.escolaId),
+      mensagens: await contarNaEscola(bancada, 'mensagem_agente', escola.escolaId),
+      conversas: await contarNaEscola(bancada, 'thread_agente', escola.escolaId),
+      consumo: await contarNaEscola(bancada, 'consumo_ia', escola.escolaId),
+    })
+    const enviar = (escola: EscolaComAssistente, texto: string, extra: Record<string, unknown> = {}) => post(escola.professora, '/v1/assistente/mensagens', mensagem(escola, texto, extra))
+    const SO_O_CODIGO = { erro: { codigo: 'MENSAGEM_LONGA_DEMAIS', mensagem: MENSAGENS_DE_ERRO.MENSAGEM_LONGA_DEMAIS, requisicaoId: expect.any(String) } }
+
+    it('601 caracteres: 422 só com o código, sem execução, conversa, mensagem nem chamada de modelo, e o contador sobe um com o rótulo só da escola; 600 segue', async () => {
+      const escola = await montarEscolaComAssistente(api, bancada)
+      const antes = await gravadas(escola)
+      const recusa = await enviar(escola, 'a'.repeat(601))
+      expect(recusa.status).toBe(422)
+      expect(recusa.corpo).toEqual(SO_O_CODIGO)
+      await fila.ociosa()
+      expect(await gravadas(escola)).toEqual(antes)
+      expect((await recusadas(escola)).map(({ atributos, valor }) => ({ atributos, valor }))).toEqual([{ atributos: { escola_id: escola.escolaId }, valor: 1 }])
+
+      const enviado = await aceito(escola.professora, mensagem(escola, 'a'.repeat(600)))
+      expect(await execucaoTerminada(api, escola.professora, enviado.execucaoId)).toMatchObject({ estado: 'concluida' })
+      expect(await contadas(escola)).toBe(1)
+    })
+
+    it('a recusa vem antes de tudo: mais pedidos longos que o teto por pessoa não gastam o limite, e o curto que vem depois passa', async () => {
+      const escola = await montarEscolaComAssistente(api, bancada)
+      for (let pedido = 0; pedido < TETO_DE_PEDIDOS_DE_IA_POR_USUARIO + 2; pedido++) expect((await enviar(escola, 'a'.repeat(601))).status).toBe(422)
+      expect((await enviar(escola, 'o que é mol?')).status).toBe(202)
+      expect(await contadas(escola)).toBe(TETO_DE_PEDIDOS_DE_IA_POR_USUARIO + 2)
+    })
+
+    it('antes também da turma e da conversa: com as de outra escola, ou que não existem, a resposta continua sendo a do tamanho', async () => {
+      const escola = await montarEscolaComAssistente(api, bancada)
+      const outra = await montarEscolaComAssistente(api, bancada)
+      const { conversaId } = await aceito(outra.professora, mensagem(outra, 'o que é mol?'))
+      await fila.ociosa()
+      for (const alheios of [{ turmaId: outra.turma, conversaId }, { turmaId: randomUUID(), conversaId: randomUUID() }]) {
+        expect((await enviar(escola, 'a'.repeat(601), alheios)).corpo).toEqual(SO_O_CODIGO)
+      }
+    })
+
+    it('o texto adversarial perto de 100 KB é o mesmo 422, contado, e não passa pela normalização (regra 80, item 3)', async () => {
+      const escola = await montarEscolaComAssistente(api, bancada)
+      // Marcas combinantes fora de ordem, o pior caso da forma NFC: 96.000 bytes, dentro do limite do corpo.
+      const adversarial = `a${'\u0301'.repeat(24_000)}${'\u0323'.repeat(24_000)}`
+      const normalize = vi.spyOn(String.prototype, 'normalize')
+      const recusa = await enviar(escola, adversarial)
+      const normalizados = normalize.mock.contexts.map((contexto) => String(contexto).length).filter((tamanho) => tamanho > 4_800)
+      normalize.mockRestore()
+      expect(normalizados).toEqual([])
+      expect(recusa.status).toBe(422)
+      expect(recusa.corpo).toEqual(SO_O_CODIGO)
+      expect(await contadas(escola)).toBe(1)
+    })
+
+    it('600 letras escritas com o acento à parte são aceitas e gravadas em NFC: a conversa abre com elas', async () => {
+      const escola = await montarEscolaComAssistente(api, bancada)
+      const decomposto = 'ᾂ'.normalize('NFD').repeat(600)
+      const enviado = await aceito(escola.professora, mensagem(escola, decomposto))
+      expect(await execucaoTerminada(api, escola.professora, enviado.execucaoId)).toMatchObject({ estado: 'concluida' })
+      const lida = await get(escola.professora, caminhoDasMensagens(enviado.conversaId))
+      expect(lida.status).toBe(200)
+      expect(mensagensDaConversaResponseSchema.parse(lida.corpo).mensagens[0]).toMatchObject({ texto: 'ᾂ'.normalize('NFC').repeat(600) })
+    })
+
+    it('acima de 2.000 é o mesmo 422, e não `ENTRADA_INVALIDA`', async () => {
+      const escola = await montarEscolaComAssistente(api, bancada)
+      const recusa = await enviar(escola, 'a'.repeat(2001))
+      expect(recusa.status).toBe(422)
+      expect(recusa.corpo).toEqual(SO_O_CODIGO)
+    })
+
+    it('o texto recusado não vai para o log nem para a métrica', async () => {
+      const escola = await montarEscolaComAssistente(api, bancada)
+      const SENTINELA = `sentinela-do-pedido-longo-${randomUUID()}`
+      const captura = new PersonalDataCapture(linhasDeLog)
+      expect((await captura.capturar(enviar(escola, `${SENTINELA} ${'a'.repeat(600)}`))).status).toBe(422)
+      captura.varrerTudo([SENTINELA])
+      expect(JSON.stringify(await medidor.atributosDeTodas())).not.toContain(SENTINELA)
+    })
+
+    it('600 emojis vão até o fim, na mensagem e como turno anterior: a tarefa conta como o servidor', async () => {
+      const escola = await montarEscolaComAssistente(api, bancada)
+      const emojis = '😀'.repeat(600)
+      const primeiro = await aceito(escola.professora, mensagem(escola, emojis))
+      expect(await execucaoTerminada(api, escola.professora, primeiro.execucaoId)).toMatchObject({ estado: 'concluida', erro: null })
+      const segundo = await aceito(escola.professora, mensagem(escola, emojis, { conversaId: primeiro.conversaId }))
+      expect(await execucaoTerminada(api, escola.professora, segundo.execucaoId)).toMatchObject({ estado: 'concluida', erro: null })
+    })
+
+    it('o turno longo do Assistente vai cortado em 600 caracteres, sem partir o emoji que está no limite', async () => {
+      const escola = await montarEscolaComAssistente(api, bancada)
+      const { servico, liberar, entradas } = servicoComModelo({ tipo: 'texto', texto: `${'y'.repeat(599)}😀resto`, citacoes: [] })
+      let conversaId: string | undefined
+      for (const texto of ['o que é o reagente limitante?', 'e o excesso de reagente?']) {
+        const enviado = await pedir(escola, servico, texto, conversaId)
+        conversaId = enviado.conversaId
+        liberar()
+        expect(await execucaoTerminada(api, escola.professora, enviado.execucaoId)).toMatchObject({ estado: 'concluida' })
+      }
+      expect(entradas[1]?.turnosAnteriores[1]).toEqual({ autor: 'assistente', texto: `${'y'.repeat(599)}😀` })
+    })
+
+    it('a mensagem de 1.500 gravada antes do limite ainda abre; como turno, vai cortada para a tarefa, que não a leva ao modelo e segue conferindo a saída', async () => {
+      const escola = await montarEscolaComAssistente(api, bancada)
+      const { servico, liberar, entradas } = servicoComModelo()
+      const primeiro = await pedir(escola, servico, 'o que é o reagente limitante?')
+      liberar()
+      expect(await execucaoTerminada(api, escola.professora, primeiro.execucaoId)).toMatchObject({ estado: 'concluida' })
+      const antiga = 'A fotossíntese é importante porque a planta faz o alimento dela. '.repeat(24).slice(0, 1500)
+      await sql(`update mensagem_agente set conteudo = jsonb_set(conteudo, '{texto}', to_jsonb($2::text)) where thread_id = $1 and autor = 'usuario'`, [primeiro.conversaId, antiga])
+
+      const lida = await get(escola.professora, caminhoDasMensagens(primeiro.conversaId))
+      expect(lida.status).toBe(200)
+      expect(mensagensDaConversaResponseSchema.parse(lida.corpo).mensagens[0]).toMatchObject({ autor: 'usuario', texto: antiga })
+
+      const segundo = await pedir(escola, servico, 'e o excesso de reagente?', primeiro.conversaId)
+      liberar()
+      expect(await execucaoTerminada(api, escola.professora, segundo.execucaoId)).toMatchObject({ estado: 'concluida' })
+      const entrada = entradas[1] as unknown as AssistenteInput
+      expect(entrada.turnosAnteriores[0]).toEqual({ autor: 'professor', texto: antiga.slice(0, 600) })
+      expect(JSON.stringify(proporFerramenta.buildPedido(entrada).dados)).not.toContain('fotossíntese')
+      expect(proporFerramenta.conferir?.(entrada, { tipo: 'texto', texto: 'Está fraco e tem erros de argumentação.', citacoes: [] })).not.toEqual([])
     })
   })
 

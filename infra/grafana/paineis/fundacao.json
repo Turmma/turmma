@@ -3686,6 +3686,55 @@
           "range": true
         }
       ]
+    },
+    {
+      "id": 81,
+      "type": "timeseries",
+      "title": "Mensagens recusadas por tamanho, por escola",
+      "description": "Mensagens ao Assistente com mais de 600 caracteres, recusadas antes do modelo, somadas por dia e por escola. Se pedido legítimo aparece aqui, o limite volta a ser discutido; não tem alerta, e nunca é por professor (D64).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 248
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (escola_id) (increase(assistente_mensagem_longa_recusada_total[1d]))",
+          "legendFormat": "{{escola_id}}",
+          "range": true
+        }
+      ]
     }
   ]
 }

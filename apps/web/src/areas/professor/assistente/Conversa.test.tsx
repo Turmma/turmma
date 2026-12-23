@@ -1852,3 +1852,94 @@ describe('a conversa de ano encerrado (10.0)', () => {
     }
   })
 })
+
+describe('o pedido longo que a API recusa (F7; RF7)', () => {
+  // 600 caracteres: a caixa deixa sair, e é o servidor que recusa.
+  const LONGO = `monta uma atividade ${'a'.repeat(580)}`
+  const FRASE = MENSAGENS_DE_ERRO.MENSAGEM_LONGA_DEMAIS
+  const colar = async () => {
+    const usuario = userEvent.setup()
+    await usuario.click(await caixa())
+    await usuario.paste(LONGO)
+    await usuario.click(screen.getByRole('button', { name: 'Enviar' }))
+  }
+
+  it('na conversa: a mesma frase em `role="alert"`, o texto volta à caixa e o pedido não fica na conversa como enviado', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { conversa: conversaCom(CONVERSA_COM_PERGUNTA), mensagens: erro(422, 'MENSAGEM_LONGA_DEMAIS') })
+    montar()
+    await screen.findByText(PEDIDO_DELA)
+    await colar()
+    expect((await screen.findByRole('alert')).textContent).toBe(FRASE)
+    expect(((await caixa()) as HTMLTextAreaElement).value).toBe(LONGO)
+    expect(within(conversa()).queryByText(LONGO)).toBeNull()
+  })
+
+  it('saindo do Início: o endereço fica em `/conversa`, com a frase e o texto na caixa', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { mensagens: erro(422, 'MENSAGEM_LONGA_DEMAIS') })
+    const tela = montar(PROFESSOR_ROUTES.novaConversa)
+    await colar()
+    expect((await screen.findByRole('alert')).textContent).toBe(FRASE)
+    expect(tela.history.at(-1)).toBe(PROFESSOR_ROUTES.conversa)
+    expect(((await caixa()) as HTMLTextAreaElement).value).toBe(LONGO)
+    expect(screen.queryByText(LONGO, { selector: 'p, div' })).toBeNull()
+  })
+
+  it('o texto volta uma vez só: apagado por ela, a caixa continua vazia', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { mensagens: erro(422, 'MENSAGEM_LONGA_DEMAIS') })
+    montar()
+    await colar()
+    expect((await screen.findByRole('alert')).textContent).toBe(FRASE)
+    const usuario = userEvent.setup()
+    await usuario.clear(await caixa())
+    expect(((await caixa()) as HTMLTextAreaElement).value).toBe('')
+  })
+
+  it('outra falha não devolve o texto à caixa, e o pedido continua na conversa', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { conversa: conversaCom(CONVERSA_COM_PERGUNTA), mensagens: erro(503, 'IA_INDISPONIVEL') })
+    montar()
+    await screen.findByText(PEDIDO_DELA)
+    await colar()
+    expect((await screen.findByRole('alert')).textContent).not.toBe(FRASE)
+    expect(((await caixa()) as HTMLTextAreaElement).value).toBe('')
+    expect(within(conversa()).getByText(LONGO)).toBeTruthy()
+  })
+
+  it('o que ela escreveu enquanto o pedido estava no ar não é trocado pelo recusado', async () => {
+    const rede = fakeNetwork()
+    const presas = respostasPresas()
+    instalar(rede, { mensagens: presas.resposta })
+    montar()
+    await colar()
+    const usuario = userEvent.setup()
+    await usuario.type(await caixa(), 'outro texto')
+    await act(async () => presas.liberar[0]?.(erro(422, 'MENSAGEM_LONGA_DEMAIS')))
+    expect((await screen.findByRole('alert')).textContent).toBe(FRASE)
+    expect(((await caixa()) as HTMLTextAreaElement).value).toBe('outro texto')
+  })
+})
+
+describe('o pedido com o acento escrito à parte (F7; RF7)', () => {
+  const ESCRITO = 'monta uma atividade de equação química'.normalize('NFD')
+  const GRAVADO = ESCRITO.normalize('NFC')
+  // As falas com o pedido, em qualquer das duas formas: o indicador de quem está preparando também é uma fala.
+  const falasDela = () => [...conversa().querySelectorAll('article')].map((fala) => fala.textContent.replace(/^Você: /u, '')).filter((texto) => texto.normalize('NFC') === GRAVADO)
+
+  it.each([
+    ['com a execução no ar', undefined],
+    ['com a execução que falhou', { status: 200, corpo: { id: id(950), tarefa: 'propor_ferramenta', estado: 'falhou', resultado: null, erro: 'IA_INDISPONIVEL' } }],
+  ] as const)('%s, a conversa lida em NFC mostra o pedido uma vez só', async (_quando, execucao) => {
+    const rede = fakeNetwork()
+    instalar(rede, { mensagens: aceito(B), conversa: (conversaId) => conversaCom([dela(1, GRAVADO)], conversaId), ...(execucao === undefined ? {} : { execucao }) })
+    montar(PROFESSOR_ROUTES.novaConversa)
+    const usuario = userEvent.setup()
+    await usuario.click(await caixa())
+    await usuario.paste(ESCRITO)
+    await usuario.click(screen.getByRole('button', { name: 'Enviar' }))
+    if (execucao !== undefined) await screen.findByRole('button', { name: 'Tentar de novo' })
+    await waitFor(() => expect(falasDela()).toEqual([GRAVADO]))
+  })
+})

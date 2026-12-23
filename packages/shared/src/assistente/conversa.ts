@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { idempotencyKeySchema } from '../time/idempotency-key.js'
-import { citacaoSchema, MAXIMO_DE_ITENS_NA_ATIVIDADE } from './conteudo.js'
+import { citacaoSchema, countCaracteres, MAXIMO_DE_ITENS_NA_ATIVIDADE } from './conteudo.js'
 
 /**
  * As conversas do professor com o Assistente de ensino (MVP, A2; D18): `POST /v1/assistente/mensagens` e, com várias
@@ -8,8 +8,40 @@ import { citacaoSchema, MAXIMO_DE_ITENS_NA_ATIVIDADE } from './conteudo.js'
  * nem célula da matriz que a entregue à coordenação. Escola, ano e dono da thread vêm da sessão.
  */
 
-/** O maior pedido que o professor escreve de uma vez. */
-export const TAMANHO_MAXIMO_DO_PEDIDO = 2000
+/**
+ * O maior pedido que o professor manda ao Assistente de uma vez, contado por `countCaracteresDoPedido` (F7; RF7): o mesmo número
+ * na caixa, na rota e na tarefa de IA, que o aplica à mensagem e a cada turno anterior. Acima dele o envio é
+ * `MENSAGEM_LONGA_DEMAIS`: nada é gravado nem chega ao modelo.
+ */
+export const TAMANHO_MAXIMO_DO_PEDIDO = 600
+/** O teto da mensagem do professor **na leitura**, em unidades do JavaScript: a gravada antes do limite de 600 continua abrindo. */
+const TAMANHO_MAXIMO_DA_MENSAGEM_GUARDADA = 2000
+
+/**
+ * Acima disto, em unidades UTF-16, o texto não é normalizado: a forma NFC custa o quadrado do tamanho quando as marcas vêm
+ * fora de ordem, e o corpo da requisição é de quem pede (regra 80, item 3). Não recusa pedido legítimo: um ponto de código
+ * em NFC vem de poucas unidades decompostas, e os 600 cabem com folga.
+ */
+const UNIDADES_MAXIMAS_A_NORMALIZAR = 4_800
+
+/** O texto do pedido na forma em que o servidor o conta e grava, NFC. O que passa do teto bruto volta como veio. */
+export function normalizeTextoDoPedido(texto: string): string {
+  return texto.length > UNIDADES_MAXIMAS_A_NORMALIZAR ? texto : texto.normalize('NFC')
+}
+
+/**
+ * Quantos caracteres o pedido ao Assistente tem: pontos de código **depois da forma NFC**. O emoji conta 1, e o acento
+ * escrito à parte conta junto com a letra, como o que o professor vê. É outra conta, e não a `countCaracteres` do texto do
+ * aluno, que não normaliza. Acima do teto bruto a conta é a do texto como veio, que já passa de 600.
+ */
+export function countCaracteresDoPedido(texto: string): number {
+  return countCaracteres(normalizeTextoDoPedido(texto))
+}
+
+/** O começo do texto que cabe em `maximo` caracteres (`countCaracteresDoPedido`), na forma NFC: o emoji não é partido ao meio. */
+export function cortarEmCaracteres(texto: string, maximo: number): string {
+  return Array.from(texto.normalize('NFC')).slice(0, maximo).join('')
+}
 export const TAMANHO_MAXIMO_DO_TEMA = 300
 /** @deprecated O nome antigo de `MAXIMO_DE_ITENS_NA_ATIVIDADE`, de antes de a atividade ter discursivas: os leitores que já o usam seguem; o código novo usa o outro. */
 export const MAXIMO_DE_QUESTOES_POR_ATIVIDADE = MAXIMO_DE_ITENS_NA_ATIVIDADE
@@ -78,12 +110,15 @@ export type RespostaAProposta = (typeof RESPOSTAS_A_PROPOSTA)[number]
  * `conversaId` continua uma conversa do professor, do ano em curso; sem ele, o pedido abre uma conversa nova, com o título
  * de `tituloDaConversa` (F7; RF1).
  *
+ * O contrato **não recusa por tamanho**: quem recusa é o serviço, com `MENSAGEM_LONGA_DEMAIS` e não `ENTRADA_INVALIDA`
+ * (`TAMANHO_MAXIMO_DO_PEDIDO`; RF7), e o tamanho do corpo da requisição já tem o seu limite. O texto segue na forma NFC (`normalizeTextoDoPedido`).
+ *
  * `resposta: 'so_conversar'` é opcional, e vai quando o professor escolheu "só conversar" na proposta de ferramenta: o
  * `texto` é a fala dele como a tela a mostra, e a resposta do Assistente é sempre texto, sobre o último pedido dele. Sem
  * a marca, nada muda.
  */
 export const mensagemAoAssistenteRequestSchema = z.strictObject({
-  texto: z.string().trim().min(1).max(TAMANHO_MAXIMO_DO_PEDIDO),
+  texto: z.string().trim().overwrite(normalizeTextoDoPedido).min(1),
   turmaId: z.uuid(),
   disciplinaId: z.uuid(),
   chaveEnvio: idempotencyKeySchema,
@@ -150,7 +185,7 @@ export const conteudoDaMensagemDoAgenteSchema = z.discriminatedUnion('tipo', [te
 export type ConteudoDaMensagemDoAgente = z.infer<typeof conteudoDaMensagemDoAgenteSchema>
 
 /** O que se guarda em `mensagem_agente.conteudo` quando quem fala é o professor: só o texto. A turma e a disciplina são colunas. */
-export const conteudoDaMensagemDoUsuarioSchema = z.strictObject({ tipo: z.literal('texto'), texto: z.string().min(1).max(TAMANHO_MAXIMO_DO_PEDIDO) })
+export const conteudoDaMensagemDoUsuarioSchema = z.strictObject({ tipo: z.literal('texto'), texto: z.string().min(1).max(TAMANHO_MAXIMO_DA_MENSAGEM_GUARDADA) })
 export type ConteudoDaMensagemDoUsuario = z.infer<typeof conteudoDaMensagemDoUsuarioSchema>
 
 const camposDaMensagem = { id: z.uuid(), criadaEm: z.iso.datetime() }

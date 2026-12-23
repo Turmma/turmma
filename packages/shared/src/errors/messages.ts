@@ -60,6 +60,7 @@ export const MENSAGENS_DE_ERRO: Readonly<Record<ErrorCode, string>> = {
   DISCURSIVAS_PENDENTES: 'Ainda há respostas discursivas sem correção. Corrija todas antes de aprovar o lote.',
   JULGAMENTO_DE_TEXTO_DE_ALUNO: 'Eu não corrijo nem avalio texto de aluno, não sugiro nota, conceito nem pontuação e não escrevo devolutiva: essa correção é sua. Tire do enunciado o texto ou o pedido de avaliação e tente de novo.',
   CONVERSA_DE_ANO_ENCERRADO: 'Esta conversa é de um ano letivo que já acabou. Para continuar, comece uma nova.',
+  MENSAGEM_LONGA_DEMAIS: 'O pedido passou de 600 caracteres. O Assistente trabalha com o material da escola, e texto novo entra pela coordenação. Resuma o pedido ou use o formulário da ferramenta; rubrica de enunciado próprio se faz no cartão Rubrica.',
 }
 
 /**

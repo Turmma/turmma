@@ -100,14 +100,14 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
   - [x] 8.5 `docs/arquitetura.md`: a pasta `conformidade/`
   - [x] 8.6 Testes: a resposta de cada amostra, por id, antes e depois; a guarda na pasta nova
 
-- [ ] **7.0 — A mensagem com mais de 600 caracteres é recusada antes do modelo**
-  - [ ] 7.1 `contarCaracteres` (NFC, pontos de código) em `shared`, usada na tela e no servidor
-  - [ ] 7.2 `MENSAGEM_LONGA_DEMAIS` (422, só o código) antes do agendador, com a frase do RF7 em `messages.ts`
-  - [ ] 7.3 `assistente_mensagem_longa_recusada_total`, rótulo só da escola
-  - [ ] 7.4 600 por `contarCaracteres` na mensagem e no turno do `assistenteInputSchema`, com o pior valor declarado ao gerador do teto; o turno antigo maior entra cortado, e o do professor continua valendo como colado
-  - [ ] 7.5 Os tetos de tokens e de custo, recalculados
-  - [ ] 7.6 A caixa: contador a partir de 500, a frase em `role="alert"`, sem enviar nem limpar
-  - [ ] 7.7 Testes: 600 e 601 nas duas pontas, o sigilo, os tetos, a caixa
+- [x] **7.0 — A mensagem com mais de 600 caracteres é recusada antes do modelo**
+  - [x] 7.1 `countCaracteresDoPedido` (NFC, pontos de código) em `shared`, usada na tela e no servidor
+  - [x] 7.2 `MENSAGEM_LONGA_DEMAIS` (422, só o código) antes do agendador, com a frase do RF7 em `messages.ts`
+  - [x] 7.3 `assistente_mensagem_longa_recusada_total`, rótulo só da escola
+  - [x] 7.4 600 por `countCaracteresDoPedido` na mensagem e no turno do `assistenteInputSchema`, com o pior valor declarado ao gerador do teto; o turno antigo maior entra cortado, e o do professor continua valendo como colado
+  - [x] 7.5 Os tetos de tokens e de custo, recalculados
+  - [x] 7.6 A caixa: contador a partir de 500, a frase em `role="alert"`, sem enviar nem limpar
+  - [x] 7.7 Testes: 600 e 601 nas duas pontas, o sigilo, os tetos, a caixa
 
 - [ ] **9.0 — Texto colado na conversa é respondido sem modelo**
   - [ ] 9.1 O detector da §6: o que `trazTextoColado` pega hoje, mais o trecho de 10 palavras por aspas, separador (dos dois lados) e linha

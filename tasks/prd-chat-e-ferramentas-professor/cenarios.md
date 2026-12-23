@@ -57,7 +57,7 @@
 | RF6 | A M1 cria o índice da lista e o `thread_agente_escola_id_idx` `(escola_id, id)`, das faixas da troca de nome | integração da migration (1.0) | tirar um dos índices |
 | RF6 | O título vai no arquivo `completa` com a data da última mensagem e a da exclusão; a `CLASSIFICACAO_DAS_TABELAS` é por tabela e não muda | contrato (1.0) | tirar a coluna da leitura |
 | RF7 | 601 caracteres: `MENSAGEM_LONGA_DEMAIS`, nenhuma `execucao_agente`, nenhuma `mensagem_agente`, nenhuma chamada ao falso, o contador sobe; o corpo do 422 leva só o código; o texto não aparece em log nem métrica; 600 segue | integração (7.0) | `>` no lugar de `>=`; conferir depois do agendador |
-| RF7 | `contarCaracteres`: 600 com acento decomposto e com emoji passam; a tela e o servidor usam a mesma função | unidade (7.0) | contar `length` |
+| RF7 | `countCaracteresDoPedido`: 600 com acento decomposto e com emoji passam; a tela e o servidor usam a mesma função | unidade (7.0) | contar `length` |
 | RF7 | Na tela, 601 caracteres mostram a frase em `role="alert"`, não enviam e mantêm o texto; o 422 forçado mostra a mesma frase | e2e e unidade (7.0) | limpar a caixa na recusa |
 | RF7 | Turno anterior de mais de 600 (gravado antes da 7.0) entra cortado em 600: o do Assistente vai ao pedido; o do professor segue texto colado, não vai e fecha a saída; `assistenteInputSchema` recusa 601 na mensagem e no turno | integração e unidade (7.0) | tirar o turno longo da entrada; teto 2000 |
 | RF7 | Os tetos de tokens e de custo de `propor_ferramenta` cabem no pior caso de 600 | unidade (7.0) | os tetos de hoje (folga acima do que o teste aceita) |
@@ -138,7 +138,7 @@ levar `/conversa` sem id a Início com o cartão aberto.
 | Conversa | artefato de turma sem vínculo | título e tipo, sem link, com "Você não acompanha mais esta turma." |
 | Conversa | linha do que o cartão gerou (14.0) | título, ferramenta, "Feito pela IA: revise antes de usar com a turma." e "Abrir em Criados". O aviso é o mesmo em todo estado do artefato, que a linha não conhece, e não diz "rascunho", palavra que já marca o PDF da versão adaptada à espera de aprovação (15.0; Joaquim, 23/12/2026). Não conta como fala: o pedido que falhou não reaparece depois dela, e ela não puxa a rolagem. Com o cartão aberto, a linha do que ele gerou fica **depois dele**, também nos campos de volta, e o cartão não sai do lugar quando ela chega; fechado o cartão, ela vai para o lugar dela |
 | Caixa de pedido | a partir de 500 | contador visível; a região viva (`polite`) anuncia só em 500, 550 e 600 |
-| Caixa de pedido | acima de 600 | a frase do RF7, de `MENSAGEM_LONGA_DEMAIS` em `messages.ts`: "O pedido passou de 600 caracteres. O Assistente trabalha com o material da escola, e texto novo entra pela coordenação. Resuma o pedido ou use o formulário da ferramenta; rubrica de enunciado próprio se faz no cartão Rubrica." |
+| Caixa de pedido | acima de 600 | a frase do RF7, de `MENSAGEM_LONGA_DEMAIS` em `messages.ts`: "O pedido passou de 600 caracteres. O Assistente trabalha com o material da escola, e texto novo entra pela coordenação. Resuma o pedido ou use o formulário da ferramenta; rubrica de enunciado próprio se faz no cartão Rubrica." Nada sai nem se limpa, e o campo para de crescer em 112 px (e não em 192), para o Início não rolar a 1366 × 768 |
 | Todas | recomeço | a segunda pessoa na mesma aba não vê a lista, o pedido no ar, o cartão nem a geração da primeira, com a resposta atrasada segurada (`e2e/aluno-atividade.spec.ts`, `entregaDoPrimeiro`); trocar de escola troca a lista |
 
 ## 4. Volta do código
@@ -212,7 +212,11 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
 - **As tarefas que saíram de outras:** a 12.0 (lista e leitura) da 2.0; a 13.0 (expurgo) da 3.0; a 14.0 (a geração e o artefato na conversa)
   e a 10.0 (renomear, apagar, ano encerrado) da 5.0; a 11.0 (o modelo soma, a conferência da saída e a medida) da 9.0.
 - **600 numa unidade só (7.0):** o `.max` do zod conta UTF-16, e 600 emojis passariam no servidor e falhariam na tarefa. O
-  `assistenteInputSchema` confere por `contarCaracteres` e declara o pior valor ao gerador de `teto-de-entrada.ts`.
+  `assistenteInputSchema` confere por `countCaracteresDoPedido` e declara o pior valor ao gerador de `teto-de-entrada.ts`.
+- **O pedido é gravado em NFC (7.0):** a leitura aceita até 2.000 unidades, e um texto de 600 caracteres contados em NFC, gravado
+  decomposto, podia passar disso, e a conversa não abria mais. Acima de 4.800 unidades UTF-16 o texto não é normalizado (a forma
+  NFC custa o quadrado do tamanho com marcas fora de ordem, regra 80, item 3): segue como veio e é `MENSAGEM_LONGA_DEMAIS`. A
+  tela compara o pedido no ar com a mensagem gravada na mesma forma, para ele não aparecer duas vezes.
 - **Acima de 2.000 também é `MENSAGEM_LONGA_DEMAIS` (7.0):** o contrato do pedido não recusa por tamanho, o corpo da requisição já tem
   limite, e o esquema de leitura segue aceitando a mensagem antiga de até 2.000. O `maxLength` da caixa sai, porque cortaria a
   colagem sem avisar.

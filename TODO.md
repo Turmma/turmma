@@ -6413,3 +6413,36 @@ Recomendações dos revisores da 10.0 (`tasks/prd-chat-e-ferramentas-professor/1
 - [ ] (`revisor-geral`, 2ª, 23/12/2026) **O comentário de `tools/ci/scripts.test.ts` (caso da guarda de segredo) diz que um `GIT_DIR` a mais "passaria em
       todo caso de fixture":** para um `GIT_DIR` posto dentro de `argumentosGitleaks` não procede (lido no código, não executado). Limitar a frase ao corte do
       histórico. (dono: quem próximo mudar o arquivo)
+
+## Da chat-e-ferramentas-professor, tarefa 7.0, fora dela
+
+Recomendações dos revisores da 7.0 (`tasks/prd-chat-e-ferramentas-professor/7_task.md`, 1ª e 2ª rodadas) que não entraram na tarefa.
+
+- [ ] (`conformidade-reviewer`, 1ª e 2ª, 23/12/2026) **Acima de 600, os atalhos "Atividade" e "Plano de aula" do Início seguem ligados** e levam os primeiros
+      300 caracteres como tema. Sugerido: abrir o cartão com o tema em branco (`ferramentas.ts`); o `9_task.md` não fala do atalho. (dono: tarefa 9.0)
+- [ ] (`conformidade-reviewer`, 1ª e 2ª, 23/12/2026) **Caso em `d55.test.ts`:** turno antigo "monta uma rubrica…" cortado em 600 continua fora do modelo.
+      (dono: tarefa 9.0)
+- [ ] (`llm-integrator`, 1ª e 2ª, 23/12/2026) **O corte em 600 pega também a resposta nova do Assistente:** marcar o corte ou dar teto maior ao turno dele muda
+      a spec, que pede 600 por turno. (dono: a validação da spec e a avaliação da D37)
+- [ ] (`llm-integrator`, 1ª e 2ª, 23/12/2026) **A D55 lê o turno já cortado:** um pedido de julgamento no fim de um turno antigo deixa de ser visto.
+      (dono: tarefa 9.0)
+- [ ] (`llm-integrator` e `infra-guardian`, 1ª e 2ª, 23/12/2026) **Execução com 601 a 2.000 caracteres pendente no deploy falha:** o procedimento de deploy deve
+      pedir a fila `propor_ferramenta` em 0 (`docs/runbook.md`). (dono: tarefa 9.0)
+- [ ] (`infra-guardian`, 1ª e 2ª, 23/12/2026) **O corpo sem `Content-Length` escapa do limite de 100 KB em toda rota** (`apps/api/src/configure-app.ts`);
+      é anterior à 7.0. (dono: trabalho próprio, pelo Implementador)
+- [ ] (`revisor-geral`, `frontend-reviewer` e `test-engineer`, 23/12/2026) **O texto recusado volta de novo quando a caixa é montada outra vez:** guardar junto do
+      ciclo a marca de "já devolvi", com caso de remontagem. (dono: Implementador, em `/corrigir`)
+- [ ] (`revisor-geral` e `test-engineer`, 1ª, 23/12/2026) **Depois de um 422, passar de 600 mostra a mesma frase em dois `role="alert"`.** (dono: Implementador,
+      em `/corrigir`)
+- [ ] (`test-engineer`, 1ª, 23/12/2026) **Se ela escreveu outra coisa com o pedido no ar, o recusado não volta nem fica na conversa:** falta decidir e registrar
+      (o RF7 diz que o texto fica na caixa; hoje vale o texto mais novo, e há caso que o prova). (dono: Joaquim)
+- [ ] (`frontend-reviewer`, 1ª e 2ª, 23/12/2026) **No celular, acima de 600, a barra presa toma quase a tela e cobre as mensagens** (`Conversa.tsx`,
+      `PromptInput.tsx`); muda o desenho no celular. (dono: tarefa 9.0)
+- [ ] (`frontend-reviewer`, 2ª, 23/12/2026) **Colagem grande aparece como "48001 de 600 caracteres",** sem separador de milhar (regra 50, item 12).
+      (dono: Implementador, em `/corrigir`)
+- [ ] (`test-engineer`, 1ª, 23/12/2026) **A suíte de IA em paralelo cruza jobs no banco de teste:** isolar por bancada na `fila-de-ia.fixture.ts`.
+      (dono: retro da chat-e-ferramentas-professor)
+- [ ] (`test-engineer`, 2ª, 23/12/2026) **O caso com turma e conversa de outra escola confere só o corpo;** falta o status 422 (`assistente.int.test.ts`).
+      (dono: tarefa 9.0)
+- [ ] (`privacy-guardian`, 2ª, 23/12/2026) **A troca de nome da eliminação não casa NFC com NFD** (`troca-de-nome.ts`, `padraoDoNome`): nome cadastrado com o
+      acento à parte não é achado na conversa. É direito do titular e anterior à 7.0; pede um caso para cada forma. (dono: Implementador, em `/corrigir`)
