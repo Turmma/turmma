@@ -6303,3 +6303,15 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (`privacy-guardian` e `tenancy-guardian`, 1ª; `revisor-geral` e `test-engineer`, 2ª, 23/12/2026) **Um `Seq Scan` visto uma vez no plano de
       `mensagem_agente_apagada`,** em `o lote de cada alvo escolhe as linhas por índice…`, segue sem causa achada: não se reproduziu em 6 rodadas isoladas e 2 do
       arquivo inteiro. A mensagem do caso diz a tabela e as linhas estimadas de cada nó, para investigar se voltar. (dono: Implementador, em `/corrigir`)
+
+## Da correção 2026-12-23-gitleaks-historico-acima-do-prazo, fora dela
+
+- [ ] (`test-engineer` e `infra-guardian`, 1ª, 23/12/2026) **A guarda `segredo` cresce com o repositório e não avisa quando fica lenta:** 54,6 s na
+      esteira (run 51228544336), com o job `verificar` em uns 7 min de um teto de 15. A árvore versionada (119 a 121 MB) parece pesar mais que o número de
+      commits. Acompanhar o tamanho dela e a duração da etapa. Há folga hoje. (dono: Implementador, em `/corrigir`, quando o job passar de 10 min)
+- [ ] (`revisor-geral`, 1ª, 23/12/2026) **`npm run ci:verificar` rodado à mão num andar pode sair verde com "0 commits scanned":** `etapaSegredos`
+      (`tools/ci/etapas-de-guarda.ts`) não passa o gitdir da árvore de trabalho. Lido no código, não executado. A esteira (clone inteiro) e o portão local
+      (`tools/ci/etapas-do-segredo.ts`) não são afetados. (dono: Implementador, em `/corrigir`)
+- [ ] (`revisor-geral`, 2ª, 23/12/2026) **O comentário de `tools/ci/scripts.test.ts` (caso da guarda de segredo) diz que um `GIT_DIR` a mais "passaria em
+      todo caso de fixture":** para um `GIT_DIR` posto dentro de `argumentosGitleaks` não procede (lido no código, não executado). Limitar a frase ao corte do
+      histórico. (dono: quem próximo mudar o arquivo)
