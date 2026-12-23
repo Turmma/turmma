@@ -19,7 +19,7 @@ import { usuario } from './usuario.js'
  *   mensagens (regra 20, item 15).
  * - `unique (escola_id, ano_letivo_id, id)` é o alvo da mensagem, que carrega o ano da thread.
  * - **É a conversa** (F7, 1.0): `titulo` (1 a 80), `atualizada_em` (a data da última mensagem) e `apagada_em` (exclusão
- *   lógica). A conversa em uso é a mais recente não apagada.
+ *   lógica). A lista começa pela atualizada por último.
  * - Índice da lista `(escola_id, usuario_id, atualizada_em desc, id desc)`, só das conversas do Assistente não apagadas, e
  *   `(escola_id, id)`, por onde a troca de nome percorre os títulos em faixas.
  */

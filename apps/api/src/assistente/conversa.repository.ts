@@ -45,9 +45,8 @@ export interface ConversaResumida {
 /**
  * A conversa do professor com o Assistente de ensino (MVP, A2): as threads dele e as mensagens delas.
  *
- * Ele tem várias (F7, 2.0). **A conversa em uso** é a thread mais recente não apagada dele no ano em curso
- * (`atualizada_em desc, id desc`): é a que `GET /v1/assistente/conversa` mostra. A lista, a leitura por id, renomear e apagar
- * alcançam as de **qualquer ano**, também sem ano em curso (F7; RF4): filtram por escola e dono, e não pelo ano.
+ * Ele tem várias (F7, 2.0). A lista, a leitura por id, renomear e apagar alcançam as de **qualquer ano**, também sem ano em
+ * curso (F7; RF4): filtram por escola e dono, e não pelo ano.
  *
  * **Só o dono lê** (regra 70, item 8). Escola e dono vêm da sessão (regra 10, item 3), e o id de conversa que chega de
  * fora só vale com o `usuario_id` do contexto: a conversa de outra pessoa, mesmo da mesma escola, não é achada por id
@@ -107,22 +106,6 @@ export class ConversaRepository {
     return linha
   }
 
-  /** A consulta da conversa em uso: a thread mais recente não apagada do professor do contexto com o Assistente, neste ano. */
-  #emUso() {
-    return this.banco
-      .select({ id: threadAgente.id })
-      .from(threadAgente)
-      .where(and(this.#daDona(), eq(threadAgente.anoLetivoId, requireAnoEmCurso())))
-      .orderBy(desc(threadAgente.atualizadaEm), desc(threadAgente.id))
-      .limit(1)
-  }
-
-  /** O id da conversa em uso, se há uma. */
-  async conversaEmUso(): Promise<string | undefined> {
-    const [linha] = await this.#emUso()
-    return linha?.id
-  }
-
   /**
    * A conversa deste id, **de qualquer ano**, se é do professor do contexto com o Assistente e não foi apagada: quem chama
    * confere o ano depois, para a conversa alheia de outro ano responder como a que não existe. Com `trava`, a linha fica
@@ -177,7 +160,7 @@ export class ConversaRepository {
   /**
    * Gravar em conversa que não é do professor do contexto, neste ano, é `NAO_ENCONTRADO`: o id pode ter vindo do cliente.
    * De propósito **não** confere `apagada_em`, e por isso não usa `#daDona()`: quem recusa a apagada é a releitura travada
-   * (`propria`) de quem chama, no envio e na conclusão da resposta.
+   * (`propria`) de quem chama: no envio, na conclusão da resposta e na do cartão (`anotarNaConversa`).
    */
   async #exigirDono(threadId: string): Promise<void> {
     const { escolaId, anoLetivoId, usuarioId } = this.#dono()

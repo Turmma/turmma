@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { buildTime, gerarRubricaRequestSchema, MENSAGENS_DE_ERRO, type ChaveDeFuncao } from '@educa/shared'
+import { FERRAMENTAS, buildTime, gerarRubricaRequestSchema, MENSAGENS_DE_ERRO, type ChaveDeFuncao } from '@educa/shared'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Router } from 'wouter'
@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import { setupScreen, fakeNetwork, renderScreen, type FakeNetwork, type FakeResponse } from '../../../__fixtures__/render-screen'
 import { LIMIAR_DA_DEMORA_MS } from '../../../api/ciclo-de-execucao'
 import { PROFESSOR_ROUTES } from '../../../paths'
-import { CICLO_DA_FERRAMENTA } from '../assistente/memoria-do-professor'
+import { geracaoDaFerramenta } from '../assistente/memoria-do-professor'
 import { TEXTO_DA_SUSPENSAO } from '../comum/avisos'
 import { CartaoDeFerramenta } from './CartaoDeFerramenta'
 import type { IniciaisDaFerramenta } from './ferramentas'
@@ -74,7 +74,7 @@ const formulario = () => screen.findByRole('form', { name: 'Rubrica' })
 const ENUNCIADO = 'Explique o que é o reagente limitante.'
 
 beforeEach(() => {
-  for (const lugar of Object.values(CICLO_DA_FERRAMENTA)) lugar.guardar(undefined)
+  for (const ferramenta of FERRAMENTAS) geracaoDaFerramenta(ferramenta).guardar(undefined)
 })
 
 afterEach(() => {

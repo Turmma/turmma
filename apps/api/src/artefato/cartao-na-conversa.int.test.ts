@@ -1,5 +1,5 @@
 import { JobOutbox, JobOutboxRepository, TrocaDeNome } from '@educa/core'
-import { ErrorCode, TIPO_EXECUTAR_IA, mensagensDaConversaResponseSchema, conversaDoAssistenteResponseSchema, type MensagemDaConversa } from '@educa/shared'
+import { ErrorCode, TIPO_EXECUTAR_IA, mensagensDaConversaResponseSchema, type MensagemDaConversa } from '@educa/shared'
 import { randomUUID } from 'node:crypto'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
@@ -234,7 +234,7 @@ describe('o que o cartão gera na conversa', () => {
   })
 
   describe('leitura', () => {
-    it('as duas leituras devolvem artefatoId, ferramenta e o título gravado na mensagem, mesmo com o artefato renomeado depois', async () => {
+    it('a leitura devolve artefatoId, ferramenta e o título gravado na mensagem, mesmo com o artefato renomeado depois', async () => {
       const c = await montarEscolaComAssistente(api, bancada)
       const conversaId = await conversaVazia(c)
       const { artefatoId, execucaoId } = await gerar(c, ATIVIDADE, parametros(c, { conversaId }))
@@ -242,11 +242,9 @@ describe('o que o cartão gera na conversa', () => {
       expect((await chamar(api.url, 'PATCH', `/v1/artefatos/${artefatoId}`, await c.professora.tokenNovo(), { titulo: 'Outro nome' })).status).toBe(200)
       const esperada = { id: expect.any(String) as string, criadaEm: expect.any(String) as string, autor: 'agente', tipo: 'artefato_gerado', artefatoId, ferramenta: 'atividade_objetiva', titulo }
       expect(await ler(c, conversaId)).toStrictEqual([esperada])
-      const emUso = await chamar(api.url, 'GET', '/v1/assistente/conversa', await c.professora.tokenNovo())
-      expect(conversaDoAssistenteResponseSchema.parse(emUso.corpo).mensagens).toStrictEqual([esperada])
     })
 
-    it('o título que a troca de nome alonga para além de 160 letras continua abrindo nas duas leituras', async () => {
+    it('o título que a troca de nome alonga para além de 160 letras continua abrindo na leitura', async () => {
       const c = await montarEscolaComAssistente(api, bancada)
       const conversaId = await conversaVazia(c)
       // "Ana Souza" é mais curto que "[nome removido]": o título de 158 passa a 164.
@@ -257,9 +255,6 @@ describe('o que o cartão gera na conversa', () => {
       const trocada = { tipo: 'artefato_gerado', artefatoId, titulo: `Atividade — ${tema.replace('Ana Souza', '[nome removido]')}` }
       expect(trocada.titulo).toHaveLength(164)
       expect(await ler(c, conversaId)).toMatchObject([trocada])
-      const emUso = await chamar(api.url, 'GET', '/v1/assistente/conversa', await c.professora.tokenNovo())
-      expect(emUso.status, emUso.corpo.erro?.codigo).toBe(200)
-      expect(conversaDoAssistenteResponseSchema.parse(emUso.corpo).mensagens).toMatchObject([trocada])
     })
 
     it('com o vínculo de uma turma encerrado e o de outra aberto, o artefato da primeira vem sem id e o da segunda abre', async () => {
@@ -270,7 +265,8 @@ describe('o que o cartão gera na conversa', () => {
       const daSegunda = await gerar(c, ATIVIDADE, parametros(c, { conversaId, turmaId: c.outraTurma }))
       expect((await artefatosLidos(c, conversaId)).map((mensagem) => mensagem.artefatoId)).toEqual([daPrimeira.artefatoId, daSegunda.artefatoId])
       // O alcance de vários de uma vez é o dos ids pedidos, e não tudo o que ela alcança.
-      // Nem o de uma colega, numa disciplina que não é dela, nem o de outra escola.
+      // Nem o de uma colega, numa disciplina que não é dela, nem o de outra escola. O da escola B já cairia por ano e
+      // vínculo: sozinho, ele não prova a cláusula de escola.
       const daColega = await gerar(c, RUBRICA, daRubrica(c, { disciplinaId: c.fisica }), c.deFisica)
       const daEscolaB = await gerar(b, RUBRICA, daRubrica(b))
       expect([daColega.execucao.estado, daEscolaB.execucao.estado]).toEqual(['concluida', 'concluida'])
@@ -457,6 +453,21 @@ describe('o que o cartão gera na conversa', () => {
       expect(await gerados(conversaId)).toEqual([])
       expect(await execucaoTerminada(api, a.professora, execucaoId)).toMatchObject({ estado: 'concluida', erro: null })
       expect(await artefatoDa(execucaoId)).toHaveLength(1)
+    })
+
+    it('a conversa já expurgada quando o cartão conclui: o artefato é gravado, sem erro e sem linha em conversa', async () => {
+      const c = await montarEscolaComAssistente(api, bancada)
+      for (const [caminho, corpo] of [[ATIVIDADE, parametros(c)], [RUBRICA, daRubrica(c)]] as const) {
+        const conversaId = await conversaVazia(c)
+        const soltar = fila.segurar()
+        const execucaoId = await dispararExecucao(api, c.professora, caminho, { ...corpo, conversaId })
+        // O que o expurgo faz com a conversa apagada e vencida: a linha dela deixa de existir.
+        expect(await sql('delete from thread_agente where id = $1 returning id', [conversaId])).toHaveLength(1)
+        soltar()
+        expect(await execucaoTerminada(api, c.professora, execucaoId)).toMatchObject({ estado: 'concluida', erro: null })
+        expect(await artefatoDa(execucaoId)).toHaveLength(1)
+      }
+      expect(await geradosNaEscola(c)).toBe(0)
     })
 
     it('concluir × concluir: dois cartões da mesma conversa que concluem juntos deixam as duas linhas', async () => {

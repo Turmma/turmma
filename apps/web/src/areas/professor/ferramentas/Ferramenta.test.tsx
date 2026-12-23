@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { MENSAGENS_DE_ERRO, buildTime, type ChaveDeFuncao, type Ferramenta as NomeDeFerramenta } from '@educa/shared'
+import { FERRAMENTAS, MENSAGENS_DE_ERRO, buildTime, type ChaveDeFuncao, type Ferramenta as NomeDeFerramenta } from '@educa/shared'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
@@ -10,7 +10,7 @@ import { PROFESSOR_ROUTES } from '../../../paths'
 import Ferramenta from './Ferramenta'
 import { TEXTO_DA_SUSPENSAO } from '../comum/avisos'
 import { COMO_VAI_SAIR } from './ferramentas'
-import { CICLO_DA_FERRAMENTA } from '../assistente/memoria-do-professor'
+import { geracaoDaFerramenta } from '../assistente/memoria-do-professor'
 
 /**
  * O formulário de uma ferramenta, a página inteira (telas do professor, 8.0; RF11, RF21 e RF22): o motor de sempre e, ao
@@ -66,8 +66,12 @@ function montar(ferramenta: string) {
   return localizacao
 }
 
+/** Uma conversa com id e a que ainda não nasceu: os dois lugares de conversa que o caso da página ocupa. */
+const CONVERSAS_DA_ATIVIDADE = [id(971), '']
+
 beforeEach(() => {
-  for (const lugar of Object.values(CICLO_DA_FERRAMENTA)) lugar.guardar(undefined)
+  for (const ferramenta of FERRAMENTAS) geracaoDaFerramenta(ferramenta).guardar(undefined)
+  for (const conversa of CONVERSAS_DA_ATIVIDADE) geracaoDaFerramenta('atividade_objetiva', conversa).guardar(undefined)
 })
 
 afterEach(() => {
@@ -300,6 +304,35 @@ describe('os estados do formulário, com "Como vai sair" à vista', () => {
     expect(document.querySelector('[data-motor]')).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(linhasDe(comoVaiSair() as HTMLElement)).toEqual([...COMO_VAI_SAIR.adaptacao])
+  })
+})
+
+describe('a geração da página é dela (chat-e-ferramentas-professor, 14.0)', () => {
+  const EM_CURSO = {
+    etapa: 'esperando',
+    pedido: { ferramenta: 'atividade_objetiva', parametros: { turmaId: TURMA_A.id, disciplinaId: QUIMICA.id, tema: 'Estequiometria', quantidade: 10, discursivas: 0 } },
+    chaveEnvio: 'chave-da-conversa',
+    desde: Date.now(),
+    execucaoId: id(960),
+  } as const
+
+  it('com a mesma ferramenta gerando numa conversa e na que não nasceu, a página abre no formulário, gera sem `conversaId` e a das conversas não muda', async () => {
+    const rede = fakeNetwork()
+    instalar(rede)
+    for (const conversa of CONVERSAS_DA_ATIVIDADE) geracaoDaFerramenta('atividade_objetiva', conversa).guardar(EM_CURSO)
+    const corpos: Record<string, unknown>[] = []
+    const daRede = globalThis.fetch
+    vi.stubGlobal('fetch', (caminho: string, opcoes?: RequestInit) => {
+      if (caminho === '/v1/ferramentas/atividade_objetiva/gerar') corpos.push(JSON.parse(String(opcoes?.body)) as Record<string, unknown>)
+      return daRede(caminho, opcoes)
+    })
+    montar('atividade_objetiva')
+    const usuario = userEvent.setup()
+    await usuario.type(await screen.findByRole('textbox', { name: /Tema/ }), 'Reagente limitante')
+    await usuario.click(screen.getByRole('button', { name: 'Gerar atividade' }))
+    await waitFor(() => expect(corpos).toHaveLength(1))
+    expect(corpos[0]).not.toHaveProperty('conversaId')
+    for (const conversa of CONVERSAS_DA_ATIVIDADE) expect(geracaoDaFerramenta('atividade_objetiva', conversa).read()).toEqual(EM_CURSO)
   })
 })
 

@@ -6,7 +6,6 @@ import {
   renomearConversaRequestSchema,
   type ConversaDoAssistenteQuery,
   type MensagemAoAssistenteRequest,
-  type ConversaDoAssistenteResponse,
   type ConversasDoAssistenteQuery,
   type ConversasDoAssistenteResponse,
   type MensagemAceitaResponse,
@@ -18,7 +17,7 @@ import { Body, Controller, Delete, Get, Header, HttpCode, HttpStatus, Param, Pat
 import { AssistenteService } from './assistente.service.js'
 
 /**
- * `/v1/assistente` (MVP, A2; D18): a conversa do professor com o Assistente de ensino. As células são `próprio`, só do
+ * `/v1/assistente` (MVP, A2; D18): as conversas do professor com o Assistente de ensino. As células são `próprio`, só do
  * professor: a guarda responde a coordenação e ao aluno `NAO_ENCONTRADO`, como ao que não existe (regra 10, item 6), e
  * não existe rota que leia a conversa de outra pessoa (regra 70, item 8). O corpo e a consulta passam pelo contrato
  * estrito: `escolaId`, `usuarioId` ou qualquer campo a mais é `ENTRADA_INVALIDA`. A conversa sai com `no-store`.
@@ -26,13 +25,6 @@ import { AssistenteService } from './assistente.service.js'
 @Controller('v1/assistente')
 export class AssistenteController {
   constructor(private readonly assistente: AssistenteService) {}
-
-  @Get('conversa')
-  @RequirePermissao('assistente', 'ler_conversa')
-  @Header('Cache-Control', 'no-store')
-  conversa(@Query(new ZodValidationPipe(conversaDoAssistenteQuerySchema)) consulta: ConversaDoAssistenteQuery): Promise<ConversaDoAssistenteResponse> {
-    return this.assistente.conversa(consulta)
-  }
 
   @Get('conversas')
   @RequirePermissao('assistente', 'listar_conversas')

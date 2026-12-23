@@ -6196,9 +6196,9 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 
 ## Da chat-e-ferramentas-professor, tarefa 4.0
 
-- [ ] (chat-e-ferramentas-professor, 4.0, rodada 2, `tenancy-guardian`) **Em `apps/api/src/artefato/cartao-na-conversa.int.test.ts`, o artefato da escola B que a chamada direta de `alcancados` recusa já cairia por ano e vínculo:** ele não prova a cláusula `escolaId` sozinha, e o caso não o diz. Um comentário resolve. (dono: Implementador, quem mexer no arquivo)
-- [ ] (chat-e-ferramentas-professor, correção `2026-12-23-encontro-4`, rodada 1, `test-engineer`) **Falta o caso da conversa já expurgada antes de o cartão concluir**, em `apps/api/src/artefato/cartao-na-conversa.int.test.ts`: o artefato é gravado, sem erro e sem linha em conversa. Dono: a tarefa 14.0, que tira `GET /v1/assistente/conversa`, usada por esse arquivo.
-- [ ] (chat-e-ferramentas-professor, correção `2026-12-23-encontro-4`, rodada 2, `privacy-guardian`, `tenancy-guardian` e `infra-guardian`) **O comentário de `#exigirDono` (`apps/api/src/assistente/conversa.repository.ts`) diz que a releitura por `propria` acontece "no envio e na conclusão da resposta"**: falta a conclusão do cartão (`anotarNaConversa`). Dono: quem mexer no arquivo.
+- [x] *(feito na 14.0: o caso diz, num comentário, que ele não prova a cláusula de escola sozinha)* (chat-e-ferramentas-professor, 4.0, rodada 2, `tenancy-guardian`) **Em `apps/api/src/artefato/cartao-na-conversa.int.test.ts`, o artefato da escola B que a chamada direta de `alcancados` recusa já cairia por ano e vínculo:** ele não prova a cláusula `escolaId` sozinha, e o caso não o diz. Um comentário resolve. (dono: Implementador, quem mexer no arquivo)
+- [x] *(feito na 14.0: o caso está em `cartao-na-conversa.int.test.ts`, com a atividade e a rubrica)* (chat-e-ferramentas-professor, correção `2026-12-23-encontro-4`, rodada 1, `test-engineer`) **Falta o caso da conversa já expurgada antes de o cartão concluir**, em `apps/api/src/artefato/cartao-na-conversa.int.test.ts`: o artefato é gravado, sem erro e sem linha em conversa. Dono: a tarefa 14.0, que tira `GET /v1/assistente/conversa`, usada por esse arquivo.
+- [x] *(feito na 14.0: o comentário cita a conclusão do cartão)* (chat-e-ferramentas-professor, correção `2026-12-23-encontro-4`, rodada 2, `privacy-guardian`, `tenancy-guardian` e `infra-guardian`) **O comentário de `#exigirDono` (`apps/api/src/assistente/conversa.repository.ts`) diz que a releitura por `propria` acontece "no envio e na conclusão da resposta"**: falta a conclusão do cartão (`anotarNaConversa`). Dono: quem mexer no arquivo.
 - [ ] (chat-e-ferramentas-professor, correção `2026-12-23-encontro-4`, rodada 2, `revisor-geral`) **Em `apps/worker/test/expurgo-da-escola.int.test.ts`, o caso do artefato gerado diz "com a execução dele" (do cartão), mas cria uma execução `propor_ferramenta`**, e o artefato da fábrica é um plano de aula numa linha `atividade_objetiva`. Não muda o que o caso prova. Dono: quem mexer no arquivo.
 
 ## Da chat-e-ferramentas-professor, tarefa 2.0
@@ -6303,16 +6303,16 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] **Caixa desligada com o cartão aberto toma quase metade da tela no celular** (`frontend-reviewer`): já era assim.
 - [ ] **"Gerar atividade" abre meio coberto a 1366 × 768** (`frontend-reviewer` 2ª; para a 14.0, que mexe no cartão dentro da conversa):
   `Conversa.tsx`, o botão vai de 565 a 609 px e a barra começa em 590. A área rola e o Tab traz o botão à vista.
-- [ ] **`oCartaoAbreNoTopo` passa também se o cartão rolar além do topo** (`frontend-reviewer` 2ª; para a 14.0):
+- [x] *(feito na 14.0: o caso compara o valor absoluto)* **`oCartaoAbreNoTopo` passa também se o cartão rolar além do topo** (`frontend-reviewer` 2ª; para a 14.0):
   `e2e/professor-conversa.spec.ts`, comparar o valor absoluto, e não só `toBeLessThanOrEqual(8)`.
 - [ ] **A 360 px a casca corta textos** (`frontend-reviewer` 2ª): a barra de baixo mostra "FERRAMEN…" e o topo, "Colég…".
-- [ ] **Dois comentários dizem a mesma coisa em `Conversa.tsx`** (`revisor-geral` 2ª; para a 14.0): o de `chegouComPedido` e o do bloco
+- [x] *(feito na 14.0: o de `chegouComPedido` ficou só com o porquê de o cartão aberto ficar de fora)* **Dois comentários dizem a mesma coisa em `Conversa.tsx`** (`revisor-geral` 2ª; para a 14.0): o de `chegouComPedido` e o do bloco
   do foco; no primeiro, deixar só por que o cartão aberto fica de fora (`cartao === undefined`).
-- [ ] **`techspec.md` §9, "A conversa à vista é a do endereço", sem a exceção** (`revisor-geral` 2ª; para a 14.0): o "Tentar de novo"
+- [x] *(feito na 14.0: a frase da §9 diz que o envio não aceito repete como estava)* **`techspec.md` §9, "A conversa à vista é a do endereço", sem a exceção** (`revisor-geral` 2ª; para a 14.0): o "Tentar de novo"
   depois de a consulta da execução falhar repete a mesma `chaveEnvio` sem `conversaId` (`Conversa.tsx`, `retryDoPedido`).
-- [ ] **Limpeza do caso `/conversa/nova` não roda se uma asserção falhar antes** (`test-engineer` 2ª; para a 14.0): pôr `'nova'` em
+- [x] *(feito na 14.0: `CONVERSAS` tem `nova`)* **Limpeza do caso `/conversa/nova` não roda se uma asserção falhar antes** (`test-engineer` 2ª; para a 14.0): pôr `'nova'` em
   `CONVERSAS`, em `Conversa.test.tsx`, que o `beforeEach` limpa.
-- [ ] **Pedido repetido na tela depois do cartão** (`test-engineer` e `frontend-reviewer`, correção `2026-12-23-encontro-5`, 1ª; para a 14.0):
+- [x] *(feito na 14.0: a linha do artefato não conta como fala, e a conversa é lida de novo quando o cartão termina)* **Pedido repetido na tela depois do cartão** (`test-engineer` e `frontend-reviewer`, correção `2026-12-23-encontro-5`, 1ª; para a 14.0):
   `pendenteNaConversa` (`apps/web/src/areas/professor/assistente/conversa.ts`, `pedidoJaGravado`) só olha a última mensagem, e um pedido que
   falhou, seguido de `artefato_gerado`, apareceria duas vezes (leitura do código, não reproduzido; hoje não ocorre, porque a web não manda o
   `conversaId`). Caso de unidade: "o pedido aparece uma vez só". A conversa também precisa ser lida de novo quando o cartão termina de gerar,
@@ -6340,6 +6340,37 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (`privacy-guardian` e `tenancy-guardian`, 1ª; `revisor-geral` e `test-engineer`, 2ª, 23/12/2026) **Um `Seq Scan` visto uma vez no plano de
       `mensagem_agente_apagada`,** em `o lote de cada alvo escolhe as linhas por índice…`, segue sem causa achada: não se reproduziu em 6 rodadas isoladas e 2 do
       arquivo inteiro. A mensagem do caso diz a tabela e as linhas estimadas de cada nó, para investigar se voltar. (dono: Implementador, em `/corrigir`)
+
+## Da chat-e-ferramentas-professor, tarefa 14.0, fora dela
+
+- [ ] (`conformidade-reviewer`, 1ª, 23/12/2026) **O aviso "É um rascunho" da linha do artefato é fixo**, também depois de a atividade ser revisada e
+      aplicada, e "rascunho" já marca o PDF da versão adaptada que espera aprovação. O texto é o da spec (14.3; `cenarios.md` §3), e a linha não
+      conhece o estado do artefato: trocar é mudar a spec. (dono: Joaquim)
+- [ ] (`frontend-reviewer`, 1ª, 23/12/2026) **Não trocar de endereço quando o cartão de `/conversa` já mandou gerar e o `202` do pedido chega:** a tela vai
+      à conversa nascida e o cartão fica em `/conversa`, só alcançável por "Voltar ao pedido". Muda o que `docs/interface.md` 1.1 e a primeira linha de
+      "Divergências" do `14_task.md` declaram. (dono: Joaquim)
+- [ ] (`revisor-geral`, 1ª, 23/12/2026) **Gerar pelo cartão numa conversa apagada em outra aba mostra o erro genérico**, e o `cenarios.md` §3 não prevê o
+      gerar. (dono: tarefa 10.0, apagar e renomear pela tela)
+- [ ] (`test-engineer`, 1ª, 23/12/2026) **A proposta sem resposta seguida de uma linha de artefato perde os dois botões** (`propostaQuePergunta`,
+      `assistente/conversa.ts`, olha a última mensagem). Falta decidir o comportamento antes de escrever o caso. (dono: Implementador, em `/corrigir`)
+- [ ] (`test-engineer`, 1ª, 23/12/2026) **Revisores em paralelo na mesma fila de teste dão vermelho falso:** é do processo. (dono: retro da
+      chat-e-ferramentas-professor)
+- [ ] (`infra-guardian`, 1ª, 23/12/2026) **Uma professora sozinha pode ocupar as 4 vagas `ferramenta` da escola** gerando em várias conversas, agora que a
+      geração é de cada uma: acompanhar a espera da fila por escola no piloto. (dono: Joaquim)
+
+- [ ] (Implementador, 23/12/2026) **O que a professora digitou no cartão aberto em `/conversa` some quando o `202` do pedido chega:** o cartão passa à
+      conversa nascida, mas é remontado (`guardarNaConversa` o tira do lugar `nova` num desenho e a tela só troca de lugar no seguinte), e os campos voltam
+      vazios. Visto em teste (Rubrica); já era assim desde a 5.0. (dono: Implementador, em `/corrigir`)
+
+- [ ] (`frontend-reviewer`, 2ª, 23/12/2026) **O e2e prova que o cartão não se move quando a linha chega, mas não que ele está dentro da área visível
+      antes de concluir** (`comOGerando`, `e2e/professor-conversa.spec.ts`). (dono: Implementador, em `/corrigir`)
+- [ ] (`infra-guardian`, 2ª, 23/12/2026) **`anotarGeradoNoCartao` anexa de novo o mesmo `artefatoId` em `gerados` a cada volta à conversa** (inofensivo).
+      (dono: Implementador, quem mexer no cartão da conversa)
+- [ ] (`revisor-geral`, 2ª, 23/12/2026) **A linha pode aparecer acima do cartão por um instante,** se a conversa for lida antes de o cartão ler a
+      conclusão. Visto no código, não medido. (dono: Implementador, em `/corrigir`)
+- [ ] (`test-engineer`, 2ª, 23/12/2026) **Falta um caso que feche o cartão, abra outro e confira a ordem da linha.** (dono: Implementador, em `/corrigir`)
+- [ ] (`test-engineer`, 2ª, 23/12/2026) **`portao-local.ts` roda o portão inteiro com argumento desconhecido** (`--help`): é do processo. (dono: retro da
+      chat-e-ferramentas-professor)
 
 ## Da correção 2026-12-23-gitleaks-historico-acima-do-prazo, fora dela
 

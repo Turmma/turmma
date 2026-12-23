@@ -1,7 +1,9 @@
 import type { Ferramenta, MensagemAoAssistenteRequest, MensagemAceitaResponse, ExecucaoAceitaResponse } from '@educa/shared'
+import { useCallback } from 'react'
 import { adaptarArtefato } from '../artefatos/api/artefatos'
 import { sendMensagemAoAssistente } from './api/assistente'
 import { emCurso, type CicloDeExecucao } from '../../../api/ciclo-de-execucao'
+import { useExecutionLifecycle, type CicloNaTela } from '../../../api/execucoes'
 import { generateComFerramenta, generateRubrica } from '../ferramentas/api/ferramentas'
 import { createTabStore, type TabStore } from '../../../api/tab-store'
 import type { IniciaisDaFerramenta, PedidoDeFerramenta } from '../ferramentas/ferramentas'
@@ -9,7 +11,8 @@ import type { IniciaisDaFerramenta, PedidoDeFerramenta } from '../ferramentas/fe
 /**
  * O que as telas do Assistente lembram entre uma rota e outra (`api/tab-store.ts`): só em memória, e esvaziado com
  * a sessão. **A conversa não mora aqui**: ela é da API (`api/assistente.ts`). Aqui fica o que ainda não chegou lá — o
- * pedido que saiu e está sendo respondido — e o que é só da tela. O pedido e o cartão são **de uma conversa** cada um.
+ * pedido que saiu e está sendo respondido — e o que é só da tela. O pedido, o cartão e a geração dele são **de uma
+ * conversa** cada um.
  */
 
 /** A mensagem que a professora mandou ao Assistente, sem a `chaveEnvio`, que o ciclo sorteia. */
@@ -39,6 +42,8 @@ export const cicloDaConversa = lugaresPorConversa(createTabStore<PorConversa<Cic
 export interface CartaoAberto {
   readonly ferramenta: Ferramenta
   readonly iniciais: IniciaisDaFerramenta
+  /** Os artefatos que este cartão já gerou: a conversa desenha a linha deles depois dele. Cartão novo começa sem nenhum. */
+  readonly gerados?: readonly string[]
 }
 export const cartaoDaConversa = lugaresPorConversa(createTabStore<PorConversa<CartaoAberto>>())
 
@@ -56,7 +61,8 @@ export const FOCAR_A_CAIXA = createTabStore<true>()
 
 /**
  * O `202` diz em que conversa o pedido está: o ciclo fica nela, esperando a execução, ainda que a professora já tenha saído
- * ou mandado outro. Só o que ainda é o de `/conversa` leva junto o cartão e o endereço.
+ * ou mandado outro. Só o que ainda é o de `/conversa` leva junto o cartão e o endereço. **O cartão que já mandou gerar fica
+ * em `/conversa`**: a geração dele saiu sem conversa, e a resposta dela volta para o lugar de onde saiu.
  */
 function guardarNaConversa(pedido: PedidoDaConversa, chaveEnvio: string, desde: number, { conversaId, execucaoId }: MensagemAceitaResponse): void {
   if (ENVIOS_DA_SESSAO.read()?.includes(chaveEnvio) !== true) return
@@ -64,8 +70,11 @@ function guardarNaConversa(pedido: PedidoDaConversa, chaveEnvio: string, desde: 
   const nova = cicloDaConversa(CONVERSA_NOVA)
   if (nova.read()?.chaveEnvio !== chaveEnvio) return
   CONVERSA_NASCIDA.guardar(conversaId)
-  cartaoDaConversa(conversaId).guardar(cartaoDaConversa(CONVERSA_NOVA).read())
-  cartaoDaConversa(CONVERSA_NOVA).guardar(undefined)
+  const cartao = cartaoDaConversa(CONVERSA_NOVA).read()
+  if (cartao !== undefined && geracaoDaFerramenta(cartao.ferramenta, CONVERSA_NOVA).read() === undefined) {
+    cartaoDaConversa(conversaId).guardar(cartao)
+    cartaoDaConversa(CONVERSA_NOVA).guardar(undefined)
+  }
   nova.guardar(undefined)
 }
 
@@ -79,40 +88,60 @@ export async function sendPedidoDaConversa(pedido: PedidoDaConversa, chaveEnvio:
   return aceita
 }
 
+const geracoes = lugaresPorConversa(createTabStore<PorConversa<CicloDeExecucao<PedidoDeFerramenta>>>())
+
+/** A geração da página Ferramentas, que não é de conversa nenhuma: o texto não é id de conversa nem `CONVERSA_NOVA`. */
+const NA_PAGINA_DE_FERRAMENTAS = 'ferramentas'
+
 /**
- * A geração de cada ferramenta que está no ar, uma por ferramenta: o cartão dentro da conversa e o formulário de
- * Ferramentas olham o mesmo lugar, porque são o mesmo caso de uso (D18).
+ * A geração de cada ferramenta **em cada lugar**: a de uma conversa não aparece em outra nem na página Ferramentas, que
+ * tem a dela. O cartão e o formulário seguem sendo o mesmo motor (D18); o que cada um está gerando é de um lugar só.
  */
-export const CICLO_DA_FERRAMENTA: Readonly<Record<Ferramenta, TabStore<CicloDeExecucao<PedidoDeFerramenta>>>> = {
-  atividade_objetiva: createTabStore(),
-  plano_de_aula: createTabStore(),
-  adaptacao: createTabStore(),
-  rubrica: createTabStore(),
+export function geracaoDaFerramenta(ferramenta: Ferramenta, conversa: string = NA_PAGINA_DE_FERRAMENTAS): TabStore<CicloDeExecucao<PedidoDeFerramenta>> {
+  return geracoes(`${ferramenta}:${conversa}`)
 }
 
-/** O `POST` de cada ferramenta. Na Adaptação vão só os tipos e o tempo extra: o pedido não tem onde levar texto. */
-export function sendPedidoDeFerramenta(pedido: PedidoDeFerramenta, chaveEnvio: string): Promise<ExecucaoAceitaResponse> {
+/**
+ * O `POST` de cada ferramenta. O cartão de uma conversa que já nasceu manda o id dela, e o que ele gerar fica nela; o de
+ * `/conversa` e a página Ferramentas vão sem. Na Adaptação vão só os tipos e o tempo extra: o pedido não tem onde levar
+ * texto, e a rota dela é outra, sem conversa.
+ */
+export function sendPedidoDeFerramenta(pedido: PedidoDeFerramenta, chaveEnvio: string, conversa?: string): Promise<ExecucaoAceitaResponse> {
   if (pedido.ferramenta === 'adaptacao')
     return adaptarArtefato(pedido.artefatoId, { tipos: [...pedido.tipos], ...(pedido.tempoExtraPercentual === undefined ? {} : { tempoExtraPercentual: pedido.tempoExtraPercentual }), chaveEnvio })
-  if (pedido.ferramenta === 'rubrica') return generateRubrica({ ...pedido.parametros, chaveEnvio })
-  return generateComFerramenta(pedido.ferramenta, { ...pedido.parametros, chaveEnvio })
+  const naConversa = conversa === undefined || conversa === CONVERSA_NOVA ? {} : { conversaId: conversa }
+  if (pedido.ferramenta === 'rubrica') return generateRubrica({ ...pedido.parametros, ...naConversa, chaveEnvio })
+  return generateComFerramenta(pedido.ferramenta, { ...pedido.parametros, ...naConversa, chaveEnvio })
+}
+
+/** O ciclo da geração de uma ferramenta no lugar em que ela está: a conversa do cartão, ou nenhuma, na página Ferramentas. */
+export function useGeracaoDaFerramenta(ferramenta: Ferramenta, conversa: string | undefined): CicloNaTela<PedidoDeFerramenta> {
+  const enviar = useCallback((pedido: PedidoDeFerramenta, chaveEnvio: string) => sendPedidoDeFerramenta(pedido, chaveEnvio, conversa), [conversa])
+  return useExecutionLifecycle(geracaoDaFerramenta(ferramenta, conversa), enviar)
 }
 
 /** A turma e a disciplina escolhidas na caixa de pedido (`turmas-da-professora.ts`): a Conversa abre com a mesma da Home. */
 export const CONTEXTO_ESCOLHIDO = createTabStore<string>()
 
 /**
- * Esquece a geração que já terminou (concluída ou falha) de uma ferramenta: o formulário que abre de novo começa em
- * branco, e não com o resultado do pedido anterior. A que ainda está no ar fica: é ela que o formulário vai mostrar.
+ * Esquece a geração que já terminou (concluída ou falha) de uma ferramenta num lugar: o formulário que abre de novo
+ * começa em branco, e não com o resultado do pedido anterior. A que ainda está no ar fica: é ela que o formulário vai mostrar.
  */
-export function esquecerGeracaoTerminada(ferramenta: Ferramenta): void {
-  const lugar = CICLO_DA_FERRAMENTA[ferramenta]
+export function esquecerGeracaoTerminada(ferramenta: Ferramenta, conversa?: string): void {
+  const lugar = geracaoDaFerramenta(ferramenta, conversa)
   if (!emCurso(lugar.read())) lugar.guardar(undefined)
+}
+
+/** O cartão aberto gerou este artefato. Sem cartão na conversa, não há o que anotar. */
+export function anotarGeradoNoCartao(conversa: string, artefatoId: string): void {
+  const lugar = cartaoDaConversa(conversa)
+  const cartao = lugar.read()
+  if (cartao !== undefined) lugar.guardar({ ...cartao, gerados: [...(cartao.gerados ?? []), artefatoId] })
 }
 
 /** Abre o cartão de uma ferramenta dentro de uma conversa, com o que ela já sabe do pedido. */
 export function openCartaoNaConversa(conversa: string, cartao: CartaoAberto): void {
-  esquecerGeracaoTerminada(cartao.ferramenta)
+  esquecerGeracaoTerminada(cartao.ferramenta, conversa)
   CONVERSA_NASCIDA.guardar(undefined)
   cartaoDaConversa(conversa).guardar(cartao)
 }

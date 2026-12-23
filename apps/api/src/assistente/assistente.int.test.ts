@@ -1,5 +1,5 @@
 import { METRICS, runInContext, RECUSA_COM_O_CARTAO, RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO } from '@educa/core'
-import { conversaDoAssistenteResponseSchema, conversasDoAssistenteResponseSchema, listaDeArtefatosResponseSchema, mensagensDaConversaResponseSchema, mensagemAceitaResponseSchema, renomearConversaResponseSchema, timeResponseSchema, FUNCOES, MENSAGENS_DE_ERRO, type ChaveDeFuncao } from '@educa/shared'
+import { conversasDoAssistenteResponseSchema, listaDeArtefatosResponseSchema, mensagensDaConversaResponseSchema, mensagemAceitaResponseSchema, renomearConversaResponseSchema, timeResponseSchema, FUNCOES, MENSAGENS_DE_ERRO, type ChaveDeFuncao, type MensagemDaConversa } from '@educa/shared'
 import { randomUUID } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
@@ -52,7 +52,14 @@ describe('Assistente de ensino', () => {
   const get = async (sessao: TestSessao, caminho: string): Promise<RespostaHttp> => chamar(api.url, 'GET', caminho, await sessao.tokenNovo())
   const post = async (sessao: TestSessao, caminho: string, corpo: unknown): Promise<RespostaHttp> => chamar(api.url, 'POST', caminho, await sessao.tokenNovo(), corpo)
   const mensagem = (escola: EscolaComAssistente, texto: string, extra: Record<string, unknown> = {}) => ({ texto, turmaId: escola.turma, disciplinaId: escola.quimica, chaveEnvio: randomUUID(), ...extra })
-  const conversaDe = async (sessao: TestSessao, consulta = '') => conversaDoAssistenteResponseSchema.parse((await get(sessao, `/v1/assistente/conversa${consulta}`)).corpo)
+  const caminhoDasMensagens = (conversaId: string, consulta = '') => `/v1/assistente/conversas/${conversaId}/mensagens${consulta}`
+  /** A primeira conversa da lista da pessoa, lida pelo id; sem conversa nenhuma, sem id e sem mensagem. */
+  const conversaDe = async (sessao: TestSessao, consulta = ''): Promise<{ conversaId?: string; mensagens: MensagemDaConversa[]; anterior?: string }> => {
+    const [recente] = conversasDoAssistenteResponseSchema.parse((await get(sessao, '/v1/assistente/conversas')).corpo).conversas
+    if (recente === undefined) return { mensagens: [] }
+    const { conversa, mensagens, anterior } = mensagensDaConversaResponseSchema.parse((await get(sessao, caminhoDasMensagens(recente.id, consulta))).corpo)
+    return { conversaId: conversa.id, mensagens, ...(anterior === undefined ? {} : { anterior }) }
+  }
   const suspender = (escola: EscolaComAssistente, funcao: ChaveDeFuncao) => sql('insert into suspensao_de_funcao (escola_id, funcao, suspensa_por) values ($1, $2, $3)', [escola.escolaId, funcao, escola.coordenacao.usuarioId])
   const retomar = (escola: EscolaComAssistente, funcao: ChaveDeFuncao) =>
     sql('update suspensao_de_funcao set retomada_em = greatest(now(), suspensa_em), retomada_por = $3 where escola_id = $1 and funcao = $2 and retomada_em is null', [escola.escolaId, funcao, escola.coordenacao.usuarioId])
@@ -255,8 +262,8 @@ describe('Assistente de ensino', () => {
       expect(ultimas.anterior).toBe(ultimas.mensagens[0]?.id)
       const antes = await conversaDe(a.professora, `?limite=2&antes=${ultimas.anterior ?? ''}`)
       expect(antes.mensagens.map((item) => item.id)).toEqual(todas.mensagens.slice(-4, -2).map((item) => item.id))
-      expect((await get(a.professora, '/v1/assistente/conversa?limite=101')).corpo.erro?.codigo).toBe('ENTRADA_INVALIDA')
-      expect((await get(a.professora, `/v1/assistente/conversa?usuarioId=${a.colega.usuarioId}`)).corpo.erro?.codigo).toBe('ENTRADA_INVALIDA')
+      expect((await get(a.professora, caminhoDasMensagens(todas.conversaId ?? '', '?limite=101'))).corpo.erro?.codigo).toBe('ENTRADA_INVALIDA')
+      expect((await get(a.professora, caminhoDasMensagens(todas.conversaId ?? '', `?usuarioId=${a.colega.usuarioId}`))).corpo.erro?.codigo).toBe('ENTRADA_INVALIDA')
     })
 
     it('o corpo é o contrato estrito: escola, pessoa ou campo a mais é ENTRADA_INVALIDA, e nada é gravado', async () => {
@@ -276,12 +283,13 @@ describe('Assistente de ensino', () => {
       const corpoInvalido = await captura.capturar(post(a.professora, '/v1/assistente/mensagens', mensagem(a, SENTINELA, { escolaId: b.escolaId, [SENTINELA]: SENTINELA })))
       expect(corpoInvalido.status).toBe(400)
       expect(corpoInvalido.corpo).toEqual({ erro: { codigo: 'ENTRADA_INVALIDA', mensagem: MENSAGENS_DE_ERRO.ENTRADA_INVALIDA, requisicaoId: expect.any(String) } })
-      const consultaInvalida = await captura.capturar(get(a.professora, `/v1/assistente/conversa?limite=101&${SENTINELA}=${SENTINELA}`))
+      const consultaInvalida = await captura.capturar(get(a.professora, caminhoDasMensagens(randomUUID(), `?limite=101&${SENTINELA}=${SENTINELA}`)))
       expect(consultaInvalida.corpo).toEqual({ erro: { codigo: 'ENTRADA_INVALIDA', mensagem: MENSAGENS_DE_ERRO.ENTRADA_INVALIDA, requisicaoId: expect.any(String) } })
       captura.varrerTudo([SENTINELA])
       expect(await contarNaEscola(bancada, 'execucao_agente', a.escolaId)).toBe(execucoesAntes)
       expect(await contarNaEscola(bancada, 'consumo_ia', a.escolaId)).toBe(consumoAntes)
-      expect((await get(a.professora, '/v1/assistente/conversa?limite=100')).status).toBe(200)
+      // Com o limite que passa, a consulta chega à leitura: a conversa que não existe é o que responde.
+      expect((await get(a.professora, caminhoDasMensagens(randomUUID(), '?limite=100'))).corpo.erro?.codigo).toBe('NAO_ENCONTRADO')
     })
 
     it('a guarda responde antes do pipe: sem sessão, 401; a coordenação, que não conversa com o Assistente, 404; o corpo inválido não é lido e nada é gravado', async () => {
@@ -289,9 +297,9 @@ describe('Assistente de ensino', () => {
       const auditoriaAntes = await contarNaEscola(bancada, 'auditoria', a.escolaId)
       const invalido = { ...mensagem(a, 'x'), escolaId: b.escolaId }
       expect((await chamar(api.url, 'POST', '/v1/assistente/mensagens', undefined, invalido)).status).toBe(401)
-      expect((await chamar(api.url, 'GET', '/v1/assistente/conversa?limite=101', undefined)).status).toBe(401)
+      expect((await chamar(api.url, 'GET', caminhoDasMensagens(randomUUID(), '?limite=101'), undefined)).status).toBe(401)
       expect(await post(a.coordenacao, '/v1/assistente/mensagens', invalido)).toMatchObject({ status: 404, corpo: { erro: { codigo: 'NAO_ENCONTRADO' } } })
-      expect(await get(a.coordenacao, '/v1/assistente/conversa?limite=101')).toMatchObject({ status: 404, corpo: { erro: { codigo: 'NAO_ENCONTRADO' } } })
+      expect(await get(a.coordenacao, caminhoDasMensagens(randomUUID(), '?limite=101'))).toMatchObject({ status: 404, corpo: { erro: { codigo: 'NAO_ENCONTRADO' } } })
       expect(await contarNaEscola(bancada, 'execucao_agente', a.escolaId)).toBe(antes)
       expect(await contarNaEscola(bancada, 'auditoria', a.escolaId)).toBe(auditoriaAntes)
     })
@@ -299,14 +307,16 @@ describe('Assistente de ensino', () => {
 
   describe('isolamento: só a própria professora lê a conversa dela', () => {
     it('a colega da mesma escola, a professora de outra escola e a coordenação não leem a conversa de A', async () => {
+      const execucaoId = await dispararExecucao(api, a.professora, '/v1/assistente/mensagens', mensagem(a, 'o que é reagente limitante?'))
+      await execucaoTerminada(api, a.professora, execucaoId)
       expect((await conversaDe(a.professora)).mensagens.length).toBeGreaterThan(0)
-      // A colega e a professora de B têm a própria thread, vazia: nenhuma mensagem de A aparece nela.
+      // A colega e a professora de B não têm conversa nenhuma na lista delas: a de A não entra lá.
       expect((await conversaDe(a.colega)).mensagens).toEqual([])
       expect((await conversaDe(b.professora)).mensagens).toEqual([])
       const umaMensagemDeA = (await conversaDe(a.professora)).mensagens[0]?.id ?? ''
-      expect((await conversaDe(a.colega, `?antes=${randomUUID()}`)).mensagens).toEqual([])
-      // Com o id da conversa de A na mão, a colega e a professora de B não a leem nem a acham, pelo repository.
+      // Com o id da conversa de A na mão, a colega e a professora de B não a leem pela rota, nem a acham pelo repository.
       const conversaDeA = (await conversaDe(a.professora)).conversaId ?? ''
+      for (const sessao of [a.colega, b.professora]) expect(await get(sessao, caminhoDasMensagens(conversaDeA))).toMatchObject({ status: 404, corpo: { erro: { codigo: 'NAO_ENCONTRADO' } } })
       const repositorio = () => new ConversaRepository(bancada.banco)
       for (const [escola, sessao] of [[a, a.colega], [b, b.professora]] as const) {
         expect(await comoPessoa(escola, sessao, 'professor', () => repositorio().anteriores(conversaDeA, undefined, 100))).toEqual([])
@@ -316,9 +326,17 @@ describe('Assistente de ensino', () => {
       expect(await comoPessoa(a, a.professora, 'professor', () => repositorio().propria(conversaDeA))).toMatchObject({ anoLetivoId: a.anoLetivoId })
       // A coordenação e o aluno não têm a rota: a resposta é a do inexistente.
       for (const sessao of [a.coordenacao, a.aluno]) {
-        expect(await get(sessao, '/v1/assistente/conversa')).toMatchObject({ status: 404, corpo: { erro: { codigo: 'NAO_ENCONTRADO' } } })
+        expect(await get(sessao, caminhoDasMensagens(conversaDeA))).toMatchObject({ status: 404, corpo: { erro: { codigo: 'NAO_ENCONTRADO' } } })
         expect(await post(sessao, '/v1/assistente/mensagens', mensagem(a, 'bom dia'))).toMatchObject({ status: 404, corpo: { erro: { codigo: 'NAO_ENCONTRADO' } } })
       }
+    })
+
+    it('`GET /v1/assistente/conversa` não existe mais: nem a professora que tem conversa acha a rota', async () => {
+      const escola = await montarEscolaComAssistente(api, bancada)
+      const execucaoId = await dispararExecucao(api, escola.professora, '/v1/assistente/mensagens', mensagem(escola, 'o que é mol?'))
+      await execucaoTerminada(api, escola.professora, execucaoId)
+      expect((await conversaDe(escola.professora)).mensagens.length).toBeGreaterThan(0)
+      expect(await get(escola.professora, '/v1/assistente/conversa')).toMatchObject({ status: 404, corpo: { erro: { codigo: 'NAO_ENCONTRADO' } } })
     })
 
     it('a execução da conversa de A não é lida pela colega, pela coordenação nem pela outra escola: igual ao inexistente', async () => {
@@ -359,7 +377,7 @@ describe('Assistente de ensino', () => {
       expect(await turmas()).toBeUndefined()
     })
 
-    it('a conversa do ano letivo anterior não é a do ano em curso e abre pela leitura por id, só para leitura; a execução e a chave de 2025 são as do inexistente', async () => {
+    it('a conversa do ano letivo anterior abre pela leitura por id, só para leitura; a execução e a chave de 2025 são as do inexistente', async () => {
       const anterior = await montarAnoAnterior(bancada, b)
       const chaveDe2025 = randomUUID()
       const dono = [b.escolaId, anterior.anoLetivoId, b.professora.usuarioId]
@@ -376,8 +394,6 @@ describe('Assistente de ensino', () => {
       )
       const mensagemDe2025 = (mensagens[0] as { id: string }).id
 
-      // A conversa em uso de 2026 não traz a de 2025.
-      expect(JSON.stringify(await conversaDe(b.professora, '?limite=100'))).not.toContain('pergunta feita em 2025')
       // Pelo id, ela abre com o que foi escrito, marcada como só leitura.
       const reaberta = mensagensDaConversaResponseSchema.parse((await get(b.professora, `/v1/assistente/conversas/${threadDe2025}/mensagens`)).corpo)
       expect(reaberta.conversa).toMatchObject({ id: threadDe2025, anoLetivo: { id: anterior.anoLetivoId, ano: 2025 }, somenteLeitura: true })
@@ -709,11 +725,11 @@ describe('Assistente de ensino', () => {
       expect(await onde([execucaoId])).toEqual(['usuario', 'agente'].map((autor) => ({ thread_id: conversaA, autor })))
       expect(await threadsDe(escola)).toBe(4)
       expect(await perguntasDe(conversaB)).toEqual(['pergunta da conversa B'])
-      // Continuada, ela passa a ser a mais recente: é a que a leitura mostra, com o id dela.
+      // Continuada, ela passa a ser a mais recente: é a primeira da lista.
       expect((await conversaDe(escola.professora)).conversaId).toBe(conversaA)
     })
 
-    it('a leitura traz só as mensagens da conversa B, nenhuma da A, da E ou da apagada, e diz o id dela', async () => {
+    it('a lista começa pela conversa B, e a leitura dela traz só as mensagens dela, nenhuma da A, da E ou da apagada', async () => {
       const { escola, b: conversaB } = await quatroConversas()
       expect(await textosDaConversa(escola)).toEqual(['pergunta da conversa B'])
       expect((await conversaDe(escola.professora)).conversaId).toBe(conversaB)
@@ -981,22 +997,13 @@ describe('Assistente de ensino', () => {
       expect((await textosDaConversa(escola))[0]).toBe('o que é o reagente limitante?')
     })
 
-    it('a conversa mais nova da colega, e a de outro agente, não são a conversa em uso', async () => {
+    it('a conversa mais nova da colega, e a de outro agente, não entram na lista dela', async () => {
       const escola = await escolaNova()
       const propria = await conversaGravada(escola, { criadaHa: '3 days', atualizadaHa: '2 days', pergunta: 'a minha pergunta' })
       await conversaGravada(escola, { criadaHa: '1 hour', atualizadaHa: '1 minute', usuarioId: escola.colega.usuarioId, pergunta: 'a pergunta da colega' })
       await conversaGravada(escola, { criadaHa: '1 hour', atualizadaHa: '1 second', agente: 'analista_de_desempenho_escolar' })
       expect(await textosDaConversa(escola)).toEqual(['a minha pergunta'])
       expect((await conversaDe(escola.professora)).conversaId).toBe(propria)
-    })
-
-    it('a conversa mais nova do ano letivo anterior não é a conversa em uso', async () => {
-      const escola = await escolaNova()
-      const anterior = await montarAnoAnterior(bancada, escola)
-      const deAgora = await conversaGravada(escola, { criadaHa: '3 days', atualizadaHa: '2 days', pergunta: 'a pergunta de 2026' })
-      await conversaGravada(escola, { criadaHa: '1 hour', atualizadaHa: '1 minute', anoLetivoId: anterior.anoLetivoId, turmaId: anterior.turmaId, pergunta: 'a pergunta de 2025' })
-      expect(await textosDaConversa(escola)).toEqual(['a pergunta de 2026'])
-      expect((await conversaDe(escola.professora)).conversaId).toBe(deAgora)
     })
 
     it('duas conversas atualizadas no mesmo instante: vale a de id maior', async () => {

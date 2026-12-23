@@ -95,12 +95,12 @@ export function estaDemorando(desde: number, agora: number): boolean {
 
 /**
  * O que a tela lê de novo quando a execução conclui, pelo que ela produziu: a resposta do Assistente entra na conversa;
- * o artefato novo entra na lista e no artefato de origem (a versão adaptada aparece nele); e a entrega que nasceu com
- * ele entra em "Esperando você", na Home e no sino.
+ * o artefato novo entra na lista, no artefato de origem (a versão adaptada aparece nele) e na conversa do cartão que o
+ * gerou; e a entrega que nasceu com ele entra em "Esperando você", na Home e no sino.
  */
 export function chavesParaInvalidar(resultado: ResultadoDaExecucao): readonly (readonly string[])[] {
   if (resultado.tipo === 'mensagem') return [CONVERSA_QUERY_KEY]
-  if (resultado.tipo === 'artefato') return resultado.entregaId === null ? [ARTEFATOS_QUERY_KEY] : [ARTEFATOS_QUERY_KEY, ENTREGAS_QUERY_KEY]
+  if (resultado.tipo === 'artefato') return resultado.entregaId === null ? [ARTEFATOS_QUERY_KEY, CONVERSA_QUERY_KEY] : [ARTEFATOS_QUERY_KEY, CONVERSA_QUERY_KEY, ENTREGAS_QUERY_KEY]
   if (resultado.tipo === 'lote_de_correcao') return [ENTREGAS_QUERY_KEY]
   return []
 }

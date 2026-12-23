@@ -7,7 +7,7 @@ import {
   conteudoDoTurnoDoAgenteSchema,
   mensagemDaConversaSchema,
   mensagemAoAssistenteRequestSchema,
-  conversaDoAssistenteResponseSchema,
+  mensagensDaConversaResponseSchema,
   mensagemAceitaResponseSchema,
   tituloDaConversa,
   TITULO_PADRAO_DA_CONVERSA,
@@ -251,12 +251,13 @@ describe('conversa com o Assistente (D18; regra 70, item 8)', () => {
   it('a conversa devolve as mensagens do professor e do agente, com teto, e não aceita filtro de outra pessoa', () => {
     const doProfessor = { id: UM_ID, autor: 'usuario', tipo: 'texto', texto: 'Monta uma lista', turmaId: UM_ID, disciplinaId: OUTRO_ID, criadaEm: AGORA }
     const doAgente = { id: OUTRO_ID, autor: 'agente', tipo: 'texto', texto: 'Aqui está.', citacoes: [citacao], criadaEm: AGORA }
-    expect(conversaDoAssistenteResponseSchema.safeParse({ mensagens: [doProfessor, doAgente] }).success).toBe(true)
+    const conversa = { id: UM_ID, titulo: 'Lista', atualizadaEm: AGORA, anoLetivo: { id: OUTRO_ID, ano: 2026 }, somenteLeitura: false }
+    expect(mensagensDaConversaResponseSchema.safeParse({ conversa, mensagens: [doProfessor, doAgente] }).success).toBe(true)
     expect(mensagemDaConversaSchema.safeParse({ ...doAgente, autor: 'usuario' }).success).toBe(false)
-    expect(conversaDoAssistenteResponseSchema.safeParse({ mensagens: Array.from({ length: MAXIMO_DE_MENSAGENS_POR_PAGINA + 1 }, () => doAgente) }).success).toBe(false)
+    expect(mensagensDaConversaResponseSchema.safeParse({ conversa, mensagens: Array.from({ length: MAXIMO_DE_MENSAGENS_POR_PAGINA + 1 }, () => doAgente) }).success).toBe(false)
     expect(conversaDoAssistenteQuerySchema.parse({})).toEqual({ limite: 50 })
     for (const campo of ['usuarioId', 'professorId', 'threadId']) expect(conversaDoAssistenteQuerySchema.safeParse({ [campo]: UM_ID }).success, campo).toBe(false)
-    expect(conversaDoAssistenteResponseSchema.safeParse({ conversaId: UM_ID, mensagens: [doProfessor] }).success).toBe(true)
+    expect(mensagensDaConversaResponseSchema.safeParse({ conversa, mensagens: [doProfessor] }).success).toBe(true)
     // O `202` do envio leva as duas, e só elas.
     expect(mensagemAceitaResponseSchema.parse({ execucaoId: UM_ID, conversaId: OUTRO_ID })).toEqual({ execucaoId: UM_ID, conversaId: OUTRO_ID })
     for (const fora of [{ execucaoId: UM_ID }, { conversaId: OUTRO_ID }, { execucaoId: UM_ID, conversaId: OUTRO_ID, titulo: 'x' }]) {

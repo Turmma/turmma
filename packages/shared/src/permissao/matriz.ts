@@ -132,10 +132,10 @@ export const RECURSOS = {
   /** `GET /v1/time` (MVP, A2): os agentes, as funções, a autonomia e a suspensão na escola. Catálogo, sem dado de pessoa. */
   time: ['ler'],
   /**
-   * A conversa do professor com o Assistente de ensino (MVP, A2): `ler_conversa` é `GET /v1/assistente/conversa`;
-   * `enviar_mensagem`, `POST /v1/assistente/mensagens`. Com várias conversas (F7): `listar_conversas` é
-   * `GET /v1/assistente/conversas`; `ler_conversa` é também `GET /v1/assistente/conversas/:id/mensagens`; `gerir_conversa`,
-   * renomear e apagar. Só o próprio professor: a coordenação nunca a lê (regra 70, item 8).
+   * As conversas do professor com o Assistente de ensino (MVP, A2; F7): `ler_conversa` é
+   * `GET /v1/assistente/conversas/:id/mensagens`; `enviar_mensagem`, `POST /v1/assistente/mensagens`; `listar_conversas`,
+   * `GET /v1/assistente/conversas`; `gerir_conversa`, renomear e apagar. Só o próprio professor: a coordenação nunca as lê
+   * (regra 70, item 8).
    */
   assistente: ['ler_conversa', 'enviar_mensagem', 'listar_conversas', 'gerir_conversa'],
   /** `GET /v1/execucoes/:id` (MVP): só quem pediu a execução a consulta. */

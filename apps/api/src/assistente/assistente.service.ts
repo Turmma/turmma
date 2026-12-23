@@ -3,14 +3,12 @@ import {
   ErrorCode,
   conteudoDaMensagemDoAgenteSchema,
   conteudoDaMensagemDoUsuarioSchema,
-  conversaDoAssistenteResponseSchema,
   conversasDoAssistenteResponseSchema,
   mensagensDaConversaResponseSchema,
   renomearConversaResponseSchema,
   tituloDaConversa,
   type ConversaDoAssistenteQuery,
   type MensagemAoAssistenteRequest,
-  type ConversaDoAssistenteResponse,
   type ConversasDoAssistenteQuery,
   type ConversasDoAssistenteResponse,
   type MensagemAceitaResponse,
@@ -105,15 +103,6 @@ export class AssistenteService {
     medidor: Meter,
   ) {
     this.#reabertas = medidor.createCounter(METRICS.assistenteConversaReaberta, { description: 'Envios em conversa do Assistente cuja última mensagem é de outro dia, por escola' })
-  }
-
-  /** `GET /v1/assistente/conversa`: uma página da conversa em uso do professor (a mais recente não apagada), da mais antiga para a mais nova, o id dela e o `anterior` quando há mais para trás. */
-  async conversa({ antes, limite }: ConversaDoAssistenteQuery): Promise<ConversaDoAssistenteResponse> {
-    const conversas = new ConversaRepository(this.banco)
-    // O id é lido uma vez só: a lista e o `conversaId` são da mesma conversa, mesmo com outra nascendo no meio.
-    const conversaId = await conversas.conversaEmUso()
-    const pagina = conversaId === undefined ? { mensagens: [] } : await paginaDeMensagens(this.banco, conversaId, antes, limite)
-    return conversaDoAssistenteResponseSchema.parse({ ...(conversaId === undefined ? {} : { conversaId }), ...pagina })
   }
 
   /** `GET /v1/assistente/conversas`: uma página das conversas do professor, de qualquer ano, e o cursor da seguinte. */

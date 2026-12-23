@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { MENSAGENS_DE_ERRO, buildTime, type ChaveDeFuncao } from '@educa/shared'
+import { FERRAMENTAS, MENSAGENS_DE_ERRO, buildTime, type ChaveDeFuncao } from '@educa/shared'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,11 +8,11 @@ import { memoryLocation } from 'wouter/memory-location'
 import { setupScreen, fakeNetwork, renderScreen, type FakeNetwork, type FakeResponse } from '../../../__fixtures__/render-screen'
 import { LIMIAR_DA_DEMORA_MS, type CicloDeExecucao } from '../../../api/ciclo-de-execucao'
 import type * as Sessao from '../../../api/sessao'
-import { caminhoDaConversaDoProfessor, PROFESSOR_ROUTES } from '../../../paths'
+import { caminhoDaConversaDoProfessor, caminhoDoArtefatoDoProfessor, PROFESSOR_ROUTES } from '../../../paths'
 import { TEXTO_DA_SUSPENSAO } from '../comum/avisos'
 import Home from '../inicio/Home'
 import Conversa from './Conversa'
-import { ESCOLHAS_DAS_PROPOSTAS, cartaoDaConversa, cicloDaConversa, CICLO_DA_FERRAMENTA, CONTEXTO_ESCOLHIDO, CONVERSA_NASCIDA, CONVERSA_NOVA, FOCAR_A_CAIXA, type PedidoDaConversa } from './memoria-do-professor'
+import { ESCOLHAS_DAS_PROPOSTAS, cartaoDaConversa, cicloDaConversa, geracaoDaFerramenta, openCartaoNaConversa, CONTEXTO_ESCOLHIDO, CONVERSA_NASCIDA, CONVERSA_NOVA, FOCAR_A_CAIXA, type PedidoDaConversa } from './memoria-do-professor'
 
 /**
  * A conversa com o Assistente (telas do professor, 4.0; RF8, RF9 e RF22; chat-e-ferramentas-professor, 5.0): o endereço de cada uma, os estados, a pergunta da D18 com as duas
@@ -67,7 +67,8 @@ const CONVERSA_COM_PERGUNTA = [dela(1, PEDIDO_DELA), proposta(2)]
 const C = id(960)
 const A = id(971)
 const B = id(972)
-const CONVERSAS = [CONVERSA_NOVA, C, A, B]
+// `nova` é o que o caso do endereço `/conversa/nova` guarda.
+const CONVERSAS = [CONVERSA_NOVA, C, A, B, 'nova']
 const TITULO = 'Monta uma atividade de estequiometria'
 /** A leitura de uma conversa pelo id, como a API a devolve. */
 const conversaCom = (mensagens: readonly unknown[], conversaId: string = C): FakeResponse => ({
@@ -85,7 +86,7 @@ interface Quem {
   readonly time?: FakeResponse
   readonly mensagens?: FakeResponse | (() => FakeResponse | Promise<FakeResponse>)
   /** Como a execução termina. Sem ela, fica no ar, sem terminar. */
-  readonly execucao?: FakeResponse
+  readonly execucao?: FakeResponse | (() => FakeResponse)
 }
 
 function instalar(rede: FakeNetwork, quem: Quem = {}): void {
@@ -116,12 +117,12 @@ function montar(caminho: string = caminhoDaConversaDoProfessor(C)) {
   return { ...localizacao, ir: (destino: string) => act(() => localizacao.navigate(destino)) }
 }
 
-/** Os corpos dos `POST` ao Assistente, na ordem: a rede falsa não os guarda. Chame depois de `instalar`. */
-function corposEnviados(): Record<string, unknown>[] {
+/** Os corpos dos `POST` a um caminho (sem ele, ao Assistente), na ordem: a rede falsa não os guarda. Chame depois de `instalar`. */
+function corposEnviados(destino = '/v1/assistente/mensagens'): Record<string, unknown>[] {
   const corpos: Record<string, unknown>[] = []
   const daRede = globalThis.fetch
   vi.stubGlobal('fetch', (caminho: string, opcoes?: RequestInit) => {
-    if (caminho === '/v1/assistente/mensagens') corpos.push(JSON.parse(String(opcoes?.body)) as Record<string, unknown>)
+    if (caminho === destino) corpos.push(JSON.parse(String(opcoes?.body)) as Record<string, unknown>)
     return daRede(caminho, opcoes)
   })
   return corpos
@@ -166,7 +167,7 @@ beforeEach(() => {
   ESCOLHAS_DAS_PROPOSTAS.guardar(undefined)
   CONVERSA_NASCIDA.guardar(undefined)
   FOCAR_A_CAIXA.guardar(undefined)
-  for (const lugar of Object.values(CICLO_DA_FERRAMENTA)) lugar.guardar(undefined)
+  for (const ferramenta of FERRAMENTAS) for (const chave of [undefined, ...CONVERSAS]) geracaoDaFerramenta(ferramenta, chave).guardar(undefined)
 })
 
 afterEach(() => {
@@ -187,15 +188,187 @@ const fraseDeIA = (dentro: HTMLElement = document.body) => within(dentro).getByT
 const cartoes = () => document.querySelectorAll('[data-cartao-de-ferramenta]')
 const chamadasA = (rede: FakeNetwork, caminho: string) => rede.chamadas.filter((chamada) => chamada.caminho.split('?')[0] === caminho)
 
+const gerado = (n: number, artefatoId: string | null, titulo: string) => ({ id: id(n), criadaEm: '2026-10-05T13:00:05.000Z', autor: 'agente', tipo: 'artefato_gerado', artefatoId, ferramenta: 'atividade_objetiva', titulo })
+const GERAR_ATIVIDADE = '/v1/ferramentas/atividade_objetiva/gerar'
+const CARTAO_DE_ATIVIDADE = { ferramenta: 'atividade_objetiva', iniciais: { turma: VALOR_DA_TURMA_A, tema: 'Estequiometria', quantidade: 10 } } as const
+const gerarAtividade = () => screen.queryByRole('button', { name: 'Gerar atividade' })
+const gerando = () => screen.queryByText(/Gerando…/)
+const geracaoDe = (conversaId: string) => geracaoDaFerramenta('atividade_objetiva', conversaId)
+
 describe('o que o cartão gerou', () => {
-  it('aparece na conversa como "Criado em Criados: <título>", assinado pela IA, sem link e sem texto de proposta', async () => {
+  it('com o id, o título, a ferramenta, o aviso de rascunho e o caminho até a folha, assinado pela IA; sem o id, "Você não acompanha mais esta turma.", sem link', async () => {
     const rede = fakeNetwork()
-    const gerado = { id: id(2), criadaEm: '2026-10-05T13:00:05.000Z', autor: 'agente', tipo: 'artefato_gerado', artefatoId: id(700), ferramenta: 'atividade_objetiva', titulo: 'Atividade de estequiometria' }
-    instalar(rede, { conversa: conversaCom([dela(1, PEDIDO_DELA), gerado]) })
+    instalar(rede, { conversa: conversaCom([dela(1, PEDIDO_DELA), gerado(2, id(700), 'Atividade de estequiometria'), gerado(3, null, 'Atividade de outra turma')]) })
     montar()
-    const linha = await within(await screen.findByRole('log', { name: 'Conversa com o Assistente de ensino' })).findByText('Criado em Criados: Atividade de estequiometria')
-    expect(within(conversa()).queryByRole('link')).toBeNull()
-    expect(linha.closest('article')?.textContent).toContain('IA')
+    const linhaDe = async (titulo: string) => (await screen.findByText(`Criado em Criados: ${titulo}`)).closest('article') as HTMLElement
+    const comLink = await linhaDe('Atividade de estequiometria')
+    expect(within(comLink).getByRole('link', { name: 'Abrir em Criados: Atividade de estequiometria' }).getAttribute('href')).toBe(caminhoDoArtefatoDoProfessor(id(700)))
+    expect(within(comLink).getByText('É um rascunho: revise antes de usar com a turma.')).toBeTruthy()
+    expect(within(comLink).getByText('Ferramenta: Atividade')).toBeTruthy()
+    expect(within(comLink).queryByText('Você não acompanha mais esta turma.')).toBeNull()
+    expect(comLink.textContent).toContain('IA')
+    const semLink = await linhaDe('Atividade de outra turma')
+    expect(within(semLink).getByText('Você não acompanha mais esta turma.')).toBeTruthy()
+    expect(within(semLink).getByText('Ferramenta: Atividade')).toBeTruthy()
+    expect(within(semLink).queryByRole('link')).toBeNull()
+    expect(within(semLink).queryByText(/rascunho/)).toBeNull()
+  })
+})
+
+describe('a geração é de cada conversa (14.0)', () => {
+  it('o cartão de uma conversa gera com o id dela, e o de `/conversa` gera sem', async () => {
+    const casos = [
+      { caminho: caminhoDaConversaDoProfessor(A), chave: A, corpo: { conversaId: A } },
+      { caminho: PROFESSOR_ROUTES.conversa, chave: CONVERSA_NOVA, corpo: {} },
+    ]
+    for (const { caminho, chave, corpo } of casos) {
+      const rede = fakeNetwork()
+      instalar(rede)
+      const corpos = corposEnviados(GERAR_ATIVIDADE)
+      cartaoDaConversa(chave).guardar(CARTAO_DE_ATIVIDADE)
+      montar(caminho)
+      await userEvent.setup().click(await screen.findByRole('button', { name: 'Gerar atividade' }))
+      await waitFor(() => expect(corpos).toHaveLength(1))
+      expect('conversaId' in (corpos[0] ?? {}) ? { conversaId: corpos[0]?.['conversaId'] } : {}).toEqual(corpo)
+      cleanup()
+    }
+  })
+
+  it('a rubrica da conversa também gera com o id dela', async () => {
+    const rede = fakeNetwork()
+    instalar(rede)
+    rede.responderPor('/v1/ferramentas/rubrica/gerar', { status: 202, corpo: { execucaoId: id(952) } })
+    const corpos = corposEnviados('/v1/ferramentas/rubrica/gerar')
+    cartaoDaConversa(A).guardar({ ferramenta: 'rubrica', iniciais: { turma: VALOR_DA_TURMA_A } })
+    montar(caminhoDaConversaDoProfessor(A))
+    const usuario = userEvent.setup()
+    await usuario.type(await screen.findByLabelText(/Enunciado da questão/), 'Explique o que é o reagente limitante.')
+    await usuario.click(screen.getByRole('button', { name: 'Gerar rubrica' }))
+    await waitFor(() => expect(corpos).toHaveLength(1))
+    expect(corpos[0]?.['conversaId']).toBe(A)
+  })
+
+  it('a mesma ferramenta gerando numa conversa e aberta em outra: a outra mostra o formulário, e a primeira guarda o "Gerando…"', async () => {
+    const rede = fakeNetwork()
+    instalar(rede)
+    const corpos = corposEnviados(GERAR_ATIVIDADE)
+    cartaoDaConversa(A).guardar(CARTAO_DE_ATIVIDADE)
+    cartaoDaConversa(B).guardar(CARTAO_DE_ATIVIDADE)
+    const localizacao = montar(caminhoDaConversaDoProfessor(A))
+    const usuario = userEvent.setup()
+    await usuario.click(await screen.findByRole('button', { name: 'Gerar atividade' }))
+    await waitFor(() => expect(gerando()).not.toBeNull())
+    localizacao.ir(caminhoDaConversaDoProfessor(B))
+    await usuario.click(await screen.findByRole('button', { name: 'Gerar atividade' }))
+    await waitFor(() => expect(corpos).toHaveLength(2))
+    expect(corpos.map((corpo) => corpo['conversaId'])).toEqual([A, B])
+    localizacao.ir(caminhoDaConversaDoProfessor(A))
+    await waitFor(() => expect(gerando()).not.toBeNull())
+    expect(gerarAtividade()).toBeNull()
+  })
+
+  it('gerar numa conversa, sair e voltar antes de a leitura envelhecer: o que foi criado aparece', async () => {
+    const rede = fakeNetwork()
+    let terminou = false
+    const execucao = () => ({
+      status: 200,
+      corpo: { id: id(951), tarefa: 'gerar_atividade_objetiva', estado: terminou ? 'concluida' : 'rodando', resultado: terminou ? { tipo: 'artefato', artefatoId: ATIVIDADE.id, entregaId: null } : null, erro: null },
+    })
+    instalar(rede, { execucao, conversa: (conversaId) => conversaCom([dela(1, PEDIDO_DELA), ...(terminou && conversaId === A ? [gerado(2, ATIVIDADE.id, ATIVIDADE.titulo)] : [])], conversaId) })
+    cartaoDaConversa(A).guardar(CARTAO_DE_ATIVIDADE)
+    const localizacao = montar(caminhoDaConversaDoProfessor(A))
+    await screen.findByText(PEDIDO_DELA)
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Gerar atividade' }))
+    await waitFor(() => expect(geracaoDe(A).read()?.etapa).toBe('esperando'))
+    localizacao.ir(caminhoDaConversaDoProfessor(B))
+    await screen.findByText(PEDIDO_DELA)
+    terminou = true
+    localizacao.ir(caminhoDaConversaDoProfessor(A))
+    expect(await screen.findByRole('link', { name: `Abrir em Criados: ${ATIVIDADE.titulo}` })).toBeTruthy()
+    // Com o resultado pronto no cartão desta conversa, a caixa volta a aceitar pedido.
+    await waitFor(async () => expect(((await caixa()) as HTMLTextAreaElement).disabled).toBe(false))
+  })
+
+  it('a linha do que o cartão gerou fica depois dele, também com os campos de volta; a de antes fica onde estava', async () => {
+    const rede = fakeNetwork()
+    let terminou = false
+    const execucao = () => ({
+      status: 200,
+      corpo: { id: id(951), tarefa: 'gerar_atividade_objetiva', estado: terminou ? 'concluida' : 'rodando', resultado: terminou ? { tipo: 'artefato', artefatoId: ATIVIDADE.id, entregaId: null } : null, erro: null },
+    })
+    instalar(rede, { execucao, conversa: (conversaId) => conversaCom([dela(1, PEDIDO_DELA), gerado(2, id(701), 'Atividade de antes'), ...(terminou ? [gerado(3, ATIVIDADE.id, ATIVIDADE.titulo)] : [])], conversaId) })
+    cartaoDaConversa(A).guardar(CARTAO_DE_ATIVIDADE)
+    montar(caminhoDaConversaDoProfessor(A))
+    await screen.findByText(PEDIDO_DELA)
+    const usuario = userEvent.setup()
+    await usuario.click(await screen.findByRole('button', { name: 'Gerar atividade' }))
+    terminou = true
+    const vemDepois = (antes: Node, depois: Node) => (antes.compareDocumentPosition(depois) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+    const aNova = () => screen.getByRole('link', { name: `Abrir em Criados: ${ATIVIDADE.titulo}` })
+    await waitFor(() => expect(aNova()).toBeTruthy(), { timeout: 5_000 })
+    const cartao = screen.getByRole('region', { name: 'Ferramenta Atividade' })
+    expect(vemDepois(cartao, aNova())).toBe(true)
+    expect(vemDepois(screen.getByRole('link', { name: 'Abrir em Criados: Atividade de antes' }), cartao)).toBe(true)
+    await usuario.click(screen.getByRole('button', { name: 'Editar os campos' }))
+    await screen.findByRole('button', { name: 'Gerar atividade' })
+    expect(vemDepois(cartao, aNova())).toBe(true)
+  })
+
+  it('a geração que sobrou de um cartão já fechado não abre cartão nenhum', async () => {
+    const rede = fakeNetwork()
+    instalar(rede)
+    geracaoDe(A).guardar({
+      etapa: 'concluida',
+      pedido: { ferramenta: 'atividade_objetiva', parametros: { turmaId: TURMA_A.id, disciplinaId: QUIMICA.id, tema: 'Estequiometria', quantidade: 10, discursivas: 0 } },
+      chaveEnvio: 'chave-1',
+      execucaoId: id(951),
+      resultado: { tipo: 'artefato', artefatoId: ATIVIDADE.id, entregaId: null },
+    })
+    montar(caminhoDaConversaDoProfessor(A))
+    await caixa()
+    expect(cartaoDaConversa(A).read()).toBeUndefined()
+    expect(cartoes()).toHaveLength(0)
+  })
+
+  it('a geração que falhou dentro da conversa é repetida com o id dela', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { execucao: { status: 200, corpo: { id: id(951), tarefa: 'gerar_atividade_objetiva', estado: 'falhou', resultado: null, erro: 'IA_INDISPONIVEL' } } })
+    const corpos = corposEnviados(GERAR_ATIVIDADE)
+    cartaoDaConversa(A).guardar(CARTAO_DE_ATIVIDADE)
+    montar(caminhoDaConversaDoProfessor(A))
+    const usuario = userEvent.setup()
+    await usuario.click(await screen.findByRole('button', { name: 'Gerar atividade' }))
+    await usuario.click(await screen.findByRole('button', { name: 'Tentar de novo' }, { timeout: 5_000 }))
+    await waitFor(() => expect(corpos).toHaveLength(2))
+    expect(corpos.map((corpo) => corpo['conversaId'])).toEqual([A, A])
+  })
+
+  it('a geração que terminou é da conversa dela: abrir a ferramenta em outra não a apaga, e reaberta nela começa em branco e não volta', async () => {
+    const rede = fakeNetwork()
+    instalar(rede)
+    cartaoDaConversa(A).guardar(CARTAO_DE_ATIVIDADE)
+    geracaoDe(A).guardar({
+      etapa: 'concluida',
+      pedido: { ferramenta: 'atividade_objetiva', parametros: { turmaId: TURMA_A.id, disciplinaId: QUIMICA.id, tema: 'Estequiometria', quantidade: 10, discursivas: 0 } },
+      chaveEnvio: 'chave-1',
+      execucaoId: id(951),
+      resultado: { tipo: 'artefato', artefatoId: ATIVIDADE.id, entregaId: null },
+    })
+    const localizacao = montar(caminhoDaConversaDoProfessor(A))
+    await screen.findByRole('region', { name: 'Ferramenta Atividade' })
+    localizacao.ir(caminhoDaConversaDoProfessor(B))
+    await caixa()
+    act(() => openCartaoNaConversa(B, CARTAO_DE_ATIVIDADE))
+    expect(await screen.findByRole('button', { name: 'Gerar atividade' })).toBeTruthy()
+    localizacao.ir(caminhoDaConversaDoProfessor(A))
+    await screen.findByRole('region', { name: 'Ferramenta Atividade' })
+    expect(geracaoDe(A).read()?.etapa).toBe('concluida')
+    expect(gerarAtividade()).toBeNull()
+    act(() => openCartaoNaConversa(A, CARTAO_DE_ATIVIDADE))
+    expect(await screen.findByRole('button', { name: 'Gerar atividade' })).toBeTruthy()
+    localizacao.ir(caminhoDaConversaDoProfessor(B))
+    localizacao.ir(caminhoDaConversaDoProfessor(A))
+    expect(await screen.findByRole('button', { name: 'Gerar atividade' })).toBeTruthy()
   })
 })
 
@@ -691,6 +864,8 @@ describe('o pedido do Início, antes e depois do `202` (5.0)', () => {
     const rede = fakeNetwork()
     const presas = respostasPresas()
     instalar(rede, { mensagens: presas.resposta })
+    rede.responderPor('/v1/ferramentas/rubrica/gerar', { status: 202, corpo: { execucaoId: id(952) } })
+    const corpos = corposEnviados('/v1/ferramentas/rubrica/gerar')
     const localizacao = montar(PROFESSOR_ROUTES.novaConversa)
     await escrever(DO_INICIO.texto)
     const usuario = userEvent.setup()
@@ -701,9 +876,37 @@ describe('o pedido do Início, antes e depois do `202` (5.0)', () => {
     act(() => presas.liberar[0]?.(aceito(A)))
     await waitFor(() => expect(localizacao.history.at(-1)).toBe(caminhoDaConversaDoProfessor(A)))
     expect(screen.getByRole('region', { name: 'Ferramenta Rubrica' })).toBeTruthy()
+    // E o que ele gerar daqui em diante é da conversa que nasceu.
+    await usuario.type(await screen.findByLabelText(/Enunciado da questão/), 'Explique o que é o reagente limitante.')
+    await usuario.click(screen.getByRole('button', { name: 'Gerar rubrica' }))
+    await waitFor(() => expect(corpos).toHaveLength(1))
+    expect(corpos[0]?.['conversaId']).toBe(A)
     localizacao.ir(PROFESSOR_ROUTES.novaConversa)
     await caixa()
     expect(screen.queryByRole('link', { name: 'Voltar ao pedido' })).toBeNull()
+  })
+
+  it('o cartão que já mandou gerar em `/conversa` fica lá quando a conversa nasce: a geração dele saiu sem conversa', async () => {
+    const rede = fakeNetwork()
+    const presas = respostasPresas()
+    instalar(rede, { mensagens: presas.resposta })
+    const corpos = corposEnviados(GERAR_ATIVIDADE)
+    const localizacao = montar(PROFESSOR_ROUTES.novaConversa)
+    await escrever(DO_INICIO.texto)
+    await caixa()
+    act(() => openCartaoNaConversa(CONVERSA_NOVA, CARTAO_DE_ATIVIDADE))
+    const usuario = userEvent.setup()
+    await usuario.click(await screen.findByRole('button', { name: 'Gerar atividade' }))
+    await waitFor(() => expect(geracaoDe(CONVERSA_NOVA).read()?.etapa).toBe('esperando'))
+    expect(corpos[0]).not.toHaveProperty('conversaId')
+
+    act(() => presas.liberar[0]?.(aceito(A)))
+    await waitFor(() => expect(localizacao.history.at(-1)).toBe(caminhoDaConversaDoProfessor(A)))
+    expect(cartoes()).toHaveLength(0)
+    localizacao.ir(PROFESSOR_ROUTES.novaConversa)
+    await usuario.click(await screen.findByRole('link', { name: 'Voltar ao pedido' }))
+    await screen.findByRole('region', { name: 'Ferramenta Atividade' })
+    await waitFor(() => expect(gerando()).not.toBeNull())
   })
 
   it('o pedido enviado do Início fecha o cartão que esperava em `/conversa`', async () => {
@@ -897,7 +1100,7 @@ describe('o pedido do Início, antes e depois do `202` (5.0)', () => {
     instalar(rede)
     cicloDaConversa(CONVERSA_NOVA).guardar({ etapa: 'falhou', pedido: DO_INICIO, chaveEnvio: 'chave-1', erro: 'IA_INDISPONIVEL' })
     cartaoDaConversa(CONVERSA_NOVA).guardar({ ferramenta: 'rubrica', iniciais: { turma: VALOR_DA_TURMA_A } })
-    CICLO_DA_FERRAMENTA.rubrica.guardar({ etapa: 'concluida', pedido: { ferramenta: 'rubrica', parametros: { turmaId: TURMA_A.id, disciplinaId: QUIMICA.id, formato: 'discursiva', enunciado: 'Explique o que é mol.', niveis: 3 } }, chaveEnvio: 'chave-2', execucaoId: id(951), resultado: { tipo: 'artefato', artefatoId: ATIVIDADE.id, entregaId: null } })
+    geracaoDaFerramenta('rubrica', CONVERSA_NOVA).guardar({ etapa: 'concluida', pedido: { ferramenta: 'rubrica', parametros: { turmaId: TURMA_A.id, disciplinaId: QUIMICA.id, formato: 'discursiva', enunciado: 'Explique o que é mol.', niveis: 3 } }, chaveEnvio: 'chave-2', execucaoId: id(951), resultado: { tipo: 'artefato', artefatoId: ATIVIDADE.id, entregaId: null } })
     montar(PROFESSOR_ROUTES.conversa)
     const cartao = await screen.findByRole('region', { name: 'Ferramenta Rubrica' })
     await caixa()

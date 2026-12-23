@@ -1864,6 +1864,19 @@ para o código anterior, com a migration `0070` já aplicada. A `0070` só expan
 
 **Depois:** registre no `TODO.md` a janela da volta e as provas no papel que estavam abertas (só contagem por escola), e confira que cada uma foi encerrada pela professora, e não pela rotina.
 
+## Subir o código da F7: o `worker-ia` antes da API e da web (procedimento)
+
+*Procedimento, não alerta: não há regra em `infra/grafana/alertas/`. Vale para a subida da chat-e-ferramentas-professor (F7; Tech Spec, seção 7c), em que o cartão passa a mandar a conversa em que gerou.*
+
+**Por quê.** O pedido do cartão grava o `conversaId` na `entrada` da execução, e o `worker-ia` valida a entrada por um esquema estrito. O `worker-ia` anterior recusa a chave: a execução termina `falhou`, com `NAO_ENCONTRADO`, e a professora vê a falha no cartão. O `worker-ia` novo lê a entrada com e sem a chave, por isso ele sobe primeiro.
+
+**Ordem, fora do horário letivo** (regra 80, item 9), depois das migrations:
+
+1. Suba o `worker-ia` novo: `docker compose up -d --no-deps worker-ia-1 worker-ia-2`.
+2. Só com os dois saudáveis (`docker compose ps worker-ia-1 worker-ia-2`), suba a API e a web.
+
+Se a subida juntou tudo de uma vez e um cartão falhou na janela, basta a professora gerar de novo. A API nova já não tem `GET /v1/assistente/conversa`: a aba aberta com a web anterior à F7 recebe 404 na conversa até recarregar.
+
 ## Voltar o código depois da F7 (rollback)
 
 *Procedimento, não alerta: não há regra em `infra/grafana/alertas/`. Vale para a volta da versão com várias conversas por professor no Assistente (chat-e-ferramentas-professor, F7; migrations `0080` a `0082`; Tech Spec, seção 7c) para a de antes dela. As colunas e o check novos **ficam**: `titulo` e `atualizada_em` têm padrão, e o código anterior grava sem citá-los. O que o procedimento prova está em `apps/api/test/volta-da-f7.int.test.ts`, que roda os blocos de SQL desta seção.*

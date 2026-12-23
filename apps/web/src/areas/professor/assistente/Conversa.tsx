@@ -23,9 +23,10 @@ import { usePageTitle } from '../../../document-title'
 import { AvisoDeIA, AvisoDeSuspensao, FalhaDoPedido } from '../comum/avisos'
 import { CaixaDoAssistente } from './CaixaDoAssistente'
 import { CartaoDeFerramenta } from '../ferramentas/CartaoDeFerramenta'
-import { cartaoDaProposta, itensDaConversa, marcaDoFim, mensagensNaTela, pedidoDeSoConversar, pendenteNaConversa, propostaQuePergunta } from './conversa'
+import { ArtefatoNaConversa } from './ArtefatoNaConversa'
+import { cartaoDaProposta, ficaDepoisDoCartao, itensDaConversa, marcaDoFim, mensagensNaTela, pedidoDeSoConversar, pendenteNaConversa, propostaQuePergunta, type ItemDaConversa } from './conversa'
 import { ferramentaDoCatalogo } from '../ferramentas/ferramentas'
-import { openCartaoNaConversa, cartaoDaConversa, cicloDaConversa, CICLO_DA_FERRAMENTA, CONTEXTO_ESCOLHIDO, CONVERSA_NASCIDA, CONVERSA_NOVA, FOCAR_A_CAIXA, sendPedidoDaConversa, ESCOLHAS_DAS_PROPOSTAS, type EscolhaDaProposta, type PedidoDaConversa } from './memoria-do-professor'
+import { anotarGeradoNoCartao, openCartaoNaConversa, cartaoDaConversa, cicloDaConversa, geracaoDaFerramenta, CONTEXTO_ESCOLHIDO, CONVERSA_NASCIDA, CONVERSA_NOVA, FOCAR_A_CAIXA, sendPedidoDaConversa, ESCOLHAS_DAS_PROPOSTAS, type EscolhaDaProposta, type PedidoDaConversa } from './memoria-do-professor'
 import { turmaEscolhida, turmasDaProfessora } from '../comum/turmas-da-professora'
 
 /** As duas respostas à pergunta da D18, **do mesmo peso**: nenhuma é a "certa" (D59), e a peça `ChoicePrompt` as desenha iguais. */
@@ -106,10 +107,15 @@ function TelaDaConversa({ conversaId, aoNascer }: { readonly conversaId: string 
   // Do `md` para cima a página não rola: a tela cabe na janela, e as mensagens rolam por dentro, com a caixa embaixo.
   const miolo = useTopoDoMiolo<HTMLDivElement>()
   // A geração do cartão aberto, só para saber se ele ainda ocupa a tela: quem a conduz é o próprio cartão.
-  const geracaoDoCartao = useTabStore(CICLO_DA_FERRAMENTA[cartao?.ferramenta ?? 'atividade_objetiva'])
+  const geracaoDoCartao = useTabStore(geracaoDaFerramenta(cartao?.ferramenta ?? 'atividade_objetiva', chave))
   // Com o cartão no formulário ou gerando, a ação da tela é a dele ("Gerar"): a caixa espera, e "Cancelar" a devolve.
   // Com o resultado pronto, a conversa segue: o pedido seguinte fecha o cartão.
   const cartaoOcupaATela = cartao !== undefined && geracaoDoCartao?.etapa !== 'concluida'
+  const artefatoDoCartao = geracaoDoCartao?.etapa === 'concluida' && geracaoDoCartao.resultado.tipo === 'artefato' ? geracaoDoCartao.resultado.artefatoId : undefined
+  // Antes de desenhar, e antes de a conversa ser lida de novo: a linha já nasce depois do cartão.
+  useLayoutEffect(() => {
+    if (artefatoDoCartao !== undefined) anotarGeradoNoCartao(chave, artefatoDoCartao)
+  }, [chave, artefatoDoCartao])
 
   const lidas = conversa.data === undefined ? [] : mensagensEmOrdem(conversa.data.pages)
   const pendente = pendenteNaConversa(lidas, ciclo)
@@ -172,7 +178,7 @@ function TelaDaConversa({ conversaId, aoNascer }: { readonly conversaId: string 
   const secaoDoCartao = useRef<HTMLElement>(null)
   const barra = useRef<HTMLDivElement>(null)
   const cartaoAnterior = useRef<string | undefined>(undefined)
-  // Também o que falhou, sem cartão: quem volta a ele por "Voltar ao pedido" continua na caixa, e não no `body`.
+  // Com o cartão aberto, o foco é dele, e não da caixa.
   const chegouComPedido = useRef(emCurso(ciclo) || (ciclo?.etapa === 'falhou' && cartao === undefined))
   // Há o que mostrar: a conversa foi lida, ou é a que ainda não nasceu, ou tem um pedido daqui esperando a leitura.
   const mostraLista = conversaId === undefined || conversa.data !== undefined || pendente !== undefined
@@ -220,6 +226,40 @@ function TelaDaConversa({ conversaId, aoNascer }: { readonly conversaId: string 
       </Page>
     )
 
+  const depoisDoCartao = (item: ItemDaConversa) => ficaDepoisDoCartao(item, cartao?.gerados ?? [])
+  function desenhar(item: ItemDaConversa) {
+    // O pedido que ainda não voltou da API: no lugar dele, antes da resposta.
+    if (item.tipo === 'pedido') return <UserMessage key="pedido-no-ar">{item.texto}</UserMessage>
+    const { mensagem } = item
+    if (mensagem.autor === 'usuario') return <UserMessage key={mensagem.id}>{mensagem.texto}</UserMessage>
+    if (mensagem.tipo === 'texto')
+      return (
+        <AIMessage key={mensagem.id} agente="assistente_de_ensino">
+          <AIText texto={mensagem.texto} citacoes={mensagem.citacoes} materiais={titulos} />
+        </AIMessage>
+      )
+    if (mensagem.tipo === 'artefato_gerado')
+      return (
+        <AIMessage key={mensagem.id} agente="assistente_de_ensino">
+          <ArtefatoNaConversa mensagem={mensagem} />
+        </AIMessage>
+      )
+    const escolhida = escolhas[mensagem.id]
+    const aberta = perguntando === mensagem.id
+    return (
+      <AIMessage key={mensagem.id} agente="assistente_de_ensino">
+        {aberta ? (
+          <ChoicePrompt pergunta={mensagem.texto} opcoes={opcoesDaProposta(mensagem)} aoEscolher={(escolha) => aoEscolher(mensagem, escolha)} desligada={suspensa} />
+        ) : (
+          <div className="flex min-w-0 flex-col items-start gap-2">
+            <AIText texto={mensagem.texto} citacoes={[]} materiais={titulos} />
+            {escolhida !== undefined && <ChoicePrompt pergunta={mensagem.texto} opcoes={opcoesDaProposta(mensagem)} escolhida={escolhida} aoEscolher={() => undefined} />}
+          </div>
+        )}
+      </AIMessage>
+    )
+  }
+
   const titulo = conversa.data?.pages[0]?.conversa.titulo
 
   return (
@@ -238,39 +278,7 @@ function TelaDaConversa({ conversaId, aoNascer }: { readonly conversaId: string 
 
           {mostraLista && (
             <ListaDeMensagens rotulo="Conversa com o Assistente de ensino" ocupada={pendente?.pensando === true}>
-              {itens.map((item) => {
-                // O pedido que ainda não voltou da API: no lugar dele, antes da resposta.
-                if (item.tipo === 'pedido') return <UserMessage key="pedido-no-ar">{item.texto}</UserMessage>
-                const { mensagem } = item
-                if (mensagem.autor === 'usuario') return <UserMessage key={mensagem.id}>{mensagem.texto}</UserMessage>
-                if (mensagem.tipo === 'texto')
-                  return (
-                    <AIMessage key={mensagem.id} agente="assistente_de_ensino">
-                      <AIText texto={mensagem.texto} citacoes={mensagem.citacoes} materiais={titulos} />
-                    </AIMessage>
-                  )
-                // O que o cartão desta conversa gerou: por ora só o título, sem link.
-                if (mensagem.tipo === 'artefato_gerado')
-                  return (
-                    <AIMessage key={mensagem.id} agente="assistente_de_ensino">
-                      <AIText texto={`Criado em Criados: ${mensagem.titulo}`} citacoes={[]} materiais={titulos} />
-                    </AIMessage>
-                  )
-                const escolhida = escolhas[mensagem.id]
-                const aberta = perguntando === mensagem.id
-                return (
-                  <AIMessage key={mensagem.id} agente="assistente_de_ensino">
-                    {aberta ? (
-                      <ChoicePrompt pergunta={mensagem.texto} opcoes={opcoesDaProposta(mensagem)} aoEscolher={(escolha) => aoEscolher(mensagem, escolha)} desligada={suspensa} />
-                    ) : (
-                      <div className="flex min-w-0 flex-col items-start gap-2">
-                        <AIText texto={mensagem.texto} citacoes={[]} materiais={titulos} />
-                        {escolhida !== undefined && <ChoicePrompt pergunta={mensagem.texto} opcoes={opcoesDaProposta(mensagem)} escolhida={escolhida} aoEscolher={() => undefined} />}
-                      </div>
-                    )}
-                  </AIMessage>
-                )
-              })}
+              {itens.filter((item) => !depoisDoCartao(item)).map(desenhar)}
 
               {pendente?.pensando === true && <ThinkingIndicator agente="assistente_de_ensino" demorando={demorando} />}
               {pendente?.erro !== undefined && <FalhaDoPedido erro={pendente.erro} funcao="conversa_e_ferramentas" aoTentarDeNovo={retryDoPedido} />}
@@ -284,9 +292,10 @@ function TelaDaConversa({ conversaId, aoNascer }: { readonly conversaId: string 
               {cartao !== undefined && (
                 <section ref={secaoDoCartao} tabIndex={-1} aria-label={`Ferramenta ${ferramentaDoCatalogo(cartao.ferramenta).nome}`} className="min-w-0 scroll-mt-20 md:scroll-mt-0 rounded-cartao border-2 border-borda bg-superficie p-4 lg:p-5">
                   {/* A `key` pela ferramenta e pelo que ela já sabe: outro cartão é outro formulário, e não o anterior com os valores dele. */}
-                  <CartaoDeFerramenta key={`${cartao.ferramenta}-${JSON.stringify(cartao.iniciais)}`} ferramenta={cartao.ferramenta} iniciais={cartao.iniciais} nivel={2} comIcone aoCancelar={() => cartaoDaConversa(chave).guardar(undefined)} />
+                  <CartaoDeFerramenta key={`${cartao.ferramenta}-${JSON.stringify(cartao.iniciais)}`} ferramenta={cartao.ferramenta} conversa={chave} iniciais={cartao.iniciais} nivel={2} comIcone aoCancelar={() => cartaoDaConversa(chave).guardar(undefined)} />
                 </section>
               )}
+              {itens.filter(depoisDoCartao).map(desenhar)}
             </ListaDeMensagens>
           )}
 

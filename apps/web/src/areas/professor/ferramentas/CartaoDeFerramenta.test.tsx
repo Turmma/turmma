@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { MENSAGENS_DE_ERRO, TAMANHO_MAXIMO_DO_TEMA, buildTime, type ChaveDeFuncao } from '@educa/shared'
+import { FERRAMENTAS, MENSAGENS_DE_ERRO, TAMANHO_MAXIMO_DO_TEMA, buildTime, type ChaveDeFuncao } from '@educa/shared'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, type Mock } from 'vitest'
@@ -10,7 +10,7 @@ import { PROFESSOR_ROUTES } from '../../../paths'
 import { CartaoDeFerramenta } from './CartaoDeFerramenta'
 import { TEXTO_DA_SUSPENSAO } from '../comum/avisos'
 import type { IniciaisDaFerramenta } from './ferramentas'
-import { CICLO_DA_FERRAMENTA } from '../assistente/memoria-do-professor'
+import { geracaoDaFerramenta } from '../assistente/memoria-do-professor'
 
 /**
  * O cartão da ferramenta (telas do professor, 4.0; RF8 e RF9): o motor de sempre, com o ícone ilustrado de 32 px antes do
@@ -73,7 +73,7 @@ function montar(ferramenta: 'atividade_objetiva' | 'plano_de_aula' | 'adaptacao'
 }
 
 beforeEach(() => {
-  for (const lugar of Object.values(CICLO_DA_FERRAMENTA)) lugar.guardar(undefined)
+  for (const ferramenta of FERRAMENTAS) geracaoDaFerramenta(ferramenta).guardar(undefined)
 })
 
 afterEach(() => {

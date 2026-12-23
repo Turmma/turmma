@@ -165,13 +165,9 @@ describe('contratos de saída: nenhuma resposta traz credencial, segredo ou iden
     expect(camposDoEsquema(shared.gravarPlanilhaResponseSchema)).toEqual(['id'])
   })
 
-  it('F7 2.0: o envio ao Assistente responde a execução e a conversa, e a leitura diz o id dela, sem título nem dono; a varredura os enxerga', () => {
-    expect(esquemasDeResposta.map(([nome]) => nome)).toEqual(expect.arrayContaining(['mensagemAceitaResponseSchema', 'conversaDoAssistenteResponseSchema']))
+  it('F7 2.0: o envio ao Assistente responde a execução e a conversa, e só elas; a varredura o enxerga', () => {
+    expect(esquemasDeResposta.map(([nome]) => nome)).toEqual(expect.arrayContaining(['mensagemAceitaResponseSchema']))
     expect(camposDoEsquema(shared.mensagemAceitaResponseSchema)).toEqual(['execucaoId', 'conversaId'])
-    const daLeitura = camposDoEsquema(shared.conversaDoAssistenteResponseSchema)
-    expect(daLeitura).toContain('conversaId')
-    // O único título é o do material que o cartão gerou, na linha dele (4.0, Tech Spec §4): o da conversa não sai.
-    expect(daLeitura.filter((campo) => /titulo|usuario|escola/iu.test(campo))).toEqual(['mensagens[].titulo'])
   })
 
   it('F7 12.0: a lista e a leitura por id das conversas saem com as chaves declaradas, sem dono, execução nem consumo, e recusam chave a mais', () => {

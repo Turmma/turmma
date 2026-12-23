@@ -165,6 +165,20 @@ aberto por um atalho fica ali, e o pedido enviado passa ao endereço da conversa
 a devolve, sem entrada nova no histórico e sem tirar o foco da caixa. Se a professora já saiu dali ou
 mandou outro pedido, o endereço não muda, e o pedido está na conversa que nasceu.
 
+**A geração do cartão também é de uma conversa só** (F7). A mesma ferramenta gerando numa e aberta em outra mostra ali o
+formulário; o "Gerando…" e o resultado ficam na conversa em que ela pediu, e a página Ferramentas tem a geração dela. O
+cartão de uma conversa que já nasceu gera com o id dela; o de `/conversa` gera sem, e o resultado fica no cartão e em
+Criados. Se o cartão aberto em `/conversa` já mandou gerar quando a API devolve a conversa, ele fica onde nasceu, e
+"Voltar ao pedido" leva até ele.
+
+Quando a geração termina, a conversa é lida de novo e ganha **a linha do que foi criado**, assinada pelo Assistente:
+"Criado em Criados: <título>", a ferramenta, o aviso "É um rascunho: revise antes de usar com a turma." e **Abrir em
+Criados**, que leva à folha do artefato. Se ela não acompanha mais a turma, ficam o título e a ferramenta, sem link, com
+"Você não acompanha mais esta turma.". **Enquanto o cartão está aberto, a linha do que ele gerou fica logo depois
+dele**, também quando ela volta a editar os campos; fechado o cartão, vai para o lugar dela na conversa. Assim o resultado não
+sai da vista quando a geração termina, e a linha não puxa a rolagem. Para o leitor de tela, cada link diz o título ("Abrir em
+Criados: <título>"). **A Adaptação fica de fora:** tem rota própria, não manda o id da conversa e não ganha linha nela.
+
 Com "só conversar", o chat responde normalmente, sem artefato salvo, e continua citando o
 material.
 
@@ -214,7 +228,8 @@ a descrição de campos de cada ferramenta sai de `descricaoDaFerramenta`
 (`apps/web/src/components/ui/ai/schema-form.ts` e `SchemaForm.tsx`). Campos numéricos em sequência
 dividem a linha a partir de 640 px. **A Rubrica é a exceção**: pede texto longo e campos que dependem
 de outro, e tem formulário próprio (`ferramentas/CartaoDaRubrica.tsx`), com o mesmo ciclo de envio, os
-mesmos três estados e o mesmo pedido recolhido; na conversa e em Ferramentas é a mesma peça (D18).
+mesmos três estados e o mesmo pedido recolhido; na conversa e em Ferramentas é a mesma peça (D18). A peça é uma; **o que
+cada lugar está gerando é dele** (F7): a página Ferramentas não mostra a geração de uma conversa, nem o contrário.
 
 **O cartão Rubrica** (assistente-e-papel-na-discursiva, 9.0; Ferramentas › Corrigir). No alto, três avisos fixos: aqui não é
 lugar de texto de aluno; a IA monta a rubrica e não corrige, não avalia nem dá nota; e a rubrica se lê antes de aplicar. Os

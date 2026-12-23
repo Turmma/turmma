@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import type { Locator, Page } from '@playwright/test'
 import { MENSAGENS_DE_ERRO } from '../packages/shared/src/errors/messages.ts'
-import { atividadeSintetica, apiError, mensagemDela, gate, mockAssistenteApi, propostaDeAtividade, propostaDeRubrica, respostaComPagina, TITULO_DO_MATERIAL } from './support/assistente.ts'
+import { atividadeSintetica, apiError, mensagemDela, gate, linhaDoArtefato, mockAssistenteApi, propostaDeAtividade, propostaDeRubrica, respostaComPagina, TITULO_DO_MATERIAL } from './support/assistente.ts'
 import { paginaNaoRola } from './support/coordenacao.ts'
 import { abrirNavegacao, entrarPelaApi, entrarPorEmail, escolherNoSeletor, esperarNovaConversa, lateral, nomeNoSeletor, recarregarSemMedirAPrimeiraCarga, SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
 import { caixa } from './support/professor-flow.ts'
 import { activate, entrar, irPara, SCREEN_TIMEOUT_MS, recarregar, selosDeIA, UUID, VOCABULARIO_DE_NOTA } from './support/professor/scenario.ts'
 import { ALVO_DE_TOQUE_PRINCIPAL_PX, horizontalOverflow, seriousViolations } from './support/checks.ts'
 import { expect, loadUnthrottled, test } from './support/profiles.ts'
+import { soltarEEsperarO202Lido } from './support/o-202-lido.ts'
 import { suspenderFuncaoPelaTurmma, suspenderFuncaoPorOutraPessoa } from './support/governanca.ts'
 import { confirmarVinculosNoBanco, convidarProfessorNoBanco, criarAlocacaoDoProfessor, criarConversaNoBanco, criarEquipeComSenha, criarProfessoraNaEscola, criarUsuarioEmOutraEscola } from './support/seed.ts'
 
@@ -18,20 +19,6 @@ import { confirmarVinculosNoBanco, convidarProfessorNoBanco, criarAlocacaoDoProf
 async function enviarPedido(page: Page, texto: string, hasTouch: boolean): Promise<void> {
   await caixa(page).fill(texto)
   await activate(page.getByRole('button', { name: 'Enviar' }), hasTouch)
-}
-
-/** Solta o `202` preso e espera a tela ler o corpo dele e ter a vez de desenhar: antes disso, ausência nenhuma prova. */
-async function soltarEEsperarO202Lido(page: Page, soltar: () => void): Promise<void> {
-  await page.evaluate(() => {
-    const ler = Response.prototype.json
-    Response.prototype.json = function (this: Response) {
-      const corpo = ler.call(this)
-      if (this.url.endsWith('/assistente/mensagens')) void corpo.then(() => requestAnimationFrame(() => setTimeout(() => document.documentElement.setAttribute('data-202-lido', ''), 0)))
-      return corpo
-    }
-  })
-  soltar()
-  await expect(page.locator('html[data-202-lido]')).toHaveCount(1, { timeout: SCREEN_TIMEOUT_MS })
 }
 
 /** A largura e a altura, em pixels inteiros, para comparar duas opções. */
@@ -155,13 +142,19 @@ test.describe('a conversa (11.3)', () => {
     await expect.poll(() => api.pedidosEm(/gerar$/).length).toBe(1)
     const gerar = api.pedidosEm(/gerar$/)[0]
     expect(gerar?.caminho).toBe('/v1/ferramentas/atividade_objetiva/gerar')
-    expect(gerar?.corpo).toMatchObject({ turmaId, disciplinaId, tema: 'Estequiometria', quantidade: 2 })
+    expect(gerar?.corpo).toMatchObject({ turmaId, disciplinaId, tema: 'Estequiometria', quantidade: 2, conversaId: api.conversaId })
 
     // A geração conclui: a resposta com a assinatura, a página de cada questão, as fontes e as ações à vista.
     const artefato = atividadeSintetica(turmaId, disciplinaId)
     api.artefatos = [artefato]
+    api.conversa = [...api.conversa, linhaDoArtefato(artefato.titulo, artefato.id)]
     api.concluir(api.ultimaExecucao(), { tipo: 'artefato', artefatoId: artefato.id, entregaId: null })
     await expect(cartao.getByText(artefato.titulo)).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+    // A conversa é lida de novo quando o cartão termina: a linha dele aparece, com o caminho até a folha e o aviso de rascunho.
+    const linha = conversa.locator('article').filter({ hasText: `Criado em Criados: ${artefato.titulo}` })
+    await expect(linha.getByRole('link', { name: 'Abrir em Criados' })).toHaveAttribute('href', `/professor/artefatos/${artefato.id}`, { timeout: SCREEN_TIMEOUT_MS })
+    await expect(linha).toContainText('É um rascunho: revise antes de usar com a turma.')
+    expect(await page.getByRole('main').innerText()).not.toMatch(VOCABULARIO_DE_NOTA)
     // A troca de "Gerando…" pelo resultado é anunciada a quem não vê a tela.
     await expect(cartao.locator('[data-anuncio-do-resultado]')).toHaveText('Atividade: geração concluída. O resultado está logo abaixo do pedido.')
     await expect(cartao.getByText('Assistente · conversa e ferramentas')).toBeVisible()
@@ -170,8 +163,8 @@ test.describe('a conversa (11.3)', () => {
     await expect(cartao.getByText(`Fontes (2): ${TITULO_DO_MATERIAL}, p. 142 · p. 145`)).toBeVisible()
     await expect(cartao.getByRole('link', { name: 'Abrir o artefato' })).toBeVisible()
     await expect(cartao.getByRole('button', { name: 'Exportar em PDF' })).toBeVisible()
-    // Toda saída de IA da tela leva o selo: a proposta e o que a ferramenta gerou.
-    await expect(selosDeIA(page.getByRole('main'))).toHaveCount(2)
+    // Toda saída de IA da tela leva o selo: a proposta, a linha do que foi gerado e o que a ferramenta gerou.
+    await expect(selosDeIA(page.getByRole('main'))).toHaveCount(3)
     await expect(page.getByText(/Seu time/)).toHaveCount(0)
     expect(await horizontalOverflow(page)).toBe(0)
     expect(await seriousViolations(page)).toEqual([])
@@ -496,7 +489,7 @@ async function aCaixaFicaNoPe(page: Page): Promise<void> {
 async function oCartaoAbreNoTopo(page: Page): Promise<void> {
   if ((page.viewportSize()?.width ?? 0) < 768) return
   const folga = () => page.getByRole('region', { name: 'Ferramenta Atividade' }).evaluate((cartao) => cartao.getBoundingClientRect().top - (cartao.closest('[aria-label="Mensagens da conversa"]')?.getBoundingClientRect().top ?? 0))
-  await expect.poll(folga, { message: 'o cartão aberto não começa no topo das mensagens' }).toBeLessThanOrEqual(8)
+  await expect.poll(async () => Math.abs(await folga()), { message: 'o cartão aberto não começa no topo das mensagens' }).toBeLessThanOrEqual(8)
 }
 
 test.describe('cada conversa no próprio endereço (chat-e-ferramentas-professor, 5.0)', () => {
@@ -639,6 +632,9 @@ test.describe('cada conversa no próprio endereço (chat-e-ferramentas-professor
     api.tituloDaConversa = 'Revisão de estequiometria, reagente limitante e rendimento para a prova de maio.'
     expect(api.tituloDaConversa).toHaveLength(80)
     api.conversa = [1, 2, 3, 4, 5, 6].flatMap((numero) => [mensagemDela(`pergunta ${String(numero)}`, turmaId, disciplinaId), respostaComPagina(`Resposta ${String(numero)}, com algumas linhas de texto para a conversa ficar mais alta que a janela.`)])
+    // O que já foi criado nela: um artefato de turma que ela não acompanha mais, e outro com um título que não quebra em palavra.
+    const tituloComprido = `Atividade — ${'estequiometriareagentelimitante'.repeat(4)}`
+    api.conversa.push(linhaDoArtefato('Atividade de outra turma', null), linhaDoArtefato(tituloComprido, randomUUID()))
     api.conversa.push(mensagemDela('monta uma atividade de estequiometria', turmaId, disciplinaId), propostaDeAtividade(turmaId, disciplinaId))
     await irPara(page, `/professor/conversa/${api.conversaId}`)
     await expect(page.getByRole('heading', { level: 1, name: api.tituloDaConversa })).toBeAttached({ timeout: SCREEN_TIMEOUT_MS })
@@ -649,6 +645,25 @@ test.describe('cada conversa no próprio endereço (chat-e-ferramentas-professor
     await conferirATela(page, 1)
     await aCaixaFicaNoPe(page)
     await oCartaoAbreNoTopo(page)
+    await expect(page.getByText('Você não acompanha mais esta turma.')).toHaveCount(1)
+    await expect(page.getByRole('link', { name: 'Abrir em Criados' })).toHaveCount(1)
+    // A geração termina: o resultado no cartão e a linha dele na conversa, na mesma tela.
+    const cartao = page.locator('[data-cartao-de-ferramenta="atividade_objetiva"]')
+    await activate(cartao.getByRole('button', { name: 'Gerar atividade' }), hasTouch)
+    await expect.poll(() => api.pedidosEm(/gerar$/).length).toBe(1)
+    await expect(cartao.getByRole('status').filter({ hasText: 'Gerando' })).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+    const topoDoCartao = async () => Math.round((await page.getByRole('region', { name: 'Ferramenta Atividade' }).boundingBox())?.y ?? Number.NaN)
+    const comOGerando = await topoDoCartao()
+    const artefato = atividadeSintetica(turmaId, disciplinaId, { titulo: tituloComprido })
+    api.artefatos = [artefato]
+    api.conversa = [...api.conversa, linhaDoArtefato(artefato.titulo, artefato.id)]
+    api.concluir(api.ultimaExecucao(), { tipo: 'artefato', artefatoId: artefato.id, entregaId: null })
+    await expect(cartao.getByRole('link', { name: 'Abrir o artefato' })).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+    await expect(page.getByRole('link', { name: 'Abrir em Criados' })).toHaveCount(2, { timeout: SCREEN_TIMEOUT_MS })
+    // A linha do que ele gerou entrou, e o cartão está onde estava, com o resultado à vista: "visível" não prova, o que sai da janela também é.
+    await expect.poll(async () => Math.abs((await topoDoCartao()) - comOGerando), { message: 'a linha do artefato tirou o cartão do lugar' }).toBeLessThanOrEqual(1)
+    await conferirATela(page, 0)
+    await aCaixaFicaNoPe(page)
     await page.setViewportSize({ width: 360, height: 800 })
     expect(await horizontalOverflow(page)).toBe(0)
   })

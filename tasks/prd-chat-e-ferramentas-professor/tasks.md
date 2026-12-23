@@ -66,13 +66,13 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
   - [x] 5.6 O passo 2 do roteiro da demonstração contra `e2e/roteiro-da-demonstracao.spec.ts`
   - [x] 5.7 Testes: a troca de endereço no `202`, o pedido e o cartão que não passam de uma a outra, os estados, o recomeço
 
-- [ ] **14.0 — O que o professor gera fica na conversa em que ele pediu**
-  - [ ] 14.1 A geração por conversa, em `createTabStore`; a página Ferramentas tem a dela
-  - [ ] 14.2 O cartão manda o `conversaId`; o de Início gera sem ele
-  - [ ] 14.3 Gerar relê a conversa; `artefato_gerado` com o link para a folha em Criados, ou "Você não acompanha mais esta turma."
-  - [ ] 14.4 Sai `GET /assistente/conversa` (rota, contrato, testes); `git grep` do caminho em `apps/`, `packages/`, `e2e/`, `docs/`, cada ocorrência trocada ou justificada
-  - [ ] 14.5 `docs/interface.md` 1.1 e 1.2
-  - [ ] 14.6 Testes: a mesma ferramenta em duas conversas, o link, a rota que sai, o recomeço
+- [x] **14.0 — O que o professor gera fica na conversa em que ele pediu**
+  - [x] 14.1 A geração por conversa, em `createTabStore`; a página Ferramentas tem a dela
+  - [x] 14.2 O cartão manda o `conversaId`; o de Início gera sem ele
+  - [x] 14.3 Gerar relê a conversa; `artefato_gerado` com o link para a folha em Criados, ou "Você não acompanha mais esta turma."
+  - [x] 14.4 Sai `GET /assistente/conversa` (rota, contrato, testes); `git grep` do caminho em `apps/`, `packages/`, `e2e/`, `docs/`, cada ocorrência trocada ou justificada
+  - [x] 14.5 `docs/interface.md` 1.1 e 1.2
+  - [x] 14.6 Testes: a mesma ferramenta em duas conversas, o link, a rota que sai, o recomeço
 
 - [ ] **10.0 — O professor renomeia e apaga a conversa pela tela, e a de ano encerrado só se lê**
   - [ ] 10.1 "Renomear": o campo no lugar do título, "Salvar" e "Cancelar", Enter e Esc, o foco de volta

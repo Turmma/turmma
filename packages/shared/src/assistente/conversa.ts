@@ -3,9 +3,8 @@ import { idempotencyKeySchema } from '../time/idempotency-key.js'
 import { citacaoSchema, MAXIMO_DE_ITENS_NA_ATIVIDADE } from './conteudo.js'
 
 /**
- * A conversa do professor com o Assistente de ensino (MVP, A2; D18): `GET /v1/assistente/conversa`,
- * `POST /v1/assistente/mensagens` e, com várias conversas (F7), a lista, a leitura por id, o renomear e o apagar em
- * `/v1/assistente/conversas`. **Só o próprio professor lê a conversa dele** (regra 70, item 8): não existe rota, schema
+ * As conversas do professor com o Assistente de ensino (MVP, A2; D18): `POST /v1/assistente/mensagens` e, com várias
+ * conversas (F7), a lista, a leitura por id, o renomear e o apagar em `/v1/assistente/conversas`. **Só o próprio professor lê a conversa dele** (regra 70, item 8): não existe rota, schema
  * nem célula da matriz que a entregue à coordenação. Escola, ano e dono da thread vêm da sessão.
  */
 
@@ -183,7 +182,7 @@ export const MENSAGENS_PADRAO_POR_PAGINA = 50
 export const MAXIMO_DE_MENSAGENS_POR_PAGINA = 100
 
 /**
- * Consulta das mensagens de uma conversa (`GET /v1/assistente/conversa`, `GET /v1/assistente/conversas/:id/mensagens` e `GET /v1/tutor/conversa`): sem nada, as mensagens mais
+ * Consulta das mensagens de uma conversa (`GET /v1/assistente/conversas/:id/mensagens` e `GET /v1/tutor/conversa`): sem nada, as mensagens mais
  * recentes; com `antes=<id>`, as anteriores àquela. Listagem sempre com teto (regra 80, item 8).
  */
 export const camposDaConsultaDeConversa = {
@@ -192,18 +191,6 @@ export const camposDaConsultaDeConversa = {
 }
 export const conversaDoAssistenteQuerySchema = z.strictObject(camposDaConsultaDeConversa)
 export type ConversaDoAssistenteQuery = z.infer<typeof conversaDoAssistenteQuerySchema>
-
-/**
- * Resposta de `GET /v1/assistente/conversa`: as mensagens da conversa em uso do professor no ano em curso, da mais antiga
- * para a mais nova, o `conversaId` dela e `anterior` (o id a mandar em `?antes=`) quando há mais para trás. Sem conversa,
- * a lista é vazia e não há `conversaId`.
- */
-export const conversaDoAssistenteResponseSchema = z.strictObject({
-  conversaId: z.uuid().optional(),
-  mensagens: z.array(mensagemDaConversaSchema).max(MAXIMO_DE_MENSAGENS_POR_PAGINA),
-  anterior: z.uuid().optional(),
-})
-export type ConversaDoAssistenteResponse = z.infer<typeof conversaDoAssistenteResponseSchema>
 
 export const CONVERSAS_PADRAO_POR_PAGINA = 30
 export const MAXIMO_DE_CONVERSAS_POR_PAGINA = 50

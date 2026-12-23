@@ -709,6 +709,11 @@ export function mensagemDela(texto: string, turmaId: string, disciplinaId: strin
   return { id: randomUUID(), criadaEm: new Date().toISOString(), autor: 'usuario', tipo: 'texto', texto, turmaId, disciplinaId }
 }
 
+/** A linha do que o cartão gerou, como a leitura da conversa a devolve: `artefatoId` nulo é a turma que ela não acompanha mais. */
+export function linhaDoArtefato(titulo: string, artefatoId: string | null): Extract<MensagemDaConversa, { tipo: 'artefato_gerado' }> {
+  return { id: randomUUID(), criadaEm: new Date().toISOString(), autor: 'agente', tipo: 'artefato_gerado', artefatoId, ferramenta: 'atividade_objetiva', titulo }
+}
+
 export function respostaComPagina(texto: string): Extract<MensagemDaConversa, { autor: 'agente'; tipo: 'texto' }> {
   return { id: randomUUID(), criadaEm: new Date().toISOString(), autor: 'agente', tipo: 'texto', texto, citacoes: [citacao(142, 'Na combustão completa, cada mol de carbono forma um mol de dióxido de carbono.')] }
 }

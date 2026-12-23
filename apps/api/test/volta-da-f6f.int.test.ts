@@ -1,4 +1,4 @@
-import { citacaoSchema, conteudoDeAtividadeSchema, parametrosDeFerramentaSchema, type ConteudoDeAtividade, type Discursiva } from '@educa/shared'
+import { citacaoSchema, conteudoDeAtividadeSchema, conversasDoAssistenteResponseSchema, parametrosDeFerramentaSchema, type ConteudoDeAtividade, type Discursiva } from '@educa/shared'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -184,7 +184,8 @@ describe('voltar o código depois da F6f', () => {
     expect(doAssistente).toHaveLength(2)
     for (const { conteudo } of doAssistente) expect(conteudoDeAntesSchema.safeParse(conteudo).success).toBe(true)
     expect(await conteudoDa(propostaDeAtividade)).toStrictEqual(atividadeAntes)
-    const conversaDepois = await chamar(api.url, 'GET', '/v1/assistente/conversa', await c.professora.tokenNovo())
+    const lista = conversasDoAssistenteResponseSchema.parse((await chamar(api.url, 'GET', '/v1/assistente/conversas', await c.professora.tokenNovo())).corpo)
+    const conversaDepois = await chamar(api.url, 'GET', `/v1/assistente/conversas/${lista.conversas[0]?.id ?? ''}/mensagens`, await c.professora.tokenNovo())
     expect(conversaDepois.status).toBe(200)
     const idsDe = async (tabela: 'artefato' | 'atividade_aplicada'): Promise<string[]> => (await sql<{ id: string }>(`select id from ${tabela} where escola_id = $1`, [c.escolaId])).map((linha) => linha.id).sort()
     expect(await idsDe('artefato')).toEqual([aMao, semCitacao, soObjetiva].sort())

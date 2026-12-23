@@ -1,3 +1,4 @@
+import { conversasDoAssistenteResponseSchema } from '@educa/shared'
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { MedidorDeTeste } from '../../../../../tools/testes/metricas.ts'
@@ -89,7 +90,8 @@ describe('a frase sentinela do aluno não chega à IA', () => {
     await mandandoAoModelo('Assistente', async () => {
       const execucaoId = await dispararExecucao(api, a.professora, '/v1/assistente/mensagens', { texto: 'o que é o reagente limitante?', turmaId: a.turma, disciplinaId: a.quimica })
       lido['execução do Assistente'] = JSON.stringify(await execucaoTerminada(api, a.professora, execucaoId))
-      lido['conversa do Assistente'] = await lerRota(a.professora, '/v1/assistente/conversa')
+      const { conversas } = conversasDoAssistenteResponseSchema.parse(JSON.parse(await lerRota(a.professora, '/v1/assistente/conversas')))
+      lido['conversa do Assistente'] = await lerRota(a.professora, `/v1/assistente/conversas/${conversas[0]?.id ?? ''}/mensagens`)
     })
     await mandandoAoModelo('Analista', async () => {
       const execucaoId = await dispararExecucao(api, a.coordenacao, '/v1/analista/gerar', {})
