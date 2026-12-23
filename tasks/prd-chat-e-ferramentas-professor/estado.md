@@ -1,12 +1,12 @@
 # Estado da execução — chat-e-ferramentas-professor
 
 ## Agora
-- **Espero:** linha 1, o `RELATÓRIO` do `Implementador` com a 6.0 (1ª tentativa, porte grande, desde 23/12 ~09:45); linha 2, o do `Implementador 2` com a 7.0 (1ª, grande, ~09:45); linha 3, o do `Implementador 3` com a correção `2026-12-23-apagar-rele-a-conversa` (do `TODO.md` da 10.0: apagar relê a conversa e a geração dela fica na memória da aba); o `RELATÓRIO` do `Arquiteto` com o lote retido 2 da 9.0. A 15.0 espera a 7.0 (mesma `Conversa.tsx`); a 11.0, a 9.0.
+- **Espero:** linha 1, o `RELATÓRIO` do `Implementador` com a 6.0 (1ª tentativa, porte grande, desde 23/12 10:12); linha 2, o do `Implementador 2` com a 7.0 (1ª, grande, 10:12); linha 3, o do `Implementador 3` com a correção `2026-12-23-apagar-rele-a-conversa` (do `TODO.md` da 10.0: apagar relê a conversa e a geração dela fica na memória da aba); o `Arquiteto` com o Joaquim, no terminal dele, sobre a medida da 9.0 (não reiniciar). A 15.0 espera a 7.0 (mesma `Conversa.tsx`) e a 6.0 (`docs/interface.md`), e entra antes da 9.0; a 11.0 espera a 9.0.
 - **Devo ainda (fechamento):** o `TODO.md`, item (e), ainda diz "treze fatias": passa a catorze (correção `2026-12-22-e2e-decima-quarta-fatia`). Sem proteção de branch no GitHub, nada a trocar nos checks `e2e N/13`.
 - **Devo ainda (23/12, Joaquim):** a D90 (`c528e590`) e a D91 (`e857b662`) estão na `develop`, sem push; vêm à spec no pouso. Depois do pouso da F7, abrir a X9 `specs-em-paralelo` antes da F7f (`TODO.md`).
 - **Devo ainda (validação):** o terminal `Validador` saiu (`chdir(2) failed`, o checkout antigo sumiu); recriar pelo passo 3, apontado para o andar, antes do `/validar`.
 - **Devo ainda (15.0):** tarefa nova do `Arquiteto` (`6c1ffbc3`), porte pequeno, com (a), (b) e o digitado no cartão da resposta do Joaquim à 14.0; espera a 10.0, corre com a 6.0 e a 11.0, nunca com a 7.0 nem a 9.0 (mesma `Conversa.tsx`); pode vir antes da 9.0 se esta esperar o lote retido. Detalhes fixados no `cenarios.md` §3: aviso "Feito pela IA: revise antes de usar com a turma."; em `/conversa`, a linha "Abrir a conversa do pedido"; fechado o cartão, o endereço muda.
-- **Devo ainda:** a 9.0 parte com o lote retido 2 do `Arquiteto` (pedido em 23/12 ~09:45, com a partida da 7.0). Segue sem corte em duas specs (Joaquim, 11:16). Ler a esteira 51250731392 (`f9c64fe`) no próximo encontro.
+- **Devo ainda:** a 9.0: o lote retido 2 está pronto (`cd168d1e`, correção `2026-12-23-lote-retido-2-da-d55`); ela parte só com a resposta do Joaquim ao `Arquiteto` e o commit dele no `tasks.md` ("antes da 9.0"). Segue sem corte em duas specs (Joaquim, 11:16). Ler a esteira 51250731392 (`f9c64fe`) no próximo encontro.
 - **Base:** `spec/chat-e-ferramentas-professor` em `72551adb` (10.0 encontrada); esteira 51335067672 rodando em `6c1ffbc`; ler no próximo encontro
 
 ## Concluídas
@@ -28,7 +28,12 @@
 
 ## Esperando o Joaquim
 
-- **23/12 ~09:45 — F7 10.0, as oito linhas `Para o Joaquim:`** (`TODO.md`, "Da chat-e-ferramentas-professor, tarefa 10.0, fora dela")
+- **23/12 ~11:00 — F7 9.0, a medida da D55, no terminal do `Arquiteto`** (aguardando o Joaquim lá; não reiniciar o `Arquiteto`)
+  - Decisão: como a 9.0 conta, na medida da saída, o pedido recusado antes do modelo, e se as recusas de hoje que barram pedido legítimo continuam todas.
+  - Contexto: a §7b da `techspec.md` manda manter toda recusa de hoje e admite até 3 legítimas barradas; a regra de hoje já barra 8 no lote retido 2 da entrada (`cd168d1e`).
+  - Segue sem esperar: a 6.0, a 7.0, a correção da linha 3 e, depois da 7.0 e da 6.0, a 15.0. Só a 9.0 e a 11.0 (que espera a 9.0) esperam.
+
+- **23/12 10:13 — F7 10.0, as oito linhas `Para o Joaquim:`** (`TODO.md`, "Da chat-e-ferramentas-professor, tarefa 10.0, fora dela")
   - Decisão: (1) o diálogo de apagar diz "nas próximas noites" em vez de "na próxima noite"? (2) "Criado nesta conversa" na linha do artefato de ano encerrado? (3) cancelar o renomear aborta o `PATCH` no ar? (4) a frase do ano encerrado avisa que o texto vai junto? (5) o texto levado ao Início se mantém sem turma confirmada no ano novo? (6) levar o rascunho não enviado e focar "Começar uma nova" quando o ano encerra por releitura? (7) "Só conversar" recusado pelo ano deixa de ficar marcado? (8) voltar à conversa que recebeu o 409 puxa o foco e leva o texto?
   - Contexto: textos e comportamentos fixados no `prd.md` (RF4, "Virada do ano") e no `cenarios.md` §3; mudar qualquer um é mudar a spec. (1) é do `privacy-guardian`: o expurgo vai em lotes com `skip locked`, e a linha travada fica para a noite seguinte.
   - Opções: em cada uma, manter a spec | mudar, pelo `Arquiteto`, numa tarefa nova ou dobrada na 15.0.
