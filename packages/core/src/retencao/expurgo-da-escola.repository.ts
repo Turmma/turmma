@@ -31,7 +31,9 @@ export const CATEGORIAS_DO_EXPURGO = [
 export type CategoriaDoExpurgo = (typeof CATEGORIAS_DO_EXPURGO)[number]
 
 /**
- * O que sai em cada passo de uma categoria, na ordem: a conversa do professor apaga as mensagens, e depois a thread vazia.
+ * O que sai em cada passo de uma categoria, na ordem: a conversa do professor apaga primeiro o que o professor apagou (as
+ * mensagens das conversas apagadas e depois as threads delas, com qualquer idade), e então, pela idade, as mensagens e a
+ * thread vazia.
  * Os alvos de anonimização mantêm a linha e anulam a pessoa: `consumo_ia_texto` anula `entrada` e `saida`,
  * `consumo_ia_aluno` anula `aluno_id`, e `artefato_autoria` anula `criado_por`. O consumo por aluno anonimiza também a
  * execução do Tutor (`execucao_agente_do_tutor`): ela tem o aluno em `solicitada_por`, e o consumo do Tutor aponta para
@@ -45,7 +47,7 @@ export type CategoriaDoExpurgo = (typeof CATEGORIAS_DO_EXPURGO)[number]
 export const ALVOS_DO_EXPURGO_DA_ESCOLA = {
   conversa_tutor: ['mensagem_tutor'],
   sinal_tutor: ['sinal_tutor'],
-  conversa_professor: ['mensagem_agente', 'thread_agente'],
+  conversa_professor: ['mensagem_agente_apagada', 'thread_agente_apagada', 'mensagem_agente', 'thread_agente'],
   execucao_agente: ['execucao_agente'],
   texto_do_modelo: ['consumo_ia_texto'],
   consumo_por_aluno: ['consumo_ia_aluno', 'execucao_agente_do_tutor'],
@@ -178,6 +180,18 @@ function doAnoEncerradoAlemDoPrazo(tabela: 'tempo_adicional' | 'extensao_de_temp
  *   encerrando não faz o lote pular os artefatos dele. Sem `order by`: o índice `(escola_id, ano_letivo_id)` não tem
  *   data, e a idade é a do ano, não a da linha.
  *
+ * As conversas que o professor apagou (F7, 13.0; RF3) saem na noite, **sem olhar a idade nem o ano**:
+ * - **`mensagem_agente_apagada`**: as mensagens da thread com `apagada_em`. Trava só a mensagem (`of m`): quem está mudando
+ *   a thread (a troca de nome no título) não segura o lote.
+ * - **`thread_agente_apagada`**: a thread apagada que já não tem mensagem. A que ainda tem (o lote anterior a pulou, travada)
+ *   fica para a noite seguinte, para o `on delete cascade` não esperar a trava nem apagar fora do lote. Uma instrução só
+ *   basta, ao contrário da thread vazia: o envio e a conclusão da resposta releem a conversa com trava e não gravam na
+ *   apagada, então nenhuma mensagem nova nasce depois que `apagada_em` é visto.
+ *
+ * Nas duas a escola está na cláusula de fora e na da escolha, e nenhuma é redundante a ponto de sair (regra 10, item 3): a
+ * de fora impede mudar linha de outra escola por um id que casasse; a da escolha usa o índice e não deixa a linha de outra
+ * escola ocupar o lote.
+ *
  * Os lotes que **apagam** a linha da tarefa 5.0 (`for update skip locked`, como os da 3.0):
  * - **`tentativa_atividade`** (`trabalho_do_aluno`): a tentativa do ano `encerrado` além do prazo, com a mesma regra da
  *   autoria. A resposta e a correção saem em cascata (`on delete cascade`), e o ano `em_curso` não perde nada mesmo com o
@@ -217,6 +231,26 @@ const INSTRUCAO_DO_LOTE: Record<Exclude<AlvoDoExpurgoDaEscola, 'thread_agente' |
       select id from sinal_tutor
       where escola_id = ${escolaId} and criado_em < ${corte(agora, meses)}
       order by criado_em
+      limit ${limite}
+      for update skip locked
+    ))
+  `,
+  mensagem_agente_apagada: (escolaId, _prazo, limite) => sql`
+    delete from mensagem_agente
+    where escola_id = ${escolaId} and id = any(array(
+      select m.id from thread_agente t
+      join mensagem_agente m on m.escola_id = t.escola_id and m.thread_id = t.id
+      where t.escola_id = ${escolaId} and t.apagada_em is not null
+      limit ${limite}
+      for update of m skip locked
+    ))
+  `,
+  thread_agente_apagada: (escolaId, _prazo, limite) => sql`
+    delete from thread_agente
+    where escola_id = ${escolaId} and id = any(array(
+      select t.id from thread_agente t
+      where t.escola_id = ${escolaId} and t.apagada_em is not null
+        and not exists (select 1 from mensagem_agente m where m.escola_id = t.escola_id and m.thread_id = t.id)
       limit ${limite}
       for update skip locked
     ))
@@ -387,7 +421,7 @@ const THREAD_VAZIA_E_VENCIDA = (escolaId: string, agora: Date, meses: number): S
  *
  * Conversa do Tutor, sinais e conversa do professor **saem do banco**, pelo prazo de cada linha, contado da data dela. A
  * thread do professor sai quando ficou vazia, e só se foi criada antes do corte: a thread que o professor acabou de
- * abrir, ainda sem mensagem, fica.
+ * abrir, ainda sem mensagem, fica. A conversa que o professor apagou sai na noite, sem esperar o prazo (F7, 13.0).
  *
  * Execução de agente, texto do modelo, consumo por aluno e autoria de artefato **ficam com a linha e perdem a pessoa**
  * (tarefa 4.0): o que a IA gerou, quem aprovou e a soma da governança continuam respondendo (regra 70, item 6).
@@ -413,8 +447,8 @@ export class ExpurgoDaEscolaRepository {
    * e trava as candidatas (`for update skip locked`, e a thread em que o professor está gravando uma mensagem agora fica
    * para a noite seguinte); a segunda, com a visão do banco de depois da trava, confere de novo que ela continua vazia e
    * só então apaga. Numa instrução só, o `not exists` usaria a visão do começo dela, e uma mensagem confirmada entre esse
-   * começo e a trava sairia junto, em cascata. Depois da trava, a mensagem nova espera o fim do lote e, sem a thread,
-   * é recusada pela FK: o professor manda de novo e a thread nasce outra vez.
+   * começo e a trava sairia junto, em cascata. Depois da trava, o envio que indica a conversa a relê com `for update`,
+   * espera o fim do lote e, sem a thread, responde `NAO_ENCONTRADO`.
    *
    * `depoisDeTravar` é só do teste: é a janela entre a trava e a reconferência da thread vazia.
    */

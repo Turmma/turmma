@@ -41,7 +41,7 @@ import { GovernancaRepository } from '../../api/src/governanca/governanca.reposi
 import { createWorker } from '../src/composition.js'
 import { chaveDaNoite, createRotinaDeExpurgo } from '../src/processors/expurgar-dado-pessoal.js'
 import { createExpurgoDaEscola } from '../src/processors/expurgar-escola.js'
-import { QueueFixtures, configuracaoDoBanco, janelaPadraoDoAmbiente, InMemoryLog, urlRedisDeFila, vagasPadraoDoAmbiente } from './queue.fixture.js'
+import { PRAZO_DA_PREPARACAO_MS, QueueFixtures, configuracaoDoBanco, janelaPadraoDoAmbiente, InMemoryLog, urlRedisDeFila, vagasPadraoDoAmbiente } from './queue.fixture.js'
 import { jobExecution } from './job-execution.fixture.js'
 import { semearAnosDoVolume } from './volume-de-anos.fixture.js'
 
@@ -166,6 +166,36 @@ describe('retencao.expurgar-escola e sistema.expurgar-dado-pessoal', () => {
     await bancada.pool.query('delete from job_registro where escola_id = any($1::uuid[])', [escolas])
     await bancada.fechar()
   })
+
+  /** A conexão de `numaTransacaoDePreparacao`. */
+  interface ClienteDaPreparacao {
+    query: <Registro extends object = Record<string, unknown>>(texto: string, valores?: unknown[]) => Promise<{ rows: Registro[]; rowCount: number | null }>
+  }
+
+  /**
+   * Os casos de plano semeiam o volume e leem o `explain` numa transação desfeita, com o prazo da preparação nos dois lados (`statement_timeout` no servidor e `query_timeout` no cliente), e não com os 2 s
+   * de produção do pool: com a máquina carregada, semear passa disso, e o caso cairia sem ter lido plano nenhum.
+   */
+  async function numaTransacaoDePreparacao(usar: (cliente: ClienteDaPreparacao) => Promise<void>): Promise<void> {
+    const conexao = await bancada.pool.connect()
+    let conexaoPerdida: Error | undefined
+    const cliente: ClienteDaPreparacao = {
+      query: <Registro extends object = Record<string, unknown>>(texto: string, valores: unknown[] = []) => {
+        const consulta = { text: texto, values: valores, query_timeout: PRAZO_DA_PREPARACAO_MS + 5_000 }
+        return conexao.query<Registro>(consulta)
+      },
+    }
+    try {
+      await cliente.query('begin')
+      await cliente.query(`set local statement_timeout = '${PRAZO_DA_PREPARACAO_MS}ms'`)
+      await usar(cliente)
+    } finally {
+      await cliente.query('rollback').catch((erro: unknown) => {
+        conexaoPerdida = erro instanceof Error ? erro : new Error('rollback da preparação falhou')
+      })
+      conexao.release(conexaoPerdida)
+    }
+  }
 
   /** Uma escola nova, com ano em curso, série, turma, aluno e o primeiro professor. */
   async function escolaNova(): Promise<{ escolaId: string; anoId: string; turmaId: string; alunoId: string }> {
@@ -1199,6 +1229,200 @@ describe('retencao.expurgar-escola e sistema.expurgar-dado-pessoal', () => {
     })
   })
 
+  describe('a conversa apagada (F7, 13.0)', () => {
+    /** Uma conversa nova, criada `criadaHa`, já apagada pelo professor, com uma mensagem para cada idade em `mensagens`. */
+    async function apagada(escola: Escola, criadaHa: string, mensagens: readonly string[] = ['1 hour']): Promise<{ threadId: string; mensagens: string[] }> {
+      const conversa = await thread(escola, QUARTA_1H, criadaHa)
+      const ids: string[] = []
+      for (const ha of mensagens) ids.push(await mensagemAgente(escola, conversa, QUARTA_1H, ha))
+      await bancada.pool.query('update thread_agente set apagada_em = $2 where id = $1', [conversa.threadId, QUARTA_1H.toISOString()])
+      return { threadId: conversa.threadId, mensagens: ids }
+    }
+
+    /** As que sobraram, de thread e de mensagem, entre os ids dados. */
+    async function sobrou(conversa: { threadId: string; mensagens: readonly string[] }): Promise<{ thread: boolean; mensagens: number }> {
+      const { rows } = await bancada.pool.query<{ total: number }>('select count(*)::int as total from mensagem_agente where id = any($1::uuid[])', [conversa.mensagens])
+      return { thread: await existe('thread_agente', conversa.threadId), mensagens: rows[0]?.total ?? -1 }
+    }
+    const SAIU = { thread: false, mensagens: 0 }
+
+    const lote = (escolaId: string, alvo: AlvoDoExpurgoDaEscola, limite: number) =>
+      runInContext({ requisicaoId: randomUUID(), escolaId }, () => new ExpurgoDaEscolaRepository(bancada.banco).expurgarLote(alvo, { agora: QUARTA_1H, meses: 12, fuso: FUSO }, limite))
+
+    it('a apagada no prazo sai na noite, as mensagens de hoje e a thread, e a sem mensagem, criada hoje, também', async () => {
+      const a = await escolaNova()
+      const comMensagens = await apagada(a, '1 day', ['2 hours', '1 hour'])
+      const semMensagem = await apagada(a, '1 hour', [])
+      await rodar(a.escolaId, expurgo(relogioEm(QUARTA_1H)))
+      expect(await sobrou(comMensagens)).toEqual(SAIU)
+      expect(await sobrou(semMensagem)).toEqual(SAIU)
+    })
+
+    it('a não apagada do mesmo dia fica, com a mensagem, e a não apagada sem mensagem, criada no mesmo dia, também', async () => {
+      const a = await escolaNova()
+      const vazia = await thread(a, QUARTA_1H, '1 day')
+      const fica = await thread(a, QUARTA_1H, '1 day')
+      const dela = await mensagemAgente(a, fica, QUARTA_1H, '1 hour')
+      const sai = await apagada(a, '1 day', ['1 hour'])
+      await rodar(a.escolaId, expurgo(relogioEm(QUARTA_1H)))
+      expect(await sobrou(sai)).toEqual(SAIU)
+      expect(await sobrou({ threadId: fica.threadId, mensagens: [dela] })).toEqual({ thread: true, mensagens: 1 })
+      expect(await existe('thread_agente', vazia.threadId)).toBe(true)
+    })
+
+    it('mais de um lote: com o limite de 2, cinco mensagens e três conversas apagadas saem na mesma noite', async () => {
+      const a = await escolaNova()
+      const conversas = [await apagada(a, '1 day', ['3 hours', '2 hours', '1 hour']), await apagada(a, '1 day', ['2 hours', '1 hour']), await apagada(a, '1 day', [])]
+      await rodar(a.escolaId, expurgo(relogioEm(QUARTA_1H), { lote: 2 }))
+      for (const conversa of conversas) expect(await sobrou(conversa)).toEqual(SAIU)
+      expect((await execucoes(a.escolaId)).find((linha) => linha.categoria === 'conversa_professor')).toEqual({ categoria: 'conversa_professor', linhas: 8, concluida: true })
+    })
+
+    it.each(['mensagem_agente_apagada', 'thread_agente_apagada'] as const)('%s: o lote apaga no máximo o limite, diz que veio cheio, o seguinte leva o resto, e o de outra escola não é tocado', async (alvo) => {
+      const a = await escolaNova()
+      const b = await escolaNova()
+      const mensagens = alvo === 'mensagem_agente_apagada' ? ['1 hour'] : []
+      const deB = [await apagada(b, '30 months', mensagens), await apagada(b, '30 months', mensagens), await apagada(b, '30 months', mensagens)]
+      for (let indice = 0; indice < 3; indice += 1) await apagada(a, '1 day', mensagens)
+      expect(await lote(a.escolaId, alvo, 2)).toEqual({ linhas: 2, cheio: true })
+      expect(await lote(a.escolaId, alvo, 2)).toEqual({ linhas: 1, cheio: false })
+      expect(await lote(a.escolaId, alvo, 2)).toEqual({ linhas: 0, cheio: false })
+      for (const conversa of deB) expect(await sobrou(conversa)).toEqual({ thread: true, mensagens: mensagens.length })
+    })
+
+    it('o artefato gerado e a execução da mensagem ficam depois que a noite leva a conversa apagada', async () => {
+      const a = await escolaNova()
+      const conversa = await apagada(a, '1 day')
+      const { rows } = await bancada.pool.query<{ execucaoId: string }>('select execucao_id as "execucaoId" from mensagem_agente where id = $1', [conversa.mensagens[0]])
+      const execucaoId = rows[0]?.execucaoId ?? ''
+      const artefatoId = await artefatoDe(a.escolaId, { anoId: a.anoId, turmaId: a.turmaId, disciplinaId: await disciplinaDa(a.escolaId) }, await professorNovo(a), execucaoId)
+      await rodar(a.escolaId, expurgo(relogioEm(QUARTA_1H)))
+      expect(await sobrou(conversa)).toEqual(SAIU)
+      expect(await existe('execucao_agente', execucaoId)).toBe(true)
+      expect(await existe('artefato', artefatoId)).toBe(true)
+    })
+
+    it('[P] dois jobs da mesma escola ao mesmo tempo levam cada conversa apagada uma vez, e as contagens somam o total', async () => {
+      const a = await escolaNova()
+      const conversas: Array<{ threadId: string; mensagens: string[] }> = []
+      for (let indice = 0; indice < 4; indice += 1) conversas.push(await apagada(a, '1 day', ['2 hours', '1 hour']))
+      await Promise.all([rodar(a.escolaId, expurgo(relogioEm(QUARTA_1H), { lote: 3 })), rodar(a.escolaId, expurgo(relogioEm(QUARTA_1H), { lote: 3 }))])
+      for (const conversa of conversas) expect(await sobrou(conversa)).toEqual(SAIU)
+      const linhas = (await execucoes(a.escolaId)).filter((linha) => linha.categoria === 'conversa_professor')
+      expect(linhas).toHaveLength(2)
+      // 8 mensagens e 4 threads.
+      expect(linhas.reduce((soma, linha) => soma + linha.linhas, 0)).toBe(12)
+    })
+
+    it('a apagada da escola B fica, mesmo mais antiga que a de A', async () => {
+      const a = await escolaNova()
+      const b = await escolaNova()
+      const deB = await apagada(b, '30 months', ['20 months'])
+      const vaziaDeB = await apagada(b, '30 months', [])
+      const deA = await apagada(a, '1 day', ['1 hour'])
+      await rodar(a.escolaId, expurgo(relogioEm(QUARTA_1H)))
+      expect(await sobrou(deA)).toEqual(SAIU)
+      expect(await sobrou(deB)).toEqual({ thread: true, mensagens: 1 })
+      expect(await sobrou(vaziaDeB)).toEqual({ thread: true, mensagens: 0 })
+    })
+
+    it('a apagada de ano letivo encerrado sai', async () => {
+      const a = await escolaNova()
+      const { anoId } = await anoQueTerminou(a, QUARTA_1H, '10 months')
+      const doAnoPassado = await apagada({ ...a, anoId }, '11 months', ['11 months'])
+      await rodar(a.escolaId, expurgo(relogioEm(QUARTA_1H)))
+      expect(await sobrou(doAnoPassado)).toEqual(SAIU)
+    })
+
+    it('a contagem da conversa do professor soma a vencida pela idade e a apagada', async () => {
+      const a = await escolaNova()
+      const viva = await thread(a, QUARTA_1H, '30 months')
+      await mensagemAgente(a, viva, QUARTA_1H, '13 months')
+      await mensagemAgente(a, viva, QUARTA_1H, '1 month')
+      await apagada(a, '1 day', ['2 hours', '1 hour'])
+      await rodar(a.escolaId, expurgo(relogioEm(QUARTA_1H)))
+      // A vencida (1), as duas da apagada (2) e a thread apagada (1).
+      expect((await execucoes(a.escolaId)).find((linha) => linha.categoria === 'conversa_professor')).toEqual({ categoria: 'conversa_professor', linhas: 4, concluida: true })
+    })
+
+    it('a mensagem travada é pulada sem espera, a thread dela fica, e a noite seguinte leva as duas', async () => {
+      const a = await escolaNova()
+      const conversa = await apagada(a, '1 day', ['2 hours', '1 hour'])
+      const [travada = '', livre = ''] = conversa.mensagens
+      const outra = await bancada.pool.connect()
+      try {
+        await outra.query('begin')
+        await outra.query('select 1 from mensagem_agente where id = $1 for update', [travada])
+        await rodar(a.escolaId, expurgo(relogioEm(QUARTA_1H)))
+        expect(await existe('mensagem_agente', livre)).toBe(false)
+        expect(await sobrou(conversa)).toEqual({ thread: true, mensagens: 1 })
+      } finally {
+        await outra.query('rollback')
+        outra.release()
+      }
+      await rodar(a.escolaId, expurgo(relogioEm(QUARTA_1H)))
+      expect(await sobrou(conversa)).toEqual(SAIU)
+    })
+
+    it('a thread que outra transação está mudando não segura as mensagens dela, e o lote da thread a pula sem espera', async () => {
+      const a = await escolaNova()
+      const mudando = await apagada(a, '1 day', ['1 hour'])
+      const outraApagada = await apagada(a, '1 day', [])
+      const outra = await bancada.pool.connect()
+      try {
+        await outra.query('begin')
+        await outra.query('select 1 from thread_agente where id = $1 for no key update', [mudando.threadId])
+        expect(await lote(a.escolaId, 'mensagem_agente_apagada', 10)).toEqual({ linhas: 1, cheio: false })
+        expect(await lote(a.escolaId, 'thread_agente_apagada', 10)).toEqual({ linhas: 1, cheio: false })
+        expect(await sobrou(mudando)).toEqual({ thread: true, mensagens: 0 })
+        expect(await sobrou(outraApagada)).toEqual(SAIU)
+      } finally {
+        await outra.query('rollback')
+        outra.release()
+      }
+    })
+
+    it('o lote de cada alvo escolhe as linhas por índice que começa pela escola, sem varrer as tabelas', async () => {
+      const a = await escolaNova()
+      await numaTransacaoDePreparacao(async (cliente) => {
+        // O volume, só nesta transação e com as FKs desligadas: vinte escolas com 2.000 conversas cada uma, 20 delas apagadas,
+        // e uma mensagem por conversa. A escola do lote é uma das vinte, para ler a tabela inteira custar mais que ler a dela.
+        await semearAnosDoVolume(cliente)
+        const threads = await cliente.query(
+          `insert into thread_agente (escola_id, ano_letivo_id, usuario_id, agente, apagada_em)
+           select escola, $2, gen_random_uuid(), 'assistente_de_ensino', case when n % 100 = 0 then $3::timestamptz end
+           from (select $1::uuid as escola union all select gen_random_uuid() from generate_series(1, 19)) as escolas cross join generate_series(1, 2000) as n`,
+          [a.escolaId, a.anoId, QUARTA_1H.toISOString()],
+        )
+        const mensagens = await cliente.query(
+          `insert into mensagem_agente (escola_id, ano_letivo_id, thread_id, execucao_id, autor, conteudo)
+           select escola_id, ano_letivo_id, id, gen_random_uuid(), 'agente', '{"tipo":"texto"}'::jsonb from thread_agente where ano_letivo_id = $1`,
+          [a.anoId],
+        )
+        expect([threads.rowCount, mensagens.rowCount]).toEqual([40_000, 40_000])
+        await cliente.query('analyze thread_agente')
+        await cliente.query('analyze mensagem_agente')
+        const { rows: indices } = await cliente.query<{ nome: string }>(
+          `select indexname as nome from pg_indexes where tablename in ('thread_agente', 'mensagem_agente') and indexdef like '%USING btree (escola_id%'`,
+        )
+        const daEscola = indices.map(({ nome }) => nome)
+        for (const alvo of ['mensagem_agente_apagada', 'thread_agente_apagada'] as const) {
+          const instrucao = expurgoSchoolBatchStatement(alvo, a.escolaId, { agora: QUARTA_1H, meses: 12, fuso: FUSO }, LOTE_DO_EXPURGO)
+          const { sql: texto, params } = new PgDialect({ casing: 'snake_case' }).sqlToQuery(instrucao)
+          const { rows } = await cliente.query<{ 'QUERY PLAN': Array<{ Plan: NoDoPlano }> }>(`explain (format json) ${texto}`, params)
+          const nos = nosDoPlano(rows[0]?.['QUERY PLAN'][0]?.Plan)
+          const resumo = `${alvo}: ${nos.map((no) => `${no['Node Type'] ?? '?'} ${no['Relation Name'] ?? '-'} ${no['Index Name'] ?? '-'} (${String(no['Plan Rows'])} linhas)`).join(' > ')}`
+          // Abaixo da trava está a escolha das linhas; acima dela, o `delete` das escolhidas, pela chave.
+          const daEscolha = nosDoPlano(nos.find((no) => no['Node Type'] === 'LockRows'))
+          const usados = daEscolha.map((no) => no['Index Name']).filter((nome) => nome !== undefined)
+          expect(usados.length, resumo).toBeGreaterThan(0)
+          expect(usados.filter((nome) => !daEscola.includes(nome)), resumo).toEqual([])
+          expect(nos.map((no) => no['Node Type']), resumo).not.toContain('Seq Scan')
+        }
+      })
+    })
+  })
+
   describe('janela letiva', () => {
     it('a janela abre no meio: a categoria interrompida grava `false` com a contagem parcial, as anteriores `true`, a seguinte nem começa; a noite seguinte começa pela pendente, dá a volta e grava `true`', async () => {
       const a = await escolaNova()
@@ -1377,9 +1601,7 @@ describe('retencao.expurgar-escola e sistema.expurgar-dado-pessoal', () => {
 
     it('o lote de cada alvo desce pelo índice dele, que começa pela escola, sem varrer a tabela', async () => {
       const a = await escolaNova()
-      const cliente = await bancada.pool.connect()
-      try {
-        await cliente.query('begin')
+      await numaTransacaoDePreparacao(async (cliente) => {
         // O volume da escola, só nesta transação: 40 alunos, e execuções e chamadas de dois anos, metade do Tutor (com um dos
         // alunos) e metade de ferramenta (com o tema). Sem ele, o plano dependeria do que os outros testes deixaram no banco, e
         // com um aluno só o índice antigo `(escola_id, aluno_id, em)` daria a mesma ordem do lote.
@@ -1465,10 +1687,7 @@ describe('retencao.expurgar-escola e sistema.expurgar-dado-pessoal', () => {
           // outros alvos o nome do índice, exigido acima, é o que fecha esse furo.
           expect(tipos, resumo).not.toContain('Sort')
         }
-      } finally {
-        await cliente.query('rollback')
-        cliente.release()
-      }
+      })
     })
 
     it('o lote do trabalho do aluno desce pelo ano letivo encerrado, pela chave única da tentativa, e não varre as tentativas da escola', async () => {
@@ -3758,6 +3977,7 @@ describe('retencao.expurgar-escola e sistema.expurgar-dado-pessoal', () => {
 
 interface NoDoPlano {
   'Index Name'?: string
+  'Relation Name'?: string
   'Node Type'?: string
   'Total Cost'?: number
   'Plan Rows'?: number

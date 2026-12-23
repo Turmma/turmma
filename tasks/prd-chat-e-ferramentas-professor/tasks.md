@@ -42,12 +42,12 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
   - [x] 3.4 O `GET` da execução e o reenvio da chave não devolvem nada de conversa apagada
   - [x] 3.5 Testes: as releituras da apagada, as corridas, o ano encerrado, o isolamento
 
-- [ ] **13.0 — A conversa apagada sai do banco na noite seguinte**
+- [x] **13.0 — A conversa apagada sai do banco na noite seguinte**
   Ordem de entrega: o DELETE da 3.0 não vai à `main` antes desta tarefa. Até ela, o conteúdo da conversa apagada só sai pelo prazo de idade, e o RF3 e o `docs/lgpd.md` prometem a noite seguinte.
-  - [ ] 13.1 Antes da regra de idade, as mensagens das apagadas e depois as threads, em lotes, `for update skip locked`, no escopo do contexto
-  - [ ] 13.2 A contagem delas na categoria `conversa_professor`
-  - [ ] 13.3 `docs/modelo-de-dados.md:889` e a retenção na linha da conversa de `docs/lgpd.md`
-  - [ ] 13.4 Testes: os lotes, a escola vizinha, a linha travada, a corrida com o envio
+  - [x] 13.1 Antes da regra de idade, as mensagens das apagadas e depois as threads, em lotes, `for update skip locked`, no escopo do contexto
+  - [x] 13.2 A contagem delas na categoria `conversa_professor`
+  - [x] 13.3 `docs/modelo-de-dados.md:889` e a retenção na linha da conversa de `docs/lgpd.md`
+  - [x] 13.4 Testes: os lotes, a escola vizinha, a linha travada, a corrida com o envio
 
 - [ ] **4.0 — O que o cartão gera aparece na conversa em que nasceu**
   - [ ] 4.1 `conversaId?` nas duas rotas de gerar: a conferência da 2.0 antes da turma e do material, sem execução se recusar
