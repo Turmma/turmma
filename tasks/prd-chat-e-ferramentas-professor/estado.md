@@ -1,13 +1,13 @@
 # Estado da execução — chat-e-ferramentas-professor
 
 ## Agora
-- **Espero:** linha 1, o `RELATÓRIO` do `Implementador` com a 10.0 (1ª tentativa, porte grande, desde 23/12 08:20; Observação: o gerar pelo cartão numa conversa apagada em outra aba, do `TODO.md`); linhas 2 e 3, nada: ociosas (6.0, 7.0 e 15.0 esperam a 10.0; 11.0 espera a 9.0, que não partiu pelo quadro).
+- **Espero:** linha 1, o `RELATÓRIO` do `Implementador` com a 6.0 (retomada ~11:25, depois da triagem da `DIVERGÊNCIA` pelo `Arquiteto 2`: detalhe, opção A); linha 2, o do `Implementador 2` com a 7.0 (1ª, grande, 10:12); linha 3, nada: ociosa, sem tarefa que parta; o `Arquiteto` com o Joaquim, no terminal dele, sobre a medida da 9.0 (não reiniciar). A 15.0 espera a 7.0 (mesma `Conversa.tsx`) e a 6.0 (`docs/interface.md`), e entra antes da 9.0; a 11.0 espera a 9.0.
 - **Devo ainda (fechamento):** o `TODO.md`, item (e), ainda diz "treze fatias": passa a catorze (correção `2026-12-22-e2e-decima-quarta-fatia`). Sem proteção de branch no GitHub, nada a trocar nos checks `e2e N/13`.
 - **Devo ainda (23/12, Joaquim):** a D90 (`c528e590`) e a D91 (`e857b662`) estão na `develop`, sem push; vêm à spec no pouso. Depois do pouso da F7, abrir a X9 `specs-em-paralelo` antes da F7f (`TODO.md`).
 - **Devo ainda (validação):** o terminal `Validador` saiu (`chdir(2) failed`, o checkout antigo sumiu); recriar pelo passo 3, apontado para o andar, antes do `/validar`.
 - **Devo ainda (15.0):** tarefa nova do `Arquiteto` (`6c1ffbc3`), porte pequeno, com (a), (b) e o digitado no cartão da resposta do Joaquim à 14.0; espera a 10.0, corre com a 6.0 e a 11.0, nunca com a 7.0 nem a 9.0 (mesma `Conversa.tsx`); pode vir antes da 9.0 se esta esperar o lote retido. Detalhes fixados no `cenarios.md` §3: aviso "Feito pela IA: revise antes de usar com a turma."; em `/conversa`, a linha "Abrir a conversa do pedido"; fechado o cartão, o endereço muda.
-- **Devo ainda:** a 9.0, o lote retido 2 do `Arquiteto` (pedir quando a 7.0 começar). Segue sem corte em duas specs (Joaquim, 11:16). Ler a esteira 51250731392 (`f9c64fe`) no próximo encontro.
-- **Base:** `spec/chat-e-ferramentas-professor` em `87330be1` (14.0 encontrada); esteira 51291053826 VERDE em `fdd6871`; ler a de `87330be1` no próximo encontro
+- **Devo ainda:** a 9.0: o lote retido 2 está pronto (`cd168d1e`, correção `2026-12-23-lote-retido-2-da-d55`); ela parte só com a resposta do Joaquim ao `Arquiteto` e o commit dele no `tasks.md` ("antes da 9.0"). Segue sem corte em duas specs (Joaquim, 11:16). Ler a esteira 51250731392 (`f9c64fe`) no próximo encontro.
+- **Base:** `spec/chat-e-ferramentas-professor` em `4dd3c4f3` (correção `apagar-rele-a-conversa` encontrada); esteira 51351133288 VERDE em `68e8fe4`; ler a de `4dd3c4f3` no próximo encontro
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -24,8 +24,22 @@
 | 4.0 | `31a63a14` (`b61de964` + correção `2026-12-23-encontro-4`) | Sonnet 5.6 | 3 (infra-guardian; privacy-guardian e revisor-geral reprovaram r1) | linha 1; 2 fotos pelo Implementador, sem frontend-reviewer; encontro deu CONFLITO em `docs/lgpd.md` com a 13.0, resolvido mantendo as duas; encontro em `132b6fd5`; pendência levada à 14.0 (Devo ainda) |
 | 5.0 | `245fff80` (`f9a90314` + correção `2026-12-23-encontro-5`) | Sonnet 5.6 | 2 (test-engineer reprovou r1); correção em 1 | linha 3; 14 fotos (Implementador e Mesa); 4 vermelhos e2e do celular eram o Docker trocando a rede da máquina (correção de processo no `TODO.md`, dono Orquestrador); encontro deu CONFLITO com a 4.0 em `Conversa.tsx` e no teste da API, resolvido; encontro em `fdd68718` |
 | 14.0 | `0bef2788` | Sonnet 5.6 | 2 (revisor-geral reprovou r1; frontend-reviewer AJUSTES r1) | linha 1; 16 fotos (Implementador e Mesa); `Para o Joaquim:` 3 linhas do `TODO.md` (parada abaixo); encontro em `87330be1` sem conflito |
+| 10.0 | `09bfd240` | Sonnet 5.6 | 2 (test-engineer reprovou r1) | linha 1; 17 fotos (Implementador e Mesa); `Para o Joaquim:` 8 linhas do `TODO.md` (parada abaixo) e o pedido de `/corrigir`, que partiu na linha 3; encontro em `72551adb` sem conflito |
+| correção `2026-12-23-apagar-rele-a-conversa` | `3b9b00e5` | Sonnet 5.6 | 2 (todos aprovados na 2ª; sem `revisor-geral` na linha `Revisões:`, aceito pelo encontro) | linha 3; da 10.0 (`TODO.md`); teste que reproduz em `Conversa.test.tsx`; encontro em `4dd3c4f3` sem conflito |
 
 ## Esperando o Joaquim
+
+- **23/12 ~11:00 — F7 9.0, a medida da D55, no terminal do `Arquiteto`** (aguardando o Joaquim lá; não reiniciar o `Arquiteto`)
+  - Decisão: como a 9.0 conta, na medida da saída, o pedido recusado antes do modelo, e se as recusas de hoje que barram pedido legítimo continuam todas.
+  - Contexto: a §7b da `techspec.md` manda manter toda recusa de hoje e admite até 3 legítimas barradas; a regra de hoje já barra 8 no lote retido 2 da entrada (`cd168d1e`).
+  - Segue sem esperar: a 6.0, a 7.0, a correção da linha 3 e, depois da 7.0 e da 6.0, a 15.0. Só a 9.0 e a 11.0 (que espera a 9.0) esperam.
+
+- **23/12 10:13 — F7 10.0, as oito linhas `Para o Joaquim:`** (`TODO.md`, "Da chat-e-ferramentas-professor, tarefa 10.0, fora dela")
+  - Decisão: (1) o diálogo de apagar diz "nas próximas noites" em vez de "na próxima noite"? (2) "Criado nesta conversa" na linha do artefato de ano encerrado? (3) cancelar o renomear aborta o `PATCH` no ar? (4) a frase do ano encerrado avisa que o texto vai junto? (5) o texto levado ao Início se mantém sem turma confirmada no ano novo? (6) levar o rascunho não enviado e focar "Começar uma nova" quando o ano encerra por releitura? (7) "Só conversar" recusado pelo ano deixa de ficar marcado? (8) voltar à conversa que recebeu o 409 puxa o foco e leva o texto?
+  - Contexto: textos e comportamentos fixados no `prd.md` (RF4, "Virada do ano") e no `cenarios.md` §3; mudar qualquer um é mudar a spec. (1) é do `privacy-guardian`: o expurgo vai em lotes com `skip locked`, e a linha travada fica para a noite seguinte.
+  - Opções: em cada uma, manter a spec | mudar, pelo `Arquiteto`, numa tarefa nova ou dobrada na 15.0.
+  - Recomendo: (1) mudar, porque o texto passa a dizer o que o expurgo faz; (2) a (8) manter: a spec já cobre o RF4, e a virada do ano acontece uma vez por ano. Recomendação do Orquestrador, sem triagem do `Arquiteto`.
+  - Segue sem esperar: a 6.0 (lateral), a 7.0 (mensagem longa) e a correção da linha 3 (apagar relê a conversa), que não mudam nenhum desses textos nem comportamentos.
 
 - **23/12 ~08:20 — F7 14.0, as três linhas `Para o Joaquim:`** (`TODO.md`, "Da chat-e-ferramentas-professor, tarefa 14.0, fora dela") — *respondida 23/12 ~08:55: Joaquim aprovou as três recomendações. (a) e (b) vão ao `Arquiteto` (spec e tarefa nova ou dobrada numa pendente, com a ordem no `tasks.md`); (c) só acompanhar no piloto, sem mudança*
   - Decisão: (a) o aviso fixo "É um rascunho" na linha do artefato da conversa continua, ou passa a um texto que vale em todo estado? (b) quando o cartão aberto em `/conversa` já mandou gerar e chega o `202` do pedido, a tela troca de endereço (como hoje) ou fica onde está? (c) a professora que ocupa sozinha as 4 vagas `ferramenta` da escola: só acompanhar no piloto?
@@ -63,6 +77,8 @@
 - 22/12 ~20:30, esteira 51167106821 vermelha em `b84b419`: `base-fixa.test.ts`, a base fixa de contexto passou a 40006 B (teto 40000 B) com a Checagem mais longa do item 2a da regra 70 (`8fe3c892`, aval do Joaquim). O `Arquiteto` não rodou a suíte (a linha 2 corria). Correção `2026-12-22-base-fixa-acima-do-teto` na linha 3.
 
 ## O que decidi sem perguntar
+- 23/12 ~11:10, 6.0: a `DIVERGÊNCIA` (desenho) do `Implementador` foi à triagem do `Arquiteto 2`, reiniciado no checkout da linha 1, porque o `Arquiteto` espera o Joaquim sobre a 9.0 no terminal dele e não pode ser reiniciado (passo 7).
+- 23/12 ~11:25, 6.0: o `Arquiteto 2` triou a `DIVERGÊNCIA` como detalhe, opção A (só o "Sair" fixo, o resto do pé rola): nenhum RF nem cenário fixa os links ou a Aparência à vista. Registrou sem commit, na linha 1, techspec §9, cenarios §7 e interface 11.1, que vão no commit da 6.0. `PEDIDO de retomada` ao `Implementador` com os quatro ajustes dele. Nenhuma tarefa pendente lê o pé.
 - 22/12 ~18:10, 2.0: a `DIVERGÊNCIA` (desenho) do `Implementador 2` foi triada pelo `Arquiteto` como saída A, detalhe que a spec não previu, sem mudar o desenho, o PRD nem os critérios. A 2.0 leva o mínimo da web, provisório até a 5.0 (`.processo/divergencias/2_task-resposta.md`, linha 2). As edições em techspec §4, §7c e §9, cenarios §1, tasks.md, 2_task.md (2.9, com `frontend-reviewer` a mais), 5_task.md e 14_task.md vão no commit da tarefa. A §7c foi corrigida: a aba aberta antes do deploy recusa o 202 novo e mostra falha até recarregar; não cria uma conversa por envio.
 - 22/12 ~21:15, 12.0: a `DIVERGÊNCIA` (portão) do `Implementador 2` era só a falta da `d7747b48` na linha 2 (`base-fixa.test.ts`). Sem correção nova: `PEDIDO de retomada` para ele mesmo trazer a spec com `git merge --ff-only` (91fb62fb → 94e02af2, nenhum arquivo da 12.0 tocado) e seguir com portão, Mesa e commit.
 - 22/12 ~22:15, 3.0: a `DIVERGÊNCIA` (desenho) do `Implementador 2` foi triada pelo `Arquiteto` como detalhe, sem mudar desenho nem critério: `for share` vira `for no key update` nas conclusões da resposta (3.0) e do cartão (4.0), por deadlock entre duas conclusões, sondado em Postgres descartável. Registrado sem commit na linha 2 (techspec §5 itens 3 e 4, cenarios §2, 3_task 3.3, 4_task 4.3, tasks.md), que vai no commit da 3.0. Código já feito: nada a corrigir.

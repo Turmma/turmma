@@ -1,4 +1,4 @@
-import type { Ferramenta, MensagemAoAssistenteRequest, MensagemAceitaResponse, ExecucaoAceitaResponse } from '@educa/shared'
+import { FERRAMENTAS, type Ferramenta, type MensagemAoAssistenteRequest, type MensagemAceitaResponse, type ExecucaoAceitaResponse } from '@educa/shared'
 import { useCallback } from 'react'
 import { adaptarArtefato } from '../artefatos/api/artefatos'
 import { sendMensagemAoAssistente } from './api/assistente'
@@ -124,6 +124,18 @@ export function sendPedidoDeFerramenta(pedido: PedidoDeFerramenta, chaveEnvio: s
 export function useGeracaoDaFerramenta(ferramenta: Ferramenta, conversa: string | undefined): CicloNaTela<PedidoDeFerramenta> {
   const enviar = useCallback((pedido: PedidoDeFerramenta, chaveEnvio: string) => sendPedidoDeFerramenta(pedido, chaveEnvio, conversa), [conversa])
   return useExecutionLifecycle(geracaoDaFerramenta(ferramenta, conversa), enviar)
+}
+
+/**
+ * A conversa apagada não deixa nada na aba: o último pedido, o cartão e a geração de cada ferramenta nela. A chave do
+ * pedido que ainda está no ar sai junto, e o `202` dele não o grava de novo.
+ */
+export function esquecerConversa(conversa: string): void {
+  const envio = cicloDaConversa(conversa).read()?.chaveEnvio
+  ENVIOS_DA_SESSAO.guardar(ENVIOS_DA_SESSAO.read()?.filter((chave) => chave !== envio))
+  cicloDaConversa(conversa).guardar(undefined)
+  cartaoDaConversa(conversa).guardar(undefined)
+  for (const ferramenta of FERRAMENTAS) geracaoDaFerramenta(ferramenta, conversa).guardar(undefined)
 }
 
 /** A turma e a disciplina escolhidas na caixa de pedido (`turmas-da-professora.ts`): a Conversa abre com a mesma da Home. */

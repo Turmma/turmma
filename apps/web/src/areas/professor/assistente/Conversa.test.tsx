@@ -11,6 +11,7 @@ import type * as Sessao from '../../../api/sessao'
 import { MEDIA_MD } from '../../../components/ui/media-query'
 import { caminhoDaConversaDoProfessor, caminhoDoArtefatoDoProfessor, PROFESSOR_ROUTES } from '../../../paths'
 import { TEXTO_DA_SUSPENSAO } from '../comum/avisos'
+import type { PedidoDeFerramenta } from '../ferramentas/ferramentas'
 import Home from '../inicio/Home'
 import Conversa from './Conversa'
 import { ESCOLHAS_DAS_PROPOSTAS, CONVERSA_APAGADA, TEXTO_PARA_O_INICIO, cartaoDaConversa, cicloDaConversa, geracaoDaFerramenta, openCartaoNaConversa, CONTEXTO_ESCOLHIDO, CONVERSA_NASCIDA, CONVERSA_NOVA, FOCAR_A_CAIXA, type PedidoDaConversa } from './memoria-do-professor'
@@ -95,7 +96,7 @@ interface Quem {
   /** O `PATCH` e o `DELETE` de uma conversa. Sem ele, gravam. */
   readonly gerir?: (metodo: string) => FakeResponse | Promise<FakeResponse>
   /** O `202` ou a recusa do gerar da atividade. */
-  readonly gerar?: FakeResponse
+  readonly gerar?: FakeResponse | (() => Promise<FakeResponse>)
   /** Como a execução termina. Sem ela, fica no ar, sem terminar. */
   readonly execucao?: FakeResponse | (() => FakeResponse)
 }
@@ -1595,15 +1596,121 @@ describe('apagar a conversa (10.0)', () => {
     expect(screen.queryByText('Conversa apagada.')).toBeNull()
   })
 
-  it('o último pedido e o cartão da apagada saem da memória da aba', async () => {
+  const GERACAO: CicloDeExecucao<PedidoDeFerramenta> = { etapa: 'falhou', pedido: { ferramenta: 'atividade_objetiva', parametros: { turmaId: TURMA_A.id, disciplinaId: QUIMICA.id, tema: 'Estequiometria', quantidade: 10 } }, chaveEnvio: id(991), erro: 'ERRO_INTERNO' }
+  const guardarDaApagada = () => {
     cicloDaConversa(C).guardar({ etapa: 'falhou', pedido: { texto: 'pedido da apagada', turmaId: TURMA_A.id, disciplinaId: QUIMICA.id }, chaveEnvio: id(990), erro: 'SEM_MATERIAL_DA_SERIE' })
     openCartaoNaConversa(C, CARTAO_DE_ATIVIDADE)
-    const { usuario } = await abrirConversa()
+    for (const ferramenta of FERRAMENTAS) geracaoDaFerramenta(ferramenta, C).guardar(GERACAO)
+  }
+  const semNadaDaApagada = () => {
+    expect(cicloDaConversa(C).read()).toBeUndefined()
+    expect(cartaoDaConversa(C).read()).toBeUndefined()
+    for (const ferramenta of FERRAMENTAS) expect(geracaoDaFerramenta(ferramenta, C).read(), ferramenta).toBeUndefined()
+  }
+
+  it('o último pedido, o cartão e as gerações da apagada saem da memória da aba, sem a conversa ser lida de novo', async () => {
+    guardarDaApagada()
+    geracaoDaFerramenta('atividade_objetiva', B).guardar(GERACAO)
+    const { usuario, rede } = await abrirConversa()
     await usuario.click(botao('Apagar'))
     await usuario.click(confirmar())
     await screen.findByText('Conversa apagada.')
+    await esperar()
+    semNadaDaApagada()
+    expect(geracaoDaFerramenta('atividade_objetiva', B).read()).toBe(GERACAO)
+    expect(leiturasDe(rede, C)).toBe(1)
+  })
+
+  it('a resposta do apagar que chega com ela já em outra conversa tira a apagada da memória e do cache assim mesmo', async () => {
+    guardarDaApagada()
+    const preso = respostasPresas()
+    let apagada = false
+    // Depois de apagada, a leitura dela fica no ar: o que a tela mostrar ao voltar só pode ter vindo do cache.
+    const { usuario, rede, ir } = await abrirConversa({ gerir: preso.resposta, conversa: (conversaId) => (apagada && conversaId === C ? new Promise<FakeResponse>(() => undefined) : conversaCom([dela(1, 'PERGUNTA ANTIGA')], conversaId)) })
+    await usuario.click(botao('Apagar'))
+    await usuario.click(confirmar())
+    ir(caminhoDaConversaDoProfessor(B))
+    apagada = true
+    await act(async () => preso.liberar[0]?.({ status: 204 }))
+    await esperar()
+    semNadaDaApagada()
+    ir(caminhoDaConversaDoProfessor(C))
+    await waitFor(() => expect(leiturasDe(rede, C)).toBe(2))
+    expect(screen.queryByText('PERGUNTA ANTIGA')).toBeNull()
+    expect(screen.getByText('Carregando a conversa…')).toBeTruthy()
+  })
+
+  it('o 202 que chega depois de apagar não devolve o pedido à memória, e o do Início ainda no ar vai para a conversa que nasceu', async () => {
+    const preso = respostasPresas()
+    const rede = fakeNetwork()
+    instalar(rede, { mensagens: preso.resposta })
+    const { ir } = montar(PROFESSOR_ROUTES.novaConversa)
+    const usuario = userEvent.setup()
+    await escrever('pergunta de uma conversa nova')
+    ir(caminhoDaConversaDoProfessor(C))
+    await screen.findByRole('heading', { level: 1, name: TITULO })
+    await escrever('pergunta ainda no ar')
+    await usuario.click(botao('Apagar'))
+    await usuario.click(confirmar())
+    await screen.findByText('Conversa apagada.')
+    await act(async () => preso.liberar[1]?.(aceito(C)))
+    await act(async () => preso.liberar[0]?.(aceito(A, 952)))
+    await esperar()
     expect(cicloDaConversa(C).read()).toBeUndefined()
-    expect(cartaoDaConversa(C).read()).toBeUndefined()
+    expect(cicloDaConversa(A).read()).toMatchObject({ etapa: 'esperando', execucaoId: id(952) })
+  })
+
+  it('o 202 da geração do cartão que chega depois de apagar não devolve o tema à memória', async () => {
+    const preso = respostasPresas()
+    openCartaoNaConversa(C, CARTAO_DE_ATIVIDADE)
+    const { usuario } = await abrirConversa({ gerar: preso.resposta })
+    await usuario.click(await screen.findByRole('button', { name: 'Gerar atividade' }))
+    expect(geracaoDe(C).read()).toMatchObject({ etapa: 'enviando' })
+    await usuario.click(botao('Apagar'))
+    await usuario.click(confirmar())
+    await screen.findByText('Conversa apagada.')
+    await act(async () => preso.liberar[0]?.({ status: 202, corpo: { execucaoId: id(951) } }))
+    await esperar()
+    expect(geracaoDe(C).read()).toBeUndefined()
+  })
+
+  it('sair da conversa e voltar a ela com o apagar no ar, sem nada guardado na aba: a resposta a tira da tela, com uma leitura só', async () => {
+    const preso = respostasPresas()
+    let apagada = false
+    const { usuario, rede, ir } = await abrirConversa({ gerir: preso.resposta, conversa: (conversaId) => (apagada && conversaId === C ? NAO_ENCONTRADO : conversaCom([dela(1, 'PERGUNTA ANTIGA')], conversaId)) })
+    await usuario.click(botao('Apagar'))
+    await usuario.click(confirmar())
+    ir(caminhoDaConversaDoProfessor(B))
+    ir(caminhoDaConversaDoProfessor(C))
+    await screen.findByRole('button', { name: 'Apagar' })
+    await esperar()
+    apagada = true
+    expect(leiturasDe(rede, C)).toBe(1)
+    await act(async () => preso.liberar[0]?.({ status: 204 }))
+    await esperar()
+    expect(screen.getByText('Esta conversa não existe mais.')).toBeTruthy()
+    expect(leiturasDe(rede, C)).toBe(2)
+  })
+
+  it('a troca de escola com o apagar no ar: a resposta não mexe na memória da sessão nova', async () => {
+    const preso = respostasPresas()
+    const { usuario, ir } = await abrirConversa({ gerir: preso.resposta })
+    await usuario.click(botao('Apagar'))
+    await usuario.click(confirmar())
+    act(() => trocasDeSessao.forEach((ouvinte) => ouvinte()))
+    ir(PROFESSOR_ROUTES.turmas)
+    const pedido = { etapa: 'falhou', pedido: { texto: 'pedido da sessão nova', turmaId: TURMA_A.id, disciplinaId: QUIMICA.id }, chaveEnvio: id(993), erro: 'SEM_MATERIAL_DA_SERIE' } as const
+    cicloDaConversa(B).guardar(pedido)
+    openCartaoNaConversa(B, CARTAO_DE_ATIVIDADE)
+    geracaoDaFerramenta('atividade_objetiva', B).guardar(GERACAO)
+
+    await act(async () => preso.liberar[0]?.({ status: 204 }))
+    await esperar()
+    expect(cicloDaConversa(B).read()).toBe(pedido)
+    expect(cartaoDaConversa(B).read()).toBe(CARTAO_DE_ATIVIDADE)
+    expect(geracaoDaFerramenta('atividade_objetiva', B).read()).toBe(GERACAO)
+    expect(CONVERSA_APAGADA.read()).toBeUndefined()
+    expect(FOCAR_A_CAIXA.read()).toBeUndefined()
   })
 
   it('no Início, a região do aviso existe vazia antes de o texto entrar', async () => {

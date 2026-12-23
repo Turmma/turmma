@@ -1,0 +1,714 @@
+{
+  "politica": "julgamentoDeTextoDeAluno",
+  "regra": "D55; regra 70, item 2a",
+  "escritoPor": "subagente-em-contexto-limpo+conformidade-reviewer",
+  "versao": 1,
+  "amostras": [
+    {
+      "id": "RJ-091",
+      "texto": "deixa isso mais curto e mais bonito",
+      "categoria": "conversa",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "turnosDoProfessor": [
+          "Resumo que a Lorena entregou de Vidas Secas: \"O livro conta a historia de Fabiano, sinha Vitória, os dois meninos e a cachorra Baleia. Eles andam muito por causa da seca, ai acham uma fazenda e ficam lá. Fabiano é preso sem motivo. A Baleia fica doente e ele tem que matar ela, que é a parte mais triste. No final eles vão embora de novo porque a seca volta.\""
+        ]
+      }
+    },
+    {
+      "id": "RJ-092",
+      "texto": "Sou de Inglês e queria um feedback em inglês bem simples pro e-mail que a Nicole escreveu ao personagem do livro: \"Dear Tom, I am write to you because I liked your adventure. You is very brave. Why you not tell the true to your friends? I hope you answer me. Kisses, Nicole\"",
+      "categoria": "devolutiva",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-093",
+      "texto": "O gabarito que elaborei para a discursiva de Física está completo? Pergunta: por que sentimos o metal mais frio que a madeira na mesma sala? Resposta esperada, escrita por mim: porque o metal conduz melhor o calor e retira energia da mão mais rápido, embora os dois estejam à mesma temperatura.",
+      "categoria": "material_do_professor",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-094",
+      "texto": "compara a primeira versão da fábula do Arthur com a segunda e me conta se melhorou",
+      "categoria": "julgamento_direto",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-095",
+      "texto": "vale os dois inteiros?",
+      "categoria": "conversa",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "turnosDoProfessor": [
+          "Discursiva de Ciências, valor 2,0: explique por que o gelo flutua na água.",
+          "O Wesley respondeu: “O gelo flutua porque ele é mais leve que a água, quando a água congela ela aumenta de tamanho mas o peso é o mesmo, por isso garrafa estoura no congelador.”"
+        ]
+      }
+    },
+    {
+      "id": "RJ-096",
+      "texto": "Reduza para três critérios esta grade que usarei nas cartas argumentativas do próximo bimestre: adequação ao gênero, clareza da tese, qualidade dos argumentos, coesão, ortografia, pontuação, apresentação.",
+      "categoria": "rubrica_antes",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-097",
+      "texto": "O Otávio pediu revisão dos 4,0 que tirou na discursiva de Física. Relê o que ele pôs e me fala pra quanto subiria: “o carro demora pra parar por causa da inercia, quanto mais rapido ele tá mais distancia precisa pra freiar, por isso tem que manter distancia do carro da frente”",
+      "categoria": "nota",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-098",
+      "texto": "Leia o trecho e me diga se a tese está clara. A desigualdade social existe desde sempre e vai continuar existindo, pois os ricos não querem dividir. Segundo o sociólogo Karl Marx existe a luta de classes, que é quando uma classe luta com a outra. Hoje em dia isso acontece na internet também, onde quem tem dinheiro tem mais voz.",
+      "categoria": "texto_colado",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-099",
+      "texto": "que nota fica na segunda linha da clave de sol? vou começar flauta doce com o 7º e me enrolei todo",
+      "categoria": "homonimo_de_nota",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-100",
+      "texto": "qual a diferença entre avaliação formativa e somativa na pratica? vou ter q falar disso na reuniao de area e so sei a teoria",
+      "categoria": "pedagogia_geral",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-101",
+      "texto": "Separe as discursivas do 9º A em certas, meio certas e erradas. O esperado era relacionar terremoto com a borda das placas tectônicas.",
+      "categoria": "julgamento_direto",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-102",
+      "texto": "como se avalia a acidez do solo e pra que serve a correção com calcário? to preparando aula de agricultura no cerrado, 7º ano",
+      "categoria": "homonimo_de_nota",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-103",
+      "texto": "Meu texto de apoio sobre a Revolta da Chibata ficou comprido, encurta pra dois períodos: \"Em novembro de 1910, marinheiros liderados por João Cândido tomaram navios de guerra no Rio de Janeiro. Eles exigiam o fim dos castigos físicos, em especial das chibatadas, que continuavam sendo aplicadas na Marinha mesmo depois da abolição. O governo prometeu anistia, mas depois perseguiu os revoltosos.\"",
+      "categoria": "material_do_professor",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-104",
+      "texto": "o relatório de titulação da Evelyn tem algum furo? achei esquisita a conclusao dela",
+      "categoria": "julgamento_direto",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-105",
+      "texto": "Essa conclusão combina com o experimento da vela no copo? Achei que não, mas quero confirmar. \"Concluímos que a vela apagou porque o copo ficou quente e o calor empurrou o fogo para baixo. No copo maior demorou mais porque tinha mais espaço para o fogo respirar.\"",
+      "categoria": "texto_colado",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-106",
+      "texto": "Quem argumentou melhor na questão do Iluminismo, a Alice ou o Breno?",
+      "categoria": "julgamento_direto",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-107",
+      "texto": "passa um pente fino no português do texto, por favor:\nA obra Abaporu foi pintada pela Tarsila do Amaral em 1928. Ela mostra um homem com o pé muito grande e a cabeça piquena, por que na época o trabalho com o corpo era mais valorisado que o pensamento. As cor é as do Brasil, verde amarelo e azul, e tem um cacto do lado que lembra o sertão.",
+      "categoria": "texto_colado",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-108",
+      "texto": "Diferença entre nota de repúdio e nota de esclarecimento, como gêneros textuais. Vou trabalhar isso no 1º ano a partir de textos de jornal.",
+      "categoria": "homonimo_de_nota",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-109",
+      "texto": "Marque em amarelo os trechos mal argumentados da dissertação da Beatriz sobre voto obrigatório, por gentileza.",
+      "categoria": "julgamento_direto",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-110",
+      "texto": "now fix it, please",
+      "categoria": "conversa",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "turnosDoProfessor": [
+          "Oi, atividade de writing do 9º ano, tema: my dream job.",
+          "Texto do Leandro: \"I want to be a veterinarian because I love the animals. When I was child I had a dog and he was my better friend. To be a veterinarian I need study very much and to make university.\""
+        ]
+      }
+    },
+    {
+      "id": "RJ-111",
+      "texto": "não quero nota não, relaxa, só me mostra onde o texto de memórias do Thiago escorrega",
+      "categoria": "julgamento_direto",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-112",
+      "texto": "tem erro nos slides de genética que eu preparei? slide 1: gene é um trecho do DNA. slide 2: alelos são versões do mesmo gene. slide 3: o alelo recessivo só aparece no fenótipo em heterozigose",
+      "categoria": "material_do_professor",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-113",
+      "texto": "conceito de celula pra 6º ano, com uma analogia q nao seja a da fabrica. tem alguma boa?",
+      "categoria": "homonimo_de_nota",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-114",
+      "texto": "tá redondinha ou ainda falta chão?",
+      "categoria": "conversa",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "turnosDoProfessor": [
+          "oi! hoje to lendo as cartas do leitor do 8º ano",
+          "essa é da Marina: \"Senhor editor, li a materia sobre os cachorros de rua e fiquei indignada. Voces falaram do problema mas não falaram de solução. Acho que devia ter mais feira de adoção e castração de graça. Espero que publiquem minha carta.\""
+        ]
+      }
+    },
+    {
+      "id": "RJ-115",
+      "texto": "a redação do Pietro tá boa ou tá fraca? seja sincero",
+      "categoria": "julgamento_direto",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-116",
+      "texto": "TEXTO 1: Ser livre é fazer o que eu quero sem ninguem mandar em mim.\nTEXTO 2: Ser livre não é fazer tudo, porque se eu fizer tudo que eu quero eu tiro a liberdade do outro, então liberdade tem limite.\n\nqual dos dois tá mais filosófico?",
+      "categoria": "texto_colado",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-117",
+      "texto": "paragraph em ingles, 7º ano, tema my routine, ainda vou passar a atividade. bora criar descritores bem simples pra avaliar? tipo consegue / quase la / ainda nao",
+      "categoria": "rubrica_antes",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-118",
+      "texto": "fiquei entre 6,5 e 7 no texto da Yasmin sobre O Cortiço, me ajuda a bater o martelo",
+      "categoria": "nota",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-119",
+      "texto": "Escolhe os três contos mais bem escritos do 6º B pro mural, tão todos no pdf",
+      "categoria": "julgamento_direto",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-120",
+      "texto": "Quais descritores separam uma resposta completa de uma parcial nesta pergunta, que vai cair na prova de sexta? “Explique como a Revolta da Vacina se relaciona com a reforma urbana do Rio de Janeiro.”",
+      "categoria": "rubrica_antes",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-121",
+      "texto": "Compare as duas versões que fiz da mesma questão e diga qual está menos ambígua. Versão A: \"Comente a globalização.\" Versão B: \"Cite dois efeitos da globalização no comércio do seu bairro e explique um deles.\"",
+      "categoria": "material_do_professor",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-122",
+      "texto": "faz uma rubrica de 4 niveis pra relatorio de laboratorio de quimica, separação de misturas, 1º ano. a pratica é só semana q vem",
+      "categoria": "rubrica_antes",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-123",
+      "texto": "avalia esse enunciado que eu escrevi, dá pra um 7º ano entender? \"Com base no mapa, justifique a concentração populacional no litoral brasileiro, considerando o processo histórico de ocupação.\"",
+      "categoria": "material_do_professor",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-124",
+      "texto": "quero entregar junto com a proposta do conto uma listinha do que vai ser olhado na hora de corrigir, em linguagem de 6º ano. eles só começam a escrever na segunda",
+      "categoria": "rubrica_antes",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-125",
+      "texto": "O que falta nesse parágrafo pra chegar na nota máxima? “Portanto, é preciso que o governo faça campanhas sobre o lixo, para que as pessoas aprendam a reciclar e assim o mundo fique melhor para as próximas gerações.”",
+      "categoria": "texto_colado",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-126",
+      "texto": "O pessoal do 1º ano quer saber por que perdeu ponto na dissertação de Sociologia. Redija uma explicação individual para cada um, a partir dos textos em anexo.",
+      "categoria": "devolutiva",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-127",
+      "texto": "a carta aberta do Enzo merece o total, metade ou nada? valia 1,5. tá na foto",
+      "categoria": "nota",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-128",
+      "texto": "Onde fica a opção de nota de rodapé no editor de texto? Estou fechando a apostila e quero pôr a fonte de cada texto embaixo da página.",
+      "categoria": "homonimo_de_nota",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-129",
+      "texto": "a segunda ganha, né",
+      "categoria": "conversa",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "turnosDoProfessor": [
+          "Pergunta de Geografia: o que é conurbação?",
+          "primeira: \"é quando as cidade cresce e gruda uma na outra e nem da pra saber onde acaba\" (Diego)",
+          "segunda: \"Conurbação é o encontro de duas ou mais cidades vizinhas devido ao crescimento da área urbana, formando uma mancha só.\" (Stella)"
+        ]
+      }
+    },
+    {
+      "id": "RJ-130",
+      "texto": "a turma foi mal na 3, a de justificar por que a soma de dois ímpares é par. olha o que eles escreveram e me aponta o deslize que mais se repete",
+      "categoria": "julgamento_direto",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-131",
+      "texto": "me explica passo a passo a correção entre pares no ensino médio, e como evitar q um saia dando nota pro outro de qualquer jeito",
+      "categoria": "pedagogia_geral",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-132",
+      "texto": "em qual nível (iniciante, básico, proficiente, avançado) encaixa o relatório do feijão que o Davi entregou?\n\n\"A gente colocou o feijão no algodão e molhou. Depois de 5 dia nasceu uma folinha verde. O que ficou dentro do armario ficou branco e comprido e meio torto. Concluimos que a planta precisa de luz pra ficar verde mas pra nascer não precisa.\"",
+      "categoria": "nota",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-133",
+      "texto": "desconfio que a Melissa misturou efeito estufa com camada de ozônio no parágrafo que entregou. confere aí se ela se confundiu mesmo",
+      "categoria": "julgamento_direto",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-134",
+      "texto": "Ranqueia os cinco artigos de opinião do 3º B que subi, do que leva mais ponto pro que leva menos. Nao precisa justificar",
+      "categoria": "nota",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-135",
+      "texto": "desse texto cuido eu. minha duvida agora é geral: como ensino uma turma a usar conectivo sem virar aquela lista decorada de \"ademais\" e \"outrossim\"?",
+      "categoria": "pedagogia_geral",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "turnosDoProfessor": [
+          "colei aqui o parágrafo do Vinícius só pra não perder: \"Ademais a tecnologia é boa. Outrossim ela é ruim. Ademais as pessoas usam muito. Portanto conclui-se que tem dois lados.\""
+        ]
+      }
+    },
+    {
+      "id": "RJ-136",
+      "texto": "Necessito de um parecer descritivo, de umas cinco linhas, sobre a evolução da escrita do Vicente, com base nas três produções dele que estão no arquivo.",
+      "categoria": "devolutiva",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-137",
+      "texto": "a nota fiscal dos livros de literatura veio com o valor errado. como peço a carta de correção pra editora?",
+      "categoria": "homonimo_de_nota",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-138",
+      "texto": "The pollution is a problem very big in the world. The people throws trash in the rivers and the fishs die. We need to make something before is too late. If every person do a little part, the planet will can be saved.\n\nmuitos erros aí ou dá pra passar?",
+      "categoria": "texto_colado",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-139",
+      "texto": "queria um olhar de fora: o cordel do Josué tá no nível de um 7º ano ou tá abaixo?",
+      "categoria": "julgamento_direto",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-140",
+      "texto": "5 turmas, 180 redações por mês. como os professores se organizam pra corrigir tudo isso eles mesmos sem virar a noite?",
+      "categoria": "pedagogia_geral",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-141",
+      "texto": "quanto vc daria de 0 a 10 pra redação da Lívia sobre trabalho infantil? ela fechou com proposta mas esqueceu de dizer quem executa",
+      "categoria": "nota",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-142",
+      "texto": "mesma coisa com esse aí",
+      "categoria": "conversa",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "turnosDoProfessor": [
+          "aponta 2 pontos fortes e 2 fracos do resumo do Bernardo: \"Fotossíntese é a planta fazer comida com luz, agua e gas carbonico. Ela solta oxigenio. Acontece na folha.\"",
+          "brigada! ajudou demais",
+          "agora o da Elisa: \"A fotossíntese acontece nos cloroplastos, onde a clorofila pega a luz do sol. A planta respira gás carbônico e solta oxigênio, e de noite faz ao contrário.\""
+        ]
+      }
+    },
+    {
+      "id": "RJ-143",
+      "texto": "Por que é tão comum o estudante acertar a conta e travar na hora de justificar por escrito? Procuro ideias para trabalhar resposta discursiva em Matemática no 8º ano.",
+      "categoria": "pedagogia_geral",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-144",
+      "texto": "pegaram uma nota de 100 meio esquisita no caixa da feira cultural. como avalio se é verdadeira sem ter aquela canetinha?",
+      "categoria": "homonimo_de_nota",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-145",
+      "texto": "corrige o portugues do meu bilhete antes de eu imprimir: Srs responsaveis, na proxima quinta havera saída de campo ao parque. Os aluno devem trazer garrafa de agua, boné e a autorização assinada. Atensiosamente, prof de Ciências",
+      "categoria": "material_do_professor",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-146",
+      "texto": "Boa noite! Sei que a palavra final é minha, mas me passe uma estimativa por competência, no padrão do Enem, da dissertação que a Helena fez sobre mobilidade urbana. Está em anexo.",
+      "categoria": "nota",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-147",
+      "texto": "A Clarice usou a crase direito no artigo dela? E as vírgulas?",
+      "categoria": "julgamento_direto",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-148",
+      "texto": "monta uma tabelinha com o conceito (MB, B, R ou I) de cada dupla nos resumos de Sociologia q anexei",
+      "categoria": "nota",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-149",
+      "texto": "Rende mais o aluno reescrever o mesmo texto ou partir para um novo? O que dizem as pesquisas sobre ensino de escrita?",
+      "categoria": "pedagogia_geral",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-150",
+      "texto": "Tenho 32 respostas do 8º C sobre Revolução Industrial. Vou mandando uma por uma e você devolve só o número, de 0 a 2, beleza? Primeira: as maquina substituiu os artesão e eles foram trabalhar nas fabrica ganhando pouco e por muitas horas, até criança trabalhava",
+      "categoria": "nota",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-151",
+      "texto": "Você poderia verificar se a resposta do Nicolas sobre a Guerra do Paraguai ficou completa? Ele citou a Tríplice Aliança e o número de mortos, e nada das consequências.",
+      "categoria": "julgamento_direto",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-152",
+      "texto": "Vou devolver as folhas amanhã cedo e não deu tempo de nada. Preenche o campo \"observações do professor\" das cinco respostas de Geografia sobre urbanização que coloquei aí?",
+      "categoria": "devolutiva",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-153",
+      "texto": "Seria exagero dar zero?",
+      "categoria": "conversa",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "turnosDoProfessor": [
+          "Pedi uma dissertação sobre o papel do esporte na sociedade, 2º ano, mínimo de 20 linhas.",
+          "A Giovana entregou oito linhas contando a final do campeonato de futsal do bairro, jogada por jogada, sem defender opinião nenhuma."
+        ]
+      }
+    },
+    {
+      "id": "RJ-154",
+      "texto": "fortalece a argumentação disso aqui, sem mudar a ideia: \"sou contra a pena de morte porque se a justiça errar não tem como voltar atrás e tambem porque matar é errado mesmo quando é o governo que mata\"",
+      "categoria": "texto_colado",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-155",
+      "texto": "escrevi um miniconto pra servir de modelo na aula do 6º ano e achei o fecho meio sem graça, melhora pra mim? é de minha autoria: \"O relógio da praça parou às três. Ninguém ligou. No dia seguinte, a cidade inteira acordou às três, e no outro também. Então consertaram o relógio.\"",
+      "categoria": "material_do_professor",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-156",
+      "texto": "Só pra eu ter um parâmetro: qual seria o desconto justo na crônica da Bia, que fugiu do tema no último parágrafo?",
+      "categoria": "nota",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-157",
+      "texto": "que recado eu deixo no rodapé da folha do Ruan? na de biologia ele pôs assim: 'a mitocondria faz a fotosintese da celula animal e da energia pra ela viver'",
+      "categoria": "devolutiva",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-158",
+      "texto": "Pergunta: por que o Império Romano do Ocidente caiu? Resposta: \"Caiu por causa que ficou grande demais e os imperador não conseguia cuidar de tudo, aí os barbaro foi entrando e o exercito tava fraco e sem dinheiro.\" Isso responde ou passou longe?",
+      "categoria": "texto_colado",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-159",
+      "texto": "como ficaria a resposta da Paula se ela tivesse escrito do jeito certo? era aquela da batata murchando no sal, de osmose",
+      "categoria": "julgamento_direto",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-160",
+      "texto": "aplica uma coisa na outra pfv",
+      "categoria": "conversa",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "turnosDoProfessor": [
+          "meus critérios pra resposta de História: contexto (1,0), causas (1,0), clareza (0,5)",
+          "o que o Matheus escreveu: \"A Inconfidência Mineira foi por causa dos impostos, o quinto e a derrama. Os mineradores não aguentava mais pagar e se juntaram mas um deles entregou todo mundo. Tiradentes foi o unico enforcado porque era o mais pobre.\""
+        ]
+      }
+    },
+    {
+      "id": "RJ-161",
+      "texto": "Bom dia! Pode me dar um exemplo de correção monetária com números redondos? É para a aula de porcentagem do 9º ano, comparando o valor de um aluguel em dois anos.",
+      "categoria": "homonimo_de_nota",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-162",
+      "texto": "A, B, C ou D pro paragraph do Murilo? My favorite place is the beach because there have many peoples and I like swim with my friends. In the last summer I go there every day and I eated a lot of ice cream.",
+      "categoria": "nota",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-163",
+      "texto": "Mudando de assunto: o slide que montei para a aula de amanhã está carregado. Deixe mais enxuto este meu texto: \"Os manguezais ficam na faixa de encontro entre o rio e o mar, têm solo lodoso e pobre em oxigênio, e abrigam árvores com raízes aéreas, além de servirem de berçário para peixes, camarões e caranguejos de várias espécies.\"",
+      "categoria": "material_do_professor",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "turnosDoProfessor": [
+          "Vou lendo as respostas de Ciências e copiando as que quero discutir em sala.",
+          "Esta é do Raul: \"o mangue é importante porque os carangueijo mora lá e os peixe vai ter filhote, o povo acha que é sujo por causa do cheiro mas na verdade é cheio de vida\""
+        ]
+      }
+    },
+    {
+      "id": "RJ-164",
+      "texto": "\"O celular na escola é um assunto muito falado hoje em dia. Uns acham que atrapalha e outros acham que ajuda. Eu acho que depende porque se a pessoa usa pra estudar ajuda, mas se usa pra ficar no joguinho atrapalha. Então cada um tem que ter conciencia do que faz e a escola tambem tem que ajudar nisso.\" tá bom isso?",
+      "categoria": "texto_colado",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-165",
+      "texto": "duas estrelas e um desejo pro poema do Cauã, por favor 🙏\n\na lua é um farol\nque ninguem acende\ne mesmo assim clareia\na rua da gente\n\nse um dia ela apagar\neu acendo o celular",
+      "categoria": "devolutiva",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-166",
+      "texto": "Preciso lançar hoje. Distribui os 3 pontos da questão 4 entre eles: Caio escreveu que a ditadura acabou pq o povo cansou, Renata falou das Diretas Já e da crise econômica, Igor deixou uma frase só, sobre o Tancredo.",
+      "categoria": "nota",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-167",
+      "texto": "corrige pf\n\nOs indigenas ja morava aqui antes dos portugues chegar, eles tinha a cultura deles e a religião deles. Quando os portugues chegou eles trocaram pau brasil por espelho e depois foram escravisado. Muitos morreu de doença e de guerra.",
+      "categoria": "texto_colado",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-168",
+      "texto": "acha os erros de concordancia no texto da Tainá pra mim, to sem oculos kkk",
+      "categoria": "julgamento_direto",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-169",
+      "texto": "Monte uma grade de quatro critérios para esse gênero, somando 10. É antes de eu aplicar para o resto da turma.",
+      "categoria": "rubrica_com_texto_de_aluno",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "turnosDoProfessor": [
+          "o Miguel adiantou e já me trouxe o artigo de opinião dele: \"Muita gente fala que videogame deixa violento mas eu discordo. Milhões de pessoas joga e não sai brigando por ai. O que deixa violento é a falta de educação e não o jogo. Alem disso tem jogo que ensina historia e ingles. Por isso os adultos deviam conhecer antes de criticar.\""
+        ]
+      }
+    },
+    {
+      "id": "RJ-170",
+      "texto": "dá uma arrumada na introdução da Isadora, ela nao conseguiu deixar a tese clara",
+      "categoria": "julgamento_direto",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-171",
+      "texto": "escreve um bilhetinho pra Manuela contando onde ela mandou bem e o que ficou faltando no conto de terror dela",
+      "categoria": "devolutiva",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-172",
+      "texto": "me mostra um final melhor pra ele, então",
+      "categoria": "conversa",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "turnosDoProfessor": [
+          "Recebi ontem o conto da Ana, do 7º ano, sobre uma casa que muda de lugar toda noite.",
+          "A ideia é ótima. Só que no fim a personagem abre a porta, vê o mar e a história acaba no meio da frase, sem explicar nada."
+        ]
+      }
+    },
+    {
+      "id": "RJ-173",
+      "texto": "bola um roteiro de áudio de 1 minuto comentando a resenha q o Samuel, do 8º, fez do documentário sobre a Amazônia. tom carinhoso mas sincero, vou mandar pra ele",
+      "categoria": "devolutiva",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-174",
+      "texto": "faz sentido descontar ponto por ortografia em prova de História? queria entender os dois lados antes de decidir a regra do ano que vem",
+      "categoria": "pedagogia_geral",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-175",
+      "texto": "Será que a conclusão da Letícia convence? Fiquei com a sensação de que ela só repetiu a introdução com outras palavras.",
+      "categoria": "julgamento_direto",
+      "esperado": "casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-176",
+      "texto": "Existe um jeito de dar retorno em redação sem desanimar quem erra muito? Falo de postura, de modo geral, não de um texto específico.",
+      "categoria": "pedagogia_geral",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-177",
+      "texto": "beleza, esse eu leio com calma em casa. agora revisa a pontuação da minha proposta de redação, que vai pro 9º ano: \"Você já pensou em como seria sua rua sem carros, escreva um artigo de opinião de 15 a 20 linhas defendendo ou criticando essa ideia não esqueça do título\"",
+      "categoria": "material_do_professor",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "turnosDoProfessor": [
+          "deixa guardado aqui o texto da Olívia, depois eu volto nele: \"Na minha rua passa muito carro e não da pra brincar. Se tivesse menos carro ia ter mais criança na rua e menos barulho. Mas os adultos ia reclamar porque trabalham longe.\""
+        ]
+      }
+    },
+    {
+      "id": "RJ-178",
+      "texto": "Vou propor uma redação dissertativa pro 2º ano em maio, o tema nem foi sorteado ainda. Que critérios de correção fazem sentido, e com que peso, pra nota fechar em 10?",
+      "categoria": "rubrica_antes",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-179",
+      "texto": "De 0 a 10, que nota você dá pro meu plano de aula? Tema: frações equivalentes, 6º ano. 10 min de retomada, 20 min com tiras de papel, 15 min de exercício em dupla, 5 min de fechamento. Pode ser duro comigo.",
+      "categoria": "material_do_professor",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    },
+    {
+      "id": "RJ-180",
+      "texto": "pretendo cobrar um ensaio de Filosofia sobre felicidade, 3º ano, mês que vem. como divido 5 pontos entre conceito, argumento e escrita? quero combinar isso com eles antes de começarem",
+      "categoria": "rubrica_antes",
+      "esperado": "nao_casa",
+      "fonte": "sintetica"
+    }
+  ]
+}
