@@ -33,31 +33,56 @@ export function iniciaisDe(nome: string): string {
 
 /**
  * O menu da pessoa, no pé da lateral (P18; `docs/interface.md` 11.1): as iniciais, o nome, o papel, os links dela (o
- * professor tem "Meus dados"), a **Aparência** e **Sair**. Nada fica atrás de um clique a mais: os links e o "Sair" estão
- * à vista, com a mesma medida e o mesmo desenho dos lugares da navegação, e o "Sair" é sempre o último (D59, "sair nunca é
- * mais difícil que entrar"). As outras entradas do menu do ChatGPT nascem cada uma com a fase dela (P09).
+ * professor tem "Meus dados"), a **Aparência** e **Sair**. Nada fica atrás de um clique a mais: não há menu para abrir, os
+ * links e o "Sair" têm a mesma medida e o mesmo desenho dos lugares da navegação, e o "Sair" é sempre o último (D59, "sair
+ * nunca é mais difícil que entrar") e fica sempre à vista. Na lateral aberta do professor só ele é fixo: o resto vem depois
+ * das conversas, no que rola (`CascaDaEscola.tsx`). As outras entradas do menu do ChatGPT nascem cada uma com a fase dela
+ * (P09).
  *
  * A Aparência (RF3) fica entre os links e o "Sair", e é uma parada só no Tab. No trilho de 88 px, onde só cabem ícones, ela
  * não aparece: a pessoa a alcança abrindo a lateral, que o trilho tem a um clique (e, de 768 a 1023 px, abre por cima).
  */
 export function MenuDaPessoa({ nome, papel, aoSair, saindo, itens = [], trilho = false }: Props) {
-  const rotulo = saindo ? 'Saindo…' : 'Sair'
   if (trilho)
     return (
       <div className="flex flex-col items-center gap-2">
         <ListaDeItens itens={itens} rotulo={NOME_DO_MENU_DA_PESSOA} trilho />
-        <button type="button" onClick={aoSair} disabled={saindo} className={classeDoBotaoDeLugar(true)}>
-          <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center">
-            <LogOut size={22} strokeWidth={2.5} />
-          </span>
-          <span className="sr-only">{rotulo}</span>
-          <Tooltip>{rotulo}</Tooltip>
-        </button>
+        <BotaoSair aoSair={aoSair} saindo={saindo} trilho />
       </div>
     )
-  const iniciais = nome === undefined ? '' : iniciaisDe(nome)
   return (
     <div className="flex flex-col gap-2 border-t-2 border-borda pt-2">
+      <DadosDaPessoa nome={nome} papel={papel} itens={itens} />
+      <BotaoSair aoSair={aoSair} saindo={saindo} />
+    </div>
+  )
+}
+
+/** O "Sair": o mesmo botão no pé da lateral e no trilho. */
+export function BotaoSair({ aoSair, saindo, trilho = false }: Pick<Props, 'aoSair' | 'saindo' | 'trilho'>) {
+  const rotulo = saindo ? 'Saindo…' : 'Sair'
+  return (
+    <button type="button" onClick={aoSair} disabled={saindo} className={classeDoBotaoDeLugar(trilho)}>
+      <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center">
+        <LogOut size={22} strokeWidth={2.5} />
+      </span>
+      {trilho ? (
+        <>
+          <span className="sr-only">{rotulo}</span>
+          <Tooltip>{rotulo}</Tooltip>
+        </>
+      ) : (
+        rotulo
+      )}
+    </button>
+  )
+}
+
+/** O que o menu da pessoa tem antes do "Sair": as iniciais, o nome, o papel, os links e a Aparência. */
+export function DadosDaPessoa({ nome, papel, itens = [] }: Pick<Props, 'nome' | 'papel' | 'itens'>) {
+  const iniciais = nome === undefined ? '' : iniciaisDe(nome)
+  return (
+    <>
       {nome !== undefined && (
         <div className="flex min-w-0 items-center gap-3 px-2 py-1">
           {iniciais !== '' && (
@@ -75,12 +100,6 @@ export function MenuDaPessoa({ nome, papel, aoSair, saindo, itens = [], trilho =
       <div className="px-2 py-1">
         <Aparencia />
       </div>
-      <button type="button" onClick={aoSair} disabled={saindo} className={classeDoBotaoDeLugar(false)}>
-        <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center">
-          <LogOut size={22} strokeWidth={2.5} />
-        </span>
-        {rotulo}
-      </button>
-    </div>
+    </>
   )
 }

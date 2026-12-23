@@ -15,14 +15,14 @@ import { Page } from '../../../components/ui/Page'
 import { usePageTitle } from '../../../document-title'
 import { AvisoDeIA, AvisoDeSuspensao } from '../comum/avisos'
 import { CaixaDoAssistente } from '../assistente/CaixaDoAssistente'
-import { cartaoDaConversa, cicloDaConversa, CONTEXTO_ESCOLHIDO, CONVERSA_APAGADA, CONVERSA_NOVA, FOCAR_A_CAIXA, sendPedidoDaConversa, TEXTO_PARA_O_INICIO, type PedidoDaConversa } from '../assistente/memoria-do-professor'
+import { cartaoDaConversa, cicloDaConversa, CONTEXTO_ESCOLHIDO, CONVERSA_APAGADA, CONVERSA_NOVA, FOCAR_A_CAIXA, TEXTO_PARA_O_INICIO, useEnvioDaConversa, type PedidoDaConversa } from '../assistente/memoria-do-professor'
 import { saudacao } from './saudacao'
 import { turmaEscolhida, turmasDaProfessora } from '../comum/turmas-da-professora'
 
 /** O pedido do Início abre uma conversa nova: o anterior ainda sem resposta não o segura e sai da tela. Se a API o aceitar, ele fica na conversa dele. */
 function usePedidoDoInicio() {
   const lugar = cicloDaConversa(CONVERSA_NOVA)
-  const { ciclo, start } = useExecutionLifecycle(lugar, sendPedidoDaConversa)
+  const { ciclo, start } = useExecutionLifecycle(lugar, useEnvioDaConversa())
   const startConversaNova = (pedido: PedidoDaConversa): boolean => {
     lugar.guardar(undefined)
     return start(pedido)

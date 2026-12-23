@@ -174,7 +174,8 @@ Estados, textos e foco em `cenarios.md` §3.
   fica em `/conversa` até ele fechar, com o link para a conversa do pedido (`cenarios.md` §3)
 - **A lista** (6.0): `ListaDeConversas`, agrupada no cliente pelo dia de `America/Sao_Paulo`. A ≥ 1024 px, na lateral, com
   "Nova conversa", rolando **por dentro**, o pé com "Sair" à vista; no trilho e abaixo de 768 px, a página
-  `/conversas`. Mais itens só por botão, nunca ao rolar (D59)
+  `/conversas`. **Do pé do professor, fixo fica só o "Sair"** (lateral e gaveta): a pessoa, "Sua conta" e a Aparência vêm depois da lista, no que
+  rola, na mesma ordem e sem menu para abrir. Os outros papéis não mudam. Mais itens só por botão, nunca ao rolar (D59)
 - **A mensagem longa** (7.0): contador a partir de 500; acima de 600, a frase do RF7 em `role="alert"`, sem enviar nem limpar
 - **Textos desmentidos** (5.0): `paths.ts:15,248`, `Home.tsx:100` (o link só aparece com pedido ou cartão em `/conversa`, como "Voltar ao pedido"), `routes.tsx:43`, `docs/interface.md:109-112`; a 6.0 põe a
   lista em `docs/interface.md` 1 e 11.1

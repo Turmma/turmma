@@ -225,6 +225,10 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
 - **O `h1` da conversa aparece (5.0):** `docs/interface.md:1323` e `:2534` dizem que ele é só para leitor de tela.
 - **A lista na casca (6.0):** `ListaDeConversas` é da área e entra numa âncora da casca, como o sino. "Conversas" fica fora de
   `NAVIGATION`: a barra de baixo tem quatro lugares.
+- **O pé do professor (6.0):** a 1366 × 768 o pé inteiro e a lista não cabem, e fixo fica só o "Sair" (`techspec.md` §9). Em
+  `e2e/aparencia.spec.ts` e `e2e/meus-dados.spec.ts` ("antes do 'Sair'"), a ordem se mede depois de rolar até o item: ele fica inteiro na janela e
+  acima do "Sair", que não se moveu. Em `e2e/casca.spec.ts` (W12), o Tab passa por "Nova conversa" e pelas conversas entre "Criados" e "Meus dados", e
+  o anel de foco inteiro se confere também numa conversa, em "Meus dados", em "Rever a introdução" e na Aparência, que agora moram no que rola.
 - **O texto de apagar (10.0)** se reparte no `resumo` e no `efeito` do `ConfirmDialog`, sem mudar palavra.
 - **A permissão da leitura por id (12.0):** `GET /assistente/conversas/:id/mensagens` usa `assistente.ler_conversa`; a lista usa
   `listar_conversas`, e `gerir_conversa` é o renomear e o apagar (3.0).

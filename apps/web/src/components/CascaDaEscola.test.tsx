@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { PapelDeUsuario } from '@educa/shared'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useContext } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Router } from 'wouter'
@@ -214,6 +214,41 @@ describe('onde ficam os itens de navegação em cada largura (RF14)', () => {
     // Deixa passar o que a casca pediria depois do `/v1/eu`, se ainda pedisse algo.
     await new Promise((resolver) => setTimeout(resolver, 20))
     expect(rede.chamadas.map((chamada) => chamada.caminho.split('?')[0])).toEqual(['/v1/eu'])
+  })
+
+  it('a âncora das conversas só existe na lateral aberta do professor: nem no trilho, nem na gaveta fechada, nem em outro papel (chat-e-ferramentas-professor, 6.0)', async () => {
+    const ancoras = () => document.querySelectorAll('[data-ancora-das-conversas]')
+    for (const [papel, faixa, caminho, quantas] of [
+      ['professor', 'larga', ROUTES.turmas, 1],
+      ['professor', 'media', ROUTES.turmas, 0],
+      ['professor', 'estreita', ROUTES.turmas, 0],
+      ['coordenador', 'larga', ROUTES.estrutura, 0],
+      ['aluno', 'larga', ROUTES.inicio, 0],
+    ] as const) {
+      const rede = fakeNetwork()
+      await abrirCasca(rede, papel, faixa, caminho)
+      expect(ancoras().length, `${papel} ${faixa}`).toBe(quantas)
+      // O pé não se repete: há um "Sair" e uma bolinha de iniciais por lateral desenhada (a da página ou a da gaveta).
+      if (faixa !== 'media') expect(document.querySelectorAll('[data-iniciais]'), `${papel} ${faixa}`).toHaveLength(1)
+      // A casca não lê nada além da sessão, em papel nenhum: quem lê a lista é a área do professor, na âncora.
+      await new Promise((resolver) => setTimeout(resolver, 20))
+      expect(rede.chamadas.map((chamada) => chamada.caminho.split('?')[0])).toEqual(['/v1/eu'])
+      cleanup()
+    }
+  })
+
+  it('a âncora das conversas entra com a gaveta aberta e sai com ela fechada, e só o trilho do professor tem "Conversas"', async () => {
+    await abrirCasca(fakeNetwork(), 'professor', 'media', ROUTES.turmas)
+    // No trilho, o item; e na lateral aberta por cima, a lista no lugar dele.
+    expect(screen.getByRole('link', { name: 'Conversas' }).getAttribute('href')).toBe('/professor/conversas')
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir a lateral' }))
+    expect(document.querySelectorAll('dialog [data-ancora-das-conversas]')).toHaveLength(1)
+    act(() => gavetaDaPagina().close())
+    await waitFor(() => expect(document.querySelectorAll('[data-ancora-das-conversas]')).toHaveLength(0))
+    cleanup()
+
+    await abrirCasca(fakeNetwork(), 'coordenador', 'media', ROUTES.estrutura)
+    expect(screen.queryByRole('link', { name: 'Conversas' })).toBeNull()
   })
 
   it('abaixo de 768 px, o aluno tem Início, Tarefas e Eu na barra, a gaveta fica sem navegação nem rodapé, e Início acende na conversa do Tutor', async () => {

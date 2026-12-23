@@ -83,14 +83,14 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
   - [x] 10.6 `docs/interface.md` 1.1
   - [x] 10.7 Testes: o foco, as falhas, o 409 com a tela aberta, o celular, o recomeço
 
-- [ ] **6.0 — A lateral lista as conversas do professor**
-  - [ ] 6.1 `ListaDeConversas`, com os quatro estados e os grupos pelo dia de `America/Sao_Paulo`
-  - [ ] 6.2 Na lateral a ≥ 1024 px, rolando por dentro, com "Nova conversa" no alto e o pé com "Sair" à vista; na gaveta abaixo de 768 px
-  - [ ] 6.3 O item "Conversas" no trilho, e a página `/conversas`
-  - [ ] 6.4 "Mostrar mais conversas", só por botão; a falha mantém as carregadas
-  - [ ] 6.5 A lista relida depois de conversa nova, mensagem, renomear e apagar: a chave dela começa por `CONVERSA_QUERY_KEY`
-  - [ ] 6.6 `docs/interface.md` 1 e 11.1
-  - [ ] 6.7 Testes: o dia de São Paulo, 60 conversas a 1366 × 768, o trilho, a gaveta, o recomeço
+- [x] **6.0 — A lateral lista as conversas do professor**
+  - [x] 6.1 `ListaDeConversas`, com os quatro estados e os grupos pelo dia de `America/Sao_Paulo`
+  - [x] 6.2 Na lateral a ≥ 1024 px, rolando por dentro, com "Nova conversa" no alto e o pé com "Sair" à vista; na gaveta abaixo de 768 px
+  - [x] 6.3 O item "Conversas" no trilho, e a página `/conversas`
+  - [x] 6.4 "Mostrar mais conversas", só por botão; a falha mantém as carregadas
+  - [x] 6.5 A lista relida depois de conversa nova, mensagem, renomear e apagar: a chave dela começa por `CONVERSA_QUERY_KEY`
+  - [x] 6.6 `docs/interface.md` 1 e 11.1
+  - [x] 6.7 Testes: o dia de São Paulo, 60 conversas a 1366 × 768, o trilho, a gaveta, o recomeço
 
 - [x] **8.0 — A política da D55 passa a morar em `conformidade/`, sem mudar resposta**
   - [x] 8.1 Commit de caracterização antes do movimento: a resposta de cada detector, por id, em `assistente-*.ts` e no `ouro`, gravada como fixture sem o texto da amostra

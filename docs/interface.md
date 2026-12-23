@@ -109,8 +109,8 @@ existe e onde nasce o que falta: a **X1** troca a pele e a casca com os itens de
 - **Conversas**, embaixo dos lugares, lista as conversas do professor, agrupadas por data (hoje,
   ontem, 7 dias, mais antigas), cada uma no próprio endereço. A coordenação nunca vê (regra 70,
   item 8; P06). Desde o F7 (chat-e-ferramentas-professor) cada conversa abre em
-  `/professor/conversa/<id>`, com as mensagens, as propostas, o pedido no ar e o cartão dela; a
-  lista embaixo dos lugares é da tarefa seguinte da mesma funcionalidade
+  `/professor/conversa/<id>`, com as mensagens, as propostas, o pedido no ar e o cartão dela. A lista
+  está na lateral e na gaveta, e em `/professor/conversas` pelo trilho (seção 11.1)
 - **O sino "Esperando você"** fica no canto de cima da área de conteúdo e tomou o lugar de "Seu
   time": o que um agente deixa esperando o professor vira item de uma fila só, e o agente continua
   assinando o que fez (seção 1.3). **"Seu time" saiu da lateral na X3** (tarefa 2.0): o pé da
@@ -428,7 +428,8 @@ a que sai da tela leva consigo as leituras dela. Só valor de lista fechada vai 
 aberto, o pedido do diálogo), nunca nome de aluno, token nem código (regra 20, item 9).
 
 **Hoje** é a aba que a professora projeta em sala, e por isso nada nela diz o nome de um aluno: sinal, não
-conversa (regra 50, item 10; D34).
+conversa (regra 50, item 10; D34). A **lateral aberta**, ao lado, mostra os títulos das conversas dela com o Assistente, que
+podem trazer o que ela escreveu: recolher a lateral os esconde (11.1).
 
 - No alto, quando o Tutor mandou aluno procurar um adulto (D36), o aviso "3 alunos precisam de um adulto" (com 1
   ou 2, **"Menos de 3 alunos precisam de um adulto"**), com "Aviso mais recente: <hora>", o que fazer, num texto só
@@ -2472,6 +2473,12 @@ Uma só para coordenação, professor e aluno. A lateral do professor, como fica
 │ ▣ FERRAMENTAS            │                                                    │
 │ ▣ CRIADOS                │                                                    │
 │ ──────────────────────── │                                                    │
+│ [ ✎ NOVA CONVERSA      ] │                                                    │
+│ Hoje                     │                                                    │
+│  Prova de estequiometr…  │                                                    │
+│ Ontem                    │                                                    │
+│  Plano de aula · 1º B    │                                                    │
+│ ──────────────────────── │                                                    │
 │ (CS) Camila Souza        │                                                    │
 │ ⇥ Sair                   │                                                    │
 └──────────────────────────┴────────────────────────────────────────────────────┘
@@ -2490,10 +2497,27 @@ Uma só para coordenação, professor e aluno. A lateral do professor, como fica
   36, e o rótulo em `t-rotulo`. **Aceso** tem borda `azul-borda`, fundo `azul-claro`, texto
   `azul-texto` e `aria-current`; apagado tem texto `sutil`, e `fundo-suave` com `tinta` no hover
 - **O trilho** tem 88 px e só os ícones, cada um com nome acessível e dica. A lateral recolhe para
-  ele por escolha, que o navegador lembra, e **não anima a largura**
+  ele por escolha, que o navegador lembra, e **não anima a largura**. Ele não rola, e a pilha inteira cabe em 600 px de
+  altura, com 8 px entre os blocos. No do professor há, além dos lugares, **Conversas**, que leva a `/professor/conversas`
+- **As conversas do professor** (chat-e-ferramentas-professor, 6.0) ficam abaixo dos lugares, na lateral aberta e na gaveta:
+  "Nova conversa", que leva ao Início, e a lista das conversas da escola ativa, da mensagem mais nova para a mais antiga, em
+  "Hoje", "Ontem", "Últimos 7 dias" (até o sétimo dia antes de hoje) e "Mais antigas", pelo calendário de `America/Sao_Paulo`;
+  grupo vazio não aparece. Cada linha é o título numa linha só, com reticências, e a de ano encerrado traz o ano por escrito; a
+  aberta tem `aria-current`. A lista **rola por dentro** e tem altura mínima para "Nova conversa" e duas linhas: o "Sair" não sai do
+  pé, e a página não rola por causa dela. Vêm 30 por vez, e as seguintes só pelo botão **"Mostrar mais conversas"**, nunca ao rolar (D59): o
+  foco vai à primeira que chegou, e, se a leitura falha, as que vieram ficam e "Tentar de novo" toma o lugar do botão.
+  Estados: "Carregando as conversas…", "Suas conversas com o Assistente aparecem aqui" e "Não foi possível carregar as
+  conversas." com "Tentar de novo". Ela **só é lida quando está à vista** (a gaveta fechada e o trilho não a leem). A mesma
+  lista, com a mesma leitura, é a tela **`/professor/conversas`** ("Conversas"), e é relida depois de um pedido aceito, de uma
+  resposta, de renomear e de apagar. A coordenação e o aluno não a têm. **A lateral aberta mostra os títulos**, também com a
+  tela projetada, e o título pode trazer o que a professora escreveu, nome de aluno inclusive: **recolher a lateral os
+  esconde** (o trilho não lê a lista), e "Renomear" é a saída para o título que não deve aparecer
 - **O pé** tem a pessoa (as iniciais, o nome e o papel), os links dela, a `ThemePreference` e o **Sair**,
   que fica à vista no pé da lateral, no trilho e na barra de topo do celular, a um clique e do
-  tamanho dos vizinhos (D59; RF15 da X1)
+  tamanho dos vizinhos (D59; RF15 da X1). **Na lateral e na gaveta do professor, fixo fica só o "Sair"**: a pessoa, os links
+  e a Aparência vêm depois da lista de conversas, no que rola, para a lista caber no Chromebook. Em janela alta aparecem no
+  mesmo lugar de antes; abaixo de 1024 px de altura começam depois da dobra, com o bloco inteiro, nunca cortado ao meio
+  (chat-e-ferramentas-professor, 6.0)
 - **O tema** é escrito no `<html>` (`data-tema`) por um script em linha, antes de o CSS pintar. No
   navegador ficam só três chaves, `educa.aparencia`, `educa.lateral-recolhida` e `educa.letra`, sem identificador
   (regra 50, item 7)
@@ -2541,7 +2565,7 @@ lida em parte ou com erro, e ir a uma delas fecha a lista, como a qualquer item.
 papel: no **aluno**, o item **Privacidade** é o do rodapé fixo (acima do menu da pessoa, num bloco `nav` de nome "Rodapé", com o
 mesmo tamanho e o mesmo foco dos itens), e abre a tela do aluno com a seção **Meus dados** dentro dela; no **professor**, é o
 link **Meus dados** do **menu da pessoa** (um bloco `nav` de nome "Sua conta", com o link antes do "Sair", sem menu para abrir:
-o nome, o papel e o "Sair" já ficavam à vista, P18). A coordenação não tem nenhum dos dois, porque ela não é titular de
+o nome, o papel e o "Sair" já ficavam à vista, P18; desde o F7, fixo no professor fica só o "Sair", e o resto do pé vem depois das conversas, no que rola). A coordenação não tem nenhum dos dois, porque ela não é titular de
 pedido: o que ela faz é registrá-los, em Privacidade (seção 3). Na gaveta a 360 px o rodapé do aluno aparece com a gaveta aberta, sem rolar, e os dois links têm alvo de 44 px. O item do rodapé e o link do menu ficam selecionados no endereço deles, e nenhuma seção
 fica selecionada ali.
 

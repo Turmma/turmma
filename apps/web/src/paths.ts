@@ -15,6 +15,8 @@ export const PROFESSOR_ROUTES = {
   conversa: '/conversa',
   /** Uma conversa da professora com o Assistente, cada uma no endereço dela. */
   conversaAberta: '/conversa/:conversaId',
+  /** A lista das conversas dela numa tela: é o "Conversas" do trilho, onde a lateral não tem lugar para a lista (chat-e-ferramentas-professor, 6.0). */
+  conversas: '/conversas',
   /** O catálogo de ferramentas, nas categorias da D74, e o que já foi gerado. */
   ferramentas: '/ferramentas',
   /** O formulário de uma ferramenta: o mesmo motor do cartão da conversa (D18). */
@@ -254,6 +256,8 @@ export const ROUTES = {
   novaConversa: `${AREA_BASE_PATH.professor}${PROFESSOR_ROUTES.novaConversa}`,
   /** A conversa com o Assistente, pela raiz: nela e nas abaixo dela, "Início" continua selecionado na lateral. */
   conversa: `${AREA_BASE_PATH.professor}${PROFESSOR_ROUTES.conversa}`,
+  /** "Conversas" do professor, pela raiz: é o endereço do item do trilho. */
+  conversas: `${AREA_BASE_PATH.professor}${PROFESSOR_ROUTES.conversas}`,
   /** "Ferramentas" do professor, pela raiz. */
   ferramentas: `${AREA_BASE_PATH.professor}${PROFESSOR_ROUTES.ferramentas}`,
   /** "Criados" do professor, pela raiz (telas do professor, 5.0): é o endereço que a navegação usa. */

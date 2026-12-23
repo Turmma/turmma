@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as navegacao from './navigation'
-import { estaNoItem, PERSON_MENU, NAVIGATION, SIDEBAR_FOOTER } from './navigation'
+import { estaNoItem, PERSON_MENU, NAVIGATION, SIDEBAR_FOOTER, SO_NO_TRILHO } from './navigation'
 
 describe('navegação por papel', () => {
   it('W2: os quatro lugares da coordenação, os três do aluno (Início, Tarefas e Eu) e, na ordem da D80, "Início" (era "Nova conversa"), "Turmas", "Ferramentas" e "Criados" do professor têm tela', () => {
@@ -23,6 +23,14 @@ describe('navegação por papel', () => {
       { rotulo: 'Escola', caminho: '/coordenacao/estrutura' },
       { rotulo: 'Registros', caminho: '/coordenacao/governanca' },
     ])
+  })
+
+  it('chat-e-ferramentas-professor (6.0): "Conversas" é item só do trilho do professor, e não um quinto lugar', () => {
+    expect(SO_NO_TRILHO.professor.map(({ rotulo, caminho }) => ({ rotulo, caminho }))).toEqual([{ rotulo: 'Conversas', caminho: '/professor/conversas' }])
+    expect(SO_NO_TRILHO.coordenador).toEqual([])
+    expect(SO_NO_TRILHO.aluno).toEqual([])
+    expect(NAVIGATION.professor.map((item) => item.caminho)).not.toContain('/professor/conversas')
+    for (const item of NAVIGATION.professor) expect(estaNoItem('/professor/conversas', item)).toBe(false)
   })
 
   it('X2: "Privacidade" já não é item da lista, e o professor e o aluno não a têm na lista de seções', () => {
