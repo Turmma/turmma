@@ -1,10 +1,11 @@
 # Estado da execução — chat-e-ferramentas-professor
 
 ## Agora
-- **Espero:** linha 1, o `RELATÓRIO` do `Implementador` com a 10.0 (1ª tentativa, porte grande, desde 23/12 08:20; Observação: o gerar pelo cartão numa conversa apagada em outra aba, do `TODO.md`); linhas 2 e 3, nada: ociosas (6.0 e 7.0 esperam a 10.0; 11.0 espera a 9.0, que não partiu pelo quadro).
+- **Espero:** linha 1, o `RELATÓRIO` do `Implementador` com a 10.0 (1ª tentativa, porte grande, desde 23/12 08:20; Observação: o gerar pelo cartão numa conversa apagada em outra aba, do `TODO.md`); linhas 2 e 3, nada: ociosas (6.0, 7.0 e 15.0 esperam a 10.0; 11.0 espera a 9.0, que não partiu pelo quadro).
 - **Devo ainda (fechamento):** o `TODO.md`, item (e), ainda diz "treze fatias": passa a catorze (correção `2026-12-22-e2e-decima-quarta-fatia`). Sem proteção de branch no GitHub, nada a trocar nos checks `e2e N/13`.
 - **Devo ainda (23/12, Joaquim):** a D90 (`c528e590`) e a D91 (`e857b662`) estão na `develop`, sem push; vêm à spec no pouso. Depois do pouso da F7, abrir a X9 `specs-em-paralelo` antes da F7f (`TODO.md`).
 - **Devo ainda (validação):** o terminal `Validador` saiu (`chdir(2) failed`, o checkout antigo sumiu); recriar pelo passo 3, apontado para o andar, antes do `/validar`.
+- **Devo ainda (15.0):** tarefa nova do `Arquiteto` (`6c1ffbc3`), porte pequeno, com (a), (b) e o digitado no cartão da resposta do Joaquim à 14.0; espera a 10.0, corre com a 6.0 e a 11.0, nunca com a 7.0 nem a 9.0 (mesma `Conversa.tsx`); pode vir antes da 9.0 se esta esperar o lote retido. Detalhes fixados no `cenarios.md` §3: aviso "Feito pela IA: revise antes de usar com a turma."; em `/conversa`, a linha "Abrir a conversa do pedido"; fechado o cartão, o endereço muda.
 - **Devo ainda:** a 9.0, o lote retido 2 do `Arquiteto` (pedir quando a 7.0 começar). Segue sem corte em duas specs (Joaquim, 11:16). Ler a esteira 51250731392 (`f9c64fe`) no próximo encontro.
 - **Base:** `spec/chat-e-ferramentas-professor` em `87330be1` (14.0 encontrada); esteira 51291053826 VERDE em `fdd6871`; ler a de `87330be1` no próximo encontro
 
