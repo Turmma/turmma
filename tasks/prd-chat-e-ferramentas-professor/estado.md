@@ -1,7 +1,7 @@
 # Estado da execução — chat-e-ferramentas-professor
 
 ## Agora
-- **Espero:** linha 2, a 3.0 parada em DIVERGÊNCIA (desenho, techspec §5 itens 3 e 4: deadlock do `for share` em concluir) desde ~22:05; espero o `RELATÓRIO` do `Arquiteto` (triagem, no checkout da linha 2) para mandar o `PEDIDO de retomada` ao `Implementador 2`; linha 3, o do `Implementador 3` com a 5.0 (1ª tentativa, porte grande, desde 22/12 ~21:50).
+- **Espero:** linha 2, o `RELATÓRIO` do `Implementador 2` com a 3.0 (1ª tentativa, porte grande, desde 22/12 ~21:50; retomada às ~22:15 depois da DIVERGÊNCIA de desenho triada como detalhe); linha 3, o do `Implementador 3` com a 5.0 (1ª tentativa, porte grande, desde 22/12 ~21:50).
 - **Devo ainda:** a 9.0, o lote retido 2 do `Arquiteto` (pedir quando a 7.0 começar). Segue sem corte em duas specs (Joaquim, 11:16).
 - **Base:** `spec/chat-e-ferramentas-professor` em `9d629ac8` (12.0 encontrada, `d6f436b8`; esteira verde em `5a8f783`, 51206507577, com a base fixa resolvida)
 
@@ -45,3 +45,4 @@
 ## O que decidi sem perguntar
 - 22/12 ~18:10, 2.0: a `DIVERGÊNCIA` (desenho) do `Implementador 2` foi triada pelo `Arquiteto` como saída A, detalhe que a spec não previu, sem mudar o desenho, o PRD nem os critérios. A 2.0 leva o mínimo da web, provisório até a 5.0 (`.processo/divergencias/2_task-resposta.md`, linha 2). As edições em techspec §4, §7c e §9, cenarios §1, tasks.md, 2_task.md (2.9, com `frontend-reviewer` a mais), 5_task.md e 14_task.md vão no commit da tarefa. A §7c foi corrigida: a aba aberta antes do deploy recusa o 202 novo e mostra falha até recarregar; não cria uma conversa por envio.
 - 22/12 ~21:15, 12.0: a `DIVERGÊNCIA` (portão) do `Implementador 2` era só a falta da `d7747b48` na linha 2 (`base-fixa.test.ts`). Sem correção nova: `PEDIDO de retomada` para ele mesmo trazer a spec com `git merge --ff-only` (91fb62fb → 94e02af2, nenhum arquivo da 12.0 tocado) e seguir com portão, Mesa e commit.
+- 22/12 ~22:15, 3.0: a `DIVERGÊNCIA` (desenho) do `Implementador 2` foi triada pelo `Arquiteto` como detalhe, sem mudar desenho nem critério: `for share` vira `for no key update` nas conclusões da resposta (3.0) e do cartão (4.0), por deadlock entre duas conclusões, sondado em Postgres descartável. Registrado sem commit na linha 2 (techspec §5 itens 3 e 4, cenarios §2, 3_task 3.3, 4_task 4.3, tasks.md), que vai no commit da 3.0. Código já feito: nada a corrigir.
