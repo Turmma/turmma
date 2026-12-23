@@ -1,7 +1,7 @@
 # Estado da execução — chat-e-ferramentas-professor
 
 ## Agora
-- **Espero:** linha 2, o `RELATÓRIO` do `Implementador 2` com a 12.0 (1ª tentativa, porte grande, desde 22/12 ~20:36). Linha 3 ociosa: nada liberado em paralelo com a 12.0.
+- **Espero:** linha 2, o `RELATÓRIO` do `Implementador 2` com a 12.0 (1ª tentativa, porte grande, desde 22/12 ~20:36; retomada às ~21:15 depois da DIVERGÊNCIA de portão, com a spec trazida). Linha 3 ociosa: nada liberado em paralelo com a 12.0.
 - **Devo ainda:** a 9.0, o lote retido 2 do `Arquiteto` (pedir quando a 7.0 começar). Segue sem corte em duas specs (Joaquim, 11:16). Ler a esteira de `e6ecd6ab` no próximo encontro: tem de sair verde da base fixa (51167106821 era o vermelho que a correção consertou).
 - **Base:** `spec/chat-e-ferramentas-professor` em `e6ecd6ab` (correção base-fixa encontrada, `d7747b48`)
 
@@ -43,3 +43,4 @@
 
 ## O que decidi sem perguntar
 - 22/12 ~18:10, 2.0: a `DIVERGÊNCIA` (desenho) do `Implementador 2` foi triada pelo `Arquiteto` como saída A, detalhe que a spec não previu, sem mudar o desenho, o PRD nem os critérios. A 2.0 leva o mínimo da web, provisório até a 5.0 (`.processo/divergencias/2_task-resposta.md`, linha 2). As edições em techspec §4, §7c e §9, cenarios §1, tasks.md, 2_task.md (2.9, com `frontend-reviewer` a mais), 5_task.md e 14_task.md vão no commit da tarefa. A §7c foi corrigida: a aba aberta antes do deploy recusa o 202 novo e mostra falha até recarregar; não cria uma conversa por envio.
+- 22/12 ~21:15, 12.0: a `DIVERGÊNCIA` (portão) do `Implementador 2` era só a falta da `d7747b48` na linha 2 (`base-fixa.test.ts`). Sem correção nova: `PEDIDO de retomada` para ele mesmo trazer a spec com `git merge --ff-only` (91fb62fb → 94e02af2, nenhum arquivo da 12.0 tocado) e seguir com portão, Mesa e commit.
