@@ -1,10 +1,10 @@
 # Estado da execução — chat-e-ferramentas-professor
 
 ## Agora
-- **Espero:** linha 1, nada: a correção `2026-12-23-encontro-4` voltou com SUCESSO em `31a63a14`; falta o encontro 1 de novo, rodando desde ~04:25; linha 2, nada: ociosa, sem tarefa que parta (a correção do gitleaks se encontrou em `63aa3a2a`, 23/12 ~04:25); linha 3, o do `Implementador 3` com a retomada da 5.0 (1ª tentativa, porte grande, desde 22/12 ~21:50; retomada 23/12 ~00:40 depois da correção da 14ª fatia, `4cdcfd18` na linha; vigia 02:21: passou das 4 h sem rodada, mas a tela já responde o estado: causa dos 4 vermelhos e2e provada fora do código, Docker trocando interface derruba o Chromium (net::ERR_NETWORK_CHANGED), registrada no 5_task.md e no TODO.md; jornadas, repetições e portão rodando desde 02:13, mais de 1 h, depois pede a rodada à Mesa 3). Linhas 1 e 2 com o portão rodando desde ~02:05 e 02:13: se um e2e cair, olhar se foi o ensaio da linha 3 (02:05–02:11) antes de culpar o código.
+- **Espero:** linhas 1 e 2, nada: ociosas, sem tarefa que parta (tudo espera a 5.0); linha 3, o do `Implementador 3` com a correção `encontro-5` (a 5.0 voltou com SUCESSO em `f9a90314`, test-engineer reprovou r1, 14 fotos; o encontro deu CONFLITO com a 4.0 em `Conversa.tsx` e `assistente-e-entregas.test.ts`; par reiniciado e pedido enviado 23/12 ~05:10; depois, o encontro 3 de novo e a partida da 14.0).
 - **Devo ainda (fechamento):** o `TODO.md`, item (e), ainda diz "treze fatias": passa a catorze (correção `2026-12-22-e2e-decima-quarta-fatia`). Sem proteção de branch no GitHub, nada a trocar nos checks `e2e N/13`.
 - **Devo ainda:** na partida da 14.0, Observação: o `14_task.md` não cita o caso da conversa já expurgada antes de o cartão concluir, em `cartao-na-conversa.int.test.ts` (revisor-geral e test-engineer, 2ª rodada da `encontro-4`; está no `TODO.md` com a 14.0 como dona). Esteira 51250731392 (`f9c64fe`) lida: VERMELHA só pelo timeout do gitleaks do histórico, que é a correção em curso na linha 2; nada novo. A 9.0, o lote retido 2 do `Arquiteto` (pedir quando a 7.0 começar). Segue sem corte em duas specs (Joaquim, 11:16). Ler a esteira 51250731392 (`f9c64fe`) no próximo encontro.
-- **Base:** `spec/chat-e-ferramentas-professor` em `63aa3a2a` (correção do gitleaks encontrada; esteira rodando)
+- **Base:** `spec/chat-e-ferramentas-professor` em `132b6fd5`; esteira 51275910108 VERDE em `132b6fd`
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -17,6 +17,8 @@
 | 12.0 | `d6f436b8` | Sonnet 5.6 | 2 (todos aprovados nas duas) | linha 2; DIVERGÊNCIA de portão no meio (faltava a `d7747b48` na linha), resolvida com a spec trazida, sem correção nova; sem tela |
 | 3.0 | `1a912195` | Sonnet 5.6 | 2 (test-engineer reprovou r1) | linha 2; DIVERGÊNCIA de desenho triada como detalhe (`for no key update`); sem tela; `Para o Joaquim:` o DELETE não vai à `main` antes da 13.0 (aviso, abaixo) |
 | 13.0 | `128f90cc` | Sonnet 5.6 | 2 (test-engineer reprovou r1) | linha 2; sem tela; aviso: o caso das FKs set null em `apps/worker/test/expurgo-da-escola.int.test.ts:1764` caiu por prazo em 2 de 5 rodadas (no `TODO.md`) |
+| correção `2026-12-23-gitleaks-historico-acima-do-prazo` | `ae24edba` | Sonnet 5.6 | 2 (revisor-geral e test-engineer, 2) | linha 2; esteira 51228544336 e 51250731392 vermelhas pelo caso do histórico; o caso saiu, entraram dois em `gitleaks.int.test.ts` e `scripts.test.ts`; encontro em `63aa3a2a` |
+| 4.0 | `31a63a14` (`b61de964` + correção `2026-12-23-encontro-4`) | Sonnet 5.6 | 3 (infra-guardian; privacy-guardian e revisor-geral reprovaram r1) | linha 1; 2 fotos pelo Implementador, sem frontend-reviewer; encontro deu CONFLITO em `docs/lgpd.md` com a 13.0, resolvido mantendo as duas; encontro em `132b6fd5`; pendência levada à 14.0 (Devo ainda) |
 
 ## Esperando o Joaquim
 - **Herdadas da F11, ainda abertas** (texto completo em `tasks/prd-agentes/estado.md`, "Esperando o Joaquim"): o motivo "Sem motivo registrado." da coordenação como lacuna da AIA (`TODO.md`); o TODO de Eu; o item 8 do `conformidade-reviewer` contra a D55; as 5 lacunas da AIA (tarefa 13.0); o ensaio da suspensão em todas as escolas; a imagem da volta à 8.0 no runbook. Nenhuma segura a F7.
@@ -43,6 +45,7 @@
   - Segue sem esperar: tudo; nenhuma tarefa da F7 depende disso.
 
 ## O que falhou
+- 23/12 ~05:05, encontro da linha 3 (5.0, `f9a90314`): CONFLITO com a 4.0 em `apps/web/src/areas/professor/assistente/Conversa.tsx` e `.../api/assistente-e-entregas.test.ts`. Correção `encontro-5` na linha (frontend-reviewer, privacy-guardian, conformidade-reviewer). Também: a 5.0 deixou no `TODO.md`, dono Orquestrador, a correção de processo dos e2e que caem quando o Docker troca a rede da máquina.
 - 23/12 ~02:45, encontro da linha 1 (4.0, `b61de964`): CONFLITO em `docs/lgpd.md` com a spec. Correção `encontro-4` na própria linha (guardião: `privacy-guardian`).
 - 23/12 ~01:50, esteira VERMELHA em `927eea1` (51228544336), integração 1/3: `tools/guardas/gitleaks.int.test.ts` › o histórico do próprio repositório passa, estourou 60 s (o histórico cresce). Correção `2026-12-23-gitleaks-historico-acima-do-prazo` na linha 2, antes de qualquer partida.
 - 22/12 ~20:30, esteira 51167106821 vermelha em `b84b419`: `base-fixa.test.ts`, a base fixa de contexto passou a 40006 B (teto 40000 B) com a Checagem mais longa do item 2a da regra 70 (`8fe3c892`, aval do Joaquim). O `Arquiteto` não rodou a suíte (a linha 2 corria). Correção `2026-12-22-base-fixa-acima-do-teto` na linha 3.
