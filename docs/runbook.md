@@ -2683,8 +2683,8 @@ VPS de produção (D82), onde o hash `t=12` ainda não foi medido** (`TODO.md`).
 
 ## Esteira vermelha no e2e
 
-O e2e roda em **treze fatias**, cada uma num job próprio (`e2e 1/13` a `e2e 13/13`), com o seu compose e
-o seu `--shard=<i>/13` do Playwright; uma fatia vermelha não cancela as outras. A quinta entrou em
+O e2e roda em **catorze fatias**, cada uma num job próprio (`e2e 1/14` a `e2e 14/14`), com o seu compose e
+o seu `--shard=<i>/14` do Playwright; uma fatia vermelha não cancela as outras. A quinta entrou em
 13/10/2026, com a suíte em 776 casos commitados e 818 com os 42 do e2e da 6.0 da X1: em quatro fatias eram
 194 por fatia (uns 27 min, no limite de 27) e 205 (uns 28 min, acima dele); em cinco, 156 e 164 (uns 23 e 24 min;
 `tasks/correcoes/2026-10-13-quinta-fatia-do-e2e.md`). A sexta entrou em 16/10/2026, com a suíte em 990 casos
@@ -2710,8 +2710,11 @@ fatia só com o commitado (uns 27 min, no limite) e 198 com a 12.0 (uns 28 min, 
 `tasks/correcoes/2026-11-28-e2e-decima-segunda-fatia.md`). A décima terceira entrou em 06/12/2026, com a suíte em 2364 casos
 commitados e 2384 com os 20 do e2e da 12.0 de `discursiva-e-redacao` (10 casos em cada um dos dois projetos): em doze fatias eram 197 por
 fatia só com o commitado (uns 27 min, no limite) e 199 com a 12.0 (uns 28 min, acima dele); em treze, 184 (uns 26 min;
-`tasks/correcoes/2026-12-06-e2e-decima-terceira-fatia.md`). Em treze fatias o limite continua 197 casos por fatia, 2561 no
-total, 177 a mais que os 2384 de hoje: é o ponto em que a décima quarta fatia passa a ser pedida. O total de fatias está
+`tasks/correcoes/2026-12-06-e2e-decima-terceira-fatia.md`). A décima quarta entrou em 22/12/2026, com a suíte em 2556 casos
+commitados e 2576 com os 20 do e2e da 5.0 de `chat-e-ferramentas-professor`: em treze fatias eram 197 por fatia só com o
+commitado (uns 27 min, no limite) e 199 com a 5.0 (uns 28 min, acima dele); em catorze, 184 (uns 26 min;
+`tasks/correcoes/2026-12-22-e2e-decima-quarta-fatia.md`). Em catorze fatias o limite continua 197 casos por fatia, 2758 no
+total, 182 a mais que os 2576 de hoje: é o ponto em que a décima quinta fatia passa a ser pedida. O total de fatias está
 escrito em quatro lugares: a matriz, o `name` do job e o `--shard` do passo em `.github/workflows/ci.yml`, e
 `FATIAS_DO_E2E` em `tools/processo/esteira.ts`, que o censo lê. Cada fatia publica o
 diretório de saída do Playwright quando falha ou é cancelada: artefato **`traco-do-e2e-<i>`**, com o
@@ -2729,7 +2732,7 @@ serviços no próprio job.
 
 Vermelho de e2e que não reproduz na máquina segura a tarefa seguinte (regra 40, D52): trate como
 defeito pela correção (`corrigir`), com a causa achada no traço, e não repetindo a execução até passar. Para
-repetir só a fatia na máquina: `node tools/ci/e2e.ts --shard=<i>/13`, que sobe o compose limpo como a
+repetir só a fatia na máquina: `node tools/ci/e2e.ts --shard=<i>/14`, que sobe o compose limpo como a
 esteira. A fatia começa com o banco vazio e roda só a parte dela: caso que passa na suíte inteira e
 falha na fatia depende de outro spec ter rodado antes, e isso é o defeito.
 
@@ -2745,7 +2748,7 @@ Dois sinais chegam antes do cancelamento. `tools/ci/esteira.test.ts` refaz a con
 fatia e reprova no portão local e no job `unidade` quando uma delas passa de 60% do teto, mesmo pela
 média. E `tools/ci/e2e.ts` mede a etapa de testes de cada fatia e, quando ela passa desse limiar (60% do
 teto menos o custo fixo), deixa a anotação **"e2e perto do teto"** no resumo da execução, mesmo verde.
-Qualquer um dos dois pede mais fatias: acrescentar o número à `matrix.fatia` e trocar o total (hoje `/13`)
+Qualquer um dos dois pede mais fatias: acrescentar o número à `matrix.fatia` e trocar o total (hoje `/14`)
 pelo novo no `name` do job e no passo `npm run ci:e2e`, e acrescentar o número a `FATIAS_DO_E2E`; a guarda confere
 os três contra o tamanho da matriz. Subir o `timeout-minutes` ou baixar as
 constantes de `tools/ci/prazo-do-e2e.ts` para o teste passar não é saída.
