@@ -148,6 +148,7 @@ algo que dependa dela.** Nova decisão ou revisão entra lá e aqui, pela skill 
 | D87 | A Semana do professor mostra só a escola ativa |
 | D88 | "Precisa de atenção" por habilidade e entrega; destaques sem comparar colegas |
 | D89 | A folha da prova no papel é lida no navegador, sem guardar imagem |
+| D90 | Duas specs em paralelo, sem tirar revisão |
 
 ## Conflitos já resolvidos e decisões em aberto
 
@@ -198,7 +199,7 @@ Critério: nada impede o sistema inteiro de subir em um servidor no Brasil, se u
 defeito. **Nada de mockup é copiado** para o `apps/web` nem para os `packages/`, salvo o traço da onça, em
 `apps/web/src/components/ui/onca/`, guardado por teste (D80 e revisões)
 **Para saber o que a revisão dos mockups mudou e ainda não virou decisão:**
-`docs/pendencias-dos-mockups.md` (31 itens, cada um com tela, API, dado, regra e teste)
+`docs/pendencias-dos-mockups.md`
 **Para entender o negócio:** `docs/negocio.md` (leitura não obrigatória)
 **Para não quebrar a lei:** `docs/lgpd.md`, `docs/regulacao.md`
 **Para responder ao que a escola pergunta na compra:** `docs/conformidade-mec.md` (os dois

@@ -1111,5 +1111,7 @@ staging (D31 revista). O provedor de nuvem é escolhido na migração (D42).
 - F17 (nota oficial) corre depois de F6, F11 e F13, em paralelo com F12 e F14, e antes do F15
 - O teste de carga começa no F0 com um cenário mínimo e cresce a cada funcionalidade do
   caminho quente (F2, F5, F6, F9), em vez de nascer inteiro no F16
+- Depois da X9 (D90), duas specs podem construir juntas, somando no máximo três linhas, e a spec seguinte é escrita
+  durante a construção da atual; a F18 é a melhor candidata a correr ao lado de uma spec de domínio
 - F18 (`producao-na-vps`) corre em paralelo com F2 a F5, não depende de nenhuma delas e é o
   que substitui o staging (D31 revista)
