@@ -1,10 +1,11 @@
 # Estado da execução — chat-e-ferramentas-professor
 
 ## Agora
-- **Espero:** linhas 1 e 2, nada: ociosas, sem tarefa que parta (tudo espera a 5.0); linha 3, o do `Implementador 3` com a correção `encontro-5` (a 5.0 voltou com SUCESSO em `f9a90314`, test-engineer reprovou r1, 14 fotos; o encontro deu CONFLITO com a 4.0 em `Conversa.tsx` e `assistente-e-entregas.test.ts`; par reiniciado e pedido enviado 23/12 ~05:10; depois, o encontro 3 de novo e a partida da 14.0).
+- **Espero:** linha 1, o `RELATÓRIO` do `Implementador` com a 14.0 (1ª tentativa, porte grande, desde 23/12 ~05:55; pedido com a Observação do caso da conversa expurgada); linhas 2 e 3, nada: ociosas, sem tarefa que parta (10.0 espera a 14.0; a 9.0 não partiu pelo quadro).
 - **Devo ainda (fechamento):** o `TODO.md`, item (e), ainda diz "treze fatias": passa a catorze (correção `2026-12-22-e2e-decima-quarta-fatia`). Sem proteção de branch no GitHub, nada a trocar nos checks `e2e N/13`.
-- **Devo ainda:** na partida da 14.0, Observação: o `14_task.md` não cita o caso da conversa já expurgada antes de o cartão concluir, em `cartao-na-conversa.int.test.ts` (revisor-geral e test-engineer, 2ª rodada da `encontro-4`; está no `TODO.md` com a 14.0 como dona). Esteira 51250731392 (`f9c64fe`) lida: VERMELHA só pelo timeout do gitleaks do histórico, que é a correção em curso na linha 2; nada novo. A 9.0, o lote retido 2 do `Arquiteto` (pedir quando a 7.0 começar). Segue sem corte em duas specs (Joaquim, 11:16). Ler a esteira 51250731392 (`f9c64fe`) no próximo encontro.
-- **Base:** `spec/chat-e-ferramentas-professor` em `132b6fd5`; esteira 51275910108 VERDE em `132b6fd`
+- **Devo ainda (23/12, Joaquim):** a D90 (`c528e590`) e a D91 (`e857b662`) estão na `develop`, sem push; vêm à spec no pouso. Depois do pouso da F7, abrir a X9 `specs-em-paralelo` antes da F7f (`TODO.md`).
+- **Devo ainda:** a 9.0, o lote retido 2 do `Arquiteto` (pedir quando a 7.0 começar). Segue sem corte em duas specs (Joaquim, 11:16). Ler a esteira 51250731392 (`f9c64fe`) no próximo encontro.
+- **Base:** `spec/chat-e-ferramentas-professor` em `fdd68718` (5.0 encontrada); esteira 51275910108 VERDE em `132b6fd`; ler a de `fdd68718` no próximo encontro
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -19,11 +20,12 @@
 | 13.0 | `128f90cc` | Sonnet 5.6 | 2 (test-engineer reprovou r1) | linha 2; sem tela; aviso: o caso das FKs set null em `apps/worker/test/expurgo-da-escola.int.test.ts:1764` caiu por prazo em 2 de 5 rodadas (no `TODO.md`) |
 | correção `2026-12-23-gitleaks-historico-acima-do-prazo` | `ae24edba` | Sonnet 5.6 | 2 (revisor-geral e test-engineer, 2) | linha 2; esteira 51228544336 e 51250731392 vermelhas pelo caso do histórico; o caso saiu, entraram dois em `gitleaks.int.test.ts` e `scripts.test.ts`; encontro em `63aa3a2a` |
 | 4.0 | `31a63a14` (`b61de964` + correção `2026-12-23-encontro-4`) | Sonnet 5.6 | 3 (infra-guardian; privacy-guardian e revisor-geral reprovaram r1) | linha 1; 2 fotos pelo Implementador, sem frontend-reviewer; encontro deu CONFLITO em `docs/lgpd.md` com a 13.0, resolvido mantendo as duas; encontro em `132b6fd5`; pendência levada à 14.0 (Devo ainda) |
+| 5.0 | `245fff80` (`f9a90314` + correção `2026-12-23-encontro-5`) | Sonnet 5.6 | 2 (test-engineer reprovou r1); correção em 1 | linha 3; 14 fotos (Implementador e Mesa); 4 vermelhos e2e do celular eram o Docker trocando a rede da máquina (correção de processo no `TODO.md`, dono Orquestrador); encontro deu CONFLITO com a 4.0 em `Conversa.tsx` e no teste da API, resolvido; encontro em `fdd68718` |
 
 ## Esperando o Joaquim
 - **Herdadas da F11, ainda abertas** (texto completo em `tasks/prd-agentes/estado.md`, "Esperando o Joaquim"): o motivo "Sem motivo registrado." da coordenação como lacuna da AIA (`TODO.md`); o TODO de Eu; o item 8 do `conformidade-reviewer` contra a D55; as 5 lacunas da AIA (tarefa 13.0); o ensaio da suspensão em todas as escolas; a imagem da volta à 8.0 no runbook. Nenhuma segura a F7.
 
-- **22/12 10:50, as duas decisões da correção P1, antes de liberar o Tutor ao piloto** (`TODO.md`, "Da correção sem-resposta-por-registro, fora dela").
+- **22/12 10:50, as duas decisões da correção P1, antes de liberar o Tutor ao piloto** — *respondida 23/12: o Joaquim delegou, e as duas passam a contar como "sem resposta", sem o motivo (D91, `e857b662` na `develop`), com o parecer do `conformidade-reviewer`; a correção avulsa `tutor-sem-resposta-sempre-conta` está no `TODO.md`, dono Orquestrador, e parte com par livre sem tirar a F7 do caminho* (`TODO.md`, "Da correção sem-resposta-por-registro, fora dela").
   - Decisão: (a) a pergunta cortada pela prova que abre depois de o modelo responder (`TUTOR_PAUSADO_EM_AVALIACAO`) fica fora do que o professor vê? (b) `LIMITE_DIARIO_DO_TUTOR` e `PACOTE_DO_TUTOR_ESGOTADO` continuam fora da contagem de "sem resposta"?
   - Contexto: em (a), se era a única pergunta do aluno, ele some da supervisão, embora a conversa tenha ido ao modelo (D8, D47; regra 70, item 4). Em (b), o freio é conferido de novo no worker, e a pergunta aceita e recusada ali some da supervisão. Os dois comportamentos são anteriores à correção; a correção só os tornou visíveis no registro.
   - Opções: manter como está | passar a contar como "sem resposta" (mostrar ao professor).
