@@ -1,12 +1,12 @@
 # Estado da execução — chat-e-ferramentas-professor
 
 ## Agora
-- **Espero:** linha 1, o `RELATÓRIO` do `Implementador` com a 6.0 (retomada ~11:25; portão rodando às 12:50, antes da 1ª rodada); linha 2, o do `Implementador 2` com a correção `2026-12-23-recusa-por-tamanho-na-caixa` (da 7.0, 13:54); linha 3, o do `Implementador 3` com a correção `2026-12-23-nome-nfc-nfd-na-eliminacao` (da 7.0, 13:54); o `Arquiteto` com o Joaquim, no terminal dele, sobre a medida da 9.0 (não reiniciar). A 15.0 espera a 6.0 (`docs/interface.md`) e entra antes da 9.0; a 11.0 espera a 9.0.
+- **Espero:** linha 1, o `RELATÓRIO` do `Implementador` com a 6.0 (retomada ~11:25; portão rodando às 12:50, antes da 1ª rodada); linha 2, o do `Implementador 2` com a correção `2026-12-23-recusa-por-tamanho-na-caixa` (da 7.0, 13:54); linha 3, o encontro da correção `2026-12-23-nome-nfc-nfd-na-eliminacao` (`47654d40`, na fila de carga desde ~15:00), e depois a correção das três PRIORIDADE que ela deixou no `TODO.md`. A 15.0 espera a 6.0 (`docs/interface.md`) e entra antes da 9.0; a 11.0 espera a 9.0.
 - **Devo ainda (fechamento):** o `TODO.md`, item (e), ainda diz "treze fatias": passa a catorze (correção `2026-12-22-e2e-decima-quarta-fatia`). Sem proteção de branch no GitHub, nada a trocar nos checks `e2e N/13`.
 - **Devo ainda (23/12, Joaquim):** a D90 (`c528e590`) e a D91 (`e857b662`) estão na `develop`, sem push; vêm à spec no pouso. Depois do pouso da F7, abrir a X9 `specs-em-paralelo` antes da F7f (`TODO.md`).
 - **Devo ainda (validação):** o terminal `Validador` saiu (`chdir(2) failed`, o checkout antigo sumiu); recriar pelo passo 3, apontado para o andar, antes do `/validar`.
 - **Devo ainda (15.0):** porte pequeno, no limite (10 arquivos de código, 2 guardiões com veto); leva (a), (b) e o digitado no cartão da 14.0, e, desde `019fdbdd` (`Arquiteto 2`), as subtarefas 15.4 e 15.5 com as respostas do Joaquim à 10.0 ("nas próximas noites") e à 7.0 (texto mais novo fica; a frase do pedido anterior está no `cenarios.md` §3, "Caixa de pedido"); o `docs/interface.md` muda na 15.6. **Parte só depois do encontro da correção `2026-12-23-recusa-por-tamanho-na-caixa` (linha 2)**, porque muda um caso dela (dois alertas quando o texto novo também passa de 600): o quadro não sabe disso, só da 6.0. Nunca corre com a 7.0 nem com a 9.0 (mesma `Conversa.tsx`); entra antes da 9.0.
-- **Devo ainda:** a 9.0: o lote retido 2 está pronto (`cd168d1e`, correção `2026-12-23-lote-retido-2-da-d55`); ela parte só com a resposta do Joaquim ao `Arquiteto` e o commit dele no `tasks.md` ("antes da 9.0"). Segue sem corte em duas specs (Joaquim, 11:16). Ler a esteira 51250731392 (`f9c64fe`) no próximo encontro.
+- **Devo ainda (9.0 e 11.0):** a 9.0 está livre da parada (Joaquim, ~15:05, `cf6220bc`) e não muda; o quadro ainda a segura pela 6.0, e ela vem depois da 15.0. A 11.0 mudou (`11_task.md`, `cenarios.md` §5). **Depois do commit da 11.0, pedir ao `Arquiteto` a medida** (antes dela ele grava `legitimasBarradasIds` no `RETIDOS.json`). **Nenhuma linha abre `docs/aia/ouro-retido/`, nem por grep**: vai como observação no `PEDIDO` da 9.0 e da 11.0. Ler a esteira 51250731392 (`f9c64fe`) no próximo encontro.
 - **Base:** `spec/chat-e-ferramentas-professor` em `0467237d` (7.0 encontrada); esteira 51359489997 VERDE em `897e09a`; ler a de `0467237d` no próximo encontro
 
 ## Concluídas
@@ -37,7 +37,7 @@
   - Recomendo: manter o texto mais novo, com a frase da recusa dizendo que o pedido anterior não foi enviado; o ajuste do RF7 entra na 15.0, pelo `Arquiteto`. Escrever por cima do que ela está digitando é pior que perder um texto que ela ainda tem no lugar de onde colou. Recomendação do Orquestrador, sem triagem do `Arquiteto`.
   - Segue sem esperar: a 6.0 e as duas correções das linhas 2 e 3, que deixam esse caso como está.
 
-- **23/12 ~11:00 — F7 9.0, a medida da D55, no terminal do `Arquiteto`** (aguardando o Joaquim lá; não reiniciar o `Arquiteto`)
+- **23/12 ~11:00 — F7 9.0, a medida da D55, no terminal do `Arquiteto`** — *respondida 23/12 ~15:05: o teto de 3 conta só as recusas novas, além das de hoje; na saída, o pedido recusado antes do modelo sai à parte (`cenarios.md` §5, itens 6 e 7; `cf6220bc`). A 9.0 não muda e está livre; a 11.0 mudou (`11_task.md`)*
   - Decisão: como a 9.0 conta, na medida da saída, o pedido recusado antes do modelo, e se as recusas de hoje que barram pedido legítimo continuam todas.
   - Contexto: a §7b da `techspec.md` manda manter toda recusa de hoje e admite até 3 legítimas barradas; a regra de hoje já barra 8 no lote retido 2 da entrada (`cd168d1e`).
   - Segue sem esperar: a 6.0, a 7.0, a correção da linha 3 e, depois da 7.0 e da 6.0, a 15.0. Só a 9.0 e a 11.0 (que espera a 9.0) esperam.
