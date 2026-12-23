@@ -1,13 +1,13 @@
 # Estado da execução — chat-e-ferramentas-professor
 
 ## Agora
-- **Espero:** linha 1, o `RELATÓRIO` do `Implementador` com a 6.0 (retomada ~11:25, depois da triagem da `DIVERGÊNCIA` pelo `Arquiteto 2`: detalhe, opção A); linha 2, o do `Implementador 2` com a 7.0 (1ª, grande, 10:12); linha 3, o do `Implementador 3` com a correção `2026-12-23-apagar-rele-a-conversa` (do `TODO.md` da 10.0: apagar relê a conversa e a geração dela fica na memória da aba); o `Arquiteto` com o Joaquim, no terminal dele, sobre a medida da 9.0 (não reiniciar). A 15.0 espera a 7.0 (mesma `Conversa.tsx`) e a 6.0 (`docs/interface.md`), e entra antes da 9.0; a 11.0 espera a 9.0.
+- **Espero:** linha 1, o `RELATÓRIO` do `Implementador` com a 6.0 (retomada ~11:25, depois da triagem da `DIVERGÊNCIA` pelo `Arquiteto 2`: detalhe, opção A); linha 2, o do `Implementador 2` com a 7.0 (1ª, grande, 10:12); linha 3, nada: ociosa, sem tarefa que parta; o `Arquiteto` com o Joaquim, no terminal dele, sobre a medida da 9.0 (não reiniciar). A 15.0 espera a 7.0 (mesma `Conversa.tsx`) e a 6.0 (`docs/interface.md`), e entra antes da 9.0; a 11.0 espera a 9.0.
 - **Devo ainda (fechamento):** o `TODO.md`, item (e), ainda diz "treze fatias": passa a catorze (correção `2026-12-22-e2e-decima-quarta-fatia`). Sem proteção de branch no GitHub, nada a trocar nos checks `e2e N/13`.
 - **Devo ainda (23/12, Joaquim):** a D90 (`c528e590`) e a D91 (`e857b662`) estão na `develop`, sem push; vêm à spec no pouso. Depois do pouso da F7, abrir a X9 `specs-em-paralelo` antes da F7f (`TODO.md`).
 - **Devo ainda (validação):** o terminal `Validador` saiu (`chdir(2) failed`, o checkout antigo sumiu); recriar pelo passo 3, apontado para o andar, antes do `/validar`.
 - **Devo ainda (15.0):** tarefa nova do `Arquiteto` (`6c1ffbc3`), porte pequeno, com (a), (b) e o digitado no cartão da resposta do Joaquim à 14.0; espera a 10.0, corre com a 6.0 e a 11.0, nunca com a 7.0 nem a 9.0 (mesma `Conversa.tsx`); pode vir antes da 9.0 se esta esperar o lote retido. Detalhes fixados no `cenarios.md` §3: aviso "Feito pela IA: revise antes de usar com a turma."; em `/conversa`, a linha "Abrir a conversa do pedido"; fechado o cartão, o endereço muda.
 - **Devo ainda:** a 9.0: o lote retido 2 está pronto (`cd168d1e`, correção `2026-12-23-lote-retido-2-da-d55`); ela parte só com a resposta do Joaquim ao `Arquiteto` e o commit dele no `tasks.md` ("antes da 9.0"). Segue sem corte em duas specs (Joaquim, 11:16). Ler a esteira 51250731392 (`f9c64fe`) no próximo encontro.
-- **Base:** `spec/chat-e-ferramentas-professor` em `72551adb` (10.0 encontrada); esteira 51335067672 rodando em `6c1ffbc`; ler no próximo encontro
+- **Base:** `spec/chat-e-ferramentas-professor` em `4dd3c4f3` (correção `apagar-rele-a-conversa` encontrada); esteira 51351133288 VERDE em `68e8fe4`; ler a de `4dd3c4f3` no próximo encontro
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -25,6 +25,7 @@
 | 5.0 | `245fff80` (`f9a90314` + correção `2026-12-23-encontro-5`) | Sonnet 5.6 | 2 (test-engineer reprovou r1); correção em 1 | linha 3; 14 fotos (Implementador e Mesa); 4 vermelhos e2e do celular eram o Docker trocando a rede da máquina (correção de processo no `TODO.md`, dono Orquestrador); encontro deu CONFLITO com a 4.0 em `Conversa.tsx` e no teste da API, resolvido; encontro em `fdd68718` |
 | 14.0 | `0bef2788` | Sonnet 5.6 | 2 (revisor-geral reprovou r1; frontend-reviewer AJUSTES r1) | linha 1; 16 fotos (Implementador e Mesa); `Para o Joaquim:` 3 linhas do `TODO.md` (parada abaixo); encontro em `87330be1` sem conflito |
 | 10.0 | `09bfd240` | Sonnet 5.6 | 2 (test-engineer reprovou r1) | linha 1; 17 fotos (Implementador e Mesa); `Para o Joaquim:` 8 linhas do `TODO.md` (parada abaixo) e o pedido de `/corrigir`, que partiu na linha 3; encontro em `72551adb` sem conflito |
+| correção `2026-12-23-apagar-rele-a-conversa` | `3b9b00e5` | Sonnet 5.6 | 2 (todos aprovados na 2ª; sem `revisor-geral` na linha `Revisões:`, aceito pelo encontro) | linha 3; da 10.0 (`TODO.md`); teste que reproduz em `Conversa.test.tsx`; encontro em `4dd3c4f3` sem conflito |
 
 ## Esperando o Joaquim
 
