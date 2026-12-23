@@ -555,9 +555,10 @@ na 15.0, pelo `titular.eliminar`, com o relógio injetado):
     lote, não urgente, `{ pedidoId }`, chave `eliminacao:<pedido>`) gravado nela. O cancelamento em curso fica para a noite
     seguinte; o que passa de 500 também.
   - **A troca de nome** é a `TrocaDeNome`: por coluna, faixas de 1.000 linhas examinadas por `id`, uma transação por faixa, com a
-    janela conferida antes de cada uma. O padrão é montado no Node, sem a flag `i` (cada letra vira `[aA]`, para não depender
+    janela conferida antes de cada uma. O padrão é montado no Node, sem a flag `i` (a letra sem acento vira `[aA]`, e a com acento, uma alternação das duas caixas em NFC e em NFD, para não depender
     da configuração de caractere do banco), com fronteira de palavra por `lookaround`; no `jsonb` o nome é escapado para JSON
-    antes de virar regex, aceita começar depois de `\n`, `\t` e afins e não casa o que termina uma **chave** (`"nome":`); em
+    antes de virar regex, **casa o acento nas duas formas** (NFC, na letra, e NFD, à parte, qualquer que seja a do cadastro e a do
+    texto, sem reescrever o resto dele; o acento à parte conta como parte da palavra), aceita começar depois de `\n`, `\t` e afins e não casa o que termina uma **chave** (`"nome":`); em
     `text` com limite (`artefato.titulo`, 160; `entrega.justificativa`, 500) o resultado é cortado no limite, para o check não
     derrubar a eliminação. **`titular.nome_trocado` grava uma entrada por linha** (tabela e id), mesmo quando duas colunas da
     linha mudam, e não uma por coluna; a conversa do professor (`mensagem_agente`) é trocada sem entrada por linha. A
@@ -572,7 +573,7 @@ na 15.0, pelo `titular.eliminar`, com o relógio injetado):
     `incidente_escola` (texto da nossa equipe; a regra "nenhum dado de titular" é do runbook, "Ao registrar o incidente"), a
     conversa do Tutor e os sinais (saem inteiros, em cascata, com o aluno), a lista de nomes e a matrícula (saem pelo ciclo de
     vida), o texto da contestação do vínculo e o complemento do pedido (que não existe).
-  - **O homônimo é uma consulta só, em SQL** (`haHomonimoDoTitular`): outro aluno **ativo** com o mesmo `lower(btrim(nome))`, ou
+  - **O homônimo é uma consulta só, em SQL** (`haHomonimoDoTitular`): outro aluno **ativo** com o mesmo `lower(normalize(btrim(nome), NFC))`, ou
     nome livre igual na lista de qualquer turma. A prévia, o registro e o job a chamam; a comparação em JS saiu. Dois homônimos
     eliminados no mesmo minuto podem, cada um, não ver o outro (a eliminação do primeiro ainda não tinha saído quando o segundo
     leu): os dois ficam com `homonimo = true` e sem troca. É o lado seguro, e o texto fica até o prazo da categoria.
