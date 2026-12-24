@@ -12,7 +12,8 @@ A turma não vê os títulos das conversas quando a professora projeta Turmas, e
 
 - `cenarios.md` §3, as duas linhas (16.0): "Lista, em Turmas" e "Introdução, passo 4", com o texto exato do aviso
 - `techspec.md` §7 ("Tela projetada"), §9 ("A lateral em Turmas") e §13; `prd.md` RF2
-- `.claude/rules/50`; `docs/interface.md` 11.1 e a aba Hoje
+- `.claude/rules/50`; `docs/interface.md` 11.1 ("Em Turmas, a lateral do professor começa recolhida"), **já escrito** pelo Arquiteto: não o edite, a 15.0
+  corre ao lado e mexe nele. O que sair diferente é divergência
 - Decisão do Joaquim de 23/12/2026 (`TODO.md`, tarefa 6.0)
 - `apps/web/src/components/CascaDaEscola.tsx`: `recolhida`, `recolher` e `focarAposTrocar`. A casca não importa a área
   (`casca-sem-import.test.ts`); `isTelaDeFoco`, em `paths.ts`, é o modelo da função nova
@@ -21,7 +22,7 @@ A turma não vê os títulos das conversas quando a professora projeta Turmas, e
 
 - [ ] 16.1 — Em Turmas, a lateral começa recolhida, sem gravar a escolha, com o foco no lugar certo
 - [ ] 16.2 — O aviso no passo 4 da introdução, e a promessa no docblock de `textos-da-introducao.ts`
-- [ ] 16.3 — `docs/lgpd.md` §4, a linha do furo; `docs/interface.md`: a lateral (11.1) e a aba Hoje, que hoje dizem que ela mostra os títulos
+- [ ] 16.3 — `docs/lgpd.md` §4, a linha do furo
 - [ ] 16.4 — Testes
 
 ## Arquivos previstos
@@ -36,7 +37,6 @@ A turma não vê os títulos das conversas quando a professora projeta Turmas, e
 |`apps/web/src/areas/professor/introducao/textos-da-introducao.test.ts`|alterado|
 |`e2e/professor-conversas.spec.ts`|alterado|
 |`docs/lgpd.md`|alterado|
-|`docs/interface.md`|alterado|
 
 ## Testes que provam a regra
 

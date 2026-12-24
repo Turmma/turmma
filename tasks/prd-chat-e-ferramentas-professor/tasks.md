@@ -131,7 +131,7 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
 - [ ] **16.0 — A lateral começa recolhida em Turmas**
   - [ ] 16.1 Em Turmas, a lateral começa recolhida, sem mudar a escolha guardada, com o foco no lugar certo
   - [ ] 16.2 O aviso no passo 4 da introdução
-  - [ ] 16.3 `docs/lgpd.md` §4 e, da lateral, `docs/interface.md`
+  - [ ] 16.3 `docs/lgpd.md` §4
   - [ ] 16.4 Testes: a chegada e a saída de Turmas, a escolha guardada, as larguras e os papéis, a introdução
 
 - [ ] **17.0 — O pedido recusado por tamanho volta com a frase, ou não volta nenhum dos dois**
@@ -177,8 +177,8 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
 mexem na mesma `Conversa.tsx` e não correm juntas; a 6.0 não toca nela e corre ao lado da 7.0 e da 11.0.
 A 15.0 também mexe nela: depois da 10.0, nunca ao lado da 7.0 nem da 9.0. Está na lista depois da 9.0 para não atrasar a fila da D55, e pode
 entrar antes se a 9.0 estiver esperando o lote retido. A 17.0 vem depois da 15.0, pela mesma `Conversa.tsx`, com a mesma regra: nunca ao
-lado da 7.0 nem da 9.0, e antes da 9.0 se esta estiver esperando. A 16.0 não toca nela, e não divide código com a 9.0, a 15.0 nem a 17.0: só o
-`docs/interface.md`, em trechos diferentes, e por ele o `linhas.ts` as segura uma de cada vez.
+lado da 7.0 nem da 9.0, e antes da 9.0 se esta estiver esperando. A 16.0 não toca nela, e não divide arquivo com a 9.0, a 15.0 nem a 17.0: o
+trecho dela no `docs/interface.md` o Arquiteto escreveu antes, no andar.
 
 **A D55** (8.0 → 7.0 → 9.0 → 11.0) mexe em `propor-ferramenta.ts` e corre em fila.
 
@@ -212,6 +212,6 @@ conferência da D55 do Assistente fica no alvo no lote retido, com a mutação q
 - `julgamentoDeTextoDeAluno` e `saidaQualitativa` no alvo do `ouro` (11.0) e, no lote retido 2, com o número em `RETIDOS.json`; fora do
   alvo, o aceite escrito do Joaquim (`cenarios.md` §5, item 4)
 - A volta do código provada por `volta-da-f7.int.test.ts`, com o runbook completo (2.0, 4.0, 9.0)
-- `docs/lgpd.md` (1.0, 13.0), `docs/modelo-de-dados.md` (1.0, 13.0), `docs/interface.md` (5.0, 14.0, 10.0, 6.0, 9.0, 15.0), `docs/arquitetura.md`
+- `docs/lgpd.md` (1.0, 13.0, 16.0), `docs/modelo-de-dados.md` (1.0, 13.0), `docs/interface.md` (5.0, 14.0, 10.0, 6.0, 9.0, 15.0, 17.0; o trecho da 16.0 já entrou), `docs/arquitetura.md`
   (8.0), `docs/mvp-contratos.md` (12.0, 3.0, 14.0)
 - O roteiro da demonstração conferido passo a passo contra `e2e/roteiro-da-demonstracao.spec.ts` na 5.0 (passo 2) e na 9.0 (as frases do §4)
