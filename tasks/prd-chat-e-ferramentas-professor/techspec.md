@@ -112,6 +112,7 @@ de ano encerrado**, e a lista não a traz; sem a cláusula de `usuario_id`, o te
 | Retenção | `conversa_professor` (12 meses, de 3 a 24), por mensagem; a apagada sai na noite seguinte |
 | Arquivo do titular | `titulo`, `atualizada_em` e `apagada_em` na versão `completa`; a `coordenacao` segue sem a conversa. A `CLASSIFICACAO_DAS_TABELAS` é por tabela, e não muda |
 | Troca de nome | `thread_agente.titulo` (limite 80) em `COLUNAS_DA_TROCA_DE_NOME` |
+| Tela projetada (16.0) | furo novo no `docs/lgpd.md` §4: a lateral aberta mostra o título, que pode trazer nome de aluno. Defesa: em Turmas começa recolhida, sem ler a lista; a introdução avisa; "Renomear". Risco aceito: a lateral aberta por ela, ou em outra tela |
 | Log; DTO | só ids; os da §4, sem `usuario_id`, execução nem consumo |
 
 ## 7b. Conformidade CNE
@@ -180,6 +181,12 @@ Estados, textos e foco em `cenarios.md` §3.
   `/conversas`. **Do pé do professor, fixo fica só o "Sair"** (lateral e gaveta): a pessoa, "Sua conta" e a Aparência vêm depois da lista, no que
   rola, na mesma ordem e sem menu para abrir. Os outros papéis não mudam. Mais itens só por botão, nunca ao rolar (D59)
 - **A mensagem longa** (7.0): contador a partir de 500; acima de 600, a frase do RF7 em `role="alert"`, sem enviar nem limpar; recusada pela API com texto mais novo na caixa, ele fica, e a conversa diz a frase do pedido anterior (15.0; `cenarios.md` §3), que é da tela: o código do erro é o mesmo; acima do limite o campo para de crescer em 112 px (e não em 192), para o Início não rolar a 1366 × 768
+- **A lateral em Turmas** (16.0): em `/professor/turmas` e `/professor/turmas/:turmaId`, a partir de 1024 px, a casca desenha o trilho, por uma função de
+  `paths.ts` como a `isTelaDeFoco`, decidida no desenho e não num efeito. Abrir e recolher ali valem enquanto ela estiver em Turmas, e não gravam
+  `educa.lateral-recolhida`; fora dali vale a escolha guardada
+- **A recusa por tamanho ao sair e voltar** (16.0): a marca de `memoria-do-professor.ts` deixa de dizer "já voltou" e passa a dizer "ela já mexeu", gravada na primeira vez
+  que ela muda o recusado ou o usa num cartão. Uma marca só decide o texto, a frase, o motivo de `/conversa` existir e o "Voltar ao pedido"; segue em
+  `createTabStore` e em `esquecerConversa`
 - **Textos desmentidos** (5.0): `paths.ts:15,248`, `Home.tsx:100` (o link só aparece com pedido ou cartão em `/conversa`, como "Voltar ao pedido"), `routes.tsx:43`, `docs/interface.md:109-112`; a 6.0 põe a
   lista em `docs/interface.md` 1 e 11.1
 
@@ -197,6 +204,7 @@ Nenhuma.
 
 ## 13. Riscos técnicos
 
-- **O título aparece no projetor**: 44 letras, e "Renomear" é a saída
+- **O título aparece no projetor**: em Turmas a lateral começa recolhida (16.0; Joaquim, 23/12/2026). **Aceito** o que sobra: nas outras telas, e em Turmas se ela a abrir,
+  o título fica à vista; a introdução avisa, e as saídas são recolher e "Renomear"
 - **E2e que contam `thread_agente`** (`professor-semana-painel.spec.ts:80-82`) e `mvp-tables.int.test.ts:885`: a 2.0 os acerta.
   O e2e não precisou mudar: conta antes e depois do "Preparar"
