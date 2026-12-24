@@ -1,6 +1,8 @@
 import { currentContext, DomainException, METRICS, proporFerramenta, requireEscolaId, ROTULO_ESCOLA, type Database, type Meter } from '@educa/core'
 import {
   ErrorCode,
+  TAMANHO_MAXIMO_DO_PEDIDO,
+  countCaracteresDoPedido,
   conteudoDaMensagemDoAgenteSchema,
   conteudoDaMensagemDoUsuarioSchema,
   conversasDoAssistenteResponseSchema,
@@ -79,6 +81,8 @@ async function paginaDeMensagens(banco: Database, conversaId: string, antes: str
  *   caminho, também à execução que estava no ar (F7; RF3, RF4).
  * - **Sem `conversaId`, o pedido abre uma conversa** com o título tirado do próprio texto, sem modelo; com ele, continua
  *   só a própria, do ano em curso (F7; RF1, RF4).
+ * - **A mensagem com mais de 600 caracteres é recusada antes de tudo** (`MENSAGEM_LONGA_DEMAIS`): nem execução, nem
+ *   mensagem, nem modelo (F7; RF7).
  * - **O envio grava a mensagem dele, a execução e a conversa nova na mesma transação**, responde `202` e roda depois. A
  *   mesma `chaveEnvio` devolve a mesma execução e a mesma conversa, com uma mensagem e uma resposta (D49).
  * - **O Assistente responde com texto, ou com a proposta de ferramenta**: a pergunta "quer abrir a ferramenta?". A
@@ -94,6 +98,7 @@ async function paginaDeMensagens(banco: Database, conversaId: string, antes: str
  */
 export class AssistenteService {
   readonly #reabertas: ReturnType<Meter['createCounter']>
+  readonly #longas: ReturnType<Meter['createCounter']>
 
   constructor(
     private readonly banco: Database,
@@ -103,6 +108,7 @@ export class AssistenteService {
     medidor: Meter,
   ) {
     this.#reabertas = medidor.createCounter(METRICS.assistenteConversaReaberta, { description: 'Envios em conversa do Assistente cuja última mensagem é de outro dia, por escola' })
+    this.#longas = medidor.createCounter(METRICS.assistenteMensagemLongaRecusada, { description: 'Mensagens ao Assistente recusadas por passar do tamanho máximo, por escola' })
   }
 
   /** `GET /v1/assistente/conversas`: uma página das conversas do professor, de qualquer ano, e o cursor da seguinte. */
@@ -148,8 +154,17 @@ export class AssistenteService {
     return pergunta.threadId
   }
 
+  /** Acima de `TAMANHO_MAXIMO_DO_PEDIDO` é `MENSAGEM_LONGA_DEMAIS`, e o contador sobe, com o rótulo só da escola. */
+  #exigirNoTamanho(texto: string): void {
+    if (countCaracteresDoPedido(texto) <= TAMANHO_MAXIMO_DO_PEDIDO) return
+    this.#longas.add(1, { [ROTULO_ESCOLA]: requireEscolaId() })
+    throw new DomainException(ErrorCode.MENSAGEM_LONGA_DEMAIS)
+  }
+
   /** `POST /v1/assistente/mensagens`: grava a pergunta e a execução, na conversa indicada ou numa nova, e responde os dois ids. */
   async send(pedido: MensagemAoAssistenteRequest): Promise<MensagemAceitaResponse> {
+    // Antes de tudo (RF7): a mensagem longa não gasta o limite por usuário, não vira execução nem é gravada.
+    this.#exigirNoTamanho(pedido.texto)
     await this.limite.count()
     const indicada = pedido.conversaId?.toLowerCase()
     // A conversa antes da turma: sem ano em curso, o pedido que a indica diz por que não continua (Tech Spec §5.1).

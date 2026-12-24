@@ -156,7 +156,7 @@ describe('destinosDaInterrompida: o principal sempre, a reserva se a tarefa tem 
 })
 
 describe('consumoEstimadoDaInterrompida: o custo dos dois tetos ao preço do modelo do destino (F5b, 8.0, D14)', () => {
-  // `propor_ferramenta`: entrada no teto de 18.300 e saída no teto de 800.
+  // `propor_ferramenta`: entrada no teto de 16.500 e saída no teto de 800.
   const VIGENCIA = { vigenteDesde: '2026-01-01T00:00:00Z', fonte: 'tabela do teste' }
   const PRECOS: TabelaDePrecos = {
     [chaveDoPreco('principal-x', 'principal-rapido')]: [{ ...VIGENCIA, entradaMicrosPorMilTokens: 1_300, saidaMicrosPorMilTokens: 5_200 }],
@@ -165,12 +165,12 @@ describe('consumoEstimadoDaInterrompida: o custo dos dois tetos ao preço do mod
   const estimar = (destino: DestinoDoAdaptador, precos?: TabelaDePrecos) =>
     consumoEstimadoDaInterrompida({ tarefa: proporFerramenta, destino, execucaoId: EXECUCAO, duracaoMs: 301_000, em: new Date('2026-11-22T12:00:00Z'), ...(precos === undefined ? {} : { precos }) })
 
-  it('cada destino leva os dois tetos ao preço do seu modelo, com preços diferentes: 27.950 no principal e 43.000 na reserva', () => {
+  it('cada destino leva os dois tetos ao preço do seu modelo, com preços diferentes: 25.610 no principal e 39.400 na reserva', () => {
     const principal = estimar(PRINCIPAL, PRECOS)
     const reserva = estimar(RESERVA, PRECOS)
-    // 18.300 × 1.300 + 800 × 5.200 = 27.950.000 ÷ 1.000; 18.300 × 2.000 + 800 × 8.000 = 43.000.000 ÷ 1.000.
-    expect(principal).toMatchObject({ tokensDeEntrada: 18_300, tokensDeSaida: 800, custoMicros: 27_950, modelo: 'principal-rapido', provedorId: 'principal-x' })
-    expect(reserva).toMatchObject({ tokensDeEntrada: 18_300, tokensDeSaida: 800, custoMicros: 43_000, modelo: 'reserva-rapido', provedorId: 'reserva-y' })
+    // 16.500 × 1.300 + 800 × 5.200 = 25.610.000 ÷ 1.000; 16.500 × 2.000 + 800 × 8.000 = 39.400.000 ÷ 1.000.
+    expect(principal).toMatchObject({ tokensDeEntrada: 16_500, tokensDeSaida: 800, custoMicros: 25_610, modelo: 'principal-rapido', provedorId: 'principal-x' })
+    expect(reserva).toMatchObject({ tokensDeEntrada: 16_500, tokensDeSaida: 800, custoMicros: 39_400, modelo: 'reserva-rapido', provedorId: 'reserva-y' })
   })
 
   it('o custo é de mais de zero em cada linha e a da reserva não leva o preço do principal', () => {

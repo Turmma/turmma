@@ -1,12 +1,14 @@
-import type { ChaveDeFuncao, Ferramenta } from '@educa/shared'
+import { ErrorCode, TAMANHO_MAXIMO_DO_PEDIDO, type ChaveDeFuncao, type Ferramenta } from '@educa/shared'
 import { LayoutGrid, MessagesSquare } from 'lucide-react'
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { PromptInput } from '../../../components/ui/ai/PromptInput'
+import { contagemDoPedido } from '../../../components/ui/ai/prompt-input'
 import { Menu, type MenuItem } from '../../../components/ui/overlays/Menu'
 import { Select } from '../../../components/ui/fields/Select'
 import { AtalhosDeFerramenta } from './AtalhosDeFerramenta'
 import { CATALOGO_DE_FERRAMENTAS, isFerramenta, ferramentaDoCatalogo, iniciaisDoPedido } from '../ferramentas/ferramentas'
-import { openCartaoNaConversa, cartaoDaConversa, CONTEXTO_ESCOLHIDO, type PedidoDaConversa } from './memoria-do-professor'
+import { openCartaoNaConversa, cartaoDaConversa, cicloDaConversa, recusadoJaDevolvido, CONTEXTO_ESCOLHIDO, type PedidoDaConversa } from './memoria-do-professor'
+import { useTabStore } from '../../../api/tab-store'
 import type { TurmaDaProfessora } from '../comum/turmas-da-professora'
 
 /** O pedido sem ferramenta escolhida: o Assistente lê o pedido e pergunta antes de abrir uma (D18). */
@@ -38,6 +40,11 @@ interface PropsDaCaixa {
   /** O pedido saiu, ou o cartão de uma ferramenta abriu: a Home leva à conversa. */
   readonly depois?: () => void
   /**
+   * Depois da recusa por tamanho, o texto da caixa passou do limite e ela diz a frase ela mesma: quem mostra a falha do
+   * pedido a tira, e a frase fica num lugar só.
+   */
+  readonly aoDizerARecusa?: (chaveEnvio: string) => void
+  /**
    * O Início: a caixa sem o menu **Ferramenta**, e no lugar dele os atalhos embaixo (`AtalhosDeFerramenta`). Sem o menu, o
    * pedido escrito nunca leva ferramenta escolhida: vai ao Assistente, que pergunta antes (D18).
    */
@@ -59,11 +66,34 @@ interface PropsDaCaixa {
  * caixa. O pedido enviado sem atalho vai sempre ao Assistente.
  *
  * O texto é limpo e o estado muda na hora do envio, sem esperar resposta nenhuma: o segundo Enter não manda de novo.
+ * Com mais de 600 caracteres nada sai nem abre cartão pelo enviar (`PromptInput`); se a API recusar por tamanho, o texto volta.
  */
-export function CaixaDoAssistente({ turmas, turma, conversa, start: iniciar, respondendo, desligada, textoInicial = '', depois, semMenu = false, funcaoSuspensa = () => false }: PropsDaCaixa) {
+export function CaixaDoAssistente({ turmas, turma, conversa, start: iniciar, respondendo, desligada, textoInicial = '', depois, aoDizerARecusa, semMenu = false, funcaoSuspensa = () => false }: PropsDaCaixa) {
   const [texto, definirTexto] = useState(textoInicial)
   const [ferramenta, definirFerramenta] = useState<Ferramenta | typeof SEM_FERRAMENTA>(SEM_FERRAMENTA)
   const escolhida = ferramenta === SEM_FERRAMENTA ? undefined : ferramentaDoCatalogo(ferramenta)
+
+  // O pedido que a API recusou por tamanho não foi gravado: o texto volta à caixa, se ela não escreveu outro (RF7). Uma
+  // vez só: a falha continua na memória da aba, e a marca ao lado dela diz à caixa montada de novo que ele já voltou.
+  // Ajuste de estado durante o desenho: a caixa já nasce com ele em quem chega depois da recusa. A marca, que é da
+  // memória da aba, é gravada num efeito.
+  const ciclo = useTabStore(cicloDaConversa(conversa))
+  const recusa = ciclo?.etapa === 'falhou' && ciclo.erro === ErrorCode.MENSAGEM_LONGA_DEMAIS ? ciclo : undefined
+  const [recusaTratada, definirRecusaTratada] = useState<{ readonly chaveEnvio: string; readonly voltou: boolean }>()
+  if (recusa !== undefined && recusa.chaveEnvio !== recusaTratada?.chaveEnvio) {
+    const voltou = texto === '' && recusadoJaDevolvido(conversa).read() !== recusa.chaveEnvio
+    definirRecusaTratada({ chaveEnvio: recusa.chaveEnvio, voltou })
+    if (voltou) definirTexto(recusa.pedido.texto)
+  }
+  const devolvido = recusaTratada?.voltou === true ? recusaTratada.chaveEnvio : undefined
+  useLayoutEffect(() => {
+    if (devolvido !== undefined) recusadoJaDevolvido(conversa).guardar(devolvido)
+  }, [devolvido, conversa])
+
+  const recusaDitaAqui = contagemDoPedido(texto, TAMANHO_MAXIMO_DO_PEDIDO).acima ? recusa?.chaveEnvio : undefined
+  useLayoutEffect(() => {
+    if (recusaDitaAqui !== undefined) aoDizerARecusa?.(recusaDitaAqui)
+  }, [recusaDitaAqui, aoDizerARecusa])
 
   function openCartao(daFerramenta: Ferramenta, pedido: string): void {
     openCartaoNaConversa(conversa, { ferramenta: daFerramenta, iniciais: iniciaisDoPedido(daFerramenta, pedido, turma.valor) })

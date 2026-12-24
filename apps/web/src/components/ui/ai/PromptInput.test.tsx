@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { MENSAGENS_DE_ERRO, TAMANHO_MAXIMO_DA_PERGUNTA_AO_TUTOR } from '@educa/shared'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { classesOf, tokenOf } from '../../../__fixtures__/class-colors'
 import { PromptInput } from './PromptInput'
@@ -167,6 +169,101 @@ describe('CaixaPedido, a altura do campo', () => {
     alturaDoExemplo = DUAS_LINHAS
     for (const avisar of avisos) avisar()
     expect(campo.style.height).toBe(`${String(UMA_LINHA + 5)}px`)
+  })
+})
+
+describe('CaixaPedido, o pedido longo ao Assistente (F7; RF7)', () => {
+  const contador = () => document.querySelector('[data-contador-do-pedido]')?.textContent
+  const anuncio = () => document.querySelector('[data-anuncio-do-contador]')?.textContent
+  const campo = () => screen.getByLabelText('Pedido ao Assistente de ensino') as HTMLTextAreaElement
+  const enviar = () => screen.getByRole('button', { name: 'Enviar' }) as HTMLButtonElement
+  const com = (caracteres: number) => 'a'.repeat(caracteres)
+
+  it('o contador aparece a partir de 500 caracteres do texto que iria no pedido, e não antes', () => {
+    medirComo(conta)
+    const { rerender } = render(<PromptInput {...props} valor={`  ${com(499)}  `} />)
+    expect(contador()).toBeUndefined()
+    expect(campo().getAttribute('aria-describedby')?.split(' ')).toHaveLength(1)
+    rerender(<PromptInput {...props} valor={com(500)} />)
+    expect(contador()).toBe('500 de 600 caracteres')
+    expect(campo().getAttribute('aria-describedby')?.split(' ')).toHaveLength(2)
+  })
+
+  it('o contador conta como o servidor: o emoji e a letra com o acento à parte contam um', () => {
+    medirComo(conta)
+    const { rerender } = render(<PromptInput {...props} valor={'😀'.repeat(600)} />)
+    expect(contador()).toBe('600 de 600 caracteres')
+    expect(screen.queryByRole('alert')).toBeNull()
+    rerender(<PromptInput {...props} valor={'e\u0301'.repeat(600)} />)
+    expect(contador()).toBe('600 de 600 caracteres')
+    expect(enviar().disabled).toBe(false)
+  })
+
+  it('a região viva, educada, anuncia só em 500, 550 e 600: entre um marco e outro o texto dela não muda', () => {
+    medirComo(conta)
+    const { rerender } = render(<PromptInput {...props} valor={com(499)} />)
+    expect(document.querySelector('[data-anuncio-do-contador]')?.getAttribute('aria-live')).toBe('polite')
+    const ouvido: (string | null | undefined)[] = []
+    for (const caracteres of [499, 500, 501, 549, 550, 551, 599, 600, 601]) {
+      rerender(<PromptInput {...props} valor={com(caracteres)} />)
+      ouvido.push(anuncio())
+    }
+    expect(ouvido).toEqual(['', '500 de 600 caracteres', '500 de 600 caracteres', '500 de 600 caracteres', '550 de 600 caracteres', '550 de 600 caracteres', '550 de 600 caracteres', '600 de 600 caracteres', '600 de 600 caracteres'])
+  })
+
+  it('a colagem grande aparece no contador com o separador de milhar', () => {
+    medirComo(conta)
+    render(<PromptInput {...props} valor={com(48_001)} />)
+    expect(contador()).toBe('48.001 de 600 caracteres')
+  })
+
+  it('acima de 600 a frase aparece em `role="alert"`, o envio não sai pelo botão nem pelo Enter, e o texto fica; com 600 sai', async () => {
+    medirComo(conta)
+    const aoEnviar = vi.fn()
+    const usuario = userEvent.setup()
+    const { rerender } = render(<PromptInput {...props} aoEnviar={aoEnviar} valor={com(601)} />)
+    expect(screen.getByRole('alert').textContent).toBe(MENSAGENS_DE_ERRO.MENSAGEM_LONGA_DEMAIS)
+    expect(document.querySelector('[data-contador-do-pedido]')?.classList.contains('text-erro')).toBe(true)
+    expect(campo().getAttribute('aria-invalid')).toBe('true')
+    // O campo cede lugar ao contador e à frase: acima do limite ele para mais baixo (o efeito na tela é do e2e).
+    expect([campo().classList.contains('max-h-28'), campo().classList.contains('max-h-48')]).toEqual([true, false])
+    expect(campo().getAttribute('aria-describedby')?.split(' ')).toContain(screen.getByRole('alert').id)
+    expect(enviar().disabled).toBe(true)
+    campo().focus()
+    await usuario.keyboard('{Enter}')
+    fireEvent.submit(campo().closest('form') as HTMLFormElement)
+    expect(aoEnviar).not.toHaveBeenCalled()
+    expect(campo().value).toBe(com(601))
+    expect(document.activeElement).toBe(campo())
+
+    rerender(<PromptInput {...props} aoEnviar={aoEnviar} valor={com(600)} />)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(document.querySelector('[data-contador-do-pedido]')?.classList.contains('text-erro')).toBe(false)
+    expect(campo().getAttribute('aria-invalid')).toBeNull()
+    expect([campo().classList.contains('max-h-28'), campo().classList.contains('max-h-48')]).toEqual([false, true])
+    await usuario.keyboard('{Enter}')
+    expect(aoEnviar).toHaveBeenCalledExactlyOnceWith(com(600))
+  })
+
+  it('colar 700 caracteres não corta o texto: o campo do professor não tem `maxlength`', async () => {
+    medirComo(conta)
+    const aoMudar = vi.fn()
+    const usuario = userEvent.setup()
+    render(<PromptInput {...props} aoMudar={aoMudar} valor="" />)
+    expect(campo().getAttribute('maxlength')).toBeNull()
+    await usuario.click(campo())
+    await usuario.paste(com(700))
+    expect(aoMudar).toHaveBeenCalledExactlyOnceWith(com(700))
+  })
+
+  it('a caixa do Tutor não tem contador, frase nem anúncio, e o campo dela para no limite da pergunta', () => {
+    medirComo(conta)
+    render(<PromptInput {...props} variante="so-texto" valor={com(700)} />)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(document.querySelector('[data-contador-do-pedido]')).toBeNull()
+    expect(document.querySelector('[data-anuncio-do-contador]')).toBeNull()
+    expect(campo().getAttribute('maxlength')).toBe(String(TAMANHO_MAXIMO_DA_PERGUNTA_AO_TUTOR))
+    expect(enviar().disabled).toBe(false)
   })
 })
 

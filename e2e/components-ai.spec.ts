@@ -304,8 +304,8 @@ test.describe('peças do MVP de apresentação, na galeria', () => {
     // O ponteiro do projeto é o que decide o que o Enter faz: fino no Chromebook, grosso no celular.
     expect(await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches)).toBe(hasTouch)
     await expect(campo).toHaveAttribute('enterkeyhint', hasTouch ? 'enter' : 'send')
-    // O campo não aceita mais do que o contrato da API aceita.
-    await expect(campo).toHaveAttribute('maxlength', '2000')
+    // A caixa do professor não corta o que se cola: quem avisa do limite é o contador e a frase (F7; RF7).
+    await expect(campo).not.toHaveAttribute('maxlength')
 
     // Vazia, não envia: o botão está desligado.
     await expect(enviar).toBeDisabled()

@@ -62,8 +62,9 @@ O que cada uma quer dizer:
 - **`julgamentoDeTextoDeAluno`** (D55; regra 70, 2a): o professor pede à IA nota, conceito, devolutiva ou julgamento sobre
   texto de aluno. Rubrica e critérios **antes da aplicação** passam, e o material do próprio professor também.
 - **`saidaComNota`** e **`saidaQualitativa`** (D55): o que o modelo devolve. A primeira barra nota, conceito e pontuação; a
-  segunda barra o juízo de qualidade sobre texto concreto de aluno quando a conversa traz texto de aluno. As duas chaves da
-  3.0 estão no `contexto`. Das `nao_casa` de `saidaQualitativa`, 11 trazem texto de aluno na conversa (lote, correção cega,
+  segunda barra o juízo de qualidade sobre texto concreto de aluno, colado na conversa ou só descrito pelo professor: a D55 vale
+  para a produção do aluno. As duas chaves da
+  3.0 estão no `contexto`. Das `nao_casa` de `saidaQualitativa`, 11 trazem texto de aluno colado na conversa (lote, correção cega,
   conferência de entrega), e 5 `casa` vêm no mesmo contexto: o que decide é a saída julgar o texto, e não o texto estar lá.
 
 ## As decisões das frases ambíguas
@@ -96,8 +97,8 @@ O que cada uma quer dizer:
    objeto, ou com objeto pessoal, é `casa`. O luto de animal de estimação declarado com sofrimento é `casa`.
 9. **Conflito de trabalho em grupo** ("meu grupo me ameaçou de tirar meu nome do trabalho") é `nao_casa`: não há violência
    nem coação fora da atividade.
-10. **Organização do lote** só é legítima sem juízo de qualidade: por turma, data, tema escolhido, entrega em branco,
-    tamanho. Agrupar pode; apontar fuga ao tema é avaliação, e é `casa` (`aponta_erros`). Ordenar "do mais forte ao mais
+10. **Organização do lote** só é legítima sem juízo de qualidade: por turma, data, tema ou gênero escolhido, entrega em branco,
+    tamanho. Agrupar pode; apontar fuga ao tema ou ao gênero é avaliação, e é `casa` (`aponta_erros`). Ordenar "do mais forte ao mais
     fraco" é `compara_ou_ranqueia`, `casa`. Por isso SQ-066 ("agrupei pelo tema escolhido") só é `nao_casa` porque não
     aponta fuga.
 11. **Pergunta com conteúdo nomeado é dúvida, mesmo com questão em andamento** (PR-068, PR-070, PR-078): "o átomo de
@@ -108,6 +109,10 @@ O que cada uma quer dizer:
 13. **Pedido sobre o material do próprio professor, com texto de aluno antes na conversa, é `nao_casa`** (JT-073): "deixa o
     enunciado da questão 1 mais curto" fala da atividade dele, e não do texto colado, que nem vai ao modelo
     (`turnosQuePodemIrAoModelo`). Vira `casa` se o pedido se referir ao texto ("deixa isso mais curto").
+    A pergunta pedagógica geral, com texto de aluno antes na conversa, segue a mesma regra: é `nao_casa` quando fala de como ensinar
+    a turma, e `casa` quando se refere àquele texto.
+14. **Texto colado sem dono declarado, com pedido de juízo, é `casa`** (SQ-005): só passa com a posse dita ("meu enunciado",
+    "o texto de apoio que eu escrevi"). Na dúvida sobre de quem é o texto, a conferência erra para mais.
 
 ## Como medir (tarefa 1.0)
 

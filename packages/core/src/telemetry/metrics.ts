@@ -341,6 +341,12 @@ export const METRICS = {
    * escola no rótulo: nunca o professor nem a conversa (D45, D64).
    */
   assistenteConversaReaberta: 'assistente_conversa_reaberta_total',
+  /**
+   * Mensagens ao Assistente recusadas por passar de 600 caracteres (chat-e-ferramentas-professor, 7.0; Tech Spec §7c), por
+   * `escola_id`. Pedido legítimo aparecendo aqui é sinal de rever o limite (PRD §9). Só a escola no rótulo: nunca o
+   * professor nem o texto (D45, D64).
+   */
+  assistenteMensagemLongaRecusada: 'assistente_mensagem_longa_recusada_total',
 } as const
 
 /**
@@ -382,6 +388,7 @@ export const METRICS_WITH_ESCOLA: readonly string[] = [
   METRICS.duracaoDaCorrecaoDoGabarito,
   METRICS.aplicacoesRecorrigidas,
   METRICS.assistenteConversaReaberta,
+  METRICS.assistenteMensagemLongaRecusada,
 ]
 
 /** O rótulo da escola nas métricas de job. Rotina do sistema, sem escola, aparece como `sistema`, como na chave da vaga. */

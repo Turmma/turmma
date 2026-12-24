@@ -44,6 +44,9 @@ O que trava o projeto e não se resolve programando. Vários têm prazo externo.
       como o `--faltando`, com teste em `mutacoes.test.ts`; depois, o item da guarda por lista em `executar-task` ("Essa conferência vale antes de cada
       rodada") passa a citá-la no lugar da sonda à mão. Motivo: sete reprovações do `test-engineer` na F6f por alternativa sem caso
       (`tasks/prd-assistente-e-papel-na-discursiva/retro.md`, causa 1) (dono: Orquestrador)
+- [ ] (chat-e-ferramentas-professor, lote retido 2, Joaquim, 23/12/2026) **Diminuir as recusas erradas que a regra da D55 já faz hoje na entrada do Assistente:** 8 pedidos
+      legítimos do lote retido 2, fora das exceções, e mais 9 na conta do lote da saída (6 no `ouro`), recusados antes do modelo. Na F7 a regra não se estreita:
+      o teto conta só as recusas novas (`cenarios.md` §5, itens 6 e 7). É trabalho próprio, com frases `dev` novas, `conformidade-reviewer` e lote retido 3 (dono: Arquiteto)
 - [ ] (correção 2026-12-22-mutacoes-alternativas) `--alternativas`: `nomeDeclarado` (`tools/processo/alternativas.ts`) não trata a propriedade de classe
       (`class K { static P = /a|b/ }` sai como `(solta)` no relatório; só o nome, a contagem não muda). Sem uso desse formato hoje (dono: Orquestrador)
 - [ ] (correção 2026-12-22-mutacoes-alternativas, test-engineer e revisor-geral, 3ª) `--alternativas`: o comentário `/** … */` conta como mudança, ao contrário
@@ -6347,29 +6350,36 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 
 Recomendações dos revisores da 10.0 (`tasks/prd-chat-e-ferramentas-professor/10_task.md`, 1ª e 2ª rodadas) que não entraram na tarefa.
 
-- [ ] (`revisor-geral` e `infra-guardian`) **Apagar relê a conversa recém-apagada:** em `GerirConversa.tsx`, limpar o ciclo e o cartão depois do `removeQueries`, com a tela
+- [x] (`revisor-geral` e `infra-guardian`) **Apagar relê a conversa recém-apagada:** em `GerirConversa.tsx`, limpar o ciclo e o cartão depois do `removeQueries`, com a tela
       montada, recria a consulta (as leituras vão de 1 para 2, e "Carregando a conversa…" aparece antes do Início). Sugerido: limpar a memória e o cache depois da
-      navegação, ou antes do `removeQueries`, e conferir as leituras no caso "o último pedido e o cartão da apagada…". (dono: Implementador, em `/corrigir`)
-- [ ] (`privacy-guardian` e `revisor-geral`) **`geracaoDaFerramenta(ferramenta, id)` continua na memória da aba depois de apagar** a conversa: sai junto da linha acima.
-      (dono: Implementador, em `/corrigir`)
+      navegação, ou antes do `removeQueries`, e conferir as leituras no caso "o último pedido e o cartão da apagada…". (dono: Implementador, em `/corrigir`) **Feito** em `tasks/correcoes/2026-12-23-apagar-rele-a-conversa.md`.
+- [x] (`privacy-guardian` e `revisor-geral`) **`geracaoDaFerramenta(ferramenta, id)` continua na memória da aba depois de apagar** a conversa: sai junto da linha acima.
+      (dono: Implementador, em `/corrigir`) **Feito** na mesma correção.
+- [ ] (`frontend-reviewer`, 1ª da correção `apagar-rele-a-conversa`) **A 360 px, a caixa de pedido pode cobrir "Usar a ferramenta" e "Só conversar"** (`Conversa.tsx`,
+      rolagem até o fim): visto numa foto da vitrine, sem confirmar se é defeito ou posição de rolagem. Se for, correção própria. (dono: Implementador)
+- [ ] (`test-engineer`, 2ª da correção `apagar-rele-a-conversa`) **O caso de sair da conversa e voltar com o apagar no ar só roda sem nada guardado na aba:** repeti-lo com
+      `guardarDaApagada()` provaria a leitura única quando a limpeza da memória também redesenha a tela (`Conversa.test.tsx`). (dono: Implementador, na próxima tarefa
+      que tocar o arquivo)
+- [ ] (`test-engineer`, 2ª da correção `apagar-rele-a-conversa`) **A troca de escola com o apagar no ar não cobre um pedido da sessão nova ainda enviando:** seria a
+      prova direta de que `esquecerConversa` não derruba o envio dela (`Conversa.test.tsx`). (dono: Implementador, na próxima tarefa que tocar o arquivo)
 - [ ] (`frontend-reviewer`) **O `AvisoDeIA` do ano encerrado começa 8 px à direita** da frase e do botão (`Conversa.tsx`). (dono: a próxima tarefa que tocar a tela)
 - [ ] (`test-engineer`) **No e2e de recomeço, um sinal explícito de que o Início montou** (`toHaveURL` ou a saudação) antes da ausência do aviso
       (`e2e/professor-conversa-gerir.spec.ts`). (dono: Implementador)
 - [ ] (`test-engineer`) **Conferir uma vez o e2e de recomeço com só `CONVERSA_APAGADA.guardar(true)` movido** para as opções da mutação, e anotar o resultado.
       (dono: Implementador)
-- [ ] (`privacy-guardian`) **"nas próximas noites" no lugar de "na próxima noite"** no diálogo de apagar: o texto é o fixado no `cenarios.md` §3, "apagar". (dono: Joaquim)
-- [ ] (`conformidade-reviewer`) **"Criado nesta conversa" na linha do artefato de ano encerrado.** Recusada: o `prd.md` ("Virada do ano no meio de uma conversa") e o
+- [ ] *(decidido pelo Joaquim em 23/12/2026: mudar para "nas próximas noites"; tarefa 15.0)* (`privacy-guardian`) **"nas próximas noites" no lugar de "na próxima noite"** no diálogo de apagar: o texto é o fixado no `cenarios.md` §3, "apagar". (dono: Joaquim)
+- [x] *(mantido pela spec, Joaquim 23/12)* (`conformidade-reviewer`) **"Criado nesta conversa" na linha do artefato de ano encerrado.** Recusada: o `prd.md` ("Virada do ano no meio de uma conversa") e o
       `cenarios.md` §3 pedem título, tipo e ano; mudar passa pela spec. (dono: Joaquim)
-- [ ] (`infra-guardian` e `frontend-reviewer`) **Abortar o `PATCH` ao cancelar o renomear**, ou desligar "Cancelar" com o pedido no ar, ou dizer que já foi enviado: muda o
+- [x] *(mantido pela spec, Joaquim 23/12)* (`infra-guardian` e `frontend-reviewer`) **Abortar o `PATCH` ao cancelar o renomear**, ou desligar "Cancelar" com o pedido no ar, ou dizer que já foi enviado: muda o
       comportamento, e o `ConfirmDialog` já age como hoje. (dono: Joaquim)
-- [ ] (`frontend-reviewer`) **A frase do ano encerrado não avisa que o texto escrito vai junto**, e ele se perde se ela sair pelo "Início" da lateral: a frase é a do RF4, e o
+- [x] *(mantido pela spec, Joaquim 23/12)* (`frontend-reviewer`) **A frase do ano encerrado não avisa que o texto escrito vai junto**, e ele se perde se ela sair pelo "Início" da lateral: a frase é a do RF4, e o
       `cenarios.md` §3 leva o texto por "Começar uma nova". (dono: Joaquim)
-- [ ] (`frontend-reviewer` e `revisor-geral`) **O texto levado ao Início se perde sem turma confirmada no ano novo:** muda o que a chegada ao Início consome. (dono: Joaquim)
+- [x] *(mantido pela spec, Joaquim 23/12)* (`frontend-reviewer` e `revisor-geral`) **O texto levado ao Início se perde sem turma confirmada no ano novo:** muda o que a chegada ao Início consome. (dono: Joaquim)
 - [ ] (`frontend-reviewer`) **"Mais ações" ao lado do título no celular:** muda o cabeçalho da `Page`, peça dividida. (dono: a próxima tarefa que tocar a `Page`)
-- [ ] (`revisor-geral`) **Levar o rascunho ainda não enviado e focar "Começar uma nova" quando o ano encerra por releitura:** o `cenarios.md` §3 leva "o texto que a caixa
+- [x] *(mantido pela spec, Joaquim 23/12)* (`revisor-geral`) **Levar o rascunho ainda não enviado e focar "Começar uma nova" quando o ano encerra por releitura:** o `cenarios.md` §3 leva "o texto que a caixa
       mandou". (dono: Joaquim)
-- [ ] (`revisor-geral`) **"Só conversar" recusado pelo ano continua marcado como escolhido.** O RF4 está cumprido (sem botão). (dono: Joaquim)
-- [ ] (`test-engineer`) **Voltar à conversa que recebeu o 409 puxa o foco e leva o texto de novo:** falta decidir o comportamento antes de escrever o caso. (dono: Joaquim)
+- [x] *(mantido pela spec, Joaquim 23/12)* (`revisor-geral`) **"Só conversar" recusado pelo ano continua marcado como escolhido.** O RF4 está cumprido (sem botão). (dono: Joaquim)
+- [x] *(mantido pela spec, Joaquim 23/12)* (`test-engineer`) **Voltar à conversa que recebeu o 409 puxa o foco e leva o texto de novo:** falta decidir o comportamento antes de escrever o caso. (dono: Joaquim)
 
 ## Da chat-e-ferramentas-professor, tarefa 14.0, fora dela
 
@@ -6448,3 +6458,73 @@ Recomendações dos revisores da 10.0 (`tasks/prd-chat-e-ferramentas-professor/1
       Muda o comportamento da releitura. (dono: Implementador, em trabalho próprio)
 - [ ] (`infra-guardian`, 1ª e 2ª, 23/12/2026) **`GET /v1/assistente/conversas` não está no `carga-login`:** incluir, ou registrar em `docs/infra.md` por que
       fica de fora. (dono: Implementador, em trabalho próprio)
+- [ ] (`privacy-guardian`, 1ª, 23/12/2026, correção `encontro-6`) **O título da conversa apagada fica no cache quando a lista não está montada**
+      (`GerirConversa.tsx`, `forget`). Muda o comportamento do cache e pede caso novo; a 15.0 toca o arquivo. (dono: Implementador)
+- [ ] (`frontend-reviewer`, 1ª, 23/12/2026, correção `encontro-6`) **Envio ou renomear que volta `NAO_ENCONTRADO` (conversa apagada em outra aba) relê só a
+      conversa, e não a lista** (`Conversa.tsx`, `reler`). Muda o comportamento. (dono: Implementador)
+- [ ] (`test-engineer`, 1ª, 23/12/2026, correção `encontro-6`) **O texto `expect(vazia).toBeVisible()` aparece em duas linhas do mesmo caso**
+      (`e2e/professor-conversas.spec.ts`, 274 e 291), e o `falha:` de um bloco de mutação não distingue uma da outra. (dono: Implementador, quem tocar o arquivo)
+
+## Da chat-e-ferramentas-professor, tarefa 7.0, fora dela
+
+Recomendações dos revisores da 7.0 (`tasks/prd-chat-e-ferramentas-professor/7_task.md`, 1ª e 2ª rodadas) que não entraram na tarefa.
+
+- [ ] (`conformidade-reviewer`, 1ª e 2ª, 23/12/2026) **Acima de 600, os atalhos "Atividade" e "Plano de aula" do Início seguem ligados** e levam os primeiros
+      300 caracteres como tema. Sugerido: abrir o cartão com o tema em branco (`ferramentas.ts`); o `9_task.md` não fala do atalho. (dono: tarefa 9.0)
+- [ ] (`conformidade-reviewer`, 1ª e 2ª, 23/12/2026) **Caso em `d55.test.ts`:** turno antigo "monta uma rubrica…" cortado em 600 continua fora do modelo.
+      (dono: tarefa 9.0)
+- [ ] (`llm-integrator`, 1ª e 2ª, 23/12/2026) **O corte em 600 pega também a resposta nova do Assistente:** marcar o corte ou dar teto maior ao turno dele muda
+      a spec, que pede 600 por turno. (dono: a validação da spec e a avaliação da D37)
+- [ ] (`llm-integrator`, 1ª e 2ª, 23/12/2026) **A D55 lê o turno já cortado:** um pedido de julgamento no fim de um turno antigo deixa de ser visto.
+      (dono: tarefa 9.0)
+- [ ] (`llm-integrator` e `infra-guardian`, 1ª e 2ª, 23/12/2026) **Execução com 601 a 2.000 caracteres pendente no deploy falha:** o procedimento de deploy deve
+      pedir a fila `propor_ferramenta` em 0 (`docs/runbook.md`). (dono: tarefa 9.0)
+- [ ] (`infra-guardian`, 1ª e 2ª, 23/12/2026) **O corpo sem `Content-Length` escapa do limite de 100 KB em toda rota** (`apps/api/src/configure-app.ts`);
+      é anterior à 7.0. (dono: trabalho próprio, pelo Implementador)
+- [x] *(feito na correção `2026-12-23-recusa-por-tamanho-na-caixa`)* (`revisor-geral`, `frontend-reviewer` e `test-engineer`, 23/12/2026) **O texto recusado volta de novo quando a caixa é montada outra vez:** guardar junto do
+      ciclo a marca de "já devolvi", com caso de remontagem. (dono: Implementador, em `/corrigir`)
+- [x] *(feito na correção `2026-12-23-recusa-por-tamanho-na-caixa`)* (`revisor-geral` e `test-engineer`, 1ª, 23/12/2026) **Depois de um 422, passar de 600 mostra a mesma frase em dois `role="alert"`.** (dono: Implementador,
+      em `/corrigir`)
+- [ ] *(decidido pelo Joaquim em 23/12/2026: fica na caixa o texto mais novo, e a frase da recusa diz que o pedido anterior não foi enviado; tarefa 15.0)* (`test-engineer`, 1ª, 23/12/2026) **Se ela escreveu outra coisa com o pedido no ar, o recusado não volta nem fica na conversa:** falta decidir e registrar
+      (o RF7 diz que o texto fica na caixa; hoje vale o texto mais novo, e há caso que o prova). (dono: Joaquim)
+- [ ] (`frontend-reviewer`, 1ª e 2ª, 23/12/2026) **No celular, acima de 600, a barra presa toma quase a tela e cobre as mensagens** (`Conversa.tsx`,
+      `PromptInput.tsx`); muda o desenho no celular. (dono: tarefa 9.0)
+- [x] *(feito na correção `2026-12-23-recusa-por-tamanho-na-caixa`)* (`frontend-reviewer`, 2ª, 23/12/2026) **Colagem grande aparece como "48001 de 600 caracteres",** sem separador de milhar (regra 50, item 12).
+      (dono: Implementador, em `/corrigir`)
+- [ ] (`revisor-geral`, `frontend-reviewer` e `test-engineer`, correção `2026-12-23-recusa-por-tamanho-na-caixa`, 1ª) **Quem passou de 600 depois da recusa,
+      encurtou, saiu e voltou vê de novo a frase antiga na conversa:** guardar essa marca na memória da aba muda o comportamento. Se for feito,
+      usar o mesmo `createTabStore` e incluir a marca em `esquecerConversa` (`privacy-guardian`, 2ª). (dono: Joaquim)
+- [ ] (`test-engineer`, correção `2026-12-23-recusa-por-tamanho-na-caixa`, 2ª) **No caso da troca de escola, o `queryByRole('alert')` nulo no Início não prova
+      nada** (o Início não mostra a falha): abrir também `/professor/conversa` depois da troca, em `Conversa.test.tsx`. (dono: Implementador, na próxima tarefa
+      ou correção que tocar o arquivo)
+- [ ] (`frontend-reviewer`, `revisor-geral` e `test-engineer`, correção `2026-12-23-recusa-por-tamanho-na-caixa`, 1ª) **O texto devolvido e não mexido se perde ao
+      sair e voltar**, contra o "o texto fica na caixa" do RF7 (`prd.md` da chat-e-ferramentas-professor). Junto, na mesma decisão: a frase "Resuma o
+      pedido" aparece com a caixa vazia na volta; e o Início e `/conversa` dividem a marca, então com o 422 chegando no Início a caixa de `/conversa`
+      fica depois vazia com a frase, sem caso em `Home.test.tsx`. Sugerido: gravar a marca na primeira vez que ela mexe no texto. (dono: Joaquim)
+- [ ] (`test-engineer`, 1ª, 23/12/2026) **A suíte de IA em paralelo cruza jobs no banco de teste:** isolar por bancada na `fila-de-ia.fixture.ts`.
+      (dono: retro da chat-e-ferramentas-professor)
+- [ ] (`test-engineer`, 2ª, 23/12/2026) **O caso com turma e conversa de outra escola confere só o corpo;** falta o status 422 (`assistente.int.test.ts`).
+      (dono: tarefa 9.0)
+- [x] (`privacy-guardian`, 2ª, 23/12/2026) **A troca de nome da eliminação não casa NFC com NFD** (`troca-de-nome.ts`, `padraoDoNome`): nome cadastrado com o
+      acento à parte não é achado na conversa. É direito do titular e anterior à 7.0; pede um caso para cada forma. (dono: Implementador, em `/corrigir`) Feito na correção `2026-12-23-nome-nfc-nfd-na-eliminacao`.
+- [ ] (`Implementador`, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **PRIORIDADE (`privacy-guardian`, `revisor-geral` e `conformidade-reviewer`, 1ª): a busca de titulares da coordenação não casa NFC com NFD**
+      (`apps/api/src/privacidade/titulares.repository.ts`, `nomeComparavel` e o termo de `find`): quem está cadastrado com o acento à parte não
+      é achado pelo nome digitado, e sem ser achado o pedido dele não é registrado. Fora da correção da eliminação. (dono: Implementador, em `/corrigir`)
+- [ ] (`privacy-guardian`, 1ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **PRIORIDADE: um nome comum pode travar a eliminação** (`troca-de-nome.ts`,
+      `ANTES_DO_NOME_EM_JSON`): a letra do escape JSON é lida como a primeira letra do nome. Titular "Nelson Silva" e texto `Alunos:\nElson Silva`
+      viram `\[nome removido]`, o `::jsonb` falha com `22P02` e o job falha em toda tentativa. Vale para "Taline"/"Aline" depois de tabulação e para
+      "Ñato Lima" (quebra de linha, til solto, "ato Lima"). A fronteira não pode aceitar começo logo depois da barra que abre escape, preservando a
+      barra literal (`\\`), com teste Nelson/Elson. (dono: Implementador, em `/corrigir` próprio)
+- [ ] (`revisor-geral`, 1ª e 2ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **O `cenarios.md` do F3 (RF15, troca de nome) não tem três casos que o
+      código já cobre**: cadastro e texto em formas diferentes (NFC e NFD); nome que só difere pelo acento, em NFD; homônimo entre as duas formas.
+      (dono: Implementador, em `/corrigir`)
+- [ ] (`conformidade-reviewer`, `revisor-geral`, `privacy-guardian` e `test-engineer`, 1ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **PRIORIDADE (`revisor-geral`, 2ª): o homônimo
+      não vê espaço interno repetido** (`homonimo.ts`, as duas comparações): "Ana  Souza" e "Ana Souza" não são homônimos, a troca casa os dois e
+      apagaria o nome do outro. `correcaoDeNomeSchema` e `nomeDigitadoSchema` aceitam o espaço duplo. A eliminação apaga o nome do outro sem erro visível. Corrigir junto com
+      o escape JSON, a linha "um nome comum pode travar a eliminação", acima. Pede teste. (dono: Implementador, em `/corrigir`)
+- [ ] (`privacy-guardian`, 1ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **A letra com dois acentos escrita pela metade deixou de casar**:
+      "Nguyễn" como `ê` + til, no cadastro e no texto, casava antes e agora não, e o pedido conclui com `nomeTrocado = true`. Casar as formas
+      intermediárias, ou ao menos a grafia original do cadastro. (dono: Implementador, em `/corrigir`)
+- [ ] (`infra-guardian`, 1ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **Medir a faixa da troca de nome na VPS**: aqui o pior caso dentro do
+      orçamento levou 1,56 s, sob o `statement_timeout` de 2 s. Se a VPS for mais lenta, baixar `ORCAMENTO_DA_FAIXA_EM_BYTES`: a faixa que passa de
+      2 s falha o job, e a repetição tende a falhar no mesmo ponto. (dono: Implementador, em `/corrigir`)

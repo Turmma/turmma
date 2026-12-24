@@ -1,4 +1,4 @@
-import type { ErrorCode, Ferramenta, MensagemDaConversa, MensagemDoAgente, PropostaDeFerramenta } from '@educa/shared'
+import { ErrorCode, normalizeTextoDoPedido, type Ferramenta, type MensagemDaConversa, type MensagemDoAgente, type PropostaDeFerramenta } from '@educa/shared'
 import { emCurso, type CicloDeExecucao } from '../../../api/ciclo-de-execucao'
 import type { IniciaisDaFerramenta } from '../ferramentas/ferramentas'
 import { valorDoContexto } from '../comum/turmas-da-professora'
@@ -29,7 +29,8 @@ function isFala(mensagem: MensagemDaConversa): boolean {
  * O que falta na conversa lida, pelo ciclo do pedido. **Nada aparece duas vezes**: o pedido que a API já gravou é a
  * última fala da conversa (ou a penúltima, seguida da resposta dele), ainda que um cartão tenha gerado algo depois, e a
  * resposta que já está na conversa não é repetida. A professora que manda duas vezes o mesmo texto vê as duas: só a
- * última fala conta como "já gravado".
+ * última fala conta como "já gravado". O pedido recusado por tamanho não entrou na conversa (RF7): fica só a falha, e o
+ * texto volta à caixa.
  */
 export function pendenteNaConversa(mensagens: readonly MensagemDaConversa[], ciclo: CicloDeExecucao<PedidoDaConversa> | undefined): PendenteNaConversa | undefined {
   if (ciclo === undefined) return undefined
@@ -39,9 +40,10 @@ export function pendenteNaConversa(mensagens: readonly MensagemDaConversa[], cic
   if (posicaoDaResposta !== -1) return undefined
   if (ciclo.etapa === 'concluida' && resposta === undefined) return undefined
   const ultima = mensagens.findLast(isFala)
-  const pedidoJaGravado = ultima?.autor === 'usuario' && ultima.texto === ciclo.pedido.texto
+  const pedidoJaGravado = ultima?.autor === 'usuario' && ultima.texto === normalizeTextoDoPedido(ciclo.pedido.texto)
+  const naoEntrou = ciclo.etapa === 'falhou' && ciclo.erro === ErrorCode.MENSAGEM_LONGA_DEMAIS
   return {
-    ...(pedidoJaGravado ? {} : { pedido: ciclo.pedido.texto }),
+    ...(pedidoJaGravado || naoEntrou ? {} : { pedido: ciclo.pedido.texto }),
     pensando: emCurso(ciclo),
     ...(resposta === undefined ? {} : { resposta }),
     ...(ciclo.etapa === 'falhou' ? { erro: ciclo.erro } : {}),

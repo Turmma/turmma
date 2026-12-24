@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { adaptarArtefatoRequestSchema, gerarComFerramentaRequestSchema, indiceDaQuestaoSchema, renomearArtefatoRequestSchema, artefatoResponseSchema, secaoDaQuestaoSchema, trocarHabilidadeRequestSchema, rotuloDaFonte, TITULO_DA_FONTE_SEM_LINHA } from './artefato.js'
 import { conteudoDeAtividadeSchema, conteudoDePlanoDeAulaSchema, conteudoDoArtefatoSchema, habilidadeSchema, MAXIMO_DE_CARACTERES_DA_HABILIDADE, descricaoParaOModelo, questaoObjetivaSchema, ROTULO_SEM_HABILIDADE, TIPOS_DE_ADAPTACAO } from './conteudo.js'
 import {
@@ -7,6 +7,11 @@ import {
   conteudoDoTurnoDoAgenteSchema,
   mensagemDaConversaSchema,
   mensagemAoAssistenteRequestSchema,
+  conteudoDaMensagemDoUsuarioSchema,
+  countCaracteresDoPedido,
+  normalizeTextoDoPedido,
+  cortarEmCaracteres,
+  TAMANHO_MAXIMO_DO_PEDIDO,
   mensagensDaConversaResponseSchema,
   mensagemAceitaResponseSchema,
   tituloDaConversa,
@@ -199,6 +204,51 @@ describe('conversa com o Assistente (D18; regra 70, item 8)', () => {
     expect(mensagemAoAssistenteRequestSchema.safeParse({ ...corpo, conversaId: 'conversa-1' }).success).toBe(false)
     expect(mensagemAoAssistenteRequestSchema.safeParse({ ...corpo, texto: '' }).success).toBe(false)
     expect(mensagemAoAssistenteRequestSchema.safeParse({ ...corpo, chaveEnvio: 'chave-1' }).success).toBe(false)
+  })
+
+  it('RF7: o pedido é contado por pontos de código depois da forma NFC: 600 com acento decomposto e com emoji cabem, ainda que o `length` passe', () => {
+    expect(TAMANHO_MAXIMO_DO_PEDIDO).toBe(600)
+    const decomposto = 'e\u0301'.repeat(600)
+    const emojis = '😀'.repeat(600)
+    for (const texto of [decomposto, emojis]) expect(texto.length).toBeGreaterThan(600)
+    expect([countCaracteresDoPedido(decomposto), countCaracteresDoPedido(emojis), countCaracteresDoPedido(`${emojis}a`)]).toEqual([600, 600, 601])
+  })
+
+  it('o texto adversarial perto de 100 KB não é normalizado, nem no contrato nem na conta, e conta como longo (regra 80, item 3)', () => {
+    // Marcas combinantes fora de ordem: a forma NFC custa o quadrado do tamanho.
+    const adversarial = `a${'\u0301'.repeat(24_000)}${'\u0323'.repeat(24_000)}`
+    const normalize = vi.spyOn(String.prototype, 'normalize')
+    const lido = mensagemAoAssistenteRequestSchema.parse({ texto: adversarial, turmaId: UM_ID, disciplinaId: OUTRO_ID, chaveEnvio: CHAVE })
+    const conta = countCaracteresDoPedido(adversarial)
+    const normalizados = normalize.mock.contexts.map((contexto) => String(contexto).length).filter((tamanho) => tamanho > 4_800)
+    normalize.mockRestore()
+    expect(normalizados).toEqual([])
+    expect(lido.texto === adversarial).toBe(true)
+    expect(conta).toBe(48_001)
+  })
+
+  it('o teto bruto é de 4.800 unidades: até ele o texto vai para NFC, acima volta como veio; 600 letras de quatro unidades cabem', () => {
+    const noTeto = 'e\u0301'.repeat(2_400)
+    expect(noTeto).toHaveLength(4_800)
+    expect(normalizeTextoDoPedido(noTeto)).toHaveLength(2_400)
+    expect(normalizeTextoDoPedido(`${noTeto}a`)).toHaveLength(4_801)
+    const quatroUnidades = 'ᾂ'.normalize('NFD').repeat(600)
+    expect(quatroUnidades).toHaveLength(2_400)
+    expect(countCaracteresDoPedido(quatroUnidades)).toBe(600)
+  })
+
+  it('RF7: o corte fica no começo do texto, na forma NFC, sem partir o emoji que está no limite', () => {
+    expect(cortarEmCaracteres(`${'a'.repeat(599)}😀resto`, 600)).toBe(`${'a'.repeat(599)}😀`)
+    expect(cortarEmCaracteres('e\u0301e\u0301e\u0301', 2)).toBe('éé')
+    expect(cortarEmCaracteres('curto', 600)).toBe('curto')
+  })
+
+  it('RF7: o contrato do pedido não recusa por tamanho (quem recusa é o serviço, com o código dele), entrega o texto aparado em NFC, e a mensagem antiga de até 2.000 continua legível', () => {
+    const corpo = { texto: '  e\u0301 isso  ', turmaId: UM_ID, disciplinaId: OUTRO_ID, chaveEnvio: CHAVE }
+    expect(mensagemAoAssistenteRequestSchema.parse(corpo).texto).toBe('é isso')
+    expect(mensagemAoAssistenteRequestSchema.safeParse({ ...corpo, texto: 'a'.repeat(2001) }).success).toBe(true)
+    expect(conteudoDaMensagemDoUsuarioSchema.safeParse({ tipo: 'texto', texto: 'a'.repeat(2000) }).success).toBe(true)
+    expect(conteudoDaMensagemDoUsuarioSchema.safeParse({ tipo: 'texto', texto: 'a'.repeat(2001) }).success).toBe(false)
   })
 
   it('"só conversar" é uma marca opcional de lista fechada: sem ela nada muda, e ela não aceita texto livre', () => {

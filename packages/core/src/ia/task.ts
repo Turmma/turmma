@@ -4,6 +4,12 @@ import type { LimiteDaExecucao } from './gasto-da-execucao.js'
 import type { Perfil } from './perfis.js'
 
 /**
+ * A chave do `.meta()` em que um campo diz o seu pior valor ao gerador do teto de entrada (`teto-de-entrada.ts`), quando a
+ * regra de tamanho dele é um `refine`, que o gerador não lê.
+ */
+export const PIOR_VALOR_DO_TETO = 'piorValorDoTeto'
+
+/**
  * O prompt de uma tarefa: um arquivo por tarefa em `prompts/`, com versão (regra 30, item 6). A versão vai para o
  * registro de consumo, porque é ela que responde "com que instrução a IA disse isso?" depois que o texto muda.
  */

@@ -1,4 +1,4 @@
-import { citacaoSchema, FERRAMENTAS_GERADORAS, MAXIMO_DE_CITACOES_POR_MENSAGEM, MAXIMO_DE_QUESTOES_POR_ATIVIDADE, TAMANHO_MAXIMO_DO_TEMA } from '@educa/shared'
+import { citacaoSchema, countCaracteresDoPedido, FERRAMENTAS_GERADORAS, MAXIMO_DE_CITACOES_POR_MENSAGEM, MAXIMO_DE_QUESTOES_POR_ATIVIDADE, TAMANHO_MAXIMO_DO_PEDIDO, TAMANHO_MAXIMO_DO_TEMA } from '@educa/shared'
 import { z } from 'zod'
 import {
   atribuiNotaOuConceito,
@@ -28,16 +28,28 @@ import {
   problemasDasCitacoes,
 } from '../material.js'
 import { PROMPT_PROPOR_FERRAMENTA } from '../prompts/propor-ferramenta.js'
-import { defineTask } from '../task.js'
+import { defineTask, PIOR_VALOR_DO_TETO } from '../task.js'
 import { cortar, normalize } from '../text.js'
+
+/**
+ * A mensagem e cada turno anterior: até `TAMANHO_MAXIMO_DO_PEDIDO` caracteres, **contados como o servidor conta**
+ * (`countCaracteresDoPedido`). O `.max` do zod conta UTF-16, e 600 emojis passariam na rota e falhariam aqui (F7; RF7).
+ */
+const textoDoPedidoSchema = z
+  .string()
+  .min(1)
+  .refine((texto) => countCaracteresDoPedido(texto) <= TAMANHO_MAXIMO_DO_PEDIDO, `texto acima de ${String(TAMANHO_MAXIMO_DO_PEDIDO)} caracteres`)
+  // O pior caso do teto de tokens: o caractere fora do plano básico ocupa duas unidades no texto que o gerador mede.
+  .meta({ [PIOR_VALOR_DO_TETO]: '😀'.repeat(TAMANHO_MAXIMO_DO_PEDIDO) })
 
 export const assistenteInputSchema = z.strictObject({
   /** O que o professor escreveu agora. Vai ao modelo como dado. */
-  mensagem: z.string().min(1).max(2000),
+  mensagem: textoDoPedidoSchema,
   contexto: contextoDaTurmaSchema,
   /** Trechos do material que a busca achou para a mensagem; pode vir vazio. */
   trechos: z.array(trechoSchema).max(6),
-  turnosAnteriores: z.array(z.strictObject({ autor: z.enum(['professor', 'assistente']), texto: z.string().min(1).max(2000) })).max(8),
+  /** Os turnos que vieram antes, cada um já cortado no tamanho do pedido por quem chama. */
+  turnosAnteriores: z.array(z.strictObject({ autor: z.enum(['professor', 'assistente']), texto: textoDoPedidoSchema })).max(8),
   /**
    * O professor respondeu "só conversar" à proposta de ferramenta (D18): a saída é **sempre texto**, sobre o último
    * pedido dele, e nenhuma ferramenta é proposta de novo. Ausente ou falso, a tarefa escolhe entre propor e responder.
@@ -177,9 +189,9 @@ export const proporFerramenta = defineTask({
   esquemaDeSaida: assistenteOutputSchema,
   prompt: PROMPT_PROPOR_FERRAMENTA,
   maximoDeTokensDeSaida: 800,
-  maximoDeTokensDeEntrada: 18300,
+  maximoDeTokensDeEntrada: 16500,
   // O pior caminho ao preço-teto do perfil, com folga de até 10% (`limite-da-execucao.test.ts` o confere): 6 passos.
-  limiteDaExecucao: { passos: 6, custoMicros: 280_000 },
+  limiteDaExecucao: { passos: 6, custoMicros: 250_000 },
   levaTextoLivreDePessoa: true,
   // O professor pode colar texto de aluno na conversa. A regra fixa segura o pedido de julgamento antes do modelo, mas o
   // texto colado sem pedido que ela reconheça segue para o provedor: a declaração é a do pior caso (D62).

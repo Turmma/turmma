@@ -149,3 +149,18 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2026-12-23 20:12:23 | `infra-guardian` | 2ª | APROVADO | `6_task` | Troca de escola com o pedido no ar (`ListaDeConversas.tsx:89-95`): se a lista continua montada quando o cache é esvaziado, o laço segue na escola nova. Na… |
 | 2026-12-23 20:12:42 | `test-engineer` | 2ª | APROVADO | `6_task` | Contagem do `--faltando`: o documento diz "10 linhas", e a ferramenta hoje lista 8. `!lida.hasNextPage` e `itens.length > 0` já não saem na lista. Acertar o… |
 | 2026-12-23 20:13:43 | `revisor-geral` | 2ª | APROVADO | `6_task` | `apps/web/src/areas/professor/conversas/ListaDeConversas.tsx:89-95`: o laço sobrevive à troca de sessão e ao fechamento da gaveta. |
+| 2026-12-23 12:40:30 | `tenancy-guardian` | 1ª | APROVADO | `7_task` | `apps/api/src/assistente/assistente.int.test.ts`, caso "antes também da turma e da conversa": hoje usa só `randomUUID()`. Acrescentar a turma e a conversa… |
+| 2026-12-23 12:40:54 | `conformidade-reviewer` | 1ª | APROVADO | `7_task` | duas, abaixo |
+| 2026-12-23 12:41:06 | `revisor-geral` | 1ª | REPROVADO | `7_task` | O pedido com acento decomposto aparece duas vezes na conversa. |
+| 2026-12-23 12:41:58 | `frontend-reviewer` | 1ª | APROVADO | `7_task` | A caixa cobre a conversa em telefone baixo (`apps/web/src/areas/professor/assistente/Conversa.tsx:347`, `apps/web/src/components/ui/ai/PromptInput.tsx:192`). |
+| 2026-12-23 12:42:11 | `llm-integrator` | 1ª | APROVADO | `7_task` | `apps/api/src/assistente/proposta.command.ts:18`: o corte em 600 pega também as respostas novas do Assistente, e não só as antigas. |
+| 2026-12-23 12:43:06 | `infra-guardian` | 1ª | REPROVADO | `7_task` | 1, abaixo |
+| 2026-12-23 12:43:50 | `test-engineer` | 1ª | REPROVADO | `7_task` | 1, abaixo |
+| 2026-12-23 12:44:53 | `privacy-guardian` | 1ª | APROVADO | `7_task` | nenhuma sobre o código. |
+| 2026-12-23 13:29:55 | `infra-guardian` | 2ª | APROVADO | `7_task` | 2, abaixo |
+| 2026-12-23 13:30:02 | `revisor-geral` | 2ª | APROVADO | `7_task` | Recomendações da 1ª rodada fora do documento. `tasks/prd-chat-e-ferramentas-professor/7_task.md`, em "Recomendações sem aplicar", diz "nenhuma". A ordem… |
+| 2026-12-23 13:30:04 | `test-engineer` | 2ª | APROVADO | `7_task` | Caixa montada de novo: o comentário em `CaixaDoAssistente.tsx:70-72` agora diz que ela recebe o texto recusado outra vez, e nenhum caso de `Conversa.test.tsx`… |
+| 2026-12-23 13:30:29 | `privacy-guardian` | 2ª | APROVADO | `7_task` | A troca de nome da eliminação não normaliza o nome. `padraoDoNome` (`packages/core/src/titular/troca-de-nome.ts:99`) usa o nome como está no cadastro, e não… |
+| 2026-12-23 13:30:35 | `llm-integrator` | 2ª | APROVADO | `7_task` | As três da 1ª rodada continuam no código. Estão em `tasks/prd-chat-e-ferramentas-professor/achados/7_task.md`: |
+| 2026-12-23 13:30:35 | `conformidade-reviewer` | 2ª | APROVADO | `7_task` | duas, repetidas da 1ª rodada, abaixo |
+| 2026-12-23 13:31:07 | `frontend-reviewer` | 2ª | APROVADO | `7_task` | Conversa a 360 px acima de 600 caracteres (já apontada na rodada 1): em `.processo/ordens/fotos-7/conversa-601--celular.png`, a barra presa toma quase a tela.… |

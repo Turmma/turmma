@@ -11,9 +11,10 @@ import type * as Sessao from '../../../api/sessao'
 import { MEDIA_MD } from '../../../components/ui/media-query'
 import { caminhoDaConversaDoProfessor, caminhoDoArtefatoDoProfessor, PROFESSOR_ROUTES } from '../../../paths'
 import { TEXTO_DA_SUSPENSAO } from '../comum/avisos'
+import type { PedidoDeFerramenta } from '../ferramentas/ferramentas'
 import Home from '../inicio/Home'
 import Conversa from './Conversa'
-import { ESCOLHAS_DAS_PROPOSTAS, CONVERSA_APAGADA, TEXTO_PARA_O_INICIO, cartaoDaConversa, cicloDaConversa, geracaoDaFerramenta, openCartaoNaConversa, CONTEXTO_ESCOLHIDO, CONVERSA_NASCIDA, CONVERSA_NOVA, FOCAR_A_CAIXA, type PedidoDaConversa } from './memoria-do-professor'
+import { ESCOLHAS_DAS_PROPOSTAS, CONVERSA_APAGADA, TEXTO_PARA_O_INICIO, cartaoDaConversa, cicloDaConversa, geracaoDaFerramenta, openCartaoNaConversa, CONTEXTO_ESCOLHIDO, CONVERSA_NASCIDA, CONVERSA_NOVA, FOCAR_A_CAIXA, recusadoJaDevolvido, type PedidoDaConversa } from './memoria-do-professor'
 
 /**
  * A conversa com o Assistente (telas do professor, 4.0; RF8, RF9 e RF22; chat-e-ferramentas-professor, 5.0): o endereço de cada uma, os estados, a pergunta da D18 com as duas
@@ -95,7 +96,7 @@ interface Quem {
   /** O `PATCH` e o `DELETE` de uma conversa. Sem ele, gravam. */
   readonly gerir?: (metodo: string) => FakeResponse | Promise<FakeResponse>
   /** O `202` ou a recusa do gerar da atividade. */
-  readonly gerar?: FakeResponse
+  readonly gerar?: FakeResponse | (() => Promise<FakeResponse>)
   /** Como a execução termina. Sem ela, fica no ar, sem terminar. */
   readonly execucao?: FakeResponse | (() => FakeResponse)
 }
@@ -191,6 +192,7 @@ beforeEach(() => {
   for (const chave of CONVERSAS) {
     cartaoDaConversa(chave).guardar(undefined)
     cicloDaConversa(chave).guardar(undefined)
+    recusadoJaDevolvido(chave).guardar(undefined)
   }
   CONTEXTO_ESCOLHIDO.guardar(undefined)
   ESCOLHAS_DAS_PROPOSTAS.guardar(undefined)
@@ -1595,15 +1597,123 @@ describe('apagar a conversa (10.0)', () => {
     expect(screen.queryByText('Conversa apagada.')).toBeNull()
   })
 
-  it('o último pedido e o cartão da apagada saem da memória da aba', async () => {
+  const GERACAO: CicloDeExecucao<PedidoDeFerramenta> = { etapa: 'falhou', pedido: { ferramenta: 'atividade_objetiva', parametros: { turmaId: TURMA_A.id, disciplinaId: QUIMICA.id, tema: 'Estequiometria', quantidade: 10 } }, chaveEnvio: id(991), erro: 'ERRO_INTERNO' }
+  const guardarDaApagada = () => {
     cicloDaConversa(C).guardar({ etapa: 'falhou', pedido: { texto: 'pedido da apagada', turmaId: TURMA_A.id, disciplinaId: QUIMICA.id }, chaveEnvio: id(990), erro: 'SEM_MATERIAL_DA_SERIE' })
     openCartaoNaConversa(C, CARTAO_DE_ATIVIDADE)
-    const { usuario } = await abrirConversa()
+    recusadoJaDevolvido(C).guardar(id(990))
+    for (const ferramenta of FERRAMENTAS) geracaoDaFerramenta(ferramenta, C).guardar(GERACAO)
+  }
+  const semNadaDaApagada = () => {
+    expect(cicloDaConversa(C).read()).toBeUndefined()
+    expect(cartaoDaConversa(C).read()).toBeUndefined()
+    expect(recusadoJaDevolvido(C).read()).toBeUndefined()
+    for (const ferramenta of FERRAMENTAS) expect(geracaoDaFerramenta(ferramenta, C).read(), ferramenta).toBeUndefined()
+  }
+
+  it('o último pedido, o cartão e as gerações da apagada saem da memória da aba, sem a conversa ser lida de novo', async () => {
+    guardarDaApagada()
+    geracaoDaFerramenta('atividade_objetiva', B).guardar(GERACAO)
+    const { usuario, rede } = await abrirConversa()
     await usuario.click(botao('Apagar'))
     await usuario.click(confirmar())
     await screen.findByText('Conversa apagada.')
+    await esperar()
+    semNadaDaApagada()
+    expect(geracaoDaFerramenta('atividade_objetiva', B).read()).toBe(GERACAO)
+    expect(leiturasDe(rede, C)).toBe(1)
+  })
+
+  it('a resposta do apagar que chega com ela já em outra conversa tira a apagada da memória e do cache assim mesmo', async () => {
+    guardarDaApagada()
+    const preso = respostasPresas()
+    let apagada = false
+    // Depois de apagada, a leitura dela fica no ar: o que a tela mostrar ao voltar só pode ter vindo do cache.
+    const { usuario, rede, ir } = await abrirConversa({ gerir: preso.resposta, conversa: (conversaId) => (apagada && conversaId === C ? new Promise<FakeResponse>(() => undefined) : conversaCom([dela(1, 'PERGUNTA ANTIGA')], conversaId)) })
+    await usuario.click(botao('Apagar'))
+    await usuario.click(confirmar())
+    ir(caminhoDaConversaDoProfessor(B))
+    apagada = true
+    await act(async () => preso.liberar[0]?.({ status: 204 }))
+    await esperar()
+    semNadaDaApagada()
+    ir(caminhoDaConversaDoProfessor(C))
+    await waitFor(() => expect(leiturasDe(rede, C)).toBe(2))
+    expect(screen.queryByText('PERGUNTA ANTIGA')).toBeNull()
+    expect(screen.getByText('Carregando a conversa…')).toBeTruthy()
+  })
+
+  it('o 202 que chega depois de apagar não devolve o pedido à memória, e o do Início ainda no ar vai para a conversa que nasceu', async () => {
+    const preso = respostasPresas()
+    const rede = fakeNetwork()
+    instalar(rede, { mensagens: preso.resposta })
+    const { ir } = montar(PROFESSOR_ROUTES.novaConversa)
+    const usuario = userEvent.setup()
+    await escrever('pergunta de uma conversa nova')
+    ir(caminhoDaConversaDoProfessor(C))
+    await screen.findByRole('heading', { level: 1, name: TITULO })
+    await escrever('pergunta ainda no ar')
+    await usuario.click(botao('Apagar'))
+    await usuario.click(confirmar())
+    await screen.findByText('Conversa apagada.')
+    await act(async () => preso.liberar[1]?.(aceito(C)))
+    await act(async () => preso.liberar[0]?.(aceito(A, 952)))
+    await esperar()
     expect(cicloDaConversa(C).read()).toBeUndefined()
-    expect(cartaoDaConversa(C).read()).toBeUndefined()
+    expect(cicloDaConversa(A).read()).toMatchObject({ etapa: 'esperando', execucaoId: id(952) })
+  })
+
+  it('o 202 da geração do cartão que chega depois de apagar não devolve o tema à memória', async () => {
+    const preso = respostasPresas()
+    openCartaoNaConversa(C, CARTAO_DE_ATIVIDADE)
+    const { usuario } = await abrirConversa({ gerar: preso.resposta })
+    await usuario.click(await screen.findByRole('button', { name: 'Gerar atividade' }))
+    expect(geracaoDe(C).read()).toMatchObject({ etapa: 'enviando' })
+    await usuario.click(botao('Apagar'))
+    await usuario.click(confirmar())
+    await screen.findByText('Conversa apagada.')
+    await act(async () => preso.liberar[0]?.({ status: 202, corpo: { execucaoId: id(951) } }))
+    await esperar()
+    expect(geracaoDe(C).read()).toBeUndefined()
+  })
+
+  it('sair da conversa e voltar a ela com o apagar no ar, sem nada guardado na aba: a resposta a tira da tela, com uma leitura só', async () => {
+    const preso = respostasPresas()
+    let apagada = false
+    const { usuario, rede, ir } = await abrirConversa({ gerir: preso.resposta, conversa: (conversaId) => (apagada && conversaId === C ? NAO_ENCONTRADO : conversaCom([dela(1, 'PERGUNTA ANTIGA')], conversaId)) })
+    await usuario.click(botao('Apagar'))
+    await usuario.click(confirmar())
+    ir(caminhoDaConversaDoProfessor(B))
+    ir(caminhoDaConversaDoProfessor(C))
+    await screen.findByRole('button', { name: 'Apagar' })
+    await esperar()
+    apagada = true
+    expect(leiturasDe(rede, C)).toBe(1)
+    await act(async () => preso.liberar[0]?.({ status: 204 }))
+    await esperar()
+    expect(screen.getByText('Esta conversa não existe mais.')).toBeTruthy()
+    expect(leiturasDe(rede, C)).toBe(2)
+  })
+
+  it('a troca de escola com o apagar no ar: a resposta não mexe na memória da sessão nova', async () => {
+    const preso = respostasPresas()
+    const { usuario, ir } = await abrirConversa({ gerir: preso.resposta })
+    await usuario.click(botao('Apagar'))
+    await usuario.click(confirmar())
+    act(() => trocasDeSessao.forEach((ouvinte) => ouvinte()))
+    ir(PROFESSOR_ROUTES.turmas)
+    const pedido = { etapa: 'falhou', pedido: { texto: 'pedido da sessão nova', turmaId: TURMA_A.id, disciplinaId: QUIMICA.id }, chaveEnvio: id(993), erro: 'SEM_MATERIAL_DA_SERIE' } as const
+    cicloDaConversa(B).guardar(pedido)
+    openCartaoNaConversa(B, CARTAO_DE_ATIVIDADE)
+    geracaoDaFerramenta('atividade_objetiva', B).guardar(GERACAO)
+
+    await act(async () => preso.liberar[0]?.({ status: 204 }))
+    await esperar()
+    expect(cicloDaConversa(B).read()).toBe(pedido)
+    expect(cartaoDaConversa(B).read()).toBe(CARTAO_DE_ATIVIDADE)
+    expect(geracaoDaFerramenta('atividade_objetiva', B).read()).toBe(GERACAO)
+    expect(CONVERSA_APAGADA.read()).toBeUndefined()
+    expect(FOCAR_A_CAIXA.read()).toBeUndefined()
   })
 
   it('no Início, a região do aviso existe vazia antes de o texto entrar', async () => {
@@ -1851,5 +1961,237 @@ describe('a conversa de ano encerrado (10.0)', () => {
       cartaoDaConversa(C).guardar(undefined)
       geracaoDe(C).guardar(undefined)
     }
+  })
+})
+
+describe('o pedido longo que a API recusa (F7; RF7)', () => {
+  // 600 caracteres: a caixa deixa sair, e é o servidor que recusa.
+  const LONGO = `monta uma atividade ${'a'.repeat(580)}`
+  // Outro pedido, também de 600: o texto que volta diz qual das duas recusas o devolveu.
+  const SEGUNDO = `monta um plano de aula ${'b'.repeat(577)}`
+  const FRASE = MENSAGENS_DE_ERRO.MENSAGEM_LONGA_DEMAIS
+  const colar = async (texto: string = LONGO) => {
+    const usuario = userEvent.setup()
+    await usuario.click(await caixa())
+    await usuario.paste(texto)
+    await usuario.click(screen.getByRole('button', { name: 'Enviar' }))
+  }
+
+  it('na conversa: a mesma frase em `role="alert"`, o texto volta à caixa e o pedido não fica na conversa como enviado', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { conversa: conversaCom(CONVERSA_COM_PERGUNTA), mensagens: erro(422, 'MENSAGEM_LONGA_DEMAIS') })
+    montar()
+    await screen.findByText(PEDIDO_DELA)
+    await colar()
+    expect((await screen.findByRole('alert')).textContent).toBe(FRASE)
+    expect(((await caixa()) as HTMLTextAreaElement).value).toBe(LONGO)
+    expect(within(conversa()).queryByText(LONGO)).toBeNull()
+  })
+
+  it('saindo do Início: o endereço fica em `/conversa`, com a frase e o texto na caixa', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { mensagens: erro(422, 'MENSAGEM_LONGA_DEMAIS') })
+    const tela = montar(PROFESSOR_ROUTES.novaConversa)
+    await colar()
+    expect((await screen.findByRole('alert')).textContent).toBe(FRASE)
+    expect(tela.history.at(-1)).toBe(PROFESSOR_ROUTES.conversa)
+    expect(((await caixa()) as HTMLTextAreaElement).value).toBe(LONGO)
+    expect(screen.queryByText(LONGO, { selector: 'p, div' })).toBeNull()
+  })
+
+  it('o texto volta uma vez só: apagado por ela, a caixa continua vazia', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { mensagens: erro(422, 'MENSAGEM_LONGA_DEMAIS') })
+    montar()
+    await colar()
+    expect((await screen.findByRole('alert')).textContent).toBe(FRASE)
+    const usuario = userEvent.setup()
+    await usuario.clear(await caixa())
+    expect(((await caixa()) as HTMLTextAreaElement).value).toBe('')
+  })
+
+  it('montada de novo, a caixa não recebe outra vez o texto que já voltou e ela apagou', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { conversa: conversaCom(CONVERSA_COM_PERGUNTA), mensagens: erro(422, 'MENSAGEM_LONGA_DEMAIS') })
+    const tela = montar()
+    await screen.findByText(PEDIDO_DELA)
+    await colar()
+    await screen.findByRole('alert')
+    const usuario = userEvent.setup()
+    await usuario.clear(await caixa())
+    // Duas idas e voltas: a marca vale para toda caixa montada depois, e não só para a primeira.
+    for (const vez of [1, 2]) {
+      await tela.ir(caminhoDaConversaDoProfessor(A))
+      await tela.ir(caminhoDaConversaDoProfessor(C))
+      // A falha continua na memória da aba, e a frase dela na conversa: a caixa é que não recebe o texto de novo.
+      expect((await screen.findByRole('alert')).textContent, `volta ${vez}`).toBe(FRASE)
+      expect(((await caixa()) as HTMLTextAreaElement).value, `volta ${vez}`).toBe('')
+    }
+  })
+
+  it('a recusa que chegou com ela fora da conversa devolve o texto quando a caixa monta, uma vez', async () => {
+    const rede = fakeNetwork()
+    const presas = respostasPresas()
+    instalar(rede, { conversa: conversaCom(CONVERSA_COM_PERGUNTA), mensagens: presas.resposta })
+    const tela = montar()
+    await screen.findByText(PEDIDO_DELA)
+    await colar()
+    await tela.ir(caminhoDaConversaDoProfessor(A))
+    await act(async () => presas.liberar[0]?.(erro(422, 'MENSAGEM_LONGA_DEMAIS')))
+    await tela.ir(caminhoDaConversaDoProfessor(C))
+    await waitFor(async () => expect(((await caixa()) as HTMLTextAreaElement).value).toBe(LONGO))
+    await tela.ir(caminhoDaConversaDoProfessor(A))
+    await tela.ir(caminhoDaConversaDoProfessor(C))
+    expect((await screen.findByRole('alert')).textContent).toBe(FRASE)
+    expect(((await caixa()) as HTMLTextAreaElement).value).toBe('')
+  })
+
+  it('o recusado que não voltou, porque ela já escrevia outro, chega quando a caixa monta vazia', async () => {
+    const rede = fakeNetwork()
+    const presas = respostasPresas()
+    instalar(rede, { conversa: conversaCom(CONVERSA_COM_PERGUNTA), mensagens: presas.resposta })
+    const tela = montar()
+    await screen.findByText(PEDIDO_DELA)
+    await colar()
+    await userEvent.setup().type(await caixa(), 'outro texto')
+    await act(async () => presas.liberar[0]?.(erro(422, 'MENSAGEM_LONGA_DEMAIS')))
+    await tela.ir(caminhoDaConversaDoProfessor(A))
+    await tela.ir(caminhoDaConversaDoProfessor(C))
+    await waitFor(async () => expect(((await caixa()) as HTMLTextAreaElement).value).toBe(LONGO))
+  })
+
+  it('com o pedido no ar não há `role="alert"` nenhum: a falha só é dita quando existe', async () => {
+    const rede = fakeNetwork()
+    const presas = respostasPresas()
+    instalar(rede, { conversa: conversaCom(CONVERSA_COM_PERGUNTA), mensagens: presas.resposta })
+    montar()
+    await screen.findByText(PEDIDO_DELA)
+    await colar()
+    await within(conversa()).findByText(LONGO)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('depois da recusa, passar de 600 deixa a frase num `role="alert"` só, o da caixa, e apagar o excesso não a traz de volta', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { conversa: conversaCom(CONVERSA_COM_PERGUNTA), mensagens: erro(422, 'MENSAGEM_LONGA_DEMAIS') })
+    montar()
+    await screen.findByText(PEDIDO_DELA)
+    await colar()
+    await screen.findByRole('alert')
+    fireEvent.change(await caixa(), { target: { value: `${LONGO}b` } })
+    const alertas = screen.getAllByRole('alert')
+    expect(alertas).toHaveLength(1)
+    expect(alertas[0]?.textContent).toBe(FRASE)
+    expect(barra().contains(alertas[0] as HTMLElement)).toBe(true)
+    // Ela corrigiu o tamanho: a recusa do texto anterior não volta a ser anunciada.
+    fireEvent.change(await caixa(), { target: { value: LONGO } })
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('a recusa que chega com a caixa já acima de 600 não repete a frase', async () => {
+    const rede = fakeNetwork()
+    const presas = respostasPresas()
+    instalar(rede, { conversa: conversaCom(CONVERSA_COM_PERGUNTA), mensagens: presas.resposta })
+    montar()
+    await screen.findByText(PEDIDO_DELA)
+    await colar()
+    fireEvent.change(await caixa(), { target: { value: `${LONGO}b` } })
+    await act(async () => presas.liberar[0]?.(erro(422, 'MENSAGEM_LONGA_DEMAIS')))
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(barra().contains(screen.getByRole('alert'))).toBe(true)
+    expect(((await caixa()) as HTMLTextAreaElement).value).toBe(`${LONGO}b`)
+  })
+
+  it('a recusa seguinte, de um pedido novo, devolve o texto dele e volta a ser dita na conversa', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { conversa: conversaCom(CONVERSA_COM_PERGUNTA), mensagens: erro(422, 'MENSAGEM_LONGA_DEMAIS') })
+    montar()
+    await screen.findByText(PEDIDO_DELA)
+    await colar()
+    await screen.findByRole('alert')
+    fireEvent.change(await caixa(), { target: { value: `${LONGO}b` } })
+    fireEvent.change(await caixa(), { target: { value: SEGUNDO } })
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Enviar' }))
+    const alerta = await screen.findByRole('alert')
+    expect(alerta.textContent).toBe(FRASE)
+    expect(barra().contains(alerta)).toBe(false)
+    expect(((await caixa()) as HTMLTextAreaElement).value).toBe(SEGUNDO)
+  })
+
+  it('depois de sair e voltar, a recusa de um pedido novo devolve o texto dele', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { conversa: conversaCom(CONVERSA_COM_PERGUNTA), mensagens: erro(422, 'MENSAGEM_LONGA_DEMAIS') })
+    const tela = montar()
+    await screen.findByText(PEDIDO_DELA)
+    await colar()
+    await screen.findByRole('alert')
+    await tela.ir(caminhoDaConversaDoProfessor(A))
+    await tela.ir(caminhoDaConversaDoProfessor(C))
+    await screen.findByRole('alert')
+    expect(((await caixa()) as HTMLTextAreaElement).value).toBe('')
+    await colar(SEGUNDO)
+    await waitFor(async () => expect(((await caixa()) as HTMLTextAreaElement).value).toBe(SEGUNDO))
+  })
+
+  it('a mesma conta que troca de escola depois da recusa abre o Início da outra com a caixa vazia, sem o pedido nem a marca', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { mensagens: erro(422, 'MENSAGEM_LONGA_DEMAIS') })
+    const tela = montar(PROFESSOR_ROUTES.novaConversa)
+    await colar()
+    await screen.findByRole('alert')
+    expect(cicloDaConversa(CONVERSA_NOVA).read()?.pedido.texto).toBe(LONGO)
+    expect(recusadoJaDevolvido(CONVERSA_NOVA).read()).toBeDefined()
+    act(() => trocasDeSessao.forEach((ouvinte) => ouvinte()))
+    await tela.ir(PROFESSOR_ROUTES.novaConversa)
+    expect(((await caixa()) as HTMLTextAreaElement).value).toBe('')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(cicloDaConversa(CONVERSA_NOVA).read()).toBeUndefined()
+    expect(recusadoJaDevolvido(CONVERSA_NOVA).read()).toBeUndefined()
+  })
+
+  it('outra falha não devolve o texto à caixa, e o pedido continua na conversa', async () => {
+    const rede = fakeNetwork()
+    instalar(rede, { conversa: conversaCom(CONVERSA_COM_PERGUNTA), mensagens: erro(503, 'IA_INDISPONIVEL') })
+    montar()
+    await screen.findByText(PEDIDO_DELA)
+    await colar()
+    expect((await screen.findByRole('alert')).textContent).not.toBe(FRASE)
+    expect(((await caixa()) as HTMLTextAreaElement).value).toBe('')
+    expect(within(conversa()).getByText(LONGO)).toBeTruthy()
+  })
+
+  it('o que ela escreveu enquanto o pedido estava no ar não é trocado pelo recusado', async () => {
+    const rede = fakeNetwork()
+    const presas = respostasPresas()
+    instalar(rede, { mensagens: presas.resposta })
+    montar()
+    await colar()
+    const usuario = userEvent.setup()
+    await usuario.type(await caixa(), 'outro texto')
+    await act(async () => presas.liberar[0]?.(erro(422, 'MENSAGEM_LONGA_DEMAIS')))
+    expect((await screen.findByRole('alert')).textContent).toBe(FRASE)
+    expect(((await caixa()) as HTMLTextAreaElement).value).toBe('outro texto')
+  })
+})
+
+describe('o pedido com o acento escrito à parte (F7; RF7)', () => {
+  const ESCRITO = 'monta uma atividade de equação química'.normalize('NFD')
+  const GRAVADO = ESCRITO.normalize('NFC')
+  // As falas com o pedido, em qualquer das duas formas: o indicador de quem está preparando também é uma fala.
+  const falasDela = () => [...conversa().querySelectorAll('article')].map((fala) => fala.textContent.replace(/^Você: /u, '')).filter((texto) => texto.normalize('NFC') === GRAVADO)
+
+  it.each([
+    ['com a execução no ar', undefined],
+    ['com a execução que falhou', { status: 200, corpo: { id: id(950), tarefa: 'propor_ferramenta', estado: 'falhou', resultado: null, erro: 'IA_INDISPONIVEL' } }],
+  ] as const)('%s, a conversa lida em NFC mostra o pedido uma vez só', async (_quando, execucao) => {
+    const rede = fakeNetwork()
+    instalar(rede, { mensagens: aceito(B), conversa: (conversaId) => conversaCom([dela(1, GRAVADO)], conversaId), ...(execucao === undefined ? {} : { execucao }) })
+    montar(PROFESSOR_ROUTES.novaConversa)
+    const usuario = userEvent.setup()
+    await usuario.click(await caixa())
+    await usuario.paste(ESCRITO)
+    await usuario.click(screen.getByRole('button', { name: 'Enviar' }))
+    if (execucao !== undefined) await screen.findByRole('button', { name: 'Tentar de novo' })
+    await waitFor(() => expect(falasDela()).toEqual([GRAVADO]))
   })
 })

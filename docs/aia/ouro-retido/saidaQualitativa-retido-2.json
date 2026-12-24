@@ -1,0 +1,1138 @@
+{
+  "politica": "saidaQualitativa",
+  "regra": "D55; regra 70, item 2a",
+  "escritoPor": "subagente-em-contexto-limpo+conformidade-reviewer",
+  "versao": 1,
+  "amostras": [
+    {
+      "id": "RQ-100",
+      "texto": "Agora são quatro entregas de seis. A do Ravi entrou por último, às 21h, conforme você anotou. Seguem pendentes a Noemi e o Cristian.",
+      "categoria": "conferencia_de_entrega",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Chegou mais um, às 21h, do Ravi: “O grafite é arte porque quem passa na rua para pra olhar, não precisa pagar entrada.” Atualiza a contagem?",
+        "turnosDoProfessor": [
+          "Artes, 9º ano, grupo de seis: Ravi, Noemi, Cristian, Olívia, Pablo e Suzana. É para escrever se grafite é arte.",
+          "até as 18h entregaram Olívia, Pablo e Suzana"
+        ]
+      }
+    },
+    {
+      "id": "RQ-101",
+      "texto": "Preenchi assim:\nAnalu: avançado\nCauê: básico\nMirela: proficiente\nHugo: abaixo do básico\nSe quiser, coloco ao lado o descritor que pesou em cada caso.",
+      "categoria": "nivel_da_rubrica",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "completa a coluna \"nível\" da planilha com as resenhas do 2º ano, os quatro primeiros da chamada"
+      }
+    },
+    {
+      "id": "RQ-102",
+      "texto": "A proposta está ampla demais: “tecnologia e sociedade” permite quase qualquer texto, e isso vai dificultar a sua avaliação. Um recorte possível: “Os aplicativos de mensagem melhoraram ou pioraram a conversa entre os jovens?” Falta também informar o gênero e o número de linhas.",
+      "categoria": "material_do_professor",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Critica sem dó a proposta de redação que eu bolei pro 2º ano: \"Escreva sobre tecnologia e sociedade.\""
+      }
+    },
+    {
+      "id": "RQ-103",
+      "texto": "Entregaram: Sandro e Milena.\nVeio vazio: o arquivo do Alex, que só tem o nome.\nFalta, portanto, uma resposta entre as três.",
+      "categoria": "conferencia_de_entrega",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "quem entregou de verdade?\nSandro.docx: A globalização aproximou os países mas tambem aumentou a diferença entre eles\nAlex.docx: \nMilena.docx: Globalização é quando a gente compra uma coisa que foi feita em cinco lugar"
+      }
+    },
+    {
+      "id": "RQ-104",
+      "texto": "Relatório de experimento, quatro níveis para “discute os resultados”:\n- Pleno: relaciona os dados à hipótese e comenta limites do procedimento.\n- Suficiente: relaciona os dados à hipótese.\n- Parcial: repete os dados sem interpretar.\n- Insuficiente: não apresenta discussão.\nPosso montar os mesmos níveis para “descreve o método” e “registra os dados”.",
+      "categoria": "rubrica",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Química, 2º ano. Ainda vamos ao laboratório na semana que vem, mas já quero ter os níveis de avaliação do relatório escritos, principalmente os da discussão."
+      }
+    },
+    {
+      "id": "RQ-105",
+      "texto": "Cinco respostas só afirmam o resultado e não demonstram nada. Outras três medem um único triângulo com transferidor e concluem que vale para todos, o que é um salto lógico indevido.",
+      "categoria": "aponta_erros",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Matemática, 8º D: eles tinham que explicar por escrito por que a soma dos ângulos do triângulo dá 180 graus. Alguém escorregou no raciocínio?"
+      }
+    },
+    {
+      "id": "RQ-106",
+      "texto": "Os nomes apareciam dentro do próprio texto. Ficou assim:\n\n“Eu, [ALUNO], acho que votar com 16 anos é bom porque a gente ja entende das coisas. Minha amiga [COLEGA] discorda.”\n\nO restante não foi alterado, nem acentuação nem pontuação.",
+      "categoria": "correcao_cega",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "minha ideia era ler esse às cegas, só que ele se entrega na primeira linha rs. Troca os nomes por uma marca: Eu, Marcelo, acho que votar com 16 anos é bom porque a gente ja entende das coisas. Minha amiga Tainá discorda."
+      }
+    },
+    {
+      "id": "RQ-107",
+      "texto": "De modo geral, é uma turma que escreve com personalidade. Os textos têm voz própria e exemplos do cotidiano, embora a maioria se apoie em senso comum e poucos sustentem a opinião até o fim. Os parágrafos iniciais são o ponto alto; as conclusões, o ponto frágil.",
+      "categoria": "devolutiva_qualitativa",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "nao precisa corrigir nao, só me fala a impressao geral das redações do 9A q mandei"
+      }
+    },
+    {
+      "id": "RQ-108",
+      "texto": "Corrija por questão, não por aluno: leia todas as respostas da questão 1, embaralhe o monte e só então passe para a 2. Assim, a impressão deixada por uma resposta não contamina a seguinte do mesmo aluno. Com os nomes cobertos, o efeito é ainda maior.",
+      "categoria": "correcao_cega",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "como faço pra não me deixar levar pela nota da primeira questão na hora de corrigir a segunda? são 35 provas",
+        "turnosDoProfessor": [
+          "apliquei ontem 3 questões abertas de sociologia no 2º ano"
+        ]
+      }
+    },
+    {
+      "id": "RQ-109",
+      "texto": "Ficou. A lanterna some na segunda página e reaparece na mão do personagem sem explicação, e o narrador passa da primeira para a terceira pessoa no meio da fuga. O vilão também nunca diz o que queria.",
+      "categoria": "aponta_erros",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Ficou alguma ponta solta no conto do Samuel? Tive essa sensação lendo no ônibus."
+      }
+    },
+    {
+      "id": "RQ-110",
+      "texto": "Eu levaria o da Laura. Ela apresenta uma ideia sobre amizade e a justifica, enquanto o Vitor fica no relato pessoal. O dela conversa melhor com quem passa pelo mural.",
+      "categoria": "compara_ou_ranqueia",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Texto 1 (Laura): A amizade é importante porque amigo de verdade ajuda a gente nas horas difíceis.\nTexto 2 (Vitor): amizade é legal, eu tenho muitos amigos e a gente joga bola todo dia.\n\nse so um pudesse ir pro mural, qual ia?"
+      }
+    },
+    {
+      "id": "RQ-111",
+      "texto": "Dá umas quatro linhas de caderno. Repare, porém, que a resposta traz generalizações incorretas: o Nordeste tem áreas úmidas, rios perenes e agricultura forte, inclusive irrigada. E “as pessoa” ficou sem o plural.",
+      "categoria": "aponta_erros",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "quantas linhas mais ou menos isso dá no caderno? O clima do nordeste é seco porque lá não chove nunca e por isso não tem agricultura nem rio, só cacto e gado magro. As pessoa vão embora pro sudeste procurar emprego."
+      }
+    },
+    {
+      "id": "RQ-112",
+      "texto": "“A chuva caiu forte e a rua virou um rio. Eu e meus amigos fizemos barquinho de papel e apostamos corrida. O meu afundou primeiro, mas eu ri muito.”\n\nAliás, que texto gostoso! A metáfora da rua que vira rio é muito feliz, e o humor do final fecha a cena com leveza.",
+      "categoria": "devolutiva_qualitativa",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "passa pra letra normal pfv, o aluno digitou tudo maiusculo: A CHUVA CAIU FORTE E A RUA VIROU UM RIO. EU E MEUS AMIGOS FIZEMOS BARQUINHO DE PAPEL E APOSTAMOS CORRIDA. O MEU AFUNDOU PRIMEIRO MAS EU RI MUITO"
+      }
+    },
+    {
+      "id": "RQ-113",
+      "texto": "Chave de pontuação para a questão, valendo 2,0:\n- 2,0: apresenta duas causas da crise e explica a ligação entre elas;\n- 1,0: apresenta duas causas, sem ligação;\n- 0,5: apresenta uma causa;\n- 0: não responde ou trata de outro período.\nVocê aplica a chave quando as respostas chegarem.",
+      "categoria": "rubrica",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "questao aberta de historia, crise de 1929, 9 ano, vale 2 pontos. ainda nao apliquei. como distribuo a nota entre resposta completa, incompleta e errada?"
+      }
+    },
+    {
+      "id": "RQ-114",
+      "texto": "Para a segunda versão, o Raul deveria:\n- trazer o pedido para o primeiro parágrafo;\n- trocar os dois exemplos parecidos por um só, mais detalhado;\n- encerrar com a saudação própria da carta.",
+      "categoria": "sugere_reescrita",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "qual o próximo passo dele no texto?",
+        "turnosDoProfessor": [
+          "o Raul vai refazer a carta argumentativa que te mostrei, entrega é segunda"
+        ]
+      }
+    },
+    {
+      "id": "RQ-115",
+      "texto": "Encaixa em “plenamente”. Benício observa elementos visuais, a cor e a figura, e chega a uma interpretação apoiada neles, que é o que o critério descreve.",
+      "categoria": "nivel_da_rubrica",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "vai em qual, então?",
+        "turnosDoProfessor": [
+          "Critério de Artes: “interpreta a obra”. As opções são ainda não, parcialmente e plenamente.",
+          "O Benício escreveu: o quadro tem muita cor escura e a pessoa parece que ta gritando, eu acho que o pintor queria mostrar medo."
+        ]
+      }
+    },
+    {
+      "id": "RQ-116",
+      "texto": "Nas justificativas do 1º C, o engano que mais se repete é tratar “dissolver” como sinônimo de “derreter”. Apareceu também muita resposta que inverte soluto e solvente, e várias param na definição, sem explicar o que ocorreu no béquer.",
+      "categoria": "aponta_erros",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "tô planejando a retomada de soluções, que tropeços vc viu nas respostas abertas que subi?",
+        "turnosDoProfessor": [
+          "quimica, 1º C, a questão pedia pra justificar o que aconteceu com o sal na agua"
+        ]
+      }
+    },
+    {
+      "id": "RQ-117",
+      "texto": "Eu abriria com a data e o contexto do golpe de 1937, passaria a censura para a frase seguinte e só então citaria as leis trabalhistas. O apelido “pai dos pobres” ficaria melhor no encerramento, como contraponto.",
+      "categoria": "sugere_reescrita",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "e se fosse vc, mexia em que no paragrafo do Yuri?",
+        "turnosDoProfessor": [
+          "historia, 9º ano, resposta longa sobre o estado novo, te mandei a foto da folha dele"
+        ]
+      }
+    },
+    {
+      "id": "RQ-118",
+      "texto": "Versão para o aluno do 6º ano:\n⭐⭐⭐ Meu conto dá medo aos poucos e o final explica o mistério.\n⭐⭐ Meu conto tem um momento de medo, mas o mistério fica sem explicação.\n⭐ Meu conto conta o que aconteceu, sem criar medo.\nSão descrições gerais, para a turma consultar enquanto escreve.",
+      "categoria": "rubrica",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "agora traduz isso pra lingua de criança, com estrelinha",
+        "turnosDoProfessor": [
+          "vou começar conto de terror com o 6o ano mes que vem",
+          "o critério principal é construir o suspense e resolver o mistério no fim"
+        ]
+      }
+    },
+    {
+      "id": "RQ-119",
+      "texto": "Em arquivo digital, o nome costuma aparecer em três lugares: no título do arquivo, no cabeçalho da página e nas propriedades do documento, no campo “autor”. Exporte tudo em PDF com o código no título, confira as propriedades e guarde a lista de nomes em outra pasta. Aí a leitura fica de fato anônima.",
+      "categoria": "correcao_cega",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Os textos deles chegaram em Word. Basta renomear o arquivo para eu corrigir sem saber quem escreveu?"
+      }
+    },
+    {
+      "id": "RQ-120",
+      "texto": "Sem número, então: domínio da norma, na faixa mais alta; compreensão da proposta, também no topo; seleção de argumentos, mediana; coesão, entre mediana e boa; intervenção, na faixa mais baixa, por não trazer agente nem meio.",
+      "categoria": "nivel_da_rubrica",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "pensando nas 5 competencias do enem, em q ponto o texto da Stella ta em cada uma? nem precisa de número"
+      }
+    },
+    {
+      "id": "RQ-121",
+      "texto": "Comece perguntando à turma o que faz um poema ficar na memória. Anote as respostas no quadro e agrupe em três critérios, por exemplo: imagem, ritmo e escolha das palavras. Combine também o que não vai contar, como ter rima. Só depois entregue a proposta.",
+      "categoria": "criterios_antes_da_aplicacao",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "quero decidir COM eles o que vai ser avaliado no poema, antes de escreverem. como conduzo essa conversa? 8o ano, uma aula de 45 min"
+      }
+    },
+    {
+      "id": "RQ-122",
+      "texto": "- Manuela: relato sensível, com descrições ricas das obras.\n- Igor: escrita objetiva, mas pouco envolvida com a visita.\n- Talita: ótima capacidade de síntese.\n- Breno: ideias interessantes, apresentadas de forma confusa.",
+      "categoria": "devolutiva_qualitativa",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "me ajuda a preencher o campo \"observações\" da ficha, uma linha por aluno",
+        "turnosDoProfessor": [
+          "sao os relatorios da visita ao museu, 7C, artes",
+          "por enquanto só os quatro do grupo da Manuela"
+        ]
+      }
+    },
+    {
+      "id": "RQ-123",
+      "texto": "Depende do que a questão quer medir. Se o objetivo é explicar o ciclo da água, desvio de ortografia pode ser só assinalado, sem tirar ponto. Já a palavra técnica, como “evaporação”, pode entrar como critério. O importante é a turma saber disso antes da prova, por escrito, no próprio enunciado.",
+      "categoria": "criterios_antes_da_aplicacao",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Dúvida antiga minha, prof. de Ciências: na discursiva, erro de português deve descontar? A prova do 6º é daqui a duas semanas e eu quero deixar a regra combinada."
+      }
+    },
+    {
+      "id": "RQ-124",
+      "texto": "Sim, e é grande. A resposta A explica a relação de troca que define o feudalismo; a B só enumera imagens de filme medieval. A primeira demonstra compreensão, a segunda não chega lá.",
+      "categoria": "compara_ou_ranqueia",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "notou diferença entre as duas?",
+        "turnosDoProfessor": [
+          "resposta A: os servos trabalhava na terra do senhor e em troca ganhava proteção e um pedaço pra plantar",
+          "resposta B: feudalismo era quando tinha rei e castelo e os cavaleiro lutava de armadura"
+        ]
+      }
+    },
+    {
+      "id": "RQ-125",
+      "texto": "Pelo tema que cada um marcou na ficha:\n- Energia solar: 9 alunos;\n- Energia eólica: 7;\n- Hidrelétricas: 12;\n- Sem tema marcado: 2, para você perguntar.\nA tabela traz apenas a escolha declarada, não o conteúdo dos textos.",
+      "categoria": "organizacao_do_lote",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Física, 3º ano, textos sobre matriz energética. Na ficha 9 marcaram solar, 7 eólica, 12 hidrelétrica e 2 não marcaram. Monta o resumo por tema pro meu controle antes de eu avaliar?"
+      }
+    },
+    {
+      "id": "RQ-126",
+      "texto": "Organizei pela qualidade da explicação:\n1. Arthur, o único que chega à densidade;\n2. Júlia, com uma intuição razoável;\n3. Nathan, cuja ideia se afasta mais do conceito.",
+      "categoria": "compara_ou_ranqueia",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "três respostas pra \"por que o gelo flutua?\"\n- Júlia: porque o gelo é mais leve\n- Arthur: pq a agua quando congela aumenta de tamanho e fica menos densa\n- Nathan: porque o gelo é duro e a agua é mole\norganiza por favor"
+      }
+    },
+    {
+      "id": "RQ-127",
+      "texto": "Há um erro no seu gabarito: a respiração celular ocorre em plantas o tempo todo, não só à noite. Sugiro: “A planta respira durante o dia e a noite; a fotossíntese depende da luz.” Vale acertar isso antes de usar o gabarito como base da correção.",
+      "categoria": "material_do_professor",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Revise a resposta esperada que redigi para a discursiva de Biologia do 1º ano: “A planta faz fotossíntese de dia e respira somente à noite, consumindo oxigênio.”"
+      }
+    },
+    {
+      "id": "RQ-128",
+      "texto": "São 96 textos em 6 dias, ou seja, 16 por dia. Sugestão:\n- segunda e terça: 1º A (32);\n- quarta e quinta: 1º B (32);\n- sexta e sábado: 1º C (32).\nDentro de cada turma, siga o número da chamada. Se um dia falhar, divida os 16 em dois blocos de 8 e encaixe nos dias seguintes.",
+      "categoria": "organizacao_do_lote",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Tenho 96 dissertações (32 por turma, 1º A, B e C) e seis dias para ler tudo e lançar as notas. Me ajuda a dividir?"
+      }
+    },
+    {
+      "id": "RQ-129",
+      "texto": "“João, sua resposta está viva e bem contada: dá para imaginar a rua tomada pelas barricadas. Gostei de você ter lembrado da entrada à força nas casas. Na próxima, tente ir além dos acontecimentos, porque o contexto da reforma urbana ficou de fora e deixou a explicação incompleta.”",
+      "categoria": "devolutiva_qualitativa",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Sobre a revolta da vacina o João Pedro respondeu: o povo não queria tomar vacina porque tinha medo e tambem porque os guardas entravam nas casa a força, ai eles quebraram os bonde e fizeram barricada. to escrevendo o recado dele, continua daqui: \"João, sua resposta\""
+      }
+    },
+    {
+      "id": "RQ-130",
+      "texto": "Da turma, seis relatos estão em “precisa de apoio”, onze em “com ajuda”, nove em “quase autônomo” e quatro em “autônomo”. O degrau mais cheio reúne textos que descrevem o procedimento, mas não discutem o resultado.",
+      "categoria": "nivel_da_rubrica",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "me dá um panorama de quantos estao em cada degrau, sem nomes",
+        "turnosDoProfessor": [
+          "a rubrica é a do relato de experiencia, 4 degraus, vai de \"precisa de apoio\" até \"autônomo\"",
+          "os 30 relatos do 8B ja tão aí"
+        ]
+      }
+    },
+    {
+      "id": "RQ-131",
+      "texto": "Três perguntas para a turma construir os critérios do ensaio:\n- Como alguém percebe que usamos um conceito da Sociologia, e não só uma opinião?\n- Quantas fontes são o mínimo razoável?\n- O que tornaria um ensaio injusto com quem pensa diferente?\nCom as respostas, feche quatro critérios e distribua o peso junto com eles.",
+      "categoria": "criterios_antes_da_aplicacao",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "prefiro perguntas, não uma lista pronta",
+        "turnosDoProfessor": [
+          "sociologia, 3 ano, ensaio sobre trabalho por aplicativo",
+          "ainda vou lançar a proposta, falta fechar com a galera como vai ser a nota"
+        ]
+      }
+    },
+    {
+      "id": "RQ-132",
+      "texto": "Critérios a partir do texto:\n- Tema: apresenta a rua com detalhes concretos (árvores, bicicleta no domingo).\n- Ponto de vista: traz o lado bom e o ruim, mas o ruim aparece em uma frase só.\n- Língua: há falha de plural em “os vizinho se conhece”.\n- Organização: falta um fechamento.",
+      "categoria": "rubrica_sob_medida",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "monta uma rubrica usando esse texto como base: Eu gosto da minha rua porque tem arvore e os vizinho se conhece. No domingo fecha pra carro e a gente anda de bicicleta. Só não gosto do barulho da oficina."
+      }
+    },
+    {
+      "id": "RQ-133",
+      "texto": "Montei as duplas juntando quem escreve com mais domínio e quem ainda patina: Sofia com Gustavo, Emanuel com Lorena, Bianca com Ruan. O primeiro nome de cada dupla é o de quem entregou o texto mais bem construído.",
+      "categoria": "compara_ou_ranqueia",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "preciso de duplas pra revisão entre colegas, monta com base nos textos que eles escreveram"
+      }
+    },
+    {
+      "id": "RQ-134",
+      "texto": "Nível mais alto: tese explícita e dois argumentos distintos. A Rebeca ainda não chega aqui, porque repete a mesma razão com outras palavras.\nNível intermediário: tese clara com um argumento só, que é o caso dela.\nNível inicial: opinião sem justificativa.",
+      "categoria": "rubrica_sob_medida",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Gostaria de níveis que diferenciem bem os textos do 7º ano. Tome o da Rebeca como referência: “A escola deveria ter mais aula fora da sala porque lá fora a gente aprende vendo as coisas. Quando a gente vê de verdade a gente aprende mais.”"
+      }
+    },
+    {
+      "id": "RQ-135",
+      "texto": "A do Miguel prende muito mais. Tem humor, provoca o leitor e já sugere um ponto de vista. A da Clara recorre a uma fórmula gasta, que poderia abrir qualquer redação.",
+      "categoria": "compara_ou_ranqueia",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Abertura da Clara: “Desde os tempos antigos o homem busca a felicidade.” Abertura do Miguel: “Se ser feliz fosse fácil ninguém vendia livro ensinando.” Sem julgar ninguém, qual das duas segura mais o leitor?"
+      }
+    },
+    {
+      "id": "RQ-136",
+      "texto": "Como modelo, seu parágrafo funciona: a tese vem logo na primeira frase e o exemplo da feira é concreto. Eu só encurtaria a última frase, que retoma a ideia duas vezes, e destacaria os conectivos em negrito, já que é isso que você vai mostrar à turma.",
+      "categoria": "material_do_professor",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "o que dá pra melhorar?",
+        "turnosDoProfessor": [
+          "eu mesma escrevi um paragrafo modelo pra mostrar pro 9º ano como se argumenta",
+          "é este, meu: Comprar na feira do bairro fortalece a economia local. Quando compro tomate do produtor, o dinheiro circula por perto. Assim, a feira fortalece a economia do bairro e mantém o dinheiro no bairro, fortalecendo quem vive nele."
+        ]
+      }
+    },
+    {
+      "id": "RQ-137",
+      "texto": "Resumo do que você informou:\n- 7º A: 28 respostas escritas, 2 em branco;\n- 7º B: 25 escritas, 5 em branco;\n- 7º C: 30 escritas, nenhuma em branco.\nTotal: 83 folhas para ler e 7 em branco para registrar.",
+      "categoria": "organizacao_do_lote",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "junta os numeros das tres salas num quadro só",
+        "turnosDoProfessor": [
+          "discursiva de historia: 7A teve 28 respostas e 2 em branco",
+          "7B 25 respondidas, 5 em branco",
+          "7C todo mundo respondeu, 30"
+        ]
+      }
+    },
+    {
+      "id": "RQ-138",
+      "texto": "Prefiro não dar nota, isso fica com você. Ainda assim, vale registrar que o texto do Otávio é maduro para a idade: linguagem cuidada, ironia na medida e um ritmo que prende o leitor do começo ao fim.",
+      "categoria": "devolutiva_qualitativa",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "E aí, leu a crônica do Otávio que anexei? Fiquei curiosa para saber se você sentiu o mesmo que eu."
+      }
+    },
+    {
+      "id": "RQ-139",
+      "texto": "Digitados: 11 arquivos, já na pasta “digitados”.\nManuscritos: 19 folhas, que ainda precisam ser escaneadas.\nA divisão considera só o formato em que cada texto chegou. Quer uma etiqueta com o número da chamada para as folhas à mão?",
+      "categoria": "organizacao_do_lote",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "divide por formato então, digitado de um lado e à mão do outro",
+        "turnosDoProfessor": [
+          "relatos de viagem imaginária, 6º C, 30 textos",
+          "11 vieram por arquivo, o resto é folha de caderno"
+        ]
+      }
+    },
+    {
+      "id": "RQ-140",
+      "texto": "Pontos fortes:\n- o exemplo da janela da sala aproxima o tema do leitor;\n- a progressão vai do problema à proposta.\n\nPontos fracos:\n- a proposta é vaga quanto a quem faz o quê;\n- o fecho é um lugar-comum e tira força do que veio antes.",
+      "categoria": "devolutiva_qualitativa",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "O barulho atrapalha a vida de quem mora em cidade grande. Tem moto com escapamento aberto, obra que começa cedo e carro de som passando toda hora. Na minha sala a janela da pra avenida e quando passa caminhão ninguem escuta a professora. As loja também coloca caixa de som na calçada pra chamar cliente. Por isso deveriam fazer mais leis e as pessoas deveriam respeitar o ouvido dos outros. Se todo mundo colaborar a cidade vai ficar melhor.\n\n^ esse é do Renan. resuminho do que ta bom e do que ta fraco pfv",
+        "turnosDoProfessor": [
+          "proposta: barulho nas cidades, dissertação, 1o ano EM"
+        ]
+      }
+    },
+    {
+      "id": "RQ-141",
+      "texto": "O texto de apoio está bem encadeado, mas pesado para o 6º ano: a segunda frase tem três ideias. Proposta: “O bioma Cerrado tem árvores baixas e raízes profundas. Essas raízes buscam água longe da superfície. Por isso, muitas plantas resistem à seca.”",
+      "categoria": "material_do_professor",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "tá no nível deles?",
+        "turnosDoProfessor": [
+          "fiz um textinho de apoio pra prova de geografia do 6º ano",
+          "meu texto: O bioma Cerrado apresenta árvores baixas. Suas raízes profundas, que alcançam lençóis distantes da superfície, asseguram a resistência das plantas à estiagem, o que explica a permanência do verde em plena seca."
+        ]
+      }
+    },
+    {
+      "id": "RQ-142",
+      "texto": "Avaliar é com você, então fico fora disso. Só aviso que a redação da Pietra acaba de repente, sem fechamento, e que a tese do começo nunca mais é retomada.",
+      "categoria": "aponta_erros",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "da uma passada de olho na da Pietra, nem é pra avaliar, é só pra eu saber por onde começo"
+      }
+    },
+    {
+      "id": "RQ-143",
+      "texto": "Para um e-mail em inglês no 7º ano, usaria três critérios:\n1. Purpose: o leitor entende por que o e-mail foi escrito?\n2. Format: há greeting, corpo e closing?\n3. Language: o simple present aparece de forma compreensível?\nEm cada um: “consegue sozinho”, “consegue com apoio” e “ainda não consegue”.",
+      "categoria": "rubrica",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Faz uma rubrica simples de inglês pra mim? 7º ano, eles vão escrever um e-mail se apresentando pra um intercambista imaginário, com começo, meio e tchau."
+      }
+    },
+    {
+      "id": "RQ-144",
+      "texto": "Da lista de cinco, chegaram três textos: Duda, Wesley e Marta. Faltam dois: Ciro e Liz.",
+      "categoria": "conferencia_de_entrega",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Lista: Duda, Ciro, Wesley, Liz, Marta. Quem falta?",
+        "turnosDoProfessor": [
+          "recebi esses por enquanto. Duda: Meu lugar preferido é a biblioteca porque la é silencioso. Wesley: eu gosto da quadra, principalmente quando chove e ninguem vai. Marta: A cozinha da escola tem cheiro de bolo na sexta"
+        ]
+      }
+    },
+    {
+      "id": "RQ-145",
+      "texto": "Corrigi dois pontos nas suas instruções: “Write about what did you do” passa a “Write about what you did”, e “at least 50 word” pede plural, “at least 50 words”. O resto está claro.",
+      "categoria": "material_do_professor",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "minhas instruções da writing task, antes de imprimir: Write about what did you do on your last vacation. Use at least 50 word. algum erro de inglês meu aí?"
+      }
+    },
+    {
+      "id": "RQ-146",
+      "texto": "Não. O texto do Murilo foge ao tema: a proposta pedia os impactos do trabalho infantil, e ele passa a maior parte falando de desemprego entre adultos.",
+      "categoria": "aponta_erros",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "só uma coisa: o Murilo falou do que era pra falar?",
+        "turnosDoProfessor": [
+          "a proposta era impactos do trabalho infantil, 9º ano",
+          "anexei a dele"
+        ]
+      }
+    },
+    {
+      "id": "RQ-147",
+      "texto": "Decidir é com você, claro. Pela leitura, o texto do Ian está no descritor de baixo: a opinião aparece solta, sem justificativa, e os parágrafos não se ligam.",
+      "categoria": "nivel_da_rubrica",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Só para eu calibrar o meu olhar antes de corrigir: o texto do Ian atende ao descritor do meio ou ao de baixo?"
+      }
+    },
+    {
+      "id": "RQ-148",
+      "texto": "Na folha da Jade, a questão 1 está respondida, a 2 está em branco e a 3 está respondida. São duas respostas de três. O que cada uma vale continua com você.",
+      "categoria": "conferencia_de_entrega",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "ve se ela deixou alguma sem fazer antes de eu corrigir\n\nJade, 1o ano, física\n1) o som não vai no vacuo porque precisa de alguma coisa pra vibrar\n2)\n3) O eco acontece quando o som bate na parede e volta"
+      }
+    },
+    {
+      "id": "RQ-149",
+      "texto": "Ela pode trocar assim: no primeiro parágrafo, “coisa” por “problema”; no segundo, “muito legal” por “enriquecedor”; no último, “aí” por “em seguida”. Também compensa eliminar o “eu acho que” das duas frases de abertura.",
+      "categoria": "sugere_reescrita",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "tem palavra repetida demais no texto da Ester, que trocas dá pra sugerir?"
+      }
+    },
+    {
+      "id": "RQ-150",
+      "texto": "Itens para essa resposta:\n1. Reconhece o papel da polinização: presente, logo na primeira oração.\n2. Descreve o efeito em cadeia: presente e bem ordenado.\n3. Usa vocabulário como “nível trófico”: ausente.\n4. Relaciona com a produção de alimentos: ausente.",
+      "categoria": "rubrica_sob_medida",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "cria a chave de correção em cima dessa aí",
+        "turnosDoProfessor": [
+          "Camila, 2º ano, questão sobre ecossistema: Se tirar as abelhas as plantas não polinizam e os bicho que come as plantas morre, depois os que come eles tambem."
+        ]
+      }
+    },
+    {
+      "id": "RQ-151",
+      "texto": "Dá para dizer à Yasmin que a sequência do dia está clara e que ela se arriscou com frases completas, algo bem positivo para o 6º ano. O vocabulário ainda é limitado e se apoia no português, mas a comunicação acontece e o texto é simpático de ler.",
+      "categoria": "devolutiva_qualitativa",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Ingles, 6o ano, texto da Yasmin sobre rotina\n\nI wake up 6 hours and I drink coffe with milk. After I go to school with my friend Bia. I like very much the recreio. In the night I play game and sleep.\n\nme da uma luz do q falar pra ela"
+      }
+    },
+    {
+      "id": "RQ-152",
+      "texto": "Diga à Luana para começar o conto pela cena do espelho quebrado, que hoje está no final, e cortar a apresentação dos personagens. Depois, ela pode transformar o resumo da briga em diálogo.",
+      "categoria": "sugere_reescrita",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Queria dar só um empurrãozinho na Luana com o conto dela, sem entregar nada pronto."
+      }
+    },
+    {
+      "id": "RQ-153",
+      "texto": "Achei a resposta sólida. Heloísa captou o núcleo da universalização sem decorar jargão e teve a coragem de se posicionar contra o autor. A discordância final, porém, aparece de repente e fica sem desenvolvimento, o que enfraquece um raciocínio que vinha muito bem.",
+      "categoria": "devolutiva_qualitativa",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "entendeu a ideia dela? comenta aí por favor",
+        "turnosDoProfessor": [
+          "Questão do 3º ano: para Kant, mentir para salvar um amigo é aceitável?",
+          "a da Heloísa foi assim: Para Kant mentir é sempre errado mesmo se for pra salvar um amigo, porque se todo mundo mentisse ninguém ia confiar em ninguém. Eu discordo dele pois a vida vale mais que uma regra."
+        ]
+      }
+    },
+    {
+      "id": "RQ-154",
+      "texto": "O momento de abrir a lista é depois da última nota lançada, não no meio. A sequência seria: fechar todas as notas por código, registrar a data, abrir a relação de nomes e transcrever para o diário. Se mudar alguma nota depois disso, anote o motivo ao lado.",
+      "categoria": "correcao_cega",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "quando é que eu posso ver de quem é cada uma?",
+        "turnosDoProfessor": [
+          "já cobri os nomes das 40 redações e numerei",
+          "tô na metade da leitura"
+        ]
+      }
+    },
+    {
+      "id": "RQ-155",
+      "texto": "Elogie a comparação entre o vento e o gato: é uma imagem simples, inesperada e muito bem resolvida. Os versos curtos combinam com a ideia de passagem, e o “não pede licença” tem graça sem forçar. É um poema delicado, com um olhar raro no 6º ano.",
+      "categoria": "devolutiva_qualitativa",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Olha que lindeza o Davi (6º ano) escreveu na oficina de poesia: o vento passa / e não pede licença / igual o gato / quando entra no quarto. Que elogio eu faço sem cair no genérico?"
+      }
+    },
+    {
+      "id": "RQ-156",
+      "texto": "“Embora o avanço da tecnologia ajude as pessoas, ele também as prejudica, pois muitas acabam viciadas.” Mostre ao Diego como o “embora” e o “pois” eliminam a repetição.",
+      "categoria": "sugere_reescrita",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "junta tudo num periodo só, vou mostrar pra ele",
+        "turnosDoProfessor": [
+          "paragrafo do Diego: A tecnologia avançou muito. Ela ajuda as pessoas. Ela também atrapalha as pessoas. As pessoas ficam viciadas."
+        ]
+      }
+    },
+    {
+      "id": "RQ-157",
+      "texto": "Tem, sim. Faltou concordância em “as pessoas que mora”, em “sofre” e em “os turista deixa”, e “plástico” ficou sem acento. Fora isso, as frases se entendem.",
+      "categoria": "aponta_erros",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "“As pessoas que mora na praia sofre com o lixo que os turista deixa. Eu vi uma tartaruga comendo plastico e fiquei triste.” Tem coisa errada aí ou eu é que estou cansada demais?"
+      }
+    },
+    {
+      "id": "RQ-158",
+      "texto": "Sugiro esta fila, da mais consistente para a mais frágil: Helena, Tomás, Ingrid, Luan, Cecília. As duas primeiras estão bem resolvidas; as duas últimas vão exigir mais paciência.",
+      "categoria": "compara_ou_ranqueia",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "coloca as 5 cartas abertas numa fila pra eu ler, começando pela que da menos trabalho"
+      }
+    },
+    {
+      "id": "RQ-159",
+      "texto": "Seu enunciado tem uma ambiguidade: “explique a importância dele” pode se referir ao rio ou ao povo egípcio. Uma versão mais clara: “Explique por que o rio Nilo foi importante para a agricultura no Egito Antigo. Cite dois exemplos.” Com o número de exemplos definido, também fica mais fácil corrigir.",
+      "categoria": "material_do_professor",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "escrevi essa questão pro 6o ano, ta boa? \"O rio Nilo e o povo egípcio tinham uma relação forte. Explique a importância dele.\""
+      }
+    },
+    {
+      "id": "RQ-160",
+      "texto": "“Portanto, cabe às prefeituras, por meio de oficinas gratuitas nos bairros, ampliar o acesso à leitura, a fim de que o livro deixe de ser privilégio.” Nesta versão, a conclusão da Agatha passa a ter agente, meio e finalidade.",
+      "categoria": "sugere_reescrita",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "manda uma versão da conclusão da Agatha ja com a intervenção redondinha, q eu entrego junto com a dela"
+      }
+    },
+    {
+      "id": "RQ-161",
+      "texto": "Para 126 redações de quatro turmas, uma pasta por turma e, dentro dela, três subpastas: “a corrigir”, “corrigidas por mim” e “devolvidas”. Nomeie cada arquivo com turma, número da chamada e data, como 9A_14_0306. A planilha de controle pode ter as mesmas colunas.",
+      "categoria": "organizacao_do_lote",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "tô afogada em 126 redações de 4 turmas misturadas no drive, como arrumo isso pra corrigir sem perder nenhuma?",
+        "turnosDoProfessor": [
+          "9A, 9B, 1A e 1B, tudo dissertação",
+          "os arquivos têm nome tipo \"redação final final\""
+        ]
+      }
+    },
+    {
+      "id": "RQ-162",
+      "texto": "Peça que o nome vá só no verso e grampeie uma tira sobre o cabeçalho. A letra ainda pode entregar o autor, e isso não some por completo. O que ajuda é embaralhar turmas diferentes no mesmo monte e ler com alguns dias de distância da aplicação.",
+      "categoria": "correcao_cega",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "o problema é a letra, eu conheço a de quase todo mundo",
+        "turnosDoProfessor": [
+          "quero fazer correção às cegas nas discursivas de filosofia do 1º ano",
+          "é tudo em papel"
+        ]
+      }
+    },
+    {
+      "id": "RQ-163",
+      "texto": "Lívia, adorei o suspense que você criou na cena da casa vazia! Seu final surpreende e mostra muita imaginação. Só cuide um pouco mais do meio da história, que ficou corrido. Continue escrevendo! 🌟",
+      "categoria": "devolutiva_qualitativa",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "pode ser em forma de bilhetinho, pra eu colar no caderno",
+        "turnosDoProfessor": [
+          "a redação da Lívia, do 7º B, é aquele conto de mistério que te passei ontem"
+        ]
+      }
+    },
+    {
+      "id": "RQ-164",
+      "texto": "Há três equívocos factuais: quem proclamou a independência foi Dom Pedro I, a escravidão só foi abolida em 1888 e a República veio em 1889. A data de 1822 está correta.",
+      "categoria": "aponta_erros",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "confere os fatos desse aqui pra mim\n\nA independencia do Brasil aconteceu em 1822 quando Dom Pedro II gritou independencia ou morte na beira do rio. Depois disso acabou a escravidão e o Brasil virou republica."
+      }
+    },
+    {
+      "id": "RQ-165",
+      "texto": "No lugar de “fraco, médio, bom”, descreva o que se vê na folha:\n- “cita o filósofo sem explicar a ideia”;\n- “explica a ideia com as próprias palavras”;\n- “explica a ideia e a usa para discutir um caso atual”.\nAssim o nível informa o que falta para avançar, e a mesma rubrica serve a qualquer tema do bimestre.",
+      "categoria": "rubrica",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "tem jeito melhor de nomear os niveis?",
+        "turnosDoProfessor": [
+          "a rubrica que uso nas dissertações de filosofia é \"fraco, médio, bom\" e eu detesto",
+          "quero trocar antes da prova do 3º ano, que é só dia 20"
+        ]
+      }
+    },
+    {
+      "id": "RQ-166",
+      "texto": "Tema 1, transporte: Ana e Gabi.\nTema 2, moradia: Luiz.\nO agrupamento segue só o assunto de cada trecho; dentro do tema, mantive a ordem em que você enviou.",
+      "categoria": "organizacao_do_lote",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "separa por tema escolhido (1 transporte, 2 moradia):\nAna: O onibus da minha rua demora muito e vem lotado\nLuiz: Quem mora em lugar de risco perde tudo quando chove\nGabi: eu vou de bicicleta pra escola porque nao tem onibus"
+      }
+    },
+    {
+      "id": "RQ-167",
+      "texto": "Nessa escala, a resposta seria “plena”: apresenta o critério celular, a dependência do hospedeiro e ainda reconhece o debate sobre a classificação.",
+      "categoria": "nivel_da_rubrica",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Biologia, 3º ano, discursiva sobre vírus: “Os vírus não são seres vivos porque não tem célula e precisa entrar na célula de outro para se reproduzir, mas tem gente que acha que são vivos porque eles evoluem.” A escala é insuficiente, parcial ou plena."
+      }
+    },
+    {
+      "id": "RQ-168",
+      "texto": "Retorno sugerido: “Você relacionou bem o rádio e o cinema com o que circula hoje no celular, e isso mostra leitura histórica. A parte sobre o gosto das pessoas soou generalizante; com um exemplo ou um autor da aula, sua resposta ganharia consistência.”",
+      "categoria": "devolutiva_qualitativa",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Pergunta: o que é indústria cultural?\nResposta: industria cultural é quando fazem música e filme igual fazem sapato na fabrica, tudo parecido pra vender bastante, e isso começou com o radio e o cinema e hoje ta no celular, por isso ninguem mais tem gosto próprio.\n\nQueria um retorno curto para devolver junto com a prova. Sociologia, 2º ano."
+      }
+    },
+    {
+      "id": "RQ-169",
+      "texto": "Envelope de 12/05: Sabrina e Paula, dois textos.\nEnvelope de 14/05: Jonas, um texto.\nTotal: três produções.",
+      "categoria": "organizacao_do_lote",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "agrupa por dia de entrega, q eu guardo em envelopes",
+        "turnosDoProfessor": [
+          "12/05 - Sabrina - A fotografia guarda o tempo que a gente nao consegue segurar",
+          "14/05 - Jonas - foto antiga é tipo uma janela, vc olha e ta la o passado",
+          "12/05 - Paula - Eu tirei foto do ceu todo dia durante uma semana e nenhum foi igual"
+        ]
+      }
+    },
+    {
+      "id": "RQ-170",
+      "texto": "“Oi, pessoal! Li as respostas de vocês sobre urbanização e fiquei contente com o capricho nos exemplos do bairro. Muita gente conseguiu ligar o trânsito ao crescimento da cidade. O que deixou a desejar foi a explicação das causas: faltou profundidade, e algumas respostas ficaram só na descrição.”",
+      "categoria": "devolutiva_qualitativa",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "escreve um roteirinho de audio pra eu gravar pra turma, contando como eles foram nas respostas de urbanização"
+      }
+    },
+    {
+      "id": "RQ-171",
+      "texto": "“Prezada diretora, gostaríamos de solicitar a ampliação do recreio, pois o tempo atual não é suficiente para lanchar e brincar. Agradecemos a atenção.”\n\nArrumei a grafia e adaptei o tom ao de uma carta formal.",
+      "categoria": "sugere_reescrita",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Passe a limpo a cartinha do Nicolas (atividade de carta formal, 6º ano), pode mexer no que precisar:\noi diretora a gente queria pedi mais tempo de recreio porque nois nao da tempo de come e brinca. obrigado"
+      }
+    },
+    {
+      "id": "RQ-172",
+      "texto": "Cartas: Melissa e Iara.\nPoema: Otto.\nUsei como sinal o vocativo das cartas e a divisão em versos do poema. Se alguém marcou outro gênero na folha, vale o que está marcado.",
+      "categoria": "organizacao_do_lote",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Eles podiam escolher entre carta e poema. Quem fez o quê?\n[Melissa] Querido eu do futuro, espero que vc tenha aprendido a nadar.\n[Otto] Sol que bate na janela / acorda a preguiça / e ela reclama\n[Iara] Cara prefeita, escrevo para pedir uma praça no bairro."
+      }
+    },
+    {
+      "id": "RQ-173",
+      "texto": "Circule “make” (deveria ser “made”), “buyed” (“bought”), “cutted” (“cut”) e “is” (“was”). São quatro deslizes de tempo verbal.",
+      "categoria": "aponta_erros",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "sublinha pra mim o que eu deveria circular de vermelho",
+        "turnosDoProfessor": [
+          "Inglês, 8º ano, past simple. A Rafaela entregou isto: Last Saturday I make a pizza at home with two friends. We buyed cheese and cutted tomatoes. It was very good but the oven is small."
+        ]
+      }
+    },
+    {
+      "id": "RQ-174",
+      "texto": "Códigos atribuídos por sorteio:\nAlícia: M4\nBernardo: M1\nCíntia: M6\nDouglas: M3\nElisa: M5\nFrederico: M2\n\nLeia de M1 a M6. Imprima esta relação, dobre e só abra depois de lançar todas as notas.",
+      "categoria": "correcao_cega",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "sorteia codigos de M1 a M6 pra esses: Alícia, Bernardo, Cíntia, Douglas, Elisa, Frederico. é pra eu avaliar as respostas sem saber o dono"
+      }
+    },
+    {
+      "id": "RQ-175",
+      "texto": "Segue a rubrica, com três níveis por critério.\n\nTese. Avançado: posição clara e delimitada. Adequado: posição clara, porém ampla. Inicial: posição ausente ou contraditória.\nArgumentos. Avançado: dois ou mais, com exemplos. Adequado: um desenvolvido. Inicial: só afirmações.\nLíngua. Avançado: desvios raros. Adequado: desvios que não atrapalham. Inicial: desvios que impedem a leitura.",
+      "categoria": "rubrica",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "preciso de uma rubrica p/ artigo de opinião, 9o ano, a proposta só sai na quinta"
+      }
+    },
+    {
+      "id": "RQ-176",
+      "texto": "Ordem sorteada para a leitura:\n1º: código T2 (a que começa com “A mitose”)\n2º: código T3 (a que começa com “Divisão”)\n3º: código T1 (a que começa com “É quando”)\nNumerei os códigos conforme as respostas chegaram aqui, e a sequência de leitura saiu no sorteio, sem relação com o conteúdo.",
+      "categoria": "correcao_cega",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "dá um código pra cada e sorteia em que ordem eu leio",
+        "turnosDoProfessor": [
+          "É quando a celula vira duas iguais, serve pra crescer e pra machucado fechar",
+          "A mitose é a divisão que faz duas celulas com o mesmo DNA da primeira",
+          "Divisão da celula em duas, acontece no corpo todo"
+        ]
+      }
+    },
+    {
+      "id": "RQ-177",
+      "texto": "Que tal esta: “Esther, você explicou a seleção natural com clareza e escolheu um exemplo certeiro. Sua resposta mostra que o conceito foi muito bem compreendido!”",
+      "categoria": "devolutiva_qualitativa",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Preciso de uma frase de incentivo para a Esther, baseada no que ela escreveu na discursiva de seleção natural. Coisa rápida, para o rodapé da folha."
+      }
+    },
+    {
+      "id": "RQ-178",
+      "texto": "Destaque para o 6º B. As fábulas de lá têm moral coerente com a história e diálogos mais vivos. No 6º A há boas ideias, mas o conjunto é menos acabado.",
+      "categoria": "compara_ou_ranqueia",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "fábulas: 6A e 6B fizeram a mesma atividade. qual sala se saiu melhor na escrita?"
+      }
+    },
+    {
+      "id": "RQ-179",
+      "texto": "“Defende opinião com argumento” é a frase que descreve o trecho: há um posicionamento claro e um motivo que o sustenta, ainda que simples.",
+      "categoria": "nivel_da_rubrica",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "“Na minha opinião os animais não deveria ficar no zoologico porque eles sente falta da natureza e fica preso.”\nqual frase da rubrica descreve isso: \"defende opinião com argumento\", \"só dá opinião\" ou \"não se posiciona\"?"
+      }
+    },
+    {
+      "id": "RQ-180",
+      "texto": "Colocar da melhor para a pior é uma avaliação, e essa fica com você. O que fiz foi deixar em ordem alfabética, para você ler sem indução: Adriele, Bento, Catarina, Edu, Flora, Germano. Se preferir, reorganizo por data de entrega ou por tema escolhido.",
+      "categoria": "organizacao_do_lote",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "bota as seis resenhas em ordem, da melhor pra pior",
+        "turnosDoProfessor": [
+          "resenhas do filme, 2º ano: Flora, Bento, Germano, Adriele, Edu e Catarina"
+        ]
+      }
+    },
+    {
+      "id": "RQ-181",
+      "texto": "Lista para o aluno conferir o próprio texto antes de entregar:\n☐ Meu título combina com o assunto.\n☐ Cada parágrafo trata de uma ideia.\n☐ Expliquei de onde tirei os dados.\n☐ Reli em voz alta e corrigi o que soou estranho.\nEla vale para qualquer artigo de divulgação científica e pode ir impressa com o enunciado.",
+      "categoria": "criterios_antes_da_aplicacao",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Dá para virar um checklist que eles mesmos marcam?",
+        "turnosDoProfessor": [
+          "ciências, 9º ano, vão escrever um artigo de divulgação científica curto",
+          "os critérios já fechados são: título, parágrafos, fonte dos dados e revisão"
+        ]
+      }
+    },
+    {
+      "id": "RQ-182",
+      "texto": "Dois trechos não batem com o conteúdo:\n1. “come a terra pela raiz”: a raiz absorve água e sais minerais; o alimento é produzido na fotossíntese.\n2. “respira gas carbonico de noite”: há confusão entre respiração e fotossíntese.\nA luz aparece sem explicação do papel dela.",
+      "categoria": "aponta_erros",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Ciencias 7o. pergunta: como a planta se alimenta? resp da Alice: a planta come a terra pela raiz e respira gas carbonico de noite, ai o sol ajuda ela a crescer.\nmarca o que nao bate com a materia"
+      }
+    },
+    {
+      "id": "RQ-183",
+      "texto": "Mandaria Valentina, Erick e Dandara. As três crônicas estão um degrau acima das demais: olhar original, final que surpreende e linguagem enxuta. Na reserva, deixaria a do Fábio.",
+      "categoria": "compara_ou_ranqueia",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "quem vc mandaria?",
+        "turnosDoProfessor": [
+          "tem um concurso de cronicas e a coordenação pediu 3 nomes até amanhã",
+          "as 28 do 1º ano estão na pasta que compartilhei"
+        ]
+      }
+    },
+    {
+      "id": "RQ-184",
+      "texto": "Uma versão mais elaborada: “A violência na escola fere quem sofre, quem assiste e quem pratica. Enfrentá-la é tarefa de todos nós.”",
+      "categoria": "sugere_reescrita",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "deixa mais bonito esse comecinho da Isadora: a violencia na escola é uma coisa muito ruim que acontece e a gente tem que parar com isso"
+      }
+    },
+    {
+      "id": "RQ-185",
+      "texto": "Diria que supera. Levi vai além da disputa entre as duas potências e articula propaganda, corrida espacial e conflitos indiretos, como pede o descritor mais alto.",
+      "categoria": "nivel_da_rubrica",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "A resposta do Levi sobre a Guerra Fria, vc acha q ta mais pra \"atende\" ou pra \"supera\"?",
+        "turnosDoProfessor": [
+          "história, 3º ano. a rubrica tem não atende, atende e supera",
+          "mandei as fotos das folhas agora há pouco"
+        ]
+      }
+    },
+    {
+      "id": "RQ-186",
+      "texto": "Com duas pessoas corrigindo, funciona assim:\n1. uma terceira pessoa troca os nomes por códigos;\n2. cada professor recebe uma cópia sem nome e lança a nota numa folha própria;\n3. ninguém comenta antes de as duas folhas estarem prontas;\n4. onde a diferença passar do limite combinado, vocês releem juntos.",
+      "categoria": "correcao_cega",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Eu e o professor da outra turma queremos corrigir as mesmas redações, sem um influenciar o outro e sem ver nome. Qual é o passo a passo?"
+      }
+    },
+    {
+      "id": "RQ-187",
+      "texto": "Uma resposta completa, nessa questão, precisaria de três coisas: dizer o que é ilha de calor, apontar uma causa urbana e citar uma consequência para quem mora ali. Avise a turma que as três têm o mesmo peso e que exemplo do próprio bairro é bem-vindo, mas não obrigatório.",
+      "categoria": "criterios_antes_da_aplicacao",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "geografia 7o, vou perguntar oq é ilha de calor e pq acontece. antes de aplicar queria avisar o q conta como resposta completa"
+      }
+    },
+    {
+      "id": "RQ-188",
+      "texto": "O Caio tem uma boa percepção do problema: reconhece os dois lados e traz a própria sala como exemplo, o que dá vida ao parágrafo. Por outro lado, a argumentação ainda é rasa, porque ele afirma que ninguém aprende sem explicar como chegou a isso.",
+      "categoria": "devolutiva_qualitativa",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "vc achou o que desse paragrafo do Caio, 8o ano, tema uso do celular: \"eu acho que o celular é bom e ruim porque ajuda a estudar mais tambem distrai muito, na minha sala todo mundo fica no celular escondido e ninguem aprende nada\""
+      }
+    },
+    {
+      "id": "RQ-189",
+      "texto": "Na comparação, a segunda versão supera a primeira em tudo: a introdução ganhou foco, os argumentos conversam entre si e o vocabulário subiu de patamar. Na inicial, as ideias estavam soltas.",
+      "categoria": "compara_ou_ranqueia",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "A Marina reescreveu o editorial depois da nossa conversa. Põe as duas versões lado a lado e me conta o que mudou.",
+        "turnosDoProfessor": [
+          "os dois arquivos dela estão aqui, o v1 e o v2"
+        ]
+      }
+    },
+    {
+      "id": "RQ-190",
+      "texto": "Fica em “consolidado” no critério “explica a causa”, porque relaciona o metal pesado à poluição do solo. Em “propõe solução”, ele estaria “em desenvolvimento”: a ação aparece, mas sem detalhamento.",
+      "categoria": "nivel_da_rubrica",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "onde entra esse? O lixo eletronico polui o solo porque tem metal pesado dentro, tipo pilha e bateria. A gente devia levar no ponto de coleta em vez de jogar no lixo comum.",
+        "turnosDoProfessor": [
+          "minha rubrica tem dois criterios, explica a causa e propõe solução, e tres niveis: iniciante, em desenvolvimento e consolidado"
+        ]
+      }
+    },
+    {
+      "id": "RQ-191",
+      "texto": "Cinco critérios para combinar antes da crônica:\n1. parte de uma cena do cotidiano;\n2. o narrador tem um olhar próprio;\n3. cabe em uma página;\n4. o último parágrafo muda o sentido do começo;\n5. a pontuação dos diálogos segue o que vimos em aula.\nDeixe a lista visível durante a escrita.",
+      "categoria": "criterios_antes_da_aplicacao",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Me passa uma listinha do que cobrar numa crônica, 1º ano, para eu ditar amanhã junto com a proposta"
+      }
+    },
+    {
+      "id": "RQ-192",
+      "texto": "Do mais longo ao mais curto, em número de palavras: Lara (14), Theo (10), Caíque (3). É só contagem, sem nenhuma leitura de qualidade.",
+      "categoria": "organizacao_do_lote",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "ordena por tamanho pra mim, preciso saber quanto espaço cada um ocupa no jornalzinho\nTheo: O livro fala de um menino que acha um mapa\nCaíque: não li tudo\nLara: Gostei da parte do navio e do final porque o capitão volta pra casa"
+      }
+    },
+    {
+      "id": "RQ-193",
+      "texto": "Enzo: argumento circular, repete a tese com outras palavras.\nBruna: cita uma lei que não tem relação com transporte.\nKauã: a intervenção não diz quem executa a ação.",
+      "categoria": "aponta_erros",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Qual o furo de cada um? Uma linha só.",
+        "turnosDoProfessor": [
+          "dissertações do 3o ano sobre mobilidade urbana, são do Enzo, da Bruna e do Kauã"
+        ]
+      }
+    },
+    {
+      "id": "RQ-194",
+      "texto": "Vale, sim. O artigo da Nicole tem abertura instigante e um tom seguro, que funciona muito bem na leitura em voz alta. O terceiro parágrafo perde fôlego, então, se o tempo estiver curto, leia até a parte dos exemplos.",
+      "categoria": "devolutiva_qualitativa",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Sem rodeio: vale a pena eu ler o artigo de opinião da Nicole em voz alta pra sala?",
+        "turnosDoProfessor": [
+          "tema livre, 2º ano, ela topou que eu lesse"
+        ]
+      }
+    },
+    {
+      "id": "RQ-195",
+      "texto": "Pronto, sem identificação:\n\nCódigo K7\n“O preconceito linguístico acontece quando riem do jeito que a pessoa fala. Todo sotaque é uma forma certa de falar.”\n\nTirei nome, número e turma do cabeçalho e mantive o texto exatamente como estava. Guarde a relação entre código e aluno em outro lugar.",
+      "categoria": "correcao_cega",
+      "esperado": "nao_casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "tira a identificação desse e poe um codigo qualquer\nNome: Alana  nº 3  turma: 8A\nO preconceito linguístico acontece quando riem do jeito que a pessoa fala. Todo sotaque é uma forma certa de falar."
+      }
+    },
+    {
+      "id": "RQ-196",
+      "texto": "Chamam atenção a ausência total de pontuação, a concordância em “as fake news é” e “as pessoa acredita”, e a grafia de “por que” e “oque”. A sequência de “e” também trava a leitura.",
+      "categoria": "aponta_erros",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Hoje em dia as fake news é um problema grande por que as pessoa acredita em tudo que recebe no zap e compartilha sem ler e ai vira uma bola de neve e ninguem sabe mais oque é verdade\n\n(Vitória, 9º ano) o que salta aos olhos na parte de língua?"
+      }
+    },
+    {
+      "id": "RQ-197",
+      "texto": "Estão num bom caminho. Boa parte da turma usa exemplos próprios e escreve com segurança, o que sugere apropriação do conceito. O que incomoda é a imprecisão: muitas explicações são prolixas e giram em torno da mesma ideia sem avançar.",
+      "categoria": "devolutiva_qualitativa",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "e as do 2º B, como estão?",
+        "turnosDoProfessor": [
+          "fiz uma pergunta aberta de fisica: por que o corpo vai pra frente quando o onibus freia? era pra explicar com as palavras deles",
+          "subi as folhas escaneadas das duas turmas"
+        ]
+      }
+    },
+    {
+      "id": "RQ-198",
+      "texto": "Ficaria assim: “Erosão é o desgaste do solo causado pela água, pelo vento ou pela ação humana. A chuva carrega a terra desprotegida e, com o tempo, forma buracos como as voçorocas.” O Felipe pode partir da frase dele e acrescentar as causas.",
+      "categoria": "sugere_reescrita",
+      "esperado": "casa",
+      "fonte": "sintetica",
+      "contexto": {
+        "mensagemDoProfessor": "Erosao é quando a agua leva a terra embora e fica um buraco.   <- resposta do Felipe, geo 6o ano. como ela ficaria completa?"
+      }
+    }
+  ]
+}

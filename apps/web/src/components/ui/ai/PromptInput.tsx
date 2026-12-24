@@ -1,9 +1,10 @@
-import { TAMANHO_MAXIMO_DA_PERGUNTA_AO_TUTOR, TAMANHO_MAXIMO_DO_PEDIDO } from '@educa/shared'
+import { ErrorCode, MENSAGENS_DE_ERRO, TAMANHO_MAXIMO_DA_PERGUNTA_AO_TUTOR, TAMANHO_MAXIMO_DO_PEDIDO } from '@educa/shared'
 import { ArrowUp, Square } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { formatNumber } from '../../../format'
 import { Button } from '../Button'
 import { COARSE_POINTER, useMediaQuery } from '../media-query'
-import { dicaDoEnter, canEnviar, teclaEnvia, textoDoPedido, type PromptInputState } from './prompt-input'
+import { contagemDoPedido, dicaDoEnter, canEnviar, teclaEnvia, textoDoPedido, type PromptInputState } from './prompt-input'
 
 type PromptInputProps = {
   /** O nome do campo para o leitor de tela: "Pedido ao Assistente de ensino", "Pergunta para o Tutor". */
@@ -17,12 +18,6 @@ type PromptInputProps = {
   /** Com a resposta chegando (`gerando`), o enviar vira "Parar" e chama isto. */
   readonly aoParar?: () => void
   readonly estado?: PromptInputState
-  /**
-   * Quantos caracteres cabem. Sem ele, o tamanho que o contrato da API aceita (`@educa/shared`): o do pedido ao
-   * Assistente na caixa completa, o da pergunta ao Tutor na de só texto. O campo não deixa passar disso, em vez de a
-   * API recusar depois.
-   */
-  readonly maximo?: number
 } & (
   | {
       /** A caixa do professor: a barra de baixo tem lugar para o que muda o pedido e para o contexto. */
@@ -31,12 +26,23 @@ type PromptInputProps = {
       readonly esquerda?: ReactNode
       /** À direita, o contexto: o seletor de turma, no lugar onde o ChatGPT põe o modelo (8.3). */
       readonly direita?: ReactNode
+      /** O limite do pedido ao Assistente é o do contrato, com a frase dele: não se escolhe por tela. */
+      readonly maximo?: never
     }
   /** A caixa do aluno: **só texto e enviar**. Sem seletor, sem anexo (11.6): o tipo não deixa passar os encaixes. */
-  | { readonly variante: 'so-texto'; readonly esquerda?: never; readonly direita?: never }
+  | {
+      readonly variante: 'so-texto'
+      readonly esquerda?: never
+      readonly direita?: never
+      /** Quantos caracteres cabem. Sem ele, o da pergunta ao Tutor (`@educa/shared`). O campo não deixa passar disso. */
+      readonly maximo?: number
+    }
 )
 
-/** Até onde o campo cresce antes de rolar por dentro: 192 px, perto de oito linhas. */
+/**
+ * Até onde o campo cresce antes de rolar por dentro: 192 px, perto de oito linhas. Acima do limite do pedido, o teto baixa para
+ * 112 px (`max-h-28`): o campo cede lugar ao contador e à frase, e o Início não passa a rolar a 1366 × 768 (RF7).
+ */
 const ALTURA_MAXIMA_DO_CAMPO = 192
 
 /**
@@ -68,6 +74,9 @@ function ajustarAltura(campo: HTMLTextAreaElement, espelho: HTMLTextAreaElement 
  *   `primario` da tela, o laranja (8.4, princípio 2), redondo e com o degrau de 3 px.
  * - **Enquanto a resposta chega, enviar vira "Parar"** (9.5, regra 5), e um segundo pedido não sai.
  * - **Sem texto, não envia**: só espaço não é pedido.
+ * - **A caixa do professor não corta o que se cola** (F7; RF7): a partir de 500 caracteres mostra o contador, e o leitor de
+ *   tela o ouve só em 500, 550 e 600; acima de `TAMANHO_MAXIMO_DO_PEDIDO` mostra a frase de `MENSAGEM_LONGA_DEMAIS` em
+ *   `role="alert"`, sem enviar nem limpar. A do aluno não tem contador nem frase: o campo dela para no limite do Tutor.
  * - **Enviar e parar devolvem o foco ao campo**: o botão acionado dá lugar ao outro, e o foco não cai no `body` (regra
  *   50, item 11).
  *
@@ -78,7 +87,12 @@ export function PromptInput({ rotulo, exemplo, valor, aoMudar, aoEnviar, aoParar
   const espelho = useRef<HTMLTextAreaElement>(null)
   const idDoCampo = useId()
   const idDaDica = useId()
+  const idDoContador = useId()
+  const idDoAviso = useId()
   const soTexto = variante === 'so-texto'
+  const contagem = soTexto ? undefined : contagemDoPedido(valor, TAMANHO_MAXIMO_DO_PEDIDO)
+  const acima = contagem?.acima === true
+  const marco = contagem?.marco
   const ponteiroGrosso = useMediaQuery(COARSE_POINTER)
 
   // O campo cresce com o texto, até o teto, e encolhe de volta quando o texto é enviado ou apagado.
@@ -104,7 +118,7 @@ export function PromptInput({ rotulo, exemplo, valor, aoMudar, aoEnviar, aoParar
 
   function send(): void {
     const texto = textoDoPedido(valor)
-    if (estado !== 'pronta' || texto === undefined) return
+    if (estado !== 'pronta' || texto === undefined || acima) return
     aoEnviar(texto)
     // O enviar vai dar lugar ao "Parar": o foco volta para o campo antes de o botão sumir.
     campo.current?.focus()
@@ -135,7 +149,7 @@ export function PromptInput({ rotulo, exemplo, valor, aoMudar, aoEnviar, aoParar
         Parar
       </Button>
     ) : (
-      <Button key="enviar" type="submit" tamanho="icone" aria-label="Enviar" disabled={!canEnviar(valor, estado)}>
+      <Button key="enviar" type="submit" tamanho="icone" aria-label="Enviar" disabled={!canEnviar(valor, estado) || acima}>
         <ArrowUp aria-hidden="true" size={20} strokeWidth={2} />
       </Button>
     )
@@ -148,13 +162,14 @@ export function PromptInput({ rotulo, exemplo, valor, aoMudar, aoEnviar, aoParar
       value={valor}
       disabled={estado === 'desligada'}
       {...(exemplo === undefined ? {} : { placeholder: exemplo })}
-      aria-describedby={idDaDica}
-      maxLength={maximo ?? (soTexto ? TAMANHO_MAXIMO_DA_PERGUNTA_AO_TUTOR : TAMANHO_MAXIMO_DO_PEDIDO)}
+      aria-describedby={[idDaDica, marco === undefined ? '' : idDoContador, acima ? idDoAviso : ''].filter(Boolean).join(' ')}
+      aria-invalid={acima || undefined}
+      {...(soTexto ? { maxLength: maximo ?? TAMANHO_MAXIMO_DA_PERGUNTA_AO_TUTOR } : {})}
       // A tecla do teclado virtual diz o que ela faz: com o dedo é quebra de linha, e não "enviar".
       enterKeyHint={ponteiroGrosso ? 'enter' : 'send'}
       onChange={(evento) => aoMudar(evento.target.value)}
       onKeyDown={aoTeclar}
-      className="t-corpo block max-h-48 min-h-11 w-full min-w-0 resize-none rounded-controle bg-campo px-3 py-2.5 text-tinta outline-none disabled:bg-fundo-suave disabled:text-apoio"
+      className={`t-corpo block ${acima ? 'max-h-28' : 'max-h-48'} min-h-11 w-full min-w-0 resize-none rounded-controle bg-campo px-3 py-2.5 text-tinta outline-none disabled:bg-fundo-suave disabled:text-apoio`}
     />
   )
 
@@ -193,6 +208,20 @@ export function PromptInput({ rotulo, exemplo, valor, aoMudar, aoEnviar, aoParar
       ) : (
         <>
           {entrada}
+          {contagem !== undefined && marco !== undefined && (
+            <p id={idDoContador} data-contador-do-pedido="" className={`t-apoio px-3 text-right ${acima ? 'text-erro' : 'text-apoio'}`}>
+              {formatNumber(contagem.caracteres)} de {TAMANHO_MAXIMO_DO_PEDIDO} caracteres
+            </p>
+          )}
+          {acima && (
+            <p id={idDoAviso} role="alert" className="min-w-0 rounded-controle bg-erro-cx p-3 break-words text-erro">
+              {MENSAGENS_DE_ERRO[ErrorCode.MENSAGEM_LONGA_DEMAIS]}
+            </p>
+          )}
+          {/* A região existe sempre, para o leitor de tela anunciar o que entra nela; o texto só muda ao cruzar um marco. */}
+          <span aria-live="polite" data-anuncio-do-contador="" className="sr-only">
+            {marco === undefined ? '' : `${String(marco)} de ${String(TAMANHO_MAXIMO_DO_PEDIDO)} caracteres`}
+          </span>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             {esquerda !== undefined && <div className="flex min-w-0 flex-wrap items-center gap-2">{esquerda}</div>}
             <div className="ml-auto flex min-w-0 items-center gap-2">

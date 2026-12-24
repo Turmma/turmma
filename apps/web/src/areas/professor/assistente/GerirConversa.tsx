@@ -13,7 +13,7 @@ import { Menu, type MenuItem } from '../../../components/ui/overlays/Menu'
 import { PROFESSOR_ROUTES } from '../../../paths'
 import { AVISO_DE_TEXTO_SEM_ALUNO } from '../artefatos/entregas'
 import { conversaDoAssistenteQueryOptions, deleteConversa, renameConversa } from './api/assistente'
-import { CONVERSA_APAGADA, FOCAR_A_CAIXA, cartaoDaConversa, cicloDaConversa } from './memoria-do-professor'
+import { CONVERSA_APAGADA, FOCAR_A_CAIXA, esquecerConversa } from './memoria-do-professor'
 
 const ACOES_NO_CELULAR: readonly MenuItem[] = [
   { id: 'renomear', rotulo: 'Renomear', icone: Pencil },
@@ -146,16 +146,29 @@ function useApagar() {
   const [confirmando, definirConfirmando] = useState(false)
   // O segundo clique chega antes de a mutação dizer que está no ar.
   const noAr = useRef(false)
+  const naTela = useRef(false)
+  useEffect(() => {
+    naTela.current = true
+    return () => {
+      naTela.current = false
+    }
+  }, [])
+
+  // O que sai da aba com a apagada, depois de a consulta dela ter sido descartada. As outras são lidas de novo.
+  function forget(id: string): void {
+    esquecerConversa(id)
+    void cliente.invalidateQueries({ queryKey: CONVERSA_QUERY_KEY })
+  }
 
   const mutacao = useMutation({
     mutationFn: (id: string) => deleteConversa(id),
     onSuccess: (_resposta, id) => {
-      // A apagada sai do cache: voltar ao endereço dela pergunta à API, e não mostra o que já foi lido. O último pedido e
-      // o cartão dela saem da memória da aba.
-      cliente.removeQueries({ queryKey: conversaDoAssistenteQueryOptions(id).queryKey })
-      cicloDaConversa(id).guardar(undefined)
-      cartaoDaConversa(id).guardar(undefined)
-      void cliente.invalidateQueries({ queryKey: CONVERSA_QUERY_KEY })
+      // Com a tela do pedido ainda aqui, quem descarta é o `onSuccess` do `mutate`, que não roda depois de ela sair.
+      if (naTela.current) return
+      // Esvaziar a consulta, e não tirá-la: o dado sai do cache, e, se ela voltou à conversa numa tela nova, essa tela é
+      // avisada, lê de novo e não a encontra. Antes do `forget`, para ser uma leitura só.
+      void cliente.resetQueries({ queryKey: conversaDoAssistenteQueryOptions(id).queryKey })
+      forget(id)
     },
     onSettled: () => {
       noAr.current = false
@@ -175,6 +188,10 @@ function useApagar() {
         CONVERSA_APAGADA.guardar(true)
         FOCAR_A_CAIXA.guardar(true)
         navegar(PROFESSOR_ROUTES.novaConversa, { replace: true })
+        // A apagada sai do cache: voltar ao endereço dela pergunta à API. Só na mesma passada da navegação: com a tela dela
+        // ficando, o redesenho recria a consulta e lê de novo a que acabou de ser apagada.
+        cliente.removeQueries({ queryKey: conversaDoAssistenteQueryOptions(id).queryKey })
+        forget(id)
       },
     })
   }

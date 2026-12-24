@@ -285,6 +285,8 @@ describe('métricas na observabilidade local, por rota, fila e escola', () => {
         ...NOMES_NO_PROMETHEUS.aplicacoesRecorrigidas,
         // Os envios em conversa do Assistente de outro dia, por escola (chat-e-ferramentas-professor, tarefa 2.0; Tech Spec §7c).
         ...NOMES_NO_PROMETHEUS.assistenteConversaReaberta,
+        // As mensagens ao Assistente recusadas por tamanho, por escola (chat-e-ferramentas-professor, tarefa 7.0; Tech Spec §7c).
+        ...NOMES_NO_PROMETHEUS.assistenteMensagemLongaRecusada,
       ].sort(),
     )
     expect(comEscola.filter((nome) => !admitidas.has(nome ?? ''))).toEqual([])

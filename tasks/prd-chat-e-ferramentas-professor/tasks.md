@@ -100,14 +100,14 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
   - [x] 8.5 `docs/arquitetura.md`: a pasta `conformidade/`
   - [x] 8.6 Testes: a resposta de cada amostra, por id, antes e depois; a guarda na pasta nova
 
-- [ ] **7.0 — A mensagem com mais de 600 caracteres é recusada antes do modelo**
-  - [ ] 7.1 `contarCaracteres` (NFC, pontos de código) em `shared`, usada na tela e no servidor
-  - [ ] 7.2 `MENSAGEM_LONGA_DEMAIS` (422, só o código) antes do agendador, com a frase do RF7 em `messages.ts`
-  - [ ] 7.3 `assistente_mensagem_longa_recusada_total`, rótulo só da escola
-  - [ ] 7.4 600 por `contarCaracteres` na mensagem e no turno do `assistenteInputSchema`, com o pior valor declarado ao gerador do teto; o turno antigo maior entra cortado, e o do professor continua valendo como colado
-  - [ ] 7.5 Os tetos de tokens e de custo, recalculados
-  - [ ] 7.6 A caixa: contador a partir de 500, a frase em `role="alert"`, sem enviar nem limpar
-  - [ ] 7.7 Testes: 600 e 601 nas duas pontas, o sigilo, os tetos, a caixa
+- [x] **7.0 — A mensagem com mais de 600 caracteres é recusada antes do modelo**
+  - [x] 7.1 `countCaracteresDoPedido` (NFC, pontos de código) em `shared`, usada na tela e no servidor
+  - [x] 7.2 `MENSAGEM_LONGA_DEMAIS` (422, só o código) antes do agendador, com a frase do RF7 em `messages.ts`
+  - [x] 7.3 `assistente_mensagem_longa_recusada_total`, rótulo só da escola
+  - [x] 7.4 600 por `countCaracteresDoPedido` na mensagem e no turno do `assistenteInputSchema`, com o pior valor declarado ao gerador do teto; o turno antigo maior entra cortado, e o do professor continua valendo como colado
+  - [x] 7.5 Os tetos de tokens e de custo, recalculados
+  - [x] 7.6 A caixa: contador a partir de 500, a frase em `role="alert"`, sem enviar nem limpar
+  - [x] 7.7 Testes: 600 e 601 nas duas pontas, o sigilo, os tetos, a caixa
 
 - [ ] **9.0 — Texto colado na conversa é respondido sem modelo**
   - [ ] 9.1 O detector da §6: o que `trazTextoColado` pega hoje, mais o trecho de 10 palavras por aspas, separador (dos dois lados) e linha
@@ -123,8 +123,10 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
   - [ ] 15.1 O cartão que já mandou gerar segura o endereço: a linha com "Abrir a conversa do pedido"; fechado o cartão, a troca acontece
   - [ ] 15.2 O cartão que ainda não mandou gerar passa à conversa que nasce sem remontar, com o digitado
   - [ ] 15.3 O aviso da linha do artefato: "Feito pela IA: revise antes de usar com a turma."
-  - [ ] 15.4 `docs/interface.md` 1.1
-  - [ ] 15.5 Testes: os três estados da geração, os dois formulários, a volta por Início, o recomeço
+  - [ ] 15.4 O diálogo de apagar diz "nas próximas noites"
+  - [ ] 15.5 A recusa por tamanho com outro texto na caixa: fica o mais novo, e a frase fala do pedido anterior
+  - [ ] 15.6 `docs/interface.md` 1.1
+  - [ ] 15.7 Testes: os três estados da geração, os dois formulários, a volta por Início, o recomeço, o diálogo, a recusa
 
 - [ ] **11.0 — O modelo também aponta o pedido de juízo, e a conferência da D55 é medida**
   - [ ] 11.1 `classificacao` como primeiro campo da saída; o `ajustar` troca o juízo pela recusa; o `concluir` a retira antes de gravar; o `falso`, as respostas fixas e a reserva a devolvem
@@ -171,9 +173,10 @@ entrar antes se a 9.0 estiver esperando o lote retido.
 | 2.0 | a correção P3 (`esperarNaTrava`), pousada e na branch | Orquestrador |
 | 8.0 | a correção `--alternativas` em `tools/processo/mutacoes.ts` (`TODO.md:41`), na branch | Orquestrador |
 | 9.0 | o lote retido 2 das duas políticas, com sha256 e base em `RETIDOS.json` (`cenarios.md` §5, item 1) | Arquiteto |
-| validação | a medida, depois do commit da 11.0 (`cenarios.md` §5, itens 3 e 4) | Arquiteto |
+| 9.0 | a resposta do Joaquim sobre as legítimas que a regra de hoje já barra: **dada em 23/12/2026** (`cenarios.md` §5, itens 6 e 7); a 9.0 não muda | Joaquim, pelo Arquiteto |
+| validação | `legitimasBarradasIds` no `RETIDOS.json` e, em seguida, a medida, depois do commit da 11.0 (`cenarios.md` §5, itens 3, 4, 6 e 7) | Arquiteto |
 
-**São 15 tarefas, três acima da meta** (a 15.0 entrou em 23/12/2026, com a resposta do Joaquim à 14.0). Pela conta do `test-engineer`, a 2.0 (45 comportamentos), a 3.0 (34), a 5.0 (cerca de 30, com a
+**São 15 tarefas, três acima da meta** (a 15.0 entrou em 23/12/2026, com a resposta do Joaquim à 14.0, e levou no mesmo dia as respostas à 10.0 e à 7.0). Pela conta do `test-engineer`, a 2.0 (45 comportamentos), a 3.0 (34), a 5.0 (cerca de 30, com a
 10.0 já fora) e a 9.0 não cabiam numa rodada. O corte em duas specs seria **Conversas** (1.0 a 6.0, 10.0 e 12.0 a 14.0) e **D55** (7.0, 8.0,
 9.0 e 11.0). A recomendação é não cortar: a 8.0 já corre ao lado do tronco, a 9.0 precisa da tela e do teste de volta das conversas, e o
 corte somaria uma validação e uma retro.
