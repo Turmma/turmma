@@ -422,13 +422,13 @@ describe('pedido do titular (F3, tarefa 11.0): busca, prévia, registro, lista, 
       captura.varrerTudo([sentinela])
     })
 
-    it('chegouEm no futuro, nome vazio, só de espaço ou acima de 200 e termo de duas letras, de espaços ou acima de 200 dão ENTRADA_INVALIDA', async () => {
+    it('chegouEm no futuro, nome vazio, só de espaço ou acima de 200 e termo de duas letras, de espaços, de controles ou acima de 200 dão ENTRADA_INVALIDA', async () => {
       const a = await escolaComPessoas()
       const aluno = a.alunos[0]
       if (aluno === undefined) throw new Error('aluno de teste não criado')
 
       expect(resposta(await registrar(a.coordenacao, aluno.id, { chegouEm: AMANHA() }))).toEqual(ENTRADA_INVALIDA)
-      for (const termo of ['ab', '   ', ' ab ', 'x'.repeat(201)]) {
+      for (const termo of ['ab', '   ', ' ab ', '\u0001\u0001\u0001', 'a\u0001\u0001', '\u0085\u0085\u0085', 'x'.repeat(201)]) {
         expect(resposta(await buscar(a.coordenacao, termo)), JSON.stringify(termo.slice(0, 10))).toEqual(resposta(ENTRADA_INVALIDA))
       }
       expect(resposta(await buscar(a.coordenacao, ''))).toEqual(ENTRADA_INVALIDA)
@@ -857,6 +857,11 @@ describe('pedido do titular (F3, tarefa 11.0): busca, prévia, registro, lista, 
       { caso: 'espaço sem quebra no cadastro', cadastrado: "Conceição\u00a0d'Ávila", procurado: DO_NOME },
       { caso: 'espaço sem quebra no termo', cadastrado: DO_NOME, procurado: "Conceição\u00a0d'Ávila" },
       { caso: 'espaço repetido depois da segunda palavra', cadastrado: `${DO_NOME}   Souza`, procurado: `${DO_NOME} Souza` },
+      { caso: 'apóstrofo tipográfico no cadastro', cadastrado: "Conceição d\u2019Ávila", procurado: DO_NOME },
+      { caso: 'apóstrofo tipográfico no termo', cadastrado: DO_NOME, procurado: "Conceição d\u00b4Ávila" },
+      { caso: 'hífen sem quebra no cadastro', cadastrado: 'Conceição Ana\u2011Clara', procurado: 'Ana-Clara' },
+      { caso: 'controle no cadastro', cadastrado: "Conceição\u0001d'Ávila", procurado: DO_NOME },
+      { caso: 'controle no termo', cadastrado: DO_NOME, procurado: "Conceição\u0085d'Ávila" },
     ])('a busca acha o titular com $caso', async ({ cadastrado, procurado }) => {
       const a = await escolaComPessoas()
       const aluno = a.alunos[0]

@@ -6481,7 +6481,7 @@ Recomendações dos revisores da 7.0 (`tasks/prd-chat-e-ferramentas-professor/7_
       não vê espaço interno repetido** (`homonimo.ts`, as duas comparações): "Ana  Souza" e "Ana Souza" não são homônimos, a troca casa os dois e
       apagaria o nome do outro. `correcaoDeNomeSchema` e `nomeDigitadoSchema` aceitam o espaço duplo. A eliminação apaga o nome do outro sem erro visível. Corrigir junto com
       o escape JSON, a linha "um nome comum pode travar a eliminação", acima. Pede teste. (dono: Implementador, em `/corrigir`) Feito na correção `2026-12-23-eliminacao-escape-homonimo-e-busca`.
-- [ ] (`privacy-guardian`, 1ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **A letra com dois acentos escrita pela metade deixou de casar**:
+- [x] *(feito na correção `2026-12-23-eliminacao-quebras-e-controles`)* (`privacy-guardian`, 1ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **A letra com dois acentos escrita pela metade deixou de casar**:
       "Nguyễn" como `ê` + til, no cadastro e no texto, casava antes e agora não, e o pedido conclui com `nomeTrocado = true`. Casar as formas
       intermediárias, ou ao menos a grafia original do cadastro. (dono: Implementador, em `/corrigir`)
 - [ ] (`infra-guardian`, 1ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **Medir a faixa da troca de nome na VPS**: aqui o pior caso dentro do
@@ -6492,7 +6492,10 @@ Recomendações dos revisores da 7.0 (`tasks/prd-chat-e-ferramentas-professor/7_
       acentos 12 vezes, 4,11 s. Os dois últimos estouram o `statement_timeout` e falhariam o job em toda tentativa (antes: 3,97 s nos dois).
       A saída é baixar o orçamento, ou cortar a faixa pela metade quando der timeout. Quem medir reescreve o comentário de
       `ORCAMENTO_DA_FAIXA_EM_BYTES`, que tem medida demais: bastam a regra e a referência a esta linha (`revisor-geral`, 2ª).
-- [ ] (`Implementador`, `conformidade-reviewer`, `privacy-guardian` e `infra-guardian`, 23/12/2026, correção `eliminacao-escape-homonimo-e-busca`)
+      **Depois da correção `2026-12-23-eliminacao-quebras-e-controles`** (`infra-guardian`, 1ª; 1.000 linhas, cerca de 4 MB, máquina sob carga): medir também o documento que tem um
+      `\u00XX` (roda os 26 `replace` a mais: 347 ms contra 190 ms no nome uma vez por linha, 1,27 s com 55 letras, 68 vezes) e o nome com apóstrofo e hífen
+      (447 ms em 90 vezes; 1,26 s com 52 letras, 68 vezes). A folga até os 2 s encolheu.
+- [x] *(feito na correção `2026-12-23-eliminacao-quebras-e-controles`)* (`Implementador`, `conformidade-reviewer`, `privacy-guardian` e `infra-guardian`, 23/12/2026, correção `eliminacao-escape-homonimo-e-busca`)
       **PRIORIDADE: o nome partido por uma quebra de linha dentro de um documento não é trocado** (`troca-de-nome.ts`, `trocaDoNome`): no `jsonb` a
       quebra é um escape, que os espaços do nome não casam; no texto solto casam. O nome do titular fica na conversa ou no artefato, **e o pedido
       conclui com `nomeTrocado = true`**: a coordenação lê que o nome foi trocado nos textos livres (`textos-do-pedido.ts`), e é a resposta que a
@@ -6500,14 +6503,40 @@ Recomendações dos revisores da 7.0 (`tasks/prd-chat-e-ferramentas-professor/7_
       **Junto, os controles que o `jsonb` escreve como `\u00XX`** não viram marca, e o último dígito conta como letra: o nome logo depois de uma
       tabulação vertical (`\u000b`, comum em texto colado do Word), ou partido por ela, não é trocado. Os dois já eram assim antes. (dono:
       Implementador, em `/corrigir`)
-- [ ] (`revisor-geral` e `test-engineer`, 1ª, 23/12/2026, correção `eliminacao-escape-homonimo-e-busca`) **Nome cadastrado com tabulação (ou outro
+- [x] *(feito na correção `2026-12-23-eliminacao-quebras-e-controles`)* (`revisor-geral` e `test-engineer`, 1ª, 23/12/2026, correção `eliminacao-escape-homonimo-e-busca`) **Nome cadastrado com tabulação (ou outro
       controle) no meio não sai do `jsonb`** (`troca-de-nome.ts`, `padraoDoNome`): juntar os `\s+` do nome antes do `JSON.stringify`, ou recusar controle
       no `correcaoDeNomeSchema`. Já era assim antes, e muda o que a troca casa. (dono: Implementador, em `/corrigir`)
-- [ ] (`privacy-guardian`, 1ª, 23/12/2026, correção `eliminacao-escape-homonimo-e-busca`) **A barra e a letra `n` (`t`, `r`, `b`, `f`) escritas
+- [x] *(feito na correção `2026-12-23-eliminacao-quebras-e-controles`)* (`privacy-guardian`, 1ª, 23/12/2026, correção `eliminacao-escape-homonimo-e-busca`) **A barra e a letra `n` (`t`, `r`, `b`, `f`) escritas
       literalmente antes do nome deixaram de casar no `jsonb`**: antes o nome saía trocado, e agora o pedido conclui com `nomeTrocado = true` com o nome no
       texto. Sugestão: aceitar o começo do nome depois de `\u0001` (a barra escrita) seguida dessas letras. Muda o que o caso "a barra seguida de `n`
       escrita no texto não é quebra de linha" afirma hoje. O `cenarios.md` (RF15) e a etapa 2 da eliminação na `techspec.md` do F3 ainda não registram o
       caso (`revisor-geral`, 2ª). (dono: Implementador, em `/corrigir`)
-- [ ] (`revisor-geral`, 1ª, 23/12/2026, correção `eliminacao-escape-homonimo-e-busca`) **A tela da busca não passa o termo para NFC antes de contar as
+- [x] *(feito na correção `2026-12-23-eliminacao-quebras-e-controles`)* (`revisor-geral`, 1ª, 23/12/2026, correção `eliminacao-escape-homonimo-e-busca`) **A tela da busca não passa o termo para NFC antes de contar as
       três letras** (`textos-dos-pedidos.ts`, `termoDaBusca`): "Jé" com o acento à parte é enviado e volta como `ENTRADA_INVALIDA`. (dono:
       Implementador, em `/corrigir`)
+- [ ] (`Implementador`, `privacy-guardian`, `conformidade-reviewer` e `revisor-geral`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **PRIORIDADE, antes do piloto:
+      caractere invisível no meio do nome ainda o esconde da troca** (hífen opcional U+00AD, espaço de largura zero U+200B a U+200D, comuns em texto
+      copiado de PDF), e o pedido conclui com `nomeTrocado = true`, que a escola repassa à família. O invisível pede uma
+      classe opcional entre todas as letras, com o custo da faixa medido antes. O `it.each` de "não é separador", em `eliminar-titular.int.test.ts`, também não
+      tem o U+200B (`test-engineer`, 3ª). (dono: Implementador, em `/corrigir`)
+- [ ] (`conformidade-reviewer`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **A frase "o nome foi trocado nos textos livres" é mais forte que a garantia**
+      (`textos-do-pedido.ts`, `TEXTO_DO_NOME_TROCADO`), a resolver **antes do piloto**: dizer que foi procurado e trocado onde apareceu escrito por completo, ou derivar a marca do total
+      de trocas. Já era assim antes. (dono: Joaquim)
+- [ ] (`privacy-guardian`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **Travessão (U+2014) e sinal de menos (U+2212) no lugar do hífen ainda escondem o nome**
+      (`HIFENS_DO_NOME`): muda o que a troca, o homônimo e a busca casam. (dono: Implementador, em `/corrigir`)
+- [ ] (`test-engineer`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **`\u000b` escrito como texto antes do nome ainda o esconde:** o `b` e o dígito do código contam como
+      letra. (dono: Implementador, em `/corrigir`)
+- [ ] (`test-engineer`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **A barra escrita antes de palavra do meio que começa por `n`, `t`, `r`, `b` ou `f` (`ana\nunes`) não
+      casa "Ana Nunes":** a letra é lida como parte do separador. (dono: Implementador, em `/corrigir`)
+- [ ] (`revisor-geral`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **Na letra de dois acentos, os dois soltos na ordem trocada não casam** ("Việt" como `e` +
+      U+0302 + U+0323), e o homônimo e a busca acham. (dono: Implementador, em `/corrigir`)
+- [ ] (`revisor-geral`, 2ª, 24/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **O comentário de `padraoDoNome` ficou longo**: deixar o essencial e a referência à
+      seção 5 da `techspec.md` do F3. (dono: Implementador, em `/corrigir`)
+- [ ] (`Arquiteto`, 24/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **O nome só de controles passa em `correcaoDeNomeSchema`** (`trim()` não os tira): contar depois de
+      `comEspacosSimples`. Já era assim antes. (dono: Implementador, em `/corrigir`)
+      Com o nome só de controles a troca não procura nada e o pedido conclui com `nomeTrocado = true`: fazer junto com a frase de `TEXTO_DO_NOME_TROCADO`
+      (`conformidade-reviewer` e `privacy-guardian`, 3ª), e incluir o caso de API que recusa o nome (`test-engineer`, 3ª).
+- [ ] (`revisor-geral` e `tenancy-guardian`, 3ª, 24/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **U+0000 no termo da busca de titulares passa no schema**, e a busca
+      deve responder 500 em vez de `ENTRADA_INVALIDA` (deduzido, não testado pela API). Mesma causa da linha do byte NUL na discursiva e na redação. (dono: Implementador, em `/corrigir`)
+- [ ] (`revisor-geral`, 3ª, 24/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **O cenário dos controles no `cenarios.md` do F3 (RF15) não diz que o controle também não esconde o
+      homônimo nem o titular na busca.** (dono: Implementador, em `/corrigir`)

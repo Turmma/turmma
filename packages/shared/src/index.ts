@@ -1401,6 +1401,7 @@ export {
   ESTADOS_DO_PEDIDO,
   ESTADOS_DO_TITULAR,
   buscaDeTitularesSchema,
+  comEspacosSimples,
   compartilhamentoSchema,
   correcaoDeNomeSchema,
   itemDoPedidoSchema,
@@ -1422,6 +1423,7 @@ export {
   HORAS_AGENDADO_PARA_ALERTAR,
   HORAS_PARA_REENFILEIRAR_A_ELIMINACAO,
   PRAZO_DA_ELIMINACAO_DIAS,
+  SEPARADORES_DO_NOME,
   SOLICITANTES_DO_PEDIDO,
   TIPOS_DE_PEDIDO_DO_TITULAR,
 } from './privacidade/titular.js'

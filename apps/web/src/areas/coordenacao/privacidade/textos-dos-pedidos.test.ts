@@ -73,6 +73,17 @@ describe('termoDaBusca: nenhuma busca sai com menos de 3 letras', () => {
     expect(termoDaBusca('   Ana  ')).toEqual({ ok: true, termo: 'Ana' })
     expect(TEXTO_DO_TERMO_CURTO).toContain(String(MINIMO_DE_LETRAS_DO_TERMO))
   })
+
+  it('conta as letras com o acento na letra, como a API: "Jé" com o acento à parte são duas, e o termo sai composto', () => {
+    expect(termoDaBusca('Je\u0301')).toEqual({ ok: false, erro: TEXTO_DO_TERMO_CURTO })
+    expect(termoDaBusca('Jose\u0301')).toEqual({ ok: true, termo: 'Jos\u00e9' })
+  })
+
+  it('o controle não conta como letra, como a API: só de controles ou com uma letra só, nenhuma busca sai, e entre as palavras ele vira um espaço', () => {
+    expect(termoDaBusca('\u0001\u0001\u0001')).toEqual({ ok: false, erro: TEXTO_DO_TERMO_CURTO })
+    expect(termoDaBusca('a\u0001\u0001')).toEqual({ ok: false, erro: TEXTO_DO_TERMO_CURTO })
+    expect(termoDaBusca('Ana\u0001 Souza')).toEqual({ ok: true, termo: 'Ana Souza' })
+  })
 })
 
 describe('descricaoDoAchado: o que separa dois homônimos na lista da busca', () => {
