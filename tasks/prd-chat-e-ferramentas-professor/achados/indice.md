@@ -164,3 +164,12 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2026-12-23 13:30:35 | `llm-integrator` | 2ª | APROVADO | `7_task` | As três da 1ª rodada continuam no código. Estão em `tasks/prd-chat-e-ferramentas-professor/achados/7_task.md`: |
 | 2026-12-23 13:30:35 | `conformidade-reviewer` | 2ª | APROVADO | `7_task` | duas, repetidas da 1ª rodada, abaixo |
 | 2026-12-23 13:31:07 | `frontend-reviewer` | 2ª | APROVADO | `7_task` | Conversa a 360 px acima de 600 caracteres (já apontada na rodada 1): em `.processo/ordens/fotos-7/conversa-601--celular.png`, a barra presa toma quase a tela.… |
+| 2026-12-24 03:20:59 | `conformidade-reviewer` | 1ª | APROVADO | `15_task` | As fotos não mostram a linha do pedido junto de um cartão com o resultado pronto: a `mesa15--2` saiu com a geração recusada. O caso está coberto em unidade (`o… |
+| 2026-12-24 03:21:27 | `revisor-geral` | 1ª | APROVADO | `15_task` | A linha some por ação feita em outra conversa. |
+| 2026-12-24 03:22:15 | `frontend-reviewer` | 1ª | APROVADO | `15_task` | Pedido seguinte com o cartão preso em `/conversa` (`apps/web/src/areas/professor/assistente/Conversa.tsx`, `startNestaConversa`). Com o resultado pronto, a… |
+| 2026-12-24 03:23:00 | `test-engineer` | 1ª | REPROVADO | `15_task` | Cláusula nova sem bloco de mutação, com motivo falso. |
+| 2026-12-24 04:08:58 | `conformidade-reviewer` | 2ª | APROVADO | `15_task` | Nenhuma foto mostra a linha do pedido junto de um cartão com o resultado pronto. A `mesa15--2-linha-e-cartao-com-o-desfecho` é de uma geração recusada. Vale… |
+| 2026-12-24 04:09:03 | `infra-guardian` | 2ª | APROVADO | `15_task` | Em `mesa15--7-recusa-na-conversa--celular.png`, a frase do pedido anterior não aparece: a caixa fixa cobre o trecho abaixo da resposta. Pode ser só efeito da… |
+| 2026-12-24 04:09:27 | `frontend-reviewer` | 2ª | APROVADO | `15_task` | Frase coberta pela caixa a 360 px (`mesa15--4-recusa-e-texto-novo-acima-de-600--celular.png`, `apps/web/src/areas/professor/assistente/Conversa.tsx:230`):… |
+| 2026-12-24 04:09:34 | `revisor-geral` | 2ª | APROVADO | `15_task` | "Sem aplicar" da ordem r1 ainda não está na árvore. |
+| 2026-12-24 04:09:41 | `test-engineer` | 2ª | APROVADO | `15_task` | Acrescentar à tabela "Testes que provam a regra" do `15_task.md` a linha do caso novo, "a falha do envio seguinte é a dela". Hoje ele só aparece em "Mutações". |

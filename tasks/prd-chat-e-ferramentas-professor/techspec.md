@@ -174,7 +174,8 @@ Estados, textos e foco em `cenarios.md` §3.
 - **A conversa à vista é a do endereço** (5.0): Início envia sem `conversaId` e abre uma nova; a caixa, o "Só conversar" e o "Tentar de novo" de uma
   conversa enviam o `conversaId` dela (salvo o "Tentar de novo" do envio que não foi aceito, que repete como estava, com a mesma chave). A web não lê mais o `GET /assistente/conversa` (a mais recente), que ficou na API até a 14.0
 - **O `202` com o cartão aberto em `/conversa`** (15.0): sem ter mandado gerar, o cartão passa à conversa que nasce **sem remontar**, com o digitado; tendo mandado, a tela
-  fica em `/conversa` até ele fechar, com o link para a conversa do pedido (`cenarios.md` §3)
+  fica em `/conversa` até ele fechar, com o link para a conversa do pedido (`cenarios.md` §3). O apagar da conversa do pedido
+  esquece a marca do nascimento, e a linha sai; com o foco dentro do cartão, o que muda na conversa não a rola até o fim
 - **A lista** (6.0): `ListaDeConversas`, agrupada no cliente pelo dia de `America/Sao_Paulo`. A ≥ 1024 px, na lateral, com
   "Nova conversa", rolando **por dentro**, o pé com "Sair" à vista; no trilho e abaixo de 768 px, a página
   `/conversas`. **Do pé do professor, fixo fica só o "Sair"** (lateral e gaveta): a pessoa, "Sua conta" e a Aparência vêm depois da lista, no que

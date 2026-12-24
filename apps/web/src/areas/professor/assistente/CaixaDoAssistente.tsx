@@ -44,6 +44,8 @@ interface PropsDaCaixa {
    * pedido a tira, e a frase fica num lugar só.
    */
   readonly aoDizerARecusa?: (chaveEnvio: string) => void
+  /** A recusa por tamanho chegou com outro texto na caixa, que fica: quem mostra a falha diz que ela é do pedido anterior. */
+  readonly aoManterOutroTexto?: (chaveEnvio: string) => void
   /**
    * O Início: a caixa sem o menu **Ferramenta**, e no lugar dele os atalhos embaixo (`AtalhosDeFerramenta`). Sem o menu, o
    * pedido escrito nunca leva ferramenta escolhida: vai ao Assistente, que pergunta antes (D18).
@@ -51,6 +53,13 @@ interface PropsDaCaixa {
   readonly semMenu?: boolean
   /** Só com `semMenu`: a função suspensa na escola (pela coordenação ou pela Turmma) desliga o atalho da ferramenta que ela executa (D60). */
   readonly funcaoSuspensa?: (funcao: ChaveDeFuncao) => boolean
+}
+
+/** Conta a quem mostra a falha do pedido, antes de desenhar, o que a caixa fez com a recusa. */
+function useAvisoDaRecusa(chaveEnvio: string | undefined, avisar: ((chaveEnvio: string) => void) | undefined): void {
+  useLayoutEffect(() => {
+    if (chaveEnvio !== undefined) avisar?.(chaveEnvio)
+  }, [chaveEnvio, avisar])
 }
 
 /**
@@ -66,9 +75,10 @@ interface PropsDaCaixa {
  * caixa. O pedido enviado sem atalho vai sempre ao Assistente.
  *
  * O texto é limpo e o estado muda na hora do envio, sem esperar resposta nenhuma: o segundo Enter não manda de novo.
- * Com mais de 600 caracteres nada sai nem abre cartão pelo enviar (`PromptInput`); se a API recusar por tamanho, o texto volta.
+ * Com mais de 600 caracteres nada sai nem abre cartão pelo enviar (`PromptInput`); se a API recusar por tamanho, o texto volta,
+ * e, com outro já escrito, fica o mais novo.
  */
-export function CaixaDoAssistente({ turmas, turma, conversa, start: iniciar, respondendo, desligada, textoInicial = '', depois, aoDizerARecusa, semMenu = false, funcaoSuspensa = () => false }: PropsDaCaixa) {
+export function CaixaDoAssistente({ turmas, turma, conversa, start: iniciar, respondendo, desligada, textoInicial = '', depois, aoDizerARecusa, aoManterOutroTexto, semMenu = false, funcaoSuspensa = () => false }: PropsDaCaixa) {
   const [texto, definirTexto] = useState(textoInicial)
   const [ferramenta, definirFerramenta] = useState<Ferramenta | typeof SEM_FERRAMENTA>(SEM_FERRAMENTA)
   const escolhida = ferramenta === SEM_FERRAMENTA ? undefined : ferramentaDoCatalogo(ferramenta)
@@ -79,10 +89,11 @@ export function CaixaDoAssistente({ turmas, turma, conversa, start: iniciar, res
   // memória da aba, é gravada num efeito.
   const ciclo = useTabStore(cicloDaConversa(conversa))
   const recusa = ciclo?.etapa === 'falhou' && ciclo.erro === ErrorCode.MENSAGEM_LONGA_DEMAIS ? ciclo : undefined
-  const [recusaTratada, definirRecusaTratada] = useState<{ readonly chaveEnvio: string; readonly voltou: boolean }>()
+  const [recusaTratada, definirRecusaTratada] = useState<{ readonly chaveEnvio: string; readonly voltou: boolean; readonly ficouOutro: boolean }>()
   if (recusa !== undefined && recusa.chaveEnvio !== recusaTratada?.chaveEnvio) {
-    const voltou = texto === '' && recusadoJaDevolvido(conversa).read() !== recusa.chaveEnvio
-    definirRecusaTratada({ chaveEnvio: recusa.chaveEnvio, voltou })
+    const ficouOutro = texto !== ''
+    const voltou = !ficouOutro && recusadoJaDevolvido(conversa).read() !== recusa.chaveEnvio
+    definirRecusaTratada({ chaveEnvio: recusa.chaveEnvio, voltou, ficouOutro })
     if (voltou) definirTexto(recusa.pedido.texto)
   }
   const devolvido = recusaTratada?.voltou === true ? recusaTratada.chaveEnvio : undefined
@@ -90,10 +101,11 @@ export function CaixaDoAssistente({ turmas, turma, conversa, start: iniciar, res
     if (devolvido !== undefined) recusadoJaDevolvido(conversa).guardar(devolvido)
   }, [devolvido, conversa])
 
+  const doAnterior = recusaTratada?.ficouOutro === true ? recusaTratada.chaveEnvio : undefined
+  useAvisoDaRecusa(doAnterior, aoManterOutroTexto)
+
   const recusaDitaAqui = contagemDoPedido(texto, TAMANHO_MAXIMO_DO_PEDIDO).acima ? recusa?.chaveEnvio : undefined
-  useLayoutEffect(() => {
-    if (recusaDitaAqui !== undefined) aoDizerARecusa?.(recusaDitaAqui)
-  }, [recusaDitaAqui, aoDizerARecusa])
+  useAvisoDaRecusa(recusaDitaAqui, aoDizerARecusa)
 
   function openCartao(daFerramenta: Ferramenta, pedido: string): void {
     openCartaoNaConversa(conversa, { ferramenta: daFerramenta, iniciais: iniciaisDoPedido(daFerramenta, pedido, turma.valor) })

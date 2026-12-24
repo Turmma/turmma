@@ -140,10 +140,10 @@ test.describe('a conversa (11.3)', () => {
     api.conversa = [...api.conversa, linhaDoArtefato(artefato.titulo, artefato.id)]
     api.concluir(api.ultimaExecucao(), { tipo: 'artefato', artefatoId: artefato.id, entregaId: null })
     await expect(cartao.getByText(artefato.titulo)).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
-    // A conversa é lida de novo quando o cartão termina: a linha dele aparece, com o caminho até a folha e o aviso de rascunho.
+    // A conversa é lida de novo quando o cartão termina: a linha dele aparece, com o caminho até a folha e o aviso de que foi feito pela IA.
     const linha = conversa.locator('article').filter({ hasText: `Criado em Criados: ${artefato.titulo}` })
     await expect(linha.getByRole('link', { name: 'Abrir em Criados' })).toHaveAttribute('href', `/professor/artefatos/${artefato.id}`, { timeout: SCREEN_TIMEOUT_MS })
-    await expect(linha).toContainText('É um rascunho: revise antes de usar com a turma.')
+    await expect(linha).toContainText('Feito pela IA: revise antes de usar com a turma.')
     expect(await page.getByRole('main').innerText()).not.toMatch(VOCABULARIO_DE_NOTA)
     // A troca de "Gerando…" pelo resultado é anunciada a quem não vê a tela.
     await expect(cartao.locator('[data-anuncio-do-resultado]')).toHaveText('Atividade: geração concluída. O resultado está logo abaixo do pedido.')
@@ -564,7 +564,7 @@ test.describe('cada conversa no próprio endereço (chat-e-ferramentas-professor
     await aPrimeira()
   })
 
-  test('a segunda professora, na mesma aba, não encontra o pedido nem o cartão da primeira, nem depois de ler o `202` atrasado dela', async ({ page, hasTouch }) => {
+  test('a segunda professora, na mesma aba, não encontra o pedido, o cartão que gerava nem a linha da primeira, nem depois de ler o `202` atrasado dela', async ({ page, hasTouch }) => {
     test.slow()
     const { api, professora } = await loadUnthrottled(page, () => entrar(page, hasTouch))
     const segunda = await criarProfessoraNaEscola(professora)
@@ -580,22 +580,32 @@ test.describe('cada conversa no próprio endereço (chat-e-ferramentas-professor
     await activate(page.getByRole('button', { name: 'Ferramenta', exact: true }), hasTouch)
     await activate(page.getByRole('menuitemradio', { name: /Rubrica/ }), hasTouch)
     await expect(cartao).toHaveCount(1)
+    // O cartão gera antes de ela sair: é o que seguraria o endereço, com a linha, quando o `202` chegasse.
+    await cartao.getByLabel(/Enunciado da questão/).fill('Explique o que é o reagente limitante.')
+    await activate(cartao.getByRole('button', { name: 'Gerar rubrica' }), hasTouch)
+    await expect.poll(() => api.pedidosEm(/gerar$/).length).toBe(1)
 
     await abrirNavegacao(page, hasTouch)
     await activate(lateral(page).getByRole('button', { name: 'Sair' }), hasTouch)
     await expect(page).toHaveURL(/\/entrar$/, { timeout: SIGN_IN_TIMEOUT_MS })
     await entrarPorEmail(page, segunda, hasTouch)
     await esperarNovaConversa(page, segunda.nome)
+    const consultasDaPrimeira = api.consultasDeExecucao.length
     await soltarEEsperarO202Lido(page, envio.abrir)
     await expect(page).toHaveURL(/\/professor\/nova-conversa$/)
     await expect(page.getByRole('link', { name: 'Voltar ao pedido' })).toHaveCount(0)
+    // Sem pedido nem cartão, `/conversa` volta ao Início: nem a linha nem o cartão ficaram.
+    await irPara(page, '/professor/conversa')
+    await expect(page).toHaveURL(/\/professor\/nova-conversa$/, { timeout: SCREEN_TIMEOUT_MS })
+    await expect(page.getByRole('link', { name: 'Abrir a conversa do pedido' })).toHaveCount(0)
+    await expect(cartao).toHaveCount(0)
 
     await irPara(page, `/professor/conversa/${api.conversaId}`)
     await expect(page.getByRole('heading', { level: 1, name: api.tituloDaConversa })).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
     await expect(cartao).toHaveCount(0)
     await expect(page.locator('[data-pensando]')).toHaveCount(0)
     await expect(page.getByRole('main')).not.toContainText('pedido da primeira professora')
-    expect(api.consultasDeExecucao).toHaveLength(0)
+    expect(api.consultasDeExecucao).toHaveLength(consultasDaPrimeira)
   })
 
   test('a conversa longa com o cartão e o título de 80 letras: a página não rola a 1366 × 768 e nada rola de lado a 360 px', async ({ page, hasTouch }) => {

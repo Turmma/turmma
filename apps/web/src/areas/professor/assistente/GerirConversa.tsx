@@ -239,7 +239,7 @@ export function useGerirConversa(conversaId: string | undefined, titulo: string 
     <ConfirmDialog
       titulo={`Apagar “${titulo}”?`}
       familia="perigo"
-      resumo={[{ rotulo: 'Não dá para desfazer', valor: 'As mensagens saem do sistema na próxima noite.' }]}
+      resumo={[{ rotulo: 'Não dá para desfazer', valor: 'As mensagens saem do sistema nas próximas noites.' }]}
       efeito="O que você criou nela continua em Criados."
       rotuloDeConfirmar="Apagar"
       rotuloConfirmando="Apagando…"

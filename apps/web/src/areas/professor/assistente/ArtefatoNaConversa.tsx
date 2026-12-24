@@ -13,8 +13,9 @@ interface PropsDoGerado {
 
 /**
  * A linha do que um cartão desta conversa gerou (F7; RF2): o título, a ferramenta e o caminho até a folha em Criados. Junto
- * do link vai o que ele abre: **um rascunho**, que a professora revisa antes de usar (regra 70, item 3). A turma que ela
- * não acompanha mais não tem link (a API responde sem o id): o título fica, com o motivo.
+ * do link vai o aviso de que foi **feito pela IA** e se revisa antes de usar (regra 70, item 3): o mesmo em todo estado do
+ * artefato, que a linha não conhece. A turma que ela não acompanha mais não tem link (a API responde sem o id): o título
+ * fica, com o motivo.
  *
  * Na conversa de **ano encerrado** ficam o título, a ferramenta e o ano, sem link: Criados mostra só o ano em curso (RF4).
  */
@@ -38,7 +39,7 @@ export function ArtefatoNaConversa({ mensagem, encerrada, ano }: PropsDoGerado) 
         <p className="text-sm text-sutil">Você não acompanha mais esta turma.</p>
       ) : (
         <>
-          <p className="text-sm text-sutil">É um rascunho: revise antes de usar com a turma.</p>
+          <p className="text-sm text-sutil">Feito pela IA: revise antes de usar com a turma.</p>
           {/* Relativo à área: o `Route` aninhado em `/professor` resolve o `to` a partir da base dela. */}
           <Link to={caminhoDoArtefatoDoProfessor(artefatoId)} aria-label={`Abrir em Criados: ${titulo}`} className={buttonVariants({ variante: 'secundario', tamanho: 'compacto' })}>
             Abrir em Criados
