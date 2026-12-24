@@ -1,9 +1,11 @@
+import { comEspacosSimples, SEPARADORES_DO_NOME } from '@educa/shared'
 import { sql, type SQL } from 'drizzle-orm'
 import { TABELAS_AUDITADAS_NA_TROCA_DE_NOME } from '../auditoria/acoes.js'
 import { AuditoriaRecorder } from '../auditoria/auditoria-recorder.js'
 import type { AutoriaDoCicloDeVida } from '../ciclo-de-vida/ciclo-de-vida.service.js'
 import { requireEscolaId } from '../context/context-escola.js'
 import type { Database } from '../db/database.js'
+import { APOSTROFOS_DO_NOME, HIFENS_DO_NOME } from './nome-comparavel.js'
 
 /** O que entra no lugar do nome: o mesmo texto nas oito colunas, para quem lê saber que havia um nome ali. */
 export const NOME_REMOVIDO = '[nome removido]'
@@ -14,8 +16,11 @@ export const FAIXA_DA_TROCA_DE_NOME = 1000
 /**
  * O teto de texto de cada faixa, além do de linhas: o custo do regex cresce com os bytes, e o worker roda com `statement_timeout` de
  * 2 s (regra 80, item 3). Só com as duas caixas, antes do NFD, 1.000 linhas de 12 KB levaram 580 ms e 1.000 de 50 KB passaram de 2 s.
- * Com o padrão de hoje (NFC e NFD), um `update` em `jsonb` de cerca de 4 MB levou de 0,5 s (o nome uma vez por linha) a 1,56 s (90
- * vezes por linha), numa máquina sob carga. A faixa sempre leva ao menos uma linha.
+ * Com o padrão de hoje (NFC e NFD, um lookbehind só, os escapes do JSON lidos como os caracteres), o custo de um `update` em `jsonb` de cerca de
+ * 4 MB cresce com o tamanho do nome e com as vezes que ele aparece por linha (o Postgres refaz o lookbehind do começo do texto a
+ * cada uma). Numa máquina sob carga: 0,05 s (o nome que não aparece), 0,7 s (12 letras, 90 vezes), 1,7 s (55 letras, 68 vezes) e
+ * 3,7 a 4,1 s (cerca de 200 letras, 12 a 19 vezes), que **passa dos 2 s** e falha o job em toda tentativa. É improvável em texto
+ * real, e está no `TODO.md` ("Medir a faixa da troca de nome na VPS"). A faixa sempre leva ao menos uma linha.
  */
 export const ORCAMENTO_DA_FAIXA_EM_BYTES = 4 * 1024 * 1024
 
@@ -86,40 +91,131 @@ const AUDITADAS: ReadonlySet<string> = new Set(TABELAS_AUDITADAS_NA_TROCA_DE_NOM
 
 /** O que é parte de uma palavra: letra, número, `_` e o acento à parte do NFD (U+0300 a U+036F), que o `[[:alnum:]]` não inclui. */
 const DA_PALAVRA = '[[:alnum:]_\u0300-\u036f]'
-/** Fronteira de palavra antes do nome. No JSON, também depois de um escape (`\n`, `\t`): a `n` do `\n` não é letra da palavra. */
-const ANTES_DO_NOME_EM_TEXTO = `(?<!${DA_PALAVRA})`
-const ANTES_DO_NOME_EM_JSON = `(?:(?<!${DA_PALAVRA})|(?<=\\\\[nrtbf]))`
+/** Fronteira de palavra antes e depois do nome. */
+const ANTES_DO_NOME = `(?<!${DA_PALAVRA})`
 const DEPOIS_DO_NOME_EM_TEXTO = `(?!${DA_PALAVRA})`
 /** Em JSON, o nome que é o fim de uma **chave** (`"tipo":`) não é trocado: a chave faz parte do formato, e o check do tipo a exige. */
 const DEPOIS_DO_NOME_EM_JSON = `(?!${DA_PALAVRA})(?!"[[:space:]]*:)`
 
 /**
+ * O que fica no lugar da barra escrita no texto (`\\` no `::text` do `jsonb`) enquanto o nome é procurado: um não caractere do
+ * Unicode, reservado para uso interno de programa. Não é letra nem espaço, e os 31 controles já têm dono (`ESCAPES_DO_JSON`).
+ */
+const MARCA_DA_BARRA = '\ufdd0'
+
+/** Os controles que o `::text` do `jsonb` escreve com uma letra. Os outros saem como `\u00XX`. */
+const ESCAPES_CURTOS: ReadonlyMap<number, string> = new Map([
+  [8, '\\b'],
+  [9, '\\t'],
+  [10, '\\n'],
+  [12, '\\f'],
+  [13, '\\r'],
+])
+
+/**
+ * Cada escape do `::text` do `jsonb` e o caractere que fica no lugar dele enquanto o nome é procurado: os 31 controles voltam a
+ * ser o que são, e a busca no documento lê o mesmo que no texto solto. A quebra de linha e a tabulação separam as palavras do
+ * nome, e a letra ou o último dígito do escape não é lido como parte dele ("Nelson" não casa o `\n` seguido de "elson"). O texto
+ * do `jsonb` não tem controle cru, e por isso a volta é exata, salvo para o texto que já traga um dos não caracteres usados como
+ * marca: na linha trocada, o U+FDD0 volta como barra, e o U+FDD1 a U+FDD5, como a letra (o documento segue válido). A barra
+ * escrita no texto vem primeiro: só a barra que sobra depois dela abre escape. A aspa (`\"`) fica como está: solta, fecharia o
+ * texto do documento.
+ */
+const ESCAPES_DO_JSON: ReadonlyArray<readonly [escrito: string, lido: string]> = [
+  ['\\\\', MARCA_DA_BARRA],
+  ...Array.from({ length: 31 }, (_, indice) => {
+    const codigo = indice + 1
+    return [ESCAPES_CURTOS.get(codigo) ?? `\\u${codigo.toString(16).padStart(4, '0')}`, String.fromCharCode(codigo)] as const
+  }),
+]
+
+/**
+ * A quebra de linha ou a tabulação que chegou como texto, a barra e a letra: a letra vira uma marca (outro não caractere), que
+ * não é parte de palavra e separa as do nome, e volta a ser a letra depois. A barra fica onde está.
+ */
+const LETRAS_DEPOIS_DA_BARRA: ReadonlyMap<string, string> = new Map([
+  ['n', '\ufdd1'],
+  ['t', '\ufdd2'],
+  ['r', '\ufdd3'],
+  ['b', '\ufdd4'],
+  ['f', '\ufdd5'],
+])
+
+type Troca = readonly [escrito: string, lido: string]
+
+/** A barra escrita no texto como a procura a lê: no `jsonb`, a marca dela; no texto solto, ela mesma. */
+const barraLida = (tipo: 'jsonb' | 'text'): string => (tipo === 'jsonb' ? MARCA_DA_BARRA : '\\')
+
+/** As trocas que marcam a letra depois da barra, a mesma no texto lido e no nome procurado. */
+const marcasDasLetras = (tipo: 'jsonb' | 'text'): Troca[] => [...LETRAS_DEPOIS_DA_BARRA].map(([letra, marca]) => [`${barraLida(tipo)}${letra}`, `${barraLida(tipo)}${marca}`])
+
+/**
+ * As formas em que uma letra pode estar escrita: a composta (NFC), a toda separada (NFD) e, na letra de dois acentos ("ễ"), com
+ * um deles na letra e o outro à parte. Só entra a que o Unicode lê como a mesma letra.
+ */
+function formasDaLetra(letra: string): string[] {
+  const separada = letra.normalize('NFD')
+  const [base = '', ...acentos] = separada
+  const pelaMetade = acentos.map((acento, i) => `${(base + acento).normalize('NFC')}${acentos.filter((_, j) => j !== i).join('')}`)
+  return [letra, separada, ...pelaMetade.filter((forma) => forma.normalize('NFC') === letra.normalize('NFC'))]
+}
+
+/** O pedaço da expressão que casa uma letra do nome: qualquer grafia do apóstrofo ou do hífen, as duas caixas e as formas do acento. */
+function pedacoDaLetra(letra: string): string {
+  const grafias = [APOSTROFOS_DO_NOME, HIFENS_DO_NOME].find((iguais) => iguais.includes(letra))
+  if (grafias !== undefined) return `[${grafias}]`
+  const caixas = [letra, letra.toLowerCase(), letra.toUpperCase()].filter((caixa) => [...caixa].length === 1)
+  const formas = [...new Set(caixas.flatMap(formasDaLetra))]
+  // A forma com o acento à parte tem mais de um ponto de código, e não cabe numa classe `[...]`.
+  if (formas.some((forma) => [...forma].length > 1)) return `(?:${formas.join('|')})`
+  if (formas.length > 1) return `[${formas.join('')}]`
+  return ESPECIAIS_DO_REGEX.has(letra) ? `\\${letra}` : letra
+}
+
+/**
  * A expressão regular do nome para o Postgres (`regexp_replace` e `~`, sem a flag `i`): **sem caixa** montada letra a
  * letra, e não pela flag, para não depender da configuração de caractere do banco; com **fronteira de palavra**
- * (`Ana Souza` dentro de `Mariana Souza` não casa); espaços do nome casam qualquer espaço, seguido ou não de outro; e **nas
- * duas formas do acento**, qualquer que seja a do cadastro e a do texto, sem reescrever o resto dele: a letra sem acento vira
- * uma classe (`[aA]`), e a com acento, uma alternação (`(?:é|É|…)`) das duas caixas com o acento na letra (NFC) e à parte
- * (NFD). A letra com dois acentos, que o português não tem, só casa inteira (NFC) ou toda separada (NFD). No `jsonb` o nome é
- * escapado **para JSON antes de virar regex** (`"`, `\`, controle), porque é o `::text` do
- * `jsonb` que se procura, e o apóstrofo e o acento saem como estão. Todo metacaractere de regex do nome é escapado.
+ * (`Ana Souza` dentro de `Mariana Souza` não casa); espaços do nome casam qualquer espaço ou controle (`SEPARADORES_DO_NOME`),
+ * seguido ou não de outro; o apóstrofo e o hífen, qualquer grafia deles; e **o acento nas formas de `formasDaLetra`** (na letra
+ * de dois acentos, os dois soltos na ordem trocada não casam: `TODO.md`), qualquer que seja a do cadastro e a do texto, sem
+ * reescrever o resto dele: a letra sem acento vira uma classe (`[aA]`), e a
+ * com acento, uma alternação (`(?:é|É|…)`) das duas caixas.
+ *
+ * **A barra escrita no texto** separa as palavras como um espaço, sozinha ("Ana\Souza") ou com a letra `n`, `t`, `r`, `b` ou `f`
+ * (`LETRAS_DEPOIS_DA_BARRA`). O nome que
+ * começa por essa letra, logo depois da barra, casa também a marca dela: "\nelson" é "Nelson" depois de uma barra.
+ *
+ * No `jsonb` a procura é no `::text` já lido por `ESCAPES_DO_JSON`: do nome, só a barra vira a marca e a aspa é escapada, e o
+ * controle fica cru. O nome que tem a barra e a letra é marcado como o texto. Todo metacaractere de regex do nome é escapado.
+ * Um lookbehind só e nenhum grupo de captura: o grupo, com o segundo ramo nos espaços, dobrava o custo do nome comprido
+ * (`ORCAMENTO_DA_FAIXA_EM_BYTES`).
  */
-export function padraoDoNome(nome: string, tipo: 'jsonb' | 'text'): string {
-  const composto = nome.trim().normalize('NFC')
-  const alvo = (tipo === 'jsonb' ? JSON.stringify(composto).slice(1, -1) : composto).replace(/\s+/gu, ' ')
-  let corpo = ''
-  for (const letra of alvo) {
-    if (letra === ' ') {
-      corpo += '[[:space:]]+'
-      continue
-    }
-    const caixas = [letra, letra.toLowerCase(), letra.toUpperCase()].filter((caixa) => [...caixa].length === 1)
-    const formas = [...new Set(caixas.flatMap((caixa) => [caixa, caixa.normalize('NFD')]))]
-    // A forma com o acento à parte tem mais de um ponto de código, e não cabe numa classe `[...]`.
-    if (formas.some((forma) => [...forma].length > 1)) corpo += `(?:${formas.join('|')})`
-    else if (formas.length > 1) corpo += `[${formas.join('')}]`
-    else corpo += ESPECIAIS_DO_REGEX.has(letra) ? `\\${letra}` : letra
-  }
-  return tipo === 'jsonb' ? `${ANTES_DO_NOME_EM_JSON}${corpo}${DEPOIS_DO_NOME_EM_JSON}` : `${ANTES_DO_NOME_EM_TEXTO}${corpo}${DEPOIS_DO_NOME_EM_TEXTO}`
+function padraoDoNome(nome: string, tipo: 'jsonb' | 'text'): string {
+  const composto = comEspacosSimples(nome)
+  const comoNoDocumento = (): string => composto.replaceAll('\\', MARCA_DA_BARRA).replaceAll('"', '\\"')
+  const escritoNaColuna = tipo === 'jsonb' ? comoNoDocumento() : composto
+  const alvo = marcasDasLetras(tipo).reduce((texto, [escrito, marca]) => texto.replaceAll(escrito, marca), escritoNaColuna)
+  const separador = `[${SEPARADORES_DO_NOME}${tipo === 'jsonb' ? MARCA_DA_BARRA : '\\\\'}${[...LETRAS_DEPOIS_DA_BARRA.values()].join('')}]`
+  const partes = [...alvo].map((letra) => (letra === ' ' ? `${separador}+` : pedacoDaLetra(letra)))
+  const marcaDoComeco = LETRAS_DEPOIS_DA_BARRA.get(alvo.charAt(0).toLowerCase())
+  if (marcaDoComeco !== undefined) partes[0] = `(?:${String(partes[0])}|${marcaDoComeco})`
+  return `${ANTES_DO_NOME}${partes.join('')}${tipo === 'jsonb' ? DEPOIS_DO_NOME_EM_JSON : DEPOIS_DO_NOME_EM_TEXTO}`
+}
+
+/** A condição que acha o nome no campo e o valor do campo já sem ele, para o `where` e o `set` da mesma instrução. */
+export function trocaDoNome(campo: SQL, nome: string, tipo: 'jsonb' | 'text'): { readonly casa: SQL; readonly trocado: SQL } {
+  const padrao = padraoDoNome(nome, tipo)
+  const trocas: readonly Troca[] = [...(tipo === 'jsonb' ? ESCAPES_DO_JSON : []), ...marcasDasLetras(tipo)]
+  const texto = tipo === 'jsonb' ? sql`${campo}::text` : campo
+  // Os 26 controles que saem como `\u00XX` são raros: os `replace` deles só rodam no documento que tem algum, e não nos 4 MB de toda faixa.
+  const semRaros = trocas.filter(([escrito]) => !escrito.startsWith('\\u'))
+  const conformeODocumento = (montar: (lista: typeof trocas) => SQL): SQL =>
+    tipo === 'jsonb' ? sql`case when strpos(${texto}, ${'\\u00'}) > 0 then ${montar(trocas)} else ${montar(semRaros)} end` : montar(trocas)
+  const lido = conformeODocumento((lista) => lista.reduce((valor, [escrito, marca]) => sql`replace(${valor}, ${escrito}, ${marca})`, texto))
+  const semNome = sql`regexp_replace(${lido}, ${padrao}, ${NOME_REMOVIDO}, 'g')`
+  // Na ordem contrária: a barra é a primeira a ser lida e a última a voltar.
+  const devolvido = conformeODocumento((lista) => lista.reduceRight((valor, [escrito, marca]) => sql`replace(${valor}, ${marca}, ${escrito})`, semNome))
+  return { casa: sql`${lido} ~ ${padrao}`, trocado: tipo === 'jsonb' ? sql`${devolvido}::jsonb` : devolvido }
 }
 
 /** Os `id`s da faixa que cabem no orçamento de bytes, em ordem: ao menos o primeiro, e nenhum que faça a soma passar dele. */
@@ -158,13 +254,12 @@ export class TrocaDeNome {
 
   async trocar({ pedidoId, nome, autoria, janelaAberta, faixa = FAIXA_DA_TROCA_DE_NOME }: PedidoDeTroca): Promise<ResultadoDaTroca> {
     const escolaId = requireEscolaId()
-    // Nome vazio casaria tudo: nada a procurar.
-    if (nome.trim() === '') return { concluida: true, linhas: 0 }
+    // Nome sem letra (só espaço ou controle) casaria tudo: nada a procurar.
+    if (comEspacosSimples(nome) === '') return { concluida: true, linhas: 0 }
     let linhas = 0
     // Uma entrada de auditoria por linha, mesmo quando duas colunas dela mudam (`consumo_ia.entrada` e `.saida`, `artefato.titulo` e `.conteudo`).
     const auditadas = new Set<string>()
     for (const coluna of COLUNAS_DA_TROCA_DE_NOME) {
-      const padrao = padraoDoNome(nome, coluna.tipo)
       let depoisDe: string | undefined
       for (;;) {
         if (janelaAberta()) return { concluida: false, linhas }
@@ -172,7 +267,7 @@ export class TrocaDeNome {
           const examinadas = await tx.execute<{ id: string; bytes: number }>(this.#examinar(coluna, escolaId, depoisDe, faixa))
           if (examinadas.rows.length === 0) return { ultimo: undefined, fim: true, alteradas: 0 }
           const ids = idsDentroDoOrcamento(examinadas.rows)
-          const alteradas = await tx.execute<{ id: string }>(this.#trocar(coluna, escolaId, ids, padrao))
+          const alteradas = await tx.execute<{ id: string }>(this.#trocar(coluna, escolaId, ids, nome))
           if (AUDITADAS.has(coluna.tabela)) {
             const tabela = coluna.tabela as (typeof TABELAS_AUDITADAS_NA_TROCA_DE_NOME)[number]
             const novas = alteradas.rows.map(({ id }) => id).filter((id) => !auditadas.has(`${tabela}/${id}`))
@@ -206,22 +301,15 @@ export class TrocaDeNome {
   }
 
   /** A troca nas linhas da faixa que casam com o nome, devolvendo as que mudaram. */
-  #trocar(coluna: ColunaDaTroca, escolaId: string, ids: readonly string[], padrao: string): SQL {
+  #trocar(coluna: ColunaDaTroca, escolaId: string, ids: readonly string[], nome: string): SQL {
     const tabela = sql.identifier(coluna.tabela)
     const campo = sql.identifier(coluna.coluna)
     const lista = `{${ids.join(',')}}`
-    if (coluna.tipo === 'jsonb') {
-      return sql`
-        update ${tabela} set ${campo} = regexp_replace(${campo}::text, ${padrao}, ${NOME_REMOVIDO}, 'g')::jsonb
-        where escola_id = ${escolaId} and id = any(${lista}::uuid[]) and ${campo}::text ~ ${padrao}
-        returning id
-      `
-    }
+    const { casa, trocado } = trocaDoNome(sql`${campo}`, nome, coluna.tipo)
     const limite = coluna.limite
-    const trocado = sql`regexp_replace(${campo}, ${padrao}, ${NOME_REMOVIDO}, 'g')`
     return sql`
       update ${tabela} set ${campo} = ${limite === undefined ? trocado : sql`left(${trocado}, ${limite})`}
-      where escola_id = ${escolaId} and id = any(${lista}::uuid[]) and ${campo} ~ ${padrao}
+      where escola_id = ${escolaId} and id = any(${lista}::uuid[]) and ${casa}
       returning id
     `
   }

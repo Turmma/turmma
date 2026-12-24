@@ -422,13 +422,13 @@ describe('pedido do titular (F3, tarefa 11.0): busca, prévia, registro, lista, 
       captura.varrerTudo([sentinela])
     })
 
-    it('chegouEm no futuro, nome vazio, só de espaço ou acima de 200 e termo de duas letras, de espaços ou acima de 200 dão ENTRADA_INVALIDA', async () => {
+    it('chegouEm no futuro, nome vazio, só de espaço ou acima de 200 e termo de duas letras, de espaços, de controles ou acima de 200 dão ENTRADA_INVALIDA', async () => {
       const a = await escolaComPessoas()
       const aluno = a.alunos[0]
       if (aluno === undefined) throw new Error('aluno de teste não criado')
 
       expect(resposta(await registrar(a.coordenacao, aluno.id, { chegouEm: AMANHA() }))).toEqual(ENTRADA_INVALIDA)
-      for (const termo of ['ab', '   ', ' ab ', 'x'.repeat(201)]) {
+      for (const termo of ['ab', '   ', ' ab ', '\u0001\u0001\u0001', 'a\u0001\u0001', '\u0085\u0085\u0085', 'x'.repeat(201)]) {
         expect(resposta(await buscar(a.coordenacao, termo)), JSON.stringify(termo.slice(0, 10))).toEqual(resposta(ENTRADA_INVALIDA))
       }
       expect(resposta(await buscar(a.coordenacao, ''))).toEqual(ENTRADA_INVALIDA)
@@ -845,6 +845,38 @@ describe('pedido do titular (F3, tarefa 11.0): busca, prévia, registro, lista, 
       await Promise.all(rows.map(({ id }) => bancada.pool.query('update usuario set nome = $1 where id = $2', [nome('Aluno do lote'), id])))
       const lote = await buscar(a.coordenacao, PREFIXO)
       expect(((lote.corpo as { titulares: unknown[] }).titulares ?? []).length).toBe(20)
+    })
+
+    // O mesmo nome na tela, com pontos de código diferentes: o acento na letra ou à parte, e os espaços que o cadastro aceita.
+    const DO_NOME = "Conceição d'Ávila"
+    it.each([
+      { caso: 'cadastro com o acento à parte', cadastrado: DO_NOME.normalize('NFD'), procurado: DO_NOME.normalize('NFC') },
+      { caso: 'termo com o acento à parte', cadastrado: DO_NOME.normalize('NFC'), procurado: DO_NOME.normalize('NFD') },
+      { caso: 'espaço repetido no cadastro', cadastrado: "Conceição   d'Ávila", procurado: DO_NOME },
+      { caso: 'espaço repetido no termo', cadastrado: DO_NOME, procurado: "Conceição   d'Ávila" },
+      { caso: 'espaço sem quebra no cadastro', cadastrado: "Conceição\u00a0d'Ávila", procurado: DO_NOME },
+      { caso: 'espaço sem quebra no termo', cadastrado: DO_NOME, procurado: "Conceição\u00a0d'Ávila" },
+      { caso: 'espaço repetido depois da segunda palavra', cadastrado: `${DO_NOME}   Souza`, procurado: `${DO_NOME} Souza` },
+      { caso: 'apóstrofo tipográfico no cadastro', cadastrado: "Conceição d\u2019Ávila", procurado: DO_NOME },
+      { caso: 'apóstrofo tipográfico no termo', cadastrado: DO_NOME, procurado: "Conceição d\u00b4Ávila" },
+      { caso: 'hífen sem quebra no cadastro', cadastrado: 'Conceição Ana\u2011Clara', procurado: 'Ana-Clara' },
+      { caso: 'controle no cadastro', cadastrado: "Conceição\u0001d'Ávila", procurado: DO_NOME },
+      { caso: 'controle no termo', cadastrado: DO_NOME, procurado: "Conceição\u0085d'Ávila" },
+    ])('a busca acha o titular com $caso', async ({ cadastrado, procurado }) => {
+      const a = await escolaComPessoas()
+      const aluno = a.alunos[0]
+      if (aluno === undefined) throw new Error('pessoa de teste não criada')
+      await bancada.pool.query('update usuario set nome = $1 where id = $2', [cadastrado, aluno.id])
+
+      const achados = await buscar(a.coordenacao, procurado)
+      expect(achados.status).toBe(200)
+      expect((achados.corpo as { titulares: Array<{ id: string; nome: string }> }).titulares.map(({ id, nome: achado }) => ({ id, nome: achado }))).toEqual([{ id: aluno.id, nome: cadastrado }])
+    })
+
+    it('as três letras do termo são contadas com o acento na letra: duas letras com o acento à parte não viram busca', async () => {
+      const a = await escolaComPessoas()
+      expect(resposta(await buscar(a.coordenacao, 'Jé'.normalize('NFD')))).toEqual(resposta(ENTRADA_INVALIDA))
+      expect(await auditoriasDa(a.escolaId, 'titular.buscado')).toEqual([])
     })
   })
 

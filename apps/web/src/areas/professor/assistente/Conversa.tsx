@@ -27,7 +27,7 @@ import { ArtefatoNaConversa } from './ArtefatoNaConversa'
 import { useGerirConversa } from './GerirConversa'
 import { cartaoDaProposta, ficaDepoisDoCartao, itensDaConversa, marcaDoFim, mensagensNaTela, pedidoDeSoConversar, pendenteNaConversa, propostaQuePergunta, type ItemDaConversa } from './conversa'
 import { ferramentaDoCatalogo } from '../ferramentas/ferramentas'
-import { anotarGeradoNoCartao, openCartaoNaConversa, cartaoDaConversa, cicloDaConversa, geracaoDaFerramenta, CONTEXTO_ESCOLHIDO, CONVERSA_NASCIDA, CONVERSA_NOVA, FOCAR_A_CAIXA, sendPedidoDaConversa, ESCOLHAS_DAS_PROPOSTAS, TEXTO_PARA_O_INICIO, type EscolhaDaProposta, type PedidoDaConversa } from './memoria-do-professor'
+import { anotarGeradoNoCartao, openCartaoNaConversa, cartaoDaConversa, cicloDaConversa, geracaoDaFerramenta, CONTEXTO_ESCOLHIDO, CONVERSA_NASCIDA, CONVERSA_NOVA, FOCAR_A_CAIXA, ESCOLHAS_DAS_PROPOSTAS, TEXTO_PARA_O_INICIO, useEnvioDaConversa, type EscolhaDaProposta, type PedidoDaConversa } from './memoria-do-professor'
 import { turmaEscolhida, turmasDaProfessora } from '../comum/turmas-da-professora'
 
 /** As duas respostas à pergunta da D18, **do mesmo peso**: nenhuma é a "certa" (D59), e a peça `ChoicePrompt` as desenha iguais. */
@@ -109,7 +109,7 @@ function TelaDaConversa({ conversaId, aoNascer }: { readonly conversaId: string 
   const cartaoNaMemoria = useTabStore(cartaoDaConversa(chave))
   const escolhas = useTabStore(ESCOLHAS_DAS_PROPOSTAS) ?? {}
   const nascida = useTabStore(CONVERSA_NASCIDA)
-  const { ciclo, demorando, start: iniciar, repetir } = useExecutionLifecycle(cicloDaConversa(chave), sendPedidoDaConversa)
+  const { ciclo, demorando, start: iniciar, repetir } = useExecutionLifecycle(cicloDaConversa(chave), useEnvioDaConversa())
   const fim = useRef<HTMLDivElement>(null)
   // Do `md` para cima a página não rola: a tela cabe na janela, e as mensagens rolam por dentro, com a caixa embaixo.
   const miolo = useTopoDoMiolo<HTMLDivElement>()

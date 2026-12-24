@@ -6424,6 +6424,47 @@ Recomendações dos revisores da 10.0 (`tasks/prd-chat-e-ferramentas-professor/1
       todo caso de fixture":** para um `GIT_DIR` posto dentro de `argumentosGitleaks` não procede (lido no código, não executado). Limitar a frase ao corte do
       histórico. (dono: quem próximo mudar o arquivo)
 
+## Da chat-e-ferramentas-professor, tarefa 6.0
+
+- [ ] *(decidido pelo Joaquim em 23/12/2026: a lateral começa recolhida em Turmas, com o furo no `docs/lgpd.md` §4 e o aviso na introdução; tarefa 16.0)* (`privacy-guardian`, 1ª e 2ª, e `conformidade-reviewer`, 2ª, 23/12/2026) **Os títulos das conversas ficam à vista na tela projetada,** inclusive em
+      Turmas: decidir se a lateral os esconde ou nasce recolhida ali (o RF2 pede a lista na lateral e a `techspec.md` §13 aceita o risco "O título aparece
+      no projetor"). Junto: incluir o título projetado nos furos do `docs/lgpd.md`, seção 4, e avisar a professora, na introdução ou na orientação de uso.
+      (dono: Joaquim)
+- [ ] (`conformidade-reviewer`, 1ª, e `frontend-reviewer`, 1ª e 2ª, 23/12/2026) **Nada na lateral diz que há mais abaixo da dobra** ("Meus dados" e a
+      Aparência ficam fora da vista). Elemento novo de tela; olhar na validação da funcionalidade. (dono: Validador)
+- [ ] (`conformidade-reviewer`, 1ª e 2ª, `test-engineer` e `revisor-geral`, 1ª, 23/12/2026) **A vitrine não semeia resposta do Assistente na conversa de ano
+      encerrado,** e o selo "IA" dela não aparece nas fotos; está provado por teste. (dono: Implementador, quem mexer em `tools/vitrine/`)
+- [ ] (`tenancy-guardian`, `infra-guardian`, `revisor-geral`, `frontend-reviewer` e `test-engineer`, 2ª, 23/12/2026) **O laço de `pedirAsSeguintes`
+      (`ListaDeConversas.tsx`) segue depois de a lista desmontar ou o cache ser esvaziado:** na troca de escola, pede a 2ª página da nova sem toque, sem
+      vazamento nas sondas. Encerrar o laço, com caso de `resetQueries` e variante no e2e com a 2ª página no ar. (dono: Implementador, em `/corrigir`)
+- [ ] (`frontend-reviewer` e `test-engineer`, 2ª, 23/12/2026) **O foco vai ao `body` quando "Mostrar mais conversas" some sem página nova.**
+      (dono: Implementador, em `/corrigir`)
+- [ ] (`test-engineer`, 2ª, 23/12/2026) **Falta o caso de dois toques com a releitura no ar** (`ListaDeConversas.test.tsx`): a sonda mostra um pedido só.
+      (dono: Implementador, quem mexer no arquivo)
+- [ ] (`frontend-reviewer`, 2ª, 23/12/2026) **Com o nome da escola em três linhas, o bloco da pessoa pode ser cortado entre 1024 e 1050 px de altura**
+      (`CascaDaEscola.tsx`, `max-height:1023px`; cálculo do revisor, não medição; não afeta 1366 × 768). (dono: Implementador, em `/corrigir`)
+- [ ] (`revisor-geral`, 2ª, 23/12/2026) **A 1366 × 600 só uma conversa aparece inteira antes de rolar a lateral;** a 1366 × 657 as duas aparecem.
+      (dono: Validador, olhar na validação)
+- [ ] (`revisor-geral`, 2ª, 23/12/2026) **A `techspec.md` §9 diz que abaixo de 768 px a lista é a página `/conversas`,** e o `cenarios.md` §3, a 6.2 e o
+      código usam a gaveta: alinhar a frase. (dono: Arquiteto)
+- [ ] (`frontend-reviewer` e `revisor-geral`, 1ª, 23/12/2026) **A lista não rola até a conversa aberta** (`aria-current`). (dono: Implementador, em
+      trabalho próprio)
+- [ ] (`frontend-reviewer`, 1ª, 23/12/2026) **"Tentar de novo" da lista na lateral aparece em variante cheia:** o `ErrorState` é peça compartilhada, sem
+      variante secundária. (dono: Implementador, quem mexer no `ErrorState`)
+- [ ] (`frontend-reviewer`, 1ª, 23/12/2026) **Falta atalho de teclado para pular a lista de conversas.** Elemento novo de tela. (dono: Arquiteto)
+- [ ] (`frontend-reviewer`, 1ª, 23/12/2026) **A barra de baixo mostra "FERRAMEN..." a 360 px** (`BarraDeBaixo.tsx`; anterior à 6.0).
+      (dono: Implementador, em `/corrigir`)
+- [ ] (`infra-guardian`, 1ª e 2ª, 23/12/2026) **No `202` e na conclusão da resposta, a lista relê todas as páginas carregadas,** e não só a primeira.
+      Muda o comportamento da releitura. (dono: Implementador, em trabalho próprio)
+- [ ] (`infra-guardian`, 1ª e 2ª, 23/12/2026) **`GET /v1/assistente/conversas` não está no `carga-login`:** incluir, ou registrar em `docs/infra.md` por que
+      fica de fora. (dono: Implementador, em trabalho próprio)
+- [ ] (`privacy-guardian`, 1ª, 23/12/2026, correção `encontro-6`) **O título da conversa apagada fica no cache quando a lista não está montada**
+      (`GerirConversa.tsx`, `forget`). Muda o comportamento do cache e pede caso novo; a 15.0 toca o arquivo. (dono: Implementador)
+- [ ] (`frontend-reviewer`, 1ª, 23/12/2026, correção `encontro-6`) **Envio ou renomear que volta `NAO_ENCONTRADO` (conversa apagada em outra aba) relê só a
+      conversa, e não a lista** (`Conversa.tsx`, `reler`). Muda o comportamento. (dono: Implementador)
+- [ ] (`test-engineer`, 1ª, 23/12/2026, correção `encontro-6`) **O texto `expect(vazia).toBeVisible()` aparece em duas linhas do mesmo caso**
+      (`e2e/professor-conversas.spec.ts`, 274 e 291), e o `falha:` de um bloco de mutação não distingue uma da outra. (dono: Implementador, quem tocar o arquivo)
+
 ## Da chat-e-ferramentas-professor, tarefa 7.0, fora dela
 
 Recomendações dos revisores da 7.0 (`tasks/prd-chat-e-ferramentas-professor/7_task.md`, 1ª e 2ª rodadas) que não entraram na tarefa.
@@ -6450,13 +6491,13 @@ Recomendações dos revisores da 7.0 (`tasks/prd-chat-e-ferramentas-professor/7_
       `PromptInput.tsx`); muda o desenho no celular. (dono: tarefa 9.0)
 - [x] *(feito na correção `2026-12-23-recusa-por-tamanho-na-caixa`)* (`frontend-reviewer`, 2ª, 23/12/2026) **Colagem grande aparece como "48001 de 600 caracteres",** sem separador de milhar (regra 50, item 12).
       (dono: Implementador, em `/corrigir`)
-- [ ] (`revisor-geral`, `frontend-reviewer` e `test-engineer`, correção `2026-12-23-recusa-por-tamanho-na-caixa`, 1ª) **Quem passou de 600 depois da recusa,
+- [ ] *(decidido pelo Joaquim em 23/12/2026: corrigir, com a marca na memória da aba; tarefa 17.0)* (`revisor-geral`, `frontend-reviewer` e `test-engineer`, correção `2026-12-23-recusa-por-tamanho-na-caixa`, 1ª) **Quem passou de 600 depois da recusa,
       encurtou, saiu e voltou vê de novo a frase antiga na conversa:** guardar essa marca na memória da aba muda o comportamento. Se for feito,
       usar o mesmo `createTabStore` e incluir a marca em `esquecerConversa` (`privacy-guardian`, 2ª). (dono: Joaquim)
 - [ ] (`test-engineer`, correção `2026-12-23-recusa-por-tamanho-na-caixa`, 2ª) **No caso da troca de escola, o `queryByRole('alert')` nulo no Início não prova
       nada** (o Início não mostra a falha): abrir também `/professor/conversa` depois da troca, em `Conversa.test.tsx`. (dono: Implementador, na próxima tarefa
       ou correção que tocar o arquivo)
-- [ ] (`frontend-reviewer`, `revisor-geral` e `test-engineer`, correção `2026-12-23-recusa-por-tamanho-na-caixa`, 1ª) **O texto devolvido e não mexido se perde ao
+- [ ] *(decidido pelo Joaquim em 23/12/2026: corrigir, gravando a marca na primeira vez que ela mexe no texto; tarefa 17.0)* (`frontend-reviewer`, `revisor-geral` e `test-engineer`, correção `2026-12-23-recusa-por-tamanho-na-caixa`, 1ª) **O texto devolvido e não mexido se perde ao
       sair e voltar**, contra o "o texto fica na caixa" do RF7 (`prd.md` da chat-e-ferramentas-professor). Junto, na mesma decisão: a frase "Resuma o
       pedido" aparece com a caixa vazia na volta; e o Início e `/conversa` dividem a marca, então com o 422 chegando no Início a caixa de `/conversa`
       fica depois vazia com a frase, sem caso em `Home.test.tsx`. Sugerido: gravar a marca na primeira vez que ela mexe no texto. (dono: Joaquim)
@@ -6466,22 +6507,22 @@ Recomendações dos revisores da 7.0 (`tasks/prd-chat-e-ferramentas-professor/7_
       (dono: tarefa 9.0)
 - [x] (`privacy-guardian`, 2ª, 23/12/2026) **A troca de nome da eliminação não casa NFC com NFD** (`troca-de-nome.ts`, `padraoDoNome`): nome cadastrado com o
       acento à parte não é achado na conversa. É direito do titular e anterior à 7.0; pede um caso para cada forma. (dono: Implementador, em `/corrigir`) Feito na correção `2026-12-23-nome-nfc-nfd-na-eliminacao`.
-- [ ] (`Implementador`, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **PRIORIDADE (`privacy-guardian`, `revisor-geral` e `conformidade-reviewer`, 1ª): a busca de titulares da coordenação não casa NFC com NFD**
+- [x] (`Implementador`, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **PRIORIDADE (`privacy-guardian`, `revisor-geral` e `conformidade-reviewer`, 1ª): a busca de titulares da coordenação não casa NFC com NFD**
       (`apps/api/src/privacidade/titulares.repository.ts`, `nomeComparavel` e o termo de `find`): quem está cadastrado com o acento à parte não
-      é achado pelo nome digitado, e sem ser achado o pedido dele não é registrado. Fora da correção da eliminação. (dono: Implementador, em `/corrigir`)
-- [ ] (`privacy-guardian`, 1ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **PRIORIDADE: um nome comum pode travar a eliminação** (`troca-de-nome.ts`,
+      é achado pelo nome digitado, e sem ser achado o pedido dele não é registrado. Fora da correção da eliminação. (dono: Implementador, em `/corrigir`) Feito na correção `2026-12-23-eliminacao-escape-homonimo-e-busca`.
+- [x] (`privacy-guardian`, 1ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **PRIORIDADE: um nome comum pode travar a eliminação** (`troca-de-nome.ts`,
       `ANTES_DO_NOME_EM_JSON`): a letra do escape JSON é lida como a primeira letra do nome. Titular "Nelson Silva" e texto `Alunos:\nElson Silva`
       viram `\[nome removido]`, o `::jsonb` falha com `22P02` e o job falha em toda tentativa. Vale para "Taline"/"Aline" depois de tabulação e para
       "Ñato Lima" (quebra de linha, til solto, "ato Lima"). A fronteira não pode aceitar começo logo depois da barra que abre escape, preservando a
-      barra literal (`\\`), com teste Nelson/Elson. (dono: Implementador, em `/corrigir` próprio)
-- [ ] (`revisor-geral`, 1ª e 2ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **O `cenarios.md` do F3 (RF15, troca de nome) não tem três casos que o
+      barra literal (`\\`), com teste Nelson/Elson. (dono: Implementador, em `/corrigir` próprio) Feito na correção `2026-12-23-eliminacao-escape-homonimo-e-busca`.
+- [x] (`revisor-geral`, 1ª e 2ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **O `cenarios.md` do F3 (RF15, troca de nome) não tem três casos que o
       código já cobre**: cadastro e texto em formas diferentes (NFC e NFD); nome que só difere pelo acento, em NFD; homônimo entre as duas formas.
-      (dono: Implementador, em `/corrigir`)
-- [ ] (`conformidade-reviewer`, `revisor-geral`, `privacy-guardian` e `test-engineer`, 1ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **PRIORIDADE (`revisor-geral`, 2ª): o homônimo
+      (dono: Implementador, em `/corrigir`) Feito na correção `2026-12-23-eliminacao-escape-homonimo-e-busca`.
+- [x] (`conformidade-reviewer`, `revisor-geral`, `privacy-guardian` e `test-engineer`, 1ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **PRIORIDADE (`revisor-geral`, 2ª): o homônimo
       não vê espaço interno repetido** (`homonimo.ts`, as duas comparações): "Ana  Souza" e "Ana Souza" não são homônimos, a troca casa os dois e
       apagaria o nome do outro. `correcaoDeNomeSchema` e `nomeDigitadoSchema` aceitam o espaço duplo. A eliminação apaga o nome do outro sem erro visível. Corrigir junto com
-      o escape JSON, a linha "um nome comum pode travar a eliminação", acima. Pede teste. (dono: Implementador, em `/corrigir`)
-- [ ] (`privacy-guardian`, 1ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **A letra com dois acentos escrita pela metade deixou de casar**:
+      o escape JSON, a linha "um nome comum pode travar a eliminação", acima. Pede teste. (dono: Implementador, em `/corrigir`) Feito na correção `2026-12-23-eliminacao-escape-homonimo-e-busca`.
+- [x] *(feito na correção `2026-12-23-eliminacao-quebras-e-controles`)* (`privacy-guardian`, 1ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **A letra com dois acentos escrita pela metade deixou de casar**:
       "Nguyễn" como `ê` + til, no cadastro e no texto, casava antes e agora não, e o pedido conclui com `nomeTrocado = true`. Casar as formas
       intermediárias, ou ao menos a grafia original do cadastro. (dono: Implementador, em `/corrigir`)
 - [ ] (`infra-guardian`, 1ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **Medir a faixa da troca de nome na VPS**: aqui o pior caso dentro do
@@ -6495,3 +6536,56 @@ Recomendações dos revisores da 7.0 (`tasks/prd-chat-e-ferramentas-professor/7_
 - [ ] (`revisor-geral`, correção `2026-12-23-escolas-achadas-na-operacao`, 1ª, 24/12/2026) **`operacao-escolas` semeia a escola avulsa à mão, e `operacao-uso` tem o ajudante
       `umaEscolaNoBanco()`:** levar o ajudante para `e2e/support/painel.ts` ou repeti-lo com o mesmo nome. (dono: Implementador, na próxima tarefa ou
       correção que tocar o arquivo)
+      **Depois da correção `2026-12-23-eliminacao-escape-homonimo-e-busca`** (`infra-guardian`, 1ª; 1.000 linhas, cerca de 4 MB, máquina sob carga), o custo cresce também com o
+      tamanho do nome: 55 letras 1, 30 e 68 vezes por linha, 0,19, 0,84 e 1,74 s; cerca de 200 letras 19 vezes, 3,66 s; 199 letras com muitos
+      acentos 12 vezes, 4,11 s. Os dois últimos estouram o `statement_timeout` e falhariam o job em toda tentativa (antes: 3,97 s nos dois).
+      A saída é baixar o orçamento, ou cortar a faixa pela metade quando der timeout. Quem medir reescreve o comentário de
+      `ORCAMENTO_DA_FAIXA_EM_BYTES`, que tem medida demais: bastam a regra e a referência a esta linha (`revisor-geral`, 2ª).
+      **Depois da correção `2026-12-23-eliminacao-quebras-e-controles`** (`infra-guardian`, 1ª; 1.000 linhas, cerca de 4 MB, máquina sob carga): medir também o documento que tem um
+      `\u00XX` (roda os 26 `replace` a mais: 347 ms contra 190 ms no nome uma vez por linha, 1,27 s com 55 letras, 68 vezes) e o nome com apóstrofo e hífen
+      (447 ms em 90 vezes; 1,26 s com 52 letras, 68 vezes). A folga até os 2 s encolheu.
+- [x] *(feito na correção `2026-12-23-eliminacao-quebras-e-controles`)* (`Implementador`, `conformidade-reviewer`, `privacy-guardian` e `infra-guardian`, 23/12/2026, correção `eliminacao-escape-homonimo-e-busca`)
+      **PRIORIDADE: o nome partido por uma quebra de linha dentro de um documento não é trocado** (`troca-de-nome.ts`, `trocaDoNome`): no `jsonb` a
+      quebra é um escape, que os espaços do nome não casam; no texto solto casam. O nome do titular fica na conversa ou no artefato, **e o pedido
+      conclui com `nomeTrocado = true`**: a coordenação lê que o nome foi trocado nos textos livres (`textos-do-pedido.ts`), e é a resposta que a
+      escola repassa à família. Saída sugerida: no `jsonb`, os espaços do nome aceitarem também as marcas `\u0002`, `\u0003`, `\u0004` e `\u0006`.
+      **Junto, os controles que o `jsonb` escreve como `\u00XX`** não viram marca, e o último dígito conta como letra: o nome logo depois de uma
+      tabulação vertical (`\u000b`, comum em texto colado do Word), ou partido por ela, não é trocado. Os dois já eram assim antes. (dono:
+      Implementador, em `/corrigir`)
+- [x] *(feito na correção `2026-12-23-eliminacao-quebras-e-controles`)* (`revisor-geral` e `test-engineer`, 1ª, 23/12/2026, correção `eliminacao-escape-homonimo-e-busca`) **Nome cadastrado com tabulação (ou outro
+      controle) no meio não sai do `jsonb`** (`troca-de-nome.ts`, `padraoDoNome`): juntar os `\s+` do nome antes do `JSON.stringify`, ou recusar controle
+      no `correcaoDeNomeSchema`. Já era assim antes, e muda o que a troca casa. (dono: Implementador, em `/corrigir`)
+- [x] *(feito na correção `2026-12-23-eliminacao-quebras-e-controles`)* (`privacy-guardian`, 1ª, 23/12/2026, correção `eliminacao-escape-homonimo-e-busca`) **A barra e a letra `n` (`t`, `r`, `b`, `f`) escritas
+      literalmente antes do nome deixaram de casar no `jsonb`**: antes o nome saía trocado, e agora o pedido conclui com `nomeTrocado = true` com o nome no
+      texto. Sugestão: aceitar o começo do nome depois de `\u0001` (a barra escrita) seguida dessas letras. Muda o que o caso "a barra seguida de `n`
+      escrita no texto não é quebra de linha" afirma hoje. O `cenarios.md` (RF15) e a etapa 2 da eliminação na `techspec.md` do F3 ainda não registram o
+      caso (`revisor-geral`, 2ª). (dono: Implementador, em `/corrigir`)
+- [x] *(feito na correção `2026-12-23-eliminacao-quebras-e-controles`)* (`revisor-geral`, 1ª, 23/12/2026, correção `eliminacao-escape-homonimo-e-busca`) **A tela da busca não passa o termo para NFC antes de contar as
+      três letras** (`textos-dos-pedidos.ts`, `termoDaBusca`): "Jé" com o acento à parte é enviado e volta como `ENTRADA_INVALIDA`. (dono:
+      Implementador, em `/corrigir`)
+- [ ] (`Implementador`, `privacy-guardian`, `conformidade-reviewer` e `revisor-geral`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **PRIORIDADE, antes do piloto:
+      caractere invisível no meio do nome ainda o esconde da troca** (hífen opcional U+00AD, espaço de largura zero U+200B a U+200D, comuns em texto
+      copiado de PDF), e o pedido conclui com `nomeTrocado = true`, que a escola repassa à família. O invisível pede uma
+      classe opcional entre todas as letras, com o custo da faixa medido antes. O `it.each` de "não é separador", em `eliminar-titular.int.test.ts`, também não
+      tem o U+200B (`test-engineer`, 3ª). (dono: Implementador, em `/corrigir`)
+- [ ] (`conformidade-reviewer`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **A frase "o nome foi trocado nos textos livres" é mais forte que a garantia**
+      (`textos-do-pedido.ts`, `TEXTO_DO_NOME_TROCADO`), a resolver **antes do piloto**: dizer que foi procurado e trocado onde apareceu escrito por completo, ou derivar a marca do total
+      de trocas. Já era assim antes. (dono: Joaquim)
+- [ ] (`privacy-guardian`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **Travessão (U+2014) e sinal de menos (U+2212) no lugar do hífen ainda escondem o nome**
+      (`HIFENS_DO_NOME`): muda o que a troca, o homônimo e a busca casam. (dono: Implementador, em `/corrigir`)
+- [ ] (`test-engineer`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **`\u000b` escrito como texto antes do nome ainda o esconde:** o `b` e o dígito do código contam como
+      letra. (dono: Implementador, em `/corrigir`)
+- [ ] (`test-engineer`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **A barra escrita antes de palavra do meio que começa por `n`, `t`, `r`, `b` ou `f` (`ana\nunes`) não
+      casa "Ana Nunes":** a letra é lida como parte do separador. (dono: Implementador, em `/corrigir`)
+- [ ] (`revisor-geral`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **Na letra de dois acentos, os dois soltos na ordem trocada não casam** ("Việt" como `e` +
+      U+0302 + U+0323), e o homônimo e a busca acham. (dono: Implementador, em `/corrigir`)
+- [ ] (`revisor-geral`, 2ª, 24/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **O comentário de `padraoDoNome` ficou longo**: deixar o essencial e a referência à
+      seção 5 da `techspec.md` do F3. (dono: Implementador, em `/corrigir`)
+- [ ] (`Arquiteto`, 24/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **O nome só de controles passa em `correcaoDeNomeSchema`** (`trim()` não os tira): contar depois de
+      `comEspacosSimples`. Já era assim antes. (dono: Implementador, em `/corrigir`)
+      Com o nome só de controles a troca não procura nada e o pedido conclui com `nomeTrocado = true`: fazer junto com a frase de `TEXTO_DO_NOME_TROCADO`
+      (`conformidade-reviewer` e `privacy-guardian`, 3ª), e incluir o caso de API que recusa o nome (`test-engineer`, 3ª).
+- [ ] (`revisor-geral` e `tenancy-guardian`, 3ª, 24/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **U+0000 no termo da busca de titulares passa no schema**, e a busca
+      deve responder 500 em vez de `ENTRADA_INVALIDA` (deduzido, não testado pela API). Mesma causa da linha do byte NUL na discursiva e na redação. (dono: Implementador, em `/corrigir`)
+- [ ] (`revisor-geral`, 3ª, 24/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **O cenário dos controles no `cenarios.md` do F3 (RF15) não diz que o controle também não esconde o
+      homônimo nem o titular na busca.** (dono: Implementador, em `/corrigir`)

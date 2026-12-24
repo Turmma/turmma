@@ -1813,8 +1813,9 @@ describe('a conversa de ano encerrado (10.0)', () => {
     openCartaoNaConversa(C, CARTAO_DE_ATIVIDADE)
     const { usuario, history } = await abrirConversa({ conversa: conversaCom(HISTORICO, C, ENCERRADA), vinculos: SEM_CONFIRMADA, time: timeSem('conversa_e_ferramentas') })
     expect(screen.getByText(FRASE_DO_ANO)).toBeTruthy()
-    // As respostas seguem ali para ler, e o aviso de IA com elas.
+    // As respostas seguem ali para ler, e o aviso de IA com elas: cada uma das três do Assistente com o selo "IA" (D58).
     expect(frasesDeIA()).toHaveLength(1)
+    expect(conversa().querySelectorAll('[data-selo-ia]')).toHaveLength(3)
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(cartoes()).toHaveLength(0)
     semBotao(/Usar a ferramenta/)

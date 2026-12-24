@@ -1,4 +1,5 @@
 import { FERRAMENTAS, type Ferramenta, type MensagemAoAssistenteRequest, type MensagemAceitaResponse, type ExecucaoAceitaResponse } from '@educa/shared'
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { adaptarArtefato } from '../artefatos/api/artefatos'
 import { sendMensagemAoAssistente } from './api/assistente'
@@ -6,6 +7,7 @@ import { emCurso, type CicloDeExecucao } from '../../../api/ciclo-de-execucao'
 import { useExecutionLifecycle, type CicloNaTela } from '../../../api/execucoes'
 import { generateComFerramenta, generateRubrica } from '../ferramentas/api/ferramentas'
 import { createTabStore, type TabStore } from '../../../api/tab-store'
+import { CONVERSAS_QUERY_KEY } from '../../../api/chaves-do-professor'
 import type { IniciaisDaFerramenta, PedidoDeFerramenta } from '../ferramentas/ferramentas'
 
 /**
@@ -98,6 +100,22 @@ export async function sendPedidoDaConversa(pedido: PedidoDaConversa, chaveEnvio:
   const aceita = await sendMensagemAoAssistente({ ...pedido, chaveEnvio })
   guardarNaConversa(pedido, chaveEnvio, desde, aceita)
   return aceita
+}
+
+/**
+ * O envio das telas. Com o `202` a conversa nova já existe, e a que recebeu a mensagem subiu na ordem: a lista é relida ali,
+ * sem esperar a resposta do Assistente, que pode demorar ou falhar.
+ */
+export function useEnvioDaConversa(): (pedido: PedidoDaConversa, chaveEnvio: string) => Promise<ExecucaoAceitaResponse> {
+  const cliente = useQueryClient()
+  return useCallback(
+    async (pedido: PedidoDaConversa, chaveEnvio: string) => {
+      const aceita = await sendPedidoDaConversa(pedido, chaveEnvio)
+      void cliente.invalidateQueries({ queryKey: CONVERSAS_QUERY_KEY })
+      return aceita
+    },
+    [cliente],
+  )
 }
 
 const geracoes = lugaresPorConversa(createTabStore<PorConversa<CicloDeExecucao<PedidoDeFerramenta>>>())

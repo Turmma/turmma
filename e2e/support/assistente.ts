@@ -12,6 +12,7 @@ import type {
   GabaritoLidoResponse,
   RecorrecaoDaTela,
   RespostasDiscursivasResponse,
+  ResumoDaConversa,
   SinaisResponse,
   UsoDoTutorResponse,
   ResultadoDaExecucao,
@@ -46,6 +47,7 @@ interface Resposta {
 
 type Rota =
   | 'time'
+  | 'conversas'
   | 'conversa'
   | 'renomearConversa'
   | 'apagarConversa'
@@ -83,6 +85,7 @@ type Rota =
 
 const ROTAS: readonly { readonly rota: Rota; readonly metodo: string; readonly caminho: RegExp }[] = [
   { rota: 'time', metodo: 'GET', caminho: /^\/v1\/time$/ },
+  { rota: 'conversas', metodo: 'GET', caminho: /^\/v1\/assistente\/conversas$/ },
   { rota: 'conversa', metodo: 'GET', caminho: /^\/v1\/assistente\/conversas\/([^/]+)\/mensagens$/ },
   { rota: 'renomearConversa', metodo: 'PATCH', caminho: /^\/v1\/assistente\/conversas\/([^/]+)$/ },
   { rota: 'apagarConversa', metodo: 'DELETE', caminho: /^\/v1\/assistente\/conversas\/([^/]+)$/ },
@@ -146,6 +149,8 @@ const ANO_LETIVO_SIMULADO = randomUUID()
 
 export class AssistenteApiMock {
   conversa: MensagemDaConversa[] = []
+  /** A lista das conversas (`GET /v1/assistente/conversas`), numa página só. Vazia, a não ser que o teste a preencha. */
+  conversas: ResumoDaConversa[] = []
   /** A conversa que a leitura de qualquer id devolve: `conversa` são as mensagens dela. */
   readonly conversaId: string = randomUUID()
   /** O título que a API dá à conversa: inventado, de ninguém. */
@@ -214,7 +219,7 @@ export class AssistenteApiMock {
     return this.pedidos.filter((pedido) => caminho.test(pedido.caminho))
   }
 
-  private resumoDaConversa(id: string) {
+  resumoDaConversa(id: string): ResumoDaConversa {
     return { id, titulo: this.tituloDaConversa, atualizadaEm: new Date().toISOString(), anoLetivo: { id: ANO_LETIVO_SIMULADO, ano: 2026 }, somenteLeitura: this.somenteLeitura }
   }
 
@@ -271,6 +276,7 @@ export class AssistenteApiMock {
   private deSempre(rota: Rota, { corpo, url, ids }: { corpo: unknown; url: URL; ids: readonly string[] }): Resposta {
     const id = ids[0] ?? ''
     if (rota === 'time') return { status: 200, corpo: buildTime(this.suspensas) }
+    if (rota === 'conversas') return { status: 200, corpo: { conversas: this.conversas } }
     if (rota === 'renomearConversa') {
       this.tituloDaConversa = (corpo as { titulo: string }).titulo
       return { status: 200, corpo: this.resumoDaConversa(id) }

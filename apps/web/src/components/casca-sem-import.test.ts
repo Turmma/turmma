@@ -11,7 +11,7 @@ import { PECAS_FORA_DA_ENTRADA } from '../../chunk-names'
  * dinâmico, a peça de `PECAS_FORA_DA_ENTRADA` e a pasta `components/ui/ai/` ou `components/ui/onca/`.
  */
 const pasta = dirname(fileURLToPath(import.meta.url))
-const ARQUIVOS_DA_CASCA = ['CascaDaEscola.tsx', 'BarraDeBaixo.tsx', 'itens-da-lateral.tsx', 'MenuDaPessoa.tsx', 'SeletorDeEscola.tsx', 'lateral-recolhida.ts', 'Aparencia.tsx', 'ui/fields/SegmentedControl.tsx', 'ui/IconTile.tsx', 'ui/Icon.tsx', 'ui/Logo.tsx', 'drawer-context.ts', 'sino-anchor-context.ts'] as const
+const ARQUIVOS_DA_CASCA = ['CascaDaEscola.tsx', 'BarraDeBaixo.tsx', 'itens-da-lateral.tsx', 'MenuDaPessoa.tsx', 'SeletorDeEscola.tsx', 'lateral-recolhida.ts', 'Aparencia.tsx', 'ui/fields/SegmentedControl.tsx', 'ui/IconTile.tsx', 'ui/Icon.tsx', 'ui/Logo.tsx', 'drawer-context.ts', 'sino-anchor-context.ts', 'conversas/conversas-anchor-context.ts'] as const
 
 function fonteDe(arquivo: string): string {
   return readFileSync(join(pasta, arquivo), 'utf8')

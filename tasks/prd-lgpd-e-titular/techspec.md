@@ -168,7 +168,7 @@ professor.
 | `GET retencao` | categorias e prazos fixos: descrição comum, de quando conta, meses (o efetivo, com a trava), origem (`padrao` ou `ajustada`) e a categoria que a encurtou, se houver; sem quem ajustou nem o contrato |
 | `GET suboperadores` | pelo `SuboperadorDaEscolaRepository` (seção 6); nome, finalidade, país, categorias, veda treinamento, vigência |
 | `GET incidentes` · `POST incidentes/:id/confirmar` | DTO só da linha da escola: `id` (o da seção, tarefa 9.0), `conhecidoEm`, `circunstancias`, `categorias`, `titularesEstimados`, `risco`, `contencao`, `correcao`, `avisadoEm`, `confirmadoEm` e o texto fixo do prazo legal da escola; confirmar é `update … where confirmado_em is null`, 204 |
-| `POST titulares/busca` | `{ termo }` com 3 letras ou mais; até 20 resultados: id, nome, papel, matrícula, turma do ano (aluno) ou disciplinas e turmas desta escola (professor), estado. Audita `titular.buscado` com os ids e a finalidade fixa, nunca o termo |
+| `POST titulares/busca` | `{ termo }` com 3 letras ou mais, contadas depois de `comEspacosSimples` (o termo só de espaços ou controles é recusado); o termo casa o nome pela leitura do `nomeComparavel` (acento em NFC ou NFD, apóstrofo e hífen numa grafia só, espaços e controles seguidos como um, sem caixa), a mesma do homônimo; até 20 resultados: id, nome, papel, matrícula, turma do ano (aluno) ou disciplinas e turmas desta escola (professor), estado. Audita `titular.buscado` com os ids e a finalidade fixa, nunca o termo |
 | `GET titulares/:id/previa` | aluno: contagem por categoria e `homonimo` (a mesma regra da troca de nome). Professor: só as categorias de cadastro e vínculo; as de uso da IA não aparecem, e a resposta é igual para quem usou e quem não usou (D64). Sem compartilhamento. Audita `titular.previa_lida` |
 | `POST pedidos` | `titularId`, `tipo`, `solicitante`, `chegouEm`, `chaveEnvio` |
 | `GET pedidos` · `GET pedidos/:id` | página de 50, a chegada mais recente primeiro e o id no empate (o cursor `pagina` é o id do último item, e o de outra escola, o que não existe ou o do pedido sobre a própria pessoa de quem lê devolve a página vazia); nome e turma enquanto o titular existe, "Titular eliminado" depois. A lista audita `pedidos.listados` com os ids da página; o detalhe traz o compartilhamento salvo, `nomeTrocado` e `homonimo`, e audita `pedido.lido`. Finalidade fixa nas duas |
@@ -528,7 +528,7 @@ na 15.0, pelo `titular.eliminar`, com o relógio injetado):
      da lista (`execucao_agente.entrada`, `consumo_ia.entrada` e `saida`, `artefato.titulo` e `conteudo`,
      `mensagem_agente.conteudo`, `entrega.justificativa`), percorre faixas de 1.000 linhas **examinadas** num índice
      `(escola_id, id)` parcial de texto não nulo, e troca o nome por `[nome removido]`, sem caixa e com fronteira de palavra. O nome é escapado
-     para JSON e para regex, e o resultado tem de ser JSON válido, senão o lote falha inteiro. Cada linha alterada de
+     para regex e, no `jsonb`, lido como o documento ("A troca de nome", abaixo), e o resultado tem de ser JSON válido, senão o lote falha inteiro. Cada linha alterada de
      artefato, entrega, execução e consumo grava `titular.nome_trocado` com a tabela, o id e o pedido, na mesma
      transação da faixa, a partir do `returning`. O nome procurado é o atual: o nome anterior a uma correção não é
      procurado (seção 13). **Entre as faixas, confere a janela letiva:** se ela abriu, o job termina sem rodar a etapa
@@ -555,10 +555,25 @@ na 15.0, pelo `titular.eliminar`, com o relógio injetado):
     lote, não urgente, `{ pedidoId }`, chave `eliminacao:<pedido>`) gravado nela. O cancelamento em curso fica para a noite
     seguinte; o que passa de 500 também.
   - **A troca de nome** é a `TrocaDeNome`: por coluna, faixas de 1.000 linhas examinadas por `id`, uma transação por faixa, com a
-    janela conferida antes de cada uma. O padrão é montado no Node, sem a flag `i` (a letra sem acento vira `[aA]`, e a com acento, uma alternação das duas caixas em NFC e em NFD, para não depender
-    da configuração de caractere do banco), com fronteira de palavra por `lookaround`; no `jsonb` o nome é escapado para JSON
-    antes de virar regex, **casa o acento nas duas formas** (NFC, na letra, e NFD, à parte, qualquer que seja a do cadastro e a do
-    texto, sem reescrever o resto dele; o acento à parte conta como parte da palavra), aceita começar depois de `\n`, `\t` e afins e não casa o que termina uma **chave** (`"nome":`); em
+    janela conferida antes de cada uma. O padrão é montado no Node, sem a flag `i` (a letra sem acento vira `[aA]`, e a com acento, uma alternação das duas caixas nas formas do acento, para não depender
+    da configuração de caractere do banco), com fronteira de palavra por `lookaround`; no `jsonb` a procura não
+    casa o que termina uma **chave** (`"nome":`). O que ela lê como o mesmo nome (correção `2026-12-23-eliminacao-quebras-e-controles`):
+    - **o acento** na letra (NFC), à parte (NFD) ou, na letra de dois acentos, com um deles à parte (`formasDaLetra`), qualquer que seja
+      a forma do cadastro e a do texto, sem reescrever o resto dele; o acento à parte conta como parte da palavra. Os dois acentos soltos
+      na ordem trocada não casam (`TODO.md`);
+    - **o apóstrofo e o hífen** em qualquer grafia de `APOSTROFOS_DO_NOME` e `HIFENS_DO_NOME`;
+    - **entre as palavras**, um ou mais espaços, inclusive os que não quebram linha, e os controles de U+0001 a U+001F e de
+      U+007F a U+009F. A lista é uma só (`SEPARADORES_DO_NOME`, em `packages/shared`), para a troca, o homônimo e a busca. No nome do cadastro, os mesmos viram um espaço só e saem das pontas; o nome só deles não é procurado;
+    - **a barra escrita no texto**, sozinha ou com a letra `n`, `t`, `r`, `b` ou `f`, também separa as palavras e não esconde o nome que
+      vem depois dela. O nome que começa por uma dessas letras casa ainda quando ela é a de depois da barra (`\nelson silva` escrito é
+      lido como "Nelson Silva", e, na dúvida, `\nElson Silva` também sai). A palavra do meio que começa por uma delas, logo depois da
+      barra (`ana\nunes`), não casa.
+
+    **No `jsonb` a procura é no `::text` lido como o texto solto** (`ESCAPES_DO_JSON`): cada escape dos 31 controles, o de letra (`\n`) e o
+    `\u00XX`, volta a ser o caractere, e a barra escrita (`\\`) vira um não caractere (U+FDD0). A letra depois da barra vira outro (U+FDD1 a
+    U+FDD5), no `jsonb` e no `text`. Depois da troca tudo volta ao que era; na linha trocada, o texto que já trazia um desses não
+    caracteres volta com a barra ou a letra. Do nome, no `jsonb`, a barra vira a mesma marca e a aspa é escapada. Os `replace` dos 26
+    `\u00XX` só rodam no documento que tem algum, pelo custo da faixa. Em
     `text` com limite (`artefato.titulo`, 160; `entrega.justificativa`, 500) o resultado é cortado no limite, para o check não
     derrubar a eliminação. **`titular.nome_trocado` grava uma entrada por linha** (tabela e id), mesmo quando duas colunas da
     linha mudam, e não uma por coluna; a conversa do professor (`mensagem_agente`) é trocada sem entrada por linha. A
@@ -573,8 +588,9 @@ na 15.0, pelo `titular.eliminar`, com o relógio injetado):
     `incidente_escola` (texto da nossa equipe; a regra "nenhum dado de titular" é do runbook, "Ao registrar o incidente"), a
     conversa do Tutor e os sinais (saem inteiros, em cascata, com o aluno), a lista de nomes e a matrícula (saem pelo ciclo de
     vida), o texto da contestação do vínculo e o complemento do pedido (que não existe).
-  - **O homônimo é uma consulta só, em SQL** (`haHomonimoDoTitular`): outro aluno **ativo** com o mesmo `lower(normalize(btrim(nome), NFC))`, ou
-    nome livre igual na lista de qualquer turma. A prévia, o registro e o job a chamam; a comparação em JS saiu. Dois homônimos
+  - **O homônimo é uma consulta só, em SQL** (`haHomonimoDoTitular`): outro aluno **ativo** com o mesmo `nomeComparavel(nome)` (NFC, o apóstrofo e o
+    hífen numa grafia só, os espaços e controles seguidos como um, sem pontas e sem caixa: o que a troca casa, salvo a barra escrita, que
+    separa as palavras na troca e não aqui), ou nome livre igual na lista de qualquer turma. A prévia, o registro e o job a chamam; a comparação em JS saiu. Dois homônimos
     eliminados no mesmo minuto podem, cada um, não ver o outro (a eliminação do primeiro ainda não tinha saído quando o segundo
     leu): os dois ficam com `homonimo = true` e sem troca. É o lado seguro, e o texto fica até o prazo da categoria.
   - **O autor é decidido sob a trava**: `registrado_por` se ainda é usuário ativo da escola (`for key share`, como o gatilho da
@@ -994,5 +1010,8 @@ As regras 40 e 50 são atendidas sem desvio (`cenarios.md`; seção 9).
 - **Lote de `trabalho_do_aluno`** com a cascata pode passar de 2 s. A tarefa mede, e baixa o lote se precisar.
 - **Limite conhecido:** a troca de nome procura só o nome atual. O nome anterior a uma correção que tenha ficado em
   texto livre só sai pelo expurgo, no prazo da categoria. A tela de Corrigir nome avisa isso.
+- **Limite conhecido da grafia** (correção `2026-12-23-eliminacao-quebras-e-controles`; linhas no `TODO.md`): a troca não acha o nome
+  com caractere invisível no meio (U+00AD, U+200B a U+200D), com travessão ou sinal de menos no lugar do
+  hífen, nem logo depois de um `\u000b` escrito como texto.
 - **Realtime:** hoje só o namespace `/sistema`, sem dado de pessoa. O modo sala (F10) derruba o socket da sessão
   encerrada.

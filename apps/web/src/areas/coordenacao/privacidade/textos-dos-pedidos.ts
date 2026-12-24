@@ -1,4 +1,5 @@
 import {
+  comEspacosSimples,
   ErrorCode,
   MINIMO_DE_LETRAS_DO_TERMO,
   PRAZO_DA_ELIMINACAO_DIAS,
@@ -91,9 +92,9 @@ export const AVISO_DO_ALUNO_DA_LISTA =
 
 export const TEXTO_DO_TERMO_CURTO = `Digite pelo menos ${String(MINIMO_DE_LETRAS_DO_TERMO)} letras do nome.`
 
-/** Confere o termo antes de enviar: com menos de 3 letras depois de tirar o espaço das pontas, nenhuma busca sai (o mesmo corte da API). */
+/** Confere o termo antes de enviar: com menos de 3 letras, contadas depois de `comEspacosSimples`, nenhuma busca sai (o mesmo corte da API). */
 export function termoDaBusca(digitado: string): { readonly ok: true; readonly termo: string } | { readonly ok: false; readonly erro: string } {
-  const termo = digitado.trim()
+  const termo = comEspacosSimples(digitado)
   return termo.length >= MINIMO_DE_LETRAS_DO_TERMO ? { ok: true, termo } : { ok: false, erro: TEXTO_DO_TERMO_CURTO }
 }
 

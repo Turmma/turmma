@@ -343,8 +343,15 @@ test.describe('Meus dados: onde cada pessoa os acha', () => {
     await expect(menu.getByRole('link')).toHaveText(['Meus dados', 'Rever a introdução'])
     const link = menu.getByRole('link', { name: 'Meus dados', exact: true })
     const sairDaLateral = lateral(page).getByRole('button', { name: 'Sair' })
+    // Só o "Sair" é fixo no pé do professor: o link mora no que rola, e se mede depois de rolar até ele, inteiro e acima do
+    // "Sair", que não se move.
+    const antes = await sairDaLateral.boundingBox()
+    await link.scrollIntoViewIfNeeded()
+    await expect(link).toBeInViewport({ ratio: 1 })
+    await expect(sairDaLateral).toBeInViewport({ ratio: 1 })
     const [caixaDoLink, caixaDoSair] = [await link.boundingBox(), await sairDaLateral.boundingBox()]
-    expect(caixaDoLink?.y ?? Number.POSITIVE_INFINITY).toBeLessThan(caixaDoSair?.y ?? 0)
+    expect((caixaDoLink?.y ?? Number.POSITIVE_INFINITY) + (caixaDoLink?.height ?? 0)).toBeLessThanOrEqual(caixaDoSair?.y ?? 0)
+    expect(caixaDoSair).toEqual(antes)
     expect((caixaDoLink?.height ?? 0) >= ALVO_DE_TOQUE_PRINCIPAL_PX).toBe(true)
     // A ausência de "Meus dados" em `Seções` precisa de controle positivo (A91): no celular `Seções` do professor é a barra de
     // baixo, e olhar dentro da gaveta passaria vazio. Com os três itens dele à vista, a negativa vale.
