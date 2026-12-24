@@ -122,10 +122,19 @@ export function nomeNoSeletor(acesso: { readonly escolaNome: string; readonly re
 /** A linha de uma escola na lista aberta do seletor, pelo nome exato (o botão que abre a lista leva o da escola de agora). */
 export const linhaDoSeletor = (page: Page, nome: string): Locator => lateral(page).getByRole('button', { name: nome, exact: true })
 
-/** Abre o seletor de escola, abrindo antes a gaveta quando a casca está nela. */
+/**
+ * Abre o seletor de escola, abrindo antes o que o esconde: a gaveta, quando a casca está nela, ou a lateral recolhida, que é
+ * como Turmas do professor começa (chat-e-ferramentas-professor, 16.0) e cujo trilho não tem o seletor.
+ */
 export async function abrirSeletorDeEscola(page: Page, hasTouch: boolean): Promise<void> {
   await abrirNavegacao(page, hasTouch)
   const botao = botaoDoSeletor(page)
+  const abrirLateral = page.getByRole('button', { name: 'Abrir a lateral' })
+  await expect(botao.or(abrirLateral).first()).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+  if (await abrirLateral.isVisible()) {
+    if (hasTouch) await abrirLateral.tap()
+    else await abrirLateral.click()
+  }
   if (hasTouch) await botao.tap()
   else await botao.click()
   await expect(botao).toHaveAttribute('aria-expanded', 'true')

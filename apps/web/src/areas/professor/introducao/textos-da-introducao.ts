@@ -11,9 +11,10 @@ import type { Agente } from '@educa/shared'
  * (D55); e usar ou não a ferramenta não vira indicador (D64). **Os quatro se pulam**: a regra de não pular é do aluno, e aqui o
  * professor tem a autonomia dele.
  *
- * **Duas frases são promessas ao professor e valem pelo código**, e mudar o código muda a frase junto: "Do Tutor você vê o uso" (regra 70,
- * item 7: uso e dificuldade, não vigilância; `apps/api/src/tutor/tutor.int.test.ts`) e "A conversa que você tem comigo não aparece
- * para a coordenação" (regra 70, item 8; `apps/api/src/assistente/assistente.int.test.ts`). "Não gera número sobre você" vale até o painel
+ * **Três frases são promessas ao professor e valem pelo código**, e mudar o código muda a frase junto: "Do Tutor você vê o uso" (regra 70,
+ * item 7: uso e dificuldade, não vigilância; `apps/api/src/tutor/tutor.int.test.ts`), "A conversa que você tem comigo não aparece
+ * para a coordenação" (regra 70, item 8; `apps/api/src/assistente/assistente.int.test.ts`) e "em Turmas ela começa recolhida" (a
+ * lateral com os títulos das conversas; `components/CascaDaEscola.test.tsx` e `e2e/professor-conversas.spec.ts`). "Não gera número sobre você" vale até o painel
  * do próprio professor (D45) entrar: então a fala do passo 4 se revê (`TODO.md`).
  *
  * Não há tela de fim (Tech Spec, seção 9): o passo 4 traz "onde fica cada coisa", e o último "Continuar" é o "Começar".
@@ -68,7 +69,11 @@ export const PASSOS_DO_PROFESSOR: readonly PassoDoProfessor[] = [
     id: 'indicador',
     pose: 'acenando',
     fala: FALA_DO_PASSO_4,
-    linhas: ['Escolher não usar não vira indicador, aviso nem cobrança.', 'A conversa que você tem comigo não aparece para a coordenação.'],
+    linhas: [
+      'Escolher não usar não vira indicador, aviso nem cobrança.',
+      'A conversa que você tem comigo não aparece para a coordenação.',
+      'A lateral mostra os títulos das suas conversas: em Turmas ela começa recolhida, e nas outras telas recolha antes de projetar.',
+    ],
     obrigatorio: false,
   },
 ]

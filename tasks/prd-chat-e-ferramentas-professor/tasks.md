@@ -128,11 +128,11 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
   - [ ] 15.6 `docs/interface.md` 1.1
   - [ ] 15.7 Testes: os três estados da geração, os dois formulários, a volta por Início, o recomeço, o diálogo, a recusa
 
-- [ ] **16.0 — A lateral começa recolhida em Turmas**
-  - [ ] 16.1 Em Turmas, a lateral começa recolhida, sem mudar a escolha guardada, com o foco no lugar certo
-  - [ ] 16.2 O aviso no passo 4 da introdução
-  - [ ] 16.3 `docs/lgpd.md` §4
-  - [ ] 16.4 Testes: a chegada e a saída de Turmas, a escolha guardada, as larguras e os papéis, a introdução
+- [x] **16.0 — A lateral começa recolhida em Turmas**
+  - [x] 16.1 Em Turmas, a lateral começa recolhida, sem mudar a escolha guardada, com o foco no lugar certo
+  - [x] 16.2 O aviso no passo 4 da introdução
+  - [x] 16.3 `docs/lgpd.md` §4
+  - [x] 16.4 Testes: a chegada e a saída de Turmas, a escolha guardada, as larguras e os papéis, a introdução
 
 - [ ] **17.0 — O pedido recusado por tamanho volta com a frase, ou não volta nenhum dos dois**
   - [ ] 17.1 A marca da recusa passa a ser "ela já mexeu": o texto e a frase voltam juntos, ou não voltam

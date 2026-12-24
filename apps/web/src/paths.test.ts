@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AREA_BASE_PATH, caminhoDaEtapaDaEntrada, caminhoDaLeituraDoProfessor, caminhoDaProvaDoAluno, caminhoDaTrocaDaProvisoria, caminhoDoPedidoDoTitular, isTelaDeFoco, ROUTES, COORDENACAO_ROUTES, ALUNO_ROUTES } from './paths'
+import { AREA_BASE_PATH, caminhoDaEtapaDaEntrada, caminhoDaLeituraDoProfessor, caminhoDaProvaDoAluno, caminhoDaTrocaDaProvisoria, caminhoDoPedidoDoTitular, isTelaDeFoco, isTurmasDoProfessor, ROUTES, COORDENACAO_ROUTES, ALUNO_ROUTES } from './paths'
 
 describe('o endereço do pedido de titular (F3, 17.0)', () => {
   it('leva só o id do pedido, na aba Pedidos da Privacidade, e nada além dele vira trecho do endereço', () => {
@@ -67,6 +67,28 @@ describe('isTelaDeFoco', () => {
 
   it('é falsa em toda tela de dentro da casca, as do aluno inclusive', () => {
     for (const caminho of [ROUTES.inicio, ROUTES.inicioDoAluno, ROUTES.euDoAluno, ROUTES.atividades, ROUTES.tutor, ROUTES.privacidadeDoAluno, ROUTES.novaConversa, ROUTES.painel, ROUTES.entrar]) expect(isTelaDeFoco(caminho), caminho).toBe(false)
+  })
+})
+
+describe('isTurmasDoProfessor (chat-e-ferramentas-professor, 16.0)', () => {
+  const id = '0197a1c0-0000-7000-8000-000000000001'
+
+  it('é verdadeira na lista e numa turma, também com a barra no fim e com maiúscula, que o roteador abre do mesmo jeito', () => {
+    for (const caminho of ['/professor/turmas', `/professor/turmas/${id}`, '/professor/turmas/', `/professor/turmas/${id}/`, '/Professor/Turmas']) expect(isTurmasDoProfessor(caminho), caminho).toBe(true)
+  })
+
+  it('é falsa no que só começa parecido, num trecho a mais, em outra área e nas outras telas do professor', () => {
+    for (const caminho of [
+      '/professor/turmas-x',
+      `/professor/turmas/${id}/x`,
+      '/coordenacao/turmas',
+      `/coordenacao/estrutura/turmas/${id}`,
+      '/x/professor/turmas',
+      '/professor/nova-conversa',
+      '/professor/conversas',
+      '/aluno/inicio',
+    ])
+      expect(isTurmasDoProfessor(caminho), caminho).toBe(false)
   })
 })
 

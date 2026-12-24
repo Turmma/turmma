@@ -337,6 +337,17 @@ export function isTelaDeFoco(caminho: string): boolean {
 }
 
 /**
+ * A lista de turmas do professor e uma turma aberta. A barra no fim e a maiúscula contam, porque o roteador abre a tela com
+ * elas também.
+ */
+const TURMAS_DO_PROFESSOR = new RegExp(`^${ROUTES.turmas}(/[^/]+)?/?$`, 'i')
+
+/** O caminho é Turmas do professor, a tela que se projeta? Nela a lateral começa recolhida (`docs/interface.md` 11.1). */
+export function isTurmasDoProfessor(caminho: string): boolean {
+  return TURMAS_DO_PROFESSOR.test(caminho)
+}
+
+/**
  * O endereço da sala da turma, por onde o aluno reivindica o nome: `/e/<slug>/turma` (Tech Spec da A1, seção 4). O token
  * do link vai no fragmento `#`, como o do convite, e nunca no caminho nem na consulta.
  */

@@ -6581,3 +6581,20 @@ Recomendações dos revisores da 7.0 (`tasks/prd-chat-e-ferramentas-professor/7_
       deve responder 500 em vez de `ENTRADA_INVALIDA` (deduzido, não testado pela API). Mesma causa da linha do byte NUL na discursiva e na redação. (dono: Implementador, em `/corrigir`)
 - [ ] (`revisor-geral`, 3ª, 24/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **O cenário dos controles no `cenarios.md` do F3 (RF15) não diz que o controle também não esconde o
       homônimo nem o titular na busca.** (dono: Implementador, em `/corrigir`)
+
+## Da chat-e-ferramentas-professor, tarefa 16.0
+
+- [ ] (`frontend-reviewer`, 1ª, 24/12/2026) **A 360 px o aviso dos títulos na lateral, no passo 4 da introdução do professor, fica abaixo da dobra** da região que rola: só caberia
+      encurtando ou reordenando o texto, que é do `cenarios.md` §3 e do `docs/interface.md` 11.1. A 1366 × 768 a frase se lê inteira, com a perna das letras da última palavra
+      encostada uns 2 px na faixa "Role para ler mais": a região não cresce mais sem a página rolar. (dono: Arquiteto)
+      No mesmo item, da 2ª rodada: nenhum teste segura a altura nova (`37.5dvh`), e voltar a `34dvh` não deixa nada vermelho; medir em `e2e/professor-introducao.spec.ts`, a 1366 × 768, se a
+      terceira linha aparece sem rolar a região, tolerando os cerca de 2 px da faixa (`test-engineer` e `revisor-geral`). Com menos de 768 px de altura útil (conta do revisor, não medida), o passo 4
+      rola cerca de 23 px a mais que antes; se o piloto reclamar, encurtar ou reordenar o texto (`frontend-reviewer`).
+- [ ] (`privacy-guardian`, 1ª, 24/12/2026) **Quem já passou pela introdução não vê o aviso dos títulos na lateral:** levar a frase à orientação de uso do professor, antes do piloto. (dono: Joaquim)
+- [ ] (`conformidade-reviewer`, `privacy-guardian` e `revisor-geral`, 1ª, 24/12/2026) **A vitrine cheia não tem conversa do professor semeada** (`tools/vitrine/`): a foto da lateral sai sem título
+      nenhum. (dono: Implementador)
+- [ ] (`infra-guardian`, 1ª, 24/12/2026) **`staleTime` maior em `conversasQueryOptions`**, só se o `GET` das conversas aparecer nas métricas do piloto. (dono: Implementador)
+- [ ] (`frontend-reviewer` e `tenancy-guardian`, 1ª, 24/12/2026) **Em Turmas, com o trilho, nada na tela diz qual é a escola ativa** (regra 50, item 13; D87): para quem dá aula em duas escolas, o
+      seletor só aparece ao abrir a lateral. Muda o desenho do `docs/interface.md` 11.1; o RF2 pede a lateral recolhida. Levar à validação. (dono: Arquiteto e Joaquim)
+- [ ] (`test-engineer`, 1ª, 24/12/2026) **Comentário desatualizado em `e2e/professor-introducao.spec.ts:56`** ("no computador a lateral já está aberta" não vale em Turmas): para a próxima tarefa que
+      tocar o arquivo. (dono: Implementador)

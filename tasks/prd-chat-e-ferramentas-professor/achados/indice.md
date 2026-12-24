@@ -164,3 +164,17 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2026-12-23 13:30:35 | `llm-integrator` | 2ª | APROVADO | `7_task` | As três da 1ª rodada continuam no código. Estão em `tasks/prd-chat-e-ferramentas-professor/achados/7_task.md`: |
 | 2026-12-23 13:30:35 | `conformidade-reviewer` | 2ª | APROVADO | `7_task` | duas, repetidas da 1ª rodada, abaixo |
 | 2026-12-23 13:31:07 | `frontend-reviewer` | 2ª | APROVADO | `7_task` | Conversa a 360 px acima de 600 caracteres (já apontada na rodada 1): em `.processo/ordens/fotos-7/conversa-601--celular.png`, a barra presa toma quase a tela.… |
+| 2026-12-24 03:55:20 | `conformidade-reviewer` | 1ª | APROVADO | `16_task` | O aviso sobre projetar fica abaixo da dobra no passo 4. |
+| 2026-12-24 03:55:22 | `privacy-guardian` | 1ª | APROVADO | `16_task` | quatro, abaixo. |
+| 2026-12-24 03:55:22 | `infra-guardian` | 1ª | APROVADO | `16_task` | Releitura ao sair de Turmas: a lateral volta a existir e a `ListaDeConversas` monta de novo. Se a lista foi lida há mais de 30 s (`staleTime` em… |
+| 2026-12-24 03:56:23 | `frontend-reviewer` | 1ª | APROVADO | `16_task` | O aviso novo do passo 4 fica cortado dentro da caixa que rola. |
+| 2026-12-24 03:56:29 | `test-engineer` | 1ª | APROVADO | `16_task` | Bloco para a limpeza do foco. `apps/web/src/components/CascaDaEscola.tsx:305` (`focoQueSaiu.current = null`) não tem bloco, e a ferramenta não a lista por não… |
+| 2026-12-24 03:56:37 | `revisor-geral` | 1ª | APROVADO | `16_task` | cinco, abaixo |
+| 2026-12-24 04:21:24 | `tenancy-guardian` | 1ª | APROVADO | `16_task` | `apps/web/src/components/CascaDaEscola.tsx:228`: a partir de 1024 px, quem dá aula em duas escolas chega a Turmas sem ver na tela qual é a escola ativa, porque… |
+| 2026-12-24 04:42:25 | `privacy-guardian` | 2ª | APROVADO | `16_task` | nenhuma nova. As duas da 1ª rodada que ficaram pendentes estão no TODO.md, com dono. |
+| 2026-12-24 04:42:26 | `conformidade-reviewer` | 2ª | APROVADO | `16_task` | nenhuma nova. As duas da 1ª rodada tiveram destino: o aviso foi corrigido no computador, e o `TODO.md` guarda a parte do celular e a conversa sintética na… |
+| 2026-12-24 04:42:30 | `tenancy-guardian` | 2ª | APROVADO | `16_task` | nenhuma nova. A da 1ª rodada, de que em Turmas com o trilho nada na tela diz qual é a escola ativa, está no `TODO.md` para o Arquiteto e o Joaquim. Ela não… |
+| 2026-12-24 04:42:37 | `infra-guardian` | 2ª | APROVADO | `16_task` | nenhuma nova |
+| 2026-12-24 04:43:00 | `test-engineer` | 2ª | APROVADO | `16_task` | Nada prende o limite de baixo da altura. O comentário em `BemVindo.tsx:19-20` diz que o aviso se lê sem rolar a região, mas nenhum teste falharia se ela… |
+| 2026-12-24 04:43:01 | `frontend-reviewer` | 2ª | APROVADO | `16_task` | Telas com menos de 768 px de altura útil (conta minha, não medida): a região maior usa quase toda a folga do passo 4. Num Chromebook com a barra do navegador,… |
+| 2026-12-24 04:43:05 | `revisor-geral` | 2ª | APROVADO | `16_task` | uma, abaixo |

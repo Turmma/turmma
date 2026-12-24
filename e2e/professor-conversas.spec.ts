@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import type { Locator, Page, Route } from '@playwright/test'
 import type { ResumoDaConversa } from '../packages/shared/src/assistente/conversa.ts'
-import { gate, type AssistenteApiMock } from './support/assistente.ts'
-import { abrirNavegacao, entrarPorEmail, escolherNoSeletor, esperarNovaConversa, gaveta, lateral, nomeNoSeletor, SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
+import { gate, mockAssistenteApi, type AssistenteApiMock } from './support/assistente.ts'
+import { abrirNavegacao, entrarPelaApi, entrarPorEmail, escolherNoSeletor, esperarNovaConversa, gaveta, lateral, nomeNoSeletor, SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
 import { ALVO_DE_TOQUE_PRINCIPAL_PX, horizontalOverflow, seriousViolations } from './support/checks.ts'
 import { paginaNaoRola } from './support/coordenacao.ts'
 import { acionarNaConversa, conferirATela, enviarPedido, estreita, FACES_CHEIAS } from './support/professor/conversa.ts'
 import { activate, entrar, irPara, SCREEN_TIMEOUT_MS, VOCABULARIO_DE_NOTA } from './support/professor/scenario.ts'
 import { expect, loadUnthrottled, test } from './support/profiles.ts'
-import { criarConversaNoBanco, criarEquipeComSenha, criarUsuarioEmOutraEscola, type EquipeDeTeste } from './support/seed.ts'
+import { confirmarVinculosNoBanco, criarAlocacaoDoProfessor, criarConversaNoBanco, criarEquipeComSenha, criarUsuarioEmOutraEscola, type EquipeDeTeste } from './support/seed.ts'
 
 /**
  * A lista das conversas do professor (chat-e-ferramentas-professor, 6.0; RF2): na lateral, pelo trilho em `/conversas` e pela
@@ -365,6 +365,87 @@ test.describe('a lista de conversas (chat-e-ferramentas-professor, 6.0)', () => 
     await irPara(page, '/professor/conversas')
     await expect(page.getByRole('main').getByText('Suas conversas com o Assistente aparecem aqui')).toBeVisible()
     await expect(page.locator('body')).not.toContainText('Conversa sintética de quem saiu')
+  })
+})
+
+test.describe('em Turmas, a tela que se projeta, a lateral começa recolhida (chat-e-ferramentas-professor, 16.0)', () => {
+  const TITULO = 'Reforço sintético de estequiometria'
+  const itemDaNavegacao = (page: Page, nome: string) => page.getByRole('navigation', { name: 'Seções' }).getByRole('link', { name: nome, exact: true })
+  const abrir = (page: Page) => page.getByRole('button', { name: 'Abrir a lateral' })
+  const recolher = (page: Page) => page.getByRole('button', { name: 'Recolher a lateral' })
+
+  /** A professora no computador, com uma conversa à vista na lateral do Início. */
+  async function entrarComUmaConversa(page: Page, hasTouch: boolean) {
+    await page.setViewportSize({ width: 1366, height: 768 })
+    await loadUnthrottled(page, () =>
+      entrar(page, hasTouch, {
+        antes: (mock) => {
+          mock.conversas = [conversa(mock.conversaId, TITULO)]
+        },
+      }),
+    )
+    await expect(linhas(naLateral(page))).toHaveText([TITULO], { timeout: SCREEN_TIMEOUT_MS })
+  }
+
+  test('pela lateral: o trilho, nenhum título, e o foco vai ao "Turmas" do trilho; na saída, volta ao lugar da lateral', async ({ page, hasTouch }) => {
+    await entrarComUmaConversa(page, hasTouch)
+
+    await activate(itemDaNavegacao(page, 'Turmas'), hasTouch)
+    await expect(abrir(page)).toBeVisible()
+    await expect(recolher(page)).toHaveCount(0)
+    await expect(itemDaNavegacao(page, 'Turmas')).toBeFocused()
+    await expect(page.locator('body')).not.toContainText(TITULO)
+
+    await activate(abrir(page), hasTouch)
+    await expect(linhas(naLateral(page))).toHaveText([TITULO])
+    await expect(recolher(page)).toBeFocused()
+
+    await activate(itemDaNavegacao(page, 'Início'), hasTouch)
+    await expect(page).toHaveURL(/\/professor\/nova-conversa$/)
+    await activate(itemDaNavegacao(page, 'Turmas'), hasTouch)
+    await expect(abrir(page)).toBeVisible()
+    await activate(itemDaNavegacao(page, 'Início'), hasTouch)
+    await expect(recolher(page)).toBeVisible()
+    await expect(itemDaNavegacao(page, 'Início')).toBeFocused()
+  })
+
+  test('por endereço digitado e ao recarregar, com a escolha guardada aberta, a lista não é lida nem desenhada', async ({ page, hasTouch }) => {
+    await page.setViewportSize({ width: 1366, height: 768 })
+    let leituras = 0
+    const api = await mockAssistenteApi(page)
+    api.trocar('conversas', () => {
+      leituras += 1
+      return { status: 200, corpo: { conversas: [conversa(api.conversaId, TITULO)] } }
+    })
+    const professora = await criarEquipeComSenha()
+    const alocacao = await criarAlocacaoDoProfessor(professora.escolaId, professora.usuarioId, ['Química'])
+    await confirmarVinculosNoBanco(professora.escolaId, alocacao.vinculoIds)
+
+    // A turma na tela entra na carga sem limite de rede: os pedaços da tela só são baixados depois do `load`.
+    const carregarATurma = (carregar: () => Promise<unknown>) =>
+      loadUnthrottled(page, async () => {
+        await carregar()
+        await expect(page.getByRole('main').getByText(alocacao.turmaNome).first()).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+      })
+    const semLista = async (quando: string) => {
+      await expect(abrir(page), quando).toBeVisible()
+      await desenhar(page)
+      await expect(page.locator('body'), quando).not.toContainText(TITULO)
+      expect(leituras, quando).toBe(0)
+    }
+    // Sem passar pelo Início: a primeira tela que a aba desenha já é Turmas, e a lista não foi lida nenhuma vez.
+    await carregarATurma(() => entrarPelaApi(page, professora, `/professor/turmas/${alocacao.turmaId}`))
+    expect(await page.evaluate(() => window.localStorage.getItem('educa.lateral-recolhida'))).toBeNull()
+    await semLista('uma turma, digitado')
+    await carregarATurma(() => page.reload())
+    await semLista('ao recarregar')
+    await carregarATurma(() => page.goto('/professor/turmas'))
+    await semLista('a lista de turmas, digitada')
+
+    // O controle do zero: aberta a lateral, a mesma simulação é lida uma vez, e o título aparece.
+    await activate(abrir(page), hasTouch)
+    await expect(linhas(naLateral(page))).toHaveText([TITULO])
+    expect(leituras).toBe(1)
   })
 })
 

@@ -16,9 +16,10 @@ const PRIMEIRO_LUGAR = `~${NAVIGATION.professor[0]?.caminho ?? ROUTES.novaConver
 
 function conteudoDoPasso(passo: PassoDoProfessor, ultimo: boolean): ReactNode {
   if (!ultimo) return <Linhas linhas={passo.linhas} />
-  // O último passo leva a lista de lugares: não cabe a 1366 × 768 ao lado da onça e do botão (RF20), e só o miolo rola.
+  // O último passo leva a lista de lugares: não cabe a 1366 × 768 ao lado da onça e do botão (RF20), e só o miolo rola. A altura
+  // é a maior com que a página não rola nessa tela, para o aviso dos títulos na lateral ser lido sem rolar a região (16.0).
   return (
-    <ScrollArea nome="Leia até o fim" alturaMaxima="max-h-[34dvh]">
+    <ScrollArea nome="Leia até o fim" alturaMaxima="max-h-[37.5dvh]">
       <Linhas linhas={passo.linhas} />
       <OndeFicaCadaCoisa titulo={TITULO_DE_ONDE_FICA_CADA_COISA} lugares={NAVIGATION.professor} descricoes={DESCRICAO_DO_LUGAR} />
     </ScrollArea>

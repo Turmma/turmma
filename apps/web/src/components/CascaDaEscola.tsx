@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefCallback, type RefObject } from 'react'
 import { Link, useLocation } from 'wouter'
 import { euQueryOptions } from '../api/eu'
 import { esquecerEspelhosDeOutroDono } from '../api/espelho-da-fila'
 import { assinarSessao, estadoDaSessao, lembrarQuemEsta, sair } from '../api/sessao'
 import { PERSON_MENU, NAVIGATION, NOME_DO_RODAPE, NOME_DO_SO_NO_TRILHO, SIDEBAR_FOOTER, SO_NO_TRILHO, type NavItem } from '../areas/navigation'
-import { isTelaDeFoco, ROUTES } from '../paths'
+import { isTelaDeFoco, isTurmasDoProfessor, ROUTES } from '../paths'
 import { ROLE_LABELS } from '../roles'
 import { useIdleTimeout } from '../sessao/idle-timeout'
 import { SinoAnchorContext, type SinoAnchorContextValue } from './sino-anchor-context'
@@ -24,7 +24,9 @@ import { SeletorDeEscola } from './SeletorDeEscola'
 /**
  * As três larguras da casca (`docs/interface.md` 11.1, "Responsivo"; D51): abaixo de 768 px, a barra no topo com a
  * gaveta; de 768 a 1023 px, o trilho de 88 px, que abre a lateral por cima do conteúdo; a partir de 1024 px (o
- * Chromebook de 1366 × 768 cai aqui), a lateral aberta de 256 px, que recolhe para o trilho por escolha.
+ * Chromebook de 1366 × 768 cai aqui), a lateral aberta de 256 px, que recolhe para o trilho por escolha. Em Turmas do
+ * professor, que se projeta, ela começa recolhida, qualquer que seja a escolha, para os títulos das conversas não
+ * aparecerem para a turma.
  *
  * Decidido em JavaScript, e não só no CSS, para existir na página **uma** lateral por vez: esconder as outras com
  * `display: none` deixaria dois seletores de escola e duas navegações no DOM, com os mesmos ids.
@@ -141,6 +143,8 @@ interface PropsDoTrilho {
   readonly rodape: readonly NavItem[]
   readonly menuDaPessoa: readonly NavItem[]
   readonly botaoDeAbrir: RefObject<HTMLButtonElement | null>
+  /** A caixa do trilho na página: é por ela que a casca sabe que lugar tinha o foco quando ele sai. */
+  readonly caixa: RefCallback<HTMLDivElement>
   readonly aoAbrir: () => void
   readonly lateralAberta: boolean
   readonly aoSair: () => void
@@ -154,9 +158,9 @@ interface PropsDoTrilho {
  * altura, o que o e2e de A18 mede; um lugar a mais na coordenação pede medir de novo. Com o "Conversas" do professor, o vão
  * e a folga do trilho são de 8 px: com 12, a pilha passaria dos 600 px e a marca encolheria de 44 para 28 px.
  */
-function Trilho({ itens, soNoTrilho, rodape, menuDaPessoa, botaoDeAbrir, aoAbrir, lateralAberta, aoSair, saindo }: PropsDoTrilho) {
+function Trilho({ itens, soNoTrilho, rodape, menuDaPessoa, botaoDeAbrir, caixa, aoAbrir, lateralAberta, aoSair, saindo }: PropsDoTrilho) {
   return (
-    <div className="sticky top-0 z-10 flex h-screen w-22 shrink-0 flex-col items-center gap-2 self-start border-r-2 border-borda bg-lateral py-2">
+    <div ref={caixa} className="sticky top-0 z-10 flex h-screen w-22 shrink-0 flex-col items-center gap-2 self-start border-r-2 border-borda bg-lateral py-2">
       <Link to={ROUTES.inicio} aria-label="Turmma, página inicial" className="flex size-11 items-center justify-center rounded-controle hover:bg-fundo-suave">
         <img src="/marca/turmma-pinta.svg" alt="" width={28} height={28} className="h-7 w-7" />
       </Link>
@@ -216,9 +220,26 @@ export function CascaDaEscola({ children }: { children: ReactNode }) {
   const gaveta = useRef<HTMLDialogElement>(null)
   const botaoDeAbrir = useRef<HTMLButtonElement>(null)
   const botaoDeRecolher = useRef<HTMLButtonElement>(null)
-  // Recolher ou abrir troca a lateral inteira, e o botão que tinha o foco sai da página com ela: o foco vai para o
-  // botão que faz o contrário, e não se perde no `body`.
-  const focarAposTrocar = useRef(false)
+  // Em Turmas a lateral começa recolhida, e abrir ali vale só até sair dela: não é a escolha guardada. Decidido no desenho,
+  // e não num efeito, para a lista de conversas não chegar a existir na página projetada, nem a ser lida.
+  const emTurmas = isTurmasDoProfessor(caminho)
+  const [abertaEmTurmas, definirAbertaEmTurmas] = useState(false)
+  if (!emTurmas && abertaEmTurmas) definirAbertaEmTurmas(false)
+  const recolhidaAgora = emTurmas ? !abertaEmTurmas : recolhida
+
+  // Trocar a lateral pelo trilho, ou o contrário, tira da página o que tinha o foco. Aqui fica para onde ele vai: o
+  // endereço do lugar da navegação, ou `''`, o botão que faz o contrário. Sem isto ele se perderia no `body`.
+  const focoQueSaiu = useRef<string | null>(null)
+  const navegacaoNaPagina = useRef<HTMLDivElement>(null)
+  const caixaDaNavegacao = useCallback((caixa: HTMLDivElement) => {
+    navegacaoNaPagina.current = caixa
+    // A limpeza do `ref` roda com a caixa ainda na página, e o foco ainda dentro dela.
+    return () => {
+      navegacaoNaPagina.current = null
+      const comFoco = document.activeElement
+      if (caixa.contains(comFoco)) focoQueSaiu.current ??= comFoco?.getAttribute('href') ?? ''
+    }
+  }, [])
 
   useEffect(() => {
     if (dados === undefined) return
@@ -279,13 +300,21 @@ export function CascaDaEscola({ children }: { children: ReactNode }) {
   }
 
   useEffect(() => {
-    if (!focarAposTrocar.current) return
-    focarAposTrocar.current = false
-    ;(recolhida ? botaoDeAbrir : botaoDeRecolher).current?.focus()
-  }, [recolhida])
+    const destino = focoQueSaiu.current
+    if (destino === null) return
+    focoQueSaiu.current = null
+    const lugares = Array.from(navegacaoNaPagina.current?.querySelectorAll('a') ?? [])
+    const mesmoLugar = lugares.find((lugar) => lugar.getAttribute('href') === destino)
+    ;(mesmoLugar ?? botaoDeAbrir.current ?? botaoDeRecolher.current)?.focus()
+  })
 
   function recolher(valor: boolean): void {
-    focarAposTrocar.current = true
+    // Quem toca no botão pede o contrário dele, tenha o navegador posto o foco no botão ou não.
+    focoQueSaiu.current = ''
+    if (emTurmas) {
+      definirAbertaEmTurmas(!valor)
+      return
+    }
     definirRecolhida(valor)
     guardarRecolhida(valor)
   }
@@ -390,8 +419,8 @@ export function CascaDaEscola({ children }: { children: ReactNode }) {
               </button>
             </header>
           )}
-          {faixa === 'larga' && !recolhida ? (
-            <div className="sticky top-0 flex h-screen w-64 shrink-0 flex-col self-start border-r-2 border-borda bg-lateral">
+          {faixa === 'larga' && !recolhidaAgora ? (
+            <div ref={caixaDaNavegacao} className="sticky top-0 flex h-screen w-64 shrink-0 flex-col self-start border-r-2 border-borda bg-lateral">
               <LateralAberta
                 pessoa={pessoa}
                 itens={itens}
@@ -418,7 +447,9 @@ export function CascaDaEscola({ children }: { children: ReactNode }) {
                 rodape={rodape}
                 menuDaPessoa={menuDaPessoa}
                 botaoDeAbrir={botaoDeAbrir}
-                // No computador, abrir desfaz a escolha de recolher; entre 768 e 1023 px, a lateral abre por cima.
+                caixa={caixaDaNavegacao}
+                // No computador, abrir desfaz a escolha de recolher (em Turmas vale só até sair dela, e a escolha guardada não muda);
+                // entre 768 e 1023 px, a lateral abre por cima.
                 aoAbrir={() => (faixa === 'larga' ? recolher(false) : openGaveta())}
                 lateralAberta={faixa === 'media' && gavetaAberta}
                 aoSair={aoSair}
