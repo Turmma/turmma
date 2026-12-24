@@ -46,7 +46,8 @@ describe('MenuDaPessoa', () => {
   it('no trilho, só ícones: a Aparência não aparece, e o "Sair" continua alcançável', () => {
     render(<MenuDaPessoa nome="Professora Exemplo" aoSair={() => undefined} saindo={false} trilho />)
     expect(screen.queryByRole('radiogroup', { name: 'Aparência' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Sair' })).toBeTruthy()
+    // O nome do "Sair" do trilho é só para o leitor de tela e a dica: escrito na face, não caberia nos 88 px.
+    expect(screen.getByRole('button', { name: 'Sair' }).querySelector('.sr-only')?.textContent).toBe('Sair')
   })
 
   it('o pé mostra as iniciais (decoração), o nome e o papel; o nome da pessoa é o do texto, e as iniciais não entram nele', () => {

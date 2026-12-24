@@ -6424,6 +6424,47 @@ Recomendações dos revisores da 10.0 (`tasks/prd-chat-e-ferramentas-professor/1
       todo caso de fixture":** para um `GIT_DIR` posto dentro de `argumentosGitleaks` não procede (lido no código, não executado). Limitar a frase ao corte do
       histórico. (dono: quem próximo mudar o arquivo)
 
+## Da chat-e-ferramentas-professor, tarefa 6.0
+
+- [ ] *(decidido pelo Joaquim em 23/12/2026: a lateral começa recolhida em Turmas, com o furo no `docs/lgpd.md` §4 e o aviso na introdução; tarefa 16.0)* (`privacy-guardian`, 1ª e 2ª, e `conformidade-reviewer`, 2ª, 23/12/2026) **Os títulos das conversas ficam à vista na tela projetada,** inclusive em
+      Turmas: decidir se a lateral os esconde ou nasce recolhida ali (o RF2 pede a lista na lateral e a `techspec.md` §13 aceita o risco "O título aparece
+      no projetor"). Junto: incluir o título projetado nos furos do `docs/lgpd.md`, seção 4, e avisar a professora, na introdução ou na orientação de uso.
+      (dono: Joaquim)
+- [ ] (`conformidade-reviewer`, 1ª, e `frontend-reviewer`, 1ª e 2ª, 23/12/2026) **Nada na lateral diz que há mais abaixo da dobra** ("Meus dados" e a
+      Aparência ficam fora da vista). Elemento novo de tela; olhar na validação da funcionalidade. (dono: Validador)
+- [ ] (`conformidade-reviewer`, 1ª e 2ª, `test-engineer` e `revisor-geral`, 1ª, 23/12/2026) **A vitrine não semeia resposta do Assistente na conversa de ano
+      encerrado,** e o selo "IA" dela não aparece nas fotos; está provado por teste. (dono: Implementador, quem mexer em `tools/vitrine/`)
+- [ ] (`tenancy-guardian`, `infra-guardian`, `revisor-geral`, `frontend-reviewer` e `test-engineer`, 2ª, 23/12/2026) **O laço de `pedirAsSeguintes`
+      (`ListaDeConversas.tsx`) segue depois de a lista desmontar ou o cache ser esvaziado:** na troca de escola, pede a 2ª página da nova sem toque, sem
+      vazamento nas sondas. Encerrar o laço, com caso de `resetQueries` e variante no e2e com a 2ª página no ar. (dono: Implementador, em `/corrigir`)
+- [ ] (`frontend-reviewer` e `test-engineer`, 2ª, 23/12/2026) **O foco vai ao `body` quando "Mostrar mais conversas" some sem página nova.**
+      (dono: Implementador, em `/corrigir`)
+- [ ] (`test-engineer`, 2ª, 23/12/2026) **Falta o caso de dois toques com a releitura no ar** (`ListaDeConversas.test.tsx`): a sonda mostra um pedido só.
+      (dono: Implementador, quem mexer no arquivo)
+- [ ] (`frontend-reviewer`, 2ª, 23/12/2026) **Com o nome da escola em três linhas, o bloco da pessoa pode ser cortado entre 1024 e 1050 px de altura**
+      (`CascaDaEscola.tsx`, `max-height:1023px`; cálculo do revisor, não medição; não afeta 1366 × 768). (dono: Implementador, em `/corrigir`)
+- [ ] (`revisor-geral`, 2ª, 23/12/2026) **A 1366 × 600 só uma conversa aparece inteira antes de rolar a lateral;** a 1366 × 657 as duas aparecem.
+      (dono: Validador, olhar na validação)
+- [ ] (`revisor-geral`, 2ª, 23/12/2026) **A `techspec.md` §9 diz que abaixo de 768 px a lista é a página `/conversas`,** e o `cenarios.md` §3, a 6.2 e o
+      código usam a gaveta: alinhar a frase. (dono: Arquiteto)
+- [ ] (`frontend-reviewer` e `revisor-geral`, 1ª, 23/12/2026) **A lista não rola até a conversa aberta** (`aria-current`). (dono: Implementador, em
+      trabalho próprio)
+- [ ] (`frontend-reviewer`, 1ª, 23/12/2026) **"Tentar de novo" da lista na lateral aparece em variante cheia:** o `ErrorState` é peça compartilhada, sem
+      variante secundária. (dono: Implementador, quem mexer no `ErrorState`)
+- [ ] (`frontend-reviewer`, 1ª, 23/12/2026) **Falta atalho de teclado para pular a lista de conversas.** Elemento novo de tela. (dono: Arquiteto)
+- [ ] (`frontend-reviewer`, 1ª, 23/12/2026) **A barra de baixo mostra "FERRAMEN..." a 360 px** (`BarraDeBaixo.tsx`; anterior à 6.0).
+      (dono: Implementador, em `/corrigir`)
+- [ ] (`infra-guardian`, 1ª e 2ª, 23/12/2026) **No `202` e na conclusão da resposta, a lista relê todas as páginas carregadas,** e não só a primeira.
+      Muda o comportamento da releitura. (dono: Implementador, em trabalho próprio)
+- [ ] (`infra-guardian`, 1ª e 2ª, 23/12/2026) **`GET /v1/assistente/conversas` não está no `carga-login`:** incluir, ou registrar em `docs/infra.md` por que
+      fica de fora. (dono: Implementador, em trabalho próprio)
+- [ ] (`privacy-guardian`, 1ª, 23/12/2026, correção `encontro-6`) **O título da conversa apagada fica no cache quando a lista não está montada**
+      (`GerirConversa.tsx`, `forget`). Muda o comportamento do cache e pede caso novo; a 15.0 toca o arquivo. (dono: Implementador)
+- [ ] (`frontend-reviewer`, 1ª, 23/12/2026, correção `encontro-6`) **Envio ou renomear que volta `NAO_ENCONTRADO` (conversa apagada em outra aba) relê só a
+      conversa, e não a lista** (`Conversa.tsx`, `reler`). Muda o comportamento. (dono: Implementador)
+- [ ] (`test-engineer`, 1ª, 23/12/2026, correção `encontro-6`) **O texto `expect(vazia).toBeVisible()` aparece em duas linhas do mesmo caso**
+      (`e2e/professor-conversas.spec.ts`, 274 e 291), e o `falha:` de um bloco de mutação não distingue uma da outra. (dono: Implementador, quem tocar o arquivo)
+
 ## Da chat-e-ferramentas-professor, tarefa 7.0, fora dela
 
 Recomendações dos revisores da 7.0 (`tasks/prd-chat-e-ferramentas-professor/7_task.md`, 1ª e 2ª rodadas) que não entraram na tarefa.
@@ -6450,13 +6491,13 @@ Recomendações dos revisores da 7.0 (`tasks/prd-chat-e-ferramentas-professor/7_
       `PromptInput.tsx`); muda o desenho no celular. (dono: tarefa 9.0)
 - [x] *(feito na correção `2026-12-23-recusa-por-tamanho-na-caixa`)* (`frontend-reviewer`, 2ª, 23/12/2026) **Colagem grande aparece como "48001 de 600 caracteres",** sem separador de milhar (regra 50, item 12).
       (dono: Implementador, em `/corrigir`)
-- [ ] (`revisor-geral`, `frontend-reviewer` e `test-engineer`, correção `2026-12-23-recusa-por-tamanho-na-caixa`, 1ª) **Quem passou de 600 depois da recusa,
+- [ ] *(decidido pelo Joaquim em 23/12/2026: corrigir, com a marca na memória da aba; tarefa 17.0)* (`revisor-geral`, `frontend-reviewer` e `test-engineer`, correção `2026-12-23-recusa-por-tamanho-na-caixa`, 1ª) **Quem passou de 600 depois da recusa,
       encurtou, saiu e voltou vê de novo a frase antiga na conversa:** guardar essa marca na memória da aba muda o comportamento. Se for feito,
       usar o mesmo `createTabStore` e incluir a marca em `esquecerConversa` (`privacy-guardian`, 2ª). (dono: Joaquim)
 - [ ] (`test-engineer`, correção `2026-12-23-recusa-por-tamanho-na-caixa`, 2ª) **No caso da troca de escola, o `queryByRole('alert')` nulo no Início não prova
       nada** (o Início não mostra a falha): abrir também `/professor/conversa` depois da troca, em `Conversa.test.tsx`. (dono: Implementador, na próxima tarefa
       ou correção que tocar o arquivo)
-- [ ] (`frontend-reviewer`, `revisor-geral` e `test-engineer`, correção `2026-12-23-recusa-por-tamanho-na-caixa`, 1ª) **O texto devolvido e não mexido se perde ao
+- [ ] *(decidido pelo Joaquim em 23/12/2026: corrigir, gravando a marca na primeira vez que ela mexe no texto; tarefa 17.0)* (`frontend-reviewer`, `revisor-geral` e `test-engineer`, correção `2026-12-23-recusa-por-tamanho-na-caixa`, 1ª) **O texto devolvido e não mexido se perde ao
       sair e voltar**, contra o "o texto fica na caixa" do RF7 (`prd.md` da chat-e-ferramentas-professor). Junto, na mesma decisão: a frase "Resuma o
       pedido" aparece com a caixa vazia na volta; e o Início e `/conversa` dividem a marca, então com o 422 chegando no Início a caixa de `/conversa`
       fica depois vazia com a frase, sem caso em `Home.test.tsx`. Sugerido: gravar a marca na primeira vez que ela mexe no texto. (dono: Joaquim)

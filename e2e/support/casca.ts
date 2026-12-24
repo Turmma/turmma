@@ -242,8 +242,10 @@ export async function abrirAbaAlunos(page: Page, hasTouch: boolean): Promise<voi
 }
 
 /** A professora de uma escola só, em "Início", onde ela abre. */
-export async function entrarComoProfessora(page: Page, hasTouch: boolean): Promise<EquipeDeTeste> {
+export async function entrarComoProfessora(page: Page, hasTouch: boolean, antes?: (professora: EquipeDeTeste) => Promise<unknown>): Promise<EquipeDeTeste> {
   const professora = await criarEquipeComSenha()
+  // O que a escola já tinha quando ela entrou (uma conversa, por exemplo): a casca o lê na primeira tela.
+  await antes?.(professora)
   await page.goto('/entrar')
   await entrarPorEmail(page, professora, hasTouch)
   await esperarNovaConversa(page, professora.nome)

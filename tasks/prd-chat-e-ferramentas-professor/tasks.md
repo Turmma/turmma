@@ -83,14 +83,14 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
   - [x] 10.6 `docs/interface.md` 1.1
   - [x] 10.7 Testes: o foco, as falhas, o 409 com a tela aberta, o celular, o recomeço
 
-- [ ] **6.0 — A lateral lista as conversas do professor**
-  - [ ] 6.1 `ListaDeConversas`, com os quatro estados e os grupos pelo dia de `America/Sao_Paulo`
-  - [ ] 6.2 Na lateral a ≥ 1024 px, rolando por dentro, com "Nova conversa" no alto e o pé com "Sair" à vista; na gaveta abaixo de 768 px
-  - [ ] 6.3 O item "Conversas" no trilho, e a página `/conversas`
-  - [ ] 6.4 "Mostrar mais conversas", só por botão; a falha mantém as carregadas
-  - [ ] 6.5 A lista relida depois de conversa nova, mensagem, renomear e apagar: a chave dela começa por `CONVERSA_QUERY_KEY`
-  - [ ] 6.6 `docs/interface.md` 1 e 11.1
-  - [ ] 6.7 Testes: o dia de São Paulo, 60 conversas a 1366 × 768, o trilho, a gaveta, o recomeço
+- [x] **6.0 — A lateral lista as conversas do professor**
+  - [x] 6.1 `ListaDeConversas`, com os quatro estados e os grupos pelo dia de `America/Sao_Paulo`
+  - [x] 6.2 Na lateral a ≥ 1024 px, rolando por dentro, com "Nova conversa" no alto e o pé com "Sair" à vista; na gaveta abaixo de 768 px
+  - [x] 6.3 O item "Conversas" no trilho, e a página `/conversas`
+  - [x] 6.4 "Mostrar mais conversas", só por botão; a falha mantém as carregadas
+  - [x] 6.5 A lista relida depois de conversa nova, mensagem, renomear e apagar: a chave dela começa por `CONVERSA_QUERY_KEY`
+  - [x] 6.6 `docs/interface.md` 1 e 11.1
+  - [x] 6.7 Testes: o dia de São Paulo, 60 conversas a 1366 × 768, o trilho, a gaveta, o recomeço
 
 - [x] **8.0 — A política da D55 passa a morar em `conformidade/`, sem mudar resposta**
   - [x] 8.1 Commit de caracterização antes do movimento: a resposta de cada detector, por id, em `assistente-*.ts` e no `ouro`, gravada como fixture sem o texto da amostra
@@ -128,6 +128,18 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
   - [ ] 15.6 `docs/interface.md` 1.1
   - [ ] 15.7 Testes: os três estados da geração, os dois formulários, a volta por Início, o recomeço, o diálogo, a recusa
 
+- [ ] **16.0 — A lateral começa recolhida em Turmas**
+  - [ ] 16.1 Em Turmas, a lateral começa recolhida, sem mudar a escolha guardada, com o foco no lugar certo
+  - [ ] 16.2 O aviso no passo 4 da introdução
+  - [ ] 16.3 `docs/lgpd.md` §4
+  - [ ] 16.4 Testes: a chegada e a saída de Turmas, a escolha guardada, as larguras e os papéis, a introdução
+
+- [ ] **17.0 — O pedido recusado por tamanho volta com a frase, ou não volta nenhum dos dois**
+  - [ ] 17.1 A marca da recusa passa a ser "ela já mexeu": o texto e a frase voltam juntos, ou não voltam
+  - [ ] 17.2 `/conversa` e "Voltar ao pedido" com a recusa já mexida
+  - [ ] 17.3 `docs/interface.md` 1.1, da recusa
+  - [ ] 17.4 Testes: sair e voltar com e sem mexer, a primeira tecla, o Início, o recomeço
+
 - [ ] **11.0 — O modelo também aponta o pedido de juízo, e a conferência da D55 é medida**
   - [ ] 11.1 `classificacao` como primeiro campo da saída; o `ajustar` troca o juízo pela recusa; o `concluir` a retira antes de gravar; o `falso`, as respostas fixas e a reserva a devolvem
   - [ ] 11.2 O prompt novo, com a versão, em `prompts-caracterizados.test.ts`
@@ -154,15 +166,19 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
 | 8.0 | — | 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 10.0, 12.0, 13.0, 14.0 |
 | 7.0 | 8.0, 10.0 | 6.0, 13.0 |
 | 9.0 | 4.0, 7.0 | 13.0 |
-| 11.0 | 9.0 | 6.0, 13.0, 15.0 |
+| 11.0 | 9.0 | 6.0, 13.0, 15.0, 16.0, 17.0 |
 | 15.0 | 10.0 | 6.0, 11.0, 13.0 |
+| 16.0 | 6.0 | 9.0, 11.0, 15.0, 17.0 |
+| 17.0 | 15.0 | 11.0, 16.0 |
 
 **O tronco** é 1.0 → 2.0 → 12.0: migration, contratos e as rotas. Só a 8.0 corre com ele.
 
 **Depois da 12.0, duas filas:** a API (3.0 → 4.0, com a 13.0 ao lado) e a tela (5.0), que se encontram na 14.0. A 14.0, a 10.0 e a 7.0
 mexem na mesma `Conversa.tsx` e não correm juntas; a 6.0 não toca nela e corre ao lado da 7.0 e da 11.0.
 A 15.0 também mexe nela: depois da 10.0, nunca ao lado da 7.0 nem da 9.0. Está na lista depois da 9.0 para não atrasar a fila da D55, e pode
-entrar antes se a 9.0 estiver esperando o lote retido.
+entrar antes se a 9.0 estiver esperando o lote retido. A 17.0 vem depois da 15.0, pela mesma `Conversa.tsx`, com a mesma regra: nunca ao
+lado da 7.0 nem da 9.0, e antes da 9.0 se esta estiver esperando. A 16.0 não toca nela, e não divide arquivo com a 9.0, a 15.0 nem a 17.0: o
+trecho dela no `docs/interface.md` o Arquiteto escreveu antes, no andar.
 
 **A D55** (8.0 → 7.0 → 9.0 → 11.0) mexe em `propor-ferramenta.ts` e corre em fila.
 
@@ -176,7 +192,7 @@ entrar antes se a 9.0 estiver esperando o lote retido.
 | 9.0 | a resposta do Joaquim sobre as legítimas que a regra de hoje já barra: **dada em 23/12/2026** (`cenarios.md` §5, itens 6 e 7); a 9.0 não muda | Joaquim, pelo Arquiteto |
 | validação | `legitimasBarradasIds` no `RETIDOS.json` e, em seguida, a medida, depois do commit da 11.0 (`cenarios.md` §5, itens 3, 4, 6 e 7) | Arquiteto |
 
-**São 15 tarefas, três acima da meta** (a 15.0 entrou em 23/12/2026, com a resposta do Joaquim à 14.0, e levou no mesmo dia as respostas à 10.0 e à 7.0). Pela conta do `test-engineer`, a 2.0 (45 comportamentos), a 3.0 (34), a 5.0 (cerca de 30, com a
+**São 17 tarefas, cinco acima da meta** (a 15.0 entrou em 23/12/2026, com a resposta do Joaquim à 14.0, e levou no mesmo dia as respostas à 10.0 e à 7.0; a 16.0 e a 17.0, com as da 6.0 e da correção `recusa-por-tamanho-na-caixa`). Pela conta do `test-engineer`, a 2.0 (45 comportamentos), a 3.0 (34), a 5.0 (cerca de 30, com a
 10.0 já fora) e a 9.0 não cabiam numa rodada. O corte em duas specs seria **Conversas** (1.0 a 6.0, 10.0 e 12.0 a 14.0) e **D55** (7.0, 8.0,
 9.0 e 11.0). A recomendação é não cortar: a 8.0 já corre ao lado do tronco, a 9.0 precisa da tela e do teste de volta das conversas, e o
 corte somaria uma validação e uma retro.
@@ -196,6 +212,6 @@ conferência da D55 do Assistente fica no alvo no lote retido, com a mutação q
 - `julgamentoDeTextoDeAluno` e `saidaQualitativa` no alvo do `ouro` (11.0) e, no lote retido 2, com o número em `RETIDOS.json`; fora do
   alvo, o aceite escrito do Joaquim (`cenarios.md` §5, item 4)
 - A volta do código provada por `volta-da-f7.int.test.ts`, com o runbook completo (2.0, 4.0, 9.0)
-- `docs/lgpd.md` (1.0, 13.0), `docs/modelo-de-dados.md` (1.0, 13.0), `docs/interface.md` (5.0, 14.0, 10.0, 6.0, 9.0, 15.0), `docs/arquitetura.md`
+- `docs/lgpd.md` (1.0, 13.0, 16.0), `docs/modelo-de-dados.md` (1.0, 13.0), `docs/interface.md` (5.0, 14.0, 10.0, 6.0, 9.0, 15.0, 17.0; o trecho da 16.0 já entrou), `docs/arquitetura.md`
   (8.0), `docs/mvp-contratos.md` (12.0, 3.0, 14.0)
 - O roteiro da demonstração conferido passo a passo contra `e2e/roteiro-da-demonstracao.spec.ts` na 5.0 (passo 2) e na 9.0 (as frases do §4)

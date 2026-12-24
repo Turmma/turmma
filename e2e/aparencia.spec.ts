@@ -195,10 +195,20 @@ test.describe('aparência em cada área', () => {
     const conta = lateral(page).getByRole('navigation', { name: 'Sua conta', exact: true })
     const grupo = lateral(page).getByRole('radiogroup', { name: 'Aparência' })
     await expect(grupo).toBeVisible()
-    // A conta (os links dela), depois a Aparência, depois o "Sair": o "Sair" é sempre o último (D59).
-    const [daConta, daAparencia, doSair] = [await caixa(conta), await caixa(grupo), await caixa(lateral(page).getByRole('button', { name: 'Sair' }))]
+    // A conta (os links dela), depois a Aparência, depois o "Sair": o "Sair" é sempre o último (D59). No professor só ele é
+    // fixo, e a conta e a Aparência moram no que rola: cada uma se mede depois de rolar até ela, inteira e acima do "Sair".
+    const sair = lateral(page).getByRole('button', { name: 'Sair' })
+    const antes = await caixa(sair)
+    for (const peca of [conta, grupo]) {
+      await peca.scrollIntoViewIfNeeded()
+      await expect(peca).toBeInViewport({ ratio: 1 })
+      await expect(sair).toBeInViewport({ ratio: 1 })
+      const [daPeca, doSair] = [await caixa(peca), await caixa(sair)]
+      expect(daPeca.y + daPeca.height).toBeLessThanOrEqual(doSair.y)
+      expect(doSair).toEqual(antes)
+    }
+    const [daConta, daAparencia] = [await caixa(conta), await caixa(grupo)]
     expect(daConta.y).toBeLessThan(daAparencia.y)
-    expect(daAparencia.y).toBeLessThan(doSair.y)
 
     await escolherNaCasca(page, hasTouch, 'Escuro')
     expect(await temaDaPagina(page)).toBe('escuro')

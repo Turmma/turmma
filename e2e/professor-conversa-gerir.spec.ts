@@ -4,7 +4,7 @@ import { apiError, gate, linhaDoArtefato, mensagemDela, propostaDeAtividade, res
 import { abrirNavegacao, entrarPorEmail, esperarNovaConversa, lateral, SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
 import { paginaNaoRola } from './support/coordenacao.ts'
 import { caixa } from './support/professor-flow.ts'
-import { conferirATela, enviarPedido, medida } from './support/professor/conversa.ts'
+import { acionarNaConversa, conferirATela, enviarPedido, estreita, medida } from './support/professor/conversa.ts'
 import { activate, entrar, irPara, SCREEN_TIMEOUT_MS } from './support/professor/scenario.ts'
 import { ALVO_DE_TOQUE_PRINCIPAL_PX, seriousViolations } from './support/checks.ts'
 import { expect, loadUnthrottled, test } from './support/profiles.ts'
@@ -14,15 +14,6 @@ import { confirmarVinculosNoBanco, criarAlocacaoDoProfessor, criarProfessoraNaEs
  * O professor renomeia e apaga a conversa pela tela, e a de ano encerrado só se lê (chat-e-ferramentas-professor, 10.0).
  * Separado de `professor-conversa.spec.ts` pelo teto de linhas. A API do Assistente é a simulada (`support/assistente.ts`).
  */
-
-const estreita = (page: Page): boolean => (page.viewportSize()?.width ?? 0) < 768
-
-/** "Renomear" ou "Apagar" no cabeçalho da conversa: os botões no computador, o menu "Mais ações" no celular. */
-async function acionarNaConversa(page: Page, acao: 'Renomear' | 'Apagar', hasTouch: boolean): Promise<void> {
-  if (!estreita(page)) return activate(page.getByRole('button', { name: acao, exact: true }), hasTouch)
-  await activate(page.getByRole('button', { name: 'Mais ações' }), hasTouch)
-  await activate(page.getByRole('menuitem', { name: acao }), hasTouch)
-}
 
 /** Para onde o foco volta quando o campo do nome fecha. */
 const voltaDoFoco = (page: Page): Locator => page.getByRole('button', { name: estreita(page) ? 'Mais ações' : 'Renomear', exact: true })

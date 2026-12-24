@@ -3,7 +3,7 @@ import { MENSAGENS_DE_ERRO } from '../packages/shared/src/errors/messages.ts'
 import { entrarComoCoordenacaoNaMesmaAba, entrarComoAluno, entrarComoProfessora, gaveta, SIGN_IN_TIMEOUT_MS, reservaDaBarraDeBaixo, secoes } from './support/casca.ts'
 import { loadUnthrottled, expect, test } from './support/profiles.ts'
 import { recordedInstant, watchData } from './support/screen-data-watch.ts'
-import { colocarAlunoNaTurma, criarAlunoComMatricula, criarEquipeComSenha } from './support/seed.ts'
+import { colocarAlunoNaTurma, criarAlunoComMatricula, criarConversaNoBanco, criarEquipeComSenha } from './support/seed.ts'
 import { ALVO_DE_TOQUE_PRINCIPAL_PX, rawCodePattern, isFocusVisible, horizontalOverflow, seriousViolations } from './support/checks.ts'
 
 const ROTA_ESTADO = '**/v1/sistema/estado'
@@ -457,9 +457,10 @@ test.describe('casca da escola', () => {
 
   test('W12: no computador, a lateral aberta percorrida só com Tab, com o "Sair" a um clique e do tamanho dos itens', async ({ page, hasTouch }) => {
     await page.setViewportSize({ width: 1366, height: 768 })
-    const professora = await entrarComoProfessora(page, hasTouch)
+    const professora = await loadUnthrottled(page, () => entrarComoProfessora(page, hasTouch, (quem) => criarConversaNoBanco(quem.escolaId, quem.usuarioId, 'Conversa sintética do percurso')))
 
     await expect(page.getByRole('button', { name: 'Abrir o menu' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Conversa sintética do percurso' })).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
     const paradas = [
       page.getByRole('link', { name: 'Turmma, página inicial' }),
       page.getByRole('button', { name: 'Recolher a lateral' }),
@@ -469,7 +470,9 @@ test.describe('casca da escola', () => {
       page.getByRole('navigation', { name: 'Seções' }).getByRole('link', { name: 'Turmas' }),
       page.getByRole('navigation', { name: 'Seções' }).getByRole('link', { name: 'Ferramentas' }),
       page.getByRole('navigation', { name: 'Seções' }).getByRole('link', { name: 'Criados' }),
-      // F3 (18.0): o menu da pessoa tem "Meus dados" antes do "Sair", no pé da lateral.
+      page.getByRole('navigation', { name: 'Suas conversas' }).getByRole('link', { name: 'Nova conversa' }), // as conversas, entre os lugares e a pessoa (6.0)
+      page.getByRole('navigation', { name: 'Suas conversas' }).getByRole('link', { name: 'Conversa sintética do percurso' }),
+      // F3 (18.0): o menu da pessoa tem "Meus dados" antes do "Sair". No professor ele rola com as conversas (chat-e-ferramentas-professor, 6.0).
       page.getByRole('navigation', { name: 'Sua conta', exact: true }).getByRole('link', { name: 'Meus dados' }),
       // X4 (10.0): "Rever a introdução" vem logo depois, também antes do "Sair".
       page.getByRole('navigation', { name: 'Sua conta', exact: true }).getByRole('link', { name: 'Rever a introdução' }),
@@ -496,14 +499,13 @@ test.describe('casca da escola', () => {
     // contêiner, e a folga dele precisa ser maior que o contorno mais o afastamento do anel.
     await page.setViewportSize({ width: 1366, height: ALTURA_BAIXA_PX })
     // O foco ainda está no "Sair", a última parada da volta de cima, e o navegador continua dali: o percurso recomeça na
-    // marca por `focus()` (a última entrada foi o teclado, e o anel aparece), e as outras quatro são Tab. São as cinco do alto
-    // que rola: a marca, o recolher e os três itens; "Meus dados", "Rever a introdução", a Aparência e o "Sair" ficam no pé, fora dele.
-    for (const [indice, parada] of paradas.slice(0, 5).entries()) {
+    // marca por `focus()` (a última entrada foi o teclado, e o anel aparece), e as outras são Tab. Rolam todas menos o "Sair".
+    for (const [indice, parada] of paradas.slice(0, -1).entries()) {
       if (indice === 0) await parada.focus()
       else await page.keyboard.press('Tab')
       await expect(parada).toBeFocused()
       const corte = await anelCortadoPeloQueRola(page)
-      expect(corte, 'a parada mora no alto que rola').toBeDefined()
+      expect(corte, 'a parada mora no que rola').toBeDefined()
       expect(corte?.esquerda, 'anel cortado à esquerda').toBeLessThanOrEqual(0)
       expect(corte?.direita, 'anel cortado à direita').toBeLessThanOrEqual(0)
       // O alto só na primeira parada: as seguintes podem ter rolado o contêiner até elas, e aí a borda de cima é a da rolagem.

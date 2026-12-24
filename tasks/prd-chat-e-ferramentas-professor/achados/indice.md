@@ -135,6 +135,20 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2026-12-23 10:07:41 | `frontend-reviewer` | 2ª | APROVADO | `10_task` | Aviso de IA desalinhado no computador (`apps/web/src/areas/professor/assistente/Conversa.tsx:340`). Na conversa de ano encerrado, o texto começa 8 px à direita… |
 | 2026-12-23 10:07:58 | `revisor-geral` | 2ª | APROVADO | `10_task` | três, abaixo |
 | 2026-12-23 10:07:59 | `infra-guardian` | 2ª | APROVADO | `10_task` | Leitura a mais da conversa apagada: `apps/web/src/areas/professor/assistente/GerirConversa.tsx`, `onSuccess` da mutação em `useApagar`. |
+| 2026-12-23 14:23:15 | `privacy-guardian` | 1ª | APROVADO | `6_task` | Título de conversa à vista na tela projetada (levar ao Joaquim). |
+| 2026-12-23 14:23:20 | `conformidade-reviewer` | 1ª | APROVADO | `6_task` | Provar o selo na conversa de ano encerrado. O "Contexto necessário" da tarefa pede isso. |
+| 2026-12-23 14:23:32 | `tenancy-guardian` | 1ª | APROVADO | `6_task` | `apps/web/src/api/chaves-do-professor.ts:8`: a chave da lista, `['assistente', 'conversa', 'lista']`, é a mesma que `conversaDoAssistenteQueryOptions('lista')`… |
+| 2026-12-23 14:24:35 | `test-engineer` | 1ª | REPROVADO | `6_task` | O toque em "Mostrar mais conversas" se perde quando a lista está sendo relida (`apps/web/src/areas/professor/conversas/ListaDeConversas.tsx:104`). |
+| 2026-12-23 14:24:38 | `infra-guardian` | 1ª | REPROVADO | `6_task` | `apps/web/src/areas/professor/conversas/ListaDeConversas.tsx:104-105`: o toque em "Mostrar mais conversas" se perde quando coincide com uma releitura da lista. |
+| 2026-12-23 14:24:54 | `revisor-geral` | 1ª | REPROVADO | `6_task` | `apps/web/src/areas/professor/conversas/ListaDeConversas.tsx:101-107`: "Mostrar mais conversas" perde o toque, e o foco pode ir à conversa errada, quando a… |
+| 2026-12-23 14:25:10 | `frontend-reviewer` | 1ª | AJUSTES NECESSÁRIOS | `6_task` | `apps/web/src/components/CascaDaEscola.tsx:90` e `:109-113`: o nome da professora e o avatar aparecem cortados ao meio no pé da lateral, e o papel some. |
+| 2026-12-23 20:11:12 | `privacy-guardian` | 2ª | APROVADO | `6_task` | Título à vista na tela projetada (levar ao Joaquim). O risco está documentado e aceito na Tech Spec, mas evitá-lo ainda depende de a professora lembrar de… |
+| 2026-12-23 20:11:18 | `conformidade-reviewer` | 2ª | APROVADO | `6_task` | A foto `.processo/vitrine/professora--conversa-de-ano-encerrado--computador.png` mostra uma conversa sem mensagens. O selo "IA" nesse estado está provado só… |
+| 2026-12-23 20:11:20 | `tenancy-guardian` | 2ª | APROVADO | `6_task` | `apps/web/src/areas/professor/conversas/ListaDeConversas.tsx:87`: na sonda, com o toque em "Mostrar mais conversas" ainda pendente na troca de escola, o laço… |
+| 2026-12-23 20:12:05 | `frontend-reviewer` | 2ª | APROVADO | `6_task` | Faixa estreita acima de 1024 px de altura (`apps/web/src/components/CascaDaEscola.tsx:88`). |
+| 2026-12-23 20:12:23 | `infra-guardian` | 2ª | APROVADO | `6_task` | Troca de escola com o pedido no ar (`ListaDeConversas.tsx:89-95`): se a lista continua montada quando o cache é esvaziado, o laço segue na escola nova. Na… |
+| 2026-12-23 20:12:42 | `test-engineer` | 2ª | APROVADO | `6_task` | Contagem do `--faltando`: o documento diz "10 linhas", e a ferramenta hoje lista 8. `!lida.hasNextPage` e `itens.length > 0` já não saem na lista. Acertar o… |
+| 2026-12-23 20:13:43 | `revisor-geral` | 2ª | APROVADO | `6_task` | `apps/web/src/areas/professor/conversas/ListaDeConversas.tsx:89-95`: o laço sobrevive à troca de sessão e ao fechamento da gaveta. |
 | 2026-12-23 12:40:30 | `tenancy-guardian` | 1ª | APROVADO | `7_task` | `apps/api/src/assistente/assistente.int.test.ts`, caso "antes também da turma e da conversa": hoje usa só `randomUUID()`. Acrescentar a turma e a conversa… |
 | 2026-12-23 12:40:54 | `conformidade-reviewer` | 1ª | APROVADO | `7_task` | duas, abaixo |
 | 2026-12-23 12:41:06 | `revisor-geral` | 1ª | REPROVADO | `7_task` | O pedido com acento decomposto aparece duas vezes na conversa. |
