@@ -184,7 +184,7 @@ Estados, textos e foco em `cenarios.md` §3.
 - **A lateral em Turmas** (16.0): em `/professor/turmas` e `/professor/turmas/:turmaId`, a partir de 1024 px, a casca desenha o trilho, por uma função de
   `paths.ts` como a `isTelaDeFoco`, decidida no desenho e não num efeito. Abrir e recolher ali valem enquanto ela estiver em Turmas, e não gravam
   `educa.lateral-recolhida`; fora dali vale a escolha guardada
-- **A recusa por tamanho ao sair e voltar** (16.0): a marca de `memoria-do-professor.ts` deixa de dizer "já voltou" e passa a dizer "ela já mexeu", gravada na primeira vez
+- **A recusa por tamanho ao sair e voltar** (17.0): a marca de `memoria-do-professor.ts` deixa de dizer "já voltou" e passa a dizer "ela já mexeu", gravada na primeira vez
   que ela muda o recusado ou o usa num cartão. Uma marca só decide o texto, a frase, o motivo de `/conversa` existir e o "Voltar ao pedido"; segue em
   `createTabStore` e em `esquecerConversa`
 - **Textos desmentidos** (5.0): `paths.ts:15,248`, `Home.tsx:100` (o link só aparece com pedido ou cartão em `/conversa`, como "Voltar ao pedido"), `routes.tsx:43`, `docs/interface.md:109-112`; a 6.0 põe a
