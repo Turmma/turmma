@@ -182,20 +182,20 @@ trecho dela no `docs/interface.md` o Arquiteto escreveu antes, no andar.
 
 **A D55** (8.0 → 7.0 → 9.0 → 11.0) mexe em `propor-ferramenta.ts` e corre em fila.
 
-**O que não é tarefa e tem de estar feito antes:**
+**São 17 tarefas, cinco acima da meta** (a 15.0 entrou em 23/12/2026, com a resposta do Joaquim à 14.0, e levou no mesmo dia as respostas à 10.0 e à 7.0; a 16.0 e a 17.0, com as da 6.0 e da correção `recusa-por-tamanho-na-caixa`). Pela conta do `test-engineer`, a 2.0 (45 comportamentos), a 3.0 (34), a 5.0 (cerca de 30, com a
+10.0 já fora) e a 9.0 não cabiam numa rodada. O corte em duas specs seria **Conversas** (1.0 a 6.0, 10.0 e 12.0 a 14.0) e **D55** (7.0, 8.0,
+9.0 e 11.0). A recomendação é não cortar: a 8.0 já corre ao lado do tronco, a 9.0 precisa da tela e do teste de volta das conversas, e o
+corte somaria uma validação e uma retro.
+
+## O que não é tarefa e tem de estar feito antes
 
 | Antes da | O quê | Dono |
 |---|---|---|
 | 2.0 | a correção P3 (`esperarNaTrava`), pousada e na branch | Orquestrador |
 | 8.0 | a correção `--alternativas` em `tools/processo/mutacoes.ts` (`TODO.md:41`), na branch | Orquestrador |
-| 9.0 | o lote retido 2 das duas políticas, com sha256 e base em `RETIDOS.json` (`cenarios.md` §5, item 1) | Arquiteto |
+| 9.0 | o lote retido 2 das duas políticas, com sha256 e base em `RETIDOS.json` (`cenarios.md` §5, item 1): **feito em 23/12/2026** (`cd168d1e`) | Arquiteto |
 | 9.0 | a resposta do Joaquim sobre as legítimas que a regra de hoje já barra: **dada em 23/12/2026** (`cenarios.md` §5, itens 6 e 7); a 9.0 não muda | Joaquim, pelo Arquiteto |
 | validação | `legitimasBarradasIds` no `RETIDOS.json` e, em seguida, a medida, depois do commit da 11.0 (`cenarios.md` §5, itens 3, 4, 6 e 7) | Arquiteto |
-
-**São 17 tarefas, cinco acima da meta** (a 15.0 entrou em 23/12/2026, com a resposta do Joaquim à 14.0, e levou no mesmo dia as respostas à 10.0 e à 7.0; a 16.0 e a 17.0, com as da 6.0 e da correção `recusa-por-tamanho-na-caixa`). Pela conta do `test-engineer`, a 2.0 (45 comportamentos), a 3.0 (34), a 5.0 (cerca de 30, com a
-10.0 já fora) e a 9.0 não cabiam numa rodada. O corte em duas specs seria **Conversas** (1.0 a 6.0, 10.0 e 12.0 a 14.0) e **D55** (7.0, 8.0,
-9.0 e 11.0). A recomendação é não cortar: a 8.0 já corre ao lado do tronco, a 9.0 precisa da tela e do teste de volta das conversas, e o
-corte somaria uma validação e uma retro.
 
 ## Critério de pronto da funcionalidade
 
