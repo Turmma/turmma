@@ -1,13 +1,13 @@
 # Estado da execução — chat-e-ferramentas-professor
 
 ## Agora
-- **Espero:** linha 1, o `RELATÓRIO` do `Implementador` com a correção `2026-12-23-encontro-6` (CONFLITO da 6.0, `49a7063c`, em `memoria-do-professor.ts`; par reiniciado, ~20:50), e depois o encontro da 6.0 de novo; linha 2, o do `Implementador 2` com a correção `2026-12-23-escolas-achadas-na-operacao` (esteira 51456775491 VERMELHA em `67f9c2b`: `e2e/operacao-funcoes.spec.ts:324`, "Escolas achadas" sem os 5 botões, chromebook e celular; ~20:50); linha 3, o do `Implementador 3` com a correção `2026-12-23-eliminacao-escape-homonimo-e-busca` (19:46). A 15.0 parte depois do encontro da 6.0.
+- **Espero:** linha 1, o `RELATÓRIO` do `Implementador` com a correção `2026-12-23-encontro-6` (CONFLITO da 6.0, `49a7063c`, em `memoria-do-professor.ts`; par reiniciado, ~20:50), e depois o encontro da 6.0 de novo; linha 2, o do `Implementador 2` com a correção `2026-12-23-escolas-achadas-na-operacao` (esteira 51456775491 VERMELHA em `67f9c2b`: `e2e/operacao-funcoes.spec.ts:324`, "Escolas achadas" sem os 5 botões, chromebook e celular; ~20:50); linha 3, o do `Implementador 3` com a correção `2026-12-23-eliminacao-quebras-e-controles` (~21:10; quebra de linha e `\u00XX` no `jsonb`, controle no nome cadastrado, a regressão da barra seguida de letra, termo da busca em NFC; `privacy-guardian`, `conformidade-reviewer`, `test-engineer`, `revisor-geral`). A 15.0 parte depois do encontro da 6.0.
 - **Devo ainda (fechamento):** o `TODO.md`, item (e), ainda diz "treze fatias": passa a catorze (correção `2026-12-22-e2e-decima-quarta-fatia`). Sem proteção de branch no GitHub, nada a trocar nos checks `e2e N/13`.
 - **Devo ainda (23/12, Joaquim):** a D90 (`c528e590`) e a D91 (`e857b662`) estão na `develop`, sem push; vêm à spec no pouso. Depois do pouso da F7, abrir a X9 `specs-em-paralelo` antes da F7f (`TODO.md`).
 - **Devo ainda (validação):** o terminal `Validador` saiu (`chdir(2) failed`, o checkout antigo sumiu); recriar pelo passo 3, apontado para o andar, antes do `/validar`.
 - **Devo ainda (15.0):** porte pequeno, no limite (10 arquivos de código, 2 guardiões com veto); leva (a), (b) e o digitado no cartão da 14.0, e, desde `019fdbdd` (`Arquiteto 2`), as subtarefas 15.4 e 15.5 com as respostas do Joaquim à 10.0 ("nas próximas noites") e à 7.0 (texto mais novo fica; a frase do pedido anterior está no `cenarios.md` §3, "Caixa de pedido"); o `docs/interface.md` muda na 15.6. **Parte só depois do encontro da correção `2026-12-23-recusa-por-tamanho-na-caixa` (linha 2)**, porque muda um caso dela (dois alertas quando o texto novo também passa de 600): o quadro não sabe disso, só da 6.0. Nunca corre com a 7.0 nem com a 9.0 (mesma `Conversa.tsx`); entra antes da 9.0.
 - **Devo ainda (9.0 e 11.0):** a 9.0 está livre da parada (Joaquim, ~15:05, `cf6220bc`) e não muda; o quadro ainda a segura pela 6.0, e ela vem depois da 15.0. A 11.0 mudou (`11_task.md`, `cenarios.md` §5). **Depois do commit da 11.0, pedir ao `Arquiteto` a medida** (antes dela ele grava `legitimasBarradasIds` no `RETIDOS.json`). **Nenhuma linha abre `docs/aia/ouro-retido/`, nem por grep**: vai como observação no `PEDIDO` da 9.0 e da 11.0. Ler a esteira 51250731392 (`f9c64fe`) no próximo encontro.
-- **Base:** `spec/chat-e-ferramentas-professor` em `8c18cc10` (correção `recusa-por-tamanho-na-caixa` encontrada); esteira 51456775491 VERMELHA em `67f9c2b` (correção na linha 2); ler a de `8c18cc1` no próximo encontro
+- **Base:** `spec/chat-e-ferramentas-professor` em `10209244` (correção `eliminacao-escape-homonimo-e-busca` encontrada); esteira 51456775491 VERMELHA em `67f9c2b` (correção na linha 2); ler a de `8c18cc1` e a de `1020924` no próximo encontro
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -29,6 +29,7 @@
 | 7.0 | `ee96912b` | Sonnet 5.6 | 2 (infra-guardian, test-engineer e revisor-geral reprovaram r1) | linha 2; 10 fotos (Implementador e Mesa); `Para o Joaquim:` 1 linha do `TODO.md` (parada abaixo); 4 itens `/corrigir`, que partiram em duas correções nas linhas 2 e 3; encontro em `0467237d` sem conflito |
 | correção `2026-12-23-nome-nfc-nfd-na-eliminacao` | `47654d40` | Sonnet 5.6 | 2 (test-engineer e revisor-geral, 2) | linha 3; da 7.0 (`TODO.md`); teste que reproduz em `eliminar-titular.int.test.ts`; três PRIORIDADE novas no `TODO.md` para `/corrigir`; encontro em `f18bd49e` sem conflito |
 | correção `2026-12-23-recusa-por-tamanho-na-caixa` | `aadab0c0` | Sonnet 5.6 | 2 (test-engineer reprovou r1) | linha 2; da 7.0 (`TODO.md`); `Para o Joaquim:` 2 linhas novas do `TODO.md` (parada abaixo); encontro em `8c18cc10` sem conflito |
+| correção `2026-12-23-eliminacao-escape-homonimo-e-busca` | `7b9b9aef` | Sonnet 5.6 | 2 (test-engineer reprovou r1) | linha 3; 18 casos que reproduzem; trouxe uma regressão (barra seguida de letra antes do nome) e deixou uma PRIORIDADE nova, ambas na correção seguinte; encontro em `10209244` sem conflito |
 
 ## Esperando o Joaquim
 
@@ -88,6 +89,7 @@
   - Segue sem esperar: tudo; nenhuma tarefa da F7 depende disso.
 
 ## O que falhou
+- 23/12 ~21:10, eliminação: a terceira correção seguida da troca de nome (`nome-nfc-nfd`, `escape-homonimo-e-busca`, `quebras-e-controles`); cada uma deixou PRIORIDADE nova, e a segunda trouxe uma regressão. Para a retro: a troca de nome no `jsonb` por regex é frágil; pedir ao `Arquiteto` se o desenho (trocar no texto decodificado, não no JSON serializado) resolve de vez.
 - 23/12 ~20:45, 6.0: o encontro deu CONFLITO em `memoria-do-professor.ts` (a 7.0 e a correção da caixa mexeram no mesmo arquivo); correção `2026-12-23-encontro-6` na linha 1, depois do encontro da linha 2, para resolver uma vez só.
 - 23/12 ~20:45: esteira 51456775491 VERMELHA em `67f9c2b` (`e2e/operacao-funcoes.spec.ts:324`, chromebook e celular); a anterior, em `897e09a`, foi verde: veio da 7.0 ou da `nome-nfc-nfd-na-eliminacao`. Correção `2026-12-23-escolas-achadas-na-operacao` na linha 2.
 - 23/12 ~05:05, encontro da linha 3 (5.0, `f9a90314`): CONFLITO com a 4.0 em `apps/web/src/areas/professor/assistente/Conversa.tsx` e `.../api/assistente-e-entregas.test.ts`. Correção `encontro-5` na linha (frontend-reviewer, privacy-guardian, conformidade-reviewer). Também: a 5.0 deixou no `TODO.md`, dono Orquestrador, a correção de processo dos e2e que caem quando o Docker troca a rede da máquina.
