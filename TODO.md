@@ -6487,3 +6487,11 @@ Recomendações dos revisores da 7.0 (`tasks/prd-chat-e-ferramentas-professor/7_
 - [ ] (`infra-guardian`, 1ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **Medir a faixa da troca de nome na VPS**: aqui o pior caso dentro do
       orçamento levou 1,56 s, sob o `statement_timeout` de 2 s. Se a VPS for mais lenta, baixar `ORCAMENTO_DA_FAIXA_EM_BYTES`: a faixa que passa de
       2 s falha o job, e a repetição tende a falhar no mesmo ponto. (dono: Implementador, em `/corrigir`)
+- [ ] (`test-engineer` e `revisor-geral`, correção `2026-12-23-escolas-achadas-na-operacao`, 1ª, 24/12/2026) **A conta das escolas que ficam na frente na ordem por nome não está escrita:**
+      registrar em `e2e/support/painel.ts`, como `UsoDoPainel` faz para a ordem por uso. (dono: Implementador, na próxima tarefa ou correção que tocar o
+      arquivo)
+- [ ] (`test-engineer`, correção `2026-12-23-escolas-achadas-na-operacao`, 1ª, 24/12/2026) **O corte das achadas em cinco só tem prova no e2e:** um caso com seis escolas em
+      `apps/web/src/operacao/pages/Funcoes.test.tsx` o prova sem banco. (dono: Implementador, na próxima tarefa ou correção que tocar o arquivo)
+- [ ] (`revisor-geral`, correção `2026-12-23-escolas-achadas-na-operacao`, 1ª, 24/12/2026) **`operacao-escolas` semeia a escola avulsa à mão, e `operacao-uso` tem o ajudante
+      `umaEscolaNoBanco()`:** levar o ajudante para `e2e/support/painel.ts` ou repeti-lo com o mesmo nome. (dono: Implementador, na próxima tarefa ou
+      correção que tocar o arquivo)

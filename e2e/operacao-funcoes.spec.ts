@@ -324,6 +324,10 @@ test.describe('Funções: suspender e retomar, numa escola ou em todas (agentes,
   test('com a escola escolhida: três linhas por função, cada botão só no que existe, a da coordenação só leitura; sem rolagem a 1366 × 768 e a 360 px', async ({ page, hasTouch }) => {
     test.slow()
     const funcao = FUNCAO_NA_ESCOLA
+    // As achadas de "Escola" vêm do que este caso semeia: o banco do e2e é de todos os specs, e numa fatia da esteira o caso roda com ele quase vazio. São
+    // seis: uma a mais que as cinco da caixa, para o 5 das asserções ser o corte da tela em qualquer banco. A escolhida é a última semeada, e na ordem por
+    // nome vem antes das outras cinco deste caso.
+    for (let outra = 0; outra < 5; outra++) await novaEscola()
     const escola = await novaEscola()
     const operador = await novoOperador()
     await emTodasSoNaTela(page, funcao, operador.apelido, { suspensaEm: new Date().toISOString(), motivo: 'incidente', suspensaPor: operador.apelido })
