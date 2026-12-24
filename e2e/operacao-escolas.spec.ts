@@ -3,7 +3,7 @@ import { MENSAGENS_DE_ERRO } from '../packages/shared/src/errors/messages.ts'
 import type { EscolasDoPainelResponse } from '../packages/shared/src/operacao/painel.ts'
 import { TEXTO_DO_ESTADO } from '../apps/web/src/operacao/estados-da-escola.ts'
 import { codigoDoOperador, criarOperadorComSegundoFator as criarOperador, encerrarSessoesDoOperador, removerOperador, type OperadorDeTeste } from './support/operacao.ts'
-import { criarRedeDoPainel, escolasComOEndereco, nomeDeRedeQueVemPrimeiro, redesComONome, removerPainel, semearEscolaDoConvite, semearPainel, type PainelSemeado, type UsoDoPainel } from './support/painel.ts'
+import { criarRedeDoPainel, escolasComOEndereco, nomeDeRedeQueVemPrimeiro, redesComONome, removerEscolaSemConvite, removerPainel, semearEscolaDoConvite, semearPainel, type EscolaDoConvite, type PainelSemeado, type UsoDoPainel } from './support/painel.ts'
 import { expect, test } from './support/profiles.ts'
 import { activate, conferirAListaQueRola, conferirQueCadaNumeroFicaEmUmaLinha, entrarNaOperacao, SIGN_IN_TIMEOUT_MS, trocarAPrimeiraDaResposta } from './support/operacao-screen.ts'
 import { ALVO_DE_TOQUE_PRINCIPAL_PX, rawCodePattern, horizontalOverflow, larguraExcedenteDoDialogo, seriousViolations } from './support/checks.ts'
@@ -26,6 +26,7 @@ const TEXTO_DA_TENTATIVA_INCERTA = 'A tentativa anterior pode ter criado a escol
 
 const operadores: string[] = []
 const paineis: PainelSemeado[] = []
+const escolasAvulsas: EscolaDoConvite[] = []
 
 async function novoOperador(): Promise<OperadorDeTeste> {
   const operador = await criarOperador()
@@ -43,6 +44,7 @@ async function novoPainel(uso: UsoDoPainel): Promise<PainelSemeado> {
 test.afterEach(async () => {
   for (const operadorId of operadores.splice(0)) await removerOperador(operadorId)
   for (const painel of paineis.splice(0)) await removerPainel(painel)
+  for (const escola of escolasAvulsas.splice(0)) await removerEscolaSemConvite(escola)
 })
 
 function envelope(codigo: string) {
@@ -264,9 +266,14 @@ test.describe('Escolas, Nova rede e Nova escola (A0b, tarefa 6.0)', () => {
     expect(await seriousViolations(page)).toEqual([])
 
     await page.unroute(ROTA_DAS_ESCOLAS, falhar)
+    // Daqui em diante a tela lê a lista de verdade, e numa fatia da esteira o caso roda com o banco sem escola nenhuma. A escola é semeada só agora, com o
+    // nome que abre a lista, para estar na primeira página mesmo com outros casos semeando ao mesmo tempo.
+    const semeada = await semearEscolaDoConvite('sem_convite')
+    escolasAvulsas.push(semeada)
     const lista = respostaDaLista(page, 1, 'nome')
     await activate(page, 'Tentar de novo', hasTouch)
     const dados = (await (await lista).json()) as EscolasDoPainelResponse
+    expect(dados.itens.map((escola) => escola.id)).toContain(semeada.id)
     await expect.poll(() => nomesNaTela(page)).toEqual(dados.itens.map((escola) => escola.nome))
     await expect(page.getByRole('alert')).toHaveCount(0)
     expect(await seriousViolations(page)).toEqual([])

@@ -6,8 +6,8 @@ import { nomeComparavel } from './nome-comparavel.js'
 /**
  * Se o nome do titular é o de outra pessoa da escola (F3, RF15; Tech Spec do F3, seção 5, "Eliminação"): outro **aluno ativo**
  * com o mesmo nome completo, ou um nome **livre** igual na lista de nomes de qualquer turma. A comparação é por nome inteiro,
- * pela leitura da troca (`nomeComparavel`: sem caixa, o acento em NFC ou NFD, os espaços seguidos como um), feita pelo banco
- * com o nome que o próprio `usuario` guarda.
+ * pela leitura da troca (`nomeComparavel`: sem caixa, o acento em NFC ou NFD, o apóstrofo e o hífen numa grafia só, os espaços
+ * e controles seguidos como um), feita pelo banco com o nome que o próprio `usuario` guarda.
  *
  * É **a regra da troca de nome**, uma só para os três lugares que a usam: a prévia e o registro do pedido (a coordenação vê o
  * aviso antes de pedir) e a etapa 2 do job da eliminação (sem troca, porque o texto livre com aquele nome pode ser do outro).

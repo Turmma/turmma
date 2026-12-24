@@ -105,8 +105,8 @@ export class TitularesRepository {
 
   /**
    * A busca de titulares por um pedaço do nome (F3, RF10), no máximo 20, em ordem de nome. O termo casa com o nome
-   * inteiro pela leitura do `nomeComparavel` (acento em NFC ou NFD, espaços seguidos como um, sem espaço nas pontas e sem
-   * caixa), a mesma nos dois lados, e **nunca vai a log nem à auditoria**: é nome de pessoa. A matrícula e
+   * inteiro pela leitura do `nomeComparavel` (acento em NFC ou NFD, apóstrofo e hífen numa grafia só, espaços e controles
+   * seguidos como um, sem espaço nas pontas e sem caixa), a mesma nos dois lados, e **nunca vai a log nem à auditoria**: é nome de pessoa. A matrícula e
    * as turmas do ano em curso (aluno) ou as disciplinas e turmas (professor) vêm junto, para a coordenação escolher a
    * pessoa certa entre homônimos.
    */

@@ -446,8 +446,8 @@ a que sai da tela leva consigo as leituras dela. Só valor de lista fechada vai 
 aberto, o pedido do diálogo), nunca nome de aluno, token nem código (regra 20, item 9).
 
 **Hoje** é a aba que a professora projeta em sala, e por isso nada nela diz o nome de um aluno: sinal, não
-conversa (regra 50, item 10; D34). A **lateral aberta**, ao lado, mostra os títulos das conversas dela com o Assistente, que
-podem trazer o que ela escreveu: recolher a lateral os esconde (11.1).
+conversa (regra 50, item 10; D34). A **lateral aberta** mostraria, ao lado, os títulos das conversas dela com o Assistente, que
+podem trazer o que ela escreveu: por isso, em Turmas, ela **começa recolhida** (11.1).
 
 - No alto, quando o Tutor mandou aluno procurar um adulto (D36), o aviso "3 alunos precisam de um adulto" (com 1
   ou 2, **"Menos de 3 alunos precisam de um adulto"**), com "Aviso mais recente: <hora>", o que fazer, num texto só
@@ -2515,7 +2515,7 @@ Uma só para coordenação, professor e aluno. A lateral do professor, como fica
   36, e o rótulo em `t-rotulo`. **Aceso** tem borda `azul-borda`, fundo `azul-claro`, texto
   `azul-texto` e `aria-current`; apagado tem texto `sutil`, e `fundo-suave` com `tinta` no hover
 - **O trilho** tem 88 px e só os ícones, cada um com nome acessível e dica. A lateral recolhe para
-  ele por escolha, que o navegador lembra, e **não anima a largura**. Ele não rola, e a pilha inteira cabe em 600 px de
+  ele por escolha, que o navegador lembra, e **não anima a largura**; em Turmas, a do professor já começa recolhida (abaixo). Ele não rola, e a pilha inteira cabe em 600 px de
   altura, com 8 px entre os blocos. No do professor há, além dos lugares, **Conversas**, que leva a `/professor/conversas`
 - **As conversas do professor** (chat-e-ferramentas-professor, 6.0) ficam abaixo dos lugares, na lateral aberta e na gaveta:
   "Nova conversa", que leva ao Início, e a lista das conversas da escola ativa, da mensagem mais nova para a mais antiga, em
@@ -2530,6 +2530,13 @@ Uma só para coordenação, professor e aluno. A lateral do professor, como fica
   resposta, de renomear e de apagar. A coordenação e o aluno não a têm. **A lateral aberta mostra os títulos**, também com a
   tela projetada, e o título pode trazer o que a professora escreveu, nome de aluno inclusive: **recolher a lateral os
   esconde** (o trilho não lê a lista), e "Renomear" é a saída para o título que não deve aparecer
+- **Em Turmas, a lateral do professor começa recolhida** (chat-e-ferramentas-professor, 16.0), porque é a tela que se projeta: a
+  partir de 1024 px, na lista de turmas e dentro de uma turma, seja qual for a escolha guardada, também por endereço digitado
+  e ao recarregar. Nenhum título é desenhado nem lido. "Abrir a lateral" a abre, e ela fica aberta até a professora sair de Turmas;
+  abrir ou recolher ali **não muda a escolha guardada**, que volta a valer nas outras telas, e na volta a Turmas ela começa recolhida
+  outra vez. O foco que estava num lugar da navegação vai ao mesmo lugar do trilho, e ao contrário na saída. Nas outras telas,
+  quem recolhe antes de projetar é ela, e o passo 4 da introdução diz isso: "A lateral mostra os títulos das suas conversas: em
+  Turmas ela começa recolhida, e nas outras telas recolha antes de projetar."
 - **O pé** tem a pessoa (as iniciais, o nome e o papel), os links dela, a `ThemePreference` e o **Sair**,
   que fica à vista no pé da lateral, no trilho e na barra de topo do celular, a um clique e do
   tamanho dos vizinhos (D59; RF15 da X1). **Na lateral e na gaveta do professor, fixo fica só o "Sair"**: a pessoa, os links
@@ -2544,7 +2551,7 @@ Uma só para coordenação, professor e aluno. A lateral do professor, como fica
 
 | Largura | Casca |
 |---|---|
-| ≥ 1024 px (o Chromebook de 1366 × 768 cai aqui) | Lateral aberta de 256 px; recolhe para o trilho por escolha |
+| ≥ 1024 px (o Chromebook de 1366 × 768 cai aqui) | Lateral aberta de 256 px; recolhe para o trilho por escolha, e a do professor começa recolhida em Turmas |
 | 768 a 1023 px | O trilho de 88 px |
 | < 768 px, a partir de 360 px | Barra de topo de 56 px, com a pinta, a escola, o botão do menu e o **Sair**. Papel com até quatro itens tem a **barra de baixo**, fixa, de 68 px mais a área segura; o resto (escola, conta) abre na gaveta. Com mais de quatro, os itens continuam na gaveta. Nada rola de lado |
 

@@ -103,12 +103,27 @@ export const compartilhamentoSchema = z.array(linhaDoCompartilhamentoSchema)
 export type Compartilhamento = z.infer<typeof compartilhamentoSchema>
 
 /**
- * `POST /v1/privacidade/titulares/busca`: o termo, de três letras a um nome inteiro. É aparado antes de conferir: o
- * termo de espaços não vale como busca (que viraria a lista da escola inteira), e o acima de 200 não é nome de
- * pessoa. O acento vai para a letra (NFC) antes da conta: duas letras com o acento à parte não somam três. O termo nunca vai a
+ * O que separa as palavras de um nome: os espaços de todo tipo e os caracteres de controle (U+0001 a U+001F e U+007F a U+009F).
+ * É o miolo de uma classe de regex, o mesmo no JavaScript e no Postgres. A lista é escrita, e não `\s` nem `[[:space:]]`, porque
+ * os dois não leem os mesmos caracteres, e o do Postgres muda com a localidade do banco.
+ *
+ * **Uma lista só para tudo que compara nome**: a troca da eliminação, o homônimo e a busca. Se um deles lê um separador que o
+ * outro não lê, a troca apaga o nome de outro aluno, ou o termo vazio lista a escola.
+ */
+export const SEPARADORES_DO_NOME = '\u0001-\u0020\u007f-\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff'
+
+const SEPARADORES_SEGUIDOS = new RegExp(`[${SEPARADORES_DO_NOME}]+`, 'gu')
+
+/** O nome em NFC, com um espaço só entre as palavras e nenhum nas pontas. Só de separadores, fica vazio. */
+export const comEspacosSimples = (nome: string): string => nome.normalize('NFC').replace(SEPARADORES_SEGUIDOS, ' ').trim()
+
+/**
+ * `POST /v1/privacidade/titulares/busca`: o termo, de três letras a um nome inteiro. As letras são contadas depois de
+ * `comEspacosSimples`, como a comparação as lê: o termo só de espaços ou controles não vale como busca (que viraria a lista da
+ * escola inteira), duas letras com o acento à parte não somam três, e o acima de 200 não é nome de pessoa. O termo nunca vai a
  * log nem à auditoria.
  */
-export const buscaDeTitularesSchema = z.strictObject({ termo: z.string().trim().normalize('NFC').min(MINIMO_DE_LETRAS_DO_TERMO).max(MAXIMO_DO_NOME_DO_TITULAR) })
+export const buscaDeTitularesSchema = z.strictObject({ termo: z.string().overwrite(comEspacosSimples).min(MINIMO_DE_LETRAS_DO_TERMO).max(MAXIMO_DO_NOME_DO_TITULAR) })
 export type BuscaDeTitulares = z.infer<typeof buscaDeTitularesSchema>
 
 /**

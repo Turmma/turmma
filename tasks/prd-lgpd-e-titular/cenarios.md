@@ -338,6 +338,11 @@ verificação de acessibilidade · F = `test:infra` · P = chamadas em paralelo.
   - [I] (correção `2026-12-23-nome-nfc-nfd-na-eliminacao`) O nome cadastrado com o acento na letra sai do texto escrito com o acento à parte, e o contrário.
   - [I] (correção `2026-12-23-nome-nfc-nfd-na-eliminacao`) O nome que só difere pelo acento é de outra pessoa e fica, também com o texto em NFD.
   - [I] (correção `2026-12-23-nome-nfc-nfd-na-eliminacao`) O homônimo é visto com um nome em NFC e o outro em NFD: sem troca.
+  - [I] (correção `2026-12-23-eliminacao-quebras-e-controles`) O nome partido por quebra de linha, tabulação ou outro controle (U+0001 a U+001F e U+007F a U+009F) dentro de um documento sai, e o nome logo depois de um controle também. O mesmo com o nome do cadastro que tem um deles no meio.
+  - [I] (correção `2026-12-23-eliminacao-quebras-e-controles`) A barra e a letra `n`, `t`, `r`, `b` ou `f` escritas no texto, antes do nome ou entre as palavras dele, não o escondem, e a barra de antes fica. A barra sozinha entre as palavras também não.
+  - [I] (correção `2026-12-23-eliminacao-quebras-e-controles`) A letra de dois acentos com um deles à parte, o apóstrofo e o hífen em outra grafia não escondem o nome, o homônimo nem o titular na busca.
+  - [U] (correção `2026-12-23-eliminacao-quebras-e-controles`) A tela da busca conta as três letras com o acento na letra e sem os controles, como a API.
+  - [I] (correção `2026-12-23-eliminacao-quebras-e-controles`) O termo da busca só de controles, ou com menos de três letras sem eles, é recusado e não lista a escola.
   - [I] (tarefa 15.0) Mil linhas de texto grande (~60 KB) passam do orçamento de 4 MB da faixa, e a troca termina em várias
     faixas, dentro do `statement_timeout` de 2 s.
   - [I] (tarefa 15.0) A faixa leva só as linhas que cabem no orçamento: com a janela abrindo depois da primeira faixa, a
