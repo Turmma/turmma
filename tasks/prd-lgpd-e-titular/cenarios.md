@@ -198,6 +198,7 @@ verificação de acessibilidade · F = `test:infra` · P = chamadas em paralelo.
   - [I] (correção `2026-10-10-ordem-da-lista-de-pedidos`) O cursor `pagina` de um pedido de outra escola, o que não existe e o do pedido sobre a própria pessoa de quem lê respondem a mesma página vazia, sem `proxima`; a página que segue um cursor válido não traz o pedido de outra escola nem o sobre si mesmo que chegaram depois.
   - [I] (tarefa 11.0) A coordenação não é titular de pedido: a busca não acha o papel dela e o pedido sobre ela responde como o inexistente. É a RF10 ("o pedido de aluno ou professor da escola"); o caso da PRD, seção 7 ("a única coordenadora"), fica para a tarefa da eliminação decidir, com a migration que ampliar `papel_titular` se precisar (techspec §4, "Tarefa 11.0, como ficou no código").
   - [I] `chegouEm` no futuro é recusado.
+  - [I] (correção `2026-12-23-eliminacao-escape-homonimo-e-busca`) A busca acha o titular com o acento à parte no cadastro e o na letra no termo, e o contrário, e com espaço repetido ou sem quebra de um lado só. As três letras mínimas são contadas com o acento na letra.
   - [I] (tarefa 11.0) A chave de envio já usada só devolve o pedido que é este mesmo. Com outro titular, outro tipo, outro solicitante ou outra chegada (um caso para cada campo), ou registrada por outra coordenação da mesma escola, a resposta é `NAO_ENCONTRADO`, sem pedido nem auditoria novos e sem o nome do titular do pedido gravado (techspec §4, "A chave de envio é de quem registrou").
   - [I] Um `UPDATE` que troca o `escola_id` ou o `titular_id` do pedido é recusado.
 - **RF11, conteúdo do arquivo.**
@@ -332,6 +333,11 @@ verificação de acessibilidade · F = `test:infra` · P = chamadas em paralelo.
     examinadas, e a execução seguinte termina a troca e elimina.
   - [I] Uma falha no `CicloDeVidaService.eliminar` desfaz a anonimização da etapa 3, e o pedido continua `agendado`.
   - [I] Fronteira de palavra: "Ana Souza" contido em "Mariana Souza" não é trocado.
+  - [I] (correção `2026-12-23-eliminacao-escape-homonimo-e-busca`) A letra de um escape do JSON não é a primeira letra do nome: "Nelson Silva" não casa uma quebra de linha seguida de "elson Silva", o documento continua JSON válido e a eliminação conclui. O próprio "Nelson Silva", depois da quebra de linha, sai.
+  - [I] (correção `2026-12-23-eliminacao-escape-homonimo-e-busca`) Espaço repetido ou sem quebra não esconde o homônimo (sem troca) nem o nome do titular no texto (sai).
+  - [I] (correção `2026-12-23-nome-nfc-nfd-na-eliminacao`) O nome cadastrado com o acento na letra sai do texto escrito com o acento à parte, e o contrário.
+  - [I] (correção `2026-12-23-nome-nfc-nfd-na-eliminacao`) O nome que só difere pelo acento é de outra pessoa e fica, também com o texto em NFD.
+  - [I] (correção `2026-12-23-nome-nfc-nfd-na-eliminacao`) O homônimo é visto com um nome em NFC e o outro em NFD: sem troca.
   - [I] (tarefa 15.0) Mil linhas de texto grande (~60 KB) passam do orçamento de 4 MB da faixa, e a troca termina em várias
     faixas, dentro do `statement_timeout` de 2 s.
   - [I] (tarefa 15.0) A faixa leva só as linhas que cabem no orçamento: com a janela abrindo depois da primeira faixa, a

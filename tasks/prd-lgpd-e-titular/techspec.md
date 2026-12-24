@@ -168,7 +168,7 @@ professor.
 | `GET retencao` | categorias e prazos fixos: descrição comum, de quando conta, meses (o efetivo, com a trava), origem (`padrao` ou `ajustada`) e a categoria que a encurtou, se houver; sem quem ajustou nem o contrato |
 | `GET suboperadores` | pelo `SuboperadorDaEscolaRepository` (seção 6); nome, finalidade, país, categorias, veda treinamento, vigência |
 | `GET incidentes` · `POST incidentes/:id/confirmar` | DTO só da linha da escola: `id` (o da seção, tarefa 9.0), `conhecidoEm`, `circunstancias`, `categorias`, `titularesEstimados`, `risco`, `contencao`, `correcao`, `avisadoEm`, `confirmadoEm` e o texto fixo do prazo legal da escola; confirmar é `update … where confirmado_em is null`, 204 |
-| `POST titulares/busca` | `{ termo }` com 3 letras ou mais; até 20 resultados: id, nome, papel, matrícula, turma do ano (aluno) ou disciplinas e turmas desta escola (professor), estado. Audita `titular.buscado` com os ids e a finalidade fixa, nunca o termo |
+| `POST titulares/busca` | `{ termo }` com 3 letras ou mais; o termo casa o nome pela leitura do `nomeComparavel` (acento em NFC ou NFD, espaços seguidos como um, sem caixa), a mesma do homônimo; até 20 resultados: id, nome, papel, matrícula, turma do ano (aluno) ou disciplinas e turmas desta escola (professor), estado. Audita `titular.buscado` com os ids e a finalidade fixa, nunca o termo |
 | `GET titulares/:id/previa` | aluno: contagem por categoria e `homonimo` (a mesma regra da troca de nome). Professor: só as categorias de cadastro e vínculo; as de uso da IA não aparecem, e a resposta é igual para quem usou e quem não usou (D64). Sem compartilhamento. Audita `titular.previa_lida` |
 | `POST pedidos` | `titularId`, `tipo`, `solicitante`, `chegouEm`, `chaveEnvio` |
 | `GET pedidos` · `GET pedidos/:id` | página de 50, a chegada mais recente primeiro e o id no empate (o cursor `pagina` é o id do último item, e o de outra escola, o que não existe ou o do pedido sobre a própria pessoa de quem lê devolve a página vazia); nome e turma enquanto o titular existe, "Titular eliminado" depois. A lista audita `pedidos.listados` com os ids da página; o detalhe traz o compartilhamento salvo, `nomeTrocado` e `homonimo`, e audita `pedido.lido`. Finalidade fixa nas duas |
@@ -558,7 +558,10 @@ na 15.0, pelo `titular.eliminar`, com o relógio injetado):
     janela conferida antes de cada uma. O padrão é montado no Node, sem a flag `i` (a letra sem acento vira `[aA]`, e a com acento, uma alternação das duas caixas em NFC e em NFD, para não depender
     da configuração de caractere do banco), com fronteira de palavra por `lookaround`; no `jsonb` o nome é escapado para JSON
     antes de virar regex, **casa o acento nas duas formas** (NFC, na letra, e NFD, à parte, qualquer que seja a do cadastro e a do
-    texto, sem reescrever o resto dele; o acento à parte conta como parte da palavra), aceita começar depois de `\n`, `\t` e afins e não casa o que termina uma **chave** (`"nome":`); em
+    texto, sem reescrever o resto dele; o acento à parte conta como parte da palavra) e não casa o que termina uma **chave** (`"nome":`). **Os escapes do `::text`
+    do `jsonb`** (`\\`, `\n`, `\t`, `\r`, `\b`, `\f`) viram um caractere de controle cada enquanto o nome é procurado e voltam depois: a letra do escape não é
+    lida como a primeira letra do nome, e o nome depois de uma quebra de linha é achado. Os espaços do nome casam também os que não quebram linha
+    (`ESPACO_DO_NOME`); em
     `text` com limite (`artefato.titulo`, 160; `entrega.justificativa`, 500) o resultado é cortado no limite, para o check não
     derrubar a eliminação. **`titular.nome_trocado` grava uma entrada por linha** (tabela e id), mesmo quando duas colunas da
     linha mudam, e não uma por coluna; a conversa do professor (`mensagem_agente`) é trocada sem entrada por linha. A
@@ -573,8 +576,8 @@ na 15.0, pelo `titular.eliminar`, com o relógio injetado):
     `incidente_escola` (texto da nossa equipe; a regra "nenhum dado de titular" é do runbook, "Ao registrar o incidente"), a
     conversa do Tutor e os sinais (saem inteiros, em cascata, com o aluno), a lista de nomes e a matrícula (saem pelo ciclo de
     vida), o texto da contestação do vínculo e o complemento do pedido (que não existe).
-  - **O homônimo é uma consulta só, em SQL** (`haHomonimoDoTitular`): outro aluno **ativo** com o mesmo `lower(normalize(btrim(nome), NFC))`, ou
-    nome livre igual na lista de qualquer turma. A prévia, o registro e o job a chamam; a comparação em JS saiu. Dois homônimos
+  - **O homônimo é uma consulta só, em SQL** (`haHomonimoDoTitular`): outro aluno **ativo** com o mesmo `nomeComparavel(nome)` (NFC, os espaços seguidos como um,
+    sem pontas e sem caixa: o que a troca casa), ou nome livre igual na lista de qualquer turma. A prévia, o registro e o job a chamam; a comparação em JS saiu. Dois homônimos
     eliminados no mesmo minuto podem, cada um, não ver o outro (a eliminação do primeiro ainda não tinha saído quando o segundo
     leu): os dois ficam com `homonimo = true` e sem troca. É o lado seguro, e o texto fica até o prazo da categoria.
   - **O autor é decidido sob a trava**: `registrado_por` se ainda é usuário ativo da escola (`for key share`, como o gatilho da

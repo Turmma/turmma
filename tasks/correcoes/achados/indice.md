@@ -2339,3 +2339,10 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2026-12-23 14:38:52 | `infra-guardian` | 1ª | APROVADO | `2026-12-23-nome-nfc-nfd-na-eliminacao` | tasks/correcoes/2026-12-23-nome-nfc-nfd-na-eliminacao.md, seção "Correção", item "Custo medido": o texto diz 12 a 13 ms na busca e 20 a 22 ms na troca, iguais… |
 | 2026-12-23 15:11:30 | `revisor-geral` | 2ª | APROVADO | `2026-12-23-nome-nfc-nfd-na-eliminacao` | 2, abaixo |
 | 2026-12-23 15:11:46 | `test-engineer` | 2ª | APROVADO | `2026-12-23-nome-nfc-nfd-na-eliminacao` | da 1ª rodada |
+| 2026-12-23 20:47:58 | `revisor-geral` | 1ª | APROVADO | `2026-12-23-eliminacao-escape-homonimo-e-busca` | Nome cadastrado com tabulação no meio não sai dos documentos. Fica em `packages/core/src/titular/troca-de-nome.ts:124-126` (`padraoDoNome`). |
+| 2026-12-23 20:48:05 | `conformidade-reviewer` | 1ª | APROVADO | `2026-12-23-eliminacao-escape-homonimo-e-busca` | uma, abaixo |
+| 2026-12-23 20:48:30 | `privacy-guardian` | 1ª | APROVADO | `2026-12-23-eliminacao-escape-homonimo-e-busca` | A barra e a letra `n` escritas literalmente antes do nome deixaram de casar no `jsonb` (`packages/core/src/titular/troca-de-nome.ts:92`, `ANTES_DO_NOME`). |
+| 2026-12-23 20:49:18 | `test-engineer` | 1ª | REPROVADO | `2026-12-23-eliminacao-escape-homonimo-e-busca` | A flag `'g'` de `nomeComparavel` não tem teste nem bloco de mutação (`packages/core/src/titular/nome-comparavel.ts:13`). |
+| 2026-12-23 20:50:51 | `infra-guardian` | 1ª | APROVADO | `2026-12-23-eliminacao-escape-homonimo-e-busca` | O pior caso da faixa ainda passa de 2 s. Fica em `packages/core/src/titular/troca-de-nome.ts:15-22`. |
+| 2026-12-23 21:07:09 | `test-engineer` | 2ª | APROVADO | `2026-12-23-eliminacao-escape-homonimo-e-busca` | nenhuma nova. A da 1ª rodada (nome cadastrado com tabulação ou outro controle no meio, que não sai do `jsonb`) está no `TODO.md`, com dono, e em "Recomendações… |
+| 2026-12-23 21:07:10 | `revisor-geral` | 2ª | APROVADO | `2026-12-23-eliminacao-escape-homonimo-e-busca` | Mudança de comportamento fora da Tech Spec e do `cenarios.md`. |
