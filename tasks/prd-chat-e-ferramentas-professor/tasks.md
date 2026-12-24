@@ -119,14 +119,14 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
   - [ ] 9.7 `docs/interface.md` 1.1: as duas frases e, da 7.0, o limite de 600 na caixa; `docs/roteiro-da-demonstracao.md` §4 contra o e2e dele
   - [ ] 9.8 Testes: a fronteira de 10 palavras, zero modelo e zero busca, a ordem das respostas, a tela, a volta
 
-- [ ] **15.0 — O cartão aberto em `/conversa` não se perde quando a conversa do pedido nasce**
-  - [ ] 15.1 O cartão que já mandou gerar segura o endereço: a linha com "Abrir a conversa do pedido"; fechado o cartão, a troca acontece
-  - [ ] 15.2 O cartão que ainda não mandou gerar passa à conversa que nasce sem remontar, com o digitado
-  - [ ] 15.3 O aviso da linha do artefato: "Feito pela IA: revise antes de usar com a turma."
-  - [ ] 15.4 O diálogo de apagar diz "nas próximas noites"
-  - [ ] 15.5 A recusa por tamanho com outro texto na caixa: fica o mais novo, e a frase fala do pedido anterior
-  - [ ] 15.6 `docs/interface.md` 1.1
-  - [ ] 15.7 Testes: os três estados da geração, os dois formulários, a volta por Início, o recomeço, o diálogo, a recusa
+- [x] **15.0 — O cartão aberto em `/conversa` não se perde quando a conversa do pedido nasce**
+  - [x] 15.1 O cartão que já mandou gerar segura o endereço: a linha com "Abrir a conversa do pedido"; fechado o cartão, a troca acontece
+  - [x] 15.2 O cartão que ainda não mandou gerar passa à conversa que nasce sem remontar, com o digitado
+  - [x] 15.3 O aviso da linha do artefato: "Feito pela IA: revise antes de usar com a turma."
+  - [x] 15.4 O diálogo de apagar diz "nas próximas noites"
+  - [x] 15.5 A recusa por tamanho com outro texto na caixa: fica o mais novo, e a frase fala do pedido anterior
+  - [x] 15.6 `docs/interface.md` 1.1
+  - [x] 15.7 Testes: os três estados da geração, os dois formulários, a volta por Início, o recomeço, o diálogo, a recusa
 
 - [x] **16.0 — A lateral começa recolhida em Turmas**
   - [x] 16.1 Em Turmas, a lateral começa recolhida, sem mudar a escolha guardada, com o foco no lugar certo

@@ -10,7 +10,7 @@ import { LIMIAR_DA_DEMORA_MS, type CicloDeExecucao } from '../../../api/ciclo-de
 import type * as Sessao from '../../../api/sessao'
 import { MEDIA_MD } from '../../../components/ui/media-query'
 import { caminhoDaConversaDoProfessor, caminhoDoArtefatoDoProfessor, PROFESSOR_ROUTES } from '../../../paths'
-import { TEXTO_DA_SUSPENSAO } from '../comum/avisos'
+import { TEXTO_DA_SUSPENSAO, TEXTO_DO_PEDIDO_ANTERIOR_RECUSADO } from '../comum/avisos'
 import type { PedidoDeFerramenta } from '../ferramentas/ferramentas'
 import Home from '../inicio/Home'
 import Conversa from './Conversa'
@@ -229,14 +229,14 @@ const gerando = () => screen.queryByText(/Gerando…/)
 const geracaoDe = (conversaId: string) => geracaoDaFerramenta('atividade_objetiva', conversaId)
 
 describe('o que o cartão gerou', () => {
-  it('com o id, o título, a ferramenta, o aviso de rascunho e o caminho até a folha, assinado pela IA; sem o id, "Você não acompanha mais esta turma.", sem link', async () => {
+  it('com o id, o título, a ferramenta, o aviso de que foi feito pela IA e o caminho até a folha, assinado pela IA; sem o id, "Você não acompanha mais esta turma.", sem link', async () => {
     const rede = fakeNetwork()
     instalar(rede, { conversa: conversaCom([dela(1, PEDIDO_DELA), gerado(2, id(700), 'Atividade de estequiometria'), gerado(3, null, 'Atividade de outra turma')]) })
     montar()
     const linhaDe = async (titulo: string) => (await screen.findByText(`Criado em Criados: ${titulo}`)).closest('article') as HTMLElement
     const comLink = await linhaDe('Atividade de estequiometria')
     expect(within(comLink).getByRole('link', { name: 'Abrir em Criados: Atividade de estequiometria' }).getAttribute('href')).toBe(caminhoDoArtefatoDoProfessor(id(700)))
-    expect(within(comLink).getByText('É um rascunho: revise antes de usar com a turma.')).toBeTruthy()
+    expect(within(comLink).getByText('Feito pela IA: revise antes de usar com a turma.')).toBeTruthy()
     expect(within(comLink).getByText('Ferramenta: Atividade')).toBeTruthy()
     expect(within(comLink).queryByText('Você não acompanha mais esta turma.')).toBeNull()
     expect(comLink.textContent).toContain('IA')
@@ -244,7 +244,8 @@ describe('o que o cartão gerou', () => {
     expect(within(semLink).getByText('Você não acompanha mais esta turma.')).toBeTruthy()
     expect(within(semLink).getByText('Ferramenta: Atividade')).toBeTruthy()
     expect(within(semLink).queryByRole('link')).toBeNull()
-    expect(within(semLink).queryByText(/rascunho/)).toBeNull()
+    expect(within(semLink).queryByText(/revise antes de usar/)).toBeNull()
+    expect(document.body.textContent).not.toContain('rascunho')
   })
 })
 
@@ -893,7 +894,7 @@ describe('o pedido do Início, antes e depois do `202` (5.0)', () => {
     await waitFor(() => expect(localizacao.history.at(-1)).toBe(PROFESSOR_ROUTES.novaConversa))
   })
 
-  it('o cartão aberto em `/conversa` enquanto o pedido espera o `202` passa com ele à conversa que nasce', async () => {
+  it('o cartão aberto em `/conversa` enquanto o pedido espera o `202` passa com ele à conversa que nasce, sem remontar, com o enunciado digitado', async () => {
     const rede = fakeNetwork()
     const presas = respostasPresas()
     instalar(rede, { mensagens: presas.resposta })
@@ -904,13 +905,31 @@ describe('o pedido do Início, antes e depois do `202` (5.0)', () => {
     const usuario = userEvent.setup()
     await usuario.click(await within(barra()).findByRole('button', { name: 'Ferramenta' }))
     await usuario.click(await screen.findByRole('menuitemradio', { name: /Rubrica/ }))
-    await screen.findByRole('region', { name: 'Ferramenta Rubrica' })
+    const regiao = await screen.findByRole('region', { name: 'Ferramenta Rubrica' })
+    const enunciado = (await screen.findByLabelText(/Enunciado da questão/)) as HTMLTextAreaElement
+    await usuario.type(enunciado, 'Explique o que é o reagente limitante.')
+    const rolagens: unknown[] = []
+    Element.prototype.scrollIntoView = (opcoes?: unknown) => void rolagens.push(opcoes)
+    // A linha do cartão que segura o endereço não passa pela tela, nem por um desenho.
+    let linhaPassou = false
+    const observador = new MutationObserver((registros) => {
+      const entraram = registros.flatMap((registro) => [...registro.addedNodes])
+      linhaPassou ||= entraram.some((no) => no instanceof HTMLElement && (no.matches('[data-conversa-do-pedido]') || no.querySelector('[data-conversa-do-pedido]') !== null))
+    })
+    observador.observe(document.body, { childList: true, subtree: true })
 
     act(() => presas.liberar[0]?.(aceito(A)))
-    await waitFor(() => expect(localizacao.history.at(-1)).toBe(caminhoDaConversaDoProfessor(A)))
-    expect(screen.getByRole('region', { name: 'Ferramenta Rubrica' })).toBeTruthy()
+    await waitFor(() => expect(localizacao.history).toEqual([PROFESSOR_ROUTES.novaConversa, caminhoDaConversaDoProfessor(A)]))
+    expect(screen.getByRole('region', { name: 'Ferramenta Rubrica' })).toBe(regiao)
+    expect(screen.getByLabelText(/Enunciado da questão/)).toBe(enunciado)
+    expect(enunciado.value).toBe('Explique o que é o reagente limitante.')
+    // Quem está no cartão não é levada ao fim da conversa pelo `202`, e o foco não sai do campo.
+    expect(document.activeElement).toBe(enunciado)
+    expect(rolagens).toEqual([])
+    observador.disconnect()
+    expect(linhaPassou).toBe(false)
+    expect(cartaoDaConversa(CONVERSA_NOVA).read()).toBeUndefined()
     // E o que ele gerar daqui em diante é da conversa que nasceu.
-    await usuario.type(await screen.findByLabelText(/Enunciado da questão/), 'Explique o que é o reagente limitante.')
     await usuario.click(screen.getByRole('button', { name: 'Gerar rubrica' }))
     await waitFor(() => expect(corpos).toHaveLength(1))
     expect(corpos[0]?.['conversaId']).toBe(A)
@@ -919,7 +938,7 @@ describe('o pedido do Início, antes e depois do `202` (5.0)', () => {
     expect(screen.queryByRole('link', { name: 'Voltar ao pedido' })).toBeNull()
   })
 
-  it('o cartão que já mandou gerar em `/conversa` fica lá quando a conversa nasce: a geração dele saiu sem conversa', async () => {
+  it('o tema digitado na Atividade continua quando o cartão sem gerar passa à conversa que nasce', async () => {
     const rede = fakeNetwork()
     const presas = respostasPresas()
     instalar(rede, { mensagens: presas.resposta })
@@ -929,17 +948,160 @@ describe('o pedido do Início, antes e depois do `202` (5.0)', () => {
     await caixa()
     act(() => openCartaoNaConversa(CONVERSA_NOVA, CARTAO_DE_ATIVIDADE))
     const usuario = userEvent.setup()
-    await usuario.click(await screen.findByRole('button', { name: 'Gerar atividade' }))
-    await waitFor(() => expect(geracaoDe(CONVERSA_NOVA).read()?.etapa).toBe('esperando'))
-    expect(corpos[0]).not.toHaveProperty('conversaId')
+    const tema = (await screen.findByLabelText(/Tema/)) as HTMLInputElement
+    await usuario.clear(tema)
+    await usuario.type(tema, 'Reagente limitante')
 
     act(() => presas.liberar[0]?.(aceito(A)))
     await waitFor(() => expect(localizacao.history.at(-1)).toBe(caminhoDaConversaDoProfessor(A)))
+    expect(screen.getByLabelText(/Tema/)).toBe(tema)
+    expect(tema.value).toBe('Reagente limitante')
+    await usuario.click(screen.getByRole('button', { name: 'Gerar atividade' }))
+    await waitFor(() => expect(corpos).toHaveLength(1))
+    expect(corpos[0]).toMatchObject({ conversaId: A, tema: 'Reagente limitante' })
+  })
+
+  const LINHA = 'O pedido que você enviou abriu uma conversa, e a resposta aparece nela.'
+  const linkDoPedido = () => screen.queryByRole('link', { name: 'Abrir a conversa do pedido' })
+  const execucaoDoCartao = (estado: 'concluida' | 'falhou'): FakeResponse => ({
+    status: 200,
+    corpo: { id: id(951), tarefa: 'gerar_atividade_objetiva', estado, resultado: estado === 'concluida' ? { tipo: 'artefato', artefatoId: ATIVIDADE.id, entregaId: null } : null, erro: estado === 'falhou' ? 'IA_INDISPONIVEL' : null },
+  })
+
+  /** Em `/conversa`, com o pedido no ar e o cartão de atividade que já mandou gerar. `nascer` solta o `202`. */
+  async function comOCartaoGerando(quem: Quem = {}) {
+    const rede = fakeNetwork()
+    const presas = respostasPresas()
+    instalar(rede, { mensagens: presas.resposta, ...quem })
+    const corpos = corposEnviados(GERAR_ATIVIDADE)
+    const localizacao = montar(PROFESSOR_ROUTES.novaConversa)
+    await escrever(DO_INICIO.texto)
+    await caixa()
+    act(() => openCartaoNaConversa(CONVERSA_NOVA, CARTAO_DE_ATIVIDADE))
+    const usuario = userEvent.setup()
+    await usuario.click(await screen.findByRole('button', { name: 'Gerar atividade' }))
+    await waitFor(() => expect(geracaoDe(CONVERSA_NOVA).read()?.etapa).not.toBe('enviando'))
+    const nascer = () => act(async () => presas.liberar[0]?.(aceito(A)))
+    return { rede, corpos, usuario, localizacao, nascer }
+  }
+
+  it('o cartão que já mandou gerar em `/conversa` segura o endereço quando a conversa nasce: a linha e o link no lugar do pedido e do "pensando"', async () => {
+    const { corpos, usuario, localizacao, nascer } = await comOCartaoGerando()
+    expect(corpos[0]).not.toHaveProperty('conversaId')
+    const regiao = screen.getByRole('region', { name: 'Ferramenta Atividade' })
+    const foco = document.activeElement
+    expect(regiao.contains(foco)).toBe(true)
+    expect(screen.queryByText(LINHA)).toBeNull()
+
+    await nascer()
+    expect(await screen.findByText(LINHA)).toBeTruthy()
+    expect(localizacao.history).toEqual([PROFESSOR_ROUTES.novaConversa, PROFESSOR_ROUTES.conversa])
+    expect(screen.getByRole('region', { name: 'Ferramenta Atividade' })).toBe(regiao)
+    expect(gerando()).not.toBeNull()
+    expect(document.activeElement).toBe(foco)
+    expect(conversa().querySelector('[data-pensando]')).toBeNull()
+    expect(conversa().textContent).not.toContain(DO_INICIO.texto)
+    // Sem assinatura de agente: quem fala é a tela.
+    const linha = screen.getByText(LINHA).parentElement as HTMLElement
+    expect(linha.closest('article')).toBeNull()
+    expect(linha.textContent).toBe(`${LINHA}Abrir a conversa do pedido`)
+    expect(linkDoPedido()?.getAttribute('href')).toBe(caminhoDaConversaDoProfessor(A))
+
+    await usuario.click(linkDoPedido() as HTMLElement)
+    expect(localizacao.history).toEqual([PROFESSOR_ROUTES.novaConversa, PROFESSOR_ROUTES.conversa, caminhoDaConversaDoProfessor(A)])
+    expect(await within(conversa()).findByText(DO_INICIO.texto)).toBeTruthy()
+    expect(screen.queryByText(LINHA)).toBeNull()
     expect(cartoes()).toHaveLength(0)
+  })
+
+  it.each([
+    ['com o resultado no cartão', 'concluida'],
+    ['com a geração em falha', 'falhou'],
+  ] as const)('o `202` que chega %s não troca o endereço', async (_qual, estado) => {
+    const { localizacao, nascer } = await comOCartaoGerando({ execucao: execucaoDoCartao(estado) })
+    await waitFor(() => expect(geracaoDe(CONVERSA_NOVA).read()?.etapa).toBe(estado), { timeout: 5_000 })
+    await nascer()
+    expect(await screen.findByText(LINHA)).toBeTruthy()
+    expect(localizacao.history.at(-1)).toBe(PROFESSOR_ROUTES.conversa)
+    const regiao = screen.getByRole('region', { name: 'Ferramenta Atividade' })
+    if (estado === 'falhou') expect(within(regiao).getByRole('button', { name: 'Tentar de novo' })).toBeTruthy()
+    else expect(within(regiao).getByRole('button', { name: 'Editar os campos' })).toBeTruthy()
+  })
+
+  it('"Editar os campos" deixa a linha, e fechar o cartão leva à conversa que nasceu, no lugar de `/conversa`, com o foco na caixa', async () => {
+    const { usuario, localizacao, nascer } = await comOCartaoGerando({ execucao: execucaoDoCartao('concluida') })
+    await waitFor(() => expect(geracaoDe(CONVERSA_NOVA).read()?.etapa).toBe('concluida'), { timeout: 5_000 })
+    await nascer()
+    await usuario.click(await screen.findByRole('button', { name: 'Editar os campos' }))
+    await screen.findByRole('button', { name: 'Gerar atividade' })
+    expect(geracaoDe(CONVERSA_NOVA).read()).toBeUndefined()
+    expect(screen.getByText(LINHA)).toBeTruthy()
+    expect(localizacao.history.at(-1)).toBe(PROFESSOR_ROUTES.conversa)
+
+    await usuario.click(screen.getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(localizacao.history).toEqual([PROFESSOR_ROUTES.novaConversa, caminhoDaConversaDoProfessor(A)]))
+    const campo = await caixa()
+    await waitFor(() => expect(document.activeElement).toBe(campo))
+    expect(await within(conversa()).findByText(DO_INICIO.texto)).toBeTruthy()
+    expect(cartoes()).toHaveLength(0)
+    expect(screen.queryByText(LINHA)).toBeNull()
+    expect(CONVERSA_NASCIDA.read()).toBeUndefined()
+  })
+
+  it('quem estava em Início quando o `202` chegou volta por "Voltar ao pedido" ao cartão, com a linha', async () => {
+    const { usuario, localizacao, nascer } = await comOCartaoGerando()
     localizacao.ir(PROFESSOR_ROUTES.novaConversa)
+    await caixa()
+    await nascer()
+    expect(localizacao.history.at(-1)).toBe(PROFESSOR_ROUTES.novaConversa)
     await usuario.click(await screen.findByRole('link', { name: 'Voltar ao pedido' }))
-    await screen.findByRole('region', { name: 'Ferramenta Atividade' })
-    await waitFor(() => expect(gerando()).not.toBeNull())
+    expect(await screen.findByRole('region', { name: 'Ferramenta Atividade' })).toBeTruthy()
+    expect(screen.getByText(LINHA)).toBeTruthy()
+    expect(linkDoPedido()?.getAttribute('href')).toBe(caminhoDaConversaDoProfessor(A))
+    expect(localizacao.history.at(-1)).toBe(PROFESSOR_ROUTES.conversa)
+  })
+
+  it.each([
+    ['um pedido novo', () => escrever('segundo pedido sintético'), undefined],
+    [
+      'outro cartão',
+      async () => {
+        const usuario = userEvent.setup()
+        await usuario.click(within(barra()).getByRole('button', { name: 'Ferramenta' }))
+        await usuario.click(await screen.findByRole('menuitemradio', { name: /Rubrica/ }))
+      },
+      'Ferramenta Rubrica',
+    ],
+  ])('com a linha à vista, %s a tira', async (_qual, agir, cartao) => {
+    const { localizacao, nascer } = await comOCartaoGerando({ execucao: execucaoDoCartao('concluida') })
+    await nascer()
+    expect(await screen.findByText(LINHA)).toBeTruthy()
+    await waitFor(async () => expect(((await caixa()) as HTMLTextAreaElement).disabled).toBe(false), { timeout: 5_000 })
+
+    await agir()
+    await waitFor(() => expect(screen.queryByText(LINHA)).toBeNull())
+    if (cartao !== undefined) expect(screen.getByRole('region', { name: cartao })).toBeTruthy()
+    else expect(await within(conversa()).findByText('segundo pedido sintético')).toBeTruthy()
+    expect(localizacao.history.at(-1)).toBe(PROFESSOR_ROUTES.conversa)
+  })
+
+  it('apagar a conversa do pedido tira a linha do cartão que ficou; apagar outra a mantém', async () => {
+    const { usuario, localizacao, nascer } = await comOCartaoGerando()
+    await nascer()
+    expect(await screen.findByText(LINHA)).toBeTruthy()
+    // Pela tela: abre a conversa, confirma o "Apagar" e volta ao cartão, que ficou em `/conversa`.
+    const apagarEVoltar = async (conversaId: string) => {
+      localizacao.ir(caminhoDaConversaDoProfessor(conversaId))
+      await usuario.click(await screen.findByRole('button', { name: 'Apagar' }))
+      await usuario.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /^Apaga/ }))
+      await screen.findByText('Conversa apagada.')
+      localizacao.ir(PROFESSOR_ROUTES.conversa)
+      expect(await screen.findByRole('region', { name: 'Ferramenta Atividade' })).toBeTruthy()
+    }
+    await apagarEVoltar(B)
+    expect(screen.getByText(LINHA)).toBeTruthy()
+    await apagarEVoltar(A)
+    expect(screen.queryByText(LINHA)).toBeNull()
   })
 
   it('o pedido enviado do Início fecha o cartão que esperava em `/conversa`', async () => {
@@ -1575,7 +1737,7 @@ describe('apagar a conversa (10.0)', () => {
     await usuario.click(botao('Apagar'))
     expect(screen.getByRole('alertdialog', { name: `Apagar “${TITULO}”?` })).toBe(dialogo())
     const descricao = document.getElementById(dialogo().getAttribute('aria-describedby') ?? '')
-    expect(descricao?.textContent).toBe('Não dá para desfazerAs mensagens saem do sistema na próxima noite.O que você criou nela continua em Criados.')
+    expect(descricao?.textContent).toBe('Não dá para desfazerAs mensagens saem do sistema nas próximas noites.O que você criou nela continua em Criados.')
     expect(document.activeElement).toBe(descricao)
     await usuario.click(within(dialogo()).getByRole('button', { name: 'Cancelar' }))
     semDialogo()
@@ -2008,6 +2170,9 @@ describe('o pedido longo que a API recusa (F7; RF7)', () => {
     const usuario = userEvent.setup()
     await usuario.clear(await caixa())
     expect(((await caixa()) as HTMLTextAreaElement).value).toBe('')
+    // O recusado que já voltou e ela apagou não vira "pedido anterior", nem com ela escrevendo outro.
+    await usuario.type(await caixa(), 'outro texto')
+    expect(screen.getByRole('alert').textContent).toBe(FRASE)
   })
 
   it('montada de novo, a caixa não recebe outra vez o texto que já voltou e ela apagou', async () => {
@@ -2046,7 +2211,7 @@ describe('o pedido longo que a API recusa (F7; RF7)', () => {
     expect(((await caixa()) as HTMLTextAreaElement).value).toBe('')
   })
 
-  it('o recusado que não voltou, porque ela já escrevia outro, chega quando a caixa monta vazia', async () => {
+  it('o recusado que não voltou, porque ela já escrevia outro, chega quando a caixa monta vazia, com a frase de sempre', async () => {
     const rede = fakeNetwork()
     const presas = respostasPresas()
     instalar(rede, { conversa: conversaCom(CONVERSA_COM_PERGUNTA), mensagens: presas.resposta })
@@ -2055,9 +2220,11 @@ describe('o pedido longo que a API recusa (F7; RF7)', () => {
     await colar()
     await userEvent.setup().type(await caixa(), 'outro texto')
     await act(async () => presas.liberar[0]?.(erro(422, 'MENSAGEM_LONGA_DEMAIS')))
+    expect(screen.getByRole('alert').textContent).toBe(TEXTO_DO_PEDIDO_ANTERIOR_RECUSADO)
     await tela.ir(caminhoDaConversaDoProfessor(A))
     await tela.ir(caminhoDaConversaDoProfessor(C))
     await waitFor(async () => expect(((await caixa()) as HTMLTextAreaElement).value).toBe(LONGO))
+    expect(screen.getByRole('alert').textContent).toBe(FRASE)
   })
 
   it('com o pedido no ar não há `role="alert"` nenhum: a falha só é dita quando existe', async () => {
@@ -2088,18 +2255,63 @@ describe('o pedido longo que a API recusa (F7; RF7)', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('a recusa que chega com a caixa já acima de 600 não repete a frase', async () => {
+  it.each(['antes', 'depois'])('o texto novo que passa de 600 %s do 422 deixa duas frases: a do pedido anterior na conversa e a do RF7 na caixa', async (quando) => {
     const rede = fakeNetwork()
     const presas = respostasPresas()
     instalar(rede, { conversa: conversaCom(CONVERSA_COM_PERGUNTA), mensagens: presas.resposta })
     montar()
     await screen.findByText(PEDIDO_DELA)
     await colar()
-    fireEvent.change(await caixa(), { target: { value: `${LONGO}b` } })
-    await act(async () => presas.liberar[0]?.(erro(422, 'MENSAGEM_LONGA_DEMAIS')))
-    expect(screen.getAllByRole('alert')).toHaveLength(1)
-    expect(barra().contains(screen.getByRole('alert'))).toBe(true)
+    const passar = async () => fireEvent.change(await caixa(), { target: { value: `${LONGO}b` } })
+    const recusar = () => act(async () => presas.liberar[0]?.(erro(422, 'MENSAGEM_LONGA_DEMAIS')))
+    if (quando === 'antes') {
+      await passar()
+      await recusar()
+    } else {
+      await userEvent.setup().type(await caixa(), 'outro texto')
+      await recusar()
+      await passar()
+    }
+    const alertas = screen.getAllByRole('alert')
+    expect(alertas.map((alerta) => [barra().contains(alerta), alerta.textContent])).toEqual([
+      [false, TEXTO_DO_PEDIDO_ANTERIOR_RECUSADO],
+      [true, FRASE],
+    ])
     expect(((await caixa()) as HTMLTextAreaElement).value).toBe(`${LONGO}b`)
+  })
+
+  it('enviar o texto novo tira a frase do pedido anterior', async () => {
+    const rede = fakeNetwork()
+    const presas = respostasPresas()
+    instalar(rede, { conversa: conversaCom(CONVERSA_COM_PERGUNTA), mensagens: presas.resposta })
+    montar()
+    await screen.findByText(PEDIDO_DELA)
+    await colar()
+    const usuario = userEvent.setup()
+    await usuario.type(await caixa(), 'outro texto')
+    await act(async () => presas.liberar[0]?.(erro(422, 'MENSAGEM_LONGA_DEMAIS')))
+    expect(screen.getByRole('alert').textContent).toBe(TEXTO_DO_PEDIDO_ANTERIOR_RECUSADO)
+
+    await usuario.click(screen.getByRole('button', { name: 'Enviar' }))
+    await act(async () => presas.liberar[1]?.(aceito(C)))
+    expect(await within(conversa()).findByText('outro texto')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('a falha do envio seguinte é a dela, e não a frase do pedido anterior', async () => {
+    const rede = fakeNetwork()
+    const presas = respostasPresas()
+    instalar(rede, { conversa: conversaCom(CONVERSA_COM_PERGUNTA), mensagens: presas.resposta })
+    montar()
+    await screen.findByText(PEDIDO_DELA)
+    await colar()
+    const usuario = userEvent.setup()
+    await usuario.type(await caixa(), 'outro texto')
+    await act(async () => presas.liberar[0]?.(erro(422, 'MENSAGEM_LONGA_DEMAIS')))
+    await usuario.click(screen.getByRole('button', { name: 'Enviar' }))
+    // Falha que se diz no mesmo parágrafo da recusa: o teto de IA da escola acabou entre um envio e o outro.
+    await act(async () => presas.liberar[1]?.(erro(429, 'IA_ORCAMENTO_ESGOTADO')))
+    expect((await screen.findByRole('alert')).textContent).toBe(MENSAGENS_DE_ERRO.IA_ORCAMENTO_ESGOTADO)
   })
 
   it('a recusa seguinte, de um pedido novo, devolve o texto dele e volta a ser dita na conversa', async () => {
@@ -2169,8 +2381,26 @@ describe('o pedido longo que a API recusa (F7; RF7)', () => {
     const usuario = userEvent.setup()
     await usuario.type(await caixa(), 'outro texto')
     await act(async () => presas.liberar[0]?.(erro(422, 'MENSAGEM_LONGA_DEMAIS')))
-    expect((await screen.findByRole('alert')).textContent).toBe(FRASE)
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'O pedido anterior não foi enviado: passou de 600 caracteres. O que você escreveu depois continua na caixa. O Assistente trabalha com o material da escola, e texto novo entra pela coordenação. Para pedir de novo, resuma o texto ou use o formulário da ferramenta; rubrica de enunciado próprio se faz no cartão Rubrica.',
+    )
     expect(((await caixa()) as HTMLTextAreaElement).value).toBe('outro texto')
+  })
+
+  it('a tela vai até o fim já com a frase do pedido anterior, que é a mais comprida', async () => {
+    const rede = fakeNetwork()
+    const presas = respostasPresas()
+    instalar(rede, { mensagens: presas.resposta })
+    montar()
+    await colar()
+    const usuario = userEvent.setup()
+    await usuario.type(await caixa(), 'outro texto')
+    // O que o alerta dizia em cada rolagem: a última é a que decide o que fica acima da caixa presa.
+    const noFim: (string | undefined)[] = []
+    Element.prototype.scrollIntoView = () => void noFim.push(screen.queryByRole('alert')?.textContent)
+    await act(async () => presas.liberar[0]?.(erro(422, 'MENSAGEM_LONGA_DEMAIS')))
+    await screen.findByRole('alert')
+    expect(noFim.at(-1)).toMatch(/^O pedido anterior não foi enviado/)
   })
 })
 

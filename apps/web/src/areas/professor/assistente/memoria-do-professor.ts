@@ -56,8 +56,9 @@ export interface CartaoAberto {
 export const cartaoDaConversa = lugaresPorConversa(createTabStore<PorConversa<CartaoAberto>>())
 
 /**
- * A conversa em que nasceu o pedido que estava em `/conversa`: a tela que está lá troca o endereço. O `202` de um pedido que
- * outro já substituiu não grava a marca, e um pedido novo ou um cartão aberto depois dela a apagam.
+ * A conversa em que nasceu o pedido que estava em `/conversa`: a tela que está lá troca o endereço, ou, com um cartão que já
+ * mandou gerar, mostra o link para ela até o cartão fechar. O `202` de um pedido que outro já substituiu não grava a marca, e
+ * um pedido novo, um cartão aberto ou o apagar dessa conversa a apagam.
  */
 export const CONVERSA_NASCIDA = createTabStore<string>()
 
@@ -76,7 +77,7 @@ export const TEXTO_PARA_O_INICIO = createTabStore<string>()
 /**
  * O `202` diz em que conversa o pedido está: o ciclo fica nela, esperando a execução, ainda que a professora já tenha saído
  * ou mandado outro. Só o que ainda é o de `/conversa` leva junto o cartão e o endereço. **O cartão que já mandou gerar fica
- * em `/conversa`**: a geração dele saiu sem conversa, e a resposta dela volta para o lugar de onde saiu.
+ * em `/conversa`, e segura o endereço**: a geração dele saiu sem conversa, e a resposta dela volta para o lugar de onde saiu.
  */
 function guardarNaConversa(pedido: PedidoDaConversa, chaveEnvio: string, desde: number, { conversaId, execucaoId }: MensagemAceitaResponse): void {
   if (ENVIOS_DA_SESSAO.read()?.includes(chaveEnvio) !== true) return
@@ -158,6 +159,7 @@ export function esquecerConversa(conversa: string): void {
   const envio = cicloDaConversa(conversa).read()?.chaveEnvio
   ENVIOS_DA_SESSAO.guardar(ENVIOS_DA_SESSAO.read()?.filter((chave) => chave !== envio))
   cicloDaConversa(conversa).guardar(undefined)
+  if (CONVERSA_NASCIDA.read() === conversa) CONVERSA_NASCIDA.guardar(undefined)
   recusadoJaDevolvido(conversa).guardar(undefined)
   cartaoDaConversa(conversa).guardar(undefined)
   for (const ferramenta of FERRAMENTAS) geracaoDaFerramenta(ferramenta, conversa).guardar(undefined)

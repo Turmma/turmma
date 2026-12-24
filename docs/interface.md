@@ -168,12 +168,30 @@ mandou outro pedido, o endereço não muda, e o pedido está na conversa que nas
 **A geração do cartão também é de uma conversa só** (F7). A mesma ferramenta gerando numa e aberta em outra mostra ali o
 formulário; o "Gerando…" e o resultado ficam na conversa em que ela pediu, e a página Ferramentas tem a geração dela. O
 cartão de uma conversa que já nasceu gera com o id dela; o de `/conversa` gera sem, e o resultado fica no cartão e em
-Criados. Se o cartão aberto em `/conversa` já mandou gerar quando a API devolve a conversa, ele fica onde nasceu, e
-"Voltar ao pedido" leva até ele.
+Criados.
+
+**Quando a API devolve a conversa do pedido com um cartão aberto em `/conversa`**, o cartão que ainda não mandou gerar
+passa à conversa que nasceu sem ser montado de novo, com o que ela já digitou, e o que gerar dali em diante é dessa
+conversa. O que já mandou gerar (gerando, com resultado ou com falha) **segura o endereço**: a tela não troca, o cartão e o
+foco ficam onde estão, e no lugar do pedido e do "pensando" vem a linha "O pedido que você enviou abriu uma conversa, e a
+resposta aparece nela." com **Abrir a conversa do pedido** (botão secundário, 44 px), sem assinatura de agente. A linha fica
+enquanto o cartão estiver aberto, também com os campos de volta; um pedido novo, outro cartão ou o apagar daquela conversa
+a tiram. Com o foco dentro do cartão, o que muda na conversa não a rola até o fim. Fechado o cartão, o endereço vira o da
+conversa que nasceu, sem entrada nova no histórico, com o foco na caixa. Quem estava no Início volta por "Voltar ao pedido"
+ao cartão, com a linha.
+
+**O pedido que a API recusa por tamanho** não entra na conversa. Com a caixa vazia, o texto volta a ela, com a frase em
+`role="alert"` na conversa. Se ela já escrevia outra coisa, fica na caixa o texto mais novo, e a frase da conversa é outra:
+"O pedido anterior não foi enviado: passou de 600 caracteres. O que você escreveu depois continua na caixa. O Assistente
+trabalha com o material da escola, e texto novo entra pela coordenação. Para pedir de novo, resuma o texto ou use o
+formulário da ferramenta; rubrica de enunciado próprio se faz no cartão Rubrica." Enviar o texto novo a tira. Se o texto novo
+também passa de 600, as duas frases ficam à vista, a da caixa e a da conversa. Saindo da conversa e voltando, o recusado
+volta à caixa vazia, com a frase de sempre.
 
 Quando a geração termina, a conversa é lida de novo e ganha **a linha do que foi criado**, assinada pelo Assistente:
-"Criado em Criados: <título>", a ferramenta, o aviso "É um rascunho: revise antes de usar com a turma." e **Abrir em
-Criados**, que leva à folha do artefato. Se ela não acompanha mais a turma, ficam o título e a ferramenta, sem link, com
+"Criado em Criados: <título>", a ferramenta, o aviso "Feito pela IA: revise antes de usar com a turma." (o mesmo em todo
+estado do artefato, que a linha não conhece) e **Abrir em Criados**, que leva à folha do artefato. Se ela não acompanha
+mais a turma, ficam o título e a ferramenta, sem link, com
 "Você não acompanha mais esta turma." (no ano encerrado, o ano, no lugar dessa frase). **Enquanto o cartão está aberto, a linha do que ele gerou fica logo depois
 dele**, também quando ela volta a editar os campos; fechado o cartão, vai para o lugar dela na conversa. Assim o resultado não
 sai da vista quando a geração termina, e a linha não puxa a rolagem. Para o leitor de tela, cada link diz o título ("Abrir em
@@ -186,7 +204,7 @@ material.
 função suspensa; abaixo de 768 px, num menu **"Mais ações"**. A conversa que ainda não nasceu (`/professor/conversa`) não os
 tem. "Renomear" põe o campo "Nome da conversa" no lugar do título, com "Salvar" e "Cancelar" (Enter e Esc fazem o mesmo),
 o aviso "Não escreva nome nem condição de aluno." e o foco de volta ao botão. A aba do navegador nunca diz o título. "Apagar"
-abre a confirmação, que diz que não dá para desfazer, que as mensagens saem do sistema na próxima noite e que o que foi criado
+abre a confirmação, que diz que não dá para desfazer, que as mensagens saem do sistema nas próximas noites e que o que foi criado
 na conversa continua em Criados; apagada, a tela vai ao Início com o aviso "Conversa apagada." e o foco na caixa. Renomear e
 gerar pelo cartão numa conversa apagada em outra aba releem a conversa e dizem que ela não existe mais.
 

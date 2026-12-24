@@ -6367,7 +6367,7 @@ Recomendações dos revisores da 10.0 (`tasks/prd-chat-e-ferramentas-professor/1
       (`e2e/professor-conversa-gerir.spec.ts`). (dono: Implementador)
 - [ ] (`test-engineer`) **Conferir uma vez o e2e de recomeço com só `CONVERSA_APAGADA.guardar(true)` movido** para as opções da mutação, e anotar o resultado.
       (dono: Implementador)
-- [ ] *(decidido pelo Joaquim em 23/12/2026: mudar para "nas próximas noites"; tarefa 15.0)* (`privacy-guardian`) **"nas próximas noites" no lugar de "na próxima noite"** no diálogo de apagar: o texto é o fixado no `cenarios.md` §3, "apagar". (dono: Joaquim)
+- [x] *(decidido pelo Joaquim em 23/12/2026: mudar para "nas próximas noites"; tarefa 15.0; **feito na 15.0**)* (`privacy-guardian`) **"nas próximas noites" no lugar de "na próxima noite"** no diálogo de apagar: o texto é o fixado no `cenarios.md` §3, "apagar". (dono: Joaquim)
 - [x] *(mantido pela spec, Joaquim 23/12)* (`conformidade-reviewer`) **"Criado nesta conversa" na linha do artefato de ano encerrado.** Recusada: o `prd.md` ("Virada do ano no meio de uma conversa") e o
       `cenarios.md` §3 pedem título, tipo e ano; mudar passa pela spec. (dono: Joaquim)
 - [x] *(mantido pela spec, Joaquim 23/12)* (`infra-guardian` e `frontend-reviewer`) **Abortar o `PATCH` ao cancelar o renomear**, ou desligar "Cancelar" com o pedido no ar, ou dizer que já foi enviado: muda o
@@ -6383,10 +6383,10 @@ Recomendações dos revisores da 10.0 (`tasks/prd-chat-e-ferramentas-professor/1
 
 ## Da chat-e-ferramentas-professor, tarefa 14.0, fora dela
 
-- [ ] *(decidido pelo Joaquim em 23/12/2026: trocar por texto que vale em todo estado; tarefa 15.0)* (`conformidade-reviewer`, 1ª, 23/12/2026) **O aviso "É um rascunho" da linha do artefato é fixo**, também depois de a atividade ser revisada e
+- [x] *(decidido pelo Joaquim em 23/12/2026: trocar por texto que vale em todo estado; tarefa 15.0; **feito na 15.0**)* (`conformidade-reviewer`, 1ª, 23/12/2026) **O aviso "É um rascunho" da linha do artefato é fixo**, também depois de a atividade ser revisada e
       aplicada, e "rascunho" já marca o PDF da versão adaptada que espera aprovação. O texto é o da spec (14.3; `cenarios.md` §3), e a linha não
       conhece o estado do artefato: trocar é mudar a spec. (dono: Joaquim)
-- [ ] *(decidido pelo Joaquim em 23/12/2026: não trocar; tarefa 15.0)* (`frontend-reviewer`, 1ª, 23/12/2026) **Não trocar de endereço quando o cartão de `/conversa` já mandou gerar e o `202` do pedido chega:** a tela vai
+- [x] *(decidido pelo Joaquim em 23/12/2026: não trocar; tarefa 15.0; **feito na 15.0**)* (`frontend-reviewer`, 1ª, 23/12/2026) **Não trocar de endereço quando o cartão de `/conversa` já mandou gerar e o `202` do pedido chega:** a tela vai
       à conversa nascida e o cartão fica em `/conversa`, só alcançável por "Voltar ao pedido". Muda o que `docs/interface.md` 1.1 e a primeira linha de
       "Divergências" do `14_task.md` declaram. (dono: Joaquim)
 - [x] (`revisor-geral`, 1ª, 23/12/2026) **Gerar pelo cartão numa conversa apagada em outra aba mostra o erro genérico**, e o `cenarios.md` §3 não prevê o
@@ -6398,7 +6398,7 @@ Recomendações dos revisores da 10.0 (`tasks/prd-chat-e-ferramentas-professor/1
 - [ ] *(decidido pelo Joaquim em 23/12/2026: só acompanhar no piloto, sem mudança no código)* (`infra-guardian`, 1ª, 23/12/2026) **Uma professora sozinha pode ocupar as 4 vagas `ferramenta` da escola** gerando em várias conversas, agora que a
       geração é de cada uma: acompanhar a espera da fila por escola no piloto. (dono: Joaquim)
 
-- [ ] *(vai na tarefa 15.0, com a troca de endereço; Joaquim, 23/12/2026)* (Implementador, 23/12/2026) **O que a professora digitou no cartão aberto em `/conversa` some quando o `202` do pedido chega:** o cartão passa à
+- [x] *(vai na tarefa 15.0, com a troca de endereço; Joaquim, 23/12/2026; **feito na 15.0**)* (Implementador, 23/12/2026) **O que a professora digitou no cartão aberto em `/conversa` some quando o `202` do pedido chega:** o cartão passa à
       conversa nascida, mas é remontado (`guardarNaConversa` o tira do lugar `nova` num desenho e a tela só troca de lugar no seguinte), e os campos voltam
       vazios. Visto em teste (Rubrica); já era assim desde a 5.0. (dono: Implementador, em `/corrigir`)
 
@@ -6485,7 +6485,7 @@ Recomendações dos revisores da 7.0 (`tasks/prd-chat-e-ferramentas-professor/7_
       ciclo a marca de "já devolvi", com caso de remontagem. (dono: Implementador, em `/corrigir`)
 - [x] *(feito na correção `2026-12-23-recusa-por-tamanho-na-caixa`)* (`revisor-geral` e `test-engineer`, 1ª, 23/12/2026) **Depois de um 422, passar de 600 mostra a mesma frase em dois `role="alert"`.** (dono: Implementador,
       em `/corrigir`)
-- [ ] *(decidido pelo Joaquim em 23/12/2026: fica na caixa o texto mais novo, e a frase da recusa diz que o pedido anterior não foi enviado; tarefa 15.0)* (`test-engineer`, 1ª, 23/12/2026) **Se ela escreveu outra coisa com o pedido no ar, o recusado não volta nem fica na conversa:** falta decidir e registrar
+- [x] *(decidido pelo Joaquim em 23/12/2026: fica na caixa o texto mais novo, e a frase da recusa diz que o pedido anterior não foi enviado; tarefa 15.0; **feito na 15.0**)* (`test-engineer`, 1ª, 23/12/2026) **Se ela escreveu outra coisa com o pedido no ar, o recusado não volta nem fica na conversa:** falta decidir e registrar
       (o RF7 diz que o texto fica na caixa; hoje vale o texto mais novo, e há caso que o prova). (dono: Joaquim)
 - [ ] (`frontend-reviewer`, 1ª e 2ª, 23/12/2026) **No celular, acima de 600, a barra presa toma quase a tela e cobre as mensagens** (`Conversa.tsx`,
       `PromptInput.tsx`); muda o desenho no celular. (dono: tarefa 9.0)
@@ -6528,6 +6528,14 @@ Recomendações dos revisores da 7.0 (`tasks/prd-chat-e-ferramentas-professor/7_
 - [ ] (`infra-guardian`, 1ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **Medir a faixa da troca de nome na VPS**: aqui o pior caso dentro do
       orçamento levou 1,56 s, sob o `statement_timeout` de 2 s. Se a VPS for mais lenta, baixar `ORCAMENTO_DA_FAIXA_EM_BYTES`: a faixa que passa de
       2 s falha o job, e a repetição tende a falhar no mesmo ponto. (dono: Implementador, em `/corrigir`)
+- [ ] (`test-engineer` e `revisor-geral`, correção `2026-12-23-escolas-achadas-na-operacao`, 1ª, 24/12/2026) **A conta das escolas que ficam na frente na ordem por nome não está escrita:**
+      registrar em `e2e/support/painel.ts`, como `UsoDoPainel` faz para a ordem por uso. (dono: Implementador, na próxima tarefa ou correção que tocar o
+      arquivo)
+- [ ] (`test-engineer`, correção `2026-12-23-escolas-achadas-na-operacao`, 1ª, 24/12/2026) **O corte das achadas em cinco só tem prova no e2e:** um caso com seis escolas em
+      `apps/web/src/operacao/pages/Funcoes.test.tsx` o prova sem banco. (dono: Implementador, na próxima tarefa ou correção que tocar o arquivo)
+- [ ] (`revisor-geral`, correção `2026-12-23-escolas-achadas-na-operacao`, 1ª, 24/12/2026) **`operacao-escolas` semeia a escola avulsa à mão, e `operacao-uso` tem o ajudante
+      `umaEscolaNoBanco()`:** levar o ajudante para `e2e/support/painel.ts` ou repeti-lo com o mesmo nome. (dono: Implementador, na próxima tarefa ou
+      correção que tocar o arquivo)
       **Depois da correção `2026-12-23-eliminacao-escape-homonimo-e-busca`** (`infra-guardian`, 1ª; 1.000 linhas, cerca de 4 MB, máquina sob carga), o custo cresce também com o
       tamanho do nome: 55 letras 1, 30 e 68 vezes por linha, 0,19, 0,84 e 1,74 s; cerca de 200 letras 19 vezes, 3,66 s; 199 letras com muitos
       acentos 12 vezes, 4,11 s. Os dois últimos estouram o `statement_timeout` e falhariam o job em toda tentativa (antes: 3,97 s nos dois).
@@ -6555,6 +6563,25 @@ Recomendações dos revisores da 7.0 (`tasks/prd-chat-e-ferramentas-professor/7_
 - [x] *(feito na correção `2026-12-23-eliminacao-quebras-e-controles`)* (`revisor-geral`, 1ª, 23/12/2026, correção `eliminacao-escape-homonimo-e-busca`) **A tela da busca não passa o termo para NFC antes de contar as
       três letras** (`textos-dos-pedidos.ts`, `termoDaBusca`): "Jé" com o acento à parte é enviado e volta como `ENTRADA_INVALIDA`. (dono:
       Implementador, em `/corrigir`)
+
+## Da chat-e-ferramentas-professor, tarefa 15.0, fora dela
+
+Recomendações dos revisores da 15.0 (`tasks/prd-chat-e-ferramentas-professor/15_task.md`, 1ª e 2ª rodadas) que não entraram na tarefa.
+
+- [ ] (`revisor-geral`, 1ª e 2ª, 24/12/2026) **A linha "Abrir a conversa do pedido" some por pedido novo ou cartão aberto em outra conversa** (`memoria-do-professor.ts`,
+      as duas limpezas de `CONVERSA_NASCIDA`). Vale só para o que acontece em `/conversa`? O `cenarios.md` §3 diz "Pedido novo, outro cartão aberto … tira a
+      linha" sem dizer em qual conversa. (dono: Joaquim)
+- [ ] (`frontend-reviewer`, 1ª, 24/12/2026) **Com o cartão preso em `/conversa`, o pedido seguinte vai sem `conversaId` e abre outra conversa.** É o que o
+      `cenarios.md` §3 diz ("Um pedido enviado dali abre a conversa e fecha o cartão, como hoje"); confirmar. (dono: Joaquim)
+- [ ] (`frontend-reviewer`, 1ª, 24/12/2026) **Frase do pedido anterior recusado:** "resuma o texto" fala de um texto que não está na tela, e "texto novo entra
+      pela coordenação" pode parecer falar do que está na caixa. O texto é o exato do `cenarios.md` §3. (dono: Joaquim)
+- [ ] (`frontend-reviewer` e `infra-guardian`, 2ª, 24/12/2026) **A 360 px, conferir que a frase do pedido anterior aparece na conversa.** Com o texto novo também
+      acima de 600, a caixa cresce e pode cobrir o fim dela (`Conversa.tsx`, efeito de rolagem); rolar também nesse caso ou ajustar o `docs/interface.md`.
+      Não conferido no navegador nesse estado. (dono: Validador, na validação da F7)
+- [ ] (`conformidade-reviewer`, 1ª e 2ª, 24/12/2026) **Foto da linha do pedido junto de um cartão com o resultado pronto** (o estado tem teste de unidade).
+      (dono: Validador, na validação da F7)
+- [ ] (`conformidade-reviewer`, 1ª e 2ª, 24/12/2026) **A 360 px, rolando, conferir que "Feito pela IA…" e "Abrir em Criados" aparecem juntos.** (dono: Validador,
+      na validação da F7)
 - [ ] (`Implementador`, `privacy-guardian`, `conformidade-reviewer` e `revisor-geral`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **PRIORIDADE, antes do piloto:
       caractere invisível no meio do nome ainda o esconde da troca** (hífen opcional U+00AD, espaço de largura zero U+200B a U+200D, comuns em texto
       copiado de PDF), e o pedido conclui com `nomeTrocado = true`, que a escola repassa à família. O invisível pede uma

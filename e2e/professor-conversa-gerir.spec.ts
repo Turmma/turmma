@@ -74,7 +74,7 @@ test.describe('renomear, apagar e ano encerrado (chat-e-ferramentas-professor, 1
     await acionarNaConversa(page, 'Apagar', hasTouch)
     const dialogo = page.getByRole('alertdialog', { name: `Apagar “${TITULO_DE_80}”?` })
     await expect(dialogo).toContainText('Não dá para desfazer')
-    await expect(dialogo).toContainText('As mensagens saem do sistema na próxima noite.')
+    await expect(dialogo).toContainText('As mensagens saem do sistema nas próximas noites.')
     await expect(dialogo).toContainText('O que você criou nela continua em Criados.')
     // O foco começa no texto: um Enter a mais não apaga nada.
     await expect(dialogo.getByRole('button', { name: 'Apagar' })).not.toBeFocused()
