@@ -211,6 +211,12 @@ describe('CaixaPedido, o pedido longo ao Assistente (F7; RF7)', () => {
     expect(ouvido).toEqual(['', '500 de 600 caracteres', '500 de 600 caracteres', '500 de 600 caracteres', '550 de 600 caracteres', '550 de 600 caracteres', '550 de 600 caracteres', '600 de 600 caracteres', '600 de 600 caracteres'])
   })
 
+  it('a colagem grande aparece no contador com o separador de milhar', () => {
+    medirComo(conta)
+    render(<PromptInput {...props} valor={com(48_001)} />)
+    expect(contador()).toBe('48.001 de 600 caracteres')
+  })
+
   it('acima de 600 a frase aparece em `role="alert"`, o envio não sai pelo botão nem pelo Enter, e o texto fica; com 600 sai', async () => {
     medirComo(conta)
     const aoEnviar = vi.fn()

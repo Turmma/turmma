@@ -117,6 +117,8 @@ function TelaDaConversa({ conversaId, aoNascer }: { readonly conversaId: string 
   const geracaoDoCartao = useTabStore(geracaoDaFerramenta(cartaoNaMemoria?.ferramenta ?? 'atividade_objetiva', chave))
   const resumo = conversa.data?.pages[0]?.conversa
   const erroDoPedido = ciclo?.etapa === 'falhou' ? ciclo.erro : undefined
+  // A recusa por tamanho que a caixa passou a dizer ela mesma, com o texto de novo acima do limite: a da conversa sai.
+  const [recusaDitaNaCaixa, definirRecusaDitaNaCaixa] = useState<string>()
   const erroDoCartao = geracaoDoCartao?.etapa === 'falhou' ? geracaoDoCartao.erro : undefined
   // O ano que acaba com a tela aberta chega pela recusa do pedido ou do cartão, antes de a conversa ser lida de novo.
   const recusadoPeloAno = erroDoPedido === ErrorCode.CONVERSA_DE_ANO_ENCERRADO || erroDoCartao === ErrorCode.CONVERSA_DE_ANO_ENCERRADO
@@ -313,7 +315,7 @@ function TelaDaConversa({ conversaId, aoNascer }: { readonly conversaId: string 
               {itens.filter((item) => !depoisDoCartao(item)).map(desenhar)}
 
               {pendente?.pensando === true && <ThinkingIndicator agente="assistente_de_ensino" demorando={demorando} />}
-              {pendente?.erro !== undefined && <FalhaDoPedido erro={pendente.erro} funcao="conversa_e_ferramentas" aoTentarDeNovo={retryDoPedido} />}
+              {pendente?.erro !== undefined && ciclo?.chaveEnvio !== recusaDitaNaCaixa && <FalhaDoPedido erro={pendente.erro} funcao="conversa_e_ferramentas" aoTentarDeNovo={retryDoPedido} />}
               {!encerrada && ciclo?.etapa === 'falhou' && ciclo.erro === ErrorCode.SEM_MATERIAL_DA_SERIE && <AtalhoDaRubrica conversa={chave} pedido={ciclo.pedido} />}
 
               {cartao !== undefined && (
@@ -354,7 +356,7 @@ function TelaDaConversa({ conversaId, aoNascer }: { readonly conversaId: string 
               <StickyFooter rotulo="Novo pedido" semLinha>
                 {/* A barra já tem 12 px de folga; o `pb-3` leva a frase a 24 px do pé da janela. */}
                 <div ref={barra} className="flex w-full min-w-0 flex-col gap-2 pb-3">
-                  <CaixaDoAssistente turmas={turmas} turma={turma} conversa={chave} start={startNestaConversa} respondendo={emCurso(ciclo)} desligada={suspensa || cartaoOcupaATela} />
+                  <CaixaDoAssistente turmas={turmas} turma={turma} conversa={chave} start={startNestaConversa} respondendo={emCurso(ciclo)} desligada={suspensa || cartaoOcupaATela} aoDizerARecusa={definirRecusaDitaNaCaixa} />
                   <AvisoDeIA />
                 </div>
               </StickyFooter>

@@ -1,13 +1,13 @@
 # Estado da execução — chat-e-ferramentas-professor
 
 ## Agora
-- **Espero:** **modo jogo desde 15:49** (agentes fechados, contêineres parados, rotinas pausadas). Na volta (`/modo-jogo voltar` e `/seguir`): `PEDIDO de retomada` à linha 1 (6.0; 1ª rodada feita, ordem da `Mesa` aplicada, portão com e2e foi interrompido) e à linha 2 (correção `2026-12-23-recusa-por-tamanho-na-caixa`, portão rodando às 14:51, antes da 1ª rodada); linha 3 ociosa: partida da correção das três PRIORIDADE do `TODO.md` deixadas pela `nome-nfc-nfd-na-eliminacao` (escape JSON trava a eliminação, homônimo com espaço duplo, busca de titulares NFC/NFD), guardiões `privacy-guardian`, `tenancy-guardian`, `test-engineer`, `revisor-geral`.
+- **Espero:** linha 1, o `RELATÓRIO` do `Implementador` com a correção `2026-12-23-encontro-6` (CONFLITO da 6.0, `49a7063c`, em `memoria-do-professor.ts`; par reiniciado, ~20:50), e depois o encontro da 6.0 de novo; linha 2, o do `Implementador 2` com a correção `2026-12-23-escolas-achadas-na-operacao` (esteira 51456775491 VERMELHA em `67f9c2b`: `e2e/operacao-funcoes.spec.ts:324`, "Escolas achadas" sem os 5 botões, chromebook e celular; ~20:50); linha 3, o do `Implementador 3` com a correção `2026-12-23-eliminacao-escape-homonimo-e-busca` (19:46). A 15.0 parte depois do encontro da 6.0.
 - **Devo ainda (fechamento):** o `TODO.md`, item (e), ainda diz "treze fatias": passa a catorze (correção `2026-12-22-e2e-decima-quarta-fatia`). Sem proteção de branch no GitHub, nada a trocar nos checks `e2e N/13`.
 - **Devo ainda (23/12, Joaquim):** a D90 (`c528e590`) e a D91 (`e857b662`) estão na `develop`, sem push; vêm à spec no pouso. Depois do pouso da F7, abrir a X9 `specs-em-paralelo` antes da F7f (`TODO.md`).
 - **Devo ainda (validação):** o terminal `Validador` saiu (`chdir(2) failed`, o checkout antigo sumiu); recriar pelo passo 3, apontado para o andar, antes do `/validar`.
 - **Devo ainda (15.0):** porte pequeno, no limite (10 arquivos de código, 2 guardiões com veto); leva (a), (b) e o digitado no cartão da 14.0, e, desde `019fdbdd` (`Arquiteto 2`), as subtarefas 15.4 e 15.5 com as respostas do Joaquim à 10.0 ("nas próximas noites") e à 7.0 (texto mais novo fica; a frase do pedido anterior está no `cenarios.md` §3, "Caixa de pedido"); o `docs/interface.md` muda na 15.6. **Parte só depois do encontro da correção `2026-12-23-recusa-por-tamanho-na-caixa` (linha 2)**, porque muda um caso dela (dois alertas quando o texto novo também passa de 600): o quadro não sabe disso, só da 6.0. Nunca corre com a 7.0 nem com a 9.0 (mesma `Conversa.tsx`); entra antes da 9.0.
 - **Devo ainda (9.0 e 11.0):** a 9.0 está livre da parada (Joaquim, ~15:05, `cf6220bc`) e não muda; o quadro ainda a segura pela 6.0, e ela vem depois da 15.0. A 11.0 mudou (`11_task.md`, `cenarios.md` §5). **Depois do commit da 11.0, pedir ao `Arquiteto` a medida** (antes dela ele grava `legitimasBarradasIds` no `RETIDOS.json`). **Nenhuma linha abre `docs/aia/ouro-retido/`, nem por grep**: vai como observação no `PEDIDO` da 9.0 e da 11.0. Ler a esteira 51250731392 (`f9c64fe`) no próximo encontro.
-- **Base:** `spec/chat-e-ferramentas-professor` em `f18bd49e` (correção `nome-nfc-nfd-na-eliminacao` encontrada); esteira 51359489997 VERDE em `897e09a`; ler as de `0467237d` e `f18bd49e` no próximo encontro
+- **Base:** `spec/chat-e-ferramentas-professor` em `8c18cc10` (correção `recusa-por-tamanho-na-caixa` encontrada); esteira 51456775491 VERMELHA em `67f9c2b` (correção na linha 2); ler a de `8c18cc1` no próximo encontro
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -28,8 +28,16 @@
 | correção `2026-12-23-apagar-rele-a-conversa` | `3b9b00e5` | Sonnet 5.6 | 2 (todos aprovados na 2ª; sem `revisor-geral` na linha `Revisões:`, aceito pelo encontro) | linha 3; da 10.0 (`TODO.md`); teste que reproduz em `Conversa.test.tsx`; encontro em `4dd3c4f3` sem conflito |
 | 7.0 | `ee96912b` | Sonnet 5.6 | 2 (infra-guardian, test-engineer e revisor-geral reprovaram r1) | linha 2; 10 fotos (Implementador e Mesa); `Para o Joaquim:` 1 linha do `TODO.md` (parada abaixo); 4 itens `/corrigir`, que partiram em duas correções nas linhas 2 e 3; encontro em `0467237d` sem conflito |
 | correção `2026-12-23-nome-nfc-nfd-na-eliminacao` | `47654d40` | Sonnet 5.6 | 2 (test-engineer e revisor-geral, 2) | linha 3; da 7.0 (`TODO.md`); teste que reproduz em `eliminar-titular.int.test.ts`; três PRIORIDADE novas no `TODO.md` para `/corrigir`; encontro em `f18bd49e` sem conflito |
+| correção `2026-12-23-recusa-por-tamanho-na-caixa` | `aadab0c0` | Sonnet 5.6 | 2 (test-engineer reprovou r1) | linha 2; da 7.0 (`TODO.md`); `Para o Joaquim:` 2 linhas novas do `TODO.md` (parada abaixo); encontro em `8c18cc10` sem conflito |
 
 ## Esperando o Joaquim
+
+- **23/12 ~20:45 — F7 6.0 e correção `recusa-por-tamanho-na-caixa`, as linhas `Para o Joaquim:`** (`TODO.md`, "Da chat-e-ferramentas-professor, tarefa 6.0, fora dela", 1º item; e "tarefa 7.0, fora dela", os dois itens da correção com dono Joaquim)
+  - Decisão: (a) na tela projetada (Turmas), a lateral esconde os títulos das conversas? (b) o texto recusado por tamanho e não mexido volta à caixa ao sair e voltar (RF7), com a frase "Resuma o pedido" só junto do texto? (c) a frase antiga da recusa deixa de voltar na conversa depois de a professora encurtar, sair e voltar?
+  - Contexto: (a) `privacy-guardian` e `conformidade-reviewer`: título pode ter nome de aluno; o RF2 e a `techspec.md` §13 aceitam hoje o risco "O título aparece no projetor". (b) hoje se perde, contra o RF7; o Início e `/conversa` dividem a marca. (c) exige guardar a marca na memória da aba (`createTabStore`, incluída em `esquecerConversa`).
+  - Opções: (a) lateral recolhida em Turmas, com o furo no `docs/lgpd.md` §4 e aviso à professora | manter, só com o furo e o aviso. (b) e (c) corrigir | manter.
+  - Recomendo: (a) recolhida em Turmas; (b) corrigir, gravando a marca na primeira vez que ela mexe no texto; (c) corrigir, na memória da aba. O `Arquiteto` decide se vão na 15.0 (no limite, mesma `Conversa.tsx`) ou em tarefa nova pequena. Recomendação do Orquestrador, sem triagem do `Arquiteto`.
+  - Segue sem esperar: as três correções em curso e a 15.0; só o que mudar pela resposta espera.
 
 - **23/12 13:54 — F7 7.0, a linha `Para o Joaquim:`** (`TODO.md`, "Da chat-e-ferramentas-professor, tarefa 7.0, fora dela", item do `test-engineer`) — *respondida 23/12 ~13:56: Joaquim aprovou a recomendação (manter o texto mais novo, a frase da recusa diz que o pedido anterior não foi enviado); vai ao `Arquiteto 2`, dobrada na 15.0*
   - Decisão: se a professora escreveu outra coisa na caixa enquanto o pedido estava no ar, e o pedido volta recusado por tamanho (acima de 600), o texto recusado volta à caixa, ou fica o que ela escreveu depois?
@@ -80,6 +88,8 @@
   - Segue sem esperar: tudo; nenhuma tarefa da F7 depende disso.
 
 ## O que falhou
+- 23/12 ~20:45, 6.0: o encontro deu CONFLITO em `memoria-do-professor.ts` (a 7.0 e a correção da caixa mexeram no mesmo arquivo); correção `2026-12-23-encontro-6` na linha 1, depois do encontro da linha 2, para resolver uma vez só.
+- 23/12 ~20:45: esteira 51456775491 VERMELHA em `67f9c2b` (`e2e/operacao-funcoes.spec.ts:324`, chromebook e celular); a anterior, em `897e09a`, foi verde: veio da 7.0 ou da `nome-nfc-nfd-na-eliminacao`. Correção `2026-12-23-escolas-achadas-na-operacao` na linha 2.
 - 23/12 ~05:05, encontro da linha 3 (5.0, `f9a90314`): CONFLITO com a 4.0 em `apps/web/src/areas/professor/assistente/Conversa.tsx` e `.../api/assistente-e-entregas.test.ts`. Correção `encontro-5` na linha (frontend-reviewer, privacy-guardian, conformidade-reviewer). Também: a 5.0 deixou no `TODO.md`, dono Orquestrador, a correção de processo dos e2e que caem quando o Docker troca a rede da máquina.
 - 23/12 ~02:45, encontro da linha 1 (4.0, `b61de964`): CONFLITO em `docs/lgpd.md` com a spec. Correção `encontro-4` na própria linha (guardião: `privacy-guardian`).
 - 23/12 ~01:50, esteira VERMELHA em `927eea1` (51228544336), integração 1/3: `tools/guardas/gitleaks.int.test.ts` › o histórico do próprio repositório passa, estourou 60 s (o histórico cresce). Correção `2026-12-23-gitleaks-historico-acima-do-prazo` na linha 2, antes de qualquer partida.
