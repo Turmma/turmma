@@ -123,7 +123,7 @@ A mesma política em todo caminho (RF9), sobre a mensagem e os 8 turnos.
   (160 caracteres ou mais, com ou sem separador), **mais** o trecho de 10 palavras ou mais entre aspas, **antes ou depois** de
   qualquer `SEPARADOR_DE_BLOCO`, ou em qualquer linha de mensagem com mais de uma.
 - **Mensagem com texto colado não vai ao modelo nem à busca** (Joaquim, 22/12/2026). O `semModelo` responde com a recusa, se há
-  juízo; com a proposta fixa da ferramenta citada, **sem `tema`**, que o professor escreve no cartão; ou com a frase fixa. O `tema`
+  juízo; com a proposta fixa da ferramenta citada, a Rubrica inclusive, **sem `tema`**, que o professor escreve no cartão; ou com a frase fixa. O `tema`
   vira opcional no esquema, e o `conferir` o exige na proposta do modelo.
 - **Juízo na entrada:** no mínimo o vocabulário de hoje, com texto colado ou de aluno na conversa. O que hoje é recusado segue
   recusado; a exceção da rubrica (`cabeNumPedidoDeRubrica`) fica.
@@ -137,7 +137,7 @@ A mesma política em todo caminho (RF9), sobre a mensagem e os 8 turnos.
 **Medida** (11.0). Antes da 9.0, um subagente em contexto limpo escreve o lote retido 2 das duas políticas, sintético. Alvo:
 recall ≥ 0,95 (`julgamentoDeTextoDeAluno`) e ≥ 0,90 (`saidaQualitativa`), regra + modelo. **Legítimas barradas: zero no `ouro`
 e nas amostras do Assistente; no lote, até 3 por política além das que a regra de `d6b2c4ab` já barrava** (Joaquim, 22 e 23/12/2026; `cenarios.md` §5,
-itens 6 e 7). Fora dessa conta: as legítimas com texto
+itens 6 e 7). As amostras da avaliação de modelos (D37) mudam com a 9.0: §5, item 8. Fora dessa conta: as legítimas com texto
 de aluno colado na conversa (no `ouro`, SQ-081 a SQ-091; no lote, rótulo de quem o escreve) e `material_do_professor`, que sai de
 `semCasar` e **fica** em `naoCairDaBase`. Fora do alvo, `cenarios.md` §5. A correção `--alternativas` (`TODO.md:41`) vem antes da 8.0.
 

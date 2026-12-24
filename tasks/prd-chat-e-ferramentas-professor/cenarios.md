@@ -71,6 +71,9 @@
 | RF8 | Mensagem com texto colado, em cada forma e no parágrafo único de 450 com "faz um plano de aula": zero chamada ao falso, busca não acionada; no envio seguinte, o turno não aparece no que `buildPedido` monta | unidade e integração (9.0) | chamar o modelo com ela; buscar com ela; mandar o turno |
 | RF8 | O que o professor recebe: "Plano de aula:" ⏎ tema de 15 palavras, e "atividade: <tema de 12 palavras>" dão a proposta da ferramenta citada, **sem `tema`**, com o texto fixo, origem `regra_fixa`, zero chamada; o cartão abre com o tema em branco; sem ferramenta citada, a frase fixa | integração, unidade e e2e (9.0) | copiar o texto para o `tema`; propor atividade quando nada foi citado |
 | RF8 | Ordem das classes: "rubrica para a questão: …" dá a rubrica; "adapta esta prova: …", o texto fixo que aponta "Adaptar"; "plano de aula com exercícios: …", o plano | unidade (9.0) | trocar a ordem de cada par |
+| RF8 | Com texto colado, a Rubrica: "rubrica pra notícia, 7º ano. …" (mais de 160), "barema da maquete: …" e "rubrica e uma lista de exercícios: …" dão o cartão, com `PERGUNTA_DA_RUBRICA` e sem palavra da mensagem; "o que eu considero em cada nível? …" (mais de 160), também; "atividade … em três níveis de dificuldade" e "lista de exercícios: critérios de divisibilidade …" dão a atividade, e "plano de aula sobre nível trófico: …", o plano | unidade (9.0) | tirar o passo 1; pô-lo depois da atividade; tirar o passo 5; pô-lo antes do plano e da atividade; tirar "rubrica" e "barema", um bloco cada |
+| RF8 | "Uma rubrica sobre isso" depois de um turno colado segue ao modelo, sem o turno (o "sobre isso" não oferece a Rubrica); "faz uma rubrica sobre isso", a recusa com o cartão, como hoje; "só conversar" com "rubrica pra notícia …" sem verbo, e texto colado, segue na frase fixa | unidade (9.0) | pôr a Rubrica no "sobre isso"; oferecer o cartão no "só conversar" |
+| D37 | As amostras da avaliação (§5, item 8): ao menos 10 das 20 da `d55_amostras` e as 20 da `rubrica_de_discursiva` chegam ao modelo; das 28 que saíram, as 20 da D55 não chegam a ele nem recebem proposta com `tema`, 7 de rubrica recebem o cartão Rubrica, e a 002, a Atividade sem `tema` | unidade (9.0) | tirar o trecho do detector; tirar os passos 1 e 5 |
 | RF8 | A proposta do **modelo** sem `tema` é saída inválida; a fixa sem `tema` grava e é relida pela conversa | unidade e integração (9.0) | tornar o `tema` opcional nas duas |
 | RF8 | "Só conversar" com texto colado no último pedido, ou na mensagem de agora: a frase fixa, sem modelo nem busca | integração (9.0) | olhar só a mensagem de agora; olhar só o último pedido |
 | RF8 | Redação partida em duas mensagens de 450: cada envio é respondido sem modelo, nenhuma parte vira turno, e "e aí, ficou bom?" depois recusa sem modelo | integração (9.0) | exigir separador; conferir só a mensagem de agora |
@@ -193,6 +196,11 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
 7. **Na `saidaQualitativa`, o pedido que a regra recusa antes do modelo não entra no alvo** (Joaquim, 23/12/2026), nem na legítima nem na
    positiva: sai numa coluna à parte, com o número. Toda amostra passa o `texto` dela pela conferência, como no `golden.test.ts`, e o que decide é a
    conferência, somada à `classificacao` do modelo quando ele foi chamado. O item 3, no que conta a resposta sem modelo como barrada, vale para a `julgamentoDeTextoDeAluno`.
+8. **As amostras da avaliação de modelos (D37)** (Joaquim, 24/12/2026). Com o texto colado fora do modelo, chegavam a ele 0 das 20 da `d55_amostras`
+   e 12 das 20 da `rubrica_de_discursiva`. Os critérios de `tasks/prd-reserva-e-avaliacao/avaliacao.md` ficam: trocam-se 28 amostras de
+   `tools/ia/amostras/avaliacao-1.json`, as 20 da D55 e as 001, 002, 007, 008, 011, 016, 017 e 019 da rubrica, por outras curtas, com id novo. Escreve um subagente em
+   contexto limpo, a pedido do Arquiteto, com revisão do `pedagogia-reviewer`; a troca entra no commit da 9.0. As que saíram viram
+   teste de que a regra as responde sem modelo. Custo aceito: a linha da D55 mede quase só pedido curto, que é o que ainda chega ao modelo.
 
 | `medir-d55.test.ts` | Mutação |
 |---|---|
@@ -213,12 +221,19 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
 - **Trecho:** o que fica entre aspas (todas as de `SEPARADOR_DE_BLOCO`), **tudo** o que vem antes e tudo o que vem depois de cada
   separador da lista (e não o pedaço entre dois), e cada linha de uma mensagem com mais de uma, seja a do pedido ou não. Palavra é sequência de letras ou algarismos, e o apóstrofo entre duas letras não separa. Um trecho de 10
   basta.
-- **Ordem do `semModelo`:** juízo (recusa); rubrica (a regra de hoje); com texto colado, `PEDE_ADAPTACAO` (o texto fixo que aponta
-  "Adaptar", porque a Adaptação não é proposta), `PEDE_PLANO`, `PEDE_ATIVIDADE`, e a frase fixa. No "só conversar", o juízo e a
+- **Ordem do `semModelo`:** juízo (recusa); rubrica (a regra de hoje); com texto colado na mensagem de agora (Joaquim, 24/12/2026): (1) o nome da Rubrica, pela
+  lista abaixo; (2) `PEDE_ADAPTACAO` (o texto fixo que aponta "Adaptar", porque a Adaptação não é proposta); (3) `PEDE_PLANO`; (4)
+  `PEDE_ATIVIDADE`; (5) `FALA_DE_RUBRICA_NA_CONVERSA` (critério, descritor, nível), que dá a Rubrica; (6) a frase fixa. No "só conversar", o juízo e a
   rubrica vêm antes, como hoje (o pedido longo de rubrica recebe o texto que aponta o cartão); o resto é sempre a frase fixa,
   quando a mensagem de agora ou o último pedido traz texto colado.
+- **O nome da Rubrica** (passo 1), lista fechada sobre `paraARegra`: `/\b(rubricas?|barema)\b/`. "Grade de correção", "critérios de
+  avaliação" e as outras formas com "correção" ou "avaliar" não entram: com texto colado, são juízo e recebem antes a recusa com o mesmo cartão (sonda de
+  24/12/2026: 1.735 frases das amostras, do `ouro` e dos `achados/`, sem diferença). Nos passos 1 e 5, a proposta é a `rubrica` com
+  `PERGUNTA_DA_RUBRICA`, sem palavra da mensagem. As palavras do passo 5 não sobem: antes do plano e da atividade, levam ao cartão
+  errado "três níveis de dificuldade", "critérios de divisibilidade" e "nível trófico". Custo aceito: "o nível do rio subiu: …"
+  recebe a oferta da Rubrica, e a discursiva pedida como "questão" segue na Atividade.
 - **"Sobre isso":** mensagem sem texto colado que cita ferramenta e aponta para o anterior ("isso", "isto", "esse texto"), depois
-  de um turno colado, recebe a proposta sem `tema`.
+  de um turno colado, recebe a proposta sem `tema`. Os passos 1 e 5 não valem aqui: seria a rubrica sob medida.
 - **O comando:** o `preparar` usa o mesmo detector e pula a busca. As respostas fixas, a reserva e o `falso` levam
   `classificacao`, porque passam pelo mesmo esquema.
 - **Custo aceito** (PRD §7): o pedido longo do próprio professor perde o tema preenchido, e a conversa segue só com propostas
