@@ -9,7 +9,7 @@ import {
   runInContext,
   ExpurgoDaEscolaRepository,
   haHomonimoDoTitular,
-  padraoDoNome,
+  trocaDoNome,
   JobRequestRejectedError,
   resolverJanela,
   RetencaoDaEscolaRepository,
@@ -19,6 +19,7 @@ import {
   type DatabaseTransaction,
 } from '@educa/core'
 import { AUTOR_DA_ROTINA, TIPO_ELIMINAR_TITULAR } from '@educa/shared'
+import { sql } from 'drizzle-orm'
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest'
 import { lerAmbienteDeTeste, valorObrigatorio } from '../../../tools/ci/compose.ts'
@@ -255,7 +256,9 @@ describe('titular.eliminar', () => {
 
   describe('a expressão do nome', () => {
     async function trocarNoJsonb(nome: string, documento: unknown): Promise<unknown> {
-      const { rows } = await bancada.pool.query<{ r: unknown }>(`select regexp_replace($1::jsonb::text, $2, $3, 'g')::jsonb as r`, [JSON.stringify(documento), padraoDoNome(nome, 'jsonb'), REMOVIDO])
+      // A mesma peça que o `update` da troca usa, sobre um documento solto.
+      const { trocado } = trocaDoNome(sql`${JSON.stringify(documento)}::jsonb`, nome, 'jsonb')
+      const { rows } = await bancada.banco.execute<{ r: unknown }>(sql`select ${trocado} as r`)
       return rows[0]?.r
     }
 
@@ -278,6 +281,28 @@ describe('titular.eliminar', () => {
     it('o nome logo depois de uma quebra de linha do JSON (`\\n`) é trocado, e o nome dentro de outra palavra não', async () => {
       const trocado = await trocarNoJsonb('Ana Souza', { texto: 'Linha.\nAna Souza foi bem.\tAna Souza', outra: 'Mariana Souza e Ana Souzaldo' })
       expect(trocado).toEqual({ texto: `Linha.\n${REMOVIDO} foi bem.\t${REMOVIDO}`, outra: 'Mariana Souza e Ana Souzaldo' })
+    })
+
+    it.each([
+      { nome: 'Nelson Silva', texto: 'Alunos:\nElson Silva' },
+      { nome: 'Nelson Silva', texto: 'pasta\\\nElson Silva' },
+      { nome: 'Taline Rocha', texto: 'Alunos:\tAline Rocha' },
+      { nome: 'Ñato Lima', texto: 'Alunos:\n\u0303ato Lima' },
+      { nome: 'Rita Lopes', texto: 'Alunos:\rita Lopes' },
+      { nome: 'Bruno Dias', texto: 'Alunos:\bruno Dias' },
+      { nome: 'Fabio Reis', texto: 'Alunos:\fabio Reis' },
+    ])('a letra do escape do JSON não é lida como a primeira letra de $nome: o texto de outro fica e o documento continua JSON válido', async ({ nome, texto }) => {
+      expect(await trocarNoJsonb(nome, { texto })).toEqual({ texto })
+    })
+
+    it('o nome que começa pela letra de um escape é trocado quando é ele mesmo: solto, antes e depois de quebra de linha, de barra escrita no texto e das duas', async () => {
+      const trocado = await trocarNoJsonb('Nelson Silva', { a: 'Nelson Silva', b: 'Alunos:\nNelson Silva', c: 'pasta\\Nelson Silva', d: 'pasta\\\nNelson Silva', e: 'pasta\\nelson silva', f: 'Nelson Silva\nElson Silva' })
+      expect(trocado).toEqual({ a: REMOVIDO, b: `Alunos:\n${REMOVIDO}`, c: `pasta\\${REMOVIDO}`, d: `pasta\\\n${REMOVIDO}`, e: `pasta\\${REMOVIDO}`, f: `${REMOVIDO}\nElson Silva` })
+    })
+
+    it('a barra seguida de `n` escrita no texto não é quebra de linha: o nome grudado nela é parte de outra palavra', async () => {
+      const texto = 'pasta\\nAna Souza'
+      expect(await trocarNoJsonb('Ana Souza', { texto })).toEqual({ texto })
     })
   })
 
@@ -689,6 +714,55 @@ describe('titular.eliminar', () => {
         expect(JSON.parse(await texto('execucao_agente', 'entrada', execucaoId))).toMatchObject({ parametros: { tema: `Reforço para ${doOutro}` } })
         expect(await pedido(pedidoId)).toMatchObject({ estado: 'concluido', nomeTrocado: false, homonimo: true })
       }
+    })
+
+    it('o nome que começa pela letra de um escape não trava a eliminação: o texto do outro fica, o do titular sai e o pedido conclui', async () => {
+      const c = await cenario('Nelson Silva')
+      const escrito = 'Alunos:\nElson Silva\nNelson Silva'
+      const execucaoId = await execucaoDoProfessor(c, { tarefa: 'gerar_plano_de_aula', parametros: { tema: escrito } })
+      const entregaId = await entregaRejeitada(c, escrito)
+      // Aqui o nome só aparece logo depois da quebra de linha: a condição do `update` precisa ler o documento como a troca.
+      const artefatoId = await artefatoDe(c, 'Plano sintético', { tipo: 'plano_de_aula', titulo: 'Alunos:\nNelson Silva' })
+      const pedidoId = await agendar(c, c.alunoId)
+      await rodar(c.escolaId, { pedidoId })
+      const semNome = `Alunos:\nElson Silva\n${REMOVIDO}`
+      expect(JSON.parse(await texto('execucao_agente', 'entrada', execucaoId))).toMatchObject({ parametros: { tema: semNome } })
+      expect(await texto('entrega', 'justificativa', entregaId)).toBe(semNome)
+      expect(JSON.parse(await texto('artefato', 'conteudo', artefatoId))).toMatchObject({ titulo: `Alunos:\n${REMOVIDO}` })
+      expect(await pedido(pedidoId)).toMatchObject({ estado: 'concluido', nomeTrocado: true })
+    })
+
+    // Os espaços que o cadastro aceita e a troca lê como um só: repetido, e os sem quebra, que o `[[:space:]]` do Postgres não inclui.
+    it.each([
+      { caso: 'repetido no titular', doTitular: 'Ana  Souza', doOutro: 'Ana Souza' },
+      { caso: 'repetido depois da segunda palavra', doTitular: 'Ana Maria  Souza', doOutro: 'Ana Maria Souza' },
+      { caso: 'repetido no outro', doTitular: 'Ana Souza', doOutro: 'Ana   Souza' },
+      { caso: 'sem quebra no titular', doTitular: 'Ana\u00a0Souza', doOutro: 'Ana Souza' },
+      { caso: 'sem quebra no outro', doTitular: 'Ana Souza', doOutro: 'Ana\u00a0Souza' },
+    ])('o homônimo é visto com o espaço $caso, aluno ativo ou nome livre na lista: sem troca', async ({ doTitular, doOutro }) => {
+      const c = await cenario(doTitular)
+      await um("insert into usuario (escola_id, papel, nome) values ($1, 'aluno', $2) returning id", [c.escolaId, doOutro])
+      const d = await cenario(doTitular)
+      await um("insert into lista_nome (escola_id, ano_letivo_id, turma_id, nome, matricula, estado) values ($1, $2, $3, $4, 'm-livre-espaco', 'livre') returning id", [d.escolaId, d.anoId, d.turmaId, doOutro])
+
+      for (const escola of [c, d]) {
+        const execucaoId = await execucaoDoProfessor(escola, { tarefa: 'gerar_plano_de_aula', parametros: { tema: `Reforço para ${doOutro}` } })
+        const pedidoId = await agendar(escola, escola.alunoId)
+        await rodar(escola.escolaId, { pedidoId })
+        expect(JSON.parse(await texto('execucao_agente', 'entrada', execucaoId))).toMatchObject({ parametros: { tema: `Reforço para ${doOutro}` } })
+        expect(await pedido(pedidoId)).toMatchObject({ estado: 'concluido', nomeTrocado: false, homonimo: true })
+      }
+    })
+
+    it.each(['Ana\u00a0Souza', 'Ana Souza'])('o espaço sem quebra não esconde o nome: o cadastrado como %j sai escrito com qualquer um deles', async (cadastrado) => {
+      const c = await cenario(cadastrado)
+      const escritos = ['Ana Souza', 'Ana\u00a0Souza', 'Ana\u2007Souza', 'Ana\u202fSouza', 'Ana\ufeffSouza'].join(' | ')
+      const semNome = new Array<string>(5).fill(REMOVIDO).join(' | ')
+      const execucaoId = await execucaoDoProfessor(c, { tarefa: 'gerar_plano_de_aula', parametros: { tema: escritos } })
+      const entregaId = await entregaRejeitada(c, escritos)
+      await rodar(c.escolaId, { pedidoId: await agendar(c, c.alunoId) })
+      expect(JSON.parse(await texto('execucao_agente', 'entrada', execucaoId))).toMatchObject({ parametros: { tema: semNome } })
+      expect(await texto('entrega', 'justificativa', entregaId)).toBe(semNome)
     })
 
     it('o professor com o mesmo nome e o nome que outra pessoa reivindicou e ainda espera aprovação não são homônimo: a troca acontece', async () => {

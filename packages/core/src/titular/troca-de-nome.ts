@@ -4,6 +4,7 @@ import { AuditoriaRecorder } from '../auditoria/auditoria-recorder.js'
 import type { AutoriaDoCicloDeVida } from '../ciclo-de-vida/ciclo-de-vida.service.js'
 import { requireEscolaId } from '../context/context-escola.js'
 import type { Database } from '../db/database.js'
+import { ESPACO_DO_NOME } from './nome-comparavel.js'
 
 /** O que entra no lugar do nome: o mesmo texto nas oito colunas, para quem lê saber que havia um nome ali. */
 export const NOME_REMOVIDO = '[nome removido]'
@@ -14,8 +15,11 @@ export const FAIXA_DA_TROCA_DE_NOME = 1000
 /**
  * O teto de texto de cada faixa, além do de linhas: o custo do regex cresce com os bytes, e o worker roda com `statement_timeout` de
  * 2 s (regra 80, item 3). Só com as duas caixas, antes do NFD, 1.000 linhas de 12 KB levaram 580 ms e 1.000 de 50 KB passaram de 2 s.
- * Com o padrão de hoje (NFC e NFD), um `update` em `jsonb` de cerca de 4 MB levou de 0,5 s (o nome uma vez por linha) a 1,56 s (90
- * vezes por linha), numa máquina sob carga. A faixa sempre leva ao menos uma linha.
+ * Com o padrão de hoje (NFC e NFD, um lookbehind só, os escapes do JSON marcados), o custo de um `update` em `jsonb` de cerca de
+ * 4 MB cresce com o tamanho do nome e com as vezes que ele aparece por linha (o Postgres refaz o lookbehind do começo do texto a
+ * cada uma). Numa máquina sob carga: 0,05 s (o nome que não aparece), 0,7 s (12 letras, 90 vezes), 1,7 s (55 letras, 68 vezes) e
+ * 3,7 a 4,1 s (cerca de 200 letras, 12 a 19 vezes), que **passa dos 2 s** e falha o job em toda tentativa. É improvável em texto
+ * real, e está no `TODO.md` ("Medir a faixa da troca de nome na VPS"). A faixa sempre leva ao menos uma linha.
  */
 export const ORCAMENTO_DA_FAIXA_EM_BYTES = 4 * 1024 * 1024
 
@@ -86,30 +90,46 @@ const AUDITADAS: ReadonlySet<string> = new Set(TABELAS_AUDITADAS_NA_TROCA_DE_NOM
 
 /** O que é parte de uma palavra: letra, número, `_` e o acento à parte do NFD (U+0300 a U+036F), que o `[[:alnum:]]` não inclui. */
 const DA_PALAVRA = '[[:alnum:]_\u0300-\u036f]'
-/** Fronteira de palavra antes do nome. No JSON, também depois de um escape (`\n`, `\t`): a `n` do `\n` não é letra da palavra. */
-const ANTES_DO_NOME_EM_TEXTO = `(?<!${DA_PALAVRA})`
-const ANTES_DO_NOME_EM_JSON = `(?:(?<!${DA_PALAVRA})|(?<=\\\\[nrtbf]))`
+/** Fronteira de palavra antes e depois do nome. */
+const ANTES_DO_NOME = `(?<!${DA_PALAVRA})`
 const DEPOIS_DO_NOME_EM_TEXTO = `(?!${DA_PALAVRA})`
 /** Em JSON, o nome que é o fim de uma **chave** (`"tipo":`) não é trocado: a chave faz parte do formato, e o check do tipo a exige. */
 const DEPOIS_DO_NOME_EM_JSON = `(?!${DA_PALAVRA})(?!"[[:space:]]*:)`
 
 /**
+ * Cada escape do `::text` do `jsonb` e o caractere de controle que fica no lugar dele enquanto o nome é procurado: o texto do
+ * JSON não tem controle cru, e nenhum deles é letra nem espaço. Sem isso, a letra do escape é lida como a primeira letra do nome
+ * ("Nelson" casa o `\n` seguido de "elson"): a troca quebra o documento, e a eliminação falha em toda tentativa. A barra escrita
+ * no texto (`\\`) vem primeiro: só a barra que sobra depois dela abre escape.
+ */
+const ESCAPES_DO_JSON = [
+  ['\\\\', '\u0001'],
+  ['\\n', '\u0002'],
+  ['\\t', '\u0003'],
+  ['\\r', '\u0004'],
+  ['\\b', '\u0005'],
+  ['\\f', '\u0006'],
+] as const
+const MARCA_DO_ESCAPE: ReadonlyMap<string, string> = new Map(ESCAPES_DO_JSON)
+
+/**
  * A expressão regular do nome para o Postgres (`regexp_replace` e `~`, sem a flag `i`): **sem caixa** montada letra a
  * letra, e não pela flag, para não depender da configuração de caractere do banco; com **fronteira de palavra**
- * (`Ana Souza` dentro de `Mariana Souza` não casa); espaços do nome casam qualquer espaço, seguido ou não de outro; e **nas
- * duas formas do acento**, qualquer que seja a do cadastro e a do texto, sem reescrever o resto dele: a letra sem acento vira
- * uma classe (`[aA]`), e a com acento, uma alternação (`(?:é|É|…)`) das duas caixas com o acento na letra (NFC) e à parte
- * (NFD). A letra com dois acentos, que o português não tem, só casa inteira (NFC) ou toda separada (NFD). No `jsonb` o nome é
- * escapado **para JSON antes de virar regex** (`"`, `\`, controle), porque é o `::text` do
- * `jsonb` que se procura, e o apóstrofo e o acento saem como estão. Todo metacaractere de regex do nome é escapado.
+ * (`Ana Souza` dentro de `Mariana Souza` não casa); espaços do nome casam qualquer espaço, inclusive o que não quebra linha,
+ * seguido ou não de outro; e **nas duas formas do acento**, qualquer que seja a do cadastro e a do texto, sem reescrever o resto
+ * dele: a letra sem acento vira uma classe (`[aA]`), e a com acento, uma alternação (`(?:é|É|…)`) das duas caixas com o acento na
+ * letra (NFC) e à parte (NFD). A letra com dois acentos, que o português não tem, só casa inteira (NFC) ou toda separada (NFD).
+ * No `jsonb` o nome é escapado **para JSON antes de virar regex** (`"`, `\`), porque é o `::text` do `jsonb` que se procura, já
+ * com as marcas de `ESCAPES_DO_JSON`, e o apóstrofo e o acento saem como estão. Todo metacaractere de regex do nome é escapado.
  */
-export function padraoDoNome(nome: string, tipo: 'jsonb' | 'text'): string {
+function padraoDoNome(nome: string, tipo: 'jsonb' | 'text'): string {
   const composto = nome.trim().normalize('NFC')
-  const alvo = (tipo === 'jsonb' ? JSON.stringify(composto).slice(1, -1) : composto).replace(/\s+/gu, ' ')
+  const emJson = (): string => JSON.stringify(composto).slice(1, -1).replace(/\\[\\ntrbf]/g, (escape) => MARCA_DO_ESCAPE.get(escape) ?? escape)
+  const alvo = (tipo === 'jsonb' ? emJson() : composto).replace(/\s+/gu, ' ')
   let corpo = ''
   for (const letra of alvo) {
     if (letra === ' ') {
-      corpo += '[[:space:]]+'
+      corpo += `${ESPACO_DO_NOME}+`
       continue
     }
     const caixas = [letra, letra.toLowerCase(), letra.toUpperCase()].filter((caixa) => [...caixa].length === 1)
@@ -119,7 +139,16 @@ export function padraoDoNome(nome: string, tipo: 'jsonb' | 'text'): string {
     else if (formas.length > 1) corpo += `[${formas.join('')}]`
     else corpo += ESPECIAIS_DO_REGEX.has(letra) ? `\\${letra}` : letra
   }
-  return tipo === 'jsonb' ? `${ANTES_DO_NOME_EM_JSON}${corpo}${DEPOIS_DO_NOME_EM_JSON}` : `${ANTES_DO_NOME_EM_TEXTO}${corpo}${DEPOIS_DO_NOME_EM_TEXTO}`
+  return `${ANTES_DO_NOME}${corpo}${tipo === 'jsonb' ? DEPOIS_DO_NOME_EM_JSON : DEPOIS_DO_NOME_EM_TEXTO}`
+}
+
+/** A condição que acha o nome no campo e o valor do campo já sem ele, para o `where` e o `set` da mesma instrução. */
+export function trocaDoNome(campo: SQL, nome: string, tipo: 'jsonb' | 'text'): { readonly casa: SQL; readonly trocado: SQL } {
+  const padrao = padraoDoNome(nome, tipo)
+  const lido = tipo === 'jsonb' ? ESCAPES_DO_JSON.reduce((texto, [escape, marca]) => sql`replace(${texto}, ${escape}, ${marca})`, sql`${campo}::text`) : campo
+  const semNome = sql`regexp_replace(${lido}, ${padrao}, ${NOME_REMOVIDO}, 'g')`
+  const trocado = tipo === 'jsonb' ? sql`${ESCAPES_DO_JSON.reduce((texto, [escape, marca]) => sql`replace(${texto}, ${marca}, ${escape})`, semNome)}::jsonb` : semNome
+  return { casa: sql`${lido} ~ ${padrao}`, trocado }
 }
 
 /** Os `id`s da faixa que cabem no orçamento de bytes, em ordem: ao menos o primeiro, e nenhum que faça a soma passar dele. */
@@ -164,7 +193,6 @@ export class TrocaDeNome {
     // Uma entrada de auditoria por linha, mesmo quando duas colunas dela mudam (`consumo_ia.entrada` e `.saida`, `artefato.titulo` e `.conteudo`).
     const auditadas = new Set<string>()
     for (const coluna of COLUNAS_DA_TROCA_DE_NOME) {
-      const padrao = padraoDoNome(nome, coluna.tipo)
       let depoisDe: string | undefined
       for (;;) {
         if (janelaAberta()) return { concluida: false, linhas }
@@ -172,7 +200,7 @@ export class TrocaDeNome {
           const examinadas = await tx.execute<{ id: string; bytes: number }>(this.#examinar(coluna, escolaId, depoisDe, faixa))
           if (examinadas.rows.length === 0) return { ultimo: undefined, fim: true, alteradas: 0 }
           const ids = idsDentroDoOrcamento(examinadas.rows)
-          const alteradas = await tx.execute<{ id: string }>(this.#trocar(coluna, escolaId, ids, padrao))
+          const alteradas = await tx.execute<{ id: string }>(this.#trocar(coluna, escolaId, ids, nome))
           if (AUDITADAS.has(coluna.tabela)) {
             const tabela = coluna.tabela as (typeof TABELAS_AUDITADAS_NA_TROCA_DE_NOME)[number]
             const novas = alteradas.rows.map(({ id }) => id).filter((id) => !auditadas.has(`${tabela}/${id}`))
@@ -206,22 +234,15 @@ export class TrocaDeNome {
   }
 
   /** A troca nas linhas da faixa que casam com o nome, devolvendo as que mudaram. */
-  #trocar(coluna: ColunaDaTroca, escolaId: string, ids: readonly string[], padrao: string): SQL {
+  #trocar(coluna: ColunaDaTroca, escolaId: string, ids: readonly string[], nome: string): SQL {
     const tabela = sql.identifier(coluna.tabela)
     const campo = sql.identifier(coluna.coluna)
     const lista = `{${ids.join(',')}}`
-    if (coluna.tipo === 'jsonb') {
-      return sql`
-        update ${tabela} set ${campo} = regexp_replace(${campo}::text, ${padrao}, ${NOME_REMOVIDO}, 'g')::jsonb
-        where escola_id = ${escolaId} and id = any(${lista}::uuid[]) and ${campo}::text ~ ${padrao}
-        returning id
-      `
-    }
+    const { casa, trocado } = trocaDoNome(sql`${campo}`, nome, coluna.tipo)
     const limite = coluna.limite
-    const trocado = sql`regexp_replace(${campo}, ${padrao}, ${NOME_REMOVIDO}, 'g')`
     return sql`
       update ${tabela} set ${campo} = ${limite === undefined ? trocado : sql`left(${trocado}, ${limite})`}
-      where escola_id = ${escolaId} and id = any(${lista}::uuid[]) and ${campo} ~ ${padrao}
+      where escola_id = ${escolaId} and id = any(${lista}::uuid[]) and ${casa}
       returning id
     `
   }

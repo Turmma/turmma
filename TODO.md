@@ -6507,24 +6507,48 @@ Recomendações dos revisores da 7.0 (`tasks/prd-chat-e-ferramentas-professor/7_
       (dono: tarefa 9.0)
 - [x] (`privacy-guardian`, 2ª, 23/12/2026) **A troca de nome da eliminação não casa NFC com NFD** (`troca-de-nome.ts`, `padraoDoNome`): nome cadastrado com o
       acento à parte não é achado na conversa. É direito do titular e anterior à 7.0; pede um caso para cada forma. (dono: Implementador, em `/corrigir`) Feito na correção `2026-12-23-nome-nfc-nfd-na-eliminacao`.
-- [ ] (`Implementador`, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **PRIORIDADE (`privacy-guardian`, `revisor-geral` e `conformidade-reviewer`, 1ª): a busca de titulares da coordenação não casa NFC com NFD**
+- [x] (`Implementador`, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **PRIORIDADE (`privacy-guardian`, `revisor-geral` e `conformidade-reviewer`, 1ª): a busca de titulares da coordenação não casa NFC com NFD**
       (`apps/api/src/privacidade/titulares.repository.ts`, `nomeComparavel` e o termo de `find`): quem está cadastrado com o acento à parte não
-      é achado pelo nome digitado, e sem ser achado o pedido dele não é registrado. Fora da correção da eliminação. (dono: Implementador, em `/corrigir`)
-- [ ] (`privacy-guardian`, 1ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **PRIORIDADE: um nome comum pode travar a eliminação** (`troca-de-nome.ts`,
+      é achado pelo nome digitado, e sem ser achado o pedido dele não é registrado. Fora da correção da eliminação. (dono: Implementador, em `/corrigir`) Feito na correção `2026-12-23-eliminacao-escape-homonimo-e-busca`.
+- [x] (`privacy-guardian`, 1ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **PRIORIDADE: um nome comum pode travar a eliminação** (`troca-de-nome.ts`,
       `ANTES_DO_NOME_EM_JSON`): a letra do escape JSON é lida como a primeira letra do nome. Titular "Nelson Silva" e texto `Alunos:\nElson Silva`
       viram `\[nome removido]`, o `::jsonb` falha com `22P02` e o job falha em toda tentativa. Vale para "Taline"/"Aline" depois de tabulação e para
       "Ñato Lima" (quebra de linha, til solto, "ato Lima"). A fronteira não pode aceitar começo logo depois da barra que abre escape, preservando a
-      barra literal (`\\`), com teste Nelson/Elson. (dono: Implementador, em `/corrigir` próprio)
-- [ ] (`revisor-geral`, 1ª e 2ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **O `cenarios.md` do F3 (RF15, troca de nome) não tem três casos que o
+      barra literal (`\\`), com teste Nelson/Elson. (dono: Implementador, em `/corrigir` próprio) Feito na correção `2026-12-23-eliminacao-escape-homonimo-e-busca`.
+- [x] (`revisor-geral`, 1ª e 2ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **O `cenarios.md` do F3 (RF15, troca de nome) não tem três casos que o
       código já cobre**: cadastro e texto em formas diferentes (NFC e NFD); nome que só difere pelo acento, em NFD; homônimo entre as duas formas.
-      (dono: Implementador, em `/corrigir`)
-- [ ] (`conformidade-reviewer`, `revisor-geral`, `privacy-guardian` e `test-engineer`, 1ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **PRIORIDADE (`revisor-geral`, 2ª): o homônimo
+      (dono: Implementador, em `/corrigir`) Feito na correção `2026-12-23-eliminacao-escape-homonimo-e-busca`.
+- [x] (`conformidade-reviewer`, `revisor-geral`, `privacy-guardian` e `test-engineer`, 1ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **PRIORIDADE (`revisor-geral`, 2ª): o homônimo
       não vê espaço interno repetido** (`homonimo.ts`, as duas comparações): "Ana  Souza" e "Ana Souza" não são homônimos, a troca casa os dois e
       apagaria o nome do outro. `correcaoDeNomeSchema` e `nomeDigitadoSchema` aceitam o espaço duplo. A eliminação apaga o nome do outro sem erro visível. Corrigir junto com
-      o escape JSON, a linha "um nome comum pode travar a eliminação", acima. Pede teste. (dono: Implementador, em `/corrigir`)
+      o escape JSON, a linha "um nome comum pode travar a eliminação", acima. Pede teste. (dono: Implementador, em `/corrigir`) Feito na correção `2026-12-23-eliminacao-escape-homonimo-e-busca`.
 - [ ] (`privacy-guardian`, 1ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **A letra com dois acentos escrita pela metade deixou de casar**:
       "Nguyễn" como `ê` + til, no cadastro e no texto, casava antes e agora não, e o pedido conclui com `nomeTrocado = true`. Casar as formas
       intermediárias, ou ao menos a grafia original do cadastro. (dono: Implementador, em `/corrigir`)
 - [ ] (`infra-guardian`, 1ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **Medir a faixa da troca de nome na VPS**: aqui o pior caso dentro do
       orçamento levou 1,56 s, sob o `statement_timeout` de 2 s. Se a VPS for mais lenta, baixar `ORCAMENTO_DA_FAIXA_EM_BYTES`: a faixa que passa de
       2 s falha o job, e a repetição tende a falhar no mesmo ponto. (dono: Implementador, em `/corrigir`)
+      **Depois da correção `2026-12-23-eliminacao-escape-homonimo-e-busca`** (`infra-guardian`, 1ª; 1.000 linhas, cerca de 4 MB, máquina sob carga), o custo cresce também com o
+      tamanho do nome: 55 letras 1, 30 e 68 vezes por linha, 0,19, 0,84 e 1,74 s; cerca de 200 letras 19 vezes, 3,66 s; 199 letras com muitos
+      acentos 12 vezes, 4,11 s. Os dois últimos estouram o `statement_timeout` e falhariam o job em toda tentativa (antes: 3,97 s nos dois).
+      A saída é baixar o orçamento, ou cortar a faixa pela metade quando der timeout. Quem medir reescreve o comentário de
+      `ORCAMENTO_DA_FAIXA_EM_BYTES`, que tem medida demais: bastam a regra e a referência a esta linha (`revisor-geral`, 2ª).
+- [ ] (`Implementador`, `conformidade-reviewer`, `privacy-guardian` e `infra-guardian`, 23/12/2026, correção `eliminacao-escape-homonimo-e-busca`)
+      **PRIORIDADE: o nome partido por uma quebra de linha dentro de um documento não é trocado** (`troca-de-nome.ts`, `trocaDoNome`): no `jsonb` a
+      quebra é um escape, que os espaços do nome não casam; no texto solto casam. O nome do titular fica na conversa ou no artefato, **e o pedido
+      conclui com `nomeTrocado = true`**: a coordenação lê que o nome foi trocado nos textos livres (`textos-do-pedido.ts`), e é a resposta que a
+      escola repassa à família. Saída sugerida: no `jsonb`, os espaços do nome aceitarem também as marcas `\u0002`, `\u0003`, `\u0004` e `\u0006`.
+      **Junto, os controles que o `jsonb` escreve como `\u00XX`** não viram marca, e o último dígito conta como letra: o nome logo depois de uma
+      tabulação vertical (`\u000b`, comum em texto colado do Word), ou partido por ela, não é trocado. Os dois já eram assim antes. (dono:
+      Implementador, em `/corrigir`)
+- [ ] (`revisor-geral` e `test-engineer`, 1ª, 23/12/2026, correção `eliminacao-escape-homonimo-e-busca`) **Nome cadastrado com tabulação (ou outro
+      controle) no meio não sai do `jsonb`** (`troca-de-nome.ts`, `padraoDoNome`): juntar os `\s+` do nome antes do `JSON.stringify`, ou recusar controle
+      no `correcaoDeNomeSchema`. Já era assim antes, e muda o que a troca casa. (dono: Implementador, em `/corrigir`)
+- [ ] (`privacy-guardian`, 1ª, 23/12/2026, correção `eliminacao-escape-homonimo-e-busca`) **A barra e a letra `n` (`t`, `r`, `b`, `f`) escritas
+      literalmente antes do nome deixaram de casar no `jsonb`**: antes o nome saía trocado, e agora o pedido conclui com `nomeTrocado = true` com o nome no
+      texto. Sugestão: aceitar o começo do nome depois de `\u0001` (a barra escrita) seguida dessas letras. Muda o que o caso "a barra seguida de `n`
+      escrita no texto não é quebra de linha" afirma hoje. O `cenarios.md` (RF15) e a etapa 2 da eliminação na `techspec.md` do F3 ainda não registram o
+      caso (`revisor-geral`, 2ª). (dono: Implementador, em `/corrigir`)
+- [ ] (`revisor-geral`, 1ª, 23/12/2026, correção `eliminacao-escape-homonimo-e-busca`) **A tela da busca não passa o termo para NFC antes de contar as
+      três letras** (`textos-dos-pedidos.ts`, `termoDaBusca`): "Jé" com o acento à parte é enviado e volta como `ENTRADA_INVALIDA`. (dono:
+      Implementador, em `/corrigir`)

@@ -846,6 +846,33 @@ describe('pedido do titular (F3, tarefa 11.0): busca, prévia, registro, lista, 
       const lote = await buscar(a.coordenacao, PREFIXO)
       expect(((lote.corpo as { titulares: unknown[] }).titulares ?? []).length).toBe(20)
     })
+
+    // O mesmo nome na tela, com pontos de código diferentes: o acento na letra ou à parte, e os espaços que o cadastro aceita.
+    const DO_NOME = "Conceição d'Ávila"
+    it.each([
+      { caso: 'cadastro com o acento à parte', cadastrado: DO_NOME.normalize('NFD'), procurado: DO_NOME.normalize('NFC') },
+      { caso: 'termo com o acento à parte', cadastrado: DO_NOME.normalize('NFC'), procurado: DO_NOME.normalize('NFD') },
+      { caso: 'espaço repetido no cadastro', cadastrado: "Conceição   d'Ávila", procurado: DO_NOME },
+      { caso: 'espaço repetido no termo', cadastrado: DO_NOME, procurado: "Conceição   d'Ávila" },
+      { caso: 'espaço sem quebra no cadastro', cadastrado: "Conceição\u00a0d'Ávila", procurado: DO_NOME },
+      { caso: 'espaço sem quebra no termo', cadastrado: DO_NOME, procurado: "Conceição\u00a0d'Ávila" },
+      { caso: 'espaço repetido depois da segunda palavra', cadastrado: `${DO_NOME}   Souza`, procurado: `${DO_NOME} Souza` },
+    ])('a busca acha o titular com $caso', async ({ cadastrado, procurado }) => {
+      const a = await escolaComPessoas()
+      const aluno = a.alunos[0]
+      if (aluno === undefined) throw new Error('pessoa de teste não criada')
+      await bancada.pool.query('update usuario set nome = $1 where id = $2', [cadastrado, aluno.id])
+
+      const achados = await buscar(a.coordenacao, procurado)
+      expect(achados.status).toBe(200)
+      expect((achados.corpo as { titulares: Array<{ id: string; nome: string }> }).titulares.map(({ id, nome: achado }) => ({ id, nome: achado }))).toEqual([{ id: aluno.id, nome: cadastrado }])
+    })
+
+    it('as três letras do termo são contadas com o acento na letra: duas letras com o acento à parte não viram busca', async () => {
+      const a = await escolaComPessoas()
+      expect(resposta(await buscar(a.coordenacao, 'Jé'.normalize('NFD')))).toEqual(resposta(ENTRADA_INVALIDA))
+      expect(await auditoriasDa(a.escolaId, 'titular.buscado')).toEqual([])
+    })
   })
 
   describe('o banco recusa o que o comando deixaria passar (check, gatilho e chave única)', () => {

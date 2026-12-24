@@ -105,9 +105,10 @@ export type Compartilhamento = z.infer<typeof compartilhamentoSchema>
 /**
  * `POST /v1/privacidade/titulares/busca`: o termo, de três letras a um nome inteiro. É aparado antes de conferir: o
  * termo de espaços não vale como busca (que viraria a lista da escola inteira), e o acima de 200 não é nome de
- * pessoa. O termo nunca vai a log nem à auditoria.
+ * pessoa. O acento vai para a letra (NFC) antes da conta: duas letras com o acento à parte não somam três. O termo nunca vai a
+ * log nem à auditoria.
  */
-export const buscaDeTitularesSchema = z.strictObject({ termo: z.string().trim().min(MINIMO_DE_LETRAS_DO_TERMO).max(MAXIMO_DO_NOME_DO_TITULAR) })
+export const buscaDeTitularesSchema = z.strictObject({ termo: z.string().trim().normalize('NFC').min(MINIMO_DE_LETRAS_DO_TERMO).max(MAXIMO_DO_NOME_DO_TITULAR) })
 export type BuscaDeTitulares = z.infer<typeof buscaDeTitularesSchema>
 
 /**
