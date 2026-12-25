@@ -187,7 +187,9 @@ ao cartão, com a linha.
 novo a tira. Se o texto novo também passa de 600, as duas frases ficam à vista, a da caixa e a da conversa. **Saindo da conversa
 e voltando**, o recusado em que ela não mexeu volta à caixa, com a frase de sempre, quantas vezes for; depois de ela mudar o
 texto ou usá-lo num cartão, não voltam nem ele nem a frase, e em `/professor/conversa` a recusa já mexida não conta como pedido:
-quem volta vai ao Início, sem "Voltar ao pedido". Com a tela aberta, nada disso some na primeira tecla.
+quem volta vai ao Início, sem "Voltar ao pedido". Com a conversa aberta, nada disso some na primeira tecla. No Início, o
+"Voltar ao pedido" sai já na primeira tecla no recusado, porque a conversa não teria o que mostrar; com um cartão aberto lá, ele
+fica.
 
 Quando a geração termina, a conversa é lida de novo e ganha **a linha do que foi criado**, assinada pelo Assistente:
 "Criado em Criados: <título>", a ferramenta, o aviso "Feito pela IA: revise antes de usar com a turma." (o mesmo em todo
@@ -2798,8 +2800,9 @@ Adaptação abre sem ler a caixa (D35). O pedido escrito e enviado vai ao Assist
 antes. **Web** (D68), o anexo (P07) e a linha do dia (F2, F8) continuam fora. **O que espera a
 professora não está no Início: está no sino.** O menu **Ferramenta** fica na caixa da conversa.
 Com um pedido ainda sem conversa, ou com o cartão aberto em `/professor/conversa`, o Início mostra o
-link **"Voltar ao pedido"**; sem nenhum dos dois, link nenhum. Um pedido novo do Início não espera o
-anterior: cada um abre a sua conversa.
+link **"Voltar ao pedido"**; sem nenhum dos dois, link nenhum. Com o pedido recusado por tamanho de
+volta à caixa e nenhum cartão aberto, o link sai na primeira tecla nele, e a caixa não muda de lugar
+(1.1). Um pedido novo do Início não espera o anterior: cada um abre a sua conversa.
 
 **A conversa, o selo de IA e os cartões** (era 11.3; X3).
 
