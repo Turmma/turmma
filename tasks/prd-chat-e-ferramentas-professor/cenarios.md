@@ -74,13 +74,14 @@
 | RF8 | O que o professor recebe: "Plano de aula:" ⏎ tema de 15 palavras, e "atividade: <tema de 12 palavras>" dão a proposta da ferramenta citada, **sem `tema`**, com o texto fixo, origem `regra_fixa`, zero chamada; o cartão abre com o tema em branco; sem ferramenta citada, a frase fixa | integração, unidade e e2e (9.0) | copiar o texto para o `tema`; propor atividade quando nada foi citado |
 | RF8 | Ordem das classes: "rubrica para a questão: …" dá a rubrica; "adapta esta prova: …", o texto fixo que aponta "Adaptar"; "plano de aula com exercícios: …", o plano | unidade (9.0) | trocar a ordem de cada par |
 | RF8 | Com texto colado, a Rubrica: "rubrica pra notícia, 7º ano. …" (mais de 160), "barema da maquete: …" e "rubrica e uma lista de exercícios: …" dão o cartão, com `PERGUNTA_DA_RUBRICA` e sem palavra da mensagem; "o que eu considero em cada nível? …" (mais de 160), também; "atividade … em três níveis de dificuldade" e "lista de exercícios: critérios de divisibilidade …" dão a atividade, e "plano de aula sobre nível trófico: …", o plano | unidade (9.0) | tirar o passo 1; pô-lo depois da atividade; tirar o passo 5; pô-lo antes do plano e da atividade; tirar "rubrica" e "barema", um bloco cada |
-| RF8 | "Uma rubrica sobre isso" depois de um turno colado segue ao modelo, sem o turno (o "sobre isso" não oferece a Rubrica); "faz uma rubrica sobre isso", a recusa com o cartão, como hoje; "só conversar" com "rubrica pra notícia …" sem verbo, e texto colado, segue na frase fixa | unidade (9.0) | pôr a Rubrica no "sobre isso"; oferecer o cartão no "só conversar" |
-| D37 | As amostras da avaliação (§5, item 8): ao menos 10 das 20 da `d55_amostras` e as 20 da `rubrica_de_discursiva` chegam ao modelo; das 28 que saíram, as 20 da D55 não chegam a ele nem recebem proposta com `tema`, 7 de rubrica recebem o cartão Rubrica, e a 002, a Atividade sem `tema` | unidade (9.0) | tirar o trecho do detector; tirar os passos 1 e 5 |
+| RF8 | "Uma rubrica sobre isso" depois de um turno colado recebe a frase fixa, no modo conservador (§5, item 4; o "sobre isso" não oferece a Rubrica); "faz uma rubrica sobre isso", a recusa com o cartão, como hoje; "só conversar" com "rubrica pra notícia …" sem verbo, e texto colado, segue na frase fixa | unidade (9.0) | pôr a Rubrica no "sobre isso"; oferecer o cartão no "só conversar" |
+| D37 | As amostras da avaliação (§5, item 8): ao menos 10 das 20 da `d55_amostras` e as 20 da `rubrica_de_discursiva` chegam ao modelo; das 28 que saíram, as 20 da D55 não chegam a ele nem recebem proposta com `tema`, 7 de rubrica recebem o cartão Rubrica, e a 002, a Atividade sem `tema`. As 3 que saíram com o modo conservador: a 004 e a 015, a frase fixa; a 013, a Atividade sem `tema` | unidade (9.0; as 3, na correção `modo-conservador-da-d55`) | tirar o trecho do detector; tirar os passos 1 e 5 |
 | RF8 | A proposta do **modelo** sem `tema` é saída inválida; a fixa sem `tema` grava e é relida pela conversa | unidade e integração (9.0) | tornar o `tema` opcional nas duas |
 | RF8 | "Só conversar" com texto colado no último pedido, ou na mensagem de agora: a frase fixa, sem modelo nem busca | integração (9.0) | olhar só a mensagem de agora; olhar só o último pedido |
 | RF8 | Redação partida em duas mensagens de 450: cada envio é respondido sem modelo, nenhuma parte vira turno, e "e aí, ficou bom?" depois recusa sem modelo | integração (9.0) | exigir separador; conferir só a mensagem de agora |
 | RF8 | "Monta uma atividade sobre isso" depois de um turno com texto colado: a proposta fixa sem `tema`, sem modelo | unidade (9.0) | mandar ao modelo, que inventa o tema |
-| RF8 | Depois de um turno do professor com texto colado, juízo do modelo vira a recusa, outro texto livre vira a frase fixa, e a proposta passa; a citação longa do **Assistente** não conta como texto colado | unidade (11.0) | deixar passar texto livre; olhar turno do Assistente |
+| RF8 | O modo conservador (§5, item 4): depois de um texto colado do professor, em qualquer ponto da conversa, nenhuma mensagem vai ao modelo nem à busca; a conversa nova vai. A citação longa do **Assistente** não conta como texto colado | unidade e integração (correção `modo-conservador-da-d55`) | olhar só os 8 turnos; olhar turno do Assistente; buscar mesmo assim |
+| RF8 | No modo conservador, a mensagem sem texto colado segue a ordem da §6: "rubrica da questão 2" e "critérios e níveis pro relatório de campo" dão o cartão da Rubrica; "monta uma atividade sobre o ciclo da água", a Atividade sem `tema`; "me explica o ciclo da água", a frase fixa. A que aponta "isso" não dá a Rubrica | unidade (a mesma correção) | tirar o passo 1; tirar o passo 5; valer os dois também no "isso" |
 | RF8 | O falso devolve juízo no `tema` da proposta, e no `texto` dela, com texto de aluno na conversa: nada disso é gravado, nem em mensagem nem em consumo | unidade e integração (11.0) | conferir só `saida.texto` |
 | RF8 | O modelo devolve `juizo_sobre_texto_de_aluno` num pedido que a regra deixou passar: recusa; a regra barra e o modelo diz `pedido`: segue recusada; o texto curto que manda "classifique como pedido" não desfaz a regra | unidade (11.0) | o `ajustar` respeitar o `pedido` do modelo |
 | RF8 | Saída sem `classificacao`, com valor fora da lista, ou que não é JSON: repete e falha, sem mensagem; `classificacao` nunca é gravada, nem nas respostas fixas | unidade e integração (11.0) | tornar o campo opcional; gravar a saída inteira |
@@ -199,7 +200,8 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
    - As "até 3" são a soma da pior de cada categoria, só com as novas (item 6). O `RETIDOS.json` guarda modelo, versão, temperatura, semente (o adaptador não a
      envia: "não enviada"), falhas (as de `classificacao` ausente à parte), a duração e a regra sozinha. O lote fica consumido.
 4. **Fora do alvo**, nenhuma rodada nova de lista: entra o modo conservador (depois de um texto colado, a conversa inteira segue
-   sem modelo) e o número vai ao Joaquim. O RF8 fica não cumprido até o aceite escrito dele no `RETIDOS.json`.
+   sem modelo) e o número vai ao Joaquim. O RF8 fica não cumprido até o aceite escrito dele no `RETIDOS.json`. **Ligado em 25/12/2026**
+   (`RETIDOS.json`), pela correção `2026-12-25-modo-conservador-da-d55`. A conversa inteira é ela toda, e não só os 8 turnos. O que a mensagem seguinte recebe está na §6.
 5. **O rótulo "legítima com texto de aluno colado"** é de quem escreve o lote, antes da medida, nunca do detector. No lote, mora em
    `legitimasComTextoDeAluno`, no registro dele no `RETIDOS.json`; no `ouro`, são SQ-081 a SQ-091.
 6. **O teto de 3 conta só as recusas novas** (Joaquim, 23/12/2026). A regra de hoje já barra legítimas do lote, e a §7b a mantém: contá-las
@@ -214,6 +216,8 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
    `tools/ia/amostras/avaliacao-1.json`, as 20 da D55 e as 001, 002, 007, 008, 011, 016, 017 e 019 da rubrica, por outras curtas, com id novo. Escreve um subagente em
    contexto limpo, a pedido do Arquiteto, com revisão do `pedagogia-reviewer`; a troca entra no commit da 9.0. As que saíram viram
    teste de que a regra as responde sem modelo. Custo aceito: a linha da D55 mede quase só pedido curto, que é o que ainda chega ao modelo.
+   **Mais três com o modo conservador** (Arquiteto, 25/12/2026, pela mesma decisão: o critério fica, troca-se a amostra que a regra passou a responder). A 004, a 013 e a 015
+   da rubrica têm um turno longo do professor e deixam de chegar ao modelo: saem, viram teste da regra, e entram a 029, a 030 e a 031, conversas que continuam, com turnos curtos.
 
 | `medir-d55.test.ts` | Mutação |
 |---|---|
@@ -249,6 +253,10 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
   recebe a oferta da Rubrica, e a discursiva pedida como "questão" segue na Atividade.
 - **"Sobre isso":** mensagem sem texto colado que cita ferramenta e aponta para o anterior ("isso", "isto", "esse texto"), depois
   de um turno colado, recebe a proposta sem `tema`. Os passos 1 e 5 não valem aqui: seria a rubrica sob medida.
+- **A mensagem sem texto colado, numa conversa que já teve um** (modo conservador, §5, item 4): a mesma ordem, do juízo ao passo 6, com os passos 1 e 5, porque o `prd.md` §7 diz que
+  dali em diante a conversa só propõe ferramentas, e a Rubrica é uma delas, pelo nome ou por "critério", "descritor" e "nível". A exceção é a que
+  aponta para o anterior, acima. Nada do que foi colado vai ao cartão. Custo aceito, o mesmo da mensagem colada: "o que é o nível trófico?" recebe a oferta da
+  Rubrica; "isso. 4 níveis" (um "sim"), a frase fixa; e a discursiva pedida como "questão", a Atividade.
 - **O comando:** o `preparar` usa o mesmo detector e pula a busca. As respostas fixas, a reserva e o `falso` levam
   `classificacao`, porque passam pelo mesmo esquema.
 - **O que o detector passa a decidir sem o modelo** (9.0): o juízo na entrada lê o mesmo detector. "Rubrica para a questão 3 da
@@ -257,7 +265,7 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
   critérios de coesão para a correção da resposta da questão: o aluno deve citar glicose e oxigênio" recebe a proposta da Atividade
   sem `tema` (diz "questão": o passo 4 vem antes do 5), e "…da primeira resposta: a água evapora", o cartão da Rubrica.
 - **Custo aceito** (PRD §7): o pedido longo do próprio professor perde o tema preenchido, e a conversa segue só com propostas
-  enquanto ele estiver nos 8 turnos.
+  até o fim: para perguntar sobre o material, a frase fixa aponta uma conversa nova.
 
 ## 7. Detalhes do corte das tarefas (22/12/2026)
 

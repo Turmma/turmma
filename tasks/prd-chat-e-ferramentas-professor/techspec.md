@@ -128,8 +128,9 @@ A mesma política em todo caminho (RF9), sobre a mensagem e os 8 turnos.
 - **Juízo na entrada:** no mínimo o vocabulário de hoje, com texto colado ou de aluno na conversa. O juízo lê o detector novo: o que
   ele passa a chamar de colado e pede correção ("grade de correção da questão aberta — …") recebe a recusa (`cenarios.md` §6). O que hoje é recusado segue
   recusado; a exceção da rubrica (`cabeNumPedidoDeRubrica`) fica.
-- **Turnos:** o que traz texto colado não vai (como hoje). Com ele na conversa, só passa a proposta: juízo vira a recusa, outro
-  texto livre vira a frase fixa. A conferência cobre `texto` **e `proposta.parametros.tema`**.
+- **Turnos:** o que traz texto colado não vai (como hoje). **Modo conservador** (ligado em 25/12/2026, com a medida fora do alvo; `cenarios.md` §5, item 4, e §6): com ele em
+  qualquer ponto da conversa, nenhuma mensagem vai ao modelo nem à busca, e a regra responde. Antes dele, só passava a proposta do modelo: juízo virava a recusa, outro
+  texto livre, a frase fixa. A conferência cobre `texto` **e `proposta.parametros.tema`**.
   O turno colado arma a conferência mesmo curto demais para contar como texto de aluno (11.0).
 - **O modelo soma, nunca desfaz** (11.0): `classificacao: 'pedido' | 'juizo_sobre_texto_de_aluno'`, primeiro campo da saída; no juízo, o
   `ajustar` troca pela recusa. Ausente, é saída inválida: repete e falha, sem texto. O `concluir` a retira antes de gravar.
