@@ -2435,3 +2435,6 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2026-12-25 13:14:19 | `infra-guardian` | 2ª | APROVADO | `2026-12-25-juizo-pela-conversa-inteira` | nenhuma nova |
 | 2026-12-25 13:15:07 | `conformidade-reviewer` | 2ª | APROVADO | `2026-12-25-juizo-pela-conversa-inteira` | nenhuma nova |
 | 2026-12-25 13:15:41 | `privacy-guardian` | 2ª | APROVADO | `2026-12-25-juizo-pela-conversa-inteira` | nenhuma nova. As duas da 1ª rodada tiveram destino: |
+| 2026-12-25 12:39:52 | `revisor-geral` | 1ª | APROVADO | `2026-12-25-escola-ativa-na-turma-indisponivel` | e2e/acesso-da-turma.spec.ts:38 |
+| 2026-12-25 12:39:56 | `test-engineer` | 1ª | APROVADO | `2026-12-25-escola-ativa-na-turma-indisponivel` | `e2e/acesso-da-turma.spec.ts:564`: a condição é `hasTouch`, mas o que decide na tela é a largura (768 px), como diz o comentário das linhas 525-526. Hoje dá no… |
+| 2026-12-25 12:40:15 | `frontend-reviewer` | 1ª | APROVADO | `2026-12-25-escola-ativa-na-turma-indisponivel` | Na barra de topo a 360 px o nome da escola sai como "Colég..." quando há avisos no sino (foto `.processo/vitrine/professora--professor-turmas-00000000-0000-7000… |
