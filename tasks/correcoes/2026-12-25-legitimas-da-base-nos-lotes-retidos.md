@@ -30,8 +30,8 @@ Etapa prevista na spec, e não defeito: os ids são gravados depois da 11.0 e an
 ## Correção
 - `docs/aia/ouro-retido/RETIDOS.json`: `base.legitimasBarradasIds` nos dois registros, com todas as legítimas que a base barrava, na conta e fora dela
   (a ferramenta separa as de fora por `legitimasComTextoDeAluno` e pela categoria com piso).
-- O mesmo arquivo, nota na `saidaQualitativa` sobre RQ-113 e RQ-186: ficam fora da lista, para ela seguir igual à base, e o `cenarios.md` §5, item 7, já
-  as tira da conta. Se voltarem a ela, o total de pedidos recusados antes do modelo, que a ferramenta imprime, cai abaixo das 17 legítimas da base.
+- O mesmo arquivo, nota na `saidaQualitativa`: os ids RQ-113 e RQ-186 ficam fora da lista, para ela seguir igual à base, e o `cenarios.md` §5, item 7, já
+  os tira da conta. Se voltarem a ela, o total de pedidos recusados antes do modelo, que a ferramenta imprime, cai abaixo das 17 legítimas da base.
 
 ## Mutações
 Sem mutação: nenhuma linha de código mudou.
