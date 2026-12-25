@@ -136,13 +136,13 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
   - [x] 16.3 `docs/lgpd.md` §4
   - [x] 16.4 Testes: a chegada e a saída de Turmas, a escolha guardada, as larguras e os papéis, a introdução
 
-- [ ] **17.0 — O pedido recusado por tamanho volta com a frase, ou não volta nenhum dos dois**
-  - [ ] 17.1 A marca da recusa passa a ser "ela já mexeu": o texto e a frase voltam juntos, ou não voltam
-  - [ ] 17.2 `/conversa` e "Voltar ao pedido" com a recusa já mexida
-  - [ ] 17.3 A linha "Abrir a conversa do pedido" só sai pelo que acontece em `/conversa`
-  - [ ] 17.4 A frase nova do pedido anterior recusado
-  - [ ] 17.5 O comentário de `descricaoDeSoConversar`
-  - [ ] 17.6 Testes: sair e voltar com e sem mexer, a primeira tecla, o Início, o recomeço; a linha, a frase e o pedido com o cartão preso
+- [x] **17.0 — O pedido recusado por tamanho volta com a frase, ou não volta nenhum dos dois**
+  - [x] 17.1 A marca da recusa passa a ser "ela já mexeu": o texto e a frase voltam juntos, ou não voltam
+  - [x] 17.2 `/conversa` e "Voltar ao pedido" com a recusa já mexida
+  - [x] 17.3 A linha "Abrir a conversa do pedido" só sai pelo que acontece em `/conversa`
+  - [x] 17.4 A frase nova do pedido anterior recusado
+  - [x] 17.5 O comentário de `descricaoDeSoConversar`
+  - [x] 17.6 Testes: sair e voltar com e sem mexer, a primeira tecla, o Início, o recomeço; a linha, a frase e o pedido com o cartão preso
 
 - [ ] **18.0 — Em Turmas, com a lateral recolhida, o topo diz a escola ativa**
   - [ ] 18.1 O nome da escola ativa na fileira do sino, em Turmas, com o trilho

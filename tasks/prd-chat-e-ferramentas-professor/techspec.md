@@ -191,7 +191,7 @@ Estados, textos e foco em `cenarios.md` §3.
   tem o dado, sem leitura nova, e a âncora do sino não é remontada ao abrir e recolher a lateral (o sino perderia a lista aberta)
 - **A recusa por tamanho ao sair e voltar** (17.0): a marca de `memoria-do-professor.ts` deixa de dizer "já voltou" e passa a dizer "ela já mexeu", gravada na primeira vez
   que ela muda o recusado ou o usa num cartão. Uma marca só decide o texto, a frase, o motivo de `/conversa` existir e o "Voltar ao pedido"; segue em
-  `createTabStore` e em `esquecerConversa`
+  `createTabStore` e em `esquecerConversa`. Usar num cartão é o texto ir como `tema`: a Adaptação e a Rubrica não o recebem e não marcam. A conversa lê a marca quando entra na tela (ao montar, e de novo quando a conversa nasce sem remontar), e não ao vivo; o Início a lê ao vivo, e o "Voltar ao pedido" sai na primeira tecla no recusado
 - **Textos desmentidos** (5.0): `paths.ts:15,248`, `Home.tsx:100` (o link só aparece com pedido ou cartão em `/conversa`, como "Voltar ao pedido"), `routes.tsx:43`, `docs/interface.md:109-112`; a 6.0 põe a
   lista em `docs/interface.md` 1 e 11.1
 

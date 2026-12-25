@@ -10,7 +10,7 @@ import { PROFESSOR_ROUTES } from '../../../paths'
 import { TEXTO_DA_SUSPENSAO } from '../comum/avisos'
 import { CaixaDoAssistente } from '../assistente/CaixaDoAssistente'
 import Home from './Home'
-import { cartaoDaConversa, cicloDaConversa, CONTEXTO_ESCOLHIDO, CONVERSA_NOVA, FOCAR_A_CAIXA } from '../assistente/memoria-do-professor'
+import { cartaoDaConversa, cicloDaConversa, CONTEXTO_ESCOLHIDO, CONVERSA_NOVA, FOCAR_A_CAIXA, recusadoJaMexido } from '../assistente/memoria-do-professor'
 import type { TurmaDaProfessora } from '../comum/turmas-da-professora'
 
 /**
@@ -306,6 +306,8 @@ describe('os atalhos de ferramenta', () => {
     const pedido = { texto: 'o que é mol?', turmaId: TURMA_A.id, disciplinaId: QUIMICA.id }
     const casos = [
       { rotulo: 'pedido recusado antes do 202', preparar: () => cicloDaConversa(CONVERSA_NOVA).guardar({ etapa: 'falhou', pedido, chaveEnvio: 'chave-1', erro: 'IA_INDISPONIVEL' }), tem: true },
+      { rotulo: 'recusa por tamanho em que ela já mexeu', preparar: () => { cicloDaConversa(CONVERSA_NOVA).guardar({ etapa: 'falhou', pedido, chaveEnvio: 'chave-3', erro: 'MENSAGEM_LONGA_DEMAIS' }); recusadoJaMexido(CONVERSA_NOVA).guardar('chave-3') }, tem: false },
+      { rotulo: 'recusa por tamanho depois da de outro envio, mexida', preparar: () => { cicloDaConversa(CONVERSA_NOVA).guardar({ etapa: 'falhou', pedido, chaveEnvio: 'chave-4', erro: 'MENSAGEM_LONGA_DEMAIS' }); recusadoJaMexido(CONVERSA_NOVA).guardar('chave-3') }, tem: true },
       { rotulo: 'cartão aberto', preparar: () => cartaoDaConversa(CONVERSA_NOVA).guardar({ ferramenta: 'rubrica', iniciais: {} }), tem: true },
       { rotulo: 'pedido de uma conversa nascida', preparar: () => cicloDaConversa(id(971)).guardar({ etapa: 'falhou', pedido, chaveEnvio: 'chave-2', erro: 'IA_INDISPONIVEL' }), tem: false },
     ]
@@ -321,6 +323,7 @@ describe('os atalhos de ferramenta', () => {
       cicloDaConversa(CONVERSA_NOVA).guardar(undefined)
       cartaoDaConversa(CONVERSA_NOVA).guardar(undefined)
       cicloDaConversa(id(971)).guardar(undefined)
+      recusadoJaMexido(CONVERSA_NOVA).guardar(undefined)
     }
   })
 

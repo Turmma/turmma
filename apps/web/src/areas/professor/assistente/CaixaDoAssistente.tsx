@@ -7,8 +7,9 @@ import { Menu, type MenuItem } from '../../../components/ui/overlays/Menu'
 import { Select } from '../../../components/ui/fields/Select'
 import { AtalhosDeFerramenta } from './AtalhosDeFerramenta'
 import { CATALOGO_DE_FERRAMENTAS, isFerramenta, ferramentaDoCatalogo, iniciaisDoPedido } from '../ferramentas/ferramentas'
-import { openCartaoNaConversa, cartaoDaConversa, cicloDaConversa, recusadoJaDevolvido, CONTEXTO_ESCOLHIDO, type PedidoDaConversa } from './memoria-do-professor'
+import { openCartaoNaConversa, cartaoDaConversa, cicloDaConversa, recusadoJaMexido, CONTEXTO_ESCOLHIDO, type PedidoDaConversa } from './memoria-do-professor'
 import { useTabStore } from '../../../api/tab-store'
+import type { CicloDeExecucao } from '../../../api/ciclo-de-execucao'
 import type { TurmaDaProfessora } from '../comum/turmas-da-professora'
 
 /** O pedido sem ferramenta escolhida: o Assistente lê o pedido e pergunta antes de abrir uma (D18). */
@@ -62,6 +63,62 @@ function useAvisoDaRecusa(chaveEnvio: string | undefined, avisar: ((chaveEnvio: 
   }, [chaveEnvio, avisar])
 }
 
+interface RecusaTratada {
+  readonly chaveEnvio: string
+  readonly voltou: boolean
+  readonly ficouOutro: boolean
+}
+
+/** O pedido do ciclo, se o que houve com ele foi a recusa por tamanho. */
+function recusaPorTamanho(ciclo: CicloDeExecucao<PedidoDaConversa> | undefined) {
+  return ciclo?.etapa === 'falhou' && ciclo.erro === ErrorCode.MENSAGEM_LONGA_DEMAIS ? ciclo : undefined
+}
+
+/** O texto recusado volta à caixa vazia, se ela ainda não mexeu nele; com outro já escrito, fica o mais novo. */
+function tratamentoDaRecusa(chaveEnvio: string, texto: string, mexida: string | undefined): RecusaTratada {
+  const ficouOutro = texto !== ''
+  return { chaveEnvio, ficouOutro, voltou: !ficouOutro && mexida !== chaveEnvio }
+}
+
+interface RecusaNaCaixa {
+  readonly conversa: string
+  readonly texto: string
+  readonly definirTexto: (texto: string) => void
+  readonly aoDizerARecusa: PropsDaCaixa['aoDizerARecusa'] | undefined
+  readonly aoManterOutroTexto: PropsDaCaixa['aoManterOutroTexto'] | undefined
+}
+
+/** A recusa que a caixa passou a dizer ela mesma, com o texto de novo acima do limite. */
+function useAvisoDaRecusaDitaAqui(texto: string, chaveEnvio: string | undefined, avisar: ((chaveEnvio: string) => void) | undefined): void {
+  useAvisoDaRecusa(contagemDoPedido(texto, TAMANHO_MAXIMO_DO_PEDIDO).acima ? chaveEnvio : undefined, avisar)
+}
+
+/**
+ * O que a caixa faz com o pedido que a API recusou por tamanho (RF7). Ele não foi gravado: o texto volta à caixa, se ela
+ * não escreveu outro, e volta a cada caixa montada enquanto ela não mexer nele. A falha continua na memória da aba, com a
+ * marca de "mexeu" ao lado. Devolve o que grava essa marca, chamado quando ela muda o texto ou o usa num cartão.
+ */
+function useRecusaPorTamanho({ conversa, texto, definirTexto, aoDizerARecusa, aoManterOutroTexto }: RecusaNaCaixa): () => void {
+  // Ajuste de estado durante o desenho: a caixa já nasce com ele em quem chega depois da recusa.
+  const recusa = recusaPorTamanho(useTabStore(cicloDaConversa(conversa)))
+  const [recusaTratada, definirRecusaTratada] = useState<RecusaTratada>()
+  if (recusa !== undefined && recusa.chaveEnvio !== recusaTratada?.chaveEnvio) {
+    const tratamento = tratamentoDaRecusa(recusa.chaveEnvio, texto, recusadoJaMexido(conversa).read())
+    definirRecusaTratada(tratamento)
+    if (tratamento.voltou) definirTexto(recusa.pedido.texto)
+  }
+  const devolvido = recusaTratada?.voltou === true ? recusaTratada.chaveEnvio : undefined
+
+  const doAnterior = recusaTratada?.ficouOutro === true ? recusaTratada.chaveEnvio : undefined
+  useAvisoDaRecusa(doAnterior, aoManterOutroTexto)
+  useAvisoDaRecusaDitaAqui(texto, recusa?.chaveEnvio, aoDizerARecusa)
+
+  // Só o recusado que voltou a esta caixa: mexer no texto mais novo, que ficou no lugar dele, não é mexer no recusado.
+  return () => {
+    if (devolvido !== undefined) recusadoJaMexido(conversa).guardar(devolvido)
+  }
+}
+
 /**
  * A caixa de pedido do Assistente de ensino, a mesma na Home e no pé da conversa (`docs/interface.md` 11.2 e 11.3). À
  * esquerda o que muda o pedido (a **Ferramenta**), à direita o contexto (a **turma e a disciplina**). Enviar:
@@ -83,32 +140,13 @@ export function CaixaDoAssistente({ turmas, turma, conversa, start: iniciar, res
   const [ferramenta, definirFerramenta] = useState<Ferramenta | typeof SEM_FERRAMENTA>(SEM_FERRAMENTA)
   const escolhida = ferramenta === SEM_FERRAMENTA ? undefined : ferramentaDoCatalogo(ferramenta)
 
-  // O pedido que a API recusou por tamanho não foi gravado: o texto volta à caixa, se ela não escreveu outro (RF7). Uma
-  // vez só: a falha continua na memória da aba, e a marca ao lado dela diz à caixa montada de novo que ele já voltou.
-  // Ajuste de estado durante o desenho: a caixa já nasce com ele em quem chega depois da recusa. A marca, que é da
-  // memória da aba, é gravada num efeito.
-  const ciclo = useTabStore(cicloDaConversa(conversa))
-  const recusa = ciclo?.etapa === 'falhou' && ciclo.erro === ErrorCode.MENSAGEM_LONGA_DEMAIS ? ciclo : undefined
-  const [recusaTratada, definirRecusaTratada] = useState<{ readonly chaveEnvio: string; readonly voltou: boolean; readonly ficouOutro: boolean }>()
-  if (recusa !== undefined && recusa.chaveEnvio !== recusaTratada?.chaveEnvio) {
-    const ficouOutro = texto !== ''
-    const voltou = !ficouOutro && recusadoJaDevolvido(conversa).read() !== recusa.chaveEnvio
-    definirRecusaTratada({ chaveEnvio: recusa.chaveEnvio, voltou, ficouOutro })
-    if (voltou) definirTexto(recusa.pedido.texto)
-  }
-  const devolvido = recusaTratada?.voltou === true ? recusaTratada.chaveEnvio : undefined
-  useLayoutEffect(() => {
-    if (devolvido !== undefined) recusadoJaDevolvido(conversa).guardar(devolvido)
-  }, [devolvido, conversa])
-
-  const doAnterior = recusaTratada?.ficouOutro === true ? recusaTratada.chaveEnvio : undefined
-  useAvisoDaRecusa(doAnterior, aoManterOutroTexto)
-
-  const recusaDitaAqui = contagemDoPedido(texto, TAMANHO_MAXIMO_DO_PEDIDO).acima ? recusa?.chaveEnvio : undefined
-  useAvisoDaRecusa(recusaDitaAqui, aoDizerARecusa)
+  const marcarRecusadoMexido = useRecusaPorTamanho({ conversa, texto, definirTexto, aoDizerARecusa, aoManterOutroTexto })
 
   function openCartao(daFerramenta: Ferramenta, pedido: string): void {
-    openCartaoNaConversa(conversa, { ferramenta: daFerramenta, iniciais: iniciaisDoPedido(daFerramenta, pedido, turma.valor) })
+    const iniciais = iniciaisDoPedido(daFerramenta, pedido, turma.valor)
+    // Usar o recusado num cartão é levar o texto como tema: a Adaptação e a Rubrica não o recebem.
+    if (iniciais.tema !== undefined) marcarRecusadoMexido()
+    openCartaoNaConversa(conversa, { ferramenta: daFerramenta, iniciais })
     definirFerramenta(SEM_FERRAMENTA)
     depois?.()
   }
@@ -136,6 +174,11 @@ export function CaixaDoAssistente({ turmas, turma, conversa, start: iniciar, res
     depois?.()
   }
 
+  function aoMudarOTexto(novo: string): void {
+    marcarRecusadoMexido()
+    definirTexto(novo)
+  }
+
   const menu = (
     <Menu
       rotulo={escolhida?.nome ?? 'Ferramenta'}
@@ -155,7 +198,7 @@ export function CaixaDoAssistente({ turmas, turma, conversa, start: iniciar, res
       rotulo="Pedido ao Assistente de ensino"
       exemplo={escolhida === undefined ? 'Peça uma atividade, um plano de aula…' : `O tema para ${escolhida.nome.toLocaleLowerCase('pt-BR')}…`}
       valor={texto}
-      aoMudar={definirTexto}
+      aoMudar={aoMudarOTexto}
       aoEnviar={aoEnviar}
       estado={desligada ? 'desligada' : respondendo ? 'gerando' : 'pronta'}
       {...(semMenu ? {} : { esquerda: menu })}

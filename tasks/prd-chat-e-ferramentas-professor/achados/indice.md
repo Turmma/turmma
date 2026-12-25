@@ -217,3 +217,10 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2026-12-24 23:42:29 | `revisor-geral` | 2ª | APROVADO | `11_task` | Função da `saidaQualitativa` desatualizada no README do `ouro`. |
 | 2026-12-24 23:42:29 | `test-engineer` | 2ª | APROVADO | `11_task` | `tools/ia/medir-d55.test.ts:383`: o caso do servidor fora do ar fecha uma porta e a usa em seguida. Outro processo pode ocupá-la nesse intervalo, embora seja… |
 | 2026-12-24 23:42:53 | `llm-integrator` | 2ª | APROVADO | `11_task` | Texto do `cenarios.md` §5, item 3 (`tasks/prd-chat-e-ferramentas-professor/cenarios.md:185`). A frase nova sobre falha do modelo entrou antes de "Na positiva,… |
+| 2026-12-25 02:05:11 | `conformidade-reviewer` | 1ª | APROVADO | `17_task` | Ampliar o item novo do `TODO.md` (17.0) sobre a frase escondida a 360 px. O item fala de recusado "de perto de 600 caracteres" e do "fim da frase". Na foto… |
+| 2026-12-25 02:05:28 | `test-engineer` | 1ª | APROVADO | `17_task` | `cenarios.md:63` lista "gravar a marca quando o texto volta" como mutação que derruba o cenário, e o documento não tem bloco para ela. O teste a pega, porque a… |
+| 2026-12-25 02:06:02 | `revisor-geral` | 1ª | REPROVADO | `17_task` | `apps/web/src/areas/professor/assistente/Conversa.tsx:140`: a frase da recusa volta sem o texto. |
+| 2026-12-25 02:06:18 | `frontend-reviewer` | 1ª | APROVADO | `17_task` | O Início pula enquanto ela digita no computador (`apps/web/src/areas/professor/inicio/Home.tsx:149-156`). |
+| 2026-12-25 02:43:48 | `conformidade-reviewer` | 2ª | APROVADO | `17_task` | Priorizar o item já aberto no `TODO.md` sobre a proposta que nasce de "sobre isso". Em `apps/web/src/areas/professor/assistente/Conversa.tsx`,… |
+| 2026-12-25 02:44:07 | `frontend-reviewer` | 2ª | APROVADO | `17_task` | nenhuma nova. As da 1ª rodada estão no `TODO.md` ou recusadas com motivo na `17_task.md`. |
+| 2026-12-25 02:44:07 | `test-engineer` | 2ª | APROVADO | `17_task` | `apps/web/src/areas/professor/assistente/Conversa.test.tsx:2409`: o teste da altura olha só a classe `min-h-11`. O `md:min-h-9`, do computador, não tem… |
