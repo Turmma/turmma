@@ -34,8 +34,7 @@ import { turmaEscolhida, turmasDaProfessora } from '../comum/turmas-da-professor
 /** "Só conversar" só promete o que vai fazer (regra 50, item 8): a rubrica não se escreve aqui, e o texto colado não é lido em nenhuma das duas saídas. */
 function descricaoDeSoConversar(proposta: Extract<MensagemDoAgente, { tipo: 'proposta_de_ferramenta' }>['proposta']): string {
   if (proposta.ferramenta === 'rubrica') return 'Sigo aqui, sem abrir; a rubrica só se monta na ferramenta.'
-  // A proposta sem tema é a da mensagem com texto colado, e "só conversar" depois dela recebe a frase fixa. A que nasce de
-  // "sobre isso" também vem sem tema, e o "só conversar" dela vai ao modelo.
+  // A proposta sem tema é a de uma conversa com texto colado, e "só conversar" depois dela recebe a frase fixa.
   return proposta.parametros.tema === undefined ? 'Sigo aqui, sem abrir; o texto colado continua sem ser lido.' : 'Sigo respondendo aqui, sem salvar nada.'
 }
 

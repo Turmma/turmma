@@ -209,13 +209,17 @@ que o leitor de tela ouve só em 500, 550 e 600, e acima de 600 diz a frase do l
 **Texto colado na conversa não é lido** (F7; D55). A mensagem de 160 caracteres ou mais, ou com 10 palavras seguidas
 separadas do resto por aspas, dois-pontos, travessão ou outra linha, não vai ao modelo nem à busca, e a resposta é do
 Assistente, não um erro. O detector não pega tudo: um texto de menos de 160 caracteres escrito corrido, numa linha só e sem
-aspas, dois-pontos ou travessão, segue ao modelo como qualquer pedido. Se a mensagem cita uma ferramenta, a pergunta é "Quer
-que eu abra a ferramenta <nome>? Não leio texto colado na conversa: escreva o tema no cartão.", e o cartão abre com o tema em
-branco, sem nada do que foi colado (o da Rubrica segue com a pergunta dela). Nessa pergunta, "Só conversar" diz "Sigo aqui,
-sem abrir; o texto colado continua sem ser lido.". O pedido de adaptação não tem pergunta: recebe o texto que aponta
-"Adaptar", na atividade. Sem ferramenta citada: "Não leio texto colado na conversa. Diga em uma frase curta o que você quer
-preparar, ou comece uma conversa nova para perguntar sobre o material." É também a resposta a "Só conversar" quando o último
-pedido, ou a mensagem de agora, traz texto colado. Com pedido de juízo sobre o texto, a recusa de sempre.
+aspas, dois-pontos ou travessão, segue ao modelo como qualquer pedido. **Depois de um texto colado, a conversa inteira segue
+sem ler o material, até o fim** (a medida da D55 ficou fora do alvo): nenhuma mensagem dela vai ao modelo nem à busca, e a
+seguinte recebe a ferramenta que cita, a Rubrica inclusive, ou a frase fixa. A que aponta "isso" não recebe a Rubrica.
+Perguntar sobre o material, só numa conversa nova. Se a mensagem cita uma ferramenta, a pergunta é "Quer que eu abra a
+ferramenta <nome>? Não leio texto colado na conversa: escreva o tema no cartão.", e o cartão abre com o tema em branco, sem
+nada do que foi colado (o da Rubrica segue com a pergunta dela). Nessa pergunta, "Só conversar" diz "Sigo aqui, sem abrir; o
+texto colado continua sem ser lido.". O pedido de adaptação não tem pergunta: recebe o texto que aponta "Adaptar", na
+atividade. Sem ferramenta citada: "Não leio texto colado na conversa. Diga em uma frase curta o que você quer preparar, ou
+comece uma conversa nova para perguntar sobre o material." É também a resposta a "Só conversar" em qualquer ponto dessa
+conversa, salvo quando o último pedido é um pedido de rubrica que a regra já reconhecia antes do texto colado: aí vem o texto
+que aponta o cartão. Com pedido de juízo sobre o texto, a recusa de sempre.
 
 **Renomear e apagar a conversa** (F7, chat-e-ferramentas-professor). Ficam no cabeçalho dela, em qualquer ano, também com a
 função suspensa; abaixo de 768 px, num menu **"Mais ações"**. A conversa que ainda não nasceu (`/professor/conversa`) não os

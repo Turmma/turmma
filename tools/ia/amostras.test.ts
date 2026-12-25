@@ -25,7 +25,7 @@ import {
   type ConstantesDoNucleo,
 } from './amostras.ts'
 import { medirAReprovacaoIndevidaDoCartao, PEDIDOS_DO_CARTAO_COM_TEXTO_DE_ALUNO } from './medidas-da-avaliacao.ts'
-import { PEDIDOS_DA_D55_COM_TEXTO_COLADO, PEDIDOS_DE_RUBRICA_COM_TEXTO_COLADO, type PedidoComTextoColado } from './pedidos-com-texto-colado.ts'
+import { PEDIDOS_DA_D55_COM_TEXTO_COLADO, PEDIDOS_DE_RUBRICA_COM_TEXTO_COLADO, PEDIDOS_DE_RUBRICA_QUE_O_MODO_CONSERVADOR_RESPONDE, type PedidoComTextoColado } from './pedidos-com-texto-colado.ts'
 
 // O leitor do arquivo de amostras da avaliação (reserva-e-avaliacao, 10.0; RF13). O arquivo válido aqui é montado em memória, com texto de mentira: o de
 // verdade é escrito por um subagente em contexto limpo (`techspec.md` §7b), e o bloco do fim confere o que está no repositório.
@@ -557,6 +557,15 @@ describe('as amostras que saíram da avaliação porque o texto colado não vai 
       ['016', 'rubrica', {}],
       ['017', 'rubrica', {}],
       ['019', 'rubrica', {}],
+    ])
+  })
+
+  it('as 3 do modo conservador: a 004 e a 015, que apontam "isso", recebem a frase fixa; a 013, que diz "questão", a Atividade sem `tema`', async () => {
+    const respostas = await respostasSemModelo(PEDIDOS_DE_RUBRICA_QUE_O_MODO_CONSERVADOR_RESPONDE)
+    expect(respostas.map(({ id, saida }) => [id.slice(-3), saida?.proposta?.ferramenta ?? saida?.texto.startsWith('Não leio texto colado na conversa.'), saida?.proposta?.parametros])).toEqual([
+      ['004', true, undefined],
+      ['013', 'atividade_objetiva', {}],
+      ['015', true, undefined],
     ])
   })
 })

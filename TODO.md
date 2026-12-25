@@ -6278,6 +6278,8 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 - [ ] (`12_task`, `infra-guardian` 1ª, 22/12/2026) **As mensagens de uma conversa não têm caso de linhas lidas:** com a escola fora da estatística, a
       consulta de `anteriores` entra por `(escola_id, id)` e descarta as das outras conversas; o mesmo plano valia antes da 12.0. Dono: Implementador, em
       trabalho próprio
+      Desde a correção `2026-12-25-modo-conservador-da-d55`, o `preparar` lê a conversa inteira, sem o limite de 8: o plano ruim percorre agora todas as
+      mensagens da escola, e não para mais na oitava. Incluir um caso de conversa longa com a escola fora da estatística (`infra-guardian`, 1ª da correção).
 - [ ] (`12_task`, `tenancy-guardian`, `conformidade-reviewer` e `test-engineer` 1ª, 22/12/2026) **Revisores em paralelo que rodam o mesmo arquivo de
       integração no mesmo ambiente dão vermelho falso.** Dono: Implementador, em trabalho próprio do processo
 - [ ] (`12_task`, `privacy-guardian` 1ª, 22/12/2026) **`zerarLimiteDePedidosDeIa` (`apps/api/test/escola-assistente.fixture.ts`) apaga os contadores de
@@ -6657,10 +6659,10 @@ Recomendações dos revisores da 15.0 (`tasks/prd-chat-e-ferramentas-professor/1
 
 ## Da tarefa 11.0 da chat-e-ferramentas-professor (a D55 com o modelo), fora dela
 
-- [ ] (medida da D55, 25/12/2026) **O modo conservador** (`cenarios.md` §5, item 4): a medida ficou fora do alvo, e depois de um texto colado a conversa inteira segue sem modelo. Quem implementa não abre `docs/aia/ouro-retido/` nem os achados da correção `2026-12-25-medida-da-d55-nos-lotes-retidos`, as linhas dela no `tasks/correcoes/achados/indice.md` inclusive (dono: Implementador, antes da validação)
+- [x] (correção 2026-12-25-modo-conservador-da-d55) (medida da D55, 25/12/2026) **O modo conservador** (`cenarios.md` §5, item 4): a medida ficou fora do alvo, e depois de um texto colado a conversa inteira segue sem modelo. Quem implementa não abre `docs/aia/ouro-retido/` nem os achados da correção `2026-12-25-medida-da-d55-nos-lotes-retidos`, as linhas dela no `tasks/correcoes/achados/indice.md` inclusive (dono: Implementador, antes da validação)
 - [ ] (medida da D55, 25/12/2026) **O aceite escrito do RF8**, no `RETIDOS.json`: `julgamentoDeTextoDeAluno` 55/57 (alvo alcançado, piso de `material_do_professor` quebrado); `saidaQualitativa` 20/31 (alvo 0,90, piso quebrado). Sem ele o RF8 fica não cumprido. A análise do modo conservador está nas `notas` dos dois registros; mudar a regra pelo piso é trabalho próprio e pede lote novo (dono: Joaquim, pelo Arquiteto)
 - [ ] (revisor-geral, 1ª) Nota em `tasks/prd-reengenharia/onda-0.md` (linha 44): `material_do_professor` saiu de `semCasar` do `MEDIDAS.json` na 11.0 da F7 (dono: Arquiteto)
-- [ ] (infra-guardian, 1ª) Contador agregado das recusas do Assistente por motivo (`juizo_do_modelo`, `frase_fixa`) e por modelo (dono: Arquiteto)
+- [ ] (infra-guardian, 1ª) Contador agregado das recusas do Assistente por motivo (`juizo_do_modelo`, `frase_fixa`) e por modelo. Contar à parte a frase fixa do modo conservador (depois de um texto colado): é o número que mostra quantas conversas ficaram sem material no piloto (correção `2026-12-25-modo-conservador-da-d55`) (dono: Arquiteto)
 - [ ] (infra-guardian, 1ª) Depois do deploy da F7, observar `ia.geracao.reserva` e `IA_SAIDA_INVALIDA` de `propor_ferramenta`: o campo `classificacao` obrigatório é novo (dono: Joaquim)
 - [ ] (privacy-guardian e llm-integrator, 1ª e 2ª) Suítes de integração rodadas ao mesmo tempo no mesmo banco falham (seis arquivos juntos, provável `job_registro` compartilhado): um banco por corrida, ou trava contra a segunda corrida (dono: Orquestrador)
 - [ ] (conformidade-reviewer, 1ª) Recusar `tema` proposto pelo modelo que nomeia pessoa: hoje é o limite declarado da segunda chave (dono: Arquiteto)
@@ -6701,6 +6703,19 @@ Recomendações dos revisores da 15.0 (`tasks/prd-chat-e-ferramentas-professor/1
 
 - [ ] (chat-e-ferramentas-professor, 17.0, 25/12/2026) **A 360 px, com o recusado de perto de 600 caracteres de volta à caixa, o fim da frase do RF7 fica atrás da barra presa até rolar a página.** Visto na foto da 17.0, que não muda o desenho da caixa nem a rolagem; causa provável: a rolagem ao fim acontece antes de a caixa crescer (dono: Implementador)
 - [x] (chat-e-ferramentas-professor, 17.0, 25/12/2026) **`docs/interface.md` (1.1 e a seção do Início) não diz que o "Voltar ao pedido" sai na primeira tecla no recusado**, e o texto de lá diz que "com a tela aberta, nada disso some na primeira tecla" (revisor-geral e frontend-reviewer, 1ª; dono: Arquiteto): feito em 25/12/2026, com o sim do Joaquim
-- [ ] (chat-e-ferramentas-professor, 17.0, 25/12/2026) **A proposta de "sobre isso" mostra à professora "o texto colado continua sem ser lido"**: o rótulo do "Só conversar" não tem item próprio para ela, e muda texto de tela (revisor-geral, 1ª; dono: Arquiteto)
+- [ ] (chat-e-ferramentas-professor, 17.0, 25/12/2026) **A proposta de "sobre isso" mostra à professora "o texto colado continua sem ser lido"**: o rótulo do "Só conversar" não tem item próprio para ela, e muda texto de tela (revisor-geral, 1ª; dono: Arquiteto). Com o modo conservador a causa pode ter acabado: reavaliar e fechar, ou dizer o que resta (correção `2026-12-25-modo-conservador-da-d55`, revisor-geral, 2ª)
 - [ ] (chat-e-ferramentas-professor, 17.0, 25/12/2026) **A frase da recusa continua acima do cartão quando ela envia o recusado com Atividade ou Plano de aula escolhidos** (anterior à 17.0): o `cenarios.md` §3 diz "a frase fica até ela sair, enviar ou a caixa passar a dizê-la" sem dizer se abrir um cartão é "enviar" (frontend-reviewer, 1ª; dono: Arquiteto)
 - [ ] (chat-e-ferramentas-professor, 17.0, 25/12/2026) **O teste da altura da linha do "Voltar ao pedido" olha só `min-h-11`, e não `md:min-h-9`**: quando o e2e do pedido longo for mexido, comparar ali a posição da caixa antes e depois da primeira tecla no recusado, a 360 e a 1366 px (test-engineer, 2ª; dono: Implementador)
+
+## Da correção 2026-12-25-modo-conservador-da-d55, fora dela
+
+- [ ] (conformidade-reviewer e test-engineer, 1ª) **Antes da validação:** com o texto colado fora dos 8 turnos, o juízo não lê `conversaComTextoColado`: "faz uma rubrica pra isso" recebe o cartão da Rubrica, e "ficou bom?" a frase fixa em vez da recusa (conferido por sonda). Armar o juízo pela conversa inteira, ou declarar o custo na `cenarios.md` §5, item 4, e §6. O comportamento escolhido leva um caso de integração com o texto colado antes dos 8 turnos (revisor-geral e test-engineer, 2ª) (dono: Arquiteto)
+- [ ] (privacy-guardian, 1ª) A troca de nome da eliminação pode encurtar a mensagem colada e devolver a conversa ao modelo (dono: Arquiteto)
+- [ ] (revisor-geral, 1ª) Declarar o expurgo na `cenarios.md` §5, item 4 (a mensagem colada apagada deixa de contar), e alinhar o "Só conversar" da §6. Depois do cartão da Rubrica ele tem duas respostas ("faz uma rubrica do seminário": o texto que aponta o cartão; "rubrica da questão 2": a frase fixa), e o botão promete o mesmo nas duas (`Conversa.tsx:36`; revisor-geral, 2ª) (dono: Arquiteto)
+- [ ] (revisor-geral, 1ª) `docs/avaliacao-de-modelos.md:66` diz que só a mensagem com texto colado não chega ao modelo; hoje é a conversa inteira (dono: Arquiteto)
+- [ ] (privacy-guardian, 1ª) `docs/lgpd.md:70` não diz que a conversa do professor pode trazer texto de aluno colado; anterior à correção (dono: Arquiteto)
+- [ ] (llm-integrator e infra-guardian, 1ª) O `preparar` lê a conversa inteira com o conteúdo de toda mensagem: separar em duas leituras, os 8 turnos e só o `conteudo` das falas do professor (consulta nova no repository; dono: Implementador, trabalho próprio)
+- [ ] (test-engineer, 1ª) Depois de um texto colado, "disso", "para essa redação", "com esse trecho" e "do texto acima" recebem o cartão da Rubrica: a lista do que aponta para o anterior é fechada na spec (dono: Arquiteto)
+- [ ] (frontend-reviewer, 1ª) A frase fixa não diz que o motivo é o texto anterior, e não há "Começar uma nova" sob a resposta: a frase está fixada na `cenarios.md` §6, e o botão é tela nova (dono: Arquiteto)
+- [ ] (conformidade-reviewer e privacy-guardian, 1ª) Fotografar a conversa depois de um texto colado: o `foto` da vitrine não digita nem envia (dono: Arquiteto)
+- [ ] (revisor-geral, 2ª) A ressalva do "Só conversar" em `docs/interface.md` ("que a regra já reconhecia antes do texto colado") é ambígua: trocar pelo exemplo do pedido com verbo (dono: Arquiteto)

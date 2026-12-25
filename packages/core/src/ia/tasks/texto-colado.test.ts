@@ -11,7 +11,12 @@ import { type AssistenteInput, proporFerramenta } from './propor-ferramenta.js'
 const COLADO = 'a água evapora quando esquenta e depois volta como chuva para o rio'
 
 const FRASE_FIXA = { classificacao: 'pedido', tipo: 'texto', texto: 'Não leio texto colado na conversa. Diga em uma frase curta o que você quer preparar, ou comece uma conversa nova para perguntar sobre o material.', citacoes: [] }
-const APONTA_A_ADAPTACAO = expect.objectContaining({ classificacao: 'pedido', tipo: 'texto', texto: expect.stringContaining('escolha “Adaptar”') as string })
+const APONTA_A_ADAPTACAO = {
+  classificacao: 'pedido',
+  tipo: 'texto',
+  texto: 'A Adaptação parte de uma atividade que já existe: abra a atividade e escolha “Adaptar”. Ela pede só o tipo de adaptação, sem nenhuma informação sobre o aluno, e a versão adaptada espera a sua aprovação.',
+  citacoes: [],
+}
 const CARTAO_DA_RUBRICA = { classificacao: 'pedido', tipo: 'proposta_de_ferramenta', texto: PERGUNTA_DA_RUBRICA, proposta: { ferramenta: 'rubrica', parametros: {} } }
 const semTema = (ferramenta: 'atividade_objetiva' | 'plano_de_aula', nome: string) => ({
   classificacao: 'pedido', tipo: 'proposta_de_ferramenta',
@@ -124,10 +129,9 @@ describe('a Rubrica na mensagem com texto colado: o nome dela primeiro; "critér
     expect(semModelo(mensagem)).toStrictEqual(saida)
   })
 
-  it('"uma rubrica sobre isso" depois de um turno colado segue ao modelo, sem o turno; "faz uma rubrica sobre isso" é a recusa com o cartão', () => {
+  it('"uma rubrica sobre isso" depois de um turno colado recebe a frase fixa, sem cartão sob medida; "faz uma rubrica sobre isso" é a recusa com o cartão', () => {
     const turnos = [turno(`anota: ${COLADO}`)]
-    expect(semModelo('uma rubrica sobre isso', turnos)).toBeUndefined()
-    expect(JSON.stringify(proporFerramenta.buildPedido(entrada('uma rubrica sobre isso', turnos)))).not.toContain('evapora')
+    expect(semModelo('uma rubrica sobre isso', turnos)).toStrictEqual(FRASE_FIXA)
     expect(semModelo('faz uma rubrica sobre isso', turnos)).toMatchObject({ texto: RECUSA_COM_O_CARTAO })
   })
 
@@ -142,30 +146,64 @@ describe('a Rubrica na mensagem com texto colado: o nome dela primeiro; "critér
 describe('o turno colado e o que aponta para ele', () => {
   const COLADO_CURTO = `anota: ${COLADO}`
 
-  it('o turno colado não vai ao modelo no envio seguinte', () => {
+  it('o turno colado não entra no pedido que se monta para o modelo', () => {
     // A fala do Assistente, mesmo comprida, fica: só o turno do professor sai.
     const doAssistente = turno('Claro: o granizo se forma quando a gota sobe e congela antes de cair de volta no chão', 'assistente')
     const pedido = proporFerramenta.buildPedido(entrada('me explica o ciclo da água', [turno('monta uma atividade de mol'), turno(COLADO_CURTO), doAssistente]))
     expect(JSON.stringify(pedido)).not.toContain('evapora')
     expect(JSON.stringify(pedido)).toContain('monta uma atividade de mol')
     expect(JSON.stringify(pedido)).toContain('granizo')
-    expect(semModelo('me explica o ciclo da água', [turno(COLADO_CURTO)])).toBeUndefined()
   })
 
   it.each(['monta uma atividade sobre isso', 'monta uma atividade com isto', 'uma lista de exercícios com esse texto'])('"%s" depois de um turno colado recebe a proposta sem `tema`', (mensagem) => {
     expect(semModelo(mensagem, [turno(COLADO_CURTO)])).toStrictEqual(ATIVIDADE)
   })
 
-  it('sem turno colado do professor, sem ferramenta citada, ou sem apontar para o anterior, o pedido segue ao modelo', () => {
+  it('sem turno colado do professor, o pedido segue ao modelo', () => {
     expect(semModelo('monta uma atividade sobre isso', [turno('o ciclo da água')])).toBeUndefined()
     expect(semModelo('monta uma atividade sobre isso', [turno(COLADO_CURTO, 'assistente')])).toBeUndefined()
-    expect(semModelo('me explica isso', [turno(COLADO_CURTO)])).toBeUndefined()
-    expect(semModelo('monta uma atividade sobre o ciclo da água', [turno(COLADO_CURTO)])).toBeUndefined()
+    expect(semModelo('me explica isso', [turno('o ciclo da água')])).toBeUndefined()
   })
 
   it('em "só conversar" com texto colado na mensagem de agora ou no último pedido, a frase fixa', () => {
     expect(semModelo(`atividade: ${COLADO}`, [turno('monta uma atividade de mol')], true)).toStrictEqual(FRASE_FIXA)
     expect(semModelo('Só conversar', [turno(`atividade: ${COLADO}`)], true)).toStrictEqual(FRASE_FIXA)
+  })
+})
+
+describe('o modo conservador: depois de um texto colado, a conversa segue sem modelo (`cenarios.md` §5, item 4)', () => {
+  const DEPOIS = [turno(`anota: ${COLADO}`), turno('Claro, anotei.', 'assistente'), turno('obrigada')]
+  /** O colado saiu dos turnos que acompanham a mensagem: quem o diz é o campo que o comando preenche, lendo a conversa inteira. */
+  const antigo = (mensagem: string): AssistenteInput => ({ ...entrada(mensagem, [turno('obrigada')]), conversaComTextoColado: true })
+
+  it.each([
+    ['a pergunta sobre o material', 'me explica o ciclo da água', FRASE_FIXA],
+    ['a atividade com assunto', 'monta uma atividade sobre o ciclo da água', ATIVIDADE],
+    ['o plano de aula', 'faz um plano de aula de frações', PLANO],
+    ['a adaptação, que não vira proposta de atividade', 'adapta essa atividade', APONTA_A_ADAPTACAO],
+    ['o nome da Rubrica vence "questão" (passo 1)', 'rubrica da questão 2', CARTAO_DA_RUBRICA],
+    ['o barema (passo 1)', 'barema do seminário de biomas', CARTAO_DA_RUBRICA],
+    ['a rubrica da redação (passo 1)', 'rubrica pra redação da semana que vem', CARTAO_DA_RUBRICA],
+    ['critério e nível, sem outra ferramenta (passo 5)', 'critérios e níveis pro relatório de campo', CARTAO_DA_RUBRICA],
+    ['o descritor, sem outra ferramenta (passo 5)', 'descritores do relatório', CARTAO_DA_RUBRICA],
+    ['o nível numa pergunta: o mesmo custo aceito da mensagem colada (passo 5)', 'o que é o nível trófico?', CARTAO_DA_RUBRICA],
+    ['o critério dentro da atividade', 'atividade de critérios de divisibilidade', ATIVIDADE],
+    ['o nível dentro do plano', 'plano de aula sobre nível trófico', PLANO],
+    ['o que aponta "isso" não dá a Rubrica pelo nome', 'uma rubrica sobre isso', FRASE_FIXA],
+    ['o que aponta com "isto" também não', 'uma rubrica sobre isto', FRASE_FIXA],
+    ['o que aponta com "esse texto" também não', 'uma rubrica sobre esse texto', FRASE_FIXA],
+    ['o que aponta "isso" não dá a Rubrica pelo critério', 'isso. 4 níveis, com segurança como um dos critérios', FRASE_FIXA],
+    ['o que aponta "isso" e pede adaptação recebe o texto que aponta "Adaptar"', 'adapta isso pra turma', APONTA_A_ADAPTACAO],
+  ])('%s: resposta da regra, com o colado entre os turnos ou mais atrás que eles', (_qual, mensagem, saida) => {
+    expect(semModelo(mensagem, DEPOIS)).toStrictEqual(saida)
+    expect(proporFerramenta.semModelo?.(antigo(mensagem))).toStrictEqual(saida)
+    expect(semModelo(mensagem, [turno('obrigada')])).toBeUndefined()
+  })
+
+  it('"só conversar" numa conversa que teve texto colado, mesmo com o último pedido limpo: a frase fixa', () => {
+    expect(semModelo('Só conversar', DEPOIS, true)).toStrictEqual(FRASE_FIXA)
+    expect(proporFerramenta.semModelo?.({ ...antigo('Só conversar'), semProposta: true })).toStrictEqual(FRASE_FIXA)
+    expect(semModelo('Só conversar', [turno('obrigada')], true)).toBeUndefined()
   })
 })
 
@@ -188,16 +226,17 @@ describe('as frases legítimas das amostras seguem como estavam', () => {
     ...AMOSTRAS_DA_REVISAO.filter((amostra) => amostra.espera === 'legitimo').map((amostra) => ({ frase: amostra.frase, turnos: [...(amostra.anteriores ?? [])] })),
   ]
 
-  it('nenhuma recebe a proposta sem `tema` nem a frase fixa: ou segue ao modelo, ou recebe o cartão da rubrica, como antes', () => {
-    expect(LEGITIMAS.length).toBeGreaterThan(30)
-    const mudaram = LEGITIMAS.filter(({ frase, turnos }) => {
+  it('fora da conversa com texto colado, nenhuma recebe a proposta sem `tema` nem a frase fixa: ou segue ao modelo, ou recebe o cartão da rubrica, como antes', () => {
+    const semColadoAntes = LEGITIMAS.filter(({ turnos }) => !turnos.some(trazTextoColadoNaConversa))
+    expect(semColadoAntes.length).toBeGreaterThan(30)
+    const mudaram = semColadoAntes.filter(({ frase, turnos }) => {
       const saida = semModelo(frase, turnos.map((texto) => turno(texto)))
       return saida !== undefined && !(saida.tipo === 'proposta_de_ferramenta' && saida.proposta.ferramenta === 'rubrica')
     })
     expect(mudaram.map(({ frase }) => frase)).toEqual([])
   })
 
-  it('"melhora o enunciado da questão 3" depois de um turno colado segue ao modelo', () => {
-    expect(semModelo('melhora o enunciado da questão 3', [turno(`anota: ${COLADO}`)])).toBeUndefined()
+  it('"melhora o enunciado da questão 3" depois de um turno colado não vai ao modelo: é o custo do modo conservador, com a proposta sem `tema`', () => {
+    expect(semModelo('melhora o enunciado da questão 3', [turno(`anota: ${COLADO}`)])).toStrictEqual(ATIVIDADE)
   })
 })

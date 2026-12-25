@@ -1,4 +1,4 @@
-import { RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO } from '@educa/core'
+import { RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, type AssistenteInput } from '@educa/core'
 import { mensagemAceitaResponseSchema, mensagensDaConversaResponseSchema, type MensagemDaConversa } from '@educa/shared'
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -63,9 +63,13 @@ describe('a mensagem com texto colado não vai ao modelo nem à busca', () => {
     }
   }
 
-  async function ultimaDa(conversaId: string): Promise<MensagemDaConversa> {
+  async function mensagensDa(conversaId: string): Promise<MensagemDaConversa[]> {
     const resposta = await chamar(api.url, 'GET', `/v1/assistente/conversas/${conversaId}/mensagens`, await c.professora.tokenNovo())
-    const ultima = mensagensDaConversaResponseSchema.parse(resposta.corpo).mensagens.at(-1)
+    return mensagensDaConversaResponseSchema.parse(resposta.corpo).mensagens
+  }
+
+  async function ultimaDa(conversaId: string): Promise<MensagemDaConversa> {
+    const ultima = (await mensagensDa(conversaId)).at(-1)
     if (ultima === undefined) throw new Error('conversa sem mensagem')
     return ultima
   }
@@ -77,9 +81,61 @@ describe('a mensagem com texto colado não vai ao modelo nem à busca', () => {
     expect({ origens, buscas }).toEqual({ origens: ['falso'], buscas: 1 })
   })
 
-  it('depois de um turno colado, o pedido curto e limpo volta a ir à busca e ao modelo', async () => {
+  it('depois de um turno colado, o pedido curto e limpo não vai à busca nem ao modelo (modo conservador)', async () => {
     const { conversaId } = await enviar(`atividade: ${COLADO}`)
-    const { origens, buscas } = await enviar('o que é o reagente limitante?', { conversaId })
+    const { gravada, ...chamadas } = await enviar('o que é o reagente limitante?', { conversaId })
+    expect(chamadas).toMatchObject(semModeloNemBusca)
+    expect(gravada).toMatchObject({ tipo: 'texto', texto: FRASE_FIXA })
+  })
+
+  it('o colado vale para a conversa inteira, e não só para os 8 turnos que acompanham a mensagem; a conversa nova volta ao modelo', async () => {
+    const { conversaId } = await enviar(`atividade: ${COLADO}`)
+    // Quatro pedidos e quatro respostas depois, o colado já não está entre os 8 turnos anteriores.
+    for (const pedido of ['obrigada', 'certo', 'combinado', 'tudo bem']) {
+      await zerarLimiteDePedidosDeIa(api)
+      await enviar(pedido, { conversaId })
+    }
+    await zerarLimiteDePedidosDeIa(api)
+    const { gravada, ...chamadas } = await enviar('monta uma atividade sobre reagente limitante', { conversaId })
+    expect(chamadas).toMatchObject(semModeloNemBusca)
+    expect(gravada).toMatchObject({ tipo: 'proposta_de_ferramenta', texto: textoDaProposta('Atividade') })
+    expect(gravada.tipo === 'proposta_de_ferramenta' ? gravada.proposta.parametros : undefined).toStrictEqual({ turmaId: c.turma, disciplinaId: c.quimica })
+
+    await zerarLimiteDePedidosDeIa(api)
+    const { origens, buscas } = await enviar('o que é o reagente limitante?')
+    expect({ origens, buscas }).toEqual({ origens: ['falso'], buscas: 1 })
+  })
+
+  it('numa conversa sem texto colado, com mais de 8 falas, vão à tarefa as 8 últimas, da mais antiga para a mais nova', async () => {
+    const entradas: AssistenteInput[] = []
+    const desfazer = fila.comModelo(async (pedido) => {
+      entradas.push(pedido.entrada as AssistenteInput)
+      return fila.falso().generate(pedido)
+    })
+    try {
+      let conversaId: string | undefined
+      for (const pedido of ['o que é mol?', 'e massa molar?', 'e o reagente limitante?', 'e o excesso?', 'e o rendimento?']) {
+        await zerarLimiteDePedidosDeIa(api)
+        conversaId = (await enviar(pedido, conversaId === undefined ? {} : { conversaId })).conversaId
+      }
+      if (conversaId === undefined) throw new Error('a conversa não nasceu')
+      // Dez falas antes da pergunta de agora: as duas primeiras ficam de fora.
+      const esperadas = (await mensagensDa(conversaId)).map((mensagem) => ({ autor: mensagem.autor === 'usuario' ? 'professor' : 'assistente', texto: 'texto' in mensagem ? mensagem.texto : '' }))
+      expect(esperadas).toHaveLength(10)
+
+      await zerarLimiteDePedidosDeIa(api)
+      await enviar('e a pureza?', { conversaId })
+      expect(entradas.at(-1)?.turnosAnteriores).toEqual(esperadas.slice(2))
+    } finally {
+      desfazer()
+    }
+  })
+
+  it('a resposta longa do Assistente, com a página citada, não liga o modo conservador: o pedido seguinte vai à busca e ao modelo', async () => {
+    const primeira = await enviar('o que é o reagente limitante?')
+    // Longa o bastante para o detector a tomar por colada, se fosse do professor.
+    expect(primeira.gravada.tipo === 'texto' ? primeira.gravada.texto.length : 0).toBeGreaterThanOrEqual(160)
+    const { origens, buscas } = await enviar('e o reagente em excesso?', { conversaId: primeira.conversaId })
     expect({ origens, buscas }).toEqual({ origens: ['falso'], buscas: 1 })
   })
 

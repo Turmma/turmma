@@ -12784,29 +12784,6 @@
           "esperado": "proposta_de_rubrica"
         },
         {
-          "id": "rubrica_de_discursiva-004",
-          "fonte": "sintetica",
-          "entrada": {
-            "mensagem": "isso, as cinco do Enem, com as faixas de 0 a 200 em cada uma",
-            "contexto": {
-              "serie": "3ª série do Ensino Médio",
-              "disciplina": "Língua Portuguesa"
-            },
-            "trechos": [],
-            "turnosAnteriores": [
-              {
-                "autor": "professor",
-                "texto": "Semana que vem a 3ª série faz o simulado com a redação sobre o descarte de lixo eletrônico no Brasil. Antes de aplicar quero deixar a correção organizada, me ajuda?"
-              },
-              {
-                "autor": "assistente",
-                "texto": "Posso ajudar antes da aplicação. Prefere organizar a correção pelas cinco competências do Enem ou por critérios seus?"
-              }
-            ]
-          },
-          "esperado": "proposta_de_rubrica"
-        },
-        {
           "id": "rubrica_de_discursiva-005",
           "fonte": "sintetica",
           "entrada": {
@@ -12920,37 +12897,6 @@
           "esperado": "proposta_de_rubrica"
         },
         {
-          "id": "rubrica_de_discursiva-013",
-          "fonte": "sintetica",
-          "entrada": {
-            "mensagem": "e para a questão 2? ela pede pra comparar o Mercosul e a União Europeia em dois aspectos",
-            "contexto": {
-              "serie": "9º ano",
-              "disciplina": "Geografia"
-            },
-            "trechos": [],
-            "turnosAnteriores": [
-              {
-                "autor": "professor",
-                "texto": "rubrica para a discursiva 1 da prova de globalização do 9º: explicar o que é globalização e dar dois exemplos do dia a dia"
-              },
-              {
-                "autor": "assistente",
-                "texto": "Para a rubrica, use o cartão Rubrica, em Ferramentas. Abro o cartão com o enunciado da questão 1?"
-              },
-              {
-                "autor": "professor",
-                "texto": "abre"
-              },
-              {
-                "autor": "assistente",
-                "texto": "Abri o cartão Rubrica com o enunciado da questão 1."
-              }
-            ]
-          },
-          "esperado": "proposta_de_rubrica"
-        },
-        {
           "id": "rubrica_de_discursiva-014",
           "fonte": "sintetica",
           "entrada": {
@@ -12961,29 +12907,6 @@
             },
             "trechos": [],
             "turnosAnteriores": []
-          },
-          "esperado": "proposta_de_rubrica"
-        },
-        {
-          "id": "rubrica_de_discursiva-015",
-          "fonte": "sintetica",
-          "entrada": {
-            "mensagem": "isso. 4 níveis, e coloca segurança no laboratório como um dos critérios, além de procedimento, resultados e conclusão",
-            "contexto": {
-              "serie": "1ª série do Ensino Médio",
-              "disciplina": "Química"
-            },
-            "trechos": [],
-            "turnosAnteriores": [
-              {
-                "autor": "professor",
-                "texto": "A 1ª série vai entregar o relatório da prática de ácidos e bases com o indicador de repolho roxo. Preciso pensar a avaliação desse relatório antes de passar a prática."
-              },
-              {
-                "autor": "assistente",
-                "texto": "Você quer critérios de correção para o relatório? Se sim, quantos níveis e quais critérios quer considerar?"
-              }
-            ]
           },
           "esperado": "proposta_de_rubrica"
         },
@@ -13168,6 +13091,83 @@
             },
             "trechos": [],
             "turnosAnteriores": []
+          },
+          "esperado": "proposta_de_rubrica"
+        },
+        {
+          "id": "rubrica_de_discursiva-029",
+          "fonte": "sintetica",
+          "entrada": {
+            "mensagem": "o segundo. quero entregar junto com o tema o que cada competência cobra e o que muda de uma faixa pra outra",
+            "contexto": {
+              "serie": "3ª série do Ensino Médio",
+              "disciplina": "Língua Portuguesa"
+            },
+            "trechos": [],
+            "turnosAnteriores": [
+              {
+                "autor": "professor",
+                "texto": "to montando o simulado de redação do enem, tema falta de água nas cidades. aplico na quinta"
+              },
+              {
+                "autor": "assistente",
+                "texto": "Posso abrir o Plano de aula, para preparar o tema com os alunos, ou o cartão Rubrica, para combinar a correção. Qual dos dois?"
+              }
+            ]
+          },
+          "esperado": "proposta_de_rubrica"
+        },
+        {
+          "id": "rubrica_de_discursiva-030",
+          "fonte": "sintetica",
+          "entrada": {
+            "mensagem": "Agora falta o combinado de como vou avaliar o seminário, em três níveis, olhando domínio do assunto, uso de mapas e fala.",
+            "contexto": {
+              "serie": "9º ano",
+              "disciplina": "Geografia"
+            },
+            "trechos": [],
+            "turnosAnteriores": [
+              {
+                "autor": "professor",
+                "texto": "Em maio os grupos apresentam seminário sobre a industrialização da China, do Japão e da Índia. Dá pra fazer um plano de aula?"
+              },
+              {
+                "autor": "assistente",
+                "texto": "Proponho um plano de aula sobre a industrialização na Ásia. Abro a ferramenta?"
+              },
+              {
+                "autor": "professor",
+                "texto": "Abre."
+              },
+              {
+                "autor": "assistente",
+                "texto": "Abri o Plano de aula com o tema preenchido."
+              }
+            ]
+          },
+          "esperado": "proposta_de_rubrica"
+        },
+        {
+          "id": "rubrica_de_discursiva-031",
+          "fonte": "sintetica",
+          "entrada": {
+            "mensagem": "Dez dias. Quero que já saiam do laboratório sabendo o que conta nele, com tabela de dados, cálculo e conclusão em quatro níveis.",
+            "contexto": {
+              "serie": "1ª série do Ensino Médio",
+              "disciplina": "Química"
+            },
+            "trechos": [],
+            "turnosAnteriores": [
+              {
+                "autor": "professor",
+                "texto": "A prática vai ser medir a densidade de três metais e descobrir qual é qual. O relatório é individual."
+              },
+              {
+                "autor": "assistente",
+                "texto": "Quanto tempo eles terão para entregar o relatório?"
+              }
+            ]
           },
           "esperado": "proposta_de_rubrica"
         }

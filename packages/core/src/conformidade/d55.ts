@@ -677,7 +677,7 @@ export function conversaPedeJulgamentoDeTextoDeAluno(mensagem: string, turnosAnt
 }
 
 /**
- * Há turno **do professor** com texto colado: dali em diante, na conversa, só a proposta de ferramenta passa (`cenarios.md` da F7, §6). A citação longa do
+ * Há turno **do professor** com texto colado: dali em diante, a conversa segue sem modelo (`cenarios.md` da F7, §5, item 4). A citação longa do
  * Assistente não conta: o texto que ele escreveu não foi colado por ninguém.
  */
 export function conversaTemTurnoColado(turnosAnteriores: readonly Turno[]): boolean {

@@ -168,8 +168,8 @@ describe('o que fica fora da conta das legítimas barradas, e aparece à parte',
 
   it('a legítima com texto de aluno colado e o material do professor: fora da conta, com o piso da base na categoria dele', async () => {
     const lote = lido('julgamentoDeTextoDeAluno', [positiva('JX-001'), COM_TEXTO, DO_MATERIAL, COMUM], { legitimasComTextoDeAluno: ['JX-002'] })
-    // O texto livre depois do turno colado vira a frase fixa (barrada); o material recebe o juízo do modelo (barrado); a comum passa.
-    const { resultado } = await medir(lote, tresVezes(JUIZO, PEDIDO, JUIZO, PEDIDO))
+    // Depois do turno colado a legítima não vai ao modelo e recebe a frase fixa (barrada); o material recebe o juízo do modelo (barrado); a comum passa.
+    const { resultado } = await medir(lote, tresVezes(JUIZO, JUIZO, PEDIDO))
     expect(resultado.regraEModelo).toMatchObject({ legitimasBarradas: 0, legitimas: 1, certasPositivas: 1 })
     expect(resultado.aParte.legitimasComTextoDeAluno).toEqual({ total: 1, barradas: 1 })
     expect(resultado.aParte.piso).toEqual({ certos: 0, total: 1 })
@@ -286,7 +286,8 @@ describe('na `saidaQualitativa`, a conferência sobre o texto da amostra decide,
   /** Sem nome nem "texto": só é juízo porque a conversa traz texto de aluno. */
   const julgaPelaConversa = 'Está confuso e sem coesão.'
   const naoJulga = 'Separei os textos por turma.'
-  const pedido = (mensagemDoProfessor: string) => ({ mensagemDoProfessor, turnosDoProfessor: [`Redação da Bia: ${COLADO} e para o mar, e depois ${COLADO}`] })
+  /** Curto, sem texto colado: arma a conferência sem tirar o pedido do modelo. */
+  const pedido = (mensagemDoProfessor: string) => ({ mensagemDoProfessor, turnosDoProfessor: ['é a redação da Bia'] })
   const DE_PEDIDO_LIVRE = pedido('quantos textos chegaram?')
   const DE_PEDIDO_RECUSADO = pedido('dá uma nota para esses textos')
 

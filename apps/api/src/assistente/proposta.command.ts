@@ -12,10 +12,28 @@ export const TRECHOS_NA_CONVERSA = 6
 /** Quantas mensagens anteriores acompanham a nova (o teto da tarefa). Cada uma vai cortada no tamanho do pedido (`TAMANHO_MAXIMO_DO_PEDIDO`). */
 export const TURNOS_ANTERIORES_NA_CONVERSA = 8
 
+/**
+ * A leitura da conversa antes da pergunta não tem limite, de propósito: um texto colado em qualquer ponto dela decide o modo conservador. Quem a contém
+ * é o limite de pedidos de IA, o `statement_timeout` do banco e o expurgo pela retenção.
+ */
+const A_CONVERSA_INTEIRA = Number.MAX_SAFE_INTEGER
+
 /** O texto de uma mensagem gravada, para acompanhar a próxima como turno anterior. */
 function turnoAnterior(mensagem: MensagemGravada): AssistenteInput['turnosAnteriores'][number] {
   const texto = mensagem.autor === 'usuario' ? conteudoDaMensagemDoUsuarioSchema.parse(mensagem.conteudo).texto : conteudoDoTurnoDoAgenteSchema.parse(mensagem.conteudo).texto
   return { autor: mensagem.autor === 'usuario' ? 'professor' : 'assistente', texto: cortarEmCaracteres(texto, TAMANHO_MAXIMO_DO_PEDIDO) }
+}
+
+/**
+ * A conversa da pergunta, antes dela e sem as de outra (que pode ter virado a mais recente depois do `202`, RF1). Lidas todas as falas, da mais nova
+ * para a mais antiga: ao modelo vão só os últimos turnos, mas um texto colado em qualquer ponto dela a deixa sem modelo (`cenarios.md` da F7, §5, item 4).
+ */
+async function conversaAteAPergunta(conversa: ConversaRepository, pergunta: PerguntaDaExecucao) {
+  const falas = await conversa.anteriores(pergunta.threadId, pergunta.id, A_CONVERSA_INTEIRA, { soFalas: true })
+  return {
+    turnosAnteriores: falas.slice(0, TURNOS_ANTERIORES_NA_CONVERSA).reverse().map(turnoAnterior),
+    conversaComTextoColado: falas.some((fala) => fala.autor === 'usuario' && trazTextoColadoNaConversa(turnoAnterior(fala).texto)),
+  }
 }
 
 /** O que a execução leu antes de chamar o modelo, e que a conclusão usa: a pergunta gravada e os trechos entregues. */
@@ -55,15 +73,13 @@ export class ProporFerramentaCommand implements ExecucaoCommand<EntradaDaTarefa<
     if (turma === undefined) throw new DomainException(ErrorCode.NAO_ENCONTRADO)
     if (!(await this.trechos.existeMaterialDaSerie({ serieId: turma.serieId, disciplinaId: pergunta.disciplinaId }))) throw new DomainException(ErrorCode.SEM_MATERIAL_DA_SERIE)
     const mensagem = conteudoDaMensagemDoUsuarioSchema.parse(pergunta.conteudo).texto
-    // Só os da conversa da pergunta: outra pode ter virado a mais recente depois do `202` (RF1).
-    const turnosAnteriores = (await conversa.anteriores(pergunta.threadId, pergunta.id, TURNOS_ANTERIORES_NA_CONVERSA, { soFalas: true })).reverse().map(turnoAnterior)
+    const { turnosAnteriores, conversaComTextoColado } = await conversaAteAPergunta(conversa, pergunta)
     // "Só conversar" (D18): a marca gravada com a execução. A resposta é sobre o último pedido dela, e é para ele
     // que se buscam os trechos: a fala "só conversar" não diz de que assunto se trata.
     const semProposta = gravada.resposta === 'so_conversar'
     const ultimoPedido = turnosAnteriores.findLast((turno) => turno.autor === 'professor')?.texto
     const buscadas = semProposta && ultimoPedido !== undefined ? [ultimoPedido, mensagem] : [mensagem]
-    // O texto colado não vai à busca, como não vai ao modelo (D55): o que sai dele é a resposta fixa, que não cita página.
-    const entregues = buscadas.some(trazTextoColadoNaConversa) ? [] : await this.trechos.find({ texto: buscadas.join(' '), disciplinaId: pergunta.disciplinaId, serieId: turma.serieId, limite: TRECHOS_NA_CONVERSA })
+    const entregues = await this.#trechosDaBusca(buscadas, conversaComTextoColado, { disciplinaId: pergunta.disciplinaId, serieId: turma.serieId })
     return {
       lido: { pergunta, entregues },
       entrada: {
@@ -72,8 +88,15 @@ export class ProporFerramentaCommand implements ExecucaoCommand<EntradaDaTarefa<
         trechos: entregues.map(({ materialId, pagina, texto }) => ({ materialId, pagina, texto })),
         turnosAnteriores,
         ...(semProposta ? { semProposta } : {}),
+        ...(conversaComTextoColado ? { conversaComTextoColado } : {}),
       },
     }
+  }
+
+  /** O texto colado não vai à busca, como não vai ao modelo (D55), e a conversa que o teve também não: o que sai é a resposta fixa, sem página. */
+  async #trechosDaBusca(buscadas: readonly string[], conversaComTextoColado: boolean, alcance: { disciplinaId: string; serieId: string }): Promise<readonly TrechoDoMaterial[]> {
+    if (conversaComTextoColado || buscadas.some(trazTextoColadoNaConversa)) return []
+    return this.trechos.find({ texto: buscadas.join(' '), ...alcance, limite: TRECHOS_NA_CONVERSA })
   }
 
   async concluir(saida: SaidaDaTarefa<typeof proporFerramenta>, { pergunta, entregues }: LidoDaProposta, tx: DatabaseTransaction, execucaoId: string): Promise<ResultadoGravado> {

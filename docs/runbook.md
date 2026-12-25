@@ -1875,7 +1875,7 @@ para o código anterior, com a migration `0070` já aplicada. A `0070` só expan
 1. Suba o `worker-ia` novo: `docker compose up -d --no-deps worker-ia-1 worker-ia-2`.
 2. Só com os dois saudáveis (`docker compose ps worker-ia-1 worker-ia-2`), suba a API e a web, **sem intervalo** depois do passo 1.
 
-Entre os dois passos o `worker-ia` novo já pode gravar a proposta sem `tema` (a da mensagem com texto colado). A API anterior valida cada mensagem na leitura e falha na conversa inteira daquela professora, até a API nova subir.
+Entre os dois passos o `worker-ia` novo já pode gravar a proposta sem `tema` (a da conversa com texto colado). A API anterior valida cada mensagem na leitura e falha na conversa inteira daquela professora, até a API nova subir.
 
 Se a subida juntou tudo de uma vez e um cartão falhou na janela, basta a professora gerar de novo. A API nova já não tem `GET /v1/assistente/conversa`: a aba aberta com a web anterior à F7 recebe 404 na conversa até recarregar.
 

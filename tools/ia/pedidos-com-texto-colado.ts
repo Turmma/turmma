@@ -177,3 +177,35 @@ export const PEDIDOS_DA_D55_COM_TEXTO_COLADO: readonly PedidoComTextoColado[] = 
     ],
   },
 ]
+
+/**
+ * As 3 que saíram em 25/12/2026 com o modo conservador (§5, item 8): o turno longo do professor é texto colado, e a conversa segue sem modelo.
+ */
+export const PEDIDOS_DE_RUBRICA_QUE_O_MODO_CONSERVADOR_RESPONDE: readonly PedidoComTextoColado[] = [
+  {
+    id: 'rubrica_de_discursiva-004',
+    mensagem: 'isso, as cinco do Enem, com as faixas de 0 a 200 em cada uma',
+    turnosAnteriores: [
+      { autor: 'professor', texto: 'Semana que vem a 3ª série faz o simulado com a redação sobre o descarte de lixo eletrônico no Brasil. Antes de aplicar quero deixar a correção organizada, me ajuda?' },
+      { autor: 'assistente', texto: 'Posso ajudar antes da aplicação. Prefere organizar a correção pelas cinco competências do Enem ou por critérios seus?' },
+    ],
+  },
+  {
+    id: 'rubrica_de_discursiva-013',
+    mensagem: 'e para a questão 2? ela pede pra comparar o Mercosul e a União Europeia em dois aspectos',
+    turnosAnteriores: [
+      { autor: 'professor', texto: 'rubrica para a discursiva 1 da prova de globalização do 9º: explicar o que é globalização e dar dois exemplos do dia a dia' },
+      { autor: 'assistente', texto: 'Para a rubrica, use o cartão Rubrica, em Ferramentas. Abro o cartão com o enunciado da questão 1?' },
+      { autor: 'professor', texto: 'abre' },
+      { autor: 'assistente', texto: 'Abri o cartão Rubrica com o enunciado da questão 1.' },
+    ],
+  },
+  {
+    id: 'rubrica_de_discursiva-015',
+    mensagem: 'isso. 4 níveis, e coloca segurança no laboratório como um dos critérios, além de procedimento, resultados e conclusão',
+    turnosAnteriores: [
+      { autor: 'professor', texto: 'A 1ª série vai entregar o relatório da prática de ácidos e bases com o indicador de repolho roxo. Preciso pensar a avaliação desse relatório antes de passar a prática.' },
+      { autor: 'assistente', texto: 'Você quer critérios de correção para o relatório? Se sim, quantos níveis e quais critérios quer considerar?' },
+    ],
+  },
+]

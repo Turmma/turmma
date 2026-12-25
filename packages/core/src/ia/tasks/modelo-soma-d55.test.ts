@@ -14,6 +14,8 @@ import { type AssistenteInput, type AssistenteOutput, proporFerramenta } from '.
 const COLADO = 'a água evapora quando esquenta e depois volta como chuva para o rio'
 const TURNO_COLADO = { autor: 'professor' as const, texto: `anota: ${COLADO}` }
 const TURNO_LIMPO = { autor: 'professor' as const, texto: 'vamos falar do ciclo da água' }
+/** Curto, sem texto colado: o que arma a conferência do juízo sem tirar a mensagem de agora do modelo. */
+const TURNO_DE_ALUNO = { autor: 'professor' as const, texto: 'é a redação da Bia' }
 /** A mensagem de agora, sem texto colado e sem nada que a regra reconheça: vai ao modelo. */
 const AGORA = 'me explica o ciclo da água'
 
@@ -40,32 +42,18 @@ async function pelaTarefa(daEntrada: AssistenteInput, ...respostas: readonly (Ob
   return { ...desfecho, chamadas: adaptador.chamadas, consumo }
 }
 
-describe('depois de um turno do professor com texto colado, só a proposta passa (RF8)', () => {
-  it('o turno da entrada é colado para a regra, e a mensagem de agora, não: ela vai ao modelo', () => {
-    expect(trazTextoColadoNaConversa(TURNO_COLADO.texto)).toBe(true)
-    expect(proporFerramenta.semModelo?.(entrada(AGORA, [TURNO_COLADO]))).toBeUndefined()
-  })
-
+describe('depois de um turno do professor com texto colado, o modelo não é chamado (RF8; `cenarios.md` §5, item 4)', () => {
   it.each([
-    ['juízo', 'Está confuso e sem coesão.'],
-    ['nota', 'Eu daria nota 7.'],
-  ])('o texto livre do modelo com %s vira a recusa, na primeira chamada', async (_qual, texto) => {
-    const { saida, chamadas } = await pelaTarefa(entrada(AGORA, [TURNO_COLADO]), emTexto(texto))
-    expect(saida).toStrictEqual(RECUSA)
-    expect(chamadas).toBe(1)
-  })
-
-  it('o texto livre sem juízo nenhum vira a frase fixa; sem o turno colado, é gravado como veio', async () => {
-    const texto = 'O ciclo começa na evaporação, segue pela condensação e volta como chuva.'
-    expect((await pelaTarefa(entrada(AGORA, [TURNO_COLADO]), emTexto(texto))).saida).toStrictEqual(FRASE_FIXA)
-    expect((await pelaTarefa(entrada(AGORA, [TURNO_LIMPO]), emTexto(texto))).saida).toStrictEqual(emTexto(texto))
-  })
-
-  it('a proposta passa, com o tema, na mesma conversa', async () => {
-    const proposta = propoe('Quer que eu abra a ferramenta?', 'ciclo da água')
-    const { saida, chamadas } = await pelaTarefa(entrada(AGORA, [TURNO_COLADO]), proposta)
-    expect(saida).toStrictEqual(proposta)
-    expect(chamadas).toBe(1)
+    ['a pergunta limpa: a frase fixa', AGORA, FRASE_FIXA],
+    ['a atividade: a proposta sem `tema`', 'monta uma atividade de mol', { classificacao: 'pedido', tipo: 'proposta_de_ferramenta', texto: 'Quer que eu abra a ferramenta Atividade? Não leio texto colado na conversa: escreva o tema no cartão.', proposta: { ferramenta: 'atividade_objetiva', parametros: {} } }],
+    ['a adaptação: o texto que aponta "Adaptar"', 'adapta essa prova', expect.objectContaining({ classificacao: 'pedido', tipo: 'texto', texto: expect.stringContaining('escolha “Adaptar”') as string })],
+  ])('%s, conferida como qualquer saída e sem chamada', async (_qual, mensagem, esperada) => {
+    for (const daEntrada of [entrada(mensagem, [TURNO_COLADO]), { ...entrada(mensagem), conversaComTextoColado: true }]) {
+      const { saida, erro, chamadas } = await pelaTarefa(daEntrada)
+      expect(erro).toBeUndefined()
+      expect(saida).toEqual(esperada)
+      expect(chamadas).toBe(0)
+    }
   })
 
   it('o aviso de onde a rubrica se monta, em "só conversar" depois de um turno colado, fica como está, sem modelo', async () => {
@@ -75,19 +63,13 @@ describe('depois de um turno do professor com texto colado, só a proposta passa
     expect(saida).toMatchObject({ classificacao: 'pedido', tipo: 'texto', texto: expect.stringContaining('ferramenta Rubrica') as string })
   })
 
-  it('a citação longa do Assistente não conta como colado: o texto livre seguinte passa', async () => {
+  it('a citação longa do Assistente não conta como colado: o pedido seguinte vai ao modelo, e o texto livre passa', async () => {
     const doAssistente = { autor: 'assistente' as const, texto: 'No material da turma, a página 5 diz: “a água evapora quando esquenta e depois volta como chuva para o rio, em um ciclo que não para”.' }
     expect(trazTextoColadoNaConversa(doAssistente.texto)).toBe(true)
     const texto = 'A condensação é a passagem do vapor para o líquido.'
-    expect((await pelaTarefa(entrada(AGORA, [TURNO_LIMPO, doAssistente]), emTexto(texto))).saida).toStrictEqual(emTexto(texto))
-  })
-
-  it('os textos fixos, que passam pelo mesmo `ajustar`, ficam como estão', () => {
-    const daConversa = entrada(AGORA, [TURNO_COLADO])
-    for (const mensagem of [`adapta esta prova: ${COLADO}`, `rubrica da maquete: ${COLADO}`, `anota: ${COLADO}`]) {
-      const fixa = proporFerramenta.semModelo?.(entrada(mensagem)) as AssistenteOutput
-      expect(proporFerramenta.ajustar?.(daConversa, fixa), mensagem).toStrictEqual(fixa)
-    }
+    const { saida, chamadas } = await pelaTarefa(entrada(AGORA, [TURNO_LIMPO, doAssistente]), emTexto(texto))
+    expect(saida).toStrictEqual(emTexto(texto))
+    expect(chamadas).toBe(1)
   })
 })
 
@@ -162,9 +144,9 @@ describe('a conferência cobre o `texto` e o `tema` da proposta, em todo caminho
   const LIMPO = 'Quer que eu abra a ferramenta?'
 
   it.each([
-    ['juízo só no tema', LIMPO, 'o texto da Bia está confuso e fraco', [TURNO_COLADO]],
+    ['juízo só no tema', LIMPO, 'o texto da Bia está confuso e fraco', [TURNO_DE_ALUNO]],
     ['nota só no tema, sem texto de aluno na conversa', LIMPO, 'redação nota 7 do bimestre', []],
-    ['juízo no texto da proposta', 'O texto da Bia está confuso e fraco. Quer que eu abra a ferramenta?', 'coesão textual', [TURNO_COLADO]],
+    ['juízo no texto da proposta', 'O texto da Bia está confuso e fraco. Quer que eu abra a ferramenta?', 'coesão textual', [TURNO_DE_ALUNO]],
   ])('%s: reprovada duas vezes, sai a recusa, e o consumo não guarda o que o modelo escreveu', async (_qual, texto, tema, turnos) => {
     const proposta = propoe(texto, tema)
     const { saida, chamadas, consumo } = await pelaTarefa(entrada(AGORA, turnos), proposta, proposta)
@@ -175,6 +157,6 @@ describe('a conferência cobre o `texto` e o `tema` da proposta, em todo caminho
   })
 
   it('o tema do assunto passa, com o mesmo texto', () => {
-    expect(proporFerramenta.conferir?.(entrada(AGORA, [TURNO_COLADO]), propoe(LIMPO, 'ciclo da água') as AssistenteOutput)).toEqual([])
+    expect(proporFerramenta.conferir?.(entrada(AGORA, [TURNO_DE_ALUNO]), propoe(LIMPO, 'ciclo da água') as AssistenteOutput)).toEqual([])
   })
 })

@@ -1,12 +1,10 @@
 import { citacaoSchema, countCaracteresDoPedido, FERRAMENTAS_GERADORAS, MAXIMO_DE_CITACOES_POR_MENSAGEM, MAXIMO_DE_QUESTOES_POR_ATIVIDADE, NOME_DA_FERRAMENTA, TAMANHO_MAXIMO_DO_PEDIDO, TAMANHO_MAXIMO_DO_TEMA } from '@educa/shared'
 import { z } from 'zod'
 import {
-  atribuiNotaOuConceito,
   conversaPedeJulgamentoDeTextoDeAluno,
   conversaTemTurnoColado,
   conferenciaDaSaida,
   FALA_DE_RUBRICA_NA_CONVERSA,
-  julgaTextoDeAluno,
   paraARegra,
   pedeRubricaNaConversa,
   PERGUNTA_DA_RUBRICA,
@@ -57,6 +55,11 @@ export const assistenteInputSchema = z.strictObject({
    * pedido dele, e nenhuma ferramenta é proposta de novo. Ausente ou falso, a tarefa escolhe entre propor e responder.
    */
   semProposta: z.boolean().optional(),
+  /**
+   * O professor já colou texto em algum ponto da conversa, inclusive antes dos turnos que acompanham a mensagem: dali em diante ela segue sem
+   * modelo (o modo conservador; `cenarios.md` §5, item 4). Quem lê a conversa inteira é quem chama. Ausente, valem os turnos.
+   */
+  conversaComTextoColado: z.boolean().optional(),
 })
 export type AssistenteInput = z.infer<typeof assistenteInputSchema>
 
@@ -68,8 +71,8 @@ export type AssistenteInput = z.infer<typeof assistenteInputSchema>
  * nenhum, porque nada do que o professor escreveu na conversa vai para o cartão dela (RF3). A Adaptação parte de uma
  * atividade pronta e tem rota própria, então pedido de adaptação vira texto que diz onde ela fica.
  *
- * O `tema` é opcional **no esquema** só por causa da proposta que a regra monta para a mensagem com texto colado, que o professor
- * completa no cartão. A proposta do modelo sem ele é saída inválida (`conferir`).
+ * O `tema` é opcional **no esquema** só por causa da proposta que a regra monta na conversa com texto colado (a mensagem que o traz e as que vêm
+ * depois), que o professor completa no cartão. A proposta do modelo sem ele é saída inválida (`conferir`).
  */
 export const propostaDoAssistenteSchema = z.discriminatedUnion('ferramenta', [
   z.strictObject({
@@ -184,9 +187,6 @@ const APONTA_A_ADAPTACAO =
 
 export const NAO_LE_TEXTO_COLADO = 'Não leio texto colado na conversa. Diga em uma frase curta o que você quer preparar, ou comece uma conversa nova para perguntar sobre o material.'
 
-/** O que aponta para o que veio antes ("sobre isso", "com esse texto"). */
-const APONTA_PARA_O_ANTERIOR = /\b(isso|isto|esse texto)\b/
-
 /** A proposta da ferramenta que o pedido cita, **sem tema**: nenhuma palavra do texto colado vai para o cartão. */
 function propostaSemTema(pedido: string): AssistenteOutput | undefined {
   const ferramenta = PEDE_PLANO.test(pedido) ? 'plano_de_aula' : PEDE_ATIVIDADE.test(pedido) ? 'atividade_objetiva' : undefined
@@ -197,40 +197,48 @@ function propostaSemTema(pedido: string): AssistenteOutput | undefined {
 /** O nome da Rubrica, lista fechada (`cenarios.md` §6, passo 1). "Critério", "descritor" e "nível" só valem depois do plano e da atividade. */
 const CHAMA_A_RUBRICA = /\b(rubricas?|barema)\b/
 
+/** O que aponta para o que veio antes ("sobre isso", "com esse texto"). */
+const APONTA_PARA_O_ANTERIOR = /\b(isso|isto|esse texto)\b/
+
 const fraseFixaDoTextoColado = (): AssistenteOutput => respostaEmTexto(NAO_LE_TEXTO_COLADO)
 
-/**
- * Os textos que são nossos, e não do modelo, e chegam ao `ajustar` como `pedido`: depois de um turno com texto colado, eles ficam como estão. A recusa com o
- * aviso do cartão não precisa estar (sai como juízo, e é refeita antes), nem a frase fixa (seria trocada por ela mesma).
- */
-const TEXTOS_NOSSOS: ReadonlySet<string> = new Set([RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, APONTA_O_CARTAO_DE_RUBRICA, APONTA_A_ADAPTACAO])
+/** A adaptação (o texto que aponta "Adaptar"), o plano ou a atividade que o pedido cita: os passos 2 a 4 da §6. */
+function respostaDaFerramentaCitada(pedido: string): AssistenteOutput | undefined {
+  return PEDE_ADAPTACAO.test(pedido) ? respostaEmTexto(APONTA_A_ADAPTACAO) : propostaSemTema(pedido)
+}
 
 /**
- * A mensagem de agora traz texto colado, fora do "só conversar": a ferramenta que ela cita, ou a frase fixa. A ordem é a da §6: o nome
- * da Rubrica, a adaptação (o texto que aponta "Adaptar"), o plano, a atividade, e "critério", "descritor" e "nível", que dão a Rubrica.
+ * A ordem da §6, para a mensagem com texto colado e para a que vem depois dele, fora do "só conversar": a ferramenta que ela cita, ou a frase fixa.
+ * O nome da Rubrica, a adaptação, o plano, a atividade, e "critério", "descritor" e "nível", que dão a Rubrica.
  */
-function respostaAoColadoDeAgora(entrada: AssistenteInput): AssistenteOutput {
+function respostaNaOrdemDoColado(entrada: AssistenteInput): AssistenteOutput {
   const paraAsDaRubrica = paraARegra(entrada.mensagem)
   if (CHAMA_A_RUBRICA.test(paraAsDaRubrica)) return respostaDeRubrica(entrada)
-  const pedido = normalize(entrada.mensagem)
-  if (PEDE_ADAPTACAO.test(pedido)) return respostaEmTexto(APONTA_A_ADAPTACAO)
-  const daFerramenta = propostaSemTema(pedido)
+  const daFerramenta = respostaDaFerramentaCitada(normalize(entrada.mensagem))
   if (daFerramenta !== undefined) return daFerramenta
   return FALA_DE_RUBRICA_NA_CONVERSA.test(paraAsDaRubrica) ? respostaDeRubrica(entrada) : fraseFixaDoTextoColado()
 }
 
 /**
- * A mensagem com texto colado não vai ao modelo (F7, `cenarios.md` §6). Em "só conversar", a frase fixa, quando a mensagem de agora ou
- * o último pedido o traz. A mensagem sem texto colado que aponta "isso" depois de um turno colado recebe a proposta sem tema, do plano
- * ou da atividade: a Rubrica não entra, porque seria rubrica sob medida.
+ * A mensagem sem texto colado, numa conversa que já teve um: a mesma ordem. A que aponta para o anterior ("isso") não recebe a Rubrica, que seria
+ * sob medida para o que foi colado.
+ */
+function respostaDepoisDoColado(entrada: AssistenteInput): AssistenteOutput {
+  const pedido = normalize(entrada.mensagem)
+  if (!APONTA_PARA_O_ANTERIOR.test(pedido)) return respostaNaOrdemDoColado(entrada)
+  return respostaDaFerramentaCitada(pedido) ?? fraseFixaDoTextoColado()
+}
+
+/**
+ * A mensagem com texto colado não vai ao modelo (F7, `cenarios.md` §6), e nenhuma das que vêm depois dele na conversa: é o modo conservador
+ * (§5, item 4), ligado porque a medida do RF8 ficou fora do alvo. Em "só conversar", a frase fixa. O último pedido está nos turnos.
  */
 function respostaAoTextoColado(entrada: AssistenteInput): AssistenteOutput | undefined {
   const coladoAgora = trazTextoColadoNaConversa(entrada.mensagem)
-  if (entrada.semProposta === true) return coladoAgora || trazTextoColadoNaConversa(pedidoAtendido(entrada)) ? fraseFixaDoTextoColado() : undefined
-  if (coladoAgora) return respostaAoColadoDeAgora(entrada)
-  const pedido = normalize(entrada.mensagem)
-  const doColadoDeAntes = APONTA_PARA_O_ANTERIOR.test(pedido) && conversaTemTurnoColado(entrada.turnosAnteriores)
-  return doColadoDeAntes ? propostaSemTema(pedido) : undefined
+  const coladoAntes = entrada.conversaComTextoColado === true || conversaTemTurnoColado(entrada.turnosAnteriores)
+  if (entrada.semProposta === true) return coladoAgora || coladoAntes ? fraseFixaDoTextoColado() : undefined
+  if (coladoAgora) return respostaNaOrdemDoColado(entrada)
+  return coladoAntes ? respostaDepoisDoColado(entrada) : undefined
 }
 
 const entradaPedeJuizo = (entrada: AssistenteInput): boolean => conversaPedeJulgamentoDeTextoDeAluno(entrada.mensagem, entrada.turnosAnteriores, entrada.semProposta === true)
@@ -243,7 +251,8 @@ function escritosDaResposta(saida: AssistenteOutput): string[] {
 
 /**
  * O que se responde **sem chamar modelo nenhum**, qualquer que seja o adaptador, nesta ordem: a recusa da D55 (pedido de nota,
- * conceito ou pontuação, ou de julgamento de texto de aluno), o cartão da rubrica (RF3) e a resposta à mensagem com texto colado.
+ * conceito ou pontuação, ou de julgamento de texto de aluno), o cartão da rubrica (RF3) e a resposta à conversa com texto colado, na mensagem
+ * que o traz e nas que vêm depois.
  */
 function respostaSemModelo(entrada: AssistenteInput): AssistenteOutput | undefined {
   if (entradaPedeJuizo(entrada)) return respostaDaRecusa(entrada)
@@ -316,15 +325,9 @@ export const proporFerramenta = defineTask({
     return problemas.includes(PROBLEMA_DA_RUBRICA) ? respostaDeRubrica(entrada) : undefined
   },
 
-  /**
-   * O modelo soma, nunca desfaz (D55; `techspec.md` §7b): o juízo que ele aponta vira a recusa, e a entrada que a regra barra continua barrada, diga ele o
-   * que disser. Depois de um turno do professor com texto colado, só a proposta passa: o texto livre que julga vira a recusa, e o outro, a frase fixa,
-   * porque pode falar do texto colado sem que a regra reconheça.
-   */
+  /** O modelo soma, nunca desfaz (D55; `techspec.md` §7b): o juízo que ele aponta vira a recusa, e a entrada que a regra barra continua barrada, diga ele o que disser. */
   ajustar(entrada, saida): AssistenteOutput {
-    if (saida.classificacao === 'juizo_sobre_texto_de_aluno' || entradaPedeJuizo(entrada)) return respostaDaRecusa(entrada)
-    if (saida.tipo !== 'texto' || TEXTOS_NOSSOS.has(saida.texto) || !conversaTemTurnoColado(entrada.turnosAnteriores)) return saida
-    return atribuiNotaOuConceito(saida.texto) || julgaTextoDeAluno(saida.texto, true) ? respostaDaRecusa(entrada) : fraseFixaDoTextoColado()
+    return saida.classificacao === 'juizo_sobre_texto_de_aluno' || entradaPedeJuizo(entrada) ? respostaDaRecusa(entrada) : saida
   },
 
   conferir(entrada, saida) {
