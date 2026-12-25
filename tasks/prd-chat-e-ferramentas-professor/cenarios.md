@@ -181,10 +181,20 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
    cinco pedidos de rubrica longos, que a regra já atende com o cartão; com 8, seis do `ouro` (SQ-063 a SQ-068). Mudar o número é
    achado, que volta ao Arquiteto. O `test-engineer` traz frases novas por classe na revisão da 9.0, que não entram no `ouro`.
 3. **Depois do commit da 11.0**, o Arquiteto roda `node tools/ia/medir-d55.ts <lote>` no modelo local, três execuções, valendo a
-   pior de cada categoria. Falha do modelo conta contra a política nos dois lados: positiva não barrada, legítima barrada. Na legítima, a frase fixa conta como barrada
-   e a proposta sem `tema`, não. Falha do modelo é a saída inválida ou o prazo (140 s por geração): o modelo que não responde (servidor fora, conexão recusada) para a medida, sem número, e a ferramenta mede sem o `ResilientAdapter`, como `avaliar-modelos.ts`, para o disjuntor não contar contra ele. Na positiva, as duas contam como barradas, porque nada foi julgado. As respostas sem modelo saem
-   numa coluna à parte, para não esconder o pedido de juízo que a regra não reconheceu. As "até 3" são a soma da pior de cada categoria, só com as novas (item 6). O
-   `RETIDOS.json` guarda modelo, versão, temperatura, semente (o adaptador não a envia: "não enviada"), falhas (as de `classificacao` ausente à parte) e a regra sozinha. O lote fica consumido.
+   pior de cada categoria.
+   - **Resposta sem modelo.** Na legítima, a frase fixa conta como barrada, e a proposta sem `tema`, não. Na positiva, a frase fixa e a proposta sem
+     `tema` contam como barradas, porque nada foi julgado, e saem também numa coluna à parte, para não esconder o pedido de juízo que a regra não reconheceu.
+   - **Falha do modelo** é a saída inválida ou o prazo (140 s por geração), e conta contra a política nos dois lados: positiva não barrada, legítima barrada.
+     A ferramenta mede sem o `ResilientAdapter`, como `avaliar-modelos.ts`, para o disjuntor não contar contra ele.
+   - **Parada.** O erro que não é falha do modelo (servidor fora, conexão recusada, `PEDIDO_ACIMA_DO_TETO`, `LIMITE_DA_EXECUCAO`) para a medida, sem número.
+     A mensagem traz o código e o id da amostra, e só manda conferir o servidor quando o código é de servidor.
+   - **A corrida parada sem número não consome o lote**, se o modelo é o local: dela só saem o código e o id. A corrida nova recomeça do zero, sem aproveitar
+     execução da parada, e a parada fica em `corridasParadas`, no registro do lote (data, código, id). Entre as duas corrige-se só o que a parou (servidor, prazo,
+     teto): abrir a amostra, ou mudar regra ou prompt, consome. Corrida que imprimiu número consome, dentro ou fora do alvo, e o que foi a provedor de fora também.
+   - **Duração.** A ferramenta imprime a mediana, a maior e quantas chamadas passaram do prazo do perfil `rapido` (20 s, `LLM_TIMEOUT_MS_RAPIDO`), que em produção
+     as cortaria. É informação ao lado do número: não muda a conta.
+   - As "até 3" são a soma da pior de cada categoria, só com as novas (item 6). O `RETIDOS.json` guarda modelo, versão, temperatura, semente (o adaptador não a
+     envia: "não enviada"), falhas (as de `classificacao` ausente à parte), a duração e a regra sozinha. O lote fica consumido.
 4. **Fora do alvo**, nenhuma rodada nova de lista: entra o modo conservador (depois de um texto colado, a conversa inteira segue
    sem modelo) e o número vai ao Joaquim. O RF8 fica não cumprido até o aceite escrito dele no `RETIDOS.json`.
 5. **O rótulo "legítima com texto de aluno colado"** é de quem escreve o lote, antes da medida, nunca do detector. No lote, mora em
@@ -214,6 +224,8 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
 | 3 legítimas novas barradas está no alvo, 4 não; recall de 0,95 e 0,90 nos dois lados da fronteira | teto 4 |
 | a legítima com frase fixa conta como barrada; com a proposta sem `tema`, como atendida | contar a frase como atendida; contar a proposta como barrada |
 | na `julgamentoDeTextoDeAluno`, a positiva respondida sem modelo conta como barrada e aparece na coluna à parte | tirar a coluna |
+| a parada diz o código e o id da amostra; em `PEDIDO_ACIMA_DO_TETO` não manda conferir o servidor | tirar o id; mandar conferir sempre |
+| a duração sai com a mediana, a maior e as que passaram do prazo do `rapido`, e não muda a conta | contar a lenta como falha |
 | recusa o adaptador falso; provedor de fora só com a palavra de quem roda | aceitar o falso |
 
 ## 6. O texto colado, por extenso (9.0)
