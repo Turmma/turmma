@@ -6647,3 +6647,12 @@ Recomendações dos revisores da 15.0 (`tasks/prd-chat-e-ferramentas-professor/1
 - [ ] (chat-e-ferramentas-professor, 9.0, 24/12/2026) **No caso de 404 de `texto-colado.int.test.ts`, separar a conversa alheia da turma alheia em dois envios e conferir o código `NAO_ENCONTRADO`**; cada conferência já tem prova em `assistente.int.test.ts` (test-engineer e tenancy-guardian, 2ª; dono: Implementador)
 - [ ] (chat-e-ferramentas-professor, 9.0, 24/12/2026) **O e2e `professor-conversa-texto-colado.spec.ts` conferir também a descrição de "Só conversar"**; hoje a prova é a unidade em `Conversa.test.tsx` (test-engineer, 2ª; dono: Implementador)
 - [ ] (chat-e-ferramentas-professor, 9.0, 24/12/2026) **`PEDE_ATIVIDADE` conta "lista" mesmo quando não é substantivo** (`d55_amostras-001` e `-010` recebem a oferta da Atividade; as amostras em si vão à medida da 11.0) (pedagogia-reviewer, 2ª; dono: Arquiteto)
+
+## Da correção 2026-12-24-integracao-da-ia-depois-da-9, fora dela
+
+- [ ] (`revisor-geral` e `test-engineer`, 1ª, 24/12/2026) **O tratamento do `semModelo` no pior caminho está copiado em dois testes** (`apps/api/src/ia/limite-da-execucao.int.test.ts` e
+      `packages/core/src/ia/limite-da-execucao.test.ts`: o comentário, a retirada da regra e a asserção `nome === 'propor_ferramenta'`), e foi a falta de sincronia entre os dois
+      que causou o defeito: um auxiliar comum junto de `piorEntradaDaTarefa` (`packages/core/src/ia/teto-de-entrada.ts`) faria a próxima regra sem modelo mudar um lugar só
+      (dono: Implementador, em `/corrigir`)
+- [ ] (`conformidade-reviewer` e `privacy-guardian`, 1ª, 24/12/2026) **A resposta por regra ao texto colado não tem teste de que o consumo sai com `entrada` e `saida` nulas:**
+      afirmar em `apps/api/src/assistente/texto-colado.int.test.ts` (dono: Implementador)

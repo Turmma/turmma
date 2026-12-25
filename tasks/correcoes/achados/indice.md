@@ -2387,3 +2387,10 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2026-12-24 22:17:41 | `infra-guardian` | 1ª | APROVADO | `2026-12-24-lateral-do-professor-no-e2e` | tasks/correcoes/2026-12-24-lateral-do-professor-no-e2e.md, "Mesmo padrão": a lista de conferidos não cita e2e/areas.spec.ts:177, 319, 423 e 618,… |
 | 2026-12-24 22:17:48 | `revisor-geral` | 1ª | APROVADO | `2026-12-24-lateral-do-professor-no-e2e` | Lista do "Mesmo padrão" incompleta. O passo 2 de `corrigir` pede que o documento liste os casos conferidos. Em `tasks/correcoes/2026-12-24-lateral-do-professor-… |
 | 2026-12-24 22:18:14 | `test-engineer` | 1ª | APROVADO | `2026-12-24-lateral-do-professor-no-e2e` | O inventário de "Mesmo padrão" no documento está incompleto. Também leem os links de `Seções` por `toHaveText`: |
+| 2026-12-24 23:17:00 | `revisor-geral` | 1ª | APROVADO | `2026-12-24-integracao-da-ia-depois-da-9` | `apps/api/src/ia/limite-da-execucao.int.test.ts:363-366`: o comentário, a retirada do `semModelo` e a asserção `nome === 'propor_ferramenta'` agora estão… |
+| 2026-12-24 23:18:15 | `conformidade-reviewer` | 1ª | APROVADO | `2026-12-24-integracao-da-ia-depois-da-9` | duas, abaixo |
+| 2026-12-24 23:18:35 | `privacy-guardian` | 1ª | APROVADO | `2026-12-24-integracao-da-ia-depois-da-9` | `apps/api/src/assistente/texto-colado.int.test.ts:59`: o caso lê só a `origem` da linha de consumo. O texto colado é o que mais pode trazer redação de aluno,… |
+| 2026-12-24 23:18:56 | `infra-guardian` | 1ª | APROVADO | `2026-12-24-integracao-da-ia-depois-da-9` | uma, abaixo |
+| 2026-12-24 23:19:34 | `test-engineer` | 1ª | APROVADO | `2026-12-24-integracao-da-ia-depois-da-9` | `apps/api/src/ia/ia.int.test.ts:1070`: a mensagem está a uma palavra do limite do detector. Uma frase mais curta, que mantenha o nome e a dislexia, evita que o… |
+| 2026-12-24 23:29:59 | `test-engineer` | 2ª | APROVADO | `2026-12-24-integracao-da-ia-depois-da-9` | nenhuma nova |
+| 2026-12-24 23:30:03 | `revisor-geral` | 2ª | APROVADO | `2026-12-24-integracao-da-ia-depois-da-9` | nenhuma nova |
