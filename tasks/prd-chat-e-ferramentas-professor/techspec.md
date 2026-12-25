@@ -117,7 +117,7 @@ de ano encerrado**, e a lista não a traz; sem a cláusula de `usuario_id`, o te
 
 ## 7b. Conformidade CNE
 
-A mesma política em todo caminho (RF9), sobre a mensagem e os 8 turnos.
+A mesma política em todo caminho (RF9), sobre a mensagem e os 8 turnos; o texto colado conta na conversa inteira, também para o juízo na entrada (`cenarios.md` §6).
 
 - **Texto colado** (9.0; por extenso em `cenarios.md` §6), só em mensagem do professor: tudo o que `trazTextoColado` reconhece hoje
   (160 caracteres ou mais, com ou sem separador), **mais** o trecho de 10 palavras ou mais entre aspas, **antes ou depois** de
