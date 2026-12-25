@@ -65,10 +65,11 @@ export const TEXTO_DO_MATERIAL_FORA_DE_USO = 'O material que esta atividade cita
 const MATERIAL_FORA_DE_USO: readonly ErrorCode[] = [ErrorCode.LICENCA_VENCIDA, ErrorCode.EDICAO_SUBSTITUIDA]
 
 /**
- * A recusa por tamanho que chega com a professora já escrevendo outra coisa (RF7): o texto recusado não volta, e a frase diz
- * de qual pedido ela fala. É da tela: o código é o mesmo `MENSAGEM_LONGA_DEMAIS`.
+ * A recusa por tamanho que chega com a professora já escrevendo outra coisa (RF7): o texto recusado não volta enquanto a tela está aberta, e a frase diz
+ * de qual pedido ela fala, sem pedir que ela resuma um texto que não está na tela. É da tela: o código é o mesmo
+ * `MENSAGEM_LONGA_DEMAIS`.
  */
-export const TEXTO_DO_PEDIDO_ANTERIOR_RECUSADO = `O pedido anterior não foi enviado: passou de ${String(TAMANHO_MAXIMO_DO_PEDIDO)} caracteres. O que você escreveu depois continua na caixa. O Assistente trabalha com o material da escola, e texto novo entra pela coordenação. Para pedir de novo, resuma o texto ou use o formulário da ferramenta; rubrica de enunciado próprio se faz no cartão Rubrica.`
+export const TEXTO_DO_PEDIDO_ANTERIOR_RECUSADO = `O pedido anterior não foi enviado: passou de ${String(TAMANHO_MAXIMO_DO_PEDIDO)} caracteres. O que você escreveu depois continua na caixa.`
 
 interface PropsDaFalha {
   readonly erro: ErrorCode

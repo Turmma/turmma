@@ -28,13 +28,14 @@ import { ArtefatoNaConversa } from './ArtefatoNaConversa'
 import { useGerirConversa } from './GerirConversa'
 import { cartaoDaProposta, ficaDepoisDoCartao, itensDaConversa, marcaDoFim, mensagensNaTela, pedidoDeSoConversar, pendenteNaConversa, propostaQuePergunta, type ItemDaConversa } from './conversa'
 import { ferramentaDoCatalogo } from '../ferramentas/ferramentas'
-import { anotarGeradoNoCartao, openCartaoNaConversa, cartaoDaConversa, cicloDaConversa, geracaoDaFerramenta, CONTEXTO_ESCOLHIDO, CONVERSA_NASCIDA, CONVERSA_NOVA, FOCAR_A_CAIXA, ESCOLHAS_DAS_PROPOSTAS, TEXTO_PARA_O_INICIO, useEnvioDaConversa, type EscolhaDaProposta, type PedidoDaConversa } from './memoria-do-professor'
+import { anotarGeradoNoCartao, openCartaoNaConversa, cartaoDaConversa, cicloDaConversa, geracaoDaFerramenta, CONTEXTO_ESCOLHIDO, CONVERSA_NASCIDA, CONVERSA_NOVA, FOCAR_A_CAIXA, ESCOLHAS_DAS_PROPOSTAS, TEXTO_PARA_O_INICIO, useEnvioDaConversa, pedidoQueConta, recusadoJaMexido, type EscolhaDaProposta, type PedidoDaConversa } from './memoria-do-professor'
 import { turmaEscolhida, turmasDaProfessora } from '../comum/turmas-da-professora'
 
 /** "Só conversar" só promete o que vai fazer (regra 50, item 8): a rubrica não se escreve aqui, e o texto colado não é lido em nenhuma das duas saídas. */
 function descricaoDeSoConversar(proposta: Extract<MensagemDoAgente, { tipo: 'proposta_de_ferramenta' }>['proposta']): string {
   if (proposta.ferramenta === 'rubrica') return 'Sigo aqui, sem abrir; a rubrica só se monta na ferramenta.'
-  // A proposta sem tema é a da mensagem com texto colado, e "só conversar" depois dela recebe a frase fixa.
+  // A proposta sem tema é a da mensagem com texto colado, e "só conversar" depois dela recebe a frase fixa. A que nasce de
+  // "sobre isso" também vem sem tema, e o "só conversar" dela vai ao modelo.
   return proposta.parametros.tema === undefined ? 'Sigo aqui, sem abrir; o texto colado continua sem ser lido.' : 'Sigo respondendo aqui, sem salvar nada.'
 }
 
@@ -120,6 +121,16 @@ export default function Conversa({ conversaId }: { readonly conversaId?: string 
   return <TelaDaConversa key={tela} conversaId={conversaId} aoNascer={aoNascer} />
 }
 
+/**
+ * A marca de "ela já mexeu", lida quando a conversa entra na tela, e não ao vivo: a recusa em que ela mexe com a tela aberta
+ * só deixa de contar quando ela sai e volta. A conversa que nasce troca de `chave` sem remontar a tela, e a marca é relida.
+ */
+function useMexidaAoEntrar(chave: string): string | undefined {
+  const [lida, definirLida] = useState(() => ({ chave, mexida: recusadoJaMexido(chave).read() }))
+  if (lida.chave !== chave) definirLida({ chave, mexida: recusadoJaMexido(chave).read() })
+  return lida.mexida
+}
+
 function TelaDaConversa({ conversaId, aoNascer }: { readonly conversaId: string | undefined; readonly aoNascer: (conversaId: string) => void }) {
   const [, navegar] = useLocation()
   const chave = conversaId ?? CONVERSA_NOVA
@@ -134,7 +145,9 @@ function TelaDaConversa({ conversaId, aoNascer }: { readonly conversaId: string 
   const lugarDoCartao = conversaId ?? (cartaoDaNova === undefined ? (nascida ?? CONVERSA_NOVA) : CONVERSA_NOVA)
   const cartaoNaMemoria = useTabStore(cartaoDaConversa(lugarDoCartao))
   const escolhas = useTabStore(ESCOLHAS_DAS_PROPOSTAS) ?? {}
-  const { ciclo, demorando, start: iniciar, repetir } = useExecutionLifecycle(cicloDaConversa(chave), useEnvioDaConversa())
+  const { ciclo: cicloNaAba, demorando, start: iniciar, repetir } = useExecutionLifecycle(cicloDaConversa(chave), useEnvioDaConversa())
+  const mexidaAoEntrar = useMexidaAoEntrar(chave)
+  const ciclo = pedidoQueConta(cicloNaAba, mexidaAoEntrar)
   const fim = useRef<HTMLDivElement>(null)
   // Do `md` para cima a página não rola: a tela cabe na janela, e as mensagens rolam por dentro, com a caixa embaixo.
   const miolo = useTopoDoMiolo<HTMLDivElement>()
@@ -231,7 +244,7 @@ function TelaDaConversa({ conversaId, aoNascer }: { readonly conversaId: string 
     // Quem está dentro do cartão fica onde está: o `202`, que troca o "pensando" de lugar, não a leva ao fim.
     if (secaoDoCartao.current?.contains(document.activeElement) === true) return
     fim.current?.scrollIntoView({ block: 'end' })
-    // A frase do pedido anterior chega um desenho depois da do RF7 e é mais comprida: sem rolar de novo, o fim dela fica atrás da caixa.
+    // A frase do pedido anterior entra um desenho depois da do RF7, no mesmo lugar: a tela vai até o fim com ela.
   }, [marca, doPedidoAnterior])
 
   // O foco acompanha o que a professora acabou de fazer (regra 50, item 11). O botão que ela acionou sumiu — o enviar da

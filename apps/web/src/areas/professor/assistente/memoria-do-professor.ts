@@ -41,10 +41,18 @@ function lugaresPorConversa<T>(mapa: TabStore<PorConversa<T>>): (chave: string) 
 export const cicloDaConversa = lugaresPorConversa(createTabStore<PorConversa<CicloDeExecucao<PedidoDaConversa>>>())
 
 /**
- * A `chaveEnvio` do pedido recusado por tamanho cujo texto já voltou à caixa de cada conversa (RF7): a falha continua no
- * ciclo, e a caixa montada de novo não o recebe outra vez.
+ * A `chaveEnvio` do pedido recusado por tamanho em cujo texto ela já mexeu, em cada conversa (RF7): mudou o recusado na
+ * caixa, ou o usou num cartão. Enquanto não há marca, o texto e a frase voltam a cada vez que ela sai e volta.
  */
-export const recusadoJaDevolvido = lugaresPorConversa(createTabStore<PorConversa<string>>())
+export const recusadoJaMexido = lugaresPorConversa(createTabStore<PorConversa<string>>())
+
+/**
+ * O pedido que ainda conta como pedido na tela: a recusa por tamanho que ela já mexeu não conta. Não há frase dela,
+ * `/conversa` não existe só por causa dela, e não há a que voltar.
+ */
+export function pedidoQueConta(ciclo: CicloDeExecucao<PedidoDaConversa> | undefined, mexida: string | undefined): CicloDeExecucao<PedidoDaConversa> | undefined {
+  return ciclo?.chaveEnvio === mexida ? undefined : ciclo
+}
 
 /** O cartão de ferramenta aberto dentro da conversa (11.3): qual ferramenta, e o que ela já sabe do pedido. */
 export interface CartaoAberto {
@@ -57,8 +65,9 @@ export const cartaoDaConversa = lugaresPorConversa(createTabStore<PorConversa<Ca
 
 /**
  * A conversa em que nasceu o pedido que estava em `/conversa`: a tela que está lá troca o endereço, ou, com um cartão que já
- * mandou gerar, mostra o link para ela até o cartão fechar. O `202` de um pedido que outro já substituiu não grava a marca, e
- * um pedido novo, um cartão aberto ou o apagar dessa conversa a apagam.
+ * mandou gerar, mostra o link para ela até o cartão fechar. O `202` de um pedido que outro já substituiu não grava a marca.
+ * Quem a apaga é o pedido novo ou o outro cartão **de `/conversa`** (o que sai do Início também) e o apagar dessa conversa:
+ * pedido ou cartão em outra conversa não mexe nela.
  */
 export const CONVERSA_NASCIDA = createTabStore<string>()
 
@@ -94,7 +103,7 @@ function guardarNaConversa(pedido: PedidoDaConversa, chaveEnvio: string, desde: 
 }
 
 export async function sendPedidoDaConversa(pedido: PedidoDaConversa, chaveEnvio: string): Promise<ExecucaoAceitaResponse> {
-  CONVERSA_NASCIDA.guardar(undefined)
+  if (pedido.conversaId === undefined) CONVERSA_NASCIDA.guardar(undefined)
   ENVIOS_DA_SESSAO.guardar([...(ENVIOS_DA_SESSAO.read() ?? []), chaveEnvio])
   // A hora de quando saiu: o "está demorando" conta dela, e não do `202`.
   const desde = Date.now()
@@ -160,7 +169,7 @@ export function esquecerConversa(conversa: string): void {
   ENVIOS_DA_SESSAO.guardar(ENVIOS_DA_SESSAO.read()?.filter((chave) => chave !== envio))
   cicloDaConversa(conversa).guardar(undefined)
   if (CONVERSA_NASCIDA.read() === conversa) CONVERSA_NASCIDA.guardar(undefined)
-  recusadoJaDevolvido(conversa).guardar(undefined)
+  recusadoJaMexido(conversa).guardar(undefined)
   cartaoDaConversa(conversa).guardar(undefined)
   for (const ferramenta of FERRAMENTAS) geracaoDaFerramenta(ferramenta, conversa).guardar(undefined)
 }
@@ -187,7 +196,7 @@ export function anotarGeradoNoCartao(conversa: string, artefatoId: string): void
 /** Abre o cartão de uma ferramenta dentro de uma conversa, com o que ela já sabe do pedido. */
 export function openCartaoNaConversa(conversa: string, cartao: CartaoAberto): void {
   esquecerGeracaoTerminada(cartao.ferramenta, conversa)
-  CONVERSA_NASCIDA.guardar(undefined)
+  if (conversa === CONVERSA_NOVA) CONVERSA_NASCIDA.guardar(undefined)
   cartaoDaConversa(conversa).guardar(cartao)
 }
 

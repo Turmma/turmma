@@ -15,7 +15,7 @@ import { Page } from '../../../components/ui/Page'
 import { usePageTitle } from '../../../document-title'
 import { AvisoDeIA, AvisoDeSuspensao } from '../comum/avisos'
 import { CaixaDoAssistente } from '../assistente/CaixaDoAssistente'
-import { cartaoDaConversa, cicloDaConversa, CONTEXTO_ESCOLHIDO, CONVERSA_APAGADA, CONVERSA_NOVA, FOCAR_A_CAIXA, TEXTO_PARA_O_INICIO, useEnvioDaConversa, type PedidoDaConversa } from '../assistente/memoria-do-professor'
+import { cartaoDaConversa, cicloDaConversa, pedidoQueConta, recusadoJaMexido, CONTEXTO_ESCOLHIDO, CONVERSA_APAGADA, CONVERSA_NOVA, FOCAR_A_CAIXA, TEXTO_PARA_O_INICIO, useEnvioDaConversa, type PedidoDaConversa } from '../assistente/memoria-do-professor'
 import { saudacao } from './saudacao'
 import { turmaEscolhida, turmasDaProfessora } from '../comum/turmas-da-professora'
 
@@ -85,6 +85,9 @@ export default function Home() {
   const contexto = useTabStore(CONTEXTO_ESCOLHIDO)
   const { ciclo, start } = usePedidoDoInicio()
   const cartao = useTabStore(cartaoDaConversa(CONVERSA_NOVA))
+  // Ao vivo: na primeira tecla no recusado, `/conversa` deixa de ter o que mostrar, e o link para lá sai.
+  const mexida = useTabStore(recusadoJaMexido(CONVERSA_NOVA))
+  const haAQueVoltar = pedidoQueConta(ciclo, mexida) !== undefined || cartao !== undefined
   // A hora de quando a tela abriu: a saudação não muda com a professora olhando para ela.
   const [agora] = useState(() => new Date())
 
@@ -141,12 +144,13 @@ export default function Home() {
                 funcaoSuspensa={(funcao) => funcaoSuspensa(time.data, funcao)}
               />
               <AvisoDeIA />
-              <p className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-2 text-sm text-sutil">
+              {/* A altura do link fica reservada enquanto há pedido: ele sai na primeira tecla no recusado, e a caixa não muda de lugar. */}
+              <p data-linha-do-pedido="" className={`flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-2 text-sm text-sutil ${ciclo === undefined ? '' : 'min-h-11 md:min-h-9'}`}>
                 <span className="min-w-0 break-words" role="status">
                   {respondendo ? 'O Assistente ainda está respondendo ao seu último pedido.' : ''}
                 </span>
                 {/* Relativo à área: o `Route` aninhado em `/professor` resolve o `to` a partir da base dela. */}
-                {(ciclo !== undefined || cartao !== undefined) && (
+                {haAQueVoltar && (
                   <Link to={PROFESSOR_ROUTES.conversa} className="inline-flex min-h-11 items-center gap-1 text-caramelo-texto underline md:min-h-9">
                     Voltar ao pedido
                   </Link>
