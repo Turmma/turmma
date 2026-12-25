@@ -26,7 +26,8 @@ import { SeletorDeEscola } from './SeletorDeEscola'
  * gaveta; de 768 a 1023 px, o trilho de 88 px, que abre a lateral por cima do conteúdo; a partir de 1024 px (o
  * Chromebook de 1366 × 768 cai aqui), a lateral aberta de 256 px, que recolhe para o trilho por escolha. Em Turmas do
  * professor, que se projeta, ela começa recolhida, qualquer que seja a escolha, para os títulos das conversas não
- * aparecerem para a turma.
+ * aparecerem para a turma. Sem a lateral ali, o seletor também não está na tela, e o nome da escola ativa vai à fileira
+ * do sino (regra 50, item 13).
  *
  * Decidido em JavaScript, e não só no CSS, para existir na página **uma** lateral por vez: esconder as outras com
  * `display: none` deixaria dois seletores de escola e duas navegações no DOM, com os mesmos ids.
@@ -226,6 +227,11 @@ export function CascaDaEscola({ children }: { children: ReactNode }) {
   const [abertaEmTurmas, definirAbertaEmTurmas] = useState(false)
   if (!emTurmas && abertaEmTurmas) definirAbertaEmTurmas(false)
   const recolhidaAgora = emTurmas ? !abertaEmTurmas : recolhida
+  // A lateral de 256 px está na página? Sem ela, e a partir de 768 px, está o trilho.
+  const lateralNaPagina = faixa === 'larga' && !recolhidaAgora
+  // Só o trilho de Turmas pede o nome: com a lateral, o seletor já o diz, e no celular ele está na barra de topo. É o da
+  // sessão (`/v1/eu`): sem ela lida, não há nome, e na troca de escola o cache esvaziado não deixa o anterior.
+  const escolaNoTopo = emTurmas && !lateralNaPagina ? dados?.escola.nome : undefined
 
   // Trocar a lateral pelo trilho, ou o contrário, tira da página o que tinha o foco. Aqui fica para onde ele vai: o
   // endereço do lugar da navegação, ou `''`, o botão que faz o contrário. Sem isto ele se perderia no `body`.
@@ -343,8 +349,21 @@ export function CascaDaEscola({ children }: { children: ReactNode }) {
 
   const conteudo = (
     <main className="mx-auto flex w-full max-w-[1200px] min-w-0 flex-1 flex-col gap-6 px-4 pt-4 pb-[calc(var(--barra-baixo,0px)+2rem)] md:px-8 md:pt-5">
-      {/* A âncora do sino, no canto de cima do conteúdo (a partir de 768 px); vazia, não ocupa nada. Abaixo disso ela está na barra do topo. */}
-      {faixa !== 'estreita' && <div ref={definirAncora} data-ancora-do-sino="" className="-mb-2 flex justify-end empty:hidden" />}
+      {/* A âncora do sino, no alto do conteúdo (a partir de 768 px; abaixo disso está na barra do topo), e à esquerda dela o
+          nome da escola, quando há. A caixa em volta existe sempre, para a âncora ser o mesmo elemento quando o nome entra e
+          sai (o sino perderia a lista aberta); sem nome ela é `contents`, e a âncora vazia continua sem ocupar lugar. A
+          margem negativa fica na âncora: a fileira não passa da altura do sino, e o conteúdo não desce quando o nome aparece. */}
+      {faixa !== 'estreita' && (
+        <div className={escolaNoTopo === undefined ? 'contents' : 'flex items-center gap-3'}>
+          {escolaNoTopo !== undefined && (
+            <p className="t-apoio -mb-1 min-w-0 truncate font-bold">
+              <span className="sr-only">Escola: </span>
+              {escolaNoTopo}
+            </p>
+          )}
+          <div ref={definirAncora} data-ancora-do-sino="" className="-mb-2 ml-auto flex shrink-0 empty:hidden" />
+        </div>
+      )}
       {children}
     </main>
   )
@@ -419,7 +438,7 @@ export function CascaDaEscola({ children }: { children: ReactNode }) {
               </button>
             </header>
           )}
-          {faixa === 'larga' && !recolhidaAgora ? (
+          {lateralNaPagina ? (
             <div ref={caixaDaNavegacao} className="sticky top-0 flex h-screen w-64 shrink-0 flex-col self-start border-r-2 border-borda bg-lateral">
               <LateralAberta
                 pessoa={pessoa}

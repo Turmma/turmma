@@ -144,9 +144,9 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
   - [ ] 17.5 O comentário de `descricaoDeSoConversar`
   - [ ] 17.6 Testes: sair e voltar com e sem mexer, a primeira tecla, o Início, o recomeço; a linha, a frase e o pedido com o cartão preso
 
-- [ ] **18.0 — Em Turmas, com a lateral recolhida, o topo diz a escola ativa**
-  - [ ] 18.1 O nome da escola ativa na fileira do sino, em Turmas, com o trilho
-  - [ ] 18.2 Testes: as larguras, a lateral aberta, os papéis, a troca de escola, o nome comprido
+- [x] **18.0 — Em Turmas, com a lateral recolhida, o topo diz a escola ativa**
+  - [x] 18.1 O nome da escola ativa na fileira do sino, em Turmas, com o trilho
+  - [x] 18.2 Testes: as larguras, a lateral aberta, os papéis, a troca de escola, o nome comprido
 
 - [x] **11.0 — O modelo também aponta o pedido de juízo, e a conferência da D55 é medida**
   - [x] 11.1 `classificacao` como primeiro campo da saída; o `ajustar` troca o juízo pela recusa; o `concluir` a retira antes de gravar; o `falso`, as respostas fixas e a reserva a devolvem

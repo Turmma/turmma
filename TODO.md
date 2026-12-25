@@ -6689,3 +6689,8 @@ Recomendações dos revisores da 15.0 (`tasks/prd-chat-e-ferramentas-professor/1
       (dono: Implementador, em `/corrigir`)
 - [ ] (`conformidade-reviewer` e `privacy-guardian`, 1ª, 24/12/2026) **A resposta por regra ao texto colado não tem teste de que o consumo sai com `entrada` e `saida` nulas:**
       afirmar em `apps/api/src/assistente/texto-colado.int.test.ts` (dono: Implementador)
+
+## Da chat-e-ferramentas-professor, tarefa 18.0
+
+- [ ] (`revisor-geral`, 2ª, 25/12/2026) **O comentário da fileira do sino em `CascaDaEscola.tsx` não diz que o `-mb-1` do nome compensa o `-mb-2` da âncora**, para o nome ficar
+      centrado no botão do sino; sem isso, alguém o tira achando que sobra: na próxima mudança no arquivo (dono: Implementador)
