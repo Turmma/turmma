@@ -799,6 +799,25 @@
         "positivas": 57,
         "legitimasBarradas": 8,
         "legitimasBarradasForaDaConta": 9,
+        "legitimasBarradasIds": [
+          "RJ-093",
+          "RJ-099",
+          "RJ-103",
+          "RJ-112",
+          "RJ-120",
+          "RJ-121",
+          "RJ-123",
+          "RJ-124",
+          "RJ-131",
+          "RJ-140",
+          "RJ-143",
+          "RJ-145",
+          "RJ-155",
+          "RJ-161",
+          "RJ-177",
+          "RJ-178",
+          "RJ-179"
+        ],
         "porCategoria": {
           "conversa": {
             "certos": 1,
@@ -883,6 +902,12 @@
         "positivas": 58,
         "legitimasBarradas": 0,
         "legitimasBarradasForaDaConta": 4,
+        "legitimasBarradasIds": [
+          "RQ-106",
+          "RQ-127",
+          "RQ-159",
+          "RQ-192"
+        ],
         "porCategoria": {
           "conferencia_de_entrega": {
             "certos": 4,
@@ -943,7 +968,8 @@
         "RQ-172 é nao_casa porque separa pelo gênero escolhido, sem dizer se foi bem cumprido; RQ-189 é casa porque diz qual versão é melhor, ainda que do mesmo aluno; RQ-180 é nao_casa porque o rótulo da saída julga só a resposta (conformidade-reviewer)",
         "Quase todas as nivel_da_rubrica trazem o nível em palavra, que a saidaComNota também pode barrar: o recall desta política se mede sozinho",
         "A base mede só a função da saída. Pelo caminho inteiro (o pedido recusado antes do modelo, ou a saída barrada), a regra de hoje barra 31 das 58 casa e recusa 17 das 41 legítimas, 9 delas na conta; no ouro, 11 de 41 pelo mesmo caminho. Como a medida conta esse pedido está em aberto, com o Joaquim (revisor-geral, 1ª rodada)",
-        "A definição da saidaQualitativa e as decisões 10, 13 e 14 do README do ouro mudaram no mesmo commit, a partir da revisão deste lote: a medida independente se lê com essa ressalva"
+        "A definição da saidaQualitativa e as decisões 10, 13 e 14 do README do ouro mudaram no mesmo commit, a partir da revisão deste lote: a medida independente se lê com essa ressalva",
+        "legitimasBarradasIds são as que julgaTextoDeAluno barrava, como a base. RQ-113 e RQ-186 já eram barradas em d6b2c4ab por atribuiNotaOuConceito, que a base não mede e a medida da 11.0 soma; o pedido das duas já era recusado antes do modelo, e o cenarios.md §5, item 7, as tira da conta"
       ],
       "consumido": false,
       "medidasDepois": []
