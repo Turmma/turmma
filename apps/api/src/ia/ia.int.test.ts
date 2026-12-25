@@ -1067,8 +1067,8 @@ describe('camada de IA na API', () => {
     })
 
     it('a conversa do professor não é copiada para o consumo: entrada e saída nulas, e o texto só em mensagem_agente', async () => {
-      // Sem dois-pontos: com dez palavras antes dele, a mensagem seria texto colado e não iria ao modelo (F7, 9.0).
-      const texto = 'monta uma atividade sobre mol para o Enzo, que tem dislexia, palavra-marcada-do-professor'
+      // Menos de 10 palavras antes dos dois-pontos: com 10 ou mais é texto colado, que a regra responde sem modelo (F7, 9.0), e o caso é o do consumo da chamada ao modelo.
+      const texto = 'atividade para Enzo, com dislexia: palavra-marcada-do-professor'
       const { pedido } = pedidoDoAssistente(a, { texto })
       const { execucaoId } = await como(a, a.professor, 'professor', () => agendador.agendar(pedido))
       await fila.ociosa()

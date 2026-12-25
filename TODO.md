@@ -6668,3 +6668,12 @@ Recomendações dos revisores da 15.0 (`tasks/prd-chat-e-ferramentas-professor/1
 - [ ] (test-engineer, 2ª) `medir-d55.test.ts`, caso do servidor fora do ar: fecha uma porta e a reusa; um servidor que derruba a conexão evita a corrida (dono: Orquestrador)
 - [ ] (test-engineer, 2ª) `PRAZO_DA_GERACAO_MS` (`medir-d55.ts`) e o prazo do `avaliar-modelos.ts` são duas constantes com o mesmo valor (dono: Orquestrador)
 - [ ] (privacy-guardian, 3ª) `medir-risco-a-vida.ts` monta a reserva pelo `createLLMGateway`, e `exigirModeloDaMedida` não a confere: vai junto do item do disjuntor dessa ferramenta (dono: Orquestrador)
+
+## Da correção 2026-12-24-integracao-da-ia-depois-da-9, fora dela
+
+- [ ] (`revisor-geral` e `test-engineer`, 1ª, 24/12/2026) **O tratamento do `semModelo` no pior caminho está copiado em dois testes** (`apps/api/src/ia/limite-da-execucao.int.test.ts` e
+      `packages/core/src/ia/limite-da-execucao.test.ts`: o comentário, a retirada da regra e a asserção `nome === 'propor_ferramenta'`), e foi a falta de sincronia entre os dois
+      que causou o defeito: um auxiliar comum junto de `piorEntradaDaTarefa` (`packages/core/src/ia/teto-de-entrada.ts`) faria a próxima regra sem modelo mudar um lugar só
+      (dono: Implementador, em `/corrigir`)
+- [ ] (`conformidade-reviewer` e `privacy-guardian`, 1ª, 24/12/2026) **A resposta por regra ao texto colado não tem teste de que o consumo sai com `entrada` e `saida` nulas:**
+      afirmar em `apps/api/src/assistente/texto-colado.int.test.ts` (dono: Implementador)
