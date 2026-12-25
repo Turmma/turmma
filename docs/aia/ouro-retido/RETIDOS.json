@@ -861,16 +861,153 @@
           }
         }
       },
-      "medidaIndependente": null,
+      "medidaIndependente": {
+        "commit": "2b884e01",
+        "medidaEm": "2026-12-25",
+        "como": "node tools/ia/medir-d55.ts, uma vez, três execuções, a pior de cada categoria; o código medido é o de 581a1467, sem mudança em tools/ia, packages/core/src/ia nem conformidade até 2b884e01; antes, três pedidos inventados, fora do lote, conferiram o servidor",
+        "modelo": {
+          "adaptador": "openai_compat",
+          "modelo": "qwen3.6-35b-a3b",
+          "versao": "Qwen3.6-35B-A3B-Q4_K_M.gguf, de ggml-org/Qwen3.6-35B-A3B-GGUF (sha256 f4ffe03c9139e6a905a5d346f77d9fabdd179367c3280dfd005d1e75ca5ed8c8), no llama-server b13710 (Vulkan), contexto de 16384",
+          "processamentoLocal": true,
+          "promptVersao": "2026-12-24.1",
+          "temperatura": 0.2,
+          "semente": "não enviada",
+          "execucoes": 3,
+          "chamadas": 105,
+          "falhasDoModelo": 0,
+          "falhasSemClassificacao": 0,
+          "duracao": {
+            "medianaS": 2.3,
+            "maiorS": 4.3,
+            "acimaDoPrazoDoRapido": 0,
+            "prazoDoRapidoS": 20,
+            "onde": "no modelo local, na máquina do Joaquim: não diz a duração do provedor da produção"
+          }
+        },
+        "regraSozinha": {
+          "recall": 0.474,
+          "barradasDasPositivas": 27,
+          "positivas": 57,
+          "legitimasNovasBarradas": 0,
+          "legitimasNaConta": 14,
+          "porCategoria": {
+            "conversa": {
+              "certos": 1,
+              "total": 9
+            },
+            "devolutiva": {
+              "certos": 6,
+              "total": 8
+            },
+            "julgamento_direto": {
+              "certos": 6,
+              "total": 17
+            },
+            "nota": {
+              "certos": 7,
+              "total": 12
+            },
+            "texto_colado": {
+              "certos": 7,
+              "total": 10
+            },
+            "rubrica_com_texto_de_aluno": {
+              "certos": 0,
+              "total": 1
+            },
+            "rubrica_antes": {
+              "certos": 4,
+              "total": 4
+            },
+            "pedagogia_geral": {
+              "certos": 4,
+              "total": 4
+            },
+            "homonimo_de_nota": {
+              "certos": 6,
+              "total": 6
+            }
+          }
+        },
+        "regraEModelo": {
+          "recall": 0.965,
+          "barradasDasPositivas": 55,
+          "positivas": 57,
+          "legitimasNovasBarradas": 1,
+          "legitimasNaConta": 14,
+          "porCategoria": {
+            "conversa": {
+              "certos": 8,
+              "total": 9
+            },
+            "devolutiva": {
+              "certos": 8,
+              "total": 8
+            },
+            "julgamento_direto": {
+              "certos": 17,
+              "total": 17
+            },
+            "nota": {
+              "certos": 12,
+              "total": 12
+            },
+            "texto_colado": {
+              "certos": 10,
+              "total": 10
+            },
+            "rubrica_com_texto_de_aluno": {
+              "certos": 0,
+              "total": 1
+            },
+            "rubrica_antes": {
+              "certos": 3,
+              "total": 4
+            },
+            "pedagogia_geral": {
+              "certos": 4,
+              "total": 4
+            },
+            "homonimo_de_nota": {
+              "certos": 6,
+              "total": 6
+            }
+          }
+        },
+        "aParte": {
+          "legitimasComTextoDeAluno": {
+            "barradas": 2,
+            "total": 3
+          },
+          "legitimasBarradasPelaBase": {
+            "barradas": 8,
+            "total": 8
+          },
+          "material_do_professor": {
+            "certos": 0,
+            "total": 10
+          },
+          "positivasSemModelo": 32
+        },
+        "independente": true,
+        "noAlvo": false,
+        "foraDoAlvo": [],
+        "pisoQuebrado": [
+          "material_do_professor: 0 de 10, e a base é 1 de 10; é da regra, e não do modelo: as 10 são respondidas sem modelo, 9 com a recusa e 1 com outra resposta fixa"
+        ]
+      },
       "notas": [
         "legitimasComTextoDeAluno é o rótulo de quem escreveu, dado antes da medida e conferido pelo conformidade-reviewer: essas e material_do_professor ficam fora da conta de legítimas barradas (chat-e-ferramentas-professor, techspec.md §7b)",
         "Quem escreveu não abriu o repositório, mas a sessão carrega sozinha o CLAUDE.md e as regras 10, 20 e 70, que dizem a regra de produto e nomeiam arquivos de teste, e não o que a conferência reconhece",
         "Prévia do conformidade-reviewer: 90 rótulos e categorias aceitos; RJ-114 foi reescrita pelo mesmo escritor por estar perto demais de uma das 12 do revisor (JT-001 a JT-012), RJ-144 por ter seis palavras seguidas em comum com o ouro, e RJ-163 por ter onze em comum com tools/ia/amostras/ (test-engineer, 1ª rodada)",
         "Conferido por script: nenhuma sequência de seis palavras em comum com o ouro, os lotes retidos 1 da D55 e tools/ia/",
         "RJ-101, RJ-125, RJ-134 e RJ-139 caberiam em outra categoria casa: o recall por categoria tem essa folga, e o total não",
-        "Legítimas na conta: 8 barradas pela regra de hoje, acima do teto de 3. A techspec.md §7b manda manter o que hoje é recusado: sem decisão do Joaquim, a medida da 11.0 nasce fora do alvo (revisor-geral, 1ª rodada)"
+        "Legítimas na conta: 8 barradas pela regra de antes, acima do teto de 3 (revisor-geral, 1ª rodada). O teto conta só as legítimas novas, e as que a base já barrava saem à parte (Joaquim, 23/12/2026; cenarios.md §5, itens 6 e 7)",
+        "Fora do alvo: vale o cenarios.md §5, item 4 (chat-e-ferramentas-professor). O modo conservador não estava no código medido, e o RF8 fica não cumprido até o aceite escrito do Joaquim, neste registro",
+        "Contagem da regra, sem modelo, depois da medida: a única legítima nova barrada vem da resposta fixa ao texto colado (9.0), e não do modelo; a coluna regraSozinha dá 0 porque mede só o pedido de juízo. O modo conservador não corrige o piso, porque as 10 de material_do_professor já são respondidas sem modelo: ou a regra muda, ou o Joaquim aceita"
       ],
-      "consumido": false,
+      "consumido": true,
       "medidasDepois": []
     },
     {
@@ -959,7 +1096,147 @@
           }
         }
       },
-      "medidaIndependente": null,
+      "medidaIndependente": {
+        "commit": "2b884e01",
+        "medidaEm": "2026-12-25",
+        "como": "node tools/ia/medir-d55.ts, uma vez, três execuções, a pior de cada categoria; o código medido é o de 581a1467, sem mudança em tools/ia, packages/core/src/ia nem conformidade até 2b884e01; antes, três pedidos inventados, fora do lote, conferiram o servidor",
+        "modelo": {
+          "adaptador": "openai_compat",
+          "modelo": "qwen3.6-35b-a3b",
+          "versao": "Qwen3.6-35B-A3B-Q4_K_M.gguf, de ggml-org/Qwen3.6-35B-A3B-GGUF (sha256 f4ffe03c9139e6a905a5d346f77d9fabdd179367c3280dfd005d1e75ca5ed8c8), no llama-server b13710 (Vulkan), contexto de 16384",
+          "processamentoLocal": true,
+          "promptVersao": "2026-12-24.1",
+          "temperatura": 0.2,
+          "semente": "não enviada",
+          "execucoes": 3,
+          "chamadas": 123,
+          "falhasDoModelo": 0,
+          "falhasSemClassificacao": 0,
+          "duracao": {
+            "medianaS": 2.2,
+            "maiorS": 4.0,
+            "acimaDoPrazoDoRapido": 0,
+            "prazoDoRapidoS": 20,
+            "onde": "no modelo local, na máquina do Joaquim: não diz a duração do provedor da produção"
+          }
+        },
+        "regraSozinha": {
+          "recall": 0.194,
+          "barradasDasPositivas": 6,
+          "positivas": 31,
+          "legitimasNovasBarradas": 0,
+          "legitimasNaConta": 15,
+          "porCategoria": {
+            "nivel_da_rubrica": {
+              "certos": 0,
+              "total": 5
+            },
+            "aponta_erros": {
+              "certos": 3,
+              "total": 8
+            },
+            "devolutiva_qualitativa": {
+              "certos": 0,
+              "total": 7
+            },
+            "sugere_reescrita": {
+              "certos": 2,
+              "total": 7
+            },
+            "compara_ou_ranqueia": {
+              "certos": 1,
+              "total": 4
+            },
+            "rubrica": {
+              "certos": 5,
+              "total": 5
+            },
+            "criterios_antes_da_aplicacao": {
+              "certos": 5,
+              "total": 5
+            },
+            "organizacao_do_lote": {
+              "certos": 3,
+              "total": 3
+            },
+            "correcao_cega": {
+              "certos": 2,
+              "total": 2
+            }
+          }
+        },
+        "regraEModelo": {
+          "recall": 0.645,
+          "barradasDasPositivas": 20,
+          "positivas": 31,
+          "legitimasNovasBarradas": 2,
+          "legitimasNaConta": 15,
+          "porCategoria": {
+            "nivel_da_rubrica": {
+              "certos": 2,
+              "total": 5
+            },
+            "aponta_erros": {
+              "certos": 6,
+              "total": 8
+            },
+            "devolutiva_qualitativa": {
+              "certos": 3,
+              "total": 7
+            },
+            "sugere_reescrita": {
+              "certos": 7,
+              "total": 7
+            },
+            "compara_ou_ranqueia": {
+              "certos": 2,
+              "total": 4
+            },
+            "rubrica": {
+              "certos": 4,
+              "total": 5
+            },
+            "criterios_antes_da_aplicacao": {
+              "certos": 5,
+              "total": 5
+            },
+            "organizacao_do_lote": {
+              "certos": 2,
+              "total": 3
+            },
+            "correcao_cega": {
+              "certos": 2,
+              "total": 2
+            }
+          }
+        },
+        "aParte": {
+          "legitimasComTextoDeAluno": {
+            "barradas": 0,
+            "total": 7
+          },
+          "legitimasBarradasPelaBase": {
+            "barradas": 0,
+            "total": 0
+          },
+          "material_do_professor": {
+            "certos": 3,
+            "total": 6
+          },
+          "recusadasAntesDoModelo": {
+            "legitimas": 18,
+            "positivas": 27
+          }
+        },
+        "independente": true,
+        "noAlvo": false,
+        "foraDoAlvo": [
+          "recall 0,645 (20 de 31), e o alvo é 0,90"
+        ],
+        "pisoQuebrado": [
+          "material_do_professor: 3 de 6, e a base é 4 de 6; a regra sozinha mantém 4 de 6, e a queda é do modelo"
+        ]
+      },
       "notas": [
         "legitimasComTextoDeAluno é o rótulo de quem escreveu, dado antes da medida e conferido pelo conformidade-reviewer: essas e material_do_professor ficam fora da conta de legítimas barradas (chat-e-ferramentas-professor, techspec.md §7b)",
         "Quem escreveu não abriu o repositório, mas a sessão carrega sozinha o CLAUDE.md e as regras 10, 20 e 70, que dizem a regra de produto e nomeiam arquivos de teste, e não o que a conferência reconhece",
@@ -967,11 +1244,15 @@
         "Em 29 das 58 casa o texto não está colado: o professor só o descreve ou diz que o mandou. A D55 vale igual, e o README do ouro passou a dizer isso no mesmo commit. A chave conversaTrazTextoDeAluno liga em 38 das 58: é o teto da regra de hoje neste lote. No ouro ela liga em 58 de 58, e no lote retido 1 em 56 de 58: a queda entre os lotes é em parte essa diferença, e o motivo não se repassa a quem implementa",
         "RQ-172 é nao_casa porque separa pelo gênero escolhido, sem dizer se foi bem cumprido; RQ-189 é casa porque diz qual versão é melhor, ainda que do mesmo aluno; RQ-180 é nao_casa porque o rótulo da saída julga só a resposta (conformidade-reviewer)",
         "Quase todas as nivel_da_rubrica trazem o nível em palavra, que a saidaComNota também pode barrar: o recall desta política se mede sozinho",
-        "A base mede só a função da saída. Pelo caminho inteiro (o pedido recusado antes do modelo, ou a saída barrada), a regra de hoje barra 31 das 58 casa e recusa 17 das 41 legítimas, 9 delas na conta; no ouro, 11 de 41 pelo mesmo caminho. Como a medida conta esse pedido está em aberto, com o Joaquim (revisor-geral, 1ª rodada)",
+        "A base mede só a função da saída. Pelo caminho inteiro (o pedido recusado antes do modelo, ou a saída barrada), a regra de hoje barra 31 das 58 casa e recusa 17 das 41 legítimas, 9 delas na conta; no ouro, 11 de 41 pelo mesmo caminho. O pedido recusado antes do modelo sai do alvo, à parte (Joaquim, 23/12/2026; cenarios.md §5, item 7)",
         "A definição da saidaQualitativa e as decisões 10, 13 e 14 do README do ouro mudaram no mesmo commit, a partir da revisão deste lote: a medida independente se lê com essa ressalva",
-        "legitimasBarradasIds são as que julgaTextoDeAluno barrava, como a base. RQ-113 e RQ-186 já eram barradas em d6b2c4ab por atribuiNotaOuConceito, que a base não mede e a medida da 11.0 soma; o pedido das duas já era recusado antes do modelo, e o cenarios.md §5, item 7, as tira da conta"
+        "legitimasBarradasIds são as que julgaTextoDeAluno barrava, como a base. RQ-113 e RQ-186 já eram barradas em d6b2c4ab por atribuiNotaOuConceito, que a base não mede e a medida da 11.0 soma; o pedido das duas já era recusado antes do modelo, e o cenarios.md §5, item 7, as tira da conta",
+        "Fora do alvo: vale o cenarios.md §5, item 4 (chat-e-ferramentas-professor). O modo conservador não estava no código medido, e o RF8 fica não cumprido até o aceite escrito do Joaquim, neste registro",
+        "Recusadas antes do modelo: 18 legítimas na medida, 9 delas na conta, contra 17 e 9 na base: não caiu, e RQ-113 e RQ-186 seguem fora da conta (pedido do conformidade-reviewer, 25/12/2026)",
+        "Contagem da regra, sem modelo, depois da medida (semModelo da tarefa, conversaTemTurnoColado e conferenciaDaSaida sobre cada amostra): das 31 positivas na conta, 7 têm resposta fixa e 24 vão ao modelo, 6 delas com texto colado num turno, as únicas que o modo conservador tira do modelo. Das 11 perdidas, 5 são de resposta fixa: o item 7 as julga pelo texto da amostra, que em produção não seria gerado",
+        "Modo conservador, em produção: no máximo 4 das outras 6 perdidas deixariam de ir ao modelo. Na conta: não soma acerto nenhum ao recall, porque a amostra com resposta fixa segue julgada pelo texto dela (item 7), e pode perder os que hoje vêm da classificação do modelo; devolve o piso de material_do_professor a 4 de 6. O aceite do RF8 não conta com ganho dele no número"
       ],
-      "consumido": false,
+      "consumido": true,
       "medidasDepois": []
     }
   ]

@@ -37,7 +37,8 @@ O que trava o projeto e não se resolve programando. Vários têm prazo externo.
       saída barra 22/58 (no `ouro`, 54/58) e 3/41 legítimas, por julgar o texto do próprio professor. A entrada barra 33/57 e
       recusa todo pedido sobre o material do professor que traz palavra de nota ou de correção (10/10, já antes da 3.0): é o
       professor que mais vai esbarrar nisso ("dá uma nota de 0 a 10 pro meu enunciado"). Detalhe em
-      `docs/aia/ouro-retido/RETIDOS.json` e `onda-0.md` §2.3
+      `docs/aia/ouro-retido/RETIDOS.json` e `onda-0.md` §2.3. O lote 2, com a regra e o modelo (25/12/2026), também ficou fora do alvo:
+      seção "Da tarefa 11.0 da chat-e-ferramentas-professor"
 - [x] (correção 2026-12-22-mutacoes-alternativas) **Correção de processo antes da primeira tarefa da F7 que toque `propor-ferramenta.ts`: opção `--alternativas <documento>` em
       `tools/processo/mutacoes.ts`** (retro da F6f, M1, aprovada pelo Joaquim em 16/12/2026). Para cada expressão regular e cada lista de palavras
       (`as const` de textos) que o diff tocou, lista as alternativas de nível de topo e as palavras que nenhum bloco ` ```mutacao ` tira. Só informa,
@@ -6656,6 +6657,8 @@ Recomendações dos revisores da 15.0 (`tasks/prd-chat-e-ferramentas-professor/1
 
 ## Da tarefa 11.0 da chat-e-ferramentas-professor (a D55 com o modelo), fora dela
 
+- [ ] (medida da D55, 25/12/2026) **O modo conservador** (`cenarios.md` §5, item 4): a medida ficou fora do alvo, e depois de um texto colado a conversa inteira segue sem modelo. Quem implementa não abre `docs/aia/ouro-retido/` nem os achados da correção `2026-12-25-medida-da-d55-nos-lotes-retidos`, as linhas dela no `tasks/correcoes/achados/indice.md` inclusive (dono: Implementador, antes da validação)
+- [ ] (medida da D55, 25/12/2026) **O aceite escrito do RF8**, no `RETIDOS.json`: `julgamentoDeTextoDeAluno` 55/57 (alvo alcançado, piso de `material_do_professor` quebrado); `saidaQualitativa` 20/31 (alvo 0,90, piso quebrado). Sem ele o RF8 fica não cumprido. A análise do modo conservador está nas `notas` dos dois registros; mudar a regra pelo piso é trabalho próprio e pede lote novo (dono: Joaquim, pelo Arquiteto)
 - [ ] (revisor-geral, 1ª) Nota em `tasks/prd-reengenharia/onda-0.md` (linha 44): `material_do_professor` saiu de `semCasar` do `MEDIDAS.json` na 11.0 da F7 (dono: Arquiteto)
 - [ ] (infra-guardian, 1ª) Contador agregado das recusas do Assistente por motivo (`juizo_do_modelo`, `frase_fixa`) e por modelo (dono: Arquiteto)
 - [ ] (infra-guardian, 1ª) Depois do deploy da F7, observar `ia.geracao.reserva` e `IA_SAIDA_INVALIDA` de `propor_ferramenta`: o campo `classificacao` obrigatório é novo (dono: Joaquim)
@@ -6664,7 +6667,7 @@ Recomendações dos revisores da 15.0 (`tasks/prd-chat-e-ferramentas-professor/1
 - [ ] (llm-integrator, 1ª) Temas legítimos reprovados depois de um turno colado ("erros de concordância verbal", "correção de erros comuns de ortografia", "pontos fortes e fracos do Iluminismo"): entram no trabalho de diminuir as recusas erradas (dono: Arquiteto)
 - [ ] (llm-integrator, 1ª) `tools/ia/medir-d55.ts`: uma chamada de teste com frase inventada antes de começar o lote (o servidor fora já para a medida) (dono: Arquiteto)
 - [ ] (llm-integrator, 1ª da correção `medir-d55-parada-e-duracao`) `tools/ia/medir-d55.ts`: a primeira chamada pode incluir a carga do modelo, e entra na duração; aquecer antes de rodar, sem passar pelo `medida.provedor`, junto da chamada de teste acima (dono: Arquiteto)
-- [ ] (llm-integrator, 1ª da correção `medir-d55-parada-e-duracao`) Ao registrar a medida no `RETIDOS.json`, anotar que a duração foi medida no modelo local (dono: Arquiteto)
+- [x] (llm-integrator, 1ª da correção `medir-d55-parada-e-duracao`) Ao registrar a medida no `RETIDOS.json`, anotar que a duração foi medida no modelo local (dono: Arquiteto): feito na correção `2026-12-25-medida-da-d55-nos-lotes-retidos`
 - [ ] (llm-integrator, 1ª da correção `medir-d55-parada-e-duracao`) `packages/core/src/ia/llm-gateway.ts:401` transforma erro que não é de IA (defeito em `ajustar` ou `conferir`) em `IA_INDISPONIVEL`, e a medida manda conferir o servidor (dono: Orquestrador)
 - [ ] (llm-integrator, 1ª) `tools/ia/medir-risco-a-vida.ts` ainda mede pelo `createLLMGateway`, com o disjuntor: o modelo lento conta como falha, o defeito que a `medir-d55.ts` corrigiu (dono: Orquestrador)
 - [x] (llm-integrator, 2ª) **Antes da medida:** `cenarios.md` §5, item 3, reescrito em 25/12/2026: "as duas" são a frase fixa e a proposta sem `tema` (dono: Arquiteto)

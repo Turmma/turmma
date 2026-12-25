@@ -205,7 +205,7 @@ corte somaria uma validação e uma retro.
 | 8.0 | a correção `--alternativas` em `tools/processo/mutacoes.ts` (`TODO.md:41`), na branch | Orquestrador |
 | 9.0 | o lote retido 2 das duas políticas, com sha256 e base em `RETIDOS.json` (`cenarios.md` §5, item 1): **feito em 23/12/2026** (`cd168d1e`) | Arquiteto |
 | 9.0 | a resposta do Joaquim sobre as legítimas que a regra de hoje já barra: **dada em 23/12/2026** (`cenarios.md` §5, itens 6 e 7); a 9.0 não muda | Joaquim, pelo Arquiteto |
-| validação | `legitimasBarradasIds` no `RETIDOS.json` e, em seguida, a medida, depois do commit da 11.0 (`cenarios.md` §5, itens 3, 4, 6 e 7) | Arquiteto |
+| validação | `legitimasBarradasIds` no `RETIDOS.json` e, em seguida, a medida, depois do commit da 11.0 (`cenarios.md` §5, itens 3, 4, 6 e 7): **feita em 25/12/2026, fora do alvo nas duas** (`RETIDOS.json`); valem o item 4 e o aceite do Joaquim | Arquiteto |
 
 ## Critério de pronto da funcionalidade
 
