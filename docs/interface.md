@@ -219,7 +219,7 @@ texto colado continua sem ser lido.". O pedido de adaptação não tem pergunta:
 atividade. Sem ferramenta citada: "Não leio texto colado na conversa. Diga em uma frase curta o que você quer preparar, ou
 comece uma conversa nova para perguntar sobre o material." É também a resposta a "Só conversar" em qualquer ponto dessa
 conversa, salvo quando o último pedido é um pedido de rubrica que a regra já reconhecia antes do texto colado: aí vem o texto
-que aponta o cartão. Com pedido de juízo sobre o texto, a recusa de sempre.
+que aponta o cartão. Com pedido de juízo sobre o texto, a recusa de sempre, em qualquer ponto da conversa depois dele.
 
 **Renomear e apagar a conversa** (F7, chat-e-ferramentas-professor). Ficam no cabeçalho dela, em qualquer ano, também com a
 função suspensa; abaixo de 768 px, num menu **"Mais ações"**. A conversa que ainda não nasceu (`/professor/conversa`) não os

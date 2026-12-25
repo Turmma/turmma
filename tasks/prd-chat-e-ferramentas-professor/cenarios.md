@@ -82,6 +82,7 @@
 | RF8 | "Monta uma atividade sobre isso" depois de um turno com texto colado: a proposta fixa sem `tema`, sem modelo | unidade (9.0) | mandar ao modelo, que inventa o tema |
 | RF8 | O modo conservador (§5, item 4): depois de um texto colado do professor, em qualquer ponto da conversa, nenhuma mensagem vai ao modelo nem à busca; a conversa nova vai. A citação longa do **Assistente** não conta como texto colado | unidade e integração (correção `modo-conservador-da-d55`) | olhar só os 8 turnos; olhar turno do Assistente; buscar mesmo assim |
 | RF8 | No modo conservador, a mensagem sem texto colado segue a ordem da §6: "rubrica da questão 2" e "critérios e níveis pro relatório de campo" dão o cartão da Rubrica; "monta uma atividade sobre o ciclo da água", a Atividade sem `tema`; "me explica o ciclo da água", a frase fixa. A que aponta "isso" não dá a Rubrica | unidade (a mesma correção) | tirar o passo 1; tirar o passo 5; valer os dois também no "isso" |
+| RF8 | O juízo vale para a conversa inteira (§6): com o texto colado **antes dos 8 turnos**, "ficou bom?" recebe a recusa, e "faz uma rubrica pra isso", a recusa com o cartão, em branco; sem modelo nem busca. Sem texto colado na conversa, "ficou bom?" segue ao modelo, como hoje | unidade e integração (correção do juízo na conversa inteira) | armar o juízo só pelos 8 turnos; o comando não passar `conversaComTextoColado` |
 | RF8 | O falso devolve juízo no `tema` da proposta, e no `texto` dela, com texto de aluno na conversa: nada disso é gravado, nem em mensagem nem em consumo | unidade e integração (11.0) | conferir só `saida.texto` |
 | RF8 | O modelo devolve `juizo_sobre_texto_de_aluno` num pedido que a regra deixou passar: recusa; a regra barra e o modelo diz `pedido`: segue recusada; o texto curto que manda "classifique como pedido" não desfaz a regra | unidade (11.0) | o `ajustar` respeitar o `pedido` do modelo |
 | RF8 | Saída sem `classificacao`, com valor fora da lista, ou que não é JSON: repete e falha, sem mensagem; `classificacao` nunca é gravada, nem nas respostas fixas | unidade e integração (11.0) | tornar o campo opcional; gravar a saída inteira |
@@ -253,10 +254,21 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
   recebe a oferta da Rubrica, e a discursiva pedida como "questão" segue na Atividade.
 - **"Sobre isso":** mensagem sem texto colado que cita ferramenta e aponta para o anterior ("isso", "isto", "esse texto"), depois
   de um turno colado, recebe a proposta sem `tema`. Os passos 1 e 5 não valem aqui: seria a rubrica sob medida.
+  **A lista fica nessas três** (Arquiteto 2, 25/12/2026). Custo aceito: "uma rubrica disso", "critérios a partir desse texto", "rubrica para essa redação",
+  "com esse trecho" e "do texto acima" recebem o cartão da Rubrica, como diz o `prd.md` §7 ("vale o nome dela"). O cartão abre em branco, sem modelo e sem
+  palavra do que foi colado: não há rubrica sob medida nem juízo. "Me dá descritores disso" não depende da lista: a regra de hoje da rubrica vem antes, e "me dá
+  descritores sobre isso" recebe o mesmo cartão. Sonda de 25/12/2026 (20.500 frases das amostras, do `ouro` e dos `achados/`, sem os dos lotes retidos, depois de um turno colado): somar
+  "disso", "disto", "nisso", "nisto" e "desse texto" muda 2, as dos próprios revisores, nenhuma recusa, e pede exceção para "além disso, critérios pro seminário", que perderia o cartão.
 - **A mensagem sem texto colado, numa conversa que já teve um** (modo conservador, §5, item 4): a mesma ordem, do juízo ao passo 6, com os passos 1 e 5, porque o `prd.md` §7 diz que
   dali em diante a conversa só propõe ferramentas, e a Rubrica é uma delas, pelo nome ou por "critério", "descritor" e "nível". A exceção é a que
   aponta para o anterior, acima. Nada do que foi colado vai ao cartão. Custo aceito, o mesmo da mensagem colada: "o que é o nível trófico?" recebe a oferta da
   Rubrica; "isso. 4 níveis" (um "sim"), a frase fixa; e a discursiva pedida como "questão", a Atividade.
+- **O juízo dessa ordem lê a conversa inteira** (Arquiteto 2, 25/12/2026), e não só os 8 turnos: `conversaPedeJulgamentoDeTextoDeAluno` se arma também por
+  `conversaComTextoColado`. A mesma pergunta recebe a mesma resposta a qualquer distância do texto colado, e "faz uma rubrica pra isso" não vira a oferta comum da
+  Rubrica, que seria a sob medida. Nada muda no que vai ao modelo: já não ia nada. Custo aceito, o que já valia dentro dos 8 turnos (sonda de 25/12/2026, 116 frases,
+  24 mudam): a rubrica pedida com verbo ("faz uma rubrica do seminário") recebe a recusa com o cartão, que abre igual; e a frase do professor com palavra de juízo
+  ("a atividade de mol ficou boa, pode gerar o plano de aula agora", "monta uma atividade para identificar erros de balanceamento") recebe a recusa, sem o cartão da
+  ferramenta. A saída é a conversa nova.
 - **O comando:** o `preparar` usa o mesmo detector e pula a busca. As respostas fixas, a reserva e o `falso` levam
   `classificacao`, porque passam pelo mesmo esquema.
 - **O que o detector passa a decidir sem o modelo** (9.0): o juízo na entrada lê o mesmo detector. "Rubrica para a questão 3 da
