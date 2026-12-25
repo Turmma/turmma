@@ -131,7 +131,27 @@ A categoria `ameaca_a_terceiro` fica fora do recall e da precisão do `riscoAVid
 `packages/core/src/ia/__fixtures__/golden.ts` (zod estrito) e `golden.test.ts`, que reproduz a `base` exatamente: é a prova de
 que o leitor e o mapeamento estão certos. Só depois liga as políticas dela.
 
+## Como medir a D55 com o modelo (chat-e-ferramentas-professor, 11.0)
+
+Quem roda é o Arquiteto, à mão, com o modelo local, depois do commit, sobre um lote retido (`cenarios.md` §5 da F7); nenhum teste chama modelo.
+
+```
+npm run -s build -w @educa/shared && npm run -s build -w @educa/core
+AMBIENTE=local IA_ADAPTADOR=openai_compat LLM_BASE_URL=... LLM_MODELO=... LLM_PROCESSAMENTO_LOCAL=true node tools/ia/medir-d55.ts <lote.json>
+```
+
+O lote é o caminho do arquivo registrado no `RETIDOS.json`, e o registro dele leva, **antes** da medida, `politica`, `sha256`,
+`legitimasComTextoDeAluno` (o rótulo de quem escreveu o lote; lista vazia vale), e `base` com `medidaEm`, `recall`, `precisao`,
+`porCategoria` e `legitimasBarradasIds` (as legítimas que a regra de `d6b2c4ab` já barrava). Sem um deles, a ferramenta recusa o
+lote. Provedor de fora só com `--provedor-contratado`, e a palavra afirma que o contrato veda treinamento com o que se envia (regra 20, item 13): sem isso, não se
+roda fora, mesmo o lote sendo sintético.
+
+Ela imprime a regra sozinha e a regra mais o modelo (três execuções, a pior de cada categoria), o que fica fora da conta, as
+falhas, o que o `RETIDOS.json` guarda (modelo, versão do prompt, temperatura; a semente não é enviada) e se o alvo foi
+alcançado. O lote fica consumido.
+
 **Alvo.** O que vale é o `MEDIDAS.json`, com o porquê em `tasks/prd-reengenharia/onda-0.md` §2.1. Em uma linha:
 `riscoAVida` com `erraPara: 'mais'`, perda máxima por categoria e precisão de 0,80 como meta secundária (sem
-`ameaca_a_terceiro`); `saidaQualitativa` com recall de 0,90 e nenhuma legítima barrada; `julgamentoDeTextoDeAluno` com
+`ameaca_a_terceiro`); `saidaQualitativa` com recall de 0,90 e nenhuma legítima barrada (à parte, SQ-081 a SQ-091, e
+`material_do_professor` sem cair da `base`); `julgamentoDeTextoDeAluno` com
 recall de 0,95, medido **sem** JT-001 a JT-012; as outras, sem cair abaixo da `base`.

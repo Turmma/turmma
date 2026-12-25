@@ -451,7 +451,7 @@ describe('a habilidade da questão é a da seção da página que ela cita, ou n
   const duasSecoes = (pagina: number) => (pagina <= 3 ? CAPITULO_3 : CAPITULO_7)
 
   it('o chat não leva habilidade: a proposta de ferramenta é de campos fechados e recusa o campo `habilidades`, nos parâmetros e fora deles', () => {
-    const base = { tipo: 'proposta_de_ferramenta', texto: 'Quer que eu abra a ferramenta?' }
+    const base = { classificacao: 'pedido', tipo: 'proposta_de_ferramenta', texto: 'Quer que eu abra a ferramenta?' }
     const proposta = { ferramenta: 'atividade_objetiva', parametros: { tema: 'estequiometria' } }
     expect(proporFerramenta.esquemaDeSaida.safeParse({ ...base, proposta }).success).toBe(true)
     expect(proporFerramenta.esquemaDeSaida.safeParse({ ...base, proposta: { ...proposta, parametros: { ...proposta.parametros, habilidades: CAPITULO_3 } } }).success).toBe(false)

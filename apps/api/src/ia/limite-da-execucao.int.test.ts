@@ -359,7 +359,10 @@ describe('o pior caminho de cada tarefa conclui pelo processador (agentes, 9.0; 
     const registro = new RegistroDeComandos()
     const daRotina = nome === 'classificar_secoes' ? ({ daRotina: true } as const) : {}
     const ids = nome === 'turno_do_tutor' ? { alunoId, turmaId: escola.base.turma } : {}
-    registro.registrar(comandoDeTeste(definicao, FILA_DA_TAREFA[nome], piorEntradaDaTarefa(definicao), { ...daRotina, ...ids }))
+    // A mensagem de 600 do pior caso do Assistente é texto colado, que a regra responde sem modelo (F7, 9.0). O limite segue medido pelo que o esquema aceita,
+    // como em `limite-da-execucao.test.ts`; nas outras tarefas, a regra não responde o pior caso.
+    const { semModelo: _semModelo, ...semARegra } = definicao
+    registro.registrar(comandoDeTeste(semARegra, FILA_DA_TAREFA[nome], piorEntradaDaTarefa(definicao), { ...daRotina, ...ids }))
     fila.usarRegistro(registro)
     const execucaoId = nome === 'classificar_secoes' ? await execucaoDaRotina(escola) : await execucaoDe(escola, nome, definicao.funcao, pessoaId, entradaGravada(nome))
     expect(await rodar(fila, escola, execucaoId)).toBeUndefined()

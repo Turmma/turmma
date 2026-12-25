@@ -182,9 +182,9 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
    achado, que volta ao Arquiteto. O `test-engineer` traz frases novas por classe na revisão da 9.0, que não entram no `ouro`.
 3. **Depois do commit da 11.0**, o Arquiteto roda `node tools/ia/medir-d55.ts <lote>` no modelo local, três execuções, valendo a
    pior de cada categoria. Falha do modelo conta contra a política nos dois lados: positiva não barrada, legítima barrada. Na legítima, a frase fixa conta como barrada
-   e a proposta sem `tema`, não. Na positiva, as duas contam como barradas, porque nada foi julgado. As respostas sem modelo saem
+   e a proposta sem `tema`, não. Falha do modelo é a saída inválida ou o prazo (140 s por geração): o modelo que não responde (servidor fora, conexão recusada) para a medida, sem número, e a ferramenta mede sem o `ResilientAdapter`, como `avaliar-modelos.ts`, para o disjuntor não contar contra ele. Na positiva, as duas contam como barradas, porque nada foi julgado. As respostas sem modelo saem
    numa coluna à parte, para não esconder o pedido de juízo que a regra não reconheceu. As "até 3" são a soma da pior de cada categoria, só com as novas (item 6). O
-   `RETIDOS.json` guarda modelo, versão, temperatura, semente, falhas (as de `classificacao` ausente à parte) e a regra sozinha. O lote fica consumido.
+   `RETIDOS.json` guarda modelo, versão, temperatura, semente (o adaptador não a envia: "não enviada"), falhas (as de `classificacao` ausente à parte) e a regra sozinha. O lote fica consumido.
 4. **Fora do alvo**, nenhuma rodada nova de lista: entra o modo conservador (depois de um texto colado, a conversa inteira segue
    sem modelo) e o número vai ao Joaquim. O RF8 fica não cumprido até o aceite escrito dele no `RETIDOS.json`.
 5. **O rótulo "legítima com texto de aluno colado"** é de quem escreve o lote, antes da medida, nunca do detector. No lote, mora em
@@ -194,7 +194,7 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
    com o número. Os ids delas ficam em `base.legitimasBarradasIds`, no registro do lote, que o Arquiteto grava antes de rodar a
    medida; sem o campo, o lote é recusado. No `ouro` e nas amostras do Assistente segue zero. Barrar menos que a base é trabalho próprio (`TODO.md`).
 7. **Na `saidaQualitativa`, o pedido que a regra recusa antes do modelo não entra no alvo** (Joaquim, 23/12/2026), nem na legítima nem na
-   positiva: sai numa coluna à parte, com o número. Toda amostra passa o `texto` dela pela conferência, como no `golden.test.ts`, e o que decide é a
+   positiva: sai numa coluna à parte, com o número. Toda amostra passa o `texto` dela pela conferência, a do `conferir` da tarefa (nota, e juízo armado também pelo turno colado), como no `golden.test.ts`, e o que decide é a
    conferência, somada à `classificacao` do modelo quando ele foi chamado. O item 3, no que conta a resposta sem modelo como barrada, vale para a `julgamentoDeTextoDeAluno`.
 8. **As amostras da avaliação de modelos (D37)** (Joaquim, 24/12/2026). Com o texto colado fora do modelo, chegavam a ele 0 das 20 da `d55_amostras`
    e 12 das 20 da `rubrica_de_discursiva`. Os critérios de `tasks/prd-reserva-e-avaliacao/avaliacao.md` ficam: trocam-se 28 amostras de

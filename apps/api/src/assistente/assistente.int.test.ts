@@ -85,7 +85,7 @@ describe('Assistente de ensino', () => {
   })
 
   /** O serviço atrás de um modelo de mentira que guarda a entrada que recebeu, com o executor segurando a execução até `liberar()`: é o intervalo entre o `202` e o `preparar`. */
-  function servicoComModelo(saida: unknown = { tipo: 'texto', texto: 'resposta de teste', citacoes: [] }) {
+  function servicoComModelo(saida: unknown = { classificacao: 'pedido', tipo: 'texto', texto: 'resposta de teste', citacoes: [] }) {
     const entradas: { semProposta?: boolean; mensagem: string; turnosAnteriores: { autor: string; texto: string }[] }[] = []
     fila.comModelo(async (pedido) => {
       entradas.push(pedido.entrada as (typeof entradas)[number])
@@ -417,7 +417,7 @@ describe('Assistente de ensino', () => {
       let chamadasAoModelo = 0
       fila.comModelo(async () => {
         chamadasAoModelo += 1
-        return { saida: { tipo: 'texto', texto: 'resposta que não deveria existir', citacoes: [] }, medicao: {} }
+        return { saida: { classificacao: 'pedido', tipo: 'texto', texto: 'resposta que não deveria existir', citacoes: [] }, medicao: {} }
       })
       // O worker espera o teste liberar: é o intervalo entre o `202` e a execução.
       const liberar = fila.segurar()
@@ -585,7 +585,7 @@ describe('Assistente de ensino', () => {
 
     it('o turno anterior longo vai cortado no teto da tarefa', async () => {
       const c = await montarEscolaComAssistente(api, bancada)
-      const { servico, liberar, entradas } = servicoComModelo({ tipo: 'texto', texto: 'y'.repeat(3000), citacoes: [] })
+      const { servico, liberar, entradas } = servicoComModelo({ classificacao: 'pedido', tipo: 'texto', texto: 'y'.repeat(3000), citacoes: [] })
       let conversaId: string | undefined
       for (const texto of ['o que é o reagente limitante?', 'e o excesso de reagente?']) {
         const enviado = await pedir(c, servico, texto, conversaId)
@@ -599,8 +599,8 @@ describe('Assistente de ensino', () => {
     it('a saída que cita página que não foi entregue, ou que não cabe no contrato da mensagem, é IA_SAIDA_INVALIDA: nada é gravado na conversa; a proposta leva a turma e a disciplina da pergunta, e não as do modelo', async () => {
       const c = await montarEscolaComAssistente(api, bancada)
       const saidas = [
-        { rotulo: 'citação de página que não veio', saida: { tipo: 'texto', texto: 'resposta de teste', citacoes: [{ materialId: c.materialId, pagina: 999, trecho: 'trecho que não existe' }] } },
-        { rotulo: 'texto vazio, fora do contrato da mensagem', saida: { tipo: 'texto', texto: '', citacoes: [] } },
+        { rotulo: 'citação de página que não veio', saida: { classificacao: 'pedido', tipo: 'texto', texto: 'resposta de teste', citacoes: [{ materialId: c.materialId, pagina: 999, trecho: 'trecho que não existe' }] } },
+        { rotulo: 'texto vazio, fora do contrato da mensagem', saida: { classificacao: 'pedido', tipo: 'texto', texto: '', citacoes: [] } },
       ]
       for (const { rotulo, saida } of saidas) {
         const { servico, liberar } = servicoComModelo(saida)
@@ -613,7 +613,7 @@ describe('Assistente de ensino', () => {
         expect(depois.mensagens.map((item) => item.autor), rotulo).toEqual(['usuario'])
       }
 
-      const { servico, liberar } = servicoComModelo({ tipo: 'proposta_de_ferramenta', texto: 'Quer abrir a ferramenta?', proposta: { ferramenta: 'atividade_objetiva', parametros: { tema: 'reagente limitante', turmaId: randomUUID(), disciplinaId: randomUUID() } } })
+      const { servico, liberar } = servicoComModelo({ classificacao: 'pedido', tipo: 'proposta_de_ferramenta', texto: 'Quer abrir a ferramenta?', proposta: { ferramenta: 'atividade_objetiva', parametros: { tema: 'reagente limitante', turmaId: randomUUID(), disciplinaId: randomUUID() } } })
       const { execucaoId } = await pedir(c, servico, 'monta uma atividade sobre reagente limitante')
       liberar()
       const proposta = await execucaoTerminada(api, c.professora, execucaoId)
@@ -1079,7 +1079,7 @@ describe('Assistente de ensino', () => {
         fila.comModelo(async () => {
           chamado()
           await resposta
-          return { saida: { tipo: 'texto', texto: 'resposta de teste', citacoes: [] }, medicao: {} }
+          return { saida: { classificacao: 'pedido', tipo: 'texto', texto: 'resposta de teste', citacoes: [] }, medicao: {} }
         })
         return { noModelo, responder }
       }
@@ -1855,7 +1855,7 @@ describe('Assistente de ensino', () => {
 
     it('o turno longo do Assistente vai cortado em 600 caracteres, sem partir o emoji que está no limite', async () => {
       const escola = await montarEscolaComAssistente(api, bancada)
-      const { servico, liberar, entradas } = servicoComModelo({ tipo: 'texto', texto: `${'y'.repeat(599)}😀resto`, citacoes: [] })
+      const { servico, liberar, entradas } = servicoComModelo({ classificacao: 'pedido', tipo: 'texto', texto: `${'y'.repeat(599)}😀resto`, citacoes: [] })
       let conversaId: string | undefined
       for (const texto of ['o que é o reagente limitante?', 'e o excesso de reagente?']) {
         const enviado = await pedir(escola, servico, texto, conversaId)
@@ -1885,7 +1885,7 @@ describe('Assistente de ensino', () => {
       const entrada = entradas[1] as unknown as AssistenteInput
       expect(entrada.turnosAnteriores[0]).toEqual({ autor: 'professor', texto: antiga.slice(0, 600) })
       expect(JSON.stringify(proporFerramenta.buildPedido(entrada).dados)).not.toContain('fotossíntese')
-      expect(proporFerramenta.conferir?.(entrada, { tipo: 'texto', texto: 'Está fraco e tem erros de argumentação.', citacoes: [] })).not.toEqual([])
+      expect(proporFerramenta.conferir?.(entrada, { classificacao: 'pedido', tipo: 'texto', texto: 'Está fraco e tem erros de argumentação.', citacoes: [] })).not.toEqual([])
     })
   })
 

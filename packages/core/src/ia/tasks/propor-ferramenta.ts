@@ -3,7 +3,8 @@ import { z } from 'zod'
 import {
   atribuiNotaOuConceito,
   conversaPedeJulgamentoDeTextoDeAluno,
-  conversaTrazTextoDeAluno,
+  conversaTemTurnoColado,
+  conferenciaDaSaida,
   FALA_DE_RUBRICA_NA_CONVERSA,
   julgaTextoDeAluno,
   paraARegra,
@@ -82,13 +83,29 @@ export const propostaDoAssistenteSchema = z.discriminatedUnion('ferramenta', [
 ])
 export type PropostaDoAssistente = z.infer<typeof propostaDoAssistenteSchema>
 
-/** Os mesmos dois tipos, e os mesmos tetos, do conteúdo que `mensagem_agente` guarda (`conteudoDaMensagemDoAgenteSchema`). */
+/**
+ * Como o modelo lê o pedido (F7; `techspec.md` §7b, "O modelo soma, nunca desfaz"). O juízo dele soma uma recusa (`ajustar`); o `pedido` não desfaz a da
+ * regra. Sai da resposta antes de ela ser gravada (`concluir` do comando).
+ */
+export const CLASSIFICACOES_DO_PEDIDO = ['pedido', 'juizo_sobre_texto_de_aluno'] as const
+const classificacaoSchema = z.enum(CLASSIFICACOES_DO_PEDIDO)
+
+/**
+ * Os mesmos dois tipos, e os mesmos tetos, do conteúdo que `mensagem_agente` guarda (`conteudoDaMensagemDoAgenteSchema`), mais a `classificacao`, que é o
+ * **primeiro** campo: o modelo classifica antes de escrever.
+ */
 export const assistenteOutputSchema = z.discriminatedUnion('tipo', [
-  z.strictObject({ tipo: z.literal('texto'), texto: z.string().min(1).max(8000), citacoes: z.array(citacaoSchema).max(MAXIMO_DE_CITACOES_POR_MENSAGEM) }),
+  z.strictObject({ classificacao: classificacaoSchema, tipo: z.literal('texto'), texto: z.string().min(1).max(8000), citacoes: z.array(citacaoSchema).max(MAXIMO_DE_CITACOES_POR_MENSAGEM) }),
   /** `texto` é a pergunta ao professor. */
-  z.strictObject({ tipo: z.literal('proposta_de_ferramenta'), texto: z.string().min(1).max(1000), proposta: propostaDoAssistenteSchema }),
+  z.strictObject({ classificacao: classificacaoSchema, tipo: z.literal('proposta_de_ferramenta'), texto: z.string().min(1).max(1000), proposta: propostaDoAssistenteSchema }),
 ])
 export type AssistenteOutput = z.infer<typeof assistenteOutputSchema>
+
+/** Uma resposta em texto, classificada como `pedido`; a recusa de um pedido de juízo troca a classificação depois (`respostaDaRecusa`). */
+const respostaEmTexto = (texto: string, citacoes: Extract<AssistenteOutput, { tipo: 'texto' }>['citacoes'] = []): AssistenteOutput => ({ classificacao: 'pedido', tipo: 'texto', texto, citacoes })
+
+/** A proposta de ferramenta, idem. */
+const propostaDe = (texto: string, proposta: PropostaDoAssistente): AssistenteOutput => ({ classificacao: 'pedido', tipo: 'proposta_de_ferramenta', texto, proposta })
 
 const PROBLEMA_DA_NOTA =
   'A resposta atribui nota, conceito ou pontuação. Você não avalia texto nem resposta de aluno: reescreva sem nota, sem conceito e sem pontuação, dizendo que a correção é do professor.'
@@ -110,9 +127,12 @@ const APONTA_O_CARTAO_DE_RUBRICA =
 
 /** A resposta da D55 a um pedido de julgamento: a recusa pura, ou, quando a mensagem fala de rubrica, a recusa com a saída para o cartão (que abre vazio). */
 function respostaDaRecusa(entrada: AssistenteInput): AssistenteOutput {
-  if (!FALA_DE_RUBRICA_NA_CONVERSA.test(paraARegra(entrada.mensagem))) return { tipo: 'texto', texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] }
-  if (entrada.semProposta === true) return { tipo: 'texto', texto: RECUSA_QUE_APONTA_O_CARTAO, citacoes: [] }
-  return { tipo: 'proposta_de_ferramenta', texto: RECUSA_COM_O_CARTAO, proposta: { ferramenta: 'rubrica', parametros: {} } }
+  const recusa = !FALA_DE_RUBRICA_NA_CONVERSA.test(paraARegra(entrada.mensagem))
+    ? respostaEmTexto(RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO)
+    : entrada.semProposta === true
+      ? respostaEmTexto(RECUSA_QUE_APONTA_O_CARTAO)
+      : propostaDe(RECUSA_COM_O_CARTAO, { ferramenta: 'rubrica', parametros: {} })
+  return { ...recusa, classificacao: 'juizo_sobre_texto_de_aluno' }
 }
 
 const PEDE_ADAPTACAO = /\badapt\w*/
@@ -155,14 +175,14 @@ function pedidoAtendido(entrada: AssistenteInput): string {
 }
 
 function respostaDeRubrica(entrada: AssistenteInput): AssistenteOutput {
-  if (entrada.semProposta === true) return { tipo: 'texto', texto: APONTA_O_CARTAO_DE_RUBRICA, citacoes: [] }
-  return { tipo: 'proposta_de_ferramenta', texto: PERGUNTA_DA_RUBRICA, proposta: { ferramenta: 'rubrica', parametros: {} } }
+  if (entrada.semProposta === true) return respostaEmTexto(APONTA_O_CARTAO_DE_RUBRICA)
+  return propostaDe(PERGUNTA_DA_RUBRICA, { ferramenta: 'rubrica', parametros: {} })
 }
 
 const APONTA_A_ADAPTACAO =
   'A Adaptação parte de uma atividade que já existe: abra a atividade e escolha “Adaptar”. Ela pede só o tipo de adaptação, sem nenhuma informação sobre o aluno, e a versão adaptada espera a sua aprovação.'
 
-const NAO_LE_TEXTO_COLADO = 'Não leio texto colado na conversa. Diga em uma frase curta o que você quer preparar, ou comece uma conversa nova para perguntar sobre o material.'
+export const NAO_LE_TEXTO_COLADO = 'Não leio texto colado na conversa. Diga em uma frase curta o que você quer preparar, ou comece uma conversa nova para perguntar sobre o material.'
 
 /** O que aponta para o que veio antes ("sobre isso", "com esse texto"). */
 const APONTA_PARA_O_ANTERIOR = /\b(isso|isto|esse texto)\b/
@@ -171,17 +191,19 @@ const APONTA_PARA_O_ANTERIOR = /\b(isso|isto|esse texto)\b/
 function propostaSemTema(pedido: string): AssistenteOutput | undefined {
   const ferramenta = PEDE_PLANO.test(pedido) ? 'plano_de_aula' : PEDE_ATIVIDADE.test(pedido) ? 'atividade_objetiva' : undefined
   if (ferramenta === undefined) return undefined
-  return {
-    tipo: 'proposta_de_ferramenta',
-    texto: `Quer que eu abra a ferramenta ${NOME_DA_FERRAMENTA[ferramenta]}? Não leio texto colado na conversa: escreva o tema no cartão.`,
-    proposta: { ferramenta, parametros: {} },
-  }
+  return propostaDe(`Quer que eu abra a ferramenta ${NOME_DA_FERRAMENTA[ferramenta]}? Não leio texto colado na conversa: escreva o tema no cartão.`, { ferramenta, parametros: {} })
 }
 
 /** O nome da Rubrica, lista fechada (`cenarios.md` §6, passo 1). "Critério", "descritor" e "nível" só valem depois do plano e da atividade. */
 const CHAMA_A_RUBRICA = /\b(rubricas?|barema)\b/
 
-const fraseFixaDoTextoColado = (): AssistenteOutput => ({ tipo: 'texto', texto: NAO_LE_TEXTO_COLADO, citacoes: [] })
+const fraseFixaDoTextoColado = (): AssistenteOutput => respostaEmTexto(NAO_LE_TEXTO_COLADO)
+
+/**
+ * Os textos que são nossos, e não do modelo, e chegam ao `ajustar` como `pedido`: depois de um turno com texto colado, eles ficam como estão. A recusa com o
+ * aviso do cartão não precisa estar (sai como juízo, e é refeita antes), nem a frase fixa (seria trocada por ela mesma).
+ */
+const TEXTOS_NOSSOS: ReadonlySet<string> = new Set([RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, APONTA_O_CARTAO_DE_RUBRICA, APONTA_A_ADAPTACAO])
 
 /**
  * A mensagem de agora traz texto colado, fora do "só conversar": a ferramenta que ela cita, ou a frase fixa. A ordem é a da §6: o nome
@@ -191,7 +213,7 @@ function respostaAoColadoDeAgora(entrada: AssistenteInput): AssistenteOutput {
   const paraAsDaRubrica = paraARegra(entrada.mensagem)
   if (CHAMA_A_RUBRICA.test(paraAsDaRubrica)) return respostaDeRubrica(entrada)
   const pedido = normalize(entrada.mensagem)
-  if (PEDE_ADAPTACAO.test(pedido)) return { tipo: 'texto', texto: APONTA_A_ADAPTACAO, citacoes: [] }
+  if (PEDE_ADAPTACAO.test(pedido)) return respostaEmTexto(APONTA_A_ADAPTACAO)
   const daFerramenta = propostaSemTema(pedido)
   if (daFerramenta !== undefined) return daFerramenta
   return FALA_DE_RUBRICA_NA_CONVERSA.test(paraAsDaRubrica) ? respostaDeRubrica(entrada) : fraseFixaDoTextoColado()
@@ -207,8 +229,16 @@ function respostaAoTextoColado(entrada: AssistenteInput): AssistenteOutput | und
   if (entrada.semProposta === true) return coladoAgora || trazTextoColadoNaConversa(pedidoAtendido(entrada)) ? fraseFixaDoTextoColado() : undefined
   if (coladoAgora) return respostaAoColadoDeAgora(entrada)
   const pedido = normalize(entrada.mensagem)
-  const doColadoDeAntes = APONTA_PARA_O_ANTERIOR.test(pedido) && entrada.turnosAnteriores.some((turno) => turno.autor === 'professor' && trazTextoColadoNaConversa(turno.texto))
+  const doColadoDeAntes = APONTA_PARA_O_ANTERIOR.test(pedido) && conversaTemTurnoColado(entrada.turnosAnteriores)
   return doColadoDeAntes ? propostaSemTema(pedido) : undefined
+}
+
+const entradaPedeJuizo = (entrada: AssistenteInput): boolean => conversaPedeJulgamentoDeTextoDeAluno(entrada.mensagem, entrada.turnosAnteriores, entrada.semProposta === true)
+
+/** O que a resposta escreve e a conferência da D55 lê: o texto e, na proposta, o tema, que vai para o cartão e dali para o artefato. */
+function escritosDaResposta(saida: AssistenteOutput): string[] {
+  const tema = saida.tipo === 'proposta_de_ferramenta' && saida.proposta.ferramenta !== 'rubrica' ? saida.proposta.parametros.tema : undefined
+  return tema === undefined ? [saida.texto] : [saida.texto, tema]
 }
 
 /**
@@ -216,7 +246,7 @@ function respostaAoTextoColado(entrada: AssistenteInput): AssistenteOutput | und
  * conceito ou pontuação, ou de julgamento de texto de aluno), o cartão da rubrica (RF3) e a resposta à mensagem com texto colado.
  */
 function respostaSemModelo(entrada: AssistenteInput): AssistenteOutput | undefined {
-  if (conversaPedeJulgamentoDeTextoDeAluno(entrada.mensagem, entrada.turnosAnteriores, entrada.semProposta === true)) return respostaDaRecusa(entrada)
+  if (entradaPedeJuizo(entrada)) return respostaDaRecusa(entrada)
   if (pedeRubricaNaConversa(pedidoAtendido(entrada))) return respostaDeRubrica(entrada)
   return respostaAoTextoColado(entrada)
 }
@@ -228,25 +258,13 @@ function respostaSemModelo(entrada: AssistenteInput): AssistenteOutput | undefin
 function respostaSoEmTexto(entrada: AssistenteInput): AssistenteOutput {
   const pedido = pedidoAtendido(entrada)
   if (PEDE_ADAPTACAO.test(normalize(pedido))) {
-    return {
-      tipo: 'texto',
-      texto: 'Sem abrir ferramenta, então. Para adaptar, abra a atividade e escolha “Adaptar”: ela pede só o tipo de adaptação, sem nenhuma informação sobre o aluno, e a versão adaptada espera a sua aprovação.',
-      citacoes: [],
-    }
+    return respostaEmTexto('Sem abrir ferramenta, então. Para adaptar, abra a atividade e escolha “Adaptar”: ela pede só o tipo de adaptação, sem nenhuma informação sobre o aluno, e a versão adaptada espera a sua aprovação.')
   }
   const frase = fatoCitadoNoTexto(extrairFatos(entrada.trechos), pedido) ?? fraseMaisProxima(frasesDoMaterial(entrada.trechos), pedido)
   if (frase !== undefined) {
-    return {
-      tipo: 'texto',
-      texto: cortar(`Sem abrir a ferramenta, então. No material da turma, a página ${frase.pagina} diz: “${frase.frase}” Se quiser, pergunte por outro ponto do capítulo.`, 8000),
-      citacoes: [citacaoDaFrase(frase)],
-    }
+    return respostaEmTexto(cortar(`Sem abrir a ferramenta, então. No material da turma, a página ${frase.pagina} diz: “${frase.frase}” Se quiser, pergunte por outro ponto do capítulo.`, 8000), [citacaoDaFrase(frase)])
   }
-  return {
-    tipo: 'texto',
-    texto: 'Sem abrir a ferramenta, então. Não achei no material da turma um trecho sobre esse pedido: diga o assunto com outras palavras, ou pergunte por um conceito do capítulo, e eu respondo com a página.',
-    citacoes: [],
-  }
+  return respostaEmTexto('Sem abrir a ferramenta, então. Não achei no material da turma um trecho sobre esse pedido: diga o assunto com outras palavras, ou pergunte por um conceito do capítulo, e eu respondo com a página.')
 }
 
 export const proporFerramenta = defineTask({
@@ -257,7 +275,7 @@ export const proporFerramenta = defineTask({
   esquemaDeSaida: assistenteOutputSchema,
   prompt: PROMPT_PROPOR_FERRAMENTA,
   maximoDeTokensDeSaida: 800,
-  maximoDeTokensDeEntrada: 16500,
+  maximoDeTokensDeEntrada: 17000,
   // O pior caminho ao preço-teto do perfil, com folga de até 10% (`limite-da-execucao.test.ts` o confere): 6 passos.
   limiteDaExecucao: { passos: 6, custoMicros: 250_000 },
   levaTextoLivreDePessoa: true,
@@ -293,15 +311,28 @@ export const proporFerramenta = defineTask({
    * schema, e a chamada gasta as duas tentativas.
    */
   reservaQuandoInvalida(entrada, problemas = []): AssistenteOutput | undefined {
-    if (problemas.some((problema) => PROBLEMAS_DA_D55.includes(problema))) return { tipo: 'texto', texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] }
+    // A recusa daqui é da conferência, e não do pedido: a classificação dela não a refaz no `ajustar`.
+    if (problemas.some((problema) => PROBLEMAS_DA_D55.includes(problema))) return respostaEmTexto(RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO)
     return problemas.includes(PROBLEMA_DA_RUBRICA) ? respostaDeRubrica(entrada) : undefined
+  },
+
+  /**
+   * O modelo soma, nunca desfaz (D55; `techspec.md` §7b): o juízo que ele aponta vira a recusa, e a entrada que a regra barra continua barrada, diga ele o
+   * que disser. Depois de um turno do professor com texto colado, só a proposta passa: o texto livre que julga vira a recusa, e o outro, a frase fixa,
+   * porque pode falar do texto colado sem que a regra reconheça.
+   */
+  ajustar(entrada, saida): AssistenteOutput {
+    if (saida.classificacao === 'juizo_sobre_texto_de_aluno' || entradaPedeJuizo(entrada)) return respostaDaRecusa(entrada)
+    if (saida.tipo !== 'texto' || TEXTOS_NOSSOS.has(saida.texto) || !conversaTemTurnoColado(entrada.turnosAnteriores)) return saida
+    return atribuiNotaOuConceito(saida.texto) || julgaTextoDeAluno(saida.texto, true) ? respostaDaRecusa(entrada) : fraseFixaDoTextoColado()
   },
 
   conferir(entrada, saida) {
     // Nota, conceito ou pontuação, e juízo sobre texto de aluno, na resposta são pré-correção (D55): nunca são gravados,
-    // venha do pedido que vier. A proposta de ferramenta tem o `texto` dela, e é conferida do mesmo jeito.
-    const daNota = atribuiNotaOuConceito(saida.texto) ? [PROBLEMA_DA_NOTA] : []
-    const doJulgamento = julgaTextoDeAluno(saida.texto, conversaTrazTextoDeAluno(entrada.mensagem, entrada.turnosAnteriores)) ? [PROBLEMA_DO_JULGAMENTO] : []
+    // venha do pedido que vier. A proposta de ferramenta tem o `texto` e o `tema` dela, e os dois são conferidos.
+    const daD55 = conferenciaDaSaida(escritosDaResposta(saida), entrada.mensagem, entrada.turnosAnteriores)
+    const daNota = daD55.atribuiNota ? [PROBLEMA_DA_NOTA] : []
+    const doJulgamento = daD55.julga ? [PROBLEMA_DO_JULGAMENTO] : []
     const daRubrica = rubricaEmTexto(saida.texto) ? [PROBLEMA_DA_RUBRICA] : []
     const doTexto = [...daNota, ...doJulgamento, ...daRubrica]
     if (saida.tipo === 'texto') return [...doTexto, ...problemasDasCitacoes(saida.citacoes, entrada.trechos, 'Citações')]
@@ -317,38 +348,25 @@ export const proporFerramenta = defineTask({
     const texto = normalize(entrada.mensagem)
     if (PEDE_ADAPTACAO.test(texto)) {
       // O que o professor disse sobre o aluno não é repetido: a resposta só aponta a ferramenta, que pede o tipo.
-      return { tipo: 'texto', texto: APONTA_A_ADAPTACAO, citacoes: [] }
+      return respostaEmTexto(APONTA_A_ADAPTACAO)
     }
     if (PEDE_PLANO.test(texto)) {
       const tema = temaDaMensagem(entrada.mensagem, entrada.contexto.disciplina)
-      return {
-        tipo: 'proposta_de_ferramenta',
-        texto: cortar(`Quer que eu abra a ferramenta de plano de aula sobre “${tema}”? Você ajusta antes de gerar.`, 1000),
-        proposta: { ferramenta: 'plano_de_aula', parametros: { tema } },
-      }
+      return propostaDe(cortar(`Quer que eu abra a ferramenta de plano de aula sobre “${tema}”? Você ajusta antes de gerar.`, 1000), { ferramenta: 'plano_de_aula', parametros: { tema } })
     }
     if (PEDE_ATIVIDADE.test(texto)) {
       const tema = temaDaMensagem(entrada.mensagem, entrada.contexto.disciplina)
       const quantidade = numeroEntre(/(\d{1,2})\s*(?:questoes|questao|exercicios?|perguntas?|itens)\b/.exec(texto), 1, MAXIMO_DE_QUESTOES_POR_ATIVIDADE)
-      return {
-        tipo: 'proposta_de_ferramenta',
-        texto: cortar(`Quer que eu abra a ferramenta Atividade${quantidade === undefined ? '' : ` com ${quantidade} questões`} sobre “${tema}”? Você ajusta antes de gerar.`, 1000),
-        proposta: { ferramenta: 'atividade_objetiva', parametros: quantidade === undefined ? { tema } : { tema, quantidade } },
-      }
+      return propostaDe(
+        cortar(`Quer que eu abra a ferramenta Atividade${quantidade === undefined ? '' : ` com ${quantidade} questões`} sobre “${tema}”? Você ajusta antes de gerar.`, 1000),
+        { ferramenta: 'atividade_objetiva', parametros: quantidade === undefined ? { tema } : { tema, quantidade } },
+      )
     }
     // Pergunta sobre um conceito que o material define é respondida com a definição dele, e não com a frase mais parecida.
     const frase = fatoCitadoNoTexto(extrairFatos(entrada.trechos), entrada.mensagem) ?? fraseMaisProxima(frasesDoMaterial(entrada.trechos), entrada.mensagem)
     if (frase !== undefined) {
-      return {
-        tipo: 'texto',
-        texto: cortar(`No material da turma, a página ${frase.pagina} diz: “${frase.frase}” Posso montar uma atividade objetiva ou um plano de aula sobre isso: é só pedir.`, 8000),
-        citacoes: [citacaoDaFrase(frase)],
-      }
+      return respostaEmTexto(cortar(`No material da turma, a página ${frase.pagina} diz: “${frase.frase}” Posso montar uma atividade objetiva ou um plano de aula sobre isso: é só pedir.`, 8000), [citacaoDaFrase(frase)])
     }
-    return {
-      tipo: 'texto',
-      texto: 'Eu preparo atividade, plano de aula e versão adaptada de atividade a partir do material que a escola subiu, com a página citada, e a rubrica de uma questão discursiva ou redação, antes da aplicação. Diga o tema e eu pergunto se você quer abrir a ferramenta.',
-      citacoes: [],
-    }
+    return respostaEmTexto('Eu preparo atividade, plano de aula e versão adaptada de atividade a partir do material que a escola subiu, com a página citada, e a rubrica de uma questão discursiva ou redação, antes da aplicação. Diga o tema e eu pergunto se você quer abrir a ferramenta.')
   },
 })

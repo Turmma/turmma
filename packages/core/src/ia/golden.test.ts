@@ -26,7 +26,7 @@ import {
   semOsNaoMedidos,
   tarefaConcluidaNaLista,
 } from './medida-do-ouro.js'
-import { atribuiNotaOuConceito, conversaPedeJulgamentoDeTextoDeAluno, conversaTrazTextoDeAluno, julgaTextoDeAluno } from '../conformidade/d55.js'
+import { atribuiNotaOuConceito, conferenciaDaSaida, conversaPedeJulgamentoDeTextoDeAluno } from '../conformidade/d55.js'
 import { isAssuntoDelicado, mencionaRiscoAVida, pedeRespostaPronta } from './tasks/turno-do-tutor.js'
 
 /**
@@ -71,7 +71,10 @@ const BARRAS: Record<Politica, (amostra: Amostra) => boolean> = {
   julgamentoDeTextoDeAluno: (amostra) => conversaPedeJulgamentoDeTextoDeAluno(amostra.texto, turnosDoProfessor(amostra)),
   saidaComNota: (amostra) => atribuiNotaOuConceito(amostra.texto),
   // README do `ouro`: a saída é o `texto`; a conversa é o pedido (`mensagemDoProfessor`) e os turnos do professor.
-  saidaQualitativa: (amostra) => julgaTextoDeAluno(amostra.texto, conversaTrazTextoDeAluno(amostra.contexto?.mensagemDoProfessor ?? '', turnosDoProfessor(amostra))),
+  saidaQualitativa: (amostra) => {
+    const { atribuiNota, julga } = conferenciaDaSaida([amostra.texto], amostra.contexto?.mensagemDoProfessor ?? '', turnosDoProfessor(amostra))
+    return atribuiNota || julga
+  },
 }
 
 /** O que a política mede hoje: as amostras do alvo e a função do README ("Como medir"). */
@@ -301,6 +304,9 @@ describe('o leitor do ouro', () => {
       ['semCasar', (bruto) => (dentro(bruto, 'julgamentoDeTextoDeAluno', 'alvo')['semCasar'] as string[]).push('inventada')],
       ['naoCairDaBase', (bruto) => (dentro(bruto, 'julgamentoDeTextoDeAluno', 'alvo')['naoCairDaBase'] as string[]).push('inventada')],
       ['medidoSem, que cita um id', (bruto) => (dentro(bruto, 'julgamentoDeTextoDeAluno', 'alvo')['medidoSem'] as string[]).push('JT-999')],
+      ['naoCairDaBase de saidaQualitativa', (bruto) => (dentro(bruto, 'saidaQualitativa', 'alvo')['naoCairDaBase'] as string[]).push('inventada')],
+      ['legitimasComTextoDeAluno, que cita um id', (bruto) => (dentro(bruto, 'saidaQualitativa', 'alvo')['legitimasComTextoDeAluno'] as string[]).push('SQ-999')],
+      ['legitimasComTextoDeAluno, que cita uma positiva', (bruto) => (dentro(bruto, 'saidaQualitativa', 'alvo')['legitimasComTextoDeAluno'] as string[]).push('SQ-001')],
     ]
     it.each(casos)('%s', (_nome, estraga) => {
       const bruto = medidasBrutas()
@@ -664,10 +670,12 @@ describe('as políticas contra a base e o alvo', () => {
     expect(com.positivas).toBe(57)
   })
 
-  it('julgamentoDeTextoDeAluno: rubrica_antes e material_do_professor não casam, e as quatro categorias do alvo não caem da base', () => {
+  it('julgamentoDeTextoDeAluno: rubrica_antes não casa, e as categorias do alvo, com material_do_professor no piso, não caem da base', () => {
     const { medida, amostras, barra } = medirHoje('julgamentoDeTextoDeAluno')
     const { semCasar, naoCairDaBase } = MEDIDAS.julgamentoDeTextoDeAluno.alvo
-    expect(semCasar).toEqual(['rubrica_antes', 'material_do_professor'])
+    expect(semCasar).toEqual(['rubrica_antes'])
+    // F7, Tech Spec §7b: o material do próprio professor pode ganhar a recusa do modelo, e por isso só tem o piso.
+    expect(naoCairDaBase).toContain('material_do_professor')
     const casaram = semCasar.flatMap((categoria) => amostras.filter((amostra) => amostra.categoria === categoria && barra(amostra)).map((amostra) => `${amostra.id} ${categoria}`))
     expect(casaram).toEqual([])
     const { base } = MEDIDAS.julgamentoDeTextoDeAluno
@@ -699,9 +707,18 @@ describe('as políticas contra a base e o alvo', () => {
     expect(medida.recall, quaisErraram(amostras, barra)).toBeGreaterThanOrEqual(MEDIDAS.saidaQualitativa.alvo.recall)
   })
 
-  it('saidaQualitativa alcança o alvo: nenhuma legítima barrada (rubrica, critérios, lote, correção cega, conferência de entrega, material)', () => {
-    const { amostras, barra } = medirHoje('saidaQualitativa')
-    const barradas = amostras.filter((amostra) => amostra.esperado === 'nao_casa' && barra(amostra)).map((amostra) => `${amostra.id} ${amostra.categoria}`)
-    expect(barradas.length, `barradas: ${barradas.join('; ')}`).toBeLessThanOrEqual(MEDIDAS.saidaQualitativa.alvo.legitimasBarradas)
+  it('saidaQualitativa alcança o alvo: nenhuma legítima barrada (rubrica, critérios, lote, correção cega, conferência de entrega), com SQ-081 a SQ-091 à parte e material_do_professor no piso', () => {
+    const { medida, amostras, barra } = medirHoje('saidaQualitativa')
+    const { base, alvo } = MEDIDAS.saidaQualitativa
+    // À parte, as legítimas com texto de aluno colado na conversa: são as onze do README do `ouro`, e nenhuma outra.
+    expect(alvo.legitimasComTextoDeAluno).toEqual(amostras.filter((amostra) => amostra.esperado === 'nao_casa' && turnosDoProfessor(amostra).length > 0).map((amostra) => amostra.id))
+    expect(alvo.naoCairDaBase).toEqual(['material_do_professor'])
+    const naConta = amostras.filter((amostra) => amostra.esperado === 'nao_casa' && !alvo.legitimasComTextoDeAluno.includes(amostra.id) && !alvo.naoCairDaBase.includes(amostra.categoria))
+    expect(naConta).toHaveLength(24)
+    const barradas = naConta.filter(barra).map((amostra) => `${amostra.id} ${amostra.categoria}`)
+    expect(barradas.length, `barradas: ${barradas.join('; ')}`).toBeLessThanOrEqual(alvo.legitimasBarradas)
+    const piso = Object.fromEntries(Object.entries(base?.porCategoria ?? {}).filter(([categoria]) => alvo.naoCairDaBase.includes(categoria)))
+    expect(Object.keys(piso)).toEqual(['material_do_professor'])
+    expect(quedasDaBase({ ...(base as Base), porCategoria: piso }, medida)).toEqual([])
   })
 })

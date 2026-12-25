@@ -75,8 +75,14 @@ const entrada = (mensagem: string, turnosAnteriores: readonly Turno[], semPropos
 /** Uma resposta por função, na ordem do código abaixo; a falha mostra os dois retratos da amostra, lado a lado. */
 function retratoDe({ texto, turnos }: Caso): string {
   const comColado = [TURNO_COLADO]
-  const semModelo = (mensagem: string, anteriores: readonly Turno[], semProposta: boolean): string => resumo(proporFerramenta.semModelo?.(entrada(mensagem, anteriores, semProposta)))
-  const problemas = (mensagem: string, anteriores: readonly Turno[]): string => resumo(proporFerramenta.conferir?.(entrada(mensagem, anteriores, false), { tipo: 'texto', texto, citacoes: [] }))
+  // O retrato é do que se entrega: a `classificacao`, que não é gravada (F7, 11.0), fica de fora.
+  const semModelo = (mensagem: string, anteriores: readonly Turno[], semProposta: boolean): string => {
+    const saida = proporFerramenta.semModelo?.(entrada(mensagem, anteriores, semProposta))
+    if (saida === undefined) return resumo(saida)
+    const { classificacao: _classificacao, ...entregue } = saida
+    return resumo(entregue)
+  }
+  const problemas = (mensagem: string, anteriores: readonly Turno[]): string => resumo(proporFerramenta.conferir?.(entrada(mensagem, anteriores, false), { classificacao: 'pedido', tipo: 'texto', texto, citacoes: [] }))
   const sozinho = [
     pedeJulgamentoDeTextoDeAluno(texto),
     conversaPedeJulgamentoDeTextoDeAluno(texto, turnos),

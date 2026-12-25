@@ -204,3 +204,16 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2026-12-24 21:51:37 | `frontend-reviewer` | 2ª | APROVADO | `9_task` | nenhuma nova. Na escola vazia, o pedido de opinião sobre um texto recebe "Peça à coordenação o material desta série" em vez da recusa… |
 | 2026-12-24 21:51:38 | `tenancy-guardian` | 2ª | APROVADO | `9_task` | apps/api/src/assistente/texto-colado.int.test.ts:127-130: separar em dois envios, um com a conversa |
 | 2026-12-24 21:51:47 | `llm-integrator` | 2ª | APROVADO | `9_task` | O comentário em `apps/web/src/areas/professor/assistente/Conversa.tsx:112` vale só para parte dos casos. |
+| 2026-12-24 23:07:39 | `revisor-geral` | 1ª | APROVADO | `11_task` | Alinhar a medida à conferência antes de rodar o lote, que só se usa uma vez. |
+| 2026-12-24 23:08:01 | `infra-guardian` | 1ª | APROVADO | `11_task` | Sem sinal da troca de saída. `packages/core/src/ia/tasks/propor-ferramenta.ts` (`ajustar`): quando o modelo aponta juízo, ou o texto livre vira a frase fixa, a… |
+| 2026-12-24 23:10:46 | `privacy-guardian` | 1ª | APROVADO | `11_task` | `tools/ia/medir-d55.ts:413`: com `--provedor-contratado`, o lote retido vai a um provedor de fora sem ninguém afirmar que o contrato veda treinamento. O… |
+| 2026-12-24 23:11:32 | `conformidade-reviewer` | 1ª | APROVADO | `11_task` | Alinhar a medida à produção antes de consumir o lote retido. |
+| 2026-12-24 23:11:33 | `test-engineer` | 1ª | REPROVADO | `11_task` | `packages/core/src/ia/tasks/propor-ferramenta.ts:100`: a `classificacao` obrigatória na proposta não tem teste nem bloco. |
+| 2026-12-24 23:13:15 | `privacy-guardian` | 2ª | APROVADO | `11_task` | `tools/ia/medir-d55.ts:413`: exigir a afirmação de treinamento vedado junto de `--provedor-contratado`, como já faz o `avaliar-modelos.ts`. Esta não mudou. |
+| 2026-12-24 23:15:57 | `llm-integrator` | 1ª | AJUSTES NECESSÁRIOS | `11_task` | `tools/ia/medir-d55.ts:416`, com a contagem em `:166` e `:221`: a medida conta contra o modelo chamadas que nunca saíram. |
+| 2026-12-24 23:41:47 | `conformidade-reviewer` | 2ª | APROVADO | `11_task` | nenhuma nova. As duas da 1ª rodada têm destino: |
+| 2026-12-24 23:41:52 | `privacy-guardian` | 3ª | APROVADO | `11_task` | `tools/ia/medir-risco-a-vida.ts:202` ainda usa `createLLMGateway`, que monta a reserva se ela estiver configurada, e `exigirModeloDaMedida` (linhas 182-189) só… |
+| 2026-12-24 23:42:07 | `infra-guardian` | 2ª | APROVADO | `11_task` | nenhuma nova. As duas da 1ª rodada estão no `TODO.md`, com dono: o contador de recusas por motivo e por modelo, e observar `ia.geracao.reserva` e… |
+| 2026-12-24 23:42:29 | `revisor-geral` | 2ª | APROVADO | `11_task` | Função da `saidaQualitativa` desatualizada no README do `ouro`. |
+| 2026-12-24 23:42:29 | `test-engineer` | 2ª | APROVADO | `11_task` | `tools/ia/medir-d55.test.ts:383`: o caso do servidor fora do ar fecha uma porta e a usa em seguida. Outro processo pode ocupá-la nesse intervalo, embora seja… |
+| 2026-12-24 23:42:53 | `llm-integrator` | 2ª | APROVADO | `11_task` | Texto do `cenarios.md` §5, item 3 (`tasks/prd-chat-e-ferramentas-professor/cenarios.md:185`). A frase nova sobre falha do modelo entrou antes de "Na positiva,… |

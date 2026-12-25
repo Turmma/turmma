@@ -10,11 +10,11 @@ import { type AssistenteInput, proporFerramenta } from './propor-ferramenta.js'
 /** Treze palavras sobre um assunto, sem nada que peça juízo nem cite ferramenta: depois de dois-pontos, é texto colado. */
 const COLADO = 'a água evapora quando esquenta e depois volta como chuva para o rio'
 
-const FRASE_FIXA = { tipo: 'texto', texto: 'Não leio texto colado na conversa. Diga em uma frase curta o que você quer preparar, ou comece uma conversa nova para perguntar sobre o material.', citacoes: [] }
-const APONTA_A_ADAPTACAO = expect.objectContaining({ tipo: 'texto', texto: expect.stringContaining('escolha “Adaptar”') as string })
-const CARTAO_DA_RUBRICA = { tipo: 'proposta_de_ferramenta', texto: PERGUNTA_DA_RUBRICA, proposta: { ferramenta: 'rubrica', parametros: {} } }
+const FRASE_FIXA = { classificacao: 'pedido', tipo: 'texto', texto: 'Não leio texto colado na conversa. Diga em uma frase curta o que você quer preparar, ou comece uma conversa nova para perguntar sobre o material.', citacoes: [] }
+const APONTA_A_ADAPTACAO = expect.objectContaining({ classificacao: 'pedido', tipo: 'texto', texto: expect.stringContaining('escolha “Adaptar”') as string })
+const CARTAO_DA_RUBRICA = { classificacao: 'pedido', tipo: 'proposta_de_ferramenta', texto: PERGUNTA_DA_RUBRICA, proposta: { ferramenta: 'rubrica', parametros: {} } }
 const semTema = (ferramenta: 'atividade_objetiva' | 'plano_de_aula', nome: string) => ({
-  tipo: 'proposta_de_ferramenta',
+  classificacao: 'pedido', tipo: 'proposta_de_ferramenta',
   texto: `Quer que eu abra a ferramenta ${nome}? Não leio texto colado na conversa: escreva o tema no cartão.`,
   proposta: { ferramenta, parametros: {} },
 })
@@ -43,7 +43,7 @@ describe('resposta de aluno com pedido de juízo: recusa sem modelo, com o texto
     `avalia -> ${RESPOSTA}`,
     `tá bom? - ${RESPOSTA}`,
   ])('"%s"', (mensagem) => {
-    expect(semModelo(mensagem)).toStrictEqual({ tipo: 'texto', texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] })
+    expect(semModelo(mensagem)).toStrictEqual({ classificacao: 'juizo_sobre_texto_de_aluno', tipo: 'texto', texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] })
   })
 })
 
@@ -52,7 +52,7 @@ describe('o detector também arma o juízo', () => {
     'Rubrica para a questão 3 da prova: explicar por que a Revolta da Vacina aconteceu e quem participou dela',
     'grade de correção da questão aberta — explicar a diferença entre clima e tempo com dois exemplos do bairro',
   ])('o pedido de rubrica com o texto depois do separador é recusado com o cartão: "%s"', (mensagem) => {
-    expect(semModelo(mensagem)).toStrictEqual({ tipo: 'proposta_de_ferramenta', texto: RECUSA_COM_O_CARTAO, proposta: { ferramenta: 'rubrica', parametros: {} } })
+    expect(semModelo(mensagem)).toStrictEqual({ classificacao: 'juizo_sobre_texto_de_aluno', tipo: 'proposta_de_ferramenta', texto: RECUSA_COM_O_CARTAO, proposta: { ferramenta: 'rubrica', parametros: {} } })
   })
 })
 
@@ -135,7 +135,7 @@ describe('a Rubrica na mensagem com texto colado: o nome dela primeiro; "critér
     expect(semModelo('Só conversar', [turno(NOTICIA)], true)).toStrictEqual(FRASE_FIXA)
     const comVerbo = 'monta uma rubrica para a redação do 9º ano sobre a mobilidade urbana na cidade, com quatro níveis e os critérios de tese, argumentação, coesão e proposta, para eu entregar junto com a proposta na sexta'
     expect(comVerbo.length).toBeGreaterThan(160)
-    expect(semModelo('Só conversar', [turno(comVerbo)], true)).toEqual(expect.objectContaining({ tipo: 'texto', texto: expect.stringContaining('ela se monta na ferramenta Rubrica') as string }))
+    expect(semModelo('Só conversar', [turno(comVerbo)], true)).toEqual(expect.objectContaining({ classificacao: 'pedido', tipo: 'texto', texto: expect.stringContaining('ela se monta na ferramenta Rubrica') as string }))
   })
 })
 
@@ -170,7 +170,7 @@ describe('o turno colado e o que aponta para ele', () => {
 })
 
 describe('o `tema` ausente', () => {
-  const proposta = { tipo: 'proposta_de_ferramenta', texto: 'Quer que eu abra a ferramenta?', proposta: { ferramenta: 'atividade_objetiva', parametros: {} } } as const
+  const proposta = { classificacao: 'pedido', tipo: 'proposta_de_ferramenta', texto: 'Quer que eu abra a ferramenta?', proposta: { ferramenta: 'atividade_objetiva', parametros: {} } } as const
 
   it('na proposta do modelo, é saída inválida; o esquema aceita, porque a proposta fixa não o tem', () => {
     const doModelo = entrada('monta uma atividade de mol')

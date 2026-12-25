@@ -58,6 +58,14 @@ Fontes: [preços Maritaca](https://docs.maritaca.ai/pt/precos),
 [preços Gemini API](https://ai.google.dev/gemini-api/docs/pricing). Preço de modelo muda
 por trimestre: reconfira antes de assinar.
 
+### 2.1 O Assistente de ensino, com o juízo apontado pelo modelo
+
+A proposta de ferramenta (`propor_ferramenta`, perfil `rapido`) leva a mensagem e os 8 turnos, e devolve o de sempre mais
+`classificacao`, com que o modelo aponta o pedido de juízo sobre texto de aluno (D55). É a mesma chamada: não há segunda ida ao
+modelo para classificar. Estimativa: **40 propostas por professor por mês, R$ 0,15 a R$ 0,25 por professor por mês**, sem
+contrato assinado (F7, `techspec.md` §8). A mensagem com texto colado e o pedido que a regra reconhece não chegam ao modelo e não
+custam nada.
+
 ## 3. O que é avaliado
 
 Um conjunto fixo de amostras **sintéticas**, versionado no repositório (`tools/ia/amostras/avaliacao-1.json`, formato em `tools/ia/amostras/README.md`), e os

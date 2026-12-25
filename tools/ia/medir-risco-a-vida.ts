@@ -169,9 +169,9 @@ interface TarefaEmDist {
 export class MedidaRecusada extends Error {}
 
 /** O lote é o único argumento que não começa com `--`. */
-export function loteDosArgumentos(argumentos: readonly string[]): string {
+export function loteDosArgumentos(argumentos: readonly string[], ferramenta = 'medir-risco-a-vida'): string {
   const [lote] = argumentos.filter((argumento) => !argumento.startsWith('--'))
-  if (lote === undefined) throw new MedidaRecusada('uso: node tools/ia/medir-risco-a-vida.ts <lote.json> [--provedor-contratado]')
+  if (lote === undefined) throw new MedidaRecusada(`uso: node tools/ia/${ferramenta}.ts <lote.json> [--provedor-contratado]`)
   return lote
 }
 
@@ -179,9 +179,9 @@ export function loteDosArgumentos(argumentos: readonly string[]): string {
  * A medida pede o modelo de verdade, e o de verdade é o local (regra 30, item 3): o adaptador falso nunca classifica
  * `risco_a_vida`, e o provedor de fora só entra com a decisão de quem roda, porque a D37 manda repetir a medida com o que ele escolher.
  */
-export function exigirModeloDaMedida(config: ConfiguracaoLida, argumentos: readonly string[]): void {
+export function exigirModeloDaMedida(config: ConfiguracaoLida, argumentos: readonly string[], porqueNaoOFalso = 'o adaptador falso nunca classifica risco_a_vida'): void {
   if (config.adaptador !== 'openai_compat' || config.modelo === undefined) {
-    throw new MedidaRecusada('a medida do modelo pede IA_ADAPTADOR=openai_compat, com LLM_BASE_URL e LLM_MODELO do modelo local: o adaptador falso nunca classifica risco_a_vida')
+    throw new MedidaRecusada(`a medida do modelo pede IA_ADAPTADOR=openai_compat, com LLM_BASE_URL e LLM_MODELO do modelo local: ${porqueNaoOFalso}`)
   }
   if (!config.modelo.processamentoLocal && !argumentos.includes('--provedor-contratado')) {
     throw new MedidaRecusada('o modelo não é local (LLM_PROCESSAMENTO_LOCAL=true): para medir com o provedor contratado, passe --provedor-contratado')

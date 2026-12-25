@@ -78,9 +78,11 @@ export class ProporFerramentaCommand implements ExecucaoCommand<EntradaDaTarefa<
 
   async concluir(saida: SaidaDaTarefa<typeof proporFerramenta>, { pergunta, entregues }: LidoDaProposta, tx: DatabaseTransaction, execucaoId: string): Promise<ResultadoGravado> {
     if (saida.tipo === 'texto') exigirCitacoesEntregues(saida.citacoes, entregues)
+    // A `classificacao` é a leitura que o modelo fez do pedido, e já fez o efeito dela no `ajustar` da tarefa: não se grava (F7, 11.0).
+    const { classificacao: _classificacao, ...resposta } = saida
     // A turma e a disciplina da proposta são as da mensagem do professor: o modelo não conhece id nenhum.
     const conteudo = conteudoDaMensagemDoAgenteSchema.safeParse(
-      saida.tipo === 'texto' ? saida : { ...saida, proposta: { ferramenta: saida.proposta.ferramenta, parametros: { ...saida.proposta.parametros, turmaId: pergunta.turmaId, disciplinaId: pergunta.disciplinaId } } },
+      resposta.tipo === 'texto' ? resposta : { ...resposta, proposta: { ferramenta: resposta.proposta.ferramenta, parametros: { ...resposta.proposta.parametros, turmaId: pergunta.turmaId, disciplinaId: pergunta.disciplinaId } } },
     )
     if (!conteudo.success) throw new LLMError('IA_SAIDA_INVALIDA')
     const conversas = new ConversaRepository(tx)

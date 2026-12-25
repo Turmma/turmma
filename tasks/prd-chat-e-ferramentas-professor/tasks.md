@@ -142,14 +142,14 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
   - [ ] 17.3 `docs/interface.md` 1.1, da recusa
   - [ ] 17.4 Testes: sair e voltar com e sem mexer, a primeira tecla, o Início, o recomeço
 
-- [ ] **11.0 — O modelo também aponta o pedido de juízo, e a conferência da D55 é medida**
-  - [ ] 11.1 `classificacao` como primeiro campo da saída; o `ajustar` troca o juízo pela recusa; o `concluir` a retira antes de gravar; o `falso`, as respostas fixas e a reserva a devolvem
-  - [ ] 11.2 O prompt novo, com a versão, em `prompts-caracterizados.test.ts`
-  - [ ] 11.3 A conferência cobre `texto` e `proposta.parametros.tema`; com texto colado na conversa, o texto livre vira a frase fixa
-  - [ ] 11.4 `MEDIDAS.json` com os alvos da §7b: `material_do_professor` sai de `semCasar` e fica em `naoCairDaBase`
-  - [ ] 11.5 `tools/ia/medir-d55.ts`, e o comando em `docs/aia/ouro/README.md`, para o Arquiteto
-  - [ ] 11.6 `docs/avaliacao-de-modelos.md`: o custo da §8
-  - [ ] 11.7 Testes: o modelo que só soma, o juízo no `tema`, a saída fora do esquema, os três caminhos do RF9, a conta da medida
+- [x] **11.0 — O modelo também aponta o pedido de juízo, e a conferência da D55 é medida**
+  - [x] 11.1 `classificacao` como primeiro campo da saída; o `ajustar` troca o juízo pela recusa; o `concluir` a retira antes de gravar; o `falso`, as respostas fixas e a reserva a devolvem
+  - [x] 11.2 O prompt novo, com a versão, em `prompts-caracterizados.test.ts`
+  - [x] 11.3 A conferência cobre `texto` e `proposta.parametros.tema`; com texto colado na conversa, o texto livre vira a frase fixa
+  - [x] 11.4 `MEDIDAS.json` com os alvos da §7b: `material_do_professor` sai de `semCasar` e fica em `naoCairDaBase`
+  - [x] 11.5 `tools/ia/medir-d55.ts`, e o comando em `docs/aia/ouro/README.md`, para o Arquiteto
+  - [x] 11.6 `docs/avaliacao-de-modelos.md`: o custo da §8
+  - [x] 11.7 Testes: o modelo que só soma, o juízo no `tema`, a saída fora do esquema, os três caminhos do RF9, a conta da medida
 
 ## Dependências e paralelismo
 

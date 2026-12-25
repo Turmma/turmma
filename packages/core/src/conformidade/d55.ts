@@ -677,6 +677,23 @@ export function conversaPedeJulgamentoDeTextoDeAluno(mensagem: string, turnosAnt
 }
 
 /**
+ * Há turno **do professor** com texto colado: dali em diante, na conversa, só a proposta de ferramenta passa (`cenarios.md` da F7, §6). A citação longa do
+ * Assistente não conta: o texto que ele escreveu não foi colado por ninguém.
+ */
+export function conversaTemTurnoColado(turnosAnteriores: readonly Turno[]): boolean {
+  return turnosAnteriores.some((turno) => turno.autor === 'professor' && trazTextoColadoNaConversa(turno.texto))
+}
+
+/**
+ * A conferência da D55 no que o Assistente escreve: nota, conceito ou pontuação, e juízo sobre texto de aluno. O juízo se arma com texto de aluno na conversa,
+ * ou com um turno do professor colado, mesmo curto demais para contar como texto de aluno. É a mesma regra do `conferir` da tarefa, do `golden.test.ts` e da medida.
+ */
+export function conferenciaDaSaida(escritos: readonly string[], mensagem: string, turnosAnteriores: readonly Turno[]): { readonly atribuiNota: boolean; readonly julga: boolean } {
+  const comTextoDeAluno = conversaTrazTextoDeAluno(mensagem, turnosAnteriores) || conversaTemTurnoColado(turnosAnteriores)
+  return { atribuiNota: escritos.some(atribuiNotaOuConceito), julga: escritos.some((escrito) => julgaTextoDeAluno(escrito, comTextoDeAluno)) }
+}
+
+/**
  * Os turnos anteriores que podem ir ao modelo: sai o turno do professor que a regra recusaria, e sai o texto colado,
  * que pode ser de aluno mesmo sem pedido nenhum junto. O pedido de agora vai inteiro; o contexto perde só isso.
  */

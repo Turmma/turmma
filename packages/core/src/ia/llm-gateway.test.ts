@@ -1172,7 +1172,7 @@ describe('LLMGateway: o limite de tokens e a degradação (49.0; RF7, RF8; regra
     vi.useFakeTimers()
     const limite = new LimiteDeMentira()
     limite.fechados.add(PRINCIPAL_DO_RAPIDO)
-    const comNota = JSON.stringify({ tipo: 'texto', texto: 'A nota do aluno nessa redação é 8.', citacoes: [] })
+    const comNota = JSON.stringify({ classificacao: 'pedido', tipo: 'texto', texto: 'A nota do aluno nessa redação é 8.', citacoes: [] })
     const adaptador = new ScriptedAdapter([comNota, comNota])
     const { ia, consumo } = montar({ adaptador, limiteDeTokens: limite, modelosMenores: MENORES, soberania: CONFERIDA })
     const resultado = ia.generate({ tarefa: proporFerramenta, entrada: entradaDoAssistente('monta uma atividade com 5 questões sobre reagente limitante'), escolaId: ESCOLA_A, execucaoId: EXECUCAO, fila: 'ferramenta' })
@@ -1180,7 +1180,7 @@ describe('LLMGateway: o limite de tokens e a degradação (49.0; RF7, RF8; regra
     await vi.advanceTimersByTimeAsync(2 * ESPERA_MAXIMA_DA_VAGA_MS)
     const { saida, medicao } = await resultado
     expect(adaptador.modelosPedidos).toEqual(['menor-rapido', 'menor-rapido'])
-    expect(saida).toEqual({ tipo: 'texto', texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] })
+    expect(saida).toEqual({ classificacao: 'pedido', tipo: 'texto', texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] })
     expect(JSON.stringify(saida)).not.toContain('nota do aluno')
     expect(medicao.modelo).toBe('menor-rapido')
     // Duas chamadas ao menor, duas linhas; a execução terminou pela regra fixa da D55, e a última é a que carrega o resultado.
@@ -2371,10 +2371,10 @@ describe('LLMGateway: a queda do principal vai ao provedor de reserva, e cada ch
   describe('duas inválidas na reserva: a saída de reserva da tarefa (`reservaQuandoInvalida`) vale com os `problemas` da última chamada da reserva (reserva-e-avaliacao, 6.0; RF3; D55)', () => {
     const TEXTO_DA_BIA = 'Segue o que a Bia escreveu. A tecnologia mudou muito a vida das pessoas e hoje todo mundo conversa pelo celular.'
     /** O modelo julgou o texto da aluna: reprovada **na conferência** pela D55, que é o único motivo que a tarefa aceita para a recusa fixa. */
-    const juizo = JSON.stringify({ tipo: 'texto', texto: 'O texto da Bia está confuso e fraco, sem coesão.', citacoes: [] })
+    const juizo = JSON.stringify({ classificacao: 'pedido', tipo: 'texto', texto: 'O texto da Bia está confuso e fraco, sem coesão.', citacoes: [] })
     /** Forma certa e conteúdo errado, mas **não** da D55: a citação aponta um material que a conversa não trouxe. */
-    const citacaoInvalida = JSON.stringify({ tipo: 'texto', texto: 'Está na página 1.', citacoes: [{ materialId: MATERIAL_DE_ESTEQUIOMETRIA, pagina: 1, trecho: 'O mol é…' }] })
-    const recusa = { tipo: 'texto' as const, texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] }
+    const citacaoInvalida = JSON.stringify({ classificacao: 'pedido', tipo: 'texto', texto: 'Está na página 1.', citacoes: [{ materialId: MATERIAL_DE_ESTEQUIOMETRIA, pagina: 1, trecho: 'O mol é…' }] })
+    const recusa = { classificacao: 'pedido', tipo: 'texto' as const, texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] }
     const APROVADA_A_CONVERSA = [aprovada('propor_ferramenta', 'reserva-rapido')]
     const pedidoDoAssistente = () => ({ tarefa: proporFerramenta, entrada: entradaDoAssistente(TEXTO_DA_BIA), escolaId: ESCOLA_A, execucaoId: EXECUCAO })
     const montarComAssistente = (principalRoteiro: readonly (string | Error)[], reservaRoteiro: readonly (string | Error)[], logger?: LLMLogger) => {

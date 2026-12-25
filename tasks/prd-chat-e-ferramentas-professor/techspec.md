@@ -130,10 +130,11 @@ A mesma política em todo caminho (RF9), sobre a mensagem e os 8 turnos.
   recusado; a exceção da rubrica (`cabeNumPedidoDeRubrica`) fica.
 - **Turnos:** o que traz texto colado não vai (como hoje). Com ele na conversa, só passa a proposta: juízo vira a recusa, outro
   texto livre vira a frase fixa. A conferência cobre `texto` **e `proposta.parametros.tema`**.
+  O turno colado arma a conferência mesmo curto demais para contar como texto de aluno (11.0).
 - **O modelo soma, nunca desfaz** (11.0): `classificacao: 'pedido' | 'juizo_sobre_texto_de_aluno'`, primeiro campo da saída; no juízo, o
   `ajustar` troca pela recusa. Ausente, é saída inválida: repete e falha, sem texto. O `concluir` a retira antes de gravar.
 - **Trava estrutural:** 600 por mensagem e turno no `assistenteInputSchema`; o turno antigo maior entra cortado, e segue colado.
-  A 7.0 recalcula os tetos de tokens e de custo da tarefa.
+  A 7.0 recalcula os tetos de tokens e de custo da tarefa. A 11.0 leva a entrada a 17.000 tokens: o prompt ganhou a classificação.
 
 **Medida** (11.0). Antes da 9.0, um subagente em contexto limpo escreve o lote retido 2 das duas políticas, sintético. Alvo:
 recall ≥ 0,95 (`julgamentoDeTextoDeAluno`) e ≥ 0,90 (`saidaQualitativa`), regra + modelo. **Legítimas barradas: zero no `ouro`
