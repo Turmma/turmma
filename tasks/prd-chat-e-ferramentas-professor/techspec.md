@@ -178,7 +178,7 @@ Estados, textos e foco em `cenarios.md` §3.
   conversa enviam o `conversaId` dela (salvo o "Tentar de novo" do envio que não foi aceito, que repete como estava, com a mesma chave). A web não lê mais o `GET /assistente/conversa` (a mais recente), que ficou na API até a 14.0
 - **O `202` com o cartão aberto em `/conversa`** (15.0): sem ter mandado gerar, o cartão passa à conversa que nasce **sem remontar**, com o digitado; tendo mandado, a tela
   fica em `/conversa` até ele fechar, com o link para a conversa do pedido (`cenarios.md` §3). O apagar da conversa do pedido
-  esquece a marca do nascimento, e a linha sai; com o foco dentro do cartão, o que muda na conversa não a rola até o fim
+  esquece a marca do nascimento, e a linha sai; pedido novo e outro cartão só a apagam quando são de `/conversa` (17.0; Joaquim, 25/12/2026); com o foco dentro do cartão, o que muda na conversa não a rola até o fim
 - **A lista** (6.0): `ListaDeConversas`, agrupada no cliente pelo dia de `America/Sao_Paulo`. A ≥ 1024 px, na lateral, com
   "Nova conversa", rolando **por dentro**, o pé com "Sair" à vista; no trilho e abaixo de 768 px, a página
   `/conversas`. **Do pé do professor, fixo fica só o "Sair"** (lateral e gaveta): a pessoa, "Sua conta" e a Aparência vêm depois da lista, no que
@@ -187,6 +187,8 @@ Estados, textos e foco em `cenarios.md` §3.
 - **A lateral em Turmas** (16.0): em `/professor/turmas` e `/professor/turmas/:turmaId`, a partir de 1024 px, a casca desenha o trilho, por uma função de
   `paths.ts` como a `isTelaDeFoco`, decidida no desenho e não num efeito. Abrir e recolher ali valem enquanto ela estiver em Turmas, e não gravam
   `educa.lateral-recolhida`; fora dali vale a escolha guardada
+- **A escola ativa em Turmas** (18.0): com o trilho em Turmas, a casca escreve `escola.nome` do `/v1/eu` na fileira da âncora do sino, à esquerda. Só a casca muda: ela já
+  tem o dado, sem leitura nova, e a âncora do sino não é remontada ao abrir e recolher a lateral (o sino perderia a lista aberta)
 - **A recusa por tamanho ao sair e voltar** (17.0): a marca de `memoria-do-professor.ts` deixa de dizer "já voltou" e passa a dizer "ela já mexeu", gravada na primeira vez
   que ela muda o recusado ou o usa num cartão. Uma marca só decide o texto, a frase, o motivo de `/conversa` existir e o "Voltar ao pedido"; segue em
   `createTabStore` e em `esquecerConversa`

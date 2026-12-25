@@ -175,18 +175,19 @@ passa à conversa que nasceu sem ser montado de novo, com o que ela já digitou,
 conversa. O que já mandou gerar (gerando, com resultado ou com falha) **segura o endereço**: a tela não troca, o cartão e o
 foco ficam onde estão, e no lugar do pedido e do "pensando" vem a linha "O pedido que você enviou abriu uma conversa, e a
 resposta aparece nela." com **Abrir a conversa do pedido** (botão secundário, 44 px), sem assinatura de agente. A linha fica
-enquanto o cartão estiver aberto, também com os campos de volta; um pedido novo, outro cartão ou o apagar daquela conversa
-a tiram. Com o foco dentro do cartão, o que muda na conversa não a rola até o fim. Fechado o cartão, o endereço vira o da
+enquanto o cartão estiver aberto, também com os campos de volta; um pedido novo ou outro cartão ali, em `/professor/conversa`,
+e o apagar daquela conversa a tiram, e o que ela faz em outra conversa, não. O pedido enviado dali abre outra conversa e fecha
+o cartão. Com o foco dentro do cartão, o que muda na conversa não a rola até o fim. Fechado o cartão, o endereço vira o da
 conversa que nasceu, sem entrada nova no histórico, com o foco na caixa. Quem estava no Início volta por "Voltar ao pedido"
 ao cartão, com a linha.
 
 **O pedido que a API recusa por tamanho** não entra na conversa. Com a caixa vazia, o texto volta a ela, com a frase em
 `role="alert"` na conversa. Se ela já escrevia outra coisa, fica na caixa o texto mais novo, e a frase da conversa é outra:
-"O pedido anterior não foi enviado: passou de 600 caracteres. O que você escreveu depois continua na caixa. O Assistente
-trabalha com o material da escola, e texto novo entra pela coordenação. Para pedir de novo, resuma o texto ou use o
-formulário da ferramenta; rubrica de enunciado próprio se faz no cartão Rubrica." Enviar o texto novo a tira. Se o texto novo
-também passa de 600, as duas frases ficam à vista, a da caixa e a da conversa. Saindo da conversa e voltando, o recusado
-volta à caixa vazia, com a frase de sempre.
+"O pedido anterior não foi enviado: passou de 600 caracteres. O que você escreveu depois continua na caixa." Enviar o texto
+novo a tira. Se o texto novo também passa de 600, as duas frases ficam à vista, a da caixa e a da conversa. **Saindo da conversa
+e voltando**, o recusado em que ela não mexeu volta à caixa, com a frase de sempre, quantas vezes for; depois de ela mudar o
+texto ou usá-lo num cartão, não voltam nem ele nem a frase, e em `/professor/conversa` a recusa já mexida não conta como pedido:
+quem volta vai ao Início, sem "Voltar ao pedido". Com a tela aberta, nada disso some na primeira tecla.
 
 Quando a geração termina, a conversa é lida de novo e ganha **a linha do que foi criado**, assinada pelo Assistente:
 "Criado em Criados: <título>", a ferramenta, o aviso "Feito pela IA: revise antes de usar com a turma." (o mesmo em todo
@@ -2551,6 +2552,10 @@ Uma só para coordenação, professor e aluno. A lateral do professor, como fica
   outra vez. O foco que estava num lugar da navegação vai ao mesmo lugar do trilho, e ao contrário na saída. Nas outras telas,
   quem recolhe antes de projetar é ela, e o passo 4 da introdução diz isso: "A lateral mostra os títulos das suas conversas: em
   Turmas ela começa recolhida, e nas outras telas recolha antes de projetar."
+- **Em Turmas com o trilho, o topo diz a escola ativa** (chat-e-ferramentas-professor, 18.0; regra 50, item 13; D87): o nome dela, em
+  `t-apoio` negrito, à esquerda na fileira do sino, numa linha só, com reticências. Vale a partir de 768 px, para toda professora, com uma
+  escola ou mais. É texto, e não botão: quem troca de escola abre a lateral. Com a lateral aberta ele sai, porque o seletor já o
+  diz, e abaixo de 768 px a escola continua na barra de topo
 - **O pé** tem a pessoa (as iniciais, o nome e o papel), os links dela, a `ThemePreference` e o **Sair**,
   que fica à vista no pé da lateral, no trilho e na barra de topo do celular, a um clique e do
   tamanho dos vizinhos (D59; RF15 da X1). **Na lateral e na gaveta do professor, fixo fica só o "Sair"**: a pessoa, os links

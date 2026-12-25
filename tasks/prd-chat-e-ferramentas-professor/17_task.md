@@ -6,25 +6,32 @@
 
 ## Objetivo
 
-O texto recusado por tamanho não se perde quando a professora sai e volta sem mexer nele, e a frase da recusa não volta sozinha.
+O texto recusado por tamanho não se perde quando a professora sai e volta sem mexer nele, e a frase da recusa não volta sozinha. Entram também as três respostas do Joaquim à 15.0.
 
 ## Contexto necessário
 
-- `cenarios.md` §3, "recusado por tamanho, sair e voltar" (17.0) e a linha de cima, da 15.0; §1, a linha (17.0)
-- `techspec.md` §9 ("A recusa por tamanho ao sair e voltar"); `prd.md` RF7; `docs/interface.md` 1.1
+- `cenarios.md` §3, "recusado por tamanho, sair e voltar" (17.0), a linha de cima, com **o texto novo da frase**, e "cartão que já mandou gerar quando chega
+  o `202`"; §1, as duas linhas (17.0)
+- `techspec.md` §9 ("A recusa por tamanho ao sair e voltar" e "O `202` com o cartão aberto"); `prd.md` RF7
+- `docs/interface.md` 1.1, **já escrito**: não o edite; o que sair diferente é divergência
 - `.claude/rules/50`
-- Decisões do Joaquim de 23/12/2026 (`TODO.md`, tarefa 7.0)
+- Decisões do Joaquim: `TODO.md`, tarefa 7.0 (23/12/2026) e 15.0, três primeiros itens (25/12/2026)
 - Código, em `apps/web/src/areas/professor/`:
   - `assistente/CaixaDoAssistente.tsx`: `recusaTratada`, e a marca `recusadoJaDevolvido`, gravada hoje quando o texto volta
   - `assistente/Conversa.tsx`: `semMotivo` e a falha do pedido; `inicio/Home.tsx`: "Voltar ao pedido"
-  - `assistente/memoria-do-professor.ts`: a marca e `esquecerConversa`, que já a apaga
+  - `assistente/memoria-do-professor.ts`: a marca e `esquecerConversa`; e as duas limpezas de `CONVERSA_NASCIDA`, que hoje valem para
+    qualquer conversa
+  - `comum/avisos.tsx`: `TEXTO_DO_PEDIDO_ANTERIOR_RECUSADO`
 
 ## Subtarefas
 
 - [ ] 17.1 — A marca passa a dizer "ela já mexeu", com nome novo; o texto e a frase voltam juntos, ou não voltam
 - [ ] 17.2 — `/conversa` e "Voltar ao pedido" com a recusa já mexida
-- [ ] 17.3 — `docs/interface.md` 1.1: o parágrafo da recusa, que a 15.0 escreveu
-- [ ] 17.4 — Testes
+- [ ] 17.3 — A linha "Abrir a conversa do pedido" só sai por pedido novo ou outro cartão em `/conversa`, ou pelo apagar da conversa do pedido
+- [ ] 17.4 — A frase nova do pedido anterior recusado; saem os textos que a chamam de "mais comprida" (o comentário da rolagem e o nome do caso)
+- [ ] 17.5 — O comentário de `descricaoDeSoConversar` (`Conversa.tsx`): a proposta sem `tema` que nasce de "sobre isso" vai ao modelo
+  (`TODO.md`, tarefa 9.0)
+- [ ] 17.6 — Testes
 
 ## Arquivos previstos
 
@@ -36,7 +43,7 @@ O texto recusado por tamanho não se perde quando a professora sai e volta sem m
 |`apps/web/src/areas/professor/assistente/Conversa.test.tsx`|alterado|
 |`apps/web/src/areas/professor/inicio/Home.tsx`|alterado|
 |`apps/web/src/areas/professor/inicio/Home.test.tsx`|alterado|
-|`docs/interface.md`|alterado|
+|`apps/web/src/areas/professor/comum/avisos.tsx`|alterado|
 
 ## Testes que provam a regra
 
@@ -51,14 +58,21 @@ O texto recusado por tamanho não se perde quando a professora sai e volta sem m
 |422 com ela no Início|unidade|o texto no Início e em `/conversa`|sem mexer||
 |Mexido, `/conversa` de novo|unidade|vai a Início, sem "Voltar ao pedido"|cartão aberto: fica||
 |Apagar; trocar de escola|unidade|a marca sai|marca gravada antes||
+|Pedido enviado em outra conversa|unidade|a linha continua em `/conversa`|na do pedido e numa terceira||
+|Cartão aberto em outra conversa|unidade|a linha continua em `/conversa`|outra ferramenta||
+|Pedido com o cartão preso e pronto|unidade|corpo sem `conversaId`; abre outra conversa; o cartão fecha|o segundo `202` traz id diferente do primeiro||
+|Frase do pedido anterior|unidade|o texto exato, por extenso|literal, não a constante||
 
 ## Como testar
 
 - `Conversa.test.tsx › a recusa que chegou com ela fora da conversa devolve o texto quando a caixa monta, uma vez` inverte no fim: sem mexer, volta de novo.
 - `… › montada de novo, a caixa não recebe outra vez o texto que já voltou e ela apagou`: a frase, que hoje fica, some.
 - `… › depois da recusa, passar de 600 deixa a frase num role="alert" só…` ganha a saída e a volta.
-- Apagar: `guardarDaApagada` e `semNadaDaApagada`, no mesmo arquivo. Escola: `… › a mesma conta que troca de escola depois da recusa…`.
+- Apagar: `guardarDaApagada` e `semNadaDaApagada`. Escola: `… › a mesma conta que troca de escola depois da recusa…`.
 - Início: `Home.test.tsx › "Voltar ao pedido" só com um pedido ou um cartão esperando…`, com um caso a mais na tabela.
+- A linha: monte com `comOCartaoGerando` e `nascer`, copie `… › com a linha à vista, %s a tira`, vá à outra conversa e
+  volte como em `… › apagar a conversa do pedido tira a linha…`.
+- A frase: o literal está em `… › o que ela escreveu enquanto o pedido estava no ar não é trocado pelo recusado`.
 - Armadilha: a marca lida ao vivo tira a frase e a tela na primeira tecla; na conversa, leia-a ao montar.
 - `npx vitest run --project unidade apps/web/src/areas/professor/assistente/Conversa.test.tsx`; rode também `e2e/professor-conversa-pedido-longo.spec.ts`, por
   `node tools/ci/e2e.ts --manter-ambiente`.
@@ -70,7 +84,7 @@ As 13 perguntas do `task-template.md`, no plano.
 
 ## Fora do escopo desta tarefa
 
-Guardar o rascunho da caixa. A lateral em Turmas (16.0).
+Guardar o rascunho da caixa. A lateral e a escola ativa em Turmas (16.0 e 18.0).
 
 ## Divergências resolvidas nesta tarefa
 

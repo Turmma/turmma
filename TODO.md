@@ -6568,12 +6568,12 @@ Recomendações dos revisores da 7.0 (`tasks/prd-chat-e-ferramentas-professor/7_
 
 Recomendações dos revisores da 15.0 (`tasks/prd-chat-e-ferramentas-professor/15_task.md`, 1ª e 2ª rodadas) que não entraram na tarefa.
 
-- [ ] (`revisor-geral`, 1ª e 2ª, 24/12/2026) **A linha "Abrir a conversa do pedido" some por pedido novo ou cartão aberto em outra conversa** (`memoria-do-professor.ts`,
+- [ ] *(decidido pelo Joaquim em 25/12/2026: só o que acontece em `/conversa`; tarefa 17.0)* (`revisor-geral`, 1ª e 2ª, 24/12/2026) **A linha "Abrir a conversa do pedido" some por pedido novo ou cartão aberto em outra conversa** (`memoria-do-professor.ts`,
       as duas limpezas de `CONVERSA_NASCIDA`). Vale só para o que acontece em `/conversa`? O `cenarios.md` §3 diz "Pedido novo, outro cartão aberto … tira a
       linha" sem dizer em qual conversa. (dono: Joaquim)
-- [ ] (`frontend-reviewer`, 1ª, 24/12/2026) **Com o cartão preso em `/conversa`, o pedido seguinte vai sem `conversaId` e abre outra conversa.** É o que o
+- [ ] *(decidido pelo Joaquim em 25/12/2026: confirmado, abre outra conversa; o teste entra na 17.0)* (`frontend-reviewer`, 1ª, 24/12/2026) **Com o cartão preso em `/conversa`, o pedido seguinte vai sem `conversaId` e abre outra conversa.** É o que o
       `cenarios.md` §3 diz ("Um pedido enviado dali abre a conversa e fecha o cartão, como hoje"); confirmar. (dono: Joaquim)
-- [ ] (`frontend-reviewer`, 1ª, 24/12/2026) **Frase do pedido anterior recusado:** "resuma o texto" fala de um texto que não está na tela, e "texto novo entra
+- [ ] *(decidido pelo Joaquim em 25/12/2026: reescrever; o texto novo está no `cenarios.md` §3; tarefa 17.0)* (`frontend-reviewer`, 1ª, 24/12/2026) **Frase do pedido anterior recusado:** "resuma o texto" fala de um texto que não está na tela, e "texto novo entra
       pela coordenação" pode parecer falar do que está na caixa. O texto é o exato do `cenarios.md` §3. (dono: Joaquim)
 - [ ] (`frontend-reviewer` e `infra-guardian`, 2ª, 24/12/2026) **A 360 px, conferir que a frase do pedido anterior aparece na conversa.** Com o texto novo também
       acima de 600, a caixa cresce e pode cobrir o fim dela (`Conversa.tsx`, efeito de rolagem); rolar também nesse caso ou ajustar o `docs/interface.md`.
@@ -6589,7 +6589,9 @@ Recomendações dos revisores da 15.0 (`tasks/prd-chat-e-ferramentas-professor/1
       tem o U+200B (`test-engineer`, 3ª). (dono: Implementador, em `/corrigir`)
 - [ ] (`conformidade-reviewer`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **A frase "o nome foi trocado nos textos livres" é mais forte que a garantia**
       (`textos-do-pedido.ts`, `TEXTO_DO_NOME_TROCADO`), a resolver **antes do piloto**: dizer que foi procurado e trocado onde apareceu escrito por completo, ou derivar a marca do total
-      de trocas. Já era assim antes. (dono: Joaquim)
+      de trocas. Já era assim antes. **Decidido pelo Joaquim em 25/12/2026: as duas coisas**, numa correção avulsa: a frase diz que o nome foi procurado e trocado onde apareceu escrito por
+      completo; `nomeTrocado` sai do total de trocas (hoje é `true` sempre que a troca roda, `packages/core/src/titular/eliminacao-do-titular.ts`); e entra junto a recusa do nome só de controles
+      (item do `Arquiteto`, abaixo). Momento: depois do pouso da F7 e antes do piloto. (dono: Implementador, em `/corrigir`, aberta pelo Orquestrador)
 - [ ] (`privacy-guardian`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **Travessão (U+2014) e sinal de menos (U+2212) no lugar do hífen ainda escondem o nome**
       (`HIFENS_DO_NOME`): muda o que a troca, o homônimo e a busca casam. (dono: Implementador, em `/corrigir`)
 - [ ] (`test-engineer`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **`\u000b` escrito como texto antes do nome ainda o esconde:** o `b` e o dígito do código contam como
@@ -6617,12 +6619,16 @@ Recomendações dos revisores da 15.0 (`tasks/prd-chat-e-ferramentas-professor/1
       No mesmo item, da 2ª rodada: nenhum teste segura a altura nova (`37.5dvh`), e voltar a `34dvh` não deixa nada vermelho; medir em `e2e/professor-introducao.spec.ts`, a 1366 × 768, se a
       terceira linha aparece sem rolar a região, tolerando os cerca de 2 px da faixa (`test-engineer` e `revisor-geral`). Com menos de 768 px de altura útil (conta do revisor, não medida), o passo 4
       rola cerca de 23 px a mais que antes; se o piloto reclamar, encurtar ou reordenar o texto (`frontend-reviewer`).
-- [ ] (`privacy-guardian`, 1ª, 24/12/2026) **Quem já passou pela introdução não vê o aviso dos títulos na lateral:** levar a frase à orientação de uso do professor, antes do piloto. (dono: Joaquim)
+- [ ] (`privacy-guardian`, 1ª, 24/12/2026) **Quem já passou pela introdução não vê o aviso dos títulos na lateral:** levar a frase à orientação de uso do professor, antes do piloto.
+      **Decidido pelo Joaquim em 25/12/2026: sim.** A frase é a do passo 4 da introdução (`cenarios.md` §3 da chat-e-ferramentas-professor). Momento: junto do dossiê e da
+      orientação de uso do piloto, antes de a primeira escola entrar. (dono: Joaquim, com o texto pelo Arquiteto)
 - [ ] (`conformidade-reviewer`, `privacy-guardian` e `revisor-geral`, 1ª, 24/12/2026) **A vitrine cheia não tem conversa do professor semeada** (`tools/vitrine/`): a foto da lateral sai sem título
       nenhum. (dono: Implementador)
 - [ ] (`infra-guardian`, 1ª, 24/12/2026) **`staleTime` maior em `conversasQueryOptions`**, só se o `GET` das conversas aparecer nas métricas do piloto. (dono: Implementador)
-- [ ] (`frontend-reviewer` e `tenancy-guardian`, 1ª, 24/12/2026) **Em Turmas, com o trilho, nada na tela diz qual é a escola ativa** (regra 50, item 13; D87): para quem dá aula em duas escolas, o
+- [ ] *(decidido pelo Joaquim em 25/12/2026: o nome da escola ativa no topo de Turmas, com a lateral recolhida; tarefa 18.0)* (`frontend-reviewer` e `tenancy-guardian`, 1ª, 24/12/2026) **Em Turmas, com o trilho, nada na tela diz qual é a escola ativa** (regra 50, item 13; D87): para quem dá aula em duas escolas, o
       seletor só aparece ao abrir a lateral. Muda o desenho do `docs/interface.md` 11.1; o RF2 pede a lateral recolhida. Levar à validação. (dono: Arquiteto e Joaquim)
+- [ ] (`Arquiteto`, 25/12/2026) **Fora de Turmas, com o trilho (recolhido por escolha, ou de 768 a 1023 px), a escola ativa também não aparece** (regra 50, item 13): a 18.0 cobre só Turmas, que é o que
+      o Joaquim decidiu. Olhar na validação da F7 se vale estender. (dono: Validador, na validação da F7)
 - [ ] (`test-engineer`, 1ª, 24/12/2026) **Comentário desatualizado em `e2e/professor-introducao.spec.ts:56`** ("no computador a lateral já está aberta" não vale em Turmas): para a próxima tarefa que
       tocar o arquivo. (dono: Implementador)
 
