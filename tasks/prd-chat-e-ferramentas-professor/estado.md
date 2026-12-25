@@ -26,7 +26,8 @@
 - **Andar (25/12 ~01:25):** o `Arquiteto` dobrou as três da 15.0 na 17.0 (com o comentário de `descricaoDeSoConversar`) e cortou a 18.0 (escola ativa no topo de Turmas, também de 768 a 1023 px; guardiões `tenancy-guardian` e `frontend-reviewer`) em `9ecb7f2b`; 16.0 (A) e `TEXTO_DO_NOME_TROCADO` no `TODO.md` (o `/corrigir` desta abro depois do pouso da F7, antes do piloto). Item novo para a validação: a escola ativa fora de Turmas. **Partiram juntas: linha 1 → 17.0, linha 2 → 18.0** (pares reiniciados, cabeçalhos conferidos, pedidos enviados, os dois trabalhando).
 - **Linha 1 (25/12 ~02:30):** a 17.0 encontrada (`b2fa7221`, spec em `8a7e6bb2`; 17 de 18), r2 com os 7 APROVADOS (`revisor-geral` reprovou a r1). `Para o Joaquim:` 1 linha (Esperando o Joaquim, 25/12 ~02:30); não segura a 18.0. Linhas 1 e 3 ociosas: nada mais parte.
 - **Linha 2 (25/12 ~02:45):** a 18.0 encontrada (`ff86c714`, spec em `9db272f0`; **18 de 18**), r1 e r2 com os 7 APROVADOS, sem `Para o Joaquim:`. Fase `sem-validacao`. A validação **espera a medida da D55** (`tasks.md`, tabela da validação: a medida é pré-requisito, dono `Arquiteto`; o RF8 se prova pelo `RETIDOS.json`), que espera o Joaquim subir o modelo. `TODO.md` conferido antes da validação (passo 8): nenhum item com dono Implementador diz a aluno ou família o contrário do que aconteceu. Vigia desligada: nada segue sem o Joaquim.
-- **Espero:** o Joaquim: o `qwen3.6-35b-a3b` em `127.0.0.1:8080` (e então o `PEDIDO` da medida ao `Arquiteto`, sem reiniciá-lo, com a pergunta aberta no terminal dele) e a resposta sobre o `docs/interface.md` da 17.0 (o mesmo `Arquiteto`, depois da medida). Depois, `linhas.ts fechar` e a validação (recriar o `Validador` pelo passo 3, apontado para o andar; levar o item da escola ativa fora de Turmas).
+- **25/12 ~02:55:** Joaquim: "sim às recomendações" (subir o modelo; alinhar o `docs/interface.md` da 17.0). `Arquiteto` reiniciado no andar com o `PEDIDO`: subir o llama-server, a medida da D55 (`cenarios.md` §5 item 3) e o `docs/interface.md`.
+- **Espero:** o `RELATÓRIO` do `Arquiteto` (medida e `docs/interface.md`). Depois, `linhas.ts fechar` e a validação (recriar o `Validador` pelo passo 3, apontado para o andar; levar o item da escola ativa fora de Turmas).
 - **Devo ainda (fechamento):** levar ao `TODO.md`, fora da 9.0 (do `Arquiteto`, 24/12): "me ajuda a definir o que vou cobrar e quanto vale cada coisa?", pedido legítimo de rubrica, recebe a recusa da D55 sem o cartão; já era assim antes da 9.0. E o `TODO.md`, item (e), ainda diz "treze fatias": passa a catorze (correção `2026-12-22-e2e-decima-quarta-fatia`). Sem proteção de branch no GitHub, nada a trocar nos checks `e2e N/13`.
 - **Devo ainda (23/12, Joaquim):** a D90 (`c528e590`) e a D91 (`e857b662`) estão na `develop`, sem push; vêm à spec no pouso. Depois do pouso da F7, abrir a X9 `specs-em-paralelo` antes da F7f (`TODO.md`).
 - **Devo ainda (validação):** o terminal `Validador` saiu (`chdir(2) failed`, o checkout antigo sumiu); recriar pelo passo 3, apontado para o andar, antes do `/validar`.
@@ -65,14 +66,14 @@
 
 ## Esperando o Joaquim
 
-- **25/12 ~02:30 — F7 17.0, a linha `Para o Joaquim:`** (`TODO.md`, "Da chat-e-ferramentas-professor, tarefa 17.0, fora dela", 1º item; dono `Arquiteto`)
+- **25/12 ~02:30 — F7 17.0, a linha `Para o Joaquim:`** (`TODO.md`, "Da chat-e-ferramentas-professor, tarefa 17.0, fora dela", 1º item; dono `Arquiteto`) — *respondida 25/12: "sim às recomendações": o `Arquiteto` alinha o `docs/interface.md`, depois da medida*
   - Decisão: no Início, o "Voltar ao pedido" sai na primeira tecla depois do pedido recusado (como diz o `cenarios.md` e como a 17.0 fez); o `docs/interface.md` (1.1 e a seção do Início) ainda diz que "com a tela aberta, nada disso some na primeira tecla". Alinhar o `docs/interface.md` ao `cenarios.md`?
   - Contexto: `revisor-geral` e `frontend-reviewer`, 1ª rodada da 17.0; o comportamento está implementado e aprovado pelos sete revisores na 2ª.
   - Opções: o `Arquiteto` alinha o `docs/interface.md` ao `cenarios.md` e ao que foi feito | o `docs/interface.md` vale, e o comportamento muda em tarefa nova.
   - Recomendo: alinhar o `docs/interface.md`, pelo `Arquiteto`, depois da medida da D55 (ele está com a pergunta do modelo aberta e não é reiniciado antes); é documento atrasado, não mudança de comportamento. Recomendação do Orquestrador, sem triagem do `Arquiteto`.
   - Segue sem esperar: a 18.0 na linha 2 (escola ativa em Turmas, não toca o Início nem a recusa).
 
-- **25/12 — F7, a medida da D55: subir o modelo** (pedido do `Arquiteto`, perguntado no terminal dele, status blocked no térreo)
+- **25/12 — F7, a medida da D55: subir o modelo** (pedido do `Arquiteto`, perguntado no terminal dele, status blocked no térreo) — *respondida 25/12: "sim às recomendações": o `Arquiteto` sobe o llama-server com o `qwen3.6-35b-a3b` em `127.0.0.1:8080` e roda a medida*
   - Decisão: subir o `qwen3.6-35b-a3b` em `127.0.0.1:8080` para a medida.
   - Contexto: não há llama-server nem modelo na máquina; os lotes retidos seguem sem consumo.
   - Segue sem esperar: a correção `medir-d55-parada-e-duracao` na linha 2. Só a medida espera.
