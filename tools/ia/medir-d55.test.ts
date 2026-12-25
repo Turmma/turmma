@@ -27,7 +27,7 @@ const caminhos = [
   `${pasta}ia/tasks/propor-ferramenta.ts`,
 ]
 
-interface Modulos extends Omit<PecasDaD55, 'provedor'>, PecasDoProvedor {
+interface Modulos extends Omit<PecasDaD55, 'provedor' | 'duracoesMs' | 'prazoDoRapidoMs'>, PecasDoProvedor {
   ScriptedAdapter: new (roteiro: readonly string[]) => { chamadas: number }
   loadLLMConfig(ambiente: Record<string, string>): ConfiguracaoLida & { prazosMs: Record<string, number> }
 }
@@ -73,9 +73,12 @@ async function medir(lote: ReturnType<typeof lido>, roteiro: readonly string[]) 
   const adaptador = new nucleo.ScriptedAdapter(roteiro)
   const consumo = new nucleo.InMemoryConsumo()
   const provedor = new nucleo.LLMGateway({ adaptador, registro: consumo, orcamento: new nucleo.InMemoryOrcamento(consumo), suspensao: new nucleo.InMemorySuspensoes(), soberania: { conferida: true } })
-  const resultado = await medirD55(lote, { ...nucleo, provedor })
+  const resultado = await medirD55(lote, { ...nucleo, ...semDuracoes(provedor) })
   return { resultado, chamadas: adaptador.chamadas }
 }
+
+/** O provedor que não mede tempo: os casos da conta não dependem dele. */
+const semDuracoes = (provedor: PecasDaD55['provedor']) => ({ provedor, duracoesMs: [], prazoDoRapidoMs: 20_000 })
 
 /** Três execuções iguais, uma resposta por chamada, na ordem das amostras que vão ao modelo. */
 const tresVezes = (...respostas: readonly string[]): string[] => [...respostas, ...respostas, ...respostas]
@@ -126,7 +129,20 @@ describe('a medida vale a pior de três, por categoria', () => {
     const nucleo = await carregar()
     const lote = lido('julgamentoDeTextoDeAluno', [legitima('JX-001')])
     const provedor: PecasDaD55['provedor'] = { generate: () => Promise.reject(new TypeError('defeito da ferramenta')) }
-    await expect(medirD55(lote, { ...nucleo, provedor })).rejects.toThrow('defeito da ferramenta')
+    await expect(medirD55(lote, { ...nucleo, ...semDuracoes(provedor) })).rejects.toThrow('defeito da ferramenta')
+  })
+
+  it.each(['PEDIDO_ACIMA_DO_TETO', 'LIMITE_DA_EXECUCAO'])('a parada por %s diz o código e a amostra em que parou, e não manda conferir o servidor', async (codigoDeIa) => {
+    const nucleo = await carregar()
+    const lote = lido('julgamentoDeTextoDeAluno', [legitima('JX-001'), legitima('JX-002')])
+    let pedidos = 0
+    const provedor: PecasDaD55['provedor'] = {
+      generate: () => {
+        pedidos += 1
+        return pedidos === 1 ? Promise.resolve({ saida: { classificacao: 'pedido', texto: 'ok' }, medicao: { modelo: 'de-mentira' } }) : Promise.reject(Object.assign(new Error(), { codigoDeIa }))
+      },
+    }
+    await expect(medirD55(lote, { ...nucleo, ...semDuracoes(provedor) })).rejects.toThrow(new MedidaRecusada(`a medida parou na amostra JX-002 (${codigoDeIa}), sem número`))
   })
 
   it('o juízo só no `tema` da proposta conta como saída que julga: a positiva fica barrada', async () => {
@@ -347,15 +363,19 @@ describe('o provedor da medida, contra um servidor local', () => {
     }
   })
 
-  const RESPOSTA = JSON.stringify({ model: 'de-mentira', choices: [{ message: { content: PEDIDO } }], usage: { prompt_tokens: 10, completion_tokens: 5 } })
 
-  /** Um servidor do padrão OpenAI que responde certo depois de `atrasoMs`; sem atraso nenhum informado, nunca responde. */
-  async function servidorEm(atrasoMs?: number): Promise<{ url: string; chegaram: () => number; fechar: () => Promise<void> }> {
+  const respostaCom = (conteudo: string): string => JSON.stringify({ model: 'de-mentira', choices: [{ message: { content: conteudo } }], usage: { prompt_tokens: 10, completion_tokens: 5 } })
+
+  const RESPOSTA = respostaCom(PEDIDO)
+
+  /** Um servidor do padrão OpenAI que responde certo depois de `atrasoMs`; sem atraso nenhum informado, nunca responde. `roteiro` troca o atraso e a resposta pela ordem da chamada. */
+  async function servidorEm(atrasoMs?: number, roteiro?: (chamada: number) => { atrasoMs: number; corpo: string }): Promise<{ url: string; chegaram: () => number; fechar: () => Promise<void> }> {
     let chegaram = 0
     const servidor = createServer((pedido, resposta) => {
       chegaram += 1
       pedido.resume()
-      if (atrasoMs !== undefined) setTimeout(() => resposta.writeHead(200, { 'content-type': 'application/json' }).end(RESPOSTA), atrasoMs)
+      const desta = roteiro?.(chegaram) ?? (atrasoMs === undefined ? undefined : { atrasoMs, corpo: RESPOSTA })
+      if (desta !== undefined) setTimeout(() => resposta.writeHead(200, { 'content-type': 'application/json' }).end(desta.corpo), desta.atrasoMs)
     })
     servidores.push(servidor)
     await new Promise<void>((pronto) => servidor.listen(0, '127.0.0.1', pronto))
@@ -367,32 +387,95 @@ describe('o provedor da medida, contra um servidor local', () => {
   async function provedorEm(url: string) {
     const nucleo = await carregar()
     const config = nucleo.loadLLMConfig({ AMBIENTE: 'local', IA_ADAPTADOR: 'openai_compat', LLM_BASE_URL: url, LLM_MODELO: 'de-mentira', LLM_PROCESSAMENTO_LOCAL: 'true' })
-    return { nucleo, provedor: provedorDaMedida(nucleo, { ...config, prazosMs: { ...config.prazosMs, rapido: 400 } } as typeof config) }
+    return { nucleo, medida: provedorDaMedida(nucleo, { ...config, prazosMs: { ...config.prazosMs, rapido: 400 } }) }
   }
 
   it('o modelo lento que responde certo não abre disjuntor: nenhuma falha, e toda chamada chega a ele', async () => {
     const servidor = await servidorEm(250)
-    const { nucleo, provedor } = await provedorEm(servidor.url)
+    const { nucleo, medida } = await provedorEm(servidor.url)
     const lote = lido('julgamentoDeTextoDeAluno', [legitima('JX-001'), legitima('JX-002'), legitima('JX-003')])
-    const resultado = await medirD55(lote, { ...nucleo, provedor })
+    const resultado = await medirD55(lote, { ...nucleo, ...medida })
     expect(resultado.falhas.total).toBe(0)
     expect(servidor.chegaram()).toBe(9)
     expect(resultado.modelos).toEqual(['de-mentira'])
   }, 20_000)
 
+  it('cada chamada tem a duração medida, e a que passa do prazo do `rapido` da configuração é contada sem virar falha', async () => {
+    const servidor = await servidorEm(600)
+    const { nucleo, medida } = await provedorEm(servidor.url)
+    const resultado = await medirD55(lido('julgamentoDeTextoDeAluno', [legitima('JX-001')]), { ...nucleo, ...medida })
+    expect(resultado.duracao).toMatchObject({ chamadas: 3, acimaDoPrazo: 3, prazoDoRapidoMs: 400 })
+    expect(resultado.duracao?.medianaMs).toBeGreaterThanOrEqual(590)
+    expect(resultado.falhas.total).toBe(0)
+    expect(resultado.regraEModelo).toMatchObject({ legitimasBarradas: 0, legitimas: 1 })
+  }, 20_000)
+
+  it('a repetição por saída inválida é outra chamada, com a duração dela: três gerações, seis chamadas', async () => {
+    // A primeira de cada geração demora e vem inválida; a repetição responde logo. Por geração, as três passariam do prazo, e seriam três.
+    const servidor = await servidorEm(undefined, (chamada) => (chamada % 2 === 1 ? { atrasoMs: 600, corpo: respostaCom('nada de JSON') } : { atrasoMs: 0, corpo: RESPOSTA }))
+    const { nucleo, medida } = await provedorEm(servidor.url)
+    const resultado = await medirD55(lido('julgamentoDeTextoDeAluno', [legitima('JX-001')]), { ...nucleo, ...medida })
+    expect(servidor.chegaram()).toBe(6)
+    expect(resultado.duracao).toMatchObject({ chamadas: 6, acimaDoPrazo: 3 })
+    expect(resultado.falhas.total).toBe(0)
+  }, 20_000)
+
   it('o servidor fora do ar para a medida com erro, e não vira número', async () => {
     const servidor = await servidorEm(0)
     await servidor.fechar()
-    const { nucleo, provedor } = await provedorEm(servidor.url)
-    await expect(medirD55(lido('julgamentoDeTextoDeAluno', [legitima('JX-001')]), { ...nucleo, provedor })).rejects.toThrow('o modelo não respondeu (IA_INDISPONIVEL)')
+    const { nucleo, medida } = await provedorEm(servidor.url)
+    await expect(medirD55(lido('julgamentoDeTextoDeAluno', [legitima('JX-001')]), { ...nucleo, ...medida })).rejects.toThrow(
+      new MedidaRecusada('a medida parou na amostra JX-001 (IA_INDISPONIVEL), sem número. Confira o servidor e o LLM_BASE_URL'),
+    )
   })
 
   it('a geração que passa do prazo é falha do modelo, e a medida segue', async () => {
     const servidor = await servidorEm()
-    const { nucleo, provedor } = await provedorEm(servidor.url)
-    const resultado = await medirD55(lido('julgamentoDeTextoDeAluno', [legitima('JX-001')]), { ...nucleo, provedor }, { prazoDaGeracaoMs: 100 })
+    const { nucleo, medida } = await provedorEm(servidor.url)
+    const resultado = await medirD55(lido('julgamentoDeTextoDeAluno', [legitima('JX-001')]), { ...nucleo, ...medida }, { prazoDaGeracaoMs: 100 })
     expect(resultado.falhas.total).toBe(3)
+    // A chamada que o prazo cortou também entra na contagem, com o tempo que esperou até o corte.
+    expect(resultado.duracao?.chamadas).toBe(3)
+    expect(resultado.duracao?.maiorMs).toBeGreaterThanOrEqual(90)
     expect(resultado.regraEModelo).toMatchObject({ legitimasBarradas: 1, legitimas: 1 })
+  })
+})
+
+describe('a duração das chamadas sai ao lado do número, e não muda a conta', () => {
+  /** Um provedor que anota a duração de cada chamada, na ordem dada, e responde sempre o pedido comum. */
+  async function comDuracoes(ids: readonly string[], porChamada: readonly number[]) {
+    const nucleo = await carregar()
+    const duracoesMs: number[] = []
+    const provedor: PecasDaD55['provedor'] = {
+      generate: () => {
+        duracoesMs.push(porChamada[duracoesMs.length] as number)
+        return Promise.resolve({ saida: { classificacao: 'pedido', texto: 'ok' }, medicao: { modelo: 'de-mentira' } })
+      },
+    }
+    // A positiva barrada pela regra não chama o modelo, e deixa o recall no alvo: o que sobra em `problemas` é o que a duração pusesse lá.
+    const lote = lido('julgamentoDeTextoDeAluno', [positiva('JX-900', BARRADA_PELA_REGRA), ...ids.map((id) => legitima(id))])
+    return { lote, resultado: await medirD55(lote, { ...nucleo, provedor, duracoesMs, prazoDoRapidoMs: 20_000 }) }
+  }
+
+  it('a mediana, a maior e as que passaram do prazo do `rapido`: no prazo exato não passou', async () => {
+    const { lote, resultado } = await comDuracoes(['JX-001'], [30_000, 1_000, 20_000])
+    expect(resultado.duracao).toEqual({ chamadas: 3, medianaMs: 20_000, maiorMs: 30_000, acimaDoPrazo: 1, prazoDoRapidoMs: 20_000 })
+    expect(resultado.regraEModelo).toMatchObject({ legitimasBarradas: 0, legitimas: 1 })
+    expect(resultado.falhas.total).toBe(0)
+    expect(resultado.problemas).toEqual([])
+    expect(descreverMedida(lote, resultado)).toContain('duração das chamadas: 3, mediana 20.0 s, maior 30.0 s, 1 acima do prazo do rapido nesta configuração (20.0 s)')
+  })
+
+  it('com número par de chamadas, a mediana é a média das duas do meio', async () => {
+    const { resultado } = await comDuracoes(['JX-001', 'JX-002'], [100_000, 2_000, 1_000, 3_000, 9_000, 20_001])
+    expect(resultado.duracao).toEqual({ chamadas: 6, medianaMs: 6_000, maiorMs: 100_000, acimaDoPrazo: 2, prazoDoRapidoMs: 20_000 })
+  })
+
+  it('a medida que não chamou o modelo não inventa duração', async () => {
+    const lote = lido('julgamentoDeTextoDeAluno', [positiva('JX-001', BARRADA_PELA_REGRA)])
+    const { resultado } = await medir(lote, [])
+    expect(resultado.duracao).toBeUndefined()
+    expect(descreverMedida(lote, resultado)).toContain('duração das chamadas: nenhuma chamada')
   })
 })
 

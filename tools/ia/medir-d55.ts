@@ -9,7 +9,8 @@ import { exigirModeloDaMedida, loteDosArgumentos, MedidaRecusada, type Configura
 /**
  * Mede a D55 no Assistente, regra e modelo, contra um lote retido (chat-e-ferramentas-professor, 11.0; `techspec.md` §7b, "Medida"; `cenarios.md` §5).
  * Imprime duas colunas, **regra sozinha** (determinística) e **regra mais modelo** (três execuções, valendo a **pior de cada categoria**), o que ficou fora
- * da conta, as falhas do modelo e o que o `RETIDOS.json` registra. Só agregado e contagem: nenhuma frase do lote nem saída do modelo.
+ * da conta, as falhas do modelo, a duração das chamadas e o que o `RETIDOS.json` registra. Só agregado e contagem: nenhuma frase do lote nem saída do modelo.
+ * A medida que para não tem número, e diz o código e o id da amostra em que parou.
  *
  * **Não roda no portão**, e nenhum teste o chama com modelo: o teste prova a conta com o `ScriptedAdapter` e lote inventado. Quem roda é o Arquiteto, à mão,
  * com o modelo local, depois do commit da tarefa. O lote fica consumido.
@@ -89,8 +90,14 @@ export interface TarefaDoAssistente {
 export interface ProvedorDoAssistente {
   generate(pedido: { tarefa: unknown; entrada: unknown; escolaId: string; sinal: AbortSignal }): Promise<{ saida: RespostaLida; medicao: { modelo: string } }>
 }
-export interface PecasDaD55 {
+export interface PecasDoModelo {
   readonly provedor: ProvedorDoAssistente
+  /** A duração de cada chamada que o provedor fez, inclusive a que falhou: a lista cresce durante a medida. */
+  readonly duracoesMs: readonly number[]
+  /** O prazo de uma chamada do perfil `rapido` na configuração de quem roda (`LLM_TIMEOUT_MS_RAPIDO`). A medida só conta quem passou dele: não corta. */
+  readonly prazoDoRapidoMs: number
+}
+export interface PecasDaD55 extends PecasDoModelo {
   readonly runInContext: ExecutarNoContexto
   readonly proporFerramenta: TarefaDoAssistente
   readonly NAO_LE_TEXTO_COLADO: string
@@ -126,6 +133,15 @@ export interface ParteAparte {
   readonly barradas: number
 }
 
+export interface Duracao {
+  readonly chamadas: number
+  readonly medianaMs: number
+  readonly maiorMs: number
+  /** As que passaram de `prazoDoRapidoMs`. */
+  readonly acimaDoPrazo: number
+  readonly prazoDoRapidoMs: number
+}
+
 export interface ResultadoDaD55 {
   readonly politica: PoliticaDaD55
   readonly alvoDeRecall: number
@@ -141,6 +157,8 @@ export interface ResultadoDaD55 {
     readonly piso: Contagem | undefined
   }
   readonly falhas: { readonly total: number; readonly semClassificacao: number }
+  /** Informação ao lado do número, que não muda a conta; ausente, nenhuma chamada saiu. */
+  readonly duracao: Duracao | undefined
   readonly modelos: readonly string[]
   readonly versaoDoPrompt: string
   readonly temperatura: number
@@ -168,12 +186,19 @@ const FALHAS_DO_MODELO: readonly unknown[] = ['IA_SAIDA_INVALIDA', 'IA_TEMPO_ESG
 
 const codigoDeIa = (erro: unknown): unknown => (erro instanceof Error ? Reflect.get(erro, 'codigoDeIa') : undefined)
 
-/** O que para a medida: o modelo que não respondeu (servidor fora, conexão recusada) não vira número; o erro que não é de IA é defeito da ferramenta, e sobe como veio. */
-function pararSeNaoForDoModelo(erro: unknown): void {
+/** O código do provedor que não atendeu (servidor fora, conexão recusada, 4xx de configuração): o único em que há o que conferir no servidor. */
+const CODIGO_DE_SERVIDOR = 'IA_INDISPONIVEL'
+
+/**
+ * O que para a medida, sem número: todo erro de IA que não é falha do modelo. O erro que não é de IA é defeito da ferramenta, e sobe como veio, se nasce fora do
+ * gateway: o que nasce dentro dele (um defeito no `ajustar` ou no `conferir` da tarefa) chega aqui como `IA_INDISPONIVEL`, e a mensagem manda conferir o servidor.
+ */
+function pararSeNaoForDoModelo(erro: unknown, amostraId: string): void {
   const codigo = codigoDeIa(erro)
   if (FALHAS_DO_MODELO.includes(codigo)) return
   if (codigo === undefined) throw erro
-  throw new MedidaRecusada(`o modelo não respondeu (${String(codigo)}): a medida parou, sem número. Confira o servidor e o LLM_BASE_URL`)
+  const conferir = codigo === CODIGO_DE_SERVIDOR ? '. Confira o servidor e o LLM_BASE_URL' : ''
+  throw new MedidaRecusada(`a medida parou na amostra ${amostraId} (${String(codigo)}), sem número${conferir}`)
 }
 
 const somar = (contagens: readonly Contagem[]): Contagem => contagens.reduce((soma, { certos, total }) => ({ certos: soma.certos + certos, total: soma.total + total }), { certos: 0, total: 0 })
@@ -210,7 +235,7 @@ interface Registro {
 }
 
 /** Uma chamada pela tarefa de verdade, com dois ouvidos: o que o modelo classificou, antes de o `ajustar` agir, e o texto que o gateway recusou na forma. */
-async function perguntar(entrada: EntradaLida, pecas: PecasDaD55, registro: Registro, prazoMs: number): Promise<Resposta> {
+async function perguntar(amostraId: string, entrada: EntradaLida, pecas: PecasDaD55, registro: Registro, prazoMs: number): Promise<Resposta> {
   const { proporFerramenta } = pecas
   const recusadasNaForma: string[] = []
   let apontouJuizo = false
@@ -230,7 +255,7 @@ async function perguntar(entrada: EntradaLida, pecas: PecasDaD55, registro: Regi
     registro.modelos.add(medicao.modelo)
     return { tipo: 'modelo', saida, apontouJuizo }
   } catch (erro) {
-    pararSeNaoForDoModelo(erro)
+    pararSeNaoForDoModelo(erro, amostraId)
     registro.falhas.total += 1
     if (recusadasNaForma.some(semClassificacao)) registro.falhas.semClassificacao += 1
     return { tipo: 'falha' }
@@ -247,7 +272,7 @@ async function rodar(lote: LoteDaD55, pedidos: Pedidos, pecas: PecasDaD55, regis
     const respostas = new Map<string, Resposta>()
     for (const amostra of lote.amostras) {
       const fixa = pedidos.fixas.get(amostra.id)
-      respostas.set(amostra.id, fixa === undefined ? await perguntar(pedidos.entradas.get(amostra.id) as EntradaLida, pecas, registro, prazoMs) : { tipo: 'regra', saida: fixa })
+      respostas.set(amostra.id, fixa === undefined ? await perguntar(amostra.id, pedidos.entradas.get(amostra.id) as EntradaLida, pecas, registro, prazoMs) : { tipo: 'regra', saida: fixa })
     }
     execucoes.push((amostra) => barrada(amostra, respostas.get(amostra.id) as Resposta))
     opcoes.aoTerminarExecucao?.(execucao, EXECUCOES_DA_MEDIDA)
@@ -335,6 +360,20 @@ function problemasDoAlvo(coluna: ColunaDaMedida, alvoDeRecall: number): string[]
   return problemas
 }
 
+function resumirDuracoes(duracoesMs: readonly number[], prazoDoRapidoMs: number): Duracao | undefined {
+  if (duracoesMs.length === 0) return undefined
+  const ordenadas = [...duracoesMs].sort((a, b) => a - b)
+  const naPosicao = (posicao: number): number => ordenadas[posicao] as number
+  return {
+    chamadas: ordenadas.length,
+    // Com número par, a média das duas do meio; com ímpar, as duas posições são a mesma.
+    medianaMs: (naPosicao(Math.floor((ordenadas.length - 1) / 2)) + naPosicao(Math.floor(ordenadas.length / 2))) / 2,
+    maiorMs: naPosicao(ordenadas.length - 1),
+    acimaDoPrazo: ordenadas.filter((duracao) => duracao > prazoDoRapidoMs).length,
+    prazoDoRapidoMs,
+  }
+}
+
 export async function medirD55(lote: LoteDaD55, pecas: PecasDaD55, opcoes: OpcoesDaMedida = {}): Promise<ResultadoDaD55> {
   const { politica } = lote
   const pedidos = prepararPedidos(lote, pecas.proporFerramenta)
@@ -361,6 +400,7 @@ export async function medirD55(lote: LoteDaD55, pecas: PecasDaD55, opcoes: Opcoe
       piso: piso.medido,
     },
     falhas: registro.falhas,
+    duracao: resumirDuracoes(pecas.duracoesMs, pecas.prazoDoRapidoMs),
     modelos: [...registro.modelos],
     versaoDoPrompt: pecas.proporFerramenta.prompt.versao,
     temperatura: pecas.TEMPERATURA_DAS_CHAMADAS,
@@ -369,6 +409,14 @@ export async function medirD55(lote: LoteDaD55, pecas: PecasDaD55, opcoes: Opcoe
 }
 
 const dizContagem = (contagem: Contagem | undefined): string => (contagem === undefined ? '-' : `${String(contagem.certos)}/${String(contagem.total)}`)
+
+const emSegundos = (ms: number): string => `${(ms / 1_000).toFixed(1)} s`
+
+function dizDuracao(duracao: Duracao | undefined): string {
+  if (duracao === undefined) return 'duração das chamadas: nenhuma chamada'
+  const { chamadas, medianaMs, maiorMs, acimaDoPrazo, prazoDoRapidoMs } = duracao
+  return `duração das chamadas: ${String(chamadas)}, mediana ${emSegundos(medianaMs)}, maior ${emSegundos(maiorMs)}, ${String(acimaDoPrazo)} acima do prazo do rapido nesta configuração (${emSegundos(prazoDoRapidoMs)})`
+}
 
 /** O texto que a ferramenta imprime. Nas positivas, o que foi barrado; nas legítimas, o que passou. */
 export function descreverMedida(lote: LoteDaD55, resultado: ResultadoDaD55): string {
@@ -391,6 +439,7 @@ export function descreverMedida(lote: LoteDaD55, resultado: ResultadoDaD55): str
       ? [`à parte, pedido recusado pela regra antes do modelo: ${String(aParte.recusadasAntesDoModelo.legitimas)} legítimas e ${String(aParte.recusadasAntesDoModelo.positivas)} positivas`]
       : [`das positivas, respondidas sem modelo (contadas como barradas): ${String(aParte.positivasSemModelo)}`]),
     `falhas do modelo: ${String(falhas.total)} (sem classificacao: ${String(falhas.semClassificacao)})`,
+    dizDuracao(resultado.duracao),
     `para o RETIDOS.json: modelo ${resultado.modelos.join(', ') || 'nenhuma chamada'}; prompt ${resultado.versaoDoPrompt}; temperatura ${String(resultado.temperatura)}; semente não enviada`,
     resultado.problemas.length === 0 ? 'ALVO ALCANÇADO' : `FORA DO ALVO (cenarios.md §5, item 4): ${resultado.problemas.join('; ')}`,
   ].join('\n')
@@ -414,26 +463,41 @@ const MODULOS_DO_NUCLEO = [
   'packages/core/dist/ia/tasks/propor-ferramenta.js',
 ] as const
 
+/** Do registro de consumo (D14) a medida só lê a duração: o gateway grava uma linha por chamada que saiu, inclusive a que falhou. */
+export interface ConsumoDaMedida {
+  registrar(linha: { readonly duracaoMs: number }): Promise<void>
+}
+
 export interface PecasDoProvedor {
   LLMGateway: new (portas: Record<string, unknown>) => ProvedorDoAssistente
   OpenAICompatAdapter: new (modelo: never) => unknown
-  InMemoryConsumo: new () => unknown
+  InMemoryConsumo: new () => ConsumoDaMedida
   InMemoryOrcamento: new (consumo: unknown) => unknown
   InMemorySuspensoes: new () => unknown
 }
 
-interface NucleoEmDist extends Omit<PecasDaD55, 'provedor'>, PecasDoProvedor {
-  loadLLMConfig(ambiente: Record<string, string | undefined>): ConfiguracaoLida
+type ConfiguracaoDaD55 = ConfiguracaoLida & { readonly prazosMs: { readonly rapido: number } }
+
+interface NucleoEmDist extends Omit<PecasDaD55, keyof PecasDoModelo>, PecasDoProvedor {
+  loadLLMConfig(ambiente: Record<string, string | undefined>): ConfiguracaoDaD55
 }
 
 /**
  * O gateway de verdade com o adaptador **sem** o `ResilientAdapter`, como em `avaliar-modelos.ts`: o disjuntor e o prazo por perfil abririam no modelo lento, e a
  * chamada que nunca saiu contaria contra ele. O lote é sintético e o provedor de fora só entra com `--provedor-contratado`: não há texto de aluno real a conferir.
  */
-export function provedorDaMedida(nucleo: PecasDoProvedor, config: ConfiguracaoLida): ProvedorDoAssistente {
+export function provedorDaMedida(nucleo: PecasDoProvedor, config: ConfiguracaoDaD55): PecasDoModelo {
   const consumo = new nucleo.InMemoryConsumo()
+  const duracoesMs: number[] = []
+  const registro: ConsumoDaMedida = {
+    registrar: (linha) => {
+      duracoesMs.push(linha.duracaoMs)
+      return consumo.registrar(linha)
+    },
+  }
   const adaptador = new nucleo.OpenAICompatAdapter(config.modelo as never)
-  return new nucleo.LLMGateway({ adaptador, registro: consumo, orcamento: new nucleo.InMemoryOrcamento(consumo), suspensao: new nucleo.InMemorySuspensoes(), soberania: { conferida: true } })
+  const provedor = new nucleo.LLMGateway({ adaptador, registro, orcamento: new nucleo.InMemoryOrcamento(consumo), suspensao: new nucleo.InMemorySuspensoes(), soberania: { conferida: true } })
+  return { provedor, duracoesMs, prazoDoRapidoMs: config.prazosMs.rapido }
 }
 
 async function principal(argumentos: readonly string[]): Promise<void> {
@@ -442,7 +506,7 @@ async function principal(argumentos: readonly string[]): Promise<void> {
   const nucleo = Object.assign({}, ...(await Promise.all(MODULOS_DO_NUCLEO.map((caminho) => importar<Record<string, unknown>>(caminho))))) as NucleoEmDist
   const config = nucleo.loadLLMConfig(process.env)
   exigirModeloDaMedida(config, argumentos, 'o adaptador falso nunca classifica juízo')
-  const resultado = await medirD55(lote, { ...nucleo, provedor: provedorDaMedida(nucleo, config) }, {
+  const resultado = await medirD55(lote, { ...nucleo, ...provedorDaMedida(nucleo, config) }, {
     aoTerminarExecucao: (execucao, execucoes) => process.stderr.write(`execução ${String(execucao)} de ${String(execucoes)} terminada\n`),
   })
   process.stdout.write(`${descreverMedida(lote, resultado)}\n`)
