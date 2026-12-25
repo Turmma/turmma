@@ -2,7 +2,7 @@ import { citacaoSchema, countCaracteresDoPedido, FERRAMENTAS_GERADORAS, MAXIMO_D
 import { z } from 'zod'
 import {
   conversaPedeJulgamentoDeTextoDeAluno,
-  conversaTemTurnoColado,
+  conversaTeveTextoColado,
   conferenciaDaSaida,
   FALA_DE_RUBRICA_NA_CONVERSA,
   paraARegra,
@@ -57,7 +57,8 @@ export const assistenteInputSchema = z.strictObject({
   semProposta: z.boolean().optional(),
   /**
    * O professor já colou texto em algum ponto da conversa, inclusive antes dos turnos que acompanham a mensagem: dali em diante ela segue sem
-   * modelo (o modo conservador; `cenarios.md` §5, item 4). Quem lê a conversa inteira é quem chama. Ausente, valem os turnos.
+   * modelo (o modo conservador; `cenarios.md` §5, item 4), e o juízo na entrada se arma por ele (§6). Quem lê a conversa inteira é quem chama.
+   * Ausente, valem os turnos.
    */
   conversaComTextoColado: z.boolean().optional(),
 })
@@ -235,13 +236,14 @@ function respostaDepoisDoColado(entrada: AssistenteInput): AssistenteOutput {
  */
 function respostaAoTextoColado(entrada: AssistenteInput): AssistenteOutput | undefined {
   const coladoAgora = trazTextoColadoNaConversa(entrada.mensagem)
-  const coladoAntes = entrada.conversaComTextoColado === true || conversaTemTurnoColado(entrada.turnosAnteriores)
+  const coladoAntes = conversaTeveTextoColado(entrada.turnosAnteriores, entrada.conversaComTextoColado)
   if (entrada.semProposta === true) return coladoAgora || coladoAntes ? fraseFixaDoTextoColado() : undefined
   if (coladoAgora) return respostaNaOrdemDoColado(entrada)
   return coladoAntes ? respostaDepoisDoColado(entrada) : undefined
 }
 
-const entradaPedeJuizo = (entrada: AssistenteInput): boolean => conversaPedeJulgamentoDeTextoDeAluno(entrada.mensagem, entrada.turnosAnteriores, entrada.semProposta === true)
+const entradaPedeJuizo = (entrada: AssistenteInput): boolean =>
+  conversaPedeJulgamentoDeTextoDeAluno(entrada.mensagem, entrada.turnosAnteriores, entrada.semProposta === true, entrada.conversaComTextoColado === true)
 
 /** O que a resposta escreve e a conferência da D55 lê: o texto e, na proposta, o tema, que vai para o cartão e dali para o artefato. */
 function escritosDaResposta(saida: AssistenteOutput): string[] {

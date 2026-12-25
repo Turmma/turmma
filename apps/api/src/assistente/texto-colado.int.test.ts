@@ -3,7 +3,7 @@ import { mensagemAceitaResponseSchema, mensagensDaConversaResponseSchema, type M
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MedidorDeTeste } from '../../../../tools/testes/metricas.ts'
-import { PERGUNTA_DA_RUBRICA } from '../../../../packages/core/src/conformidade/d55.js'
+import { PERGUNTA_DA_RUBRICA, RECUSA_COM_O_CARTAO } from '../../../../packages/core/src/conformidade/d55.js'
 import { PEDIDOS_DE_RUBRICA_DO_ACHADO } from '../../../../packages/core/src/ia/__fixtures__/assistente-review-samples.js'
 import { contarNaEscola, execucaoTerminada, montarEscolaComAssistente, zerarLimiteDePedidosDeIa, type EscolaComAssistente } from '../../test/escola-assistente.fixture.js'
 import { FilaDeIa } from '../../test/fila-de-ia.fixture.js'
@@ -74,6 +74,17 @@ describe('a mensagem com texto colado não vai ao modelo nem à busca', () => {
     return ultima
   }
 
+  /** Um texto colado e, depois dele, quatro pedidos e quatro respostas: o colado já não está entre os 8 turnos anteriores. */
+  async function conversaComColadoForaDosTurnos(): Promise<string> {
+    const { conversaId } = await enviar(`atividade: ${COLADO}`)
+    for (const pedido of ['obrigada', 'certo', 'combinado', 'tudo bem']) {
+      await zerarLimiteDePedidosDeIa(api)
+      await enviar(pedido, { conversaId })
+    }
+    await zerarLimiteDePedidosDeIa(api)
+    return conversaId
+  }
+
   const semModeloNemBusca = { origens: ['regra_fixa'], buscas: 0 }
 
   it('o controle: o pedido curto vai à busca e ao modelo', async () => {
@@ -89,13 +100,7 @@ describe('a mensagem com texto colado não vai ao modelo nem à busca', () => {
   })
 
   it('o colado vale para a conversa inteira, e não só para os 8 turnos que acompanham a mensagem; a conversa nova volta ao modelo', async () => {
-    const { conversaId } = await enviar(`atividade: ${COLADO}`)
-    // Quatro pedidos e quatro respostas depois, o colado já não está entre os 8 turnos anteriores.
-    for (const pedido of ['obrigada', 'certo', 'combinado', 'tudo bem']) {
-      await zerarLimiteDePedidosDeIa(api)
-      await enviar(pedido, { conversaId })
-    }
-    await zerarLimiteDePedidosDeIa(api)
+    const conversaId = await conversaComColadoForaDosTurnos()
     const { gravada, ...chamadas } = await enviar('monta uma atividade sobre reagente limitante', { conversaId })
     expect(chamadas).toMatchObject(semModeloNemBusca)
     expect(gravada).toMatchObject({ tipo: 'proposta_de_ferramenta', texto: textoDaProposta('Atividade') })
@@ -103,6 +108,24 @@ describe('a mensagem com texto colado não vai ao modelo nem à busca', () => {
 
     await zerarLimiteDePedidosDeIa(api)
     const { origens, buscas } = await enviar('o que é o reagente limitante?')
+    expect({ origens, buscas }).toEqual({ origens: ['falso'], buscas: 1 })
+  })
+
+  it('o juízo vale para a conversa inteira: com o colado antes dos 8 turnos, "ficou bom?" é recusado, e a rubrica "pra isso" vem na recusa com o cartão', async () => {
+    const conversaId = await conversaComColadoForaDosTurnos()
+    const opiniao = await enviar('ficou bom?', { conversaId })
+    expect(opiniao).toMatchObject(semModeloNemBusca)
+    expect(opiniao.gravada).toMatchObject({ autor: 'agente', tipo: 'texto', texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO })
+
+    await zerarLimiteDePedidosDeIa(api)
+    const rubrica = await enviar('faz uma rubrica pra isso', { conversaId })
+    expect(rubrica).toMatchObject(semModeloNemBusca)
+    expect(rubrica.gravada).toMatchObject({ autor: 'agente', tipo: 'proposta_de_ferramenta', texto: RECUSA_COM_O_CARTAO })
+    expect(rubrica.gravada.tipo === 'proposta_de_ferramenta' ? rubrica.gravada.proposta : undefined).toStrictEqual({ ferramenta: 'rubrica', parametros: { turmaId: c.turma, disciplinaId: c.quimica } })
+
+    // Sem texto colado na conversa, a mesma pergunta segue ao modelo.
+    await zerarLimiteDePedidosDeIa(api)
+    const { origens, buscas } = await enviar('ficou bom?')
     expect({ origens, buscas }).toEqual({ origens: ['falso'], buscas: 1 })
   })
 

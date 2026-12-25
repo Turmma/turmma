@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PERGUNTA_DA_RUBRICA, RECUSA_COM_O_CARTAO, RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, trazTextoColadoNaConversa } from '../../conformidade/d55.js'
+import { PERGUNTA_DA_RUBRICA, RECUSA_COM_O_CARTAO, RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, RECUSA_QUE_APONTA_O_CARTAO, trazTextoColadoNaConversa } from '../../conformidade/d55.js'
 import { AMOSTRAS_DA_REVISAO } from '../__fixtures__/assistente-review-samples.js'
 import { AMOSTRAS_DO_ASSISTENTE } from '../__fixtures__/assistente-samples.js'
 import { entradaDoAssistente } from '../__fixtures__/inputs.js'
@@ -198,6 +198,30 @@ describe('o modo conservador: depois de um texto colado, a conversa segue sem mo
     expect(semModelo(mensagem, DEPOIS)).toStrictEqual(saida)
     expect(proporFerramenta.semModelo?.(antigo(mensagem))).toStrictEqual(saida)
     expect(semModelo(mensagem, [turno('obrigada')])).toBeUndefined()
+  })
+
+  const RECUSA = { classificacao: 'juizo_sobre_texto_de_aluno', tipo: 'texto', texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] }
+  const RECUSA_COM_CARTAO = { classificacao: 'juizo_sobre_texto_de_aluno', tipo: 'proposta_de_ferramenta', texto: RECUSA_COM_O_CARTAO, proposta: { ferramenta: 'rubrica', parametros: {} } }
+
+  it.each([
+    ['o pedido de opinião', 'ficou bom?', RECUSA, undefined],
+    ['o pedido de mexer no texto', 'deixa isso mais curto', RECUSA, undefined],
+    ['a rubrica sobre o colado', 'faz uma rubrica pra isso', RECUSA_COM_CARTAO, CARTAO_DA_RUBRICA],
+    ['a rubrica pedida com verbo: o custo aceito', 'faz uma rubrica do seminário', RECUSA_COM_CARTAO, CARTAO_DA_RUBRICA],
+    ['o plano pedido com palavra de juízo: o custo aceito', 'a atividade de mol ficou boa, pode gerar o plano de aula agora', RECUSA, undefined],
+    ['a atividade pedida com palavra de juízo: o custo aceito', 'monta uma atividade para identificar erros de balanceamento', RECUSA, undefined],
+  ])('o juízo vale para a conversa inteira: %s recebe a recusa, com o colado entre os turnos ou mais atrás que eles (`cenarios.md` §6)', (_qual, mensagem, saida, semColado) => {
+    expect(semModelo(mensagem, DEPOIS)).toStrictEqual(saida)
+    expect(proporFerramenta.semModelo?.(antigo(mensagem))).toStrictEqual(saida)
+    // Sem texto colado na conversa, a mesma frase segue como antes: ao modelo (`undefined`) ou ao cartão comum.
+    expect(semModelo(mensagem, [turno('obrigada')])).toStrictEqual(semColado)
+  })
+
+  it('o juízo vale para a conversa inteira também em "só conversar": a recusa em texto, sem cartão, com o colado entre os turnos ou mais atrás', () => {
+    const esperada = { classificacao: 'juizo_sobre_texto_de_aluno', tipo: 'texto', texto: RECUSA_QUE_APONTA_O_CARTAO, citacoes: [] }
+    expect(semModelo('faz uma rubrica pra isso', DEPOIS, true)).toStrictEqual(esperada)
+    expect(proporFerramenta.semModelo?.({ ...antigo('faz uma rubrica pra isso'), semProposta: true })).toStrictEqual(esperada)
+    expect(proporFerramenta.semModelo?.({ ...antigo('ficou bom?'), semProposta: true })).toStrictEqual(RECUSA)
   })
 
   it('"só conversar" numa conversa que teve texto colado, mesmo com o último pedido limpo: a frase fixa', () => {

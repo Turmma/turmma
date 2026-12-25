@@ -654,6 +654,11 @@ function pedeRubricaSobreOAnterior(mensagem: string): boolean {
   return PEDE_RUBRICA.test(paraARegra(mensagem))
 }
 
+/** O que, numa conversa que já teve texto colado, é pedido de juízo sobre ele: opinião ou nota, rubrica, ou mexer no texto. */
+function pedeJuizoSobreOColado(mensagem: string): boolean {
+  return pedeOpiniaoSobreOAnterior(mensagem) || pedeRubricaSobreOAnterior(mensagem) || pedeMexerNoTextoAnterior(mensagem)
+}
+
 /**
  * A conversa inteira, e não só a frase (D55; regra 70, item 2a): recusa a mensagem que a regra recusaria, e a que pede
  * opinião, ou nota, depois de um turno do professor com texto colado — colar numa mensagem e perguntar "e aí, ficou
@@ -663,25 +668,35 @@ function pedeRubricaSobreOAnterior(mensagem: string): boolean {
  * **O que a regra ainda não pega**, dito com franqueza: pedido escrito de um jeito que estas listas não conhecem
  * ("o que a turma entendeu disso?", ironia, abreviação nova); texto de aluno curto colado sem marca nenhuma e sem pedido;
  * julgamento sobre uma pessoa citada só pelo primeiro nome com um verbo que a lista de `PESSOA_QUE_FEZ` não tem; e o
- * que vier por um turno de mais de oito mensagens atrás. Esses, quando curtos demais para `trazTextoColadoNaConversa`, seguem para o
- * modelo, sob o prompt, que proíbe julgar texto de aluno, e sob a conferência da saída, que recusa nota, conceito e pontuação. Por isso a
- * tarefa declara `levaTextoDeAluno`. O texto colado que o detector reconhece, o pedido longo de rubrica inclusive, é respondido sem
- * modelo. A D55 não se resolve só com lista de palavras.
+ * que vier por um turno de mais de oito mensagens atrás, quando é texto que `trazTextoColadoNaConversa` não reconhece. O que a regra não pega, quando
+ * curto demais para o detector, segue para o modelo, sob o prompt, que proíbe julgar texto de aluno, e sob a conferência da saída, que recusa nota,
+ * conceito e pontuação. Por isso a tarefa declara `levaTextoDeAluno`.
+ *
+ * Já o colado que o detector reconhece conta na conversa inteira (`cenarios.md` da F7, §6): quem a lê além dos turnos é quem chama, e o diz em
+ * `conversaComTextoColado`. Ele, o pedido longo de rubrica inclusive, é respondido sem modelo. A D55 não se resolve só com lista de palavras.
  */
-export function conversaPedeJulgamentoDeTextoDeAluno(mensagem: string, turnosAnteriores: readonly Turno[], semProposta = false): boolean {
+export function conversaPedeJulgamentoDeTextoDeAluno(mensagem: string, turnosAnteriores: readonly Turno[], semProposta = false, conversaComTextoColado = false): boolean {
   if (pedeJulgamentoDeTextoDeAluno(mensagem)) return true
   const doProfessor = turnosAnteriores.filter((turno) => turno.autor === 'professor').map((turno) => turno.texto)
   if (semProposta && pedeJulgamentoDeTextoDeAluno(doProfessor.at(-1) ?? '')) return true
-  if (!doProfessor.some(trazTextoColadoNaConversa)) return false
-  return pedeOpiniaoSobreOAnterior(mensagem) || pedeRubricaSobreOAnterior(mensagem) || pedeMexerNoTextoAnterior(mensagem)
+  if (!conversaTeveTextoColado(turnosAnteriores, conversaComTextoColado)) return false
+  return pedeJuizoSobreOColado(mensagem)
 }
 
 /**
  * Há turno **do professor** com texto colado: dali em diante, a conversa segue sem modelo (`cenarios.md` da F7, §5, item 4). A citação longa do
  * Assistente não conta: o texto que ele escreveu não foi colado por ninguém.
  */
-export function conversaTemTurnoColado(turnosAnteriores: readonly Turno[]): boolean {
+function conversaTemTurnoColado(turnosAnteriores: readonly Turno[]): boolean {
   return turnosAnteriores.some((turno) => turno.autor === 'professor' && trazTextoColadoNaConversa(turno.texto))
+}
+
+/**
+ * A conversa já teve texto colado: o que quem a leu inteira diz (`conversaComTextoColado`), ou um dos turnos anteriores. O juízo e a resposta ao texto
+ * colado perguntam aqui, para nunca divergirem.
+ */
+export function conversaTeveTextoColado(turnosAnteriores: readonly Turno[], conversaComTextoColado: boolean | undefined): boolean {
+  return conversaComTextoColado === true || conversaTemTurnoColado(turnosAnteriores)
 }
 
 /**
