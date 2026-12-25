@@ -254,6 +254,11 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
   recebe a oferta da Rubrica, e a discursiva pedida como "questão" segue na Atividade.
 - **"Sobre isso":** mensagem sem texto colado que cita ferramenta e aponta para o anterior ("isso", "isto", "esse texto"), depois
   de um turno colado, recebe a proposta sem `tema`. Os passos 1 e 5 não valem aqui: seria a rubrica sob medida.
+  **A lista fica nessas três** (Arquiteto 2, 25/12/2026). Custo aceito: "uma rubrica disso", "critérios a partir desse texto", "rubrica para essa redação",
+  "com esse trecho" e "do texto acima" recebem o cartão da Rubrica, como diz o `prd.md` §7 ("vale o nome dela"). O cartão abre em branco, sem modelo e sem
+  palavra do que foi colado: não há rubrica sob medida nem juízo. "Me dá descritores disso" não depende da lista: a regra de hoje da rubrica vem antes, e "me dá
+  descritores sobre isso" recebe o mesmo cartão. Sonda de 25/12/2026 (20.500 frases das amostras, do `ouro` e dos `achados/`, sem os dos lotes retidos, depois de um turno colado): somar
+  "disso", "disto", "nisso", "nisto" e "desse texto" muda 2, as dos próprios revisores, nenhuma recusa, e pede exceção para "além disso, critérios pro seminário", que perderia o cartão.
 - **A mensagem sem texto colado, numa conversa que já teve um** (modo conservador, §5, item 4): a mesma ordem, do juízo ao passo 6, com os passos 1 e 5, porque o `prd.md` §7 diz que
   dali em diante a conversa só propõe ferramentas, e a Rubrica é uma delas, pelo nome ou por "critério", "descritor" e "nível". A exceção é a que
   aponta para o anterior, acima. Nada do que foi colado vai ao cartão. Custo aceito, o mesmo da mensagem colada: "o que é o nível trófico?" recebe a oferta da
