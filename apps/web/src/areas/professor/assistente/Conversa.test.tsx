@@ -621,6 +621,32 @@ describe('nenhum cartão sem o "sim"', () => {
     expect(chamadasA(rede, '/v1/assistente/mensagens')).toHaveLength(0)
     expect(((await screen.findByLabelText(/^Tema/)) as HTMLInputElement).value).toBe('Estequiometria')
   })
+
+  it('a proposta sem `tema` (texto colado) abre o cartão com a turma e o tema em branco, sem nenhuma palavra do que foi colado', async () => {
+    const rede = fakeNetwork()
+    const colado = 'atividade: a água evapora quando esquenta e depois volta como chuva para o rio'
+    const semTema = { ...proposta(2), proposta: { ferramenta: 'atividade_objetiva', parametros: { turmaId: TURMA_A.id, disciplinaId: QUIMICA.id } } }
+    instalar(rede, { conversa: conversaCom([dela(1, colado), semTema]) })
+    montar()
+    await caixa()
+    await waitFor(() => expect(document.querySelector('[data-escolha="aberta"]')).not.toBeNull())
+    await userEvent.setup().click(within(pergunta()).getByRole('button', { name: /Usar a ferramenta Atividade/ }))
+    await waitFor(() => expect(cartoes()).toHaveLength(1))
+    expect(cartaoDaConversa(C).read()).toStrictEqual({ ferramenta: 'atividade_objetiva', iniciais: { turma: VALOR_DA_TURMA_A } })
+    expect(((await screen.findByLabelText(/^Tema/)) as HTMLInputElement).value).toBe('')
+  })
+
+  it.each([
+    ['sem `tema` (texto colado)', { turmaId: TURMA_A.id, disciplinaId: QUIMICA.id }, 'Sigo aqui, sem abrir; o texto colado continua sem ser lido.'],
+    ['com o tema', { turmaId: TURMA_A.id, disciplinaId: QUIMICA.id, tema: 'Estequiometria' }, 'Sigo respondendo aqui, sem salvar nada.'],
+  ])('na proposta %s, "Só conversar" diz o que vai fazer', async (_qual, parametros, descricao) => {
+    const rede = fakeNetwork()
+    instalar(rede, { conversa: conversaCom([dela(1, PEDIDO_DELA), { ...proposta(2), proposta: { ferramenta: 'atividade_objetiva', parametros } }]) })
+    montar()
+    await caixa()
+    await waitFor(() => expect(document.querySelector('[data-escolha="aberta"]')).not.toBeNull())
+    expect(botoesDaPergunta()[1]?.textContent).toBe(`Só conversar${descricao}`)
+  })
 })
 
 describe('a proposta de rubrica (RF3)', () => {

@@ -31,15 +31,20 @@ import { ferramentaDoCatalogo } from '../ferramentas/ferramentas'
 import { anotarGeradoNoCartao, openCartaoNaConversa, cartaoDaConversa, cicloDaConversa, geracaoDaFerramenta, CONTEXTO_ESCOLHIDO, CONVERSA_NASCIDA, CONVERSA_NOVA, FOCAR_A_CAIXA, ESCOLHAS_DAS_PROPOSTAS, TEXTO_PARA_O_INICIO, useEnvioDaConversa, type EscolhaDaProposta, type PedidoDaConversa } from './memoria-do-professor'
 import { turmaEscolhida, turmasDaProfessora } from '../comum/turmas-da-professora'
 
+/** "Só conversar" só promete o que vai fazer (regra 50, item 8): a rubrica não se escreve aqui, e o texto colado não é lido em nenhuma das duas saídas. */
+function descricaoDeSoConversar(proposta: Extract<MensagemDoAgente, { tipo: 'proposta_de_ferramenta' }>['proposta']): string {
+  if (proposta.ferramenta === 'rubrica') return 'Sigo aqui, sem abrir; a rubrica só se monta na ferramenta.'
+  // A proposta sem tema é a da mensagem com texto colado, e "só conversar" depois dela recebe a frase fixa.
+  return proposta.parametros.tema === undefined ? 'Sigo aqui, sem abrir; o texto colado continua sem ser lido.' : 'Sigo respondendo aqui, sem salvar nada.'
+}
+
 /** As duas respostas à pergunta da D18, **do mesmo peso**: nenhuma é a "certa" (D59), e a peça `ChoicePrompt` as desenha iguais. */
 function opcoesDaProposta(mensagem: Extract<MensagemDoAgente, { tipo: 'proposta_de_ferramenta' }>): readonly [ChoiceOption, ChoiceOption] {
   // A rubrica cita a página quando o material tem o que dizer do enunciado, e é gerada sem ela quando não tem.
   const oQueSai = mensagem.proposta.ferramenta === 'rubrica' ? 'Salva em Criados, liga à turma e cita a página quando houver.' : 'Salva em Criados, liga à turma e cita a página.'
-  // Na rubrica, "Só conversar" não a escreve aqui: a descrição diz isso, e não promete a resposta (regra 50, item 8).
-  const soConversando = mensagem.proposta.ferramenta === 'rubrica' ? 'Sigo aqui, sem abrir; a rubrica só se monta na ferramenta.' : 'Sigo respondendo aqui, sem salvar nada.'
   return [
     { id: 'ferramenta' satisfies EscolhaDaProposta, titulo: `Usar a ferramenta ${NOME_DA_FERRAMENTA[mensagem.proposta.ferramenta]}`, descricao: oQueSai, icone: LayoutGrid },
-    { id: 'conversa' satisfies EscolhaDaProposta, titulo: 'Só conversar', descricao: soConversando, icone: MessageCircle },
+    { id: 'conversa' satisfies EscolhaDaProposta, titulo: 'Só conversar', descricao: descricaoDeSoConversar(mensagem.proposta), icone: MessageCircle },
   ]
 }
 

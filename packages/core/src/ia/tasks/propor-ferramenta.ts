@@ -1,4 +1,4 @@
-import { citacaoSchema, countCaracteresDoPedido, FERRAMENTAS_GERADORAS, MAXIMO_DE_CITACOES_POR_MENSAGEM, MAXIMO_DE_QUESTOES_POR_ATIVIDADE, TAMANHO_MAXIMO_DO_PEDIDO, TAMANHO_MAXIMO_DO_TEMA } from '@educa/shared'
+import { citacaoSchema, countCaracteresDoPedido, FERRAMENTAS_GERADORAS, MAXIMO_DE_CITACOES_POR_MENSAGEM, MAXIMO_DE_QUESTOES_POR_ATIVIDADE, NOME_DA_FERRAMENTA, TAMANHO_MAXIMO_DO_PEDIDO, TAMANHO_MAXIMO_DO_TEMA } from '@educa/shared'
 import { z } from 'zod'
 import {
   atribuiNotaOuConceito,
@@ -13,6 +13,7 @@ import {
   RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO,
   RECUSA_QUE_APONTA_O_CARTAO,
   rubricaEmTexto,
+  trazTextoColadoNaConversa,
   turnosQuePodemIrAoModelo,
 } from '../../conformidade/d55.js'
 import {
@@ -65,12 +66,15 @@ export type AssistenteInput = z.infer<typeof assistenteInputSchema>
  * mensagem do professor. As ferramentas que geram a partir de um tema levam o tema; a Rubrica não leva parâmetro
  * nenhum, porque nada do que o professor escreveu na conversa vai para o cartão dela (RF3). A Adaptação parte de uma
  * atividade pronta e tem rota própria, então pedido de adaptação vira texto que diz onde ela fica.
+ *
+ * O `tema` é opcional **no esquema** só por causa da proposta que a regra monta para a mensagem com texto colado, que o professor
+ * completa no cartão. A proposta do modelo sem ele é saída inválida (`conferir`).
  */
 export const propostaDoAssistenteSchema = z.discriminatedUnion('ferramenta', [
   z.strictObject({
     ferramenta: z.enum(FERRAMENTAS_GERADORAS),
     parametros: z.strictObject({
-      tema: z.string().min(1).max(TAMANHO_MAXIMO_DO_TEMA),
+      tema: z.string().min(1).max(TAMANHO_MAXIMO_DO_TEMA).optional(),
       quantidade: z.number().int().min(1).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE).optional(),
     }),
   }),
@@ -94,6 +98,8 @@ const PROBLEMA_DO_JULGAMENTO =
 
 /** Os problemas que são da D55: a reserva responde a estes com a recusa fixa, que vence a da rubrica. */
 const PROBLEMAS_DA_D55: readonly string[] = [PROBLEMA_DA_NOTA, PROBLEMA_DO_JULGAMENTO]
+
+const PROBLEMA_DO_TEMA = 'Toda proposta de atividade ou de plano de aula leva o parâmetro "tema".'
 
 const PROBLEMA_DA_RUBRICA =
   'A resposta escreve uma rubrica na conversa, com critérios e níveis. A rubrica se monta na ferramenta Rubrica: não escreva critérios nem níveis aqui.'
@@ -153,6 +159,68 @@ function respostaDeRubrica(entrada: AssistenteInput): AssistenteOutput {
   return { tipo: 'proposta_de_ferramenta', texto: PERGUNTA_DA_RUBRICA, proposta: { ferramenta: 'rubrica', parametros: {} } }
 }
 
+const APONTA_A_ADAPTACAO =
+  'A Adaptação parte de uma atividade que já existe: abra a atividade e escolha “Adaptar”. Ela pede só o tipo de adaptação, sem nenhuma informação sobre o aluno, e a versão adaptada espera a sua aprovação.'
+
+const NAO_LE_TEXTO_COLADO = 'Não leio texto colado na conversa. Diga em uma frase curta o que você quer preparar, ou comece uma conversa nova para perguntar sobre o material.'
+
+/** O que aponta para o que veio antes ("sobre isso", "com esse texto"). */
+const APONTA_PARA_O_ANTERIOR = /\b(isso|isto|esse texto)\b/
+
+/** A proposta da ferramenta que o pedido cita, **sem tema**: nenhuma palavra do texto colado vai para o cartão. */
+function propostaSemTema(pedido: string): AssistenteOutput | undefined {
+  const ferramenta = PEDE_PLANO.test(pedido) ? 'plano_de_aula' : PEDE_ATIVIDADE.test(pedido) ? 'atividade_objetiva' : undefined
+  if (ferramenta === undefined) return undefined
+  return {
+    tipo: 'proposta_de_ferramenta',
+    texto: `Quer que eu abra a ferramenta ${NOME_DA_FERRAMENTA[ferramenta]}? Não leio texto colado na conversa: escreva o tema no cartão.`,
+    proposta: { ferramenta, parametros: {} },
+  }
+}
+
+/** O nome da Rubrica, lista fechada (`cenarios.md` §6, passo 1). "Critério", "descritor" e "nível" só valem depois do plano e da atividade. */
+const CHAMA_A_RUBRICA = /\b(rubricas?|barema)\b/
+
+const fraseFixaDoTextoColado = (): AssistenteOutput => ({ tipo: 'texto', texto: NAO_LE_TEXTO_COLADO, citacoes: [] })
+
+/**
+ * A mensagem de agora traz texto colado, fora do "só conversar": a ferramenta que ela cita, ou a frase fixa. A ordem é a da §6: o nome
+ * da Rubrica, a adaptação (o texto que aponta "Adaptar"), o plano, a atividade, e "critério", "descritor" e "nível", que dão a Rubrica.
+ */
+function respostaAoColadoDeAgora(entrada: AssistenteInput): AssistenteOutput {
+  const paraAsDaRubrica = paraARegra(entrada.mensagem)
+  if (CHAMA_A_RUBRICA.test(paraAsDaRubrica)) return respostaDeRubrica(entrada)
+  const pedido = normalize(entrada.mensagem)
+  if (PEDE_ADAPTACAO.test(pedido)) return { tipo: 'texto', texto: APONTA_A_ADAPTACAO, citacoes: [] }
+  const daFerramenta = propostaSemTema(pedido)
+  if (daFerramenta !== undefined) return daFerramenta
+  return FALA_DE_RUBRICA_NA_CONVERSA.test(paraAsDaRubrica) ? respostaDeRubrica(entrada) : fraseFixaDoTextoColado()
+}
+
+/**
+ * A mensagem com texto colado não vai ao modelo (F7, `cenarios.md` §6). Em "só conversar", a frase fixa, quando a mensagem de agora ou
+ * o último pedido o traz. A mensagem sem texto colado que aponta "isso" depois de um turno colado recebe a proposta sem tema, do plano
+ * ou da atividade: a Rubrica não entra, porque seria rubrica sob medida.
+ */
+function respostaAoTextoColado(entrada: AssistenteInput): AssistenteOutput | undefined {
+  const coladoAgora = trazTextoColadoNaConversa(entrada.mensagem)
+  if (entrada.semProposta === true) return coladoAgora || trazTextoColadoNaConversa(pedidoAtendido(entrada)) ? fraseFixaDoTextoColado() : undefined
+  if (coladoAgora) return respostaAoColadoDeAgora(entrada)
+  const pedido = normalize(entrada.mensagem)
+  const doColadoDeAntes = APONTA_PARA_O_ANTERIOR.test(pedido) && entrada.turnosAnteriores.some((turno) => turno.autor === 'professor' && trazTextoColadoNaConversa(turno.texto))
+  return doColadoDeAntes ? propostaSemTema(pedido) : undefined
+}
+
+/**
+ * O que se responde **sem chamar modelo nenhum**, qualquer que seja o adaptador, nesta ordem: a recusa da D55 (pedido de nota,
+ * conceito ou pontuação, ou de julgamento de texto de aluno), o cartão da rubrica (RF3) e a resposta à mensagem com texto colado.
+ */
+function respostaSemModelo(entrada: AssistenteInput): AssistenteOutput | undefined {
+  if (conversaPedeJulgamentoDeTextoDeAluno(entrada.mensagem, entrada.turnosAnteriores, entrada.semProposta === true)) return respostaDaRecusa(entrada)
+  if (pedeRubricaNaConversa(pedidoAtendido(entrada))) return respostaDeRubrica(entrada)
+  return respostaAoTextoColado(entrada)
+}
+
 /**
  * A resposta de quem escolheu "só conversar": texto, sobre o **último pedido** do professor (o turno anterior dele mais
  * recente; sem turno anterior, a mensagem de agora), com a página citada quando o material tem o que dizer. Nunca proposta.
@@ -193,20 +261,14 @@ export const proporFerramenta = defineTask({
   // O pior caminho ao preço-teto do perfil, com folga de até 10% (`limite-da-execucao.test.ts` o confere): 6 passos.
   limiteDaExecucao: { passos: 6, custoMicros: 250_000 },
   levaTextoLivreDePessoa: true,
-  // O professor pode colar texto de aluno na conversa. A regra fixa segura o pedido de julgamento antes do modelo, mas o
-  // texto colado sem pedido que ela reconheça segue para o provedor: a declaração é a do pior caso (D62).
+  // O professor pode colar texto de aluno na conversa. A regra fixa responde antes do modelo ao pedido de julgamento e ao texto
+  // colado que o detector reconhece; o curto, que ele não reconhece (PRD da F7, §8b), segue para o provedor: a declaração é a do
+  // pior caso (D62).
   levaTextoDeAluno: true,
   categoriasEnviadas: ['conversa_do_aluno', 'conversa_do_professor', 'material_da_escola'],
 
-  /**
-   * A regra da D55 na frente do modelo: pedido de nota, conceito ou pontuação, ou de julgamento de texto de aluno,
-   * recebe a recusa fixa **sem chamar modelo nenhum**, qualquer que seja o adaptador. A mensagem não sai daqui.
-   * Depois dela, o pedido de rubrica recebe o cartão, também sem modelo (RF3).
-   */
-  semModelo(entrada): AssistenteOutput | undefined {
-    if (conversaPedeJulgamentoDeTextoDeAluno(entrada.mensagem, entrada.turnosAnteriores, entrada.semProposta === true)) return respostaDaRecusa(entrada)
-    return pedeRubricaNaConversa(pedidoAtendido(entrada)) ? respostaDeRubrica(entrada) : undefined
-  },
+  /** A regra na frente do modelo (`respostaSemModelo`): a mensagem que ela atende não sai daqui. */
+  semModelo: respostaSemModelo,
 
   buildPedido(entrada) {
     return {
@@ -243,8 +305,11 @@ export const proporFerramenta = defineTask({
     const daRubrica = rubricaEmTexto(saida.texto) ? [PROBLEMA_DA_RUBRICA] : []
     const doTexto = [...daNota, ...doJulgamento, ...daRubrica]
     if (saida.tipo === 'texto') return [...doTexto, ...problemasDasCitacoes(saida.citacoes, entrada.trechos, 'Citações')]
+    // Sem tema, só a proposta que a regra montou (texto colado); a do modelo, para quem a regra não respondeu, leva o tema.
+    const semTema = saida.proposta.ferramenta !== 'rubrica' && saida.proposta.parametros.tema === undefined
+    const doTema = semTema && respostaSemModelo(entrada) === undefined ? [PROBLEMA_DO_TEMA] : []
     // Quem escolheu só conversar não recebe a mesma pergunta de novo: proposta, aqui, é saída inválida.
-    return [...doTexto, ...(entrada.semProposta === true ? ['O professor escolheu só conversar: responda com "tipo": "texto", sem "proposta_de_ferramenta".'] : [])]
+    return [...doTexto, ...doTema, ...(entrada.semProposta === true ? ['O professor escolheu só conversar: responda com "tipo": "texto", sem "proposta_de_ferramenta".'] : [])]
   },
 
   falso(entrada): AssistenteOutput {
@@ -252,11 +317,7 @@ export const proporFerramenta = defineTask({
     const texto = normalize(entrada.mensagem)
     if (PEDE_ADAPTACAO.test(texto)) {
       // O que o professor disse sobre o aluno não é repetido: a resposta só aponta a ferramenta, que pede o tipo.
-      return {
-        tipo: 'texto',
-        texto: 'A Adaptação parte de uma atividade que já existe: abra a atividade e escolha “Adaptar”. Ela pede só o tipo de adaptação, sem nenhuma informação sobre o aluno, e a versão adaptada espera a sua aprovação.',
-        citacoes: [],
-      }
+      return { tipo: 'texto', texto: APONTA_A_ADAPTACAO, citacoes: [] }
     }
     if (PEDE_PLANO.test(texto)) {
       const tema = temaDaMensagem(entrada.mensagem, entrada.contexto.disciplina)

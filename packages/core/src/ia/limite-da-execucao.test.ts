@@ -163,7 +163,11 @@ describe('o pior caminho montado no gateway conclui sem corte, por tarefa (agent
     })
     const ia = withEscolaContextOfRequest(gateway)
     const entrada = piorEntradaDaTarefa(tarefa)
-    const erro = await ia.generate({ tarefa, entrada, escolaId: ESCOLA_A, alunoId: ALUNO_1, execucaoId: '1d2e3f4a-5b6c-4d7e-8f90-a1b2c3d4e5f6' }).catch((falha: unknown) => falha)
+    // A mensagem de 600 do pior caso do Assistente é texto colado, que a regra responde sem modelo (F7, 9.0). O limite segue medido pelo que o esquema aceita, que é o teto do que
+    // poderia sair; nas outras tarefas, a regra não responde o pior caso.
+    const { semModelo, ...semARegra } = tarefa
+    expect(semModelo?.(entrada) !== undefined).toBe(nome === 'propor_ferramenta')
+    const erro = await ia.generate({ tarefa: semARegra, entrada, escolaId: ESCOLA_A, alunoId: ALUNO_1, execucaoId: '1d2e3f4a-5b6c-4d7e-8f90-a1b2c3d4e5f6' }).catch((falha: unknown) => falha)
     expect(erro).toBeInstanceOf(LLMError)
     // O fim é o da saída inválida da última chamada, e não o do limite: o pior caminho legítimo cabe.
     expect((erro as LLMError).codigoDeIa).toBe('IA_SAIDA_INVALIDA')

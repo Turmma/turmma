@@ -6625,3 +6625,25 @@ Recomendações dos revisores da 15.0 (`tasks/prd-chat-e-ferramentas-professor/1
       seletor só aparece ao abrir a lateral. Muda o desenho do `docs/interface.md` 11.1; o RF2 pede a lateral recolhida. Levar à validação. (dono: Arquiteto e Joaquim)
 - [ ] (`test-engineer`, 1ª, 24/12/2026) **Comentário desatualizado em `e2e/professor-introducao.spec.ts:56`** ("no computador a lateral já está aberta" não vale em Turmas): para a próxima tarefa que
       tocar o arquivo. (dono: Implementador)
+
+## Da chat-e-ferramentas-professor, tarefa 9.0
+
+- [ ] (chat-e-ferramentas-professor, 9.0, 24/12/2026) **Recusa sem o cartão no pedido de critérios de um e-mail da turma:** "vou pedir um e-mail formal em inglês
+      pra turma semana que vem. me ajuda a definir o que vou cobrar e quanto vale cada coisa?" recebe a recusa da D55 sem o cartão Rubrica, como antes da
+      9.0 (`techspec.md` §7b mantém as recusas). Entra no mesmo trabalho das recusas erradas acima (dono: Arquiteto)
+- [ ] (chat-e-ferramentas-professor, 9.0, 24/12/2026) **Separadores que o detector de texto colado não tem:** `\r`, U+2028, `„`, `‹`, `»`, `―`, `：`, `•`, `;`, parênteses, aspas de fechamento e marcador de lista. A lista é a do `cenarios.md` §6 e mudá-la muda comportamento; vai com o lote retido 3 (privacy-guardian e conformidade-reviewer, 1ª; dono: Arquiteto)
+- [ ] (chat-e-ferramentas-professor, 9.0, 24/12/2026) **O título da conversa pode trazer trecho de texto de aluno** (as primeiras palavras da mensagem): acrescentar em `docs/lgpd.md` (linhas 70 e 290) ou usar título neutro (privacy-guardian, 1ª; dono: Arquiteto)
+- [ ] (chat-e-ferramentas-professor, 9.0, 24/12/2026) **`PEDE_NOTA_NA_CONVERSA` recusa "de notas" depois de pontuação** ("atividade sobre dinheiro: de notas e moedas"). Junto das recusas erradas acima (revisor-geral, 1ª; dono: Arquiteto)
+- [ ] (chat-e-ferramentas-professor, 9.0, 24/12/2026) **"Sobre isso" não pega "disso", "disto", "nisso", "desse texto", "deste texto"**: a lista é a do `cenarios.md` §6 (revisor-geral, 1ª; dono: Arquiteto)
+- [ ] (chat-e-ferramentas-professor, 9.0, 24/12/2026) **Depois de turno colado, "adapta essa atividade com isso" oferece a Atividade, e não "Adaptar"**: a §6 só fala em plano e atividade (llm-integrator, 1ª; dono: Arquiteto)
+- [ ] (chat-e-ferramentas-professor, 9.0, 24/12/2026) **"Adaptação" como conteúdo (seres vivos) recebe o texto que aponta "Adaptar"**: muda a ordem da §6; medir nas amostras (pedagogia-reviewer, 1ª; dono: Arquiteto)
+- [ ] (chat-e-ferramentas-professor, 9.0, 24/12/2026) **A frase fixa do texto colado não diz como reescrever o pedido** nem condiciona a promessa da conversa nova: o texto está no `cenarios.md` §3 (pedagogia-reviewer, 1ª; dono: Arquiteto)
+- [ ] (chat-e-ferramentas-professor, 9.0, 24/12/2026) **O cartão aberto pelo texto colado não mantém o número de questões pedido** (pedagogia-reviewer, 1ª; dono: Arquiteto)
+- [ ] (chat-e-ferramentas-professor, 9.0, 24/12/2026) **Escola sem material: o pedido de opinião lê "Peça à coordenação o material desta série" em vez da recusa** (anterior à 9.0; pedagogia-reviewer, 1ª; dono: Arquiteto)
+- [ ] (chat-e-ferramentas-professor, 9.0, 24/12/2026) **Frases novas por classe que hoje vão ao modelo, caem na frase fixa ou perdem o tema** (tabela do test-engineer, 1ª, em `tasks/prd-chat-e-ferramentas-professor/achados/9_task.md`; dono: Arquiteto)
+- [ ] (chat-e-ferramentas-professor, 9.0, 24/12/2026) **O comentário de `descricaoDeSoConversar` (`Conversa.tsx`) não vale para a proposta sem `tema` que nasce de "sobre isso"**: o "Só conversar" dela vai ao modelo. Ajustar na 17.0, que mexe no arquivo (revisor-geral, conformidade-reviewer e llm-integrator, 2ª; dono: Implementador)
+- [ ] (chat-e-ferramentas-professor, 9.0, 24/12/2026) **No "Só conversar" da proposta que nasce de "sobre isso", o modelo recebe "sobre isso" sem saber o que é "isso" e pode inventar o assunto.** Junto do item "Sobre isso" acima (revisor-geral e llm-integrator, 2ª; dono: Arquiteto)
+- [ ] (chat-e-ferramentas-professor, 9.0, 24/12/2026) **`docs/interface.md` não diz que o pedido longo de rubrica com verbo recebe, no "Só conversar", o texto que aponta a ferramenta Rubrica** (revisor-geral, 2ª; dono: Arquiteto)
+- [ ] (chat-e-ferramentas-professor, 9.0, 24/12/2026) **No caso de 404 de `texto-colado.int.test.ts`, separar a conversa alheia da turma alheia em dois envios e conferir o código `NAO_ENCONTRADO`**; cada conferência já tem prova em `assistente.int.test.ts` (test-engineer e tenancy-guardian, 2ª; dono: Implementador)
+- [ ] (chat-e-ferramentas-professor, 9.0, 24/12/2026) **O e2e `professor-conversa-texto-colado.spec.ts` conferir também a descrição de "Só conversar"**; hoje a prova é a unidade em `Conversa.test.tsx` (test-engineer, 2ª; dono: Implementador)
+- [ ] (chat-e-ferramentas-professor, 9.0, 24/12/2026) **`PEDE_ATIVIDADE` conta "lista" mesmo quando não é substantivo** (`d55_amostras-001` e `-010` recebem a oferta da Atividade; as amostras em si vão à medida da 11.0) (pedagogia-reviewer, 2ª; dono: Arquiteto)

@@ -435,6 +435,7 @@ export {
   RECUSA_COM_O_CARTAO,
   RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO,
   RECUSA_QUE_APONTA_O_CARTAO,
+  trazTextoColadoNaConversa,
   turnosQuePodemIrAoModelo,
 } from './conformidade/d55.js'
 export { assistenteInputSchema, propostaDoAssistenteSchema, assistenteOutputSchema, proporFerramenta } from './ia/tasks/propor-ferramenta.js'

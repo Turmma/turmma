@@ -12,6 +12,7 @@ import {
   normalizeTextoDoPedido,
   cortarEmCaracteres,
   TAMANHO_MAXIMO_DO_PEDIDO,
+  TAMANHO_MAXIMO_DO_TEMA,
   mensagensDaConversaResponseSchema,
   mensagemAceitaResponseSchema,
   tituloDaConversa,
@@ -446,15 +447,29 @@ describe('os parâmetros da geração com discursivas (assistente-e-papel-na-dis
     for (const campo of [{ escolaId: UM_ID }, { anoLetivoId: UM_ID }, { turmaId: 'não é uuid' }]) expect(lidos({ discursivas: 1, ...campo }).success, Object.keys(campo)[0]).toBe(false)
   })
 
-  it('a proposta de rubrica leva só a turma e a disciplina; a geradora leva o tema e pode levar discursivas', () => {
+  it('a proposta de rubrica leva só a turma e a disciplina; a geradora pode levar o tema e discursivas', () => {
     const contexto = { turmaId: UM_ID, disciplinaId: OUTRO_ID }
     const aceita = (ferramenta: string, parametros: object) => propostaDeFerramentaSchema.safeParse({ ferramenta, parametros }).success
     expect(aceita('rubrica', contexto)).toBe(true)
     for (const campo of [{ enunciado: 'Explique a ideia central.' }, { tema: 'A água' }, { escolaId: UM_ID }, { anoLetivoId: UM_ID }]) expect(aceita('rubrica', { ...contexto, ...campo }), Object.keys(campo)[0]).toBe(false)
     expect(aceita('atividade_objetiva', { ...base, discursivas: 2 })).toBe(true)
-    expect(aceita('atividade_objetiva', contexto)).toBe(false)
     expect(aceita('adaptacao', base)).toBe(false)
     expect(NOME_DA_FERRAMENTA.rubrica).toBe('Rubrica')
+  })
+
+  it('a proposta da geradora sem `tema` (texto colado) é lida; o pedido de geração segue exigindo o tema', () => {
+    const contexto = { turmaId: UM_ID, disciplinaId: OUTRO_ID }
+    for (const ferramenta of FERRAMENTAS_GERADORAS) expect(propostaDeFerramentaSchema.safeParse({ ferramenta, parametros: contexto }).success, ferramenta).toBe(true)
+    expect(gerarComFerramentaRequestSchema.safeParse({ ...contexto, chaveEnvio: CHAVE }).success).toBe(false)
+    expect(parametrosDeFerramentaSchema.safeParse(contexto).success).toBe(false)
+    // O que vale com o tema vale sem ele: o peso das discursivas, e nenhuma chave a mais.
+    const semTema = (parametros: object) => propostaDeFerramentaSchema.safeParse({ ferramenta: 'atividade_objetiva', parametros: { ...contexto, ...parametros } }).success
+    expect([semTema({ quantidade: 6, discursivas: 3 }), semTema({ enunciado: 'Explique.' }), semTema({ tema: '' })]).toEqual([false, false, false])
+    // Os limites de cada campo, que o pedido de geração e a proposta leem do mesmo objeto.
+    const pedido = (campos: object) => parametrosDeFerramentaSchema.safeParse({ ...contexto, tema: 'Mol', ...campos })
+    expect([pedido({ turmaId: 'não é uuid' }).success, pedido({ disciplinaId: 'não é uuid' }).success, pedido({ quantidade: 0 }).success]).toEqual([false, false, false])
+    expect([pedido({ tema: 'a'.repeat(TAMANHO_MAXIMO_DO_TEMA) }).success, pedido({ tema: 'a'.repeat(TAMANHO_MAXIMO_DO_TEMA + 1) }).success]).toEqual([true, false])
+    expect(pedido({ quantidade: 21 }).error?.issues.map(({ code }) => code)).toContain('too_big')
   })
 })
 

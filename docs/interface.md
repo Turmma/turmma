@@ -198,7 +198,21 @@ sai da vista quando a geração termina, e a linha não puxa a rolagem. Para o l
 Criados: <título>"). **A Adaptação fica de fora:** tem rota própria, não manda o id da conversa e não ganha linha nela.
 
 Com "só conversar", o chat responde normalmente, sem artefato salvo, e continua citando o
-material.
+material. A exceção é o texto colado (abaixo): a resposta é a frase fixa.
+
+**A caixa tem o limite de 600 caracteres** (F7). Ela não corta o que se cola: a partir de 500 mostra "N de 600 caracteres",
+que o leitor de tela ouve só em 500, 550 e 600, e acima de 600 diz a frase do limite em `role="alert"`, sem enviar nem limpar.
+
+**Texto colado na conversa não é lido** (F7; D55). A mensagem de 160 caracteres ou mais, ou com 10 palavras seguidas
+separadas do resto por aspas, dois-pontos, travessão ou outra linha, não vai ao modelo nem à busca, e a resposta é do
+Assistente, não um erro. O detector não pega tudo: um texto de menos de 160 caracteres escrito corrido, numa linha só e sem
+aspas, dois-pontos ou travessão, segue ao modelo como qualquer pedido. Se a mensagem cita uma ferramenta, a pergunta é "Quer
+que eu abra a ferramenta <nome>? Não leio texto colado na conversa: escreva o tema no cartão.", e o cartão abre com o tema em
+branco, sem nada do que foi colado (o da Rubrica segue com a pergunta dela). Nessa pergunta, "Só conversar" diz "Sigo aqui,
+sem abrir; o texto colado continua sem ser lido.". O pedido de adaptação não tem pergunta: recebe o texto que aponta
+"Adaptar", na atividade. Sem ferramenta citada: "Não leio texto colado na conversa. Diga em uma frase curta o que você quer
+preparar, ou comece uma conversa nova para perguntar sobre o material." É também a resposta a "Só conversar" quando o último
+pedido, ou a mensagem de agora, traz texto colado. Com pedido de juízo sobre o texto, a recusa de sempre.
 
 **Renomear e apagar a conversa** (F7, chat-e-ferramentas-professor). Ficam no cabeçalho dela, em qualquer ano, também com a
 função suspensa; abaixo de 768 px, num menu **"Mais ações"**. A conversa que ainda não nasceu (`/professor/conversa`) não os

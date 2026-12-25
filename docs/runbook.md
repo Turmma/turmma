@@ -1873,7 +1873,9 @@ para o código anterior, com a migration `0070` já aplicada. A `0070` só expan
 **Ordem, fora do horário letivo** (regra 80, item 9), depois das migrations:
 
 1. Suba o `worker-ia` novo: `docker compose up -d --no-deps worker-ia-1 worker-ia-2`.
-2. Só com os dois saudáveis (`docker compose ps worker-ia-1 worker-ia-2`), suba a API e a web.
+2. Só com os dois saudáveis (`docker compose ps worker-ia-1 worker-ia-2`), suba a API e a web, **sem intervalo** depois do passo 1.
+
+Entre os dois passos o `worker-ia` novo já pode gravar a proposta sem `tema` (a da mensagem com texto colado). A API anterior valida cada mensagem na leitura e falha na conversa inteira daquela professora, até a API nova subir.
 
 Se a subida juntou tudo de uma vez e um cartão falhou na janela, basta a professora gerar de novo. A API nova já não tem `GET /v1/assistente/conversa`: a aba aberta com a web anterior à F7 recebe 404 na conversa até recarregar.
 
@@ -1883,7 +1885,7 @@ Se a subida juntou tudo de uma vez e um cartão falhou na janela, basta a profes
 
 **Deploy e volta fora do horário letivo** (regra 80, item 9). **Vale com dado real:** perdem-se as conversas que a professora já tinha apagado, que o código anterior mostraria de novo, e também os **títulos** e a **separação** entre as conversas que o bloco junta. O roll-forward não traz nada disso de volta.
 
-**O que o código anterior faz com o que a F7 deixou.** Ele conta com **uma** conversa por pessoa: com duas, a leitura mistura as mensagens das duas numa lista só, a gravação escolhe uma qualquer, e a conversa apagada volta à tela. O bloco apaga de vez as apagadas, junta o que sobrou numa conversa por pessoa e recria o índice único.
+**O que o código anterior faz com o que a F7 deixou.** Ele conta com **uma** conversa por pessoa: com duas, a leitura mistura as mensagens das duas numa lista só, a gravação escolhe uma qualquer, e a conversa apagada volta à tela. E recusa a linha do artefato e a proposta de ferramenta sem `tema`, a que o Assistente faz ao texto colado: uma delas derruba a leitura da conversa inteira. O bloco apaga de vez as apagadas, troca essas duas linhas por texto, junta o que sobrou numa conversa por pessoa e recria o índice único.
 
 **Antes de voltar:**
 
@@ -1912,6 +1914,9 @@ begin
   -- O que um cartão criou dentro da conversa vira o texto fixo abaixo: o código anterior recusa `artefato_gerado`. O artefato fica em Criados.
   update mensagem_agente set conteudo = jsonb_build_object('tipo', 'texto', 'texto', 'Aqui foi criado um material, que está em Criados.', 'citacoes', '[]'::jsonb)
    where conteudo ->> 'tipo' = 'artefato_gerado';
+  -- A proposta sem `tema` (texto colado) vira o texto dela: o código anterior exige o `tema`. A da rubrica nunca o leva, e fica.
+  update mensagem_agente set conteudo = jsonb_build_object('tipo', 'texto', 'texto', conteudo ->> 'texto', 'citacoes', '[]'::jsonb)
+   where conteudo ->> 'tipo' = 'proposta_de_ferramenta' and conteudo -> 'proposta' ->> 'ferramenta' <> 'rubrica' and conteudo -> 'proposta' -> 'parametros' ->> 'tema' is null;
   -- O pedido do cartão guardava a conversa em que nasceu, chave que o código anterior recusa. Os parâmetros ficam.
   update execucao_agente set entrada = entrada - 'conversaId' where entrada ? 'conversaId';
   -- Uma conversa por escola, ano, pessoa e agente: as mensagens vão para a mais recente.
@@ -1938,6 +1943,8 @@ select count(*) from (
   select 1 from thread_agente group by escola_id, ano_letivo_id, usuario_id, agente having count(*) > 1
   union all
   select 1 from mensagem_agente where conteudo ->> 'tipo' = 'artefato_gerado'
+  union all
+  select 1 from mensagem_agente where conteudo ->> 'tipo' = 'proposta_de_ferramenta' and conteudo -> 'proposta' ->> 'ferramenta' <> 'rubrica' and conteudo -> 'proposta' -> 'parametros' ->> 'tema' is null
   union all
   select 1 from execucao_agente where entrada ? 'conversaId'
 ) restantes;

@@ -125,5 +125,6 @@ export function cartaoDaProposta(proposta: PropostaDeFerramenta): { readonly fer
   const turma = valorDoContexto(proposta.parametros.turmaId, proposta.parametros.disciplinaId)
   if (proposta.ferramenta === 'rubrica') return { ferramenta: 'rubrica', iniciais: { turma } }
   const { ferramenta, parametros } = proposta
-  return { ferramenta, iniciais: { turma, tema: parametros.tema, ...(parametros.quantidade === undefined ? {} : { quantidade: parametros.quantidade }) } }
+  // Sem tema (a mensagem trazia texto colado), o cartão abre com o campo em branco, e o professor o escreve.
+  return { ferramenta, iniciais: { turma, ...(parametros.tema === undefined ? {} : { tema: parametros.tema }), ...(parametros.quantidade === undefined ? {} : { quantidade: parametros.quantidade }) } }
 }

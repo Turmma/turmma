@@ -23,7 +23,10 @@ const conteudoDeAntesSchema = z.discriminatedUnion('tipo', [
   z.strictObject({
     tipo: z.literal('proposta_de_ferramenta'),
     texto: z.string().min(1).max(1000),
-    proposta: z.strictObject({ ferramenta: z.enum(['atividade_objetiva', 'plano_de_aula']), parametros: parametrosDeFerramentaSchema }),
+    proposta: z.discriminatedUnion('ferramenta', [
+      z.strictObject({ ferramenta: z.enum(['atividade_objetiva', 'plano_de_aula']), parametros: parametrosDeFerramentaSchema }),
+      z.strictObject({ ferramenta: z.literal('rubrica'), parametros: z.strictObject({ turmaId: z.uuid(), disciplinaId: z.uuid() }) }),
+    ]),
   }),
 ])
 
@@ -37,6 +40,10 @@ const MENSAGENS_DE_ANTES = `select m.thread_id, m.autor, m.conteudo from mensage
 const NASCER_DE_ANTES = `insert into thread_agente (escola_id, ano_letivo_id, usuario_id, agente) values ($1, $2, $3, 'assistente_de_ensino') on conflict do nothing returning id, titulo`
 
 const INDICE = 'thread_agente_uma_por_pessoa'
+
+/** Texto colado que cita o plano de aula: o Assistente propõe a ferramenta **sem `tema`** (9.0), que o código de antes não lê. */
+const PLANO_COLADO = 'Plano de aula:\na importância da água limpa para a saúde das pessoas que vivem na cidade grande'
+const PROPOSTA_DO_PLANO_SEM_TEMA = 'Quer que eu abra a ferramenta Plano de aula? Não leio texto colado na conversa: escreva o tema no cartão.'
 
 describe('voltar o código depois da F7', () => {
   const bancada = new SessaoFixtures()
@@ -107,7 +114,7 @@ describe('voltar o código depois da F7', () => {
   }
 
   /**
-   * Três conversas da professora no ano (uma apagada, e a **primeira** continuada por último, que é a mais recente), uma dela com outro agente, mais antiga, uma da colega com uma vazia mais antiga, e uma da professora no ano anterior.
+   * Três conversas da professora no ano (uma apagada, e a **primeira** continuada por último, que é a mais recente), uma dela com outro agente, mais antiga, uma da colega (com o cartão da rubrica e a proposta sem `tema`) com uma vazia mais antiga, e uma da professora no ano anterior.
    */
   async function montar() {
     const c = await montarEscolaComAssistente(api, bancada)
@@ -122,6 +129,8 @@ describe('voltar o código depois da F7', () => {
     const comConversa = await cartao(c, { conversaId: primeira })
     const semConversa = await cartao(c)
     const daColega = await pedir(c, c.colega, 'o que é mol?', { turmaId: c.outraTurma })
+    await pedir(c, c.colega, 'monta uma rubrica de redação', { turmaId: c.outraTurma, conversaId: daColega })
+    await pedir(c, c.colega, PLANO_COLADO, { turmaId: c.outraTurma, conversaId: daColega })
     const vazia = await conversaAntiga(c, c.colega.usuarioId, c.anoLetivoId)
     const deOutroAgente = await conversaAntiga(c, c.professora.usuarioId, c.anoLetivoId, { turmaId: c.turma, texto: 'a pergunta a outro agente' }, 'analista_de_desempenho_escolar')
     const anterior = await montarAnoAnterior(bancada, c)
@@ -143,6 +152,8 @@ describe('voltar o código depois da F7', () => {
     const lista = async () => (await sql<{ escola_id: string; conversas: string; apagadas: string; artefatos_na_conversa: string }>(blocoDoRunbook('volta-da-f7: lista'))).filter((linha) => linha.escola_id === c.escolaId)
     expect(await lista()).toEqual([{ escola_id: c.escolaId, conversas: '7', apagadas: '1', artefatos_na_conversa: '2' }])
     expect(await restantes()).toBeGreaterThan(0)
+    const ultimaDaColega = async () => (await sql<{ conteudo: unknown }>(`select conteudo from mensagem_agente where thread_id = $1 order by id desc limit 1`, [daColega]))[0]?.conteudo
+    expect(await ultimaDaColega()).toStrictEqual({ tipo: 'proposta_de_ferramenta', texto: PROPOSTA_DO_PLANO_SEM_TEMA, proposta: { ferramenta: 'plano_de_aula', parametros: { turmaId: c.outraTurma, disciplinaId: c.quimica } } })
 
     await sql(blocoDoRunbook('volta-da-f7: bloco'))
 
@@ -163,7 +174,12 @@ describe('voltar o código depois da F7', () => {
     expect(await sql(`select conteudo ->> 'texto' as texto from mensagem_agente where thread_id = $1`, [deOutroAgente])).toEqual([{ texto: 'a pergunta a outro agente' }])
     // A da colega e a do ano anterior seguem delas, e a vazia saiu.
     expect(await threadsDeAntes(doAno(c, c.colega.usuarioId))).toEqual([daColega])
-    expect(await textosDela(doAno(c, c.colega.usuarioId))).toEqual(['o que é mol?'])
+    expect(await textosDela(doAno(c, c.colega.usuarioId))).toEqual(['o que é mol?', 'monta uma rubrica de redação', PLANO_COLADO])
+    // A proposta sem `tema` vira o texto dela; a da rubrica, que nunca o leva, e a que tem `tema` ficam propostas.
+    const daColegaDepois = await mensagensDeAntes(doAno(c, c.colega.usuarioId))
+    expect(daColegaDepois.at(-1)).toStrictEqual({ thread: daColega, autor: 'agente', tipo: 'texto', texto: PROPOSTA_DO_PLANO_SEM_TEMA, citacoes: [] })
+    expect(daColegaDepois[3]).toMatchObject({ tipo: 'proposta_de_ferramenta', proposta: { ferramenta: 'rubrica', parametros: { turmaId: c.outraTurma, disciplinaId: c.quimica } } })
+    expect(dela[3]).toMatchObject({ tipo: 'proposta_de_ferramenta', proposta: { ferramenta: 'atividade_objetiva', parametros: { tema: expect.any(String) } } })
     expect(await threadsDeAntes(doAno(c, c.professora.usuarioId, anterior.anoLetivoId))).toEqual([de2025])
     expect(await textosDela(doAno(c, c.professora.usuarioId, anterior.anoLetivoId))).toEqual(['a pergunta de 2025'])
     // O código de antes grava sem `titulo`: quem já tem conversa continua nela, e quem não tem ganha a sua.
@@ -185,6 +201,11 @@ describe('voltar o código depois da F7', () => {
     await sql(`update mensagem_agente set conteudo = '{"tipo":"texto","texto":"x","citacoes":[]}' where conteudo ->> 'tipo' = 'artefato_gerado'`)
     expect(await restantes()).toBe(0)
     await sql(`update execucao_agente set entrada = entrada || jsonb_build_object('conversaId', $2::text) where id = $1`, [comConversa, primeira])
+    expect(await restantes()).toBe(1)
+    await sql(`update execucao_agente set entrada = entrada - 'conversaId' where id = $1`, [comConversa])
+    expect(await restantes()).toBe(0)
+    // E a proposta sem `tema` que sobrar sozinha.
+    await sql(`update mensagem_agente set conteudo = '{"tipo":"proposta_de_ferramenta","texto":"x","proposta":{"ferramenta":"atividade_objetiva","parametros":{}}}' where thread_id = $1 and autor = 'agente' and conteudo ->> 'texto' = 'x'`, [primeira])
     expect(await restantes()).toBe(1)
   })
 

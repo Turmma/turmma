@@ -67,19 +67,24 @@ export const NOME_DA_FERRAMENTA: Readonly<Record<FerramentaGeradora | 'adaptacao
  * O que a ferramenta precisa para gerar: a turma, a disciplina, o tema e, na atividade, quantas questões e quantas discursivas. É o mesmo
  * objeto no formulário, no cartão da conversa e na proposta do Assistente: um motor só (D18). Cada discursiva pesa `PESO_DA_DISCURSIVA_NA_GERACAO` no teto de itens; sem `quantidade`, conta o padrão.
  */
-export const parametrosDeFerramentaSchema = z
-  .strictObject({
-    turmaId: z.uuid(),
-    disciplinaId: z.uuid(),
-    tema: z.string().trim().min(1).max(TAMANHO_MAXIMO_DO_TEMA),
-    quantidade: z.number().int().min(1).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE).optional(),
-    discursivas: z.number().int().min(0).max(MAXIMO_DE_DISCURSIVAS_GERADAS).optional(),
-  })
-  .superRefine((parametros, contexto) => {
-    const peso = (parametros.quantidade ?? QUESTOES_PADRAO_POR_ATIVIDADE) + PESO_DA_DISCURSIVA_NA_GERACAO * (parametros.discursivas ?? 0)
-    if (peso > MAXIMO_DE_ITENS_NA_ATIVIDADE) contexto.addIssue({ code: 'custom', path: ['quantidade'], message: 'as discursivas e as objetivas passam do teto da geração' })
-  })
+const camposDaFerramenta = {
+  turmaId: z.uuid(),
+  disciplinaId: z.uuid(),
+  tema: z.string().trim().min(1).max(TAMANHO_MAXIMO_DO_TEMA),
+  quantidade: z.number().int().min(1).max(MAXIMO_DE_QUESTOES_POR_ATIVIDADE).optional(),
+  discursivas: z.number().int().min(0).max(MAXIMO_DE_DISCURSIVAS_GERADAS).optional(),
+}
+
+function conferirOPeso(parametros: { quantidade?: number | undefined; discursivas?: number | undefined }, contexto: z.RefinementCtx): void {
+  const peso = (parametros.quantidade ?? QUESTOES_PADRAO_POR_ATIVIDADE) + PESO_DA_DISCURSIVA_NA_GERACAO * (parametros.discursivas ?? 0)
+  if (peso > MAXIMO_DE_ITENS_NA_ATIVIDADE) contexto.addIssue({ code: 'custom', path: ['quantidade'], message: 'as discursivas e as objetivas passam do teto da geração' })
+}
+
+export const parametrosDeFerramentaSchema = z.strictObject(camposDaFerramenta).superRefine(conferirOPeso)
 export type ParametrosDeFerramenta = z.infer<typeof parametrosDeFerramentaSchema>
+
+/** Os da proposta: sem `tema` na que responde a uma mensagem com texto colado, que o professor escreve no cartão. O pedido de geração o exige. */
+const parametrosDaPropostaSchema = z.strictObject({ ...camposDaFerramenta, tema: camposDaFerramenta.tema.optional() }).superRefine(conferirOPeso)
 
 /**
  * A pergunta da D18: o Assistente entendeu que o pedido cabe numa ferramenta e **pergunta antes de gerar**. A tela mostra
@@ -87,7 +92,7 @@ export type ParametrosDeFerramenta = z.infer<typeof parametrosDeFerramentaSchema
  * com `parametros`, que o professor ajusta antes de mandar para `POST /v1/ferramentas/:ferramenta/gerar`. A proposta de `rubrica` leva só a turma e a disciplina, e o cartão dela manda para `POST /v1/ferramentas/rubrica/gerar`.
  */
 export const propostaDeFerramentaSchema = z.discriminatedUnion('ferramenta', [
-  z.strictObject({ ferramenta: z.enum(FERRAMENTAS_GERADORAS), parametros: parametrosDeFerramentaSchema }),
+  z.strictObject({ ferramenta: z.enum(FERRAMENTAS_GERADORAS), parametros: parametrosDaPropostaSchema }),
   // A rubrica só leva a turma e a disciplina: nada do que o professor escreveu na conversa vai para o cartão (RF3).
   z.strictObject({ ferramenta: z.literal('rubrica'), parametros: z.strictObject({ turmaId: z.uuid(), disciplinaId: z.uuid() }) }),
 ])

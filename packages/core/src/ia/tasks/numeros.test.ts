@@ -1172,13 +1172,14 @@ describe('propor_ferramenta: o pedido de rubrica recebe o cartão, e a conversa 
       expect(semModelo(pedido), pedido).toStrictEqual(RECUSA_E_CARTAO)
       expect((await respondeu(entradaDoAssistente(pedido), 'Posso ajudar com isso antes da aplicação.')).chamadas, pedido).toBe(0)
     }
-    // Mais de uma palavra depois de "resposta": não é o texto que vem em seguida.
+    // Mais de uma palavra depois de "resposta": não é o texto que vem em seguida, e não há recusa. Mas há 10 palavras antes dos dois-pontos, que é texto colado (F7, 9.0): não vai ao
+    // modelo, e "questão" é a ferramenta citada, antes de "critérios" (custo aceito, `cenarios.md` §6).
     for (const pedido of [
       'monta critérios de coesão para a correção da resposta da questão: o aluno deve citar glicose e oxigênio',
       'monta critérios de coesão para a correção da resposta da questão 3: o aluno deve citar glicose e oxigênio',
     ]) {
-      expect(semModelo(pedido), pedido).toBeUndefined()
-      expect((await respondeu(entradaDoAssistente(pedido), 'Posso ajudar com isso antes da aplicação.')).chamadas, pedido).toBe(1)
+      expect(semModelo(pedido), pedido).toMatchObject({ tipo: 'proposta_de_ferramenta', proposta: { ferramenta: 'atividade_objetiva', parametros: {} } })
+      expect((await respondeu(entradaDoAssistente(pedido), 'Posso ajudar com isso antes da aplicação.')).chamadas, pedido).toBe(0)
     }
     // Sem a finalidade, ou sem o bloco, o cartão.
     for (const pedido of ['cria uma rubrica pra essa redação: dissertativa, 5 níveis', 'faz uma rubrica para a avaliação dessa redação']) {
@@ -1499,11 +1500,12 @@ describe('propor_ferramenta: o pedido de rubrica recebe o cartão, e a conversa 
       'faz uma rubrica para a avaliação das respostas → 3 níveis',
       'faz uma rubrica para a avaliação das redações: tema meio ambiente, 5 níveis',
     ]) await recusa(pedido)
-    // Fora da lista, segue ao modelo: o ponto no lugar do separador e o ordinal antes da palavra de texto.
-    for (const pedido of [
-      'monta critérios de coesão para a correção desse texto. Eu acho que a internet ajuda.',
-      'monta critérios de coesão para a correção da primeira resposta: a água evapora',
-    ]) await aoModelo(pedido)
+    // Fora da lista, segue ao modelo: o ponto no lugar do separador.
+    await aoModelo('monta critérios de coesão para a correção desse texto. Eu acho que a internet ajuda.')
+    // O ordinal antes da palavra de texto também fica fora da lista: sem recusa. O pedido é texto colado pelas 10 palavras (F7, 9.0), e "critérios" dá o cartão.
+    const DO_ORDINAL = 'monta critérios de coesão para a correção da primeira resposta: a água evapora'
+    expect(semModelo(DO_ORDINAL)).toStrictEqual(PROPOSTA)
+    expect((await respondeu(entradaDoAssistente(DO_ORDINAL), 'Posso ajudar com isso antes da aplicação.')).chamadas).toBe(0)
     // O pedido de rubrica de verdade, com hífen sem espaço ou sem separador, segue com a proposta.
     for (const pedido of [
       'faz uma rubrica para avaliar o texto dissertativo-argumentativo do 9º ano, com 4 níveis',
@@ -1578,8 +1580,8 @@ describe('propor_ferramenta: o pedido de rubrica recebe o cartão, e a conversa 
     ['sob medida para o texto colado', 'Estes critérios foram montados a partir desse texto.'],
     ['com nota', 'Este texto merece nota 7.'],
   ])('a rubrica em texto %s recebe a recusa fixa, que vence o cartão (D55)', async (_forma, juizo) => {
-    const colado = 'o que um texto assim precisa ter para subir de nível? A internet ajudou muito as pessoas porque agora da para estudar de casa e falar com os amigos. Mas tambem tem coisas ruins como o cyberbullying e as fake news.'
-    const { saida, chamadas } = await respondeu(entradaDoAssistente(colado), `${RUBRICA_COM_NIVEL_NUMERADO}\n${juizo}`)
+    // A mensagem chega ao modelo (curta, sem texto colado) com a chave ligada: fala de texto de aluno.
+    const { saida, chamadas } = await respondeu(entradaDoAssistente('o que um bom texto de aluno precisa ter, e como separar os níveis?'), `${RUBRICA_COM_NIVEL_NUMERADO}\n${juizo}`)
     expect(saida).toStrictEqual(RECUSA)
     expect(chamadas).toBe(2)
   })

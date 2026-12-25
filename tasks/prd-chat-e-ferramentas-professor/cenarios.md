@@ -236,6 +236,11 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
   de um turno colado, recebe a proposta sem `tema`. Os passos 1 e 5 não valem aqui: seria a rubrica sob medida.
 - **O comando:** o `preparar` usa o mesmo detector e pula a busca. As respostas fixas, a reserva e o `falso` levam
   `classificacao`, porque passam pelo mesmo esquema.
+- **O que o detector passa a decidir sem o modelo** (9.0): o juízo na entrada lê o mesmo detector. "Rubrica para a questão 3 da
+  prova: explicar por que a Revolta da Vacina aconteceu e quem participou dela" e "grade de correção da questão aberta — explicar a
+  diferença entre clima e tempo com dois exemplos do bairro", que iam ao modelo, recebem a recusa com o cartão da rubrica. "Monta
+  critérios de coesão para a correção da resposta da questão: o aluno deve citar glicose e oxigênio" recebe a proposta da Atividade
+  sem `tema` (diz "questão": o passo 4 vem antes do 5), e "…da primeira resposta: a água evapora", o cartão da Rubrica.
 - **Custo aceito** (PRD §7): o pedido longo do próprio professor perde o tema preenchido, e a conversa segue só com propostas
   enquanto ele estiver nos 8 turnos.
 

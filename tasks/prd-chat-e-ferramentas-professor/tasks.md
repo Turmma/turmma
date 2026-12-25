@@ -109,15 +109,17 @@ Na ordem em que se fazem, e não na do número: a 10.0 a 14.0 saíram de outras,
   - [x] 7.6 A caixa: contador a partir de 500, a frase em `role="alert"`, sem enviar nem limpar
   - [x] 7.7 Testes: 600 e 601 nas duas pontas, o sigilo, os tetos, a caixa
 
-- [ ] **9.0 — Texto colado na conversa é respondido sem modelo**
-  - [ ] 9.1 O detector da §6: o que `trazTextoColado` pega hoje, mais o trecho de 10 palavras por aspas, separador (dos dois lados) e linha
-  - [ ] 9.2 A ordem do `semModelo`, o "sobre isso" e o "só conversar"
-  - [ ] 9.3 `tema` opcional no esquema; o `conferir` o exige na proposta do modelo; o cartão abre com o tema em branco
-  - [ ] 9.4 O `preparar` usa o mesmo detector e pula a busca; o turno colado não vai ao modelo
-  - [ ] 9.5 As formas novas do vocabulário de juízo ("dá nota" sem separador, "é do meu aluno, corrige")
-  - [ ] 9.6 Runbook: passo 3 da volta e a conferência; `volta-da-f7.int.test.ts`
-  - [ ] 9.7 `docs/interface.md` 1.1: as duas frases e, da 7.0, o limite de 600 na caixa; `docs/roteiro-da-demonstracao.md` §4 contra o e2e dele
-  - [ ] 9.8 Testes: a fronteira de 10 palavras, zero modelo e zero busca, a ordem das respostas, a tela, a volta
+- [x] **9.0 — Texto colado na conversa é respondido sem modelo**
+  - [x] 9.1 O detector da §6: o que `trazTextoColado` pega hoje, mais o trecho de 10 palavras por aspas, separador (dos dois lados) e linha
+  - [x] 9.2 A ordem do `semModelo`, o "sobre isso" e o "só conversar"
+  - [x] 9.3 `tema` opcional no esquema; o `conferir` o exige na proposta do modelo; o cartão abre com o tema em branco
+  - [x] 9.4 O `preparar` usa o mesmo detector e pula a busca; o turno colado não vai ao modelo
+  - [x] 9.5 As formas novas do vocabulário de juízo ("dá nota" sem separador, "é do meu aluno, corrige")
+  - [x] 9.6 Runbook: passo 3 da volta e a conferência; `volta-da-f7.int.test.ts`
+  - [x] 9.7 `docs/interface.md` 1.1: as duas frases e, da 7.0, o limite de 600 na caixa; `docs/roteiro-da-demonstracao.md` §4 contra o e2e dele
+  - [x] 9.8 Testes: a fronteira de 10 palavras, zero modelo e zero busca, a ordem das respostas, a tela, a volta
+  - [x] 9.9 A Rubrica no texto colado: os passos 1 e 5 da §6 (24/12/2026)
+  - [x] 9.10 As amostras da avaliação: as 28 novas no `avaliacao-1.json` e as 28 que saíram como teste da regra
 
 - [x] **15.0 — O cartão aberto em `/conversa` não se perde quando a conversa do pedido nasce**
   - [x] 15.1 O cartão que já mandou gerar segura o endereço: a linha com "Abrir a conversa do pedido"; fechado o cartão, a troca acontece

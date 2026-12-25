@@ -187,3 +187,20 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2026-12-24 04:09:27 | `frontend-reviewer` | 2ª | APROVADO | `15_task` | Frase coberta pela caixa a 360 px (`mesa15--4-recusa-e-texto-novo-acima-de-600--celular.png`, `apps/web/src/areas/professor/assistente/Conversa.tsx:230`):… |
 | 2026-12-24 04:09:34 | `revisor-geral` | 2ª | APROVADO | `15_task` | "Sem aplicar" da ordem r1 ainda não está na árvore. |
 | 2026-12-24 04:09:41 | `test-engineer` | 2ª | APROVADO | `15_task` | Acrescentar à tabela "Testes que provam a regra" do `15_task.md` a linha do caso novo, "a falha do envio seguinte é a dela". Hoje ele só aparece em "Mutações". |
+| 2026-12-24 12:38:42 | `tenancy-guardian` | 1ª | APROVADO | `9_task` | `apps/api/src/assistente/texto-colado.int.test.ts`: incluir um caso com texto colado enviado por professora de outra escola (e pela colega) com a turma e a… |
+| 2026-12-24 12:38:49 | `privacy-guardian` | 1ª | APROVADO | `9_task` | `packages/core/src/conformidade/d55.ts:318` e `:258`: separadores que faltam. Na sonda, uma resposta de 13 palavras em mensagem com menos de 160 caracteres não… |
+| 2026-12-24 12:39:22 | `revisor-geral` | 1ª | APROVADO | `9_task` | Comparei a regra nova com a do HEAD numa sonda de 19 frases. Os itens 1 e 2 vêm dela. |
+| 2026-12-24 12:39:25 | `frontend-reviewer` | 1ª | APROVADO | `9_task` | "Só conversar" promete uma resposta que não vem (`mesa9--2-atividade-600-resposta--computador.png` e `--celular.png`). |
+| 2026-12-24 12:39:38 | `conformidade-reviewer` | 1ª | APROVADO | `9_task` | 5, abaixo |
+| 2026-12-24 12:39:41 | `llm-integrator` | 1ª | APROVADO | `9_task` | `tema` deixou de ser obrigatório no schema enviado ao modelo (`packages/core/src/ia/tasks/propor-ferramenta.ts:77`). |
+| 2026-12-24 12:40:07 | `pedagogia-reviewer` | 1ª | APROVADO | `9_task` | Adaptação (`packages/core/src/ia/tasks/propor-ferramenta.ts:118` e `:196`): o passo 2 deveria pegar só o pedido de adaptar uma atividade ("adaptar", "versão… |
+| 2026-12-24 12:40:09 | `infra-guardian` | 1ª | APROVADO | `9_task` | `docs/runbook.md:1871-1878` (subida da F7): |
+| 2026-12-24 12:42:05 | `test-engineer` | 1ª | REPROVADO | `9_task` | `packages/core/src/conformidade/d55.ts:440`: o pedido de rubrica que passou a ser recusado não tem teste. |
+| 2026-12-24 21:50:38 | `test-engineer` | 2ª | APROVADO | `9_task` | `tasks/prd-chat-e-ferramentas-professor/9_task.md:137`: a seção "Para quem revisa" ainda lista `Conversa.tsx` como arquivo sem mudança, e ele mudou nesta… |
+| 2026-12-24 21:50:46 | `privacy-guardian` | 2ª | APROVADO | `9_task` | nenhuma nova. Seguem abertas, já no `TODO.md`: |
+| 2026-12-24 21:50:54 | `revisor-geral` | 2ª | APROVADO | `9_task` | `tasks/prd-chat-e-ferramentas-professor/9_task.md:137` ficou falso. |
+| 2026-12-24 21:51:24 | `conformidade-reviewer` | 2ª | APROVADO | `9_task` | 1, abaixo |
+| 2026-12-24 21:51:36 | `pedagogia-reviewer` | 2ª | APROVADO | `9_task` | Incluir `d55_amostras-001` e `-010` junto da 002 e da 017 na medida da 11.0. Para o Arquiteto: contar "lista" só como substantivo ("uma lista de…"), em… |
+| 2026-12-24 21:51:37 | `frontend-reviewer` | 2ª | APROVADO | `9_task` | nenhuma nova. Na escola vazia, o pedido de opinião sobre um texto recebe "Peça à coordenação o material desta série" em vez da recusa… |
+| 2026-12-24 21:51:38 | `tenancy-guardian` | 2ª | APROVADO | `9_task` | apps/api/src/assistente/texto-colado.int.test.ts:127-130: separar em dois envios, um com a conversa |
+| 2026-12-24 21:51:47 | `llm-integrator` | 2ª | APROVADO | `9_task` | O comentário em `apps/web/src/areas/professor/assistente/Conversa.tsx:112` vale só para parte dos casos. |

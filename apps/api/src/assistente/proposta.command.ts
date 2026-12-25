@@ -1,4 +1,4 @@
-import { DomainException, LLMError, proporFerramenta, type AssistenteInput, type Database, type DatabaseTransaction } from '@educa/core'
+import { DomainException, LLMError, proporFerramenta, trazTextoColadoNaConversa, type AssistenteInput, type Database, type DatabaseTransaction } from '@educa/core'
 import { ErrorCode, TAMANHO_MAXIMO_DO_PEDIDO, conteudoDaMensagemDoAgenteSchema, conteudoDaMensagemDoUsuarioSchema, conteudoDoTurnoDoAgenteSchema, cortarEmCaracteres, type ExecucaoInput, type ResultadoGravado } from '@educa/shared'
 import { contextoDaTarefa } from '../ia/contexto-da-tarefa.js'
 import type { EntradaDaTarefa, ExecucaoCommand, ExecucaoLida, Preparado, SaidaDaTarefa } from '../ia/execucao-command.js'
@@ -61,8 +61,9 @@ export class ProporFerramentaCommand implements ExecucaoCommand<EntradaDaTarefa<
     // que se buscam os trechos: a fala "só conversar" não diz de que assunto se trata.
     const semProposta = gravada.resposta === 'so_conversar'
     const ultimoPedido = turnosAnteriores.findLast((turno) => turno.autor === 'professor')?.texto
-    const procurado = semProposta && ultimoPedido !== undefined ? `${ultimoPedido} ${mensagem}` : mensagem
-    const entregues = await this.trechos.find({ texto: procurado, disciplinaId: pergunta.disciplinaId, serieId: turma.serieId, limite: TRECHOS_NA_CONVERSA })
+    const buscadas = semProposta && ultimoPedido !== undefined ? [ultimoPedido, mensagem] : [mensagem]
+    // O texto colado não vai à busca, como não vai ao modelo (D55): o que sai dele é a resposta fixa, que não cita página.
+    const entregues = buscadas.some(trazTextoColadoNaConversa) ? [] : await this.trechos.find({ texto: buscadas.join(' '), disciplinaId: pergunta.disciplinaId, serieId: turma.serieId, limite: TRECHOS_NA_CONVERSA })
     return {
       lido: { pergunta, entregues },
       entrada: {

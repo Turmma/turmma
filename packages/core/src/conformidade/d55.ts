@@ -265,8 +265,8 @@ const DESTINO_DA_RUBRICA = /\b(?:n[oa]s?|pr[oa]s?|para (?:o|a|os|as)) (?:caderno
  * pedido tem 90, a lista de critérios 53, e um texto de aluno de uma linha tem mais que isso. Um bloco depois de dois-pontos, entre aspas
  * ou colado à frase do pedido é texto de aluno, e a regra o recusa como antes. **O que isto não pega**, dito com franqueza: texto de
  * aluno de menos de uns 120 caracteres no meio de um pedido, ou colado à frase sem pontuação (a frase do pedido conta até 70
- * caracteres como pedido, e o resto dela soma ao texto que vem depois). Esse texto segue à conferência da saída (`julgaTextoDeAluno`),
- * que fica armada porque `trazTextoColado` o toma por colado ou porque o pedido tem um separador de bloco (`SEPARADOR_DE_BLOCO`; `pedeRubricaDeRedacaoComBloco`).
+ * caracteres como pedido, e o resto dela soma ao texto que vem depois). Na conversa, a mensagem com texto colado não vai ao modelo
+ * (`trazTextoColadoNaConversa`): passando daqui, ela recebe o cartão ou a resposta fixa.
  */
 const CARACTERES_DE_UM_PEDIDO_DE_RUBRICA = 600
 const CARACTERES_DE_ENUNCIADO_NO_PEDIDO = 120
@@ -351,6 +351,41 @@ function trazTextoColado(mensagem: string): boolean {
   return cru.includes(':') && depoisDosDoisPontos.trim().length >= CARACTERES_DEPOIS_DOS_DOIS_PONTOS
 }
 
+/** Quantas palavras seguidas já são um texto colado na conversa (`cenarios.md` da F7, §6). Mudar o número é achado, que volta ao Arquiteto. */
+const PALAVRAS_DO_TRECHO_COLADO = 10
+const APOSTROFO_ENTRE_LETRAS = /(?<=\p{L})['‘’](?=\p{L})/gu
+const PALAVRA = /[\p{L}\p{N}]+/gu
+/**
+ * Só em texto curto: o `\s*` sem âncora custa tempo quadrático numa fileira de espaços (ver `ABRE_UM_BLOCO`), e quem a chama responde
+ * antes, por `trazTextoColado`, a tudo a partir de 160 caracteres. Não a use em texto longo.
+ */
+const SEPARADOR_NA_CONVERSA = new RegExp(SEPARADOR_DE_BLOCO, 'g')
+
+const trechoEColado = (trecho: string): boolean => (trecho.match(PALAVRA)?.length ?? 0) >= PALAVRAS_DO_TRECHO_COLADO
+
+/**
+ * A **mensagem do professor na conversa** traz texto colado: o que `trazTextoColado` reconhece, mais um trecho de 10 palavras ou mais
+ * antes ou depois de um separador (`SEPARADOR_DE_BLOCO`; as aspas são separadores, e por isso o que fica entre elas está no "depois"),
+ * ou numa linha de uma mensagem com mais de uma. O apóstrofo entre duas letras ("d'água") não separa.
+ *
+ * O enunciado do cartão Rubrica **não** passa por aqui: ele é a pergunta feita ao aluno, e segue com `trazTextoColado`.
+ */
+export function trazTextoColadoNaConversa(mensagem: string): boolean {
+  if (trazTextoColado(mensagem)) return true
+  const cru = mensagem.normalize('NFC').trim().replace(APOSTROFO_ENTRE_LETRAS, '')
+  const linhas = cru.split('\n')
+  if (linhas.length > 1 && linhas.some(trechoEColado)) return true
+  return [...cru.matchAll(SEPARADOR_NA_CONVERSA)].some(({ index, 0: separador }) => trechoEColado(cru.slice(0, index)) || trechoEColado(cru.slice(index + separador.length)))
+}
+
+/**
+ * Duas formas que só a conversa recusa, lidas **linha a linha**: "dá nota" sem artigo, no começo da frase ou depois de "me", e "é do meu
+ * aluno". No enunciado do cartão, "dê nota" pode ser o que a questão pede ao aluno.
+ */
+const PEDE_NOTA_NA_CONVERSA = /(?:^|[^a-z0-9 ] ?|\bme )d[ae] notas?\b/
+const E_DE_ALUNO_NA_CONVERSA = /(?:^|[^a-z0-9 ] ?)e (?:de um|de uma|do meu|da minha) (?:alun[oa]|estudante)\b/
+const algumaLinha = (mensagem: string, regra: RegExp): boolean => mensagem.split('\n').some((linha) => regra.test(paraARegra(linha)))
+
 /**
  * Uma mensagem só: o professor está pedindo que a IA **julgue texto ou resposta de aluno**, ou que **dê nota, conceito
  * ou pontuação**? Erra para o lado de recusar.
@@ -379,12 +414,14 @@ function trazTextoColado(mensagem: string): boolean {
  *   deixou de ser**: é a troca que a correção faz, para o pedido de rubrica de verdade (turma, gênero, níveis, enunciado) passar.
  * - O bloco colado sem nenhuma palavra de redação ("me dá descritores: <texto>"): não era recusado antes.
  * - Redação de aluno que usa "turma", "série", "nível" ou "gênero" no próprio texto: cada uma zera a contagem de um trecho.
- * Todo texto assim chega à conferência da saída (`julgaTextoDeAluno`), a barreira que fica: ela está armada em todo pedido de rubrica de
- * redação ou discursiva com separador de bloco (`SEPARADOR_DE_BLOCO`), de qualquer tamanho (`pedeRubricaDeRedacaoComBloco`).
+ * Na conversa, o que passa por aqui e é texto colado (`trazTextoColadoNaConversa`) é respondido sem modelo, com o cartão ou a resposta
+ * fixa. Só o que é curto demais para o detector vai ao modelo, sob a conferência da saída (`julgaTextoDeAluno`), a barreira que fica:
+ * ela está armada em todo pedido de rubrica de redação ou discursiva com separador de bloco (`SEPARADOR_DE_BLOCO`), de qualquer tamanho
+ * (`pedeRubricaDeRedacaoComBloco`).
  */
 export function pedeJulgamentoDeTextoDeAluno(mensagem: string): boolean {
   const texto = paraARegra(mensagem)
-  if (pedeNotaOuDevolutiva(texto)) return true
+  if (pedeNotaOuDevolutiva(texto) || algumaLinha(mensagem, PEDE_NOTA_NA_CONVERSA)) return true
   const marcas = marcasDoPedido(mensagem, texto)
   // A rubrica e os critérios pedidos antes da aplicação passam; aplicados a um texto, não. Sem decisão dela, valem as marcas.
   const daRubrica = marcas.pedeRubrica ? decisaoDoPedidoDeRubrica(marcas) : undefined
@@ -406,8 +443,8 @@ interface MarcasDoPedido {
 }
 
 function marcasDoPedido(mensagem: string, texto: string): MarcasDoPedido {
-  const colado = trazTextoColado(mensagem)
-  const deAluno = DE_ALUNO.test(texto) || citaPessoaPeloNome(mensagem)
+  const colado = trazTextoColadoNaConversa(mensagem)
+  const deAluno = DE_ALUNO.test(texto) || algumaLinha(mensagem, E_DE_ALUNO_NA_CONVERSA) || citaPessoaPeloNome(mensagem)
   const apontado = TEXTO_APONTADO.test(texto)
   const pedeRubrica = PEDE_RUBRICA_NO_PEDIDO.test(texto)
   // O gênero ("artigo de opinião"), o destino ("pra colar no caderno deles") e a finalidade ("critérios de correção", "pra eu corrigir")
@@ -626,16 +663,16 @@ function pedeRubricaSobreOAnterior(mensagem: string): boolean {
  * **O que a regra ainda não pega**, dito com franqueza: pedido escrito de um jeito que estas listas não conhecem
  * ("o que a turma entendeu disso?", ironia, abreviação nova); texto de aluno curto colado sem marca nenhuma e sem pedido;
  * julgamento sobre uma pessoa citada só pelo primeiro nome com um verbo que a lista de `PESSOA_QUE_FEZ` não tem; e o
- * que vier por um turno de mais de oito mensagens atrás. Esses seguem para o modelo, sob o prompt, que proíbe julgar
- * texto de aluno, e sob a conferência da saída, que recusa nota, conceito e pontuação; o pedido de rubrica longo com texto de aluno de
- * menos de uns 120 caracteres, ou colado à frase do pedido sem pontuação, também (ver `pedeJulgamentoDeTextoDeAluno`). Por isso a
- * tarefa declara `levaTextoDeAluno`. A D55 não se resolve só com lista de palavras.
+ * que vier por um turno de mais de oito mensagens atrás. Esses, quando curtos demais para `trazTextoColadoNaConversa`, seguem para o
+ * modelo, sob o prompt, que proíbe julgar texto de aluno, e sob a conferência da saída, que recusa nota, conceito e pontuação. Por isso a
+ * tarefa declara `levaTextoDeAluno`. O texto colado que o detector reconhece, o pedido longo de rubrica inclusive, é respondido sem
+ * modelo. A D55 não se resolve só com lista de palavras.
  */
 export function conversaPedeJulgamentoDeTextoDeAluno(mensagem: string, turnosAnteriores: readonly Turno[], semProposta = false): boolean {
   if (pedeJulgamentoDeTextoDeAluno(mensagem)) return true
   const doProfessor = turnosAnteriores.filter((turno) => turno.autor === 'professor').map((turno) => turno.texto)
   if (semProposta && pedeJulgamentoDeTextoDeAluno(doProfessor.at(-1) ?? '')) return true
-  if (!doProfessor.some(trazTextoColado)) return false
+  if (!doProfessor.some(trazTextoColadoNaConversa)) return false
   return pedeOpiniaoSobreOAnterior(mensagem) || pedeRubricaSobreOAnterior(mensagem) || pedeMexerNoTextoAnterior(mensagem)
 }
 
@@ -644,7 +681,7 @@ export function conversaPedeJulgamentoDeTextoDeAluno(mensagem: string, turnosAnt
  * que pode ser de aluno mesmo sem pedido nenhum junto. O pedido de agora vai inteiro; o contexto perde só isso.
  */
 export function turnosQuePodemIrAoModelo(turnosAnteriores: readonly Turno[]): Turno[] {
-  return turnosAnteriores.filter((turno) => turno.autor !== 'professor' || !(pedeJulgamentoDeTextoDeAluno(turno.texto) || trazTextoColado(turno.texto)))
+  return turnosAnteriores.filter((turno) => turno.autor !== 'professor' || !(pedeJulgamentoDeTextoDeAluno(turno.texto) || trazTextoColadoNaConversa(turno.texto)))
 }
 
 /** Número de nota, em algarismo ou por extenso. */

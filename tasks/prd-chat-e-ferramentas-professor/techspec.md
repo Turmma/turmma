@@ -125,7 +125,8 @@ A mesma política em todo caminho (RF9), sobre a mensagem e os 8 turnos.
 - **Mensagem com texto colado não vai ao modelo nem à busca** (Joaquim, 22/12/2026). O `semModelo` responde com a recusa, se há
   juízo; com a proposta fixa da ferramenta citada, a Rubrica inclusive, **sem `tema`**, que o professor escreve no cartão; ou com a frase fixa. O `tema`
   vira opcional no esquema, e o `conferir` o exige na proposta do modelo.
-- **Juízo na entrada:** no mínimo o vocabulário de hoje, com texto colado ou de aluno na conversa. O que hoje é recusado segue
+- **Juízo na entrada:** no mínimo o vocabulário de hoje, com texto colado ou de aluno na conversa. O juízo lê o detector novo: o que
+  ele passa a chamar de colado e pede correção ("grade de correção da questão aberta — …") recebe a recusa (`cenarios.md` §6). O que hoje é recusado segue
   recusado; a exceção da rubrica (`cabeNumPedidoDeRubrica`) fica.
 - **Turnos:** o que traz texto colado não vai (como hoje). Com ele na conversa, só passa a proposta: juízo vira a recusa, outro
   texto livre vira a frase fixa. A conferência cobre `texto` **e `proposta.parametros.tema`**.
