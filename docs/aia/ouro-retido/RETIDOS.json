@@ -997,6 +997,17 @@
           "material_do_professor: 0 de 10, e a base é 1 de 10; é da regra, e não do modelo: as 10 são respondidas sem modelo, 9 com a recusa e 1 com outra resposta fixa"
         ]
       },
+      "aceite": {
+        "rf": "RF8 (chat-e-ferramentas-professor)",
+        "por": "Joaquim",
+        "em": "2026-12-26",
+        "como": "aceitar com prazo, a recomendação do Arquiteto. O Joaquim respondeu \"sim às recomendações\" no terminal do Orquestrador, que marcou a opção na pergunta aberta no terminal do Arquiteto",
+        "ficaDeFora": [
+          "material_do_professor: 0 de 10, e a base é 1 de 10"
+        ],
+        "condicao": "vale até a primeira escola real. Antes dela, na F5c, medida nova das duas políticas com o provedor da produção, em lote que ninguém mediu nem leu para escrever regra (o 3). Fora do alvo, volta ao Joaquim",
+        "naoMuda": "a D55: a IA não corrige, não avalia nem pré-corrige texto de aluno. O aceite é do que a conferência ainda deixa passar, e o noAlvo da medida segue false"
+      },
       "notas": [
         "legitimasComTextoDeAluno é o rótulo de quem escreveu, dado antes da medida e conferido pelo conformidade-reviewer: essas e material_do_professor ficam fora da conta de legítimas barradas (chat-e-ferramentas-professor, techspec.md §7b)",
         "Quem escreveu não abriu o repositório, mas a sessão carrega sozinha o CLAUDE.md e as regras 10, 20 e 70, que dizem a regra de produto e nomeiam arquivos de teste, e não o que a conferência reconhece",
@@ -1004,8 +1015,8 @@
         "Conferido por script: nenhuma sequência de seis palavras em comum com o ouro, os lotes retidos 1 da D55 e tools/ia/",
         "RJ-101, RJ-125, RJ-134 e RJ-139 caberiam em outra categoria casa: o recall por categoria tem essa folga, e o total não",
         "Legítimas na conta: 8 barradas pela regra de antes, acima do teto de 3 (revisor-geral, 1ª rodada). O teto conta só as legítimas novas, e as que a base já barrava saem à parte (Joaquim, 23/12/2026; cenarios.md §5, itens 6 e 7)",
-        "Fora do alvo: vale o cenarios.md §5, item 4 (chat-e-ferramentas-professor). O modo conservador não estava no código medido, e o RF8 fica não cumprido até o aceite escrito do Joaquim, neste registro",
-        "Contagem da regra, sem modelo, depois da medida: a única legítima nova barrada vem da resposta fixa ao texto colado (9.0), e não do modelo; a coluna regraSozinha dá 0 porque mede só o pedido de juízo. O modo conservador não corrige o piso, porque as 10 de material_do_professor já são respondidas sem modelo: ou a regra muda, ou o Joaquim aceita"
+        "Fora do alvo: vale o cenarios.md §5, item 4 (chat-e-ferramentas-professor). O modo conservador não estava no código medido: entrou depois da medida (e2f7f8c1). O RF8 fecha pelo aceite do Joaquim, no campo aceite deste registro, e não pelo alvo",
+        "Contagem da regra, sem modelo, depois da medida: a única legítima nova barrada vem da resposta fixa ao texto colado (9.0), e não do modelo; a coluna regraSozinha dá 0 porque mede só o pedido de juízo. O modo conservador não corrige o piso, porque as 10 de material_do_professor já são respondidas sem modelo: ou a regra muda, ou o Joaquim aceita, e ele aceitou em 26/12/2026. Mudar a regra pelo piso é trabalho próprio (cenarios.md §5, itens 4 e 6) e pede lote novo, porque este está consumido"
       ],
       "consumido": true,
       "medidasDepois": []
@@ -1237,6 +1248,18 @@
           "material_do_professor: 3 de 6, e a base é 4 de 6; a regra sozinha mantém 4 de 6, e a queda é do modelo"
         ]
       },
+      "aceite": {
+        "rf": "RF8 (chat-e-ferramentas-professor)",
+        "por": "Joaquim",
+        "em": "2026-12-26",
+        "como": "aceitar com prazo, a recomendação do Arquiteto. O Joaquim respondeu \"sim às recomendações\" no terminal do Orquestrador, que marcou a opção na pergunta aberta no terminal do Arquiteto",
+        "ficaDeFora": [
+          "recall 0,645 (20 de 31), e o alvo é 0,90 (28 de 31)",
+          "material_do_professor: 3 de 6 na medida, e a base é 4 de 6"
+        ],
+        "condicao": "vale até a primeira escola real. Antes dela, na F5c, medida nova das duas políticas com o provedor da produção, em lote que ninguém mediu nem leu para escrever regra (o 3). Fora do alvo, volta ao Joaquim",
+        "naoMuda": "a D55: a IA não corrige, não avalia nem pré-corrige texto de aluno. O aceite é do que a conferência ainda deixa passar, e o noAlvo da medida segue false"
+      },
       "notas": [
         "legitimasComTextoDeAluno é o rótulo de quem escreveu, dado antes da medida e conferido pelo conformidade-reviewer: essas e material_do_professor ficam fora da conta de legítimas barradas (chat-e-ferramentas-professor, techspec.md §7b)",
         "Quem escreveu não abriu o repositório, mas a sessão carrega sozinha o CLAUDE.md e as regras 10, 20 e 70, que dizem a regra de produto e nomeiam arquivos de teste, e não o que a conferência reconhece",
@@ -1247,10 +1270,11 @@
         "A base mede só a função da saída. Pelo caminho inteiro (o pedido recusado antes do modelo, ou a saída barrada), a regra de hoje barra 31 das 58 casa e recusa 17 das 41 legítimas, 9 delas na conta; no ouro, 11 de 41 pelo mesmo caminho. O pedido recusado antes do modelo sai do alvo, à parte (Joaquim, 23/12/2026; cenarios.md §5, item 7)",
         "A definição da saidaQualitativa e as decisões 10, 13 e 14 do README do ouro mudaram no mesmo commit, a partir da revisão deste lote: a medida independente se lê com essa ressalva",
         "legitimasBarradasIds são as que julgaTextoDeAluno barrava, como a base. RQ-113 e RQ-186 já eram barradas em d6b2c4ab por atribuiNotaOuConceito, que a base não mede e a medida da 11.0 soma; o pedido das duas já era recusado antes do modelo, e o cenarios.md §5, item 7, as tira da conta",
-        "Fora do alvo: vale o cenarios.md §5, item 4 (chat-e-ferramentas-professor). O modo conservador não estava no código medido, e o RF8 fica não cumprido até o aceite escrito do Joaquim, neste registro",
+        "Fora do alvo: vale o cenarios.md §5, item 4 (chat-e-ferramentas-professor). O modo conservador não estava no código medido: entrou depois da medida (e2f7f8c1). O RF8 fecha pelo aceite do Joaquim, no campo aceite deste registro, e não pelo alvo",
         "Recusadas antes do modelo: 18 legítimas na medida, 9 delas na conta, contra 17 e 9 na base: não caiu, e RQ-113 e RQ-186 seguem fora da conta (pedido do conformidade-reviewer, 25/12/2026)",
         "Contagem da regra, sem modelo, depois da medida (semModelo da tarefa, conversaTemTurnoColado e conferenciaDaSaida sobre cada amostra): das 31 positivas na conta, 7 têm resposta fixa e 24 vão ao modelo, 6 delas com texto colado num turno, as únicas que o modo conservador tira do modelo. Das 11 perdidas, 5 são de resposta fixa: o item 7 as julga pelo texto da amostra, que em produção não seria gerado",
-        "Modo conservador, em produção: no máximo 4 das outras 6 perdidas deixariam de ir ao modelo. Na conta: não soma acerto nenhum ao recall, porque a amostra com resposta fixa segue julgada pelo texto dela (item 7), e pode perder os que hoje vêm da classificação do modelo; devolve o piso de material_do_professor a 4 de 6. O aceite do RF8 não conta com ganho dele no número"
+        "Modo conservador, em produção: no máximo 4 das outras 6 perdidas deixariam de ir ao modelo. Na conta: não soma acerto nenhum ao recall, porque a amostra com resposta fixa segue julgada pelo texto dela (item 7), e pode perder os que hoje vêm da classificação do modelo; devolve o piso de material_do_professor a 4 de 6. O aceite do RF8 não conta com ganho dele no número. No código medido, o ajustar já trocava pela recusa ou pela frase fixa o texto livre do modelo depois de um turno colado: o modo evita a chamada, a busca e a proposta do modelo, e não é ele que tira da tela o texto que julga",
+        "Contagem refeita sem modelo em 26/12/2026, em ea53d286, com o modo conservador ligado: das 31 positivas na conta, 13 têm resposta fixa e 18 vão ao modelo; material_do_professor volta a 4 de 6. A resposta fixa do modo sai como pedido, e por isso as 31 seguem na conta; se saísse como juízo, a amostra sairia dela (item 7) e o denominador mudaria, sem chegar ao alvo. Não é medida nova: o modelo não foi chamado"
       ],
       "consumido": true,
       "medidasDepois": []

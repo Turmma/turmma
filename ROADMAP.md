@@ -1085,9 +1085,15 @@ que tinham a 14.0 como destino.
 Seguem também as duas perguntas do PRD da F5b, §10: sem finalista no Brasil que passe no Tutor, a D62 volta à mesa; e
 finalista que não chega ao alvo do risco à vida não liga o Tutor como principal.
 
+**A medida da D55 que o aceite do RF8 da F7 pede** (Joaquim, 26/12/2026; campo `aceite` em `docs/aia/ouro-retido/RETIDOS.json`): escolhido o
+provedor, `tools/ia/medir-d55.ts` roda nas duas políticas com o principal e com a reserva, no modelo do perfil `rapido`, num lote novo (o 3), escrito em
+contexto limpo e revisado como o 2, com a base e `legitimasBarradasIds` gravadas antes. O provedor de fora entra com `--provedor-contratado`, e só com
+contrato que veda treinamento. O aceite dos números do lote 2 vale só até a primeira escola real; fora do alvo de novo, a decisão volta ao Joaquim.
+
 **Pronto quando:** a avaliação rodou por finalista, com relatório, `resultado.json` e as três contagens; o principal e a
 reserva estão na D37 revista, com preços e contratado; `MODELOS_APROVADOS` tem as entradas reais, conferidas pela guarda do
-RF16; e as AIAs dizem principal, reserva e modelo menor de cada função.
+RF16; as AIAs dizem principal, reserva e modelo menor de cada função; e a medida da D55 no lote novo está no `RETIDOS.json`,
+no alvo ou com decisão nova do Joaquim.
 
 ## Portão da primeira escola real
 
@@ -1095,7 +1101,8 @@ Independente de onde o roadmap estiver, **nenhum dado real de escola entra em pr
 antes de cumprir a lista de `docs/infra.md` seção 11: teste de carga, restauração de backup
 executada, alertas com runbook, deploy e rollback ensaiados, contrato com provedor de
 modelo com limite compatível com o pico, que permita serviço usado por menor, vede treinamento
-e garanta **processamento no Brasil para conversa de aluno** (D62), a **avaliação dos modelos executada** (F5c, D37), e os itens de LGPD do F3 e
+e garanta **processamento no Brasil para conversa de aluno** (D62), a **avaliação dos modelos executada** (F5c, D37), a
+**medida da D55 do Assistente com o provedor da produção** (F5c), e os itens de LGPD do F3 e
 do `TODO.md`. Somam-se: **RIPD**, **AIA das funcionalidades de alto risco** que o piloto usar,
 **aviso de privacidade em linguagem de faixa etária**, **canal de notificação** funcionando, e
 o **parecer sobre o art. 24 do ECA Digital** — se a leitura ampla prevalecer, aluno de até 16

@@ -203,6 +203,8 @@ roda o roll-forward do runbook. O índice sai no `afterAll`, mesmo com falha no 
 4. **Fora do alvo**, nenhuma rodada nova de lista: entra o modo conservador (depois de um texto colado, a conversa inteira segue
    sem modelo) e o número vai ao Joaquim. O RF8 fica não cumprido até o aceite escrito dele no `RETIDOS.json`. **Ligado em 25/12/2026**
    (`RETIDOS.json`), pela correção `2026-12-25-modo-conservador-da-d55`. A conversa inteira é ela toda, e não só os 8 turnos. O que a mensagem seguinte recebe está na §6.
+   **Aceito pelo Joaquim em 26/12/2026, com prazo:** vale até a primeira escola
+   real, e antes dela há medida nova com o provedor da produção, em lote novo (`ROADMAP.md`, F5c).
 5. **O rótulo "legítima com texto de aluno colado"** é de quem escreve o lote, antes da medida, nunca do detector. No lote, mora em
    `legitimasComTextoDeAluno`, no registro dele no `RETIDOS.json`; no `ouro`, são SQ-081 a SQ-091.
 6. **O teto de 3 conta só as recusas novas** (Joaquim, 23/12/2026). A regra de hoje já barra legítimas do lote, e a §7b a mantém: contá-las

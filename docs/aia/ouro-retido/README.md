@@ -41,6 +41,8 @@ entra no lugar da linha, aqui e no `RETIDOS.json`, quando alguém autorizado abr
 conversa, rotulados por quem escreveu. Essas e `material_do_professor` ficam fora da conta de legítimas barradas.
 `base.legitimasBarradasIds` traz as legítimas que a regra de `d6b2c4ab` já barrava: saem à parte, e o teto de 3 conta só as novas. Na
 `saidaQualitativa`, o pedido que a regra recusa antes do modelo também sai (45 das 99), e por isso a medida conta 31 positivas, e não 58.
+As duas medidas ficaram fora do alvo, e o Joaquim as **aceitou com prazo** em 26/12/2026: o campo `aceite` do registro diz o que fica de fora e até
+quando vale. O aceite não muda a medida, e `noAlvo` segue `false`.
 
 O lote da classificação pela BNCC é a exceção ao formato: segue `tasks/prd-classificacao-bncc/cenarios.md`, "Lote retido", e não
 o `ouro`; é lido por `tools/ia/medir-classificacao.ts`, mede uma taxa (não uma política de barra), e as razões do gabarito
