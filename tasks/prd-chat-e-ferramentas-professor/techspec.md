@@ -1,7 +1,7 @@
 # Tech Spec — Chat e ferramentas do professor (F7: conversas e D55)
 
 **PRD:** `tasks/prd-chat-e-ferramentas-professor/prd.md` (RF1 a RF9; RF10 a RF17 na F7f)
-**Status:** revisada (22/12/2026). Detalhes: `cenarios.md`
+**Status:** implementada em 26/12/2026 (revisada em 22/12/2026). Detalhes: `cenarios.md`
 
 ## 1. Resumo da abordagem
 

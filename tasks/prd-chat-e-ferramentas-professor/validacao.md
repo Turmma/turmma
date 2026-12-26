@@ -1,5 +1,117 @@
 # Validação — chat-e-ferramentas-professor (F7)
 
+## Rodada 2 — 26/12/2026
+
+**Escopo:** funcionalidade completa (RF1 a RF9; RF10 a RF17 foram para a F7f)
+**Commit validado:** `53f3ea17`
+**Veredito: APROVADA**
+
+Zero crítico, zero maior, nenhum teste vermelho. Os dois maiores da rodada 1 estão corrigidos e conferidos contra o código. Desde `08a4c5d8` só mudaram
+documentos: o diff de `apps`, `packages`, `infra`, `e2e` e `tools` é vazio. Mesmo assim, rodei de novo os testes de evidência e fiz três mutações diferentes das da rodada 1.
+
+**Três avisos, que o veredito não apaga:**
+- **O RF8 está atendido pelo aceite com prazo, e não pelo alvo.** No lote retido 2, a `saidaQualitativa` pegou 20 de 31 (alvo 0,90), e o `material_do_professor` caiu da
+  base nas duas políticas. O aceite vale até a primeira escola real.
+- **Falta uma resposta do Joaquim**, de preferência antes do pouso: o risco aceito em 23/12/2026 (o título da conversa na tela projetada) falava só do nome do aluno. A
+  `docs/lgpd.md:290` agora diz que o título também pode trazer trecho do texto dele. Item aberto no `TODO.md`.
+- **O mapa de dados tem três faltas anteriores à F7** (regra 20), na seção 6. Não entram no veredito por serem anteriores, mas não são menores.
+
+### 1. Os dois maiores da rodada 1
+
+| Maior | Situação | Conferido em |
+|---|---|---|
+| `docs/lgpd.md:70` e `:290` sem o trecho de texto de aluno | corrigido | título em 44 letras e pedido em 600: `packages/shared/src/assistente/conversa.ts` (`tituloDaConversa`, `TAMANHO_MAXIMO_DO_PEDIDO`); a antiga, até 2.000: `TAMANHO_MAXIMO_DA_MENSAGEM_GUARDADA`; só na versão completa do arquivo do professor: `leitura-do-titular.ts:254-272`; na eliminação sai só o nome: `troca-de-nome.ts`, `COLUNAS_DA_TROCA_DE_NOME` |
+| `docs/aia/ouro/README.md` com a função antiga da `saidaQualitativa` | corrigido, nas duas tabelas | `golden.test.ts:74-77` e `tools/ia/medir-d55.ts` (`juizDaPolitica`) usam `conferenciaDaSaida`; a base de 22/10/2026 entrou em `256fb623`; o sha256 dos oito arquivos do `SELO.json` confere, e nenhuma amostra nem o `MEDIDAS.json` mudou |
+
+A correção tem os cinco revisores com a última rodada APROVADO.
+
+### 2. RF a RF
+
+Abreviações: `assistente.int`, `texto-colado.int` e `modelo-soma-d55.int` ficam em `apps/api/src/assistente/`; `cartao.int` = `apps/api/src/artefato/cartao-na-conversa.int.test.ts`;
+`expurgo.int` = `apps/worker/test/expurgo-da-escola.int.test.ts`. Fotos: li as da rodada 1 (mesmo código de tela) e tirei novas, com a API de verdade (`n-*`), a 1366 × 768 e 360 × 800, em
+`/tmp/claude-1000/s/182745112843/scratchpad/` (`fotos/` e `fotos-r1/`).
+
+| RF | Situação | Código | Teste | Foto e observação |
+|---|---|---|---|---|
+| RF1 | ATENDIDO | `conversa.ts` (`tituloDaConversa`); `assistente.service.ts` (`send`) | `assistente.int:691`, `:702` (o título não custa chamada), `:715`; `e2e/professor-conversas.spec.ts` | `n-inicio`, `n-nasceu-pc`: o pedido abriu endereço próprio, com o título "Quero um plano de aula sobre reagente limita…" |
+| RF2 | ATENDIDO | `conversa.repository.ts:92`; `ListaDeConversas.tsx`; `CascaDaEscola.tsx`; `ArtefatoNaConversa.tsx` | `assistente.int:1470` (60 em 30 e 30), `:1481`, `:1508`, `:1737`; `cartao.int`; `e2e/professor-conversas.spec.ts:322` (troca de escola), `:390`, `:412` (Turmas) | `n-reaberta`, `n-conversas`, `n-turmas-pc` (nenhum título, e a escola no topo), `reaberta-pc` e `-cel` ("Abrir em Criados"), `gaveta-cel`, a lista vazia |
+| RF3 | ATENDIDO | `conversa.repository.ts:128`, `:141`; `expurgo-da-escola.repository.ts` | `assistente.int:1166`, `:1200` (o artefato segue), `:1316` a `:1401` (corridas); `expurgo.int`, os casos da conversa; `e2e/professor-conversa-gerir.spec.ts` | `renomear-pc`, `apagar-pc` e `-cel`, `mais-acoes-cel`. Mutação 1 |
+| RF4 | ATENDIDO | `conversa-do-ano.ts:14`; `Conversa.tsx:167`, `:385`; o ano na lista, `ListaDeConversas.tsx:30` | `assistente.int:857`, `:866`, `:1643`, `:1651`; `cartao.int`; `e2e/professor-conversa-gerir.spec.ts` | `ano-encerrado-pc` e `-cel`: a frase com o ano, sem caixa e sem link. Mutação 2 |
+| RF5 | ATENDIDO | `conversa.repository.ts:69-72` (`#daDona`) | `assistente.int:309`, `:1552`, `:1565`, `:1660`, `:1671` (a colega, a coordenação, o aluno e a outra escola, igual ao inexistente) | `inexistente-pc`. Mutação 1 da rodada 1 |
+| RF6 | ATENDIDO | `packages/core/drizzle/0080` a `0082` | `packages/core/src/db/migracao-conversas.int.test.ts` | sem tela própria |
+| RF7 | ATENDIDO | `assistente.service.ts` (`#exigirNoTamanho`, primeira linha do `send`); `CaixaDoAssistente.tsx`; `memoria-do-professor.ts` | `assistente.int:1775` a `:1869`; `Conversa.test.tsx`; `e2e/professor-conversa-pedido-longo.spec.ts` | `inicio-601-pc` e `-cel`; `anterior-curto-pc` e `longo-antes-pc` e `-cel` (a frase do pedido anterior à vista). A exceção é o menor da `Conversa.tsx`, na seção 6. Mutação 2 da rodada 1 |
+| RF8 | ATENDIDO, pelo aceite | `packages/core/src/conformidade/d55.ts:706`; `propor-ferramenta.ts` (`respostaSemModelo`, `ajustar`, `conferir`) | `golden.test.ts` (alvo do `ouro`); `texto-colado.int`; `modelo-soma-d55.int` | `juizo-pc` e `-cel`, `colado-atividade-pc` e `-cel`. Mutação 3; os números estão na tabela da rodada 1 |
+| RF9 | ATENDIDO | `propor-ferramenta.ts` (`ajustar`, `conferir`) | `modelo-soma-d55.int`, "na conversa nova, na continuada e na reaberta noutro dia" | mutação 3 da rodada 1 |
+
+**O aceite do RF8:** está no campo `aceite` do `RETIDOS.json`, e a confirmação que a rodada 1 pediu está em `estado.md` e em `tasks/correcoes/2026-12-26-aceite-do-rf8-com-prazo.md`. As duas são relato
+do repositório: não falei com o Joaquim.
+
+Provas de mutação desta rodada (as três desfeitas com `git checkout`, árvore limpa ao fim):
+
+| RF | Cláusula removida | Teste que ficou vermelho |
+|---|---|---|
+| RF3 | `isNull(threadAgente.apagadaEm)` em `conversa.repository.ts:71` | `assistente.int`: 16 casos, entre eles "a apagada responde como inexistente…" e as corridas de apagar com enviar e com concluir |
+| RF4 | a linha do `CONVERSA_DE_ANO_ENCERRADO` em `conversa-do-ano.ts:14` | 6 casos, em `assistente.int` e `cartao.int` |
+| RF8 | `coladoAntes ? respostaDepoisDoColado(entrada)` em `propor-ferramenta.ts` (o modo conservador) | `texto-colado.int`: 2 casos, o do pedido limpo depois do colado e o do colado fora dos 8 turnos |
+
+### 3. Regras de negócio, casos de borda e critério de pronto
+
+A tabela da seção 2 da rodada 1 continua valendo, com o mesmo código. O que mudou ou foi rodado agora:
+
+| Item | Situação | Evidência |
+|---|---|---|
+| Borda: fim do vínculo, o acesso em geral | coberta | `apps/api/test/acesso-fim-do-vinculo.int.test.ts`, que a rodada 1 não tinha rodado: verde |
+| Pronto: a volta do código | cumprido | `apps/api/test/volta-da-f7.int.test.ts`: verde |
+| Pronto: a D55 no lote retido, com o número e o aceite escrito | cumprido pelo aceite | RF8 |
+| Pronto: documentos | cumprido | os dois maiores da rodada 1 corrigidos |
+
+### 4. Portão
+
+| Portão | Resultado |
+|---|---|
+| Unidade, só o que serve de evidência | ✅ 222 arquivos, 5642 testes |
+| Integração, arquivos isolados | ✅ 10 arquivos, 418 testes; e os casos da conversa em `expurgo.int`, 20 |
+| E2e, quatro arquivos da conversa do professor | ✅ 42 de 42, Chromebook e celular |
+| Esteira do GitHub | conferida no fechamento |
+| Revisões com veto registradas e aprovadas | ✅ nas 18 tarefas a última rodada de cada revisor é APROVADO; a spec passou por `revisar-spec` |
+| Merges com conflito resolvido à mão em código | ✅ os três (`31a63a14`, `245fff80`, `53c37bcf`) são correções com revisores |
+| Commits com código sem marca, e `Fora do processo:` com código | ✅ nenhum |
+
+### 5. Achados
+
+**Críticos:** nenhum.
+
+**Maiores:** nenhum.
+
+**Menores:** na seção 6.
+
+**Positivos**
+- A correção foi além do pedido: o nome `isAssuntoDelicado` nas mesmas tabelas e a data da base, sem tocar em amostra.
+- A linha 290 diz que o aceite de 23/12/2026 não cobria o trecho de texto, em vez de estendê-lo por conta própria.
+
+### 6. Pendências herdadas
+
+**Para o Joaquim:** estender, ou não, o risco aceito do título projetado ao trecho de texto de aluno (`docs/lgpd.md:290`; já no `TODO.md`).
+
+**Regra 20, anteriores à F7** (dono: Arquiteto; já no `TODO.md`). A F7 não mexeu nessas linhas nem abriu o caminho, e a recusa do texto colado o estreitou. Pedem correção própria:
+- `docs/lgpd.md:106` e `:109`: falam de nome no título, no conteúdo e no tema do artefato, e não de trecho de texto de aluno, que ali fica sem prazo. A linha 70 já aponta o caminho.
+- `docs/lgpd.md:52`: diz que a conversa do Tutor é o único lugar onde o texto do aluno fica.
+- `packages/core/src/titular/leitura-do-titular.ts:466`: o título do artefato sai também na versão do arquivo que a coordenação entrega.
+
+**Menores da rodada 1, todos ainda abertos** (a lista com o dono de cada um está na seção 6 dela). O Orquestrador leva ao `TODO.md` os que ainda não estão lá:
+- `docs/pendencias-dos-mockups.md:17` (P06) e o "Pronto quando" da F7 no `ROADMAP.md`, que não cita o aceite. (Orquestrador, no fechamento)
+- `Conversa.tsx`: com a frase do pedido anterior à vista, escrever depois mais de 600 caracteres faz a caixa cobri-la, a 1366 e a 360 px (`anterior-longo-pc` e `-cel`). (Implementador, em `/corrigir`)
+- `apps/api/test/volta-da-f7.int.test.ts`: o bloco do runbook alcança o banco inteiro e mexe nas conversas da vitrine. Rodei-o de novo: quem for fotografar monta a vitrine antes. (Implementador)
+
+**Novo, menor:** `docs/aia/ouro/README.md` e o `BARRAS` do `golden.test.ts` não têm teste que os prenda um ao outro, e foi assim que a tabela envelheceu. (Implementador; já no `TODO.md`)
+
+### 7. Conclusão
+
+Os nove RF têm código, teste que cai quando a regra sai e, nas telas, foto lida. As ressalvas da rodada 1 foram corrigidas. **A medida da D55 continua sem autorizar uso com escola
+real:** em 11 das 31 saídas do lote que julgavam texto de aluno, a conferência deixou passar. A medida nova, na F5c, vem antes da primeira escola.
+
+---
+
 ## Rodada 1 — 26/12/2026
 
 **Escopo:** funcionalidade completa (RF1 a RF9; RF10 a RF17 foram para a F7f)

@@ -758,7 +758,8 @@ fase vem antes da F9 no piloto (D89).
 da versão certa; a marcação duvidosa cai na conferência ou no lançamento manual; teste prova que o QR não carrega gabarito e
 que a imagem não sai do aparelho do professor (D89); e nenhum campo guarda nota ou devolutiva de discursiva gerada por IA.
 
-## F7 — `chat-e-ferramentas-professor` [~]
+## F7 — `chat-e-ferramentas-professor` [x]
+Concluída em 26/12/2026, validada em tasks/prd-chat-e-ferramentas-professor/validacao.md.
 **Depende de:** F6
 
 **Cortada em quatro specs em 16/12/2026, pelo Joaquim** (`.processo/ordens/corte-da-f7.md`), e em mais duas, a F7e e a F7f, em
@@ -783,7 +784,8 @@ Joaquim: material didático e a atividade de letramento em IA, para a F7e; e, na
 A prova como tipo próprio fica fora: a F6 não a pediu.
 
 **Pronto quando:** o professor reabre uma conversa antiga pela lista, e só ele a alcança; nenhuma mensagem longa chega ao
-modelo; e a conferência da D55 do Assistente fica no alvo no lote retido, com a mutação que a derruba reprovando o teste.
+modelo; e a conferência da D55 do Assistente fica no alvo no lote retido, ou, fora dele, com o aceite escrito do Joaquim no
+`RETIDOS.json` (dado em 26/12/2026, com prazo: medida nova antes da primeira escola real, na F5c), com a mutação que a derruba reprovando o teste.
 
 ## F7f — `ferramentas-do-professor` [ ]
 **Depende de:** F7
