@@ -117,6 +117,10 @@ rodada nova; o caso que originou cada pergunta está em `docs/processo-licoes.md
    não prova a cláusula (use `?.`; a 8.0 da F4b). Número (piso, teto, taxa) se prova nos dois lados da fronteira, e o bloco
    troca o número, não tira o critério (3.0). Também ficam de fora do `--faltando`: o atributo de JSX com comparação
    (`disabled={motivo !== undefined}`, 8.0 e 11.0), o `.for('update')` e o `update` sem condição (7.0).
+   E as formas sem condição: o decorador (`@Header`), a transformação (`.normalize(`, `.trim(`, `.filter(`, `.slice(`), a flag
+   e o lookahead de uma expressão, a comparação que outra mais frouxa também satisfaz, cada ramo de uma união, cada item de um
+   conjunto e o SQL do runbook. Lista de produção se importa no teste, nunca se copia. O motivo no lugar do bloco só vale
+   depois de você aplicar a mutação à mão e rodar o teste. Na F7 foram oito das onze reprovações do `test-engineer`.
    Valor novo numa união (um estado, um papel, um tipo de entrega) muda o sentido das cláusulas antigas que decidem por
    exclusão (`else`, `!== 'pendente'`, o ternário, `= 'aprovada'` no gatilho), e elas não aparecem no diff: procure cada
    valor antigo com `grep`, troque o `if` de exclusão por `switch` sem `default` sobre a união, que o compilador acusa, e,
@@ -200,7 +204,8 @@ rodada nova; o caso que originou cada pergunta está em `docs/processo-licoes.md
     `page.route` ou o relógio parado com `page.clock.pauseAt`, como a correção `2026-10-03-decididos-continuam-marcados`.
     `Promise.all` solto prova a ordem que sair, e vira intermitente no banco carregado da esteira. Contra o job que grava
     em passos: (a) a direção é a que o cenário nomeia (quem vai primeiro), e cada direção é um caso; (b) `esperarNaTrava`
-    conta também quem segura a trava: espere o número de processos certo, ou um padrão que só o lado esperado casa; (c) com
+    não conta a parada no gatilho (para ela há o `esperarParadas`): peça só o número de chamadas na fila, ou um padrão que só o
+    lado esperado casa; os contadores escritos à mão em alguns testes ainda contam a parada; (c) com
     o job parado dentro de um passo de `lock_timeout` curto, o outro lado vai por SQL, ou para antes de o job entrar no passo; (d) o padrão de `esperarNaTrava` não contém o texto que o
     bloco de mutação tira (`for update`, `on conflict`): com a mutação nada casa, a espera estoura e o vermelho é do
     `aguardar`, não da asserção (2.0 da F6).

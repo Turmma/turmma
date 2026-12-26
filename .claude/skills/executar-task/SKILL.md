@@ -178,9 +178,12 @@ spec que o procurava justamente na tela trocada cai na esteira. Troca de texto d
 
 **Mudou a estrutura de uma tela** (tirou um título, um cartão, um item da navegação, ou levou um texto para outro elemento)? Rode
 isolados, antes do portão, os specs de jornada que passam por ela: `e2e/casca.spec.ts`, `e2e/escola-montada.spec.ts`,
-`e2e/aluno-fluxo.spec.ts` (aluno) e `e2e/roteiro-da-demonstracao.spec.ts`. Eles procuram por papel e lugar
+`e2e/aluno-fluxo.spec.ts` (aluno), `e2e/professor-lugares.spec.ts` e `e2e/acesso-da-turma.spec.ts` (professor) e
+`e2e/roteiro-da-demonstracao.spec.ts`. Eles procuram por papel e lugar
 (`getByRole('heading', { name })`, a lista de navegações), não por texto removido, e o portão não os puxa: na X4, os três
 caíram só na esteira (o W12 pela 2.0, o Tutor pausado pela 3.0, o W1 pela correção do Eu).
+Mudou uma tarefa de IA (`packages/core/src/ia/tasks/`) ou o que ela devolve? Rode `apps/api/src/ia/ia.int.test.ts` e
+`apps/api/src/ia/limite-da-execucao.int.test.ts`. Na F7, a 9.0, a 16.0 e a 18.0 deixaram sete esteiras vermelhas assim.
 
 Mudou código da web ou da API depois de subir o ambiente do e2e: repita o comando do
 `tools/ci/e2e.ts`, que reconstrói. Comando que passa de dois minutos roda em segundo plano
