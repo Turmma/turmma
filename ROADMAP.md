@@ -787,7 +787,7 @@ A prova como tipo próprio fica fora: a F6 não a pediu.
 modelo; e a conferência da D55 do Assistente fica no alvo no lote retido, ou, fora dele, com o aceite escrito do Joaquim no
 `RETIDOS.json` (dado em 26/12/2026, com prazo: medida nova antes da primeira escola real, na F5c), com a mutação que a derruba reprovando o teste.
 
-## X9 — `specs-em-paralelo` [ ]
+## X9 — `specs-em-paralelo` [~]
 **Depende de:** F7 · **vem antes da F7f**, e é a única spec em curso até pousar
 
 Duas specs andam ao mesmo tempo, sem tirar revisão (D90, decidida pelo Joaquim em 23/12/2026). São os itens 1 a 3 dela:
