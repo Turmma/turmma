@@ -946,7 +946,7 @@ para o staging".
       encontro, conflito e conserto. Sem prova: os comandos do Maestri para o andar e o par de uma linha a mais, três
       e2e ao mesmo tempo nesta máquina, o consumo por hora do plano, e quanto tempo de spec as linhas tiram. Medir na
       retrospectiva da próxima spec (dono: Joaquim)
-- [ ] **(D90) Abrir a X9 (`specs-em-paralelo`) logo depois do pouso da F7, antes da F7f**, pelo passo 10 do `/seguir`
+- [x] *(feito em 26/12/2026)* **(D90) Abrir a X9 (`specs-em-paralelo`) logo depois do pouso da F7, antes da F7f**, pelo passo 10 do `/seguir`
       (spec fora da sequência). O item do `ROADMAP.md` fica para depois do pouso porque a F7 insere a F7f no mesmo ponto
       da lista. Escopo e "Pronto quando": os itens 1 a 3 da D90 (dono: Orquestrador)
 - [ ] **(D90) Medir o consumo por hora do plano com três linhas**, na F7 e na X9: tokens por hora e as vezes que o

@@ -787,6 +787,26 @@ A prova como tipo próprio fica fora: a F6 não a pediu.
 modelo; e a conferência da D55 do Assistente fica no alvo no lote retido, ou, fora dele, com o aceite escrito do Joaquim no
 `RETIDOS.json` (dado em 26/12/2026, com prazo: medida nova antes da primeira escola real, na F5c), com a mutação que a derruba reprovando o teste.
 
+## X9 — `specs-em-paralelo` [ ]
+**Depende de:** F7 · **vem antes da F7f**, e é a única spec em curso até pousar
+
+Duas specs andam ao mesmo tempo, sem tirar revisão (D90, decidida pelo Joaquim em 23/12/2026). São os itens 1 a 3 dela:
+**(1)** a spec seguinte é escrita durante a construção da atual, pelo `Arquiteto 2`, com as perguntas do PRD num bloco só e o
+`criar-tasks` ainda à espera da retro da atual (D86); **(2)** as duas podem construir juntas, dividindo as três linhas da
+máquina, com um Orquestrador para cada uma e um pouso de cada vez; **(3)** as correções que se repetem saem do caminho: o
+teto que hoje estoura depois do commit (a base fixa de contexto, as fatias do e2e, os prazos de teste que dependem da
+máquina) passa a ser conferido no portão da tarefa ou calculado, e a lista de tarefas termina larga, sem cadeia longa. **Fica
+fora** o item 4: mais RAM, segunda máquina ou segunda conta esperam o consumo medido (`TODO.md`). **Não mudam** as seis
+regras, os revisores e o veto de cada um, o hook do commit, o portão da tarefa nem as paradas que são do Joaquim.
+
+**Pronto quando:** com a atual em construção, a seguinte chega à revisão da spec aprovada no andar dela, e o `criar-tasks` não
+parte sem a retro da atual; o `linhas.ts` confere as duas specs juntas, nunca passa de três linhas na soma, dá à linha parada
+de uma a tarefa livre da outra e recusa lado a lado tarefas com migration, schema ou contrato compartilhado; o número de
+migration de cada spec está reservado no `tasks.md` dela; `docs/lgpd.md`, `docs/interface.md` e `docs/modelo-de-dados.md` têm
+regra de junção; a segunda a pousar não valida sem trazer a `develop` e rodar a esteira de novo; cada spec tem o seu
+Orquestrador; cada um dos três tetos reprova no portão da tarefa ou é calculado; o `criar-tasks` cobra o fim da lista largo,
+sem cadeia longa; e a retro mede o tempo que cada linha ficou sem tarefa.
+
 ## F7f — `ferramentas-do-professor` [ ]
 **Depende de:** F7
 
