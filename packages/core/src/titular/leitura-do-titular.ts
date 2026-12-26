@@ -254,10 +254,10 @@ export const LEITURAS_DO_ARQUIVO: Readonly<Record<string, LeituraDaTabela>> = {
   thread_agente: {
     descricao: 'As suas conversas com o Assistente de ensino',
     naVersao: (versao) => versao === 'completa',
-    colunas: ['id', 'ano_letivo_id', 'agente', 'criada_em'],
+    colunas: ['id', 'ano_letivo_id', 'agente', 'titulo', 'criada_em', 'atualizada_em', 'apagada_em'],
     fora: { escola_id: ESCOPO, usuario_id: 'o próprio titular' },
     consultas: ({ escolaId, titularId }) => [
-      sql`select ${selectColumns('id', 'ano_letivo_id', 'agente', 'criada_em')} from thread_agente t where t.escola_id = ${escolaId} and t.usuario_id = ${titularId}`,
+      sql`select ${selectColumns('id', 'ano_letivo_id', 'agente', 'titulo', 'criada_em', 'atualizada_em', 'apagada_em')} from thread_agente t where t.escola_id = ${escolaId} and t.usuario_id = ${titularId}`,
     ],
   },
   mensagem_agente: {

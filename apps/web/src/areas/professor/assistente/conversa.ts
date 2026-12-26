@@ -1,4 +1,4 @@
-import type { ErrorCode, Ferramenta, MensagemDaConversa, MensagemDoAgente, PropostaDeFerramenta } from '@educa/shared'
+import { ErrorCode, normalizeTextoDoPedido, type Ferramenta, type MensagemDaConversa, type MensagemDoAgente, type PropostaDeFerramenta } from '@educa/shared'
 import { emCurso, type CicloDeExecucao } from '../../../api/ciclo-de-execucao'
 import type { IniciaisDaFerramenta } from '../ferramentas/ferramentas'
 import { valorDoContexto } from '../comum/turmas-da-professora'
@@ -20,10 +20,17 @@ export interface PendenteNaConversa {
   readonly erro?: ErrorCode
 }
 
+/** A linha do que um cartão gerou registra um ato dela, e não é fala de ninguém: quem procura a última fala a pula. */
+function isFala(mensagem: MensagemDaConversa): boolean {
+  return mensagem.tipo !== 'artefato_gerado'
+}
+
 /**
  * O que falta na conversa lida, pelo ciclo do pedido. **Nada aparece duas vezes**: o pedido que a API já gravou é a
- * última mensagem da conversa (ou a penúltima, seguida da resposta dele), e a resposta que já está na conversa não é
- * repetida. A professora que manda duas vezes o mesmo texto vê as duas: só a última mensagem conta como "já gravado".
+ * última fala da conversa (ou a penúltima, seguida da resposta dele), ainda que um cartão tenha gerado algo depois, e a
+ * resposta que já está na conversa não é repetida. A professora que manda duas vezes o mesmo texto vê as duas: só a
+ * última fala conta como "já gravado". O pedido recusado por tamanho não entrou na conversa (RF7): fica só a falha, e o
+ * texto volta à caixa.
  */
 export function pendenteNaConversa(mensagens: readonly MensagemDaConversa[], ciclo: CicloDeExecucao<PedidoDaConversa> | undefined): PendenteNaConversa | undefined {
   if (ciclo === undefined) return undefined
@@ -32,10 +39,11 @@ export function pendenteNaConversa(mensagens: readonly MensagemDaConversa[], cic
   // A resposta já está na conversa lida: o pedido também está, e não falta nada.
   if (posicaoDaResposta !== -1) return undefined
   if (ciclo.etapa === 'concluida' && resposta === undefined) return undefined
-  const ultima = mensagens.at(-1)
-  const pedidoJaGravado = ultima?.autor === 'usuario' && ultima.texto === ciclo.pedido.texto
+  const ultima = mensagens.findLast(isFala)
+  const pedidoJaGravado = ultima?.autor === 'usuario' && ultima.texto === normalizeTextoDoPedido(ciclo.pedido.texto)
+  const naoEntrou = ciclo.etapa === 'falhou' && ciclo.erro === ErrorCode.MENSAGEM_LONGA_DEMAIS
   return {
-    ...(pedidoJaGravado ? {} : { pedido: ciclo.pedido.texto }),
+    ...(pedidoJaGravado || naoEntrou ? {} : { pedido: ciclo.pedido.texto }),
     pensando: emCurso(ciclo),
     ...(resposta === undefined ? {} : { resposta }),
     ...(ciclo.etapa === 'falhou' ? { erro: ciclo.erro } : {}),
@@ -70,12 +78,22 @@ export function itensDaConversa(mensagens: readonly MensagemDaConversa[], penden
 }
 
 /**
- * O que faz a conversa rolar até o fim: a última mensagem, o pedido no ar e a etapa dele. **As mensagens anteriores que
+ * O que faz a conversa rolar até o fim: a última fala, o pedido no ar e a etapa dele. **As mensagens anteriores que
  * "Ver mensagens anteriores" traz não mudam nada disto**: quem foi ler o começo da conversa não é jogada para o fim.
+ * A linha do que o cartão gerou também não: ela chega com a professora lendo o resultado no próprio cartão, e fica depois
+ * dele (`ficaDepoisDoCartao`).
  */
 export function marcaDoFim(itens: readonly ItemDaConversa[], etapa: string | undefined): string {
-  const ultimo = itens.at(-1)
+  const ultimo = itens.findLast((item) => item.tipo === 'pedido' || isFala(item.mensagem))
   return `${ultimo === undefined ? '' : ultimo.tipo === 'mensagem' ? ultimo.mensagem.id : `pedido:${ultimo.texto}`}|${etapa ?? ''}`
+}
+
+/**
+ * A linha do que o cartão aberto gerou é desenhada **depois** dele: entrando antes, como as outras, ela o empurraria para fora
+ * da vista na hora em que o resultado fica pronto. Fechado o cartão, ela volta ao lugar dela na conversa.
+ */
+export function ficaDepoisDoCartao(item: ItemDaConversa, gerados: readonly string[]): boolean {
+  return item.tipo === 'mensagem' && item.mensagem.tipo === 'artefato_gerado' && item.mensagem.artefatoId !== null && gerados.includes(item.mensagem.artefatoId)
 }
 
 /** As mensagens da conversa, com a resposta que a execução já trouxe: é por elas que a tela decide qual proposta pergunta. */
@@ -107,5 +125,6 @@ export function cartaoDaProposta(proposta: PropostaDeFerramenta): { readonly fer
   const turma = valorDoContexto(proposta.parametros.turmaId, proposta.parametros.disciplinaId)
   if (proposta.ferramenta === 'rubrica') return { ferramenta: 'rubrica', iniciais: { turma } }
   const { ferramenta, parametros } = proposta
-  return { ferramenta, iniciais: { turma, tema: parametros.tema, ...(parametros.quantidade === undefined ? {} : { quantidade: parametros.quantidade }) } }
+  // Sem tema (a mensagem trazia texto colado), o cartão abre com o campo em branco, e o professor o escreve.
+  return { ferramenta, iniciais: { turma, ...(parametros.tema === undefined ? {} : { tema: parametros.tema }), ...(parametros.quantidade === undefined ? {} : { quantidade: parametros.quantidade }) } }
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { entradaDeAtividade } from './__fixtures__/inputs.js'
 import { habilidadesDosTrechos, MAXIMO_DE_HABILIDADES_POR_TRECHO } from './material.js'
-import { defineTask, type TaskDefinition } from './task.js'
+import { defineTask, PIOR_VALOR_DO_TETO, type TaskDefinition } from './task.js'
 import { TASK_CATALOG } from './tasks/index.js'
 import { EntradaSemLimiteError, noLimite, piorEntradaDaTarefa, SOBRA_MAXIMA_DO_TETO, tokensDoPedido, tokensDoPiorPedido } from './teto-de-entrada.js'
 
@@ -44,6 +44,11 @@ describe('o teto de entrada de cada tarefa é o pior pedido válido', () => {
     expect(tutor.questao).toBeDefined()
     expect(tutor.trechos).toHaveLength(8)
     expect(tutor.duvida).toHaveLength(2000)
+  })
+
+  it('RF7: o pior pedido do Assistente tem a mensagem e os oito turnos com 600 caracteres de duas unidades cada', () => {
+    const pior = piorEntradaDaTarefa(TASK_CATALOG.propor_ferramenta)
+    expect([pior.mensagem, ...pior.turnosAnteriores.map((turno) => turno.texto)].map((texto) => [[...texto].length, texto.length])).toEqual(Array.from({ length: 9 }, () => [600, 1200]))
   })
 
   it('o pior pedido da geração tem as habilidades de cada trecho distintas: a união chega a 60, e é ela que o teto cobre (classificacao-bncc, 10.0)', () => {
@@ -96,6 +101,12 @@ describe('o gerador do pior pedido: quem contorna o limite falha, um caso por fo
   it('campo opcional e anulável sem limite', () => {
     expect(falha(z.strictObject({ nota: z.string().optional() }))).toContain('raiz.nota: string sem limite')
     expect(falha(z.strictObject({ nota: z.array(z.string().max(2)).nullable() }))).toContain('raiz.nota: array sem limite')
+  })
+
+  it('o campo cuja regra é um `refine` declara o pior valor, e é ele que o gerador usa; sem a declaração, falha', () => {
+    const texto = z.string().refine((valor) => [...valor].length <= 3)
+    expect(falha(z.strictObject({ texto }))).toBe('raiz.texto: string sem limite de tamanho (`max`)')
+    expect(noLimite(z.strictObject({ texto: texto.meta({ [PIOR_VALOR_DO_TETO]: '😀😀😀' }) }))).toEqual({ texto: '😀😀😀' })
   })
 
   it('o que o gerador não sabe montar também falha: formato livre, chaves livres e forma desconhecida', () => {

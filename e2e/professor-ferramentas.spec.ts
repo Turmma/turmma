@@ -8,6 +8,7 @@ import { caixa } from './support/professor-flow.ts'
 import { entrarPelaApi, entrarPorEmail, SIGN_IN_TIMEOUT_MS } from './support/casca.ts'
 import { entrarEmCriados } from './support/professor/criados.ts'
 import { activate, entrar, irPara, SCREEN_TIMEOUT_MS, recarregar, selosDeIA, VOCABULARIO_DE_NOTA } from './support/professor/scenario.ts'
+import { soltarEEsperarO202Lido } from './support/o-202-lido.ts'
 import { loadUnthrottled, expect, test } from './support/profiles.ts'
 import { confirmarVinculosNoBanco, criarAlocacaoDoProfessor, criarEquipeComSenha } from './support/seed.ts'
 import { ALVO_DE_TOQUE_PRINCIPAL_PX, horizontalOverflow, seriousViolations } from './support/checks.ts'
@@ -571,8 +572,9 @@ test.describe('o cartão Rubrica (assistente-e-papel-na-discursiva, 9.0; RF2)', 
       return { status: 202, corpo: { execucaoId: randomUUID() } }
     })
     const cartao = page.locator('[data-cartao-de-ferramenta="rubrica"]')
+    const endereco = `/professor/conversa/${api.conversaId}`
     const abrirPelaConversa = async () => {
-      await irPara(page, '/professor/conversa')
+      await irPara(page, endereco)
       await activate(page.getByRole('button', { name: 'Ferramenta' }), hasTouch)
       await activate(page.getByRole('menuitemradio', { name: /Rubrica/ }), hasTouch)
       await expect(cartao.getByLabel('Enunciado da questão')).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
@@ -581,29 +583,22 @@ test.describe('o cartão Rubrica (assistente-e-papel-na-discursiva, 9.0; RF2)', 
       await expect(cartao.locator('[data-avisos-da-rubrica] li').first()).toBeInViewport({ ratio: 1 })
     }
     await loadUnthrottled(page, async () => {
-      await entrarPelaApi(page, primeira, '/professor/conversa')
+      await entrarPelaApi(page, primeira, endereco)
       await abrirPelaConversa()
     })
     await cartao.getByLabel('Enunciado da questão').fill('Enunciado da primeira pessoa')
     await activate(cartao.getByRole('button', { name: 'Gerar rubrica' }), hasTouch)
     await expect.poll(() => api.pedidosEm(/rubrica\/gerar$/).length).toBe(1)
+    // O cartão de dentro da conversa manda o id dela.
+    expect(api.pedidosEm(/rubrica\/gerar$/)[0]?.corpo).toMatchObject({ conversaId: api.conversaId })
     await activate(page.getByRole('button', { name: 'Sair' }), hasTouch)
     await expect(page).toHaveURL(/\/entrar$/, { timeout: SIGN_IN_TIMEOUT_MS })
 
     await entrarPorEmail(page, segunda, hasTouch)
     await expect(page).toHaveURL(/\/professor\/nova-conversa$/, { timeout: SIGN_IN_TIMEOUT_MS })
     await abrirPelaConversa()
-    // O 202 da primeira chega com a segunda na tela: não vira "gerando" nem consulta de execução dela. A ausência só se afirma depois de a tela ter lido o corpo dele e tido a vez de desenhar, e não quando ele chega à rede.
-    await page.evaluate(() => {
-      const ler = Response.prototype.json
-      Response.prototype.json = function (this: Response) {
-        const corpo = ler.call(this)
-        if (this.url.endsWith('/rubrica/gerar')) void corpo.then(() => requestAnimationFrame(() => setTimeout(() => document.documentElement.setAttribute('data-202-lido', ''), 0)))
-        return corpo
-      }
-    })
-    segura.abrir()
-    await expect(page.locator('html[data-202-lido]')).toHaveCount(1, { timeout: SCREEN_TIMEOUT_MS })
+    // O 202 da primeira chega com a segunda na tela: não vira "gerando" nem consulta de execução dela.
+    await soltarEEsperarO202Lido(page, segura.abrir, '/rubrica/gerar')
     await expect(cartao.getByLabel('Enunciado da questão')).toHaveValue('')
     await expect(cartao.locator('[data-motor="gerando"]')).toHaveCount(0)
     await expect(page.getByRole('main')).not.toContainText('Enunciado da primeira pessoa')

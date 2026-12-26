@@ -133,4 +133,6 @@ export const NOMES_NO_PROMETHEUS = {
   leituraDaFolhaDoPapel: ['prova_papel_leitura_total'],
   duracaoDaCorrecaoDoGabarito: ['correcao_gabarito_duracao_seconds_bucket', 'correcao_gabarito_duracao_seconds_count', 'correcao_gabarito_duracao_seconds_sum'],
   aplicacoesRecorrigidas: ['correcao_gabarito_recorrigidas_total'],
+  assistenteConversaReaberta: ['assistente_conversa_reaberta_total'],
+  assistenteMensagemLongaRecusada: ['assistente_mensagem_longa_recusada_total'],
 } as const satisfies Record<keyof typeof METRICS, readonly string[]>

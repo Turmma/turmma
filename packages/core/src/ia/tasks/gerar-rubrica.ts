@@ -5,7 +5,7 @@ import { PROMPT_GERAR_RUBRICA } from '../prompts/gerar-rubrica.js'
 import { problemasDaRubricaGerada } from '../rubrica-gerada.js'
 import { defineTask } from '../task.js'
 import { atribuiNotaNosNiveis } from './gerar-atividade-objetiva.js'
-import { conversaTrazTextoDeAluno, rubricaApontaTextoDeAluno } from './propor-ferramenta.js'
+import { conversaTrazTextoDeAluno, rubricaApontaTextoDeAluno } from '../../conformidade/d55.js'
 
 /** Quantos trechos do material cabem no pedido: a rubrica sai do que o professor preencheu, e o material só a situa (Tech Spec §8: ~8.000 tokens de entrada). */
 export const MAXIMO_DE_TRECHOS_DA_RUBRICA = 3

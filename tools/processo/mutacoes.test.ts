@@ -5,7 +5,9 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 import { VARIAVEL_DO_RELATORIO_DO_E2E } from '../ci/duracao-do-e2e.ts'
+import { alternativasSemBloco, relatorioDasAlternativas } from './alternativas.ts'
 import {
+  alternativasDoDocumento,
   aplicarMutacao,
   argumentosDeVariasLinhas,
   casoFalhouNoRelatorio,
@@ -2835,5 +2837,328 @@ describe('o --faltando e o que a F5b, a F6 e a F6b deixaram escapar', () => {
       expect(lista).toContain('  packages/shared/src/x.ts:2  [limite]  export const q = z.number().int().min(1)\n')
       expect(lista).toContain('  packages/shared/src/x.ts:4  [return-cmp]  return a <= b\n')
     })
+  })
+})
+
+describe('--alternativas: a alternativa de expressão regular e a palavra de lista que o diff tocou e nenhum bloco tira', () => {
+  const script = join(dirname(fileURLToPath(import.meta.url)), 'mutacoes.ts')
+  const DOCUMENTO_DA_CORRECAO = 'tasks/correcoes/x.md'
+  const pastas: string[] = []
+  afterEach(() => {
+    for (const pasta of pastas.splice(0)) rmSync(pasta, { recursive: true, force: true })
+  })
+
+  /** Um repositório com um arquivo versionado e o documento; `novo` é o que a árvore passa a ter. */
+  function repositorio(velho: string, novo: string, documento = '# Correção\n'): string {
+    const raiz = mkdtempSync(join(tmpdir(), 'alternativas-'))
+    pastas.push(raiz)
+    const git = (...argumentos: string[]) => execFileSync('git', argumentos, { cwd: raiz, stdio: 'pipe' })
+    git('init', '-q')
+    git('config', 'user.email', 'teste@exemplo.com')
+    git('config', 'user.name', 'Teste')
+    for (const [arquivo, conteudo] of Object.entries({ 'packages/core/src/guarda.ts': velho, [DOCUMENTO_DA_CORRECAO]: documento })) {
+      mkdirSync(dirname(join(raiz, arquivo)), { recursive: true })
+      writeFileSync(join(raiz, arquivo), conteudo)
+    }
+    git('add', '-A')
+    git('commit', '-q', '-m', 'base')
+    writeFileSync(join(raiz, 'packages/core/src/guarda.ts'), novo)
+    return raiz
+  }
+
+  const rodar = (raiz: string) =>
+    spawnSync(process.execPath, [...process.execArgv, script, '--alternativas', DOCUMENTO_DA_CORRECAO], { cwd: raiz, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: raiz } })
+
+  it('o comando lista as alternativas e as palavras sem bloco, e sai 0', () => {
+    const raiz = repositorio('export const a = 1\n', String.raw`export const PEDE = /\b(nota|conceito)\b/
+export const NOMES = 'Mar Rio'.split(' ')
+`)
+    const saida = rodar(raiz)
+    expect(saida.status).toBe(0)
+    expect(saida.stdout).toContain('packages/core/src/guarda.ts:1  PEDE  `nota`  `conceito`\n')
+    expect(saida.stdout).toContain('packages/core/src/guarda.ts:2  NOMES  `Mar`  `Rio`\n')
+  })
+
+  it('o comando lê a árvore de CLAUDE_PROJECT_DIR, e não a da pasta em que roda', () => {
+    const raiz = repositorio('export const a = 1\n', 'export const PEDE = /nota|conceito/\n')
+    const outra = mkdtempSync(join(tmpdir(), 'alternativas-fora-'))
+    pastas.push(outra)
+    const saida = spawnSync(process.execPath, [...process.execArgv, script, '--alternativas', DOCUMENTO_DA_CORRECAO], { cwd: outra, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: raiz } })
+    expect(saida.stdout).toContain('packages/core/src/guarda.ts:1  PEDE  `nota`  `conceito`\n')
+  })
+
+  it('só a lista que o diff tocou entra, e o bloco do documento é aplicado ao arquivo dele', async () => {
+    const velho = "export const VELHA = /a|b/\nexport const PEDE = /nota/\n"
+    const documento = bloco('arquivo: packages/core/src/guarda.ts', 'teste: packages/core/src/guarda.test.ts', '- export const PEDE = /nota|conceito/', '+ export const PEDE = /nota/')
+    const raiz = repositorio(velho, 'export const VELHA = /a|b/\nexport const PEDE = /nota|conceito/\n', documento)
+    expect(await alternativasDoDocumento(raiz, documento, DOCUMENTO_DA_CORRECAO)).toBe(
+      `Alternativas e palavras de lista que o diff tocou e que nenhum bloco de ${DOCUMENTO_DA_CORRECAO} tira (1):\n  packages/core/src/guarda.ts:2  PEDE  \`nota\`\n`,
+    )
+  })
+
+  it('o bloco de outro arquivo e o bloco que não se aplica não tiram nada; o arquivo que não é código não é lido', async () => {
+    const igual = ['teste: packages/core/src/guarda.test.ts', '- export const PEDE = /nota|conceito/', '+ export const PEDE = /nota/']
+    const documento = [bloco('arquivo: packages/core/src/outro.ts', ...igual), bloco('arquivo: packages/core/src/guarda.ts', 'teste: packages/core/src/guarda.test.ts', '- trecho que não existe', '+ outro')].join('\n')
+    const raiz = repositorio('export const a = 1\n', 'export const PEDE = /nota|conceito/\n', documento)
+    writeFileSync(join(raiz, 'packages/core/src/estilo.css'), 'a { grid-template: /x|y/ }\n')
+    const saida = await alternativasDoDocumento(raiz, documento, DOCUMENTO_DA_CORRECAO)
+    expect(saida).not.toContain('estilo.css')
+    expect(saida).toContain('(2):\n  packages/core/src/guarda.ts:1  PEDE  `nota`  `conceito`\n')
+  })
+
+  it('sem o documento o uso sai 2 com o nome da opção; documento que não existe, avisa e sai 0', () => {
+    const raiz = repositorio('export const a = 1\n', 'export const a = 2\n')
+    const ambiente = { cwd: raiz, encoding: 'utf8' as const, env: { ...process.env, CLAUDE_PROJECT_DIR: raiz } }
+    const semDocumento = spawnSync(process.execPath, [...process.execArgv, script, '--alternativas'], ambiente)
+    expect(semDocumento.status).toBe(2)
+    expect(semDocumento.stderr).toMatch(/^uso: node tools\/processo\/mutacoes\.ts --alternativas </)
+    const inexistente = spawnSync(process.execPath, [...process.execArgv, script, '--alternativas', 'tasks/nao-existe.md'], ambiente)
+    expect(inexistente.status).toBe(0)
+    expect(inexistente.stdout).toMatch(/^não foi possível listar as alternativas sem bloco/)
+  })
+})
+
+describe('--alternativas: o que é lido como expressão regular e como lista de palavras', () => {
+  const todasAsLinhas = (fonte: string) => fonte.split('\n').map((_, indice) => indice + 1)
+  const itens = (fonte: string, mutadas: readonly string[] = [], linhas = todasAsLinhas(fonte)) =>
+    alternativasSemBloco([{ arquivo: 'guarda.ts', fonte, tocadas: new Set(linhas), mutadas }]).map((lista) => [lista.nome, lista.itens])
+
+  it.each([
+    { nome: 'a raiz', padrao: 'a|b', esperado: ['a', 'b'] },
+    { nome: 'o grupo que envolve tudo', padrao: String.raw`\b(nota|conceito)\b`, esperado: ['nota', 'conceito'] },
+    { nome: 'dois grupos lado a lado', padrao: '(a|b) x (c|d)', esperado: ['a', 'b', 'c', 'd'] },
+    { nome: 'o grupo de dentro fica na alternativa', padrao: '(a|b(c|d))', esperado: ['a', 'b(c|d)'] },
+    { nome: 'os prefixos de grupo não entram no item', padrao: '(?:a|b)(?=c|d)(?!e|f)(?<=g|h)(?<!i|j)(?<k>l|m)', esperado: [...'abcdefghijlm'] },
+    { nome: 'o escape não é barra nem grupo', padrao: String.raw`(a\|b|\(c)`, esperado: [String.raw`a\|b`, String.raw`\(c`] },
+    { nome: 'o escape dentro da classe', padrao: String.raw`[\]|]x|y`, esperado: [String.raw`[\]|]x`, 'y'] },
+    { nome: 'a classe não é cortada', padrao: String.raw`[|(\]]x|y`, esperado: [String.raw`[|(\]]x`, 'y'] },
+    { nome: 'o grupo que o fragmento deixa aberto', padrao: String.raw`\b(a|b`, esperado: ['a', 'b'] },
+    { nome: 'o fecho sem abertura é texto', padrao: String.raw`a)|b`, esperado: ['a)', 'b'] },
+    { nome: 'a alternativa vazia não é item', padrao: '(a|b|)', esperado: ['a', 'b'] },
+  ])('a alternativa de topo: $nome', ({ padrao, esperado }) => {
+    expect(itens(`const P = String.raw\`${padrao}\``)).toEqual([['P', esperado]])
+  })
+
+  it('a interpolação vale inteira, e a barra de dentro dela não corta a alternativa', () => {
+    expect(itens('const P = String.raw`(${a || b}|c)`')).toEqual([['P', ['${a || b}', 'c']]])
+  })
+
+  it('a interpolação com chaves dentro vale inteira', () => {
+    expect(itens('const P = String.raw`(${x ?? { a: b || c }.a}|d)`')).toEqual([['P', ['${x ?? { a: b || c }.a}', 'd']]])
+  })
+
+  it('a expressão dentro da interpolação de um elemento também é lida, e o bloco tira o item dela', () => {
+    const fonte = (dentro: string) => `const P = [String.raw\`x\${/${dentro}/.source}\`, 'e'].join('|')`
+    const inteiro = 'x${/c|d/.source}'
+    expect(itens(fonte('c|d'))).toEqual([
+      ['P', [inteiro, 'e']],
+      ['P', ['c', 'd']],
+    ])
+    expect(itens(fonte('c|d'), [fonte('c')])).toEqual([
+      ['P', [inteiro, 'e']],
+      ['P', ['c']],
+    ])
+  })
+
+  it('lê a expressão literal e o texto passado ao construtor RegExp, com new ou sem, com a barra dobrada desfeita', () => {
+    expect(itens("const A = /a|b/g\nconst B = new RegExp('\\\\(c|d')\nconst C = RegExp(`e|f${x}`)\nconst D = new RegExp('g|h' + x)")).toEqual([
+      ['A', ['a', 'b']],
+      ['B', [String.raw`\(c`, 'd']],
+      ['C', ['e', 'f${x}']],
+      ['D', ['g', 'h']],
+    ])
+  })
+
+  it('o texto que não vira expressão não é lido, e o join, o split e o array de outra forma também não', () => {
+    const fonte = [
+      "const a = 'a|b'",
+      'const b = `c|d`',
+      "const c = ['e', 'f'].join(', ')",
+      "const d = 'g,h i'.split(',')",
+      "const e = ['i', 'j']",
+      "const f = ['k', 'z', 2] as const",
+      "const g = ['l', 'm'].flatMap((x) => [x])",
+      "const h = x.join('|')",
+      "const i = x.split(' ')",
+      "const j = ['n', 'o'] as string[]",
+      "const l = x.join()",
+      "const m = { q: 'r' } as const",
+      "const n = outra('s|t')",
+      "const o = /q r/.split(' ')",
+      "const k = String.outra`p|q`",
+    ].join('\n')
+    expect(itens(fonte)).toEqual([])
+  })
+
+  it('o array unido por barra: cada elemento é alternativa, também o source e o que é só um nome, e a barra do elemento se divide', () => {
+    const fonte = "const P = new RegExp(\n  [\n    'a(x|y)',\n    String.raw`b|c`,\n    /d|e/.source,\n    OUTRA,\n  ].join('|'),\n)"
+    expect(itens(fonte)).toEqual([['P', ['a(x|y)', 'b', 'c', 'd', 'e', 'OUTRA']]])
+  })
+
+  it('o elemento que é outra propriedade, e não o source, vale pelo que está escrito', () => {
+    expect(itens("const P = [/a|b/.flags, 'c'].join('|')")).toEqual([
+      ['P', ['/a|b/.flags', 'c']],
+      ['P', ['a', 'b']],
+    ])
+  })
+
+  it('o elemento de um join com o grupo sozinho entrega as alternativas de dentro', () => {
+    expect(itens("const P = ['(a|b)'].join('|')")).toEqual([['P', ['a', 'b']]])
+  })
+
+  it('o que está dentro de um elemento ou de uma interpolação também é lido', () => {
+    expect(itens("const P = [f(/a|b/), 'c'].join('|')")).toEqual([
+      ['P', ['f(/a|b/)', 'c']],
+      ['P', ['a', 'b']],
+    ])
+    expect(itens('const Q = String.raw`x${/c|d/.source}y`')).toEqual([['Q', ['c', 'd']]])
+  })
+
+  it('lê o as const de textos, o split por espaço e o flatMap com split, palavra a palavra', () => {
+    const fonte = [
+      "export const A = ['um', 'dois'] as const",
+      "const B = new Set('tres  quatro'.split(' '))",
+      "const C = ['cinco seis', 'sete'].flatMap((familia) => familia.split(' '))",
+    ].join('\n')
+    expect(itens(fonte)).toEqual([
+      ['A', ['um', 'dois']],
+      ['B', ['tres', 'quatro']],
+      ['C', ['cinco', 'seis', 'sete']],
+    ])
+  })
+
+  it('o nome é o da declaração mais próxima: const, função, propriedade e método; fora de todas, solta', () => {
+    const fonte = ['function f() { return /a|b/ }', 'const o = { chave: /c|d/ }', 'class K { m() { return /e|f/ } }', 'x(/g|h/)', 'export default function () { return /i|j/ }', 'const v = /k|l/.source'].join('\n')
+    expect(itens(fonte).map(([nome]) => nome)).toEqual(['f', 'chave', 'm', '(solta)', '(solta)', 'v'])
+  })
+
+  it('a lista entra quando qualquer linha dela é nova, e fica de fora quando nenhuma é', () => {
+    const fonte = "const x = 1\nconst P = [\n  'a',\n  'b',\n] as const\nconst y = 2"
+    expect(itens(fonte, [], [1, 6])).toEqual([])
+    for (const linha of [2, 3, 5]) expect(itens(fonte, [], [linha])).toEqual([['P', ['a', 'b']]])
+  })
+
+  it('o item repetido aparece uma vez', () => {
+    expect(itens('const P = /(a|b) (a|c)/')).toEqual([['P', ['a', 'b', 'c']]])
+  })
+
+  it('o bloco que tira um item e deixa os outros o tira da lista, mesmo que o grupo fique com um só', () => {
+    expect(itens('const P = /(a|b|c)/', ['const P = /(a|c)/'])).toEqual([['P', ['a', 'c']]])
+    expect(itens('const P = /(a|b)/', ['const P = /(a)/'])).toEqual([['P', ['a']]])
+    expect(itens("const P = ['a', 'b'] as const", ["const P = ['b'] as const"])).toEqual([['P', ['b']]])
+    expect(itens("const P = ['a', 'b'] as const", ["const P = ['b'] as const", "const P = ['a'] as const"])).toEqual([])
+  })
+
+  it('o bloco que troca a expressão inteira, ou tira dois de uma vez, não prova item nenhum', () => {
+    expect(itens('const P = /a|b|c/', ['const P = /(?!)/'])).toEqual([['P', ['a', 'b', 'c']]])
+    expect(itens('const P = /a|b|c/', ['const P = /c/'])).toEqual([['P', ['a', 'b', 'c']]])
+    expect(itens('const P = /a|b/', ['const Q = 1'])).toEqual([['P', ['a', 'b']]])
+  })
+
+  it.each([
+    { nome: 'o grupo de dentro encurtado', antes: '(nota|conceito(s|zinho))', depois: '(nota|conceito(s))', ficam: ['nota', 'conceito(s|zinho)'] },
+    { nome: 'o quantificador tirado', antes: '(nota|conceitos?)', depois: '(nota|conceito)', ficam: ['nota', 'conceitos?'] },
+    { nome: 'a alternativa alargada', antes: 'nota|b', depois: 'notas?|b', ficam: ['nota', 'b'] },
+    { nome: 'a alternativa trocada por outra coisa', antes: 'a|b', depois: '(?!)|b', ficam: ['a', 'b'] },
+    { nome: 'a alternativa esvaziada', antes: 'a|b', depois: '|b', ficam: ['a', 'b'] },
+    { nome: 'o cifrão com quantificador, que não é interpolação', antes: 'a${1}|b|c', depois: 'a${2}|c', ficam: ['a${1}', 'b', 'c'] },
+    { nome: 'o quantificador do grupo tirado junto', antes: '(a|b)?', depois: '(a)', ficam: ['a', 'b'] },
+  ])('o bloco que reescreve não tira: $nome', ({ antes, depois, ficam }) => {
+    expect(itens(`const P = /${antes}/`, [`const P = /${depois}/`])).toEqual([['P', ficam]])
+  })
+
+  it('a alternativa tirada de um grupo de dentro conta, e a interpolação sem lista se distingue pelo nome', () => {
+    expect(itens('const P = /x(a|b)|y/', ['const P = /x(a|b)/'])).toEqual([['P', ['x(a|b)']]])
+    expect(itens('const P = String.raw`${A}|${B}`', ['const P = String.raw`${A}`'])).toEqual([['P', ['${A}']]])
+  })
+
+  it('a lista dentro de um elemento opaco ou de um modelo sai com o bloco que a tira', () => {
+    expect(itens("const P = [f(/a|b/), 'c'].join('|')", ["const P = [f(/b/), 'c'].join('|')"])).toEqual([
+      ['P', ['f(/a|b/)', 'c']],
+      ['P', ['b']],
+    ])
+    expect(itens('const P = String.raw`e|${/c|d/.source}`', ['const P = String.raw`e|${/c/.source}`'])).toEqual([
+      ['P', ['e', '${/c|d/.source}']],
+      ['P', ['c']],
+    ])
+  })
+
+  it('tirar a palavra de uma declaração não a tira de outra', () => {
+    const fonte = 'const P = /fez|deu/\nconst Q = /fez|viu/'
+    expect(itens(fonte, ['const P = /deu/\nconst Q = /fez|viu/'])).toEqual([
+      ['P', ['deu']],
+      ['Q', ['fez', 'viu']],
+    ])
+  })
+
+  it('o item de dentro de um grupo e o de topo de mesmo texto são dois: o bloco só tira o que ele tirou', () => {
+    const fonte = 'const P = /(s|conceito(s|zinho))/'
+    expect(itens(fonte, ['const P = /(s|conceito(zinho))/'])).toEqual([['P', ['s', 'conceito(s|zinho)']]])
+    expect(itens(fonte, ['const P = /(conceito(s|zinho))/'])).toEqual([['P', ['conceito(s|zinho)']]])
+  })
+
+  it('o item repetido precisa de um bloco para cada lugar, na mesma expressão e em duas listas da declaração', () => {
+    const fonte = 'const P = /(a|b) (a|c)/'
+    expect(itens(fonte, ['const P = /(b) (a|c)/'])).toEqual([['P', ['b', 'a', 'c']]])
+    expect(itens(fonte, ['const P = /(b) (a|c)/', 'const P = /(a|b) (c)/'])).toEqual([['P', ['b', 'c']]])
+    expect(itens('const P = [/a|b/, /a|c/]', ['const P = [/b/, /a|c/]'])).toEqual([
+      ['P', ['b']],
+      ['P', ['a', 'c']],
+    ])
+  })
+
+  it.each([
+    { nome: 'a flag', antes: 'const P = /a|b/', depois: 'const P = /b/i' },
+    { nome: 'a ordem', antes: 'const P = /a|b|c/', depois: 'const P = /c|b/' },
+    { nome: 'outra linha do arquivo', antes: 'const P = /a|b/\nconst n = 1', depois: 'const P = /b/\nconst n = 2' },
+    { nome: 'a função do flatMap', antes: "const P = ['a b'].flatMap((x) => x.split(' '))", depois: "const P = ['b'].flatMap((x) => x.split(' ').slice(1))" },
+  ])('o bloco que tira o item e muda mais alguma coisa não conta: $nome', ({ antes, depois }) => {
+    expect(itens(antes, [depois])).toEqual(itens(antes))
+  })
+
+  it('espaço, comentário e vírgula do fim não são mudança', () => {
+    expect(itens("const P = [\n  'a', // um\n  'b',\n].join('|')", ["const P = ['b'].join('|')"])).toEqual([['P', ['b']]])
+  })
+
+  it('o elemento e a alternativa que têm lista dentro saem com o bloco que os tira inteiros', () => {
+    expect(itens("const P = [f(/a|b/), 'c'].join('|')", ["const P = ['c'].join('|')"])).toEqual([
+      ['P', ['c']],
+      ['P', ['a', 'b']],
+    ])
+    expect(itens('const P = String.raw`e|x${/c|d/.source}`', ['const P = String.raw`e`'])).toEqual([
+      ['P', ['e']],
+      ['P', ['c', 'd']],
+    ])
+  })
+
+  it('a lista de um `${…}` dentro de uma classe também é lida', () => {
+    expect(itens('const P = String.raw`[${/c|d/.source}]x|y`')).toEqual([
+      ['P', ['[${/c|d/.source}]x', 'y']],
+      ['P', ['c', 'd']],
+    ])
+  })
+
+  it('duas listas na mesma declaração: o bloco tira o item de uma', () => {
+    expect(itens('const P = [/a|b/, /c|d/]', ['const P = [/b/, /c|d/]'])).toEqual([
+      ['P', ['b']],
+      ['P', ['c', 'd']],
+    ])
+  })
+
+  it('o que está dentro do item sai com ele, e não conta contra o irmão de mesmo texto', () => {
+    expect(itens('const P = /x|y(x|z)/', ['const P = /x/'])).toEqual([['P', ['x']]])
+    expect(itens('const P = /x|y(x|z)/', ['const P = /w/'])).toEqual([['P', ['x', 'y(x|z)']]])
+  })
+
+  it('o espaço dobrado não é palavra, e o bloco que tira a vizinha dele conta', () => {
+    expect(itens("const P = 'um  dois tres'.split(' ')", ["const P = 'um tres'.split(' ')"])).toEqual([['P', ['um', 'tres']]])
+  })
+
+  it('o relatório soma os itens; sem nenhum, diz que nada fica sem bloco', () => {
+    const listas = [{ arquivo: 'a.ts', linha: 3, nome: 'P', itens: ['x', 'y'] }, { arquivo: 'b.ts', linha: 1, nome: 'Q', itens: ['z'] }]
+    expect(relatorioDasAlternativas(listas, 'd.md')).toBe(
+      'Alternativas e palavras de lista que o diff tocou e que nenhum bloco de d.md tira (3):\n  a.ts:3  P  `x`  `y`\n  b.ts:1  Q  `z`\n',
+    )
+    expect(relatorioDasAlternativas([], 'd.md')).toBe('Nenhuma alternativa nem palavra de lista que o diff tocou fica sem bloco em d.md.\n')
   })
 })

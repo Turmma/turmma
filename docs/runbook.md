@@ -1864,6 +1864,108 @@ para o código anterior, com a migration `0070` já aplicada. A `0070` só expan
 
 **Depois:** registre no `TODO.md` a janela da volta e as provas no papel que estavam abertas (só contagem por escola), e confira que cada uma foi encerrada pela professora, e não pela rotina.
 
+## Subir o código da F7: o `worker-ia` antes da API e da web (procedimento)
+
+*Procedimento, não alerta: não há regra em `infra/grafana/alertas/`. Vale para a subida da chat-e-ferramentas-professor (F7; Tech Spec, seção 7c), em que o cartão passa a mandar a conversa em que gerou.*
+
+**Por quê.** O pedido do cartão grava o `conversaId` na `entrada` da execução, e o `worker-ia` valida a entrada por um esquema estrito. O `worker-ia` anterior recusa a chave: a execução termina `falhou`, com `NAO_ENCONTRADO`, e a professora vê a falha no cartão. O `worker-ia` novo lê a entrada com e sem a chave, por isso ele sobe primeiro.
+
+**Ordem, fora do horário letivo** (regra 80, item 9), depois das migrations:
+
+1. Suba o `worker-ia` novo: `docker compose up -d --no-deps worker-ia-1 worker-ia-2`.
+2. Só com os dois saudáveis (`docker compose ps worker-ia-1 worker-ia-2`), suba a API e a web, **sem intervalo** depois do passo 1.
+
+Entre os dois passos o `worker-ia` novo já pode gravar a proposta sem `tema` (a da conversa com texto colado). A API anterior valida cada mensagem na leitura e falha na conversa inteira daquela professora, até a API nova subir.
+
+Se a subida juntou tudo de uma vez e um cartão falhou na janela, basta a professora gerar de novo. A API nova já não tem `GET /v1/assistente/conversa`: a aba aberta com a web anterior à F7 recebe 404 na conversa até recarregar.
+
+## Voltar o código depois da F7 (rollback)
+
+*Procedimento, não alerta: não há regra em `infra/grafana/alertas/`. Vale para a volta da versão com várias conversas por professor no Assistente (chat-e-ferramentas-professor, F7; migrations `0080` a `0082`; Tech Spec, seção 7c) para a de antes dela. As colunas e o check novos **ficam**: `titulo` e `atualizada_em` têm padrão, e o código anterior grava sem citá-los. O que o procedimento prova está em `apps/api/test/volta-da-f7.int.test.ts`, que roda os blocos de SQL desta seção.*
+
+**Deploy e volta fora do horário letivo** (regra 80, item 9). **Vale com dado real:** perdem-se as conversas que a professora já tinha apagado, que o código anterior mostraria de novo, e também os **títulos** e a **separação** entre as conversas que o bloco junta. O roll-forward não traz nada disso de volta.
+
+**O que o código anterior faz com o que a F7 deixou.** Ele conta com **uma** conversa por pessoa: com duas, a leitura mistura as mensagens das duas numa lista só, a gravação escolhe uma qualquer, e a conversa apagada volta à tela. E recusa a linha do artefato e a proposta de ferramenta sem `tema`, a que o Assistente faz ao texto colado: uma delas derruba a leitura da conversa inteira. O bloco apaga de vez as apagadas, troca essas duas linhas por texto, junta o que sobrou numa conversa por pessoa e recria o índice único.
+
+**Antes de voltar:**
+
+1. Pare a API e deixe o `worker-ia` de pé até `select count(*) from execucao_agente where tarefa in ('propor_ferramenta', 'gerar_atividade_objetiva', 'gerar_plano_de_aula', 'adaptar_atividade', 'gerar_rubrica') and estado in ('pendente', 'rodando')` dar 0.
+2. Pare o worker. Com o `worker-ia` parado ou o provedor fora, a contagem não zera: **não siga**. A execução que sobrar pode gravar a resposta numa conversa que o bloco juntou.
+3. Liste o que vai mudar, na entrada do `psql` (`docker compose exec -T postgres psql -U educa -1 -v ON_ERROR_STOP=1`). Só contagem, por escola:
+
+```sql
+-- volta-da-f7: lista, antes do bloco
+select t.escola_id, count(*) as conversas, count(*) filter (where t.apagada_em is not null) as apagadas,
+       coalesce(sum((select count(*) from mensagem_agente m where m.escola_id = t.escola_id and m.thread_id = t.id and m.conteudo ->> 'tipo' = 'artefato_gerado')), 0) as artefatos_na_conversa
+  from thread_agente t
+ group by t.escola_id
+ order by t.escola_id;
+```
+
+4. **Só com a API e o worker parados** (passos 1 e 2), rode o bloco, numa transação só (o `do` é um comando e vale inteiro ou nada):
+
+```sql
+-- volta-da-f7: bloco, antes de subir o código anterior
+-- Age sobre TODAS as escolas do banco (nenhuma cláusula de escola): é a volta do código, que é um só para todas. Nenhuma mensagem passa de uma escola, de um ano ou de uma pessoa para outra.
+do $$
+begin
+  -- As conversas que a professora apagou saem de vez, com as mensagens (a chave `mensagem_agente_thread_do_ano_da_escola_fk` as leva em cascata).
+  delete from thread_agente where apagada_em is not null;
+  -- O que um cartão criou dentro da conversa vira o texto fixo abaixo: o código anterior recusa `artefato_gerado`. O artefato fica em Criados.
+  update mensagem_agente set conteudo = jsonb_build_object('tipo', 'texto', 'texto', 'Aqui foi criado um material, que está em Criados.', 'citacoes', '[]'::jsonb)
+   where conteudo ->> 'tipo' = 'artefato_gerado';
+  -- A proposta sem `tema` (texto colado) vira o texto dela: o código anterior exige o `tema`. A da rubrica nunca o leva, e fica.
+  update mensagem_agente set conteudo = jsonb_build_object('tipo', 'texto', 'texto', conteudo ->> 'texto', 'citacoes', '[]'::jsonb)
+   where conteudo ->> 'tipo' = 'proposta_de_ferramenta' and conteudo -> 'proposta' ->> 'ferramenta' <> 'rubrica' and conteudo -> 'proposta' -> 'parametros' ->> 'tema' is null;
+  -- O pedido do cartão guardava a conversa em que nasceu, chave que o código anterior recusa. Os parâmetros ficam.
+  update execucao_agente set entrada = entrada - 'conversaId' where entrada ? 'conversaId';
+  -- Uma conversa por escola, ano, pessoa e agente: as mensagens vão para a mais recente.
+  update mensagem_agente m set thread_id = j.fica
+    from (select escola_id, id, first_value(id) over (partition by escola_id, ano_letivo_id, usuario_id, agente order by atualizada_em desc, id desc) as fica from thread_agente) j
+   where j.escola_id = m.escola_id and j.id = m.thread_id and j.id <> j.fica;
+  -- As outras, agora vazias, saem.
+  delete from thread_agente t
+   where exists (select 1 from thread_agente o
+                  where o.escola_id = t.escola_id and o.ano_letivo_id = t.ano_letivo_id and o.usuario_id = t.usuario_id and o.agente = t.agente
+                    and (o.atualizada_em, o.id) > (t.atualizada_em, t.id));
+  create unique index thread_agente_uma_por_pessoa on thread_agente (escola_id, ano_letivo_id, usuario_id, agente);
+end
+$$;
+```
+
+Confira depois, só com contagem; deve dar 0:
+
+```sql
+-- confere-a-volta-da-f7: contagem, depois do bloco
+select count(*) from (
+  select 1 from thread_agente where apagada_em is not null
+  union all
+  select 1 from thread_agente group by escola_id, ano_letivo_id, usuario_id, agente having count(*) > 1
+  union all
+  select 1 from mensagem_agente where conteudo ->> 'tipo' = 'artefato_gerado'
+  union all
+  select 1 from mensagem_agente where conteudo ->> 'tipo' = 'proposta_de_ferramenta' and conteudo -> 'proposta' ->> 'ferramenta' <> 'rubrica' and conteudo -> 'proposta' -> 'parametros' ->> 'tema' is null
+  union all
+  select 1 from execucao_agente where entrada ? 'conversaId'
+) restantes;
+```
+
+**Na volta para a versão nova (roll-forward):** com a API e o worker parados, antes de subir, rode o bloco abaixo. O índice único impediria a segunda conversa de cada pessoa, e o código anterior não atualiza `atualizada_em`, que é o que ordena as conversas. As migrations já estão aplicadas.
+
+```sql
+-- volta-da-f7: roll-forward, antes de subir de novo a versão nova
+do $$
+begin
+  drop index if exists thread_agente_uma_por_pessoa;
+  update thread_agente t set atualizada_em = coalesce((select max(m.criada_em) from mensagem_agente m where m.escola_id = t.escola_id and m.thread_id = t.id), t.criada_em);
+end
+$$;
+```
+
+**Não faça:** rodar o bloco com a API ou o worker de pé; rodar o bloco sem depois rodar o do roll-forward na volta à versão nova (o primeiro envio de quem já tem conversa falharia); desfazer as migrations `0080` a `0082`.
+
+**Depois:** registre no `TODO.md` a janela (de quando a quando) e o **total** de conversas e de apagadas, somando as escolas. Sem `escola_id` e sem contagem por escola: o repositório é público, e numa escola com um só professor a contagem descreve uma pessoa.
+
 ## A D62 na subida: o `worker-ia` parado (procedimento)
 
 *Procedimento, não alerta: não há regra própria em `infra/grafana/alertas/`; o sinal é o healthcheck do `worker-ia` (o batimento não bate) e, com a fila esperando, o alerta "Job
@@ -2610,8 +2712,8 @@ VPS de produção (D82), onde o hash `t=12` ainda não foi medido** (`TODO.md`).
 
 ## Esteira vermelha no e2e
 
-O e2e roda em **treze fatias**, cada uma num job próprio (`e2e 1/13` a `e2e 13/13`), com o seu compose e
-o seu `--shard=<i>/13` do Playwright; uma fatia vermelha não cancela as outras. A quinta entrou em
+O e2e roda em **catorze fatias**, cada uma num job próprio (`e2e 1/14` a `e2e 14/14`), com o seu compose e
+o seu `--shard=<i>/14` do Playwright; uma fatia vermelha não cancela as outras. A quinta entrou em
 13/10/2026, com a suíte em 776 casos commitados e 818 com os 42 do e2e da 6.0 da X1: em quatro fatias eram
 194 por fatia (uns 27 min, no limite de 27) e 205 (uns 28 min, acima dele); em cinco, 156 e 164 (uns 23 e 24 min;
 `tasks/correcoes/2026-10-13-quinta-fatia-do-e2e.md`). A sexta entrou em 16/10/2026, com a suíte em 990 casos
@@ -2637,8 +2739,11 @@ fatia só com o commitado (uns 27 min, no limite) e 198 com a 12.0 (uns 28 min, 
 `tasks/correcoes/2026-11-28-e2e-decima-segunda-fatia.md`). A décima terceira entrou em 06/12/2026, com a suíte em 2364 casos
 commitados e 2384 com os 20 do e2e da 12.0 de `discursiva-e-redacao` (10 casos em cada um dos dois projetos): em doze fatias eram 197 por
 fatia só com o commitado (uns 27 min, no limite) e 199 com a 12.0 (uns 28 min, acima dele); em treze, 184 (uns 26 min;
-`tasks/correcoes/2026-12-06-e2e-decima-terceira-fatia.md`). Em treze fatias o limite continua 197 casos por fatia, 2561 no
-total, 177 a mais que os 2384 de hoje: é o ponto em que a décima quarta fatia passa a ser pedida. O total de fatias está
+`tasks/correcoes/2026-12-06-e2e-decima-terceira-fatia.md`). A décima quarta entrou em 22/12/2026, com a suíte em 2556 casos
+commitados e 2576 com os 20 do e2e da 5.0 de `chat-e-ferramentas-professor`: em treze fatias eram 197 por fatia só com o
+commitado (uns 27 min, no limite) e 199 com a 5.0 (uns 28 min, acima dele); em catorze, 184 (uns 26 min;
+`tasks/correcoes/2026-12-22-e2e-decima-quarta-fatia.md`). Em catorze fatias o limite continua 197 casos por fatia, 2758 no
+total, 182 a mais que os 2576 de hoje: é o ponto em que a décima quinta fatia passa a ser pedida. O total de fatias está
 escrito em quatro lugares: a matriz, o `name` do job e o `--shard` do passo em `.github/workflows/ci.yml`, e
 `FATIAS_DO_E2E` em `tools/processo/esteira.ts`, que o censo lê. Cada fatia publica o
 diretório de saída do Playwright quando falha ou é cancelada: artefato **`traco-do-e2e-<i>`**, com o
@@ -2656,7 +2761,7 @@ serviços no próprio job.
 
 Vermelho de e2e que não reproduz na máquina segura a tarefa seguinte (regra 40, D52): trate como
 defeito pela correção (`corrigir`), com a causa achada no traço, e não repetindo a execução até passar. Para
-repetir só a fatia na máquina: `node tools/ci/e2e.ts --shard=<i>/13`, que sobe o compose limpo como a
+repetir só a fatia na máquina: `node tools/ci/e2e.ts --shard=<i>/14`, que sobe o compose limpo como a
 esteira. A fatia começa com o banco vazio e roda só a parte dela: caso que passa na suíte inteira e
 falha na fatia depende de outro spec ter rodado antes, e isso é o defeito.
 
@@ -2672,7 +2777,7 @@ Dois sinais chegam antes do cancelamento. `tools/ci/esteira.test.ts` refaz a con
 fatia e reprova no portão local e no job `unidade` quando uma delas passa de 60% do teto, mesmo pela
 média. E `tools/ci/e2e.ts` mede a etapa de testes de cada fatia e, quando ela passa desse limiar (60% do
 teto menos o custo fixo), deixa a anotação **"e2e perto do teto"** no resumo da execução, mesmo verde.
-Qualquer um dos dois pede mais fatias: acrescentar o número à `matrix.fatia` e trocar o total (hoje `/13`)
+Qualquer um dos dois pede mais fatias: acrescentar o número à `matrix.fatia` e trocar o total (hoje `/14`)
 pelo novo no `name` do job e no passo `npm run ci:e2e`, e acrescentar o número a `FATIAS_DO_E2E`; a guarda confere
 os três contra o tamanho da matriz. Subir o `timeout-minutes` ou baixar as
 constantes de `tools/ci/prazo-do-e2e.ts` para o teste passar não é saída.

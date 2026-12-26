@@ -32,8 +32,7 @@ para professor e coordenação em qualquer lugar (D51).
 ## Quem constrói
 
 **Joaquim** implementa, com o Claude executando as tarefas do processo SDD e o Joaquim
-revisando. **Gabriel** cuida de marca, landing page, benchmark e comercial. Mercado, preço
-e concorrência estão em `docs/negocio.md`.
+revisando. **Gabriel** cuida de marca, landing page, benchmark e comercial.
 
 ## Quem é quem
 

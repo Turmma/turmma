@@ -43,6 +43,8 @@ const INSERCOES = {
   tempo_adicional: `insert into tempo_adicional (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, percentual, concedido_por) select escola, ano, aplicacao, aluno, 25, autor from v`,
   convocado_da_segunda_chamada: `insert into convocado_da_segunda_chamada (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id) select escola, ano, aplicacao, aluno from v`,
   contestacao_de_questao: `insert into contestacao_de_questao (escola_id, ano_letivo_id, atividade_aplicada_id, aluno_id, questao, alternativa) select escola, ano, aplicacao, aluno, 1 + n % 20, 1 from v`,
+  // Uma em quarenta é da pessoa medida; as outras são de quem só existe nas linhas.
+  thread_agente: `insert into thread_agente (escola_id, ano_letivo_id, usuario_id, agente, atualizada_em) select escola, ano, case when n % ${String(TURMAS_DO_VOLUME)} = 0 then autor else aluno end, 'assistente_de_ensino', now() - n * interval '1 minute' from v`,
   entrega: `insert into entrega (escola_id, ano_letivo_id, turma_id, funcao, tipo, atividade_aplicada_id, estado) select escola, ano, turma, 'correcao_de_objetiva', 'lote_de_correcao', aplicacao, 'pendente' from v`,
 } as const
 

@@ -20,7 +20,8 @@ import { horizontalOverflow, larguraExcedenteDoDialogo, seriousViolations } from
 async function pedirAtividade(page: Page, pedido: string, hasTouch: boolean): Promise<Locator> {
   await caixa(page).fill(pedido)
   await activate(page.getByRole('button', { name: 'Enviar' }), hasTouch)
-  await expect(page).toHaveURL(/\/professor\/conversa$/)
+  // A API de verdade responde o `202` com a conversa que abriu: o endereço passa a ser o dela.
+  await expect(page).toHaveURL(/\/professor\/conversa\/[0-9a-f-]{36}$/, { timeout: SIGN_IN_TIMEOUT_MS })
   // A fala dela, uma vez só (o "Você:" é o que o leitor de tela ouve antes da bolha).
   await expect(conversa(page).getByText(`Você: ${pedido}`)).toHaveCount(1, { timeout: SIGN_IN_TIMEOUT_MS })
   const escolha = conversa(page).getByRole('group', { name: /Quer que eu abra a ferramenta Atividade com 5 questões/ })

@@ -46,7 +46,7 @@ export const CLASSIFICACAO_DAS_TABELAS: Readonly<Record<string, ClassificacaoDaT
   mensagem_tutor: categoria(['conversa_tutor'], 'aluno_id'),
   sinal_tutor: categoria(['sinal_tutor'], 'aluno_id'),
   mensagem_agente: categoria(['conversa_professor'], 'thread_id'),
-  // A thread vazia sai junto com a última mensagem dela.
+  // A conversa (várias por pessoa a partir da F7), com o título, a data da última mensagem e a exclusão: a thread vazia sai junto com a última mensagem dela.
   thread_agente: categoria(['conversa_professor'], 'usuario_id'),
   execucao_agente: categoria(['execucao_agente'], 'solicitada_por'),
   // A entrada e a saída saem pelo texto do modelo; o aluno, pelo consumo por aluno. A linha, com os números, fica.

@@ -2,7 +2,7 @@ import type { MensagemDaConversa, MensagemDoAgente } from '@educa/shared'
 import { describe, expect, it } from 'vitest'
 import type { CicloDeExecucao } from '../../../api/ciclo-de-execucao'
 import { mensagemAoAssistenteRequestSchema } from '@educa/shared'
-import { cartaoDaProposta, itensDaConversa, marcaDoFim, mensagensNaTela, pedidoDeSoConversar, pendenteNaConversa, propostaQuePergunta } from './conversa'
+import { cartaoDaProposta, ficaDepoisDoCartao, itensDaConversa, marcaDoFim, mensagensNaTela, pedidoDeSoConversar, pendenteNaConversa, propostaQuePergunta } from './conversa'
 import type { PedidoDaConversa } from './memoria-do-professor'
 
 const TURMA = '0190f5a0-0000-7000-8000-00000000002b'
@@ -74,6 +74,24 @@ describe('o que a conversa mostra além do que a API já devolveu', () => {
     expect(marcaDoFim(itensDaConversa([...recentes, dela('05', 'quinta')], undefined), undefined)).not.toBe(marcaDoFim(itensDaConversa(recentes, undefined), undefined))
     expect(marcaDoFim(itensDaConversa(recentes, pendenteNaConversa(recentes, enviando)), 'enviando')).not.toBe(marcaDoFim(itensDaConversa(recentes, undefined), undefined))
     expect(marcaDoFim(itensDaConversa(recentes, pendenteNaConversa(recentes, esperando)), 'esperando')).not.toBe(marcaDoFim(itensDaConversa(recentes, pendenteNaConversa(recentes, enviando)), 'enviando'))
+  })
+
+  const gerado = (n: string): MensagemDaConversa => ({ id: id(n), criadaEm: '2026-10-05T13:00:10.000Z', autor: 'agente', tipo: 'artefato_gerado', artefatoId: id('90'), ferramenta: 'rubrica', titulo: 'Rubrica de mol' })
+
+  it('o pedido que a conversa já tem não volta a aparecer quando um cartão gera algo depois dele', () => {
+    const falhou = { etapa: 'falhou', pedido: PEDIDO, chaveEnvio: 'chave-1', erro: 'SEM_MATERIAL_DA_SERIE', execucaoId: EXECUCAO } as const
+    expect(pendenteNaConversa([dela('01', PEDIDO.texto), gerado('02'), gerado('03')], falhou)).toEqual({ pensando: false, erro: 'SEM_MATERIAL_DA_SERIE' })
+  })
+
+  it('a linha do que o cartão gerou não muda o fim da conversa: quem lê o resultado não é levada embora', () => {
+    const recentes = [dela('01', 'oi'), doAgente('02', 'Resposta.')]
+    expect(marcaDoFim(itensDaConversa([...recentes, gerado('03')], undefined), undefined)).toBe(marcaDoFim(itensDaConversa(recentes, undefined), undefined))
+  })
+
+  it('só a linha do que o cartão aberto gerou é desenhada depois dele: nem a de outro artefato, nem a sem id, nem uma fala, nem o pedido no ar', () => {
+    const itens = itensDaConversa([dela('01', 'oi'), gerado('02'), { ...gerado('03'), artefatoId: null } as MensagemDaConversa], { pedido: 'outro', pensando: true })
+    expect(itens.map((item) => ficaDepoisDoCartao(item, [id('90')]))).toEqual([false, true, false, false])
+    expect(itens.map((item) => ficaDepoisDoCartao(item, [id('91')]))).toEqual([false, false, false, false])
   })
 
   it('a falha fica com o código, e o pedido continua na tela para ser repetido', () => {

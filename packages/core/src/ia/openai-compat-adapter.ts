@@ -31,6 +31,9 @@ export function renderizarDado(dado: PromptData): string {
   return `${ABRE_DADO} tipo="${dado.tipo}"${atributos}>\n${neutralizarCerca(dado.corpo)}\n${FECHA_DADO}`
 }
 
+/** A temperatura de toda chamada: a medida da D55 a registra (`tools/ia/medir-d55.ts`). Semente não é enviada. */
+export const TEMPERATURA_DAS_CHAMADAS = 0.2
+
 const esquemasEmJson = new WeakMap<object, string>()
 
 /** O JSON Schema da saída, tirado do mesmo zod que valida: o que se pede ao modelo e o que se confere não divergem. */
@@ -113,7 +116,7 @@ export class OpenAICompatAdapter implements ModelAdapter {
       model: modelo,
       messages: mensagens,
       stream: false,
-      temperature: 0.2,
+      temperature: TEMPERATURA_DAS_CHAMADAS,
       max_tokens: chamada.tarefa.maximoDeTokensDeSaida,
       response_format: { type: 'json_object' },
       // O modelo local raciocina por padrão. Toda tarefa daqui é de saída estruturada: o raciocínio sai desligado.

@@ -4,6 +4,11 @@
  */
 export const TIME_QUERY_KEY = ['time'] as const
 export const CONVERSA_QUERY_KEY = ['assistente', 'conversa'] as const
+/**
+ * A lista das conversas. Começa pela de cima: quem invalida a conversa relê a lista junto; quem só mexeu na lista a invalida sozinha.
+ * Os dois segmentos depois do prefixo são o que a separa da chave de uma conversa, que tem um só (o id do endereço, seja qual for).
+ */
+export const CONVERSAS_QUERY_KEY = [...CONVERSA_QUERY_KEY, 'lista', 'todas'] as const
 export const ARTEFATOS_QUERY_KEY = ['artefatos'] as const
 export const ENTREGAS_QUERY_KEY = ['entregas'] as const
 export const EXECUCOES_QUERY_KEY = ['execucoes'] as const

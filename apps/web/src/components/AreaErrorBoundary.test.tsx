@@ -142,7 +142,8 @@ describe('uma tela que quebra fora de uma área mostra a falha com o caminho de 
   })
 
   it('dentro de uma área, a fronteira da área pega primeiro: a casca fica de pé, e a Falha é a da área', async () => {
-    abrir('/professor/turmas')
+    // Fora de Turmas, onde a lateral começa recolhida e o nome não está escrito (chat-e-ferramentas-professor, 16.0).
+    abrir('/professor/ferramentas')
     expect(await screen.findByRole('heading', { level: 1, name: 'Não foi possível carregar esta parte do Turmma' })).toBeTruthy()
     // A casca da escola continua: o nome da pessoa, e a Falha dentro dela; o título da fronteira de fora não aparece.
     expect(await screen.findByText('Camila Souza')).toBeTruthy()

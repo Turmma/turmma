@@ -12,6 +12,7 @@ import type {
   GabaritoLidoResponse,
   RecorrecaoDaTela,
   RespostasDiscursivasResponse,
+  ResumoDaConversa,
   SinaisResponse,
   UsoDoTutorResponse,
   ResultadoDaExecucao,
@@ -46,7 +47,10 @@ interface Resposta {
 
 type Rota =
   | 'time'
+  | 'conversas'
   | 'conversa'
+  | 'renomearConversa'
+  | 'apagarConversa'
   | 'mensagens'
   | 'execucao'
   | 'gerar'
@@ -81,7 +85,10 @@ type Rota =
 
 const ROTAS: readonly { readonly rota: Rota; readonly metodo: string; readonly caminho: RegExp }[] = [
   { rota: 'time', metodo: 'GET', caminho: /^\/v1\/time$/ },
-  { rota: 'conversa', metodo: 'GET', caminho: /^\/v1\/assistente\/conversa$/ },
+  { rota: 'conversas', metodo: 'GET', caminho: /^\/v1\/assistente\/conversas$/ },
+  { rota: 'conversa', metodo: 'GET', caminho: /^\/v1\/assistente\/conversas\/([^/]+)\/mensagens$/ },
+  { rota: 'renomearConversa', metodo: 'PATCH', caminho: /^\/v1\/assistente\/conversas\/([^/]+)$/ },
+  { rota: 'apagarConversa', metodo: 'DELETE', caminho: /^\/v1\/assistente\/conversas\/([^/]+)$/ },
   { rota: 'mensagens', metodo: 'POST', caminho: /^\/v1\/assistente\/mensagens$/ },
   { rota: 'execucao', metodo: 'GET', caminho: /^\/v1\/execucoes\/([^/]+)$/ },
   { rota: 'gerar', metodo: 'POST', caminho: /^\/v1\/ferramentas\/([^/]+)\/gerar$/ },
@@ -138,9 +145,22 @@ export const MATERIAL = randomUUID()
 export const TITULO_DO_MATERIAL = 'Química 2, cap. 7 — Estequiometria'
 /** A professora que decide, nas respostas simuladas: nome inventado, de ninguém. */
 export const QUEM_DECIDE = { id: randomUUID(), nome: 'Camila Souza sintética' }
+const ANO_LETIVO_SIMULADO = randomUUID()
 
 export class AssistenteApiMock {
   conversa: MensagemDaConversa[] = []
+  /** A lista das conversas (`GET /v1/assistente/conversas`), numa página só. Vazia, a não ser que o teste a preencha. */
+  conversas: ResumoDaConversa[] = []
+  /** A conversa que a leitura de qualquer id devolve: `conversa` são as mensagens dela. */
+  readonly conversaId: string = randomUUID()
+  /** O título que a API dá à conversa: inventado, de ninguém. */
+  tituloDaConversa = 'Atividade sobre reagente limitante'
+  /** A conversa lida é de ano encerrado: a API a marca como só de leitura. */
+  somenteLeitura = false
+  /** As conversas apagadas pela tela: a leitura delas responde como inexistente. */
+  readonly apagadas = new Set<string>()
+  /** As mensagens das conversas que não são a de `conversa`, pelo id. */
+  readonly outrasConversas = new Map<string, MensagemDaConversa[]>()
   /** As mensagens anteriores às de `conversa`: a API as entrega em outra página, por `?antes=`. */
   conversaAnterior: MensagemDaConversa[] = []
   /** Com ele, as listas de artefatos e de entregas saem paginadas, deste tamanho, com `proxima`. */
@@ -199,6 +219,10 @@ export class AssistenteApiMock {
     return this.pedidos.filter((pedido) => caminho.test(pedido.caminho))
   }
 
+  resumoDaConversa(id: string): ResumoDaConversa {
+    return { id, titulo: this.tituloDaConversa, atualizadaEm: new Date().toISOString(), anoLetivo: { id: ANO_LETIVO_SIMULADO, ano: 2026 }, somenteLeitura: this.somenteLeitura }
+  }
+
   /** A última execução que a tela pediu. */
   ultimaExecucao(): string {
     const id = [...this.execucoes.keys()].at(-1)
@@ -252,12 +276,30 @@ export class AssistenteApiMock {
   private deSempre(rota: Rota, { corpo, url, ids }: { corpo: unknown; url: URL; ids: readonly string[] }): Resposta {
     const id = ids[0] ?? ''
     if (rota === 'time') return { status: 200, corpo: buildTime(this.suspensas) }
-    if (rota === 'conversa') {
-      if (url.searchParams.get('antes') !== null) return { status: 200, corpo: { mensagens: this.conversaAnterior } }
-      const primeira = this.conversa[0]
-      return { status: 200, corpo: { mensagens: this.conversa, ...(this.conversaAnterior.length > 0 && primeira !== undefined ? { anterior: primeira.id } : {}) } }
+    if (rota === 'conversas') return { status: 200, corpo: { conversas: this.conversas } }
+    if (rota === 'renomearConversa') {
+      this.tituloDaConversa = (corpo as { titulo: string }).titulo
+      return { status: 200, corpo: this.resumoDaConversa(id) }
     }
-    if (rota === 'mensagens') return this.aceitar('propor_ferramenta')
+    if (rota === 'apagarConversa') {
+      this.apagadas.add(id)
+      return { status: 204 }
+    }
+    if (rota === 'conversa') {
+      if (this.apagadas.has(id)) return apiError(404, 'NAO_ENCONTRADO')
+      const conversa = this.resumoDaConversa(id)
+      if (url.searchParams.get('antes') !== null) return { status: 200, corpo: { conversa, mensagens: this.conversaAnterior } }
+      const mensagens = this.outrasConversas.get(id) ?? this.conversa
+      const primeira = mensagens[0]
+      return { status: 200, corpo: { conversa, mensagens, ...(this.conversaAnterior.length > 0 && primeira !== undefined ? { anterior: primeira.id } : {}) } }
+    }
+    // Só o envio ao Assistente leva a conversa no `202`: o contrato das outras rotas de IA é estrito.
+    if (rota === 'mensagens') {
+      const aceita = this.aceitar('propor_ferramenta')
+      // Como a API: o pedido sem conversa abre uma, e o `202` diz qual.
+      const conversaId = (corpo as { conversaId?: string }).conversaId ?? this.conversaId
+      return { ...aceita, corpo: { ...(aceita.corpo as { execucaoId: string }), conversaId } }
+    }
     if (rota === 'gerar') return this.aceitar(id === 'plano_de_aula' ? 'gerar_plano_de_aula' : id === 'rubrica' ? 'gerar_rubrica' : 'gerar_atividade_objetiva')
     if (rota === 'adaptar') return this.aceitar('adaptar_atividade')
     if (rota === 'execucao') {
@@ -692,6 +734,11 @@ export function resumoDoArtefato({ conteudo: _conteudo, versoesAdaptadas: _verso
 /** Uma mensagem da professora e a resposta do Assistente, como a conversa as devolve. */
 export function mensagemDela(texto: string, turmaId: string, disciplinaId: string): MensagemDaConversa {
   return { id: randomUUID(), criadaEm: new Date().toISOString(), autor: 'usuario', tipo: 'texto', texto, turmaId, disciplinaId }
+}
+
+/** A linha do que o cartão gerou, como a leitura da conversa a devolve: `artefatoId` nulo é a turma que ela não acompanha mais. */
+export function linhaDoArtefato(titulo: string, artefatoId: string | null): Extract<MensagemDaConversa, { tipo: 'artefato_gerado' }> {
+  return { id: randomUUID(), criadaEm: new Date().toISOString(), autor: 'agente', tipo: 'artefato_gerado', artefatoId, ferramenta: 'atividade_objetiva', titulo }
 }
 
 export function respostaComPagina(texto: string): Extract<MensagemDaConversa, { autor: 'agente'; tipo: 'texto' }> {

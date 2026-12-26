@@ -283,6 +283,10 @@ describe('métricas na observabilidade local, por rota, fila e escola', () => {
         // A duração da correção do gabarito e as aplicações que ela recorrigiu, por escola: o que diz se a correção síncrona ainda cabe no pedido (correcao-e-atencao, tarefa 6.0; Tech Spec §7c).
         ...NOMES_NO_PROMETHEUS.duracaoDaCorrecaoDoGabarito,
         ...NOMES_NO_PROMETHEUS.aplicacoesRecorrigidas,
+        // Os envios em conversa do Assistente de outro dia, por escola (chat-e-ferramentas-professor, tarefa 2.0; Tech Spec §7c).
+        ...NOMES_NO_PROMETHEUS.assistenteConversaReaberta,
+        // As mensagens ao Assistente recusadas por tamanho, por escola (chat-e-ferramentas-professor, tarefa 7.0; Tech Spec §7c).
+        ...NOMES_NO_PROMETHEUS.assistenteMensagemLongaRecusada,
       ].sort(),
     )
     expect(comEscola.filter((nome) => !admitidas.has(nome ?? ''))).toEqual([])

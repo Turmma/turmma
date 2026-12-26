@@ -17,7 +17,9 @@ import {
   esperarNovaConversa,
   esperarInicioDoAluno,
   entrarPelaApi,
+  entrarPelaApiSemMedirAPrimeiraCarga,
 } from './support/casca.ts'
+import { paginaNaoRola } from './support/coordenacao.ts'
 import { queryCache, semAcessosDaConta } from './support/query-cache.ts'
 import { expect, test } from './support/profiles.ts'
 import { abrirEntregasDoAssistente } from './support/professor/entregas.ts'
@@ -118,10 +120,14 @@ test.describe('W3: a troca de escola não deixa nada de A no cliente', () => {
       if (trocou && new URL(resposta.url()).pathname.startsWith('/v1/')) respostasDepois.push(resposta.text().catch(() => ''))
     })
 
-    await entrarEmA(page, emA, hasTouch)
+    // A entrada em A não é o assunto do caso: pela API, e ele cabe nos 15 s. A tela em que ela abre, e o que lê de A, é a mesma.
+    await entrarPelaApiSemMedirAPrimeiraCarga(page, emA, '/professor/nova-conversa', () => esperarNovaConversa(page, emA.nome), emA.usuarioId)
     dentroDeA = true
     await irPelaNavegacao(page, 'Turmas', hasTouch)
     await expect(page.getByRole('main')).toContainText(deA.turmaNome, { timeout: SIGN_IN_TIMEOUT_MS })
+    // Em Turmas a tela diz qual é a escola ativa sem abrir a lateral: no topo do conteúdo e, no celular, na barra de topo.
+    const ondeSeVeAEscola = naGaveta(page) ? page.getByRole('banner') : page.getByRole('main')
+    await expect(ondeSeVeAEscola).toContainText(emA.escolaNome)
     // O controle: antes da troca, o cache guarda de fato a turma de A. Sem isto, a ausência depois não provaria nada.
     expect(semAcessosDaConta(await queryCache(page))).toContain(deA.turmaId)
 
@@ -130,6 +136,8 @@ test.describe('W3: a troca de escola não deixa nada de A no cliente', () => {
     await esperarNovaConversa(page, NOME_DA_PROFESSORA_EM_B)
     await irPelaNavegacao(page, 'Turmas', hasTouch)
     await expect(page.getByRole('main')).toContainText(deB.turmaNome, { timeout: SIGN_IN_TIMEOUT_MS })
+    await expect(ondeSeVeAEscola).toContainText(emB.escolaNome)
+    await expect(page.locator('body')).not.toContainText(emA.escolaNome)
     const corpos = await Promise.all(respostasDepois)
 
     // Nenhuma requisição depois da troca levou o token de A: a limpeza refez as buscas já com o de B.
@@ -150,6 +158,51 @@ test.describe('W3: a troca de escola não deixa nada de A no cliente', () => {
     const cache = semAcessosDaConta(await queryCache(page))
     expect(cache).toContain(deB.turmaId)
     for (const deA_ of deEscolaA) expect(cache).not.toContain(deA_)
+  })
+})
+
+/** A caixa do elemento, que tem de estar na tela. */
+async function caixaDe(alvo: Locator) {
+  const caixa = await alvo.boundingBox()
+  if (caixa === null) throw new Error('o elemento a medir não está na tela')
+  return caixa
+}
+
+test.describe('em Turmas com o trilho, o nome da escola no topo', () => {
+  test('nome de 80 letras: uma linha só, com reticências, a fileira na altura do sino e a página sem rolar', async ({ page, hasTouch }) => {
+    const professora = await criarEquipeComSenha()
+    const comprido = 'ESCOLA MUNICIPAL '.repeat(5).slice(0, 80)
+    expect(comprido).toHaveLength(80)
+    await page.route('**/v1/eu', async (rota: Route) => {
+      const resposta = await rota.fetch()
+      const corpo = (await resposta.json()) as { escola: { nome: string } }
+      await rota.fulfill({ response: resposta, json: { ...corpo, escola: { ...corpo.escola, nome: comprido } } })
+    })
+    await page.setViewportSize({ width: 800, height: 768 })
+    await entrarPelaApi(page, professora, '/professor/turmas', professora.usuarioId)
+    const nome = page.getByRole('main').locator('p', { hasText: comprido })
+    const sino = page.getByRole('main').getByRole('button', { name: /^Esperando você/ })
+    await expect(sino).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
+    // A 800 px ele não cabe ao lado do sino: corta com reticências, numa linha.
+    const medida = () =>
+      nome.evaluate((p) => ({ cortado: p.scrollWidth > p.clientWidth, reticencias: getComputedStyle(p).textOverflow, linhas: Math.round(p.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(p).lineHeight)) }))
+    expect(await medida()).toEqual({ cortado: true, reticencias: 'ellipsis', linhas: 1 })
+    await page.setViewportSize({ width: 1366, height: 768 })
+    await expect(nome).toBeVisible()
+    expect((await medida()).linhas).toBe(1)
+    // O nome à esquerda e o sino, sem encolher, à direita da mesma fileira.
+    const [fileira, texto, botao] = await Promise.all([caixaDe(nome.locator('..')), caixaDe(nome), caixaDe(sino)])
+    expect(botao.height).toBe(ALVO_DE_TOQUE_PRINCIPAL_PX)
+    expect(texto.x).toBe(fileira.x)
+    expect(Math.round(texto.y + texto.height / 2)).toBe(Math.round(botao.y + botao.height / 2))
+    expect(Math.round(botao.x + botao.width)).toBe(Math.round(fileira.x + fileira.width))
+    await paginaNaoRola(page)
+    // A fileira não passa da altura do sino: com o nome ou sem ele (a lateral aberta), o título fica no mesmo lugar.
+    const titulo = page.getByRole('heading', { level: 1, name: 'Turmas' })
+    const comNome = (await caixaDe(titulo)).y
+    await activate(page, 'Abrir a lateral', hasTouch)
+    await expect(nome).toHaveCount(0)
+    expect((await caixaDe(titulo)).y).toBe(comNome)
   })
 })
 

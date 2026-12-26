@@ -35,7 +35,7 @@ const CONFLITO = JSON.stringify({ erro: { codigo: 'CONFLITO', mensagem: 'texto q
 
 const TEXTO_DA_TURMA_INDISPONIVEL =
   'Esta turma não está disponível para você agora: o seu vínculo com ela pode não estar confirmado, ou ela saiu do ano letivo em curso. Volte para Turmas; se ela deveria estar lá, fale com a coordenação.'
-/** Tudo o que `main` diz na turma indisponível, sem o sino: o aviso e o link de volta (a tela é a mesma nos três endereços). */
+/** Tudo o que `main` diz na turma indisponível, sem o sino e sem o nome da escola no topo: o aviso e o link de volta (a tela é a mesma nos três endereços). */
 const TELA_DA_TURMA_INDISPONIVEL = `Voltar para TurmasTurma${TEXTO_DA_TURMA_INDISPONIVEL}`
 const TEXTO_DO_ACESSO_NOVO = 'O link da sala e o código da turma levam os alunos à lista de nomes desta turma, onde cada um pede o próprio nome. Quem aprova é você.'
 const TEXTO_DO_ACESSO_QUE_CAI =
@@ -522,6 +522,8 @@ test.describe('W4 (Acesso): os quatro estados', () => {
    * quem recorrer, sem o nome da turma, sem seção de acesso e sem "Tentar de novo". Cada endereço é um caso (uma carga de página
    * cada, e o portão reprova caso de e2e alterado acima de 15 s), e os três têm de dar o **mesmo** texto de tela,
    * `TELA_DA_TURMA_INDISPONIVEL`, escrito por extenso: dois endereços que dessem textos diferentes não passariam os dois por ele.
+   * A partir de 768 px a lateral começa recolhida em Turmas e o `main` leva antes o nome da escola da sessão; no celular ele está
+   * na barra do topo, fora do `main`.
    *
    * O sino "Esperando você" (X3) carrega por conta própria e, no computador, mora em `main`: o primeiro endereço abre com a
    * leitura dos vínculos presa (o sino diz "carregando") e os outros com ela terminada (o sino diz quantos esperam). A tela
@@ -559,7 +561,8 @@ test.describe('W4 (Acesso): os quatro estados', () => {
       await expect(principal(page).getByRole('status').filter({ hasText: 'Esta turma não está disponível' })).not.toBeFocused()
       if (sinoSegurado) await expect(sinoDaProfessora(page)).toHaveAccessibleName('Esperando você, carregando')
       else await expect(sinoDaProfessora(page)).toHaveAccessibleName(/^Esperando você, \d+$/)
-      expect(await textoDaTelaSemOSino(page)).toBe(TELA_DA_TURMA_INDISPONIVEL)
+      const escolaNoTopo = (page.viewportSize()?.width ?? 0) >= 768 ? `Escola: ${professora.escolaNome}` : ''
+      expect(await textoDaTelaSemOSino(page)).toBe(`${escolaNoTopo}${TELA_DA_TURMA_INDISPONIVEL}`)
       leituraDoSino.abrir()
       expect(await seriousViolations(page)).toEqual([])
       await activate(principal(page).getByRole('link', { name: 'Voltar para Turmas' }), hasTouch)

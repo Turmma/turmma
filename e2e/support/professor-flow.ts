@@ -70,12 +70,17 @@ export async function montarEscolaEEntrar(page: Page, hasTouch: boolean): Promis
   return { professora, turmaId: alocacao.turmaId, turmaNome: alocacao.turmaNome }
 }
 
+/** O tema no formulário da Atividade, para quem manda gerar e não espera o resultado. */
+export async function preencherTemaDaAtividade(cartao: Locator, tema = 'Estequiometria'): Promise<void> {
+  await cartao.getByLabel('Tema').fill(tema)
+}
+
 /**
  * Gera a atividade pelo formulário da ferramenta, com a turma já escolhida, e espera o resultado. O tema é o de
  * estequiometria, ou outro capítulo do mesmo material (o roteiro da demonstração gera uma segunda atividade).
  */
 export async function gerarAtividade(cartao: Locator, hasTouch: boolean, questoes: string, tema = 'Estequiometria'): Promise<void> {
-  await cartao.getByLabel('Tema').fill(tema)
+  await preencherTemaDaAtividade(cartao, tema)
   await cartao.getByLabel('Questões').fill(questoes)
   await activate(cartao.getByRole('button', { name: 'Gerar atividade' }), hasTouch)
   await expect(cartao.locator('[data-motor="pronto"]').getByText(`Atividade — ${tema}`)).toBeVisible({ timeout: AI_TIMEOUT_MS })

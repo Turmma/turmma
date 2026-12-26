@@ -108,8 +108,9 @@ existe e onde nasce o que falta: a **X1** troca a pele e a casca com os itens de
   atividade aplicada depois usa a habilidade trocada
 - **Conversas**, embaixo dos lugares, lista as conversas do professor, agrupadas por data (hoje,
   ontem, 7 dias, mais antigas), cada uma no próprio endereço. A coordenação nunca vê (regra 70,
-  item 8; P06). O MVP tem uma conversa só por professora (decisão 19 de `docs/mvp-rapido.md`); a
-  lista nasce com o histórico de conversas, no F7
+  item 8; P06). Desde o F7 (chat-e-ferramentas-professor) cada conversa abre em
+  `/professor/conversa/<id>`, com as mensagens, as propostas, o pedido no ar e o cartão dela. A lista
+  está na lateral e na gaveta, e em `/professor/conversas` pelo trilho (seção 11.1)
 - **O sino "Esperando você"** fica no canto de cima da área de conteúdo e tomou o lugar de "Seu
   time": o que um agente deixa esperando o professor vira item de uma fila só, e o agente continua
   assinando o que fez (seção 1.3). **"Seu time" saiu da lateral na X3** (tarefa 2.0): o pé da
@@ -158,8 +159,80 @@ foi entendido (turma 2ºB, tema estequiometria, dez questões). O professor ajus
 gera. O resultado é o mesmo artefato do formulário: salvo, ligado à turma, no calendário,
 com a página de origem.
 
+O cartão e o pedido no ar são **de uma conversa só** (F7): abrir outra não os leva junto, e voltar
+os traz. O que sai do Início mora em `/professor/conversa`, a conversa que ainda não nasceu: o cartão
+aberto por um atalho fica ali, e o pedido enviado passa ao endereço da conversa dele assim que a API
+a devolve, sem entrada nova no histórico e sem tirar o foco da caixa. Se a professora já saiu dali ou
+mandou outro pedido, o endereço não muda, e o pedido está na conversa que nasceu.
+
+**A geração do cartão também é de uma conversa só** (F7). A mesma ferramenta gerando numa e aberta em outra mostra ali o
+formulário; o "Gerando…" e o resultado ficam na conversa em que ela pediu, e a página Ferramentas tem a geração dela. O
+cartão de uma conversa que já nasceu gera com o id dela; o de `/conversa` gera sem, e o resultado fica no cartão e em
+Criados.
+
+**Quando a API devolve a conversa do pedido com um cartão aberto em `/conversa`**, o cartão que ainda não mandou gerar
+passa à conversa que nasceu sem ser montado de novo, com o que ela já digitou, e o que gerar dali em diante é dessa
+conversa. O que já mandou gerar (gerando, com resultado ou com falha) **segura o endereço**: a tela não troca, o cartão e o
+foco ficam onde estão, e no lugar do pedido e do "pensando" vem a linha "O pedido que você enviou abriu uma conversa, e a
+resposta aparece nela." com **Abrir a conversa do pedido** (botão secundário, 44 px), sem assinatura de agente. A linha fica
+enquanto o cartão estiver aberto, também com os campos de volta; um pedido novo ou outro cartão ali, em `/professor/conversa`,
+e o apagar daquela conversa a tiram, e o que ela faz em outra conversa, não. O pedido enviado dali abre outra conversa e fecha
+o cartão. Com o foco dentro do cartão, o que muda na conversa não a rola até o fim. Fechado o cartão, o endereço vira o da
+conversa que nasceu, sem entrada nova no histórico, com o foco na caixa. Quem estava no Início volta por "Voltar ao pedido"
+ao cartão, com a linha.
+
+**O pedido que a API recusa por tamanho** não entra na conversa. Com a caixa vazia, o texto volta a ela, com a frase em
+`role="alert"` na conversa. Se ela já escrevia outra coisa, fica na caixa o texto mais novo, e a frase da conversa é outra:
+"O pedido anterior não foi enviado: passou de 600 caracteres. O que você escreveu depois continua na caixa." Enviar o texto
+novo a tira. Se o texto novo também passa de 600, as duas frases ficam à vista, a da caixa e a da conversa. **Saindo da conversa
+e voltando**, o recusado em que ela não mexeu volta à caixa, com a frase de sempre, quantas vezes for; depois de ela mudar o
+texto ou usá-lo num cartão, não voltam nem ele nem a frase, e em `/professor/conversa` a recusa já mexida não conta como pedido:
+quem volta vai ao Início, sem "Voltar ao pedido". Com a conversa aberta, nada disso some na primeira tecla. No Início, o
+"Voltar ao pedido" sai já na primeira tecla no recusado, porque a conversa não teria o que mostrar; com um cartão aberto lá, ele
+fica.
+
+Quando a geração termina, a conversa é lida de novo e ganha **a linha do que foi criado**, assinada pelo Assistente:
+"Criado em Criados: <título>", a ferramenta, o aviso "Feito pela IA: revise antes de usar com a turma." (o mesmo em todo
+estado do artefato, que a linha não conhece) e **Abrir em Criados**, que leva à folha do artefato. Se ela não acompanha
+mais a turma, ficam o título e a ferramenta, sem link, com
+"Você não acompanha mais esta turma." (no ano encerrado, o ano, no lugar dessa frase). **Enquanto o cartão está aberto, a linha do que ele gerou fica logo depois
+dele**, também quando ela volta a editar os campos; fechado o cartão, vai para o lugar dela na conversa. Assim o resultado não
+sai da vista quando a geração termina, e a linha não puxa a rolagem. Para o leitor de tela, cada link diz o título ("Abrir em
+Criados: <título>"). **A Adaptação fica de fora:** tem rota própria, não manda o id da conversa e não ganha linha nela.
+
 Com "só conversar", o chat responde normalmente, sem artefato salvo, e continua citando o
-material.
+material. A exceção é o texto colado (abaixo): a resposta é a frase fixa.
+
+**A caixa tem o limite de 600 caracteres** (F7). Ela não corta o que se cola: a partir de 500 mostra "N de 600 caracteres",
+que o leitor de tela ouve só em 500, 550 e 600, e acima de 600 diz a frase do limite em `role="alert"`, sem enviar nem limpar.
+
+**Texto colado na conversa não é lido** (F7; D55). A mensagem de 160 caracteres ou mais, ou com 10 palavras seguidas
+separadas do resto por aspas, dois-pontos, travessão ou outra linha, não vai ao modelo nem à busca, e a resposta é do
+Assistente, não um erro. O detector não pega tudo: um texto de menos de 160 caracteres escrito corrido, numa linha só e sem
+aspas, dois-pontos ou travessão, segue ao modelo como qualquer pedido. **Depois de um texto colado, a conversa inteira segue
+sem ler o material, até o fim** (a medida da D55 ficou fora do alvo): nenhuma mensagem dela vai ao modelo nem à busca, e a
+seguinte recebe a ferramenta que cita, a Rubrica inclusive, ou a frase fixa. A que aponta "isso" não recebe a Rubrica.
+Perguntar sobre o material, só numa conversa nova. Se a mensagem cita uma ferramenta, a pergunta é "Quer que eu abra a
+ferramenta <nome>? Não leio texto colado na conversa: escreva o tema no cartão.", e o cartão abre com o tema em branco, sem
+nada do que foi colado (o da Rubrica segue com a pergunta dela). Nessa pergunta, "Só conversar" diz "Sigo aqui, sem abrir; o
+texto colado continua sem ser lido.". O pedido de adaptação não tem pergunta: recebe o texto que aponta "Adaptar", na
+atividade. Sem ferramenta citada: "Não leio texto colado na conversa. Diga em uma frase curta o que você quer preparar, ou
+comece uma conversa nova para perguntar sobre o material." É também a resposta a "Só conversar" em qualquer ponto dessa
+conversa, salvo quando o último pedido é um pedido de rubrica que a regra já reconhecia antes do texto colado: aí vem o texto
+que aponta o cartão. Com pedido de juízo sobre o texto, a recusa de sempre, em qualquer ponto da conversa depois dele.
+
+**Renomear e apagar a conversa** (F7, chat-e-ferramentas-professor). Ficam no cabeçalho dela, em qualquer ano, também com a
+função suspensa; abaixo de 768 px, num menu **"Mais ações"**. A conversa que ainda não nasceu (`/professor/conversa`) não os
+tem. "Renomear" põe o campo "Nome da conversa" no lugar do título, com "Salvar" e "Cancelar" (Enter e Esc fazem o mesmo),
+o aviso "Não escreva nome nem condição de aluno." e o foco de volta ao botão. A aba do navegador nunca diz o título. "Apagar"
+abre a confirmação, que diz que não dá para desfazer, que as mensagens saem do sistema nas próximas noites e que o que foi criado
+na conversa continua em Criados; apagada, a tela vai ao Início com o aviso "Conversa apagada." e o foco na caixa. Renomear e
+gerar pelo cartão numa conversa apagada em outra aba releem a conversa e dizem que ela não existe mais.
+
+**A conversa de ano encerrado só se lê:** no lugar da caixa, "Esta conversa é de <ano>. Para continuar, comece uma nova." e
+**Começar uma nova**, com o aviso de que o Assistente é IA e pode errar. A proposta fica sem botão, o cartão aberto sai da tela, e o que foi criado aparece com o título, a
+ferramenta e o ano, sem link. Se o ano encerra com a tela aberta, o envio ou o gerar recusado troca a tela para esse estado,
+e o texto que ela mandou pela caixa vai à caixa do Início, pela memória da aba, nunca pelo endereço.
 
 Consequências técnicas:
 
@@ -207,7 +280,8 @@ a descrição de campos de cada ferramenta sai de `descricaoDaFerramenta`
 (`apps/web/src/components/ui/ai/schema-form.ts` e `SchemaForm.tsx`). Campos numéricos em sequência
 dividem a linha a partir de 640 px. **A Rubrica é a exceção**: pede texto longo e campos que dependem
 de outro, e tem formulário próprio (`ferramentas/CartaoDaRubrica.tsx`), com o mesmo ciclo de envio, os
-mesmos três estados e o mesmo pedido recolhido; na conversa e em Ferramentas é a mesma peça (D18).
+mesmos três estados e o mesmo pedido recolhido; na conversa e em Ferramentas é a mesma peça (D18). A peça é uma; **o que
+cada lugar está gerando é dele** (F7): a página Ferramentas não mostra a geração de uma conversa, nem o contrário.
 
 **O cartão Rubrica** (assistente-e-papel-na-discursiva, 9.0; Ferramentas › Corrigir). No alto, três avisos fixos: aqui não é
 lugar de texto de aluno; a IA monta a rubrica e não corrige, não avalia nem dá nota; e a rubrica se lê antes de aplicar. Os
@@ -393,7 +467,8 @@ a que sai da tela leva consigo as leituras dela. Só valor de lista fechada vai 
 aberto, o pedido do diálogo), nunca nome de aluno, token nem código (regra 20, item 9).
 
 **Hoje** é a aba que a professora projeta em sala, e por isso nada nela diz o nome de um aluno: sinal, não
-conversa (regra 50, item 10; D34).
+conversa (regra 50, item 10; D34). A **lateral aberta** mostraria, ao lado, os títulos das conversas dela com o Assistente, que
+podem trazer o que ela escreveu: por isso, em Turmas, ela **começa recolhida** (11.1).
 
 - No alto, quando o Tutor mandou aluno procurar um adulto (D36), o aviso "3 alunos precisam de um adulto" (com 1
   ou 2, **"Menos de 3 alunos precisam de um adulto"**), com "Aviso mais recente: <hora>", o que fazer, num texto só
@@ -1320,7 +1395,8 @@ para ninguém confundir com a tela de uma escola. As medidas estão na seção 1
   alvo de toque de 44 px na ação principal. Nenhum fluxo exige o celular
 - **Padrão de página** (D80, item 6, que revê o P03): **toda tela aberta por um lugar da lateral
   tem título visível**, que é o `<h1>`, e título próprio na aba do navegador (regra 50, item 11). A
-  conversa é a exceção: o `<h1>` dela existe só para leitor de tela. **Até três abas**, nunca uma
+  conversa é a exceção: o `<h1>` dela existe só para leitor de tela, menos o da conversa do
+  professor com o Assistente já nascida, que mostra o título dela. **Até três abas**, nunca uma
   dentro da outra. **Linha inteira clicável**, sem "Ver" repetido. O detalhe abre num **painel ao
   lado, de 480 px**, e como folha de baixo no celular. **Um botão cheio por tela.** As medidas
   estão na 9.3 e os tipos de página, na 11.2
@@ -2436,6 +2512,12 @@ Uma só para coordenação, professor e aluno. A lateral do professor, como fica
 │ ▣ FERRAMENTAS            │                                                    │
 │ ▣ CRIADOS                │                                                    │
 │ ──────────────────────── │                                                    │
+│ [ ✎ NOVA CONVERSA      ] │                                                    │
+│ Hoje                     │                                                    │
+│  Prova de estequiometr…  │                                                    │
+│ Ontem                    │                                                    │
+│  Plano de aula · 1º B    │                                                    │
+│ ──────────────────────── │                                                    │
 │ (CS) Camila Souza        │                                                    │
 │ ⇥ Sair                   │                                                    │
 └──────────────────────────┴────────────────────────────────────────────────────┘
@@ -2454,10 +2536,38 @@ Uma só para coordenação, professor e aluno. A lateral do professor, como fica
   36, e o rótulo em `t-rotulo`. **Aceso** tem borda `azul-borda`, fundo `azul-claro`, texto
   `azul-texto` e `aria-current`; apagado tem texto `sutil`, e `fundo-suave` com `tinta` no hover
 - **O trilho** tem 88 px e só os ícones, cada um com nome acessível e dica. A lateral recolhe para
-  ele por escolha, que o navegador lembra, e **não anima a largura**
+  ele por escolha, que o navegador lembra, e **não anima a largura**; em Turmas, a do professor já começa recolhida (abaixo). Ele não rola, e a pilha inteira cabe em 600 px de
+  altura, com 8 px entre os blocos. No do professor há, além dos lugares, **Conversas**, que leva a `/professor/conversas`
+- **As conversas do professor** (chat-e-ferramentas-professor, 6.0) ficam abaixo dos lugares, na lateral aberta e na gaveta:
+  "Nova conversa", que leva ao Início, e a lista das conversas da escola ativa, da mensagem mais nova para a mais antiga, em
+  "Hoje", "Ontem", "Últimos 7 dias" (até o sétimo dia antes de hoje) e "Mais antigas", pelo calendário de `America/Sao_Paulo`;
+  grupo vazio não aparece. Cada linha é o título numa linha só, com reticências, e a de ano encerrado traz o ano por escrito; a
+  aberta tem `aria-current`. A lista **rola por dentro** e tem altura mínima para "Nova conversa" e duas linhas: o "Sair" não sai do
+  pé, e a página não rola por causa dela. Vêm 30 por vez, e as seguintes só pelo botão **"Mostrar mais conversas"**, nunca ao rolar (D59): o
+  foco vai à primeira que chegou, e, se a leitura falha, as que vieram ficam e "Tentar de novo" toma o lugar do botão.
+  Estados: "Carregando as conversas…", "Suas conversas com o Assistente aparecem aqui" e "Não foi possível carregar as
+  conversas." com "Tentar de novo". Ela **só é lida quando está à vista** (a gaveta fechada e o trilho não a leem). A mesma
+  lista, com a mesma leitura, é a tela **`/professor/conversas`** ("Conversas"), e é relida depois de um pedido aceito, de uma
+  resposta, de renomear e de apagar. A coordenação e o aluno não a têm. **A lateral aberta mostra os títulos**, também com a
+  tela projetada, e o título pode trazer o que a professora escreveu, nome de aluno inclusive: **recolher a lateral os
+  esconde** (o trilho não lê a lista), e "Renomear" é a saída para o título que não deve aparecer
+- **Em Turmas, a lateral do professor começa recolhida** (chat-e-ferramentas-professor, 16.0), porque é a tela que se projeta: a
+  partir de 1024 px, na lista de turmas e dentro de uma turma, seja qual for a escolha guardada, também por endereço digitado
+  e ao recarregar. Nenhum título é desenhado nem lido. "Abrir a lateral" a abre, e ela fica aberta até a professora sair de Turmas;
+  abrir ou recolher ali **não muda a escolha guardada**, que volta a valer nas outras telas, e na volta a Turmas ela começa recolhida
+  outra vez. O foco que estava num lugar da navegação vai ao mesmo lugar do trilho, e ao contrário na saída. Nas outras telas,
+  quem recolhe antes de projetar é ela, e o passo 4 da introdução diz isso: "A lateral mostra os títulos das suas conversas: em
+  Turmas ela começa recolhida, e nas outras telas recolha antes de projetar."
+- **Em Turmas com o trilho, o topo diz a escola ativa** (chat-e-ferramentas-professor, 18.0; regra 50, item 13; D87): o nome dela, em
+  `t-apoio` negrito, à esquerda na fileira do sino, numa linha só, com reticências. Vale a partir de 768 px, para toda professora, com uma
+  escola ou mais. É texto, e não botão: quem troca de escola abre a lateral. Com a lateral aberta ele sai, porque o seletor já o
+  diz, e abaixo de 768 px a escola continua na barra de topo
 - **O pé** tem a pessoa (as iniciais, o nome e o papel), os links dela, a `ThemePreference` e o **Sair**,
   que fica à vista no pé da lateral, no trilho e na barra de topo do celular, a um clique e do
-  tamanho dos vizinhos (D59; RF15 da X1)
+  tamanho dos vizinhos (D59; RF15 da X1). **Na lateral e na gaveta do professor, fixo fica só o "Sair"**: a pessoa, os links
+  e a Aparência vêm depois da lista de conversas, no que rola, para a lista caber no Chromebook. Em janela alta aparecem no
+  mesmo lugar de antes; abaixo de 1024 px de altura começam depois da dobra, com o bloco inteiro, nunca cortado ao meio
+  (chat-e-ferramentas-professor, 6.0)
 - **O tema** é escrito no `<html>` (`data-tema`) por um script em linha, antes de o CSS pintar. No
   navegador ficam só três chaves, `educa.aparencia`, `educa.lateral-recolhida` e `educa.letra`, sem identificador
   (regra 50, item 7)
@@ -2466,7 +2576,7 @@ Uma só para coordenação, professor e aluno. A lateral do professor, como fica
 
 | Largura | Casca |
 |---|---|
-| ≥ 1024 px (o Chromebook de 1366 × 768 cai aqui) | Lateral aberta de 256 px; recolhe para o trilho por escolha |
+| ≥ 1024 px (o Chromebook de 1366 × 768 cai aqui) | Lateral aberta de 256 px; recolhe para o trilho por escolha, e a do professor começa recolhida em Turmas |
 | 768 a 1023 px | O trilho de 88 px |
 | < 768 px, a partir de 360 px | Barra de topo de 56 px, com a pinta, a escola, o botão do menu e o **Sair**. Papel com até quatro itens tem a **barra de baixo**, fixa, de 68 px mais a área segura; o resto (escola, conta) abre na gaveta. Com mais de quatro, os itens continuam na gaveta. Nada rola de lado |
 
@@ -2474,7 +2584,8 @@ Na barra de baixo cada lugar é uma coluna: o ícone de 28 px numa pílula de 48
 12 px em 700, caixa-alta. O ícone do `lucide` não tem versão ilustrada: ele entra no ladrilho da
 família dele, e os 28 px são o miolo desse ladrilho (a peça de 32 px). Nome comprido corta com
 reticências. Na conversa, em qualquer largura, a caixa de pedido fica presa embaixo e a lista rola
-por trás. Enquanto a barra de baixo existe, a página reserva o lugar dela (`--barra-baixo`): o último
+por trás; na conversa do professor com o Assistente, do `md` para cima, a lista rola **por dentro**, e a
+página não rola. Enquanto a barra de baixo existe, a página reserva o lugar dela (`--barra-baixo`): o último
 botão da tela termina acima da barra, o foco do teclado nunca para atrás dela, e a barra presa
 (`StickyFooter`) de uma tela sobe para ficar logo acima.
 
@@ -2504,7 +2615,7 @@ lida em parte ou com erro, e ir a uma delas fecha a lista, como a qualquer item.
 papel: no **aluno**, o item **Privacidade** é o do rodapé fixo (acima do menu da pessoa, num bloco `nav` de nome "Rodapé", com o
 mesmo tamanho e o mesmo foco dos itens), e abre a tela do aluno com a seção **Meus dados** dentro dela; no **professor**, é o
 link **Meus dados** do **menu da pessoa** (um bloco `nav` de nome "Sua conta", com o link antes do "Sair", sem menu para abrir:
-o nome, o papel e o "Sair" já ficavam à vista, P18). A coordenação não tem nenhum dos dois, porque ela não é titular de
+o nome, o papel e o "Sair" já ficavam à vista, P18; desde o F7, fixo no professor fica só o "Sair", e o resto do pé vem depois das conversas, no que rola). A coordenação não tem nenhum dos dois, porque ela não é titular de
 pedido: o que ela faz é registrá-los, em Privacidade (seção 3). Na gaveta a 360 px o rodapé do aluno aparece com a gaveta aberta, sem rolar, e os dois links têm alvo de 44 px. O item do rodapé e o link do menu ficam selecionados no endereço deles, e nenhuma seção
 fica selecionada ali.
 
@@ -2531,8 +2642,10 @@ mostrar o título e ganha as larguras novas; a composição de cada tipo chega c
 **O cabeçalho** de toda tela aberta por um lugar da lateral:
 
 - **O título é o `h1`, visível, em `t-titulo`**, numa linha de no mínimo 64 px, e cada tela tem o
-  título dela na aba do navegador (RF12 da X1). Na conversa o `h1` existe só para leitor de tela.
-  O texto do `h1` das telas de hoje não muda, e a página continua com um `<main>` só
+  título dela na aba do navegador (RF12 da X1). No Início e na conversa com um agente o `h1` existe
+  só para leitor de tela; a conversa do professor com o Assistente, depois que nasce, mostra o título
+  dela no `h1`, e a aba do navegador diz sempre "Conversa com o Assistente", nunca o título.
+  O texto do `h1` das outras telas não muda, e a página continua com um `<main>` só
 - **À direita**, a ação da tela (no máximo uma cheia) e o menu "Mais opções"
 - **Tela de objeto tem o voltar** numa linha própria, de 28 px, em cima do título: "‹ origem", em
   `t-selo`, `sutil`
@@ -2690,9 +2803,19 @@ ferramenta (D18): abre o cartão na conversa com a turma e, como tema, o que est
 Adaptação abre sem ler a caixa (D35). O pedido escrito e enviado vai ao Assistente, que pergunta
 antes. **Web** (D68), o anexo (P07) e a linha do dia (F2, F8) continuam fora. **O que espera a
 professora não está no Início: está no sino.** O menu **Ferramenta** fica na caixa da conversa.
+Com um pedido ainda sem conversa, ou com o cartão aberto em `/professor/conversa`, o Início mostra o
+link **"Voltar ao pedido"**; sem nenhum dos dois, link nenhum. Com o pedido recusado por tamanho de
+volta à caixa e nenhum cartão aberto, o link sai na primeira tecla nele, e a caixa não muda de lugar
+(1.1). Um pedido novo do Início não espera o anterior: cada um abre a sua conversa.
 
 **A conversa, o selo de IA e os cartões** (era 11.3; X3).
 
+- **Cada conversa tem o próprio endereço** (F7). Os estados: "Carregando a conversa…"; o erro de
+  leitura com "Tentar de novo"; e, para a apagada, a de outra pessoa e a que nunca existiu, a mesma
+  tela, "Esta conversa não existe mais.", com **"Começar uma nova"**, que leva ao Início (regra 10,
+  item 6). `/professor/conversa` sem pedido nem cartão também vai ao Início, com o foco na caixa. O
+  envio recusado porque a conversa é de um ano letivo que acabou traz a frase e o mesmo "Começar uma
+  nova"
 - **Quem escreve** fica à direita, em balão. **A IA não tem balão**: texto na largura da coluna, e
   em cima a **assinatura** — o avatar do agente, o nome da função e o selo "IA"
 - **O selo de IA** (seção 6) é um conjunto só, igual em todo o produto: "IA" ao lado do nome do

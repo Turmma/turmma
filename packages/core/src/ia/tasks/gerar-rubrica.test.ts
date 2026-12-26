@@ -13,7 +13,7 @@ import { InMemorySuspensoes } from '../suspensao.js'
 import type { TaskDefinition } from '../task.js'
 import { TASK_CATALOG } from './index.js'
 import type { RubricaInput } from './gerar-rubrica.js'
-import { conversaTrazTextoDeAluno, enunciadoPedeJuizo, pedeJulgamentoDeTextoDeAluno } from './propor-ferramenta.js'
+import { conversaTrazTextoDeAluno, enunciadoPedeJuizo, pedeJulgamentoDeTextoDeAluno } from '../../conformidade/d55.js'
 
 const tarefa = TASK_CATALOG.gerar_rubrica
 /** A conferência de uma tarefa que a tem: a que perde a `conferir` quebra aqui, em vez de passar sem problema nenhum. */
@@ -46,7 +46,7 @@ describe('gerar_rubrica: nota e pontos nos níveis (§7b)', () => {
   it('"120 pontos" e "de 0 a 200" passam no cartão, e a mesma frase é reprovada na conversa e na rubrica da atividade', () => {
     expect(conferir(entradaDeRubrica(), com(entradaDeRubrica(), 'descricao', frase))).toEqual([])
 
-    const conversa = conferirDa(TASK_CATALOG.propor_ferramenta, entradaDoAssistente(), { tipo: 'texto', texto: frase, citacoes: [] })
+    const conversa = conferirDa(TASK_CATALOG.propor_ferramenta, entradaDoAssistente(), { classificacao: 'pedido', tipo: 'texto', texto: frase, citacoes: [] })
     expect(conversa).toEqual([expect.stringContaining('atribui nota, conceito ou pontuação')])
 
     const atividade = { ...entradaDeAtividade(), quantidade: 1, discursivas: 1 }

@@ -86,14 +86,17 @@ const tiposDeAdaptacao = z.array(z.enum(TIPOS_DE_ADAPTACAO)).min(1).max(TIPOS_DE
  * O que se guarda em `execucao_agente.entrada`: só o que a execução precisa e que não está em outra linha. A mensagem
  * do professor e a do aluno ficam em `mensagem_agente` e `mensagem_tutor`, ligadas pela execução, e **não se repetem
  * aqui**. Os ids são entrada, e não vínculo: quem executa os relê pelo repository, no escopo da escola da execução.
+ *
+ * `conversaId`, nas três ferramentas de geração, é a conversa em que o cartão nasceu (F7; RF2): fica fora dos `parametros`,
+ * que são o que vai ao modelo.
  */
 export const execucaoInputSchema = z.discriminatedUnion('tarefa', [
   // `resposta` é a marca de lista fechada de quem escolheu "só conversar" na proposta (D18): nunca o texto da mensagem.
   z.strictObject({ tarefa: z.literal('propor_ferramenta'), resposta: z.enum(RESPOSTAS_A_PROPOSTA).optional() }),
-  z.strictObject({ tarefa: z.literal('gerar_atividade_objetiva'), parametros: parametrosDeFerramentaSchema }),
-  z.strictObject({ tarefa: z.literal('gerar_plano_de_aula'), parametros: parametrosDeFerramentaSchema }),
+  z.strictObject({ tarefa: z.literal('gerar_atividade_objetiva'), parametros: parametrosDeFerramentaSchema, conversaId: z.uuid().optional() }),
+  z.strictObject({ tarefa: z.literal('gerar_plano_de_aula'), parametros: parametrosDeFerramentaSchema, conversaId: z.uuid().optional() }),
   // Os campos do cartão Rubrica (assistente-e-papel-na-discursiva; Tech Spec §7). O enunciado é texto livre do professor e pode trazer texto de aluno colado: sai com a retenção da execução.
-  z.strictObject({ tarefa: z.literal('gerar_rubrica'), parametros: parametrosDaRubricaSchema }),
+  z.strictObject({ tarefa: z.literal('gerar_rubrica'), parametros: parametrosDaRubricaSchema, conversaId: z.uuid().optional() }),
   z.strictObject({ tarefa: z.literal('adaptar_atividade'), artefatoId: z.uuid(), tipos: tiposDeAdaptacao, tempoExtraPercentual: z.number().int().min(10).max(100).optional() }),
   z.strictObject({ tarefa: z.literal('turno_do_tutor') }),
   z.strictObject({ tarefa: z.literal('relatorio_da_correcao'), atividadeAplicadaId: z.uuid() }),

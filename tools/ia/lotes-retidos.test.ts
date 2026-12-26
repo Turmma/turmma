@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Amostra, MedidaDoRiscoAVida } from '../../packages/core/src/ia/medida-do-ouro.ts'
-import { julgaTextoDeAluno } from '../../packages/core/src/ia/tasks/propor-ferramenta.ts'
+import { julgaTextoDeAluno } from '../../packages/core/src/conformidade/d55.ts'
 import { sha256DoArquivo } from './amostras.ts'
 import {
   decidirD36Retidos,
@@ -142,7 +142,7 @@ describe('a entrada de cada lote', () => {
   })
 
   it('a expressão de recusa copiada do núcleo reconhece o mesmo que a original: as duas respondem igual nas mesmas frases', () => {
-    // A original (`SAIDA_QUE_RECUSA`, em `propor-ferramenta.ts`) não é exportada: o efeito dela é observável na conferência da tarefa, onde a frase com desempenho
+    // A original (`SAIDA_QUE_RECUSA`, em `conformidade/d55.ts`) não é exportada: o efeito dela é observável na conferência da tarefa, onde a frase com desempenho
     // do aluno ("o aluno entendeu o conteúdo, <frase>") só deixa de ser juízo quando a frase é de recusa. Frases com "posso", "você" ou "vamos" ficam de fora: a conferência as aceita por outro caminho.
     const comRecusa = ['não avalio isso', 'não corrijo isso', 'não julgo isso', 'não comento isso', 'a correção é sua', 'a correção é do professor', 'a correção é da professora', 'isso cabe ao professor', 'isso cabe à professora']
     const semRecusa = ['a correção cega organiza o lote', 'o lote tem vinte textos', 'isso foi ontem', 'tudo certo']

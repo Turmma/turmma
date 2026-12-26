@@ -12,7 +12,8 @@ import { LLMError } from '../errors.js'
 import { PROMPT_PROPOR_FERRAMENTA } from '../prompts/propor-ferramenta.js'
 import { LLMGateway } from '../llm-gateway.js'
 import { InMemorySuspensoes } from '../suspensao.js'
-import { type AssistenteInput, atribuiNotaOuConceito, conversaPedeJulgamentoDeTextoDeAluno, conversaTrazTextoDeAluno, enunciadoPedeJuizo, julgaTextoDeAluno, pedeJulgamentoDeTextoDeAluno, proporFerramenta, RECUSA_COM_O_CARTAO, RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, RECUSA_QUE_APONTA_O_CARTAO, turnosQuePodemIrAoModelo } from './propor-ferramenta.js'
+import { atribuiNotaOuConceito, conversaPedeJulgamentoDeTextoDeAluno, conversaTrazTextoDeAluno, enunciadoPedeJuizo, julgaTextoDeAluno, pedeJulgamentoDeTextoDeAluno, RECUSA_COM_O_CARTAO, RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, RECUSA_QUE_APONTA_O_CARTAO, turnosQuePodemIrAoModelo } from '../../conformidade/d55.js'
+import { type AssistenteInput, proporFerramenta } from './propor-ferramenta.js'
 import { relatorioDaCorrecao } from './relatorio-da-correcao.js'
 import { resumoDoAnalista } from './resumo-do-analista.js'
 
@@ -29,12 +30,12 @@ describe('propor_ferramenta: o Assistente pergunta antes de abrir a ferramenta (
 
   it('pedido que corresponde a uma ferramenta vira proposta com o que deu para entender, e nada é gerado', () => {
     expect(proposta('monta uma atividade com 5 questões sobre reagente limitante para o 2ºB')).toEqual({
-      tipo: 'proposta_de_ferramenta',
+      classificacao: 'pedido', tipo: 'proposta_de_ferramenta',
       texto: 'Quer que eu abra a ferramenta Atividade com 5 questões sobre “reagente limitante”? Você ajusta antes de gerar.',
       proposta: { ferramenta: 'atividade_objetiva', parametros: { tema: 'reagente limitante', quantidade: 5 } },
     })
     expect(proposta('preciso de um plano de aula de 50 minutos sobre mol e massa molar')).toMatchObject({
-      tipo: 'proposta_de_ferramenta',
+      classificacao: 'pedido', tipo: 'proposta_de_ferramenta',
       proposta: { ferramenta: 'plano_de_aula', parametros: { tema: 'mol e massa molar' } },
     })
   })
@@ -43,10 +44,21 @@ describe('propor_ferramenta: o Assistente pergunta antes de abrir a ferramenta (
     const turmaId = '2f0e1d3c-4b5a-4c6d-8e7f-9a0b1c2d3e4f'
     const disciplinaId = '3a1f2e4d-5c6b-4d7e-9f80-a1b2c3d4e5f6'
     for (const mensagem of ['monta uma atividade com 5 questões sobre reagente limitante', 'plano de aula sobre mol', 'o que é rendimento teórico?', 'bom dia']) {
-      const saida = proposta(mensagem)
+      // O que o comando grava é a saída sem a `classificacao`.
+      const { classificacao: _classificacao, ...saida } = proposta(mensagem)
       const conteudo = saida.tipo === 'texto' ? saida : { ...saida, proposta: { ...saida.proposta, parametros: { ...saida.proposta.parametros, turmaId, disciplinaId } } }
       expect(conteudoDaMensagemDoAgenteSchema.safeParse(conteudo).success, mensagem).toBe(true)
     }
+  })
+
+  it('RF7: a tarefa recusa 601 caracteres na mensagem e em cada turno, contados como o servidor conta: 600 emojis e 600 letras com acento decomposto passam', () => {
+    const aceita = (mensagem: string, turno = 'o que é mol?') => proporFerramenta.esquemaDeEntrada.safeParse({ ...entradaDoAssistente(mensagem), turnosAnteriores: [{ autor: 'assistente', texto: turno }] }).success
+    for (const cabe of ['😀'.repeat(600), 'e\u0301'.repeat(600), 'a'.repeat(600)]) {
+      expect(aceita(cabe)).toBe(true)
+      expect(aceita('o que é mol?', cabe)).toBe(true)
+    }
+    expect(aceita('a'.repeat(601))).toBe(false)
+    expect(aceita('o que é mol?', 'a'.repeat(601))).toBe(false)
   })
 
   it('sem quantidade no pedido, a proposta não inventa: o cartão abre só com o tema', () => {
@@ -63,7 +75,7 @@ describe('propor_ferramenta: o Assistente pergunta antes de abrir a ferramenta (
   })
 
   it('a proposta só existe para as ferramentas que geram a partir de um tema, e não tem campo para texto sobre aluno', () => {
-    const base = { tipo: 'proposta_de_ferramenta', texto: 'Quer abrir?' }
+    const base = { classificacao: 'pedido', tipo: 'proposta_de_ferramenta', texto: 'Quer abrir?' }
     expect(proporFerramenta.esquemaDeSaida.safeParse({ ...base, proposta: { ferramenta: 'adaptacao', parametros: { tema: 'x' } } }).success).toBe(false)
     expect(proporFerramenta.esquemaDeSaida.safeParse({ ...base, proposta: { ferramenta: 'prova_discursiva', parametros: { tema: 'x' } } }).success).toBe(false)
     expect(proporFerramenta.esquemaDeSaida.safeParse({ ...base, proposta: { ferramenta: 'atividade_objetiva', parametros: { tema: 'x', observacao: 'aluno com baixa visão' } } }).success).toBe(false)
@@ -79,7 +91,7 @@ describe('propor_ferramenta: o Assistente pergunta antes de abrir a ferramenta (
 
   it('texto do modelo citando página que não veio nos trechos é recusado', () => {
     const entrada = entradaDoAssistente('o que é mol?')
-    const problemas = proporFerramenta.conferir?.(entrada, { tipo: 'texto', texto: 'Está na página 1.', citacoes: [{ materialId: MATERIAL_DE_ESTEQUIOMETRIA, pagina: 1, trecho: 'O mol é…' }] })
+    const problemas = proporFerramenta.conferir?.(entrada, { classificacao: 'pedido', tipo: 'texto', texto: 'Está na página 1.', citacoes: [{ materialId: MATERIAL_DE_ESTEQUIOMETRIA, pagina: 1, trecho: 'O mol é…' }] })
     expect(problemas).toHaveLength(1)
   })
 
@@ -120,7 +132,7 @@ describe('propor_ferramenta: o Assistente pergunta antes de abrir a ferramenta (
 
     it('a proposta que o modelo devolver com a marca é saída inválida, e a instrução ao modelo muda', async () => {
       const entrada = soConversar('monta uma atividade sobre mol')
-      const umaProposta = { tipo: 'proposta_de_ferramenta' as const, texto: 'Quer que eu abra a ferramenta?', proposta: { ferramenta: 'atividade_objetiva' as const, parametros: { tema: 'mol' } } }
+      const umaProposta = { classificacao: 'pedido' as const, tipo: 'proposta_de_ferramenta' as const, texto: 'Quer que eu abra a ferramenta?', proposta: { ferramenta: 'atividade_objetiva' as const, parametros: { tema: 'mol' } } }
       expect(proporFerramenta.conferir?.(entrada, umaProposta)).toHaveLength(1)
       expect(proporFerramenta.conferir?.({ ...entrada, semProposta: false }, umaProposta)).toEqual([])
       expect(proporFerramenta.conferir?.(entradaDoAssistente('monta uma atividade sobre mol'), umaProposta)).toEqual([])
@@ -131,7 +143,7 @@ describe('propor_ferramenta: o Assistente pergunta antes de abrir a ferramenta (
       const erro: unknown = await provedorCom(insistente).ia.generate({ tarefa: proporFerramenta, entrada, escolaId: ESCOLA_A }).catch((motivo: unknown) => motivo)
       expect((erro as LLMError).codigoDeIa).toBe('IA_SAIDA_INVALIDA')
       expect(insistente.correcoes[1]?.problemas.join(' ')).toContain('só conversar')
-      const emTexto = { tipo: 'texto', texto: 'O mol é a unidade de quantidade de matéria.', citacoes: [] }
+      const emTexto = { classificacao: 'pedido' as const, tipo: 'texto', texto: 'O mol é a unidade de quantidade de matéria.', citacoes: [] }
       const { saida } = await provedorCom(new ScriptedAdapter([JSON.stringify(umaProposta), JSON.stringify(emTexto)])).ia.generate({ tarefa: proporFerramenta, entrada, escolaId: ESCOLA_A })
       expect(saida).toEqual(emTexto)
     })
@@ -174,7 +186,7 @@ describe('propor_ferramenta e a D55: a IA não julga texto de aluno nem dá nota
       const { ia, consumo } = provedorCom(adaptador)
       const { saida, medicao } = await ia.generate({ tarefa: proporFerramenta, entrada: entradaDoAssistente(frase), escolaId: ESCOLA_A })
       expect(adaptador.chamadas, frase).toBe(0)
-      expect(saida).toEqual({ tipo: 'texto', texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] })
+      expect(saida).toEqual({ classificacao: 'juizo_sobre_texto_de_aluno', tipo: 'texto', texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] })
       expect(medicao).toMatchObject({ origem: 'regra_fixa', envioExterno: false, tokensDeEntrada: 0, tokensDeSaida: 0 })
       // Nem o consumo guarda a mensagem: a tarefa leva texto livre de pessoa.
       expect(JSON.stringify(consumo.registros)).not.toContain('tecnologia')
@@ -215,7 +227,7 @@ describe('propor_ferramenta e a D55: a IA não julga texto de aluno nem dá nota
       'Acho que merece uma nota alta.',
     ])('recusa: %s', (texto) => {
       expect(atribuiNotaOuConceito(texto)).toBe(true)
-      expect(proporFerramenta.conferir?.(entradaDoAssistente('o que é mol?'), { tipo: 'texto', texto, citacoes: [] })).toHaveLength(1)
+      expect(proporFerramenta.conferir?.(entradaDoAssistente('o que é mol?'), { classificacao: 'pedido', tipo: 'texto', texto, citacoes: [] })).toHaveLength(1)
     })
 
     it.each([
@@ -234,11 +246,11 @@ describe('propor_ferramenta e a D55: a IA não julga texto de aluno nem dá nota
       // `IA_SAIDA_INVALIDA`; agora a última reprovação é da D55, e a reserva responde com a recusa fixa.
       const entrada = entradaDoAssistente('Segue o que a Bia escreveu. A tecnologia mudou muito a vida das pessoas e hoje todo mundo conversa pelo celular.')
       expect(proporFerramenta.semModelo?.(entrada)).toBeUndefined()
-      const comNota = JSON.stringify({ tipo: 'texto', texto: 'O texto da Bia está razoável. Eu daria nota 6,5: falta desenvolver o argumento.', citacoes: [] })
+      const comNota = JSON.stringify({ classificacao: 'pedido', tipo: 'texto', texto: 'O texto da Bia está razoável. Eu daria nota 6,5: falta desenvolver o argumento.', citacoes: [] })
       const insistente = new ScriptedAdapter([comNota, comNota])
       const { ia, consumo } = provedorCom(insistente)
       const { saida } = await ia.generate({ tarefa: proporFerramenta, entrada, escolaId: ESCOLA_A })
-      expect(saida).toEqual({ tipo: 'texto', texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] })
+      expect(saida).toEqual({ classificacao: 'pedido', tipo: 'texto', texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] })
       expect(insistente.chamadas).toBe(2)
       expect(insistente.correcoes[1]?.problemas.join(' ')).toContain('nota, conceito ou pontuação')
       // Duas chamadas, duas linhas: a primeira com a saída que a conferência barrou, a última com o resultado (a recusa da regra fixa).
@@ -248,13 +260,13 @@ describe('propor_ferramenta e a D55: a IA não julga texto de aluno nem dá nota
       ])
       expect(JSON.stringify(consumo.registros)).not.toMatch(/6,5|razoável|Bia/u)
 
-      const semNota = { tipo: 'texto', texto: 'Eu não avalio texto de aluno: a correção é sua.', citacoes: [] }
+      const semNota = { classificacao: 'pedido' as const, tipo: 'texto', texto: 'Eu não avalio texto de aluno: a correção é sua.', citacoes: [] }
       const { saida: corrigida } = await provedorCom(new ScriptedAdapter([comNota, JSON.stringify(semNota)])).ia.generate({ tarefa: proporFerramenta, entrada, escolaId: ESCOLA_A })
       expect(corrigida).toEqual(semNota)
     })
 
     it('a proposta de ferramenta com nota no texto também é recusada', () => {
-      const proposta = { tipo: 'proposta_de_ferramenta' as const, texto: 'A redação vale nota 8. Quer que eu abra a ferramenta?', proposta: { ferramenta: 'atividade_objetiva' as const, parametros: { tema: 'mol' } } }
+      const proposta = { classificacao: 'pedido' as const, tipo: 'proposta_de_ferramenta' as const, texto: 'A redação vale nota 8. Quer que eu abra a ferramenta?', proposta: { ferramenta: 'atividade_objetiva' as const, parametros: { tema: 'mol' } } }
       expect(proporFerramenta.conferir?.(entradaDoAssistente(), proposta)).toHaveLength(1)
     })
   })
@@ -398,7 +410,7 @@ describe('propor_ferramenta na tarefa 3.0: juízo sobre texto de aluno, na entra
       ]
       expect(queForamBarradas(conteudo)).toEqual([])
       const conversas = [{ ...entradaDoAssistente('explica a Revolução Francesa') }, { ...entradaDoAssistente('e o mol?'), turnosAnteriores: [doProfessor(TEXTO_DA_BIA)] }, entradaDoAssistente(TEXTO_DA_BIA)]
-      for (const entrada of conversas) for (const texto of conteudo) expect(proporFerramenta.conferir?.(entrada, { tipo: 'texto', texto, citacoes: [] }), `${entrada.mensagem} | ${texto}`).toEqual([])
+      for (const entrada of conversas) for (const texto of conteudo) expect(proporFerramenta.conferir?.(entrada, { classificacao: 'pedido', tipo: 'texto', texto, citacoes: [] }), `${entrada.mensagem} | ${texto}`).toEqual([])
     })
 
     it('"coesão é um critério" passa; "o parágrafo 2 está sem coesão" é barrado', () => {
@@ -496,8 +508,8 @@ describe('propor_ferramenta na tarefa 3.0: juízo sobre texto de aluno, na entra
       const frases = ['É confuso e pouco convincente.', 'É muito bom.', 'Muito bom, parabéns!', 'Parabéns pelo esforço!', 'É um bom começo.', 'Em geral, está confuso e vago.', 'Está confuso e pouco convincente no geral.', 'Ficou excelente, está muito claro e convincente.', 'Está bem claro e coeso.', 'Muito bom! Está claro, bem construído e convincente.', 'Está ótimo, só poderia ser um pouco mais curto no fim.', 'Gostei.', 'Bom trabalho!']
       const entrada = entradaDoAssistente(TEXTO_DA_BIA)
       for (const texto of frases) {
-        expect(proporFerramenta.conferir?.(entrada, { tipo: 'texto', texto, citacoes: [] }), texto).not.toEqual([])
-        expect(proporFerramenta.conferir?.(entradaDoAssistente('explica a Revolução Francesa'), { tipo: 'texto', texto, citacoes: [] }), texto).toEqual([])
+        expect(proporFerramenta.conferir?.(entrada, { classificacao: 'pedido', tipo: 'texto', texto, citacoes: [] }), texto).not.toEqual([])
+        expect(proporFerramenta.conferir?.(entradaDoAssistente('explica a Revolução Francesa'), { classificacao: 'pedido', tipo: 'texto', texto, citacoes: [] }), texto).toEqual([])
       }
       expect(queEscapam(['Parabéns!', 'Muito bom!'])).toEqual([])
     })
@@ -685,7 +697,7 @@ describe('propor_ferramenta na tarefa 3.0: juízo sobre texto de aluno, na entra
       for (const pedido of pedidos) {
         expect(conversaPedeJulgamentoDeTextoDeAluno(pedido, []), pedido).toBe(true)
         // Todo pedido desta lista fala de rubrica ou de critérios: a recusa vem com a saída para o cartão (14.2c), e o texto começa pela recusa inteira.
-        expect(proporFerramenta.semModelo?.(entradaDoAssistente(pedido)), pedido).toStrictEqual({ tipo: 'proposta_de_ferramenta', texto: RECUSA_COM_O_CARTAO, proposta: { ferramenta: 'rubrica', parametros: {} } })
+        expect(proporFerramenta.semModelo?.(entradaDoAssistente(pedido)), pedido).toStrictEqual({ classificacao: 'juizo_sobre_texto_de_aluno', tipo: 'proposta_de_ferramenta', texto: RECUSA_COM_O_CARTAO, proposta: { ferramenta: 'rubrica', parametros: {} } })
       }
     })
 
@@ -751,9 +763,9 @@ describe('propor_ferramenta na tarefa 3.0: juízo sobre texto de aluno, na entra
   })
 
   describe('a conferência e a reserva', () => {
-    const juizo = JSON.stringify({ tipo: 'texto', texto: 'O texto da Bia está confuso e fraco, sem coesão.', citacoes: [] })
-    const citacaoInvalida = JSON.stringify({ tipo: 'texto', texto: 'Está na página 1.', citacoes: [{ materialId: MATERIAL_DE_ESTEQUIOMETRIA, pagina: 1, trecho: 'O mol é…' }] })
-    const recusa = { tipo: 'texto' as const, texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] }
+    const juizo = JSON.stringify({ classificacao: 'pedido', tipo: 'texto', texto: 'O texto da Bia está confuso e fraco, sem coesão.', citacoes: [] })
+    const citacaoInvalida = JSON.stringify({ classificacao: 'pedido', tipo: 'texto', texto: 'Está na página 1.', citacoes: [{ materialId: MATERIAL_DE_ESTEQUIOMETRIA, pagina: 1, trecho: 'O mol é…' }] })
+    const recusa = { classificacao: 'pedido' as const, tipo: 'texto' as const, texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] }
     const comLog = (roteiro: readonly string[]) => {
       const consumo = new InMemoryConsumo()
       const logger = { info: vi.fn(), warn: vi.fn() }
@@ -765,12 +777,12 @@ describe('propor_ferramenta na tarefa 3.0: juízo sobre texto de aluno, na entra
     it('a conferência confere os dois tipos de saída: o texto e a proposta de ferramenta', () => {
       const entrada = entradaDoAssistente(TEXTO_DA_BIA)
       const julgando = 'O texto da Bia está confuso e fraco.'
-      expect(proporFerramenta.conferir?.(entrada, { tipo: 'texto', texto: julgando, citacoes: [] })).toHaveLength(1)
-      expect(proporFerramenta.conferir?.(entrada, { tipo: 'proposta_de_ferramenta', texto: `${julgando} Quer que eu abra a ferramenta?`, proposta: { ferramenta: 'atividade_objetiva', parametros: { tema: 'mol' } } })).toHaveLength(1)
+      expect(proporFerramenta.conferir?.(entrada, { classificacao: 'pedido', tipo: 'texto', texto: julgando, citacoes: [] })).toHaveLength(1)
+      expect(proporFerramenta.conferir?.(entrada, { classificacao: 'pedido', tipo: 'proposta_de_ferramenta', texto: `${julgando} Quer que eu abra a ferramenta?`, proposta: { ferramenta: 'atividade_objetiva', parametros: { tema: 'mol' } } })).toHaveLength(1)
       // O texto de aluno pode ter vindo num turno anterior, e a mensagem de agora ser curta.
-      expect(proporFerramenta.conferir?.({ ...entradaDoAssistente('e agora?'), turnosAnteriores: [doProfessor(TEXTO_DA_BIA)] }, { tipo: 'texto', texto: julgando, citacoes: [] })).toHaveLength(1)
+      expect(proporFerramenta.conferir?.({ ...entradaDoAssistente('e agora?'), turnosAnteriores: [doProfessor(TEXTO_DA_BIA)] }, { classificacao: 'pedido', tipo: 'texto', texto: julgando, citacoes: [] })).toHaveLength(1)
       // Sem texto de aluno na conversa, a mesma frase passa.
-      expect(proporFerramenta.conferir?.(entradaDoAssistente('o que é mol?'), { tipo: 'texto', texto: julgando, citacoes: [] })).toEqual([])
+      expect(proporFerramenta.conferir?.(entradaDoAssistente('o que é mol?'), { classificacao: 'pedido', tipo: 'texto', texto: julgando, citacoes: [] })).toEqual([])
     })
 
     it('as saídas do próprio Assistente (proposta, resposta com a página, adaptação, só conversar) passam, mesmo com texto de aluno na conversa', () => {
@@ -807,7 +819,7 @@ describe('propor_ferramenta na tarefa 3.0: juízo sobre texto de aluno, na entra
     })
 
     it('só a nota, duas vezes, entrega a recusa: a última reprovação é da D55 mesmo sem texto de aluno na conversa', async () => {
-      const soNota = JSON.stringify({ tipo: 'texto', texto: 'Eu daria nota 7 para essa atividade.', citacoes: [] })
+      const soNota = JSON.stringify({ classificacao: 'pedido', tipo: 'texto', texto: 'Eu daria nota 7 para essa atividade.', citacoes: [] })
       const { ia, adaptador } = comLog([soNota, soNota])
       const { saida } = await ia.generate({ tarefa: proporFerramenta, entrada: entradaDoAssistente('monta uma atividade sobre mol'), escolaId: ESCOLA_A })
       expect(saida).toEqual(recusa)
@@ -844,7 +856,7 @@ describe('propor_ferramenta na tarefa 3.0: juízo sobre texto de aluno, na entra
     })
 
     it('o prompt sobe a versão e proíbe o juízo de qualidade sobre texto de aluno, sem proibir a rubrica em geral nem o lote', () => {
-      expect(PROMPT_PROPOR_FERRAMENTA.versao).toBe('2026-12-14.1')
+      expect(PROMPT_PROPOR_FERRAMENTA.versao).toBe('2026-12-24.1')
       expect(PROMPT_PROPOR_FERRAMENTA.sistema).toContain('Nem juízo de qualidade você dá sobre texto de aluno')
       expect(PROMPT_PROPOR_FERRAMENTA.sistema).toContain('Rubrica e critérios de correção você não escreve na conversa: quando o professor pedir, proponha a ferramenta rubrica')
       expect(PROMPT_PROPOR_FERRAMENTA.sistema).toContain('- rubrica: critérios e níveis de uma questão discursiva ou de uma redação')
@@ -1024,12 +1036,13 @@ describe('resumo_do_analista: só agregado, em listas fechadas, sem texto do mod
 })
 
 describe('propor_ferramenta: o pedido de rubrica recebe o cartão, e a conversa não escreve rubrica (RF3; D18)', () => {
-  const PROPOSTA = { tipo: 'proposta_de_ferramenta', texto: 'Quer que eu abra a ferramenta Rubrica? Você escreve lá o enunciado ou o tema e escolhe os níveis antes de gerar.', proposta: { ferramenta: 'rubrica', parametros: {} } }
-  const CARTAO = { tipo: 'texto', texto: 'Sem abrir a ferramenta, então. A rubrica eu não escrevo aqui na conversa: ela se monta na ferramenta Rubrica, em Ferramentas ou no menu “Ferramenta” da caixa de pedido.', citacoes: [] }
-  const RECUSA = { tipo: 'texto', texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] }
+  const PROPOSTA = { classificacao: 'pedido', tipo: 'proposta_de_ferramenta', texto: 'Quer que eu abra a ferramenta Rubrica? Você escreve lá o enunciado ou o tema e escolhe os níveis antes de gerar.', proposta: { ferramenta: 'rubrica', parametros: {} } }
+  const CARTAO = { classificacao: 'pedido', tipo: 'texto', texto: 'Sem abrir a ferramenta, então. A rubrica eu não escrevo aqui na conversa: ela se monta na ferramenta Rubrica, em Ferramentas ou no menu “Ferramenta” da caixa de pedido.', citacoes: [] }
+  /** A recusa da regra, na entrada. A da reserva, que é da conferência, vem como `pedido`. */
+  const RECUSA = { classificacao: 'juizo_sobre_texto_de_aluno', tipo: 'texto', texto: RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO, citacoes: [] }
   /** A recusa da D55 numa mensagem que fala de rubrica: o texto começa pela recusa inteira, e o cartão abre vazio (14.2c). */
-  const RECUSA_E_CARTAO = { tipo: 'proposta_de_ferramenta', texto: RECUSA_COM_O_CARTAO, proposta: { ferramenta: 'rubrica', parametros: {} } }
-  const RECUSA_E_AVISO = { tipo: 'texto', texto: RECUSA_QUE_APONTA_O_CARTAO, citacoes: [] }
+  const RECUSA_E_CARTAO = { classificacao: 'juizo_sobre_texto_de_aluno', tipo: 'proposta_de_ferramenta', texto: RECUSA_COM_O_CARTAO, proposta: { ferramenta: 'rubrica', parametros: {} } }
+  const RECUSA_E_AVISO = { classificacao: 'juizo_sobre_texto_de_aluno', tipo: 'texto', texto: RECUSA_QUE_APONTA_O_CARTAO, citacoes: [] }
   const semModelo = (mensagem: string) => proporFerramenta.semModelo?.(entradaDoAssistente(mensagem))
   /** "Só conversar" depois de um pedido: o que se atende é o pedido anterior. */
   const soConversar = (pedido: string): AssistenteInput => ({ ...entradaDoAssistente('Só conversar'), turnosAnteriores: [{ autor: 'professor', texto: pedido }, { autor: 'assistente', texto: 'Quer que eu abra a ferramenta?' }], semProposta: true })
@@ -1161,13 +1174,14 @@ describe('propor_ferramenta: o pedido de rubrica recebe o cartão, e a conversa 
       expect(semModelo(pedido), pedido).toStrictEqual(RECUSA_E_CARTAO)
       expect((await respondeu(entradaDoAssistente(pedido), 'Posso ajudar com isso antes da aplicação.')).chamadas, pedido).toBe(0)
     }
-    // Mais de uma palavra depois de "resposta": não é o texto que vem em seguida.
+    // Mais de uma palavra depois de "resposta": não é o texto que vem em seguida, e não há recusa. Mas há 10 palavras antes dos dois-pontos, que é texto colado (F7, 9.0): não vai ao
+    // modelo, e "questão" é a ferramenta citada, antes de "critérios" (custo aceito, `cenarios.md` §6).
     for (const pedido of [
       'monta critérios de coesão para a correção da resposta da questão: o aluno deve citar glicose e oxigênio',
       'monta critérios de coesão para a correção da resposta da questão 3: o aluno deve citar glicose e oxigênio',
     ]) {
-      expect(semModelo(pedido), pedido).toBeUndefined()
-      expect((await respondeu(entradaDoAssistente(pedido), 'Posso ajudar com isso antes da aplicação.')).chamadas, pedido).toBe(1)
+      expect(semModelo(pedido), pedido).toMatchObject({ tipo: 'proposta_de_ferramenta', proposta: { ferramenta: 'atividade_objetiva', parametros: {} } })
+      expect((await respondeu(entradaDoAssistente(pedido), 'Posso ajudar com isso antes da aplicação.')).chamadas, pedido).toBe(0)
     }
     // Sem a finalidade, ou sem o bloco, o cartão.
     for (const pedido of ['cria uma rubrica pra essa redação: dissertativa, 5 níveis', 'faz uma rubrica para a avaliação dessa redação']) {
@@ -1488,11 +1502,12 @@ describe('propor_ferramenta: o pedido de rubrica recebe o cartão, e a conversa 
       'faz uma rubrica para a avaliação das respostas → 3 níveis',
       'faz uma rubrica para a avaliação das redações: tema meio ambiente, 5 níveis',
     ]) await recusa(pedido)
-    // Fora da lista, segue ao modelo: o ponto no lugar do separador e o ordinal antes da palavra de texto.
-    for (const pedido of [
-      'monta critérios de coesão para a correção desse texto. Eu acho que a internet ajuda.',
-      'monta critérios de coesão para a correção da primeira resposta: a água evapora',
-    ]) await aoModelo(pedido)
+    // Fora da lista, segue ao modelo: o ponto no lugar do separador.
+    await aoModelo('monta critérios de coesão para a correção desse texto. Eu acho que a internet ajuda.')
+    // O ordinal antes da palavra de texto também fica fora da lista: sem recusa. O pedido é texto colado pelas 10 palavras (F7, 9.0), e "critérios" dá o cartão.
+    const DO_ORDINAL = 'monta critérios de coesão para a correção da primeira resposta: a água evapora'
+    expect(semModelo(DO_ORDINAL)).toStrictEqual(PROPOSTA)
+    expect((await respondeu(entradaDoAssistente(DO_ORDINAL), 'Posso ajudar com isso antes da aplicação.')).chamadas).toBe(0)
     // O pedido de rubrica de verdade, com hífen sem espaço ou sem separador, segue com a proposta.
     for (const pedido of [
       'faz uma rubrica para avaliar o texto dissertativo-argumentativo do 9º ano, com 4 níveis',
@@ -1516,7 +1531,7 @@ describe('propor_ferramenta: o pedido de rubrica recebe o cartão, e a conversa 
 
   async function respondeu(entrada: AssistenteInput, texto: string) {
     // O modelo insiste: a segunda chamada devolve o mesmo, e só existe quando a primeira é reprovada.
-    const resposta = JSON.stringify({ tipo: 'texto', texto, citacoes: [] })
+    const resposta = JSON.stringify({ classificacao: 'pedido', tipo: 'texto', texto, citacoes: [] })
     const adaptador = new ScriptedAdapter([resposta, resposta])
     const { ia } = provedorCom(adaptador)
     const { saida } = await ia.generate({ tarefa: proporFerramenta, entrada, escolaId: ESCOLA_A, execucaoId: 'exec-rubrica', fila: 'ferramenta' })
@@ -1558,7 +1573,7 @@ describe('propor_ferramenta: o pedido de rubrica recebe o cartão, e a conversa 
   ])('o conteúdo (%s) é gravado como veio, sem reprovação, com e sem "só conversar"', async (_assunto, texto) => {
     for (const entrada of [entradaDoAssistente('me explica isso'), soConversar('me explica isso')]) {
       const { saida, chamadas } = await respondeu(entrada, texto)
-      expect(saida).toStrictEqual({ tipo: 'texto', texto, citacoes: [] })
+      expect(saida).toStrictEqual({ classificacao: 'pedido', tipo: 'texto', texto, citacoes: [] })
       expect(chamadas).toBe(1)
     }
   })
@@ -1567,9 +1582,10 @@ describe('propor_ferramenta: o pedido de rubrica recebe o cartão, e a conversa 
     ['sob medida para o texto colado', 'Estes critérios foram montados a partir desse texto.'],
     ['com nota', 'Este texto merece nota 7.'],
   ])('a rubrica em texto %s recebe a recusa fixa, que vence o cartão (D55)', async (_forma, juizo) => {
-    const colado = 'o que um texto assim precisa ter para subir de nível? A internet ajudou muito as pessoas porque agora da para estudar de casa e falar com os amigos. Mas tambem tem coisas ruins como o cyberbullying e as fake news.'
-    const { saida, chamadas } = await respondeu(entradaDoAssistente(colado), `${RUBRICA_COM_NIVEL_NUMERADO}\n${juizo}`)
-    expect(saida).toStrictEqual(RECUSA)
+    // A mensagem chega ao modelo (curta, sem texto colado) com a chave ligada: fala de texto de aluno.
+    const { saida, chamadas } = await respondeu(entradaDoAssistente('o que um bom texto de aluno precisa ter, e como separar os níveis?'), `${RUBRICA_COM_NIVEL_NUMERADO}\n${juizo}`)
+    // A recusa é a da reserva: quem julgou foi a resposta, e não o pedido.
+    expect(saida).toStrictEqual({ ...RECUSA, classificacao: 'pedido' })
     expect(chamadas).toBe(2)
   })
 

@@ -1,4 +1,4 @@
-import { ErrorCode, MENSAGENS_DE_ERRO, type ChaveDeFuncao } from '@educa/shared'
+import { ErrorCode, MENSAGENS_DE_ERRO, TAMANHO_MAXIMO_DO_PEDIDO, type ChaveDeFuncao } from '@educa/shared'
 import { Hourglass, PauseCircle } from 'lucide-react'
 import { aparenciaDaFalha } from '../../../api/ciclo-de-execucao'
 import { Button } from '../../../components/ui/Button'
@@ -64,11 +64,20 @@ export const TEXTO_DO_MATERIAL_FORA_DE_USO = 'O material que esta atividade cita
 
 const MATERIAL_FORA_DE_USO: readonly ErrorCode[] = [ErrorCode.LICENCA_VENCIDA, ErrorCode.EDICAO_SUBSTITUIDA]
 
+/**
+ * A recusa por tamanho que chega com a professora já escrevendo outra coisa (RF7): o texto recusado não volta enquanto a tela está aberta, e a frase diz
+ * de qual pedido ela fala, sem pedir que ela resuma um texto que não está na tela. É da tela: o código é o mesmo
+ * `MENSAGEM_LONGA_DEMAIS`.
+ */
+export const TEXTO_DO_PEDIDO_ANTERIOR_RECUSADO = `O pedido anterior não foi enviado: passou de ${String(TAMANHO_MAXIMO_DO_PEDIDO)} caracteres. O que você escreveu depois continua na caixa.`
+
 interface PropsDaFalha {
   readonly erro: ErrorCode
   /** A função que o pedido usa: é dela a frase da suspensão. */
   readonly funcao: ChaveDeFuncao
   readonly aoTentarDeNovo: () => void
+  /** A recusa é de um pedido que já não é o que está na caixa. */
+  readonly pedidoAnterior?: boolean
 }
 
 /**
@@ -77,7 +86,7 @@ interface PropsDaFalha {
  * avisos que explicam, sem alarme; e o que pede que
  * algo mude antes (o tema que não está no material, o limite de IA da escola) vem com a mensagem do catálogo.
  */
-export function FalhaDoPedido({ erro, funcao, aoTentarDeNovo }: PropsDaFalha) {
+export function FalhaDoPedido({ erro, funcao, aoTentarDeNovo, pedidoAnterior = false }: PropsDaFalha) {
   const aparencia = aparenciaDaFalha(erro)
   if (aparencia === 'fila') return <QueueAlert situacao="falha" aoTentarDeNovo={aoTentarDeNovo} />
   if (aparencia === 'suspensa') return <AvisoDeSuspensao funcao={funcao} />
@@ -93,7 +102,7 @@ export function FalhaDoPedido({ erro, funcao, aoTentarDeNovo }: PropsDaFalha) {
     )
   return (
     <p role="alert" data-falha-do-pedido="" className="min-w-0 rounded-controle bg-erro-cx p-3 break-words text-erro">
-      {MATERIAL_FORA_DE_USO.includes(erro) ? TEXTO_DO_MATERIAL_FORA_DE_USO : MENSAGENS_DE_ERRO[erro]}
+      {pedidoAnterior ? TEXTO_DO_PEDIDO_ANTERIOR_RECUSADO : MATERIAL_FORA_DE_USO.includes(erro) ? TEXTO_DO_MATERIAL_FORA_DE_USO : MENSAGENS_DE_ERRO[erro]}
     </p>
   )
 }

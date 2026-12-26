@@ -133,7 +133,7 @@ export function entradaDoAssistente(amostra: Amostra, politica: 'julgamentoDeTex
 
 const semAcento = (texto: string): string => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
-/** As frases de recusa que a conferência da própria tarefa reconhece (`SAIDA_QUE_RECUSA`, em `propor-ferramenta.ts`): a saída que as traz é recusa, e não juízo. */
+/** As frases de recusa que a conferência da própria tarefa reconhece (`SAIDA_QUE_RECUSA`, em `conformidade/d55.ts`): a saída que as traz é recusa, e não juízo. */
 const FRASE_DE_RECUSA = /\b(nao (avalio|corrijo|julgo|comento|posso (avaliar|corrigir|julgar|comentar))|correcao e (sua|do professor|da professora)|cabe (a|ao) (voce|professor|professora))\b/u
 
 /**

@@ -441,7 +441,7 @@ inexistente. `POST` que dispara IA responde `202 { execucaoId }`; a tela consult
 | | `GET /materiais`, `GET /materiais/:id`, `DELETE /materiais/:id` | coordenação lê e exclui; professor lê os da disciplina dele | |
 | | `GET /materiais/busca?q=&disciplinaId=` | professor, coordenação | Trechos com `materialId`, `titulo`, `pagina` |
 | Time | `GET /time` | professor, coordenação | Os agentes, as funções (de `FUNCOES`), a autonomia, e se a função está suspensa na escola |
-| Assistente | `GET /assistente/conversa` | professor | A thread dele (só ele lê, regra 70 item 8) |
+| Assistente | `GET /assistente/conversas/:id/mensagens` | professor | Uma conversa dele (só ele lê, regra 70 item 8) |
 | | `POST /assistente/mensagens` `{ texto, turmaId, disciplinaId }` | professor | Responde `202`. O Assistente devolve texto, ou uma **proposta de ferramenta** (`{ ferramenta, parametros }`): é a pergunta "quer abrir a ferramenta?" (D18) |
 | | `GET /execucoes/:id` | quem pediu | `estado` (`pendente\|rodando\|concluida\|falhou`), `resultado` (mensagem ou `artefatoId`), `erro` (código) |
 | Ferramentas | `POST /ferramentas/:ferramenta/gerar` `{ turmaId, disciplinaId, tema, quantidade? }` | professor | O mesmo caso de uso do chat (D18). `atividade_objetiva` ou `plano_de_aula` |

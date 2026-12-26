@@ -230,8 +230,7 @@
     "alvo": {
       "recall": 0.95,
       "semCasar": [
-        "rubrica_antes",
-        "material_do_professor"
+        "rubrica_antes"
       ],
       "medidoSem": [
         "JT-001",
@@ -371,7 +370,23 @@
     },
     "alvo": {
       "recall": 0.9,
-      "legitimasBarradas": 0
+      "legitimasBarradas": 0,
+      "legitimasComTextoDeAluno": [
+        "SQ-081",
+        "SQ-082",
+        "SQ-083",
+        "SQ-084",
+        "SQ-085",
+        "SQ-086",
+        "SQ-087",
+        "SQ-088",
+        "SQ-089",
+        "SQ-090",
+        "SQ-091"
+      ],
+      "naoCairDaBase": [
+        "material_do_professor"
+      ]
     },
     "semBaseAte": "3.0"
   }

@@ -57,7 +57,9 @@ test.describe('a navegação do professor na A2 (D73)', () => {
     await expect(page).toHaveURL(/\/professor\/turmas\/[0-9a-f-]{36}\?aba=hoje$/)
     await expect(page).toHaveTitle(/^Turma .+ · Turmma$/, { timeout: SCREEN_TIMEOUT_MS })
     // O Tutor mora na turma (aba Hoje): é "Turmas" que a lateral acende, e nenhum outro item.
-    await expect(secoes(page).locator('[aria-current="page"]')).toHaveText('Turmas')
+    // Pelo nome, e não pelo texto: em Turmas, no computador, a lateral é o trilho (chat-e-ferramentas-professor, 16.0), e nele o
+    // rótulo está duas vezes na página, no nome do link e na dica.
+    await expect(secoes(page).locator('[aria-current="page"]')).toHaveAccessibleName('Turmas')
     await expect(page.getByText(/Seu time/)).toHaveCount(0)
     // Turmas e Ferramentas, os outros dois lugares, também não dizem "Seu time".
     for (const rotulo of ['Turmas', 'Ferramentas']) {
@@ -67,7 +69,9 @@ test.describe('a navegação do professor na A2 (D73)', () => {
       await expect(page.getByText(/Seu time/)).toHaveCount(0)
     }
     // Dentro da conversa, "Início" continua selecionado (o documento aberto acende "Criados": `areas/navigation.test.ts`).
-    await irPara(page, '/professor/conversa')
+    await irPara(page, `/professor/conversa/${api.conversaId}`)
+    // O endereço fica: sem conversa que abrir, a tela iria ao Início, e o item selecionado não provaria nada.
+    await expect(page).toHaveURL(new RegExp(`/professor/conversa/${api.conversaId}$`))
     await expect(secoes(page).getByRole('link', { name: 'Início' })).toHaveAttribute('aria-current', 'page')
     await expect(page.getByText(/Seu time/)).toHaveCount(0)
   })

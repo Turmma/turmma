@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { useLocation } from 'wouter'
 import { artefatoQueryOptions, artefatosQueryOptions } from '../artefatos/api/artefatos'
 import { emCurso } from '../../../api/ciclo-de-execucao'
-import { useExecutionLifecycle } from '../../../api/execucoes'
 import { timeQueryOptions, funcaoSuspensa } from '../assistente/api/time'
 import { meusVinculosQueryOptions } from '../comum/api/vinculos'
 import { caminhoDaFerramentaDoProfessor, PROFESSOR_ROUTES } from '../../../paths'
@@ -17,12 +16,14 @@ import { AvisoDeSuspensao, FalhaDoPedido } from '../comum/avisos'
 import { descricaoDaFerramenta, ferramentaDoCatalogo, buildPedido, type FerramentaDoMotor, type IniciaisDaFerramenta } from './ferramentas'
 import { CartaoDaRubrica } from './CartaoDaRubrica'
 import { IconeDeFerramenta } from './icones-de-ferramenta'
-import { CICLO_DA_FERRAMENTA, sendPedidoDeFerramenta } from '../assistente/memoria-do-professor'
+import { useGeracaoDaFerramenta } from '../assistente/memoria-do-professor'
 import { ResultadoDaFerramenta } from './ResultadoDaFerramenta'
 import { nomesDasTurmas, turmasDaProfessora } from '../comum/turmas-da-professora'
 
 interface PropsDoCartao {
   readonly ferramenta: Ferramenta
+  /** A conversa em que o cartão está: o id dela, ou `CONVERSA_NOVA`. Sem ela, é a página Ferramentas. A geração é do lugar. */
+  readonly conversa?: string
   /** O que o cartão já sabe do pedido: a turma da caixa, o tema que o Assistente entendeu, a atividade de onde se veio. */
   readonly iniciais?: IniciaisDaFerramenta
   /** Com ele, o formulário ganha o "Cancelar", do mesmo tamanho do botão que gera (D59). */
@@ -36,19 +37,20 @@ interface PropsDoCartao {
 /**
  * **A ferramenta, num motor só** (D18; P23): o formulário de Ferramentas e o cartão dentro da conversa são esta mesma
  * peça, com os campos de `ferramentas.ts`, o mesmo pedido e o mesmo ciclo de execução. A geração em curso mora na
- * memória da aba, por ferramenta: quem saiu do cartão no meio da geração a encontra no formulário, e vice-versa.
+ * memória da aba, por ferramenta e por lugar: quem saiu de uma conversa no meio da geração a encontra nela, e não em
+ * outra conversa nem na página Ferramentas.
  *
  * Os estados: carregando o que os campos precisam (as turmas dela; na Adaptação, as atividades); erro; vazio, que diz o
  * que falta e leva até lá; a função suspensa na escola, que explica; e o motor, com o formulário, a geração e o
  * resultado.
  */
-export function CartaoDeFerramenta({ ferramenta, iniciais, aoCancelar, nivel = 3, comIcone = false }: PropsDoCartao) {
+export function CartaoDeFerramenta({ ferramenta, conversa, iniciais, aoCancelar, nivel = 3, comIcone = false }: PropsDoCartao) {
   // A Rubrica pede texto longo e campos que dependem de outro: tem formulário próprio, com o mesmo ciclo (`CartaoDaRubrica.tsx`).
-  if (ferramenta === 'rubrica') return <CartaoDaRubrica iniciais={iniciais} aoCancelar={aoCancelar} nivel={nivel} comIcone={comIcone} />
-  return <CartaoDoMotor ferramenta={ferramenta} {...(iniciais === undefined ? {} : { iniciais })} {...(aoCancelar === undefined ? {} : { aoCancelar })} nivel={nivel} comIcone={comIcone} />
+  if (ferramenta === 'rubrica') return <CartaoDaRubrica conversa={conversa} iniciais={iniciais} aoCancelar={aoCancelar} nivel={nivel} comIcone={comIcone} />
+  return <CartaoDoMotor ferramenta={ferramenta} {...(conversa === undefined ? {} : { conversa })} {...(iniciais === undefined ? {} : { iniciais })} {...(aoCancelar === undefined ? {} : { aoCancelar })} nivel={nivel} comIcone={comIcone} />
 }
 
-function CartaoDoMotor({ ferramenta, iniciais, aoCancelar, nivel = 3, comIcone = false }: PropsDoCartao & { readonly ferramenta: FerramentaDoMotor }) {
+function CartaoDoMotor({ ferramenta, conversa, iniciais, aoCancelar, nivel = 3, comIcone = false }: PropsDoCartao & { readonly ferramenta: FerramentaDoMotor }) {
   const item = ferramentaDoCatalogo(ferramenta)
   const adaptacao = ferramenta === 'adaptacao'
   const [, navegar] = useLocation()
@@ -57,7 +59,7 @@ function CartaoDoMotor({ ferramenta, iniciais, aoCancelar, nivel = 3, comIcone =
   // A atividade de onde se veio ("Pedir versão adaptada") pode não estar na primeira página do que já foi gerado.
   const origem = useQuery({ ...artefatoQueryOptions(iniciais?.origem ?? ''), enabled: adaptacao && iniciais?.origem !== undefined })
   const time = useQuery(timeQueryOptions)
-  const { ciclo, demorando, start: iniciar, repetir, clear: limpar } = useExecutionLifecycle(CICLO_DA_FERRAMENTA[ferramenta], sendPedidoDeFerramenta)
+  const { ciclo, demorando, start: iniciar, repetir, clear: limpar } = useGeracaoDaFerramenta(ferramenta, conversa)
   const [problema, definirProblema] = useState<string | undefined>(undefined)
 
   if (funcaoSuspensa(time.data, item.funcao)) return <AvisoDeSuspensao funcao={item.funcao} />

@@ -1,12 +1,22 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { adaptarArtefatoRequestSchema, gerarComFerramentaRequestSchema, indiceDaQuestaoSchema, renomearArtefatoRequestSchema, artefatoResponseSchema, secaoDaQuestaoSchema, trocarHabilidadeRequestSchema, rotuloDaFonte, TITULO_DA_FONTE_SEM_LINHA } from './artefato.js'
 import { conteudoDeAtividadeSchema, conteudoDePlanoDeAulaSchema, conteudoDoArtefatoSchema, habilidadeSchema, MAXIMO_DE_CARACTERES_DA_HABILIDADE, descricaoParaOModelo, questaoObjetivaSchema, ROTULO_SEM_HABILIDADE, TIPOS_DE_ADAPTACAO } from './conteudo.js'
 import {
   conversaDoAssistenteQuerySchema,
   conteudoDaMensagemDoAgenteSchema,
+  conteudoDoTurnoDoAgenteSchema,
   mensagemDaConversaSchema,
   mensagemAoAssistenteRequestSchema,
-  conversaDoAssistenteResponseSchema,
+  conteudoDaMensagemDoUsuarioSchema,
+  countCaracteresDoPedido,
+  normalizeTextoDoPedido,
+  cortarEmCaracteres,
+  TAMANHO_MAXIMO_DO_PEDIDO,
+  TAMANHO_MAXIMO_DO_TEMA,
+  mensagensDaConversaResponseSchema,
+  mensagemAceitaResponseSchema,
+  tituloDaConversa,
+  TITULO_PADRAO_DA_CONVERSA,
   FERRAMENTAS_GERADORAS,
   MAXIMO_DE_MENSAGENS_POR_PAGINA,
   NOME_DA_FERRAMENTA,
@@ -190,8 +200,56 @@ describe('conversa com o Assistente (D18; regra 70, item 8)', () => {
     const corpo = { texto: 'Monta uma lista de estequiometria para o 2ºB', turmaId: UM_ID, disciplinaId: OUTRO_ID, chaveEnvio: CHAVE }
     expect(mensagemAoAssistenteRequestSchema.parse(corpo)).toEqual(corpo)
     for (const campo of ['escolaId', 'anoLetivoId', 'usuarioId', 'threadId']) expect(mensagemAoAssistenteRequestSchema.safeParse({ ...corpo, [campo]: UM_ID }).success, campo).toBe(false)
+    // A conversa é a única escolha do cliente, e é um id: a posse dela é conferida no servidor.
+    expect(mensagemAoAssistenteRequestSchema.parse({ ...corpo, conversaId: UM_ID })).toEqual({ ...corpo, conversaId: UM_ID })
+    expect(mensagemAoAssistenteRequestSchema.safeParse({ ...corpo, conversaId: 'conversa-1' }).success).toBe(false)
     expect(mensagemAoAssistenteRequestSchema.safeParse({ ...corpo, texto: '' }).success).toBe(false)
     expect(mensagemAoAssistenteRequestSchema.safeParse({ ...corpo, chaveEnvio: 'chave-1' }).success).toBe(false)
+  })
+
+  it('RF7: o pedido é contado por pontos de código depois da forma NFC: 600 com acento decomposto e com emoji cabem, ainda que o `length` passe', () => {
+    expect(TAMANHO_MAXIMO_DO_PEDIDO).toBe(600)
+    const decomposto = 'e\u0301'.repeat(600)
+    const emojis = '😀'.repeat(600)
+    for (const texto of [decomposto, emojis]) expect(texto.length).toBeGreaterThan(600)
+    expect([countCaracteresDoPedido(decomposto), countCaracteresDoPedido(emojis), countCaracteresDoPedido(`${emojis}a`)]).toEqual([600, 600, 601])
+  })
+
+  it('o texto adversarial perto de 100 KB não é normalizado, nem no contrato nem na conta, e conta como longo (regra 80, item 3)', () => {
+    // Marcas combinantes fora de ordem: a forma NFC custa o quadrado do tamanho.
+    const adversarial = `a${'\u0301'.repeat(24_000)}${'\u0323'.repeat(24_000)}`
+    const normalize = vi.spyOn(String.prototype, 'normalize')
+    const lido = mensagemAoAssistenteRequestSchema.parse({ texto: adversarial, turmaId: UM_ID, disciplinaId: OUTRO_ID, chaveEnvio: CHAVE })
+    const conta = countCaracteresDoPedido(adversarial)
+    const normalizados = normalize.mock.contexts.map((contexto) => String(contexto).length).filter((tamanho) => tamanho > 4_800)
+    normalize.mockRestore()
+    expect(normalizados).toEqual([])
+    expect(lido.texto === adversarial).toBe(true)
+    expect(conta).toBe(48_001)
+  })
+
+  it('o teto bruto é de 4.800 unidades: até ele o texto vai para NFC, acima volta como veio; 600 letras de quatro unidades cabem', () => {
+    const noTeto = 'e\u0301'.repeat(2_400)
+    expect(noTeto).toHaveLength(4_800)
+    expect(normalizeTextoDoPedido(noTeto)).toHaveLength(2_400)
+    expect(normalizeTextoDoPedido(`${noTeto}a`)).toHaveLength(4_801)
+    const quatroUnidades = 'ᾂ'.normalize('NFD').repeat(600)
+    expect(quatroUnidades).toHaveLength(2_400)
+    expect(countCaracteresDoPedido(quatroUnidades)).toBe(600)
+  })
+
+  it('RF7: o corte fica no começo do texto, na forma NFC, sem partir o emoji que está no limite', () => {
+    expect(cortarEmCaracteres(`${'a'.repeat(599)}😀resto`, 600)).toBe(`${'a'.repeat(599)}😀`)
+    expect(cortarEmCaracteres('e\u0301e\u0301e\u0301', 2)).toBe('éé')
+    expect(cortarEmCaracteres('curto', 600)).toBe('curto')
+  })
+
+  it('RF7: o contrato do pedido não recusa por tamanho (quem recusa é o serviço, com o código dele), entrega o texto aparado em NFC, e a mensagem antiga de até 2.000 continua legível', () => {
+    const corpo = { texto: '  e\u0301 isso  ', turmaId: UM_ID, disciplinaId: OUTRO_ID, chaveEnvio: CHAVE }
+    expect(mensagemAoAssistenteRequestSchema.parse(corpo).texto).toBe('é isso')
+    expect(mensagemAoAssistenteRequestSchema.safeParse({ ...corpo, texto: 'a'.repeat(2001) }).success).toBe(true)
+    expect(conteudoDaMensagemDoUsuarioSchema.safeParse({ tipo: 'texto', texto: 'a'.repeat(2000) }).success).toBe(true)
+    expect(conteudoDaMensagemDoUsuarioSchema.safeParse({ tipo: 'texto', texto: 'a'.repeat(2001) }).success).toBe(false)
   })
 
   it('"só conversar" é uma marca opcional de lista fechada: sem ela nada muda, e ela não aceita texto livre', () => {
@@ -216,14 +274,72 @@ describe('conversa com o Assistente (D18; regra 70, item 8)', () => {
     expect(conteudoDaMensagemDoAgenteSchema.safeParse({ tipo: 'nota', texto: '7,5' }).success).toBe(false)
   })
 
+  it('o `artefato_gerado` se grava e se lê como artefato, ferramenta e título, e não é turno da conversa', () => {
+    const gravado = { tipo: 'artefato_gerado', artefatoId: UM_ID, ferramenta: 'atividade_objetiva', titulo: 'Reagente limitante' }
+    expect(conteudoDaMensagemDoAgenteSchema.parse(gravado)).toStrictEqual(gravado)
+    expect(conteudoDoTurnoDoAgenteSchema.safeParse(gravado).success).toBe(false)
+    expect(conteudoDoTurnoDoAgenteSchema.safeParse({ tipo: 'texto', texto: 'O capítulo 7 trata disso.', citacoes: [] }).success).toBe(true)
+    for (const ferramenta of ['plano_de_aula', 'rubrica']) expect(conteudoDaMensagemDoAgenteSchema.safeParse({ ...gravado, ferramenta }).success, ferramenta).toBe(true)
+    // Sem teto na leitura: o título de 160 que a troca de nome alongou continua legível.
+    expect(conteudoDaMensagemDoAgenteSchema.safeParse({ ...gravado, titulo: 't'.repeat(175) }).success).toBe(true)
+  })
+
+  it('o `artefato_gerado` fora da forma não é lido: campo a mais, id que não é uuid, ferramenta de fora da conversa e título vazio', () => {
+    const gravado = { tipo: 'artefato_gerado', artefatoId: UM_ID, ferramenta: 'atividade_objetiva', titulo: 'Reagente limitante' }
+    for (const fora of [{ alunoId: OUTRO_ID }, { artefatoId: 'artefato-1' }, { ferramenta: 'adaptacao' }, { titulo: '' }]) {
+      expect(conteudoDaMensagemDoAgenteSchema.safeParse({ ...gravado, ...fora }).success, JSON.stringify(fora)).toBe(false)
+    }
+  })
+
+  it('o `artefato_gerado` sai com `artefatoId`, nulo quando não se alcança, e recusa chave a mais', () => {
+    const lido = { id: OUTRO_ID, criadaEm: AGORA, autor: 'agente', tipo: 'artefato_gerado', artefatoId: UM_ID, ferramenta: 'rubrica', titulo: 'Questão discursiva de Química' }
+    expect(mensagemDaConversaSchema.parse(lido)).toStrictEqual(lido)
+    expect(mensagemDaConversaSchema.parse({ ...lido, artefatoId: null })).toStrictEqual({ ...lido, artefatoId: null })
+    expect(mensagemDaConversaSchema.safeParse({ ...lido, texto: 'x' }).success).toBe(false)
+    expect(mensagemDaConversaSchema.safeParse({ ...lido, autor: 'usuario' }).success).toBe(false)
+  })
+
   it('a conversa devolve as mensagens do professor e do agente, com teto, e não aceita filtro de outra pessoa', () => {
     const doProfessor = { id: UM_ID, autor: 'usuario', tipo: 'texto', texto: 'Monta uma lista', turmaId: UM_ID, disciplinaId: OUTRO_ID, criadaEm: AGORA }
     const doAgente = { id: OUTRO_ID, autor: 'agente', tipo: 'texto', texto: 'Aqui está.', citacoes: [citacao], criadaEm: AGORA }
-    expect(conversaDoAssistenteResponseSchema.safeParse({ mensagens: [doProfessor, doAgente] }).success).toBe(true)
+    const conversa = { id: UM_ID, titulo: 'Lista', atualizadaEm: AGORA, anoLetivo: { id: OUTRO_ID, ano: 2026 }, somenteLeitura: false }
+    expect(mensagensDaConversaResponseSchema.safeParse({ conversa, mensagens: [doProfessor, doAgente] }).success).toBe(true)
     expect(mensagemDaConversaSchema.safeParse({ ...doAgente, autor: 'usuario' }).success).toBe(false)
-    expect(conversaDoAssistenteResponseSchema.safeParse({ mensagens: Array.from({ length: MAXIMO_DE_MENSAGENS_POR_PAGINA + 1 }, () => doAgente) }).success).toBe(false)
+    expect(mensagensDaConversaResponseSchema.safeParse({ conversa, mensagens: Array.from({ length: MAXIMO_DE_MENSAGENS_POR_PAGINA + 1 }, () => doAgente) }).success).toBe(false)
     expect(conversaDoAssistenteQuerySchema.parse({})).toEqual({ limite: 50 })
     for (const campo of ['usuarioId', 'professorId', 'threadId']) expect(conversaDoAssistenteQuerySchema.safeParse({ [campo]: UM_ID }).success, campo).toBe(false)
+    expect(mensagensDaConversaResponseSchema.safeParse({ conversa, mensagens: [doProfessor] }).success).toBe(true)
+    // O `202` do envio leva as duas, e só elas.
+    expect(mensagemAceitaResponseSchema.parse({ execucaoId: UM_ID, conversaId: OUTRO_ID })).toEqual({ execucaoId: UM_ID, conversaId: OUTRO_ID })
+    for (const fora of [{ execucaoId: UM_ID }, { conversaId: OUTRO_ID }, { execucaoId: UM_ID, conversaId: OUTRO_ID, titulo: 'x' }]) {
+      expect(mensagemAceitaResponseSchema.safeParse(fora).success, JSON.stringify(fora)).toBe(false)
+    }
+  })
+})
+
+describe('o título que a conversa nova leva (F7; RF1)', () => {
+  it('é a primeira frase do pedido: corta no ponto, na interrogação, na exclamação e na quebra de linha, e junta os espaços', () => {
+    for (const sinal of ['.', '?', '!', '\n', '\r\n']) {
+      expect(tituloDaConversa(`monta uma prova${sinal}com dez questões`), JSON.stringify(sinal)).toBe('monta uma prova')
+    }
+    expect(tituloDaConversa('  monta   uma\t prova  ')).toBe('monta uma prova')
+  })
+
+  it('passando de 44 letras, corta em 44 e põe reticências; com 44, fica inteira; a letra acentuada e o emoji contam um', () => {
+    expect(tituloDaConversa('a'.repeat(44))).toBe('a'.repeat(44))
+    expect(tituloDaConversa('a'.repeat(45))).toBe(`${'a'.repeat(44)}…`)
+    expect(tituloDaConversa('p'.repeat(60))).toBe(`${'p'.repeat(44)}…`)
+    expect(tituloDaConversa('é'.repeat(44))).toBe('é'.repeat(44))
+    expect(tituloDaConversa(`${'a'.repeat(43)}🧪🧪`)).toBe(`${'a'.repeat(43)}🧪…`)
+    // O espaço que sobra no corte não fica antes das reticências.
+    expect(tituloDaConversa(`${'a'.repeat(43)} bcd`)).toBe(`${'a'.repeat(43)}…`)
+  })
+
+  it('começo vazio é pulado; sem frase nenhuma, o título padrão', () => {
+    expect(tituloDaConversa('...monta uma prova')).toBe('monta uma prova')
+    expect(tituloDaConversa('?\nplano de aula')).toBe('plano de aula')
+    for (const texto of ['...', '?!', '. . .']) expect(tituloDaConversa(texto), texto).toBe(TITULO_PADRAO_DA_CONVERSA)
+    expect(TITULO_PADRAO_DA_CONVERSA).toBe('Conversa com o Assistente')
   })
 })
 
@@ -331,15 +447,29 @@ describe('os parâmetros da geração com discursivas (assistente-e-papel-na-dis
     for (const campo of [{ escolaId: UM_ID }, { anoLetivoId: UM_ID }, { turmaId: 'não é uuid' }]) expect(lidos({ discursivas: 1, ...campo }).success, Object.keys(campo)[0]).toBe(false)
   })
 
-  it('a proposta de rubrica leva só a turma e a disciplina; a geradora leva o tema e pode levar discursivas', () => {
+  it('a proposta de rubrica leva só a turma e a disciplina; a geradora pode levar o tema e discursivas', () => {
     const contexto = { turmaId: UM_ID, disciplinaId: OUTRO_ID }
     const aceita = (ferramenta: string, parametros: object) => propostaDeFerramentaSchema.safeParse({ ferramenta, parametros }).success
     expect(aceita('rubrica', contexto)).toBe(true)
     for (const campo of [{ enunciado: 'Explique a ideia central.' }, { tema: 'A água' }, { escolaId: UM_ID }, { anoLetivoId: UM_ID }]) expect(aceita('rubrica', { ...contexto, ...campo }), Object.keys(campo)[0]).toBe(false)
     expect(aceita('atividade_objetiva', { ...base, discursivas: 2 })).toBe(true)
-    expect(aceita('atividade_objetiva', contexto)).toBe(false)
     expect(aceita('adaptacao', base)).toBe(false)
     expect(NOME_DA_FERRAMENTA.rubrica).toBe('Rubrica')
+  })
+
+  it('a proposta da geradora sem `tema` (texto colado) é lida; o pedido de geração segue exigindo o tema', () => {
+    const contexto = { turmaId: UM_ID, disciplinaId: OUTRO_ID }
+    for (const ferramenta of FERRAMENTAS_GERADORAS) expect(propostaDeFerramentaSchema.safeParse({ ferramenta, parametros: contexto }).success, ferramenta).toBe(true)
+    expect(gerarComFerramentaRequestSchema.safeParse({ ...contexto, chaveEnvio: CHAVE }).success).toBe(false)
+    expect(parametrosDeFerramentaSchema.safeParse(contexto).success).toBe(false)
+    // O que vale com o tema vale sem ele: o peso das discursivas, e nenhuma chave a mais.
+    const semTema = (parametros: object) => propostaDeFerramentaSchema.safeParse({ ferramenta: 'atividade_objetiva', parametros: { ...contexto, ...parametros } }).success
+    expect([semTema({ quantidade: 6, discursivas: 3 }), semTema({ enunciado: 'Explique.' }), semTema({ tema: '' })]).toEqual([false, false, false])
+    // Os limites de cada campo, que o pedido de geração e a proposta leem do mesmo objeto.
+    const pedido = (campos: object) => parametrosDeFerramentaSchema.safeParse({ ...contexto, tema: 'Mol', ...campos })
+    expect([pedido({ turmaId: 'não é uuid' }).success, pedido({ disciplinaId: 'não é uuid' }).success, pedido({ quantidade: 0 }).success]).toEqual([false, false, false])
+    expect([pedido({ tema: 'a'.repeat(TAMANHO_MAXIMO_DO_TEMA) }).success, pedido({ tema: 'a'.repeat(TAMANHO_MAXIMO_DO_TEMA + 1) }).success]).toEqual([true, false])
+    expect(pedido({ quantidade: 21 }).error?.issues.map(({ code }) => code)).toContain('too_big')
   })
 })
 

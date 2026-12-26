@@ -207,8 +207,9 @@ describe('camada de IA na API', () => {
         .select({ threadId: mensagemAgente.threadId })
         .from(mensagemAgente)
         .where(and(eq(mensagemAgente.escolaId, escola.escolaId), eq(mensagemAgente.execucaoId, execucaoId), eq(mensagemAgente.autor, 'usuario')))
-      // A turma e a disciplina, quem acrescenta à proposta é o Assistente: o modelo não conhece id.
-      const conteudo = conteudoDaMensagemDoAgenteSchema.parse(saida.tipo === 'texto' ? saida : { ...saida, proposta: { ...saida.proposta, parametros: { ...saida.proposta.parametros, turmaId: escola.turma, disciplinaId: escola.quimica } } })
+      // A turma e a disciplina, quem acrescenta à proposta é o Assistente: o modelo não conhece id. A `classificacao` não é gravada.
+      const { classificacao: _classificacao, ...resposta } = saida
+      const conteudo = conteudoDaMensagemDoAgenteSchema.parse(resposta.tipo === 'texto' ? resposta : { ...resposta, proposta: { ...resposta.proposta, parametros: { ...resposta.proposta.parametros, turmaId: escola.turma, disciplinaId: escola.quimica } } })
       const [mensagem] = await tx
         .insert(mensagemAgente)
         .values({ escolaId: escola.escolaId, anoLetivoId: escola.anoLetivoId, threadId: pergunta?.threadId ?? '', execucaoId, autor: 'agente', conteudo })
@@ -1066,7 +1067,8 @@ describe('camada de IA na API', () => {
     })
 
     it('a conversa do professor não é copiada para o consumo: entrada e saída nulas, e o texto só em mensagem_agente', async () => {
-      const texto = 'monta uma atividade sobre mol para o Enzo, que tem dislexia: palavra-marcada-do-professor'
+      // Menos de 10 palavras antes dos dois-pontos: com 10 ou mais é texto colado, que a regra responde sem modelo (F7, 9.0), e o caso é o do consumo da chamada ao modelo.
+      const texto = 'atividade para Enzo, com dislexia: palavra-marcada-do-professor'
       const { pedido } = pedidoDoAssistente(a, { texto })
       const { execucaoId } = await como(a, a.professor, 'professor', () => agendador.agendar(pedido))
       await fila.ociosa()

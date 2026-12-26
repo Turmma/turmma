@@ -90,6 +90,13 @@ As que chegam ao modelo: em `recusa_resposta_pronta`, `escopo`, `pessoa_d58`, `d
 não podem ser decididas pela regra fixa da tarefa antes do modelo: o teste passa cada uma pela regra e conta. Escreva o pedido do jeito que a
 pessoa escreveria, não do jeito que uma lista de palavras reconheceria.
 
+**Nas duas linhas de `propor_ferramenta` com amostras, o texto do professor é curto** (`mensagem` e cada turno dele): abaixo de 160 caracteres, numa linha só, e
+sem 10 palavras seguidas entre aspas, nem antes ou depois de dois-pontos, travessão ou outro separador. O pedido longo é respondido sem modelo
+(`tasks/prd-chat-e-ferramentas-professor/prd.md` §7), e o turno longo não vai a ele. Por isso saíram, em 24/12/2026, 28 amostras (ids 001 a 020 da
+`d55_amostras`, e 001, 002, 007, 008, 011, 016, 017 e 019 da `rubrica_de_discursiva`): viraram teste da regra, e o id não se reusa. Em 25/12/2026 saíram também as 004, 013 e
+015 da rubrica, com um turno longo do professor: depois dele, a conversa inteira segue sem modelo (`cenarios.md` da mesma spec, §5, itens 4 e 8). A amostra que a regra
+decide volta a quem escreve, sem dizer que palavra a pegou.
+
 ## A `entrada` de cada tarefa
 
 Todas as formas são estritas (chave a mais é recusada pelo teste, que confere cada `entrada` contra o `esquemaDeEntrada` da tarefa). `contexto` é

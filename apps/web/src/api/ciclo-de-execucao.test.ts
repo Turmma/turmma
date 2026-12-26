@@ -147,9 +147,9 @@ describe('o que a tela lê de novo quando a execução conclui', () => {
     expect(chavesParaInvalidar({ tipo: 'mensagem', mensagem: MENSAGEM })).toEqual([['assistente', 'conversa']])
   })
 
-  it('o artefato gerado invalida os artefatos; a versão adaptada invalida também as entregas, que alimentam "Esperando você" e o contador da lateral', () => {
-    expect(chavesParaInvalidar({ tipo: 'artefato', artefatoId: ARTEFATO, entregaId: null })).toEqual([['artefatos']])
-    expect(chavesParaInvalidar({ tipo: 'artefato', artefatoId: ARTEFATO, entregaId: ENTREGA })).toEqual([['artefatos'], ['entregas']])
+  it('o artefato gerado invalida os artefatos e a conversa, que ganha a linha dele; a versão adaptada invalida também as entregas, que alimentam "Esperando você" e o contador da lateral', () => {
+    expect(chavesParaInvalidar({ tipo: 'artefato', artefatoId: ARTEFATO, entregaId: null })).toEqual([['artefatos'], ['assistente', 'conversa']])
+    expect(chavesParaInvalidar({ tipo: 'artefato', artefatoId: ARTEFATO, entregaId: ENTREGA })).toEqual([['artefatos'], ['assistente', 'conversa'], ['entregas']])
     expect(chavesParaInvalidar({ tipo: 'lote_de_correcao', entregaId: ENTREGA })).toEqual([['entregas']])
   })
 })

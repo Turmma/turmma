@@ -1,10 +1,11 @@
-import { citacaoSchema, conteudoDeAtividadeSchema, parametrosDeFerramentaSchema, type ConteudoDeAtividade, type Discursiva } from '@educa/shared'
+import { citacaoSchema, conteudoDeAtividadeSchema, conversasDoAssistenteResponseSchema, parametrosDeFerramentaSchema, type ConteudoDeAtividade, type Discursiva } from '@educa/shared'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { MedidorDeTeste } from '../../../tools/testes/metricas.ts'
+import { blocoDoRunbook } from './bloco-do-runbook.js'
 import { alunosComSessao, aplicarAtividade, aprovarOLote, conteudoDeTeste, criarAtividade, encerrarAtividade, responderProva, rotasDaAtividade, type RotasDaAtividade } from './atividade.fixture.js'
 import { corrigirDiscursiva, DISCURSIVA_DE_TESTE, escreverRedacaoAMao, NIVEIS_DE_TESTE } from './discursiva.fixture.js'
 import { execucaoTerminada, montarEscolaComAssistente, type EscolaComAssistente } from './escola-assistente.fixture.js'
@@ -34,14 +35,6 @@ const conteudoDeAntesSchema = z.discriminatedUnion('tipo', [
 
 /** O texto em que o bloco do runbook transforma a proposta de rubrica. */
 const TEXTO_NO_LUGAR_DA_PROPOSTA = 'Aqui o Assistente ofereceu a ferramenta Rubrica, que não está disponível agora.'
-
-/** O bloco de SQL do runbook que abre com o marcador, que existe **uma vez só**: o que se copia é o que está provado. */
-function blocoDoRunbook(marcador: string): string {
-  const runbook = readFileSync(fileURLToPath(new URL('../../../docs/runbook.md', import.meta.url)), 'utf8')
-  const achados = [...runbook.matchAll(new RegExp('```sql\\n-- ' + marcador + '[^\\n]*\\n([\\s\\S]*?)```', 'gu'))]
-  if (achados.length !== 1) throw new Error(`o runbook deveria ter o bloco "${marcador}" uma vez, e tem ${String(achados.length)}`)
-  return achados[0]?.[1] ?? ''
-}
 
 describe('voltar o código depois da F6f', () => {
   const bancada = new SessaoFixtures()
@@ -191,7 +184,8 @@ describe('voltar o código depois da F6f', () => {
     expect(doAssistente).toHaveLength(2)
     for (const { conteudo } of doAssistente) expect(conteudoDeAntesSchema.safeParse(conteudo).success).toBe(true)
     expect(await conteudoDa(propostaDeAtividade)).toStrictEqual(atividadeAntes)
-    const conversaDepois = await chamar(api.url, 'GET', '/v1/assistente/conversa', await c.professora.tokenNovo())
+    const lista = conversasDoAssistenteResponseSchema.parse((await chamar(api.url, 'GET', '/v1/assistente/conversas', await c.professora.tokenNovo())).corpo)
+    const conversaDepois = await chamar(api.url, 'GET', `/v1/assistente/conversas/${lista.conversas[0]?.id ?? ''}/mensagens`, await c.professora.tokenNovo())
     expect(conversaDepois.status).toBe(200)
     const idsDe = async (tabela: 'artefato' | 'atividade_aplicada'): Promise<string[]> => (await sql<{ id: string }>(`select id from ${tabela} where escola_id = $1`, [c.escolaId])).map((linha) => linha.id).sort()
     expect(await idsDe('artefato')).toEqual([aMao, semCitacao, soObjetiva].sort())

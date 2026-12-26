@@ -90,6 +90,13 @@ describe('os passos da introdução do professor', () => {
     expect(texto('indicador')).toMatch(/não aparece para a coordenação/)
   })
 
+  it('o passo 4 avisa que a lateral mostra os títulos das conversas, onde ela começa recolhida e o que fazer nas outras telas (16.0)', () => {
+    const passo = PASSOS_DO_PROFESSOR.find((candidato) => candidato.id === 'indicador')
+    // A terceira linha, depois da que fala da coordenação, com o texto de `cenarios.md` §3.
+    expect(passo?.linhas[1]).toBe('A conversa que você tem comigo não aparece para a coordenação.')
+    expect(passo?.linhas[2]).toBe('A lateral mostra os títulos das suas conversas: em Turmas ela começa recolhida, e nas outras telas recolha antes de projetar.')
+  })
+
   it('nenhum passo fala de ranking, meta de uso, pontos, sequência nem de sentimento', () => {
     const proibido = /ranking|meta de uso|metas?\b|pontos?\b|sequência|prêmio|feliz|triste|adoro|gosto de você|orgulho|animad/i
     for (const frase of TUDO_QUE_A_ONCA_DIZ) expect(frase).not.toMatch(proibido)

@@ -188,6 +188,13 @@ export const ErrorCode = {
   DISCURSIVAS_PENDENTES: 'DISCURSIVAS_PENDENTES',
   /** O enunciado do cartão Rubrica pede correção, avaliação ou nota de texto de aluno (assistente-e-papel-na-discursiva; D55; 422): a recusa fixa, sem criar execução nem chamar o modelo. */
   JULGAMENTO_DE_TEXTO_DE_ALUNO: 'JULGAMENTO_DE_TEXTO_DE_ALUNO',
+  /** A conversa é de um ano letivo que não é o em curso, ou não há ano em curso (chat-e-ferramentas-professor; RF4; 409): ela se lê, e não se continua. Só depois de dono e de não apagada. */
+  CONVERSA_DE_ANO_ENCERRADO: 'CONVERSA_DE_ANO_ENCERRADO',
+  /**
+   * A mensagem ao Assistente passou de `TAMANHO_MAXIMO_DO_PEDIDO` (chat-e-ferramentas-professor, 7.0; RF7). Vem antes de
+   * tudo: nada é gravado, contado no limite por usuário nem enviado ao modelo.
+   */
+  MENSAGEM_LONGA_DEMAIS: 'MENSAGEM_LONGA_DEMAIS',
 } as const
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode]

@@ -11,8 +11,12 @@ export const AREA_BASE_PATH: Readonly<Record<PapelDeUsuario, string>> = { coorde
 export const PROFESSOR_ROUTES = {
   /** "Início" (era "Nova conversa"), a Home: a caixa de pedido do Assistente de ensino. É onde o professor abre (A2; D73; `docs/interface.md` 11.2). */
   novaConversa: '/nova-conversa',
-  /** A conversa da professora com o Assistente: uma thread só, dela (A2; 11.3). */
+  /** A conversa que ainda não nasceu: o cartão aberto em Início e o pedido que saiu de lá, até o `202` dar o endereço dela (chat-e-ferramentas-professor, 5.0). */
   conversa: '/conversa',
+  /** Uma conversa da professora com o Assistente, cada uma no endereço dela. */
+  conversaAberta: '/conversa/:conversaId',
+  /** A lista das conversas dela numa tela: é o "Conversas" do trilho, onde a lateral não tem lugar para a lista (chat-e-ferramentas-professor, 6.0). */
+  conversas: '/conversas',
   /** O catálogo de ferramentas, nas categorias da D74, e o que já foi gerado. */
   ferramentas: '/ferramentas',
   /** O formulário de uma ferramenta: o mesmo motor do cartão da conversa (D18). */
@@ -54,6 +58,11 @@ export function caminhoDaTurmaDoProfessor(turmaId: string): string {
 /** O endereço do formulário de uma ferramenta, **relativo à área**. */
 export function caminhoDaFerramentaDoProfessor(ferramenta: string): string {
   return PROFESSOR_ROUTES.ferramenta.replace(':ferramenta', encodeURIComponent(ferramenta))
+}
+
+/** O endereço de uma conversa da professora, **relativo à área**: leva só o id dela, nunca o título (regra 50, item 7). */
+export function caminhoDaConversaDoProfessor(conversaId: string): string {
+  return PROFESSOR_ROUTES.conversaAberta.replace(':conversaId', encodeURIComponent(conversaId))
 }
 
 /** O nome do parâmetro que leva a atividade de origem ao formulário da Adaptação: o id do artefato, e nada sobre aluno. */
@@ -245,8 +254,10 @@ export const ROUTES = {
   escolherEscola: '/escolher-escola',
   /** "Início" do professor, pela raiz: é onde ele abre (A2), e o endereço que a navegação usa. */
   novaConversa: `${AREA_BASE_PATH.professor}${PROFESSOR_ROUTES.novaConversa}`,
-  /** A conversa com o Assistente, pela raiz: dentro dela, "Início" continua selecionado na lateral. */
+  /** A conversa com o Assistente, pela raiz: nela e nas abaixo dela, "Início" continua selecionado na lateral. */
   conversa: `${AREA_BASE_PATH.professor}${PROFESSOR_ROUTES.conversa}`,
+  /** "Conversas" do professor, pela raiz: é o endereço do item do trilho. */
+  conversas: `${AREA_BASE_PATH.professor}${PROFESSOR_ROUTES.conversas}`,
   /** "Ferramentas" do professor, pela raiz. */
   ferramentas: `${AREA_BASE_PATH.professor}${PROFESSOR_ROUTES.ferramentas}`,
   /** "Criados" do professor, pela raiz (telas do professor, 5.0): é o endereço que a navegação usa. */
@@ -323,6 +334,17 @@ const LEITURA_EM_FOCO = new RegExp(`^${AREA_BASE_PATH.professor}${PROFESSOR_ROUT
 /** O caminho é o de uma tela de foco? Só o endereço exato: `/aluno/bem-vindo-velho` e `/aluno/bem-vindo/x` são outra coisa. */
 export function isTelaDeFoco(caminho: string): boolean {
   return TELAS_DE_FOCO.includes(caminho) || PROVA_EM_FOCO.test(caminho) || LEITURA_EM_FOCO.test(caminho)
+}
+
+/**
+ * A lista de turmas do professor e uma turma aberta. A barra no fim e a maiúscula contam, porque o roteador abre a tela com
+ * elas também.
+ */
+const TURMAS_DO_PROFESSOR = new RegExp(`^${ROUTES.turmas}(/[^/]+)?/?$`, 'i')
+
+/** O caminho é Turmas do professor, a tela que se projeta? Nela a lateral começa recolhida (`docs/interface.md` 11.1). */
+export function isTurmasDoProfessor(caminho: string): boolean {
+  return TURMAS_DO_PROFESSOR.test(caminho)
 }
 
 /**

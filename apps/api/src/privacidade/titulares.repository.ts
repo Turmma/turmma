@@ -4,6 +4,7 @@ import {
   disciplina,
   requireEscolaId,
   haHomonimoDoTitular,
+  nomeComparavel,
   requestIdentity,
   turma,
   usuario,
@@ -72,9 +73,6 @@ function papelDeTitular(papel: PapelDeUsuario): PapelDoTitular {
   throw new InvariantException('papel fora da busca de titulares')
 }
 
-/** O nome como a comparação o lê: sem espaço nas pontas e sem caixa ("Ana Souza" é "ana souza"). */
-const nomeComparavel = (coluna: SQL | typeof usuario.nome) => sql<string>`lower(btrim(${coluna}))`
-
 /**
  * Os titulares da escola do contexto e a prévia deles (F3, RF10 e RF11; Tech Spec do F3, seção 4; regra 10, item 3):
  * escola, ano e pessoa vêm do contexto, e nenhum método os recebe. Só alcança quem é `usuario` da escola: o aluno que
@@ -107,13 +105,14 @@ export class TitularesRepository {
 
   /**
    * A busca de titulares por um pedaço do nome (F3, RF10), no máximo 20, em ordem de nome. O termo casa com o nome
-   * inteiro, sem caixa e sem espaço nas pontas, e **nunca vai a log nem à auditoria**: é nome de pessoa. A matrícula e
+   * inteiro pela leitura do `nomeComparavel` (acento em NFC ou NFD, apóstrofo e hífen numa grafia só, espaços e controles
+   * seguidos como um, sem espaço nas pontas e sem caixa), a mesma nos dois lados, e **nunca vai a log nem à auditoria**: é nome de pessoa. A matrícula e
    * as turmas do ano em curso (aluno) ou as disciplinas e turmas (professor) vêm junto, para a coordenação escolher a
    * pessoa certa entre homônimos.
    */
   async find(termo: string): Promise<TitularAchado[]> {
     const escolaId = requireEscolaId()
-    const procurado = termo.trim().toLowerCase()
+    const procurado = nomeComparavel(sql`${termo}::text`)
     const achados = await this.banco
       .select({ ...colunasDoTitular, desativadoEm: usuario.desativadoEm, matricula: credencialMatricula.matricula })
       .from(usuario)

@@ -333,9 +333,13 @@ Essa conferência vale **antes de cada rodada**, a primeira e as seguintes, com 
   vira linha da tabela. Na F6f, a 4.0, a 8.0, a 11.0 e a 14.0 reprovaram com o caso existente provando metade da linha.
   Caso renomeado ou dividido numa rodada leva a linha junto (na F4, a 6.0 e a 8.0 reprovaram por isso);
 - na guarda por lista de palavras ou expressão regular, cada alternativa e cada palavra tem um caso que fica vermelho
-  quando ela sai. Tire uma por vez numa cópia (sonda com `npx tsx` no scratchpad), e o documento lista as que ficaram sem
-  caso, com o motivo. O `--faltando` vê a linha da expressão uma vez só, e um bloco qualquer a satisfaz. Na F6f, o
-  `test-engineer` reprovou por isso na 3.0 (r5 e r6), na 10.0 (r4) e em quatro correções;
+  quando ela sai. O `--faltando` vê a linha da expressão uma vez só, e um bloco qualquer a satisfaz: rode
+  `node tools/processo/mutacoes.ts --alternativas <documento>`, que lista, de cada expressão regular e lista de palavras que
+  o diff tocou, as alternativas de nível de topo e as palavras que nenhum bloco tira. Só conta o bloco que **remove** aquela,
+  sem reescrevê-la nem mexer no resto: `conceitos?` trocado por `conceito` não a tira, e os parênteses do grupo ficam. O item repetido em dois lugares precisa
+  de um bloco para cada um. Cada uma listada ganha o caso e o bloco, ou fica no documento com o motivo. Ele não vê a lista escrita de outro jeito
+  (`new Set(['a', 'b'])`, chaves de objeto, array tipado, `.split(/ /)`; o cabeçalho de `tools/processo/alternativas.ts` diz o
+  que lê): essa se confere à mão. Na F6f, o `test-engineer` reprovou por isso na 3.0 (r5 e r6), na 10.0 (r4) e em quatro correções;
 - cada linha de "Recomendações sem aplicar" com destino `TODO.md` está no `TODO.md` da árvore (na F4, a 12.0 reprovou, e a
   5.0, a 7.0 e a 9.0 deixaram o trabalho para o Orquestrador);
 - a rodada que mudou um texto, um nome ou uma regra (a da ordem de correção também) procura o termo antigo com

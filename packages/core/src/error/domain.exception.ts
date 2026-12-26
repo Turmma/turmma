@@ -77,6 +77,10 @@ export const HTTP_STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   DISCURSIVAS_PENDENTES: 409,
   // Assistente-e-papel-na-discursiva, 1.0: o enunciado da rubrica é bem formado, e o que ele pede a IA não faz (D55).
   JULGAMENTO_DE_TEXTO_DE_ALUNO: 422,
+  // Chat-e-ferramentas-professor, 2.0: a conversa de outro ano. Só depois de dono e de não apagada (regra 10, item 6).
+  CONVERSA_DE_ANO_ENCERRADO: 409,
+  // Chat-e-ferramentas-professor, 7.0: pedido bem formado e grande demais. Antes de tudo, e sem dizer nada do texto (regra 20, item 9).
+  MENSAGEM_LONGA_DEMAIS: 422,
 }
 
 /**

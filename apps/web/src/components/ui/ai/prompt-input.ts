@@ -2,6 +2,7 @@
  * A regra da caixa de pedido (`docs/interface.md` 11.2 e 11.3): o que é enviado, quando o Enter envia e quando o botão
  * de enviar vira "Parar".
  */
+import { countCaracteresDoPedido } from '@educa/shared'
 
 /** `pronta` aceita pedido; `gerando` é a resposta chegando, e enviar vira "Parar"; `desligada` não aceita nada. */
 export type PromptInputState = 'pronta' | 'gerando' | 'desligada'
@@ -15,6 +16,23 @@ export function textoDoPedido(valor: string): string | undefined {
 /** Dá para enviar agora? Só com a caixa pronta e com texto: enquanto a resposta chega, um segundo pedido não sai. */
 export function canEnviar(valor: string, estado: PromptInputState): boolean {
   return estado === 'pronta' && textoDoPedido(valor) !== undefined
+}
+
+/** A quantos caracteres do limite a região viva anuncia: no limite de 600, em 600, 550 e 500. O contador aparece no mais distante. */
+const FOLGAS_ANUNCIADAS = [0, 50, 100]
+
+export interface ContagemDoPedido {
+  /** Os caracteres do texto que iria no pedido, contados como o servidor conta (`countCaracteresDoPedido`). */
+  readonly caracteres: number
+  /** Passou do limite: não envia. */
+  readonly acima: boolean
+  /** O último marco alcançado, ou `undefined` longe do limite. Muda só ao cruzar um deles, e é ele que o leitor de tela ouve. */
+  readonly marco: number | undefined
+}
+
+export function contagemDoPedido(valor: string, limite: number): ContagemDoPedido {
+  const caracteres = countCaracteresDoPedido(textoDoPedido(valor) ?? '')
+  return { caracteres, acima: caracteres > limite, marco: FOLGAS_ANUNCIADAS.map((folga) => limite - folga).find((marco) => caracteres >= marco) }
 }
 
 export interface TeclaDaCaixa {

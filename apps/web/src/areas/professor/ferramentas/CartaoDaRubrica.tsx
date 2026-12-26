@@ -3,7 +3,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { useLocation } from 'wouter'
 import { emCurso } from '../../../api/ciclo-de-execucao'
-import { useExecutionLifecycle, type CicloNaTela } from '../../../api/execucoes'
+import type { CicloNaTela } from '../../../api/execucoes'
 import { PROFESSOR_ROUTES } from '../../../paths'
 import { EmptyState, ErrorState, LoadingState } from '../../../components/states/index'
 import { QueueAlert } from '../../../components/ui/ai/QueueAlert'
@@ -15,7 +15,7 @@ import { Select } from '../../../components/ui/fields/Select'
 import { Textarea } from '../../../components/ui/fields/Textarea'
 import type { HeadingLevel } from '../../../components/ui/Page'
 import { timeQueryOptions, funcaoSuspensa } from '../assistente/api/time'
-import { CICLO_DA_FERRAMENTA, sendPedidoDeFerramenta } from '../assistente/memoria-do-professor'
+import { useGeracaoDaFerramenta } from '../assistente/memoria-do-professor'
 import { AvisoDeSuspensao, FalhaDoPedido } from '../comum/avisos'
 import { meusVinculosQueryOptions } from '../comum/api/vinculos'
 import { turmasDaProfessora } from '../comum/turmas-da-professora'
@@ -40,6 +40,8 @@ import { IconeDeFerramenta } from './icones-de-ferramenta'
 import { ResultadoDaFerramenta } from './ResultadoDaFerramenta'
 
 interface PropsDaRubrica {
+  /** A conversa em que o cartão está, ou nenhuma, na página Ferramentas: a geração é do lugar. */
+  readonly conversa?: string | undefined
   readonly iniciais?: IniciaisDaFerramenta | undefined
   readonly aoCancelar?: (() => void) | undefined
   readonly nivel: HeadingLevel
@@ -365,7 +367,7 @@ export function CartaoDaRubrica(props: PropsDaRubrica) {
   const [, navegar] = useLocation()
   const vinculos = useInfiniteQuery(meusVinculosQueryOptions)
   const time = useQuery(timeQueryOptions)
-  const execucao = useExecutionLifecycle(CICLO_DA_FERRAMENTA.rubrica, sendPedidoDeFerramenta)
+  const execucao = useGeracaoDaFerramenta('rubrica', props.conversa)
 
   if (funcaoSuspensa(time.data, item.funcao)) return <AvisoDeSuspensao funcao={item.funcao} />
   if (vinculos.isError) return <ErrorState erro={vinculos.error} tentando={vinculos.isFetching} aoTentarDeNovo={() => void vinculos.refetch({ cancelRefetch: false })} />

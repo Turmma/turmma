@@ -34,13 +34,16 @@ const Turma = lazy(() => import('./turmas/Turma'))
 const MeusDados = lazy(() => import('../../components/meus-dados/MeusDados'))
 /** O sino "Esperando você" (telas do professor, 1.0): a fila e a lista num pedaço próprio, desenhado na âncora da casca. */
 const SinoDoProfessor = lazy(() => import('./inicio/SinoDoProfessor'))
+/** As conversas dela (chat-e-ferramentas-professor, 6.0): na âncora da lateral, como o sino, e a tela `/conversas`, para o trilho. */
+const ConversasNaLateral = lazy(() => import('./conversas/ConversasNaLateral'))
+const Conversas = lazy(() => import('./conversas/Conversas'))
 /** A introdução do professor (telas do aluno e primeiro acesso, 10.0): tela de foco, dentro da casca; só quem a abre baixa o pedaço. */
 const BemVindo = lazy(() => import('./introducao/BemVindo'))
 
 /**
  * A área do professor, relativa a `/professor` (o `Route` aninhado de `apps/web/src/routes.tsx`), num chunk próprio,
  * `professor-*.js` (`apps/web/chunk-names.ts`), que só se baixa depois de a guarda conferir o papel. Na A2 (D73) ela
- * tem "Início" (a Home, onde o professor abre, e a conversa com o Assistente), "Ferramentas" (o catálogo, o
+ * tem "Início" (a Home, onde o professor abre, e as conversas com o Assistente, cada uma no endereço dela), "Ferramentas" (o catálogo, o
  * formulário de cada uma e o artefato aberto), "Criados" (o que ela já gerou, por turma), "Turmas", com a turma aberta dentro dela (A1), "Meus dados" (F3, 18.0, no
  * menu da pessoa), "Bem-vindo" (a introdução, em tela de foco, que o menu da pessoa também abre; X4, 10.0) e, pelo pé do sino, "O que o Assistente fez" e "O que o Tutor viu". O item da lateral continua selecionado nas telas
  * de dentro (`estaNoItem`).
@@ -56,9 +59,14 @@ export default function RotasDoProfessor() {
       <Suspense fallback={null}>
         <SinoDoProfessor />
       </Suspense>
+      <Suspense fallback={null}>
+        <ConversasNaLateral />
+      </Suspense>
       <Switch>
         <Route path={PROFESSOR_ROUTES.novaConversa} component={Home} />
-        <Route path={PROFESSOR_ROUTES.conversa} component={Conversa} />
+        {/* Um `Route` só, com o id opcional: a conversa que nasce troca de endereço sem a tela sair, e o foco fica na caixa. */}
+        <Route path={`${PROFESSOR_ROUTES.conversaAberta}?`}>{(parametros) => <Conversa conversaId={parametros.conversaId} />}</Route>
+        <Route path={PROFESSOR_ROUTES.conversas} component={Conversas} />
         <Route path={PROFESSOR_ROUTES.ferramentas} component={Ferramentas} />
         <Route path={PROFESSOR_ROUTES.criados} component={Criados} />
         {/* A `key` pela ferramenta: outra ferramenta é outro formulário, e não o anterior com os valores dele. */}

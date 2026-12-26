@@ -33,6 +33,8 @@ const DISCIPLINA = id('c1')
 const ARTEFATO = id('a1')
 const CHAVE = id('e1')
 const ACEITA = { status: 202, corpo: { execucaoId: id('f1') } }
+/** O `202` do envio ao Assistente leva também a conversa. */
+const MENSAGEM_ACEITA = { status: 202, corpo: { execucaoId: id('f1'), conversaId: id('b1') } }
 const TOKEN = (valor: string) => ({ status: 200, corpo: { token: valor, expiraEm: new Date(Date.now() + 600_000).toISOString() } })
 const erro = (status: number, codigo: string) => ({ status, corpo: { erro: { codigo, mensagem: 'x', requisicaoId: id('99') } } })
 
@@ -82,8 +84,8 @@ afterEach(() => {
 
 describe('o que cada pedido de IA manda', () => {
   it('a mensagem ao Assistente leva o texto, a turma, a disciplina e a chave do envio, e nada de escola nem de pessoa', async () => {
-    fila.push(ACEITA)
-    expect(await m.assistente.sendMensagemAoAssistente({ texto: 'uma atividade de estequiometria', turmaId: TURMA, disciplinaId: DISCIPLINA, chaveEnvio: CHAVE })).toEqual({ execucaoId: id('f1') })
+    fila.push(MENSAGEM_ACEITA)
+    expect(await m.assistente.sendMensagemAoAssistente({ texto: 'uma atividade de estequiometria', turmaId: TURMA, disciplinaId: DISCIPLINA, chaveEnvio: CHAVE })).toEqual({ execucaoId: id('f1'), conversaId: id('b1') })
     expect(chamadas).toEqual([
       { caminho: '/v1/assistente/mensagens', metodo: 'POST', corpo: { texto: 'uma atividade de estequiometria', turmaId: TURMA, disciplinaId: DISCIPLINA, chaveEnvio: CHAVE }, autorizacao: 'Bearer token-de-acesso' },
     ])
@@ -101,13 +103,14 @@ describe('o que cada pedido de IA manda', () => {
 
   it('a conversa pede as mensagens anteriores pelo id, e as páginas saem da mais antiga para a mais nova, sem repetir', async () => {
     const mensagem = (final: string, texto: string) => ({ id: id(final), criadaEm: '2026-10-05T13:00:00.000Z', autor: 'usuario', tipo: 'texto', texto, turmaId: TURMA, disciplinaId: DISCIPLINA }) as const
-    const recente = { mensagens: [mensagem('03', 'terceira'), mensagem('04', 'quarta')], anterior: id('03') }
-    const antiga = { mensagens: [mensagem('01', 'primeira'), mensagem('02', 'segunda'), mensagem('03', 'terceira')] }
+    const conversa = { id: id('b1'), titulo: 'Título sintético', atualizadaEm: '2026-10-05T13:00:00.000Z', anoLetivo: { id: id('a1'), ano: 2026 }, somenteLeitura: false }
+    const recente = { conversa, mensagens: [mensagem('03', 'terceira'), mensagem('04', 'quarta')], anterior: id('03') }
+    const antiga = { conversa, mensagens: [mensagem('01', 'primeira'), mensagem('02', 'segunda'), mensagem('03', 'terceira')] }
     fila.push({ status: 200, corpo: recente }, { status: 200, corpo: antiga })
     const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    const lido = await cliente.fetchInfiniteQuery({ ...m.assistente.conversaDoAssistenteQueryOptions, pages: 2 })
-    expect(chamadas.map((chamada) => chamada.caminho)).toEqual(['/v1/assistente/conversa', `/v1/assistente/conversa?antes=${id('03')}`])
-    expect(m.assistente.mensagensEmOrdem(lido.pages).map((item) => item.texto)).toEqual(['primeira', 'segunda', 'terceira', 'quarta'])
+    const lido = await cliente.fetchInfiniteQuery({ ...m.assistente.conversaDoAssistenteQueryOptions(id('b1')), pages: 2 })
+    expect(chamadas.map((chamada) => chamada.caminho)).toEqual([`/v1/assistente/conversas/${id('b1')}/mensagens`, `/v1/assistente/conversas/${id('b1')}/mensagens?antes=${id('03')}`])
+    expect(m.assistente.mensagensEmOrdem(lido.pages).map((item) => ('texto' in item ? item.texto : undefined))).toEqual(['primeira', 'segunda', 'terceira', 'quarta'])
   })
 })
 

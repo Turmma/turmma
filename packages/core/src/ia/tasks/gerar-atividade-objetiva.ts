@@ -32,7 +32,7 @@ import { PROMPT_GERAR_ATIVIDADE_OBJETIVA } from '../prompts/gerar-atividade-obje
 import { problemasDaRubricaGerada } from '../rubrica-gerada.js'
 import { defineTask, MaterialSemConteudoAproveitavelError } from '../task.js'
 import { capitalizar, cortar, hashEstavel, normalize, palavras, palavrasEmComum } from '../text.js'
-import { atribuiNotaOuConceito } from './propor-ferramenta.js'
+import { atribuiNotaOuConceito } from '../../conformidade/d55.js'
 
 export const atividadeObjetivaInputSchema = z.strictObject({
   /** O que o professor pediu, com as palavras dele. Vai ao modelo como dado. */

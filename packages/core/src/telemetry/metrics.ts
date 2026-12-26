@@ -335,6 +335,18 @@ export const METRICS = {
    * Aplicações em que a correção do gabarito escreveu um lote para revisar (correcao-e-atencao, 6.0; §7c, "as aplicações recorrigidas"), por `escola_id`. É o que explica a duração: a de 30 aplicações não é a de uma. Só a escola no rótulo.
    */
   aplicacoesRecorrigidas: 'correcao.gabarito.recorrigidas',
+  /**
+   * Envios em conversa do Assistente cuja última mensagem é de outro dia, no calendário de São Paulo
+   * (chat-e-ferramentas-professor, 2.0; Tech Spec §7c), por `escola_id`. Diz se guardar várias conversas é usado. Só a
+   * escola no rótulo: nunca o professor nem a conversa (D45, D64).
+   */
+  assistenteConversaReaberta: 'assistente_conversa_reaberta_total',
+  /**
+   * Mensagens ao Assistente recusadas por passar de 600 caracteres (chat-e-ferramentas-professor, 7.0; Tech Spec §7c), por
+   * `escola_id`. Pedido legítimo aparecendo aqui é sinal de rever o limite (PRD §9). Só a escola no rótulo: nunca o
+   * professor nem o texto (D45, D64).
+   */
+  assistenteMensagemLongaRecusada: 'assistente_mensagem_longa_recusada_total',
 } as const
 
 /**
@@ -375,6 +387,8 @@ export const METRICS_WITH_ESCOLA: readonly string[] = [
   METRICS.leituraDaFolhaDoPapel,
   METRICS.duracaoDaCorrecaoDoGabarito,
   METRICS.aplicacoesRecorrigidas,
+  METRICS.assistenteConversaReaberta,
+  METRICS.assistenteMensagemLongaRecusada,
 ]
 
 /** O rótulo da escola nas métricas de job. Rotina do sistema, sem escola, aparece como `sistema`, como na chave da vaga. */

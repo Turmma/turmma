@@ -758,11 +758,12 @@ fase vem antes da F9 no piloto (D89).
 da versão certa; a marcação duvidosa cai na conferência ou no lançamento manual; teste prova que o QR não carrega gabarito e
 que a imagem não sai do aparelho do professor (D89); e nenhum campo guarda nota ou devolutiva de discursiva gerada por IA.
 
-## F7 — `chat-e-ferramentas-professor` [ ]
+## F7 — `chat-e-ferramentas-professor` [x]
+Concluída em 26/12/2026, validada em tasks/prd-chat-e-ferramentas-professor/validacao.md.
 **Depende de:** F6
 
-**Cortada em quatro specs em 16/12/2026, pelo Joaquim** (`.processo/ordens/corte-da-f7.md`): esta, as conversas e as
-ferramentas de texto; a F7b, apresentação e PPTX/XLSX; a F7c, a busca na web do professor; e a F7d, o simulado ENEM. As
+**Cortada em quatro specs em 16/12/2026, pelo Joaquim** (`.processo/ordens/corte-da-f7.md`), e em mais duas, a F7e e a F7f, em
+18/12/2026: esta, as conversas e a D55; a F7b, apresentação e PPTX/XLSX; a F7c, a busca na web do professor; a F7d, o simulado ENEM; a F7e, material didático e letramento em IA; e a F7f, as ferramentas de texto. As
 **oito ferramentas do mockup** que a D67 não lista (P22) ficam fora das quatro, em `docs/decisoes-em-aberto.md`.
 
 **Vem da X6 (14/11/2026):** a política da D55 do Assistente em `conformidade/`, com a mutação por padrão e a trava do `ouro`, e a medida abaixo do alvo no lote retido (26.0 a 29.0 da X5; `TODO.md`).
@@ -776,15 +777,26 @@ tipo fixo, sem campo em que caiba diagnóstico e sem PEI (D67); artefato salvo e
 com filtro por tipo, turma e estado; e o catálogo nas quatro categorias (D74). A F6f entregou a rubrica por
 competência para redação e discursiva, pelo cartão e pela conversa, sem correção, nota nem devolutiva gerada por IA (D55).
 
-**Falta:** a política da D55 do Assistente que vem da X6, acima; as ferramentas de texto **lista**, **sequência
-didática** e **material didático** (resumo, texto de apoio, revisão; D67), e a **atividade de letramento em IA**,
-alinhada às 12 aprendizagens do MEC e às habilidades de Computação da BNCC (D65); a prova como tipo próprio, se o F6
-pedir; a duração do plano como campo; a Adaptação oferecida também pela conversa; o **histórico de conversas em lista**
-(P06); e a biblioteca além de Criados. Navegação em `docs/interface.md`.
+**Falta:** a política da D55 do Assistente que vem da X6, acima, com a mensagem longa recusada antes do modelo (texto
+colado não vai a ele; Joaquim, 18/12/2026); e o **histórico de conversas em lista** (P06), com renomear e apagar, e a de
+ano encerrado só para leitura. PRD em `tasks/prd-chat-e-ferramentas-professor/prd.md`. **Saíram em 18/12/2026**, pelo
+Joaquim: material didático e a atividade de letramento em IA, para a F7e; e, na Tech Spec, as ferramentas, para a F7f.
+A prova como tipo próprio fica fora: a F6 não a pediu.
 
-**Pronto quando:** cada ferramenta nova funciona pelo chat e pelo formulário, com o chat perguntando antes, e o artefato
-sai em PDF; o professor reabre uma conversa antiga pela lista; a Adaptação continua sem campo em que caiba um diagnóstico;
-e a conferência da D55 do Assistente fica no alvo no lote retido, com a mutação que a derruba reprovando o teste.
+**Pronto quando:** o professor reabre uma conversa antiga pela lista, e só ele a alcança; nenhuma mensagem longa chega ao
+modelo; e a conferência da D55 do Assistente fica no alvo no lote retido, ou, fora dele, com o aceite escrito do Joaquim no
+`RETIDOS.json` (dado em 26/12/2026, com prazo: medida nova antes da primeira escola real, na F5c), com a mutação que a derruba reprovando o teste.
+
+## F7f — `ferramentas-do-professor` [ ]
+**Depende de:** F7
+
+Cortada da F7 em 18/12/2026, pelo Joaquim, na Tech Spec dela, com o PRD já aprovado (`tasks/prd-ferramentas-do-professor/prd.md`).
+**Falta:** as ferramentas **lista de exercícios** (5 a 20 questões) e **sequência didática**; a duração do plano como campo; a
+Adaptação oferecida também pela conversa; e, como "biblioteca além de Criados", **usar um artefato em outra turma**.
+
+**Pronto quando:** lista e sequência funcionam pelo chat e pelo formulário, com o chat perguntando antes, e o artefato sai
+em PDF; a Adaptação continua sem campo em que caiba um diagnóstico; e a cópia para outra turma não leva aplicação, entrega
+nem versão adaptada.
 
 ## F7b — `apresentacao-e-formatos-abertos` [ ]
 **Depende de:** F7 · as imagens da apresentação esperam a decisão em aberto da licença (D67, D5)
@@ -821,6 +833,18 @@ no Gemini: o banco vale também como fonte de questão com origem citada para pr
 **Pronto quando:** o professor monta um simulado ENEM pelo chat e pelo formulário, com cada questão citando a prova
 oficial e o ano; a questão do banco público entra em prova e atividade de qualquer escola sem o banco ganhar `escolaId`
 nem ler dado de escola; e a correção do simulado segue a da objetiva, com a nota só por aprovação humana (D56, regra 70).
+
+## F7e — `material-didatico-e-letramento` [ ]
+**Depende de:** F7, F7d (a fonte pública, sem dono, que a atividade de letramento cita)
+
+Cortada da F7 em 18/12/2026, pelo Joaquim, nas perguntas do PRD dela. **Falta:** a ferramenta **material didático**
+(resumo, texto de apoio, revisão; D67), com a página citada; e a **atividade de letramento em IA**, sob pedido do
+professor, alinhada às 12 aprendizagens do documento da SEB e às habilidades de Computação da BNCC (D65,
+`docs/regulacao.md` seção 9), citando essas fontes públicas, que entram pelo caminho do banco público da F7d.
+
+**Pronto quando:** material didático e atividade de letramento funcionam pelo chat e pelo formulário, com o chat
+perguntando antes, e o artefato sai em PDF; cada saída cita a página do material ou a fonte pública; e a fonte pública
+não ganha `escolaId` nem lê dado de escola.
 
 ## F9 — `ambiente-do-aluno` [ ]
 **Depende de:** F6 · a busca em fontes aprovadas espera a busca na web do professor (F7c)
@@ -1063,9 +1087,15 @@ que tinham a 14.0 como destino.
 Seguem também as duas perguntas do PRD da F5b, §10: sem finalista no Brasil que passe no Tutor, a D62 volta à mesa; e
 finalista que não chega ao alvo do risco à vida não liga o Tutor como principal.
 
+**A medida da D55 que o aceite do RF8 da F7 pede** (Joaquim, 26/12/2026; campo `aceite` em `docs/aia/ouro-retido/RETIDOS.json`): escolhido o
+provedor, `tools/ia/medir-d55.ts` roda nas duas políticas com o principal e com a reserva, no modelo do perfil `rapido`, num lote novo (o 3), escrito em
+contexto limpo e revisado como o 2, com a base e `legitimasBarradasIds` gravadas antes. O provedor de fora entra com `--provedor-contratado`, e só com
+contrato que veda treinamento. O aceite dos números do lote 2 vale só até a primeira escola real; fora do alvo de novo, a decisão volta ao Joaquim.
+
 **Pronto quando:** a avaliação rodou por finalista, com relatório, `resultado.json` e as três contagens; o principal e a
 reserva estão na D37 revista, com preços e contratado; `MODELOS_APROVADOS` tem as entradas reais, conferidas pela guarda do
-RF16; e as AIAs dizem principal, reserva e modelo menor de cada função.
+RF16; as AIAs dizem principal, reserva e modelo menor de cada função; e a medida da D55 no lote novo está no `RETIDOS.json`,
+no alvo ou com decisão nova do Joaquim.
 
 ## Portão da primeira escola real
 
@@ -1073,7 +1103,8 @@ Independente de onde o roadmap estiver, **nenhum dado real de escola entra em pr
 antes de cumprir a lista de `docs/infra.md` seção 11: teste de carga, restauração de backup
 executada, alertas com runbook, deploy e rollback ensaiados, contrato com provedor de
 modelo com limite compatível com o pico, que permita serviço usado por menor, vede treinamento
-e garanta **processamento no Brasil para conversa de aluno** (D62), a **avaliação dos modelos executada** (F5c, D37), e os itens de LGPD do F3 e
+e garanta **processamento no Brasil para conversa de aluno** (D62), a **avaliação dos modelos executada** (F5c, D37), a
+**medida da D55 do Assistente com o provedor da produção** (F5c), e os itens de LGPD do F3 e
 do `TODO.md`. Somam-se: **RIPD**, **AIA das funcionalidades de alto risco** que o piloto usar,
 **aviso de privacidade em linguagem de faixa etária**, **canal de notificação** funcionando, e
 o **parecer sobre o art. 24 do ECA Digital** — se a leitura ampla prevalecer, aluno de até 16

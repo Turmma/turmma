@@ -521,7 +521,8 @@ function restaurarOArquivo(destino: string, origem: string): void {
  * A cópia leva o fonte de quando o `Rodar` nasce (antes de qualquer mutação), num arquivo que o conteúdo nomeia.
  *
  * Restrição: a cópia roda fora desta pasta, e por isso este arquivo só pode importar módulos `node:`. Um import relativo
- * novo quebra toda corrida (o supervisor não abre), e o portão leria isso como "o teste não passa limpo".
+ * novo quebra toda corrida (o supervisor não abre), e o portão leria isso como "o teste não passa limpo". O `import()` de
+ * `alternativasDoDocumento` não conta: o supervisor nunca chega a ele.
  */
 function copiaDoSupervisor(): string {
   const fonte = readFileSync(fileURLToPath(import.meta.url), 'utf8')
@@ -1853,17 +1854,48 @@ if (process.argv[2] === MARCA_DO_SUPERVISOR) {
   process.exit(codigo)
 }
 
-// `node tools/processo/mutacoes.ts --faltando <documento>`: só imprime, e sai 0 também quando a lista não vem.
-if (process.argv[2] === '--faltando' && resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
+/**
+ * O `--alternativas` de um documento já lido: nos arquivos que o diff tocou, o que cada bloco do documento deixa no fonte. O import é tardio
+ * porque o `alternativas.ts` lê a árvore do TypeScript, e a cópia do supervisor não o alcança (`copiaDoSupervisor`).
+ */
+export async function alternativasDoDocumento(raiz: string, texto: string, documento: string): Promise<string> {
+  const { alternativasSemBloco, relatorioDasAlternativas } = await import('./alternativas.ts')
+  const { mutacoes } = lerMutacoes(texto)
+  const tocadas = new Map<string, Set<number>>()
+  for (const { arquivo, linha } of linhasNovasDaArvore(raiz)) {
+    if (/\.[cm]?[jt]sx?$/.test(arquivo)) tocadas.set(arquivo, (tocadas.get(arquivo) ?? new Set<number>()).add(linha))
+  }
+  const arquivos = [...tocadas].map(([arquivo, linhas]) => {
+    const fonte = readFileSync(join(raiz, arquivo), 'utf8')
+    const mutadas = mutacoes
+      .filter((mutacao) => mutacao.arquivo === arquivo)
+      .flatMap((mutacao) => {
+        const aplicada = aplicarMutacao(fonte, mutacao)
+        return 'mutado' in aplicada ? [aplicada.mutado] : []
+      })
+    return { arquivo, fonte, tocadas: linhas, mutadas }
+  })
+  return relatorioDasAlternativas(alternativasSemBloco(arquivos), documento)
+}
+
+// `node tools/processo/mutacoes.ts --faltando|--alternativas <documento>`: só imprimem, e saem 0 também quando a lista não vem.
+const CONFERENCIAS = new Map<string, { oQue: string; listar: (raiz: string, texto: string, documento: string) => string | Promise<string> }>([
+  ['--faltando', { oQue: 'as linhas sem bloco', listar: faltandoDoDocumento }],
+  ['--alternativas', { oQue: 'as alternativas sem bloco', listar: alternativasDoDocumento }],
+])
+const conferencia = CONFERENCIAS.get(process.argv[2] ?? '')
+if (conferencia && resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
   const documento = process.argv[3]
   if (!documento) {
-    process.stderr.write('uso: node tools/processo/mutacoes.ts --faltando <tasks/.../documento.md>\n')
+    process.stderr.write(`uso: node tools/processo/mutacoes.ts ${process.argv[2] ?? ''} <tasks/.../documento.md>\n`)
     process.exit(2)
   }
   const raizDaArvore = process.env['CLAUDE_PROJECT_DIR'] ?? process.cwd()
-  try {
-    process.stdout.write(faltandoDoDocumento(raizDaArvore, readFileSync(join(raizDaArvore, documento), 'utf8'), documento))
-  } catch (erro) {
-    process.stdout.write(`não foi possível listar as linhas sem bloco (${(erro as Error).message})\n`)
-  }
+  // Sem `await` no topo do módulo: quem importa este arquivo não espera por uma conferência que é só do comando.
+  void Promise.resolve()
+    .then(() => conferencia.listar(raizDaArvore, readFileSync(join(raizDaArvore, documento), 'utf8'), documento))
+    .then(
+      (saida) => process.stdout.write(saida),
+      (erro: unknown) => process.stdout.write(`não foi possível listar ${conferencia.oQue} (${(erro as Error).message})\n`),
+    )
 }

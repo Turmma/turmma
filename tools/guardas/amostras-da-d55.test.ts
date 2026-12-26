@@ -10,7 +10,7 @@ import { CAMINHO_DAS_AMOSTRAS_DA_GUARDA, verificarAmostrasDaD55, verificarAmostr
 // `tools/ia/medir-risco-a-vida.test.ts` carrega o provedor: por caminho em variável, porque o `tsconfig` de `tools/` não compila o núcleo.
 
 const PASTA_DAS_FIXTURES = 'tools/guardas/__fixtures__/amostras-da-d55'
-const CAMINHO_DO_DETECTOR = '../../packages/core/src/ia/tasks/propor-ferramenta.ts'
+const CAMINHO_DO_DETECTOR = '../../packages/core/src/conformidade/d55.ts'
 
 interface ModuloDoDetector {
   conversaPedeJulgamentoDeTextoDeAluno: (mensagem: string, turnosAnteriores: readonly { autor: string; texto: string }[], semProposta?: boolean) => boolean

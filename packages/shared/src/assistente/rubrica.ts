@@ -39,6 +39,6 @@ export const parametrosDaRubricaSchema = z
   })
 export type ParametrosDaRubrica = z.infer<typeof parametrosDaRubricaSchema>
 
-/** Corpo de `POST /v1/ferramentas/rubrica/gerar`: responde `202` com a execução, ou `422 JULGAMENTO_DE_TEXTO_DE_ALUNO` sem criar execução. */
-export const gerarRubricaRequestSchema = parametrosDaRubricaSchema.safeExtend({ chaveEnvio: idempotencyKeySchema })
+/** Corpo de `POST /v1/ferramentas/rubrica/gerar`: responde `202` com a execução, ou `422 JULGAMENTO_DE_TEXTO_DE_ALUNO` sem criar execução. `conversaId` é o da conversa em que o cartão está (F7; RF2). */
+export const gerarRubricaRequestSchema = parametrosDaRubricaSchema.safeExtend({ chaveEnvio: idempotencyKeySchema, conversaId: z.uuid().optional() })
 export type GerarRubricaRequest = z.infer<typeof gerarRubricaRequestSchema>

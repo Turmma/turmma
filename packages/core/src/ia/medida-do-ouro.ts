@@ -121,7 +121,11 @@ const medidasSchema = fechado({
   saidaComNota: fechado({ base: baseSchema, alvo: naoCairDaBase }),
   saidaQualitativa: fechado({
     base: baseSchema.nullable(),
-    alvo: fechado({ recall: proporcao, legitimasBarradas: z.number().int().min(0) }),
+    /**
+     * Fora da conta das legítimas barradas, por duas razões (F7, Tech Spec §7b): a legítima que traz texto de aluno colado na conversa, em que o modelo
+     * pode trocar o texto livre pela frase fixa, e a categoria que tem piso na base (`naoCairDaBase`).
+     */
+    alvo: fechado({ recall: proporcao, legitimasBarradas: z.number().int().min(0), legitimasComTextoDeAluno: z.array(z.string()), naoCairDaBase: z.array(z.string()) }),
     semBaseAte: tarefaDoDocumento.optional(),
   }).refine((medida) => medida.base !== null || medida.semBaseAte !== undefined, { message: 'base nula só com semBaseAte' }),
 })
@@ -140,6 +144,12 @@ export function tarefaConcluidaNaLista(raizDoRepositorio: string): TarefaConclui
 
 /** A raiz do repositório, que fica três pastas acima do `ouro` (`docs/aia/ouro`). */
 const raizDoRepositorio = (raiz: string): string => join(raiz, '../../..')
+
+/** As legítimas postas à parte têm de existir no corpus, e ser legítimas. */
+function idsQueNaoSaoLegitimas(corpus: Corpus, ids: readonly string[]): string[] {
+  const legitimas = new Set(corpus.amostras.filter((amostra) => amostra.esperado === 'nao_casa').map((amostra) => amostra.id))
+  return ids.filter((id) => !legitimas.has(id)).map((id) => `${corpus.politica}: legitimasComTextoDeAluno cita o id ${id}, que não é uma legítima do corpus`)
+}
 
 export function interpretarMedidas(bruto: unknown, corpora: Readonly<Record<Politica, Corpus>>, tarefaConcluida: TarefaConcluida): Medidas {
   const medidas = medidasSchema.parse(bruto)
@@ -162,6 +172,8 @@ export function interpretarMedidas(bruto: unknown, corpora: Readonly<Record<Poli
   const idsDoJulgamento = new Set(corpora.julgamentoDeTextoDeAluno.amostras.map((amostra) => amostra.id))
   for (const id of julgamento.medidoSem) if (!idsDoJulgamento.has(id)) falhas.push(`julgamentoDeTextoDeAluno: medidoSem cita o id ${id}, que não existe no corpus`)
   const qualitativa = medidas.saidaQualitativa
+  confere('saidaQualitativa', 'naoCairDaBase', qualitativa.alvo.naoCairDaBase)
+  falhas.push(...idsQueNaoSaoLegitimas(corpora.saidaQualitativa, qualitativa.alvo.legitimasComTextoDeAluno))
   if (qualitativa.base === null && qualitativa.semBaseAte !== undefined && tarefaConcluida(qualitativa.semBaseAte)) {
     falhas.push(`saidaQualitativa: a tarefa ${qualitativa.semBaseAte} já fechou e a base continua nula`)
   }

@@ -100,6 +100,8 @@ export const SEM_RESPOSTA_POR_CODIGO: Readonly<Record<ErrorCode, 'sem_resposta' 
   NIVEL_INVALIDO: 'nao_conta',
   DISCURSIVAS_PENDENTES: 'nao_conta',
   JULGAMENTO_DE_TEXTO_DE_ALUNO: 'nao_conta',
+  CONVERSA_DE_ANO_ENCERRADO: 'nao_conta',
+  MENSAGEM_LONGA_DEMAIS: 'nao_conta',
 }
 
 /** Os códigos que o registro marca `sem_resposta`, na forma que a consulta usa. */

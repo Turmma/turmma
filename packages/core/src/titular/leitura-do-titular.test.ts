@@ -49,6 +49,8 @@ describe('LEITURAS_DO_ARQUIVO: a forma das leituras', () => {
     expect(daCoordenacao('consumo_ia')).not.toMatch(/\bt\.(entrada|saida)\b/)
     expect(daCoordenacao('entrega')).not.toMatch(/\bt\.justificativa\b/)
     const daCompleta = (tabela: string): string => (LEITURAS_DO_ARQUIVO[tabela]?.consultas({ ...alvo, versao: 'completa' }) ?? []).map((consulta) => dialeto.sqlToQuery(consulta).sql).join('\n')
+    // A conversa vai com o título, a data da última mensagem e a da exclusão.
+    expect(daCompleta('thread_agente')).toContain('select t.id, t.ano_letivo_id, t.agente, t.titulo, t.criada_em, t.atualizada_em, t.apagada_em from thread_agente t')
     expect(daCompleta('execucao_agente')).toMatch(/\bt\.entrada\b/)
     expect(daCompleta('consumo_ia')).toMatch(/\bt\.entrada, t\.saida\b/)
     expect(daCompleta('entrega')).toMatch(/\bt\.justificativa\b/)

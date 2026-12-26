@@ -272,7 +272,8 @@ export { SuboperadorDaEscolaRepository } from './titular/suboperador-da-escola.r
 export type { SuboperadorLidoPelaEscola, SuboperadorParaAConferenciaDaD62 } from './titular/suboperador-da-escola.repository.js'
 export { Compartilhamento } from './titular/compartilhamento.js'
 export { haHomonimoDoTitular } from './titular/homonimo.js'
-export { COLUNAS_DA_TROCA_DE_NOME, FAIXA_DA_TROCA_DE_NOME, NOME_REMOVIDO, padraoDoNome, TrocaDeNome } from './titular/troca-de-nome.js'
+export { nomeComparavel } from './titular/nome-comparavel.js'
+export { COLUNAS_DA_TROCA_DE_NOME, FAIXA_DA_TROCA_DE_NOME, NOME_REMOVIDO, trocaDoNome, TrocaDeNome } from './titular/troca-de-nome.js'
 export type { ColunaDaTroca, PedidoDeTroca, ResultadoDaTroca } from './titular/troca-de-nome.js'
 export { EliminacaoDoTitular } from './titular/eliminacao-do-titular.js'
 export { EliminacaoDoTitularRepository } from './titular/eliminacao-do-titular.repository.js'
@@ -430,16 +431,14 @@ export {
   conversaPedeJulgamentoDeTextoDeAluno,
   enunciadoPedeJuizo,
   FALA_DE_RUBRICA_NA_CONVERSA,
-  assistenteInputSchema,
-  propostaDoAssistenteSchema,
-  assistenteOutputSchema,
   pedeJulgamentoDeTextoDeAluno,
-  proporFerramenta,
   RECUSA_COM_O_CARTAO,
   RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO,
   RECUSA_QUE_APONTA_O_CARTAO,
+  trazTextoColadoNaConversa,
   turnosQuePodemIrAoModelo,
-} from './ia/tasks/propor-ferramenta.js'
+} from './conformidade/d55.js'
+export { assistenteInputSchema, propostaDoAssistenteSchema, assistenteOutputSchema, proporFerramenta } from './ia/tasks/propor-ferramenta.js'
 export type { AssistenteInput, PropostaDoAssistente, AssistenteOutput } from './ia/tasks/propor-ferramenta.js'
 export { relatorioInputSchema, relatorioOutputSchema, relatorioDaCorrecao } from './ia/tasks/relatorio-da-correcao.js'
 export { CANDIDATAS_MAXIMAS, classificarSecoes, SECOES_POR_EXECUCAO } from './ia/tasks/classificar-secoes.js'

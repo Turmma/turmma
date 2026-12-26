@@ -97,8 +97,8 @@ código com eliminação agendada em curso".
 **A eliminação no 8º dia** (F3, tarefa 15.0). A rotina da noite da escola marca `pedido_titular.eliminacao_enfileirada_em` (a
 trava do cancelamento) e grava o job `titular.eliminar` na mesma transação, para o pedido `agendado` vencido que ainda não tem
 marca ou cuja marca tem mais de 20 h, até 500 por noite. O job troca o nome completo do aluno por `[nome removido]` em
-`execucao_agente.entrada`, `consumo_ia.entrada` e `saida`, `artefato.titulo` e `conteudo`, `mensagem_agente.conteudo` e
-`entrega.justificativa`, em faixas de 1.000 linhas, com a janela letiva conferida entre elas, e grava `titular.nome_trocado` por
+`execucao_agente.entrada`, `consumo_ia.entrada` e `saida`, `artefato.titulo` e `conteudo`, `thread_agente.titulo`,
+`mensagem_agente.conteudo` e `entrega.justificativa`, em faixas de 1.000 linhas, com a janela letiva conferida entre elas, e grava `titular.nome_trocado` por
 linha de execução, consumo, artefato e entrega. Depois, numa transação só, na ordem pedido → usuário: refaz o compartilhamento,
 anonimiza as execuções do titular, elimina a pessoa, marca `apagado_em` nos arquivos dele, conclui os outros pedidos abertos e
 conclui o pedido. O autor é quem registrou, se ainda é usuário ativo da escola, ou `rotina` (`autor_operador`, só em
@@ -702,7 +702,8 @@ ConsumoIa*         → (uma linha por chamada enviada ao modelo: a repetição e
                      estado*, codigoDeErro?, entrada?, saida?, peloProvedorDeReserva* (camada-ia; falso por padrão), em*
 OrcamentoIaDoMes   → escola*, mes* (dia 1, de São Paulo), alunosAtivos*, valorPorAlunoMicros?, tetoPercentual*,
                      origemDoValor* (escola | rede | nenhuma), atualizadoEm*   — chave (escola, mes); o retrato do mês (camada-ia)
-ThreadAgente*      → escola*, anoLetivo*, usuario*, agente*
+ThreadAgente*      → escola*, anoLetivo*, usuario*, agente*, titulo* (1 a 80), atualizadaEm* (a última mensagem),
+                     apagadaEm?   — a conversa do professor (F7): a em uso é a mais recente não apagada
 MensagemAgente*    → escola*, anoLetivo*, thread*, execucao*, autor* (usuario | agente), conteudo*, turma?, disciplina?
 Artefato*          → escola*, anoLetivo*, turma*, disciplina*, tipo*, titulo*, conteudo*, origem? (versão adaptada),
                      execucao?, chaveEnvio? (só no escrito à mão: única por escola, contra o clique duplo), criadoPor?
@@ -887,7 +888,10 @@ idempotência** "data local da noite" no fuso da escola: `JobRegistro.chaveIdemp
 jobs não finalizados (índice parcial), e só em job de escola (check). O job da escola roda com a escola do
 `job_registro`, e o `ExpurgoDaEscolaRepository` tira o escopo do contexto, sem nenhum `@Unscoped`: apaga a conversa do
 Tutor, os sinais e a conversa do professor vencidos (a thread vazia e criada antes do corte sai depois), em lotes de
-5.000 pelo índice `(escola_id, <data>)`, confere a janela letiva antes de cada lote e grava uma linha de
+5.000 (os da regra de idade, pelo índice `(escola_id, <data>)`). Antes da regra de idade, na mesma categoria `conversa_professor`, sai a
+conversa que o professor apagou (F7, 13.0), com qualquer idade e de qualquer ano: primeiro as mensagens das threads com
+`apagadaEm` e depois as threads já sem mensagem (a que tem mensagem travada por outra transação fica para a noite
+seguinte), escolhidas pelo `apagadaEm`, sem ordem de data. O job confere a janela letiva antes de cada lote e grava uma linha de
 `ExpurgoExecucao` por categoria percorrida, mesmo com zero: `concluida` é `true` quando a categoria terminou e `false`
 quando a janela abriu no meio; a noite seguinte começa pela categoria pendente. `ExpurgoExecucao` guarda só a categoria e
 a contagem, sem pessoa, por 5 anos (o próprio expurgo apaga as linhas com mais que isso, no fim da noite, tarefa 5.0), e é dela

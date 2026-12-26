@@ -434,6 +434,8 @@ Uma pessoa sem plantão só consegue operar se o sistema avisar antes da escola 
 - Fila: tamanho e idade do job mais antigo, **por escola e por prioridade**
 - IA: tokens por minuto usados contra o limite, latência do provedor, taxa de fallback,
   custo por escola
+- Conversas com o Assistente: envios em conversa de outro dia (`assistente_conversa_reaberta_total`) e mensagens recusadas
+  por passar de 600 caracteres (`assistente_mensagem_longa_recusada_total`), só por escola; sem alerta
 - WebSocket: conexões abertas por turma
 - Banco: conexões do pool, queries lentas, espaço
 - Custo de infra por escola por mês (seção 8)
@@ -544,6 +546,8 @@ Nenhum dado real de escola entra em produção antes de:
 - [ ] Deploy e rollback ensaiados
 - [ ] Contrato com o provedor de modelo com limite de tokens compatível com a seção 3.2, e
       provedor de reserva configurado
+- [ ] Avaliação dos modelos executada (F5c, D37) e a D55 do Assistente medida com o provedor da produção: o aceite do
+      RF8 da F7 vale só até aqui (`ROADMAP.md`, F5c)
 - [ ] Os itens de LGPD do `ROADMAP.md` (F3) e do `TODO.md` concluídos
 
 ---

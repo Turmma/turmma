@@ -127,7 +127,7 @@ export class AppModule {
         // Sem modelo na API (X6, 5.0): o `agendar` grava o job, e o provedor vive no `main-worker`.
         IaModule.forRoot({ ...(opcoes.medidor === undefined ? {} : { medidor: opcoes.medidor }), ...(opcoes.logger === undefined ? {} : { logger: opcoes.logger }) }),
         ComandosDeIaModule.forRoot(opcoes.medidor === undefined ? {} : { medidor: opcoes.medidor }),
-        AssistenteModule.forRoot({ chaveContador: config.login.chaveContador, instancias: config.limite.instancias, logger: opcoes.logger ?? createLogger({ servico: 'api' }) }),
+        AssistenteModule.forRoot({ chaveContador: config.login.chaveContador, instancias: config.limite.instancias, logger: opcoes.logger ?? createLogger({ servico: 'api' }), ...(opcoes.medidor === undefined ? {} : { medidor: opcoes.medidor }) }),
         ArtefatoModule.forRoot({ instancias: config.limite.instancias, logger: opcoes.logger ?? createLogger({ servico: 'api' }), medidor: opcoes.medidor, pdf: opcoes.pdfDoArtefato }),
         EntregaModule,
         AtividadeModule.forRoot({

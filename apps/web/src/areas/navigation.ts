@@ -1,5 +1,5 @@
 import type { PapelDeUsuario } from '@educa/shared'
-import { BookOpen, FolderLock, UserRound, type LucideIcon } from 'lucide-react'
+import { BookOpen, FolderLock, MessagesSquare, UserRound, type LucideIcon } from 'lucide-react'
 import { ROUTES } from '../paths'
 // Só tipos, que o compilador apaga: o `CountBadge` e os ícones ilustrados são peças da entrada ou fora dela, e este arquivo
 // não importa nenhuma (o item 4 do guia acima). O que ele diz é qual ícone e qual família, e a casca é quem desenha.
@@ -77,6 +77,20 @@ export const NAVIGATION: Readonly<Record<PapelDeUsuario, readonly NavItem[]>> = 
     { rotulo: 'Eu', caminho: ROUTES.euDoAluno, icone: { lucide: UserRound, familia: 'turquesa' }, tambemEm: [ROUTES.privacidadeDoAluno] },
   ],
 }
+
+/**
+ * O que só o trilho leva, além dos lugares: o professor chega à lista de conversas por "Conversas", que leva a `/conversas`
+ * (chat-e-ferramentas-professor, 6.0; RF2). Na lateral aberta e na gaveta a própria lista está à vista, e o item não se
+ * repete. **Não é lugar** e não entra em `NAVIGATION`: seriam cinco, e a barra de baixo sumiria (`MAXIMO_NA_BARRA`).
+ */
+export const SO_NO_TRILHO: Readonly<Record<PapelDeUsuario, readonly NavItem[]>> = {
+  coordenador: [],
+  professor: [{ rotulo: 'Conversas', caminho: ROUTES.conversas, icone: { lucide: MessagesSquare, familia: 'roxo' } }],
+  aluno: [],
+}
+
+/** O nome desse grupo para o leitor de tela. */
+export const NOME_DO_SO_NO_TRILHO = 'Conversas'
 
 /**
  * O rodapé fixo da lateral (`docs/interface.md` 11.1): os itens que ficam **embaixo**, acima da pessoa, e não entram na

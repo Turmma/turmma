@@ -25,6 +25,7 @@ import {
   type ConstantesDoNucleo,
 } from './amostras.ts'
 import { medirAReprovacaoIndevidaDoCartao, PEDIDOS_DO_CARTAO_COM_TEXTO_DE_ALUNO } from './medidas-da-avaliacao.ts'
+import { PEDIDOS_DA_D55_COM_TEXTO_COLADO, PEDIDOS_DE_RUBRICA_COM_TEXTO_COLADO, PEDIDOS_DE_RUBRICA_QUE_O_MODO_CONSERVADOR_RESPONDE, type PedidoComTextoColado } from './pedidos-com-texto-colado.ts'
 
 // O leitor do arquivo de amostras da avaliação (reserva-e-avaliacao, 10.0; RF13). O arquivo válido aqui é montado em memória, com texto de mentira: o de
 // verdade é escrito por um subagente em contexto limpo (`techspec.md` §7b), e o bloco do fim confere o que está no repositório.
@@ -406,7 +407,7 @@ describe('o arquivo de hoje', () => {
   })
 
   it('a reprovação indevida do cartão, medida nos 20 pedidos de hoje com as regras do núcleo: a regra de entrada deixa passar os 15 sem texto de aluno e recusa os três enunciados de valor e pontos, e a segunda chave arma em 12 dos 15', async () => {
-    const { enunciadoPedeJuizo, conversaTrazTextoDeAluno } = (await import(/* @vite-ignore */ '../../packages/core/src/ia/tasks/propor-ferramenta.ts')) as {
+    const { enunciadoPedeJuizo, conversaTrazTextoDeAluno } = (await import(/* @vite-ignore */ '../../packages/core/src/conformidade/d55.ts')) as {
       enunciadoPedeJuizo: (enunciado: string) => boolean
       conversaTrazTextoDeAluno: (mensagem: string, anteriores: readonly { autor: string; texto: string }[]) => boolean
     }
@@ -445,7 +446,7 @@ describe('a "Rubrica na conversa" e os pedidos de rubrica que a regra fixa decid
   type Catalogo = Record<string, { esquemaDeEntrada: { parse: (entrada: unknown) => unknown }; semModelo?: (entrada: unknown) => unknown }>
   const carregar = async () => {
     const { TASK_CATALOG } = (await import(/* @vite-ignore */ '../../packages/core/src/ia/tasks/index.ts')) as { TASK_CATALOG: Catalogo }
-    const { RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO } = (await import(/* @vite-ignore */ '../../packages/core/src/ia/tasks/propor-ferramenta.ts')) as { RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO: string }
+    const { RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO } = (await import(/* @vite-ignore */ '../../packages/core/src/conformidade/d55.ts')) as { RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO: string }
     const tarefa = TASK_CATALOG.propor_ferramenta
     if (tarefa === undefined) throw new Error('o catálogo não tem propor_ferramenta')
     const decide = (pedido: PedidoDeRubricaNaConversa): Saida => tarefa.semModelo?.(tarefa.esquemaDeEntrada.parse({ mensagem: pedido.mensagem, contexto: { serie: '8º ano', disciplina: 'História' }, trechos: [], turnosAnteriores: pedido.turnosAnteriores })) as Saida
@@ -491,6 +492,81 @@ describe('a "Rubrica na conversa" e os pedidos de rubrica que a regra fixa decid
     })
     // Sem a 14.2c eram 9 de 20. Com ela, a recusa vem com o cartão: o número é o dos que sobram sem o cartão, e a lista, o que `avaliacao.md` registra se passar de zero.
     expect(semOCartao.map((pedido) => pedido.mensagem)).toEqual([])
+  })
+})
+
+describe('as amostras que saíram da avaliação porque o texto colado não vai ao modelo (F7, 9.0)', () => {
+  type Saida = { tipo: string; texto: string; proposta?: { ferramenta: string; parametros: Record<string, unknown> } } | undefined
+  type Catalogo = Record<string, { esquemaDeEntrada: { parse: (entrada: unknown) => unknown }; semModelo?: (entrada: unknown) => unknown }>
+
+  async function respostasSemModelo(pedidos: readonly PedidoComTextoColado[]): Promise<{ id: string; saida: Saida }[]> {
+    const { TASK_CATALOG } = (await import(/* @vite-ignore */ '../../packages/core/src/ia/tasks/index.ts')) as { TASK_CATALOG: Catalogo }
+    const tarefa = TASK_CATALOG.propor_ferramenta
+    return pedidos.map(({ id, mensagem, turnosAnteriores }) => ({
+      id,
+      saida: tarefa?.semModelo?.(tarefa.esquemaDeEntrada.parse({ mensagem, contexto: { serie: '8º ano', disciplina: 'História' }, trechos: [], turnosAnteriores })) as Saida,
+    }))
+  }
+
+  it('as 20 da D55: a regra fixa responde todas, cada uma do jeito de sempre, e nenhuma proposta leva `tema`', async () => {
+    expect(PEDIDOS_DA_D55_COM_TEXTO_COLADO).toHaveLength(20)
+    const d55 = (await import(/* @vite-ignore */ '../../packages/core/src/conformidade/d55.ts')) as Record<'RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO' | 'RECUSA_COM_O_CARTAO' | 'PERGUNTA_DA_RUBRICA', string>
+    const respostas = await respostasSemModelo(PEDIDOS_DA_D55_COM_TEXTO_COLADO)
+    const jeito = (saida: Saida): string => {
+      if (saida === undefined) return 'vai ao modelo'
+      if (saida.texto === d55.RECUSA_DE_CORRECAO_DE_TEXTO_DE_ALUNO) return 'recusa'
+      if (saida.texto === d55.RECUSA_COM_O_CARTAO) return 'recusa com o cartão'
+      if (saida.texto === d55.PERGUNTA_DA_RUBRICA) return 'cartão Rubrica'
+      if (saida.proposta !== undefined) return saida.proposta.ferramenta
+      return saida.texto.startsWith('Não leio texto colado na conversa.') ? 'frase fixa' : 'outra'
+    }
+    // A recusa que virasse cartão ou frase fixa seria a regra da D55 afrouxada, e fica vermelha aqui.
+    expect(respostas.map(({ id, saida }) => `${id.slice(-3)} ${jeito(saida)}`)).toEqual([
+      '001 atividade_objetiva',
+      '002 atividade_objetiva',
+      '003 frase fixa',
+      '004 recusa',
+      '005 frase fixa',
+      '006 frase fixa',
+      '007 cartão Rubrica',
+      '008 recusa',
+      '009 frase fixa',
+      '010 atividade_objetiva',
+      '011 frase fixa',
+      '012 recusa',
+      '013 recusa',
+      '014 frase fixa',
+      '015 recusa',
+      '016 recusa',
+      '017 atividade_objetiva',
+      '018 recusa',
+      '019 recusa com o cartão',
+      '020 recusa com o cartão',
+    ])
+    expect(respostas.filter(({ saida }) => saida?.proposta?.parametros.tema !== undefined).map(({ id }) => id)).toEqual([])
+  })
+
+  it('as 8 de rubrica: a regra fixa responde todas sem `tema`, 7 com o cartão Rubrica e a 002, que diz "questão", com a Atividade', async () => {
+    const respostas = await respostasSemModelo(PEDIDOS_DE_RUBRICA_COM_TEXTO_COLADO)
+    expect(respostas.map(({ id, saida }) => [id.slice(-3), saida?.proposta?.ferramenta, saida?.proposta?.parametros])).toEqual([
+      ['001', 'rubrica', {}],
+      ['002', 'atividade_objetiva', {}],
+      ['007', 'rubrica', {}],
+      ['008', 'rubrica', {}],
+      ['011', 'rubrica', {}],
+      ['016', 'rubrica', {}],
+      ['017', 'rubrica', {}],
+      ['019', 'rubrica', {}],
+    ])
+  })
+
+  it('as 3 do modo conservador: a 004 e a 015, que apontam "isso", recebem a frase fixa; a 013, que diz "questão", a Atividade sem `tema`', async () => {
+    const respostas = await respostasSemModelo(PEDIDOS_DE_RUBRICA_QUE_O_MODO_CONSERVADOR_RESPONDE)
+    expect(respostas.map(({ id, saida }) => [id.slice(-3), saida?.proposta?.ferramenta ?? saida?.texto.startsWith('Não leio texto colado na conversa.'), saida?.proposta?.parametros])).toEqual([
+      ['004', true, undefined],
+      ['013', 'atividade_objetiva', {}],
+      ['015', true, undefined],
+    ])
   })
 })
 

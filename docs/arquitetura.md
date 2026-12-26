@@ -237,6 +237,11 @@ Serviço de domínio → ExecucaoScheduler → LLMGateway (gateway: orçamento, 
 Não há adaptador Ollama próprio: o modelo local fala o protocolo OpenAI-compatível e usa o mesmo adaptador. As tarefas
 ficam em `packages/core/src/ia/tasks/`, com os prompts versionados em `ia/prompts/`.
 
+A política da D55 mora fora delas, em `packages/core/src/conformidade/` (`d55.ts`), em funções puras: o que é pedido de nota
+ou de julgamento de texto de aluno, a recusa fixa, o que dos turnos anteriores pode ir ao modelo e a conferência da saída. A
+tarefa importa dali, e a política não importa a tarefa nem o gateway (`tools/guardas/camadas.cjs`). Para a guarda da
+discursiva (`tools/guardas/discursiva-fora-da-ia.ts`), `conformidade/` conta como IA.
+
 Roteamento por perfil: `rapido`, `padrao`, `complexo`, `visao`. O perfil é declarado pelo
 caso de uso; o modelo concreto é configuração.
 

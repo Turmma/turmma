@@ -878,11 +878,11 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
       expect(await recusa(novoSinal(c, 'travou', { execucao_id: tutor }))).toEqual({ codigo: '23505', restricao: 'sinal_tutor_um_por_execucao' })
     })
 
-    it('a conversa do professor: uma thread por pessoa, agente e ano; só o agente propõe ferramenta; o contexto de turma é só da mensagem dele', async () => {
+    it('a conversa do professor: várias threads por pessoa, agente e ano; só o agente propõe ferramenta; o contexto de turma é só da mensagem dele', async () => {
       const c = await novoCenario()
       const novaThread = () => id("insert into thread_agente (escola_id, ano_letivo_id, usuario_id, agente) values ($1, $2, $3, 'assistente_de_ensino') returning id", [c.escolaId, c.anoLetivoId, c.professorId])
       const threadId = await novaThread()
-      expect(await recusa(novaThread())).toEqual({ codigo: '23505', restricao: 'thread_agente_uma_por_pessoa' })
+      expect(await novaThread()).not.toBe(threadId)
       const execucaoId = await novaExecucao(c, 'propor_ferramenta')
       const mensagem = (autor: string, conteudo: unknown, comContexto: boolean) =>
         cliente.query('insert into mensagem_agente (escola_id, ano_letivo_id, thread_id, execucao_id, autor, conteudo, turma_id, disciplina_id) values ($1, $2, $3, $4, $5, $6, $7, $8)', [
@@ -1362,6 +1362,8 @@ describe('tabelas do MVP de apresentação: o banco recusa o que o contrato pro�
         { tabela: 'mensagem_tutor', coluna: 'texto' },
         // O texto que o aluno escreveu na discursiva ou na redação (`docs/lgpd.md`, "Resposta de avaliação"): é o trabalho dele.
         { tabela: 'resposta_discursiva', coluna: 'texto' },
+        // O título da conversa do professor com o Assistente (F7, 1.0; `docs/lgpd.md`): texto do pedido dele a partir da 2.0, que pode trazer nome de aluno e a troca de nome alcança.
+        { tabela: 'thread_agente', coluna: 'titulo' },
         // O texto da página do material.
         { tabela: 'trecho', coluna: 'texto' },
       ])

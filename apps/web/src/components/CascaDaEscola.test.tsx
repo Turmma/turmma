@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import type { PapelDeUsuario } from '@educa/shared'
+import type { AcessoDaConta, PapelDeUsuario } from '@educa/shared'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useContext } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Router } from 'wouter'
@@ -33,13 +33,34 @@ const ESCOLA = { id: '0197a1c0-0000-7000-8000-0000000000e1', nome: 'Colégio Vis
 const PESSOA_A = '0197a1c0-0000-7000-8000-0000000000a1'
 const PESSOA_B = '0197a1c0-0000-7000-8000-0000000000b2'
 
-function respostaEu(papel: PapelDeUsuario, usuarioId: string, nome: string) {
-  return { status: 200, corpo: { usuarioId, papel, nome, escola: ESCOLA, inatividadeMin: 30, introducaoVistaEm: '2026-02-01T10:00:00.000Z', acessos: [] } }
+function respostaEu(papel: PapelDeUsuario, usuarioId: string, nome: string, { escola = ESCOLA, acessos = [] }: { escola?: typeof ESCOLA; acessos?: readonly AcessoDaConta[] } = {}) {
+  return { status: 200, corpo: { usuarioId, papel, nome, escola, inatividadeMin: 30, introducaoVistaEm: '2026-02-01T10:00:00.000Z', acessos } }
 }
 
+let larguraDaJanela: Largura = 'larga'
+const ouvintesDaLargura = new Set<() => void>()
+
 function instalarLargura(largura: Largura): void {
-  const casa = (consulta: string): boolean => (consulta === '(min-width: 768px)' ? largura !== 'estreita' : consulta === '(min-width: 1024px)' ? largura === 'larga' : false)
-  vi.stubGlobal('matchMedia', (consulta: string) => ({ matches: casa(consulta), media: consulta, addEventListener: () => undefined, removeEventListener: () => undefined }))
+  larguraDaJanela = largura
+  ouvintesDaLargura.clear()
+  const casa = (consulta: string): boolean =>
+    consulta === '(min-width: 768px)' ? larguraDaJanela !== 'estreita' : consulta === '(min-width: 1024px)' ? larguraDaJanela === 'larga' : false
+  vi.stubGlobal('matchMedia', (consulta: string) => ({
+    get matches() {
+      return casa(consulta)
+    },
+    media: consulta,
+    addEventListener: (_evento: string, ouvinte: () => void) => ouvintesDaLargura.add(ouvinte),
+    removeEventListener: (_evento: string, ouvinte: () => void) => ouvintesDaLargura.delete(ouvinte),
+  }))
+}
+
+/** A janela muda de largura com a casca na página (zoom, tablet girado): as consultas passam a casar a nova e avisam. */
+function mudarLargura(largura: Largura): void {
+  larguraDaJanela = largura
+  act(() => {
+    for (const ouvinte of [...ouvintesDaLargura]) ouvinte()
+  })
 }
 
 beforeEach(() => {
@@ -172,8 +193,10 @@ describe('a âncora do sino (telas da coordenação, 1.0)', () => {
       await abrirCasca(rede, 'coordenador', largura, ROUTES.estrutura)
       const ancoras = document.querySelectorAll('[data-ancora-do-sino]')
       expect(ancoras, largura).toHaveLength(1)
-      expect(ancoras[0]?.parentElement?.tagName.toLowerCase(), largura).toBe(dentroDe)
+      expect(ancoras[0]?.closest('header, main')?.tagName.toLowerCase(), largura).toBe(dentroDe)
       expect(ancoras[0]?.childElementCount, largura).toBe(0)
+      // No conteúdo, o sino fica no canto da direita com ou sem o nome da escola à esquerda, e o nome comprido não o aperta.
+      if (dentroDe === 'main') for (const classe of ['ml-auto', 'shrink-0', '-mb-2']) expect(classesOf(ancoras[0] as Element).has(classe), `${largura} ${classe}`).toBe(true)
       cleanup()
     }
   })
@@ -210,10 +233,45 @@ describe('onde ficam os itens de navegação em cada largura (RF14)', () => {
 
   it('a casca do professor só lê a sessão: as entregas que esperam ele são do sino da área, e não há leitura para o contador de um grupo da lateral (X3, 2.0)', async () => {
     const rede = fakeNetwork()
-    await abrirCasca(rede, 'professor', 'larga', ROUTES.turmas)
+    await abrirCasca(rede, 'professor', 'larga', ROUTES.novaConversa)
     // Deixa passar o que a casca pediria depois do `/v1/eu`, se ainda pedisse algo.
     await new Promise((resolver) => setTimeout(resolver, 20))
     expect(rede.chamadas.map((chamada) => chamada.caminho.split('?')[0])).toEqual(['/v1/eu'])
+  })
+
+  it('a âncora das conversas só existe na lateral aberta do professor: nem no trilho, nem na gaveta fechada, nem em outro papel (chat-e-ferramentas-professor, 6.0)', async () => {
+    const ancoras = () => document.querySelectorAll('[data-ancora-das-conversas]')
+    for (const [papel, faixa, caminho, quantas] of [
+      ['professor', 'larga', ROUTES.novaConversa, 1],
+      ['professor', 'media', ROUTES.novaConversa, 0],
+      ['professor', 'estreita', ROUTES.novaConversa, 0],
+      ['coordenador', 'larga', ROUTES.estrutura, 0],
+      ['aluno', 'larga', ROUTES.inicio, 0],
+    ] as const) {
+      const rede = fakeNetwork()
+      await abrirCasca(rede, papel, faixa, caminho)
+      expect(ancoras().length, `${papel} ${faixa}`).toBe(quantas)
+      // O pé não se repete: há um "Sair" e uma bolinha de iniciais por lateral desenhada (a da página ou a da gaveta).
+      if (faixa !== 'media') expect(document.querySelectorAll('[data-iniciais]'), `${papel} ${faixa}`).toHaveLength(1)
+      // A casca não lê nada além da sessão, em papel nenhum: quem lê a lista é a área do professor, na âncora.
+      await new Promise((resolver) => setTimeout(resolver, 20))
+      expect(rede.chamadas.map((chamada) => chamada.caminho.split('?')[0])).toEqual(['/v1/eu'])
+      cleanup()
+    }
+  })
+
+  it('a âncora das conversas entra com a gaveta aberta e sai com ela fechada, e só o trilho do professor tem "Conversas"', async () => {
+    await abrirCasca(fakeNetwork(), 'professor', 'media', ROUTES.turmas)
+    // No trilho, o item; e na lateral aberta por cima, a lista no lugar dele.
+    expect(screen.getByRole('link', { name: 'Conversas' }).getAttribute('href')).toBe('/professor/conversas')
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir a lateral' }))
+    expect(document.querySelectorAll('dialog [data-ancora-das-conversas]')).toHaveLength(1)
+    act(() => gavetaDaPagina().close())
+    await waitFor(() => expect(document.querySelectorAll('[data-ancora-das-conversas]')).toHaveLength(0))
+    cleanup()
+
+    await abrirCasca(fakeNetwork(), 'coordenador', 'media', ROUTES.estrutura)
+    expect(screen.queryByRole('link', { name: 'Conversas' })).toBeNull()
   })
 
   it('abaixo de 768 px, o aluno tem Início, Tarefas e Eu na barra, a gaveta fica sem navegação nem rodapé, e Início acende na conversa do Tutor', async () => {
@@ -243,6 +301,15 @@ describe('onde ficam os itens de navegação em cada largura (RF14)', () => {
     expect(classesOf(screen.getByRole('main')).has('pb-[calc(var(--barra-baixo,0px)+2rem)]')).toBe(true)
   })
 
+  it('de 768 a 1023 px, fora de Turmas e sem escolha de recolher, é o trilho, e não a lateral aberta', async () => {
+    window.localStorage.clear()
+    instalarLargura('media')
+    fakeNetwork().responder(respostaEu('professor', PESSOA_A, 'Camila Souza'))
+    desenhar(ROUTES.novaConversa)
+    await screen.findAllByRole('link', { name: 'Turmas' })
+    expect(screen.queryByRole('button', { name: 'Recolher a lateral' })).toBeNull()
+  })
+
   it('de 768 a 1023 px o trilho abre a lateral por cima com todos os itens, e não há barra de baixo (A20)', async () => {
     const rede = fakeNetwork()
     await abrirCasca(rede, 'professor', 'media', ROUTES.turmas)
@@ -256,13 +323,303 @@ describe('onde ficam os itens de navegação em cada largura (RF14)', () => {
 
   it('a partir de 1024 px a lateral aberta tem os itens, sem gaveta e sem barra de baixo', async () => {
     const rede = fakeNetwork()
-    await abrirCasca(rede, 'professor', 'larga', ROUTES.turmas)
+    await abrirCasca(rede, 'professor', 'larga', ROUTES.novaConversa)
 
     expect(document.querySelector('dialog')).toBeNull()
     expect(document.documentElement.hasAttribute('data-barra-de-baixo')).toBe(false)
     const secoes = screen.getAllByRole('navigation', { name: 'Seções' })
     expect(secoes).toHaveLength(1)
     expect(within(secoes[0] as HTMLElement).getAllByRole('link').map((link) => link.textContent)).toEqual(['Início', 'Turmas', 'Ferramentas', 'Criados'])
+  })
+})
+
+describe('em Turmas a lateral do professor começa recolhida (chat-e-ferramentas-professor, 16.0)', () => {
+  const UMA_TURMA = `${ROUTES.turmas}/0197a1c0-0000-7000-8000-0000000000d1`
+  const CHAVE = 'educa.lateral-recolhida'
+
+  beforeEach(() => window.localStorage.clear())
+
+  const aberta = () => screen.queryByRole('button', { name: 'Recolher a lateral' }) !== null
+  const ancoras = () => document.querySelectorAll('[data-ancora-das-conversas]').length
+  const ir = (localizacao: ReturnType<typeof memoryLocation>, caminho: string) => act(() => localizacao.navigate(caminho))
+  const clicar = (nome: string) => fireEvent.click(screen.getByRole('button', { name: nome }))
+  const lugar = (nome: string) => screen.getByRole('link', { name: nome })
+
+  /** A casca do professor no computador, já com o `/v1/eu`: o trilho não escreve o nome da pessoa, e a espera é pelo lugar da navegação. */
+  async function abrirDoProfessor(caminho: string) {
+    instalarLargura('larga')
+    const rede = fakeNetwork()
+    rede.responder(respostaEu('professor', PESSOA_A, 'Camila Souza'))
+    const casca = desenhar(caminho)
+    await screen.findByRole('link', { name: 'Turmas' })
+    return casca
+  }
+
+  it('na lista e numa turma, com a escolha guardada aberta ou recolhida: o trilho, sem o lugar da lista de conversas', async () => {
+    for (const guardada of [null, 'sim']) {
+      for (const caminho of [ROUTES.turmas, UMA_TURMA]) {
+        window.localStorage.clear()
+        if (guardada !== null) window.localStorage.setItem(CHAVE, guardada)
+        await abrirDoProfessor(caminho)
+        expect(screen.getByRole('button', { name: 'Abrir a lateral' }), `${String(guardada)} ${caminho}`).toBeTruthy()
+        expect(aberta(), `${String(guardada)} ${caminho}`).toBe(false)
+        expect(ancoras(), `${String(guardada)} ${caminho}`).toBe(0)
+        cleanup()
+      }
+    }
+  })
+
+  it('a coordenação, numa turma dela, continua com a lateral aberta', async () => {
+    await abrirCasca(fakeNetwork(), 'coordenador', 'larga', `${ROUTES.estrutura}/turmas/0197a1c0-0000-7000-8000-0000000000d1`)
+    expect(aberta()).toBe(true)
+  })
+
+  it('aberta ali, abre no computador sem a gaveta e fica aberta da lista para uma turma', async () => {
+    const { localizacao } = await abrirDoProfessor(ROUTES.turmas)
+    clicar('Abrir a lateral')
+    expect(aberta()).toBe(true)
+    expect(ancoras()).toBe(1)
+    expect(document.querySelector('dialog')).toBeNull()
+
+    ir(localizacao, UMA_TURMA)
+    expect(aberta()).toBe(true)
+    expect(ancoras()).toBe(1)
+  })
+
+  it('sair de Turmas e voltar: recolhida outra vez', async () => {
+    const { localizacao } = await abrirDoProfessor(ROUTES.turmas)
+    clicar('Abrir a lateral')
+    ir(localizacao, ROUTES.novaConversa)
+    expect(aberta()).toBe(true)
+    ir(localizacao, ROUTES.turmas)
+    expect(aberta()).toBe(false)
+    expect(ancoras()).toBe(0)
+  })
+
+  it('abrir e recolher ali não mudam a escolha guardada, ausente ou "sim", que volta a valer fora de Turmas', async () => {
+    for (const guardada of [null, 'sim']) {
+      window.localStorage.clear()
+      if (guardada !== null) window.localStorage.setItem(CHAVE, guardada)
+      const { localizacao } = await abrirDoProfessor(ROUTES.turmas)
+
+      clicar('Abrir a lateral')
+      expect(window.localStorage.getItem(CHAVE), `abrir, ${String(guardada)}`).toBe(guardada)
+      clicar('Recolher a lateral')
+      expect(aberta()).toBe(false)
+      expect(window.localStorage.getItem(CHAVE), `recolher, ${String(guardada)}`).toBe(guardada)
+
+      ir(localizacao, ROUTES.novaConversa)
+      expect(aberta(), `fora de Turmas, ${String(guardada)}`).toBe(guardada === null)
+      cleanup()
+    }
+  })
+
+  it('fora de Turmas, recolher e abrir continuam gravando a escolha', async () => {
+    await abrirDoProfessor(ROUTES.novaConversa)
+    clicar('Recolher a lateral')
+    expect(window.localStorage.getItem(CHAVE)).toBe('sim')
+    clicar('Abrir a lateral')
+    expect(window.localStorage.getItem(CHAVE)).toBeNull()
+  })
+
+  it('o foco que estava num lugar da navegação vai ao mesmo lugar do trilho, e ao contrário na saída', async () => {
+    const { localizacao } = await abrirDoProfessor(ROUTES.novaConversa)
+    const naLateral = lugar('Turmas')
+    naLateral.focus()
+    ir(localizacao, ROUTES.turmas)
+    expect(aberta()).toBe(false)
+    expect(lugar('Turmas')).not.toBe(naLateral)
+    expect(document.activeElement).toBe(lugar('Turmas'))
+
+    lugar('Ferramentas').focus()
+    ir(localizacao, ROUTES.ferramentas)
+    expect(aberta()).toBe(true)
+    expect(document.activeElement).toBe(lugar('Ferramentas'))
+  })
+
+  it('o foco num controle que o outro lado não tem vai ao botão que abre ou recolhe', async () => {
+    const { localizacao } = await abrirDoProfessor(ROUTES.novaConversa)
+    screen.getByRole('button', { name: 'Recolher a lateral' }).focus()
+    ir(localizacao, ROUTES.turmas)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Abrir a lateral' }))
+
+    lugar('Conversas').focus()
+    ir(localizacao, ROUTES.conversas)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Recolher a lateral' }))
+  })
+
+  it('o toque em recolher ou abrir leva ao botão contrário, mesmo quando o navegador deixou o foco num lugar da lateral', async () => {
+    await abrirDoProfessor(ROUTES.novaConversa)
+    lugar('Início').focus()
+    clicar('Recolher a lateral')
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Abrir a lateral' }))
+
+    lugar('Início').focus()
+    clicar('Abrir a lateral')
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Recolher a lateral' }))
+  })
+
+  it('numa tela de foco não há navegação para onde levar o foco, e nada quebra', async () => {
+    const { localizacao } = await abrirDoProfessor(ROUTES.novaConversa)
+    lugar('Início').focus()
+    expect(() => ir(localizacao, ROUTES.bemVindoDoProfessor)).not.toThrow()
+    expect(screen.queryByRole('link', { name: 'Turmas' })).toBeNull()
+  })
+
+  it('o foco que estava no conteúdo não é puxado para a navegação', async () => {
+    const { localizacao } = await abrirDoProfessor(ROUTES.novaConversa)
+    const conteudo = screen.getByRole('main')
+    conteudo.tabIndex = -1
+    conteudo.focus()
+    ir(localizacao, ROUTES.turmas)
+    expect(document.activeElement).toBe(conteudo)
+  })
+
+  it('o foco guardado de uma troca não é usado de novo na seguinte', async () => {
+    const { localizacao } = await abrirDoProfessor(ROUTES.novaConversa)
+    lugar('Turmas').focus()
+    ir(localizacao, ROUTES.turmas)
+    const conteudo = screen.getByRole('main')
+    conteudo.tabIndex = -1
+    conteudo.focus()
+    ir(localizacao, ROUTES.novaConversa)
+    expect(document.activeElement).toBe(conteudo)
+  })
+})
+
+describe('em Turmas com o trilho o topo diz a escola ativa (chat-e-ferramentas-professor, 18.0)', () => {
+  const UMA_TURMA = `${ROUTES.turmas}/0197a1c0-0000-7000-8000-0000000000d1`
+  const OUTRA = { id: '0197a1c0-0000-7000-8000-0000000000e2', nome: 'Escola Municipal do Morro', slug: 'do-morro' }
+  const acesso = (usuarioId: string, escola: typeof ESCOLA): AcessoDaConta => ({ usuarioId, papel: 'professor', escolaNome: escola.nome, redeNome: 'Rede sintética' })
+  // A escola ativa é a **segunda** da conta: quem lesse a primeira de `acessos` mostraria a outra.
+  const DUAS_ESCOLAS = [acesso(PESSOA_B, OUTRA), acesso(PESSOA_A, ESCOLA)]
+
+  beforeEach(() => window.localStorage.clear())
+
+  const conteudo = () => screen.getByRole('main')
+  const nomeNoTopo = (): HTMLElement | null => within(conteudo()).queryByText('Escola:')?.parentElement ?? null
+  const fileira = (): Element => {
+    const linha = document.querySelector('[data-ancora-do-sino]')?.parentElement
+    if (linha === null || linha === undefined) throw new Error('a página não tem a fileira do sino')
+    return linha
+  }
+
+  /** O professor na largura pedida, com o `/v1/eu` lido: a espera é pelo lugar da navegação, que só existe com o papel. */
+  async function abrirDoProfessor(largura: Largura, caminho: string, acessos: readonly AcessoDaConta[] = DUAS_ESCOLAS) {
+    instalarLargura(largura)
+    const rede = fakeNetwork()
+    rede.responder(respostaEu('professor', PESSOA_A, 'Camila Souza', { acessos }))
+    const casca = desenhar(caminho)
+    await screen.findAllByRole('link', { name: 'Turmas' })
+    return { ...casca, rede }
+  }
+
+  it('na lista e numa turma, com o trilho no computador, o nome da escola ativa, a segunda de `acessos`, está no `<main>`', async () => {
+    for (const caminho of [ROUTES.turmas, UMA_TURMA]) {
+      await abrirDoProfessor('larga', caminho)
+      expect(nomeNoTopo()?.textContent, caminho).toBe('Escola: Colégio Vista Alegre')
+      expect(conteudo().textContent, caminho).not.toContain(OUTRA.nome)
+      cleanup()
+    }
+  })
+
+  it('com uma escola só, o nome aparece', async () => {
+    await abrirDoProfessor('larga', ROUTES.turmas, [acesso(PESSOA_A, ESCOLA)])
+    expect(nomeNoTopo()?.textContent).toBe('Escola: Colégio Vista Alegre')
+  })
+
+  it('abrir a lateral ali tira o nome do `<main>`, e recolher o traz de volta', async () => {
+    await abrirDoProfessor('larga', ROUTES.turmas)
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir a lateral' }))
+    expect(conteudo().textContent).not.toContain(ESCOLA.nome)
+    fireEvent.click(screen.getByRole('button', { name: 'Recolher a lateral' }))
+    expect(nomeNoTopo()?.textContent).toBe('Escola: Colégio Vista Alegre')
+  })
+
+  it('de 768 a 1023 px o nome aparece no `<main>`', async () => {
+    await abrirDoProfessor('media', ROUTES.turmas)
+    expect(nomeNoTopo()?.textContent).toBe('Escola: Colégio Vista Alegre')
+  })
+
+  it('aberta em Turmas a lateral e a janela reduzida para menos de 1024 px, o trilho volta, e o nome com ele', async () => {
+    await abrirDoProfessor('larga', ROUTES.turmas)
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir a lateral' }))
+    expect(nomeNoTopo()).toBeNull()
+
+    mudarLargura('media')
+    expect(screen.getByRole('button', { name: 'Abrir a lateral' })).toBeTruthy()
+    expect(nomeNoTopo()?.textContent, 'depois de reduzir').toBe('Escola: Colégio Vista Alegre')
+  })
+
+  it('abaixo de 768 px o nome está uma vez só, na barra de topo, e não no `<main>`', async () => {
+    await abrirDoProfessor('estreita', ROUTES.turmas)
+    expect(within(screen.getByRole('banner')).getByText(ESCOLA.nome)).toBeTruthy()
+    expect(conteudo().textContent).not.toContain(ESCOLA.nome)
+  })
+
+  it('fora de Turmas, com a lateral recolhida por escolha, não há nome no `<main>`', async () => {
+    window.localStorage.setItem('educa.lateral-recolhida', 'sim')
+    await abrirDoProfessor('larga', ROUTES.novaConversa)
+    expect(screen.getByRole('button', { name: 'Abrir a lateral' })).toBeTruthy()
+    expect(conteudo().textContent).not.toContain(ESCOLA.nome)
+  })
+
+  it('a coordenação, numa turma dela, com o trilho, não tem nome no `<main>`', async () => {
+    await abrirCasca(fakeNetwork(), 'coordenador', 'media', `${ROUTES.estrutura}/turmas/0197a1c0-0000-7000-8000-0000000000d1`)
+    expect(screen.getByRole('button', { name: 'Abrir a lateral' })).toBeTruthy()
+    expect(conteudo().textContent).not.toContain(ESCOLA.nome)
+  })
+
+  it('o leitor de tela ouve "Escola: " antes do nome, que é texto em uma linha só, e não botão nem link', async () => {
+    await abrirDoProfessor('larga', ROUTES.turmas)
+    expect(classesOf(within(conteudo()).getByText('Escola:')).has('sr-only')).toBe(true)
+    const nome = nomeNoTopo()
+    expect(nome?.textContent).toBe('Escola: Colégio Vista Alegre')
+    expect(nome?.closest('a, button')).toBeNull()
+    expect(nome?.querySelector('a, button')).toBeNull()
+    for (const classe of ['truncate', 'min-w-0', '-mb-1']) expect(classesOf(nome as HTMLElement).has(classe), classe).toBe(true)
+  })
+
+  it('abrir e recolher a lateral não troca o elemento da âncora do sino', async () => {
+    await abrirDoProfessor('larga', ROUTES.turmas)
+    const ancora = document.querySelector('[data-ancora-do-sino]')
+    expect(ancora).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir a lateral' }))
+    expect(document.querySelector('[data-ancora-do-sino]')).toBe(ancora)
+    fireEvent.click(screen.getByRole('button', { name: 'Recolher a lateral' }))
+    expect(document.querySelector('[data-ancora-do-sino]')).toBe(ancora)
+  })
+
+  it('sem sino nem nome, a fileira não ocupa lugar no `<main>`: a caixa é `contents` e a âncora vazia se esconde', async () => {
+    await abrirCasca(fakeNetwork(), 'aluno', 'larga', ROUTES.inicio)
+    // O `jsdom` não aplica CSS: o que se prova são as duas classes e que não há mais nada dentro da caixa além da âncora.
+    expect([...classesOf(fileira())]).toEqual(['contents'])
+    expect(fileira().children).toHaveLength(1)
+    expect(fileira().firstElementChild?.childElementCount).toBe(0)
+    expect(classesOf(fileira().firstElementChild as Element).has('empty:hidden')).toBe(true)
+  })
+
+  // Se os centros do nome e do sino coincidem na tela é medida do navegador: `troca-de-escola.spec.ts`, o nome de 80 letras.
+  it('com o nome, a caixa vira a fileira flexível, com os itens centrados na altura', async () => {
+    await abrirDoProfessor('larga', ROUTES.turmas)
+    for (const classe of ['flex', 'items-center']) expect(classesOf(fileira()).has(classe), classe).toBe(true)
+    expect(classesOf(fileira()).has('contents')).toBe(false)
+  })
+
+  it('outra pessoa, de outra escola, na mesma aba: sem o `/v1/eu` nenhum nome, e com ele o da escola dela', async () => {
+    const { cliente, rede } = await abrirDoProfessor('larga', ROUTES.turmas)
+    expect(nomeNoTopo()?.textContent).toBe('Escola: Colégio Vista Alegre')
+
+    // Como a aplicação troca de sessão (`main.tsx`): as consultas se esvaziam, e a resposta de quem entrou ainda não voltou.
+    const deB = rede.segurar()
+    void cliente.resetQueries()
+    await waitFor(() => expect(cliente.getQueryData(euQueryOptions.queryKey)).toBeUndefined())
+    await waitFor(() => expect(nomeNoTopo()).toBeNull())
+    expect(conteudo().textContent).not.toContain(ESCOLA.nome)
+
+    deB.liberar(respostaEu('professor', PESSOA_B, 'Beatriz Lima', { escola: OUTRA, acessos: [acesso(PESSOA_B, OUTRA)] }))
+    await waitFor(() => expect(nomeNoTopo()?.textContent).toBe('Escola: Escola Municipal do Morro'))
+    expect(document.body.textContent).not.toContain(ESCOLA.nome)
   })
 })
 

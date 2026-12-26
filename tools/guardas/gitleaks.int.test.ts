@@ -5,12 +5,17 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { argumentosGitleaks } from '../ci/etapas-de-guarda.ts'
+import { etapasDoSegredo } from '../ci/etapas-do-segredo.ts'
 import { raizRepositorio } from '../ci/executar.ts'
 import { gitNaPasta, pastaComoRepositorio } from '../ci/pasta-como-repositorio.ts'
 
 // O gitleaks de verdade, na mesma imagem e com os mesmos argumentos da esteira, sobre um
 // repositório temporário com o `.gitleaks.toml` do projeto. Prova que o segredo falso reprova
 // onde quer que seja commitado, inclusive nos arquivos que têm uma linha na allowlist.
+//
+// Nenhum caso daqui varre o repositório de verdade: a varredura cresce com o repositório e passa do prazo de um caso, e na
+// integração o checkout é raso, só com o último commit (esteira 51228544336). Quem a faz é a guarda `segredo`, na esteira
+// (`ci:verificar`) e no portão local.
 
 // O gitleaks descarta o achado genérico cujo segredo contém uma palavra da lista dele, sem diferenciar maiúscula ("vpn", por
 // exemplo). Sem vogal não bastava: consoantes soltas formam palavras assim em cerca de 0,5% das chaves (esteira 40214908506).
@@ -302,8 +307,18 @@ describe('gitleaks com o .gitleaks.toml do projeto', () => {
     expect(codigo, saida).toBe(0)
   })
 
-  it('o histórico do próprio repositório passa', () => {
-    const { codigo, saida } = varrer(raizRepositorio)
-    expect(codigo, saida).toBe(0)
+  it('num andar, que é uma árvore de trabalho do git, a guarda do portão local varre o histórico, e não sai verde com "0 commits scanned"', () => {
+    const caminho = 'apps/api/src/config.ts'
+    const token = tokenFalso()
+    const repositorio = repositorioCom({ [caminho]: `export const token = '${token}'\n` }, { [caminho]: null })
+    const base = mkdtempSync(join(tmpdir(), 'educa-gitleaks-andar-'))
+    diretorios.push(base)
+    const andar = join(base, 'andar')
+    git(repositorio, 'worktree', 'add', '--quiet', '-b', 'andar', andar)
+    const { etapas } = etapasDoSegredo(andar, [])
+    const { codigo, saida } = rodarGitleaks([...(etapas[0]?.argumentos ?? [])])
+    expect(codigo, saida).toBe(1)
+    expect(saida).toContain(`File:        ${caminho}`)
+    expect(saida).not.toContain(token)
   })
 })
