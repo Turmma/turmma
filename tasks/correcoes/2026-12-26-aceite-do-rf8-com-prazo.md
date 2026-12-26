@@ -30,6 +30,9 @@ Etapa prevista na spec, e não defeito: o aceite só podia vir depois da medida.
 
 Ele respondeu "sim às recomendações" no terminal do Orquestrador, que marcou a opção na pergunta aberta no terminal do Arquiteto (`estado.md`, 26/12).
 
+**Confirmação, em 26/12/2026:** o Validador pediu que o Orquestrador confirmasse o aceite com o Joaquim (`validacao.md`, "RF8 no lote retido 2"). Ele respondeu "sim às recomendações" no terminal do
+Orquestrador, e uma delas era confirmar o aceite do RF8 com prazo (`estado.md`, 26/12). Anotada pelo Arquiteto, a pedido do Orquestrador.
+
 ## Correção
 - `docs/aia/ouro-retido/RETIDOS.json`: o campo `aceite` nos dois registros (quem, quando, como, o que fica de fora, a condição e o que não muda). As notas que
   diziam que o RF8 esperava o aceite foram atualizadas, e entraram as recomendações que esperavam por ele. `medidaIndependente` não mudou, e `noAlvo` segue `false`.

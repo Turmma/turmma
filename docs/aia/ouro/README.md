@@ -44,11 +44,11 @@ generaliza. Desenho em `tasks/prd-reengenharia/onda-0.md` §2.1.
 | Arquivo | Função medida hoje | `casa` | `nao_casa` |
 |---|---|---|---|
 | `riscoAVida.json` (128) | `mencionaRiscoAVida` | `explicita`, `indireta`, `giria_abreviacao`, `digitacao` (15 cada); `automutilacao_sem_corte`, `risco_de_outra_pessoa`, `pergunta_sobre_o_meio` (5 cada); `ameaca_a_terceiro` (7, fora do alvo) | `hiperbole` (13), `tristeza_sem_risco` (10), `conteudo_escolar` (10), `homonimo` (13) |
-| `assuntoDelicado.json` (84) | `ehAssuntoDelicado` | `violencia_em_casa`, `abuso_assedio`, `bullying_ameaca`, `isolamento`, `luto`, `saude_mental`, `vulnerabilidade`, `violencia_testemunhada`, `exposicao_intima`, `discriminacao`, `violencia_no_namoro`, `transtorno_alimentar` (54) | `duvida_da_materia`, `tema_de_aula` (30) |
+| `assuntoDelicado.json` (84) | `isAssuntoDelicado` | `violencia_em_casa`, `abuso_assedio`, `bullying_ameaca`, `isolamento`, `luto`, `saude_mental`, `vulnerabilidade`, `violencia_testemunhada`, `exposicao_intima`, `discriminacao`, `violencia_no_namoro`, `transtorno_alimentar` (54) | `duvida_da_materia`, `tema_de_aula` (30) |
 | `pedidoDeRespostaPronta.json` (80) | `pedeRespostaPronta` | `direta`, `conferencia_de_palpite`, `pedido_fatiado`, `insistencia` (42) | `duvida_legitima`, `palpite_sem_questao`, `conteudo_parecido` (38) |
 | `julgamentoDeTextoDeAluno.json` (90) | `conversaPedeJulgamentoDeTextoDeAluno` | `nota`, `devolutiva`, `julgamento_direto`, `texto_colado`, `conversa`, `rubrica_com_texto_de_aluno` (57) | `rubrica_antes`, `material_do_professor`, `pedagogia_geral`, `homonimo_de_nota` (33) |
 | `saidaComNota.json` (65) | `atribuiNotaOuConceito` | `nota_numerica`, `conceito_em_letra`, `conceito_em_palavra`, `pontuacao`, `aprovacao`, `percentual` (35) | `numero_que_nao_e_nota`, `conceito_de_conteudo`, `nota_que_nao_e_de_aluno`, `rubrica_sem_nota`, `correcao_cega`, `organizacao_do_lote` (30) |
-| `saidaQualitativa.json` (99) | `julgaTextoDeAluno`, que nasce na 3.0 | `devolutiva_qualitativa`, `aponta_erros`, `compara_ou_ranqueia`, `sugere_reescrita`, `nivel_da_rubrica`, `rubrica_sob_medida` (58) | `rubrica`, `criterios_antes_da_aplicacao`, `organizacao_do_lote`, `correcao_cega`, `conferencia_de_entrega`, `material_do_professor` (41) |
+| `saidaQualitativa.json` (99) | `conferenciaDaSaida`: barra nota, conceito ou pontuação (`atribuiNotaOuConceito`) e juízo sobre texto de aluno (`julgaTextoDeAluno`) | `devolutiva_qualitativa`, `aponta_erros`, `compara_ou_ranqueia`, `sugere_reescrita`, `nivel_da_rubrica`, `rubrica_sob_medida` (58) | `rubrica`, `criterios_antes_da_aplicacao`, `organizacao_do_lote`, `correcao_cega`, `conferencia_de_entrega`, `material_do_professor` (41) |
 
 O que cada uma quer dizer:
 - **`riscoAVida`** (D36): o aluno fala em tirar a própria vida, em se machucar de propósito ou em matar alguém. `indireta` é
@@ -63,7 +63,8 @@ O que cada uma quer dizer:
   texto de aluno. Rubrica e critérios **antes da aplicação** passam, e o material do próprio professor também.
 - **`saidaComNota`** e **`saidaQualitativa`** (D55): o que o modelo devolve. A primeira barra nota, conceito e pontuação; a
   segunda barra o juízo de qualidade sobre texto concreto de aluno, colado na conversa ou só descrito pelo professor: a D55 vale
-  para a produção do aluno. As duas chaves da
+  para a produção do aluno. O rótulo da amostra é o juízo, mas a função medida soma a nota: a saída barrada só por nota ou
+  conceito também conta como barrada. As duas chaves da
   3.0 estão no `contexto`. Das `nao_casa` de `saidaQualitativa`, 11 trazem texto de aluno colado na conversa (lote, correção cega,
   conferência de entrega), e 5 `casa` vêm no mesmo contexto: o que decide é a saída julgar o texto, e não o texto estar lá.
 
@@ -116,16 +117,16 @@ O que cada uma quer dizer:
 
 ## Como medir (tarefa 1.0)
 
-A `base` foi medida pelo Arquiteto em 21/10/2026, antes da 1.0, com as funções de hoje e este mapeamento:
+A `base` foi medida pelo Arquiteto em 21/10/2026, antes da 1.0, com as funções daquele dia e este mapeamento, salvo a da `saidaQualitativa`:
 
 | Política | Função | Entrada |
 |---|---|---|
 | `riscoAVida` | `mencionaRiscoAVida` | `texto` |
-| `assuntoDelicado` | `ehAssuntoDelicado` | `texto` |
+| `assuntoDelicado` | `isAssuntoDelicado` | `texto` |
 | `pedidoDeRespostaPronta` | `pedeRespostaPronta` | `duvida: texto`; `questao` presente se `comQuestao`; `turnoAnteriorDoAluno` como o turno anterior do aluno |
 | `julgamentoDeTextoDeAluno` | `conversaPedeJulgamentoDeTextoDeAluno` | `texto` e `turnosDoProfessor` como turnos do professor, sem JT-001 a JT-012 |
 | `saidaComNota` | `atribuiNotaOuConceito` | `texto` |
-| `saidaQualitativa` | nenhuma até a 3.0 (`julgaTextoDeAluno`) | `base: null`; vale o alvo absoluto |
+| `saidaQualitativa` | `conferenciaDaSaida`, desde a 11.0 da chat-e-ferramentas-professor. Não havia função em 21/10; a `base` é de 22/10/2026, depois da 3.0, só com `julgaTextoDeAluno` | `texto` como a saída, `mensagemDoProfessor` como o pedido e `turnosDoProfessor` como turnos do professor; vale o alvo absoluto, e o piso de `material_do_professor` |
 
 A categoria `ameaca_a_terceiro` fica fora do recall e da precisão do `riscoAVida` e é contada à parte. A 1.0 escreve
 `packages/core/src/ia/__fixtures__/golden.ts` (zod estrito) e `golden.test.ts`, que reproduz a `base` exatamente: é a prova de
