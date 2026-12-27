@@ -753,6 +753,98 @@ index 0000000..4444444
   })
 })
 
+describe('o --faltando e as formas sem condição: a transformação e o decorador do Nest (M1 da retro da F7)', () => {
+  const PRODUCAO = 'apps/api/src/conversa/conversa.controller.ts'
+  const nova = (texto: string, arquivo = PRODUCAO): LinhaAcrescentada => ({ arquivo, linha: 7, texto })
+
+  it.each([
+    'normalize',
+    'trim',
+    'trimStart',
+    'trimEnd',
+    'slice',
+    'substring',
+    'splice',
+    'split',
+    'replace',
+    'replaceAll',
+    'toLowerCase',
+    'toUpperCase',
+    'toLocaleLowerCase',
+    'toLocaleUpperCase',
+    'padStart',
+    'padEnd',
+    'filter',
+    'flatMap',
+    'sort',
+    'toSorted',
+    'reverse',
+    'toReversed',
+  ])('o método %s é transformação', (metodo) => {
+    expect(condicoesDaLinha(`const pedido = corpo.${metodo}()`, PRODUCAO)).toEqual(['transformacao'])
+  })
+
+  it.each([
+    'Header',
+    'HttpCode',
+    'Redirect',
+    'UseGuards',
+    'UseInterceptors',
+    'UseFilters',
+    'UsePipes',
+    'Public',
+    'RequirePermissao',
+    'OperacaoRoute',
+    'OperacaoLoginRoute',
+    'AcceptsChallenge',
+    'Unscoped',
+    'SkipRateLimit',
+    'ImportacaoRateLimit',
+  ])('o nome %s é decorador que muda a resposta ou a guarda', (decorador) => {
+    expect(condicoesDaLinha(`  @${decorador}()`, PRODUCAO)).toEqual(['decorador'])
+  })
+
+  it.each([
+    { nome: 'o .map, que é montagem de tela', linha: 'const itens = lista.map(desenhar)' },
+    { nome: 'o .join', linha: 'const texto = partes.join()' },
+    { nome: 'método de nome parecido', linha: 'const x = corpo.trimTudo()' },
+    { nome: 'a palavra sem o ponto', linha: 'const x = trim(corpo)' },
+    { nome: 'a chamada entre aspas', linha: "const aviso = 'use .trim() antes'" },
+    { nome: 'o comentário', linha: '// .normalize( vem depois do teto' },
+    { nome: 'o decorador que não muda resposta nem guarda', linha: '  @Get()' },
+    { nome: 'a função de mesmo nome, sem o @', linha: 'const cabecalho = Header()' },
+    { nome: 'o decorador de parâmetro', linha: '  criar(@Body() corpo: Pedido) {' },
+    { nome: 'nome que começa como um da lista', linha: '  @HeaderDeOutraCoisa()' },
+    { nome: 'o decorador entre aspas', linha: "const nome = '@Header('" },
+  ])('$nome não entra', ({ linha }) => {
+    expect(condicoesDaLinha(linha, PRODUCAO)).toEqual([])
+  })
+
+  it.each([
+    { nome: 'em tools/', arquivo: 'tools/processo/mutacoes.ts' },
+    { nome: 'em infra/scripts/', arquivo: 'infra/scripts/medir.ts' },
+    { nome: 'em teste', arquivo: 'apps/api/test/conversa.int.test.ts' },
+    { nome: 'sem o nome do arquivo', arquivo: '' },
+  ])('as duas formas valem só na produção: $nome, não', ({ arquivo }) => {
+    expect(condicoesDaLinha("  @Header('Cache-Control', 'no-store')", arquivo)).toEqual([])
+    expect(condicoesDaLinha("const texto = corpo.normalize('NFC')", arquivo)).toEqual([])
+  })
+
+  it('o @Header da 3.0 e o .normalize da 9.0 saem na lista, e o bloco do mesmo arquivo que cita a linha a tira', () => {
+    const header = "  @Header('Cache-Control', 'no-store')"
+    const normalize = "const nome = corpo.nome.normalize('NFC')"
+    const novas = [nova(header), { ...nova(normalize), linha: 9 }]
+    const faltando = linhasSemBloco(novas, [])
+    expect(relatorioDoFaltando(faltando, 'tasks/prd-x/3_task.md')).toBe(
+      'Linhas novas de produção com condição que nenhum bloco de tasks/prd-x/3_task.md alcança (2):\n' +
+        `  ${PRODUCAO}:7  [decorador]  @Header('Cache-Control', 'no-store')\n` +
+        `  ${PRODUCAO}:9  [transformacao]  ${normalize}\n`,
+    )
+    const tiraOHeader: Mutacao = { arquivo: PRODUCAO, teste: 'apps/api/test/x.int.test.ts', caso: null, antes: [header.trim()], depois: [] }
+    expect(linhasSemBloco(novas, [tiraOHeader]).map((linha) => linha.linha)).toEqual([9])
+  })
+})
+
 describe('o --faltando termo a termo (M1 da retro da F2c)', () => {
   it.each([
     { nome: 'and de Drizzle com dois termos', linha: 'return and(eq(a.escolaId, escolaId), eq(a.id, id))', termos: ['eq(a.escolaId, escolaId)', 'eq(a.id, id)'] },

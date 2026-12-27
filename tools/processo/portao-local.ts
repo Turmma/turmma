@@ -110,6 +110,25 @@ if (argumentos[0] === 'revisores') {
   process.exit(bloqueios.length > 0 ? 1 : 0)
 }
 
+// M4 da retro da F7: o `--help` rodava o portão inteiro. Bandeira ou comando que não existe, caminho que não está no disco (o de teste, relativo à raiz) e
+// documento ou teste sem `--tarefa` param aqui, antes da fila de carga e de qualquer suíte. O resto do que está no disco passa sem ser conferido (pasta,
+// arquivo que não é teste, segundo documento), e `--e2e` e `--infra` passam junto de `--tarefa`, sem efeito.
+const daTarefa = argumentos.includes('--tarefa')
+const BANDEIRAS_DO_PORTAO = ['--tarefa', '--e2e', '--infra']
+const desconhecidos = argumentos.filter(
+  (argumento) => !BANDEIRAS_DO_PORTAO.includes(argumento) && !(daTarefa && existsSync(argumento.endsWith('.md') ? resolve(raiz, argumento) : join(raiz, argumento))),
+)
+if (desconhecidos.length > 0) {
+  process.stderr.write(
+    `argumento desconhecido: ${desconhecidos.join(', ')}\n` +
+      'uso: node tools/processo/portao-local.ts --tarefa [documento.md] [testes...]\n' +
+      '     node tools/processo/portao-local.ts [--e2e] [--infra]\n' +
+      '     node tools/processo/portao-local.ts conferir <tasks/.../documento.md> | --completo\n' +
+      '     node tools/processo/portao-local.ts revisores <tasks/.../documento.md>\n',
+  )
+  process.exit(2)
+}
+
 // Daqui em diante o portão roda suíte, e a máquina é uma só: sem o lugar na fila ele espera a vez, em vez de depender de
 // quem digita `flock` (`tools/ci/fila-de-carga.ts`). `conferir` e `revisores`, acima, só leem e não entram na fila.
 await garantirFilaDeCarga()
@@ -119,7 +138,6 @@ const inicio = new Date().toISOString()
 // editado no meio da corrida entrar como se tivesse sido testado, e o commit passaria por código que nenhuma suíte
 // viu (correção `2026-09-22-hook-do-commit-ignora-o-instantaneo-de-conteudo`).
 const noInicio = alteracoesDeCodigo(raiz, arquivosAlterados(raiz))
-const daTarefa = argumentos.includes('--tarefa')
 // No portão da tarefa, os alvos são os testes alterados na árvore, mais os que vierem na linha de comando (o teste de
 // outro módulo que a tarefa pode ter quebrado, quando quem implementa ou quem revisa sabe qual é).
 const extras = argumentos.filter((argumento) => !argumento.startsWith('--') && !argumento.endsWith('.md') && existsSync(join(raiz, argumento)))

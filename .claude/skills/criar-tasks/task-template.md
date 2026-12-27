@@ -117,8 +117,8 @@ rodada nova; o caso que originou cada pergunta está em `docs/processo-licoes.md
    não prova a cláusula (use `?.`; a 8.0 da F4b). Número (piso, teto, taxa) se prova nos dois lados da fronteira, e o bloco
    troca o número, não tira o critério (3.0). Também ficam de fora do `--faltando`: o atributo de JSX com comparação
    (`disabled={motivo !== undefined}`, 8.0 e 11.0), o `.for('update')` e o `update` sem condição (7.0).
-   E as formas sem condição: o decorador (`@Header`), a transformação (`.normalize(`, `.trim(`, `.filter(`, `.slice(`), a flag
-   e o lookahead de uma expressão, a comparação que outra mais frouxa também satisfaz, cada ramo de uma união, cada item de um
+   E as formas sem condição que ele não vê: o decorador e a transformação fora da produção (na produção ele lista o `@Header` e
+   o `.normalize(`, não o `.map` nem o `.join`), a flag e o lookahead de uma expressão, a comparação que outra mais frouxa também satisfaz, cada ramo de uma união, cada item de um
    conjunto e o SQL do runbook. Lista de produção se importa no teste, nunca se copia. O motivo no lugar do bloco só vale
    depois de você aplicar a mutação à mão e rodar o teste. Na F7 foram oito das onze reprovações do `test-engineer`.
    Valor novo numa união (um estado, um papel, um tipo de entrega) muda o sentido das cláusulas antigas que decidem por

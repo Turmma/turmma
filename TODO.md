@@ -3145,7 +3145,7 @@ repetem aqui.
 `tasks/prd-chat-e-ferramentas-professor/retro.md`. Aceitas pelo Joaquim em 27/12/2026 ("aprovo"). Os avisos A1 a A7 entraram em
 26/12 (`0101cf3d`), e a M3 (o índice de decisões do `CLAUDE.md`), no commit da retro.
 
-- [ ] (F7, retro, M1 e M4) **Uma correção no processo, antes da construção da X9.** (a) `tools/processo/mutacoes.ts`: o `--faltando` lista também,
+- [x] *(feito em 27/12/2026, correção `2026-12-27-faltando-e-uso-do-portao`)* (F7, retro, M1 e M4) **Uma correção no processo, antes da construção da X9.** (a) `tools/processo/mutacoes.ts`: o `--faltando` lista também,
       na produção, a linha nova com transformação de texto ou de lista (`.normalize(`, `.trim(`, `.slice(`, `.filter(`, `.replace(` e parecidas) e com
       decorador do Nest que muda a resposta ou a guarda (`@Header`, `@UseGuards`, `@HttpCode`). Só informa, como hoje. Casos: o
       `@Header('Cache-Control', 'no-store')` da 3.0 e o `.normalize('NFC')` da 9.0. (b) `tools/processo/portao-local.ts`: argumento desconhecido
@@ -3162,6 +3162,19 @@ repetem aqui.
       palavra do meio, dois acentos na ordem trocada); ao custo do nome muito comprido, que passa do prazo de 2 s; e ao texto que a troca alonga além do
       teto da leitura ("A troca de nome alonga textos em `jsonb`", na seção de LGPD). Até lá, **nenhuma correção nova nessa função**; a da frase
       `TEXTO_DO_NOME_TROCADO`, decidida em 25/12, não a toca e segue por conta própria (dono: Arquiteto, o desenho; Implementador, a correção)
+
+## Da correção faltando-e-uso-do-portao (27/12/2026)
+
+Recomendações dos revisores da correção `tasks/correcoes/2026-12-27-faltando-e-uso-do-portao.md` (2ª rodada), todas no caso
+"a recusa vem antes da fila de carga" de `tools/processo/portao-local.test.ts`.
+
+- [ ] (`privacy-guardian`, `test-engineer` e `revisor-geral`) **Em máquina sem `flock`, a limpeza do caso mata o grupo do próprio Vitest:**
+      `dono.pid` é `undefined`, e `process.kill(-(dono.pid ?? 0), 'SIGKILL')` vira `kill(0)`. Só matar quando houver `pid`, tratar o evento
+      `error` do `spawn` e falhar com mensagem clara. (dono: Implementador, em `/corrigir`)
+- [ ] (`test-engineer`) **Folga na máquina carregada:** o `vi.waitFor` usa o prazo padrão de 1 s, e o processo filho tem 15 s, contra os
+      60 s dos outros casos. Subir o primeiro para uns 10 s. (dono: Implementador, em `/corrigir`)
+- [ ] (`test-engineer`) **O caso confere só a saída 2:** exigir também `argumento desconhecido: --help` na saída de erro e a saída padrão
+      vazia. (dono: Implementador, em `/corrigir`)
 
 ## Da retrospectiva da F11 (agentes, 18/12/2026)
 

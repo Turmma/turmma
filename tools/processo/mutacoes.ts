@@ -1004,6 +1004,18 @@ function arrowComComparacao(codigo: string): boolean {
   return [...codigo.matchAll(/=>/g)].some((arrow) => COMPARACAO_ENTRE_ESPACOS.test(corpoDaArrow(codigo.slice(arrow.index + 2))))
 }
 
+// M1 da retro da F7: a cláusula que não é condição e escapava da lista (o `@Header` da 3.0 e o `.normalize` da 9.0). O `.map`, o `.join`, o `.reduce` e o
+// `.concat` ficam de fora: são, quase sempre, montagem de tela. Só na produção.
+const TRANSFORMACOES_DE_TEXTO = ['normalize', 'trim', 'trimStart', 'trimEnd', 'slice', 'substring', 'splice', 'split', 'replace', 'replaceAll', 'toLowerCase', 'toUpperCase', 'toLocaleLowerCase', 'toLocaleUpperCase', 'padStart', 'padEnd']
+const TRANSFORMACOES_DE_LISTA = ['filter', 'flatMap', 'sort', 'toSorted', 'reverse', 'toReversed']
+const TRANSFORMACAO = new RegExp(`\\.(?:${[...TRANSFORMACOES_DE_TEXTO, ...TRANSFORMACOES_DE_LISTA].join('|')})\\(`)
+
+// Os do Nest que mudam a resposta, os da guarda e os da casa que a ligam ou desligam (permissão, rota pública, limite de uso, desafio) ou tiram da consulta
+// o escopo de escola (`@Unscoped`, regra 10, item 9).
+const DECORADORES_DA_RESPOSTA = ['Header', 'HttpCode', 'Redirect', 'UseInterceptors', 'UseFilters', 'UsePipes']
+const DECORADORES_DA_GUARDA = ['UseGuards', 'Public', 'RequirePermissao', 'OperacaoRoute', 'OperacaoLoginRoute', 'AcceptsChallenge', 'Unscoped', '\\w*RateLimit']
+const DECORADOR = new RegExp(`@(?:${[...DECORADORES_DA_RESPOSTA, ...DECORADORES_DA_GUARDA].join('|')})\\(`)
+
 /** Os operadores de condição, com o jeito de achar cada um: no texto sem aspas nem comentário do fim, ou no texto inteiro (a expressão regular). */
 const OPERADORES_DE_CONDICAO: readonly OperadorDeCondicao[] = [
   { nome: 'if', acha: (codigo) => /\bif\s*\(/.test(codigo) },
@@ -1021,6 +1033,8 @@ const OPERADORES_DE_CONDICAO: readonly OperadorDeCondicao[] = [
   // O mesmo na arrow sem chaves: o `findLast((c) => c.questao === n)` da 9.0 da F6d não tem `return` (M1 da retro da F6d, a).
   { nome: 'arrow-cmp', acha: arrowComComparacao },
   { nome: 'limite', acha: (codigo) => LIMITE_DO_ZOD.test(codigo), doArquivo: (arquivo) => arquivo.startsWith('packages/shared/src/') },
+  { nome: 'transformacao', acha: (codigo) => TRANSFORMACAO.test(codigo), doArquivo: ehArquivoDeProducao },
+  { nome: 'decorador', acha: (codigo) => DECORADOR.test(codigo), doArquivo: ehArquivoDeProducao },
 ]
 
 /** O que a migration `.sql` tem de condição: o `CHECK (`, o `TRIGGER` e o `WHEN (` (M2 da retro da F6b, e) e o `REFERENCES` da FK (M1 da retro da F6d, b), em qualquer caixa. */
@@ -1051,8 +1065,9 @@ function valeNoArquivo(operador: OperadorDeCondicao, arquivo: string): boolean {
 
 /**
  * Os operadores de condição que a linha tem: `if`, `&&`, `||`, `??`, ternário de valor, `case`, `.where(`, `.for(`, expressão regular e a
- * comparação no `return` ou no corpo da arrow sem chaves. Com o arquivo da linha, também o limite do zod (em `packages/shared/src`) e, na migration
- * `.sql`, só o `CHECK`, o `TRIGGER`, o `WHEN` e o `REFERENCES`. Sem o arquivo, só os de TypeScript que valem em qualquer lugar.
+ * comparação no `return` ou no corpo da arrow sem chaves. Com o arquivo da linha, também o limite do zod (em `packages/shared/src`), na produção a
+ * transformação de texto ou de lista e o decorador que muda a resposta ou a guarda e, na migration `.sql`, só o `CHECK`, o `TRIGGER`, o `WHEN` e o
+ * `REFERENCES`. Sem o arquivo, só os de TypeScript que valem em qualquer lugar.
  */
 export function condicoesDaLinha(texto: string, arquivo = ''): string[] {
   const aparada = texto.trim()
