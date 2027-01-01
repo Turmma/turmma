@@ -18,9 +18,10 @@
 - **01/01 08:25:** `datas-fixas-na-virada-do-ano` feita (`d48e8b36`, conferida; levou também o `Licencas.test.tsx`, que quebraria em 2028). Esteira `53112867433` verde. Pouso das três (`ws`, M2, datas) pedido ao Joaquim.
 - **01/01 13:24:** com o "pode pousar e corrige o vite agora" do Joaquim: pouso da `trava-por-ambiente` (com `ws` e datas) na `develop` (`d48e8b36`, push; esteira `53144683076` correndo), merge da `develop` na spec. Andar `correcao vite-critico` (branch `correcao/2027-01-01-vite-critico`, de `d48e8b36`), par reiniciado com o `PEDIDO` (o crítico do `vite` e as altas de dev do `ws`). As tarefas 1.0, 6.0 e 10.0 partem depois dela pousada.
 - **01/01 13:55:** `vite-critico` feita (`e331ef6e`, conferida: `vite` 8.3.8 e as cópias de dev críticas e altas; audit com dev sem alto nem crítico, 19 moderados; a imagem web usa `vite preview`, não o servidor de desenvolvimento). Novo no `TODO.md`, dono Joaquim: `mockups/` tem lock próprio com `vite` 8.3.0 (só expõe com `--host`). Esteira `53148090758` verde, e a da `develop` (`53144683076`) também. Pouso pedido ao Joaquim.
-- **Espero:** a esteira da `develop` e a da `vite-critico` e a palavra do Joaquim para o pouso.
-- **Devo ainda:** a `vite-critico` pousada e trazida para a spec antes da primeira tarefa da X9. P1: desenho da troca de nome antes da primeira escola do piloto, sem correção em `troca-de-nome.ts` até lá. Medir o consumo por hora do plano com três linhas (D90, `TODO.md`). Depois do pouso da X9: o `/corrigir` do `TEXTO_DO_NOME_TROCADO` (antes do piloto) e a avulsa `tutor-sem-resposta-sempre-conta` (D91), quando houver ambiente livre.
-- **Base:** `spec/specs-em-paralelo` em `acf710b5`
+- **01/01 15:04:** com o "pode pousar" do Joaquim, `vite-critico` pousada (`1b9af8a1`, push, levando também o `3590c313` da D55; esteira da `develop` `53155951873` por conferir) e trazida para a spec (`de5c9fe2`). Linhas 1, 2 e 3 abertas (ambientes 1, 2 e 3); partida 1.0 (L1), 6.0 (L2) e 10.0 (L3), as três de porte grande; pares reiniciados nos checkouts das linhas, cabeçalhos conferidos, pedidos enviados e em trabalho.
+- **Espero:** o `RELATÓRIO` do `Implementador` (1.0, 1ª tentativa), do `Implementador 2` (6.0, 1ª) e do `Implementador 3` (10.0, 1ª).
+- **Devo ainda:** conferir a esteira da `develop` `53155951873`. P1: desenho da troca de nome antes da primeira escola do piloto, sem correção em `troca-de-nome.ts` até lá. Medir o consumo por hora do plano com três linhas (D90, `TODO.md`). Depois do pouso da X9: o `/corrigir` do `TEXTO_DO_NOME_TROCADO` (antes do piloto) e a avulsa `tutor-sem-resposta-sempre-conta` (D91). No encontro: ligar ao `Orquestrador 2` os pares dele com `maestri connect` (a prova dos dois Maestro).
+- **Base:** `spec/specs-em-paralelo` em `de5c9fe2`
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -28,7 +29,6 @@
 
 ## Esperando o Joaquim
 
-- **01/01 — correção vite-critico, o pouso** — esteira verde; pergunta no terminal do Orquestrador
 
 ## O que falhou
 
