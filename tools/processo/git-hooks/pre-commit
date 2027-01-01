@@ -1,0 +1,6 @@
+#!/bin/sh
+# O teto da base fixa de contexto (X9, RF12; techspec.md §5.3), no commit e no merge, com ou sem papel: o commit só de documento
+# não passa pelo portão. Só chama o node quando o índice muda o CLAUDE.md ou uma regra. Se o node não existe ou o base-fixa.ts
+# não carrega, o `exec` falha e o commit é recusado.
+git diff --cached --quiet -- CLAUDE.md .claude/rules && exit 0
+exec node "$(git rev-parse --show-toplevel)/tools/processo/base-fixa.ts"

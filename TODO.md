@@ -6824,3 +6824,10 @@ Rodadas 1 e 2 (`tasks/prd-chat-e-ferramentas-professor/validacao.md`, seção 6 
 - [ ] (Validador, 1ª e 2ª, 26/12/2026) **`apps/api/test/volta-da-f7.int.test.ts`: o bloco do runbook vale para o banco inteiro** e junta as conversas de todas as escolas do ambiente de
       teste, inclusive as da vitrine; quem fotografa depois dele acha a conversa sumida. (dono: Implementador, quem mexer no arquivo ou na vitrine)
 
+## Da specs-em-paralelo, tarefa 6.0
+
+- [ ] (conformidade-reviewer, 1ª) Duas specs que inserem, cada uma, um "Revista em" sob a mesma decisão juntam sem conflito, mesmo que se contradigam: mostrar esses trechos a quem revisa o merge. A 7.0 imprime só o mapa de `docs/lgpd.md` (dono: Arquiteto)
+- [ ] (infra-guardian e privacy-guardian, 2ª) `juntarPeloGit`: comparar o número de conflitos lidos com `saida.status` (satura em 127) e falhar também com `status` nulo. Com fim de linha misto (CRLF e LF), o driver sai 0 e deixa um conflito como texto; pôr o caso misto no teste de CRLF. Hoje nenhum dos cinco documentos tem CR (dono: Implementador, quem mexer no driver)
+- [ ] (revisor-geral, 2ª) Declarar nos "Limites" do `juncao-de-documento.ts`: a chave repetida em dois conflitos diferentes não ganha aviso de repetição (dono: Implementador, quem mexer no driver)
+- [ ] (conformidade-reviewer, 2ª) `julgarBaseFixa`: declarar no comentário que o teste confere só o número do item; a mensagem de recusa avisar que os itens das regras 10, 20 e 70 não se cortam (o texto é o da parte D do `cenarios.md`) (dono: Arquiteto)
+- [ ] (test-engineer, 2ª) `mutacoes.ts` não percebe a mutação que quebra por erro de execução num processo filho. Saída: recusar, antes da corrida, o mutante `.ts` com erro de sintaxe ou nome inexistente (TS1xxx e TS2304); na sonda da 6.0, isso pegou os dois blocos errados e nenhum outro (dono: Implementador, trabalho próprio)

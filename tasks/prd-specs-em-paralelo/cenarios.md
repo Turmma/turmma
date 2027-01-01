@@ -155,6 +155,7 @@ térreo e dos andares de spec, recusa enquanto a vez do Validador for de outra s
 | RF11.7 | o driver que falha deixa conflito, e não arquivo de um lado só dado por resolvido | `processo` | sair com 0 no erro |
 | RF11.8 | o `.gitattributes` do repositório dá o driver aos cinco documentos, e o `prepare` o configura; clone sem ele: a inserção no mesmo ponto é conflito comum, e a distante fica com a recusa do `trazer`; a junção pede o `privacy-guardian` (`guardioesDe`) | unidade e `processo` | trocar por `merge=union`; tirar `git-hooks/` da tabela de guardiões |
 | RF11.9 | merge resolvido pelos drivers passa no `ci:conferir-entregas` e no `linhas.ts conferir` | `processo` | — (premissa) |
+| RF11.10 | no fim de uma tabela, os dois inserem e o de quem chega leva parágrafo ou seção: juntar tiraria a linha daqui da tabela, e fica conflito, com cada lado inteiro, seja o mesmo dado ou outro. Texto só do lado daqui: entram os dois. Duas seções novas, cada uma com a sua tabela: entram as duas | `processo` | juntar sempre; exigir que nenhum lado tenha texto |
 | RF10.17 | merge que trouxe código da `develop`, em `spec/` e em `correcao/`: o `linhas.ts conferir` cobra só o que o merge resolveu; resolução à mão em código, sem marca, segue recusada | `processo` | comparar com o primeiro pai na avulsa; pular todo merge |
 | RF12.1 | commit só de documento, sem papel, que passa de 40.000 B: recusado, com os bytes; no limite exato: passa | `processo` | voltar a condição do papel |
 | RF12.2 | índice acima e disco abaixo: recusado | `processo` | ler o disco |
