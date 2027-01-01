@@ -6,16 +6,15 @@ Não é contexto de fundo. Cada item abaixo já é uma regra implementável.
 > entrou o **Decreto 12.880/2026**, que regulamenta o ECA Digital e trata explicitamente de
 > IA conversacional com criança e adolescente (seção 2.3); entraram os dois documentos do
 > MEC, que não são lei mas são o **roteiro de compra** da escola (`docs/conformidade-mec.md`);
-> a proibição do CNE sobre discursiva e redação deixou de ser "a confirmar" e passou a
-> alcançar **pré-correção e sugestão de nota** (seção 1); e apareceu um requisito novo que
-> muda prioridade de roadmap: o **art. 24 do ECA Digital** (seção 2.2), sobre conta de menor
+> e apareceu um requisito novo que muda prioridade de roadmap: o **art. 24 do ECA Digital** (seção 2.2), sobre conta de menor
 > de 16 anos vinculada à do responsável.
 >
-> **Lido na íntegra:** Lei 15.211/2025, Decreto 12.880/2026, Referencial do MEC (238 p.),
+> **Revisto em 01/01/2027**, com o texto oficial do CNE: a **Resolução CNE/CP nº 1, de 11/11/2026**. A seção 1 foi reescrita
+> por ele, e a cobertura de imprensa deixou de ser fonte.
+>
+> **Lido na íntegra:** Resolução CNE/CP nº 1/2026 (com os Anexos I e II), Lei 15.211/2025, Decreto 12.880/2026, Referencial do MEC (238 p.),
 > *Inteligência Artificial na Educação Básica* (SEB/MEC, 48 p.).
-> **Lido só por cobertura de imprensa:** o ato do CNE de 01/09/2026 — o texto oficial não
-> foi publicado. O que vem dele está marcado como tal.
-> **Não lido:** Guia de Classificação Indicativa do MJ (out/2025), capítulo Interatividade;
+> **Não lido:** Parecer CNE/CP nº 15/2026, que fundamenta a resolução; Guia de Classificação Indicativa do MJ (out/2025), capítulo Interatividade;
 > Resolução CNE/CEB 2/2025.
 
 ---
@@ -24,7 +23,7 @@ Não é contexto de fundo. Cada item abaixo já é uma regra implementável.
 
 | Fonte | Natureza | Desde quando | Quem fiscaliza | Onde vira requisito |
 |---|---|---|---|---|
-| **Diretrizes do CNE sobre IA na educação** | ato normativo do CNE, aprovado em 01/09/2026, **aguardando homologação do MEC**; 12 meses de adequação a partir da publicação | proibições tratadas como valendo já | MEC e os conselhos de educação; na prática, a própria escola | seção 1 |
+| **Diretrizes do CNE sobre IA na educação** | **Resolução CNE/CP nº 1, de 11/11/2026**; 12 meses de adequação a partir da publicação (art. 46) | em vigor desde a publicação, em novembro de 2026; as vedações do art. 41 já valem |  MEC e os conselhos de educação; na prática, a própria escola | seção 1 |
 | **Lei 15.211/2025 — ECA Digital** | lei | **17/03/2026** (art. 41-A, redação da Lei 15.352/2026) | ANPD | seção 2 |
 | **Decreto 12.880/2026** | decreto que regulamenta o ECA Digital | 18/03/2026, data da publicação | ANPD | seção 2.3 |
 | **LGPD (Lei 13.709/2018)** | lei | 2020 | ANPD | `docs/lgpd.md` |
@@ -51,45 +50,46 @@ o mesmo desenho, mas a segunda é a que tem sanção contra nós.
 
 ## 1. Diretrizes do CNE sobre IA na educação
 
-**Status em 19/09/2026.** Aprovadas pelo CNE em 01/09/2026, seguem para homologação do MEC;
-o prazo de adequação de 12 meses conta da publicação. Abrangem **todos os níveis, etapas e
-modalidades**, e partem de uma frase que é o resumo do nosso produto: *"a Inteligência
-Artificial deve ampliar as capacidades humanas e educacionais, sem substituir a
-responsabilidade, a mediação pedagógica e o julgamento das pessoas."* Tratamos as proibições
-como valendo desde já, porque construir contra elas e corrigir depois custa mais.
+**Status em 01/01/2027.** Em vigor. A **Resolução CNE/CP nº 1, de 11/11/2026** institui as diretrizes, com base no Parecer
+CNE/CP nº 15/2026, homologado pelo Ministro. As escolas têm 12 meses da publicação para adequar políticas, práticas e
+contratos, até novembro de 2027 (art. 46); as vedações do art. 41 valem desde já. Abrange todos os níveis, etapas e
+modalidades. Texto: <https://abmes.org.br/arquivos/legislacoes/legislacoes-2026-11-12-369a065e.pdf> (cópia da ABMES; a
+página oficial é <https://www.gov.br/mec/pt-br/cne/resolucoes-cp-2026>).
 
 ### 1.1 A classificação de risco
 
 | Classificação | O que significa para o produto |
 |---|---|
 | **Baixo risco** | Organizar material, revisão textual, e qualquer uso **sem efeito sobre a avaliação**. Cabem aqui o Assistente de ensino abrindo o dia ("seu dia e sua semana") e ajudando o professor a preparar aula, o calendário e a busca no material |
-| **Cuidados adicionais** | Sistema que **acompanha** o estudante, faz recomendação acadêmica ou **interage continuamente** com ele. É o Tutor, com o aluno e avisando o professor do que viu, com a memória da trajetória do aluno no sistema (D66): permitido, com supervisão, revisão humana, monitoramento periódico e vedação de uso do dado para treinar modelo de terceiro |
-| **Alto risco** | O que **interfere em avaliação, decisão acadêmica ou dado sensível**. É a correção de objetiva, o diagnóstico por habilidade e a adaptação por necessidade específica. Exige avaliação de impacto, explicação acessível, caminho de contestação e **validação humana efetiva, prévia, qualificada e documentada** |
-| **Excessivo ou incompatível** | Pontuação social, **reconhecimento de emoções** de aluno ou de professor, vigilância biométrica contínua, **perfilização psicológica ou comportamental para fins classificatórios**, e uso de dado educacional para **publicidade direcionada ou exploração comercial**. Nada disso existe no produto, e nada disso pode ser proposto (nível 4 em `docs/agentes.md`) |
-| **Vedado por etapa** | Acesso direto, autônomo ou não supervisionado a IA generativa ou conversacional na **educação infantil e nos anos iniciais, até o 5º ano**. Nosso recorte é 6º ao 9º e Ensino Médio (D43); descer de faixa reabre este item |
+| **Risco moderado** (art. 39) | Sistema que **acompanha** o estudante, faz recomendação acadêmica ou **interage continuamente** com ele. É o Tutor, com o aluno e avisando o professor do que viu, com a memória da trajetória do aluno no sistema (D66): permitido, com supervisão, revisão humana, monitoramento periódico e vedação de uso do dado para treinar modelo de terceiro |
+| **Alto risco** (art. 40) | O que **interfere em avaliação, decisão acadêmica ou dado sensível**. É a correção de objetiva, o diagnóstico por habilidade e a adaptação por necessidade específica. Exige avaliação de impacto, explicação acessível, caminho de contestação e **validação humana efetiva, prévia, qualificada e documentada**. O Anexo II acrescenta "individual" e veda a validação em bloco. Na dúvida sobre o nível, vale o mais grave |
+| **Excessivo ou incompatível** (art. 41) | Pontuação social, **reconhecimento de emoções** de aluno ou de professor, vigilância biométrica contínua, **perfilização psicológica ou comportamental para fins classificatórios**, e uso de dado educacional para **publicidade direcionada ou exploração comercial**. Nada disso existe no produto, e nada disso pode ser proposto (nível 4 em `docs/agentes.md`) |
+| **Vedado por etapa** (arts. 21 a 23) | Na educação infantil, nenhum uso pela criança. Nos anos iniciais, nenhuma interação com IA generativa ou conversacional, nem supervisionada. **Nos anos finais, IA generativa só em atividade com mediação de profissional, vedado o uso direto, autônomo, individual ou não supervisionado**: alcança o nosso recorte (D43) e põe em dúvida o Tutor fora da sala do 6º ao 9º ano (D19; `docs/decisoes-em-aberto.md`). O art. 23 não trata do Ensino Médio |
 
-### 1.2 As duas proibições que mudam o produto
+### 1.2 Os dois pontos que mudam o produto
 
-**Discursiva e redação: a IA não corrige, não avalia, não dá nota, não atribui conceito nem
-mérito — e não faz pré-correção nem sugere nota ao professor.** Antes desta revisão tratávamos
-isso como "a confirmar"; a cobertura de 01/09/2026 é explícita sobre a pré-correção e sobre a
-sugestão de nota apresentada ao professor. Isso derruba a "devolutiva rascunho de discursiva"
-como estava desenhada (D55, revisão da D46). O que continua permitido em discursiva e redação:
+**Discursiva e redação: a norma admite pré-correção como apoio; o nosso produto não a faz.** O art. 40, § 1º, X, e § 4º,
+trata a pré-correção como alto risco e a admite só como preparação da correção do professor, com leitura integral da
+produção do aluno, direito à revisão humana, e sem homologação tácita, validação em bloco nem mera ratificação do resultado
+sugerido. É vedada a nota, o conceito ou o mérito dado só pela IA, ou sem essa correção humana (art. 41, IX).
 
-- gerar a **rubrica e os critérios** antes da aplicação, que são sobre a atividade, não sobre
-  o texto de um aluno;
+**A D55 é mais restrita que a norma, por escolha** (revista em 01/01/2027): a IA não corrige, não avalia, não dá nota nem
+conceito, não faz pré-correção e não sugere nota. O que fazemos em discursiva e redação:
+
+- gerar a **rubrica e os critérios** antes da aplicação, que são sobre a atividade, não sobre o texto de um aluno;
 - organizar o lote, conferir entrega, anonimizar para correção cega;
-- **e nada mais, até parecer jurídico sobre o texto oficial** (`TODO.md`).
+- **e nada mais, até o piloto**.
 
-Concorrente que hoje anuncia "corrige dissertativa com IA" (Geekie, Teachy) está do lado
-errado dessa linha. Isso é argumento de venda, não só limitação nossa (`docs/negocio.md`).
+O concorrente que oferece pré-correção não está irregular por isso: depende de como o professor corrige. Não usar como
+argumento de venda que "a norma proíbe" (`docs/negocio.md`).
 
-**Objetiva: o professor não pode apenas clicar em "aprovar".** A IA pode apoiar a correção de
-objetiva, mas o uso é de alto risco e a validação humana precisa ser **efetiva, prévia,
-qualificada e documentada**. A aprovação em lote (D33) sobrevive, e passa a ter de **provar**
-que houve conferência: distribuição na tela, casos destacados abertos obrigatoriamente, e
-registro do que foi apresentado, do que foi aberto e de quem confirmou (D56). Um botão que
-aprova tudo sem essa tela é exatamente o que a diretriz proíbe.
+**Objetiva: a validação precisa ser real, e o lote está em aberto.** Com repercussão acadêmica, a correção de objetiva é só
+instrumento auxiliar, e exige validação humana **efetiva, prévia, qualificada e documentada** (art. 40, § 1º, I). A D56
+registra o que foi apresentado, o que foi aberto e quem confirmou. Mas o Anexo II, que orienta a interpretação, fala em
+validação **individual** e veda a **validação em bloco**. Hoje o produto não gera nota (D46), o que reduz o risco; se a
+aprovação em lote (D33) se sustenta é pergunta para o advogado, antes do piloto e da F17. A favor: a correção é a conta do
+gabarito, sem modelo, e o Anexo I (verbete 17) manda distinguir a "automação convencional", de regra fixa, da IA. O
+diagnóstico e o relatório que usam IA não cabem nesse argumento.
 
 ### 1.3 Requisitos derivados
 
@@ -393,7 +393,7 @@ Cada item aqui é um risco aberto, com dono no `TODO.md`:
 
 | # | A confirmar | Por que importa |
 |---|---|---|
-| 1 | Texto oficial do ato do CNE, depois da homologação do MEC | Define se a devolutiva formativa de discursiva volta a ser possível (D55) e o que exatamente é "validação qualificada e documentada" (D56) |
+| 1 | Se a aprovação em lote de objetiva (D33) atende à validação "individual" do Anexo II da Resolução CNE/CP nº 1/2026, e se o Tutor fora da sala cabe do 6º ao 9º ano (art. 23; D19) | Muda a aprovação antes do piloto e da F17, e o modo casa antes da F9 |
 | 2 | Se o art. 24 do ECA Digital alcança serviço educacional contratado pela escola | Define se conta de responsável vinculada é requisito para aluno de 11 a 15 anos, e se o portal da família sai da "fase posterior" (seção 2.2) |
 | 3 | Como os arts. 17 e 18 (supervisão parental) se modulam pelo art. 39 no nosso caso | Define se precisamos de ferramenta de supervisão parental própria ou se a política da escola cumpre o papel |
 | 4 | Nossa justificativa de aferição de idade pela série informada pela escola | Se não bastar, entra mecanismo de sinal de idade (seção 2.4) |

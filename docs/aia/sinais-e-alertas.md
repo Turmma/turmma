@@ -18,8 +18,9 @@
 > Tutor** seguem devidas e ficam para a F9 (`tasks/prd-agentes/prd.md`, seção 3), marcadas
 > **[pendente]** em cada etapa. O que falta antes do primeiro aluno real está junto, em 6.8 (D60, D71).
 > Enquanto o dado for 100% sintético, a etapa 1 basta para o MVP de apresentação.
-> **Sobre as fontes:** o ato do CNE de 01/09/2026 foi lido só por cobertura de imprensa
-> (`docs/regulacao.md`). O que esta AIA atribui a ele vale até a leitura do texto oficial.
+> **Sobre as fontes:** esta AIA foi escrita pela cobertura de imprensa do ato do CNE de 01/09/2026. O texto oficial é a
+> Resolução CNE/CP nº 1, de 11/11/2026, lida em 01/01/2027 (`docs/regulacao.md`, seção 1); onde divergem, vale ele, e a
+> conferência item a item está no `TODO.md`.
 > **Pergunta aberta que esta AIA carrega:** acompanhar a saída da aba **fora** de avaliação. Hoje
 > não existe (D70). Ver 1.8, item 1.
 

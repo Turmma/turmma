@@ -1346,10 +1346,14 @@ código"), com o destino de cada uma. As pequenas foram fechadas na correção `
 
 ## Regulação educacional
 
-- [ ] Acompanhar a homologação pelo MEC e a publicação das diretrizes do CNE; ler o texto
-      oficial e revisar a regra 70, principalmente correção de discursiva e redação (D46, D55)
-      e a classificação dos sinais do tutor. **É o que decide se a devolutiva formativa de
-      discursiva volta a existir no produto**
+- [x] *(publicada como Resolução CNE/CP nº 1, de 11/11/2026, e lida em 01/01/2027: D55 revista, `docs/regulacao.md` seção 1)*
+      Acompanhar a homologação pelo MEC e a publicação das diretrizes do CNE
+- [ ] **Parecer do advogado sobre a Resolução CNE/CP nº 1/2026**, em duas perguntas: (a) a aprovação de objetiva em lote, com
+      destaques abertos e registro (D33, D56), atende à validação "individual" e à vedação de "validação em bloco" do Anexo II? A conta do gabarito é "automação
+      convencional" (Anexo I, verbete 17), fora da regra?
+      Antes do piloto e da F17; (b) o Tutor fora da sala do 6º ao 9º ano (D19) cabe no art. 23? Antes do PRD da F9
+- [ ] **Conferir as cinco AIAs de `docs/aia/` contra o texto oficial da resolução**, item a item: foram escritas pela cobertura
+      de imprensa. Antes do piloto (dono: Arquiteto, com o `conformidade-reviewer`)
 - [ ] Acompanhar a **regulamentação da ANPD sobre o art. 11 do Decreto 12.880/2026** (IA
       conversacional com criança e adolescente): pode trazer requisito técnico novo para o
       Tutor (D58, D59)

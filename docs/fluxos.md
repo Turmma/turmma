@@ -231,9 +231,8 @@ a nota passa a existir e o evento sobe para o painel da coordenação.
 **Por que é assim**
 
 Correção de objetiva e atribuição de nota são alto risco pelo CNE e exigem validação humana
-**efetiva, prévia, qualificada e documentada** — com a frase explícita de que o professor não
-pode apenas clicar em "aprovar". Em redação e discursiva a IA não corrige, não avalia, não dá
-nota nem conceito e **não pré-corrige para o professor** (D55). Decisão só automatizada sobre
+**efetiva, prévia, qualificada e documentada** (Resolução CNE/CP nº 1/2026, art. 40). Em redação e discursiva a IA não corrige, não avalia, não dá
+nota nem conceito e **não pré-corrige para o professor**, por escolha nossa (D55). Decisão só automatizada sobre
 promoção do aluno é proibida. Além da lei: professor não assina embaixo de nota que não
 conferiu. E o diagnóstico formativo vem primeiro porque tem menos risco e é o que alimenta a
 medição de desempenho.

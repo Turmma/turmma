@@ -2,18 +2,16 @@
 
 ## Por que esta regra existe
 
-Em 1º de setembro de 2026 o Conselho Nacional de Educação aprovou diretrizes para o uso de
-inteligência artificial na educação. Em 19/09/2026 o texto ainda aguardava homologação do
-MEC e publicação como resolução, e os doze meses de adequação contam da publicação. Isso
-muda nosso projeto de duas formas.
+A Resolução CNE/CP nº 1, de 11/11/2026, fixou as diretrizes para o uso de inteligência
+artificial na educação. As escolas têm doze meses da publicação para se adequar, e as vedações
+do art. 41 já valem. Isso muda nosso projeto de duas formas.
 
 A primeira é óbvia: algumas coisas que seriam tecnicamente fáceis passaram a ser proibidas,
 e outras passaram a exigir um humano no caminho. Correção de objetiva e atribuição de nota
-são classificadas como alto risco e exigem validação humana **efetiva, prévia, qualificada e
-documentada** — com a frase explícita de que o professor não pode apenas clicar em "aprovar".
-Decisão só automatizada sobre promoção ou retenção de aluno é proibida. Em redação e prova
-discursiva a IA não corrige, não avalia, não dá nota nem conceito e **não faz pré-correção nem
-sugere nota ao professor** (D55).
+são alto risco e exigem validação humana **efetiva, prévia, qualificada e documentada**. Decisão
+só automatizada sobre promoção ou retenção de aluno é proibida. Em redação e prova discursiva a
+IA não corrige, não avalia, não dá nota nem conceito e **não faz pré-correção nem sugere nota ao
+professor**: a norma admite a pré-correção como apoio, e nós escolhemos não fazê-la (D55).
 
 Desde 17/03/2026 há um segundo bloco, com sanção contra nós: o **ECA Digital (Lei
 15.211/2025)** e o **Decreto 12.880/2026**, fiscalizados pela ANPD, que valem para qualquer
@@ -37,11 +35,11 @@ O detalhamento está em `docs/regulacao.md` (o que a lei exige) e em
 |---|---|
 | Tutor e personalização exigem cuidados adicionais, e são permitidos | O ambiente do aluno é legítimo, desde que supervisionado pelo professor, com revisão humana e monitoramento periódico |
 | Correção e atribuição de nota são alto risco, exigem supervisão | Em objetiva, a IA corrige, mas nota só existe com aprovação humana registrada, qualificada e documentada — e o **registro da validação** guarda o que foi mostrado, o que o professor abriu e quem confirmou (D56) |
-| Correção, avaliação, nota, conceito, mérito, **pré-correção** e **sugestão de nota** em redação e discursiva | Proibido. A IA não produz nada sobre o texto do aluno nessas modalidades: nem devolutiva, nem rascunho para o professor. Sobram rubrica, organização do lote e correção cega (D55) |
+| Correção, avaliação, nota, conceito, mérito, **pré-correção** e **sugestão de nota** em redação e discursiva | Vedado sem correção humana; a pré-correção é admitida como apoio, e **no produto não existe**. A IA não produz nada sobre o texto do aluno nessas modalidades: nem devolutiva, nem rascunho para o professor. Sobram rubrica, organização do lote e correção cega (D55) |
 | Perfilização acadêmica individual e inferência comportamental relevante são alto risco | Sinais do tutor e alertas sobre aluno exigem avaliação de impacto algorítmico (D60), explicação acessível e caminho de contestação |
 | Reconhecimento de emoções, pontuação social, vigilância biométrica, perfil psicológico ou comportamental classificatório, e uso comercial de dado educacional são **risco excessivo** | Não existem no produto, e não podem ser propostos. Proibição escrita e testada, não ausência de funcionalidade (D57) |
 | Decisão só automatizada sobre promoção ou retenção é proibida | O sistema não implementa isso nem como sugestão aplicada sozinha |
-| IA generativa sem supervisão é vedada na infantil e anos iniciais | Nosso recorte é anos finais e Ensino Médio (D43); descer de faixa reabre esta regra |
+| IA generativa sem supervisão é vedada na infantil e anos iniciais | Nosso recorte é anos finais e Ensino Médio (D43); descer de faixa reabre esta regra. Nos anos finais, só com mediação de profissional (art. 23): o Tutor fora da sala está em aberto |
 
 ## As regras
 
