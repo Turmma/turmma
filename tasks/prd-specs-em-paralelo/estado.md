@@ -14,7 +14,8 @@
 - **01/01 — a prova dos dois terminais Maestro (techspec §12): passa, com uma ressalva.** Um terminal de teste com preset `--maestro on`, no térreo, rodou `maestri list` (ele como `maestro: true`), `floor list`, `routine list`, `recruit` e `dismiss` de um terminal próprio, e `check` de um terminal que o primeiro Orquestrador ligou a ele. **A ressalva:** ele não alcança terminal fora da sua árvore, nem para `connect` (`No connection to 'Mesa 3'`): quem liga os pares dele ao `Orquestrador 2` é o primeiro, com `maestri connect`, uma vez. Terminal e preset de teste apagados.
 - **01/01:** `ws-alta-no-audit` feita (`79533bae`: o `ws` de produção de 8.23.1 para 8.23.4, só no lock; seis revisores, 1ª rodada). O `Implementador` avisa: o audit **com** dev acusa crítico no `vite`, que a imagem web instala, sem item no `TODO.md`. Par reiniciado com o `PEDIDO de retomada` da M2.
 - **01/01 07:05:** M2 feita (`5096e6fb`, conferida; seis revisores, 2ª rodada). Medida: uma corrida sozinha 45,7 → 48,6 s; duas no mesmo ambiente 143 s com falhas → 89,1 s, todas passam (a segunda espera a primeira). Esteira `53104576553` correndo.
-- **Espero:** a esteira da M2, depois a palavra do Joaquim para o pouso; a palavra do Joaquim para o pouso da M2.
+- **01/01 07:31:** esteira da M2 vermelha, fora da M2: a virada para 2027. `material-edicao.int.test.ts` (5, licença `vigenteAte '2026-12-31'` já vencida) e `e2e/professor-tutor.spec.ts:93` e `:138` (atenção humana em Hoje). A `develop` tem o mesmo defeito. Correção `datas-fixas-na-virada-do-ano` na branch da M2, par reiniciado.
+- **Espero:** o `RELATÓRIO` da `datas-fixas-na-virada-do-ano`, a esteira verde, depois a palavra do Joaquim para o pouso; a palavra do Joaquim para o pouso da M2.
 - **Devo ainda:** o crítico do `vite` no audit com dev, para o Joaquim decidir: correção avulsa depois da M2, ou item no `TODO.md`. A M2 pousada antes da primeira tarefa da X9. P1: desenho da troca de nome antes da primeira escola do piloto, sem correção em `troca-de-nome.ts` até lá. Medir o consumo por hora do plano com três linhas (D90, `TODO.md`). Depois do pouso da X9: o `/corrigir` do `TEXTO_DO_NOME_TROCADO` (antes do piloto) e a avulsa `tutor-sem-resposta-sempre-conta` (D91), quando houver ambiente livre.
 - **Base:** `spec/specs-em-paralelo` em `acf710b5`
 
@@ -28,5 +29,7 @@
 ## O que falhou
 
 ## O que decidi sem perguntar
+
+- **01/01:** a esteira da M2 caiu pela data (máquina não é parada, passo 7): correção na mesma branch, para pousar junto, em vez de andar próprio, porque a esteira da M2 não fica verde sem ela.
 
 - **01/01:** o alerta alto do `ws` no portão da M2 virou correção na branch dela (`ws-alta-no-audit`), e não parada: é portão fora dos arquivos da correção (passo 6). A `develop` tem o mesmo alerta e fica vermelha no `npm audit` até a M2 pousar.
