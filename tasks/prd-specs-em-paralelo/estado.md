@@ -17,7 +17,7 @@
 - **01/01 07:31:** esteira da M2 vermelha, fora da M2: a virada para 2027. `material-edicao.int.test.ts` (5, licença `vigenteAte '2026-12-31'` já vencida) e `e2e/professor-tutor.spec.ts:93` e `:138` (atenção humana em Hoje). A `develop` tem o mesmo defeito. Correção `datas-fixas-na-virada-do-ano` na branch da M2, par reiniciado.
 - **01/01 08:25:** `datas-fixas-na-virada-do-ano` feita (`d48e8b36`, conferida; levou também o `Licencas.test.tsx`, que quebraria em 2028). Esteira `53112867433` verde. Pouso das três (`ws`, M2, datas) pedido ao Joaquim.
 - **01/01 13:24:** com o "pode pousar e corrige o vite agora" do Joaquim: pouso da `trava-por-ambiente` (com `ws` e datas) na `develop` (`d48e8b36`, push; esteira `53144683076` correndo), merge da `develop` na spec. Andar `correcao vite-critico` (branch `correcao/2027-01-01-vite-critico`, de `d48e8b36`), par reiniciado com o `PEDIDO` (o crítico do `vite` e as altas de dev do `ws`). As tarefas 1.0, 6.0 e 10.0 partem depois dela pousada.
-- **01/01 13:55:** `vite-critico` feita (`e331ef6e`, conferida: `vite` 8.3.8 e as cópias de dev críticas e altas; audit com dev sem alto nem crítico, 19 moderados; a imagem web usa `vite preview`, não o servidor de desenvolvimento). Novo no `TODO.md`, dono Joaquim: `mockups/` tem lock próprio com `vite` 8.3.0 (só expõe com `--host`). Esteira `53148090758` correndo.
+- **01/01 13:55:** `vite-critico` feita (`e331ef6e`, conferida: `vite` 8.3.8 e as cópias de dev críticas e altas; audit com dev sem alto nem crítico, 19 moderados; a imagem web usa `vite preview`, não o servidor de desenvolvimento). Novo no `TODO.md`, dono Joaquim: `mockups/` tem lock próprio com `vite` 8.3.0 (só expõe com `--host`). Esteira `53148090758` verde, e a da `develop` (`53144683076`) também. Pouso pedido ao Joaquim.
 - **Espero:** a esteira da `develop` e a da `vite-critico` e a palavra do Joaquim para o pouso.
 - **Devo ainda:** a `vite-critico` pousada e trazida para a spec antes da primeira tarefa da X9. P1: desenho da troca de nome antes da primeira escola do piloto, sem correção em `troca-de-nome.ts` até lá. Medir o consumo por hora do plano com três linhas (D90, `TODO.md`). Depois do pouso da X9: o `/corrigir` do `TEXTO_DO_NOME_TROCADO` (antes do piloto) e a avulsa `tutor-sem-resposta-sempre-conta` (D91), quando houver ambiente livre.
 - **Base:** `spec/specs-em-paralelo` em `acf710b5`
@@ -28,6 +28,7 @@
 
 ## Esperando o Joaquim
 
+- **01/01 — correção vite-critico, o pouso** — esteira verde; pergunta no terminal do Orquestrador
 
 ## O que falhou
 
