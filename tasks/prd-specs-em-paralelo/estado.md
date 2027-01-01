@@ -18,9 +18,12 @@
 - **01/01 08:25:** `datas-fixas-na-virada-do-ano` feita (`d48e8b36`, conferida; levou também o `Licencas.test.tsx`, que quebraria em 2028). Esteira `53112867433` verde. Pouso das três (`ws`, M2, datas) pedido ao Joaquim.
 - **01/01 13:24:** com o "pode pousar e corrige o vite agora" do Joaquim: pouso da `trava-por-ambiente` (com `ws` e datas) na `develop` (`d48e8b36`, push; esteira `53144683076` correndo), merge da `develop` na spec. Andar `correcao vite-critico` (branch `correcao/2027-01-01-vite-critico`, de `d48e8b36`), par reiniciado com o `PEDIDO` (o crítico do `vite` e as altas de dev do `ws`). As tarefas 1.0, 6.0 e 10.0 partem depois dela pousada.
 - **01/01 13:55:** `vite-critico` feita (`e331ef6e`, conferida: `vite` 8.3.8 e as cópias de dev críticas e altas; audit com dev sem alto nem crítico, 19 moderados; a imagem web usa `vite preview`, não o servidor de desenvolvimento). Novo no `TODO.md`, dono Joaquim: `mockups/` tem lock próprio com `vite` 8.3.0 (só expõe com `--host`). Esteira `53148090758` verde, e a da `develop` (`53144683076`) também. Pouso pedido ao Joaquim.
-- **Espero:** a esteira da `develop` e a da `vite-critico` e a palavra do Joaquim para o pouso.
-- **Devo ainda:** a `vite-critico` pousada e trazida para a spec antes da primeira tarefa da X9. P1: desenho da troca de nome antes da primeira escola do piloto, sem correção em `troca-de-nome.ts` até lá. Medir o consumo por hora do plano com três linhas (D90, `TODO.md`). Depois do pouso da X9: o `/corrigir` do `TEXTO_DO_NOME_TROCADO` (antes do piloto) e a avulsa `tutor-sem-resposta-sempre-conta` (D91), quando houver ambiente livre.
-- **Base:** `spec/specs-em-paralelo` em `acf710b5`
+- **01/01 15:04:** com o "pode pousar" do Joaquim, `vite-critico` pousada (`1b9af8a1`, push, levando também o `3590c313` da D55; esteira da `develop` `53155951873` por conferir) e trazida para a spec (`de5c9fe2`). Linhas 1, 2 e 3 abertas (ambientes 1, 2 e 3); partida 1.0 (L1), 6.0 (L2) e 10.0 (L3), as três de porte grande; pares reiniciados nos checkouts das linhas, cabeçalhos conferidos, pedidos enviados e em trabalho.
+- **01/01:** `ESCALADA` da `Mesa 2` na 6.0: o `test-engineer` reprovou na r1 e na r2 (ordem `.processo/ordens/6_task-r2.md` da L2; bloqueante: bloco de mutação `every`→`some` do documento da tarefa com o nome `dele` inexistente; os outros cinco aprovaram). `Arquiteto` reiniciado no checkout da L2 com o pedido do diagnóstico (`diagnostico-6.md`). Diagnóstico: não é desenho; são dois blocos de mutação com a linha `+` mal escrita (o `every`→`some` e o da marca `>`, com `}` a mais, que a r2 não viu). `PEDIDO de retomada` ao `Implementador 2`.
+- **01/01:** `DIVERGÊNCIA` do `Implementador 3` na 10.0 (`Motivo: portão`): `AlunosDaTurma.test.tsx:112` e `leitor.test.ts:75, 168, 177` (`apps/web`) caem com a máquina em carga ~20 (tsc/eslint de L1 e L2), isolados passam 69/69; ordem r1 da `Mesa 3` já aplicada. Correção `testes-web-sob-carga` na L3, par reiniciado, guardiões `revisor-geral`, `test-engineer`, `frontend-reviewer`; depois, `PEDIDO de retomada` da 10.0 (portão e r2).
+- **Espero:** o `RELATÓRIO` do `Implementador` (1.0, 1ª tentativa), o do `Implementador 2` (6.0, retomada com o `diagnostico-6.md` e a ordem r2, rumo à r3) e o do `Implementador 3` (correção `testes-web-sob-carga`; depois, retomada da 10.0).
+- **Devo ainda:** conferir a esteira da `develop` `53155951873`. P1: desenho da troca de nome antes da primeira escola do piloto, sem correção em `troca-de-nome.ts` até lá. Medir o consumo por hora do plano com três linhas (D90, `TODO.md`). Depois do pouso da X9: o `/corrigir` do `TEXTO_DO_NOME_TROCADO` (antes do piloto) e a avulsa `tutor-sem-resposta-sempre-conta` (D91). No encontro: ligar ao `Orquestrador 2` os pares dele com `maestri connect` (a prova dos dois Maestro).
+- **Base:** `spec/specs-em-paralelo` em `de5c9fe2`
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
@@ -28,11 +31,11 @@
 
 ## Esperando o Joaquim
 
-- **01/01 — correção vite-critico, o pouso** — esteira verde; pergunta no terminal do Orquestrador
 
 ## O que falhou
 
 ## O que decidi sem perguntar
+- **01/01:** a `DIVERGÊNCIA` de portão da 10.0 (testes de `apps/web` que caem com a máquina em carga) virou a correção `testes-web-sob-carga` na L3, sem esperar o Joaquim (passo 7, "Máquina não é parada").
 
 - **01/01:** a esteira da M2 caiu pela data (máquina não é parada, passo 7): correção na mesma branch, para pousar junto, em vez de andar próprio, porque a esteira da M2 não fica verde sem ela.
 

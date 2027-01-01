@@ -13,11 +13,10 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writ
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { ehRegra, PASTA_DAS_REGRAS, somaDaBaseFixa, TETO_DA_BASE_FIXA as LIMITE_DA_BASE_FIXA, temCaminho } from '../base-fixa.ts'
 
 const RAIZ = join(import.meta.dirname, '..', '..', '..')
 
-const LIMITE_DA_BASE_FIXA = 40_000
-const PASTA_DAS_REGRAS = '.claude/rules'
 /** As regras que nunca perdem o lugar no contexto, e cujos itens numerados não saem do texto. */
 const SEMPRE_CARREGADAS = ['10', '20', '70']
 const COM_CAMINHO = ['00', '40', '60', '80']
@@ -30,7 +29,7 @@ const SKILLS_QUE_LEEM_AS_QUATRO = ['criar-prd', 'criar-techspec', 'revisar-spec'
 
 interface Regra {
   numero: string
-  bytes: number
+  texto: string
   comPaths: boolean
   itens: string[]
 }
@@ -50,14 +49,6 @@ const ler = (caminho: string): string | null => {
   }
 }
 
-const bytes = (texto: string): number => Buffer.byteLength(texto, 'utf8')
-
-/** `paths:` no cabeçalho do arquivo, com ao menos um item de lista embaixo. */
-function temCaminho(texto: string): boolean {
-  const cabecalho = /^---\n([\s\S]*?)\n---\n/.exec(texto)?.[1] ?? ''
-  return /^paths:[ \t]*\n(?:[ \t]+-[ \t]+\S.*\n)+/m.test(`${cabecalho}\n`)
-}
-
 function lerRegras(raiz: string): Regra[] {
   let nomes: string[]
   try {
@@ -66,11 +57,11 @@ function lerRegras(raiz: string): Regra[] {
     return []
   }
   return nomes.sort().flatMap((nome) => {
-    const numero = /^(\d+)-.+\.md$/.exec(nome)?.[1]
+    const numero = nome.split('-')[0] ?? ''
     const texto = ler(join(raiz, PASTA_DAS_REGRAS, nome))
-    if (numero === undefined || texto === null) return []
+    if (!ehRegra(nome) || texto === null) return []
     const itens = [...texto.matchAll(/^(\d+[a-z]?)\. /gm)].map((achado) => achado[1] ?? '')
-    return [{ numero, bytes: bytes(texto), comPaths: temCaminho(texto), itens }]
+    return [{ numero, texto, comPaths: temCaminho(texto), itens }]
   })
 }
 
@@ -83,7 +74,7 @@ function avaliar(raiz: string, antes: Antes): string[] {
   if (claude === null) problemas.push('CLAUDE.md ausente: a base fixa não se mede sem ele')
   const regras = lerRegras(raiz)
   const sempre = regras.filter((regra) => !regra.comPaths)
-  const base = bytes(claude ?? '') + sempre.reduce((soma, regra) => soma + regra.bytes, 0)
+  const base = somaDaBaseFixa(claude ?? '', regras.map((regra) => regra.texto))
   if (base > LIMITE_DA_BASE_FIXA) problemas.push(`base fixa de ${base} B, acima de ${LIMITE_DA_BASE_FIXA} B`)
   const numeros = sempre.map((regra) => regra.numero)
   if (numeros.join(',') !== SEMPRE_CARREGADAS.join(',')) {
@@ -171,9 +162,7 @@ describe('a base fixa de contexto (RF20)', () => {
   it('base fixa acima de 40.000 B: vermelha, e no limite exato ainda passa', () => {
     const antes = lerAntes()
     const raiz = copia()
-    const dasRegras = lerRegras(raiz)
-      .filter((achada) => !achada.comPaths)
-      .reduce((soma, achada) => soma + achada.bytes, 0)
+    const dasRegras = somaDaBaseFixa('', lerRegras(raiz).map((achada) => achada.texto))
     const sobra = LIMITE_DA_BASE_FIXA - dasRegras
     estragar(raiz, 'CLAUDE.md', () => 'x'.repeat(sobra))
     expect(avaliar(raiz, antes)).toEqual([])

@@ -34,3 +34,16 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2027-01-01 13:59:37 | `revisor-geral` | 2ª | APROVADO | `1_task` | `tasks/prd-specs-em-paralelo/tasks.md:9`: a 1.0 continua `[ ]`, e esta recomendação da 1ª rodada não aparece em "Recomendações sem aplicar". Marque a tarefa e… |
 | 2027-01-01 13:59:39 | `test-engineer` | 2ª | APROVADO | `1_task` | nenhuma nova. O JSON quebrado em `linhas.json` ou `avulsa.json` e o andar com HEAD solto estão no `TODO.md`, com o pedido de teste e mutação. |
 | 2027-01-01 13:59:39 | `infra-guardian` | 2ª | APROVADO | `1_task` | nenhuma nova. As duas da 1ª rodada (HEAD solto e JSON quebrado em `linhas.json` ou `avulsa.json`) estão no `TODO.md`, com o motivo no documento da tarefa. |
+| 2027-01-01 12:33:39 | `conformidade-reviewer` | 1ª | APROVADO | `6_task` | duas, abaixo |
+| 2027-01-01 12:34:06 | `privacy-guardian` | 1ª | REPROVADO | `6_task` | 1, abaixo |
+| 2027-01-01 12:34:23 | `revisor-geral` | 1ª | REPROVADO | `6_task` | `tools/processo/git-hooks/juncao-de-documento.ts:154` (função `repetidas`): a conferência de repetição ignora o lado que chega dentro de um conflito. |
+| 2027-01-01 12:34:32 | `infra-guardian` | 1ª | APROVADO | `6_task` | Documento em CRLF: conflito dado por resolvido. `tools/processo/git-hooks/juncao-de-documento.ts:53-65`. |
+| 2027-01-01 12:34:50 | `test-engineer` | 1ª | REPROVADO | `6_task` | `tools/processo/git-hooks/juncao-de-documento.ts:44`: o `lado = 'daqui'` que reabre cada conflito não tem teste nem bloco de mutação. |
+| 2027-01-01 13:12:48 | `tenancy-guardian` | 2ª | APROVADO | `6_task` | Fora do escopo de tenancy: em `tasks/prd-specs-em-paralelo/6_task.md`, seção "Mutações", o bloco "já se repetia num dos lados" que troca `every` por `some`… |
+| 2027-01-01 13:13:16 | `conformidade-reviewer` | 2ª | APROVADO | `6_task` | `tools/processo/base-fixa.ts`, comentário de `julgarBaseFixa`: ele diz que o teste "acusa o item que sai". O teste confere só o número do item, então um item… |
+| 2027-01-01 13:13:33 | `infra-guardian` | 2ª | APROVADO | `6_task` | Conflito dado por resolvido em documento com fim de linha misto: `tools/processo/git-hooks/juncao-de-documento.ts`, no fim de `juntarPeloGit`. |
+| 2027-01-01 13:13:44 | `test-engineer` | 2ª | REPROVADO | `6_task` | `tasks/prd-specs-em-paralelo/6_task.md:629`: o bloco de mutação `every` → `some` fica vermelho pelo motivo errado. |
+| 2027-01-01 13:13:48 | `privacy-guardian` | 2ª | APROVADO | `6_task` | Conferir o número de conflitos lidos (`juncao-de-documento.ts:57`). A falha só é acusada quando nenhum conflito foi lido. |
+| 2027-01-01 13:13:59 | `revisor-geral` | 2ª | APROVADO | `6_task` | Chave repetida em dois conflitos diferentes não ganha aviso de repetição. |
+| 2027-01-01 13:47:45 | `revisor-geral` | 3ª | APROVADO | `6_task` | nenhuma nova. Seguem no `TODO.md` a contagem de conflitos contra `saida.status` (fim de linha misto) e a declaração, nos "Limites" do driver, da chave repetida… |
+| 2027-01-01 13:47:52 | `test-engineer` | 3ª | APROVADO | `6_task` | nenhuma nova. A da 2ª rodada, sobre o `mutacoes.ts` não perceber erro de execução em processo filho, está registrada no `TODO.md` com dono. |

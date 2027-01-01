@@ -1,3 +1,10 @@
 tasks/**/achados/indice.md merge=union
 TODO.md merge=union
 tasks/prd-*/techspec.md merge=union
+# Duas specs acrescentam nos mesmos documentos: os dois acréscimos entram, e a mesma linha, o mesmo dado, ou a junção que tiraria
+# uma linha da tabela dela é conflito (X9, RF11). O driver é o `tools/processo/git-hooks/juncao-de-documento.ts`, gravado no `git config` pelo `prepare`.
+docs/lgpd.md merge=documento
+docs/interface.md merge=documento
+docs/modelo-de-dados.md merge=documento
+docs/decisoes.md merge=documento
+/CLAUDE.md merge=documento

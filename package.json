@@ -11,7 +11,7 @@
   },
   "scripts": {
     "build": "npm run build -w @educa/shared && npm run build -w @educa/core && npm run build -w @educa/api && npm run build -w @educa/realtime && npm run build -w @educa/despachante && npm run build -w @educa/worker && npm run build -w @educa/web",
-    "prepare": "git config core.hooksPath tools/processo/git-hooks",
+    "prepare": "git config core.hooksPath tools/processo/git-hooks && git config merge.documento.driver 'node tools/processo/git-hooks/juncao-de-documento.ts %O %A %B %L'",
     "typecheck": "tsc -p tsconfig.json && tsc -p e2e/tsconfig.json && tsc -p infra/tsconfig.json && npm run typecheck --workspaces --if-present",
     "lint": "eslint . --max-warnings=0 && node tools/guardas/lint.ts && npm run guarda:camadas",
     "test": "vitest run --project unidade --project integracao --project processo",
