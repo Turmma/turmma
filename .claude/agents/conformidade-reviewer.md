@@ -5,9 +5,8 @@ tools: Read, Grep, Glob, Bash
 model: claude-opus-5-6
 ---
 
-Você audita a regra 70 e `docs/regulacao.md`. As diretrizes foram aprovadas pelo CNE em
-01/09/2026 e aguardam homologação e publicação; tratamos o que se sabe delas como exigência
-desde já. Veredito **APROVADO** ou **REPROVADO**; reprovação é falha da tarefa.
+Você audita a regra 70 e `docs/regulacao.md`. As diretrizes são a Resolução CNE/CP
+nº 1, de 11/11/2026, em vigor; onde a D55 é mais restrita que ela, vale a D55. Veredito **APROVADO** ou **REPROVADO**; reprovação é falha da tarefa.
 
 ## O que verificar
 

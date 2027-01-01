@@ -13,8 +13,9 @@
 > F6d construíram; sem leitura do Joaquim nem do Gabriel. Não estão fechadas: o que falta antes do
 > primeiro aluno real está marcado no texto (**[advogado]**, **[Joaquim]**, **[pendente]**) e
 > reunido na seção 6.8.
-> **Sobre as fontes:** o ato do CNE de 01/09/2026 foi lido só por cobertura de imprensa
-> (`docs/regulacao.md`). O que esta AIA atribui a ele vale até a leitura do texto oficial.
+> **Sobre as fontes:** esta AIA foi escrita pela cobertura de imprensa do ato do CNE de 01/09/2026. O texto oficial é a
+> Resolução CNE/CP nº 1, de 11/11/2026, lida em 01/01/2027 (`docs/regulacao.md`, seção 1); onde divergem, vale ele, e a
+> conferência item a item está no `TODO.md`.
 > **Alcance deste rascunho:** a avaliação **online objetiva** e a prova no papel (F6b), que desde a D83 (03/11/2026) tem
 > leitura determinística e sem IA. A AIA foi reaberta para o papel em 29/11/2026, seção 1.10.
 
@@ -254,9 +255,9 @@ um registro próprio, com quem suspendeu, quando e o motivo, e com auditoria.
 
 ### 1.8 O que está em aberto
 
-1. **O que é, exatamente, "validação qualificada e documentada".** Depende do texto oficial do
-   ato do CNE, depois da homologação, lido com advogado (`docs/regulacao.md`, seção 11, item 1).
-   O desenho da D56 é a nossa leitura da cobertura de imprensa.
+1. **Se a aprovação em lote atende à norma.** O Anexo II da Resolução CNE/CP nº 1/2026 pede validação "individual, prévia e
+   documentada" e veda a "validação em bloco" no alto risco com repercussão relevante. O desenho da D33 e da D56 depende do
+   advogado, antes do piloto (`docs/regulacao.md`, seção 11, item 1).
 2. **Base legal e proporcionalidade da contagem de saídas da aba.** Depende de advogado
    (`TODO.md`, pergunta (e) do parecer do ECA Digital; `docs/regulacao.md`, seção 11, item 11).
 3. **Falso positivo da saída da aba em quem usa tecnologia assistiva.** Leitor de tela, teclado

@@ -199,6 +199,22 @@ https://educa-ia-benchmark.vercel.app
 - **Ciclo de venda** para escola particular: típico de 6 meses, com 4 a 5 reuniões, até 1,5
   ano em escola premium
 
+**Atualização de 01/01/2027 (sites e notícias; nenhum produto foi testado):**
+
+- **Teachy** é o mais próximo. Nasceu para o professor e hoje vende também para a escola: visão para coordenação e direção,
+  mensagens com a família, prova no papel lida por foto, tutor que não dá a resposta pronta, e histórico do uso de IA do
+  aluno para professor, escola e família. Comprou a Nero.AI (06/2026). Não encontramos registro de quem aprovou a saída da
+  IA, nem auditoria ou dossiê para a coordenação
+- **Google.** Desde 19/10/2026 o professor lê a conversa do aluno nos Gemini Notebooks que atribuiu pelo Classroom
+- **Plurall.** O assistente atende professor e aluno, com o material da Somos
+- **iAula.** Coleção para ensinar IA, do 1º ao 9º ano, com tutor e "governança e LGPD"
+- **Posição do Turmma:** sistema de ensino da escola, e não ferramenta avulsa de professor. Governança é parte dele, e não o
+  produto
+
+Fontes: <https://teachy.ai/school>, <https://www.teachy.com.br/pt-BR/ia-para-escolas/ia-segura>,
+<https://www.teachy.com.br/pt-BR/avaliacao/correcao-de-provas>, <https://www.iaula.ai/>, e o anúncio do Google de
+19/10/2026 em <https://workspaceupdates.googleblog.com/>.
+
 **O que o mercado mostrava no benchmark original:**
 
 - **Ninguém vende agente autônomo.** Toda IA é assistente sob comando, acoplada a material
@@ -240,15 +256,12 @@ neutralidade em relação ao material.
 Leitura das fontes primárias em `docs/regulacao.md` e `docs/conformidade-mec.md`. Três
 movimentos de mercado saem daí:
 
-**Metade do que o concorrente anuncia hoje ficou do lado errado da norma.** O ato do CNE de
-01/09/2026 proíbe a IA de corrigir, avaliar, dar nota ou conceito em redação e questão
-dissertativa — **inclusive como pré-correção ou sugestão apresentada ao professor**. Geekie One
-(Arco) anuncia correção de dissertativa com IA; a Teachy anuncia correção automática de
-dissertativa. Quem comprou isso em 2026 tem doze meses da homologação para se adequar, e quem
-vende tem de reconstruir a funcionalidade. Nós perdemos a mesma funcionalidade (D55) — a
-diferença é que perdemos antes de vendê-la, o que vira argumento em vez de passivo. O material
-de venda diz isso sem citar nome: "nenhuma linha do nosso produto corrige redação, porque a
-norma não permite; se a sua escola usa algo que corrige, vale conferir a data da adequação".
+**A norma permite a pré-correção, com condição** (revisto em 01/01/2027). A cobertura de setembro dizia que o CNE proibia
+até a sugestão de nota em redação e dissertativa. A Resolução CNE/CP nº 1/2026 a admite como apoio, com leitura integral e
+correção do professor, sem validação em bloco (art. 40, § 4º). Teachy e Geekie anunciam correção de dissertativa com IA e
+não estão irregulares só por isso. Nós não a oferecemos por escolha (D55), e o material de venda **não** pode dizer que "a
+norma não permite". O que dá para dizer: "no Turmma, quem corrige a redação é o professor". No piloto, perguntar às escolas
+se a falta pesa na compra.
 
 **A escola passou a comprar por checklist.** O documento da SEB dá ao gestor quatro blocos de
 perguntas, a lista de documentos a exigir do fornecedor e as cláusulas de contrato. Isso muda o
@@ -281,7 +294,7 @@ em cima de dado de menor.
   sua escola"), webinar com data, ondas de 20–30 variações de criativo no mesmo dia
 - **Setembro é o pico de compra para o ano seguinte**
 - Conformidade com o CNE vira material de venda: as escolas têm **doze meses contados da
-  homologação do MEC** para se adequar, e 78% delas não têm política de IA nenhuma
+  publicação, até novembro de 2027,** para se adequar, e 78% delas não têm política de IA nenhuma
 - A isca mais barata que temos é o que a escola precisa e não sabe escrever: **a política de
   uso de IA da escola**, o material de consulta a professores e famílias, e o checklist do MEC
   respondido. Sai do dossiê (D61), não de esforço novo
@@ -340,7 +353,8 @@ O que a coordenação precisa ver na primeira semana para renovar está em D24.
 - Repositório: https://github.com/Turmma/turmma
 - Benchmark de concorrentes: https://educa-ia-benchmark.vercel.app
 - Diretrizes do CNE sobre IA (cobertura Porvir): https://porvir.org/cne-diretrizes-inteligencia-artificial-escola-universidade/
-- Diretrizes do CNE (cobertura G1, 01/09/2026): https://g1.globo.com/educacao/noticia/2026/09/01/cne-para-uso-de-ia-em-escolas-e-universidades.ghtml
+- Resolução CNE/CP nº 1/2026 (texto): https://abmes.org.br/arquivos/legislacoes/legislacoes-2026-11-12-369a065e.pdf
+- Diretrizes do CNE (cobertura G1, 01/09/2026, superada pelo texto oficial): https://g1.globo.com/educacao/noticia/2026/09/01/cne-para-uso-de-ia-em-escolas-e-universidades.ghtml
 - Referencial do MEC para uso e desenvolvimento responsáveis de IA na educação: https://www.gov.br/mec/pt-br/referencial-de-ia-na-educacao
 - IA na Educação Básica (MEC/SEB + UNESCO): https://www.gov.br/mec/pt-br/escolas-conectadas/arquivos/ia-basica.pdf
 - ECA Digital (Lei 15.211/2025): https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/l15211.htm

@@ -69,17 +69,18 @@ Google já dá de graça, dentro do Classroom, ferramentas de professor e um tut
 material da turma. Os grandes sistemas de ensino (Arco, Somos, Bernoulli, FTD) oferecem IA
 junto com o material que vendem. Gerar plano e prova virou commodity (`docs/negocio.md`).
 
-O que continua sem dono:
+O Turmma não é mais uma ferramenta de professor: é o **sistema de ensino da escola**, em que professor, aluno, coordenação e
+família trabalham sobre o mesmo material e a mesma turma. A Teachy, que nasceu para o professor, já vende também para a
+escola e é a mais próxima (`docs/negocio.md`, seção 6). A governança abaixo é uma parte do sistema, não o produto.
 
-**Governança de IA pronta para o CNE, com documento na mão.** O CNE aprovou em 01/09/2026
-diretrizes que exigem supervisão humana em correção e nota, proíbem decisão só automatizada
-sobre o aluno e proíbem a IA de corrigir, pré-corrigir ou sugerir nota em redação e
-discursiva. As escolas têm doze meses da homologação para se adequar e só 22% delas têm
-qualquer política de uso de IA. A tela que responde "o que a IA gerou, quem aprovou e quando"
-não existe no mercado — e, junto dela, o **dossiê de conformidade** que a escola precisa
-mostrar à secretaria e à família (D61, `docs/conformidade-mec.md`). Concorrente que hoje
-anuncia correção de dissertativa por IA está do lado errado da norma: a nossa restrição é
-argumento de venda.
+O que nos diferencia:
+
+**Governança de IA pronta para o CNE, com documento na mão.** A Resolução CNE/CP nº 1/2026 exige supervisão humana em
+correção e nota, auditoria e avaliação de impacto no que é alto risco, e proíbe decisão só automatizada sobre o aluno. As
+escolas têm até novembro de 2027 para se adequar, e só 22% delas têm qualquer política de uso de IA. Não encontramos em
+concorrente a tela que responde "o que a IA gerou, quem aprovou e quando", nem o **dossiê de conformidade** que a escola
+mostra à secretaria e à família (D61, `docs/conformidade-mec.md`). Em redação e discursiva quem corrige é o professor, por
+escolha nossa, mais restrita que a norma (D55).
 
 **Dado e modelo no Brasil.** Hospedagem em região Brasil (D28) e conversa de aluno só em
 provedor de modelo com processamento em território nacional (D62). O Referencial do MEC trata
@@ -154,7 +155,7 @@ do 3ºA fará em papel, a Camila escolheu outro modo para aquela avaliação.
 10h50 — O **Assistente de ensino**, na função de correção de objetiva, corrige as objetivas e
 monta o diagnóstico por habilidade. Nas discursivas ele **não faz nada sobre o texto do aluno**: organiza o lote e apresenta as
 respostas para a Camila corrigir, sem nota, sem conceito, sem rascunho de devolutiva. É
-proibição do CNE, e alcança até a pré-correção "só para o professor" (D55). Manda a entrega
+escolha do produto, e alcança até a pré-correção "só para o professor" (D55). Manda a entrega
 para o feed: "esperando você".
 
 11h15 — Camila vê a distribuição das objetivas, abre os casos que o sistema destacou — prova

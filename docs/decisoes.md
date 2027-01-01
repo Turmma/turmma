@@ -31,8 +31,8 @@ upload de material com licença (D22).
 **Correção de discursiva e redação.** Voltou em 19/09/2026 e ficou mais restrita: a IA não
 corrige, não avalia, não dá nota nem conceito, e **não faz pré-correção nem sugere nota ao
 professor** — o que derruba a devolutiva rascunho de discursiva como estava desenhada (D55,
-revisão da D46). Rubrica, organização do lote e correção cega continuam. A devolutiva
-formativa volta à mesa quando o texto oficial do CNE for publicado e lido com advogado.
+revisão da D46). Rubrica, organização do lote e correção cega continuam. Em 01/01/2027, com a Resolução CNE/CP nº 1/2026
+lida, ficou igual por escolha do produto, e não mais por proibição da norma (D55 revista); volta à mesa depois do piloto.
 
 **Nome do produto.** Fechado: Turmma (D54). Não é mais "nome provisório". O que continua
 aberto é registro no INPI e domínio, e o código segue com `educa`.
@@ -260,6 +260,9 @@ gerando o que o professor não pediu. Ver `docs/interface.md`.
 **D19 — O tutor fora da sala é configuração da escola, por turma, desligada por padrão.**
 Quando ligado vale o modo casa, com registro e resumo para o professor. O custo de token e a
 disposição da escola para supervisionar variam, e quem controla o dado decide (D10).
+Aviso de 01/01/2027: a Resolução CNE/CP nº 1/2026, art. 23, só admite IA generativa nos anos finais em atividade com
+mediação de profissional, e veda o uso direto, autônomo, individual ou não supervisionado. Se o modo casa cabe do 6º ao 9º
+ano está em aberto (`docs/decisoes-em-aberto.md`) e fecha antes do PRD da F9. O artigo não trata do Ensino Médio.
 
 **D20 — A rede pública faz parte do sistema alvo.**
 A venda começa pela escola particular, mas prefeitura e governança de rede (F14) ficam no
@@ -429,6 +432,9 @@ passa a ser "um agente para cada pessoa da escola", e a frase da D44 continua va
 **D33 — Nota de objetiva é aprovada em lote, com os casos fora da curva abertos antes.**
 Aprovar aluno por aluno vira clique reflexo e esvazia a supervisão que a lei exige. O lote
 com resumo mantém o humano olhando o que importa.
+Aviso de 01/01/2027: a Resolução CNE/CP nº 1/2026, Anexo II, pede validação humana "individual, prévia e documentada" e veda
+a "validação em bloco" no resultado de alto risco com repercussão relevante. Se o lote com destaques abertos atende está em
+aberto (`docs/decisoes-em-aberto.md`) e fecha antes do piloto e do PRD da F17.
 
 **D34 — Aluno em risco chega nomeado só ao professor da turma. A coordenação vê agregado.**
 Abrir o detalhe como coordenação é possível e fica em auditoria. É o menor caminho de dado
@@ -549,6 +555,7 @@ imprensa de 01/09/2026, o CNE vetou até a sugestão de nota em discursiva e red
 diagnóstico formativo tem menos risco legal, não mexe no boletim e é o que alimenta a
 medição de desempenho de aluno e professor. A regra de que nota só existe com autor humano
 continua valendo quando a nota entrar (D7).
+Revista em 01/01/2027: o texto final foi publicado e lido; ver a D55 (discursiva) e o aviso da D33 (lote).
 
 **D47 — O tutor é supervisionado, não aprovado resposta por resposta.**
 A resposta do tutor ao aluno não passa por aprovação prévia: ela é supervisionada, com
@@ -678,6 +685,11 @@ exatamente o que o texto chama de pré-correção. A devolutiva formativa em dis
 ser discutida quando o texto oficial for publicado e lido com advogado (`TODO.md`); até lá o
 produto não a entrega. Custo aceito: perdemos uma funcionalidade que a Teachy e a Geekie
 anunciam — e ganhamos o argumento de que elas estão do lado errado da norma.
+Revista em 01/01/2027: a Resolução CNE/CP nº 1, de 11/11/2026, admite a pré-correção de discursiva e redação como apoio, com
+leitura integral e correção do professor, sem validação em bloco nem mera ratificação (art. 40, § 1º, X, e § 4º). A proibição
+total deixa de ser exigência da norma e passa a ser escolha do produto, mantida até o piloto, quando perguntaremos às escolas
+se isso pesa na compra. Motivo: é alto risco, e a sugestão pronta induz o professor a só confirmar. Cai o argumento de que o
+concorrente que oferece pré-correção está irregular. Decidida pelo Joaquim em 01/01/2027.
 
 **D56 — Na objetiva, a validação humana é registrada: o sistema guarda o que foi mostrado, o
 que foi aberto e quem confirmou.** *(ratificada pelo Joaquim em 23/09/2026)*
@@ -692,6 +704,8 @@ fiscalização *como* o humano validou. E é o mesmo registro que alimenta a gov
 Revista em 23/11/2026 (D88): "discursiva com baixa confiança" sai da lista de destaques, porque pela D55 a IA não
 produz nada sobre texto discursivo, nem grau de confiança. Os destaques são os da D88: em branco, fora do histórico e
 padrão de erro.
+Aviso de 01/01/2027: a exigência está confirmada no texto oficial (Resolução CNE/CP nº 1/2026, art. 40, § 1º, I). O Anexo II
+acrescenta "individual" e veda a "validação em bloco": ver o aviso da D33.
 
 **D57 — Usos vedados, escritos e testados: sem inferência de emoção, sem perfil comportamental
 ou psicológico, sem pontuação social, sem biometria, e nenhum dado educacional para

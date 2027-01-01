@@ -14,8 +14,9 @@
 > antes do primeiro aluno real (D60, D71), com o que falta marcado no texto e junto em 6.8; enquanto o dado
 > for 100% sintético, a etapa 1 basta para o MVP de apresentação. O texto da etapa 1 é do Claude
 > (04/10/2026); o Joaquim decidiu os itens listados em 1.9, não leu o texto inteiro.
-> **Sobre as fontes:** o ato do CNE de 01/09/2026 foi lido só por cobertura de imprensa
-> (`docs/regulacao.md`). O que esta AIA atribui a ele vale até a leitura do texto oficial.
+> **Sobre as fontes:** esta AIA foi escrita pela cobertura de imprensa do ato do CNE de 01/09/2026. O texto oficial é a
+> Resolução CNE/CP nº 1, de 11/11/2026, lida em 01/01/2027 (`docs/regulacao.md`, seção 1); onde divergem, vale ele, e a
+> conferência item a item está no `TODO.md`.
 
 ---
 

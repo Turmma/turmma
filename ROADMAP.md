@@ -874,7 +874,8 @@ não ganha `escolaId` nem lê dado de escola.
 
 **No piloto (D84):** construída e alinhada antes da entrada da escola, mas com o Tutor desligado na escola até a Turmma liberá-lo, por **chave por escola no painel da Operação** (D76, D84), desligada por padrão.
 Se soma à suspensão da função pela coordenação e à política por turma (modo do professor; fora da sala, D19). O padrão do modo em sala se decide no PRD.
-O parecer do art. 24 do ECA Digital, a AIA e o contrato de IA no Brasil (D62) vêm antes dela.
+O parecer do art. 24 do ECA Digital, a AIA e o contrato de IA no Brasil (D62) vêm antes dela. Antes do PRD fecha também se o
+Tutor fora da sala cabe do 6º ao 9º ano (Resolução CNE/CP nº 1/2026, art. 23; `docs/decisoes-em-aberto.md`).
 
 **Vem da F6 (23/11/2026):** o registro da adaptação necessária por aluno pela coordenação (`AdaptacaoAluno`, D35; tela Adaptações), que o Tutor lê (D66); com ele, a prova online passa a propor o tempo adicional de quem tem `tempo_adicional` registrado, e o professor confirma. A F6 entrega só o tempo adicional escolhido pelo professor.
 
@@ -1031,8 +1032,9 @@ este F troca pela regra 70.
 **Falta:** a `Nota` com autor humano obrigatório; a nota oficial das objetivas proposta pela correção do
 Assistente e aprovada em lote com destaques (D33); a nota das discursivas dada pelo professor, sem valor
 sugerido (D46, D55); o boletim; o evento "nota aprovada" no motor do F13; e a exportação das notas aprovadas
-no formato de importação do sistema de gestão da escola. Revisita a regra 70 com o texto final do CNE
-publicado.
+no formato de importação do sistema de gestão da escola. Antes do PRD
+fecha se a aprovação em lote atende à validação "individual" da Resolução CNE/CP nº 1/2026 (Anexo II;
+`docs/decisoes-em-aberto.md`).
 
 **Pronto quando:** nenhum caminho grava `Nota` sem autor humano, o lote não libera sem abrir os destaques, e
 as notas aprovadas saem num arquivo que o sistema de gestão importa.
