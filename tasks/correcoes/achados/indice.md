@@ -2465,3 +2465,7 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2027-01-01 03:51:05 | `infra-guardian` | 1ª | APROVADO | `2026-12-27-trava-por-ambiente` | `ci:integracao` e `ci:infra` derrubam o ambiente fora da trava (`tools/ci/compose.ts:208-215`). |
 | 2027-01-01 04:04:58 | `revisor-geral` | 2ª | APROVADO | `2026-12-27-trava-por-ambiente` | Commit: o corpo precisa dizer que as linhas do `ws` e do `bullmq` no `TODO.md` são da correção `2026-12-27-ws-alta-no-audit`. |
 | 2027-01-01 04:05:04 | `infra-guardian` | 2ª | APROVADO | `2026-12-27-trava-por-ambiente` | nenhuma nova |
+| 2027-01-01 05:13:59 | `revisor-geral` | 1ª | APROVADO | `2027-01-01-datas-fixas-na-virada-do-ano` | `apps/web/src/areas/coordenacao/material/Licencas.test.tsx:582`: o `2028-01-31` digitado em "Termina em" é a data literal futura que sobrou. Hoje não derruba o… |
+| 2027-01-01 05:14:23 | `test-engineer` | 1ª | APROVADO | `2027-01-01-datas-fixas-na-virada-do-ano` | Corrigir a seção "Causa", em `tasks/correcoes/2027-01-01-datas-fixas-na-virada-do-ano.md:23-24`. Ela diz que os casos de licença vencida "passavam sem provar a… |
+| 2027-01-01 05:25:05 | `test-engineer` | 2ª | APROVADO | `2027-01-01-datas-fixas-na-virada-do-ano` | nenhuma nova. A da 1ª rodada, sobre a duração do caso da atenção humana, está registrada no documento com motivo aceitável. |
+| 2027-01-01 05:25:09 | `revisor-geral` | 2ª | APROVADO | `2027-01-01-datas-fixas-na-virada-do-ano` | nenhuma nova. As duas da minha 1ª rodada foram atendidas: |

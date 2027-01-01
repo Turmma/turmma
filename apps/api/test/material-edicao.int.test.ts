@@ -70,7 +70,10 @@ describe('edição do material da escola', () => {
     const resposta = await get(sessao, `/v1/materiais/busca?q=${encodeURIComponent('reagente limitante')}`)
     return [...new Set(buscaDeMaterialResponseSchema.parse(resposta.corpo).itens.map((item) => item.materialId))]
   }
-  const relogio: Clock & { fixo: Date | undefined } = { fixo: undefined, agora: () => relogio.fixo ?? new Date() }
+  // O relógio das licenças é fixo, dentro da vigência das licenças sintéticas daqui (até 31/12/2026): com o do sistema, o dia em que o
+  // arquivo roda decidia se elas estavam vencidas. Os casos de licença vencida adiantam o relógio pelo `fixo`.
+  const DIA_DAS_LICENCAS = new Date('2026-11-12T12:00:00-03:00')
+  const relogio: Clock & { fixo: Date | undefined } = { fixo: undefined, agora: () => relogio.fixo ?? DIA_DAS_LICENCAS }
 
   /** As colunas da edição, de todas as linhas da escola, em ordem de envio. */
   async function linhasDaEscola(escolaId: string): Promise<EdicaoRow[]> {

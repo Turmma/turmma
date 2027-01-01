@@ -26,6 +26,11 @@ const ANA = alunoDoLote(0)
 const BRUNO = alunoDoLote(1)
 const CAIO = alunoDoLote(2)
 const NOMES = [ANA.nome, BRUNO.nome, CAIO.nome]
+/**
+ * O relógio da página nos casos que leem a hora de um aviso: o dia dos sinais sintéticos. Em outro ano a tela escreve o ano
+ * (`formatDayAndTime`), e "05/10, 10h40" vira "05/10/2026, 10h40".
+ */
+const DIA_DOS_SINAIS = new Date('2026-10-05T14:00:00.000Z')
 
 /**
  * A turma passa a ter atividade, sinais e uso: a atenção de Caio, o travou de Ana e a resposta pronta de Bruno. `grupoDeDois`
@@ -94,6 +99,7 @@ test.describe('o Tutor em Hoje (11.4, X3)', () => {
     // A professora entra pela API e abre Hoje numa carga só: o caso paga uma entrada a menos (o portão reprova caso acima de 15 s).
     const { api, professora, turmaId } = await prepararSemEntrar(page)
     comSinaisEUso(api, turmaId, { grupoDeDois: true })
+    await page.clock.setFixedTime(DIA_DOS_SINAIS)
     await abrirJaEntrando(page, professora, `/professor/turmas/${turmaId}?aba=hoje`)
     const atencao = page.locator('[data-atencao-humana]')
     await expect(atencao).toContainText('Menos de 3 alunos precisam de um adulto', { timeout: SIGN_IN_TIMEOUT_MS })
@@ -136,10 +142,12 @@ test.describe('o Tutor em Hoje (11.4, X3)', () => {
   })
 
   test('o painel começa pela atenção humana, segue com os sinais e o uso por aluno em ordem de nome, e nada nele abre a conversa de um aluno', async ({ page, hasTouch }) => {
-    const { api, turmaId } = await entrar(page, hasTouch)
+    // Entra pela API, como o caso da atenção humana: pela tela de entrada ele passa dos 15 s que o portão aceita.
+    const { api, professora, turmaId } = await prepararSemEntrar(page)
     comSinaisEUso(api, turmaId)
-    await irPara(page, `/professor/turmas/${turmaId}?aba=hoje`)
-    await expect(page.locator('[data-atencao-humana]')).toBeVisible({ timeout: SCREEN_TIMEOUT_MS })
+    await page.clock.setFixedTime(DIA_DOS_SINAIS)
+    await abrirJaEntrando(page, professora, `/professor/turmas/${turmaId}?aba=hoje`)
+    await expect(page.locator('[data-atencao-humana]')).toBeVisible({ timeout: SIGN_IN_TIMEOUT_MS })
     await abrirOPainelDoTutor(page, hasTouch)
     const painel = painelDoTutor(page)
 
