@@ -37,13 +37,26 @@ vi.mock('../../../api/sessao', async (importar) => {
 })
 
 const id = (n: number) => `0197a1c0-0000-7000-8000-${String(n).padStart(12, '0')}`
+
+/**
+ * O dia de hoje em São Paulo, e os dias em volta dele, sem relógio falso (o token da sessão de teste vale pelo relógio real). A vigência que a tela
+ * compara com hoje sai daqui: com o ano escrito, o caso mudaria de resposta no dia em que ele passasse.
+ */
+const HOJE = diaDeHojeEmSaoPaulo()
+const daquiADias = (dias: number): string => {
+  const dia = new Date(`${HOJE}T00:00:00Z`)
+  dia.setUTCDate(dia.getUTCDate() + dias)
+  return dia.toISOString().slice(0, 10)
+}
+const ONTEM = daquiADias(-1)
+const FIM_DA_VIGENTE = daquiADias(400)
 const licenca = (n: number, parte: Record<string, unknown> = {}) => ({
   id: id(800 + n),
   licenciante: `Editora ${String(n)} Sintética`,
   cobertura: `Coleção ${String(n)}`,
   referencia: `Contrato ${String(n)}`,
   vigenteDesde: '2026-03-01',
-  vigenteAte: '2027-12-31',
+  vigenteAte: FIM_DA_VIGENTE,
   situacao: 'vigente',
   materiais: 3,
   registradaEm: '2026-03-01T12:00:00.000Z',
@@ -146,14 +159,6 @@ const dialogo = (nome: string) => screen.findByRole('dialog', { name: nome })
 
 /** O texto do que a vigência escrita faz com a busca: a região viva do diálogo (o `FormDialog` tem outra, só do "Salvando…"). */
 const efeitoDe = (caixa: ReturnType<typeof within>) => caixa.getAllByRole('status').map((regiao: HTMLElement) => regiao.textContent).join('')
-
-/** O dia de hoje em São Paulo e o de ontem: os dias da vigência que muda o que a busca acha, sem relógio falso (o token da sessão de teste vale pelo relógio real). */
-const HOJE = diaDeHojeEmSaoPaulo()
-const ONTEM = (() => {
-  const dia = new Date(`${HOJE}T00:00:00Z`)
-  dia.setUTCDate(dia.getUTCDate() - 1)
-  return dia.toISOString().slice(0, 10)
-})()
 
 async function preencherORegistro(usuario: ReturnType<typeof userEvent.setup>, parte: { fim?: string; semFim?: boolean } = {}) {
   const caixa = within(await dialogo('Registrar licença'))
@@ -335,7 +340,7 @@ describe('a situação e as datas', () => {
     await montarEEsperar()
     const vigencia = (licenciante: string) => within(linhaDe(licenciante))
     expect(vigencia('Editora 1').getByText('Começa em').nextElementSibling?.textContent).toBe('01/03/2026')
-    expect(vigencia('Editora 1').getByText('Termina em').nextElementSibling?.textContent).toBe('31/12/2027')
+    expect(vigencia('Editora 1').getByText('Termina em').nextElementSibling?.textContent).toBe(dataDaLicenca(FIM_DA_VIGENTE))
     expect(vigencia('Editora 4').getByText('Termina em').nextElementSibling?.textContent).toBe('Sem data de fim')
   })
 
@@ -383,7 +388,7 @@ describe('mudar a vigência', () => {
     await usuario.click(within(linhaDe('Editora 3')).getByRole('button', { name: /Mudar a vigência/ }))
     const caixa = within(await dialogo('Mudar a vigência'))
     expect((caixa.getByLabelText('Começa em') as HTMLInputElement).value).toBe('2026-03-01')
-    expect((caixa.getByLabelText('Termina em') as HTMLInputElement).value).toBe('2027-12-31')
+    expect((caixa.getByLabelText('Termina em') as HTMLInputElement).value).toBe(FIM_DA_VIGENTE)
     expect(efeitoDe(caixa)).toMatch(/^5 materiais continuam onde estão na busca/)
 
     fireEvent.change(caixa.getByLabelText('Termina em'), { target: { value: ONTEM } })
@@ -574,11 +579,13 @@ describe('registrar uma licença', () => {
     const outra = within(await dialogo('Mudar a vigência'))
     // Abrir outro diálogo com o pedido no ar não solta o pedido: a tela continua dizendo que registra.
     expect(screen.getByRole('button', { name: 'Registrando…' }).hasAttribute('disabled')).toBe(true)
-    fireEvent.change(outra.getByLabelText('Termina em'), { target: { value: '2028-01-31' } })
+    // Outro fim que não o que o diálogo traz ao abrir: é o que mostra que o escrito ficou.
+    const fimEscrito = daquiADias(500)
+    fireEvent.change(outra.getByLabelText('Termina em'), { target: { value: fimEscrito } })
     liberar()
     await screen.findByText('Licença registrada. Ela já pode ser escolhida no envio de material de terceiro.')
     expect(screen.getByRole('dialog', { name: 'Mudar a vigência' })).toBeTruthy()
-    expect((outra.getByLabelText('Termina em') as HTMLInputElement).value).toBe('2028-01-31')
+    expect((outra.getByLabelText('Termina em') as HTMLInputElement).value).toBe(fimEscrito)
   })
 
   it('ENTRADA_INVALIDA da API: o erro no campo do fim, com o diálogo aberto e o que foi escrito mantido', async () => {

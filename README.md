@@ -67,6 +67,11 @@ integrações inteiras em paralelo levaram o mesmo que uma (709 e 711 s contra 7
 um checkout não rodar sobre o código de outro. É o que deixa as tarefas de uma spec correrem ao
 mesmo tempo, cada uma na sua linha (D79).
 
+No **mesmo** ambiente roda uma integração (ou infra) por vez: a segunda espera a primeira acabar e diz
+que está esperando (`tools/testes/trava-do-ambiente.ts`). A trava se solta sozinha quando a corrida acaba,
+falha ou morre. O e2e e a vitrine não a tomam, nem o `down` do fim de `ci:integracao` e `ci:infra`, nem o
+`stop` dos workers que o portão faz.
+
 | Comando | O que faz |
 |---|---|
 | `npm run typecheck` | tipos de todos os pacotes |

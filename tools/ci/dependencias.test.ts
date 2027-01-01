@@ -89,23 +89,23 @@ describe('engine.io do modo sala, fora do alerta GHSA-v775-f652-7rv6', () => {
   })
 })
 
-// O alerta high GHSA-37g9-w4hg-h9qr (memória esgotada por pong automático sem limite) está em `ws` 8.0.0 a 8.22.2, que o `socket.io-adapter`
-// do modo sala traz sem declarar. Só o lock o fixa, e a faixa do adaptador 2.5.8 (`~8.21.0`) não alcança a versão corrigida: o lock precisa do
-// adaptador 2.5.9 (`^8.23.0`). Como o `engine.io` acima, o caso lê só o lock, sem rede; a cópia marcada `dev` fica de fora, como no
-// `npm audit --omit=dev` da esteira.
-const VERSAO_CORRIGIDA_DO_WS = '8.23.0'
+// O `ws` chega sem declaração pelo `engine.io` e pelo `socket.io-adapter` do modo sala, que o pedem em `^8.23.0`: só o lock fixa a versão. Os
+// alertas high acumulados vão até o 8.23.3 (memória esgotada e bloqueio do laço de eventos na leitura do frame; entre eles GHSA-8862-65x6-997w
+// e GHSA-25qv-j4h4-x525, os de faixa mais alta), e o 8.23.4 é a primeira versão fora de todos. Como o `engine.io` acima, o caso lê só o lock,
+// sem rede; a cópia marcada `dev` fica de fora, como no `npm audit --omit=dev` da esteira.
+const VERSAO_CORRIGIDA_DO_WS = '8.23.4'
 
-describe('ws do modo sala, fora do alerta GHSA-37g9-w4hg-h9qr', () => {
+describe('ws do modo sala, fora dos alertas high até o 8.23.3', () => {
   it.each([
-    ['8.22.2', false],
     ['8.22.99', false],
-    ['8.23.0', true],
-    ['8.23.1', true],
-  ])('a comparação de versão: %s no mínimo de 8.23.0 é %s', (versao, esperado) => {
+    ['8.23.3', false],
+    ['8.23.4', true],
+    ['8.24.0', true],
+  ])('a comparação de versão: %s no mínimo de 8.23.4 é %s', (versao, esperado) => {
     expect(versaoNoMinimo(versao, VERSAO_CORRIGIDA_DO_WS)).toBe(esperado)
   })
 
-  it('o lock fixa todo ws de produção, o do topo e cópia aninhada, em 8.23.0 ou mais', () => {
+  it('o lock fixa todo ws de produção, o do topo e cópia aninhada, em 8.23.4 ou mais', () => {
     const copias = Object.entries(LOCK.packages).filter(([chave]) => chave === 'node_modules/ws' || chave.endsWith('/node_modules/ws'))
     expect(copias.length, 'o lock não traz o ws').toBeGreaterThan(0)
     const deProducao = copias.filter(([, pacote]) => pacote.dev !== true)
@@ -113,7 +113,7 @@ describe('ws do modo sala, fora do alerta GHSA-37g9-w4hg-h9qr', () => {
     for (const [chave, pacote] of deProducao) {
       const versao = pacote.version ?? ''
       expect(versao, `${chave} sem versão exata no lock`).toMatch(EXATA)
-      expect(versaoNoMinimo(versao, VERSAO_CORRIGIDA_DO_WS), `${chave} ${versao} no lock: o alerta vale até 8.22.2`).toBe(true)
+      expect(versaoNoMinimo(versao, VERSAO_CORRIGIDA_DO_WS), `${chave} ${versao} no lock: os alertas valem até 8.23.3`).toBe(true)
     }
   })
 })

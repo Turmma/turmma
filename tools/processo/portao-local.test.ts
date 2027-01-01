@@ -1,5 +1,5 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -10,7 +10,7 @@ import { etapasDoE2e, tetoDoE2e } from '../ci/prazo-do-e2e.ts'
 import { divergenciasSemCenarios, motivoDaDivergenciaSemCenarios } from './divergencias.ts'
 import { oQueAMigrationMexe, testesDasMigrations, testesQueAMigrationPuxa, type MigrationLida, type TesteLido } from './migrations-puxam-testes.ts'
 import { SUITES_DO_PORTAO_COMPLETO, SUITES_DO_PORTAO_DA_TAREFA, type AlvosDoPortao } from './revisoes.ts'
-import { mutacaoDeIntegracao, passosDaSuite, sequenciaDoPortao, SUITES_DE_GUARDA, suitesDoPortao, type EntradaDaSequencia } from './sequencia-do-portao.ts'
+import { mutacaoDeIntegracao, mutacaoNoAmbiente, passosDaSuite, sequenciaDoPortao, SUITES_DE_GUARDA, suitesDoPortao, type EntradaDaSequencia } from './sequencia-do-portao.ts'
 
 // A sequência de comandos do portão local (RF7, RF8, 8.0). O `portao-local.ts` executa ao ser importado e não se testa
 // por aqui: tudo o que se decide sobre a ordem dos comandos mora em `sequencia-do-portao.ts`, que é pura.
@@ -131,6 +131,147 @@ describe('RF7: o portão derruba os workers também antes das mutações de inte
     expect(mutacaoDeIntegracao([{ teste: 'tools/x.test.ts' }, { teste: 'e2e/a.spec.ts' }, { teste: 'infra/test/a.int.test.ts' }])).toBe(false)
     expect(mutacaoDeIntegracao([{ teste: 'tools/x.test.ts' }, { teste: 'packages/core/test/a.int.test.ts' }])).toBe(true)
     expect(mutacaoDeIntegracao([])).toBe(false)
+  })
+})
+
+describe('as mutações que pedem a trava do ambiente de teste', () => {
+  it('integração e infra rodam no compose de teste; unidade, processo e e2e não', () => {
+    expect(mutacaoNoAmbiente([{ teste: 'apps/api/test/a.int.test.ts' }])).toBe(true)
+    expect(mutacaoNoAmbiente([{ teste: 'tools/x.test.ts' }, { teste: 'infra/test/a.int.test.ts' }])).toBe(true)
+    expect(mutacaoNoAmbiente([{ teste: 'tools/x.test.ts' }, { teste: 'tools/processo/a.int.test.ts' }, { teste: 'e2e/a.spec.ts' }])).toBe(false)
+    expect(mutacaoNoAmbiente([])).toBe(false)
+  })
+})
+
+// O `portao-local.ts` executa ao ser importado: a trava das mutações se prova rodando-o inteiro, num repositório de teste, com `npm`, `npx` e
+// `docker` falsos no `PATH`. O `flock` é o de verdade, num arquivo do teste.
+describe('o portão local segura a trava do ambiente nas mutações de integração', { timeout: 120_000 }, () => {
+  const script = join(dirname(fileURLToPath(import.meta.url)), 'portao-local.ts')
+  const raizes: string[] = []
+  const encerrar: Array<() => void> = []
+  afterAll(() => {
+    for (const fim of encerrar.splice(0).reverse()) fim()
+    for (const raiz of raizes) rmSync(raiz, { recursive: true, force: true })
+  })
+
+  /** O `npx` falso faz o papel do Vitest: anota se a trava está presa e por quem, e cai quando a cláusula foi tirada. */
+  const NPX_FALSO = `#!/bin/sh
+for argumento in "$@"; do case "$argumento" in --outputFile=*) relatorio=\${argumento#--outputFile=} ;; esac; done
+trava=livre
+flock -n "$EDUCA_TRAVA_DO_AMBIENTE" true || trava=presa
+echo "$4 $trava \${EDUCA_DONO_DA_TRAVA_DO_AMBIENTE:-sem-dono}" >> "$DIARIO"
+if grep -q 'vale = false' tools/alvo.ts; then echo '{"numFailedTests":1}' > "$relatorio"; exit 1; fi
+echo '{"numFailedTests":0}' > "$relatorio"
+`
+
+  function repositorio(teste: string): { raiz: string; rodar: () => { saida: () => string; acabou: () => boolean; terminou: Promise<number | null> }; diario: () => string[]; trava: string } {
+    const raiz = mkdtempSync(join(tmpdir(), 'portao-trava-'))
+    raizes.push(raiz)
+    const escrever = (arquivo: string, texto: string, modo = 0o644) => {
+      mkdirSync(dirname(join(raiz, arquivo)), { recursive: true })
+      writeFileSync(join(raiz, arquivo), texto, { mode: modo })
+    }
+    escrever('tools/alvo.ts', 'export const vale = true\n')
+    escrever(teste, '')
+    escrever(
+      'tasks/prd-x/3_task.md',
+      `# Tarefa\n\n**Subagentes obrigatórios:** \`test-engineer\`\n\n## Mutações\n\n\`\`\`mutacao\narquivo: tools/alvo.ts\nteste: ${teste}\n- export const vale = true\n+ export const vale = false\n\`\`\`\n`,
+    )
+    escrever('falsos/npm', '#!/bin/sh\n', 0o755)
+    escrever('falsos/docker', '#!/bin/sh\n', 0o755)
+    escrever('falsos/npx', NPX_FALSO, 0o755)
+    escrever('.gitignore', '.processo/\ndiario.txt\n*.lock\n')
+    const git = (...argumentos: string[]) => execFileSync('git', argumentos, { cwd: raiz, stdio: 'pipe' })
+    git('init', '-q')
+    git('add', '-A')
+    git('-c', 'user.email=t@exemplo.com', '-c', 'user.name=Teste', '-c', 'core.hooksPath=/dev/null', 'commit', '-q', '-m', 'base')
+
+    const trava = join(raiz, 'ambiente.lock')
+    const arquivoDoDiario = join(raiz, 'diario.txt')
+    const rodar = () => {
+      const { EDUCA_DONO_DA_TRAVA_DO_AMBIENTE: _herdado, ...herdado } = process.env
+      const filho = spawn(process.execPath, [...process.execArgv, script, '--tarefa', 'tasks/prd-x/3_task.md'], {
+        cwd: raiz,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        detached: true,
+        env: {
+          ...herdado,
+          PATH: `${join(raiz, 'falsos')}:${process.env['PATH'] ?? ''}`,
+          CLAUDE_PROJECT_DIR: raiz,
+          EDUCA_FILA_DE_CARGA: join(raiz, 'fila.lock'),
+          EDUCA_TRAVA_DO_AMBIENTE: trava,
+          DIARIO: arquivoDoDiario,
+        },
+      })
+      let texto = ''
+      filho.stdout.on('data', (pedaco: Buffer) => (texto += pedaco.toString()))
+      filho.stderr.on('data', (pedaco: Buffer) => (texto += pedaco.toString()))
+      encerrar.push(() => {
+        try {
+          process.kill(-(filho.pid ?? 0), 'SIGKILL')
+        } catch {
+          // já tinha terminado
+        }
+      })
+      let fechou = false
+      const terminou = new Promise<number | null>((resolver) =>
+        filho.on('close', (codigo) => {
+          fechou = true
+          resolver(codigo)
+        }),
+      )
+      return { saida: () => texto, acabou: () => fechou, terminou }
+    }
+    const diario = () => (existsSync(arquivoDoDiario) ? readFileSync(arquivoDoDiario, 'utf8').split('\n').filter(Boolean) : [])
+    return { raiz, rodar, diario, trava }
+  }
+
+  const ESPERANDO = 'outra corrida da integração está usando este ambiente'
+  /** Até o portão acabar ou dizer que espera, o que vier antes: sem a cláusula, o caso cai na asserção, e não no prazo. */
+  async function ateEsperarOuAcabar(portao: { saida: () => string; acabou: () => boolean }): Promise<void> {
+    await vi.waitFor(() => expect(portao.saida().includes(ESPERANDO) || portao.acabou()).toBe(true), { timeout: 40_000, interval: 100 })
+  }
+
+  /** Alguém segura a trava, como a corrida de um revisor no mesmo ambiente. */
+  async function outraCorrida(trava: string): Promise<() => void> {
+    const dono = spawn('flock', [trava, 'sleep', '90'], { detached: true, stdio: 'ignore' })
+    const soltar = () => {
+      try {
+        process.kill(-(dono.pid ?? 0), 'SIGKILL')
+      } catch {
+        // já tinha saído
+      }
+    }
+    encerrar.push(soltar)
+    await vi.waitFor(() => expect(spawnSync('flock', ['-n', trava, 'true']).status).toBe(1))
+    return soltar
+  }
+
+  it('espera a outra corrida antes da primeira mutação, e as duas corridas dele rodam com a trava que é dele', async () => {
+    const { rodar, diario, trava } = repositorio('apps/api/test/alvo.int.test.ts')
+    const soltar = await outraCorrida(trava)
+    const portao = rodar()
+    await ateEsperarOuAcabar(portao)
+    expect(portao.saida()).toContain(ESPERANDO)
+    expect(diario()).toEqual([])
+
+    soltar()
+    expect(await portao.terminou).toBe(0)
+    // A limpa e a mutada, as duas presas pelo dono que o portão criou.
+    const corridas = diario()
+    expect(corridas).toHaveLength(2)
+    for (const linha of corridas) expect(linha).toMatch(/^integracao presa \d+$/)
+    expect(new Set(corridas).size).toBe(1)
+  })
+
+  it('a mutação de unidade não espera por ambiente nenhum', async () => {
+    const { rodar, diario, trava } = repositorio('tools/alvo.test.ts')
+    await outraCorrida(trava)
+    const portao = rodar()
+    await ateEsperarOuAcabar(portao)
+    expect(portao.saida()).not.toContain(ESPERANDO)
+    expect(await portao.terminou).toBe(0)
+    expect(diario()).toEqual(['unidade presa sem-dono', 'unidade presa sem-dono'])
   })
 })
 

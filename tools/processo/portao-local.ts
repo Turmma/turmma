@@ -14,10 +14,11 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
-import { ARGUMENTOS_COMPOSE, servicosDeJob } from '../ci/compose.ts'
+import { ARGUMENTOS_COMPOSE, PROJETO_TESTE, servicosDeJob } from '../ci/compose.ts'
 import { arquivoDoRelatorioDoE2e, casosIsentosPorSoRename, motivoDaDuracaoDoE2e, VARIAVEL_DO_RELATORIO_DO_E2E } from '../ci/duracao-do-e2e.ts'
 import { e2eDosLiteraisRemovidos } from '../ci/e2e-que-cita-literal.ts'
 import { garantirFilaDeCarga } from '../ci/fila-de-carga.ts'
+import { arquivoDaTrava, tomarTravaDoAmbiente } from '../testes/trava-do-ambiente.ts'
 import { avisoDaDivergenciaSoNoDocumento, motivoDaDivergenciaSemCenarios } from './divergencias.ts'
 import { testesDasMigrations } from './migrations-puxam-testes.ts'
 import {
@@ -48,7 +49,7 @@ import {
   suitesExigidas,
   tipoDoDocumento,
 } from './revisoes.ts'
-import { mutacaoDeIntegracao, sequenciaDoPortao, suitesDoPortao, type PassoDoPortao } from './sequencia-do-portao.ts'
+import { mutacaoDeIntegracao, mutacaoNoAmbiente, sequenciaDoPortao, suitesDoPortao, type PassoDoPortao } from './sequencia-do-portao.ts'
 
 const raiz = process.env['CLAUDE_PROJECT_DIR'] ?? process.cwd()
 const argumentos = process.argv.slice(2)
@@ -239,6 +240,9 @@ if (soRenameNaReguaDeDuracao.length > 0) {
 // quem a prove. Cada uma é aplicada, o teste citado roda, tem de cair, e o arquivo volta ao que era.
 let carimboDasMutacoes: CarimboDasMutacoes | undefined
 if (documento && textoDoDocumento !== null) {
+  // A mutada tem prazo curto, e a espera por outra corrida no mesmo ambiente contaria nele: o portão pega a vez antes de todas, e
+  // as corridas que ele abre passam por dentro. A trava sai junto com o processo do portão, que daqui só carimba ou recusa.
+  if (mutacaoNoAmbiente(lerMutacoes(textoDoDocumento).mutacoes)) await tomarTravaDoAmbiente(arquivoDaTrava(PROJETO_TESTE))
   const conferencia = conferirMutacoesDoDocumento(raiz, documento, textoDoDocumento, rodarCalado(raiz), (texto) => process.stdout.write(texto))
   if ('vermelho' in conferencia) {
     process.stdout.write(`\n✗ portão local vermelho nas mutações de ${documento}: ${conferencia.vermelho}. Nenhum carimbo gravado.\n`)
