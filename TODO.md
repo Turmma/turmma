@@ -884,15 +884,21 @@ para o staging".
       `apps/web/src/paths.ts:80` descrevem um grupo que a lateral não tem (a decisão dos grupos está em "Marca e
       interface", abaixo, até o PRD do F12). Acertar o comentário na próxima tarefa ou correção que abrir esses arquivos
       (dono: Joaquim)
-- [ ] (correção `2026-12-01-ws-audit`, revisor-geral e infra-guardian, 1ª, 01/12/2026) **Duas versões do `ws` no lock, e a cópia `dev` (8.21.3) segue vulnerável.** Quando o
+- [x] ~~(correção `2026-12-01-ws-audit`, revisor-geral e infra-guardian, 1ª, 01/12/2026)~~ resolvido em `2027-01-01-vite-critico` (`engine.io-client` 6.6.9; um `ws` só, 8.23.4). **Duas versões do `ws` no lock, e a cópia `dev` (8.21.3) segue vulnerável.** Quando o
       `socket.io-client`/`engine.io-client` aceitar `ws ^8.23.0`, subir também essa cópia (`npm update`, só o lock) para o lock voltar a ter um `ws` só e o caso de
       `tools/ci/dependencias.test.ts` deixar de filtrar a cópia `dev`. Depende de versão que ainda não existe (dono: Implementador, na próxima subida do `socket.io`)
-- [ ] (correção `2026-12-01-ws-audit`, infra-guardian, 1ª, 01/12/2026) **A imagem `web` leva o `ws` 8.21.3 e o `npm audit --omit=dev` não a cobre.** O
+- [x] ~~(correção `2026-12-01-ws-audit`, infra-guardian, 1ª, 01/12/2026)~~ resolvido em `2027-01-01-vite-critico` no que é versão: a imagem leva o `ws` 8.23.4. A guarda, que segue sem olhar essa imagem, ficou no item próprio abaixo (`2027-01-01-vite-critico`). **A imagem `web` leva o `ws` 8.21.3 e o `npm audit --omit=dev` não a cobre.** O
       `infra/docker/servico.Dockerfile` (linha 104, `vite preview`) roda `npm ci` sem `--omit=dev`; o `ws` ali é só cliente, então não há mudança de comportamento agora, mas a
       guarda de dependências não vê essa imagem (dono: Implementador, infra)
 - [ ] (correção `2026-12-27-ws-alta-no-audit`, infra-guardian, 1ª, 01/01/2027) **Três alertas moderados sob o `bullmq`:** `cron-parser` (GHSA-r9w7-75q6-r884) e `semver`
       (GHSA-rfgr-cjwv-66j6). A versão corrigida só vem pelo `bullmq` 6.9.13, fora da faixa declarada; a guarda (`--audit-level=high`) não reprova por eles
       (dono: Implementador, em correção própria)
+- [ ] (correção `2027-01-01-vite-critico`, revisor-geral e infra-guardian, 1ª, 01/01/2027) **A guarda de dependências não vê o que só a imagem `web` instala.**
+      A `guarda:dependencias` roda `npm audit --omit=dev`, e o estágio `web` de `infra/docker/servico.Dockerfile` roda `npm ci` sem `--omit=dev`: o próximo
+      alerta alto no `vite` que serve a escola só aparece se alguém rodar o audit à mão. Fechar antes do staging (dono: Implementador, infra)
+- [ ] (correção `2027-01-01-vite-critico`, 01/01/2027) **O `mockups/` tem lock próprio, com o `vite` 8.3.0** (faixa do GHSA-p4f5-76q4-ffq7). Não é workspace, não vai a
+      imagem nenhuma e o `npm run dev` dele não passa `--host`: o alerta só vale para quem o expuser na rede. Subir o lock dele, ou não
+      rodar o servidor dele com `--host` (dono: Joaquim)
 
 ## Processo e dívida do F0
 
@@ -2190,10 +2196,10 @@ Achados ao conferir o código depois do merge (`13eab64`). Não estão resolvido
   repositories da sessão; a exceção do `operacao/token-do-convite.ts` ao "só pelo `index.ts`"; as regras de camada que não
   valem para teste; as cercas que a linha do dependency-cruiser não cita; o exemplo `estrutura/turma/` sem os testes ao
   lado; e o `erro-tipado` sem `packages/shared/src`. Na X6, quando a Etapa 11 reescrever a documentação. (dono: Joaquim)
-- [ ] **(X5, relatório final) `vite` 8.3.0 com alta no `npm audit`, e `vitest` 5.0.0 com moderada** (`tasks/prd-reengenharia/relatorio-final.md`
-  §2): correção sem versão maior, em 8.3.5 e 5.0.5. A trava (`guarda:dependencias`) olha só produção, e por isso não
-  acusa; mas a imagem `web` roda `vite preview` (`tasks/prd-reengenharia/medidas-da-onda-5.md`). Subir antes do staging,
-  numa correção com o portão. (dono: Joaquim)
+- [ ] **(X5, relatório final) `vitest` 5.0.0 com moderada no `npm audit`** (`tasks/prd-reengenharia/relatorio-final.md`
+  §2): correção sem versão maior, em 5.0.5. A trava (`guarda:dependencias`) olha só produção, e por isso não acusa. Subir antes do
+  staging, numa correção com o portão. (dono: Joaquim)
+  *O `vite`, que este item também trazia, está em 8.3.8 desde 01/01/2027 (`2027-01-01-vite-critico`).*
 - [x] **(X5, validação 1) O encontro das linhas rodar o `eslint .` depois do merge** (X7, `harness`; é a M2 da X5): a supressão órfã de
   `tools/ci/compose.ts` nasceu de duas tarefas verdes, cada uma no seu portão (13.0 e 90.0), e só a validação a viu.
   (dono: Joaquim) — *feito na X7, tarefa 6.0 (`8dce7e7`): o encontro roda tipagem e lint e recusa o vermelho.*
@@ -5319,7 +5325,7 @@ Menores da validação (`tasks/prd-prova-no-papel/validacao.md`, rodadas 1 e 2) 
 
 ## Da correção 2026-12-01-engine-io-audit (o `engine.io` do modo sala), fora dela
 
-- [ ] (engine-io-audit, infra-guardian, rodada 1, 01/12) **Duas versões do `ws` no lock:** 8.23.4 dentro do `engine.io` 6.6.13 e 8.21.3 na raiz, para o `socket.io-client`.
+- [x] ~~(engine-io-audit, infra-guardian, rodada 1, 01/12)~~ resolvido em `2027-01-01-vite-critico`. **Duas versões do `ws` no lock:** 8.23.4 dentro do `engine.io` 6.6.13 e 8.21.3 na raiz, para o `socket.io-client`.
       Não é defeito; juntar na próxima subida do `socket.io`, quando o `engine.io-client` aceitar `^8.23` (dono: quem subir o `socket.io`).
 
 ## Da correcao-e-atencao, tarefa 1.0, fora dela
