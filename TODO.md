@@ -3140,6 +3140,42 @@ repetem aqui.
       retro pendente na árvore, o próximo passo diz "trazer a develop com a retro antes do criar-tasks". Casos novos em
       `tools/processo/estado.test.ts`. Não trava nada: o texto do `/seguir` já cobre. Guardiões: `revisor-geral`, `test-engineer`
 
+## Da retrospectiva da F7 (chat-e-ferramentas-professor, 27/12/2026)
+
+`tasks/prd-chat-e-ferramentas-professor/retro.md`. Aceitas pelo Joaquim em 27/12/2026 ("aprovo"). Os avisos A1 a A7 entraram em
+26/12 (`0101cf3d`), e a M3 (o índice de decisões do `CLAUDE.md`), no commit da retro.
+
+- [x] *(feito em 27/12/2026, correção `2026-12-27-faltando-e-uso-do-portao`)* (F7, retro, M1 e M4) **Uma correção no processo, antes da construção da X9.** (a) `tools/processo/mutacoes.ts`: o `--faltando` lista também,
+      na produção, a linha nova com transformação de texto ou de lista (`.normalize(`, `.trim(`, `.slice(`, `.filter(`, `.replace(` e parecidas) e com
+      decorador do Nest que muda a resposta ou a guarda (`@Header`, `@UseGuards`, `@HttpCode`). Só informa, como hoje. Casos: o
+      `@Header('Cache-Control', 'no-store')` da 3.0 e o `.normalize('NFC')` da 9.0. (b) `tools/processo/portao-local.ts`: argumento desconhecido
+      (`--help`) imprime o uso e sai com erro, sem rodar o portão. Guardiões: `revisor-geral`, `test-engineer` e os que o
+      `portao-local.ts revisores` pedir (dono: Implementador, por correção)
+- [ ] (F7, retro, M2) **A integração toma uma trava por ambiente de teste, antes da construção da X9.** `tools/testes/integracao.setup.ts`: a segunda
+      corrida no mesmo ambiente espera a primeira e diz que está esperando; a trava se solta no fim, também quando a corrida falha ou o processo
+      morre. Hoje o despachante de uma corrida pega o job da outra em `job_registro`, e os revisores veem de 2 a 21 falhas que somem quando rodam
+      sozinhos. Medir quanto a rodada alonga. Guardiões: `revisor-geral`, `test-engineer` e os que o `portao-local.ts revisores` pedir (dono:
+      Implementador, por correção)
+- [ ] (F7, retro, P1) **Desenho novo da troca de nome na eliminação, antes da primeira escola do piloto.** Trocar no texto já decodificado, campo a
+      campo, em vez de na expressão regular sobre o JSON serializado (`packages/core/src/titular/troca-de-nome.ts`). O desenho responde: às cinco formas
+      que ainda escondem o nome (caractere invisível no meio, travessão ou sinal de menos no lugar do hífen, `\u000b` escrito como texto, barra antes de
+      palavra do meio, dois acentos na ordem trocada); ao custo do nome muito comprido, que passa do prazo de 2 s; e ao texto que a troca alonga além do
+      teto da leitura ("A troca de nome alonga textos em `jsonb`", na seção de LGPD). Até lá, **nenhuma correção nova nessa função**; a da frase
+      `TEXTO_DO_NOME_TROCADO`, decidida em 25/12, não a toca e segue por conta própria (dono: Arquiteto, o desenho; Implementador, a correção)
+
+## Da correção faltando-e-uso-do-portao (27/12/2026)
+
+Recomendações dos revisores da correção `tasks/correcoes/2026-12-27-faltando-e-uso-do-portao.md` (2ª rodada), todas no caso
+"a recusa vem antes da fila de carga" de `tools/processo/portao-local.test.ts`.
+
+- [ ] (`privacy-guardian`, `test-engineer` e `revisor-geral`) **Em máquina sem `flock`, a limpeza do caso mata o grupo do próprio Vitest:**
+      `dono.pid` é `undefined`, e `process.kill(-(dono.pid ?? 0), 'SIGKILL')` vira `kill(0)`. Só matar quando houver `pid`, tratar o evento
+      `error` do `spawn` e falhar com mensagem clara. (dono: Implementador, em `/corrigir`)
+- [ ] (`test-engineer`) **Folga na máquina carregada:** o `vi.waitFor` usa o prazo padrão de 1 s, e o processo filho tem 15 s, contra os
+      60 s dos outros casos. Subir o primeiro para uns 10 s. (dono: Implementador, em `/corrigir`)
+- [ ] (`test-engineer`) **O caso confere só a saída 2:** exigir também `argumento desconhecido: --help` na saída de erro e a saída padrão
+      vazia. (dono: Implementador, em `/corrigir`)
+
 ## Da retrospectiva da F11 (agentes, 18/12/2026)
 
 `tasks/prd-agentes/retro.md`. Aceitas pelo Joaquim em 18/12/2026 ("aprovo"). Os avisos A1 a A7 já aplicados no commit da retro.
@@ -6281,7 +6317,7 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 
 ## Da correção base-fixa-acima-do-teto, fora dela
 
-- [ ] (`2026-12-22-base-fixa-acima-do-teto`, `revisor-geral` 1ª, `conformidade-reviewer` 1ª e `test-engineer` 1ª, 22/12/2026) **A base fixa de
+- [x] *(retro da F7, 27/12/2026: o índice foi compactado, M3; as amostras do teste e rodá-lo quando o commit toca esses arquivos ficam com a X9)* (`2026-12-22-base-fixa-acima-do-teto`, `revisor-geral` 1ª, `conformidade-reviewer` 1ª e `test-engineer` 1ª, 22/12/2026) **A base fixa de
       contexto está a 55 B do que as amostras do `base-fixa.test.ts` aguentam (39.900 B, máximo 39.955 B):** a próxima decisão no índice do `CLAUDE.md`
       ou a próxima checagem nas regras 10, 20 ou 70 deixa a esteira vermelha. A retro avalia: compactar o índice de decisões ou tirá-lo da base fixa;
       em tarefa própria, as amostras das linhas 215 e 248 do teste usarem um `CLAUDE.md` encurtado na cópia; e rodar o `base-fixa.test.ts` quando o
@@ -6344,7 +6380,7 @@ Recomendações dos revisores da correção (`tasks/correcoes/2026-12-02-entrega
 
 - [ ] (chat-e-ferramentas-professor, 3.0, rodada 1, `infra-guardian`, 22/12/2026) **`mensagemDoAssistente` (`apps/api/src/ia/execucao.repository.ts`) tem plano ruim com a escola fora da estatística:** lê 477 buffers (cerca de 1 ms), contra 7 dentro dela, e o custo cresce com as mensagens da escola até o autovacuum. O plano é o mesmo sem o `apagada_em is null`, então não veio da 3.0. Saída proposta: ler a mensagem pelo id e conferir a conversa em outra leitura. (dono: Implementador, em `/corrigir`, junto do `perguntaDaChave`)
 - [x] *(feito na 13.0: a linha diz que o título também é escrito pelo professor ao renomear, e o que escapa da troca de nome)* (chat-e-ferramentas-professor, 3.0, rodada 1, `privacy-guardian`, 22/12/2026) **A linha da conversa em `docs/lgpd.md` diz que o título "vem do pedido do professor":** ele também pode ser escrito pelo próprio professor ao renomear, e um apelido ou nome parcial de aluno digitado ali escapa da troca de nome. (dono: tarefa 13.0, que já altera a linha, 13.3; ao começar, leva para o `13_task.md` este item e a ordem de entrega do `tasks.md`, o DELETE não ir à `main` antes dela)
-- [ ] (chat-e-ferramentas-professor, 3.0, rodada 1, `infra-guardian` e `conformidade-reviewer`, 22/12/2026) **Revisores em paralelo na mesma pilha de teste dão vermelho falso** em arquivo que usa a fila de IA, como as corridas de `assistente.int.test.ts`: um ambiente por revisor, ou rodadas em série. (dono: Arquiteto, na retro da F7)
+- [x] *(aceita na retro da F7, 27/12/2026: vira a M2, em "Da retrospectiva da F7")* (chat-e-ferramentas-professor, 3.0, rodada 1, `infra-guardian` e `conformidade-reviewer`, 22/12/2026) **Revisores em paralelo na mesma pilha de teste dão vermelho falso** em arquivo que usa a fila de IA, como as corridas de `assistente.int.test.ts`: um ambiente por revisor, ou rodadas em série. (dono: Arquiteto, na retro da F7)
 
 ## Da chat-e-ferramentas-professor, tarefa 13.0 (o expurgo da conversa apagada)
 
@@ -6410,7 +6446,7 @@ Recomendações dos revisores da 10.0 (`tasks/prd-chat-e-ferramentas-professor/1
       gerar. (dono: tarefa 10.0, apagar e renomear pela tela) **Feito na 10.0:** o gerar recusado relê a conversa, e o §3 passou a prever.
 - [ ] (`test-engineer`, 1ª, 23/12/2026) **A proposta sem resposta seguida de uma linha de artefato perde os dois botões** (`propostaQuePergunta`,
       `assistente/conversa.ts`, olha a última mensagem). Falta decidir o comportamento antes de escrever o caso. (dono: Implementador, em `/corrigir`)
-- [ ] (`test-engineer`, 1ª, 23/12/2026) **Revisores em paralelo na mesma fila de teste dão vermelho falso:** é do processo. (dono: retro da
+- [x] *(aceita na retro da F7, 27/12/2026: vira a M2, em "Da retrospectiva da F7")* (`test-engineer`, 1ª, 23/12/2026) **Revisores em paralelo na mesma fila de teste dão vermelho falso:** é do processo. (dono: retro da
       chat-e-ferramentas-professor)
 - [ ] *(decidido pelo Joaquim em 23/12/2026: só acompanhar no piloto, sem mudança no código)* (`infra-guardian`, 1ª, 23/12/2026) **Uma professora sozinha pode ocupar as 4 vagas `ferramenta` da escola** gerando em várias conversas, agora que a
       geração é de cada uma: acompanhar a espera da fila por escola no piloto. (dono: Joaquim)
@@ -6426,7 +6462,7 @@ Recomendações dos revisores da 10.0 (`tasks/prd-chat-e-ferramentas-professor/1
 - [ ] (`revisor-geral`, 2ª, 23/12/2026) **A linha pode aparecer acima do cartão por um instante,** se a conversa for lida antes de o cartão ler a
       conclusão. Visto no código, não medido. (dono: Implementador, em `/corrigir`)
 - [ ] (`test-engineer`, 2ª, 23/12/2026) **Falta um caso que feche o cartão, abra outro e confira a ordem da linha.** (dono: Implementador, em `/corrigir`)
-- [ ] (`test-engineer`, 2ª, 23/12/2026) **`portao-local.ts` roda o portão inteiro com argumento desconhecido** (`--help`): é do processo. (dono: retro da
+- [x] *(aceita na retro da F7, 27/12/2026: vira a M4, em "Da retrospectiva da F7")* (`test-engineer`, 2ª, 23/12/2026) **`portao-local.ts` roda o portão inteiro com argumento desconhecido** (`--help`): é do processo. (dono: retro da
       chat-e-ferramentas-professor)
 
 ## Da correção 2026-12-23-gitleaks-historico-acima-do-prazo, fora dela
@@ -6518,7 +6554,7 @@ Recomendações dos revisores da 7.0 (`tasks/prd-chat-e-ferramentas-professor/7_
       sair e voltar**, contra o "o texto fica na caixa" do RF7 (`prd.md` da chat-e-ferramentas-professor). Junto, na mesma decisão: a frase "Resuma o
       pedido" aparece com a caixa vazia na volta; e o Início e `/conversa` dividem a marca, então com o 422 chegando no Início a caixa de `/conversa`
       fica depois vazia com a frase, sem caso em `Home.test.tsx`. Sugerido: gravar a marca na primeira vez que ela mexe no texto. (dono: Joaquim)
-- [ ] (`test-engineer`, 1ª, 23/12/2026) **A suíte de IA em paralelo cruza jobs no banco de teste:** isolar por bancada na `fila-de-ia.fixture.ts`.
+- [x] *(aceita na retro da F7, 27/12/2026: vira a M2, em "Da retrospectiva da F7")* (`test-engineer`, 1ª, 23/12/2026) **A suíte de IA em paralelo cruza jobs no banco de teste:** isolar por bancada na `fila-de-ia.fixture.ts`.
       (dono: retro da chat-e-ferramentas-professor)
 - [ ] (`test-engineer`, 2ª, 23/12/2026) **O caso com turma e conversa de outra escola confere só o corpo;** falta o status 422 (`assistente.int.test.ts`).
       (dono: tarefa 9.0)
@@ -6542,7 +6578,7 @@ Recomendações dos revisores da 7.0 (`tasks/prd-chat-e-ferramentas-professor/7_
 - [x] *(feito na correção `2026-12-23-eliminacao-quebras-e-controles`)* (`privacy-guardian`, 1ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **A letra com dois acentos escrita pela metade deixou de casar**:
       "Nguyễn" como `ê` + til, no cadastro e no texto, casava antes e agora não, e o pedido conclui com `nomeTrocado = true`. Casar as formas
       intermediárias, ou ao menos a grafia original do cadastro. (dono: Implementador, em `/corrigir`)
-- [ ] (`infra-guardian`, 1ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) **Medir a faixa da troca de nome na VPS**: aqui o pior caso dentro do
+- [ ] (`infra-guardian`, 1ª, 23/12/2026, correção `nome-nfc-nfd-na-eliminacao`) *(espera o desenho da P1 da retro da F7, sem correção avulsa; dono: Arquiteto)* **Medir a faixa da troca de nome na VPS**: aqui o pior caso dentro do
       orçamento levou 1,56 s, sob o `statement_timeout` de 2 s. Se a VPS for mais lenta, baixar `ORCAMENTO_DA_FAIXA_EM_BYTES`: a faixa que passa de
       2 s falha o job, e a repetição tende a falhar no mesmo ponto. (dono: Implementador, em `/corrigir`)
 - [ ] (`test-engineer` e `revisor-geral`, correção `2026-12-23-escolas-achadas-na-operacao`, 1ª, 24/12/2026) **A conta das escolas que ficam na frente na ordem por nome não está escrita:**
@@ -6599,7 +6635,7 @@ Recomendações dos revisores da 15.0 (`tasks/prd-chat-e-ferramentas-professor/1
       (dono: Validador, na validação da F7) — validação da F7, 26/12/2026: fotografada nos dois tamanhos; a linha no topo, o cartão abaixo
 - [x] (`conformidade-reviewer`, 1ª e 2ª, 24/12/2026) **A 360 px, rolando, conferir que "Feito pela IA…" e "Abrir em Criados" aparecem juntos.** (dono: Validador,
       na validação da F7) — validação da F7, 26/12/2026: aparecem juntos
-- [ ] (`Implementador`, `privacy-guardian`, `conformidade-reviewer` e `revisor-geral`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **PRIORIDADE, antes do piloto:
+- [ ] (`Implementador`, `privacy-guardian`, `conformidade-reviewer` e `revisor-geral`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) *(espera o desenho da P1 da retro da F7, sem correção avulsa; dono: Arquiteto)* **PRIORIDADE, antes do piloto:
       caractere invisível no meio do nome ainda o esconde da troca** (hífen opcional U+00AD, espaço de largura zero U+200B a U+200D, comuns em texto
       copiado de PDF), e o pedido conclui com `nomeTrocado = true`, que a escola repassa à família. O invisível pede uma
       classe opcional entre todas as letras, com o custo da faixa medido antes. O `it.each` de "não é separador", em `eliminar-titular.int.test.ts`, também não
@@ -6609,13 +6645,13 @@ Recomendações dos revisores da 15.0 (`tasks/prd-chat-e-ferramentas-professor/1
       de trocas. Já era assim antes. **Decidido pelo Joaquim em 25/12/2026: as duas coisas**, numa correção avulsa: a frase diz que o nome foi procurado e trocado onde apareceu escrito por
       completo; `nomeTrocado` sai do total de trocas (hoje é `true` sempre que a troca roda, `packages/core/src/titular/eliminacao-do-titular.ts`); e entra junto a recusa do nome só de controles
       (item do `Arquiteto`, abaixo). Momento: depois do pouso da F7 e antes do piloto. (dono: Implementador, em `/corrigir`, aberta pelo Orquestrador)
-- [ ] (`privacy-guardian`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **Travessão (U+2014) e sinal de menos (U+2212) no lugar do hífen ainda escondem o nome**
+- [ ] (`privacy-guardian`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) *(espera o desenho da P1 da retro da F7, sem correção avulsa; dono: Arquiteto)* **Travessão (U+2014) e sinal de menos (U+2212) no lugar do hífen ainda escondem o nome**
       (`HIFENS_DO_NOME`): muda o que a troca, o homônimo e a busca casam. (dono: Implementador, em `/corrigir`)
-- [ ] (`test-engineer`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **`\u000b` escrito como texto antes do nome ainda o esconde:** o `b` e o dígito do código contam como
+- [ ] (`test-engineer`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) *(espera o desenho da P1 da retro da F7, sem correção avulsa; dono: Arquiteto)* **`\u000b` escrito como texto antes do nome ainda o esconde:** o `b` e o dígito do código contam como
       letra. (dono: Implementador, em `/corrigir`)
-- [ ] (`test-engineer`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **A barra escrita antes de palavra do meio que começa por `n`, `t`, `r`, `b` ou `f` (`ana\nunes`) não
+- [ ] (`test-engineer`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) *(espera o desenho da P1 da retro da F7, sem correção avulsa; dono: Arquiteto)* **A barra escrita antes de palavra do meio que começa por `n`, `t`, `r`, `b` ou `f` (`ana\nunes`) não
       casa "Ana Nunes":** a letra é lida como parte do separador. (dono: Implementador, em `/corrigir`)
-- [ ] (`revisor-geral`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **Na letra de dois acentos, os dois soltos na ordem trocada não casam** ("Việt" como `e` +
+- [ ] (`revisor-geral`, 1ª, 23/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) *(espera o desenho da P1 da retro da F7, sem correção avulsa; dono: Arquiteto)* **Na letra de dois acentos, os dois soltos na ordem trocada não casam** ("Việt" como `e` +
       U+0302 + U+0323), e o homônimo e a busca acham. (dono: Implementador, em `/corrigir`)
 - [ ] (`revisor-geral`, 2ª, 24/12/2026, correção `2026-12-23-eliminacao-quebras-e-controles`) **O comentário de `padraoDoNome` ficou longo**: deixar o essencial e a referência à
       seção 5 da `techspec.md` do F3. (dono: Implementador, em `/corrigir`)

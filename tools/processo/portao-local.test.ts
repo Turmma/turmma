@@ -1,9 +1,9 @@
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { ARGUMENTOS_COMPOSE, servicosDeJob } from '../ci/compose.ts'
 import { GUARDAS_DA_ESTEIRA } from '../ci/etapas-de-guarda.ts'
 import { etapasDoE2e, tetoDoE2e } from '../ci/prazo-do-e2e.ts'
@@ -339,6 +339,72 @@ describe('a divergência cita o cenarios.md da spec (M3 da retro da F6b)', () =>
         // A fila de carga de teste: a de verdade é a que o portão que roda os testes segura.
         env: { ...process.env, CLAUDE_PROJECT_DIR: raiz, EDUCA_FILA_DE_CARGA: join(raiz, 'fila.lock') },
       })
+
+    // M4 da retro da F7: o `--help` rodava o portão inteiro.
+    it.each([
+      { nome: '--help', argumentos: ['--help'], desconhecido: '--help' },
+      { nome: 'bandeira que não existe junto de --tarefa', argumentos: ['--tarefa', '--rapido', 'tasks/prd-x/3_task.md'], desconhecido: '--rapido' },
+      { nome: 'comando escrito errado', argumentos: ['conferi'], desconhecido: 'conferi' },
+      { nome: 'documento sem --tarefa', argumentos: ['tasks/prd-x/3_task.md'], desconhecido: 'tasks/prd-x/3_task.md' },
+      { nome: 'documento que não existe', argumentos: ['--tarefa', 'tasks/prd-x/9_task.md'], desconhecido: 'tasks/prd-x/9_task.md' },
+      { nome: 'teste que não existe', argumentos: ['--tarefa', 'apps/api/test/sumiu.int.test.ts'], desconhecido: 'apps/api/test/sumiu.int.test.ts' },
+    ])('argumento desconhecido ($nome): imprime o uso, sai 2 e não roda o portão', ({ argumentos, desconhecido }) => {
+      const saida = rodar(repositorio('nenhuma', false), ...argumentos)
+      expect(saida.stderr).toContain(`argumento desconhecido: ${desconhecido}\n`)
+      expect(saida.stderr).toContain('uso: node tools/processo/portao-local.ts --tarefa [documento.md] [testes...]')
+      expect(saida.stdout).toBe('')
+      expect(saida.status).toBe(2)
+    })
+
+    it('o teste por caminho absoluto, que os alvos ignorariam, também é desconhecido', () => {
+      const raiz = repositorio('nenhuma', false)
+      const absoluto = join(raiz, 'apps/api/test/existe.int.test.ts')
+      mkdirSync(dirname(absoluto), { recursive: true })
+      writeFileSync(absoluto, '')
+      const saida = rodar(raiz, '--tarefa', absoluto)
+      expect(saida.stderr).toContain(`argumento desconhecido: ${absoluto}\n`)
+      expect(saida.status).toBe(2)
+    })
+
+    it('o teste que existe, pelo caminho relativo à raiz, passa junto do documento', () => {
+      const raiz = repositorio('nenhuma', false)
+      mkdirSync(join(raiz, 'apps/api/test'), { recursive: true })
+      writeFileSync(join(raiz, 'apps/api/test/existe.int.test.ts'), '')
+      const saida = rodar(raiz, '--tarefa', 'tasks/prd-x/3_task.md', 'apps/api/test/existe.int.test.ts')
+      expect(saida.stderr).not.toContain('argumento desconhecido')
+      expect(saida.stdout).toContain('▶ ')
+    })
+
+    it('a recusa vem antes da fila de carga: com a vez ocupada, o --help responde sem esperar', async () => {
+      const raiz = repositorio('nenhuma', false)
+      const fila = join(raiz, 'fila.lock')
+      // Grupo próprio: o `sleep` herda a trava do `flock`, e os dois saem juntos no fim.
+      const dono = spawn('flock', [fila, 'sleep', '120'], { detached: true, stdio: 'ignore' })
+      try {
+        await vi.waitFor(() => expect(spawnSync('flock', ['-n', fila, 'true']).status).toBe(1))
+        const saida = spawnSync(process.execPath, [...process.execArgv, script, '--help'], {
+          cwd: raiz,
+          encoding: 'utf8',
+          timeout: 15_000,
+          // Sem o `CI` da esteira, em que não há fila.
+          env: { ...process.env, CI: '', CLAUDE_PROJECT_DIR: raiz, EDUCA_FILA_DE_CARGA: fila },
+        })
+        expect(saida.status).toBe(2)
+      } finally {
+        process.kill(-(dono.pid ?? 0), 'SIGKILL')
+      }
+    })
+
+    it.each([
+      { nome: '--tarefa com documento absoluto', argumentos: (raiz: string) => ['--tarefa', join(raiz, 'tasks/prd-x/3_task.md')] },
+      { nome: '--e2e e --infra', argumentos: () => ['--e2e', '--infra'] },
+    ])('o argumento conhecido passa: $nome', ({ argumentos }) => {
+      const raiz = repositorio('nenhuma')
+      const saida = rodar(raiz, ...argumentos(raiz))
+      expect(saida.stderr).not.toContain('argumento desconhecido')
+      // Chegou ao portão: o primeiro passo dele é impresso.
+      expect(saida.stdout).toContain('▶ ')
+    })
 
     it('`revisores` lista a divergência sem cenarios.md entre os bloqueios e sai 1', () => {
       const saida = rodar(repositorio('| Sem cenário | porque | `techspec.md` §4 |'), 'revisores', 'tasks/prd-x/3_task.md')

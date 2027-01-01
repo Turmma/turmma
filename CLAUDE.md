@@ -52,7 +52,7 @@ não confiar, a escola não compra.
 
 ## Decisões tomadas
 
-Uma linha por decisão: número e título. O texto completo, com o motivo e as revisões, está em
+Uma linha por decisão de produto: número e título. O texto completo, com o motivo e as revisões, está em
 `docs/decisoes.md`. **Leia a decisão lá antes de citá-la, de discuti-la de novo ou de implementar
 algo que dependa dela.** Nova decisão ou revisão entra lá e aqui, pela skill `registrar-decisao`.
 
@@ -72,23 +72,14 @@ algo que dependa dela.** Nova decisão ou revisão entra lá e aqui, pela skill 
 | D12 | Backend e frontend separados, multi-tenant, sem trava de fornecedor |
 | D13 | IA por porta e adaptador, com Ollama local no desenvolvimento |
 | D14 | Orçamento de tokens por aluno e por escola, medido desde a primeira chamada |
-| D15 | Construção do zero |
-| D16 | A stack está ratificada |
 | D17 | Agentes têm nome de função, não nome próprio |
 | D18 | Chat e ferramentas são o mesmo motor |
 | D19 | Tutor fora da sala: configuração da escola por turma, desligada por padrão |
 | D20 | Escola particular e rede pública, alvo juntas |
 | D21 | Banco público de questões do ENEM, no F7 |
 | D22 | A ingestão começa pelo upload de PDF licenciado |
-| D23 | O trabalho acontece na `develop`; `release` e `main` por merge |
 | D24 | Quatro coisas que a coordenação vê na primeira semana |
-| D25 | Infra do primeiro ano para até dez escolas |
-| D26 | Banco, Redis e storage na VPS no início, gerenciados na migração |
-| D27 | 99,5% de disponibilidade no horário letivo |
-| D28 | Hospedagem em região Brasil |
 | D29 | Modelo em produção por API, com contrato e reserva |
-| D30 | Infra custa até R$ 2 por aluno por mês |
-| D31 | Produção na VPS, com deploy automático pela `main` |
 | D32 | Três agentes: Assistente de ensino, Tutor e Analista de desempenho escolar |
 | D33 | Nota de objetiva aprovada em lote, com os fora da curva abertos antes |
 | D34 | Aluno em risco nomeado só ao professor da turma |
@@ -99,7 +90,6 @@ algo que dependa dela.** Nova decisão ou revisão entra lá e aqui, pela skill 
 | D39 | IA custa até R$ 5 por aluno por mês na escola particular |
 | D40 | A escola paga por aluno, sem crédito visível |
 | D41 | Rede pública: pacote de rede com piso de preço |
-| D42 | O provedor de nuvem é escolhido na migração, AWS como candidata |
 | D43 | Recorte: 6º ao 9º ano e Ensino Médio, em qualquer computador da escola |
 | D44 | Assistente com agentes supervisionados |
 | D45 | O professor é medido em espelho, sem ranking |
@@ -109,8 +99,6 @@ algo que dependa dela.** Nova decisão ou revisão entra lá e aqui, pela skill 
 | D49 | Fila de jobs com entrega ao menos uma vez e idempotência |
 | D50 | Preço por aluno com faixas de pacote |
 | D51 | Toda tela responsiva e usável no celular |
-| D52 | Integração da infra fora do portão de toda tarefa, na esteira |
-| D53 | Processo enxugado onde repetia trabalho |
 | D54 | O produto se chama Turmma |
 | D55 | Discursiva e redação: a IA não corrige, não dá nota nem sugere nota, e não pré-corrige |
 | D56 | Na objetiva, a validação humana é registrada |
@@ -128,27 +116,23 @@ algo que dependa dela.** Nova decisão ou revisão entra lá e aqui, pela skill 
 | D68 | Busca na web por ativação do professor |
 | D69 | "Turmas" na navegação do professor, desde o F6 |
 | D70 | Sair da aba é fato mostrado ao professor, só durante a prova |
-| D71 | MVP de apresentação depois do F1, com dado sintético |
 | D72 | A pele do produto é uma só em todas as telas |
 | D73 | Cada item da navegação só aparece com a fase dele |
 | D74 | É ferramenta o que entrega um output próprio |
 | D75 | O material da escola entra pela coordenação |
 | D76 | Painel de operação da equipe Turmma |
-| D77 | O MVP de apresentação (A2 a A5) é uma fatia só, com processo enxuto |
-| D78 | O processo roda no Maestri: um andar por spec, um comando |
-| D79 | O processo é revisto para tempo |
 | D80 | A pele é o sistema Turmma; o mockup de outubro é só referência |
 | D81 | Padrão de mercado antes de mecanismo próprio |
-| D82 | A produção roda em VPS em região Brasil, não na VM de casa |
 | D83 | A prova no papel é a F6b: folha lida por foto, sem IA, versões escolhidas pelo professor |
 | D84 | A fatia do piloto: professor, coordenação e família, com o Tutor pronto e liberado por escola |
 | D85 | O arquivo do titular traz os atos sobre ele, sem o autor |
-| D86 | Retro em paralelo e curta |
 | D87 | A Semana do professor mostra só a escola ativa |
 | D88 | "Precisa de atenção" por habilidade e entrega; destaques sem comparar colegas |
 | D89 | A folha da prova no papel é lida no navegador, sem guardar imagem |
-| D90 | Duas specs em paralelo, sem tirar revisão |
 | D91 | O Tutor sem resposta aparece ao professor |
+
+Só de processo, infra e MVP, valem igual e aqui ficam pelo número (a nova desse tipo também): D15, D16, D23, D25 a D28,
+D30, D31, D42, D52, D53, D71, D77 a D79, D82, D86, D90.
 
 ## Conflitos já resolvidos e decisões em aberto
 

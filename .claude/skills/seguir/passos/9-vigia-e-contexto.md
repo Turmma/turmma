@@ -4,7 +4,10 @@ A rotina `Vigia do processo` roda a cada 30 minutos e só manda **`/vigia`** qua
 antes de acordar você, o `--pre-run` dela roda o filtro `tools/processo/vigia.ts` e o quadro das linhas,
 e com o time trabalhando não manda nada. A skill da vigia é própria e curta (`.claude/skills/vigia/SKILL.md`).
 Ligue a rotina enquanto houver trabalho correndo e desligue-a no fim e em toda parada em que nenhuma tarefa
-segue (passo 7). Só a crie se `maestri routine list` não a mostrar, para não ficar com duas:
+segue (passo 7), **com a esteira do último encontro já lida**: sem tarefa a partir (acabou a lista, ou ela espera o
+Joaquim), ninguém mais a leria. Espere o veredito com `gh run watch <id> --exit-status` em segundo plano, que o acorda, e
+`VERMELHA` vira correção (passo 6). Na F7, um vermelho das 03:36 só virou correção às 12:21.
+Só crie a rotina se `maestri routine list` não a mostrar, para não ficar com duas:
 
 ```bash
 maestri routine show "Vigia do processo"         # o comando é {{output}}, com o --pre-run abaixo?

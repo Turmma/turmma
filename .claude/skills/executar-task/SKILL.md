@@ -90,7 +90,7 @@ Antes de pedir a rodada, rode `node tools/processo/mutacoes.ts --faltando <docum
 em "Mutações", ou a meia linha do motivo, e o começo de "Mutações" leva a linha `--faltando: <n> linhas (<n> blocos, <n>
 motivos)`. Vale para o código de `tools/` também. Na X4, a 4.0 e a 6.0 reprovaram por linha que ele já apontava. **O
 `--faltando` é o piso, não a lista**: ele lê também `infra/scripts/` e a migration `.sql` (`CHECK (`, `TRIGGER`, `WHEN (`, `REFERENCES`), o `.for(` e o ternário de
-dentro de `${…}`, o `return` e a arrow sem chaves com comparação e o limite do zod em `packages/shared/src`; a linha com vários termos (`and(eq(a), eq(b))`, `a && b`, `a || b`) sai **um item por termo**, e
+dentro de `${…}`, o `return` e a arrow sem chaves com comparação, o limite do zod em `packages/shared/src` e, na produção, a transformação de texto ou de lista (`.normalize(`, `.trim(`, `.filter(` e parecidas, sem o `.map` e o `.join`) e o decorador que muda a resposta ou a guarda (`@Header`, `@UseGuards`, `@RequirePermissao`); a linha com vários termos (`and(eq(a), eq(b))`, `a && b`, `a || b`) sai **um item por termo**, e
 o termo só deixa a lista com um bloco que o **tire e deixe os outros** (trocar a linha inteira, ou citá-la como contexto, não o alcança) ou
 com um motivo na seção "Mutações" cuja crase seja **igual** ao termo (de três caracteres ou mais); a linha de SQL ou de Lua em template string (`sql`, `execute(`, `query(`,
 `eval(`, `defineCommand`, `redis.call`) também é listada, sem condição de TypeScript. O `and(` ou o `or(` que abre e fecha em linhas diferentes
@@ -178,9 +178,12 @@ spec que o procurava justamente na tela trocada cai na esteira. Troca de texto d
 
 **Mudou a estrutura de uma tela** (tirou um título, um cartão, um item da navegação, ou levou um texto para outro elemento)? Rode
 isolados, antes do portão, os specs de jornada que passam por ela: `e2e/casca.spec.ts`, `e2e/escola-montada.spec.ts`,
-`e2e/aluno-fluxo.spec.ts` (aluno) e `e2e/roteiro-da-demonstracao.spec.ts`. Eles procuram por papel e lugar
+`e2e/aluno-fluxo.spec.ts` (aluno), `e2e/professor-lugares.spec.ts` e `e2e/acesso-da-turma.spec.ts` (professor) e
+`e2e/roteiro-da-demonstracao.spec.ts`. Eles procuram por papel e lugar
 (`getByRole('heading', { name })`, a lista de navegações), não por texto removido, e o portão não os puxa: na X4, os três
 caíram só na esteira (o W12 pela 2.0, o Tutor pausado pela 3.0, o W1 pela correção do Eu).
+Mudou uma tarefa de IA (`packages/core/src/ia/tasks/`) ou o que ela devolve? Rode `apps/api/src/ia/ia.int.test.ts` e
+`apps/api/src/ia/limite-da-execucao.int.test.ts`. Na F7, a 9.0, a 16.0 e a 18.0 deixaram sete esteiras vermelhas assim.
 
 Mudou código da web ou da API depois de subir o ambiente do e2e: repita o comando do
 `tools/ci/e2e.ts`, que reconstrói. Comando que passa de dois minutos roda em segundo plano

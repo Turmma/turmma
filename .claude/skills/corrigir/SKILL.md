@@ -82,6 +82,11 @@ A causa que fica de fora (no `TODO.md`, porque é decisão de outro) não deixa 
 espera, e ele derrubou a esteira dois dias depois. A `sair-de-eu-cai-em-bem-vindo` deixou o `aluno-introducao.spec.ts:237`
 do mesmo jeito.
 
+A função que já teve uma correção nesta spec pelo mesmo tipo de defeito (`git log --oneline -- <arquivo>`) não ganha a
+segunda sem o Arquiteto: envie `/seguir DIVERGÊNCIA de Implementador`, com `Motivo: desenho`, dizendo a correção anterior e
+a forma nova. Na F7, a troca de nome da eliminação teve três seguidas; cada uma deixou outra forma aberta, e a segunda
+trouxe uma regressão.
+
 ## 3. Reproduzir
 
 Escreva ou ajuste o teste que falha **por causa** do defeito e rode só ele: tem de ficar vermelho.

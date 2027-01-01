@@ -65,7 +65,7 @@ A estrutura que a spec estende tem leitores que já existem: um tipo novo de que
 objetiva, um estado novo. Liste-os com `grep` (`conteudo.questoes`, `acertos`, `total`, o estado) e diga na Tech Spec o
 que cada tela passa a mostrar. Na F6c, a lista de Tarefas do aluno dizia "acertos por habilidade" na redação e contava
 só as objetivas ("0 questões · 0 de 0"). Isso custou uma correção e o crítico C2 da validação. Um código de erro novo é um
-estado novo. Quem o lê: a supervisão do Tutor (`SEM_RESPOSTA_DO_TUTOR`), o freio, o pacote, o "Tentar de novo" da tela.
+estado novo. Quem o lê: a supervisão do Tutor (`SEM_RESPOSTA_POR_CODIGO`, onde se decide), o freio, o pacote, o "Tentar de novo" da tela.
 A Tech Spec diz como cada um o conta. Na F11, o `LIMITE_DA_EXECUCAO` entrou sem a supervisão, e a pergunta cortada sumia
 do que o professor vê (8.0, `conformidade-reviewer`).
 
@@ -145,6 +145,17 @@ menu) e diz, a 360 px, a 768 px e a 1366 × 768, onde ela fica, o que acontece q
 abaixo dela. Na F11, a busca da aba Funções (12.0) levou três AJUSTES seguidos do `frontend-reviewer`, cada correção
 abrindo o defeito seguinte (a página rolava, o foco ficou atrás da caixa, o toque no celular caía no vazio), até o
 limite de rodadas.
+
+Se a funcionalidade **transforma um texto** (normaliza, apara, corta, troca um trecho por outro), a Tech Spec diz: em que
+ponto, um só, isso acontece, e quem compara o resultado com o original (a tela que procura o pedido que enviou); quem lê o
+campo com teto, e se o texto trocado ainda cabe; e que o limite de tamanho vem **antes** da transformação, com o custo medido
+no maior corpo que a rota aceita. Na F7, a 4.0 e a 7.0 levaram cinco reprovações por isso.
+
+Tela que **relê, continua ou troca de item sem remontar** (lista em partes, conversa, resposta que chega depois): a Tech
+Spec traz a tabela dos encontros, e não só a dos estados: o toque durante a releitura; o "Tentar de novo" depois de o
+servidor já ter aceitado; o item trocado com a resposta do anterior a caminho; a linha que chega e empurra o que a pessoa
+ia tocar. Cada linha diz o que se vê e o caso que a prova. Na F7, a 2.0, a 6.0, a 14.0 e a 17.0 levaram cinco reprovações
+e três AJUSTES por isso.
 
 Se a funcionalidade tem uma **guarda que lê linguagem aberta** (linha de comando do shell, opções do git,
 expressão regular sobre código), a Tech Spec escreve a gramática que a guarda aceita e diz que **o resto
