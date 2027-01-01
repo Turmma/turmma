@@ -6,7 +6,7 @@
 
 ## Lista
 
-- [ ] **1.0 — A máquina tem três linhas, e as duas specs as enxergam** (grande)
+- [x] **1.0 — A máquina tem três linhas, e as duas specs as enxergam** (grande)
   A partida e a abertura recusam a linha que outra spec ou correção avulsa ocupa, lendo os quadros de todos os andares. Nasce o registro da máquina: dono de cada spec, número de decisão e paradas.
 - [ ] **2.0 — A spec atual tem prioridade, e as duas não mexem no mesmo arquivo** (grande)
   A linha que a atual não consegue usar vai para a seguinte; quando a atual volta a precisar, leva a próxima que se soltar. Tarefas que se tocam não correm juntas, de uma spec para a outra.

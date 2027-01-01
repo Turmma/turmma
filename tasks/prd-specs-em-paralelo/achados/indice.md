@@ -26,3 +26,11 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2027-01-01 03:06:27 | `infra-guardian` | 4ª | APROVADO | `revisao-spec` | 3, abaixo |
 | 2027-01-01 03:06:55 | `test-engineer` | 4ª | REPROVADO | `revisao-spec` | `techspec.md:60` e `cenarios.md:93`: pela letra do item 2, uma tarefa nova de `a` passa na frente da correção da própria `a`. |
 | 2027-01-01 03:08:10 | `test-engineer` | 5ª | APROVADO | `revisao-spec` | `cenarios.md:17` e `techspec.md:60`: o `abrir <n> <checkout>` não recebe para que é a linha. A Tech Spec fala no "`abrir` para ela" sem dizer como o comando… |
+| 2027-01-01 13:23:59 | `privacy-guardian` | 1ª | APROVADO | `1_task` | Avisar quem digita que `pergunta` e `motivo` não levam dado de pessoa nem segredo. Hoje isso está só na techspec §7, que quem roda o comando não lê. Basta uma… |
+| 2027-01-01 13:24:36 | `revisor-geral` | 1ª | APROVADO | `1_task` | `tools/processo/maquina.ts:284`: `maestri floor status` sem `--floor` publica no andar do terminal que chama, segundo a ajuda do próprio `maestri`. O `cwd:… |
+| 2027-01-01 13:24:41 | `infra-guardian` | 1ª | APROVADO | `1_task` | HEAD solto: em `tools/processo/maquina.ts`, `quadroValido` descarta o quadro quando a branch do andar não bate com a dele. Num andar de spec com HEAD solto (um… |
+| 2027-01-01 13:27:46 | `test-engineer` | 1ª | REPROVADO | `1_task` | A mutação da C7 fica vermelha pelo prazo, e não pela corrida (`tasks/prd-specs-em-paralelo/1_task.md:246-251`). |
+| 2027-01-01 13:59:26 | `privacy-guardian` | 2ª | APROVADO | `1_task` | da 1ª rodada: as duas foram aplicadas. |
+| 2027-01-01 13:59:37 | `revisor-geral` | 2ª | APROVADO | `1_task` | `tasks/prd-specs-em-paralelo/tasks.md:9`: a 1.0 continua `[ ]`, e esta recomendação da 1ª rodada não aparece em "Recomendações sem aplicar". Marque a tarefa e… |
+| 2027-01-01 13:59:39 | `test-engineer` | 2ª | APROVADO | `1_task` | nenhuma nova. O JSON quebrado em `linhas.json` ou `avulsa.json` e o andar com HEAD solto estão no `TODO.md`, com o pedido de teste e mutação. |
+| 2027-01-01 13:59:39 | `infra-guardian` | 2ª | APROVADO | `1_task` | nenhuma nova. As duas da 1ª rodada (HEAD solto e JSON quebrado em `linhas.json` ou `avulsa.json`) estão no `TODO.md`, com o motivo no documento da tarefa. |

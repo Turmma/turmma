@@ -12,8 +12,8 @@ A correção avulsa, ou a da atual, que não acha linha entra numa espera e leva
 
 - `techspec.md` §3, §5.1 (item 2, "Correção" e quadro), §5.5 (`tempo`), §7c; `prd.md` RF6, RF8, RF16, RF17, §7
 - `cenarios.md`, parte A: `avulsa`, `tempo`, `partida`, `encontro`, "Registro e espera"; partes C, D e E
-- `maquina.ts` (1.0) e `prioridade.ts` (2.0)
-- `linhas.ts:637` e `:701`: a comparação com o primeiro pai, que a RF10.17 corrige
+- `maquina.ts` (1.0) e `prioridade.ts` (2.0). O `avulsa.json` que esta tarefa grava tem o formato `Avulsa` de `maquina.ts` (`slug`, `linha`, `desde`), que a 1.0 já lê
+- `linhas.ts:598` e `:662`: a comparação com o primeiro pai, que a RF10.17 corrige
 - `.claude/rules/40-testes.md`. Cada id da tabela de testes está no `cenarios.md`, parte B ou C, com a mutação que o derruba
 
 ## Subtarefas

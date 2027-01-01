@@ -13,6 +13,7 @@ Cada Orquestrador sabe qual spec é a dele, com a sua vigia e a sua limpeza, e o
 - `techspec.md` §9, §12 (dois Maestros); `prd.md` RF1, RF2, RF17, RF18
 - `cenarios.md`, parte E: as linhas do `seguir/`, do `protocolo.md`, do `time.md` e da `vigia`
 - `vigia.ts`; `contexto-inicial.sh`; os passos 6 e 9, com o comando da limpeza
+- `maquina.ts parada` (1.0): o `maestri floor status` publica no andar do terminal que chama. O texto que manda usar a `parada` diz que ela roda num terminal do térreo
 - A resposta do Orquestrador sobre dois terminais Maestro (`estado.md`). Não dá: o `PEDIDO de comando` entra no passo 11
 - `SKILL.md`, `protocolo.md` e passo 6 somam 23.999 B, e o teto é 24.000
 - `.claude/rules/40-testes.md`. Cada id da tabela de testes está no `cenarios.md`, parte B ou C, com a mutação que o derruba

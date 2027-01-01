@@ -35,6 +35,15 @@ responde:
 Mensagem colada no Orquestrador que começa com `/seguir ` é reconhecida pelo hook `.claude/hooks/aviso-de-sessao.sh`, que
 manda ler a skill e seguir com ela.
 
+## O dono de cada spec
+
+Com duas specs, cada uma tem o seu Orquestrador no registro da máquina. Sem o Maestri não há `MAESTRI_TERMINAL_ID`, e o
+dono se registra pelo nome:
+
+```bash
+node tools/processo/maquina.ts dono <funcionalidade> <nome do terminal do Orquestrador>
+```
+
 ## Quando o hook de commit quebra
 
 O hook do portão (`tools/processo/hook-revisoes.ts`) roda em todo `Bash` de sessão com papel. Se um conserto em

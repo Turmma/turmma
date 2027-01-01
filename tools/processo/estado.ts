@@ -14,6 +14,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { arquivosAlterados, DOCUMENTO_QUE_UMA_SUITE_LE } from './caducidade.ts'
 import { lerRevisoes, REVISORES_COM_VETO, revisoresObrigatorios, type Revisao } from './documento-de-revisao.ts'
+import { PREFIXO_DA_BRANCH_DE_SPEC } from './quadro.ts'
 
 export type Marca = 'pendente' | 'andamento' | 'concluida'
 
@@ -47,8 +48,7 @@ export type Fase =
 
 export type VereditoDaValidacao = 'APROVADA' | 'APROVADA COM RESSALVAS' | 'REPROVADA'
 
-/** O prefixo da branch de uma spec: é o que separa "validada, falta pousar" de "pousada, falta a retro". */
-export const PREFIXO_DA_BRANCH_DE_SPEC = 'spec/'
+export { PREFIXO_DA_BRANCH_DE_SPEC }
 
 /** Os guardiões com veto que uma tarefa marca; `test-engineer` e `revisor-geral` toda tarefa tem e não dizem o porte. */
 const GUARDIOES = REVISORES_COM_VETO.filter((revisor) => revisor !== 'test-engineer' && revisor !== 'revisor-geral')

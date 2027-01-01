@@ -46,7 +46,7 @@ Liste todo arquivo que precisa mudar para ficar coerente com a decisão:
 | Onde | O que verificar |
 |---|---|
 | `docs/decisoes.md` | texto completo da D<n> nova, ou o `Revista em` da D<n> revista |
-| `CLAUDE.md` | linha da D<n> no índice "Decisões tomadas" (nova, ou o título reescrito se a revisão o muda) |
+| `CLAUDE.md` | linha da D<n> de produto no índice "Decisões tomadas" (nova, ou o título reescrito se a revisão o muda); a só de processo não ganha linha (item 4) |
 | `docs/decisoes-em-aberto.md`, topo de `docs/decisoes.md` | o item de decisão em aberto que a D<n> fecha; o conflito resolvido que ela registra |
 | `ROADMAP.md` | escopo e critério de pronto das funcionalidades afetadas |
 | `TODO.md` | item fora do código que foi resolvido ou criado |
@@ -68,13 +68,16 @@ Formato da decisão, igual às existentes:
 ```
 
 O texto completo vai em `docs/decisoes.md`. No índice do `CLAUDE.md`, uma linha só, com o título curto:
-`| D<n> | <título, sem o motivo> |`.
+`| D<n> | <título, sem o motivo> |`. Decisão só de processo, infraestrutura ou MVP não ganha linha própria:
+entra na linha que as agrupa ("Só de processo, infra e MVP…"), só pelo número.
 
 Antes do commit, rode `npx vitest run tools/processo/harness/base-fixa.test.ts`. Passou do limite: enxugue o `CLAUDE.md` (o
 título da linha, ou um parágrafo que repete um documento), nunca suba o limite. Na F2b, a linha da D87 deixou a base 6 B
 acima, e a 1.0 parou numa `DIVERGÊNCIA` de portão que não era dela.
 
-Numeração: a próxima depois da maior D existente em `docs/decisoes.md`. Nunca reaproveite número.
+Numeração: `node tools/processo/maquina.ts decisao "<título>"` reserva e devolve o próximo `D<n>`, olhando a `develop`,
+os andares e as reservas, para duas specs não usarem o mesmo número. O mesmo título devolve o mesmo número. Nunca
+escolha o número à mão nem reaproveite um.
 
 ## 5. Reportar
 

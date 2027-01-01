@@ -902,6 +902,11 @@ para o staging".
 
 ## Processo e dívida do F0
 
+- [ ] (specs-em-paralelo, 1.0, revisor-geral e infra-guardian, 1ª) **`linhas.json` ou `avulsa.json` com JSON quebrado em qualquer andar derruba os comandos
+      das linhas e da máquina com erro cru, sem dizer o arquivo** (`tools/processo/maquina.ts`, `tools/processo/quadro.ts`): recusar com o caminho, como a recusa do
+      `maquina.json`. Muda o comportamento, e pede teste e mutação
+- [ ] (specs-em-paralelo, 1.0, infra-guardian, 1ª) **Andar de spec com HEAD solto (`rebase` ou `bisect`) tem as linhas ocupadas contadas como livres**
+      (`tools/processo/maquina.ts`, `quadroValido`): recusar, como na pasta que sumiu. O revisor não reproduziu; muda o comportamento, e pede teste e mutação
 - [x] **(F3, retro, M1) O portão da tarefa confere as mutações:** feito em 11/10/2026 (D79,
       `tools/processo/mutacoes.ts`). Medido no térreo: três mutações, uma delas de integração, somaram 15 s ao portão.
       Falta a prova numa tarefa inteira: quantas reprovações do `test-engineer` ele evita
