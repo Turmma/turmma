@@ -8,8 +8,9 @@
 - **27/12:** retro da F7 feita (`0c0e9e6c` na `develop`, sem push; 20 de 242 reprovações, 8,3%). O Joaquim aceitou M1, M2, M3, M4 e P1; a M3 já entrou no `CLAUDE.md`. Andar `correcao faltando-e-uso-do-portao` (branch `correcao/2026-12-27-faltando-e-uso-do-portao`, da `develop` em `0c0e9e6c`) aberto para a M1 com a M4; `Implementador` e `Mesa` reiniciados nele, com o `PEDIDO`. A M2 (trava por ambiente na integração) vem depois dela, uma correção avulsa por vez.
 - **27/12 14:27:** correção da M1 com a M4 feita (`2b205b64`, conferida: marca, revisões na 2ª rodada, árvore limpa, push). Esteira `52122715428` verde. Pouso pedido ao Joaquim.
 - **27/12 16:34:** com o "pode pousar" do Joaquim, a correção pousou na `develop` (`2b205b64`, push; esteira `52138476815` correndo). Andar `correcao trava-por-ambiente` (branch `correcao/2026-12-27-trava-por-ambiente`, da `develop` em `2b205b64`) aberto para a M2; `Implementador` e `Mesa` reiniciados nele, com o `PEDIDO` (guardiões: `revisor-geral`, `test-engineer`, `infra-guardian` e os do `portao-local.ts revisores`).
-- **Espero:** a esteira da `develop`; o `RELATÓRIO` do `Implementador` com a M2; o `RELATÓRIO` do `Arquiteto` depois da aprovação do PRD.
-- **Devo ainda:** o merge da `develop` (com a retro; só `.md`, sem `reaplicar`) na spec, com o andar limpo, no próximo `RELATÓRIO` do `Arquiteto` e antes do `criar-tasks`; a M2 pousada antes da primeira tarefa da X9. P1: desenho da troca de nome antes da primeira escola do piloto, sem correção em `troca-de-nome.ts` até lá. Medir o consumo por hora do plano com três linhas (D90, `TODO.md`). Depois do pouso da X9: o `/corrigir` do `TEXTO_DO_NOME_TROCADO` (antes do piloto) e a avulsa `tutor-sem-resposta-sempre-conta` (D91), quando houver ambiente livre.
+- **27/12 13:40 a 01/01:** o Joaquim parou o Turmma (modo jogo) para trabalhar em outro projeto; voltou em 01/01, com os 10 terminais e os 47 contêineres de pé. Esteira da `develop` `52138476815` verde. PRD da X9 escrito e aprovado (`86e9c5d7`). Com o andar limpo, merge da `develop` na spec (`72e26354`, push): a retro e a correção da M1 e M4; o código trazido é só `tools/processo`, já revisado na `develop`, e a X9 não renomeia, por isso sem `reaplicar`. `PEDIDO de retomada` ao `Arquiteto` (Tech Spec, fase `sem-techspec`) e ao `Implementador` (M2, a medição do antes foi cortada).
+- **Espero:** o `RELATÓRIO` do `Implementador` com a M2; o do `Arquiteto` com a Tech Spec e as tarefas.
+- **Devo ainda:** a M2 pousada antes da primeira tarefa da X9. P1: desenho da troca de nome antes da primeira escola do piloto, sem correção em `troca-de-nome.ts` até lá. Medir o consumo por hora do plano com três linhas (D90, `TODO.md`). Depois do pouso da X9: o `/corrigir` do `TEXTO_DO_NOME_TROCADO` (antes do piloto) e a avulsa `tutor-sem-resposta-sempre-conta` (D91), quando houver ambiente livre.
 - **Base:** `spec/specs-em-paralelo` em `acf710b5`
 
 ## Concluídas
@@ -18,7 +19,6 @@
 
 ## Esperando o Joaquim
 
-- **27/12 — X9, a aprovação do PRD** — aguardando o Joaquim no terminal do `Arquiteto`
 
 ## O que falhou
 
