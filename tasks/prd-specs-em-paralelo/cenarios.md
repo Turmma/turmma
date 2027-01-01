@@ -1,7 +1,7 @@
 # Cenários — Specs em paralelo
 
-Acompanha a `techspec.md`. Parte A: cada comando, com travas e recusas. B: os casos por RF, com a mutação que derruba cada um. C: as
-corridas, com a ordem forçada. D: os textos. E: o que muda em cada skill, papel e documento.
+Acompanha a `techspec.md`. Parte A: cada comando, com travas e recusas. B: os casos por RF (`RF6.3` é o
+terceiro do RF6), com a mutação que derruba cada um. C: as corridas (`C1`…), com a ordem forçada. D: os textos. E: o que muda em cada skill, papel e documento.
 
 "Atual" é a spec `a`, e "seguinte", a `b`, nas specs de ensaio. Todo caso de processo roda em repositório temporário, com
 `git worktree` de verdade, sem Maestri e sem rede. Onde o comando chama `maestri` ou `gh`, um programa falso no `PATH` grava o que
@@ -65,134 +65,134 @@ térreo e dos andares de spec, recusa enquanto a vez do Validador for de outra s
 
 | RF | Caso | Camada | A mutação que o derruba |
 |---|---|---|---|
-| RF1 | o passo 11 manda propor a seguinte com os três critérios, abrir só com a confirmação, não propor a que depende da atual, e dizer quando não há candidata | unidade (texto) | tirar cada frase |
-| RF2 | evidência da F7f no `estado.md`: hora da Tech Spec e da revisão aprovada, com a X9 em construção | validação | — |
-| RF3 | `a` com tarefa pendente, no andar dela: pode, e a saída dá o caminho dos achados e do `estado.md` ("O que falhou") | unidade | ler o `tasks.md` de `a` na branch de `b` |
-| RF3 | `a` com todas concluídas: recusa, com ou sem `retro.md` no andar dela | unidade | tirar a condição |
-| RF3 | `a` pousada na `develop`, com o andar apagado e sem a pasta dela na branch de `b`: recusa; com o `retro.md` na branch: pode | unidade | olhar só a branch e os andares; ler a retro do térreo |
-| RF3 | retro de `a` já na `develop` e fora da branch de `b`, com `a` fora do registro: recusa | unidade | decidir pelo registro |
-| RF3 | spec antiga na `develop`, toda concluída, sem `estado.md` nem `retro.md` (a F0): não trava, com uma ou duas specs | unidade | tirar a condição do `estado.md` |
-| RF3 | `a` sem `tasks.md`: não conta, e as duas em escrita não se travam | unidade | contar "sem pendente" como concluída |
-| RF4 | `criar-tasks` tem a seção da retro que chega depois, com "sem mudar objetivo nem critério de conclusão" | unidade (texto) | tirar a seção |
-| RF5 | `a` com duas linhas e `b` com uma: a quarta partida é recusada, em `a` e em `b` | unidade | contar só o quadro da própria spec |
-| RF5 | a avulsa ocupa a linha 3: a partida dela em `a` é recusada, com o slug | unidade | não ler `avulsa.json` |
-| RF5 | `linhas.json` de `a` copiado para o andar de uma correção, e `avulsa.json` copiado para outro: nenhum ocupa | unidade | não comparar com a branch (uma por arquivo) |
-| RF5 | o andar de `b` com checkout da linha 2 aberto e parado não ocupa; em abertura, ocupa | unidade | uma por condição |
-| RF5 | spec com quadro e sem registro: conta nas linhas | unidade | descobrir as specs pelo registro |
-| RF5 | `segurar` uma tarefa e partir outra: a primeira continua segurada | unidade | `gravarLinha` só com `spec` e `linhas` |
-| RF5 | máquina reinicia (registro e quadros no disco, nenhum processo): a linha segue ocupada, com dono, lida dos dois andares; `abandonar` a solta | `processo` | soltar linha sem processo vivo |
-| RF5 | andar listado cuja pasta sumiu: recusa, e a linha dele não fica livre | `processo` | ignorar o andar |
-| RF6 | `a` sem tarefa pronta: `b` parte | unidade | recusar sempre a seguinte |
-| RF6 | uma linha livre e uma tarefa pronta em `a`: `b` recusada; duas livres e uma pronta: `b` parte | unidade | trocar a comparação por "há tarefa pronta" |
-| RF6 | a única pronta de `a` colide com a tarefa em curso de `b`: outra tarefa de `b` parte | unidade | não descontar a que colide |
-| RF6 | tarefa pronta de `a` em `segurando`: `b` parte; `tudo`: idem | unidade | ignorar `segurando` |
-| RF6 | tarefa de `a` liberada com as três ocupadas: a próxima linha solta vai para `a`, e nenhuma em curso muda | `processo` | tirar o item 5 |
-| RF6 | avulsa em espera e uma linha livre: tarefa de `a` e de `b` recusadas; duas livres: uma parte | unidade | tirar o item 2 |
-| RF6 | duas em espera e uma linha livre: a segunda é recusada, e a **primeira recebe a linha** | unidade | contar a espera inteira; ignorar a espera para quem já está nela |
-| RF6 | correção de `a` em 1º na espera, linha 3 livre e nunca aberta por `a`: a `partida` manda abrir, o `abrir` passa, e a `partida` também | unidade | contar a espera inteira no `abrir` |
-| RF6 | avulsa em 1º e correção de `a` em 2º, com uma linha livre: o `abrir` de `a` é recusado | unidade | ignorar a espera para quem está nela |
-| RF6 | correção de `a` em 1º, sem avulsa, e uma linha livre já aberta por `a`: a tarefa de `a` é recusada, e a correção parte | unidade | aplicar à tarefa a conta da correção |
-| RF6 | avulsa em 1º, uma linha livre, e chega correção de `a`: entra em 2º, e não é só recusada | unidade | entrar na espera só com nenhuma livre |
-| RF6 | correção de `a` em 1º, uma linha livre, e chega a avulsa: entra em 2º, e não leva a linha | unidade | a avulsa olhar só se há livre |
-| RF6 | `abrir` recusado não grava `construcaoDesde` | unidade | gravar antes de conferir |
-| RF6 | a mesma correção pede duas vezes: uma entrada, no mesmo lugar; quem já tem linha não conta na espera | unidade | uma por condição |
-| RF6 | avulsa em espera com o andar removido: a tarefa parte | `processo` | contar a espera sem olhar o andar |
-| RF6 | `a` com tudo concluído e uma correção da validação, sem linha livre: entra em `espera`, e a próxima linha é dela, e não de tarefa de `b` | `processo` | só a avulsa entra em `espera` |
-| RF6 | correção de `b` com tarefa de `a` pronta e uma linha livre: recusada | unidade | aplicar o item 5 só a tarefa |
-| RF6 | `a` abriu antes, `b` partiu antes, e `a` ganha tarefa pronta: a linha é de `a`; morte entre o registro e o quadro: idem | unidade | gravar `construcaoDesde` na partida |
-| RF6 | `a` registrada e `b` com quadro e sem registro: `a` é a atual; spec registrada sem andar nunca é | unidade | tratar o sem registro como o mais antigo; contar spec sem andar |
-| RF6 | o `abrir` de `b` com a última linha livre e tarefa pronta em `a`, ou correção na espera: recusado | unidade | conferir só o item 1 |
-| RF6 | o encontro de `b` com tarefa de `a` pronta cita o Orquestrador de `a`; sem ela, não cita | `processo` | citar sempre o próprio |
-| RF6 | avulsa pedida pelo Orquestrador de `a`, ou correção de `a`, em espera: o encontro de `b` cita o slug e esse Orquestrador | `processo` | não ler a espera |
-| RF6 | encontro com a trava da máquina presa além do prazo (encurtado): a spec avança, a linha se solta, e a saída avisa do registro perdido | `processo` | tratar como recusa |
-| RF6 | `b` pousa antes: `a` continua a atual; `a` pousa: `b` passa a atual; `soltar` sem `--pousou`: nada muda | unidade | uma por condição |
-| RF6 | o plano de `a` é o commitado: `tasks.md` apagado no disco não libera `b` | unidade | ler o disco |
-| RF7 | mesmo arquivo; pasta que cobre arquivo; dois troncos; `a` sem caminho; `b` sem caminho: cinco recusas, com spec, tarefa e arquivo | unidade | uma por condição |
-| RF7 | o mesmo no outro sentido: `a` recusada por colidir com tarefa em curso de `b` | unidade | aplicar o item 4 só à seguinte |
-| RF7 | par que não se toca parte, sem autorização no `tasks.md` | unidade | exigir a autorização entre specs |
-| RF7 | tarefa de `b` que colide com uma pronta de `a`, ainda sem linha: recusada | unidade | comparar só com as em curso |
-| RF8 | o quadro lido de `a` e de `b` mostra as mesmas três linhas, com dono; o de `b` marca a tarefa que prevê arquivo mudado por `a` | `processo` | diff contra o HEAD, e não contra a `develop` |
-| RF8 | "Partem agora" não lista tarefa que a partida recusaria | unidade | usar só o `distribuir` da própria spec |
-| RF9 | diário com `when` menor no fim; número repetido; entrada sem `.sql`; `prevId` que não é o `id` anterior; snapshot sem a tabela da outra: cinco vermelhos | unidade | uma por condição |
-| RF9 | faixa cruzada com a de `b`; faixa abaixo da última da `develop`; sem reserva e com tarefa em `drizzle/`: recusas do `conferir`, que o `criar-tasks` e o pouso chamam | unidade | uma por condição |
-| RF9 | `db:gerar`: próximo da reserva; sem spec, o maior mais um; reserva esgotada, recusa; `drizzle-kit` que sai 0 sem gerar, recusa | integração | uma por condição |
-| RF9 | driver do diário: entradas da `develop` antes das próprias, cada uma uma vez; falha do driver: conflito | `processo` | trocar a ordem; sair 0 no erro |
-| RF9 | banco migrado com a de `b`; **duas** próprias de `a`, de `when` menor: não são aplicadas e a guarda acusa; depois do `juntar`, são aplicadas, e a de `b` não roda de novo | integração (banco) | tirar o ajuste do `when`; refazer só a última |
-| RF9 | depois do `juntar`, `db:gerar` responde que não há mudança, sem colisão | integração | não refazer o `prevId` |
-| RF9 | `juntar` recusa: própria já na `develop`; `drizzle/` alterado; a mesma restrição, índice, função e gatilho refeitos pelas duas, sem `-- soma:` | unidade | uma por condição |
-| RF9 | `-- soma:` que cita a última que refez o objeto: passa; que cita uma anterior, outro objeto, ou o mesmo nome noutra tabela: recusa | unidade | aceitar qualquer declaração; comparar sem a tabela |
-| RF9 | depois de um `trazer` de verdade, o `juntar` acha as que chegaram e recusa a função que uma delas removeu, e o índice que uma delas renomeou, e a própria refaz | `processo` | calcular pelo merge-base; não contar `DROP`; não contar `RENAME` |
-| RF9 | `juntar` e `db:gerar` sem spec pulam a faixa reservada pela outra | unidade | usar o maior mais um |
-| RF9 | FK composta com `escola_id` no código, sem `.sql`: vermelha no banco contra código, **mesmo depois do `juntar`** | integração (banco) | comparar o snapshot no lugar do banco |
-| RF9 | o mesmo check refeito por duas migrations, a última sem o que a outra pôs; coluna que perdeu o `NOT NULL`; índice único que sumiu: vermelhos | integração (banco) | tirar restrições, colunas ou índices da comparação |
-| RF9 | função de gatilho refeita sem a linha nas diferenças aceitas: vermelha; diferença aceita que deixou de existir: vermelha | integração (banco) | tirar as funções; tirar os gatilhos; aceitar sobra |
-| RF9 | banco com migration aplicada fora do diário do checkout: recriado, e a saída diz; prefixo do diário, ou banco vazio: mantido, com os dados; endereço que não é o do ambiente: recusa; ambiente 0 com a vez do Validador de outra: recusa | integração (banco) | uma por condição |
-| RF9 | o `integracao.setup.ts` e o `tools/ci/e2e.ts` chamam o módulo antes de migrar e de subir a API | unidade | tirar cada chamada |
-| RF9 | `decisao`: dois títulos dão números seguidos; o mesmo título, o mesmo número; número usado no disco de outro andar, sem commit, é pulado | `processo` | ler só a `develop` |
-| RF9 | `D92` com títulos diferentes nos dois lados: conflito no merge, e recusa no `conferir` | `processo` | uma por defesa |
-| RF10 | `conferir`: `develop` andou, na local e só na do GitHub; esteira vermelha; correndo; sem execução; spec sem validação aprovada: seis recusas | unidade | uma por condição |
-| RF10 | `gh` que não responde: o `trazer` segue e avisa; o `conferir` sem o carimbo do portão completo recusa, e com ele passa | unidade | tratar o erro como esteira sem execução; dispensar o carimbo |
-| RF10 | `validar` sem a `develop` no HEAD: recusada | unidade | tirar a condição |
-| RF10 | avulsa com a vez de `b`: recusada; `b` com a vez da avulsa: idem; `conferir` no andar da correção não pede validação | unidade | `pegar` só para spec |
-| RF10 | `soltar <func> --pousou` no térreo, com o andar já desfeito: solta; com o commit fora da `develop` do GitHub: recusa; `<func>` sem a vez: recusa | `processo` | deduzir a dona da branch; não conferir o commit |
-| RF10 | vez presa de spec cujo andar sumiu: `dono --tirar` a solta, com a espera; vez de mais de 1 h: o quadro de qualquer andar avisa | unidade | uma por condição |
-| RF10 | `develop` vermelha, com um commit de documento novo: a avulsa traz, fica verde e pousa; a spec segue recusada | `processo` | a mesma recusa para as duas |
-| RF10 | `--pousou` apaga só as reservas de D da dona | unidade | apagar todas |
-| RF10 | `trazer` com o último commit da `develop` só de documento, sobre código verde: traz | unidade | olhar o último commit |
-| RF10 | `validar`: spec que recebeu código da `develop`, com a esteira correndo: recusada; verde: toma a vez | unidade | exigir só a `develop` no HEAD |
-| RF10 | `validar`: uma spec só, sem merge de código, com a esteira correndo: parte, como hoje (RF18) | unidade | exigir sempre a esteira |
-| RF10 | `validar` com a vez da outra: recusada; `--fim` a libera | unidade | ignorar a vez |
-| RF10 | `develop` trouxe código em arquivo de `b`: manda validar de novo; só documento, ou arquivo alheio: não | unidade | comparar sem separar código; mandar sempre que veio código |
-| RF10 | `b` pousa primeiro: `a` é recusada no `conferir` até trazer a `develop` | unidade | dispensar a atual |
-| RF10 | `trazer`: esteira da `develop` vermelha, correndo e sem execução; árvore suja; driver não configurado; conflito (código 4, com os arquivos); base acima do teto na soma: sete recusas, com a árvore e o HEAD como estavam e sem merge aberto | `processo` | uma por condição |
-| RF10 | o passo 8 chama `trazer` quando a `develop` andou, `validar` antes do Validador, `validar --fim` ao receber o veredito, `conferir` antes de pedir o pouso, `pegar` antes do `land` e `soltar … --pousou` depois do push; o passo 10, `trazer` e os três do pouso | unidade (texto) | tirar cada comando |
-| RF11 | nos cinco documentos, com trecho real de cada um: duas inserções no mesmo ponto entram, cada uma uma vez | `processo` | ordem trocada; só um lado |
-| RF11 | a mesma linha alterada pelos dois; alterada num e apagada no outro; **um altera e o outro insere no mesmo trecho**: conflito com marca | `processo` | uma por condição; "um dos dois só inseriu" |
-| RF11 | o mesmo dado do mapa inserido pelos dois com texto diferente, no mesmo ponto, com uma linha no meio e a 40 linhas: conflito, com as duas marcadas | `processo` | conferir só o trecho em conflito |
-| RF11 | o mesmo título de seção inserido pelos dois em pontos distantes, com texto diferente: conflito | `processo` | tirar os títulos da conferência |
-| RF11 | o `trazer` imprime as linhas que entraram no mapa de `docs/lgpd.md`, e nada quando ele não mudou | `processo` | tirar a impressão |
-| RF11 | o mesmo nome de dado com parêntese, negrito, espaço ou maiúscula diferente: conflito. A mesma primeira célula em tabelas diferentes do `docs/interface.md`: não | `processo` | usar a célula inteira; não normalizar; conferir sem separar tabela |
-| RF11 | o driver que falha deixa conflito, e não arquivo de um lado só dado por resolvido | `processo` | sair com 0 no erro |
-| RF11 | o `.gitattributes` do repositório dá o driver aos cinco documentos, e o `prepare` o configura; clone sem ele: a inserção no mesmo ponto é conflito comum, e a distante fica com a recusa do `trazer`; a junção pede o `privacy-guardian` (`guardioesDe`) | unidade e `processo` | trocar por `merge=union`; tirar `git-hooks/` da tabela de guardiões |
-| RF11 | merge resolvido pelos drivers passa no `ci:conferir-entregas` e no `linhas.ts conferir` | `processo` | — (premissa) |
-| RF10 | merge que trouxe código da `develop`, em `spec/` e em `correcao/`: o `linhas.ts conferir` cobra só o que o merge resolveu; resolução à mão em código, sem marca, segue recusada | `processo` | comparar com o primeiro pai na avulsa; pular todo merge |
-| RF12 | commit só de documento, sem papel, que passa de 40.000 B: recusado, com os bytes; no limite exato: passa | `processo` | voltar a condição do papel |
-| RF12 | índice acima e disco abaixo: recusado | `processo` | ler o disco |
-| RF12 | merge limpo em que cada lado cabe e a soma não: recusado pelo `pre-merge-commit` | `processo` | tirar o hook de merge |
-| RF12 | commit que só altera `.claude/rules/` e passa do teto: recusado; que não toca os dois caminhos: não chama o node | `processo` | ler só o `CLAUDE.md`; tirar o filtro |
-| RF12 | folga para quatro linhas de índice: avisa e passa; para cinco: calado | unidade | tirar o aviso |
-| RF12 | `registrar-decisao` manda a decisão só de processo para a linha que as agrupa, e pede o número ao `maquina.ts decisao` | unidade (texto) | tirar cada frase |
-| RF12 | folga de cinco linhas de índice no `CLAUDE.md` de hoje | validação | — |
-| RF13 | 2.660 casos dão 14; 2.661 dão 15; zero reprova; em nenhuma conta uma fatia passa de 197 | unidade | trocar o arredondamento |
-| RF13 | o `ci.yml` usa a saída do `medir` na matriz e `strategy.job-total` no nome e no `--shard`; nenhum número fixo | unidade | escrever `/14` |
-| RF13 | o censo lê 15 fatias de uma execução com 15, e acusa a que falta; execução sem job de e2e não é verde | unidade | lista fixa; `every` de lista vazia |
-| RF14 | caso de unidade alterado com 2,6 s de 5 s, nas duas medidas: vermelho, com nome e tempo; 2,4 s: passa; lento na carga e rápido sozinho: passa; lento e não alterado: passa | unidade | uma por condição |
-| RF14 | o mesmo na integração, e no caso com prazo próprio já no HEAD | unidade | usar o prazo padrão |
-| RF14 | o caso lento que ganha prazo maior na própria tarefa: vermelho | unidade | ler o prazo da árvore |
-| RF14 | prazo do `verificar`: 2.623 commits dão 16 min, 4.000 dão 17; histórico raso reprova; os commits são os de todas as refs, como o gitleaks varre | unidade | constante; contar só o HEAD |
-| RF15 | a lista da F7, copiada como fixture, é acusada e cita `Conversa.tsx`; a de `telas-do-professor` passa | unidade | ignorar arquivo em comum |
-| RF15 | com `**Fim estreito:**` e motivo, passa e mostra o motivo; sem motivo, não | unidade | aceitar o rótulo vazio |
-| RF15 | ciclo e dependência que não existe: recusas, sem laço infinito | unidade | uma por condição |
-| RF15 | segunda tabela na seção de dependências não vira dependência | unidade | ler a seção inteira |
-| RF16 | partidas e encontros com hora dada: minutos de tarefa, correção, outra spec e sem trabalho somam o intervalo | unidade | não fechar o intervalo aberto |
-| RF16 | intervalo parado que começa por dependência e passa a arquivo em comum: dois motivos, com os minutos de cada um; `segurando` é um terceiro | unidade | um motivo por intervalo |
-| RF16 | `--descontar` tira o intervalo de todas as linhas | unidade | ignorar a opção |
-| RF16 | a `retro` cita o comando; registro de mais de 90 dias sai | unidade | uma por condição |
-| RF17 | limpeza pedida por um não é dada por feita pelo início de sessão do outro; o primeiro usa o arquivo de hoje | `processo` | um arquivo só |
-| RF17 | o comando de limpeza de cada dono dispara a rotina dele: o passo 6 e o passo 9, afirmados em separado, dão a do `Orquestrador 2`, e o início de sessão repete qual é | unidade (texto) e `processo` | a rotina do primeiro para os dois |
-| RF17 | `a` pousou e só `b` está aberta: o terminal de `a` recebe "a retro de `a`", e não `b`; com a retro na `develop`, "nenhuma é sua". O inverso, com `b` pousada. Andar sem dono: como hoje | `processo` | decidir pela contagem de andares |
-| RF17 | vigia de `b`, com `a` registrada: só o par de `a` trabalhando, acorda; o par, o Arquiteto de `b` ou o Validador na vez de `b` trabalhando, não | unidade | olhar todos os pares; olhar só os pares |
-| RF17 | vigia de `b` com o Validador na vez de `a`: acorda | unidade | contar o Validador sempre |
-| RF17 | o `vigia-pre-run` acha o terminal e o andar de cada rotina; nenhum caminho de usuário no arquivo | `processo` | pegar o primeiro andar |
-| RF17 | início de sessão limpa: diz a spec e o andar do terminal; terminal sem registro: mostra os donos e o comando `dono`; depois do `dono`, diz | `processo` | dizer o primeiro andar |
-| RF17 | a `partida` de `b` imprime o Orquestrador de `b`; Implementador, Mesa, Arquiteto e Validador respondem ao nome do `PEDIDO` | unidade (texto nos papéis) | nome fixo |
-| RF17 | duas paradas: o status do térreo traz as duas; limpar uma deixa a outra; terminal recriado com o mesmo nome limpa a dele | `processo` | publicar só a própria; chave pelo id |
-| RF17 | `maestri` falso que não responde: a `parada` termina no prazo, a pergunta fica no arquivo, e o comando seguinte obtém a trava | `processo` | tirar o prazo |
-| RF17 | spec pousada, com o andar desfeito: `dono` regrava o terminal dela | unidade | exigir andar sempre |
-| RF18 | os casos de hoje de `linhas.test.ts`, `linhas-sinal.test.ts`, `estado.test.ts` e `vigia.test.ts` passam, sem mudar o que afirmam, com e sem `MAESTRI_TERMINAL_ID` no ambiente | unidade | — |
-| RF18 | uma spec, três linhas: as mesmas partidas de antes da X9, com a lista da F7 | unidade | aplicar o item 5 a uma spec só |
-| RF18 | vigia com uma spec em validação: só o Validador trabalhando, não acorda | unidade | olhar só os pares |
-| RF19 | o ensaio (abaixo) | `processo` | uma por etapa, abaixo |
+| RF1.1 | o passo 11 manda propor a seguinte com os três critérios, abrir só com a confirmação, não propor a que depende da atual, e dizer quando não há candidata | unidade (texto) | tirar cada frase |
+| RF2.1 | evidência da F7f no `estado.md`: hora da Tech Spec e da revisão aprovada, com a X9 em construção | validação | — |
+| RF3.1 | `a` com tarefa pendente, no andar dela: pode, e a saída dá o caminho dos achados e do `estado.md` ("O que falhou") | unidade | ler o `tasks.md` de `a` na branch de `b` |
+| RF3.2 | `a` com todas concluídas: recusa, com ou sem `retro.md` no andar dela | unidade | tirar a condição |
+| RF3.3 | `a` pousada na `develop`, com o andar apagado e sem a pasta dela na branch de `b`: recusa; com o `retro.md` na branch: pode | unidade | olhar só a branch e os andares; ler a retro do térreo |
+| RF3.4 | retro de `a` já na `develop` e fora da branch de `b`, com `a` fora do registro: recusa | unidade | decidir pelo registro |
+| RF3.5 | spec antiga na `develop`, toda concluída, sem `estado.md` nem `retro.md` (a F0): não trava, com uma ou duas specs | unidade | tirar a condição do `estado.md` |
+| RF3.6 | `a` sem `tasks.md`: não conta, e as duas em escrita não se travam | unidade | contar "sem pendente" como concluída |
+| RF4.1 | `criar-tasks` tem a seção da retro que chega depois, com "sem mudar objetivo nem critério de conclusão" | unidade (texto) | tirar a seção |
+| RF5.1 | `a` com duas linhas e `b` com uma: a quarta partida é recusada, em `a` e em `b` | unidade | contar só o quadro da própria spec |
+| RF5.2 | a avulsa ocupa a linha 3: a partida dela em `a` é recusada, com o slug | unidade | não ler `avulsa.json` |
+| RF5.3 | `linhas.json` de `a` copiado para o andar de uma correção, e `avulsa.json` copiado para outro: nenhum ocupa | unidade | não comparar com a branch (uma por arquivo) |
+| RF5.4 | o andar de `b` com checkout da linha 2 aberto e parado não ocupa; em abertura, ocupa | unidade | uma por condição |
+| RF5.5 | spec com quadro e sem registro: conta nas linhas | unidade | descobrir as specs pelo registro |
+| RF5.6 | `segurar` uma tarefa e partir outra: a primeira continua segurada | unidade | `gravarLinha` só com `spec` e `linhas` |
+| RF5.7 | máquina reinicia (registro e quadros no disco, nenhum processo): a linha segue ocupada, com dono, lida dos dois andares; `abandonar` a solta | `processo` | soltar linha sem processo vivo |
+| RF5.8 | andar listado cuja pasta sumiu: recusa, e a linha dele não fica livre | `processo` | ignorar o andar |
+| RF6.1 | `a` sem tarefa pronta: `b` parte | unidade | recusar sempre a seguinte |
+| RF6.2 | uma linha livre e uma tarefa pronta em `a`: `b` recusada; duas livres e uma pronta: `b` parte | unidade | trocar a comparação por "há tarefa pronta" |
+| RF6.3 | a única pronta de `a` colide com a tarefa em curso de `b`: outra tarefa de `b` parte | unidade | não descontar a que colide |
+| RF6.4 | tarefa pronta de `a` em `segurando`: `b` parte; `tudo`: idem | unidade | ignorar `segurando` |
+| RF6.5 | tarefa de `a` liberada com as três ocupadas: a próxima linha solta vai para `a`, e nenhuma em curso muda | `processo` | tirar o item 5 |
+| RF6.6 | avulsa em espera e uma linha livre: tarefa de `a` e de `b` recusadas; duas livres: uma parte | unidade | tirar o item 2 |
+| RF6.7 | duas em espera e uma linha livre: a segunda é recusada, e a **primeira recebe a linha** | unidade | contar a espera inteira; ignorar a espera para quem já está nela |
+| RF6.8 | correção de `a` em 1º na espera, linha 3 livre e nunca aberta por `a`: a `partida` manda abrir, o `abrir` passa, e a `partida` também | unidade | contar a espera inteira no `abrir` |
+| RF6.9 | avulsa em 1º e correção de `a` em 2º, com uma linha livre: o `abrir` de `a` é recusado | unidade | ignorar a espera para quem está nela |
+| RF6.10 | correção de `a` em 1º, sem avulsa, e uma linha livre já aberta por `a`: a tarefa de `a` é recusada, e a correção parte | unidade | aplicar à tarefa a conta da correção |
+| RF6.11 | avulsa em 1º, uma linha livre, e chega correção de `a`: entra em 2º, e não é só recusada | unidade | entrar na espera só com nenhuma livre |
+| RF6.12 | correção de `a` em 1º, uma linha livre, e chega a avulsa: entra em 2º, e não leva a linha | unidade | a avulsa olhar só se há livre |
+| RF6.13 | `abrir` recusado não grava `construcaoDesde` | unidade | gravar antes de conferir |
+| RF6.14 | a mesma correção pede duas vezes: uma entrada, no mesmo lugar; quem já tem linha não conta na espera | unidade | uma por condição |
+| RF6.15 | avulsa em espera com o andar removido: a tarefa parte | `processo` | contar a espera sem olhar o andar |
+| RF6.16 | `a` com tudo concluído e uma correção da validação, sem linha livre: entra em `espera`, e a próxima linha é dela, e não de tarefa de `b` | `processo` | só a avulsa entra em `espera` |
+| RF6.17 | correção de `b` com tarefa de `a` pronta e uma linha livre: recusada | unidade | aplicar o item 5 só a tarefa |
+| RF6.18 | `a` abriu antes, `b` partiu antes, e `a` ganha tarefa pronta: a linha é de `a`; morte entre o registro e o quadro: idem | unidade | gravar `construcaoDesde` na partida |
+| RF6.19 | `a` registrada e `b` com quadro e sem registro: `a` é a atual; spec registrada sem andar nunca é | unidade | tratar o sem registro como o mais antigo; contar spec sem andar |
+| RF6.20 | o `abrir` de `b` com a última linha livre e tarefa pronta em `a`, ou correção na espera: recusado | unidade | conferir só o item 1 |
+| RF6.21 | o encontro de `b` com tarefa de `a` pronta cita o Orquestrador de `a`; sem ela, não cita | `processo` | citar sempre o próprio |
+| RF6.22 | avulsa pedida pelo Orquestrador de `a`, ou correção de `a`, em espera: o encontro de `b` cita o slug e esse Orquestrador | `processo` | não ler a espera |
+| RF6.23 | encontro com a trava da máquina presa além do prazo (encurtado): a spec avança, a linha se solta, e a saída avisa do registro perdido | `processo` | tratar como recusa |
+| RF6.24 | `b` pousa antes: `a` continua a atual; `a` pousa: `b` passa a atual; `soltar` sem `--pousou`: nada muda | unidade | uma por condição |
+| RF6.25 | o plano de `a` é o commitado: `tasks.md` apagado no disco não libera `b` | unidade | ler o disco |
+| RF7.1 | mesmo arquivo; pasta que cobre arquivo; dois troncos; `a` sem caminho; `b` sem caminho: cinco recusas, com spec, tarefa e arquivo | unidade | uma por condição |
+| RF7.2 | o mesmo no outro sentido: `a` recusada por colidir com tarefa em curso de `b` | unidade | aplicar o item 4 só à seguinte |
+| RF7.3 | par que não se toca parte, sem autorização no `tasks.md` | unidade | exigir a autorização entre specs |
+| RF7.4 | tarefa de `b` que colide com uma pronta de `a`, ainda sem linha: recusada | unidade | comparar só com as em curso |
+| RF8.1 | o quadro lido de `a` e de `b` mostra as mesmas três linhas, com dono; o de `b` marca a tarefa que prevê arquivo mudado por `a` | `processo` | diff contra o HEAD, e não contra a `develop` |
+| RF8.2 | "Partem agora" não lista tarefa que a partida recusaria | unidade | usar só o `distribuir` da própria spec |
+| RF9.1 | diário com `when` menor no fim; número repetido; entrada sem `.sql`; `prevId` que não é o `id` anterior; snapshot sem a tabela da outra: cinco vermelhos | unidade | uma por condição |
+| RF9.2 | faixa cruzada com a de `b`; faixa abaixo da última da `develop`; sem reserva e com tarefa em `drizzle/`: recusas do `conferir`, que o `criar-tasks` chama; o pouso lê a faixa cruzada pela mesma função (`reserva.ts`) | unidade | uma por condição |
+| RF9.3 | `db:gerar`: próximo da reserva; sem spec, o maior mais um; reserva esgotada, recusa; `drizzle-kit` que sai 0 sem gerar, recusa | integração | uma por condição |
+| RF9.4 | driver do diário: entradas da `develop` antes das próprias, cada uma uma vez; falha do driver: conflito | `processo` | trocar a ordem; sair 0 no erro |
+| RF9.5 | banco migrado com a de `b`; **duas** próprias de `a`, de `when` menor: não são aplicadas e a guarda acusa; depois do `juntar`, são aplicadas, e a de `b` não roda de novo | integração (banco) | tirar o ajuste do `when`; refazer só a última |
+| RF9.6 | depois do `juntar`, `db:gerar` responde que não há mudança, sem colisão | integração | não refazer o `prevId` |
+| RF9.7 | `juntar` recusa: própria já na `develop`; `drizzle/` alterado; a mesma restrição, índice, função e gatilho refeitos pelas duas, sem `-- soma:` | unidade | uma por condição |
+| RF9.8 | `-- soma:` que cita a última que refez o objeto: passa; que cita uma anterior, outro objeto, ou o mesmo nome noutra tabela: recusa | unidade | aceitar qualquer declaração; comparar sem a tabela |
+| RF9.9 | depois de um `trazer` de verdade, o `juntar` acha as que chegaram e recusa a função que uma delas removeu, e o índice que uma delas renomeou, e a própria refaz | `processo` | calcular pelo merge-base; não contar `DROP`; não contar `RENAME` |
+| RF9.10 | `juntar` e `db:gerar` sem spec pulam a faixa reservada pela outra | unidade | usar o maior mais um |
+| RF9.11 | FK composta com `escola_id` no código, sem `.sql`: vermelha no banco contra código, **mesmo depois do `juntar`** | integração (banco) | comparar o snapshot no lugar do banco |
+| RF9.12 | o mesmo check refeito por duas migrations, a última sem o que a outra pôs; coluna que perdeu o `NOT NULL`; índice único que sumiu: vermelhos | integração (banco) | tirar restrições, colunas ou índices da comparação |
+| RF9.13 | função de gatilho refeita sem a linha nas diferenças aceitas: vermelha; diferença aceita que deixou de existir: vermelha | integração (banco) | tirar as funções; tirar os gatilhos; aceitar sobra |
+| RF9.14 | banco com migration aplicada fora do diário do checkout: recriado, e a saída diz; prefixo do diário, ou banco vazio: mantido, com os dados; endereço que não é o do ambiente: recusa; ambiente 0 com a vez do Validador de outra: recusa | integração (banco) | uma por condição |
+| RF9.15 | o `integracao.setup.ts` e o `tools/ci/e2e.ts` chamam o módulo antes de migrar e de subir a API | unidade | tirar cada chamada |
+| RF9.16 | `decisao`: dois títulos dão números seguidos; o mesmo título, o mesmo número; número usado no disco de outro andar, sem commit, é pulado | `processo` | ler só a `develop` |
+| RF9.17 | `D92` com títulos diferentes nos dois lados: conflito no merge, e recusa no `conferir` | `processo` | uma por defesa |
+| RF10.1 | `conferir`: `develop` andou, na local e só na do GitHub; esteira vermelha; correndo; sem execução; spec sem validação aprovada: seis recusas | unidade | uma por condição |
+| RF10.2 | `gh` que não responde: o `trazer` segue e avisa; o `conferir` sem o carimbo do portão completo recusa, e com ele passa | unidade | tratar o erro como esteira sem execução; dispensar o carimbo |
+| RF10.3 | `validar` sem a `develop` no HEAD: recusada | unidade | tirar a condição |
+| RF10.4 | avulsa com a vez de `b`: recusada; `b` com a vez da avulsa: idem; `conferir` no andar da correção não pede validação | unidade | `pegar` só para spec |
+| RF10.5 | `soltar <func> --pousou` no térreo, com o andar já desfeito: solta; com o commit fora da `develop` do GitHub: recusa; `<func>` sem a vez: recusa | `processo` | deduzir a dona da branch; não conferir o commit |
+| RF10.6 | vez presa de spec cujo andar sumiu: `dono --tirar` a solta, com a espera; vez de mais de 1 h: o quadro de qualquer andar avisa | unidade | uma por condição |
+| RF10.7 | `develop` vermelha, com um commit de documento novo: a avulsa traz, fica verde e pousa; a spec segue recusada | `processo` | a mesma recusa para as duas |
+| RF10.8 | `--pousou` apaga só as reservas de D da dona | unidade | apagar todas |
+| RF10.9 | `trazer` com o último commit da `develop` só de documento, sobre código verde: traz | unidade | olhar o último commit |
+| RF10.10 | `validar`: spec que recebeu código da `develop`, com a esteira correndo: recusada; verde: toma a vez | unidade | exigir só a `develop` no HEAD |
+| RF10.11 | `validar`: uma spec só, sem merge de código, com a esteira correndo: parte, como hoje (RF18) | unidade | exigir sempre a esteira |
+| RF10.12 | `validar` com a vez da outra: recusada; `--fim` a libera | unidade | ignorar a vez |
+| RF10.13 | `develop` trouxe código em arquivo de `b`: manda validar de novo; só documento, ou arquivo alheio: não | unidade | comparar sem separar código; mandar sempre que veio código |
+| RF10.14 | `b` pousa primeiro: `a` é recusada no `conferir` até trazer a `develop` | unidade | dispensar a atual |
+| RF10.15 | `trazer`: esteira da `develop` vermelha, correndo e sem execução; árvore suja; driver não configurado; conflito (código 4, com os arquivos); base acima do teto na soma: sete recusas, com a árvore e o HEAD como estavam e sem merge aberto | `processo` | uma por condição |
+| RF10.16 | o passo 8 chama `trazer` quando a `develop` andou, `validar` antes do Validador, `validar --fim` ao receber o veredito, `conferir` antes de pedir o pouso, `pegar` antes do `land` e `soltar … --pousou` depois do push; o passo 10, `trazer` e os três do pouso | unidade (texto) | tirar cada comando |
+| RF11.1 | nos cinco documentos, com trecho real de cada um: duas inserções no mesmo ponto entram, cada uma uma vez | `processo` | ordem trocada; só um lado |
+| RF11.2 | a mesma linha alterada pelos dois; alterada num e apagada no outro; **um altera e o outro insere no mesmo trecho**: conflito com marca | `processo` | uma por condição; "um dos dois só inseriu" |
+| RF11.3 | o mesmo dado do mapa inserido pelos dois com texto diferente, no mesmo ponto, com uma linha no meio e a 40 linhas: conflito, com as duas marcadas | `processo` | conferir só o trecho em conflito |
+| RF11.4 | o mesmo título de seção inserido pelos dois em pontos distantes, com texto diferente: conflito | `processo` | tirar os títulos da conferência |
+| RF11.5 | o `trazer` imprime as linhas que entraram no mapa de `docs/lgpd.md`, e nada quando ele não mudou | `processo` | tirar a impressão |
+| RF11.6 | o mesmo nome de dado com parêntese, negrito, espaço ou maiúscula diferente: conflito. A mesma primeira célula em tabelas diferentes do `docs/interface.md`: não | `processo` | usar a célula inteira; não normalizar; conferir sem separar tabela |
+| RF11.7 | o driver que falha deixa conflito, e não arquivo de um lado só dado por resolvido | `processo` | sair com 0 no erro |
+| RF11.8 | o `.gitattributes` do repositório dá o driver aos cinco documentos, e o `prepare` o configura; clone sem ele: a inserção no mesmo ponto é conflito comum, e a distante fica com a recusa do `trazer`; a junção pede o `privacy-guardian` (`guardioesDe`) | unidade e `processo` | trocar por `merge=union`; tirar `git-hooks/` da tabela de guardiões |
+| RF11.9 | merge resolvido pelos drivers passa no `ci:conferir-entregas` e no `linhas.ts conferir` | `processo` | — (premissa) |
+| RF10.17 | merge que trouxe código da `develop`, em `spec/` e em `correcao/`: o `linhas.ts conferir` cobra só o que o merge resolveu; resolução à mão em código, sem marca, segue recusada | `processo` | comparar com o primeiro pai na avulsa; pular todo merge |
+| RF12.1 | commit só de documento, sem papel, que passa de 40.000 B: recusado, com os bytes; no limite exato: passa | `processo` | voltar a condição do papel |
+| RF12.2 | índice acima e disco abaixo: recusado | `processo` | ler o disco |
+| RF12.3 | merge limpo em que cada lado cabe e a soma não: recusado pelo `pre-merge-commit` | `processo` | tirar o hook de merge |
+| RF12.4 | commit que só altera `.claude/rules/` e passa do teto: recusado; que não toca os dois caminhos: não chama o node | `processo` | ler só o `CLAUDE.md`; tirar o filtro |
+| RF12.5 | folga para quatro linhas de índice: avisa e passa; para cinco: calado | unidade | tirar o aviso |
+| RF12.6 | `registrar-decisao` manda a decisão só de processo para a linha que as agrupa, e pede o número ao `maquina.ts decisao` | unidade (texto) | tirar cada frase |
+| RF12.7 | folga de cinco linhas de índice no `CLAUDE.md` de hoje | validação | — |
+| RF13.1 | 2.660 casos dão 14; 2.661 dão 15; zero reprova; em nenhuma conta uma fatia passa de 197 | unidade | trocar o arredondamento |
+| RF13.2 | o `ci.yml` usa a saída do `medir` na matriz e `strategy.job-total` no nome e no `--shard`; nenhum número fixo | unidade | escrever `/14` |
+| RF13.3 | o censo lê 15 fatias de uma execução com 15, e acusa a que falta; execução sem job de e2e não é verde | unidade | lista fixa; `every` de lista vazia |
+| RF14.1 | caso de unidade alterado com 2,6 s de 5 s, nas duas medidas: vermelho, com nome e tempo; 2,4 s: passa; lento na carga e rápido sozinho: passa; lento e não alterado: passa | unidade | uma por condição |
+| RF14.2 | o mesmo na integração, e no caso com prazo próprio já no HEAD | unidade | usar o prazo padrão |
+| RF14.3 | o caso lento que ganha prazo maior na própria tarefa: vermelho | unidade | ler o prazo da árvore |
+| RF14.4 | prazo do `verificar`: 2.623 commits dão 16 min, 4.000 dão 17; histórico raso reprova; os commits são os de todas as refs, como o gitleaks varre | unidade | constante; contar só o HEAD |
+| RF15.1 | a lista da F7, copiada como fixture, é acusada e cita `Conversa.tsx`; a de `telas-do-professor` passa | unidade | ignorar arquivo em comum |
+| RF15.2 | com `**Fim estreito:**` e motivo, passa e mostra o motivo; sem motivo, não | unidade | aceitar o rótulo vazio |
+| RF15.3 | ciclo e dependência que não existe: recusas, sem laço infinito | unidade | uma por condição |
+| RF15.4 | segunda tabela na seção de dependências não vira dependência | unidade | ler a seção inteira |
+| RF16.1 | partidas e encontros com hora dada: minutos de tarefa, correção, outra spec e sem trabalho somam o intervalo | unidade | não fechar o intervalo aberto |
+| RF16.2 | intervalo parado que começa por dependência e passa a arquivo em comum: dois motivos, com os minutos de cada um; `segurando` é um terceiro | unidade | um motivo por intervalo |
+| RF16.3 | `--descontar` tira o intervalo de todas as linhas | unidade | ignorar a opção |
+| RF16.4 | a `retro` cita o comando; registro de mais de 90 dias sai | unidade | uma por condição |
+| RF17.1 | limpeza pedida por um não é dada por feita pelo início de sessão do outro; o primeiro usa o arquivo de hoje | `processo` | um arquivo só |
+| RF17.2 | o comando de limpeza de cada dono dispara a rotina dele: o passo 6 e o passo 9, afirmados em separado, dão a do `Orquestrador 2`, e o início de sessão repete qual é | unidade (texto) e `processo` | a rotina do primeiro para os dois |
+| RF17.3 | `a` pousou e só `b` está aberta: o terminal de `a` recebe "a retro de `a`", e não `b`; com a retro na `develop`, "nenhuma é sua". O inverso, com `b` pousada. Andar sem dono: como hoje | `processo` | decidir pela contagem de andares |
+| RF17.4 | vigia de `b`, com `a` registrada: só o par de `a` trabalhando, acorda; o par, o Arquiteto de `b` ou o Validador na vez de `b` trabalhando, não | unidade | olhar todos os pares; olhar só os pares |
+| RF17.5 | vigia de `b` com o Validador na vez de `a`: acorda | unidade | contar o Validador sempre |
+| RF17.6 | o `vigia-pre-run` acha o terminal e o andar de cada rotina; nenhum caminho de usuário no arquivo | `processo` | pegar o primeiro andar |
+| RF17.7 | início de sessão limpa: diz a spec e o andar do terminal; terminal sem registro: mostra os donos e o comando `dono`; depois do `dono`, diz | `processo` | dizer o primeiro andar |
+| RF17.8 | a `partida` de `b` imprime o Orquestrador de `b`; Implementador, Mesa, Arquiteto e Validador respondem ao nome do `PEDIDO` | unidade (texto nos papéis) | nome fixo |
+| RF17.9 | duas paradas: o status do térreo traz as duas; limpar uma deixa a outra; terminal recriado com o mesmo nome limpa a dele | `processo` | publicar só a própria; chave pelo id |
+| RF17.10 | `maestri` falso que não responde: a `parada` termina no prazo, a pergunta fica no arquivo, e o comando seguinte obtém a trava | `processo` | tirar o prazo |
+| RF17.11 | spec pousada, com o andar desfeito: `dono` regrava o terminal dela | unidade | exigir andar sempre |
+| RF18.1 | os casos de hoje de `linhas.test.ts`, `linhas-sinal.test.ts`, `estado.test.ts` e `vigia.test.ts` passam, sem mudar o que afirmam, com e sem `MAESTRI_TERMINAL_ID` no ambiente | unidade | — |
+| RF18.2 | uma spec, três linhas: as mesmas partidas de antes da X9, com a lista da F7 | unidade | aplicar o item 5 a uma spec só |
+| RF18.3 | vigia com uma spec em validação: só o Validador trabalhando, não acorda | unidade | olhar só os pares |
+| RF19.1 | o ensaio (abaixo) | `processo` | uma por etapa, abaixo |
 | todos | cada recusa e cada efeito da parte A que não está acima tem caso e mutação próprios no documento da tarefa, com o parecido que passa; `maquina.json` ilegível é recusa em todos, e o arquivo fica como estava | unidade | recriar vazio |
 
 **O ensaio do RF19** é um arquivo com um caso por etapa, em sequência, sobre o mesmo repositório. Cada etapa fica abaixo de metade do
@@ -217,19 +217,19 @@ mutação é sempre **"ler o estado antes de pegar a trava"**: os dois leem a li
 
 | Corrida | Como | Resultado | Mutação |
 |---|---|---|---|
-| correção de `a`, sem tarefa pronta em `a`, e tarefa de `b` partem pela última linha | trava da máquina, nas duas ordens | uma recebe; a outra é recusada com o motivo; cada quadro bate | ler antes da trava |
-| avulsa e partida pela última linha | idem | uma recebe; se a avulsa perde, entra em espera | idem |
-| `abrir` de `b` e partida de `a` na mesma linha, com duas livres; dois `abrir` | idem | uma recebe; a outra é recusada | conferir antes da trava e gravar depois |
-| `--desistir` de uma avulsa e partida de uma correção que sai da `espera`, com duas linhas livres | idem | as duas saem, e nenhuma volta | ler antes da trava |
-| avulsa e spec pedem a vez do pouso | idem | uma recebe; a outra é recusada | ler antes da trava |
-| `pegar` duas vezes; `validar` duas vezes | idem | uma tem a vez | ler antes da trava |
-| `decisao` duas vezes, com títulos diferentes | idem | dois números | idem |
-| pouso de `a` entre o `conferir` e o `pegar` de `b` | o `gh` falso de `b` para num arquivo-sinal depois de o primeiro `conferir` já ter lido a `develop`; `a` pousa e solta; o sinal se solta | `b` não fica com a vez | não conferir de novo com a vez na mão |
-| liberação de tarefa em `a` e partida de `b` | sem trava comum: o encontro de `a` termina antes, ou é preso por arquivo-sinal na verificação | antes: `b` recusada. Preso: `b` parte, e `a` leva a próxima linha | ler o `tasks.md` de `a` na branch de `b` |
-| encontro de `a` e partida de `b` na mesma linha | o encontro preso por `EDUCA_ENCONTRO_SOB_A_TRAVA` | `b` recusada até ele terminar; depois parte | soltar a linha antes de a spec avançar |
-| encontro de `a` com a verificação correndo, e partida de `b` noutra linha | idem | `b` parte sem esperar | encontro segurando a trava da máquina |
-| `trazer` e encontro na mesma spec | o encontro preso por arquivo-sinal; solta quando o `trazer` entra na fila do quadro ou termina | o HEAD final tem os dois trabalhos | `trazer` sem a trava do quadro |
-| processo morto com a trava | `SIGKILL` numa `partida` presa com a trava na mão por um `git` falso no `PATH`, que espera um arquivo-sinal | o comando seguinte a obtém | trava por arquivo, sem `flock` |
+| C1. correção de `a`, sem tarefa pronta em `a`, e tarefa de `b` partem pela última linha | trava da máquina, nas duas ordens | uma recebe; a outra é recusada com o motivo; cada quadro bate | ler antes da trava |
+| C2. avulsa e partida pela última linha | idem | uma recebe; se a avulsa perde, entra em espera | idem |
+| C3. `abrir` de `b` e partida de `a` na mesma linha, com duas livres; dois `abrir` | idem | uma recebe; a outra é recusada | conferir antes da trava e gravar depois |
+| C4. `--desistir` de uma avulsa e partida de uma correção que sai da `espera`, com duas linhas livres | idem | as duas saem, e nenhuma volta | ler antes da trava |
+| C5. avulsa e spec pedem a vez do pouso | idem | uma recebe; a outra é recusada | ler antes da trava |
+| C6. `pegar` duas vezes; `validar` duas vezes | idem | uma tem a vez | ler antes da trava |
+| C7. `decisao` duas vezes, com títulos diferentes | idem | dois números | idem |
+| C8. pouso de `a` entre o `conferir` e o `pegar` de `b` | o `gh` falso de `b` para num arquivo-sinal depois de o primeiro `conferir` já ter lido a `develop`; `a` pousa e solta; o sinal se solta | `b` não fica com a vez | não conferir de novo com a vez na mão |
+| C9. liberação de tarefa em `a` e partida de `b` | sem trava comum: o encontro de `a` termina antes, ou é preso por arquivo-sinal na verificação | antes: `b` recusada. Preso: `b` parte, e `a` leva a próxima linha | ler o `tasks.md` de `a` na branch de `b` |
+| C10. encontro de `a` e partida de `b` na mesma linha | o encontro preso por `EDUCA_ENCONTRO_SOB_A_TRAVA` | `b` recusada até ele terminar; depois parte | soltar a linha antes de a spec avançar |
+| C11. encontro de `a` com a verificação correndo, e partida de `b` noutra linha | idem | `b` parte sem esperar | encontro segurando a trava da máquina |
+| C12. `trazer` e encontro na mesma spec | o encontro preso por arquivo-sinal; solta quando o `trazer` entra na fila do quadro ou termina | o HEAD final tem os dois trabalhos | `trazer` sem a trava do quadro |
+| C13. processo morto com a trava | `SIGKILL` numa `partida` presa com a trava na mão por um `git` falso no `PATH`, que espera um arquivo-sinal | o comando seguinte a obtém | trava por arquivo, sem `flock` |
 
 ## D. Textos
 
@@ -270,4 +270,4 @@ existe no `tools/processo/`. O que só vale com duas specs mora no `passos/11-du
 | `docs/processo-sem-maestri.md` | registrar o dono pelo nome, sem `MAESTRI_TERMINAL_ID` | `maquina.ts dono` |
 | `docs/runbook.md`, "Esteira vermelha no e2e" | a fatia é calculada: sai a lista de onde mudar à mão, fica o histórico em uma linha | `medir.ts` |
 | `docs/guia-do-desenvolvedor.md`, `README.md` | `db:gerar` com a reserva; as diferenças aceitas; o `juntar`. No `README.md`, "Como o fluxo funciona" passa a dizer as três linhas e as duas specs | `migrations.ts juntar` |
-| `tools/processo/instalacao.test.ts` | o texto do `prepare`, com os drivers | — |
+| `tools/processo/harness/instalacao.test.ts` | o texto do `prepare`, com os drivers | — |
