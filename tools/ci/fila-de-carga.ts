@@ -52,7 +52,8 @@ export function ancestraisDe(pid: number, paiDe: (pid: number) => number | null 
   return cadeia
 }
 
-function inodeDaTrava(caminho: string): number {
+/** O inode do arquivo da trava, criado se faltar: é por ele que o `/proc/locks` diz quem a segura. */
+export function inodeDaTrava(caminho: string): number {
   closeSync(openSync(caminho, 'a'))
   return statSync(caminho).ino
 }

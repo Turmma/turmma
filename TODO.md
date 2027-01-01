@@ -890,6 +890,9 @@ para o staging".
 - [ ] (correção `2026-12-01-ws-audit`, infra-guardian, 1ª, 01/12/2026) **A imagem `web` leva o `ws` 8.21.3 e o `npm audit --omit=dev` não a cobre.** O
       `infra/docker/servico.Dockerfile` (linha 104, `vite preview`) roda `npm ci` sem `--omit=dev`; o `ws` ali é só cliente, então não há mudança de comportamento agora, mas a
       guarda de dependências não vê essa imagem (dono: Implementador, infra)
+- [ ] (correção `2026-12-27-ws-alta-no-audit`, infra-guardian, 1ª, 01/01/2027) **Três alertas moderados sob o `bullmq`:** `cron-parser` (GHSA-r9w7-75q6-r884) e `semver`
+      (GHSA-rfgr-cjwv-66j6). A versão corrigida só vem pelo `bullmq` 6.9.13, fora da faixa declarada; a guarda (`--audit-level=high`) não reprova por eles
+      (dono: Implementador, em correção própria)
 
 ## Processo e dívida do F0
 
@@ -3151,7 +3154,7 @@ repetem aqui.
       `@Header('Cache-Control', 'no-store')` da 3.0 e o `.normalize('NFC')` da 9.0. (b) `tools/processo/portao-local.ts`: argumento desconhecido
       (`--help`) imprime o uso e sai com erro, sem rodar o portão. Guardiões: `revisor-geral`, `test-engineer` e os que o
       `portao-local.ts revisores` pedir (dono: Implementador, por correção)
-- [ ] (F7, retro, M2) **A integração toma uma trava por ambiente de teste, antes da construção da X9.** `tools/testes/integracao.setup.ts`: a segunda
+- [x] *(feito em 01/01/2027, correção `2026-12-27-trava-por-ambiente`)* (F7, retro, M2) **A integração toma uma trava por ambiente de teste, antes da construção da X9.** `tools/testes/integracao.setup.ts`: a segunda
       corrida no mesmo ambiente espera a primeira e diz que está esperando; a trava se solta no fim, também quando a corrida falha ou o processo
       morre. Hoje o despachante de uma corrida pega o job da outra em `job_registro`, e os revisores veem de 2 a 21 falhas que somem quando rodam
       sozinhos. Medir quanto a rodada alonga. Guardiões: `revisor-geral`, `test-engineer` e os que o `portao-local.ts revisores` pedir (dono:
@@ -3162,6 +3165,25 @@ repetem aqui.
       palavra do meio, dois acentos na ordem trocada); ao custo do nome muito comprido, que passa do prazo de 2 s; e ao texto que a troca alonga além do
       teto da leitura ("A troca de nome alonga textos em `jsonb`", na seção de LGPD). Até lá, **nenhuma correção nova nessa função**; a da frase
       `TEXTO_DO_NOME_TROCADO`, decidida em 25/12, não a toca e segue por conta própria (dono: Arquiteto, o desenho; Implementador, a correção)
+
+## Da correção trava-por-ambiente (01/01/2027)
+
+Achados fora da correção `tasks/correcoes/2026-12-27-trava-por-ambiente.md`.
+
+- [ ] **O caso do `EXPLAIN` da lista de conversas cai com o banco de teste acumulado** (`apps/api/src/assistente/assistente.int.test.ts`,
+      "o `EXPLAIN` da lista entra por `thread_agente_lista_idx`…"): depois de várias corridas no mesmo banco, o planejador entra por
+      `thread_agente_escola_ano_id_unico` e o caso fica vermelho, também com a corrida sozinha. Com `EDUCA_BANCO_NOVO=1` passa. O portão
+      local começa do banco limpo; quem roda a integração à mão, não. (dono: Implementador, em `/corrigir`)
+- [ ] **O e2e e a vitrine não tomam a trava do ambiente:** os workers que eles sobem consomem o job de uma integração no mesmo ambiente
+      (ela só os recusa se já estiverem de pé quando começa), e a integração com `EDUCA_BANCO_NOVO=1` derruba o banco de um e2e em curso.
+      (dono: Implementador, em `/corrigir`, se voltar a aparecer)
+- [ ] (infra-guardian, 1ª) **`ci:integracao` e `ci:infra` derrubam o ambiente fora da trava** (`tools/ci/compose.ts`, `executarTestesComInfra`): o
+      Vitest solta a trava ao acabar, e só depois o script roda `down --volumes`. Quem esperava no mesmo ambiente pega a vez e perde o banco logo em
+      seguida. Tomar a trava em `executarTestesComInfra`, do `up` ao `down` (dono: Implementador, em `/corrigir`)
+- [ ] (infra-guardian, 1ª) **O `stop` dos workers que o portão faz também fica fora da trava** (`tools/processo/sequencia-do-portao.ts`,
+      `passosDoAlvo` e `sequenciaDoPortao`): pode parar os workers de uma corrida de `infra` em curso no mesmo ambiente. Antes das mutações, o `stop`
+      vem antes da espera, e se quem segurava a trava deixar workers de pé a mutação de integração é recusada por `recusarJobDePe`. Tomar a trava e só
+      então parar os workers (dono: Implementador, em `/corrigir`)
 
 ## Da correção faltando-e-uso-do-portao (27/12/2026)
 
@@ -5297,8 +5319,8 @@ Menores da validação (`tasks/prd-prova-no-papel/validacao.md`, rodadas 1 e 2) 
 
 ## Da correção 2026-12-01-engine-io-audit (o `engine.io` do modo sala), fora dela
 
-- [ ] (engine-io-audit, infra-guardian, rodada 1, 01/12) **Duas versões do `ws` no lock:** 8.23.1 dentro do `engine.io` 6.6.13 e 8.21.3 na raiz, para o `socket.io-client`
-      e o `socket.io-adapter`. Não é defeito; juntar na próxima subida do `socket.io`, quando o `socket.io-adapter` aceitar `^8.23` (dono: quem subir o `socket.io`).
+- [ ] (engine-io-audit, infra-guardian, rodada 1, 01/12) **Duas versões do `ws` no lock:** 8.23.4 dentro do `engine.io` 6.6.13 e 8.21.3 na raiz, para o `socket.io-client`.
+      Não é defeito; juntar na próxima subida do `socket.io`, quando o `engine.io-client` aceitar `^8.23` (dono: quem subir o `socket.io`).
 
 ## Da correcao-e-atencao, tarefa 1.0, fora dela
 

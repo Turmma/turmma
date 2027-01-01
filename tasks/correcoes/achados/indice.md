@@ -2460,3 +2460,8 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2027-01-01 03:27:32 | `test-engineer` | 1ª | APROVADO | `2026-12-27-ws-alta-no-audit` | `TODO.md:5312` ainda diz que o `ws` dentro do `engine.io` está em 8.23.1. Atualizar para 8.23.4 quando o `TODO.md` for editado; hoje ele pertence à outra… |
 | 2027-01-01 03:27:33 | `revisor-geral` | 1ª | APROVADO | `2026-12-27-ws-alta-no-audit` | Causa incompleta sobre a cópia `dev`: `tasks/correcoes/2026-12-27-ws-alta-no-audit.md`, seção "Causa", diz que o `node_modules/ws` 8.21.3 é "só de… |
 | 2027-01-01 03:27:34 | `infra-guardian` | 1ª | APROVADO | `2026-12-27-ws-alta-no-audit` | Alertas moderados do `bullmq`: `npm audit --omit=dev` ainda acusa 3 moderados sob o `bullmq`, que é a fila de produção: `cron-parser` (GHSA-r9w7-75q6-r884) e… |
+| 2027-01-01 03:50:41 | `revisor-geral` | 1ª | APROVADO | `2026-12-27-trava-por-ambiente` | . Os caminhos são relativos a ``. |
+| 2027-01-01 03:51:04 | `test-engineer` | 1ª | REPROVADO | `2026-12-27-trava-por-ambiente` | `tools/testes/trava-do-ambiente.test.ts:85-90` e `:137-140`: teste que depende de máquina folgada. |
+| 2027-01-01 03:51:05 | `infra-guardian` | 1ª | APROVADO | `2026-12-27-trava-por-ambiente` | `ci:integracao` e `ci:infra` derrubam o ambiente fora da trava (`tools/ci/compose.ts:208-215`). |
+| 2027-01-01 04:04:58 | `revisor-geral` | 2ª | APROVADO | `2026-12-27-trava-por-ambiente` | Commit: o corpo precisa dizer que as linhas do `ws` e do `bullmq` no `TODO.md` são da correção `2026-12-27-ws-alta-no-audit`. |
+| 2027-01-01 04:05:04 | `infra-guardian` | 2ª | APROVADO | `2026-12-27-trava-por-ambiente` | nenhuma nova |

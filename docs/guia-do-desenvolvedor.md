@@ -398,6 +398,7 @@ Teste novo vai para onde o módulo já guarda os seus.
 **Como a integração roda:**
 - Ela sobe sozinha o compose de teste (`educa-teste`, com as portas de `infra/teste.env`) e aplica as migrations.
 - `EDUCA_BANCO_NOVO=1` começa com o banco limpo.
+- Uma corrida por vez em cada ambiente: a segunda espera e diz que espera. Para rodar ao mesmo tempo, use outro número de ambiente (`EDUCA_AMBIENTE_TESTE`, no README).
 - O banco de teste acumula escolas de outras execuções, então o teste filtra pelo que ele mesmo criou.
 
 **Onde estão os apoios:**

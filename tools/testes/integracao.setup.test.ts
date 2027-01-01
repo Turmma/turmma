@@ -2,11 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // O `globalSetup` da integração contra um Docker falso: o que se prova é a fiação (quem recusa, quem não recusa, e o que
 // roda depois), e o Docker de verdade está fora (regra 40). A regra de recusa em si está em `workers-de-pe.test.ts`.
-const { spawnSync, migrate } = vi.hoisted(() => ({ spawnSync: vi.fn(), migrate: vi.fn() }))
+const { spawnSync, migrate, tomarTrava, soltarTrava } = vi.hoisted(() => ({ spawnSync: vi.fn(), migrate: vi.fn(), tomarTrava: vi.fn(), soltarTrava: vi.fn() }))
 vi.mock('node:child_process', () => ({ spawnSync }))
 vi.mock('../../packages/core/src/db/migrate.ts', () => ({ migrate }))
+// A trava de verdade tem teste próprio (`trava-do-ambiente.test.ts`): aqui se prova quando o `globalSetup` a toma e a solta.
+vi.mock('./trava-do-ambiente.ts', () => ({ arquivoDaTrava: (projeto: string) => `/tmp/${projeto}-integracao.lock`, tomarTravaDoAmbiente: tomarTrava }))
 
 const { default: subirInfra } = await import('./integracao.setup.ts')
+const { PROJETO_TESTE } = await import('../ci/compose.ts')
 
 /** O `ps` de um ambiente que o `e2e --manter-ambiente` deixou de pé. */
 const E2E_DE_PE = 'api-1\npostgres\nworker-pdf\n'
@@ -24,6 +27,9 @@ describe('subirInfra: a recusa dos workers de pé', () => {
   beforeEach(() => {
     spawnSync.mockReset()
     migrate.mockReset()
+    soltarTrava.mockReset()
+    tomarTrava.mockReset()
+    tomarTrava.mockResolvedValue(soltarTrava)
     // O portão roda o `npm run test` com `EDUCA_BANCO_NOVO=1`: o ambiente é fixado, e cada caso escolhe o seu.
     vi.stubEnv('EDUCA_BANCO_NOVO', '')
   })
@@ -94,5 +100,56 @@ describe('subirInfra: a recusa dos workers de pé', () => {
     await subirInfra({ name: 'integracao' })
 
     expect(migrate).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('subirInfra: a trava do ambiente de teste', () => {
+  beforeEach(() => {
+    spawnSync.mockReset()
+    migrate.mockReset()
+    soltarTrava.mockReset()
+    tomarTrava.mockReset()
+    tomarTrava.mockResolvedValue(soltarTrava)
+    dockerComServicosDePe('postgres\n')
+    vi.stubEnv('EDUCA_BANCO_NOVO', '1')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it.each(['integracao', 'infra'])('em %s toma a trava deste ambiente antes de qualquer `docker`, o `down` do banco novo incluído', async (projeto) => {
+    let chegouAVez: () => void = () => {}
+    tomarTrava.mockReturnValue(new Promise((resolver) => (chegouAVez = () => resolver(soltarTrava))))
+
+    const subida = subirInfra({ name: projeto })
+    await new Promise((resolver) => setImmediate(resolver))
+    expect(tomarTrava).toHaveBeenCalledWith(`/tmp/${PROJETO_TESTE}-integracao.lock`)
+    expect(spawnSync).not.toHaveBeenCalled()
+    expect(migrate).not.toHaveBeenCalled()
+
+    chegouAVez()
+    await subida
+    expect(comandosDoDocker()[0]).toContain('down')
+  })
+
+  it('a trava segue presa depois da subida, e o que solta é o encerramento da corrida', async () => {
+    const encerrar = await subirInfra({ name: 'integracao' })
+
+    expect(soltarTrava).not.toHaveBeenCalled()
+    await encerrar()
+    expect(soltarTrava).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    { nome: 'o compose não sobe', preparar: () => spawnSync.mockReturnValue({ status: 1, stdout: '', stderr: '' }), erro: 'Não foi possível rodar' },
+    { nome: 'há worker de pé', preparar: () => dockerComServicosDePe(E2E_DE_PE), erro: 'worker-pdf' },
+    { nome: 'a migration falha', preparar: () => migrate.mockRejectedValue(new Error('migration quebrada')), erro: 'migration quebrada' },
+  ])('solta a trava quando a subida falha: $nome', async ({ preparar, erro }) => {
+    preparar()
+
+    await expect(subirInfra({ name: 'integracao' })).rejects.toThrow(erro)
+
+    expect(soltarTrava).toHaveBeenCalledTimes(1)
   })
 })
