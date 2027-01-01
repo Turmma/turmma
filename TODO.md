@@ -6824,3 +6824,7 @@ Rodadas 1 e 2 (`tasks/prd-chat-e-ferramentas-professor/validacao.md`, seção 6 
 - [ ] (Validador, 1ª e 2ª, 26/12/2026) **`apps/api/test/volta-da-f7.int.test.ts`: o bloco do runbook vale para o banco inteiro** e junta as conversas de todas as escolas do ambiente de
       teste, inclusive as da vitrine; quem fotografa depois dele acha a conversa sumida. (dono: Implementador, quem mexer no arquivo ou na vitrine)
 
+
+## Da correção 2027-01-01-testes-web-sob-carga, fora dela
+
+- [ ] `apps/web/src/api/client.test.ts` não prova que o `shouldRetry` devolve `false` para `NAO_ENCONTRADO`: hoje o 404 só é provado de forma indireta, pelas telas. (dono: Implementador, em `/corrigir`)

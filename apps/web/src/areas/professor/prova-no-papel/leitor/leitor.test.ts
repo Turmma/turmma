@@ -1,10 +1,14 @@
 import { geometriaDaFolha } from '@educa/shared'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { TEXTO_DO_AVISO } from './constantes'
 import { esperadoDaQuestao, type QuestaoDesenhada } from './folha-desenhada'
 import { generateFotoDeTeste, type Deformacao } from './gerar-foto.fixture'
 import type { ImagemCinza } from './imagem'
 import { readFolha, type ResultadoDaLeitura } from './leitor'
+
+// Cada caso gera fotos e as lê, conta pura de CPU: os maiores levam uns 2 s com a máquina livre, e passam dos 5 s do padrão
+// com ela carregada. É prazo de travamento, e não de velocidade: nenhuma asserção depende dele.
+vi.setConfig({ testTimeout: 60_000 })
 
 const CODIGO = '7K2M9QX4T8VB'
 

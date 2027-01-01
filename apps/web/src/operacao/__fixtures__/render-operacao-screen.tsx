@@ -1,10 +1,11 @@
 import type { EscolaDoPainel, RedeDoPainel, UsoDaEscolaDoPainel } from '@educa/shared'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, type RenderResult } from '@testing-library/react'
+import { cleanup, configure, render, type RenderResult } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { afterEach, beforeAll, vi } from 'vitest'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
+import { SCREEN_WAIT_TIMEOUT_MS } from '../../__fixtures__/render-screen'
 import { createQueryClient } from '../../api/query-client'
 import { openSessaoDeOperadorPeloCookie } from '../api/sessao'
 
@@ -26,6 +27,7 @@ export const OPERATOR_TEST_AUTHORIZATION = `Bearer ${TOKEN_DE_TESTE}`
  * desmonta a tela e tira a rede falsa. Chame no corpo do arquivo, antes dos `describe`.
  */
 export function setupOperacaoScreen(): void {
+  configure({ asyncUtilTimeout: SCREEN_WAIT_TIMEOUT_MS })
   beforeAll(async () => {
     vi.stubGlobal(
       'fetch',
