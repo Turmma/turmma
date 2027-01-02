@@ -51,6 +51,12 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2027-01-01 13:13:59 | `revisor-geral` | 2ª | APROVADO | `6_task` | Chave repetida em dois conflitos diferentes não ganha aviso de repetição. |
 | 2027-01-01 13:47:45 | `revisor-geral` | 3ª | APROVADO | `6_task` | nenhuma nova. Seguem no `TODO.md` a contagem de conflitos contra `saida.status` (fim de linha misto) e a declaração, nos "Limites" do driver, da chave repetida… |
 | 2027-01-01 13:47:52 | `test-engineer` | 3ª | APROVADO | `6_task` | nenhuma nova. A da 2ª rodada, sobre o `mutacoes.ts` não perceber erro de execução em processo filho, está registrada no `TODO.md` com dono. |
+| 2027-01-02 02:45:17 | `revisor-geral` | 1ª | APROVADO | `2_task` | "Arquivos previstos" incompleto: em `tasks/prd-specs-em-paralelo/2_task.md:28-37`, a tabela não traz `maquina.ts`, `maquina.test.ts` nem `maquina.int.test.ts`,… |
+| 2027-01-02 02:45:41 | `infra-guardian` | 1ª | APROVADO | `2_task` | Aviso do encontro pode derrubar o resultado já obtido. Em `tools/processo/linhas.ts`, no `encontroSobATrava`, o `quemAvisar` roda depois do push e da soltura… |
+| 2027-01-02 02:48:15 | `test-engineer` | 1ª | REPROVADO | `2_task` | `tools/processo/linhas.ts:307`: a data gravada antes do quadro não tem teste (RF6.18, subtarefa 2.2, techspec §5.1). |
+| 2027-01-02 03:08:19 | `revisor-geral` | 2ª | APROVADO | `2_task` | `cenarios.md` atrás da Tech Spec: em `tasks/prd-specs-em-paralelo/cenarios.md:19`, a linha do `encontro` só prevê "Sem a trava M em 30 s". A `techspec.md` §5.1… |
+| 2027-01-02 03:08:54 | `infra-guardian` | 2ª | APROVADO | `2_task` | nenhuma nova. As duas da 1ª rodada foram aplicadas: |
+| 2027-01-02 03:09:10 | `test-engineer` | 2ª | APROVADO | `2_task` | O texto novo `Nenhuma linha está livre.` (`tools/processo/prioridade.ts:120`) não entrou na techspec §5.1, na parte D do `cenarios.md` nem na tabela… |
 | 2027-01-01 14:46:33 | `conformidade-reviewer` | 1ª | APROVADO | `5_task` | Mudança de coluna não conta como refazer. Em `tools/processo/migrations.ts`, `objetosRefeitos` não lê `ALTER COLUMN ... SET/DROP NOT NULL`. Se duas specs… |
 | 2027-01-01 14:46:58 | `tenancy-guardian` | 1ª | APROVADO | `5_task` | `tools/processo/migrations.ts:10-12`: o comentário de limites poderia dizer que `ALTER COLUMN ... SET/DROP NOT NULL`, `DROP COLUMN` e `DROP TABLE` não pedem… |
 | 2027-01-01 14:47:11 | `revisor-geral` | 1ª | APROVADO | `5_task` | `DROP` com lista só conta o primeiro nome. |

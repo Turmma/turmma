@@ -16,7 +16,7 @@ Travas: **Q** é a do quadro da spec (`.processo/linhas.lock`); **M**, a da máq
 |---|---|---|---|
 | `linhas.ts abrir <n> <checkout>` | Q, M (a conferência e a gravação da linha em abertura, na mesma posse; o `npm ci`, fora) | como hoje; no primeiro, e só depois de passar pelas recusas, grava `construcaoDesde` antes do quadro. O comando não diz para que é a linha: com correção da spec na `espera`, conta quem está à frente da primeira dela; sem, a espera inteira | §5.1, itens 1, 2 e 5, e as de hoje |
 | `linhas.ts partida <n> <N \| correcao:slug>` | Q, M | como hoje, e imprime `orquestrador: <nome>`. Correção da atual sem linha que ela possa usar (nenhuma livre, ou as livres são de quem está à frente) entra em `espera` e sai com 1, com a posição; com uma que pode usar e não abriu, manda abrir | §5.1 |
-| `linhas.ts encontro`, `abandonar`, `fechar` | Q; M só para o registro de tempo, no fim | como hoje. O `encontro` lê a espera e a tarefa pronta da outra, e diz quem avisar. Sem a trava M em 30 s, avisa que o registro se perdeu, e não desfaz nada | as de hoje |
+| `linhas.ts encontro`, `abandonar`, `fechar` | Q; M só no fim, para o registro de tempo e, no `encontro`, o aviso | como hoje. O `encontro` lê a espera e a tarefa pronta da outra, e diz quem avisar: cada outra spec, só quando a partida dela aceitaria uma tarefa agora. Sem a trava M em 30 s, avisa que o registro se perdeu ou que não deu para ver a outra, e não desfaz nada | as de hoje |
 | `linhas.ts avulsa <n> <checkout>` | M | dá a linha `n` à correção do andar, com o ambiente `n` | checkout fora de `correcao/<slug>`; linha em uso com outra livre (diz qual). Sem linha que ela possa usar (§5.1, item 2), entra em `espera`, com o Orquestrador do terminal que pediu; sem registro, `Orquestrador` |
 | `linhas.ts avulsa --soltar <slug>`, `--desistir <slug>` | M | solta a linha; tira da espera (avulsa ou da spec) | o slug não tem linha; não está na espera |
 | `linhas.ts segurar <N\|tudo> "<motivo>"`, `soltar <N\|tudo>` | Q | a tarefa deixa de contar como pronta | motivo vazio; tarefa fora do `tasks.md`, concluída ou em curso; `soltar` do que não estava segurado |
@@ -38,7 +38,7 @@ Em todos: `maquina.json` ilegível, andar listado cuja pasta sumiu, e trava não
 são recusa, e nada é gravado. Sem o arquivo, ele é criado vazio. A mensagem diz a saída: `git worktree prune` para a pasta que sumiu, e o caminho para o arquivo
 ilegível. `maquina.json` é gravado por renomeação, como o quadro: quem lê sem a trava nunca vê metade.
 
-**Registro e espera.** Dois quadros sem registro se desempatam pelo nome da spec. A mesma correção pedida de novo mantém o lugar. Quem
+**Registro e espera.** O primeiro `abrir` de spec sem dono a põe no registro com `orquestrador` vazio, lido como `Orquestrador`. Dois quadros sem registro se desempatam pelo nome da spec. A mesma correção pedida de novo mantém o lugar. Quem
 está na espera e já tem linha no quadro não conta (a morte entre as duas gravações não trava ninguém). A spec pousada fica no
 registro, sem contar como a atual, até o `retro.md` dela estar na `develop`. O `gravarLinha` preserva o `segurando`. O `linhas.jsonl` só se
 grava e se poda sob M.
@@ -249,6 +249,10 @@ Os textos saem em português, com a spec, a tarefa e o comando seguinte. Os que 
 - `RECUSADO: a linha 2 está com a tarefa 5.0 de <spec>. Livre: nenhuma.`
 - `RECUSADO: a 4.0 não corre ao lado da 7.0 de <spec>: as duas preveem <arquivo>.`
 - `RECUSADO: <spec> é a atual e tem a 6.0 pronta para esta linha.`
+- `RECUSADO: a 4.0 não corre ao lado da 7.0 de <spec>, que é a atual e a tem pronta: as duas preveem <arquivo>.`
+- `RECUSADO: a 4.0 não corre ao lado da 7.0 de <spec>: as duas mexem em migration, schema ou contrato compartilhado (<arquivo> e <arquivo>).`
+- `RECUSADO: a 4.0 não corre ao lado da 7.0 de <spec>: a 7.0 de <spec> não declara caminho em "Arquivos previstos" (tasks/prd-<spec>/7_task.md).`
+- `Avise o <Orquestrador>: <spec> tem tarefa pronta para partir (2.0, 3.0).`
 - `RECUSADO: a correção <slug> espera linha desde <hora>, e vem antes.`
 - `Sem linha livre: a correção <slug> está na espera, em 1º lugar. Ela recebe a primeira que terminar.`
 - `Base fixa em 40.120 B, 120 acima do teto de 40.000 B. Encurte o CLAUDE.md ou uma regra; o teto não sobe.`

@@ -71,6 +71,16 @@ duas. A da seguinte obedece ao item 5. O item 4 não vale para correção, como 
 **A atual** é a de `construcaoDesde` mais antigo, gravado no primeiro `abrir` **antes** do quadro e mantido até o pouso. Quadro
 sem registro vale como o mais novo; spec sem andar nunca é a atual. O encontro diz qual Orquestrador avisar.
 
+O primeiro `abrir` de uma spec sem dono a põe no registro com `orquestrador` vazio, e o aviso lê o vazio como `Orquestrador`.
+
+**O aviso do encontro.** Depois de a linha se soltar, o `encontro` toma a trava da máquina, lê o quadro da outra e o registro, e cita
+cada outra spec, atual ou seguinte, só quando a partida dela aceitaria uma tarefa agora. Sem a trava, ou sem conseguir ler a outra, diz
+que não deu para ver, e não desfaz nada.
+
+**Textos.** O item 4 começa por `a N.0 não corre ao lado da M.0 de <spec>:` e termina no arquivo em comum, nos dois caminhos de tronco
+ou na tarefa sem caminho, com o documento dela. A colisão do item 5 diz, depois de `<spec>`, `que é a atual e a tem pronta`
+(`cenarios.md`, parte D).
+
 O quadro mostra as três linhas com o dono, aplica os cinco itens ao "Partem agora" e marca as tarefas da seguinte que preveem
 arquivo de `git diff --name-only develop...<atual>`. Com uma spec só, 4 e 5 não se aplicam.
 

@@ -44,6 +44,7 @@ const OUTRO_COMANDO = 'outro comando está com a máquina. Tente de novo quando 
 
 export interface SpecRegistrada {
   funcionalidade: string
+  /** Vazio quando quem pôs a spec no registro foi o primeiro `abrir` dela, e ninguém registrou o dono. */
   orquestrador: string
   terminalId: string | null
   arquiteto: string | null
@@ -115,7 +116,7 @@ export function andaresDoGit(raiz: string): Andar[] {
 }
 
 /** O Maestri copia o que o git ignora: o quadro só vale no andar da spec dele. */
-function quadroValido(andar: Andar) {
+export function quadroValido(andar: Andar) {
   const quadro = lerQuadro(andar.pasta)
   return quadro?.spec === andar.branch ? quadro : null
 }
@@ -140,11 +141,14 @@ export function ocupacoes(andares: readonly Andar[]): Ocupacao[] {
   })
 }
 
+export const linhasLivres = (emUso: readonly Ocupacao[]) =>
+  Array.from({ length: MAXIMO_DE_LINHAS }, (_, indice) => indice + 1).filter((linha) => !emUso.some((ocupacao) => ocupacao.linha === linha))
+
 /** Item 1 da partida (techspec §5.1): a linha é de outra spec ou de uma avulsa. `null` quando `dona` pode usá-la. */
 export function recusaDaLinhaDeOutra(emUso: readonly Ocupacao[], numero: number, dona: string): string | null {
   const deOutra = emUso.find((ocupacao) => ocupacao.linha === numero && ocupacao.dona !== dona)
   if (deOutra === undefined) return null
-  const livres = Array.from({ length: MAXIMO_DE_LINHAS }, (_, indice) => indice + 1).filter((linha) => !emUso.some((ocupacao) => ocupacao.linha === linha))
+  const livres = linhasLivres(emUso)
   return `a linha ${String(numero)} está com ${deOutra.oQue}. Livre: ${livres.length === 0 ? 'nenhuma' : livres.join(', ')}.`
 }
 

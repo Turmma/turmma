@@ -23,7 +23,9 @@
 // pega de novo para gravá-la livre.
 //
 // As três linhas são da máquina, e não da spec (X9): o `abrir` e a `partida` conferem, sob a trava da máquina
-// (`maquina.ts`), que a linha não é de outra spec nem de uma correção avulsa, na mesma posse em que a gravam.
+// (`maquina.ts`), que a linha não é de outra spec nem de uma correção avulsa, na mesma posse em que a gravam. Ali também
+// passa a prioridade entre as specs (`prioridade.ts`): a seguinte não leva a linha de que a atual precisa, e nenhuma roda
+// tarefa que se toca com o que a outra tem em curso.
 //
 // O encontro verifica antes de avançar a spec (RF3): depois do merge da spec na linha, `npm run typecheck` e `npm run lint`
 // no checkout dela (com `npm ci` antes, se o lock mudou), com prazo e em grupo de processo próprio. Vermelho ou prazo: o
@@ -33,12 +35,13 @@
 // que não se tocam corram juntas, quantas a máquina aguentar.
 import { type ChildProcess, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { MARCA_DE_CORRECAO, MARCA_DE_TAREFA } from './comando-git.ts'
 import { garantirFilaDeCarga } from '../ci/fila-de-carga.ts'
-import { lerDependencias, lerParalelismo, lerTarefas } from './estado.ts'
 import { comAMaquina, ocupacoes, opcoesDaMaquina, type OpcoesDaMaquina, recusaDaLinhaDeOutra } from './maquina.ts'
+import { distribuir, lerPlano, seguradaDa, situacaoDasPendentes, type TarefaDoPlano } from './plano.ts'
+import { quemAvisar, recusaPelaPrioridade, registrarConstrucao } from './prioridade.ts'
 import {
   branchDaLinha,
   branchDe,
@@ -68,6 +71,7 @@ import {
 } from './quadro.ts'
 
 export { branchDaLinha, CAMINHO_DA_TRAVA, CAMINHO_DO_QUADRO, lerQuadro, type Linha, MAXIMO_DE_LINHAS, PRAZO_DA_TRAVA_MS, type Quadro, type Resultado }
+export { distribuir, ehDoTronco, lerArquivosPrevistos, lerPlano, porQueNaoJuntas, seSobrepoem, situacaoDasPendentes, type Distribuicao, type Pendentes, type TarefaDoPlano } from './plano.ts'
 
 /** O que o encontro roda no checkout da linha, depois do merge e antes de avançar a spec. */
 export const COMANDO_DA_VERIFICACAO = 'npm run typecheck && npm run lint'
@@ -88,128 +92,6 @@ const ESPERA_DEPOIS_DO_SIGKILL_MS = 1_000
 /** O código de saída do encontro cuja verificação ficou vermelha ou passou do prazo: nada avançou. */
 export const CODIGO_DA_VERIFICACAO = 5
 
-export interface TarefaDoPlano {
-  numero: number
-  titulo: string
-  feita: boolean
-  dependeDe: number[]
-  /** O que o Arquiteto autorizou, já nos dois sentidos. */
-  paralelaCom: number[]
-  /** Os caminhos de "Arquivos previstos" do documento. Sem nenhum, a tarefa não corre em paralelo. */
-  arquivos: string[]
-}
-
-/**
- * Caminho de verdade, e não prosa: `a/b/c.ts`, a pasta de primeiro nível (`apps/`, com a barra) e o arquivo da raiz
- * (`package.json`, com extensão que tem letra: `1.0` e `v1.2` são versão, e não arquivo). A palavra solta (`e2e`) é descrição.
- */
-function ehCaminhoPrevisto(candidato: string): boolean {
-  return /^[\w.@-]+(\/[\w.@*[\]-]+)+\/?$/.test(candidato) || /^[\w.@-]+\/$/.test(candidato) || /^[\w@-][\w.@-]*\.[A-Za-z0-9]*[A-Za-z][A-Za-z0-9]*$/.test(candidato)
-}
-
-/**
- * Os caminhos da tabela "Arquivos previstos" de um `N_task.md`. Só o que é caminho: `apps/web/src/x.tsx`, entre
- * crases ou solto. "A casca do aluno" não diz que arquivo é, e por isso não prova que duas tarefas não se tocam.
- */
-export function lerArquivosPrevistos(conteudoTask: string): string[] {
-  const inicio = conteudoTask.indexOf('\n## Arquivos previstos')
-  if (inicio === -1) return []
-  const fim = conteudoTask.indexOf('\n## ', inicio + 1)
-  const caminhos = new Set<string>()
-  for (const linha of conteudoTask.slice(inicio, fim === -1 ? undefined : fim).split('\n')) {
-    if (!linha.startsWith('|')) continue
-    const celula = linha.split('|')[1] ?? ''
-    const entreCrases = [...celula.matchAll(/`([^`]+)`/g)].map((achado) => achado[1] ?? '')
-    for (const candidato of entreCrases.length > 0 ? entreCrases : [celula.trim()]) {
-      if (ehCaminhoPrevisto(candidato)) caminhos.add(candidato)
-    }
-  }
-  return [...caminhos]
-}
-
-/** Migration, schema e contrato compartilhado: o diário de migrations e os índices conflitam sempre. */
-const TRONCO = [/(^|\/)drizzle\//, /\/db\/schema(\/|\.ts$)/, /^packages\/shared\//]
-
-export function ehDoTronco(arquivo: string): boolean {
-  return TRONCO.some((padrao) => padrao.test(arquivo))
-}
-
-/** `apps/web/src/areas/x/` cobre o que está dentro dela; `**` e `*` no fim valem a pasta. */
-function comoPrefixo(caminho: string): string {
-  return caminho.replace(/\/?\*+.*$/, '/')
-}
-
-export function seSobrepoem(um: string, outro: string): boolean {
-  const [a, b] = [comoPrefixo(um), comoPrefixo(outro)]
-  return a === b || (a.endsWith('/') && b.startsWith(a)) || (b.endsWith('/') && a.startsWith(b))
-}
-
-/** Por que duas tarefas não correm juntas; `null` quando correm. */
-export function porQueNaoJuntas(uma: TarefaDoPlano, outra: TarefaDoPlano): string | null {
-  const [a, b] = [`${String(uma.numero)}.0`, `${String(outra.numero)}.0`]
-  if (!uma.paralelaCom.includes(outra.numero) && !outra.paralelaCom.includes(uma.numero)) return `o tasks.md não autoriza a ${a} em paralelo com a ${b}`
-  for (const tarefa of [uma, outra]) {
-    if (tarefa.arquivos.length === 0) return `a ${String(tarefa.numero)}.0 não declara caminho em "Arquivos previstos"`
-  }
-  for (const arquivo of uma.arquivos) {
-    const comum = outra.arquivos.find((candidato) => seSobrepoem(arquivo, candidato))
-    if (comum !== undefined) return `a ${a} e a ${b} preveem ${arquivo.length <= comum.length ? arquivo : comum}`
-  }
-  if (uma.arquivos.some(ehDoTronco) && outra.arquivos.some(ehDoTronco)) {
-    return `a ${a} e a ${b} mexem em migration, schema ou contrato compartilhado`
-  }
-  return null
-}
-
-export interface Pendentes {
-  /** Pendentes com as dependências concluídas e que correm junto com tudo o que está em curso. */
-  livres: TarefaDoPlano[]
-  presas: { numero: number; motivo: string }[]
-}
-
-export function situacaoDasPendentes(plano: readonly TarefaDoPlano[], emCurso: readonly number[], segurando: readonly Segurada[] = []): Pendentes {
-  const feitas = new Set(plano.filter((tarefa) => tarefa.feita).map((tarefa) => tarefa.numero))
-  const correndo = plano.filter((tarefa) => emCurso.includes(tarefa.numero))
-  const pendentes: Pendentes = { livres: [], presas: [] }
-  for (const tarefa of plano) {
-    if (tarefa.feita || emCurso.includes(tarefa.numero)) continue
-    const falta = tarefa.dependeDe.filter((numero) => !feitas.has(numero))
-    const segurada = seguradaDa(segurando, tarefa.numero)
-    const motivo =
-      segurada !== undefined
-        ? `segurada: ${segurada.motivo}`
-        : falta.length > 0
-        ? `espera ${falta.map((numero) => `${String(numero)}.0`).join(', ')}`
-        : correndo.map((outra) => porQueNaoJuntas(tarefa, outra)).find((achado) => achado !== null)
-    if (motivo === undefined || motivo === null) pendentes.livres.push(tarefa)
-    else pendentes.presas.push({ numero: tarefa.numero, motivo })
-  }
-  return pendentes
-}
-
-const seguradaDa = (segurando: readonly Segurada[], numero: number) => segurando.find((item) => item.tarefa === 'tudo' || item.tarefa === numero)
-
-export interface Distribuicao {
-  partidas: { linha: number; tarefa: number }[]
-  /** Livres que correm junto com as que partem, mas não têm linha ociosa: é o que pede abrir mais uma. */
-  semLinha: number[]
-}
-
-/** Quem parte agora, na ordem da lista: cada escolhida corre junto com as em curso e com as já escolhidas. */
-export function distribuir(plano: readonly TarefaDoPlano[], emCurso: readonly number[], ociosas: readonly number[], segurando: readonly Segurada[] = []): Distribuicao {
-  const distribuicao: Distribuicao = { partidas: [], semLinha: [] }
-  const filaDeLinhas = [...ociosas].sort((a, b) => a - b)
-  const escolhidas: TarefaDoPlano[] = []
-  for (const tarefa of situacaoDasPendentes(plano, emCurso, segurando).livres) {
-    if (escolhidas.some((outra) => porQueNaoJuntas(tarefa, outra) !== null)) continue
-    escolhidas.push(tarefa)
-    const linha = filaDeLinhas.shift()
-    if (linha === undefined) distribuicao.semLinha.push(tarefa.numero)
-    else distribuicao.partidas.push({ linha, tarefa: tarefa.numero })
-  }
-  return distribuicao
-}
-
 /**
  * O `tasks.md` com a tarefa e as subtarefas dela marcadas. É o que o encontro escreve quando o único conflito é o
  * próprio `tasks.md`: duas linhas marcaram tarefas vizinhas, e a resposta é sempre a mesma, a lista da spec com a
@@ -220,26 +102,6 @@ export function marcarTarefaFeita(conteudoTasks: string, numero: number): string
   return conteudoTasks
     .replace(new RegExp(`^- \\[ \\] (\\*\\*${n}\\.0 — )`, 'm'), '- [x] $1')
     .replace(new RegExp(`^(\\s+)- \\[ \\] (${n}\\.\\d+\\b)`, 'gm'), '$1- [x] $2')
-}
-
-export function lerPlano(raiz: string, funcionalidade: string): TarefaDoPlano[] {
-  const pasta = join(raiz, 'tasks', `prd-${funcionalidade}`)
-  const caminho = join(pasta, 'tasks.md')
-  if (!existsSync(caminho)) return []
-  const conteudo = readFileSync(caminho, 'utf8')
-  const dependencias = lerDependencias(conteudo)
-  const declarado = lerParalelismo(conteudo)
-  const paralelas = (numero: number) =>
-    new Set([...(declarado.get(numero) ?? []), ...[...declarado].filter(([, outras]) => outras.includes(numero)).map(([outra]) => outra)])
-  return lerTarefas(conteudo).map((tarefa) => {
-    const documento = join(pasta, `${String(tarefa.numero)}_task.md`)
-    return {
-      ...tarefa,
-      dependeDe: dependencias.get(tarefa.numero) ?? [],
-      paralelaCom: [...paralelas(tarefa.numero)].filter((outra) => outra !== tarefa.numero),
-      arquivos: existsSync(documento) ? lerArquivosPrevistos(readFileSync(documento, 'utf8')) : [],
-    }
-  })
 }
 
 const sujeira = (raiz: string) => git(raiz, 'status', '--porcelain').split('\n').filter((linha) => linha !== '')
@@ -417,7 +279,7 @@ interface Abertura {
 async function prepararAbertura(raiz: string, numero: number, checkoutDado: string, opcoes: Opcoes): Promise<Resultado | Abertura> {
   const contexto = contextoDe(raiz)
   if (typeof contexto === 'string') return recusa(contexto)
-  const { spec, quadro } = contexto
+  const { spec, funcionalidade, quadro } = contexto
   if (!Number.isInteger(numero) || numero < 1 || numero > MAXIMO_DE_LINHAS) return recusa(`a linha é um inteiro de 1 a ${String(MAXIMO_DE_LINHAS)}`)
   const checkout = resolve(raiz, checkoutDado)
   const branch = branchDaLinha(spec, numero)
@@ -428,9 +290,11 @@ async function prepararAbertura(raiz: string, numero: number, checkoutDado: stri
   const emUso = quadro.linhas.find((linha) => linha.numero === numero && ocupada(linha))
   if (emUso) return recusa(recusaPorUso(emUso, 'o encontro dela vem antes'))
   if (sujeira(checkout).length > 0) return recusa(`${checkout} tem alteração na árvore:\n${sujeira(checkout).join('\n')}`)
-  return comAMaquina(raiz, opcoes, ({ andares }): Resultado | Abertura => {
+  return comAMaquina(raiz, opcoes, ({ registro, andares, gravar }): Resultado | Abertura => {
     const deOutra = recusaDaLinhaDeOutra(ocupacoes(andares), numero, spec)
     if (deOutra !== null) return recusa(deOutra)
+    const daAtual = recusaPelaPrioridade(raiz, { registro, andares }, funcionalidade, null)
+    if (daAtual !== null) return recusa(daAtual)
     const ponta = tenta(checkout, 'merge', '--ff-only', spec)
     if (!ponta.ok) return recusa(`a branch ${branch} tem commit que a ${spec} não tem:\n${ponta.saida}`)
     // O Maestri copia o que o git ignora do andar de onde a linha nasceu: o carimbo e o quadro de lá não valem aqui.
@@ -439,6 +303,9 @@ async function prepararAbertura(raiz: string, numero: number, checkoutDado: stri
     writeFileSync(join(checkout, '.processo', 'ambiente'), `${String(numero)}\n`)
     const desde = (opcoes.agora ?? new Date()).toISOString()
     const abertura = randomUUID()
+    // Antes do quadro: morrer entre os dois deixa a spec com a data, e não com uma linha sem dona.
+    registrarConstrucao(registro, funcionalidade, desde)
+    gravar()
     gravarLinha(raiz, spec, numero, () => ({ numero, checkout, tarefa: null, correcao: null, desde, base: spec, abrindo: true, abertura }))
     return { spec, checkout, branch, abertura }
   })
@@ -477,6 +344,12 @@ export async function abrir(raiz: string, numero: number, checkoutDado: string, 
   return concluirAbertura(raiz, numero, aberta, instalou, opcoes)
 }
 
+/** Item 3 da partida: a tarefa que o Orquestrador segurou. */
+function recusaDaSegurada(quadro: Quadro, tarefa: number | null): string | null {
+  const segurada = tarefa === null ? undefined : seguradaDa(quadro.segurando ?? [], tarefa)
+  return segurada === undefined ? null : `a ${String(tarefa)}.0 está segurada: ${segurada.motivo}. Solte com \`node tools/processo/linhas.ts soltar ${String(segurada.tarefa)}\``
+}
+
 async function partidaSobATrava(raiz: string, numero: number, alvo: string, opcoes: Opcoes): Promise<Resultado> {
   const contexto = contextoDe(raiz)
   if (typeof contexto === 'string') return recusa(contexto)
@@ -487,7 +360,7 @@ async function partidaSobATrava(raiz: string, numero: number, alvo: string, opco
   const correcao = /^correcao:([a-z0-9-]+)$/.exec(alvo)?.[1] ?? null
   const tarefa = correcao === null && /^\d+(\.0)?$/.test(alvo) ? Number.parseInt(alvo, 10) : null
   if (correcao === null && tarefa === null) return recusa(`"${alvo}" não é tarefa (5 ou 5.0) nem correção (correcao:<slug>)`)
-  let titulo = ''
+  let pedida: TarefaDoPlano | null = null
   if (tarefa !== null) {
     const plano = lerPlano(raiz, funcionalidade)
     const doPlano = plano.find((candidata) => candidata.numero === tarefa)
@@ -496,20 +369,21 @@ async function partidaSobATrava(raiz: string, numero: number, alvo: string, opco
     if (emCursoNo(quadro).includes(tarefa)) return recusa(`a ${String(tarefa)}.0 já corre em outra linha`)
     const presa = situacaoDasPendentes(plano, emCursoNo(quadro)).presas.find((candidata) => candidata.numero === tarefa)
     if (presa) return recusa(`a ${String(tarefa)}.0 não parte agora: ${presa.motivo}`)
-    titulo = doPlano.titulo
+    pedida = doPlano
   }
   // A ordem é a da techspec §5.1, e a conferência e a gravação são uma posse só da trava da máquina.
-  return comAMaquina(raiz, opcoes, ({ andares }): Resultado => {
+  return comAMaquina(raiz, opcoes, ({ registro, andares }): Resultado => {
     const deOutra = recusaDaLinhaDeOutra(ocupacoes(andares), numero, spec)
     if (deOutra !== null) return recusa(deOutra)
-    const segurada = tarefa === null ? undefined : seguradaDa(quadro.segurando ?? [], tarefa)
-    if (segurada !== undefined) return recusa(`a ${String(tarefa)}.0 está segurada: ${segurada.motivo}. Solte com \`node tools/processo/linhas.ts soltar ${String(segurada.tarefa)}\``)
+    // Itens 3, 4 e 5, nesta ordem.
+    const negada = recusaDaSegurada(quadro, tarefa) ?? recusaPelaPrioridade(raiz, { registro, andares }, funcionalidade, pedida)
+    if (negada !== null) return recusa(negada)
     if (sujeira(linha.checkout).length > 0) return recusa(`${linha.checkout} tem alteração na árvore:\n${sujeira(linha.checkout).join('\n')}`)
     const ponta = tenta(linha.checkout, 'merge', '--ff-only', spec)
     if (!ponta.ok) return recusa(`a linha ${String(numero)} tem commit que a ${spec} não tem: falta o encontro dela.\n${ponta.saida}`)
     const desde = (opcoes.agora ?? new Date()).toISOString()
     gravarLinha(raiz, spec, numero, (atual) => (atual === undefined ? null : { ...atual, tarefa, correcao, desde }))
-    const oQue = tarefa !== null ? `tarefa ${String(tarefa)}.0 — ${titulo}\n  documento: tasks/prd-${funcionalidade}/${String(tarefa)}_task.md` : `correção ${correcao ?? ''}`
+    const oQue = pedida !== null ? `tarefa ${String(pedida.numero)}.0 — ${pedida.titulo}\n  documento: tasks/prd-${funcionalidade}/${String(pedida.numero)}_task.md` : `correção ${correcao ?? ''}`
     return { codigo: 0, texto: `Linha ${String(numero)}: ${oQue}\n  checkout: ${linha.checkout}\n  terminais: ${terminaisDa(numero)}` }
   })
 }
@@ -771,15 +645,29 @@ async function encontroSobATrava(raiz: string, numero: number, opcoes: Opcoes): 
   }
   const enviado = (opcoes.push ?? true) ? tenta(raiz, 'push', 'origin', spec) : { ok: true, saida: '' }
   gravarLinha(raiz, spec, numero, (atual) => (atual === undefined ? null : { ...atual, tarefa: null, correcao: null, desde: null }))
+  // Depois de a linha se soltar: é ela que a outra spec pode levar.
+  const aviso = await avisoDoEncontro(raiz, funcionalidade, opcoes)
   return {
     codigo: enviado.ok ? 0 : 3,
     texto: [
       `Encontro da linha ${String(numero)}: ${oQueFaz(linha)} em ${commit}; a ${spec} está em ${git(raiz, 'rev-parse', '--short', 'HEAD')}.`,
       `Verificação do merge: passou (${comando}), com prazo de ${String(prazoMs / 1000)} s.`,
       enviado.ok ? ((opcoes.push ?? true) ? 'Push feito: a esteira roda sobre a soma das linhas.' : 'Sem push.') : `O PUSH FALHOU, e a esteira não rodou:\n${enviado.saida}`,
+      ...(aviso === '' ? [] : [aviso]),
       '',
       textoDoQuadro(raiz),
     ].join('\n'),
+  }
+}
+
+/** Quem avisar depois do encontro. Nada aqui desfaz o que ele já fez: o que não se lê da outra spec vira a frase. */
+async function avisoDoEncontro(raiz: string, funcionalidade: string, opcoes: Opcoes): Promise<string> {
+  const semVer = 'Não deu para ver se a outra spec tem tarefa pronta.'
+  try {
+    const lido = await comAMaquina(raiz, opcoes, (maquina) => quemAvisar(raiz, maquina, funcionalidade))
+    return typeof lido === 'string' ? lido : `${semVer} ${lido.texto}`
+  } catch (erro) {
+    return `${semVer} ${(erro as Error).message}`
   }
 }
 

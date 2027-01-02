@@ -160,6 +160,8 @@ describe('as corridas pela mesma linha e pelo mesmo número', () => {
   it.each(['a partida primeiro', 'o abrir primeiro'])('C3. o `abrir` de `b` e a partida de `a` na mesma linha, com duas livres (%s)', async (ordem) => {
     const { a, b } = await duasSpecs()
     expect((await rodar(b.raiz, ['partida', '1', '2']).terminou).codigo).toBe(0)
+    // `exemplo` é a atual: com uma pronta só, as duas linhas livres sobram para o `abrir` de `b`.
+    expect((await rodar(a.spec, ['segurar', '3', 'fora deste caso']).terminou).codigo).toBe(0)
     const npm = preso(a.base, 'npm')
     const comandos = [
       () => rodar(a.spec, ['partida', '2', '2']),
