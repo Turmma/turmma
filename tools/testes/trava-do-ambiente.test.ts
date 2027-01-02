@@ -10,7 +10,7 @@ import { arquivoDaTrava, VARIAVEL_DO_ARQUIVO_DA_TRAVA, VARIAVEL_DO_DONO_DA_TRAVA
 // A trava contra o `flock` de verdade, com processos de verdade: o que se prova é quem espera, quem passa e quando se solta.
 // O lugar da trava é sempre o da pasta do caso, nunca o de um ambiente de teste da máquina.
 const FIXTURE = 'tools/ci/fixtures/toma-a-trava.ts'
-const ESPERANDO = 'outra corrida da integração está usando este ambiente'
+const ESPERANDO = 'outra corrida, da integração ou do e2e, está usando este ambiente'
 
 let pasta = ''
 let trava = ''

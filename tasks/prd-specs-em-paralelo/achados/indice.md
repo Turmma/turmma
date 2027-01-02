@@ -88,3 +88,15 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2027-01-02 03:40:50 | `test-engineer` | 1ª | APROVADO | `4_task` | `tools/processo/estado.test.ts`: falta o caso com duas outras specs ao mesmo tempo, uma pendente (que libera) e outra concluída ou pousada sem retro (que… |
 | 2027-01-02 03:58:43 | `test-engineer` | 2ª | APROVADO | `4_task` | `tools/processo/harness/textos-do-criar-tasks.test.ts:44`: esta asserção ficou redundante, porque a da linha 45 já contém o mesmo trecho. Pode sair. |
 | 2027-01-02 03:58:46 | `revisor-geral` | 2ª | APROVADO | `4_task` | Frase provisória sem dono. `.claude/agents/arquiteto.md` agora diz "Para a parada, vale este papel, e não o comando que o `protocolo.md` ainda cita". A frase… |
+| 2027-01-02 05:24:45 | `privacy-guardian` | 1ª | APROVADO | `8_task` | `packages/core/src/db/esquema-e-banco.int.test.ts`, consulta `gatilho`: incluir `g.tgenabled` no texto comparado. `pg_get_triggerdef` não mostra gatilho… |
+| 2027-01-02 05:24:45 | `conformidade-reviewer` | 1ª | APROVADO | `8_task` | 2, abaixo |
+| 2027-01-02 05:25:27 | `tenancy-guardian` | 1ª | APROVADO | `8_task` | `packages/core/src/db/esquema-e-banco.int.test.ts`, consulta `gatilho`: incluir `g.tgenabled` no texto. `pg_get_triggerdef` não mostra gatilho desligado, então… |
+| 2027-01-02 05:25:28 | `revisor-geral` | 1ª | APROVADO | `8_task` | O e2e pode derrubar volumes sem a trava do ambiente. |
+| 2027-01-02 05:25:43 | `infra-guardian` | 1ª | REPROVADO | `8_task` | `tools/ci/prazo-do-e2e.ts:139-154` (com `tools/ci/e2e.ts:9` e `tools/ci/banco-do-ambiente.ts:116-121`): o e2e derruba o banco do ambiente sem ter a trava do… |
+| 2027-01-02 05:26:16 | `test-engineer` | 1ª | APROVADO | `8_task` | O e2e não toma a trava do ambiente. Só `tools/testes/integracao.setup.ts:41` e `tools/processo/portao-local.ts:286` a tomam. A etapa nova em… |
+| 2027-01-02 05:53:04 | `tenancy-guardian` | 2ª | APROVADO | `8_task` | nenhuma nova. As duas da 1ª rodada (`pg_get_functiondef`; views e políticas de RLS) estão no TODO.md, com dono. |
+| 2027-01-02 05:53:08 | `privacy-guardian` | 2ª | APROVADO | `8_task` | nenhuma nova |
+| 2027-01-02 05:53:15 | `conformidade-reviewer` | 2ª | APROVADO | `8_task` | nenhuma nova |
+| 2027-01-02 05:53:50 | `infra-guardian` | 2ª | APROVADO | `8_task` | nenhuma nova; as da 1ª rodada que ficaram sem aplicar estão no `TODO.md`, com dono. |
+| 2027-01-02 05:53:57 | `revisor-geral` | 2ª | APROVADO | `8_task` | 3, abaixo |
+| 2027-01-02 05:54:29 | `test-engineer` | 2ª | APROVADO | `8_task` | `tools/ci/banco-do-ambiente.int.test.ts`, `portaLivre`: a porta inicial sai de `process.pid % 1_000`. Duas corridas com o mesmo resto ainda podem escolher a… |

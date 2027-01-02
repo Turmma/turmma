@@ -135,10 +135,11 @@ describe('RF7: o portão derruba os workers também antes das mutações de inte
 })
 
 describe('as mutações que pedem a trava do ambiente de teste', () => {
-  it('integração e infra rodam no compose de teste; unidade, processo e e2e não', () => {
+  it('integração, infra e e2e rodam no compose de teste; unidade e processo não', () => {
     expect(mutacaoNoAmbiente([{ teste: 'apps/api/test/a.int.test.ts' }])).toBe(true)
     expect(mutacaoNoAmbiente([{ teste: 'tools/x.test.ts' }, { teste: 'infra/test/a.int.test.ts' }])).toBe(true)
-    expect(mutacaoNoAmbiente([{ teste: 'tools/x.test.ts' }, { teste: 'tools/processo/a.int.test.ts' }, { teste: 'e2e/a.spec.ts' }])).toBe(false)
+    expect(mutacaoNoAmbiente([{ teste: 'tools/x.test.ts' }, { teste: 'e2e/a.spec.ts' }])).toBe(true)
+    expect(mutacaoNoAmbiente([{ teste: 'tools/x.test.ts' }, { teste: 'tools/processo/a.int.test.ts' }])).toBe(false)
     expect(mutacaoNoAmbiente([])).toBe(false)
   })
 })
@@ -227,7 +228,7 @@ echo '{"numFailedTests":0}' > "$relatorio"
     return { raiz, rodar, diario, trava }
   }
 
-  const ESPERANDO = 'outra corrida da integração está usando este ambiente'
+  const ESPERANDO = 'outra corrida, da integração ou do e2e, está usando este ambiente'
   /** Até o portão acabar ou dizer que espera, o que vier antes: sem a cláusula, o caso cai na asserção, e não no prazo. */
   async function ateEsperarOuAcabar(portao: { saida: () => string; acabou: () => boolean }): Promise<void> {
     await vi.waitFor(() => expect(portao.saida().includes(ESPERANDO) || portao.acabou()).toBe(true), { timeout: 40_000, interval: 100 })

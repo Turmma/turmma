@@ -29,9 +29,11 @@
 - **02/01:** 4.0 feita (`79af6c63`, r2); encontro da linha 2, spec em `2c38eb83`. Esteira `53265224533` correndo. Partida 8.0 (L2, grande); par reiniciado, cabeçalhos conferidos.
 - **02/01:** `ESCALADA` da `Mesa 3` na 7.0: `revisor-geral` e `test-engineer` reprovaram na r1 e na r2 (ordem `.processo/ordens/7_task-r2.md` da L3; `revisor-geral`: o `conferir` libera o pouso quando a `develop` renomeou antes da validação; `test-engineer`: a isenção "recebeu só documento" sem teste; `privacy-guardian` e `infra-guardian` aprovaram). Não foi ao `Implementador 3`. `Arquiteto` reiniciado no checkout da L3 com o pedido do diagnóstico (`diagnostico-7.md`).
 - **02/01:** diagnóstico da 7.0 (`diagnostico-7.md` e `diagnostico-7.patch` na L3): não é desenho; o `conferir` reconhece arquivo da spec só pelo nome antigo (com um terceiro furo que os revisores não viram) e há cláusulas sem teste; 16 blocos de mutação novos, conferidos em cópia. `Implementador 3` reiniciado no checkout da L3, cabeçalho conferido, `PEDIDO de retomada` (r3).
-- **Espero:** o `RELATÓRIO` do `Implementador` (3.0, 1ª), do `Implementador 2` (8.0, 1ª) e do `Implementador 3` (7.0, r3 depois do diagnóstico).
+- **02/01:** 3.0 feita (`e8e6a595`, r2: `test-engineer` reprovou na r1); encontro da linha 1, spec em `d3cf7864`. Esteira `53273186901` correndo. 7.0 feita (`a9fa11a8`, r3 depois do diagnóstico), mas o encontro da linha 3 deu `CONFLITO` em `tools/processo/andares-de-teste.ts` (a 3.0 também o mudou): correção `encontro-7` na L3, par reiniciado, guardiões `revisor-geral`, `test-engineer`, `infra-guardian`, `privacy-guardian`. Partida 9.0 (L1, pequeno); par reiniciado, cabeçalhos conferidos, pedido enviado. 11.0 e 12.0 presas à 7.0.
+- **02/01:** 8.0 feita (`1b667411`, r2: `infra-guardian` reprovou na r1); encontro da linha 2, spec em `957d99dc`. Esteira `53273186901` (de `d3cf7864`) ainda correndo. Linha 2 ociosa: nada liberado (11.0 e 12.0 esperam a 7.0).
+- **Espero:** o `RELATÓRIO` do `Implementador` (9.0, 1ª) e do `Implementador 3` (correção `encontro-7`; depois, o encontro da linha 3 de novo).
 - **Devo ainda:** P1: desenho da troca de nome antes da primeira escola do piloto, sem correção em `troca-de-nome.ts` até lá. Medir o consumo por hora do plano com três linhas (D90, `TODO.md`). Depois do pouso da X9: o `/corrigir` do `TEXTO_DO_NOME_TROCADO` (antes do piloto) e a avulsa `tutor-sem-resposta-sempre-conta` (D91). No encontro: ligar ao `Orquestrador 2` os pares dele com `maestri connect` (a prova dos dois Maestro).
-- **Base:** `spec/specs-em-paralelo` em `2c38eb83`
+- **Base:** `spec/specs-em-paralelo` em `957d99dc`
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |

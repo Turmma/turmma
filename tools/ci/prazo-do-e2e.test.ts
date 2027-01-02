@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { urlDoBancoDeTeste } from './compose.ts'
 import {
   avisoDePrazoDoE2e,
   etapaDosTestesDoE2e,
@@ -7,6 +8,10 @@ import {
   limiarDosTestesEmMinutos,
   minutosEstimadosDoE2e,
 } from './prazo-do-e2e.ts'
+
+// O módulo do banco tem teste próprio, com Postgres de verdade (`banco-do-ambiente.int.test.ts`): aqui se prova a etapa.
+const { prepararBanco } = vi.hoisted(() => ({ prepararBanco: vi.fn() }))
+vi.mock('./banco-do-ambiente.ts', () => ({ prepararBancoDoAmbiente: prepararBanco }))
 
 const MINUTO = 60_000
 
@@ -29,6 +34,8 @@ describe('prazo do e2e (tools/ci/prazo-do-e2e.ts)', () => {
     expect(aviso).toContain('23.0 min')
     expect(aviso).toContain('teto de 45 min')
     expect(aviso).toContain('docs/runbook.md')
+    // A fatia é calculada pela esteira: o aviso não manda mais mudar número à mão.
+    expect(aviso).not.toContain('acrescente fatias')
     // O mesmo tempo num teto maior não avisa: o limiar acompanha o teto do workflow, e não é número fixo.
     expect(avisoDePrazoDoE2e(23 * MINUTO + 1_000, 60)).toBeNull()
   })
@@ -85,6 +92,25 @@ describe('prazo do e2e (tools/ci/prazo-do-e2e.ts)', () => {
     expect(semValor.at(-1)?.argumentos).toEqual(['playwright', 'test', 'e2e/areas.spec.ts'])
     // O build que o teto mede é o do e2e, com a galeria das peças; nenhuma outra etapa leva a variável.
     expect(etapas.filter((etapa) => etapa.ambiente !== undefined).map((etapa) => [etapa.nome, etapa.ambiente])).toEqual([['build da web', { VITE_COM_GALERIA: '1' }]])
+  })
+
+  it('o preparo do e2e confere o banco do ambiente antes do `up` que sobe o `migrar` e a API', async () => {
+    const escritos: string[] = []
+    const etapas = etapasDoE2e([], 45, false, (texto) => escritos.push(texto))
+    const banco = etapas.findIndex((etapa) => etapa.nome === 'banco do ambiente')
+    const subida = etapas.findIndex((etapa) => etapa.argumentos.includes('up'))
+    expect(banco).toBeGreaterThanOrEqual(0)
+    expect(banco).toBeLessThan(subida)
+
+    prepararBanco.mockResolvedValueOnce(undefined)
+    expect(await etapas[banco]?.rodar?.()).toBe(0)
+    expect(prepararBanco).toHaveBeenCalledExactlyOnceWith(urlDoBancoDeTeste(), expect.anything())
+    expect(escritos).toEqual([])
+
+    // Recusado, a etapa fica vermelha com o motivo: as seguintes não rodam.
+    prepararBanco.mockRejectedValueOnce(new Error('o Validador está com outra'))
+    expect(await etapas[banco]?.rodar?.()).toBe(1)
+    expect(escritos).toEqual(['✖ o Validador está com outra\n'])
   })
 
   it('lê uma fatia só, no formato <i>/<n> com 1 ≤ i ≤ n; sem fatia é a suíte inteira', () => {

@@ -1,8 +1,9 @@
-// Uma corrida da integração por vez em cada ambiente de teste.
+// Uma corrida por vez em cada ambiente de teste, da integração ou do e2e.
 //
 // Duas no mesmo projeto compose escrevem no mesmo banco e no mesmo Redis: o despachante de uma pega o job da outra, e a que
 // começa com `EDUCA_BANCO_NOVO=1` derruba o banco da outra. O `globalSetup` (`integracao.setup.ts`) toma a trava antes do
-// primeiro `docker` e a solta no fim da corrida. Ambiente de outro número tem a sua trava e não espera.
+// primeiro `docker` e a solta no fim da corrida; o e2e faz o mesmo (`executarComATravaDoAmbiente`, em
+// `tools/ci/prazo-do-e2e.ts`). Ambiente de outro número tem a sua trava e não espera.
 //
 // - Quem segura é um `flock` com um `cat` preso à entrada que este processo escreve. Os dois saem quando a entrada fecha:
 //   no `soltar`, ou quando este processo acaba de qualquer jeito, `kill -9` incluído, porque quem fecha é o sistema. Não
@@ -62,13 +63,13 @@ export async function tomarTravaDoAmbiente(caminho: string): Promise<Soltar> {
 
   const sondagem = spawnSync('flock', ['-n', caminho, 'true'])
   if (sondagem.error) {
-    process.stdout.write('\n⚠ sem o flock nesta máquina: a integração segue sem a trava do ambiente de teste.\n')
+    process.stdout.write('\n⚠ sem o flock nesta máquina: a corrida segue sem a trava do ambiente de teste.\n')
     return nadaASoltar
   }
   // Só o 1 do `flock -n` é "ocupada": o arquivo que não abre falha abaixo, sem dizer antes que espera.
   const ocupada = sondagem.status === 1
   if (ocupada) {
-    process.stdout.write(`\n⏳ trava do ambiente de teste: outra corrida da integração está usando este ambiente. Espero ela terminar (${caminho}).\n`)
+    process.stdout.write(`\n⏳ trava do ambiente de teste: outra corrida, da integração ou do e2e, está usando este ambiente. Espero ela terminar (${caminho}).\n`)
   }
   const inicio = Date.now()
   const dono = spawn('flock', [caminho, 'cat'], { stdio: ['pipe', 'pipe', 'inherit'] })
