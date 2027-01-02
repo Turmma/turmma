@@ -8,6 +8,8 @@ import { etapasDoE2e } from './prazo-do-e2e.ts'
 // O `docker`, o `npm` e o `npx` são o que está fora: só o `spawn` é falso. As etapas e quem as roda são os de verdade.
 const { spawnFalso } = vi.hoisted(() => ({ spawnFalso: vi.fn() }))
 vi.mock('node:child_process', async (original) => ({ ...(await original<typeof ProcessosFilhos>()), spawn: spawnFalso }))
+// A etapa do banco do ambiente fala com o Docker e o Postgres por fora do `spawn`: aqui ela passa calada, e tem teste próprio.
+vi.mock('./banco-do-ambiente.ts', () => ({ prepararBancoDoAmbiente: async () => {} }))
 
 /** A linha do vermelho de 14/12/2026 no job e2e (execução 49249627180), no meio do `up --build`. */
 const SAIDA_DO_DAEMON_PERDIDO =

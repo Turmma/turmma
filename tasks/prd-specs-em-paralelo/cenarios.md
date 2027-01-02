@@ -62,8 +62,9 @@ gatilhos e 13 funções só nas migrations. A tarefa confere uma a uma que é SQ
 
 **Banco do ambiente.** O preparo lê `drizzle.__drizzle_migrations` (`hash` e `created_at`) e compara com o diário do checkout, na
 ordem. Aplicadas que não são prefixo dele: o projeto do compose inteiro cai com os volumes (o e2e
-deixa API, worker e fila presos ao banco antigo) e sobe de novo, e a saída diz por quê. Banco sem a tabela é prefixo. No ambiente 0, do
-térreo e dos andares de spec, recusa enquanto a vez do Validador for de outra spec. Vale para `tools/testes/integracao.setup.ts` e para
+deixa API, worker e fila presos ao banco antigo) e sobe de novo, e a saída diz por quê. A saída nomeia a primeira aplicada que
+sobra pelo número, achado pelo `when` no diário de algum andar; sem andar que a tenha, por `uma migration de <instante>`.
+Banco sem a tabela é prefixo. No ambiente 0, do térreo e dos andares de spec, recusa enquanto a vez do Validador for de outra spec. Vale para `tools/testes/integracao.setup.ts` e para
 `tools/ci/e2e.ts`, antes de subir a API. Só em banco de teste: o módulo recusa endereço que não é o do compose do ambiente.
 
 Nota de `lista.ts` e de `--pode-gerar-tarefas`: a lista se mede inteira, sem olhar os `[x]`, com a cadeia somada em
@@ -257,6 +258,7 @@ Os textos saem em português, com a spec, a tarefa e o comando seguinte. Os que 
 - `Sem linha livre: a correção <slug> está na espera, em 1º lugar. Ela recebe a primeira que terminar.`
 - `Base fixa em 40.120 B, 120 acima do teto de 40.000 B. Encurte o CLAUDE.md ou uma regra; o teto não sobe.`
 - `Banco do ambiente 2 recriado: ele tinha a 0084, que não está no diário deste checkout.`
+- `Banco do ambiente 2 recriado: ele tinha uma migration de 2027-01-02T10:00:00.000Z, que não está no diário deste checkout.`
 
 ## E. O que muda em skills, papéis e documentos
 

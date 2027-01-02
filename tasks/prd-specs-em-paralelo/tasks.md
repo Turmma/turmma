@@ -20,7 +20,7 @@
   Acréscimos das duas specs nos cinco documentos entram os dois, e a mesma linha alterada é conflito à vista. O commit que passa do teto da base é recusado, com ou sem papel.
 - [ ] **7.0 — Pousa uma de cada vez, com a soma verde** (grande)
   Uma spec ou avulsa só valida e pousa com a `develop` nova dentro dela e a esteira verde sobre a soma, e com a vez na mão.
-- [ ] **8.0 — O banco das migrations é o banco do código** (grande)
+- [x] **8.0 — O banco das migrations é o banco do código** (grande)
   Restrição, índice, gatilho ou função que uma junção de migrations perdeu fica vermelha na integração, e o ambiente que trocou de spec recria o banco.
 - [ ] **9.0 — A esteira calcula as fatias do e2e e o prazo do exame de segredo** (pequeno)
   Acrescentar caso de e2e, ou commit, não pede mais mudar número à mão no `ci.yml`.

@@ -3201,12 +3201,14 @@ Achados fora da correção `tasks/correcoes/2026-12-27-trava-por-ambiente.md`.
       "o `EXPLAIN` da lista entra por `thread_agente_lista_idx`…"): depois de várias corridas no mesmo banco, o planejador entra por
       `thread_agente_escola_ano_id_unico` e o caso fica vermelho, também com a corrida sozinha. Com `EDUCA_BANCO_NOVO=1` passa. O portão
       local começa do banco limpo; quem roda a integração à mão, não. (dono: Implementador, em `/corrigir`)
-- [ ] **O e2e e a vitrine não tomam a trava do ambiente:** os workers que eles sobem consomem o job de uma integração no mesmo ambiente
-      (ela só os recusa se já estiverem de pé quando começa), e a integração com `EDUCA_BANCO_NOVO=1` derruba o banco de um e2e em curso.
-      (dono: Implementador, em `/corrigir`, se voltar a aparecer)
+- [ ] **A vitrine não toma a trava do ambiente:** os workers que ela usa consomem o job de uma integração no mesmo ambiente (ela só os recusa
+      se já estiverem de pé quando começa), e a integração com `EDUCA_BANCO_NOVO=1` derruba o banco de uma vitrine em curso.
+      A parte do e2e está feita (specs-em-paralelo, 8.0): ele segura a trava do preparo ao encerramento. (dono: Implementador, em `/corrigir`,
+      se voltar a aparecer)
 - [ ] (infra-guardian, 1ª) **`ci:integracao` e `ci:infra` derrubam o ambiente fora da trava** (`tools/ci/compose.ts`, `executarTestesComInfra`): o
       Vitest solta a trava ao acabar, e só depois o script roda `down --volumes`. Quem esperava no mesmo ambiente pega a vez e perde o banco logo em
-      seguida. Tomar a trava em `executarTestesComInfra`, do `up` ao `down` (dono: Implementador, em `/corrigir`)
+      seguida. Vale também para o e2e, que agora espera a vez no mesmo ambiente (specs-em-paralelo, 8.0, `revisor-geral`, 2ª). Tomar a trava em
+      `executarTestesComInfra`, do `up` ao `down` (dono: Implementador, em `/corrigir`)
 - [ ] (infra-guardian, 1ª) **O `stop` dos workers que o portão faz também fica fora da trava** (`tools/processo/sequencia-do-portao.ts`,
       `passosDoAlvo` e `sequenciaDoPortao`): pode parar os workers de uma corrida de `infra` em curso no mesmo ambiente. Antes das mutações, o `stop`
       vem antes da espera, e se quem segurava a trava deixar workers de pé a mutação de integração é recusada por `recusarJobDePe`. Tomar a trava e só
@@ -6865,3 +6867,13 @@ Rodadas 1 e 2 (`tasks/prd-chat-e-ferramentas-professor/validacao.md`, seção 6 
 - [ ] (infra-guardian, 2ª) `docs/guia-do-desenvolvedor.md`, "O banco local que já tinha aplicado as próprias": `docker compose down --volumes` apaga o banco, a fila e o storage de desenvolvimento que outro checkout usa (o `compose.yaml` fixa `name: educa`), e o `EDUCA_BANCO_NOVO=1` faz o mesmo com o mesmo número de ambiente de teste: dizer para conferir antes se outro checkout está usando (dono: Implementador, quem mexer no guia)
 - [ ] (test-engineer, 2ª) Um caso com as duas próprias invertidas no diário, para provar direto que o `juntar` recusa; hoje a prova vem só do `prevId` que não está na `develop` (dono: Implementador, quem mexer no `migrations.ts`)
 - [ ] (revisor-geral, 2ª) O comentário de `planejar`, no `migrations.ts`, diz que fora da ordem do diário o `juntar` recusa, e a recusa só olha o `prevId` da primeira própria: escrever "se a primeira estiver fora dela", ou conferir o encadeamento de todas antes de juntar (dono: Implementador, quem mexer no `migrations.ts`)
+
+## Da specs-em-paralelo, tarefa 8.0
+
+- [ ] (privacy-guardian, conformidade-reviewer, tenancy-guardian, test-engineer e infra-guardian, 1ª) Comparar a função por `pg_get_functiondef`, e não só pelo corpo (`prosrc`), no `esquema-e-banco.int.test.ts`: muda o contrato do `cenarios.md` da specs-em-paralelo ("função, pelo corpo"). Nenhuma migration de hoje usa `SECURITY DEFINER` nem outro `search_path` (dono: Arquiteto)
+- [ ] (tenancy-guardian, 1ª) Quando a primeira view ou política de RLS entrar no banco, comparar a definição dela no `esquema-e-banco.int.test.ts` (dono: Implementador da migration que a criar)
+- [ ] (infra-guardian, 1ª) `EDUCA_BANCO_NOVO=1` recuperar volume quebrado: com ele, o `banco-do-ambiente.ts` só faria as recusas antes do `down`. Muda a ordem que o RF9.15 prova (dono: Implementador, quem mexer no módulo)
+- [ ] (infra-guardian e revisor-geral, 1ª) O `up` do `banco-do-ambiente.ts` repetir quando o daemon do Docker cai, como o `etapaCompose`: pede o `compose` do módulo assíncrono (dono: Implementador, quem mexer no módulo)
+- [ ] (revisor-geral, 1ª) Texto próprio do banco recriado quando a migration é a mesma com outro conteúdo ("a 0001 com outro conteúdo"): muda o texto fixado no `cenarios.md`, parte D (dono: Arquiteto)
+- [ ] (revisor-geral, 2ª) O título do `describe` das mutações em `tools/processo/portao-local.test.ts` fala só em "mutações de integração", e a trava agora vale também para as de e2e (dono: Implementador, na próxima mudança do arquivo)
+- [ ] (test-engineer, 2ª) `portaLivre`, em `tools/ci/banco-do-ambiente.int.test.ts`: repetir com a porta seguinte quando o `up` recusar; hoje a colisão é rara e falha com erro visível (dono: Implementador, quem mexer no teste)
