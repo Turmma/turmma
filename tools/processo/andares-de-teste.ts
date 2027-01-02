@@ -190,6 +190,22 @@ export async function andaresDoPouso(linhas: number[] = []) {
   return { ...montado, terreo, gh, ponta, esteira, commitar, naDevelop, validada, pronta, avulsaPronta, pousar }
 }
 
+/** O que o Implementador de `b` entrega na linha dela: o código, a lista marcada e o commit com a marca e as revisões. */
+export function entregarDeB({ git, escrever }: Andares, checkout: string, numero: number) {
+  const lista = join(checkout, 'tasks/prd-b/tasks.md')
+  writeFileSync(lista, marcarTarefaFeita(readFileSync(lista, 'utf8'), numero))
+  escrever(checkout, `apps/api/b${String(numero)}.ts`, 'b\n')
+  git(checkout, 'add', '-A')
+  git(checkout, 'commit', '-q', '-m', `Entrega (tarefa ${String(numero)}.0)\n\nRevisões: revisor-geral APROVADO (1ª rodada)`)
+}
+
+/** O andar de uma correção avulsa, na branch dela. Devolve o checkout. */
+export function andarDeCorrecao({ base, spec, git }: Andares, slug: string) {
+  const checkout = join(base, slug)
+  git(spec, 'worktree', 'add', '-q', '-b', `correcao/${slug}`, checkout)
+  return checkout
+}
+
 export interface Saida {
   codigo: number | null
   texto: string

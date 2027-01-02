@@ -16,6 +16,7 @@ Cada Orquestrador sabe qual spec é a dele, com a sua vigia e a sua limpeza, e o
 - `maquina.ts parada` (1.0): o `maestri floor status` publica no andar do terminal que chama. O texto que manda usar a `parada` diz que ela roda num terminal do térreo
 - A resposta do Orquestrador sobre dois terminais Maestro (`estado.md`). Não dá: o `PEDIDO de comando` entra no passo 11
 - `SKILL.md`, `protocolo.md` e passo 6 somam 23.999 B, e o teto é 24.000
+- Entrada do registro com `orquestrador` vazio é spec sem dono (o primeiro `abrir` da 2.0 a cria): os passos que registram o dono e a `vigia` a tratam assim
 - `.claude/rules/40-testes.md`. Cada id da tabela de testes está no `cenarios.md`, parte B ou C, com a mutação que o derruba
 
 ## Subtarefas

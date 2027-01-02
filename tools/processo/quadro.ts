@@ -85,6 +85,11 @@ export const ocupada = (linha: Linha) => comTrabalho(linha) || linha.abrindo ===
 export const oQueFaz = (linha: Linha) =>
   linha.tarefa !== null ? `tarefa ${String(linha.tarefa)}.0` : linha.correcao !== null ? `correção ${linha.correcao}` : linha.abrindo === true ? 'abertura em curso' : 'ociosa'
 
+export const hora = (iso: string | null) => (iso === null ? '' : new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))
+
+/** A linha 1 usa o par que o térreo sempre teve; as outras, um par com o número dela. */
+export const terminaisDa = (numero: number) => (numero === 1 ? 'Implementador e Mesa' : `Implementador ${String(numero)} e Mesa ${String(numero)}`)
+
 export function lerQuadro(raiz: string): Quadro | null {
   const caminho = join(raiz, CAMINHO_DO_QUADRO)
   return existsSync(caminho) ? (JSON.parse(readFileSync(caminho, 'utf8')) as Quadro) : null

@@ -37,6 +37,10 @@ import {
 
 export const PREFIXO_DA_BRANCH_DE_CORRECAO = 'correcao/'
 export const CAMINHO_DA_AVULSA = '.processo/avulsa.json'
+/** A `dona` da correção avulsa na espera e no registro de tempo: ela não é de spec nenhuma. */
+export const DONA_AVULSA = 'avulsa'
+/** Quando ninguém registrou o dono: é o Orquestrador que o térreo sempre teve. */
+export const ORQUESTRADOR_SEM_DONO = 'Orquestrador'
 export const DOCUMENTO_DAS_DECISOES = 'docs/decisoes.md'
 export const PRAZO_DA_MAQUINA_MS = 30_000
 export const PRAZO_DO_MAESTRI_MS = 5_000
@@ -44,6 +48,7 @@ const OUTRO_COMANDO = 'outro comando está com a máquina. Tente de novo quando 
 
 export interface SpecRegistrada {
   funcionalidade: string
+  /** Vazio quando quem pôs a spec no registro foi o primeiro `abrir` dela, e ninguém registrou o dono. */
   orquestrador: string
   terminalId: string | null
   arquiteto: string | null
@@ -115,7 +120,7 @@ export function andaresDoGit(raiz: string): Andar[] {
 }
 
 /** O Maestri copia o que o git ignora: o quadro só vale no andar da spec dele. */
-function quadroValido(andar: Andar) {
+export function quadroValido(andar: Andar) {
   const quadro = lerQuadro(andar.pasta)
   return quadro?.spec === andar.branch ? quadro : null
 }
@@ -140,11 +145,14 @@ export function ocupacoes(andares: readonly Andar[]): Ocupacao[] {
   })
 }
 
+export const linhasLivres = (emUso: readonly Ocupacao[]) =>
+  Array.from({ length: MAXIMO_DE_LINHAS }, (_, indice) => indice + 1).filter((linha) => !emUso.some((ocupacao) => ocupacao.linha === linha))
+
 /** Item 1 da partida (techspec §5.1): a linha é de outra spec ou de uma avulsa. `null` quando `dona` pode usá-la. */
 export function recusaDaLinhaDeOutra(emUso: readonly Ocupacao[], numero: number, dona: string): string | null {
   const deOutra = emUso.find((ocupacao) => ocupacao.linha === numero && ocupacao.dona !== dona)
   if (deOutra === undefined) return null
-  const livres = Array.from({ length: MAXIMO_DE_LINHAS }, (_, indice) => indice + 1).filter((linha) => !emUso.some((ocupacao) => ocupacao.linha === linha))
+  const livres = linhasLivres(emUso)
   return `a linha ${String(numero)} está com ${deOutra.oQue}. Livre: ${livres.length === 0 ? 'nenhuma' : livres.join(', ')}.`
 }
 
@@ -169,6 +177,24 @@ export function lerRegistro(caminho: string): Registro | null {
   return LISTAS.every((lista) => Array.isArray(dado?.[lista])) ? (dado as Registro) : null
 }
 
+/** `||`, e não `??`: a spec que entrou no registro pelo `abrir` tem o dono vazio. */
+export const orquestradorDe = (registro: Registro, funcionalidade: string): string =>
+  registro.specs.find((spec) => spec.funcionalidade === funcionalidade)?.orquestrador || ORQUESTRADOR_SEM_DONO
+
+/**
+ * O registro e os andares como estão no disco, sem a trava e sem gravar: o registro é gravado por renomeação, e quem só
+ * mostra nunca vê metade. Texto: por que não se vê a máquina.
+ */
+export function lerAMaquina(raiz: string): { registro: Registro; andares: Andar[] } | string {
+  const arquivo = caminhoDoRegistro(raiz)
+  const registro = lerRegistro(arquivo)
+  if (registro === null) return `${arquivo} não se lê. Conserte o arquivo; nada foi gravado.`
+  const andares = andaresDoGit(raiz)
+  const sumido = andares.find((andar) => !existsSync(andar.pasta))
+  if (sumido !== undefined) return `a pasta do andar ${sumido.pasta} sumiu, e não se sabe o que a linha dele fazia. Se ele foi apagado, rode \`git worktree prune\`.`
+  return { registro, andares }
+}
+
 export interface Maquina {
   registro: Registro
   andares: Andar[]
@@ -185,11 +211,9 @@ export async function comAMaquina<T>(raiz: string, opcoes: OpcoesDaMaquina, corp
   if (typeof trava === 'string') return recusa(trava === 'prazo' ? OUTRO_COMANDO : SEM_FLOCK)
   try {
     const arquivo = caminhoDoRegistro(raiz)
-    const registro = lerRegistro(arquivo)
-    if (registro === null) return recusa(`${arquivo} não se lê. Conserte o arquivo; nada foi gravado.`)
-    const andares = andaresDoGit(raiz)
-    const sumido = andares.find((andar) => !existsSync(andar.pasta))
-    if (sumido !== undefined) return recusa(`a pasta do andar ${sumido.pasta} sumiu, e não se sabe o que a linha dele fazia. Se ele foi apagado, rode \`git worktree prune\`.`)
+    const lida = lerAMaquina(raiz)
+    if (typeof lida === 'string') return recusa(lida)
+    const { registro, andares } = lida
     const vivas = registro.specs.filter((spec) => !(spec.pousada && tenta(raiz, 'cat-file', '-e', `develop:tasks/prd-${spec.funcionalidade}/retro.md`).ok))
     const gravar = () => gravarPorRenomeacao(arquivo, registro)
     const saiuAlguma = vivas.length !== registro.specs.length

@@ -78,7 +78,8 @@ describe('a máquina tem três linhas, e as duas specs as enxergam', { timeout: 
     expect((await partida(a.spec, 2, '3')).codigo).toBe(0)
     expect((await partida(b.raiz, 3, '2')).codigo).toBe(0)
     const naAtual = await partida(a.spec, 3, 'correcao:x')
-    expect(naAtual).toEqual({ codigo: 1, texto: 'RECUSADO: a linha 3 está com a tarefa 2.0 de b. Livre: nenhuma.' })
+    // A correção da atual que não acha linha entra na espera (3.0): não leva a 3, que é de `b`.
+    expect(naAtual).toEqual({ codigo: 1, texto: 'Sem linha livre: a correção x está na espera, em 1º lugar. Ela recebe a primeira que terminar.' })
     const naSeguinte = await partida(b.raiz, 1, '3')
     expect(naSeguinte).toEqual({ codigo: 1, texto: 'RECUSADO: a linha 1 está com a tarefa 2.0 de exemplo. Livre: nenhuma.' })
     expect(lerQuadro(a.spec)?.linhas.find((linha) => linha.numero === 3)?.correcao).toBeNull()
@@ -147,8 +148,10 @@ describe('a máquina tem três linhas, e as duas specs as enxergam', { timeout: 
   it('a spec conta pelo quadro dela, sem estar no registro (RF5.5)', async () => {
     const { a, b } = await duasSpecs()
     expect((await partida(b.raiz, 2, '2')).codigo).toBe(0)
-    expect(registroDe(a.spec).specs).toEqual([])
+    // O `abrir` anota quando cada uma começou a construir: a spec de antes disso não está no registro.
+    gravarRegistro(a.spec, { specs: [] })
     expect((await partida(a.spec, 2, '2')).codigo).toBe(1)
+    expect(registroDe(a.spec).specs).toEqual([])
   })
 
   it('o `abrir` recusa a linha em uso por outra spec e não toca no checkout; em linha livre passa', async () => {

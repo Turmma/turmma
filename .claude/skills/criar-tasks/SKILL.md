@@ -11,7 +11,7 @@ A razão de as tarefas serem pequenas: cada uma passa por um portão de qualidad
 isolamento, de dado pessoal e de conformidade, e quando uma grande falha, muita coisa já foi
 construída em cima dela.
 
-<critical>MOSTRE A LISTA DE ALTO NÍVEL ANTES DE GERAR ARQUIVO. É AVISO, NÃO PARADA (D79): MOSTRE E GERE</critical>
+<critical>GERE, CONFIRA COM O `lista.ts` E SÓ ENTÃO MOSTRE A LISTA. MOSTRAR É AVISO, NÃO PARADA (D79)</critical>
 <critical>NÃO IMPLEMENTE NADA</critical>
 <critical>CADA TAREFA É UM ENTREGÁVEL FUNCIONAL, NÃO UMA CAMADA</critical>
 
@@ -25,13 +25,19 @@ Funcionalidade alvo: `$ARGUMENTS`
 skill `revisar-spec`: erro na Tech Spec contamina todas as tarefas, e é o momento
 mais barato de achá-lo.
 
-Leia também o `achados/indice.md` e o `retro.md` das funcionalidades anteriores, se existirem: o
-que os revisores exigiram lá vira cenário de teste ou subtarefa aqui. A retro da anterior corre ao lado desta spec
-(D86) e precisa estar na branch: este comando não lista nada quando está. Listou: pare e avise o Orquestrador.
+Antes de tudo, pergunte se esta lista pode sair agora:
 
 ```bash
-for d in tasks/prd-*/; do [ "$d" != "tasks/prd-$ARGUMENTS/" ] && [ -f "$d/estado.md" ] && [ ! -f "$d/retro.md" ] && echo "$d"; done
-``` O índice é uma linha por
+node tools/processo/estado.ts --pode-gerar-tarefas $ARGUMENTS
+```
+
+- **Recusou:** pare e avise o Orquestrador com a saída, que diz o que falta: a retro de uma spec que concluiu as
+  tarefas ou pousou (D86), a `develop` que não se lê ou a pasta de um andar que sumiu.
+- **Pode:** siga. Se a saída cita outra spec ainda construindo, esta lista não espera a retro dela: leia o
+  `achados/indice.md` e a seção "O que falhou" do `estado.md`, nos caminhos que a saída dá.
+
+Leia também o `achados/indice.md` e o `retro.md` das funcionalidades anteriores, se existirem: o
+que os revisores exigiram lá vira cenário de teste ou subtarefa aqui. O índice é uma linha por
 rodada; abra o bloco inteiro só das que interessam a esta funcionalidade.
 
 ## O que é uma boa tarefa
@@ -69,11 +75,29 @@ Cada uma dessas pode ser demonstrada, testada e auditada sozinha.
    cada tarefa, e o porte de cada uma. Os subagentes ficam só no cabeçalho do `N_task.md`, que o hook lê; o `tasks.md`
    não os repete (na F6b, a cópia saiu errada em quatro linhas sem ninguém ver).
 
-4. **Mostrar a lista de alto nível**, com a hora. É o momento mais barato para o Joaquim corrigir o
+4. **Gerar os arquivos**, sem esperar.
+
+5. **Conferir a lista**, antes de mostrá-la ("Antes de mostrar a lista", abaixo).
+
+6. **Mostrar a lista de alto nível**, com a hora. É o momento mais barato para o Joaquim corrigir o
    desenho, e ele tem até 30 minutos depois de os arquivos existirem: o Orquestrador só começa a
    primeira tarefa passado esse prazo (`/seguir`, passo 7).
 
-5. **Gerar os arquivos**, sem esperar.
+## Antes de mostrar a lista
+
+```bash
+node tools/processo/lista.ts $ARGUMENTS
+node tools/processo/migrations.ts conferir
+```
+
+O `lista.ts` simula a construção em três linhas e diz a cadeia de dependências mais longa, as linhas paradas no último
+terço e o arquivo que enfileira. **Mais de uma linha parada, em média, é recusa:** redesenhe (corte a dependência, divida
+a tarefa ou o arquivo). Se o arquivo não se divide, escreva no `tasks.md`, numa linha própria,
+`**Fim estreito:** <arquivo e por que não se divide>`, e rode de novo.
+
+O `tasks.md` leva no cabeçalho `**Migrations reservadas:** 0083 a 0085` (os números que a spec pode usar, depois do último
+da `develop` e fora da faixa de outra spec aberta), ou `nenhuma`. O `migrations.ts conferir` acusa a faixa cruzada ou
+atrasada, e a tarefa que prevê migration sem reserva.
 
 ## Subagentes obrigatórios por natureza da tarefa
 
@@ -172,6 +196,13 @@ infere o porte pela contagem de guardiões e avisa que inferiu.
   assinatura de uma peça que outra também estende (o motor, uma porta, um tipo base) não corre em
   paralelo com ela (na F2, os encontros da 6.0 e da 10.0 deram conflito nos barris e no `travar` do motor). Duas tarefas com migration, schema ou `packages/shared` não correm juntas: ponha o tronco
   cedo, em poucas tarefas, e deixe as telas e os endpoints de folha para o paralelo
+
+## A retro que chega depois
+
+As tarefas que saíram com a outra spec ainda construindo não viram a retro dela. Quando o `retro.md` dela está na branch
+(o Orquestrador traz a `develop`), e antes da tarefa seguinte, o Arquiteto desta spec aplica o que ela mudou às tarefas
+ainda pendentes, sem mudar objetivo nem critério de conclusão. Como: a conferência de "Tarefas geradas antes", abaixo,
+mais o que o `retro.md` diz que falhou.
 
 ## Tarefas geradas antes
 

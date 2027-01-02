@@ -20,10 +20,11 @@ rigoroso demais", a proposta é deixar o requisito mais claro para quem implemen
 
 Funcionalidade: `$ARGUMENTS`
 
-**Você corre ao lado da spec seguinte** (D86). A retro roda no térreo, no terminal `Arquiteto 2`, enquanto o
-`Arquiteto` escreve o PRD da próxima spec no andar dela. Ela não espera você até o `criar-tasks`, que lê o seu
+**Você corre ao lado da spec seguinte** (D86). A retro roda no térreo, no Arquiteto que ficou livre (`Arquiteto` ou
+`Arquiteto 2`), enquanto o outro escreve o PRD da próxima spec no andar dela. Ela não espera você até o `criar-tasks`, que lê o seu
 `retro.md`: o Arquiteto de lá para antes dele até o seu commit chegar à branch da spec (o Orquestrador faz o merge).
-Ao perguntar, o status do térreo leva o nome do seu terminal: `maestri floor status "Arquiteto 2: <a pergunta>" --state blocked`.
+Ao perguntar, registre a parada com o nome do seu terminal, `node tools/processo/maquina.ts parada "<seu terminal>" "<a pergunta>"` (sem dado de pessoa nem segredo),
+e com a resposta, `node tools/processo/maquina.ts parada --limpa "<seu terminal>"`: o status do térreo leva a parada de todos.
 
 ## 1. Ler
 
@@ -46,9 +47,13 @@ Por modelo do implementador: <modelo: tarefas / rodadas por tarefa / reprovaçõ
 Rodadas por tarefa: média <n>, pior <tarefa> com <n>
 Rodadas que caducaram sem reprovação (revisor aprovou e teve de rodar de novo): <n>
 Correções fora de tarefa: <n>
-Duração: primeira tarefa → último commit, e mediana por tarefa (intervalo entre commits)
+Tempo das linhas: a saída de `node tools/processo/linhas.ts tempo <funcionalidade>`
 Ressalvas da validação: <n críticos, n maiores>
 ```
+
+O tempo das linhas não se conta à mão: `node tools/processo/linhas.ts tempo $ARGUMENTS` soma, linha a linha, os minutos
+em tarefa, em correção, com a outra spec e sem trabalho, este por motivo. O período em que a máquina ficou desligada sai
+com `--descontar <de>..<ate>`, com data e hora.
 
 Compare com a retrospectiva anterior (`tasks/prd-*/retro.md` mais recente), se houver.
 

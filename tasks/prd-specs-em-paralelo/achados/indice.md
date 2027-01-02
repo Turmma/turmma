@@ -51,6 +51,12 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2027-01-01 13:13:59 | `revisor-geral` | 2ª | APROVADO | `6_task` | Chave repetida em dois conflitos diferentes não ganha aviso de repetição. |
 | 2027-01-01 13:47:45 | `revisor-geral` | 3ª | APROVADO | `6_task` | nenhuma nova. Seguem no `TODO.md` a contagem de conflitos contra `saida.status` (fim de linha misto) e a declaração, nos "Limites" do driver, da chave repetida… |
 | 2027-01-01 13:47:52 | `test-engineer` | 3ª | APROVADO | `6_task` | nenhuma nova. A da 2ª rodada, sobre o `mutacoes.ts` não perceber erro de execução em processo filho, está registrada no `TODO.md` com dono. |
+| 2027-01-02 02:45:17 | `revisor-geral` | 1ª | APROVADO | `2_task` | "Arquivos previstos" incompleto: em `tasks/prd-specs-em-paralelo/2_task.md:28-37`, a tabela não traz `maquina.ts`, `maquina.test.ts` nem `maquina.int.test.ts`,… |
+| 2027-01-02 02:45:41 | `infra-guardian` | 1ª | APROVADO | `2_task` | Aviso do encontro pode derrubar o resultado já obtido. Em `tools/processo/linhas.ts`, no `encontroSobATrava`, o `quemAvisar` roda depois do push e da soltura… |
+| 2027-01-02 02:48:15 | `test-engineer` | 1ª | REPROVADO | `2_task` | `tools/processo/linhas.ts:307`: a data gravada antes do quadro não tem teste (RF6.18, subtarefa 2.2, techspec §5.1). |
+| 2027-01-02 03:08:19 | `revisor-geral` | 2ª | APROVADO | `2_task` | `cenarios.md` atrás da Tech Spec: em `tasks/prd-specs-em-paralelo/cenarios.md:19`, a linha do `encontro` só prevê "Sem a trava M em 30 s". A `techspec.md` §5.1… |
+| 2027-01-02 03:08:54 | `infra-guardian` | 2ª | APROVADO | `2_task` | nenhuma nova. As duas da 1ª rodada foram aplicadas: |
+| 2027-01-02 03:09:10 | `test-engineer` | 2ª | APROVADO | `2_task` | O texto novo `Nenhuma linha está livre.` (`tools/processo/prioridade.ts:120`) não entrou na techspec §5.1, na parte D do `cenarios.md` nem na tabela… |
 | 2027-01-01 14:46:33 | `conformidade-reviewer` | 1ª | APROVADO | `5_task` | Mudança de coluna não conta como refazer. Em `tools/processo/migrations.ts`, `objetosRefeitos` não lê `ALTER COLUMN ... SET/DROP NOT NULL`. Se duas specs… |
 | 2027-01-01 14:46:58 | `tenancy-guardian` | 1ª | APROVADO | `5_task` | `tools/processo/migrations.ts:10-12`: o comentário de limites poderia dizer que `ALTER COLUMN ... SET/DROP NOT NULL`, `DROP COLUMN` e `DROP TABLE` não pedem… |
 | 2027-01-01 14:47:11 | `revisor-geral` | 1ª | APROVADO | `5_task` | `DROP` com lista só conta o primeiro nome. |
@@ -69,3 +75,16 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2027-01-02 04:44:46 | `test-engineer` | 2ª | REPROVADO | `7_task` | A isenção "recebeu só documento, parte sem a esteira" não tem mais teste que a prove. |
 | 2027-01-02 05:35:35 | `infra-guardian` | 3ª | APROVADO | `7_task` | nenhuma nova |
 | 2027-01-02 05:36:00 | `revisor-geral` | 3ª | APROVADO | `7_task` | uma (abaixo) |
+| 2027-01-02 04:30:09 | `tenancy-guardian` | 1ª | APROVADO | `3_task` | `tools/processo/espera.ts`, `soltarAvulsa`: remove a `avulsa.json`, mas deixa `.processo/ambiente` com o número da linha solta. Se alguém rodar teste nesse… |
+| 2027-01-02 04:30:16 | `privacy-guardian` | 1ª | APROVADO | `3_task` | `.claude/skills/retro/SKILL.md`, seção "Você corre ao lado da spec seguinte": a retro passa a registrar a pergunta com `maquina.ts parada`, que a publica no… |
+| 2027-01-02 04:31:29 | `revisor-geral` | 1ª | APROVADO | `3_task` | Entrada velha na espera depois de uma morte no meio da partida. Os pontos são `tools/processo/linhas.ts` (`gravarPartida`) e `tools/processo/espera.ts`… |
+| 2027-01-02 04:32:33 | `infra-guardian` | 1ª | APROVADO | `3_task` | Impasse se a spec atual mudar com correção na fila (`tools/processo/linhas.ts`, `partirComAMaquina`). |
+| 2027-01-02 04:38:58 | `test-engineer` | 1ª | REPROVADO | `3_task` | `tools/processo/tempo.ts:119`: o recorte do `--descontar` não tem prova (RF16.3). |
+| 2027-01-02 05:09:30 | `tenancy-guardian` | 2ª | APROVADO | `3_task` | nenhuma nova. A da 1ª rodada (`.processo/ambiente` que fica depois do `avulsa --soltar`) foi recusada com motivo escrito em `3_task.md`. Não é assunto de… |
+| 2027-01-02 05:09:54 | `infra-guardian` | 2ª | APROVADO | `3_task` | Aviso incompleto no `abandonar`: em `tools/processo/linhas.ts:530-534`, sem a trava da máquina em 30 s, a entrada velha da correção continua na `espera`. O… |
+| 2027-01-02 05:10:11 | `revisor-geral` | 2ª | APROVADO | `3_task` | Aviso incompleto quando a trava da máquina não sai. Em `tools/processo/linhas.ts`, `comRegistro` e `avisoDoEncontro` agora também tiram a correção da espera.… |
+| 2027-01-02 05:10:47 | `test-engineer` | 2ª | APROVADO | `3_task` | `tools/processo/espera.test.ts:504`: o nome "o quadro não diz que nada parte" se lê ao contrário do que o caso afirma. Sugestão: "o quadro não lista tarefa… |
+| 2027-01-02 03:40:30 | `revisor-geral` | 1ª | APROVADO | `4_task` | Instrução contraditória até a 11.0. `.claude/skills/seguir/protocolo.md:79-83` ainda manda o Arquiteto usar `maestri floor status … --state blocked` e… |
+| 2027-01-02 03:40:50 | `test-engineer` | 1ª | APROVADO | `4_task` | `tools/processo/estado.test.ts`: falta o caso com duas outras specs ao mesmo tempo, uma pendente (que libera) e outra concluída ou pousada sem retro (que… |
+| 2027-01-02 03:58:43 | `test-engineer` | 2ª | APROVADO | `4_task` | `tools/processo/harness/textos-do-criar-tasks.test.ts:44`: esta asserção ficou redundante, porque a da linha 45 já contém o mesmo trecho. Pode sair. |
+| 2027-01-02 03:58:46 | `revisor-geral` | 2ª | APROVADO | `4_task` | Frase provisória sem dono. `.claude/agents/arquiteto.md` agora diz "Para a parada, vale este papel, e não o comando que o `protocolo.md` ainda cita". A frase… |

@@ -902,6 +902,18 @@ para o staging".
 
 ## Processo e dívida do F0
 
+- [ ] (specs-em-paralelo, 4.0, revisor-geral, 2ª; dono: a 11.0) **Tirar do `arquiteto.md` a frase "Para a parada, vale este papel, e não o comando que o
+      `protocolo.md` ainda cita"** (`.claude/agents/arquiteto.md`): ela fica falsa quando a 11.0 trocar o `protocolo.md`, e a 11.0 põe o
+      `arquiteto.md` fora do escopo dela
+- [ ] (specs-em-paralelo, 4.0, revisor-geral, 2ª) **A recusa do `--pode-gerar-tarefas` diz "espera a retro" também com a pasta do andar sumida**
+      (`tools/processo/estado.ts`, `podeGerarTarefas`): ali não é a retro que falta, e um prefixo neutro, como "não pode sair agora:",
+      serviria aos três motivos. Muda a saída do comando
+- [ ] (specs-em-paralelo, 4.0, revisor-geral, 1ª) **`estado.ts --pode-gerar-tarefas` usa `CLAUDE_PROJECT_DIR` antes do diretório atual**
+      (`tools/processo/estado.ts`): para este comando o diretório atual é mais seguro, e é o que o `lista.ts` usa. Muda o
+      comportamento, e pede teste e mutação
+- [ ] (specs-em-paralelo, 4.0, revisor-geral, 1ª) **A recusa do `lista.ts` diz "Arquivo que enfileira: nenhum" quando o fim estreito vem de
+      tarefa que a lista simula correndo sozinha** (`tools/processo/lista.ts`): citar essas tarefas na saída pouparia a
+      procura. Muda a saída, e pede teste e mutação
 - [ ] (specs-em-paralelo, 1.0, revisor-geral e infra-guardian, 1ª) **`linhas.json` ou `avulsa.json` com JSON quebrado em qualquer andar derruba os comandos
       das linhas e da máquina com erro cru, sem dizer o arquivo** (`tools/processo/maquina.ts`, `tools/processo/quadro.ts`): recusar com o caminho, como a recusa do
       `maquina.json`. Muda o comportamento, e pede teste e mutação
@@ -6869,3 +6881,14 @@ Rodadas 1 e 2 (`tasks/prd-chat-e-ferramentas-professor/validacao.md`, seção 6 
 - [ ] (infra-guardian, 2ª) `docs/guia-do-desenvolvedor.md`, "O banco local que já tinha aplicado as próprias": `docker compose down --volumes` apaga o banco, a fila e o storage de desenvolvimento que outro checkout usa (o `compose.yaml` fixa `name: educa`), e o `EDUCA_BANCO_NOVO=1` faz o mesmo com o mesmo número de ambiente de teste: dizer para conferir antes se outro checkout está usando (dono: Implementador, quem mexer no guia)
 - [ ] (test-engineer, 2ª) Um caso com as duas próprias invertidas no diário, para provar direto que o `juntar` recusa; hoje a prova vem só do `prevId` que não está na `develop` (dono: Implementador, quem mexer no `migrations.ts`)
 - [ ] (revisor-geral, 2ª) O comentário de `planejar`, no `migrations.ts`, diz que fora da ordem do diário o `juntar` recusa, e a recusa só olha o `prevId` da primeira própria: escrever "se a primeira estiver fora dela", ou conferir o encadeamento de todas antes de juntar (dono: Implementador, quem mexer no `migrations.ts`)
+
+## Da specs-em-paralelo, tarefa 3.0
+
+- [ ] (revisor-geral, 1ª) `ondeAbrir` (`tools/processo/linhas.ts`) ignora a linha já aberta e ociosa e manda abrir outra: mudar o que a recusa manda fazer pede texto novo na parte D do `cenarios.md`; o quadro já mostra a linha livre (dono: Arquiteto)
+- [ ] (revisor-geral e infra-guardian, 1ª) `avulsa --soltar` e `abandonar` não avisam quem está na espera: a `techspec.md` §5.1 põe o aviso só no `encontro`, e a linha continua reservada para quem está na fila (dono: Arquiteto)
+- [ ] (revisor-geral, 1ª) `linhas.ts tempo` aceitar vários intervalos no `--descontar`: hoje a repetição é recusada, e a spec com mais de uma noite desligada só desconta uma (dono: Implementador, quando a retro precisar)
+- [ ] (infra-guardian e revisor-geral, 2ª) Sem a trava da máquina, `abandonar` e `encontro` deixam a entrada na `espera` e só avisam do registro de tempo: quando a linha era de correção, o aviso cita `avulsa --desistir <slug>`. Só acontece com a trava presa além do prazo, e tem saída manual (dono: Implementador, quem mexer no `linhas.ts`)
+- [ ] (infra-guardian, 2ª) `tirarDaFila` (`tools/processo/linhas.ts`) regrava o `maquina.json` mesmo sem correção a tirar, e uma falha de escrita ali vira exceção depois de o quadro mudar: gravar só quando `correcao !== null` (dono: Implementador, quem mexer no `linhas.ts`)
+- [ ] (revisor-geral, 2ª) O comentário de `comRegistro` (`tools/processo/linhas.ts`) ainda diz que a trava da máquina é "só para o registro" (dono: Implementador, a próxima tarefa que tocar o `linhas.ts`)
+- [ ] (revisor-geral, 2ª) A linha do `tempo` na parte A do `tasks/prd-specs-em-paralelo/cenarios.md` não lista o `--descontar` repetido nem o registro ilegível; as duas recusas já estão na parte D (dono: Arquiteto)
+- [ ] (test-engineer, 2ª) O nome do caso "o quadro não diz que nada parte" (`tools/processo/espera.test.ts`) se lê ao contrário do que ele afirma (dono: Implementador, quem mexer no arquivo)

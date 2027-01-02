@@ -1092,7 +1092,7 @@
   },
   "tools/processo/linhas.ts": {
     "complexity": {
-      "count": 4
+      "count": 3
     }
   },
   "tools/processo/mutacoes.ts": {

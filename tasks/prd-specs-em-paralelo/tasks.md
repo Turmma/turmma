@@ -8,11 +8,11 @@
 
 - [x] **1.0 — A máquina tem três linhas, e as duas specs as enxergam** (grande)
   A partida e a abertura recusam a linha que outra spec ou correção avulsa ocupa, lendo os quadros de todos os andares. Nasce o registro da máquina: dono de cada spec, número de decisão e paradas.
-- [ ] **2.0 — A spec atual tem prioridade, e as duas não mexem no mesmo arquivo** (grande)
+- [x] **2.0 — A spec atual tem prioridade, e as duas não mexem no mesmo arquivo** (grande)
   A linha que a atual não consegue usar vai para a seguinte; quando a atual volta a precisar, leva a próxima que se soltar. Tarefas que se tocam não correm juntas, de uma spec para a outra.
-- [ ] **3.0 — A correção espera na frente, e o quadro mostra a máquina inteira** (grande)
+- [x] **3.0 — A correção espera na frente, e o quadro mostra a máquina inteira** (grande)
   A correção avulsa, ou a da atual, que não acha linha entra numa espera e leva a primeira que se soltar. O quadro mostra as três linhas com o dono, e o tempo de cada uma sai de registro.
-- [ ] **4.0 — A lista se confere antes de sair, e a seguinte não espera a retro à toa** (pequeno)
+- [x] **4.0 — A lista se confere antes de sair, e a seguinte não espera a retro à toa** (pequeno)
   O `criar-tasks` mede se a lista termina larga, e diz se pode gerar as tarefas da seguinte com a atual ainda construindo.
 - [x] **5.0 — Duas specs criam migration sem que nenhuma se perca** (grande)
   Cada spec gera migration na faixa dela. A que o banco já migrado pularia calada fica vermelha, e o `juntar` a põe depois das que chegaram.
