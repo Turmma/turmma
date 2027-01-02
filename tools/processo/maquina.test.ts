@@ -147,8 +147,10 @@ describe('a máquina tem três linhas, e as duas specs as enxergam', { timeout: 
   it('a spec conta pelo quadro dela, sem estar no registro (RF5.5)', async () => {
     const { a, b } = await duasSpecs()
     expect((await partida(b.raiz, 2, '2')).codigo).toBe(0)
-    expect(registroDe(a.spec).specs).toEqual([])
+    // O `abrir` anota quando cada uma começou a construir: a spec de antes disso não está no registro.
+    gravarRegistro(a.spec, { specs: [] })
     expect((await partida(a.spec, 2, '2')).codigo).toBe(1)
+    expect(registroDe(a.spec).specs).toEqual([])
   })
 
   it('o `abrir` recusa a linha em uso por outra spec e não toca no checkout; em linha livre passa', async () => {
