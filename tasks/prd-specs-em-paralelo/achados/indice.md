@@ -67,3 +67,12 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2027-01-01 15:15:28 | `infra-guardian` | 2ª | APROVADO | `5_task` | 1, abaixo |
 | 2027-01-01 15:15:33 | `test-engineer` | 2ª | APROVADO | `5_task` | Caso direto para a ordem (`tools/processo/migrations.ts:287-289`): o comentário diz que, fora da ordem da geração, o `juntar` recusa. Um caso com as duas… |
 | 2027-01-02 02:24:34 | `revisor-geral` | 2ª | APROVADO | `5_task` | O comentário promete mais do que o código garante. |
+| 2027-01-02 04:30:09 | `tenancy-guardian` | 1ª | APROVADO | `3_task` | `tools/processo/espera.ts`, `soltarAvulsa`: remove a `avulsa.json`, mas deixa `.processo/ambiente` com o número da linha solta. Se alguém rodar teste nesse… |
+| 2027-01-02 04:30:16 | `privacy-guardian` | 1ª | APROVADO | `3_task` | `.claude/skills/retro/SKILL.md`, seção "Você corre ao lado da spec seguinte": a retro passa a registrar a pergunta com `maquina.ts parada`, que a publica no… |
+| 2027-01-02 04:31:29 | `revisor-geral` | 1ª | APROVADO | `3_task` | Entrada velha na espera depois de uma morte no meio da partida. Os pontos são `tools/processo/linhas.ts` (`gravarPartida`) e `tools/processo/espera.ts`… |
+| 2027-01-02 04:32:33 | `infra-guardian` | 1ª | APROVADO | `3_task` | Impasse se a spec atual mudar com correção na fila (`tools/processo/linhas.ts`, `partirComAMaquina`). |
+| 2027-01-02 04:38:58 | `test-engineer` | 1ª | REPROVADO | `3_task` | `tools/processo/tempo.ts:119`: o recorte do `--descontar` não tem prova (RF16.3). |
+| 2027-01-02 05:09:30 | `tenancy-guardian` | 2ª | APROVADO | `3_task` | nenhuma nova. A da 1ª rodada (`.processo/ambiente` que fica depois do `avulsa --soltar`) foi recusada com motivo escrito em `3_task.md`. Não é assunto de… |
+| 2027-01-02 05:09:54 | `infra-guardian` | 2ª | APROVADO | `3_task` | Aviso incompleto no `abandonar`: em `tools/processo/linhas.ts:530-534`, sem a trava da máquina em 30 s, a entrada velha da correção continua na `espera`. O… |
+| 2027-01-02 05:10:11 | `revisor-geral` | 2ª | APROVADO | `3_task` | Aviso incompleto quando a trava da máquina não sai. Em `tools/processo/linhas.ts`, `comRegistro` e `avisoDoEncontro` agora também tiram a correção da espera.… |
+| 2027-01-02 05:10:47 | `test-engineer` | 2ª | APROVADO | `3_task` | `tools/processo/espera.test.ts:504`: o nome "o quadro não diz que nada parte" se lê ao contrário do que o caso afirma. Sugestão: "o quadro não lista tarefa… |

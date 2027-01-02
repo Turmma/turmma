@@ -161,7 +161,7 @@ pode ser de qualquer tarefa anterior: escreva na "Causa" de qual foi.
 
 ## 7. Relatório
 
-Envie ao Orquestrador, começando por `/seguir RELATÓRIO de <seu nome>`
+Envie ao Orquestrador que veio no `PEDIDO`, começando por `/seguir RELATÓRIO de <seu nome>`
 (`.claude/skills/seguir/protocolo.md`, item 2), e encerre o turno:
 
 ```

@@ -37,8 +37,12 @@ maquina.json   specs[]     funcionalidade, orquestrador, terminalId, arquiteto, 
                pouso, validacao   dona (funcionalidade | slug), desde, commit | null
                decisoes[]  numero, titulo, funcionalidade
                paradas[]   terminal (nome), pergunta
-linhas.jsonl   quando, dono, linha, evento, tarefa | correcao, presas[]
+linhas.jsonl   quando, dono, linha, evento, tarefa | correcao, presas[], prontas[]
 ```
+
+No `linhas.jsonl`, `evento` é o comando (`abrir`, `partida`, `encontro`, `abandonar`, `segurar`, `soltar`, `fechar`, `avulsa`, `soltou`),
+`linha` é nula no que não é de uma linha, e `presas[]` e `prontas[]` são a foto das pendentes da spec naquele instante, com o motivo de uma
+lista fechada (`segurada`, `arquivo em comum`, `dependência`): o texto do `segurar` não vai para o registro.
 
 `linhas.json` ganha `segurando[]` (tarefa ou `tudo`, motivo). A avulsa guarda a linha dela em `.processo/avulsa.json`. **Os dois só
 valem se a spec ou o slug é o da branch do próprio andar:** o Maestri copia o que o git ignora.
@@ -54,7 +58,7 @@ Cada comando, com as travas e as recusas: `cenarios.md`, parte A.
 "Ocupada" é a linha em abertura, com tarefa ou com correção, em qualquer quadro válido, ou de uma avulsa. O `n` é o do
 ambiente de teste e do par de terminais: a soma não passa de três.
 
-Sob a trava da máquina, a partida recusa se, na ordem (o `abrir` obedece a 1, 2 e 5):
+Sob a trava da máquina, a partida recusa se, na ordem (o `abrir` obedece a 1, 2 e 5; ao 5, não, quando a spec tem correção na espera):
 
 1. `n` está ocupada por outra spec ou avulsa;
 2. as livres não passam de quem está em `espera`: a tarefa conta todos; a correção, e o `abrir` para ela, só quem está à frente;
@@ -65,8 +69,12 @@ Sob a trava da máquina, a partida recusa se, na ordem (o `abrir` obedece a 1, 2
    uma dessas. "Pode começar": o `distribuir` sobre o plano commitado da atual, sem as seguradas **nem as que colidem com o que a
    seguinte tem em curso**.
 
+No item 5, as linhas livres que são de quem está em `espera` não sobram para a atual: a conta da seguinte as desconta.
+
 **Correção.** A avulsa e a da atual que não acham linha entram em `espera`, por ordem de chegada, à frente de tarefa nova das
-duas. A da seguinte obedece ao item 5. O item 4 não vale para correção, como hoje.
+duas. A da seguinte obedece ao item 5. O item 4 não vale para correção, como hoje. A correção que já está na `espera` não
+obedece ao item 5, mesmo que a atual mude depois. Ela sai da `espera` quando recebe a linha; a entrada que uma morte deixa sai
+no `encontro`, no `abandonar` ou no `--soltar`.
 
 **A atual** é a de `construcaoDesde` mais antigo, gravado no primeiro `abrir` **antes** do quadro e mantido até o pouso. Quadro
 sem registro vale como o mais novo; spec sem andar nunca é a atual. O encontro diz qual Orquestrador avisar.
@@ -83,6 +91,8 @@ ou na tarefa sem caminho, com o documento dela. A colisão do item 5 diz, depois
 
 O quadro mostra as três linhas com o dono, aplica os cinco itens ao "Partem agora" e marca as tarefas da seguinte que preveem
 arquivo de `git diff --name-only develop...<atual>`. Com uma spec só, 4 e 5 não se aplicam.
+
+O quadro também lista quem está na `espera`. Sem conseguir ver a máquina, mostra só as linhas da spec, diz o motivo e não lista o que parte.
 
 ### 5.2 Migrations e decisões (RF9)
 
@@ -148,6 +158,10 @@ concluída, ou pousada, recusa até a retro chegar.
 mais longa, o arquivo que enfileira e as linhas paradas no último terço. **Acima de uma, em média, acusa.**
 
 `tempo` soma, por linha, os minutos com tarefa, correção, outra spec e sem trabalho, este por motivo.
+
+Os motivos da linha sem trabalho, o primeiro que a última foto tiver: tarefa pronta sem partir, segurada, arquivo em comum, dependência e,
+sem pendente presa nem pronta, sem tarefa pendente. A foto só olha o plano da própria spec: a tarefa recusada pelos itens 4
+ou 5, ou pela espera, sai como "tarefa pronta sem partir", e a retro não a lê como demora do Orquestrador.
 
 ## 6. Isolamento (obrigatório)
 

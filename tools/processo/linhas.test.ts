@@ -223,10 +223,13 @@ describe('partida, encontro e fechamento, em repositórios de verdade', { timeou
     expect((await partida(spec, 2, '2')).texto).toMatch(/já corre em outra linha/)
     expect((await partida(spec, 1, '3')).texto).toMatch(/a linha 1 está com a tarefa 2\.0/)
     expect((await partida(spec, 2, '1')).texto).toMatch(/já está concluída/)
+    expect((await partida(spec, 2, '9')).texto).toMatch(/a 9\.0 não está no tasks\.md/)
     expect((await partida(spec, 2, '3')).texto).toContain('terminais: Implementador 2 e Mesa 2')
     expect(textoDoQuadro(spec)).toContain('linha 2: tarefa 3.0')
     expect(textoDoQuadro(spec)).toMatch(/linha 1: tarefa 2\.0 desde \d\d:\d\d/)
     expect(textoDoQuadro(spec)).not.toContain('Partem agora')
+    // Nada pronto, mas há o que esperar: não é beco sem saída.
+    expect(textoDoQuadro(spec)).not.toContain('NENHUMA TAREFA LIBERADA')
   })
 
   it('duas linhas se encontram na spec: cada commit de tarefa chega inteiro, e a segunda traz a primeira', async () => {
@@ -580,7 +583,7 @@ describe('partida, encontro e fechamento, em repositórios de verdade', { timeou
       enviar()
       expect(conferir(andar).texto).toMatch(/leva código sem \(correção <slug>\) no título: "Entrega a tela A \(tarefa 2\.0\)"/)
 
-      // Nem o merge limpo é isentado lá: a isenção é do merge do encontro, que só existe na spec.
+      // O merge limpo não é cobrado também lá (RF10.17): o commit que ele trouxe se confere sozinho, e tem a marca.
       const comMerge = andarDaSpec('correcao/2026-10-18-com-merge')
       comMerge.commit('conserto.ts', 'Corrige o conserto (correção 2026-10-18-com-merge)')
       comMerge.git('checkout', '-q', '-b', 'lado', 'develop')
@@ -588,7 +591,8 @@ describe('partida, encontro e fechamento, em repositórios de verdade', { timeou
       comMerge.git('checkout', '-q', 'correcao/2026-10-18-com-merge')
       comMerge.git('merge', '--no-edit', 'lado')
       comMerge.enviar()
-      expect(conferir(comMerge.andar).texto).toMatch(/leva código sem \(correção <slug>\) no título: "Merge branch 'lado'/)
+      const limpo = conferir(comMerge.andar)
+      expect(limpo.codigo, limpo.texto).toBe(0)
 
       // E a ausência da correção, lá, não pede que ela seja a última com código: só que exista.
       const semCorrecao = andarDaSpec('correcao/2026-10-18-outro')

@@ -413,7 +413,7 @@ describe('quem o encontro manda avisar', { timeout: 60_000 }, () => {
     const feito = await encontro(a.spec, 1, { comandoSobATrava: 'true' })
     expect(feito.codigo, feito.texto).toBe(3)
     expect(feito.texto).toContain('O PUSH FALHOU')
-    expect(feito.texto).toContain('Não deu para ver se a outra spec tem tarefa pronta. ')
+    expect(feito.texto).toContain('\nNão deu para ver se a outra spec tem tarefa pronta. ')
     expect(lerQuadro(a.spec)?.linhas.find((linha) => linha.numero === 1)?.tarefa).toBeNull()
   })
 
