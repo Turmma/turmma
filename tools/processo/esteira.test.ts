@@ -19,8 +19,8 @@ import {
   execucaoDe,
   execucoesDoGh,
   fatiasSemRelatorio,
+  fatiasDoE2eNosJobs,
   fazerOCenso,
-  FATIAS_DO_E2E,
   jobsDoGh,
   jobsQueCairam,
   jobsQueNaoPassaram,
@@ -294,14 +294,17 @@ describe('o censo do prazo do e2e (RF9, M4 da retro da F4b): o caso acima de doi
     }
   }
   const dasFatias = (relatorios: Record<number, RelatorioDoPlaywright>) => (_execucao: number, fatia: number) => relatorios[fatia] ?? relatorioDe()
-  const completos: ArtefatoDoGh[] = FATIAS_DO_E2E.map((fatia) => ({ name: nomeDoArtefatoDaFatia(fatia), expired: false }))
+  const ate = (total: number): number[] => Array.from({ length: total }, (_, posicao) => posicao + 1)
+  const FATIAS = ate(14)
+  const artefatosDe = (total: number): ArtefatoDoGh[] => ate(total).map((fatia) => ({ name: nomeDoArtefatoDaFatia(fatia), expired: false }))
+  const completos = artefatosDe(FATIAS.length)
   const verde = execucao('abc', 'verde', '2026-10-23T10:00:00Z', 10)
   /** Os jobs como o `ci.yml` os nomeia: o `verificar` e uma fatia de e2e por número, cada um com a conclusão que o caso pede. */
   const VERIFICAR = 'verificar (tipos, lint e guardas, segredo, dependências, git hook)'
-  const jobsDe = (verificar: string | null, e2e: (fatia: number) => string | null = () => 'success'): JobDoGh[] => [
+  const jobsDe = (verificar: string | null, e2e: (fatia: number) => string | null = () => 'success', total = FATIAS.length): JobDoGh[] => [
     { name: VERIFICAR, conclusion: verificar },
     { name: 'unidade 1/2 (Vitest)', conclusion: 'success' },
-    ...FATIAS_DO_E2E.map((fatia) => ({ name: `e2e ${String(fatia)}/${String(FATIAS_DO_E2E.length)} (compose completo e Playwright)`, conclusion: e2e(fatia) })),
+    ...ate(total).map((fatia) => ({ name: `e2e ${String(fatia)}/${String(total)} (compose completo e Playwright)`, conclusion: e2e(fatia) })),
   ]
   const jobsVerdes = () => jobsDe('success')
 
@@ -378,8 +381,8 @@ describe('o censo do prazo do e2e (RF9, M4 da retro da F4b): o caso acima de doi
   })
 
   it('o artefato de outro nome não vale pela fatia, e todas as fatias da matriz são pedidas', () => {
-    expect(fatiasSemRelatorio([{ name: 'traco-do-e2e-1', expired: false }])).toEqual({ faltando: [...FATIAS_DO_E2E], expiradas: [] })
-    expect(fatiasSemRelatorio(completos)).toEqual({ faltando: [], expiradas: [] })
+    expect(fatiasSemRelatorio([{ name: 'traco-do-e2e-1', expired: false }], FATIAS)).toEqual({ faltando: FATIAS, expiradas: [] })
+    expect(fatiasSemRelatorio(completos, FATIAS)).toEqual({ faltando: [], expiradas: [] })
     expect(nomeDoArtefatoDaFatia(3)).toBe('censo-do-e2e-3')
   })
 
@@ -407,7 +410,7 @@ describe('o censo do prazo do e2e (RF9, M4 da retro da F4b): o caso acima de doi
     expect(censo).toMatchObject({ tipo: 'lista', execucao: { id: 11 }, foraDoE2e: [] })
     expect(new Set(lidas)).toEqual(new Set([11]))
     // cada fatia da matriz, e só da execução lida: nem a vermelha mais nova, nem uma fatia pulada
-    expect(baixadas).toEqual(FATIAS_DO_E2E.map((fatia) => [11, fatia]))
+    expect(baixadas).toEqual(FATIAS.map((fatia) => [11, fatia]))
   })
 
   it('a execução vermelha só no verificar, com o e2e todo verde, é a lida: o topo diz qual leu e o que estava vermelho nela', () => {
@@ -456,6 +459,39 @@ describe('o censo do prazo do e2e (RF9, M4 da retro da F4b): o caso acima de doi
     expect(censo).toEqual({ tipo: 'sem-verde' })
     expect(codigoDoCenso(censo)).toBe(2)
     expect(relatorioDoCenso(censo, 'spec/x')).toContain('nenhuma execução com o e2e verde')
+  })
+
+  it('RF13.3: a execução com 15 fatias tem as 15 lidas, pelo total que está no nome dos jobs dela', () => {
+    const baixadas: number[] = []
+    const censo = fazerOCenso(
+      [verde],
+      () => artefatosDe(15),
+      (_id, fatia) => (baixadas.push(fatia), fatia === 15 ? relatorioDe({ linha: 1, titulo: 'na 15', duracaoMs: 25_000 }) : relatorioDe()),
+      () => jobsDe('success', () => 'success', 15),
+    )
+    expect(baixadas).toEqual(ate(15))
+    expect(censo.tipo === 'lista' ? censo.casos.map((caso) => [caso.titulo, caso.fatia]) : censo).toEqual([['na 15', 15]])
+  })
+
+  it('RF13.3: a fatia que falta numa execução de 15 é acusada, pelo artefato e pelo job', () => {
+    const censo = fazerOCenso([verde], () => artefatosDe(14), dasFatias({}), () => jobsDe('success', () => 'success', 15))
+    expect(censo).toMatchObject({ tipo: 'incompleto', faltando: [15], expiradas: [] })
+    // Sem o job de uma fatia, as outras 14 verdes não fazem a execução de 15 verde.
+    const semAUltima = (): JobDoGh[] => jobsDe('success', () => 'success', 15).filter((job) => !job.name.startsWith('e2e 15/'))
+    expect(ultimaComE2eVerde([verde], semAUltima)).toBeUndefined()
+    expect(ultimaComE2eVerde([verde], () => jobsDe('success', (fatia) => (fatia === 15 ? 'failure' : 'success'), 15))).toBeUndefined()
+  })
+
+  it('RF13.3: execução sem job de e2e nunca é verde, nem com o job pulado porque a matriz não nasceu', () => {
+    const verificar: JobDoGh = { name: VERIFICAR, conclusion: 'success' }
+    // Nome com a expressão por expandir, como o de um job que não chegou a ter matriz: sem número para ler.
+    const pulado: JobDoGh = { name: 'e2e ${{ matrix.fatia }}/${{ strategy.job-total }} (compose completo e Playwright)', conclusion: 'skipped' }
+    expect(fatiasDoE2eNosJobs([])).toEqual([])
+    for (const jobs of [[], [verificar], [verificar, pulado]]) {
+      expect(ultimaComE2eVerde([verde], () => jobs), JSON.stringify(jobs)).toBeUndefined()
+    }
+    // Só o job de e2e conta: o total de outra suíte em fatias não vira fatia de e2e.
+    expect(fatiasDoE2eNosJobs([{ name: 'infra 3/3 (borda)', conclusion: 'success' }, { name: 'ensaio do e2e 1/9 ', conclusion: 'success' }])).toEqual([])
   })
 
   it('os jobs do gh vêm com nome e conclusão, e o job que não passou é o que a lista de jobs caídos já dava', () => {

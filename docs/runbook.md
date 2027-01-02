@@ -2712,40 +2712,16 @@ VPS de produção (D82), onde o hash `t=12` ainda não foi medido** (`TODO.md`).
 
 ## Esteira vermelha no e2e
 
-O e2e roda em **catorze fatias**, cada uma num job próprio (`e2e 1/14` a `e2e 14/14`), com o seu compose e
-o seu `--shard=<i>/14` do Playwright; uma fatia vermelha não cancela as outras. A quinta entrou em
-13/10/2026, com a suíte em 776 casos commitados e 818 com os 42 do e2e da 6.0 da X1: em quatro fatias eram
-194 por fatia (uns 27 min, no limite de 27) e 205 (uns 28 min, acima dele); em cinco, 156 e 164 (uns 23 e 24 min;
-`tasks/correcoes/2026-10-13-quinta-fatia-do-e2e.md`). A sexta entrou em 16/10/2026, com a suíte em 990 casos
-commitados e 1002 com os 12 do e2e da 2.0 de `telas-da-coordenacao`: em cinco fatias eram 198 por fatia só com o
-commitado e 201 com a 2.0 (uns 28 min nos dois casos, acima do limite de 27); em seis, 165 e 167 (uns 24 min nos dois;
-`tasks/correcoes/2026-10-16-sexta-fatia-do-e2e.md`). A sétima entrou em 19/10/2026, com a suíte em 1178 casos
-na linha 3 de `telas-do-professor` e 1196 com a spec somada a ela: em seis fatias eram 197 por fatia só com a
-linha (uns 27 min, no limite) e 200 com a soma (uns 28 min, acima dele); em sete, 169 e 171 (uns 24 min nos dois;
-`tasks/correcoes/2026-10-19-setima-fatia-do-e2e.md`). A oitava entrou em 25/10/2026, com a suíte em 1384 casos: em sete
-fatias eram 198 por fatia (uns 28 min, acima do limite de 27); em oito, 173 (uns 25 min;
-`tasks/correcoes/2026-10-25-oitava-fatia-do-e2e.md`). A nona entrou em 05/11/2026, com a suíte em 1562 casos commitados e 1580
-com os 18 do e2e da 14.0 de `onboarding-por-convite` (9 casos nos dois projetos): em oito fatias eram 196 por fatia só com o
-commitado (uns 27 min, no limite) e 198 com a 14.0 (uns 28 min, acima dele); em nove, 176 (uns 25 min;
-`tasks/correcoes/2026-11-05-nona-fatia-do-e2e-e-restos-da-13.md`). A décima entrou em 08/11/2026, com a suíte em 1762 casos
-commitados e 1800 com os 38 do e2e da 6.0 de `acesso-e-convites` (19 casos nos dois projetos): em nove fatias eram 196 por
-fatia só com o commitado (uns 27 min, no limite) e 200 com a 6.0 (uns 28 min, acima dele); em dez, 180 (uns 25 min;
-`tasks/correcoes/2026-11-08-e2e-decima-fatia.md`). A décima primeira entrou em 12/11/2026, com a suíte em 1962 casos
-commitados e 1974 com os 12 do e2e da 6.0 de `ingestao-do-material` (6 casos nos dois projetos): em dez fatias eram 197 por
-fatia só com o commitado (uns 27 min, no limite) e 198 com a 6.0 (uns 28 min, acima dele); em onze, 180 (uns 25 min;
-`tasks/correcoes/2026-11-12-e2e-fatia-acima-do-teto.md`). A décima segunda entrou em 28/11/2026, com a suíte em 2156 casos
-commitados e 2176 com os 20 do e2e da 12.0 de `avaliacao-e-correcao` (10 casos em cada um dos dois projetos): em onze fatias eram 196 por
-fatia só com o commitado (uns 27 min, no limite) e 198 com a 12.0 (uns 28 min, acima dele); em doze, 182 (uns 26 min;
-`tasks/correcoes/2026-11-28-e2e-decima-segunda-fatia.md`). A décima terceira entrou em 06/12/2026, com a suíte em 2364 casos
-commitados e 2384 com os 20 do e2e da 12.0 de `discursiva-e-redacao` (10 casos em cada um dos dois projetos): em doze fatias eram 197 por
-fatia só com o commitado (uns 27 min, no limite) e 199 com a 12.0 (uns 28 min, acima dele); em treze, 184 (uns 26 min;
-`tasks/correcoes/2026-12-06-e2e-decima-terceira-fatia.md`). A décima quarta entrou em 22/12/2026, com a suíte em 2556 casos
-commitados e 2576 com os 20 do e2e da 5.0 de `chat-e-ferramentas-professor`: em treze fatias eram 197 por fatia só com o
-commitado (uns 27 min, no limite) e 199 com a 5.0 (uns 28 min, acima dele); em catorze, 184 (uns 26 min;
-`tasks/correcoes/2026-12-22-e2e-decima-quarta-fatia.md`). Em catorze fatias o limite continua 197 casos por fatia, 2758 no
-total, 182 a mais que os 2576 de hoje: é o ponto em que a décima quinta fatia passa a ser pedida. O total de fatias está
-escrito em quatro lugares: a matriz, o `name` do job e o `--shard` do passo em `.github/workflows/ci.yml`, e
-`FATIAS_DO_E2E` em `tools/processo/esteira.ts`, que o censo lê. Cada fatia publica o
+O e2e roda em **fatias**, cada uma num job próprio (`e2e <i>/<n>`), com o seu compose e o seu
+`--shard=<i>/<n>` do Playwright; uma fatia vermelha não cancela as outras. **O número delas é calculado**
+pelo primeiro job, o `medir` (`tools/ci/medir.ts`, `npm run ci:medir`): uma fatia a cada 190 casos
+(catorze em janeiro de 2027), e o mesmo job calcula o prazo do `verificar` pelo número de commits. Nada
+se muda à mão quando a suíte cresce. Até 12/2026 a lista era fixa no `ci.yml`, e foi de quatro a catorze
+fatias, uma correção por vez (`tasks/correcoes/2026-12-22-e2e-decima-quarta-fatia.md`, a última). Na máquina,
+`npm run ci:medir` diz quantas fatias a esteira vai abrir. Com o `medir` vermelho, os jobs do e2e aparecem
+pulados, e o defeito está no log dele.
+
+Cada fatia publica o
 diretório de saída do Playwright quando falha ou é cancelada: artefato **`traco-do-e2e-<i>`**, com o
 número da fatia, `trace.zip` e `error-context.md` do caso que falhou, por 7 dias. (O nome, o prazo e o
 caminho são afirmados em `tools/ci/esteira.test.ts`; se renomearem o artefato, é lá que o vermelho
@@ -2761,7 +2737,7 @@ serviços no próprio job.
 
 Vermelho de e2e que não reproduz na máquina segura a tarefa seguinte (regra 40, D52): trate como
 defeito pela correção (`corrigir`), com a causa achada no traço, e não repetindo a execução até passar. Para
-repetir só a fatia na máquina: `node tools/ci/e2e.ts --shard=<i>/14`, que sobe o compose limpo como a
+repetir só a fatia na máquina: `node tools/ci/e2e.ts --shard=<i>/<n>`, com o `<n>` do nome do job, que sobe o compose limpo como a
 esteira. A fatia começa com o banco vazio e roda só a parte dela: caso que passa na suíte inteira e
 falha na fatia depende de outro spec ter rodado antes, e isso é o defeito.
 
@@ -2777,10 +2753,9 @@ Dois sinais chegam antes do cancelamento. `tools/ci/esteira.test.ts` refaz a con
 fatia e reprova no portão local e no job `unidade` quando uma delas passa de 60% do teto, mesmo pela
 média. E `tools/ci/e2e.ts` mede a etapa de testes de cada fatia e, quando ela passa desse limiar (60% do
 teto menos o custo fixo), deixa a anotação **"e2e perto do teto"** no resumo da execução, mesmo verde.
-Qualquer um dos dois pede mais fatias: acrescentar o número à `matrix.fatia` e trocar o total (hoje `/14`)
-pelo novo no `name` do job e no passo `npm run ci:e2e`, e acrescentar o número a `FATIAS_DO_E2E`; a guarda confere
-os três contra o tamanho da matriz. Subir o `timeout-minutes` ou baixar as
-constantes de `tools/ci/prazo-do-e2e.ts` para o teste passar não é saída.
+A contagem de casos já abre a fatia nova sozinha. Se um dos dois sinais aparecer assim mesmo, os casos
+ficaram mais pesados que a média: baixe `CASOS_POR_FATIA_DO_E2E`, em `tools/ci/medir.ts`. Subir o
+`timeout-minutes` ou baixar as constantes de `tools/ci/prazo-do-e2e.ts` para o teste passar não é saída.
 
 **O artefato é público**, porque o repositório é. Ele é inofensivo hoje por construção: todo dado do
 e2e é sintético, e o ambiente do compose de teste sai só de `.env.example` e `infra/teste.env`, os dois
@@ -2814,8 +2789,9 @@ subir o `timeout-minutes`. O total de fatias está escrito em três lugares do `
 
 ## Esteira vermelha no `verificar` ou na unidade
 
-O job `verificar` (tipos, lint, guardas, segredo, dependências e o git hook) e os dois da unidade (`unidade 1/2` e `unidade 2/2`, o Vitest repartido por arquivo, por hash do caminho) têm teto de 15 min
-cada. A unidade já esteve dentro do `verificar`: o job levava de 10 a 12,5 min e, numa execução em que todas as etapas ficaram uns 45% mais lentas no runner (`tsc` 86 → 126 s, `eslint` 88 → 123 s, unidade
+Os dois da unidade (`unidade 1/2` e `unidade 2/2`, o Vitest repartido por arquivo, por hash do caminho) têm teto de 15 min cada. O do job `verificar` (tipos, lint, guardas, segredo, dependências e o git hook)
+é calculado pelo `medir` (`tools/ci/medir.ts`): 13 min mais o exame de segredo, que cresce com o histórico (16 em janeiro de 2027). Com o `medir` vermelho, o `verificar` e o e2e aparecem pulados, e o defeito está no log dele.
+A unidade já esteve dentro do `verificar`: o job levava de 10 a 12,5 min e, numa execução em que todas as etapas ficaram uns 45% mais lentas no runner (`tsc` 86 → 126 s, `eslint` 88 → 123 s, unidade
 387 → 577 s, sem arquivo nem teste novo), foi cancelado aos 15 min com tudo verde (execução 43965073602; `tasks/correcoes/2026-11-16-teto-do-verificar-na-esteira.md`). Cancelada sem push novo é o prazo: compare as
 etapas com as de uma execução verde (`gh run view <id> --log`), porque lentidão uniforme é do runner, e a que cresce sozinha é a que se corrige. Passando dos 7 min de teste numa fatia da unidade, acrescente
 fatia (a matriz, o `/2` do `name` e o do passo em `.github/workflows/ci.yml`) em vez de subir o `timeout-minutes`. Localmente, `npm run ci:unidade` roda tudo, e `npm run ci:unidade -- --shard=<i>/<n>` roda uma fatia.

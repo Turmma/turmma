@@ -291,5 +291,6 @@ existe no `tools/processo/`. O que só vale com duas specs mora no `passos/11-du
 | `.claude/agents/arquiteto.md`, `implementador.md`, `mesa-de-revisao.md`, `validador.md`, `corrigir/SKILL.md`, `executar-task/SKILL.md` | "ao Orquestrador" vira "ao Orquestrador que veio no `PEDIDO`" | "que veio no `PEDIDO`" |
 | `docs/processo-sem-maestri.md` | registrar o dono pelo nome, sem `MAESTRI_TERMINAL_ID` | `maquina.ts dono` |
 | `docs/runbook.md`, "Esteira vermelha no e2e" | a fatia é calculada: sai a lista de onde mudar à mão, fica o histórico em uma linha | `medir.ts` |
+| `docs/runbook.md`, "Esteira vermelha no `verificar` ou na unidade", e `README.md`, a linha dos `ci:*` | o prazo do `verificar` e o número de fatias do e2e são calculados; com o `medir` vermelho, o `verificar` e o e2e aparecem pulados | `ci:medir` e `medir.ts` |
 | `docs/guia-do-desenvolvedor.md`, `README.md` | `db:gerar` com a reserva; as diferenças aceitas; o `juntar`. No `README.md`, "Como o fluxo funciona" passa a dizer as três linhas e as duas specs | `migrations.ts juntar` |
 | `tools/processo/harness/instalacao.test.ts` | o texto do `prepare`, com os drivers | — |

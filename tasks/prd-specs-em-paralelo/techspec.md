@@ -207,6 +207,9 @@ segundo espera (D79).
 `medir`, primeiro job, dá `⌈casos ÷ 190⌉` fatias (14 hoje; o limite é 197 casos) e `13 + ⌈commits × 0,06 s ÷ 60⌉` minutos ao
 `verificar` (16 hoje). Execução sem job de e2e nunca é verde.
 
+Com o `medir` vermelho, o `verificar` e o e2e aparecem pulados. A seção "Esteira vermelha no `verificar` ou na unidade" do
+`docs/runbook.md` e a linha dos `ci:*` do `README.md` dizem que os dois números são calculados.
+
 Um repórter do Vitest grava a duração dos casos de unidade e integração. O caso do diff que passa de metade do prazo **do HEAD**,
 como no e2e, é medido de novo sozinho. Acima outra vez, reprova.
 
@@ -241,7 +244,10 @@ Regra 10: §5.2. Regra 20: §5.3. Regra 40: `cenarios.md`. Regra 80: §7c.
   primeiro cada `floor`, `recruit` e `routine`, por `PEDIDO de comando`.
 - **Drivers (verificado na 6.0, git 2.56):** o git os chama na raiz do checkout, também num worktree com o comando pedido de uma
   subpasta, e o `--remerge-diff` do `conferir-entregas` refaz o merge com eles (`tools/processo/juncao-de-documento.int.test.ts`).
-- `⚠️ NÃO VERIFICADO` **Matriz vinda de outro job.** Se falhar, a lista volta ao YAML, e o `medir` a confere.
+- `⚠️ NÃO VERIFICADO` **Matriz vinda de outro job.** A documentação do GitHub traz o caso (`fromJSON(needs.<job>.outputs.<saída>)` na
+  matriz) e aceita `needs` em `timeout-minutes` e `strategy` em `name`. Falta a execução: o hook não deixa commitar sem a Mesa, e
+  por isso ela vem depois do commit da 9.0, à mão, na branch da linha, e antes do encontro, para a spec não receber um `ci.yml` sem
+  prova. Se falhar, a lista volta ao YAML, e o `medir` a confere.
 
 ## 13. Riscos técnicos
 

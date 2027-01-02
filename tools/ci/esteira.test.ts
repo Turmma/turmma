@@ -3,13 +3,15 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
-import { FATIAS_DO_E2E, prefixoDoJobDeE2e } from '../processo/esteira.ts'
+import { fatiasDoE2eNosJobs, prefixoDoJobDeE2e } from '../processo/esteira.ts'
 import { branchDaLinha } from '../processo/linhas.ts'
 import { ARQUIVO_DO_CENSO_DO_E2E, PREFIXO_DO_ARTEFATO_DO_CENSO, VARIAVEL_DO_RELATORIO_DO_E2E } from './duracao-do-e2e.ts'
 import { raizRepositorio } from './executar.ts'
+import { fatiasDoE2e, saidasDoMedir } from './medir.ts'
 import { FRACAO_DE_FOLGA_DO_E2E, minutosEstimadosDoE2e, tetoDoE2e } from './prazo-do-e2e.ts'
 
 interface Passo {
+  id?: string
   uses?: string
   run?: string
   if?: string
@@ -19,7 +21,10 @@ interface Passo {
 
 interface Job {
   name?: string
-  'timeout-minutes'?: number
+  needs?: unknown
+  outputs?: Record<string, string>
+  /** Número, ou a expressão que o lê da saída de outro job. */
+  'timeout-minutes'?: number | string
   strategy?: { 'fail-fast'?: unknown; matrix?: Record<string, unknown> }
   permissions?: unknown
   env?: unknown
@@ -43,8 +48,24 @@ interface ConfiguracaoDoPlaywright {
  * dela no fim: duas fatias publicando o mesmo nome na mesma execução teriam a segunda recusada.
  */
 const NOME_DO_ARTEFATO_DO_TRACO = 'traco-do-e2e-${{ matrix.fatia }}'
-/** A única expressão que o workflow aceita: o número da fatia do e2e, que vem da lista fixa da própria matriz. */
+/** O número da fatia e o total delas, que o job em fatias lê da própria matriz. */
 const EXPRESSAO_DA_FATIA = '${{ matrix.fatia }}'
+const EXPRESSAO_DO_TOTAL = '${{ strategy.job-total }}'
+/** A matriz do e2e e o prazo do `verificar`, que o job `medir` calcula. */
+const MATRIZ_DO_E2E = '${{ fromJSON(needs.medir.outputs.fatias) }}'
+const PRAZO_DO_VERIFICAR = '${{ fromJSON(needs.medir.outputs.minutos-do-verificar) }}'
+/**
+ * Fora as duas do `concurrency`, as expressões que o workflow aceita, numa lista fechada: as de cima e as saídas do passo do
+ * `medir`. Nenhuma lê segredo, variável do repositório nem texto de quem abre o PR.
+ */
+const EXPRESSOES_DOS_JOBS = [
+  EXPRESSAO_DA_FATIA,
+  EXPRESSAO_DO_TOTAL,
+  MATRIZ_DO_E2E,
+  PRAZO_DO_VERIFICAR,
+  '${{ steps.medir.outputs.fatias }}',
+  '${{ steps.medir.outputs.minutos-do-verificar }}',
+]
 /**
  * O modo de traço que guarda o arquivo do caso que falhou, e só dele. `'on'` também guardaria na falha,
  * mas retém os 132 casos: o artefato passaria a levar a suíte inteira, e ele é público (regra 20).
@@ -64,11 +85,11 @@ function casosDoE2e(argumentos: readonly string[] = []): number {
 }
 
 /**
- * Os índices das fatias de um job em fatias (`e2e`, `infra`, `integracao` e `unidade`), pela matriz dele (`strategy.matrix.fatia`). Sem matriz, uma fatia só:
- * a suíte inteira num job, que é como a esteira estava até a correção 2026-10-03-e2e-em-fatias (o e2e), até a
- * 2026-11-12-job-de-infra-passa-de-45-min (a infra) e até a 2026-11-21-integracao-no-teto-da-esteira (a integração).
+ * Os índices das fatias de um job de lista fixa (`infra`, `integracao` e `unidade`), pela matriz dele (`strategy.matrix.fatia`). Sem matriz, uma fatia só:
+ * a suíte inteira num job, que é como a esteira estava até a correção 2026-11-12-job-de-infra-passa-de-45-min (a infra) e até a
+ * 2026-11-21-integracao-no-teto-da-esteira (a integração). As do e2e o `medir` calcula (`fatiasDaSuite`).
  */
-function fatiasDoJob(nome: 'e2e' | 'infra' | 'integracao' | 'unidade'): number[] {
+function fatiasDoJob(nome: 'infra' | 'integracao' | 'unidade'): number[] {
   const matriz = workflow.jobs[nome]?.strategy?.matrix
   if (matriz === undefined) return [1]
   // Só a fatia: `include` ou `exclude` acrescentariam ou tirariam jobs sem a guarda ver.
@@ -81,8 +102,17 @@ function fatiasDoJob(nome: 'e2e' | 'infra' | 'integracao' | 'unidade'): number[]
   return indices
 }
 
-function fatiasDoE2e(): number[] {
-  return fatiasDoJob('e2e')
+let suiteContada: number | undefined
+
+/** Os casos da suíte, contados uma vez: o `--list` leva segundos e a suíte não muda no meio da corrida. */
+function casosDaSuite(): number {
+  suiteContada ??= casosDoE2e()
+  return suiteContada
+}
+
+/** As fatias que a matriz do e2e recebe na esteira, para a suíte que existe. */
+function fatiasDaSuite(): number[] {
+  return fatiasDoE2e(casosDaSuite())
 }
 
 interface Workflow {
@@ -302,16 +332,16 @@ describe('esteira do GitHub (.github/workflows/ci.yml)', { timeout: 60_000 }, ()
     expect(concorrenciaPara(pr(8, 3)).grupo).toBe('pr-8')
   })
 
-  it('só lê do contexto o que o GitHub preenche sozinho: nada que quem abre o PR escolhe, e nenhuma outra expressão fora a da fatia', () => {
+  it('só lê do contexto o que o GitHub preenche sozinho: nada que quem abre o PR escolhe, e nenhuma outra expressão fora as dos jobs', () => {
     for (const nome of ['github.head_ref', 'github.event.pull_request.title', 'github.event.pull_request.head.ref']) {
       expect(() => avaliarExpressao(`\${{ ${nome} }}`, push('refs/heads/spec/x')), nome).toThrow('nome fora da lista')
     }
     expect(() => avaliarExpressao("${{ secrets.TOKEN }}", push('refs/heads/spec/x'))).toThrow('nome fora da lista')
-    // Toda `${{ }}` do arquivo é a da fatia ou uma das duas do `concurrency`, que acima são avaliadas com a lista fechada.
+    // Toda `${{ }}` do arquivo é uma das dos jobs ou uma das duas do `concurrency`, que acima são avaliadas com a lista fechada.
     const doConcurrency = [workflow.concurrency?.group, workflow.concurrency?.['cancel-in-progress']].filter((valor) => typeof valor === 'string')
     expect(doConcurrency).toHaveLength(2)
     const expressoes = textoWorkflow.match(/\$\{\{[\s\S]*?\}\}/g) ?? []
-    for (const expressao of expressoes) expect([EXPRESSAO_DA_FATIA, ...doConcurrency]).toContain(expressao)
+    for (const expressao of expressoes) expect([...EXPRESSOES_DOS_JOBS, ...doConcurrency]).toContain(expressao)
   })
 
   it('só pede leitura do conteúdo, e nenhum job amplia a permissão', () => {
@@ -323,13 +353,13 @@ describe('esteira do GitHub (.github/workflows/ci.yml)', { timeout: 60_000 }, ()
 
   it('não usa segredo, variável do repositório nem ambiente declarado no YAML', () => {
     expect(textoWorkflow).not.toMatch(/secrets\s*[.[]/)
-    // Só duas famílias de expressão: o número da fatia do e2e, que vem da lista fixa do próprio YAML, e as do
+    // Só duas famílias de expressão: as dos jobs (a fatia, o total e o que o `medir` calcula), na lista fechada, e as do
     // `concurrency`, que o teste do grupo avalia com a lista fechada de nomes. Segredo, `vars.*` e contexto externo só
     // entram por `${{ }}`, e nenhuma das duas famílias os lê.
     const doConcurrency = [workflow.concurrency?.group, workflow.concurrency?.['cancel-in-progress']]
     const expressoes = textoWorkflow.match(/\$\{\{[\s\S]*?\}\}/g) ?? []
     expect(expressoes.length).toBeGreaterThan(0)
-    for (const expressao of expressoes) expect([EXPRESSAO_DA_FATIA, ...doConcurrency]).toContain(expressao)
+    for (const expressao of expressoes) expect([...EXPRESSOES_DOS_JOBS, ...doConcurrency]).toContain(expressao)
     expect(textoWorkflow.split('${{').length - 1).toBe(expressoes.length)
     expect(workflow.env).toBeUndefined()
     for (const job of Object.values(workflow.jobs)) {
@@ -343,13 +373,14 @@ describe('esteira do GitHub (.github/workflows/ci.yml)', { timeout: 60_000 }, ()
     }
   })
 
-  it('tem os jobs verificar, unidade, integracao, infra e e2e, e cada um só chama npm ci e o seu npm run ci:*', () => {
-    expect(Object.keys(workflow.jobs).sort()).toEqual(['e2e', 'infra', 'integracao', 'unidade', 'verificar'])
+  it('tem os jobs medir, verificar, unidade, integracao, infra e e2e, e cada um só chama npm ci e o seu npm run ci:*', () => {
+    expect(Object.keys(workflow.jobs).sort()).toEqual(['e2e', 'infra', 'integracao', 'medir', 'unidade', 'verificar'])
     for (const [nome, job] of Object.entries(workflow.jobs)) {
       const comandos = job.steps.flatMap((passo) => (passo.run === undefined ? [] : [passo.run.trim()]))
       // O e2e, a infra, a integração e a unidade passam a fatia deles, e o total do `--shard` é o tamanho da matriz: `/3` com quatro fatias rodaria a quarta
       // fatia de três, que não existe, e a de `/5` deixaria um quinto da suíte sem rodar.
-      const argumentos = nome === 'e2e' || nome === 'infra' || nome === 'integracao' || nome === 'unidade' ? ` -- --shard=${EXPRESSAO_DA_FATIA}/${String(fatiasDoJob(nome).length)}` : ''
+      const total = nome === 'e2e' ? EXPRESSAO_DO_TOTAL : nome === 'infra' || nome === 'integracao' || nome === 'unidade' ? String(fatiasDoJob(nome).length) : null
+      const argumentos = total === null ? '' : ` -- --shard=${EXPRESSAO_DA_FATIA}/${total}`
       // O `verificar` confere também as entregas (RF14, terceira camada), antes das suítes; o teste dele está abaixo.
       const antes = nome === 'verificar' ? ['npm run ci:conferir-entregas'] : []
       expect(comandos).toEqual(['npm ci', ...antes, `npm run ci:${nome}${argumentos}`])
@@ -359,10 +390,35 @@ describe('esteira do GitHub (.github/workflows/ci.yml)', { timeout: 60_000 }, ()
 
   it('o e2e roda em fatias que não se cancelam: o vermelho de uma não esconde o das outras, nem o traço delas', () => {
     const job = workflow.jobs['e2e']
-    expect(fatiasDoE2e().length).toBeGreaterThan(1)
+    expect(fatiasDaSuite().length).toBeGreaterThan(1)
     expect(job?.strategy?.['fail-fast']).toBe(false)
-    // O nome mostra a fatia: sem isso, os jobs da execução aparecem iguais e não se sabe qual ficou vermelho.
-    expect(job?.name).toContain(`${EXPRESSAO_DA_FATIA}/${String(fatiasDoE2e().length)}`)
+  })
+
+  it('RF13.2: a matriz do e2e vem do medir, e o total do nome e do --shard é o tamanho dela: nenhum número fixo', () => {
+    const job = workflow.jobs['e2e']
+    expect(job?.needs).toBe('medir')
+    // A matriz inteira: `include` ou `exclude` acrescentariam ou tirariam fatias sem ninguém ver.
+    expect(job?.strategy?.matrix).toEqual({ fatia: MATRIZ_DO_E2E })
+    expect(job?.name).toBe(`e2e ${EXPRESSAO_DA_FATIA}/${EXPRESSAO_DO_TOTAL} (compose completo e Playwright)`)
+    const comandos = job?.steps.map((passo) => passo.run?.trim()).filter((run) => run?.startsWith('npm run ci:e2e'))
+    expect(comandos).toEqual([`npm run ci:e2e -- --shard=${EXPRESSAO_DA_FATIA}/${EXPRESSAO_DO_TOTAL}`])
+  })
+
+  it('o medir entrega as saídas que o script escreve, com o histórico inteiro, e o verificar tira dele o prazo', () => {
+    // Os jobs que faltarem caem no vazio, e a primeira asserção de cada um acusa.
+    const { medir = { steps: [] }, verificar = { steps: [] } } = workflow.jobs as Partial<Record<string, Job>>
+    const nomes = Object.keys(saidasDoMedir(1, 0))
+    expect(medir.outputs).toEqual(Object.fromEntries(nomes.map((nome) => [nome, `\${{ steps.medir.outputs.${nome} }}`])))
+    expect(medir.steps.filter((passo) => passo.id === 'medir').map((passo) => passo.run)).toEqual(['npm run ci:medir'])
+    // Checkout raso reprova no `medir.ts`: sem o histórico inteiro, a esteira não passaria do primeiro job.
+    expect(medir.steps.filter((passo) => passo.uses?.startsWith('actions/checkout@')).map((passo) => passo.with?.['fetch-depth'])).toEqual([0])
+    expect(medir.needs).toBeUndefined()
+    expect(Number(medir['timeout-minutes'])).toBeGreaterThan(0)
+    expect(Number(medir['timeout-minutes'])).toBeLessThanOrEqual(10)
+    expect(verificar.needs).toBe('medir')
+    expect(verificar['timeout-minutes']).toBe(PRAZO_DO_VERIFICAR)
+    // Os outros três não esperam o `medir`: não leem nada dele.
+    for (const nome of ['unidade', 'integracao', 'infra']) expect(workflow.jobs[nome]?.needs, nome).toBeUndefined()
   })
 
   it('a infra roda em fatias que não se cancelam: o vermelho de uma não esconde o das outras, e cada uma tem teto de até 45 min', () => {
@@ -389,7 +445,7 @@ describe('esteira do GitHub (.github/workflows/ci.yml)', { timeout: 60_000 }, ()
     expect(Number(job?.['timeout-minutes'])).toBeLessThan(30)
   })
 
-  it('a unidade roda em fatias que não se cancelam, e o verificar e cada fatia têm teto de até 15 min', () => {
+  it('a unidade roda em fatias que não se cancelam, e cada fatia tem teto de até 15 min', () => {
     const job = workflow.jobs['unidade']
     // Uma fatia só seria a unidade inteira num runner: foi ela que levou o `verificar` a 15 min (run 43965073602, 577 s de Vitest).
     expect(fatiasDoJob('unidade').length).toBeGreaterThan(1)
@@ -397,10 +453,9 @@ describe('esteira do GitHub (.github/workflows/ci.yml)', { timeout: 60_000 }, ()
     // O nome mostra a fatia: sem isso, os jobs da execução aparecem iguais e não se sabe qual ficou vermelho.
     expect(job?.name).toContain(`${EXPRESSAO_DA_FATIA}/${String(fatiasDoJob('unidade').length)}`)
     // O teto não sobe para a esteira passar: a folga vem de repartir (`tasks/correcoes/2026-11-16-teto-do-verificar-na-esteira.md`).
-    for (const nome of ['unidade', 'verificar']) {
-      expect(Number(workflow.jobs[nome]?.['timeout-minutes']), nome).toBeGreaterThan(0)
-      expect(Number(workflow.jobs[nome]?.['timeout-minutes']), nome).toBeLessThanOrEqual(15)
-    }
+    // O do `verificar` cresce com o histórico, e o `medir` o calcula (caso acima).
+    expect(Number(job?.['timeout-minutes'])).toBeGreaterThan(0)
+    expect(Number(job?.['timeout-minutes'])).toBeLessThanOrEqual(15)
   })
 
   it('só usa ações oficiais da própria GitHub, fixadas por SHA completo, e não por tag que pode ser movida', () => {
@@ -489,14 +544,16 @@ describe('esteira do GitHub (.github/workflows/ci.yml)', { timeout: 60_000 }, ()
     expect(indiceDoE2e).toBeGreaterThanOrEqual(0)
     expect(passos[indiceDoE2e]?.env).toEqual({ [VARIAVEL_DO_RELATORIO_DO_E2E]: ARQUIVO_DO_CENSO_DO_E2E })
     expect(passos.indexOf(publicacao as Passo)).toBeGreaterThan(indiceDoE2e)
-    // As fatias que o censo lê são as da matriz.
-    expect([...FATIAS_DO_E2E]).toEqual(fatiasDoE2e())
   })
 
   it('o nome do job de e2e começa pelo prefixo que o censo procura nos jobs, para toda fatia da matriz', () => {
     const nome = workflow.jobs['e2e']?.name ?? ''
     expect(nome).toContain(EXPRESSAO_DA_FATIA)
-    for (const fatia of fatiasDoE2e()) expect(nome.replace(EXPRESSAO_DA_FATIA, String(fatia)).startsWith(prefixoDoJobDeE2e(fatia))).toBe(true)
+    const fatias = fatiasDaSuite()
+    const expandidos = fatias.map((fatia) => nome.replace(EXPRESSAO_DA_FATIA, String(fatia)).replace(EXPRESSAO_DO_TOTAL, String(fatias.length)))
+    for (const fatia of fatias) expect(expandidos[fatia - 1]?.startsWith(prefixoDoJobDeE2e(fatia, fatias.length))).toBe(true)
+    // E o censo tira o total desses mesmos nomes.
+    expect(fatiasDoE2eNosJobs(expandidos.map((name) => ({ name, conclusion: 'success' })))).toEqual(fatias)
   })
 
   it('o job e2e publica exatamente dois artefatos, o traço e o relatório do censo: um terceiro, com outro nome, levaria o que não se declarou a um repositório público', () => {
@@ -515,8 +572,8 @@ describe('esteira do GitHub (.github/workflows/ci.yml)', { timeout: 60_000 }, ()
   it('o teto do e2e cobre a suíte que existe, fatia a fatia e com folga: estourado, a esteira cancela o job sem nenhum teste vermelho', () => {
     const teto = Number(workflow.jobs['e2e']?.['timeout-minutes'])
     expect(teto).toBe(tetoDoE2e())
-    const indices = fatiasDoE2e()
-    const total = casosDoE2e()
+    const indices = fatiasDaSuite()
+    const total = casosDaSuite()
     expect(total).toBeGreaterThan(0)
     const limite = teto * FRACAO_DE_FOLGA_DO_E2E
     let somados = 0

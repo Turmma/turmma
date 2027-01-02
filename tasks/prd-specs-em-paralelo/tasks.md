@@ -22,7 +22,7 @@
   Uma spec ou avulsa só valida e pousa com a `develop` nova dentro dela e a esteira verde sobre a soma, e com a vez na mão.
 - [ ] **8.0 — O banco das migrations é o banco do código** (grande)
   Restrição, índice, gatilho ou função que uma junção de migrations perdeu fica vermelha na integração, e o ambiente que trocou de spec recria o banco.
-- [ ] **9.0 — A esteira calcula as fatias do e2e e o prazo do exame de segredo** (pequeno)
+- [x] **9.0 — A esteira calcula as fatias do e2e e o prazo do exame de segredo** (pequeno)
   Acrescentar caso de e2e, ou commit, não pede mais mudar número à mão no `ci.yml`.
 - [x] **10.0 — O caso lento de unidade e de integração reprova no portão** (grande)
   O caso de unidade ou de integração que a tarefa alterou e que gasta mais de metade do prazo fica vermelho no portão, com o nome e o tempo, antes de cair na esteira.

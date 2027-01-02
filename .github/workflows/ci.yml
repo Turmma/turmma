@@ -31,12 +31,37 @@ permissions:
   contents: read
 
 jobs:
+  # O primeiro job: conta os casos de e2e e os commits do histórico, e entrega aos outros as fatias do e2e e o prazo do
+  # `verificar` (`tools/ci/medir.ts`). Acrescentar caso de e2e, ou commit, não pede mudar número aqui.
+  medir:
+    name: medir (fatias do e2e e prazo do verificar)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      fatias: ${{ steps.medir.outputs.fatias }}
+      minutos-do-verificar: ${{ steps.medir.outputs.minutos-do-verificar }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Histórico inteiro: o prazo do `verificar` sai do número de commits, e checkout raso reprova aqui.
+          fetch-depth: 0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - id: medir
+        run: npm run ci:medir
+
   verificar:
     name: verificar (tipos, lint e guardas, segredo, dependências, git hook)
+    needs: medir
     runs-on: ubuntu-24.04
     # Sem a unidade (job abaixo) ele leva uns 5 min num runner normal e uns 8 num lento. Com a unidade dentro, levava 10 a 12,5 min e
     # passou dos 15 com a suíte verde num runner 45% mais lento (execução 43965073602, tasks/correcoes/2026-11-16-teto-do-verificar-na-esteira.md).
-    timeout-minutes: 15
+    # O exame de segredo cresce com o histórico, e o prazo vem calculado dele.
+    timeout-minutes: ${{ fromJSON(needs.medir.outputs.minutos-do-verificar) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -146,21 +171,22 @@ jobs:
     # Em fatias, cada uma no seu runner e com o seu compose: o job único chegou ao teto de 45 min com 394 casos, e foi
     # cancelado duas vezes seguidas com a suíte verde (tasks/correcoes/2026-10-03-e2e-em-fatias.md). O Playwright
     # reparte os casos por contagem (`fullyParallel`), e nenhum spec depende de outro ter rodado antes.
-    name: e2e ${{ matrix.fatia }}/14 (compose completo e Playwright)
+    name: e2e ${{ matrix.fatia }}/${{ strategy.job-total }} (compose completo e Playwright)
+    needs: medir
     runs-on: ubuntu-24.04
     strategy:
       # Uma fatia vermelha não cancela as outras: o vermelho de cada uma, e o traço dela, continuam aparecendo. A
       # execução inteira fica vermelha do mesmo jeito, que é o que o passo 7 da /executar-task confere.
       fail-fast: false
-      # O número de fatias é o tamanho desta lista, e o total do `--shard` do passo `npm run ci:e2e`, o do `name` do job e a
-      # lista `FATIAS_DO_E2E` de `tools/processo/esteira.ts` (que o censo lê) têm de acompanhá-lo.
+      # A lista vem do `medir`, pelo número de casos; o total do `--shard` e o do `name` são o tamanho dela, e o censo
+      # (`tools/processo/esteira.ts`) o lê do nome dos jobs.
       matrix:
-        fatia: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+        fatia: ${{ fromJSON(needs.medir.outputs.fatias) }}
     # O teto é de cada fatia. Ela custa uns 4 min fixos (navegador, build, subir e derrubar o compose) e até 7 s de
     # relógio por caso, com os 2 trabalhadores do runner. `tools/ci/esteira.test.ts` refaz a conta com os casos de cada
     # fatia e reprova quando uma passa de 60% do teto; `tools/ci/e2e.ts` avisa no log quando os testes de uma fatia
-    # passam desse limiar na esteira. Os dois são o sinal para acrescentar fatia, não para subir este número
-    # (docs/runbook.md, "Esteira vermelha no e2e").
+    # passam desse limiar na esteira. Os dois são o sinal para baixar os casos por fatia de `tools/ci/medir.ts`, não
+    # para subir este número (docs/runbook.md, "Esteira vermelha no e2e").
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -173,7 +199,7 @@ jobs:
       - run: npm ci
       # `EDUCA_RELATORIO_DO_E2E` liga o repórter `json` do `playwright.config.ts`: a duração e o prazo de cada caso da fatia,
       # que o passo do censo (abaixo) publica.
-      - run: npm run ci:e2e -- --shard=${{ matrix.fatia }}/14
+      - run: npm run ci:e2e -- --shard=${{ matrix.fatia }}/${{ strategy.job-total }}
         env:
           EDUCA_RELATORIO_DO_E2E: censo-do-e2e.json
       # O `trace: 'retain-on-failure'` do `playwright.config.ts` já escreve o traço e o contexto do erro
