@@ -242,6 +242,9 @@ spec, ou a retro da que pousou. O primeiro usa a limpeza e as rotinas de hoje; o
 outro registrado, a vigia olha só os pares das linhas, o Arquiteto e a vez do Validador do seu;
 senão, o time todo.
 
+A spec sem dono é do `Orquestrador`: conta como de outro só para quem registrou a sua com outro nome. O par da linha de uma correção avulsa não é
+olhado quando há outro dono, porque o registro não diz de quem ela é: a vigia acorda com ele trabalhando.
+
 ## 10. Testes
 
 Por RF, com camada e mutação: `cenarios.md`. Sem e2e. São **12 tarefas**.
@@ -252,8 +255,9 @@ Regra 10: §5.2. Regra 20: §5.3. Regra 40: `cenarios.md`. Regra 80: §7c.
 
 ## 12. Premissas não verificadas
 
-- `⚠️ NÃO VERIFICADO` **Dois terminais Maestro.** O Orquestrador prova antes da 1.0. Se não der, o `Orquestrador 2` pede ao
-  primeiro cada `floor`, `recruit` e `routine`, por `PEDIDO de comando`.
+- **Dois terminais Maestro (provado em 01/01, `estado.md`):** o segundo, Maestro, roda `floor`, `routine`, `recruit` e `dismiss`
+  dos próprios terminais. Não alcança terminal fora da árvore dele, nem para `connect`: quem liga os pares ao `Orquestrador 2` é
+  o primeiro, uma vez. O `PEDIDO de comando` fica para o que ele não alcançar.
 - **Drivers (verificado na 6.0, git 2.56):** o git os chama na raiz do checkout, também num worktree com o comando pedido de uma
   subpasta, e o `--remerge-diff` do `conferir-entregas` refaz o merge com eles (`tools/processo/juncao-de-documento.int.test.ts`).
 - `⚠️ NÃO VERIFICADO` **Matriz vinda de outro job.** Se falhar, a lista volta ao YAML, e o `medir` a confere.

@@ -207,6 +207,9 @@ andar da outra apagada.
 | RF19.1 | o ensaio (abaixo) | `processo` | uma por etapa, abaixo |
 | todos | cada recusa e cada efeito da parte A que não está acima tem caso e mutação próprios no documento da tarefa, com o parecido que passa; `maquina.json` ilegível é recusa em todos, e o arquivo fica como estava | unidade | recriar vazio |
 
+No RF17.4 e no RF17.6, a spec sem dono é do `Orquestrador` e conta como de outro só para quem registrou a sua com outro nome; o par da correção
+avulsa não é olhado quando há outro dono, e a vigia acorda.
+
 **O ensaio do RF19** é um arquivo com um caso por etapa, em sequência, sobre o mesmo repositório. Cada etapa fica abaixo de metade do
 prazo do projeto `processo`. O banco não entra: a migration de ensaio é um diário com `.sql` e snapshot mínimos, e o banco se prova no RF9.
 
@@ -295,3 +298,5 @@ existe no `tools/processo/`. O que só vale com duas specs mora no `passos/11-du
 | `docs/runbook.md`, "Esteira vermelha no e2e" | a fatia é calculada: sai a lista de onde mudar à mão, fica o histórico em uma linha | `medir.ts` |
 | `docs/guia-do-desenvolvedor.md`, `README.md` | `db:gerar` com a reserva; as diferenças aceitas; o `juntar`. No `README.md`, "Como o fluxo funciona" passa a dizer as três linhas e as duas specs | `migrations.ts juntar` |
 | `tools/processo/harness/instalacao.test.ts` | o texto do `prepare`, com os drivers | — |
+
+A retro que roda com a outra spec construindo está no `passos/11-duas-specs.md`; o apontamento do passo 8 para ele não foi escrito pela 7.0.

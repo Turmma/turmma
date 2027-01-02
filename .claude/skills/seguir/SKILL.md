@@ -44,14 +44,12 @@ node tools/processo/estado.ts [funcionalidade]          # sem andar: no térreo
 maestri list                                            # o time fixo está de pé?
 ```
 
-**Andar aberto é trabalho em curso, e vem antes de tudo.** Com um andar `spec/*`, a funcionalidade
-da vez é a dele (o andar `… L<n>`, de branch `spec/<func>--l<n>`, é uma linha dela, passo 3), e o
-estado se lê dentro do checkout dele: o `[~]` do roadmap e os artefatos da spec
-só existem lá. Com um andar `correcao/*`, a correção vem primeiro: leia o documento dela em
-`tasks/correcoes/` e o `git log -1` do andar para saber se ela ainda corre ou se espera o pouso, e
-não abra spec nem retrospectiva antes de ela pousar. Só sem andar o script roda
-no térreo, e aí ele escolhe: a marcada `[~]`, a concluída que ainda espera a retrospectiva, ou a
-primeira pendente.
+**Andar aberto é trabalho em curso.** A sua funcionalidade é a do seu registro (`maquina.ts dono`; o
+aviso do início de sessão a diz): andar com outro dono não é seu, mesmo que só ele esteja aberto; sem
+dono, como hoje, a dele (`… L<n>` é uma linha). O estado se lê no checkout dele. Spec sua que pousou:
+a retro, a esteira da `develop` e propor a próxima. Andar `correcao/*`: o documento em
+`tasks/correcoes/` e o `git log -1` dizem se corre ou espera o pouso; ela não para a spec. Sem andar,
+o script no térreo escolhe: a `[~]`, a concluída sem retro ou a primeira pendente.
 
 A fase vem do script, nunca de inferência sua. Linha `ATENÇÃO:` no relatório dele é incoerência
 nos arquivos (dependência que não existe, documento de tarefa faltando): resolva ou pergunte antes
@@ -78,13 +76,14 @@ documento, é o arquivo de número N. Por tarefa, bastam este arquivo, o `protoc
 
 | Arquivo | Entre quando |
 |---|---|
-| `passos/3-time-e-andar.md` | montar o time ou recriar um terminal; criar o andar da spec (`time.md`, ao lado, diz o que cada papel é) |
+| `passos/3-time-e-andar.md` | montar o time ou recriar um terminal; criar o andar; a 1ª abertura das linhas 2 e 3 (`time.md`: os papéis) |
 | `passos/4-documentos.md` | fazer um commit seu de documento |
 | `passos/6-tarefa.md` | toda tarefa: quadro, abertura de linha, partida, reinício do par, pedido, limpeza e cada relatório. Traz sozinho o que usa |
 | `passos/7-paradas.md` | surgiu uma parada, um aviso ou um limite |
 | `passos/8-validacao-e-pouso.md` | todas as tarefas feitas: validar, fechar e pousar |
 | `passos/9-vigia-e-contexto.md` | ligar ou desligar a vigia; limpar o contexto fora do ciclo da tarefa |
 | `passos/10-avulsos.md` | correção avulsa ou na linha, decisão de produto, spec fora da sequência |
+| `passos/11-duas-specs.md` | propor a spec seguinte; duas correndo juntas |
 | `passos/estado-md.md` | criar o `estado.md` de uma spec |
 
 ## 5. As fases
@@ -100,8 +99,3 @@ documento, é o arquivo de número N. Por tarefa, bastam este arquivo, o `protoc
 | `aguardando-pouso` | — | parada (passo 7) |
 | `sem-retro` | `Arquiteto 2`, no térreo | a retro e a próxima spec, juntas (passo 8, "A retro"; D86) |
 | `concluida` | — | diga o que o roadmap libera em seguida |
-
-Enquanto o `Arquiteto` conversa com o Joaquim, você não tem nada a fazer: registre no `estado.md`
-"aguardando o Joaquim no terminal do Arquiteto" e encerre o turno. Quem avisa o Joaquim nessas
-paradas é o próprio Arquiteto. Durante a construção, com tarefa pendente que a conversa não alcança,
-vale o passo 7: a tarefa segue.

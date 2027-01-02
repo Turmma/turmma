@@ -38,7 +38,7 @@ node tools/processo/maquina.ts parada --limpa "<seu nome>"
 
 A `parada` roda do seu terminal, que é do térreo: é lá que o status sai, mesmo com você trabalhando no andar da spec.
 O status leva as paradas de todos, e a sua não apaga a de outro terminal. A pergunta não leva dado de pessoa nem
-segredo. Para a parada, vale este papel, e não o comando que o `protocolo.md` ainda cita.
+segredo.
 
 ## Spec encadeada
 

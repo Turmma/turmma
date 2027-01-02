@@ -12,18 +12,19 @@ Só crie a rotina se `maestri routine list` não a mostrar, para não ficar com 
 ```bash
 maestri routine show "Vigia do processo"         # o comando é {{output}}, com o --pre-run abaixo?
 maestri routine enable "Vigia do processo"       # e disable ao parar
-maestri routine create "Vigia do processo" --command "{{output}}" --pre-run "wsl.exe -d Ubuntu-24.04 -e /home/joaquimdp/.local/bin/vigia-pre-run" --every 30m --no-notify   # só se não existir
+# só se não existir, e do térreo; a que aponta outro script se corrige com `routine edit`
+maestri routine create "Vigia do processo" --command "{{output}}" --pre-run "$(git rev-parse --show-toplevel)/tools/processo/vigia-pre-run.sh 'Vigia do processo'" --every 30m --no-notify
 ```
 
-**No Maestri do Windows (desde 05/11/2026)** o pre-run roda no `cmd.exe`, fora do WSL, e por isso chama o
-`vigia-pre-run` (`~/.local/bin`, fora do repositório): ele acha o socket do Maestri e o terminal do Orquestrador,
-roda o filtro e o quadro, imprime `/vigia` e sai 0 quando há o que olhar, e sai 1 sem imprimir quando não há
-(com código 0 e saída vazia, o Maestri digitaria `{{output}}` literal). A pasta de trabalho do `cmd.exe` é o
-caminho do workspace, que é do Linux: sem a pasta `C:\home\joaquimdp\Documents\git\Educa.ia` no Windows, o
-pre-run não nasce, e todo disparo sai `skippedByScript` (foi o que calou a vigia de 05/11 a 06/11). Para
-conferir: `routine_history.json` em `C:\Users\joaqu\.maestri` (`skippedByScript` com o time trabalhando,
-`sentToTerminal` com `/vigia` quando acorda) e uma linha por disparo em `~/.local/state/vigia-pre-run.log`; sem
-linha nova no log depois de um disparo, o script não rodou. `vigia-pre-run --teste` imprime a decisão e sai 0.
+O `Orquestrador 2` tem as dele, `Vigia do processo 2` e `Limpa o Orquestrador 2` (passo 11), e o
+`tools/processo/vigia-pre-run.sh` leva o nome da rotina: é por ele que acha, em `~/.maestri/routines.json`, o terminal
+que ela acorda, e o andar da spec dele. O Maestri o roda por `$SHELL -i -c`. Ele imprime `/vigia` e sai 0 quando há o
+que olhar, e sai 1 sem imprimir quando não há (com código 0 e saída vazia, o Maestri digitaria `{{output}}` literal).
+Para conferir: uma linha por disparo em `~/.local/state/vigia-pre-run.log`; sem linha nova depois de um disparo, o
+script não rodou. `vigia-pre-run.sh "Vigia do processo" --teste` imprime a decisão e sai 0.
+
+Com outro Orquestrador no registro (`maquina.ts dono`), cada vigia olha só os pares das linhas da sua spec, o seu
+`Arquiteto` e o `Validador` quando a vez é dela.
 
 **O seu contexto é limpo a cada tarefa** (D78). O time recomeça
 a sessão a cada tarefa, e você também. Você não consegue digitar `/clear`: quem digita é a rotina
@@ -35,6 +36,8 @@ comum (não em segundo plano, que devolveria um aviso à sessão limpa):
 ```bash
 d="$(git rev-parse --git-common-dir)/../.processo" && mkdir -p "$d" && date -u +'{"pedida":"%FT%TZ"}' >"$d/limpeza.json"; nohup setsid sh -c 'sleep 25; maestri routine run "Limpa o Orquestrador"' >/dev/null 2>&1 &
 ```
+
+O `Orquestrador 2` usa, no comando, `limpeza-2.json` e a rotina `Limpa o Orquestrador 2`.
 
 Depois dele, encerre o turno em uma linha, sem rodar mais nada: se o turno durar mais de 25 segundos,
 a rotina encontra o terminal ocupado e pula. O comando grava `pedida` em

@@ -902,9 +902,20 @@ para o staging".
 
 ## Processo e dívida do F0
 
-- [ ] (specs-em-paralelo, 4.0, revisor-geral, 2ª; dono: a 11.0) **Tirar do `arquiteto.md` a frase "Para a parada, vale este papel, e não o comando que o
+- [x] *(feito em 02/01/2027, na 11.0)* (specs-em-paralelo, 4.0, revisor-geral, 2ª; dono: a 11.0) **Tirar do `arquiteto.md` a frase "Para a parada, vale este papel, e não o comando que o
       `protocolo.md` ainda cita"** (`.claude/agents/arquiteto.md`): ela fica falsa quando a 11.0 trocar o `protocolo.md`, e a 11.0 põe o
       `arquiteto.md` fora do escopo dela
+- [ ] (specs-em-paralelo, 11.0, revisor-geral, 1ª; dono: Implementador, em correção na branch da spec, antes do pouso da X9) **O passo 8, "A retro", não aponta o
+      passo 11 quando a outra spec constrói** (`.claude/skills/seguir/passos/8-validacao-e-pouso.md`): o texto está no passo 11, e a parte E do
+      `cenarios.md` pede o apontamento, que a 7.0 não escreveu
+- [ ] (specs-em-paralelo, 11.0, infra-guardian, 1ª) **O `git` de `mundoComRegistro` e de `doInicio` não tem prazo** (`tools/processo/vigia.ts`): só o
+      `timeout` faria o `git` preso passar por "sem registro", e a `feita` iria para o arquivo do primeiro; muda o comportamento, e pede tratamento e teste próprios
+- [ ] (specs-em-paralelo, 11.0, revisor-geral, 2ª) **O bloco do pouso do passo 10 só traz `soltar <slug> --pousou`** (`.claude/skills/seguir/passos/10-avulsos.md`):
+      um comentário na linha do `soltar` dizendo que, se o pouso ou o push falhar, a vez se devolve sem o `--pousou`, como no passo 8
+- [ ] (specs-em-paralelo, 11.0, test-engineer, 2ª) **O caso `quadro que não roda, ou andar que sumiu` junta dois cenários**
+      (`tools/processo/dois-orquestradores.int.test.ts`): separar em dois `it` mostraria cada um por si
+- [ ] (specs-em-paralelo, 11.0, test-engineer, 1ª; para a retro da X9) **O `mutacoes.ts --faltando` não lê `.sh`**: na 11.0, três cláusulas do
+      `vigia-pre-run.sh` ficaram sem teste com o comando dizendo que nada faltava (`ehArquivoDoFaltando`)
 - [ ] (specs-em-paralelo, 4.0, revisor-geral, 2ª) **A recusa do `--pode-gerar-tarefas` diz "espera a retro" também com a pasta do andar sumida**
       (`tools/processo/estado.ts`, `podeGerarTarefas`): ali não é a retro que falta, e um prefixo neutro, como "não pode sair agora:",
       serviria aos três motivos. Muda a saída do comando
