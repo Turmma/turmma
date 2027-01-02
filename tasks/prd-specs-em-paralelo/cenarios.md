@@ -300,4 +300,4 @@ existe no `tools/processo/`. O que só vale com duas specs mora no `passos/11-du
 | `docs/guia-do-desenvolvedor.md`, `README.md` | `db:gerar` com a reserva; as diferenças aceitas; o `juntar`. No `README.md`, "Como o fluxo funciona" passa a dizer as três linhas e as duas specs | `migrations.ts juntar` |
 | `tools/processo/harness/instalacao.test.ts` | o texto do `prepare`, com os drivers | — |
 
-A retro que roda com a outra spec construindo está no `passos/11-duas-specs.md`; o apontamento do passo 8 para ele não foi escrito pela 7.0.
+A retro que roda com a outra spec construindo está no `passos/11-duas-specs.md`; o passo 8 o aponta no item 1 (correção `2027-01-02-passo-8-aponta-o-11`).

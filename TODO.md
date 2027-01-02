@@ -905,9 +905,14 @@ para o staging".
 - [x] *(feito em 02/01/2027, na 11.0)* (specs-em-paralelo, 4.0, revisor-geral, 2ª; dono: a 11.0) **Tirar do `arquiteto.md` a frase "Para a parada, vale este papel, e não o comando que o
       `protocolo.md` ainda cita"** (`.claude/agents/arquiteto.md`): ela fica falsa quando a 11.0 trocar o `protocolo.md`, e a 11.0 põe o
       `arquiteto.md` fora do escopo dela
-- [ ] (specs-em-paralelo, 11.0, revisor-geral, 1ª; dono: Implementador, em correção na branch da spec, antes do pouso da X9) **O passo 8, "A retro", não aponta o
+- [x] *(feito em 02/01/2027, na correção `2027-01-02-passo-8-aponta-o-11`)* (specs-em-paralelo, 11.0, revisor-geral, 1ª; dono: Implementador, em correção na branch da spec, antes do pouso da X9) **O passo 8, "A retro", não aponta o
       passo 11 quando a outra spec constrói** (`.claude/skills/seguir/passos/8-validacao-e-pouso.md`): o texto está no passo 11, e a parte E do
       `cenarios.md` pede o apontamento, que a 7.0 não escreveu
+- [ ] (specs-em-paralelo, correção passo-8-aponta-o-11, revisor-geral, 1ª; dono: Implementador) **O item 1 de "A retro" só pula a abertura "com a
+      outra spec construindo"** (`passos/8-validacao-e-pouso.md`): com a seguinte já aberta, mas em PRD ou Tech Spec, a letra cai no "Senão" e manda
+      abrir mais um andar. "Com a outra spec já aberta" cobriria os dois casos, no passo 8, no passo 11 e no termo do teste
+- [ ] (specs-em-paralelo, correção passo-8-aponta-o-11, revisor-geral, 1ª; dono: Implementador, junto com a de cima) **Pulado o item 1, os itens 2 e 5
+      de "A retro" ainda supõem o andar recém-criado e as linhas paradas** (mesmo arquivo): dizer por onde se segue, sem tirar o item 4 do caminho
 - [ ] (specs-em-paralelo, 11.0, infra-guardian, 1ª) **O `git` de `mundoComRegistro` e de `doInicio` não tem prazo** (`tools/processo/vigia.ts`): só o
       `timeout` faria o `git` preso passar por "sem registro", e a `feita` iria para o arquivo do primeiro; muda o comportamento, e pede tratamento e teste próprios
 - [ ] (specs-em-paralelo, 11.0, revisor-geral, 2ª) **O bloco do pouso do passo 10 só traz `soltar <slug> --pousou`** (`.claude/skills/seguir/passos/10-avulsos.md`):

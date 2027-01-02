@@ -233,6 +233,9 @@ const TEXTO_DAS_DUAS_SPECS: { arquivo: string; termo: string }[] = [
   { arquivo: PASSO_11, termo: 'maestri routine create "Limpa o Orquestrador 2" --command "/clear"' },
   { arquivo: PASSO_11, termo: "vigia-pre-run.sh 'Vigia do processo 2'" },
   { arquivo: PASSO_11, termo: '`PEDIDO de comando de Orquestrador 2`' },
+  // O passo 8 aponta o 11 no item 1 da retro: sem isso, abre-se andar com a seguinte já aberta.
+  { arquivo: `${PASSOS}8-validacao-e-pouso.md`, termo: '1. Com a outra spec construindo, não se abre andar: pule este item (`passos/11-duas-specs.md`, "A retro e as tarefas pendentes"). Senão, abra a próxima spec' },
+  { arquivo: PASSO_11, termo: '### A retro e as tarefas pendentes' },
   // A parte E, arquivo a arquivo.
   { arquivo: SKILL, termo: 'A sua funcionalidade é a do seu registro (`maquina.ts dono`' },
   { arquivo: SKILL, termo: 'andar com outro dono não é seu, mesmo que só ele esteja aberto; sem dono, como hoje' },

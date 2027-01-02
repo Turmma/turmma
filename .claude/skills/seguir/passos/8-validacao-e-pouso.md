@@ -107,9 +107,10 @@ Verde: notifique o fim e siga para a retrospectiva e a próxima spec, juntas (ab
 **A retro, ao lado da próxima spec** (D86). A retro não trava a spec seguinte: só precisa estar pronta antes do
 `criar-tasks` dela. Na ordem:
 
-1. Abra a próxima spec, a primeira pendente do `ROADMAP.md` (`node tools/processo/estado.ts <nome>`; sem o nome, o
-   script devolve a concluída em `sem-retro`): o andar (passo 3) e o `PEDIDO` ao `Arquiteto` com a fase de partida,
-   mais a linha `Retro pendente: <funcionalidade que pousou>`.
+1. Com a outra spec construindo, não se abre andar: pule este item (`passos/11-duas-specs.md`, "A retro e as tarefas
+   pendentes"). Senão, abra a próxima spec, a primeira pendente do `ROADMAP.md` (`node tools/processo/estado.ts <nome>`;
+   sem o nome, o script devolve a concluída em `sem-retro`): o andar (passo 3) e o `PEDIDO` ao `Arquiteto` com a fase
+   de partida, mais a linha `Retro pendente: <funcionalidade que pousou>`.
 2. Com o andar criado e o térreo limpo, reinicie o `Arquiteto 2` no térreo (passo 3) e peça a retrospectiva. Quem
    conversa com o Joaquim sobre ela é ele, no terminal dele.
 3. Com o `RELATÓRIO` da retro e o commit dela na `develop`, traga a `develop` para a spec:
