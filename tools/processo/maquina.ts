@@ -158,7 +158,7 @@ export const caminhoDaTravaDaMaquina = (raiz: string) => join(pastaDaMaquina(rai
 const registroVazio = (): Registro => ({ specs: [], espera: [], pouso: null, validacao: null, decisoes: [], paradas: [] })
 
 /** `null` quando o arquivo existe e não se lê: recriá-lo vazio apagaria os donos, as vezes e os números reservados. */
-function lerRegistro(caminho: string): Registro | null {
+export function lerRegistro(caminho: string): Registro | null {
   if (!existsSync(caminho)) return registroVazio()
   let dado: Partial<Registro> | null
   try {

@@ -178,6 +178,13 @@ export function lerPorte(conteudoTask: string): Porte {
   return { porte: guardioes.length >= GUARDIOES_DE_TAREFA_GRANDE ? 'grande' : 'pequeno', inferido: true }
 }
 
+/** A rodada que vale para a funcionalidade: a primeira com veredito, do topo para baixo. */
+export function rodadaQueVale(conteudo: string): string | null {
+  // Rodada de escopo de tarefa (`**Escopo:** tarefa N.0`) não diz nada da funcionalidade: fica de fora.
+  const rodadas = conteudo.split(new RegExp(`^(?=${escaparTexto(TITULO_DA_RODADA_DA_VALIDACAO)})`, 'm')).filter((rodada) => !ESCOPO_DE_TAREFA.test(rodada))
+  return rodadas.find((rodada) => VEREDITO_DA_VALIDACAO.test(rodada)) ?? null
+}
+
 /**
  * A rodada mais recente fica no topo do `validacao.md`: vale o primeiro veredito do arquivo.
  *
@@ -186,9 +193,7 @@ export function lerPorte(conteudoTask: string): Porte {
  * essas linhas como aceite pularia a parada que é dele.
  */
 export function lerValidacao(conteudo: string): { veredito: VereditoDaValidacao; ressalvasAceitas: boolean } | null {
-  // Rodada de escopo de tarefa (`**Escopo:** tarefa N.0`) não diz nada da funcionalidade: fica de fora.
-  const rodadas = conteudo.split(new RegExp(`^(?=${escaparTexto(TITULO_DA_RODADA_DA_VALIDACAO)})`, 'm')).filter((rodada) => !ESCOPO_DE_TAREFA.test(rodada))
-  const achado = rodadas.map((rodada) => VEREDITO_DA_VALIDACAO.exec(rodada)).find((veredito) => veredito !== null)
+  const achado = VEREDITO_DA_VALIDACAO.exec(rodadaQueVale(conteudo) ?? '')
   if (!achado) return null
   const resto = achado[2] ?? ''
   const aceitas = /\baceit[ao]s?\*{0,2}\s+por\s+\S/i.test(resto) && !/\bnão\b[^.;]*\baceit/i.test(resto)

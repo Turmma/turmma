@@ -61,3 +61,11 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2027-01-01 15:15:28 | `infra-guardian` | 2ª | APROVADO | `5_task` | 1, abaixo |
 | 2027-01-01 15:15:33 | `test-engineer` | 2ª | APROVADO | `5_task` | Caso direto para a ordem (`tools/processo/migrations.ts:287-289`): o comentário diz que, fora da ordem da geração, o `juntar` recusa. Um caso com as duas… |
 | 2027-01-02 02:24:34 | `revisor-geral` | 2ª | APROVADO | `5_task` | O comentário promete mais do que o código garante. |
+| 2027-01-02 04:09:38 | `revisor-geral` | 1ª | REPROVADO | `7_task` | `tools/processo/pouso.ts:193`, usado em `:311`: o `conferir` libera o pouso de código que o Validador não viu. |
+| 2027-01-02 04:11:16 | `infra-guardian` | 1ª | APROVADO | `7_task` | `pouso.ts:335`, vez comparada só pelo nome. `spec/exemplo` e `correcao/exemplo` têm a mesma `dona`. |
+| 2027-01-02 04:14:56 | `test-engineer` | 1ª | REPROVADO | `7_task` | A "soma verde" não está provada quando o código da spec já estava verde antes do merge. |
+| 2027-01-02 04:41:57 | `infra-guardian` | 2ª | APROVADO | `7_task` | `tools/processo/pouso.ts:408`: o `pegar` que dá certo descarta o aviso. |
+| 2027-01-02 04:42:43 | `revisor-geral` | 2ª | REPROVADO | `7_task` | `tools/processo/pouso.ts:316-317`: o `conferir` ainda libera o pouso de código que o Validador não viu, quando a renomeação da `develop` entrou antes da… |
+| 2027-01-02 04:44:46 | `test-engineer` | 2ª | REPROVADO | `7_task` | A isenção "recebeu só documento, parte sem a esteira" não tem mais teste que a prove. |
+| 2027-01-02 05:35:35 | `infra-guardian` | 3ª | APROVADO | `7_task` | nenhuma nova |
+| 2027-01-02 05:36:00 | `revisor-geral` | 3ª | APROVADO | `7_task` | uma (abaixo) |

@@ -907,6 +907,22 @@ para o staging".
       `maquina.json`. Muda o comportamento, e pede teste e mutação
 - [ ] (specs-em-paralelo, 1.0, infra-guardian, 1ª) **Andar de spec com HEAD solto (`rebase` ou `bisect`) tem as linhas ocupadas contadas como livres**
       (`tools/processo/maquina.ts`, `quadroValido`): recusar, como na pasta que sumiu. O revisor não reproduziu; muda o comportamento, e pede teste e mutação
+- [ ] (specs-em-paralelo, 7.0, revisor-geral e infra-guardian, 1ª) **O `git fetch` do `pouso.ts` não tem prazo e, no `trazer` da spec, roda com a trava
+      do quadro na mão** (`tools/processo/pouso.ts`, `buscarDevelop`): dar prazo, com caso de remoto que pendura (dono: Implementador, em correção avulsa; 02/01/2027)
+- [ ] (specs-em-paralelo, 7.0, revisor-geral, 1ª) **Sem o GitHub, o carimbo do portão completo é comparado com a data do commit, e não com a hora em que
+      ele chegou à branch** (`portaoCompletoVale`; lido no código, não reproduzido): muda a regra de `techspec.md` §5.4 (dono: Implementador, em correção avulsa; 02/01/2027)
+- [ ] (specs-em-paralelo, 7.0, revisor-geral, 1ª) **O `pouso.ts conferir` não acusa código da própria spec commitado depois do "Commit validado"**: aviso
+      novo; hoje a regra está só em `validar/SKILL.md` (dono: Implementador, em correção avulsa; 02/01/2027)
+- [ ] (specs-em-paralelo, 7.0, infra-guardian, 1ª) **A vez é comparada só pelo nome: `spec/exemplo` e `correcao/exemplo` têm a mesma dona**: muda o
+      formato do registro ou o que o `alvoDe` aceita; o slug das correções é datado (dono: Implementador, em correção avulsa; 02/01/2027)
+- [ ] (specs-em-paralelo, 7.0, infra-guardian, 1ª) **O `HEAD` gravado na vez do pouso é lido depois do `conferir`**: recusa nova, com caso de concorrência
+      próprio (dono: Implementador, em correção avulsa; 02/01/2027)
+- [ ] (specs-em-paralelo, 7.0, infra-guardian, 2ª) **O `pouso.ts pegar` que dá certo descarta o aviso de falha do `fetch`**: levar o aviso ao texto de
+      sucesso; `techspec.md` §5.4 só o pede no `conferir` e no `validar` (dono: Implementador, em correção avulsa; 02/01/2027)
+- [ ] (specs-em-paralelo, 7.0, infra-guardian, 2ª) **O `pouso.ts soltar --pousou` ignora a falha do `fetch` e pode recusar com "faça o push antes"
+      quando o problema é a rede** (lido no código, não reproduzido) (dono: Implementador, em correção avulsa; 02/01/2027)
+- [ ] (specs-em-paralelo, 7.0, revisor-geral, 3ª) **`cenarios.md`, linha do RF10.13, não cita a renomeação**: acrescentar "pelo nome de então e pelo de
+      agora" e a mutação "contar só os nomes dos commits"; a regra já está em `techspec.md` §5.4 (dono: Arquiteto; 02/01/2027)
 - [x] **(F3, retro, M1) O portão da tarefa confere as mutações:** feito em 11/10/2026 (D79,
       `tools/processo/mutacoes.ts`). Medido no térreo: três mutações, uma delas de integração, somaram 15 s ao portão.
       Falta a prova numa tarefa inteira: quantas reprovações do `test-engineer` ele evita

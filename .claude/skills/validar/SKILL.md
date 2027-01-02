@@ -22,7 +22,7 @@ mesmo: quem acompanhou a execução tende a aceitar o que já leu no relatório.
 Qualquer portão vermelho reprova, mesmo que pareça intermitente.</critical>
 <critical>Não marque a funcionalidade como concluída sem veredito APROVADA, sem a esteira verde na
 ponta da branch, ou com commit de código da spec depois do último commit validado. Correção depois
-da validação pede validação nova; o merge da `develop` pede só a esteira.</critical>
+da validação pede validação nova; o merge da `develop` pede a esteira, e validação nova quando trouxe código em arquivo da spec.</critical>
 
 Argumentos: `$ARGUMENTS`
 
@@ -42,6 +42,17 @@ Antes de disparar:
 - **Escopo de tarefa** que não está `[x]`: pare e reporte.
 
 ## 2. Disparar o validador
+
+O Validador é um só para a máquina. Antes, no andar, tome a vez dele:
+
+```bash
+node tools/processo/pouso.ts validar
+```
+
+Recusa sem a `develop` no HEAD, com a vez de outra spec ou, se a spec recebeu código da `develop` por merge, sem a esteira verde sobre
+a soma: atenda o que a resposta diz (`node tools/processo/pouso.ts trazer`, o push, a esteira). Ao receber o veredito, devolva:
+`node tools/processo/pouso.ts validar --fim <funcionalidade>`. Quando um merge posterior traz código em arquivo da spec, o
+`pouso.ts conferir` manda validar de novo.
 
 Reinicie o `Validador` apontado para o andar da spec (`/seguir`, passo 3), mesmo que ele já esteja
 de pé: ele precisa chegar sem nada da rodada anterior. Envie, sem nenhum contexto de implementação:

@@ -128,6 +128,21 @@ chega.
 - **A avulsa usa os mesmos comandos**, no andar dela, e a mesma vez. Ali o `trazer` só avisa da esteira vermelha, que é ela quem
   conserta, e o `conferir` exige verde sobre a soma.
 
+Como o `pouso.ts` decide o que os itens acima não dizem:
+
+- `trazer`: junta a `develop` local e a do GitHub quando uma não contém a outra. Commit de código que só está na local não rodou
+  em esteira: a spec recusa, e a avulsa avisa. Na falha de um merge, ou acima do teto (conferido também depois do merge, que o
+  avanço simples não passa pelo `pre-merge-commit`), volta ao commit de antes com `git reset --hard`, e não com `merge --abort`,
+  que não desfaria o primeiro merge.
+- Sem o GitHub, o carimbo do portão completo só vale se o portão começou depois do último commit com código.
+- `conferir`: o commit que o Validador viu é o da linha "Commit validado" da mesma rodada do veredito; sem ela, ou com um commit
+  que não existe, recusa.
+- `validar` recusa a correção avulsa: a vez do Validador é de uma funcionalidade.
+- `conferir` e `validar` avisam quando não conseguem buscar a `develop` do GitHub, como o `trazer`.
+- O que o git lista (o código do último commit, o que o merge da `develop` trouxe, os arquivos da spec) é lido sem detecção de
+  renomeação. Arquivo da spec é o que os commits dela mudaram, pelo nome de então, e o que difere da `develop` no HEAD, pelo nome
+  de agora: contam os dois.
+
 ### 5.5 Escrita, lista e tempo (RF3, RF15, RF16)
 
 `--pode-gerar-tarefas` lê o `tasks.md` da outra **no andar dela**, e o `retro.md` na branch de quem pede. Pousada é a pasta
