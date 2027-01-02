@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createQueryClient } from '../../../api/query-client'
@@ -17,6 +17,11 @@ import AlunosDaTurma from './AlunosDaTurma'
  * tabela e o cliente de consultas são os de verdade. O fluxo de decidir um pedido (o diálogo) fica para o e2e.
  */
 setupScreen()
+// O primeiro caso paga sozinho o aquecimento do `jsdom` e da árvore de acessibilidade, e passa dos 5 s do padrão com a máquina
+// carregada. É prazo de travamento, e não de velocidade: nenhuma asserção depende dele. Com o prazo do caso maior, a espera
+// pela tela sobe junto, acima da que o `setupScreen` dá: continua abaixo da do caso, para a falha dizer o que faltou.
+vi.setConfig({ testTimeout: 60_000 })
+configure({ asyncUtilTimeout: 30_000 })
 
 const id = (n: number) => `0197a1c0-0000-7000-8000-${String(n).padStart(12, '0')}`
 const TURMA = id(100)
@@ -293,7 +298,7 @@ describe('Alunos: os estados da leitura', () => {
     montar()
 
     // O erro de rede tem uma nova tentativa automática, um segundo depois.
-    const botao = await screen.findByRole('button', { name: 'Tentar de novo' }, { timeout: 4000 })
+    const botao = await screen.findByRole('button', { name: 'Tentar de novo' })
     expect(screen.queryByRole('region', { name: 'Por aluno' })).toBeNull()
     expect(screen.queryByText('A lista ainda não chegou')).toBeNull()
     falhar = false
@@ -302,7 +307,7 @@ describe('Alunos: os estados da leitura', () => {
     expect(await screen.findByRole('region', { name: 'Por aluno' })).toBeTruthy()
     expect(nomesNaTela()).toEqual([ANA.nome, BRUNO.nome])
     expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull()
-  }, 10_000)
+  })
 
   it('erro dos acertos: os nomes continuam na tela, com "Acertos não lidos" e o próprio "Tentar de novo", que lê só os acertos', async () => {
     const rede = fakeNetwork()
@@ -311,7 +316,7 @@ describe('Alunos: os estados da leitura', () => {
     const usuario = userEvent.setup()
     montar()
 
-    const botao = await screen.findByRole('button', { name: 'Tentar de novo' }, { timeout: 4000 })
+    const botao = await screen.findByRole('button', { name: 'Tentar de novo' })
     expect(nomesNaTela()).toEqual([ANA.nome, BRUNO.nome, CAIO.nome])
     expect(screen.getAllByText('Acertos não lidos')).toHaveLength(3)
     expect(screen.queryByText('Sem correção aprovada')).toBeNull()
@@ -322,7 +327,7 @@ describe('Alunos: os estados da leitura', () => {
     await waitFor(() => expect(doAluno(BRUNO.nome).getByText('1 de 2')).toBeTruthy())
     expect(screen.queryByText('Acertos não lidos')).toBeNull()
     expect(chamadasA(rede, 'alunos')).toHaveLength(listaAntes)
-  }, 10_000)
+  })
 
   it('a releitura dos acertos que falha com o dado já na tela não tira os acertos nem põe o erro no lugar', async () => {
     const rede = fakeNetwork()
@@ -338,7 +343,7 @@ describe('Alunos: os estados da leitura', () => {
     expect(doAluno(BRUNO.nome).getByText('1 de 2')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull()
     expect(screen.queryByText('Acertos não lidos')).toBeNull()
-  }, 10_000)
+  })
 
   it('mais de uma página: "Ver mais" lê a seguinte com a `pagina` da anterior, e os nomes das duas voltam juntos em ordem de nome', async () => {
     const rede = fakeNetwork()
@@ -432,14 +437,14 @@ describe('Alunos: os estados da leitura', () => {
     await screen.findByRole('region', { name: 'Por aluno' })
 
     await usuario.click(screen.getByRole('button', { name: 'Ver mais' }))
-    const tentar = await screen.findByRole('button', { name: 'Tentar de novo' }, { timeout: 4000 })
+    const tentar = await screen.findByRole('button', { name: 'Tentar de novo' })
     expect(nomesNaTela()).toEqual([ANA.nome, BRUNO.nome])
     falhar = false
     await usuario.click(tentar)
 
     await waitFor(() => expect(nomesNaTela()).toEqual([ANA.nome, BRUNO.nome, CAIO.nome]))
     expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull()
-  }, 10_000)
+  })
 })
 
 describe('Alunos: a turma, o cache e os pedidos de nome', () => {
@@ -469,6 +474,7 @@ describe('Alunos: a turma, o cache e os pedidos de nome', () => {
 
     await waitFor(() => expect(aoPerder).toHaveBeenCalledTimes(1))
     // O 404 da turma não se repete sozinho (não vale a pena tentar de novo), e a tela não mostra a tabela nem o vazio.
+    expect(chamadasA(rede, 'alunos')).toHaveLength(1)
     expect(screen.queryByRole('region', { name: 'Por aluno' })).toBeNull()
     expect(screen.queryByText('A lista ainda não chegou')).toBeNull()
   })
@@ -551,7 +557,7 @@ describe('AlunosDaTurma: o acesso é um resumo, e "Convidar alunos" abre o diál
     instalar(rede, { acesso: () => (falha ? erro(503, 'INDISPONIVEL_TENTE_DE_NOVO') : ok(VIGENTE)) })
     montar()
 
-    await within(await screen.findByRole('region', { name: 'Acesso dos alunos' })).findByRole('alert', {}, { timeout: 5_000 })
+    await within(await screen.findByRole('region', { name: 'Acesso dos alunos' })).findByRole('alert')
     expect(botoesDaSecao()).toEqual(['Tentar de novo'])
     falha = false
     await usuario.click(within(secao()).getByRole('button', { name: 'Tentar de novo' }))
@@ -861,7 +867,7 @@ describe('Alunos: "Precisam de atenção" (atencao-na-turma, 9.0; RF1; D88)', ()
     montar()
 
     // O erro de rede tem uma nova tentativa automática, um segundo depois.
-    const alerta = await screen.findByRole('alert', {}, { timeout: 4000 })
+    const alerta = await screen.findByRole('alert')
     expect(alerta.textContent).toBe(FALHOU)
     expect(secao().contains(alerta)).toBe(true)
     expect(within(secao()).queryByText(NINGUEM)).toBeNull()
@@ -879,7 +885,7 @@ describe('Alunos: "Precisam de atenção" (atencao-na-turma, 9.0; RF1; D88)', ()
     expect(screen.queryByText(FALHOU)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull()
     expect(chamadasA(rede, 'alunos')).toHaveLength(antes)
-  }, 10_000)
+  })
 
   it('a aprovação do lote relê a atenção: a chave fica sob a do desempenho', async () => {
     const rede = fakeNetwork()

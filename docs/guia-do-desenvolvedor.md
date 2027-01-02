@@ -257,11 +257,37 @@ Exemplo: `packages/core/src/db/schema/disciplina.ts` e `turma.ts`.
    - índice que começa por `escola_id` (regra 80.8).
 3. **A migration:** rode `npm run db:gerar`, leia o SQL gerado em `packages/core/drizzle/` e faça o commit dele.
    Ela é aplicada pelo serviço `migrar` do compose e pela integração. A migration precisa ser compatível com a versão
-   anterior do código: expandir, migrar, contrair.
+   anterior do código: expandir, migrar, contrair. Com duas specs abertas, leia "Migration com duas specs", abaixo.
 4. **As classificações que o teste cobra:** o `apps/api/test/architecture.test.ts` reprova tabela sem `escola_id`
    fora das exceções de `docs/modelo-de-dados.md`, e tabela sem classificação de retenção e de arquivo do titular. A
    classificação fica em `packages/shared/src/privacidade/classificacao.ts`. Atualize também o
    `docs/modelo-de-dados.md`.
+
+#### Migration com duas specs
+
+O migrador do drizzle **pula, sem erro,** a migration de `when` menor que o da última aplicada. Com duas specs gerando
+migration, a que foi escrita antes e pousou depois ficaria fora do banco já migrado. Por isso:
+
+- **A reserva.** Cada spec escreve no `tasks.md` os números dela: `**Migrations reservadas:** 0083 a 0085`, ou
+  `nenhuma`. O `npm run db:gerar` dá à migration o próximo número da reserva. Numa branch que não é de spec, dá o maior
+  mais um, fora da faixa das outras specs abertas. Argumentos do `drizzle-kit generate` passam:
+  `npm run db:gerar -- --custom --name <nome>`.
+- **A conferência.** `node tools/processo/migrations.ts conferir` recusa o diário quebrado, faixas que se cruzam, a
+  faixa que a `develop` já passou e a spec sem reserva com tarefa que prevê migration. A guarda
+  `tools/guardas/diario-de-migrations.test.ts` roda na unidade e acusa também o último snapshot diferente do esquema.
+- **A junção.** Depois de trazer a `develop`, se a guarda acusar, rode `node tools/processo/migrations.ts juntar`: ele
+  põe as migrations da branch depois das que chegaram, refaz número, `when`, `id`, `prevId` e o último snapshot, acerta
+  a reserva no `tasks.md` e lista onde o nome antigo ainda aparece. Ele roda com `packages/core/drizzle/` sem alteração
+  pendente, e o que ele muda vai num commit revisado, como correção.
+- **O banco local que já tinha aplicado as próprias.** Depois da junção elas têm `when` novo, o migrador tenta aplicá-las
+  outra vez e um `CREATE TABLE` falha: recrie o banco. No de teste, rode com `EDUCA_BANCO_NOVO=1`; no de desenvolvimento,
+  `docker compose down --volumes`, que apaga os volumes, e suba de novo.
+- **O mesmo objeto refeito pelos dois lados** (restrição, índice, função ou gatilho) é recusado: junte as duas mudanças
+  no seu `.sql` e declare, numa linha só dele, `-- soma: <objeto> de <migration>`, citando a última que chegou e o
+  refez. Em restrição e gatilho, o objeto leva a tabela: `-- soma: auditoria.auditoria_escola_ou_rede de 0086_nome`.
+
+O merge do `_journal.json` usa o driver que o `npm run prepare` grava no `git config`. Num checkout instalado antes
+dele, rode `npm run prepare`.
 
 ### 5.3 Um job novo
 
@@ -449,7 +475,7 @@ npm run test                   # unidade e integração
 npm run test:e2e               # Playwright nos projetos chromebook e celular
 npm run test:infra             # contra o compose inteiro (~16 min)
 npm run guarda:dependencias    # npm audit e knip
-npm run db:gerar               # gera a migration a partir do schema
+npm run db:gerar               # gera a migration a partir do schema, com o número da reserva da spec
 npm run ops:<comando>          # operação de terminal (escola, convite, retenção...)
 ```
 

@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, type RenderResult } from '@testing-library/react'
+import { cleanup, configure, render, type RenderResult } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { afterEach, beforeAll, vi } from 'vitest'
 import { createQueryClient } from '../api/query-client'
@@ -30,6 +30,17 @@ export interface RecordedCall {
   /** O `Authorization` da chamada. Sem sessão aberta, `undefined`: a chamada sairia anônima. */
   readonly autorizacao: string | undefined
 }
+
+/**
+ * Quanto o `findBy` e o `waitFor` da `testing-library` esperam pelo estado da tela antes de desistir. O padrão é 1 s, e com a
+ * máquina carregada a tela passa disso sem ter defeito. Fica abaixo dos 5 s do caso: a espera que falha no começo do caso ainda
+ * diz o que faltou na tela. Com várias esperas, ou com a máquina carregada, o prazo do caso pode estourar antes, e a mensagem é
+ * só a dele. O `vi.waitFor` do Vitest não é alcançado e segue em 1 s.
+ *
+ * Esperar mais também deixa passar o que só o 1 s derrubava, como uma leitura repetida que não devia existir: o caso que prova
+ * "uma vez só" conta as chamadas.
+ */
+export const SCREEN_WAIT_TIMEOUT_MS = 4_000
 
 const TEST_TOKEN = 'token-de-teste'
 /** O `Authorization` da sessão que `setupScreen` abre, para o teste conferir que a peça chamou a API com ela. */
@@ -92,6 +103,7 @@ export function fakeNetwork(): FakeNetwork {
  * corpo do arquivo, antes dos `describe`.
  */
 export function setupScreen(): void {
+  configure({ asyncUtilTimeout: SCREEN_WAIT_TIMEOUT_MS })
   beforeAll(async () => {
     vi.stubGlobal(
       'fetch',

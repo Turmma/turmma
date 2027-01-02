@@ -26,6 +26,10 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2027-01-01 03:06:27 | `infra-guardian` | 4ª | APROVADO | `revisao-spec` | 3, abaixo |
 | 2027-01-01 03:06:55 | `test-engineer` | 4ª | REPROVADO | `revisao-spec` | `techspec.md:60` e `cenarios.md:93`: pela letra do item 2, uma tarefa nova de `a` passa na frente da correção da própria `a`. |
 | 2027-01-01 03:08:10 | `test-engineer` | 5ª | APROVADO | `revisao-spec` | `cenarios.md:17` e `techspec.md:60`: o `abrir <n> <checkout>` não recebe para que é a linha. A Tech Spec fala no "`abrir` para ela" sem dizer como o comando… |
+| 2027-01-01 13:03:42 | `infra-guardian` | 1ª | APROVADO | `10_task` | Projetos sem medição: `tools/testes/duracao-dos-casos.ts`, em `projetoMedido`, não mede `infra` nem `processo`, que têm o mesmo prazo de 60 s e também podem… |
+| 2027-01-01 13:04:39 | `test-engineer` | 1ª | REPROVADO | `10_task` | testei os dois com mutantes numa cópia em scratchpad, sem tocar a árvore. Nos dois, os 43 casos da régua continuaram verdes. O único vermelho foi da própria… |
+| 2027-01-01 13:04:47 | `revisor-geral` | 1ª | APROVADO | `10_task` | Brecha no `.tsx`: `tools/ci/duracao-do-e2e.ts`, `stripCommentsAndTrim`, lê o trecho sempre como `.ts`. |
+| 2027-01-02 02:38:37 | `revisor-geral` | 2ª | APROVADO | `10_task` | Skill ainda desatualizada: `.claude/skills/executar-task/SKILL.md:152` diz que o portão mede só os casos de e2e. |
 | 2027-01-01 13:23:59 | `privacy-guardian` | 1ª | APROVADO | `1_task` | Avisar quem digita que `pergunta` e `motivo` não levam dado de pessoa nem segredo. Hoje isso está só na techspec §7, que quem roda o comando não lê. Basta uma… |
 | 2027-01-01 13:24:36 | `revisor-geral` | 1ª | APROVADO | `1_task` | `tools/processo/maquina.ts:284`: `maestri floor status` sem `--floor` publica no andar do terminal que chama, segundo a ajuda do próprio `maestri`. O `cwd:… |
 | 2027-01-01 13:24:41 | `infra-guardian` | 1ª | APROVADO | `1_task` | HEAD solto: em `tools/processo/maquina.ts`, `quadroValido` descarta o quadro quando a branch do andar não bate com a dele. Num andar de spec com HEAD solto (um… |
@@ -53,3 +57,13 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2027-01-02 03:08:19 | `revisor-geral` | 2ª | APROVADO | `2_task` | `cenarios.md` atrás da Tech Spec: em `tasks/prd-specs-em-paralelo/cenarios.md:19`, a linha do `encontro` só prevê "Sem a trava M em 30 s". A `techspec.md` §5.1… |
 | 2027-01-02 03:08:54 | `infra-guardian` | 2ª | APROVADO | `2_task` | nenhuma nova. As duas da 1ª rodada foram aplicadas: |
 | 2027-01-02 03:09:10 | `test-engineer` | 2ª | APROVADO | `2_task` | O texto novo `Nenhuma linha está livre.` (`tools/processo/prioridade.ts:120`) não entrou na techspec §5.1, na parte D do `cenarios.md` nem na tabela… |
+| 2027-01-01 14:46:33 | `conformidade-reviewer` | 1ª | APROVADO | `5_task` | Mudança de coluna não conta como refazer. Em `tools/processo/migrations.ts`, `objetosRefeitos` não lê `ALTER COLUMN ... SET/DROP NOT NULL`. Se duas specs… |
+| 2027-01-01 14:46:58 | `tenancy-guardian` | 1ª | APROVADO | `5_task` | `tools/processo/migrations.ts:10-12`: o comentário de limites poderia dizer que `ALTER COLUMN ... SET/DROP NOT NULL`, `DROP COLUMN` e `DROP TABLE` não pedem… |
+| 2027-01-01 14:47:11 | `revisor-geral` | 1ª | APROVADO | `5_task` | `DROP` com lista só conta o primeiro nome. |
+| 2027-01-01 14:47:39 | `infra-guardian` | 1ª | APROVADO | `5_task` | Caminho quente tocado: migration (ferramenta de geração e junção; nada em packages/core/drizzle/ muda, nem o migrate.ts que roda no deploy) |
+| 2027-01-01 14:48:20 | `test-engineer` | 1ª | REPROVADO | `5_task` | Ordenação sem teste e sem bloco de mutação, em `tools/processo/migrations.ts:285` e `:367`. |
+| 2027-01-01 15:14:46 | `conformidade-reviewer` | 2ª | APROVADO | `5_task` | nenhuma nova. O `DROP INDEX` ou `DROP FUNCTION` com lista já está no `TODO.md`, com dono. |
+| 2027-01-01 15:15:12 | `tenancy-guardian` | 2ª | APROVADO | `5_task` | nenhuma nova. A lista em `DROP INDEX`/`DROP FUNCTION` e a renumeração fora da reserva já estão no `TODO.md`, com dono. |
+| 2027-01-01 15:15:28 | `infra-guardian` | 2ª | APROVADO | `5_task` | 1, abaixo |
+| 2027-01-01 15:15:33 | `test-engineer` | 2ª | APROVADO | `5_task` | Caso direto para a ordem (`tools/processo/migrations.ts:287-289`): o comentário diz que, fora da ordem da geração, o `juntar` recusa. Um caso com as duas… |
+| 2027-01-02 02:24:34 | `revisor-geral` | 2ª | APROVADO | `5_task` | O comentário promete mais do que o código garante. |

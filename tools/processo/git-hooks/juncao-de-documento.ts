@@ -7,6 +7,9 @@
 // inteiro: linha de tabela, título ou `D<n>` que não se repetia em nenhum dos lados e passou a se repetir vira conflito, com as
 // duas marcadas. É o que impede o mapa de dados de `docs/lgpd.md` de ganhar o mesmo dado duas vezes sem ninguém ver (regra 20).
 //
+// O mesmo arquivo é o driver `diario`, do `_journal.json` das migrations (RF9), com `diario` como quinto argumento: as entradas de
+// quem chega vão antes das daqui, cada uma uma vez.
+//
 // Sem trava de "fui eu que fui chamado": driver que não roda e sai 0 daria o lado daqui por resolvido, e o outro se perderia.
 //
 // Limites: a tabela é a linha que começa com `|`; renomear o título sob o qual ela está a torna outra para a conferência, e o
@@ -153,26 +156,53 @@ const escreverConflito = (conflito: Conflito, tamanho: number): string[] => [
   `${marca('>', tamanho)} de lá`,
 ]
 
-const [base = '', daqui = '', deLa = '', marcador = ''] = process.argv.slice(2)
-const tamanho = Number(marcador)
-try {
+/**
+ * O diário das migrations, juntado por entrada (a `tag`) contra a base: a que um lado apagou ou renomeou sai, a que um lado
+ * mudou vale como ele a deixou, e a mudada de dois jeitos é conflito.
+ */
+function juntarDiarios(base: string, daqui: string, deLa: string): string {
+  const [antes, nosso, deles] = [base, daqui, deLa].map((arquivo) => JSON.parse(readFileSync(arquivo, 'utf8')) as { entries: { tag: string }[] })
+  const porTag = (diario: typeof antes) => new Map(diario?.entries.map((entrada) => [entrada.tag, JSON.stringify(entrada)]))
+  const [naBase, noNosso, noDeles] = [porTag(antes), porTag(nosso), porTag(deles)]
+  const entries = [...new Set([...noDeles.keys(), ...noNosso.keys()])].flatMap((tag) => {
+    const [b, n, d] = [naBase.get(tag), noNosso.get(tag), noDeles.get(tag)]
+    if (n !== d && n !== b && d !== b) throw new Error(`a entrada ${tag} do diário mudou dos dois lados`)
+    const vale = n === b ? d : n
+    return vale === undefined ? [] : [JSON.parse(vale) as { tag: string }]
+  })
+  return JSON.stringify({ ...nosso, entries }, null, 2)
+}
+
+/** Grava a junção em `daqui`; devolve se sobrou conflito. */
+function juntarDocumentos(base: string, daqui: string, deLa: string, tamanho: number): boolean {
   const entradas = [daqui, deLa].map((arquivo) => readFileSync(arquivo, 'utf8').split('\n'))
   const trechos = resolverInsercoes(juntarPeloGit(base, daqui, deLa))
   const marcadas = repetidas(trechos, entradas)
   const resultado = trechos.flatMap((trecho, posicao) => (marcadas.has(posicao) ? marcar(trecho, tamanho) : [trecho]))
   writeFileSync(daqui, resultado.flatMap((trecho) => (typeof trecho === 'string' ? [trecho] : escreverConflito(trecho, tamanho))).join('\n'))
-  const emConflito = trechos.some((trecho) => typeof trecho !== 'string') || marcadas.size > 0
-  process.exitCode = emConflito ? 1 : 0
+  return trechos.some((trecho) => typeof trecho !== 'string') || marcadas.size > 0
+}
+
+const [base = '', daqui = '', deLa = '', marcador = '', tipo = ''] = process.argv.slice(2)
+const tamanho = Number(marcador)
+try {
+  if (tipo === 'diario') writeFileSync(daqui, juntarDiarios(base, daqui, deLa))
+  else process.exitCode = juntarDocumentos(base, daqui, deLa, tamanho) ? 1 : 0
 } catch (erro) {
   // O `%A` ainda é só o lado daqui: quem o desse por resolvido perderia o outro. Vão os dois, inteiros, entre marcas.
-  process.stderr.write(`A junção do documento falhou: ${String(erro)}\n`)
+  process.stderr.write(`A junção falhou: ${String(erro)}\n`)
+  // O `_journal.json` não termina em quebra de linha: sem ela, a marca grudaria no fim do conteúdo.
+  const inteiro = (arquivo: string): Buffer[] => {
+    const conteudo = readFileSync(arquivo)
+    return conteudo.at(-1) === 10 ? [conteudo] : [conteudo, Buffer.from('\n')]
+  }
   writeFileSync(
     daqui,
     Buffer.concat([
       Buffer.from(`${marca('<', tamanho)} daqui\n`),
-      readFileSync(daqui),
+      ...inteiro(daqui),
       Buffer.from(`${marca('=', tamanho)}\n`),
-      readFileSync(deLa),
+      ...inteiro(deLa),
       Buffer.from(`${marca('>', tamanho)} de lá\n`),
     ]),
   )

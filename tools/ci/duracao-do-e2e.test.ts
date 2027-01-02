@@ -20,6 +20,7 @@ import {
   prazosDosCasos,
   relatoriosDoPlaywright,
   semComentarios,
+  textoDoHead,
   type CasoMedido,
   type RelatorioDoPlaywright,
 } from './duracao-do-e2e.ts'
@@ -1191,5 +1192,13 @@ describe('as ligações que nenhuma função sozinha prova', () => {
     // O `stop` das mutações é um passo da sequência: ela e a leitura do documento vêm antes de qualquer mutação.
     expect(portao.indexOf('const mutacoesDeIntegracao')).toBeLessThan(portao.indexOf('const sequencia = sequenciaDoPortao'))
     expect(portao.indexOf('const sequencia = sequenciaDoPortao')).toBeLessThan(portao.indexOf('conferirMutacoesDoDocumento(raiz'))
+  })
+})
+
+describe('textoDoHead: o arquivo como o HEAD o guarda', () => {
+  it('dá o conteúdo commitado, e null para o arquivo que o HEAD não tem', () => {
+    const conteudo = textoDoHead(raizRepositorio, 'tools/ci/duracao-do-e2e.ts')
+    expect(conteudo).toContain('export const PRAZO_PADRAO_DO_CASO_DE_E2E_MS = 30_000')
+    expect(textoDoHead(raizRepositorio, 'tools/ci/nao-existe.ts')).toBeNull()
   })
 })
