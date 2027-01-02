@@ -279,9 +279,25 @@ migration, a que foi escrita antes e pousou depois ficaria fora do banco já mig
   põe as migrations da branch depois das que chegaram, refaz número, `when`, `id`, `prevId` e o último snapshot, acerta
   a reserva no `tasks.md` e lista onde o nome antigo ainda aparece. Ele roda com `packages/core/drizzle/` sem alteração
   pendente, e o que ele muda vai num commit revisado, como correção.
-- **O banco local que já tinha aplicado as próprias.** Depois da junção elas têm `when` novo, o migrador tenta aplicá-las
-  outra vez e um `CREATE TABLE` falha: recrie o banco. No de teste, rode com `EDUCA_BANCO_NOVO=1`; no de desenvolvimento,
-  `docker compose down --volumes`, que apaga os volumes, e suba de novo.
+- **O banco local que já tinha aplicado as próprias.** Depois da junção elas têm `when` novo, o migrador tentaria
+  aplicá-las outra vez e um `CREATE TABLE` falharia: o banco precisa ser recriado. O de teste se recria sozinho (abaixo);
+  no de desenvolvimento, `docker compose down --volumes`, que apaga os volumes, e suba de novo.
+- **O banco do ambiente de teste.** Antes de migrar, o preparo da integração e o do e2e (`tools/ci/banco-do-ambiente.ts`)
+  comparam as migrations aplicadas com o diário do checkout. Se não forem o começo dele, o projeto do compose cai com os
+  volumes, sobe de novo, e a saída diz qual migration sobrava. No ambiente 0, o preparo recusa enquanto o Validador for de
+  outra spec. Recusa também quando não consegue ler de quem é a vez: sem `flock` na máquina (instale o `util-linux`) ou
+  com a pasta de um andar apagada sem `git worktree prune`. A trava do ambiente e a fila de carga, sem `flock`, só avisam.
+  A integração e o e2e seguram a trava do ambiente do preparo ao fim: no mesmo ambiente, uma corrida espera a outra.
+- **O banco das migrations é o banco do código.** `packages/core/src/db/esquema-e-banco.int.test.ts` cria um banco pelas
+  migrations e outro pelo esquema e compara colunas, restrições, índices, gatilhos e funções: restrição, índice, gatilho
+  ou função que uma junção perdeu fica vermelha aqui, com o nome do objeto.
+- **As diferenças aceitas** são o SQL escrito à mão que o drizzle não declara (gatilho, função, `NOT VALID`,
+  `ON DELETE SET NULL (coluna)`, `INCLUDE`, `NULLS NOT DISTINCT`) e moram em
+  `packages/core/src/db/esquema-e-banco.diferencas.json`: uma linha por objeto, com o texto do banco das migrations
+  (`migracoes`), o do banco do esquema (`esquema`, `null` quando só as migrations o têm) e o motivo. Quem acrescenta ou
+  refaz um objeto desses numa migration acrescenta ou atualiza a linha no mesmo commit; linha cuja diferença deixou de
+  existir reprova. O texto é o que o Postgres devolve (`pg_get_constraintdef`, `pg_get_indexdef`, `pg_get_triggerdef`,
+  o corpo da função), e o caso que reprova diz qual objeto olhar.
 - **O mesmo objeto refeito pelos dois lados** (restrição, índice, função ou gatilho) é recusado: junte as duas mudanças
   no seu `.sql` e declare, numa linha só dele, `-- soma: <objeto> de <migration>`, citando a última que chegou e o
   refez. Em restrição e gatilho, o objeto leva a tabela: `-- soma: auditoria.auditoria_escola_ou_rede de 0086_nome`.

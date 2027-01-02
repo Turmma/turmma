@@ -18,17 +18,17 @@
   Cada spec gera migration na faixa dela. A que o banco já migrado pularia calada fica vermelha, e o `juntar` a põe depois das que chegaram.
 - [x] **6.0 — Os documentos das duas specs se juntam, e a base fixa não estoura no commit** (grande)
   Acréscimos das duas specs nos cinco documentos entram os dois, e a mesma linha alterada é conflito à vista. O commit que passa do teto da base é recusado, com ou sem papel.
-- [ ] **7.0 — Pousa uma de cada vez, com a soma verde** (grande)
+- [x] **7.0 — Pousa uma de cada vez, com a soma verde** (grande)
   Uma spec ou avulsa só valida e pousa com a `develop` nova dentro dela e a esteira verde sobre a soma, e com a vez na mão.
-- [ ] **8.0 — O banco das migrations é o banco do código** (grande)
+- [x] **8.0 — O banco das migrations é o banco do código** (grande)
   Restrição, índice, gatilho ou função que uma junção de migrations perdeu fica vermelha na integração, e o ambiente que trocou de spec recria o banco.
 - [x] **9.0 — A esteira calcula as fatias do e2e e o prazo do exame de segredo** (pequeno)
   Acrescentar caso de e2e, ou commit, não pede mais mudar número à mão no `ci.yml`.
 - [x] **10.0 — O caso lento de unidade e de integração reprova no portão** (grande)
   O caso de unidade ou de integração que a tarefa alterou e que gasta mais de metade do prazo fica vermelho no portão, com o nome e o tempo, antes de cair na esteira.
-- [ ] **11.0 — Dois Orquestradores conduzem sem se atropelar** (grande)
+- [x] **11.0 — Dois Orquestradores conduzem sem se atropelar** (grande)
   Cada Orquestrador sabe qual spec é a dele, com a sua vigia e a sua limpeza, e os passos do `/seguir` dizem como conduzir duas specs.
-- [ ] **12.0 — O ensaio: duas specs de mentira, da abertura ao pouso** (grande)
+- [x] **12.0 — O ensaio: duas specs de mentira, da abertura ao pouso** (grande)
   Um teste leva duas specs e uma correção avulsa da abertura aos dois pousos, num repositório temporário, na ordem em que as coisas acontecem.
 
 ## Dependências e paralelismo

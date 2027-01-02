@@ -67,6 +67,14 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2027-01-01 15:15:28 | `infra-guardian` | 2ª | APROVADO | `5_task` | 1, abaixo |
 | 2027-01-01 15:15:33 | `test-engineer` | 2ª | APROVADO | `5_task` | Caso direto para a ordem (`tools/processo/migrations.ts:287-289`): o comentário diz que, fora da ordem da geração, o `juntar` recusa. Um caso com as duas… |
 | 2027-01-02 02:24:34 | `revisor-geral` | 2ª | APROVADO | `5_task` | O comentário promete mais do que o código garante. |
+| 2027-01-02 04:09:38 | `revisor-geral` | 1ª | REPROVADO | `7_task` | `tools/processo/pouso.ts:193`, usado em `:311`: o `conferir` libera o pouso de código que o Validador não viu. |
+| 2027-01-02 04:11:16 | `infra-guardian` | 1ª | APROVADO | `7_task` | `pouso.ts:335`, vez comparada só pelo nome. `spec/exemplo` e `correcao/exemplo` têm a mesma `dona`. |
+| 2027-01-02 04:14:56 | `test-engineer` | 1ª | REPROVADO | `7_task` | A "soma verde" não está provada quando o código da spec já estava verde antes do merge. |
+| 2027-01-02 04:41:57 | `infra-guardian` | 2ª | APROVADO | `7_task` | `tools/processo/pouso.ts:408`: o `pegar` que dá certo descarta o aviso. |
+| 2027-01-02 04:42:43 | `revisor-geral` | 2ª | REPROVADO | `7_task` | `tools/processo/pouso.ts:316-317`: o `conferir` ainda libera o pouso de código que o Validador não viu, quando a renomeação da `develop` entrou antes da… |
+| 2027-01-02 04:44:46 | `test-engineer` | 2ª | REPROVADO | `7_task` | A isenção "recebeu só documento, parte sem a esteira" não tem mais teste que a prove. |
+| 2027-01-02 05:35:35 | `infra-guardian` | 3ª | APROVADO | `7_task` | nenhuma nova |
+| 2027-01-02 05:36:00 | `revisor-geral` | 3ª | APROVADO | `7_task` | uma (abaixo) |
 | 2027-01-02 04:30:09 | `tenancy-guardian` | 1ª | APROVADO | `3_task` | `tools/processo/espera.ts`, `soltarAvulsa`: remove a `avulsa.json`, mas deixa `.processo/ambiente` com o número da linha solta. Se alguém rodar teste nesse… |
 | 2027-01-02 04:30:16 | `privacy-guardian` | 1ª | APROVADO | `3_task` | `.claude/skills/retro/SKILL.md`, seção "Você corre ao lado da spec seguinte": a retro passa a registrar a pergunta com `maquina.ts parada`, que a publica no… |
 | 2027-01-02 04:31:29 | `revisor-geral` | 1ª | APROVADO | `3_task` | Entrada velha na espera depois de uma morte no meio da partida. Os pontos são `tools/processo/linhas.ts` (`gravarPartida`) e `tools/processo/espera.ts`… |
@@ -86,3 +94,26 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2027-01-02 07:37:44 | `revisor-geral` | 2ª | APROVADO | `9_task` | Prova da 9.1: continua obrigatória antes do encontro, com o número da execução no `9_task.md` e na `techspec.md` §12. Nada local prova que o GitHub expande a… |
 | 2027-01-02 07:38:01 | `infra-guardian` | 2ª | APROVADO | `9_task` | Subtarefa 9.1, ainda aberta: depois do push do commit, provar na esteira a matriz por `fromJSON` e registrar o número da execução antes do encontro. Conferir o… |
 | 2027-01-02 07:38:10 | `test-engineer` | 2ª | APROVADO | `9_task` | `docs/runbook.md:2721-2722`: a frase nova da seção do e2e, sobre os jobs pulados com o `medir` vermelho, não tem asserção. O caso "a seção do e2e cita o… |
+| 2027-01-02 05:24:45 | `privacy-guardian` | 1ª | APROVADO | `8_task` | `packages/core/src/db/esquema-e-banco.int.test.ts`, consulta `gatilho`: incluir `g.tgenabled` no texto comparado. `pg_get_triggerdef` não mostra gatilho… |
+| 2027-01-02 05:24:45 | `conformidade-reviewer` | 1ª | APROVADO | `8_task` | 2, abaixo |
+| 2027-01-02 05:25:27 | `tenancy-guardian` | 1ª | APROVADO | `8_task` | `packages/core/src/db/esquema-e-banco.int.test.ts`, consulta `gatilho`: incluir `g.tgenabled` no texto. `pg_get_triggerdef` não mostra gatilho desligado, então… |
+| 2027-01-02 05:25:28 | `revisor-geral` | 1ª | APROVADO | `8_task` | O e2e pode derrubar volumes sem a trava do ambiente. |
+| 2027-01-02 05:25:43 | `infra-guardian` | 1ª | REPROVADO | `8_task` | `tools/ci/prazo-do-e2e.ts:139-154` (com `tools/ci/e2e.ts:9` e `tools/ci/banco-do-ambiente.ts:116-121`): o e2e derruba o banco do ambiente sem ter a trava do… |
+| 2027-01-02 05:26:16 | `test-engineer` | 1ª | APROVADO | `8_task` | O e2e não toma a trava do ambiente. Só `tools/testes/integracao.setup.ts:41` e `tools/processo/portao-local.ts:286` a tomam. A etapa nova em… |
+| 2027-01-02 05:53:04 | `tenancy-guardian` | 2ª | APROVADO | `8_task` | nenhuma nova. As duas da 1ª rodada (`pg_get_functiondef`; views e políticas de RLS) estão no TODO.md, com dono. |
+| 2027-01-02 05:53:08 | `privacy-guardian` | 2ª | APROVADO | `8_task` | nenhuma nova |
+| 2027-01-02 05:53:15 | `conformidade-reviewer` | 2ª | APROVADO | `8_task` | nenhuma nova |
+| 2027-01-02 05:53:50 | `infra-guardian` | 2ª | APROVADO | `8_task` | nenhuma nova; as da 1ª rodada que ficaram sem aplicar estão no `TODO.md`, com dono. |
+| 2027-01-02 05:53:57 | `revisor-geral` | 2ª | APROVADO | `8_task` | 3, abaixo |
+| 2027-01-02 05:54:29 | `test-engineer` | 2ª | APROVADO | `8_task` | `tools/ci/banco-do-ambiente.int.test.ts`, `portaLivre`: a porta inicial sai de `process.pid % 1_000`. Duas corridas com o mesmo resto ainda podem escolher a… |
+| 2027-01-02 07:06:56 | `infra-guardian` | 1ª | APROVADO | `11_task` | tools/processo/vigia-pre-run.sh, em `decide()`: se o `linhas.ts` falhar, ou o `cd "$andar"` falhar, o erro se perde no pipe com o `grep` e a vigia se cala. O… |
+| 2027-01-02 07:07:10 | `revisor-geral` | 1ª | APROVADO | `11_task` | Os caminhos são relativos a ``. |
+| 2027-01-02 07:07:57 | `test-engineer` | 1ª | REPROVADO | `11_task` | O `--faltando: 0 linhas` do documento não cobre o `vigia-pre-run.sh`: `ehArquivoDoFaltando` (`tools/processo/mutacoes.ts:841`) só lê extensões js/ts. Conferi o… |
+| 2027-01-02 07:30:24 | `infra-guardian` | 2ª | APROVADO | `11_task` | nenhuma nova |
+| 2027-01-02 07:30:47 | `revisor-geral` | 2ª | APROVADO | `11_task` | da 1ª rodada: |
+| 2027-01-02 07:31:07 | `test-engineer` | 2ª | APROVADO | `11_task` | Em `tools/processo/dois-orquestradores.int.test.ts:314`, o caso `quadro que não roda, ou andar que sumiu` junta dois cenários. Na mutação, o primeiro `expect`… |
+| 2027-01-02 06:58:11 | `infra-guardian` | 1ª | APROVADO | `12_task` | tasks/prd-specs-em-paralelo/12_task.md:71 diz "Cada etapa levou até 1,5 s nesta máquina". Com duas execuções simultâneas, a etapa 3 levou 1,7 s. Diga que a… |
+| 2027-01-02 06:58:30 | `test-engineer` | 1ª | APROVADO | `12_task` | Marca do RF8 no quadro: o RF19 diz que o ensaio cobre do RF5 ao RF11, mas nenhuma etapa afirma a parte do RF8 que mostra quais tarefas da seguinte mexem em… |
+| 2027-01-02 06:58:37 | `revisor-geral` | 1ª | APROVADO | `12_task` | Etapa 8, a virada da atual: o `cenarios.md` diz "`b` é a atual", e nenhuma asserção prova isso. Em `tools/processo/ensaio-de-duas-specs.int.test.ts:218`, o… |
+| 2027-01-02 07:22:09 | `test-engineer` | 2ª | APROVADO | `12_task` | `tasks/prd-specs-em-paralelo/12_task.md:71`: o documento diz que cada etapa levou de 1,3 a 2,3 s. Na minha corrida foram de 0,97 a 1,58 s, com três etapas… |
+| 2027-01-02 07:22:12 | `revisor-geral` | 2ª | APROVADO | `12_task` | Seção "Recomendações sem aplicar": em `tasks/prd-specs-em-paralelo/12_task.md`, ela diz "nenhuma", mas as duas abaixo ficaram sem aplicar. Aplique-as ou… |

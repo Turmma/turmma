@@ -12,6 +12,9 @@
 entrada=""
 [ -t 0 ] || entrada="$(cat)"
 
+# As ferramentas são as do checkout deste hook, e o que elas leem é o do CLAUDE_PROJECT_DIR. Antes do `cd`: `$0` pode ser relativo.
+vigia="$(cd "$(dirname "$0")/../.." && pwd)/tools/processo/vigia.ts"
+
 cd "${CLAUDE_PROJECT_DIR:-$(dirname "$0")/../..}" || exit 0
 [ -f ROADMAP.md ] || exit 0
 
@@ -35,27 +38,23 @@ esac
 [ "$origem" = inicio ] && exit 0
 
 # A limpeza do Orquestrador aconteceu (RF27): `clear`, sem papel, no térreo (o checkout principal, e não um andar ou uma
-# linha). O comando que a pede grava `pedida` em .processo/limpeza.json; aqui entra `feita`, e a vigia acusa a `pedida` sem `feita`.
+# linha). O comando que a pede grava `pedida` em .processo/limpeza.json (o `limpeza-2.json` no `Orquestrador 2`, X9, RF17);
+# aqui entra `feita` no arquivo do mesmo terminal, e a vigia acusa a `pedida` sem `feita`.
 # A dupla de `git rev-parse` só é igual no checkout principal, e vazia fora de um repositório: o `-n` não deixa gravar ali.
 # O `.processo` é o do CLAUDE_PROJECT_DIR, para onde o `cd` do começo já levou o hook: nunca o da pasta de quem o chamou.
 pasta_git="$(git rev-parse --git-dir 2>/dev/null)"
 if [ "$origem" = limpo ] && [ -z "${CLAUDE_CODE_AGENT:-}" ] && [ -n "$pasta_git" ] && [ "$pasta_git" = "$(git rev-parse --git-common-dir 2>/dev/null)" ]; then
-  mkdir -p .processo && node -e '
-const fs = require("fs")
-const arquivo = ".processo/limpeza.json"
-let limpeza = {}
-try { limpeza = JSON.parse(fs.readFileSync(arquivo, "utf8")) } catch {}
-if (typeof limpeza !== "object" || limpeza === null || Array.isArray(limpeza)) limpeza = {}
-limpeza.feita = new Date().toISOString()
-fs.writeFileSync(arquivo, JSON.stringify(limpeza, null, 2) + "\n")
-' 2>/dev/null
+  node "$vigia" --feita < /dev/null >/dev/null 2>&1
 fi
 
 # Sessão sem papel é a do Orquestrador (ou uma do Joaquim, que ignora o aviso). As mensagens do time chegam a
 # ele coladas, e texto colado não executa o /seguir: sem este aviso, a sessão limpa ou compactada seguiria de memória.
 if [ -z "${CLAUDE_CODE_AGENT:-}" ]; then
   echo
-  echo "O contexto desta sessão foi $origem. Se você é o Orquestrador: antes de agir sobre qualquer mensagem do time, leia inteiros .claude/skills/seguir/SKILL.md e .claude/skills/seguir/protocolo.md, e depois as seções \"Agora\" e \"Esperando o Joaquim\" do estado.md do andar ativo (maestri floor list dá o caminho; o comando está no passo 2 do /seguir): é o seu diário, e é tudo o que você sabe da funcionalidade. Para a vigia, com alguém trabalhando, a skill dela e o \"Agora\" bastam. Não aja de memória."
+  echo "O contexto desta sessão foi $origem. Se você é o Orquestrador: antes de agir sobre qualquer mensagem do time, leia inteiros .claude/skills/seguir/SKILL.md e .claude/skills/seguir/protocolo.md, e depois as seções \"Agora\" e \"Esperando o Joaquim\" do estado.md do andar da sua spec (maestri floor list dá o caminho; o comando está no passo 2 do /seguir): é o seu diário, e é tudo o que você sabe da funcionalidade. Para a vigia, com alguém trabalhando, a skill dela e o \"Agora\" bastam. Não aja de memória."
+  # Com dois Orquestradores, cada um ouve o que é dele (X9, RF17). Sem dono registrado, nada a acrescentar.
+  dono="$(node "$vigia" --inicio 2>/dev/null < /dev/null)"
+  [ -z "$dono" ] || printf '\n%s\n' "$dono"
   exit 0
 fi
 [ "$origem" = compactado ] || exit 0

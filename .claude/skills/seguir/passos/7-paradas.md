@@ -33,8 +33,13 @@ relógio da VM, rede: nada disso está na lista acima, e o time não espera o Jo
    consertou, e o conserto do teste levou minutos. Caso de e2e lento demais é o mesmo: encurte ou divida, sem
    rodar de novo esperando a sorte.
 3. **Só o que pede a mão do Joaquim** (senha, `sudo`, reiniciar o Windows) vira pergunta, uma vez, pelo `blocked`
-   do andar. Ela segura só o que depende dela, e a outra linha segue. Se nada segue, desligue a vigia, como em
+   de `parada` (abaixo). Ela segura só o que depende dela, e a outra linha segue. Se nada segue, desligue a vigia, como em
    toda parada.
+
+Enquanto o `Arquiteto` conversa com o Joaquim, você não tem nada a fazer: registre no `estado.md`
+"aguardando o Joaquim no terminal do Arquiteto" e encerre o turno. Quem avisa o Joaquim nessas paradas é o próprio
+Arquiteto. Durante a construção, com tarefa pendente que a conversa não alcança, vale "A parada segura só o que depende
+dela": a tarefa segue.
 
 Nunca peça reinício da máquina ou do WSL sem ter esgotado 1 e 2, e nunca escreva a mesma pergunta duas vezes.
 
@@ -59,13 +64,18 @@ validação.
   qualquer maior ou crítico no meio faz a parada do item 3.
 
 Ao parar, a pergunta fica em três lugares: no `estado.md` do andar, na seção "Esperando o Joaquim"
-(é o que uma sessão nova lê para saber que há uma parada aberta); no status do andar; e **na sua
+(é o que uma sessão nova lê para saber que há uma parada aberta); no status do térreo, pela `parada`; e **na sua
 resposta, aqui no terminal**, que é onde ele responde.
 
 ```bash
-maestri floor status "<a pergunta, em uma linha>" --state blocked --floor "<andar>"
-maestri routine disable "Vigia do processo"
+node tools/processo/maquina.ts parada "<seu nome>" "<a pergunta, em uma linha>"   # de um terminal do térreo: é lá que o status sai
+maestri routine disable "Vigia do processo"          # só a sua: o `Orquestrador 2` desliga a `Vigia do processo 2`
 ```
+
+O `parada` compõe o status com as paradas de todos, e a sua não apaga a do outro. A pergunta não leva dado de pessoa
+nem segredo. **A parada do Joaquim segura só a spec dela**: a tarefa que depende da resposta se segura, no andar, com
+`node tools/processo/linhas.ts segurar <N|tudo> "<motivo>"` (deixa de contar como pronta, e a linha pode ir para a
+outra spec); com a resposta, `node tools/processo/linhas.ts soltar <N|tudo>`.
 
 A entrada, no `estado.md` e na sua resposta:
 
@@ -85,7 +95,7 @@ derrubou no 2º BLOQUEIO.
 
 O estado `blocked` já notifica o Joaquim; não mande `maestri notify` junto. Notificação avulsa só
 no fim da funcionalidade, e em parada sem andar. Depois de parar, encerre o turno. Com a resposta
-dele, marque a entrada como respondida, com a decisão, religue a vigia e siga. Depois de ele
+dele, marque a entrada como respondida, com a decisão, rode `node tools/processo/maquina.ts parada --limpa "<seu nome>"`, religue a vigia e siga. Depois de ele
 destravar o limite das três reprovações, a contagem daquela tarefa recomeça: acrescente em
 `.processo/ordens/rodadas.md`, no andar, a linha `<documento> | destravado | <revisor> | depois da
 <n>ª rodada dele`, que é o que a Mesa lê para contar.
@@ -108,5 +118,5 @@ merge nem os dois limites, que são da própria tarefa.
 - **Não reinicie o `Arquiteto` com a pergunta aberta no terminal dele:** é a sessão dele que guarda a
   pergunta e recebe a resposta. Escalada ou divergência da tarefa em curso que precise dele espera a
   resposta do Joaquim; diga isso na entrada da parada
-- **O status do andar** fica `blocked` enquanto a pergunta estiver aberta, mesmo com tarefa correndo:
+- **O status do térreo** fica `blocked` enquanto a pergunta estiver aberta, mesmo com tarefa correndo:
   é ele que avisa o Joaquim

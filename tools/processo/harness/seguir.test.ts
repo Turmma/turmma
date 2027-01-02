@@ -16,7 +16,7 @@
 // Cada checagem é uma função sobre o texto (`Arquivos`: caminho a partir de `.claude/` → conteúdo) e roda sobre o repositório e sobre
 // uma amostra quebrada. Limites declarados: o teste prova que o texto está nos arquivos, não que o Orquestrador o segue; e a parte
 // "sem o que repete o protocolo" do `6-tarefa.md` (17.2) não tem checagem própria: só o orçamento de bytes a segura, por baixo.
-import { readdirSync, readFileSync } from 'node:fs'
+import { accessSync, constants, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { REVISORES_COM_VETO, REVISORES_SEM_VETO } from '../revisoes.ts'
@@ -35,8 +35,8 @@ const PASSOS = `${SEGUIR}passos/`
 const OS_TRES = [SKILL, PROTOCOLO, TAREFA]
 const TETO_DOS_TRES = 24_000
 const LIMITE_DE_LINHAS = 500
-/** O que a conferência acha hoje: oito passos, e o índice com uma linha por passo. */
-const MINIMO_DE_PASSOS = 8
+/** O que a conferência acha hoje: nove arquivos de passo, e o índice com uma linha por um. */
+const MINIMO_DE_PASSOS = 9
 
 /** O que o passo 6 não pode mandar ler: cada um é uma ida a outro arquivo no meio da tarefa. */
 const PROIBIDOS_NO_PASSO_6 = [
@@ -89,6 +89,7 @@ const MARCAS_DOS_PASSOS: { arquivo: string; marca: string }[] = [
   { arquivo: 'passos/8-validacao-e-pouso.md', marca: 'maestri floor land' },
   { arquivo: 'passos/9-vigia-e-contexto.md', marca: 'nohup setsid' },
   { arquivo: 'passos/10-avulsos.md', marca: 'Guardiões obrigatórios' },
+  { arquivo: 'passos/11-duas-specs.md', marca: 'Propor a seguinte' },
   { arquivo: 'passos/estado-md.md', marca: '## Esperando o Joaquim' },
 ]
 
@@ -211,6 +212,82 @@ const REQUISITOS_DO_TEXTO = [
   },
 ]
 
+/** O texto das duas specs (X9, tarefa 11.0; RF1, RF17 e a parte E do `cenarios.md`), com o lugar de cada um. */
+const PASSO_11 = `${PASSOS}11-duas-specs.md`
+const LINHA_DO_SEGUNDO = 'O `Orquestrador 2` usa, no comando, `limpeza-2.json` e a rotina `Limpa o Orquestrador 2`.'
+const TEXTO_DAS_DUAS_SPECS: { arquivo: string; termo: string }[] = [
+  // RF1.1: cada frase da proposta da seguinte.
+  { arquivo: PASSO_11, termo: 'Quando a atual entra em construção, proponha a seguinte ao Joaquim' },
+  { arquivo: PASSO_11, termo: 'com o motivo em uma linha' },
+  { arquivo: PASSO_11, termo: 'pendente no `ROADMAP.md`' },
+  { arquivo: PASSO_11, termo: 'com as dependências concluídas' },
+  { arquivo: PASSO_11, termo: 'a que menos toca as áreas da atual' },
+  { arquivo: PASSO_11, termo: 'A que depende da própria atual não é candidata' },
+  { arquivo: PASSO_11, termo: 'Sem candidata, diga isso' },
+  { arquivo: PASSO_11, termo: 'O andar da seguinte só abre com a confirmação do Joaquim' },
+  // O resto do passo 11.
+  { arquivo: PASSO_11, termo: 'a que começou a construir antes' },
+  { arquivo: PASSO_11, termo: 'node tools/processo/estado.ts --pode-gerar-tarefas <funcionalidade>' },
+  { arquivo: PASSO_11, termo: 'aplique às tarefas ainda pendentes' },
+  { arquivo: PASSO_11, termo: 'espera a vez do pouso se soltar' },
+  { arquivo: PASSO_11, termo: 'maestri routine create "Limpa o Orquestrador 2" --command "/clear"' },
+  { arquivo: PASSO_11, termo: "vigia-pre-run.sh 'Vigia do processo 2'" },
+  { arquivo: PASSO_11, termo: '`PEDIDO de comando de Orquestrador 2`' },
+  // A parte E, arquivo a arquivo.
+  { arquivo: SKILL, termo: 'A sua funcionalidade é a do seu registro (`maquina.ts dono`' },
+  { arquivo: SKILL, termo: 'andar com outro dono não é seu, mesmo que só ele esteja aberto; sem dono, como hoje' },
+  { arquivo: SKILL, termo: 'Spec sua que pousou: a retro, a esteira da `develop` e propor a próxima' },
+  { arquivo: SKILL, termo: 'ela não para a spec' },
+  { arquivo: SKILL, termo: '`passos/11-duas-specs.md`' },
+  { arquivo: `${PASSOS}3-time-e-andar.md`, termo: 'node tools/processo/maquina.ts dono <funcionalidade> <seu nome> --arquiteto' },
+  { arquivo: `${PASSOS}3-time-e-andar.md`, termo: 'maestri connect "<Terminal>" "Orquestrador 2"' },
+  { arquivo: `${PASSOS}3-time-e-andar.md`, termo: 'maestri connect "Implementador <n>" "Mesa <n>"' },
+  { arquivo: TAREFA, termo: LINHA_DO_SEGUNDO },
+  { arquivo: `${PASSOS}7-paradas.md`, termo: 'node tools/processo/maquina.ts parada "<seu nome>"' },
+  { arquivo: `${PASSOS}7-paradas.md`, termo: 'node tools/processo/maquina.ts parada --limpa "<seu nome>"' },
+  { arquivo: `${PASSOS}7-paradas.md`, termo: 'de um terminal do térreo' },
+  { arquivo: `${PASSOS}7-paradas.md`, termo: 'A parada do Joaquim segura só a spec dela' },
+  { arquivo: `${PASSOS}7-paradas.md`, termo: 'node tools/processo/linhas.ts segurar <N|tudo> "<motivo>"' },
+  { arquivo: `${PASSOS}7-paradas.md`, termo: 'node tools/processo/linhas.ts soltar <N|tudo>' },
+  { arquivo: `${PASSOS}7-paradas.md`, termo: 'só a sua: o `Orquestrador 2` desliga a `Vigia do processo 2`' },
+  { arquivo: `${PASSOS}7-paradas.md`, termo: 'Enquanto o `Arquiteto` conversa com o Joaquim' },
+  { arquivo: `${PASSOS}9-vigia-e-contexto.md`, termo: "tools/processo/vigia-pre-run.sh 'Vigia do processo'" },
+  { arquivo: `${PASSOS}9-vigia-e-contexto.md`, termo: LINHA_DO_SEGUNDO },
+  { arquivo: `${PASSOS}10-avulsos.md`, termo: 'node tools/processo/linhas.ts avulsa <n> <andar>' },
+  { arquivo: `${PASSOS}10-avulsos.md`, termo: 'node tools/processo/linhas.ts avulsa --soltar <slug>' },
+  { arquivo: `${PASSOS}10-avulsos.md`, termo: 'node tools/processo/pouso.ts trazer' },
+  { arquivo: `${PASSOS}10-avulsos.md`, termo: 'node tools/processo/pouso.ts conferir' },
+  { arquivo: `${PASSOS}10-avulsos.md`, termo: 'Só com a palavra do Joaquim' },
+  { arquivo: `${PASSOS}10-avulsos.md`, termo: 'node tools/processo/pouso.ts pegar' },
+  { arquivo: `${PASSOS}10-avulsos.md`, termo: 'node tools/processo/pouso.ts soltar <slug> --pousou' },
+  { arquivo: `${PASSOS}10-avulsos.md`, termo: 'os dois consertos vão na mesma avulsa' },
+  { arquivo: PROTOCOLO, termo: 'há dois Orquestradores (o segundo é o `Orquestrador 2`) e dois Arquitetos' },
+  { arquivo: PROTOCOLO, termo: 'node tools/processo/maquina.ts parada "<seu nome>"' },
+  { arquivo: PROTOCOLO, termo: '`PEDIDO de comando`' },
+  { arquivo: PROTOCOLO, termo: 'Na `develop`, espera a vez do pouso se soltar' },
+  { arquivo: `${SEGUIR}time.md`, termo: 'há dois Orquestradores' },
+  { arquivo: `${SEGUIR}time.md`, termo: '`maquina.ts parada`' },
+  { arquivo: 'skills/vigia/SKILL.md', termo: 'do andar da sua spec (`maquina.ts dono` a registrou' },
+]
+/** O que saiu e não volta: o status publicado à mão e o script de fora do repositório. */
+const SAIU_COM_AS_DUAS_SPECS: { arquivo: string; termo: string }[] = [
+  { arquivo: PROTOCOLO, termo: 'maestri floor status' },
+  { arquivo: `${PASSOS}7-paradas.md`, termo: 'maestri floor status' },
+  { arquivo: `${PASSOS}9-vigia-e-contexto.md`, termo: '.local/bin/vigia-pre-run' },
+  { arquivo: `${PASSOS}3-time-e-andar.md`, termo: 'Uma spec ou uma correção avulsa por vez' },
+  { arquivo: SKILL, termo: 'Enquanto o `Arquiteto` conversa' },
+]
+
+/** Cada texto das duas specs no arquivo dele, o que saiu fora, e a linha do segundo logo abaixo do comando da limpeza. */
+export function textoDasDuasSpecs(arquivos: Arquivos): string[] {
+  const falta = TEXTO_DAS_DUAS_SPECS.filter(({ arquivo, termo }) => !contem(arquivos[arquivo] ?? '', termo)).map(({ arquivo, termo }) => `${arquivo} não diz "${termo}"`)
+  const voltou = SAIU_COM_AS_DUAS_SPECS.filter(({ arquivo, termo }) => contem(arquivos[arquivo] ?? '', termo)).map(({ arquivo, termo }) => `${arquivo} voltou a dizer "${termo}"`)
+  const foraDoLugar = [TAREFA, `${PASSOS}9-vigia-e-contexto.md`]
+    .filter((arquivo) => !(arquivos[arquivo] ?? '').split('maestri routine run "Limpa o Orquestrador"')[1]?.split('```')[1]?.trimStart().startsWith(LINHA_DO_SEGUNDO))
+    .map((arquivo) => `${arquivo}: a linha do Orquestrador 2 não está logo abaixo do comando da limpeza`)
+  return [...falta, ...voltou, ...foraDoLugar]
+}
+
 const ler = (caminho: string): string | null => {
   try {
     return readFileSync(caminho, 'utf8')
@@ -235,7 +312,7 @@ export function lerArquivos(raiz: string): Arquivos {
     const texto = ler(join(raiz, '.claude', caminho))
     if (texto !== null) arquivos[caminho] = texto
   }
-  for (const caminho of [SKILL, PROTOCOLO, `${SEGUIR}time.md`, 'skills/retro/SKILL.md', 'skills/validar/SKILL.md', 'agents/validador.md']) pegar(caminho)
+  for (const caminho of [SKILL, PROTOCOLO, `${SEGUIR}time.md`, 'skills/vigia/SKILL.md', 'skills/retro/SKILL.md', 'skills/validar/SKILL.md', 'agents/validador.md']) pegar(caminho)
   for (const nome of nomesDosPassos(raiz)) pegar(`${PASSOS}${nome}`)
   return arquivos
 }
@@ -304,10 +381,10 @@ export function tamanhoDasPaginas(arquivos: Arquivos): string[] {
     .map(([caminho, texto]) => `${caminho} tem ${linhasDe(texto)} linhas, e o limite é abaixo de ${LIMITE_DE_LINHAS}`)
 }
 
-/** Nada sai sem destino: o número do passo bate com o do arquivo, os dez passos existem, e as marcas de cada um estão no texto. */
+/** Nada sai sem destino: o número do passo bate com o do arquivo, os onze passos existem, e as marcas de cada um estão no texto. */
 export function destinos(arquivos: Arquivos): string[] {
   const { problemas, numeros } = titulosDosPassos(arquivos)
-  for (let passo = 1; passo <= 10; passo += 1) {
+  for (let passo = 1; passo <= 11; passo += 1) {
     if (!numeros.has(passo)) problemas.push(`o passo ${passo} do /seguir não está em nenhum arquivo`)
   }
   for (const { arquivo, marca } of MARCAS_DOS_PASSOS) {
@@ -369,6 +446,7 @@ const todas = (arquivos: Arquivos): string[] => [
   ...tamanhoDasPaginas(arquivos),
   ...destinos(arquivos),
   ...textoDasParadas(arquivos),
+  ...textoDasDuasSpecs(arquivos),
   ...revisoresDaRetro(arquivos),
 ]
 
@@ -538,7 +616,7 @@ describe('o tamanho das páginas (RF22)', () => {
 })
 
 describe('nada sai sem destino (RF22)', () => {
-  it('o repositório de hoje passa: os dez passos, cada um no arquivo do seu número, e as marcas todas', () => {
+  it('o repositório de hoje passa: os onze passos, cada um no arquivo do seu número, e as marcas todas', () => {
     expect(destinos(hoje)).toEqual([])
     expect(MARCAS_DOS_PASSOS.length).toBeGreaterThanOrEqual(10)
   })
@@ -549,7 +627,7 @@ describe('nada sai sem destino (RF22)', () => {
     expect(destinos(amostra)).toEqual([`${arquivo} perdeu "${marca}"`])
   })
 
-  it.each([3, 4, 6, 7, 8, 9, 10])('o passo %i sem arquivo: vermelho', (passo) => {
+  it.each([3, 4, 6, 7, 8, 9, 10, 11])('o passo %i sem arquivo: vermelho', (passo) => {
     const nome = passosDe(hoje).find((candidato) => candidato.startsWith(`${passo}-`))
     expect(nome, `há um arquivo para o passo ${passo}`).toBeDefined()
     expect(destinos(sem(hoje, `${PASSOS}${nome ?? ''}`))).toContain(`o passo ${passo} do /seguir não está em nenhum arquivo`)
@@ -588,6 +666,40 @@ describe('as paradas que viram aviso, o censo e o Fora do processo: (RF9, D79 re
   it('arquivo ausente: todos os requisitos dele ficam vermelhos', () => {
     const faltando = textoDasParadas(sem(hoje, 'agents/validador.md'))
     expect(faltando).toHaveLength(REQUISITOS_DO_TEXTO.filter(({ arquivo }) => arquivo === 'agents/validador.md').length)
+  })
+})
+
+describe('as duas specs no texto (RF1.1, RF17.2, parte E)', () => {
+  it('o repositório de hoje passa', () => {
+    expect(textoDasDuasSpecs(hoje)).toEqual([])
+    expect(TEXTO_DAS_DUAS_SPECS.length).toBeGreaterThanOrEqual(40)
+  })
+
+  it.each(TEXTO_DAS_DUAS_SPECS)('$arquivo sem "$termo": vermelho', ({ arquivo, termo }) => {
+    const amostra = estragar(hoje, arquivo, (texto) => tirar(texto, termo))
+    expect(textoDasDuasSpecs(amostra)).toContain(`${arquivo} não diz "${termo}"`)
+  })
+
+  it.each(SAIU_COM_AS_DUAS_SPECS)('$arquivo com "$termo" de volta: vermelho', ({ arquivo, termo }) => {
+    const amostra = estragar(hoje, arquivo, (texto) => `${texto}\n${termo}\n`)
+    expect(textoDasDuasSpecs(amostra)).toEqual([`${arquivo} voltou a dizer "${termo}"`])
+  })
+
+  it.each([TAREFA, `${PASSOS}9-vigia-e-contexto.md`])('a linha do Orquestrador 2 longe do comando, em %s: vermelho', (arquivo) => {
+    const amostra = estragar(hoje, arquivo, (texto) => `${texto.replace(LINHA_DO_SEGUNDO, '')}\n${LINHA_DO_SEGUNDO}\n`)
+    expect(textoDasDuasSpecs(amostra)).toEqual([`${arquivo}: a linha do Orquestrador 2 não está logo abaixo do comando da limpeza`])
+  })
+
+  it('todo comando citado existe', () => {
+    const textos = [...new Set(TEXTO_DAS_DUAS_SPECS.map(({ arquivo }) => arquivo))].map((arquivo) => hoje[arquivo] ?? '').join('\n')
+    const citados = [...new Set([...textos.matchAll(/(maquina|linhas|pouso)\.ts ([a-z]+)/g)].map((achado) => `${achado[1] ?? ''} ${achado[2] ?? ''}`))]
+    for (const esperado of ['maquina dono', 'maquina parada', 'linhas segurar', 'linhas soltar', 'linhas avulsa', 'pouso trazer', 'pouso conferir', 'pouso pegar', 'pouso soltar']) expect(citados).toContain(esperado)
+    for (const citado of citados) {
+      const [programa = '', comando = ''] = citado.split(' ')
+      expect(readFileSync(join(RAIZ, `tools/processo/${programa}.ts`), 'utf8'), citado).toContain(`comando === '${comando}'`)
+    }
+    expect(readFileSync(join(RAIZ, 'tools/processo/estado.ts'), 'utf8')).toContain('--pode-gerar-tarefas')
+    expect(() => accessSync(join(RAIZ, 'tools/processo/vigia-pre-run.sh'), constants.X_OK)).not.toThrow()
   })
 })
 

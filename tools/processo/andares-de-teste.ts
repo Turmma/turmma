@@ -5,11 +5,13 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect } from 'vitest'
+import { ghDeTeste } from './gh-de-teste.ts'
 import { abrir, branchDaLinha, marcarTarefaFeita } from './linhas.ts'
 import { caminhoDaTravaDaMaquina } from './maquina.ts'
 
 const CLI_DAS_LINHAS = join(import.meta.dirname, 'linhas.ts')
 export const CLI_DA_MAQUINA = join(import.meta.dirname, 'maquina.ts')
+export const CLI_DO_POUSO = join(import.meta.dirname, 'pouso.ts')
 
 /** O que o `limparAndares` recolhe: o teste que sobe pasta ou processo por conta própria os põe aqui. */
 export const pastas: string[] = []
@@ -121,6 +123,73 @@ export async function segundaSpec({ base, spec, git, escrever }: Andares, linhas
   return { raiz: outra, checkouts }
 }
 
+/** O mapa de `docs/lgpd.md` de onde as duas branches partem. */
+const MAPA = '# LGPD\n\n| Dado | Retenção |\n|---|---|\n| nome | 1 ano |\n'
+
+/**
+ * O pouso: a `develop` local no checkout dela (o térreo), a do GitHub em `origem.git`, os drivers de merge e o `gh` de
+ * mentira, com a esteira da `develop` verde. A spec `exemplo` parte daqui, ainda sem commit de código dela.
+ */
+export async function andaresDoPouso(linhas: number[] = []) {
+  const montado = await andaresComOrigem(linhas)
+  const { base, spec, git, escrever } = montado
+  const juncao = `node ${join(import.meta.dirname, 'git-hooks/juncao-de-documento.ts')} %O %A %B %L`
+  git(spec, 'config', 'merge.documento.driver', juncao)
+  git(spec, 'config', 'merge.diario.driver', `${juncao} diario`)
+  escrever(spec, '.gitattributes', 'docs/lgpd.md merge=documento\n')
+  escrever(spec, 'docs/lgpd.md', MAPA)
+  escrever(spec, 'apps/web/comum.ts', 'export const comum = 1\n')
+  git(spec, 'add', '-A')
+  git(spec, 'commit', '-q', '-m', 'A base das duas (tarefa 1.0)')
+  git(spec, 'branch', 'develop')
+  const terreo = join(base, 'terreo')
+  git(spec, 'worktree', 'add', '-q', terreo, 'develop')
+  git(terreo, 'push', '-q', 'origin', 'develop')
+  const gh = ghDeTeste(base)
+  const ponta = (raiz: string) => git(raiz, 'rev-parse', 'HEAD')
+  const branch = (raiz: string) => git(raiz, 'symbolic-ref', '--short', 'HEAD')
+  /** Declara a execução da esteira no commit da ponta do checkout. */
+  const esteira = (raiz: string, estado: 'verde' | 'vermelha' | 'rodando' = 'verde') => gh.rodou({ branch: branch(raiz), sha: ponta(raiz), estado })
+  const commitar = (raiz: string, arquivos: Record<string, string>, assunto = 'Muda (tarefa 2.0)') => {
+    for (const [arquivo, conteudo] of Object.entries(arquivos)) escrever(raiz, arquivo, conteudo)
+    git(raiz, 'add', '-A')
+    git(raiz, 'commit', '-q', '-m', assunto)
+    return ponta(raiz)
+  }
+  /** Um commit na `develop`, enviado ao GitHub (`push: false` deixa só na local) e com a esteira pedida. */
+  const naDevelop = (arquivos: Record<string, string>, { push = true, estado = 'verde' as 'verde' | 'vermelha' | 'rodando' | null } = {}) => {
+    const sha = commitar(terreo, arquivos, 'Na develop (tarefa 9.0)')
+    if (push) git(terreo, 'push', '-q', 'origin', 'develop')
+    if (estado !== null) esteira(terreo, estado)
+    return sha
+  }
+  /** O `validacao.md` com o veredito, citando o commit que o Validador viu. */
+  const validada = (raiz: string, funcionalidade: string, veredito = 'APROVADA**') =>
+    commitar(raiz, { [`tasks/prd-${funcionalidade}/validacao.md`]: `# Validação\n\n**Commit validado:** \`${ponta(raiz).slice(0, 8)}\`\n**Veredito: ${veredito}\n` }, `Valida ${funcionalidade}`)
+  /** A spec pronta para pousar: código dela, validação aprovada e a esteira verde na ponta. */
+  const pronta = (raiz: string, funcionalidade: string) => {
+    commitar(raiz, { [`apps/web/${funcionalidade}.ts`]: `export const ${funcionalidade} = 1\n` })
+    validada(raiz, funcionalidade)
+    esteira(raiz)
+  }
+  /** O andar de uma correção avulsa, saído da `develop`, com o conserto e a esteira verde. */
+  const avulsaPronta = (slug: string) => {
+    const checkout = join(base, slug)
+    git(spec, 'worktree', 'add', '-q', '-b', `correcao/${slug}`, checkout, 'develop')
+    commitar(checkout, { [`apps/api/${slug}.ts`]: 'export const conserto = 1\n' }, `Conserta (correção ${slug})`)
+    esteira(checkout)
+    return checkout
+  }
+  /** O `maestri floor land` e o push da `develop`. */
+  const pousar = (nome: string) => {
+    git(terreo, 'merge', '-q', '--no-edit', nome)
+    git(terreo, 'push', '-q', 'origin', 'develop')
+    esteira(terreo)
+  }
+  esteira(terreo)
+  return { ...montado, terreo, gh, ponta, esteira, commitar, naDevelop, validada, pronta, avulsaPronta, pousar }
+}
+
 /** O que o Implementador de `b` entrega na linha dela: o código, a lista marcada e o commit com a marca e as revisões. */
 export function entregarDeB({ git, escrever }: Andares, checkout: string, numero: number) {
   const lista = join(checkout, 'tasks/prd-b/tasks.md')
@@ -199,7 +268,7 @@ export async function encontroPreso(base: string, spec: string, numero: number) 
 }
 
 /** Quantos processos esperam o `flock` deste arquivo, pelo `/proc/locks` (o `->` é quem está na fila). */
-function naFila(caminho: string): number {
+export function naFila(caminho: string): number {
   const inode = String(statSync(caminho).ino)
   return readFileSync('/proc/locks', 'utf8')
     .split('\n')

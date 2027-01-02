@@ -10,7 +10,7 @@ do Maestri:
 | Mesa | `claude --dangerously-skip-permissions --agent mesa-de-revisao --effort high` |
 
 1. **Quadro.** `(cd <andar> && node tools/processo/linhas.ts)` mostra cada linha, o que **parte
-   agora** e se cabe abrir outra. Abra a que ele pedir (abaixo; na 1ª tarefa, a 1) e rode de
+   agora** e se cabe abrir outra. Abra a que ele pedir (abaixo; na 1ª tarefa, a 1; par que falta, pelo índice) e rode de
    novo. "NENHUMA TAREFA LIBERADA": pare e reporte. Sem nada a partir, encerre o turno: o relatório
    de quem corre o acorda.
 
@@ -21,10 +21,6 @@ do Maestri:
    maestri floor create "<id> <funcionalidade> L<n>" --branch spec/<func>--l<n> --existing-branch
    maestri floor list  # anote o caminho do checkout da linha
    (cd <andar> && node tools/processo/linhas.ts abrir <n> <checkout da linha>)
-   # as três linhas abaixo: só nas linhas 2 e 3, e só na primeira vez
-   maestri recruit "Implementador <n>" --dir "<checkout da linha>" --command "<comando da tabela>"
-   maestri recruit "Mesa <n>" --dir "<checkout da linha>" --command "<comando da tabela>"
-   maestri connect "Implementador <n>" "Mesa <n>"
    ```
 
    No andar da spec ninguém implementa: o `Arquiteto` vê a tarefa em curso no checkout da linha dela.
@@ -70,6 +66,8 @@ do Maestri:
    ```bash
    d="$(git rev-parse --git-common-dir)/../.processo" && mkdir -p "$d" && date -u +'{"pedida":"%FT%TZ"}' >"$d/limpeza.json"; nohup setsid sh -c 'sleep 25; maestri routine run "Limpa o Orquestrador"' >/dev/null 2>&1 &
    ```
+
+   O `Orquestrador 2` usa, no comando, `limpeza-2.json` e a rotina `Limpa o Orquestrador 2`.
 
    Não limpe em `PEDIDO de retomada` nem em
    correção no meio de uma tarefa, nem com um pedido por conferir, nem no turno em que você pergunta

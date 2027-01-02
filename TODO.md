@@ -902,9 +902,20 @@ para o staging".
 
 ## Processo e dívida do F0
 
-- [ ] (specs-em-paralelo, 4.0, revisor-geral, 2ª; dono: a 11.0) **Tirar do `arquiteto.md` a frase "Para a parada, vale este papel, e não o comando que o
+- [x] *(feito em 02/01/2027, na 11.0)* (specs-em-paralelo, 4.0, revisor-geral, 2ª; dono: a 11.0) **Tirar do `arquiteto.md` a frase "Para a parada, vale este papel, e não o comando que o
       `protocolo.md` ainda cita"** (`.claude/agents/arquiteto.md`): ela fica falsa quando a 11.0 trocar o `protocolo.md`, e a 11.0 põe o
       `arquiteto.md` fora do escopo dela
+- [ ] (specs-em-paralelo, 11.0, revisor-geral, 1ª; dono: Implementador, em correção na branch da spec, antes do pouso da X9) **O passo 8, "A retro", não aponta o
+      passo 11 quando a outra spec constrói** (`.claude/skills/seguir/passos/8-validacao-e-pouso.md`): o texto está no passo 11, e a parte E do
+      `cenarios.md` pede o apontamento, que a 7.0 não escreveu
+- [ ] (specs-em-paralelo, 11.0, infra-guardian, 1ª) **O `git` de `mundoComRegistro` e de `doInicio` não tem prazo** (`tools/processo/vigia.ts`): só o
+      `timeout` faria o `git` preso passar por "sem registro", e a `feita` iria para o arquivo do primeiro; muda o comportamento, e pede tratamento e teste próprios
+- [ ] (specs-em-paralelo, 11.0, revisor-geral, 2ª) **O bloco do pouso do passo 10 só traz `soltar <slug> --pousou`** (`.claude/skills/seguir/passos/10-avulsos.md`):
+      um comentário na linha do `soltar` dizendo que, se o pouso ou o push falhar, a vez se devolve sem o `--pousou`, como no passo 8
+- [ ] (specs-em-paralelo, 11.0, test-engineer, 2ª) **O caso `quadro que não roda, ou andar que sumiu` junta dois cenários**
+      (`tools/processo/dois-orquestradores.int.test.ts`): separar em dois `it` mostraria cada um por si
+- [ ] (specs-em-paralelo, 11.0, test-engineer, 1ª; para a retro da X9) **O `mutacoes.ts --faltando` não lê `.sh`**: na 11.0, três cláusulas do
+      `vigia-pre-run.sh` ficaram sem teste com o comando dizendo que nada faltava (`ehArquivoDoFaltando`)
 - [ ] (specs-em-paralelo, 4.0, revisor-geral, 2ª) **A recusa do `--pode-gerar-tarefas` diz "espera a retro" também com a pasta do andar sumida**
       (`tools/processo/estado.ts`, `podeGerarTarefas`): ali não é a retro que falta, e um prefixo neutro, como "não pode sair agora:",
       serviria aos três motivos. Muda a saída do comando
@@ -919,6 +930,22 @@ para o staging".
       `maquina.json`. Muda o comportamento, e pede teste e mutação
 - [ ] (specs-em-paralelo, 1.0, infra-guardian, 1ª) **Andar de spec com HEAD solto (`rebase` ou `bisect`) tem as linhas ocupadas contadas como livres**
       (`tools/processo/maquina.ts`, `quadroValido`): recusar, como na pasta que sumiu. O revisor não reproduziu; muda o comportamento, e pede teste e mutação
+- [ ] (specs-em-paralelo, 7.0, revisor-geral e infra-guardian, 1ª) **O `git fetch` do `pouso.ts` não tem prazo e, no `trazer` da spec, roda com a trava
+      do quadro na mão** (`tools/processo/pouso.ts`, `buscarDevelop`): dar prazo, com caso de remoto que pendura (dono: Implementador, em correção avulsa; 02/01/2027)
+- [ ] (specs-em-paralelo, 7.0, revisor-geral, 1ª) **Sem o GitHub, o carimbo do portão completo é comparado com a data do commit, e não com a hora em que
+      ele chegou à branch** (`portaoCompletoVale`; lido no código, não reproduzido): muda a regra de `techspec.md` §5.4 (dono: Implementador, em correção avulsa; 02/01/2027)
+- [ ] (specs-em-paralelo, 7.0, revisor-geral, 1ª) **O `pouso.ts conferir` não acusa código da própria spec commitado depois do "Commit validado"**: aviso
+      novo; hoje a regra está só em `validar/SKILL.md` (dono: Implementador, em correção avulsa; 02/01/2027)
+- [ ] (specs-em-paralelo, 7.0, infra-guardian, 1ª) **A vez é comparada só pelo nome: `spec/exemplo` e `correcao/exemplo` têm a mesma dona**: muda o
+      formato do registro ou o que o `alvoDe` aceita; o slug das correções é datado (dono: Implementador, em correção avulsa; 02/01/2027)
+- [ ] (specs-em-paralelo, 7.0, infra-guardian, 1ª) **O `HEAD` gravado na vez do pouso é lido depois do `conferir`**: recusa nova, com caso de concorrência
+      próprio (dono: Implementador, em correção avulsa; 02/01/2027)
+- [ ] (specs-em-paralelo, 7.0, infra-guardian, 2ª) **O `pouso.ts pegar` que dá certo descarta o aviso de falha do `fetch`**: levar o aviso ao texto de
+      sucesso; `techspec.md` §5.4 só o pede no `conferir` e no `validar` (dono: Implementador, em correção avulsa; 02/01/2027)
+- [ ] (specs-em-paralelo, 7.0, infra-guardian, 2ª) **O `pouso.ts soltar --pousou` ignora a falha do `fetch` e pode recusar com "faça o push antes"
+      quando o problema é a rede** (lido no código, não reproduzido) (dono: Implementador, em correção avulsa; 02/01/2027)
+- [ ] (specs-em-paralelo, 7.0, revisor-geral, 3ª) **`cenarios.md`, linha do RF10.13, não cita a renomeação**: acrescentar "pelo nome de então e pelo de
+      agora" e a mutação "contar só os nomes dos commits"; a regra já está em `techspec.md` §5.4 (dono: Arquiteto; 02/01/2027)
 - [x] **(F3, retro, M1) O portão da tarefa confere as mutações:** feito em 11/10/2026 (D79,
       `tools/processo/mutacoes.ts`). Medido no térreo: três mutações, uma delas de integração, somaram 15 s ao portão.
       Falta a prova numa tarefa inteira: quantas reprovações do `test-engineer` ele evita
@@ -3201,12 +3228,14 @@ Achados fora da correção `tasks/correcoes/2026-12-27-trava-por-ambiente.md`.
       "o `EXPLAIN` da lista entra por `thread_agente_lista_idx`…"): depois de várias corridas no mesmo banco, o planejador entra por
       `thread_agente_escola_ano_id_unico` e o caso fica vermelho, também com a corrida sozinha. Com `EDUCA_BANCO_NOVO=1` passa. O portão
       local começa do banco limpo; quem roda a integração à mão, não. (dono: Implementador, em `/corrigir`)
-- [ ] **O e2e e a vitrine não tomam a trava do ambiente:** os workers que eles sobem consomem o job de uma integração no mesmo ambiente
-      (ela só os recusa se já estiverem de pé quando começa), e a integração com `EDUCA_BANCO_NOVO=1` derruba o banco de um e2e em curso.
-      (dono: Implementador, em `/corrigir`, se voltar a aparecer)
+- [ ] **A vitrine não toma a trava do ambiente:** os workers que ela usa consomem o job de uma integração no mesmo ambiente (ela só os recusa
+      se já estiverem de pé quando começa), e a integração com `EDUCA_BANCO_NOVO=1` derruba o banco de uma vitrine em curso.
+      A parte do e2e está feita (specs-em-paralelo, 8.0): ele segura a trava do preparo ao encerramento. (dono: Implementador, em `/corrigir`,
+      se voltar a aparecer)
 - [ ] (infra-guardian, 1ª) **`ci:integracao` e `ci:infra` derrubam o ambiente fora da trava** (`tools/ci/compose.ts`, `executarTestesComInfra`): o
       Vitest solta a trava ao acabar, e só depois o script roda `down --volumes`. Quem esperava no mesmo ambiente pega a vez e perde o banco logo em
-      seguida. Tomar a trava em `executarTestesComInfra`, do `up` ao `down` (dono: Implementador, em `/corrigir`)
+      seguida. Vale também para o e2e, que agora espera a vez no mesmo ambiente (specs-em-paralelo, 8.0, `revisor-geral`, 2ª). Tomar a trava em
+      `executarTestesComInfra`, do `up` ao `down` (dono: Implementador, em `/corrigir`)
 - [ ] (infra-guardian, 1ª) **O `stop` dos workers que o portão faz também fica fora da trava** (`tools/processo/sequencia-do-portao.ts`,
       `passosDoAlvo` e `sequenciaDoPortao`): pode parar os workers de uma corrida de `infra` em curso no mesmo ambiente. Antes das mutações, o `stop`
       vem antes da espera, e se quem segurava a trava deixar workers de pé a mutação de integração é recusada por `recusarJobDePe`. Tomar a trava e só
@@ -6866,6 +6895,15 @@ Rodadas 1 e 2 (`tasks/prd-chat-e-ferramentas-professor/validacao.md`, seção 6 
 - [ ] (test-engineer, 2ª) Um caso com as duas próprias invertidas no diário, para provar direto que o `juntar` recusa; hoje a prova vem só do `prevId` que não está na `develop` (dono: Implementador, quem mexer no `migrations.ts`)
 - [ ] (revisor-geral, 2ª) O comentário de `planejar`, no `migrations.ts`, diz que fora da ordem do diário o `juntar` recusa, e a recusa só olha o `prevId` da primeira própria: escrever "se a primeira estiver fora dela", ou conferir o encadeamento de todas antes de juntar (dono: Implementador, quem mexer no `migrations.ts`)
 
+## Da specs-em-paralelo, tarefa 8.0
+
+- [ ] (privacy-guardian, conformidade-reviewer, tenancy-guardian, test-engineer e infra-guardian, 1ª) Comparar a função por `pg_get_functiondef`, e não só pelo corpo (`prosrc`), no `esquema-e-banco.int.test.ts`: muda o contrato do `cenarios.md` da specs-em-paralelo ("função, pelo corpo"). Nenhuma migration de hoje usa `SECURITY DEFINER` nem outro `search_path` (dono: Arquiteto)
+- [ ] (tenancy-guardian, 1ª) Quando a primeira view ou política de RLS entrar no banco, comparar a definição dela no `esquema-e-banco.int.test.ts` (dono: Implementador da migration que a criar)
+- [ ] (infra-guardian, 1ª) `EDUCA_BANCO_NOVO=1` recuperar volume quebrado: com ele, o `banco-do-ambiente.ts` só faria as recusas antes do `down`. Muda a ordem que o RF9.15 prova (dono: Implementador, quem mexer no módulo)
+- [ ] (infra-guardian e revisor-geral, 1ª) O `up` do `banco-do-ambiente.ts` repetir quando o daemon do Docker cai, como o `etapaCompose`: pede o `compose` do módulo assíncrono (dono: Implementador, quem mexer no módulo)
+- [ ] (revisor-geral, 1ª) Texto próprio do banco recriado quando a migration é a mesma com outro conteúdo ("a 0001 com outro conteúdo"): muda o texto fixado no `cenarios.md`, parte D (dono: Arquiteto)
+- [ ] (revisor-geral, 2ª) O título do `describe` das mutações em `tools/processo/portao-local.test.ts` fala só em "mutações de integração", e a trava agora vale também para as de e2e (dono: Implementador, na próxima mudança do arquivo)
+- [ ] (test-engineer, 2ª) `portaLivre`, em `tools/ci/banco-do-ambiente.int.test.ts`: repetir com a porta seguinte quando o `up` recusar; hoje a colisão é rara e falha com erro visível (dono: Implementador, quem mexer no teste)
 ## Da specs-em-paralelo, tarefa 3.0
 
 - [ ] (revisor-geral, 1ª) `ondeAbrir` (`tools/processo/linhas.ts`) ignora a linha já aberta e ociosa e manda abrir outra: mudar o que a recusa manda fazer pede texto novo na parte D do `cenarios.md`; o quadro já mostra a linha livre (dono: Arquiteto)

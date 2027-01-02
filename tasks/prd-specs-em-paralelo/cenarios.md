@@ -26,9 +26,9 @@ Travas: **Q** é a do quadro da spec (`.processo/linhas.lock`); **M**, a da máq
 | `migrations.ts gerar` (o `db:gerar`) | — | número da reserva (sem spec, o maior mais um, fora da faixa das outras) e `when` | branch de spec sem reserva; reserva esgotada; `drizzle-kit` sem arquivo novo e sem "No schema changes" |
 | `migrations.ts conferir` | — | guarda do diário e reservas | qualquer condição falha; faixa cruzada, ou abaixo da última da `develop` |
 | `migrations.ts juntar` | — | §5.2; lista onde o nome antigo aparece (`git grep`) e acerta a linha da reserva. As que chegaram são as que vêm depois do snapshot que o `prevId` da primeira própria cita, e não as do merge-base, que depois do merge é a própria `develop` | própria já na `develop` do GitHub; sem `develop` ou `origin/develop`; `develop` com migration que não está aqui; `prevId` da primeira própria fora do diário da `develop`; `drizzle/` com alteração; própria que refaz objeto refeito por uma que chegou, sem `-- soma: <objeto> de <migration>`, ou citando uma que não é a última |
-| `pouso.ts trazer` | Q (na avulsa, nenhuma) | merge da `develop`, em `spec/<func>` ou `correcao/<slug>`; imprime as linhas que entraram em `docs/lgpd.md` | árvore suja; driver fora do `git config`; esteira da `develop` vermelha, correndo ou sem execução no último commit com código; conflito (código 4); teto da base. O `gh` que não responde não recusa: avisa. Na avulsa, a esteira também só avisa |
-| `pouso.ts validar` / `validar --fim <func>` | M | toma e devolve a vez do Validador; o `--fim` roda em qualquer checkout | §5.4 (sem GitHub, o carimbo do portão completo vale pela esteira); a vez é da outra (diz desde quando); a vez não é de `<func>` |
-| `pouso.ts conferir` | — | diz se pousa e, na spec, se é preciso validar de novo. Vale em `spec/<func>` e em `correcao/<slug>` | `develop` local ou do GitHub fora do HEAD; esteira vermelha, correndo ou sem execução; `gh` que não responde, sem o carimbo do portão completo; `D<n>` repetido com outro título; faixa de migration cruzada; na spec, sem validação aprovada |
+| `pouso.ts trazer` | Q (na avulsa, nenhuma) | merge da `develop`, em `spec/<func>` ou `correcao/<slug>`; imprime as linhas que entraram em `docs/lgpd.md` | árvore suja; driver fora do `git config`; esteira da `develop` vermelha, correndo ou sem execução no último commit com código; conflito (código 4); teto da base; `develop` local com código que não foi para o GitHub. O `gh` que não responde não recusa: avisa. Na avulsa, a esteira e o código não enviado só avisam |
+| `pouso.ts validar` / `validar --fim <func>` | M | toma e devolve a vez do Validador; o `--fim` roda em qualquer checkout | §5.4 (sem GitHub, o carimbo do portão completo, começado depois do último código, vale pela esteira); a correção avulsa, que não se valida; a vez é da outra (diz desde quando); a vez não é de `<func>` |
+| `pouso.ts conferir` | — | diz se pousa e, na spec, se é preciso validar de novo. Vale em `spec/<func>` e em `correcao/<slug>` | `develop` local ou do GitHub fora do HEAD; esteira vermelha, correndo ou sem execução; `gh` que não responde, sem o carimbo do portão completo começado depois do último código; `D<n>` repetido com outro título; faixa de migration cruzada; na spec, sem validação aprovada, ou sem o "Commit validado" da rodada do veredito |
 | `pouso.ts pegar` / `soltar <func\|slug> [--pousou]` | M | a vez do pouso, da spec ou da avulsa. `pegar` grava o commit, e pedido de novo pela mesma dona confere e regrava; `--pousou` marca a spec pousada e apaga as reservas de D dela. O `soltar` roda em qualquer checkout, com ou sem o andar da dona | na ordem: a vez é da outra; `conferir` recusa, antes ou depois de pegar. A vez não é de `<dona>`; `--pousou` com o commit gravado fora da `develop` do GitHub |
 | `maquina.ts dono <func> <nome> [--arquiteto <nome>]`, `--tirar` | M | registra ou regrava o dono, com o `MAESTRI_TERMINAL_ID` (sem a variável, só o nome). `--tirar` leva a vez e a espera dela, com ou sem andar | registrar spec nova sem andar (regravar a pousada passa); `--tirar` com linha em uso |
 | `maquina.ts decisao "<título>"` | M | reserva e devolve o próximo `D<n>`: o maior entre a `develop`, os andares (disco), o térreo e as reservas, mais um. Título já reservado devolve o mesmo número | título vazio |
@@ -62,8 +62,9 @@ gatilhos e 13 funções só nas migrations. A tarefa confere uma a uma que é SQ
 
 **Banco do ambiente.** O preparo lê `drizzle.__drizzle_migrations` (`hash` e `created_at`) e compara com o diário do checkout, na
 ordem. Aplicadas que não são prefixo dele: o projeto do compose inteiro cai com os volumes (o e2e
-deixa API, worker e fila presos ao banco antigo) e sobe de novo, e a saída diz por quê. Banco sem a tabela é prefixo. No ambiente 0, do
-térreo e dos andares de spec, recusa enquanto a vez do Validador for de outra spec. Vale para `tools/testes/integracao.setup.ts` e para
+deixa API, worker e fila presos ao banco antigo) e sobe de novo, e a saída diz por quê. A saída nomeia a primeira aplicada que
+sobra pelo número, achado pelo `when` no diário de algum andar; sem andar que a tenha, por `uma migration de <instante>`.
+Banco sem a tabela é prefixo. No ambiente 0, do térreo e dos andares de spec, recusa enquanto a vez do Validador for de outra spec. Vale para `tools/testes/integracao.setup.ts` e para
 `tools/ci/e2e.ts`, antes de subir a API. Só em banco de teste: o módulo recusa endereço que não é o do compose do ambiente.
 
 Nota de `lista.ts` e de `--pode-gerar-tarefas`: a lista se mede inteira, sem olhar os `[x]`, com a cadeia somada em
@@ -206,6 +207,9 @@ andar da outra apagada.
 | RF19.1 | o ensaio (abaixo) | `processo` | uma por etapa, abaixo |
 | todos | cada recusa e cada efeito da parte A que não está acima tem caso e mutação próprios no documento da tarefa, com o parecido que passa; `maquina.json` ilegível é recusa em todos, e o arquivo fica como estava | unidade | recriar vazio |
 
+No RF17.4 e no RF17.6, a spec sem dono é do `Orquestrador` e conta como de outro só para quem registrou a sua com outro nome; o par da correção
+avulsa não é olhado quando há outro dono, e a vigia acorda.
+
 **O ensaio do RF19** é um arquivo com um caso por etapa, em sequência, sobre o mesmo repositório. Cada etapa fica abaixo de metade do
 prazo do projeto `processo`. O banco não entra: a migration de ensaio é um diário com `.sql` e snapshot mínimos, e o banco se prova no RF9.
 
@@ -264,6 +268,7 @@ Os textos saem em português, com a spec, a tarefa e o comando seguinte. Os que 
 - `A vez do pouso está com <dona> há mais de 1 h, desde <hora>. Se o andar dela sumiu, …` (e a do Validador)
 - `Base fixa em 40.120 B, 120 acima do teto de 40.000 B. Encurte o CLAUDE.md ou uma regra; o teto não sobe.`
 - `Banco do ambiente 2 recriado: ele tinha a 0084, que não está no diário deste checkout.`
+- `Banco do ambiente 2 recriado: ele tinha uma migration de 2027-01-02T10:00:00.000Z, que não está no diário deste checkout.`
 
 ## E. O que muda em skills, papéis e documentos
 
@@ -294,3 +299,5 @@ existe no `tools/processo/`. O que só vale com duas specs mora no `passos/11-du
 | `docs/runbook.md`, "Esteira vermelha no `verificar` ou na unidade", e `README.md`, a linha dos `ci:*` | o prazo do `verificar` e o número de fatias do e2e são calculados; com o `medir` vermelho, o `verificar` e o e2e aparecem pulados | `ci:medir` e `medir.ts` |
 | `docs/guia-do-desenvolvedor.md`, `README.md` | `db:gerar` com a reserva; as diferenças aceitas; o `juntar`. No `README.md`, "Como o fluxo funciona" passa a dizer as três linhas e as duas specs | `migrations.ts juntar` |
 | `tools/processo/harness/instalacao.test.ts` | o texto do `prepare`, com os drivers | — |
+
+A retro que roda com a outra spec construindo está no `passos/11-duas-specs.md`; o apontamento do passo 8 para ele não foi escrito pela 7.0.

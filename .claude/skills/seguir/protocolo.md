@@ -75,12 +75,12 @@ como um prompt novo.
 
 O Validador só fala com o Orquestrador: ele não pode ouvir quem implementou.
 
-**Quem avisa o Joaquim.** O Orquestrador registra a parada no `estado.md` do andar, publica o status
-do andar da spec e faz a pergunta no próprio terminal; o estado `blocked` já notifica, e a notificação avulsa fica para o fim da
-funcionalidade. O Arquiteto, quando para para perguntar, publica ele mesmo, no térreo, que é onde o
-time mora: `maestri floor status "Arquiteto: <a pergunta, em uma linha>" --state blocked`, e limpa
-com `maestri floor status --clear` quando o Joaquim responde. Ninguém mais publica status nem
-notifica.
+Com duas specs há dois Orquestradores (o segundo é o `Orquestrador 2`) e dois Arquitetos; cada agente
+fala com o que veio no `PEDIDO`. O `PEDIDO de comando` é do `Orquestrador 2` ao primeiro (passo 11).
+
+**Quem avisa o Joaquim.** Orquestrador e Arquiteto, com `node tools/processo/maquina.ts parada "<seu
+nome>" "<a pergunta>"` (`--limpa "<seu nome>"` na resposta), e a pergunta no próprio terminal. O
+`blocked` já notifica; a notificação avulsa fica para o fim da funcionalidade. Ninguém mais publica.
 
 ## 4. Commit e push
 
@@ -88,7 +88,7 @@ notifica.
 |---|---|---|
 | Implementador | branch do andar | o commit da tarefa `(tarefa N.0)` ou da correção `(correção <slug>)`, com push |
 | Arquiteto | branch do andar | PRD, Tech Spec, revisão da spec e tarefas, um commit por etapa, com push |
-| Arquiteto | `develop`, no térreo | a retrospectiva e a decisão tomada fora de uma spec: commit de documento, **sem push**. Decisão que nasce dentro de uma spec entra na branch dela |
+| Arquiteto | `develop`, no térreo | a retrospectiva e a decisão tomada fora de uma spec: commit de documento, **sem push**. Decisão que nasce dentro de uma spec entra na branch dela. Na `develop`, espera a vez do pouso se soltar |
 | Orquestrador | branch do andar | os commits de documento de `passos/4-documentos.md`, com push |
 | Orquestrador | branch do andar | o merge da `develop`: antes do pouso, quando ela andou, e o da retro (D86) |
 | Orquestrador | `develop` | o pouso e o push, só com a palavra do Joaquim |

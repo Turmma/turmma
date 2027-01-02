@@ -44,7 +44,8 @@ Quando reiniciar: o `Implementador` e a `Mesa`, a cada tarefa e a cada correçã
 de validar ou revalidar, porque ele precisa chegar sem nada da rodada anterior. Terminal que não é
 da fase fica parado, e não gasta nada.
 
-**Uma spec ou uma correção avulsa por vez.**
+**Uma spec por Orquestrador** (D90); a correção avulsa corre ao lado (passo 10). Com o `Orquestrador 2`, quem liga
+os pares, o `Validador` e o `Arquiteto` dele é o primeiro, uma vez: `maestri connect "<Terminal>" "Orquestrador 2"`.
 
 ### O andar
 
@@ -57,9 +58,13 @@ git fetch origin develop       # a develop do GitHub andou? traga-a antes de abr
 maestri floor create "<id> <funcionalidade>" --branch spec/<funcionalidade>
 maestri floor list            # anote o caminho do checkout
 cd <caminho> && rm -f .processo/portao.json .processo/conteudo.json && npm ci
+node tools/processo/maquina.ts dono <funcionalidade> <seu nome> --arquiteto "<o Arquiteto dela>"
 ```
 
-Os dois últimos comandos não são opcionais: o Maestri copia o térreo com as dependências quebradas
+O `dono` registra a spec como sua: é por ele que o início de sessão, a vigia e o outro Orquestrador sabem de quem ela é.
+Terminal seu recriado: rode de novo.
+
+O `rm` do carimbo e o `npm ci` não são opcionais: o Maestri copia o térreo com as dependências quebradas
 (sem o `npm ci`, de um minuto, nada roda) e com o carimbo do portão de lá.
 
 Depois, a abertura (passo 4): marque a funcionalidade `[~]` no `ROADMAP.md` do andar, escreva o
@@ -78,6 +83,10 @@ git -C <andar> branch spec/<func>--l<n> spec/<func>
 maestri floor create "<id> <funcionalidade> L<n>" --branch spec/<func>--l<n> --existing-branch
 maestri floor list                                   # anote o caminho do checkout da linha
 (cd <andar> && node tools/processo/linhas.ts abrir <n> <checkout da linha>)   # ambiente de teste, carimbo e npm ci
+# as três abaixo: só nas linhas 2 e 3, e só na primeira vez
+maestri recruit "Implementador <n>" --dir "<checkout da linha>" --command "<comando da tabela>"
+maestri recruit "Mesa <n>" --dir "<checkout da linha>" --command "<comando da tabela>"
+maestri connect "Implementador <n>" "Mesa <n>"
 ```
 
 No andar da spec ninguém implementa: nele trabalham o `Arquiteto`, o `Validador` e você. Quem

@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { createLogger } from '../../packages/core/src/log/logger.ts'
+import { prepararBancoDoAmbiente } from '../ci/banco-do-ambiente.ts'
 import { migrate } from '../../packages/core/src/db/migrate.ts'
 import { ARGUMENTOS_COMPOSE, comandosDaSubidaDeTeste, PROJETO_TESTE, servicosDeJob, urlDoBancoDeTeste } from '../ci/compose.ts'
 import { raizRepositorio } from '../ci/executar.ts'
@@ -24,6 +25,10 @@ function listarServicosDePe(): ResultadoDoPs {
  * aplicadas pelo mesmo `migrar` do serviço do compose. Idempotente se já estiverem; com
  * `EDUCA_BANCO_NOVO=1` (o portão local), derruba o projeto de teste com os volumes antes.
  *
+ * Antes de tudo, `prepararBancoDoAmbiente` confere que o banco do ambiente é o deste checkout, e o recria quando não é. Vem
+ * antes do primeiro `docker` daqui porque é ele que recusa o ambiente 0 com o Validador de outra, e o `down` do banco novo
+ * derrubaria o banco dele.
+ *
  * Uma corrida por vez em cada ambiente de teste: a trava (`trava-do-ambiente.ts`) vem antes do primeiro `docker`, porque o
  * `down` do banco novo derrubaria o banco de quem está rodando. O que devolve a solta, e o Vitest o chama no fim da
  * corrida, verde ou vermelha; a subida que falha solta na hora.
@@ -35,6 +40,7 @@ function listarServicosDePe(): ResultadoDoPs {
 export default async function subirInfra(projeto?: { name?: string }): Promise<Soltar> {
   const soltar = await tomarTravaDoAmbiente(arquivoDaTrava(PROJETO_TESTE))
   try {
+    await prepararBancoDoAmbiente(urlDoBancoDeTeste())
     for (const argumentos of comandosDaSubidaDeTeste(process.env)) {
       const resultado = spawnSync('docker', [...ARGUMENTOS_COMPOSE, ...argumentos], { cwd: raizRepositorio, stdio: 'inherit' })
       if (resultado.status !== 0) {

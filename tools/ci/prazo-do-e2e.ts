@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
-import { etapaCompose } from './compose.ts'
-import { raizRepositorio, type Etapa } from './executar.ts'
+import { arquivoDaTrava, tomarTravaDoAmbiente } from '../testes/trava-do-ambiente.ts'
+import { prepararBancoDoAmbiente } from './banco-do-ambiente.ts'
+import { etapaCompose, PROJETO_TESTE, urlDoBancoDeTeste } from './compose.ts'
+import { executarEtapas, raizRepositorio, type Etapa } from './executar.ts'
 
 /**
  * O que uma fatia do e2e custa no runner, arredondado para cima a partir dos logs da esteira
@@ -54,7 +56,7 @@ export function avisoDePrazoDoE2e(duracaoMs: number, teto: number): string | nul
   return (
     `os testes desta fatia do e2e levaram ${minutos.toFixed(1)} min, acima do limiar de ${limiar.toFixed(1)} min ` +
     `(${String(Math.round(FRACAO_DE_FOLGA_DO_E2E * 100))}% do teto de ${String(teto)} min, menos o custo fixo do job). ` +
-    'O teto está chegando: acrescente fatias ao e2e (docs/runbook.md, "Esteira vermelha no e2e").'
+    'O teto está chegando: veja docs/runbook.md, "Esteira vermelha no e2e".'
   )
 }
 
@@ -132,6 +134,27 @@ const APT_DO_RUNNER_SO_COM_O_UBUNTU: Etapa = {
 }
 
 /**
+ * O banco que o ambiente tem de uma corrida anterior pode ser o de outro checkout: é conferido, e recriado, antes do `up`
+ * que aplica as migrations e sobe a API (`banco-do-ambiente.ts`).
+ */
+function etapaDoBancoDoAmbiente(escrever: (texto: string) => void): Etapa {
+  return {
+    nome: 'banco do ambiente',
+    comando: 'node',
+    argumentos: [],
+    rodar: async () => {
+      try {
+        await prepararBancoDoAmbiente(urlDoBancoDeTeste(), { escrever })
+        return 0
+      } catch (erro) {
+        escrever(`✖ ${(erro as Error).message}\n`)
+        return 1
+      }
+    },
+  }
+}
+
+/**
  * As etapas que o `ci:e2e` roda, em ordem, montadas aqui e não no `e2e.ts` para que o teste alcance a lista que roda
  * de verdade, com o aviso de prazo ligado à etapa dos testes. A finalização (derrubar o compose) fica no `e2e.ts`.
  */
@@ -139,7 +162,7 @@ export function etapasDoE2e(
   argumentos: readonly string[],
   teto: number,
   naEsteira: boolean,
-  escrever?: (texto: string) => void,
+  escrever: (texto: string) => void = (texto) => process.stdout.write(texto),
   noRunnerDoGithub = false,
 ): Etapa[] {
   // A esteira roda o e2e em fatias (`--shard=<i>/<n>`, da matriz do job); sem fatia, a suíte inteira, como na máquina.
@@ -156,7 +179,22 @@ export function etapasDoE2e(
     // das peças mede a galeria enquanto só ela as leva.
     { nome: 'build da web', comando: 'npm', argumentos: ['run', 'build', '-w', '@educa/web'], ambiente: { VITE_COM_GALERIA: '1' } },
     { nome: 'teto do bundle da web', comando: 'npx', argumentos: ['size-limit'] },
+    etapaDoBancoDoAmbiente(escrever),
     etapaCompose('subir o ambiente completo', 'up', '--detach', '--build', '--wait'),
     etapaDosTestesDoE2e(fatia, teto, naEsteira, escrever, arquivosDosArgumentos(argumentos), opcoesDoPlaywright(argumentos)),
   ]
+}
+
+/**
+ * O e2e inteiro com a trava do ambiente na mão (`trava-do-ambiente.ts`), do preparo ao encerramento: o preparo pode derrubar
+ * o volume, e a integração de outro checkout no mesmo ambiente não pode estar rodando, nem começar com os testes de pé. Quem
+ * chama já tem a fila de carga: a ordem é a do portão, a fila e depois a trava.
+ */
+export async function executarComATravaDoAmbiente(etapas: readonly Etapa[], finalizacao: (codigo: number) => readonly Etapa[]): Promise<number> {
+  const soltar = await tomarTravaDoAmbiente(arquivoDaTrava(PROJETO_TESTE))
+  try {
+    return await executarEtapas(etapas, finalizacao)
+  } finally {
+    await soltar()
+  }
 }

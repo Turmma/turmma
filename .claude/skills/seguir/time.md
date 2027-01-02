@@ -21,6 +21,10 @@ papel o que reler depois. O Orquestrador não espera por isso: limpa o próprio 
 e o que ele sabe da funcionalidade é o "Agora" do `estado.md` do andar. Sem o Maestri, o time roda como
 está em `docs/processo-sem-maestri.md`.
 
+**Com duas specs** (D90) há dois Orquestradores, os dois terminais Maestro (o segundo é o `Orquestrador 2`), e dois
+Arquitetos (o `Arquiteto` e o `Arquiteto 2`). Quem conduz qual spec está no registro da máquina (`maquina.ts dono`), e o
+resto é o passo 11. Os dois avisam o Joaquim por `maquina.ts parada`.
+
 **Revisores** (em `.claude/agents/`, subagentes chamados pela Mesa de revisão): em toda tarefa,
 `test-engineer`, `revisor-geral` e os guardiões marcados, juntos. O hook `tools/processo/revisoes.ts`
 registra as rodadas, guarda o que foi exigido em `achados/<documento>.md` com resumo de uma linha

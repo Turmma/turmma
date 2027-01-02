@@ -38,9 +38,9 @@ export function mutacaoDeIntegracao(mutacoes: readonly { teste: string }[]): boo
   return mutacoes.some((mutacao) => tipoDoTeste(mutacao.teste) === 'integracao')
 }
 
-/** Alguma das mutações roda no compose de teste (integração ou infra): o portão toma a trava do ambiente antes delas (`tools/testes/trava-do-ambiente.ts`). */
+/** Alguma das mutações roda no compose de teste (integração, infra ou e2e): o portão toma a trava do ambiente antes delas (`tools/testes/trava-do-ambiente.ts`). */
 export function mutacaoNoAmbiente(mutacoes: readonly { teste: string }[]): boolean {
-  return mutacoes.some((mutacao) => ['integracao', 'infra'].includes(tipoDoTeste(mutacao.teste) ?? ''))
+  return mutacoes.some((mutacao) => ['integracao', 'infra', 'e2e'].includes(tipoDoTeste(mutacao.teste) ?? ''))
 }
 
 /** As suítes de guarda, na ordem da lista que o `ci:verificar` também lê (`GUARDAS_DA_ESTEIRA`). */

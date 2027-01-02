@@ -2,14 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // O `globalSetup` da integração contra um Docker falso: o que se prova é a fiação (quem recusa, quem não recusa, e o que
 // roda depois), e o Docker de verdade está fora (regra 40). A regra de recusa em si está em `workers-de-pe.test.ts`.
-const { spawnSync, migrate, tomarTrava, soltarTrava } = vi.hoisted(() => ({ spawnSync: vi.fn(), migrate: vi.fn(), tomarTrava: vi.fn(), soltarTrava: vi.fn() }))
+const { spawnSync, migrate, tomarTrava, soltarTrava, prepararBanco } = vi.hoisted(() => ({ spawnSync: vi.fn(), migrate: vi.fn(), tomarTrava: vi.fn(), soltarTrava: vi.fn(), prepararBanco: vi.fn() }))
 vi.mock('node:child_process', () => ({ spawnSync }))
+// O módulo do banco tem teste próprio, com Postgres de verdade (`banco-do-ambiente.int.test.ts`): aqui se prova quando é chamado.
+vi.mock('../ci/banco-do-ambiente.ts', () => ({ prepararBancoDoAmbiente: prepararBanco }))
 vi.mock('../../packages/core/src/db/migrate.ts', () => ({ migrate }))
 // A trava de verdade tem teste próprio (`trava-do-ambiente.test.ts`): aqui se prova quando o `globalSetup` a toma e a solta.
 vi.mock('./trava-do-ambiente.ts', () => ({ arquivoDaTrava: (projeto: string) => `/tmp/${projeto}-integracao.lock`, tomarTravaDoAmbiente: tomarTrava }))
 
 const { default: subirInfra } = await import('./integracao.setup.ts')
-const { PROJETO_TESTE } = await import('../ci/compose.ts')
+const { PROJETO_TESTE, urlDoBancoDeTeste } = await import('../ci/compose.ts')
 
 /** O `ps` de um ambiente que o `e2e --manter-ambiente` deixou de pé. */
 const E2E_DE_PE = 'api-1\npostgres\nworker-pdf\n'
@@ -150,6 +152,43 @@ describe('subirInfra: a trava do ambiente de teste', () => {
 
     await expect(subirInfra({ name: 'integracao' })).rejects.toThrow(erro)
 
+    expect(soltarTrava).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('subirInfra: o banco do ambiente', () => {
+  beforeEach(() => {
+    spawnSync.mockReset()
+    migrate.mockReset()
+    prepararBanco.mockReset()
+    soltarTrava.mockReset()
+    tomarTrava.mockReset()
+    tomarTrava.mockResolvedValue(soltarTrava)
+    dockerComServicosDePe('postgres\n')
+    vi.stubEnv('EDUCA_BANCO_NOVO', '1')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('confere o banco do ambiente antes do primeiro `docker`, o `down` do banco novo incluído, e antes de migrar', async () => {
+    await subirInfra({ name: 'integracao' })
+
+    expect(prepararBanco).toHaveBeenCalledExactlyOnceWith(urlDoBancoDeTeste())
+    const preparo = prepararBanco.mock.invocationCallOrder[0] ?? Number.NaN
+    expect(preparo).toBeGreaterThan(tomarTrava.mock.invocationCallOrder[0] ?? Number.NaN)
+    expect(preparo).toBeLessThan(spawnSync.mock.invocationCallOrder[0] ?? Number.NaN)
+    expect(preparo).toBeLessThan(migrate.mock.invocationCallOrder[0] ?? Number.NaN)
+  })
+
+  it('o banco recusado não derruba nem migra nada, e solta a trava', async () => {
+    prepararBanco.mockRejectedValue(new Error('o Validador está com outra'))
+
+    await expect(subirInfra({ name: 'integracao' })).rejects.toThrow('o Validador está com outra')
+
+    expect(spawnSync).not.toHaveBeenCalled()
+    expect(migrate).not.toHaveBeenCalled()
     expect(soltarTrava).toHaveBeenCalledTimes(1)
   })
 })

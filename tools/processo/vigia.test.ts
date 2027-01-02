@@ -1,9 +1,10 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
-import { comLimpeza, comLimpezaDoArquivo, decidir, estaTrabalhando, LIMPEZA_DEMORA_MS, limpezaPerdida, nomesDoTime, SEM_OLHAR_MS } from './vigia.ts'
+import type { Registro, SpecRegistrada } from './maquina.ts'
+import { andarDaVigia, comLimpeza, comLimpezaDoArquivo, decidir, estaTrabalhando, gravarFeita, LIMPEZA_DEMORA_MS, limpezaPerdida, meuNome, nomesDoTime, quemSou, SEM_OLHAR_MS, sufixoDe, sufixoDoTerminal, terminaisDaVigia, textoDoInicio } from './vigia.ts'
 
 // A vigia que não acorda o modelo à toa. O erro caro é o contrário: ficar calada com o time parado. Por isso todo
 // caso de dúvida acorda.
@@ -355,6 +356,18 @@ describe('o início de sessão grava a limpeza feita (RF27)', () => {
     }
   })
 
+  it('grava por renomeação: quem já tinha o arquivo segue vendo o de antes, e não metade do novo', () => {
+    const raiz = terreo()
+    mkdirSync(join(raiz, '.processo'))
+    const arquivo = join(raiz, '.processo/limpeza.json')
+    writeFileSync(arquivo, '{"pedida":"2026-10-24T10:00:00Z"}')
+    linkSync(arquivo, join(raiz, 'o-de-antes.json'))
+    gravarFeita(arquivo, new Date('2026-10-24T10:00:30Z'))
+    expect(readFileSync(join(raiz, 'o-de-antes.json'), 'utf8')).toBe('{"pedida":"2026-10-24T10:00:00Z"}')
+    expect(limpezaDe(raiz)).toEqual({ pedida: '2026-10-24T10:00:00Z', feita: '2026-10-24T10:00:30.000Z' })
+    expect(readdirSync(join(raiz, '.processo'))).toEqual(['limpeza.json'])
+  })
+
   it('a feita vai para o .processo do térreo (CLAUDE_PROJECT_DIR), mesmo com o hook chamado de outra pasta (M5 da retro da X7)', () => {
     const raiz = terreo()
     const fora = mkdtempSync(join(tmpdir(), 'hook-de-fora-'))
@@ -541,5 +554,187 @@ describe('o comando da limpeza grava a pedida que a vigia lê (RF27)', () => {
     } finally {
       rmSync(raiz, { recursive: true, force: true })
     }
+  })
+})
+
+// Dois Orquestradores (X9, tarefa 11.0; RF17 e RF18). `a` é a do primeiro, e `b`, a do `Orquestrador 2`.
+
+const spec = (funcionalidade: string, orquestrador: string, extra: Partial<SpecRegistrada> = {}): SpecRegistrada => ({
+  funcionalidade,
+  orquestrador,
+  terminalId: null,
+  arquiteto: null,
+  construcaoDesde: null,
+  pousada: false,
+  ...extra,
+})
+const registroCom = (specs: SpecRegistrada[], validacao: string | null = null): Registro => ({
+  specs,
+  espera: [],
+  pouso: null,
+  validacao: validacao === null ? null : { dona: validacao, desde: agora.toISOString(), commit: null },
+  decisoes: [],
+  paradas: [],
+})
+const A = spec('a', 'Orquestrador', { terminalId: 't1', arquiteto: 'Arquiteto' })
+const B = spec('b', 'Orquestrador 2', { terminalId: 't2', arquiteto: 'Arquiteto 2' })
+
+describe('quem é este terminal (RF17)', () => {
+  const lista = () => readFileSync(FIXTURE_DO_LIST, 'utf8')
+
+  it('o nome vem do bloco "You" da saída real do maestri list, e não de quem está ligado', () => {
+    expect(meuNome(lista())).toBe('Claude Code')
+    const doSegundo = lista().replace('- name: "Claude Code", maestro: true', '- name: "Orquestrador 2", maestro: true')
+    expect(doSegundo).not.toBe(lista())
+    expect(meuNome(doSegundo)).toBe('Orquestrador 2')
+    expect(meuNome('Connected agents:\n  - name: "Implementador"\n')).toBe('')
+  })
+
+  it('só o número no fim do nome, depois de espaço, dá o sufixo', () => {
+    expect(sufixoDe('Orquestrador 2')).toBe('-2')
+    for (const nome of ['Orquestrador', 'Claude Code', 'Claude Code #2', 'Orquestrador 2 velho', '']) expect(sufixoDe(nome), nome).toBe('')
+  })
+
+  it('o id do terminal no registro vale mais que o nome; sem id que case, vale o do Maestri', () => {
+    const registro = registroCom([A, B])
+    expect(quemSou(registro, 't2', 'Renomeado')).toBe('Orquestrador 2')
+    expect(quemSou(registro, 't9', 'Renomeado')).toBe('Renomeado')
+  })
+
+  it('sem id, a spec gravada sem terminal não é este terminal; e a sem dono não dá nome a ninguém', () => {
+    expect(quemSou(registroCom([spec('c', 'Outro')]), undefined, 'Orquestrador')).toBe('Orquestrador')
+    expect(quemSou(registroCom([spec('c', '', { terminalId: 't1' })]), 't1', 'Orquestrador')).toBe('Orquestrador')
+  })
+})
+
+describe('quais terminais a vigia de cada um olha (RF17.4, RF17.5, RF18.3)', () => {
+  const TODOS = ['Arquiteto', 'Arquiteto 2', 'Validador', 'Implementador', 'Mesa', 'Implementador 2', 'Mesa 2', 'Implementador 3', 'Mesa 3']
+  const LINHAS: Record<string, number[]> = { a: [1], b: [2], c: [3] }
+  const linhasDe = (funcionalidade: string) => LINHAS[funcionalidade] ?? []
+  /** A decisão da vigia de `eu` com só `trabalhando` em curso e os outros parados. */
+  const olha = (eu: string, registro: Registro, trabalhando: string[]) =>
+    decidir(Object.fromEntries(terminaisDaVigia(TODOS, eu, registro, linhasDe).map((nome) => [nome, trabalhando.includes(nome) ? TRABALHANDO : PARADO])), {}, agora)
+
+  it('com outro dono, a vigia de `b` olha o par da linha dela, o Arquiteto dela e mais ninguém', () => {
+    expect(terminaisDaVigia(TODOS, 'Orquestrador 2', registroCom([A, B]), linhasDe)).toEqual(['Arquiteto 2', 'Implementador 2', 'Mesa 2'])
+    expect(terminaisDaVigia(TODOS, 'Orquestrador', registroCom([A, B]), linhasDe)).toEqual(['Arquiteto', 'Implementador', 'Mesa'])
+  })
+
+  it('só o par de `a` trabalhando acorda a vigia de `b`; o par ou o Arquiteto de `b` trabalhando, não', () => {
+    expect(olha('Orquestrador 2', registroCom([A, B]), ['Implementador', 'Mesa']).acordar).toBe(true)
+    for (const nome of ['Implementador 2', 'Mesa 2', 'Arquiteto 2']) expect(olha('Orquestrador 2', registroCom([A, B]), [nome]).acordar, nome).toBe(false)
+  })
+
+  it('o Validador só conta para quem tem a vez', () => {
+    expect(olha('Orquestrador 2', registroCom([A, B], 'b'), ['Validador']).acordar).toBe(false)
+    expect(olha('Orquestrador 2', registroCom([A, B], 'a'), ['Validador']).acordar).toBe(true)
+    expect(olha('Orquestrador 2', registroCom([A, B]), ['Validador']).acordar).toBe(true)
+  })
+
+  it('o par da linha 1 é o de sempre, e a spec sem dono é do `Orquestrador`, e não do segundo', () => {
+    const registro = registroCom([spec('c', ''), B])
+    expect(terminaisDaVigia(TODOS, 'Orquestrador', registro, linhasDe)).toEqual(['Implementador 3', 'Mesa 3'])
+    expect(terminaisDaVigia(TODOS, 'Orquestrador 2', registro, linhasDe)).toEqual(['Arquiteto 2', 'Implementador 2', 'Mesa 2'])
+  })
+
+  it('o primeiro, com outro nome e nenhum dono registrado, segue com o time todo', () => {
+    expect(terminaisDaVigia(TODOS, 'Claude Code', registroCom([spec('c', '')]), linhasDe)).toEqual(TODOS)
+    expect(andarDaVigia(registroCom([spec('b', '')]), [{ branch: 'spec/a', pasta: '/a' }], 'Claude Code')).toBe('/a')
+  })
+
+  it('sem outro dono, o time todo: só o Validador na spec em validação não acorda (RF18.3)', () => {
+    for (const registro of [registroCom([]), registroCom([A]), registroCom([A, spec('c', '')])]) {
+      expect(terminaisDaVigia(TODOS, 'Orquestrador', registro, linhasDe)).toEqual(TODOS)
+      expect(olha('Orquestrador', registro, ['Validador']).acordar).toBe(false)
+    }
+  })
+})
+
+describe('o andar que o pre-run de cada um olha (RF17.6)', () => {
+  const andar = (branch: string) => ({ branch, pasta: `/andares/${branch.replaceAll('/', '-')}` })
+  const andares = [andar('develop'), andar('spec/a--l1'), andar('spec/a'), andar('correcao/x'), andar('spec/b')]
+
+  it('com outro dono, o andar da spec de quem roda, e não o primeiro', () => {
+    expect(andarDaVigia(registroCom([A, B]), andares, 'Orquestrador 2')).toBe('/andares/spec-b')
+    expect(andarDaVigia(registroCom([A, B]), andares, 'Orquestrador')).toBe('/andares/spec-a')
+    expect(andarDaVigia(registroCom([A, B]), andares, 'Orquestrador 3')).toBe('')
+    // O andar de spec que ninguém registrou não é de quem tem a sua.
+    expect(andarDaVigia(registroCom([A, B]), [andar('spec/c'), andar('spec/b')], 'Orquestrador 2')).toBe('/andares/spec-b')
+  })
+
+  it('sem outro dono, o primeiro andar de spec, como antes: a linha dela e a correção não são', () => {
+    expect(andarDaVigia(registroCom([]), andares, 'Claude Code')).toBe('/andares/spec-a')
+    expect(andarDaVigia(registroCom([spec('b', '')]), andares, 'Orquestrador')).toBe('/andares/spec-a')
+  })
+
+  it('a pousada com o andar ainda aberto não é olhada', () => {
+    expect(andarDaVigia(registroCom([{ ...A, pousada: true }]), andares, 'Orquestrador')).toBe('/andares/spec-b')
+  })
+})
+
+describe('o que o início de sessão diz a cada um (RF17.2, RF17.3, RF17.7)', () => {
+  const andarDe = (funcionalidade: string) => `/andares/${funcionalidade}`
+  const semRetro = () => false
+  const dizer = (registro: Registro, terminalId: string | undefined, temRetro: (f: string) => boolean = semRetro) => textoDoInicio(registro, andarDe, terminalId, temRetro)
+
+  it('sem nenhum dono, nada a acrescentar', () => {
+    expect(dizer(registroCom([]), 't1')).toBe('')
+    expect(dizer(registroCom([spec('a', '')]), 't1')).toBe('')
+  })
+
+  it('diz a spec e o andar do terminal, e a limpeza e a vigia dele', () => {
+    expect(dizer(registroCom([A, B]), 't2')).toBe(
+      'Você é o Orquestrador 2.\nA sua spec é b, no andar /andares/b.\nA sua limpeza é a rotina `Limpa o Orquestrador 2` (.processo/limpeza-2.json), e a sua vigia, `Vigia do processo 2`.',
+    )
+    expect(dizer(registroCom([A, B]), 't1')).toBe(
+      'Você é o Orquestrador.\nA sua spec é a, no andar /andares/a.\nA sua limpeza é a rotina `Limpa o Orquestrador` (.processo/limpeza.json), e a sua vigia, `Vigia do processo`.',
+    )
+    expect(textoDoInicio(registroCom([A]), () => undefined, 't1', semRetro)).toContain('no andar (sem andar)')
+  })
+
+  it('a que pousou sem a retro na develop é a retro dela; com a retro, nenhuma é sua; nos dois sentidos', () => {
+    for (const [pousou, id, outra] of [
+      [A, 't1', B],
+      [B, 't2', A],
+    ] as const) {
+      const registro = registroCom([A, B].map((uma) => (uma === pousou ? { ...uma, pousada: true } : uma)))
+      const antes = dizer(registro, id)
+      expect(antes).toContain(`A sua é a retro de ${pousou.funcionalidade}: ela pousou`)
+      expect(antes).not.toContain(`A sua spec é ${outra.funcionalidade}`)
+      const depois = dizer(registro, id, (funcionalidade) => funcionalidade === pousou.funcionalidade)
+      expect(depois).toContain('Nenhuma spec aberta é sua.')
+      expect(depois).not.toContain('retro de')
+    }
+  })
+
+  it('a retro na develop só tira a que pousou: a spec aberta com retro.md não some', () => {
+    expect(dizer(registroCom([A, B]), 't2', () => true)).toContain('A sua spec é b')
+  })
+
+  it('terminal sem registro: mostra os donos, o comando `dono` e não diz spec nenhuma', () => {
+    const texto = dizer(registroCom([A, spec('c', ''), B]), 't9')
+    expect(texto).toContain('Donos: a → Orquestrador; b → Orquestrador 2.')
+    expect(texto).toContain('node tools/processo/maquina.ts dono <funcionalidade> <seu nome>')
+    expect(texto).not.toContain('A sua spec é')
+    expect(dizer(registroCom([{ ...A, pousada: true }]), 't9', () => true)).toContain('Donos: nenhum.')
+  })
+})
+
+describe('de quem é a limpeza que acabou de acontecer (RF17.1)', () => {
+  const ninguem = () => ''
+
+  it('o terminal do registro, e o nome do Maestri só quando o id não casa', () => {
+    const naoPergunta = () => {
+      throw new Error('não se pergunta ao Maestri quando o id casa')
+    }
+    expect(sufixoDoTerminal(registroCom([A, B]), 't2', naoPergunta)).toBe('-2')
+    expect(sufixoDoTerminal(registroCom([A, B]), 't1', naoPergunta)).toBe('')
+    expect(sufixoDoTerminal(registroCom([A, B]), 't9', () => 'Orquestrador 2')).toBe('-2')
+  })
+
+  it('sem Maestri, como antes; com donos e sem saber quem é, em arquivo nenhum', () => {
+    expect(sufixoDoTerminal(registroCom([A, B]), undefined, ninguem)).toBe('')
+    expect(sufixoDoTerminal(registroCom([spec('a', '')]), 't9', ninguem)).toBe('')
+    expect(sufixoDoTerminal(registroCom([A]), 't9', ninguem)).toBeNull()
   })
 })
