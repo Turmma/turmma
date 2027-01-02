@@ -244,10 +244,9 @@ Regra 10: §5.2. Regra 20: §5.3. Regra 40: `cenarios.md`. Regra 80: §7c.
   primeiro cada `floor`, `recruit` e `routine`, por `PEDIDO de comando`.
 - **Drivers (verificado na 6.0, git 2.56):** o git os chama na raiz do checkout, também num worktree com o comando pedido de uma
   subpasta, e o `--remerge-diff` do `conferir-entregas` refaz o merge com eles (`tools/processo/juncao-de-documento.int.test.ts`).
-- `⚠️ NÃO VERIFICADO` **Matriz vinda de outro job.** A documentação do GitHub traz o caso (`fromJSON(needs.<job>.outputs.<saída>)` na
-  matriz) e aceita `needs` em `timeout-minutes` e `strategy` em `name`. Falta a execução: o hook não deixa commitar sem a Mesa, e
-  por isso ela vem depois do commit da 9.0, à mão, na branch da linha, e antes do encontro, para a spec não receber um `ci.yml` sem
-  prova. Se falhar, a lista volta ao YAML, e o `medir` a confere.
+- `VERIFICADO em 02/01/2027` **Matriz vinda de outro job.** `fromJSON(needs.<job>.outputs.<saída>)` na matriz e `needs` em
+  `timeout-minutes` e `strategy` em `name` funcionam: na execução 53285798837, à mão, na branch da linha, depois do commit da
+  9.0, o `medir` entregou 14 fatias, nasceram os jobs `e2e 1/14` a `e2e 14/14` e o `verificar` começou.
 
 ## 13. Riscos técnicos
 

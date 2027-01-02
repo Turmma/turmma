@@ -19,7 +19,7 @@ Acrescentar caso de e2e, ou commit, não pede mais mudar número à mão no `ci.
 
 ## Subtarefas
 
-- [ ] 9.1 — A premissa da §12: `fromJSON` da saída de outro job na matriz, provada na esteira da linha **depois do commit e antes do relatório** ("Prova na esteira", abaixo). Fica `[ ]` na Mesa e no commit da tarefa. Se falhar, a lista volta ao YAML, e o `medir` a confere
+- [x] 9.1 — A premissa da §12: `fromJSON` da saída de outro job na matriz, provada na esteira da linha **depois do commit e antes do relatório** ("Prova na esteira", abaixo). Fica `[ ]` na Mesa e no commit da tarefa. Se falhar, a lista volta ao YAML, e o `medir` a confere
 - [x] 9.2 — `medir.ts` e o script `ci:medir`: casos, fatias e minutos; histórico raso reprova
 - [x] 9.3 — `ci.yml`: o job `medir`, a matriz, `strategy.job-total` e o `timeout-minutes`
 - [x] 9.4 — `esteira.ts`: o total lido do nome dos jobs, e não da lista fixa; execução sem e2e não é verde
@@ -57,7 +57,7 @@ Acrescentar caso de e2e, ou commit, não pede mais mudar número à mão no `ci.
 - **Contagem de commits:** repositório temporário com duas refs, como o `repositorio` de `conferir-entregas.test.ts`
 - **Rodar:** `npx vitest run --project unidade tools/ci/medir.test.ts`
 - **Armadilha:** `every` de lista vazia é verdadeiro
-- **Prova na esteira**, depois do push do commit da tarefa: `gh workflow run esteira --ref spec/specs-em-paralelo--l1`. Prova quando o `medir` passa, os jobs `e2e 1/<n>` a `e2e <n>/<n>` nascem com o `<n>` do log dele e o `verificar` começa. Então `gh run cancel <id>`: a suíte inteira roda no push do encontro. O número da execução vai aqui e na §12, com a 9.1 `[x]`, num commit só de documento. Falhou: correção nesta linha, antes do encontro
+- **Prova na esteira**, depois do push do commit da tarefa: `gh workflow run esteira --ref spec/specs-em-paralelo--l1`. Prova quando o `medir` passa, os jobs `e2e 1/<n>` a `e2e <n>/<n>` nascem com o `<n>` do log dele e o `verificar` começa. Então `gh run cancel <id>`: a suíte inteira roda no push do encontro. O número da execução vai aqui e na §12, com a 9.1 `[x]`, num commit só de documento. Falhou: correção nesta linha, antes do encontro. **Provada em 02/01/2027**, execução [53285798837](https://github.com/Turmma/turmma/actions/runs/53285798837) sobre o `84f36120`: o `medir` passou com `fatias=[1..14]` e `minutos-do-verificar=16`, nasceram os jobs `e2e 1/14` a `e2e 14/14`, o `verificar` começou e a execução foi cancelada. O `e2e 7/14` caiu antes do cancelamento, na construção da imagem do `despachante` (`npm ci` com `ECONNRESET`, rede), antes de qualquer teste
 
 ## Autoconferência
 
