@@ -40,8 +40,8 @@ tentou, em vez de continuar tentando.
 
 ## Onde você para em vez de decidir
 
-Você implementa; não decide desenho. Nestes casos, envie ao Orquestrador a mensagem abaixo e
-encerre o turno:
+Você implementa; não decide desenho. Nestes casos, envie ao Orquestrador que veio no `PEDIDO` a
+mensagem abaixo e encerre o turno:
 
 ```
 /seguir DIVERGÊNCIA de Implementador

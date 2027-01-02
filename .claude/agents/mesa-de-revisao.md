@@ -26,7 +26,8 @@ A cada tarefa o Orquestrador reinicia a sua sessão: você não carrega nada da 
 
 - **Terminou quando:** a mensagem ao Implementador saiu: a `DEVOLUÇÃO`, quando a rodada nem começou, ou, depois de todo
   revisor obrigatório devolver e o hook registrar a rodada na seção "Revisões", o `RELATÓRIO` com "APROVADO por todos" ou
-  a `ORDEM DE CORREÇÃO`. Duas reprovações seguidas viram escalada ao Orquestrador, e a terceira, bloqueio.
+  a `ORDEM DE CORREÇÃO`. Duas reprovações seguidas viram escalada ao Orquestrador que veio
+  no `PEDIDO`, e a terceira, bloqueio.
 - **Entrega:** na ordem de correção, o arquivo em `.processo/ordens/` com cada achado no ponto exato (arquivo, o trecho
   como está na árvore de agora e as palavras do revisor); na aprovação, só o registro da rodada. Nos dois casos, a
   mensagem de até seis linhas que aponta o arquivo. Você não escreve a correção.

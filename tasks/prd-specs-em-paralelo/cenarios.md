@@ -14,12 +14,12 @@ Travas: **Q** é a do quadro da spec (`.processo/linhas.lock`); **M**, a da máq
 
 | Comando | Travas | Faz | Recusa (código 1) quando |
 |---|---|---|---|
-| `linhas.ts abrir <n> <checkout>` | Q, M (a conferência e a gravação da linha em abertura, na mesma posse; o `npm ci`, fora) | como hoje; no primeiro, e só depois de passar pelas recusas, grava `construcaoDesde` antes do quadro. O comando não diz para que é a linha: com correção da spec na `espera`, conta quem está à frente da primeira dela; sem, a espera inteira | §5.1, itens 1, 2 e 5, e as de hoje |
-| `linhas.ts partida <n> <N \| correcao:slug>` | Q, M | como hoje, e imprime `orquestrador: <nome>`. Correção da atual sem linha que ela possa usar (nenhuma livre, ou as livres são de quem está à frente) entra em `espera` e sai com 1, com a posição; com uma que pode usar e não abriu, manda abrir | §5.1 |
-| `linhas.ts encontro`, `abandonar`, `fechar` | Q; M só no fim, para o registro de tempo e, no `encontro`, o aviso | como hoje. O `encontro` lê a espera e a tarefa pronta da outra, e diz quem avisar: cada outra spec, só quando a partida dela aceitaria uma tarefa agora. Sem a trava M em 30 s, avisa que o registro se perdeu ou que não deu para ver a outra, e não desfaz nada | as de hoje |
-| `linhas.ts avulsa <n> <checkout>` | M | dá a linha `n` à correção do andar, com o ambiente `n` | checkout fora de `correcao/<slug>`; linha em uso com outra livre (diz qual). Sem linha que ela possa usar (§5.1, item 2), entra em `espera`, com o Orquestrador do terminal que pediu; sem registro, `Orquestrador` |
-| `linhas.ts avulsa --soltar <slug>`, `--desistir <slug>` | M | solta a linha; tira da espera (avulsa ou da spec) | o slug não tem linha; não está na espera |
-| `linhas.ts segurar <N\|tudo> "<motivo>"`, `soltar <N\|tudo>` | Q | a tarefa deixa de contar como pronta | motivo vazio; tarefa fora do `tasks.md`, concluída ou em curso; `soltar` do que não estava segurado |
+| `linhas.ts abrir <n> <checkout>` | Q, M (a conferência e a gravação da linha em abertura, na mesma posse; o `npm ci`, fora) | como hoje; no primeiro, e só depois de passar pelas recusas, grava `construcaoDesde` antes do quadro. O comando não diz para que é a linha: com correção da spec na `espera`, conta quem está à frente da primeira dela, e o item 5 não se aplica; sem, a espera inteira | §5.1, itens 1, 2 e 5, e as de hoje |
+| `linhas.ts partida <n> <N \| correcao:slug>` | Q, M | como hoje, e imprime `orquestrador: <nome>`. Correção da atual sem linha que ela possa usar (nenhuma livre, ou as livres são de quem está à frente) entra em `espera` e sai com 1, com a posição; com uma que pode usar e não abriu, manda abrir. A correção que já está na `espera` não obedece ao item 5 | §5.1 |
+| `linhas.ts encontro`, `abandonar`, `fechar` | Q; M só no fim, para o registro de tempo e, no `encontro`, o aviso | como hoje; a correção que deixa a linha (`encontro`, `abandonar`) sai também da `espera`. O `encontro` lê a espera e a tarefa pronta da outra, e diz quem avisar: cada outra spec, só quando a partida dela aceitaria uma tarefa agora. Sem a trava M em 30 s, avisa que o registro se perdeu ou que não deu para ver a outra, e não desfaz nada | as de hoje |
+| `linhas.ts avulsa <n> <checkout>` | M | dá a linha `n` à correção do andar, com o ambiente `n` | checkout fora de `correcao/<slug>`; a avulsa que já tem outra linha; linha em uso com outra livre (diz qual). Sem linha que ela possa usar (§5.1, item 2), entra em `espera`, com o Orquestrador do terminal que pediu; sem registro, `Orquestrador` |
+| `linhas.ts avulsa --soltar <slug>`, `--desistir <slug>` | M | solta a linha, e tira a correção da `espera` se a entrada ficou; tira da espera (avulsa ou da spec), e diz de quem era cada entrada | o slug não tem linha; não está na espera |
+| `linhas.ts segurar <N\|tudo> "<motivo>"`, `soltar <N\|tudo>` | Q; M só no fim, para o registro de tempo | a tarefa deixa de contar como pronta | motivo vazio; tarefa fora do `tasks.md`, concluída ou em curso; `soltar` do que não estava segurado |
 | `linhas.ts tempo <func> [--descontar <de>..<ate>]` | — | minutos por linha e por motivo, e desde quando conta | nenhum registro; intervalo que não se lê |
 | `lista.ts <func>` | — | cadeia, arquivo que enfileira, linhas paradas no último terço | acima de uma linha parada, sem `**Fim estreito:** <arquivo e por que não se divide>`; ciclo; dependência que não existe |
 | `estado.ts --pode-gerar-tarefas <func>` | — | diz se o `criar-tasks` parte, e o caminho dos achados da outra | §5.5 |
@@ -39,7 +39,7 @@ são recusa, e nada é gravado. Sem o arquivo, ele é criado vazio. A mensagem d
 ilegível. `maquina.json` é gravado por renomeação, como o quadro: quem lê sem a trava nunca vê metade.
 
 **Registro e espera.** O primeiro `abrir` de spec sem dono a põe no registro com `orquestrador` vazio, lido como `Orquestrador`. Dois quadros sem registro se desempatam pelo nome da spec. A mesma correção pedida de novo mantém o lugar. Quem
-está na espera e já tem linha no quadro não conta (a morte entre as duas gravações não trava ninguém). A spec pousada fica no
+está na espera e já tem linha no quadro não conta (a morte entre as duas gravações não trava ninguém, e a entrada que ela deixa sai no `encontro`, no `abandonar` ou no `--soltar`). A spec pousada fica no
 registro, sem contar como a atual, até o `retro.md` dela estar na `develop`. O `gravarLinha` preserva o `segurando`. O `linhas.jsonl` só se
 grava e se poda sob M.
 
@@ -201,7 +201,7 @@ andar da outra apagada.
 | RF17.9 | duas paradas: o status do térreo traz as duas; limpar uma deixa a outra; terminal recriado com o mesmo nome limpa a dele | `processo` | publicar só a própria; chave pelo id |
 | RF17.10 | `maestri` falso que não responde: a `parada` termina no prazo, a pergunta fica no arquivo, e o comando seguinte obtém a trava | `processo` | tirar o prazo |
 | RF17.11 | spec pousada, com o andar desfeito: `dono` regrava o terminal dela | unidade | exigir andar sempre |
-| RF18.1 | os casos de hoje de `linhas.test.ts`, `linhas-sinal.test.ts`, `estado.test.ts` e `vigia.test.ts` passam, sem mudar o que afirmam, com e sem `MAESTRI_TERMINAL_ID` no ambiente | unidade | — |
+| RF18.1 | os casos de hoje de `linhas.test.ts`, `linhas-sinal.test.ts`, `estado.test.ts` e `vigia.test.ts` passam, sem mudar o que afirmam, com e sem `MAESTRI_TERMINAL_ID` no ambiente. A RF10.17 inverte uma asserção de `linhas.test.ts`: o merge limpo, na correção avulsa, deixa de ser cobrado | unidade | — |
 | RF18.2 | uma spec, três linhas: as mesmas partidas de antes da X9, com a lista da F7 | unidade | aplicar o item 5 a uma spec só |
 | RF18.3 | vigia com uma spec em validação: só o Validador trabalhando, não acorda | unidade | olhar só os pares |
 | RF19.1 | o ensaio (abaixo) | `processo` | uma por etapa, abaixo |
@@ -229,7 +229,7 @@ mutação é sempre **"ler o estado antes de pegar a trava"**: os dois leem a li
 
 | Corrida | Como | Resultado | Mutação |
 |---|---|---|---|
-| C1. correção de `a`, sem tarefa pronta em `a`, e tarefa de `b` partem pela última linha | trava da máquina, nas duas ordens | uma recebe; a outra é recusada com o motivo; cada quadro bate | ler antes da trava |
+| C1. correção de `a`, sem tarefa pronta em `a`, e tarefa de `b` partem pela última linha | trava da máquina, nas duas ordens | uma recebe; a outra, se é a tarefa, é recusada com o motivo, e, se é a correção de `a`, entra em espera; cada quadro bate | ler antes da trava |
 | C2. avulsa e partida pela última linha | idem | uma recebe; se a avulsa perde, entra em espera | idem |
 | C3. `abrir` de `b` e partida de `a` na mesma linha, com duas livres; dois `abrir` | idem | uma recebe; a outra é recusada | conferir antes da trava e gravar depois |
 | C4. `--desistir` de uma avulsa e partida de uma correção que sai da `espera`, com duas linhas livres | idem | as duas saem, e nenhuma volta | ler antes da trava |
@@ -256,6 +256,13 @@ Os textos saem em português, com a spec, a tarefa e o comando seguinte. Os que 
 - `Avise o <Orquestrador>: <spec> tem tarefa pronta para partir (2.0, 3.0).`
 - `RECUSADO: a correção <slug> espera linha desde <hora>, e vem antes.`
 - `Sem linha livre: a correção <slug> está na espera, em 1º lugar. Ela recebe a primeira que terminar.`
+- `Avise o <Orquestrador>: a correção <slug> espera linha, e a que se soltou é dela.`
+- `RECUSADO: a linha 1 está com a correção <slug>; o encontro dela vem antes. A linha 3 está livre: abra-a (…) e rode a partida nela.`
+- `RECUSADO: a correção avulsa <slug> já está na linha 2. Solte com …`, `RECUSADO: a correção <slug> não tem linha` e `RECUSADO: a correção <slug> não está na espera`
+- `A correção <slug> saiu da espera (avulsa, <spec>).`
+- `RECUSADO: o `--descontar` só vale uma vez: use …` e `<caminho do linhas.jsonl> não se lê. Conserte a linha que não é JSON, ou apague o arquivo para recomeçar a conta`
+- `<spec> mexe em arquivo que <atual> já mudou: 2.0 (<arquivo>).`
+- `A vez do pouso está com <dona> há mais de 1 h, desde <hora>. Se o andar dela sumiu, …` (e a do Validador)
 - `Base fixa em 40.120 B, 120 acima do teto de 40.000 B. Encurte o CLAUDE.md ou uma regra; o teto não sobe.`
 - `Banco do ambiente 2 recriado: ele tinha a 0084, que não está no diário deste checkout.`
 - `Banco do ambiente 2 recriado: ele tinha uma migration de 2027-01-02T10:00:00.000Z, que não está no diário deste checkout.`

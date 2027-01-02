@@ -36,7 +36,7 @@ do Orquestrador: não é seu, nem para ler nem para editar.
 Escreva um plano curto: arquivos a criar ou alterar, interfaces, e a lista de testes que
 vão provar a regra.
 
-Se o plano contradisser a Tech Spec, **PARE e envie ao Orquestrador `/seguir DIVERGÊNCIA de Implementador`**,
+Se o plano contradisser a Tech Spec, **PARE e envie ao Orquestrador que veio no `PEDIDO` o `/seguir DIVERGÊNCIA de Implementador`**,
 com `Motivo: desenho`, a seção da Tech Spec e o que o plano pede (o formato está em
 `.claude/agents/implementador.md`): quem tria é o Arquiteto. Não decida
 arquitetura sozinho: a Tech Spec foi escrita por alguém que olhou o sistema inteiro, e você
@@ -459,7 +459,7 @@ Só depois de tudo verde e de a Mesa responder "APROVADO por todos":
   para a `develop`: quem pousa é o Joaquim.
   O push dispara a esteira, e você não espera por ela: quem lê o veredito é o Orquestrador, ao fechar
   a tarefa seguinte (D79)
-- Envie o relatório ao Orquestrador (`.claude/skills/seguir/protocolo.md`, item 2), começando por
+- Envie o relatório ao Orquestrador que veio no `PEDIDO` (`.claude/skills/seguir/protocolo.md`, item 2), começando por
   `/seguir RELATÓRIO de <seu nome>`, e encerre o turno:
 
 ```

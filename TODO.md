@@ -6877,3 +6877,13 @@ Rodadas 1 e 2 (`tasks/prd-chat-e-ferramentas-professor/validacao.md`, seção 6 
 - [ ] (revisor-geral, 1ª) Texto próprio do banco recriado quando a migration é a mesma com outro conteúdo ("a 0001 com outro conteúdo"): muda o texto fixado no `cenarios.md`, parte D (dono: Arquiteto)
 - [ ] (revisor-geral, 2ª) O título do `describe` das mutações em `tools/processo/portao-local.test.ts` fala só em "mutações de integração", e a trava agora vale também para as de e2e (dono: Implementador, na próxima mudança do arquivo)
 - [ ] (test-engineer, 2ª) `portaLivre`, em `tools/ci/banco-do-ambiente.int.test.ts`: repetir com a porta seguinte quando o `up` recusar; hoje a colisão é rara e falha com erro visível (dono: Implementador, quem mexer no teste)
+## Da specs-em-paralelo, tarefa 3.0
+
+- [ ] (revisor-geral, 1ª) `ondeAbrir` (`tools/processo/linhas.ts`) ignora a linha já aberta e ociosa e manda abrir outra: mudar o que a recusa manda fazer pede texto novo na parte D do `cenarios.md`; o quadro já mostra a linha livre (dono: Arquiteto)
+- [ ] (revisor-geral e infra-guardian, 1ª) `avulsa --soltar` e `abandonar` não avisam quem está na espera: a `techspec.md` §5.1 põe o aviso só no `encontro`, e a linha continua reservada para quem está na fila (dono: Arquiteto)
+- [ ] (revisor-geral, 1ª) `linhas.ts tempo` aceitar vários intervalos no `--descontar`: hoje a repetição é recusada, e a spec com mais de uma noite desligada só desconta uma (dono: Implementador, quando a retro precisar)
+- [ ] (infra-guardian e revisor-geral, 2ª) Sem a trava da máquina, `abandonar` e `encontro` deixam a entrada na `espera` e só avisam do registro de tempo: quando a linha era de correção, o aviso cita `avulsa --desistir <slug>`. Só acontece com a trava presa além do prazo, e tem saída manual (dono: Implementador, quem mexer no `linhas.ts`)
+- [ ] (infra-guardian, 2ª) `tirarDaFila` (`tools/processo/linhas.ts`) regrava o `maquina.json` mesmo sem correção a tirar, e uma falha de escrita ali vira exceção depois de o quadro mudar: gravar só quando `correcao !== null` (dono: Implementador, quem mexer no `linhas.ts`)
+- [ ] (revisor-geral, 2ª) O comentário de `comRegistro` (`tools/processo/linhas.ts`) ainda diz que a trava da máquina é "só para o registro" (dono: Implementador, a próxima tarefa que tocar o `linhas.ts`)
+- [ ] (revisor-geral, 2ª) A linha do `tempo` na parte A do `tasks/prd-specs-em-paralelo/cenarios.md` não lista o `--descontar` repetido nem o registro ilegível; as duas recusas já estão na parte D (dono: Arquiteto)
+- [ ] (test-engineer, 2ª) O nome do caso "o quadro não diz que nada parte" (`tools/processo/espera.test.ts`) se lê ao contrário do que ele afirma (dono: Implementador, quem mexer no arquivo)

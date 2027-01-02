@@ -26,15 +26,22 @@
 - **01/01 15:15 a 02/01:** modo jogo. Na volta, os 10 agentes abertos, sem erro; `Mesa` e `Mesa 3` abriram do zero. Perdido o que rodava em segundo plano: o portão da 2.0 (L1) e da 10.0 (L3), e o `revisor-geral` da r2 da 5.0 (L2; os outros cinco aprovaram). Três contêineres de apoio do e2e presos a andares apagados seguem parados (`educa-teste-borda-1`, `educa-teste-observabilidade-1`, `educa-teste-3-oidc-falso-1`). `PEDIDO de retomada` ao `Implementador`, à `Mesa 2` e ao `Implementador 3`.
 - **02/01:** 5.0 feita (`c9166ba4`, r2) e 10.0 feita (`8e60c10d`, r2, com a `testes-web-sob-carga`); encontros das linhas 2 e 3, spec em `24606847`. Esteira `53256055507` correndo. Partida 4.0 (L2, pequeno) e 7.0 (L3, grande); pares reiniciados, cabeçalhos conferidos, pedidos enviados.
 - **02/01:** 2.0 feita (`bb5d687b`, r2: `test-engineer` reprovou na r1); encontro da linha 1, spec em `17037872`. Esteira `53256325527` correndo. Partida 3.0 (L1, grande); par reiniciado, cabeçalhos conferidos.
-- **Espero:** o `RELATÓRIO` do `Implementador` (3.0, 1ª), do `Implementador 2` (4.0, 1ª) e do `Implementador 3` (7.0, 1ª).
+- **02/01:** 4.0 feita (`79af6c63`, r2); encontro da linha 2, spec em `2c38eb83`. Esteira `53265224533` correndo. Partida 8.0 (L2, grande); par reiniciado, cabeçalhos conferidos.
+- **02/01:** `ESCALADA` da `Mesa 3` na 7.0: `revisor-geral` e `test-engineer` reprovaram na r1 e na r2 (ordem `.processo/ordens/7_task-r2.md` da L3; `revisor-geral`: o `conferir` libera o pouso quando a `develop` renomeou antes da validação; `test-engineer`: a isenção "recebeu só documento" sem teste; `privacy-guardian` e `infra-guardian` aprovaram). Não foi ao `Implementador 3`. `Arquiteto` reiniciado no checkout da L3 com o pedido do diagnóstico (`diagnostico-7.md`).
+- **02/01:** diagnóstico da 7.0 (`diagnostico-7.md` e `diagnostico-7.patch` na L3): não é desenho; o `conferir` reconhece arquivo da spec só pelo nome antigo (com um terceiro furo que os revisores não viram) e há cláusulas sem teste; 16 blocos de mutação novos, conferidos em cópia. `Implementador 3` reiniciado no checkout da L3, cabeçalho conferido, `PEDIDO de retomada` (r3).
+- **Espero:** o `RELATÓRIO` do `Implementador` (3.0, 1ª), do `Implementador 2` (8.0, 1ª) e do `Implementador 3` (7.0, r3 depois do diagnóstico).
 - **Devo ainda:** P1: desenho da troca de nome antes da primeira escola do piloto, sem correção em `troca-de-nome.ts` até lá. Medir o consumo por hora do plano com três linhas (D90, `TODO.md`). Depois do pouso da X9: o `/corrigir` do `TEXTO_DO_NOME_TROCADO` (antes do piloto) e a avulsa `tutor-sem-resposta-sempre-conta` (D91). No encontro: ligar ao `Orquestrador 2` os pares dele com `maestri connect` (a prova dos dois Maestro).
-- **Base:** `spec/specs-em-paralelo` em `17037872`
+- **Base:** `spec/specs-em-paralelo` em `2c38eb83`
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
 |---|---|---|---|---|
 | 6.0 | `f76e2fd0` | Sonnet 5.6 | 3 | escalada do `test-engineer` (r1, r2); diagnóstico do `Arquiteto`: dois blocos de mutação mal escritos |
 | 1.0 | `7a9e5dc0` | Sonnet 5.6 | 2 | `test-engineer` reprovou na r1 |
+| 5.0 | `c9166ba4` | Sonnet 5.6 | 2 | `revisor-geral` da r2 perdido no modo jogo e refeito |
+| 10.0 | `8e60c10d` | Sonnet 5.6 | 2 | com a correção `testes-web-sob-carga` (`7733c649`) |
+| 2.0 | `bb5d687b` | Sonnet 5.6 | 2 | `test-engineer` reprovou na r1 |
+| 4.0 | `79af6c63` | Sonnet 5.6 | 2 | os quatro revisores aprovaram na r2 |
 
 ## Esperando o Joaquim
 

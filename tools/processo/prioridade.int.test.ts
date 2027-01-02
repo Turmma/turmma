@@ -1,10 +1,8 @@
 // A prioridade entre as specs pela linha de comando (X9, tarefa 2.0): as corridas entre os encontros e as partidas das duas, em
 // processos separados, com a ordem forçada (`cenarios.md`, parte C), e o que o encontro diz a quem conduz.
-import { readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { andaresComOrigem, documento, encontroPreso, limparAndares, rodar, segundaSpec, TASKS, travaDaMaquinaNaMao, type Andares } from './andares-de-teste.ts'
-import { lerQuadro, marcarTarefaFeita, partida, type Resultado, segurar, soltar } from './linhas.ts'
+import { andaresComOrigem, documento, encontroPreso, entregarDeB, limparAndares, rodar, segundaSpec, TASKS, travaDaMaquinaNaMao, type Andares } from './andares-de-teste.ts'
+import { lerQuadro, partida, type Resultado, segurar, soltar } from './linhas.ts'
 import { dono } from './maquina.ts'
 
 async function passa(comando: Promise<Resultado>): Promise<void> {
@@ -22,15 +20,6 @@ function commitar(a: Andares, raiz: string, arquivos: Record<string, string>) {
 
 // O `rodar` liga a verificação de mentira, e a saída de todo comando começa pelo aviso dela: por isso as recusas se procuram
 // dentro do texto.
-
-/** O que o Implementador de `b` entrega na linha dela: o código, a lista marcada e o commit com a marca e as revisões. */
-function entregarDeB(a: Andares, checkout: string, numero: number) {
-  const lista = join(checkout, 'tasks/prd-b/tasks.md')
-  writeFileSync(lista, marcarTarefaFeita(readFileSync(lista, 'utf8'), numero))
-  a.escrever(checkout, `apps/api/b${String(numero)}.ts`, 'b\n')
-  a.git(checkout, 'add', '-A')
-  a.git(checkout, 'commit', '-q', '-m', `Entrega (tarefa ${String(numero)}.0)\n\nRevisões: revisor-geral APROVADO (1ª rodada)`)
-}
 
 describe('a última linha e as duas specs', () => {
   afterEach(limparAndares)
@@ -51,8 +40,9 @@ describe('a última linha e as duas specs', () => {
     await trava.soltar()
     const saidas = await Promise.all(rodando.map((execucao) => execucao.terminou))
     expect(saidas.map((saida) => saida.codigo).sort()).toEqual([0, 1])
-    expect(saidas.find((saida) => saida.codigo === 1)?.texto).toContain('a linha 3 está com')
     const venceuACorrecao = linhaDe(a.spec, 3)?.correcao === 'x'
+    // A tarefa que perde lê de quem é a linha; a correção da atual que perde entra na espera (3.0).
+    expect(saidas.find((saida) => saida.codigo === 1)?.texto).toContain(venceuACorrecao ? 'a linha 3 está com a correção x' : 'a correção x está na espera, em 1º lugar')
     expect(linhaDe(b.raiz, 3)?.tarefa).toBe(venceuACorrecao ? null : 2)
   })
 
