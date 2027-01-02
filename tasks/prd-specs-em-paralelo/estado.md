@@ -31,9 +31,10 @@
 - **02/01:** diagnóstico da 7.0 (`diagnostico-7.md` e `diagnostico-7.patch` na L3): não é desenho; o `conferir` reconhece arquivo da spec só pelo nome antigo (com um terceiro furo que os revisores não viram) e há cláusulas sem teste; 16 blocos de mutação novos, conferidos em cópia. `Implementador 3` reiniciado no checkout da L3, cabeçalho conferido, `PEDIDO de retomada` (r3).
 - **02/01:** 3.0 feita (`e8e6a595`, r2: `test-engineer` reprovou na r1); encontro da linha 1, spec em `d3cf7864`. Esteira `53273186901` correndo. 7.0 feita (`a9fa11a8`, r3 depois do diagnóstico), mas o encontro da linha 3 deu `CONFLITO` em `tools/processo/andares-de-teste.ts` (a 3.0 também o mudou): correção `encontro-7` na L3, par reiniciado, guardiões `revisor-geral`, `test-engineer`, `infra-guardian`, `privacy-guardian`. Partida 9.0 (L1, pequeno); par reiniciado, cabeçalhos conferidos, pedido enviado. 11.0 e 12.0 presas à 7.0.
 - **02/01:** 8.0 feita (`1b667411`, r2: `infra-guardian` reprovou na r1); encontro da linha 2, spec em `957d99dc`. Esteira `53273186901` (de `d3cf7864`) ainda correndo. Linha 2 ociosa: nada liberado (11.0 e 12.0 esperam a 7.0).
-- **Espero:** o `RELATÓRIO` do `Implementador` (9.0, 1ª) e do `Implementador 3` (correção `encontro-7`; depois, o encontro da linha 3 de novo).
+- **02/01:** correção `2027-01-02-encontro-7` feita (`57fd75f1` na L3, quatro revisores na 1ª rodada) e encontro da linha 3 (7.0), spec em `3c991ebe`. Esteira `53278681554` correndo. Partida 11.0 (L2) e 12.0 (L3), porte grande; pares reiniciados, cabeçalhos conferidos.
+- **Espero:** o `RELATÓRIO` do `Implementador` (9.0, 1ª), do `Implementador 2` (11.0, 1ª) e do `Implementador 3` (12.0, 1ª).
 - **Devo ainda:** P1: desenho da troca de nome antes da primeira escola do piloto, sem correção em `troca-de-nome.ts` até lá. Medir o consumo por hora do plano com três linhas (D90, `TODO.md`). Depois do pouso da X9: o `/corrigir` do `TEXTO_DO_NOME_TROCADO` (antes do piloto) e a avulsa `tutor-sem-resposta-sempre-conta` (D91). No encontro: ligar ao `Orquestrador 2` os pares dele com `maestri connect` (a prova dos dois Maestro).
-- **Base:** `spec/specs-em-paralelo` em `957d99dc`
+- **Base:** `spec/specs-em-paralelo` em `3c991ebe`
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
