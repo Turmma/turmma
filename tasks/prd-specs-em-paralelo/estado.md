@@ -25,9 +25,10 @@
 - **01/01:** `testes-web-sob-carga` feita (`7733c649` na L3, sem encontro próprio: segue com o da 10.0; causa, os prazos de relógio da testing-library e do caso; `revisor-geral` e `test-engineer` na 2ª rodada, os outros na 1ª). Esteira da `develop` `53155951873` verde. Par da L3 reiniciado, cabeçalhos conferidos, `PEDIDO de retomada` da 10.0 (portão e r2 sobre a ordem `10_task-r1.md`).
 - **01/01 15:15 a 02/01:** modo jogo. Na volta, os 10 agentes abertos, sem erro; `Mesa` e `Mesa 3` abriram do zero. Perdido o que rodava em segundo plano: o portão da 2.0 (L1) e da 10.0 (L3), e o `revisor-geral` da r2 da 5.0 (L2; os outros cinco aprovaram). Três contêineres de apoio do e2e presos a andares apagados seguem parados (`educa-teste-borda-1`, `educa-teste-observabilidade-1`, `educa-teste-3-oidc-falso-1`). `PEDIDO de retomada` ao `Implementador`, à `Mesa 2` e ao `Implementador 3`.
 - **02/01:** 5.0 feita (`c9166ba4`, r2) e 10.0 feita (`8e60c10d`, r2, com a `testes-web-sob-carga`); encontros das linhas 2 e 3, spec em `24606847`. Esteira `53256055507` correndo. Partida 4.0 (L2, pequeno) e 7.0 (L3, grande); pares reiniciados, cabeçalhos conferidos, pedidos enviados.
-- **Espero:** o `RELATÓRIO` do `Implementador` (2.0, retomada depois do modo jogo), do `Implementador 2` (4.0, 1ª) e do `Implementador 3` (7.0, 1ª).
+- **02/01:** 2.0 feita (`bb5d687b`, r2: `test-engineer` reprovou na r1); encontro da linha 1, spec em `17037872`. Esteira `53256325527` correndo. Partida 3.0 (L1, grande); par reiniciado, cabeçalhos conferidos.
+- **Espero:** o `RELATÓRIO` do `Implementador` (3.0, 1ª), do `Implementador 2` (4.0, 1ª) e do `Implementador 3` (7.0, 1ª).
 - **Devo ainda:** P1: desenho da troca de nome antes da primeira escola do piloto, sem correção em `troca-de-nome.ts` até lá. Medir o consumo por hora do plano com três linhas (D90, `TODO.md`). Depois do pouso da X9: o `/corrigir` do `TEXTO_DO_NOME_TROCADO` (antes do piloto) e a avulsa `tutor-sem-resposta-sempre-conta` (D91). No encontro: ligar ao `Orquestrador 2` os pares dele com `maestri connect` (a prova dos dois Maestro).
-- **Base:** `spec/specs-em-paralelo` em `24606847`
+- **Base:** `spec/specs-em-paralelo` em `17037872`
 
 ## Concluídas
 | Tarefa | Commit | Modelo | Rodadas | Observação |
