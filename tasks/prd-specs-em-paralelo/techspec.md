@@ -222,6 +222,9 @@ segundo espera (D79).
 `medir`, primeiro job, dá `⌈casos ÷ 190⌉` fatias (14 hoje; o limite é 197 casos) e `13 + ⌈commits × 0,06 s ÷ 60⌉` minutos ao
 `verificar` (16 hoje). Execução sem job de e2e nunca é verde.
 
+Com o `medir` vermelho, o `verificar` e o e2e aparecem pulados. A seção "Esteira vermelha no `verificar` ou na unidade" do
+`docs/runbook.md` e a linha dos `ci:*` do `README.md` dizem que os dois números são calculados.
+
 Um repórter do Vitest grava a duração dos casos de unidade e integração. O caso do diff que passa de metade do prazo **do HEAD**,
 como no e2e, é medido de novo sozinho. Acima outra vez, reprova.
 
@@ -260,7 +263,9 @@ Regra 10: §5.2. Regra 20: §5.3. Regra 40: `cenarios.md`. Regra 80: §7c.
   o primeiro, uma vez. O `PEDIDO de comando` fica para o que ele não alcançar.
 - **Drivers (verificado na 6.0, git 2.56):** o git os chama na raiz do checkout, também num worktree com o comando pedido de uma
   subpasta, e o `--remerge-diff` do `conferir-entregas` refaz o merge com eles (`tools/processo/juncao-de-documento.int.test.ts`).
-- `⚠️ NÃO VERIFICADO` **Matriz vinda de outro job.** Se falhar, a lista volta ao YAML, e o `medir` a confere.
+- `VERIFICADO em 02/01/2027` **Matriz vinda de outro job.** `fromJSON(needs.<job>.outputs.<saída>)` na matriz e `needs` em
+  `timeout-minutes` e `strategy` em `name` funcionam: na execução 53285798837, à mão, na branch da linha, depois do commit da
+  9.0, o `medir` entregou 14 fatias, nasceram os jobs `e2e 1/14` a `e2e 14/14` e o `verificar` começou.
 
 ## 13. Riscos técnicos
 

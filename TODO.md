@@ -6914,3 +6914,9 @@ Rodadas 1 e 2 (`tasks/prd-chat-e-ferramentas-professor/validacao.md`, seção 6 
 - [ ] (revisor-geral, 2ª) O comentário de `comRegistro` (`tools/processo/linhas.ts`) ainda diz que a trava da máquina é "só para o registro" (dono: Implementador, a próxima tarefa que tocar o `linhas.ts`)
 - [ ] (revisor-geral, 2ª) A linha do `tempo` na parte A do `tasks/prd-specs-em-paralelo/cenarios.md` não lista o `--descontar` repetido nem o registro ilegível; as duas recusas já estão na parte D (dono: Arquiteto)
 - [ ] (test-engineer, 2ª) O nome do caso "o quadro não diz que nada parte" (`tools/processo/espera.test.ts`) se lê ao contrário do que ele afirma (dono: Implementador, quem mexer no arquivo)
+
+## Da specs-em-paralelo, tarefa 9.0
+
+- [ ] (revisor-geral, 1ª) `tools/ci/medir.ts`: citar a execução em que os 13 min do `verificar` e os 0,06 s do gitleaks por commit foram medidos. Nem o `9_task.md` nem a `techspec.md` §7c a registram; anotar na recalibragem (dono: Implementador, quem recalibrar o prazo)
+- [ ] (infra-guardian, 1ª) `minutosDoVerificar` (`tools/ci/medir.ts`) não tem limite superior: um teto de sanidade (30 min, por exemplo) muda o que o RF14 manda calcular do tamanho do repositório (dono: Arquiteto)
+- [ ] (achado na 9.0) `tools/processo/mutacoes.ts` passa o nome do caso ao `-t` do Vitest sem escapar: um nome com `*`, como o que citava `ci:*`, não casa com caso nenhum, e o bloco sai como "continuou verde" mesmo com o teste certo (dono: Implementador, quem mexer no `mutacoes.ts`)

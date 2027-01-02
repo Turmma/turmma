@@ -23,6 +23,7 @@
     "guarda:camadas": "depcruise --config tools/guardas/camadas.cjs apps packages tools infra e2e",
     "guarda:segredo": "node tools/ci/segredo.ts",
     "guarda:dependencias": "node tools/ci/dependencias.ts",
+    "ci:medir": "node tools/ci/medir.ts",
     "ci:verificar": "node tools/ci/verificar.ts",
     "ci:unidade": "node tools/ci/unidade.ts",
     "ci:conferir-entregas": "node tools/ci/conferir-entregas.ts",

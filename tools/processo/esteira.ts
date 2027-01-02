@@ -158,9 +158,6 @@ export function relatorioDaEsteira(situacao: Situacao, branch: string, noFechame
   )
 }
 
-/** As fatias do e2e na matriz do `ci.yml` (`tools/ci/esteira.test.ts` confere que são as mesmas). */
-export const FATIAS_DO_E2E = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] as const
-
 /** O caso do censo passa de dois terços do prazo que a esteira lhe deu: o runner oscila, e a folga que sobra é de um terço. */
 export function acimaDeDoisTercos(caso: Pick<CasoMedido, 'duracaoMs' | 'prazoMs'>): boolean {
   return caso.duracaoMs * 3 > caso.prazoMs * 2
@@ -201,13 +198,27 @@ function terminou(execucao: Execucao): boolean {
 }
 
 /** O começo do nome do job de uma fatia do e2e, como o `ci.yml` o dá: `e2e <fatia>/<total> (…)`. `tools/ci/esteira.test.ts` o confere contra o `name` do job. */
-export function prefixoDoJobDeE2e(fatia: number): string {
-  return `e2e ${String(fatia)}/${String(FATIAS_DO_E2E.length)} `
+export function prefixoDoJobDeE2e(fatia: number, total: number): string {
+  return `e2e ${String(fatia)}/${String(total)} `
 }
 
-/** Toda fatia da matriz do e2e tem o seu job, e ele terminou em sucesso. */
-function e2eVerde(jobs: readonly JobDoGh[]): boolean {
-  return FATIAS_DO_E2E.every((fatia) => jobs.some((job) => job.name.startsWith(prefixoDoJobDeE2e(fatia)) && job.conclusion === 'success'))
+const NOME_DO_JOB_DE_E2E = /^e2e \d+\/(\d+) /
+
+/**
+ * As fatias de e2e de uma execução, pelo total escrito no nome dos jobs dela: o número é o que o `medir` deu naquele commit,
+ * e muda de uma execução para outra. Vazia quando não há job de e2e expandido (o `medir` caiu e a matriz nem nasceu).
+ */
+export function fatiasDoE2eNosJobs(jobs: readonly JobDoGh[]): number[] {
+  const total = Math.max(0, ...jobs.map((job) => Number(NOME_DO_JOB_DE_E2E.exec(job.name)?.[1] ?? 0)))
+  return Array.from({ length: total }, (_, posicao) => posicao + 1)
+}
+
+/** Há e2e na execução, e toda fatia dele tem o seu job, terminado em sucesso. */
+function e2eVerde(jobs: readonly JobDoGh[], fatias: readonly number[]): boolean {
+  return (
+    fatias.length > 0 &&
+    fatias.every((fatia) => jobs.some((job) => job.name.startsWith(prefixoDoJobDeE2e(fatia, fatias.length)) && job.conclusion === 'success'))
+  )
 }
 
 /**
@@ -217,11 +228,12 @@ function e2eVerde(jobs: readonly JobDoGh[]): boolean {
 export function ultimaComE2eVerde(
   execucoes: readonly Execucao[],
   jobsDe: (execucao: number) => JobDoGh[],
-): { execucao: Execucao; foraDoE2e: string[] } | undefined {
+): { execucao: Execucao; foraDoE2e: string[]; fatias: number[] } | undefined {
   const terminadas = execucoes.filter(terminou).sort((a, b) => b.criadaEm.localeCompare(a.criadaEm))
   for (const execucao of terminadas) {
     const jobs = jobsDe(execucao.id)
-    if (e2eVerde(jobs)) return { execucao, foraDoE2e: jobsSemPassar(jobs) }
+    const fatias = fatiasDoE2eNosJobs(jobs)
+    if (e2eVerde(jobs, fatias)) return { execucao, foraDoE2e: jobsSemPassar(jobs), fatias }
   }
   return undefined
 }
@@ -250,10 +262,10 @@ export function argumentosDoDownloadDaFatia(execucao: number, fatia: number, pas
 }
 
 /** As fatias sem relatório a ler: as que não têm artefato na execução, e as que têm, mas expirado. */
-export function fatiasSemRelatorio(artefatos: readonly ArtefatoDoGh[]): { faltando: number[]; expiradas: number[] } {
+export function fatiasSemRelatorio(artefatos: readonly ArtefatoDoGh[], fatias: readonly number[]): { faltando: number[]; expiradas: number[] } {
   const faltando: number[] = []
   const expiradas: number[] = []
-  for (const fatia of FATIAS_DO_E2E) {
+  for (const fatia of fatias) {
     const artefato = artefatos.find((candidato) => candidato.name === nomeDoArtefatoDaFatia(fatia))
     if (artefato === undefined) faltando.push(fatia)
     else if (artefato.expired) expiradas.push(fatia)
@@ -275,7 +287,7 @@ export type Censo =
   | { tipo: 'lista'; execucao: Execucao; foraDoE2e: string[]; casos: CasoDoCenso[] }
 
 /**
- * O censo da execução mais nova com o e2e verde (`ultimaComE2eVerde`): com todas as fatias de `FATIAS_DO_E2E` a ler, a lista dos casos acima de dois terços do prazo; com fatia
+ * O censo da execução mais nova com o e2e verde (`ultimaComE2eVerde`): com todas as fatias dela a ler, a lista dos casos acima de dois terços do prazo; com fatia
  * faltando ou expirada, nada é lido, porque lista de uma parte da suíte passaria pela suíte inteira.
  */
 export function fazerOCenso(
@@ -286,10 +298,10 @@ export function fazerOCenso(
 ): Censo {
   const lida = ultimaComE2eVerde(execucoes, jobsDe)
   if (lida === undefined) return { tipo: 'sem-verde' }
-  const { execucao, foraDoE2e } = lida
-  const { faltando, expiradas } = fatiasSemRelatorio(artefatosDe(execucao.id))
+  const { execucao, foraDoE2e, fatias } = lida
+  const { faltando, expiradas } = fatiasSemRelatorio(artefatosDe(execucao.id), fatias)
   if (faltando.length > 0 || expiradas.length > 0) return { tipo: 'incompleto', execucao, foraDoE2e, faltando, expiradas }
-  return { tipo: 'lista', execucao, foraDoE2e, casos: casosDoCenso(FATIAS_DO_E2E.map((fatia) => ({ fatia, relatorio: relatorioDe(execucao.id, fatia) }))) }
+  return { tipo: 'lista', execucao, foraDoE2e, casos: casosDoCenso(fatias.map((fatia) => ({ fatia, relatorio: relatorioDe(execucao.id, fatia) }))) }
 }
 
 export function codigoDoCenso(censo: Censo): 0 | 1 | 2 {

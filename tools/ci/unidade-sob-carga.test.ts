@@ -50,6 +50,7 @@ describe('quem sobe processo ou build declara o próprio prazo', () => {
     ['tools/ci/scripts.test.ts', 'scripts ci:* reais'],
     ['tools/ci/conferir-entregas.test.ts', 'ci:conferir-entregas, a terceira camada do RF14'],
     ['tools/ci/esteira.test.ts', 'esteira do GitHub (.github/workflows/ci.yml)'],
+    ['tools/ci/medir.test.ts', 'o script que o job `medir` roda'],
     ['tools/guardas/filtros-casam.test.ts', 'nenhum filtro casa vazio (X8)'],
     ['tools/guardas/guardas.test.ts', 'tamanho com catraca (RF11, R37)'],
     ['tools/processo/harness/aviso-de-sessao.test.ts', 'o hook de entrada com o prefixo /seguir (RF29)'],
