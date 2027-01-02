@@ -28,7 +28,7 @@
   O caso de unidade ou de integração que a tarefa alterou e que gasta mais de metade do prazo fica vermelho no portão, com o nome e o tempo, antes de cair na esteira.
 - [ ] **11.0 — Dois Orquestradores conduzem sem se atropelar** (grande)
   Cada Orquestrador sabe qual spec é a dele, com a sua vigia e a sua limpeza, e os passos do `/seguir` dizem como conduzir duas specs.
-- [ ] **12.0 — O ensaio: duas specs de mentira, da abertura ao pouso** (grande)
+- [x] **12.0 — O ensaio: duas specs de mentira, da abertura ao pouso** (grande)
   Um teste leva duas specs e uma correção avulsa da abertura aos dois pousos, num repositório temporário, na ordem em que as coisas acontecem.
 
 ## Dependências e paralelismo
