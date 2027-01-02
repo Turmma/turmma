@@ -1,6 +1,7 @@
 import { defaultServerConditions } from 'vite'
 import { availableParallelism } from 'node:os'
 import { defineConfig } from 'vitest/config'
+import { medicaoDosCasos, VARIAVEL_DO_RELATORIO_DOS_CASOS } from './tools/testes/duracao-dos-casos.ts'
 import { limiteDeTrabalhadores } from './tools/testes/limite-de-trabalhadores.ts'
 
 // Os projetos que rodam em paralelo (`unidade` e `processo`) usam o mesmo limite: o Vitest 5 recusa projetos de `maxWorkers` diferentes no
@@ -45,6 +46,8 @@ export default defineConfig({
   ssr: { resolve: { conditions: condicoes } },
   environments: { __vitest__: { resolve: { conditions: condicoes } } },
   test: {
+    // Só o portão da tarefa posta a variável (`tools/testes/duracao-dos-casos.ts`): sem ela, os repórteres de sempre.
+    ...medicaoDosCasos(process.env[VARIAVEL_DO_RELATORIO_DOS_CASOS]),
     projects: [
       {
         extends: true,

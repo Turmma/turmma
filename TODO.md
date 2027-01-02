@@ -6828,3 +6828,8 @@ Rodadas 1 e 2 (`tasks/prd-chat-e-ferramentas-professor/validacao.md`, seção 6 
 ## Da correção 2027-01-01-testes-web-sob-carga, fora dela
 
 - [ ] `apps/web/src/api/client.test.ts` não prova que o `shouldRetry` devolve `false` para `NAO_ENCONTRADO`: hoje o 404 só é provado de forma indireta, pelas telas. (dono: Implementador, em `/corrigir`)
+
+## Da specs-em-paralelo, tarefa 10.0
+
+- [ ] `.claude/skills/executar-task/SKILL.md`, "O portão mede os casos de e2e que a tarefa alterou": o portão mede também os de unidade e de integração (`tools/testes/duracao-dos-casos.ts`), e o caso movido de arquivo conta como novo nessas duas camadas (revisor-geral, rodadas 1 e 2). (dono: a tarefa 3.0, que altera o arquivo)
+- [ ] Brecha no `.tsx`: `stripCommentsAndTrim` (`tools/ci/duracao-do-e2e.ts`) lê o trecho sempre como `.ts`, e a mudança só no que vem depois de `//` num texto de JSX, na mesma linha, isenta o caso. Passar o tipo do arquivo ao leitor muda o comportamento da régua. O limite está no cabeçalho de `tools/testes/duracao-dos-casos.ts` (revisor-geral, rodada 1). (dono: Implementador, em `/corrigir`)

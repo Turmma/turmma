@@ -167,7 +167,7 @@ térreo e dos andares de spec, recusa enquanto a vez do Validador for de outra s
 | RF13.2 | o `ci.yml` usa a saída do `medir` na matriz e `strategy.job-total` no nome e no `--shard`; nenhum número fixo | unidade | escrever `/14` |
 | RF13.3 | o censo lê 15 fatias de uma execução com 15, e acusa a que falta; execução sem job de e2e não é verde | unidade | lista fixa; `every` de lista vazia |
 | RF14.1 | caso de unidade alterado com 2,6 s de 5 s, nas duas medidas: vermelho, com nome e tempo; 2,4 s: passa; lento na carga e rápido sozinho: passa; lento e não alterado: passa | unidade | uma por condição |
-| RF14.2 | o mesmo na integração, e no caso com prazo próprio já no HEAD | unidade | usar o prazo padrão |
+| RF14.2 | o mesmo na integração, e no caso com prazo próprio já no HEAD, achado pelo arquivo, pelos `describe` e pelo título (o caso movido de arquivo conta como novo) | unidade | usar o prazo padrão |
 | RF14.3 | o caso lento que ganha prazo maior na própria tarefa: vermelho | unidade | ler o prazo da árvore |
 | RF14.4 | prazo do `verificar`: 2.623 commits dão 16 min, 4.000 dão 17; histórico raso reprova; os commits são os de todas as refs, como o gitleaks varre | unidade | constante; contar só o HEAD |
 | RF15.1 | a lista da F7, copiada como fixture, é acusada e cita `Conversa.tsx`; a de `telas-do-professor` passa | unidade | ignorar arquivo em comum |

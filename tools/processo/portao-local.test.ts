@@ -1,5 +1,5 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -177,7 +177,8 @@ echo '{"numFailedTests":0}' > "$relatorio"
       'tasks/prd-x/3_task.md',
       `# Tarefa\n\n**Subagentes obrigatórios:** \`test-engineer\`\n\n## Mutações\n\n\`\`\`mutacao\narquivo: tools/alvo.ts\nteste: ${teste}\n- export const vale = true\n+ export const vale = false\n\`\`\`\n`,
     )
-    escrever('falsos/npm', '#!/bin/sh\n', 0o755)
+    // A unidade dos alvos pede o relatório da duração dos casos, e sem ele o portão fica vermelho: aqui, nenhum caso.
+    escrever('falsos/npm', '#!/bin/sh\nif [ -n "$EDUCA_RELATORIO_DOS_CASOS" ]; then echo \'{"casos":[]}\' > "$EDUCA_RELATORIO_DOS_CASOS"; fi\n', 0o755)
     escrever('falsos/docker', '#!/bin/sh\n', 0o755)
     escrever('falsos/npx', NPX_FALSO, 0o755)
     escrever('.gitignore', '.processo/\ndiario.txt\n*.lock\n')
@@ -272,6 +273,123 @@ echo '{"numFailedTests":0}' > "$relatorio"
     expect(portao.saida()).not.toContain(ESPERANDO)
     expect(await portao.terminou).toBe(0)
     expect(diario()).toEqual(['unidade presa sem-dono', 'unidade presa sem-dono'])
+  })
+})
+
+// X9, RF14: a régua da duração dos casos só vale se o portão a chamar nas duas suítes e o vermelho dela não deixar carimbo.
+describe('o portão da tarefa mede a duração dos casos na unidade e na integração', { timeout: 60_000 }, () => {
+  const script = join(dirname(fileURLToPath(import.meta.url)), 'portao-local.ts')
+  const modulos = join(dirname(fileURLToPath(import.meta.url)), '../../node_modules')
+  const raizes: string[] = []
+  afterAll(() => {
+    for (const raiz of raizes) rmSync(raiz, { recursive: true, force: true })
+  })
+
+  const UNIDADE = 'tools/lento.test.ts'
+  const INTEGRACAO = 'apps/api/test/lento.int.test.ts'
+  const relatorio = (arquivo: string, projeto: string, duracaoMs: number, prazoMs: number) =>
+    JSON.stringify({ casos: [{ arquivo, linha: 1, titulo: 'lento', projeto, duracaoMs, prazoMs }] })
+  const unidade = (duracaoMs: number) => relatorio(UNIDADE, 'unidade', duracaoMs, 5_000)
+  const integracao = (duracaoMs: number) => relatorio(INTEGRACAO, 'integracao', duracaoMs, 60_000)
+
+  /** O `npm` faz o papel da suíte de unidade, e o `npx`, o da integração e o da corrida sozinho: cada um copia o relatório que o teste deixou, se deixou. */
+  const copiar = (nome: string) => `if [ -n "$EDUCA_RELATORIO_DOS_CASOS" ] && [ -f "relatorios/${nome}" ]; then cp "relatorios/${nome}" "$EDUCA_RELATORIO_DOS_CASOS"; fi`
+  const NPM = `#!/bin/sh
+echo "npm $* banco=\${EDUCA_BANCO_NOVO:-0}" >> diario.txt
+${copiar('unidade')}
+[ "$2" != test:unidade ] || [ ! -f relatorios/suite-cai ]
+`
+  const NPX = `#!/bin/sh
+echo "npx $* banco=\${EDUCA_BANCO_NOVO:-0}" >> diario.txt
+case "$5" in
+  *:*) ${copiar('$4-sozinho')}; [ ! -f relatorios/sozinho-cai ] ;;
+  *) ${copiar('$4')} ;;
+esac
+`
+
+  /** O portão da tarefa inteiro sobre um teste de unidade e um de integração novos na árvore. `antes` é o que já estava em `.processo/`. */
+  function rodar(relatorios: Record<string, string>, antes: Record<string, string> = {}) {
+    const raiz = mkdtempSync(join(tmpdir(), 'portao-duracao-'))
+    raizes.push(raiz)
+    const escrever = (arquivo: string, texto: string, modo = 0o644) => {
+      mkdirSync(dirname(join(raiz, arquivo)), { recursive: true })
+      writeFileSync(join(raiz, arquivo), texto, { mode: modo })
+    }
+    escrever('tasks/prd-x/3_task.md', '# Tarefa\n\n**Subagentes obrigatórios:** `test-engineer`\n')
+    escrever('falsos/npm', NPM, 0o755)
+    escrever('falsos/npx', NPX, 0o755)
+    escrever('falsos/docker', '#!/bin/sh\necho "docker $*" >> diario.txt\n', 0o755)
+    escrever('.gitignore', '.processo/\nrelatorios/\ndiario.txt\nfila.lock\nnode_modules\n')
+    symlinkSync(modulos, join(raiz, 'node_modules'))
+    const git = (...argumentos: string[]) => execFileSync('git', argumentos, { cwd: raiz, stdio: 'pipe' })
+    git('init', '-q')
+    git('add', '-A')
+    git('-c', 'user.email=t@exemplo.com', '-c', 'user.name=Teste', '-c', 'core.hooksPath=/dev/null', 'commit', '-q', '-m', 'base')
+    escrever(UNIDADE, "it('lento', () => {})\n")
+    escrever(INTEGRACAO, "it('lento', () => {})\n")
+    for (const [nome, texto] of Object.entries(relatorios)) escrever(`relatorios/${nome}`, texto)
+    for (const [arquivo, texto] of Object.entries(antes)) escrever(arquivo, texto)
+    const saida = spawnSync(process.execPath, [...process.execArgv, script, '--tarefa', 'tasks/prd-x/3_task.md'], {
+      cwd: raiz,
+      encoding: 'utf8',
+      timeout: 45_000,
+      env: { ...process.env, PATH: `${join(raiz, 'falsos')}:${process.env['PATH'] ?? ''}`, CLAUDE_PROJECT_DIR: raiz, EDUCA_FILA_DE_CARGA: join(raiz, 'fila.lock') },
+    })
+    const diario = readFileSync(join(raiz, 'diario.txt'), 'utf8').split('\n').filter(Boolean)
+    return { saida: saida.stdout, status: saida.status, diario, carimbado: existsSync(join(raiz, '.processo/portao.json')) }
+  }
+
+  it('com os casos dentro do limite nas duas suítes, o portão passa e carimba, sem rodar nada de novo', () => {
+    const { status, carimbado, diario } = rodar({ unidade: unidade(100), integracao: integracao(100) })
+    expect(status).toBe(0)
+    expect(carimbado).toBe(true)
+    expect(diario.filter((linha) => linha.includes('.test.ts:'))).toEqual([])
+  })
+
+  it('o caso lento da unidade roda de novo sozinho, reprova com o nome e o tempo, e não grava carimbo', () => {
+    const { saida, status, carimbado, diario } = rodar({ unidade: unidade(4_000), 'unidade-sozinho': unidade(3_000), integracao: integracao(100) })
+    expect(saida).toContain('✗ portão local vermelho na duração dos casos: 1 caso(s) de unidade')
+    expect(saida).toContain(`${UNIDADE}:1 (unidade) levou 4,0 s na suíte e 3,0 s sozinho (limite 2,5 s) — lento`)
+    expect(diario).toContain(`npx vitest run --project unidade ${UNIDADE}:1 banco=0`)
+    // Reprovou na unidade: a integração dos alvos nem começa.
+    expect(diario.filter((linha) => linha.includes('--project integracao'))).toEqual([])
+    expect(carimbado).toBe(false)
+    expect(status).toBe(1)
+  })
+
+  it('o caso lento da integração roda de novo sozinho, sem limpar o banco e com os workers parados, reprova e não grava carimbo', () => {
+    const { saida, status, carimbado, diario } = rodar({ unidade: unidade(100), integracao: integracao(40_000), 'integracao-sozinho': integracao(35_000) })
+    expect(saida).toContain(`${INTEGRACAO}:1 (integracao) levou 40,0 s na suíte e 35,0 s sozinho (limite 30,0 s) — lento`)
+    expect(saida).toContain('✗ portão local vermelho na duração dos casos')
+    const daIntegracao = diario.filter((linha) => linha.includes('--project integracao') || linha.startsWith('docker '))
+    expect(daIntegracao).toEqual([
+      expect.stringMatching(/^docker .* stop /),
+      `npx vitest run --project integracao ${INTEGRACAO} banco=1`,
+      `npx vitest run --project integracao ${INTEGRACAO}:1 banco=0`,
+    ])
+    expect(carimbado).toBe(false)
+    expect(status).toBe(1)
+  })
+
+  it('a suíte que cai continua vermelha pela suíte, mesmo com os casos medidos dentro do limite', () => {
+    const { saida, carimbado } = rodar({ unidade: unidade(100), 'suite-cai': '', integracao: integracao(100) })
+    expect(saida).toContain('✗ portão local vermelho em unidade.')
+    expect(carimbado).toBe(false)
+  })
+
+  it('o relatório que sobrou de uma corrida anterior não mede nada: nem o da suíte, nem o do caso sozinho', () => {
+    const daSuite = rodar({ integracao: integracao(100) }, { '.processo/casos-duracao.json': unidade(100) })
+    expect(daSuite.saida).toContain('o relatório de duração dos casos de unidade não existe ou não se lê')
+    expect(daSuite.carimbado).toBe(false)
+    const doSozinho = rodar({ unidade: unidade(4_000), integracao: integracao(100) }, { '.processo/casos-duracao-sozinho.json': unidade(100) })
+    expect(doSozinho.saida).toContain('não passou ou não se mediu sozinho')
+    expect(doSozinho.carimbado).toBe(false)
+  })
+
+  it('a corrida do caso sozinho que cai reprova, mesmo tendo medido o caso como rápido', () => {
+    const { saida, carimbado } = rodar({ unidade: unidade(4_000), 'unidade-sozinho': unidade(100), 'sozinho-cai': '', integracao: integracao(100) })
+    expect(saida).toContain('não passou ou não se mediu sozinho')
+    expect(carimbado).toBe(false)
   })
 })
 

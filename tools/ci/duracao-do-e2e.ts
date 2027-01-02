@@ -218,6 +218,14 @@ export function semComentarios(texto: string): string {
   return semComentariosComFaixas(texto).texto
 }
 
+/**
+ * O trecho de código sem comentários e sem as pontas em branco, para quem compara um caso com o do HEAD fora daqui
+ * (`tools/testes/duracao-dos-casos.ts`).
+ */
+export function stripCommentsAndTrim(texto: string): string {
+  return semComentarios(texto).trim()
+}
+
 /** O `semComentarios` e as faixas `[início, fim)` do texto original que ele tirou, em ordem: é com elas que um deslocamento do texto lido volta a ser do original. */
 function semComentariosComFaixas(texto: string): { texto: string; faixas: [number, number][] } {
   const ts = carregarTypescript()
@@ -251,7 +259,7 @@ function semComentariosComFaixas(texto: string): { texto: string; faixas: [numbe
  * O `typescript` só se carrega quando um spec é lido: o `playwright.config.ts` importa este módulo, e não precisa dele. Sem `import.meta`,
  * que o Playwright não aceita neste arquivo (ele o lê como CommonJS); o portão e a esteira rodam na raiz do repositório.
  */
-function carregarTypescript(): typeof TS {
+export function carregarTypescript(): typeof TS {
   typescript ??= createRequire(join(process.cwd(), 'package.json'))('typescript') as typeof TS
   return typescript
 }
@@ -283,7 +291,7 @@ function comentariosDaTrivia(texto: string, de: number, ate: number): [number, n
 }
 
 /** As constantes do spec que são só números e `*` (`const PRAZO_DO_ROTEIRO_MS = 8 * 60_000`), para o `test.setTimeout(PRAZO_DO_ROTEIRO_MS)`. */
-function constantesNumericas(texto: string): Map<string, number> {
+export function constantesNumericas(texto: string): Map<string, number> {
   const constantes = new Map<string, number>()
   for (const declaracao of texto.matchAll(/^(?:export\s+)?const\s+(\w+)\s*=\s*([\d_]+(?:\s*\*\s*[\d_]+)*)\s*$/gm)) {
     const fatores = (declaracao[2] ?? '').split('*').map((fator) => Number(fator.replaceAll('_', '')))
@@ -384,15 +392,22 @@ export function casosDeTituloDeModelo(textoBruto: string): CasoDeTituloDeModelo[
   })
 }
 
+/** O conteúdo do arquivo no HEAD, ou `null` quando ele não está lá (arquivo novo, repositório sem commit). */
+export function textoDoHead(raiz: string, arquivo: string): string | null {
+  try {
+    return execFileSync('git', ['show', `HEAD:${arquivo}`], { cwd: raiz, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] })
+  } catch {
+    return null
+  }
+}
+
 /** Os casos dos specs de `e2e/` no HEAD. Sem HEAD (repositório sem commit), nenhum. */
 function casosDoHead(raiz: string): CasoDoSpec[] {
   try {
     const arquivos = execFileSync('git', ['ls-tree', '-r', '--name-only', 'HEAD', '--', 'e2e/'], { cwd: raiz, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
       .split('\n')
       .filter((arquivo) => arquivo.endsWith('.spec.ts'))
-    return arquivos.flatMap((arquivo) =>
-      casosDoSpec(execFileSync('git', ['show', `HEAD:${arquivo}`], { cwd: raiz, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] })),
-    )
+    return arquivos.flatMap((arquivo) => casosDoSpec(textoDoHead(raiz, arquivo) ?? ''))
   } catch {
     return []
   }
@@ -465,7 +480,8 @@ export function casosLentos(casos: readonly CasoMedido[], limiteDe: (caso: CasoM
   return casos.filter((caso) => caso.duracaoMs > limiteDe(caso)).sort((a, b) => b.duracaoMs - a.duracaoMs)
 }
 
-function segundos(ms: number): string {
+/** O tempo em segundos, com uma casa e vírgula, como as mensagens do portão o escrevem. */
+export function segundos(ms: number): string {
   return (ms / 1000).toFixed(1).replace('.', ',')
 }
 
@@ -496,7 +512,7 @@ const SEM_TEXTOS: TextosDoSpec = { arvore: [], head: [], modeloDaArvore: [], mod
 
 function textosDoSpec(raiz: string, arquivo: string): TextosDoSpec {
   try {
-    const head = execFileSync('git', ['show', `HEAD:${arquivo}`], { cwd: raiz, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] })
+    const head = textoDoHead(raiz, arquivo) ?? ''
     const arvore = readFileSync(join(raiz, arquivo), 'utf8')
     return { arvore: casosDoSpec(arvore), head: casosDoSpec(head), modeloDaArvore: casosDeTituloDeModelo(arvore), modeloDoHead: casosDeTituloDeModelo(head) }
   } catch {

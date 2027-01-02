@@ -26,3 +26,7 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2027-01-01 03:06:27 | `infra-guardian` | 4ª | APROVADO | `revisao-spec` | 3, abaixo |
 | 2027-01-01 03:06:55 | `test-engineer` | 4ª | REPROVADO | `revisao-spec` | `techspec.md:60` e `cenarios.md:93`: pela letra do item 2, uma tarefa nova de `a` passa na frente da correção da própria `a`. |
 | 2027-01-01 03:08:10 | `test-engineer` | 5ª | APROVADO | `revisao-spec` | `cenarios.md:17` e `techspec.md:60`: o `abrir <n> <checkout>` não recebe para que é a linha. A Tech Spec fala no "`abrir` para ela" sem dizer como o comando… |
+| 2027-01-01 13:03:42 | `infra-guardian` | 1ª | APROVADO | `10_task` | Projetos sem medição: `tools/testes/duracao-dos-casos.ts`, em `projetoMedido`, não mede `infra` nem `processo`, que têm o mesmo prazo de 60 s e também podem… |
+| 2027-01-01 13:04:39 | `test-engineer` | 1ª | REPROVADO | `10_task` | testei os dois com mutantes numa cópia em scratchpad, sem tocar a árvore. Nos dois, os 43 casos da régua continuaram verdes. O único vermelho foi da própria… |
+| 2027-01-01 13:04:47 | `revisor-geral` | 1ª | APROVADO | `10_task` | Brecha no `.tsx`: `tools/ci/duracao-do-e2e.ts`, `stripCommentsAndTrim`, lê o trecho sempre como `.ts`. |
+| 2027-01-02 02:38:37 | `revisor-geral` | 2ª | APROVADO | `10_task` | Skill ainda desatualizada: `.claude/skills/executar-task/SKILL.md:152` diz que o portão mede só os casos de e2e. |

@@ -6,6 +6,7 @@
 //   node tools/processo/portao-local.ts --tarefa [documento.md] [testes...]
 //                                                               o portão da tarefa: tipos, lint, unidade, os testes alterados
 //                                                               (o caso de e2e alterado que passa de metade do prazo dele, 15 s sem prazo próprio, fica vermelho: tools/ci/duracao-do-e2e.ts)
+//                                                               (o de unidade ou de integração que passa da metade roda de novo sozinho antes de reprovar: tools/testes/duracao-dos-casos.ts)
 //                                                               e as mutações do documento (tools/processo/mutacoes.ts)
 //   node tools/processo/portao-local.ts --e2e --infra           o portão completo, na máquina: o que a esteira roda a cada push
 //   node tools/processo/portao-local.ts conferir <documento>     diz se o carimbo vale para o código atual
@@ -18,6 +19,15 @@ import { ARGUMENTOS_COMPOSE, PROJETO_TESTE, servicosDeJob } from '../ci/compose.
 import { arquivoDoRelatorioDoE2e, casosIsentosPorSoRename, motivoDaDuracaoDoE2e, VARIAVEL_DO_RELATORIO_DO_E2E } from '../ci/duracao-do-e2e.ts'
 import { e2eDosLiteraisRemovidos } from '../ci/e2e-que-cita-literal.ts'
 import { garantirFilaDeCarga } from '../ci/fila-de-carga.ts'
+import {
+  arquivoDoRelatorioDosCasos,
+  casosDoRelatorio,
+  comandoDoCasoSozinho,
+  motivoDaDuracaoDosCasos,
+  projetoMedido,
+  VARIAVEL_DO_RELATORIO_DOS_CASOS,
+  type ProjetoMedido,
+} from '../testes/duracao-dos-casos.ts'
 import { arquivoDaTrava, tomarTravaDoAmbiente } from '../testes/trava-do-ambiente.ts'
 import { avisoDaDivergenciaSoNoDocumento, motivoDaDivergenciaSemCenarios } from './divergencias.ts'
 import { testesDasMigrations } from './migrations-puxam-testes.ts'
@@ -173,13 +183,39 @@ if (daTarefa) {
   rmSync(relatorioDoE2e, { force: true })
   mkdirSync(dirname(relatorioDoE2e), { recursive: true })
 }
+// A duração dos casos de unidade e de integração: o mesmo arranjo, com o repórter do Vitest (`tools/testes/duracao-dos-casos.ts`).
+const relatorioDosCasos = arquivoDoRelatorioDosCasos(raiz)
 /**
- * O ambiente do comando: o do banco que ele começa (`PassoDoPortao.bancoNovo`) e, no e2e da tarefa, o arquivo onde o
- * Playwright grava a duração dos casos. A variável sai também do ambiente herdado, e não só deixa de ser posta.
+ * O ambiente do comando: o do banco que ele começa (`PassoDoPortao.bancoNovo`) e o arquivo onde o Playwright (no e2e da tarefa)
+ * ou o Vitest (na unidade e na integração) grava a duração dos casos. A variável sai também do ambiente herdado, e não só
+ * deixa de ser posta.
  */
 function ambienteDoPasso(passo: PassoDoPortao): NodeJS.ProcessEnv {
-  const ambiente = { ...process.env, EDUCA_BANCO_NOVO: passo.bancoNovo ? '1' : undefined }
+  const ambiente = {
+    ...process.env,
+    EDUCA_BANCO_NOVO: passo.bancoNovo ? '1' : undefined,
+    [VARIAVEL_DO_RELATORIO_DOS_CASOS]: projetoMedido(passo) !== null ? relatorioDosCasos : undefined,
+  }
   return daTarefa && passo.comando.includes('tools/ci/e2e.ts') ? { ...ambiente, [VARIAVEL_DO_RELATORIO_DO_E2E]: relatorioDoE2e } : ambiente
+}
+
+/** O caso lento da suíte roda de novo, só ele, sobre o ambiente que a suíte deixou (o banco não se limpa de novo). */
+function runAlone(passo: PassoDoPortao, projeto: ProjetoMedido, arquivo: string, linha: number) {
+  const sozinho = join(raiz, '.processo/casos-duracao-sozinho.json')
+  rmSync(sozinho, { force: true })
+  const ambiente = { ...ambienteDoPasso(passo), EDUCA_BANCO_NOVO: undefined, [VARIAVEL_DO_RELATORIO_DOS_CASOS]: sozinho }
+  return rodar(comandoDoCasoSozinho(projeto, arquivo, linha), ambiente) ? casosDoRelatorio(sozinho) : null
+}
+const casosLentosDemais: string[] = []
+/** Roda o passo e, na unidade e na integração dos alvos (só o portão da tarefa as tem), mede os casos logo em seguida, a integração ainda sem os workers de pé. */
+function runAndMeasure(passo: PassoDoPortao): boolean {
+  const projeto = projetoMedido(passo)
+  if (projeto !== null) rmSync(relatorioDosCasos, { force: true })
+  if (!rodar(passo.comando, ambienteDoPasso(passo))) return false
+  if (projeto === null) return true
+  const motivo = motivoDaDuracaoDosCasos(raiz, relatorioDosCasos, projeto, (arquivo, linha) => runAlone(passo, projeto, arquivo, linha))
+  if (motivo !== null) casosLentosDemais.push(motivo)
+  return motivo === null
 }
 
 // O documento e o texto das mutações são lidos aqui, e não depois das suítes: a sequência também derruba os workers antes das mutações de integração.
@@ -217,7 +253,12 @@ const dependencias = rodar('[ -f node_modules/.package-lock.json ] && [ ! packag
 // A sequência vem de `sequencia-do-portao.ts`: a ordem dos comandos e o `stop` dos workers antes da integração têm teste lá.
 const mutacoesDeIntegracao = textoDoDocumento !== null && mutacaoDeIntegracao(lerMutacoes(textoDoDocumento).mutacoes)
 const sequencia = sequenciaDoPortao(suites, { alvos, docker: ['docker', ...ARGUMENTOS_COMPOSE], servicosDeJob: servicosDeJob(), mutacoesDeIntegracao })
-const falhou = !dependencias ? 'dependências' : sequencia.find((passo) => !rodar(passo.comando, ambienteDoPasso(passo)))?.suite
+const falhou = !dependencias ? 'dependências' : sequencia.find((passo) => !runAndMeasure(passo))?.suite
+
+if (casosLentosDemais.length > 0) {
+  process.stdout.write(`\n✗ portão local vermelho na duração dos casos: ${casosLentosDemais.join('\n')}\nNenhum carimbo gravado.\n`)
+  process.exit(1)
+}
 
 if (falhou) {
   process.stdout.write(`\n✗ portão local vermelho em ${falhou}. Nenhum carimbo gravado.\n`)

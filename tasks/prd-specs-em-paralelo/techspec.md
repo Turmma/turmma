@@ -169,6 +169,9 @@ segundo espera (D79).
 Um repórter do Vitest grava a duração dos casos de unidade e integração. O caso do diff que passa de metade do prazo **do HEAD**,
 como no e2e, é medido de novo sozinho. Acima outra vez, reprova.
 
+Na unidade e na integração o prazo do HEAD se acha pelo arquivo, pelos títulos dos `describe` e pelo do caso: o caso movido de arquivo
+conta como novo (no e2e ele leva o prazo, achado pelo título em qualquer spec).
+
 ## 8. Uso de IA
 
 Nenhum.

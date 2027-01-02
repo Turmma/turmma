@@ -570,6 +570,8 @@ describe('hooks sobre um repositório de verdade', { timeout: 60_000 }, () => {
     const git = (...args: string[]) => execFileSync('git', args, { cwd: raiz, stdio: 'pipe' })
     // Cada suíte do portão da tarefa deixa uma marca: o vermelho do documento tem de vir antes de todas elas.
     const scripts = Object.fromEntries(['typecheck', 'lint', 'guarda:segredo', 'guarda:dependencias', 'test:unidade', 'test', 'test:e2e', 'test:infra'].map((nome) => [nome, 'touch suite-rodou']))
+    // A unidade pede o relatório da duração dos casos, e sem ele o portão fica vermelho: aqui, nenhum caso.
+    scripts['test:unidade'] = `touch suite-rodou && echo '{"casos":[]}' > "$EDUCA_RELATORIO_DOS_CASOS"`
     writeFileSync(join(raiz, 'package.json'), JSON.stringify({ scripts }))
     writeFileSync(join(raiz, 'package-lock.json'), '{}\n')
     mkdirSync(join(raiz, 'node_modules'), { recursive: true })
