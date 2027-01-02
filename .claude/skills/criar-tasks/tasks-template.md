@@ -1,6 +1,9 @@
 # Tarefas — [nome da funcionalidade]
 
 **PRD:** `prd.md` · **Tech Spec:** `techspec.md`
+**Migrations reservadas:** nenhuma
+<!-- A faixa que a spec pode usar (`0083 a 0085`), ou `nenhuma`. Se o `lista.ts` acusa o fim estreito e a lista não se
+     redesenha, acrescente a linha própria `**Fim estreito:** <arquivo e por que não se divide>`. -->
 <!-- Quantas estão concluídas não se escreve aqui: `node tools/processo/estado.ts` conta pela lista. -->
 
 ## Lista

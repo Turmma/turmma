@@ -4,6 +4,7 @@
 //   node tools/processo/estado.ts [funcionalidade]            relatório em texto
 //   node tools/processo/estado.ts [funcionalidade] --json     o mesmo, para o orquestrador
 //   node tools/processo/estado.ts --resumo                    as linhas do hook de início de sessão
+//   node tools/processo/estado.ts --pode-gerar-tarefas <funcionalidade>   o `criar-tasks` dela parte, ou espera a retro?
 //
 // Existe porque, em 08/10/2026, três fontes diziam três coisas da F3: o `ROADMAP.md` a mostrava como não começada,
 // o cabeçalho do `tasks.md` dizia "0 de 19" e o hook de início de sessão anunciava a F2 como próxima. Só o
@@ -14,7 +15,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { arquivosAlterados, DOCUMENTO_QUE_UMA_SUITE_LE } from './caducidade.ts'
 import { lerRevisoes, REVISORES_COM_VETO, revisoresObrigatorios, type Revisao } from './documento-de-revisao.ts'
-import { PREFIXO_DA_BRANCH_DE_SPEC } from './quadro.ts'
+import { andaresDoGit } from './maquina.ts'
+import { PREFIXO_DA_BRANCH_DE_SPEC, recusa, type Resultado, SUFIXO_DA_LINHA, tenta } from './quadro.ts'
 
 export type Marca = 'pendente' | 'andamento' | 'concluida'
 
@@ -120,8 +122,10 @@ function lerColunaDeTarefas(conteudoTasks: string, coluna: number): Map<number, 
   if (inicio === -1) return new Map()
   const fim = conteudoTasks.indexOf('\n## ', inicio + 1)
   const secao = conteudoTasks.slice(inicio, fim === -1 ? undefined : fim)
+  // Só a primeira tabela: a de apoio, mais abaixo na mesma seção, não é dependência (na F7, uma delas prendeu a 9.0).
+  const tabela = /^\|.*(?:\n\|.*)*/m.exec(secao)?.[0] ?? ''
   const lidas = new Map<number, number[]>()
-  for (const linha of secao.split('\n')) {
+  for (const linha of tabela.split('\n')) {
     const celulas = linha.split('|').map((celula) => celula.trim())
     const tarefa = /^(\d+)\.0$/.exec(celulas[1] ?? '')
     if (tarefa) lidas.set(Number(tarefa[1]), expandirTarefas(celulas[coluna] ?? ''))
@@ -437,11 +441,59 @@ export function resumo(raiz: string): string {
   return linhas.join('\n')
 }
 
+/** As specs que já pousaram: a pasta delas na `develop` tem `estado.md`. `null` quando a `develop` não se lê. */
+function specsPousadas(raiz: string): Set<string> | null {
+  const arquivos = tenta(raiz, 'ls-tree', '-r', '--name-only', 'develop', '--', 'tasks')
+  if (!arquivos.ok) return null
+  return new Set([...arquivos.saida.matchAll(/^tasks\/prd-([^/]+)\/estado\.md$/gm)].map((achado) => achado[1] ?? ''))
+}
+
+/** O que outra spec diz a quem quer gerar tarefas: nada (não conta), por que esperar, ou onde estão os achados dela. */
+type SobreAOutra = { impede: string } | { ateAqui: string } | null
+
+/** `andar` é `undefined` na spec que só existe como pasta pousada na `develop`. */
+function oQueAOutraDiz(outra: string, pousada: boolean, andar: string | undefined): SobreAOutra {
+  if (pousada || andar === undefined) return { impede: `${outra} pousou, e o retro.md dela não está nesta branch` }
+  if (!existsSync(andar)) return { impede: `a pasta do andar de ${outra} sumiu (${andar}): rode \`git worktree prune\`` }
+  const pasta = join(andar, 'tasks', `prd-${outra}`)
+  const tarefas = lerTarefas(ler(join(pasta, 'tasks.md')) ?? '')
+  if (tarefas.length === 0) return null
+  if (tarefas.every((tarefa) => tarefa.feita)) return { impede: `${outra} concluiu todas as tarefas, e o retro.md dela não está nesta branch` }
+  return { ateAqui: `  ${outra}, até aqui: ${join(pasta, 'achados', 'indice.md')} e "O que falhou" de ${join(pasta, 'estado.md')}` }
+}
+
+/**
+ * O `criar-tasks` de `funcionalidade` espera a retro de outra spec? Não espera a que ainda tem tarefa pendente (o plano
+ * se lê no andar dela, e a saída diz onde estão os achados até ali) nem a que não tem `tasks.md`. Espera a que concluiu
+ * todas e a que pousou, até o `retro.md` dela estar no checkout de quem pede.
+ */
+export function podeGerarTarefas(raiz: string, funcionalidade: string): Resultado {
+  const pousadas = specsPousadas(raiz)
+  if (pousadas === null) return recusa('a branch develop não se lê, e sem ela não se sabe que spec pousou')
+  const andares = new Map(
+    andaresDoGit(raiz)
+      .filter((andar) => andar.branch.startsWith(PREFIXO_DA_BRANCH_DE_SPEC) && !andar.branch.includes(SUFIXO_DA_LINHA))
+      .map((andar) => [andar.branch.slice(PREFIXO_DA_BRANCH_DE_SPEC.length), andar.pasta]),
+  )
+  const semRetro = [...new Set([...andares.keys(), ...pousadas])]
+    .filter((outra) => outra !== funcionalidade && !existsSync(join(raiz, 'tasks', `prd-${outra}`, 'retro.md')))
+    .sort()
+  const ditos = semRetro.map((outra) => oQueAOutraDiz(outra, pousadas.has(outra), andares.get(outra))).filter((dito) => dito !== null)
+  const impedem = ditos.flatMap((dito) => ('impede' in dito ? [dito.impede] : []))
+  if (impedem.length > 0) return recusa(`o criar-tasks de ${funcionalidade} espera a retro: ${impedem.join('; ')}.`)
+  const ateAqui = ditos.flatMap((dito) => ('ateAqui' in dito ? [dito.ateAqui] : []))
+  return { codigo: 0, texto: [`Pode gerar as tarefas de ${funcionalidade}.`, ...ateAqui].join('\n') }
+}
+
 if (import.meta.filename === process.argv[1]) {
   const raiz = process.env['CLAUDE_PROJECT_DIR'] ?? process.cwd()
   const argumentos = process.argv.slice(2)
   const nome = argumentos.find((argumento) => !argumento.startsWith('--'))
-  if (argumentos.includes('--resumo')) process.stdout.write(`${resumo(raiz)}\n`)
+  if (argumentos.includes('--pode-gerar-tarefas')) {
+    const resultado = nome === undefined ? recusa('use `estado.ts --pode-gerar-tarefas <funcionalidade>`') : podeGerarTarefas(raiz, nome)
+    process.stdout.write(`${resultado.texto}\n`)
+    process.exitCode = resultado.codigo
+  } else if (argumentos.includes('--resumo')) process.stdout.write(`${resumo(raiz)}\n`)
   else if (argumentos.includes('--json')) process.stdout.write(`${JSON.stringify(lerEstado(raiz, nome), null, 2)}\n`)
   else process.stdout.write(`${relatorio(lerEstado(raiz, nome))}\n`)
 }

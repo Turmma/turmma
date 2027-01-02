@@ -1,5 +1,5 @@
-import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -16,6 +16,7 @@ import {
   lerRoadmap,
   lerTarefas,
   lerValidacao,
+  podeGerarTarefas,
   PROXIMO_PASSO,
   relatorio,
   resumo,
@@ -518,5 +519,198 @@ describe('lerEstado e os textos, do disco', () => {
     expect(linhas.some((linha) => linha.startsWith('Decisões em aberto'))).toBe(false)
     const nada = repositorio({ 'ROADMAP.md': '# Roadmap\n\n## F2 — `onboarding-por-convite` [ ]\n' })
     expect(resumo(nada).split('\n')).toContain('Concluídas: nenhuma')
+  })
+})
+
+describe('só a primeira tabela da seção é dependência (X9, RF15.4)', () => {
+  const DUAS_TABELAS = `# Tarefas
+
+## Dependências e paralelismo
+
+Antes da tabela, uma frase.
+
+| Tarefa | Depende de | Pode correr em paralelo com |
+|---|---|---|
+| 1.0 | — | 2.0 |
+| 2.0 | 1.0 | — |
+
+O que não é tarefa e tem de estar feito antes:
+
+| Antes da | O quê | Dono |
+|---|---|---|
+| 1.0 | a prova do 2.0 | 9.0 |
+| 9.0 | a correção 3.0 | Orquestrador |
+`
+
+  it('a tabela de apoio, mais abaixo, não prende a tarefa nem muda o que corre junto', () => {
+    expect([...lerDependencias(DUAS_TABELAS)]).toEqual([[1, []], [2, [1]]])
+    expect([...lerParalelismo(DUAS_TABELAS)]).toEqual([[1, [2]], [2, []]])
+  })
+
+  it('seção sem tabela não tem dependência', () => {
+    expect(lerDependencias('\n## Dependências e paralelismo\n\nNenhuma tarefa depende de outra.\n').size).toBe(0)
+  })
+})
+
+// RF3 (X9): `b`, a seguinte, gera as tarefas enquanto `a` constrói. O térreo fica na `develop`, cada spec no andar dela.
+describe('o `criar-tasks` da seguinte espera a retro?', () => {
+  const PENDENTE = '- [x] **1.0 — um**\n- [ ] **2.0 — dois**\n'
+  const FEITAS = '- [x] **1.0 — um**\n- [x] **2.0 — dois**\n'
+  const doA = (arquivo: string) => `tasks/prd-a/${arquivo}`
+
+  function escrever(raiz: string, arquivos: Record<string, string>): void {
+    for (const [caminho, conteudo] of Object.entries(arquivos)) {
+      mkdirSync(dirname(join(raiz, caminho)), { recursive: true })
+      writeFileSync(join(raiz, caminho), conteudo)
+    }
+  }
+
+  function maquina(naDevelop: Record<string, string> = {}) {
+    const base = mkdtempSync(join(tmpdir(), 'gerar-'))
+    const terreo = join(base, 'terreo')
+    const git = (raiz: string, ...argumentos: string[]) => execFileSync('git', argumentos, { cwd: raiz, encoding: 'utf8', stdio: 'pipe' })
+    const commitar = (arquivos: Record<string, string>) => {
+      escrever(terreo, arquivos)
+      git(terreo, 'add', '-A')
+      git(terreo, 'commit', '-q', '--allow-empty', '-m', 'develop')
+    }
+    mkdirSync(terreo)
+    git(terreo, 'init', '-q', '-b', 'develop')
+    git(terreo, 'config', 'user.name', 'teste')
+    git(terreo, 'config', 'user.email', 'teste@exemplo.invalid')
+    commitar(naDevelop)
+    const andar = (branch: string, arquivos: Record<string, string> = {}) => {
+      const pasta = join(base, branch.replaceAll('/', '-'))
+      git(terreo, 'worktree', 'add', '-q', '-b', branch, pasta)
+      escrever(pasta, arquivos)
+      return pasta
+    }
+    return { terreo, andar, commitar, git }
+  }
+
+  it('com tarefa pendente na atual, no andar dela, parte, e diz onde estão os achados e o estado', () => {
+    const { andar } = maquina()
+    const a = andar('spec/a', { [doA('tasks.md')]: PENDENTE })
+    // A cópia de `a` na branch de `b` é de antes: lida dali, a atual pareceria concluída.
+    const b = andar('spec/b', { [doA('tasks.md')]: FEITAS })
+    expect(podeGerarTarefas(b, 'b')).toEqual({
+      codigo: 0,
+      texto: `Pode gerar as tarefas de b.\n  a, até aqui: ${join(a, doA('achados/indice.md'))} e "O que falhou" de ${join(a, doA('estado.md'))}`,
+    })
+  })
+
+  it('com toda tarefa da atual concluída, recusa, mesmo com o retro.md já no andar dela', () => {
+    const { andar } = maquina()
+    const a = andar('spec/a', { [doA('tasks.md')]: FEITAS })
+    const b = andar('spec/b')
+    const recusado = { codigo: 1, texto: 'RECUSADO: o criar-tasks de b espera a retro: a concluiu todas as tarefas, e o retro.md dela não está nesta branch.' }
+    expect(podeGerarTarefas(b, 'b')).toEqual(recusado)
+    escrever(a, { [doA('retro.md')]: '# Retro' })
+    expect(podeGerarTarefas(b, 'b')).toEqual(recusado)
+  })
+
+  it('a atual que pousou e não tem mais andar segura, até o retro.md dela chegar à branch de quem pede', () => {
+    const { andar, commitar } = maquina()
+    const b = andar('spec/b')
+    commitar({ [doA('estado.md')]: '# Estado' })
+    expect(podeGerarTarefas(b, 'b')).toEqual({
+      codigo: 1,
+      texto: 'RECUSADO: o criar-tasks de b espera a retro: a pousou, e o retro.md dela não está nesta branch.',
+    })
+    // A retro na develop não basta: ela tem de estar na branch.
+    commitar({ [doA('retro.md')]: '# Retro' })
+    expect(podeGerarTarefas(b, 'b').codigo).toBe(1)
+    escrever(b, { [doA('retro.md')]: '# Retro' })
+    expect(podeGerarTarefas(b, 'b')).toEqual({ codigo: 0, texto: 'Pode gerar as tarefas de b.' })
+  })
+
+  it('a que pousou segura mesmo com o andar ainda aberto e tarefa pendente nele', () => {
+    const { andar } = maquina({ [doA('estado.md')]: '# Estado' })
+    andar('spec/a', { [doA('tasks.md')]: PENDENTE })
+    const b = andar('spec/b')
+    expect(podeGerarTarefas(b, 'b').texto).toContain('a pousou')
+  })
+
+  it('a spec antiga, sem estado.md nem retro.md, não trava, com ou sem outra em construção', () => {
+    const { andar } = maquina({ 'tasks/prd-f0/tasks.md': FEITAS })
+    const b = andar('spec/b')
+    expect(podeGerarTarefas(b, 'b')).toEqual({ codigo: 0, texto: 'Pode gerar as tarefas de b.' })
+    andar('spec/a', { [doA('tasks.md')]: PENDENTE })
+    expect(podeGerarTarefas(b, 'b').codigo).toBe(0)
+  })
+
+  it('a outra ainda sem tasks.md não conta: duas em escrita não se travam', () => {
+    const { andar } = maquina()
+    const a = andar('spec/a', { [doA('prd.md')]: '# PRD' })
+    const b = andar('spec/b')
+    expect(podeGerarTarefas(b, 'b')).toEqual({ codigo: 0, texto: 'Pode gerar as tarefas de b.' })
+    expect(podeGerarTarefas(a, 'a')).toEqual({ codigo: 0, texto: 'Pode gerar as tarefas de a.' })
+  })
+
+  it('a própria spec não se espera, nem o andar de uma linha conta', () => {
+    const { andar } = maquina({ 'tasks/prd-b/estado.md': '# Estado' })
+    const b = andar('spec/b', { 'tasks/prd-b/tasks.md': FEITAS })
+    andar('spec/a--l1', { 'tasks/prd-a--l1/tasks.md': FEITAS })
+    expect(podeGerarTarefas(b, 'b')).toEqual({ codigo: 0, texto: 'Pode gerar as tarefas de b.' })
+  })
+
+  it('andar de branch que não é de spec não conta, mesmo com o nome dela no fim', () => {
+    const { andar } = maquina()
+    const b = andar('spec/b')
+    andar('docs/a', { [doA('tasks.md')]: FEITAS })
+    expect(podeGerarTarefas(b, 'b')).toEqual({ codigo: 0, texto: 'Pode gerar as tarefas de b.' })
+  })
+
+  it('o resumo da sessão continua saindo pelo comando', () => {
+    const { andar } = maquina()
+    const b = andar('spec/b')
+    const saida = spawnSync(process.execPath, [join(import.meta.dirname, 'estado.ts'), '--resumo'], { encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: b } })
+    expect(saida.stdout.split('\n')[0]).toBe('Turmma — contexto da sessão')
+  })
+
+  it('com duas outras, uma pronta impede mesmo com a outra construindo, e duas prontas saem as duas, em ordem', () => {
+    const { andar, commitar } = maquina()
+    andar('spec/c', { 'tasks/prd-c/tasks.md': FEITAS })
+    andar('spec/d', { 'tasks/prd-d/tasks.md': PENDENTE })
+    const b = andar('spec/b')
+    const daC = 'c concluiu todas as tarefas, e o retro.md dela não está nesta branch'
+    expect(podeGerarTarefas(b, 'b')).toEqual({ codigo: 1, texto: `RECUSADO: o criar-tasks de b espera a retro: ${daC}.` })
+    // `a` pousou e não tem andar: entra na conta depois dos andares, e sai antes deles.
+    commitar({ [doA('estado.md')]: '# Estado' })
+    expect(podeGerarTarefas(b, 'b').texto).toBe(`RECUSADO: o criar-tasks de b espera a retro: a pousou, e o retro.md dela não está nesta branch; ${daC}.`)
+  })
+
+  it('andar cuja pasta sumiu é recusa, e não "sem tasks.md"', () => {
+    const { andar } = maquina()
+    const a = andar('spec/a', { [doA('tasks.md')]: PENDENTE })
+    const b = andar('spec/b')
+    rmSync(a, { recursive: true, force: true })
+    expect(podeGerarTarefas(b, 'b')).toEqual({
+      codigo: 1,
+      texto: `RECUSADO: o criar-tasks de b espera a retro: a pasta do andar de a sumiu (${a}): rode \`git worktree prune\`.`,
+    })
+  })
+
+  it('sem a develop para ler, recusa em vez de achar que ninguém pousou', () => {
+    const { andar, terreo, git } = maquina()
+    const b = andar('spec/b')
+    git(terreo, 'branch', '-m', 'outra')
+    expect(podeGerarTarefas(b, 'b')).toEqual({ codigo: 1, texto: 'RECUSADO: a branch develop não se lê, e sem ela não se sabe que spec pousou' })
+  })
+
+  it('como comando, sai 0 quando pode e 1 quando espera ou falta a funcionalidade', () => {
+    const { andar } = maquina()
+    const a = andar('spec/a', { [doA('tasks.md')]: PENDENTE })
+    const b = andar('spec/b')
+    const rodar = (...argumentos: string[]) =>
+      spawnSync(process.execPath, [join(import.meta.dirname, 'estado.ts'), '--pode-gerar-tarefas', ...argumentos], { cwd: b, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: b } })
+    const pode = rodar('b')
+    expect(pode.status).toBe(0)
+    expect(pode.stdout).toContain('Pode gerar as tarefas de b.')
+    escrever(a, { [doA('tasks.md')]: FEITAS })
+    expect(rodar('b').status).toBe(1)
+    const sem = rodar()
+    expect(sem.status).toBe(1)
+    expect(sem.stdout).toBe('RECUSADO: use `estado.ts --pode-gerar-tarefas <funcionalidade>`\n')
   })
 })

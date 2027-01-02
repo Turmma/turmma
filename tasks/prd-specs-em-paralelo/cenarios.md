@@ -66,6 +66,11 @@ deixa API, worker e fila presos ao banco antigo) e sobe de novo, e a saída diz 
 térreo e dos andares de spec, recusa enquanto a vez do Validador for de outra spec. Vale para `tools/testes/integracao.setup.ts` e para
 `tools/ci/e2e.ts`, antes de subir a API. Só em banco de teste: o módulo recusa endereço que não é o do compose do ambiente.
 
+Nota de `lista.ts` e de `--pode-gerar-tarefas`: a lista se mede inteira, sem olhar os `[x]`, com a cadeia somada em
+tempo; a F7 dá 1,4 linha parada e a `telas-do-professor`, 0,7. No empate do arquivo que enfileira, o código vem antes do
+teste e do documento. Também são recusa: lista sem tarefa, tarefa sem `N_task.md`, `develop` que não se lê e pasta do
+andar da outra apagada.
+
 ## B. Casos por requisito
 
 | RF | Caso | Camada | A mutação que o derruba |

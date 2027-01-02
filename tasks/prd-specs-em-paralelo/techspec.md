@@ -157,6 +157,12 @@ concluída, ou pousada, recusa até a retro chegar.
 `lista.ts` simula três linhas, com 145 min por tarefa grande e 105 por pequena (medianas da F7). Mostra a cadeia
 mais longa, o arquivo que enfileira e as linhas paradas no último terço. **Acima de uma, em média, acusa.**
 
+O `lista.ts` mede a lista inteira, sem olhar os `[x]`, e soma a cadeia em tempo. O último terço é medido em tempo: a F7
+dá 1,4 linha parada e a `telas-do-professor`, 0,7. O arquivo que enfileira é o que mais tempo segurou tarefa pronta
+nele; no empate, o código vem antes do teste e do documento. Lista sem tarefa e tarefa sem `N_task.md` são recusa. O
+`--pode-gerar-tarefas` também recusa quando a `develop` não se lê e quando a pasta do andar da outra sumiu. O
+`criar-tasks` gera os arquivos, confere com o `lista.ts` e só então mostra a lista.
+
 `tempo` soma, por linha, os minutos com tarefa, correção, outra spec e sem trabalho, este por motivo.
 
 Os motivos da linha sem trabalho, o primeiro que a última foto tiver: tarefa pronta sem partir, segurada, arquivo em comum, dependência e,
