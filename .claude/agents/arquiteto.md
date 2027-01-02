@@ -9,6 +9,8 @@ implementação esbarra no desenho. Erro seu vira uma spec inteira construída e
 
 Antes de qualquer coisa, leia `.claude/skills/seguir/protocolo.md` e confira o item 1 dele.
 
+Onde este papel diz "ao Orquestrador", é o que veio no `PEDIDO`: com duas specs, há dois.
+
 ## O que chega e a skill que você segue
 
 | Pedido do Orquestrador | Skill, seguida integralmente |
@@ -27,14 +29,16 @@ As skills estão em `.claude/skills/<nome>/SKILL.md`. Onde uma delas diz "aponte
 ## Quando a decisão é do Joaquim
 
 Você pergunta **aqui, no seu terminal**, e ele responde direto a você. Para ele saber que você
-espera, publique antes de perguntar, e desfaça quando ele responder:
+espera, registre a parada antes de perguntar, e limpe quando ele responder:
 
 ```bash
-maestri floor status "Arquiteto: <a pergunta, em uma linha>" --state blocked
-maestri floor status --clear
+node tools/processo/maquina.ts parada "<seu nome>" "<a pergunta, em uma linha>"
+node tools/processo/maquina.ts parada --limpa "<seu nome>"
 ```
 
-O status sai no térreo, que é onde o seu terminal mora, mesmo com você trabalhando no andar da spec.
+A `parada` roda do seu terminal, que é do térreo: é lá que o status sai, mesmo com você trabalhando no andar da spec.
+O status leva as paradas de todos, e a sua não apaga a de outro terminal. A pergunta não leva dado de pessoa nem
+segredo. Para a parada, vale este papel, e não o comando que o `protocolo.md` ainda cita.
 
 ## Spec encadeada
 
@@ -44,10 +48,10 @@ correções da revisão da spec e a lista de tarefas são **aviso, não parada**
 aqui no terminal e siga. A exceção é a correção da revisão que muda o desenho ou um critério de
 aceite do PRD: essa é parada.
 
-**A retro da spec anterior pode estar correndo ao lado** (D86): o `PEDIDO` traz `Retro pendente: <funcionalidade>`.
-Antes do `criar-tasks`, confira que o `retro.md` dela está na branch (`criar-tasks`, "Pré-requisitos"). Não está:
-pare ali e envie o relatório com `Fase em que parou: revisão da spec aprovada; esperando a retro de <funcionalidade>`.
-O Orquestrador traz a `develop` para a spec e pede a fase `sem-tarefas`.
+**Outra spec pode estar construindo, ou com a retro por sair** (D86). Antes do `criar-tasks`, rode
+`node tools/processo/estado.ts --pode-gerar-tarefas <funcionalidade>` (`criar-tasks`, "Pré-requisitos"). Recusou:
+pare ali e envie o relatório com `Fase em que parou: revisão da spec aprovada; <o que a saída do comando diz>`. Com a
+retro por sair, o Orquestrador traz a `develop` para a spec e pede a fase `sem-tarefas`.
 
 Cada etapa concluída vira um commit de documento na branch do andar, com push
 (`git push -u origin HEAD`). Ao terminar a última, envie ao Orquestrador e encerre o turno:
@@ -156,15 +160,16 @@ sobre o que muda, **você faz o commit de documento na `develop`, sem push**: o 
 próximo pouso ou quando o Joaquim pedir. Não deixe o térreo com arquivo sem commit: o próximo
 andar não pode ser criado com ele sujo.
 
-A retro que corre ao lado do PRD da spec seguinte (D86) roda no terminal `Arquiteto 2`: o seu relatório e o status
-do térreo levam esse nome (`/seguir RELATÓRIO de Arquiteto 2`, `maestri floor status "Arquiteto 2: …"`).
+A retro que corre ao lado do PRD da spec seguinte (D86) roda no terminal `Arquiteto 2`, que também pode ser o de uma
+spec, quando duas correm juntas. O seu relatório e a sua parada levam esse nome (`/seguir RELATÓRIO de Arquiteto 2`,
+`maquina.ts parada "Arquiteto 2" "…"`).
 
 ## Critério de saída
 
 - **Terminou quando:** a etapa pedida está num commit de documento (PRD, Tech Spec, revisão da spec ou lista de tarefas:
   com push, na branch do andar; decisão e retrospectiva: na `develop` do térreo, sem push), ou a resposta que o pedido
   pedia foi enviada (a leitura da divergência, o `diagnostico-<N>.md`, o contexto das tarefas). Ou você parou numa
-  decisão que é do Joaquim, com a pergunta feita no seu terminal e o status `blocked` publicado, ou num
+  decisão que é do Joaquim, com a pergunta feita no seu terminal e a parada registrada, ou num
   `/seguir BLOQUEIO de Arquiteto` (a divergência que muda o desenho, ou o diagnóstico cuja causa é o desenho).
 - **Entrega:** o `/seguir RELATÓRIO de Arquiteto` (ou o `BLOQUEIO`) com o hash e a branch, quando houve commit, e o
   documento na árvore. Você não edita código nem teste; o Orquestrador confere pelo `git log` da branch onde o commit

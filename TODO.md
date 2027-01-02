@@ -902,6 +902,18 @@ para o staging".
 
 ## Processo e dívida do F0
 
+- [ ] (specs-em-paralelo, 4.0, revisor-geral, 2ª; dono: a 11.0) **Tirar do `arquiteto.md` a frase "Para a parada, vale este papel, e não o comando que o
+      `protocolo.md` ainda cita"** (`.claude/agents/arquiteto.md`): ela fica falsa quando a 11.0 trocar o `protocolo.md`, e a 11.0 põe o
+      `arquiteto.md` fora do escopo dela
+- [ ] (specs-em-paralelo, 4.0, revisor-geral, 2ª) **A recusa do `--pode-gerar-tarefas` diz "espera a retro" também com a pasta do andar sumida**
+      (`tools/processo/estado.ts`, `podeGerarTarefas`): ali não é a retro que falta, e um prefixo neutro, como "não pode sair agora:",
+      serviria aos três motivos. Muda a saída do comando
+- [ ] (specs-em-paralelo, 4.0, revisor-geral, 1ª) **`estado.ts --pode-gerar-tarefas` usa `CLAUDE_PROJECT_DIR` antes do diretório atual**
+      (`tools/processo/estado.ts`): para este comando o diretório atual é mais seguro, e é o que o `lista.ts` usa. Muda o
+      comportamento, e pede teste e mutação
+- [ ] (specs-em-paralelo, 4.0, revisor-geral, 1ª) **A recusa do `lista.ts` diz "Arquivo que enfileira: nenhum" quando o fim estreito vem de
+      tarefa que a lista simula correndo sozinha** (`tools/processo/lista.ts`): citar essas tarefas na saída pouparia a
+      procura. Muda a saída, e pede teste e mutação
 - [ ] (specs-em-paralelo, 1.0, revisor-geral e infra-guardian, 1ª) **`linhas.json` ou `avulsa.json` com JSON quebrado em qualquer andar derruba os comandos
       das linhas e da máquina com erro cru, sem dizer o arquivo** (`tools/processo/maquina.ts`, `tools/processo/quadro.ts`): recusar com o caminho, como a recusa do
       `maquina.json`. Muda o comportamento, e pede teste e mutação

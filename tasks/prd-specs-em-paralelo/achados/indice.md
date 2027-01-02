@@ -61,3 +61,7 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2027-01-01 15:15:28 | `infra-guardian` | 2ª | APROVADO | `5_task` | 1, abaixo |
 | 2027-01-01 15:15:33 | `test-engineer` | 2ª | APROVADO | `5_task` | Caso direto para a ordem (`tools/processo/migrations.ts:287-289`): o comentário diz que, fora da ordem da geração, o `juntar` recusa. Um caso com as duas… |
 | 2027-01-02 02:24:34 | `revisor-geral` | 2ª | APROVADO | `5_task` | O comentário promete mais do que o código garante. |
+| 2027-01-02 03:40:30 | `revisor-geral` | 1ª | APROVADO | `4_task` | Instrução contraditória até a 11.0. `.claude/skills/seguir/protocolo.md:79-83` ainda manda o Arquiteto usar `maestri floor status … --state blocked` e… |
+| 2027-01-02 03:40:50 | `test-engineer` | 1ª | APROVADO | `4_task` | `tools/processo/estado.test.ts`: falta o caso com duas outras specs ao mesmo tempo, uma pendente (que libera) e outra concluída ou pousada sem retro (que… |
+| 2027-01-02 03:58:43 | `test-engineer` | 2ª | APROVADO | `4_task` | `tools/processo/harness/textos-do-criar-tasks.test.ts:44`: esta asserção ficou redundante, porque a da linha 45 já contém o mesmo trecho. Pode sair. |
+| 2027-01-02 03:58:46 | `revisor-geral` | 2ª | APROVADO | `4_task` | Frase provisória sem dono. `.claude/agents/arquiteto.md` agora diz "Para a parada, vale este papel, e não o comando que o `protocolo.md` ainda cita". A frase… |

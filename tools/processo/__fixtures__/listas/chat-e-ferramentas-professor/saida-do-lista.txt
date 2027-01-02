@@ -1,0 +1,5 @@
+RECUSADO: fim estreito, com mais de uma linha parada no último terço. Redesenhe a lista, ou escreva no tasks.md `**Fim estreito:** <arquivo e por que não se divide>`.
+Lista de chat-e-ferramentas-professor: 18 tarefas em 3 linhas, com 145 min por tarefa grande e 105 por pequena
+Cadeia mais longa: 1.0 → 2.0 → 12.0 → 3.0 → 4.0 → 14.0 → 10.0 → 7.0 → 9.0 → 11.0 (10 tarefas, 1450 min)
+Linhas paradas no último terço: 1,4 de 3, em média
+Arquivo que enfileira no último terço: apps/web/src/areas/professor/assistente/Conversa.tsx
