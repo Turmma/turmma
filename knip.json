@@ -8,6 +8,7 @@
     ".": {
       "entry": [
         "tools/processo/*.ts",
+        "tools/processo/git-hooks/*.ts",
         "tools/vitrine/*.ts",
         "tools/ci/*.ts",
         "tools/guardas/*.{ts,mjs}",

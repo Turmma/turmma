@@ -81,7 +81,7 @@ falha ou morre. O e2e e a vitrine não a tomam, nem o `down` do fim de `ci:integ
 | `npm run test:e2e` | mede o teto do bundle da web (size-limit, 150 kB em brotli), sobe o compose de teste completo e roda o Playwright com axe nos projetos `chromebook` (CPU ×4, Fast 3G) e `celular` (360 × 800, toque, CPU ×4, rede móvel lenta), deixando o ambiente de pé |
 | `npm run ci:verificar`, `ci:unidade`, `ci:integracao`, `ci:infra`, `ci:e2e` | exatamente o que a esteira roda; derrubam o ambiente no fim. Na esteira a unidade roda em duas fatias, `ci:unidade -- --shard=<i>/2`, a integração e a infra em três, `ci:integracao -- --shard=<i>/3`, e o e2e em catorze, `ci:e2e -- --shard=<i>/14` |
 | `npm run ci:conferir-entregas` | a terceira camada do RF14: confere, em `origin/develop..HEAD`, que todo commit com código tem a marca `(tarefa N.0)` ou `(correção <slug>)` e a linha `Revisões:`, ou `Fora do processo: <motivo>`. A esteira o roda só em `spec/**` e `correcao/**`; sai 2 sem a `origin/develop` |
-| `npm run db:gerar` | gera a migration a partir do schema Drizzle (`packages/core/src/db/schema`); revise o SQL antes de versionar |
+| `npm run db:gerar` | gera a migration a partir do schema Drizzle (`packages/core/src/db/schema`), com o número da reserva da spec; revise o SQL antes de versionar |
 | `OPERADOR=<voce> npm run -s ops:escola -- rede criar --nome <nome> --tipo prefeitura\|grupo\|independente` e `escola criar --rede <uuid> --nome <nome> --slug <endereco>` | cria a rede e a escola pelo comando, imprimindo só o id, e grava a auditoria com o operador; o painel da operação (A0b) cria pelo mesmo caso de uso. Não há outro caminho de criação |
 | `OPERADOR=<voce> npm run -s ops:convite-coordenador -- --escola <slug> --email <e-mail> --nome <nome> --saida <arquivo>` | cria o convite do primeiro coordenador (72 h, uso único) e grava o token só no arquivo, com modo 0600; o terminal mostra o id do convite e o caminho do arquivo. Mande o link `/convite#<token>` à pessoa e apague o arquivo. Com convite em aberto (pendente ou vencido) ou coordenação ativa na escola, recusa com `CONFLITO`: revogue antes, ou refaça pelo painel |
 | `OPERADOR=<voce> npm run -s ops:revogar-convite -- --convite <uuid>` | revoga o último convite da escola, pendente, vencido ou aceito sem a primeira entrada, grava a auditoria com o operador e imprime só `ok` ou o código do erro (`CONFLITO` com coordenação ativa, ou se o convite não é o último). Não desfaz uma ativação que já aconteceu: aí a escola desativa o usuário |
@@ -216,6 +216,11 @@ esteira roda em todo push da branch. O Orquestrador para em seis decisões: apro
 de desenho ou de critério de aceite; ressalva da validação; propostas da retrospectiva, num bloco só; decisão de
 produto; e o pouso. A Tech Spec e a lista de tarefas são aviso: a construção começa 30 minutos
 depois da lista, sem objeção sua. O que espera você aparece no terminal do Orquestrador, com o andar marcado como bloqueado.
+
+Duas specs podem construir ao mesmo tempo, e as **três linhas são da máquina inteira**: a linha que uma spec ou uma
+correção avulsa está usando a outra não abre. Cada spec reserva no `tasks.md` os números de migration dela, e o merge
+dos documentos que as duas acrescentam junta os dois lados. Depois de trazer a `develop`, a spec que gerou migration a
+põe depois das que chegaram com `node tools/processo/migrations.ts juntar` (`docs/guia-do-desenvolvedor.md`, §5.2).
 
 Defeito avulso e decisão de produto você pede em texto ao Orquestrador. Como os agentes conversam
 está em `.claude/skills/seguir/protocolo.md`.

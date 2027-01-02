@@ -294,6 +294,12 @@ describe('o código de processo (RF16)', () => {
     expect(pede(arquivo, textos('regra 10 regra 20 regra 70 regra 80 LGPD'))).toEqual([])
   })
 
+  it('a junção dos documentos e os hooks do teto moram em git-hooks/: pedem os quatro, o privacy-guardian inclusive (X9, RF11.8)', () => {
+    for (const nome of ['juncao-de-documento.ts', 'pre-commit', 'pre-merge-commit']) {
+      expect(pede(`tools/processo/git-hooks/${nome}`)).toEqual(OS_QUATRO)
+    }
+  })
+
   it('o resto de tools/ e as outras configurações do portão não pedem ninguém', () => {
     for (const arquivo of ['tools/processo/linhas.ts', 'tools/processo/portao-local.ts', 'tools/processo/revisoes.test.ts', '.claude/hooks/x.sh', 'package.json', 'vitest.config.ts', 'tsconfig.json', 'tsconfig.base.json', 'knip.json', '.gitleaks.toml', '.size-limit.json']) {
       expect(pede(arquivo), arquivo).toEqual([])

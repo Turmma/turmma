@@ -902,6 +902,11 @@ para o staging".
 
 ## Processo e dívida do F0
 
+- [ ] (specs-em-paralelo, 1.0, revisor-geral e infra-guardian, 1ª) **`linhas.json` ou `avulsa.json` com JSON quebrado em qualquer andar derruba os comandos
+      das linhas e da máquina com erro cru, sem dizer o arquivo** (`tools/processo/maquina.ts`, `tools/processo/quadro.ts`): recusar com o caminho, como a recusa do
+      `maquina.json`. Muda o comportamento, e pede teste e mutação
+- [ ] (specs-em-paralelo, 1.0, infra-guardian, 1ª) **Andar de spec com HEAD solto (`rebase` ou `bisect`) tem as linhas ocupadas contadas como livres**
+      (`tools/processo/maquina.ts`, `quadroValido`): recusar, como na pasta que sumiu. O revisor não reproduziu; muda o comportamento, e pede teste e mutação
 - [x] **(F3, retro, M1) O portão da tarefa confere as mutações:** feito em 11/10/2026 (D79,
       `tools/processo/mutacoes.ts`). Medido no térreo: três mutações, uma delas de integração, somaram 15 s ao portão.
       Falta a prova numa tarefa inteira: quantas reprovações do `test-engineer` ele evita
@@ -4162,9 +4167,9 @@ aula" em `Retencao.tsx`, o Validador conferiu: a tela já o mostra pela descriç
 - [ ] (ingestao-do-material, 4.0, Mesa) **Renomear `daLinhaParaOContrato`** em `apps/api/src/material/material.service.ts` (não diz que o resultado ainda não foi validado; o JSDoc diz), e tirar a terceira linha do comentário de `ler` ("validada uma vez só"), que repete o código. Sai com a próxima tarefa que tocar o `ler`
 - [ ] (ingestao-do-material, 4.0, Mesa) **Contrato:** em `apps/api/test/contracts.test.ts`, um caso que recuse campo a mais no nível do material (`materialComCapitulosResponseSchema.safeParse({ ...valido, sha256: 'x' })` dá `false`), para uma troca de versão do zod não abrir o contrato. Para quem mexer no arquivo na 5.0
 - [ ] (ingestao-do-material, 4.0, Mesa) **Limite documentado do topo:** em `packages/core/src/material/chapter-reader.test.ts`, um caso que prenda "Unidade 2" corrido na linha 1 e "Capítulo 5" na linha 2 perdendo os capítulos. Entra com quem decidir mudar a leitura do topo
-- [ ] (ingestao-do-material, 4.0, Implementador) **`npm run db:gerar` quebra:** o `schema` do `packages/core/drizzle.config.ts` é o glob `./packages/core/src/db/schema/*.ts`, que pega o `auditoria-por-alvo.int.test.ts`
+- [x] (ingestao-do-material, 4.0, Implementador) **`npm run db:gerar` quebra:** o `schema` do `packages/core/drizzle.config.ts` é o glob `./packages/core/src/db/schema/*.ts`, que pega o `auditoria-por-alvo.int.test.ts`
       (arquivo de teste que mora ao lado do schema), e o `drizzle-kit` não carrega o Vitest ("Vitest cannot be imported in a CommonJS module"). A 4.0 gerou a `0051` com uma configuração temporária que lista os `.ts` do schema
-      sem os `.test.ts`. Corrigir o glob (ou mover o teste para fora da pasta) e conferir que a geração volta a funcionar (dono: quem criar a próxima migration)
+      sem os `.test.ts`. Corrigir o glob (ou mover o teste para fora da pasta) e conferir que a geração volta a funcionar (dono: quem criar a próxima migration). **Feito na specs-em-paralelo, 5.0:** o `drizzle.config.ts` lista os arquivos de esquema sem os `.test.ts`
 
 ## Da ingestao-do-material, tarefa 6.0, fora dela
 
@@ -6833,3 +6838,18 @@ Rodadas 1 e 2 (`tasks/prd-chat-e-ferramentas-professor/validacao.md`, seção 6 
 
 - [ ] `.claude/skills/executar-task/SKILL.md`, "O portão mede os casos de e2e que a tarefa alterou": o portão mede também os de unidade e de integração (`tools/testes/duracao-dos-casos.ts`), e o caso movido de arquivo conta como novo nessas duas camadas (revisor-geral, rodadas 1 e 2). (dono: a tarefa 3.0, que altera o arquivo)
 - [ ] Brecha no `.tsx`: `stripCommentsAndTrim` (`tools/ci/duracao-do-e2e.ts`) lê o trecho sempre como `.ts`, e a mudança só no que vem depois de `//` num texto de JSX, na mesma linha, isenta o caso. Passar o tipo do arquivo ao leitor muda o comportamento da régua. O limite está no cabeçalho de `tools/testes/duracao-dos-casos.ts` (revisor-geral, rodada 1). (dono: Implementador, em `/corrigir`)
+## Da specs-em-paralelo, tarefa 6.0
+
+- [ ] (conformidade-reviewer, 1ª) Duas specs que inserem, cada uma, um "Revista em" sob a mesma decisão juntam sem conflito, mesmo que se contradigam: mostrar esses trechos a quem revisa o merge. A 7.0 imprime só o mapa de `docs/lgpd.md` (dono: Arquiteto)
+- [ ] (infra-guardian e privacy-guardian, 2ª) `juntarPeloGit`: comparar o número de conflitos lidos com `saida.status` (satura em 127) e falhar também com `status` nulo. Com fim de linha misto (CRLF e LF), o driver sai 0 e deixa um conflito como texto; pôr o caso misto no teste de CRLF. Hoje nenhum dos cinco documentos tem CR (dono: Implementador, quem mexer no driver)
+- [ ] (revisor-geral, 2ª) Declarar nos "Limites" do `juncao-de-documento.ts`: a chave repetida em dois conflitos diferentes não ganha aviso de repetição (dono: Implementador, quem mexer no driver)
+- [ ] (conformidade-reviewer, 2ª) `julgarBaseFixa`: declarar no comentário que o teste confere só o número do item; a mensagem de recusa avisar que os itens das regras 10, 20 e 70 não se cortam (o texto é o da parte D do `cenarios.md`) (dono: Arquiteto)
+- [ ] (test-engineer, 2ª) `mutacoes.ts` não percebe a mutação que quebra por erro de execução num processo filho. Saída: recusar, antes da corrida, o mutante `.ts` com erro de sintaxe ou nome inexistente (TS1xxx e TS2304); na sonda da 6.0, isso pegou os dois blocos errados e nenhum outro (dono: Implementador, trabalho próprio)
+
+## Da specs-em-paralelo, tarefa 5.0
+
+- [ ] (revisor-geral e infra-guardian, 1ª) O `juntar` lê só o primeiro nome de um `DROP INDEX` ou `DROP FUNCTION` com lista: ler todos, com um caso por tipo. Nenhuma migration de hoje usa a forma, e o limite está no cabeçalho do `migrations.ts` (dono: Implementador, quem mexer no `migrations.ts`)
+- [ ] (revisor-geral, 1ª, e infra-guardian, 1ª) Com a reserva acima da `develop` e uma própria de número antigo, a renumeração do `juntar` pode sair da reserva: partir de `max(reserva.de, ultima + 1)`, ou avisar na saída (dono: Implementador, quem mexer no `migrations.ts`)
+- [ ] (infra-guardian, 2ª) `docs/guia-do-desenvolvedor.md`, "O banco local que já tinha aplicado as próprias": `docker compose down --volumes` apaga o banco, a fila e o storage de desenvolvimento que outro checkout usa (o `compose.yaml` fixa `name: educa`), e o `EDUCA_BANCO_NOVO=1` faz o mesmo com o mesmo número de ambiente de teste: dizer para conferir antes se outro checkout está usando (dono: Implementador, quem mexer no guia)
+- [ ] (test-engineer, 2ª) Um caso com as duas próprias invertidas no diário, para provar direto que o `juntar` recusa; hoje a prova vem só do `prevId` que não está na `develop` (dono: Implementador, quem mexer no `migrations.ts`)
+- [ ] (revisor-geral, 2ª) O comentário de `planejar`, no `migrations.ts`, diz que fora da ordem do diário o `juntar` recusa, e a recusa só olha o `prevId` da primeira própria: escrever "se a primeira estiver fora dela", ou conferir o encadeamento de todas antes de juntar (dono: Implementador, quem mexer no `migrations.ts`)

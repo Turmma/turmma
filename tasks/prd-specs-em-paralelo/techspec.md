@@ -92,6 +92,15 @@ O migrador pula calado a migration de `when` menor que o da última aplicada, e 
 `prevId` de **todas** e o conteúdo do último snapshot. Própria que refaz restrição, índice, função ou gatilho refeito por uma que
 chegou só passa com a linha `-- soma: <objeto> de <migration>` no `.sql`, citando a **última** que o refez.
 
+Na branch de spec sem reserva (`nenhuma`, ou sem a linha) o `db:gerar` recusa. O `drizzle.config.ts` lista os arquivos de esquema
+sem os `.test.ts` que moram ao lado, que o `drizzle-kit` não carrega. O esquema do código em forma de snapshot, para o último do
+`juntar` e para a guarda, sai de uma geração numa pasta vazia, com a condição `source`, sem build. A guarda também exige que o
+`idx` seja o número do nome.
+
+Própria é a que está no diário do checkout e não no da `develop` local. As próprias que já estão depois da `develop` e fora da
+faixa das outras specs mantêm o número, e mudam só `when`, `id` e `prevId`; a linha da reserva só é regravada quando a `develop`
+alcançou a faixa.
+
 O número de D se reserva com `maquina.ts decisao "<título>"`. Repetido é conflito no driver e recusa no `conferir`.
 
 ### 5.3 Documentos (RF11, RF12)
@@ -100,7 +109,9 @@ O `pre-commit` e o `pre-merge-commit` rodam com ou sem papel, e só chamam o nod
 Recusam a base do índice acima de 40.000 B, com os bytes que sobram, e avisam perto dele.
 
 O driver `documento` vale para os quatro do RF11 e para o `CLAUDE.md`. Roda `git merge-file --diff3` e só resolve o trecho em que
-**os dois lados apenas inseriram**: entram os dois, o de quem chega antes. Depois confere o **documento inteiro**: chave que não se
+**os dois lados apenas inseriram**: entram os dois, o de quem chega antes. Se o trecho daqui começa numa linha de tabela e o de
+quem chega tem texto que não é de tabela, juntar tiraria a linha da tabela dela: fica em conflito. Saída do `merge-file`
+diferente de 0 sem conflito que se leia (erro dele, ou documento em CRLF) é falha do driver. Depois confere o **documento inteiro**: chave que não se
 repetia em nenhum dos lados e agora se repete na mesma tabela (ou título, ou `D<n>`) vira conflito, com as duas marcadas. A chave
 é a primeira célula até o primeiro `(`, `:` ou `;`. Driver que falha deixa conflito. O do `_journal.json` põe antes as entradas de quem
 chega.
@@ -198,8 +209,8 @@ Regra 10: §5.2. Regra 20: §5.3. Regra 40: `cenarios.md`. Regra 80: §7c.
 
 - `⚠️ NÃO VERIFICADO` **Dois terminais Maestro.** O Orquestrador prova antes da 1.0. Se não der, o `Orquestrador 2` pede ao
   primeiro cada `floor`, `recruit` e `routine`, por `PEDIDO de comando`.
-- `⚠️ NÃO VERIFICADO` **Drivers:** de que pasta o git os chama, e o `--remerge-diff` do `conferir-entregas`. É o primeiro teste da
-  tarefa.
+- **Drivers (verificado na 6.0, git 2.56):** o git os chama na raiz do checkout, também num worktree com o comando pedido de uma
+  subpasta, e o `--remerge-diff` do `conferir-entregas` refaz o merge com eles (`tools/processo/juncao-de-documento.int.test.ts`).
 - `⚠️ NÃO VERIFICADO` **Matriz vinda de outro job.** Se falhar, a lista volta ao YAML, e o `medir` a confere.
 
 ## 13. Riscos técnicos

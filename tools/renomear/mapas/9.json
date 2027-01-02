@@ -2889,6 +2889,12 @@
       "linha": "inventario-web-e2e.md:554"
     },
     {
+      "arquivo": "tools/processo/quadro.ts",
+      "de": "Linha",
+      "classe": "fica",
+      "linha": "inventario-web-e2e.md:554"
+    },
+    {
       "arquivo": "tools/ci/duracao-do-e2e.test.ts",
       "de": "Campo",
       "classe": "fica",

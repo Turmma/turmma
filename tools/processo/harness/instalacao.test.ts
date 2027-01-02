@@ -14,10 +14,22 @@ const SCRIPTS = JSON.parse(readFileSync(join(RAIZ, 'package.json'), 'utf8')) as 
 
 describe('o prepare grava o core.hooksPath', () => {
   it('aponta a pasta dos scripts do git hook, com o caminho relativo (cada andar e linha usa o seu)', () => {
-    expect(SCRIPTS.scripts['prepare']).toBe(`git config core.hooksPath ${PASTA_DOS_HOOKS}`)
+    expect(SCRIPTS.scripts['prepare']).toBe(
+      `git config core.hooksPath ${PASTA_DOS_HOOKS} && git config merge.documento.driver 'node ${PASTA_DOS_HOOKS}/juncao-de-documento.ts %O %A %B %L' && git config merge.diario.driver 'node ${PASTA_DOS_HOOKS}/juncao-de-documento.ts %O %A %B %L diario'`,
+    )
   })
 
-  it.each(['commit-msg', 'pre-push'])('a pasta tem o %s, e ele é executável: o git ignora o hook que não é', (hook) => {
+  it('o .gitattributes dá o driver aos cinco documentos, e só a eles (X9, RF11.8), e o outro ao diário de migrations (RF9.4)', () => {
+    const atributo = (arquivos: string[]): string[] =>
+      execFileSync('git', ['check-attr', 'merge', '--', ...arquivos], { cwd: RAIZ, encoding: 'utf8' }).trim().split('\n')
+    const cinco = ['docs/lgpd.md', 'docs/interface.md', 'docs/modelo-de-dados.md', 'docs/decisoes.md', 'CLAUDE.md']
+    expect(atributo(cinco)).toEqual(cinco.map((arquivo) => `${arquivo}: merge: documento`))
+    const vizinhos = ['docs/visao-produto.md', 'apps/web/CLAUDE.md', 'packages/core/drizzle/meta/0082_snapshot.json']
+    expect(atributo(vizinhos)).toEqual(vizinhos.map((arquivo) => `${arquivo}: merge: unspecified`))
+    expect(atributo(['packages/core/drizzle/meta/_journal.json'])).toEqual(['packages/core/drizzle/meta/_journal.json: merge: diario'])
+  })
+
+  it.each(['commit-msg', 'pre-push', 'pre-commit', 'pre-merge-commit'])('a pasta tem o %s, e ele é executável: o git ignora o hook que não é', (hook) => {
     expect(() => accessSync(join(RAIZ, PASTA_DOS_HOOKS, hook), constants.X_OK)).not.toThrow()
   })
 

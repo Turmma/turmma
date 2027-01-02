@@ -6,7 +6,7 @@
 
 ## Lista
 
-- [ ] **1.0 — A máquina tem três linhas, e as duas specs as enxergam** (grande)
+- [x] **1.0 — A máquina tem três linhas, e as duas specs as enxergam** (grande)
   A partida e a abertura recusam a linha que outra spec ou correção avulsa ocupa, lendo os quadros de todos os andares. Nasce o registro da máquina: dono de cada spec, número de decisão e paradas.
 - [ ] **2.0 — A spec atual tem prioridade, e as duas não mexem no mesmo arquivo** (grande)
   A linha que a atual não consegue usar vai para a seguinte; quando a atual volta a precisar, leva a próxima que se soltar. Tarefas que se tocam não correm juntas, de uma spec para a outra.
@@ -14,9 +14,9 @@
   A correção avulsa, ou a da atual, que não acha linha entra numa espera e leva a primeira que se soltar. O quadro mostra as três linhas com o dono, e o tempo de cada uma sai de registro.
 - [ ] **4.0 — A lista se confere antes de sair, e a seguinte não espera a retro à toa** (pequeno)
   O `criar-tasks` mede se a lista termina larga, e diz se pode gerar as tarefas da seguinte com a atual ainda construindo.
-- [ ] **5.0 — Duas specs criam migration sem que nenhuma se perca** (grande)
+- [x] **5.0 — Duas specs criam migration sem que nenhuma se perca** (grande)
   Cada spec gera migration na faixa dela. A que o banco já migrado pularia calada fica vermelha, e o `juntar` a põe depois das que chegaram.
-- [ ] **6.0 — Os documentos das duas specs se juntam, e a base fixa não estoura no commit** (grande)
+- [x] **6.0 — Os documentos das duas specs se juntam, e a base fixa não estoura no commit** (grande)
   Acréscimos das duas specs nos cinco documentos entram os dois, e a mesma linha alterada é conflito à vista. O commit que passa do teto da base é recusado, com ou sem papel.
 - [ ] **7.0 — Pousa uma de cada vez, com a soma verde** (grande)
   Uma spec ou avulsa só valida e pousa com a `develop` nova dentro dela e a esteira verde sobre a soma, e com a vez na mão.

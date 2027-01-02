@@ -23,8 +23,9 @@ Travas: **Q** é a do quadro da spec (`.processo/linhas.lock`); **M**, a da máq
 | `linhas.ts tempo <func> [--descontar <de>..<ate>]` | — | minutos por linha e por motivo, e desde quando conta | nenhum registro; intervalo que não se lê |
 | `lista.ts <func>` | — | cadeia, arquivo que enfileira, linhas paradas no último terço | acima de uma linha parada, sem `**Fim estreito:** <arquivo e por que não se divide>`; ciclo; dependência que não existe |
 | `estado.ts --pode-gerar-tarefas <func>` | — | diz se o `criar-tasks` parte, e o caminho dos achados da outra | §5.5 |
+| `migrations.ts gerar` (o `db:gerar`) | — | número da reserva (sem spec, o maior mais um, fora da faixa das outras) e `when` | branch de spec sem reserva; reserva esgotada; `drizzle-kit` sem arquivo novo e sem "No schema changes" |
 | `migrations.ts conferir` | — | guarda do diário e reservas | qualquer condição falha; faixa cruzada, ou abaixo da última da `develop` |
-| `migrations.ts juntar` | — | §5.2; lista onde o nome antigo aparece (`git grep`) e acerta a linha da reserva. As que chegaram são as que vêm depois do snapshot que o `prevId` da primeira própria cita, e não as do merge-base, que depois do merge é a própria `develop` | própria já na `develop` do GitHub; `drizzle/` com alteração; própria que refaz objeto refeito por uma que chegou, sem `-- soma: <objeto> de <migration>`, ou citando uma que não é a última |
+| `migrations.ts juntar` | — | §5.2; lista onde o nome antigo aparece (`git grep`) e acerta a linha da reserva. As que chegaram são as que vêm depois do snapshot que o `prevId` da primeira própria cita, e não as do merge-base, que depois do merge é a própria `develop` | própria já na `develop` do GitHub; sem `develop` ou `origin/develop`; `develop` com migration que não está aqui; `prevId` da primeira própria fora do diário da `develop`; `drizzle/` com alteração; própria que refaz objeto refeito por uma que chegou, sem `-- soma: <objeto> de <migration>`, ou citando uma que não é a última |
 | `pouso.ts trazer` | Q (na avulsa, nenhuma) | merge da `develop`, em `spec/<func>` ou `correcao/<slug>`; imprime as linhas que entraram em `docs/lgpd.md` | árvore suja; driver fora do `git config`; esteira da `develop` vermelha, correndo ou sem execução no último commit com código; conflito (código 4); teto da base. O `gh` que não responde não recusa: avisa. Na avulsa, a esteira também só avisa |
 | `pouso.ts validar` / `validar --fim <func>` | M | toma e devolve a vez do Validador; o `--fim` roda em qualquer checkout | §5.4 (sem GitHub, o carimbo do portão completo vale pela esteira); a vez é da outra (diz desde quando); a vez não é de `<func>` |
 | `pouso.ts conferir` | — | diz se pousa e, na spec, se é preciso validar de novo. Vale em `spec/<func>` e em `correcao/<slug>` | `develop` local ou do GitHub fora do HEAD; esteira vermelha, correndo ou sem execução; `gh` que não responde, sem o carimbo do portão completo; `D<n>` repetido com outro título; faixa de migration cruzada; na spec, sem validação aprovada |
@@ -44,9 +45,13 @@ grava e se poda sob M.
 
 **O `when`.** O `juntar` dá à primeira própria o `when` da última da `develop` mais 1 ms, e mais 1 ms a cada uma seguinte: nunca no
 futuro. O `db:gerar` usa agora, ou o último mais 1 ms, se agora for menor. Saída 0 do `drizzle-kit` sem arquivo novo e sem "No schema
-changes" é recusa (é como ele acusa a colisão de `prevId`). Sem reserva, `db:gerar` e `juntar` pulam a faixa reservada por outra spec aberta.
+changes" é recusa (é como ele acusa a colisão de `prevId`). Sem spec, `db:gerar` e `juntar` pulam a faixa reservada por outra spec aberta.
 
-**O que conta como refazer:** `ADD`, `CREATE OR REPLACE`, `DROP` sem recriar e `RENAME` do mesmo objeto. Em restrição e gatilho, o
+**O número que fica.** Própria que já está depois da última da `develop` e fora da faixa das outras specs mantém o número; a linha da
+reserva só é regravada quando a `develop` alcançou a faixa.
+
+**O que conta como refazer:** `ADD`, `CREATE` (com ou sem `OR REPLACE`), `DROP` e `RENAME` do mesmo objeto, lidos do texto do `.sql`;
+SQL montado em texto com o nome concatenado não se lê, e restrição escrita dentro do `CREATE TABLE` não conta. Em restrição e gatilho, o
 `<objeto>` leva a tabela (`auditoria.auditoria_escola_ou_operacao_global`).
 
 **As diferenças aceitas** entre banco e código moram em `packages/core/src/db/esquema-e-banco.diferencas.json`: por objeto, o
@@ -113,9 +118,9 @@ térreo e dos andares de spec, recusa enquanto a vez do Validador for de outra s
 | RF7.4 | tarefa de `b` que colide com uma pronta de `a`, ainda sem linha: recusada | unidade | comparar só com as em curso |
 | RF8.1 | o quadro lido de `a` e de `b` mostra as mesmas três linhas, com dono; o de `b` marca a tarefa que prevê arquivo mudado por `a` | `processo` | diff contra o HEAD, e não contra a `develop` |
 | RF8.2 | "Partem agora" não lista tarefa que a partida recusaria | unidade | usar só o `distribuir` da própria spec |
-| RF9.1 | diário com `when` menor no fim; número repetido; entrada sem `.sql`; `prevId` que não é o `id` anterior; snapshot sem a tabela da outra: cinco vermelhos | unidade | uma por condição |
+| RF9.1 | diário com `when` menor no fim; número repetido; entrada sem `.sql`; `prevId` que não é o `id` anterior; snapshot sem a tabela da outra: cinco vermelhos (e o `idx` que não é o número do nome) | unidade | uma por condição |
 | RF9.2 | faixa cruzada com a de `b`; faixa abaixo da última da `develop`; sem reserva e com tarefa em `drizzle/`: recusas do `conferir`, que o `criar-tasks` chama; o pouso lê a faixa cruzada pela mesma função (`reserva.ts`) | unidade | uma por condição |
-| RF9.3 | `db:gerar`: próximo da reserva; sem spec, o maior mais um; reserva esgotada, recusa; `drizzle-kit` que sai 0 sem gerar, recusa | integração | uma por condição |
+| RF9.3 | `db:gerar`: próximo da reserva; sem spec, o maior mais um; spec sem reserva e reserva esgotada, recusa; `drizzle-kit` que sai 0 sem gerar, recusa | integração | uma por condição |
 | RF9.4 | driver do diário: entradas da `develop` antes das próprias, cada uma uma vez; falha do driver: conflito | `processo` | trocar a ordem; sair 0 no erro |
 | RF9.5 | banco migrado com a de `b`; **duas** próprias de `a`, de `when` menor: não são aplicadas e a guarda acusa; depois do `juntar`, são aplicadas, e a de `b` não roda de novo | integração (banco) | tirar o ajuste do `when`; refazer só a última |
 | RF9.6 | depois do `juntar`, `db:gerar` responde que não há mudança, sem colisão | integração | não refazer o `prevId` |
@@ -155,6 +160,7 @@ térreo e dos andares de spec, recusa enquanto a vez do Validador for de outra s
 | RF11.7 | o driver que falha deixa conflito, e não arquivo de um lado só dado por resolvido | `processo` | sair com 0 no erro |
 | RF11.8 | o `.gitattributes` do repositório dá o driver aos cinco documentos, e o `prepare` o configura; clone sem ele: a inserção no mesmo ponto é conflito comum, e a distante fica com a recusa do `trazer`; a junção pede o `privacy-guardian` (`guardioesDe`) | unidade e `processo` | trocar por `merge=union`; tirar `git-hooks/` da tabela de guardiões |
 | RF11.9 | merge resolvido pelos drivers passa no `ci:conferir-entregas` e no `linhas.ts conferir` | `processo` | — (premissa) |
+| RF11.10 | no fim de uma tabela, os dois inserem e o de quem chega leva parágrafo ou seção: juntar tiraria a linha daqui da tabela, e fica conflito, com cada lado inteiro, seja o mesmo dado ou outro. Texto só do lado daqui: entram os dois. Duas seções novas, cada uma com a sua tabela: entram as duas | `processo` | juntar sempre; exigir que nenhum lado tenha texto |
 | RF10.17 | merge que trouxe código da `develop`, em `spec/` e em `correcao/`: o `linhas.ts conferir` cobra só o que o merge resolveu; resolução à mão em código, sem marca, segue recusada | `processo` | comparar com o primeiro pai na avulsa; pular todo merge |
 | RF12.1 | commit só de documento, sem papel, que passa de 40.000 B: recusado, com os bytes; no limite exato: passa | `processo` | voltar a condição do papel |
 | RF12.2 | índice acima e disco abaixo: recusado | `processo` | ler o disco |
