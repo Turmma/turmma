@@ -47,3 +47,13 @@ Leia este índice antes de codar, e abra só os blocos que interessam à tarefa 
 | 2027-01-01 13:13:59 | `revisor-geral` | 2ª | APROVADO | `6_task` | Chave repetida em dois conflitos diferentes não ganha aviso de repetição. |
 | 2027-01-01 13:47:45 | `revisor-geral` | 3ª | APROVADO | `6_task` | nenhuma nova. Seguem no `TODO.md` a contagem de conflitos contra `saida.status` (fim de linha misto) e a declaração, nos "Limites" do driver, da chave repetida… |
 | 2027-01-01 13:47:52 | `test-engineer` | 3ª | APROVADO | `6_task` | nenhuma nova. A da 2ª rodada, sobre o `mutacoes.ts` não perceber erro de execução em processo filho, está registrada no `TODO.md` com dono. |
+| 2027-01-01 14:46:33 | `conformidade-reviewer` | 1ª | APROVADO | `5_task` | Mudança de coluna não conta como refazer. Em `tools/processo/migrations.ts`, `objetosRefeitos` não lê `ALTER COLUMN ... SET/DROP NOT NULL`. Se duas specs… |
+| 2027-01-01 14:46:58 | `tenancy-guardian` | 1ª | APROVADO | `5_task` | `tools/processo/migrations.ts:10-12`: o comentário de limites poderia dizer que `ALTER COLUMN ... SET/DROP NOT NULL`, `DROP COLUMN` e `DROP TABLE` não pedem… |
+| 2027-01-01 14:47:11 | `revisor-geral` | 1ª | APROVADO | `5_task` | `DROP` com lista só conta o primeiro nome. |
+| 2027-01-01 14:47:39 | `infra-guardian` | 1ª | APROVADO | `5_task` | Caminho quente tocado: migration (ferramenta de geração e junção; nada em packages/core/drizzle/ muda, nem o migrate.ts que roda no deploy) |
+| 2027-01-01 14:48:20 | `test-engineer` | 1ª | REPROVADO | `5_task` | Ordenação sem teste e sem bloco de mutação, em `tools/processo/migrations.ts:285` e `:367`. |
+| 2027-01-01 15:14:46 | `conformidade-reviewer` | 2ª | APROVADO | `5_task` | nenhuma nova. O `DROP INDEX` ou `DROP FUNCTION` com lista já está no `TODO.md`, com dono. |
+| 2027-01-01 15:15:12 | `tenancy-guardian` | 2ª | APROVADO | `5_task` | nenhuma nova. A lista em `DROP INDEX`/`DROP FUNCTION` e a renumeração fora da reserva já estão no `TODO.md`, com dono. |
+| 2027-01-01 15:15:28 | `infra-guardian` | 2ª | APROVADO | `5_task` | 1, abaixo |
+| 2027-01-01 15:15:33 | `test-engineer` | 2ª | APROVADO | `5_task` | Caso direto para a ordem (`tools/processo/migrations.ts:287-289`): o comentário diz que, fora da ordem da geração, o `juntar` recusa. Um caso com as duas… |
+| 2027-01-02 02:24:34 | `revisor-geral` | 2ª | APROVADO | `5_task` | O comentário promete mais do que o código garante. |

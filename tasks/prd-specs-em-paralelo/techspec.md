@@ -92,6 +92,15 @@ O migrador pula calado a migration de `when` menor que o da última aplicada, e 
 `prevId` de **todas** e o conteúdo do último snapshot. Própria que refaz restrição, índice, função ou gatilho refeito por uma que
 chegou só passa com a linha `-- soma: <objeto> de <migration>` no `.sql`, citando a **última** que o refez.
 
+Na branch de spec sem reserva (`nenhuma`, ou sem a linha) o `db:gerar` recusa. O `drizzle.config.ts` lista os arquivos de esquema
+sem os `.test.ts` que moram ao lado, que o `drizzle-kit` não carrega. O esquema do código em forma de snapshot, para o último do
+`juntar` e para a guarda, sai de uma geração numa pasta vazia, com a condição `source`, sem build. A guarda também exige que o
+`idx` seja o número do nome.
+
+Própria é a que está no diário do checkout e não no da `develop` local. As próprias que já estão depois da `develop` e fora da
+faixa das outras specs mantêm o número, e mudam só `when`, `id` e `prevId`; a linha da reserva só é regravada quando a `develop`
+alcançou a faixa.
+
 O número de D se reserva com `maquina.ts decisao "<título>"`. Repetido é conflito no driver e recusa no `conferir`.
 
 ### 5.3 Documentos (RF11, RF12)

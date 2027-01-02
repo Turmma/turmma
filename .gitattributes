@@ -8,3 +8,6 @@ docs/interface.md merge=documento
 docs/modelo-de-dados.md merge=documento
 docs/decisoes.md merge=documento
 /CLAUDE.md merge=documento
+# O diário de migrations: entram as entradas de quem chega antes das daqui, cada uma uma vez (X9, RF9). A ordem de aplicação quem
+# acerta é o `tools/processo/migrations.ts juntar`.
+packages/core/drizzle/meta/_journal.json merge=diario

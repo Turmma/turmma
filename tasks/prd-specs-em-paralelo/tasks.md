@@ -14,7 +14,7 @@
   A correção avulsa, ou a da atual, que não acha linha entra numa espera e leva a primeira que se soltar. O quadro mostra as três linhas com o dono, e o tempo de cada uma sai de registro.
 - [ ] **4.0 — A lista se confere antes de sair, e a seguinte não espera a retro à toa** (pequeno)
   O `criar-tasks` mede se a lista termina larga, e diz se pode gerar as tarefas da seguinte com a atual ainda construindo.
-- [ ] **5.0 — Duas specs criam migration sem que nenhuma se perca** (grande)
+- [x] **5.0 — Duas specs criam migration sem que nenhuma se perca** (grande)
   Cada spec gera migration na faixa dela. A que o banco já migrado pularia calada fica vermelha, e o `juntar` a põe depois das que chegaram.
 - [x] **6.0 — Os documentos das duas specs se juntam, e a base fixa não estoura no commit** (grande)
   Acréscimos das duas specs nos cinco documentos entram os dois, e a mesma linha alterada é conflito à vista. O commit que passa do teto da base é recusado, com ou sem papel.
