@@ -1,9 +1,11 @@
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { parseEnv } from 'node:util'
 import { afterEach, describe, expect, it } from 'vitest'
+import { VARIAVEL_DO_ARQUIVO_DA_TRAVA } from '../testes/trava-do-ambiente.ts'
 import {
   ETAPAS_DE_DEPENDENCIAS,
   ETAPAS_DE_GUARDA,
@@ -14,8 +16,8 @@ import {
 } from './etapas-de-guarda.ts'
 import { raizRepositorio, type Etapa } from './executar.ts'
 
-// Os scripts reais da esteira, com `npm`, `npx`, `docker` e `sudo` trocados por imitações que só
-// registram a chamada. Prova que cada `ci:*` roda o teste, não engole a falha e derruba o
+// Os scripts reais da esteira, com `npm`, `npx`, `docker`, `sudo` e a etapa do banco do ambiente trocados
+// por imitações que só registram a chamada. Prova que cada `ci:*` roda o teste, não engole a falha e derruba o
 // ambiente, sem subir compose nem rodar a suíte de verdade.
 
 const diretorios: string[] = []
@@ -58,6 +60,39 @@ const INSTALACAO_QUE_LE_O_APT = [
 /** O que cada imitação faz além de registrar e de falhar quando pedem. */
 const A_MAIS_DA_IMITACAO: Record<string, string[]> = { sudo: SUDO_NA_PASTA_DE_IMITACAO, npx: INSTALACAO_QUE_LE_O_APT }
 
+/** O que a imitação do banco registra. A segunda forma é o script que mexeria no banco sem a trava deste teste na mão. */
+const BANCO_CONFERIDO = 'banco do ambiente, com a trava do ambiente tomada'
+
+/** A URL com que o Node carrega o módulo do banco. O `realpathSync` estoura, com o caminho, se ele mudar de nome ou de pasta. */
+const MODULO_DO_BANCO = pathToFileURL(realpathSync(join(raizRepositorio, 'tools/ci/banco-do-ambiente.ts'))).href
+
+/**
+ * A etapa do banco do ambiente roda dentro do processo do `e2e.ts` e abre conexão com o Postgres: não há comando no PATH
+ * para trocar, e o job de unidade não tem Postgres. O processo de cada script carrega este módulo antes dele (`--import`),
+ * que põe no lugar de `banco-do-ambiente.ts` uma imitação. O módulo de verdade tem teste próprio.
+ *
+ * O teste exige o `flock`: sem ele o script de verdade segue sem trava e só avisa, e a imitação registra
+ * "sem a trava deste teste".
+ */
+const IMITACAO_DO_BANCO = `
+import { registerHooks } from 'node:module'
+
+const FONTE = \`
+import { spawnSync } from 'node:child_process'
+import { appendFileSync } from 'node:fs'
+
+export async function prepararBancoDoAmbiente() {
+  const trava = process.env.${VARIAVEL_DO_ARQUIVO_DA_TRAVA}
+  const tomada = trava !== undefined && spawnSync('flock', ['-n', trava, 'true']).status === 1
+  appendFileSync(process.env.IMITACAO_REGISTRO, 'banco do ambiente, ' + (tomada ? 'com a trava do ambiente tomada' : 'sem a trava deste teste') + '\\\\n')
+}
+\`
+
+registerHooks({
+  load: (url, contexto, proximo) => (url === ${JSON.stringify(MODULO_DO_BANCO)} ? { format: 'module', source: FONTE, shortCircuit: true } : proximo(url, contexto)),
+})
+`
+
 /**
  * A máquina em que o script acha que está, escrita aqui e não herdada: a esteira roda este teste com
  * `GITHUB_ACTIONS=true`, e quem desenvolve sem. `IMITACAO_APT` é a pasta que o `sudo` de imitação usa no lugar da do apt.
@@ -99,7 +134,9 @@ function rodarScript(
     chmodSync(imitacao, 0o755)
   }
   writeFileSync(registro, '')
-  const resultado = spawnSync(process.execPath, [join('tools/ci', script), ...argumentos], {
+  const imitacaoDoBanco = join(diretorio, 'imitar-banco.mjs')
+  writeFileSync(imitacaoDoBanco, IMITACAO_DO_BANCO)
+  const resultado = spawnSync(process.execPath, ['--import', pathToFileURL(imitacaoDoBanco).href, join('tools/ci', script), ...argumentos], {
     cwd: raizRepositorio,
     encoding: 'utf8',
     env: {
@@ -107,6 +144,8 @@ function rodarScript(
       CI: 'true',
       ...maquina,
       EDUCA_AMBIENTE_TESTE: ambienteDeTeste,
+      // A trava do ambiente é a deste caso: a de verdade pode estar com a integração de outro checkout.
+      [VARIAVEL_DO_ARQUIVO_DA_TRAVA]: join(diretorio, 'ambiente.lock'),
       PATH: `${diretorio}${delimiter}${process.env['PATH'] ?? ''}`,
       IMITACAO_REGISTRO: registro,
       IMITACAO_FALHAR: falharQuandoContem ?? '',
@@ -324,9 +363,13 @@ describe('scripts ci:* reais', { timeout: 60_000 }, () => {
 
   it('ci:e2e roda o Playwright, sai vermelho quando ele falha e ainda derruba o compose', () => {
     const verde = rodarScript('e2e.ts', null)
+    // A imitação entrou no lugar do módulo: sem ela o script falaria com o Postgres da máquina, e o verde dependeria dele.
+    // Antes do código de saída, que sem o Postgres também cai e não diz por quê.
+    expect(verde.chamadas).toContain(BANCO_CONFERIDO)
     expect(verde.codigo).toBe(0)
     expect(indiceDe(verde.chamadas, 'npx playwright test')).toBeGreaterThan(indiceDe(verde.chamadas, ' up '))
     expect(indiceDe(verde.chamadas, ' down ')).toBeGreaterThan(indiceDe(verde.chamadas, 'npx playwright test'))
+    expect(indiceDe(verde.chamadas, ' up ')).toBeGreaterThan(verde.chamadas.indexOf(BANCO_CONFERIDO))
 
     const vermelho = rodarScript('e2e.ts', 'npx playwright test')
     expect(vermelho.codigo).not.toBe(0)
@@ -345,6 +388,9 @@ describe('scripts ci:* reais', { timeout: 60_000 }, () => {
 
     const vermelho = rodarScript('e2e.ts', 'npx size-limit')
     expect(vermelho.codigo).not.toBe(0)
+    // O vermelho é o do teto: o script chegou ao `size-limit` e parou nele.
+    expect(vermelho.chamadas).toContain('npx size-limit')
+    expect(indiceDe(vermelho.chamadas, 'banco do ambiente')).toBe(-1)
     expect(indiceDe(vermelho.chamadas, 'npx playwright test')).toBe(-1)
   })
 
